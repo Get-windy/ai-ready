@@ -469,6 +469,7 @@
   "finance:write-off:list",
   "fixed-asset:asset:create",
   "fixed-asset:asset:delete",
+  "fixed-asset:asset:depreciate",
   "fixed-asset:asset:detail",
   "fixed-asset:asset:export",
   "fixed-asset:asset:list",
@@ -479,6 +480,7 @@
   "fixed-asset:category:detail",
   "fixed-asset:category:list",
   "fixed-asset:category:update",
+  "fixed-asset:depreciation:calculate",
   "fixed-asset:depreciation:create",
   "fixed-asset:depreciation:detail",
   "fixed-asset:depreciation:list",
@@ -492,6 +494,7 @@
   "fixed-asset:inventory:detail",
   "fixed-asset:inventory:list",
   "fixed-asset:inventory:update",
+  "fixed-asset:purchase:accept",
   "fixed-asset:purchase:approve",
   "fixed-asset:purchase:create",
   "fixed-asset:purchase:delete",
@@ -507,6 +510,48 @@
   "fixed-asset:transfer:detail",
   "fixed-asset:transfer:list",
   "fixed-asset:transfer:update",
+  "hr:attendance:clock",
+  "hr:attendance:delete",
+  "hr:attendance:list",
+  "hr:attendance:rule",
+  "hr:attendance:update",
+  "hr:candidate:create",
+  "hr:candidate:delete",
+  "hr:candidate:interview",
+  "hr:candidate:list",
+  "hr:candidate:update",
+  "hr:contract:create",
+  "hr:contract:delete",
+  "hr:contract:list",
+  "hr:contract:update",
+  "hr:employee:create",
+  "hr:employee:delete",
+  "hr:employee:list",
+  "hr:employee:status",
+  "hr:employee:update",
+  "hr:leave:approve",
+  "hr:leave:create",
+  "hr:leave:delete",
+  "hr:leave:list",
+  "hr:leave:quota",
+  "hr:leave:update",
+  "hr:performance:confirm",
+  "hr:performance:delete",
+  "hr:performance:list",
+  "hr:performance:update",
+  "hr:position:create",
+  "hr:position:delete",
+  "hr:position:list",
+  "hr:position:update",
+  "hr:recruitment:create",
+  "hr:recruitment:delete",
+  "hr:recruitment:list",
+  "hr:recruitment:update",
+  "hr:salary:confirm",
+  "hr:salary:delete",
+  "hr:salary:generate",
+  "hr:salary:list",
+  "hr:salary:update",
   "invoice:application:approve",
   "invoice:application:create",
   "invoice:application:delete",
@@ -1531,13 +1576,17 @@
   "tenant-admin:permission-template:list",
   "tenant-admin:permission-template:update",
   "tenant-admin:permission-template:update-status",
+  "tenant-admin:permission:assign",
+  "tenant-admin:permission:cache",
   "tenant-admin:permission:check",
+  "tenant-admin:permission:clear",
   "tenant-admin:permission:create",
   "tenant-admin:permission:delete",
   "tenant-admin:permission:detail",
   "tenant-admin:permission:list",
   "tenant-admin:permission:update",
   "tenant-admin:permission:update-status",
+  "tenant-admin:permission:view",
   "tenant-admin:position:assign",
   "tenant-admin:position:create",
   "tenant-admin:position:delete",
@@ -1553,12 +1602,14 @@
   "tenant-admin:role:assign",
   "tenant-admin:role:assign-menu",
   "tenant-admin:role:assign-permission",
+  "tenant-admin:role:clear",
   "tenant-admin:role:create",
   "tenant-admin:role:delete",
   "tenant-admin:role:detail",
   "tenant-admin:role:list",
   "tenant-admin:role:update",
   "tenant-admin:role:update-status",
+  "tenant-admin:role:view",
   "tenant-admin:sod-rule:create",
   "tenant-admin:sod-rule:delete",
   "tenant-admin:sod-rule:list",
@@ -2048,10 +2099,6 @@
   "erp:expense:type:list",
   "erp:expense:type:query",
   "erp:expense:type:view",
-  "erp:fixed-asset:asset:depreciate",
-  "erp:fixed-asset:depreciation:calculate",
-  "erp:fixed-asset:purchase:accept",
-  "erp:fixed-asset:report:query",
   "erp:partner:toggle-status",
   "erp:product:approval",
   "erp:product:create",
@@ -2227,6 +2274,7 @@
   "finance:writeoff:edit",
   "fixed-asset:asset:create",
   "fixed-asset:asset:delete",
+  "fixed-asset:asset:depreciate",
   "fixed-asset:asset:detail",
   "fixed-asset:asset:export",
   "fixed-asset:asset:list",
@@ -2237,6 +2285,7 @@
   "fixed-asset:category:detail",
   "fixed-asset:category:list",
   "fixed-asset:category:update",
+  "fixed-asset:depreciation:calculate",
   "fixed-asset:depreciation:create",
   "fixed-asset:depreciation:detail",
   "fixed-asset:depreciation:list",
@@ -2250,6 +2299,7 @@
   "fixed-asset:inventory:detail",
   "fixed-asset:inventory:list",
   "fixed-asset:inventory:update",
+  "fixed-asset:purchase:accept",
   "fixed-asset:purchase:approve",
   "fixed-asset:purchase:create",
   "fixed-asset:purchase:delete",
@@ -2258,6 +2308,7 @@
   "fixed-asset:purchase:submit",
   "fixed-asset:purchase:update",
   "fixed-asset:purchase:view",
+  "fixed-asset:report:query",
   "fixed-asset:report:view",
   "fixed-asset:transfer:approve",
   "fixed-asset:transfer:create",
@@ -3586,10 +3637,6 @@
   "doc:reverse",
   "doc:void",
   "erp:batch:delete",
-  "erp:fixed-asset:asset:depreciate",
-  "erp:fixed-asset:depreciation:calculate",
-  "erp:fixed-asset:purchase:accept",
-  "erp:fixed-asset:report:query",
   "erp:partner:toggle-status",
   "erp:product:inventory-mode",
   "erp:serial:delete",
@@ -3611,48 +3658,7 @@
   "finance:receivable:payment",
   "finance:receivable:writeoff",
   "finance:writeoff:edit",
-  "hr:attendance:clock",
-  "hr:attendance:delete",
-  "hr:attendance:list",
-  "hr:attendance:rule",
-  "hr:attendance:update",
-  "hr:candidate:create",
-  "hr:candidate:delete",
-  "hr:candidate:interview",
-  "hr:candidate:list",
-  "hr:candidate:update",
-  "hr:contract:create",
-  "hr:contract:delete",
-  "hr:contract:list",
-  "hr:contract:update",
-  "hr:employee:create",
-  "hr:employee:delete",
-  "hr:employee:list",
-  "hr:employee:status",
-  "hr:employee:update",
-  "hr:leave:approve",
-  "hr:leave:create",
-  "hr:leave:delete",
-  "hr:leave:list",
-  "hr:leave:quota",
-  "hr:leave:update",
-  "hr:performance:confirm",
-  "hr:performance:delete",
-  "hr:performance:list",
-  "hr:performance:update",
-  "hr:position:create",
-  "hr:position:delete",
-  "hr:position:list",
-  "hr:position:update",
-  "hr:recruitment:create",
-  "hr:recruitment:delete",
-  "hr:recruitment:list",
-  "hr:recruitment:update",
-  "hr:salary:confirm",
-  "hr:salary:delete",
-  "hr:salary:generate",
-  "hr:salary:list",
-  "hr:salary:update",
+  "fixed-asset:report:query",
   "order:center:batchexport",
   "party:merge",
   "payment:account:select",
@@ -3694,15 +3700,9 @@
   "system:dev:scheduler:update",
   "system:manage",
   "tenant-admin:department:manage",
-  "tenant-admin:permission:assign",
-  "tenant-admin:permission:cache",
-  "tenant-admin:permission:clear",
   "tenant-admin:permission:export",
-  "tenant-admin:permission:view",
   "tenant-admin:position:manage",
-  "tenant-admin:role:clear",
   "tenant-admin:role:export",
-  "tenant-admin:role:view",
   "user:manage",
   "wms:event:execute"
  ],
@@ -4024,22 +4024,31 @@
   ],
   "tenant-admin:department:list": [
    "backend/core/api/core-api/src/main/java/cn/aiedge/department/controller/DepartmentController.java:34",
-   "backend/core/api/core-api/src/main/java/cn/aiedge/department/controller/DepartmentController.java:123"
+   "backend/core/api/core-api/src/main/java/cn/aiedge/department/controller/DepartmentController.java:36",
+   "backend/core/api/core-api/src/main/java/cn/aiedge/department/controller/DepartmentController.java:123",
+   "backend/core/api/core-api/src/main/java/cn/aiedge/department/controller/DepartmentController.java:125"
   ],
   "tenant-admin:department:query": [
-   "backend/core/api/core-api/src/main/java/cn/aiedge/department/controller/DepartmentController.java:62"
+   "backend/core/api/core-api/src/main/java/cn/aiedge/department/controller/DepartmentController.java:62",
+   "backend/core/api/core-api/src/main/java/cn/aiedge/department/controller/DepartmentController.java:64"
   ],
   "tenant-admin:department:create": [
-   "backend/core/api/core-api/src/main/java/cn/aiedge/department/controller/DepartmentController.java:70"
+   "backend/core/api/core-api/src/main/java/cn/aiedge/department/controller/DepartmentController.java:70",
+   "backend/core/api/core-api/src/main/java/cn/aiedge/department/controller/DepartmentController.java:72"
   ],
   "tenant-admin:department:edit": [
    "backend/core/api/core-api/src/main/java/cn/aiedge/department/controller/DepartmentController.java:78",
+   "backend/core/api/core-api/src/main/java/cn/aiedge/department/controller/DepartmentController.java:80",
    "backend/core/api/core-api/src/main/java/cn/aiedge/department/controller/DepartmentController.java:105",
-   "backend/core/api/core-api/src/main/java/cn/aiedge/department/controller/DepartmentController.java:114"
+   "backend/core/api/core-api/src/main/java/cn/aiedge/department/controller/DepartmentController.java:107",
+   "backend/core/api/core-api/src/main/java/cn/aiedge/department/controller/DepartmentController.java:114",
+   "backend/core/api/core-api/src/main/java/cn/aiedge/department/controller/DepartmentController.java:116"
   ],
   "tenant-admin:department:delete": [
    "backend/core/api/core-api/src/main/java/cn/aiedge/department/controller/DepartmentController.java:87",
-   "backend/core/api/core-api/src/main/java/cn/aiedge/department/controller/DepartmentController.java:96"
+   "backend/core/api/core-api/src/main/java/cn/aiedge/department/controller/DepartmentController.java:89",
+   "backend/core/api/core-api/src/main/java/cn/aiedge/department/controller/DepartmentController.java:96",
+   "backend/core/api/core-api/src/main/java/cn/aiedge/department/controller/DepartmentController.java:98"
   ],
   "system:dict:create": [
    "backend/core/api/core-api/src/main/java/cn/aiedge/dict/controller/DictItemController.java:37",
@@ -4382,6 +4391,37 @@
    "backend/core/api/core-api/src/main/java/cn/aiedge/mq/controller/MessageQueueController.java:135",
    "backend/core/api/core-api/src/main/java/cn/aiedge/mq/controller/MessageQueueController.java:156"
   ],
+  "tenant-admin:permission:view": [
+   "backend/core/api/core-api/src/main/java/cn/aiedge/permission/controller/PermissionController.java:70",
+   "backend/core/api/core-api/src/main/java/cn/aiedge/permission/controller/PermissionController.java:111"
+  ],
+  "tenant-admin:role:view": [
+   "backend/core/api/core-api/src/main/java/cn/aiedge/permission/controller/PermissionController.java:78",
+   "backend/core/api/core-api/src/main/java/cn/aiedge/permission/controller/PermissionController.java:86"
+  ],
+  "tenant-admin:role:assign": [
+   "backend/core/api/core-api/src/main/java/cn/aiedge/permission/controller/PermissionController.java:94",
+   "backend/core/api/core-api/src/main/java/cn/aiedge/user/controller/UserController.java:115"
+  ],
+  "tenant-admin:role:clear": [
+   "backend/core/api/core-api/src/main/java/cn/aiedge/permission/controller/PermissionController.java:101"
+  ],
+  "tenant-admin:permission:assign": [
+   "backend/core/api/core-api/src/main/java/cn/aiedge/permission/controller/PermissionController.java:119"
+  ],
+  "tenant-admin:permission:clear": [
+   "backend/core/api/core-api/src/main/java/cn/aiedge/permission/controller/PermissionController.java:126"
+  ],
+  "tenant-admin:permission:check": [
+   "backend/core/api/core-api/src/main/java/cn/aiedge/permission/controller/PermissionController.java:136",
+   "backend/core/api/core-api/src/main/java/cn/aiedge/permission/controller/PermissionController.java:146",
+   "backend/core/api/core-api/src/main/java/cn/aiedge/permission/controller/PermissionController.java:156",
+   "backend/core/base/core-base/src/main/java/cn/aiedge/base/controller/SysPermissionController.java:185"
+  ],
+  "tenant-admin:permission:cache": [
+   "backend/core/api/core-api/src/main/java/cn/aiedge/permission/controller/PermissionController.java:167",
+   "backend/core/api/core-api/src/main/java/cn/aiedge/permission/controller/PermissionController.java:175"
+  ],
   "system:simulate": [
    "backend/core/api/core-api/src/main/java/cn/aiedge/permission/controller/PermissionSimulationController.java:33",
    "backend/core/api/core-api/src/main/java/cn/aiedge/permission/controller/PermissionSimulationController.java:43",
@@ -4422,37 +4462,56 @@
   ],
   "tenant-admin:position:list": [
    "backend/core/api/core-api/src/main/java/cn/aiedge/position/controller/PositionCategoryController.java:32",
+   "backend/core/api/core-api/src/main/java/cn/aiedge/position/controller/PositionCategoryController.java:34",
    "backend/core/api/core-api/src/main/java/cn/aiedge/position/controller/PositionCategoryController.java:40",
    "backend/core/api/core-api/src/main/java/cn/aiedge/position/controller/PositionCategoryController.java:47",
    "backend/core/api/core-api/src/main/java/cn/aiedge/position/controller/PositionCategoryController.java:97",
    "backend/core/api/core-api/src/main/java/cn/aiedge/position/controller/PositionController.java:34",
+   "backend/core/api/core-api/src/main/java/cn/aiedge/position/controller/PositionController.java:36",
    "backend/core/api/core-api/src/main/java/cn/aiedge/position/controller/PositionController.java:42",
+   "backend/core/api/core-api/src/main/java/cn/aiedge/position/controller/PositionController.java:44",
    "backend/core/api/core-api/src/main/java/cn/aiedge/position/controller/PositionController.java:104",
-   "backend/core/api/core-api/src/main/java/cn/aiedge/position/controller/PositionController.java:112"
+   "backend/core/api/core-api/src/main/java/cn/aiedge/position/controller/PositionController.java:106",
+   "backend/core/api/core-api/src/main/java/cn/aiedge/position/controller/PositionController.java:112",
+   "backend/core/api/core-api/src/main/java/cn/aiedge/position/controller/PositionController.java:114"
   ],
   "tenant-admin:position:query": [
    "backend/core/api/core-api/src/main/java/cn/aiedge/position/controller/PositionCategoryController.java:54",
+   "backend/core/api/core-api/src/main/java/cn/aiedge/position/controller/PositionCategoryController.java:56",
    "backend/core/api/core-api/src/main/java/cn/aiedge/position/controller/PositionController.java:50",
-   "backend/core/api/core-api/src/main/java/cn/aiedge/position/controller/PositionController.java:141"
+   "backend/core/api/core-api/src/main/java/cn/aiedge/position/controller/PositionController.java:52",
+   "backend/core/api/core-api/src/main/java/cn/aiedge/position/controller/PositionController.java:141",
+   "backend/core/api/core-api/src/main/java/cn/aiedge/position/controller/PositionController.java:143"
   ],
   "tenant-admin:position:create": [
    "backend/core/api/core-api/src/main/java/cn/aiedge/position/controller/PositionCategoryController.java:62",
-   "backend/core/api/core-api/src/main/java/cn/aiedge/position/controller/PositionController.java:58"
+   "backend/core/api/core-api/src/main/java/cn/aiedge/position/controller/PositionCategoryController.java:64",
+   "backend/core/api/core-api/src/main/java/cn/aiedge/position/controller/PositionController.java:58",
+   "backend/core/api/core-api/src/main/java/cn/aiedge/position/controller/PositionController.java:60"
   ],
   "tenant-admin:position:edit": [
    "backend/core/api/core-api/src/main/java/cn/aiedge/position/controller/PositionCategoryController.java:70",
+   "backend/core/api/core-api/src/main/java/cn/aiedge/position/controller/PositionCategoryController.java:72",
    "backend/core/api/core-api/src/main/java/cn/aiedge/position/controller/PositionCategoryController.java:88",
+   "backend/core/api/core-api/src/main/java/cn/aiedge/position/controller/PositionCategoryController.java:90",
    "backend/core/api/core-api/src/main/java/cn/aiedge/position/controller/PositionController.java:67",
-   "backend/core/api/core-api/src/main/java/cn/aiedge/position/controller/PositionController.java:95"
+   "backend/core/api/core-api/src/main/java/cn/aiedge/position/controller/PositionController.java:69",
+   "backend/core/api/core-api/src/main/java/cn/aiedge/position/controller/PositionController.java:95",
+   "backend/core/api/core-api/src/main/java/cn/aiedge/position/controller/PositionController.java:97"
   ],
   "tenant-admin:position:delete": [
    "backend/core/api/core-api/src/main/java/cn/aiedge/position/controller/PositionCategoryController.java:79",
+   "backend/core/api/core-api/src/main/java/cn/aiedge/position/controller/PositionCategoryController.java:81",
    "backend/core/api/core-api/src/main/java/cn/aiedge/position/controller/PositionController.java:77",
-   "backend/core/api/core-api/src/main/java/cn/aiedge/position/controller/PositionController.java:86"
+   "backend/core/api/core-api/src/main/java/cn/aiedge/position/controller/PositionController.java:79",
+   "backend/core/api/core-api/src/main/java/cn/aiedge/position/controller/PositionController.java:86",
+   "backend/core/api/core-api/src/main/java/cn/aiedge/position/controller/PositionController.java:88"
   ],
   "tenant-admin:position:assign": [
    "backend/core/api/core-api/src/main/java/cn/aiedge/position/controller/PositionController.java:120",
-   "backend/core/api/core-api/src/main/java/cn/aiedge/position/controller/PositionController.java:131"
+   "backend/core/api/core-api/src/main/java/cn/aiedge/position/controller/PositionController.java:122",
+   "backend/core/api/core-api/src/main/java/cn/aiedge/position/controller/PositionController.java:131",
+   "backend/core/api/core-api/src/main/java/cn/aiedge/position/controller/PositionController.java:133"
   ],
   "system:recommendation:list": [
    "backend/core/api/core-api/src/main/java/cn/aiedge/recommendation/controller/RecommendationController.java:35"
@@ -4586,9 +4645,9 @@
    "backend/core/api/core-api/src/main/java/cn/aiedge/storage/controller/FileStorageController.java:74"
   ],
   "set:app-center:view": [
-   "backend/core/api/core-api/src/main/java/cn/aiedge/tenant/controller/SetAppCenterController.java:105",
-   "backend/core/api/core-api/src/main/java/cn/aiedge/tenant/controller/SetAppCenterController.java:253",
-   "backend/core/api/core-api/src/main/java/cn/aiedge/tenant/controller/SetAppCenterController.java:299"
+   "backend/core/api/core-api/src/main/java/cn/aiedge/tenant/controller/SetAppCenterController.java:106",
+   "backend/core/api/core-api/src/main/java/cn/aiedge/tenant/controller/SetAppCenterController.java:257",
+   "backend/core/api/core-api/src/main/java/cn/aiedge/tenant/controller/SetAppCenterController.java:303"
   ],
   "set:rebuild:execute": [
    "backend/core/api/core-api/src/main/java/cn/aiedge/tenant/controller/SetRebuildController.java:88",
@@ -4685,9 +4744,6 @@
   ],
   "tenant-admin:user:export": [
    "backend/core/api/core-api/src/main/java/cn/aiedge/user/controller/UserController.java:108"
-  ],
-  "tenant-admin:role:assign": [
-   "backend/core/api/core-api/src/main/java/cn/aiedge/user/controller/UserController.java:115"
   ],
   "workflow:definition:list": [
    "backend/core/api/core-api/src/main/java/cn/aiedge/workflow/controller/WorkflowController.java:73",
@@ -4912,9 +4968,6 @@
   ],
   "tenant-admin:permission:update-status": [
    "backend/core/base/core-base/src/main/java/cn/aiedge/base/controller/SysPermissionController.java:163"
-  ],
-  "tenant-admin:permission:check": [
-   "backend/core/base/core-base/src/main/java/cn/aiedge/base/controller/SysPermissionController.java:185"
   ],
   "tenant-admin:role:create": [
    "backend/core/base/core-base/src/main/java/cn/aiedge/base/controller/SysRoleController.java:35"
@@ -7213,134 +7266,190 @@
    "backend/erp/erp-finance/src/main/java/cn/aiedge/erp/payment/controller/WriteOffController.java:61"
   ],
   "fixed-asset:category:create": [
-   "backend/erp/erp-fixed-asset/src/main/java/cn/aiedge/erp/fixedasset/controller/FixedAssetCategoryController.java:30"
+   "backend/erp/erp-fixed-asset/src/main/java/cn/aiedge/erp/fixedasset/controller/FixedAssetCategoryController.java:30",
+   "backend/erp/erp-fixed-asset/src/main/java/cn/aiedge/erp/fixedasset/controller/FixedAssetCategoryController.java:32"
   ],
   "fixed-asset:category:update": [
-   "backend/erp/erp-fixed-asset/src/main/java/cn/aiedge/erp/fixedasset/controller/FixedAssetCategoryController.java:39"
+   "backend/erp/erp-fixed-asset/src/main/java/cn/aiedge/erp/fixedasset/controller/FixedAssetCategoryController.java:39",
+   "backend/erp/erp-fixed-asset/src/main/java/cn/aiedge/erp/fixedasset/controller/FixedAssetCategoryController.java:41"
   ],
   "fixed-asset:category:delete": [
-   "backend/erp/erp-fixed-asset/src/main/java/cn/aiedge/erp/fixedasset/controller/FixedAssetCategoryController.java:50"
+   "backend/erp/erp-fixed-asset/src/main/java/cn/aiedge/erp/fixedasset/controller/FixedAssetCategoryController.java:50",
+   "backend/erp/erp-fixed-asset/src/main/java/cn/aiedge/erp/fixedasset/controller/FixedAssetCategoryController.java:52"
   ],
   "fixed-asset:category:detail": [
-   "backend/erp/erp-fixed-asset/src/main/java/cn/aiedge/erp/fixedasset/controller/FixedAssetCategoryController.java:60"
+   "backend/erp/erp-fixed-asset/src/main/java/cn/aiedge/erp/fixedasset/controller/FixedAssetCategoryController.java:60",
+   "backend/erp/erp-fixed-asset/src/main/java/cn/aiedge/erp/fixedasset/controller/FixedAssetCategoryController.java:62"
   ],
   "fixed-asset:category:list": [
    "backend/erp/erp-fixed-asset/src/main/java/cn/aiedge/erp/fixedasset/controller/FixedAssetCategoryController.java:70",
-   "backend/erp/erp-fixed-asset/src/main/java/cn/aiedge/erp/fixedasset/controller/FixedAssetCategoryController.java:79"
+   "backend/erp/erp-fixed-asset/src/main/java/cn/aiedge/erp/fixedasset/controller/FixedAssetCategoryController.java:72",
+   "backend/erp/erp-fixed-asset/src/main/java/cn/aiedge/erp/fixedasset/controller/FixedAssetCategoryController.java:79",
+   "backend/erp/erp-fixed-asset/src/main/java/cn/aiedge/erp/fixedasset/controller/FixedAssetCategoryController.java:81"
   ],
   "fixed-asset:asset:create": [
    "backend/erp/erp-fixed-asset/src/main/java/cn/aiedge/erp/fixedasset/controller/FixedAssetController.java:33",
+   "backend/erp/erp-fixed-asset/src/main/java/cn/aiedge/erp/fixedasset/controller/FixedAssetController.java:35",
    "backend/erp/erp-fixed-asset/src/main/java/cn/aiedge/erp/fixedasset/controller/FixedAssetController.java:91"
   ],
   "fixed-asset:asset:update": [
-   "backend/erp/erp-fixed-asset/src/main/java/cn/aiedge/erp/fixedasset/controller/FixedAssetController.java:42"
+   "backend/erp/erp-fixed-asset/src/main/java/cn/aiedge/erp/fixedasset/controller/FixedAssetController.java:42",
+   "backend/erp/erp-fixed-asset/src/main/java/cn/aiedge/erp/fixedasset/controller/FixedAssetController.java:44"
   ],
   "fixed-asset:asset:delete": [
    "backend/erp/erp-fixed-asset/src/main/java/cn/aiedge/erp/fixedasset/controller/FixedAssetController.java:53",
-   "backend/erp/erp-fixed-asset/src/main/java/cn/aiedge/erp/fixedasset/controller/FixedAssetController.java:110"
+   "backend/erp/erp-fixed-asset/src/main/java/cn/aiedge/erp/fixedasset/controller/FixedAssetController.java:55",
+   "backend/erp/erp-fixed-asset/src/main/java/cn/aiedge/erp/fixedasset/controller/FixedAssetController.java:110",
+   "backend/erp/erp-fixed-asset/src/main/java/cn/aiedge/erp/fixedasset/controller/FixedAssetController.java:112"
   ],
   "fixed-asset:asset:detail": [
-   "backend/erp/erp-fixed-asset/src/main/java/cn/aiedge/erp/fixedasset/controller/FixedAssetController.java:63"
+   "backend/erp/erp-fixed-asset/src/main/java/cn/aiedge/erp/fixedasset/controller/FixedAssetController.java:63",
+   "backend/erp/erp-fixed-asset/src/main/java/cn/aiedge/erp/fixedasset/controller/FixedAssetController.java:65",
+   "backend/erp/erp-fixed-asset/src/main/java/cn/aiedge/erp/fixedasset/controller/FixedAssetController.java:103"
   ],
   "fixed-asset:asset:list": [
-   "backend/erp/erp-fixed-asset/src/main/java/cn/aiedge/erp/fixedasset/controller/FixedAssetController.java:73"
+   "backend/erp/erp-fixed-asset/src/main/java/cn/aiedge/erp/fixedasset/controller/FixedAssetController.java:73",
+   "backend/erp/erp-fixed-asset/src/main/java/cn/aiedge/erp/fixedasset/controller/FixedAssetController.java:75"
+  ],
+  "fixed-asset:asset:depreciate": [
+   "backend/erp/erp-fixed-asset/src/main/java/cn/aiedge/erp/fixedasset/controller/FixedAssetController.java:93"
   ],
   "fixed-asset:asset:view": [
    "backend/erp/erp-fixed-asset/src/main/java/cn/aiedge/erp/fixedasset/controller/FixedAssetController.java:101"
   ],
   "fixed-asset:asset:export": [
-   "backend/erp/erp-fixed-asset/src/main/java/cn/aiedge/erp/fixedasset/controller/FixedAssetController.java:119"
+   "backend/erp/erp-fixed-asset/src/main/java/cn/aiedge/erp/fixedasset/controller/FixedAssetController.java:119",
+   "backend/erp/erp-fixed-asset/src/main/java/cn/aiedge/erp/fixedasset/controller/FixedAssetController.java:121"
   ],
   "fixed-asset:depreciation:create": [
    "backend/erp/erp-fixed-asset/src/main/java/cn/aiedge/erp/fixedasset/controller/FixedAssetDepreciationController.java:31"
   ],
+  "fixed-asset:depreciation:calculate": [
+   "backend/erp/erp-fixed-asset/src/main/java/cn/aiedge/erp/fixedasset/controller/FixedAssetDepreciationController.java:33"
+  ],
   "fixed-asset:depreciation:list": [
-   "backend/erp/erp-fixed-asset/src/main/java/cn/aiedge/erp/fixedasset/controller/FixedAssetDepreciationController.java:40"
+   "backend/erp/erp-fixed-asset/src/main/java/cn/aiedge/erp/fixedasset/controller/FixedAssetDepreciationController.java:40",
+   "backend/erp/erp-fixed-asset/src/main/java/cn/aiedge/erp/fixedasset/controller/FixedAssetDepreciationController.java:42"
   ],
   "fixed-asset:depreciation:detail": [
-   "backend/erp/erp-fixed-asset/src/main/java/cn/aiedge/erp/fixedasset/controller/FixedAssetDepreciationController.java:54"
+   "backend/erp/erp-fixed-asset/src/main/java/cn/aiedge/erp/fixedasset/controller/FixedAssetDepreciationController.java:54",
+   "backend/erp/erp-fixed-asset/src/main/java/cn/aiedge/erp/fixedasset/controller/FixedAssetDepreciationController.java:56"
   ],
   "fixed-asset:disposal:create": [
-   "backend/erp/erp-fixed-asset/src/main/java/cn/aiedge/erp/fixedasset/controller/FixedAssetDisposalController.java:30"
+   "backend/erp/erp-fixed-asset/src/main/java/cn/aiedge/erp/fixedasset/controller/FixedAssetDisposalController.java:30",
+   "backend/erp/erp-fixed-asset/src/main/java/cn/aiedge/erp/fixedasset/controller/FixedAssetDisposalController.java:32"
   ],
   "fixed-asset:disposal:update": [
-   "backend/erp/erp-fixed-asset/src/main/java/cn/aiedge/erp/fixedasset/controller/FixedAssetDisposalController.java:39"
+   "backend/erp/erp-fixed-asset/src/main/java/cn/aiedge/erp/fixedasset/controller/FixedAssetDisposalController.java:39",
+   "backend/erp/erp-fixed-asset/src/main/java/cn/aiedge/erp/fixedasset/controller/FixedAssetDisposalController.java:41"
   ],
   "fixed-asset:disposal:delete": [
-   "backend/erp/erp-fixed-asset/src/main/java/cn/aiedge/erp/fixedasset/controller/FixedAssetDisposalController.java:50"
+   "backend/erp/erp-fixed-asset/src/main/java/cn/aiedge/erp/fixedasset/controller/FixedAssetDisposalController.java:50",
+   "backend/erp/erp-fixed-asset/src/main/java/cn/aiedge/erp/fixedasset/controller/FixedAssetDisposalController.java:52"
   ],
   "fixed-asset:disposal:list": [
-   "backend/erp/erp-fixed-asset/src/main/java/cn/aiedge/erp/fixedasset/controller/FixedAssetDisposalController.java:60"
+   "backend/erp/erp-fixed-asset/src/main/java/cn/aiedge/erp/fixedasset/controller/FixedAssetDisposalController.java:60",
+   "backend/erp/erp-fixed-asset/src/main/java/cn/aiedge/erp/fixedasset/controller/FixedAssetDisposalController.java:62"
   ],
   "fixed-asset:disposal:detail": [
-   "backend/erp/erp-fixed-asset/src/main/java/cn/aiedge/erp/fixedasset/controller/FixedAssetDisposalController.java:74"
+   "backend/erp/erp-fixed-asset/src/main/java/cn/aiedge/erp/fixedasset/controller/FixedAssetDisposalController.java:74",
+   "backend/erp/erp-fixed-asset/src/main/java/cn/aiedge/erp/fixedasset/controller/FixedAssetDisposalController.java:76"
   ],
   "fixed-asset:disposal:approve": [
    "backend/erp/erp-fixed-asset/src/main/java/cn/aiedge/erp/fixedasset/controller/FixedAssetDisposalController.java:84",
-   "backend/erp/erp-fixed-asset/src/main/java/cn/aiedge/erp/fixedasset/controller/FixedAssetDisposalController.java:95"
+   "backend/erp/erp-fixed-asset/src/main/java/cn/aiedge/erp/fixedasset/controller/FixedAssetDisposalController.java:86",
+   "backend/erp/erp-fixed-asset/src/main/java/cn/aiedge/erp/fixedasset/controller/FixedAssetDisposalController.java:95",
+   "backend/erp/erp-fixed-asset/src/main/java/cn/aiedge/erp/fixedasset/controller/FixedAssetDisposalController.java:97"
   ],
   "fixed-asset:inventory:create": [
-   "backend/erp/erp-fixed-asset/src/main/java/cn/aiedge/erp/fixedasset/controller/FixedAssetInventoryController.java:30"
+   "backend/erp/erp-fixed-asset/src/main/java/cn/aiedge/erp/fixedasset/controller/FixedAssetInventoryController.java:30",
+   "backend/erp/erp-fixed-asset/src/main/java/cn/aiedge/erp/fixedasset/controller/FixedAssetInventoryController.java:32"
   ],
   "fixed-asset:inventory:update": [
-   "backend/erp/erp-fixed-asset/src/main/java/cn/aiedge/erp/fixedasset/controller/FixedAssetInventoryController.java:39"
+   "backend/erp/erp-fixed-asset/src/main/java/cn/aiedge/erp/fixedasset/controller/FixedAssetInventoryController.java:39",
+   "backend/erp/erp-fixed-asset/src/main/java/cn/aiedge/erp/fixedasset/controller/FixedAssetInventoryController.java:41"
   ],
   "fixed-asset:inventory:list": [
-   "backend/erp/erp-fixed-asset/src/main/java/cn/aiedge/erp/fixedasset/controller/FixedAssetInventoryController.java:50"
+   "backend/erp/erp-fixed-asset/src/main/java/cn/aiedge/erp/fixedasset/controller/FixedAssetInventoryController.java:50",
+   "backend/erp/erp-fixed-asset/src/main/java/cn/aiedge/erp/fixedasset/controller/FixedAssetInventoryController.java:52"
   ],
   "fixed-asset:inventory:detail": [
-   "backend/erp/erp-fixed-asset/src/main/java/cn/aiedge/erp/fixedasset/controller/FixedAssetInventoryController.java:65"
+   "backend/erp/erp-fixed-asset/src/main/java/cn/aiedge/erp/fixedasset/controller/FixedAssetInventoryController.java:65",
+   "backend/erp/erp-fixed-asset/src/main/java/cn/aiedge/erp/fixedasset/controller/FixedAssetInventoryController.java:67"
   ],
   "fixed-asset:purchase:create": [
    "backend/erp/erp-fixed-asset/src/main/java/cn/aiedge/erp/fixedasset/controller/FixedAssetPurchaseController.java:32",
+   "backend/erp/erp-fixed-asset/src/main/java/cn/aiedge/erp/fixedasset/controller/FixedAssetPurchaseController.java:34",
    "backend/erp/erp-fixed-asset/src/main/java/cn/aiedge/erp/fixedasset/controller/FixedAssetPurchaseController.java:119"
   ],
   "fixed-asset:purchase:update": [
-   "backend/erp/erp-fixed-asset/src/main/java/cn/aiedge/erp/fixedasset/controller/FixedAssetPurchaseController.java:41"
+   "backend/erp/erp-fixed-asset/src/main/java/cn/aiedge/erp/fixedasset/controller/FixedAssetPurchaseController.java:41",
+   "backend/erp/erp-fixed-asset/src/main/java/cn/aiedge/erp/fixedasset/controller/FixedAssetPurchaseController.java:43"
   ],
   "fixed-asset:purchase:delete": [
-   "backend/erp/erp-fixed-asset/src/main/java/cn/aiedge/erp/fixedasset/controller/FixedAssetPurchaseController.java:52"
+   "backend/erp/erp-fixed-asset/src/main/java/cn/aiedge/erp/fixedasset/controller/FixedAssetPurchaseController.java:52",
+   "backend/erp/erp-fixed-asset/src/main/java/cn/aiedge/erp/fixedasset/controller/FixedAssetPurchaseController.java:54"
   ],
   "fixed-asset:purchase:list": [
-   "backend/erp/erp-fixed-asset/src/main/java/cn/aiedge/erp/fixedasset/controller/FixedAssetPurchaseController.java:62"
+   "backend/erp/erp-fixed-asset/src/main/java/cn/aiedge/erp/fixedasset/controller/FixedAssetPurchaseController.java:62",
+   "backend/erp/erp-fixed-asset/src/main/java/cn/aiedge/erp/fixedasset/controller/FixedAssetPurchaseController.java:64",
+   "backend/erp/erp-fixed-asset/src/main/java/cn/aiedge/erp/fixedasset/controller/FixedAssetPurchaseController.java:132"
   ],
   "fixed-asset:purchase:detail": [
-   "backend/erp/erp-fixed-asset/src/main/java/cn/aiedge/erp/fixedasset/controller/FixedAssetPurchaseController.java:77"
+   "backend/erp/erp-fixed-asset/src/main/java/cn/aiedge/erp/fixedasset/controller/FixedAssetPurchaseController.java:77",
+   "backend/erp/erp-fixed-asset/src/main/java/cn/aiedge/erp/fixedasset/controller/FixedAssetPurchaseController.java:79"
   ],
   "fixed-asset:purchase:submit": [
-   "backend/erp/erp-fixed-asset/src/main/java/cn/aiedge/erp/fixedasset/controller/FixedAssetPurchaseController.java:87"
+   "backend/erp/erp-fixed-asset/src/main/java/cn/aiedge/erp/fixedasset/controller/FixedAssetPurchaseController.java:87",
+   "backend/erp/erp-fixed-asset/src/main/java/cn/aiedge/erp/fixedasset/controller/FixedAssetPurchaseController.java:89"
   ],
   "fixed-asset:purchase:approve": [
    "backend/erp/erp-fixed-asset/src/main/java/cn/aiedge/erp/fixedasset/controller/FixedAssetPurchaseController.java:97",
-   "backend/erp/erp-fixed-asset/src/main/java/cn/aiedge/erp/fixedasset/controller/FixedAssetPurchaseController.java:108"
+   "backend/erp/erp-fixed-asset/src/main/java/cn/aiedge/erp/fixedasset/controller/FixedAssetPurchaseController.java:99",
+   "backend/erp/erp-fixed-asset/src/main/java/cn/aiedge/erp/fixedasset/controller/FixedAssetPurchaseController.java:108",
+   "backend/erp/erp-fixed-asset/src/main/java/cn/aiedge/erp/fixedasset/controller/FixedAssetPurchaseController.java:110"
+  ],
+  "fixed-asset:purchase:accept": [
+   "backend/erp/erp-fixed-asset/src/main/java/cn/aiedge/erp/fixedasset/controller/FixedAssetPurchaseController.java:121"
   ],
   "fixed-asset:purchase:view": [
    "backend/erp/erp-fixed-asset/src/main/java/cn/aiedge/erp/fixedasset/controller/FixedAssetPurchaseController.java:130"
   ],
   "fixed-asset:report:view": [
    "backend/erp/erp-fixed-asset/src/main/java/cn/aiedge/erp/fixedasset/controller/FixedAssetReportController.java:28",
+   "backend/erp/erp-fixed-asset/src/main/java/cn/aiedge/erp/fixedasset/controller/FixedAssetReportController.java:30",
    "backend/erp/erp-fixed-asset/src/main/java/cn/aiedge/erp/fixedasset/controller/FixedAssetReportController.java:38",
+   "backend/erp/erp-fixed-asset/src/main/java/cn/aiedge/erp/fixedasset/controller/FixedAssetReportController.java:40",
    "backend/erp/erp-fixed-asset/src/main/java/cn/aiedge/erp/fixedasset/controller/FixedAssetReportController.java:49",
-   "backend/erp/erp-fixed-asset/src/main/java/cn/aiedge/erp/fixedasset/controller/FixedAssetReportController.java:58"
+   "backend/erp/erp-fixed-asset/src/main/java/cn/aiedge/erp/fixedasset/controller/FixedAssetReportController.java:51",
+   "backend/erp/erp-fixed-asset/src/main/java/cn/aiedge/erp/fixedasset/controller/FixedAssetReportController.java:58",
+   "backend/erp/erp-fixed-asset/src/main/java/cn/aiedge/erp/fixedasset/controller/FixedAssetReportController.java:60"
   ],
   "fixed-asset:transfer:create": [
-   "backend/erp/erp-fixed-asset/src/main/java/cn/aiedge/erp/fixedasset/controller/FixedAssetTransferController.java:30"
+   "backend/erp/erp-fixed-asset/src/main/java/cn/aiedge/erp/fixedasset/controller/FixedAssetTransferController.java:30",
+   "backend/erp/erp-fixed-asset/src/main/java/cn/aiedge/erp/fixedasset/controller/FixedAssetTransferController.java:32"
   ],
   "fixed-asset:transfer:update": [
-   "backend/erp/erp-fixed-asset/src/main/java/cn/aiedge/erp/fixedasset/controller/FixedAssetTransferController.java:39"
+   "backend/erp/erp-fixed-asset/src/main/java/cn/aiedge/erp/fixedasset/controller/FixedAssetTransferController.java:39",
+   "backend/erp/erp-fixed-asset/src/main/java/cn/aiedge/erp/fixedasset/controller/FixedAssetTransferController.java:41"
   ],
   "fixed-asset:transfer:delete": [
-   "backend/erp/erp-fixed-asset/src/main/java/cn/aiedge/erp/fixedasset/controller/FixedAssetTransferController.java:50"
+   "backend/erp/erp-fixed-asset/src/main/java/cn/aiedge/erp/fixedasset/controller/FixedAssetTransferController.java:50",
+   "backend/erp/erp-fixed-asset/src/main/java/cn/aiedge/erp/fixedasset/controller/FixedAssetTransferController.java:52"
   ],
   "fixed-asset:transfer:list": [
-   "backend/erp/erp-fixed-asset/src/main/java/cn/aiedge/erp/fixedasset/controller/FixedAssetTransferController.java:60"
+   "backend/erp/erp-fixed-asset/src/main/java/cn/aiedge/erp/fixedasset/controller/FixedAssetTransferController.java:60",
+   "backend/erp/erp-fixed-asset/src/main/java/cn/aiedge/erp/fixedasset/controller/FixedAssetTransferController.java:62"
   ],
   "fixed-asset:transfer:detail": [
-   "backend/erp/erp-fixed-asset/src/main/java/cn/aiedge/erp/fixedasset/controller/FixedAssetTransferController.java:74"
+   "backend/erp/erp-fixed-asset/src/main/java/cn/aiedge/erp/fixedasset/controller/FixedAssetTransferController.java:74",
+   "backend/erp/erp-fixed-asset/src/main/java/cn/aiedge/erp/fixedasset/controller/FixedAssetTransferController.java:76"
   ],
   "fixed-asset:transfer:approve": [
    "backend/erp/erp-fixed-asset/src/main/java/cn/aiedge/erp/fixedasset/controller/FixedAssetTransferController.java:84",
-   "backend/erp/erp-fixed-asset/src/main/java/cn/aiedge/erp/fixedasset/controller/FixedAssetTransferController.java:95"
+   "backend/erp/erp-fixed-asset/src/main/java/cn/aiedge/erp/fixedasset/controller/FixedAssetTransferController.java:86",
+   "backend/erp/erp-fixed-asset/src/main/java/cn/aiedge/erp/fixedasset/controller/FixedAssetTransferController.java:95",
+   "backend/erp/erp-fixed-asset/src/main/java/cn/aiedge/erp/fixedasset/controller/FixedAssetTransferController.java:97"
   ],
   "mall:config:view": [
    "backend/erp/erp-mall/src/main/java/cn/aiedge/erp/b2b/controller/MallAdminController.java:39"
@@ -10064,6 +10173,182 @@
   ],
   "supplier:dashboard:view": [
    "backend/erp/erp-supplier-portal/src/main/java/cn/aiedge/erp/supplier/controller/SupplierPortalController.java:185"
+  ],
+  "hr:candidate:list": [
+   "backend/hr/hr-base/src/main/java/cn/aiedge/hr/controller/HrCandidateController.java:39",
+   "backend/hr/hr-base/src/main/java/cn/aiedge/hr/controller/HrCandidateController.java:57",
+   "backend/hr/hr-base/src/main/java/cn/aiedge/hr/controller/HrCandidateController.java:67"
+  ],
+  "hr:candidate:create": [
+   "backend/hr/hr-base/src/main/java/cn/aiedge/hr/controller/HrCandidateController.java:81"
+  ],
+  "hr:candidate:update": [
+   "backend/hr/hr-base/src/main/java/cn/aiedge/hr/controller/HrCandidateController.java:91",
+   "backend/hr/hr-base/src/main/java/cn/aiedge/hr/controller/HrCandidateController.java:104",
+   "backend/hr/hr-base/src/main/java/cn/aiedge/hr/controller/HrCandidateController.java:130"
+  ],
+  "hr:candidate:interview": [
+   "backend/hr/hr-base/src/main/java/cn/aiedge/hr/controller/HrCandidateController.java:115"
+  ],
+  "hr:candidate:delete": [
+   "backend/hr/hr-base/src/main/java/cn/aiedge/hr/controller/HrCandidateController.java:140"
+  ],
+  "hr:position:list": [
+   "backend/hr/hr-base/src/main/java/cn/aiedge/hr/controller/HrController.java:64",
+   "backend/hr/hr-base/src/main/java/cn/aiedge/hr/controller/HrController.java:80",
+   "backend/hr/hr-base/src/main/java/cn/aiedge/hr/controller/HrController.java:87",
+   "backend/hr/hr-base/src/main/java/cn/aiedge/hr/controller/HrController.java:94",
+   "backend/hr/hr-base/src/main/java/cn/aiedge/hr/controller/HrController.java:133"
+  ],
+  "hr:position:create": [
+   "backend/hr/hr-base/src/main/java/cn/aiedge/hr/controller/HrController.java:101",
+   "backend/hr/hr-base/src/main/java/cn/aiedge/hr/controller/HrController.java:108"
+  ],
+  "hr:position:update": [
+   "backend/hr/hr-base/src/main/java/cn/aiedge/hr/controller/HrController.java:116"
+  ],
+  "hr:position:delete": [
+   "backend/hr/hr-base/src/main/java/cn/aiedge/hr/controller/HrController.java:125"
+  ],
+  "hr:employee:list": [
+   "backend/hr/hr-base/src/main/java/cn/aiedge/hr/controller/HrController.java:142",
+   "backend/hr/hr-base/src/main/java/cn/aiedge/hr/controller/HrController.java:183",
+   "backend/hr/hr-base/src/main/java/cn/aiedge/hr/controller/HrController.java:254",
+   "backend/hr/hr-base/src/main/java/cn/aiedge/hr/controller/HrController.java:261"
+  ],
+  "hr:employee:create": [
+   "backend/hr/hr-base/src/main/java/cn/aiedge/hr/controller/HrController.java:176",
+   "backend/hr/hr-base/src/main/java/cn/aiedge/hr/controller/HrController.java:190"
+  ],
+  "hr:employee:update": [
+   "backend/hr/hr-base/src/main/java/cn/aiedge/hr/controller/HrController.java:198"
+  ],
+  "hr:employee:delete": [
+   "backend/hr/hr-base/src/main/java/cn/aiedge/hr/controller/HrController.java:207",
+   "backend/hr/hr-base/src/main/java/cn/aiedge/hr/controller/HrController.java:215"
+  ],
+  "hr:employee:status": [
+   "backend/hr/hr-base/src/main/java/cn/aiedge/hr/controller/HrController.java:223",
+   "backend/hr/hr-base/src/main/java/cn/aiedge/hr/controller/HrController.java:231",
+   "backend/hr/hr-base/src/main/java/cn/aiedge/hr/controller/HrController.java:242"
+  ],
+  "hr:contract:list": [
+   "backend/hr/hr-base/src/main/java/cn/aiedge/hr/controller/HrController.java:277",
+   "backend/hr/hr-base/src/main/java/cn/aiedge/hr/controller/HrController.java:292",
+   "backend/hr/hr-base/src/main/java/cn/aiedge/hr/controller/HrController.java:306"
+  ],
+  "hr:contract:create": [
+   "backend/hr/hr-base/src/main/java/cn/aiedge/hr/controller/HrController.java:299",
+   "backend/hr/hr-base/src/main/java/cn/aiedge/hr/controller/HrController.java:313"
+  ],
+  "hr:contract:update": [
+   "backend/hr/hr-base/src/main/java/cn/aiedge/hr/controller/HrController.java:320",
+   "backend/hr/hr-base/src/main/java/cn/aiedge/hr/controller/HrController.java:329"
+  ],
+  "hr:contract:delete": [
+   "backend/hr/hr-base/src/main/java/cn/aiedge/hr/controller/HrController.java:337"
+  ],
+  "hr:attendance:list": [
+   "backend/hr/hr-base/src/main/java/cn/aiedge/hr/controller/HrController.java:347",
+   "backend/hr/hr-base/src/main/java/cn/aiedge/hr/controller/HrController.java:364",
+   "backend/hr/hr-base/src/main/java/cn/aiedge/hr/controller/HrController.java:427",
+   "backend/hr/hr-base/src/main/java/cn/aiedge/hr/controller/HrController.java:437"
+  ],
+  "hr:attendance:clock": [
+   "backend/hr/hr-base/src/main/java/cn/aiedge/hr/controller/HrController.java:371",
+   "backend/hr/hr-base/src/main/java/cn/aiedge/hr/controller/HrController.java:379"
+  ],
+  "hr:attendance:update": [
+   "backend/hr/hr-base/src/main/java/cn/aiedge/hr/controller/HrController.java:387",
+   "backend/hr/hr-base/src/main/java/cn/aiedge/hr/controller/HrController.java:394",
+   "backend/hr/hr-base/src/main/java/cn/aiedge/hr/controller/HrController.java:403"
+  ],
+  "hr:attendance:delete": [
+   "backend/hr/hr-base/src/main/java/cn/aiedge/hr/controller/HrController.java:411",
+   "backend/hr/hr-base/src/main/java/cn/aiedge/hr/controller/HrController.java:419"
+  ],
+  "hr:attendance:rule": [
+   "backend/hr/hr-base/src/main/java/cn/aiedge/hr/controller/HrController.java:444"
+  ],
+  "hr:leave:list": [
+   "backend/hr/hr-base/src/main/java/cn/aiedge/hr/controller/HrController.java:453",
+   "backend/hr/hr-base/src/main/java/cn/aiedge/hr/controller/HrController.java:470",
+   "backend/hr/hr-base/src/main/java/cn/aiedge/hr/controller/HrController.java:477",
+   "backend/hr/hr-base/src/main/java/cn/aiedge/hr/controller/HrController.java:533",
+   "backend/hr/hr-base/src/main/java/cn/aiedge/hr/controller/HrController.java:541",
+   "backend/hr/hr-base/src/main/java/cn/aiedge/hr/controller/HrController.java:555"
+  ],
+  "hr:leave:create": [
+   "backend/hr/hr-base/src/main/java/cn/aiedge/hr/controller/HrController.java:484"
+  ],
+  "hr:leave:update": [
+   "backend/hr/hr-base/src/main/java/cn/aiedge/hr/controller/HrController.java:492",
+   "backend/hr/hr-base/src/main/java/cn/aiedge/hr/controller/HrController.java:517"
+  ],
+  "hr:leave:approve": [
+   "backend/hr/hr-base/src/main/java/cn/aiedge/hr/controller/HrController.java:501",
+   "backend/hr/hr-base/src/main/java/cn/aiedge/hr/controller/HrController.java:509"
+  ],
+  "hr:leave:delete": [
+   "backend/hr/hr-base/src/main/java/cn/aiedge/hr/controller/HrController.java:525"
+  ],
+  "hr:leave:quota": [
+   "backend/hr/hr-base/src/main/java/cn/aiedge/hr/controller/HrController.java:548"
+  ],
+  "hr:salary:list": [
+   "backend/hr/hr-base/src/main/java/cn/aiedge/hr/controller/HrController.java:565",
+   "backend/hr/hr-base/src/main/java/cn/aiedge/hr/controller/HrController.java:578",
+   "backend/hr/hr-base/src/main/java/cn/aiedge/hr/controller/HrController.java:585",
+   "backend/hr/hr-base/src/main/java/cn/aiedge/hr/controller/HrController.java:617",
+   "backend/hr/hr-base/src/main/java/cn/aiedge/hr/controller/HrController.java:633",
+   "backend/hr/hr-base/src/main/java/cn/aiedge/hr/controller/HrController.java:679"
+  ],
+  "hr:salary:update": [
+   "backend/hr/hr-base/src/main/java/cn/aiedge/hr/controller/HrController.java:592",
+   "backend/hr/hr-base/src/main/java/cn/aiedge/hr/controller/HrController.java:600"
+  ],
+  "hr:salary:delete": [
+   "backend/hr/hr-base/src/main/java/cn/aiedge/hr/controller/HrController.java:609",
+   "backend/hr/hr-base/src/main/java/cn/aiedge/hr/controller/HrController.java:664"
+  ],
+  "hr:salary:confirm": [
+   "backend/hr/hr-base/src/main/java/cn/aiedge/hr/controller/HrController.java:640",
+   "backend/hr/hr-base/src/main/java/cn/aiedge/hr/controller/HrController.java:648",
+   "backend/hr/hr-base/src/main/java/cn/aiedge/hr/controller/HrController.java:656"
+  ],
+  "hr:salary:generate": [
+   "backend/hr/hr-base/src/main/java/cn/aiedge/hr/controller/HrController.java:672"
+  ],
+  "hr:performance:list": [
+   "backend/hr/hr-base/src/main/java/cn/aiedge/hr/controller/HrController.java:689",
+   "backend/hr/hr-base/src/main/java/cn/aiedge/hr/controller/HrController.java:706",
+   "backend/hr/hr-base/src/main/java/cn/aiedge/hr/controller/HrController.java:746"
+  ],
+  "hr:performance:update": [
+   "backend/hr/hr-base/src/main/java/cn/aiedge/hr/controller/HrController.java:713",
+   "backend/hr/hr-base/src/main/java/cn/aiedge/hr/controller/HrController.java:721"
+  ],
+  "hr:performance:confirm": [
+   "backend/hr/hr-base/src/main/java/cn/aiedge/hr/controller/HrController.java:730"
+  ],
+  "hr:performance:delete": [
+   "backend/hr/hr-base/src/main/java/cn/aiedge/hr/controller/HrController.java:738"
+  ],
+  "hr:recruitment:list": [
+   "backend/hr/hr-base/src/main/java/cn/aiedge/hr/controller/HrRecruitmentController.java:39",
+   "backend/hr/hr-base/src/main/java/cn/aiedge/hr/controller/HrRecruitmentController.java:59",
+   "backend/hr/hr-base/src/main/java/cn/aiedge/hr/controller/HrRecruitmentController.java:74",
+   "backend/hr/hr-base/src/main/java/cn/aiedge/hr/controller/HrRecruitmentController.java:84"
+  ],
+  "hr:recruitment:create": [
+   "backend/hr/hr-base/src/main/java/cn/aiedge/hr/controller/HrRecruitmentController.java:98"
+  ],
+  "hr:recruitment:update": [
+   "backend/hr/hr-base/src/main/java/cn/aiedge/hr/controller/HrRecruitmentController.java:108",
+   "backend/hr/hr-base/src/main/java/cn/aiedge/hr/controller/HrRecruitmentController.java:131"
+  ],
+  "hr:recruitment:delete": [
+   "backend/hr/hr-base/src/main/java/cn/aiedge/hr/controller/HrRecruitmentController.java:120"
   ],
   "wms:borrow:list": [
    "backend/wms/src/main/java/cn/aiedge/wms/controller/BorrowController.java:38",

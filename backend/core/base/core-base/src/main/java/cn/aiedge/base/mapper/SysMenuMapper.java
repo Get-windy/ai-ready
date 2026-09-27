@@ -5,6 +5,7 @@ import com.baomidou.mybatisplus.annotation.InterceptorIgnore;
 import com.baomidou.mybatisplus.core.mapper.BaseMapper;
 import org.apache.ibatis.annotations.Mapper;
 import org.apache.ibatis.annotations.Param;
+import org.apache.ibatis.annotations.Select;
 
 import java.util.List;
 
@@ -64,4 +65,13 @@ public interface SysMenuMapper extends BaseMapper<SysMenu> {
      */
     @InterceptorIgnore(tenantLine = "true")
     List<SysMenu> selectMenusByIds(@Param("menuIds") List<Long> menuIds);
+
+    /**
+     * 取「菜单码 → 所属模块」映射（只投影两列）。
+     *
+     * <p>与 {@code SysPermissionMapper#selectCodeModuleCodes} 同口径：归属是数据自带的列。</p>
+     */
+    @Select("SELECT menu_code, module_code FROM sys_menu "
+            + "WHERE deleted = 0 AND menu_code IS NOT NULL AND module_code IS NOT NULL")
+    List<SysMenu> selectCodeModuleCodes();
 }

@@ -18,7 +18,9 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.stream.Collectors;
@@ -160,62 +162,84 @@ public class RecordRuleServiceImpl implements RecordRuleService {
         }
     }
 
+    /**
+     * 装配某模型在某次操作下生效的 domain 过滤表达式。
+     *
+     * <p><b>组合语义对齐 Odoo {@code ir.rule._compute_domain}</b>（这是本方法 2026-09-27 修正的核心）：
+     * <ul>
+     *   <li><b>全局规则（{@code global = true}）取交集 AND</b> —— 它们的作用是「永远收窄」，
+     *       不允许被任何更宽的组规则放宽。多公司隔离、跨租户禁看这类底线规则必须写成 global。</li>
+     *   <li><b>组/用户规则取并集 OR</b> —— 用户命中任意一条即可访问，这是「可扩展」的那一半。</li>
+     *   <li>两者再取交集：{@code AND(全局交集, OR(组并集))}。</li>
+     * </ul>
+     * 修正前把 global 也丢进同一个列表里做全 OR，后果是**一条限制性全局规则只会放宽访问**：
+     * 用户命中的任何一条更宽的组规则都会让限制失效，且症状是「配了限制反而更多人能看」，
+     * 静默、极难排查。</p>
+     *
+     * <p>无适用规则时返回 {@code null}（= 不注入、不限制），与 Odoo 一致：``ir.rule``
+     * 只管「能访问哪些行」，「能不能做这个操作」由功能权限层（{@code @SaCheckPermission}）把关。</p>
+     */
     @Override
     public String buildDomainFilter(String modelName, PermissionContext context) {
-        List<RecordRule> allRules = new ArrayList<>();
-
-        List<RecordRule> globalRules = ruleMapper.selectGlobalRules(modelName);
-        allRules.addAll(globalRules);
-
-        if (context.getUserId() != null) {
-            List<RecordRule> userRules = ruleMapper.selectByModelAndUser(modelName, context.getUserId());
-            allRules.addAll(userRules);
-        }
-
-        if (context.getGroupIds() != null && !context.getGroupIds().isEmpty()) {
-            String groupIds = context.getGroupIds().stream()
-                    .map(String::valueOf)
-                    .collect(Collectors.joining(","));
-            List<RecordRule> groupRules = ruleMapper.selectByGroups(groupIds);
-            allRules.addAll(groupRules.stream()
-                    .filter(r -> r.getModelName().equals(modelName))
-                    .collect(Collectors.toList()));
-        }
-
-        if (allRules.isEmpty()) {
+        List<RecordRule> applicable = loadApplicableRules(modelName, context);
+        if (applicable.isEmpty()) {
             return null;
         }
 
-        List<String> domains = allRules.stream()
-                .filter(r -> hasPermission(r, context.getOperation()))
+        String globalDomain = joinDomains(
+                applicable.stream().filter(RecordRuleServiceImpl::isGlobalRule).toList(), "&");
+        String scopedDomain = joinDomains(
+                applicable.stream().filter(r -> !isGlobalRule(r)).toList(), "|");
+
+        if (globalDomain == null) {
+            return scopedDomain;
+        }
+        if (scopedDomain == null) {
+            return globalDomain;
+        }
+        return "[\"&\", " + globalDomain + ", " + scopedDomain + "]";
+    }
+
+    /**
+     * 把多条规则的 domain 用前缀运算符（{@code &} 交集 / {@code |} 并集）折叠成一条 domain。
+     *
+     * <p>输出本身是合法 Odoo domain：{@code ["|", d1, d2, d3]} 由消费方
+     * （{@code RecordRuleInterceptor#toExpression}）从左到右折叠为 {@code ((d1 OR d2) OR d3)}。</p>
+     *
+     * @return 折叠结果；无任何非空 domain 时返回 {@code null}
+     */
+    private static String joinDomains(List<RecordRule> rules, String operator) {
+        List<String> domains = rules.stream()
                 .map(RecordRule::getDomain)
                 .filter(StrUtil::isNotBlank)
-                .collect(Collectors.toList());
-
+                .distinct()
+                .toList();
         if (domains.isEmpty()) {
             return null;
         }
-
         if (domains.size() == 1) {
             return domains.get(0);
         }
+        return "[\"" + operator + "\", " + String.join(", ", domains) + "]";
+    }
 
-        return "[\"|\", " + domains.stream().collect(Collectors.joining(", ")) + "]";
+    private static boolean isGlobalRule(RecordRule rule) {
+        return Boolean.TRUE.equals(rule.getGlobal());
     }
 
     @Override
-    public String buildReadDomainFilter(String modelName, Long userId, List<Long> groupIds) {
+    public String buildDomainFilter(String modelName, String operation, Long userId, List<Long> groupIds) {
         if (StrUtil.isBlank(modelName)) {
             return null;
         }
         PermissionContext context = new PermissionContext();
         context.setModelName(modelName);
         context.setUserId(userId);
+        context.setOperation(operation);
         if (groupIds != null) {
             // 复制一份：调用方（拦截器）传的是不可变集合，且本对象只读，避免共享可变引用
             context.setGroupIds(new ArrayList<>(groupIds));
         }
-        context.setOperation("read");
         return buildDomainFilter(modelName, context);
     }
 
@@ -253,25 +277,52 @@ public class RecordRuleServiceImpl implements RecordRuleService {
         enabledModelsExpireAt = 0L;
     }
 
+    /**
+     * 逐记录评估是否可访问，与 {@link #buildDomainFilter} **同口径**：
+     * 全局规则必须全部满足（AND），组/用户规则任一满足即可（OR）。
+     */
     @Override
     public boolean checkRecordAccess(String modelName, Long recordId, String operation, PermissionContext context) {
-        List<RecordRule> rules = getApplicableRules(modelName, context);
+        PermissionContext effective = context;
+        if (effective == null) {
+            effective = new PermissionContext();
+        }
+        if (StrUtil.isBlank(effective.getOperation())) {
+            effective.setOperation(operation);
+        }
+        if (StrUtil.isBlank(effective.getModelName())) {
+            effective.setModelName(modelName);
+        }
 
-        for (RecordRule rule : rules) {
-            if (!hasPermission(rule, operation)) {
-                continue;
-            }
+        List<RecordRule> applicable = loadApplicableRules(modelName, effective);
 
-            if (rule.getDomain() == null || rule.getDomain().isEmpty()) {
-                return true;
-            }
-
-            if (evaluateDomain(rule.getDomain(), context)) {
-                return true;
+        // 全局规则：全部必须通过（交集语义，任一条不满足即拒绝）
+        for (RecordRule rule : applicable) {
+            if (isGlobalRule(rule) && !matchesRule(rule, effective)) {
+                return false;
             }
         }
 
+        // 组/用户规则：任一条通过即可（并集语义）
+        List<RecordRule> scoped = applicable.stream().filter(r -> !isGlobalRule(r)).toList();
+        if (scoped.isEmpty()) {
+            // 没有组规则 ⇒ 组这一半不构成限制；只剩全局规则的结果已经算完
+            return true;
+        }
+        for (RecordRule rule : scoped) {
+            if (matchesRule(rule, effective)) {
+                return true;
+            }
+        }
         return false;
+    }
+
+    /** 单条规则是否满足：空 domain 表示「本条不限制」，恒通过 */
+    private boolean matchesRule(RecordRule rule, PermissionContext context) {
+        if (StrUtil.isBlank(rule.getDomain())) {
+            return true;
+        }
+        return evaluateDomain(rule.getDomain(), context);
     }
 
     @Override
@@ -296,40 +347,54 @@ public class RecordRuleServiceImpl implements RecordRuleService {
         }
     }
 
-    private List<RecordRule> getApplicableRules(String modelName, PermissionContext context) {
-        List<RecordRule> rules = new ArrayList<>();
+    /**
+     * 取「对该模型、该用户、该操作」生效的全部规则。
+     *
+     * <p>三类来源（全局 / 用户 / 组）可能有重叠（同一规则既挂 {@code user_id} 又挂 {@code group_id}），
+     * 按 id 去重；最后按操作的 {@code perm_*} 位过滤。</p>
+     */
+    private List<RecordRule> loadApplicableRules(String modelName, PermissionContext context) {
+        if (StrUtil.isBlank(modelName) || context == null) {
+            return List.of();
+        }
 
-        List<RecordRule> globalRules = ruleMapper.selectGlobalRules(modelName);
-        rules.addAll(globalRules);
+        Map<Long, RecordRule> byId = new LinkedHashMap<>();
+        addAll(byId, ruleMapper.selectGlobalRules(modelName));
 
         if (context.getUserId() != null) {
-            List<RecordRule> userRules = ruleMapper.selectByModelAndUser(modelName, context.getUserId());
-            rules.addAll(userRules);
+            addAll(byId, ruleMapper.selectByModelAndUser(modelName, context.getUserId()));
+        }
+        List<Long> groupIds = context.getGroupIds();
+        if (groupIds != null && !groupIds.isEmpty()) {
+            addAll(byId, ruleMapper.selectByModelAndGroups(modelName, groupIds));
         }
 
-        if (context.getGroupIds() != null && !context.getGroupIds().isEmpty()) {
-            for (Long groupId : context.getGroupIds()) {
-                List<RecordRule> groupRules = ruleMapper.selectByModelAndGroup(modelName, groupId);
-                rules.addAll(groupRules);
+        return byId.values().stream()
+                .filter(r -> hasPermission(r, context.getOperation()))
+                .toList();
+    }
+
+    private static void addAll(Map<Long, RecordRule> byId, List<RecordRule> rules) {
+        if (rules == null) {
+            return;
+        }
+        for (RecordRule rule : rules) {
+            if (rule != null && rule.getId() != null) {
+                byId.putIfAbsent(rule.getId(), rule);
             }
         }
-
-        return rules;
     }
 
     private boolean hasPermission(RecordRule rule, String operation) {
-        switch (operation.toLowerCase()) {
-            case "read":
-                return rule.getPermRead() == 1;
-            case "write":
-                return rule.getPermWrite() == 1;
-            case "create":
-                return rule.getPermCreate() == 1;
-            case "delete":
-                return rule.getPermDelete() == 1;
-            default:
-                return false;
-        }
+        // operation 缺失时按只读处理：宁可套上读限制，也不因为参数没传就整条规则失效
+        String op = StrUtil.isBlank(operation) ? "read" : operation.trim().toLowerCase();
+        return switch (op) {
+            case "read" -> rule.getPermRead() != null && rule.getPermRead() == 1;
+            case "write" -> rule.getPermWrite() != null && rule.getPermWrite() == 1;
+            case "create" -> rule.getPermCreate() != null && rule.getPermCreate() == 1;
+            case "delete" -> rule.getPermDelete() != null && rule.getPermDelete() == 1;
+            default -> false;
+        };
     }
 
     private boolean evaluateDomainArray(JSONArray domain, PermissionContext context) {
@@ -356,7 +421,12 @@ public class RecordRuleServiceImpl implements RecordRuleService {
             String operator = domain.getStr(1);
             Object value = domain.get(2);
 
-            Object fieldValue = context.getRecordData().get(field);
+            Map<String, Object> recordData = context.getRecordData();
+            if (recordData == null) {
+                // 逐记录评估必须拿到记录数据；拿不到就判不出「满足」⇒ fail-closed
+                return false;
+            }
+            Object fieldValue = recordData.get(field);
             return evaluateCondition(fieldValue, operator, value);
         }
 

@@ -840,3 +840,58 @@ node tools/e2e-system.cjs → 通过 66 / 失败 1
 **未新增任何方法**。替换后残留强制转型 0 处；`mvn -pl erp/erp-partner -am compile` 通过。
 
 > 注：该文件同时是并行会话双写改造的邻近区域，但其 mtime 为 09-21（未被对方改动），故本次改动无冲突。
+
+---
+
+## 15. 剩余三项处理（2026-09-27）
+
+### 15.1 P0-3 告警触发接线 —— **已实现**（待重启验证）
+
+| 改动 | 文件 |
+|---|---|
+| 采集完成后评估 CPU/内存/磁盘三个指标 | `monitor/service/impl/SystemMonitorServiceImpl.java`（`getCurrentMetrics()` 末尾调 `evaluateAlertRules(metrics)`） |
+| 新增**静默期**（同一指标 5 分钟内已有告警则跳过） | `monitor/service/impl/AlertRuleServiceImpl.java`（`SILENCE_MINUTES` + `isInSilencePeriod()`） |
+
+**为什么必须有静默期**：实时指标**每 30 秒**采一次；若 CPU 持续 >90%，没有静默期就会每 30 秒往 `sys_alert_history` 插一条（一天 2880 条），把告警历史变成噪声。
+静默期查 `sys_alert_history`（而非进程内 Map）—— 多实例部署下才准，且重启不失效；检查失败按"不在静默期"处理（宁可多报，不可漏报）。
+
+metric_name 口径与 `sys_alert_rule` 现有规则一致：`cpu_usage` / `memory_usage` / `disk_usage`。
+告警评估异常只记日志，**绝不影响指标采集本身**。
+
+### 15.2 P0-4 慢查询采集 —— **已实现**（待重启验证）
+
+**新增** `datasource/collector/SlowQueryCollector.java`：
+- `@Scheduled` 周期采样（默认 30s 一轮、首轮延迟 60s，可用 `aiedge.slow-query.*` 配置覆盖）
+- 取数用 `pg_stat_activity`（**本库未装 `pg_stat_statements`**），采「当前活动且已超阈值」的语句
+- **去重**：同一 `query_text` 10 分钟内只落一条（否则一个持续十几分钟的慢查询会被反复采集）
+- 阈值默认 1000ms，单轮上限 50 条
+- 采集失败只记 warn，不抛异常
+
+**如实登记的能力边界**（写进了类注释）：
+- 采样方式的固有盲区 —— 执行时间未跨过采样点的、以及**已结束**的慢查询采不到；若后续装上 `pg_stat_statements`，只需替换取数 SQL；
+- `sys_slow_query` 的 `rows_examined` / `rows_sent` / `lock_time_ms` 是 **MySQL 慢日志口径**，PG 的 `pg_stat_statements`/`pg_stat_activity` 都不提供 ⇒ 这些列**留空，不编数字**。
+
+### 15.3 P0-5 平台角色补权限种子 —— **已由并行会话完成，无需重复做** ✅
+
+核查发现并行会话的迁移 **`V11.528.0__Seed_Preset_Roles.sql`（2026-09-27）** 已解决该问题，且做法优于本报告原建议
+（新增**专职预置角色**，而不是给旧角色堆权限）：
+
+| 角色 | 权限总数 | 其中 `system:*` | 定位 |
+|---|---|---|---|
+| `PLATFORM_OPS` 平台运维 | 150 | **150** | 平台级：系统监控、调度任务、日志、模块与租户技术配置 |
+| `PLATFORM_SUPPORT` 平台客服 | 726 | **55** | 平台级：只读查看租户与业务数据，用于支持排障 |
+| `SUPER_ADMIN` | 1850 | 150 | 保持原样 |
+
+该迁移还固化了 3 平台级 + 9 租户级 + 4 财务岗责角色（SoD），并立了两条硬规则
+（租户级预置角色不得持有平台专属模块权限码；`TENANT_ADMIN` 必须持有全部 `tenant-admin:*`）。
+**结论：本项关闭，不重复实施。**
+
+> 遗留观察：`SYSTEM_ADMIN`（id 2065122951570362369）仍是 **0 个 `system:*`** —— 并行会话选择了"新增 PLATFORM_OPS"而非改造它。
+> 若该角色已废弃，建议后续单独清理；若仍在使用，其命名与能力不符的问题依旧存在。
+
+### 15.4 验证脚本已就绪
+
+`tools/verify-alert-slowquery.cjs`：临时把 CPU 告警阈值改成 0 强制越界 → 调实时指标接口 → 查 `sys_alert_history`（**验证后自动复原阈值**）；
+另开 `pg_sleep(3)` 连接占位 → 等采集器扫到 → 查 `sys_slow_query`。
+
+**前置条件**：后端需重启到含本轮改动的 jar（否则 `/monitor/**` 仍无告警触发、`sys_slow_query` 仍无写入方）。

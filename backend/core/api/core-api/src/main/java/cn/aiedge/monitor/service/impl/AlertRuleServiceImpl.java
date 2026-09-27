@@ -28,6 +28,16 @@ public class AlertRuleServiceImpl implements AlertRuleService {
     private final AlertHistoryMapper alertHistoryMapper;
 
     /**
+     * 同一指标的告警**静默期**（分钟）。
+     *
+     * <p>为什么必须有：本类的 {@code checkAndAlert} 由指标采集链路调用（见
+     * {@code SystemMonitorServiceImpl#getCurrentMetrics}），而实时指标是**每 30 秒**采一次。
+     * 若 CPU 持续 95%，没有静默期就会每 30 秒往 {@code sys_alert_history} 插一条 —— 一天 2880 条，
+     * 把告警历史表变成噪声。</p>
+     */
+    private static final int SILENCE_MINUTES = 5;
+
+    /**
      * 真实的Webhook服务，可选注入。
      * 未加载 core-notification 模块或未配置时该字段为 null，此时退回日志模拟通知。
      */
@@ -87,6 +97,27 @@ public class AlertRuleServiceImpl implements AlertRuleService {
         return alertRuleMapper.selectList(wrapper);
     }
 
+    /**
+     * 指标是否处于静默期：{@code SILENCE_MINUTES} 分钟内已有同指标的告警记录。
+     *
+     * <p>用 {@code sys_alert_history} 而不是进程内 Map —— 后者在多实例部署下各算各的，
+     * 且重启即失效。</p>
+     *
+     * <p>检查失败时按「不在静默期」处理（宁可多报，不可漏报）。</p>
+     */
+    private boolean isInSilencePeriod(String metricName) {
+        try {
+            LocalDateTime since = LocalDateTime.now().minusMinutes(SILENCE_MINUTES);
+            Long cnt = alertHistoryMapper.selectCount(new LambdaQueryWrapper<AlertHistory>()
+                    .eq(AlertHistory::getMetricName, metricName)
+                    .ge(AlertHistory::getAlertTime, since));
+            return cnt != null && cnt > 0;
+        } catch (Exception e) {
+            log.warn("[告警] 静默期检查失败，本次按「不在静默期」处理: metric={}, 原因={}", metricName, e.getMessage());
+            return false;
+        }
+    }
+
     @Override
     public List<Map<String, Object>> checkAndAlert(String metricName, double value, Long tenantId) {
         List<Map<String, Object>> triggeredAlerts = new ArrayList<>();
@@ -97,6 +128,11 @@ public class AlertRuleServiceImpl implements AlertRuleService {
 
         for (AlertRule rule : rules) {
             if (rule.isTriggered(value)) {
+                // 静默期：期内已有同指标告警则跳过，避免实时采集（30s 一次）把历史表刷爆
+                if (isInSilencePeriod(metricName)) {
+                    log.debug("[告警] 指标 {} 处于静默期（{} 分钟内已有记录），本次跳过", metricName, SILENCE_MINUTES);
+                    continue;
+                }
                 String message = String.format("%s: %s = %.2f (threshold: %s %.2f)",
                         rule.getSeverity(), metricName, value, rule.getOperator(), rule.getThreshold());
 

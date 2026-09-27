@@ -29,7 +29,7 @@ public class FixedAssetCategoryController {
     @Operation(summary = "创建分类")
     @SaCheckPermission("fixed-asset:category:create")
     @PostMapping
-    @RequiresPermission("erp:fixed-asset:category:create")
+    @RequiresPermission("fixed-asset:category:create")
     public ApiResponse<FixedAssetCategoryDTO> create(@Valid @RequestBody FixedAssetCategoryDTO dto) {
         FixedAssetCategoryDTO result = categoryService.create(dto);
         return ApiResponse.success("分类创建成功", result);
@@ -38,7 +38,7 @@ public class FixedAssetCategoryController {
     @Operation(summary = "更新分类")
     @SaCheckPermission("fixed-asset:category:update")
     @PutMapping("/{id}")
-    @RequiresPermission("erp:fixed-asset:category:update")
+    @RequiresPermission("fixed-asset:category:update")
     public ApiResponse<FixedAssetCategoryDTO> update(
             @Parameter(description = "分类ID") @PathVariable Long id,
             @Valid @RequestBody FixedAssetCategoryDTO dto) {
@@ -49,7 +49,7 @@ public class FixedAssetCategoryController {
     @Operation(summary = "删除分类")
     @SaCheckPermission("fixed-asset:category:delete")
     @DeleteMapping("/{id}")
-    @RequiresPermission("erp:fixed-asset:category:delete")
+    @RequiresPermission("fixed-asset:category:delete")
     public ApiResponse<Void> delete(
             @Parameter(description = "分类ID") @PathVariable Long id) {
         categoryService.delete(id);
@@ -59,7 +59,7 @@ public class FixedAssetCategoryController {
     @Operation(summary = "获取分类详情")
     @SaCheckPermission("fixed-asset:category:detail")
     @GetMapping("/{id}")
-    @RequiresPermission("erp:fixed-asset:category:query")
+    @RequiresPermission("fixed-asset:category:detail")
     public ApiResponse<FixedAssetCategoryDTO> getById(
             @Parameter(description = "分类ID") @PathVariable Long id) {
         FixedAssetCategoryDTO result = categoryService.getById(id);
@@ -69,7 +69,7 @@ public class FixedAssetCategoryController {
     @Operation(summary = "获取所有分类")
     @SaCheckPermission("fixed-asset:category:list")
     @GetMapping("/list")
-    @RequiresPermission("erp:fixed-asset:category:list")
+    @RequiresPermission("fixed-asset:category:list")
     public ApiResponse<List<FixedAssetCategoryDTO>> getAll() {
         List<FixedAssetCategoryDTO> result = categoryService.getAll();
         return ApiResponse.success(result);
@@ -78,7 +78,7 @@ public class FixedAssetCategoryController {
     @Operation(summary = "获取分类树")
     @SaCheckPermission("fixed-asset:category:list")
     @GetMapping("/tree")
-    @RequiresPermission("erp:fixed-asset:category:list")
+    @RequiresPermission("fixed-asset:category:list")
     public ApiResponse<List<Map<String, Object>>> getTree() {
         List<Map<String, Object>> tree = categoryService.getTree();
         return ApiResponse.success(tree);

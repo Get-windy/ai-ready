@@ -29,15 +29,23 @@ import net.sf.jsqlparser.expression.operators.relational.MinorThan;
 import net.sf.jsqlparser.expression.operators.relational.MinorThanEquals;
 import net.sf.jsqlparser.expression.operators.relational.NotEqualsTo;
 import net.sf.jsqlparser.expression.operators.relational.ParenthesedExpressionList;
+import net.sf.jsqlparser.parser.CCJSqlParserUtil;
 import net.sf.jsqlparser.schema.Column;
+import net.sf.jsqlparser.schema.Table;
+import net.sf.jsqlparser.statement.Statement;
+import net.sf.jsqlparser.statement.delete.Delete;
 import net.sf.jsqlparser.statement.select.PlainSelect;
 import net.sf.jsqlparser.statement.select.Select;
+import net.sf.jsqlparser.statement.update.Update;
 import org.apache.ibatis.executor.Executor;
+import org.apache.ibatis.executor.statement.StatementHandler;
 import org.apache.ibatis.mapping.BoundSql;
 import org.apache.ibatis.mapping.MappedStatement;
+import org.apache.ibatis.mapping.SqlCommandType;
 import org.apache.ibatis.session.ResultHandler;
 import org.apache.ibatis.session.RowBounds;
 
+import java.sql.Connection;
 import java.sql.SQLException;
 import java.util.ArrayList;
 import java.util.List;
@@ -151,9 +159,134 @@ public class RecordRuleInterceptor extends JsqlParserSupport implements InnerInt
         }
 
         // 本仓「组」即角色（sys_record_rule.group_id ↔ sys_user_role.role_id）
+        return buildExpression(model, "read", userId);
+    }
+
+    /**
+     * 写路径（UPDATE / DELETE）的规则注入，对齐 Odoo {@code ir.rule} 对 {@code write}/{@code unlink} 生效。
+     *
+     * <p><b>为什么必须做</b>：只有 SELECT 受规则约束时，用户虽然「看不到」某条记录，
+     * 却仍能用它的 id 直接发起修改/删除 —— 即「能改到自己看不到的单据」。
+     * Odoo 的做法是把同一个 domain 作为写操作 WHERE 的一部分，本方法照做。</p>
+     *
+     * <p><b>为什么走 {@code beforePrepare} 而不是 {@code beforeUpdate}</b>：
+     * MP 的 {@code beforeUpdate} 拿不到 {@link BoundSql}（无法改写 SQL），
+     * 租户拦截器处理 UPDATE/DELETE 也正是走 {@code beforePrepare} + {@code parserMulti}。</p>
+     *
+     * <p><b>放弃的条件</b>：多表 UPDATE/DELETE（裸列名歧义）、规则集为空、本表未配规则、
+     * 未登录、超管。任何异常都只记日志不注入（与查询路径同口径），绝不把请求打挂。</p>
+     */
+    @Override
+    public void beforePrepare(StatementHandler sh, Connection connection, Integer transactionTimeout) {
+        PluginUtils.MPStatementHandler mpSh = PluginUtils.mpStatementHandler(sh);
+        MappedStatement ms = mpSh.mappedStatement();
+        SqlCommandType commandType = ms.getSqlCommandType();
+        if (commandType != SqlCommandType.UPDATE && commandType != SqlCommandType.DELETE) {
+            return;
+        }
+        if (!processing.compareAndSet(false, true)) {
+            return;
+        }
+        try {
+            Set<String> enabled = recordRuleService.getEnabledRecordRuleModels();
+            if (enabled == null || enabled.isEmpty()) {
+                return;
+            }
+            PluginUtils.MPBoundSql mpBs = mpSh.mPBoundSql();
+            String model = resolveDmlModelName(mpBs.sql(), commandType);
+            if (model == null || !enabled.contains(model)) {
+                return;
+            }
+            Long userId = permissionService.getCurrentUserId();
+            if (userId == null || permissionService.isSuperAdmin()) {
+                return;
+            }
+            String operation = commandType == SqlCommandType.UPDATE ? "write" : "delete";
+            Expression expression = buildExpression(model, operation, userId);
+            if (expression == null) {
+                return;
+            }
+            mpBs.sql(parserMulti(mpBs.sql(), expression));
+        } catch (Exception e) {
+            log.warn("记录规则写路径过滤注入失败，本次 {} 不注入: {}",
+                    ms.getSqlCommandType(), e.getMessage());
+        } finally {
+            processing.set(false);
+        }
+    }
+
+    /** 装配某条规则路径（读/写/删）的过滤表达式；null 表示不注入 */
+    private Expression buildExpression(String model, String operation, Long userId) {
         List<Long> groupIds = permissionService.getUserRoleIds(userId);
-        String domain = recordRuleService.buildReadDomainFilter(model, userId, groupIds);
+        String domain = recordRuleService.buildDomainFilter(model, operation, userId, groupIds);
         return domainToExpression(domain);
+    }
+
+    /**
+     * 从 UPDATE / DELETE 语句解析出模型名（本仓约定：主表名即 model_name）。
+     *
+     * <p>与 {@link #resolveModelName} 同口径：只支持单表，多表 JOIN 时裸列名可能歧义，
+     * 宁可放弃过滤也不生成被误解的 SQL。元数据表自身永不参与。</p>
+     */
+    static String resolveDmlModelName(String sql, SqlCommandType commandType) {
+        if (StrUtil.isBlank(sql)) {
+            return null;
+        }
+        try {
+            Statement statement = CCJSqlParserUtil.parse(sql);
+            Table table;
+            if (commandType == SqlCommandType.UPDATE && statement instanceof Update update) {
+                // 多表 UPDATE 一律放弃：裸列名会歧义。
+                // 三种写法都要认 —— `UPDATE t JOIN u`（MySQL）、`UPDATE t, u`（隐式连接）、
+                // `UPDATE t SET ... FROM u`（PostgreSQL，落在 getFromItem 而不是 joins）。
+                if (update.getFromItem() != null
+                        || hasJoins(update.getJoins())
+                        || hasJoins(update.getStartJoins())) {
+                    return null;
+                }
+                table = update.getTable();
+            } else if (commandType == SqlCommandType.DELETE && statement instanceof Delete delete) {
+                if (hasJoins(delete.getJoins())) {
+                    return null;
+                }
+                table = delete.getTable();
+            } else {
+                return null;
+            }
+            if (table == null || StrUtil.isBlank(table.getName())) {
+                return null;
+            }
+            String name = table.getName();
+            if (SELF_METADATA_TABLE.equalsIgnoreCase(name)) {
+                return null;
+            }
+            return name.toLowerCase();
+        } catch (Exception e) {
+            log.debug("解析 DML 主表失败: {}", e.getMessage());
+            return null;
+        }
+    }
+
+    private static boolean hasJoins(List<?> joins) {
+        return joins != null && !joins.isEmpty();
+    }
+
+    @Override
+    protected void processUpdate(Update update, int index, String sql, Object obj) {
+        if (obj instanceof Expression whereExpression) {
+            update.setWhere(update.getWhere() == null
+                    ? whereExpression
+                    : new AndExpression(update.getWhere(), whereExpression));
+        }
+    }
+
+    @Override
+    protected void processDelete(Delete delete, int index, String sql, Object obj) {
+        if (obj instanceof Expression whereExpression) {
+            delete.setWhere(delete.getWhere() == null
+                    ? whereExpression
+                    : new AndExpression(delete.getWhere(), whereExpression));
+        }
     }
 
     /**

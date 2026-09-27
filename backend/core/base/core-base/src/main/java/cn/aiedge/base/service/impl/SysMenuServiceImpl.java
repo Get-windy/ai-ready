@@ -8,6 +8,7 @@ import cn.aiedge.base.service.SysMenuService;
 import cn.aiedge.base.service.SysTenantMenuService;
 import cn.aiedge.base.service.SysUserService;
 import cn.aiedge.base.security.MenuPermissionDeriver;
+import cn.aiedge.base.security.ModuleEntitlementResolver;
 import cn.aiedge.base.security.UnifiedPermissionCacheService;
 import cn.dev33.satoken.stp.StpUtil;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
@@ -44,6 +45,7 @@ public class SysMenuServiceImpl extends ServiceImpl<SysMenuMapper, SysMenu>
     private final SysTenantMenuService tenantMenuService;
     private final MenuVisibilityService menuVisibilityService;
     private final SuperAdminConfig superAdminConfig;
+    private final ModuleEntitlementResolver moduleEntitlementResolver;
 
     // 系统租户ID（超级租户）
     private static final Long SYSTEM_TENANT_ID = 1L;
@@ -262,7 +264,7 @@ public class SysMenuServiceImpl extends ServiceImpl<SysMenuMapper, SysMenu>
             //    开发/默认登录的 admin 正是「系统租户 + 超管」，不过滤的话
             //    本页关掉的菜单在导航里依然可见，开关就成了空操作。
             List<SysMenu> allMenus = getAllMenusForSystemAdmin();
-            return buildMenuTree(excludeTenantHidden(allMenus, tenantId), 0L);
+            return pruneEmptyDirectories(buildMenuTree(excludeTenantHidden(allMenus, tenantId), 0L));
         }
 
         // ── 候选菜单：一次查询取回，后续三类过滤全在内存完成（无 N+1）──
@@ -327,6 +329,7 @@ public class SysMenuServiceImpl extends ServiceImpl<SysMenuMapper, SysMenu>
         int blockedByGate = 0;
         int blockedByPermission = 0;
         int blockedByVisibility = 0;
+        int blockedByModule = 0;
         for (SysMenu menu : candidates) {
             if (tenantMenuGate != null && !tenantMenuGate.contains(menu.getId())) {
                 blockedByGate++;
@@ -348,21 +351,32 @@ public class SysMenuServiceImpl extends ServiceImpl<SysMenuMapper, SysMenu>
                     continue;
                 }
             }
+            // ── 过滤④：模块门（平台 → 租户的模块开通）──
+            // 菜单码 → 模块（sys_module_permission 最长前缀、同长取 sort 小）→ 该租户是否已开通。
+            // 口径与接口层 ModuleEntitlementInterceptor 完全一致（同一份实现，
+            // 见 ModuleEntitlementResolver）；此处加门是为了消除「导航里看得见、点进去 403」。
+            // fail-open：菜单码为空、派生不出模块、或读库失败 ⇒ 放行（resolver 内记 ERROR），
+            // 与过滤①同一取向 —— 权限/映射覆盖不足时，宁可多显示也不让导航缩水。
+            // 平台超管走上面的早退分支，不受本过滤影响；租户超管照拦（与接口层只豁免平台超管一致）。
+            if (!moduleEntitlementResolver.isEntitled(tenantId, menu.getMenuCode())) {
+                blockedByModule++;
+                continue;
+            }
             visibleMenus.add(menu);
         }
 
         if (visibleMenus.isEmpty()) {
             log.warn("[MegaMenu] 用户没有可访问的菜单: userId={}, tenantId={}, clientType={}, "
-                            + "候选={}, 权限码过滤={}, 租户闸门过滤={}, 显隐过滤={}",
+                            + "候选={}, 权限码过滤={}, 租户闸门过滤={}, 显隐过滤={}, 模块过滤={}",
                     userId, tenantId, clientType, candidates.size(),
-                    blockedByPermission, blockedByGate, blockedByVisibility);
+                    blockedByPermission, blockedByGate, blockedByVisibility, blockedByModule);
             return new ArrayList<>();
         }
-        log.info("[MegaMenu] 可见菜单数={}（候选={}, 权限码过滤={}, 租户闸门过滤={}, 显隐过滤={}）",
+        log.info("[MegaMenu] 可见菜单数={}（候选={}, 权限码过滤={}, 租户闸门过滤={}, 显隐过滤={}, 模块过滤={}）",
                 visibleMenus.size(), candidates.size(),
-                blockedByPermission, blockedByGate, blockedByVisibility);
+                blockedByPermission, blockedByGate, blockedByVisibility, blockedByModule);
 
-        return buildMenuTree(visibleMenus, 0L);
+        return pruneEmptyDirectories(buildMenuTree(visibleMenus, 0L));
     }
 
     /**
@@ -405,6 +419,43 @@ public class SysMenuServiceImpl extends ServiceImpl<SysMenuMapper, SysMenu>
         return menus.stream()
                 .filter(menu -> !hiddenMenuIds.contains(menu.getId()))
                 .collect(Collectors.toList());
+    }
+
+    /**
+     * 剪掉「子节点被过滤光」的目录节点（导航树专用，不影响菜单管理页）。
+     *
+     * <p><b>为什么需要</b>：{@link #buildMenuTree} 只按 parentId 挂节点，不做空目录剔除。
+     * 于是当某个目录下的子页面全被过滤（权限码派生、租户显隐、模块门）时，
+     * 导航里会留下「分组标题在、点开什么都没有」的空壳 —— 观感上像是功能坏了。
+     * 本方法把这类空壳一并去掉。</p>
+     *
+     * <p><b>为什么只剪 menu_type = 0（目录）</b>：本仓菜单有三种类型，
+     * 只有目录节点是"纯容器"—— 真库实测（2026-09-27）所有 menu_type=0 的节点
+     * {@code component} 都为空，它自身没有页面可去；而页面节点（menu_type=1，
+     * 含 {@code display_mode=1} 的双入口表单页、外链页）即使没有子节点也必须保留，
+     * 剪掉会让入口消失。递归向上：子目录被剪空后，父目录同样会被剪掉。</p>
+     */
+    private List<SysMenu> pruneEmptyDirectories(List<SysMenu> tree) {
+        List<SysMenu> kept = new ArrayList<>(tree.size());
+        for (SysMenu menu : tree) {
+            List<SysMenu> children = menu.getChildren();
+            boolean isDirectory = menu.getMenuType() != null && menu.getMenuType() == 0;
+            if (children != null && !children.isEmpty()) {
+                List<SysMenu> pruned = pruneEmptyDirectories(children);
+                if (pruned.isEmpty() && isDirectory) {
+                    continue;
+                }
+                menu.setChildren(pruned);
+                kept.add(menu);
+                continue;
+            }
+            if (isDirectory) {
+                continue;
+            }
+            menu.setChildren(new ArrayList<>());
+            kept.add(menu);
+        }
+        return kept;
     }
 
     /**

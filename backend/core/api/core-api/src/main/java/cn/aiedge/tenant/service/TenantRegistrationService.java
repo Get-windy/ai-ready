@@ -48,6 +48,7 @@ public class TenantRegistrationService {
     private final StpInterfaceImpl stpInterface;
     /** 租户级预置角色的落地器（复制系统租户的模板一整套）。 */
     private final TenantRoleInitializer tenantRoleInitializer;
+    private final TenantDeptInitializer tenantDeptInitializer;
     /** 租户模块调用权（开通默认模块）。 */
     private final TenantModuleService tenantModuleService;
     /**
@@ -217,6 +218,12 @@ public class TenantRegistrationService {
         //    新租户因此没有任何岗责角色可用 —— 现在与业界同口径：开通即落一套标准角色。
         int createdRoles = tenantRoleInitializer.initializePresetRoles(tenantId);
 
+        // 3.2 初始化本租户的**默认组织架构**（总经办 + 财务/销售/采购/仓储/人力/行政/信息技术），
+        //     模板同样取自系统租户（见 TenantDeptInitializer 的类注释）。
+        //     与预置角色同属「开通即落一套标准配置」：部门树是数据权限里「本部门 / 本部门及以下」
+        //     判定的基础（靠 sys_department.ancestors），没有它，部门级隔离对谁都不成立。
+        int createdDepts = tenantDeptInitializer.initializePresetDepartments(tenantId);
+
         // 3.5 开通**默认模块**（用户口径 2026-09-27：「新租户开通以后拥有除了配送和 CRM 以外的
         //     其他基础模块；以后新开发的模块也不拥有」）。清单是显式白名单
         //     （TenantModuleService.DEFAULT_TENANT_MODULE_CODES），新增模块不会自动给。
@@ -237,8 +244,9 @@ public class TenantRegistrationService {
         } else {
             // 权限已随角色一并从模板复制（见 TenantRoleInitializer#copyPermissions），
             // 不再走「权限模板（sys_permission_template）」二次套用 —— 两套机制并存会互相覆盖。
-            log.info("租户预置角色初始化完成: tenantId={}, 新建 {} 个, 管理员角色 roleId={}, 默认模块 {} 个",
-                    tenantId, createdRoles, adminRole.getId(), openedModules);
+            log.info("租户初始化完成: tenantId={}, 预置角色新建 {} 个, 预置部门新建 {} 个, "
+                            + "管理员角色 roleId={}, 默认模块 {} 个",
+                    tenantId, createdRoles, createdDepts, adminRole.getId(), openedModules);
         }
 
         // 5. 为管理员用户分配角色

@@ -61,4 +61,15 @@ public interface SysPermissionMapper extends BaseMapper<SysPermission> {
      */
     @Select("SELECT count(*) FROM sys_permission WHERE permission_code = #{code} AND deleted = 1")
     int countDeletedByCode(@Param("code") String code);
+
+    /**
+     * 取「权限码 → 所属模块」映射（只投影两列）。
+     *
+     * <p>对标 Odoo 的 {@code ir_model_data.module}：归属是**数据自带的列**，
+     * 运行时按编码精确命中，不再靠「模块 → 码前缀」映射表做最长前缀匹配去猜。
+     * 前缀表保留为**兜底**（回填迁移跑之前新加的码仍能解析），见 {@code ModuleEntitlementResolver}。</p>
+     */
+    @Select("SELECT permission_code, module_code FROM sys_permission "
+            + "WHERE deleted = 0 AND status = 0 AND module_code IS NOT NULL")
+    List<SysPermission> selectCodeModuleCodes();
 }

@@ -33,6 +33,14 @@ public class Department extends BaseEntity {
     private String ancestors;
 
     /**
+     * 是否「租户默认组织架构模板」：1 = 新租户开通时复制给该租户；0 = 平台自用（不复制）。
+     *
+     * <p>模板与平台自用的组织**同在系统租户**（{@code tenant_id = 1}），靠本标记区分 ——
+     * 与 {@code SysRole.isSystem} 同构（角色那边还多一个 {@code scope} 维度可区分平台/租户）。</p>
+     */
+    private Integer isTemplate;
+
+    /**
      * 部门负责人ID
      */
     private Long leaderId;

@@ -38,6 +38,7 @@ public class PermissionInitializationConfig implements ApplicationRunner {
     private final SysPermissionMapper permissionMapper;
     private final SecurityContext securityContext;
     private final RoleBillTypeService roleBillTypeService;
+    private final cn.aiedge.base.security.ModuleEntitlementResolver moduleEntitlementResolver;
 
     @Override
     public void run(ApplicationArguments args) throws Exception {
@@ -484,6 +485,11 @@ public class PermissionInitializationConfig implements ApplicationRunner {
                         .eq(SysPermission::getPermissionCode, code));
                 if (existing != null) {
                     permission.setId(existing.getId());
+                    // 归属列（V11.529.0 起是「数据自带的列」）：本清单的硬编码项推不出归属时
+                    // **不得覆盖**已有值 —— 否则每次重启都会把迁移回填的 module_code 清成 NULL。
+                    if (permission.getModuleCode() == null) {
+                        permission.setModuleCode(existing.getModuleCode());
+                    }
                     permissionService.saveOrUpdate(permission);
                     continue;
                 }
@@ -571,7 +577,12 @@ public class PermissionInitializationConfig implements ApplicationRunner {
         permission.setCreateTime(LocalDateTime.now());
         permission.setUpdateTime(LocalDateTime.now());
         permission.setParentId(0L); // 根节点
-        
+        // 归属列：初始化器新建的码必须自带归属，否则既不受模块门约束，也会让
+        // tools/audit-module-ownership.py 门禁在下次启动后失败。
+        // 解析不出来（映射表尚未就绪）时保持 null，由 savePermissions 保留既有值。
+        permission.setModuleCode(
+            moduleEntitlementResolver.resolveModule(code).orElse(null));
+
         return permission;
     }
 }

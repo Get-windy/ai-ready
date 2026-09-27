@@ -3,6 +3,10 @@ package cn.aiedge.permission.interceptor;
 import cn.aiedge.permission.service.PermissionService;
 import cn.aiedge.permission.service.RecordRuleService;
 import net.sf.jsqlparser.expression.Expression;
+import net.sf.jsqlparser.parser.CCJSqlParserUtil;
+import net.sf.jsqlparser.statement.delete.Delete;
+import net.sf.jsqlparser.statement.update.Update;
+import org.apache.ibatis.mapping.SqlCommandType;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
@@ -44,7 +48,7 @@ class RecordRuleSqlRewriteTest {
 
         assertThat(interceptor.decideInjection("SELECT * FROM erp_sale_order")).isNull();
         // 判空必须在「查库」之前：规则查询根本没被调用
-        verify(ruleService, never()).buildReadDomainFilter(any(), any(), any());
+        verify(ruleService, never()).buildDomainFilter(any(), any(), any(), any());
         // 连会话/角色都没查 —— 这才是「零开销」
         verifyNoInteractions(permissionService);
     }
@@ -59,7 +63,7 @@ class RecordRuleSqlRewriteTest {
         RecordRuleInterceptor interceptor = new RecordRuleInterceptor(ruleService, permissionService);
 
         assertThat(interceptor.decideInjection("SELECT * FROM erp_customer")).isNull();
-        verify(ruleService, never()).buildReadDomainFilter(any(), any(), any());
+        verify(ruleService, never()).buildDomainFilter(any(), any(), any(), any());
     }
 
     // ══════════════ ② 命中：单表 → 真的把条件注入进去 ══════════════
@@ -73,7 +77,7 @@ class RecordRuleSqlRewriteTest {
         when(permissionService.getCurrentUserId()).thenReturn(9L);
         when(permissionService.isSuperAdmin()).thenReturn(false);
         when(permissionService.getUserRoleIds(9L)).thenReturn(List.of());
-        when(ruleService.buildReadDomainFilter("erp_sale_order", 9L, List.of()))
+        when(ruleService.buildDomainFilter("erp_sale_order", "read", 9L, List.of()))
                 .thenReturn("[\"create_by\",\"=\",9]");
 
         RecordRuleInterceptor interceptor = new RecordRuleInterceptor(ruleService, permissionService);
@@ -208,6 +212,67 @@ class RecordRuleSqlRewriteTest {
         assertThat(rewritten).containsIgnoringCase("OR");
         // 括号必须包住整个 OR，否则 status = 1 AND a = 1 OR a = 2 语义错误
         assertThat(rewritten).contains("(");
+    }
+
+    // ══════════════ ⑥ 写路径：UPDATE / DELETE 也受规则约束（对齐 Odoo ir.rule 的 write/unlink） ══════════════
+
+    @Test
+    @DisplayName("写路径：UPDATE 的 domain 以 AND 追加，原 id 条件不丢")
+    void injectsDomainIntoUpdate() throws Exception {
+        Update update = (Update) CCJSqlParserUtil.parse(
+                "UPDATE erp_sale_order SET status = 2 WHERE id = 7");
+        new RecordRuleInterceptor(null, null).processUpdate(
+                update, 0, null, RecordRuleInterceptor.domainToExpression("[\"create_by\",\"=\",9]"));
+
+        assertThat(update.toString()).containsIgnoringCase("id = 7");
+        assertThat(update.toString()).containsIgnoringCase("create_by = 9");
+        assertThat(update.toString()).containsIgnoringCase("AND");
+    }
+
+    @Test
+    @DisplayName("写路径：DELETE 原本没有 WHERE 时注入条件（防全表删）")
+    void injectsDomainIntoDeleteWithoutWhere() throws Exception {
+        Delete delete = (Delete) CCJSqlParserUtil.parse("DELETE FROM erp_sale_order");
+        new RecordRuleInterceptor(null, null).processDelete(
+                delete, 0, null, RecordRuleInterceptor.domainToExpression("[\"create_by\",\"=\",9]"));
+
+        assertThat(delete.toString()).containsIgnoringCase("create_by = 9");
+        assertThat(delete.toString()).containsIgnoringCase("WHERE");
+    }
+
+    @Test
+    @DisplayName("写路径：解析 UPDATE / DELETE 的主表名")
+    void parsesDmlMainTable() {
+        assertThat(RecordRuleInterceptor.resolveDmlModelName(
+                "UPDATE erp_sale_order SET status = 2 WHERE id = 7", SqlCommandType.UPDATE))
+                .isEqualTo("erp_sale_order");
+        assertThat(RecordRuleInterceptor.resolveDmlModelName(
+                "DELETE FROM erp_sale_order WHERE id = 7", SqlCommandType.DELETE))
+                .isEqualTo("erp_sale_order");
+    }
+
+    @Test
+    @DisplayName("写路径：多表 UPDATE / DELETE 主动放弃（裸列名歧义）")
+    void givesUpOnDmlJoin() {
+        assertThat(RecordRuleInterceptor.resolveDmlModelName(
+                "UPDATE erp_sale_order o SET status = 2 FROM erp_customer c WHERE c.id = o.customer_id",
+                SqlCommandType.UPDATE))
+                .as("UPDATE ... FROM 必须放弃")
+                .isNull();
+        assertThat(RecordRuleInterceptor.resolveDmlModelName(
+                "DELETE o FROM erp_sale_order o JOIN erp_customer c ON c.id = o.customer_id",
+                SqlCommandType.DELETE))
+                .as("多表 DELETE 必须放弃")
+                .isNull();
+    }
+
+    @Test
+    @DisplayName("写路径：INSERT 不处理，元数据表自身不处理（防递归）")
+    void ignoresInsertAndSelfTable() {
+        assertThat(RecordRuleInterceptor.resolveDmlModelName(
+                "INSERT INTO erp_sale_order (id) VALUES (1)", SqlCommandType.INSERT)).isNull();
+        assertThat(RecordRuleInterceptor.resolveDmlModelName(
+                "UPDATE sys_record_rule SET active = false WHERE id = 1", SqlCommandType.UPDATE)).isNull();
     }
 
     // ══════════════ 辅助 ══════════════

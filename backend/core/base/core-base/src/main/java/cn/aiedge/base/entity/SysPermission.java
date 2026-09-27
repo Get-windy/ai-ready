@@ -50,6 +50,15 @@ public class SysPermission {
     private Integer permissionType;
 
     /**
+     * 所属模块（对标 Odoo {@code ir_model_data.module}）。
+     *
+     * <p>由迁移 {@code V11.529.0} 按 {@code sys_module_permission} 的最长前缀回填，
+     * 生成器见 {@code tools/gen-module-ownership.py}。租户未开通该模块时此权限码恒被拒 ——
+     * 「归属」因此是**数据自带的列**，不再靠运行时猜码前缀。</p>
+     */
+    private String moduleCode;
+
+    /**
      * 菜单路径（类型为菜单时）
      */
     private String path;

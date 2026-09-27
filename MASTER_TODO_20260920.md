@@ -43,7 +43,7 @@
 
 | 模块 | 断点 | 新旧重复 | 死代码/死表 | 权限 | 拍板项 | 状态 |
 |---|---|---|---|---|---|---|
-| 平台/系统（core-*、租户、用户） | 3 | 4 | 12 | 15 | 6 | 🔄 **`SysConfigService` 硬编码租户专项已闭环**；**平台-BREAK-02 ✅ 闭环**（单测 4/4 + 反向验证）；**平台-BREAK-01 ✅ 已实机验证**（fail-open → fail-closed，回归 37 项全绿）；**平台-MODULE-01 entitlement 门 ✅ 已实现**（模块开关从"纯展示"变成真拦截）；剩 `AuthServiceImpl` 死代码；**模块开通/停用写入口 ✅ 已闭环（2026-09-22，`verify-module-assign` 31/31）** |
+| 平台/系统（core-*、租户、用户） | 3 | 4 | 12 | 15 | 6 | 🔄 **`SysConfigService` 硬编码租户专项已闭环**；**平台-BREAK-02 ✅ 闭环**（单测 4/4 + 反向验证）；**平台-BREAK-01 ✅ 已实机验证**（fail-open → fail-closed，回归 37 项全绿）；**平台-MODULE-01 entitlement 门 ✅ 已实现**（模块开关从"纯展示"变成真拦截）；剩 `AuthServiceImpl` 死代码；**模块开通/停用写入口 ✅ 已闭环（2026-09-22，`verify-module-assign` 31/31）**；**菜单层模块门 平台-MODULE-02 ✅（2026-09-27，`verify-menu-module-gate` 21/21）** |
 | 财务域（erp-finance） | 5 | 2 | 3 | 4 | 2 | ⬜ |
 | 库存仓储（erp-stock + wms） | 6 | 4 | 8 | 1 | 2 | 🔄 STK-BREAK-01/03 已闭环；-02 剩 2 处、-04/05 待做；**E-01 wms 批次 ✅**（20 控制器/162 端点补注解 + 86 新码，`verify-module-authz wms` 22/22）；STK-AUTHZ-01 ✅ 闭环 |
 | 销售域（erp-sales） | 4 | 3 | 2 | 3 | 2 | ⬜ |
@@ -830,6 +830,44 @@
   「系统」只开系统租户 ✅（`V11.455.0`）；**租户管理码族 ✅（`V11.456.0` + `V11.457.0`）**；
   **entitlement 门 ✅ 已实现并实机验证**（`tools/verify-module-entitlement.cjs`，
   拒绝/放行/顺序/恢复四组）；**剩「模块开通/停用写入入口」缺失 ⇒ 这道门目前只能拦不能放**。
+
+#### 平台-MODULE-02 [P2] 菜单层没有模块门 ⇒ 「导航里看得见、点进去 403」口径不一致
+
+- **问题**：接口层有模块门（见上条），菜单层没有 —— 平台把某模块关掉后，接口 403 但导航照旧显示该菜单。
+- **实现（2026-09-27）**：`SysMenuServiceImpl.getUserMegaMenus` 过滤链尾部新增**过滤④**：
+  菜单 `menu_code` →（`sys_module_permission` 最长前缀、同长取 sort 小）→ 模块 → 该租户是否开通。
+  判定口径下沉到 core-base 的 `ModuleEntitlementResolver`（`cn.aiedge.base.security`），
+  core-api 的 `ModuleEntitlementService` 改为复用它 —— 否则同一套规则会有一份 core-api、一份 core-base
+  （core-base 不能反向依赖 core-api）。
+- **⚠️ 关键坑：`sys_tenant_module` 不在 `IGNORE_TENANT_TABLES`**。该表的 `tenant_id` 是**数据归属**列
+  （「给哪个租户开了模块」），而调用方是**显式传入要判定的租户**。若再叠一层会话租户注入，
+  「判定租户 ≠ 会话租户」时会 `WHERE tenant_id = X AND tenant_id = <会话>` 恒空 ⇒
+  空集被理解成「什么都没开通」⇒ 整租户菜单/接口全灭（**fail-closed 误伤**）。
+  故新增 `SysTenantModuleMapper#selectValidByTenantId`：`@InterceptorIgnore(tenantLine="true")` + 显式 `eq(tenantId)`。
+  实机正是用「admin 会话租户 = 1 却判定 tenantId = 2」这条路径验证的
+  （若叠加了会话过滤，会读到租户 1 的 14 个模块含 system，门就静默失效）。
+- **空分组剪枝**：`buildMenuTree` 不剔空目录，过滤后会出现「分组标题在、点开什么都没有」。
+  新增 `pruneEmptyDirectories`，**只对 `menu_type=0`（目录）且 children 为空的节点生效**
+  （真库实测：所有 menu_type=0 节点的 `component` 都为空，即目录自身没有页面；
+  而 `display_mode=1` 的双入口是 menu_type=1，不会被误删）。只作用于导航树的两个出口，不影响菜单管理页。
+- **⚠️ 实机发现：这道门在当前数据下几乎不拦人**。菜单码命名空间与权限前缀大面积不一致 ⇒
+  **413 条菜单里 203 条（49.2%）派生不出模块（fail-open）**，其中导航节点 194 条：
+  `mega:`×98（分组容器）、`ana:`×29 / `mkt:`×19 / `sales:`×11 / `wh:`×8 / `dispatch:`×7 / `erp:`×12
+  /`member:`·`invoice`·`workflow-*`·`dashboard*` 等 —— 这些**都是真实模块的业务菜单**，
+  只是映射表里对应的前缀是 `analytics:` / `marketing:` / `sale:` / `warehouse:` / `dms:` / `finance:` 等。
+  全量清单见 `tools/audit-menu-module-gate.py`（报告 `docs/MENU_MODULE_GATE_AUDIT.md`）。
+- **实测影响面**：tenant-admin 客户端在本库两个租户下**零变化**（能派生出模块的菜单，两租户都开了）；
+  system-admin 客户端 + 租户 2（未开通 system）→ 43 条候选里 33 条被模块门挡，剪枝后树从 43 降到 3。
+  ⚠️ 因此「租户 2 少看到『系统』菜单」这个预期**不成立**：`system:*` 菜单全是 `client_type=system-admin`
+  + `menu_level=1`，非系统租户的租户端请求先被 `menuLevel=0` 过滤挡掉了，与模块门无关。
+- **回归**：`tools/verify-menu-module-gate.cjs` **21/21**（门生效 + 不变量 + 剪枝 + 不误伤）；
+  既有五套：`verify-module-entitlement` 8/8（重构后接口层双向判定与 403 文案不变）、
+  `verify-tenant-hardening` 14/14、`verify-permission-changes` 23/23、`verify-module-mapping` 44/45
+  （唯一 FAIL 是既有的 6 条码未归属：`erp:fixed-asset:*` 4 条 + `erp:partner:toggle-status`
+  + `order:center:batchexport`，属 E-01 那类"新码必须补映射"的缺口，与本次改动无关）。
+- **⏸ 待拍板：要不要补齐映射表**（把 `ana:` / `mkt:` / `sales:` / `wh:` / `dispatch:` / `erp:` 等挂到对应模块）。
+  不补，这道门对业务租户就是纯装饰；补，会**同时收紧接口层**的模块门，影响面要单独评估。
+- **状态**：✅ 已实现并实机验证（2026-09-27）
 
 ---
 
@@ -1963,6 +2001,8 @@ S7 与 S9 的**交易链完全相同**（客户→F、F→B），差别只在货
 | 2026-09-23 | **阶段 1 遗留项：启用/停用下沉到关联表** | 迁移 `V11.494.0` 给 `shop_user_tenant` 加 **`enabled`**（1 启用 / 0 停用，NOT NULL DEFAULT 1 + 四条自检）。**刻意不复用 `status`**：`status` 是**准入审核**（待审/正常/拒绝/解除），"停用"是**准入之后的运营动作**，两者正交（挤一列会让"这列在说什么"变模糊——本仓最贵的一类错）。**两个"停用"的分工写死**：`shop_user.status` = 平台级账号开关（封号，影响所有店）；`shop_user_tenant.enabled` = 本店开关；登录**两道都要过**。改到的消费方：入店校验（审核通过后再判一道）、后台 `toggleUserStatus`、`pageUsers` 的启用/停用过滤与回填（否则 A 店停用会在 B 店列表显示成停用） | ✅ `verify-mall-shop-entry` **25 → 32**：⑨ 组两向验（A 店停用 ⇒ A 店进不去、**B 店照常能进**；重新启用 ⇒ 立刻能进）+ 单测 7 → 9。回归：agreement 61/61 · credit-term 39/39 · mapping 45/45 · entitlement 8/8 · tenant-hardening 14/14 · permission-changes 23/23 |
 | 2026-09-23 | 🔴 **并行会话下的两处环境级拦截（与本轮业务无关，但能让所有人验不了）** | ① **两个会话同时 `mvn clean` 会互删 `target/classes`** ⇒ 报"找不到符号: 类 PasswordEncryptor"这类**像真错的假编译失败**（源码明明同包）。判据：**错误集合每次都在变** + 系统里有 ≥2 个 maven 进程 ⇒ 等对方停手再构建。② **mapper 接口必须住在 `mapper`/`dao` 命名的包里**：本仓用**显式** `@MapperScan({"cn.aiedge.**.mapper","cn.aiedge.**.dao",…})`，而**存在显式 `@MapperScan` 时，MyBatis 自动扫 `@Mapper` 接口会退让** ⇒ 放在别的包里的 mapper 即使有 `@Mapper` 也**不注册成 Bean** ⇒ 依赖它的组件起不来 ⇒ **整个应用启动失败**（实测 `cn.aiedge.erp.purchase.replenishment.ReplenishmentProductMapper`） | ✅ 已在 `AiReadyApplication` 显式登记该包并写明理由（**这一行动了并行会话正在写的文件，理由是它让整仓起不来**）。⚠️ **`ComponentScanCoverageTest` 只校验控制器包、不校验 mapper 包 = 该门禁的盲区，待补** |
 | 2026-09-22 | 🔴 **"表已就位但消费方没改"的三处实证（本仓典型缺陷形态）** | 阶段 1 一上手就连撞三处，**都不是新写的代码错**，而是"拆分做了、消费方没跟上"：**(a)** 后台顾客页按 `shop_user.tenant_id` 过滤，而顾客升系统级后该列**恒 0** ⇒ **列表永远空、审核永远 404**（静默，不报错）；**(b)** `shop_user_party_link` **无 `tenant_id` 列**却未登记进 `IGNORE_TENANT_TABLES` ⇒ 拦截器注入 `tenant_id` ⇒ SQL 报「字段不存在」⇒ **商城登录整条链路 500**（因为库里从来没有商城顾客，这条路**从未被走通**，所以一直没暴露）；**(c)** `identities.stream()...findFirst()` 在"未关联 `biz_party` 的顾客"（虚拟会员身份 `partyId=null`）上 `Optional.of(null)` ⇒ **每个新注册顾客的首次登录都 500**。**通用判据**：凡是"把某列语义搬走（升系统级 / 改挂关联表）"，必须**同时**盘一遍消费方：查询条件、归属守卫、以及"没有该列的表有没有登记进忽略清单" | ✅ 三处已修；(b) 在 `MyBatisPlusConfig` 加了带完整理由的登记注释。(c) 的教训：**空库跑不通的路，等于从没验证过** —— 本轮靠"真机 E2E 从零造数据"才暴露 |
+
+| 2026-09-27 | **平台-MODULE-02 落地**：菜单层加模块门（过滤④）+ 空分组剪枝 | 判定口径从 `ModuleEntitlementService`（core-api）**下沉到 core-base 的 `ModuleEntitlementResolver`**，core-api 改为复用（core-base 不能反向依赖，否则同一套规则两份实现）；`SysMenuServiceImpl#getUserMegaMenus` 过滤链尾部加过滤④（fail-open 口径与过滤①一致）；新增 `pruneEmptyDirectories`（只剪 `menu_type=0` 且 children 为空的目录，`display_mode=1` 的双入口是 menu_type=1 不会被误删）。**⚠️ 关键坑**：`sys_tenant_module` **不在** `IGNORE_TENANT_TABLES`，而判定要显式传 tenantId ⇒ 新增 `SysTenantModuleMapper#selectValidByTenantId`（`@InterceptorIgnore` + 显式 eq），否则「判定租户 ≠ 会话租户」时会注入成 `tenant_id=X AND tenant_id=<会话>` 恒空 ⇒ 被理解成"什么都没开通" ⇒ 整租户菜单/接口全灭。<br>**⚠️ 盘点结论（比预期更重要）**：413 条菜单里 **203 条（49.2%）派生不出模块**（fail-open）—— `ana:`/`mkt:`/`sales:`/`wh:`/`dispatch:`/`erp:` 这些**真实业务菜单**的命名空间与映射前缀（`analytics:`/`marketing:`/`sale:`/`warehouse:`/`dms:`/`finance:`）不一致 ⇒ **这道门对业务租户当前是纯装饰**；实测 tenant-admin 两租户零变化。**「租户 2 少看到系统菜单」的预期不成立**（`system:*` 菜单全是 system-admin + menu_level=1，非系统租户的租户端请求先被 menuLevel=0 挡掉了） | ✅ `tools/verify-menu-module-gate.cjs` **21/21**（门生效/不变量/剪枝/不误伤；用「admin 会话租户=1 却判定 tenantId=2」验证忽略租户那条修正是必要的）；既有回归 `verify-module-entitlement` 8/8 · `verify-tenant-hardening` 14/14 · `verify-permission-changes` 23/23 · `verify-module-mapping` 44/45（唯一 FAIL 是既有的 6 条码未归属）。新增 `tools/audit-menu-module-gate.py` + 报告 `docs/MENU_MODULE_GATE_AUDIT.md`。⏸ **待拍板**：要不要补齐映射表（补了会同时收紧接口层模块门） |
 
 ---
 

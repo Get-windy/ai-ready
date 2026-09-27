@@ -872,8 +872,9 @@
                     这一页的修改是即时保存的（新增/编辑点确定即提交），不需要点下方「保存」。
                   </template>
                   <template #description>
-                    注意：记录规则目前<b>尚未接入业务查询</b> —— 规则能保存，但还不会实际影响任何数据的可见范围。
-                    请勿据此做安全判断；需要按范围管控数据请用「数据可见范围」。
+                    规则<b>已接入查询过滤</b>（读、改、删都会按规则过滤，对齐 Odoo 的 ir.rule）。
+                    多条叠加口径：<b>强制规则必须全部满足</b>（永远收窄）、<b>本岗位规则任一满足</b>即可。
+                    平台超管不受记录规则限制。
                   </template>
                 </a-alert>
                 <a-alert
@@ -888,6 +889,64 @@
                   :role-id="permMatrixRoleId"
                   :readonly="readonlyRecordRule"
                 />
+              </a-tab-pane>
+
+              <!-- Tab7 继承角色：Odoo 的 res.groups.implied_ids（组之间有结构）。
+                   后端接口与环检测都在，此前**零前端入口** ⇒ sys_role_inheritance 长期 0 行。 -->
+              <a-tab-pane
+                key="inheritance"
+                tab="继承角色"
+              >
+                <a-alert
+                  type="info"
+                  show-icon
+                  style="margin-bottom: 12px"
+                >
+                  <template #message>
+                    让本角色<b>自动获得</b>其他角色的全部权限，不必重复勾选。
+                  </template>
+                  <template #description>
+                    典型用法：本角色是「销售经理」，则继承「销售主管」—— 主管那套权限日后调整，经理自动跟着变。
+                    继承是<b>只读叠加</b>：父角色取消某权限，本角色立即失去它。
+                    互相继承（成环）会被后端拒绝，并给出是哪两个角色成的环。
+                  </template>
+                </a-alert>
+
+                <a-form layout="vertical">
+                  <a-form-item label="继承以下角色的权限">
+                    <a-select
+                      v-model:value="inheritanceParentIds"
+                      mode="multiple"
+                      show-search
+                      option-filter-prop="label"
+                      :disabled="readonlyInheritance"
+                      :loading="inheritanceLoading"
+                      :options="inheritanceCandidateOptions"
+                      placeholder="选择要继承的角色（可多选）"
+                    />
+                    <span class="form-hint">
+                      已选 {{ inheritanceParentIds.length }} 个；保存后本角色立即获得它们（及其祖先角色）的权限
+                    </span>
+                  </a-form-item>
+                  <a-form-item>
+                    <a-space>
+                      <a-button
+                        type="primary"
+                        :disabled="readonlyInheritance"
+                        :loading="inheritanceSaving"
+                        @click="saveInheritance"
+                      >
+                        保存继承关系
+                      </a-button>
+                      <a-button
+                        :disabled="readonlyInheritance || !inheritanceDirty"
+                        @click="resetInheritance"
+                      >
+                        撤销改动
+                      </a-button>
+                    </a-space>
+                  </a-form-item>
+                </a-form>
               </a-tab-pane>
             </a-tabs>
           </a-spin>
@@ -906,6 +965,7 @@ import { message, Modal } from 'ant-design-vue'
 import type { FormInstance } from 'ant-design-vue'
 import { SafetyOutlined, CheckCircleOutlined, StopOutlined, ReloadOutlined, SyncOutlined, WarningOutlined } from '@ant-design/icons-vue'
 import { roleApi, type RoleInfo } from '@/api/role'
+import { roleInheritanceApi } from '@/api/roleInheritance'
 import menuApi from '@/api/menu'
 import { roleBillTypeApi, type BillTypeDetail } from '@/api/roleBillType'
 import { permissionApi } from '@/api/permission'
@@ -1034,8 +1094,7 @@ const hasUnsavedFineGrained = computed(() =>
 const permTabKey = ref<string>('feature')
 
 /**
- * 命名空间（`permission_code` 第一段）→ 中文模块名。
- * 注意：**这是域内的二级模块名**，不是业务域 —— 业务域的归并见 `DOMAIN_RULES`。
+ * 命名空间（`permission_code` 第一段）→ 中文模块名 —— **域内的二级展示名**。
  * 理由：第一段是开发命名空间（`system`/`user`/`erp`…），一个业务域下往往有多个，
  * 二级展示既保住了开发侧的可读性，又不会让用户看到一堆伪业务域。
  */
@@ -1047,8 +1106,25 @@ const MODULE_LABELS: Record<string, string> = {
   sale: '销售', purchase: '采购', stock: '库存', finance: '财务',
   payment: '收付款', dms: '配送',
 }
-/** 全量权限池（仅正常态：status=0） */
-const permPool = ref<Array<{ id: string; code: string; name: string }>>([])
+
+/**
+ * 模块编码（`sys_permission.module_code`）→ 一级分组展示名。**键序即展示顺序**（对齐主导航）。
+ *
+ * <p>2026-09-27 改造：一级分组此前靠 `DOMAIN_RULES` 里 13 条正则按权限码前缀现猜
+ * （`erp:expense:` 归财务、`erp:product:` 归资料…），属于"客户端推断归属"。
+ * 现在归属是**后端数据自带的列**（迁移 V11.529.0 回填，对标 Odoo 的
+ * `ir_model_data.module`），前端只做展示名映射，不再持有业务判断。</p>
+ */
+const MODULE_CODE_LABELS: Record<string, string> = {
+  sale: '销售管理', purchase: '采购管理', warehouse: '仓储管理', dms: '配送管理',
+  finance: '财务管理', crm: '客户服务', marketing: '营销管理', analytics: '分析',
+  'master-data': '资料', trade: '交易', hr: '人力资源', agreement: '协议',
+  settings: '设置', system: '系统',
+  base: '平台通用',
+}
+
+/** 全量权限池（仅正常态：status=0）。`moduleCode` 来自后端回填的归属列 */
+const permPool = ref<Array<{ id: string; code: string; name: string; moduleCode: string }>>([])
 /** 工作副本：当前勾选的 permission id 集合（统一字符串，规避雪花 ID 精度丢失） */
 const permCheckedIds = ref<Set<string>>(new Set())
 /** 打开弹窗时的原始授权集合：保存前据此算出「本次新增/移除」明细，让改动可见 */
@@ -1345,12 +1421,30 @@ const DOMAIN_RULES: Array<{ domain: string; test: (code: string) => boolean }> =
   },
 ]
 
-/** 解析一个权限码所属的业务域（未命中的统一落「其他」） */
+/**
+ * 【兜底口径】按权限码前缀推断业务域。
+ *
+ * 正常路径已改为读后端回填的 `module_code`（见 `resolveModuleLabel`）——
+ * 这一段只在归属列缺失时兜底，避免整棵树塌进「其他」。
+ */
 function resolveDomainLabel(code: string): string {
   for (const rule of DOMAIN_RULES) {
     if (rule.test(code)) return rule.domain
   }
   return '其他'
+}
+
+/**
+ * 一级分组的展示名。
+ *
+ * 主路径：`module_code` —— 后端数据自带的归属（迁移 V11.529.0 回填，对标 Odoo
+ * `ir_model_data.module`）。前端因此不再持有「哪个命名空间属于哪个业务域」这类业务判断。
+ * 兜底：归属列缺失时退回 `resolveDomainLabel` 的老口径 —— 该状态由
+ * `tools/audit-module-ownership.py` 门禁挡着，正常不会出现。
+ */
+function resolveModuleLabel(moduleCode: string, code: string): string {
+  if (moduleCode) return MODULE_CODE_LABELS[moduleCode] || moduleCode
+  return resolveDomainLabel(code)
 }
 
 /** 取一组中文名的**最长公共前缀**作为功能点显示名（比动作词表剥离更稳） */
@@ -1375,10 +1469,10 @@ function commonPrefix(names: string[]): string {
  */
 const permDomains = computed(() => {
   type PermEntry = { id: string; code: string; name: string; action: string }
-  // 域 → 模块（命名空间）→ 功能点 → 权限
+  // 模块（后端回填的 module_code）→ 命名空间 → 功能点 → 权限
   const byDomain = new Map<string, Map<string, Map<string, PermEntry[]>>>()
   for (const p of permPool.value) {
-    const domain = resolveDomainLabel(p.code)
+    const domain = resolveModuleLabel(p.moduleCode, p.code)
     const segs = p.code.split(':')
     const moduleKey = segs[0] || '其他'
     const action = segs.length > 1 ? segs[segs.length - 1] : ''
@@ -1390,8 +1484,8 @@ const permDomains = computed(() => {
     if (!features.has(feature)) features.set(feature, [])
     features.get(feature)!.push({ id: p.id, code: p.code, name: p.name, action })
   }
-  // 域顺序对齐顶层菜单（DOMAIN_RULES 声明顺序），未归类的「其他」恒排最后
-  const order = DOMAIN_RULES.map(r => r.domain)
+  // 分组顺序对齐主导航（MODULE_CODE_LABELS 的键序），未登记模块与「其他」恒排最后
+  const order = Object.keys(MODULE_CODE_LABELS)
   const sorted = Array.from(byDomain.entries()).sort((a, b) => {
     const ia = order.indexOf(a[0])
     const ib = order.indexOf(b[0])
@@ -1518,7 +1612,7 @@ async function loadPermissionMatrixData(record: RoleInfo) {
     const tenantIds: number[] = [0]
     const roleTenantId = (record as any).tenantId
     if (roleTenantId !== null && roleTenantId !== undefined && String(roleTenantId) !== '0') tenantIds.push(Number(roleTenantId))
-    const pool: Array<{ id: string; code: string; name: string }> = []
+    const pool: Array<{ id: string; code: string; name: string; moduleCode: string }> = []
     const seen = new Set<string>()
     const results = await Promise.allSettled(
       tenantIds.map(tenantId => permissionApi.getPage({ tenantId, current: 1, size: 1000 }))
@@ -1532,7 +1626,8 @@ async function loadPermissionMatrixData(record: RoleInfo) {
         if (seen.has(id)) continue
         if (p.status !== undefined && Number(p.status) !== 0) continue
         seen.add(id)
-        pool.push({ id, code: p.permissionCode || '', name: p.permissionName || '' })
+        // moduleCode：后端回填的模块归属（迁移 V11.529.0），一级分组按它归并
+        pool.push({ id, code: p.permissionCode || '', name: p.permissionName || '', moduleCode: p.moduleCode || '' })
       }
     }
     permPool.value = pool.filter(p => !!p.code)
@@ -1605,6 +1700,101 @@ async function loadBillTypeAssignData(record: RoleInfo) {
  * ⚠️ 加载失败的维度会被标成「未加载」并**禁止保存**（见 savePermissionMatrix 的提交前守卫）：
  * 三个 assign* 接口都是全量覆盖语义，未加载成功 = 空集合，提交上去等于清空该维度已有授权。
  */
+/* ══════════════ Tab7「继承角色」：Odoo 的 res.groups.implied_ids ══════════════ */
+
+/** 本角色继承的父角色 id（字符串，规避雪花 ID 精度丢失） */
+const inheritanceParentIds = ref<string[]>([])
+/** 打开弹窗时的原始集合：保存前据此算增删明细 */
+const inheritanceOriginalIds = ref<string[]>([])
+/** 候选角色（可被继承的角色，排除自己） */
+const inheritanceAllRoles = ref<Array<{ id: string; label: string }>>([])
+const inheritanceLoading = ref(false)
+const inheritanceSaving = ref(false)
+/** 回显是否成功 —— 与三个权限维度同样的纪律：回显失败禁止提交（否则会误删既有继承） */
+const inheritanceTabLoaded = ref(false)
+
+const readonlyInheritance = computed(() => !userStore.hasPermission('tenant-admin:role-inheritance:manage'))
+
+const inheritanceDirty = computed(() => {
+  const a = [...inheritanceParentIds.value].sort().join(',')
+  const b = [...inheritanceOriginalIds.value].sort().join(',')
+  return a !== b
+})
+
+const inheritanceCandidateOptions = computed(() =>
+  inheritanceAllRoles.value.filter(r => r.id !== permMatrixRoleId.value),
+)
+
+/**
+ * 加载候选角色 + 本角色当前的继承关系。
+ *
+ * <p>回显失败**不置 loaded 标记** —— 保存时会据此拒绝提交：
+ * 差异提交（新增 + 删除）在"原始集合为空但其实有继承"时会把既有继承全删掉。</p>
+ */
+async function loadInheritanceData(record: RoleInfo) {
+  inheritanceLoading.value = true
+  inheritanceTabLoaded.value = false
+  try {
+    const [rolesRes, parentsRes] = await Promise.allSettled([
+      roleApi.listAll(),
+      roleInheritanceApi.getParents(record.id),
+    ])
+    if (rolesRes.status === 'fulfilled') {
+      const list = unwrap<RoleInfo[]>(rolesRes.value) || []
+      inheritanceAllRoles.value = list.map(r => ({
+        id: String(r.id),
+        label: r.roleName || r.roleCode || String(r.id),
+      }))
+    }
+    if (parentsRes.status === 'fulfilled') {
+      inheritanceParentIds.value = normalizeIdList(unwrap<unknown[]>(parentsRes.value))
+      inheritanceOriginalIds.value = [...inheritanceParentIds.value]
+      inheritanceTabLoaded.value = true
+    } else {
+      message.error('角色继承关系回显失败，该页已禁止保存')
+    }
+  } finally {
+    inheritanceLoading.value = false
+  }
+}
+
+/** 差异提交：新增走 set，移除走 remove（后端没有"全量覆盖"接口） */
+async function saveInheritance() {
+  if (!inheritanceTabLoaded.value) {
+    message.error('继承关系未成功加载，已禁止保存（避免把已有继承清空）')
+    return
+  }
+  const roleId = permMatrixRoleId.value
+  const before = new Set(inheritanceOriginalIds.value)
+  const after = new Set(inheritanceParentIds.value)
+  const toAdd = [...after].filter(id => !before.has(id))
+  const toRemove = [...before].filter(id => !after.has(id))
+  if (!toAdd.length && !toRemove.length) {
+    message.info('继承关系没有变化')
+    return
+  }
+  inheritanceSaving.value = true
+  try {
+    for (const parentId of toAdd) {
+      await roleInheritanceApi.set(parentId, roleId)
+    }
+    for (const parentId of toRemove) {
+      await roleInheritanceApi.remove(parentId, roleId)
+    }
+    inheritanceOriginalIds.value = [...inheritanceParentIds.value]
+    message.success(`已保存：新增 ${toAdd.length} 个、移除 ${toRemove.length} 个继承`)
+  } catch (err) {
+    // 后端成环检测会在这里返回 400，把它的文案直接给用户（比"保存失败"有用得多）
+    message.error((err as Error)?.message || '保存继承关系失败')
+  } finally {
+    inheritanceSaving.value = false
+  }
+}
+
+function resetInheritance() {
+  inheritanceParentIds.value = [...inheritanceOriginalIds.value]
+}
+
 const handlePermission = async (record: RoleInfo) => {
   permMatrixRoleId.value = String(record.id)
   permMatrixRoleName.value = record.roleName || ''
@@ -1622,11 +1812,17 @@ const handlePermission = async (record: RoleInfo) => {
   permTabLoaded.value = false
   menuTabLoaded.value = false
   billTypeTabLoaded.value = false
+  // 继承关系同样要重置：上一个角色的继承残留下来会被差异提交当成"本次的改动"
+  inheritanceParentIds.value = []
+  inheritanceOriginalIds.value = []
+  inheritanceAllRoles.value = []
+  inheritanceTabLoaded.value = false
   try {
     await Promise.allSettled([
       loadPermissionMatrixData(record),
       loadMenuAssignData(record),
       loadBillTypeAssignData(record),
+      loadInheritanceData(record),
       // 生效性清单与权限矩阵并行：它只影响标注，加载失败也不影响矩阵本身
       loadPermissionEffectivity(),
     ])

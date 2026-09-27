@@ -114,6 +114,14 @@ public class SysMenu {
     private String clientType;
 
     /**
+     * 所属模块（对标 Odoo {@code ir_model_data.module}）。
+     *
+     * <p>由迁移 {@code V11.529.0} 回填（父链继承 + mega 分组）。租户未开通该模块时此菜单不出现；
+     * {@code base} 是「平台通用、不参与模块门」的显式标记（工作台类菜单）。</p>
+     */
+    private String moduleCode;
+
+    /**
      * 备注
      */
     private String remark;

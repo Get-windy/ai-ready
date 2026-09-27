@@ -121,7 +121,18 @@ export function useListPrint(options: UseListPrintOptions) {
         message.warning('没有可打印的列')
         return
       }
-      payload.columns = cols.map(({ key, title, align }) => ({ key, title, align }))
+      // 数值列带上 digits（显示用两位小数）与 agg: sum（合计交给模板在数据集上算）——
+      // 行里传的是原始数值，正好能求和；只在页面列定义里那些带 formatter 的展示列上是字符串。
+      payload.columns = cols.map(({ key, title, align }) => {
+        if (!NUMERIC_KEY.test(key)) return { key, title, align }
+        return {
+          key,
+          title,
+          align: align || 'right',
+          digits: 2,
+          ...(/(amount|quantity|qty)/i.test(key) ? { agg: 'sum' } : {}),
+        }
+      })
     }
     printData.value = payload
     printDialogRef.value?.open?.()

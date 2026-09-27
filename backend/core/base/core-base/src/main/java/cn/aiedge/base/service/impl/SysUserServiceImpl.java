@@ -1,10 +1,12 @@
 package cn.aiedge.base.service.impl;
 
+import cn.aiedge.base.entity.Department;
 import cn.aiedge.base.entity.SysRole;
 import cn.aiedge.base.entity.SysTenant;
 import cn.aiedge.base.entity.SysUser;
 import cn.aiedge.base.entity.SysUserRole;
 import cn.aiedge.base.entity.SysUserTenant;
+import cn.aiedge.base.mapper.DepartmentMapper;
 import cn.aiedge.base.mapper.RoleMapper;
 import cn.aiedge.base.mapper.SysUserMapper;
 import cn.aiedge.base.mapper.SysUserRoleMapper;
@@ -31,8 +33,11 @@ import org.springframework.transaction.annotation.Transactional;
 import java.time.Duration;
 import java.time.LocalDateTime;
 import java.util.Collection;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
+import java.util.Set;
 import java.util.stream.Collectors;
 
 /**
@@ -51,6 +56,7 @@ public class SysUserServiceImpl extends ServiceImpl<SysUserMapper, SysUser>
     private final SysUserRoleMapper userRoleMapper;
     private final SysUserTenantMapper userTenantMapper;
     private final RoleMapper roleMapper;
+    private final DepartmentMapper departmentMapper;
 
     /** 密码最长有效期（天）—— **yml 兜底值**；平台安全策略有配置时以策略为准 */
     @Value("${password.policy.max-age-days:90}")
@@ -155,6 +161,10 @@ public class SysUserServiceImpl extends ServiceImpl<SysUserMapper, SysUser>
         // 也必须排在 tenantId 落会话之后：角色是按租户查的。
         StpUtil.getSession().set("tenantScopeExempt", StpUtil.hasRole("SUPER_ADMIN"));
 
+        // 行级数据权限上下文（dataScope / deptId / deptAndChildIds）。
+        // 同样必须写在 tenantId 之后：三个值都按当前租户的角色与部门算。
+        applyDataScopeContext(user.getId(), user.getDeptId());
+
         // 密码过期检查（有效期来自平台安全策略，未配置时回退 yml）
         int maxAgeDays = resolvePasswordMaxAgeDays();
         boolean passwordExpired = false;
@@ -174,6 +184,92 @@ public class SysUserServiceImpl extends ServiceImpl<SysUserMapper, SysUser>
         log.info("用户登录成功: userId={}, username={}, tenantId={}, passwordExpired={}",
             user.getId(), user.getUsername(), tenantId, passwordExpired);
         return token;
+    }
+
+    /**
+     * 把行级数据权限上下文写进 Sa-Token Session。
+     *
+     * <p><b>为什么必须有这一步</b>：{@code DataPermissionInterceptor}、
+     * {@code PermissionServiceImpl#getCurrentUserDataScope/getCurrentUserDeptId/getCurrentUserDeptAndChildIds}
+     * 与 {@code checkDataPermission} 读的都是 Session 里的 {@code dataScope} / {@code deptId} /
+     * {@code deptAndChildIds} 三个键。此前全仓**没有任何写入点**，于是
+     * {@code getCurrentUserDataScope()} 恒返回 0（= 全部数据）——
+     * 「按角色的数据可见范围」这条线看起来在、实际从未生效。</p>
+     *
+     * <p><b>多角色取最宽</b>：{@code sys_role.data_scope} 0/null=全部、1=本部门、
+     * 2=本部门及以下、3=仅本人、4=自定义；数值越小范围越大，故取 {@code min}。
+     * 与「功能权限取并集」同一取向：用户挂多个角色时，不应因为其中一个范围小而失去另一个给的视野。</p>
+     *
+     * <p><b>失败方向</b>：写上下文时出错一律降级为「仅本人」（值 3）并记 WARN，
+     * 绝不降级成 0（全部）—— 一次数据库抖动不该变成全量可见。</p>
+     */
+    private void applyDataScopeContext(Long userId, Long deptId) {
+        try {
+            StpUtil.getSession().set("deptId", deptId);
+            StpUtil.getSession().set("deptAndChildIds", deptId == null ? Set.of() : loadDeptAndChildIds(deptId));
+            StpUtil.getSession().set("dataScope", resolveEffectiveDataScope(userId));
+        } catch (Exception e) {
+            log.warn("写入数据权限上下文失败，按「仅本人」降级: userId={}, error={}", userId, e.getMessage());
+            StpUtil.getSession().set("deptId", null);
+            StpUtil.getSession().set("deptAndChildIds", Set.of());
+            StpUtil.getSession().set("dataScope", 3);
+        }
+    }
+
+    @Override
+    public void refreshDataScopeContext(Long userId) {
+        if (userId == null) {
+            return;
+        }
+        // dept_id 忽略租户读：切换企业时会话租户已经变了，普通查询会被租户拦截器收敛到新租户而查不到本用户
+        applyDataScopeContext(userId, baseMapper.selectDeptIdIgnoreTenant(userId));
+    }
+
+    /** 用户所有角色里**最宽**的数据范围（数值最小）；无角色时按「全部」(0) */
+    private Integer resolveEffectiveDataScope(Long userId) {
+        List<SysUserRole> userRoles = userRoleMapper.selectList(
+                new LambdaQueryWrapper<SysUserRole>().eq(SysUserRole::getUserId, userId));
+        List<Long> roleIds = userRoles.stream()
+                .map(SysUserRole::getRoleId)
+                .filter(Objects::nonNull)
+                .distinct()
+                .collect(Collectors.toList());
+        if (roleIds.isEmpty()) {
+            return 0;
+        }
+        return roleMapper.selectBatchIds(roleIds).stream()
+                .map(SysRole::getDataScope)
+                .filter(Objects::nonNull)
+                .min(Integer::compareTo)
+                .orElse(0);
+    }
+
+    /**
+     * 部门及其所有子部门 ID（含自身）。
+     *
+     * <p>{@code sys_department.ancestors} 存祖级路径（如 {@code "0,1,2"}），
+     * 因此「某部门的子孙」= ancestors 里出现该 deptId 的部门。按逗号切分后**逐段精确比较**，
+     * 不能用 {@code contains} —— 那样部门 1 会把部门 10、11 的子孙也算进来。</p>
+     */
+    private Set<Long> loadDeptAndChildIds(Long deptId) {
+        Set<Long> ids = new HashSet<>();
+        ids.add(deptId);
+        String target = String.valueOf(deptId);
+        List<Department> all = departmentMapper.selectList(
+                new LambdaQueryWrapper<Department>().select(Department::getId, Department::getAncestors));
+        for (Department dept : all) {
+            String ancestors = dept.getAncestors();
+            if (ancestors == null || ancestors.isBlank() || dept.getId() == null) {
+                continue;
+            }
+            for (String segment : ancestors.split(",")) {
+                if (target.equals(segment.trim())) {
+                    ids.add(dept.getId());
+                    break;
+                }
+            }
+        }
+        return ids;
     }
 
     @Override

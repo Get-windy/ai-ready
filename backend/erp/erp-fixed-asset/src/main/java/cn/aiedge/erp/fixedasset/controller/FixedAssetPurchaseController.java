@@ -31,7 +31,7 @@ public class FixedAssetPurchaseController {
     @Operation(summary = "创建购置申请")
     @SaCheckPermission("fixed-asset:purchase:create")
     @PostMapping
-    @RequiresPermission("erp:fixed-asset:purchase:create")
+    @RequiresPermission("fixed-asset:purchase:create")
     public ApiResponse<FixedAssetPurchaseDTO> create(@Valid @RequestBody FixedAssetPurchaseDTO dto) {
         FixedAssetPurchaseDTO result = purchaseService.create(dto);
         return ApiResponse.success("购置申请创建成功", result);
@@ -40,7 +40,7 @@ public class FixedAssetPurchaseController {
     @Operation(summary = "更新购置申请")
     @SaCheckPermission("fixed-asset:purchase:update")
     @PutMapping("/{id}")
-    @RequiresPermission("erp:fixed-asset:purchase:update")
+    @RequiresPermission("fixed-asset:purchase:update")
     public ApiResponse<FixedAssetPurchaseDTO> update(
             @Parameter(description = "购置ID") @PathVariable Long id,
             @Valid @RequestBody FixedAssetPurchaseDTO dto) {
@@ -51,7 +51,7 @@ public class FixedAssetPurchaseController {
     @Operation(summary = "删除购置申请")
     @SaCheckPermission("fixed-asset:purchase:delete")
     @DeleteMapping("/{id}")
-    @RequiresPermission("erp:fixed-asset:purchase:delete")
+    @RequiresPermission("fixed-asset:purchase:delete")
     public ApiResponse<Void> delete(
             @Parameter(description = "购置ID") @PathVariable Long id) {
         purchaseService.delete(id);
@@ -61,7 +61,7 @@ public class FixedAssetPurchaseController {
     @Operation(summary = "分页查询购置申请")
     @SaCheckPermission("fixed-asset:purchase:list")
     @GetMapping("/page")
-    @RequiresPermission("erp:fixed-asset:purchase:list")
+    @RequiresPermission("fixed-asset:purchase:list")
     public ApiResponse<Page<FixedAssetPurchaseDTO>> getPage(
             @Parameter(description = "申请单号") @RequestParam(required = false) String purchaseNo,
             @Parameter(description = "状态") @RequestParam(required = false) String status,
@@ -76,7 +76,7 @@ public class FixedAssetPurchaseController {
     @Operation(summary = "获取购置申请详情")
     @SaCheckPermission("fixed-asset:purchase:detail")
     @GetMapping("/{id}")
-    @RequiresPermission("erp:fixed-asset:purchase:query")
+    @RequiresPermission("fixed-asset:purchase:detail")
     public ApiResponse<FixedAssetPurchaseDTO> getById(
             @Parameter(description = "购置ID") @PathVariable Long id) {
         FixedAssetPurchaseDTO result = purchaseService.getById(id);
@@ -86,7 +86,7 @@ public class FixedAssetPurchaseController {
     @Operation(summary = "提交审批")
     @SaCheckPermission("fixed-asset:purchase:submit")
     @PostMapping("/{id}/submit")
-    @RequiresPermission("erp:fixed-asset:purchase:submit")
+    @RequiresPermission("fixed-asset:purchase:submit")
     public ApiResponse<FixedAssetPurchaseDTO> submit(
             @Parameter(description = "购置ID") @PathVariable Long id) {
         FixedAssetPurchaseDTO result = purchaseService.submit(id);
@@ -96,7 +96,7 @@ public class FixedAssetPurchaseController {
     @Operation(summary = "审批通过")
     @SaCheckPermission("fixed-asset:purchase:approve")
     @PostMapping("/{id}/approve")
-    @RequiresPermission("erp:fixed-asset:purchase:approve")
+    @RequiresPermission("fixed-asset:purchase:approve")
     public ApiResponse<FixedAssetPurchaseDTO> approve(
             @Parameter(description = "购置ID") @PathVariable Long id,
             @Parameter(description = "审批意见") @RequestParam(required = false) String comment) {
@@ -107,7 +107,7 @@ public class FixedAssetPurchaseController {
     @Operation(summary = "审批拒绝")
     @SaCheckPermission("fixed-asset:purchase:approve")
     @PostMapping("/{id}/reject")
-    @RequiresPermission("erp:fixed-asset:purchase:approve")
+    @RequiresPermission("fixed-asset:purchase:approve")
     public ApiResponse<FixedAssetPurchaseDTO> reject(
             @Parameter(description = "购置ID") @PathVariable Long id,
             @Parameter(description = "拒绝原因") @RequestParam(required = false) String comment) {
@@ -118,7 +118,7 @@ public class FixedAssetPurchaseController {
     @Operation(summary = "入库验收")
     @SaCheckPermission("fixed-asset:purchase:create")
     @PostMapping("/{id}/accept")
-    @RequiresPermission("erp:fixed-asset:purchase:accept")
+    @RequiresPermission("fixed-asset:purchase:accept")
     public ApiResponse<FixedAssetPurchaseDTO> accept(
             @Parameter(description = "购置ID") @PathVariable Long id,
             @Valid @RequestBody FixedAssetPurchaseDTO dto) {
@@ -129,7 +129,7 @@ public class FixedAssetPurchaseController {
     @Operation(summary = "获取购置申请统计")
     @SaCheckPermission("fixed-asset:purchase:view")
     @GetMapping("/statistics")
-    @RequiresPermission("erp:fixed-asset:purchase:list")
+    @RequiresPermission("fixed-asset:purchase:list")
     public ApiResponse<Map<String, Object>> getStatistics() {
         return ApiResponse.success(purchaseService.getStatistics());
     }

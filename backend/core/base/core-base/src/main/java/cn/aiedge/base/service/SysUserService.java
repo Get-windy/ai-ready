@@ -62,6 +62,14 @@ public interface SysUserService extends IService<SysUser> {
     String completeLogin(SysUser user, Long tenantId, String loginIp);
 
     /**
+     * 重算并写入行级数据权限上下文（Session 的 dataScope / deptId / deptAndChildIds）。
+     *
+     * <p>登录已由 {@link #completeLogin} 内部调用；**切换企业**必须由调用方再调一次 ——
+     * 角色与部门都是按租户的，沿用旧企业的会串数据范围。</p>
+     */
+    void refreshDataScopeContext(Long userId);
+
+    /**
      * 记录「上次登录该企业」的时间
      * <p>登录成功与切换企业后调用；多企业用户下次登录时据此把该企业排在候选第一位。</p>
      *

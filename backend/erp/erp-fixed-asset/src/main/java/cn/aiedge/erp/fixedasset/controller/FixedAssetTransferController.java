@@ -29,7 +29,7 @@ public class FixedAssetTransferController {
     @Operation(summary = "创建转移申请")
     @SaCheckPermission("fixed-asset:transfer:create")
     @PostMapping
-    @RequiresPermission("erp:fixed-asset:transfer:create")
+    @RequiresPermission("fixed-asset:transfer:create")
     public ApiResponse<FixedAssetTransferDTO> create(@Valid @RequestBody FixedAssetTransferDTO dto) {
         FixedAssetTransferDTO result = transferService.create(dto);
         return ApiResponse.success("转移申请创建成功", result);
@@ -38,7 +38,7 @@ public class FixedAssetTransferController {
     @Operation(summary = "更新转移申请")
     @SaCheckPermission("fixed-asset:transfer:update")
     @PutMapping("/{id}")
-    @RequiresPermission("erp:fixed-asset:transfer:update")
+    @RequiresPermission("fixed-asset:transfer:update")
     public ApiResponse<FixedAssetTransferDTO> update(
             @Parameter(description = "转移ID") @PathVariable Long id,
             @Valid @RequestBody FixedAssetTransferDTO dto) {
@@ -49,7 +49,7 @@ public class FixedAssetTransferController {
     @Operation(summary = "删除转移申请")
     @SaCheckPermission("fixed-asset:transfer:delete")
     @DeleteMapping("/{id}")
-    @RequiresPermission("erp:fixed-asset:transfer:delete")
+    @RequiresPermission("fixed-asset:transfer:delete")
     public ApiResponse<Void> delete(
             @Parameter(description = "转移ID") @PathVariable Long id) {
         transferService.delete(id);
@@ -59,7 +59,7 @@ public class FixedAssetTransferController {
     @Operation(summary = "分页查询转移记录")
     @SaCheckPermission("fixed-asset:transfer:list")
     @GetMapping("/page")
-    @RequiresPermission("erp:fixed-asset:transfer:list")
+    @RequiresPermission("fixed-asset:transfer:list")
     public ApiResponse<Page<FixedAssetTransferDTO>> getPage(
             @Parameter(description = "转移单号") @RequestParam(required = false) String transferNo,
             @Parameter(description = "状态") @RequestParam(required = false) String status,
@@ -73,7 +73,7 @@ public class FixedAssetTransferController {
     @Operation(summary = "获取转移记录详情")
     @SaCheckPermission("fixed-asset:transfer:detail")
     @GetMapping("/{id}")
-    @RequiresPermission("erp:fixed-asset:transfer:query")
+    @RequiresPermission("fixed-asset:transfer:detail")
     public ApiResponse<FixedAssetTransferDTO> getById(
             @Parameter(description = "转移ID") @PathVariable Long id) {
         FixedAssetTransferDTO result = transferService.getById(id);
@@ -83,7 +83,7 @@ public class FixedAssetTransferController {
     @Operation(summary = "审批通过")
     @SaCheckPermission("fixed-asset:transfer:approve")
     @PostMapping("/{id}/approve")
-    @RequiresPermission("erp:fixed-asset:transfer:approve")
+    @RequiresPermission("fixed-asset:transfer:approve")
     public ApiResponse<FixedAssetTransferDTO> approve(
             @Parameter(description = "转移ID") @PathVariable Long id,
             @Parameter(description = "审批意见") @RequestParam(required = false) String comment) {
@@ -94,7 +94,7 @@ public class FixedAssetTransferController {
     @Operation(summary = "审批拒绝")
     @SaCheckPermission("fixed-asset:transfer:approve")
     @PostMapping("/{id}/reject")
-    @RequiresPermission("erp:fixed-asset:transfer:approve")
+    @RequiresPermission("fixed-asset:transfer:approve")
     public ApiResponse<FixedAssetTransferDTO> reject(
             @Parameter(description = "转移ID") @PathVariable Long id,
             @Parameter(description = "拒绝原因") @RequestParam(required = false) String comment) {

@@ -442,6 +442,8 @@ public class AuthController {
         // 角色与权限都是按租户查的：换企业后必须清缓存并重算超管豁免，否则沿用旧企业的身份
         stpInterface.clearUserPermissionCache(userId);
         StpUtil.getSession().set("tenantScopeExempt", StpUtil.hasRole("SUPER_ADMIN"));
+        // 行级数据权限上下文同样按租户算：不同企业里角色（data_scope）可能不同
+        userService.refreshDataScopeContext(userId);
         // 记录「上次登录该企业」→ 下次登录它排在第一位
         userService.touchTenantLoginTime(userId, tenant.getId());
 

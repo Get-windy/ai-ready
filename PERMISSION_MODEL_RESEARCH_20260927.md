@@ -290,3 +290,285 @@
 （`menuPermissionDeriver.coveredMenuCodePrefixes`）——`system:menu` 是个"已知菜单码"
 （存在 `system:menu:*` 权限），而租户角色按硬规则①**不持有任何 `system:` 码** ⇒ 该菜单对租户被过滤掉。
 本批因此**没有**改任何 `sys_menu` 数据。
+
+---
+
+## 八、执行记录（2026-09-27 · 按 Odoo 六层模型彻底改造）
+
+> 只记「改了什么、为什么、怎么验证的」。六层对照表见 §1–§3。
+
+### 8.1 行级记录规则：组合语义抄反了（静默越权）
+
+**缺陷**：`RecordRuleServiceImpl#buildDomainFilter` 把 `global` 规则与组/用户规则混在同一个列表里做**全 OR**。
+Odoo 的 `ir.rule._compute_domain` 是：全局规则取 **AND（交集，永远收窄）**、组/用户规则取 **OR（并集）**，
+两者再取 AND。全 OR 的后果是**一条限制性全局规则只会放宽访问** —— 用户命中的任何一条更宽的组规则都会让限制失效。
+症状是「配了限制反而更多人能看」，静默、极难排查。当前 `sys_record_rule` 0 行 ⇒ 不发作，但一旦配第一条就踩。
+
+**改法**：
+- `buildDomainFilter` 改为 `AND(全部全局规则的 AND, 全部组/用户规则的 OR)`，输出仍是合法 Odoo domain；
+- `checkRecordAccess`（逐记录评估）同口径：全局规则必须全部满足，组规则任一满足；
+- 取数改为一次 `selectByModelAndGroups`（`#{}` + foreach），顺手修掉 `selectByGroups` 的 `${}` 拼接注入面；
+- `hasPermission` 对 `null` 操作按 `read` 处理（此前会 NPE）。
+
+### 8.2 记录规则：写路径也受约束（对齐 ir.rule 的 write/unlink）
+
+**缺陷**：拦截器只在 `beforeQuery` 注入 ⇒ 用户**看不到**某条记录，却仍能用它的 id 直接改/删。
+
+**改法**：`RecordRuleInterceptor` 增加 `beforePrepare` + `processUpdate`/`processDelete`，
+把同一个 domain AND 进 UPDATE/DELETE 的 WHERE。多表 DML 一律放弃（裸列名歧义）；
+注意 `UPDATE ... FROM`（PostgreSQL）落在 `Update#getFromItem` 而不是 joins，需单独判。
+
+**验证**：`RecordRuleSqlRewriteTest` 20 项全绿（含新增 6 项：UPDATE/DELETE 注入、主表解析、多表放弃、INSERT/元数据表不处理）。
+
+### 8.3 字段级权限：只拦读不拦写
+
+**缺陷**：`FieldPermissionCache.findForCurrentUser` 的调用方只有两个 Jackson **序列化器**（输出路径）。
+被隐藏的字段，客户端仍可提交并正常落库 —— 「能让别人看不见，挡不住别人写」。
+
+**改法**（对标 Odoo 字段 `groups` 的读写双向）：
+- 新增 `DataMaskDeserializer` / `NumberDataMaskDeserializer`，与既有序列化器对称；
+- `@DataMask` / `@DataMaskNumber` 加 `@JsonDeserialize`；
+- 判定收在 `FieldPermissionCache#assertWritable`：只拦「隐藏 + 提交了非空值」——
+  空值等同「本次不改这个字段」，放行；否则前端表单里的 `null` 占位会把整张表单打成不可保存；
+- 拒绝时抛 `JsonMappingException`（消息带 `表.字段`）→ Spring 转 400。**不静默丢弃**：
+  静默丢弃会让「提交被拒」表现成「保存成功但值没变」。
+
+### 8.4 数据权限层（sys_data_scope）：整条链从未通电
+
+**缺陷**（比预想更深）：`getCurrentUserDataScope()` 读 Session 的 `dataScope`，而**全仓无写入点**
+⇒ 恒返回 0（= 全部数据）；`deptId` / `deptAndChildIds` 同样。`@DataPermission(AUTO)` 与 `checkDataPermission` 都读它。
+
+**改法**：登录收口 `SysUserServiceImpl#completeLogin` 写入三个键（`applyDataScopeContext`）；
+切换企业 `AuthController#switchTenant` 调 `refreshDataScopeContext` 重算。
+- 多角色取**最宽**（`min`，数值越小范围越大）—— 与「功能权限取并集」同取向；
+- 写上下文失败**降级为「仅本人」**而不是「全部」（一次 DB 抖动不该变成全量可见）；
+- `dept_id` 用 `@InterceptorIgnore` 读（切换企业时会话租户已变，普通查询会被收敛掉、返回 null）。
+
+### 8.5 模块归属：从「猜」变成数据自带的列
+
+**缺陷**：`sys_permission` / `sys_menu` 没有 `module_code`，归属靠 `sys_module_permission` 前缀表
+最长匹配现猜 —— 实测权限码 6 条、菜单码 203 条（49.2%）推不出。
+
+**改法**（对标 Odoo `ir_model_data.module`）：
+- 迁移 `V11.529.0__Backfill_Module_Ownership.sql`：加列 + 回填（权限按 `permission_code`、
+  菜单按 `id` —— 前者部分 id 来自自增插入不稳、后者 `menu_code` 有 NULL）+ 索引 + `DO $$` 自检；
+- 生成器 `tools/gen-module-ownership-migration.py`（口径复用 `derive-module-ownership.py`，
+  9 条推不出的走 `MANUAL_PERMISSION_OVERRIDES` 显式判定，每条写明依据）；
+- `ModuleEntitlementResolver#resolveModule` 改为**列优先、前缀表兜底**；
+- `base`（平台通用）在 `isEntitled` / `firstBlockedModule` 显式放行；
+- 门禁 `tools/audit-module-ownership.py --check`（归属完整性 + 不得指向未注册模块）。
+
+**验证**：迁移事务试跑 → 落库；`module_code` 为 NULL 的行 = 0；门禁通过。
+
+### 8.6 权限点：注解是唯一真源，缺口已清零（本批最重要的发现）
+
+**缺陷**：`tools/audit-permission-codes.py` 只扫 `@SaCheckPermission` ⇒ 报「missing=0」，
+**漏掉了 `@RequirePermission` / `@RequiresPermission`**（HR 与固定资产在用）。补上扫描面后：
+
+> **固定资产整个模块的 36 个接口对非超管一律 403** —— 注解引用 `erp:fixed-asset:*`，
+> 而库里是 `fixed-asset:*`；按钮照常显示，全程不报错，属静默失效。
+
+**改法**：
+- `audit-permission-codes.py` 扩到三个注解 + 加 `--check`（门禁，有缺口则非 0 退出）；
+- `erp-fixed-asset` 模块 36 处注解统一到 `fixed-asset:*`（`query` → `detail` / `view`）；
+- 迁移 `V11.530.0__Unify_FixedAsset_Permission_Namespace.sql`：库里 4 个 `erp:fixed-asset:*` 改名为 `fixed-asset:*`。
+
+**验证**：`--check` 通过 —— 1763 个注解引用的码**全部存在于库中**（改造前该数字是 1712，且不含自定义注解）。
+
+### 8.7 组结构：角色继承无环检测（会爆栈）
+
+**缺陷**：`RoleInheritanceServiceImpl#setRoleInheritance` 只拦「继承自身」，
+A→B 再加 B→A 即成环，而 `getAllRolePermissionsWithInheritance` 是**无防护递归** ⇒ `StackOverflowError`。
+
+**改法**：
+- 写入侧加 `wouldCreateCycle`（从父角色沿继承方向走，能走到子角色即成环），抛错带角色名；
+- 读取侧加 `visited` + 深度上限双重防护（环检测是后加的，历史数据可能已有环）；
+- 前端补**「继承角色」Tab** —— 后端接口与权限码 `tenant-admin:role-inheritance:manage` 早已存在但**零入口**
+  ⇒ `sys_role_inheritance` 长期 0 行。差异提交（新增走 set、移除走 remove），回显失败禁止保存。
+
+### 8.8 前端权限配置页改造
+
+| 位置 | 改动 |
+|---|---|
+| 角色授权弹窗 · 功能权限 | 一级分组从**硬编码 13 条正则**（`DOMAIN_RULES`）改为读后端回填的 `module_code`（`MODULE_CODE_LABELS`，键序即主导航序）；旧口径留作兜底 |
+| 角色授权弹窗 · 精细数据规则 | 顶部那条「记录规则**尚未接入业务查询**」的警告**已过时**（拦截器早已接线，8.1/8.2 又补了写路径）⇒ 改为描述真实语义 |
+| 角色授权弹窗 · 继承角色 | 新增（见 8.7） |
+| 记录规则页表单 | 「强制规则 / 本岗位规则」的说明精确到 **全部满足 / 任一满足** |
+| 敏感信息保护页 | 说明「关掉『能看到吗』= 既看不到、也提交不上去」，与 8.3 对齐 |
+
+**验证**：`eslint` 0 errors（仅存量 warning）。
+
+### 8.9 尚未处理（登记，未擅自决定）
+
+- `sys_role.data_scope` 实测**全为 0**（仅 `DEPT_ADMIN` = 2）⇒ 8.4 接通后，除该角色外仍判为「全部数据」。
+  这是**配置**问题不是代码问题：各角色要不要设部门隔离，属业务决策。
+- `@DataMask` 只打在 `Party` / `HrEmployee` 两个实体上（13 个字段）—— 想管控更多字段需在实体上接入。
+- `RoleInheritance.inheritanceType`（1 = 完全继承）在权限展开时**未被使用**，无论取何值都完全继承；
+  若要有「部分继承」语义需另行定义。
+- `checkDataPermission` 与 `@DataPermission` 注解路径仍**无业务使用**（表级模式才是活路径）。
+- 迁移 `V11.529.0` 的归属是**快照**：今后新增的码/菜单不会自动有归属 ——
+  这是 `tools/audit-module-ownership.py --check` 存在的理由（它拦漂移，不是回填）。
+- **`V11.529.0` / `V11.530.0` 已在本地 devdb 手工执行过，但未写 `flyway_schema_history`**
+  （手工执行时只跑 SQL）。两个迁移都是幂等的，故应用下次启动时 Flyway 会再执行一遍、结果不变；
+  若要让历史表对齐，可在库里补登记，或直接放任（无副作用）。
+- 菜单管理页（`views/system/menu/index.vue`）的表单**尚未展示 `module_code`**：
+  后端菜单过滤已按列走（`ModuleEntitlementResolver`），但管理员在界面上看不到某菜单归哪个模块，
+  排查"这个菜单为什么对某租户不出现"时要回库查。
+
+---
+
+## 九、部门隔离与组织架构预置（2026-09-27 晚）
+
+### 9.1 这条链此前是断的（比 §8.4 更深一层）
+
+§8.4 补上了「登录时把 `data_scope` / `deptId` / `deptAndChildIds` 写进 Session」，
+但那只解决了一半：`DataPermissionInterceptor` 的**表级模式固定走 CUSTOM**，
+语义是「必须为每个角色 × 每张启用表都配一行 `sys_data_scope`」—— 漏配即注入恒假条件，
+该用户在这张表**什么都看不到且没有提示**。加上 `sys_data_scope` 0 行，
+「给角色设部门范围」根本不生效。
+
+**改法**（`DataPermissionInterceptor`）：
+- 表级模式的范围改从 **`sys_role.data_scope`** 派生（0 全部 / 1 本部门 / 2 本部门及以下 /
+  3 仅本人 / 4 自定义）⇒ 角色级一处设置即生效；只有 4 才回落到逐表配的 `sys_data_scope`；
+- **「仅本人」固定比对 `create_by`** —— 原先用传入的 `field`（表级模式默认 `dept_id`）去比 `userId`，
+  生成 `dept_id = <userId>`，**恒不成立**（既有缺陷，等于该用户一条数据都看不到）；
+- DEPT / DEPT_AND_CHILD 改回用传入 `field`，使 `@DataPermission(field = "...")` 真正生效。
+
+### 9.2 预置组织架构（两棵树）
+
+**依据（联网调研）**：
+- **Odoo**：装完 HR 模块自带一组默认部门，顶层固定是 *Executive Management*，用 Parent Department 表达层级；
+- **用友 U8 / 金蝶 K3**：**不预置固定部门**，但实施惯例是一级用分级数字编码（`10 财务部` / `20 销售部`），
+  二级接两位（`1001 会计组`）；
+- **SaaS 平台方**：Stripe 的团队划分（销售 / 客户成功 / 产品与工程 + RevOps）、
+  Optima 的分阶段关键岗（首个平台工程师 → SRE → QA → 数据）、Kofax 的运维与安全合规**职责分离**。
+
+**落地**（迁移 `V11.531.0__Seed_Organizations.sql`；两棵树都在**系统租户**，靠 `is_template` 区分）：
+
+| 树 | tenant_id | is_template | 内容 |
+|---|---|---|---|
+| 平台方组织架构 | `1`（系统租户） | `0` | 平台运营中心 → 技术研发部 / 平台运维部(SRE) / 产品设计部 / 客户成功部 / 安全合规部 / 平台运营部 |
+| 租户默认模板 | `1`（系统租户） | `1` | 总经理办公室(`01`) → 财务部(`10`，含会计组 `1001` / 出纳组 `1002`) / 销售部(`20`，含销售一组 `2001` / 客户服务组 `2002`) / 采购部(`30`) / 仓储部(`40`) / 人力资源部(`50`) / 行政部(`60`) / 信息技术部(`70`) |
+
+> ⚠️ 本迁移的**初版把平台方组织架构放进了 `tenant_id = 0`，那是错的**（`0` 是「系统级定义」的位置，
+> 不是平台自己的组织）。理由、业界依据与最终口径见 **§10**。
+
+**为什么客户租户看不到这两棵树**：`sys_department` **不在**租户忽略清单里 ⇒
+客户租户的会话被租户拦截器收敛到自己的 tenant_id，读不到 `tenant_id = 1` 的行。
+`is_template` 只用于区分系统租户**内部**的「平台自用」与「租户默认模板」（部门表没有 `scope`，角色表有）。
+
+**开通时复制**：`TenantDeptInitializer`（对标 `TenantRoleInitializer`）。
+部门是**树**，复制时必须重建父子关系 —— 新行 id 由雪花重新生成，
+`parent_id` 与 `ancestors` 都要按「模板 id → 新 id」映射重写，所以**自顶向下**逐层生成。
+`ancestors` 写错不报错、只会静默算错部门范围，故父节点缺失时**直接抛错**
+（宁可开通失败，也不要一棵算错范围的树）。顺带修掉：`erp_purchase_exchange` 没有 `create_by` 列（已补）。
+
+### 9.3 登记参与部门隔离的表
+
+必须有一份「哪些表参与隔离」的清单 —— 不能对所有表注入 `dept_id`
+（全仓只有 28 张表有该列，注入到没有的表会让查询直接 500）。
+沿用既有机制：`sys_data_scope` 里 `status=1` 的 `target_table` 集合；
+本批用 **`role_id = -1`**（真实角色 id 恒为正）作为「**平台级表登记**」的约定值，
+它不会被 `getUserCustomDataScopes`（按当前用户的角色 id 查）匹配到。
+
+登记 **25 张**：销售 5 / 采购 2 / 仓储 9 / 财务 5 / 人事与组织 4。
+**有意排除** `shop_user`（商城 C 端用户）与 `dms_rider`（骑手）——
+它们不属于内部部门体系，按部门隔离会误伤（骑手由配送主管按网点管辖，与部门树不同构）。
+
+### 9.4 各角色的数据范围
+
+| 范围 | 角色 |
+|---|---|
+| `0` 全部 | SUPER_ADMIN、PLATFORM_OPS、PLATFORM_SUPPORT、TENANT_MANAGER、TENANT_ADMIN、SYSTEM_ADMIN、DATA_VIEWER |
+| `2` 本部门及以下 | DEPT_ADMIN、BUDGET_ADMIN、FINANCE_MANAGER、SALES_MANAGER、PURCHASE_MANAGER、HR_MANAGER |
+| `1` 本部门 | FINANCE_ACCOUNTANT、FINANCE_CASHIER |
+| `3` 仅本人 | SALES_REP、PURCHASE_BUYER、WAREHOUSE_KEEPER、CRM_AGENT |
+
+**风险实测为零**：现有 73 个用户**全部没有** `dept_id`，但 `DEPT_ADMIN` 与所有业务预置角色
+当前 **0 用户**（只有 `SUPER_ADMIN` 42 人、`SYSTEM_ADMIN` 2 人，两者都是「全部」），
+所以本批**不改变任何现有账号**的可视范围。
+
+> ⚠️ 非「全部」的角色，其成员**必须有 `sys_user.dept_id`**，否则「本部门」类范围算不出部门集合，
+> 拦截器按 fail-closed 注入恒假条件（刻意设计：宁可少数据，不可多数据）。
+> 新租户开通后，需管理员在「设置 → 系统配置 → 组织架构」里把人挂到部门上。
+
+### 9.5 补上组织架构管理页
+
+部门的后端接口（`/api/department/**`）与权限码（`tenant-admin:department:*`）**早就存在**，
+但**前端一直没有页面、也没有入口菜单** —— 组织架构只能靠改库维护，预置完就冻住了。
+本批补 `views/system/department/index.vue`（部门树表格 + 增删改 + 启停 + 上级调整），
+菜单挂在「设置 → 系统配置 → 组织架构」（菜单码 `tenant-admin:department`，与权限码同属 settings 模块）。
+
+### 9.6 验证
+
+- 部门范围计算与 `SysUserServiceImpl#loadDeptAndChildIds` 同口径：
+  总经办 → **12** 个部门、财务部 → **3** 个（财务部 + 会计组 + 出纳组）、销售部 → **3** 个；
+- 25 张登记表的 `dept_id` / `create_by` 列齐备（字段缺失的登记行 = **0**）；
+- 迁移 `V11.531.0` / `V11.532.0` / `V11.533.0` 均**事务试跑 → 落库**，自检全过；
+- 后端 `core-base` + `core-api` 编译通过；前端 `eslint` 0 error。
+
+**与 §8.9 同一条注意事项**：`V11.531.0` / `V11.532.0` / `V11.533.0` 也是**手工执行**的，
+未写 `flyway_schema_history`；三者都幂等，应用下次启动时 Flyway 重跑结果不变。
+
+---
+
+## 十、租户编号约定：0 / 1 / ≥2 各是什么（2026-09-27 晚，联网调研后定口径）
+
+### 10.1 先纠正一个事实
+
+`sys_tenant` 实测：
+
+| id | tenant_code | 名称 | deleted |
+|---|---|---|---|
+| **0** | `tenant_mqd4cr9h` | `tenant_mqd4cr9h租户` | **1（已软删）** |
+| **1** | `SYSTEM` | 系统租户 | 0 |
+| 2 | `E2E_T2` | E2E验收租户2 | 0 |
+
+⇒ **`tenant_id = 0` 不是「设计上的模板租户」**，它是一条**随机命名、已软删的普通租户**，
+只是 id 恰好是 0。本仓拿它当「**系统级定义**」的容器（`sys_permission` 1494 条 / `sys_module` 14 /
+`sys_module_permission` 47 都在 0），这是**既成惯例**；
+
+而**平台自己的运行时痕迹全部在 1**：`admin` 账号、4 个 PLATFORM 角色、
+13 个 `is_system = 1` 的租户级角色模板、`sys_permission_template`。
+
+**所以本批初版把「平台方组织架构」放进 `tenant_id = 0` 是错的** ——
+平台的组织属于**平台自己那个租户**，不属于「系统级定义」那一类。已修正到 `tenant_id = 1`。
+
+### 10.2 业界怎么做（联网调研）
+
+| 系统 | 保留 id 约定 |
+|---|---|
+| **NodeDB** | `0 = system`、`1 = bootstrap` 为**保留槽位**；租户 id **从 2 开始**分配；用持久化高水位（HWM），**删除的 id 永不复用**（防新租户继承被删租户的残留权限/配额） |
+| **ASP.NET Zero** | 框架用 **NULL 表示 Host（平台）**；而 `TenantId = 0` 的通行语义是「**对所有租户和 Host 都可见的共享/系统数据**」，`NULL` 则是「仅 Host 可见」。Host 侧维护 master/template data 再复制给各租户 |
+| **FWD / 4GL** | `0 = default tenant`、正数 = 普通租户、**负数 = 超级租户** |
+| **Keycloak** | `master` realm 是特殊内置域，**只用于平台管理**（管其他 realm + 服务器级设置）；官方明确警告**不要**用它承载应用用户或客户端 —— 每个租户一个独立 realm |
+
+**三家共识**（措辞不同、结构一致）：
+
+1. **保留 `0` 表达「平台级 / 全局共享」**，且它**不是一个真实租户**；
+2. **平台自身的运行时容器是另一个保留位**（NodeDB 的 `1 = bootstrap`、Keycloak 的 master realm），
+   与「共享定义」**分开**，不混用；
+3. **真实客户租户从 2 起分配，且 id 不复用**，避免新租户继承被删租户的残留。
+
+### 10.3 本仓的口径（与业界一致，只是措辞要对齐）
+
+| tenant_id | 本仓语义 | 放什么 | 不放什么 |
+|---|---|---|---|
+| **0** | **系统级「定义」**（≈ ASP.NET Zero 的 `TenantId=0` 共享数据、NodeDB 的 `system`） | `sys_permission`(1494) / `sys_module`(14) / `sys_module_permission`(47) | 平台的人员、角色、部门等**运行时**数据 |
+| **1** | **系统租户 = 平台自己的租户**（≈ NodeDB 的 `bootstrap`、Keycloak 的 master realm） | `admin`、4 个 PLATFORM 角色、13 个租户级角色模板、`sys_permission_template`、**平台组织架构（`is_template=0`）**、**租户默认模板（`is_template=1`）** | 客户业务数据 |
+| **≥2** | **客户租户** | 该租户的全部业务数据 | — |
+
+- 新租户 id 由 **`IdType.ASSIGN_ID`（雪花）** 生成 ⇒ 恒为 19 位，**不可能撞 0/1/2**，
+  同时天然满足业界「id 不复用、不可枚举」的要求（无需自建 HWM 分配器）。
+- `sys_tenant` 里 **id = 0 那行是历史垃圾**（已软删的随机租户），不对应任何真实租户；
+  `tenant_id = 0` 的那些「定义」行**不依赖它的存在**（无外键）。**保留不动**（留审计痕迹），
+  但排查时不要把它当成「模板租户」。
+
+### 10.4 由此确定的一条判据（写给后来者）
+
+> **看到 `tenant_id = 0`，默认理解是「系统级定义、不属任何租户」；
+> 看到 `tenant_id = 1`，默认理解是「平台自己（系统租户）」。
+> 两者都**不是**客户租户 —— 客户租户是 ≥2 的雪花 id。**
+
+`is_template` 只用于区分系统租户**内部**的「平台自用组织」与「租户默认模板」
+（部门表没有 `scope` 字段，角色表有 `scope` 可区分 PLATFORM / TENANT）。

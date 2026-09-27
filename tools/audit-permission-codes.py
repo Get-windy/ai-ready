@@ -1,28 +1,49 @@
 # -*- coding: utf-8 -*-
 """
-权限码对账：代码里 @SaCheckPermission 引用的权限码 vs sys_permission 表中实际存在的权限码。
+权限码对账：代码里注解引用的权限码 vs sys_permission 表中实际存在的权限码。
 
 背景：若注解引用了库中不存在的权限码，该接口对**所有非超管用户**都是拒绝的
 （StpInterfaceImpl 只认角色-权限关联里有的码）——即"补注解"如果不同时补种子数据，
 会把功能直接锁死。所以补注解前必须先做这个对账。
 
-用法: python tools/audit-permission-codes.py
+## 闭环（2026-09-27 确立）
+
+**注解是「权限点是否存在」的唯一真源**，库里的 sys_permission 是它的生成结果：
+
+    写 @SaCheckPermission("x:y:z")
+      → python tools/audit-permission-codes.py --check   # 发现缺口，非 0 退出（门禁）
+      → python tools/gen-permission-seed.py              # 从本脚本产出的 json 生成补码迁移
+      → 落库
+      → 复跑 --check 应为 0
+
+缺口的后果很重且**静默**：码不存在 ⇒ 接口对非超管一律 403，而权限矩阵里那个勾选框
+看起来还在（勾了也不生效）。所以 --check 进 CI / 提交前门禁，而不是靠人记得跑。
+
+用法:
+    python tools/audit-permission-codes.py            # 体检报告 + 写 json
+    python tools/audit-permission-codes.py --check    # 门禁：有缺口则 exit 1
 """
+import argparse
+import collections
+import io
+import json
 import os
 import re
 import sys
-import io
-import json
-import collections
 
 sys.stdout = io.TextIOWrapper(sys.stdout.buffer, encoding='utf-8', errors='replace')
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 BACKEND = os.path.join(ROOT, 'backend')
+JSON_OUT = os.path.join(ROOT, 'tools', 'audit-permission-codes.json')
 CONN = dict(host='localhost', port=5432, dbname='devdb', user='devuser', password='devuser123')
 
-# 匹配 @SaCheckPermission("a:b:c") 与 @SaCheckPermission({"a","b"}) / value = {...}
-ANNO = re.compile(r'@SaCheckPermission\s*\(([^)]*)\)', re.S)
+# 匹配权限类注解 —— 注意**不含** @SaCheckRole / @RequiresRole：
+# 那几个的参数是角色编码，混进来会在「库中没有」清单里产生纯误报。
+#   @SaCheckPermission("a:b:c") / @SaCheckPermission({"a","b"}) / @RequirePermission("a")
+#   @RequiresPermission(...) 来自 cn.aiedge.common.permission（HR 与固定资产在用）
+ANNO = re.compile(
+    r'@(?:SaCheckPermission|RequirePermission|RequiresPermission)\s*\(([^)]*)\)', re.S)
 STR = re.compile(r'"([^"]+)"')
 
 # 扫描前先剔除注释：javadoc 里举例写的 @SaCheckPermission(...) 会被当成真实注解，
@@ -39,7 +60,6 @@ def strip_comments(src):
         return NL * t.count(NL) if NL in t else ' ' * len(t)
 
     return COMMENT.sub(_blank, src)
-
 
 
 def scan_java():
@@ -75,6 +95,12 @@ def query_codes():
 
 
 def main():
+    parser = argparse.ArgumentParser(description='权限码对账（注解 vs 库）')
+    parser.add_argument('--check', action='store_true',
+                        help='门禁模式：存在「代码引用但库中没有」的码时以非 0 退出')
+    parser.add_argument('--no-json', action='store_true', help='不写 audit-permission-codes.json')
+    args = parser.parse_args()
+
     refs = scan_java()
     db = query_codes()
 
@@ -97,18 +123,26 @@ def main():
     if len(unused) > 60:
         print('  ... 其余 %d 个' % (len(unused) - 60))
 
-    out = {
-        'used': sorted(used),
-        'db': sorted(db),
-        'missing_in_db': missing,
-        'unused_in_code': unused,
-        'refs': {k: v for k, v in refs.items()},
-    }
-    dst = os.path.join(ROOT, 'tools', 'audit-permission-codes.json')
-    with open(dst, 'w', encoding='utf-8') as f:
-        json.dump(out, f, ensure_ascii=False, indent=1)
-    print()
-    print('已写入 tools/audit-permission-codes.json')
+    if not args.no_json:
+        out = {
+            'used': sorted(used),
+            'db': sorted(db),
+            'missing_in_db': missing,
+            'unused_in_code': unused,
+            'refs': {k: v for k, v in refs.items()},
+        }
+        with open(JSON_OUT, 'w', encoding='utf-8') as f:
+            json.dump(out, f, ensure_ascii=False, indent=1)
+        print()
+        print('已写入 tools/audit-permission-codes.json')
+
+    if args.check:
+        print()
+        if missing:
+            print('门禁失败：%d 个权限码被代码引用、库中不存在 —— 这些接口对非超管一律 403。' % len(missing))
+            print('修法：python tools/gen-permission-seed.py 生成补码迁移 → 落库 → 复跑本命令。')
+            sys.exit(1)
+        print('门禁通过：代码引用的 %d 个权限码全部存在于库中。' % len(used))
 
 
 if __name__ == '__main__':

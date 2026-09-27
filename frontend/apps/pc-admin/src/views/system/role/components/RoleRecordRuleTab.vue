@@ -12,7 +12,11 @@
         </div>
         <div class="hint-body">
           用「业务对象 + 条件」的方式描述即可，不需要写表达式。
-          多条条件同时满足才生效。
+        </div>
+        <div class="hint-body">
+          多条规则怎么叠加（对齐 Odoo 的 ir.rule）：
+          <b>强制规则</b>必须全部满足，只会让范围更小、永远收窄；
+          <b>本岗位规则</b>之间任一满足即可。
         </div>
       </template>
     </a-alert>
@@ -262,7 +266,8 @@
             un-checked-children="本岗位规则"
           />
           <span class="form-hint form-hint--inline">
-            强制规则对所有岗位都生效，多条之间只会让可见范围更小；本岗位规则只限制当前岗位
+            强制规则对所有岗位都生效，且多条之间必须<b>全部满足</b>（只会让可见范围更小）；
+            本岗位规则之间<b>任一满足</b>即可，只限制当前岗位
           </span>
         </a-form-item>
 

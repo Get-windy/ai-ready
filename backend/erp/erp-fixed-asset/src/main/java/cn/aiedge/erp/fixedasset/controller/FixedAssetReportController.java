@@ -27,7 +27,7 @@ public class FixedAssetReportController {
     @Operation(summary = "折旧汇总")
     @SaCheckPermission("fixed-asset:report:view")
     @GetMapping("/depreciation-summary")
-    @RequiresPermission("erp:fixed-asset:report:query")
+    @RequiresPermission("fixed-asset:report:view")
     public ApiResponse<List<Map<String, Object>>> getDepreciationSummary(
             @Parameter(description = "年份") @RequestParam(required = false) String year) {
         List<Map<String, Object>> result = reportService.getDepreciationSummary(year);
@@ -37,7 +37,7 @@ public class FixedAssetReportController {
     @Operation(summary = "资产台账")
     @SaCheckPermission("fixed-asset:report:view")
     @GetMapping("/asset-ledger")
-    @RequiresPermission("erp:fixed-asset:report:query")
+    @RequiresPermission("fixed-asset:report:view")
     public ApiResponse<List<Map<String, Object>>> getAssetLedger(
             @Parameter(description = "资产编码") @RequestParam(required = false) String assetCode,
             @Parameter(description = "部门ID") @RequestParam(required = false) String departmentId) {
@@ -48,7 +48,7 @@ public class FixedAssetReportController {
     @Operation(summary = "账龄分析")
     @SaCheckPermission("fixed-asset:report:view")
     @GetMapping("/age-analysis")
-    @RequiresPermission("erp:fixed-asset:report:query")
+    @RequiresPermission("fixed-asset:report:view")
     public ApiResponse<List<Map<String, Object>>> getAgeAnalysis() {
         List<Map<String, Object>> result = reportService.getAgeAnalysis();
         return ApiResponse.success(result);
@@ -57,7 +57,7 @@ public class FixedAssetReportController {
     @Operation(summary = "分类汇总")
     @SaCheckPermission("fixed-asset:report:view")
     @GetMapping("/category-summary")
-    @RequiresPermission("erp:fixed-asset:report:query")
+    @RequiresPermission("fixed-asset:report:view")
     public ApiResponse<List<Map<String, Object>>> getCategorySummary() {
         List<Map<String, Object>> result = reportService.getCategorySummary();
         return ApiResponse.success(result);

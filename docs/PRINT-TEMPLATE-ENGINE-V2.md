@@ -195,7 +195,9 @@ Spring 按 `pageCode` 收进 `PrintDataProviderRegistry`；**同一 pageCode 注
 
 | 工具 | 用途 |
 |---|---|
-| `tools/check-print-wiring.py` | 接入检查：pageCode 三方对齐 / 权限码 / 接口路径。三类漂移一次抓出 |
+| `tools/check-print-wiring.py` | 接入检查：pageCode 三方对齐（含**解析常量映射**的动态 `:page-code`）/ 权限码 / 接口路径 / **同一 page-code 不许同时被结果集模板与单据模板占用**（撞车守卫，实测抓过 3 次）/ 模板字段 ↔ 装配器键 |
+| `tools/freeze-resultset-columns.py <页面> <pageCode> [--var 列变量] [--apply]` | 把页面列**冻结进模板**（模板说了算），按列数自动选纵向/横向 |
+| `tools/migrate-resultset-print.py` / `tools/migrate-document-print.py` | 批量把 `window.print()` 类旧打印换成 `useListPrint` / 按单据 PrintDialog（含自检：eslint、残留 window.print、接入检查） |
 | `tools/verify-print-document.cjs <pageCode> <documentId> [templateId]` | 端到端验证：登录 → 取模板 → 渲染 → 断言内容 |
 | `tools/e2e-sale-pre-order-print.cjs` | 预订货单**造单 + 打印**端到端。dev 库里该表本来是空的，没有 documentId 就验不了这条链 —— 页面数据为空的单据照这个写一个 |
 | `tools/ql361-print-template-seed.py <json> <pageCode> --name … [--apply] [--template-id N]` | 模板落库；`--template-id` 精确改写某行（按名字匹配会被空格拆词坑到） |
@@ -222,6 +224,18 @@ Spring 按 `pageCode` 收进 `PrintDataProviderRegistry`；**同一 pageCode 注
   污染整个后台界面。
 - 打印文档不要在 `<body>` 里再套一层 `<html>` —— 内层 `<head>/<style>` 会被丢弃，模板的字体与
   纸张设置随之失效（所见与所打不一致）。
+- **透视矩阵的列可能共用同一个 `key`**：分析类页面的透视表（查询-按部门/按职员 那种）的矩阵列
+  复用组件的「锁定列」判定，**所有列都是 `key='checkbox'`**，取值在插槽里。原样交给 `useListPrint`
+  会发成多条 `field=checkbox`、行里只剩一个 checkbox 字段 → **矩阵列全部打空**。
+  过一遍时按**位次唯一化** key（`c0/c1…`、`m01~m12/total`），并在页面侧按页签切换列集。
+- **JPA 模块用不上通用装配器**：`GenericPrintDataProvider` 走 MyBatis-Plus 的 `BaseMapper`，
+  而预算（`AnnualBudget`）、发票（`Invoice`）是 JPA `@Entity` + `JpaRepository` —— 两套持久化栈不通，
+  得手写一个（见 `AnnualBudgetPrintDataProvider` / `InvoicePrintDataProvider`：直接问仓储要数，
+  字段仍按模型属性名摊平）。这类手写装配器在检查器里会被标成「Jackson 摊平、无法静态核对字段」。
+- **列表页与单据页别共用 page-code**：同目录的 `xxx/index.vue`（列表，结果集）与 `xxx/form.vue`（单据）
+  若都按路径推编码就会撞名 ⇒ 两份模板互相覆盖，列表页拿到单据模板打出一片空白。
+  实测撞过三次（`wh-move-order`、`crm-quotation`、`finance-invoice`），规则是**列表页加 `-list` 后缀**；
+  `tools/check-print-wiring.py` 有这条守卫。
 
 ## 七、结果集页的统一接法（`useListPrint`）
 

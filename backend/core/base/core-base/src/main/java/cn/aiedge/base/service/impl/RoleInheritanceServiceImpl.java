@@ -2,7 +2,6 @@ package cn.aiedge.base.service.impl;
 
 import cn.aiedge.base.entity.RoleInheritance;
 import cn.aiedge.base.entity.SysRole;
-import cn.aiedge.base.entity.SysRolePermission;
 import cn.aiedge.base.mapper.RoleInheritanceMapper;
 import cn.aiedge.base.mapper.SysRoleMapper;
 import cn.aiedge.base.mapper.SysRolePermissionMapper;
@@ -17,13 +16,25 @@ import org.springframework.context.annotation.Primary;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDateTime;
+import java.util.ArrayDeque;
 import java.util.ArrayList;
+import java.util.Deque;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 import java.util.stream.Collectors;
 
 /**
- * 角色继承关系服务实现类
- * 
+ * 角色继承关系服务实现类。
+ *
+ * <p>对标 Odoo {@code res.groups.implied_ids}：子角色（{@code child_role_id}）**继承**
+ * 父角色（{@code parent_role_id}）的全部权限，是「组之间有结构」的那一半。</p>
+ *
+ * <p><b>2026-09-27 补齐环检测</b>：此前只拦了「继承自身」，A→B 再加 B→A 就会成环，
+ * 而 {@link #getAllRolePermissionsWithInheritance} 是**无防护的递归**，
+ * 一旦成环即 {@code StackOverflowError}。成环的触发成本很低（界面上两次勾选），
+ * 所以必须在写入侧拦，而不仅仅是靠调用方自觉。</p>
+ *
  * @author AI-Ready Team
  * @since 1.0.0
  */
@@ -33,6 +44,9 @@ import java.util.stream.Collectors;
 @RequiredArgsConstructor
 public class RoleInheritanceServiceImpl extends ServiceImpl<RoleInheritanceMapper, RoleInheritance>
         implements RoleInheritanceService {
+
+    /** 继承链深度上限：防御历史脏数据（环检测加之前配出来的环）造成无限递归 */
+    private static final int MAX_INHERITANCE_DEPTH = 32;
 
     private final SysRoleMapper sysRoleMapper;
     private final SysRolePermissionMapper sysRolePermissionMapper;
@@ -56,12 +70,19 @@ public class RoleInheritanceServiceImpl extends ServiceImpl<RoleInheritanceMappe
             throw new RuntimeException("角色不存在");
         }
 
+        // 环检测：子角色继承父角色 ⇒ 若父角色已经（直接或间接）继承子角色，新边会成环
+        if (wouldCreateCycle(parentRoleId, childRoleId)) {
+            throw new IllegalArgumentException(
+                    "角色继承会成环：父角色「" + parentRole.getRoleName()
+                            + "」已经（直接或间接）继承子角色「" + childRole.getRoleName() + "」");
+        }
+
         // 检查是否已经存在继承关系
         LambdaQueryWrapper<RoleInheritance> wrapper = new LambdaQueryWrapper<>();
         wrapper.eq(RoleInheritance::getParentRoleId, parentRoleId)
                .eq(RoleInheritance::getChildRoleId, childRoleId);
         RoleInheritance existing = getOne(wrapper);
-        
+
         if (existing != null) {
             // 更新现有关系
             existing.setInheritanceType(inheritanceType);
@@ -78,8 +99,35 @@ public class RoleInheritanceServiceImpl extends ServiceImpl<RoleInheritanceMappe
             save(inheritance);
         }
 
-        log.info("设置角色继承关系成功: parentRoleId={}, childRoleId={}, inheritanceType={}", 
+        log.info("设置角色继承关系成功: parentRoleId={}, childRoleId={}, inheritanceType={}",
                  parentRoleId, childRoleId, inheritanceType);
+    }
+
+    /**
+     * 新边「{@code childRoleId} 继承 {@code parentRoleId}」是否会让继承图成环。
+     *
+     * <p>判定：从父角色出发沿「继承方向」向上走（父角色的父角色 …），
+     * 若能走到子角色，说明「父角色已间接继承子角色」，此时再加子→父这条边即成环。</p>
+     */
+    private boolean wouldCreateCycle(Long parentRoleId, Long childRoleId) {
+        Set<Long> visited = new HashSet<>();
+        Deque<Long> stack = new ArrayDeque<>();
+        stack.push(parentRoleId);
+        while (!stack.isEmpty()) {
+            Long current = stack.pop();
+            if (current.equals(childRoleId)) {
+                return true;
+            }
+            if (!visited.add(current) || visited.size() > MAX_INHERITANCE_DEPTH * 4) {
+                continue;
+            }
+            for (Long ancestor : getParentRoleIds(current)) {
+                if (!visited.contains(ancestor)) {
+                    stack.push(ancestor);
+                }
+            }
+        }
+        return false;
     }
 
     @Override
@@ -93,7 +141,7 @@ public class RoleInheritanceServiceImpl extends ServiceImpl<RoleInheritanceMappe
             setRoleInheritance(parentRoleId, childRoleId, inheritanceType);
         }
 
-        log.info("批量设置角色继承关系成功: parentRoleId={}, childRoleIds={}, count={}", 
+        log.info("批量设置角色继承关系成功: parentRoleId={}, childRoleIds={}, count={}",
                  parentRoleId, childRoleIds, childRoleIds.size());
     }
 
@@ -103,7 +151,7 @@ public class RoleInheritanceServiceImpl extends ServiceImpl<RoleInheritanceMappe
         LambdaQueryWrapper<RoleInheritance> wrapper = new LambdaQueryWrapper<>();
         wrapper.eq(RoleInheritance::getParentRoleId, parentRoleId)
                .eq(RoleInheritance::getChildRoleId, childRoleId);
-        
+
         remove(wrapper);
         log.info("删除角色继承关系成功: parentRoleId={}, childRoleId={}", parentRoleId, childRoleId);
     }
@@ -113,7 +161,7 @@ public class RoleInheritanceServiceImpl extends ServiceImpl<RoleInheritanceMappe
         LambdaQueryWrapper<RoleInheritance> wrapper = new LambdaQueryWrapper<>();
         wrapper.eq(RoleInheritance::getChildRoleId, childRoleId);
         List<RoleInheritance> inheritances = list(wrapper);
-        
+
         return inheritances.stream()
                 .map(RoleInheritance::getParentRoleId)
                 .collect(Collectors.toList());
@@ -124,7 +172,7 @@ public class RoleInheritanceServiceImpl extends ServiceImpl<RoleInheritanceMappe
         LambdaQueryWrapper<RoleInheritance> wrapper = new LambdaQueryWrapper<>();
         wrapper.eq(RoleInheritance::getParentRoleId, parentRoleId);
         List<RoleInheritance> inheritances = list(wrapper);
-        
+
         return inheritances.stream()
                 .map(RoleInheritance::getChildRoleId)
                 .collect(Collectors.toList());
@@ -135,20 +183,29 @@ public class RoleInheritanceServiceImpl extends ServiceImpl<RoleInheritanceMappe
         if (roleId == null) {
             return new ArrayList<>();
         }
+        List<Long> all = new ArrayList<>();
+        collectPermissions(roleId, new HashSet<>(), 0, all);
+        return all.stream().distinct().collect(Collectors.toList());
+    }
 
-        // 获取角色自身的权限
-        List<Long> rolePermissions = sysRoleMapper.selectPermissionIdsByRoleId(roleId);
-
-        // 获取父角色的权限（递归获取）
-        List<Long> parentRoleIds = getParentRoleIds(roleId);
-        for (Long parentRoleId : parentRoleIds) {
-            List<Long> parentPermissions = getAllRolePermissionsWithInheritance(parentRoleId);
-            rolePermissions.addAll(parentPermissions);
+    /**
+     * 递归收集角色自身 + 全部祖先角色的权限。
+     *
+     * <p>{@code visited} 与 {@code depth} 是**双重防护**：写入侧已有环检测，
+     * 但历史数据里可能已经存在环（环检测是 2026-09-27 才加的），
+     * 而这里的递归一旦遇上环就是 {@code StackOverflowError} —— 整个请求线程被打挂。
+     * 宁可少算几个权限，也不能让一次鉴权把应用打崩。</p>
+     */
+    private void collectPermissions(Long roleId, Set<Long> visited, int depth, List<Long> out) {
+        if (roleId == null || depth > MAX_INHERITANCE_DEPTH || !visited.add(roleId)) {
+            return;
         }
-
-        // 去重并返回
-        return rolePermissions.stream()
-                .distinct()
-                .collect(Collectors.toList());
+        List<Long> own = sysRoleMapper.selectPermissionIdsByRoleId(roleId);
+        if (own != null) {
+            out.addAll(own);
+        }
+        for (Long parentRoleId : getParentRoleIds(roleId)) {
+            collectPermissions(parentRoleId, visited, depth + 1, out);
+        }
     }
 }

@@ -4,6 +4,8 @@ import cn.aiedge.base.entity.SysFieldPermission;
 import cn.aiedge.base.mapper.SysUserRoleMapper;
 import cn.aiedge.base.service.SysFieldPermissionService;
 import cn.dev33.satoken.stp.StpUtil;
+import com.fasterxml.jackson.core.JsonParser;
+import com.fasterxml.jackson.databind.JsonMappingException;
 import lombok.extern.slf4j.Slf4j;
 
 import java.util.HashMap;
@@ -12,7 +14,14 @@ import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 
 /**
- * 当前用户的字段级权限配置缓存（供 {@link DataMaskSerializer} 序列化时查询）。
+ * 当前用户的字段级权限配置缓存（字段级权限的**唯一判定入口**，读与写两条路径共用）。
+ *
+ * <p><b>读路径</b>：{@link DataMaskSerializer} / {@link NumberDataMaskSerializer} 序列化时查询，
+ * 决定字段是否下发、如何打码。</p>
+ *
+ * <p><b>写路径</b>：{@link DataMaskDeserializer} / {@link NumberDataMaskDeserializer} 反序列化时查询，
+ * 拦下「当前角色看不到、却仍提交了值」的字段。缺了这一半，把字段配成「隐藏」只挡得住别人看，
+ * 挡不住别人写 —— Odoo 的字段 {@code groups} 属性是 read / write 双向生效的，本仓对齐这个语义。</p>
  *
  * <p>序列化是高频路径，每个敏感字段都要问一次「当前用户对这个表.字段是怎么配的」，
  * 因此按用户维度缓存整份配置快照，避免逐字段查库。</p>
@@ -60,6 +69,42 @@ final class FieldPermissionCache {
         }
         Map<String, SysFieldPermission> configs = currentUserConfigs();
         return configs.isEmpty() ? null : configs.get(table + "." + field);
+    }
+
+    /**
+     * 写入侧闸门：当前用户所属角色把该「表.字段」配成不可见、且本次提交了**非空值**时拒绝写入。
+     *
+     * <p><b>为什么只拦非空值</b>：前端表单对象里常带 {@code phone: null} 这种占位
+     * （字段被 {@code v-if} 移除但键还在），一并拒绝会让「改别的字段」也被打回，
+     * 把权限配置变成整个表单不可用。空值等同于「本次不改这个字段」，放行；
+     * 有值则说明确实要写它 —— 这正是要挡的。</p>
+     *
+     * <p><b>为什么直接抛异常而不是静默丢弃</b>：静默丢弃会让「提交被拒」表现成
+     * 「保存成功但值没变」，用户与运维都无从判断是权限问题还是保存 bug。
+     * Odoo 在同样场景抛 {@code AccessError}，本仓对齐：抛 {@link JsonMappingException}，
+     * 由 Spring 转成 400 并把字段名带在消息里。</p>
+     *
+     * @param parser    当前 JSON 解析器（用于抛出带位置的异常）
+     * @param table     所属表名（{@code @DataMask#table()}）
+     * @param field     字段名（Java 属性名，与 {@code sys_field_permission.target_field} 同口径）
+     * @param submitted 本次提交的值，空值直接放行
+     */
+    static void assertWritable(JsonParser parser, String table, String field, Object submitted)
+            throws JsonMappingException {
+        if (submitted == null) {
+            return;
+        }
+        if (submitted instanceof CharSequence cs && cs.isEmpty()) {
+            return;
+        }
+        if (table == null || table.isEmpty() || field == null || field.isEmpty()) {
+            return;
+        }
+        SysFieldPermission config = findForCurrentUser(table, field);
+        if (config != null && config.getVisible() != null && config.getVisible() == 0) {
+            throw JsonMappingException.from(parser,
+                    "字段 " + table + "." + field + " 不可写：当前角色将其配置为「隐藏」");
+        }
     }
 
     /** 读取当前用户的整份配置（带缓存） */

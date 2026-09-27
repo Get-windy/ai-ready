@@ -26,6 +26,17 @@ public interface SysUserMapper extends BaseMapper<SysUser> {
     SysUser selectByUsername(@Param("username") String username, @Param("tenantId") Long tenantId);
 
     /**
+     * 只读用户的部门 ID，忽略租户拦截器。
+     *
+     * <p>用途：切换企业时重算行级数据权限上下文。那一刻会话租户已经改成目标企业，
+     * 而 {@code sys_user} 的行仍挂着用户的主租户 ⇒ 普通查询会被租户拦截器收敛掉、
+     * 返回 null，导致上下文按「无部门」降级。部门归属是用户属性，本就不该随会话租户变。</p>
+     */
+    @InterceptorIgnore(tenantLine = "true")
+    @Select("SELECT dept_id FROM sys_user WHERE id = #{userId} AND deleted = 0")
+    Long selectDeptIdIgnoreTenant(@Param("userId") Long userId);
+
+    /**
      * 根据手机号查询用户
      */
     SysUser selectByPhone(@Param("phone") String phone, @Param("tenantId") Long tenantId);

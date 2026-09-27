@@ -1236,6 +1236,8 @@ public class DatabaseInitializer implements CommandLineRunner {
         safeAddColumn("sys_department", "sort", "INTEGER DEFAULT 0");
         safeAddColumn("sys_department", "create_by", "BIGINT");
         safeAddColumn("sys_department", "update_by", "BIGINT");
+        // 「租户默认组织架构模板」标记：模板与平台自用的组织同在系统租户，靠它区分
+        safeAddColumn("sys_department", "is_template", "SMALLINT NOT NULL DEFAULT 0");
 
         // === sys_position 字段 ===
         safeAddColumn("sys_position", "dept_id", "BIGINT");

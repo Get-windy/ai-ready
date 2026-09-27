@@ -1,7 +1,9 @@
 package cn.aiedge.monitor.service.impl;
 
 import cn.aiedge.monitor.model.SystemMetrics;
+import cn.aiedge.monitor.service.AlertRuleService;
 import cn.aiedge.monitor.service.SystemMonitorService;
+import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 
@@ -11,13 +13,28 @@ import java.util.*;
 
 /**
  * 系统监控服务实现
- * 
+ *
  * @author AI-Ready Team
  * @since 1.0.0
  */
 @Slf4j
 @Service
+@RequiredArgsConstructor
 public class SystemMonitorServiceImpl implements SystemMonitorService {
+
+    /**
+     * 告警规则评估（2026-09-27 接线）。
+     *
+     * <p>此前 {@code AlertRuleService.checkAndAlert} **全仓无任何调用方** —— 规则配了、启用了，
+     * 但永远不会因为指标越界而触发，{@code sys_alert_history} 长期为空。现在由本类在每次指标
+     * 采集完成后评估 CPU / 内存 / 磁盘三个指标（规则表里现成的 metric_name 口径）。</p>
+     *
+     * <p>去重交给 {@code AlertRuleServiceImpl} 的静默期（5 分钟），本类不自己做节流。</p>
+     */
+    private final AlertRuleService alertRuleService;
+
+    /** 告警规则/历史所属租户；规则表现有 4 条规则的 tenant_id 均为 1。 */
+    private static final Long ALERT_TENANT_ID = 1L;
 
     private final OperatingSystemMXBean osBean = ManagementFactory.getOperatingSystemMXBean();
     private final RuntimeMXBean runtimeBean = ManagementFactory.getRuntimeMXBean();
@@ -63,7 +80,32 @@ public class SystemMonitorServiceImpl implements SystemMonitorService {
             }
         }
 
+        // 采集完成后评估告警规则（CPU/内存/磁盘）—— 这是告警链路唯一的触发入口
+        evaluateAlertRules(metrics);
+
         return metrics;
+    }
+
+    /**
+     * 按当前指标评估告警规则。纯"加法"：任何异常都只记日志，绝不影响指标采集本身。
+     *
+     * <p>metric_name 取值与 {@code sys_alert_rule} 现有规则一致：{@code cpu_usage} /
+     * {@code memory_usage} / {@code disk_usage}。</p>
+     */
+    private void evaluateAlertRules(SystemMetrics m) {
+        try {
+            if (m.getCpuUsage() != null) {
+                alertRuleService.checkAndAlert("cpu_usage", m.getCpuUsage(), ALERT_TENANT_ID);
+            }
+            if (m.getMemoryUsage() != null) {
+                alertRuleService.checkAndAlert("memory_usage", m.getMemoryUsage(), ALERT_TENANT_ID);
+            }
+            if (m.getDiskUsage() != null) {
+                alertRuleService.checkAndAlert("disk_usage", m.getDiskUsage(), ALERT_TENANT_ID);
+            }
+        } catch (Exception e) {
+            log.warn("[告警评估] 指标告警规则评估失败（不影响指标采集）: {}", e.getMessage());
+        }
     }
 
     @Override

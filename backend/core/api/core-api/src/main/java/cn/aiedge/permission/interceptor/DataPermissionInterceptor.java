@@ -46,6 +46,14 @@ public class DataPermissionInterceptor extends JsqlParserSupport implements Inne
     /** 数据权限自身的元数据表：永不参与过滤（防递归，见 resolveDataScopeTable） */
     private static final String SELF_METADATA_TABLE = "sys_data_scope";
 
+    /**
+     * 「仅本人」的比对字段。
+     *
+     * <p>固定 {@code create_by} 而不是表的部门字段：前者全仓 342 张表都有（BaseEntity 的审计字段），
+     * 后者只有 28 张表有。「仅本人」的语义本就是「我创建的」，与部门无关。</p>
+     */
+    private static final String SELF_FIELD = "create_by";
+
     private final PermissionService permissionService;
 
     /**
@@ -90,7 +98,13 @@ public class DataPermissionInterceptor extends JsqlParserSupport implements Inne
             return;
         }
 
-        // 获取数据权限范围：注解优先，其次按角色 data_scope（表级模式统一走自定义规则）
+        // 获取数据权限范围：注解优先，其次按角色的 data_scope（表级模式）
+        //
+        // ⚠️ 表级模式此前固定 scopeType = CUSTOM，语义是「必须为每个角色 × 每张启用表
+        //    都配一行 sys_data_scope」—— 漏配即走 CUSTOM 的空分支、注入恒假条件，
+        //    该用户在这张表**什么都看不到且没有任何提示**（纯误伤陷阱）。
+        //    现在改为从 sys_role.data_scope 派生（0全部/1本部门/2本部门及以下/3仅本人/4自定义）：
+        //    角色级一处设置即生效，4 才回落到 sys_data_scope 逐表配的自定义规则。
         DataPermission.DataScopeType scopeType;
         String field;
         if (dataPermission != null) {
@@ -100,7 +114,7 @@ public class DataPermissionInterceptor extends JsqlParserSupport implements Inne
                 scopeType = getDataScopeFromUserRole();
             }
         } else {
-            scopeType = DataPermission.DataScopeType.CUSTOM;
+            scopeType = getDataScopeFromUserRole();
             field = "dept_id";
         }
 
@@ -285,8 +299,11 @@ public class DataPermissionInterceptor extends JsqlParserSupport implements Inne
                                            String tableName) {
         return switch (scopeType) {
             case SELF -> {
+                // 「仅本人」= 我创建的数据。字段**固定 create_by**：
+                // 此前用传入的 field（表级模式默认 "dept_id"）去比 userId，生成
+                // `dept_id = <userId>` —— 恒不成立，等于该用户一条数据都看不到。
                 EqualsTo eq = new EqualsTo();
-                eq.setLeftExpression(new Column(field));
+                eq.setLeftExpression(new Column(SELF_FIELD));
                 eq.setRightExpression(new LongValue(userId));
                 yield eq;
             }
@@ -295,7 +312,7 @@ public class DataPermissionInterceptor extends JsqlParserSupport implements Inne
                 // 无部门 ≠ 可见全部：注入恒假条件（见 noDataExpression 注释）
                 if (deptId == null) yield noDataExpression();
                 EqualsTo eq = new EqualsTo();
-                eq.setLeftExpression(new Column("dept_id"));
+                eq.setLeftExpression(new Column(field));
                 eq.setRightExpression(new LongValue(deptId));
                 yield eq;
             }
@@ -303,7 +320,7 @@ public class DataPermissionInterceptor extends JsqlParserSupport implements Inne
                 Set<Long> deptIds = permissionService.getCurrentUserDeptAndChildIds();
                 if (deptIds == null || deptIds.isEmpty()) yield noDataExpression();
                 InExpression in = new InExpression();
-                in.setLeftExpression(new Column("dept_id"));
+                in.setLeftExpression(new Column(field));
                 in.setRightExpression(new ParenthesedExpressionList<>(
                     deptIds.stream().map(LongValue::new).collect(Collectors.toList())
                 ));

@@ -29,7 +29,7 @@ public class FixedAssetDisposalController {
     @Operation(summary = "创建处置申请")
     @SaCheckPermission("fixed-asset:disposal:create")
     @PostMapping
-    @RequiresPermission("erp:fixed-asset:disposal:create")
+    @RequiresPermission("fixed-asset:disposal:create")
     public ApiResponse<FixedAssetDisposalDTO> create(@Valid @RequestBody FixedAssetDisposalDTO dto) {
         FixedAssetDisposalDTO result = disposalService.create(dto);
         return ApiResponse.success("处置申请创建成功", result);
@@ -38,7 +38,7 @@ public class FixedAssetDisposalController {
     @Operation(summary = "更新处置申请")
     @SaCheckPermission("fixed-asset:disposal:update")
     @PutMapping("/{id}")
-    @RequiresPermission("erp:fixed-asset:disposal:update")
+    @RequiresPermission("fixed-asset:disposal:update")
     public ApiResponse<FixedAssetDisposalDTO> update(
             @Parameter(description = "处置ID") @PathVariable Long id,
             @Valid @RequestBody FixedAssetDisposalDTO dto) {
@@ -49,7 +49,7 @@ public class FixedAssetDisposalController {
     @Operation(summary = "删除处置申请")
     @SaCheckPermission("fixed-asset:disposal:delete")
     @DeleteMapping("/{id}")
-    @RequiresPermission("erp:fixed-asset:disposal:delete")
+    @RequiresPermission("fixed-asset:disposal:delete")
     public ApiResponse<Void> delete(
             @Parameter(description = "处置ID") @PathVariable Long id) {
         disposalService.delete(id);
@@ -59,7 +59,7 @@ public class FixedAssetDisposalController {
     @Operation(summary = "分页查询处置记录")
     @SaCheckPermission("fixed-asset:disposal:list")
     @GetMapping("/page")
-    @RequiresPermission("erp:fixed-asset:disposal:list")
+    @RequiresPermission("fixed-asset:disposal:list")
     public ApiResponse<Page<FixedAssetDisposalDTO>> getPage(
             @Parameter(description = "处置单号") @RequestParam(required = false) String disposalNo,
             @Parameter(description = "状态") @RequestParam(required = false) String status,
@@ -73,7 +73,7 @@ public class FixedAssetDisposalController {
     @Operation(summary = "获取处置记录详情")
     @SaCheckPermission("fixed-asset:disposal:detail")
     @GetMapping("/{id}")
-    @RequiresPermission("erp:fixed-asset:disposal:query")
+    @RequiresPermission("fixed-asset:disposal:detail")
     public ApiResponse<FixedAssetDisposalDTO> getById(
             @Parameter(description = "处置ID") @PathVariable Long id) {
         FixedAssetDisposalDTO result = disposalService.getById(id);
@@ -83,7 +83,7 @@ public class FixedAssetDisposalController {
     @Operation(summary = "审批通过")
     @SaCheckPermission("fixed-asset:disposal:approve")
     @PostMapping("/{id}/approve")
-    @RequiresPermission("erp:fixed-asset:disposal:approve")
+    @RequiresPermission("fixed-asset:disposal:approve")
     public ApiResponse<FixedAssetDisposalDTO> approve(
             @Parameter(description = "处置ID") @PathVariable Long id,
             @Parameter(description = "审批意见") @RequestParam(required = false) String comment) {
@@ -94,7 +94,7 @@ public class FixedAssetDisposalController {
     @Operation(summary = "审批拒绝")
     @SaCheckPermission("fixed-asset:disposal:approve")
     @PostMapping("/{id}/reject")
-    @RequiresPermission("erp:fixed-asset:disposal:approve")
+    @RequiresPermission("fixed-asset:disposal:approve")
     public ApiResponse<FixedAssetDisposalDTO> reject(
             @Parameter(description = "处置ID") @PathVariable Long id,
             @Parameter(description = "拒绝原因") @RequestParam(required = false) String comment) {

@@ -29,7 +29,7 @@ public class FixedAssetInventoryController {
     @Operation(summary = "创建盘点记录")
     @SaCheckPermission("fixed-asset:inventory:create")
     @PostMapping
-    @RequiresPermission("erp:fixed-asset:inventory:create")
+    @RequiresPermission("fixed-asset:inventory:create")
     public ApiResponse<FixedAssetInventoryDTO> create(@Valid @RequestBody FixedAssetInventoryDTO dto) {
         FixedAssetInventoryDTO result = inventoryService.create(dto);
         return ApiResponse.success("盘点记录创建成功", result);
@@ -38,7 +38,7 @@ public class FixedAssetInventoryController {
     @Operation(summary = "更新盘点记录")
     @SaCheckPermission("fixed-asset:inventory:update")
     @PutMapping("/{id}")
-    @RequiresPermission("erp:fixed-asset:inventory:update")
+    @RequiresPermission("fixed-asset:inventory:update")
     public ApiResponse<FixedAssetInventoryDTO> update(
             @Parameter(description = "盘点ID") @PathVariable Long id,
             @Valid @RequestBody FixedAssetInventoryDTO dto) {
@@ -49,7 +49,7 @@ public class FixedAssetInventoryController {
     @Operation(summary = "分页查询盘点记录")
     @SaCheckPermission("fixed-asset:inventory:list")
     @GetMapping("/page")
-    @RequiresPermission("erp:fixed-asset:inventory:list")
+    @RequiresPermission("fixed-asset:inventory:list")
     public ApiResponse<Page<FixedAssetInventoryDTO>> getPage(
             @Parameter(description = "盘点单号") @RequestParam(required = false) String inventoryNo,
             @Parameter(description = "状态") @RequestParam(required = false) String status,
@@ -64,7 +64,7 @@ public class FixedAssetInventoryController {
     @Operation(summary = "获取盘点记录详情")
     @SaCheckPermission("fixed-asset:inventory:detail")
     @GetMapping("/{id}")
-    @RequiresPermission("erp:fixed-asset:inventory:query")
+    @RequiresPermission("fixed-asset:inventory:detail")
     public ApiResponse<FixedAssetInventoryDTO> getById(
             @Parameter(description = "盘点ID") @PathVariable Long id) {
         FixedAssetInventoryDTO result = inventoryService.getById(id);

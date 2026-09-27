@@ -95,6 +95,10 @@ def backend_page_codes():
             continue
         if 'implements PrintDataProvider' not in text:
             continue
+        # 通用装配器的**基类**本身没有 pageCode 字面量（pageCode 由构造参数给，
+        # 登记在业务模块的 @Configuration 里）—— 不是「认不出」，跳过
+        if path.endswith('GenericPrintDataProvider.java'):
+            continue
         literals = re.findall(r'PAGE_CODE\s*=\s*"([^"]+)"', text)
         if not literals:
             literals = re.findall(r'pageCode\(\)\s*\{[^}]*return\s+"([^"]+)"', text, re.S)
@@ -107,13 +111,43 @@ def backend_page_codes():
     return found, unknown
 
 
+def resolve_dynamic_code(text: str, expr: str):
+    """
+    把 `:page-code="X"` 这种动态绑定**尽量解析成候选字面量**，解析不出返回 None。
+
+    覆盖两种常见写法（历史上最坑的就是这一类 —— `sales/doc-query` 原来用
+    `SALE_ORDER: 'sale-order'` 映射，而销售订单页的编码是 `'sale'`，
+    那个值全站只存在于这一行，既没模板也没装配器，点打印必报「还没有已发布的打印模板」）：
+
+      const printPageCode = ref('sale')            → 初值字面量
+      printPageCode.value = TABLE[record.type]     → TABLE 的字面量值
+
+    解析不出（真·运行期算出来的）就返回 None，由调用方提示人工确认。
+    """
+    name = expr.strip()
+    if not re.fullmatch(r'[A-Za-z_$][\w$]*', name):
+        return None
+    found = set()
+    m = re.search(rf"(?:const|let)\s+{re.escape(name)}\s*=\s*(?:ref|shallowRef)\s*\(\s*'([^']+)'", text)
+    if m:
+        found.add(m.group(1))
+    for tm in re.finditer(rf"{re.escape(name)}\s*\.value\s*=\s*([A-Za-z_$][\w$]*)\s*\[", text):
+        table = tm.group(1)
+        # 取该常量表的对象字面量，收集它的全部字符串值
+        obj = re.search(rf"(?:const|let)\s+{re.escape(table)}\b[^{{]*\{{([^}}]*)\}}", text)
+        if obj:
+            found.update(re.findall(r":\s*'([^']+)'", obj.group(1)))
+    return found or None
+
+
 def frontend_page_codes():
     """
     前端用到的 page-code。
 
-    ⚠️ 必须区分四种写法，否则会误报：
+    ⚠️ 必须区分几种写法，否则会误报：
       page-code="sale"            → 字面量，静态可判
-      :page-code="expr"           → 动态绑定，**静态判不了**，单独列出来供人工看
+      :page-code="expr"           → 动态绑定：**尽量解析**（见 resolve_dynamic_code），
+                                    解析出的候选值按字面量对待；解析不出才列出来供人工看
       pageCode: 'sale'            → 模板查询的字面量
       pageCode: someVar           → 动态，跳过
     """
@@ -125,7 +159,12 @@ def frontend_page_codes():
         for code in re.findall(r'(?<![:\w-])page-code="([^"{]+)"', text):
             static.setdefault(code, set()).add(rel)
         for expr in re.findall(r'(?<![:\w-]):page-code="([^"]+)"', text):
-            dynamic.setdefault(expr, set()).add(rel)
+            resolved = resolve_dynamic_code(text, expr)
+            if resolved:
+                for code in resolved:
+                    static.setdefault(code, set()).add(f'{rel}(:page-code={expr})')
+            else:
+                dynamic.setdefault(expr, set()).add(rel)
         for code in re.findall(r"pageCode:\s*'([^']+)'", text):
             static.setdefault(code, set()).add(rel)
     return static, dynamic
@@ -182,6 +221,35 @@ def check_codes():
         print('  ⚠️ 没装 psycopg2，跳过库里的模板比对')
         return
     print(f'  库里有模板的 page_code: {sorted(db)}')
+
+    # 同一 page-code 同时被「结果集模板」与「单据模板」占用 ⇒ 列表页与单据页撞了编码。
+    # 这类撞车实测发生过三次（wh-move-order / crm-quotation / finance-invoice）：
+    # 两页同名 ⇒ 模板互相覆盖，列表页最终拿到的是单据模板（或反过来），点打印打出空白。
+    # 判据看结构不看名字（名字可以被改）：结果集模板的 items 带 columnsFrom，单据模板有 docHeader。
+    # ⚠️ 必须查库 —— 模板目录里一个 page-code 只会有一个文件，文件层面根本看不出撞车。
+    import psycopg2
+    conn = psycopg2.connect(**DSN)
+    cur = conn.cursor()
+    cur.execute("SELECT page_code, template_json FROM sys_print_template "
+                "WHERE tenant_id=%s AND deleted=0", (TENANT_ID,))
+    kinds = {}
+    for code, tpl in cur.fetchall():
+        if isinstance(tpl, str):
+            tpl = json.loads(tpl)
+        sections = (tpl or {}).get('sections') or {}
+        items = sections.get('items') or {}
+        if 'columnsFrom' in items:
+            kinds.setdefault(code, set()).add('结果集')
+        elif 'docHeader' in sections:
+            kinds.setdefault(code, set()).add('单据')
+    cur.close()
+    conn.close()
+    clash = {c: k for c, k in kinds.items() if len(k) > 1}
+    for code, k in sorted(clash.items()):
+        note(False, f'page-code「{code}」同时被 {" 与 ".join(sorted(k))} 模板占用 → '
+                    f'多半是列表页与单据页撞了编码，给列表页换个独立编码（如 {code}-list）')
+    if not clash:
+        note(True, '没有「列表页/单据页撞同一 page-code」的情况')
 
     slash_db = sorted(c for c in db if '/' in c)
     note(not slash_db,
