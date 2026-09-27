@@ -183,6 +183,10 @@ public class RoleServiceImpl extends ServiceImpl<RoleMapper, SysRole> implements
             throw BusinessException.forbidden("租户用户无权将角色作用域设置为平台级");
         }
 
+        // 预置（系统内置）角色保护：除系统级超级管理员外，任何人不得修改
+        //   对标 Oracle 的 ORACLE_MAINTAINED、金蝶「系统角色」、用友 T+「老板」角色
+        assertPresetRoleEditable(role);
+
         // roleType 由 String(admin/user) 转为 Integer(0/1)，需单独转换，故排除自动拷贝
         BeanUtils.copyProperties(request, role, "roleType");
         if (request.getRoleType() != null) {
@@ -211,6 +215,9 @@ public class RoleServiceImpl extends ServiceImpl<RoleMapper, SysRole> implements
         if ("TENANT".equals(currentScope) && "PLATFORM".equals(role.getScope())) {
             throw BusinessException.forbidden("租户用户无权删除平台级角色");
         }
+
+        // 预置（系统内置）角色保护：除系统级超级管理员外，任何人不得删除
+        assertPresetRoleEditable(role);
 
         // 检查是否有用户关联
         long userCount = userRoleMapper.selectCount(
@@ -421,6 +428,37 @@ public class RoleServiceImpl extends ServiceImpl<RoleMapper, SysRole> implements
             return "PLATFORM";
         }
         return null;
+    }
+
+    /**
+     * 预置（系统内置）角色保护：**除系统级超级管理员外，任何人不得修改/删除**。
+     *
+     * <p>对标 Oracle 的 {@code ORACLE_MAINTAINED}（系统维护对象不得修改）、
+     * 金蝶预置「系统角色」（超级管理员权限不可改）、用友 T+ 预置「老板」角色（权限不允许修改）。</p>
+     *
+     * <p>为什么需要：预置角色是**权限模板**，若被租户管理员改坏，会造成
+     * 「同一角色名在不同租户/不同时间权限不一致」，且事后无法判断是配置失误还是刻意改动。</p>
+     */
+    private void assertPresetRoleEditable(SysRole role) {
+        if (role == null || !Integer.valueOf(1).equals(role.getIsSystem())) {
+            return;
+        }
+        if (!isCurrentUserSuperAdmin()) {
+            throw BusinessException.forbidden(
+                    "预置角色「" + role.getRoleName() + "」为系统内置，仅系统级超级管理员可修改");
+        }
+    }
+
+    /** 当前登录用户是否持有 SUPER_ADMIN 角色。 */
+    private boolean isCurrentUserSuperAdmin() {
+        if (!StpUtil.isLogin()) {
+            return false;
+        }
+        Long userId = StpUtil.getLoginIdAsLong();
+        return userRoleMapper.selectCount(new LambdaQueryWrapper<SysUserRole>()
+                .eq(SysUserRole::getUserId, userId)
+                .inSql(SysUserRole::getRoleId,
+                        "SELECT id FROM sys_role WHERE role_code = 'SUPER_ADMIN' AND deleted = 0")) > 0;
     }
 
     /**

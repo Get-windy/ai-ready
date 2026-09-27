@@ -50,6 +50,14 @@ public class SysRole {
     private String scope;
 
     /**
+     * 是否预置（系统内置）角色：1=预置，**除系统级超级管理员外任何人不得修改/删除**；0=普通角色。
+     *
+     * <p>对标 Oracle 的 {@code ORACLE_MAINTAINED}、金蝶「系统角色」、用友 T+「老板」等做法。
+     * 保护逻辑在 {@code RoleServiceImpl.update/delete/updateStatus} 中实施。</p>
+     */
+    private Integer isSystem;
+
+    /**
      * 数据权限类型（0-全部 1-本部门 2-本部门及以下 3-仅本人 4-自定义）
      */
     private Integer dataScope;
