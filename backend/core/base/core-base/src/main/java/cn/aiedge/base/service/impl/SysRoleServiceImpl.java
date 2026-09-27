@@ -3,6 +3,8 @@ package cn.aiedge.base.service.impl;
 import cn.aiedge.base.entity.SysRole;
 import cn.aiedge.base.entity.SysRoleMenu;
 import cn.aiedge.base.entity.SysRolePermission;
+import cn.aiedge.base.entity.SysUserRole;
+import cn.aiedge.common.exception.BusinessException;
 import cn.aiedge.base.mapper.SysRoleMapper;
 import cn.aiedge.base.mapper.SysRoleMenuMapper;
 import cn.aiedge.base.mapper.SysRolePermissionMapper;
@@ -54,6 +56,9 @@ public class SysRoleServiceImpl extends ServiceImpl<SysRoleMapper, SysRole>
     @Override
     @Transactional(rollbackFor = Exception.class)
     public void updateRole(SysRole role) {
+        // 预置（系统内置）角色保护：除系统级超级管理员外任何人不得修改。
+        // ⚠️ 必须按 id 回查库取真实 isSystem —— 不能信请求体（否则传 isSystem=0 即可绕过）
+        assertNotPresetRole(role.getId());
         role.setUpdateTime(LocalDateTime.now());
         updateById(role);
         log.info("更新角色成功: roleId={}", role.getId());
@@ -62,12 +67,49 @@ public class SysRoleServiceImpl extends ServiceImpl<SysRoleMapper, SysRole>
     @Override
     @Transactional(rollbackFor = Exception.class)
     public void deleteRole(Long roleId) {
+        // 预置（系统内置）角色保护：除系统级超级管理员外任何人不得删除
+        assertNotPresetRole(roleId);
         // 删除角色前先删除关联数据（sys_role_permission 无 deleted 列 → 物理删除；租户条件由拦截器注入）
         rolePermissionMapper.delete(new LambdaQueryWrapper<SysRolePermission>()
                 .eq(SysRolePermission::getRoleId, roleId));
         roleMenuMapper.deleteByRoleId(roleId);
         removeById(roleId);
         log.info("删除角色成功: roleId={}", roleId);
+    }
+
+    /**
+     * 预置（系统内置）角色保护：**除系统级超级管理员外，任何人不得修改/删除/停用**。
+     *
+     * <p>对标 Oracle 的 {@code ORACLE_MAINTAINED}（系统维护对象不得修改）、
+     * 金蝶预置「系统角色」、用友 T+ 预置「老板」角色（权限不允许修改）。</p>
+     *
+     * <p>为什么需要：预置角色是**权限模板**，被租户管理员改坏后会造成
+     * 「同一角色名在不同租户/不同时间权限不一致」，且事后无法判断是配置失误还是刻意改动。</p>
+     */
+    private void assertNotPresetRole(Long roleId) {
+        if (roleId == null) {
+            return;
+        }
+        SysRole role = getById(roleId);
+        if (role == null || !Integer.valueOf(1).equals(role.getIsSystem())) {
+            return;
+        }
+        if (!isCurrentUserSuperAdmin()) {
+            throw BusinessException.forbidden(
+                    "预置角色「" + role.getRoleName() + "」为系统内置，仅系统级超级管理员可修改");
+        }
+    }
+
+    /** 当前登录用户是否持有 SUPER_ADMIN 角色。 */
+    private boolean isCurrentUserSuperAdmin() {
+        if (!StpUtil.isLogin()) {
+            return false;
+        }
+        Long userId = StpUtil.getLoginIdAsLong();
+        return sysUserRoleMapper.selectCount(new LambdaQueryWrapper<SysUserRole>()
+                .eq(SysUserRole::getUserId, userId)
+                .inSql(SysUserRole::getRoleId,
+                        "SELECT id FROM sys_role WHERE role_code = 'SUPER_ADMIN' AND deleted = 0")) > 0;
     }
 
     @Override
@@ -281,6 +323,8 @@ public class SysRoleServiceImpl extends ServiceImpl<SysRoleMapper, SysRole>
     @Override
     @Transactional(rollbackFor = Exception.class)
     public void updateRoleStatus(Long roleId, Integer status) {
+        // 预置（系统内置）角色保护：停用同样属于「修改」，一并拦截
+        assertNotPresetRole(roleId);
         SysRole role = new SysRole();
         role.setId(roleId);
         role.setStatus(status);
