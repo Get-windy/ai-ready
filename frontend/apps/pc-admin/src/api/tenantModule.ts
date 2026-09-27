@@ -39,8 +39,18 @@ export interface TenantModule {
 
 /** 模块开通请求体（POST /api/tenant-module/assign） */
 export interface ModuleAssignPayload {
-  /** 租户 ID（本接口要求数字；本页租户 ID 是 1 / 2 这类小整数，不是雪花 ID） */
-  tenantId: number
+  /**
+   * 租户 ID —— **一律用字符串传**（后端 Jackson 会反序列化成 Long）。
+   *
+   * ⚠️ 2026-09-27 修：原注释写「本接口要求数字；本页租户 ID 是 1 / 2 这类小整数，不是雪花 ID」，
+   * 该假设**已不成立** —— 走自助注册开通的租户拿到的是**雪花 ID**
+   * （实测新租户 `2104174925502435330`），而 JS 的 Number 只有 53 位精度，
+   * `Number('2104174925502435330')` 会变成 `2104174925502435300`（末位被截断）。
+   * 后果不是报错而是**静默错写**：模块被开给了另一个（不存在的）租户 id，
+   * 接口照样返回「模块开通成功」，而真正的租户什么也没拿到。
+   * 全仓同类实踩见 `stores/user.ts` 与各 E2E 脚本对雪花 ID 的处置（均按字符串处理）。
+   */
+  tenantId: string
   /** 模块编码（注册表口径，如 sale / purchase） */
   moduleCode: string
   /** 开通类型：permanent / auto_renew / manual（可省略，由后端取默认） */
@@ -52,15 +62,19 @@ export interface ModuleAssignPayload {
 export const tenantModuleApi = {
   /**
    * 获取租户的有效模块编码集合（status = 0 且未过期；不传 tenantId 即本租户）
+   *
+   * tenantId 按字符串传，理由见 {@link ModuleAssignPayload.tenantId}。
    */
-  getValidModuleCodes(tenantId?: number): Promise<ApiResponse<string[]>> {
+  getValidModuleCodes(tenantId?: string): Promise<ApiResponse<string[]>> {
     return request.get('/tenant-module/valid-codes', { params: { tenantId } })
   },
 
   /**
    * 获取租户的所有模块记录（含已过期；不传 tenantId 即本租户）
+   *
+   * tenantId 按字符串传，理由见 {@link ModuleAssignPayload.tenantId}。
    */
-  getList(tenantId?: number): Promise<ApiResponse<TenantModule[]>> {
+  getList(tenantId?: string): Promise<ApiResponse<TenantModule[]>> {
     return request.get('/tenant-module/list', { params: { tenantId } })
   },
 
@@ -79,8 +93,10 @@ export const tenantModuleApi = {
    *
    * ⚠️ 这是**不可逆的权限面变更**：调用方必须先做二次确认，并向用户说清后果 ——
    * 停用后该租户下所有用户访问该模块的接口都会被拒绝（403「模块未开通」）。
+   *
+   * tenantId 按字符串传，理由见 {@link ModuleAssignPayload.tenantId}。
    */
-  removeModule(tenantId: number, moduleCode: string): Promise<ApiResponse<void>> {
+  removeModule(tenantId: string, moduleCode: string): Promise<ApiResponse<void>> {
     return request.delete('/tenant-module/remove', { params: { tenantId, moduleCode } })
   },
 }

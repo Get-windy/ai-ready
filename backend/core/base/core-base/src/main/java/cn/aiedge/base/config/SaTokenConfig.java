@@ -42,7 +42,14 @@ public class SaTokenConfig implements WebMvcConfigurer {
                         "/auth/user/login",
                         "/api/user/login",
                         "/api/user/register",
-                        "/api/tenant/register",
+                        // 租户自助注册（TenantRegistrationController#register）。
+                        // ⚠️ 2026-09-27 修：这里原本写的是 `/api/tenant/register` —— **该端点并不存在**
+                        //    （TenantController 的前缀虽是 /api/tenant，但没有 /register 映射；
+                        //     真实注册入口在 TenantRegistrationController，前缀 /api/tenant-registration）。
+                        //    路径写错 ⇒ 白名单形同虚设 ⇒ 注册页提交恒 401「请先登录」，
+                        //    **自助注册这条链路从未能走通**，而审批通过后的租户初始化自然也无从发生。
+                        //    控制器与前端 `api/tenant.ts#register` 都指向 /tenant-registration/register。
+                        "/api/tenant-registration/register",
                         "/api/temp/reset-password",
                         // 商品图片内容访问（供 <img> 直接引用，不经 Authorization 头）
                         "/api/erp/md/image/view/**",
@@ -124,7 +131,14 @@ public class SaTokenConfig implements WebMvcConfigurer {
                         "/auth/user/login",
                         "/api/user/login",
                         "/api/user/register",
-                        "/api/tenant/register",
+                        // 租户自助注册（TenantRegistrationController#register）。
+                        // ⚠️ 2026-09-27 修：这里原本写的是 `/api/tenant/register` —— **该端点并不存在**
+                        //    （TenantController 的前缀虽是 /api/tenant，但没有 /register 映射；
+                        //     真实注册入口在 TenantRegistrationController，前缀 /api/tenant-registration）。
+                        //    路径写错 ⇒ 白名单形同虚设 ⇒ 注册页提交恒 401「请先登录」，
+                        //    **自助注册这条链路从未能走通**，而审批通过后的租户初始化自然也无从发生。
+                        //    控制器与前端 `api/tenant.ts#register` 都指向 /tenant-registration/register。
+                        "/api/tenant-registration/register",
                         "/api/temp/reset-password",
                         // 商品图片内容访问（供 <img> 直接引用，不经 Authorization 头）
                         "/api/erp/md/image/view/**",

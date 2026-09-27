@@ -196,7 +196,11 @@ export const useUserStore = defineStore('user', {
 
     async loadValidModuleCodes() {
       try {
-        const res = await tenantModuleApi.getValidModuleCodes(this.tenantId || 1)
+        // 传字符串（接口已改为字符串口径，见 api/tenantModule.ts）：雪花 ID 用 Number 会丢精度。
+        // ⚠️ 本 store 的 `tenantId: number` 仍是遗留口径（user.ts:34 的 Number(localStorage...)）——
+        //    对**普通账号**无影响（后端 getValidModuleCodes 一律用会话租户覆盖传入值），
+        //    但对可指定任意租户的平台账号有偏差，已登记待整改（见 PERMISSION_MODEL_RESEARCH §7.6）。
+        const res = await tenantModuleApi.getValidModuleCodes(String(this.tenantId || 1))
         this.validModuleCodes = res.data || []
       } catch {
         this.validModuleCodes = []

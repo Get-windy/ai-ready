@@ -9,6 +9,7 @@ import cn.aiedge.base.mapper.SysTenantModuleMapper;
 import cn.aiedge.base.mapper.TenantMapper;
 import cn.aiedge.base.vo.Result;
 import cn.aiedge.module.mapper.SysModuleMapper;
+import cn.aiedge.module.model.PlatformModules;
 import cn.aiedge.module.model.SysModule;
 import cn.aiedge.tenant.mapper.SysTenantQuotaMapper;
 import cn.aiedge.tenant.model.SysTenantQuota;
@@ -138,7 +139,10 @@ public class SetAppCenterController {
         data.put("quota", quotaMap);
 
         // ── 模块计数：已安装（注册表） / 已开通（本租户授权记录）──
-        List<SysModule> installed = sysModuleMapper.selectInstalledModules();
+        // 已安装数按「本租户可见」口径统计：平台专属模块（如「系统」）不出现在租户的应用中心，
+        // 也就不该计进「本系统已安装 N 个模块」——否则租户会看到一个大数字却永远集不齐
+        // （口径见 PlatformModules#isVisibleToTenant）。
+        List<SysModule> installed = visibleInstalledModules(tenantId);
         data.put("installedModuleCount", installed.size());
         data.put("openedModuleCount", tenantModuleMapper.selectList(
                 new LambdaQueryWrapper<SysTenantModule>()
@@ -255,7 +259,7 @@ public class SetAppCenterController {
     public Result<List<Map<String, Object>>> modules() {
         Long tenantId = requireTenantId();
 
-        List<SysModule> installed = sysModuleMapper.selectInstalledModules();
+        List<SysModule> installed = visibleInstalledModules(tenantId);
         List<SysTenantModule> opened = tenantModuleMapper.selectList(
                 new LambdaQueryWrapper<SysTenantModule>()
                         .eq(SysTenantModule::getTenantId, tenantId));
@@ -356,6 +360,20 @@ public class SetAppCenterController {
         // 开通记录状态：0=正常 1=停用（见表注释；TenantModuleService#getValidModuleCodes 同口径）
         item.put("licenseStatus", licensed ? license.getStatus() : null);
         return item;
+    }
+
+    /**
+     * 模块注册表中**对该租户可见**的部分。
+     *
+     * <p>「系统」（system）是平台级模块，只属于系统租户（tenant_id = 1，V11.455.0 裁定）——
+     * 租户的应用中心不该列出它，否则租户会看到一个永远开通不了的模块
+     * （平台侧 {@code TenantModuleService#assignModule} 也会拒绝给非系统租户开通）。
+     * 判定收在 {@link PlatformModules#isVisibleToTenant} 一处，前后端同口径。</p>
+     */
+    private List<SysModule> visibleInstalledModules(Long tenantId) {
+        return sysModuleMapper.selectInstalledModules().stream()
+                .filter(m -> PlatformModules.isVisibleToTenant(m.getModuleCode(), tenantId))
+                .toList();
     }
 
     /**

@@ -327,6 +327,20 @@ interface PageConfig { queryFields: QueryFieldSetting[]; functionButtons: Functi
 const MENU_TYPE_MAP: Record<number, string> = { 0: '目录', 1: '菜单', 2: '按钮' }
 const MENU_TYPE_COLOR: Record<number, string> = { 0: 'default', 1: 'blue', 2: 'purple' }
 
+/**
+ * 平台专属模块：**不属于租户可选范围**，本页不展示（不显示「开通」按钮）。
+ *
+ * 依据 V11.455.0 的裁定：「平台级『系统』模块只开给系统租户（tenant_id = 1）；
+ * 设置模块才是租户级的管理设置模块」。后端同口径：
+ * · `TenantModuleService#assignModule` 对非系统租户开通 `system` 直接拒绝（400）；
+ * · `SetAppCenterController#modules` 对非系统租户不再返回该模块。
+ * 前端若仍列出它，只会得到一个点了就报错的「开通」按钮，故在此一并排除。
+ *
+ * 租户内的员工/角色/权限管理走的是 `tenant-admin:*` 权限族（映射在 settings 模块），
+ * 与「系统」模块无关。
+ */
+const PLATFORM_ONLY_MODULE_CODES = new Set(['system'])
+
 /** 租户下拉的一行（字段与 sys_tenant 对齐；id 为字符串） */
 interface TenantRow { id: string; tenantName: string; tenantCode: string }
 /** 租户下拉选项（携带自定义字段供本地过滤） */
@@ -525,10 +539,15 @@ async function loadModules(tenantId: string) {
   try {
     const [catalog, licenses] = await Promise.all([
       appCenterApi.modules(),
-      tenantModuleApi.getList(Number(tenantId)),
+      // ⚠️ tenantId 必须按**字符串**传：本页租户 id 可能是雪花 ID，Number() 会丢精度
+      //    （实测新注册租户 2104174925502435330 → Number 后被截断成 ...300，
+      //     开通/查询都会落到另一个不存在的租户上，且接口不报错）。见 api/tenantModule.ts。
+      tenantModuleApi.getList(tenantId),
     ])
     moduleCatalog.value = (Array.isArray(catalog) ? catalog : [])
       .filter(m => m.sysStatus !== null && m.sysStatus !== undefined)
+      // 平台专属模块（system）不是租户可选模块，见 PLATFORM_ONLY_MODULE_CODES 的说明
+      .filter(m => !PLATFORM_ONLY_MODULE_CODES.has(String(m.moduleCode)))
       .sort((a, b) => (a.sortOrder ?? 0) - (b.sortOrder ?? 0))
     const licenseList = Array.isArray(licenses) ? licenses : []
     moduleLicenses.value = new Map(licenseList.map(l => [String(l.moduleCode), l]))
@@ -558,7 +577,7 @@ async function handleAssignModule(m: AppCenterModule) {
   }
   operatingCode.value = m.moduleCode
   try {
-    await tenantModuleApi.assignModule({ tenantId: Number(tenantId), moduleCode: m.moduleCode })
+    await tenantModuleApi.assignModule({ tenantId, moduleCode: m.moduleCode })
     message.success(`已为「${currentTenantLabel.value}」开通「${m.moduleName || m.moduleCode}」`)
     await loadModules(tenantId)
   } catch (error: unknown) {
@@ -592,7 +611,7 @@ async function handleRemoveModule(m: AppCenterModule) {
 
   operatingCode.value = m.moduleCode
   try {
-    await tenantModuleApi.removeModule(Number(tenantId), m.moduleCode)
+    await tenantModuleApi.removeModule(tenantId, m.moduleCode)
     message.success(`已停用「${name}」`)
     await loadModules(tenantId)
   } catch (error: unknown) {

@@ -5,16 +5,14 @@ import cn.aiedge.base.entity.SysTenant;
 import cn.aiedge.base.entity.SysUser;
 import cn.aiedge.base.entity.SysUserRole;
 import cn.aiedge.base.entity.SysUserTenant;
-import cn.aiedge.base.mapper.SysRoleMapper;
 import cn.aiedge.base.mapper.SysUserMapper;
 import cn.aiedge.base.mapper.SysUserRoleMapper;
 import cn.aiedge.base.mapper.SysUserTenantMapper;
-import cn.aiedge.base.entity.PermissionTemplate;
 import cn.aiedge.base.mapper.TenantMapper;
 import cn.aiedge.base.security.StpInterfaceImpl;
-import cn.aiedge.base.service.PermissionTemplateService;
 import cn.aiedge.base.util.PasswordPolicy;
 import cn.aiedge.common.exception.BusinessException;
+import cn.aiedge.module.service.ModuleEntitlementService;
 import cn.aiedge.tenant.dto.TenantRegisterDTO;
 import cn.hutool.crypto.digest.BCrypt;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
@@ -40,13 +38,23 @@ import java.util.List;
 @RequiredArgsConstructor
 public class TenantRegistrationService {
 
+    /** 租户管理员角色编码：审批通过时挂到注册账号身上（角色由 {@link TenantRoleInitializer} 建）。 */
+    private static final String ROLE_CODE_TENANT_ADMIN = "TENANT_ADMIN";
+
     private final TenantMapper tenantMapper;
     private final SysUserMapper sysUserMapper;
-    private final SysRoleMapper sysRoleMapper;
     private final SysUserRoleMapper sysUserRoleMapper;
     private final SysUserTenantMapper sysUserTenantMapper;
     private final StpInterfaceImpl stpInterface;
-    private final PermissionTemplateService permissionTemplateService;
+    /** 租户级预置角色的落地器（复制系统租户的模板一整套）。 */
+    private final TenantRoleInitializer tenantRoleInitializer;
+    /** 租户模块调用权（开通默认模块）。 */
+    private final TenantModuleService tenantModuleService;
+    /**
+     * 模块 entitlement 门 —— **只用来在开通后立刻失效缓存**。
+     * 注意方向：{@code ModuleEntitlementService → TenantModuleService}，本类在最外层，不存在循环依赖。
+     */
+    private final ModuleEntitlementService entitlementService;
 
     /**
      * 租户审核状态常量
@@ -166,9 +174,17 @@ public class TenantRegistrationService {
     }
 
     /**
-     * 审批通过租户
+     * 审批通过租户：<b>这是租户「初始化」的唯一入口</b>。
      * <p>
-     * 启用租户、启用管理员用户、创建默认角色、分配基础权限。
+     * 依次做四件事：启用租户 → 启用注册账号 → <b>落一整套租户级预置角色</b>
+     * （{@link TenantRoleInitializer}，含角色定义与权限授予）→ 把 {@code TENANT_ADMIN} 挂到该账号。
+     * </p>
+     * <p>
+     * 2026-09-27 变更：原第 3~5 步只建一个 {@code TENANT_ADMIN}（{@code roleType=1} 自定义角色、
+     * 无预置保护），再套用一次「权限模板（{@code sys_permission_template}）」。
+     * 结果是新租户里**只有一个角色**，业务岗责角色（销售员/会计/仓管员…）一个都没有，
+     * 与「开通账套即落一套标准角色」的业界口径不符。现改为复制系统租户的预置角色模板一整套，
+     * 权限随角色一并复制，故不再套用权限模板（两套机制并存只会互相覆盖）。
      * </p>
      */
     @Transactional(rollbackFor = Exception.class)
@@ -195,28 +211,43 @@ public class TenantRegistrationService {
             }
         }
 
-        // 3. 创建默认租户管理员角色
-        SysRole adminRole = createDefaultAdminRole(tenantId);
+        // 3. 初始化本租户的一整套**租户级预置角色**（销售员/会计/仓管员…），
+        //    模板取自系统租户（见 TenantRoleInitializer 的类注释）。
+        //    旧实现只建一个 TENANT_ADMIN（且 roleType=自定义、无预置保护），
+        //    新租户因此没有任何岗责角色可用 —— 现在与业界同口径：开通即落一套标准角色。
+        int createdRoles = tenantRoleInitializer.initializePresetRoles(tenantId);
 
-        // 4. 为管理员用户分配角色
+        // 3.5 开通**默认模块**（用户口径 2026-09-27：「新租户开通以后拥有除了配送和 CRM 以外的
+        //     其他基础模块；以后新开发的模块也不拥有」）。清单是显式白名单
+        //     （TenantModuleService.DEFAULT_TENANT_MODULE_CODES），新增模块不会自动给。
+        //     ⚠️ 这一步不能少：entitlement 门对「未开通」是 fail-closed（403 模块未开通），
+        //        没有模块的租户除了登录什么也做不了 —— 连本租户的员工/角色都管不了。
+        int openedModules = tenantModuleService.assignDefaultModules(tenantId);
+        // entitlement 的租户开通集合有 30 秒进程内缓存；本类是"刚开通就要能用"的场景，必须主动失效
+        entitlementService.evictTenant(tenantId);
+
+        // 4. 取出租户管理员角色（TENANT_ADMIN）挂到审批通过的账号身上。
+        //    ⚠️ 必须用 TenantRoleInitializer#findRole（跨租户读）而不是 SysRoleMapper#selectByRoleCode：
+        //       后者是普通查询，会被租户拦截器追加 `AND tenant_id = <会话租户>`，
+        //       当审批人不在该租户时会话里时（非超管的平台员工）这句会恒不命中 ⇒ 管理员账号一个角色都没有。
+        SysRole adminRole = tenantRoleInitializer.findRole(tenantId, ROLE_CODE_TENANT_ADMIN).orElse(null);
+        if (adminRole == null) {
+            log.error("租户审批后未找到租户管理员角色：tenantId={}, roleCode={}（预置角色模板可能缺失）",
+                    tenantId, ROLE_CODE_TENANT_ADMIN);
+        } else {
+            // 权限已随角色一并从模板复制（见 TenantRoleInitializer#copyPermissions），
+            // 不再走「权限模板（sys_permission_template）」二次套用 —— 两套机制并存会互相覆盖。
+            log.info("租户预置角色初始化完成: tenantId={}, 新建 {} 个, 管理员角色 roleId={}, 默认模块 {} 个",
+                    tenantId, createdRoles, adminRole.getId(), openedModules);
+        }
+
+        // 5. 为管理员用户分配角色
         if (tenant.getAdminUserId() != null && adminRole != null) {
             SysUserRole userRole = new SysUserRole()
                     .setUserId(tenant.getAdminUserId())
                     .setRoleId(adminRole.getId())
                     .setTenantId(tenantId);
             sysUserRoleMapper.insert(userRole);
-        }
-
-        // 5. 从系统默认权限模板初始化租户管理员角色权限
-        if (adminRole != null) {
-            List<PermissionTemplate> systemTemplates = permissionTemplateService.getSystemTemplates();
-            if (!systemTemplates.isEmpty()) {
-                permissionTemplateService.applyTemplateToRole(systemTemplates.get(0).getId(), adminRole.getId());
-                log.info("已从权限模板 '{}' 初始化租户管理员角色权限: roleId={}",
-                        systemTemplates.get(0).getTemplateName(), adminRole.getId());
-            } else {
-                log.warn("未找到系统默认权限模板，租户管理员角色权限为空: roleId={}", adminRole.getId());
-            }
         }
 
         // 6. 清除管理员用户的权限缓存
@@ -273,33 +304,6 @@ public class TenantRegistrationService {
     }
 
     // ========== 内部辅助方法 ==========
-
-    /**
-     * 创建租户默认管理员角色
-     */
-    private SysRole createDefaultAdminRole(Long tenantId) {
-        // 检查是否已存在
-        SysRole existing = sysRoleMapper.selectByRoleCode("TENANT_ADMIN", tenantId);
-        if (existing != null) {
-            return existing;
-        }
-
-        SysRole role = new SysRole()
-                .setTenantId(tenantId)
-                .setRoleName("租户管理员")
-                .setRoleCode("TENANT_ADMIN")
-                .setRoleType(1)      // 自定义角色
-                .setScope("TENANT")   // 租户级
-                .setDataScope(0)      // 全部数据
-                .setSort(1)
-                .setStatus(0)         // 正常
-                .setRemark("系统自动创建 - 租户注册审批通过")
-                .setDeleted(0)
-                .setCreateTime(LocalDateTime.now())
-                .setUpdateTime(LocalDateTime.now());
-        sysRoleMapper.insert(role);
-        return role;
-    }
 
     /**
      * 检查租户是否存在且已通过审批

@@ -163,7 +163,9 @@ DELETE FROM sys_role_permission WHERE create_time >= '<执行时间>' AND create
   （本文件自包含、无内部版本自引用；积分那条被 `V11.523.0` 显式依赖，不动它）。
   两号撞车时 Flyway 直接拒启 `Found more than one migration with version 11.522.0`。
 
-**② 按岗责新建 4 个财务角色并授权**（脚本 `tools/seed-finance-role-positions.sql`，幂等）
+**② 按岗责新建 4 个财务角色并授权**（迁移 `V11.528.0__Seed_Preset_Roles.sql`，幂等）
+> 2026-09-27 晚：原执行脚本 `tools/seed-finance-role-positions.sql` 与 `tools/seed-preset-roles.sql`
+> 只在本机手工跑过、**从未作为迁移落库**（换库即消失），已合并固化为一个迁移并删除脚本。
 新建角色（`tenant_id=1`，`scope=TENANT`）：`FINANCE_MANAGER` 财务主管 / `FINANCE_ACCOUNTANT` 会计 /
 `FINANCE_CASHIER` 出纳 / `BUDGET_ADMIN` 预算管理员；共授权 **462** 条 `sys_role_permission`。
 

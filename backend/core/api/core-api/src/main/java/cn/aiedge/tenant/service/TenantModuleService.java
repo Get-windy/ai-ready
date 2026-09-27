@@ -1,9 +1,12 @@
 package cn.aiedge.tenant.service;
 
+import cn.aiedge.base.entity.SysTenant;
 import cn.aiedge.base.entity.SysTenantModule;
 import cn.aiedge.base.mapper.SysTenantModuleMapper;
+import cn.aiedge.base.mapper.TenantMapper;
 import cn.aiedge.common.exception.BusinessException;
 import cn.aiedge.module.mapper.SysModuleMapper;
+import cn.aiedge.module.model.PlatformModules;
 import cn.aiedge.module.model.SysModule;
 import cn.aiedge.tenant.mapper.TenantModuleTombstoneMapper;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
@@ -30,17 +33,49 @@ import java.util.stream.Collectors;
 public class TenantModuleService {
 
     /** 「系统」模块：平台级，只属于系统租户（V11.455.0 裁定，见 {@link #assignModule}）。 */
-    private static final String SYSTEM_MODULE_CODE = "system";
+    private static final String SYSTEM_MODULE_CODE = PlatformModules.SYSTEM_MODULE_CODE;
     /** 系统租户 id：本仓 `admin` 即该租户（`sys_role.SUPER_ADMIN.tenant_id = 1`）。 */
-    private static final Long SYSTEM_TENANT_ID = 1L;
+    private static final Long SYSTEM_TENANT_ID = PlatformModules.SYSTEM_TENANT_ID;
     /** purchase_type 缺省值（与 V11.454.0 回填口径一致：不加期限即永久）。 */
     private static final String DEFAULT_PURCHASE_TYPE = "permanent";
+
+    /**
+     * 新租户**默认开通**的模块（用户口径 2026-09-27：「新租户开通以后拥有除了配送和 CRM 以外的其他基础模块」）。
+     *
+     * <p><b>为什么写成显式白名单、而不是"注册表里除 dms/crm 之外的全部"</b>：
+     * 用户同一句话的后半段是「<b>以后新开发的模块也不拥有</b>」——
+     * 后者只有白名单能做到。若按"减去黑名单"实现，平台每上一个新模块，
+     * 存量租户与新租户都会**自动获得**，那就等于默认全量授权，商业上不可接受。</p>
+     *
+     * <p>因此新增模块时，若希望新租户默认拥有，**必须显式加进本清单**；
+     * 不加就是默认不拥有（这也是"不替业务做加法"的安全侧）。
+     * 平台仍可按租户单独开通/停用（模块授权页），本清单只决定"开箱即得"的那一份。</p>
+     *
+     * <p>已排除：<code>system</code>（平台专属，见 {@link PlatformModules}）、
+     * <code>dms</code>（配送）、<code>crm</code>（客户服务）—— 按用户口径不给新租户。
+     * 另：<code>marketing</code>（营销管理）在注册表里 <b>status = 0（已下线）</b>，故不计入；
+     * 若产品上要给它，把它加进本清单即可（同时需把注册表状态改回 1）。</p>
+     */
+    public static final Set<String> DEFAULT_TENANT_MODULE_CODES = Set.of(
+            "agreement",    // 协议
+            "analytics",    // 分析
+            "finance",      // 财务管理
+            "hr",           // 人力资源
+            "master-data",  // 资料
+            "purchase",     // 采购管理
+            "sale",         // 销售管理
+            "settings",     // 设置（租户级管理设置，租户管理自己员工/角色的底座）
+            "trade",        // 交易
+            "warehouse"     // 仓储管理
+    );
 
     private final SysTenantModuleMapper tenantModuleMapper;
     /** 「含墓碑行」读写：BaseMapper 受 @TableLogic 限制，看不见也改不到软删行，见该 Mapper 类注释。 */
     private final TenantModuleTombstoneMapper tombstoneMapper;
     /** 模块目录（`sys_module`）：开通前必须校验模块码真实存在，防往映射表里塞垃圾码。 */
     private final SysModuleMapper sysModuleMapper;
+    /** 租户表（`sys_tenant`，在 IGNORE_TENANT_TABLES 里）：开通/停用前校验目标租户真实存在。 */
+    private final TenantMapper tenantMapper;
 
     /**
      * 获取租户的有效模块编码集合
@@ -163,6 +198,7 @@ public class TenantModuleService {
         if (tenantId == null) {
             throw BusinessException.badRequest("租户ID不能为空");
         }
+        requireExistingTenant(tenantId);
         SysModule catalog = requireCatalogModule(moduleCode);
         String code = catalog.getModuleCode();
 
@@ -221,6 +257,42 @@ public class TenantModuleService {
     }
 
     /**
+     * 为新租户开通默认模块（{@link #DEFAULT_TENANT_MODULE_CODES}）。
+     *
+     * <p>调用点：{@code TenantRegistrationService#approve}（租户开通的唯一入口）。
+     * 幂等：内部逐码走 {@link #assignModule}，重复调用不新增行（已开通的就地更新）。</p>
+     *
+     * <p><b>缓存失效由调用方负责</b>：entitlement 的租户开通集合有 30 秒进程内缓存，
+     * 而本类不能注入 {@code ModuleEntitlementService}（会形成循环依赖），
+     * 故与 {@code TenantModuleController} 同口径，调用方写成功后自行
+     * {@code ModuleEntitlementService#evictTenant}。</p>
+     *
+     * @return 成功开通的模块数（注册表里缺某个码时跳过并告警，不让租户开通整体失败）
+     */
+    public int assignDefaultModules(Long tenantId) {
+        if (tenantId == null) {
+            throw BusinessException.badRequest("租户ID不能为空");
+        }
+        requireExistingTenant(tenantId);
+        // 系统租户（tenant_id = 1）本就持有平台侧全套权益，不套用"新租户默认集"
+        if (PlatformModules.isSystemTenant(tenantId)) {
+            return 0;
+        }
+        int assigned = 0;
+        for (String code : DEFAULT_TENANT_MODULE_CODES) {
+            try {
+                assignModule(tenantId, code, null, null);
+                assigned++;
+            } catch (BusinessException e) {
+                // 注册表里没有该码（模块被摘掉/改名）不该阻断租户开通 —— 记录并继续
+                log.warn("新租户默认模块开通跳过: tenantId={}, module={}, 原因={}", tenantId, code, e.getMessage());
+            }
+        }
+        log.info("新租户默认模块开通完成: tenantId={}, 成功={}/{}", tenantId, assigned, DEFAULT_TENANT_MODULE_CODES.size());
+        return assigned;
+    }
+
+    /**
      * 停用（软删）租户模块调用权 —— 与 {@link #assignModule} 成对。
      *
      * <p><b>业务约束</b>：{@code system} 是平台级模块，系统租户（tenant_id = 1）必须保留。
@@ -235,6 +307,7 @@ public class TenantModuleService {
         if (tenantId == null) {
             throw BusinessException.badRequest("租户ID不能为空");
         }
+        requireExistingTenant(tenantId);
         SysModule catalog = requireCatalogModule(moduleCode);
         String code = catalog.getModuleCode();
 
@@ -254,6 +327,29 @@ public class TenantModuleService {
                         .eq(SysTenantModule::getModuleCode, code)
         );
         log.info("停用租户模块调用权: tenantId={}, module={}", tenantId, code);
+    }
+
+    /**
+     * 校验目标租户真实存在（未删除），不存在直接 404。
+     *
+     * <p><b>为什么必须查这一步（2026-09-27 实测缺陷）</b>：开通/停用都是「按前端传入的 tenantId 写一行」，
+     * 而此前**没有任何一步校验这个租户存在** —— {@code sys_tenant_module} 上也没有
+     * {@code (tenant_id, module_code)} 外键或唯一约束，于是「传错租户 id」不会报错、
+     * 只会**静默写下一行指向不存在租户的记录**，接口还返回「模块开通成功」。</p>
+     *
+     * <p>实测触发路径很常见：租户走自助注册拿到的是**雪花 ID**（如
+     * {@code 2104174925502435330}），前端若用 JS 的 {@code Number()} 传（只有 53 位精度）
+     * 会被截断成 {@code 2104174925502435300}，于是本次开通就落到了一个不存在的租户上
+     * （实测留下悬空行 {@code sys_tenant_module.tenant_id = 2104174925502435300}）。
+     * 前端已改为按字符串传，这里再加一道服务端兜底：**错就是错，不要静默成功**。</p>
+     */
+    private void requireExistingTenant(Long tenantId) {
+        SysTenant tenant = tenantMapper.selectById(tenantId);
+        if (tenant == null || Integer.valueOf(1).equals(tenant.getDeleted())) {
+            throw BusinessException.notFound(
+                    "租户不存在：tenantId=" + tenantId + "（请确认传入的是完整租户 id；"
+                            + "雪花 id 在前端必须按字符串传递，不能用 Number）");
+        }
     }
 
     /**

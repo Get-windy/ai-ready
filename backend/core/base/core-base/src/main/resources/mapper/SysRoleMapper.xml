@@ -2,12 +2,20 @@
 <!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
 <mapper namespace="cn.aiedge.base.mapper.SysRoleMapper">
 
+    <!--
+      2026-09-27 补两列：`scope`（PLATFORM / TENANT）与 `is_system`（预置角色标记）。
+      两者是 SysRole 的实体字段、也都在 sys_role 表里，但本 resultMap 一直漏映 ——
+      `selectRolesByUserId` 用的是 `SELECT sr.*` + 本 resultMap，于是调用方读到的
+      scope / isSystem 恒为 null（预置角色判定与作用域判断都会因此判错）。
+    -->
     <resultMap id="BaseResultMap" type="cn.aiedge.base.entity.SysRole">
         <id column="id" property="id"/>
         <result column="tenant_id" property="tenantId"/>
         <result column="role_name" property="roleName"/>
         <result column="role_code" property="roleCode"/>
         <result column="role_type" property="roleType"/>
+        <result column="scope" property="scope"/>
+        <result column="is_system" property="isSystem"/>
         <result column="data_scope" property="dataScope"/>
         <result column="sort" property="sort"/>
         <result column="status" property="status"/>
@@ -100,6 +108,17 @@
         INNER JOIN sys_menu sm ON srm.menu_id = sm.id
         WHERE srm.role_id = #{roleId}
           AND sm.deleted = 0
+    </select>
+
+    <!--
+      按租户查角色（跨租户读取，方法上标了 @InterceptorIgnore(tenantLine = "true")）。
+      用途与「不忽略会怎样」见 SysRoleMapper#selectByTenantIdIgnoreTenant 的方法注释。
+    -->
+    <select id="selectByTenantIdIgnoreTenant" resultMap="BaseResultMap">
+        SELECT * FROM sys_role
+        WHERE tenant_id = #{tenantId}
+          AND deleted = 0
+        ORDER BY sort ASC, id ASC
     </select>
 
 </mapper>
