@@ -42,6 +42,10 @@ function decodeCaptcha(svg) {
   page.on('console', m => { if (m.type() === 'error') sink.push(`console: ${m.text().slice(0, 200)}`) })
   page.on('response', r => {
     const u = r.url()
+    if (u.includes('/auth/login')) {
+      r.text().then(t => console.log(`[login] HTTP ${r.status()} ${t.slice(0, 300)}`)).catch(() => {})
+      return
+    }
     if (!u.includes('/api/') || r.status() < 400) return
     if (u.includes('/auth/social/providers')) return
     sink.push(`HTTP ${r.status()} ${u.replace(BASE, '').slice(0, 130)}`)
