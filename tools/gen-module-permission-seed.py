@@ -1774,7 +1774,9 @@ MODULES = {
         'label': '配送',
         'slot': 27,
         'domain': 'delivery',
-        'dirs': ['backend/erp/erp-delivery-route/src/main/java/cn/aiedge'],
+        # 2026-09-28：erp-delivery-route 模块已并入 dms，源码路径随之迁移
+        #（包名不变，仍是 cn.aiedge.erp.delivery.*，故下列 resource_overrides / skip_methods 全部照旧）
+        'dirs': ['backend/dms/src/main/java/cn/aiedge/erp/delivery'],
         # ── 跨模块下拉源：**整条排除** ──
         # `GET /api/erp/md/route/options`（启用线路下拉）被 pc-admin **8 个页面**当
         # 「配送线路」下拉源引用（dispatch-order、ship-query、dispatch-task、order-pool、

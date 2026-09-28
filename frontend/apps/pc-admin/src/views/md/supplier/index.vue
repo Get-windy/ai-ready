@@ -9,7 +9,11 @@
         :selected-category-id="selectedCategoryId"
         :category-expanded-keys="expandedKeys"
         :current-path="currentPath"
-        :show-table-footer="true"
+        :tabs="pageTabs"
+        :active-tab="activeTab"
+        :show-category-panel="activeTab === 'list'"
+        :show-table-footer="activeTab === 'list'"
+        @tab-change="handleTabChange"
         @category-select="handleCategorySelect"
         @category-expand="(keys: any[]) => (expandedKeys = keys)"
         @category-add="openCategoryModal(null)"
@@ -35,8 +39,11 @@
           </span>
         </template>
 
-        <!-- ═══ 工具栏 ═══ -->
-        <template #toolbar-left>
+        <!-- ═══ 工具栏（等级子标签下不适用，隐藏） ═══ -->
+        <template
+          v-if="activeTab === 'list'"
+          #toolbar-left
+        >
           <a-button
             type="primary"
             @click="handleAdd"
@@ -51,7 +58,10 @@
           </a-button>
         </template>
 
-        <template #toolbar-right>
+        <template
+          v-if="activeTab === 'list'"
+          #toolbar-right
+        >
           <a-space :size="8">
             <a-button
               size="small"
@@ -118,7 +128,10 @@
 
         <!-- ═══ 查询区（对标：筛选条件 / 显示状态 / 查询 / 显示层次结构 / 显示客户中的供应商 同一行） ═══ -->
         <template #search-fields>
-          <div class="search-row">
+          <div
+            v-if="activeTab === 'list'"
+            class="search-row"
+          >
             <div class="search-item">
               <span class="search-label">筛选条件</span>
               <a-input
@@ -165,7 +178,13 @@
 
         <!-- ═══ 数据表格（列配置走表头齿轮：个人 / 全局） ═══ -->
         <template #table>
+          <!-- 等级子标签：供应商等级的维护落点（2026-09-28 等级体系重构 · biz_supplier_grade） -->
+          <PartyGradePanel
+            v-if="activeTab === 'grade'"
+            kind="supplier"
+          />
           <BillDetailTable
+            v-else
             ref="tableRef"
             :columns="columns"
             :data-source="tableData"
@@ -474,6 +493,7 @@ import CategoryListLayout from '@/components/CategoryListLayout/CategoryListLayo
 import BillDetailTable from '@/components/BillFormPage/BillDetailTable/index.vue'
 import StandardPagination from '@/components/Pagination/Pagination.vue'
 import BaseDataImportWizard from '@/components/business/BaseDataImportWizard/index.vue'
+import PartyGradePanel from '@/views/md/components/PartyGradePanel.vue'
 import type { DetailColumnConfig } from '@/components/BillFormPage/BillDetailTable/types'
 import { partnerApi, partnerAttachmentApi, partnerCategoryApi, type PartnerAttachment, type PartnerCategory } from '@/api/erp/partner'
 import dayjs from 'dayjs'
@@ -488,6 +508,18 @@ const handleError = (e: any) => console.warn('[供应商] ErrorBoundary:', e)
 /** 虚拟根节点：全部供应商 */
 const ROOT_CATEGORY_ID = '0'
 const storageKey = 'md-supplier-columns'
+
+// ═══ 子标签（2026-09-28 等级体系重构：供应商等级独立成表 biz_supplier_grade，
+//     在此页开「供应商等级」子标签作为维护落点，与客户页「客户级别」子标签同构） ═══
+const pageTabs = [
+  { key: 'list', label: '供应商' },
+  { key: 'grade', label: '供应商等级' },
+]
+const activeTab = ref('list')
+
+function handleTabChange(key: string) {
+  activeTab.value = key
+}
 
 // ═══ 查询条件（对标：筛选条件 / 显示状态 / 显示层次结构 / 显示客户中的供应商） ═══
 const statusOptions = [

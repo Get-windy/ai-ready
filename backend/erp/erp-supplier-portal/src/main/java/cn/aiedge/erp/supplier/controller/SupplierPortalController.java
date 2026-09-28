@@ -1,5 +1,7 @@
 package cn.aiedge.erp.supplier.controller;
 
+import cn.aiedge.erp.party.entity.SupplierGrade;
+import cn.aiedge.erp.party.service.SupplierGradeService;
 import cn.aiedge.erp.supplier.model.entity.*;
 import cn.aiedge.erp.supplier.service.SupplierPortalService;
 import cn.aiedge.common.core.domain.R;
@@ -8,54 +10,71 @@ import io.swagger.v3.oas.annotations.tags.Tag;
 import lombok.RequiredArgsConstructor;
 import org.springframework.web.bind.annotation.*;
 
+import java.math.BigDecimal;
 import java.util.List;
 import java.util.Map;
 import cn.dev33.satoken.annotation.SaCheckPermission;
 
+/**
+ * 供应商门户接口。
+ *
+ * <p>⚠️ 2026-09-28 等级体系重构：供应商等级表 {@code erp_supplier_level} 已并入
+ * {@code biz_supplier_grade}，归往来单位模块（erp-partner）管理。本控制器的
+ * {@code /levels*} 系列改为委托 {@link SupplierGradeService}（不再自建实体与 Mapper），
+ * 路径与权限码保持不变以免断链；供应商等级的另一入口是
+ * {@code /api/erp/partner/supplier-grades}（含等级关系管理）。
+ */
 @RestController
 @RequestMapping("/api/v1/supplier-portal")
 @Tag(name = "供应商门户", description = "供应商等级、绩效、询价报价、积分管理接口")
 @RequiredArgsConstructor
 public class SupplierPortalController {
-    
+
     private final SupplierPortalService supplierPortalService;
-    
+    private final SupplierGradeService supplierGradeService;
+
     @SaCheckPermission("supplier:level:list")
     @GetMapping("/levels")
-    @Operation(summary = "获取活跃等级列表", description = "获取所有活跃的供应商等级")
-    public R<List<SupplierLevelEntity>> getActiveLevels() {
-        return R.ok(supplierPortalService.getActiveLevels());
+    @Operation(summary = "获取活跃等级列表", description = "获取所有活跃的供应商等级（biz_supplier_grade）")
+    public R<List<SupplierGrade>> getActiveLevels() {
+        return R.ok(supplierGradeService.listActiveGrades());
     }
-    
+
     @SaCheckPermission("supplier:level:view")
     @GetMapping("/levels/score/{score}")
-    @Operation(summary = "根据分数获取等级", description = "根据绩效分数获取对应的供应商等级")
-    public R<SupplierLevelEntity> getLevelByScore(@PathVariable Double score) {
-        return R.ok(supplierPortalService.getLevelByScore(score));
+    @Operation(summary = "根据分数获取等级", description = "根据绩效分数获取对应的供应商等级（biz_supplier_grade）")
+    public R<SupplierGrade> getLevelByScore(@PathVariable Double score) {
+        return R.ok(supplierGradeService.getGradeByScore(score == null ? null : BigDecimal.valueOf(score)));
     }
-    
+
     @SaCheckPermission("supplier:level:create")
     @PostMapping("/levels")
-    @Operation(summary = "创建供应商等级", description = "创建新的供应商等级")
-    public R<SupplierLevelEntity> createLevel(@RequestBody SupplierLevelEntity level) {
-        return R.ok(supplierPortalService.createLevel(level));
+    @Operation(summary = "创建供应商等级", description = "创建新的供应商等级（biz_supplier_grade）")
+    public R<SupplierGrade> createLevel(@RequestBody SupplierGrade level) {
+        if (level.getStatus() == null) {
+            level.setStatus(1);
+        }
+        supplierGradeService.save(level);
+        return R.ok(level);
     }
-    
+
     @SaCheckPermission("supplier:level:update")
     @PutMapping("/levels/{id}")
-    @Operation(summary = "更新供应商等级", description = "更新供应商等级信息")
-    public R<SupplierLevelEntity> updateLevel(@PathVariable Long id, @RequestBody SupplierLevelEntity level) {
-        return R.ok(supplierPortalService.updateLevel(id, level));
+    @Operation(summary = "更新供应商等级", description = "更新供应商等级信息（biz_supplier_grade）")
+    public R<SupplierGrade> updateLevel(@PathVariable Long id, @RequestBody SupplierGrade level) {
+        level.setId(id);
+        supplierGradeService.updateById(level);
+        return R.ok(level);
     }
-    
+
     @SaCheckPermission("supplier:level:delete")
     @DeleteMapping("/levels/{id}")
-    @Operation(summary = "删除供应商等级", description = "删除供应商等级")
+    @Operation(summary = "删除供应商等级", description = "删除供应商等级（biz_supplier_grade）")
     public R<Void> deleteLevel(@PathVariable Long id) {
-        supplierPortalService.deleteLevel(id);
+        supplierGradeService.removeById(id);
         return R.ok();
     }
-    
+
     @SaCheckPermission("supplier:performance:create")
     @PostMapping("/performances")
     @Operation(summary = "创建绩效评估", description = "创建供应商绩效评估记录")

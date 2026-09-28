@@ -1,6 +1,5 @@
 package cn.aiedge.erp.supplier.service;
 
-import cn.aiedge.erp.supplier.model.entity.SupplierLevelEntity;
 import cn.aiedge.erp.supplier.model.entity.SupplierPerformanceEntity;
 import cn.aiedge.erp.supplier.model.entity.InquiryQuotationEntity;
 import cn.aiedge.erp.supplier.model.entity.SupplierPointsRecordEntity;
@@ -8,18 +7,18 @@ import cn.aiedge.erp.supplier.model.entity.SupplierPointsRecordEntity;
 import java.util.List;
 import java.util.Map;
 
+/**
+ * 供应商门户服务。
+ *
+ * <p>⚠️ 2026-09-28 等级体系重构：原先本接口自带 5 个「供应商等级」方法（读写
+ * {@code erp_supplier_level}，实体 SupplierLevelEntity）已整体移除 ——
+ * 供应商等级表并入 {@code biz_supplier_grade}，归往来单位模块（erp-partner）管理，
+ * 唯一入口是 {@code /api/erp/partner/supplier-grades} 与
+ * {@code cn.aiedge.erp.party.service.SupplierGradeService}。
+ * 同一张表不再保留第二套实体映射。
+ */
 public interface SupplierPortalService {
-    
-    List<SupplierLevelEntity> getActiveLevels();
-    
-    SupplierLevelEntity getLevelByScore(Double score);
-    
-    SupplierLevelEntity createLevel(SupplierLevelEntity level);
-    
-    SupplierLevelEntity updateLevel(Long id, SupplierLevelEntity level);
-    
-    void deleteLevel(Long id);
-    
+
     SupplierPerformanceEntity createPerformance(SupplierPerformanceEntity performance);
     
     SupplierPerformanceEntity getPerformance(Long id);

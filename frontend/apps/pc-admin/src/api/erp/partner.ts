@@ -67,6 +67,136 @@ export const partnerGradeApi = {
   }
 }
 
+// ══════════════════════════════════════════════════════════════════════
+// 等级体系「b + a 组合」（2026-09-28 重构，见 docs/往来单位与配送模块合并方案-20260928.md §1）
+//   主要 3 类（客户/供应商/物流）各自独立建表；其余类型混用一张表，靠 gradeScope 区分。
+//   上面 partnerGradeApi = 客户等级（biz_customer_grade）；
+//   下面三组分别是 供应商等级 / 物流等级 / 其他往来单位等级。
+// ══════════════════════════════════════════════════════════════════════
+
+/** 供应商等级定义（biz_supplier_grade）：侧重交付/质量/价格竞争力 */
+export interface SupplierGrade {
+  id: number
+  gradeCode: string
+  gradeName: string
+  gradeLevel: number
+  /** 准时交付率（%） */
+  onTimeDeliveryRate?: number
+  /** 质量合格率（%） */
+  qualityPassRate?: number
+  /** 价格竞争力评分 */
+  priceCompetitiveness?: number
+  /** 合作年限 */
+  cooperationYears?: number
+  /** 考核总分 */
+  assessmentScore?: number
+  minScore?: number
+  maxScore?: number
+  gradeIcon?: string
+  gradeColor?: string
+  sortOrder: number
+  status: number
+  description?: string
+  remark?: string
+}
+
+/** 物流等级定义（biz_logistics_grade）：侧重时效/破损/成本 */
+export interface LogisticsGrade {
+  id: number
+  gradeCode: string
+  gradeName: string
+  gradeLevel: number
+  /** 时效达成率（%） */
+  onTimeRate?: number
+  /** 破损率（%） */
+  damageRate?: number
+  /** 平均成本 */
+  avgCost?: number
+  /** 覆盖区域 */
+  coverageArea?: string
+  /** 响应时长（小时） */
+  responseHours?: number
+  minScore?: number
+  maxScore?: number
+  gradeIcon?: string
+  gradeColor?: string
+  sortOrder: number
+  status: number
+  description?: string
+  remark?: string
+}
+
+/** 其他往来单位等级（biz_party_grade，混用表；gradeScope 区分类型） */
+export interface PartyGradeOther {
+  id: number
+  /** 等级所属往来单位类型（值域同 party.roles） */
+  gradeScope: string
+  gradeCode: string
+  gradeName: string
+  gradeLevel: number
+  extInfo?: string
+  gradeIcon?: string
+  gradeColor?: string
+  sortOrder: number
+  status: number
+  description?: string
+  remark?: string
+}
+
+export const supplierGradeApi = {
+  list(): Promise<SupplierGrade[]> {
+    return request.get('/erp/partner/supplier-grades')
+  },
+  page(params?: { keyword?: string; status?: number; pageNum?: number; pageSize?: number }): Promise<{ records: SupplierGrade[]; total: number }> {
+    return request.get('/erp/partner/supplier-grades/page', { params })
+  },
+  create(data: Partial<SupplierGrade>): Promise<boolean> {
+    return request.post('/erp/partner/supplier-grades', data)
+  },
+  update(id: number, data: Partial<SupplierGrade>): Promise<boolean> {
+    return request.put(`/erp/partner/supplier-grades/${id}`, data)
+  },
+  delete(id: number): Promise<boolean> {
+    return request.delete(`/erp/partner/supplier-grades/${id}`)
+  }
+}
+
+export const logisticsGradeApi = {
+  list(): Promise<LogisticsGrade[]> {
+    return request.get('/erp/partner/logistics-grades')
+  },
+  page(params?: { keyword?: string; status?: number; pageNum?: number; pageSize?: number }): Promise<{ records: LogisticsGrade[]; total: number }> {
+    return request.get('/erp/partner/logistics-grades/page', { params })
+  },
+  create(data: Partial<LogisticsGrade>): Promise<boolean> {
+    return request.post('/erp/partner/logistics-grades', data)
+  },
+  update(id: number, data: Partial<LogisticsGrade>): Promise<boolean> {
+    return request.put(`/erp/partner/logistics-grades/${id}`, data)
+  },
+  delete(id: number): Promise<boolean> {
+    return request.delete(`/erp/partner/logistics-grades/${id}`)
+  }
+}
+
+export const otherGradeApi = {
+  list(gradeScope: string): Promise<PartyGradeOther[]> {
+    return request.get('/erp/partner/other-grades', { params: { gradeScope } })
+  },
+  page(params: { gradeScope: string; keyword?: string; status?: number; pageNum?: number; pageSize?: number }): Promise<{ records: PartyGradeOther[]; total: number }> {
+    return request.get('/erp/partner/other-grades/page', { params })
+  },
+  create(data: Partial<PartyGradeOther>): Promise<boolean> {
+    return request.post('/erp/partner/other-grades', data)
+  },
+  update(id: number, data: Partial<PartyGradeOther>): Promise<boolean> {
+    return request.put(`/erp/partner/other-grades/${id}`, data)
+  },
+  delete(id: number, gradeScope: string): Promise<boolean> {
+    return request.delete(`/erp/partner/other-grades/${id}`, { params: { gradeScope } })
+  }
+}
+
 // ── 往来单位主表 ──
 export interface Partner {
   id: number

@@ -30,6 +30,17 @@
       <groupId>cn.aiedge.erp</groupId>
       <artifactId>erp-sales</artifactId>
     </dependency>
+    <!--
+      往来单位（erp-partner）：等级体系的唯一定义方。
+      2026-09-28 等级重构后，供应商等级表 erp_supplier_level 已并入 biz_supplier_grade，
+      归 erp-partner 管理；本模块的 /api/v1/supplier-portal/levels* 改为委托
+      cn.aiedge.erp.party.service.SupplierGradeService，不再自建实体（避免同一张表两套映射）。
+      （erp-partner 原本就经 erp-sales 传递依赖进来，这里显式声明以免依赖抖动。）
+    -->
+    <dependency>
+      <groupId>cn.aiedge.erp</groupId>
+      <artifactId>erp-partner</artifactId>
+    </dependency>
     <!-- Spring Boot Starter -->
     <dependency>
       <groupId>org.springframework.boot</groupId>

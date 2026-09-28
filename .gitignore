@@ -106,6 +106,10 @@ backend/cn/
 # Tool outputs / runtime stderr
 *.err
 tool-results/
+# 后端运行时日志（含真实手机号/外部账号，不入库）
+runtime-logs/
+# 运维脚本产生的数据备份（含租户业务数据，不入库）
+tools/backups/
 
 # 商标初筛脚本用的浏览器临时 profile（Chromium 缓存/凭据，约 12MB，绝不入库）
 tools/.tm-clearance-profile/

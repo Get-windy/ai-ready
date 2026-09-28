@@ -424,9 +424,16 @@ public class UserServiceOptimizedImpl extends ServiceImpl<UserMapper, SysUser> i
     @Override
     @Transactional(rollbackFor = Exception.class)
     public void assignRoles(Long userId, List<Long> roleIds) {
+        // ⚠️ tenant_id 必须显式写：SysUserRoleMapper.batchInsert 的 SQL 把 tenant_id 列写进了
+        // INSERT 列表，不设就落 **NULL**（列默认值 0 不生效）。而权限解析的递归 CTE 会被租户
+        // 拦截器注入 `ur.tenant_id = 会话租户`，NULL 行被过滤掉 ⇒ 这些角色**静默不生效**
+        // （不报错，只是授权缺失）。取**目标用户**的租户（分配人可能来自平台侧，不能取会话租户）。
+        SysUser targetUser = getById(userId);
+        Long targetTenantId = targetUser != null ? targetUser.getTenantId() : null;
+
         // 删除原有角色
         userRoleMapper.deleteByUserId(userId);
-        
+
         // 添加新角色
         if (!CollectionUtils.isEmpty(roleIds)) {
             List<SysUserRole> userRoles = roleIds.stream()
@@ -434,6 +441,7 @@ public class UserServiceOptimizedImpl extends ServiceImpl<UserMapper, SysUser> i
                         SysUserRole ur = new SysUserRole();
                         ur.setUserId(userId);
                         ur.setRoleId(roleId);
+                        ur.setTenantId(targetTenantId);
                         ur.setCreateTime(LocalDateTime.now());
                         return ur;
                     })

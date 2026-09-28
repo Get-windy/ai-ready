@@ -1,5 +1,6 @@
 package cn.aiedge.base.service.impl;
 
+import cn.aiedge.base.dto.RoleUserVO;
 import cn.aiedge.base.entity.SysRole;
 import cn.aiedge.base.entity.SysRoleMenu;
 import cn.aiedge.base.entity.SysRolePermission;
@@ -318,6 +319,15 @@ public class SysRoleServiceImpl extends ServiceImpl<SysRoleMapper, SysRole>
     @Override
     public List<SysRole> getUserRoles(Long userId) {
         return baseMapper.selectRolesByUserId(userId);
+    }
+
+    @Override
+    public List<RoleUserVO> getRoleUsers(Long roleId) {
+        // 纯读、零副作用；租户隔离由租户拦截器自动注入（查证结论见 SysRoleMapper#selectUsersByRoleId）。
+        // 这里不做「角色是否存在」的显式校验：不存在时 SQL 自然返回空列表，
+        // 而 getById 在跨租户角色 id 上会因租户条件返回 null，反而会把「无权限看」与「无成员」
+        // 混成同一个 404/报错，前端「谁有这角色」区块只需空列表即可。
+        return baseMapper.selectUsersByRoleId(roleId);
     }
 
     @Override

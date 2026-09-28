@@ -25,6 +25,16 @@ public class UserCreateRequest {
     private String avatar;
     private Integer gender;
     private Integer userType;
+
+    /**
+     * 状态（1-启用，0-停用/禁用；不传 = 启用）。
+     *
+     * <p>本字段此前缺失，导致前端表单的「状态」单选项在入口就被吞掉：
+     * 无论选什么都不落库，服务层再无条件写 0（旧约定「0=正常」），
+     * 新建账号因此都登不进去。见 {@code SysUser#status} 与 {@code SysUserServiceImpl#createUser}。</p>
+     */
+    private Integer status;
+
     private Long deptId;
     private Long postId;
 }

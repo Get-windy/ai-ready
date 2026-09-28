@@ -1,5 +1,6 @@
 package cn.aiedge.base.mapper;
 
+import cn.aiedge.base.dto.RoleUserVO;
 import cn.aiedge.base.entity.SysRole;
 import com.baomidou.mybatisplus.annotation.InterceptorIgnore;
 import com.baomidou.mybatisplus.core.mapper.BaseMapper;
@@ -52,6 +53,31 @@ public interface SysRoleMapper extends BaseMapper<SysRole> {
      * 获取角色的菜单ID列表
      */
     List<Long> selectMenuIdsByRoleId(@Param("roleId") Long roleId);
+
+    /**
+     * 查询角色下的用户成员列表（「谁有这角色」）。
+     *
+     * <p><b>租户隔离查证结论（2026-09-28，写死在此以免后人重复踩）</b>：</p>
+     * <ol>
+     *   <li>{@code sys_user_role} <b>有</b> {@code tenant_id} 列（真库 information_schema 实测：
+     *       {@code tenant_id bigint NULL DEFAULT 0}），实体 {@code SysUserRole#tenantId} 也已声明。
+     *       所以本 JOIN <b>不会</b>触发「字段 tenant_id 不存在」类 500。</li>
+     *   <li>{@code sys_user_role} <b>不在</b> {@code MyBatisPlusConfig.IGNORE_TENANT_TABLES}
+     *       忽略清单里（该清单只有 {@code sys_user_tenant}，没有 {@code sys_user_role}）；
+     *       {@code sys_user}、{@code sys_department} 同样不在清单里。</li>
+     *   <li>于是 {@code AiReadyTenantLineInnerInterceptor} 会给本 SQL 的<b>三张表各自</b>
+     *       注入会话租户条件（主表进 WHERE，JOIN 表进 ON）——三张表的该列都存在，SQL 合法；
+     *       最终可见集被收敛到 {@code role_id = ? AND sur.tenant_id = 会话租户 AND u.tenant_id = 会话租户}，
+     *       即<b>不会越租户</b>。平台超管（SUPER_ADMIN）按既有口径整体豁免，保持全局视野。</li>
+     *   <li>真库现有 45 行 {@code sys_user_role} 的 {@code tenant_id} 与对应 {@code sys_user.tenant_id}
+     *       逐行一致（44 行租户 1、1 行租户 2104228493089542145），故注入 {@code sur.tenant_id}
+     *       不会误伤历史数据。</li>
+     * </ol>
+     *
+     * <p><b>口径</b>：{@code sys_user_role.role_id = ?} + {@code sys_user.deleted = 0}，按
+     * {@code sys_user.id} 升序。返回精简 VO（{@link cn.aiedge.base.dto.RoleUserVO}），不带密码哈希。</p>
+     */
+    List<RoleUserVO> selectUsersByRoleId(@Param("roleId") Long roleId);
 
     /**
      * 按租户查角色的**全部**行（**忽略租户隔离**，可跨租户读）。

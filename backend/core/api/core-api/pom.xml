@@ -79,11 +79,11 @@
             <groupId>cn.aiedge.erp</groupId>
             <artifactId>erp-printing</artifactId>
         </dependency>
-        <!-- ERP 配送路线模块 -->
-        <dependency>
-            <groupId>cn.aiedge.erp</groupId>
-            <artifactId>erp-delivery-route</artifactId>
-        </dependency>
+        <!--
+          ERP 配送路线模块已于 2026-09-28 并入 dms-delivery（方案 §4）后删除模块；
+          其类（cn.aiedge.erp.delivery.**）现在随 dms-delivery 一起装配，故这里不再单独依赖。
+        -->
+
         <!-- ERP 可观测性模块（监控+指标） -->
         <dependency>
             <groupId>cn.aiedge.erp</groupId>

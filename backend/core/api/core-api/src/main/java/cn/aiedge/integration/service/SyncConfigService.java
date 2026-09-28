@@ -64,9 +64,14 @@ public interface SyncConfigService {
     /**
      * 获取支持的导入系统列表（供下拉选择）
      *
-     * @return [{systemCode: "ql361", systemName: "来肯云商"}, ...]
+     * <p>真源 = 同步引擎的适配器注册表（{@code GET /api/sync/sources}）：
+     * 每个来源带自己的单据类型清单与业务域分组。Java 端只做转发 + 降级，
+     * **不再维护第二套 bill_type 语义**（历史上前端 601=客户、引擎 601=销售出库单，
+     * 两套编码含义冲突会让「勾了销售数据实际同步采购订单」）。</p>
+     *
+     * @return [{systemCode, systemName, description, billTypes:[{code,name}], billGroups:[...]}, ...]
      */
-    List<Map<String, String>> getSupportedSources();
+    List<Map<String, Object>> getSupportedSources();
 
     // ==================== 同步引擎 ====================
 

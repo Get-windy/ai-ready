@@ -323,14 +323,20 @@ public class UserServiceImpl extends ServiceImpl<UserMapper, SysUser> implements
 
         // 删除原有角色
         userRoleMapper.deleteByUserId(userId);
-        
+
         // 添加新角色
+        // ⚠️ tenant_id 必须显式写：SysUserRoleMapper.batchInsert 的 SQL 把 tenant_id 列写进了
+        // INSERT 列表，不设就落 **NULL**（列默认值 0 不生效）。权限解析的递归 CTE 会被租户拦截器
+        // 注入 `ur.tenant_id = 会话租户`，NULL 行被过滤 ⇒ 这些角色**静默不生效**（不报错，只是授权缺失）。
+        // 取**目标用户**的租户（分配人可能来自平台侧，不能取会话租户）。
+        Long targetTenantId = targetUser != null ? targetUser.getTenantId() : null;
         if (!CollectionUtils.isEmpty(roleIds)) {
             List<SysUserRole> userRoles = roleIds.stream()
                     .map(roleId -> {
                         SysUserRole ur = new SysUserRole();
                         ur.setUserId(userId);
                         ur.setRoleId(roleId);
+                        ur.setTenantId(targetTenantId);
                         ur.setCreateTime(LocalDateTime.now());
                         return ur;
                     })

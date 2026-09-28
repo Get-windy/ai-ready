@@ -230,6 +230,17 @@
                   :empty="false"
                 />
               </template>
+              <!-- 扁平 slotName 列（页面写了 slotName 但没写 type:'slot'）：
+                   仅在「同名插槽确实存在」时才走插槽分支，详见 resolveFlatSlotName 的注释（判定错了会把整列数据藏起来） -->
+              <template v-else-if="resolveFlatSlotName(col)">
+                <slot
+                  :name="resolveFlatSlotName(col)"
+                  :record="record"
+                  :column="col"
+                  :index="rowIndex"
+                  :empty="false"
+                />
+              </template>
               <!-- boolean 类型：查看模式 -->
               <template v-else-if="isViewMode && col.type === 'boolean'">
                 <span class="ss-cell-text ss-bool-display">{{ record[col.key] ? '✓' : '-' }}</span>
@@ -1474,6 +1485,39 @@ function resolveActionSlotName(col: { slotName?: string } | null | undefined): s
   if (slotBag.actionCell) return 'actionCell'
   if (slotBag.action) return 'action'
   return 'actionCell'
+}
+
+/**
+ * 解析「扁平 slotName 列」要渲染的插槽名：页面只写了 `slotName: 'xxxCell'`、**没写** `type: 'slot'` 的列。
+ *
+ * 背景（2026-09-28 修）：本组件的插槽分支原先只认 `col.type === 'slot'`，
+ * 而全站 323 个页面里 `slotName` 有 **两种并存写法** —— 1564 处写了 `type: 'slot'`（正常），
+ * 另有 182 处只写扁平 `slotName`（哑火，整列退化成默认文本渲染：用户类型显示裸 1/0、
+ * 状态显示裸 1、7 个数据权限列全空、用户信息只剩裸账号）。经查是长期存在的约定错配，不是新回归。
+ * 现在两种写法都兼容：显式 `type: 'slot'` 走上面的分支；扁平 `slotName` 走本函数。
+ *
+ * 🔴 为什么必须确认「插槽真的存在」才能走插槽（本组件最容易踩的坑）：
+ * 不能只看 `col.slotName` 有值就判定为插槽列 —— 页面完全可能写了 slotName 却没定义同名插槽
+ * （拼写不一致、插槽后来被删掉、或同一份列配置被复用到没有该插槽的表格上）。
+ * 此时若强行渲染插槽，该列会从「默认渲染 record[key] 的原始值」悄悄退化成
+ * 「渲染一个不存在的插槽 = 整列空白」，等于**把数据藏起来**，比现状更难排查
+ * （表现还会被误判成权限/后端问题）。所以这里以 `useSlots()` 的实时结果做存在性判定：
+ *   插槽在 → 按自定义插槽渲染（页面本意）；插槽不在 → 保持原有默认文本渲染，宁可显示原始值也不显示空白。
+ * 注：`useSlots()` 返回的 instance.slots 对象是**原地更新**的（Vue 的 updateSlots 只增删键、不换引用），
+ * 所以 setup 期取一次 `slotBag` 即可，页面用 `v-for` + 动态插槽名（如 `#[`scope_${c.key}`]`）也能命中。
+ *
+ * 另：这里刻意**不**做 `col.key + 'Cell'` 的隐式回退（虽然 `type:'slot'` 分支有该回退）。
+ * 因为 BillTableList 会把页面的**全部**插槽透传给本组件，同一个页面里多张表格共享一个 slotBag，
+ * 隐式回退会让「某表定义了 #statusCell」误命中「另一张表里没写 slotName 的 status 列」，
+ * 反而制造出任务里要避免的「错误插槽 → 数据被藏」问题。显式写了 slotName 才认为是页面主动要这么做。
+ */
+function resolveFlatSlotName(col: DetailColumnConfig | null | undefined): string {
+  // 已显式声明 type 的列各走各的分支（slot 有专门分支；action/button/rowNo/checkbox/boolean 等不在此处抢）
+  if (!col || col.type) return ''
+  // 只认页面显式写的 slotName（原因见上方注释）
+  const name = col.slotName
+  if (!name) return ''
+  return slotBag[name] ? name : ''
 }
 
 const LOCKED_COLUMNS = ['rowNo', 'checkbox', 'action']

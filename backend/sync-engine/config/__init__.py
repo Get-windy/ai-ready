@@ -11,12 +11,20 @@ from typing import Optional
 
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
+# ⚠️ `.env` 必须用**绝对路径**：写成 ".env" 时它相对**当前工作目录**解析，
+#    而同步引擎的代码会被从别处调用（tools/ 下的运维脚本、从仓库根跑脚本…）。
+#    那种情况下 `.env` 读不到，DB_USER / DB_PASSWORD 会悄悄退回默认值（postgres / 空密码），
+#    PG 随即重置连接 —— 报出来的却是
+#    `WinError 64 指定的网络名不再可用` / `ConnectionDoesNotExistError`，
+#    与"配置没读到"八竿子打不着，极难排查（2026-09-28 实测踩到）。
+_ENV_FILE = Path(__file__).resolve().parent.parent / ".env"
+
 
 class Settings(BaseSettings):
     """应用全局配置"""
 
     model_config = SettingsConfigDict(
-        env_file=".env",
+        env_file=str(_ENV_FILE),
         env_file_encoding="utf-8",
         extra="ignore",
     )
@@ -50,19 +58,41 @@ class Settings(BaseSettings):
     MAX_RETRIES: int = 3
     RETRY_DELAY: float = 2.0
 
+    # ── 图片本地化 ──
+    # 源系统给的图片是外链（ql361 的 img1.ql361.com）。用户要求「涉及到的图片链接
+    # 都直接下载到本地图片空间重新关联」—— 否则迁移完成后源站一关，所有商品图全裂。
+    LOCALIZE_IMAGES: bool = True
+    # 必须与 Java 侧 storage.local.base-path 指向**同一个目录**，
+    # 否则同步下载的图在系统里 404（Java 从它的 base-path 读文件）。
+    STORAGE_LOCAL_BASE_PATH: str = "I:/AI-Ready/uploads"
+    IMAGE_DOWNLOAD_TIMEOUT: float = 20.0
+    IMAGE_MAX_BYTES: int = 8 * 1024 * 1024   # 单张图上限，超过跳过（防误抓大文件）
+
     # ── 调度配置 ──
     SCHEDULE_FULL_SYNC_CRON: Optional[str] = "0 3 * * 0"  # 每周日凌晨3点全量
-    SCHEDULE_INCR_SYNC_CRON: Optional[str] = "*/30 * * * *"  # 每30分钟增量
+    SCHEDULE_INCR_SYNC_CRON: Optional[str] = "*/30 * * * *"  # 默认每30分钟增量
+    # 每租户 cron 的刷新间隔（秒）：配置页改了 cron 后多久生效
+    SCHEDULE_REFRESH_INTERVAL: int = 60
+    # 未单独配置 sync_cron 的租户使用的兜底 cron
+    DEFAULT_TENANT_CRON: str = "*/30 * * * *"
+
+    # ── HTTP API ──
+    SYNC_API_HOST: str = "127.0.0.1"
+    SYNC_API_PORT: int = 9800
 
     # ── 日志配置 ──
     LOG_LEVEL: str = "INFO"
     LOG_DIR: str = "logs"
 
-    # ── 数据源通用配置 ──
+    # ── 数据源通用配置（仅 once 单次调试模式使用；生产走 sync_data_source 表） ──
     SOURCE_NAME: str = "default"
+    SOURCE_TYPE: str = "ql361"
     SOURCE_BASE_URL: str = "https://www.ql361.com"
     SOURCE_USERNAME: str = ""
     SOURCE_PASSWORD: str = ""
+    # once 模式下数据写入的目标租户（必填，禁止默认落到别的租户）
+    SOURCE_TENANT_ID: int = 0
+    SOURCE_CONFIG_ID: int = 0
 
 
     @property

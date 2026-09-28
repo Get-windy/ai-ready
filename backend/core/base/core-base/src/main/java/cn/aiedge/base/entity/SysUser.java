@@ -102,7 +102,23 @@ public class SysUser {
     private Boolean isTenantAdmin;
 
     /**
-     * 状态（0-正常 1-禁用 2-锁定）
+     * 状态（**1-启用/正常，0-停用/禁用**）。
+     *
+     * <p>⚠️ 2026-09-28 修正：此前注释写的是「0-正常 1-禁用 2-锁定」，方向与实现和数据都相反，
+     * 前端「用户管理」页曾照着它写判定（本次一并修正）。现在的权威口径是
+     * **status == 1 才是唯一能登录的值**，依据三者一致：</p>
+     * <ul>
+     *   <li>登录门 {@code SysUserServiceImpl#verifyCredentials} / {@code #findByPhoneForLogin}：
+     *       {@code status != 1} 一律 403「用户已禁用或锁定」；</li>
+     *   <li>{@code AGENTS.md} §状态字段规范：status=1 表示启用/正常；</li>
+     *   <li>库内数据：admin 等可登录账号均为 status=1，租户注册流程把「待审批」的用户显式置 0、
+     *       审批通过再置 1（见 {@code TenantRegistrationService}）。</li>
+     * </ul>
+     *
+     * <p>⚠️ **本表与 {@code sys_role.status} 语义相反，不要「统一」**：{@code sys_role} 是
+     * **0 = 启用**（见 {@code SysUserMapper.xml#selectRoleCodesByUserId} 的 {@code r.status = 0}，
+     * 2026-09-19 为该方向专门加固过），{@code sys_permission} 同为 0=正常，{@code sys_menu} 则是 1=启用。
+     * 逐表取值是本库既成事实，改动前先看对应 SQL。</p>
      */
     private Integer status;
 

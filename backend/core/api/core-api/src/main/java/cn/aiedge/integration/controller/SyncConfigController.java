@@ -38,9 +38,9 @@ public class SyncConfigController {
     // ==================== 获取来源系统列表（下拉选择） ====================
 
     @GetMapping("/sources")
-    @Operation(summary = "获取支持的导入系统列表（下拉选择用）")
+    @Operation(summary = "获取支持的导入系统列表（下拉选择用，含单据类型与业务域分组）")
     @SaCheckPermission("system:dataimport:list")
-    public ResponseEntity<ApiResponse<List<Map<String, String>>>> getSupportedSources() {
+    public ResponseEntity<ApiResponse<List<Map<String, Object>>>> getSupportedSources() {
         return ResponseEntity.ok(ApiResponse.success(syncConfigService.getSupportedSources()));
     }
 

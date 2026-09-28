@@ -8,12 +8,17 @@
         · 查询区：筛选条件（名称/编号/备注）+ 显示停用
       -->
       <CategoryListLayout
-        :tabs="[]"
+        :tabs="pageTabs"
+        :active-tab="activeTab"
         :show-category-panel="false"
-        :show-table-footer="true"
+        :show-table-footer="activeTab === 'list'"
+        @tab-change="handleTabChange"
       >
-        <!-- ═══ 工具栏左侧：新增 + 导入 ═══ -->
-        <template #toolbar-left>
+        <!-- ═══ 工具栏左侧：新增 + 导入（等级子标签下不适用，隐藏） ═══ -->
+        <template
+          v-if="activeTab === 'list'"
+          #toolbar-left
+        >
           <a-space :size="8">
             <a-button
               type="primary"
@@ -33,7 +38,10 @@
         </template>
 
         <!-- ═══ 工具栏右侧：刷新 + 打印(F8) + 导出 + 更多 ═══ -->
-        <template #toolbar-right>
+        <template
+          v-if="activeTab === 'list'"
+          #toolbar-right
+        >
           <a-space :size="8">
             <a-button
               size="small"
@@ -81,7 +89,10 @@
 
         <!-- ═══ 查询区（固定项，对标无页面配置弹窗） ═══ -->
         <template #search-fields>
-          <div class="search-area">
+          <div
+            v-if="activeTab === 'list'"
+            class="search-area"
+          >
             <div class="search-row">
               <div class="search-item">
                 <span class="search-label">筛选条件</span>
@@ -113,7 +124,15 @@
 
         <!-- ═══ 数据表（列配置齿轮在表头 rowNo 列右上角） ═══ -->
         <template #table>
-          <div class="table-area">
+          <!-- 等级子标签：物流等级的维护落点（2026-09-28 等级体系重构 · biz_logistics_grade） -->
+          <PartyGradePanel
+            v-if="activeTab === 'grade'"
+            kind="logistics"
+          />
+          <div
+            v-else
+            class="table-area"
+          >
             <BillTableList
               :columns="columns"
               :data-source="tableData"
@@ -226,6 +245,7 @@ import CategoryListLayout from '@/components/CategoryListLayout/CategoryListLayo
 import BillTableList from '@/components/BillTableList/BillTableList.vue'
 import StandardPagination from '@/components/Pagination/Pagination.vue'
 import BaseDataImportWizard from '@/components/business/BaseDataImportWizard/index.vue'
+import PartyGradePanel from '@/views/md/components/PartyGradePanel.vue'
 import { partnerApi } from '@/api/erp/partner'
 import type { Partner } from '@/api/erp/partner'
 import request from '@/utils/request'
@@ -233,6 +253,18 @@ import PrintDialog from '@/components/PrintDialog/index.vue'
 import { useListPrint } from '@/composables/useListPrint'
 
 const router = useRouter()
+
+// ═══ 子标签（2026-09-28 等级体系重构：物流等级独立成表 biz_logistics_grade，
+//     在此页开「物流等级」子标签作为维护落点，与客户页「客户级别」子标签同构） ═══
+const pageTabs = [
+  { key: 'list', label: '物流公司' },
+  { key: 'grade', label: '物流等级' },
+]
+const activeTab = ref('list')
+
+function handleTabChange(key: string) {
+  activeTab.value = key
+}
 
 // ═══ 状态 ═══
 const loading = ref(false)

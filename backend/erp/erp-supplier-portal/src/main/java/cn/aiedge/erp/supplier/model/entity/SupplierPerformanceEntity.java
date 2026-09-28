@@ -7,22 +7,35 @@ import lombok.experimental.Accessors;
 
 import java.time.LocalDateTime;
 
+/**
+ * 供应商绩效（落点：{@code biz_party_performance}）。
+ *
+ * <p>2026-09-28 供应商主数据并入 {@code biz_party}（方案 §3）后，本表由
+ * {@code erp_supplier_performance} 改名而来，语义列 {@code supplier_id}/{@code supplier_code}
+ * 改为 {@code party_id}/{@code party_code}（指向 {@code biz_party.id}）。
+ *
+ * <p>Java 字段名保持 {@code supplierId}/{@code supplierCode} 不变 —— 它们同时是
+ * {@code SupplierPerformanceDTO} 的对外字段名，改字段名会破坏前端契约（断链红线）。
+ */
 @Data
 @EqualsAndHashCode(callSuper = false)
 @Accessors(chain = true)
-@TableName("erp_supplier_performance")
+@TableName("biz_party_performance")
 public class SupplierPerformanceEntity {
-    
+
     @TableId(value = "id", type = IdType.AUTO)
     private Long id;
 
+    /** 租户（本表原为 varchar，V11.543.0 已改 BIGINT 以匹配租户拦截器注入的 Long） */
     @TableField("tenant_id")
-    private String tenantId;
+    private Long tenantId;
 
-    @TableField("supplier_id")
+    /** 往来单位ID（biz_party.id；对应库列 party_id） */
+    @TableField("party_id")
     private Long supplierId;
 
-    @TableField("supplier_code")
+    /** 往来单位编码（对应库列 party_code） */
+    @TableField("party_code")
     private String supplierCode;
 
     @TableField("evaluation_period")

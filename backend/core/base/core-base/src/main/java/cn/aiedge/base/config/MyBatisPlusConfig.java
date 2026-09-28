@@ -102,13 +102,14 @@ public class MyBatisPlusConfig {
         // 且主表 `erp_group_buy_activity` 才是租户归属方。不忽略时拦截器会注入 `p.tenant_id = 1`
         // → SQL 报「字段 p.tenant_id 不存在」，表现为 /group-buy/order/page 整页 500（2026-09-18 实踩）。
         "erp_group_buy_participant",
-        // 客户等级关系（往来单位 × 等级）：
-        // ⚠️ `biz_party_grade_relation` **无 tenant_id 列**（真库 information_schema 已核；tenant 归属由 party_id 决定），
-        // 不忽略时拦截器注入 `AND tenant_id = 1` → SQL 报「字段 tenant_id 不存在」。
-        // 二阶级联后果（2026-09-18 实踩）：该查询发生在 `SaleOrderServiceImpl.getCustomerGradeCode` 的 try 里，
-        // 异常被 catch 吞掉，但 **PostgreSQL 已把整个事务标记为 aborted**，其后所有语句都报
-        // 「当前事务被终止，事务块结束之前的查询被忽略」→ **销售订单创建整体 500**（整单不可用）。
-        "biz_party_grade_relation",
+        // ⚠️ `biz_party_grade_relation` **已于 2026-09-28 从本清单移出**（V11.542.0 等级体系重构）。
+        //    它原先无 tenant_id 列，租户归属靠 party_id 推导——历史上不忽略会让
+        //    `SaleOrderServiceImpl.getCustomerGradeCode` 的查询报「字段 tenant_id 不存在」，
+        //    又因异常被 catch 吞掉而 **PostgreSQL 已把整个事务标记为 aborted**，最终表现为
+        //    **销售订单创建整体 500**（2026-09-18 实踩）。
+        //    现在：客户等级关系已迁到 `biz_party_customer_grade`（有 tenant_id）；
+        //    本表补上了 tenant_id 列（从 biz_party.tenant_id 回填），只服务「其他」类型，
+        //    与其他三张关系表同口径**按会话租户自动过滤** ⇒ 必须移出，否则会变成跨租户可见。
         // 同属资料域「往来单位子表」且**无 tenant_id 列**的其余 4 张表（真库已核，一次性收口同一类问题）：
         // 租户归属均由 party_id 指向的 biz_party 决定，故不注入租户条件；不登记则任一查询都会整事务中止。
         "biz_party_address",

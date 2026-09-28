@@ -24,6 +24,16 @@ public class SysRoleBillType {
     /** 角色ID */
     private Long roleId;
 
+    /**
+     * 所属租户。
+     *
+     * <p><b>必须可显式赋值</b>：表里有这一列（NOT NULL），实体原先漏了映射 ⇒ 只能靠多租户
+     * 拦截器在 INSERT 时补，而拦截器补的是**会话租户**。租户开通流程里会话租户是平台(1)、
+     * 目标租户是客户(N) —— 靠拦截器会把授权挂到平台租户名下。
+     * 见 {@code TenantRoleInitializer#copyBillTypes}。</p>
+     */
+    private Long tenantId;
+
     /** 单据类型代码（如 "601", "604", "504", "801"） */
     private String billType;
 

@@ -113,9 +113,11 @@ const componentMap: Record<string, () => Promise<any>> = {
   'system/permission/index': () => import('@/views/system/permission/index.vue'),
   'system/position/index': () => import('@/views/system/position/index.vue'),
   'system/role/index': () => import('@/views/system/role/index.vue'),
-  // 有效权限总览（菜单 80628 = 设置 → 系统设置，2026-09-28 期二）：
-  // 菜单驱动的页面必须在这里登记，否则路由能匹配但组件解析不到，
-  // 页面渲染成「页面组件未找到: system/role/effective」（同 392 行采购询价的坑）。
+  // 有效权限总览（2026-09-28 期二）。**已不再是菜单驱动的页面**：
+  // V11.545.0 把菜单 80628 退役（用户口径：「80531 岗位权限已是角色入口，再加一个必然重复」），
+  // 改由「岗位权限」页右栏内聚呈现 + 页头「有效权限总览」按钮进隐藏路由（见下方 getRequiredRoutes）。
+  // 这里仍保留登记：`transformMenuToRoutes` 解析菜单 component 时要能命中；
+  // 将来若有人把菜单加回来，不会落到「页面组件未找到: system/role/effective」。
   'system/role/effective': () => import('@/views/system/role/effective.vue'),
   // 组织架构（菜单 80627 = 设置 → 系统设置）：此前**漏登记**，该菜单点开恒「页面组件未找到」。
   // 2026-09-28 由本页的对照检查发现并补上。

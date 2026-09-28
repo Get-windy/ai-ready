@@ -26,7 +26,12 @@
         <module>erp-supplier-portal</module>
         <module>erp-observability</module>
         <module>erp-printing</module>
-        <module>erp-delivery-route</module>
+        <!--
+          erp-delivery-route 已于 2026-09-28 并入 dms（方案 §4）后删除。
+          ⚠️ 与「线路页 vs 线路列表不重复」的既有研判一致：本次只是**把代码搬进 dms 模块**，
+          数据模型（erp_route 线路档案 / erp_delivery_route 配送执行单）与页面一个都没合并、没删，
+          API 路径也保持原样（/api/erp/md/route、/api/delivery/route）⇒ 前端与历史单据零改动。
+        -->
         <module>erp-mall</module>
         <module>erp-fixed-asset</module>
         <module>erp-budget</module>

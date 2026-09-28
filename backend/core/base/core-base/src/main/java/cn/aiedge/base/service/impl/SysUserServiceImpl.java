@@ -357,16 +357,51 @@ public class SysUserServiceImpl extends ServiceImpl<SysUserMapper, SysUser>
             throw BusinessException.badRequest("用户名已存在");
         }
 
+        // 归属企业：调用方未指定时取会话租户（平台超管建号时可显式传 tenantId）。
+        // 不能留空 —— 权限 SQL 里的 `(u.tenant_id IS NULL OR r.tenant_id = u.tenant_id)`
+        // 会让 tenant_id 为空的账号看到**所有租户**的角色（fail-open）。
+        if (user.getTenantId() == null) {
+            user.setTenantId(SecurityUtils.getCurrentTenantId());
+        }
+
         // 加密密码
         user.setPassword(BCrypt.hashpw(user.getPassword(), BCrypt.gensalt()));
         user.setPasswordUpdateTime(LocalDateTime.now());
         user.setIsSuperAdmin(false);
-        user.setStatus(0);
         user.setLoginCount(0);
         user.setCreateTime(LocalDateTime.now());
         user.setUpdateTime(LocalDateTime.now());
 
+        // 状态口径：1 = 启用（唯一能登录的值），见 SysUser#status 的字段注释。
+        // ⚠️ 此前这里无条件 `setStatus(0)`（旧约定「0-正常」的残留），与登录门
+        // `verifyCredentials` 的 `status != 1` 直接冲突 ⇒ 经 POST /api/user 新建的账号
+        // 一律落 status=0，**新建的用户根本登不上系统**（403「用户已禁用或锁定」），
+        // 而列表页只看得到状态列、看不出这是在拒绝登录。
+        // 现口径：调用方显式传了 status 就尊重它（表单里有「状态」单选项，不该被后端吞掉），
+        // 传 null 时才默认「启用」。
+        if (user.getStatus() == null) {
+            user.setStatus(1);
+        }
+
         save(user);
+
+        // 关联到企业（sys_user_tenant）：登录分流 LoginFlowService#proceed 只按
+        // sys_user_tenant（且 status=1）解析「该账号可访问的企业」，没有这行关联的账号
+        // 一律被拒（"该账号未关联任何企业，请联系管理员"）—— 即 POST /api/user 建出来的账号
+        // 即便状态正确也登不进去。租户注册流程（TenantRegistrationService）同样是用户 + 关联一起写。
+        if (user.getTenantId() != null) {
+            userTenantMapper.insert(new SysUserTenant()
+                    .setUserId(user.getId())
+                    .setTenantId(user.getTenantId())
+                    .setIsDefault(true)
+                    .setStatus(1)   // sys_user_tenant.status 同样是 1=启用（查询侧只认 status=1）
+                    .setCreateTime(LocalDateTime.now())
+                    .setUpdateTime(LocalDateTime.now()));
+        } else {
+            log.warn("创建用户时无法确定归属企业，账号将无法登录: userId={}, username={}",
+                    user.getId(), user.getUsername());
+        }
+
         log.info("创建用户成功: userId={}, username={}", user.getId(), user.getUsername());
         return user.getId();
     }
@@ -650,6 +685,15 @@ public class SysUserServiceImpl extends ServiceImpl<SysUserMapper, SysUser>
         return adminRoleGuard.isTenantAdmin(userId);
     }
 
+    /**
+     * 更新用户状态。
+     *
+     * <p>状态口径 **1 = 启用，0 = 停用/禁用**（见 {@code SysUser#status}）。本方法原先按旧约定
+     * 「0=正常」写守卫（{@code status != 0} 才算"被禁用"），方向与登录门 {@code status != 1} 相反 ——
+     * 后果是超级管理员/租户管理员**能被真正禁用**（传 status=0，登录随即被拒），
+     * 而"停用普通用户"这个正当操作反而被误拒（防御装反了）。现改为：请求值不是 1（启用）
+     * 即视为停用/禁用。</p>
+     */
     @Override
     @Transactional(rollbackFor = Exception.class)
     public void updateUserStatus(Long userId, Integer status) {
@@ -657,10 +701,16 @@ public class SysUserServiceImpl extends ServiceImpl<SysUserMapper, SysUser>
         if (existing == null) {
             throw BusinessException.notFound("用户不存在");
         }
-        if (holdsSuperAdminRole(userId) && status != 0) {
+        if (status == null) {
+            // 传 null 时 updateById 会忽略该字段：既不报错也不生效，却回一句"状态更新成功"，
+            // 调用方据此以为停用/启用已完成，实际什么都没发生。
+            throw BusinessException.badRequest("状态不能为空");
+        }
+        boolean disabling = status != 1;
+        if (holdsSuperAdminRole(userId) && disabling) {
             throw BusinessException.badRequest("超级管理员不可禁用");
         }
-        if (holdsTenantAdminRole(userId) && status != 0) {
+        if (holdsTenantAdminRole(userId) && disabling) {
             throw BusinessException.badRequest("租户管理员不可禁用，请先转移管理员权限");
         }
         SysUser user = new SysUser();

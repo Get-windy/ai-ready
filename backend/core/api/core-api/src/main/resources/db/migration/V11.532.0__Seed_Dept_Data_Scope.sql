@@ -129,14 +129,37 @@ BEGIN
         END IF;
     END LOOP;
 
-    -- 预置业务角色必须都有明确的数据范围（漏设会让它静默退回「全部」）
+    -- 预置业务角色必须都有明确的数据范围（漏设会让它静默退回「全部」）。
+    --
+    -- ⚠️ 2026-09-27 修正：原断言是「全库匹配行数 = 14」的**快照断言**，
+    --    而「开通一个客户租户」会从系统租户复制一整套同名角色
+    --    （本次实测：系统租户 14 + 客户租户 13 ⇒ 27），该断言在开通之后必然失败 ——
+    --    症状是后端启动直接被 Flyway 拦死。改为断言**不变量**：
+    --      ① 系统租户的 14 个模板角色必须齐全（模板是唯一真源，缺了就是种子没落）；
+    --      ② 所有租户里这些角色的 data_scope 都必须与上方 UPDATE 的规则一致
+    --         （漏设/设错都会被抓出，且与租户数量无关）。
     SELECT COUNT(*) INTO n FROM sys_role
-     WHERE deleted = 0 AND scope = 'TENANT'
+     WHERE deleted = 0 AND scope = 'TENANT' AND tenant_id = 1
        AND role_code IN ('TENANT_ADMIN', 'DEPT_ADMIN', 'SALES_MANAGER', 'SALES_REP',
                          'PURCHASE_MANAGER', 'PURCHASE_BUYER', 'WAREHOUSE_KEEPER',
                          'HR_MANAGER', 'CRM_AGENT', 'FINANCE_MANAGER', 'FINANCE_ACCOUNTANT',
                          'FINANCE_CASHIER', 'BUDGET_ADMIN', 'DATA_VIEWER');
     IF n <> 14 THEN
-        RAISE EXCEPTION '预置租户角色的数据范围覆盖不全：期望 14 个，实为 %', n;
+        RAISE EXCEPTION '系统租户的预置租户角色模板不齐全：期望 14 个，实为 %', n;
+    END IF;
+
+    SELECT COUNT(*) INTO n FROM sys_role sr
+     WHERE sr.deleted = 0 AND sr.scope = 'TENANT'
+       AND ((sr.role_code IN ('DEPT_ADMIN', 'BUDGET_ADMIN', 'FINANCE_MANAGER',
+                              'SALES_MANAGER', 'PURCHASE_MANAGER', 'HR_MANAGER')
+             AND sr.data_scope <> 2)
+         OR (sr.role_code IN ('FINANCE_ACCOUNTANT', 'FINANCE_CASHIER')
+             AND sr.data_scope <> 1)
+         OR (sr.role_code IN ('SALES_REP', 'PURCHASE_BUYER', 'WAREHOUSE_KEEPER', 'CRM_AGENT')
+             AND sr.data_scope <> 3)
+         OR (sr.role_code IN ('TENANT_ADMIN', 'DATA_VIEWER')
+             AND sr.data_scope <> 0));
+    IF n > 0 THEN
+        RAISE EXCEPTION '有 % 个预置租户角色的数据范围与规则不符（漏设会静默退回「全部」）', n;
     END IF;
 END $$;

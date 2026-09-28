@@ -1176,7 +1176,8 @@ async function handleCustomerSearch(keyword: string) {
 async function loadSupplierOptions() {
   try {
     const res: any = await supplierApi.page({ pageNum: 1, pageSize: 200 })
-    supplierOptions.value = (res?.records || []).map((s: any) => ({ label: s.supplierName, value: s.id }))
+    // ⚠️ 后端返回的是 PageResult{ list, total }（不是 records）——只读 records 会让下拉恒空
+    supplierOptions.value = (res?.list || res?.records || []).map((s: any) => ({ label: s.supplierName, value: s.id }))
   } catch (e) {
     console.warn('[发票表单] 供应商下拉加载失败', e)
     supplierOptions.value = []
@@ -1186,7 +1187,7 @@ async function handleSupplierSearch(keyword: string) {
   supplierLoading.value = true
   try {
     const res: any = await supplierApi.page({ pageNum: 1, pageSize: 50, keyword: keyword || undefined })
-    const searched = (res?.records || []).map((s: any) => ({ label: s.supplierName, value: s.id }))
+    const searched = (res?.list || res?.records || []).map((s: any) => ({ label: s.supplierName, value: s.id }))
     const kept = supplierOptions.value.filter(o => String(o.value) === String(form.supplierId))
     const merged = new Map<string, any>()
     for (const o of [...kept, ...searched]) merged.set(String(o.value), o)

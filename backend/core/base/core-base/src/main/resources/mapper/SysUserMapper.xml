@@ -57,32 +57,73 @@
         AND r.status = 0
     </select>
 
-    <!-- 查询用户的权限列表（按租户 scope 自动过滤） -->
+    <!--
+      查询用户的权限列表（含**复合角色/角色继承**展开）
+
+      ⚠️ 租户隔离由 SQL 内的 `r.tenant_id = u.tenant_id` 承担，本查询在
+      `SysUserMapper#selectPermissionCodesByUserId` 上标了 `@InterceptorIgnore(tenantLine)` ——
+      必须如此：租户拦截器不认 CTE，会往 JOIN 里注入 `t.tenant_id`（t 是 CTE 别名）
+      致 `字段 t.tenant_id 不存在` 500，而这条查询在「解析当前用户权限码」主链上。
+
+      ⚠️ 2026-09-28：本查询原来是 `sys_user_role` 直接 join `sys_role_permission`，
+      即**只算用户直接分配的角色自身**。而 `sys_role_inheritance`（对标 Odoo res.groups.implied_ids、
+      SAP 复合角色）整条链虽已具备（实体/Service/环检测/递归取权限全在），**却因为这里不 join 它
+      而完全不生效** —— 配了「副总 = 业务经理 + 财务经理」也不会多出任何权限。
+
+      改法：先用递归 CTE 把「用户直接角色 + 其全部祖先角色」展开成一个集合，再取权限。
+      · 方向：`child_role_id` 继承 `parent_role_id` ⇒ 沿 parent_role_id 向上走
+      · 防环：`UNION`（非 UNION ALL）天然去重；再加 depth 上限兜底（写入侧已有环检测，
+              但历史数据可能带环，不能靠"应该没有环"来保证不无限递归）
+      · **零行为变化**：当前 `sys_role_inheritance` 为 0 行 ⇒ 递归部分为空，
+        结果与改前逐字相同；继承一旦配上才生效
+    -->
     <select id="selectPermissionCodesByUserId" resultType="java.lang.String">
+        WITH RECURSIVE user_role_tree AS (
+            SELECT ur.role_id AS role_id, 0 AS depth
+            FROM sys_user_role ur
+            INNER JOIN sys_role r ON r.id = ur.role_id AND r.deleted = 0 AND r.status = 0
+            WHERE ur.user_id = #{userId}
+            UNION
+            SELECT ri.parent_role_id, t.depth + 1
+            FROM sys_role_inheritance ri
+            INNER JOIN user_role_tree t ON ri.child_role_id = t.role_id
+            INNER JOIN sys_role pr ON pr.id = ri.parent_role_id AND pr.deleted = 0 AND pr.status = 0
+            WHERE t.depth &lt; 32
+        )
         SELECT DISTINCT p.permission_code
         FROM sys_permission p
         INNER JOIN sys_role_permission rp ON p.id = rp.permission_id
-        INNER JOIN sys_user_role ur ON rp.role_id = ur.role_id
-        INNER JOIN sys_role r ON ur.role_id = r.id
-        INNER JOIN sys_user u ON ur.user_id = u.id
-        WHERE ur.user_id = #{userId}
-        AND p.deleted = 0
+        INNER JOIN user_role_tree t ON t.role_id = rp.role_id
+        INNER JOIN sys_role r ON t.role_id = r.id
+        INNER JOIN sys_user u ON u.id = #{userId}
+        WHERE p.deleted = 0
         AND p.status = 0
         AND r.deleted = 0
         AND r.status = 0
         AND (u.tenant_id IS NULL OR r.tenant_id = u.tenant_id)
     </select>
 
-    <!-- 查询用户的菜单ID列表（按租户 scope 自动过滤） -->
+    <!-- 查询用户的菜单ID列表（含角色继承展开，理由同 selectPermissionCodesByUserId） -->
     <select id="selectMenuIdsByUserId" resultType="java.lang.Long">
+        WITH RECURSIVE user_role_tree AS (
+            SELECT ur.role_id AS role_id, 0 AS depth
+            FROM sys_user_role ur
+            INNER JOIN sys_role r ON r.id = ur.role_id AND r.deleted = 0 AND r.status = 0
+            WHERE ur.user_id = #{userId}
+            UNION
+            SELECT ri.parent_role_id, t.depth + 1
+            FROM sys_role_inheritance ri
+            INNER JOIN user_role_tree t ON ri.child_role_id = t.role_id
+            INNER JOIN sys_role pr ON pr.id = ri.parent_role_id AND pr.deleted = 0 AND pr.status = 0
+            WHERE t.depth &lt; 32
+        )
         SELECT DISTINCT m.id
         FROM sys_menu m
         INNER JOIN sys_role_menu rm ON m.id = rm.menu_id
-        INNER JOIN sys_user_role ur ON rm.role_id = ur.role_id
-        INNER JOIN sys_role r ON ur.role_id = r.id
-        INNER JOIN sys_user u ON ur.user_id = u.id
-        WHERE ur.user_id = #{userId}
-        AND m.deleted = 0
+        INNER JOIN user_role_tree t ON t.role_id = rm.role_id
+        INNER JOIN sys_role r ON t.role_id = r.id
+        INNER JOIN sys_user u ON u.id = #{userId}
+        WHERE m.deleted = 0
         AND m.status = 1
         AND r.deleted = 0
         AND r.status = 0

@@ -238,9 +238,9 @@ public class SupplierController {
     @Operation(summary = "获取统计信息", description = "获取供应商统计信息")
     public R<Map<String, Object>> getSupplierStatistics() {
         log.info("获取供应商统计信息请求");
-        // 从SecurityUtils获取tenantId
-        String tenantId = "default"; // 实际应从SecurityUtils获取
-        return supplierService.getSupplierStatistics(tenantId);
+        // 原来是写死的 tenantId = "default"（假租户）⇒ 统计恒为空。
+        // 现在交给服务层按会话租户取（传 null = 用当前会话租户）。
+        return supplierService.getSupplierStatistics(null);
     }
 
     @SaCheckPermission("supplier:view")

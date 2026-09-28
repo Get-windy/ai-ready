@@ -1,8 +1,17 @@
 """
 AiReady 目标适配器
 
-将同步的数据写入 AI-Ready 系统的 PostgreSQL 数据库。
-使用 sync_ 前缀的表，与现有业务表完全隔离。
+把源系统的数据写入 AI-Ready 系统的 PostgreSQL 数据库。
+
+两条硬约束（用户 2026-09-27 明确）：
+1. **租户隔离**：同步过来的每一条数据都属于「配置了这条数据源的那个租户」。
+   所有写入的 tenant_id 一律来自 `sync_data_source.tenant_id`，本文件内**没有**默认租户。
+2. **单向只读**：只向本系统写入，绝不回写源系统（见 core/readonly.py）。
+
+写入目标：
+- `sync_records`：原始行 JSONB（幂等，按 tenant_id+source+source_id）
+- `sync_history`：同步执行日志（与 Java 端 SyncHistory 实体共用同一张表）
+- `erp_*`：业务主表 + 明细表（按业务唯一键 upsert / 明细先删后插）
 """
 from __future__ import annotations
 
@@ -14,16 +23,19 @@ from loguru import logger
 from sqlalchemy import select, text, update
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
 
+from core.ids import next_id
 from core.target import TargetAdapter
 
-from .models import SyncBase, SyncJournal, SyncRecord
+from .models import SyncBase, SyncHistory, SyncRecord
+
+
+# 常量：本模块只做入站同步
+DIRECTION_INBOUND = "inbound"
 
 
 class AiReadyTargetAdapter(TargetAdapter):
     """
     AI-Ready 目标适配器
-
-    将同步数据写入 AI-Ready 项目的 PostgreSQL 数据库。
 
     Args:
         db_url: PostgreSQL 异步连接串
@@ -32,7 +44,7 @@ class AiReadyTargetAdapter(TargetAdapter):
     Examples:
         >>> target = AiReadyTargetAdapter("postgresql+asyncpg://user:pass@localhost/devdb")
         >>> await target.init_storage()
-        >>> ok, fail, errors = await target.upsert_records("601", records, "ql361", 1)
+        >>> await target.upsert_records(tenant_id=2, config_id=1, bill_type="604", ...)
     """
 
     def __init__(self, db_url: str, echo_sql: bool = False):
@@ -46,69 +58,71 @@ class AiReadyTargetAdapter(TargetAdapter):
         return "ai_ready"
 
     async def init_storage(self) -> None:
-        """创建 sync_ 前缀的数据表"""
+        """创建同步引擎自有的表（sync_history 由 Java Flyway 建表，此处只建 sync_records）"""
         async with self._engine.begin() as conn:
             await conn.run_sync(SyncBase.metadata.create_all)
-        logger.info("数据表初始化完成")
+        logger.info("同步存储初始化完成")
 
     def _get_session(self) -> AsyncSession:
         return self._session_factory()
 
+    # ==================== 原始数据落库（幂等） ====================
+
     async def upsert_records(
         self,
+        *,
+        tenant_id: int,
+        config_id: int,
         bill_type: str,
         records: List[Dict[str, Any]],
         source_name: str,
         sync_id: int,
     ) -> Tuple[int, int, List[str]]:
         """
-        批量写入/更新数据到 sync_records 表
+        批量写入/更新原始数据到 sync_records（幂等）
 
-        使用 PostgreSQL INSERT ... ON CONFLICT DO UPDATE 实现 upsert。
-        以 (source_name, source_id) 为唯一键去重。
-
-        Args:
-            bill_type: 单据类型
-            records: 数据记录列表（已映射）
-            source_name: 数据源名称
-            sync_id: 同步日志 ID
-
-        Returns:
-            (成功数, 失败数, 错误消息列表)
+        唯一键 = (tenant_id, source_name, source_id)：同一租户重跑同一批数据不会翻倍。
         """
+        if not records:
+            return 0, 0, []
+
         success = 0
         failed = 0
         error_messages: List[str] = []
-
-        if not records:
-            return 0, 0, []
 
         async with self._get_session() as session:
             for record in records:
                 source_id = self._extract_source_id(record)
                 if not source_id:
                     failed += 1
-                    error_messages.append(f"记录缺少标识字段: {record}")
+                    error_messages.append(f"记录缺少标识字段（id/billid/...）: {_short(record)}")
                     continue
 
                 try:
-                    # PostgreSQL upsert
-                    stmt = text("""
-                        INSERT INTO sync_records (source_name, source_id, bill_type, sync_id, data, created_at)
-                        VALUES (:source_name, :source_id, :bill_type, :sync_id, :data, NOW())
-                        ON CONFLICT (source_name, source_id)
-                        DO UPDATE SET
-                            data = EXCLUDED.data,
-                            bill_type = EXCLUDED.bill_type,
-                            sync_id = EXCLUDED.sync_id
-                    """)
-                    await session.execute(stmt, {
-                        "source_name": source_name,
-                        "source_id": source_id,
-                        "bill_type": bill_type,
-                        "sync_id": sync_id,
-                        "data": json.dumps(self._to_json(record), ensure_ascii=False),
-                    })
+                    await session.execute(
+                        text("""
+                            INSERT INTO sync_records
+                                (tenant_id, config_id, source_name, source_id, bill_type, sync_id, data, created_at, updated_at)
+                            VALUES
+                                (:tenant_id, :config_id, :source_name, :source_id, :bill_type, :sync_id, :data, NOW(), NOW())
+                            ON CONFLICT (tenant_id, source_name, source_id)
+                            DO UPDATE SET
+                                data = EXCLUDED.data,
+                                bill_type = EXCLUDED.bill_type,
+                                config_id = EXCLUDED.config_id,
+                                sync_id = EXCLUDED.sync_id,
+                                updated_at = NOW()
+                        """),
+                        {
+                            "tenant_id": tenant_id,
+                            "config_id": config_id,
+                            "source_name": source_name,
+                            "source_id": source_id,
+                            "bill_type": bill_type,
+                            "sync_id": sync_id,
+                            "data": json.dumps(self._to_json(record), ensure_ascii=False),
+                        },
+                    )
                     success += 1
                 except Exception as e:
                     failed += 1
@@ -118,91 +132,128 @@ class AiReadyTargetAdapter(TargetAdapter):
 
         return success, failed, error_messages
 
+    # ==================== 同步日志（与 Java 端共用 sync_history） ====================
+
     async def get_last_sync_time(
         self,
+        *,
+        tenant_id: int,
+        config_id: int,
         source_name: str,
         bill_type: str,
     ) -> Optional[str]:
         """
-        查询指定数据源/单据类型的最后成功同步时间
+        查询「本租户 + 本配置 + 本单据类型」最后成功同步的开始时间。
 
-        Args:
-            source_name: 数据源名称
-            bill_type: 单据类型
-
-        Returns:
-            ISO 格式时间字符串，或 None（从未同步过）
+        ⚠️ 必须带 tenant_id + config_id：
+        - 漏 tenant_id → 拿到别的租户的进度（本租户增量同步跳数据）
+        - 漏 config_id → 同一租户换了外部账号后沿用旧进度
         """
         async with self._get_session() as session:
-            stmt = (
-                select(SyncJournal.started_at)
-                .where(
-                    SyncJournal.source_name == source_name,
-                    SyncJournal.bill_type == bill_type,
-                    SyncJournal.status.in_(["success", "partial"]),
-                )
-                .order_by(SyncJournal.started_at.desc())
-                .limit(1)
+            result = await session.execute(
+                text("""
+                    SELECT start_time FROM sync_history
+                    WHERE tenant_id = :tenant_id
+                      AND config_id = :config_id
+                      AND bill_type = :bill_type
+                      AND status IN ('success', 'partial')
+                    ORDER BY start_time DESC
+                    LIMIT 1
+                """),
+                {"tenant_id": tenant_id, "config_id": config_id, "bill_type": bill_type},
             )
-            result = await session.execute(stmt)
             row = result.scalar_one_or_none()
-
-            if row:
-                if isinstance(row, datetime):
-                    return row.isoformat()
-                return str(row)
-            return None
+            if row is None:
+                return None
+            if isinstance(row, datetime):
+                return row.isoformat()
+            return str(row)
 
     async def create_sync_log(
         self,
-        source_name: str,
+        *,
+        tenant_id: int,
+        config_id: int,
+        config_name: Optional[str],
+        source_type: str,
+        sync_direction: str,
+        sync_type: str,
         bill_type: str,
         bill_type_name: str,
-        sync_type: str,
+        trigger_type: str,
     ) -> int:
-        """
-        创建同步日志
-
-        Returns:
-            日志 ID
-        """
+        """创建同步日志（写入 Java 端读的 sync_history 表），返回日志 ID"""
         async with self._get_session() as session:
-            journal = SyncJournal(
-                source_name=source_name,
-                bill_type=bill_type,
-                bill_type_name=bill_type_name,
-                sync_type=sync_type,
-                status="running",
+            result = await session.execute(
+                text("""
+                    INSERT INTO sync_history
+                        (tenant_id, config_id, config_name, source_type, sync_direction,
+                         sync_type, bill_type, status, start_time, trigger_type, create_time)
+                    VALUES
+                        (:tenant_id, :config_id, :config_name, :source_type, :sync_direction,
+                         :sync_type, :bill_type, 'running', NOW(), :trigger_type, NOW())
+                    RETURNING id
+                """),
+                {
+                    "tenant_id": tenant_id,
+                    "config_id": config_id,
+                    "config_name": config_name or bill_type_name,
+                    "source_type": source_type,
+                    "sync_direction": sync_direction,
+                    "sync_type": sync_type,
+                    "bill_type": bill_type,
+                    "trigger_type": trigger_type,
+                },
             )
-            session.add(journal)
+            log_id = result.scalar_one()
             await session.commit()
-            await session.refresh(journal)
-            return journal.id  # type: ignore[return-value]
+            return int(log_id)
 
     async def complete_sync_log(
         self,
+        *,
         log_id: int,
         status: str,
         total: int = 0,
         success: int = 0,
+        created: int = 0,
+        updated: int = 0,
+        skipped: int = 0,
         failed: int = 0,
         error: str = "",
+        error_detail: str = "",
     ) -> None:
         """完成同步日志"""
         async with self._get_session() as session:
-            stmt = (
-                update(SyncJournal)
-                .where(SyncJournal.id == log_id)
-                .values(
-                    status=status,
-                    total_records=total,
-                    success_count=success,
-                    failed_count=failed,
-                    error_message=error or None,
-                    finished_at=datetime.now(),
-                )
+            await session.execute(
+                text("""
+                    UPDATE sync_history SET
+                        status = :status,
+                        end_time = NOW(),
+                        duration_ms = CAST(EXTRACT(EPOCH FROM (NOW() - start_time)) * 1000 AS BIGINT),
+                        records_total = :total,
+                        records_synced = :success,
+                        records_created = :created,
+                        records_updated = :updated,
+                        records_skipped = :skipped,
+                        records_failed = :failed,
+                        error_message = :error,
+                        error_detail = :error_detail
+                    WHERE id = :log_id
+                """),
+                {
+                    "log_id": log_id,
+                    "status": status,
+                    "total": total,
+                    "success": success,
+                    "created": created,
+                    "updated": updated,
+                    "skipped": skipped,
+                    "failed": failed,
+                    "error": error or None,
+                    "error_detail": error_detail or None,
+                },
             )
-            await session.execute(stmt)
             await session.commit()
 
         logger.info(
@@ -210,27 +261,36 @@ class AiReadyTargetAdapter(TargetAdapter):
             log_id, status, total, success, failed,
         )
 
+    # ==================== 业务表导入 ====================
+
     async def import_to_business_tables(
         self,
+        *,
+        tenant_id: int,
         bill_type: str,
         records: List[Dict[str, Any]],
+        source_name: str,
+        details: Optional[Dict[str, Dict[str, Any]]] = None,
     ) -> Tuple[int, int, List[str]]:
         """
-        将 ql361 同步数据导入到 AI-Ready ERP 业务表 (erp_*)
+        把源系统数据导入到 AI-Ready ERP 业务表（erp_*）
 
-        按 billcode 分组去重，使用 map_ql361_to_ai_ready() 进行字段映射，
-        然后写入对应的 erp_* 业务表。
+        主表按业务唯一键 UPSERT；明细表按「同租户+同单号」先删后插，保证重跑不产生重复明细。
 
         Args:
-            bill_type: 单据类型 (如 "601", "702")
-            records:   ql361 原始记录列表
-
-        Returns:
-            (成功数, 失败数, 错误消息列表)
+            tenant_id: 目标租户（**必传**，写入的每行都盖这个租户）
+            bill_type: 单据类型
+            records:   源系统**列表接口**返回的单据头行
+            source_name: 数据源类型
+            details:   `{单号: {"header": 详情头, "body": [明细行]}}`，来自 `getfulldata`。
+                       · `header`（**435 字段**，列表行只有 97）用于**补全主表** —— 只取列表行会
+                         丢掉结算方式/配送方式/审核人/金额细分等 300+ 个字段。
+                       · `body`（**每行 327 字段**）写明细表。列表行**不是**明细，
+                         拿它当明细会写出「商品/数量/单价全空、整单金额错位进 discount_amount」。
+                       缺省 None ⇒ 主表退回列表行、明细表不写（宁可不写也不写错）。
         """
         from adapters.mapping.ql361_mapping import (
             BILL_TYPE_TABLE_MAPPING,
-            TABLE_FIELD_MAPPINGS,
             map_ql361_to_ai_ready,
         )
 
@@ -239,15 +299,15 @@ class AiReadyTargetAdapter(TargetAdapter):
             logger.debug("单据类型 {} 无业务表映射，跳过导入", bill_type)
             return 0, 0, []
 
-        target_table = tables[0]
+        main_table = tables[0]
+        detail_tables = tables[1:]
+        detail_map: Dict[str, Dict[str, Any]] = details or {}
 
-        # 按 billcode 分组（确保同一单据只写一条到业务表）
+        # 按单据号分组：同组多行 = 一张单的单据头 + 明细行
         groups: Dict[str, List[Dict[str, Any]]] = {}
         for record in records:
-            bc = str(record.get("billcode") or record.get("billCode") or "")
-            if bc not in groups:
-                groups[bc] = []
-            groups[bc].append(record)
+            bc = str(record.get("billcode") or record.get("billCode") or record.get("billno") or "")
+            groups.setdefault(bc, []).append(record)
 
         if not groups:
             return 0, 0, []
@@ -255,146 +315,276 @@ class AiReadyTargetAdapter(TargetAdapter):
         success = 0
         failed = 0
         error_messages: List[str] = []
+        amount_diffs: List[str] = []
 
         async with self._get_session() as session:
-            # 获取目标表的列信息（缓存）
-            table_info = await session.execute(
-                text(
-                    "SELECT column_name, data_type FROM information_schema.columns "
-                    "WHERE table_schema='public' AND table_name=:table_name"
-                ),
-                {"table_name": target_table},
+            from adapters.targets.ai_ready.resolver import NameResolver
+            from config import settings
+            from core.image_localizer import ImageLocalizer
+
+            main_cols = await _load_columns(session, main_table)
+            detail_cols_list = [await _load_columns(session, t) for t in detail_tables]
+            # 名称→ID 解析必须限定在目标租户内，否则会把别租户的客户/仓库挂到本租户单据上
+            resolver = NameResolver(session, tenant_id=tenant_id)
+            # 外链图片搬进本地图片空间（源站关停后图片不能裂）
+            localizer = ImageLocalizer(
+                session,
+                tenant_id=tenant_id,
+                base_path=settings.STORAGE_LOCAL_BASE_PATH,
+                enabled=settings.LOCALIZE_IMAGES,
+                timeout=settings.IMAGE_DOWNLOAD_TIMEOUT,
+                max_bytes=settings.IMAGE_MAX_BYTES,
             )
-            existing_cols = {row[0]: row[1] for row in table_info.fetchall()}
-
-            # 系统字段（自动维护，不写入）
-            system_cols = {"id", "deleted", "create_time", "update_time",
-                           "create_by", "update_by", "approval_status",
-                           "approval_user_id", "approval_time"}
-
-            from adapters.targets.ai_ready.resolver import (
-                NameResolver,
-                resolve_record_fks,
-            )
-
-            unique_keys = {
-                "erp_sale_outbound": "outbound_no",
-                "erp_sale_order": "order_no",
-                "erp_purchase_inbound": "inbound_no",
-                "erp_purchase_order": "order_no",
-                "erp_purchase_return": "return_no",
-                "erp_receipt": "receipt_no",
-                "erp_payment": "payment_no",
-                "erp_stock_transfer": "transfer_no",
-            }
-
-            resolver = NameResolver(session, tenant_id=1)
-            existing_cols_set = set(existing_cols.keys())
+            synced_product_images: set = set()
 
             for billcode, group_records in groups.items():
-                mapped = map_ql361_to_ai_ready(bill_type, group_records[0])
+                detail_info = detail_map.get(billcode) or {}
+                head_extra: Dict[str, Any] = detail_info.get("header") or {}
+                detail_rows: List[Dict[str, Any]] = detail_info.get("body") or []
+
+                # 详情 header（435 字段）**补全**列表行（97 字段）——列表行优先。
+                # 为什么不让 header 优先：两边的同名字段**语义未必相同**
+                # （实测 `paytype` 在列表行是名称 '其他'、在 header 是编码 0；
+                #   header 优先会把付款方式写成 "0"）。header 只用来补列表行没有的
+                # 300+ 个字段（结算方式名/配送方式/审核人/金额细分…）。
+                source_record: Dict[str, Any] = {**head_extra, **group_records[0]}
+
+                mapped = map_ql361_to_ai_ready(bill_type, source_record)
                 if not mapped:
                     continue
 
-                data = mapped["data"]
+                # 未进业务列的源字段 → ext_info（JSON），保证「源有什么我们留什么」
+                _attach_ext_info(
+                    mapped["data"], source_record, detail_rows, bill_type, source_name,
+                    main_cols, detail_cols_list[0] if detail_cols_list else {},
+                )
 
-                # 步骤1：过滤 — 只保留目标表存在的列，去掉系统维护列
-                filtered = {}
-                for col, val in data.items():
-                    if col in existing_cols and col not in system_cols:
-                        db_type = existing_cols[col]
-                        if db_type.startswith("timestamp"):
-                            filtered[col] = _parse_timestamp(val)
-                        elif db_type in ("numeric", "real", "double precision", "money"):
-                            filtered[col] = _parse_numeric(val)
-                        elif db_type in ("integer", "bigint", "smallint"):
-                            filtered[col] = _parse_int(val)
-                        else:
-                            filtered[col] = val
-
-                if not filtered:
-                    continue
-
-                # 步骤2：名称 → ID 解析（客户、供应商、仓库）
-                filtered = await resolve_record_fks(filtered, resolver, existing_cols_set)
-
-                # 步骤3：填充 NOT NULL 缺省值（0 表示"未匹配"）
-                fk_defaults = {
-                    "tenant_id": 1,
-                    "customer_id": 0,
-                    "supplier_id": 0,
-                    "warehouse_id": 0,
-                    "from_warehouse_id": 0,
-                    "to_warehouse_id": 0,
-                    "transfer_type": 1,
-                    "deleted": 0,
-                    "salesperson_id": 0,
-                    "salesman_id": 0,
-                    "approval_status": 0,
-                    "payment_status": 0,
-                    "delivery_status": 0,
-                }
-                for col_name, default_val in fk_defaults.items():
-                    if col_name in existing_cols and col_name not in filtered:
-                        filtered[col_name] = default_val
-
-                # 步骤4：构建 ext_info — 存储未映射但有数据的 ql361 字段
-                raw_record = group_records[0]
-                mapped_ql361_fields = {
-                    item[0] for item in TABLE_FIELD_MAPPINGS.get(bill_type, [])
-                }
-                ext_data = {}
-                for k, v in raw_record.items():
-                    if k not in mapped_ql361_fields:
-                        # 跳过空值和零值
-                        if v is not None and v != '' and v != 0 and v != 0.0:
-                            ext_data[k] = _serialize_value(v)
-                if ext_data and "ext_info" in existing_cols:
-                    filtered["ext_info"] = json.dumps(ext_data, ensure_ascii=False)
+                # 金额对账：只**记录**差异，绝不改写 —— 见 _reconcile_amounts 的说明
+                issue = _reconcile_amounts(source_record, detail_rows)
+                if issue:
+                    amount_diffs.append(f"{billcode}: {issue}")
 
                 try:
-                    cols = list(filtered.keys())
-                    vals = list(filtered.values())
-                    placeholders = [f":c{i}" for i in range(len(cols))]
-                    param_dict = {f"c{i}": vals[i] for i in range(len(cols))}
+                    # ⚠️ 每条单据一个 SAVEPOINT：PG 里一条语句报错会把**整个事务**打成
+                    #    aborted 状态，后续所有语句一律报 InFailedSQLTransactionError ——
+                    #    没有保存点时，一条脏数据能让整批单据全灭（2026-09-27 实测：
+                    #    一条 id 为 null 就导致后续 60 条全部「当前事务已终止」）。
+                    async with session.begin_nested():
+                        main_id = await self._upsert_main(
+                            session, main_table, main_cols, mapped["data"],
+                            tenant_id=tenant_id, resolver=resolver,
+                        )
+                        if main_id is None:
+                            raise RuntimeError(f"无有效字段可写入 {main_table}")
 
-                    unique_key = unique_keys.get(target_table)
-                    if unique_key and unique_key in existing_cols:
-                        # 有业务唯一键 → UPSERT
-                        update_set = ", ".join(
-                            f"{c} = EXCLUDED.{c}"
-                            for c in cols if c != unique_key
-                        )
-                        stmt = text(
-                            f"INSERT INTO {target_table} ({', '.join(cols)}) "
-                            f"VALUES ({', '.join(placeholders)}) "
-                            f"ON CONFLICT ({unique_key}) DO UPDATE SET {update_set}"
-                        )
-                    else:
-                        # 无业务唯一键 → 直接 INSERT
-                        stmt = text(
-                            f"INSERT INTO {target_table} ({', '.join(cols)}) "
-                            f"VALUES ({', '.join(placeholders)})"
-                        )
-
-                    await session.execute(stmt, param_dict)
+                        # 明细表：同租户同单号先删后插（幂等重写）
+                        for detail_table, detail_cols in zip(detail_tables, detail_cols_list):
+                            await self._write_details(
+                                session, detail_table, detail_cols, bill_type, billcode,
+                                detail_rows, main_table, main_id,
+                                tenant_id, resolver, localizer, synced_product_images,
+                            )
                     success += 1
                 except Exception as e:
                     failed += 1
-                    error_messages.append(f"{billcode}: {e}")
+                    error_messages.append(f"{billcode}: {_brief_error(e)}")
 
             await session.commit()
+            await localizer.close()
+
+        if amount_diffs:
+            logger.warning(
+                "金额对账差异 [{}]: {} 单（明细合计与单据头不一致；"
+                "**已按源系统值落库**，差异清单见同步历史）",
+                bill_type, len(amount_diffs),
+            )
+            error_messages.extend(f"[金额对账] {d}" for d in amount_diffs[:20])
+
+        st = localizer.stats
+        if st["downloaded"] or st["failed"] or st["skipped"]:
+            logger.info(
+                "图片本地化 [{}]: 新下载 {} 张 / 复用 {} 张 / 失败 {} 张 / 跳过 {} 张",
+                bill_type, st["downloaded"], st["reused"], st["failed"], st["skipped"],
+            )
 
         if failed:
-            logger.warning(
-                "业务表导入完成 [{}]: {} 成功, {} 失败", bill_type, success, failed
-            )
+            logger.warning("业务表导入完成 [{}]: {} 成功, {} 失败", bill_type, success, failed)
         else:
-            logger.debug(
-                "业务表导入完成 [{}]: {} 条", bill_type, success
-            )
+            logger.debug("业务表导入完成 [{}]: {} 条", bill_type, success)
 
         return success, failed, error_messages
+
+    async def _upsert_main(
+        self,
+        session: AsyncSession,
+        table: str,
+        existing_cols: Dict[str, str],
+        data: Dict[str, Any],
+        *,
+        tenant_id: int,
+        resolver: Any,
+    ) -> Optional[int]:
+        """写入主表并回传主键 id（无有效列时返回 None）"""
+        from adapters.mapping.ql361_mapping import BILL_TYPE_TABLE_MAPPING  # noqa: F401
+
+        # ⚠️ **先补默认值、再做列裁剪与类型转换**。
+        #    反过来的话，默认值是在类型转换之后塞进去的 —— 它们**绕过转换**直接进 SQL：
+        #    `settlement_status: 0` 落到 varchar 列就变成 "expected str, got int"，
+        #    整条单据写入失败（2026-09-28 实测：加了默认值后 601/602/603/605 从成功变失败）。
+        data = _fill_defaults(data, existing_cols, tenant_id=tenant_id)
+        filtered = _filter_by_columns(data, existing_cols, tenant_id=tenant_id)
+
+        from adapters.targets.ai_ready.resolver import resolve_record_fks
+        filtered = await resolve_record_fks(filtered, resolver, set(existing_cols.keys()))
+        # FK 解析也是**在类型转换之后**写回的，同样会绕过转换 —— 而且这里踩得更狠：
+        # `finance_receivable.customer_id` 这一列竟是 **varchar**（不是 bigint），
+        # 把雪花 ID（int）写进去直接 `expected str, got int`，整单失败。
+        # 所以凡是"转换后再赋值"的步骤，都要再归一一次。
+        filtered = _filter_by_columns(filtered, existing_cols, tenant_id=tenant_id)
+        filtered = _fill_primary_key(filtered, existing_cols)
+
+        if not filtered:
+            return None
+
+        unique_key = MAIN_UNIQUE_KEYS.get(table)
+        existing_id: Optional[int] = None
+
+        # 幂等键 = (tenant_id, 业务单号)：先查后写，不依赖目标表上是否建了唯一索引
+        # （直接 ON CONFLICT 会因缺少对应唯一约束而整条失败，本仓业务表的唯一索引并不统一）
+        if unique_key and unique_key in filtered and filtered[unique_key]:
+            row = await session.execute(
+                text(f"SELECT id FROM {table} WHERE {unique_key} = :uk AND tenant_id = :tid LIMIT 1"),
+                {"uk": filtered[unique_key], "tid": tenant_id},
+            )
+            found = row.scalar_one_or_none()
+            if found is not None:
+                existing_id = int(found)
+
+        cols = list(filtered.keys())
+        param_dict = {f"c{i}": filtered[c] for i, c in enumerate(cols)}
+
+        if existing_id is not None:
+            # ⚠️ **SET 必须排除主键 `id`**：`cols` 里带着 `_fill_primary_key` 生成的新雪花 id
+            #    （那是给 INSERT 用的），若一并 UPDATE，就会**把已有行的主键改掉**，
+            #    而本方法返回的仍是改之前的 `existing_id` ⇒ 主表 id 变了、明细却记着旧 id，
+            #    外键永久对不上（2026-09-28 实测：明细 order_id 全悬空、每次重跑 id 都变）。
+            update_set = ", ".join(
+                f"{c} = :c{i}" for i, c in enumerate(cols)
+                if c != unique_key and c != "id"
+            )
+            if update_set:
+                await session.execute(
+                    text(f"UPDATE {table} SET {update_set} WHERE id = :__id"),
+                    {**param_dict, "__id": existing_id},
+                )
+            logger.debug("[upsert-main] UPDATE {} {} -> id={}",
+                         table, filtered.get(unique_key), existing_id)
+            return existing_id
+
+        placeholders = [f":c{i}" for i in range(len(cols))]
+        result = await session.execute(
+            text(f"INSERT INTO {table} ({', '.join(cols)}) VALUES ({', '.join(placeholders)}) RETURNING id"),
+            param_dict,
+        )
+        new_id = result.scalar_one_or_none()
+        logger.debug("[upsert-main] INSERT {} {} -> id={}",
+                     table, filtered.get(unique_key), new_id)
+        return int(new_id) if new_id is not None else 0
+
+    async def _write_details(
+        self,
+        session: AsyncSession,
+        detail_table: str,
+        detail_cols: Dict[str, str],
+        bill_type: str,
+        billcode: str,
+        detail_rows: List[Dict[str, Any]],
+        main_table: str,
+        main_id: int,
+        tenant_id: int,
+        resolver: Any,
+        localizer: Any = None,
+        synced_product_images: Optional[set] = None,
+    ) -> None:
+        """
+        写明细表：同租户 + 同单号先删后插。
+
+        ⚠️ `detail_rows` 必须是**详情接口（getfulldata）的 body 行**。
+        2026-09-28 之前这里拿的是列表接口返回的**单据头**（同一 billcode 的分组记录），
+        后果是：商品/数量/单价全空，而整单金额因字段名巧合被写进 `discount_amount`
+        （实测 244.00 落进折扣列）—— 表面上"有总价"，实际明细全错、且与总价对不上。
+
+        **没有明细就什么都不写**：宁可不写，也不要写一批看着有值、实际全错的行。
+        """
+        from adapters.mapping.ql361_mapping import map_detail_row
+        from adapters.targets.ai_ready.resolver import resolve_record_fks
+
+        if not detail_rows:
+            logger.debug("单据 {} 无明细行，跳过明细表 {}", billcode, detail_table)
+            return
+
+        # 幂等删除：**优先用指向主表的外键**（order_id / outbound_id …）——
+        # 它一定存在且唯一；单号列则不一定有（实测 `erp_sale_order_item` 只有 order_id、
+        # 没有 order_no），找不到就只能"不删"，重跑会让明细分身（2026-09-28 实测 198 → 396）。
+        fk_col = _pick_main_fk_col(detail_cols, main_table)
+        bill_no_col = _pick_bill_no_col(detail_cols, main_table)
+
+        if fk_col and main_id:
+            await session.execute(
+                text(f"DELETE FROM {detail_table} WHERE tenant_id = :tid AND {fk_col} = :mid"),
+                {"tid": tenant_id, "mid": main_id},
+            )
+        elif bill_no_col and billcode:
+            await session.execute(
+                text(f"DELETE FROM {detail_table} WHERE tenant_id = :tid AND {bill_no_col} = :no"),
+                {"tid": tenant_id, "no": billcode},
+            )
+        else:
+            logger.warning(
+                "明细表 {} 既无主表外键也无单号列，无法幂等删除，重跑会产生重复明细",
+                detail_table,
+            )
+
+        for idx, raw in enumerate(detail_rows, start=1):
+            data = map_detail_row(bill_type, raw)
+
+            # 同 _upsert_main：默认值要先补、再统一做类型转换；FK 解析后再归一一次
+            data = _fill_defaults(data, detail_cols, tenant_id=tenant_id)
+            filtered = _filter_by_columns(data, detail_cols, tenant_id=tenant_id)
+            filtered = await resolve_record_fks(filtered, resolver, set(detail_cols.keys()))
+            filtered = _filter_by_columns(filtered, detail_cols, tenant_id=tenant_id)
+            filtered = _fill_primary_key(filtered, detail_cols)
+
+            if bill_no_col and billcode and bill_no_col not in filtered:
+                filtered[bill_no_col] = billcode
+            if fk_col and main_id:
+                filtered[fk_col] = main_id
+            if "row_no" in detail_cols and "row_no" not in filtered:
+                filtered["row_no"] = idx
+            if "line_no" in detail_cols and "line_no" not in filtered:
+                filtered["line_no"] = idx
+
+            # 图片本地化：外链（ql361 的 img1.ql361.com）换成系统内部地址，
+            # 并把商品主档的图片也指过来（幂等，同一商品只更新一次）
+            await _localize_image_columns(
+                session, filtered, localizer, tenant_id, synced_product_images,
+            )
+
+            if not filtered:
+                continue
+
+            cols = list(filtered.keys())
+            placeholders = [f":c{i}" for i in range(len(cols))]
+            param_dict = {f"c{i}": filtered[c] for i, c in enumerate(cols)}
+            try:
+                # 每条明细一个 SAVEPOINT：明细某列超长/类型不符不该连带其它明细一起回滚
+                async with session.begin_nested():
+                    await session.execute(
+                        text(f"INSERT INTO {detail_table} ({', '.join(cols)}) VALUES ({', '.join(placeholders)})"),
+                        param_dict,
+                    )
+            except Exception as e:
+                logger.warning("明细写入失败 [{}.{} 行{}]: {}", detail_table, billcode, idx, _brief_error(e))
 
     async def close(self) -> None:
         """关闭数据库连接"""
@@ -422,6 +612,321 @@ class AiReadyTargetAdapter(TargetAdapter):
         return data
 
 
+# ==================== 模块级辅助 ====================
+
+# 主表业务唯一键（用于 UPSERT 与回查主键）；键 = 目标表名
+# ⚠️ **每张三标都必须在这里登记**：没有唯一键时 `_upsert_main` 无法查重，
+#    只能无条件 INSERT —— 重跑一轮就多一批重复单据（幂等性直接失效）。
+MAIN_UNIQUE_KEYS: Dict[str, str] = {
+    "erp_sale_outbound": "outbound_no",
+    "erp_sale_order": "order_no",
+    "erp_purchase_inbound": "inbound_no",
+    "erp_purchase_order": "order_no",
+    "erp_purchase_return": "return_no",
+    "erp_receipt": "receipt_no",
+    "erp_payment": "payment_no",
+    "erp_stock_transfer": "transfer_no",
+    "erp_sale_return": "return_no",
+    # 2026-09-28 补齐：原先这些类型要么被映射到错误的表、要么根本不在清单里
+    "erp_retail_order": "retail_no",                 # 607 零售单
+    "erp_sale_pre_order": "order_no",                # 612 预订货单
+    "erp_stock_damage": "damage_no",                 # 705 报损单
+    "erp_stock_overflow": "overflow_no",             # 706 报溢单
+    "erp_stock_cost_adjust": "adjust_no",            # 707 成本调价单
+    "erp_stock_take": "stock_take_no",               # 709 抽盘
+    "erp_stock_out": "stock_out_no",                 # 711 其他出库单
+    "erp_pre_receipt": "pre_receipt_no",             # 807/809 预收款单
+    "erp_pre_payment": "pre_payment_no",             # 808 预付款单
+    "erp_cash_transfer": "doc_no",                   # 901 提现存现转款单
+    "erp_expense_doc": "doc_no",                     # 903 费用单
+    "fin_other_income_doc": "doc_no",                # 904 其他收入单
+    "finance_receivable": "source_no",               # 803/804 应收增减
+    "finance_payable": "source_no",                  # 805/806 应付增减
+    "finance_voucher": "voucher_no",                 # 905 会计凭证
+}
+
+# 自动维护、不允许同步写入的列
+SYSTEM_COLS: set[str] = {
+    "id", "deleted", "create_time", "update_time",
+    "create_by", "update_by",
+    "approval_status", "approval_user_id", "approval_time",
+}
+
+# NOT NULL 但源系统可能没有的列的兜底值
+FK_DEFAULTS: Dict[str, Any] = {
+    "customer_id": 0,
+    "supplier_id": 0,
+    "warehouse_id": 0,
+    "from_warehouse_id": 0,
+    "to_warehouse_id": 0,
+    "transfer_type": 1,
+    "salesperson_id": 0,
+    "salesman_id": 0,
+    "approval_status": 0,
+    "payment_status": 0,
+    "delivery_status": 0,
+    # 2026-09-28 新增目标表的 NOT NULL 列兜底
+    "settlement_status": 0,     # erp_sale_pre_order
+    "version_no": 0,            # erp_sale_pre_order 等
+    "stock_out_type": 1,        # erp_stock_out
+    "check_method": 1,          # erp_stock_take
+    "check_type": 1,            # erp_stock_take
+    "income_type": 1,           # fin_other_income_doc
+}
+
+
+def _attach_ext_info(
+    data: Dict[str, Any],
+    record: Dict[str, Any],
+    detail_rows: List[Dict[str, Any]],
+    bill_type: str,
+    source_name: str,
+    main_cols: Dict[str, str],
+    detail_cols: Dict[str, str],
+) -> None:
+    """
+    把**未被业务列消费**的源字段打包进主表 `ext_info`（JSON 文本）。
+
+    用户要求「所有同步过来的数据我们都有对应数据字段，不能遗漏」。
+    ql361 头部有 435 个字段、明细行有 327 个，而业务列只承载得了语义明确的那批；
+    剩下的大量内部计算字段（canfinished* / posted* / odddiscount* / buf* …）
+    没有对应业务概念，硬塞进业务列只会制造噪音 —— 但也不能丢。
+    因此：**语义明确的进业务列，其余原样进 ext_info**，一个字段不落。
+
+    ⚠️ 判定「已消费」必须用 `landed_*_sources`（要求目标表真有那一列）。
+    只按映射表声明判定的话，**映射到不存在列的字段会两头落空** —— 既没进业务列，
+    又被当成"已消费"排除在 ext_info 之外，凭空丢失。
+
+    只在目标表确实有 `ext_info` 列时才写（erp_sale_order / erp_sale_outbound /
+    erp_purchase_order / erp_purchase_inbound / erp_receipt / erp_payment /
+    erp_stock_transfer 都有；erp_purchase_return 没有，跳过即可）。
+    """
+    from adapters.mapping.ql361_mapping import (
+        BILL_TYPE_SOURCE_LABEL,
+        landed_detail_sources,
+        landed_header_sources,
+        unmapped_fields,
+    )
+
+    if "ext_info" not in main_cols:
+        return
+
+    leftover = unmapped_fields(record, landed_header_sources(bill_type, set(main_cols)))
+    leftover["_source"] = {
+        "system": source_name,
+        "billType": bill_type,
+        "label": BILL_TYPE_SOURCE_LABEL.get(bill_type, bill_type),
+    }
+
+    if detail_rows and detail_cols:
+        mapped_src = landed_detail_sources(set(detail_cols))
+        rows_ext: List[Dict[str, Any]] = []
+        for idx, raw in enumerate(detail_rows, start=1):
+            rem = unmapped_fields(raw, mapped_src)
+            if rem:
+                rows_ext.append({"line": idx, **rem})
+        if rows_ext:
+            leftover["_detail"] = rows_ext
+
+    try:
+        data["ext_info"] = json.dumps(leftover, ensure_ascii=False, default=str)
+    except Exception as e:  # noqa: BLE001 - 兜底失败不该阻断主表写入
+        logger.warning("ext_info 序列化失败 [{}]: {}", bill_type, _brief_error(e))
+
+
+# 各业务表里存图片地址的列（不同表列名不同，统一处理）
+IMAGE_COLUMNS: Tuple[str, ...] = ("image", "image_url", "product_image", "photo")
+
+# 金额对账容差：小于 1 分钱视为一致（两侧各自四舍五入会差 1 分）
+AMOUNT_TOLERANCE = 0.01
+
+
+def _num(value: Any) -> float:
+    try:
+        return float(str(value).replace(",", ""))
+    except (TypeError, ValueError):
+        return 0.0
+
+
+def _reconcile_amounts(
+    source_record: Dict[str, Any],
+    detail_rows: List[Dict[str, Any]],
+) -> Optional[str]:
+    """
+    金额对账：单据头金额 vs 明细行金额合计。
+
+    ★ 口径原则（**迁移场景**）：金额一律**以源系统为准同步，绝不用自算值覆盖**。
+      理由是源系统的金额是"已发生的账" —— 凭证、对账、税务都基于它；
+      自算依赖"明细行完整"这个前提，而明细未必完整（头级的整单优惠、抹零、运费、
+      服务行都可能不在商品明细里），何况各家的折扣分摊规则并不相同，复刻必有误差。
+      迁移的目标是**搬账**，不是重算账。
+
+    ★ 那为什么还要算？因为差异是**发现同步缺陷最灵敏的信号**：
+      明细没拉全、分页丢行、字段映射错位，都会让"行合计"突然对不上"头金额"。
+      所以本函数只**报告**，绝不回写 —— 差异会被记进同步历史的 error_detail，
+      全量跑完就能一眼看出有多少单需要人工核。
+
+    Returns:
+        None 表示一致；否则返回一行差异描述。
+    """
+    if not detail_rows:
+        return None
+
+    head = _num(source_record.get("totalmoney"))
+    item_sum = sum(_num(r.get("totalmoney")) for r in detail_rows)
+    diff = head - item_sum
+    if abs(diff) < AMOUNT_TOLERANCE:
+        return None
+
+    return (f"单据头 {head:.2f} ≠ 明细合计 {item_sum:.2f}"
+            f"（差 {diff:+.2f}，{len(detail_rows)} 行）")
+
+
+async def _localize_image_columns(
+    session: AsyncSession,
+    data: Dict[str, Any],
+    localizer: Any,
+    tenant_id: int,
+    synced_product_images: Optional[set] = None,
+) -> None:
+    """
+    把明细行/主表里的**外链**图片就地换成系统内部地址，并让商品主档也指向本地图。
+
+    幂等：只有值以 http(s) 开头时才处理，本地地址（/api/…）原样保留。
+    商品主档的回写带 `image_url LIKE 'http%'` 条件 —— 用户自己换过的图不会被同步覆盖。
+    """
+    if localizer is None:
+        return
+
+    from core.image_localizer import is_external_url
+
+    for col in IMAGE_COLUMNS:
+        val = data.get(col)
+        if not is_external_url(val):
+            continue
+
+        internal = await localizer.localize(val, data.get("product_id"))
+        if not internal:
+            continue  # 下载失败：保留原外链，后续重跑会再试
+        data[col] = internal
+
+        pid = data.get("product_id")
+        if not pid or synced_product_images is None or pid in synced_product_images:
+            continue
+        synced_product_images.add(pid)
+        try:
+            await session.execute(
+                text(
+                    "UPDATE erp_product SET image_url = :u, update_time = NOW() "
+                    "WHERE id = :pid AND tenant_id = :tid "
+                    "AND (image_url IS NULL OR image_url LIKE 'http%')"
+                ),
+                {"u": internal, "pid": pid, "tid": tenant_id},
+            )
+        except Exception as e:  # noqa: BLE001 - 主档回写失败不该影响明细落库
+            logger.warning("回写商品图片地址失败 [{}]: {}", pid, _brief_error(e))
+
+
+async def _load_columns(session: AsyncSession, table: str) -> Dict[str, str]:
+    """读取目标表列名 → 数据类型"""
+    rows = await session.execute(
+        text(
+            "SELECT column_name, data_type FROM information_schema.columns "
+            "WHERE table_schema='public' AND table_name=:t"
+        ),
+        {"t": table},
+    )
+    return {r[0]: r[1] for r in rows.fetchall()}
+
+
+def _filter_by_columns(data: Dict[str, Any], cols: Dict[str, str], *, tenant_id: int) -> Dict[str, Any]:
+    """只保留目标表存在的列，去掉系统维护列，并**强制**盖上目标租户"""
+    out: Dict[str, Any] = {}
+    for col, val in data.items():
+        if col not in cols or col in SYSTEM_COLS:
+            continue
+        db_type = cols[col]
+        if db_type.startswith("timestamp") or db_type == "date":
+            out[col] = _parse_timestamp(val)
+        elif db_type in ("numeric", "real", "double precision", "money"):
+            out[col] = _parse_numeric(val)
+        elif db_type in ("integer", "bigint", "smallint"):
+            out[col] = _parse_int(val)
+        elif db_type == "boolean":
+            out[col] = bool(val) if val is not None else None
+        else:
+            out[col] = _to_text(val)
+
+    # 租户隔离：无论源数据里有什么，一律盖成配置所属租户
+    if "tenant_id" in cols:
+        out["tenant_id"] = tenant_id
+    return out
+
+
+def _fill_defaults(data: Dict[str, Any], cols: Dict[str, str], *, tenant_id: int) -> Dict[str, Any]:
+    """补齐目标表的 NOT NULL 缺省列"""
+    if "tenant_id" in cols:
+        data["tenant_id"] = tenant_id
+    if "deleted" in cols:
+        data["deleted"] = 0
+    for col_name, default_val in FK_DEFAULTS.items():
+        if col_name in cols and col_name not in data:
+            data[col_name] = default_val
+    return data
+
+
+def _fill_primary_key(data: Dict[str, Any], cols: Dict[str, str]) -> Dict[str, Any]:
+    """
+    给插入行补主键。
+
+    本系统的主键由应用层生成（MyBatis-Plus `IdType.ASSIGN_ID` 雪花），
+    多数表的 id 列**没有 nextval 默认值**（实测 erp_sale_order / erp_purchase_order /
+    erp_supplier 的 column_default 为 null）⇒ 不给 id 就 NOT NULL 违约。
+    """
+    if "id" in cols and not data.get("id"):
+        data["id"] = next_id()
+    return data
+
+
+def _brief_error(e: Exception, limit: int = 200) -> str:
+    """把 SQLAlchemy 的超长报错压成一行（含 SQL 与参数的长文对排障无用）"""
+    text_ = str(e).strip().splitlines()
+    head = " ".join(line.strip() for line in text_[:2] if line.strip())
+    return head[:limit]
+
+
+def _pick_bill_no_col(detail_cols: Dict[str, str], main_table: str) -> Optional[str]:
+    """在明细表里挑一个存「单据号」的列（用于先删后插的定位）"""
+    for candidate in ("source_bill_no", "bill_no", "outbound_no", "order_no",
+                      "inbound_no", "return_no", "receipt_no", "payment_no",
+                      "transfer_no", "doc_no"):
+        if candidate in detail_cols:
+            return candidate
+    return None
+
+
+def _pick_main_fk_col(detail_cols: Dict[str, str], main_table: str) -> Optional[str]:
+    """在明细表里挑指向主表主键的外键列"""
+    base = main_table.replace("erp_", "")
+    for candidate in (f"{base}_id", f"{base.replace('_order', '')}_id", "bill_id",
+                      "main_id", "doc_id", "order_id", "outbound_id"):
+        if candidate in detail_cols:
+            return candidate
+    # 兜底：形如 xxx_id 且不是常见业务外键的第一个
+    for col in detail_cols:
+        if col.endswith("_id") and col not in (
+            "tenant_id", "product_id", "customer_id", "supplier_id",
+            "warehouse_id", "create_by", "update_by", "unit_id",
+        ):
+            return col
+    return None
+
+
+def _short(record: Dict[str, Any], limit: int = 120) -> str:
+    s = json.dumps(record, ensure_ascii=False, default=str)
+    return s[:limit]
+
+
 def _serialize_value(value: Any) -> Any:
     """将 Python 对象转为 JSON 可序列化格式"""
     if isinstance(value, datetime):
@@ -442,7 +947,6 @@ def _parse_timestamp(value: Any) -> Optional[datetime]:
     s = str(value).strip()
     if not s:
         return None
-    # 尝试常见格式
     for fmt in ("%Y-%m-%d %H:%M:%S", "%Y-%m-%dT%H:%M:%S", "%Y-%m-%d", "%Y/%m/%d"):
         try:
             return datetime.strptime(s[:19], fmt)
@@ -461,11 +965,43 @@ def _parse_numeric(value: Any) -> Optional[float]:
         return None
 
 
-def _parse_int(value: Any) -> Optional[int]:
-    """将值解析为整数"""
+def _to_text(value: Any) -> Optional[str]:
+    """
+    字符列统一转字符串。
+
+    ⚠️ 不能直接把源值原样交给 asyncpg：**同一个源字段在不同单据类型里类型不同** ——
+    ql361 的 `paytype` 在销售单里是名称（'其他'），在收款单里是编码（0）。
+    写到 varchar 列时，asyncpg 会直接拒：
+    `invalid input for query argument $8: 0 (expected str, got int)`
+    —— 后果是该单据类型**整批写入失败**（2026-08-28 实测：801 收款单 3 条全失败）。
+    """
     if value is None:
         return None
+    if isinstance(value, str):
+        return value
+    if isinstance(value, bool):
+        return "1" if value else "0"
+    if isinstance(value, (dict, list)):
+        return json.dumps(value, ensure_ascii=False, default=str)
+    return str(value)
+
+
+def _parse_int(value: Any) -> Optional[int]:
+    """
+    将值解析为整数。
+
+    ⚠️ 先走精确的 `int()`：本系统的 id / tenant_id 是 61 位雪花，而 float 只有 53 位尾数，
+    `int(float("2104228493089542145"))` 会变成 `...144`（差 1）。
+    只有形如 "3.0" / "3e2" 这种才需要退回 float 兜底。
+    """
+    if value is None:
+        return None
+    s = str(value).strip()
     try:
-        return int(float(str(value)))
+        return int(s)
+    except (ValueError, TypeError):
+        pass
+    try:
+        return int(float(s))
     except (ValueError, TypeError):
         return None

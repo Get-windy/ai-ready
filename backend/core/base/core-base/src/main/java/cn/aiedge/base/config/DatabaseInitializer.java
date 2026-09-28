@@ -809,33 +809,9 @@ public class DatabaseInitializer implements CommandLineRunner {
             "create_by BIGINT, create_time TIMESTAMP, " +
             "update_by BIGINT, update_time TIMESTAMP");
 
-        // erp_partner (complete)
-        safeCreateTable("erp_partner", "id BIGINT PRIMARY KEY, tenant_id BIGINT, " +
-            "partner_code VARCHAR(255), partner_name VARCHAR(255), partner_short_name VARCHAR(255), " +
-            "partner_type VARCHAR(255), partner_category_id BIGINT, partner_grade_id BIGINT, " +
-            "unified_social_code VARCHAR(255), tax_id VARCHAR(255), legal_person VARCHAR(255), " +
-            "registered_capital DECIMAL(18,2), company_phone VARCHAR(255), " +
-            "company_email VARCHAR(255), company_website VARCHAR(255), industry VARCHAR(255), " +
-            "country VARCHAR(255), province VARCHAR(255), city VARCHAR(255), district VARCHAR(255), " +
-            "detail_address VARCHAR(255), contact_person VARCHAR(255), contact_phone VARCHAR(255), " +
-            "contact_email VARCHAR(255), payment_terms VARCHAR(255), credit_limit DECIMAL(18,2), " +
-            "credit_days INTEGER, tax_rate DECIMAL(18,2), settle_type VARCHAR(255), " +
-            "opening_balance DECIMAL(18,2), current_balance DECIMAL(18,2), " +
-            "default_warehouse_id BIGINT, default_delivery_addr_id BIGINT, " +
-            "source_channel VARCHAR(255), source_partner_id BIGINT, " +
-            "first_order_time TIMESTAMP, last_order_time TIMESTAMP, " +
-            "total_order_count INTEGER, total_order_amount DECIMAL(18,2), " +
-            "remark VARCHAR(255), status VARCHAR(255), deleted INTEGER DEFAULT 0, " +
-            "create_by BIGINT, create_time TIMESTAMP, " +
-            "update_by BIGINT, update_time TIMESTAMP");
-
-        // erp_partner_category (complete)
-        safeCreateTable("erp_partner_category", "id BIGINT PRIMARY KEY, tenant_id BIGINT DEFAULT 1, " +
-            "category_code VARCHAR(255), category_name VARCHAR(255), category_type VARCHAR(255), " +
-            "parent_id BIGINT, category_level INTEGER, sort_order INTEGER, " +
-            "status INTEGER DEFAULT 1, description VARCHAR(255), remark VARCHAR(500), " +
-            "deleted INTEGER DEFAULT 0, create_by BIGINT, create_time TIMESTAMP, " +
-            "update_by BIGINT, update_time TIMESTAMP");
+        // erp_partner / erp_partner_category 已下线（2026-09-28 往来单位统一到 biz_party）；
+        // 这两段 safeCreateTable 会在每次启动时把 V9.13.2 已 DROP 的表重建出来，
+        // 导致 DROP 迁移永远白写，故整段移除（详见 docs/往来单位与配送模块合并方案-20260928.md §2）。
 
         // erp_partner_grade 已下线（2026-09-26 客户级别收敛到 biz_customer_grade）；
         // 此前的 safeCreateTable 会在每次启动时把 V9.13.2 已 DROP 的表重建出来，故整段移除。
@@ -949,24 +925,10 @@ public class DatabaseInitializer implements CommandLineRunner {
             "created_by VARCHAR(255), created_at TIMESTAMP, " +
             "updated_by VARCHAR(255), updated_at TIMESTAMP");
 
-        // erp_supplier
-        safeCreateTable("erp_supplier", "id BIGINT PRIMARY KEY, tenant_id VARCHAR(50), " +
-            "supplier_code VARCHAR(100), supplier_name VARCHAR(200), short_name VARCHAR(100), " +
-            "supplier_type INTEGER DEFAULT 0, enterprise_nature INTEGER DEFAULT 0, " +
-            "credit_code VARCHAR(100), business_license VARCHAR(200), legal_person VARCHAR(100), " +
-            "registered_capital DOUBLE PRECISION DEFAULT 0, establishment_date TIMESTAMP, " +
-            "business_scope TEXT, contact_person VARCHAR(100), contact_phone VARCHAR(50), " +
-            "contact_email VARCHAR(100), company_address VARCHAR(500), postal_code VARCHAR(20), " +
-            "website VARCHAR(200), bank_name VARCHAR(200), bank_account VARCHAR(100), " +
-            "tax_number VARCHAR(50), invoice_type INTEGER DEFAULT 0, payment_method INTEGER DEFAULT 0, " +
-            "payment_period INTEGER DEFAULT 0, transport_method INTEGER DEFAULT 0, " +
-            "cooperation_status INTEGER DEFAULT 1, supplier_level VARCHAR(50), " +
-            "comprehensive_score DOUBLE PRECISION DEFAULT 0, certification_status INTEGER DEFAULT 0, " +
-            "portal_status INTEGER DEFAULT 0, portal_account_id VARCHAR(100), remark VARCHAR(500), " +
-            "status INTEGER DEFAULT 1, create_time TIMESTAMP DEFAULT CURRENT_TIMESTAMP, " +
-            "create_by VARCHAR(64), update_time TIMESTAMP DEFAULT CURRENT_TIMESTAMP, " +
-            "update_by VARCHAR(64), version INTEGER DEFAULT 0, deleted INTEGER DEFAULT 0, " +
-            "category_tags TEXT, location_info TEXT, attachment_info TEXT, extend_info TEXT");
+        // erp_supplier 已下线（2026-09-28 供应商主数据统一到 biz_party，见方案 §3）。
+        // ⚠️ 与 erp_partner 同型的坑：这段 safeCreateTable 会在每次启动把 V11.544.0 已 DROP
+        //    的表**重新建出来**，让 DROP 迁移永远白写；故整段移除（下方 supplierColumns 段一并移除）。
+        //    供应商专有字段改落 biz_party_supplier_ext（1:1 子表），主数据落 biz_party。
 
         // crm_customer
         safeCreateTable("crm_customer", "id BIGINT PRIMARY KEY, tenant_id BIGINT DEFAULT 1, customer_code VARCHAR(50), " +
@@ -1285,41 +1247,7 @@ public class DatabaseInitializer implements CommandLineRunner {
             safeAddColumn("erp_sale_order", colName, colDef.substring(colName.length()).trim());
         }
 
-        // === erp_supplier 字段 ===
-        String[] supplierColumns = {
-            "supplier_type        INTEGER",
-            "enterprise_nature     INTEGER",
-            "credit_code           VARCHAR(500)",
-            "business_license      VARCHAR(500)",
-            "legal_person          VARCHAR(500)",
-            "registered_capital    DOUBLE PRECISION",
-            "establishment_date    TIMESTAMP",
-            "business_scope        TEXT",
-            "company_address       VARCHAR(500)",
-            "postal_code           VARCHAR(50)",
-            "website               VARCHAR(500)",
-            "invoice_type          INTEGER",
-            "payment_method        INTEGER",
-            "payment_period        INTEGER",
-            "transport_method      INTEGER",
-            "cooperation_status    INTEGER DEFAULT 1",
-            "supplier_level        VARCHAR(50)",
-            "comprehensive_score   DOUBLE PRECISION DEFAULT 0",
-            "certification_status  INTEGER DEFAULT 0",
-            "portal_status         INTEGER DEFAULT 0",
-            "portal_account_id     VARCHAR(200)",
-            "version               INTEGER DEFAULT 0",
-            "category_tags         TEXT",
-            "location_info         TEXT",
-            "attachment_info       TEXT",
-            "extend_info           TEXT"
-        };
-        for (String colDef : supplierColumns) {
-            String colName = colDef.split("\\s+")[0];
-            if (tableExists("erp_supplier")) {
-                safeAddColumn("erp_supplier", colName, colDef.substring(colName.length()).trim());
-            }
-        }
+        // === erp_supplier 字段段已移除（表已在 V11.544.0 下线并并入 biz_party，2026-09-28）===
     }
 
     /**

@@ -8,22 +8,33 @@ import lombok.experimental.Accessors;
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
 
+/**
+ * 往来单位积分流水（落点：{@code biz_party_points_record}）。
+ *
+ * <p>2026-09-28 供应商主数据并入 {@code biz_party}（方案 §3）后，本表由
+ * {@code erp_supplier_points_record} 改名而来，语义列 {@code supplier_id}/{@code supplier_code}
+ * 改为 {@code party_id}/{@code party_code}（指向 {@code biz_party.id}）。
+ * Java 字段名保持不变以维持对外契约。
+ */
 @Data
 @EqualsAndHashCode(callSuper = false)
 @Accessors(chain = true)
-@TableName("erp_supplier_points_record")
+@TableName("biz_party_points_record")
 public class SupplierPointsRecordEntity {
-    
+
     @TableId(value = "id", type = IdType.AUTO)
     private Long id;
 
+    /** 租户（本表原为 varchar，V11.543.0 已改 BIGINT 以匹配租户拦截器注入的 Long） */
     @TableField("tenant_id")
-    private String tenantId;
+    private Long tenantId;
 
-    @TableField("supplier_id")
+    /** 往来单位ID（biz_party.id；对应库列 party_id） */
+    @TableField("party_id")
     private Long supplierId;
 
-    @TableField("supplier_code")
+    /** 往来单位编码（对应库列 party_code） */
+    @TableField("party_code")
     private String supplierCode;
 
     @TableField("rule_code")

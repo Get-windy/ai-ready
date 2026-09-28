@@ -1,5 +1,6 @@
 package cn.aiedge.base.service;
 
+import cn.aiedge.base.dto.RoleUserVO;
 import cn.aiedge.base.entity.SysRole;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.baomidou.mybatisplus.extension.service.IService;
@@ -58,6 +59,17 @@ public interface SysRoleService extends IService<SysRole> {
      * 获取用户角色列表
      */
     List<SysRole> getUserRoles(Long userId);
+
+    /**
+     * 获取角色下的用户成员列表（「谁有这角色」）。
+     *
+     * <p>只读；租户隔离由 MyBatis-Plus 租户拦截器自动注入，详见
+     * {@code SysRoleMapper#selectUsersByRoleId} 的注释。</p>
+     *
+     * @param roleId 角色ID
+     * @return 该角色下的用户精简信息，按用户ID升序；角色不存在或无成员时返回空列表
+     */
+    List<RoleUserVO> getRoleUsers(Long roleId);
 
     /**
      * 启用/禁用角色

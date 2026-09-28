@@ -1,10 +1,11 @@
 """
 多租户同步编排器
 
-从数据库读取所有启用的租户同步配置，为每个租户创建
-SourceAdapter + TargetAdapter，逐租户执行同步。
+从数据库读取租户的同步配置（`sync_data_source`），为每条配置创建
+SourceAdapter + TargetAdapter，执行同步。
 
-数据隔离策略：每条同步记录关联 tenant_id。
+**数据隔离策略**：每条同步记录、每一行业务数据都关联配置所属的 tenant_id。
+同步只做入站（外部平台 → 本系统），绝不回写外部平台。
 """
 from __future__ import annotations
 
@@ -13,15 +14,17 @@ from typing import Any, Dict, List, Optional
 
 from loguru import logger
 
-from core.db import get_tenant_configs
+from core.db import get_config_by_id, get_tenant_configs, touch_last_sync_time
 from core.pipeline import SyncPipeline, SyncResult
+
+# 每条配置一把锁：手动触发与定时任务可能同时打到同一配置上，
+# 没有它会出现两条流水同时写同一租户的同一批单据（重复明细、进度互相覆盖）。
+_config_locks: Dict[int, asyncio.Lock] = {}
 
 
 class TenantSyncOrchestrator:
     """
     多租户同步编排器
-
-    从数据库读取所有启用的租户同步配置，为每个配置创建适配器并执行同步。
 
     Args:
         page_size: 每页记录数
@@ -32,6 +35,7 @@ class TenantSyncOrchestrator:
     Examples:
         >>> orchestrator = TenantSyncOrchestrator()
         >>> results = await orchestrator.run_incremental_sync()
+        >>> await orchestrator.sync_config(config_id=7, sync_type="incremental", trigger_type="manual")
     """
 
     def __init__(
@@ -46,54 +50,157 @@ class TenantSyncOrchestrator:
         self.max_retries = max_retries
         self.retry_delay = retry_delay
 
+    # ==================== 对外入口 ====================
+
     async def run_incremental_sync(
         self,
         tenant_ids: Optional[List[int]] = None,
     ) -> Dict[str, Any]:
-        """
-        对所有（或指定）租户执行增量同步
-
-        Args:
-            tenant_ids: 租户ID列表，None表示所有
-
-        Returns:
-            {source_type: {bill_type: SyncResult}}
-        """
-        return await self._run_sync(incremental=True, tenant_ids=tenant_ids)
+        """对所有（或指定）租户执行增量同步"""
+        return await self._run_sync(incremental=True, tenant_ids=tenant_ids, trigger_type="cron")
 
     async def run_full_sync(
         self,
         tenant_ids: Optional[List[int]] = None,
     ) -> Dict[str, Any]:
-        """
-        对所有（或指定）租户执行全量同步
+        """对所有（或指定）租户执行全量同步"""
+        return await self._run_sync(incremental=False, tenant_ids=tenant_ids, trigger_type="cron")
 
-        Args:
-            tenant_ids: 租户ID列表，None表示所有
+    async def sync_config(
+        self,
+        config_id: int,
+        sync_type: str = "incremental",
+        trigger_type: str = "manual",
+    ) -> Dict[str, Any]:
+        """
+        执行**单条配置**的同步（手动触发走这里）
+
+        与定时任务的差别只在 trigger_type 与是否被调度器并发门控。
 
         Returns:
-            {source_type: {bill_type: SyncResult}}
+            {
+                "configId": ...,
+                "tenantId": ...,
+                "sourceType": ...,
+                "syncType": ...,
+                "results": {bill_type: SyncResult.to_dict()},
+                "success": bool,
+            }
         """
-        return await self._run_sync(incremental=False, tenant_ids=tenant_ids)
+        config = await get_config_by_id(config_id)
+        if config is None:
+            return {
+                "configId": config_id,
+                "success": False,
+                "message": "同步配置不存在",
+                "results": {},
+            }
+
+        # 迁移完成后租户可停用同步（status=0）：停用即不再手动/定时同步
+        if int(config.get("status") or 0) != 1:
+            return {
+                "configId": config_id,
+                "success": False,
+                "message": "该同步已停用，如需继续同步请先在「外链同步」中启用",
+                "results": {},
+            }
+
+        lock = _config_locks.setdefault(config_id, asyncio.Lock())
+        if lock.locked():
+            return {
+                "configId": config_id,
+                "success": False,
+                "message": "该配置的同步正在进行中，请稍后再试",
+                "results": {},
+            }
+
+        async with lock:
+            logger.info(
+                "触发同步: configId={}, tenantId={}, source={}, type={}, trigger={}",
+                config_id, config["tenant_id"], config["source_type"], sync_type, trigger_type,
+            )
+            results = await self._sync_tenant(config, incremental=(sync_type != "full"),
+                                              trigger_type=trigger_type)
+        return {
+            "configId": config_id,
+            "tenantId": config["tenant_id"],
+            "sourceType": config["source_type"],
+            "syncType": sync_type,
+            "success": all(r.status != "failed" for r in results.values()) if results else False,
+            "results": {bt: r.to_dict() for bt, r in results.items()},
+        }
+
+    async def sync_master(
+        self,
+        config_id: int,
+        kinds: Optional[List[str]] = None,
+    ) -> Dict[str, Any]:
+        """
+        执行**基础资料**同步（商品/客户/供应商/仓库/银行账户/分类/标签/等级/价格关联）
+
+        与单据同步分开的原因：单据同步只能顺带建出被单据用到的资料（实测商品 28、
+        客户 15），而真实档案是商品 3283 / 客户 3357 —— 没被单据用到的资料一条也进不来。
+        用户要的「配好账号密码就能完整同步」必须单独跑这一步。
+
+        Returns:
+            {"configId":..., "tenantId":..., "success":bool, "results": {kind: 描述}}
+        """
+        config = await get_config_by_id(config_id)
+        if config is None:
+            return {"configId": config_id, "success": False, "message": "同步配置不存在", "results": {}}
+        if int(config.get("status") or 0) != 1:
+            return {"configId": config_id, "success": False,
+                    "message": "该同步已停用", "results": {}}
+
+        from adapters.sources import create_source
+        from config import settings
+        from core.master_sync import run_master_sync
+
+        tenant_id = int(config["tenant_id"])
+        source = create_source(
+            config["source_type"],
+            username=config["source_username"] or "",
+            password=config["source_password"] or "",
+            base_url=config["base_url"] or None,
+            bill_types=None,
+        )
+        try:
+            await source.authenticate()
+            client = getattr(source, "_api_client", None)
+            if client is None:
+                return {"configId": config_id, "success": False,
+                        "message": "该数据源未实现基础资料同步", "results": {}}
+            results = await run_master_sync(client, settings.db_url_sync, tenant_id, kinds)
+            failed = [k for k, v in results.items() if str(v).startswith("失败")]
+            logger.info("基础资料同步完成: {} 项，失败 {}", len(results), len(failed))
+            return {
+                "configId": config_id, "tenantId": tenant_id,
+                "success": not failed, "results": results,
+                "failed": failed,
+            }
+        finally:
+            await source.close()
+
+    # ==================== 内部实现 ====================
 
     async def _run_sync(
         self,
         incremental: bool,
         tenant_ids: Optional[List[int]],
+        trigger_type: str = "cron",
     ) -> Dict[str, Any]:
         """通用同步逻辑"""
         sync_type = "incremental" if incremental else "full"
         logger.info("多租户{}同步开始", sync_type)
 
         configs = await get_tenant_configs()
-
         if not configs:
             logger.warning("没有启用的租户同步配置")
             return {}
 
-        # 过滤指定租户
         if tenant_ids:
-            configs = [c for c in configs if c["tenant_id"] in tenant_ids]
+            wanted = {int(t) for t in tenant_ids}
+            configs = [c for c in configs if int(c["tenant_id"]) in wanted]
 
         if not configs:
             logger.warning("没有匹配的租户配置")
@@ -110,12 +217,13 @@ class TenantSyncOrchestrator:
             )
 
             try:
-                results = await self._sync_tenant(config, incremental)
-                all_results[f"tenant_{tenant_id}_{source_type}"] = results
+                results = await self._sync_tenant(config, incremental, trigger_type)
+                all_results[f"tenant_{tenant_id}_{source_type}"] = {
+                    bt: r.to_dict() for bt, r in results.items()
+                }
             except Exception as e:
-                logger.error(
-                    "租户 {} 同步失败: {}", tenant_id, e
-                )
+                logger.error("租户 {} 同步失败: {}", tenant_id, e)
+                all_results[f"tenant_{tenant_id}_{source_type}"] = {"error": str(e)}
 
         logger.info("多租户{}同步完成: {} 个配置", sync_type, len(configs))
         return all_results
@@ -124,41 +232,38 @@ class TenantSyncOrchestrator:
         self,
         config: dict,
         incremental: bool,
+        trigger_type: str = "cron",
     ) -> Dict[str, SyncResult]:
-        """执行单个租户的同步"""
-        source_type = config["source_type"]
-
-        if source_type == "ql361":
-            return await self._sync_ql361(config, incremental)
-        else:
-            logger.warning("不支持的来源类型: {}", source_type)
-            return {}
-
-    async def _sync_ql361(
-        self,
-        config: dict,
-        incremental: bool,
-    ) -> Dict[str, SyncResult]:
-        """执行 QL361 同步"""
-        from adapters.sources.ql361 import QL361SourceAdapter
+        """执行单条配置的同步（数据源由注册表按 source_type 创建）"""
+        from adapters.sources import create_source
         from adapters.targets.ai_ready import AiReadyTargetAdapter
         from config import settings
 
-        tenant_id = config["tenant_id"]
+        source_type = config["source_type"]
+        tenant_id = int(config["tenant_id"])
+        config_id = int(config["id"])
 
-        source = QL361SourceAdapter(
-            username=config["source_username"],
-            password=config["source_password"],
-            base_url=config["base_url"],
+        if tenant_id <= 0:
+            logger.error("配置 {} 的 tenant_id 非法（{}），跳过同步", config_id, tenant_id)
+            return {}
+
+        source = create_source(
+            source_type,
+            username=config["source_username"] or "",
+            password=config["source_password"] or "",
+            base_url=config["base_url"] or None,
+            bill_types=config.get("bill_types") or None,
         )
 
-        target = AiReadyTargetAdapter(
-            db_url=settings.db_url,
-        )
+        target = AiReadyTargetAdapter(db_url=settings.db_url)
 
         pipeline = SyncPipeline(
             source=source,
             target=target,
+            tenant_id=tenant_id,
+            config_id=config_id,
+            config_name=config.get("display_name") or source_type,
+            trigger_type=trigger_type,
             page_size=self.page_size,
             page_delay=self.page_delay,
             max_retries=self.max_retries,
@@ -168,12 +273,13 @@ class TenantSyncOrchestrator:
         try:
             await source.authenticate()
 
-            bill_types = config.get("bill_types")
+            bill_types = config.get("bill_types") or None
             if incremental:
                 results = await pipeline.run_incremental_sync(bill_types)
             else:
                 results = await pipeline.run_full_sync(bill_types)
 
+            await touch_last_sync_time(config_id)
             return results
 
         finally:

@@ -2,9 +2,12 @@ package cn.aiedge.base.service.impl;
 
 import cn.aiedge.base.entity.RoleInheritance;
 import cn.aiedge.base.entity.SysRole;
+import cn.aiedge.base.entity.SysUser;
 import cn.aiedge.base.mapper.RoleInheritanceMapper;
 import cn.aiedge.base.mapper.SysRoleMapper;
 import cn.aiedge.base.mapper.SysRolePermissionMapper;
+import cn.aiedge.base.mapper.SysUserMapper;
+import cn.aiedge.base.security.UnifiedPermissionCacheService;
 import cn.aiedge.base.service.RoleInheritanceService;
 import cn.dev33.satoken.stp.StpUtil;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
@@ -50,6 +53,8 @@ public class RoleInheritanceServiceImpl extends ServiceImpl<RoleInheritanceMappe
 
     private final SysRoleMapper sysRoleMapper;
     private final SysRolePermissionMapper sysRolePermissionMapper;
+    private final SysUserMapper sysUserMapper;
+    private final UnifiedPermissionCacheService permissionCacheService;
 
     @Override
     @Transactional(rollbackFor = Exception.class)
@@ -101,6 +106,48 @@ public class RoleInheritanceServiceImpl extends ServiceImpl<RoleInheritanceMappe
 
         log.info("设置角色继承关系成功: parentRoleId={}, childRoleId={}, inheritanceType={}",
                  parentRoleId, childRoleId, inheritanceType);
+
+        // 继承关系变了，相关用户的有效权限随之变化 ⇒ 立即失效权限缓存
+        evictTenantUserPermissions(parentRoleId, childRoleId);
+    }
+
+    /**
+     * 继承关系变化后清掉受影响租户全部用户的权限缓存。
+     *
+     * <p>缓存是两级结构（Caffeine 30s + Redis 5min），不清的话表现为
+     * 「刚配好继承关系却看不到权限变化，过几分钟又自己好了」——这种"会自愈的 bug"
+     * 最难被当成 bug 报上来。</p>
+     *
+     * <p>粒度取**整个租户**：角色继承是低频管理动作，按角色反查持有者要额外索引，
+     * 为省几毫秒去精确匹配不值得 —— 正确性优先。</p>
+     */
+    private void evictTenantUserPermissions(Long... roleIds) {
+        try {
+            Set<Long> tenantIds = new HashSet<>();
+            for (Long roleId : roleIds) {
+                if (roleId == null) {
+                    continue;
+                }
+                SysRole role = sysRoleMapper.selectById(roleId);
+                if (role != null && role.getTenantId() != null) {
+                    tenantIds.add(role.getTenantId());
+                }
+            }
+            for (Long tenantId : tenantIds) {
+                List<SysUser> users = sysUserMapper.selectList(new LambdaQueryWrapper<SysUser>()
+                        .select(SysUser::getId)
+                        .eq(SysUser::getTenantId, tenantId));
+                for (SysUser u : users) {
+                    if (u.getId() != null) {
+                        permissionCacheService.invalidate(u.getId());
+                    }
+                }
+                log.info("角色继承变更后清理权限缓存: tenantId={}, 用户数={}", tenantId, users.size());
+            }
+        } catch (Exception e) {
+            // 清缓存失败不该让"配置继承关系"这件事失败 —— TTL 会兜底
+            log.warn("角色继承变更后清理权限缓存失败（由缓存 TTL 兜底）: roleIds={}", roleIds, e);
+        }
     }
 
     /**
@@ -154,6 +201,9 @@ public class RoleInheritanceServiceImpl extends ServiceImpl<RoleInheritanceMappe
 
         remove(wrapper);
         log.info("删除角色继承关系成功: parentRoleId={}, childRoleId={}", parentRoleId, childRoleId);
+
+        // 同 setRoleInheritance：删边同样改变有效权限
+        evictTenantUserPermissions(parentRoleId, childRoleId);
     }
 
     @Override

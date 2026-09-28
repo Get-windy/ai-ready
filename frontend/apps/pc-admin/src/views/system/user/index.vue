@@ -181,8 +181,9 @@
             </a-space>
           </template>
           <template #statusCell="{ record }">
-            <a-tag :color="record.status === 0 ? 'success' : 'warning'">
-              {{ record.status === 0 ? '正常' : '停用' }}
+            <!-- 状态口径见 AGENTS.md「状态字段规范」：sys_user.status 1=启用/正常、0=停用（与 sys_role 相反） -->
+            <a-tag :color="record.status === 1 ? 'success' : 'warning'">
+              {{ record.status === 1 ? '正常' : '停用' }}
             </a-tag>
           </template>
           <template #userTypeCell="{ record }">
@@ -250,7 +251,8 @@
                       v-permission="'tenant-admin:user:update-status'"
                       @click="handleToggleStatus(record)"
                     >
-                      <StopOutlined /> {{ record.status === 0 ? '停用' : '启用' }}
+                      <!-- 1=启用中 ⇒ 该按钮的动作是「停用」；0=已停用 ⇒ 动作是「启用」 -->
+                      <StopOutlined /> {{ record.status === 1 ? '停用' : '启用' }}
                     </a-menu-item>
                     <a-menu-divider />
                     <a-menu-item
@@ -370,11 +372,12 @@
               label="状态"
               name="status"
             >
+              <!-- 与列表/后端同口径：1=启用/正常、0=停用（AGENTS.md「状态字段规范」） -->
               <a-radio-group v-model:value="formState.status">
-                <a-radio :value="0">
+                <a-radio :value="1">
                   正常
                 </a-radio>
-                <a-radio :value="1">
+                <a-radio :value="0">
                   停用
                 </a-radio>
               </a-radio-group>
@@ -578,7 +581,7 @@
                   {{ getGenderName(detailData.gender) }}
                 </a-descriptions-item>
                 <a-descriptions-item label="状态">
-                  <a-tag :color="detailData.status === 0 ? 'success' : 'warning'">
+                  <a-tag :color="detailData.status === 1 ? 'success' : 'warning'">
                     {{ getStatusName(detailData.status) }}
                   </a-tag>
                 </a-descriptions-item>
@@ -735,8 +738,9 @@ const { executeOptimistic, isUndoing: isUndoInProgress } = useOptimisticUpdate<U
 const pagination = reactive({ current: 1, pageSize: 20, total: 0, showSizeChanger: true, showQuickJumper: true, showTotal: (total: number) => `共 ${total} 条` })
 
 // ── 统计数据 ────────────────────────────────────────────
-const activeCount = computed(() => tableData.value.filter(r => r.status === 0).length)
-const disabledCount = computed(() => tableData.value.filter(r => r.status === 1).length)
+// 口径见 AGENTS.md「状态字段规范」：sys_user.status 1=启用/正常、0=停用/禁用
+const activeCount = computed(() => tableData.value.filter(r => r.status === 1).length)
+const disabledCount = computed(() => tableData.value.filter(r => r.status === 0).length)
 
 // ── 数据源 ────────────────────────────────────────────
 const tableDataSource = tableData
@@ -776,7 +780,7 @@ const filterFields = computed<FilterField[]>(() => {
   const fields: FilterField[] = [
     { key: 'username', label: '用户名', type: 'input', placeholder: '请输入用户名' },
     { key: 'phone', label: '手机号', type: 'input', placeholder: '请输入手机号' },
-    { key: 'status', label: '状态', type: 'select', options: [{ label: '正常', value: 0 }, { label: '停用', value: 1 }] },
+    { key: 'status', label: '状态', type: 'select', options: [{ label: '正常', value: 1 }, { label: '停用', value: 0 }] },
   ]
   if (userStore.isSystemUser) {
     fields.push({ key: 'tenantId', label: '所属租户', type: 'select', options: tenantFilterOptions.value })
@@ -938,7 +942,8 @@ async function loadUserTypeOptions() {
   }
 }
 
-const formState = reactive({ id: 0, username: '', nickname: '', password: '', email: '', phone: '', gender: 0, userType: 2, tenantId: userStore.tenantId, status: 0 })
+// 新增用户默认 status=1（启用/正常，AGENTS.md「状态字段规范」）
+const formState = reactive({ id: 0, username: '', nickname: '', password: '', email: '', phone: '', gender: 0, userType: 2, tenantId: userStore.tenantId, status: 1 })
 const formRules: any = {
   username: { required: true, message: '请输入用户名', trigger: 'blur' },
   nickname: { required: true, message: '请输入昵称', trigger: 'blur' },
@@ -1034,7 +1039,8 @@ const handlePageChange = (page: number, pageSize: number) => {
 
 const handleAdd = () => {
   isEdit.value = false
-  Object.assign(formState, { id: 0, username: '', nickname: '', password: '', email: '', phone: '', gender: 0, userType: 2, tenantId: userStore.tenantId, status: 0 })
+  // 重置为新增态：status 默认 1（启用/正常），与 formState 初始值一致
+  Object.assign(formState, { id: 0, username: '', nickname: '', password: '', email: '', phone: '', gender: 0, userType: 2, tenantId: userStore.tenantId, status: 1 })
   modalVisible.value = true
   nextTick(() => { saveFormSnapshot(); watchReady.value = true })
 }
@@ -1169,7 +1175,8 @@ const handleResetPassword = (record: UserInfo) => {
 }
 
 const handleToggleStatus = async (record: UserInfo) => {
-  const newStatus = record.status === 0 ? 1 : 0
+  // 当前 1（启用中）⇒ 切为 0（停用）；当前 0（已停用）⇒ 切回 1（启用）
+  const newStatus = record.status === 1 ? 0 : 1
   await executeOptimistic(
     (list) => list.map((item) => item.id === record.id ? { ...item, status: newStatus } : item),
     (originalList) => { tableData.value = originalList },
@@ -1275,10 +1282,18 @@ function getGenderName(gender?: number) {
   return GENDER_NAMES[gender] || '未知'
 }
 
-/** 状态口径：0-正常 1-停用 2-锁定（见后端 SysUser.status 注释；列表页只出现 0/1） */
+/**
+ * 状态口径：**1=启用/正常、0=停用/禁用、2=锁定**（`sys_user.status`，列表页只出现 0/1）。
+ *
+ * 依据 `AGENTS.md` 的「状态字段规范（遵循国内ERP惯例）」：status 0=停用/禁用、1=启用/正常；
+ * 后端登录门 `SysUserServiceImpl#verifyCredentials` 亦为 `getStatus() != 1` 即拒绝登录。
+ *
+ * ⚠️ 注意与 `sys_role.status` **相反**（角色是 0=启用 / 1=停用，见本文件 `RoleMapper.selectByUserId`
+ * 那段注释）。旧版本此处按 0=正常 写，并把后端 `SysUser.status` 的错误注释当作依据，已纠正。
+ */
 function getStatusName(status?: number) {
-  if (status === 0) return '正常'
-  if (status === 1) return '停用'
+  if (status === 1) return '正常'
+  if (status === 0) return '停用'
   if (status === 2) return '锁定'
   return '-'
 }

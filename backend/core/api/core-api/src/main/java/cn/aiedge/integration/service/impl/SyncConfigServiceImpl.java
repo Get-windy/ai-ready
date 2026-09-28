@@ -40,10 +40,66 @@ public class SyncConfigServiceImpl implements SyncConfigService {
 
     // ==================== 支持的导入系统列表 ====================
 
-    private static final List<Map<String, String>> SUPPORTED_SOURCES = List.of(
-            Map.of("systemCode", "ql361", "systemName", "来肯云商", "description", "来肯企汇 ERP 系统"),
-            Map.of("systemCode", "yonyou", "systemName", "用友 U8+", "description", "用友 U8+ ERP 系统"),
-            Map.of("systemCode", "kingdee", "systemName", "金蝶 K/3", "description", "金蝶 K/3 WISE ERP 系统")
+    /**
+     * 降级清单：仅在同步引擎不可达时使用。
+     *
+     * <p>⚠️ 这里的 bill_type 编码语义必须与同步引擎的
+     * {@code adapters/sources/__init__.py} 注册表**逐字一致**；
+     * 真源在引擎那边，本清单只是引擎掉线时的只读兜底。</p>
+     */
+    private static final List<Map<String, Object>> FALLBACK_SOURCES = List.of(
+            Map.ofEntries(
+                    Map.entry("systemCode", "ql361"),
+                    Map.entry("systemName", "来肯云商"),
+                    Map.entry("description", "来肯企汇 ERP（ql361.com）"),
+                    Map.entry("defaultBaseUrl", "https://www.ql361.com"),
+                    // 与同步引擎的 SOURCE_REGISTRY 逐字一致。清单与名称来自**实际拉数据核对**
+                    // （tools/ql361-billtype-scan.py + ql361-billtype-identify.py），
+                    // 不是靠猜：2026-09-28 扫描发现原先这 19 种里 8 种名称是错的
+                    // （901 实为「提现存现转款单」、903 实为「费用单」、904 实为「其他收入单」…），
+                    // 且漏了 10 种有数据的类型。
+                    Map.entry("billTypes", List.of(
+                            // 销售
+                            Map.of("code", "601", "name", "销售出库单"),
+                            Map.of("code", "602", "name", "销售退货单"),
+                            Map.of("code", "603", "name", "销售换货单"),
+                            Map.of("code", "604", "name", "销售订单"),
+                            Map.of("code", "605", "name", "销售退货申请单"),
+                            Map.of("code", "607", "name", "零售单"),
+                            Map.of("code", "612", "name", "预订货单"),
+                            // 采购
+                            Map.of("code", "501", "name", "采购入库单"),
+                            Map.of("code", "502", "name", "采购退货单"),
+                            Map.of("code", "504", "name", "采购订单"),
+                            // 库存
+                            Map.of("code", "702", "name", "调拨单"),
+                            Map.of("code", "705", "name", "报损单"),
+                            Map.of("code", "706", "name", "报溢单"),
+                            Map.of("code", "707", "name", "成本调价单"),
+                            Map.of("code", "709", "name", "抽盘"),
+                            Map.of("code", "711", "name", "其他出库单"),
+                            // 资金 / 往来
+                            Map.of("code", "801", "name", "收款单"),
+                            Map.of("code", "802", "name", "付款单"),
+                            Map.of("code", "803", "name", "应收增加单"),
+                            Map.of("code", "804", "name", "应收减少单"),
+                            Map.of("code", "805", "name", "应付增加单"),
+                            Map.of("code", "806", "name", "应付减少单"),
+                            Map.of("code", "807", "name", "预收款单"),
+                            Map.of("code", "808", "name", "预付款单"),
+                            Map.of("code", "809", "name", "预订货收款单"),
+                            // 财务
+                            Map.of("code", "901", "name", "提现存现转款单"),
+                            Map.of("code", "903", "name", "费用单"),
+                            Map.of("code", "904", "name", "其他收入单"),
+                            Map.of("code", "905", "name", "会计凭证"))),
+                    Map.entry("billGroups", List.of(
+                            Map.of("key", "销售数据", "label", "销售数据", "billTypes", List.of("601", "602", "603", "604", "605", "607", "612")),
+                            Map.of("key", "采购数据", "label", "采购数据", "billTypes", List.of("501", "502", "504")),
+                            Map.of("key", "库存数据", "label", "库存数据", "billTypes", List.of("702", "705", "706", "707", "709", "711")),
+                            Map.of("key", "资金往来", "label", "资金往来", "billTypes", List.of("801", "802", "803", "804", "805", "806", "807", "808", "809")),
+                            Map.of("key", "财务凭证", "label", "财务凭证", "billTypes", List.of("901", "903", "904", "905"))))
+            )
     );
 
     // ==================== 获取当前租户 ====================
@@ -87,10 +143,14 @@ public class SyncConfigServiceImpl implements SyncConfigService {
         if (config.getSyncMode() == null) config.setSyncMode("incremental");
         if (config.getSyncCron() == null) config.setSyncCron("*/30 * * * *");
         if (config.getHeartbeatInterval() == null) config.setHeartbeatInterval(300);
-        if (config.getBillTypes() == null) config.setBillTypes("[\"601\",\"604\",\"504\",\"801\"]");
+        if (config.getBillTypes() == null) {
+            config.setBillTypes(defaultBillTypesFor(config.getSourceType()));
+        }
         if (config.getBaseUrl() == null) config.setBaseUrl("https://www.ql361.com");
         if (config.getStatus() == null) config.setStatus(1);
-        if (config.getSyncDirection() == null) config.setSyncDirection("inbound");
+        // 同步方向**恒定**为入站（外部平台 → 本系统）：迁移期我们只是外部平台的只读消费者，
+        // 绝不写回外部平台（用户 2026-09-27 裁定）。忽略请求体里的 syncDirection。
+        config.setSyncDirection("inbound");
         if (config.getDisplayName() == null) {
             config.setDisplayName(getSourceDisplayName(config.getSourceType()));
         }
@@ -121,7 +181,8 @@ public class SyncConfigServiceImpl implements SyncConfigService {
         if (config.getHeartbeatInterval() != null) existing.setHeartbeatInterval(config.getHeartbeatInterval());
         if (config.getBillTypes() != null) existing.setBillTypes(config.getBillTypes());
         if (config.getRemark() != null) existing.setRemark(config.getRemark());
-        if (config.getSyncDirection() != null) existing.setSyncDirection(config.getSyncDirection());
+        // syncDirection 不可改：恒定 inbound（单向只读）
+        existing.setSyncDirection("inbound");
 
         existing.setUpdateBy(getCurrentUserId());
         existing.setUpdateTime(LocalDateTime.now());
@@ -273,8 +334,29 @@ public class SyncConfigServiceImpl implements SyncConfigService {
     }
 
     @Override
-    public List<Map<String, String>> getSupportedSources() {
-        return SUPPORTED_SOURCES;
+    @SuppressWarnings("unchecked")
+    public List<Map<String, Object>> getSupportedSources() {
+        // 真源在同步引擎的适配器注册表：新增一个外部平台只需引擎加一个适配器，
+        // Java 与前端无需同步改代码；引擎不可达时才退回内置清单。
+        try {
+            HttpRequest request = HttpRequest.newBuilder()
+                    .uri(URI.create(syncEngineApiUrl + "/api/sync/sources"))
+                    .timeout(java.time.Duration.ofSeconds(5))
+                    .GET()
+                    .build();
+            HttpResponse<String> response = httpClient.send(request, HttpResponse.BodyHandlers.ofString());
+            if (response.statusCode() == 200) {
+                Map<String, Object> body = objectMapper.readValue(response.body(), Map.class);
+                Object sources = body.get("sources");
+                if (sources instanceof List<?> list && !list.isEmpty()) {
+                    return (List<Map<String, Object>>) list;
+                }
+            }
+            log.warn("同步引擎返回来源清单异常（HTTP {}），使用内置降级清单", response.statusCode());
+        } catch (Exception e) {
+            log.warn("从同步引擎获取来源清单失败，使用内置降级清单: {}", e.getMessage());
+        }
+        return FALLBACK_SOURCES;
     }
 
     // ==================== 同步引擎 ====================
@@ -287,11 +369,52 @@ public class SyncConfigServiceImpl implements SyncConfigService {
     // ==================== 辅助方法 ====================
 
     private String getSourceDisplayName(String sourceType) {
-        for (Map<String, String> source : SUPPORTED_SOURCES) {
-            if (source.get("systemCode").equals(sourceType)) {
-                return source.get("systemName");
+        // 用内置清单而不是 getSupportedSources()：后者会发起 HTTP 调用同步引擎，
+        // 放在创建配置的路径上会让「保存」按钮在引擎未启动时卡住数秒。
+        for (Map<String, Object> source : FALLBACK_SOURCES) {
+            if (sourceType.equals(source.get("systemCode"))) {
+                Object name = source.get("systemName");
+                return name != null ? name.toString() : sourceType;
             }
         }
         return sourceType;
+    }
+
+    /**
+     * 某来源的**默认同步范围** = 该来源声明的全部单据类型。
+     *
+     * <p>过去这里硬编码 `["601","604","504","801"]`（4 种），而 ql361 实测有 29 种单据有数据 ——
+     * 新租户「只填账号密码」时只能同步到 4 种，其余要人工去界面补勾，
+     * 与「配置好账号密码就能完整同步」的产品要求不符。改为取该来源声明的全集。</p>
+     *
+     * <p>2026-09-28 起不再排除任何类型：905「会计凭证」原先在引擎侧是**占位映射**
+     * （写进 erp_purchase_order）才被排除，现在它已接到真实目标表 `finance_voucher`。</p>
+     */
+    private String defaultBillTypesFor(String sourceType) {
+        for (Map<String, Object> source : FALLBACK_SOURCES) {
+            if (!sourceType.equals(source.get("systemCode"))) {
+                continue;
+            }
+            Object billTypes = source.get("billTypes");
+            if (billTypes instanceof List<?> list) {
+                List<String> quoted = new ArrayList<>();
+                for (Object item : list) {
+                    if (item instanceof Map<?, ?> m) {
+                        Object code = m.get("code");
+                        if (code != null) {
+                            quoted.add("\"" + code + "\"");
+                        }
+                    }
+                }
+                if (!quoted.isEmpty()) {
+                    return "[" + String.join(",", quoted) + "]";
+                }
+            }
+        }
+        return "[\"601\",\"602\",\"603\",\"604\",\"605\",\"607\",\"612\","
+                + "\"501\",\"502\",\"504\","
+                + "\"702\",\"705\",\"706\",\"707\",\"709\",\"711\","
+                + "\"801\",\"802\",\"803\",\"804\",\"805\",\"806\",\"807\",\"808\",\"809\","
+                + "\"901\",\"903\",\"904\",\"905\"]";
     }
 }

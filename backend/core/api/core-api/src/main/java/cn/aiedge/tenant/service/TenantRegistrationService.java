@@ -249,13 +249,22 @@ public class TenantRegistrationService {
                     tenantId, createdRoles, createdDepts, adminRole.getId(), openedModules);
         }
 
-        // 5. 为管理员用户分配角色
+        // 5. 为管理员用户分配角色（**幂等**：重复审批 / 补跑不能重复插）
+        //    ⚠️ 2026-09-27 实测：本方法其余步骤（角色按 code 判重、部门按 code 判重）都幂等，
+        //    唯独这一步是裸 insert ⇒ 补跑审批时撞 `uk_sys_user_role_user_role`（V11.525.0 加的唯一约束），
+        //    整个事务回滚 ⇒ 想「补部门」却把角色/模块初始化也一起回滚掉。
         if (tenant.getAdminUserId() != null && adminRole != null) {
-            SysUserRole userRole = new SysUserRole()
-                    .setUserId(tenant.getAdminUserId())
-                    .setRoleId(adminRole.getId())
-                    .setTenantId(tenantId);
-            sysUserRoleMapper.insert(userRole);
+            Long bound = sysUserRoleMapper.selectCount(
+                    new LambdaQueryWrapper<SysUserRole>()
+                            .eq(SysUserRole::getUserId, tenant.getAdminUserId())
+                            .eq(SysUserRole::getRoleId, adminRole.getId()));
+            if (bound == null || bound == 0) {
+                SysUserRole userRole = new SysUserRole()
+                        .setUserId(tenant.getAdminUserId())
+                        .setRoleId(adminRole.getId())
+                        .setTenantId(tenantId);
+                sysUserRoleMapper.insert(userRole);
+            }
         }
 
         // 6. 清除管理员用户的权限缓存

@@ -90,9 +90,18 @@ public class TenantModuleController {
     private final ModuleEntitlementService entitlementService;
 
     /**
-     * 获取当前租户的有效模块编码集合
+     * 获取**当前租户**的有效模块编码集合。
+     *
+     * <p><b>权限 = 登录即可，不是 {@code system:tenant-module:view}</b>。理由：
+     * 这是前端**全站初始化**都会调的接口（据本租户开通了哪些模块决定菜单与页面显隐），
+     * 内容就是租户自己的信息；而 {@code system:tenant-module:*} 是**平台侧**「给租户授权」
+     * 用的码。拿平台码来把这道门，等于每个客户租户一登录就满屏 403 ——
+     * 2026-09-27 实测：租户管理员登录后菜单、角色管理、业务页全部打不开。</p>
+     *
+     * <p>归属安全由 {@link #resolveReadableTenantId} 保证：非平台豁免账号**只能读到本租户**，
+     * 传别人的 tenantId 会被忽略并记 WARN。</p>
      */
-    @SaCheckPermission("system:tenant-module:view")
+    @SaCheckLogin
     @GetMapping("/valid-codes")
     @Operation(summary = "获取当前租户的有效模块编码集合")
     public Result<Set<String>> getValidModuleCodes(@RequestParam(required = false) Long tenantId) {

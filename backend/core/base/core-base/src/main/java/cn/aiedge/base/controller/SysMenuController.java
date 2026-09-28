@@ -75,11 +75,25 @@ public class SysMenuController {
     }
 
     /**
-     * 获取菜单树
+     * 获取菜单树（**菜单全集**，供「角色管理」给角色勾选可见菜单）。
+     *
+     * <p><b>权限 = 登录即可，不是 {@code system:menu:list}</b>。理由：</p>
+     * <ul>
+     *   <li>租户管理员要能管理本租户的角色 —— 给角色勾菜单就必须能读到这棵树
+     *       （V11.528.0 定的口径：「租户管理员拥有租户内最高权限，可管理租户内员工与角色」）。
+     *       拿平台码把门 ⇒ 租户点「角色管理」一律 403。</li>
+     *   <li>返回内容**不含任何租户数据**：{@code SysMenuServiceImpl#getMenuTree} 明确
+     *       忽略传入的 tenantId，只返回 {@code tenant_id=0} 的系统级菜单定义。
+     *       它暴露的是「系统有哪些功能」，不是「谁的数据」。</li>
+     * </ul>
+     *
+     * <p><b>边界</b>：本控制器里**写**菜单的接口（create/update/delete/sort/status）
+     * 必须继续保留 {@code system:menu:*} —— 菜单定义是平台资产，租户不得改动。
+     * 这里放宽的只是「读全集」这一个动作。</p>
      */
     @Operation(summary = "获取菜单树")
     @GetMapping("/tree")
-    @SaCheckPermission("system:menu:list")
+    @SaCheckLogin
     public Result<List<SysMenu>> getMenuTree(@RequestParam Long tenantId) {
         List<SysMenu> tree = menuService.getMenuTree(tenantId);
         return Result.ok(tree);

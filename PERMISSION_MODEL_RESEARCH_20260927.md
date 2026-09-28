@@ -941,8 +941,108 @@ Odoo 的 superuser（id=1）与 Salesforce 的 Modify All Data 都是**绕过**�
   真库核对：SYSTEM_ADMIN 查回 **2 人**、SUPER_ADMIN **42 人**、跨租户角色 **0 行**（无泄漏）。
 - `deptName` 目前**恒 null**：`sys_user.dept_id` 74 行全 NULL（`sys_dept` 是空表，真正的部门树在
   `sys_department`）。JOIN 逻辑正确，等人挂到部门后自然有值。
-- ⚠️ **未在运行实例上验证**：dev 后端（5655）跑的是旧字节码 ⇒ 该端点实测 404。
-  上述结论来自「真库等价 SQL 逐条核对 + 编译通过」，不是接口实测。要真机验证需**重启后端**。
+- **真机已验证**（等并行会话把后端重建完、5655 重新起来之后实测）：
+  - `GET /role/2065122951570362369/users` → **200**，2 行（`e2e_hr_ta` / `e2e_scheduler_plain`），与真库计数一致；
+  - `GET /role/1/users` → 200（`admin` 起，42 人）；`GET /role/999999/users` → 200 `[]`（不存在的角色）；
+  - 页内右栏实测：SYSTEM_ADMIN 显示「共 2 人」+ 姓名/账号/状态；DEPT_ADMIN 显示「共 0 人 / 还没有人挂这个角色」
+    （真库 `sys_user_role` 该角色确为 0 行，不是加载失败）。
+- ⚠️ **`sys_user.status` 语义与 `sys_role` 相反**（写成员表时踩到）：`sys_user` 是 **1 = 正常 / 0 = 停用**，
+  依据是登录门 `SysUserServiceImpl#verifyCredentials` / `#findByPhoneForLogin` 都写
+  `if (user.getStatus() != 1) throw 403 用户已禁用或锁定`，而用户名密码登录正是走 `verifyCredentials`
+  （`AuthController:210`）；实测 `admin` 的 status = 1 且能登录。
+  成员表按此显示「启用/停用」。
+  > ⛔ **由此暴露一处既有缺陷（本次未修，属用户管理模块）**：`views/system/user/index.vue:184-185`
+  > 把 `status === 0` 当「正常」显示 ⇒ **admin 与其余 44 个 status=1 的账号在「全部操作员」里被显示成「停用」**；
+  > 同页 `:1172` 的启停开关也写 `record.status === 0 ? 1 : 0` ⇒ 点一下会把正常账号置 0（真正禁用）。
+  > 建议单独立项（先确认是页面口径错还是历史数据被写反）。
+
+---
+
+## 十四、`sys_user.status` 口径修正 + 表格自定义插槽哑火（2026-09-28 晚）
+
+起因是核对 §13.6 成员表的状态列，结果查出**两个都影响面不小的既有缺陷**。
+
+### 14.1 根因：两套相反约定并存
+
+| 来源 | 它认为 |
+|---|---|
+| `AGENTS.md:164-172`「状态字段规范（遵循国内ERP惯例）」 | **status=1 = 启用/正常**，0 = 停用/禁用 ✅ **权威** |
+| 登录门 `SysUserServiceImpl#verifyCredentials` / `#findByPhoneForLogin` | `status != 1` 一律 403「用户已禁用或锁定」 |
+| 现库 `sys_user` | admin 与另外 44 个账号 = 1（确实能登录），28 个 = 0 |
+| `SysUser.status` 字段注释 | `0-正常 1-禁用 2-锁定` ← **旧约定，错的**（前端就是照着它写错的，注释里还写着「见后端注释」） |
+| `SysUserServiceImpl#createUser` | 无条件 `setStatus(0)` ← **旧约定** |
+| `views/system/user/index.vue` | 8 处按 0=正常 判定 ← **旧约定** |
+
+**判据**：登录门是本系统**实际执行**的规则，且与 `AGENTS.md`、与「admin 能登录」三者一致 ⇒ **1 = 启用** 是正确口径。
+
+### 14.2 后端（已修，含真机 before/after）
+
+| 位置 | 问题 | 修法 |
+|---|---|---|
+| `SysUser.java:104-123` | 字段注释写反，是错口径的源头 | 改为 1=启用/0=停用，写明依据，并**显式提醒与 `sys_role.status`（0=启用）相反、不许「统一」** |
+| `SysUserServiceImpl#createUser` | 无条件 `setStatus(0)` ⇒ **新建用户登不上**（P0） | null → 1，显式传入则尊重 |
+| 同上 | `tenantId` 为空时直接落库 ⇒ 权限 SQL `(u.tenant_id IS NULL OR r.tenant_id = u.tenant_id)` **fail-open，能看到所有租户的角色** | 为空时回退会话租户 |
+| 同上 | 不写 `sys_user_tenant` 关联 ⇒ 登录分流只按该表解析「可访问企业」⇒ 账号**压根登不进去**（第二个拦路点） | `save` 后补建关联（与 `TenantRegistrationService` 同口径） |
+| `UserCreateRequest` + `SysUserController:300` | DTO **根本没有 status 字段** ⇒ 表单的「状态」单选项在入口就被吞掉 | 补字段并透传 |
+| `SysUserServiceImpl#updateUserStatus` | 守卫方向**装反**：`holdsSuperAdminRole && status != 0` ⇒ 传 0（=停用）反而放行 ⇒ **超级管理员能被真正禁用**；而「停用普通用户」被误拒 | `disabling = status != 1`；`status == null` 直接 400（原会静默 no-op 却回「成功」） |
+| `UserServiceOptimizedImpl#assignRoles` / `UserServiceImpl`（两条 legacy 写入） | `batchInsert` 不设 `tenantId`，SQL 却显式写该列 ⇒ 落 **NULL**；权限解析链注入 `ur.tenant_id = 会话租户` ⇒ 角色**静默不生效** | 取**目标用户**的 tenantId 写入（不取会话租户，分配人可能来自平台侧）。`@Primary` 实测是 `UserServiceOptimizedImpl`，但两处都补 |
+| `WorkflowServiceImpl:52/1624` | javadoc 写「sys_user.status=0 的正常成员」，与自己 `:1729` 的 `eq(getStatus,1)` 自相矛盾 | 改注释 |
+
+**真机 before/after（未重启任何实例；after 用的新 jar 由并行会话构建，已 `javap` 确认含本次改动）**
+
+```
+[BEFORE] POST /api/user → 200，但 DB status=0、sys_user_tenant 无行
+         该账号登录 → 401 用户已禁用或锁定            ← P0 复现
+         （SQL 只把 status 改 1）→ 401 该账号未关联任何企业  ← 第二个拦路点
+         （SQL 再补 sys_user_tenant）→ 200 登录成功
+[AFTER]  不传 status → DB status=1 + sys_user_tenant 自动补建
+         该账号登录 → 200 登录成功                    ← 核心证据
+         显式传 status=0 → 落 0，登录 401             ← 显式停用语义正确
+清理：3 个 e2e_status_fix_* 软删，sys_user 存活数 / sys_user_role / sys_user_tenant 均回到改动前水位
+```
+编译：`core/base/core-base` 与 `core/api/core-api` 双模块 BUILD SUCCESS；新增 3 个单测全绿
+（该测试文件原有 7 个用例本来就是红的，本批未修、未新增红）。
+
+**无受损数据**：28 个 status=0 全是 6 月的测试夹具（`test_*` / `debug_*` / `crud_e2e_*` / `apitest_*`），无真人账号。
+这也解释了缺陷为何长期未被发现 —— **E2E 建完用户只做 CRUD，从不用它登录**。
+
+### 14.3 前端 `views/system/user/index.vue`（已修）
+
+10 处按旧口径的判定全部对调：列表状态标签、行内启停按钮文案、**新增/编辑表单的状态单选**（不改这里，编辑保存会把语义再翻一次）、详情标签、统计卡计数、筛选下拉 value、`formState` 新增默认值、`handleAdd` 重置值、`handleToggleStatus`、`getStatusName`。
+注释统一改引 `AGENTS.md`「状态字段规范」并写明**与 `sys_role` 相反**。
+
+### 14.4 顺带查出的系统性缺陷：表格自定义插槽**哑火**
+
+核对状态列渲染时发现整页不对：用户类型是裸 `1`/`0`、7 个数据权限列全空、用户信息只剩裸账号。
+
+- `BillDetailTable` 的单元格渲染只认 **`col.type === 'slot'`** 才用页面提供的命名插槽（`：226` 分支）
+- `BillTableList.convertColumns` **只在列写了 vxe 风格 `slots: { default: 'x' }` 时才补 `type: 'slot'`**；写扁平 `slotName: 'xCell'` 的**不补**（约 `:258-278`）
+- ⇒ 全站 **182 处扁平写法（48 个文件）** 的插槽全部落空，整列退化成默认文本渲染
+
+两个组件文件在工作区**都是干净的**，该逻辑来自提交 `2c8a2362`（v0.3.4）⇒ **长期存在，不是新回归**。
+量清的半径：`slotName` 共 2037 处，其中 `type:'slot'` 1565、`type:'action'` 289（不受影响）、**无 type 的 182**、其它 type 0；
+182 处里 181 处静态可判定有同名插槽、1 处是动态名（用户页 `scope_${c.key}`，运行时覆盖 7 列），**0 处缺插槽**。
+
+**修法**（组件级一次覆盖，符合本仓「不逐页打补丁」纪律）：在 `BillDetailTable` 新增
+`resolveFlatSlotName(col)` 分支 —— 仅当 **`col.type` 为空 且 `col.slotName` 有值 且 `useSlots()` 里确实有这个插槽** 时才走插槽。
+🔴 **必须判「插槽真的存在」**：只看 `slotName` 有值就渲染，遇到「写了 slotName 但没定义插槽」的列会从
+「显示原始值」变成「**整列空白**」，比现状更难排查。另**刻意不做** `key + 'Cell'` 隐式回退 ——
+`BillTableList` 会把整页插槽透传，隐式回退会让 A 表定义的 `#statusCell` 误命中 B 表没有插槽的 status 列。
+
+**验证**：`/md/staff-all` 由「`.ant-tag` 0 个、状态列裸 `1`」变为「40 个标签、状态列 `<span class="ant-tag-success">正常</span>`、
+`.user-nickname` 20 个、7 个权限列恢复可点链接」；回归抽查 `/md/bank-account`（本就写 `type:'slot'`）20 行、26 个标签、列值完整、console 0 error。
+
+### 14.5 未处理（登记）
+
+- **`updateUserStatus` 的守卫修复未做真机验证**（只有单测）：要观察得把当前库中唯一的在册租户管理员
+  （`15095664266`）真置 0，若判断有误就会把人停掉，故按「不做破坏性验证」处理。改动本身是机械的 `status != 0` → `status != 1`。
+- **`/api/v2/user` 的 create 路径**（`UserServiceOptimizedImpl#create` / `UserServiceImpl#create`）同样**不建 `sys_user_tenant`** ⇒ 走它的新建账号也登不进去。前端不走这条路，本批未扩大改动面。
+- **`SysUserController#updateStatus` 与 `createUser` 都没有 `assertSameTenant`** ⇒ 租户管理员可跨租户改状态 / 建号，属鉴权缺陷，与本批无关，建议单独立项。
+- `verifyCredentials` / `findByPhoneForLogin` 的 `getStatus() != 1` 对 **NULL status 会 NPE**（DDL 允许 NULL；库内 0 行 NULL，且现在所有写入点都会写值）。
+- **DDL `sys_user.status ... DEFAULT 0` 未改**：`V5.0.0` 是已应用的迁移，改它会动 Flyway checksum。修复后所有写入路径都显式写 status，该默认值不再参与决策，留作单独迁移。
+- **`scripts/dev/backend/sql/execute_fix_user_role_status.py` 是个地雷**：它 `UPDATE sys_user SET status=1 WHERE status=0`（把禁用用户全启用），同一文件里还**给 `sys_role` 置 1**（那会把所有角色**禁用**）。属 ad-hoc 开发脚本、不在任何运行路径上，未改，仅登记。
+- **`sys_dict_item` 全库 0 行、无 `USER_TYPE` 种子迁移** ⇒ 插槽恢复后「用户类型」列显示「未知」（此前显示裸 `1` 是插槽没生效的假象）。属既有数据缺口，未改。
+- 另有 **15+ 个遗留账号**（`crud_e2e_*` 等）缺 `sys_user_tenant` 关联，同样登不进去 —— 若要清理需先确认它们是纯夹具。
 
 ### 13.6 验收
 

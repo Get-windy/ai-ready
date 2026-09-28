@@ -18,6 +18,8 @@ from typing import Any, Dict, List, Optional
 import httpx
 from loguru import logger
 
+from core.readonly import assert_readonly_method
+
 from .auth import QLAuthManager, QLAuthError
 
 
@@ -101,8 +103,12 @@ class QLAPIClient:
 
         Raises:
             QLAuthError: 认证相关错误
+            ReadOnlyViolation: 试图调用写接口（单向只读护栏，见 core/readonly.py）
             httpx.HTTPError: HTTP 请求错误
         """
+        # 单向只读护栏：只允许「外部平台 → 本系统」，绝不写回外部平台
+        assert_readonly_method(method)
+
         await self.auth.ensure_logged_in()
         await self.rate_limiter.acquire()
 

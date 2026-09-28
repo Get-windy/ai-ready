@@ -40,11 +40,19 @@ export interface SupplierQuery {
   portalStatus?: number
 }
 
+/**
+ * 分页返回体。
+ * ⚠️ 后端 `R<PageResult<SupplierDTO>>` 的 PageResult 字段名是 **`list`**（不是 `records`）。
+ * 历史上这里写的是 `records`，导致发票表单 / 对账管理的供应商下拉**恒空**
+ *（读取 `res.records` 得到 undefined）。两个名字都声明，消费方按 `list || records` 取。
+ */
 export interface SupplierPageResult {
-  records: Supplier[]
+  list: Supplier[]
+  /** @deprecated 后端不返回该字段，仅为兼容旧代码保留 */
+  records?: Supplier[]
   total: number
-  size: number
-  current: number
+  pageNum?: number
+  pageSize?: number
 }
 
 export const supplierApi = {

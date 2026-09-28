@@ -10,10 +10,10 @@
                   首页
                 </router-link>
               </a-breadcrumb-item>
-              <a-breadcrumb-item>角色管理</a-breadcrumb-item>
+              <a-breadcrumb-item>岗位权限</a-breadcrumb-item>
             </a-breadcrumb>
             <h2 class="role-page-header-title">
-              角色管理
+              岗位权限
             </h2>
           </div>
           <div class="role-page-header-right">
@@ -62,6 +62,7 @@
       <div
         ref="tableWrap"
         class="role-management"
+        @click="onListClick"
       >
         <!-- 统计卡片 -->
         <div class="stat-cards">
@@ -102,6 +103,7 @@
 
         <a-skeleton
           v-if="loading && tableData.length === 0"
+          class="role-split__skeleton"
           active
           :paragraph="{ rows: 8 }"
           style="padding: 24px;"
@@ -183,10 +185,12 @@
               >
                 编辑
               </a-button>
-              <!-- 只保留一个「设置权限」入口，但 2026-09-28 起它跳转到**独立页**而非弹窗：
-                   原 6 Tab 大弹窗把「能做什么」（功能/菜单/单据）与「能看哪些数据」「字段可见性」
-                   并列，维度混层、配完又没有总览。独立页按关注点重新归并为
-                   概要 / 能做什么 / 能看哪些数据 / 高级 四组，详见 views/system/role/permission.vue 顶部注释。 -->
+              <!-- 「设置权限」跳转到**独立页**而非弹窗（2026-09-28）：原 6 Tab 大弹窗把
+                   「能做什么」（功能/菜单/单据）与「能看哪些数据」「字段可见性」并列，维度混层、
+                   配完又没有总览。独立页按关注点重新归并为 概要 / 能做什么 / 能看哪些数据 / 高级
+                   四组，详见 views/system/role/permission.vue 顶部注释。
+                   ⚠️ 这里**不再单独放「有效权限」按钮** —— 单击行就会在右栏展开三段内容
+                   （含③有效权限），行内再放一个是重复入口。整页级的「按用户看」仍走工具栏那个按钮。 -->
               <a-button
                 v-permission="'tenant-admin:permission:assign'"
                 type="link"
@@ -194,14 +198,6 @@
                 @click="goPermissions(record)"
               >
                 设置权限
-              </a-button>
-              <a-button
-                v-permission="'tenant-admin:role:detail'"
-                type="link"
-                size="small"
-                @click="goEffectivePermission(record)"
-              >
-                有效权限
               </a-button>
               <a-button
                 v-permission="'tenant-admin:role:assign-permission'"
@@ -223,6 +219,155 @@
             </a-space>
           </template>
         </BillTableList>
+
+        <!-- 右栏：选中角色的三段内容 —— 2026-09-28「岗位权限」页内聚三区。
+             入口 = 单击本页列表的某一行；未选中时整栏不渲染，列表保持全宽。
+             三段回答三个不同问题：① 能做什么（去独立页改）② 谁有这角色 ③ 这人/这角色最终实际能做什么。
+             这一栏就是《权限界面三条核心原则》里说的「总览屏」——配完不必靠脑补。 -->
+        <aside
+          v-if="selectedRole"
+          class="role-detail"
+        >
+          <div class="role-detail__head">
+            <div class="role-detail__title">
+              <a-tag :color="getRoleTypeColor(selectedRole.roleType)">
+                {{ getRoleTypeName(selectedRole.roleType) }}
+              </a-tag>
+              <span class="role-detail__name">{{ selectedRole.roleName }}</span>
+              <span class="role-detail__code">{{ selectedRole.roleCode }}</span>
+            </div>
+            <a-space :size="8">
+              <a-button
+                v-permission="'tenant-admin:permission:assign'"
+                type="primary"
+                size="small"
+                @click="goPermissions(selectedRole)"
+              >
+                设置权限
+              </a-button>
+              <a-button
+                v-permission="'tenant-admin:role:assign-permission'"
+                size="small"
+                @click="openCopyPermission(selectedRole)"
+              >
+                复制权限
+              </a-button>
+              <a-tooltip
+                title="关闭详情"
+                placement="bottom"
+              >
+                <a-button
+                  size="small"
+                  @click="closeDetail"
+                >
+                  <template #icon>
+                    <CloseOutlined />
+                  </template>
+                </a-button>
+              </a-tooltip>
+            </a-space>
+          </div>
+
+          <!-- ① 能做什么：只给数字与出口，改配置去独立页（那边有左导航四分组） -->
+          <a-card
+            size="small"
+            class="role-detail__card"
+          >
+            <template #title>
+              <span>① 能做什么</span>
+            </template>
+            <a-spin :spinning="capLoading">
+              <div class="role-detail__metrics">
+                <div class="role-detail__metric">
+                  <div class="role-detail__metric-value">
+                    {{ capCounts.permission }}
+                  </div>
+                  <div class="role-detail__metric-label">
+                    功能权限
+                  </div>
+                </div>
+                <div class="role-detail__metric">
+                  <div class="role-detail__metric-value">
+                    {{ capCounts.menu }}
+                  </div>
+                  <div class="role-detail__metric-label">
+                    可见菜单
+                  </div>
+                </div>
+                <div class="role-detail__metric">
+                  <div class="role-detail__metric-value">
+                    {{ capCounts.billType }}
+                  </div>
+                  <div class="role-detail__metric-label">
+                    单据类型
+                  </div>
+                </div>
+              </div>
+              <div class="role-detail__hint">
+                数据可见范围：<b>{{ DATA_SCOPE_LABELS[selectedRole.dataScope ?? 0] || '全部数据' }}</b>
+              </div>
+            </a-spin>
+          </a-card>
+
+          <!-- ② 谁有这角色：答「角色分配」这件事（原则②：角色定义 / 角色分配 / 有效权限 三个入口） -->
+          <a-card
+            size="small"
+            class="role-detail__card"
+          >
+            <template #title>
+              <span>② 谁有这角色</span>
+              <!-- 取不到成员时不显示人数：把「接口失败」显示成「0 人」是错误信息 -->
+              <span
+                v-if="!membersError"
+                class="role-detail__card-sub"
+              >共 {{ members.length }} 人</span>
+            </template>
+            <a-alert
+              v-if="membersError"
+              type="warning"
+              show-icon
+              style="margin-bottom: 8px"
+              message="成员列表加载失败，无法显示人数（不代表没人挂这个角色）"
+            />
+            <a-table
+              :columns="memberColumns"
+              :data-source="members"
+              :loading="membersLoading"
+              :pagination="false"
+              :scroll="{ y: 200 }"
+              size="small"
+              row-key="id"
+            >
+              <template #bodyCell="{ column, record }">
+                <template v-if="column.key === 'status'">
+                  <!-- ⚠️ sys_user.status 是 **1 = 正常 / 0 = 停用**，与 sys_role(0=启用) 恰好相反。
+                       依据是登录门：`SysUserServiceImpl#verifyCredentials` 与 `#findByPhoneForLogin`
+                       都写 `if (user.getStatus() != 1) throw 403 用户已禁用或锁定`，
+                       而 AuthController 的用户名/密码登录正是走 verifyCredentials（AuthController:210）；
+                       实测 admin 的 status = 1 且能登录。域模型文档
+                       `docs/DOMAIN-MODEL-USER-PARTY-TENANT-v1.md` 的目标模型也是「0 停用 / 1 正常」。 -->
+                  <a-tag :color="record.status === 1 ? 'green' : 'default'">
+                    {{ record.status === 1 ? '启用' : '停用' }}
+                  </a-tag>
+                </template>
+              </template>
+              <template #emptyText>
+                <span class="role-detail__empty">还没有人挂这个角色</span>
+              </template>
+            </a-table>
+          </a-card>
+
+          <!-- ③ 有效权限：把「最终实际能做什么」摊开（含角色继承展开与逐条来源） -->
+          <a-card
+            size="small"
+            class="role-detail__card"
+          >
+            <template #title>
+              <span>③ 有效权限（含继承展开）</span>
+            </template>
+            <RoleEffectivePanel :role-id="String(selectedRole.id)" />
+          </a-card>
+        </aside>
 
         <!-- 复制权限弹窗（期三）：以已有角色为蓝本整体覆盖功能权限 + 菜单权限 -->
         <RoleCopyPermissionModal
@@ -568,14 +713,15 @@
 </template>
 
 <script setup lang="ts">
-import { ref, reactive, computed, nextTick, onMounted, onUnmounted } from 'vue'
+import { ref, reactive, computed, nextTick, watch, onMounted, onUnmounted } from 'vue'
 import ErrorBoundary from '@/components/ErrorBoundary/ErrorBoundary.vue'
 import { useRowDblclick } from '@/composables/useRowDblclick'
 import { useRoute, useRouter, onBeforeRouteLeave } from 'vue-router'
 import { message, Modal } from 'ant-design-vue'
 import type { FormInstance } from 'ant-design-vue'
-import { SafetyOutlined, CheckCircleOutlined, StopOutlined, ReloadOutlined, SyncOutlined } from '@ant-design/icons-vue'
-import { roleApi, type RoleInfo } from '@/api/role'
+import { SafetyOutlined, CheckCircleOutlined, StopOutlined, ReloadOutlined, SyncOutlined, CloseOutlined } from '@ant-design/icons-vue'
+import { roleApi, type RoleInfo, type RoleMember } from '@/api/role'
+import { roleBillTypeApi } from '@/api/roleBillType'
 import menuApi from '@/api/menu'
 import { permissionApi } from '@/api/permission'
 import { dictItemApi } from '@/api/dict'
@@ -585,6 +731,8 @@ import BillTableList, { type FilterField } from '@/components/BillTableList/Bill
 import PageContainer from '@/components/PageContainer/PageContainer.vue'
 import FullScreenDetail from '@/components/FullScreenDetail/FullScreenDetail.vue'
 import RoleCopyPermissionModal from './components/RoleCopyPermissionModal.vue'
+// 右栏「③ 有效权限」内嵌面板（从 effective.vue 抽出的角色视图，见该文件顶部说明）
+import RoleEffectivePanel from './components/RoleEffectivePanel.vue'
 import { isWriteFailed } from '@/utils/writeResult'
 
 const route = useRoute()
@@ -1127,6 +1275,128 @@ const handleView = (record: RoleInfo) => {
 // 行标识由表格行上的 data-row-key（= row-key 指定的 id）反查得到；占位空行不带该属性
 const tableWrap = ref<HTMLElement | null>(null)
 useRowDblclick(tableWrap, () => tableDataSource.value, handleView, 'id')
+
+/* ══════════════ 右栏：选中角色的三段内容（2026-09-28「岗位权限」页内聚三区） ══════════════ */
+
+/** 当前选中的角色；为 null 时右栏整栏不渲染，列表保持全宽 */
+const selectedRole = ref<RoleInfo | null>(null)
+
+/** ① 能做什么：三个维度的条数 */
+const capLoading = ref(false)
+const capCounts = reactive({ permission: 0, menu: 0, billType: 0 })
+
+/** ② 谁有这角色 */
+const membersLoading = ref(false)
+/** 成员接口是否失败（接口未就绪/无权限）：失败时**不显示人数**，避免把「取不到」显示成「0 人」 */
+const membersError = ref(false)
+const members = ref<RoleMember[]>([])
+const memberColumns = [
+  { title: '姓名', dataIndex: 'realName', key: 'realName', width: 90 },
+  { title: '账号', dataIndex: 'username', key: 'username', width: 110 },
+  { title: '部门', dataIndex: 'deptName', key: 'deptName', width: 100 },
+  { title: '状态', key: 'status', width: 64 },
+]
+
+/**
+ * ① 能做什么：三个维度的条数（功能权限 / 可见菜单 / 单据类型）。
+ *
+ * 三个接口都是**只读**，用 allSettled 各自降级：某一路取不到就保持 0，不把整栏打空。
+ */
+async function loadRoleCapability(id: string | number) {
+  capLoading.value = true
+  capCounts.permission = 0
+  capCounts.menu = 0
+  capCounts.billType = 0
+  const [permRes, menuRes, billRes] = await Promise.allSettled([
+    roleApi.getPermissions(asApiId(id)),
+    roleApi.getMenus(asApiId(id)),
+    roleBillTypeApi.getRoleBillTypes(asApiId(id)),
+  ])
+  if (permRes.status === 'fulfilled') capCounts.permission = normalizeIdList(unwrap<unknown[]>(permRes.value)).length
+  if (menuRes.status === 'fulfilled') capCounts.menu = normalizeIdList(unwrap<unknown[]>(menuRes.value)).length
+  if (billRes.status === 'fulfilled') {
+    const list = unwrap<Array<{ permissionLevel: number }>>(billRes.value) || []
+    capCounts.billType = list.filter(d => Number(d.permissionLevel) > 0).length
+  }
+  capLoading.value = false
+}
+
+/**
+ * ② 谁有这角色。
+ *
+ * 失败时**不弹 message 也不显示 0**：接口未就绪时每次点行都弹一次太吵，
+ * 而「0 人」是错误信息（会让人以为没人挂这个角色），故改用卡片内的错误提示。
+ */
+async function loadRoleMembers(id: string | number) {
+  membersLoading.value = true
+  members.value = []
+  membersError.value = false
+  try {
+    members.value = unwrap<RoleMember[]>(await roleApi.getUsers(asApiId(id))) || []
+  } catch (err) {
+    console.warn('[岗位权限] 加载角色成员失败', err)
+    membersError.value = true
+  } finally {
+    membersLoading.value = false
+  }
+}
+
+/** 选中一个角色：右栏展开，并并发预取 ①②（③ 有效权限由面板自己按 roleId 加载） */
+function selectRole(record: RoleInfo) {
+  selectedRole.value = record
+  capCounts.permission = 0
+  capCounts.menu = 0
+  capCounts.billType = 0
+  members.value = []
+  membersError.value = false
+  void loadRoleCapability(record.id)
+  void loadRoleMembers(record.id)
+  // 行高亮是手动打类（见 markSelectedRow），选中后要立刻打一次
+  nextTick(markSelectedRow)
+}
+
+/** 单击列表行 → 选中并展开右栏；点右栏内部不算（成员表里也有 tr[data-row-key]） */
+function onListClick(e: MouseEvent) {
+  const target = e.target as HTMLElement | null
+  if (!target?.closest) return
+  if (target.closest('.role-detail')) return
+  const tr = target.closest('tr[data-row-key]') as HTMLElement | null
+  const key = tr?.getAttribute('data-row-key')
+  if (!key) return
+  const hit = tableData.value.find(r => String(r.id) === String(key))
+  if (hit && String(hit.id) !== String(selectedRole.value?.id ?? '')) selectRole(hit)
+}
+
+/**
+ * 选中行高亮。
+ *
+ * vxe 渲染出来的 `tr` 拿不到本组件的 scoped 属性，故用 `:deep()` 选择器 + 手动打类；
+ * 数据每次重载都会换一批 DOM 节点，所以 fetchData 之后必须重新打（见下面的 watch）。
+ */
+function markSelectedRow() {
+  const wrap = tableWrap.value
+  if (!wrap) return
+  const current = String(selectedRole.value?.id ?? '')
+  wrap.querySelectorAll('tr[data-row-key]').forEach(el => {
+    el.classList.toggle('role-row--active', current !== '' && String(el.getAttribute('data-row-key')) === current)
+  })
+}
+
+function closeDetail() {
+  selectedRole.value = null
+  nextTick(markSelectedRow)
+}
+
+// 列表数据被替换（刷新/翻页/自动刷新）后：选中的行对象要换成新引用，高亮要重打；
+// 该行已不在当前页则收起右栏（避免右栏还显示着一条看不见的角色）
+watch(tableData, () => {
+  const cur = selectedRole.value
+  if (cur) {
+    const fresh = tableData.value.find(r => String(r.id) === String(cur.id))
+    selectedRole.value = fresh || null
+  }
+  nextTick(markSelectedRow)
+})
 </script>
 
 <style scoped>
@@ -1175,22 +1445,41 @@ useRowDblclick(tableWrap, () => tableDataSource.value, handleView, 'id')
   user-select: none;
 }
 
+/* ── 页内两栏（2026-09-28）────────────────────────────────────────
+   第一行统计卡片横跨两栏；第二行起：左 = 角色列表，右 = 选中角色的三段内容。
+   右栏是 `auto` 列：未选中时不渲染 aside ⇒ 宽度为 0，列表自动占满。
+   grid 的定位靠显式 grid-row/column，DOM 顺序（列表 → aside）不影响渲染。
+   注意 `.role-management` 的其它子节点是弹层（FullScreenDetail 是 position:fixed，
+   a-modal 走 Teleport），都不参与网格排布。 */
 .role-management {
   height: 100%;
-  display: flex;
-  flex-direction: column;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-rows: auto auto minmax(0, 1fr);
   padding: 16px;
   overflow: hidden;
   min-height: 0;
 }
 
-.role-management > :deep(.vxe-table-list-container) {
-  flex: 1;
+/* ⚠️ BillTableList 的根类名是 `bill-table-list-container`（不是 `vxe-table-list-container`）——
+   本页原先那条 `.vxe-table-list-container { flex: 1 }` 其实**从未命中过**，只是靠外层
+   flex-column + 组件自身高度侥幸没露馅。改网格后必须写对，否则列表不会被拉到满高。 */
+.role-management > :deep(.bill-table-list-container) {
+  grid-column: 1;
+  grid-row: 3;
   min-height: 0;
+  min-width: 0;
 }
 
-/* 统计卡片 */
+.role-split__skeleton {
+  grid-column: 1;
+  grid-row: 2;
+}
+
+/* 统计卡片（横跨两栏） */
 .stat-cards {
+  grid-column: 1 / -1;
+  grid-row: 1;
   display: flex;
   gap: 16px;
   margin-bottom: 16px;
@@ -1328,6 +1617,108 @@ useRowDblclick(tableWrap, () => tableDataSource.value, handleView, 'id')
 }
 .role-management :deep(.ant-select-single.ant-select-sm .ant-select-selector) { line-height: 26px; }
 .role-management :deep(.ant-input-number-sm input) { height: 26px; }
+
+/* ═══ 右栏：选中角色的三段内容（岗位权限页内聚三区） ═══ */
+.role-detail {
+  grid-column: 2;
+  grid-row: 2 / 4;
+  /* 宽度自适应：窄屏别把左侧列表压成一条缝（实测 929px 视口下固定 520px 会让列表只剩 221px） */
+  width: clamp(420px, 34vw, 560px);
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  overflow: auto;
+  padding-right: 4px;
+}
+
+/* 窄屏（≤1280px）：右栏改到列表下方通栏，列表优先保住可读宽度 */
+@media (max-width: 1280px) {
+  .role-management {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto auto minmax(0, 1fr) auto;
+  }
+  .role-detail {
+    grid-column: 1;
+    grid-row: 4;
+    width: auto;
+    max-height: 46vh;
+  }
+}
+.role-detail__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 12px;
+  border: 1px solid #f0f0f0;
+  border-radius: 8px;
+  background: #fafafa;
+}
+.role-detail__title {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+.role-detail__name {
+  font-size: 14px;
+  font-weight: 600;
+  color: #303133;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.role-detail__code {
+  font-size: 12px;
+  color: #909399;
+  font-family: 'SFMono-Regular', Consolas, 'Liberation Mono', Menlo, monospace;
+}
+.role-detail__card {
+  margin-bottom: 0;
+}
+.role-detail__card-sub {
+  margin-left: 8px;
+  font-size: 12px;
+  font-weight: 400;
+  color: #909399;
+}
+.role-detail__metrics {
+  display: flex;
+  gap: 12px;
+}
+.role-detail__metric {
+  flex: 1;
+  min-width: 0;
+  padding: 8px;
+  border-radius: 6px;
+  background: #fafafa;
+  text-align: center;
+}
+.role-detail__metric-value {
+  font-size: 18px;
+  font-weight: 600;
+  color: #303133;
+  line-height: 1.3;
+}
+.role-detail__metric-label {
+  font-size: 12px;
+  color: #909399;
+}
+.role-detail__hint {
+  margin-top: 8px;
+  font-size: 12px;
+  color: #606266;
+}
+.role-detail__empty {
+  font-size: 12px;
+  color: #909399;
+}
+
+/* 选中行高亮：vxe 渲染的 tr 不带本组件 scoped 属性，故用 :deep + 运行时打类（见 markSelectedRow） */
+.role-management :deep(tr.role-row--active) > td {
+  background: #e6f4ff !important;
+}
 
 /* ── 快捷键提示 ──────────────────────── */
 .shortcut-hints {

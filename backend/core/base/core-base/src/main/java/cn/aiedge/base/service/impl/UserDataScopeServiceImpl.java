@@ -135,13 +135,15 @@ public class UserDataScopeServiceImpl implements UserDataScopeService {
                 sql += " ORDER BY t.sort NULLS LAST, t.id";
                 break;
             case "partner":
-                sql = "SELECT t.id AS id, t.partner_name AS name, t.partner_code AS code,"
-                        + " t.partner_category_id AS \"categoryId\", c.category_name AS \"categoryName\""
-                        + " FROM erp_partner t"
-                        + " LEFT JOIN erp_partner_category c ON c.id = t.partner_category_id AND c.deleted = 0"
+                // 往来单位统一到 biz_party（2026-09-28）；erp_partner 系列已下线，
+                // 原先查 erp_partner 会让「按往来单位」的数据权限**恒空**（表里 0 行）。
+                sql = "SELECT t.id AS id, t.party_name AS name, t.party_code AS code,"
+                        + " t.category_id AS \"categoryId\", c.category_name AS \"categoryName\""
+                        + " FROM biz_party t"
+                        + " LEFT JOIN biz_party_category c ON c.id = t.category_id AND c.deleted = 0"
                         + " WHERE t.deleted = 0 AND t.tenant_id = ?";
-                sql += likeClause(kw, args, "t.partner_name", "t.partner_code");
-                sql += " ORDER BY t.partner_code, t.id";
+                sql += likeClause(kw, args, "t.party_name", "t.party_code");
+                sql += " ORDER BY t.party_code, t.id";
                 break;
             case "product":
                 sql = "SELECT t.id AS id, t.product_name AS name, t.product_code AS code,"

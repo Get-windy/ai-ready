@@ -200,8 +200,16 @@ export const useUserStore = defineStore('user', {
         // ⚠️ 本 store 的 `tenantId: number` 仍是遗留口径（user.ts:34 的 Number(localStorage...)）——
         //    对**普通账号**无影响（后端 getValidModuleCodes 一律用会话租户覆盖传入值），
         //    但对可指定任意租户的平台账号有偏差，已登记待整改（见 PERMISSION_MODEL_RESEARCH §7.6）。
-        const res = await tenantModuleApi.getValidModuleCodes(String(this.tenantId || 1))
-        this.validModuleCodes = res.data || []
+        const res: any = await tenantModuleApi.getValidModuleCodes(String(this.tenantId || 1))
+        // ⚠️ 响应拦截器**已解包**（utils/request.ts 的成功分支返回的正是 `data` 本身），
+        //    所以这里的 res 就是模块码数组。原先写的 `res.data` 恒为 undefined
+        //    ⇒ validModuleCodes 恒为空 ⇒ hasValidModule 对**一切**模块判 false（fail-closed）
+        //    ⇒ 所有「能匹配到模块」的路由一律 403。
+        //    典型症状：销售订单**列表能进、详情/修改打不开** ——
+        //    因为列表路径 `sales/order/index` 在 MODULE_ROUTE_MAP 里匹配不上而被跳过校验，
+        //    详情 `sale/order/:id` 能匹配到 'sale' ⇒ 走进校验 ⇒ 模块集为空 ⇒ 拒。
+        //    这里对两种形状都兼容，避免以后形状再变时又静默失效。
+        this.validModuleCodes = Array.isArray(res) ? res : (res?.data || [])
       } catch {
         this.validModuleCodes = []
       } finally {

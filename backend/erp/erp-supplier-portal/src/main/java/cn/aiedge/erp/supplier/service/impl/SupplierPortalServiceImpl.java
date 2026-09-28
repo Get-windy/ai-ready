@@ -1,5 +1,7 @@
 package cn.aiedge.erp.supplier.service.impl;
 
+import cn.aiedge.erp.party.entity.SupplierGrade;
+import cn.aiedge.erp.party.service.SupplierGradeService;
 import cn.aiedge.erp.supplier.mapper.*;
 import cn.aiedge.erp.supplier.model.entity.*;
 import cn.aiedge.erp.supplier.service.SupplierPortalService;
@@ -16,74 +18,39 @@ import java.util.*;
 @Service
 @RequiredArgsConstructor
 public class SupplierPortalServiceImpl implements SupplierPortalService {
-    
-    private final SupplierLevelMapper levelMapper;
+
+    // 供应商等级 2026-09-28 已迁到 biz_supplier_grade（erp-partner 管理）：
+    // 本类不再持有 levelMapper，等级相关端点委托 cn.aiedge.erp.party.service.SupplierGradeService。
+    private final SupplierGradeService supplierGradeService;
     private final SupplierPerformanceMapper performanceMapper;
     private final InquiryQuotationMapper inquiryQuotationMapper;
     private final SupplierPointsRecordMapper pointsRecordMapper;
-    
+
     private String getCurrentTenantId() {
         return SecurityUtils.getTenantId();
     }
-    
+
+    /**
+     * 绩效/积分两张表的 {@code tenant_id} 在 V11.543.0 已由 varchar 改为 BIGINT
+     *（否则租户拦截器注入 Long 会撞「character varying = bigint」类型错误），
+     * 故这两张表相关的查询/写入一律用 Long 形态的租户 id。
+     */
+    private Long getCurrentTenantIdLong() {
+        try {
+            return Long.valueOf(getCurrentTenantId());
+        } catch (NumberFormatException e) {
+            return null;
+        }
+    }
+
     private String getCurrentUserId() {
         return SecurityUtils.getUserId();
     }
-    
-    @Override
-    public List<SupplierLevelEntity> getActiveLevels() {
-        return levelMapper.findActiveLevels(getCurrentTenantId());
-    }
-    
-    @Override
-    public SupplierLevelEntity getLevelByScore(Double score) {
-        return levelMapper.findLevelByScore(getCurrentTenantId(), score);
-    }
-    
-    @Override
-    @Transactional
-    public SupplierLevelEntity createLevel(SupplierLevelEntity level) {
-        level.setTenantId(getCurrentTenantId());
-        level.setCreatedTime(LocalDateTime.now());
-        level.setCreatedBy(getCurrentUserId());
-        level.setIsActive(true);
-        level.setDeleted(0);
-        level.setVersion(1);
-        levelMapper.insert(level);
-        return level;
-    }
-    
-    @Override
-    @Transactional
-    public SupplierLevelEntity updateLevel(Long id, SupplierLevelEntity level) {
-        SupplierLevelEntity existing = levelMapper.selectById(id);
-        if (existing == null) {
-            throw new RuntimeException("供应商等级不存在");
-        }
-        
-        level.setId(id);
-        level.setUpdatedTime(LocalDateTime.now());
-        level.setUpdatedBy(getCurrentUserId());
-        levelMapper.updateById(level);
-        return level;
-    }
-    
-    @Override
-    @Transactional
-    public void deleteLevel(Long id) {
-        SupplierLevelEntity level = levelMapper.selectById(id);
-        if (level != null) {
-            level.setDeleted(1);
-            level.setUpdatedTime(LocalDateTime.now());
-            level.setUpdatedBy(getCurrentUserId());
-            levelMapper.updateById(level);
-        }
-    }
-    
+
     @Override
     @Transactional
     public SupplierPerformanceEntity createPerformance(SupplierPerformanceEntity performance) {
-        performance.setTenantId(getCurrentTenantId());
+        performance.setTenantId(getCurrentTenantIdLong());
         performance.setCreateTime(LocalDateTime.now());
         performance.setCreateBy(getCurrentUserId());
         performance.setEvaluationDate(LocalDateTime.now());
@@ -92,12 +59,14 @@ public class SupplierPortalServiceImpl implements SupplierPortalService {
         
         Double comprehensiveScore = calculateComprehensiveScore(performance);
         performance.setComprehensiveScore(comprehensiveScore);
-        
-        SupplierLevelEntity level = getLevelByScore(comprehensiveScore);
+
+        // 等级命中改为查 biz_supplier_grade（SupplierGrade.gradeName）
+        SupplierGrade level = comprehensiveScore == null ? null
+                : supplierGradeService.getGradeByScore(BigDecimal.valueOf(comprehensiveScore));
         if (level != null) {
-            performance.setPerformanceLevel(level.getLevelName());
+            performance.setPerformanceLevel(level.getGradeName());
         }
-        
+
         performanceMapper.insert(performance);
         return performance;
     }
@@ -124,17 +93,17 @@ public class SupplierPortalServiceImpl implements SupplierPortalService {
     
     @Override
     public List<SupplierPerformanceEntity> getSupplierPerformances(Long supplierId) {
-        return performanceMapper.findBySupplierId(getCurrentTenantId(), supplierId);
+        return performanceMapper.findBySupplierId(getCurrentTenantIdLong(), supplierId);
     }
     
     @Override
     public SupplierPerformanceEntity getLatestPerformance(Long supplierId, String period) {
-        return performanceMapper.findLatestByPeriod(getCurrentTenantId(), supplierId, period);
+        return performanceMapper.findLatestByPeriod(getCurrentTenantIdLong(), supplierId, period);
     }
     
     @Override
     public Double getAveragePerformanceScore(Long supplierId) {
-        return performanceMapper.getAverageScore(getCurrentTenantId(), supplierId);
+        return performanceMapper.getAverageScore(getCurrentTenantIdLong(), supplierId);
     }
     
     @Override
@@ -270,7 +239,7 @@ public class SupplierPortalServiceImpl implements SupplierPortalService {
     @Transactional
     public SupplierPointsRecordEntity addPoints(Long supplierId, Integer points, String reason, String ruleId) {
         SupplierPointsRecordEntity record = new SupplierPointsRecordEntity();
-        record.setTenantId(getCurrentTenantId());
+        record.setTenantId(getCurrentTenantIdLong());
         record.setSupplierId(supplierId);
         record.setPointsAmount(new BigDecimal(points));
         record.setRecordType("EARN");
@@ -297,7 +266,7 @@ public class SupplierPortalServiceImpl implements SupplierPortalService {
         }
         
         SupplierPointsRecordEntity record = new SupplierPointsRecordEntity();
-        record.setTenantId(getCurrentTenantId());
+        record.setTenantId(getCurrentTenantIdLong());
         record.setSupplierId(supplierId);
         record.setPointsAmount(new BigDecimal(-points));
         record.setRecordType("CONSUME");
@@ -320,7 +289,7 @@ public class SupplierPortalServiceImpl implements SupplierPortalService {
     
     @Override
     public Integer getTotalPoints(Long supplierId) {
-        List<SupplierPointsRecordEntity> records = pointsRecordMapper.findBySupplierId(getCurrentTenantId(), supplierId);
+        List<SupplierPointsRecordEntity> records = pointsRecordMapper.findBySupplierId(getCurrentTenantIdLong(), supplierId);
         
         BigDecimal total = BigDecimal.ZERO;
         for (SupplierPointsRecordEntity record : records) {
@@ -334,7 +303,7 @@ public class SupplierPortalServiceImpl implements SupplierPortalService {
     
     @Override
     public List<SupplierPointsRecordEntity> getPointsRecords(Long supplierId) {
-        return pointsRecordMapper.findBySupplierId(getCurrentTenantId(), supplierId);
+        return pointsRecordMapper.findBySupplierId(getCurrentTenantIdLong(), supplierId);
     }
     
     @Override

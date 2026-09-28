@@ -4,6 +4,11 @@
 所有数据源（ql361、其他 ERP、第三方 API）都实现此接口。
 核心框架通过此接口统一读取数据，无需关心源系统细节。
 
+⚠️ **单向只读是硬约束**：适配器只允许从外部平台**读取**数据，
+绝不允许修改/删除/回写外部平台的任何数据（迁移期双系统并行时，
+我们只是外部平台的一个只读消费者）。实现时请调用 `assert_readonly_method`
+（见 `core/readonly.py`）做方法名白名单校验 —— 默认拒绝，不是黑名单拦截。
+
 实现一个新的数据源:
 ```python
 class MyErpSource(SourceAdapter):
@@ -14,6 +19,9 @@ class MyErpSource(SourceAdapter):
     async def fetch_page(self, bill_type: str, page: int, page_size: int,
                          last_sync: datetime | None) -> dict: ...
 ```
+
+新增数据源后，到 `adapters/sources/__init__.py` 的 `SOURCE_REGISTRY` 注册一行，
+Java 侧「外链同步」页的来源下拉即可选用（见该文件注释）。
 """
 
 from __future__ import annotations

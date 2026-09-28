@@ -8,7 +8,7 @@ import cn.aiedge.erp.pricing.strategy.entity.PriceCalculationRequest;
 import cn.aiedge.erp.pricing.strategy.entity.PriceCalculationResult;
 import cn.aiedge.erp.party.entity.CustomerGrade;
 import cn.aiedge.erp.party.service.CustomerGradeService;
-import cn.aiedge.erp.party.service.PartyGradeRelationService;
+import cn.aiedge.erp.party.service.PartyCustomerGradeService;
 import cn.aiedge.erp.sale.dto.SaleLogisticsRemarkDTO;
 import cn.aiedge.erp.sale.dto.SaleOrderDTO;
 import cn.aiedge.erp.sale.dto.SaleOrderDetailDTO;
@@ -62,7 +62,7 @@ public class SaleOrderServiceImpl extends ServiceImpl<SaleOrderMapper, SaleOrder
     private final CustomerGradeService customerGradeService;
     private final ProductService productService;
     private final ProductUnitService productUnitService;
-    private final PartyGradeRelationService partyGradeRelationService;
+    private final PartyCustomerGradeService partyCustomerGradeService;
     private final BizNumberGeneratorService bizNumberGeneratorService;
 
     // 子表 Mapper
@@ -2378,7 +2378,7 @@ public class SaleOrderServiceImpl extends ServiceImpl<SaleOrderMapper, SaleOrder
     private String getCustomerGradeCode(Long customerId) {
         if (customerId == null) return null;
         try {
-            Long gradeId = partyGradeRelationService.getCurrentGradeId(customerId);
+            Long gradeId = partyCustomerGradeService.getCurrentGradeId(customerId);
             if (gradeId != null) {
                 CustomerGrade grade = customerGradeService.getById(gradeId);
                 if (grade != null) return grade.getGradeCode();
@@ -2394,7 +2394,7 @@ public class SaleOrderServiceImpl extends ServiceImpl<SaleOrderMapper, SaleOrder
     private String getCustomerGradeName(Long customerId) {
         if (customerId == null) return null;
         try {
-            Long gradeId = partyGradeRelationService.getCurrentGradeId(customerId);
+            Long gradeId = partyCustomerGradeService.getCurrentGradeId(customerId);
             if (gradeId != null) {
                 CustomerGrade grade = customerGradeService.getById(gradeId);
                 if (grade != null) return grade.getGradeName();

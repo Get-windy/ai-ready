@@ -112,6 +112,35 @@
                       </template>
                       测试连接
                     </a-button>
+                    <a-button
+                      size="small"
+                      type="primary"
+                      :loading="syncingId === selectedConfig.id"
+                      :disabled="selectedConfig.status !== 1"
+                      @click="syncNow(selectedConfig)"
+                    >
+                      <template #icon>
+                        <SyncOutlined />
+                      </template>
+                      立即同步
+                    </a-button>
+                    <a-popconfirm
+                      :title="selectedConfig.status === 1
+                        ? '停用后将不再定时同步（迁移完成后可用）。确定停用？'
+                        : '启用后将按配置的 Cron 定时同步。确定启用？'"
+                      @confirm="toggleStatus(selectedConfig)"
+                    >
+                      <a-button
+                        size="small"
+                        :danger="selectedConfig.status === 1"
+                      >
+                        <template #icon>
+                          <PauseCircleOutlined v-if="selectedConfig.status === 1" />
+                          <PlayCircleOutlined v-else />
+                        </template>
+                        {{ selectedConfig.status === 1 ? '停用同步' : '启用同步' }}
+                      </a-button>
+                    </a-popconfirm>
                     <a-popconfirm
                       title="确定删除此配置？"
                       @confirm="deleteConfig(selectedConfig.id)"
@@ -167,7 +196,7 @@
                     label="同步单据"
                     :span="2"
                   >
-                    {{ formatBillTypes(selectedConfig.billTypes) }}
+                    {{ formatBillTypes(selectedConfig.billTypes, selectedConfig.sourceType) }}
                   </a-descriptions-item>
                   <a-descriptions-item
                     label="最后同步"
@@ -602,17 +631,11 @@
                 label="同步方向"
                 name="syncDirection"
               >
-                <a-radio-group v-model:value="configForm.syncDirection">
-                  <a-radio value="inbound">
-                    外部→系统
-                  </a-radio>
-                  <a-radio value="outbound">
-                    系统→外部
-                  </a-radio>
-                  <a-radio value="bidirectional">
-                    双向
-                  </a-radio>
-                </a-radio-group>
+                <!-- 固定为单向入站：迁移期本系统只是外部平台的只读消费者，绝不写回 -->
+                <a-tag color="green">
+                  外部→系统（只读）
+                </a-tag>
+                <span class="form-tip">同步只读取外部平台数据，不会修改外部平台</span>
               </a-form-item>
             </a-col>
             <a-col :span="12">
@@ -685,9 +708,9 @@ import { message } from 'ant-design-vue'
 import {
   PlusOutlined, EditOutlined, DeleteOutlined, ReloadOutlined,
   ApiOutlined, CloudOutlined, ThunderboltOutlined, SaveOutlined,
+  SyncOutlined, PlayCircleOutlined, PauseCircleOutlined,
 } from '@ant-design/icons-vue'
 import request from '@/utils/request'
-import { dictItemApi, type DictItem } from '@/api/dict'
 
 // ── 主Tab ──
 const mainTab = ref('config')
@@ -695,6 +718,8 @@ const mainTab = ref('config')
 // ── 平台列表 ──
 const configs = ref<any[]>([])
 const refreshLoading = ref(false)
+/** 正在触发同步的配置 id（用于按钮 loading 态） */
+const syncingId = ref<number | null>(null)
 const selectedConfigKeys = ref<number[]>([])
 const selectedConfig = ref<any>(null)
 
@@ -707,7 +732,15 @@ const editingConfigId = ref<number | null>(null)
 const configSaving = ref(false)
 const configFormRef = ref()
 const sourceOptions = ref<any[]>([])
-const billTypeItems = ref<DictItem[]>([])
+/**
+ * 来源系统的完整描述（含各来源自己的 billTypes / billGroups）。
+ *
+ * ⚠️ 单据类型编码的**唯一真源是同步引擎的适配器注册表**
+ * （经后端 `/v1/sync-config/sources` 转发），前端不得再硬编码另一套
+ * 同编码不同含义的映射 —— 历史上曾出现「前端 601=客户、引擎 601=销售出库单」，
+ * 用户勾了「销售数据」实际同步的却是别的单据。
+ */
+const sourceDetails = ref<any[]>([])
 const selectedBillTypes = ref<string[]>(['601', '604', '504', '801'])
 
 const defaultConfigForm = {
@@ -723,6 +756,15 @@ const defaultConfigForm = {
   remark: '',
 }
 const configForm = reactive({ ...defaultConfigForm })
+
+/** 当前所选来源支持的单据类型（勾选框数据源） */
+const billTypeItems = computed(() => {
+  const src = sourceDetails.value.find((s: any) => s.systemCode === configForm.sourceType)
+  return ((src?.billTypes as any[]) || []).map((b: any) => ({
+    itemValue: String(b.code),
+    itemText: b.name,
+  }))
+})
 const configFormRules = {
   sourceType: [{ required: true, message: '请选择导入系统' }],
   sourceUsername: [{ required: true, message: '请输入登录账号' }],
@@ -741,22 +783,29 @@ const mappingSaving = ref(false)
  */
 const mappingLoaded = ref(false)
 const templateLoading = ref(false)
-const selectedDomain = ref('master')
+const selectedDomain = ref('')
 
-// 数据集合分类（按业务域分组）
-const domainCategories = [
-  { key: 'master', label: '基础数据', billTypes: ['601', '604'] },         // 客户、供应商
-  { key: 'product', label: '商品数据', billTypes: ['504'] },               // 商品
-  { key: 'sales', label: '销售数据', billTypes: ['101', '102', '103'] },   // 销售订单、出库、退货
-  { key: 'purchase', label: '采购数据', billTypes: ['201', '202', '203'] },// 采购订单、入库、退货
-  { key: 'inventory', label: '库存数据', billTypes: ['801', '802', '803'] },// 库存、入库、出库
-  { key: 'finance', label: '财务数据', billTypes: ['301', '302', '303', '304'] },// 应收、应付、收款、付款
-]
+/**
+ * 数据集合分类（按业务域分组）
+ *
+ * 分组与成员同样来自引擎注册表（`billGroups`），不再硬编码 ——
+ * 新增一个外部平台或调整单据归属时，前端无需改动。
+ */
+const domainCategories = computed(() => {
+  const src = sourceDetails.value.find(
+    (s: any) => s.systemCode === selectedMappingConfig.value?.sourceType,
+  )
+  return ((src?.billGroups as any[]) || []).map((g: any) => ({
+    key: g.key,
+    label: g.label,
+    billTypes: g.billTypes || [],
+  }))
+})
 
 // 根据选中的数据集合过滤可用的单据类型
 const filteredBillTypes = computed(() => {
   if (!selectedMappingConfig.value) return []
-  const domain = domainCategories.find(d => d.key === selectedDomain.value)
+  const domain = domainCategories.value.find((d: any) => d.key === selectedDomain.value)
   if (!domain) return []
   try {
     const configBillTypes = JSON.parse(selectedMappingConfig.value.billTypes || '[]')
@@ -974,26 +1023,17 @@ async function loadConfigs() {
 async function loadSources() {
   try {
     const res = await request.get('/v1/sync-config/sources')
-    sourceOptions.value = (Array.isArray(res) ? res : []).map((s: any) => ({
+    sourceDetails.value = Array.isArray(res) ? res : []
+    sourceOptions.value = sourceDetails.value.map((s: any) => ({
       label: s.systemName,
       value: s.systemCode,
     }))
   } catch (e) {
     // 静默失败会让「源系统」下拉恒空且没有任何提示，用户以为本就没有可选项
     console.error('[外链同步] 加载源系统列表失败', e)
+    sourceDetails.value = []
     sourceOptions.value = []
     message.error('加载源系统列表失败')
-  }
-}
-
-async function loadBillTypes() {
-  try {
-    const res = await dictItemApi.getByDictCode('BILL_TYPE')
-    billTypeItems.value = Array.isArray(res) ? res : []
-  } catch (e) {
-    console.error('[外链同步] 加载单据类型字典失败', e)
-    billTypeItems.value = []
-    message.error('加载单据类型失败')
   }
 }
 
@@ -1002,26 +1042,32 @@ function getSystemName(sourceType: string): string {
   return found ? found.label : sourceType
 }
 
-function formatBillTypes(billTypes: string): string {
+/** 按来源系统 + 单据编码取名（真源见 sourceDetails 注释） */
+function billTypeName(sourceType: string, code: string): string {
+  const src = sourceDetails.value.find((s: any) => s.systemCode === sourceType)
+  const hit = ((src?.billTypes as any[]) || []).find((b: any) => String(b.code) === String(code))
+  return hit ? hit.name : code
+}
+
+function formatBillTypes(billTypes: string, sourceType?: string): string {
   try {
     const types = JSON.parse(billTypes || '[]')
-    const map: Record<string, string> = {}
-    billTypeItems.value.forEach(item => { map[item.itemValue] = item.itemText })
-    return types.map((t: string) => map[t] || t).join('、')
+    return types.map((t: string) => billTypeName(sourceType || configForm.sourceType, t)).join('、')
   } catch { return billTypes }
 }
 
-function directionLabel(dir: string): string {
-  return dir === 'outbound' ? '系统→外部' : dir === 'bidirectional' ? '双向同步' : '外部→系统'
+/** 同步方向恒为「外部 → 系统」：迁移期只读外部平台，不写回 */
+function directionLabel(_dir: string): string {
+  return '外部→系统'
 }
 
-function directionColor(dir: string): string {
-  return dir === 'outbound' ? 'orange' : dir === 'bidirectional' ? 'purple' : 'green'
+function directionColor(_dir: string): string {
+  return 'green'
 }
 
 function getBillTypeLabel(bt: string): string {
-  const found = billTypeItems.value.find(item => item.itemValue === bt)
-  return found ? found.itemText : bt
+  const sourceType = selectedMappingConfig.value?.sourceType || configForm.sourceType
+  return billTypeName(sourceType, bt)
 }
 
 function handleRefresh() {
@@ -1037,14 +1083,20 @@ function onConfigMenuClick({ key }: any) {
 function onMappingConfigMenuClick({ key }: any) {
   const cfg = configs.value.find(c => c.id === key)
   selectedMappingConfig.value = cfg
-  selectedDomain.value = 'master'
+  // 数据集合的取值随平台变化（分组来自引擎注册表），默认取第一个
+  selectedDomain.value = domainCategories.value[0]?.key || ''
   onDomainChange()
 }
 
 function showCreateConfig() {
   editingConfigId.value = null
   Object.assign(configForm, defaultConfigForm)
-  selectedBillTypes.value = ['601', '604', '504', '801']
+  // 默认选中第一个可用来源，并**全选**其支持的单据类型（理由见 onSourceChange）
+  const first = sourceDetails.value[0]
+  configForm.sourceType = first?.systemCode || ''
+  selectedBillTypes.value = ((first?.billTypes as any[]) || [])
+    .map((b: any) => String(b.code))
+    .filter((c: string) => c !== '905')
   configDrawerVisible.value = true
 }
 
@@ -1072,6 +1124,14 @@ function closeConfigDrawer() {
 
 function onSourceChange(value: string) {
   if (!configForm.displayName) configForm.displayName = getSystemName(value)
+  // 默认**全选**：产品口径是「配置好同步账号密码就能完整同步」，让用户再去逐个补勾
+  // 是反的。905 计工凭证除外 —— 它在引擎里是占位映射（写进 erp_purchase_order），
+  // 勾上只会往采购订单灌脏数据。
+  const src = sourceDetails.value.find((s: any) => s.systemCode === value)
+  const codes = ((src?.billTypes as any[]) || [])
+    .map((b: any) => String(b.code))
+    .filter((c: string) => c !== '905')
+  selectedBillTypes.value = codes
 }
 
 async function saveConfig() {
@@ -1108,6 +1168,42 @@ async function testConnection(id: number) {
     if (res?.connected) message.success(`连接成功 (${res?.latency}ms)`)
     else message.error(res?.message || '连接失败')
   } catch (e: any) { message.error(e?.message || '测试失败') }
+}
+
+/**
+ * 立即同步（手动触发一次全量）。
+ *
+ * 引擎是异步执行的：接口返回值只代表"任务已受理"，真正的结果要看「同步历史」。
+ * 首次迁移建议用全量把历史单据拉齐，之后交给 Cron 走增量。
+ */
+async function syncNow(cfg: any) {
+  syncingId.value = cfg.id
+  try {
+    const res = await request.post(`/v1/sync-config/${cfg.id}/sync?syncType=full`)
+    if (res?.success) {
+      message.success('同步任务已启动，请稍后在「同步历史」查看结果')
+      setTimeout(() => loadConfigs(), 3000)
+    } else {
+      message.error(res?.message || '触发同步失败')
+    }
+  } catch (e: any) {
+    message.error(e?.message || '触发同步失败')
+  } finally {
+    syncingId.value = null
+  }
+}
+
+/** 启用/停用同步：迁移完成后可停用，停用即不再定时同步也不再接受手动触发 */
+async function toggleStatus(cfg: any) {
+  const enabled = cfg.status !== 1
+  try {
+    await request.post(`/v1/sync-config/${cfg.id}/toggle?enabled=${enabled}`)
+    message.success(enabled ? '已启用同步' : '已停用同步，不会再从外部平台拉取数据')
+    await loadConfigs()
+    selectedConfig.value = configs.value.find((c: any) => c.id === cfg.id) || null
+  } catch (e: any) {
+    message.error(e?.message || '操作失败')
+  }
 }
 
 async function loadFieldMappings() {
@@ -1299,8 +1395,8 @@ function historyStatusColor(status: string): string {
 }
 
 onMounted(async () => {
+  // 来源清单必须先加载：单据类型与数据集合分组都从它派生
   await loadSources()
-  await loadBillTypes()
   await loadConfigs()
 })
 </script>
@@ -1310,6 +1406,7 @@ onMounted(async () => {
 .page-header-left { flex: 1; }
 .page-title { margin: 8px 0 4px; font-size: 20px; font-weight: 600; }
 .page-desc { margin: 0; color: #8c8c8c; font-size: 13px; }
+.form-tip { margin-left: 8px; color: #8c8c8c; font-size: 12px; }
 
 .main-tabs { margin-top: 16px; }
 

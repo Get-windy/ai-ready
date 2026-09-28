@@ -19,7 +19,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 BACKEND = os.path.join(ROOT, 'backend')
 TARGET_MODULES = [
     os.path.join(BACKEND, 'dms', 'src', 'main', 'java'),
-    os.path.join(BACKEND, 'erp', 'erp-delivery-route', 'src', 'main', 'java'),
+    os.path.join(BACKEND, 'dms', 'src', 'main', 'java', 'cn', 'aiedge', 'erp', 'delivery'),
 ]
 
 

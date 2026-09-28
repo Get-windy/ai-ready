@@ -1,8 +1,11 @@
 package cn.aiedge.base.service;
 
 import cn.aiedge.base.entity.SysUser;
+import cn.aiedge.base.entity.SysUserTenant;
 import cn.aiedge.base.mapper.SysUserMapper;
+import cn.aiedge.base.mapper.SysUserTenantMapper;
 import cn.aiedge.base.service.impl.SysUserServiceImpl;
+import cn.aiedge.common.exception.BusinessException;
 import cn.hutool.crypto.digest.BCrypt;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
@@ -33,6 +36,12 @@ class SysUserServiceTest {
 
     @Mock
     private SysUserMapper userMapper;
+
+    @Mock
+    private SysUserTenantMapper userTenantMapper;
+
+    @Mock
+    private AdminRoleGuard adminRoleGuard;
 
     @InjectMocks
     private SysUserServiceImpl userService;
@@ -81,6 +90,47 @@ class SysUserServiceTest {
         // then
         assertNotNull(userId);
         verify(userMapper).insert(any(SysUser.class));
+    }
+
+    /**
+     * 未显式传 status ⇒ 默认「启用」（1），并补建 sys_user_tenant 关联。
+     *
+     * <p>两条都是「新建用户能登录」的必要条件：登录门要求 {@code status == 1}，
+     * 登录分流要求 {@code sys_user_tenant(status=1)} 里有一行。此前 createUser 无条件写 0
+     * 且不建关联，新建账号怎么都登不进去（2026-09-28 修）。</p>
+     */
+    @Test
+    void testCreateUser_未传状态时默认启用并补建租户关联() {
+        // given：密码需满足复杂度策略（大小写 + 数字 + 特殊，≥8 位）
+        SysUser newUser = new SysUser()
+                .setTenantId(1L)
+                .setUsername("brandnew")
+                .setPassword("Passw0rd!23");
+        when(userMapper.selectByUsername("brandnew", 1L)).thenReturn(null);
+        when(userMapper.insert(any(SysUser.class))).thenReturn(1);
+
+        // when
+        userService.createUser(newUser);
+
+        // then
+        assertEquals(Integer.valueOf(1), newUser.getStatus(), "未显式传 status 时应默认启用（1）");
+        verify(userTenantMapper).insert(any(SysUserTenant.class));
+    }
+
+    /** 调用方显式传了 status ⇒ 原样保留，不被服务层改写（表单里的「状态」单选项不该被吞掉） */
+    @Test
+    void testCreateUser_显式传入的状态不被吞掉() {
+        SysUser newUser = new SysUser()
+                .setTenantId(1L)
+                .setUsername("disabled_one")
+                .setPassword("Passw0rd!23")
+                .setStatus(0);
+        when(userMapper.selectByUsername("disabled_one", 1L)).thenReturn(null);
+        when(userMapper.insert(any(SysUser.class))).thenReturn(1);
+
+        userService.createUser(newUser);
+
+        assertEquals(Integer.valueOf(0), newUser.getStatus(), "显式传入的 status 必须原样保留");
     }
 
     @Test
@@ -207,6 +257,29 @@ class SysUserServiceTest {
         userService.updateUserStatus(1L, 1);
 
         // then
+        verify(userMapper).updateById(any(SysUser.class));
+    }
+
+    /**
+     * 管理员守卫按「1=启用」判定：请求**停用**（0）必须被拒，请求启用（1）放行。
+     *
+     * <p>此前守卫写成 {@code status != 0}（旧约定「0=正常」），方向与登录门相反 ——
+     * 传 0 停用租户管理员时守卫不触发，人就被真的停掉了；而传 1 反而被误拒。</p>
+     */
+    @Test
+    void testUpdateUserStatus_租户管理员不可被停用() {
+        SysUser existing = new SysUser().setId(1L).setUsername("tenantadmin").setStatus(1);
+        when(userMapper.selectById(1L)).thenReturn(existing);
+        when(adminRoleGuard.isTenantAdmin(1L)).thenReturn(true);
+        when(userMapper.updateById(any(SysUser.class))).thenReturn(1);
+
+        // 停用（0）被拒
+        BusinessException denied = assertThrows(BusinessException.class,
+                () -> userService.updateUserStatus(1L, 0));
+        assertTrue(denied.getMessage().contains("不可禁用"), "实际提示: " + denied.getMessage());
+
+        // 启用（1）放行
+        userService.updateUserStatus(1L, 1);
         verify(userMapper).updateById(any(SysUser.class));
     }
 }

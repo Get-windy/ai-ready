@@ -18,7 +18,7 @@ sys.stdout = io.TextIOWrapper(sys.stdout.buffer, encoding='utf-8', errors='repla
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 MODULES = [
     ('dms', os.path.join(ROOT, 'backend', 'dms', 'src', 'main', 'java')),
-    ('erp-delivery-route', os.path.join(ROOT, 'backend', 'erp', 'erp-delivery-route', 'src', 'main', 'java')),
+    ('erp-delivery-route', os.path.join(ROOT, 'backend', 'dms', 'src', 'main', 'java', 'cn', 'aiedge', 'erp', 'delivery')),
     ('core-base/trade', os.path.join(ROOT, 'backend', 'core', 'base', 'core-base', 'src', 'main', 'java', 'cn', 'aiedge', 'trade')),
     # erp-sales 只取配送直达型菜单消费的物流控制器
     ('erp-sales/logistics', os.path.join(ROOT, 'backend', 'erp', 'erp-sales', 'src', 'main', 'java', 'cn', 'aiedge', 'erp', 'sale', 'controller'),

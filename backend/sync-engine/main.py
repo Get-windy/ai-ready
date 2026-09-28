@@ -38,7 +38,7 @@ async def run_once_legacy(
 
     仅在没有 sync_data_source 表或需要测试单个配置时使用。
     """
-    from adapters.sources.ql361 import QL361SourceAdapter
+    from adapters.sources import create_source
     from adapters.targets.ai_ready import AiReadyTargetAdapter
 
     username = settings.SOURCE_USERNAME
@@ -51,7 +51,16 @@ async def run_once_legacy(
         )
         sys.exit(1)
 
-    source = QL361SourceAdapter(
+    # 同步数据必须归属某个租户：once 模式必须显式给出 SOURCE_TENANT_ID
+    if int(settings.SOURCE_TENANT_ID or 0) <= 0:
+        print(
+            "错误: once 模式必须设置 SOURCE_TENANT_ID（同步数据要归属的租户）\n"
+            "多租户场景请改用 --mode incremental/full（配置取自 sync_data_source 表）"
+        )
+        sys.exit(1)
+
+    source = create_source(
+        settings.SOURCE_TYPE,
         username=username,
         password=password,
         base_url=settings.SOURCE_BASE_URL,
@@ -61,6 +70,10 @@ async def run_once_legacy(
     pipeline = SyncPipeline(
         source=source,
         target=target,
+        tenant_id=settings.SOURCE_TENANT_ID,
+        config_id=settings.SOURCE_CONFIG_ID,
+        config_name="once-mode",
+        trigger_type="manual",
         page_size=settings.PAGE_SIZE,
         page_delay=settings.PAGE_DELAY,
         max_retries=settings.MAX_RETRIES,

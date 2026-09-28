@@ -65,8 +65,12 @@ export const tenantModuleApi = {
    *
    * tenantId 按字符串传，理由见 {@link ModuleAssignPayload.tenantId}。
    */
-  getValidModuleCodes(tenantId?: string): Promise<ApiResponse<string[]>> {
-    return request.get('/tenant-module/valid-codes', { params: { tenantId } })
+  getValidModuleCodes(tenantId?: string): Promise<string[]> {
+    // ⚠️ 返回的是**解包后的裸数组**（utils/request.ts 的成功分支已把 wrapper 的 data 取出来）。
+    // 这里原标注为 `ApiResponse<string[]>`，调用方据此写了 `res.data` ⇒ 恒为 undefined
+    // ⇒ 路由模块校验对一切模块判 false（详见 stores/user.ts#loadValidModuleCodes 的注释）。
+    // 类型标注必须与运行时形状一致，否则这类缺陷会静默复发。
+    return request.get('/tenant-module/valid-codes', { params: { tenantId } }) as any
   },
 
   /**

@@ -1,6 +1,7 @@
 package cn.aiedge.base.controller;
 
 import cn.aiedge.base.dto.RoleEffectivePermissionVO;
+import cn.aiedge.base.dto.RoleUserVO;
 import cn.aiedge.base.entity.SysRole;
 import cn.aiedge.base.event.PermissionChangeEvent;
 import cn.aiedge.base.log.annotation.OperationLog;
@@ -123,6 +124,18 @@ public class SysRoleController {
     public Result<List<Long>> getRolePermissions(@PathVariable Long id) {
         List<Long> permissionIds = roleService.getRolePermissionIds(id);
         return Result.ok(permissionIds);
+    }
+
+    @Operation(summary = "获取角色下的用户成员",
+            description = "「岗位权限」页的「谁有这角色」区块：返回以 sys_user_role 关联到该角色、"
+                    + "且未删除的用户精简信息（不含密码哈希）。租户隔离靠 MyBatis-Plus 租户拦截器"
+                    + "对 sys_user_role / sys_user 自动注入会话租户条件，详见 SysRoleMapper#selectUsersByRoleId。")
+    // 权限码复用同文件 GET /{id} 的 tenant-admin:role:detail —— 「谁能看角色详情」与
+    // 「谁是这角色的成员」是同一个信息层级，不新增权限码（新增要配迁移，本任务不需要）。
+    @SaCheckPermission("tenant-admin:role:detail")
+    @GetMapping("/{id}/users")
+    public Result<List<RoleUserVO>> getRoleUsers(@PathVariable Long id) {
+        return Result.ok(roleService.getRoleUsers(id));
     }
 
     @Operation(summary = "获取角色菜单")

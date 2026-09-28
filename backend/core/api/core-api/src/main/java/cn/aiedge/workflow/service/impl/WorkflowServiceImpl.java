@@ -49,7 +49,7 @@ import java.util.function.Consumer;
  *
  * 审批人解析：user 直取用户ID；role 经 sys_role.role_code → sys_user_role；
  * leader 取流程发起者所在部门的负责人，dept_leader 取节点配置部门的负责人；
- * dept 取节点配置部门（approverIds 逐项为部门ID）的全体正常成员（sys_user.status=0，仅本部门不递归）。
+ * dept 取节点配置部门（approverIds 逐项为部门ID）的全体正常成员（sys_user.status=1 启用，仅本部门不递归）。
  * sys_dept.leader（字符串）按 用户ID(纯数字) → username → real_name 顺序解析 sys_user；
  * 部门 leader 为空或解析失败时沿 parent 链向上找，全链无果则落占位任务（assignee_id 为空）。
  *
@@ -1621,7 +1621,7 @@ public class WorkflowServiceImpl implements WorkflowService {
      * applicant_self: 申请人本人；leader: 发起者所在部门的负责人；
      * dept_leader: 节点配置部门（approverIds 为部门ID）的负责人；
      * dept: 节点配置部门（approverIds 逐项为部门ID）的全体正常成员
-     * （sys_user.status=0 且未删除，仅本部门不递归子部门）；部门无成员或不存在时返回空，由调用方落占位任务。
+     * （sys_user.status=1 启用且未删除，仅本部门不递归子部门）；部门无成员或不存在时返回空，由调用方落占位任务。
      */
     private List<Long> resolveAssignees(WorkflowNode node, Long applicantId, Long tenantId) {
         String approverType = node.getApproverType() != null ? node.getApproverType() : "user";

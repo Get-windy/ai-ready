@@ -218,7 +218,7 @@ public class SetAppCenterController {
      * <p>2026-09-18 实核 devdb：全库与「物流」相关的表为
      * {@code dms_logistics_ship}（物流发货单）、{@code erp_sale_order_logistics} /
      * {@code erp_purchase_order_logistics}（订单物流信息）、{@code erp_partner_logistics_ext}
-     * （合作物流扩展）、{@code dms_channel_callback_log}（渠道回调），
+     * （合作物流扩展；2026-09-28 已随 erp_partner 系列一并 DROP）、{@code dms_channel_callback_log}（渠道回调），
      * <b>没有任何一张记录「对外部运单轨迹的查询次数」</b>；代码侧也未检索到快递轨迹查询的对接实现
      * （无 快递100 / 运单查询 之类的 client 调用）。故本系统确实不具备该计量口径，
      * 保持「未接入」并写清缺什么（不在此处造表、造数）。</p>

@@ -15,8 +15,11 @@
         :selected-category-id="selectedCategoryId"
         :category-expanded-keys="expandedKeys"
         :current-path="currentPath"
-        :tabs="[]"
-        :show-table-footer="true"
+        :tabs="pageTabs"
+        :active-tab="activeTab"
+        :show-category-panel="activeTab === 'list'"
+        :show-table-footer="activeTab === 'list'"
+        @tab-change="handleTabChange"
         @category-select="handleCategorySelect"
         @category-expand="(keys: any[]) => (expandedKeys = keys)"
         @category-add="openCategoryModal(null)"
@@ -46,8 +49,11 @@
           <span class="tree-node-name">{{ node.categoryName }}</span>
         </template>
 
-        <!-- ═══ 工具栏 ═══ -->
-        <template #toolbar-left>
+        <!-- ═══ 工具栏（等级子标签下不适用，隐藏） ═══ -->
+        <template
+          v-if="activeTab === 'list'"
+          #toolbar-left
+        >
           <a-button
             type="primary"
             class="btn-add"
@@ -63,7 +69,10 @@
           </a-button>
         </template>
 
-        <template #toolbar-right>
+        <template
+          v-if="activeTab === 'list'"
+          #toolbar-right
+        >
           <a-space :size="8">
             <a-button
               size="small"
@@ -138,7 +147,10 @@
 
         <!-- ═══ 查询区 ═══ -->
         <template #search-fields>
-          <div class="search-row">
+          <div
+            v-if="activeTab === 'list'"
+            class="search-row"
+          >
             <div
               v-if="isQueryVisible('keyword')"
               class="search-item"
@@ -196,7 +208,15 @@
 
         <!-- ═══ 数据表 ═══ -->
         <template #table>
+          <!-- 等级子标签：其他往来单位等级的维护落点（2026-09-28 等级体系重构。
+               混用表 biz_party_grade，靠 gradeScope 区分类型；本页单位类型固定 OTHER） -->
+          <PartyGradePanel
+            v-if="activeTab === 'grade'"
+            kind="other"
+            grade-scope="OTHER"
+          />
           <BillDetailTable
+            v-else
             ref="tableRef"
             :columns="columns"
             :data-source="tableData"
@@ -457,6 +477,7 @@ import BillDetailTable from '@/components/BillFormPage/BillDetailTable/index.vue
 import PageConfigPanel from '@/components/PageConfigPanel/index.vue'
 import BaseDataImportWizard from '@/components/business/BaseDataImportWizard/index.vue'
 import StandardPagination from '@/components/Pagination/Pagination.vue'
+import PartyGradePanel from '@/views/md/components/PartyGradePanel.vue'
 import type { DetailColumnConfig } from '@/components/BillFormPage/BillDetailTable/types'
 import {
   partnerApi,
@@ -481,6 +502,18 @@ const ROOT_CATEGORY_ID = '0'
 const storageKey = 'md-partner-columns'
 /** 页面配置（查询条件 / 功能按钮）存储键 */
 const pageConfigStorageKey = 'md-partner-page-config'
+
+// ═══ 子标签（2026-09-28 等级体系重构：其他类型的等级走混用表 biz_party_grade，
+//     在此页开「其他单位等级」子标签作为维护落点，gradeScope 固定为 OTHER） ═══
+const pageTabs = [
+  { key: 'list', label: '其他往来单位' },
+  { key: 'grade', label: '其他单位等级' },
+]
+const activeTab = ref('list')
+
+function handleTabChange(key: string) {
+  activeTab.value = key
+}
 
 // ═══ 查询条件 ═══
 const statusOptions = [

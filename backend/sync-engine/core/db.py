@@ -47,6 +47,43 @@ async def get_session() -> AsyncGenerator[AsyncSession, None]:
         yield session
 
 
+_CONFIG_COLUMNS = """
+    id, tenant_id, source_type, display_name,
+    source_username, source_password,
+    base_url, sync_mode, sync_cron,
+    heartbeat_interval, bill_types, sync_direction, status
+"""
+
+
+def _row_to_config(row) -> dict:
+    import json
+
+    bill_types = []
+    if row.bill_types:
+        try:
+            bill_types = json.loads(row.bill_types)
+        except (json.JSONDecodeError, TypeError):
+            bill_types = []
+
+    return {
+        "id": row.id,
+        "tenant_id": row.tenant_id,
+        "source_type": row.source_type,
+        "display_name": row.display_name,
+        "source_username": row.source_username,
+        "source_password": row.source_password,
+        "base_url": row.base_url or "",
+        # 同步方向固定为 inbound（用户裁定：外部平台只读，绝不回写）
+        "sync_direction": "inbound",
+        # 0=停用 1=启用（迁移完成后由租户自行停用，见 orchestrator.sync_config 的校验）
+        "status": row.status,
+        "sync_mode": row.sync_mode or "incremental",
+        "sync_cron": row.sync_cron or "",
+        "heartbeat_interval": row.heartbeat_interval or 300,
+        "bill_types": bill_types,
+    }
+
+
 async def get_tenant_configs() -> list[dict]:
     """
     从数据库读取所有启用的租户同步配置
@@ -54,7 +91,7 @@ async def get_tenant_configs() -> list[dict]:
     Returns:
         [{
             "id": 1,
-            "tenant_id": 1,
+            "tenant_id": 2,
             "source_type": "ql361",
             "source_username": "xxx",
             "source_password": "xxx",
@@ -67,12 +104,8 @@ async def get_tenant_configs() -> list[dict]:
     """
     async with get_session_factory()() as session:
         result = await session.execute(
-            text("""
-                SELECT
-                    id, tenant_id, source_type,
-                    source_username, source_password,
-                    base_url, sync_mode, sync_cron,
-                    heartbeat_interval, bill_types
+            text(f"""
+                SELECT {_CONFIG_COLUMNS}
                 FROM sync_data_source
                 WHERE status = 1 AND deleted = 0
                 ORDER BY tenant_id
@@ -80,30 +113,33 @@ async def get_tenant_configs() -> list[dict]:
         )
         rows = result.fetchall()
 
-    configs = []
-    for row in rows:
-        import json
-        bill_types = []
-        if row.bill_types:
-            try:
-                bill_types = json.loads(row.bill_types)
-            except (json.JSONDecodeError, TypeError):
-                bill_types = ["601", "604", "504", "801"]
+    return [_row_to_config(row) for row in rows]
 
-        configs.append({
-            "id": row.id,
-            "tenant_id": row.tenant_id,
-            "source_type": row.source_type,
-            "source_username": row.source_username,
-            "source_password": row.source_password,
-            "base_url": row.base_url or "https://www.ql361.com",
-            "sync_mode": row.sync_mode or "incremental",
-            "sync_cron": row.sync_cron or "*/30 * * * *",
-            "heartbeat_interval": row.heartbeat_interval or 300,
-            "bill_types": bill_types,
-        })
 
-    return configs
+async def get_config_by_id(config_id: int) -> dict | None:
+    """按 id 读取单条同步配置（忽略启用状态，供手动触发使用）"""
+    async with get_session_factory()() as session:
+        result = await session.execute(
+            text(f"""
+                SELECT {_CONFIG_COLUMNS}
+                FROM sync_data_source
+                WHERE id = :cid AND deleted = 0
+            """),
+            {"cid": config_id},
+        )
+        row = result.fetchone()
+
+    return _row_to_config(row) if row else None
+
+
+async def touch_last_sync_time(config_id: int) -> None:
+    """更新配置的最后同步时间（Java 端「外链同步」列表要展示）"""
+    async with get_session_factory()() as session:
+        await session.execute(
+            text("UPDATE sync_data_source SET last_sync_time = NOW() WHERE id = :cid"),
+            {"cid": config_id},
+        )
+        await session.commit()
 
 
 async def close_engine() -> None:

@@ -1,25 +1,83 @@
 """
 名称 → ID 解析器
 
-自动查询或创建客户、供应商、仓库等参照数据。
+自动查询或创建客户、供应商、仓库、商品等参照数据。
 实现"导入即自动创建"，无需手动维护参照表。
+
+⚠️ 为什么必须自动建档：
+   业务单据的 `customer_id` / `supplier_id` / `warehouse_id` / `product_id` 都是
+   指向**资料表**的外键。资料没同步时这些外键只能解析成 0 ——
+   用户看到的就是「订单里客户是空的、商品行全是空」。2026-09-27 实测正是如此。
+   本模块让单据同步**顺带把用到的资料档案建出来**，所以即使基础资料接口暂时拿不到
+   （ql361 的客户/商品列表接口方法名尚未确认），单据也不会挂着空外键。
+
+   顺带的好处：ql361 商品明细行本身就带着相当完整的商品属性
+   （条码/规格/单位/品牌/零售价/成本价/图片/重量/体积/税率/保质期），
+   建出来的商品档案是**可用**的，不是只有一个名字的空壳。
 """
 from __future__ import annotations
 
 import hashlib
-from typing import Any, Dict
+from datetime import date, datetime
+from typing import Any, Dict, List, Optional, Tuple
 
 from loguru import logger
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from core.ids import next_id
+
 
 def _generate_code(name: str, prefix: str = "QL") -> str:
-    """根据名称生成唯一编码"""
+    """根据名称生成唯一编码（仅在没有真实编码可用时兜底）"""
     if not name:
         name = "unknown"
     h = hashlib.md5(name.encode("utf-8")).hexdigest()[:8].upper()
     return f"{prefix}-{h}"
+
+
+def _coerce(value: Any, db_type: str) -> Any:
+    """把源值转成目标列能接受的形式（避免 bigint 收到 str 之类整批 abort）"""
+    if value is None:
+        return None
+    t = (db_type or "").lower()
+    if t in ("integer", "bigint", "smallint"):
+        s = str(value).strip()
+        # ⚠️ **先试精确的 int()，不要一上来就经过 float**：
+        #    float 只有 53 位尾数，而本系统的雪花 ID / tenant_id 有 61 位 ——
+        #    `int(float("2104228493089542145"))` == 210422849308954214**4**，
+        #    整整差 1（2026-09-28 实测：自动建的客户/商品档案全落到了**隔壁租户**上，
+        #    本租户查询一条也看不到，单据外键却指着别人的档案 —— 跨租户数据串台）。
+        try:
+            return int(s)
+        except (ValueError, TypeError):
+            pass
+        try:
+            return int(float(s))
+        except (ValueError, TypeError):
+            return None
+    if t in ("numeric", "real", "double precision", "money"):
+        try:
+            return float(str(value).replace(",", ""))
+        except (ValueError, TypeError):
+            return None
+    if t.startswith("timestamp") or t == "date":
+        if isinstance(value, datetime):
+            return value
+        if isinstance(value, date):
+            return datetime.combine(value, datetime.min.time())
+        s = str(value).strip()
+        for fmt in ("%Y-%m-%d %H:%M:%S", "%Y-%m-%dT%H:%M:%S", "%Y-%m-%d"):
+            try:
+                return datetime.strptime(s[:19 if "H" in fmt else 10], fmt)
+            except ValueError:
+                continue
+        return None
+    if t == "boolean":
+        return bool(value)
+    # 其余按文本处理；过长值截断到 4000 以免 varchar 越界
+    s = str(value)
+    return s[:4000]
 
 
 class NameResolver:
@@ -30,9 +88,9 @@ class NameResolver:
 
     Examples:
         >>> async with session.begin():
-        ...     r = NameResolver(session)
+        ...     r = NameResolver(session, tenant_id=2104228493089542145)
         ...     cid = await r.resolve_customer("某客户")
-        ...     wid = await r.resolve_warehouse("成品仓库")
+        ...     pid = await r.resolve("product", "某商品", extra={"product_code": "P001"})
     """
 
     _ENTITY_CONFIG = {
@@ -40,23 +98,65 @@ class NameResolver:
             "table": "crm_customer",
             "name_col": "customer_name",
             "code_col": "customer_code",
-            "required": ["customer_name", "customer_code", "status", "tenant_id"],
             "defaults": {"status": 1, "deleted": 0},
         },
         "supplier": {
             "table": "erp_supplier",
             "name_col": "supplier_name",
             "code_col": "supplier_code",
-            "required": ["supplier_name", "supplier_code", "status", "tenant_id"],
             "defaults": {"status": 1, "deleted": 0},
         },
         "warehouse": {
             "table": "erp_warehouse",
             "name_col": "warehouse_name",
             "code_col": "warehouse_code",
-            "required": ["warehouse_name", "warehouse_code"],
-            "defaults": {"deleted": 0},
+            "defaults": {"status": 1, "deleted": 0},
         },
+        # 商品：erp_product.status 是**字符串**列（'1' 启用），别写成 int
+        "product": {
+            "table": "erp_product",
+            "name_col": "product_name",
+            "code_col": "product_code",
+            "defaults": {"status": "1", "deleted": 0},
+        },
+    }
+
+    # 建档时顺便落库的业务属性：{实体: [(源数据里的列, 目标表的列)]}
+    # 只在**新建**档案时使用；命中已有档案不会覆盖用户维护过的数据。
+    _ENTITY_EXTRA: Dict[str, List[Tuple[str, str]]] = {
+        "customer": [
+            ("customer_code", "customer_code"),           # 与 code_col 重合，会自动去重
+            ("contact_phone", "business_contact_phone"),
+            ("receiver_phone", "phone"),
+            ("shipping_address", "address"),
+            ("customer_level", "customer_level"),
+            ("tax_no", "tax_number"),
+            ("bank_name", "bank_name"),
+            ("bank_account", "bank_account"),
+        ],
+        "supplier": [
+            ("supplier_code", "supplier_code"),
+        ],
+        "warehouse": [
+            ("warehouse_code", "warehouse_code"),
+            ("warehouse_name", "warehouse_name"),
+        ],
+        "product": [
+            ("product_code", "product_code"),             # 与 code_col 重合，会自动去重
+            ("barcode", "barcode"),
+            ("specification", "spec"),
+            ("unit", "unit"),
+            ("brand", "brand"),
+            ("model", "model"),
+            ("origin", "origin"),
+            ("retail_price", "retail_price"),
+            ("cost_price", "cost_price"),
+            ("image", "image_url"),
+            ("weight", "weight"),
+            ("volume", "volume"),
+            ("tax_rate", "tax_rate"),
+            ("shelf_life", "shelf_life_days"),
+        ],
     }
 
     def __init__(self, session: AsyncSession, tenant_id: int = 1):
@@ -64,49 +164,124 @@ class NameResolver:
         self._tenant_id = tenant_id
         # {entity_type: {name_lower: id}}
         self._cache: Dict[str, Dict[str, int]] = {}
+        # {entity_type: {code: id}}：商品等按编码查更准
+        self._code_cache: Dict[str, Dict[str, int]] = {}
+        # {table: {column: data_type}}
+        self._col_types: Dict[str, Dict[str, str]] = {}
         # 追踪新创建的记录数
         self._created: Dict[str, int] = {}
 
-    async def resolve(self, entity_type: str, name: str) -> int:
-        """解析名称到 ID，不存在则自动创建"""
-        if not name or not name.strip():
+    # ── 内省 ──
+
+    async def _table_columns(self, table: str) -> Dict[str, str]:
+        """目标表列名 → 数据类型（建档时做类型转换用），会话内缓存"""
+        cached = self._col_types.get(table)
+        if cached is not None:
+            return cached
+        rows = await self._session.execute(
+            text(
+                "SELECT column_name, data_type FROM information_schema.columns "
+                "WHERE table_schema='public' AND table_name=:t"
+            ),
+            {"t": table},
+        )
+        cols = {r[0]: r[1] for r in rows.fetchall()}
+        self._col_types[table] = cols
+        return cols
+
+    # ── 主入口 ──
+
+    async def resolve(
+        self,
+        entity_type: str,
+        name: str,
+        extra: Optional[Dict[str, Any]] = None,
+    ) -> int:
+        """
+        解析名称到 ID，不存在则自动创建。
+
+        Args:
+            entity_type: customer / supplier / warehouse / product
+            name:        名称
+            extra:       建档时想一并写入的属性（键为**源数据结构里的列名**），
+                         另外 `code_col` 的值会被当作真实编码优先使用
+                         （例如商品用 ql361 的 gcode，而不是生成的哈希码）。
+        """
+        if not name or not str(name).strip():
             return 0
 
-        name_key = name.strip().lower()
+        name = str(name).strip()
+        name_key = name.lower()
+        extra = extra or {}
         cfg = self._ENTITY_CONFIG.get(entity_type)
         if not cfg:
             return 0
 
-        # 缓存命中
+        code_col = cfg["code_col"]
+        real_code = extra.get(code_col)
+        real_code = str(real_code).strip() if real_code not in (None, "") else None
+
+        # 1) 编码命中缓存（比名称更准：同名不同编码是两个商品）
+        code_cache = self._code_cache.setdefault(entity_type, {})
+        if real_code and real_code in code_cache:
+            return code_cache[real_code]
+
+        # 2) 名称命中缓存
         cache = self._cache.setdefault(entity_type, {})
         if name_key in cache:
             return cache[name_key]
 
-        # 数据库查找
         table = cfg["table"]
         name_col = cfg["name_col"]
-        row = await self._session.execute(
-            text(
-                f"SELECT id FROM {table} "
-                f"WHERE LOWER({name_col}) = :name AND deleted = 0 "
-                f"LIMIT 1"
-            ),
-            {"name": name_key},
-        )
-        existing = row.scalar_one_or_none()
+
+        # 3) 数据库查找：**必须限定本租户** —— 不同租户的同名客户/供应商是两条独立档案，
+        #    漏 tenant_id 会把 A 租户的单据挂到 B 租户的往来单位上（跨租户数据串台）。
+        existing: Optional[int] = None
+        if real_code:
+            row = await self._session.execute(
+                text(
+                    f"SELECT id FROM {table} "
+                    f"WHERE {code_col} = :code AND tenant_id = :tid AND deleted = 0 LIMIT 1"
+                ),
+                {"code": real_code, "tid": self._tenant_id},
+            )
+            found = row.scalar_one_or_none()
+            if found is not None:
+                existing = int(found)
+
+        if existing is None:
+            row = await self._session.execute(
+                text(
+                    f"SELECT id FROM {table} "
+                    f"WHERE LOWER({name_col}) = :name AND tenant_id = :tid AND deleted = 0 "
+                    f"LIMIT 1"
+                ),
+                {"name": name_key, "tid": self._tenant_id},
+            )
+            found = row.scalar_one_or_none()
+            if found is not None:
+                existing = int(found)
 
         if existing is not None:
             cache[name_key] = existing
+            if real_code:
+                code_cache[real_code] = existing
             return existing
 
-        # 自动创建
-        new_id = await self._auto_create(entity_type, name, cfg)
+        # 4) 自动创建
+        new_id = await self._auto_create(entity_type, name, cfg, extra)
         if new_id:
             cache[name_key] = new_id
+            if real_code:
+                code_cache[real_code] = new_id
         return new_id
 
     async def _auto_create(
-        self, entity_type: str, name: str, cfg: dict
+        self,
+        entity_type: str,
+        name: str,
+        cfg: dict,
+        extra: Dict[str, Any],
     ) -> int:
         """自动创建参照记录"""
         table = cfg["table"]
@@ -114,45 +289,91 @@ class NameResolver:
         code_col = cfg["code_col"]
         defaults = cfg.get("defaults", {})
 
-        cols = [name_col, code_col]
-        params: dict = {
-            "name_val": name.strip(),
-            "code_val": _generate_code(name),
-        }
+        col_types = await self._table_columns(table)
+
+        # 真实编码优先（商品用 ql361 的 gcode、客户用 dcode），拿不到才生成哈希码
+        real_code = extra.get(code_col)
+        code_val = str(real_code).strip() if real_code not in (None, "") else _generate_code(name)
+
+        cols: List[str] = []
+        params: Dict[str, Any] = {}
+
+        def put(col: str, val: Any) -> None:
+            if col in cols or col not in col_types:
+                return
+            coerced = _coerce(val, col_types.get(col, "character varying"))
+            if coerced is None:
+                return
+            cols.append(col)
+            params[col] = coerced
+
+        put(name_col, name)
+        put(code_col, code_val)
 
         for k, v in defaults.items():
-            # tenant_id 可能是 int 或 varchar 类型，统一转字符串安全
-            val = str(self._tenant_id) if k == "tenant_id" else v
-            cols.append(k)
-            params[k] = val
+            # ⚠️ 不要对 tenant_id 做 str()：本仓的 tenant_id 列都是 **bigint**，
+            #    传字符串会被 asyncpg 拒（`'str' object cannot be interpreted as an integer`），
+            #    而且这条错误在自动建档路径上只是 WARNING —— 表现为"供应商/客户档案永远建不出来"。
+            put(k, self._tenant_id if k == "tenant_id" else v)
+
+        # 盖租户章：这几张表都有 tenant_id 列，漏掉会写出 tenant_id = NULL 的行
+        # —— 正常查询一条也看不到（孤儿档案）。
+        put("tenant_id", self._tenant_id)
+
+        # 顺带把源数据里已有的档案属性建进去，让档案是"可用"的而不是空壳
+        for src_col, dst_col in self._ENTITY_EXTRA.get(entity_type, []):
+            if dst_col in (name_col, code_col):
+                continue
+            val = extra.get(src_col)
+            if val in (None, ""):
+                continue
+            put(dst_col, val)
+
+        # 主键必须由应用层给：本系统主键是雪花（MyBatis-Plus ASSIGN_ID），
+        # erp_supplier / erp_product 等表的 id 列**没有** nextval 默认值，不给就 NOT NULL 违约
+        # （2026-09-27 实测：自动建供应商失败 → 事务 abort → 整批采购订单全灭）。
+        if "id" in col_types:
+            cols.append("id")
+            params["id"] = next_id()
+
+        if not cols:
+            return 0
 
         try:
-            result = await self._session.execute(
-                text(
-                    f"INSERT INTO {table} ({', '.join(cols)}) "
-                    f"VALUES (:{', :'.join(params.keys())}) "
-                    f"RETURNING id"
-                ),
-                params,
-            )
-            new_id = result.scalar_one()
+            # 单条一个 SAVEPOINT：建参照失败不能把整批单据的事务打成 aborted
+            async with self._session.begin_nested():
+                result = await self._session.execute(
+                    text(
+                        f"INSERT INTO {table} ({', '.join(cols)}) "
+                        f"VALUES (:{', :'.join(params.keys())}) "
+                        f"RETURNING id"
+                    ),
+                    params,
+                )
+                new_id = result.scalar_one()
             self._created[entity_type] = self._created.get(entity_type, 0) + 1
             logger.debug("自动创建 {}: [{}] id={}", entity_type, name, new_id)
-            return new_id
+            return int(new_id)
         except Exception as e:
-            logger.warning("创建 {} [{}] 失败: {}", entity_type, name, e)
+            logger.warning(
+                "创建 {} [{}] 失败: {}",
+                entity_type, name, str(e).strip().splitlines()[0][:180],
+            )
             return 0
 
     # ── 便捷方法 ──
 
-    async def resolve_customer(self, name: str) -> int:
-        return await self.resolve("customer", name)
+    async def resolve_customer(self, name: str, extra: Optional[Dict[str, Any]] = None) -> int:
+        return await self.resolve("customer", name, extra)
 
-    async def resolve_supplier(self, name: str) -> int:
-        return await self.resolve("supplier", name)
+    async def resolve_supplier(self, name: str, extra: Optional[Dict[str, Any]] = None) -> int:
+        return await self.resolve("supplier", name, extra)
 
-    async def resolve_warehouse(self, name: str) -> int:
-        return await self.resolve("warehouse", name)
+    async def resolve_warehouse(self, name: str, extra: Optional[Dict[str, Any]] = None) -> int:
+        return await self.resolve("warehouse", name, extra)
+
+    async def resolve_product(self, name: str, extra: Optional[Dict[str, Any]] = None) -> int:
+        return await self.resolve("product", name, extra)
 
     @property
     def stats(self) -> Dict[str, int]:
@@ -162,15 +383,24 @@ class NameResolver:
             **{f"{k}_created": v for k, v in self._created.items()},
         }
 
+    @property
+    def created_total(self) -> int:
+        """累计新建的档案数（供调用方汇总）"""
+        return sum(self._created.values())
+
 
 # ── 名称列 → FK 列映射规则 ──
-
-NAME_FK_RULES = [
+#
+# (数据里的名称列, 目标表的外键列, 实体类型)
+# ⚠️ 商品这条是 2026-09-28 加的：没有它，明细行的 `product_id` 恒为 0，
+#    表现就是「订单里的商品全是空的」。
+NAME_FK_RULES: List[Tuple[str, str, str]] = [
     ("customer_name", "customer_id", "customer"),
     ("supplier_name", "supplier_id", "supplier"),
     ("warehouse_name", "warehouse_id", "warehouse"),
-    ("from_warehouse", "from_warehouse_id", "warehouse"),
-    ("to_warehouse", "to_warehouse_id", "warehouse"),
+    ("from_warehouse_name", "from_warehouse_id", "warehouse"),
+    ("to_warehouse_name", "to_warehouse_id", "warehouse"),
+    ("product_name", "product_id", "product"),
 ]
 
 
@@ -183,8 +413,10 @@ async def resolve_record_fks(
     将映射后的数据中的文本名称字段解析为 FK ID
 
     1. 遍历规则，找到 data 中的名称字段
-    2. 如果在目标表中不存在文本列，则移除
+    2. 如果目标表不存在该文本列，则移除（文本信息已进 ext_info 兜底）
     3. 如果目标表有对应的 FK 列，则解析名称并写入 ID
+       解析时会带上该条数据里已有的档案属性（编码/规格/条码/单位/价格…），
+       让自动建出来的档案是**可用**的，而不是只有名字的空壳。
 
     Args:
         data: 映射后的数据字典
@@ -197,15 +429,18 @@ async def resolve_record_fks(
     for name_col, fk_col, entity_type in NAME_FK_RULES:
         name_val = data.get(name_col)
         if not name_val:
+            # 名称列在目标表里不存在时也要清掉，避免把未知列带进 INSERT
+            if name_col in data and name_col not in existing_cols:
+                del data[name_col]
             continue
 
         # 文本列在目标表中不存在 → 移除
-        if name_col not in existing_cols:
+        if name_col not in existing_cols and name_col in data:
             del data[name_col]
 
         # 目标表有 FK 列 → 解析名称
         if fk_col in existing_cols:
-            id_ = await resolver.resolve(entity_type, str(name_val))
+            id_ = await resolver.resolve(entity_type, str(name_val), extra=data)
             if id_:
                 data[fk_col] = id_
 

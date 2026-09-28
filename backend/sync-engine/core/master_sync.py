@@ -1,0 +1,1478 @@
+"""
+基础资料（主数据）同步
+
+**为什么单独一个阶段**：单据同步只能"顺带"建出被单据用到的资料
+（实测商品 28、客户 15），而源系统的真实档案是商品 3283 / 客户 3357 / 供应商 211 /
+仓库 3 / 银行账户 34 —— 没被单据用到的资料一条也进不来。用户要的「配好账号密码
+就能完整同步」必须包含这一步。
+
+**方法名全部来自抓包**（见记忆 `ql361-api-map.md`），与直觉完全不同：
+客户是 `bas.customer.getlist`（不是 client）、仓库是 `bas.store.getlist`（不是 stock）、
+商品是 `bas.baseinfomanager.getlist?bastype=goods`（不是 goods）。
+
+执行顺序有依赖，`MASTER_ORDER` 已排好：
+    资料档案 → 商品分类 → 商品标签 → 客户等级 → 价格等级 → 等级价格关联
+
+⚠️ 本模块直接建表数据（不走 TargetAdapter 的业务表映射），因为它写的是**档案表**
+而不是单据表，字段映射规则完全不同（没有 billcode/billdate 那套）。
+"""
+from __future__ import annotations
+
+import asyncio
+import json
+import re
+from typing import Any, Dict, List, Optional, Tuple
+
+from loguru import logger
+
+from core.ids import next_id
+
+# ── 请求参数骨架 ──
+R_PAGE = {"orders": "", "parid": 0, "pagetype": "erp", "displaytype": "tree",
+          "pagerow": 1000, "pagenumber": 0}
+CP_BASE = {"pnode": "00000", "root": "00000", "keywords": "", "showline": False,
+           "showtree": False, "showstop": False}
+
+
+def _c(**kw) -> Dict[str, Any]:
+    base = dict(CP_BASE)
+    base.update(kw)
+    return base
+
+
+# ══════════════════════════════════════════════════════════════════
+# 数据源定义（全部经抓包验证）
+# ══════════════════════════════════════════════════════════════════
+
+# kind → (源方法, reportparam, conditionparam)
+SOURCES: Dict[str, Tuple[str, Dict[str, Any], Dict[str, Any]]] = {
+    "goods": ("cc.erp.bll.bas.baseinfomanager.getlist", R_PAGE,
+              _c(root="00000", bastype="goods", showtree=False, showstop="2", showline=True)),
+    "customer": ("cc.erp.bll.bas.customer.getlist", R_PAGE,
+                 _c(root="00001", bastype="customer", showstop=False, showline=True)),
+    "supplier": ("cc.erp.bll.bas.supplier.getlist", R_PAGE,
+                 _c(root="00002", bastype="supplier", showstop="2", showline=True)),
+    # 物流公司：同样是「往来单位」的一种（Party.roles 支持 LOGISTICS）
+    "logistics": ("cc.erp.bll.bas.logistics.getlist", R_PAGE,
+                  _c(root="00000", bastype="logistics", showline=True)),
+    "store": ("cc.erp.bll.bas.store.getlist", R_PAGE,
+              _c(root="00000", bastype="store", showtree=True)),
+    # ⚠️ 银行账户：pnode 必须指到「银行存款」节点；**不能带 underpnode**（会限制回 2 条）
+    "account": ("cc.erp.bll.bas.account.getlist",
+                {**R_PAGE, "pagetype": "bank", "displaytype": "list"},
+                _c(pnode="0000100002", root="00000", bastype="bank", pagetype="bank")),
+    # 商品分类：商品接口的树形模式
+    "category": ("cc.erp.bll.bas.baseinfomanager.getlist",
+                 {**R_PAGE, "displaytype": "tree"},
+                 _c(root="00000", bastype="goods", showtree=True, showstop="2", showline=False)),
+    # 商品标签
+    "tag": ("cc.erp.bll.bas.basgoodstags.getcanusedatalist", R_PAGE, {}),
+    # 客户类型（= 客户等级 + 价格关联都在这一份数据里）
+    "grade": ("cc.erp.bll.bas.dealertype.getlist", R_PAGE,
+              _c(root="00000", bastype="dealertype", showtree=True)),
+    # 商品品牌 / 计量单位 / 客户区域 —— 都走 `baseinfomanager` 的 bastype 分发
+    "brand": ("cc.erp.bll.bas.baseinfomanager.getlist", R_PAGE,
+              _c(root="00000", bastype="brand")),
+    "unit": ("cc.erp.bll.bas.baseinfomanager.getlist", R_PAGE,
+             _c(root="00000", bastype="unit")),
+    "region": ("cc.erp.bll.bas.baseinfomanager.getlist", R_PAGE,
+               _c(root="00000", bastype="region")),
+    # 商品条码：独立接口，数据量最大（实测 6138 条）
+    "barcode": ("cc.erp.bll.bas.barcode.getlist", R_PAGE, _c()),
+}
+
+# kind → (目标表, 幂等键列, [(源字段, 目标列)])
+TARGETS: Dict[str, Tuple[str, str, List[Tuple[str, str]]]] = {
+    "goods": ("erp_product", "product_code", [
+        ("fullname", "product_name"), ("code", "product_code"), ("spec", "spec"),
+        ("ufullname", "unit"), ("bufullname", "unit"), ("brandfullname", "brand"),
+        ("goodsclassname", "category"), ("shelflife", "shelf_life_days"),
+        ("saletaxrate", "tax_rate"), ("remark", "remark"),
+        ("easycode", "product_code_alias"), ("isstandard", "is_standard_product"),
+        ("urtailprice", "retail_price"), ("origin", "origin"), ("pattern", "model"),
+        ("imgurl", "image_url"), ("qty", "available_stock"),
+    ]),
+    # ★ 客户与供应商都是 **biz_party**（ERP 往来单位），用 `roles` 区分身份。
+    #   ⚠️ 不是 crm_customer（那是 CRM 模块的客户），也不是 erp_supplier
+    #      （该表**没有实体**，是遗留表）。用户两次强调过这个区分。
+    #   实体判据：`cn.aiedge.erp.party.entity.Party` → `@TableName("biz_party")`，
+    #   接口是 `MdCustomerController` / `PartyController`。
+    "customer": ("biz_party", "party_code", [
+        ("fullname", "party_name"), ("code", "party_code"),
+        ("briefname", "short_name"), ("address", "address"), ("tel", "phone"),
+        ("taxno", "tax_number"), ("bankname", "bank_name"),
+        ("accountno", "bank_account"), ("fax", "fax"),
+        ("legalperson", "legal_person"), ("memo", "remark"),
+        ("email", "email"), ("website", "website"),
+    ]),
+    "supplier": ("biz_party", "party_code", [
+        ("fullname", "party_name"), ("code", "party_code"),
+        ("briefname", "short_name"), ("address", "address"), ("tel", "phone"),
+        ("taxno", "tax_number"), ("bankname", "bank_name"),
+        ("accountno", "bank_account"), ("fax", "fax"),
+        ("legalperson", "legal_person"), ("memo", "remark"),
+        ("email", "email"), ("website", "website"),
+    ]),
+    # 物流公司：与客户/供应商同落 biz_party，身份换成 LOGISTICS
+    "logistics": ("biz_party", "party_code", [
+        ("fullname", "party_name"), ("code", "party_code"),
+        ("briefname", "short_name"), ("address", "address"), ("tel", "phone"),
+        ("taxno", "tax_number"), ("bankname", "bank_name"),
+        ("accountno", "bank_account"), ("fax", "fax"),
+        ("memo", "remark"), ("email", "email"),
+    ]),
+    # 商品品牌
+    "brand": ("erp_product_brand", "brand_name", [
+        ("fullname", "brand_name"), ("easycode", "mnemonic_code"),
+        ("remark", "remark"),
+    ]),
+    # 计量单位（落"单位字典"表；`erp_product_unit` 是商品的多单位，不是字典）
+    "unit": ("erp_product_unit_dict", "unit_name", [
+        ("fullname", "unit_name"), ("easycode", "mnemonic_code"),
+        ("remark", "remark"), ("isdefault", "is_default"),
+    ]),
+    # 客户区域（树，简化为平铺；parent_id 留待需要层级时再补）
+    "region": ("erp_customer_region", "region_code", [
+        ("rid", "region_code"), ("fullname", "region_name"),
+        ("stage", "region_level"), ("sonno", "sort_order"),
+    ]),
+    "store": ("erp_warehouse", "warehouse_code", [
+        ("fullname", "warehouse_name"), ("code", "warehouse_code"),
+        ("fulladdr", "address"), ("address", "address"),
+        ("dutyofficer", "contact_person"), ("easycode", "easy_code"),
+        ("memo", "remark"),
+    ]),
+    # ⚠️ finance_account **没有 account_code 列**（有 easy_code / subject_code）——
+    #    幂等键用 easy_code，写 account_code 会让整批"跳过 34 条"而不报错。
+    "account": ("finance_account", "easy_code", [
+        ("fullname", "account_name"), ("code", "subject_code"),
+        ("briefname", "brief_name"),
+        ("bankaccount", "bank_account"), ("bankaccountname", "account_holder"),
+        ("bankaddress", "bank_name"), ("easycode", "easy_code"),
+        ("memo", "remark"), ("nature", "account_type"),
+    ]),
+}
+
+# pricegrade / gradeprice 是**从客户等级派生**出来的（ql361 没有独立接口），
+# 但仍要登记在这里，否则 run_master_sync 的 `kind not in SOURCES` 会把它们跳过。
+DERIVED_FROM_GRADE = {"pricegrade", "gradeprice"}
+SOURCES["pricegrade"] = SOURCES["grade"]
+SOURCES["gradeprice"] = SOURCES["grade"]
+SOURCES["partygrade"] = SOURCES["customer"]
+SOURCES["partybalance"] = SOURCES["customer"]
+SOURCES["productprice"] = SOURCES["goods"]
+SOURCES["subject"] = SOURCES["account"]
+SOURCES["acctbalance"] = SOURCES["account"]
+SOURCES["stock"] = SOURCES["store"]
+SOURCES["productunit"] = SOURCES["goods"]
+SOURCES["pricerule"] = SOURCES["goods"]
+SOURCES["acctperiod"] = SOURCES["goods"]
+
+# 执行顺序（**依赖决定**，别按直觉排）：
+#   · 客户档案要引用客户等级的 id ⇒ grade 必须排在 customer **之前**
+#     （曾经把 customer 排在前面，结果等级表还空着，3357 条客户的 customer_level 全没关联上）
+#   · 等级价格关联依赖 grade 与 pricegrade
+#   · 商品分类会回填商品的 category_id ⇒ category 排在 goods 之后
+MASTER_ORDER = [
+    "grade", "pricegrade", "gradeprice",     # 等级 + 价格等级 + 两者关联
+    "goods", "category",                     # 商品 → 分类（分类会回填商品）
+    "customer", "partygrade",                # 往来单位（客户/供应商/物流同表）→ 再建等级关联
+    "supplier", "logistics", "store", "account",
+    "tag", "brand", "unit", "region",
+    "barcode",        # 依赖商品已同步（按 product_code 关联）
+    "productprice",   # 商品各价格等级的价格（来自商品档案的 presaleprice1~8）
+    "subject",        # 会计科目（树，逐层展开）
+    "partybalance",   # 往来应收应付余额（含期初，由报表拿）
+    "acctbalance",    # 资金账户级余额（明细账，pagerow 要够大）
+    "stock",          # 库存现存量（pageid=stock_status + 按仓库 sid）
+    "productunit",    # 商品多单位 + 每单位价格（GetGoodsPriceModifyDataSource）
+    "pricerule",      # 客户/级别指定价（PriceManager.GetPriceRules，type 区分）
+    "acctperiod",     # 会计期间（空参数即可）
+]
+
+
+def _parse_default_price(s: str) -> Tuple[str, float]:
+    """ql361 的价格规则字符串 → (价格方案名, 系数)。例：'餐饮店*1.22' → ('餐饮店', 1.22)"""
+    s = (s or "").strip()
+    m = re.match(r"^(.*?)\*([0-9.]+)$", s)
+    if m:
+        try:
+            return m.group(1), float(m.group(2))
+        except ValueError:
+            pass
+    return (s or "默认价"), 1.0
+
+
+# ══════════════════════════════════════════════════════════════════
+# 数据库小工具（档案表结构简单，直接用 SQL 写；不走 TargetAdapter 的单据映射）
+# ══════════════════════════════════════════════════════════════════
+
+def _cols(cur, table: str) -> set:
+    cur.execute("SELECT column_name FROM information_schema.columns "
+                "WHERE table_schema='public' AND table_name=%s", (table,))
+    return {r[0] for r in cur.fetchall()}
+
+
+def _coerce(v: Any, t: str) -> Any:
+    """按目标列类型转值；失败返回 None（宁可少写一列，也不要整条失败）"""
+    if v is None or v == "":
+        return None
+    if t in ("integer", "bigint", "smallint"):
+        s = str(v).strip()
+        try:
+            return int(s)
+        except (ValueError, TypeError):
+            try:
+                return int(float(s))
+            except (ValueError, TypeError):
+                return None
+    if t in ("numeric", "real", "double precision"):
+        try:
+            return float(str(v).replace(",", ""))
+        except (ValueError, TypeError):
+            return None
+    if t.startswith("timestamp") or t == "date":
+        return None            # 档案表这些列由 DB 默认值处理
+    return str(v)[:4000]
+
+
+def _coltypes(cur, table: str) -> Dict[str, str]:
+    cur.execute("SELECT column_name, data_type FROM information_schema.columns "
+                "WHERE table_schema='public' AND table_name=%s", (table,))
+    return {r[0]: r[1] for r in cur.fetchall()}
+
+
+def _upsert(cur, table: str, cols: set, data: Dict[str, Any], keycol: str,
+            tenant_id: int, extra_where: str = "", extra_params: tuple = ()) -> Optional[int]:
+    """
+    按 keycol + tenant_id 幂等写入，返回主键 id。
+
+    `extra_where` 用于**同一张表里区分身份**的场景：客户与供应商都落 `biz_party`，
+    而两者的编码可能撞车（ql361 侧客户码与供应商码都是纯数字），
+    所以查重要带上 `roles`，否则供应商会覆盖掉同码的客户。
+    """
+    if "tenant_id" in cols:
+        data["tenant_id"] = tenant_id
+    if "deleted" in cols and "deleted" not in data:
+        data["deleted"] = 0
+    cur.execute(f"SELECT id FROM {table} WHERE {keycol} = %s AND tenant_id = %s "
+                f"{extra_where} LIMIT 1", (data[keycol], tenant_id, *extra_params))
+    found = cur.fetchone()
+    if found:
+        sets = ", ".join(f"{k} = %s" for k in data)
+        cur.execute(f"UPDATE {table} SET {sets} WHERE id = %s",
+                    list(data.values()) + [found[0]])
+        return int(found[0])
+    if "id" in cols:
+        data["id"] = next_id()
+    ks = list(data)
+    cur.execute(f"INSERT INTO {table} ({','.join(ks)}) "
+                f"VALUES ({','.join(['%s'] * len(ks))})", [data[k] for k in ks])
+    return data.get("id")
+
+
+async def _fetch_all(client, kind: str) -> List[Dict[str, Any]]:
+    """按 kind 拉全部（自动翻页：ql361 单页上限 1000，商品 3283 只取首页会漏 2/3）"""
+    method, rp, cp = SOURCES[kind]
+    rows: List[Dict[str, Any]] = []
+    page = 0
+    while True:
+        pr = dict(rp)
+        pr["pagenumber"] = page
+        r = await client.call(method, {"reportparam": pr, "conditionparam": dict(cp)})
+        data = (r.get("data") or {}) if isinstance(r, dict) else {}
+        batch = data.get("datasource") or []
+        if not batch:
+            break
+        rows.extend(batch)
+        total = int(data.get("rowcount") or 0)
+        if len(rows) >= total or page > 20:
+            break
+        page += 1
+    return rows
+
+
+async def _sync_simple(client, cur, conn, kind: str, tenant_id: int) -> str:
+    """批量 upsert 型资料（商品/客户/供应商/仓库/银行账户/标签/客户等级）"""
+    table, keycol, pairs = TARGETS.get(kind) or (None, None, None)
+    if kind == "tag":
+        table, keycol, pairs = "erp_mall_tag", "tag_code", [
+            ("fullname", "tag_name"), ("gtid", "tag_code"), ("weight", "sort_order")]
+    elif kind == "grade":
+        table, keycol, pairs = "biz_customer_grade", "grade_code", [
+            ("fullname", "grade_name"), ("dealertypeid", "grade_code")]
+
+    rows = await _fetch_all(client, kind)
+    types = _coltypes(cur, table)
+    cols = set(types)
+    ok = skip = fail = 0
+
+    # 商品标签：ql361 用**位掩码**编码 —— 商品上的 `tag` 是位组合，
+    # 标签定义里的 `fvalue` 是位值（1/2/4/8/16/…）。必须按位解析成标签名，
+    # 否则写进 `mall_tags` 的只是一串看不懂的数字（例：tag=526336 → 524288+2048 两个标签）。
+    tag_bits: List[Tuple[int, str]] = []
+    if kind == "goods" and "mall_tags" in cols:
+        try:
+            for t in await _fetch_all(client, "tag"):
+                fv = t.get("fvalue")
+                nm = str(t.get("fullname") or "").strip()
+                if fv and nm:
+                    tag_bits.append((int(fv), nm))
+        except Exception as e:                       # noqa: BLE001
+            logger.warning("拉取商品标签定义失败，本次不解析标签位: {}", str(e)[:100])
+    for row in rows:
+        data: Dict[str, Any] = {}
+        for src, dst in pairs:
+            if dst not in cols:
+                continue
+            val = _coerce(row.get(src), types[dst])
+            if val is not None:
+                data[dst] = val
+        if keycol not in data:
+            skip += 1
+            continue
+        # 商品：把位掩码 `tag` 解析成标签名串
+        if kind == "goods" and tag_bits:
+            raw_tag = row.get("tag")
+            try:
+                bits = int(raw_tag or 0)
+            except (TypeError, ValueError):
+                bits = 0
+            if bits:
+                names = [nm for fv, nm in tag_bits if bits & fv]
+                if names:
+                    data["mall_tags"] = ",".join(names)
+
+        # 往来单位的身份：客户/供应商/物流公司都落 biz_party，靠 roles 区分
+        # （实体 Party 的注释：多重身份，逗号分隔 CUSTOMER/SUPPLIER/LOGISTICS/OTHER）
+        if kind in ("customer", "supplier", "logistics"):
+            role = {"customer": "CUSTOMER", "supplier": "SUPPLIER",
+                    "logistics": "LOGISTICS"}[kind]
+            if "roles" in cols:
+                data["roles"] = role
+            if "party_type" in cols:
+                data["party_type"] = {"customer": 1, "supplier": 2,
+                                      "logistics": 3}[kind]
+            if "status" in cols:
+                data["status"] = 1
+            # 成交等级：ql361 客户的 `dealertypeid` → biz_customer_grade.**
+            # ⚠️ 存**等级名**到 `party_level`：该列是 **varchar**，装不下雪花 id；
+            #    正式的等级关联另走 `biz_party_grade_relation`（见 _sync_party_grade）。
+            if kind == "customer":
+                dtid = row.get("dealertypeid")
+                if dtid:
+                    cur.execute("SELECT grade_code, grade_name FROM biz_customer_grade "
+                                "WHERE grade_code = %s AND tenant_id = %s LIMIT 1",
+                                (str(dtid), tenant_id))
+                    gr = cur.fetchone()
+                    if gr and "party_level" in cols:
+                        data["party_level"] = gr[1]
+
+        # 客户等级补充折扣率/描述（来自 defaultprice 的系数）
+        if kind == "grade":
+            plan, rate = _parse_default_price(str(row.get("defaultprice") or ""))
+            if "discount_rate" in cols:
+                data["discount_rate"] = rate
+            if "description" in cols:
+                data["description"] = f"{row.get('defaultprice')}（价格类型 {row.get('salepricetype')}）"
+            if "status" in cols:
+                data["status"] = 1
+        if kind == "tag" and "status" in cols:
+            data["status"] = int(row.get("status") or 1)
+        try:
+            # 客户/供应商同表 → 查重必须带 roles，否则同码的供应商会覆盖客户
+            extra_w, extra_p = "", ()
+            if kind in ("customer", "supplier", "logistics"):
+                extra_w = " AND roles = %s"
+                extra_p = ({"customer": "CUSTOMER", "supplier": "SUPPLIER",
+                            "logistics": "LOGISTICS"}[kind],)
+            _upsert(cur, table, cols, data, keycol, tenant_id, extra_w, extra_p)
+            ok += 1
+        except Exception as e:                       # noqa: BLE001
+            conn.rollback()
+            fail += 1
+            if fail <= 3:
+                logger.warning("{} 写入失败 [{}]: {}", kind,
+                               str(data.get(keycol))[:24], str(e).splitlines()[0][:110])
+    conn.commit()
+    return f"{kind:10} {table:22} 源 {len(rows):5} → 写入 {ok:5} / 跳过 {skip} / 失败 {fail}"
+
+
+async def _fetch_category_level(client, pnode: str) -> List[Dict[str, Any]]:
+    """按 `pnode` 取某一层的分类节点（树形接口只返回当前层）"""
+    method, rp, cp = SOURCES["category"]
+    pr = dict(rp)
+    pr["pagenumber"] = 0
+    cond = dict(cp)
+    cond["pnode"] = pnode
+    r = await client.call(method, {"reportparam": pr, "conditionparam": cond})
+    return ((r.get("data") or {}).get("datasource") or [])
+
+
+async def _sync_category(client, cur, conn, tenant_id: int) -> str:
+    """
+    商品分类（树 → 平铺，**逐层展开取全**）。
+
+    ⚠️ 树形接口只返回**当前层**：`pnode:"00000"` 只给顶层。必须从根开始，
+       对每个节点再用它的 `tnode` 作 `pnode` 展开下一层，直到没有子节点 ——
+       否则商品的 `tnode` 是深层路径（如 `100021000110073`），而分类表里只有顶层 13 条，
+       商品挂不上真正的分类。
+    ⚠️ 必须**按层级从浅到深**写：子节点要引用父节点在我们库里的 id。
+    """
+    rows: List[Dict[str, Any]] = []
+    seen: set = set()
+    queue = ["00000"]
+    # ⚠️ 深度展开是 O(节点数) 次请求，分类树一大就会把同步拖死（实测 400s 超时被 kill）。
+    #    所以**限制展开规模**，主体的分类改由「商品自带的 goodsclassname」补齐（见下），
+    #    那条路一次请求就拿到全部实际在用的分类名，比穷举整棵树既快又准。
+    MAX_NODES = 120
+    while queue and len(rows) < MAX_NODES:
+        pnode = queue.pop(0)
+        try:
+            level = await _fetch_category_level(client, pnode)
+        except Exception as e:                       # noqa: BLE001
+            logger.warning("拉分类层 {} 失败: {}", pnode, str(e)[:100])
+            continue
+        for r in level:
+            tnode = str(r.get("tnode") or "")
+            if not tnode or tnode in seen:
+                continue
+            seen.add(tnode)
+            rows.append(r)
+            queue.append(tnode)
+
+    # ★ 用商品档案里的 `goodsclassname` 补齐分类：ql361 在商品上直接给了分类名，
+    #   一次请求即可拿到全部**实际在用**的分类（比展开整棵树可靠）。
+    try:
+        goods = await _fetch_all(client, "goods")
+        have = {str(r.get("fullname") or "").strip() for r in rows}
+        for g in goods:
+            nm = str(g.get("goodsclassname") or "").strip()
+            if nm and nm not in have:
+                have.add(nm)
+                rows.append({"fullname": nm, "code": nm, "stage": 1})
+        logger.info("分类：树 {} 条 + 商品补充后共 {} 条", len(seen), len(rows))
+    except Exception as e:                           # noqa: BLE001
+        logger.warning("用商品补充分类失败: {}", str(e)[:100])
+    types = _coltypes(cur, "erp_product_category")
+    cols = set(types)
+    rows.sort(key=lambda x: (int(x.get("stage") or 0), str(x.get("tnode") or "")))
+    idmap: Dict[str, int] = {}
+    ok = 0
+    for row in rows:
+        code = str(row.get("code") or row.get("easycode") or row.get("gid") or "").strip()
+        name = str(row.get("fullname") or "").strip()
+        if not code or not name:
+            continue
+        data: Dict[str, Any] = {"category_code": code, "category_name": name}
+        if "category_level" in cols:
+            data["category_level"] = int(row.get("stage") or 1)
+        if "sort_order" in cols:
+            data["sort_order"] = int(row.get("sonno") or 0)
+        if "parent_id" in cols:
+            data["parent_id"] = idmap.get(str(row.get("pnode") or ""), 0) or 0
+        try:
+            oid = _upsert(cur, "erp_product_category", cols, data, "category_code", tenant_id)
+            idmap[str(row.get("tnode") or "")] = oid
+            ok += 1
+        except Exception as e:                       # noqa: BLE001
+            conn.rollback()
+            logger.warning("分类写入失败 [{}]: {}", name[:20], str(e).splitlines()[0][:110])
+    conn.commit()
+
+    # 把分类 id 回填到商品（商品原本只有分类名、没有 id 关联）
+    linked = 0
+    try:
+        cur.execute("""
+            UPDATE erp_product p SET category_id = cat.id, category = cat.category_name
+            FROM erp_product_category cat
+            WHERE p.tenant_id = %s AND cat.tenant_id = %s
+              AND cat.category_name = p.category
+        """, (tenant_id, tenant_id))
+        linked = cur.rowcount
+        conn.commit()
+    except Exception as e:                           # noqa: BLE001
+        conn.rollback()
+        logger.warning("回填商品分类失败: {}", str(e).splitlines()[0][:110])
+    return f"category   erp_product_category   源 {len(rows):5} → 写入 {ok:5}；回填商品 {linked} 条"
+
+
+async def _sync_pricegrade(client, cur, conn, tenant_id: int) -> str:
+    """价格等级：从客户等级的 salepricetype(1~12) 去重得到（ql361 没有独立的价格等级表）"""
+    rows = await _fetch_all(client, "grade")
+    plans: Dict[int, str] = {}
+    for row in rows:
+        ptype = row.get("salepricetype")
+        plan, _rate = _parse_default_price(str(row.get("defaultprice") or ""))
+        if ptype is not None:
+            plans.setdefault(int(ptype), plan)
+    cols = _cols(cur, "erp_product_grade")
+    ok = 0
+    for ptype, plan in sorted(plans.items()):
+        data: Dict[str, Any] = {"grade_code": str(ptype), "grade_name": plan}
+        if "grade_level" in cols:
+            data["grade_level"] = ptype
+        if "sort_order" in cols:
+            data["sort_order"] = ptype
+        if "status" in cols:
+            data["status"] = 1
+        try:
+            _upsert(cur, "erp_product_grade", cols, data, "grade_code", tenant_id)
+            ok += 1
+        except Exception as e:                       # noqa: BLE001
+            conn.rollback()
+            logger.warning("价格等级写入失败 [{}]: {}", plan, str(e).splitlines()[0][:110])
+    conn.commit()
+    detail = ", ".join(f"{p}={n}" for p, n in sorted(plans.items()))
+    return f"pricegrade erp_product_grade      {ok} 个（{detail}）"
+
+
+async def _sync_gradeprice(client, cur, conn, tenant_id: int) -> str:
+    """
+    客户等级 ↔ 价格等级 关联。
+
+    ql361 把这条关系编码在客户类型的 `defaultprice` 里（形如 `"餐饮店*1.22"`），
+    这里拆成我们表的结构：base_price_type（价格方案）+ calc_operator('*') + calc_value（系数），
+    原文留在 price_rule 里可追溯 —— 这正是 `erp_customer_grade_price` 的设计意图。
+    """
+    rows = await _fetch_all(client, "grade")
+    cols = _cols(cur, "erp_customer_grade_price")
+    ok = 0
+    for row in rows:
+        name = str(row.get("fullname") or "").strip()
+        raw = str(row.get("defaultprice") or "")
+        plan, rate = _parse_default_price(raw)
+        cur.execute("SELECT id FROM biz_customer_grade WHERE grade_code = %s "
+                    "AND tenant_id = %s LIMIT 1", (str(row.get("dealertypeid") or ""), tenant_id))
+        g = cur.fetchone()
+        if not g or not name:
+            continue
+        data: Dict[str, Any] = {
+            "grade_id": g[0], "grade_name": name, "base_price_type": plan,
+            "calc_operator": "*", "calc_value": rate, "price_rule": raw, "status": 1,
+        }
+        data = {k: v for k, v in data.items() if k in cols}
+        try:
+            cur.execute("SELECT id FROM erp_customer_grade_price WHERE tenant_id = %s "
+                        "AND grade_id = %s AND base_price_type = %s LIMIT 1",
+                        (tenant_id, g[0], plan))
+            found = cur.fetchone()
+            if found:
+                sets = ", ".join(f"{k} = %s" for k in data)
+                cur.execute(f"UPDATE erp_customer_grade_price SET {sets} WHERE id = %s",
+                            list(data.values()) + [found[0]])
+            else:
+                d2 = dict(data)
+                if "id" in cols:
+                    d2["id"] = next_id()
+                if "tenant_id" in cols:
+                    d2["tenant_id"] = tenant_id
+                ks = list(d2)
+                cur.execute(f"INSERT INTO erp_customer_grade_price ({','.join(ks)}) "
+                            f"VALUES ({','.join(['%s'] * len(ks))})", [d2[k] for k in ks])
+            ok += 1
+        except Exception as e:                       # noqa: BLE001
+            conn.rollback()
+            logger.warning("等级价格关联写入失败 [{}]: {}", name[:20], str(e).splitlines()[0][:110])
+    conn.commit()
+    return f"gradeprice erp_customer_grade_price 源 {len(rows):5} → 写入 {ok:5}"
+
+
+async def _sync_party_grade(client, cur, conn, tenant_id: int) -> str:
+    """
+    往来单位 ↔ 客户等级 的**规范化关联**（`biz_party_grade_relation`）。
+
+    `biz_party.party_level` 只是冗余的等级名快照；这里才是正式关联行
+    （party_id + grade_id + grade_code + grade_name）。
+    来源仍是 ql361 客户档案上的 `dealertypeid`。
+    """
+    rows = await _fetch_all(client, "customer")
+    cols = _cols(cur, "biz_party_grade_relation")
+    ok = skip = 0
+    for row in rows:
+        dtid = row.get("dealertypeid")
+        code = str(row.get("code") or "").strip()
+        if not dtid or not code:
+            skip += 1
+            continue
+        cur.execute("SELECT id FROM biz_party WHERE party_code = %s AND tenant_id = %s "
+                    "AND roles = 'CUSTOMER' LIMIT 1", (code, tenant_id))
+        p = cur.fetchone()
+        cur.execute("SELECT id, grade_code, grade_name FROM biz_customer_grade "
+                    "WHERE grade_code = %s AND tenant_id = %s LIMIT 1", (str(dtid), tenant_id))
+        g = cur.fetchone()
+        if not p or not g:
+            skip += 1
+            continue
+        data: Dict[str, Any] = {
+            "party_id": p[0], "grade_id": g[0], "grade_code": g[1], "grade_name": g[2],
+        }
+        if "status" in cols:
+            data["status"] = 1
+        if "permanent" in cols:
+            data["permanent"] = True      # 该列是 **boolean**（传 1 会报类型不符）
+        data = {k: v for k, v in data.items() if k in cols}
+        try:
+            cur.execute("SELECT id FROM biz_party_grade_relation WHERE party_id = %s "
+                        "AND grade_id = %s LIMIT 1", (p[0], g[0]))
+            found = cur.fetchone()
+            if found:
+                sets = ", ".join(f"{k} = %s" for k in data)
+                cur.execute(f"UPDATE biz_party_grade_relation SET {sets} WHERE id = %s",
+                            list(data.values()) + [found[0]])
+            else:
+                if "id" in cols:
+                    data["id"] = next_id()
+                ks = list(data)
+                cur.execute(f"INSERT INTO biz_party_grade_relation ({','.join(ks)}) "
+                            f"VALUES ({','.join(['%s'] * len(ks))})", [data[k] for k in ks])
+            ok += 1
+        except Exception as e:                       # noqa: BLE001
+            conn.rollback()
+            logger.warning("往来单位等级关联失败 [{}]: {}", code[:20], str(e).splitlines()[0][:110])
+    conn.commit()
+    return f"partygrade biz_party_grade_relation 源 {len(rows):5} → 写入 {ok:5} / 跳过 {skip}"
+
+
+# ── 往来单位的应收应付余额（辅助核算余额表） ──
+# 科目编码 → (期初列, 当前列, 方向系数)
+#   ⚠️ 方向不能一律用「借 − 贷」：资产类（应收/预付）余额在**借方**，负债类（应付/预收）在**贷方**。
+#      统一按借方算会让应付/预收变成负数，存进 `opening_payable` 很反直觉。
+#      系数 = +1 表示取（借−贷），−1 表示取（贷−借），让四列**都是正数表示"欠多少"**。
+_BALANCE_SUBJECTS = {
+    "1122": ("opening_receivable", "current_debt", +1),   # 应收账款（资产）
+    "1123": ("opening_prepaid", None, +1),                # 预付账款（资产）
+    "2202": ("opening_payable", None, -1),                # 应付账款（负债）
+    "2203": ("opening_pre_received", None, -1),           # 预收账款（负债）
+}
+
+
+async def _sync_party_balance(client, cur, conn, tenant_id: int,
+                              auxiliarytype: str = "63") -> str:
+    """
+    往来单位的**应收应付余额**（含期初）。
+
+    数据源：`reportmanager.getdatalist` + `pageid=finance_assets_treebyaxuiliaryaccount`，
+    `auxiliarytype=63` 是「客户」（实测 2056 行）；每行给出某往来单位在某科目下的
+    `initotalj/initotald`（**期初借贷**）与 `qmtotalj/qmtotald`（**期末借贷**）。
+
+    ★ 所以**期初不用倒推** —— 源系统直接给了。倒推只作为校验手段。
+    ⚠️ 但**期初列是语义敏感的**：应收账款取的是「借方期初」，应付账款取的是「贷方期初」，
+       不能一律用同一个字段，否则方向会反。
+    """
+    rp = {"orders": "", "parid": 0, "pagetype": "erp", "displaytype": "tree",
+          "pagerow": 500, "pagenumber": 0}
+    cp = {"pageid": "finance_assets_treebyaxuiliaryaccount", "billtype": "2414",
+          "auxiliarytype": auxiliarytype, "pidstart": 47, "pidend": 47,
+          "month": "checked", "pagetype": "erp", "stage": "1",
+          "periodstart": "2026年9月", "periodend": "2026年9月"}
+    # ⚠️ 这个报表**不分页**：实测 `pagenumber=0/1/2` 返回的完全是同一批行
+    #    （首尾相同、`rowcount` 为 None）。曾经按通用分页逻辑循环拉取，
+    #    结果同一批数据被累加 22 次（45232 = 2056 × 22），余额直接放大二十多倍。
+    #    ⇒ **一次拿完**，不要翻页。
+    r = await client.call("cc.erp.bll.report.reportmanager.getdatalist",
+                          {"reportparam": dict(rp), "conditionparam": dict(cp)})
+    raw = ((r.get("data") or {}).get("datasource") or [])
+
+    cols = _cols(cur, "biz_party")
+
+    # 先清零：这几列是「本租户全量重算」，不清零的话，上一轮的值（或错误累加的值）
+    # 会残留在没有出现在本次报表里的往来单位上。
+    zero_cols = [v[0] for v in _BALANCE_SUBJECTS.values() if v[0] in cols]
+    zero_cols += [v[1] for v in _BALANCE_SUBJECTS.values() if v[1] and v[1] in cols]
+    zero_cols = sorted(set(zero_cols))
+    if zero_cols:
+        try:
+            sets = ", ".join(f"{c} = 0" for c in zero_cols)
+            cur.execute(f"UPDATE biz_party SET {sets} WHERE tenant_id = %s", (tenant_id,))
+            conn.commit()
+        except Exception as e:                       # noqa: BLE001
+            conn.rollback()
+            logger.warning("往来余额清零失败: {}", str(e).splitlines()[0][:110])
+
+    def _f(v):
+        try:
+            return float(v or 0)
+        except (TypeError, ValueError):
+            return 0.0
+
+    def _is_summary(row: Dict[str, Any]) -> bool:
+        """报表末尾自带「小计/合计」汇总行，不是真实往来单位 —— 必须排除，
+        否则会被当成一个叫"小计"的客户累加进总额。"""
+        nm = str(row.get("fullname") or "").strip()
+        cd = str(row.get("code") or "").strip()
+        return (not cd) or any(k in nm for k in ("小计", "合计", "总计", "合 计"))
+
+    rows = [x for x in raw if not _is_summary(x)]
+    skipped = len(raw) - len(rows)
+
+    touched: Dict[str, Dict[str, float]] = {}
+    for row in rows:
+        code = str(row.get("code") or "").strip()
+        acode = str(row.get("acode") or "").strip()
+        if not code or acode not in _BALANCE_SUBJECTS:
+            continue
+        # 借方期初 − 贷方期初：应收类科目余额在借方，应付类在贷方，符号由 jd 决定
+        init = _f(row.get("initotalj")) - _f(row.get("initotald"))
+        bal = _f(row.get("qmtotalj")) - _f(row.get("qmtotald"))
+        acc = touched.setdefault(code, {})
+        col_open, col_cur, sign = _BALANCE_SUBJECTS[acode]
+        if col_open in cols:
+            acc[col_open] = acc.get(col_open, 0.0) + init * sign
+        if col_cur and col_cur in cols:
+            acc[col_cur] = acc.get(col_cur, 0.0) + bal * sign
+
+    ok = 0
+    for code, vals in touched.items():
+        if not vals:
+            continue
+        sets = ", ".join(f"{k} = %s" for k in vals)
+        try:
+            cur.execute(f"UPDATE biz_party SET {sets} WHERE party_code = %s AND tenant_id = %s",
+                        list(vals.values()) + [code, tenant_id])
+            if cur.rowcount:
+                ok += 1
+        except Exception as e:                       # noqa: BLE001
+            conn.rollback()
+            logger.warning("往来余额写入失败 [{}]: {}", code[:20], str(e).splitlines()[0][:110])
+    conn.commit()
+    return (f"partybalance biz_party(auxiliarytype={auxiliarytype}) "
+            f"报表 {len(raw):5} 行（排除汇总 {skipped} 行）→ 更新 {ok:5} 个往来单位")
+
+
+async def _sync_barcode(client, cur, conn, tenant_id: int) -> str:
+    """
+    商品条码（`bas.barcode.getlist`，实测 6138 条）。
+
+    条码行自带 `gcode`（商品编码）→ 按它关联到 `erp_product.product_code` 拿 `product_id`。
+    ⚠️ 关联不上的条码**不算失败**（商品可能没同步过来）——单独计数，便于判断缺多少。
+    """
+    rows = await _fetch_all(client, "barcode")
+    cols = _cols(cur, "erp_product_barcode")
+    ok = skip = 0
+    n_no_barcode = n_no_goods = 0
+    for row in rows:
+        bc = str(row.get("barcode") or "").strip()
+        gcode = str(row.get("gcode") or row.get("code") or "").strip()
+        # ⚠️ 源数据里**大量行没有条码**（实测前 4 条 barcode 全空）——那是「商品占位行」
+        #    （每个商品在每个单位下都可能有一行，但只有部分填了条码），不是同步失败。
+        #    统计上要分开计，否则会被误读成"商品大面积对不上"。
+        if not bc:
+            n_no_barcode += 1
+            continue
+        if not gcode:
+            skip += 1
+            continue
+        cur.execute("SELECT id FROM erp_product WHERE product_code = %s AND tenant_id = %s LIMIT 1",
+                    (gcode, tenant_id))
+        p = cur.fetchone()
+        if not p:
+            n_no_goods += 1
+            skip += 1
+            continue
+        data: Dict[str, Any] = {"product_id": p[0], "barcode": bc}
+        # ⚠️ 手写 INSERT 必须自己盖租户章：漏了会写出 tenant_id = NULL 的行 ——
+        #    插入"成功"但任何按租户过滤的查询一条都看不到（`_upsert` 里有这步，
+        #    这条自定义路径当时漏了，实测写进去 1825 条却查出 0 条）。
+        if "tenant_id" in cols:
+            data["tenant_id"] = tenant_id
+        if "is_default" in cols:
+            data["is_default"] = 1
+        if "deleted" in cols:
+            data["deleted"] = 0
+        try:
+            # 查重也要带 tenant_id：否则会匹配到之前漏盖租户章写进去的 NULL 行，
+            # 判定为「已存在」而不再插入，结果库里一条正确数据都没有。
+            cur.execute("SELECT id FROM erp_product_barcode "
+                        "WHERE tenant_id = %s AND product_id = %s AND barcode = %s LIMIT 1",
+                        (tenant_id, p[0], bc))
+            found = cur.fetchone()
+            if found:
+                pass                                  # 已存在，不用改
+            else:
+                if "id" in cols:
+                    data["id"] = next_id()
+                ks = list(data)
+                cur.execute(f"INSERT INTO erp_product_barcode ({','.join(ks)}) "
+                            f"VALUES ({','.join(['%s'] * len(ks))})", [data[k] for k in ks])
+            ok += 1
+        except Exception as e:                       # noqa: BLE001
+            conn.rollback()
+            logger.warning("条码写入失败 [{}]: {}", bc[:20], str(e).splitlines()[0][:100])
+    conn.commit()
+    return (f"barcode    erp_product_barcode      源 {len(rows):5} 条 → 写入 {ok:5} "
+            f"（源侧空条码 {n_no_barcode} / 商品对不上 {n_no_goods}）")
+
+
+async def _sync_product_price(client, cur, conn, tenant_id: int) -> str:
+    """
+    **商品在各价格等级下的价格**（`erp_product_grade_price`）。
+
+    数据源不必另找接口：**商品档案本身就带** `presaleprice1`~`presaleprice8`
+    （实测每个商品都有这 8 个价格列），另带 `retailprice`（零售价）、`mixsaleprice`（最低售价）、
+    `refercostprice`（参考成本）。所以直接按 `presalepriceN → grade_code=N` 展开即可。
+
+    ⚠️ 只覆盖 grade_code 1~8：ql361 客户类型里还出现过 9/10/11/12 的价格类型，
+       但商品档案没有 `presaleprice9~12` 列 —— 这几档没有商品级价格（由客户等级价格规则推导）。
+    """
+    rows = await _fetch_all(client, "goods")
+    cols = _coltypes(cur, "erp_product_grade_price")
+    if not cols:
+        return "productprice 目标表不存在，跳过"
+
+    # grade_code → grade_name（来自已有的价格等级表）
+    grade_name: Dict[str, str] = {}
+    if "grade_name" in cols or True:
+        cur.execute("SELECT grade_code, grade_name FROM erp_product_grade WHERE tenant_id = %s",
+                    (tenant_id,))
+        grade_name = {str(r[0]): r[1] for r in cur.fetchall()}
+
+    ok = skip = 0
+    for row in rows:
+        pcode = str(row.get("code") or "").strip()
+        if not pcode:
+            skip += 1
+            continue
+        cur.execute("SELECT id FROM erp_product WHERE product_code = %s AND tenant_id = %s LIMIT 1",
+                    (pcode, tenant_id))
+        p = cur.fetchone()
+        if not p:
+            skip += 1
+            continue
+        base = _to_float(row.get("retailprice")) or 0.0
+        for n in range(1, 9):
+            price = _to_float(row.get(f"presaleprice{n}"))
+            if price is None:
+                continue
+            gcode = str(n)
+            data: Dict[str, Any] = {
+                "product_id": p[0], "grade_code": gcode,
+                "grade_name": grade_name.get(gcode, f"价格等级{gcode}"),
+                "grade_price": price, "base_price": base,
+                "is_active": 1, "deleted": 0, "tenant_id": tenant_id,
+            }
+            if base:
+                data["discount_rate"] = round(price / base * 100, 4)
+            data = {k: v for k, v in data.items() if k in cols}
+            try:
+                cur.execute("SELECT id FROM erp_product_grade_price "
+                            "WHERE tenant_id = %s AND product_id = %s AND grade_code = %s LIMIT 1",
+                            (tenant_id, p[0], gcode))
+                found = cur.fetchone()
+                if found:
+                    sets = ", ".join(f"{k} = %s" for k in data)
+                    cur.execute(f"UPDATE erp_product_grade_price SET {sets} WHERE id = %s",
+                                list(data.values()) + [found[0]])
+                else:
+                    if "id" in cols:
+                        data["id"] = next_id()
+                    ks = list(data)
+                    cur.execute(f"INSERT INTO erp_product_grade_price ({','.join(ks)}) "
+                                f"VALUES ({','.join(['%s'] * len(ks))})", [data[k] for k in ks])
+                ok += 1
+            except Exception as e:                   # noqa: BLE001
+                conn.rollback()
+                logger.warning("商品价格写入失败 [{} g{}]: {}", pcode[:16], n,
+                               str(e).splitlines()[0][:100])
+    conn.commit()
+    return (f"productprice erp_product_grade_price 源 {len(rows)} 商品 → 写入 {ok} 条等级价 "
+            f"/ 跳过 {skip}")
+
+
+def _to_float(v: Any) -> Optional[float]:
+    try:
+        return float(str(v).replace(",", ""))
+    except (TypeError, ValueError):
+        return None
+
+
+async def _sync_subject(client, cur, conn, tenant_id: int) -> str:
+    """
+    会计科目（`bas.account.getlist` + `bastype=account`），树形需逐层展开。
+
+    与商品分类同理：树接口只返回当前层，`pnode:"00000"` 只给 4 个顶层大类
+    （资产类/负债类/所有者权益类/损益类），要拿全部科目得按 `tnode` 逐层展开。
+    """
+    rows: List[Dict[str, Any]] = []
+    seen: set = set()
+    queue = ["00000"]
+    while queue and len(rows) < 800:
+        pnode = queue.pop(0)
+        cond = _c(root="00000", bastype="account", showtree=True)
+        cond["pnode"] = pnode
+        pr = dict(R_PAGE)
+        try:
+            r = await client.call("cc.erp.bll.bas.account.getlist",
+                                  {"reportparam": pr, "conditionparam": cond})
+            level = ((r.get("data") or {}).get("datasource") or [])
+        except Exception as e:                       # noqa: BLE001
+            logger.warning("拉科目层 {} 失败: {}", pnode, str(e)[:90])
+            continue
+        for x in level:
+            tnode = str(x.get("tnode") or "")
+            if not tnode or tnode in seen:
+                continue
+            seen.add(tnode)
+            rows.append(x)
+            queue.append(tnode)
+
+    cols = _coltypes(cur, "finance_account_subject")
+    if not cols:
+        return "subject    目标表不存在，跳过"
+
+    # 先按层级排序，父节点先落库，才能回填 parent_id
+    rows.sort(key=lambda x: (int(x.get("stage") or 0), str(x.get("tnode") or "")))
+    idmap: Dict[str, int] = {}
+    ok = 0
+    for x in rows:
+        acode = str(x.get("code") or "").strip()
+        nm = str(x.get("fullname") or "").strip()
+        if not acode or not nm:
+            continue
+        data: Dict[str, Any] = {"subject_code": acode, "subject_name": nm}
+        if "parent_id" in cols:
+            data["parent_id"] = idmap.get(str(x.get("pnode") or ""), 0) or 0
+        if "level" in cols:
+            data["level"] = int(x.get("stage") or 1)
+        if "direction" in cols:
+            data["direction"] = int(x.get("jd") or 0)
+        if "is_leaf" in cols:
+            data["is_leaf"] = not bool(x.get("isparent"))   # 该列是 **boolean**，传 1 会报类型不符
+        if "mnemonic_code" in cols:
+            data["mnemonic_code"] = str(x.get("easycode") or "") or None
+        if "tenant_id" in cols:
+            data["tenant_id"] = tenant_id
+        if "deleted_flag" in cols:
+            data["deleted_flag"] = 0
+        data = {k: v for k, v in data.items() if k in cols and v is not None}
+        try:
+            cur.execute("SELECT id FROM finance_account_subject "
+                        "WHERE tenant_id = %s AND subject_code = %s LIMIT 1", (tenant_id, acode))
+            found = cur.fetchone()
+            if found:
+                sets = ", ".join(f"{k} = %s" for k in data if k != "subject_code")
+                cur.execute(f"UPDATE finance_account_subject SET {sets} WHERE id = %s",
+                            [v for k, v in data.items() if k != "subject_code"] + [found[0]])
+                oid = found[0]
+            else:
+                if "id" in cols:
+                    data["id"] = next_id()
+                ks = list(data)
+                cur.execute(f"INSERT INTO finance_account_subject ({','.join(ks)}) "
+                            f"VALUES ({','.join(['%s'] * len(ks))})", [data[k] for k in ks])
+                oid = data.get("id")
+            idmap[str(x.get("tnode") or "")] = oid
+            ok += 1
+        except Exception as e:                       # noqa: BLE001
+            conn.rollback()
+            logger.warning("科目写入失败 [{}]: {}", acode, str(e).splitlines()[0][:100])
+    conn.commit()
+    return f"subject    finance_account_subject  源 {len(rows)} 条 → 写入 {ok}"
+
+
+async def _sync_account_balance(client, cur, conn, tenant_id: int) -> str:
+    """
+    **资金账户级余额**（`finance_account.balance`）。
+
+    科目余额表只到科目级（"银行存款"一个汇总数，不展开到 34 个账户），
+    所以改走**明细账**（`pageid=finance_detail` + `aid`）：它返回该账户的流水，
+    其中 `billcode="此前余额"` 那行是期初，最后一行的 `total` 就是当前余额。
+
+    成本：每个账户一次请求（实测 34 个），可接受；账户数再多要考虑并发。
+    """
+    # 1) 拿账户（叶子节点）
+    acc_cond = _c(pnode="0000100002", root="00000", bastype="bank", pagetype="bank")
+    acc_cond["showtree"] = False
+    r = await client.call("cc.erp.bll.bas.account.getlist",
+                          {"reportparam": {**R_PAGE, "pagetype": "bank", "displaytype": "list"},
+                           "conditionparam": acc_cond})
+    accounts = ((r.get("data") or {}).get("datasource") or [])
+
+    cols = _coltypes(cur, "finance_account")
+    has_balance = "balance" in cols
+    if not has_balance:
+        return "acctbalance finance_account 无 balance 列，跳过"
+
+    ok = mismatch = 0
+    for acc in accounts:
+        aid, name = acc.get("aid"), str(acc.get("fullname") or "").strip()
+        if not aid or not name:
+            continue
+        cpt = {"pageid": "finance_detail", "billtype": "2401",
+               "beginmodifydate": "2026-01-01", "endmodifydate": "2026-12-31",
+               "reconciliationtype": "0", "afullname": name, "aid": aid,
+               "rflag": "-1", "ifred": True, "pagetype": "erp"}
+        try:
+            # ⚠️ pagerow 必须够大：账户全年流水可达上千行，用小分页会截断，
+            #    拿到的"末行"不是期末 —— 症状是**同一批账户每次跑出不同合计**（踩过）。
+            rr = await client.call("cc.erp.bll.report.reportmanager.getdatalist",
+                                   {"reportparam": {**R_PAGE, "pagerow": 10000},
+                                    "conditionparam": cpt})
+            d = rr.get("data") or {}
+            rows = d.get("datasource") or []
+        except Exception as e:                       # noqa: BLE001
+            logger.warning("取账户余额失败 [{}]: {}", name[:16], str(e)[:90])
+            continue
+        if not rows:
+            continue
+        # 末行的 total 即当前余额（首行是"此前余额"= 期初）。
+        # ⚠️ orders 排序参数实测**无效**（正序/倒序/不传结果一样），所以不能"倒序取首行"。
+        bal = _to_float(rows[-1].get("total"))
+        if bal is None:
+            continue
+        # 交叉校验：期初 + Σ借 − Σ贷 应等于末行余额；不等 = 行数被截断，**不写**
+        begin = _to_float(rows[0].get("total")) or 0.0
+        sd = d.get("sumdatasource") or {}
+        calc = begin + (_to_float(sd.get("totalj")) or 0.0) - (_to_float(sd.get("totald")) or 0.0)
+        if abs(calc - bal) > 0.01:
+            mismatch += 1
+            logger.warning("账户 {} 余额校验不符（末行 {:.2f} vs 期初+发生额 {:.2f}），跳过",
+                           name[:16], bal, calc)
+            continue
+        try:
+            # 按账户名匹配（ql361 的账户名 = 我们同步时的 account_name）
+            cur.execute("UPDATE finance_account SET balance = %s "
+                        "WHERE tenant_id = %s AND account_name = %s",
+                        (bal, tenant_id, name))
+            if cur.rowcount:
+                ok += 1
+        except Exception as e:                       # noqa: BLE001
+            conn.rollback()
+            logger.warning("账户余额写入失败 [{}]: {}", name[:16], str(e).splitlines()[0][:100])
+        await asyncio.sleep(0.2)
+    conn.commit()
+    return (f"acctbalance finance_account  账户 {len(accounts)} 个 → 更新 {ok} 个"
+            + (f"（校验不符跳过 {mismatch}）" if mismatch else ""))
+
+
+async def _sync_stock(client, cur, conn, tenant_id: int) -> str:
+    """
+    **库存现存量（按仓库）** → `erp_stock`。
+
+    ★ 逆向要点（2026-09-28 找到，之前多轮失败都因为缺 `sid`）：
+      报表 `cc.erp.bll.report.reportmanager.getdatalist` +
+      **`pageid="stock_status"`** + **`sid`=仓库id** + `snode`=仓库tnode。
+      **不传 `sid` 恒返回 0 行** —— 这就是"以为 ql361 没有现存量接口"的真正原因。
+
+    返回每行一个商品：`gcode/gfullname/qty/realqty/costprice/costmoney/retailprice/
+    retailmoney/borrowqty/lendqty/canpostqty`，按仓库逐仓查即可拿全。
+    校验：各仓 `costmoney` 合计应 ≈ 科目余额表的「库存商品」期末。
+    """
+    rc = _c(root="00000", bastype="store", showtree=True)
+    r0 = await client.call("cc.erp.bll.bas.store.getlist",
+                           {"reportparam": dict(R_PAGE), "conditionparam": rc})
+    stores = ((r0.get("data") or {}).get("datasource") or [])
+    if not stores:
+        return "stock      erp_stock  没取到仓库，跳过"
+
+    cols = _coltypes(cur, "erp_stock")
+    if not cols:
+        return "stock      erp_stock  目标表不存在"
+
+    cur.execute("SELECT warehouse_name, id FROM erp_warehouse WHERE tenant_id = %s", (tenant_id,))
+    wh_map = {r[0]: r[1] for r in cur.fetchall()}
+
+    ok = 0
+    for st in stores:
+        sid = st.get("sid")
+        wname = str(st.get("fullname") or "").strip()
+        if not sid or not wname:
+            continue
+        cp = {"pageid": "stock_status", "pagetype": "erp", "billtype": "2513",
+              "sfullname": "", "gfullname": "", "gid": "", "gnode": "", "keywords": "",
+              "showtree": True, "onlywarning": "0",
+              "sid": str(sid), "snode": str(st.get("tnode") or "")}
+        try:
+            rr = await client.call("cc.erp.bll.report.reportmanager.getdatalist",
+                                   {"reportparam": {**R_PAGE, "displaytype": "list", "pagerow": 10000},
+                                    "conditionparam": cp})
+            rows = ((rr.get("data") or {}).get("datasource") or [])
+        except Exception as e:                       # noqa: BLE001
+            logger.warning("拉库存失败 [{}]: {}", wname[:16], str(e)[:90])
+            continue
+
+        for x in rows:
+            gcode = str(x.get("gcode") or "").strip()
+            nm = str(x.get("gfullname") or "").strip()
+            if not nm:
+                continue
+            pid = None
+            if gcode:
+                cur.execute("SELECT id FROM erp_product WHERE tenant_id = %s "
+                            "AND product_code = %s LIMIT 1", (tenant_id, gcode))
+                pr = cur.fetchone()
+                pid = pr[0] if pr else None
+            if pid is None:
+                continue
+            # ⚠️ `stock_status` 返回的是**该仓全部商品**（含库存为 0 的占位行）——
+            #    实测 3 仓共 9849 行里有 7989 行是 0（81%），整个"中转仓"3283 行全 0。
+            #    库存表只应有**有库存的商品×仓库**，所以 0 一律跳过，
+            #    否则前端每个仓库都会列出全部 3283 个商品（用户一眼就看出"库存不对"）。
+            if (_to_float(x.get("qty")) or 0.0) == 0:
+                continue
+            data: Dict[str, Any] = {
+                "product_id": pid, "product_code": gcode or None, "product_name": nm,
+                "warehouse_id": wh_map.get(wname, 0), "warehouse_name": wname,
+                # ⚠️ 两列**精度不同**：quantity 是 numeric(18,2)、available_quantity 是 numeric(18,4)，
+                #    而表上有 CHECK `available_quantity <= quantity`。
+                #    ql361 的数量带 4 位小数（如 0.8333）⇒ quantity 存成 0.83、
+                #    available 存成 0.8333 ⇒ **违反约束**（实测卡住过一条）。统一按 2 位取。
+                "quantity": round(_to_float(x.get("qty")) or 0.0, 2),
+                # ⚠️ 表上有 CHECK 约束 `可用数量 <= 数量`，而 ql361 的 realqty 有时**大于** qty
+                #    （账面/实物换算口径不同）—— 直接写会违反约束、整条被拒。
+                "available_quantity": round(min(_to_float(x.get("realqty")) or 0.0,
+                                                _to_float(x.get("qty")) or 0.0), 2),
+                "unit_price": _to_float(x.get("costprice")),
+                # ⚠️ 单位必须带上：返回里的 `ufullname` 是"瓶/箱/袋"，
+                #    漏了前端就只能显示一个光秃秃的数字（用户会直接说"库存不对"）。
+                "unit": str(x.get("ufullname") or "").strip() or None,
+                "tenant_id": tenant_id, "deleted": 0,
+            }
+            data = {k: v for k, v in data.items() if k in cols and v is not None}
+            # ⚠️ 这两列必须成对更新：只更新 quantity 而不更新 available_quantity 时，
+            #    旧行的可用数量会大于新数量 ⇒ 违反 CHECK `avail <= qty`（实测卡住过一条）。
+            qty_v = round(data.get("quantity", 0.0) or 0.0, 2)
+            av_v = data.get("available_quantity")
+            data["quantity"] = qty_v
+            data["available_quantity"] = (round(min(av_v, qty_v), 2)
+                                          if av_v is not None else qty_v)
+            try:
+                cur.execute("SELECT id FROM erp_stock WHERE tenant_id = %s AND product_id = %s "
+                            "AND warehouse_id = %s LIMIT 1",
+                            (tenant_id, pid, data.get("warehouse_id")))
+                found = cur.fetchone()
+                if found:
+                    sets = ", ".join(f"{k} = %s" for k in data)
+                    cur.execute(f"UPDATE erp_stock SET {sets} WHERE id = %s",
+                                list(data.values()) + [found[0]])
+                else:
+                    if "id" in cols:
+                        data["id"] = next_id()
+                    ks = list(data)
+                    cur.execute(f"INSERT INTO erp_stock ({','.join(ks)}) "
+                                f"VALUES ({','.join(['%s'] * len(ks))})", [data[k] for k in ks])
+                ok += 1
+            except Exception as e:                   # noqa: BLE001
+                conn.rollback()
+                logger.warning("库存写入失败 [{}@{}]: {}", nm[:14], wname[:8],
+                               str(e).splitlines()[0][:90])
+        conn.commit()
+        await asyncio.sleep(0.2)
+    return f"stock      erp_stock             {len(stores)} 个仓库 → 写入 {ok} 条库存"
+
+
+async def _sync_product_unit(client, cur, conn, tenant_id: int) -> str:
+    """
+    **商品的多单位 + 每个单位的价格** → `erp_product_unit`。
+
+    ★ 数据源（2026-09-28 抓包定位，之前一直找不到）：
+      `cc.erp.bll.bas.goods.GetGoodsPriceModifyDataSource`
+      —— 名字里的 "Modify" 是**页面名**（"价格修改"页的数据源），实际是只读取数，
+      所以已加进 `core/readonly.py` 的 EXPLICIT_ALLOW。
+
+    返回是**一行一个"商品×单位"**（实测 4544 行 / 3283 商品），
+    同一商品的基础单位与包装单位各一行，各自带完整价格：
+
+    ```
+    "夜兰花|夜兰苗"
+      包(gunitrate=1)    retailprice=6.0   presaleprice1=5.5   mixsaleprice=5.0
+      箱(gunitrate=40)   retailprice=220.0 presaleprice1=220.0 mixsaleprice=195.0
+    ```
+    ⇒ 这就是「不同单位不同价格」，逐行落进 `erp_product_unit` 的
+      `grade_price_1~8` / `retail_price` / `min_sale_price` 等列。
+    """
+    cp = {"showtree": False, "showstopstatus": 2, "pnode": "00000", "root": "00000",
+          "keywords": "", "showline": True, "needcostprice": True, "goodsunit": "-1",
+          "buytimerange": "4", "buytime": "", "stockqtyrange": "4", "stockqty": "",
+          "gnode": "", "gid": "", "gfullname": "", "deal1name": "", "deal2name": "",
+          "brandname": "", "shelfstatus": "-1"}
+    cols = _coltypes(cur, "erp_product_unit")
+    if not cols:
+        return "productunit 目标表不存在，跳过"
+
+    rows: List[Dict[str, Any]] = []
+    page = 0
+    while True:
+        pr = {**R_PAGE, "pagerow": 1000, "pagenumber": page}
+        r = await client.call("cc.erp.bll.bas.goods.GetGoodsPriceModifyDataSource",
+                              {"reportparam": pr, "conditionparam": dict(cp)})
+        d = r.get("data") or {}
+        batch = d.get("datasource") or []
+        if not batch:
+            break
+        rows.extend(batch)
+        total = int(d.get("rowcount") or 0)
+        if len(rows) >= total or page > 30:
+            break
+        page += 1
+        await asyncio.sleep(0.2)
+
+    # 商品编码 → product_id
+    cur.execute("SELECT product_code, id FROM erp_product WHERE tenant_id = %s", (tenant_id,))
+    pmap = {r[0]: r[1] for r in cur.fetchall()}
+
+    ok = skip = 0
+    for x in rows:
+        gcode = str(x.get("code") or "").strip()
+        pid = pmap.get(gcode)
+        uname = str(x.get("ufullname") or "").strip()
+        if not pid or not uname:
+            skip += 1
+            continue
+        rate = _to_float(x.get("gunitrate")) or 1.0
+        data: Dict[str, Any] = {
+            "product_id": pid, "unit_name": uname,
+            "is_base_unit": 1 if rate == 1.0 else 0,
+            "conversion_rate": rate,
+            "barcode": str(x.get("barcode") or "").strip() or None,
+            "retail_price": _to_float(x.get("retailprice")),
+            "min_sale_price": _to_float(x.get("mixsaleprice")),
+            "reference_cost": _to_float(x.get("costprice")),
+            "preset_purchase_price": _to_float(x.get("prebuyprice")),
+            "tenant_id": tenant_id, "deleted": 0,
+        }
+        for i in range(1, 9):
+            v = _to_float(x.get(f"presaleprice{i}"))
+            if v is not None:
+                data[f"grade_price_{i}"] = v
+        data = {k: v for k, v in data.items() if k in cols and v is not None}
+        try:
+            cur.execute("SELECT id FROM erp_product_unit WHERE tenant_id = %s "
+                        "AND product_id = %s AND unit_name = %s LIMIT 1",
+                        (tenant_id, pid, uname))
+            found = cur.fetchone()
+            if found:
+                sets = ", ".join(f"{k} = %s" for k in data)
+                cur.execute(f"UPDATE erp_product_unit SET {sets} WHERE id = %s",
+                            list(data.values()) + [found[0]])
+            else:
+                if "id" in cols:
+                    data["id"] = next_id()
+                ks = list(data)
+                cur.execute(f"INSERT INTO erp_product_unit ({','.join(ks)}) "
+                            f"VALUES ({','.join(['%s'] * len(ks))})", [data[k] for k in ks])
+            ok += 1
+        except Exception as e:                       # noqa: BLE001
+            conn.rollback()
+            logger.warning("商品单位写入失败 [{}@{}]: {}", gcode[:14], uname[:8],
+                           str(e).splitlines()[0][:90])
+    conn.commit()
+    return (f"productunit erp_product_unit     源 {len(rows)} 行（商品×单位）→ 写入 {ok} / 跳过 {skip}")
+
+
+async def _sync_price_rule(client, cur, conn, tenant_id: int) -> str:
+    """
+    **两块例外覆盖价** → `erp_customer_product_price`（客户指定价）/ `erp_customer_grade_price`（级别指定价）。
+
+    ★ 数据源（2026-09-28 抓包定位）：
+      `CC.ERP.BLL.Bas.PriceManager.GetPriceRules`，用 `conditionparam.type` 区分：
+        type=1 → 级别指定价（商品 × 客户级别，「级别指定价设置」tab，page_config_66_DealerTypePriceSet）
+        type=2 → 客户指定价（商品 × 客户，  「客户指定价设置」tab，page_config_72_DealerPriceSet）
+
+    返回行是「客户 × 商品 × 单位」的指定价，带算法描述：
+      `pricetype`(基准价类型) / `op`(运算符编码) / `opby`(数值) / `defaultprice`(原文)，
+      正好落进我方表的 `calc_operator` / `calc_value` / `price_rule` 三列。
+
+    实测：type=1 → 0 条（该租户没设级别指定价）；type=2 → 38 条。
+    """
+    # 客户编码(dcode)/id(did) → biz_party.id ；商品编码 → erp_product.id
+    cur.execute("SELECT party_code, id FROM biz_party WHERE tenant_id = %s", (tenant_id,))
+    pmap = {r[0]: r[1] for r in cur.fetchall()}
+    cur.execute("SELECT product_code, id FROM erp_product WHERE tenant_id = %s", (tenant_id,))
+    gmap = {r[0]: r[1] for r in cur.fetchall()}
+
+    out = []
+    for type_, table in (("1", "erp_customer_grade_price"), ("2", "erp_customer_product_price")):
+        cp = {"type": type_, "dfullname": "", "gfullname": "", "brandname": "",
+              "dfullname1": "", "showline": True}
+        if type_ == "2":
+            cp.update({"did": 0, "gid": 0})
+        try:
+            r = await client.call("CC.ERP.BLL.Bas.PriceManager.GetPriceRules",
+                                  {"reportparam": {**R_PAGE, "pagerow": 1000, "pagenumber": 0},
+                                   "conditionparam": cp})
+            rows = ((r.get("data") or {}).get("datasource") or [])
+        except Exception as e:                       # noqa: BLE001
+            logger.warning("取指定价失败 type={}: {}", type_, str(e)[:90])
+            continue
+
+        cols = _coltypes(cur, table)
+        if not cols:
+            continue
+        ok = skip = 0
+        for x in rows:
+            gcode = str(x.get("gcode") or "").strip()
+            dcode = str(x.get("dcode") or "").strip()
+            pid, cid = gmap.get(gcode), pmap.get(dcode)
+            if not pid or not cid:
+                skip += 1
+                continue
+            data: Dict[str, Any] = {
+                "tenant_id": tenant_id, "product_id": pid,
+                "product_code": gcode, "product_name": str(x.get("gfullname") or ""),
+                "unit_name": str(x.get("ufullname") or "").strip() or None,
+                "base_price_type": str(x.get("pricetype") or ""),
+                "calc_operator": str(x.get("op") if x.get("op") is not None else ""),
+                "calc_value": _to_float(x.get("opby")),
+                "price_rule": str(x.get("defaultprice") or "") or json.dumps(
+                    {k: x.get(k) for k in ("pricetype", "op", "opby", "defaultprice")},
+                    ensure_ascii=False),
+                "is_active": 1, "deleted": 0, "status": 1,
+            }
+            if type_ == "2":
+                data["customer_id"] = cid
+            else:
+                data["grade_name"] = str(x.get("dfullname") or "")
+            data = {k: v for k, v in data.items() if k in cols and v is not None}
+            try:
+                if type_ == "2":
+                    cur.execute("SELECT id FROM erp_customer_product_price WHERE tenant_id = %s "
+                                "AND customer_id = %s AND product_id = %s LIMIT 1",
+                                (tenant_id, cid, pid))
+                else:
+                    cur.execute("SELECT id FROM erp_customer_grade_price WHERE tenant_id = %s "
+                                "AND grade_name = %s AND product_id = %s LIMIT 1",
+                                (tenant_id, str(x.get("dfullname") or ""), pid))
+                found = cur.fetchone()
+                if found:
+                    sets = ", ".join(f"{k} = %s" for k in data)
+                    cur.execute(f"UPDATE {table} SET {sets} WHERE id = %s",
+                                list(data.values()) + [found[0]])
+                else:
+                    if "id" in cols:
+                        data["id"] = next_id()
+                    ks = list(data)
+                    cur.execute(f"INSERT INTO {table} ({','.join(ks)}) "
+                                f"VALUES ({','.join(['%s'] * len(ks))})", [data[k] for k in ks])
+                ok += 1
+            except Exception as e:                   # noqa: BLE001
+                conn.rollback()
+                logger.warning("指定价写入失败 [{}]: {}", gcode[:14], str(e).splitlines()[0][:90])
+        conn.commit()
+        out.append(f"{table}(type={type_}) 源 {len(rows)} → 写入 {ok} / 跳过 {skip}")
+    return "pricerule  " + "；".join(out)
+
+
+async def _sync_accounting_period(client, cur, conn, tenant_id: int) -> str:
+    """
+    **会计期间** → `fin_accounting_period`。
+
+    接口：`cc.erp.bll.bas.accountingperiod.accountingperioddef.getaccounperiodlist`
+    （**空参数 `{}` 即可**，实测返回 12 行 = 2026 年 1~12 期）。
+
+    返回字段：`year / monthvalue / month("1期") / begindate / enddate / ordernum /
+    sumday / begindatecanmofiy / enddatecanmofiy`。
+    """
+    r = await client.call(
+        "cc.erp.bll.bas.accountingperiod.accountingperioddef.getaccounperiodlist", {})
+    d = r.get("data") if isinstance(r, dict) else r
+    rows = d if isinstance(d, list) else ((d or {}).get("datasource") or [])
+    cols = _coltypes(cur, "fin_accounting_period")
+    if not cols:
+        return "acctperiod 目标表不存在，跳过"
+
+    ok = skip = 0
+    for x in rows:
+        year, mv = x.get("year"), x.get("monthvalue")
+        if year is None or mv is None:
+            skip += 1
+            continue
+        bd = str(x.get("begindate") or "")[:10]
+        ed = str(x.get("enddate") or "")[:10]
+        data: Dict[str, Any] = {
+            "tenant_id": tenant_id, "period_year": int(year), "period_month": int(mv),
+            "period_code": str(x.get("month") or f"{mv}期"),
+            "start_date": bd or None, "end_date": ed or None,
+            "status": 0, "deleted_flag": 0,
+        }
+        data = {k: v for k, v in data.items() if k in cols and v is not None}
+        try:
+            cur.execute("SELECT id FROM fin_accounting_period WHERE tenant_id = %s "
+                        "AND period_year = %s AND period_month = %s LIMIT 1",
+                        (tenant_id, int(year), int(mv)))
+            found = cur.fetchone()
+            if found:
+                sets = ", ".join(f"{k} = %s" for k in data if k != "tenant_id")
+                cur.execute(f"UPDATE fin_accounting_period SET {sets} WHERE id = %s",
+                            [v for k, v in data.items() if k != "tenant_id"] + [found[0]])
+            else:
+                if "id" in cols:
+                    data["id"] = next_id()
+                ks = list(data)
+                cur.execute(f"INSERT INTO fin_accounting_period ({','.join(ks)}) "
+                            f"VALUES ({','.join(['%s'] * len(ks))})", [data[k] for k in ks])
+            ok += 1
+        except Exception as e:                       # noqa: BLE001
+            conn.rollback()
+            logger.warning("会计期间写入失败 [{}年{}期]: {}", year, mv, str(e).splitlines()[0][:90])
+    conn.commit()
+    return f"acctperiod fin_accounting_period  源 {len(rows)} 期 → 写入 {ok} / 跳过 {skip}"
+
+
+# ══════════════════════════════════════════════════════════════════
+# 入口
+# ══════════════════════════════════════════════════════════════════
+
+async def run_master_sync(client, db_dsn: str, tenant_id: int,
+                          kinds: Optional[List[str]] = None) -> Dict[str, str]:
+    """
+    执行基础资料同步。
+
+    Args:
+        client:    已登录的 QLAPIClient
+        db_dsn:    psycopg2 连接串（档案表结构简单，直接用 SQL 写）
+        tenant_id: 目标租户
+        kinds:     要同步的资料；缺省按 MASTER_ORDER 全跑（顺序有依赖）
+
+    Returns:
+        {kind: 结果描述}
+    """
+    import psycopg2
+
+    kinds = kinds or MASTER_ORDER
+    results: Dict[str, str] = {}
+    conn = psycopg2.connect(db_dsn)
+    cur = conn.cursor()
+    try:
+        for kind in kinds:
+            if kind not in SOURCES:
+                continue
+            try:
+                if kind == "category":
+                    msg = await _sync_category(client, cur, conn, tenant_id)
+                elif kind == "pricegrade":
+                    msg = await _sync_pricegrade(client, cur, conn, tenant_id)
+                elif kind == "gradeprice":
+                    msg = await _sync_gradeprice(client, cur, conn, tenant_id)
+                elif kind == "partygrade":
+                    msg = await _sync_party_grade(client, cur, conn, tenant_id)
+                elif kind == "partybalance":
+                    msg = await _sync_party_balance(client, cur, conn, tenant_id)
+                elif kind == "barcode":
+                    msg = await _sync_barcode(client, cur, conn, tenant_id)
+                elif kind == "productprice":
+                    msg = await _sync_product_price(client, cur, conn, tenant_id)
+                elif kind == "subject":
+                    msg = await _sync_subject(client, cur, conn, tenant_id)
+                elif kind == "acctbalance":
+                    msg = await _sync_account_balance(client, cur, conn, tenant_id)
+                elif kind == "stock":
+                    msg = await _sync_stock(client, cur, conn, tenant_id)
+                elif kind == "productunit":
+                    msg = await _sync_product_unit(client, cur, conn, tenant_id)
+                elif kind == "pricerule":
+                    msg = await _sync_price_rule(client, cur, conn, tenant_id)
+                elif kind == "acctperiod":
+                    msg = await _sync_accounting_period(client, cur, conn, tenant_id)
+                else:
+                    msg = await _sync_simple(client, cur, conn, kind, tenant_id)
+                results[kind] = msg
+                logger.info("资料同步 {}", msg)
+            except Exception as e:                   # noqa: BLE001
+                conn.rollback()
+                results[kind] = f"失败: {str(e).splitlines()[0][:150]}"
+                logger.warning("资料同步 {} 失败: {}", kind, str(e).splitlines()[0][:150])
+    finally:
+        cur.close()
+        conn.close()
+    return results

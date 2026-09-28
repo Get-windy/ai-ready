@@ -111,6 +111,61 @@
     </select>
 
     <!--
+      角色成员（「谁有这角色」）专用精简 resultMap。
+
+      为什么不复用 BaseResultMap / `SELECT *`：本查询是 sys_user_role ⋈ sys_user（⋈ sys_department）
+      的跨表查询，三张表都有 id / tenant_id / deleted / create_time 等同名列，`SELECT *` 会互相覆盖、
+      且会把 sys_user 的 password 哈希一起带出来。故这里逐列显式列出并一一映射到 RoleUserVO。
+    -->
+    <resultMap id="RoleUserResultMap" type="cn.aiedge.base.dto.RoleUserVO">
+        <id column="id" property="id"/>
+        <result column="username" property="username"/>
+        <result column="real_name" property="realName"/>
+        <result column="nickname" property="nickname"/>
+        <result column="phone" property="phone"/>
+        <result column="dept_id" property="deptId"/>
+        <result column="dept_name" property="deptName"/>
+        <result column="status" property="status"/>
+        <result column="create_time" property="createTime"/>
+    </resultMap>
+
+    <!--
+      角色下的用户成员列表（返回给「岗位权限」页的「谁有这角色」区块）。
+
+      租户隔离：本 SQL 不写任何 tenant_id 条件，交由租户拦截器自动注入。
+      【查证结论 2026-09-28】真库 information_schema 实测：
+        · sys_user_role **有** tenant_id 列（bigint NULL DEFAULT 0），实体 SysUserRole 亦已声明
+          ⇒ 不会出现「字段 tenant_id 不存在」的 BadSqlGrammar；
+        · sys_user_role / sys_user / sys_department **均不在** MyBatisPlusConfig.IGNORE_TENANT_TABLES，
+          故 AiReadyTenantLineInnerInterceptor 会对本 SQL 的三张表分别注入会话租户条件
+          （主表 sys_user_role 进 WHERE，两张 JOIN 表进各自的 ON），最终口径为
+          `sur.tenant_id = 会话租户 AND u.tenant_id = 会话租户`，**不会越租户**；
+        · 真库现有 45 行 sys_user_role 的 tenant_id 与对应用户的 tenant_id 逐行一致，不会误伤历史数据。
+      超管（SUPER_ADMIN）按 shouldSkip() 第①支整体豁免，保持全局视野 —— 这是既有口径，不是本查询特有。
+
+      口径：role_id 精确匹配 + sys_user.deleted = 0，按 sys_user.id 升序。
+      部门名走 LEFT JOIN sys_department（真库有数据的部门表；sys_dept 在真库为 0 行、已废弃不用），
+      故部门缺失时 deptName 为 null，不会因部门不存在而漏掉用户。
+    -->
+    <select id="selectUsersByRoleId" resultMap="RoleUserResultMap">
+        SELECT u.id          AS id,
+               u.username    AS username,
+               u.real_name   AS real_name,
+               u.nickname    AS nickname,
+               u.phone       AS phone,
+               u.dept_id     AS dept_id,
+               d.dept_name   AS dept_name,
+               u.status      AS status,
+               u.create_time AS create_time
+        FROM sys_user_role sur
+        INNER JOIN sys_user u ON u.id = sur.user_id
+        LEFT JOIN sys_department d ON d.id = u.dept_id AND d.deleted = 0
+        WHERE sur.role_id = #{roleId}
+          AND u.deleted = 0
+        ORDER BY u.id ASC
+    </select>
+
+    <!--
       按租户查角色（跨租户读取，方法上标了 @InterceptorIgnore(tenantLine = "true")）。
       用途与「不忽略会怎样」见 SysRoleMapper#selectByTenantIdIgnoreTenant 的方法注释。
     -->

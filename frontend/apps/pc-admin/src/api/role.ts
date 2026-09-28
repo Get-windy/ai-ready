@@ -81,11 +81,39 @@ export interface RoleEffectivePermission {
   fieldPermissions: EffectiveGrant[]
 }
 
+/**
+ * 角色成员（「谁有这角色」——`GET /api/role/{id}/users` 的返回项）。
+ *
+ * 后端返回的是精简 DTO，**不含密码哈希等敏感字段**；`deptName` 由 `sys_department` LEFT JOIN 得到。
+ */
+export interface RoleMember {
+  id: number | string
+  username: string
+  realName?: string
+  nickname?: string
+  phone?: string
+  deptId?: number | string
+  deptName?: string
+  /** sys_user.status：0 = 启用 */
+  status?: number
+  createTime?: string
+}
+
 // 角色API - 修复版
 export const roleApi = {
   // 分页查询角色
   getPage(params: RoleQuery): Promise<ApiResponse<PageResponse<RoleInfo>>> {
     return request.get('/role/page', params)
+  },
+
+  /**
+   * 该角色下的用户成员（「岗位权限」页右栏「谁有这角色」用）。
+   *
+   * ⚠️ 只读、按角色查人；与「全部操作员」页的分页查询是两条不同口径
+   * （那条不支持按角色过滤，故另开此端点）。
+   */
+  getUsers(id: number): Promise<ApiResponse<RoleMember[]>> {
+    return request.get(`/role/${id}/users`)
   },
 
   // 获取角色详情

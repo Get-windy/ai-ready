@@ -150,11 +150,28 @@ class QL361SourceAdapter(SourceAdapter):
         return result
 
     def get_supported_bill_types(self) -> Dict[str, str]:
-        """返回已知的单据类型"""
+        """
+        返回本适配器支持的单据类型（**以注册表为单一真源**）。
+
+        ⚠️ 原先这里只认本文件硬编码的 `KNOWN_BILL_TYPES`（4 种），而 Java 侧与前端
+        能选到注册表里的全部 19 种 —— 两边清单不一致的后果是
+        **「配置里勾了 18 种，实际只同步 4 种」，且不报任何错**
+        （2026-09-28 实测：配置 [604,605,504]，605 被静默跳过，日志里连一行提示都没有）。
+
+        改为：优先用注册表声明的清单，注册表取不到才退回本文件的兜底常量。
+        """
+        from adapters.sources import SOURCE_REGISTRY
+
+        spec = SOURCE_REGISTRY.get(self.name)
+        catalogue = spec.bill_types if (spec and spec.bill_types) else KNOWN_BILL_TYPES
+
         result: Dict[str, str] = {}
         for bt in self._bill_types:
-            if bt in KNOWN_BILL_TYPES:
-                result[bt] = KNOWN_BILL_TYPES[bt]
+            if bt in catalogue:
+                result[bt] = catalogue[bt]
+            else:
+                logger.warning("单据类型 {} 不在 {} 的支持清单里，将被跳过（配置与本适配器不一致？）",
+                               bt, self.name)
         return result
 
     async def get_bill_detail(

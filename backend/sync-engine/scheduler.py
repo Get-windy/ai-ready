@@ -1,27 +1,35 @@
 """
 同步调度器
 
-基于 APScheduler，支持定时全量同步和增量同步。
-从数据库读取所有启用的租户配置，逐租户执行同步。
+基于 APScheduler。**按每条同步配置自己的 cron 定时**（租户级调度），
+而不是所有租户共用一个全局 cron —— 不同的外部平台/客户对同步频率的要求不同。
+
+调度源仍是 `sync_data_source`：配置页改了 cron 或启停配置后，
+最长 `SCHEDULE_REFRESH_INTERVAL` 秒内自动生效（无需重启引擎）。
 """
 from __future__ import annotations
 
 import asyncio
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, List, Optional, Set
 
 from apscheduler.schedulers.asyncio import AsyncIOScheduler
 from apscheduler.triggers.cron import CronTrigger
 from loguru import logger
 
 from config import settings
+from core.db import get_tenant_configs
 from core.orchestrator import TenantSyncOrchestrator
+
+# 每个配置的作业 id 前缀
+_JOB_PREFIX = "cfg_"
 
 
 class SyncScheduler:
     """
     多租户同步调度器
 
-    按调度计划自动执行所有启用了同步配置的租户的数据同步。
+    为每条启用的 `sync_data_source` 配置注册一个 cron 作业，作业执行时
+    只同步该配置对应的租户（租户隔离由 orchestrator 保证）。
 
     Examples:
         >>> scheduler = SyncScheduler()
@@ -36,80 +44,109 @@ class SyncScheduler:
             retry_delay=settings.RETRY_DELAY,
         )
         self._scheduler = AsyncIOScheduler()
-        self._running_full = False
-        self._running_incr = False
+        self._running: Set[int] = set()          # 正在执行的 config_id
+        self._registered: Dict[int, str] = {}    # config_id -> cron（用于检测变更）
+        self._refresh_task: Optional[asyncio.Task] = None
+        self._started = False
 
     def start(self) -> None:
-        """启动调度器，注册定时任务"""
+        """启动调度器，注册定时任务并开启配置热刷新"""
         logger.info("启动同步调度器")
-
-        # 全量同步任务
-        if settings.SCHEDULE_FULL_SYNC_CRON:
-            self._scheduler.add_job(
-                self._run_full_sync,
-                CronTrigger.from_crontab(settings.SCHEDULE_FULL_SYNC_CRON),
-                id="full_sync",
-                name="全量同步",
-                misfire_grace_time=300,
-            )
-            logger.info("全量同步定时: {}", settings.SCHEDULE_FULL_SYNC_CRON)
-
-        # 增量同步任务
-        if settings.SCHEDULE_INCR_SYNC_CRON:
-            self._scheduler.add_job(
-                self._run_incremental_sync,
-                CronTrigger.from_crontab(settings.SCHEDULE_INCR_SYNC_CRON),
-                id="incremental_sync",
-                name="增量同步",
-                misfire_grace_time=120,
-            )
-            logger.info("增量同步定时: {}", settings.SCHEDULE_INCR_SYNC_CRON)
-
         self._scheduler.start()
-        logger.info("调度器已启动")
+        self._started = True
 
-    async def _run_full_sync(self) -> None:
-        """执行全量同步（防止并发执行）"""
-        if self._running_full:
-            logger.warning("全量同步正在执行中，跳过本次调度")
+        # 首次加载 + 周期刷新
+        self._refresh_task = asyncio.create_task(self._refresh_loop())
+
+    async def _refresh_loop(self) -> None:
+        """周期性把 DB 里的配置同步到调度器"""
+        interval = max(10, int(settings.SCHEDULE_REFRESH_INTERVAL))
+        while self._started:
+            try:
+                await self._reload_jobs()
+            except Exception as e:
+                logger.error("刷新同步调度配置失败: {}", e)
+            await asyncio.sleep(interval)
+
+    async def _reload_jobs(self) -> None:
+        configs = await get_tenant_configs()
+        active_config_ids = set()
+
+        for config in configs:
+            config_id = int(config["id"])
+            active_config_ids.add(config_id)
+
+            cron = (config.get("sync_cron") or "").strip() or settings.DEFAULT_TENANT_CRON
+            if self._registered.get(config_id) == cron:
+                continue  # 无变化
+
+            try:
+                trigger = CronTrigger.from_crontab(cron)
+            except (ValueError, TypeError) as e:
+                logger.warning(
+                    "配置 {} 的 cron 表达式非法（{}），跳过调度: {}",
+                    config_id, cron, e,
+                )
+                continue
+
+            sync_type = "full" if (config.get("sync_mode") == "full") else "incremental"
+            self._scheduler.add_job(
+                self._run_config,
+                trigger,
+                id=f"{_JOB_PREFIX}{config_id}",
+                name=f"同步[{config.get('display_name') or config['source_type']}]租户{config['tenant_id']}",
+                args=[config_id, sync_type],
+                replace_existing=True,
+                misfire_grace_time=300,
+                max_instances=1,
+            )
+            self._registered[config_id] = cron
+            logger.info(
+                "注册同步作业: configId={}, tenantId={}, type={}, cron={}",
+                config_id, config["tenant_id"], sync_type, cron,
+            )
+
+        # 清理已停用/删除的配置的作业
+        for stale_id in set(self._registered) - active_config_ids:
+            job_id = f"{_JOB_PREFIX}{stale_id}"
+            if self._scheduler.get_job(job_id):
+                self._scheduler.remove_job(job_id)
+            self._registered.pop(stale_id, None)
+            logger.info("移除已停用的同步作业: configId={}", stale_id)
+
+    async def _run_config(self, config_id: int, sync_type: str) -> None:
+        """执行单个配置的同步（防同配置并发）"""
+        if config_id in self._running:
+            logger.warning("配置 {} 的同步正在执行中，跳过本次调度", config_id)
             return
 
-        self._running_full = True
+        self._running.add(config_id)
         try:
-            logger.info("=== 定时全量同步开始 ===")
-            await self._orchestrator.run_full_sync()
-            logger.info("=== 定时全量同步结束 ===")
+            logger.info("=== 定时同步开始 configId={} ===", config_id)
+            await self._orchestrator.sync_config(
+                config_id=config_id,
+                sync_type=sync_type,
+                trigger_type="cron",
+            )
+            logger.info("=== 定时同步结束 configId={} ===", config_id)
         except Exception as e:
-            logger.error("全量同步异常: {}", e)
+            logger.error("定时同步异常 configId={}: {}", config_id, e)
         finally:
-            self._running_full = False
-
-    async def _run_incremental_sync(self) -> None:
-        """执行增量同步（防止并发执行）"""
-        if self._running_incr:
-            logger.warning("增量同步正在执行中，跳过本次调度")
-            return
-
-        self._running_incr = True
-        try:
-            logger.info("=== 定时增量同步开始 ===")
-            await self._orchestrator.run_incremental_sync()
-            logger.info("=== 定时增量同步结束 ===")
-        except Exception as e:
-            logger.error("增量同步异常: {}", e)
-        finally:
-            self._running_incr = False
+            self._running.discard(config_id)
 
     async def run_once_full(self) -> Dict[str, Any]:
-        """手动执行一次全量同步"""
+        """手动执行一次全量同步（所有启用配置）"""
         return await self._orchestrator.run_full_sync()
 
     async def run_once_incremental(self) -> Dict[str, Any]:
-        """手动执行一次增量同步"""
+        """手动执行一次增量同步（所有启用配置）"""
         return await self._orchestrator.run_incremental_sync()
 
     def stop(self) -> None:
         """停止调度器"""
+        self._started = False
+        if self._refresh_task and not self._refresh_task.done():
+            self._refresh_task.cancel()
         if self._scheduler.running:
             self._scheduler.shutdown(wait=False)
             logger.info("调度器已停止")

@@ -3,6 +3,7 @@ package cn.aiedge.config.controller;
 import cn.aiedge.config.model.ConfigChangeLog;
 import cn.aiedge.config.model.SystemConfig;
 import cn.aiedge.config.service.SystemConfigService;
+import cn.dev33.satoken.annotation.SaCheckLogin;
 import cn.dev33.satoken.annotation.SaCheckPermission;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -232,8 +233,20 @@ public class SystemConfigController {
         return ResponseEntity.ok(Map.of("records", configs, "total", configs.size(), "code", 200, "message", "ok"));
     }
 
+    /**
+     * 系统参数页左列纵向视图（8 个）。
+     *
+     * <p><b>权限 = 登录即可</b>：返回的是后端**硬编码常量** {@code NAV_GROUPS}，
+     * 不含任何租户数据。原先用 {@code system:config:list}（平台系统配置码），
+     * 而 system 模块按 V11.455.0 只开给系统租户 ⇒ 客户租户一打开参数页就 403
+     * （2026-09-28 实测）。同批的 `/config/value-options`、`/config/groups` 同理。</p>
+     *
+     * <p><b>注意边界</b>：返回**配置值**的 {@code /config/list}、{@code /config/value/{key}}
+     * 仍保留 {@code system:config:list} —— 那些可能含密钥等敏感项，不能因为
+     * "同一批接口"就一起放开。码粒度粗于接口粒度时，按接口放宽。</p>
+     */
     @GetMapping("/nav-groups")
-    @SaCheckPermission("system:config:list")
+    @SaCheckLogin
     @Operation(summary = "获取系统参数左列纵向视图（8 个）")
     public ResponseEntity<List<Map<String, Object>>> getNavGroups() {
         return ResponseEntity.ok(NAV_GROUPS);
@@ -246,7 +259,7 @@ public class SystemConfigController {
      * 外层下标 = 段序号）。前端按「首元素是不是数组」区分，无需按配置键硬编码。</p>
      */
     @GetMapping("/value-options")
-    @SaCheckPermission("system:config:list")
+    @SaCheckLogin
     @Operation(summary = "获取枚举/多段配置项的候选值字典")
     public ResponseEntity<Map<String, Object>> getValueOptions() {
         Map<String, Object> all = new LinkedHashMap<>();
@@ -385,7 +398,8 @@ public class SystemConfigController {
         ));
     }
 
-    @SaCheckPermission("system:config:list")
+    /** 配置分组（硬编码常量，无租户数据）：同 `/nav-groups`、`/value-options`，登录即可。 */
+    @SaCheckLogin
     @GetMapping("/groups")
     @Operation(summary = "获取配置分组")
     public ResponseEntity<List<Map<String, String>>> getConfigGroups() {

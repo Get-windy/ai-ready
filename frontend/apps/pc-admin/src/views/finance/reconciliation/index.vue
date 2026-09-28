@@ -574,7 +574,8 @@ async function loadTargetOptions() {
       targetOptions.value = (res?.records || []).map((c: any) => ({ value: c.id, label: c.customerName }))
     } else if (addForm.type === 'supplier') {
       const res: any = await supplierApi.page({ pageNum: 1, pageSize: 100, keyword: targetSearchKey || undefined })
-      targetOptions.value = (res?.records || []).map((s: any) => ({ value: s.id, label: s.supplierName }))
+      // ⚠️ 供应商接口返回 PageResult{ list }（不是 records）——只读 records 会让下拉恒空
+      targetOptions.value = (res?.list || res?.records || []).map((s: any) => ({ value: s.id, label: s.supplierName }))
     }
   } catch (err) {
     console.warn('[对账管理] 加载对方选项失败', err)
