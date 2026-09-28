@@ -1,8 +1,10 @@
 package cn.aiedge.base.controller;
 
+import cn.aiedge.base.dto.RoleEffectivePermissionVO;
 import cn.aiedge.base.entity.SysRole;
 import cn.aiedge.base.event.PermissionChangeEvent;
 import cn.aiedge.base.log.annotation.OperationLog;
+import cn.aiedge.base.service.RoleEffectivePermissionService;
 import cn.aiedge.base.service.SysRoleService;
 import cn.aiedge.base.vo.Result;
 import cn.dev33.satoken.annotation.SaCheckPermission;
@@ -28,6 +30,7 @@ import java.util.List;
 public class SysRoleController {
 
     private final SysRoleService roleService;
+    private final RoleEffectivePermissionService roleEffectivePermissionService;
     private final ApplicationEventPublisher eventPublisher;
 
     @Operation(summary = "创建角色")
@@ -140,6 +143,15 @@ public class SysRoleController {
         eventPublisher.publishEvent(PermissionChangeEvent.broadcast(this,
                 PermissionChangeEvent.ChangeType.ROLE_UPDATED, null, "更新角色状态: id=" + id));
         return Result.ok("状态更新成功", null);
+    }
+
+    @Operation(summary = "角色有效权限总览",
+            description = "聚合该角色最终实际拥有的功能权限/菜单/单据类型/数据范围/字段权限，"
+                    + "并标注每一条是「本角色直接授权」还是「继承自哪个角色」")
+    @SaCheckPermission("tenant-admin:role:detail")
+    @GetMapping("/{id}/effective-permission")
+    public Result<RoleEffectivePermissionVO> getEffectivePermission(@PathVariable Long id) {
+        return Result.ok(roleEffectivePermissionService.getEffectivePermission(id));
     }
 
     @Operation(summary = "复制角色权限", description = "从源角色复制权限和菜单配置到目标角色")

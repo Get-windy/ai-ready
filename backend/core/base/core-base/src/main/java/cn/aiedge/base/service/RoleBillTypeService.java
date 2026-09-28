@@ -155,6 +155,19 @@ public class RoleBillTypeService extends ServiceImpl<SysRoleBillTypeMapper, SysR
     }
 
     /**
+     * 单据类型编码 → 中文名（查不到时原样返回编码）。
+     *
+     * <p>供只读展示复用（如「角色有效权限总览」按编码展示单据类型），
+     * 避免各处再抄一份 {@link #BILL_TYPE_NAMES}。</p>
+     */
+    public static String getBillTypeName(String billType) {
+        if (billType == null) {
+            return null;
+        }
+        return BILL_TYPE_NAMES.getOrDefault(billType, billType);
+    }
+
+    /**
      * 获取角色单据类型权限详情（含 billType 中文名）
      */
     public List<BillTypeDetail> getRoleBillTypeDetails(Long roleId) {

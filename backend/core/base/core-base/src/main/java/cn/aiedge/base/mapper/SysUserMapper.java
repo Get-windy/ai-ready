@@ -67,13 +67,30 @@ public interface SysUserMapper extends BaseMapper<SysUser> {
     List<String> selectRoleCodesByUserId(@Param("userId") Long userId);
 
     /**
-     * 查询用户的权限列表
+     * 查询用户的权限列表（含角色继承展开）。
+     *
+     * <p><b>为什么必须显式忽略租户拦截器</b>（2026-09-28 实踩）：SQL 改写成
+     * {@code WITH RECURSIVE user_role_tree AS (…)} 之后，MyBatis-Plus 的
+     * `TenantLineInnerInterceptor` **不认 CTE**，会把 CTE 别名当成普通表，
+     * 往 JOIN 条件里注入 {@code t.tenant_id = ?}（t 是 CTE，只有 role_id / depth 两列）
+     * ⇒ 运行期 {@code PSQLException: 字段 t.tenant_id 不存在} ⇒ **500**。
+     * 而这条查询落在「解析当前用户权限码」的主链上（StpInterfaceImpl →
+     * UnifiedPermissionCacheService → 这里），于是表现为
+     * 「**任何非超管用户访问任何接口都 500**」——超管走 {@code ["*"]} 短路，故只在
+     * 非超管身上暴露（这也正是它容易被漏掉的原因）。</p>
+     *
+     * <p>租户边界并未因此放松：SQL 里已有 {@code r.tenant_id = u.tenant_id}，
+     * 且角色 ID 全部源自该用户自己的 {@code sys_user_role}；跨租户的继承父角色
+     * 会在这一步被收敛掉。</p>
      */
+    @InterceptorIgnore(tenantLine = "true")
     List<String> selectPermissionCodesByUserId(@Param("userId") Long userId);
 
     /**
-     * 查询用户的菜单ID列表
+     * 查询用户的菜单ID列表（同样含角色继承展开，忽略租户拦截器的原因见
+     * {@link #selectPermissionCodesByUserId}：CTE 别名会被注入 {@code t.tenant_id} 而报错）。
      */
+    @InterceptorIgnore(tenantLine = "true")
     List<Long> selectMenuIdsByUserId(@Param("userId") Long userId);
 
     /**

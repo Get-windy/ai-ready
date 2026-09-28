@@ -63,7 +63,11 @@ import sys
 src, out, cp_txt, arg = sys.argv[1:5]
 cp = open(cp_txt, encoding='utf-8').read().strip().replace('\\', '/')
 full = ('%s/target/classes;' % src.rsplit('/src/main/java/', 1)[0]) + cp
-lines = ['-nowarn', '-encoding', 'UTF-8', '-d', out, '-cp', '"' + full + '"', src]
+# -parameters 必须加：Spring Boot 的父 POM 会带上它，Controller 里的
+# `@PathVariable Long id` 才能按形参名解析。javac 手工编译少这个参数时，
+# 运行期报 "Name for argument of type [java.lang.Long] not specified" 400 ——
+# 会被误判成"代码写错了"，实际只是编译参数与正式构建不一致（2026-09-28 实踩）。
+lines = ['-nowarn', '-encoding', 'UTF-8', '-parameters', '-d', out, '-cp', '"' + full + '"', src]
 open(arg, 'w', encoding='utf-8').write('\n'.join(lines) + '\n')
 PY
     JAVAC="${JAVAC:-/c/Program Files/Java/jdk-17/bin/javac}"

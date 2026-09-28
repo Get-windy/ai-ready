@@ -984,7 +984,9 @@ function transformMenuToRoutes(menu: MenuItem, parentPath: string = ''): RouteRe
   } else {
     // 目录/分组节点没有自身组件：必须给透传组件，否则该层 components.default 为空，
     // 嵌套路由链在此断开，其下所有子页面渲染 <!---->（点击菜单空白、刷新才显示）
-    ;(route as any).component = ROUTE_PASSTHROUGH
+    // 注：这里**不加**前导分号 —— 本行是该 else 块的第一条语句，前面是 `{`，不存在 ASI 风险，
+    // 加了会被 no-extra-semi 判为多余分号（上一分支那条前导分号才是必需的：它前面是 `)`）。
+    (route as any).component = ROUTE_PASSTHROUGH
   }
 
   if (menu.children && menu.children.length > 0) {
@@ -1525,6 +1527,26 @@ function getRequiredRoutes(): RouteRecordRaw[] {
       name: 'DataImport',
       component: () => import('@/views/system/data-import/index.vue'),
       meta: { title: '数据导入', icon: 'ImportOutlined', keepAlive: true, requiresAuth: true }
+    },
+    {
+      // 角色权限设置独立页（2026-09-28）——入口在角色列表行操作「设置权限」，
+      // **不挂 sys_menu**（本页是隐藏路由），故本批不改任何菜单数据。
+      // 改版动机见页面顶部注释（按关注点分组 + 概要总览，替代原 6 Tab 大弹窗）。
+      path: 'system/role/permission/:roleId',
+      name: 'RolePermissionConfig',
+      component: () => import('@/views/system/role/permission.vue'),
+      meta: { title: '角色权限设置', icon: 'SafetyOutlined', keepAlive: false, requiresAuth: true, hidden: true }
+    },
+    {
+      // 有效权限总览（2026-09-28，期二）——回答「配完到底生效什么」：
+      // 「按角色」看某角色最终实际拥有的权限（含继承展开与逐条来源），
+      // 「按用户」看某用户的有效权限并追到具体角色。
+      // 页面本身无路径参数（roleId / userId 走 query，便于刷新与分享），故同样不挂 sys_menu；
+      // 入口在角色管理列表的「有效权限」按钮。
+      path: 'system/role/effective',
+      name: 'RoleEffectivePermission',
+      component: () => import('@/views/system/role/effective.vue'),
+      meta: { title: '有效权限总览', icon: 'SafetyOutlined', keepAlive: false, requiresAuth: true, hidden: true }
     },
 
     // ── 商城管理模块 ──

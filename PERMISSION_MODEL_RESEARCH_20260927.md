@@ -572,3 +572,85 @@ A→B 再加 B→A 即成环，而 `getAllRolePermissionsWithInheritance` 是**�
 
 `is_template` 只用于区分系统租户**内部**的「平台自用组织」与「租户默认模板」
 （部门表没有 `scope` 字段，角色表有 `scope` 可区分 PLATFORM / TENANT）。
+
+---
+
+## 十一、角色权限页 期一~期三（2026-09-28）
+
+「角色权限」从 6 Tab 大弹窗改成独立页后的分期推进。**主入口仍在角色管理列表**
+（`views/system/role/index.vue`），三处入口各归其位：设置权限 = 怎么配 / 有效权限 = 配完生效什么 / 复制权限 = 省手工。
+
+### 11.1 期一：独立页 + 概要（已完成）
+
+`views/system/role/permission.vue`（左导航复用 `SettingsLayout`）按关注点归并为
+**概要 / 能做什么 / 能看哪些数据 / 高级** 四组；列表页删掉 6 Tab 大弹窗（−1537/+37）。
+走**隐藏路由**（`getRequiredRoutes`）不挂菜单：该页必须带 `:roleId`，挂成菜单项点进去没有主体可配。
+
+### 11.2 期二：有效权限总览（已完成）
+
+新增 `GET /api/role/{id}/effective-permission`（`RoleEffectivePermissionService`）
++ 隐藏路由页 `views/system/role/effective.vue`（左侧「按角色 / 按用户」两视图）。
+
+聚合口径**与运行时严格对齐**（对照 `SysUserMapper.selectPermissionCodesByUserId` 的递归 CTE）：
+
+- 祖先角色必须 `deleted = 0 且 status = 0` —— 停用/已删除的祖先**整支不参与**继承展开；
+- 本角色停用 ⇒ `effective = false` 且五维全空（CTE 里连 depth=0 都不成立）；
+- 同一条权限被多处授予时只保留**最近的一处来源**（本角色优先，其次深度小的祖先）；
+- 注意各处「停用」取值不统一：`sys_role` / `sys_permission` 的 **0 = 启用**，`sys_menu` 的 **1 = 启用**。
+
+**关键结论：五个维度里只有「功能权限」与「菜单」在运行时真正展开继承**，
+单据类型（`RoleBillTypeService#getUserMaxPermissionLevel`）、
+数据范围（`PermissionServiceImpl#getUserCustomDataScopes`）、
+字段级权限（`FieldPermissionCache#load`）在运行时都只按**用户直接角色**取。
+故后三个维度里来自继承的条目带 `inheritedIneffective = true`，界面标「运行时未生效」——
+**不把配置当成效果**。这既是本页最实用的一栏，也是一条待办（要不要让这三个维度也展开继承）。
+
+用户级视图：逐个角色复用同一个角色级接口再取并集（因此每条都能追到「哪个角色给的」），
+权限码总数另取服务端权威口径（`/user-permission/user/{id}/permissions`，含超管/租户超管短路），
+两者不一致时**明确提示差异**而不是假装一致。
+
+**验收**：`tools/verify-effective-permission.py` 真机 37/37（真实角色五维计数与库逐项相等、
+权限 id 集合完全相等、继承展开与来源归属、停用祖先/停用本角色、用户级 == 角色级）；
+`tools/e2e-effective-permission.cjs` UI 27/27（入口链路、按角色视图、按用户视图、降级、复制弹窗）。
+
+### 11.3 期三：复制权限（已完成；「权限套餐」暂缓，见 11.5）
+
+后端 `POST /api/role/{id}/copy-from/{sourceRoleId}` 早已存在、前端零入口。
+补 `RoleCopyPermissionModal`（列表行操作「复制权限」），并把三件容易踩坑的事写在弹窗里：
+① **全量覆盖**（不是合并）；② 只复制源角色**自身勾选**的权限（继承来的不复制，后端取的是直接授权）；
+③ 单据类型 / 数据范围 / 字段级权限 / 继承关系**不在复制范围**。
+选中源角色后给出量化预览（「本次实际复制 N 项 + 菜单 M 个」）。
+**验收**：`tools/verify-role-copy.py` 11/11（含覆盖语义、可重复执行、范围边界、失败路径）。
+
+### 11.4 顺带修掉的三处（都与本期强相关）
+
+| 位置 | 问题 | 修法 |
+|---|---|---|
+| `SysUserMapper.selectPermissionCodesByUserId` / `selectMenuIdsByUserId` | 今天的递归 CTE 改造后，**租户拦截器不认 CTE**，往 JOIN 里注入 `t.tenant_id`（t 是 CTE 别名）⇒ `字段 t.tenant_id 不存在` ⇒ 500。而这条查询在「解析当前用户权限码」主链上 ⇒ **任何非超管用户访问任何接口都 500**（超管走 `["*"]` 短路，故只在非超管身上暴露） | 两个方法加 `@InterceptorIgnore(tenantLine = "true")`；租户边界由 SQL 内既有的 `r.tenant_id = u.tenant_id` 承担 |
+| `api/permission.ts#getUserRoleIds` | 路径写成 `/permission/user/{id}/role-ids`，后端只有 `/api/user-permission/...` ⇒ **恒 404**（分配角色弹窗回显静默为空） | 改对路径（已验证旧路径确为 404） |
+| `dynamicRoutes.ts:987` | `no-extra-semi`（该行是 else 块首句，前导分号纯属多余；上一分支那条才是 ASI 保命的分号） | 去掉前导分号 |
+
+### 11.5 尚未处理（登记，未擅自决定）
+
+- **「权限套餐」不可用，故未接入口**：`sys_permission_template` 只有 2 条**占位数据**
+  （`permission_config` = `[1,2,3...]`，而 `sys_permission` 的 id 从 90001 起，1~15 一条都不存在）；
+  `applyTemplateToUser` 是空实现（只打日志）；`applyTemplateToRole` 依赖
+  `permissionConfig instanceof List`（`Object` + `JacksonTypeHandler` + `text` 列 ⇒ 反序列化成
+  `ArrayList<Integer>`，元素喂给 `List<Long>` 是隐患）。**要接入口必须先修数据与实现**。
+- **`tenant-admin:role:view` 只授给 SUPER_ADMIN / TENANT_ADMIN / TENANT_MANAGER / DATA_VIEWER /
+  PLATFORM_SUPPORT**，`SYSTEM_ADMIN` **没有** ⇒ 用该码的
+  `/user-permission/user/{id}/role-ids` 对 SYSTEM_ADMIN 是 403。
+  「有效权限总览」的按用户视图因此在缺码时降级（已提示，不白屏）；若要让它对更多角色可用，
+  属**授权策略**决策（给码 or 换码）。
+- **期四「字段级权限改为从字段看授权」**：字段元数据在
+  `frontend/apps/pc-admin/src/utils/businessObjects.ts`（业务对象 → 字段业务名，
+  与后端 `@DataMask` 字段一一对应，共 13 个）。建议做法：
+  后端补 `GET /api/field-permission/by-table?table=X`（返回该表**全部角色**的规则），
+  前端新开页「字段可见性」= 选业务对象 → 矩阵（行 = 字段，列 = 角色，
+  单元格 = 隐藏 / 打码 / 未配置），未配置即默认不脱敏；点击单元格跳到该角色的权限页。
+  两个待拍板点：**矩阵是否可在页内直接改**（直接改 = 跨角色批量写，风险高，建议先只读）；
+  **没被打 `@DataMask` 的字段要不要也列出来**（列出来会让人误以为配了就生效）。
+- **`@DataMask` 现场**：`sys_field_permission` 实测 0 行 ⇒ 字段级权限目前**没有任何生效配置**，
+  页面上看到的都是「能配但没配」。
+- **`sys_role_menu` 实测只有 3 行**（全库）⇒ 菜单授权维度整体是空的，
+  「可见菜单 0 个」不是 bug 而是实况；菜单授权要不要随角色预置一并铺开，属产品决策。

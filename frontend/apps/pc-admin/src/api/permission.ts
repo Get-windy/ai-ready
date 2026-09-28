@@ -105,14 +105,30 @@ export const permissionApi = {
   },
 
   /**
-   * 用户已分配的角色 ID 列表（`GET /api/permission/user/{userId}/role-ids`）。
+   * 用户已分配的角色 ID 列表（`GET /api/user-permission/user/{userId}/role-ids`）。
    *
    * 「用户管理 → 分配角色」弹窗的回显必须走这里：
    * `GET /api/user/{id}` 返回的是 SysUser，**没有 roleIds 字段**，拿它回显会恒为空数组，
    * 而保存走的是全量覆盖接口 → 会把该用户已有角色清空。
+   *
+   * ⚠️ 2026-09-28 修正路径：原写成 `/permission/user/...`，而后端只有
+   * `PermissionController`（`@RequestMapping("/api/user-permission")`）这一个实现，
+   * 即真实路径是 `/api/user-permission/...` —— 旧路径恒 404（回显静默为空）。
+   * 权限码要求 `tenant-admin:role:view`。
    */
   getUserRoleIds(userId: number | string): Promise<ApiResponse<number[]>> {
-    return request.get(`/permission/user/${userId}/role-ids`)
+    return request.get(`/user-permission/user/${userId}/role-ids`)
+  },
+
+  /**
+   * 用户最终生效的**权限码**清单（`GET /api/user-permission/user/{userId}/permissions`）。
+   *
+   * 这是「有效权限」的权威口径：后端用递归 CTE 展开 `sys_user_role` + `sys_role_inheritance`，
+   * 超管返回 `["*"]`、租户超管返回其已开通模块的全部权限码。
+   * 权限码要求 `tenant-admin:permission:view`。
+   */
+  getUserEffectivePermissions(userId: number | string): Promise<ApiResponse<string[]>> {
+    return request.get(`/user-permission/user/${userId}/permissions`)
   }
 }
 
