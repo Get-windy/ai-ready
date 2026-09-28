@@ -44,6 +44,7 @@ public class PermissionServiceImpl implements PermissionService {
     private final SysPermissionMapper sysPermissionMapper;
     private final RoleMapper roleMapper;
     private final SuperAdminConfig superAdminConfig;
+    private final cn.aiedge.base.service.AdminRoleGuard adminRoleGuard;
     private final SysDataScopeService sysDataScopeService;
     private final cn.aiedge.base.service.SysSodRuleService sysSodRuleService;
     
@@ -306,6 +307,9 @@ public class PermissionServiceImpl implements PermissionService {
             log.warn("分配用户角色参数不完整: userId={}, tenantId={}, roleIds={}", userId, tenantId, roleIds);
             return;
         }
+        // 预置管理员角色（平台超管 / 租户超管）：唯一持有 + 不可撤销（与
+        // SysUserServiceImpl#assignRoles 同一道守卫，两条写入路径口径必须一致）
+        adminRoleGuard.assertAdminRoleChange(userId, roleIds);
 
         // 角色作用域校验
         try {

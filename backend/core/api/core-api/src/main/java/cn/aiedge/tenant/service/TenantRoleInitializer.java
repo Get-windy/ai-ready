@@ -1,7 +1,9 @@
 package cn.aiedge.tenant.service;
 
 import cn.aiedge.base.entity.SysRole;
+import cn.aiedge.base.entity.SysRoleBillType;
 import cn.aiedge.base.entity.SysRolePermission;
+import cn.aiedge.base.mapper.SysRoleBillTypeMapper;
 import cn.aiedge.base.mapper.SysRoleMapper;
 import cn.aiedge.base.mapper.SysRolePermissionMapper;
 import cn.aiedge.common.exception.BusinessException;
@@ -58,8 +60,22 @@ public class TenantRoleInitializer {
     /** 只复制租户级角色；平台级角色属于平台自己的员工。 */
     private static final String SCOPE_TENANT = "TENANT";
 
+    /**
+     * 「预置但**不受保护**」的角色码白名单（2026-09-28 新增）。
+     *
+     * <p>常规预置角色是 {@code is_system = 1}：随租户开通复制，且除平台超管外**任何人不得改/删**
+     * （见 {@code SysRoleServiceImpl} 的预置角色保护）。但用户选定的"其他人拿超管权限"方案
+     * 要求那个载体角色**可撤销、可修改** —— 于是它必须 {@code is_system = 0}，
+     * 而 {@code is_system = 0} 又不会被 {@link #presetTemplates()} 选中复制。</p>
+     *
+     * <p>此白名单就是解这个矛盾：**照常复制，但不给保护**。
+     * 新增白名单成员等于"同意让租户管理员改/删这个预置角色"，请逐一评估后再加。</p>
+     */
+    private static final Set<String> PRESET_UNPROTECTED_CODES = Set.of("TENANT_ADMIN_DELEGABLE");
+
     private final SysRoleMapper sysRoleMapper;
     private final SysRolePermissionMapper sysRolePermissionMapper;
+    private final SysRoleBillTypeMapper sysRoleBillTypeMapper;
 
     /**
      * 为新租户初始化一套租户级预置角色（幂等：已存在的 role_code 跳过，不重复建、不覆盖改）。
@@ -101,9 +117,10 @@ public class TenantRoleInitializer {
             SysRole role = copyRole(template, tenantId);
             sysRoleMapper.insert(role);
             int codes = copyPermissions(template.getId(), role.getId(), tenantId);
+            int billTypes = copyBillTypes(template.getId(), role.getId(), tenantId);
             created++;
-            log.info("租户初始化预置角色: tenantId={}, roleId={}, roleCode={}, 权限码={} 个",
-                    tenantId, role.getId(), code, codes);
+            log.info("租户初始化预置角色: tenantId={}, roleId={}, roleCode={}, 权限码={} 个, 单据类型={} 个",
+                    tenantId, role.getId(), code, codes, billTypes);
         }
 
         log.info("租户预置角色初始化完成: tenantId={}, 模板 {} 个, 本次新建 {} 个, 已存在 {} 个",
@@ -126,10 +143,16 @@ public class TenantRoleInitializer {
                 .findFirst();
     }
 
-    /** 系统租户里的租户级预置角色 = 模板集合。 */
+    /**
+     * 系统租户里的租户级预置角色 = 模板集合。
+     *
+     * <p>两条入选路径：常规的 {@code is_system = 1}，以及
+     * {@link #PRESET_UNPROTECTED_CODES} 里"要复制但不要保护"的白名单角色。</p>
+     */
     private List<SysRole> presetTemplates() {
         return sysRoleMapper.selectByTenantIdIgnoreTenant(TEMPLATE_TENANT_ID).stream()
-                .filter(r -> Integer.valueOf(1).equals(r.getIsSystem()))
+                .filter(r -> Integer.valueOf(1).equals(r.getIsSystem())
+                        || PRESET_UNPROTECTED_CODES.contains(r.getRoleCode()))
                 .filter(r -> SCOPE_TENANT.equals(r.getScope()))
                 .toList();
     }
@@ -148,7 +171,9 @@ public class TenantRoleInitializer {
                 .setRoleCode(template.getRoleCode())
                 .setRoleType(template.getRoleType())
                 .setScope(template.getScope())
-                .setIsSystem(1)
+                // 沿用模板的 is_system：常规预置角色是 1（受保护），白名单里的"可撤"角色是 0
+                //（租户管理员可改它的授权、可删它 —— 这正是那个角色存在的意义）
+                .setIsSystem(template.getIsSystem())
                 .setDataScope(template.getDataScope())
                 .setSort(template.getSort())
                 // 状态按语义取 0 = 正常（模板自身也是 0）；显式给值，不依赖列默认值
@@ -183,5 +208,38 @@ public class TenantRoleInitializer {
             sysRolePermissionMapper.insert(rp);
         }
         return permissionIds.size();
+    }
+
+    /**
+     * 把模板角色的「角色 → 单据类型」授权复制到新角色上。
+     *
+     * <p><b>⚠️ 2026-09-27 补这一步的原因</b>：原实现只复制了角色定义与
+     * {@code sys_role_permission}，**漏了 {@code sys_role_bill_type}**。而前端
+     * {@code checkRouteAccess()} 对带 {@code meta.billType} 的路由是 fail-closed ——
+     * 用户没有该单据类型就跳 /403。于是新租户的角色一条单据类型授权都没有，
+     * 销售订单、采购订单、库存等页面**全部打不开**，表现为「租户登录后看不到任何数据」；
+     * 同时前端**没有**配置该授权的入口 ⇒ 空就是永久空，只能靠迁移补。</p>
+     *
+     * <p>查询走 {@code selectByRoleIdIgnoreTenant}：模板角色属于系统租户(1)，
+     * 而开通时会话租户也是 1、目标角色在 N，用普通查询会被租户拦截器收敛。</p>
+     *
+     * @return 复制的单据类型数量；模板没有配置时返回 0（不报错）
+     */
+    private int copyBillTypes(Long sourceRoleId, Long targetRoleId, Long tenantId) {
+        List<SysRoleBillType> templates =
+                sysRoleBillTypeMapper.selectByRoleIdIgnoreTenant(sourceRoleId);
+        if (templates == null || templates.isEmpty()) {
+            return 0;
+        }
+        for (SysRoleBillType template : templates) {
+            SysRoleBillType row = new SysRoleBillType();
+            row.setRoleId(targetRoleId);
+            row.setBillType(template.getBillType());
+            row.setPermissionLevel(template.getPermissionLevel());
+            // 显式盖目标租户：该表不在租户忽略清单里，靠拦截器会盖成**会话租户**（平台 1）
+            row.setTenantId(tenantId);
+            sysRoleBillTypeMapper.insert(row);
+        }
+        return templates.size();
     }
 }

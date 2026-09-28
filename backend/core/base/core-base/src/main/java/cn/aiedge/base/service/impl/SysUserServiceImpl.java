@@ -1,5 +1,7 @@
 package cn.aiedge.base.service.impl;
 
+import cn.aiedge.base.config.SuperAdminConfig;
+import cn.aiedge.base.config.TenantAdminConfig;
 import cn.aiedge.base.entity.Department;
 import cn.aiedge.base.entity.SysRole;
 import cn.aiedge.base.entity.SysTenant;
@@ -11,12 +13,14 @@ import cn.aiedge.base.mapper.RoleMapper;
 import cn.aiedge.base.mapper.SysUserMapper;
 import cn.aiedge.base.mapper.SysUserRoleMapper;
 import cn.aiedge.base.mapper.SysUserTenantMapper;
+import cn.aiedge.base.service.AdminRoleGuard;
 import cn.aiedge.base.service.SysUserService;
 import cn.aiedge.base.spi.PlatformSecuritySettingsProvider;
 import cn.aiedge.base.spi.PlatformSecuritySettingsProvider.PlatformSecuritySettings;
 import cn.aiedge.base.util.PasswordPolicy;
 import cn.aiedge.base.utils.SecurityUtils;
 import cn.aiedge.common.exception.BusinessException;
+import cn.dev33.satoken.session.SaSession;
 import cn.dev33.satoken.stp.StpUtil;
 import cn.hutool.crypto.digest.BCrypt;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
@@ -54,9 +58,13 @@ public class SysUserServiceImpl extends ServiceImpl<SysUserMapper, SysUser>
         implements SysUserService {
 
     private final SysUserRoleMapper userRoleMapper;
+    private final AdminRoleGuard adminRoleGuard;
     private final SysUserTenantMapper userTenantMapper;
     private final RoleMapper roleMapper;
     private final DepartmentMapper departmentMapper;
+    /** 超管身份判定只认角色（2026-09-28 用户裁定），两个配置与鉴权链用的是同一处配置 */
+    private final SuperAdminConfig superAdminConfig;
+    private final TenantAdminConfig tenantAdminConfig;
 
     /** 密码最长有效期（天）—— **yml 兜底值**；平台安全策略有配置时以策略为准 */
     @Value("${password.policy.max-age-days:90}")
@@ -205,14 +213,42 @@ public class SysUserServiceImpl extends ServiceImpl<SysUserMapper, SysUser>
      */
     private void applyDataScopeContext(Long userId, Long deptId) {
         try {
-            StpUtil.getSession().set("deptId", deptId);
-            StpUtil.getSession().set("deptAndChildIds", deptId == null ? Set.of() : loadDeptAndChildIds(deptId));
-            StpUtil.getSession().set("dataScope", resolveEffectiveDataScope(userId));
+            SaSession session = StpUtil.getSession();
+            // ⚠️ **不要往 Session 里写 null**：`session.set(key, null)` 会抛一个
+            //    `getMessage()` 为 null 的异常，定位成本极高；而这段在**登录主链路上**，
+            //    后果是「所有没有部门的用户一律登不进来」——
+            //    2026-09-27 实测：admin 与新建租户的管理员 dept_id 都是 null，
+            //    登录 100% 失败且日志只有一句 `reason=null`（连业务异常文案都没有）。
+            //    「无部门」用**不写这个键**表达，消费方 get() 拿到的仍是 null，语义不变。
+            if (deptId == null) {
+                session.delete("deptId");
+                session.delete("deptAndChildIds");
+            } else {
+                session.set("deptId", deptId);
+                session.set("deptAndChildIds", loadDeptAndChildIds(deptId));
+            }
+            session.set("dataScope", resolveEffectiveDataScope(userId));
         } catch (Exception e) {
-            log.warn("写入数据权限上下文失败，按「仅本人」降级: userId={}, error={}", userId, e.getMessage());
-            StpUtil.getSession().set("deptId", null);
-            StpUtil.getSession().set("deptAndChildIds", Set.of());
-            StpUtil.getSession().set("dataScope", 3);
+            // 日志必须带上异常对象：只打 e.getMessage() 时 NPE 会输出 "null"，等于没打
+            log.warn("写入数据权限上下文失败，按「仅本人」降级: userId={}", userId, e);
+            degradeDataScopeContext();
+        }
+    }
+
+    /**
+     * 数据权限上下文的降级写入（写失败时按最窄范围收口，绝不降级成「全部」）。
+     *
+     * <p>降级本身也失败时**不能把异常抛出去** —— 登录不该因为行级权限上下文而失败；
+     * 但必须留下 ERROR 级日志，否则表现为「登录莫名失败」而无人知道原因。</p>
+     */
+    private void degradeDataScopeContext() {
+        try {
+            SaSession session = StpUtil.getSession();
+            session.delete("deptId");
+            session.delete("deptAndChildIds");
+            session.set("dataScope", 3);
+        } catch (Exception e) {
+            log.error("数据权限上下文降级失败：登录将继续，但本次会话的行级权限上下文缺失", e);
         }
     }
 
@@ -301,7 +337,9 @@ public class SysUserServiceImpl extends ServiceImpl<SysUserMapper, SysUser>
     @Override
     @Transactional(rollbackFor = Exception.class)
     public Long createUser(SysUser user) {
-        // 禁止通过 API 创建超级管理员或租户管理员
+        // 入参卫生：拒绝通过 API 直接提交"超管标记"。
+        // 注：这两个字段自 2026-09-28 起**已不参与身份判定**（身份只看角色，见 holdsSuperAdminRole/
+        // holdsTenantAdminRole），这里拦的是"以为写个字段就能提权"的误用，而非身份校验。
         if (Boolean.TRUE.equals(user.getIsSuperAdmin())) {
             throw BusinessException.badRequest("不能直接创建超级管理员");
         }
@@ -356,10 +394,10 @@ public class SysUserServiceImpl extends ServiceImpl<SysUserMapper, SysUser>
         if (user == null) {
             throw BusinessException.notFound("用户不存在");
         }
-        if (Boolean.TRUE.equals(user.getIsSuperAdmin())) {
+        if (holdsSuperAdminRole(userId)) {
             throw BusinessException.badRequest("超级管理员不可删除");
         }
-        if (Boolean.TRUE.equals(user.getIsTenantAdmin())) {
+        if (holdsTenantAdminRole(userId)) {
             throw BusinessException.badRequest("租户管理员不可删除，请先转移管理员权限");
         }
         removeById(userId);
@@ -376,12 +414,13 @@ public class SysUserServiceImpl extends ServiceImpl<SysUserMapper, SysUser>
         if (users.size() != userIds.size()) {
             throw BusinessException.notFound("部分用户不存在");
         }
-        // 检查是否有超级管理员或租户管理员
-        boolean hasSuperAdmin = users.stream().anyMatch(u -> Boolean.TRUE.equals(u.getIsSuperAdmin()));
+        // 检查是否有超级管理员或租户管理员（按**角色**判定，见类内 holds* 辅助方法；
+        // 批量删除是低频管理动作，这里逐人查角色码换取判定的正确性，不做批量优化）
+        boolean hasSuperAdmin = users.stream().anyMatch(u -> holdsSuperAdminRole(u.getId()));
         if (hasSuperAdmin) {
             throw BusinessException.badRequest("超级管理员不可删除");
         }
-        boolean hasTenantAdmin = users.stream().anyMatch(u -> Boolean.TRUE.equals(u.getIsTenantAdmin()));
+        boolean hasTenantAdmin = users.stream().anyMatch(u -> holdsTenantAdminRole(u.getId()));
         if (hasTenantAdmin) {
             throw BusinessException.badRequest("租户管理员不可删除，请先转移管理员权限");
         }
@@ -396,7 +435,7 @@ public class SysUserServiceImpl extends ServiceImpl<SysUserMapper, SysUser>
         if (existing == null) {
             throw BusinessException.notFound("用户不存在");
         }
-        if (Boolean.TRUE.equals(existing.getIsSuperAdmin())) {
+        if (holdsSuperAdminRole(userId)) {
             throw BusinessException.badRequest("超级管理员密码不可通过此接口重置");
         }
         // 检查新密码复杂度
@@ -497,6 +536,9 @@ public class SysUserServiceImpl extends ServiceImpl<SysUserMapper, SysUser>
         if (userId == null) {
             throw new IllegalArgumentException("用户ID不能为空");
         }
+        // 预置管理员角色（平台超管 / 租户超管）：唯一持有 + 不可撤销。
+        // 必须在「清空角色」那个早退分支**之前** —— 否则"清空"这条路径等于一键摘掉超管。
+        adminRoleGuard.assertAdminRoleChange(userId, roleIds);
         if (roleIds == null || roleIds.isEmpty()) {
             // 清空用户角色
             userRoleMapper.deleteByUserId(userId);
@@ -588,6 +630,34 @@ public class SysUserServiceImpl extends ServiceImpl<SysUserMapper, SysUser>
         return user != null ? user.getTenantId() : null;
     }
 
+    /**
+     * 该用户是否持有**平台超管角色**。
+     *
+     * <p>2026-09-28 起身份判定只认角色（用户裁定「都应该是角色，不是标记」）：
+     * 平台超管看 {@link SuperAdminConfig} 配置的角色码（默认 {@code SUPER_ADMIN}），
+     * 与 {@code UnifiedPermissionCacheService#getPermissions} 的判据**同一处配置**，
+     * 避免"能删的人进不去、进不去的人能删"这类口径错位。</p>
+     */
+    private boolean holdsSuperAdminRole(Long userId) {
+        if (userId == null) {
+            return false;
+        }
+        return superAdminConfig.hasSuperAdminRole(baseMapper.selectRoleCodesByUserId(userId));
+    }
+
+    /**
+     * 该用户是否持有**租户超管角色**（见 {@link TenantAdminConfig}，默认 {@code TENANT_ADMIN}）。
+     *
+     * <p>替代原先的 {@code sys_user.is_tenant_admin} 字段判定 —— 用字段判会导致
+     * 「在角色页摘掉 TENANT_ADMIN 并不降权」，而这几个守卫（不可删/不可禁用）也会随之失效。</p>
+     */
+    private boolean holdsTenantAdminRole(Long userId) {
+        if (userId == null) {
+            return false;
+        }
+        return tenantAdminConfig.hasTenantAdminRole(baseMapper.selectRoleCodesByUserId(userId));
+    }
+
     @Override
     @Transactional(rollbackFor = Exception.class)
     public void updateUserStatus(Long userId, Integer status) {
@@ -595,10 +665,10 @@ public class SysUserServiceImpl extends ServiceImpl<SysUserMapper, SysUser>
         if (existing == null) {
             throw BusinessException.notFound("用户不存在");
         }
-        if (Boolean.TRUE.equals(existing.getIsSuperAdmin()) && status != 0) {
+        if (holdsSuperAdminRole(userId) && status != 0) {
             throw BusinessException.badRequest("超级管理员不可禁用");
         }
-        if (Boolean.TRUE.equals(existing.getIsTenantAdmin()) && status != 0) {
+        if (holdsTenantAdminRole(userId) && status != 0) {
             throw BusinessException.badRequest("租户管理员不可禁用，请先转移管理员权限");
         }
         SysUser user = new SysUser();

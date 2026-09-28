@@ -1,6 +1,9 @@
 package cn.aiedge.base.security;
 
 import cn.aiedge.base.config.SuperAdminConfig;
+import cn.aiedge.base.config.TenantAdminConfig;
+import cn.aiedge.base.entity.SysUser;
+import cn.aiedge.base.mapper.SysPermissionMapper;
 import cn.aiedge.base.service.SysUserService;
 import cn.aiedge.base.websocket.SseNotificationService;
 import com.github.benmanes.caffeine.cache.Cache;
@@ -51,6 +54,8 @@ public class UnifiedPermissionCacheService {
     private final SysUserService userService;
     private final SseNotificationService sseService;
     private final SuperAdminConfig superAdminConfig;
+    private final TenantAdminConfig tenantAdminConfig;
+    private final SysPermissionMapper permissionMapper;
 
     // 可选：Redis listener 用于接收缓存失效通知
     private RedisMessageListenerContainer listenerContainer;
@@ -65,6 +70,19 @@ public class UnifiedPermissionCacheService {
     private final Cache<Long, List<String>> roleLocalCache = Caffeine.newBuilder()
             .expireAfterWrite(30, TimeUnit.SECONDS)
             .maximumSize(10_000)
+            .recordStats()
+            .build();
+
+    /**
+     * 租户超管权限集合：{@code tenantId → 该租户已开通模块下的全部权限码}。
+     *
+     * <p>与用户级缓存分开：它按**租户**维度算（同一租户的所有超管共享一份），
+     * 30 秒 TTL 与本地缓存的量级一致 —— 新开通/停用模块后最多 30 秒生效，
+     * 需要立即生效时调 {@link #evictTenantAdminPermissions(Long)}。</p>
+     */
+    private final Cache<Long, List<String>> tenantAdminPermCache = Caffeine.newBuilder()
+            .expireAfterWrite(30, TimeUnit.SECONDS)
+            .maximumSize(2_000)
             .recordStats()
             .build();
 
@@ -85,6 +103,15 @@ public class UnifiedPermissionCacheService {
             List<String> allPerms = new ArrayList<>();
             allPerms.add("*");  // 通配符权限，表示拥有所有权限
             return allPerms;
+        }
+
+        // 租户超管：本租户内最高权限（用户口径 2026-09-28）。
+        // 必须排在下面两级缓存**之前** —— 它的集合按 tenantId 算，不是按 userId 逐条授权的那份。
+        // 身份判定走**角色**（roles 已在上方取出），不再看 sys_user.is_tenant_admin 字段：
+        // 字段那份权威会导致「在角色页摘掉 TENANT_ADMIN 并不降权」。
+        List<String> tenantAdminPerms = resolveTenantAdminPermissions(userId, roles);
+        if (tenantAdminPerms != null && !tenantAdminPerms.isEmpty()) {
+            return tenantAdminPerms;
         }
 
         // L1: 本地缓存
@@ -127,6 +154,55 @@ public class UnifiedPermissionCacheService {
         permissionLocalCache.put(userId, finalPerms);
 
         return finalPerms;
+    }
+
+    /**
+     * 租户超管在**本租户内**的全权集合；非租户超管返回 {@code null}（调用方继续走逐条授权）。
+     *
+     * <p>口径来自用户 2026-09-28：「租户级的超管应该拥有该租户所有权限，最高权限，
+     * 包括配置租户内所有权限」。实现为「按该租户**已开通的模块**取权限码全集」，
+     * 好处是**新增权限码自动生效** —— 不必再回头往 TENANT_ADMIN 角色里补授权
+     * （历史上多次出现「新功能只有平台超管能用」，根因就是漏补一条授权）。</p>
+     *
+     * <p><b>身份判定走角色</b>（2026-09-28 用户裁定「都应该是角色，不是标记」）：
+     * 由 {@link TenantAdminConfig} 决定哪些角色码算租户超管（默认 {@code TENANT_ADMIN}），
+     * 与平台超管 {@link SuperAdminConfig} 同一模式。这样「在角色页摘掉 TENANT_ADMIN」
+     * 就真的降权了。</p>
+     *
+     * <p>天然不含平台专属权限：{@code system} 模块只开给系统租户，
+     * 客户租户的 {@code sys_tenant_module} 里没有它 ⇒ 取不到任何 {@code system:*} 码。</p>
+     *
+     * <p><b>失败返回 {@code null} 而非空列表</b>：空列表等于「此人没有任何权限」，
+     * 会把一次读库抖动放大成全站 403；返回 null 则回退逐条授权，最坏只少几条码。</p>
+     */
+    private List<String> resolveTenantAdminPermissions(Long userId, List<String> roles) {
+        try {
+            if (!tenantAdminConfig.hasTenantAdminRole(roles)) {
+                return null;
+            }
+            SysUser user = userService.getById(userId);
+            if (user == null || user.getTenantId() == null) {
+                return null;
+            }
+            return tenantAdminPermCache.get(user.getTenantId(), tid -> {
+                List<String> loaded = permissionMapper.selectCodesByTenantModules(tid);
+                return loaded == null ? new ArrayList<>() : loaded;
+            });
+        } catch (Exception e) {
+            log.warn("解析租户超管权限失败，回退到逐条授权: userId={}", userId, e);
+            return null;
+        }
+    }
+
+    /**
+     * 清掉某租户的超管权限缓存。
+     *
+     * <p>模块开通/停用后调用（否则最长 30 秒才生效）。缓存的 TTL 是兜底，不是唯一保障。</p>
+     */
+    public void evictTenantAdminPermissions(Long tenantId) {
+        if (tenantId != null) {
+            tenantAdminPermCache.invalidate(tenantId);
+        }
     }
 
     /**

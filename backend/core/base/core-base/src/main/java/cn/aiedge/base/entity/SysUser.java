@@ -81,14 +81,23 @@ public class SysUser {
     private Integer userType;
 
     /**
-     * 是否超级管理员（数据库唯一约束，最多一个 true）
-     * 超级管理员不可删除、不可降级，拥有系统最高权限
+     * 是否超级管理员（**历史字段，已非权威**）。
+     *
+     * <p>2026-09-28 用户裁定：超管身份**只认角色，不认标记**。平台超管的权威判定是
+     * 「是否持有 {@code SuperAdminConfig} 配置的角色码（默认 {@code SUPER_ADMIN}）」，
+     * 见 {@code UnifiedPermissionCacheService#getPermissions}；本字段仅作历史数据与展示，
+     * 不再参与鉴权与保护校验。</p>
      */
     private Boolean isSuperAdmin;
 
     /**
-     * 是否租户管理员（每租户唯一约束，每租户最多一个 true）
-     * 租户管理员不可删除、不可禁用，拥有该租户最高管理权限
+     * 是否租户管理员（**历史字段，已非权威**）。
+     *
+     * <p>2026-09-28 用户裁定：租户超管的权威判定是「是否持有 {@code TenantAdminConfig}
+     * 配置的角色码（默认 {@code TENANT_ADMIN}）」，见
+     * {@code UnifiedPermissionCacheService#resolveTenantAdminPermissions}。
+     * 此前以本字段判定会导致「在角色页摘掉 TENANT_ADMIN 并不降权」——
+     * 管理员以为收权了，其实没有。本字段保留仅为历史数据与展示。</p>
      */
     private Boolean isTenantAdmin;
 

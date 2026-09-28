@@ -603,11 +603,15 @@
                 <a-descriptions-item label="所属部门">
                   {{ deptLabel }}
                 </a-descriptions-item>
+                <!-- 超管身份**按角色**判（2026-09-28 用户裁定：「都应该是角色，不是标记」）。
+                     原先读的是 sys_user.is_super_admin / is_tenant_admin 两个字段，
+                     而鉴权链早已按角色判（SuperAdminConfig / TenantAdminConfig），
+                     字段只在开通时写一次 ⇒ 摘掉角色后这里仍显示"是"，与实际权限相反。 -->
                 <a-descriptions-item label="超级管理员">
-                  {{ detailData.isSuperAdmin ? '是' : '否' }}
+                  {{ isSuperAdminByRole ? '是' : '否' }}
                 </a-descriptions-item>
                 <a-descriptions-item label="租户管理员">
-                  {{ detailData.isTenantAdmin ? '是' : '否' }}
+                  {{ isTenantAdminByRole ? '是' : '否' }}
                 </a-descriptions-item>
               </a-descriptions>
 
@@ -1260,7 +1264,7 @@ const detailData = ref<UserInfo | null>(null)
 const currentDetailId = ref<any>(null)
 const rolesLoading = ref(false)
 const rolesError = ref('')
-const roleTags = ref<{ id: string; name: string }[]>([])
+const roleTags = ref<{ id: string; name: string; code?: string }[]>([])
 const deptName = ref('')
 
 
@@ -1351,7 +1355,11 @@ function resolveRoles(detail: UserInfo | null) {
   const roles = (detail as any).roles as RoleInfo[] | undefined
   const roleIds = (detail as any).roleIds as any[] | undefined
   if (Array.isArray(roles) && roles.length > 0) {
-    roleTags.value = roles.map(r => ({ id: String(r.id), name: r.roleName || `角色ID ${r.id}` }))
+    roleTags.value = roles.map(r => ({
+      id: String(r.id),
+      name: r.roleName || `角色ID ${r.id}`,
+      code: String((r as any).roleCode || ''),
+    }))
     return
   }
   // 后端只回 id 时（理论上不会，留兜底）用 id 展示，不静默隐藏
@@ -1359,6 +1367,15 @@ function resolveRoles(detail: UserInfo | null) {
     roleTags.value = roleIds.map(id => ({ id: String(id), name: `角色ID ${id}` }))
   }
 }
+
+/**
+ * 超管身份：**按角色**判，不再读 sys_user 的两个历史标记字段。
+ *
+ * 角色码与后端 `SuperAdminConfig`（默认 SUPER_ADMIN）/ `TenantAdminConfig`（默认 TENANT_ADMIN）
+ * 的默认值一致；这里只用于**展示**，权限判定始终在后端。
+ */
+const isSuperAdminByRole = computed(() => roleTags.value.some(t => t.code === 'SUPER_ADMIN'))
+const isTenantAdminByRole = computed(() => roleTags.value.some(t => t.code === 'TENANT_ADMIN'))
 
 /** 部门名（详情只返回 deptId，取名字失败时降级显示部门ID，不影响其它块） */
 async function loadDeptName(deptId?: any) {

@@ -794,3 +794,57 @@ Odoo 的 superuser（id=1）与 Salesforce 的 Modify All Data 都是**绕过**�
 4. 全小写、`-` 用于多词（`payment-account`），不用下划线/驼峰。
 5. **把规范做成门禁**：扩展 `tools/audit-permission-codes.py --check`（段数=3、动词在白名单、
    第一段可映射模块），否则规范只是一纸空文 —— 业界（GCP/Azure）也是靠固定 grammar + 校验工具。
+
+### 12.7 落地：超管身份只认角色 + 唯一不可撤销（2026-09-28）
+
+用户裁定原文：「不管是超管还是普通用户，不管是平台系统级的还是租户级的，**都应该是角色，不是标记**」；
+「平台一个、每个租户一个，**只能有一个超管**，默认是预制的；其他人可以获取超管的**权限**，
+但这些被配置的只是权限，**可以撤销修改**；**唯一不可撤销的是超管**」。
+
+**① 身份判定改为按角色**（与平台侧同一模式）
+
+| | 平台超管 | 租户超管 |
+|---|---|---|
+| 判据 | `SuperAdminConfig` 的角色码（默认 `SUPER_ADMIN`） | 新增 `TenantAdminConfig`（默认 `TENANT_ADMIN`） |
+| 改造前 | 已是按角色 | 按 `sys_user.is_tenant_admin` **字段** |
+| 影响面 | —— | `UnifiedPermissionCacheService#resolveTenantAdminPermissions`、`SysUserServiceImpl` 的 4 处守卫（不可删/不可停用/不可重置密码/改状态）、用户详情页展示 |
+
+`sys_user.is_tenant_admin` / `is_super_admin` **保留但不再权威**（实体注释已写明）。
+原先的毛病：全能从字段短路而来 ⇒ **在角色页摘掉 TENANT_ADMIN 并不降权**，管理员以为收权了。
+
+**② 唯一持有 + 不可撤销**：新增 `AdminRoleGuard`，在**两条**改角色的写入路径上校验
+（`SysUserServiceImpl#assignRoles`、`PermissionServiceImpl#assignUserRoles`）：
+
+- *不可撤销*：持有预置管理员角色的用户，其角色集合不能少了它（⚠️ 校验点在「清空角色」早退分支**之前** ——
+  否则"清空"就是一键摘超管）；
+- *唯一持有*：该角色已有人持有时，不允许再授予第二个人。
+
+**③ 其他人拿"超管权限"**：用户选定方案 (a) ⇒ 迁移 `V11.540.0` 落一个
+**可撤销、可修改**的载体角色「租户管理（可撤）」（`TENANT_ADMIN_DELEGABLE`，`is_system = 0`，
+含全部 `tenant-admin:*` 码，**不触发**全集短路 ⇒ 新增权限码不会自动进它）。
+它随租户开通复制（`TenantRoleInitializer` 的 `PRESET_UNPROTECTED_CODES` 白名单：
+**照常复制，但不给保护**）。
+
+**④ 转让**：本期**不开发**，但保留扩展位 —— `AdminRoleGuard` 拆成
+`assertNotRevoking()` 与 `assertSingleHolder()` 两个方法，未来的转让流程只需在
+**同一事务内**先摘后授、跳过 `assertSingleHolder`；报错文案也已指向该能力。
+
+**验收**：`tools/verify-tenant-admin-role.py` 真机 **23/23**（角色授予 ⇒ 全集 1850 条且与 SQL 逐条相等；
+摘角色 ⇒ 立刻降权到 0；第二次授予被 400 拦；清空唯一持有者被 403 拦且权限未受影响；
+可撤角色可授 72 条、可撤到 0；客户租户超管 = base + 已开通模块且不含 `module_code='system'` 的码）。
+
+**本轮实测的两条新增事实**：
+
+1. **前缀不能当层级/模块判据**：客户租户（E2E 验收租户2）的超管拿到 **13 条 `system:` 前缀**的码 ——
+   它们的 `module_code` 其实是 `base`(6) / `settings`(7)。所以判"是不是平台专属"必须看
+   `module_code`，不能看前缀；这与 §12.6 的规范建议（第一段须可映射模块）是同一件事的两面。
+2. **`uk_tenant_admin` 唯一约束**：库上对 `(tenant_id, is_tenant_admin)` 有唯一约束
+   ⇒ 每租户最多一个 `is_tenant_admin = true`。这条约束与"唯一超管"的诉求一致，
+   但字段退役后它只是一条历史约束（新建第二个带该标记的用户会 SQL 报错）。
+
+**顺带发现（未修，需单独评估）**：改角色后权限**不是立即生效** ——
+`PermissionServiceImpl` 自带 Redis 键 `permission:user:{id}`（`/cache/refresh` 只清它），
+而 `UnifiedPermissionCacheService` 的 L1(Caffeine 30s) / L2(Redis 300s) 只有 `invalidate()` 会清，
+且 `CACHE_CHANNEL` 广播**全仓没有订阅者**。本次验收脚本因此不得不自行清 Redis + 等 L1 过期。
+⇒ 待办：在改角色的写入路径上显式调用 `permissionCacheService.invalidate(userId)`，
+并确认 `PermissionChangeEvent` 是否真有人消费。
