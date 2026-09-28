@@ -748,3 +748,49 @@ Odoo 的 superuser（id=1）与 Salesforce 的 Modify All Data 都是**绕过**�
    并决定 `SYSTEM_ADMIN`/`DEPT_ADMIN` 是否纳入新租户的预置角色模板（当前只有 `TENANT_ADMIN`）。
 5. **要不要引入第二档管理员**（能管人不能造超管，对标 Salesforce 委派管理员 / Keycloak 委派 realm 管理员）？
    建议：**暂不**，先把 1~4 做扎实；真要做时用"勾选式受限管理员"而不是再加一个角色码族。
+
+### 12.6 权限码命名：业界用什么分隔（2026-09-28 联网核对）
+
+| 体系 | 分隔符 | 规范形态 | 例子 |
+|---|---|---|---|
+| **AWS IAM** | **冒号** | `service:Action` | `s3:GetObject`、`ec2:StartInstances`；通配 `s3:*`、`iam:*AccessKey*` |
+| GCP IAM | 点 | `service.resource.verb` | `compute.instances.create`、`storage.objects.get` |
+| Azure RBAC | 斜杠 | `Provider/resource/action` | `Microsoft.Compute/virtualMachines/read` |
+| Kubernetes RBAC | 无（三字段） | `apiGroups` + `resources` + `verbs` | `apps` / `deployments` / `get` |
+| **若依系（RuoYi / RuoYi-Vue-Plus / ruoyi-vue-pro，国内主流）** | **冒号** | **`模块:功能:操作`** | `system:user:list`、`system:user:query`；超管 `*:*:*`；Sa-Token 版原生支持 `*` 通配 |
+
+**结论**：是的，**冒号是主流**（AWS 与国内若依系都是），本仓的 `域:资源:动作`
+（`crm:contract:approve`、`tenant-admin:role:detail`）属于同一族，且后端正是 **Sa-Token**
+（与若依-Vue-Plus 同栈，`@SaCheckPermission` + 通配符匹配）—— 这个选择不用改。
+
+业界另外两条共性：**动词放最后**（GCP/Azure/K8s 都是，AWS 是嵌在 PascalCase 操作名里），
+以及**动词收敛成有限词表**（`get/list/watch/create/update/patch/delete` 那一档），
+不允许同义词自由生长。
+
+**本仓实测（1850 条，`deleted=0`）的三处偏离**：
+
+1. **同义动词并存**：`:view` 205 条 vs `:detail` 176 条，其中 **108 个资源两个都有**（占 375 个资源的 29%）
+   —— 同一个资源上"view 与 detail 各管什么"没有成文口径。
+   （另外两对我原先猜的并不存在：`update/edit` 0 个、`create/add` 0 个，`list/query` 8 个。）
+2. **段数不齐**：2 段 52 条（`crm:manage`、`doc:reverse`、`agreement:view`）、3 段 1765 条、4 段 33 条
+   （`erp:expense:application:create`、`agreement:platform:template:read`）。
+3. **第一段语义混杂**：既放业务域（`crm`/`finance`/`hr`），又放能力域/历史包
+   （`tenant-admin`、`set`、`system`、`md`、`doc`、`erp`）⇒ 只能靠 `sys_module_permission`
+   前缀表把第一段映射回模块，而这张表正是「菜单模块门 fail-open 49.2%」的来源之一。
+
+**顺带一处不对称（潜在静默不一致）**：通配符**只有后端支持**——Sa-Token 匹配 `crm:*`，
+而前端 `directives/permission.ts` 只做**全等匹配 + `'*'` 短路**（`userPermissions.includes('crm:contract:create')`）。
+即：若哪天给角色配了 `crm:*`，后端会放行、前端按钮照样隐藏。
+当前库里通配码 **0 条**，所以只是隐患，但规范里要写明「不要使用通配码，除非前端也支持」。
+
+**建议的规范（只对新码强制，存量按需收敛）**：
+
+1. 一律 `域:资源:动作` **三段**（2 段/4 段不再新增；4 段可写成 `erp:expense-application:create`）。
+2. 动词用**固定词表**：`list`（列表）、`detail`（单条详情）、`create`、`update`、`delete`、
+   `export`、`import`、`approve`、`submit`、`cancel`、`print`、`assign`、`execute`；
+   `view` 保留语义 = "页面/数据可见性"，**不再新增与 detail 混用的组合**。
+3. 第一段必须能对应到 `module_code`（或显式登记进 `sys_module_permission`）——
+   这直接决定模块门能不能收紧（见 12.5-①）。
+4. 全小写、`-` 用于多词（`payment-account`），不用下划线/驼峰。
+5. **把规范做成门禁**：扩展 `tools/audit-permission-codes.py --check`（段数=3、动词在白名单、
+   第一段可映射模块），否则规范只是一纸空文 —— 业界（GCP/Azure）也是靠固定 grammar + 校验工具。
