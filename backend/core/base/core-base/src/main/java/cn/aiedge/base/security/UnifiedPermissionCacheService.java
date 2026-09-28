@@ -86,8 +86,9 @@ public class UnifiedPermissionCacheService {
             .recordStats()
             .build();
 
-    private static final String PERMISSION_REDIS_PREFIX = "up:perms:";
-    private static final String ROLE_REDIS_PREFIX = "up:roles:";
+    // 键前缀统一在 PermissionCacheKeys（本类那份 + core-api PermissionServiceImpl 那份）
+    private static final String PERMISSION_REDIS_PREFIX = PermissionCacheKeys.UNIFIED_PERMISSION;
+    private static final String ROLE_REDIS_PREFIX = PermissionCacheKeys.UNIFIED_ROLE;
     private static final long REDIS_TTL_SECONDS = 300; // 5分钟
     private static final String CACHE_CHANNEL = "permission:cache:change";
 

@@ -848,3 +848,31 @@ Odoo 的 superuser（id=1）与 Salesforce 的 Modify All Data 都是**绕过**�
 且 `CACHE_CHANNEL` 广播**全仓没有订阅者**。本次验收脚本因此不得不自行清 Redis + 等 L1 过期。
 ⇒ 待办：在改角色的写入路径上显式调用 `permissionCacheService.invalidate(userId)`，
 并确认 `PermissionChangeEvent` 是否真有人消费。
+
+### 12.8 修：改角色后权限不即时生效（2026-09-28 当天补）
+
+§12.7 记为"待办"的那条已修。**实际窗口比当时判断的更长**：同一个用户的权限码被缓存**两份**，
+由两个类各自维护、各自一组键：
+
+| 缓存 | 键 | TTL | 原先能否被清 |
+|---|---|---|---|
+| `UnifiedPermissionCacheService`（鉴权热路径） | `up:perms:` / `up:roles:` | L1 30s + L2 300s | 有 `invalidate()`，但**没人调** |
+| `PermissionServiceImpl`（`/user-permission/*`、`getCurrentUserPermissions`） | `permission:user:` / `role:user:` | **2 小时** | 只有手动 `/cache/refresh` |
+
+`PermissionChangeEvent` 一直是有人发的（角色/菜单/权限/用户角色增删改都发），
+但**全仓没有监听者**；`CACHE_CHANNEL` 广播同样**没有订阅者**。
+⇒ 撤销角色后，走第二份缓存的判定**最长 2 小时**仍认为对方有权限。
+
+改法（两处新增，零破坏）：
+
+1. `PermissionCacheEvictionListener`（core-base）：`@TransactionalEventListener(AFTER_COMMIT,
+   fallbackExecution = true)` 消费 `PermissionChangeEvent` ——
+   定向事件只清涉及的几个用户；广播事件清**整个租户** + 该租户的超管全集缓存
+   （与 `RoleInheritanceServiceImpl#evictTenantUserPermissions` 同一取舍）。
+   标 `AFTER_COMMIT` 是为了避免并发请求把提交前的旧值又塞回缓存；控制器里发布的事件没有事务上下文，
+   故必须 `fallbackExecution = true`，否则那些事件根本不会投递。
+2. `PermissionCacheKeys`（core-base）：两组键的字面量集中一处，两个服务与监听器共用
+   —— 原先 core-api 的键是私有常量，core-base 想清它只能写魔法字符串。
+
+验收：`tools/verify-tenant-admin-role.py` 27/27，其中两条改为**改完立刻读、不手工清任何缓存**：
+「授予后立刻即为全集」「撤销后立刻权限清空」——修复前这两条必须自行清 Redis 并等 L1 过期才通过。

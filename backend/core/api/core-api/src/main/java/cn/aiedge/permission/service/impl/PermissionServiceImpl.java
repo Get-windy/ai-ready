@@ -48,8 +48,11 @@ public class PermissionServiceImpl implements PermissionService {
     private final SysDataScopeService sysDataScopeService;
     private final cn.aiedge.base.service.SysSodRuleService sysSodRuleService;
     
-    private static final String PERMISSION_CACHE_KEY = "permission:user:";
-    private static final String ROLE_CACHE_KEY = "role:user:";
+    // 键的字面量统一在 cn.aiedge.base.security.PermissionCacheKeys：
+    // 本类这份缓存（TTL 2 小时）是**第二层**，core-base 的 PermissionCacheEvictionListener
+    // 在权限变更时会连它一起清 —— 两边共用同一组常量，避免改了一处另一处漏掉。
+    private static final String PERMISSION_CACHE_KEY = cn.aiedge.base.security.PermissionCacheKeys.SERVICE_PERMISSION;
+    private static final String ROLE_CACHE_KEY = cn.aiedge.base.security.PermissionCacheKeys.SERVICE_ROLE;
     private static final long CACHE_EXPIRE_HOURS = 2;
 
     // ==================== 当前用户信息 ====================

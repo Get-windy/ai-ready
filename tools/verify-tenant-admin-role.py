@@ -259,8 +259,10 @@ def main() -> int:
         held = query("SELECT count(*) FROM sys_user_role WHERE user_id=%s AND role_id=%s",
                      (uid, ta_role))[0][0]
         check("角色关联已落库", held == 1, f"关联行={held}")
-        purge_codes_cache(uid)
-        check("授予后即为全集", codes_of(uid, token) == expect, f"{len(codes_of(uid, token))} 条")
+        # 改完**立刻**读，不手工清任何缓存 —— 这一步同时验证
+        # PermissionCacheEvictionListener（AFTER_COMMIT 清缓存）真的生效
+        check("授予后立刻即为全集（未手工清缓存）", codes_of(uid, token) == expect,
+              f"{len(codes_of(uid, token))} 条")
 
         s, r = req("POST", f"/api/user/{uid}/roles", [ta_role], token=token)
         check("持有人重复提交自己那份（幂等）应放行", s == 200, f"HTTP {s} {str(r)[:100]}")
@@ -292,8 +294,7 @@ def main() -> int:
         s, r = req("POST", f"/api/user/{uid2}/roles", [delegable], token=token)
         check("把可撤角色授给第二个人应放行（它不是「唯一」角色）", s == 200,
               f"HTTP {s} {str(r)[:120]}")
-        purge_codes_cache(uid2)
-        got_d = codes_of(uid2, token)
+        got_d = codes_of(uid2, token)   # 同样不手工清缓存
         check("可撤角色给到的是显式授权的权限码（= 全部 tenant-admin:*）", got_d == expect_delegable,
               f"接口 {len(got_d)} 条 / 期望 {len(expect_delegable)} 条")
         check("不触发全集短路（拿不到 base 与其它模块的码）", got_d != expect,
@@ -322,8 +323,7 @@ def main() -> int:
 
         s, r = req("POST", f"/api/user/{uid2}/roles", [], token=token)
         check("可撤角色可以被撤销", s == 200, f"HTTP {s}")
-        purge_codes_cache(uid2)
-        check("撤销后权限清空", codes_of(uid2, token) == set(),
+        check("撤销后**立刻**权限清空（未手工清缓存）", codes_of(uid2, token) == set(),
               f"实得 {len(codes_of(uid2, token))} 条")
     finally:
         cleanup()
