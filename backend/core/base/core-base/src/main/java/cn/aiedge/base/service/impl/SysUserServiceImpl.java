@@ -62,9 +62,8 @@ public class SysUserServiceImpl extends ServiceImpl<SysUserMapper, SysUser>
     private final SysUserTenantMapper userTenantMapper;
     private final RoleMapper roleMapper;
     private final DepartmentMapper departmentMapper;
-    /** 超管身份判定只认角色（2026-09-28 用户裁定），两个配置与鉴权链用的是同一处配置 */
-    private final SuperAdminConfig superAdminConfig;
-    private final TenantAdminConfig tenantAdminConfig;
+    /** 超管身份判定只认角色（2026-09-28 用户裁定），判据集中在 AdminRoleGuard 一处 */
+
 
     /** 密码最长有效期（天）—— **yml 兜底值**；平台安全策略有配置时以策略为准 */
     @Value("${password.policy.max-age-days:90}")
@@ -634,15 +633,11 @@ public class SysUserServiceImpl extends ServiceImpl<SysUserMapper, SysUser>
      * 该用户是否持有**平台超管角色**。
      *
      * <p>2026-09-28 起身份判定只认角色（用户裁定「都应该是角色，不是标记」）：
-     * 平台超管看 {@link SuperAdminConfig} 配置的角色码（默认 {@code SUPER_ADMIN}），
-     * 与 {@code UnifiedPermissionCacheService#getPermissions} 的判据**同一处配置**，
-     * 避免"能删的人进不去、进不去的人能删"这类口径错位。</p>
+     * 判据集中在 {@link AdminRoleGuard}，全仓一处口径，避免
+     * "能删的人进不去、进不去的人能删"这类错位。</p>
      */
     private boolean holdsSuperAdminRole(Long userId) {
-        if (userId == null) {
-            return false;
-        }
-        return superAdminConfig.hasSuperAdminRole(baseMapper.selectRoleCodesByUserId(userId));
+        return adminRoleGuard.isPlatformSuperAdmin(userId);
     }
 
     /**
@@ -652,10 +647,7 @@ public class SysUserServiceImpl extends ServiceImpl<SysUserMapper, SysUser>
      * 「在角色页摘掉 TENANT_ADMIN 并不降权」，而这几个守卫（不可删/不可禁用）也会随之失效。</p>
      */
     private boolean holdsTenantAdminRole(Long userId) {
-        if (userId == null) {
-            return false;
-        }
-        return tenantAdminConfig.hasTenantAdminRole(baseMapper.selectRoleCodesByUserId(userId));
+        return adminRoleGuard.isTenantAdmin(userId);
     }
 
     @Override

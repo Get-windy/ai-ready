@@ -4,6 +4,7 @@ import cn.aiedge.base.entity.SysPermission;
 import cn.aiedge.base.entity.SysRole;
 import cn.aiedge.base.entity.SysUser;
 import cn.aiedge.base.entity.SysUserRole;
+import cn.aiedge.base.service.AdminRoleGuard;
 import cn.aiedge.base.mapper.PermissionMapper;
 import cn.aiedge.base.mapper.RoleMapper;
 import cn.aiedge.base.mapper.UserMapper;
@@ -32,6 +33,7 @@ import org.springframework.util.StringUtils;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Set;
 import java.util.concurrent.TimeUnit;
 import java.util.stream.Collectors;
 
@@ -66,6 +68,10 @@ public class UserServiceOptimizedImpl extends ServiceImpl<UserMapper, SysUser> i
     
     @Autowired(required = false)
     private RedisTemplate<String, Object> redisTemplate;
+
+    /** 超管身份判据（只认角色，见 AdminRoleGuard）—— 全仓一处口径 */
+    @Autowired
+    private AdminRoleGuard adminRoleGuard;
 
     // 本地缓存 - 用户基础信息（高频读取）
     private final Cache<String, SysUser> userLocalCache = Caffeine.newBuilder()
@@ -320,10 +326,12 @@ public class UserServiceOptimizedImpl extends ServiceImpl<UserMapper, SysUser> i
             throw BusinessException.notFound("用户不存在");
         }
         
-        if (Boolean.TRUE.equals(user.getIsSuperAdmin())) {
+        // 超管判定只认角色（2026-09-28 用户裁定「都应该是角色，不是标记」）；
+        // 原先读 sys_user.is_super_admin 字段，持角色但字段未置的账号会被误删
+        if (adminRoleGuard.isPlatformSuperAdmin(id)) {
             throw BusinessException.badRequest("超级管理员不能删除");
         }
-        
+
         // 删除用户角色关联
         userRoleMapper.deleteByUserId(id);
         
@@ -343,7 +351,7 @@ public class UserServiceOptimizedImpl extends ServiceImpl<UserMapper, SysUser> i
             throw BusinessException.notFound("用户不存在");
         }
         
-        if (Boolean.TRUE.equals(user.getIsSuperAdmin())) {
+        if (adminRoleGuard.isPlatformSuperAdmin(id)) {
             throw BusinessException.badRequest("超级管理员不能修改状态");
         }
         
@@ -393,13 +401,11 @@ public class UserServiceOptimizedImpl extends ServiceImpl<UserMapper, SysUser> i
             return;
         }
         
-        // 检查是否包含超级管理员
-        long superAdminCount = lambdaQuery()
-                .in(SysUser::getId, ids)
-                .eq(SysUser::getIsSuperAdmin, true)
-                .count();
-        
-        if (superAdminCount > 0) {
+        // 检查是否包含超级管理员（按**角色**判，不再看 is_super_admin 字段）
+        Set<Long> superAdminHolders = adminRoleGuard.platformSuperAdminHolderIds();
+        boolean hasSuperAdmin = ids.stream().anyMatch(superAdminHolders::contains);
+
+        if (hasSuperAdmin) {
             throw BusinessException.badRequest("不能删除超级管理员");
         }
         

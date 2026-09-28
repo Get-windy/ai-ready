@@ -329,7 +329,14 @@ public class SystemRebuildService {
 
         // ── 11 操作员 ─────────────────────────────────────────────────────
         // ⚠️ 排除「当前登录用户」与「平台超管」：删到自己会当场摧毁会话，删到超管会锁死租户。
-        String operatorCond = "id <> ? AND COALESCE(is_super_admin, false) = false";
+        // 超管判定**双保险**：① 历史标记 is_super_admin；② 持有平台超管**角色**的账号
+        //（2026-09-28 用户裁定「身份只认角色」，库里可能存在"有角色但字段没置"的账号）。
+        // 本 SQL 是 static 构建的、读不到 SuperAdminConfig 的配置值，故这里用**出厂默认**角色码；
+        // ① 的兜底保证即使部署改过角色码也不会误删超管（重建是破坏性操作，宁可多排除）。
+        String operatorCond = "id <> ? AND COALESCE(is_super_admin, false) = false"
+                + " AND id NOT IN (SELECT ur.user_id FROM sys_user_role ur"
+                + " JOIN sys_role r ON r.id = ur.role_id AND r.deleted = 0"
+                + " WHERE r.role_code IN ('SUPER_ADMIN', 'admin', 'super_admin'))";
         list.add(new Scope("operator", "操作员", "将清除操作员登录账号信息",
                 List.of(
                         new Target("sys_user_role", "DELETE",

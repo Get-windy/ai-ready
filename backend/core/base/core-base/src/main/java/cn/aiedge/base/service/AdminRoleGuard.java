@@ -45,8 +45,50 @@ public class AdminRoleGuard {
 
     private final SysRoleMapper sysRoleMapper;
     private final SysUserRoleMapper sysUserRoleMapper;
+    private final cn.aiedge.base.mapper.SysUserMapper sysUserMapper;
     private final SuperAdminConfig superAdminConfig;
     private final TenantAdminConfig tenantAdminConfig;
+
+    /**
+     * 该用户是否平台超管（**判据只有角色**，不读 {@code sys_user.is_super_admin} 字段）。
+     *
+     * <p>2026-09-28 用户裁定「都应该是角色，不是标记」后，这里是全仓唯一的平台超管判据，
+     * 各服务（用户删除/停用守卫、批量校验等）都调它 —— 避免"能删的人进不去、进不去的人能删"。</p>
+     */
+    public boolean isPlatformSuperAdmin(Long userId) {
+        if (userId == null) {
+            return false;
+        }
+        return superAdminConfig.hasSuperAdminRole(sysUserMapper.selectRoleCodesByUserId(userId));
+    }
+
+    /** 该用户是否租户超管（判据只有角色，见 {@link TenantAdminConfig}）。 */
+    public boolean isTenantAdmin(Long userId) {
+        if (userId == null) {
+            return false;
+        }
+        return tenantAdminConfig.hasTenantAdminRole(sysUserMapper.selectRoleCodesByUserId(userId));
+    }
+
+    /**
+     * 当前持有平台超管角色的用户 id 集合（批量校验用，避免逐人查）。
+     *
+     * <p>实现：先按配置的角色码找到角色行，再取这些角色的持有者并集 —— 查询次数 =
+     * 平台超管角色数（通常 1~3 个），与待校验的用户数无关。</p>
+     */
+    public Set<Long> platformSuperAdminHolderIds() {
+        Set<Long> holders = new LinkedHashSet<>();
+        for (SysRole role : listProtectedRoles()) {
+            if (!superAdminConfig.isSuperAdminRole(role.getRoleCode())) {
+                continue;
+            }
+            List<Long> userIds = sysUserRoleMapper.selectUserIdsByRoleId(role.getId());
+            if (userIds != null) {
+                holders.addAll(userIds);
+            }
+        }
+        return holders;
+    }
 
     /**
      * 角色分配前的统一校验（三条写入路径都应调用）。

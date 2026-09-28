@@ -298,6 +298,28 @@ def main() -> int:
               f"接口 {len(got_d)} 条 / 期望 {len(expect_delegable)} 条")
         check("不触发全集短路（拿不到 base 与其它模块的码）", got_d != expect,
               f"实得 {len(got_d)} 条 / 全集 {len(expect)} 条")
+        print("\n⑦ 平台侧「字段退役」后的守卫（用挂着 SUPER_ADMIN 角色的夹具，不碰真 admin）")
+        uid3 = uid + 200
+        execute("""INSERT INTO sys_user (id, tenant_id, username, phone, password, status,
+                     is_super_admin, is_tenant_admin, deleted, create_time, update_time)
+                   SELECT %s, %s, %s, '13900000112', password, 1, false, false, 0, now(), now()
+                   FROM sys_user WHERE username='admin'""", (uid3, TENANT_ID, FIXTURE_USERNAME + "_sa"))
+        sa_role = query("SELECT id FROM sys_role WHERE tenant_id=%s AND role_code='SUPER_ADMIN' "
+                        "AND deleted=0", (TENANT_ID,))[0][0]
+        execute("INSERT INTO sys_user_role (id, user_id, role_id, tenant_id, create_time) "
+                "VALUES (%s,%s,%s,%s,now())", (uid3 + 1, uid3, sa_role, TENANT_ID))
+        s, r = req("DELETE", f"/api/user/{uid3}", token=token)
+        check("持 SUPER_ADMIN 角色的账号不可删除（字段为 false 也一样拦住）",
+              s >= 400 and "超级管理员" in str(r), f"HTTP {s} {str(r)[:120]}")
+        s, r = req("PUT", f"/api/user/{uid3}/status?status=1", token=token)
+        check("持 SUPER_ADMIN 角色的账号不可停用", s >= 400 and "超级管理员" in str(r),
+              f"HTTP {s} {str(r)[:120]}")
+        s, r = req("POST", f"/api/user/{uid3}/roles", [], token=token)
+        check("不能摘掉它的 SUPER_ADMIN 角色（不可撤销）", s >= 400 and "不可撤销" in str(r),
+              f"HTTP {s} {str(r)[:140]}")
+        still = query("SELECT count(*) FROM sys_user WHERE id=%s AND deleted=0", (uid3,))[0][0]
+        check("被拒后账号仍在", still == 1)
+
         s, r = req("POST", f"/api/user/{uid2}/roles", [], token=token)
         check("可撤角色可以被撤销", s == 200, f"HTTP {s}")
         purge_codes_cache(uid2)

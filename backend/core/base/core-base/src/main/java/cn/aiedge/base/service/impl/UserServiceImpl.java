@@ -8,6 +8,7 @@ import cn.aiedge.base.mapper.PermissionMapper;
 import cn.aiedge.base.mapper.RoleMapper;
 import cn.aiedge.base.mapper.UserMapper;
 import cn.aiedge.base.mapper.SysUserRoleMapper;
+import cn.aiedge.base.service.AdminRoleGuard;
 import cn.aiedge.base.service.UserService;
 import cn.aiedge.common.dto.user.*;
 import cn.aiedge.common.exception.BusinessException;
@@ -29,10 +30,15 @@ import java.util.ArrayList;
 import java.util.Collection;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.stream.Collectors;
 
 /**
  * 用户服务实现类
+ *
+ * <p>⚠️ 本类被 {@link UserServiceOptimizedImpl}（{@code @Primary}）**遮蔽**，按类型注入时拿到的是后者。
+ * 保留它只为兜底；两者的超管判定都必须走 {@link AdminRoleGuard}（只认角色），
+ * 不要在这里重新引入 {@code sys_user.is_super_admin} 字段判定。</p>
  */
 @Slf4j
 @Service
@@ -44,6 +50,8 @@ public class UserServiceImpl extends ServiceImpl<UserMapper, SysUser> implements
     private final PermissionMapper permissionMapper;
     private final SysUserRoleMapper userRoleMapper;
     private final PasswordEncoder passwordEncoder;
+    /** 超管判据（只认角色）—— 与 UserServiceOptimizedImpl 同一处口径 */
+    private final AdminRoleGuard adminRoleGuard;
 
     @Override
     public PageResult<UserVO> pageList(UserQueryRequest request) {
@@ -169,10 +177,10 @@ public class UserServiceImpl extends ServiceImpl<UserMapper, SysUser> implements
             throw BusinessException.notFound("用户不存在");
         }
         
-        if (Boolean.TRUE.equals(user.getIsSuperAdmin())) {
+        if (adminRoleGuard.isPlatformSuperAdmin(id)) {
             throw BusinessException.badRequest("超级管理员不能删除");
         }
-        
+
         // 删除用户角色关联
         userRoleMapper.deleteByUserId(id);
         
@@ -189,13 +197,11 @@ public class UserServiceImpl extends ServiceImpl<UserMapper, SysUser> implements
             return;
         }
         
-        // 检查是否包含超级管理员
-        long superAdminCount = lambdaQuery()
-                .in(SysUser::getId, ids)
-                .eq(SysUser::getIsSuperAdmin, true)
-                .count();
-        
-        if (superAdminCount > 0) {
+        // 检查是否包含超级管理员（按**角色**判，不再看 is_super_admin 字段）
+        Set<Long> superAdminHolders = adminRoleGuard.platformSuperAdminHolderIds();
+        boolean hasSuperAdmin = ids.stream().anyMatch(superAdminHolders::contains);
+
+        if (hasSuperAdmin) {
             throw BusinessException.badRequest("不能删除超级管理员");
         }
         
@@ -274,7 +280,7 @@ public class UserServiceImpl extends ServiceImpl<UserMapper, SysUser> implements
             throw BusinessException.notFound("用户不存在");
         }
         
-        if (Boolean.TRUE.equals(user.getIsSuperAdmin())) {
+        if (adminRoleGuard.isPlatformSuperAdmin(id)) {
             throw BusinessException.badRequest("不能修改超级管理员状态");
         }
         
