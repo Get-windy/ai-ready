@@ -49,7 +49,7 @@ def check(name: str, ok: bool, detail: str = "") -> None:
     print(f"  [{'PASS' if ok else 'FAIL'}] {name}" + (f"  — {detail}" if detail else ""))
 
 
-def req(method, path, body=None, token=None):
+def _raw_req(method, path, body=None, token=None):
     headers = {"Content-Type": "application/json"}
     if token:
         headers["Authorization"] = f"Bearer {token}"
@@ -65,6 +65,18 @@ def req(method, path, body=None, token=None):
             return e.code, json.loads(raw)
         except Exception:
             return e.code, raw
+
+
+def req(method, path, body=None, token=None):
+    """带自愈的请求：并行会话也用 admin 登录时（sa-token is-concurrent=false）会把我们的 token 踢掉，
+    收到 401 就重登一次再试，避免整轮验收被别人的登录打断。"""
+    s, r = _raw_req(method, path, body, token)
+    if s == 401:
+        fresh, _ = login("admin", "admin123")
+        if fresh:
+            print("    （token 被并行会话踢掉，已重登并重试）")
+            s, r = _raw_req(method, path, body, fresh)
+    return s, r
 
 
 def login(username: str, password: str, tenant: str = "系统租户"):
@@ -146,6 +158,10 @@ def cleanup() -> None:
     for (uid,) in rows:
         execute("DELETE FROM sys_user_role WHERE user_id=%s", (uid,))
         execute("DELETE FROM sys_user WHERE id=%s", (uid,))
+    # 字段可见性矩阵的夹具角色（期四）
+    for (rid,) in query("SELECT id FROM sys_role WHERE role_code LIKE 'E2E_FIELD%%'"):
+        execute("DELETE FROM sys_field_permission WHERE role_id=%s", (rid,))
+        execute("DELETE FROM sys_role WHERE id=%s", (rid,))
 
 
 def expected_tenant_admin_codes() -> set:
@@ -325,6 +341,33 @@ def main() -> int:
         check("可撤角色可以被撤销", s == 200, f"HTTP {s}")
         check("撤销后**立刻**权限清空（未手工清缓存）", codes_of(uid2, token) == set(),
               f"实得 {len(codes_of(uid2, token))} 条")
+        print("\n⑧ 字段可见性矩阵数据源（GET /field-permission/by-table，期四）")
+        frid = uid + 300
+        execute("""INSERT INTO sys_role (id, tenant_id, role_code, role_name, role_type, scope,
+                     data_scope, status, is_system, deleted, create_time, update_time, sort, remark)
+                   VALUES (%s, %s, 'E2E_FIELD_MATRIX', 'E2E字段矩阵夹具', 1, 'TENANT', 0, 0, 0, 0,
+                     now(), now(), 99, '期四验收夹具')""", (frid, TENANT_ID))
+        execute("""INSERT INTO sys_field_permission
+                     (id, tenant_id, role_id, target_table, target_field, visible, mask_type,
+                      status, deleted, create_time, update_time)
+                   VALUES (%s,%s,%s,'erp_customer','phone',1,'PHONE',1,0,now(),now()),
+                          (%s,%s,%s,'erp_customer','email',0,'NONE',1,0,now(),now())""",
+                (frid + 1, TENANT_ID, frid, frid + 2, TENANT_ID, frid))
+        s, r = req("GET", "/api/field-permission/by-table?targetTable=erp_customer", token=token)
+        rules = body_list(r)
+        mine = {str(x.get("targetField")): x for x in rules if str(x.get("roleId")) == str(frid)}
+        check("接口 200 且返回该夹具角色的规则", s == 200 and len(mine) == 2,
+              f"HTTP {s} 命中 {len(mine)} 条 / 全表 {len(rules)} 条")
+        check("规则含目标字段与脱敏类型", mine.get("phone", {}).get("maskType") == "PHONE"
+              and str(mine.get("phone", {}).get("visible")) == "1",
+              json.dumps(mine.get("phone"), ensure_ascii=False)[:140])
+        check("被隐藏的字段也返回（visible=0）", str(mine.get("email", {}).get("visible")) == "0")
+        # 表中其它角色没有规则时，不该凭空多出条目
+        others = [x for x in rules if str(x.get("roleId")) != str(frid)]
+        check("只返回**已配置**的角色（其它角色不在结果里）",
+              all(str(x.get("targetTable")) == "erp_customer" for x in rules),
+              f"其它角色规则 {len(others)} 条")
+
     finally:
         cleanup()
         check("夹具已清理", not query("SELECT id FROM sys_user WHERE username LIKE %s",

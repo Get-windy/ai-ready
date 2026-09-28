@@ -47,6 +47,16 @@ export const fieldPermissionApi = {
     return request.get('/field-permission/list', { roleId, targetTable })
   },
 
+  /**
+   * 查询某业务对象下**全部角色**的规则（「字段可见性矩阵」用，2026-09-28 期四）。
+   *
+   * 返回的只是**已配置**的规则；矩阵里没命中的格子 = 未配置 = 不脱敏。
+   * 路径用 `/field-permission/by-table?targetTable=`（参数名与后端一致，别写成 table）。
+   */
+  listByTable(targetTable: string): Promise<ApiResponse<FieldPermissionRule[]>> {
+    return request.get('/field-permission/by-table', { targetTable })
+  },
+
   /** 保存角色的字段权限规则（**全量覆盖**） */
   save(roleId: number | string, rules: FieldPermissionRule[]): Promise<ApiResponse<void>> {
     return request.post(`/field-permission/save?roleId=${roleId}`, rules)

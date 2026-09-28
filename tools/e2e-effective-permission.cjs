@@ -2,9 +2,10 @@
  *
  * 覆盖：
  *   A. 「按角色」视图：真实角色（SYSTEM_ADMIN，783 项权限）的五维清单能渲染、计数与接口一致
- *   B. 入口链路：角色管理列表 →「有效权限」/「有效权限总览」→ 隐藏路由页面
+ *   B. 入口链路：单击「岗位权限」列表的行 → 页内右栏第③段；页头「有效权限总览」→ 隐藏路由页面
  *   C. 「按用户」视图：逐角色聚合能出角色构成表，且每条权限标注「来自哪个角色」
  *   D. 非超管账号可用（e2e_hr_ta = SYSTEM_ADMIN）；用户视图缺 role:view 时降级不白屏
+ *   F. 菜单退役（V11.545.0）：80628 不再下发，改由岗位权限页内聚；隐藏路由仍可直达
  *
  * 运行：node tools/e2e-effective-permission.cjs
  *   FE=http://localhost:5656  vite 开发服务器
@@ -107,14 +108,24 @@ async function main() {
   await page.goto(`${FE}/login`, { waitUntil: 'domcontentloaded' })
   await setToken(token)
 
-  // ── A. 入口链路：角色管理列表 →「有效权限总览」 ──
-  console.log('\n=== A. 入口链路（角色管理 → 有效权限总览） ===')
+  // ── A. 入口链路：岗位权限列表 →「有效权限总览」 ──
+  console.log('\n=== A. 入口链路（岗位权限 → 有效权限总览） ===')
   await page.goto(`${FE}/md/staff-role`, { waitUntil: 'domcontentloaded' })
   await page.waitForTimeout(3500)
   const headerBtn = page.locator('button:has-text("有效权限总览")')
-  check('角色管理页头有「有效权限总览」按钮', (await headerBtn.count()) > 0)
-  const rowBtnCount = await page.locator('button:has-text("有效权限")').count()
-  check('表格行操作有「有效权限」按钮', rowBtnCount > 0, `count=${rowBtnCount}`)
+  check('岗位权限页头有「有效权限总览」按钮', (await headerBtn.count()) > 0)
+  // 2026-09-28 改版：行操作里的「有效权限」按钮**已删** —— 单击行会在页内右栏直接展开
+  // 「③ 有效权限（含继承展开）」，行内再放一个就是重复入口。这里改为验「点了行右栏会出现该区块」。
+  await page.locator('tr[data-row-key]').first().click()
+  await page.waitForTimeout(2500)
+  const aside = page.locator('.role-detail')
+  check('单击角色行在页内右栏展开三段内容', (await aside.count()) > 0)
+  const asideText = (await aside.count()) > 0 ? await aside.innerText() : ''
+  check('右栏第③段是「有效权限（含继承展开）」',
+    asideText.includes('③ 有效权限'), asideText.replace(/\n/g, ' ').slice(0, 80))
+  // `:text-is` 是精确匹配 —— `has-text` 会把页头「有效权限总览」也算进来，那样这条断言恒为假
+  check('行内不再有独立的「有效权限」按钮（已并入右栏，避免重复入口）',
+    (await page.locator('button:text-is("有效权限")').count()) === 0)
   await headerBtn.first().click()
   await page.waitForTimeout(3000)
   check('点击后进入隐藏路由 /system/role/effective', page.url().includes('/system/role/effective'), page.url())
@@ -230,8 +241,8 @@ async function main() {
   }
   await page.screenshot({ path: `${SHOTS}/ui-05-copy-modal.png`, fullPage: false })
 
-  // ── F. 菜单挂载（迁移 V11.539.0）：设置 → 系统设置 → 有效权限总览 ──
-  console.log('\n=== F. 菜单挂载与菜单生成的路由 ===')
+  // ── F. 菜单退役（迁移 V11.545.0）：不再是独立菜单，改由「岗位权限」页内跳 ──
+  console.log('\n=== F. 菜单已退役 + 隐藏路由仍可直达 ===')
   const mega = await apiReq('GET', '/menu/user/mega/tenant-admin?tenantId=1', null, token)
   const tree = mega?.data || mega
   const findMenu = (nodes, id) => {
@@ -242,48 +253,70 @@ async function main() {
     }
     return null
   }
+  // 2026-09-28 用户口径：「80531 岗位权限已经是角色列表入口，再加一个必然构成重复实现」
+  // ⇒ 有效权限总览收进岗位权限页右栏（页内三区的第③段），独立菜单退役。
   const node = findMenu(Array.isArray(tree) ? tree : [], 80628)
-  check('菜单树（tenant-admin 客户端）里出现「有效权限总览」80628', !!node,
-    node ? '' : `顶层节点 ${Array.isArray(tree) ? tree.length : 'n/a'}`)
-  if (node) {
-    check('挂在「系统设置」(61201) 下且 path = set/role-effective',
-      String(node.parentId) === '61201' && node.path === 'set/role-effective',
-      `parentId=${node.parentId} path=${node.path}`)
-    check('client_type / menu_level / module_code 口径正确（tenant-admin / 0 / settings）',
-      node.clientType === 'tenant-admin' && Number(node.menuLevel) === 0 && node.moduleCode === 'settings',
-      `${node.clientType} / ${node.menuLevel} / ${node.moduleCode}`)
-  }
-  // 菜单生成的路由能不能真的打开（这一步同时验证「菜单 → 动态路由」整条链）
-  // ⚠️ 必须先「热启动」一次：动态路由由菜单接口异步注入，直接以冷启动打开某个菜单路径时
-  //    路由还没注册，只能落到 catch-all（这是全站既有行为，非本页特有问题，见下面的对照项）。
+  check('菜单树里**不再**下发 80628「有效权限总览」（V11.545.0 已退役）', !node,
+    node ? `仍存在 path=${node.path}` : '')
+  // 退役后 /set/role-effective 这条「菜单生成」的路由也不该再存在；
+  // 页面只能走隐藏路由 system/role/effective（getRequiredRoutes 注入 + 页头按钮进入）。
+  //
+  // ⚠️ 必须先「热启动」一次：动态路由由菜单接口异步注入，直接以冷启动打开某个路径时
+  //    路由还没注册，只能落到 catch-all（全站既有行为，非本页特有问题）。
   await page.goto(`${FE}/`, { waitUntil: 'domcontentloaded' })
   await page.waitForTimeout(4000)
-  // 诊断用：把客户端路由表里与本页/对照页相关的条目打出来（判断是「路径没生成」还是「组件没解析到」）
+  // 诊断用：把客户端路由表里与本页相关的条目打出来（判断是「路径没生成」还是「组件没解析到」）
   const routeDump = await page.evaluate(() => {
     const app = document.querySelector('#app').__vue_app__
     const router = app?.config?.globalProperties?.$router
     if (!router) return ['<拿不到 router 实例>']
     return router.getRoutes()
-      .filter(r => /role-effective|organization|role\/effective/.test(String(r.path)))
+      .filter(r => /role-effective|role\/effective/.test(String(r.path)))
       .map(r => `${r.path} :: ${String(r.name)}`)
   }).catch(e => ['<evaluate 失败: ' + e.message + '>'])
   console.log('     路由表:', JSON.stringify(routeDump))
-  await page.goto(`${FE}/set/role-effective`, { waitUntil: 'domcontentloaded' })
+  check('隐藏路由 /system/role/effective 已注册（不依赖菜单）',
+    JSON.stringify(routeDump).includes('/system/role/effective'), JSON.stringify(routeDump))
+  check('退役后 /set/role-effective 不再被注册',
+    !JSON.stringify(routeDump).includes('set/role-effective'), JSON.stringify(routeDump))
+  await page.goto(`${FE}/system/role/effective`, { waitUntil: 'domcontentloaded' })
   await page.waitForTimeout(3500)
   const bodyF = await page.locator('body').innerText()
-  check('热启动后进 /set/role-effective 能渲染该页（菜单已生成路由）',
+  check('热启动后进 /system/role/effective 能渲染该页（隐藏路由）',
     bodyF.includes('有效权限总览') && bodyF.includes('查看方式'),
     bodyF.replace(/\n/g, ' ').slice(0, 100))
   check('未带参数时给出「先选一个角色」空态', bodyF.includes('先在上方选择一个角色'))
-  // 说明（不写成断言）：同父节点的 80627「组织架构」对本用户**故意不可见** ——
-  // 它的 menu_code 是权限码前缀 `tenant-admin:department`，而 SYSTEM_ADMIN 一条
-  // `tenant-admin:department:*` 都没有 ⇒ 被「过滤① 权限码派生菜单可见性」挡掉。
-  // 本页的 menu_code（`set:role-effective`）不撞任何权限码，故走 fail-open 恒可见。
-  const ctrlTree = await apiReq('GET', '/menu/user/mega/tenant-admin?tenantId=1', null, token)
-  const has80627 = JSON.stringify(ctrlTree?.data || ctrlTree).includes('"80627"')
-  console.log(`     （对照：80627「组织架构」对本用户可见 = ${has80627}，`
-    + '预期 false —— 该菜单的 menu_code 撞了权限码前缀，被权限码派生过滤挡掉）')
   await page.screenshot({ path: `${SHOTS}/ui-06-menu-route.png`, fullPage: false })
+
+  // ── G. 字段可见性矩阵（期四：从字段看授权） ──
+  console.log('\n=== G. 字段可见性矩阵 ===')
+  await page.goto(`${FE}/system/role/effective?view=field`, { waitUntil: 'domcontentloaded' })
+  await page.waitForTimeout(4000)
+  const bodyG = await page.locator('body').innerText()
+  check('左导航出现「字段可见性」且默认选中',
+    bodyG.includes('字段可见性') && bodyG.includes('行 = 字段，列 = 角色'),
+    bodyG.replace(/\n/g, ' ').slice(0, 80))
+  check('说明里点破「未配置 = 不脱敏」', bodyG.includes('不脱敏'))
+  const matrix = page.locator('.ant-table')
+  check('矩阵渲染', (await matrix.count()) > 0, `tables=${await matrix.count()}`)
+  const headerText = (await matrix.first().innerText().catch(() => '')).split('\n')[0] || ''
+  check('矩阵首列是「字段」', headerText.includes('字段'), headerText.slice(0, 40))
+  const cellCount = await page.locator('.ant-table-tbody .field-cell__value').count()
+  check('单元格可点击（有跳转入口）', cellCount > 0, `cells=${cellCount}`)
+  check('未配置的格子显示「未配置」（本库 sys_field_permission 实测 0 行）',
+    (await page.locator('.ant-table-tbody .ant-tag:has-text("未配置")').count()) > 0)
+  await page.screenshot({ path: `${SHOTS}/ui-07-field-matrix.png`, fullPage: true })
+
+  // 点格子应跳到该角色的权限页「高级」分组（验证 permission.vue 的 ?section= 深链）
+  if (cellCount > 0) {
+    await page.locator('.ant-table-tbody .field-cell__value').first().click()
+    await page.waitForTimeout(3500)
+    check('点格子跳到该角色的权限页', /\/system\/role\/permission\//.test(page.url()), page.url())
+    const bodyH = await page.locator('body').innerText()
+    check('深链 ?section=advanced 直接落在「高级」分组（含敏感信息保护）',
+      bodyH.includes('敏感信息保护') || bodyH.includes('字段级'),
+      bodyH.replace(/\n/g, ' ').slice(0, 90))
+  }
 
   await browser.close()
 

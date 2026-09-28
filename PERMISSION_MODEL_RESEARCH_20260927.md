@@ -876,3 +876,128 @@ Odoo 的 superuser（id=1）与 Salesforce 的 Modify All Data 都是**绕过**�
 
 验收：`tools/verify-tenant-admin-role.py` 27/27，其中两条改为**改完立刻读、不手工清任何缓存**：
 「授予后立刻即为全集」「撤销后立刻权限清空」——修复前这两条必须自行清 Redis 并等 L1 过期才通过。
+
+---
+
+## 十三、岗位权限页内聚三区 + 「有效权限总览」菜单退役（2026-09-28 晚）
+
+### 13.1 用户口径
+
+> 「既然已经有 80531『岗位权限』菜单（component 指向 views/system/role/index.vue）就是角色列表的入口，
+> 再加一个必然构成重复实现。那就改造岗位权限页面符合我们新的要求。」
+
+即：**不新增菜单**，把「有效权限总览」（§11.2 挂在设置 → 系统设置的 80628）**收进岗位权限页**。
+页面形态经用户拍板为「页内聚三区」。
+
+### 13.2 改法：`views/system/role/index.vue` → 左列表 + 右三区
+
+| 段 | 内容 | 数据来源 |
+|---|---|---|
+| ① 能做什么 | 功能权限 / 可见菜单 / 单据类型 三个计数 + 数据可见范围；「设置权限」跳期一独立页 | `GET /role/{id}/permissions`、`/menus`、`/role-bill-type/role/{id}` |
+| ② 谁有这角色 | 成员小表（姓名/账号/部门/状态） | **新接口** `GET /api/role/{id}/users`（见 13.5） |
+| ③ 有效权限 | 内嵌 `RoleEffectivePanel`（从 `effective.vue` 抽出的角色视图，含继承展开与逐条来源） | `GET /role/{id}/effective-permission` |
+
+实现要点（都是踩出来的）：
+
+1. **布局**：`.role-management` 由 `flex-column` 改 **grid**（第 1 行统计卡横跨两栏；
+   左列 = 角色列表，右列 = 三区）。右列是 `auto` 列且 `aside` 带 `v-if="selectedRole"`
+   ⇒ 未选中时列宽为 0，列表自动全宽；显式 `grid-row/column` 定位，DOM 顺序不影响渲染。
+   注意 `.role-management` 的其它子节点是弹层（`FullScreenDetail` 是 `position: fixed`、
+   `a-modal` 走 Teleport），都不参与网格排布。
+2. **选中方式 = 单击行**：vxe/`BillDetailTable` 渲染的 `tr[data-row-key]` 反查（与页面既有的
+   `useRowDblclick` 同一手法）。双击仍是「全屏只读详情」，两条路并存。
+3. **行内删掉「有效权限」按钮**：右栏第③段已经是它，行内再放一个是重复入口。
+   页头「有效权限总览」**保留** —— 那里是隐藏路由全页，「按用户看」是页内右栏覆盖不到的。
+4. **右栏宽度自适应 + 窄屏降级**：`width: clamp(420px, 34vw, 560px)`；`≤1280px` 时右栏改为
+   列表**下方通栏**。理由：实测 929px 视口下固定 520px 会把左侧列表压成 **221px**，表格没法看。
+5. **行高亮**：vxe 渲染的 `tr` 拿不到本组件 scoped 属性 ⇒ 运行时手动打类 + `:deep()` 选择器；
+   数据每次重载都换 DOM，故 `watch(tableData)` 后要重打一次。
+
+### 13.3 顺带修掉一处**从未生效**的样式
+
+`.role-management > .vxe-table-list-container { flex: 1 }` —— BillTableList 的根类名其实是
+**`bill-table-list-container`**，这条选择器**从未命中过**，只是靠外层 `flex-column` 加组件自身高度
+侥幸没露馅。改网格后必须写对，否则列表不会被拉到满高。
+
+### 13.4 退役菜单 80628（迁移 `V11.545.0`）
+
+- 走**软删**（`deleted = 1`，与 80533「权限配置」同口径）。**不用** `status = 0` 代替：
+  菜单下发的硬过滤是 `deleted = 0`，`status` 只表达启用/停用。
+- **页面保留**：隐藏路由 `system/role/effective`（`getRequiredRoutes`）+ 页头按钮进入；
+  菜单生成的那条 `/set/role-effective` 随之失效（这正是「不再有第二个入口」）。
+- 用 `tools/apply_sql_migration.py` 预应用（幂等），未写 `flyway_schema_history` ——
+  与 `V11.529.0` / `V11.531.0` 同口径，应用下次启动时 Flyway 重跑结果不变。
+
+### 13.5 角色成员接口 `GET /api/role/{id}/users`（新）
+
+- 权限码**复用 `tenant-admin:role:detail`**（不新增码 ⇒ 不需要权限迁移）。
+- 返回精简 VO `RoleUserVO`：`id / username / realName / nickname / phone / deptId / deptName /
+  status / createTime`，**不含 password**（不用 `SysUser` 直接返回，避免带出内部字段）。
+- **租户隔离（实测结论，与直觉不同）**：`sys_user_role` **有** `tenant_id` 列
+  （`bigint NULL DEFAULT 0`，45 行里 44 行 = 租户 1），且 `sys_user_role` / `sys_user` /
+  `sys_department` **都不在** `MyBatisPlusConfig.IGNORE_TENANT_TABLES` 忽略清单里
+  ⇒ 租户拦截器给 JOIN 的两张表都注入会话租户条件。运行日志可见
+  `... INNER JOIN sys_user_role ur ON r.id = ur.role_id AND r.tenant_id = 1 AND ur.tenant_id = 1`。
+  真库核对：SYSTEM_ADMIN 查回 **2 人**、SUPER_ADMIN **42 人**、跨租户角色 **0 行**（无泄漏）。
+- `deptName` 目前**恒 null**：`sys_user.dept_id` 74 行全 NULL（`sys_dept` 是空表，真正的部门树在
+  `sys_department`）。JOIN 逻辑正确，等人挂到部门后自然有值。
+- ⚠️ **未在运行实例上验证**：dev 后端（5655）跑的是旧字节码 ⇒ 该端点实测 404。
+  上述结论来自「真库等价 SQL 逐条核对 + 编译通过」，不是接口实测。要真机验证需**重启后端**。
+
+### 13.6 验收
+
+- **eslint 0 error**（改动文件：`role/index.vue`、`api/role.ts`、`router/dynamicRoutes.ts`、
+  `views/system/role/effective.vue` 与三个新组件；warning 全是存量的 `no-explicit-any`）。
+- **真机（vite 5656）**：单击行 → 右栏三段全部渲染且数字与库一致
+  （DEPT_ADMIN：332 权限 / 0 菜单 / 5 单据类型 ↔ `sys_role_permission=332`、`sys_role_menu=0`、
+  `sys_role_bill_type=5`）；行高亮生效；宽屏两栏、929px 窄屏右栏落到下方通栏；
+  右栏「设置权限」→ `/system/role/permission/<id>?from=/md/staff-role`；「复制权限」弹窗可开可关；
+  全程 **console 0 error**；验证过程**未写库**（复查三个计数不变）。
+- `tools/e2e-effective-permission.cjs` 的 **A 段与 F 段已按新形态改写**：
+  A 从「行内有『有效权限』按钮」改为「单击行右栏出现第③段 + 行内不再有同名按钮」；
+  F 从「菜单存在」改为「**菜单已退役** + 隐藏路由仍可直达 + `/set/role-effective` 不再注册」。
+
+### 13.7 尚未处理（登记）
+
+- **成员接口的真机验证**：需重启 dev 后端（会打断并行会话，故未擅自做）。
+- **子代理发现的既有隐患**（未修，超出本期范围）：`core-api` 的 `/api/v2/user/{id}/roles`
+  走 `@Primary UserServiceOptimizedImpl#assignRoles` 与 `UserServiceImpl` 两处 `batchInsert`
+  时**不设 `tenantId`**，而 `SysUserRoleMapper.batchInsert` 的 SQL 显式写了 `tenant_id` 列
+  ⇒ 落库为 **NULL**（默认值 0 不生效）。后果不止「查不到」：权限解析链的递归 CTE 同样被注入
+  `ur.tenant_id = 会话租户`，该角色等于**静默不生效**。当前前端「分配角色」走
+  `/api/user/{id}/roles`（`SysUserServiceImpl#assignUserRoles`，正确设置了 tenantId），
+  v2 那条只用于读详情，故库中暂无 NULL 行、隐患未被触发。
+- **用户级「这人实际能做什么」的入口**：现在只在隐藏路由全页里（页头「有效权限总览」→ 切「按用户」）。
+  若要在岗位权限页内也支持，需把 `UserEffectivePanel` 也嵌进右栏（并与 ② 的成员行联动：
+  点某人 → 看其有效权限）。属产品取舍，未擅自加。
+
+### 12.9 期四：字段级权限改为「从字段看授权」（2026-09-28）
+
+原形态是「按角色 + 手填目标表/字段」的规则表（`RoleFieldPermissionTab`），回答不了
+"**谁能看到哪些字段**"这个反向问题。改为**字段 × 角色矩阵**，两个口径按用户拍板定：
+
+1. **矩阵只读**，不在页内直改。理由：`fieldPermissionApi.save` 是**全量覆盖**语义 ——
+   在矩阵里改一格等于重写该角色的**全部**字段规则，手滑就静默删掉其它格；
+   而矩阵是跨角色视图，写入必然跨多个角色。要改：点格子跳到该角色的权限页
+   「高级 → 敏感信息保护」（`?section=advanced` 深链，见下）。
+2. **只列打了 `@DataMask` 的字段**。脱敏的消费方是序列化注解：没打注解的字段配了也不生效，
+   列出来就是"配了就行"的假象。清单仍以 `utils/businessObjects.ts` 为准（与注解一一对应）。
+
+落地：
+
+- 后端：`GET /api/field-permission/by-table?targetTable=X` → 该表**全部角色**的已配置规则
+  （复用 `SysFieldPermissionService#getByRoleAndTable`，不新增 SQL；权限码沿用
+  `tenant-admin:field-permission:list`）。**不复用 `/list`**：它在"只给 targetTable 不给 roleId"时
+  会退化成返回全表。
+- 前端：`views/system/role/effective.vue` 增加第三个视图「字段可见性」（`?view=field` 可深链）——
+  行 = 字段（业务名 + 物理名）、列 = 角色，单元格 `未配置 / 可见 / 隐藏 / 打码类型`，
+  顶部统计 `字段数 × 角色数 / 已配置 / 未配置`；另把"指向未登记字段的规则"单列提示，不静默吞掉。
+- `permission.vue` 支持 `?section=overview|capability|data|advanced` 深链（非法值退回「概要」），
+  否则矩阵点进来只能落在「概要」，用户还得自己找。
+
+**待跑的真机验证**（写在脚本里，本轮回话时后端正被并行会话全量重建，未能执行）：
+
+- `tools/verify-tenant-admin-role.py` 段⑧：夹具角色 + 两条规则（`erp_customer.phone` 打码、
+  `email` 隐藏）→ 断言接口返回这两条且只返回该表的行；顺带给脚本加了 **401 自愈**
+  （并行会话也用 admin 登录时 sa-token 会把 token 踢掉）。
+- `tools/e2e-effective-permission.cjs` 段 G：矩阵渲染、未配置格子、点格子 → 落到权限页「高级」。

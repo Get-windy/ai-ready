@@ -695,7 +695,16 @@ const NAV_ITEMS = [
   { key: 'data', label: '能看哪些数据' },
   { key: 'advanced', label: '高级' },
 ]
-const activeSection = ref('overview')
+/**
+ * 当前分组。支持用 `?section=` 深链进来（如「字段可见性矩阵」点某个格子跳到
+ * `?section=advanced` 去改该角色的敏感字段规则）；非法的值一律退回「概要」，
+ * 不因为一个脏 query 把页面搞成空白。
+ */
+const activeSection = ref(
+  typeof route.query.section === 'string' && NAV_ITEMS.some(i => i.key === route.query.section)
+    ? (route.query.section as string)
+    : 'overview',
+)
 
 const loading = ref(false)
 const saving = ref(false)

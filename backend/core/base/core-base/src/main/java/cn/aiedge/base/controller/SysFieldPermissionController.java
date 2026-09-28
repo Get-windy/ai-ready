@@ -30,6 +30,32 @@ import java.util.List;
 public class SysFieldPermissionController {
 
     private final SysFieldPermissionService sysFieldPermissionService;
+    private final cn.aiedge.base.service.SysRoleService sysRoleService;
+
+    /**
+     * 某业务对象下**全部角色**的字段权限（「字段可见性矩阵」的数据源）。
+     *
+     * <p>为什么不复用 {@code /list}：矩阵是"从字段看授权"的跨角色只读视图，
+     * 逐角色调会变成 M 次请求（且 {@code /list} 在"只给 targetTable 不给 roleId"时
+     * 会退化成返回全表）。这里一次返回该表的全部规则，前端按
+     * {@code roleId + targetField} 组装矩阵。</p>
+     *
+     * <p>口径：只返回**已配置**的规则；没配的字段前端显示「未配置」—— 语义是**不脱敏**
+     * （脱敏的消费方是序列化注解）。这一点必须在界面上写明，否则容易被读成"还没配所以不知道"。</p>
+     */
+    @Operation(summary = "查询某业务对象下全部角色的字段权限")
+    @GetMapping("/by-table")
+    @SaCheckPermission("tenant-admin:field-permission:list")
+    public Result<List<SysFieldPermission>> listByTable(@RequestParam String targetTable) {
+        List<Long> roleIds = sysRoleService.list().stream()
+                .map(cn.aiedge.base.entity.SysRole::getId)
+                .filter(java.util.Objects::nonNull)
+                .toList();
+        if (roleIds.isEmpty()) {
+            return Result.ok(List.of());
+        }
+        return Result.ok(sysFieldPermissionService.getByRoleAndTable(roleIds, targetTable));
+    }
 
     @Operation(summary = "分页查询字段权限规则")
     @GetMapping("/page")
