@@ -32,7 +32,11 @@
               <span class="shortcut-hint"><kbd>Ctrl</kbd> + <kbd>N</kbd> 新增</span>
               <span class="shortcut-hint">双击行查看详情</span>
             </span>
+            <!-- 入口用 role:detail 而不是 role:list：该页三个接口分别要 role:detail /
+                 permission:view / role:view，用页面本身的权限码做入口门，避免
+                 「导航里看得见、点进去全是 403」 -->
             <a-button
+              v-permission="'tenant-admin:role:detail'"
               size="small"
               @click="goEffectivePermission()"
             >
@@ -192,7 +196,7 @@
                 设置权限
               </a-button>
               <a-button
-                v-permission="'tenant-admin:permission:assign'"
+                v-permission="'tenant-admin:role:detail'"
                 type="link"
                 size="small"
                 @click="goEffectivePermission(record)"

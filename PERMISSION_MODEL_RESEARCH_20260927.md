@@ -611,7 +611,27 @@ A→B 再加 B→A 即成环，而 `getAllRolePermissionsWithInheritance` 是**�
 
 **验收**：`tools/verify-effective-permission.py` 真机 37/37（真实角色五维计数与库逐项相等、
 权限 id 集合完全相等、继承展开与来源归属、停用祖先/停用本角色、用户级 == 角色级）；
-`tools/e2e-effective-permission.cjs` UI 27/27（入口链路、按角色视图、按用户视图、降级、复制弹窗）。
+`tools/e2e-effective-permission.cjs` UI 32/32（入口链路、按角色视图、按用户视图、降级、复制弹窗、菜单挂载）。
+
+**菜单挂载**（用户拍板后落地，迁移 `V11.539.0`）：挂在 **设置 → 系统设置**（61201），
+**不能**挂「系统」一级（60013）—— 后者整棵子树 `client_type = system-admin`，是平台控制台，
+租户客户端根本拿不到。新菜单 80628 的字段照抄同级兄弟：`menu_level = 0`（**普通租户只下发
+menu_level = 0 的菜单**，错填会让整块导航对租户消失）、`module_code = settings`、`client_type = tenant-admin`。
+
+两处配套（都是踩出来的）：
+
+1. **菜单驱动的页面必须在 `dynamicRoutes.ts` 的 `componentMap` 里登记**，否则路由能匹配、
+   组件解析不到，页面渲染成「页面组件未找到: system/role/effective」（同一个坑的既有案例见
+   该文件 392 行采购询价）。本次顺带补上 `system/department/index` —— 菜单 80627「组织架构」
+   此前漏登记，持有 `tenant-admin:department:*` 的角色点开恒报组件未找到。
+2. 入口按钮的权限码用 **`tenant-admin:role:detail`**（页面自身三个接口要的码），
+   不用 `permission:assign` —— 避免「导航里看得见、点进去全是 403」。
+
+**菜单可见性的一个后果**（已实测记录）：过滤①「权限码派生可见性」是**半开**的 ——
+菜单码撞上某个权限码前缀、且该用户不持有该码时才隐藏；菜单码不撞任何权限码则 fail-open 恒可见。
+本页的 `set:role-effective` 不撞任何码 ⇒ 对**所有**租户用户可见，而页面接口要 `role:detail`。
+若要收紧，把菜单码改成 `tenant-admin:role:detail` 即可（两者都映射到 settings 模块，
+过滤④行为不变）—— 本次未改，留作可选项。
 
 ### 11.3 期三：复制权限（已完成；「权限套餐」暂缓，见 11.5）
 

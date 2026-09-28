@@ -230,6 +230,61 @@ async function main() {
   }
   await page.screenshot({ path: `${SHOTS}/ui-05-copy-modal.png`, fullPage: false })
 
+  // ── F. 菜单挂载（迁移 V11.539.0）：设置 → 系统设置 → 有效权限总览 ──
+  console.log('\n=== F. 菜单挂载与菜单生成的路由 ===')
+  const mega = await apiReq('GET', '/menu/user/mega/tenant-admin?tenantId=1', null, token)
+  const tree = mega?.data || mega
+  const findMenu = (nodes, id) => {
+    for (const n of nodes || []) {
+      if (String(n.id) === String(id)) return n
+      const hit = findMenu(n.children, id)
+      if (hit) return hit
+    }
+    return null
+  }
+  const node = findMenu(Array.isArray(tree) ? tree : [], 80628)
+  check('菜单树（tenant-admin 客户端）里出现「有效权限总览」80628', !!node,
+    node ? '' : `顶层节点 ${Array.isArray(tree) ? tree.length : 'n/a'}`)
+  if (node) {
+    check('挂在「系统设置」(61201) 下且 path = set/role-effective',
+      String(node.parentId) === '61201' && node.path === 'set/role-effective',
+      `parentId=${node.parentId} path=${node.path}`)
+    check('client_type / menu_level / module_code 口径正确（tenant-admin / 0 / settings）',
+      node.clientType === 'tenant-admin' && Number(node.menuLevel) === 0 && node.moduleCode === 'settings',
+      `${node.clientType} / ${node.menuLevel} / ${node.moduleCode}`)
+  }
+  // 菜单生成的路由能不能真的打开（这一步同时验证「菜单 → 动态路由」整条链）
+  // ⚠️ 必须先「热启动」一次：动态路由由菜单接口异步注入，直接以冷启动打开某个菜单路径时
+  //    路由还没注册，只能落到 catch-all（这是全站既有行为，非本页特有问题，见下面的对照项）。
+  await page.goto(`${FE}/`, { waitUntil: 'domcontentloaded' })
+  await page.waitForTimeout(4000)
+  // 诊断用：把客户端路由表里与本页/对照页相关的条目打出来（判断是「路径没生成」还是「组件没解析到」）
+  const routeDump = await page.evaluate(() => {
+    const app = document.querySelector('#app').__vue_app__
+    const router = app?.config?.globalProperties?.$router
+    if (!router) return ['<拿不到 router 实例>']
+    return router.getRoutes()
+      .filter(r => /role-effective|organization|role\/effective/.test(String(r.path)))
+      .map(r => `${r.path} :: ${String(r.name)}`)
+  }).catch(e => ['<evaluate 失败: ' + e.message + '>'])
+  console.log('     路由表:', JSON.stringify(routeDump))
+  await page.goto(`${FE}/set/role-effective`, { waitUntil: 'domcontentloaded' })
+  await page.waitForTimeout(3500)
+  const bodyF = await page.locator('body').innerText()
+  check('热启动后进 /set/role-effective 能渲染该页（菜单已生成路由）',
+    bodyF.includes('有效权限总览') && bodyF.includes('查看方式'),
+    bodyF.replace(/\n/g, ' ').slice(0, 100))
+  check('未带参数时给出「先选一个角色」空态', bodyF.includes('先在上方选择一个角色'))
+  // 说明（不写成断言）：同父节点的 80627「组织架构」对本用户**故意不可见** ——
+  // 它的 menu_code 是权限码前缀 `tenant-admin:department`，而 SYSTEM_ADMIN 一条
+  // `tenant-admin:department:*` 都没有 ⇒ 被「过滤① 权限码派生菜单可见性」挡掉。
+  // 本页的 menu_code（`set:role-effective`）不撞任何权限码，故走 fail-open 恒可见。
+  const ctrlTree = await apiReq('GET', '/menu/user/mega/tenant-admin?tenantId=1', null, token)
+  const has80627 = JSON.stringify(ctrlTree?.data || ctrlTree).includes('"80627"')
+  console.log(`     （对照：80627「组织架构」对本用户可见 = ${has80627}，`
+    + '预期 false —— 该菜单的 menu_code 撞了权限码前缀，被权限码派生过滤挡掉）')
+  await page.screenshot({ path: `${SHOTS}/ui-06-menu-route.png`, fullPage: false })
+
   await browser.close()
 
   const failed = results.filter(r => !r.ok)
