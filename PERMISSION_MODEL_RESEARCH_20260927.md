@@ -674,3 +674,77 @@ menu_level = 0 的菜单**，错填会让整块导航对租户消失）、`modul
   页面上看到的都是「能配但没配」。
 - **`sys_role_menu` 实测只有 3 行**（全库）⇒ 菜单授权维度整体是空的，
   「可见菜单 0 个」不是 bug 而是实况；菜单授权要不要随角色预置一并铺开，属产品决策。
+
+---
+
+## 十二、业界对照：平台/租户边界、租户超管、复合角色（2026-09-28）
+
+用户复述的模型：**除「系统」模块外都是租户级；平台给租户授予模块使用权；租户超管管自己员工与角色；
+一个岗位可有多个角色（副总 = 业务经理 + 财务经理）；平台自己也有员工和角色；租户超管在租户内是最高权限。**
+下面是与生产级系统的逐条对照，以及我们代码现状的差距。
+
+### 12.1 逐条对照（业界术语 → 我们的对应物）
+
+| 维度 | 业界做法（术语） | 我们的对应物 | 判定 |
+|---|---|---|---|
+| 平台/厂端 与 租户 的隔离 | Keycloak：**master realm** vs 普通 realm；ServiceNow：**instance owner** vs 域；SAP：Client/Mandant；微软：**租户级管理员** vs **环境级**角色 | `tenant_id=1` 系统租户 + `scope=PLATFORM` 角色；`≥2` 客户租户 | ✅ 同构 |
+| 平台给租户「开模块」 | Salesforce **Permission Set License**；D365 **按用户的应用许可**；Odoo 应用安装；NetSuite 订阅模块 | `sys_tenant_module` + `sys_module_permission` + `ModuleEntitlementResolver`；`system` 模块**只开给系统租户**（`PlatformModules`） | ✅ 有，但见 12.4-① |
+| 租户超管 = 租户内最高权限 | Salesforce **System Administrator / Modify All Data**（org 内无上限，上限只受"平台已发布 + 组织已获许可"约束）；Keycloak **realm-admin**；用友 **账套主管**（所辖账套全部权限） | `is_tenant_admin=true` → `resolveTenantAdminPermissions` = base + 已开通模块的全部权限码 | ⚠️ 方向对，口径有缺口（12.4-③） |
+| 一人多角色 | 用友 U8：**一个用户可属于多个角色**，权限取并集；Odoo / Salesforce 同理 | `sys_user_role`（一人多角色，并集） | ✅ 已有 |
+| 复合角色（岗位=角色包） | Odoo `res.groups.implied_ids`（伪继承）；Keycloak **composite roles**（递归）；SAP **复合角色**（只是单角色的容器，自身不含授权） | `sys_role_inheritance` + 递归 CTE（深度 32、环检测） | ✅ 已有，但只展开两个维度（12.4-⑤） |
+| 岗位是独立实体吗 | SAP / 用友：**岗位（职位）** 是 HR 实体，权限通过"岗位 → 角色"间接表达 | `sys_position` / `hr_position` 都**空置**，且**没有岗位↔角色关联表** | ❌ 未落地（12.4-②） |
+| 权限分层 | 用友 U8 三级：**功能级 / 数据级（字段级 + 记录级）/ 金额级** | 功能权限码 / 菜单 / 单据类型 / 数据范围 / 字段级权限 | ✅ 粒度更细 |
+| 平台自身员工与角色 | 同上是"另一个 realm/域/环境"，不混在租户里 | 系统租户 `tenant_id=1` 下的 PLATFORM 角色 | ✅ 同构 |
+
+### 12.2 业界的三条硬约束（最值得抄的不是术语，是边界）
+
+1. **许可证/模块是硬门，赋了权限但没许可 = 不生效。**
+   Salesforce 明确：没有对应 **Permission Set License** 时，授予该权限**不产生任何效果**。
+   ⇒ 这就是用户说的"平台给租户授予模块使用权"该有的强度。**我们目前是 fail-open**（见 12.4-①）。
+2. **只有"完整管理员"能造出"完整管理员"。**
+   Salesforce 委派管理员**不能**分配带 Modify All Data 的简档/权限集、不能改权限集；
+   Keycloak 委派 realm 管理员**不能**分配管理角色。⇒ 租户内应存在"能管人但不能造超管"的次级管理员档位。
+   我们的 `is_system=1` 角色仅 `SUPER_ADMIN` 可改/删/停用，方向一致但**只有一档**。
+3. **平台保留能力不可被租户超管绕过。**
+   D365 的 Managed Environments 开关要求"租户级管理员"，**委派管理员/环境管理员碰不到**；
+   ServiceNow 明确"域隔离**不是**为了让客户自己管理这些服务"；SAP 的 `SAP_ALL` 官方建议只留应急账号。
+   ⇒ 我们对应的是：`system` 模块不开放给客户租户 + `system:*` 码族只在平台侧。✅ 已成立。
+
+### 12.3 一个容易被忽略的点：超管能力与"逐条授权"的关系
+
+Odoo 的 superuser（id=1）与 Salesforce 的 Modify All Data 都是**绕过**共享/记录规则的短路。
+我们 `UnifiedPermissionCacheService` 对租户超管同样是短路（`resolveTenantAdminPermissions` 直接给全集）。
+所以：**对租户超管本人，逐条角色授权没有意义**（它本来就全能）；
+"配置租户内所有权限"说的是**给别人配**，不是给自己配 —— 这条要说给用户听，否则会误以为超管漏配了什么。
+
+### 12.4 我们的现状与用户表述的差距（带证据）
+
+| # | 差距 | 证据 |
+|---|---|---|
+| ① | **模块门是 fail-open**：码无归属 / 读库失败 / 映射表查不到 → **放行**。413 条菜单里 203 条派生不出模块 ⇒ 对业务租户，模块门目前近乎装饰 | `ModuleEntitlementResolver.isEntitled()` fail-open；`MASTER_TODO_20260920.md` 平台-MODULE-02 |
+| ② | **岗位没有实体化**：`sys_position` / `hr_position` 空置，无岗位↔角色关联表；"副总"只能用"用户直接挂多角色"或"角色继承"表达 | `Position.java:15`；文档 §四 |
+| ③ | **租户超管的"全部权限"是模块口径**：只取 `module_code='base'` + 已开通模块。
+   已实测 `module_code IS NULL` 的码**当前为 0 条**（V11.529.0 已全量回填）⇒ **不是当下缺口**，
+   而是"新增码必须带归属"的持续风险（`tools/audit-module-ownership.py --check` 正是拦这个的）。 | `SysPermissionMapper.selectCodesByTenantModules`（`:98-103`）；实测 NULL 归属码 = 0 |
+| ④ | **`SYSTEM_ADMIN` / `DEPT_ADMIN` 不是"租户预置角色"**：两者 `scope='TENANT'`（对），但 **`is_system=0`**；
+   `TenantRoleInitializer` 只复制 `is_system=1 AND scope='TENANT'` ⇒ **新租户拿不到这两个角色**，
+   新租户的超管角色只有 `TENANT_ADMIN`（而这名字又容易和平台侧 `SYSTEM_ADMIN` 混淆） | 实测 DB：`DEPT_ADMIN/SYSTEM_ADMIN is_system=0`、`TENANT_ADMIN/SALES_MANAGER/FINANCE_MANAGER is_system=1`；`TenantRoleInitializer.java:74-116` |
+| ⑤ | **继承只展开两个维度**：功能权限码 + 菜单；单据类型 / 数据范围 / 字段级权限仍只按**直接角色**取 ⇒ 「副总=业务经理+财务经理」时，副总能拿到两人的功能权限与菜单，但**拿不到两人的行级数据范围与字段脱敏** | 本次期二实测（§11.2） |
+| ⑥ | 前端**无租户超管特判**；可配性由 `tenant-admin:*` 码族决定，`is_tenant_admin` 字段不参与前端判定 | `views/system/user/index.vue:610` 仅展示 |
+| ⑦ | `SysRole.roleType`（0 系统角色/1 自定义角色）**无任何保护逻辑**，真正起保护作用的是 `isSystem` | `SysRoleServiceImpl.java:89-113` |
+
+### 12.5 需要拍板（含我的建议）
+
+1. **模块门改 fail-closed 吗？**（配套：把 203 条派生不出模块的菜单补上归属）
+   建议：**改**，否则"平台给租户授予模块使用权"名不副实；但要分两步——先补归属，再切口径，
+   否则一次性切会把导航砍掉一大块（记忆里 DMS 20 条 menu_level=3 就整块消失过一次）。
+2. **岗位要不要实体化？** 建议：**不**新增"岗位"权限实体；保持"用户挂多角色 + 角色继承"，
+   需要"岗位"语义时用**一个角色包**表达（Keycloak/Odoo 也是这么做的，SAP 的复合角色同样只是容器）。
+   若 HR 侧确要"岗位 → 角色"，再单开 `hr_position_role` 映射，不改权限主链。
+3. **继承要不要覆盖全部五个维度？** 建议：**要**，至少数据范围与字段级权限
+   （否则副总看不到财务数据、也拿不到脱敏规则，与"监管财务经理"的业务语义矛盾）。
+   单据类型可一并做（消费方只有一处 `getUserMaxPermissionLevel`）。
+4. **租户超管口径补齐？** 建议：把 `module_code IS NULL` 的码按**显式白名单**并入或明确排除，
+   并决定 `SYSTEM_ADMIN`/`DEPT_ADMIN` 是否纳入新租户的预置角色模板（当前只有 `TENANT_ADMIN`）。
+5. **要不要引入第二档管理员**（能管人不能造超管，对标 Salesforce 委派管理员 / Keycloak 委派 realm 管理员）？
+   建议：**暂不**，先把 1~4 做扎实；真要做时用"勾选式受限管理员"而不是再加一个角色码族。
