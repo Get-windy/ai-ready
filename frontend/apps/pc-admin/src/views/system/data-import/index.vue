@@ -561,8 +561,7 @@
                 <a-table
                   :columns="historyColumns"
                   :data-source="historyRows"
-                  :pagination="false"
-                  :scroll="{ y: 500 }"
+                  :pagination="historyPagination"
                   size="small"
                   row-key="id"
                   :loading="historyLoading"
@@ -1262,7 +1261,14 @@ function directionColor(_dir: string): string {
 }
 
 function getBillTypeLabel(bt: string): string {
-  const sourceType = selectedMappingConfig.value?.sourceType || configForm.sourceType
+  // ⚠️ 这个函数**两个 tab 都在用**：字段映射 tab 看 `selectedMappingConfig`、
+  // 同步历史 tab 看 `selectedHistoryConfig`。原先只取前者 ⇒ 在同步历史里
+  // sourceType 是 undefined ⇒ 查不到中文名 ⇒ 列表显示 `601` 这种代号
+  //（用户反馈「同步的是哪个模块显示的是代号，这个不合理」）。
+  const sourceType = selectedMappingConfig.value?.sourceType
+    || selectedHistoryConfig.value?.sourceType
+    || selectedConfig.value?.sourceType
+    || configForm.sourceType
   return billTypeName(sourceType, bt)
 }
 
@@ -1598,6 +1604,14 @@ const selectedHistoryConfigKeys = ref<string[]>([])
 const selectedHistoryConfig = ref<any>(null)
 const historyRows = ref<any[]>([])
 const historyLoading = ref(false)
+
+/** 同步历史同样分页：一次全量会写 30+ 条记录，分页让表格轻快些 */
+const historyPagination = {
+  pageSize: 50,
+  showSizeChanger: true,
+  pageSizeOptions: ['20', '50', '100'],
+  showTotal: (total: number) => `共 ${total} 条`,
+}
 
 const historyColumns = [
   { title: '同步时间', dataIndex: 'startTime', key: 'startTime', width: 160 },
