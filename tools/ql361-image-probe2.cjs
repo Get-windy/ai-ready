@@ -2,6 +2,7 @@
 const { chromium } = require('I:/AI-Ready/frontend/node_modules/playwright')
 const fs = require('fs')
 const path = require('path')
+const { cred } = require('./credentials.cjs')
 const OUT = path.resolve(__dirname, '../tool-results/ql361/image')
 const BASE = process.env.QL361_BASE || 'https://www.ql361.com'
 const log = (...a) => console.log('[p2]', ...a)
@@ -44,8 +45,8 @@ const LAYERS = () => {
   try {
     await page.goto(`${BASE}/Account/Logon`, { waitUntil: 'domcontentloaded', timeout: 60000 })
     await page.waitForTimeout(3000)
-    await page.locator('input[type="text"]:visible').first().fill(process.env.QL361_USER || '15095664266')
-    await page.locator('input[type="password"]:visible').first().fill(process.env.QL361_PWD || 'Ysh790921')
+    await page.locator('input[type="text"]:visible').first().fill(cred('ql361', 'username', 'QL361_USER'))
+    await page.locator('input[type="password"]:visible').first().fill(cred('ql361', 'password', 'QL361_PWD'))
     for (let i = 0; i < 30; i++) {
       if (!(await page.evaluate(() => (document.body.innerText || '').includes('安全验证组件初始化中')))) break
       await page.waitForTimeout(1000)

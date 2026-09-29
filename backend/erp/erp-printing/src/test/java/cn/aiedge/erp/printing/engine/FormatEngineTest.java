@@ -113,7 +113,7 @@ class FormatEngineTest {
     }
 
     @Test
-    @DisplayName("HTML 渲染：条码占位符")
+    @DisplayName("HTML 渲染：条码编码为 PNG 内嵌")
     void testRenderBarcode() {
         String templateJson = """
                 {
@@ -133,8 +133,10 @@ class FormatEngineTest {
 
         String html = formatEngine.renderToHtml(templateJson, dataJson);
         assertNotNull(html);
-        assertTrue(html.contains("ABC-123"));
-        assertTrue(html.contains("条码"));
+        // 真码图（扫码枪可识别），不再是「[条码] + 明文」占位
+        assertTrue(html.contains("data:image/png;base64,"));
+        // 声明纸型，套打位置才不随打印驱动漂移
+        assertTrue(html.contains("@page"));
     }
 
     @Test

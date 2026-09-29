@@ -72,6 +72,13 @@
             <artifactId>hutool-all</artifactId>
         </dependency>
 
+        <!-- 条码/二维码编码：打印模板里的条码组件需生成真实码图，不能只出占位符 -->
+        <dependency>
+            <groupId>com.google.zxing</groupId>
+            <artifactId>core</artifactId>
+            <version>3.5.3</version>
+        </dependency>
+
         <dependency>
             <groupId>org.projectlombok</groupId>
             <artifactId>lombok</artifactId>

@@ -10,6 +10,7 @@ const { chromium } = require('I:/AI-Ready/frontend/node_modules/playwright')
 const fs = require('fs')
 const path = require('path')
 const { loginQl361 } = require('./ql361-lib.cjs')
+const { cred } = require('./credentials.cjs')
 
 const OUT = path.resolve(__dirname, '../tool-results/ql361/pages/aux-probe4')
 fs.mkdirSync(OUT, { recursive: true })
@@ -71,7 +72,7 @@ const save = (n, o) => {
         const b = btns[btns.length - 1]
         ;((b.closest('.dijitButton') || b).querySelector('.dijitButtonNode') || b).click()
       }
-    }, process.env.QL361_PWD || 'Ysh790921').catch(() => {})
+    }, cred('ql361', 'password', 'QL361_PWD')).catch(() => {})
     await page.waitForTimeout(5000)
     return true
   }

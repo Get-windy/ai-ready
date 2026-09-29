@@ -15,6 +15,7 @@ import asyncio
 import os
 import sys
 from pathlib import Path
+from credentials import cred
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "backend" / "sync-engine"))
@@ -31,8 +32,8 @@ async def main() -> None:
     args = sys.argv[1:]
     kinds = None if "--all" in args else (args or ["customer"])
 
-    auth = QLAuthManager(username=os.environ.get("QL361_USER", "15095664266"),
-                         password=os.environ.get("QL361_PWD", "Ysh790921"), timeout=30.0)
+    auth = QLAuthManager(username=cred("ql361", "username", "QL361_USER"),
+                         password=cred("ql361", "password", "QL361_PWD"), timeout=30.0)
     await auth.login()
     client = QLAPIClient(auth)
     print(f"ql361 登录 OK（{auth.subdomain}），租户 {TENANT}")

@@ -3,6 +3,7 @@
 const { chromium } = require('playwright');
 const fs = require('fs');
 const path = require('path');
+const { cred } = require('./credentials.cjs')
 
 const OUT = path.join(__dirname, '..', 'tool-results', 'ql361', 'pages');
 const SHOT = path.join(__dirname, '..', 'tool-results', 'ql361', 'logistics-shots');
@@ -18,8 +19,8 @@ const log = (...a) => console.log('[probe]', ...a);
   // ── 登录 ──
   await page.goto('https://www.ql361.com/Account/Logon', { waitUntil: 'domcontentloaded', timeout: 45000 }).catch(() => {});
   await page.waitForTimeout(3000);
-  await page.fill('input[placeholder="请输入手机号/用户名"]', '15095664266').catch(() => {});
-  await page.fill('#pwd', 'Ysh790921').catch(() => {});
+  await page.fill('input[placeholder="请输入手机号/用户名"]', cred('ql361', 'username', 'QL361_USER')).catch(() => {});
+  await page.fill('#pwd', cred('ql361', 'password', 'QL361_PWD')).catch(() => {});
   await page.click('button.logon_button').catch(() => {});
   for (let i = 0; i < 30; i++) {
     await page.waitForTimeout(1000);

@@ -20,6 +20,7 @@ import json
 import os
 import sys
 from pathlib import Path
+from credentials import cred
 
 # 允许从任意 cwd 运行
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "backend" / "sync-engine"))
@@ -27,8 +28,8 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "backend" / "syn
 from adapters.sources.ql361.auth import QLAuthManager          # noqa: E402
 from adapters.sources.ql361.client import QLAPIClient          # noqa: E402
 
-USER = os.environ.get("QL361_USER", "15095664266")
-PWD = os.environ.get("QL361_PWD", "Ysh790921")
+USER = cred("ql361", "username", "QL361_USER")
+PWD = cred("ql361", "password", "QL361_PWD")
 
 # 待探测的单据类型：已知 4 种 + 映射表里其余可能的编码
 CANDIDATES = ["601", "602", "603", "604", "605", "607",

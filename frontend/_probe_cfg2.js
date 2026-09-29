@@ -3,6 +3,7 @@
 // 读取 _probe_targets.json: [{domain, group, item, hasList}]
 const { chromium } = require('playwright');
 const fs = require('fs');
+const { cred } = require('../tools/credentials.cjs')
 
 const targets = JSON.parse(fs.readFileSync('_probe_targets.json', 'utf-8'));
 const outDir = process.argv[2] || '../tool-results/ql361/pages';
@@ -56,8 +57,8 @@ async function grabColumnConfig(page) {
 
   // 登录
   await page.goto('https://www.ql361.com/Account/Logon', { waitUntil: 'networkidle', timeout: 45000 }).catch(() => {});
-  await page.fill('input[placeholder="请输入手机号/用户名"]', '15095664266').catch(() => {});
-  await page.fill('#pwd', 'Ysh790921').catch(() => {});
+  await page.fill('input[placeholder="请输入手机号/用户名"]', cred('ql361', 'username', 'QL361_USER')).catch(() => {});
+  await page.fill('#pwd', cred('ql361', 'password', 'QL361_PWD')).catch(() => {});
   await page.click('button.logon_button').catch(() => {});
   for (let i = 0; i < 25; i++) {
     await page.waitForTimeout(1000);
@@ -84,7 +85,7 @@ async function grabColumnConfig(page) {
         if (ok) ok.click();
       }).catch(() => {});
       await page.waitForTimeout(800);
-      await page.fill('input[type=password]', 'Ysh790921').catch(() => {});
+      await page.fill('input[type=password]', cred('ql361', 'password', 'QL361_PWD')).catch(() => {});
       await page.keyboard.press('Enter').catch(() => {});
       await page.waitForTimeout(3000);
     }

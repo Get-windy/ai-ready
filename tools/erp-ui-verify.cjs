@@ -10,11 +10,12 @@
 const fs = require('fs')
 const path = require('path')
 const { chromium } = require('playwright')
+const { cred } = require('./credentials.cjs')
 
 const OUT = path.join(__dirname, 'out')
 const BASE = 'http://127.0.0.1:5656'
-const USER = process.env.ERP_USER || '15095664266'
-const PASS = process.env.ERP_PASS || 'Ysh790921'
+const USER = cred('erp', 'username', 'ERP_USER')
+const PASS = cred('erp', 'password', 'ERP_PASSWORD')
 const sleep = ms => new Promise(r => setTimeout(r, ms))
 
 /** 从 SVG 文本里按 x 顺序还原验证码 */

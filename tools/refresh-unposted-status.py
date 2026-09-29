@@ -30,6 +30,7 @@ import sys
 from pathlib import Path
 
 import psycopg2
+from credentials import cred
 
 sys.stdout = io.TextIOWrapper(sys.stdout.buffer, encoding="utf-8", errors="replace")
 
@@ -88,8 +89,8 @@ async def main() -> None:
     conn.autocommit = True
     cur = conn.cursor()
 
-    auth = QLAuthManager(username=os.environ.get("QL361_USER", "15095664266"),
-                         password=os.environ.get("QL361_PWD", "Ysh790921"), timeout=30.0)
+    auth = QLAuthManager(username=cred("ql361", "username", "QL361_USER"),
+                         password=cred("ql361", "password", "QL361_PWD"), timeout=30.0)
     await auth.login()
     client = QLAPIClient(auth)
 

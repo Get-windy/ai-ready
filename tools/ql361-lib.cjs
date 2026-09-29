@@ -1,5 +1,29 @@
 /* ql361 登录库：含网易易盾滑块自动求解 */
 const { chromium } = require('playwright')
+const fs = require('fs')
+const path = require('path')
+
+/**
+ * 取 ql361 账号：环境变量 QL361_USER/QL361_PWD 优先，
+ * 其次本地文件 tools/.secrets.local.json 的 ql361 段（已 gitignore，不入库）。
+ */
+function ql361Credentials() {
+  let account = process.env.QL361_USER
+  let password = process.env.QL361_PWD
+  if (!account || !password) {
+    const file = path.join(__dirname, '.secrets.local.json')
+    if (fs.existsSync(file)) {
+      const q = JSON.parse(fs.readFileSync(file, 'utf-8')).ql361 || {}
+      account = account || q.username
+      password = password || q.password
+    }
+  }
+  if (!account || !password) {
+    throw new Error('未配置 ql361 账号：设置环境变量 QL361_USER / QL361_PWD，'
+      + '或在 tools/.secrets.local.json 写 {"ql361":{"username":"...","password":"..."}}')
+  }
+  return { account, password }
+}
 
 /** 返回当前可见验证码组件的几何信息，无则 null */
 async function visibleCaptcha(page) {
@@ -211,8 +235,7 @@ async function solveSlider(page, ctx, log) {
 
 /** 登录 ql361 并停留在 desktop，返回 { ok, url } */
 async function loginQl361(page, ctx, log = () => {}) {
-  const ACCOUNT = process.env.QL361_USER || '15095664266'
-  const PASSWORD = process.env.QL361_PWD || 'Ysh790921'
+  const { account: ACCOUNT, password: PASSWORD } = ql361Credentials()
   await page.goto('https://www.ql361.com/Account/Logon', { waitUntil: 'domcontentloaded', timeout: 60000 })
   await page.waitForTimeout(3000)
   for (let attempt = 1; attempt <= 6; attempt++) {
@@ -250,4 +273,4 @@ async function loginQl361(page, ctx, log = () => {}) {
   return { ok: false, url: page.url() }
 }
 
-module.exports = { loginQl361, solveSlider, visibleCaptcha }
+module.exports = { loginQl361, solveSlider, visibleCaptcha, ql361Credentials }

@@ -18,9 +18,10 @@ import sys
 import time
 import urllib.error
 import urllib.request
+from credentials import cred
 
 BASE = "http://localhost:5655"
-USER, PWD = "15095664266", "Ysh790921"
+USER, PWD = cred("erp", "username", "ERP_USER"), cred("erp", "password", "ERP_PASSWORD")
 
 _passed, _failed = [], []
 

@@ -23,13 +23,14 @@ import urllib.error
 import urllib.request
 
 import psycopg2
+from credentials import cred
 
 BASE = "http://localhost:5655"
 DSN = "host=localhost port=5432 dbname=devdb user=devuser password=devuser123"
 
 TENANT_ID = 2104228493089542145
-TENANT_ADMIN_USER = "15095664266"
-TENANT_ADMIN_PWD = "Ysh790921"
+TENANT_ADMIN_USER = cred("erp", "username", "ERP_USER")
+TENANT_ADMIN_PWD = cred("erp", "password", "ERP_PASSWORD")
 
 DEPUTY_CODE = "E2E_DEPUTY_GM"          # 「副总」
 DEPUTY_NAME = "副总（测试）"

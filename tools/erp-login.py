@@ -6,8 +6,11 @@
 `<text>` 元素（明文，按 x 坐标排列），所以脚本能自己解出来 —— 无需人工看图。
 
 用法：
-    python tools/erp-login.py                 # 默认租户超管
+    python tools/erp-login.py                 # 默认租户超管（账号见下）
     python tools/erp-login.py admin admin123  # 平台超管
+
+默认账号来源（按优先级）：环境变量 ERP_USER/ERP_PASSWORD →
+本地文件 tools/.secrets.local.json 的 erp 段（已 gitignore，不入库）。
 
 产物： tools/out/erp-session.json  { base, token, tokenName, userId, tenantId, tenantName }
 """
@@ -20,9 +23,26 @@ import sys
 import requests
 
 BASE = os.environ.get("ERP_BASE", "http://127.0.0.1:5655")
-OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "out")
+HERE = os.path.dirname(os.path.abspath(__file__))
+OUT = os.path.join(HERE, "out")
+# 本地凭据文件（已 gitignore），避免真实账号密码进入版本库
+CRED_FILE = os.path.join(HERE, ".secrets.local.json")
 
-DEFAULT_USER = ("15095664266", "Ysh790921")
+
+def default_credentials():
+    """取默认登录账号：环境变量 ERP_USER/ERP_PASSWORD 优先，其次本地凭据文件。"""
+    user, pwd = os.environ.get("ERP_USER"), os.environ.get("ERP_PASSWORD")
+    if user and pwd:
+        return user, pwd
+    if os.path.exists(CRED_FILE):
+        with open(CRED_FILE, encoding="utf-8") as f:
+            erp = json.load(f).get("erp") or {}
+        if erp.get("username") and erp.get("password"):
+            return erp["username"], erp["password"]
+    raise SystemExit(
+        "未配置默认账号：请设置环境变量 ERP_USER / ERP_PASSWORD，"
+        f'或在 {CRED_FILE} 写入 {{"erp": {{"username": "...", "password": "..."}}}}'
+    )
 
 
 def solve_captcha(session: requests.Session):
@@ -83,5 +103,5 @@ def login(username: str, password: str):
 
 
 if __name__ == "__main__":
-    u, p = (sys.argv[1], sys.argv[2]) if len(sys.argv) >= 3 else DEFAULT_USER
+    u, p = (sys.argv[1], sys.argv[2]) if len(sys.argv) >= 3 else default_credentials()
     login(u, p)

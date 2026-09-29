@@ -3,11 +3,12 @@
 const { chromium } = require('playwright');
 const fs = require('fs');
 const path = require('path');
+const { cred } = require('../tools/credentials.cjs')
 
 const OUT_DIR = process.argv[2] || 'I:/AI-Ready/tool-results/ql361/pages';
 const SHOT_DIR = process.argv[3] || 'I:/AI-Ready/tool-results/ql361/warehouse-shots';
-const ACC = '15095664266';
-const PWD = 'Ysh790921';
+const ACC = cred('ql361', 'username', 'QL361_USER');
+const PWD = cred('ql361', 'password', 'QL361_PWD');
 
 const log = (...a) => console.log(...a);
 
@@ -25,20 +26,20 @@ async function handleRelogin(page) {
   for (let i = 0; i < 4; i++) {
     if (!(await isReloginVisible(page))) return true;
     log('  [relogin] detected, re-auth...');
-    await page.evaluate(() => {
+    await page.evaluate((PWD) => {
       const vis = el => el && el.offsetParent !== null;
       const dlg = [...document.querySelectorAll('.dijitDialog, [role=dialog]')].find(e => vis(e) && (e.innerText || '').includes('重新登录'));
       if (!dlg) return;
       const inp = dlg.querySelector('input');
       if (inp) {
         const setter = Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, 'value').set;
-        setter.call(inp, 'Ysh790921');
+        setter.call(inp, PWD);
         inp.dispatchEvent(new Event('input', { bubbles: true }));
         inp.dispatchEvent(new Event('change', { bubbles: true }));
       }
       const span = [...dlg.querySelectorAll('span.dijitButtonText')].find(s => s.textContent.trim() === '确定');
       (span && (span.closest('.dijitButton') || span) || { click() {} }).click();
-    }).catch(() => {});
+    }, cred('ql361', 'password', 'QL361_PWD')).catch(() => {});
     await page.waitForTimeout(3500);
   }
   return !(await isReloginVisible(page));
@@ -227,12 +228,12 @@ async function shot(page, name) {
 
   await page.goto('https://www.ql361.com/Account/Logon', { waitUntil: 'domcontentloaded', timeout: 60000 }).catch(() => {});
   await page.waitForTimeout(3000);
-  await page.evaluate(() => {
+  await page.evaluate((ACC, PWD) => {
     const box = document.querySelector('.clause .check_box'); if (box && !box.classList.contains('active')) box.click();
     const set = (el, v) => { if (!el) return; const s = Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, 'value').set; s.call(el, v); el.dispatchEvent(new Event('input', { bubbles: true })); el.dispatchEvent(new Event('change', { bubbles: true })); };
-    set(document.querySelector('input[placeholder="请输入手机号/用户名"]'), '15095664266');
-    set(document.getElementById('pwd'), 'Ysh790921');
-  }).catch(() => {});
+    set(document.querySelector('input[placeholder="请输入手机号/用户名"]'), ACC);
+    set(document.getElementById('pwd'), PWD);
+  }, cred('ql361', 'username', 'QL361_USER'), cred('ql361', 'password', 'QL361_PWD')).catch(() => {});
   await page.waitForTimeout(600);
   await page.evaluate(() => { const b = document.querySelector('button.logon_button'); if (b && !b.disabled) b.click(); }).catch(() => {});
   for (let i = 0; i < 30; i++) { await page.waitForTimeout(1000); if (page.url().includes('desktop')) break; }

@@ -30,6 +30,7 @@ import urllib.error
 import urllib.request
 
 import psycopg2
+from credentials import cred
 
 BASE = os.environ.get("BASE", "http://localhost:5691")
 DSN = "host=localhost port=5432 dbname=devdb user=devuser password=devuser123"
@@ -37,8 +38,8 @@ TENANT_ID = 1
 FIXTURE_USERNAME = "e2e_ta_role"
 CONTRAST_USERNAME = "e2e_hr_ta"
 # 客户租户（E2E 验收租户2）的超管账号：验证「平台专属码不漏给客户租户」
-TENANT_ADMIN_USER = "15095664266"
-TENANT_ADMIN_PWD = "Ysh790921"
+TENANT_ADMIN_USER = cred("erp", "username", "ERP_USER")
+TENANT_ADMIN_PWD = cred("erp", "password", "ERP_PASSWORD")
 TENANT_ADMIN_TENANT = "E2E验收租户2"
 
 _passed, _failed = [], []

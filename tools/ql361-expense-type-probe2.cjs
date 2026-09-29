@@ -3,14 +3,15 @@
 const { chromium } = require('I:/AI-Ready/frontend/node_modules/playwright');
 const fs = require('fs');
 const path = require('path');
+const { cred } = require('./credentials.cjs')
 
 const OUT = path.resolve(__dirname, '../tool-results/ql361/expense-type');
 fs.mkdirSync(OUT, { recursive: true });
 
 async function login(page) {
   await page.goto('https://www.ql361.com/Account/Logon', { waitUntil: 'networkidle', timeout: 45000 }).catch(() => {});
-  await page.fill('input[placeholder="请输入手机号/用户名"]', '15095664266').catch(() => {});
-  await page.fill('#pwd', 'Ysh790921').catch(() => {});
+  await page.fill('input[placeholder="请输入手机号/用户名"]', cred('ql361', 'username', 'QL361_USER')).catch(() => {});
+  await page.fill('#pwd', cred('ql361', 'password', 'QL361_PWD')).catch(() => {});
   await page.click('button.logon_button').catch(() => {});
   for (let i = 0; i < 25; i++) {
     await page.waitForTimeout(1000);

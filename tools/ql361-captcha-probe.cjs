@@ -2,6 +2,7 @@
 const { chromium } = require('playwright')
 const fs = require('fs')
 const path = require('path')
+const { cred } = require('./credentials.cjs')
 const OUT = path.resolve(__dirname, '../tool-results/ql361/product')
 
 ;(async () => {
@@ -11,8 +12,8 @@ const OUT = path.resolve(__dirname, '../tool-results/ql361/product')
   const page = await ctx.newPage()
   await page.goto('https://www.ql361.com/Account/Logon', { waitUntil: 'domcontentloaded', timeout: 60000 })
   await page.waitForTimeout(4000)
-  await page.locator('input[type="text"]:visible').first().fill('15095664266')
-  await page.locator('input[type="password"]:visible').first().fill('Ysh790921')
+  await page.locator('input[type="text"]:visible').first().fill(cred('ql361', 'username', 'QL361_USER'))
+  await page.locator('input[type="password"]:visible').first().fill(cred('ql361', 'password', 'QL361_PWD'))
   await page.waitForTimeout(1500)
 
   const dump = await page.evaluate(() => {

@@ -3,7 +3,7 @@ const { chromium } = require('playwright')
 const fs = require('fs')
 const path = require('path')
 const OUT = path.resolve(__dirname, '../tool-results/ql361/product')
-const { loginQl361, solveSlider } = require('./ql361-lib.cjs')
+const { loginQl361, solveSlider, ql361Credentials } = require('./ql361-lib.cjs')
 
 ;(async () => {
   const browser = await chromium.launch({ headless: true })
@@ -12,6 +12,7 @@ const { loginQl361, solveSlider } = require('./ql361-lib.cjs')
 
   await page.goto('https://www.ql361.com/Account/Logon', { waitUntil: 'domcontentloaded', timeout: 60000 })
   await page.waitForTimeout(3000)
+  const { account: qlAccount, password: qlPassword } = ql361Credentials()
   await page.evaluate(({ acc, pwd }) => {
     const set = (el, v) => {
       const s = Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, 'value').set
@@ -21,7 +22,7 @@ const { loginQl361, solveSlider } = require('./ql361-lib.cjs')
     const a = vis.find(e => (e.placeholder || '').includes('手机号')) || vis[0]
     const p = document.querySelector('#pwd')
     if (a) set(a, acc); if (p) set(p, pwd)
-  }, { acc: '15095664266', pwd: 'Ysh790921' })
+  }, { acc: qlAccount, pwd: qlPassword })
   await page.click('button.logon_button')
   await page.waitForTimeout(3000)
 

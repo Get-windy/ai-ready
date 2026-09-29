@@ -5,10 +5,11 @@
 const { chromium } = require('playwright')
 const fs = require('fs')
 const path = require('path')
+const { cred } = require('./credentials.cjs')
 
 const OUT = path.resolve(__dirname, '../tool-results/ql361/product')
-const ACCOUNT = process.env.QL361_USER || '15095664266'
-const PASSWORD = process.env.QL361_PWD || 'Ysh790921'
+const ACCOUNT = cred('ql361', 'username', 'QL361_USER')
+const PASSWORD = cred('ql361', 'password', 'QL361_PWD')
 
 async function solveSlider(page, ctx, log) {
   const box = await page.locator('.yidun_popup .yidun_bgimg').first().boundingBox()

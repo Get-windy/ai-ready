@@ -144,7 +144,7 @@
       "selfmention": 0,
       "mall_selfdelivery_freightlimit": 0,
       "mall_selfdelivery_freightmoney": 0,
-      "delivery_address": "对象 = {mdaid:1472, profileid:200004989, contactor:'杨生淮', phone:'15095664266', region:'甘肃省 酒泉市 肃州区 ', addr:'甘肃省 酒泉市 肃州区 互联网商贸城9号楼1层11号商铺', address:'互联网商贸城9号楼1层11号商铺', isdefault:0, provinceid:620000, cityid:620900, distictid:620902, streetid:0, lng:98.4840282963186, lat:39.7660906684305, createtime, modifytime}",
+      "delivery_address": "对象 = {mdaid:1472, profileid:200004989, contactor:'<账号姓名>', phone:'<QL361_USER>', region:'甘肃省 酒泉市 肃州区 ', addr:'甘肃省 酒泉市 肃州区 互联网商贸城9号楼1层11号商铺', address:'互联网商贸城9号楼1层11号商铺', isdefault:0, provinceid:620000, cityid:620900, distictid:620902, streetid:0, lng:98.4840282963186, lat:39.7660906684305, createtime, modifytime}",
       "gostore_ask": false,
       "ishide_receiving_address": false,
       "enable_isexpress": false,

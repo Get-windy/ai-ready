@@ -18,6 +18,7 @@ import os
 import sys
 from collections import Counter, defaultdict
 from pathlib import Path
+from credentials import cred
 
 sys.stdout = io.TextIOWrapper(sys.stdout.buffer, encoding="utf-8", errors="replace")
 
@@ -44,8 +45,8 @@ def rows_of(r):
 
 async def main() -> None:
     bt = sys.argv[1] if len(sys.argv) > 1 else "601"
-    auth = QLAuthManager(username=os.environ.get("QL361_USER", "15095664266"),
-                         password=os.environ.get("QL361_PWD", "Ysh790921"), timeout=30.0)
+    auth = QLAuthManager(username=cred("ql361", "username", "QL361_USER"),
+                         password=cred("ql361", "password", "QL361_PWD"), timeout=30.0)
     await auth.login()
     client = QLAPIClient(auth)
     print(f"登录 OK（{auth.subdomain}），单据类型 {bt}\n")

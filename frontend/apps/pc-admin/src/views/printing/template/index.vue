@@ -326,6 +326,47 @@
                 </a-form-item>
               </a-col>
             </a-row>
+
+            <a-divider>套打偏移 (mm)</a-divider>
+            <a-row :gutter="16">
+              <a-col :span="12">
+                <a-form-item
+                  label="水平偏移"
+                  name="offsetX"
+                  :label-col="{ span: 10 }"
+                  :wrapper-col="{ span: 14 }"
+                >
+                  <a-input-number
+                    v-model:value="formState.offsetX"
+                    :min="-50"
+                    :max="50"
+                    :precision="1"
+                    placeholder="0"
+                    style="width: 100%"
+                  />
+                </a-form-item>
+              </a-col>
+              <a-col :span="12">
+                <a-form-item
+                  label="垂直偏移"
+                  name="offsetY"
+                  :label-col="{ span: 10 }"
+                  :wrapper-col="{ span: 14 }"
+                >
+                  <a-input-number
+                    v-model:value="formState.offsetY"
+                    :min="-50"
+                    :max="50"
+                    :precision="1"
+                    placeholder="0"
+                    style="width: 100%"
+                  />
+                </a-form-item>
+              </a-col>
+            </a-row>
+            <div style="margin: -8px 0 12px; color: #999; font-size: 12px;">
+              针式打印机走纸有偏差时，用正负毫米值整体平移打印内容（预览与打印同时生效）
+            </div>
           </a-form>
         </FullScreenDetail>
       </div>
@@ -503,6 +544,9 @@ const formState = reactive({
   marginBottom: 0,
   marginLeft: 0,
   marginRight: 0,
+  // 套打偏移：存在 template_json 顶层，渲染引擎据此整体平移内容
+  offsetX: 0,
+  offsetY: 0,
 })
 
 // ── 表单脏检测 ──────────────────────────────────────
@@ -559,12 +603,35 @@ const formRules: Record<string, any[]> = {
 // API 操作
 // ═══════════════════════════════════════════════════════════════
 
+/** 读 template_json 顶层的套打偏移 */
+function readOffset(templateJson: string): { offsetX: number; offsetY: number } {
+  try {
+    const parsed = JSON.parse(templateJson || '{}')
+    return { offsetX: Number(parsed.offsetX) || 0, offsetY: Number(parsed.offsetY) || 0 }
+  } catch {
+    return { offsetX: 0, offsetY: 0 }
+  }
+}
+
+/** 把表单里的套打偏移写回 template_json；全为 0 时不写入，避免污染原有 JSON */
+function applyOffset(templateJson: string): string {
+  if (!formState.offsetX && !formState.offsetY) return templateJson
+  try {
+    const parsed = JSON.parse(templateJson || '{}')
+    parsed.offsetX = formState.offsetX || 0
+    parsed.offsetY = formState.offsetY || 0
+    return JSON.stringify(parsed)
+  } catch {
+    return templateJson
+  }
+}
+
 /** 构建创建/更新请求体 */
 function buildCreateRequest(): PrintTemplateCreateRequest {
   return {
     pageCode: formState.pageCode,
     templateName: formState.templateName,
-    templateJson: formState.templateJson,
+    templateJson: applyOffset(formState.templateJson),
     paperSize: formState.paperSize,
     paperWidth: formState.paperWidth,
     paperHeight: formState.paperHeight,
@@ -656,6 +723,8 @@ const handleAdd = () => {
     marginBottom: 0,
     marginLeft: 0,
     marginRight: 0,
+    offsetX: 0,
+    offsetY: 0,
   })
   modalVisible.value = true
   nextTick(() => {
@@ -681,6 +750,7 @@ const handleEdit = (record: PrintTemplateVO) => {
     marginBottom: record.marginBottom,
     marginLeft: record.marginLeft,
     marginRight: record.marginRight,
+    ...readOffset(record.templateJson),
   })
   modalVisible.value = true
   nextTick(() => {

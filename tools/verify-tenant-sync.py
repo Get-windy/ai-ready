@@ -21,11 +21,12 @@ import re
 import sys
 import urllib.error
 import urllib.request
+from credentials import cred
 
 BASE = "http://localhost:5655"
 TENANT_ID = sys.argv[1] if len(sys.argv) > 1 else "2104228493089542145"
-TENANT_USER = "15095664266"
-TENANT_PWD = "Ysh790921"
+TENANT_USER = cred("erp", "username", "ERP_USER")
+TENANT_PWD = cred("erp", "password", "ERP_PASSWORD")
 
 _passed, _failed = [], []
 

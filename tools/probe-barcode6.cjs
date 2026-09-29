@@ -2,6 +2,7 @@
 const { chromium } = require('playwright');
 const fs = require('fs');
 const path = require('path');
+const { cred } = require('./credentials.cjs')
 
 const OUT = path.join(__dirname, '..', 'tool-results', 'ql361', 'pages');
 const SHOT = path.join(__dirname, '..', 'tool-results', 'ql361', 'barcode-shots');
@@ -13,9 +14,9 @@ async function tryLogin(page) {
   await page.goto('https://www.ql361.com/Account/Logon', { waitUntil: 'domcontentloaded', timeout: 60000 }).catch(() => {});
   await wait(page, 4000);
   for (let i = 0; i < 20; i++) { const t = await page.locator('text=安全验证组件初始化中').count().catch(() => 0); if (!t) break; await wait(page, 1000); }
-  await page.fill('input[placeholder="请输入手机号/用户名"]', '15095664266').catch(() => {});
+  await page.fill('input[placeholder="请输入手机号/用户名"]', cred('ql361', 'username', 'QL361_USER')).catch(() => {});
   await wait(page, 1000);
-  await page.fill('#pwd', 'Ysh790921').catch(() => {});
+  await page.fill('#pwd', cred('ql361', 'password', 'QL361_PWD')).catch(() => {});
   await wait(page, 1200);
   await page.click('button.logon_button').catch(() => {});
   for (let i = 0; i < 25; i++) { await wait(page, 1000); if (!page.url().includes('ogon')) break; }

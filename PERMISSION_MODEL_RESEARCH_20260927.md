@@ -1094,7 +1094,7 @@ Odoo 的 superuser（id=1）与 Salesforce 的 Modify All Data 都是**绕过**�
 > 本节各条已在 **§15（2026-09-29）** 逐条处置。原文保留为登记时的存证。
 
 - **`updateUserStatus` 的守卫修复未做真机验证**（只有单测）：要观察得把当前库中唯一的在册租户管理员
-  （`15095664266`）真置 0，若判断有误就会把人停掉，故按「不做破坏性验证」处理。改动本身是机械的 `status != 0` → `status != 1`。
+  （`<QL361_USER>`）真置 0，若判断有误就会把人停掉，故按「不做破坏性验证」处理。改动本身是机械的 `status != 0` → `status != 1`。
 - **`/api/v2/user` 的 create 路径**（`UserServiceOptimizedImpl#create` / `UserServiceImpl#create`）同样**不建 `sys_user_tenant`** ⇒ 走它的新建账号也登不进去。前端不走这条路，本批未扩大改动面。
 - **`SysUserController#updateStatus` 与 `createUser` 都没有 `assertSameTenant`** ⇒ 租户管理员可跨租户改状态 / 建号，属鉴权缺陷，与本批无关，建议单独立项。
 - `verifyCredentials` / `findByPhoneForLogin` 的 `getStatus() != 1` 对 **NULL status 会 NPE**（DDL 允许 NULL；库内 0 行 NULL，且现在所有写入点都会写值）。

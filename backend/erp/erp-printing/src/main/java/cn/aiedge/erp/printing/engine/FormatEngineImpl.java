@@ -17,7 +17,7 @@ import java.util.stream.Collectors;
  * 负责将模板 JSON + 数据 JSON 渲染为 HTML。
  * 支持：
  * 1. 字段值格式化（含自定义函数）
- * 2. 条码/二维码占位符（客户端渲染时动态生成）
+ * 2. 条码/二维码编码为 PNG 内嵌（见 {@link BarcodeImageRenderer}）
  * 3. 多组件布局输出
  */
 @Slf4j
@@ -146,10 +146,27 @@ public class FormatEngineImpl implements FormatEngine {
 
     @SuppressWarnings("unchecked")
     private String doRender(Map<String, Object> template, Map<String, Object> data) {
+        // 纸型与边距要在拼样式之前取到：@page 需要纸型
+        String paperSize = (String) template.getOrDefault("paperSize", "A4");
+        Number paperWidth = (Number) template.get("paperWidth");
+        Number paperHeight = (Number) template.get("paperHeight");
+
+        Number marginTop = (Number) template.getOrDefault("marginTop", 10);
+        Number marginBottom = (Number) template.getOrDefault("marginBottom", 10);
+        Number marginLeft = (Number) template.getOrDefault("marginLeft", 10);
+        Number marginRight = (Number) template.getOrDefault("marginRight", 10);
+
+        // 套打偏移（mm）：整体平移内容，用于校准针式打印机走纸与定位偏差
+        double offsetX = numOf(template.get("offsetX"), 0);
+        double offsetY = numOf(template.get("offsetY"), 0);
+
         StringBuilder html = new StringBuilder();
         html.append("<!DOCTYPE html><html><head>");
         html.append("<meta charset=\"utf-8\">");
         html.append("<style>");
+        // 不声明 @page 时浏览器按默认 A4 + 默认页边距排版，套打位置会随驱动漂移
+        html.append("@page { size: ").append(pageCssSize(paperSize, paperWidth, paperHeight))
+                .append("; margin: 0; }");
         html.append("* { margin: 0; padding: 0; box-sizing: border-box; }");
         html.append("body { font-family: 'SimSun', 'Microsoft YaHei', sans-serif; ");
         html.append("  font-size: 12px; color: #333; }");
@@ -162,16 +179,6 @@ public class FormatEngineImpl implements FormatEngine {
         html.append("  padding: 15px; background: #f5f5f5; text-align: center; }");
         html.append("</style></head><body>");
 
-        // 纸张尺寸
-        String paperSize = (String) template.getOrDefault("paperSize", "A4");
-        Number paperWidth = (Number) template.get("paperWidth");
-        Number paperHeight = (Number) template.get("paperHeight");
-
-        Number marginTop = (Number) template.getOrDefault("marginTop", 10);
-        Number marginBottom = (Number) template.getOrDefault("marginBottom", 10);
-        Number marginLeft = (Number) template.getOrDefault("marginLeft", 10);
-        Number marginRight = (Number) template.getOrDefault("marginRight", 10);
-
         if ("CUSTOM".equals(paperSize) && paperWidth != null && paperHeight != null) {
             html.append("<div style=\"width:").append(paperWidth).append("mm;");
             html.append("height:").append(paperHeight).append("mm;");
@@ -182,7 +189,12 @@ public class FormatEngineImpl implements FormatEngine {
                 .append(marginRight).append("mm ")
                 .append(marginBottom).append("mm ")
                 .append(marginLeft).append("mm;");
-        html.append("position:relative;\">");
+        html.append("position:relative;");
+        if (offsetX != 0 || offsetY != 0) {
+            html.append("left:").append(fmt(offsetX)).append("mm;");
+            html.append("top:").append(fmt(offsetY)).append("mm;");
+        }
+        html.append("\">");
 
         // 渲染组件
         List<Map<String, Object>> components = (List<Map<String, Object>>) template.getOrDefault("components", new ArrayList<>());
@@ -215,9 +227,9 @@ public class FormatEngineImpl implements FormatEngine {
             case "table":
                 return renderTable(comp, data, inlineStyle);
             case "barcode":
-                return renderBarcode(field, data, inlineStyle);
+                return renderBarcode(comp, field, data, inlineStyle);
             case "qrcode":
-                return renderQrcode(field, data, inlineStyle);
+                return renderQrcode(comp, field, data, inlineStyle);
             case "image":
                 return renderImage(comp, inlineStyle);
             case "line":
@@ -294,20 +306,48 @@ public class FormatEngineImpl implements FormatEngine {
         return table.toString();
     }
 
-    private String renderBarcode(String field, Map<String, Object> data, String style) {
-        String value = field != null && data.containsKey(field) ? data.get(field).toString() : "";
-        return "<div class=\"barcode-placeholder\" style=\"" + style + "\">"
-                + "<div>[条码]</div>"
-                + "<div style=\"font-size:16px;letter-spacing:2px;\">" + escapeHtml(value) + "</div>"
+    /** 条码：默认 CODE128，模板可用 barcodeFormat 指定（CODE39/EAN13/ITF/UPCA/CODE93…）。 */
+    private String renderBarcode(Map<String, Object> comp, String field,
+                                 Map<String, Object> data, String style) {
+        String value = field != null && data.containsKey(field) ? String.valueOf(data.get(field)) : "";
+        String image = BarcodeImageRenderer.toDataUri(value, str(comp.get("barcodeFormat"), "CODE128"), 360, 96);
+        if (image == null) {
+            return renderCodePlaceholder("barcode-placeholder", "[条码]", value, style, 16);
+        }
+        return "<div style=\"" + style + "\">"
+                + "<img src=\"" + image + "\" style=\"width:100%;height:100%;object-fit:contain;\">"
                 + "</div>";
     }
 
-    private String renderQrcode(String field, Map<String, Object> data, String style) {
-        String value = field != null && data.containsKey(field) ? data.get(field).toString() : "";
-        return "<div class=\"qrcode-placeholder\" style=\"" + style + "\">"
-                + "<div>[二维码]</div>"
-                + "<div style=\"font-size:10px;word-break:break-all;\">" + escapeHtml(value) + "</div>"
+    /** 二维码：内容较长（如整单 JSON）时由组件自身宽高控制显示大小。 */
+    private String renderQrcode(Map<String, Object> comp, String field,
+                                Map<String, Object> data, String style) {
+        String value = field != null && data.containsKey(field) ? String.valueOf(data.get(field)) : "";
+        String image = BarcodeImageRenderer.toDataUri(value, "QR_CODE", 240, 240);
+        if (image == null) {
+            return renderCodePlaceholder("qrcode-placeholder", "[二维码]", value, style, 10);
+        }
+        return "<div style=\"" + style + "\">"
+                + "<img src=\"" + image + "\" style=\"width:100%;height:100%;object-fit:contain;\">"
                 + "</div>";
+    }
+
+    /** 编码失败（值为空或不符合该码制校验规则）时退化为占位符，保证整页单据仍可打印。 */
+    private String renderCodePlaceholder(String cssClass, String label, String value,
+                                         String style, int fontSizePx) {
+        return "<div class=\"" + cssClass + "\" style=\"" + style + "\">"
+                + "<div>" + label + "</div>"
+                + "<div style=\"font-size:" + fontSizePx + "px;letter-spacing:2px;\">"
+                + escapeHtml(value) + "</div>"
+                + "</div>";
+    }
+
+    /** @page size 值：CUSTOM 用模板给的毫米尺寸，其余用标准纸型名。 */
+    private String pageCssSize(String paperSize, Number paperWidth, Number paperHeight) {
+        if ("CUSTOM".equals(paperSize) && paperWidth != null && paperHeight != null) {
+            return fmt(paperWidth.doubleValue()) + "mm " + fmt(paperHeight.doubleValue()) + "mm";
+        }
+        return paperSize == null || paperSize.isEmpty() ? "A4" : paperSize.replace("\"", "");
     }
 
     private String renderImage(Map<String, Object> comp, String style) {

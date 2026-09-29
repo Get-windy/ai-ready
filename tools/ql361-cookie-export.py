@@ -17,6 +17,7 @@ import json
 import os
 import sys
 from pathlib import Path
+from credentials import cred
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "backend" / "sync-engine"))
@@ -27,8 +28,8 @@ OUT = ROOT / "tools" / "out"
 
 
 async def main() -> None:
-    auth = QLAuthManager(username=os.environ.get("QL361_USER", "15095664266"),
-                         password=os.environ.get("QL361_PWD", "Ysh790921"), timeout=30.0)
+    auth = QLAuthManager(username=cred("ql361", "username", "QL361_USER"),
+                         password=cred("ql361", "password", "QL361_PWD"), timeout=30.0)
     await auth.login()
     cookies = [
         {"name": c.name, "value": c.value, "domain": c.domain, "path": c.path or "/"}

@@ -6,8 +6,9 @@
  *   - 字段值替换
  *   - 自定义函数表达式求值（安全沙箱）
  *   - 表格数据渲染
- *   - 条码/二维码占位
+ *   - 条码/二维码编码为 SVG（bwip-js，码制与后端 zxing 对齐）
  */
+import bwipjs from 'bwip-js'
 
 interface FormatConfig {
   type?: string
@@ -40,6 +41,8 @@ interface TemplateComponent {
   field?: string
   content?: string
   src?: string
+  /** 条码码制，与后端 barcodeFormat 取值一致（CODE128/CODE39/EAN13/ITF/UPCA…） */
+  barcodeFormat?: string
   style?: ComponentStyle
   formatConfig?: FormatConfig
   columns?: Array<{ header: string; field: string; width?: string }>
@@ -158,7 +161,13 @@ export function renderTemplateToHtml(
   html += 'body{font-family:"SimSun","Microsoft YaHei",sans-serif;font-size:12px;color:#333;}'
   html += 'table{border-collapse:collapse;width:100%;}'
   html += 'td,th{border:1px solid #ccc;padding:4px 6px;text-align:left;}'
-  html += '@media print{@page{margin:0;}body{margin:0;}}'
+  // 与后端 FormatEngineImpl#pageCssSize 对齐：按模板纸型排版，避免打印时被驱动缩放导致套打错位
+  const pageSizeCss =
+    paperSize === 'CUSTOM' && paperWidth && paperHeight
+      ? `${paperWidth}mm ${paperHeight}mm`
+      : paperSize || 'A4'
+  html += `@media print{@page{size:${pageSizeCss};margin:0;}body{margin:0;}}`
+  html += '.tpl-code svg{width:100%;height:100%;}'
   html += '</style></head><body>'
 
   html += `<div style="${pageStyle}padding:${marginTop}mm ${marginRight}mm ${marginBottom}mm ${marginLeft}mm;position:relative;">`
@@ -169,6 +178,61 @@ export function renderTemplateToHtml(
 
   html += '</div></body></html>'
   return html
+}
+
+/** 模板码制名 → bwip-js bcid，命名习惯与后端 BarcodeImageRenderer#resolveFormat 对齐。 */
+const BCID_MAP: Record<string, string> = {
+  CODE128: 'code128',
+  CODE_128: 'code128',
+  CODE39: 'code39',
+  CODE_39: 'code39',
+  CODE93: 'code93',
+  CODE_93: 'code93',
+  EAN13: 'ean13',
+  EAN_13: 'ean13',
+  EAN8: 'ean8',
+  EAN_8: 'ean8',
+  ITF: 'interleaved2of5',
+  ITF14: 'interleaved2of5',
+  ITF_14: 'interleaved2of5',
+  UPCA: 'upca',
+  UPC_A: 'upca',
+  QRCODE: 'qrcode',
+  QR_CODE: 'qrcode',
+  QR: 'qrcode',
+  PDF417: 'pdf417',
+  DATA_MATRIX: 'datamatrix'
+}
+
+/** 编码为 SVG；值为空或不符合该码制校验规则时返回 null，由调用方降级为占位符。 */
+function encodeCode(value: string, format: string | undefined, opts: Record<string, unknown>): string | null {
+  if (!value) return null
+  const key = (format || 'CODE128').toUpperCase().replace(/-/g, '_')
+  const bcid = BCID_MAP[key] || 'code128'
+  try {
+    return withViewBox(bwipjs.toSVG({ bcid, text: value, ...opts } as never))
+  } catch {
+    return null
+  }
+}
+
+/** 给缺 viewBox 的 SVG 补上，内嵌后才能按组件宽高缩放而不变形。 */
+function withViewBox(svg: string): string {
+  if (/viewBox=/i.test(svg)) return svg
+  const head = svg.match(/<svg[^>]*>/i)
+  if (!head) return svg
+  const width = /width="([\d.]+)"/.exec(head[0])?.[1]
+  const height = /height="([\d.]+)"/.exec(head[0])?.[1]
+  if (!width || !height) return svg
+  return svg.replace(head[0], head[0].replace(/<svg/i, `<svg viewBox="0 0 ${width} ${height}"`))
+}
+
+/** 编码失败时的占位展示，保证整页单据仍可打印。 */
+function codePlaceholder(label: string, value: string, styleStr: string, fontSize: number): string {
+  return `<div style="${styleStr}border:1px dashed #999;background:#f5f5f5;padding:4px;text-align:center;font-size:${fontSize}px;color:#666;">
+    <div>${escapeHtml(label)}</div>
+    <div style="word-break:break-all;">${escapeHtml(value)}</div>
+  </div>`
 }
 
 function renderComponent(comp: TemplateComponent, data: Record<string, any>): string {
@@ -209,18 +273,16 @@ function renderComponent(comp: TemplateComponent, data: Record<string, any>): st
 
     case 'barcode': {
       const value = field && data[field] != null ? String(data[field]) : ''
-      return `<div style="${styleStr}border:1px dashed #999;background:#f5f5f5;padding:4px;text-align:center;font-size:11px;color:#666;">
-        <div>${escapeHtml(value)}</div>
-        <div style="font-size:10px;">[条形码]</div>
-      </div>`
+      const svg = encodeCode(value, comp.barcodeFormat, { scale: 2, height: 10 })
+      if (svg) return `<div class="tpl-code" style="${styleStr}">${svg}</div>`
+      return codePlaceholder('[条形码]', value, styleStr, 10)
     }
 
     case 'qrcode': {
       const value = field && data[field] != null ? String(data[field]) : ''
-      return `<div style="${styleStr}border:1px dashed #999;background:#f5f5f5;padding:4px;text-align:center;font-size:10px;color:#666;">
-        <div>[二维码]</div>
-        <div style="word-break:break-all;">${escapeHtml(value)}</div>
-      </div>`
+      const svg = encodeCode(value, 'QRCODE', { scale: 3 })
+      if (svg) return `<div class="tpl-code" style="${styleStr}">${svg}</div>`
+      return codePlaceholder('[二维码]', value, styleStr, 10)
     }
 
     case 'image': {

@@ -4,11 +4,12 @@
 const { chromium } = require('I:/AI-Ready/frontend/node_modules/playwright')
 const fs = require('fs')
 const path = require('path')
+const { cred } = require('./credentials.cjs')
 
 const OUT = path.resolve(__dirname, '../tool-results/ql361/product-price')
 const BASE = process.env.QL361_BASE || 'https://www.ql361.com'
-const ACCOUNT = process.env.QL361_USER || '15095664266'
-const PASSWORD = process.env.QL361_PWD || 'Ysh790921'
+const ACCOUNT = cred('ql361', 'username', 'QL361_USER')
+const PASSWORD = cred('ql361', 'password', 'QL361_PWD')
 
 function log(...a) { console.log('[pp3]', ...a) }
 

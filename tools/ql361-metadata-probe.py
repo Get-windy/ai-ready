@@ -18,14 +18,15 @@ import json
 import os
 import sys
 from pathlib import Path
+from credentials import cred
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "backend" / "sync-engine"))
 
 from adapters.sources.ql361.auth import QLAuthManager      # noqa: E402
 from adapters.sources.ql361.client import QLAPIClient      # noqa: E402
 
-USER = os.environ.get("QL361_USER", "15095664266")
-PWD = os.environ.get("QL361_PWD", "Ysh790921")
+USER = cred("ql361", "username", "QL361_USER")
+PWD = cred("ql361", "password", "QL361_PWD")
 
 META_METHODS = [
     "cc.erp.bll.bas.basebillsubtype.getlist",   # 单据子类型（权威清单？）

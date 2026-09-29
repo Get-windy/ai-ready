@@ -117,5 +117,8 @@ tools/tm-clearance-cache.json
 tools/tm-clearance-run.log
 tools/tm-clearance-result.json
 
+# 本地真实凭据（tools/ 脚本用的账号密码，绝不入库）
+tools/.secrets.local.json
+
 # AtCode tool runtime
 **/.atcode/

@@ -2,6 +2,7 @@
 const { chromium } = require('playwright');
 const fs = require('fs');
 const path = require('path');
+const { cred } = require('../tools/credentials.cjs')
 const OUT = process.argv[2] || '../tool-results/ql361/pages';
 const sleep = (ms) => new Promise(r => setTimeout(r, ms));
 
@@ -43,8 +44,8 @@ const ALL = () => {
   const page = await ctx.newPage();
   const R = {};
   await page.goto('https://www.ql361.com/Account/Logon', { waitUntil: 'networkidle', timeout: 45000 }).catch(() => {});
-  await page.fill('input[placeholder="请输入手机号/用户名"]', '15095664266').catch(() => {});
-  await page.fill('#pwd', 'Ysh790921').catch(() => {});
+  await page.fill('input[placeholder="请输入手机号/用户名"]', cred('ql361', 'username', 'QL361_USER')).catch(() => {});
+  await page.fill('#pwd', cred('ql361', 'password', 'QL361_PWD')).catch(() => {});
   await page.click('button.logon_button').catch(() => {});
   for (let i = 0; i < 30; i++) { await sleep(1000); if (!page.url().includes('/Account/Logon')) break; }
   await sleep(9000); await page.keyboard.press('Escape').catch(() => {});

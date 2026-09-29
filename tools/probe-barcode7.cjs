@@ -3,6 +3,7 @@ const { chromium } = require('playwright');
 const { loginQl361 } = require('./ql361-lib.cjs');
 const fs = require('fs');
 const path = require('path');
+const { cred } = require('./credentials.cjs')
 
 const OUT = path.join(__dirname, '..', 'tool-results', 'ql361', 'pages');
 const SHOT = path.join(__dirname, '..', 'tool-results', 'ql361', 'barcode-shots');
@@ -12,17 +13,17 @@ const wait = (p, ms) => p.waitForTimeout(ms);
 
 async function heal(page) {
   for (let i = 0; i < 3; i++) {
-    const healed = await page.evaluate(() => {
+    const healed = await page.evaluate((PWD) => {
       const vis = el => el && el.offsetParent !== null;
       const dlgs = [...document.querySelectorAll('div')].filter(vis);
       const d = dlgs.find(x => (x.innerText || '').trim().startsWith('重新登录') && (x.innerText || '').length < 200);
       if (!d) return false;
       const inp = d.querySelector('input');
-      if (inp) { inp.value = 'Ysh790921'; inp.dispatchEvent(new Event('input', { bubbles: true })); inp.dispatchEvent(new Event('change', { bubbles: true })); }
+      if (inp) { inp.value = PWD; inp.dispatchEvent(new Event('input', { bubbles: true })); inp.dispatchEvent(new Event('change', { bubbles: true })); }
       const btn = [...d.querySelectorAll('button,a,span,div')].find(b => (b.innerText || '').trim() === '确定');
       if (btn) btn.click();
       return true;
-    }).catch(() => false);
+    }, cred('ql361', 'password', 'QL361_PWD')).catch(() => false);
     if (!healed) return false;
     log('healed relogin #' + (i + 1));
     await wait(page, 4000);
