@@ -31,7 +31,7 @@ export interface BillHeaderConfig {
 }
 
 // ── 基本信息字段 ──
-export type FieldType = 'select' | 'input' | 'date' | 'number' | 'textarea' | 'display'
+export type FieldType = 'select' | 'input' | 'date' | 'number' | 'textarea' | 'display' | 'master'
 
 export interface BasicInfoFieldOption {
   label: string
@@ -75,6 +75,14 @@ export interface BasicInfoField {
   inlineLabel?: boolean
   /** 是否禁用 */
   disabled?: boolean
+  /**
+   * type='master'：显示名称所用的字段名（如 'customerName'）。
+   * 控件显示 `modelValue[nameKey]` 这个**名称文本**，不再从下拉选项池反查 label
+   * （对齐 ql361 的主数据字段形态，从根上避免"选项池缺该条就显示雪花 ID"）。
+   */
+  nameKey?: string
+  /** type='master'：点击选择按钮弹出的选择器类型（'customer'/'supplier' 走内置往来单位选择弹窗） */
+  picker?: 'customer' | 'supplier'
 }
 
 // ── 底部标签页字段 ──

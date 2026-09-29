@@ -14,6 +14,7 @@
       :collapsed-rows="2"
       @action="handleAction"
       @field-change="handleFieldChange"
+      @picker-select="handlePickerSelect"
       @search-btn="handleSearchBtn"
       @tab-suffix-btn="handleTabSuffixBtn"
       @draft="handleSaveDraft"
@@ -36,6 +37,17 @@
             @expand-change="onExpandChange"
             @open-select-modal="handleOpenInWarehouseProductModal"
           >
+            <!-- 图片真渲染（对照 erp/product/index.vue）：值是内链 /api/erp/md/image/view/{id}，浏览器按当前站点解析 -->
+            <template #imageCell="{ record }">
+              <a-image
+                v-if="record.image"
+                :src="record.image"
+                :width="40"
+                :height="40"
+                :preview="{ src: record.image }"
+              />
+              <span v-else>-</span>
+            </template>
             <template #actionCell="{ index, empty }">
               <template v-if="!empty">
                 <a-space :size="2">
@@ -394,6 +406,7 @@ const {
   saving,
   optionRefs,
   handleFieldChange: baseFieldChange,
+  handlePickerSelect,
   handleSaveDraft,
   handleSubmit,
 } = useBillForm({
@@ -1001,7 +1014,7 @@ const headerConfig = computed<BillHeaderConfig>(() => {
 })
 
 const ALL_BASIC_INFO_FIELDS: BasicInfoField[] = [
-  { key: 'customerId', label: '客户', type: 'select', required: true, inlineLabel: true, width: 435, searchBtn: '+Q' },
+  { key: 'customerId', label: '客户', type: 'master', nameKey: 'customerName', picker: 'customer', required: true, inlineLabel: true, width: 435, searchBtn: '+Q' },
   { key: 'customerCode', label: '客户编号', type: 'input', inlineLabel: true, width: 210, readonly: true },
   { key: 'bankName', label: '开户行', type: 'input', inlineLabel: true, width: 210, readonly: true },
   { key: 'bankAccount', label: '银行账号', type: 'input', inlineLabel: true, width: 210, readonly: true },
@@ -1112,7 +1125,7 @@ const PRODUCT_LINE_ATTR_OPTIONS = [
 const inWarehouseColumns = computed<DetailColumnConfig[]>(() => [
   { key: 'rowNo', title: '', type: 'rowNo', width: 40, fixed: 'left' },
   { key: 'action', title: '操作', type: 'action', slotName: 'actionCell', width: 50, fixed: 'left' },
-  { key: 'image', title: '图片', type: 'input', width: 60 },
+  { key: 'image', title: '图片', type: 'slot', slotName: 'imageCell', width: 60, align: 'center' },
   {
     key: 'productId', title: '商品名称', type: 'input', searchable: true,
     options: optionRefs.products.map((p: any) => ({

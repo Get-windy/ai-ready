@@ -9,6 +9,10 @@ import java.util.List;
  */
 public interface SyncFieldMappingService {
 
+    /** 按 id 取一条（写保护校验"这条是不是通用映射"时用） */
+    SyncFieldMapping getById(Long id);
+
+
     /**
      * 查询指定配置下的所有字段映射
      */

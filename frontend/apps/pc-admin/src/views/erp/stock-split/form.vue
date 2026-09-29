@@ -111,6 +111,17 @@
           @cell-change="onProductCellChange"
           @expand-change="onExpand"
         >
+          <!-- 图片真渲染（对照 erp/product/index.vue）：值是内链 /api/erp/md/image/view/{id}，浏览器按当前站点解析 -->
+          <template #imageCell="{ record }">
+            <a-image
+              v-if="record.image"
+              :src="record.image"
+              :width="40"
+              :height="40"
+              :preview="{ src: record.image }"
+            />
+            <span v-else>-</span>
+          </template>
           <template #actionCell="{ index, empty }">
             <a-space :size="2">
               <a-button type="link" size="small" class="action-btn" :disabled="!editable" @click="addRow('product', index)"><PlusCircleOutlined /></a-button>
@@ -136,6 +147,17 @@
           @cell-change="onMaterialCellChange"
           @expand-change="onExpand"
         >
+          <!-- 图片真渲染（对照 erp/product/index.vue）：值是内链 /api/erp/md/image/view/{id}，浏览器按当前站点解析 -->
+          <template #imageCell="{ record }">
+            <a-image
+              v-if="record.image"
+              :src="record.image"
+              :width="40"
+              :height="40"
+              :preview="{ src: record.image }"
+            />
+            <span v-else>-</span>
+          </template>
           <template #actionCell="{ index, empty }">
             <a-space :size="2">
               <a-button type="link" size="small" class="action-btn" :disabled="!editable" @click="addRow('material', index)"><PlusCircleOutlined /></a-button>
@@ -386,7 +408,7 @@ function emptyRow(partial: Record<string, any> = {}) {
 const PRODUCT_BASE_COLUMNS: DetailColumnConfig[] = [
   { key: 'rowNo', title: '', type: 'rowNo', width: 40, fixed: 'left' },
   { key: 'action', title: '操作', type: 'action', slotName: 'actionCell', width: 70, fixed: 'left' },
-  { key: 'image', title: '图片', type: 'input', width: 60, defaultHidden: true },
+  { key: 'image', title: '图片', type: 'slot', slotName: 'imageCell', width: 60, align: 'center', defaultHidden: true },
   // 商品名称：点击编辑 type:'select'；options 用行级函数读 productOptions（响应式，随商品下拉加载更新）
   { key: 'productId', title: '商品名称', type: 'select', width: 230, options: () => productOptions.value.map((p: any) => ({ value: p.id, label: p.name })) },
   { key: 'productCode', title: '货号', type: 'input', width: 100 },

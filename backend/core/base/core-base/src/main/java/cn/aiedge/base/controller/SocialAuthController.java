@@ -202,7 +202,10 @@ public class SocialAuthController {
 
         Long userId = Long.parseLong(userIdStr);
         SysUser user = userService.getById(userId);
-        if (user == null || user.getStatus() != 1) {
+        // ⚠️ 必须 null 安全：status 是 Integer 且 DDL 允许 NULL（旧数据 / 直连库写入都可能留 NULL），
+        // 写成 `user.getStatus() != 1` 会在 NULL 时**拆箱 NPE** → 500，而不是「拒绝登录」。
+        // 语义与原来一致：NULL = 非启用 = 拒绝（不因为空值放宽三方登录兑换票据的门）。
+        if (user == null || user.getStatus() == null || user.getStatus() != 1) {
             return Result.fail(401, "账号状态异常，请联系管理员");
         }
 

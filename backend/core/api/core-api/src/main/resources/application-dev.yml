@@ -21,6 +21,22 @@ spring:
     url: jdbc:postgresql://localhost:5432/devdb
     username: devuser
     password: devuser123
+    # ⚠️ 必须显式配 Hikari：不配就取默认，而 **Hikari 的 minimumIdle 默认等于 maximumPoolSize(=10)**
+    #   ⇒ 每个实例**常驻占住 10 条空闲连接**。本机同时跑 4~5 个 java 实例（5655 共享实例 +
+    #   各会话的临时实例）就占掉 40~50 条，而 PG `max_connections` 只有 100
+    #   ⇒ 高峰期别的实例/工具拿不到连接。2026-09-29 实测后果：共享实例出现
+    #   `CannotGetJdbcConnectionException: Failed to obtain JDBC Connection`（4 条，14:33~14:34），
+    #   伴随 `Could not open JPA EntityManager for transaction`，请求被挂到 Hikari 的 30s 超时才失败。
+    hikari:
+      # 空闲连接数压到 2：需要时再开，不再让闲置实例白占 10 条
+      minimum-idle: 2
+      # 上限保持 10（不放宽——放宽只会把「谁占了连接」这个问题推给 PostgreSQL）
+      maximum-pool-size: 10
+      # 连接超时（默认 30000ms）：保持默认语义不变，只显式写出来便于排查
+      connection-timeout: 30000
+      # 连接被借出超过 20s 未归还就把**持有者的堆栈**打到日志里
+      # —— 这次连接饥饿查不出「谁占着」，就是因为没有这个开关；开了之后复发即可定位
+      leak-detection-threshold: 20000
   data:
     redis:
       host: localhost

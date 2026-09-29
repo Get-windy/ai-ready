@@ -19,6 +19,7 @@
         :footer="footerConfig"
         @action="handleAction"
         @field-change="handleFieldChange"
+        @picker-select="handlePickerSelect"
         @search="handleSearch"
         @draft="handleSaveDraft"
         @submit="handlePrimarySubmit"
@@ -246,6 +247,7 @@ const {
   handleAddProduct,
   handleRemoveProduct,
   handleFieldChange: baseFieldChange,
+  handlePickerSelect,
   handleSaveDraft,
   handleSubmit,
   totalQuantity,
@@ -424,7 +426,7 @@ const ALL_BASIC_INFO_FIELDS: BasicInfoField[] = [
   { key: 'warehouseId', label: '发货仓库', type: 'select', required: true, inlineLabel: true, width: 190, searchBtn: '+Q', loading: true },
   { key: 'sourceOrderNo', label: '来源单号', type: 'input', inlineLabel: true, width: 170 },
   { key: 'pickTaskId', label: '拣货任务', type: 'select', inlineLabel: true, width: 200, remoteSearch: true },
-  { key: 'customerId', label: '客户', type: 'select', inlineLabel: true, width: 180, remoteSearch: true },
+  { key: 'customerId', label: '客户', type: 'master', nameKey: 'customerName', picker: 'customer', inlineLabel: true, width: 180 },
   { key: 'carrierName', label: '承运商', type: 'select', inlineLabel: true, width: 160, remoteSearch: true },
   { key: 'trackingNo', label: '运单号', type: 'input', inlineLabel: true, width: 150 },
   { key: 'remark', label: '备注', type: 'input', inlineLabel: true, width: 240 },

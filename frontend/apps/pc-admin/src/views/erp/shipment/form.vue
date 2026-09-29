@@ -8,6 +8,7 @@
     :footer="footerConfig"
     @action="handleAction"
     @field-change="handleFieldChange"
+    @picker-select="handlePickerSelect"
     @draft="handleSaveDraft"
     @submit="handleSubmit"
   >
@@ -98,6 +99,7 @@ const {
   handleAddProduct,
   handleRemoveProduct,
   handleFieldChange: baseFieldChange,
+  handlePickerSelect,
   handleSaveDraft,
   handleSubmit,
   totalQuantity,
@@ -179,7 +181,7 @@ const headerConfig = computed<BillHeaderConfig>(() => ({
 }))
 
 const basicInfoFields = computed<BasicInfoField[]>(() => [
-  { key: 'customerId', label: '客户', type: 'select', required: true, placeholder: '请选择客户', options: optionRefs.customers.map((c: any) => ({ label: c.name, value: c.id })), searchBtn: '+Q', loading: loadingOptions.value },
+  { key: 'customerId', label: '客户', type: 'master', nameKey: 'customerName', picker: 'customer', required: true, placeholder: '请选择客户', options: optionRefs.customers.map((c: any) => ({ label: c.name, value: c.id })), searchBtn: '+Q', loading: loadingOptions.value },
   { key: 'warehouseId', label: '发货仓库', type: 'select', required: true, placeholder: '请选择仓库', options: optionRefs.warehouses.map((w: any) => ({ label: w.name, value: w.id })), searchBtn: '+Q', loading: loadingOptions.value },
   { key: 'handlerId', label: '经手人', type: 'select', required: true, placeholder: '请选择经手人', options: optionRefs.users.map((u: any) => ({ label: u.name, value: u.id })), searchBtn: '+Q', loading: loadingOptions.value },
   { key: 'date', label: '单据日期', type: 'date', required: true },

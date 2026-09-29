@@ -12,6 +12,7 @@
       :footer="footerConfig"
       @action="handleAction"
       @field-change="handleFieldChange"
+      @picker-select="handlePickerSelect"
       @search-btn="handleSearchBtn"
       @tab-suffix-btn="handleTabSuffixBtn"
       @draft="handleSaveDraft"
@@ -27,6 +28,19 @@
           @expand-change="onExpandChange"
           @open-select-modal="handleOpenProductSelectModal"
         >
+          <!-- 图片：用 a-image 真渲染（对照 erp/product/index.vue 的成熟写法）。
+               同步过来的 imageUrl 一律是内链 `/api/erp/md/image/view/{id}`，
+               浏览器按当前站点解析即可显示，不需要拼域名。 -->
+          <template #imageCell="{ record }">
+            <a-image
+              v-if="record.imageUrl"
+              :src="record.imageUrl"
+              :width="40"
+              :height="40"
+              :preview="{ src: record.imageUrl }"
+            />
+            <span v-else>-</span>
+          </template>
           <template #actionCell="{ index, empty }">
             <template v-if="!empty">
               <a-space :size="2">
@@ -306,6 +320,7 @@ const {
   handleAddProduct,
   handleRemoveProduct,
   handleFieldChange: baseFieldChange,
+  handlePickerSelect,
   handleSaveDraft,
   handleSubmit,
   totalQuantity,
@@ -553,7 +568,7 @@ const headerConfig = computed<BillHeaderConfig>(() => ({
 const basicInfoFields = computed<BasicInfoField[]>(() => {
   const allFields: BasicInfoField[] = [
     // ═══ Row 1: 核心6字段（与出库单一致的简洁布局） ═══
-    { key: 'customerId', label: fieldLabel('customerId', '客户'), type: 'select', required: true, inlineLabel: true, width: 320, options: optionRefs.customers.map((c: any) => ({ label: c.name, value: c.id })), searchBtn: '+Q', loading: loadingOptions.value },
+    { key: 'customerId', label: fieldLabel('customerId', '客户'), type: 'master', nameKey: 'customerName', picker: 'customer', required: true, inlineLabel: true, width: 320, options: optionRefs.customers.map((c: any) => ({ label: c.name, value: c.id })), searchBtn: '+Q', loading: loadingOptions.value },
     { key: 'warehouseId', label: fieldLabel('warehouseId', '发货仓库'), type: 'select', required: true, inlineLabel: true, width: 220, options: optionRefs.warehouses.map((w: any) => ({ label: w.name, value: w.id })), searchBtn: '+Q', loading: loadingOptions.value },
     { key: 'handlerId', label: fieldLabel('handlerId', '经手人'), type: 'select', required: true, inlineLabel: true, width: 220, options: optionRefs.users.map((u: any) => ({ label: u.name, value: u.id })), searchBtn: '+Q', loading: loadingOptions.value },
     { key: 'orderDate', label: fieldLabel('orderDate', '单据日期'), type: 'date', required: true, inlineLabel: true, width: 200 },
@@ -633,7 +648,9 @@ const footerConfig = computed<BillFooterConfig>(() => ({
 const detailColumns = computed<DetailColumnConfig[]>(() => [
   { key: 'rowNo', title: '', type: 'rowNo', width: 40, fixed: 'left' },
   { key: 'action', title: '操作', type: 'action', slotName: 'actionCell', width: 50, fixed: 'left' },
-  { key: 'imageUrl', title: '图片', type: 'input', width: 80 },
+  // 图片列必须是 slot：写成 type:'input' 会被当文本框渲染，页面上显示的是
+  // `/api/erp/md/image/view/xxx` 这串**路径文本**而不是图片（同步侧数据本身是对的）。
+  { key: 'imageUrl', title: '图片', type: 'slot', slotName: 'imageCell', width: 80, align: 'center' },
   { key: 'productId', title: '商品名称', type: 'input', searchable: true,
     options: optionRefs.products.map((p: any) => ({ label: p.name, value: p.id, searchText: `${p.name} ${p.code || ''} ${p.barcode || ''}` })),
     width: 200, showScanToggle: true },

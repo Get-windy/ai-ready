@@ -284,6 +284,8 @@ class AiReadyTargetAdapter(TargetAdapter):
         records: List[Dict[str, Any]],
         source_name: str,
         details: Optional[Dict[str, Dict[str, Any]]] = None,
+        config_id: Optional[int] = None,
+        mapping_profile: str = "default",
     ) -> Tuple[int, int, List[str]]:
         """
         把源系统数据导入到 AI-Ready ERP 业务表（erp_*）
@@ -305,6 +307,7 @@ class AiReadyTargetAdapter(TargetAdapter):
         from adapters.mapping.ql361_mapping import (
             BILL_TYPE_TABLE_MAPPING,
             map_ql361_to_ai_ready,
+            map_with_db_rules,
             translate_status,
         )
 
@@ -344,6 +347,19 @@ class AiReadyTargetAdapter(TargetAdapter):
 
             main_cols = await _load_columns(session, main_table)
             detail_cols_list = [await _load_columns(session, t) for t in detail_tables]
+
+            # 映射以 **sync_field_mapping 表为准**（可在「设置 → 外链同步 → 字段映射」
+            # 页里动态维护，改完不用改代码）；表里没有该 (config, 单据类型) 的记录时，
+            # 回退到 ql361_mapping.py 里的硬编码映射。这里只查一次、覆盖本批全部记录。
+            from adapters.mapping.ql361_mapping import load_db_mappings
+            db_map = load_db_mappings(bill_type, source_name, mapping_profile)
+            if db_map:
+                logger.info("单据 {} 使用**数据表里**的字段映射（表头 {} 条 / 明细 {} 条）",
+                            bill_type, len(db_map.get("header") or []), len(db_map.get("detail") or []))
+            else:
+                # 用 warning 而不是 debug：一条 debug 在默认级别下看不见，
+                # 会让"映射没生效"这种问题完全静默（本次排查就卡在这）
+                logger.warning("单据 {} 表里无映射（sync_field_mapping 里 config_id=0 的记录），回退代码默认", bill_type)
             # 名称→ID 解析必须限定在目标租户内，否则会把别租户的客户/仓库挂到本租户单据上
             resolver = NameResolver(session, tenant_id=tenant_id)
             # 外链图片搬进本地图片空间（源站关停后图片不能裂）
@@ -388,7 +404,10 @@ class AiReadyTargetAdapter(TargetAdapter):
                             if isinstance(d.get(f), (int, float)):
                                 d[f] = -d[f]
 
-                mapped = map_ql361_to_ai_ready(bill_type, source_record)
+                if db_map and db_map.get("header"):
+                    mapped = map_with_db_rules(source_record, db_map["header"], main_table)
+                else:
+                    mapped = map_ql361_to_ai_ready(bill_type, source_record)
                 if not mapped:
                     continue
 
@@ -422,6 +441,7 @@ class AiReadyTargetAdapter(TargetAdapter):
                                 session, detail_table, detail_cols, bill_type, billcode,
                                 detail_rows, main_table, main_id,
                                 tenant_id, resolver, localizer, synced_product_images,
+                                (db_map or {}).get("detail"),
                             )
                     success += 1
                 except Exception as e:
@@ -544,6 +564,7 @@ class AiReadyTargetAdapter(TargetAdapter):
         resolver: Any,
         localizer: Any = None,
         synced_product_images: Optional[set] = None,
+        db_detail_rules: Optional[List[Tuple[str, str, str]]] = None,
     ) -> None:
         """
         写明细表：同租户 + 同单号先删后插。
@@ -555,7 +576,7 @@ class AiReadyTargetAdapter(TargetAdapter):
 
         **没有明细就什么都不写**：宁可不写，也不要写一批看着有值、实际全错的行。
         """
-        from adapters.mapping.ql361_mapping import map_detail_row
+        from adapters.mapping.ql361_mapping import map_detail_row, map_with_db_rules
         from adapters.targets.ai_ready.resolver import resolve_record_fks
 
         if not detail_rows:
@@ -585,7 +606,11 @@ class AiReadyTargetAdapter(TargetAdapter):
             )
 
         for idx, raw in enumerate(detail_rows, start=1):
-            data = map_detail_row(bill_type, raw)
+            # 明细同样**以表里的映射为准**（回退代码默认）
+            if db_detail_rules:
+                data = map_with_db_rules(raw, db_detail_rules, detail_table)["data"]
+            else:
+                data = map_detail_row(bill_type, raw)
 
             # 同 _upsert_main：默认值要先补、再统一做类型转换；FK 解析后再归一一次
             data = _fill_defaults(data, detail_cols, tenant_id=tenant_id)
@@ -677,6 +702,7 @@ MAIN_UNIQUE_KEYS: Dict[str, str] = {
     "erp_stock_take": "stock_take_no",               # 709 抽盘
     "erp_stock_out": "stock_out_no",                 # 711 其他出库单
     "wms_borrow_order": "order_no",                  # 715 借出单
+    "erp_stock_assemble": "assemble_no",             # 733 组装单（漏登记 = 重跑重复插单）
     "erp_pre_receipt": "pre_receipt_no",             # 807/809 预收款单
     "erp_pre_payment": "pre_payment_no",             # 808 预付款单
     "erp_cash_transfer": "doc_no",                   # 901 提现存现转款单

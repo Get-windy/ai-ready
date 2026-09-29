@@ -1,0 +1,264 @@
+#!/usr/bin/env python
+# -*- coding: utf-8 -*-
+"""把同步引擎里**代码形式**的字段映射导出到 `sync_field_mapping` 表。
+
+背景：「设置 → 外链同步 → 字段映射」页读的是 `sync_field_mapping`，
+按 `source_config_id + bill_type` 过滤。但映射规则一直只写在同步引擎的
+Python 代码里（`ql361_mapping.py` 的 COMMON_HEADER_FIELDS / DETAIL_FIELD_MAPPINGS、
+`master_sync.py` 的 TARGETS），从没导出过 —— 所以该租户的表里 0 行，页面空白。
+
+本脚本把两边都导出：
+  · **单据类**：31 种 bill_type，各含「表头（通用 58 + 该类型专属覆盖）」与「明细（通用 56）」
+  · **资料类**：9 种（客户/供应商/物流/商品/品牌/单位/区域/仓库/银行账户），
+    在代码里走的是独立入口（`master_*`，不是 getdatalist），
+    这里用 `master:<kind>` 作为伪 bill_type 存放，便于将来前端分组展示。
+
+幂等：先删本配置的全部旧记录再插（重复跑不会翻倍）。
+
+用法：
+    python tools/seed-sync-field-mappings.py            # 写入
+    python tools/seed-sync-field-mappings.py --dry      # 只预览数量
+"""
+from __future__ import annotations
+
+import io
+import sys
+from pathlib import Path
+
+import psycopg2
+
+from field_labels import cn_source, cn_target
+
+sys.stdout = io.TextIOWrapper(sys.stdout.buffer, encoding="utf-8", errors="replace")
+
+ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT / "backend" / "sync-engine"))
+
+TENANT = "2104228493089542145"
+CONFIG_ID = 2104228493900000001
+DB = dict(host="localhost", port=5432, user="devuser", password="devuser123", dbname="devdb")
+
+# ★ 映射是**同步平台级**的（用户 2026-09-29）：「所有租户都可以通用，只是 a 租户同步过来的
+#   就同步到自己的租户内」。所以这里灌的是**通用记录**：tenant_id=0 + source_config_id=NULL，
+#   引擎按 (source_type, bill_type) 读它 —— 改一处，全部租户生效。
+#   同步过来的**数据**仍按租户隔离（写入时盖各自的 tenant_id）；
+#   **登录账号**属于各租户的 sync_data_source。
+GLOBAL_TENANT = 0
+# 表里 source_config_id 是 NOT NULL，所以用**约定值 0**表示"该同步平台通用"（不挂任何租户配置）。
+GLOBAL_CONFIG_ID = 0
+
+
+def _pick(targets, cols):
+    """
+    从候选目标列里挑出**该表真实存在**的那个。
+
+    ⚠️ 不能直接取 `targets[0]`：`billcode` 的候选有 17 个（outbound_no / order_no /
+    inbound_no …），取第一个会让「604 销售订单」显示成映射到 `outbound_no`。
+    同步时真正的落点是由 `_filter_by_columns` 按目标表实际列裁剪出来的，
+    页面要准确必须用同一套口径。
+    """
+    for t in targets:
+        if t in cols:
+            return t
+    return targets[0]      # 一个都不匹配时保留首个（便于看出映射配置有问题）
+
+
+def collect_bill_mappings():
+    """单据类：{bill_type: [(源字段, 目标字段, 转换, 是否明细), ...]}"""
+    from adapters.mapping.ql361_mapping import (
+        BILL_TYPE_TABLE_MAPPING, COMMON_HEADER_FIELDS, DETAIL_FIELD_MAPPINGS,
+        BILL_TYPE_HEADER_OVERRIDES,
+    )
+    # 目标表列（按目标表裁剪候选，与同步侧 _filter_by_columns 同口径）
+    conn = psycopg2.connect(**DB)
+    cur = conn.cursor()
+    cols_of = {}
+    cur.execute("SELECT table_name, column_name FROM information_schema.columns WHERE table_schema='public'")
+    for t, c in cur.fetchall():
+        cols_of.setdefault(t, set()).add(c)
+    cur.close()
+    conn.close()
+
+    out = {}
+    for bt, tables in BILL_TYPE_TABLE_MAPPING.items():
+        main_cols = cols_of.get(tables[0], set())
+        detail_cols = cols_of.get(tables[1], set()) if len(tables) > 1 else set()
+        # ⚠️ 专属声明**覆盖**通用声明（dict 后写覆盖前写）。
+        #    不能简写成"按顺序去重保留首个" —— 那样 `billcode` 会保留通用的
+        #    `outbound_no`，把 604/612/504 专属声明的 `order_no` 挡掉，
+        #    页面上就显示成"销售订单的单据号映射到出库单号"。
+        merged = {}
+        for src, targets, conv in COMMON_HEADER_FIELDS:
+            if targets:
+                merged[src] = (targets, conv)
+        for src, targets, conv in BILL_TYPE_HEADER_OVERRIDES.get(bt, []):
+            if targets:
+                merged[src] = (targets, conv)
+        rows = [(_src, _pick(_tg, main_cols), _cv or "direct", False)
+                for _src, (_tg, _cv) in merged.items()]
+        for src, targets, conv in DETAIL_FIELD_MAPPINGS.get("*", []) + DETAIL_FIELD_MAPPINGS.get(bt, []):
+            if not targets:
+                continue
+            rows.append((src, _pick(targets, detail_cols), conv or "direct", True))
+        out[bt] = rows
+    return out
+
+
+def collect_master_mappings():
+    """
+    资料类：{kind: (目标表, 幂等键, [(源字段, 目标列), ...])}
+
+    `TARGETS` 里只有 9 个 kind（goods/customer/supplier/logistics/store/account/
+    brand/unit/region）—— 它们是"批量 upsert 型"、映射写在数据里。
+    其余 16 个 kind 走**自定义函数**（`_sync_category` / `_sync_subject` / …），
+    映射写在函数体里，`TARGETS` 里没有。
+
+    这里把自定义那批的映射**照代码补登**（`MASTER_EXTRA_MAPS`），否则「字段映射」页
+    里看不到资料类的绝大多数项。**改动这些函数时记得同步这里**。
+    """
+    from core.master_sync import TARGETS
+    merged = dict(TARGETS)
+    for kind, (table, key, pairs) in MASTER_EXTRA_MAPS.items():
+        merged.setdefault(kind, (table, key, pairs))
+    return merged
+
+
+# ── 自定义同步函数的字段映射（对照 core/master_sync.py 的 _sync_* 函数维护）──
+# 格式同 TARGETS：(目标表, 幂等键, [(源字段, 目标列), ...])
+# 源字段取自各函数里的 `x.get("...")`；标 `?` 的是写在函数里、字段名随分支变化、
+# 需要人工核对才能定死的（先留着占位，别当成准确值）。
+MASTER_EXTRA_MAPS = {
+    "category": ("erp_product_category", "category_code", [
+        ("code", "category_code"), ("fullname", "category_name"),
+        ("stage", "category_level"), ("pnode", "parent_id"), ("sonno", "sort_order"),
+    ]),
+    "tag": ("erp_mall_tag", "tag_code", [
+        ("fullname", "tag_name"), ("gtid", "tag_code"), ("weight", "sort_order"),
+    ]),
+    "barcode": ("erp_product_barcode", "barcode", [
+        ("gcode", "product_code"), ("barcode", "barcode"),
+        ("ufullname", "unit_name"), ("isdefault", "is_default"),
+    ]),
+    "productunit": ("erp_product_unit", "product_id", [
+        ("uid", "unit_id"), ("uname", "unit_name"), ("urate", "conversion_rate"),
+        ("unitbarcode", "barcode"), ("urtailprice", "retail_price"),
+        ("upurchaseprice", "preset_purchase_price"), ("uminsaleprice", "min_sale_price"),
+    ]),
+    "productprice": ("erp_product_grade_price", "product_id", [
+        ("code", "product_code"), ("presaleprice", "base_price"),
+        ("grade", "grade_code"), ("presaleprice1", "grade_price"),
+        ("discount", "discount_rate"),
+    ]),
+    "grade": ("biz_customer_grade", "grade_code", [
+        ("fullname", "grade_name"), ("dealertypeid", "grade_code"),
+        ("defaultprice", "discount_rate"),
+    ]),
+    "pricegrade": ("erp_product_grade", "grade_code", [
+        ("dealertypeid", "grade_code"), ("fullname", "grade_name"),
+        ("stage", "grade_level"), ("sonno", "sort_order"),
+    ]),
+    "gradeprice": ("erp_customer_grade_price", "grade_code", [
+        ("grade_name", "grade_name"), ("price_rule", "price_rule"),
+        ("calc_operator", "calc_operator"), ("calc_value", "calc_value"),
+    ]),
+    "pricerule": ("erp_customer_grade_price", "price_rule", [
+        ("product_code", "product_code"), ("product_name", "product_name"),
+        ("grade_name", "grade_name"), ("price_rule", "price_rule"),
+        ("calc_operator", "calc_operator"), ("calc_value", "calc_value"),
+        ("base_price_type", "base_price_type"), ("is_active", "is_active"),
+    ]),
+    "partygrade": ("biz_party_grade_relation", "party_id", [
+        ("code", "party_code"), ("dealertypeid", "grade_code"),
+        ("dealertypefullname", "grade_name"),
+    ]),
+    "partybalance": ("biz_party", "party_code", [
+        ("code", "party_code"), ("fullname", "party_name"),
+        ("前期(借)", "opening_receivable"), ("本期(借)", "current_debt"),
+    ]),
+    "acctbalance": ("finance_account", "easy_code", [
+        ("easycode", "easy_code"), ("fullname", "account_name"),
+        ("balance", "balance"),
+    ]),
+    "subject": ("finance_account_subject", "subject_code", [
+        ("code", "subject_code"), ("fullname", "subject_name"),
+        ("stage", "level"), ("pnode", "parent_id"), ("jd", "direction"),
+        ("isparent", "is_leaf"), ("easycode", "mnemonic_code"),
+        ("subject_type", "subject_type"),
+    ]),
+    "acctperiod": ("fin_accounting_period", "period_code", [
+        ("year", "period_year"), ("monthvalue", "period_month"),
+        ("month", "period_code"), ("begindate", "start_date"), ("enddate", "end_date"),
+    ]),
+    "stock": ("erp_stock", "product_code", [
+        ("gcode", "product_code"), ("gfullname", "product_name"),
+        ("sid", "warehouse_id"), ("sname", "warehouse_name"),
+        ("qty", "quantity"), ("realqty", "available_quantity"),
+        ("price", "unit_price"),
+    ]),
+    "contact": ("biz_party_contact", "contact_name", [
+        ("c_dutyofficer", "contact_name"), ("c_tel", "mobile"),
+        ("c_region", "region"), ("c_address", "detail_address"),
+        ("c_weixin", "wechat"), ("c_qq", "qq"),
+    ]),
+}
+
+
+def main():
+    dry = "--dry" in sys.argv
+    conn = psycopg2.connect(**DB)
+    cur = conn.cursor()
+
+    bills = collect_bill_mappings()
+    masters = collect_master_mappings()
+
+    rows = []      # (bill_type, source_field, target_field, transform, sort, source_label, target_label)
+    for bt, items in sorted(bills.items()):
+        for i, (src, tgt, conv, is_detail) in enumerate(items):
+            # source_label 用中文名（页面上一眼看懂）；`明细.` 前缀仍用于区分行级字段，
+            # 所以写成「明细.<中文名>」，解析端只判断前缀。
+            cn = cn_source(src)
+            label = f"明细.{cn}" if is_detail else cn
+            rows.append((bt, src, tgt, conv, i, label, cn_target(tgt)))
+    for kind, (tbl, key, pairs) in sorted(masters.items()):
+        for i, pair in enumerate(pairs):
+            src, tgt = pair[0], pair[1]
+            rows.append((f"master:{kind}", src, tgt, "direct", i, cn_source(src), cn_target(tgt)))
+
+    print(f"单据类 {len(bills)} 种 / 资料类 {len(masters)} 种 ⇒ 合计 {len(rows)} 条字段映射")
+    for bt, items in sorted(bills.items()):
+        n_detail = sum(1 for x in items if x[3])
+        print(f"   {bt:6} 表头{len(items) - n_detail:3} + 明细{n_detail:3}")
+    for kind, (tbl, key, pairs) in sorted(masters.items()):
+        print(f"   master:{kind:12} → {tbl:22} {len(pairs)} 个字段")
+
+    if dry:
+        print("\n（--dry 预览，未写入）")
+        return
+
+    # 只清"通用那一份"；早期按 config 灌的旧记录一并清掉（避免两份并存互相干扰）
+    cur.execute("DELETE FROM sync_field_mapping WHERE source_config_id = 0 "
+                "OR source_config_id IN (SELECT id FROM sync_data_source WHERE source_type = 'ql361')")
+    print(f"\n清掉旧记录 {cur.rowcount} 条")
+    sql = ("INSERT INTO sync_field_mapping "
+           "(id, tenant_id, source_config_id, bill_type, source_field, source_label, "
+           " target_field, target_label, transform_type, required, sort_order, status, "
+           " profile, deleted, create_time) "
+           "VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,0,now())")
+    import time
+    base = int(time.time() * 1000)
+    for n, (bt, src, tgt, conv, sort, sl, tl) in enumerate(rows):
+        # required 是 **boolean**（传 0 会报 "字段 required 类型为 boolean，但表达式类型为 integer"）
+        # profile='default' = 平台通用方案；同步配置里不选方案时用的就是它
+        cur.execute(sql, (base + n, GLOBAL_TENANT, GLOBAL_CONFIG_ID, bt, src, sl, tgt, tl,
+                          conv, False, sort, 1, "default"))
+    conn.commit()
+    print(f"写入 {len(rows)} 条")
+    cur.execute("SELECT bill_type, count(*) FROM sync_field_mapping WHERE source_config_id=%s "
+                "GROUP BY 1 ORDER BY 1", (CONFIG_ID,))
+    print("落库分布:", dict(cur.fetchall()))
+    cur.close()
+    conn.close()
+
+
+if __name__ == "__main__":
+    main()

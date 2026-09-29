@@ -80,14 +80,35 @@ public class SyncConfigController {
         if (config == null) {
             return ResponseEntity.ok(ApiResponse.success((SyncDataSourceConfig) null));
         }
-        return ResponseEntity.ok(ApiResponse.success(config));
+        return ResponseEntity.ok(ApiResponse.success(maskPassword(config)));
     }
 
     @GetMapping
     @Operation(summary = "获取当前租户的所有同步配置")
     @SaCheckPermission("system:dataimport:list")
     public ResponseEntity<ApiResponse<List<SyncDataSourceConfig>>> listConfigs() {
-        return ResponseEntity.ok(ApiResponse.success(syncConfigService.listConfigs()));
+        List<SyncDataSourceConfig> list = syncConfigService.listConfigs();
+        if (list != null) {
+            list.forEach(this::maskPassword);
+        }
+        return ResponseEntity.ok(ApiResponse.success(list));
+    }
+
+    /**
+     * 读接口**一律脱敏**：绝不把同步平台的登录密码发到前端。
+     *
+     * <p>2026-09-29 之前这里是直接返回实体的，`GET /v1/sync-config` 的响应里能看到
+     * 明文密码 —— 任何拿到该响应的人（浏览器 devtools、日志、抓包）都能读到，
+     * 是明确的凭据外泄。改为：密码置 null + 用 `hasPassword` 告诉前端"有没有配"，
+     * 前端据此在密码框里显示占位掩码；编辑时留空即"不修改密码"。</p>
+     */
+    private SyncDataSourceConfig maskPassword(SyncDataSourceConfig config) {
+        if (config == null) {
+            return null;
+        }
+        config.setHasPassword(config.getSourcePassword() != null && !config.getSourcePassword().isBlank());
+        config.setSourcePassword(null);
+        return config;
     }
 
     @PostMapping("/{id}/toggle")

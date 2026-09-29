@@ -7,7 +7,7 @@
 import { ref, reactive, computed, onMounted, onUnmounted } from 'vue'
 import { useRouter, useRoute } from 'vue-router'
 import { message } from 'ant-design-vue'
-import optionsApi from '@/api/options'
+import optionsApi, { mapPartyOption } from '@/api/options'
 import { generateCodeDemo, generateCodeAsync } from '@/utils/codeGenerator'
 
 // ── 类型 ──
@@ -52,6 +52,17 @@ export interface UseBillFormOptions {
   afterSave?: (status: number) => void
   /** 详情加载后回调：页面可在此把嵌套 DTO（order/快照/结算等）映射到表单顶层字段 */
   onDetailLoaded?: (data: any) => void
+}
+
+// ── 当前活动表单的商品池 ──
+// BillDetailTable 内置的「商品选择器」选中商品后，需要把该商品并入**当前表单**的 optionRefs.products，
+// 这样页面已有的 handleCellChange（按 productId 从池里带出规格/单位/价格等）才能正常工作。
+// 同一时刻页面内至多挂载一个单据表单，故用模块级回调「最近注册者生效」。
+let activeProductPoolMerger: ((item: any) => void) | null = null
+
+/** 供 BillDetailTable 调用：把选中的商品并入当前活动表单的商品池 */
+export function mergeProductIntoActiveForm(item: any) {
+  if (item && activeProductPoolMerger) activeProductPoolMerger(item)
 }
 
 // ── Composable ──
@@ -171,6 +182,26 @@ export function useBillForm(options: UseBillFormOptions) {
         ensureOption('products', p?.productId, p?.productName || p?.name)
       }
     }
+  }
+
+  /**
+   * 主数据弹窗（BillFormPage 的 type='master' 字段）选中后调用。
+   * 先按统一口径把该条**完整归一化后并入选项池**（页面现有的 onFieldChange 会从池里
+   * 取等级/电话/地址/开户行等字段，缺字段会把这些值带成空），再写回 id 并触发 fieldChange。
+   */
+  function handlePickerSelect(fieldKey: string, record: any) {
+    if (!record || !fieldKey) return
+    if (fieldKey === 'customerId' || fieldKey === 'supplierId') {
+      const type = fieldKey === 'customerId' ? 'customers' : 'suppliers'
+      const item = mapPartyOption(record)
+      const arr = optionRefs[type]
+      const key = String(item.id)
+      const hit = arr.findIndex((x: any) => String(x?.id) === key)
+      if (hit >= 0) arr.splice(hit, 1, item)
+      else arr.push(item)
+    }
+    formData[fieldKey] = record.id
+    handleFieldChange(fieldKey, record.id)
   }
 
   // ── 编辑模式：加载详情 ──
@@ -385,6 +416,8 @@ export function useBillForm(options: UseBillFormOptions) {
     handleRemoveProduct,
     handleProductChange,
     handleFieldChange,
+    /** 主数据弹窗（type='master' 字段）选中回调，页面绑 BillFormPage 的 @picker-select */
+    handlePickerSelect,
     handleSaveDraft,
     handleSubmit,
     /** 构建提交数据（供「先落单再走业务动作」的页面复用，如零售单先 create 再 /settle） */

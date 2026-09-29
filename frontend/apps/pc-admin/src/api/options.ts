@@ -27,7 +27,7 @@ export interface DictOption {
  * （客户级别、电话、地址、开户行、税号、联系人…）。
  * 只给 id+name 时「选了客户，客户级别/电话/地址永远是空的」。
  */
-function mapPartyOption(p: any): OptionItem {
+export function mapPartyOption(p: any): OptionItem {
   return {
     id: p.id,
     name: p.partnerName || p.partyName || '',
@@ -48,32 +48,18 @@ function mapPartyOption(p: any): OptionItem {
 }
 
 /**
- * 往来单位分页取全。
+ * 往来单位下拉候选（**只取首屏一页**）。
  *
- * ⚠️ 不能只取「最新 N 条」：单据详情里的 `customerId` 必须在选项里能找到匹配项，
- *    否则 `<a-select>` 会退化成直接显示那串雪花 ID（用户看到的就是「客户是一串数字」）。
- *    分页取全后，任一条被引用的档案都能解析出名称。
+ * 选项池的用途仅剩两个：① 在输入框里本地筛选；② 选中后带出等级/电话/地址等字段。
+ * **回显不再依赖它** —— 显示层会按 `xxxId → xxxName`（或字段声明的 nameKey）从单据数据里取名称，
+ * 所以池里没有该条也不会退化成雪花 ID。
+ *
+ * 为什么不做分页取全：客户 3k+ / 供应商 / 商品 3k+ 全量拉取约 11MB、14 个并发请求，
+ * 实测会把 dev proxy 堵住 —— 同时打开的「往来单位选择」弹窗请求要等 38 秒才回来。
  */
-async function fetchAllParties(partnerType: 'customer' | 'supplier'): Promise<OptionItem[]> {
-  const PAGE_SIZE = 500
-  const MAX_PAGES = 40        // 防御性上限（2 万条），正常租户远达不到
-  const params = (pageNum: number) => ({ partnerType, status: 'ENABLED', pageNum, pageSize: PAGE_SIZE })
-  const pageOf = (res: any): any[] => res?.records || res?.data?.records || []
-
-  const first = await request.get('/erp/md/customer/page', params(1))
-  const out: OptionItem[] = pageOf(first).map(mapPartyOption)
-  const total = Number(first?.total ?? first?.data?.total ?? 0)
-  const pages = Math.min(Math.ceil(total / PAGE_SIZE), MAX_PAGES)
-  if (pages <= 1) return out
-
-  const rest = await Promise.all(
-    Array.from({ length: pages - 1 }, (_, i) =>
-      request.get('/erp/md/customer/page', params(i + 2))
-        .then((res: any) => pageOf(res).map(mapPartyOption))
-        .catch(() => [] as OptionItem[]),
-    ),
-  )
-  return out.concat(...rest)
+function fetchParties(partnerType: 'customer' | 'supplier', pageSize = 500): Promise<OptionItem[]> {
+  return request.get('/erp/md/customer/page', { params: { partnerType, status: 'ENABLED', pageNum: 1, pageSize } })
+    .then((res: any) => (res?.records || res?.data?.records || []).map(mapPartyOption))
 }
 
 /** 商品 VO → 下拉项（商品编码/名称 + 成本/品牌/产地/型号/图片/重量/体积/保质期等） */
@@ -102,32 +88,13 @@ function mapProductOption(p: any): OptionItem {
 }
 
 /**
- * 商品分页取全。
- *
- * ⚠️ 与往来单位同一个坑：只取前 N 条时，明细里引用的商品不在池内，
- *    `<a-select>` 找不到匹配项就会直接显示那串雪花 ID（用户看到「商品名称是一串数字」）。
- *    取全后任一条被引用的商品都能解析出名称，同时下拉输入关键字也能筛到全部商品。
+ * 商品下拉候选（**只取首屏一页**，理由同 fetchParties）。
+ * 明细单元格显示的是记录自带的 `productName`，选商品走「商品选择」弹窗（服务端分页搜索），
+ * 所以这里不需要把 3000+ 商品全量拉进池。
  */
-async function fetchAllProducts(): Promise<OptionItem[]> {
-  const PAGE_SIZE = 500
-  const MAX_PAGES = 40        // 防御性上限（2 万条），正常租户远达不到
-  const params = (pageNum: number) => ({ pageNum, pageSize: PAGE_SIZE })
-  const pageOf = (res: any): any[] => res?.records || res?.data?.records || []
-
-  const first = await request.get('/erp/product/page', { params: params(1) })
-  const out: OptionItem[] = pageOf(first).map(mapProductOption)
-  const total = Number(first?.total ?? first?.data?.total ?? 0)
-  const pages = Math.min(Math.ceil(total / PAGE_SIZE), MAX_PAGES)
-  if (pages <= 1) return out
-
-  const rest = await Promise.all(
-    Array.from({ length: pages - 1 }, (_, i) =>
-      request.get('/erp/product/page', { params: params(i + 2) })
-        .then((res: any) => pageOf(res).map(mapProductOption))
-        .catch(() => [] as OptionItem[]),
-    ),
-  )
-  return out.concat(...rest)
+function fetchProducts(pageSize = 1000): Promise<OptionItem[]> {
+  return request.get('/erp/product/page', { params: { pageNum: 1, pageSize } })
+    .then((res: any) => (res?.records || res?.data?.records || []).map(mapProductOption))
 }
 
 export const optionsApi = {
@@ -137,12 +104,12 @@ export const optionsApi = {
    * 旧实现走 `/supplier/list`（供应商门户模块）返回恒为空，导致采购订单等页面供应商下拉无数据。
    */
   getSuppliers(): Promise<OptionItem[]> {
-    return fetchAllParties('supplier')
+    return fetchParties('supplier')
   },
 
-  /** 获取产品下拉列表（分页取全，理由同往来单位：漏条会让明细里的商品回显成雪花 ID） */
+  /** 获取产品下拉列表（首屏候选，回显不依赖它：明细显示记录自带的 productName） */
   getProducts(): Promise<OptionItem[]> {
-    return fetchAllProducts()
+    return fetchProducts()
   },
 
   /** 获取用户下拉列表（采购员/销售员等） */
@@ -156,7 +123,7 @@ export const optionsApi = {
    * 同步进来的供应商/物流晚于客户落库，会把客户整批挤出（下拉里只剩物流和供应商）。
    */
   getCustomers(): Promise<OptionItem[]> {
-    return fetchAllParties('customer')
+    return fetchParties('customer')
   },
 
   /** 获取字典选项（如付款方式、币种等） */

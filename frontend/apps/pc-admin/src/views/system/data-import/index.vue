@@ -224,26 +224,32 @@
             <!-- 左侧平台列表 -->
             <div class="sidebar">
               <div class="sidebar-header">
-                <span class="sidebar-title">已配置平台</span>
+                <span class="sidebar-title">可同步平台</span>
               </div>
+              <!--
+                字段映射是**同步平台级、全租户通用**的（存在 sync_field_mapping 的 config_id=0 那条），
+                所以左栏按**平台**去重展示、不带租户名。原先用的是租户的配置列表：
+                标题写着"已配置平台"、名字还带租户后缀（如「来肯云商（皇朝酒店用品商行）」），
+                既与"通用"的口径不符，也等于每个租户各看到自己那一份。
+              -->
               <a-menu
                 v-model:selected-keys="selectedMappingConfigKeys"
                 mode="inline"
                 @click="onMappingConfigMenuClick"
               >
                 <a-menu-item
-                  v-for="cfg in configs"
-                  :key="cfg.id"
+                  v-for="p in mappingPlatforms"
+                  :key="p.sourceType"
                 >
                   <div class="menu-item-content">
                     <CloudOutlined />
-                    <span class="menu-item-text">{{ cfg.displayName || getSystemName(cfg.sourceType) }}</span>
+                    <span class="menu-item-text">{{ p.systemName }}</span>
                   </div>
                 </a-menu-item>
               </a-menu>
               <a-empty
-                v-if="configs.length === 0"
-                description="暂无配置"
+                v-if="mappingPlatforms.length === 0"
+                description="暂无可同步平台"
               />
             </div>
 
@@ -305,11 +311,25 @@
                 </a-empty>
 
                 <template v-if="filteredBillTypes.length > 0">
+                  <!--
+                    平台通用映射（profile=default）**租户只读**：一个租户改坏会让所有租户的
+                    导入一起出错，所以这里只展示、不给编辑入口，要定制只能「复制为新方案」。
+                    平台管理员（system:dataimport:manage）不受此限。
+                  -->
+                  <a-alert
+                    v-if="isGeneralMapping"
+                    type="info"
+                    show-icon
+                    style="margin-bottom:8px"
+                    message="平台通用字段映射（只读）"
+                    description="这份映射由平台统一维护、所有租户共用，修改会影响全部租户的导入。如需为本租户定制，请点「复制为新方案」，然后到「同步配置」里选用；发现问题请反馈给平台管理员。"
+                  />
                   <div class="mapping-toolbar">
                     <a-space>
                       <a-button
                         size="small"
                         :loading="templateLoading"
+                        :disabled="isGeneralMapping"
                         @click="initFromTemplate"
                       >
                         <template #icon>
@@ -320,6 +340,7 @@
                       <a-button
                         size="small"
                         type="primary"
+                        :disabled="isGeneralMapping"
                         @click="showCreateMapping"
                       >
                         <template #icon>
@@ -330,6 +351,7 @@
                       <a-button
                         size="small"
                         :loading="mappingSaving"
+                        :disabled="isGeneralMapping"
                         @click="batchSaveMappings"
                       >
                         <template #icon>
@@ -337,14 +359,30 @@
                         </template>
                         保存
                       </a-button>
+                      <a-button
+                        size="small"
+                        @click="copyMappingAsNewProfile"
+                      >
+                        <template #icon>
+                          <CopyOutlined />
+                        </template>
+                        复制为新方案
+                      </a-button>
                     </a-space>
                   </div>
 
+                  <!--
+                    注意两点（2026-09-29 修）：
+                    · **不要写 `:scroll="{ y: 500 }"`** —— antd 在该模式下会把表头拆到独立的
+                      `.ant-table-header` 容器，而这里表格没有固定高度 ⇒ 表头整个塌掉不渲染
+                      （实测 `.ant-table-thead` 都没生成，页面看起来"没有表头"）。
+                    · 一个单据类型有 110+ 行、每行还带多个输入框，**不分页会明显卡**；
+                      加分页把同时在 DOM 里的行降到 50，滚动与编辑都顺畅。
+                  -->
                   <a-table
                     :columns="mappingColumns"
                     :data-source="mappingRows"
-                    :pagination="false"
-                    :scroll="{ y: 500 }"
+                    :pagination="mappingPagination"
                     size="small"
                     row-key="id"
                     :row-selection="{ selectedRowKeys: selectedMappingRows, onChange: onMappingRowSelect }"
@@ -619,10 +657,51 @@
             name="sourcePassword"
             required
           >
-            <a-input-password v-model:value="configForm.sourcePassword" />
+            <a-input-password
+              v-model:value="configForm.sourcePassword"
+              :placeholder="editingConfigId ? '留空表示不修改密码' : '请输入同步平台的登录密码'"
+            />
+            <!--
+              编辑时密码**刻意不回显**（后端只存不回传，避免明文外泄）。
+              但不给提示的话，用户会以为"这个配置只有账号、没地方填密码"，所以显式说明。
+            -->
+            <span
+              v-if="editingConfigId"
+              class="form-tip"
+            >出于安全考虑密码不显示；留空表示沿用原密码，填写则覆盖</span>
           </a-form-item>
           <a-form-item label="API地址">
             <a-input v-model:value="configForm.baseUrl" />
+          </a-form-item>
+          <a-divider>字段映射方案</a-divider>
+          <!--
+            字段映射是**同步平台级、全租户通用**的（存在 sync_field_mapping 的 config_id=0 那条），
+            所以这里**不用选** —— 上面「导入系统」选了哪个平台，同步时就自动用该平台那套映射
+            （load_db_mappings(source_type, bill_type)）。但没有这一项时，配置页只看到
+            账号/密码/网址，会让人以为"没挂映射、链路是断的"，所以显式展示出来并提供维护入口。
+          -->
+          <a-form-item label="字段映射方案" name="mappingProfile">
+            <a-space direction="vertical" :size="4" style="display:block">
+              <a-select v-model:value="configForm.mappingProfile" style="width:100%">
+                <a-select-option value="default">
+                  default —— {{ currentSourceLabel }} 平台通用映射（推荐，全租户共用一套）
+                </a-select-option>
+                <a-select-option
+                  v-for="p in mappingProfiles.filter(x => x !== 'default')"
+                  :key="p"
+                  :value="p"
+                >
+                  {{ p }}
+                </a-select-option>
+              </a-select>
+              <span class="form-tip">
+                同步时按「平台 + 单据类型 + 方案」取映射；共 {{ mappedBillTypeCount }} 种单据类型已配置。
+                选 default 即用平台通用那套，改一处所有租户生效。
+              </span>
+              <a-button type="link" size="small" style="padding:0" @click="gotoFieldMapping">
+                查看 / 维护字段映射 →
+              </a-button>
+            </a-space>
           </a-form-item>
           <a-divider>同步设置</a-divider>
           <a-row :gutter="16">
@@ -708,7 +787,7 @@ import { message } from 'ant-design-vue'
 import {
   PlusOutlined, EditOutlined, DeleteOutlined, ReloadOutlined,
   ApiOutlined, CloudOutlined, ThunderboltOutlined, SaveOutlined,
-  SyncOutlined, PlayCircleOutlined, PauseCircleOutlined,
+  SyncOutlined, PlayCircleOutlined, PauseCircleOutlined, CopyOutlined,
 } from '@ant-design/icons-vue'
 import request from '@/utils/request'
 
@@ -723,8 +802,23 @@ const syncingId = ref<number | null>(null)
 const selectedConfigKeys = ref<number[]>([])
 const selectedConfig = ref<any>(null)
 
-const selectedMappingConfigKeys = ref<number[]>([])
+const selectedMappingConfigKeys = ref<string[]>([])
 const selectedMappingConfig = ref<any>(null)
+
+/**
+ * 字段映射是**同步平台级、全租户通用**的：记录存在 `sync_field_mapping` 里
+ * `source_config_id = 0` 那条（表里该列 NOT NULL，用 0 作"通用"的约定值）。
+ * 前端读写都走这个 id，避免"只改了某个租户私有的一份、别的租户不生效"。
+ */
+const MAPPING_GLOBAL_CONFIG_ID = 0
+
+/** 可同步平台清单（全租户通用，来自引擎注册表，经 /v1/sync-config/sources 返回） */
+const mappingPlatforms = computed<any[]>(() =>
+  (sourceDetails.value || []).map((s: any) => ({
+    sourceType: s.systemCode,
+    systemName: s.systemName || s.systemCode,
+  })),
+)
 
 // ── 配置表单 ──
 const configDrawerVisible = ref(false)
@@ -754,8 +848,31 @@ const defaultConfigForm = {
   heartbeatInterval: 300,
   syncDirection: 'inbound',
   remark: '',
+  /** 字段映射方案；default = 平台通用映射（不选时就是它，行为与改造前一致） */
+  mappingProfile: 'default',
 }
 const configForm = reactive({ ...defaultConfigForm })
+
+/**
+ * 密码占位掩码。后端读接口**不返回明文密码**（只给 `hasPassword`），
+ * 所以编辑时若已有密码，就在框里放这串掩码表示"已配置"；
+ * 用户不动它 → 保存时**不提交该字段**（=沿用原密码）；改写了 → 提交新值。
+ */
+const PASSWORD_MASK = '********'
+
+/** 可选方案清单（从映射表里已有的 profile 去重得到；至少含 default） */
+const mappingProfiles = ref<string[]>(['default'])
+async function loadMappingProfiles() {
+  try {
+    const rows: any = await request.get('/v1/sync-config/0/field-mappings')
+    const arr = Array.isArray(rows) ? rows : []
+    const set = new Set<string>(arr.map((r: any) => r.profile || 'default'))
+    set.add('default')
+    mappingProfiles.value = [...set].sort()
+  } catch {
+    mappingProfiles.value = ['default']
+  }
+}
 
 /** 当前所选来源支持的单据类型（勾选框数据源） */
 const billTypeItems = computed(() => {
@@ -802,16 +919,16 @@ const domainCategories = computed(() => {
   }))
 })
 
-// 根据选中的数据集合过滤可用的单据类型
+// 根据选中的数据集合列出可维护映射的单据类型
 const filteredBillTypes = computed(() => {
   if (!selectedMappingConfig.value) return []
   const domain = domainCategories.value.find((d: any) => d.key === selectedDomain.value)
   if (!domain) return []
-  try {
-    const configBillTypes = JSON.parse(selectedMappingConfig.value.billTypes || '[]')
-    // 只显示配置中启用的、且属于当前数据集合的单据类型
-    return domain.billTypes.filter(bt => configBillTypes.includes(bt))
-  } catch { return [] }
+  // ⚠️ 这里**不能再按某个租户配置勾选的 billTypes 过滤**：左栏现在是「同步平台」，
+  //    字段映射是**平台级、全租户通用**的，能维护的范围 = 该平台支持的全部单据类型。
+  //    （原先用 selectedMappingConfig.billTypes 过滤 —— 改成平台对象后该字段不存在，
+  //      过滤结果恒为空 ⇒ 单据类型选不到 ⇒ 字段映射永远不加载。）
+  return domain.billTypes
 })
 
 function onDomainChange() {
@@ -992,6 +1109,49 @@ const externalFieldOptions = computed(() => {
   return []
 })
 
+/**
+ * 字段映射是**分页的**：一个单据类型 110+ 行、每行还带多个输入框，
+ * 一次性全渲染会明显卡（用户反馈"很卡"）。每页 50 行，DOM 里的行数降下来。
+ */
+const mappingPagination = {
+  pageSize: 50,
+  showSizeChanger: true,
+  pageSizeOptions: ['20', '50', '100'],
+  showTotal: (total: number) => `共 ${total} 条`,
+}
+
+/**
+ * 当前看的是不是**平台通用映射**（profile=default）。
+ *
+ * 口径（用户 2026-09-29）：通用映射**租户只读** —— 一个租户改坏会让所有租户的导入一起出错；
+ * 要定制就「复制为新方案」改自己那份，通用那份只有平台管理员（system:dataimport:manage）能改。
+ */
+const isGeneralMapping = computed(() =>
+  !selectedMappingConfig.value?.mappingProfile
+  || selectedMappingConfig.value?.mappingProfile === 'default')
+
+/** 复制当前映射为新方案（租户定制用，不动通用那份） */
+async function copyMappingAsNewProfile() {
+  const name = window.prompt('新方案名称（租户自定义，英文/数字，如 tenant_a）：')
+  if (!name) return
+  const profile = name.trim()
+  if (!profile || profile === 'default') { message.warning('方案名不能为空，也不能用 default'); return }
+  // 批量接口收的是**数组**（每条自己带 billType / profile），不是包装对象
+  const payload = mappingRows.value.map((r, idx) => ({
+    billType: selectedBillType.value,
+    profile,
+    sourceField: r.sourceField, sourceLabel: r.sourceLabel,
+    targetField: r.targetField, targetLabel: r.targetLabel,
+    transformType: r.transformType, transformRule: r.transformRule,
+    defaultValue: r.defaultValue, required: r.required, sortOrder: idx + 1, status: 1,
+  }))
+  try {
+    await request.post('/v1/sync-config/0/field-mappings/batch', payload)
+    message.success(`已复制为新方案「${profile}」，请在「同步配置」里把映射方案选成它`)
+    await loadMappingProfiles()
+  } catch (e: any) { message.error(e?.message || '复制失败') }
+}
+
 const mappingColumns = [
   { title: '序号', key: 'index', width: 60, align: 'center' as const },
   { title: '本地字段', key: 'localField', width: 180 },
@@ -1043,7 +1203,43 @@ function getSystemName(sourceType: string): string {
 }
 
 /** 按来源系统 + 单据编码取名（真源见 sourceDetails 注释） */
+/**
+ * 资料类的中文名。
+ *
+ * 资料（客户/商品/供应商…）**不是单据**，不在 `billTypes` 里（它们走独立入口，不是 getdatalist
+ * 的报表实体），只登记在平台的 `billGroups.资料数据` 里供本页展示，编码形如 `master:customer`。
+ * 所以 `billTypeName` 查不到它们，会把技术名直接显示出来 —— 这里补一张中文名表。
+ */
+const MASTER_TYPE_LABELS: Record<string, string> = {
+  'master:customer': '客户',
+  'master:supplier': '供应商',
+  'master:logistics': '物流公司',
+  'master:goods': '商品',
+  'master:category': '商品分类',
+  'master:brand': '商品品牌',
+  'master:unit': '计量单位',
+  'master:barcode': '商品条码',
+  'master:productunit': '商品多单位',
+  'master:productprice': '商品等级价',
+  'master:grade': '客户等级',
+  'master:pricegrade': '价格等级',
+  'master:gradeprice': '等级价格关联',
+  'master:pricerule': '价格规则',
+  'master:region': '客户区域',
+  'master:store': '仓库',
+  'master:account': '资金账户',
+  'master:subject': '会计科目',
+  'master:acctperiod': '会计期间',
+  'master:stock': '库存现存量',
+  'master:partybalance': '往来余额',
+  'master:acctbalance': '账户余额',
+  'master:tag': '商品标签',
+  'master:partygrade': '往来等级关联',
+  'master:contact': '联系人',
+}
+
 function billTypeName(sourceType: string, code: string): string {
+  if (MASTER_TYPE_LABELS[code]) return MASTER_TYPE_LABELS[code]
   const src = sourceDetails.value.find((s: any) => s.systemCode === sourceType)
   const hit = ((src?.billTypes as any[]) || []).find((b: any) => String(b.code) === String(code))
   return hit ? hit.name : code
@@ -1070,6 +1266,35 @@ function getBillTypeLabel(bt: string): string {
   return billTypeName(sourceType, bt)
 }
 
+/** 配置抽屉里「使用哪套映射」显示的平台名（跟随表单里选的导入系统） */
+const currentSourceLabel = computed(() => {
+  const s = sourceDetails.value.find((x: any) => x.systemCode === configForm.sourceType)
+  return s?.systemName || configForm.sourceType || '未选择平台'
+})
+
+/** 该平台已配置映射的单据类型数（打开配置抽屉时查一次，用于让"映射挂上了"这件事可见） */
+const mappedBillTypeCount = ref(0)
+async function loadMappedBillTypeCount() {
+  try {
+    const rows: any = await request.get('/v1/sync-config/0/field-mappings')
+    const arr = Array.isArray(rows) ? rows : []
+    mappedBillTypeCount.value = new Set(arr.map((r: any) => r.billType)).size
+  } catch {
+    mappedBillTypeCount.value = 0
+  }
+}
+
+/** 从配置抽屉跳到「字段映射」页（并自动选中同一个平台） */
+function gotoFieldMapping() {
+  configDrawerVisible.value = false
+  mainTab.value = 'mapping'
+  const p = mappingPlatforms.value.find(x => x.sourceType === configForm.sourceType)
+  if (p) {
+    selectedMappingConfigKeys.value = [p.sourceType]
+    onMappingConfigMenuClick({ key: p.sourceType })
+  }
+}
+
 function handleRefresh() {
   refreshLoading.value = true
   loadConfigs().finally(() => { refreshLoading.value = false })
@@ -1081,8 +1306,11 @@ function onConfigMenuClick({ key }: any) {
 }
 
 function onMappingConfigMenuClick({ key }: any) {
-  const cfg = configs.value.find(c => c.id === key)
-  selectedMappingConfig.value = cfg
+  // key 现在是**平台编码**（如 ql361），不再是某个租户配置的 id。
+  // 字段映射是平台级通用的，所以用 config_id = 0 去取那份通用记录；
+  // 仍带一个 id 给下游模板用（保存时也走 0）。
+  const p = mappingPlatforms.value.find(x => x.sourceType === key)
+  selectedMappingConfig.value = p ? { ...p, id: MAPPING_GLOBAL_CONFIG_ID } : null
   // 数据集合的取值随平台变化（分组来自引擎注册表），默认取第一个
   selectedDomain.value = domainCategories.value[0]?.key || ''
   onDomainChange()
@@ -1098,6 +1326,8 @@ function showCreateConfig() {
     .map((b: any) => String(b.code))
     .filter((c: string) => c !== '905')
   configDrawerVisible.value = true
+  loadMappedBillTypeCount()
+  loadMappingProfiles()
 }
 
 function editConfig(cfg: any) {
@@ -1105,16 +1335,22 @@ function editConfig(cfg: any) {
   configForm.sourceType = cfg.sourceType
   configForm.displayName = cfg.displayName
   configForm.sourceUsername = cfg.sourceUsername
-  configForm.sourcePassword = ''
+  // 密码**不回显明文**（后端只返回 hasPassword，密码字段本身是 null）。
+  // 已有密码就填占位掩码，让用户看得出"这里有密码"；保存时若仍是掩码则**不提交该字段**，
+  // 等同于"不修改密码"（见 saveConfig 的处理）。
+  configForm.sourcePassword = cfg.hasPassword ? PASSWORD_MASK : ''
   configForm.baseUrl = cfg.baseUrl
   configForm.syncMode = cfg.syncMode
   configForm.syncCron = cfg.syncCron
   configForm.heartbeatInterval = cfg.heartbeatInterval
   configForm.syncDirection = cfg.syncDirection || 'inbound'
   configForm.remark = cfg.remark
+  configForm.mappingProfile = cfg.mappingProfile || 'default'
   try { selectedBillTypes.value = JSON.parse(cfg.billTypes || '[]') }
   catch { selectedBillTypes.value = [] }
   configDrawerVisible.value = true
+  loadMappedBillTypeCount()
+  loadMappingProfiles()
 }
 
 function closeConfigDrawer() {
@@ -1138,7 +1374,14 @@ async function saveConfig() {
   try { await configFormRef.value.validate() } catch { return }
   configSaving.value = true
   try {
-    const payload = { ...configForm, billTypes: JSON.stringify(selectedBillTypes.value) }
+    // 密码框里还是掩码 ⇒ 用户没改密码 ⇒ **不提交该字段**（后端据此保留原密码）。
+    // 直接提交 '********' 会把真密码改成这串星号。
+    const payload: Record<string, any> = { ...configForm, billTypes: JSON.stringify(selectedBillTypes.value) }
+    if (payload.sourcePassword === PASSWORD_MASK) {
+      // 后端 updateConfig 是 `if (sourcePassword != null) 才覆盖`，所以不提交即"沿用原密码"。
+      // 不要传任何自定义标志位（DTO 里没这个字段，Jackson 会因未知属性报错）。
+      delete payload.sourcePassword
+    }
     if (editingConfigId.value) {
       await request.put(`/v1/sync-config/${editingConfigId.value}`, payload)
       message.success('更新成功')

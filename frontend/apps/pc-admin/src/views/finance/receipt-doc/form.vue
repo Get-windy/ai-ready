@@ -19,6 +19,7 @@
         :footer="footerConfig"
         @update:model-value="handleModelUpdate"
         @field-change="handleFieldChange"
+        @picker-select="handlePickerSelect"
         @action="handleHeaderAction"
         @search-btn="handleSearchBtn"
         @draft="handleSaveDraft"
@@ -297,7 +298,7 @@ const formData = reactive<any>({
 // ═══ 顶部「表头」基础字段（页面配置可显隐） ═══
 const ALL_BASIC_INFO_FIELDS: BasicInfoField[] = [
   { key: 'receiptNo', label: '编号', type: 'input', disabled: true },
-  { key: 'customerId', label: '结算单位', type: 'select', required: true },
+  { key: 'customerId', label: '结算单位', type: 'master', nameKey: 'customerName', picker: 'customer', required: true },
   { key: 'customerCode', label: '单位编号', type: 'input', disabled: true, width: 'narrow' },
   { key: 'handlerName', label: '经手人', type: 'select' },
   { key: 'departmentName', label: '部门', type: 'select' },
@@ -515,6 +516,22 @@ function handleModelUpdate(newVal: Record<string, any>) {
 function handleSearchBtn(_fieldKey: string, _btn: string) {
   // 预留：搜索按钮弹选择器
 }
+// 往来单位选择弹窗（BillFormPage 的 type='master' 字段）选中回调：
+// 把该条并入本页选项池，复用下面既有的 handleFieldChange 带出编号/名称等字段。
+function handlePickerSelect(fieldKey: string, record: any) {
+  if (!record) return
+  const item = {
+    id: record.id,
+    name: record.partnerName || record.name || '',
+    code: record.partnerCode || record.code || '',
+  }
+  const arr = customerOptions.value
+  const hit = arr.findIndex((x: any) => String(x.id) === String(item.id))
+  if (hit >= 0) arr.splice(hit, 1, item)
+  else arr.push(item)
+  handleFieldChange(fieldKey, record.id)
+}
+
 function handleFieldChange(fieldKey: string, val: any) {
   if (fieldKey === 'customerId') {
     const opt = customerOptions.value.find((c: any) => c.id === val)

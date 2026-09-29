@@ -21,6 +21,7 @@
         @update:model-value="handleModelUpdate"
         @action="handleAction"
         @field-change="handleFieldChange"
+        @picker-select="handlePickerSelect"
         @search-btn="handleSearchBtn"
         @draft="handleSaveDraft"
         @submit="handlePrimarySubmit"
@@ -433,6 +434,7 @@ const {
   handleAddProduct,
   handleRemoveProduct,
   handleFieldChange: baseFieldChange,
+  handlePickerSelect,
   handleSaveDraft,
   handleSubmit,
 } = useBillForm({
@@ -858,7 +860,7 @@ const ALL_BASIC_INFO_FIELDS: BasicInfoField[] = [
   { key: 'sourceBillNo', label: '来源单据编号', type: 'input', inlineLabel: true, width: 180, row: 2 },
   { key: 'sourceAddress', label: '发货地址', type: 'input', inlineLabel: true, width: 260, row: 2 },
   // 收货信息
-  { key: 'customerId', label: '客户', type: 'select', inlineLabel: true, width: 200, searchBtn: '+Q', loading: true, row: 3 },
+  { key: 'customerId', label: '客户', type: 'master', nameKey: 'customerName', picker: 'customer', inlineLabel: true, width: 200, searchBtn: '+Q', loading: true, row: 3 },
   { key: 'customerName', label: '客户名称', type: 'input', required: true, inlineLabel: true, width: 200, row: 3 },
   { key: 'customerPhone', label: '联系电话', type: 'input', inlineLabel: true, width: 150, row: 3 },
   { key: 'customerAddress', label: '收货地址', type: 'input', inlineLabel: true, width: 300, row: 4 },

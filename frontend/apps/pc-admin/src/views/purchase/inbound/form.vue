@@ -19,6 +19,7 @@
         :footer="footerConfig"
         @action="handleAction"
         @field-change="handleFieldChange"
+        @picker-select="handlePickerSelect"
         @search-btn="handleSearchBtn"
         @draft="handleSaveDraft"
         @submit="handleSubmit"
@@ -33,6 +34,17 @@
             @cell-change="handleCellChange"
             @expand-change="onExpandChange"
           >
+            <!-- 图片真渲染（对照 erp/product/index.vue）：值是内链 /api/erp/md/image/view/{id}，浏览器按当前站点解析 -->
+            <template #imageCell="{ record }">
+              <a-image
+                v-if="record.image"
+                :src="record.image"
+                :width="40"
+                :height="40"
+                :preview="{ src: record.image }"
+              />
+              <span v-else>-</span>
+            </template>
             <template #actionCell="{ index, empty }">
               <template v-if="!empty">
                 <a-space :size="2">
@@ -564,6 +576,7 @@ const {
   handleAddProduct,
   handleRemoveProduct,
   handleFieldChange: baseFieldChange,
+  handlePickerSelect,
   handleSaveDraft,
   handleSubmit,
   totalQuantity,
@@ -794,7 +807,7 @@ const headerConfig = computed<BillHeaderConfig>(() => ({
 const ALL_BASIC_INFO_FIELDS: BasicInfoField[] = [
   // ── 基本信息区（顶部默认显示） ──
   { key: 'orderNo', label: '编号', type: 'input', inlineLabel: true, width: 210, disabled: true },
-  { key: 'supplierId', label: '供应商', type: 'select', required: true, inlineLabel: true, width: 300, searchBtn: '+Q', loading: true },
+  { key: 'supplierId', label: '供应商', type: 'master', nameKey: 'supplierName', picker: 'supplier', required: true, inlineLabel: true, width: 300, searchBtn: '+Q', loading: true },
   { key: 'warehouseId', label: '仓库', type: 'select', required: true, inlineLabel: true, width: 210, searchBtn: '+Q', loading: true },
   { key: 'purchaserId', label: '经手人', type: 'select', required: true, inlineLabel: true, width: 210, searchBtn: '+Q', loading: true },
   { key: 'date', label: '单据日期', type: 'date', required: true, inlineLabel: true, width: 210 },
@@ -1015,7 +1028,7 @@ const detailColumns = computed<DetailColumnConfig[]>(() => [
   { key: 'action', title: '操作', type: 'action', slotName: 'actionCell', width: 60, fixed: 'left' },
 
   // ── 商品信息 ──
-  { key: 'image', title: '图片', type: 'input', width: 60, defaultHidden: true },
+  { key: 'image', title: '图片', type: 'slot', slotName: 'imageCell', width: 60, align: 'center', defaultHidden: true },
   { key: 'productId', title: '商品名称', type: 'select', width: 220, options: optionRefs.products.map((p: any) => ({ value: p.id, label: p.name })) },
   { key: 'itemCode', title: '货号', type: 'input', width: 100 },
   { key: 'barcode', title: '条码', type: 'input', width: 120 },

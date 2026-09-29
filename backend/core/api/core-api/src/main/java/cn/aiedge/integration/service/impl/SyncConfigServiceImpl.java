@@ -147,6 +147,8 @@ public class SyncConfigServiceImpl implements SyncConfigService {
             config.setBillTypes(defaultBillTypesFor(config.getSourceType()));
         }
         if (config.getBaseUrl() == null) config.setBaseUrl("https://www.ql361.com");
+        // 字段映射方案默认 default（= 平台通用映射，全租户共用那套）
+        if (config.getMappingProfile() == null) config.setMappingProfile("default");
         if (config.getStatus() == null) config.setStatus(1);
         // 同步方向**恒定**为入站（外部平台 → 本系统）：迁移期我们只是外部平台的只读消费者，
         // 绝不写回外部平台（用户 2026-09-27 裁定）。忽略请求体里的 syncDirection。
@@ -180,6 +182,8 @@ public class SyncConfigServiceImpl implements SyncConfigService {
         if (config.getSyncCron() != null) existing.setSyncCron(config.getSyncCron());
         if (config.getHeartbeatInterval() != null) existing.setHeartbeatInterval(config.getHeartbeatInterval());
         if (config.getBillTypes() != null) existing.setBillTypes(config.getBillTypes());
+        // 字段映射方案（default = 平台通用）；前端「同步配置」里选的那个
+        if (config.getMappingProfile() != null) existing.setMappingProfile(config.getMappingProfile());
         if (config.getRemark() != null) existing.setRemark(config.getRemark());
         // syncDirection 不可改：恒定 inbound（单向只读）
         existing.setSyncDirection("inbound");

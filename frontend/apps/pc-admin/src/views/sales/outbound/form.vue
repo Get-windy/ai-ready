@@ -12,6 +12,7 @@
       :footer="footerConfig"
       @action="handleAction"
       @field-change="handleFieldChange"
+      @picker-select="handlePickerSelect"
       @search-btn="handleSearchBtn"
       @tab-suffix-btn="handleTabSuffixBtn"
       @draft="handleSaveDraft"
@@ -30,6 +31,17 @@
           @open-select-modal="handleOpenProductSelectModal"
         >
           <!-- 自定义：操作列 -->
+          <!-- 图片真渲染（对照 erp/product/index.vue）：值是内链 /api/erp/md/image/view/{id}，浏览器按当前站点解析 -->
+          <template #imageCell="{ record }">
+            <a-image
+              v-if="record.imageUrl"
+              :src="record.imageUrl"
+              :width="40"
+              :height="40"
+              :preview="{ src: record.imageUrl }"
+            />
+            <span v-else>-</span>
+          </template>
           <template #actionCell="{ index, empty }">
             <template v-if="!empty">
               <a-space :size="2">
@@ -253,6 +265,7 @@ const {
   handleAddProduct,
   handleRemoveProduct,
   handleFieldChange: baseFieldChange,
+  handlePickerSelect,
   handleSaveDraft,
   handleSubmit,
   totalQuantity,
@@ -579,7 +592,8 @@ const headerConfig = computed<BillHeaderConfig>(() => ({
 const basicInfoFields = computed<BasicInfoField[]>(() => {
   const allFields: BasicInfoField[] = [
     // ═══ Row 1: 核心6字段（按截图） ═══
-    { key: 'customerId', label: fieldLabel('customerId', '客户'), type: 'select', required: true, inlineLabel: true, width: 320, options: optionRefs.customers.map((c: any) => ({ label: c.name, value: c.id })), searchBtn: '+Q', loading: loadingOptions.value },
+    // 客户：对齐 ql361 —— 显示单据带回的 customerName，点击 +Q 弹往来单位选择（服务端搜索）
+    { key: 'customerId', label: fieldLabel('customerId', '客户'), type: 'master', nameKey: 'customerName', picker: 'customer', required: true, inlineLabel: true, width: 320, searchBtn: '+Q', loading: loadingOptions.value },
     { key: 'warehouseId', label: fieldLabel('warehouseId', '发货仓库'), type: 'select', required: true, inlineLabel: true, width: 220, options: warehouseOptions.value, searchBtn: '+Q', loading: loadingOptions.value },
     { key: 'location', label: fieldLabel('location', '点位'), type: 'input', inlineLabel: true, width: 140 },
     { key: 'salesPersonId', label: fieldLabel('salesPersonId', '经手人'), type: 'select', required: true, inlineLabel: true, width: 220, options: userOptionsList.value, searchBtn: '+Q', loading: loadingOptions.value },
@@ -725,10 +739,11 @@ const footerConfig = computed<BillFooterConfig>(() => ({
 const detailColumns = computed<DetailColumnConfig[]>(() => [
   { key: 'rowNo', title: '', type: 'rowNo', width: 40, fixed: 'left' },
   { key: 'action', title: '操作', type: 'action', slotName: 'actionCell', width: 50, fixed: 'left' },
-  { key: 'imageUrl', title: '图片', type: 'input', width: 60 },
+  { key: 'imageUrl', title: '图片', type: 'slot', slotName: 'imageCell', width: 60, align: 'center' },
   { key: 'productCode', title: '货号', type: 'input', width: 100 },
   {
-    key: 'productId', title: '商品名称', type: 'input', searchable: true,
+    // 对齐 ql361：显示记录自带的 productName，点击直接弹商品选择器（服务端搜索）
+    key: 'productId', title: '商品名称', type: 'input', searchable: true, modalPicker: true,
     options: optionRefs.products.map((p: any) => ({
       label: p.name, value: p.id,
       searchText: `${p.name} ${p.code || ''} ${p.barcode || ''}`,

@@ -1,6 +1,7 @@
 package cn.aiedge.dict.service.impl;
 
 import cn.aiedge.cache.service.CacheService;
+import cn.aiedge.common.exception.BusinessException;
 import cn.aiedge.common.utils.BeanCopyUtils;
 import cn.aiedge.dict.dto.DictTypeDTO;
 import cn.aiedge.dict.mapper.DictTypeMapper;
@@ -44,7 +45,7 @@ public class DictTypeServiceImpl implements DictTypeService {
         // 检查编码唯一性
         DictType exist = dictTypeMapper.selectByDictCode(dictTypeDTO.getDictCode(), dictTypeDTO.getTenantId());
         if (exist != null) {
-            throw new RuntimeException("字典类型编码已存在: " + dictTypeDTO.getDictCode());
+            throw BusinessException.badRequest("字典类型编码已存在: " + dictTypeDTO.getDictCode());
         }
 
         DictType dictType = new DictType();
@@ -76,7 +77,7 @@ public class DictTypeServiceImpl implements DictTypeService {
     public boolean update(DictTypeDTO dictTypeDTO) {
         DictType exist = dictTypeMapper.selectById(dictTypeDTO.getId());
         if (exist == null) {
-            throw new RuntimeException("字典类型不存在");
+            throw BusinessException.notFound("字典类型不存在");
         }
         
         // 内置字典不能修改关键信息
@@ -96,7 +97,7 @@ public class DictTypeServiceImpl implements DictTypeService {
             if (!exist.getDictCode().equals(dictTypeDTO.getDictCode())) {
                 DictType sameCode = dictTypeMapper.selectByDictCode(dictTypeDTO.getDictCode(), dictTypeDTO.getTenantId());
                 if (sameCode != null) {
-                    throw new RuntimeException("字典类型编码已存在: " + dictTypeDTO.getDictCode());
+                    throw BusinessException.badRequest("字典类型编码已存在: " + dictTypeDTO.getDictCode());
                 }
             }
             
@@ -123,14 +124,14 @@ public class DictTypeServiceImpl implements DictTypeService {
     public boolean delete(Long id) {
         DictType exist = dictTypeMapper.selectById(id);
         if (exist == null) {
-            throw new RuntimeException("字典类型不存在");
+            throw BusinessException.notFound("字典类型不存在");
         }
-        
+
         // 内置字典不能删除
         if ("Y".equals(exist.getIsBuiltIn())) {
-            throw new RuntimeException("内置字典类型不能删除");
+            throw BusinessException.badRequest("内置字典类型不能删除");
         }
-        
+
         // 检查是否有子字典类型
         long childCount = dictTypeMapper.selectCount(
             new LambdaQueryWrapper<DictType>()
@@ -138,13 +139,13 @@ public class DictTypeServiceImpl implements DictTypeService {
                 .eq(DictType::getDeleted, 0)
         );
         if (childCount > 0) {
-            throw new RuntimeException("存在子字典类型，无法删除");
+            throw BusinessException.badRequest("该字典类型下还有子字典类型，请先删除子字典类型");
         }
-        
+
         // 检查是否有字典项
         int itemCount = dictItemService.countByDictType(id);
         if (itemCount > 0) {
-            throw new RuntimeException("存在字典项，无法删除");
+            throw BusinessException.badRequest("该字典类型下还有字典项，请先删除字典项");
         }
         
         dictTypeMapper.deleteById(id);
@@ -264,13 +265,13 @@ public class DictTypeServiceImpl implements DictTypeService {
     public boolean updateStatus(Long id, String status) {
         DictType exist = dictTypeMapper.selectById(id);
         if (exist == null) {
-            throw new RuntimeException("字典类型不存在");
+            throw BusinessException.notFound("字典类型不存在");
         }
 
         // 状态口径统一为大写：外部若传 'enabled'，直接落库后读取侧（'ENABLED'）会立刻查不到
         String normalized = DictType.Status.normalize(status);
         if (normalized == null) {
-            throw new RuntimeException("状态不能为空");
+            throw BusinessException.badRequest("状态不能为空");
         }
         exist.setStatus(normalized);
         dictTypeMapper.updateById(exist);

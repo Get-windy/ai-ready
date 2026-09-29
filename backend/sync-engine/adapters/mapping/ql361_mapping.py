@@ -23,7 +23,10 @@ ql361 ERP → AI-Ready 数据字段映射配置
 """
 from __future__ import annotations
 
+import time
 from typing import Any, Dict, List, Optional, Tuple
+
+from loguru import logger
 
 # 头部映射条目类型：(ql361 源字段, [目标列候选...], 转换函数名或 None)
 HeaderRule = Tuple[str, List[str], Optional[str]]
@@ -362,14 +365,24 @@ BILL_TYPE_HEADER_OVERRIDES: Dict[str, List[HeaderRule]] = {
     ],
     # 销售单 / POS：同样落 erp_sale_order
     "607": [
-        ("billcode", ["order_no"], "to_str"),
+        # ⚠️ 原先写 `order_no`，但 `erp_retail_order` **没有** order_no 列、
+        #    只有 NOT NULL 的 `retail_no` ⇒ 单据号无处可落、写入必违约。
+        #    这里覆盖了通用候选里的 `retail_no`，属于"专属声明写反"的典型。
+        ("billcode", ["retail_no"], "to_str"),
     ],
-    # 计工凭证：占位落在 erp_purchase_order
+    # 会计凭证：落 finance_voucher
+    # ⚠️ 原先写 `order_no`，但该表没有这列、只有 `voucher_no`（可空，所以不报错、
+    #    但单据号会整片为空 —— 比报错更隐蔽）。覆盖了通用候选里的 `voucher_no`。
     "905": [
-        ("billcode", ["order_no"], "to_str"),
+        ("billcode", ["voucher_no"], "to_str"),
     ],
     # 销售退货单（602）：货退**回**仓库（sinfullname），出库仓不适用
     "602": [
+        # ⚠️ 必须显式声明：`billcode` 的通用候选里**没有 `return_doc_no`**，
+        #    该列又是 NOT NULL ⇒ 不声明就会 null 值违约、整批 3005 条全失败
+        #    （`NotNullViolationError: null value in column "return_doc_no"`）。
+        #    这类"目标表主键列不在候选列表里"的坑，改映射目标表时最容易踩。
+        ("billcode", ["return_doc_no"], "to_str"),
         ("sinfullname", ["warehouse_name"], "none_if_empty"),
         ("soutfullname", ["warehouse_name"], None),   # 置空，避免覆盖上一行的正确值
         ("orderbillcode", ["order_no"], "to_str"),
@@ -402,7 +415,18 @@ BILL_TYPE_HEADER_OVERRIDES: Dict[str, List[HeaderRule]] = {
         ("orderbillcode", ["order_no"], "to_str"),
     ],
     "603": [
+        # 同 602：`billcode` 通用候选里没有 `exchange_no`，而它是 NOT NULL 主键列
+        ("billcode", ["exchange_no"], "to_str"),
         ("orderbillcode", ["order_no"], "to_str"),
+    ],
+    "715": [
+        # `billcode` 通用候选里没有 `order_no`（那是刻意排除的，见文件头注释），
+        # 但 `wms_borrow_order` 的单据号列正是 `order_no` 且 NOT NULL
+        ("billcode", ["order_no"], "to_str"),
+    ],
+    "733": [
+        # 同理：`erp_stock_assemble` 的单据号列叫 `assemble_no`，不在通用候选里
+        ("billcode", ["assemble_no"], "to_str"),
     ],
     "904": [
         ("dfullname", ["receiver_name"], "to_str"),
@@ -483,20 +507,79 @@ QL361_STATUS_SEMANTIC: Dict[int, str] = {
 
 # ql361 中文状态名 → 语义（接口直接返回 statusname，比数字更稳，作为首选依据）
 QL361_STATUS_NAME_SEMANTIC: Dict[str, str] = {
-    "草稿": "draft",
-    "审核中": "in_review",
-    "已记账": "posted",
-    "已作废": "void",
-    "作废": "void",
+    # 草稿
+    "草稿": "draft", "未审核": "draft",
+    # 审核中（各单据叫法不同）
+    "审核中": "in_review", "待审核": "in_review", "已审核": "posted", "已审批": "posted",
+    # 终态（业务完成）—— **各单据类型的数字码完全不同，但中文名可归一类**：
+    #   604 销售订单用 30「交易完成」/22「发货完成」/19「已取消」，
+    #   601 销售出库用 20「已记账」，
+    #   709 盘点用「已盘点」……所以**只靠数字字典认不全，必须走名字**。
+    "已记账": "posted", "交易完成": "posted", "发货完成": "posted", "已完成": "posted",
+    "已盘点": "posted", "已入库": "posted", "已出库": "posted", "已收货": "posted",
+    # 取消 / 作废 / 拒绝
+    "已取消": "void", "已作废": "void", "作废": "void", "已拒绝": "void", "已驳回": "void",
 }
 
 # 目标表 → {语义: 该表状态机的码}
+#
+# 每个码都取自对应 Java 实体的 `status` 字段注释（不要凭直觉填）。
+# ⚠️ **没登记的表不写 status**（见 translate_status）：ql361 的值域是
+#    10草稿/11审核中/20已记账，直接落进去会显示成我们字典里不存在的数字，
+#    比留空更误导。要补哪张表，先去实体注释里抄状态机。
 STATUS_SEMANTIC_BY_TABLE: Dict[str, Dict[str, int]] = {
+    # SaleOutbound：「0草稿→1待审批→2已审批→…→11已完成→12已取消」
     "erp_sale_outbound": {
-        "draft": 0,       # DRAFT 草稿
-        "in_review": 1,   # PENDING_APPROVAL 待审批
-        "posted": 11,     # COMPLETED 已完成（统计口径 `status = 11`）
-        "void": 12,       # CANCELLED 已取消
+        "draft": 0, "in_review": 1, "posted": 11, "void": 12,
+    },
+    # SaleOrder：「0-草稿 1-待审核 2-待发货 3-部分发货 4-发货完成 5-交易完成 6-已取消」
+    "erp_sale_order": {
+        "draft": 0, "in_review": 1, "posted": 5, "void": 6,
+    },
+    # SalePreOrder：「0=草稿 1=审核中 2=待订货 3=部分订货 4=已订货 5=已完成 -1=已取消」
+    "erp_sale_pre_order": {
+        "draft": 0, "in_review": 1, "posted": 5, "void": -1,
+    },
+    # SaleExchange：「0草稿 1待审核 2已审核 4已完成 5已拒绝 6已取消」
+    "erp_sale_exchange": {
+        "draft": 0, "in_review": 1, "posted": 4, "void": 6,
+    },
+    # SaleReturn(退货申请)：「0草稿 1待审批 2已审批 3已完成 4已取消」
+    "erp_sale_return": {
+        "draft": 0, "in_review": 1, "posted": 3, "void": 4,
+    },
+    # PurchaseOrder：「0草稿/1待审批/2已审批/3已下达/4已取消/5履行中/6已完成」
+    "erp_purchase_order": {
+        "draft": 0, "in_review": 1, "posted": 6, "void": 4,
+    },
+    # CashTransfer：「状态 0-草稿 1-已记账 2-已取消」
+    "erp_cash_transfer": {
+        "draft": 0, "in_review": 0, "posted": 1, "void": 2,
+    },
+    # ExpenseDoc：「状态 0-草稿 1-已记账 2-已取消」
+    "erp_expense_doc": {
+        "draft": 0, "in_review": 0, "posted": 1, "void": 2,
+    },
+    # StockTake：「1 已保存，2 已盘点(处理完成)」
+    "erp_stock_take": {
+        "draft": 1, "in_review": 1, "posted": 2, "void": 1,
+    },
+    # 以下取自各自的 *Status 枚举（erp-purchase / erp-sales 包里）：
+    # InboundStatus：0草稿/1待审批/2已审批/3待收货/4已收货/5待质检/6已质检/7待入库/8已入库/9已完成/10已取消
+    "erp_purchase_inbound": {
+        "draft": 0, "in_review": 1, "posted": 9, "void": 10,
+    },
+    # ReceiptStatus：0草稿/1待审批/2已审批/3已拒绝/4待核销/5核销中/6已核销/7已完成/8已取消
+    "erp_receipt": {
+        "draft": 0, "in_review": 1, "posted": 6, "void": 8,
+    },
+    # ReturnStatus：0草稿/1待审批/2已审批/3已驳回/4已完成/5已取消
+    "erp_purchase_return": {
+        "draft": 0, "in_review": 1, "posted": 4, "void": 5,
+    },
+    # StockTransferStatus：0草稿/1待审批/2已审批/3已拒绝/4调拨中/5已完成/6已取消
+    "erp_stock_transfer": {
+        "draft": 0, "in_review": 1, "posted": 5, "void": 6,
     },
 }
 
@@ -515,6 +598,12 @@ def translate_status(table: str, record: Dict[str, Any]) -> None:
     """
     table_map = STATUS_SEMANTIC_BY_TABLE.get(table)
     if not table_map:
+        # 该表还没登记状态机 ⇒ **把 status 摘掉**，不要落 ql361 的原值。
+        # 原先的实现是"未登记就保持原值"，结果 4 万条出库单全写成 20、
+        # 销售订单写成 19/22/30 —— 页面按我们的字典解释，显示成不存在的状态码，
+        # 比留空更容易误导（空值至少不会让人误以为"已完成"）。
+        # 源值不会丢：`_attach_ext_info` 已把 status/statusname 兜进 ext_info。
+        record.pop("status", None)
         return
 
     semantic: Optional[str] = None
@@ -528,11 +617,14 @@ def translate_status(table: str, record: Dict[str, Any]) -> None:
         except (TypeError, ValueError):
             semantic = None
     if semantic is None:
+        record.pop("status", None)     # 认不出的状态值同样不写，避免落进陌生码
         return
 
     target = table_map.get(semantic)
     if target is not None:
         record["status"] = target
+    else:
+        record.pop("status", None)
 
 
 # ========================================================================
@@ -608,6 +700,128 @@ def map_ql361_to_ai_ready(bill_type: str, record: Dict[str, Any]) -> Optional[Di
         "table": target_table,
         "data": data,
     }
+
+
+# ========================================================================
+# 映射的**数据驱动**加载（sync_field_mapping 表优先，代码仅作种子）
+# ========================================================================
+#
+# 用户口径（2026-09-29）：「字段映射关系就是要写入数据表里面动态管理，
+# 这样同步平台有变动只需要修改映射关系，不需要改代码。」
+#
+# 所以运行时的优先级是：
+#   1. `sync_field_mapping` 表里该 (config_id, bill_type) 的记录（可在「设置 → 外链同步 →
+#      字段映射」页直接改，**改完无需改代码、无需重启**）；
+#   2. 表里没有时，回退到本文件的硬编码映射（保证首次接入/新类型仍能跑）。
+#
+# 表里存的是**已经裁剪好的单一目标列**（不像代码里是候选列表），所以规则更直接。
+
+# 进程内缓存 {(source_type, bill_type): (缓存时刻, 规则)}。
+# TTL 让"改了映射"在没有重启引擎的情况下也能在一段时间后自动生效。
+_DB_RULE_CACHE: Dict[Tuple[str, str], Tuple[float, Optional[Dict[str, List[Tuple[str, str, str]]]]]] = {}
+_DB_RULE_CACHE_TTL = 300.0      # 秒；改完映射最多等 5 分钟，或重启引擎立即生效
+
+
+def load_db_mappings(bill_type: str,
+                     source_type: str = "ql361",
+                     profile: str = "default") -> Optional[Dict[str, List[Tuple[str, str, str]]]]:
+    """
+    从 `sync_field_mapping` 读**该同步平台通用**的字段映射。
+
+    ★ 口径（用户 2026-09-29）：「这个字段映射关系和同步平台数据应该是**所有租户都可以通用的**！
+      只是 a 租户同步过来的就同步到自己的租户内」。所以：
+        · **映射规则**是**同步平台级**的 —— 一条记录服务所有租户，改一处全租户生效；
+          用 `source_config_id IS NULL` 标识（不挂在任何租户的配置下）。
+        · **同步过来的数据**才按租户隔离（写入时盖 `tenant_id`）。
+        · **登录账号等隐私**属于各租户的 `sync_data_source`（那条本来就按租户存）。
+
+     表里若还留着"挂在某个 config 下"的旧记录（早期按租户灌的那批），本函数**不读**它们，
+     避免"改了某个租户那份、别的租户不生效"这种隐蔽的不一致。
+
+    Returns:
+        `{"header": [(源字段, 目标列, 转换), ...], "detail": [...]}`；
+        没有通用记录时返回 None（调用方回退到代码里的种子映射）。
+        明细规则靠 `source_label` 前缀 `明细.` 区分（导出时的约定）。
+
+    说明：结果按 (source_type, bill_type) 进程内缓存 —— 一次同步要处理几万条记录，
+    不能每条都查库。改了映射需重启引擎生效（cache TTL 见下方）。
+    """
+    key = (source_type, bill_type, profile)
+    cached = _DB_RULE_CACHE.get(key)
+    if cached is not None and (time.time() - cached[0]) < _DB_RULE_CACHE_TTL:
+        return cached[1]
+    result = None
+    try:
+        import psycopg2
+        from config import settings
+        conn = psycopg2.connect(
+            host=settings.DB_HOST, port=settings.DB_PORT, user=settings.DB_USER,
+            password=settings.DB_PASSWORD, dbname=settings.DB_NAME, connect_timeout=5,
+        )
+        cur = conn.cursor()
+        # `source_config_id = 0` 是**约定值**：表示"该同步平台通用"，不属于任何租户的配置
+        #（表里这列是 NOT NULL，所以不能用 NULL 表达）。通用记录服务所有租户。
+        # `profile` 是**映射方案**：默认 default（= 平台通用那套）。配置里选了别的方案就取那套；
+        # 该方案一条都没有时**回退 default**，保证"不选方案"与改造前行为完全一致。
+        cur.execute(
+            "SELECT source_field, source_label, target_field, transform_type "
+            "FROM sync_field_mapping "
+            "WHERE source_config_id = 0 AND bill_type = %s AND profile = %s "
+            "  AND deleted = 0 AND status = 1 "
+            "ORDER BY sort_order",
+            (bill_type, profile),
+        )
+        fetched = cur.fetchall()
+        if not fetched and profile != "default":
+            cur.execute(
+                "SELECT source_field, source_label, target_field, transform_type "
+                "FROM sync_field_mapping "
+                "WHERE source_config_id = 0 AND bill_type = %s AND profile = 'default' "
+                "  AND deleted = 0 AND status = 1 "
+                "ORDER BY sort_order",
+                (bill_type,),
+            )
+            fetched = cur.fetchall()
+        header, detail = [], []
+        for src, label, tgt, conv in fetched:
+            if not src or not tgt:
+                continue
+            # 导出时把明细字段的 source_label 写成「明细.<字段>」以作区分
+            (detail if str(label or "").startswith("明细.") else header).append(
+                (src, tgt, conv or "direct"))
+        cur.close()
+        conn.close()
+        if header or detail:
+            result = {"header": header, "detail": detail}
+    except Exception as e:                       # noqa: BLE001
+        # 读表失败不能拖垮同步：静默回退代码默认（并留一行日志便于排查）
+        logger.warning("读取 sync_field_mapping 失败，回退代码默认映射: {}", str(e)[:120])
+        result = None
+    _DB_RULE_CACHE[key] = (time.time(), result)
+    return result
+
+
+def map_with_db_rules(record: Dict[str, Any],
+                      rules: List[Tuple[str, str, str]],
+                      target_table: str) -> Dict[str, Any]:
+    """
+    按**表里来的规则**映射一条记录（与 map_ql361_to_ai_ready 同语义，但目标列已确定）。
+
+    Args:
+        record:       源记录
+        rules:        [(源字段, 目标列, 转换), ...]
+        target_table: 目标主表名（仅用于返回结构对齐）
+    """
+    data: Dict[str, Any] = {}
+    for src_field, tgt_col, conv in rules:
+        raw = record.get(src_field)
+        if raw is None or (isinstance(raw, str) and raw.strip() == ""):
+            continue
+        value = transform_value(raw, conv)
+        if value is None:
+            continue
+        data[tgt_col] = value
+    return {"table": target_table, "data": data}
 
 
 # ========================================================================

@@ -19,6 +19,7 @@
         :footer="footerConfig"
         @action="handleAction"
         @field-change="handleFieldChange"
+        @picker-select="handlePickerSelect"
         @search-btn="handleSearchBtn"
         @draft="handleSaveDraft"
         @submit="handlePrimarySubmit"
@@ -269,6 +270,7 @@ const {
   handleAddProduct,
   handleRemoveProduct,
   handleFieldChange: baseFieldChange,
+  handlePickerSelect,
   handleSaveDraft,
   handleSubmit,
 } = useBillForm({
@@ -403,7 +405,7 @@ const headerConfig = computed<BillHeaderConfig>(() => ({
 // ═══ 基本信息字段（16 个，默认显示 12 隐藏 4） ═══
 const ALL_BASIC_INFO_FIELDS: BasicInfoField[] = [
   { key: 'orderNo', label: '编号', type: 'input', inlineLabel: true, width: 200, disabled: true },
-  { key: 'customerId', label: '结算单位', type: 'select', required: true, inlineLabel: true, width: 220, searchBtn: '+Q', loading: true },
+  { key: 'customerId', label: '结算单位', type: 'master', nameKey: 'customerName', picker: 'customer', required: true, inlineLabel: true, width: 220, searchBtn: '+Q', loading: true },
   { key: 'partnerCode', label: '客户编号', type: 'input', inlineLabel: true, width: 120, disabled: true },
   { key: 'handlerId', label: '经手人', type: 'select', required: true, inlineLabel: true, width: 180, searchBtn: '+Q', loading: true },
   { key: 'deptId', label: '部门', type: 'select', inlineLabel: true, width: 160, searchBtn: '+Q', loading: true },

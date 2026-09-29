@@ -35,6 +35,17 @@
           @expand-change="onExpandChange"
           @open-select-modal="handleOpenProductSelectModal"
         >
+          <!-- 图片真渲染（对照 erp/product/index.vue）：值是内链 /api/erp/md/image/view/{id}，浏览器按当前站点解析 -->
+          <template #imageCell="{ record }">
+            <a-image
+              v-if="record.imageUrl"
+              :src="record.imageUrl"
+              :width="40"
+              :height="40"
+              :preview="{ src: record.imageUrl }"
+            />
+            <span v-else>-</span>
+          </template>
           <template #actionCell="{ index, empty }">
             <template v-if="!empty">
               <a-space :size="2">
@@ -933,7 +944,9 @@ const {
   api: {
     create: (data: any) => retailOrderApi.create({ order: data, items: data.items }),
     update: (id: any, data: any) => retailOrderApi.update(id, { order: data, items: data.items }),
-    getById: (id: number) => retailOrderApi.getDetail(id).then((res: any) => res?.order || res),
+    // 后端返回的是 { order, items, payments } 三件套：必须整体交给 useBillForm
+    // （它按 data.items 装明细、按 data.order 展平主表；只回 res.order 会把明细和支付明细丢掉）
+    getById: (id: number | string) => retailOrderApi.getDetail(id),
   },
   redirectPath: '/sales/retail',
   optionTypes: ['warehouses', 'users', 'products'],
@@ -1332,7 +1345,7 @@ const detailColumns = computed<DetailColumnConfig[]>(() => { return ([
   { key: 'rowNo', title: '', type: 'rowNo', width: 40, fixed: 'left' },
   { key: 'action', title: '操作', type: 'action', slotName: 'actionCell', width: 50, fixed: 'left' },
   // 图片列
-  { key: 'imageUrl', title: '图片', type: 'slot', slotName: 'imageUrlCell', width: 60 },
+  { key: 'imageUrl', title: '图片', type: 'slot', slotName: 'imageCell', width: 60, align: 'center' },
   // 商品信息(8列)
   {
     key: 'productId', title: '商品名称', type: 'input', searchable: true,

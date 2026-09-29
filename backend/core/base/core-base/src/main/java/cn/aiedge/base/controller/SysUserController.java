@@ -47,11 +47,22 @@ public class SysUserController {
     /**
      * 校验目标账号与调用方属于同一租户（平台超管豁免）。
      *
-     * <p>`sys_user` 在多租户忽略表内（登录要跨租户按用户名查账号），`getById` / `updateById` 等
-     * **不会**自动带租户条件 —— 所以「按 id 操作某个账号」的越权校验必须在入口显式补，
-     * 否则一个租户管理员只要知道 id，就能读 / 改 / 删 / 重置 / 分配角色到别的租户的账号。
+     * <p>⚠️ 2026-09-29 更正一处**说反了的前提**：`sys_user` **不在**
+     * `MyBatisPlusConfig.IGNORE_TENANT_TABLES` 忽略清单里（清单里的是 `sys_tenant` / `sys_user_tenant` /
+     * `sys_menu` 等）。登录之所以能跨租户按用户名/手机号查账号，是因为 `SysUserMapper#selectByUsername` /
+     * `#selectListByPhoneForLogin` **各自显式标了 `@InterceptorIgnore(tenantLine = "true")`**，
+     * 而不是靠「整张表被忽略」。原注释写反了，会让人误以为 `getById` 不带租户条件。</p>
      *
-     * <p>口径与列表一致：**超管豁免、其余强制限本租户**。
+     * <p>因此真实行为是：按 id 查一个**别租户**的账号时，租户拦截器会把条件加进去 ⇒ 查不到 ⇒ 这里抛
+     * {@code notFound("用户不存在")}（实测：租户管理员拿别租户的用户 id 调 {@code PUT /{id}/status} 得到 404，
+     * 而不是下面那条 forbidden）。这反而更安全——**不泄露"该 id 在别租户存在"**，
+     * 所以这里保留 404 的表现，不去改成明确的 403。</p>
+     *
+     * <p>那本方法为什么还要存在？两条理由：① `@InterceptorIgnore` 的 mapper 方法（登录链路在用）**没有**租户条件，
+     * 谁把这类方法用到「按 id 操作」上就会失守；② 拦截器改写失败/被绕过时它是不依赖框架的第二道防线。
+     * 换言之这是**纵深防御**，不是当前唯一的拦截点。下面 `forbidden` 那一支因此正常路径下走不到，属于兜底。</p>
+     *
+     * <p>口径与列表一致：**超管豁免、其余强制限本租户**。</p>
      */
     private void assertSameTenant(Long targetUserId) {
         if (SecurityUtils.hasRole(SUPER_ADMIN_ROLE)) {

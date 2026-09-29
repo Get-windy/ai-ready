@@ -98,7 +98,7 @@
             :type="field.type"
             :label="field.label"
             :model-value="(modelValue as any)[field.key]"
-            :options="field.options"
+            :options="resolveFieldOptions(field)"
             :format="field.format"
             :precision="field.precision"
             :min="field.min"
@@ -109,10 +109,12 @@
             :remote-search="field.remoteSearch"
             :width="field.width"
             :view-mode="isViewMode"
+            :display-text="field.nameKey ? (modelValue as any)[field.nameKey] : ''"
             @update:model-value="(val: any) => emit('update:modelValue', { ...modelValue, [field.key]: val })"
             @change="(val: any) => emit('fieldChange', field.key, val)"
             @search-btn="emit('searchBtn', field.key, field.searchBtn)"
             @search="(v: string) => emit('search', field.key, v)"
+            @pick="openMasterPicker(field)"
           />
           <!-- 默认模式：使用 LabelField -->
           <LabelField
@@ -122,7 +124,7 @@
             :required="field.required"
             :model-value="(modelValue as any)[field.key]"
             :placeholder="field.placeholder"
-            :options="field.options"
+            :options="resolveFieldOptions(field)"
             :format="field.format"
             :precision="field.precision"
             :min="field.min"
@@ -133,10 +135,12 @@
             :remote-search="field.remoteSearch"
             :width="field.width"
             :view-mode="isViewMode"
+            :display-text="field.nameKey ? (modelValue as any)[field.nameKey] : ''"
             @update:model-value="(val: any) => emit('update:modelValue', { ...modelValue, [field.key]: val })"
             @change="(val: any) => emit('fieldChange', field.key, val)"
             @search-btn="emit('searchBtn', field.key, field.searchBtn)"
             @search="(v: string) => emit('search', field.key, v)"
+            @pick="openMasterPicker(field)"
           />
         </template>
         </div>
@@ -338,6 +342,14 @@
         </div>
       </slot>
     </div>
+
+    <!-- 主数据选择弹窗：type='master' 字段的「放大镜」（服务端搜索，不依赖下拉选项池） -->
+    <PartnerSelectModal
+      v-model:open="picker.open"
+      :title="picker.title"
+      :default-tab="picker.tab"
+      @select="handlePickerSelect"
+    />
   </div>
 </template>
 
@@ -351,9 +363,11 @@ import {
 } from '@ant-design/icons-vue'
 import InlineField from '@/components/FormField/InlineField.vue'
 import LabelField from '@/components/FormField/LabelField.vue'
+import PartnerSelectModal from '@/components/PartnerSelectModal/index.vue'
 import type {
   BillHeaderConfig,
   BasicInfoField,
+  BasicInfoFieldOption,
   BillTabConfig,
   TabField,
   SummaryRow,
@@ -449,7 +463,52 @@ const emit = defineEmits<{
   'draft': []
   'submit': []
   'tabChange': [tabKey: string]
+  /** type='master' 字段在弹窗里选中主数据后：业务页负责写回 id 并把该条并入选项池 */
+  'pickerSelect': [fieldKey: string, record: any]
 }>()
+
+// ── 主数据选择弹窗（type='master' 字段的「放大镜」）──
+const picker = reactive({
+  open: false,
+  fieldKey: '',
+  tab: 'customer' as 'customer' | 'supplier',
+  title: '往来单位选择',
+})
+
+/** 打开主数据选择弹窗（由字段的 pick 事件触发） */
+function openMasterPicker(field: BasicInfoField) {
+  if (!field?.key) return
+  picker.fieldKey = field.key
+  picker.tab = field.picker === 'supplier' ? 'supplier' : 'customer'
+  picker.title = field.picker === 'supplier' ? '供应商选择' : '客户选择'
+  picker.open = true
+}
+
+/** 弹窗选中：交给业务页写回（这里只负责关窗与转发） */
+function handlePickerSelect(record: any) {
+  picker.open = false
+  if (record) emit('pickerSelect', picker.fieldKey, record)
+}
+
+/**
+ * select 字段的选项（显示层兜底）。
+ *
+ * 单据里已存的 customerId/supplierId 若不在下拉选项池内（池按分页上限加载、数据量大时取不全），
+ * `<a-select>` 找不到匹配项就会直接显示原始雪花 ID。这里按 `xxxId → xxxName` 或字段声明的
+ * `nameKey` 从表单数据里取出名称，补一条仅用于显示/回显的选项 —— 显示从此与选项池规模无关。
+ */
+function resolveFieldOptions(field: BasicInfoField): BasicInfoFieldOption[] {
+  const opts = field.options || []
+  const md = (props.modelValue as Record<string, any>) || {}
+  const id = md?.[field.key]
+  if (id === undefined || id === null || id === '') return opts
+  const key = String(field.key)
+  const nameKey = field.nameKey || (key.endsWith('Id') ? key.slice(0, -2) + 'Name' : '')
+  const name = nameKey ? md?.[nameKey] : ''
+  if (name === undefined || name === null || name === '') return opts
+  if (opts.some((o: any) => String(o.value) === String(id))) return opts
+  return [{ label: String(name), value: id }, ...opts]
+}
 
 const activeTab = ref(props.tabs?.[0]?.key || '')
 
@@ -487,13 +546,26 @@ const filterOption = (input: string, option: any) => {
   return text.toString().toLowerCase().includes(input.toLowerCase())
 }
 
+/**
+ * 只读展示的兜底取值：值在选项里找不到 label 时，按 `xxxId → xxxName` 从表单数据取名称，
+ * 取不到才退回原始值。避免只读态出现雪花 ID。
+ */
+function fallbackDisplayName(key: string, raw: any, nameKey?: string): string {
+  const md = (props.modelValue as Record<string, any>) || {}
+  const k = String(key)
+  const nk = nameKey || (k.endsWith('Id') ? k.slice(0, -2) + 'Name' : '')
+  const name = nk ? md[nk] : undefined
+  if (name !== undefined && name !== null && name !== '') return String(name)
+  return String(raw)
+}
+
 /** 获取基本信息字段的显示值（查看模式） */
 function getFieldDisplayValue(field: BasicInfoField): string {
   const raw = (props.modelValue as any)?.[field.key]
   if (raw === undefined || raw === null || raw === '') return '—'
   if (field.type === 'select' && field.options) {
     const opt = field.options.find(o => o.value === raw)
-    return opt?.label || String(raw)
+    return opt?.label || fallbackDisplayName(field.key, raw, field.nameKey)
   }
   return String(raw)
 }
@@ -504,7 +576,7 @@ function getTabFieldDisplayValue(tf: TabField): string {
   if (raw === undefined || raw === null || raw === '') return '—'
   if (tf.type === 'select' && tf.options) {
     const opt = tf.options.find(o => o.value === raw)
-    return opt?.label || String(raw)
+    return opt?.label || fallbackDisplayName(tf.key, raw)
   }
   return String(raw)
 }

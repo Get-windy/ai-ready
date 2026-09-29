@@ -150,7 +150,14 @@
                 <span :class="nameClass(record)">{{ record.productName || '-' }}</span>
               </template>
               <template #imageCell="{ record }">
-                <span v-if="record.image" class="cell-image">{{ record.image }}</span>
+                <a-image
+                  v-if="record.image"
+                  :src="record.image"
+                  :width="36"
+                  :height="36"
+                  style="object-fit: cover; border-radius: 4px"
+                  :preview="{ src: record.image }"
+                />
                 <span v-else class="cell-empty">-</span>
               </template>
               <template #uploadCell>

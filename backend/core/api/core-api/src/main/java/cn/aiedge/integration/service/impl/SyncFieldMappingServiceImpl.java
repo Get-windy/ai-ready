@@ -24,6 +24,12 @@ import java.util.*;
 @Transactional
 public class SyncFieldMappingServiceImpl implements SyncFieldMappingService {
 
+    @Override
+    public SyncFieldMapping getById(Long id) {
+        return fieldMappingMapper.selectById(id);
+    }
+
+
     private final SyncFieldMappingMapper fieldMappingMapper;
 
     private Long getCurrentTenantId() {

@@ -1,6 +1,7 @@
 package cn.aiedge.dict.service.impl;
 
 import cn.aiedge.cache.service.CacheService;
+import cn.aiedge.common.exception.BusinessException;
 import cn.aiedge.common.utils.BeanCopyUtils;
 import cn.aiedge.dict.dto.DictItemDTO;
 import cn.aiedge.dict.mapper.DictItemMapper;
@@ -45,7 +46,7 @@ public class DictItemServiceImpl implements DictItemService {
         // 检查字典类型是否存在
         DictType dictType = dictTypeMapper.selectById(dictItemDTO.getDictTypeId());
         if (dictType == null) {
-            throw new RuntimeException("字典类型不存在");
+            throw BusinessException.notFound("字典类型不存在");
         }
         
         // 检查同一字典类型下项值的唯一性
@@ -53,7 +54,7 @@ public class DictItemServiceImpl implements DictItemService {
         DictItem exist = dictItemMapper.selectByDictCodeAndValue(dictType.getDictCode(), 
             dictItemDTO.getItemValue(), tenantId);
         if (exist != null) {
-            throw new RuntimeException("字典项值已存在: " + dictItemDTO.getItemValue());
+            throw BusinessException.badRequest("字典项值已存在: " + dictItemDTO.getItemValue());
         }
         
         DictItem dictItem = new DictItem();
@@ -120,7 +121,7 @@ public class DictItemServiceImpl implements DictItemService {
     public boolean update(DictItemDTO dictItemDTO) {
         DictItem exist = dictItemMapper.selectById(dictItemDTO.getId());
         if (exist == null) {
-            throw new RuntimeException("字典项不存在");
+            throw BusinessException.notFound("字典项不存在");
         }
         
         // 检查同一字典类型下项值的唯一性（排除自己）
@@ -130,7 +131,7 @@ public class DictItemServiceImpl implements DictItemService {
             DictItem same = dictItemMapper.selectByDictCodeAndValue(dictType.getDictCode(), 
                 dictItemDTO.getItemValue(), tenantId);
             if (same != null) {
-                throw new RuntimeException("字典项值已存在: " + dictItemDTO.getItemValue());
+                throw BusinessException.badRequest("字典项值已存在: " + dictItemDTO.getItemValue());
             }
         }
         
@@ -159,9 +160,9 @@ public class DictItemServiceImpl implements DictItemService {
     public boolean delete(Long id) {
         DictItem exist = dictItemMapper.selectById(id);
         if (exist == null) {
-            throw new RuntimeException("字典项不存在");
+            throw BusinessException.notFound("字典项不存在");
         }
-        
+
         // 检查是否有子字典项
         long childCount = dictItemMapper.selectCount(
             new LambdaQueryWrapper<DictItem>()
@@ -169,7 +170,7 @@ public class DictItemServiceImpl implements DictItemService {
                 .eq(DictItem::getDeleted, 0)
         );
         if (childCount > 0) {
-            throw new RuntimeException("存在子字典项，无法删除");
+            throw BusinessException.badRequest("该字典项下还有子字典项，请先删除子字典项");
         }
         
         dictItemMapper.deleteById(id);
@@ -281,13 +282,13 @@ public class DictItemServiceImpl implements DictItemService {
     public boolean updateStatus(Long id, String status) {
         DictItem exist = dictItemMapper.selectById(id);
         if (exist == null) {
-            throw new RuntimeException("字典项不存在");
+            throw BusinessException.notFound("字典项不存在");
         }
 
         // 状态口径统一为大写：外部若传 'enabled'，直接落库后读取侧（'ENABLED'）会立刻查不到
         String normalized = DictItem.Status.normalize(status);
         if (normalized == null) {
-            throw new RuntimeException("状态不能为空");
+            throw BusinessException.badRequest("状态不能为空");
         }
         exist.setStatus(normalized);
         dictItemMapper.updateById(exist);

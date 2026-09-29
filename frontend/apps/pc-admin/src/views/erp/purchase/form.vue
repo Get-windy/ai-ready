@@ -8,6 +8,7 @@
     :footer="footerConfig"
     @action="handleAction"
     @field-change="handleFieldChange"
+    @picker-select="handlePickerSelect"
     @draft="handleSaveDraft"
     @submit="handleSubmit"
   >
@@ -20,7 +21,19 @@
         :storage-key="'purchase-order-form-columns'"
         @cell-change="handleCellChange"
         @expand-change="onExpandChange"
+        @open-select-modal="handleOpenProductSelectModal"
       >
+        <!-- 图片真渲染（对照 erp/product/index.vue）；同步来的 image 是内链，浏览器按当前站点解析 -->
+        <template #imageCell="{ record }">
+          <a-image
+            v-if="record.image"
+            :src="record.image"
+            :width="40"
+            :height="40"
+            :preview="{ src: record.image }"
+          />
+          <span v-else>-</span>
+        </template>
         <template #actionCell="{ index }">
           <a-space :size="2">
             <a-button type="link" size="small" class="action-add-btn" @click="handleInsertProduct(index)">
@@ -242,6 +255,7 @@ const {
   handleAddProduct,
   handleRemoveProduct,
   handleFieldChange: baseFieldChange,
+  handlePickerSelect,
   handleSaveDraft,
   handleSubmit,
   totalQuantity,
@@ -363,6 +377,8 @@ const {
       model: p.model,
       origin: p.origin,
       brand: p.brand,
+      // 图片列要能渲染就必须把值带进来（原先没取 ⇒ 图片列恒空）
+      image: p.image || p.imageUrl || '',
       unit: p.unit,
       smallUnit: p.smallUnit,
       quantity: p.quantity,
@@ -582,6 +598,11 @@ const basicInfoFields = computed<BasicInfoField[]>(() =>
     .filter((f) => pageConfig[f.key]?.visible !== false)
     .map((f) => ({
       ...f,
+      // 供应商：对齐 ql361 —— 显示单据带回的 supplierName 文本，点 +Q 弹往来单位选择（服务端搜索），
+      // 不再用 a-select + 选项池反查 label（池里缺该供应商时会显示成雪花 ID）。
+      ...(f.key === 'supplierId'
+        ? { type: 'master' as const, nameKey: 'supplierName', picker: 'supplier' as const }
+        : {}),
       options: f.key === 'supplierId'
         ? (optionRefs.suppliers || []).map((s: any) => ({ label: s.name, value: s.id }))
         : f.key === 'warehouseId'
@@ -656,8 +677,13 @@ const footerConfig = computed<BillFooterConfig>(() => ({
 const detailColumns = computed<DetailColumnConfig[]>(() => [
   { key: 'rowNo', title: '', type: 'rowNo', width: 40, fixed: 'left' },
   { key: 'action', title: '操作', type: 'action', slotName: 'actionCell', width: 50, fixed: 'left' },
-  { key: 'image', title: '图片', type: 'input', width: 60, defaultHidden: true },
-  { key: 'productId', title: '商品名称', type: 'select', width: 200, options: optionRefs.products.map((p: any) => ({ value: p.id, label: p.name })) },
+  // 图片列必须是 slot：type:'input' 会被当文本框渲染 ⇒ 页面显示 `/api/erp/md/image/view/xxx` 路径文本
+  { key: 'image', title: '图片', type: 'slot', slotName: 'imageCell', width: 60, align: 'center', defaultHidden: true },
+  {
+    // 对齐 ql361：显示记录自带的 productName，点单元格直接弹商品选择器（服务端分页搜索）
+    key: 'productId', title: '商品名称', type: 'input', searchable: true, modalPicker: true,
+    width: 200, options: optionRefs.products.map((p: any) => ({ value: p.id, label: p.name })),
+  },
   { key: 'itemCode', title: '货号', type: 'input', width: 100 },
   { key: 'barcode', title: '条码', type: 'input', width: 120 },
   { key: 'specification', title: '规格', type: 'input', width: 100 },

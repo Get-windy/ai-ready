@@ -263,6 +263,8 @@ class TenantSyncOrchestrator:
             tenant_id=tenant_id,
             config_id=config_id,
             config_name=config.get("display_name") or source_type,
+            # 该配置选的映射方案（`sync_data_source.mapping_profile`，缺省 default = 平台通用）
+            mapping_profile=config.get("mapping_profile") or "default",
             trigger_type=trigger_type,
             page_size=self.page_size,
             page_delay=self.page_delay,

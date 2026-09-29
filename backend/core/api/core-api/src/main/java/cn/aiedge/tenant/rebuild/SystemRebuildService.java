@@ -51,15 +51,16 @@ import java.util.function.BiFunction;
  *  6 商品          → erp_product 及其从属数据（条码/等级价/图片/单位/属性值/货位绑定/推荐关系）+ erp_product_category
  *  7 仓库区域      → erp_warehouse_category + wms_location（对标描述含「和所有货位信息」）
  *  8 货位信息      → wms_location
- *  9 往来单位      → biz_party + biz_party_contact + biz_party_address（经 party_id）
- *                    + shop_user_party_link（经 party_id）
+ *  9 往来单位      → biz_party + biz_party_contact + shop_user_party_link（经 party_id）
  * 10 职员          → hr_employee
  * 11 操作员        → sys_user（排除本人与超管）+ sys_user_role + sys_user_tenant
  * 12 发票          → invoice
  * </pre>
- * <p>其中 {@code biz_party_address} / {@code shop_user_party_link} <b>无 tenant_id 列</b>，
+ * <p>其中 {@code shop_user_party_link} <b>无 tenant_id 列</b>，
  * 经关联列 {@code party_id → biz_party.tenant_id} 子查询限定租户清理（见 {@link #delByParent}）；
  * 预检会校验「关联列存在 + 父表有 tenant_id」，任何一项缺失即整体拒绝。</p>
+ * <p>⚠️ 2026-09-29 变更：原先还含 {@code biz_party_address}，该表**无实体、无写入、无读取**
+ * （「往来单位多地址」从未实现），已在 V11.562.0 DROP，故从本清单移除，不再做那记空操作删除。</p>
  * <p>⚠️ 如实登记的缺口（见每个 {@link Scope#note()}）：{@code biz_party_role} 是**无租户维度的
  * 往来单位角色字典**（不挂在 biz_party 上），无法限定租户 → <b>不清</b>，页面提示；
  * 其余从属表（发票明细、HR 合同、联系人渠道/证件等）为保守起见也未纳入。</p>
@@ -174,7 +175,7 @@ public class SystemRebuildService {
     /**
      * 真删 —— <b>本表无 {@code tenant_id} 列</b>的子表：经父表子查询限定租户。
      *
-     * <p>2026-09-18 补齐 README §10.5 缺口：{@code biz_party_address} / {@code shop_user_party_link}
+     * <p>2026-09-18 补齐 README §10.5 缺口：{@code shop_user_party_link}
      * 自身没有 {@code tenant_id}（实测 information_schema），原先整表被挡在预检之外、**完全不清**；
      * 但两者都经外键列挂在<b>有 tenant_id 的主表</b>（{@code biz_party}）上，故改为：</p>
      * <pre>
@@ -308,15 +309,15 @@ public class SystemRebuildService {
         list.add(new Scope("partner", "往来单位", "清除所有客户、供应商信息，包含互联好友",
                 List.of(
                         // 无 tenant_id 列的子表：经 party_id → biz_party 子查询限定租户（先删子表，再删主表）
-                        delByParent("biz_party_address", "party_id", "biz_party",
-                                "往来单位地址（收货/开票地址）。本表无 tenant_id 列（实测），经关联列 party_id → biz_party.tenant_id 限定租户"),
+                        // ⚠️ 原此处还有 biz_party_address（往来单位多地址）——该表无实体/无写入/无读取，
+                        //    已在 V11.562.0 DROP（2026-09-29），故移除这条空操作；见 docs/遗留孤儿表清理方案-20260929.md §2.3
                         delByParent("shop_user_party_link", "party_id", "biz_party",
                                 "商城买家 ↔ 往来单位的互联关联（对标文案「包含互联好友」）。本表无 tenant_id 列（实测），"
                                         + "经关联列 party_id → biz_party.tenant_id 限定租户；不按 shop_user_id 方向关联，避免删到他租户买家账号的关联行"),
                         del("biz_party_contact", null, "往来单位的联系人关联"),
                         del("biz_party", null)),
                 "客户/供应商主数据现落在 biz_party（erp_partner 为历史表，已无写入）。"
-                        + "biz_party_address / shop_user_party_link 无 tenant_id 列，改经父表 biz_party 子查询限定租户清理。"
+                        + "shop_user_party_link 无 tenant_id 列，改经父表 biz_party 子查询限定租户清理。"
                         + "biz_party_role **仍不清**：它是「往来单位角色」字典（role_name/role_code，无 tenant_id 列），"
                         + "不挂在 biz_party 上（biz_party 只用 roles 字符串存角色码），无法限定租户 → 宁可不做，不越权删。"
                         + "biz_party_contact 的渠道/证件附属表未纳入（保守）。"));

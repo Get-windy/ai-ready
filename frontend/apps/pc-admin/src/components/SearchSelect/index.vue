@@ -52,10 +52,16 @@ const props = withDefaults(defineProps<{
   modelValue?: string | number | null
   options?: SearchSelectOption[]
   placeholder?: string
+  /**
+   * 未输入时的显示文本。有值时优先于「从 options 按 value 反查 label」。
+   * 用于显示记录自带的名称字段：选项池里没有该条时也不会显示为空。
+   */
+  displayLabel?: string
 }>(), {
   modelValue: undefined,
   options: () => [],
   placeholder: '请搜索',
+  displayLabel: '',
 })
 
 const emit = defineEmits<{
@@ -73,9 +79,10 @@ const highlightIndex = ref(-1)
 const showDropdown = ref(false)
 const dropdownStyle = ref<Record<string, string>>({})
 
-// ── 显示文本：有查询用查询，否则显示选中项的 label ──
+// ── 显示文本：有查询用查询 → 传入的 displayLabel → 从 options 反查 label ──
 const displayText = computed(() => {
   if (query.value) return query.value
+  if (props.displayLabel) return props.displayLabel
   if (props.modelValue != null && props.options) {
     const opt = props.options.find(o => o.value === props.modelValue)
     if (opt) return opt.label

@@ -91,7 +91,10 @@ public class DataMaintenanceProperties {
                 "sys_login_log",
                 "sys_audit_log",
                 "sys_system_log",
-                "sys_job_log",
+                // "sys_job_log" 已于 2026-09-29 移除：它是**已废弃的旧调度设计**的日志表
+                //（sys_job / sys_scheduled_task 已在 V11.547.0 删掉），在用的调度日志是 scheduled_task_log。
+                // 这条是死条目 —— 表不存在时会被白名单的 information_schema 存在性校验静默过滤，
+                // 留着只会误导后来者。详见 docs/遗留孤儿表清理方案-20260929.md §2.2。
                 "scheduled_task_log",
                 "api_access_log",
                 "gateway_log",

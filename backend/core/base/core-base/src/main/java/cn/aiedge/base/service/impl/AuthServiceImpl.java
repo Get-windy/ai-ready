@@ -75,7 +75,11 @@ public class AuthServiceImpl implements AuthService {
             throw BusinessException.badRequest("用户名或密码错误");
         }
 
-        if (user.getStatus() != 1) {
+        // ⚠️ 必须 null 安全：status 是 Integer 且 DDL 允许 NULL（旧数据 / 直连库写入都可能留 NULL），
+        // 写成 `getStatus() != 1` 会**拆箱 NPE** → 500，而不是「用户已被禁用」。
+        // 语义与原来一致：NULL = 非启用 = 拒绝登录（不因为空值放宽登录门）。
+        // 与 SysUserServiceImpl#verifyCredentials 同口径（那边用 !Objects.equals(user.getStatus(), 1)）。
+        if (user.getStatus() == null || user.getStatus() != 1) {
             throw BusinessException.badRequest("用户已被禁用");
         }
 

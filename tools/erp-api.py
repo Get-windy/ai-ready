@@ -11,11 +11,15 @@
 
 约定：参数 `k=v` 作为 query；单个以 `{` 开头的参数作为 JSON body。
 """
+import io
 import json
 import os
 import sys
 
 import requests
+
+# Windows 控制台默认 GBK，接口返回里的中文/符号（⚠ 等）会直接抛 UnicodeEncodeError
+sys.stdout = io.TextIOWrapper(sys.stdout.buffer, encoding="utf-8", errors="replace")
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 SESSION = os.path.join(HERE, "out", "erp-session.json")

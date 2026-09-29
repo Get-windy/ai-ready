@@ -38,6 +38,15 @@ public class SyncDataSourceConfig {
     /** 登录密码（加密存储） */
     private String sourcePassword;
 
+    /**
+     * 是否已配置密码 —— **只读派生字段，不落库**。
+     *
+     * 查询接口会把 `sourcePassword` 抹掉后再返回（绝不把明文密码发给前端），
+     * 前端靠这个标志决定密码框显示占位掩码还是空；编辑时留空即表示"不修改密码"。
+     */
+    @TableField(exist = false)
+    private Boolean hasPassword;
+
     /** API 基础地址 */
     private String baseUrl;
 
@@ -52,6 +61,14 @@ public class SyncDataSourceConfig {
 
     /** 同步单据类型列表 (JSON) */
     private String billTypes;
+
+    /**
+     * 该配置使用的**字段映射方案**（默认 default）。
+     *
+     * default = 平台通用映射（`sync_field_mapping` 里 `source_config_id=0`、`profile='default'`
+     * 那一套，全租户共用）；如需为该配置单独用另一套，在「字段映射」页里另建方案并在此指定。
+     */
+    private String mappingProfile;
 
     /** 同步方向: inbound=外部→系统, outbound=系统→外部, bidirectional=双向 */
     private String syncDirection;

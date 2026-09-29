@@ -63,6 +63,14 @@ public class SyncFieldMapping {
     /** 状态: 1=启用, 0=禁用 */
     private Integer status;
 
+    /**
+     * **字段映射方案**名（默认 default）。
+     *
+     * 同一平台可以并存多套映射：`default` 是平台通用那套（全租户共用）；
+     * 需要在某个租户上用不同映射时，另起一个方案名，并在「同步配置」里指定。
+     */
+    private String profile;
+
     /** 逻辑删除 */
     @TableLogic
     @TableField("deleted")

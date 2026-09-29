@@ -50,6 +50,13 @@ public class MyBatisPlusConfig {
         // 与 sys_menu / sys_permission / sys_role_permission 同性质、同处置。
         "sys_module_permission",
         "sys_user_tenant",        // 用户租户关联表（登录时按用户名跨租户找账号，需要无过滤）
+        // 外链同步的**字段映射规则**（2026-09-29）：它是**同步平台级、全租户通用**的，
+        // 通用记录行上 tenant_id 恒为 0（表里 `source_config_id = 0` 表示"该平台通用"）。
+        // 不忽略时：页面按 (configId, billType) 查会被注入 `AND tenant_id = <会话租户>`
+        // → 通用那份一行都读不到 → 「字段映射」页永远空白，用户还以为"本来就没配置"。
+        // 与 sys_module_permission 同性质（平台级参考数据）、同处置。
+        // ⚠️ 同步过来的**业务数据**不在此列 —— 那些照常按租户隔离。
+        "sync_field_mapping",
         // ⚠️ `sys_user` **已于 2026-09-18 从本清单移出**（原注释：「用户表（登录时需要无租户过滤查询）」）。
         //    历史问题：整表不隔离 → 除登录之外的**所有** sys_user 查询都没有租户条件，
         //    于是 `selectUserPage` 的租户条件只能靠 HTTP 查询参数传入（不传＝全库可见），
@@ -110,9 +117,11 @@ public class MyBatisPlusConfig {
         //    现在：客户等级关系已迁到 `biz_party_customer_grade`（有 tenant_id）；
         //    本表补上了 tenant_id 列（从 biz_party.tenant_id 回填），只服务「其他」类型，
         //    与其他三张关系表同口径**按会话租户自动过滤** ⇒ 必须移出，否则会变成跨租户可见。
-        // 同属资料域「往来单位子表」且**无 tenant_id 列**的其余 4 张表（真库已核，一次性收口同一类问题）：
+        // 同属资料域「往来单位子表」且**无 tenant_id 列**的其余 3 张表（真库已核，一次性收口同一类问题）：
         // 租户归属均由 party_id 指向的 biz_party 决定，故不注入租户条件；不登记则任一查询都会整事务中止。
-        "biz_party_address",
+        // ⚠️ `biz_party_address` 已于 2026-09-29 从本清单**移除并 DROP**（V11.548.0）——
+        //    它无实体、无写入、无读取（「往来单位多地址」从未实现），留着只是指向空表的死条目。
+        //    见 docs/遗留孤儿表清理方案-20260929.md §2.3。
         "biz_party_role",
         "biz_party_transaction",
         "biz_customer_grade_price",

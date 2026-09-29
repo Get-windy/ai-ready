@@ -315,6 +315,7 @@
                     <SearchSelect
                       :model-value="editingCell?.editing"
                       :options="resolveColumnOptions(col, record)"
+                      :display-label="resolveCellLabel(col, record)"
                       :placeholder="col.placeholder || '搜索'"
                       @update:model-value="(val: any) => onEditorInput(val)"
                       @open-select-modal="handleOpenSelectModal(record, rowIndex, col.key)"
@@ -507,6 +508,13 @@
       :hide-on-single-page="false"
       @change="onPageChange"
     />
+
+    <!-- 内置商品选择器（对齐 ql361：点商品单元格直接弹选择框，服务端分页搜索，不依赖选项池是否完整） -->
+    <ProductSelectModal
+      v-model:open="productPicker.open"
+      :multiple="false"
+      @confirm="onProductPicked"
+    />
   </div>
 </template>
 
@@ -517,6 +525,8 @@ import { Modal, Button, Checkbox, Select, InputNumber, Input, Tabs } from 'ant-d
 import type { DetailColumnConfig, ColumnSetting, DetailColumnOption } from './types'
 import SearchSelect from '@/components/SearchSelect/index.vue'
 import StandardPagination from '@/components/Pagination/Pagination.vue'
+import ProductSelectModal from '@/components/ProductSelectModal/index.vue'
+import { mergeProductIntoActiveForm } from '../useBillForm'
 
 defineOptions({ name: 'BillDetailTable' })
 
@@ -1315,9 +1325,41 @@ function resolveColumnOptions(col: DetailColumnConfig, record: any): DetailColum
   return col.options || []
 }
 
-/** 单元格非编辑态文本（select/searchable 显示所选 option 的 label） */
+/**
+ * 解析该列记录自带的名称字段（对标 ql361：主数据字段显示的是记录里的名称文本，不查选项池）。
+ * 优先用 col.labelField；否则按 `xxxId → xxxName` 推断，且该字段确实存在于记录上才采用。
+ */
+function resolveLabelField(col: DetailColumnConfig, record: any): string {
+  if (col.labelField) return col.labelField
+  const key = String(col.key ?? '')
+  if (key.endsWith('Id') && record) {
+    const cand = key.slice(0, -2) + 'Name'
+    if (cand in record) return cand
+  }
+  return ''
+}
+
+/** 该单元格的记录自带名称（取不到返回空串），供编辑器在未输入时回显，避免显示成空或 ID */
+function resolveCellLabel(col: DetailColumnConfig, record: any): string {
+  const labelField = resolveLabelField(col, record)
+  if (!labelField) return ''
+  const name = record?.[labelField]
+  return name === null || name === undefined ? '' : String(name)
+}
+
+/**
+ * 单元格非编辑态文本。
+ * 取值优先级：① 记录自带的名称字段 → ② 选项池按 value 反查 label → ③ 原始值。
+ * ⚠️ 若只做 ②，池里缺该条时会退化成显示雪花 ID —— 这正是「商品名称/客户是一串数字」的根因，
+ *    所以 ① 必须在前（详情接口本来就返回 productName / customerName）。
+ */
 function getCellText(col: DetailColumnConfig, record: any): string {
   const val = record?.[col.key]
+  const labelField = resolveLabelField(col, record)
+  if (labelField) {
+    const name = record?.[labelField]
+    if (name !== null && name !== undefined && String(name) !== '') return String(name)
+  }
   const options = resolveColumnOptions(col, record)
   if ((col.type === 'select' || col.searchable) && options.length) {
     const opt = options.find((o: any) => String(o.value) === String(val))
@@ -1327,9 +1369,60 @@ function getCellText(col: DetailColumnConfig, record: any): string {
   return String(val)
 }
 
+// ── 内置商品选择器（对齐 ql361：点商品单元格直接弹选择框，服务端分页搜索）──
+const productPicker = reactive({
+  open: false,
+  rowIndex: -1,
+  record: null as any,
+  fieldKey: 'productId',
+})
+
+function openProductPicker(rowIndex: number, record: any, col: DetailColumnConfig) {
+  productPicker.rowIndex = rowIndex
+  productPicker.record = record
+  productPicker.fieldKey = col.key
+  productPicker.open = true
+}
+
+/**
+ * 选中商品后：① 并入当前表单的商品池（页面的 handleCellChange 会按 productId 从池里带出
+ * 规格/单位/价格等）；② 回填商品标识与几个通用显示字段；③ emit cellChange 让页面逻辑接管
+ * （定价、库存查询、金额重算…）。
+ */
+function onProductPicked(rows: any[]) {
+  productPicker.open = false
+  const p = Array.isArray(rows) ? rows[0] : rows
+  const record = productPicker.record
+  const fieldKey = productPicker.fieldKey
+  productPicker.record = null
+  if (!p || !record) return
+  mergeProductIntoActiveForm(p)
+  record[fieldKey] = p.id
+  const map: Record<string, any> = {
+    productName: p.name || '',
+    productCode: p.code || '',
+    itemCode: p.code || '',
+    barcode: p.barcode || '',
+    specification: p.specification || '',
+    unit: p.unit || '',
+  }
+  for (const [k, v] of Object.entries(map)) {
+    if (k in record) record[k] = v
+  }
+  emit('cellChange', record, fieldKey, p.id)
+}
+
 /** 进入编辑态（点击 / 回车） */
 function enterEdit(rowIndex: number, col: DetailColumnConfig, record: any) {
   if (!isEditableText(col, record)) return
+  // 商品列：对齐 ql361 —— 点击直接弹「商品选择器」，不走内联下拉。
+  // 判定：显式 modalPicker，或本项目约定的商品列 key='productId'。
+  // ⚠️ 不能放宽成「searchable 且以 Id 结尾」——货位列（locationId/toLocationId/fromLocationId）
+  //    也满足该形状，会被误弹成商品选择器。其它主数据列需要弹窗时请显式配 modalPicker。
+  if (col.modalPicker || (col.searchable && col.key === 'productId')) {
+    openProductPicker(rowIndex, record, col)
+    return
+  }
   const raw = record[col.key]
   editingCell.value = {
     rowIndex,

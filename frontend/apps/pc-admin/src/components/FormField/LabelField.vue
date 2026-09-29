@@ -12,8 +12,31 @@
       </template>
       <!-- 编辑模式 -->
       <template v-else>
+        <!-- 主数据字段：显示记录自带的名称文本 + 选择按钮（对齐 ql361；显示不依赖选项池） -->
+        <div
+          v-if="type === 'master'"
+          class="master-picker"
+        >
+          <a-input
+            :value="masterText"
+            :placeholder="placeholder || label"
+            :disabled="disabled"
+            readonly
+            size="small"
+            class="master-picker__text"
+            @click="emit('pick')"
+          />
+          <a-button
+            size="small"
+            :disabled="disabled"
+            class="master-picker__btn"
+            @click="emit('pick')"
+          >
+            {{ searchBtn || '+Q' }}
+          </a-button>
+        </div>
         <a-select
-          v-if="type === 'select'"
+          v-else-if="type === 'select'"
           :value="modelValue"
           :placeholder="placeholder || '请选择'"
           show-search
@@ -100,7 +123,7 @@
         />
         <!-- 搜索按钮 -->
         <a-button
-          v-if="searchBtn"
+          v-if="searchBtn && type !== 'master'"
           type="link"
           size="small"
           class="label-search-btn"
@@ -155,6 +178,11 @@ const props = withDefaults(defineProps<{
   width?: 'default' | 'narrow' | 'wide' | number
   /** 查看模式 */
   viewMode?: boolean
+  /**
+   * 显示文本（如单据返回的 customerName）。有值时优先于"从 options 反查 label"，
+   * 使显示与下拉选项池解耦 —— 池里缺该条也不会显示成雪花 ID。
+   */
+  displayText?: string
 }>(), {
   type: 'input',
   required: false,
@@ -164,6 +192,7 @@ const props = withDefaults(defineProps<{
   remoteSearch: false,
   width: 'default',
   viewMode: false,
+  displayText: '',
 })
 
 const emit = defineEmits<{
@@ -171,6 +200,8 @@ const emit = defineEmits<{
   'change': [value: any]
   'searchBtn': []
   'search': [keyword: string]
+  /** type='master'：请求打开主数据选择弹窗 */
+  'pick': []
 }>()
 
 function emitValue(val: any) {
@@ -182,8 +213,19 @@ const filterOption = (input: string, option: any) => {
   return text.toString().toLowerCase().includes(input.toLowerCase())
 }
 
-/** 查看模式的显示值 */
+/**
+ * master 模式显示文本：优先记录自带的名称；单据接口没返回该名称字段时降级用选项池 label；
+ * 都取不到则留空（不显示雪花 ID）。
+ */
+const masterText = computed(() => {
+  if (props.displayText) return props.displayText
+  const opt = (props.options || []).find((o: any) => String(o.value) === String(props.modelValue))
+  return opt?.label || ''
+})
+
 const displayValue = computed(() => {
+  // 传入 displayText（记录自带名称）时优先，显示与选项池解耦
+  if (props.displayText) return props.displayText
   if (props.modelValue === undefined || props.modelValue === null || props.modelValue === '') return '—'
   if (props.type === 'select' && props.options) {
     const opt = props.options.find(o => o.value === props.modelValue)
@@ -201,6 +243,25 @@ const displayValue = computed(() => {
   min-width: 0;
   flex: 1;
   min-width: 120px;
+}
+
+/* 主数据字段：名称输入框 + 选择按钮（对齐 ql361） */
+.master-picker {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  width: 100%;
+}
+
+.master-picker__text {
+  flex: 1;
+  min-width: 0;
+  cursor: pointer;
+}
+
+.master-picker__btn {
+  flex: 0 0 auto;
+  padding: 0 6px;
 }
 
 .label-field--narrow {

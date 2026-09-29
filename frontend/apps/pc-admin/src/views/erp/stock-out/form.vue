@@ -80,6 +80,17 @@
             @cell-change="handleCellChange"
             @expand-change="onExpandChange"
           >
+            <!-- 图片真渲染（对照 erp/product/index.vue）：值是内链 /api/erp/md/image/view/{id}，浏览器按当前站点解析 -->
+            <template #imageCell="{ record }">
+              <a-image
+                v-if="record.image"
+                :src="record.image"
+                :width="40"
+                :height="40"
+                :preview="{ src: record.image }"
+              />
+              <span v-else>-</span>
+            </template>
             <template #actionCell="{ index }">
               <a-space :size="2">
                 <a-button
@@ -546,7 +557,7 @@ const footerConfig = computed<BillFooterConfig>(() => ({
 const ALL_DETAIL_COLUMNS = computed<DetailColumnConfig[]>(() => [
   { key: 'rowNo', title: '', type: 'rowNo', width: 40, fixed: 'left' },
   { key: 'action', title: '操作', type: 'action', slotName: 'actionCell', width: 90, fixed: 'left' },
-  { key: 'image', title: '图片', type: 'input', width: 70, defaultHidden: true },
+  { key: 'image', title: '图片', type: 'slot', slotName: 'imageCell', width: 70, align: 'center', defaultHidden: true },
   { key: 'productId', title: '商品名称', type: 'select', width: 220, options: optionRefs.products.map((p: any) => ({ value: p.id, label: p.name })) },
   { key: 'itemCode', title: '货号', type: 'input', width: 110 },
   { key: 'barcode', title: '条码', type: 'input', width: 110 },

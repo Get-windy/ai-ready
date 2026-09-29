@@ -94,6 +94,7 @@ class SyncPipeline:
         tenant_id: int,
         config_id: int,
         config_name: str = "",
+        mapping_profile: str = "default",
         trigger_type: str = "cron",
         page_size: int = 100,
         page_delay: float = 0.5,
@@ -110,6 +111,9 @@ class SyncPipeline:
         self.tenant_id = int(tenant_id)
         self.config_id = int(config_id)
         self.config_name = config_name or source.name
+        # 该配置选的**字段映射方案**（`sync_data_source.mapping_profile`）。
+        # 缺省 default = 平台通用映射 —— 不选方案时行为与改造前完全一致。
+        self.mapping_profile = mapping_profile or "default"
         self.trigger_type = trigger_type
         self.page_size = page_size
         self.page_delay = page_delay
@@ -306,6 +310,10 @@ class SyncPipeline:
                     records=records,
                     source_name=self.source.name,
                     details=detail_map,
+                    # 映射是**数据驱动**的：按 (平台, 单据类型, 方案) 从 sync_field_mapping 表读，
+                    # 表里没有才回退代码默认 —— 改映射不用改代码。
+                    # `mapping_profile` = 配置里选的方案（default = 平台通用那套）。
+                    mapping_profile=self.mapping_profile,
                 )
                 result.biz_success += biz_ok
                 result.biz_failed += biz_fail

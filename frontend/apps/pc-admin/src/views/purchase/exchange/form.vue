@@ -12,6 +12,7 @@
       :footer="footerConfig"
       @action="handleAction"
       @field-change="handleFieldChange"
+        @picker-select="handlePickerSelect"
       @search-btn="handleSearchBtn"
       @draft="handleSaveDraft"
       @submit="handleSubmit"
@@ -32,6 +33,17 @@
             @expand-change="onExpandChange"
             @open-select-modal="handleOpenInWarehouseProductModal"
           >
+            <!-- 图片真渲染（对照 erp/product/index.vue）：值是内链 /api/erp/md/image/view/{id}，浏览器按当前站点解析 -->
+            <template #imageCell="{ record }">
+              <a-image
+                v-if="record.image"
+                :src="record.image"
+                :width="40"
+                :height="40"
+                :preview="{ src: record.image }"
+              />
+              <span v-else>-</span>
+            </template>
             <template #actionCell="{ index, empty }">
               <template v-if="isLocked"></template>
               <template v-else-if="!empty">
@@ -73,6 +85,17 @@
             @expand-change="onExpandChange"
             @open-select-modal="handleOpenOutWarehouseProductModal"
           >
+            <!-- 图片真渲染（对照 erp/product/index.vue）：值是内链 /api/erp/md/image/view/{id}，浏览器按当前站点解析 -->
+            <template #imageCell="{ record }">
+              <a-image
+                v-if="record.image"
+                :src="record.image"
+                :width="40"
+                :height="40"
+                :preview="{ src: record.image }"
+              />
+              <span v-else>-</span>
+            </template>
             <template #actionCell="{ index, empty }">
               <template v-if="isLocked"></template>
               <template v-else-if="!empty">
@@ -191,6 +214,7 @@ const {
   saving,
   optionRefs,
   handleFieldChange: baseFieldChange,
+  handlePickerSelect,
   effectiveMode,
 } = useBillForm({
   billPrefix: 'CGHD',
@@ -392,7 +416,7 @@ const headerConfig = computed<BillHeaderConfig>(() => ({
 // 基本信息字段（静态定义；动态选项由 decorate 注入）
 const BASE_INFO_FIELDS: BasicInfoField[] = [
   { key: 'orderNo', label: '编号', type: 'input', inlineLabel: true, width: 210, disabled: true },
-  { key: 'supplierId', label: '供应商', type: 'select', required: true, inlineLabel: true, width: 300 },
+  { key: 'supplierId', label: '供应商', type: 'master', nameKey: 'supplierName', picker: 'supplier', required: true, inlineLabel: true, width: 300 },
   { key: 'supplierCode', label: '供应商编号', type: 'input', inlineLabel: true, width: 210, readonly: true },
   { key: 'bankName', label: '开户行', type: 'input', inlineLabel: true, width: 210, readonly: true },
   { key: 'bankAccount', label: '银行账号', type: 'input', inlineLabel: true, width: 210, readonly: true },
@@ -508,7 +532,7 @@ const footerConfig = computed<BillFooterConfig>(() => ({
 const inWarehouseColumns = computed<DetailColumnConfig[]>(() => [
   { key: 'rowNo', title: '', type: 'rowNo', width: 40, fixed: 'left' },
   { key: 'action', title: '操作', type: 'action', slotName: 'actionCell', width: 50, fixed: 'left' },
-  { key: 'image', title: '图片', type: 'input', width: 60 },
+  { key: 'image', title: '图片', type: 'slot', slotName: 'imageCell', width: 60, align: 'center' },
   {
     key: 'productId', title: '商品名称', type: 'input', searchable: true,
     options: optionRefs.products.map((p: any) => ({ label: p.name, value: p.id, searchText: `${p.name} ${p.code || ''} ${p.barcode || ''}` })),
@@ -576,7 +600,7 @@ const inWarehouseColumns = computed<DetailColumnConfig[]>(() => [
 const outWarehouseColumns = computed<DetailColumnConfig[]>(() => [
   { key: 'rowNo', title: '', type: 'rowNo', width: 40, fixed: 'left' },
   { key: 'action', title: '操作', type: 'action', slotName: 'actionCell', width: 50, fixed: 'left' },
-  { key: 'image', title: '图片', type: 'input', width: 60 },
+  { key: 'image', title: '图片', type: 'slot', slotName: 'imageCell', width: 60, align: 'center' },
   {
     key: 'productId', title: '商品名称', type: 'input', searchable: true,
     options: optionRefs.products.map((p: any) => ({ label: p.name, value: p.id, searchText: `${p.name} ${p.code || ''} ${p.barcode || ''}` })),

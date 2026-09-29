@@ -1204,3 +1204,63 @@ GET  /api/dict/item/type/{id}      → []        ← 缺陷坐实
   （§14 被插在 13.5 与 13.6 之间、12.9 落在文末）。2026-09-29 已按节号重排，
   后续追加请接在**文件末尾**并在标题里写清节号。
 
+---
+
+## 十六、§15.4 的逐条处置（2026-09-29 下午 · 后端已重新打包重启）
+
+前置：用户于当日重新打包重启，运行实例为 **`0.3.32`（11:59 构建）**，含 §15 的改动 ⇒ 上一轮**遗留的真机验证得以补齐**。
+
+### 16.1 补上的真机验证
+
+| 项 | 结果 |
+|---|---|
+| 字典 canonical 写入 | **不传 status** 新建类型+字典项 → 立刻 `GET /dict/item/type/{id}` 返回该项，`status` 回显 **`"ENABLED"`**（修前这里返回 `[]`） |
+| `/api/v2/user` create 补关联 | 建号 200，DB 出现 `sys_user_tenant(user_id, tenant_id=1, is_default=t, status=1)`（修前 0 行） |
+| 跨租户**建号**（拒绝） | 一次性 **TENANT_ADMIN、非超管** 探针会话说：**403「无权在其它租户下创建账号」** ← 新增的 `assertCanCreateInTenant` 生效，文案是业务白话 |
+| 跨租户**改状态**（拒绝） | **404「用户不存在」**，目标用户 `status/deleted` 前后一致（`(1,0)`）**未被改动** |
+| 本租户建号（放行） | 200 创建成功 |
+| 本租户改状态（放行） | `0` → 200 落 0；再 `1` → 200 落 1（可逆） |
+| 清理 | 探针账号/建出的账号/角色关联/租户关联全部清掉；存活用户 **73 → 73**、`sys_user_tenant` **45 → 45** |
+
+**顺带更正一处「说反了」的注释**（`SysUserController#assertSameTenant` 的 javadoc）：
+原文称「`sys_user` 在多租户忽略表内（登录要跨租户按用户名查账号）」，**实测不成立** ——
+`IGNORE_TENANT_TABLES` 里是 `sys_tenant` / `sys_user_tenant` / `sys_menu` 等，`sys_user` **不在**；
+登录能跨租户查账号，靠的是 `SysUserMapper#selectByUsername` / `#selectListByPhoneForLogin`
+**各自标了 `@InterceptorIgnore(tenantLine = "true")`**。这也解释了跨租户按 id 操作为何得到 404 而非 forbidden：
+租户拦截器把条件加进了 `getById`。已把注释改准，并写明三点：① 404 的表现**更好**（不泄露"该 id 在别租户存在"）
+故保留；② `forbidden("无权操作其它租户的账号")` 那一支属兜底、正常路径走不到；
+③ 本方法的真正价值是对 `@InterceptorIgnore` mapper 方法与拦截器失效场景的**纵深防御**。
+
+### 16.2 其余处置
+
+- **拆箱 NPE 三处**（语义不变：NULL = 非启用 = 拒绝）：`AuthController:390`（选企业回调）、
+  `SocialAuthController:205`（三方登录 exchange）、`AuthServiceImpl:78`。
+  全仓 80+ 处 `getStatus() == 1 / != 1` 候选**逐个核对后排除**：多数 receiver 不是 `SysUser`
+  （`shop_user` 的 ShopUser、`Agent`、`SysRole`/`SysMenu`、以及各业务单据实体），
+  少数已是 null 安全或本就是写路径。
+- **`schema.sql:30`（`local` profile，不走 Flyway）**：`sys_user.status` `DEFAULT 0` → **`DEFAULT 1`**，
+  与 `V11.550.0` 对齐；已核对同表同列**无第二处**默认值（`ALTER TABLE` 段不含 status、种子 `INSERT` 显式写 1）。
+  ⚠️ **该文件被仓库 `.gitignore` 的 `*.sql` 规则忽略**（`git check-ignore` 已确认）⇒ 改动**只在磁盘上，不会进版本库**。
+- **字典垃圾行** `dict_mqd2xv8s`（id=0「测试字典」，2026-06 测试数据，其下 0 项）：软删
+  （`selectTree` 等读路径过滤 `deleted = 0`，故读路径不再可见；保留行以便审计与回滚）。
+- **【本节新查出并修】字典模块业务异常全被吞成 500**：
+  `cn.aiedge.dict` 两个 Service 里 **17 处裸 `RuntimeException`**（编码重复 / 不存在 / 内置不可删 /
+  有字典项不可删 / 状态为空…）落到全局异常处理的兜底分支 ⇒ 对用户一律表现为
+  **500「系统异常，请稍后重试」**，真实原因完全丢失。实测：`DELETE /dict/type/{id}`
+  对**带字典项**的类型返回 500（本意是「存在字典项，无法删除」），而对**空类型**返回 200 —— 缺陷只在错误路径。
+  已全部改为 `BusinessException`（按语义选 `badRequest` / `notFound`，沿用 `GlobalExceptionHandler` 既有映射，
+  不自造状态码）；`dict` 包 `RuntimeException` 已归零（grep 复核）；新增 11 个用例，
+  含**直接调用生产 `GlobalExceptionHandler`** 断言 HTTP 状态与文案。
+
+### 16.3 仍未处理（本轮后新登记）
+
+- `POSITION_LEVEL` / `BILL_TYPE` 两个字典码仍待业务裁定（三套值域冲突 / 无消费点），不编造。
+- **`schema.sql` 在 `.gitignore` 覆盖范围内** ⇒ 16.2 那处修复无法随版本库交付。
+  要交付需改 `.gitignore`（放开该文件）或 `git add -f`，属仓库策略，未擅自改。
+- **运行实例仍是改动前的字节码** ⇒ 16.2 的三处 NPE、`schema.sql`、字典异常映射
+  **在运行实例上未生效**；16.1 能真机验证的只有「重启前那批」。字典异常映射的真机 after 需下次重启。
+- `assertSameTenant` 的 `forbidden` 分支在正常路径下不可达（已注释说明，属兜底）。
+- 跨租户**改状态**被拦在 404（租户拦截器）而非 403（`assertSameTenant`）⇒ 该守卫本身仍以「代码 + 单测」为证据。
+- 并行会话范围内的 2 项既有测试失败（`AuthzAnnotationCoverageTest` 基线残留已删类、
+  `MallShopController` / `MallTagController` 无鉴权注解且不在基线）未处理。
+

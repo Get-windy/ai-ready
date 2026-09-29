@@ -147,6 +147,21 @@ SOURCE_REGISTRY: Dict[str, SourceSpec] = {
             "库存数据": ["702", "705", "706", "707", "709", "711", "715", "733"],
             "资金往来": ["801", "802", "803", "804", "805", "806", "807", "808", "809"],
             "财务凭证": ["901", "903", "904", "905"],
+            # ── 资料（主数据）──
+            # 这些**不是单据**：它们走独立入口（customer.getlist / baseinfomanager.getlist 等），
+            # 不属于 getdatalist 的报表实体，所以**只登记在这里供「字段映射」页展示与维护**，
+            # 不放进 bill_types（否则单据同步会误把它们当单据去拉，全部报错）。
+            # bill_type 用 `master:<kind>` 的形式，与同步引擎 MASTER_ORDER 的 kind 对齐。
+            "资料数据": [
+                "master:customer", "master:supplier", "master:logistics",
+                "master:goods", "master:category", "master:brand", "master:unit",
+                "master:barcode", "master:productunit", "master:productprice",
+                "master:grade", "master:pricegrade", "master:gradeprice",
+                "master:pricerule", "master:region", "master:store",
+                "master:account", "master:subject", "master:acctperiod",
+                "master:stock", "master:partybalance", "master:acctbalance",
+                "master:tag", "master:partygrade", "master:contact",
+            ],
         },
         # 同步阶段：**资料在前、业务在后**（业务单据的外键指向资料，顺序反了外键只能是 0）。
         # ⚠️ master 阶段目前是**空的**：客户/商品/供应商/仓库的接口独立于单据接口
@@ -158,13 +173,21 @@ SOURCE_REGISTRY: Dict[str, SourceSpec] = {
             ("biz", [
                 # 业务链路顺序：销售订单 → 出库 → 退换 → 采购订单 → 入库 → 退货 →
                 #               库存作业 → 资金收付 → 财务凭证（凭证引用前面的所有单据）
+                #
+                # ⚠️ **"601 销售出库单"刻意排在最后**（2026-09-29 调整）：
+                #    它是全量最大的一块（源端 112592 条，占全部单据约八成），
+                #    单类型串行跑要十几小时。原先排在销售组第三位，结果
+                #    **一次全量卡在它身上，后面 25 种类型（含全部采购/库存/资金/财务）
+                #    一张都没同步**（2026-09-29 实测：跑了 8 小时才 40%，其余全堵着）。
+                #    放到最后 ⇒ 先让小额的类型全部落地，再慢慢啃这块大石头。
                 "604", "612",
-                "601", "602", "603", "605", "607",
+                "602", "603", "605", "607",
                 "504",
                 "501", "502",
                 "702", "705", "706", "707", "709", "711", "715", "733",
                 "801", "802", "803", "804", "805", "806", "807", "808", "809",
                 "901", "903", "904", "905",
+                "601",   # 112592 条，压轴
             ]),
         ],
         default_base_url="https://www.ql361.com",

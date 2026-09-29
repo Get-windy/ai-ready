@@ -34,6 +34,17 @@ export interface DetailColumnConfig {
   options?: DetailColumnOption[] | ((record: any) => DetailColumnOption[])
   /** 行级动态 options 字段名：读 record[optionsField] 作为该行下拉选项 */
   optionsField?: string
+  /**
+   * 记录自带的名称字段名（如 'productName'）。非编辑态**优先**显示它，而不是去 options 里按 value 反查 label。
+   * 不配置时按 `xxxId → xxxName` 自动推断（记录上存在该字段才用）。
+   * 这样单元格显示与选项池无关，池里缺该条也不会退化成显示雪花 ID。
+   */
+  labelField?: string
+  /**
+   * 点击单元格**直接弹出选择器**（而不是进入内联下拉/输入），对齐 ql361 的明细「点单元格弹选择框」。
+   * 需页面已监听 BillDetailTable 的 `@open-select-modal`，否则点击无反应 —— 故必须显式开启。
+   */
+  modalPicker?: boolean
   /** 数字精度（type=number） */
   precision?: number
   /** 最小值（type=number） */

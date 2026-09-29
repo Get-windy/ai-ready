@@ -11,6 +11,7 @@
         :footer="footerConfig"
         @action="handleAction"
         @field-change="handleFieldChange"
+        @picker-select="handlePickerSelect"
         @draft="handleSaveDraftFn"
         @submit="handlePrimarySubmit"
       >
@@ -200,7 +201,8 @@ async function loadSupplierOptions() {
 }
 
 const { formData, loadingOptions, saving, optionRefs, filterOption,
-  handleFieldChange: baseFieldChange } = useBillForm({
+  handleFieldChange: baseFieldChange,
+  handlePickerSelect } = useBillForm({
   api: {
     create: createWithStatus,
     update: updateWithStatus,
@@ -298,7 +300,7 @@ const ALL_BASIC_INFO_FIELDS: BasicInfoField[] = [
   { key: 'warehouseId', label: '收货仓库', type: 'select', required: true, inlineLabel: true, width: 210, searchBtn: '+Q', loading: true },
   { key: 'sourceType', label: '来源类型', type: 'select', inlineLabel: true, width: 180 },
   { key: 'sourceOrderNo', label: '来源单号', type: 'input', inlineLabel: true, width: 210 },
-  { key: 'supplierId', label: '供应商', type: 'select', inlineLabel: true, width: 210 },
+  { key: 'supplierId', label: '供应商', type: 'master', nameKey: 'supplierName', picker: 'supplier', inlineLabel: true, width: 210 },
   { key: 'expectedTime', label: '预计时间', type: 'date', inlineLabel: true, width: 210 },
   { key: 'priority', label: '优先级', type: 'select', inlineLabel: true, width: 140 },
   { key: 'assigneeName', label: '经手人', type: 'display', inlineLabel: true, width: 130 },

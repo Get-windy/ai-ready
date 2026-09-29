@@ -14,6 +14,7 @@
       :collapsed-rows="2"
       @action="handleAction"
       @field-change="handleFieldChange"
+      @picker-select="handlePickerSelect"
       @search-btn="handleSearchBtn"
       @draft="handleFormDraft"
       @submit="handleFormSubmit"
@@ -38,6 +39,17 @@
           @open-select-modal="handleOpenProductSelectModal"
         >
           <!-- 操作列 -->
+          <!-- 图片真渲染（对照 erp/product/index.vue）：值是内链 /api/erp/md/image/view/{id}，浏览器按当前站点解析 -->
+          <template #imageCell="{ record }">
+            <a-image
+              v-if="record.imageUrl"
+              :src="record.imageUrl"
+              :width="40"
+              :height="40"
+              :preview="{ src: record.imageUrl }"
+            />
+            <span v-else>-</span>
+          </template>
           <template #actionCell="{ index, empty }">
             <template v-if="!empty">
               <a-space :size="2">
@@ -210,6 +222,7 @@ const {
   handleAddProduct,
   handleRemoveProduct,
   handleFieldChange: baseFieldChange,
+  handlePickerSelect,
   handleSaveDraft,
   handleSubmit,
   totalQuantity,
@@ -446,7 +459,7 @@ function getWorkflowActions(): { key: string; label: string }[] {
 
 // 完整的 basicInfoFields（50个字段）
 const allBasicInfoFields = computed<BasicInfoField[]>(() => [
-  { key: 'customerId', label: '客户', type: 'select', required: true, inlineLabel: true, width: 435, options: optionRefs.customers.map((c: any) => ({ label: c.name, value: c.id })), searchBtn: '+Q', loading: loadingOptions.value },
+  { key: 'customerId', label: '客户', type: 'master', nameKey: 'customerName', picker: 'customer', required: true, inlineLabel: true, width: 435, options: optionRefs.customers.map((c: any) => ({ label: c.name, value: c.id })), searchBtn: '+Q', loading: loadingOptions.value },
   { key: 'customerCode', label: '客户编号', type: 'display', inlineLabel: true, width: 150, value: formData.customerCode },
   { key: 'customerLevel', label: '客户级别', type: 'display', inlineLabel: true, width: 100, value: formData.customerLevel },
   { key: 'bankName', label: '开户行', type: 'display', inlineLabel: true, width: 210, value: formData.bankName },
@@ -678,7 +691,7 @@ const footerConfig = computed<BillFooterConfig>(() => ({
 const allDetailColumns = computed<DetailColumnConfig[]>(() => [
   { key: 'rowNo', title: '', type: 'rowNo', width: 40, fixed: 'left' },
   { key: 'action', title: '操作', type: 'action', slotName: 'actionCell', width: 50, fixed: 'left' },
-  { key: 'imageUrl', title: '图片', type: 'input', width: 60 },
+  { key: 'imageUrl', title: '图片', type: 'slot', slotName: 'imageCell', width: 60, align: 'center' },
   { key: 'productId', title: '商品名称', type: 'input', searchable: true,
     options: optionRefs.products.map((p: any) => ({
       label: p.name,

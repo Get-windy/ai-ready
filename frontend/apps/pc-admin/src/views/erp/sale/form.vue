@@ -14,6 +14,7 @@
       :collapsed-rows="2"
       @action="handleAction"
       @field-change="handleFieldChange"
+      @picker-select="handlePickerSelect"
       @search-btn="handleSearchBtn"
       @tab-suffix-btn="handleTabSuffixBtn"
       @draft="handleSaveDraft"
@@ -30,6 +31,17 @@
           @open-select-modal="handleOpenProductSelectModal"
         >
           <!-- 自定义：操作列 -->
+          <!-- 图片真渲染（对照 erp/product/index.vue）；同步来的 image 是内链，浏览器按当前站点解析 -->
+          <template #imageCell="{ record }">
+            <a-image
+              v-if="record.image"
+              :src="record.image"
+              :width="40"
+              :height="40"
+              :preview="{ src: record.image }"
+            />
+            <span v-else>-</span>
+          </template>
           <template #actionCell="{ index, empty }">
             <template v-if="!empty">
               <a-space :size="2">
@@ -622,6 +634,7 @@ const {
   handleAddProduct,
   handleRemoveProduct,
   handleFieldChange: baseFieldChange,
+  handlePickerSelect,
   handleSaveDraft,
   handleSubmit,
   totalQuantity,
@@ -1014,7 +1027,9 @@ const accountOptions = ref<any[]>([])
 // ── 基本信息字段（Zone 2）── 过滤掉被配置隐藏的字段
 const allBasicInfoFields = computed<BasicInfoField[]>(() => [
   // 第一行：核心字段（编号显示在标题栏 NO. 处，不占字段区，见 headerConfig）
-  { key: 'customerId', label: '客户', type: 'select', required: true, inlineLabel: true, width: 435, options: optionRefs.customers.map((c: any) => ({ label: c.name, value: c.id })), searchBtn: '+Q', loading: loadingOptions.value },
+  // 客户：对齐 ql361 —— 显示单据带回的 customerName 文本，点击 +Q 弹往来单位选择（服务端搜索）。
+  // 不再用 a-select + 选项池反查 label（池里缺该客户时会显示成雪花 ID）。
+  { key: 'customerId', label: '客户', type: 'master', nameKey: 'customerName', picker: 'customer', required: true, inlineLabel: true, width: 435, searchBtn: '+Q', loading: loadingOptions.value },
   { key: 'customerCode', label: '客户编号', type: 'input', inlineLabel: true, width: 160 },
   { key: 'warehouseId', label: '发货仓库', type: 'select', required: true, inlineLabel: true, width: 210, options: optionRefs.warehouses.map((w: any) => ({ label: w.name, value: w.id })), searchBtn: '+Q', loading: loadingOptions.value },
   { key: 'salespersonId', label: '经手人', type: 'select', required: true, inlineLabel: true, width: 210, options: optionRefs.users.map((u: any) => ({ label: u.name, value: u.id })), searchBtn: '+Q', loading: loadingOptions.value },
@@ -1140,9 +1155,12 @@ const detailColumns = computed<DetailColumnConfig[]>(() => [
   { key: 'action', title: '操作', type: 'action', slotName: 'actionCell', width: 50, fixed: 'left' },
 
   // ── 商品信息 ──
-  { key: 'image', title: '图片', type: 'input', width: 60, defaultHidden: true },
+  // 图片列必须是 slot：type:'input' 会被当文本框渲染 ⇒ 页面显示 `/api/erp/md/image/view/xxx` 路径文本
+  { key: 'image', title: '图片', type: 'slot', slotName: 'imageCell', width: 60, align: 'center', defaultHidden: true },
   {
-    key: 'productId', title: '商品名称', type: 'input', searchable: true,
+    // 对齐 ql361：单元格显示记录自带的 productName，点击直接弹商品选择器（服务端搜索），
+    // 不再依赖"商品必须全部在选项池里"。
+    key: 'productId', title: '商品名称', type: 'input', searchable: true, modalPicker: true,
     options: optionRefs.products.map((p: any) => ({
       label: p.name,
       value: p.id,

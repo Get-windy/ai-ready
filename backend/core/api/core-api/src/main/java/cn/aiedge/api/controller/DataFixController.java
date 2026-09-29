@@ -340,33 +340,12 @@ public class DataFixController {
                 log.warn("创建核销冲抵表失败: {}", e.getMessage());
             }
 
-            // 8. 创建会计科目表
-            try {
-                jdbcTemplate.execute("""
-                    CREATE TABLE IF NOT EXISTS erp_finance_subject (
-                        id BIGSERIAL PRIMARY KEY,
-                        tenant_id BIGINT DEFAULT 1,
-                        subject_code VARCHAR(50),
-                        subject_name VARCHAR(200),
-                        subject_type INT DEFAULT 1,
-                        parent_id BIGINT DEFAULT 0,
-                        level INT DEFAULT 1,
-                        is_leaf INT DEFAULT 0,
-                        balance_direction INT DEFAULT 1,
-                        status INT DEFAULT 1,
-                        remark VARCHAR(500),
-                        deleted INT DEFAULT 0,
-                        create_time TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-                        update_time TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-                        create_by BIGINT,
-                        update_by BIGINT
-                    )
-                """);
-                totalUpdates++;
-                log.info("创建会计科目表成功");
-            } catch (Exception e) {
-                log.warn("创建会计科目表失败: {}", e.getMessage());
-            }
+            // 8.（已移除，2026-09-29）原「创建会计科目表 erp_finance_subject」。
+            //    · 会计科目的真身是 `finance_account_subject`（由 DatabaseInitializer + 迁移建，erp-finance 在用）；
+            //      `erp_finance_subject` 是这里手写 DDL 造出来的**旧名字**，全仓零读零写。
+            //    · 该表已在 V11.562.0 连同其它遗留表一并 DROP；此处若保留，调一次本端点就会把它重新建出来，
+            //      清理不闭环。详见 docs/遗留孤儿表清理方案-20260929.md §2.1。
+            //    ⚠️ 本方法整体是「手写 DDL」的历史包袱，与 552 条 Flyway 迁移双轨；是否整体下线另议。
 
             return Result.ok("Schema修复完成，执行了 " + totalUpdates + " 个修复操作");
 
