@@ -112,61 +112,61 @@ export interface QualityDefectHandleHistory {
 // 质检标准 API
 export const qualityStandardApi = {
   create: (standard: QualityStandard) =>
-    request.post<Result<QualityStandard>>('/api/quality/standard', standard),
+    request.post<Result<QualityStandard>>('/quality/standard', standard),
 
   update: (id: number, standard: Partial<QualityStandard>) =>
-    request.put<Result<QualityStandard>>(`/api/quality/standard/${id}`, standard),
+    request.put<Result<QualityStandard>>(`/quality/standard/${id}`, standard),
 
   updateStatus: (id: number, status: number) =>
-    request.put<Result<QualityStandard>>(`/api/quality/standard/${id}`, { status }),
+    request.put<Result<QualityStandard>>(`/quality/standard/${id}`, { status }),
 
   delete: (id: number) =>
-    request.delete<Result<void>>(`/api/quality/standard/${id}`),
+    request.delete<Result<void>>(`/quality/standard/${id}`),
 
   page: (params: { pageNum: number; pageSize: number; standardCode?: string; standardName?: string; inspectionType?: string; status?: number }) =>
-    request.get<Result<PageResult<QualityStandard>>>('/api/quality/standard/page', { params }),
+    request.get<Result<PageResult<QualityStandard>>>('/quality/standard/page', { params }),
 
   get: (id: number) =>
-    request.get<Result<QualityStandard>>(`/api/quality/standard/${id}`),
+    request.get<Result<QualityStandard>>(`/quality/standard/${id}`),
 
   listByType: (inspectionType: string) =>
-    request.get<Result<QualityStandard[]>>('/api/quality/standard/list-by-type', { params: { inspectionType } }),
+    request.get<Result<QualityStandard[]>>('/quality/standard/list-by-type', { params: { inspectionType } }),
 
   nextNo: () =>
-    request.get<Result<string>>('/api/quality/standard/next-no')
+    request.get<Result<string>>('/quality/standard/next-no')
 }
 
 // 检验记录 API
 export const qualityInspectionApi = {
   create: (inspection: QualityInspection) =>
-    request.post<Result<QualityInspection>>('/api/quality/inspection', inspection),
+    request.post<Result<QualityInspection>>('/quality/inspection', inspection),
 
   update: (id: number, inspection: Partial<QualityInspection>) =>
-    request.put<Result<QualityInspection>>(`/api/quality/inspection/${id}`, inspection),
+    request.put<Result<QualityInspection>>(`/quality/inspection/${id}`, inspection),
 
   complete: (id: number, params: { result: string; passQuantity: number; failQuantity: number; remark?: string }) =>
-    request.post<Result<void>>(`/api/quality/inspection/${id}/complete`, params),
+    request.post<Result<void>>(`/quality/inspection/${id}/complete`, params),
 
   cancel: (id: number) =>
-    request.post<Result<QualityInspection>>(`/api/quality/inspection/${id}/cancel`),
+    request.post<Result<QualityInspection>>(`/quality/inspection/${id}/cancel`),
 
   delete: (id: number) =>
-    request.delete<Result<void>>(`/api/quality/inspection/${id}`),
+    request.delete<Result<void>>(`/quality/inspection/${id}`),
 
   batchDelete: (ids: number[]) =>
-    request.delete<Result<void>>('/api/quality/inspection/batch', { data: ids }),
+    request.delete<Result<void>>('/quality/inspection/batch', { data: ids }),
 
   nextNo: () =>
-    request.get<Result<string>>('/api/quality/inspection/next-no'),
+    request.get<Result<string>>('/quality/inspection/next-no'),
 
   page: (params: { pageNum: number; pageSize: number; bizType?: string; result?: string; excludeResult?: string; bizNo?: string; qualityNo?: string; productName?: string; inspectorName?: string; inspectionType?: string; status?: number; dateStart?: string; dateEnd?: string; keyword?: string }) =>
-    request.get<Result<PageResult<QualityInspection>>>('/api/quality/inspection/page', { params }),
+    request.get<Result<PageResult<QualityInspection>>>('/quality/inspection/page', { params }),
 
   get: (id: number) =>
-    request.get<Result<QualityInspection>>(`/api/quality/inspection/${id}`),
+    request.get<Result<QualityInspection>>(`/quality/inspection/${id}`),
 
   listPending: (bizType?: string) =>
-    request.get<Result<QualityInspection[]>>('/api/quality/inspection/pending', { params: { bizType } })
+    request.get<Result<QualityInspection[]>>('/quality/inspection/pending', { params: { bizType } })
 }
 
 // 质量证书类型
@@ -209,38 +209,38 @@ export const CERTIFICATE_TYPE_MAP: Record<string, { name: string; color: string 
 // 不合格处理 API
 export const qualityDefectHandleApi = {
   create: (params: { inspectionId: number; defectType: string; defectDesc: string; defectQuantity: number; defectLevel?: string }) =>
-    request.post<Result<QualityDefectHandle>>('/api/quality/defect', params),
+    request.post<Result<QualityDefectHandle>>('/quality/defect', params),
 
   handle: (id: number, params: { handleType: string; handleQuantity: number; handleResult: string; correctiveAction?: string; preventiveAction?: string }) =>
-    request.post<Result<void>>(`/api/quality/defect/${id}/handle`, params),
+    request.post<Result<void>>(`/quality/defect/${id}/handle`, params),
 
   page: (params: { pageNum: number; pageSize: number; inspectionId?: string | number; defectType?: string; defectLevel?: string; status?: string | number; bizNo?: string; handlerName?: string; createTimeStart?: string; createTimeEnd?: string }) =>
-    request.get<Result<PageResult<QualityDefectHandle>>>('/api/quality/defect/page', { params }),
+    request.get<Result<PageResult<QualityDefectHandle>>>('/quality/defect/page', { params }),
 
   get: (id: number) =>
-    request.get<Result<QualityDefectHandle>>(`/api/quality/defect/${id}`),
+    request.get<Result<QualityDefectHandle>>(`/quality/defect/${id}`),
 
   listPending: () =>
-    request.get<Result<QualityDefectHandle[]>>('/api/quality/defect/pending'),
+    request.get<Result<QualityDefectHandle[]>>('/quality/defect/pending'),
 
   history: (id: number) =>
-    request.get<Result<QualityDefectHandleHistory[]>>(`/api/quality/defect/${id}/history`)
+    request.get<Result<QualityDefectHandleHistory[]>>(`/quality/defect/${id}/history`)
 }
 
 // 质量证书 API
 export const qualityCertificateApi = {
   create: (certificate: QualityCertificate) =>
-    request.post<Result<QualityCertificate>>('/api/quality/certificate', certificate),
+    request.post<Result<QualityCertificate>>('/quality/certificate', certificate),
 
   update: (id: number, certificate: QualityCertificate) =>
-    request.put<Result<QualityCertificate>>(`/api/quality/certificate/${id}`, certificate),
+    request.put<Result<QualityCertificate>>(`/quality/certificate/${id}`, certificate),
 
   delete: (id: number) =>
-    request.delete<Result<void>>(`/api/quality/certificate/${id}`),
+    request.delete<Result<void>>(`/quality/certificate/${id}`),
 
   page: (params: { pageNum: number; pageSize: number; productName?: string; batchNo?: string; result?: string; startDate?: string; endDate?: string }) =>
-    request.get<Result<PageResult<QualityCertificate>>>('/api/quality/certificate/page', { params }),
+    request.get<Result<PageResult<QualityCertificate>>>('/quality/certificate/page', { params }),
 
   get: (id: number) =>
-    request.get<Result<QualityCertificate>>(`/api/quality/certificate/${id}`)
+    request.get<Result<QualityCertificate>>(`/quality/certificate/${id}`)
 }

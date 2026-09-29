@@ -3920,14 +3920,11 @@
    "backend/core/api/core-api/src/main/java/cn/aiedge/cache/controller/CacheManageController.java:205"
   ],
   "system:config:list": [
-   "backend/core/api/core-api/src/main/java/cn/aiedge/config/controller/SystemConfigController.java:189",
-   "backend/core/api/core-api/src/main/java/cn/aiedge/config/controller/SystemConfigController.java:218",
-   "backend/core/api/core-api/src/main/java/cn/aiedge/config/controller/SystemConfigController.java:236",
-   "backend/core/api/core-api/src/main/java/cn/aiedge/config/controller/SystemConfigController.java:249",
-   "backend/core/api/core-api/src/main/java/cn/aiedge/config/controller/SystemConfigController.java:258",
-   "backend/core/api/core-api/src/main/java/cn/aiedge/config/controller/SystemConfigController.java:269",
-   "backend/core/api/core-api/src/main/java/cn/aiedge/config/controller/SystemConfigController.java:330",
-   "backend/core/api/core-api/src/main/java/cn/aiedge/config/controller/SystemConfigController.java:375",
+   "backend/core/api/core-api/src/main/java/cn/aiedge/config/controller/SystemConfigController.java:190",
+   "backend/core/api/core-api/src/main/java/cn/aiedge/config/controller/SystemConfigController.java:219",
+   "backend/core/api/core-api/src/main/java/cn/aiedge/config/controller/SystemConfigController.java:271",
+   "backend/core/api/core-api/src/main/java/cn/aiedge/config/controller/SystemConfigController.java:282",
+   "backend/core/api/core-api/src/main/java/cn/aiedge/config/controller/SystemConfigController.java:343",
    "backend/core/api/core-api/src/main/java/cn/aiedge/config/controller/SystemConfigController.java:388",
    "backend/core/base/core-base/src/main/java/cn/aiedge/base/controller/SysConfigController.java:54",
    "backend/core/base/core-base/src/main/java/cn/aiedge/base/controller/SysConfigController.java:61",
@@ -3938,10 +3935,10 @@
    "backend/core/base/core-base/src/main/java/cn/aiedge/base/controller/SysConfigController.java:156"
   ],
   "system:config:update": [
-   "backend/core/api/core-api/src/main/java/cn/aiedge/config/controller/SystemConfigController.java:284",
-   "backend/core/api/core-api/src/main/java/cn/aiedge/config/controller/SystemConfigController.java:295",
+   "backend/core/api/core-api/src/main/java/cn/aiedge/config/controller/SystemConfigController.java:297",
    "backend/core/api/core-api/src/main/java/cn/aiedge/config/controller/SystemConfigController.java:308",
-   "backend/core/api/core-api/src/main/java/cn/aiedge/config/controller/SystemConfigController.java:341",
+   "backend/core/api/core-api/src/main/java/cn/aiedge/config/controller/SystemConfigController.java:321",
+   "backend/core/api/core-api/src/main/java/cn/aiedge/config/controller/SystemConfigController.java:354",
    "backend/core/base/core-base/src/main/java/cn/aiedge/base/controller/SysConfigController.java:91",
    "backend/core/base/core-base/src/main/java/cn/aiedge/base/controller/SysConfigController.java:105",
    "backend/core/base/core-base/src/main/java/cn/aiedge/base/controller/SysConfigController.java:123",
@@ -3949,12 +3946,12 @@
    "backend/core/base/core-base/src/main/java/cn/aiedge/base/controller/SysConfigController.java:148"
   ],
   "system:config:delete": [
-   "backend/core/api/core-api/src/main/java/cn/aiedge/config/controller/SystemConfigController.java:319",
-   "backend/core/api/core-api/src/main/java/cn/aiedge/config/controller/SystemConfigController.java:355",
+   "backend/core/api/core-api/src/main/java/cn/aiedge/config/controller/SystemConfigController.java:332",
+   "backend/core/api/core-api/src/main/java/cn/aiedge/config/controller/SystemConfigController.java:368",
    "backend/core/base/core-base/src/main/java/cn/aiedge/base/controller/SysConfigController.java:113"
   ],
   "system:config:export": [
-   "backend/core/api/core-api/src/main/java/cn/aiedge/config/controller/SystemConfigController.java:365"
+   "backend/core/api/core-api/src/main/java/cn/aiedge/config/controller/SystemConfigController.java:378"
   ],
   "datasource:backup:list": [
    "backend/core/api/core-api/src/main/java/cn/aiedge/datasource/controller/BackupController.java:37"
@@ -4227,8 +4224,8 @@
    "backend/core/api/core-api/src/main/java/cn/aiedge/integration/controller/SyncConfigController.java:88",
    "backend/core/api/core-api/src/main/java/cn/aiedge/integration/controller/SyncFieldMappingController.java:34",
    "backend/core/api/core-api/src/main/java/cn/aiedge/integration/controller/SyncFieldMappingController.java:49",
-   "backend/core/api/core-api/src/main/java/cn/aiedge/integration/controller/SyncHistoryController.java:28",
-   "backend/core/api/core-api/src/main/java/cn/aiedge/integration/controller/SyncHistoryController.java:35"
+   "backend/core/api/core-api/src/main/java/cn/aiedge/integration/controller/SyncHistoryController.java:32",
+   "backend/core/api/core-api/src/main/java/cn/aiedge/integration/controller/SyncHistoryController.java:39"
   ],
   "system:dataimport:create": [
    "backend/core/api/core-api/src/main/java/cn/aiedge/integration/controller/SyncConfigController.java:51",
@@ -4676,14 +4673,13 @@
    "backend/core/api/core-api/src/main/java/cn/aiedge/tenant/controller/TenantController.java:208"
   ],
   "system:tenant-module:view": [
-   "backend/core/api/core-api/src/main/java/cn/aiedge/tenant/controller/TenantModuleController.java:95",
-   "backend/core/api/core-api/src/main/java/cn/aiedge/tenant/controller/TenantModuleController.java:105"
+   "backend/core/api/core-api/src/main/java/cn/aiedge/tenant/controller/TenantModuleController.java:114"
   ],
   "system:tenant-module:assign": [
-   "backend/core/api/core-api/src/main/java/cn/aiedge/tenant/controller/TenantModuleController.java:126"
+   "backend/core/api/core-api/src/main/java/cn/aiedge/tenant/controller/TenantModuleController.java:135"
   ],
   "system:tenant-module:remove": [
-   "backend/core/api/core-api/src/main/java/cn/aiedge/tenant/controller/TenantModuleController.java:146"
+   "backend/core/api/core-api/src/main/java/cn/aiedge/tenant/controller/TenantModuleController.java:155"
   ],
   "platform:tenant-package:list": [
    "backend/core/api/core-api/src/main/java/cn/aiedge/tenant/controller/TenantPackageController.java:27",
@@ -4862,14 +4858,16 @@
   "tenant-admin:role:detail": [
    "backend/core/base/core-base/src/main/java/cn/aiedge/base/controller/RoleBillTypeController.java:33",
    "backend/core/base/core-base/src/main/java/cn/aiedge/base/controller/RoleBillTypeController.java:42",
-   "backend/core/base/core-base/src/main/java/cn/aiedge/base/controller/SysRoleController.java:110",
-   "backend/core/base/core-base/src/main/java/cn/aiedge/base/controller/SysRoleController.java:118",
-   "backend/core/base/core-base/src/main/java/cn/aiedge/base/controller/SysRoleController.java:126"
+   "backend/core/base/core-base/src/main/java/cn/aiedge/base/controller/SysRoleController.java:114",
+   "backend/core/base/core-base/src/main/java/cn/aiedge/base/controller/SysRoleController.java:122",
+   "backend/core/base/core-base/src/main/java/cn/aiedge/base/controller/SysRoleController.java:135",
+   "backend/core/base/core-base/src/main/java/cn/aiedge/base/controller/SysRoleController.java:142",
+   "backend/core/base/core-base/src/main/java/cn/aiedge/base/controller/SysRoleController.java:164"
   ],
   "tenant-admin:role:assign-permission": [
    "backend/core/base/core-base/src/main/java/cn/aiedge/base/controller/RoleBillTypeController.java:49",
-   "backend/core/base/core-base/src/main/java/cn/aiedge/base/controller/SysRoleController.java:69",
-   "backend/core/base/core-base/src/main/java/cn/aiedge/base/controller/SysRoleController.java:147"
+   "backend/core/base/core-base/src/main/java/cn/aiedge/base/controller/SysRoleController.java:73",
+   "backend/core/base/core-base/src/main/java/cn/aiedge/base/controller/SysRoleController.java:172"
   ],
   "tenant-admin:role-inheritance:manage": [
    "backend/core/base/core-base/src/main/java/cn/aiedge/base/controller/RoleInheritanceController.java:32",
@@ -4912,39 +4910,39 @@
    "backend/core/base/core-base/src/main/java/cn/aiedge/base/controller/SysDataScopeController.java:66"
   ],
   "tenant-admin:field-permission:list": [
-   "backend/core/base/core-base/src/main/java/cn/aiedge/base/controller/SysFieldPermissionController.java:36",
-   "backend/core/base/core-base/src/main/java/cn/aiedge/base/controller/SysFieldPermissionController.java:53"
+   "backend/core/base/core-base/src/main/java/cn/aiedge/base/controller/SysFieldPermissionController.java:48",
+   "backend/core/base/core-base/src/main/java/cn/aiedge/base/controller/SysFieldPermissionController.java:62",
+   "backend/core/base/core-base/src/main/java/cn/aiedge/base/controller/SysFieldPermissionController.java:79"
   ],
   "tenant-admin:field-permission:assign": [
-   "backend/core/base/core-base/src/main/java/cn/aiedge/base/controller/SysFieldPermissionController.java:70"
+   "backend/core/base/core-base/src/main/java/cn/aiedge/base/controller/SysFieldPermissionController.java:96"
   ],
   "tenant-admin:field-permission:delete": [
-   "backend/core/base/core-base/src/main/java/cn/aiedge/base/controller/SysFieldPermissionController.java:78"
+   "backend/core/base/core-base/src/main/java/cn/aiedge/base/controller/SysFieldPermissionController.java:104"
   ],
   "system:menu:create": [
    "backend/core/base/core-base/src/main/java/cn/aiedge/base/controller/SysMenuController.java:39"
   ],
   "system:menu:update": [
    "backend/core/base/core-base/src/main/java/cn/aiedge/base/controller/SysMenuController.java:53",
-   "backend/core/base/core-base/src/main/java/cn/aiedge/base/controller/SysMenuController.java:172"
+   "backend/core/base/core-base/src/main/java/cn/aiedge/base/controller/SysMenuController.java:186"
   ],
   "system:menu:delete": [
    "backend/core/base/core-base/src/main/java/cn/aiedge/base/controller/SysMenuController.java:68"
   ],
   "system:menu:list": [
-   "backend/core/base/core-base/src/main/java/cn/aiedge/base/controller/SysMenuController.java:82",
-   "backend/core/base/core-base/src/main/java/cn/aiedge/base/controller/SysMenuController.java:106",
-   "backend/core/base/core-base/src/main/java/cn/aiedge/base/controller/SysMenuController.java:137",
-   "backend/core/base/core-base/src/main/java/cn/aiedge/base/controller/SysMenuController.java:161"
+   "backend/core/base/core-base/src/main/java/cn/aiedge/base/controller/SysMenuController.java:120",
+   "backend/core/base/core-base/src/main/java/cn/aiedge/base/controller/SysMenuController.java:151",
+   "backend/core/base/core-base/src/main/java/cn/aiedge/base/controller/SysMenuController.java:175"
   ],
   "system:menu:detail": [
-   "backend/core/base/core-base/src/main/java/cn/aiedge/base/controller/SysMenuController.java:150"
+   "backend/core/base/core-base/src/main/java/cn/aiedge/base/controller/SysMenuController.java:164"
   ],
   "system:menu:update-status": [
-   "backend/core/base/core-base/src/main/java/cn/aiedge/base/controller/SysMenuController.java:184"
+   "backend/core/base/core-base/src/main/java/cn/aiedge/base/controller/SysMenuController.java:198"
   ],
   "system:menu:check": [
-   "backend/core/base/core-base/src/main/java/cn/aiedge/base/controller/SysMenuController.java:213"
+   "backend/core/base/core-base/src/main/java/cn/aiedge/base/controller/SysMenuController.java:227"
   ],
   "tenant-admin:permission:create": [
    "backend/core/base/core-base/src/main/java/cn/aiedge/base/controller/SysPermissionController.java:53"
@@ -4970,22 +4968,22 @@
    "backend/core/base/core-base/src/main/java/cn/aiedge/base/controller/SysPermissionController.java:163"
   ],
   "tenant-admin:role:create": [
-   "backend/core/base/core-base/src/main/java/cn/aiedge/base/controller/SysRoleController.java:35"
+   "backend/core/base/core-base/src/main/java/cn/aiedge/base/controller/SysRoleController.java:39"
   ],
   "tenant-admin:role:update": [
-   "backend/core/base/core-base/src/main/java/cn/aiedge/base/controller/SysRoleController.java:46"
+   "backend/core/base/core-base/src/main/java/cn/aiedge/base/controller/SysRoleController.java:50"
   ],
   "tenant-admin:role:delete": [
-   "backend/core/base/core-base/src/main/java/cn/aiedge/base/controller/SysRoleController.java:58"
+   "backend/core/base/core-base/src/main/java/cn/aiedge/base/controller/SysRoleController.java:62"
   ],
   "tenant-admin:role:assign-menu": [
-   "backend/core/base/core-base/src/main/java/cn/aiedge/base/controller/SysRoleController.java:80"
+   "backend/core/base/core-base/src/main/java/cn/aiedge/base/controller/SysRoleController.java:84"
   ],
   "tenant-admin:role:list": [
-   "backend/core/base/core-base/src/main/java/cn/aiedge/base/controller/SysRoleController.java:91"
+   "backend/core/base/core-base/src/main/java/cn/aiedge/base/controller/SysRoleController.java:95"
   ],
   "tenant-admin:role:update-status": [
-   "backend/core/base/core-base/src/main/java/cn/aiedge/base/controller/SysRoleController.java:136"
+   "backend/core/base/core-base/src/main/java/cn/aiedge/base/controller/SysRoleController.java:152"
   ],
   "tenant-admin:sod-rule:list": [
    "backend/core/base/core-base/src/main/java/cn/aiedge/base/controller/SysSodRuleController.java:34",
@@ -6249,6 +6247,90 @@
    "backend/dms/src/main/java/cn/aiedge/dms/verification/controller/VerificationController.java:359",
    "backend/dms/src/main/java/cn/aiedge/dms/verification/controller/VerificationController.java:442"
   ],
+  "delivery:route:list": [
+   "backend/dms/src/main/java/cn/aiedge/erp/delivery/controller/RouteController.java:60",
+   "backend/dms/src/main/java/cn/aiedge/erp/delivery/controller/RouteController.java:68",
+   "backend/dms/src/main/java/cn/aiedge/erp/delivery/controller/RouteController.java:76"
+  ],
+  "delivery:route:detail": [
+   "backend/dms/src/main/java/cn/aiedge/erp/delivery/controller/RouteController.java:84",
+   "backend/dms/src/main/java/cn/aiedge/erp/delivery/controller/RouteController.java:335"
+  ],
+  "delivery:route:create": [
+   "backend/dms/src/main/java/cn/aiedge/erp/delivery/controller/RouteController.java:94"
+  ],
+  "delivery:route:update": [
+   "backend/dms/src/main/java/cn/aiedge/erp/delivery/controller/RouteController.java:102",
+   "backend/dms/src/main/java/cn/aiedge/erp/delivery/controller/RouteController.java:141",
+   "backend/dms/src/main/java/cn/aiedge/erp/delivery/controller/RouteController.java:191",
+   "backend/dms/src/main/java/cn/aiedge/erp/delivery/controller/RouteController.java:209",
+   "backend/dms/src/main/java/cn/aiedge/erp/delivery/controller/RouteController.java:232",
+   "backend/dms/src/main/java/cn/aiedge/erp/delivery/controller/RouteController.java:243",
+   "backend/dms/src/main/java/cn/aiedge/erp/delivery/controller/RouteController.java:251",
+   "backend/dms/src/main/java/cn/aiedge/erp/delivery/controller/RouteController.java:269"
+  ],
+  "delivery:route:execute": [
+   "backend/dms/src/main/java/cn/aiedge/erp/delivery/controller/RouteController.java:112"
+  ],
+  "delivery:route:complete": [
+   "backend/dms/src/main/java/cn/aiedge/erp/delivery/controller/RouteController.java:121"
+  ],
+  "delivery:route:cancel": [
+   "backend/dms/src/main/java/cn/aiedge/erp/delivery/controller/RouteController.java:131"
+  ],
+  "delivery:route:sign": [
+   "backend/dms/src/main/java/cn/aiedge/erp/delivery/controller/RouteController.java:157"
+  ],
+  "delivery:demand:list": [
+   "backend/dms/src/main/java/cn/aiedge/erp/delivery/controller/RouteController.java:170"
+  ],
+  "delivery:route:view": [
+   "backend/dms/src/main/java/cn/aiedge/erp/delivery/controller/RouteController.java:181",
+   "backend/dms/src/main/java/cn/aiedge/erp/delivery/controller/RouteController.java:201",
+   "backend/dms/src/main/java/cn/aiedge/erp/delivery/controller/RouteController.java:261"
+  ],
+  "delivery:eta-notify:list": [
+   "backend/dms/src/main/java/cn/aiedge/erp/delivery/controller/RouteController.java:291"
+  ],
+  "delivery:eta-notify:update": [
+   "backend/dms/src/main/java/cn/aiedge/erp/delivery/controller/RouteController.java:299"
+  ],
+  "delivery:eta-notify:execute": [
+   "backend/dms/src/main/java/cn/aiedge/erp/delivery/controller/RouteController.java:310",
+   "backend/dms/src/main/java/cn/aiedge/erp/delivery/controller/RouteController.java:320"
+  ],
+  "delivery:route:export": [
+   "backend/dms/src/main/java/cn/aiedge/erp/delivery/controller/RouteController.java:344"
+  ],
+  "md:route-master:list": [
+   "backend/dms/src/main/java/cn/aiedge/erp/delivery/route/controller/RouteMasterController.java:59"
+  ],
+  "md:route-master:detail": [
+   "backend/dms/src/main/java/cn/aiedge/erp/delivery/route/controller/RouteMasterController.java:67"
+  ],
+  "md:route-master:view": [
+   "backend/dms/src/main/java/cn/aiedge/erp/delivery/route/controller/RouteMasterController.java:82",
+   "backend/dms/src/main/java/cn/aiedge/erp/delivery/route/controller/RouteMasterController.java:138"
+  ],
+  "md:route-master:create": [
+   "backend/dms/src/main/java/cn/aiedge/erp/delivery/route/controller/RouteMasterController.java:90"
+  ],
+  "md:route-master:update": [
+   "backend/dms/src/main/java/cn/aiedge/erp/delivery/route/controller/RouteMasterController.java:98"
+  ],
+  "md:route-master:delete": [
+   "backend/dms/src/main/java/cn/aiedge/erp/delivery/route/controller/RouteMasterController.java:106"
+  ],
+  "md:route-master:status": [
+   "backend/dms/src/main/java/cn/aiedge/erp/delivery/route/controller/RouteMasterController.java:115",
+   "backend/dms/src/main/java/cn/aiedge/erp/delivery/route/controller/RouteMasterController.java:125"
+  ],
+  "md:route-master:import": [
+   "backend/dms/src/main/java/cn/aiedge/erp/delivery/route/controller/RouteMasterController.java:184"
+  ],
+  "md:route-master:export": [
+   "backend/dms/src/main/java/cn/aiedge/erp/delivery/route/controller/RouteMasterController.java:192"
+  ],
   "budget:annual:create": [
    "backend/erp/erp-budget/src/main/java/cn/aiedge/erp/budget/controller/AnnualBudgetController.java:28",
    "backend/erp/erp-budget/src/main/java/cn/aiedge/erp/budget/controller/AnnualBudgetController.java:83"
@@ -6374,90 +6456,6 @@
   ],
   "budget:template:export": [
    "backend/erp/erp-budget/src/main/java/cn/aiedge/erp/budget/controller/BudgetTemplateController.java:98"
-  ],
-  "delivery:route:list": [
-   "backend/erp/erp-delivery-route/src/main/java/cn/aiedge/erp/delivery/controller/RouteController.java:60",
-   "backend/erp/erp-delivery-route/src/main/java/cn/aiedge/erp/delivery/controller/RouteController.java:68",
-   "backend/erp/erp-delivery-route/src/main/java/cn/aiedge/erp/delivery/controller/RouteController.java:76"
-  ],
-  "delivery:route:detail": [
-   "backend/erp/erp-delivery-route/src/main/java/cn/aiedge/erp/delivery/controller/RouteController.java:84",
-   "backend/erp/erp-delivery-route/src/main/java/cn/aiedge/erp/delivery/controller/RouteController.java:335"
-  ],
-  "delivery:route:create": [
-   "backend/erp/erp-delivery-route/src/main/java/cn/aiedge/erp/delivery/controller/RouteController.java:94"
-  ],
-  "delivery:route:update": [
-   "backend/erp/erp-delivery-route/src/main/java/cn/aiedge/erp/delivery/controller/RouteController.java:102",
-   "backend/erp/erp-delivery-route/src/main/java/cn/aiedge/erp/delivery/controller/RouteController.java:141",
-   "backend/erp/erp-delivery-route/src/main/java/cn/aiedge/erp/delivery/controller/RouteController.java:191",
-   "backend/erp/erp-delivery-route/src/main/java/cn/aiedge/erp/delivery/controller/RouteController.java:209",
-   "backend/erp/erp-delivery-route/src/main/java/cn/aiedge/erp/delivery/controller/RouteController.java:232",
-   "backend/erp/erp-delivery-route/src/main/java/cn/aiedge/erp/delivery/controller/RouteController.java:243",
-   "backend/erp/erp-delivery-route/src/main/java/cn/aiedge/erp/delivery/controller/RouteController.java:251",
-   "backend/erp/erp-delivery-route/src/main/java/cn/aiedge/erp/delivery/controller/RouteController.java:269"
-  ],
-  "delivery:route:execute": [
-   "backend/erp/erp-delivery-route/src/main/java/cn/aiedge/erp/delivery/controller/RouteController.java:112"
-  ],
-  "delivery:route:complete": [
-   "backend/erp/erp-delivery-route/src/main/java/cn/aiedge/erp/delivery/controller/RouteController.java:121"
-  ],
-  "delivery:route:cancel": [
-   "backend/erp/erp-delivery-route/src/main/java/cn/aiedge/erp/delivery/controller/RouteController.java:131"
-  ],
-  "delivery:route:sign": [
-   "backend/erp/erp-delivery-route/src/main/java/cn/aiedge/erp/delivery/controller/RouteController.java:157"
-  ],
-  "delivery:demand:list": [
-   "backend/erp/erp-delivery-route/src/main/java/cn/aiedge/erp/delivery/controller/RouteController.java:170"
-  ],
-  "delivery:route:view": [
-   "backend/erp/erp-delivery-route/src/main/java/cn/aiedge/erp/delivery/controller/RouteController.java:181",
-   "backend/erp/erp-delivery-route/src/main/java/cn/aiedge/erp/delivery/controller/RouteController.java:201",
-   "backend/erp/erp-delivery-route/src/main/java/cn/aiedge/erp/delivery/controller/RouteController.java:261"
-  ],
-  "delivery:eta-notify:list": [
-   "backend/erp/erp-delivery-route/src/main/java/cn/aiedge/erp/delivery/controller/RouteController.java:291"
-  ],
-  "delivery:eta-notify:update": [
-   "backend/erp/erp-delivery-route/src/main/java/cn/aiedge/erp/delivery/controller/RouteController.java:299"
-  ],
-  "delivery:eta-notify:execute": [
-   "backend/erp/erp-delivery-route/src/main/java/cn/aiedge/erp/delivery/controller/RouteController.java:310",
-   "backend/erp/erp-delivery-route/src/main/java/cn/aiedge/erp/delivery/controller/RouteController.java:320"
-  ],
-  "delivery:route:export": [
-   "backend/erp/erp-delivery-route/src/main/java/cn/aiedge/erp/delivery/controller/RouteController.java:344"
-  ],
-  "md:route-master:list": [
-   "backend/erp/erp-delivery-route/src/main/java/cn/aiedge/erp/delivery/route/controller/RouteMasterController.java:59"
-  ],
-  "md:route-master:detail": [
-   "backend/erp/erp-delivery-route/src/main/java/cn/aiedge/erp/delivery/route/controller/RouteMasterController.java:67"
-  ],
-  "md:route-master:view": [
-   "backend/erp/erp-delivery-route/src/main/java/cn/aiedge/erp/delivery/route/controller/RouteMasterController.java:82",
-   "backend/erp/erp-delivery-route/src/main/java/cn/aiedge/erp/delivery/route/controller/RouteMasterController.java:138"
-  ],
-  "md:route-master:create": [
-   "backend/erp/erp-delivery-route/src/main/java/cn/aiedge/erp/delivery/route/controller/RouteMasterController.java:90"
-  ],
-  "md:route-master:update": [
-   "backend/erp/erp-delivery-route/src/main/java/cn/aiedge/erp/delivery/route/controller/RouteMasterController.java:98"
-  ],
-  "md:route-master:delete": [
-   "backend/erp/erp-delivery-route/src/main/java/cn/aiedge/erp/delivery/route/controller/RouteMasterController.java:106"
-  ],
-  "md:route-master:status": [
-   "backend/erp/erp-delivery-route/src/main/java/cn/aiedge/erp/delivery/route/controller/RouteMasterController.java:115",
-   "backend/erp/erp-delivery-route/src/main/java/cn/aiedge/erp/delivery/route/controller/RouteMasterController.java:125"
-  ],
-  "md:route-master:import": [
-   "backend/erp/erp-delivery-route/src/main/java/cn/aiedge/erp/delivery/route/controller/RouteMasterController.java:184"
-  ],
-  "md:route-master:export": [
-   "backend/erp/erp-delivery-route/src/main/java/cn/aiedge/erp/delivery/route/controller/RouteMasterController.java:192"
   ],
   "erp:expense:statistics:list": [
    "backend/erp/erp-finance/src/main/java/cn/aiedge/erp/expense/analytics/controller/ExpenseAnalyticsController.java:43",
@@ -8020,19 +8018,45 @@
   ],
   "party:grades:view": [
    "backend/erp/erp-partner/src/main/java/cn/aiedge/erp/party/controller/CustomerGradeController.java:44",
-   "backend/erp/erp-partner/src/main/java/cn/aiedge/erp/party/controller/CustomerGradeController.java:52"
+   "backend/erp/erp-partner/src/main/java/cn/aiedge/erp/party/controller/CustomerGradeController.java:52",
+   "backend/erp/erp-partner/src/main/java/cn/aiedge/erp/party/controller/LogisticsGradeController.java:38",
+   "backend/erp/erp-partner/src/main/java/cn/aiedge/erp/party/controller/LogisticsGradeController.java:45",
+   "backend/erp/erp-partner/src/main/java/cn/aiedge/erp/party/controller/LogisticsGradeController.java:115",
+   "backend/erp/erp-partner/src/main/java/cn/aiedge/erp/party/controller/LogisticsGradeController.java:122",
+   "backend/erp/erp-partner/src/main/java/cn/aiedge/erp/party/controller/PartyGradeController.java:42",
+   "backend/erp/erp-partner/src/main/java/cn/aiedge/erp/party/controller/PartyGradeController.java:49",
+   "backend/erp/erp-partner/src/main/java/cn/aiedge/erp/party/controller/PartyGradeController.java:137",
+   "backend/erp/erp-partner/src/main/java/cn/aiedge/erp/party/controller/PartyGradeController.java:146",
+   "backend/erp/erp-partner/src/main/java/cn/aiedge/erp/party/controller/SupplierGradeController.java:42",
+   "backend/erp/erp-partner/src/main/java/cn/aiedge/erp/party/controller/SupplierGradeController.java:49",
+   "backend/erp/erp-partner/src/main/java/cn/aiedge/erp/party/controller/SupplierGradeController.java:119",
+   "backend/erp/erp-partner/src/main/java/cn/aiedge/erp/party/controller/SupplierGradeController.java:126"
   ],
   "party:grades:detail": [
-   "backend/erp/erp-partner/src/main/java/cn/aiedge/erp/party/controller/CustomerGradeController.java:73"
+   "backend/erp/erp-partner/src/main/java/cn/aiedge/erp/party/controller/CustomerGradeController.java:73",
+   "backend/erp/erp-partner/src/main/java/cn/aiedge/erp/party/controller/LogisticsGradeController.java:66",
+   "backend/erp/erp-partner/src/main/java/cn/aiedge/erp/party/controller/PartyGradeController.java:73",
+   "backend/erp/erp-partner/src/main/java/cn/aiedge/erp/party/controller/SupplierGradeController.java:70"
   ],
   "party:grades:create": [
-   "backend/erp/erp-partner/src/main/java/cn/aiedge/erp/party/controller/CustomerGradeController.java:80"
+   "backend/erp/erp-partner/src/main/java/cn/aiedge/erp/party/controller/CustomerGradeController.java:80",
+   "backend/erp/erp-partner/src/main/java/cn/aiedge/erp/party/controller/LogisticsGradeController.java:73",
+   "backend/erp/erp-partner/src/main/java/cn/aiedge/erp/party/controller/PartyGradeController.java:85",
+   "backend/erp/erp-partner/src/main/java/cn/aiedge/erp/party/controller/SupplierGradeController.java:77"
   ],
   "party:grades:update": [
-   "backend/erp/erp-partner/src/main/java/cn/aiedge/erp/party/controller/CustomerGradeController.java:94"
+   "backend/erp/erp-partner/src/main/java/cn/aiedge/erp/party/controller/CustomerGradeController.java:94",
+   "backend/erp/erp-partner/src/main/java/cn/aiedge/erp/party/controller/LogisticsGradeController.java:87",
+   "backend/erp/erp-partner/src/main/java/cn/aiedge/erp/party/controller/LogisticsGradeController.java:129",
+   "backend/erp/erp-partner/src/main/java/cn/aiedge/erp/party/controller/PartyGradeController.java:101",
+   "backend/erp/erp-partner/src/main/java/cn/aiedge/erp/party/controller/SupplierGradeController.java:91",
+   "backend/erp/erp-partner/src/main/java/cn/aiedge/erp/party/controller/SupplierGradeController.java:133"
   ],
   "party:grades:delete": [
-   "backend/erp/erp-partner/src/main/java/cn/aiedge/erp/party/controller/CustomerGradeController.java:106"
+   "backend/erp/erp-partner/src/main/java/cn/aiedge/erp/party/controller/CustomerGradeController.java:106",
+   "backend/erp/erp-partner/src/main/java/cn/aiedge/erp/party/controller/LogisticsGradeController.java:99",
+   "backend/erp/erp-partner/src/main/java/cn/aiedge/erp/party/controller/PartyGradeController.java:120",
+   "backend/erp/erp-partner/src/main/java/cn/aiedge/erp/party/controller/SupplierGradeController.java:103"
   ],
   "party:customer-region:list": [
    "backend/erp/erp-partner/src/main/java/cn/aiedge/erp/party/controller/CustomerRegionController.java:35",
@@ -10099,16 +10123,16 @@
   ],
   "supplier:performance:create": [
    "backend/erp/erp-supplier-portal/src/main/java/cn/aiedge/erp/supplier/controller/SupplierController.java:168",
-   "backend/erp/erp-supplier-portal/src/main/java/cn/aiedge/erp/supplier/controller/SupplierPortalController.java:59"
+   "backend/erp/erp-supplier-portal/src/main/java/cn/aiedge/erp/supplier/controller/SupplierPortalController.java:78"
   ],
   "supplier:performance:list": [
    "backend/erp/erp-supplier-portal/src/main/java/cn/aiedge/erp/supplier/controller/SupplierController.java:176",
-   "backend/erp/erp-supplier-portal/src/main/java/cn/aiedge/erp/supplier/controller/SupplierPortalController.java:73"
+   "backend/erp/erp-supplier-portal/src/main/java/cn/aiedge/erp/supplier/controller/SupplierPortalController.java:92"
   ],
   "supplier:performance:view": [
    "backend/erp/erp-supplier-portal/src/main/java/cn/aiedge/erp/supplier/controller/SupplierController.java:190",
-   "backend/erp/erp-supplier-portal/src/main/java/cn/aiedge/erp/supplier/controller/SupplierPortalController.java:87",
-   "backend/erp/erp-supplier-portal/src/main/java/cn/aiedge/erp/supplier/controller/SupplierPortalController.java:94"
+   "backend/erp/erp-supplier-portal/src/main/java/cn/aiedge/erp/supplier/controller/SupplierPortalController.java:106",
+   "backend/erp/erp-supplier-portal/src/main/java/cn/aiedge/erp/supplier/controller/SupplierPortalController.java:113"
   ],
   "supplier:import": [
    "backend/erp/erp-supplier-portal/src/main/java/cn/aiedge/erp/supplier/controller/SupplierController.java:200"
@@ -10124,55 +10148,55 @@
    "backend/erp/erp-supplier-portal/src/main/java/cn/aiedge/erp/supplier/controller/SupplierController.java:246"
   ],
   "supplier:level:list": [
-   "backend/erp/erp-supplier-portal/src/main/java/cn/aiedge/erp/supplier/controller/SupplierPortalController.java:23"
+   "backend/erp/erp-supplier-portal/src/main/java/cn/aiedge/erp/supplier/controller/SupplierPortalController.java:36"
   ],
   "supplier:level:view": [
-   "backend/erp/erp-supplier-portal/src/main/java/cn/aiedge/erp/supplier/controller/SupplierPortalController.java:30"
+   "backend/erp/erp-supplier-portal/src/main/java/cn/aiedge/erp/supplier/controller/SupplierPortalController.java:43"
   ],
   "supplier:level:create": [
-   "backend/erp/erp-supplier-portal/src/main/java/cn/aiedge/erp/supplier/controller/SupplierPortalController.java:37"
+   "backend/erp/erp-supplier-portal/src/main/java/cn/aiedge/erp/supplier/controller/SupplierPortalController.java:50"
   ],
   "supplier:level:update": [
-   "backend/erp/erp-supplier-portal/src/main/java/cn/aiedge/erp/supplier/controller/SupplierPortalController.java:44"
+   "backend/erp/erp-supplier-portal/src/main/java/cn/aiedge/erp/supplier/controller/SupplierPortalController.java:61"
   ],
   "supplier:level:delete": [
-   "backend/erp/erp-supplier-portal/src/main/java/cn/aiedge/erp/supplier/controller/SupplierPortalController.java:51"
+   "backend/erp/erp-supplier-portal/src/main/java/cn/aiedge/erp/supplier/controller/SupplierPortalController.java:70"
   ],
   "supplier:performance:detail": [
-   "backend/erp/erp-supplier-portal/src/main/java/cn/aiedge/erp/supplier/controller/SupplierPortalController.java:66",
-   "backend/erp/erp-supplier-portal/src/main/java/cn/aiedge/erp/supplier/controller/SupplierPortalController.java:80"
+   "backend/erp/erp-supplier-portal/src/main/java/cn/aiedge/erp/supplier/controller/SupplierPortalController.java:85",
+   "backend/erp/erp-supplier-portal/src/main/java/cn/aiedge/erp/supplier/controller/SupplierPortalController.java:99"
   ],
   "supplier:inquiry:create": [
-   "backend/erp/erp-supplier-portal/src/main/java/cn/aiedge/erp/supplier/controller/SupplierPortalController.java:101"
+   "backend/erp/erp-supplier-portal/src/main/java/cn/aiedge/erp/supplier/controller/SupplierPortalController.java:120"
   ],
   "supplier:inquiry:detail": [
-   "backend/erp/erp-supplier-portal/src/main/java/cn/aiedge/erp/supplier/controller/SupplierPortalController.java:108"
+   "backend/erp/erp-supplier-portal/src/main/java/cn/aiedge/erp/supplier/controller/SupplierPortalController.java:127"
   ],
   "supplier:inquiry:list": [
-   "backend/erp/erp-supplier-portal/src/main/java/cn/aiedge/erp/supplier/controller/SupplierPortalController.java:115",
-   "backend/erp/erp-supplier-portal/src/main/java/cn/aiedge/erp/supplier/controller/SupplierPortalController.java:143",
+   "backend/erp/erp-supplier-portal/src/main/java/cn/aiedge/erp/supplier/controller/SupplierPortalController.java:134",
+   "backend/erp/erp-supplier-portal/src/main/java/cn/aiedge/erp/supplier/controller/SupplierPortalController.java:162",
    "backend/erp/erp-supplier-portal/src/main/java/cn/aiedge/erp/supplier/controller/SupplierPortalInquiryController.java:27"
   ],
   "supplier:quotation:create": [
-   "backend/erp/erp-supplier-portal/src/main/java/cn/aiedge/erp/supplier/controller/SupplierPortalController.java:122"
+   "backend/erp/erp-supplier-portal/src/main/java/cn/aiedge/erp/supplier/controller/SupplierPortalController.java:141"
   ],
   "supplier:quotation:approve": [
-   "backend/erp/erp-supplier-portal/src/main/java/cn/aiedge/erp/supplier/controller/SupplierPortalController.java:129",
-   "backend/erp/erp-supplier-portal/src/main/java/cn/aiedge/erp/supplier/controller/SupplierPortalController.java:136"
+   "backend/erp/erp-supplier-portal/src/main/java/cn/aiedge/erp/supplier/controller/SupplierPortalController.java:148",
+   "backend/erp/erp-supplier-portal/src/main/java/cn/aiedge/erp/supplier/controller/SupplierPortalController.java:155"
   ],
   "supplier:points:update": [
-   "backend/erp/erp-supplier-portal/src/main/java/cn/aiedge/erp/supplier/controller/SupplierPortalController.java:150",
-   "backend/erp/erp-supplier-portal/src/main/java/cn/aiedge/erp/supplier/controller/SupplierPortalController.java:161"
+   "backend/erp/erp-supplier-portal/src/main/java/cn/aiedge/erp/supplier/controller/SupplierPortalController.java:169",
+   "backend/erp/erp-supplier-portal/src/main/java/cn/aiedge/erp/supplier/controller/SupplierPortalController.java:180"
   ],
   "supplier:points:view": [
-   "backend/erp/erp-supplier-portal/src/main/java/cn/aiedge/erp/supplier/controller/SupplierPortalController.java:171"
+   "backend/erp/erp-supplier-portal/src/main/java/cn/aiedge/erp/supplier/controller/SupplierPortalController.java:190"
   ],
   "supplier:points:list": [
-   "backend/erp/erp-supplier-portal/src/main/java/cn/aiedge/erp/supplier/controller/SupplierPortalController.java:178",
+   "backend/erp/erp-supplier-portal/src/main/java/cn/aiedge/erp/supplier/controller/SupplierPortalController.java:197",
    "backend/erp/erp-supplier-portal/src/main/java/cn/aiedge/erp/supplier/controller/SupplierPortalInquiryController.java:34"
   ],
   "supplier:dashboard:view": [
-   "backend/erp/erp-supplier-portal/src/main/java/cn/aiedge/erp/supplier/controller/SupplierPortalController.java:185"
+   "backend/erp/erp-supplier-portal/src/main/java/cn/aiedge/erp/supplier/controller/SupplierPortalController.java:204"
   ],
   "hr:candidate:list": [
    "backend/hr/hr-base/src/main/java/cn/aiedge/hr/controller/HrCandidateController.java:39",

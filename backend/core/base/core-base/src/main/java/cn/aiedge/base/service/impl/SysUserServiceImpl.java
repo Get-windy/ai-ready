@@ -114,8 +114,11 @@ public class SysUserServiceImpl extends ServiceImpl<SysUserMapper, SysUser>
             throw BusinessException.notFound("用户不存在");
         }
 
-        // 检查用户状态
-        if (user.getStatus() != 1) {
+        // 检查用户状态。
+        // ⚠️ 必须 null 安全：`status` 是 Integer 且 DDL 允许 NULL（旧数据 / 直连库写入都可能留 NULL），
+        // 写成 `getStatus() != 1` 会**拆箱 NPE** → 500，而不是「拒绝登录」。
+        // 语义与原来一致：NULL = 非启用 = 拒绝（不因为空值放宽登录门）。
+        if (!Objects.equals(user.getStatus(), 1)) {
             throw new BusinessException(403, "用户已禁用或锁定");
         }
 
@@ -139,7 +142,9 @@ public class SysUserServiceImpl extends ServiceImpl<SysUserMapper, SysUser>
         }
 
         SysUser user = users.get(0);
-        if (user.getStatus() != 1) {
+        // 同上：`status` 为 Integer 且可为 NULL，`!= 1` 会拆箱 NPE（500）。
+        // 语义不变：NULL 视为非启用 ⇒ 拒绝短信登录。
+        if (!Objects.equals(user.getStatus(), 1)) {
             throw new BusinessException(403, "用户已禁用或锁定");
         }
         return user;

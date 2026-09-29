@@ -93,17 +93,30 @@ class NameResolver:
         ...     pid = await r.resolve("product", "某商品", extra={"product_code": "P001"})
     """
 
+    # ⚠️ 客户与供应商**都落 `biz_party`**（ERP 往来单位），用 `party_type` / `roles`
+    #    区分身份 —— 与 `core/master_sync.py` 的基础资料同步同一口径。
+    #    - **不是 `crm_customer`**（那是 CRM 模块的公海客户，不参与交易；
+    #      写进去的后果：ERP 的客户下拉（读 biz_party）解析不到 id，
+    #      单据详情上的「客户」退化成一串雪花数字，且 CRM 公海被灌进上千条假线索）。
+    #    - **不是 `erp_supplier`**（V11.544.0 已并入 biz_party，该表已不存在）。
+    #    `identity` 里的固定列会同时用于「查已有」与「自动建档」，
+    #    否则同一张表里客户/供应商/物流会互相串号。
     _ENTITY_CONFIG = {
         "customer": {
-            "table": "crm_customer",
-            "name_col": "customer_name",
-            "code_col": "customer_code",
+            "table": "biz_party",
+            "name_col": "party_name",
+            "code_col": "party_code",
+            # 源数据里的编码列名与目标列名不同：ql361 的 `dcode` → `customer_code`
+            "code_src": "customer_code",
+            "identity": {"party_type": 1, "roles": "CUSTOMER"},
             "defaults": {"status": 1, "deleted": 0},
         },
         "supplier": {
-            "table": "erp_supplier",
-            "name_col": "supplier_name",
-            "code_col": "supplier_code",
+            "table": "biz_party",
+            "name_col": "party_name",
+            "code_col": "party_code",
+            "code_src": "supplier_code",
+            "identity": {"party_type": 2, "roles": "SUPPLIER"},
             "defaults": {"status": 1, "deleted": 0},
         },
         "warehouse": {
@@ -124,18 +137,19 @@ class NameResolver:
     # 建档时顺便落库的业务属性：{实体: [(源数据里的列, 目标表的列)]}
     # 只在**新建**档案时使用；命中已有档案不会覆盖用户维护过的数据。
     _ENTITY_EXTRA: Dict[str, List[Tuple[str, str]]] = {
+        # 键 = **源数据里的列名**，值 = biz_party 的目标列名
         "customer": [
-            ("customer_code", "customer_code"),           # 与 code_col 重合，会自动去重
-            ("contact_phone", "business_contact_phone"),
+            ("customer_code", "party_code"),              # 与 code_col 重合，会自动去重
             ("receiver_phone", "phone"),
             ("shipping_address", "address"),
-            ("customer_level", "customer_level"),
+            # biz_party.party_level 是 **varchar**，装的是等级**名**（不是等级 id）
+            ("customer_level", "party_level"),
             ("tax_no", "tax_number"),
             ("bank_name", "bank_name"),
             ("bank_account", "bank_account"),
         ],
         "supplier": [
-            ("supplier_code", "supplier_code"),
+            ("supplier_code", "party_code"),
         ],
         "warehouse": [
             ("warehouse_code", "warehouse_code"),
@@ -218,7 +232,9 @@ class NameResolver:
             return 0
 
         code_col = cfg["code_col"]
-        real_code = extra.get(code_col)
+        # 源数据里的编码列名可能不叫目标列名（ql361 的 dcode 落成 customer_code，
+        # 而目标列是 biz_party.party_code）—— 按 `code_src` 取，取不到才退回同名。
+        real_code = extra.get(cfg.get("code_src") or code_col)
         real_code = str(real_code).strip() if real_code not in (None, "") else None
 
         # 1) 编码命中缓存（比名称更准：同名不同编码是两个商品）
@@ -234,6 +250,12 @@ class NameResolver:
         table = cfg["table"]
         name_col = cfg["name_col"]
 
+        # 身份条件：客户/供应商/物流共用 biz_party 时靠 party_type / roles 区分，
+        # 不加这一条会把「同名供应商」当成客户挂到销售单上。
+        identity = cfg.get("identity") or {}
+        ident_sql = "".join(f" AND {k} = :ident_{k}" for k in identity)  # 列名来自本文件常量，非用户输入
+        ident_params = {f"ident_{k}": v for k, v in identity.items()}
+
         # 3) 数据库查找：**必须限定本租户** —— 不同租户的同名客户/供应商是两条独立档案，
         #    漏 tenant_id 会把 A 租户的单据挂到 B 租户的往来单位上（跨租户数据串台）。
         existing: Optional[int] = None
@@ -241,9 +263,10 @@ class NameResolver:
             row = await self._session.execute(
                 text(
                     f"SELECT id FROM {table} "
-                    f"WHERE {code_col} = :code AND tenant_id = :tid AND deleted = 0 LIMIT 1"
+                    f"WHERE {code_col} = :code AND tenant_id = :tid AND deleted = 0"
+                    f"{ident_sql} LIMIT 1"
                 ),
-                {"code": real_code, "tid": self._tenant_id},
+                {"code": real_code, "tid": self._tenant_id, **ident_params},
             )
             found = row.scalar_one_or_none()
             if found is not None:
@@ -253,10 +276,11 @@ class NameResolver:
             row = await self._session.execute(
                 text(
                     f"SELECT id FROM {table} "
-                    f"WHERE LOWER({name_col}) = :name AND tenant_id = :tid AND deleted = 0 "
+                    f"WHERE LOWER({name_col}) = :name AND tenant_id = :tid AND deleted = 0"
+                    f"{ident_sql} "
                     f"LIMIT 1"
                 ),
-                {"name": name_key, "tid": self._tenant_id},
+                {"name": name_key, "tid": self._tenant_id, **ident_params},
             )
             found = row.scalar_one_or_none()
             if found is not None:
@@ -309,6 +333,10 @@ class NameResolver:
 
         put(name_col, name)
         put(code_col, code_val)
+
+        # 身份列（party_type / roles）跟 defaults 一样是建档必备，漏了会建出「无身份」的往来单位
+        for k, v in (cfg.get("identity") or {}).items():
+            put(k, v)
 
         for k, v in defaults.items():
             # ⚠️ 不要对 tenant_id 做 str()：本仓的 tenant_id 列都是 **bigint**，

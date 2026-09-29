@@ -160,10 +160,16 @@ _TRANSFORM_MAP: Dict[str, Any] = {
 BILL_TYPE_TABLE_MAPPING: Dict[str, List[str]] = {
     # ── 销售 ──
     "601": ["erp_sale_outbound", "erp_sale_outbound_item"],          # 销售出库单
-    "602": ["erp_sale_outbound"],                                    # 销售退货单
-    "603": ["erp_sale_outbound"],                                    # 销售换货单
+    # ⚠️ 602/603/605 原先全指向 `erp_sale_outbound`（与 601 同表）——**错的**：
+    #    退货单/换货单/退货申请写进出库单表会与真实出库单混在一起（同一张表两种单据）。
+    #    项目里本来就有专门的表，按字段语义对齐：
+    #      602 销售退货单   → erp_sale_return_doc（有 return_doc_no / warehouse_id / handler_id，是执行单）
+    #      603 销售换货单   → erp_sale_exchange（有 exchange_no）
+    #      605 销售退货申请 → erp_sale_return（有 applicant_id / apply_time / return_type，是申请单）
+    "602": ["erp_sale_return_doc", "erp_sale_return_doc_item"],      # 销售退货单
+    "603": ["erp_sale_exchange", "erp_sale_exchange_item"],          # 销售换货单
     "604": ["erp_sale_order", "erp_sale_order_item"],                # 销售订单
-    "605": ["erp_sale_outbound"],                                    # 销售退货申请单
+    "605": ["erp_sale_return", "erp_sale_return_item"],              # 销售退货申请单
     "607": ["erp_retail_order", "erp_retail_order_item"],            # 零售单
     "612": ["erp_sale_pre_order", "erp_sale_pre_order_item"],        # 预订货单
     # ── 采购 ──
@@ -177,7 +183,11 @@ BILL_TYPE_TABLE_MAPPING: Dict[str, List[str]] = {
     "707": ["erp_stock_cost_adjust"],                                # 成本调价单
     "709": ["erp_stock_take"],                                       # 抽盘
     "711": ["erp_stock_out"],                                        # 其他出库单
-    "715": ["erp_stock_out"],                                        # 借出单（借出=出库）
+    # ⚠️ 715 借出单原先也挤在 `erp_stock_out`（与 711 同表），但项目里有**专门的借出表**：
+    #    `wms_borrow_order`（有 order_no / direction 借出借入方向 / borrow_date /
+    #    expected_return_date / returned_quantity —— 是"要还"的资产，与"其他出库"的
+    #    一次性消耗性质不同）。混在一起会让借出单看起来像永久出库、也无法跟踪归还。
+    "715": ["wms_borrow_order", "wms_borrow_order_item"],            # 借出单
     "733": ["erp_stock_assemble", "erp_stock_assemble_item"],        # 组装单
     # ── 资金 / 往来 ──
     "801": ["erp_receipt"],                                          # 收款单
@@ -425,17 +435,104 @@ BILL_TYPE_HEADER_OVERRIDES: Dict[str, List[HeaderRule]] = {
     # 并登记到 MAIN_UNIQUE_KEYS 保证幂等（否则重跑会重复累加往来金额）。
     "803": [
         ("billcode", ["source_no"], "to_str"),
+        # 往来调整单必须同时存 billid：ql361 的**红冲单与原单共用单据号**，
+        # 只存 source_no 的话两张单在唯一键上会互相覆盖（只剩一张）。
+        ("billid", ["source_id"], "to_int"),
     ],
     "804": [
         ("billcode", ["source_no"], "to_str"),
+        ("billid", ["source_id"], "to_int"),
     ],
     "805": [
         ("billcode", ["source_no"], "to_str"),
+        ("billid", ["source_id"], "to_int"),
     ],
     "806": [
         ("billcode", ["source_no"], "to_str"),
+        ("billid", ["source_id"], "to_int"),
     ],
 }
+
+
+# ========================================================================
+# 单据状态翻译（ql361 → 我们）
+# ========================================================================
+#
+# ⚠️ **两边的状态编码毫无关系，直接搬会把状态写废**：
+#   ql361（实测 601 销售出库单，接口同时返回 `statusname` 可直接看）：
+#       10 = 草稿 / 11 = 审核中 / 20 = 已记账
+#   我们的 `OutboundStatus`（erp-sales）：
+#       0 草稿 → 1 待审批 → 2 已审批 → 3 待拣货 → 4 拣货中 → 5 已拣货 →
+#       6 待打包 → 7 打包中 → 8 已打包 → 9 待发货 → 10 已发货 → 11 已完成 → 12 已取消
+#
+# 原实现是 `("status", ["status"], "to_int")` 直搬 ⇒ 4 万条销售出库单全写成 `20`，
+# 而 20 不在我们的字典里（页面显示不出状态，按 status=11 统计的口径也全落空）。
+#
+# 语义对齐的依据：用户口径「**单据实际过账才导致库存发生变化、应收应付实际变化**」，
+# 而 `SaleOutboundMapper` 的统计条件正是 `WHERE status = 11` —— 所以
+# ql361 的「已记账」= 我们的「已完成(11)」。
+#
+# 下面按**目标表各自的状态机**翻译；没有登记的表不动（宁可保持原值，也别乱写）。
+
+# ql361 状态码 → 语义
+QL361_STATUS_SEMANTIC: Dict[int, str] = {
+    10: "draft",       # 草稿
+    11: "in_review",   # 审核中
+    20: "posted",      # 已记账（= 过账）
+}
+
+# ql361 中文状态名 → 语义（接口直接返回 statusname，比数字更稳，作为首选依据）
+QL361_STATUS_NAME_SEMANTIC: Dict[str, str] = {
+    "草稿": "draft",
+    "审核中": "in_review",
+    "已记账": "posted",
+    "已作废": "void",
+    "作废": "void",
+}
+
+# 目标表 → {语义: 该表状态机的码}
+STATUS_SEMANTIC_BY_TABLE: Dict[str, Dict[str, int]] = {
+    "erp_sale_outbound": {
+        "draft": 0,       # DRAFT 草稿
+        "in_review": 1,   # PENDING_APPROVAL 待审批
+        "posted": 11,     # COMPLETED 已完成（统计口径 `status = 11`）
+        "void": 12,       # CANCELLED 已取消
+    },
+}
+
+
+def translate_status(table: str, record: Dict[str, Any]) -> None:
+    """
+    就地翻译单据状态：把 ql361 的 `status` 换成目标业务表的 `status`。
+
+    优先用源端返回的 `statusname`（中文名，语义明确），没有再用数字查表。
+    目标表未登记、或源状态没命中映射时**保持原值不动** —— 未知状态宁可留着让人看得见，
+    也不要猜一个值盖上去（猜错会让「已过账」看起来像「草稿」）。
+
+    Args:
+        table:  目标主表名（决定用哪套状态机）
+        record: 源记录（就地修改）
+    """
+    table_map = STATUS_SEMANTIC_BY_TABLE.get(table)
+    if not table_map:
+        return
+
+    semantic: Optional[str] = None
+    name = record.get("statusname") or record.get("billstatusname")
+    if name:
+        semantic = QL361_STATUS_NAME_SEMANTIC.get(str(name).strip())
+    if semantic is None:
+        raw = record.get("status")
+        try:
+            semantic = QL361_STATUS_SEMANTIC.get(int(raw))
+        except (TypeError, ValueError):
+            semantic = None
+    if semantic is None:
+        return
+
+    target = table_map.get(semantic)
+    if target is not None:
+        record["status"] = target
 
 
 # ========================================================================

@@ -55,9 +55,10 @@ public class DictTypeServiceImpl implements DictTypeService {
         if (dictType.getSortOrder() == null) {
             dictType.setSortOrder(0);
         }
-        if (dictType.getStatus() == null) {
-            dictType.setStatus(DictType.Status.ENABLED.getCode());
-        }
+        // 状态口径统一为大写：未传时兜底 ENABLED，传了小写（如 'enabled'）也归一为大写。
+        // 读取侧（DictTypeMapper.xml）与前端都按大写判定，落库若为小写会被显示成「停用」
+        String status = DictType.Status.normalize(dictType.getStatus());
+        dictType.setStatus(status == null ? DictType.Status.ENABLED.getCode() : status);
         if (dictType.getIsBuiltIn() == null) {
             dictType.setIsBuiltIn("N");
         }
@@ -83,7 +84,11 @@ public class DictTypeServiceImpl implements DictTypeService {
             // 只允许修改描述、排序、状态
             exist.setDescription(dictTypeDTO.getDescription());
             exist.setSortOrder(dictTypeDTO.getSortOrder());
-            exist.setStatus(dictTypeDTO.getStatus());
+            // 状态口径统一为大写；未传时保留原值，避免把内置字典的 status 覆盖成 NULL（NULL 同样读不到）
+            String status = DictType.Status.normalize(dictTypeDTO.getStatus());
+            if (status != null) {
+                exist.setStatus(status);
+            }
             exist.setRemark(dictTypeDTO.getRemark());
             dictTypeMapper.updateById(exist);
         } else {
@@ -98,6 +103,11 @@ public class DictTypeServiceImpl implements DictTypeService {
             BeanCopyUtils.copyProperties(dictTypeDTO, exist);
             if (dictTypeDTO.getParentId() == null) {
                 exist.setParentId(0L);
+            }
+            // 状态口径统一为大写（copyProperties 忽略 null，故此处不改动未传 status 的场景）
+            String status = DictType.Status.normalize(exist.getStatus());
+            if (status != null) {
+                exist.setStatus(status);
             }
             dictTypeMapper.updateById(exist);
         }
@@ -195,7 +205,8 @@ public class DictTypeServiceImpl implements DictTypeService {
         Long tenantId = params.get("tenantId") != null ? Long.parseLong(params.get("tenantId").toString()) : getCurrentTenantId();
         String dictCode = (String) params.get("dictCode");
         String dictName = (String) params.get("dictName");
-        String status = (String) params.get("status");
+        // 查询条件也归一为大写：落库值统一为大写，若调用方按旧口径传 'enabled' 将筛不到
+        String status = DictType.Status.normalize((String) params.get("status"));
         int page = params.get("page") != null ? Integer.parseInt(params.get("page").toString()) : 1;
         int pageSize = params.get("pageSize") != null ? Integer.parseInt(params.get("pageSize").toString()) : 10;
 
@@ -255,8 +266,13 @@ public class DictTypeServiceImpl implements DictTypeService {
         if (exist == null) {
             throw new RuntimeException("字典类型不存在");
         }
-        
-        exist.setStatus(status);
+
+        // 状态口径统一为大写：外部若传 'enabled'，直接落库后读取侧（'ENABLED'）会立刻查不到
+        String normalized = DictType.Status.normalize(status);
+        if (normalized == null) {
+            throw new RuntimeException("状态不能为空");
+        }
+        exist.setStatus(normalized);
         dictTypeMapper.updateById(exist);
         
         // 清除缓存
@@ -270,7 +286,8 @@ public class DictTypeServiceImpl implements DictTypeService {
         Long tenantId = params.get("tenantId") != null ? Long.parseLong(params.get("tenantId").toString()) : getCurrentTenantId();
         String dictCode = (String) params.get("dictCode");
         String dictName = (String) params.get("dictName");
-        String status = (String) params.get("status");
+        // 查询条件也归一为大写：落库值统一为大写，若调用方按旧口径传 'enabled' 将筛不到
+        String status = DictType.Status.normalize((String) params.get("status"));
 
         LambdaQueryWrapper<DictType> wrapper = new LambdaQueryWrapper<DictType>()
             .eq(DictType::getDeleted, 0)

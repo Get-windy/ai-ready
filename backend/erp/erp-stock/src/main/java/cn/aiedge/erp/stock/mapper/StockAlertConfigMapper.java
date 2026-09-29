@@ -38,7 +38,9 @@ public interface StockAlertConfigMapper extends BaseMapper<StockAlertConfig> {
      */
     @InterceptorIgnore(tenantLine = "true")
     @Select("<script>"
-        + "WITH category_scope AS ("
+        // 必须 RECURSIVE：下面第 46 行 category_scope 自引用展开子分类，
+        // 少了它 PG 直接报「关系 category_scope 不存在」⇒ 库存预警配置页整页 500
+        + "WITH RECURSIVE category_scope AS ("
         + " SELECT id FROM erp_product_category"
         + " WHERE CAST(#{categoryId} AS BIGINT) IS NOT NULL AND id = CAST(#{categoryId} AS BIGINT)"
         + "   AND (CAST(#{tenantId} AS BIGINT) IS NULL OR tenant_id = CAST(#{tenantId} AS BIGINT))"

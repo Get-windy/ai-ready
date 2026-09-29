@@ -28,6 +28,19 @@ from core.target import TargetAdapter
 
 from .models import SyncBase, SyncHistory, SyncRecord
 
+# ── 应收/应付「调整单」的口径修正（2026-09-29） ──────────────────────────
+# 背景：ql361 的 803 应收增加/804 应收减少/805 应付增加/806 应付减少 是同一套"往来调整"。
+# 实测两条不合我们口径的行为：
+#   ① **红冲单与原单共用单据号**（804 的 YSKJS-20250420-001 有两行，billid
+#      1393425168/-1755 与 1393424730/+1755）。所以分组与详情索引都改用 **billid**，
+#      否则两张单会被并成一张（金额相抵、或只剩一张）。
+#   ② 「减少单」(804/806) 金额在源端是**正数**，而我们只有一张余额表、没有方向列 ⇒
+#      按管家婆口径用**负金额**表达减少方向（调增记正、调减记负）。
+# 依据（五家 ERP 口径一致）：客户多付记预收(2203)、供应商多付记预付(1123)，
+# 收付超额**不得改写业务性质**；金蝶/用友/SAP 的重分类**只发生在报表层，不动明细账**。
+_AMOUNT_SOURCE_FIELDS = ("totalmoney", "discountmoney1", "discountamount")
+_NEGATIVE_AMOUNT_BILL_TYPES = {"804", "806"}
+
 
 # 常量：本模块只做入站同步
 DIRECTION_INBOUND = "inbound"
@@ -292,6 +305,7 @@ class AiReadyTargetAdapter(TargetAdapter):
         from adapters.mapping.ql361_mapping import (
             BILL_TYPE_TABLE_MAPPING,
             map_ql361_to_ai_ready,
+            translate_status,
         )
 
         tables = BILL_TYPE_TABLE_MAPPING.get(bill_type)
@@ -307,7 +321,13 @@ class AiReadyTargetAdapter(TargetAdapter):
         groups: Dict[str, List[Dict[str, Any]]] = {}
         for record in records:
             bc = str(record.get("billcode") or record.get("billCode") or record.get("billno") or "")
-            groups.setdefault(bc, []).append(record)
+            # ⚠️ 分组键用 **billid** 而不是单据号：ql361 的**红冲单与原单共用单据号**
+            #（实测 804 的 YSKJS-20250420-001 两行：billid 1393425168/-1755 与
+            # 1393424730/+1755 是两张不同的单）。按单据号分组会把两张单并成一张，
+            # 金额一正一负相抵、或只留一行，两种都是错的。
+            # 无 billid 时退回单据号（老数据/其他源），保持原行为。
+            key = str(record.get("billid") or record.get("billId") or bc)
+            groups.setdefault(key, []).append(record)
 
         if not groups:
             return 0, 0, []
@@ -337,8 +357,10 @@ class AiReadyTargetAdapter(TargetAdapter):
             )
             synced_product_images: set = set()
 
-            for billcode, group_records in groups.items():
-                detail_info = detail_map.get(billcode) or {}
+            for group_key, group_records in groups.items():
+                # 分组键现在是 billid（见上面 groups 的构造），详情也按同一键索引
+                detail_info = detail_map.get(group_key) or {}
+                billcode = str(group_records[0].get("billcode") or group_key)
                 head_extra: Dict[str, Any] = detail_info.get("header") or {}
                 detail_rows: List[Dict[str, Any]] = detail_info.get("body") or []
 
@@ -348,6 +370,23 @@ class AiReadyTargetAdapter(TargetAdapter):
                 #   header 优先会把付款方式写成 "0"）。header 只用来补列表行没有的
                 # 300+ 个字段（结算方式名/配送方式/审核人/金额细分…）。
                 source_record: Dict[str, Any] = {**head_extra, **group_records[0]}
+
+                # ql361 的状态编码（10草稿/11审核中/20已记账）与我们无关，
+                # 必须先按**目标表自己的状态机**翻译，否则 4 万条出库单会全写成 20
+                translate_status(main_table, source_record)
+
+                # 应收/应付的「减少单」（804 应收减少 / 806 应付减少）在 ql361 里金额是**正数**
+                # （实测 804 的 totalmoney 全为正），但我们只有一张余额表、没有方向列 ⇒
+                # 按管家婆口径用**负金额**表示减少方向（调增记正、调减记负）。
+                if bill_type in _NEGATIVE_AMOUNT_BILL_TYPES:
+                    for f in _AMOUNT_SOURCE_FIELDS:
+                        if isinstance(source_record.get(f), (int, float)):
+                            source_record[f] = -source_record[f]
+                        # 明细必须同步取负 —— 只翻主表会让「单据头 vs 明细合计」对不上
+                        # （实测 804：头 -133 / 明细 +133，差额 -266 被对账拦下）
+                        for d in detail_rows:
+                            if isinstance(d.get(f), (int, float)):
+                                d[f] = -d[f]
 
                 mapped = map_ql361_to_ai_ready(bill_type, source_record)
                 if not mapped:
@@ -626,7 +665,9 @@ MAIN_UNIQUE_KEYS: Dict[str, str] = {
     "erp_receipt": "receipt_no",
     "erp_payment": "payment_no",
     "erp_stock_transfer": "transfer_no",
-    "erp_sale_return": "return_no",
+    "erp_sale_return": "return_no",                  # 605 销售退货申请单
+    "erp_sale_return_doc": "return_doc_no",          # 602 销售退货单（漏登记 = 重跑重复插单）
+    "erp_sale_exchange": "exchange_no",              # 603 销售换货单
     # 2026-09-28 补齐：原先这些类型要么被映射到错误的表、要么根本不在清单里
     "erp_retail_order": "retail_no",                 # 607 零售单
     "erp_sale_pre_order": "order_no",                # 612 预订货单
@@ -635,13 +676,16 @@ MAIN_UNIQUE_KEYS: Dict[str, str] = {
     "erp_stock_cost_adjust": "adjust_no",            # 707 成本调价单
     "erp_stock_take": "stock_take_no",               # 709 抽盘
     "erp_stock_out": "stock_out_no",                 # 711 其他出库单
+    "wms_borrow_order": "order_no",                  # 715 借出单
     "erp_pre_receipt": "pre_receipt_no",             # 807/809 预收款单
     "erp_pre_payment": "pre_payment_no",             # 808 预付款单
     "erp_cash_transfer": "doc_no",                   # 901 提现存现转款单
     "erp_expense_doc": "doc_no",                     # 903 费用单
     "fin_other_income_doc": "doc_no",                # 904 其他收入单
-    "finance_receivable": "source_no",               # 803/804 应收增减
-    "finance_payable": "source_no",                  # 805/806 应付增减
+    # 803/804 应收增减、805/806 应付增减：幂等键必须用 **source_id(=ql361 的 billid)**，
+    # 不能用 source_no —— 红冲单与原单**共用单据号**，用单据号做键会互相覆盖。
+    "finance_receivable": "source_id",
+    "finance_payable": "source_id",
     "finance_voucher": "voucher_no",                 # 905 会计凭证
 }
 

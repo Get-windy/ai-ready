@@ -494,8 +494,7 @@ import {
   purchaseContractApi, ContractStatus,
   type PurchaseContract, type PurchaseContractItem,
 } from '@/api/purchase-contract'
-import { supplierApi } from '@/api/supplier'
-import { productApi } from '@/api/erp/product'
+import { optionsApi } from '@/api/options'
 
 defineOptions({ name: 'PurchaseContractForm' })
 const router = useRouter()
@@ -555,8 +554,9 @@ const filterOption = (input: string, option: any) => {
 const loadOptions = async () => {
   loadingOptions.value = true
   try {
-    const res = await supplierApi.list()
-    supplierOptions.value = (res as any).data || res || []
+    // 往来单位统一后供应商＝biz_party(partyType=supplier)：与「资料→供应商」及采购订单同一口径。
+    // 原 `supplierApi.list()` 该 API 根本没有该方法，调用即抛错且被 catch 吞掉，下拉恒空。
+    supplierOptions.value = await optionsApi.getSuppliers()
   } catch (error) {
     console.warn('[采购合同] 加载供应商失败', error)
   } finally {
@@ -567,8 +567,8 @@ const loadOptions = async () => {
 const loadProducts = async () => {
   loadingProducts.value = true
   try {
-    const res = await productApi.list()
-    productOptions.value = (res as any).data || res || []
+    // 同上：`productApi.list()` 不存在（只有 page），下拉恒空。
+    productOptions.value = await optionsApi.getProducts()
   } catch (error) {
     console.warn('[采购合同] 加载商品失败', error)
   } finally {

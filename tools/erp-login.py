@@ -68,8 +68,9 @@ def login(username: str, password: str):
         "base": BASE,
         "token": data["token"],
         "tokenName": data.get("tokenName", "Authorization"),
-        "userId": data.get("userId"),
-        "tenantId": data.get("tenantId"),
+        # 雪花 ID 必须按字符串流转（超 JS 安全整数，走 number 会丢精度）
+        "userId": str(data.get("userId")),
+        "tenantId": str(data.get("tenantId")),
         "tenantName": data.get("tenantName"),
         "username": username,
     }

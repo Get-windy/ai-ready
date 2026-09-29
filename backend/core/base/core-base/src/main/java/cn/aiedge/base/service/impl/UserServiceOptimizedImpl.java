@@ -4,11 +4,13 @@ import cn.aiedge.base.entity.SysPermission;
 import cn.aiedge.base.entity.SysRole;
 import cn.aiedge.base.entity.SysUser;
 import cn.aiedge.base.entity.SysUserRole;
+import cn.aiedge.base.entity.SysUserTenant;
 import cn.aiedge.base.service.AdminRoleGuard;
 import cn.aiedge.base.mapper.PermissionMapper;
 import cn.aiedge.base.mapper.RoleMapper;
 import cn.aiedge.base.mapper.UserMapper;
 import cn.aiedge.base.mapper.SysUserRoleMapper;
+import cn.aiedge.base.mapper.SysUserTenantMapper;
 import cn.aiedge.base.service.UserService;
 import cn.aiedge.common.dto.user.*;
 import cn.aiedge.base.utils.SecurityUtils;
@@ -62,7 +64,11 @@ public class UserServiceOptimizedImpl extends ServiceImpl<UserMapper, SysUser> i
     
     @Autowired
     private SysUserRoleMapper userRoleMapper;
-    
+
+    /** 用户-企业关联（登录分流 LoginFlowService#proceed 的唯一事实来源） */
+    @Autowired
+    private SysUserTenantMapper userTenantMapper;
+
     @Autowired
     private PasswordEncoder passwordEncoder;
     
@@ -231,6 +237,18 @@ public class UserServiceOptimizedImpl extends ServiceImpl<UserMapper, SysUser> i
         return roles;
     }
 
+    /**
+     * 创建用户（/api/v2/user 的 POST 实际走这里）。
+     *
+     * <p><b>为什么是本类</b>：本类标了 {@code @Primary}，而注入点是按类型注入的
+     * {@code private final UserService userService}（{@code UserController}），
+     * 所以另一实现 {@link UserServiceImpl#create} 被遮蔽、**不可达**；
+     * 「用户 + 企业关联」这套写入只在这里补一次，不去改那条死路径（见 UserServiceImpl#create 的注释）。</p>
+     *
+     * <p><b>本次修复</b>：此方法只 {@code save(user)}，既不写 {@code sys_user_tenant}、
+     * 也没管 tenantId / status 兜底 —— 走这条路径新建的账号一律登不进去（"该账号未关联任何企业"）。
+     * 现与 {@link SysUserServiceImpl#createUser} 同口径：补建关联、tenantId 回退会话租户、status 默认启用。</p>
+     */
     @Override
     @Transactional(rollbackFor = Exception.class)
     public Long create(UserCreateRequest request) {
@@ -242,17 +260,50 @@ public class UserServiceOptimizedImpl extends ServiceImpl<UserMapper, SysUser> i
         BeanUtils.copyProperties(request, user);
         user.setPassword(passwordEncoder.encode(request.getPassword()));
         user.setIsSuperAdmin(false);
-        
+
+        // 归属企业：本 DTO（common.dto.user.UserCreateRequest）**没有 tenantId 字段**，
+        // 连平台超管替指定企业建号也无从传入 ⇒ 一律回退会话租户。
+        // 不能留空 —— 权限 SQL 里的 `(u.tenant_id IS NULL OR r.tenant_id = u.tenant_id)`
+        // 会让 tenant_id 为空的账号看到**所有租户**的角色（fail-open）。
+        if (user.getTenantId() == null) {
+            user.setTenantId(SecurityUtils.getCurrentTenantId());
+        }
+
+        // 状态口径：1 = 启用（唯一能登录的值），见 SysUser#status 的字段注释。
+        // DTO 里 status 的 Java 默认值是 1，但请求体显式传 `"status": null` 时
+        // BeanUtils 会把 null 拷进来 → 落库 NULL，登录门 `status != 1` 直接拒绝登录。
+        // 这里统一兜底为「启用」；调用方显式传了值则原样尊重。
+        if (user.getStatus() == null) {
+            user.setStatus(1);
+        }
+
         save(user);
-        
+
+        // 关联到企业（sys_user_tenant）：登录分流 LoginFlowService#proceed 只按该表
+        // （且 status=1）解析「该账号可访问的企业」，没有这行关联的账号一律被拒
+        // （"该账号未关联任何企业，请联系管理员"）—— 即本条路径建出来的账号
+        // 即便状态正确也登不进去。租户注册流程（TenantRegistrationService）同样是用户 + 关联一起写。
+        if (user.getTenantId() != null) {
+            userTenantMapper.insert(new SysUserTenant()
+                    .setUserId(user.getId())
+                    .setTenantId(user.getTenantId())
+                    .setIsDefault(true)
+                    .setStatus(1)   // sys_user_tenant.status 同样是 1=启用（查询侧只认 status=1）
+                    .setCreateTime(LocalDateTime.now())
+                    .setUpdateTime(LocalDateTime.now()));
+        } else {
+            log.warn("创建用户时无法确定归属企业，账号将无法登录: userId={}, username={}",
+                    user.getId(), user.getUsername());
+        }
+
         // 分配角色
         if (!CollectionUtils.isEmpty(request.getRoleIds())) {
             assignRoles(user.getId(), request.getRoleIds());
         }
-        
+
         // 清除相关缓存
         evictUserCache(user.getId());
-        
+
         log.info("创建用户成功: {}", user.getUsername());
         return user.getId();
     }

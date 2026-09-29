@@ -1488,7 +1488,7 @@ async function fetchData() {
 }
 
 // ═══ 操作 ═══
-function goCreate() { router.push('/erp/sale/form') }
+function goCreate() { router.push('/sales/order/form') }
 function goEdit(id: string) { router.push(`/sale/order/${id}`) }
 
 function handleApprove(record: any) {

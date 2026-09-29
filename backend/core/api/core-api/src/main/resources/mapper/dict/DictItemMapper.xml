@@ -38,7 +38,13 @@
         SELECT * FROM sys_dict_item
         WHERE deleted = 0
         AND dict_type_id = #{dictTypeId}
-        AND status = 'ENABLED'
+        <!--
+          状态用 UPPER(status) 做大小写不敏感判定（口径仍是文档约定的大写 ENABLED）。
+          原因：历史版本（含 V9.25.0 种子、旧版 DictItem.Status 枚举 code='enabled'）
+          在库里留下过小写 enabled 行，写入侧虽已统一为大写，读取侧仍保持宽容，
+          避免「写入成功却读不到」的静默失败重演。本表无 status 索引，UPPER 无索引代价。
+        -->
+        AND UPPER(status) = 'ENABLED'
         ORDER BY sort_order ASC, id ASC
     </select>
 
@@ -62,7 +68,8 @@
         <foreach collection="dictTypeIds" item="dictTypeId" open="(" separator="," close=")">
             #{dictTypeId}
         </foreach>
-        AND status = 'ENABLED'
+        <!-- 同 selectEnabledByType：UPPER(status) 兼容历史小写行，口径仍为大写 ENABLED -->
+        AND UPPER(status) = 'ENABLED'
         ORDER BY dict_type_id, sort_order ASC, id ASC
     </select>
 

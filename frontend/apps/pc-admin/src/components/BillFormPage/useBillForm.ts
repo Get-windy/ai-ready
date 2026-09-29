@@ -138,9 +138,38 @@ export function useBillForm(options: UseBillFormOptions) {
         products: () => optionsApi.getProducts().catch(() => []),
       }
       const results = await Promise.all(types.map(t => loaders[t]?.() ?? Promise.resolve([])))
+      // 注意：这里是**整体替换**选项池。loadDetail 与 loadOptions 并发，
+      // 详情通常先返回并补过池外选项（见 ensureDetailOptions），若在此处直接覆盖会把补的项冲掉，
+      // 表现为「明细里池外的商品又变回一串数字」。故替换后再补一次（幂等）。
       types.forEach((t, i) => { optionRefs[t] = results[i] || [] })
+      ensureDetailOptions()
     } finally {
       loadingOptions.value = false
+    }
+  }
+
+  /**
+   * 详情回显兜底：下拉选项按分页上限加载，单据引用的往来单位/商品可能不在池内，
+   * a-select 找不到对应 label 时会退化成直接显示原始 id（一串数字）。这里按 id 去重补一条最小选项。
+   */
+  function ensureOption(type: string, id: any, name: any) {
+    if (id === undefined || id === null || id === '') return
+    const arr = optionRefs[type]
+    if (!Array.isArray(arr)) return
+    const key = String(id)
+    if (arr.some((x: any) => String(x?.id) === key)) return
+    arr.push({ id: key, name: name || key, code: '' })
+  }
+
+  function ensureDetailOptions() {
+    const types = optionTypes || ['customers', 'warehouses', 'users', 'products']
+    if (types.includes('customers')) ensureOption('customers', formData.customerId, formData.customerName)
+    if (types.includes('suppliers')) ensureOption('suppliers', formData.supplierId, formData.supplierName)
+    if (types.includes('warehouses')) ensureOption('warehouses', formData.warehouseId, formData.warehouseName)
+    if (types.includes('products')) {
+      for (const p of (formData.products || []) as any[]) {
+        ensureOption('products', p?.productId, p?.productName || p?.name)
+      }
     }
   }
 
@@ -185,6 +214,8 @@ export function useBillForm(options: UseBillFormOptions) {
         }
         // 页面级 DTO→表单字段映射钩子（嵌套主表/快照/结算/扩展信息）
         onDetailLoaded?.(data, formData)
+        // 补全下拉选项，避免回显时名称退化成 id（见 ensureDetailOptions 注释）
+        ensureDetailOptions()
       }
     } catch (err: any) {
       message.error('加载详情失败: ' + (err?.message || ''))

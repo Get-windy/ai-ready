@@ -68,6 +68,33 @@ public class SysUserController {
     }
 
     /**
+     * 创建用户时的归属校验（{@link #createUser} 用）。
+     *
+     * <p><b>为什么单独一个方法</b>：新建接口没有路径参数 `{id}`，目标账号尚不存在，
+     * {@link #assertSameTenant(Long)} 那套「按 id 查目标再比租户」用不上 —— 这是它此前
+     * 唯一被漏掉的原因。这里改成**按 DTO 里声明的 tenantId** 判断。</p>
+     *
+     * <p><b>为什么 null 放行</b>：DTO 未传 tenantId 时，服务层会回退到**会话租户**
+     * （{@code SysUserServiceImpl#createUser}），结果必然落在本租户，不存在越权；
+     * 若在这里拒绝 null，反倒把「本租户管理员不填租户建号」这个正常用法堵死。</p>
+     *
+     * <p><b>豁免口径</b>：与 {@link #assertSameTenant(Long)} 一致 —— 平台超管不受限制
+     * （它本来就要能替任意企业建号）。</p>
+     */
+    private void assertCanCreateInTenant(Long requestedTenantId) {
+        if (SecurityUtils.hasRole(SUPER_ADMIN_ROLE)) {
+            return;
+        }
+        if (requestedTenantId == null) {
+            return;
+        }
+        Long currentTenantId = SecurityUtils.getCurrentTenantId();
+        if (currentTenantId == null || !Objects.equals(requestedTenantId, currentTenantId)) {
+            throw BusinessException.forbidden("无权在其它租户下创建账号");
+        }
+    }
+
+    /**
      * 用户登录
      */
     @Operation(summary = "用户登录")
@@ -92,12 +119,15 @@ public class SysUserController {
 
     /**
      * 创建用户
+     *
+     * <p>越权守卫：按 DTO 里的 tenantId 判定（无 id 可用），见 {@link #assertCanCreateInTenant}。</p>
      */
     @Operation(summary = "创建用户")
     @PostMapping
     @SaCheckPermission("tenant-admin:user:create")
     @OperationLog(module = "用户管理", type = "CREATE", desc = "创建用户")
     public Result<Long> createUser(@RequestBody @Valid UserCreateRequest dto) {
+        assertCanCreateInTenant(dto.getTenantId());
         SysUser user = convertToEntity(dto);
         Long userId = userService.createUser(user);
         return Result.ok("创建成功", userId);
@@ -241,6 +271,13 @@ public class SysUserController {
     @SaCheckPermission("tenant-admin:user:assign-role")
     @OperationLog(module = "用户管理", type = "UPDATE", desc = "批量分配角色", saveParams = true)
     public Result<Void> batchAssignRoles(@RequestBody @Valid BatchAssignRolesRequest dto) {
+        // 逐个校验归属：与 batchDeleteUsers 同口径 —— 唯一入口是"没有路径参数"，不等于可以跳过校验，
+        // 否则「批量分配角色」就成了给其它租户账号授权（甚至授予本方角色）的旁路。
+        if (dto.getUserIds() != null) {
+            for (Long id : dto.getUserIds()) {
+                assertSameTenant(id);
+            }
+        }
         userService.batchAssignRoles(dto.getUserIds(), dto.getRoleIds());
         eventPublisher.publishEvent(PermissionChangeEvent.targeted(this,
                 PermissionChangeEvent.ChangeType.USER_ROLE_ASSIGNED,
@@ -250,12 +287,17 @@ public class SysUserController {
 
     /**
      * 更新用户状态
+     *
+     * <p>越权守卫：与其它「按 id 操作账号」的端点同口径 —— 租户管理员不得跨租户停用/启用账号，
+     * 否则只要知道 id 就能把别人企业的管理员停掉（这是比改资料更狠的动作）。
+     * 此前漏补，是因为本方法落在控制器的最后一段、与上面一组 CRUD 端点离得远。</p>
      */
     @Operation(summary = "更新用户状态")
     @PutMapping("/{id}/status")
     @SaCheckPermission("tenant-admin:user:update-status")
     @OperationLog(module = "用户管理", type = "UPDATE", desc = "更新用户状态")
     public Result<Void> updateStatus(@PathVariable Long id, @RequestParam Integer status) {
+        assertSameTenant(id);
         userService.updateUserStatus(id, status);
         return Result.ok("状态更新成功", null);
     }

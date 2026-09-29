@@ -1,21 +1,35 @@
 {
- "generatedAt": "2026-09-21",
+ "generatedAt": "2026-09-29",
  "summary": {
-  "db": 934,
-  "effective": 902,
-  "ineffective": 21,
-  "groupNodes": 11
+  "db": 1850,
+  "effective": 1795,
+  "ineffective": 45,
+  "groupNodes": 10
  },
  "ineffective": [
-  "crm:contract:download",
-  "crm:contract:renewapply",
+  "crm:customer:addtolevel",
+  "crm:customer:batchassign",
+  "crm:lead:assign",
+  "crm:lead:batchassign",
+  "crm:opportunity:move",
   "crm:opportunity:search",
+  "crm:quotation:batchsend",
+  "crm:quotation:convertfromdetail",
+  "crm:quotation:sendfromdetail",
   "doc:draft:view-others",
   "doc:reverse",
   "doc:void",
   "finance:other-income-doc:approve",
+  "finance:payment:cancel",
+  "finance:payment:complete",
+  "finance:pre-payment:offset",
+  "finance:pre-payment:recover",
+  "finance:pre-payment:refund",
+  "finance:receipt:cancel",
+  "finance:receipt:complete",
   "finance:receivable:analysis",
   "finance:receivable:payment",
+  "fixed-asset:report:query",
   "party:merge",
   "payment:account:select",
   "print:draft",
@@ -23,9 +37,19 @@
   "product:purchase-price:view",
   "product:retail-price:view",
   "product:wholesale-price:view",
+  "purchase:price:edit",
   "receipt:account:select",
-  "sale:discount:edit",
-  "sale:settle:force",
+  "stock:check:approve",
+  "stock:check:check",
+  "stock:check:create",
+  "stock:check:delete",
+  "stock:check:detail",
+  "stock:check:export",
+  "stock:check:list",
+  "stock:check:submit",
+  "stock:check:view",
+  "system:config:create",
+  "system:config:query",
   "tenant-admin:permission:export",
   "tenant-admin:role:export"
  ],
@@ -34,7 +58,6 @@
   "permission:manage",
   "purchase:manage",
   "role:manage",
-  "sale:manage",
   "stock:manage",
   "system:dataimport:manage",
   "system:manage",
@@ -43,6 +66,134 @@
   "user:manage"
  ],
  "refCounts": {
+  "agreement:content:edit": {
+   "backend": 1,
+   "frontend": 1
+  },
+  "agreement:content:view": {
+   "backend": 2,
+   "frontend": 1
+  },
+  "agreement:create": {
+   "backend": 2,
+   "frontend": 2
+  },
+  "agreement:delete": {
+   "backend": 1,
+   "frontend": 1
+  },
+  "agreement:invite:accept": {
+   "backend": 1,
+   "frontend": 1
+  },
+  "agreement:invite:create": {
+   "backend": 1,
+   "frontend": 1
+  },
+  "agreement:invite:revoke": {
+   "backend": 1,
+   "frontend": 1
+  },
+  "agreement:list": {
+   "backend": 1,
+   "frontend": 0
+  },
+  "agreement:platform:compliance:read": {
+   "backend": 2,
+   "frontend": 0
+  },
+  "agreement:platform:template:manage": {
+   "backend": 3,
+   "frontend": 1
+  },
+  "agreement:platform:template:read": {
+   "backend": 2,
+   "frontend": 1
+  },
+  "agreement:platform:term-option:manage": {
+   "backend": 3,
+   "frontend": 5
+  },
+  "agreement:setting-def:list": {
+   "backend": 1,
+   "frontend": 1
+  },
+  "agreement:sign": {
+   "backend": 1,
+   "frontend": 1
+  },
+  "agreement:template:apply": {
+   "backend": 1,
+   "frontend": 1
+  },
+  "agreement:template:create": {
+   "backend": 1,
+   "frontend": 1
+  },
+  "agreement:template:delete": {
+   "backend": 1,
+   "frontend": 1
+  },
+  "agreement:template:list": {
+   "backend": 2,
+   "frontend": 1
+  },
+  "agreement:template:update": {
+   "backend": 1,
+   "frontend": 1
+  },
+  "agreement:term-option:list": {
+   "backend": 2,
+   "frontend": 2
+  },
+  "agreement:terminate:confirm": {
+   "backend": 2,
+   "frontend": 2
+  },
+  "agreement:terminate:request": {
+   "backend": 2,
+   "frontend": 2
+  },
+  "agreement:update": {
+   "backend": 1,
+   "frontend": 3
+  },
+  "agreement:version:activate": {
+   "backend": 1,
+   "frontend": 1
+  },
+  "agreement:version:confirm": {
+   "backend": 2,
+   "frontend": 3
+  },
+  "agreement:version:create": {
+   "backend": 2,
+   "frontend": 3
+  },
+  "agreement:view": {
+   "backend": 8,
+   "frontend": 2
+  },
+  "automation:rule:create": {
+   "backend": 1,
+   "frontend": 0
+  },
+  "automation:rule:delete": {
+   "backend": 1,
+   "frontend": 0
+  },
+  "automation:rule:detail": {
+   "backend": 1,
+   "frontend": 0
+  },
+  "automation:rule:list": {
+   "backend": 3,
+   "frontend": 0
+  },
+  "automation:rule:update": {
+   "backend": 3,
+   "frontend": 0
+  },
   "budget:adjustment:approve": {
    "backend": 2,
    "frontend": 0
@@ -57,7 +208,7 @@
   },
   "budget:adjustment:detail": {
    "backend": 1,
-   "frontend": 0
+   "frontend": 1
   },
   "budget:adjustment:export": {
    "backend": 1,
@@ -69,11 +220,11 @@
   },
   "budget:adjustment:submit": {
    "backend": 1,
-   "frontend": 0
+   "frontend": 1
   },
   "budget:adjustment:update": {
    "backend": 1,
-   "frontend": 0
+   "frontend": 1
   },
   "budget:annual:approve": {
    "backend": 4,
@@ -169,7 +320,7 @@
   },
   "budget:template:detail": {
    "backend": 1,
-   "frontend": 0
+   "frontend": 1
   },
   "budget:template:export": {
    "backend": 1,
@@ -181,66 +332,82 @@
   },
   "budget:template:publish": {
    "backend": 1,
-   "frontend": 0
+   "frontend": 1
   },
   "budget:template:update": {
    "backend": 1,
-   "frontend": 0
+   "frontend": 1
   },
   "crm:contract:approve": {
-   "backend": 2,
+   "backend": 4,
    "frontend": 3
   },
   "crm:contract:create": {
-   "backend": 0,
+   "backend": 2,
    "frontend": 1
+  },
+  "crm:contract:delete": {
+   "backend": 1,
+   "frontend": 0
   },
   "crm:contract:detailrefresh": {
    "backend": 0,
    "frontend": 1
   },
-  "crm:contract:edit": {
-   "backend": 1,
-   "frontend": 3
-  },
-  "crm:contract:sign": {
-   "backend": 0,
-   "frontend": 1
-  },
-  "crm:contract:view": {
-   "backend": 0,
-   "frontend": 1
-  },
-  "crm:customer:addtolevel": {
-   "backend": 0,
-   "frontend": 1
-  },
-  "crm:customer:batchassign": {
-   "backend": 0,
-   "frontend": 1
-  },
-  "crm:customer:create": {
-   "backend": 0,
-   "frontend": 1
-  },
-  "crm:customer:delete": {
+  "crm:contract:download": {
    "backend": 1,
    "frontend": 0
   },
-  "crm:customer:edit": {
-   "backend": 0,
+  "crm:contract:edit": {
+   "backend": 17,
+   "frontend": 3
+  },
+  "crm:contract:refresh": {
+   "backend": 1,
+   "frontend": 0
+  },
+  "crm:contract:renewapply": {
+   "backend": 1,
+   "frontend": 0
+  },
+  "crm:contract:sign": {
+   "backend": 1,
    "frontend": 1
   },
+  "crm:contract:view": {
+   "backend": 12,
+   "frontend": 1
+  },
+  "crm:customer-pool:list": {
+   "backend": 1,
+   "frontend": 0
+  },
+  "crm:customer-pool:update": {
+   "backend": 5,
+   "frontend": 0
+  },
+  "crm:customer-pool:view": {
+   "backend": 4,
+   "frontend": 0
+  },
+  "crm:customer:create": {
+   "backend": 1,
+   "frontend": 2
+  },
+  "crm:customer:delete": {
+   "backend": 2,
+   "frontend": 0
+  },
   "crm:customer:follow": {
-   "backend": 0,
+   "backend": 1,
    "frontend": 1
   },
   "crm:customer:import": {
-   "backend": 0,
+   "backend": 1,
    "frontend": 1
   },
   "crm:customer:list": {
-   "backend": 1,
+   "backend": 3,
    "frontend": 0
   },
   "crm:customer:refresh": {
@@ -248,71 +415,95 @@
    "frontend": 1
   },
   "crm:customer:update": {
+   "backend": 2,
+   "frontend": 2
+  },
+  "crm:customer:view": {
+   "backend": 7,
+   "frontend": 1
+  },
+  "crm:follow-up:create": {
    "backend": 1,
    "frontend": 0
   },
-  "crm:customer:view": {
-   "backend": 0,
-   "frontend": 1
+  "crm:follow-up:delete": {
+   "backend": 1,
+   "frontend": 0
   },
-  "crm:invoice:cancelconfirm": {
-   "backend": 0,
-   "frontend": 1
+  "crm:follow-up:detail": {
+   "backend": 4,
+   "frontend": 0
   },
-  "crm:invoice:create": {
-   "backend": 0,
-   "frontend": 1
+  "crm:follow-up:list": {
+   "backend": 1,
+   "frontend": 0
   },
-  "crm:invoice:detailrefresh": {
-   "backend": 0,
-   "frontend": 1
-  },
-  "crm:invoice:edit": {
-   "backend": 0,
-   "frontend": 1
-  },
-  "crm:invoice:issue": {
-   "backend": 0,
-   "frontend": 1
-  },
-  "crm:invoice:send": {
-   "backend": 0,
-   "frontend": 1
-  },
-  "crm:invoice:view": {
-   "backend": 0,
-   "frontend": 1
-  },
-  "crm:lead:assign": {
-   "backend": 0,
-   "frontend": 1
-  },
-  "crm:lead:batchassign": {
-   "backend": 0,
-   "frontend": 1
+  "crm:follow-up:update": {
+   "backend": 1,
+   "frontend": 0
   },
   "crm:lead:batchconvert": {
-   "backend": 0,
+   "backend": 1,
    "frontend": 2
   },
   "crm:lead:convert": {
-   "backend": 0,
+   "backend": 1,
    "frontend": 2
   },
   "crm:lead:create": {
-   "backend": 0,
+   "backend": 1,
    "frontend": 1
   },
+  "crm:lead:delete": {
+   "backend": 2,
+   "frontend": 0
+  },
   "crm:lead:edit": {
-   "backend": 0,
-   "frontend": 1
+   "backend": 1,
+   "frontend": 3
+  },
+  "crm:lead:export": {
+   "backend": 1,
+   "frontend": 0
   },
   "crm:lead:import": {
    "backend": 0,
    "frontend": 1
   },
   "crm:lead:view": {
+   "backend": 5,
+   "frontend": 0
+  },
+  "crm:marketing:approve": {
+   "backend": 2,
+   "frontend": 0
+  },
+  "crm:marketing:create": {
    "backend": 1,
+   "frontend": 0
+  },
+  "crm:marketing:delete": {
+   "backend": 1,
+   "frontend": 0
+  },
+  "crm:marketing:detail": {
+   "backend": 1,
+   "frontend": 0
+  },
+  "crm:marketing:list": {
+   "backend": 1,
+   "frontend": 0
+  },
+  "crm:marketing:submit": {
+   "backend": 1,
+   "frontend": 0
+  },
+  "crm:marketing:update": {
+   "backend": 15,
+   "frontend": 0
+  },
+  "crm:marketing:view": {
+   "backend": 5,
    "frontend": 0
   },
   "crm:opportunity:convert": {
@@ -323,57 +514,157 @@
    "backend": 1,
    "frontend": 0
   },
+  "crm:opportunity:delete": {
+   "backend": 2,
+   "frontend": 0
+  },
   "crm:opportunity:edit": {
-   "backend": 0,
-   "frontend": 1
+   "backend": 5,
+   "frontend": 2
   },
-  "crm:opportunity:move": {
-   "backend": 0,
-   "frontend": 1
-  },
-  "crm:opportunity:view": {
+  "crm:opportunity:export": {
    "backend": 1,
    "frontend": 0
   },
-  "crm:quotation:batchsend": {
-   "backend": 0,
-   "frontend": 1
+  "crm:opportunity:view": {
+   "backend": 6,
+   "frontend": 0
+  },
+  "crm:quotation-template:create": {
+   "backend": 3,
+   "frontend": 0
+  },
+  "crm:quotation-template:delete": {
+   "backend": 2,
+   "frontend": 0
+  },
+  "crm:quotation-template:detail": {
+   "backend": 3,
+   "frontend": 0
+  },
+  "crm:quotation-template:list": {
+   "backend": 2,
+   "frontend": 0
+  },
+  "crm:quotation-template:update": {
+   "backend": 4,
+   "frontend": 0
+  },
+  "crm:quotation-template:view": {
+   "backend": 1,
+   "frontend": 0
+  },
+  "crm:quotation:approve": {
+   "backend": 2,
+   "frontend": 0
   },
   "crm:quotation:convert": {
-   "backend": 0,
-   "frontend": 1
-  },
-  "crm:quotation:convertfromdetail": {
-   "backend": 0,
-   "frontend": 1
+   "backend": 1,
+   "frontend": 2
   },
   "crm:quotation:create": {
-   "backend": 0,
+   "backend": 6,
    "frontend": 1
+  },
+  "crm:quotation:delete": {
+   "backend": 3,
+   "frontend": 0
   },
   "crm:quotation:detailrefresh": {
    "backend": 0,
    "frontend": 1
   },
   "crm:quotation:downloadpdf": {
-   "backend": 0,
+   "backend": 1,
    "frontend": 1
   },
   "crm:quotation:edit": {
-   "backend": 0,
+   "backend": 7,
    "frontend": 2
   },
   "crm:quotation:send": {
-   "backend": 0,
-   "frontend": 1
+   "backend": 1,
+   "frontend": 3
   },
-  "crm:quotation:sendfromdetail": {
-   "backend": 0,
-   "frontend": 1
+  "crm:quotation:submit": {
+   "backend": 1,
+   "frontend": 0
   },
   "crm:quotation:view": {
-   "backend": 0,
+   "backend": 8,
    "frontend": 1
+  },
+  "crm:visit:cancel": {
+   "backend": 1,
+   "frontend": 0
+  },
+  "crm:visit:create": {
+   "backend": 2,
+   "frontend": 0
+  },
+  "crm:visit:delete": {
+   "backend": 2,
+   "frontend": 0
+  },
+  "crm:visit:list": {
+   "backend": 3,
+   "frontend": 0
+  },
+  "crm:visit:update": {
+   "backend": 2,
+   "frontend": 0
+  },
+  "crm:visit:view": {
+   "backend": 1,
+   "frontend": 0
+  },
+  "custom-field:field:check": {
+   "backend": 1,
+   "frontend": 0
+  },
+  "custom-field:field:create": {
+   "backend": 1,
+   "frontend": 0
+  },
+  "custom-field:field:delete": {
+   "backend": 1,
+   "frontend": 0
+  },
+  "custom-field:field:detail": {
+   "backend": 1,
+   "frontend": 0
+  },
+  "custom-field:field:list": {
+   "backend": 4,
+   "frontend": 0
+  },
+  "custom-field:field:update": {
+   "backend": 3,
+   "frontend": 0
+  },
+  "custom-field:group:create": {
+   "backend": 1,
+   "frontend": 0
+  },
+  "custom-field:group:delete": {
+   "backend": 1,
+   "frontend": 0
+  },
+  "custom-field:group:list": {
+   "backend": 1,
+   "frontend": 0
+  },
+  "custom-field:value:create": {
+   "backend": 4,
+   "frontend": 0
+  },
+  "custom-field:value:delete": {
+   "backend": 1,
+   "frontend": 0
+  },
+  "custom-field:value:view": {
+   "backend": 4,
+   "frontend": 0
   },
   "datasource:backup:create": {
    "backend": 1,
@@ -439,6 +730,62 @@
    "backend": 1,
    "frontend": 0
   },
+  "delivery:demand:list": {
+   "backend": 1,
+   "frontend": 0
+  },
+  "delivery:eta-notify:execute": {
+   "backend": 2,
+   "frontend": 0
+  },
+  "delivery:eta-notify:list": {
+   "backend": 1,
+   "frontend": 0
+  },
+  "delivery:eta-notify:update": {
+   "backend": 1,
+   "frontend": 0
+  },
+  "delivery:route:cancel": {
+   "backend": 1,
+   "frontend": 0
+  },
+  "delivery:route:complete": {
+   "backend": 1,
+   "frontend": 0
+  },
+  "delivery:route:create": {
+   "backend": 1,
+   "frontend": 0
+  },
+  "delivery:route:detail": {
+   "backend": 2,
+   "frontend": 0
+  },
+  "delivery:route:execute": {
+   "backend": 1,
+   "frontend": 0
+  },
+  "delivery:route:export": {
+   "backend": 1,
+   "frontend": 0
+  },
+  "delivery:route:list": {
+   "backend": 3,
+   "frontend": 0
+  },
+  "delivery:route:sign": {
+   "backend": 1,
+   "frontend": 0
+  },
+  "delivery:route:update": {
+   "backend": 8,
+   "frontend": 0
+  },
+  "delivery:route:view": {
+   "backend": 3,
+   "frontend": 0
+  },
   "dms:channel:create": {
    "backend": 1,
    "frontend": 0
@@ -447,12 +794,44 @@
    "backend": 2,
    "frontend": 0
   },
+  "dms:channel:detail": {
+   "backend": 1,
+   "frontend": 0
+  },
+  "dms:channel:list": {
+   "backend": 2,
+   "frontend": 0
+  },
   "dms:channel:update": {
    "backend": 6,
    "frontend": 0
   },
+  "dms:channel:view": {
+   "backend": 2,
+   "frontend": 0
+  },
+  "dms:config:detail": {
+   "backend": 1,
+   "frontend": 0
+  },
+  "dms:config:export": {
+   "backend": 1,
+   "frontend": 0
+  },
+  "dms:config:list": {
+   "backend": 2,
+   "frontend": 0
+  },
   "dms:config:update": {
-   "backend": 4,
+   "backend": 6,
+   "frontend": 0
+  },
+  "dms:config:view": {
+   "backend": 2,
+   "frontend": 0
+  },
+  "dms:dashboard:view": {
+   "backend": 7,
    "frontend": 0
   },
   "dms:dispatch:assign": {
@@ -487,8 +866,56 @@
    "backend": 1,
    "frontend": 0
   },
+  "dms:event:view": {
+   "backend": 1,
+   "frontend": 0
+  },
   "dms:execution:operate": {
    "backend": 4,
+   "frontend": 0
+  },
+  "dms:execution:view": {
+   "backend": 1,
+   "frontend": 0
+  },
+  "dms:order-pool:detail": {
+   "backend": 1,
+   "frontend": 0
+  },
+  "dms:order-pool:export": {
+   "backend": 1,
+   "frontend": 0
+  },
+  "dms:order-pool:list": {
+   "backend": 1,
+   "frontend": 0
+  },
+  "dms:order-pool:update": {
+   "backend": 10,
+   "frontend": 0
+  },
+  "dms:order-pool:view": {
+   "backend": 1,
+   "frontend": 0
+  },
+  "dms:payment:detail": {
+   "backend": 1,
+   "frontend": 0
+  },
+  "dms:payment:export": {
+   "backend": 1,
+   "frontend": 0
+  },
+  "dms:payment:list": {
+   "backend": 3,
+   "frontend": 0
+  },
+  "dms:payment:update": {
+   "backend": 14,
+   "frontend": 0
+  },
+  "dms:payment:view": {
+   "backend": 6,
    "frontend": 0
   },
   "dms:rider:approve": {
@@ -503,20 +930,224 @@
    "backend": 2,
    "frontend": 0
   },
-  "dms:rider:update": {
+  "dms:rider:detail": {
+   "backend": 1,
+   "frontend": 0
+  },
+  "dms:rider:export": {
+   "backend": 1,
+   "frontend": 0
+  },
+  "dms:rider:list": {
    "backend": 3,
+   "frontend": 0
+  },
+  "dms:rider:update": {
+   "backend": 4,
+   "frontend": 0
+  },
+  "dms:rider:view": {
+   "backend": 2,
+   "frontend": 0
+  },
+  "dms:route-fence:create": {
+   "backend": 1,
+   "frontend": 0
+  },
+  "dms:route-fence:delete": {
+   "backend": 1,
+   "frontend": 0
+  },
+  "dms:route-fence:detail": {
+   "backend": 1,
+   "frontend": 0
+  },
+  "dms:route-fence:list": {
+   "backend": 2,
+   "frontend": 0
+  },
+  "dms:route-fence:status": {
+   "backend": 1,
+   "frontend": 0
+  },
+  "dms:route-fence:update": {
+   "backend": 1,
+   "frontend": 0
+  },
+  "dms:route-fence:view": {
+   "backend": 1,
+   "frontend": 0
+  },
+  "dms:route:update": {
+   "backend": 6,
+   "frontend": 0
+  },
+  "dms:route:view": {
+   "backend": 3,
+   "frontend": 0
+  },
+  "dms:settlement:create": {
+   "backend": 1,
+   "frontend": 0
+  },
+  "dms:settlement:delete": {
+   "backend": 2,
+   "frontend": 0
+  },
+  "dms:settlement:detail": {
+   "backend": 2,
+   "frontend": 0
+  },
+  "dms:settlement:list": {
+   "backend": 3,
+   "frontend": 0
+  },
+  "dms:settlement:update": {
+   "backend": 6,
+   "frontend": 0
+  },
+  "dms:settlement:view": {
+   "backend": 4,
    "frontend": 0
   },
   "dms:sign:audit": {
    "backend": 3,
    "frontend": 0
   },
+  "dms:sign:detail": {
+   "backend": 2,
+   "frontend": 0
+  },
+  "dms:sign:export": {
+   "backend": 1,
+   "frontend": 0
+  },
+  "dms:sign:list": {
+   "backend": 1,
+   "frontend": 0
+  },
   "dms:sign:submit": {
+   "backend": 1,
+   "frontend": 0
+  },
+  "dms:sign:view": {
+   "backend": 1,
+   "frontend": 0
+  },
+  "dms:task:create": {
+   "backend": 2,
+   "frontend": 0
+  },
+  "dms:task:delete": {
+   "backend": 1,
+   "frontend": 0
+  },
+  "dms:task:detail": {
+   "backend": 2,
+   "frontend": 0
+  },
+  "dms:task:export": {
+   "backend": 1,
+   "frontend": 0
+  },
+  "dms:task:list": {
+   "backend": 3,
+   "frontend": 0
+  },
+  "dms:task:status": {
+   "backend": 1,
+   "frontend": 0
+  },
+  "dms:task:update": {
+   "backend": 11,
+   "frontend": 0
+  },
+  "dms:task:view": {
+   "backend": 4,
+   "frontend": 0
+  },
+  "dms:tracking:create": {
+   "backend": 1,
+   "frontend": 0
+  },
+  "dms:tracking:detail": {
+   "backend": 3,
+   "frontend": 0
+  },
+  "dms:tracking:export": {
+   "backend": 1,
+   "frontend": 0
+  },
+  "dms:tracking:list": {
    "backend": 1,
    "frontend": 0
   },
   "dms:tracking:report": {
    "backend": 1,
+   "frontend": 0
+  },
+  "dms:tracking:view": {
+   "backend": 8,
+   "frontend": 0
+  },
+  "dms:vehicle-energy:create": {
+   "backend": 1,
+   "frontend": 0
+  },
+  "dms:vehicle-energy:delete": {
+   "backend": 2,
+   "frontend": 0
+  },
+  "dms:vehicle-energy:detail": {
+   "backend": 2,
+   "frontend": 0
+  },
+  "dms:vehicle-energy:export": {
+   "backend": 1,
+   "frontend": 0
+  },
+  "dms:vehicle-energy:list": {
+   "backend": 3,
+   "frontend": 0
+  },
+  "dms:vehicle-energy:status": {
+   "backend": 1,
+   "frontend": 0
+  },
+  "dms:vehicle-energy:update": {
+   "backend": 4,
+   "frontend": 0
+  },
+  "dms:vehicle-energy:view": {
+   "backend": 1,
+   "frontend": 0
+  },
+  "dms:vehicle-maintenance:create": {
+   "backend": 1,
+   "frontend": 0
+  },
+  "dms:vehicle-maintenance:delete": {
+   "backend": 1,
+   "frontend": 0
+  },
+  "dms:vehicle-maintenance:detail": {
+   "backend": 1,
+   "frontend": 0
+  },
+  "dms:vehicle-maintenance:export": {
+   "backend": 1,
+   "frontend": 0
+  },
+  "dms:vehicle-maintenance:list": {
+   "backend": 2,
+   "frontend": 0
+  },
+  "dms:vehicle-maintenance:update": {
+   "backend": 1,
+   "frontend": 0
+  },
+  "dms:vehicle-maintenance:view": {
+   "backend": 3,
    "frontend": 0
   },
   "dms:vehicle:create": {
@@ -527,32 +1158,128 @@
    "backend": 2,
    "frontend": 0
   },
+  "dms:vehicle:detail": {
+   "backend": 1,
+   "frontend": 0
+  },
+  "dms:vehicle:export": {
+   "backend": 1,
+   "frontend": 0
+  },
+  "dms:vehicle:list": {
+   "backend": 2,
+   "frontend": 0
+  },
   "dms:vehicle:update": {
    "backend": 6,
    "frontend": 0
   },
-  "erp:expense:application:create": {
+  "dms:vehicle:view": {
+   "backend": 4,
+   "frontend": 0
+  },
+  "dms:verification:detail": {
+   "backend": 7,
+   "frontend": 0
+  },
+  "dms:verification:export": {
+   "backend": 2,
+   "frontend": 0
+  },
+  "dms:verification:list": {
+   "backend": 9,
+   "frontend": 0
+  },
+  "dms:verification:update": {
+   "backend": 10,
+   "frontend": 0
+  },
+  "dms:verification:view": {
+   "backend": 1,
+   "frontend": 0
+  },
+  "doc:docquery:list": {
+   "backend": 3,
+   "frontend": 0
+  },
+  "erp:batch:check": {
+   "backend": 1,
+   "frontend": 0
+  },
+  "erp:batch:clear": {
+   "backend": 1,
+   "frontend": 0
+  },
+  "erp:batch:create": {
+   "backend": 1,
+   "frontend": 1
+  },
+  "erp:batch:delete": {
    "backend": 0,
+   "frontend": 1
+  },
+  "erp:batch:detail": {
+   "backend": 1,
+   "frontend": 0
+  },
+  "erp:batch:export": {
+   "backend": 1,
+   "frontend": 0
+  },
+  "erp:batch:inbound": {
+   "backend": 1,
+   "frontend": 1
+  },
+  "erp:batch:inspect": {
+   "backend": 1,
+   "frontend": 1
+  },
+  "erp:batch:list": {
+   "backend": 3,
+   "frontend": 0
+  },
+  "erp:batch:outbound": {
+   "backend": 1,
+   "frontend": 1
+  },
+  "erp:batch:transfer": {
+   "backend": 1,
+   "frontend": 0
+  },
+  "erp:batch:update": {
+   "backend": 2,
+   "frontend": 0
+  },
+  "erp:batch:update-status": {
+   "backend": 1,
+   "frontend": 2
+  },
+  "erp:batch:view": {
+   "backend": 3,
+   "frontend": 0
+  },
+  "erp:expense:application:create": {
+   "backend": 2,
    "frontend": 1
   },
   "erp:expense:application:delete": {
-   "backend": 0,
+   "backend": 2,
    "frontend": 1
   },
   "erp:expense:application:edit": {
-   "backend": 0,
+   "backend": 3,
    "frontend": 1
   },
   "erp:expense:application:list": {
-   "backend": 1,
+   "backend": 2,
    "frontend": 0
   },
   "erp:expense:application:query": {
-   "backend": 1,
+   "backend": 2,
    "frontend": 0
   },
   "erp:expense:application:submit": {
-   "backend": 0,
+   "backend": 1,
    "frontend": 1
   },
   "erp:expense:approval:list": {
@@ -560,7 +1287,7 @@
    "frontend": 0
   },
   "erp:expense:approval:process": {
-   "backend": 1,
+   "backend": 3,
    "frontend": 1
   },
   "erp:expense:payment:cancel": {
@@ -584,19 +1311,19 @@
    "frontend": 0
   },
   "erp:expense:reimbursement:create": {
-   "backend": 0,
+   "backend": 2,
    "frontend": 1
   },
   "erp:expense:reimbursement:delete": {
-   "backend": 0,
+   "backend": 1,
    "frontend": 1
   },
   "erp:expense:reimbursement:edit": {
-   "backend": 0,
+   "backend": 1,
    "frontend": 1
   },
   "erp:expense:reimbursement:list": {
-   "backend": 0,
+   "backend": 1,
    "frontend": 1
   },
   "erp:expense:reimbursement:query": {
@@ -604,12 +1331,28 @@
    "frontend": 0
   },
   "erp:expense:reimbursement:submit": {
-   "backend": 0,
+   "backend": 1,
    "frontend": 1
   },
   "erp:expense:statistics:list": {
-   "backend": 4,
+   "backend": 8,
    "frontend": 0
+  },
+  "erp:expense:type:list": {
+   "backend": 1,
+   "frontend": 0
+  },
+  "erp:expense:type:query": {
+   "backend": 1,
+   "frontend": 0
+  },
+  "erp:expense:type:view": {
+   "backend": 2,
+   "frontend": 0
+  },
+  "erp:partner:toggle-status": {
+   "backend": 0,
+   "frontend": 1
   },
   "erp:product:approval": {
    "backend": 1,
@@ -622,6 +1365,10 @@
   "erp:product:delete": {
    "backend": 2,
    "frontend": 0
+  },
+  "erp:product:inventory-mode": {
+   "backend": 0,
+   "frontend": 1
   },
   "erp:product:list": {
    "backend": 24,
@@ -643,6 +1390,126 @@
    "backend": 3,
    "frontend": 0
   },
+  "erp:serial:check": {
+   "backend": 1,
+   "frontend": 0
+  },
+  "erp:serial:create": {
+   "backend": 1,
+   "frontend": 0
+  },
+  "erp:serial:delete": {
+   "backend": 0,
+   "frontend": 1
+  },
+  "erp:serial:detail": {
+   "backend": 1,
+   "frontend": 0
+  },
+  "erp:serial:export": {
+   "backend": 0,
+   "frontend": 1
+  },
+  "erp:serial:inbound": {
+   "backend": 1,
+   "frontend": 0
+  },
+  "erp:serial:list": {
+   "backend": 1,
+   "frontend": 0
+  },
+  "erp:serial:outbound": {
+   "backend": 1,
+   "frontend": 0
+  },
+  "erp:serial:update": {
+   "backend": 1,
+   "frontend": 0
+  },
+  "erp:serial:update-status": {
+   "backend": 1,
+   "frontend": 0
+  },
+  "erp:serial:view": {
+   "backend": 2,
+   "frontend": 0
+  },
+  "finance:account-delivery:update": {
+   "backend": 1,
+   "frontend": 0
+  },
+  "finance:account-delivery:view": {
+   "backend": 2,
+   "frontend": 0
+  },
+  "finance:account:create": {
+   "backend": 1,
+   "frontend": 0
+  },
+  "finance:account:delete": {
+   "backend": 1,
+   "frontend": 0
+  },
+  "finance:account:detail": {
+   "backend": 1,
+   "frontend": 0
+  },
+  "finance:account:export": {
+   "backend": 1,
+   "frontend": 0
+  },
+  "finance:account:list": {
+   "backend": 2,
+   "frontend": 0
+  },
+  "finance:account:update": {
+   "backend": 3,
+   "frontend": 0
+  },
+  "finance:account:view": {
+   "backend": 2,
+   "frontend": 0
+  },
+  "finance:analytics-collection-stats:list": {
+   "backend": 1,
+   "frontend": 0
+  },
+  "finance:analytics-collection-stats:view": {
+   "backend": 1,
+   "frontend": 0
+  },
+  "finance:analytics-invoice-stats:list": {
+   "backend": 1,
+   "frontend": 0
+  },
+  "finance:analytics-partner-balance:reconcile": {
+   "backend": 1,
+   "frontend": 0
+  },
+  "finance:ar-ap-adjust:cancel": {
+   "backend": 1,
+   "frontend": 0
+  },
+  "finance:ar-ap-adjust:confirm": {
+   "backend": 1,
+   "frontend": 0
+  },
+  "finance:ar-ap-adjust:create": {
+   "backend": 2,
+   "frontend": 0
+  },
+  "finance:ar-ap-adjust:delete": {
+   "backend": 1,
+   "frontend": 0
+  },
+  "finance:ar-ap-adjust:detail": {
+   "backend": 1,
+   "frontend": 0
+  },
+  "finance:ar-ap-adjust:list": {
+   "backend": 3,
+   "frontend": 0
+  },
   "finance:auxiliary:create": {
    "backend": 2,
    "frontend": 0
@@ -652,11 +1519,43 @@
    "frontend": 0
   },
   "finance:auxiliary:update": {
-   "backend": 2,
+   "backend": 4,
    "frontend": 0
   },
   "finance:auxiliary:view": {
    "backend": 6,
+   "frontend": 0
+  },
+  "finance:bank-account:create": {
+   "backend": 1,
+   "frontend": 0
+  },
+  "finance:bank-account:delete": {
+   "backend": 1,
+   "frontend": 0
+  },
+  "finance:bank-account:detail": {
+   "backend": 1,
+   "frontend": 0
+  },
+  "finance:bank-account:export": {
+   "backend": 1,
+   "frontend": 0
+  },
+  "finance:bank-account:list": {
+   "backend": 2,
+   "frontend": 0
+  },
+  "finance:bank-account:status": {
+   "backend": 1,
+   "frontend": 0
+  },
+  "finance:bank-account:update": {
+   "backend": 1,
+   "frontend": 0
+  },
+  "finance:bank-account:view": {
+   "backend": 1,
    "frontend": 0
   },
   "finance:capital-flow:export": {
@@ -672,6 +1571,34 @@
    "frontend": 0
   },
   "finance:capital-flow:view": {
+   "backend": 1,
+   "frontend": 0
+  },
+  "finance:cash-transfer:cancel": {
+   "backend": 1,
+   "frontend": 0
+  },
+  "finance:cash-transfer:confirm": {
+   "backend": 1,
+   "frontend": 0
+  },
+  "finance:cash-transfer:create": {
+   "backend": 2,
+   "frontend": 0
+  },
+  "finance:cash-transfer:delete": {
+   "backend": 1,
+   "frontend": 0
+  },
+  "finance:cash-transfer:detail": {
+   "backend": 1,
+   "frontend": 0
+  },
+  "finance:cash-transfer:list": {
+   "backend": 3,
+   "frontend": 0
+  },
+  "finance:cash-transfer:view": {
    "backend": 1,
    "frontend": 0
   },
@@ -691,6 +1618,62 @@
    "backend": 1,
    "frontend": 0
   },
+  "finance:deposit:view": {
+   "backend": 0,
+   "frontend": 2
+  },
+  "finance:expense-approval:create": {
+   "backend": 2,
+   "frontend": 0
+  },
+  "finance:expense-approval:detail": {
+   "backend": 1,
+   "frontend": 0
+  },
+  "finance:expense-approval:submit": {
+   "backend": 1,
+   "frontend": 0
+  },
+  "finance:expense-approval:view": {
+   "backend": 4,
+   "frontend": 0
+  },
+  "finance:expense-doc:cancel": {
+   "backend": 1,
+   "frontend": 0
+  },
+  "finance:expense-doc:confirm": {
+   "backend": 1,
+   "frontend": 0
+  },
+  "finance:expense-doc:create": {
+   "backend": 2,
+   "frontend": 0
+  },
+  "finance:expense-doc:delete": {
+   "backend": 1,
+   "frontend": 0
+  },
+  "finance:expense-doc:detail": {
+   "backend": 1,
+   "frontend": 0
+  },
+  "finance:expense-doc:list": {
+   "backend": 3,
+   "frontend": 0
+  },
+  "finance:expense-doc:view": {
+   "backend": 1,
+   "frontend": 0
+  },
+  "finance:expense-stats:view": {
+   "backend": 4,
+   "frontend": 0
+  },
+  "finance:integration:create": {
+   "backend": 3,
+   "frontend": 0
+  },
   "finance:month-closing:execute": {
    "backend": 2,
    "frontend": 0
@@ -707,9 +1690,17 @@
    "backend": 3,
    "frontend": 1
   },
+  "finance:offset:delete": {
+   "backend": 0,
+   "frontend": 1
+  },
   "finance:offset:detail": {
    "backend": 1,
-   "frontend": 0
+   "frontend": 1
+  },
+  "finance:offset:edit": {
+   "backend": 0,
+   "frontend": 1
   },
   "finance:offset:list": {
    "backend": 1,
@@ -751,13 +1742,17 @@
    "backend": 1,
    "frontend": 0
   },
+  "finance:payable:writeoff": {
+   "backend": 0,
+   "frontend": 1
+  },
   "finance:payment:approve": {
    "backend": 2,
-   "frontend": 1
+   "frontend": 0
   },
   "finance:payment:create": {
    "backend": 11,
-   "frontend": 1
+   "frontend": 0
   },
   "finance:payment:delete": {
    "backend": 2,
@@ -777,7 +1772,7 @@
   },
   "finance:payment:submit": {
    "backend": 1,
-   "frontend": 1
+   "frontend": 0
   },
   "finance:payment:update": {
    "backend": 1,
@@ -785,7 +1780,7 @@
   },
   "finance:payment:view": {
    "backend": 2,
-   "frontend": 1
+   "frontend": 0
   },
   "finance:period:create": {
    "backend": 1,
@@ -813,7 +1808,7 @@
   },
   "finance:pre-payment:view": {
    "backend": 2,
-   "frontend": 1
+   "frontend": 0
   },
   "finance:pre-receipt:create": {
    "backend": 7,
@@ -833,11 +1828,11 @@
   },
   "finance:receipt:approve": {
    "backend": 2,
-   "frontend": 1
+   "frontend": 0
   },
   "finance:receipt:create": {
-   "backend": 11,
-   "frontend": 1
+   "backend": 12,
+   "frontend": 0
   },
   "finance:receipt:delete": {
    "backend": 1,
@@ -853,7 +1848,7 @@
   },
   "finance:receipt:submit": {
    "backend": 1,
-   "frontend": 1
+   "frontend": 0
   },
   "finance:receipt:update": {
    "backend": 1,
@@ -861,11 +1856,15 @@
   },
   "finance:receipt:view": {
    "backend": 2,
-   "frontend": 1
+   "frontend": 0
   },
   "finance:receivable:bad-debt": {
    "backend": 1,
    "frontend": 0
+  },
+  "finance:receivable:baddebt": {
+   "backend": 0,
+   "frontend": 1
   },
   "finance:receivable:create": {
    "backend": 1,
@@ -882,6 +1881,10 @@
   "finance:receivable:write-off": {
    "backend": 1,
    "frontend": 0
+  },
+  "finance:receivable:writeoff": {
+   "backend": 0,
+   "frontend": 1
   },
   "finance:reconciliation:create": {
    "backend": 1,
@@ -995,51 +1998,63 @@
    "backend": 1,
    "frontend": 0
   },
+  "finance:writeoff:edit": {
+   "backend": 0,
+   "frontend": 2
+  },
   "fixed-asset:asset:create": {
-   "backend": 2,
+   "backend": 3,
    "frontend": 0
   },
   "fixed-asset:asset:delete": {
-   "backend": 2,
+   "backend": 4,
+   "frontend": 0
+  },
+  "fixed-asset:asset:depreciate": {
+   "backend": 1,
    "frontend": 0
   },
   "fixed-asset:asset:detail": {
-   "backend": 1,
+   "backend": 3,
    "frontend": 0
   },
   "fixed-asset:asset:export": {
-   "backend": 1,
+   "backend": 2,
    "frontend": 0
   },
   "fixed-asset:asset:list": {
-   "backend": 1,
-   "frontend": 0
+   "backend": 2,
+   "frontend": 2
   },
   "fixed-asset:asset:update": {
-   "backend": 1,
-   "frontend": 0
+   "backend": 2,
+   "frontend": 4
   },
   "fixed-asset:asset:view": {
    "backend": 1,
    "frontend": 0
   },
   "fixed-asset:category:create": {
-   "backend": 1,
-   "frontend": 0
+   "backend": 2,
+   "frontend": 2
   },
   "fixed-asset:category:delete": {
-   "backend": 1,
-   "frontend": 0
+   "backend": 2,
+   "frontend": 1
   },
   "fixed-asset:category:detail": {
-   "backend": 1,
-   "frontend": 0
-  },
-  "fixed-asset:category:list": {
    "backend": 2,
    "frontend": 0
   },
+  "fixed-asset:category:list": {
+   "backend": 4,
+   "frontend": 1
+  },
   "fixed-asset:category:update": {
+   "backend": 2,
+   "frontend": 1
+  },
+  "fixed-asset:depreciation:calculate": {
    "backend": 1,
    "frontend": 0
   },
@@ -1048,112 +2063,116 @@
    "frontend": 0
   },
   "fixed-asset:depreciation:detail": {
-   "backend": 1,
-   "frontend": 0
-  },
-  "fixed-asset:depreciation:list": {
-   "backend": 1,
-   "frontend": 0
-  },
-  "fixed-asset:disposal:approve": {
    "backend": 2,
    "frontend": 0
   },
+  "fixed-asset:depreciation:list": {
+   "backend": 2,
+   "frontend": 1
+  },
+  "fixed-asset:disposal:approve": {
+   "backend": 4,
+   "frontend": 2
+  },
   "fixed-asset:disposal:create": {
-   "backend": 1,
+   "backend": 2,
    "frontend": 0
   },
   "fixed-asset:disposal:delete": {
-   "backend": 1,
+   "backend": 2,
    "frontend": 0
   },
   "fixed-asset:disposal:detail": {
-   "backend": 1,
+   "backend": 2,
    "frontend": 0
   },
   "fixed-asset:disposal:list": {
-   "backend": 1,
-   "frontend": 0
+   "backend": 2,
+   "frontend": 1
   },
   "fixed-asset:disposal:update": {
-   "backend": 1,
-   "frontend": 0
+   "backend": 2,
+   "frontend": 1
   },
   "fixed-asset:inventory:create": {
-   "backend": 1,
+   "backend": 2,
    "frontend": 0
   },
   "fixed-asset:inventory:detail": {
-   "backend": 1,
+   "backend": 2,
    "frontend": 0
   },
   "fixed-asset:inventory:list": {
-   "backend": 1,
-   "frontend": 0
+   "backend": 2,
+   "frontend": 1
   },
   "fixed-asset:inventory:update": {
+   "backend": 2,
+   "frontend": 2
+  },
+  "fixed-asset:purchase:accept": {
    "backend": 1,
    "frontend": 0
   },
   "fixed-asset:purchase:approve": {
-   "backend": 2,
-   "frontend": 0
+   "backend": 4,
+   "frontend": 2
   },
   "fixed-asset:purchase:create": {
-   "backend": 2,
+   "backend": 3,
    "frontend": 0
   },
   "fixed-asset:purchase:delete": {
-   "backend": 1,
+   "backend": 2,
    "frontend": 0
   },
   "fixed-asset:purchase:detail": {
-   "backend": 1,
+   "backend": 2,
    "frontend": 0
   },
   "fixed-asset:purchase:list": {
-   "backend": 1,
-   "frontend": 0
+   "backend": 3,
+   "frontend": 1
   },
   "fixed-asset:purchase:submit": {
-   "backend": 1,
-   "frontend": 0
+   "backend": 2,
+   "frontend": 1
   },
   "fixed-asset:purchase:update": {
-   "backend": 1,
-   "frontend": 0
+   "backend": 2,
+   "frontend": 1
   },
   "fixed-asset:purchase:view": {
    "backend": 1,
    "frontend": 0
   },
   "fixed-asset:report:view": {
-   "backend": 4,
+   "backend": 8,
    "frontend": 0
   },
   "fixed-asset:transfer:approve": {
+   "backend": 4,
+   "frontend": 2
+  },
+  "fixed-asset:transfer:create": {
    "backend": 2,
    "frontend": 0
   },
-  "fixed-asset:transfer:create": {
-   "backend": 1,
-   "frontend": 0
-  },
   "fixed-asset:transfer:delete": {
-   "backend": 1,
+   "backend": 2,
    "frontend": 0
   },
   "fixed-asset:transfer:detail": {
-   "backend": 1,
+   "backend": 2,
    "frontend": 0
   },
   "fixed-asset:transfer:list": {
-   "backend": 1,
-   "frontend": 0
+   "backend": 2,
+   "frontend": 1
   },
   "fixed-asset:transfer:update": {
-   "backend": 1,
-   "frontend": 0
+   "backend": 2,
+   "frontend": 1
   },
   "hr:attendance:clock": {
    "backend": 2,
@@ -1259,12 +2278,16 @@
    "backend": 1,
    "frontend": 0
   },
+  "hr:performance:delete": {
+   "backend": 1,
+   "frontend": 0
+  },
   "hr:performance:list": {
    "backend": 3,
    "frontend": 0
   },
   "hr:performance:update": {
-   "backend": 3,
+   "backend": 2,
    "frontend": 0
   },
   "hr:position:create": {
@@ -1303,6 +2326,10 @@
    "backend": 3,
    "frontend": 0
   },
+  "hr:salary:delete": {
+   "backend": 2,
+   "frontend": 0
+  },
   "hr:salary:generate": {
    "backend": 1,
    "frontend": 0
@@ -1312,7 +2339,7 @@
    "frontend": 0
   },
   "hr:salary:update": {
-   "backend": 4,
+   "backend": 2,
    "frontend": 0
   },
   "invoice:application:approve": {
@@ -1349,11 +2376,11 @@
   },
   "invoice:create": {
    "backend": 9,
-   "frontend": 0
+   "frontend": 3
   },
   "invoice:detail": {
    "backend": 6,
-   "frontend": 0
+   "frontend": 1
   },
   "invoice:export": {
    "backend": 1,
@@ -1365,10 +2392,54 @@
   },
   "invoice:update": {
    "backend": 3,
-   "frontend": 0
+   "frontend": 2
   },
   "invoice:view": {
    "backend": 5,
+   "frontend": 1
+  },
+  "kanban:board:execute": {
+   "backend": 1,
+   "frontend": 0
+  },
+  "kanban:board:list": {
+   "backend": 1,
+   "frontend": 0
+  },
+  "kanban:card:create": {
+   "backend": 1,
+   "frontend": 0
+  },
+  "kanban:card:delete": {
+   "backend": 1,
+   "frontend": 0
+  },
+  "kanban:card:detail": {
+   "backend": 1,
+   "frontend": 0
+  },
+  "kanban:card:list": {
+   "backend": 2,
+   "frontend": 0
+  },
+  "kanban:card:update": {
+   "backend": 2,
+   "frontend": 0
+  },
+  "kanban:column:create": {
+   "backend": 1,
+   "frontend": 0
+  },
+  "kanban:column:delete": {
+   "backend": 1,
+   "frontend": 0
+  },
+  "kanban:column:list": {
+   "backend": 1,
+   "frontend": 0
+  },
+  "kanban:column:update": {
+   "backend": 1,
    "frontend": 0
   },
   "log:audit:create": {
@@ -1395,6 +2466,14 @@
    "backend": 1,
    "frontend": 0
   },
+  "log:error-report:list": {
+   "backend": 2,
+   "frontend": 0
+  },
+  "log:error-report:stats": {
+   "backend": 1,
+   "frontend": 0
+  },
   "log:login:detail": {
    "backend": 1,
    "frontend": 0
@@ -1412,24 +2491,192 @@
    "frontend": 0
   },
   "log:oper:delete": {
-   "backend": 3,
+   "backend": 6,
    "frontend": 2
   },
   "log:oper:detail": {
-   "backend": 2,
+   "backend": 3,
    "frontend": 0
   },
   "log:oper:export": {
-   "backend": 2,
+   "backend": 6,
    "frontend": 1
   },
   "log:oper:list": {
-   "backend": 5,
+   "backend": 13,
    "frontend": 0
   },
   "log:oper:stats": {
+   "backend": 8,
+   "frontend": 0
+  },
+  "log:structured:list": {
    "backend": 2,
    "frontend": 0
+  },
+  "log:structured:stats": {
+   "backend": 1,
+   "frontend": 0
+  },
+  "mall:banner:create": {
+   "backend": 1,
+   "frontend": 0
+  },
+  "mall:banner:delete": {
+   "backend": 1,
+   "frontend": 0
+  },
+  "mall:banner:list": {
+   "backend": 1,
+   "frontend": 0
+  },
+  "mall:banner:update": {
+   "backend": 1,
+   "frontend": 0
+  },
+  "mall:config:update": {
+   "backend": 1,
+   "frontend": 0
+  },
+  "mall:config:view": {
+   "backend": 1,
+   "frontend": 0
+  },
+  "mall:decoration:create": {
+   "backend": 1,
+   "frontend": 0
+  },
+  "mall:decoration:delete": {
+   "backend": 1,
+   "frontend": 0
+  },
+  "mall:decoration:detail": {
+   "backend": 2,
+   "frontend": 0
+  },
+  "mall:decoration:list": {
+   "backend": 1,
+   "frontend": 0
+  },
+  "mall:decoration:update": {
+   "backend": 2,
+   "frontend": 0
+  },
+  "mall:keyword:create": {
+   "backend": 1,
+   "frontend": 0
+  },
+  "mall:keyword:delete": {
+   "backend": 1,
+   "frontend": 0
+  },
+  "mall:keyword:list": {
+   "backend": 1,
+   "frontend": 0
+  },
+  "mall:keyword:status": {
+   "backend": 1,
+   "frontend": 0
+  },
+  "mall:keyword:update": {
+   "backend": 1,
+   "frontend": 0
+  },
+  "mall:notice:create": {
+   "backend": 1,
+   "frontend": 0
+  },
+  "mall:notice:delete": {
+   "backend": 1,
+   "frontend": 0
+  },
+  "mall:notice:detail": {
+   "backend": 1,
+   "frontend": 0
+  },
+  "mall:notice:list": {
+   "backend": 1,
+   "frontend": 0
+  },
+  "mall:notice:publish": {
+   "backend": 1,
+   "frontend": 0
+  },
+  "mall:notice:update": {
+   "backend": 2,
+   "frontend": 0
+  },
+  "mall:order:approve": {
+   "backend": 3,
+   "frontend": 0
+  },
+  "mall:order:cancel": {
+   "backend": 1,
+   "frontend": 0
+  },
+  "mall:order:detail": {
+   "backend": 1,
+   "frontend": 0
+  },
+  "mall:order:list": {
+   "backend": 2,
+   "frontend": 0
+  },
+  "mall:order:payment": {
+   "backend": 2,
+   "frontend": 0
+  },
+  "mall:order:refund": {
+   "backend": 1,
+   "frontend": 0
+  },
+  "mall:order:ship": {
+   "backend": 2,
+   "frontend": 0
+  },
+  "mall:order:view": {
+   "backend": 1,
+   "frontend": 0
+  },
+  "mall:popup-ad:create": {
+   "backend": 1,
+   "frontend": 0
+  },
+  "mall:popup-ad:delete": {
+   "backend": 1,
+   "frontend": 0
+  },
+  "mall:popup-ad:detail": {
+   "backend": 1,
+   "frontend": 0
+  },
+  "mall:popup-ad:list": {
+   "backend": 1,
+   "frontend": 0
+  },
+  "mall:popup-ad:publish": {
+   "backend": 1,
+   "frontend": 0
+  },
+  "mall:popup-ad:update": {
+   "backend": 2,
+   "frontend": 0
+  },
+  "mall:product:create": {
+   "backend": 1,
+   "frontend": 0
+  },
+  "mall:product:delete": {
+   "backend": 1,
+   "frontend": 1
+  },
+  "mall:product:list": {
+   "backend": 1,
+   "frontend": 0
+  },
+  "mall:product:update": {
+   "backend": 1,
+   "frontend": 1
   },
   "mall:tag:create": {
    "backend": 1,
@@ -1448,6 +2695,34 @@
    "frontend": 0
   },
   "mall:tag:update": {
+   "backend": 2,
+   "frontend": 0
+  },
+  "mall:template:create": {
+   "backend": 2,
+   "frontend": 0
+  },
+  "mall:template:list": {
+   "backend": 2,
+   "frontend": 0
+  },
+  "mall:trade-analysis:view": {
+   "backend": 1,
+   "frontend": 0
+  },
+  "mall:user:approve": {
+   "backend": 2,
+   "frontend": 0
+  },
+  "mall:user:delete": {
+   "backend": 1,
+   "frontend": 0
+  },
+  "mall:user:list": {
+   "backend": 1,
+   "frontend": 0
+  },
+  "mall:user:update": {
    "backend": 2,
    "frontend": 0
   },
@@ -1519,6 +2794,14 @@
    "backend": 1,
    "frontend": 0
   },
+  "marketing:commission-analytics:list": {
+   "backend": 5,
+   "frontend": 0
+  },
+  "marketing:commission-analytics:settle": {
+   "backend": 1,
+   "frontend": 0
+  },
   "marketing:commission-record:delete": {
    "backend": 1,
    "frontend": 0
@@ -1544,7 +2827,7 @@
    "frontend": 0
   },
   "marketing:commission-rule:list": {
-   "backend": 2,
+   "backend": 3,
    "frontend": 0
   },
   "marketing:commission-rule:update": {
@@ -1895,6 +3178,34 @@
    "backend": 3,
    "frontend": 0
   },
+  "md:expense-type:create": {
+   "backend": 1,
+   "frontend": 0
+  },
+  "md:expense-type:delete": {
+   "backend": 1,
+   "frontend": 0
+  },
+  "md:expense-type:detail": {
+   "backend": 1,
+   "frontend": 0
+  },
+  "md:expense-type:export": {
+   "backend": 1,
+   "frontend": 0
+  },
+  "md:expense-type:list": {
+   "backend": 2,
+   "frontend": 0
+  },
+  "md:expense-type:update": {
+   "backend": 2,
+   "frontend": 0
+  },
+  "md:expense-type:view": {
+   "backend": 1,
+   "frontend": 0
+  },
   "md:image:create": {
    "backend": 5,
    "frontend": 0
@@ -1943,13 +3254,241 @@
    "backend": 1,
    "frontend": 0
   },
+  "md:other-income:create": {
+   "backend": 1,
+   "frontend": 0
+  },
+  "md:other-income:delete": {
+   "backend": 1,
+   "frontend": 0
+  },
+  "md:other-income:detail": {
+   "backend": 1,
+   "frontend": 0
+  },
+  "md:other-income:export": {
+   "backend": 1,
+   "frontend": 0
+  },
+  "md:other-income:list": {
+   "backend": 2,
+   "frontend": 0
+  },
+  "md:other-income:update": {
+   "backend": 2,
+   "frontend": 0
+  },
+  "md:other-income:view": {
+   "backend": 1,
+   "frontend": 0
+  },
   "md:payment-channel:edit": {
    "backend": 5,
    "frontend": 0
   },
+  "md:payment-channel:export": {
+   "backend": 1,
+   "frontend": 0
+  },
+  "md:payment-channel:list": {
+   "backend": 1,
+   "frontend": 0
+  },
   "md:payment-channel:view": {
+   "backend": 3,
+   "frontend": 0
+  },
+  "md:payment-method:create": {
+   "backend": 1,
+   "frontend": 0
+  },
+  "md:payment-method:delete": {
+   "backend": 1,
+   "frontend": 0
+  },
+  "md:payment-method:detail": {
+   "backend": 1,
+   "frontend": 0
+  },
+  "md:payment-method:export": {
+   "backend": 1,
+   "frontend": 0
+  },
+  "md:payment-method:list": {
    "backend": 2,
    "frontend": 0
+  },
+  "md:payment-method:status": {
+   "backend": 1,
+   "frontend": 0
+  },
+  "md:payment-method:update": {
+   "backend": 2,
+   "frontend": 0
+  },
+  "md:route-master:create": {
+   "backend": 1,
+   "frontend": 0
+  },
+  "md:route-master:delete": {
+   "backend": 1,
+   "frontend": 0
+  },
+  "md:route-master:detail": {
+   "backend": 1,
+   "frontend": 0
+  },
+  "md:route-master:export": {
+   "backend": 1,
+   "frontend": 0
+  },
+  "md:route-master:import": {
+   "backend": 1,
+   "frontend": 0
+  },
+  "md:route-master:list": {
+   "backend": 1,
+   "frontend": 0
+  },
+  "md:route-master:status": {
+   "backend": 2,
+   "frontend": 0
+  },
+  "md:route-master:update": {
+   "backend": 1,
+   "frontend": 0
+  },
+  "md:route-master:view": {
+   "backend": 2,
+   "frontend": 0
+  },
+  "metrics:metric:detail": {
+   "backend": 1,
+   "frontend": 0
+  },
+  "metrics:metric:execute": {
+   "backend": 1,
+   "frontend": 0
+  },
+  "metrics:metric:list": {
+   "backend": 5,
+   "frontend": 0
+  },
+  "metrics:metric:view": {
+   "backend": 3,
+   "frontend": 0
+  },
+  "monitor:business-metric:create": {
+   "backend": 1,
+   "frontend": 0
+  },
+  "monitor:business-metric:delete": {
+   "backend": 1,
+   "frontend": 0
+  },
+  "monitor:business-metric:execute": {
+   "backend": 1,
+   "frontend": 0
+  },
+  "monitor:business-metric:list": {
+   "backend": 3,
+   "frontend": 0
+  },
+  "monitor:business-metric:view": {
+   "backend": 8,
+   "frontend": 0
+  },
+  "notification:message:export": {
+   "backend": 1,
+   "frontend": 0
+  },
+  "notification:message:send": {
+   "backend": 2,
+   "frontend": 0
+  },
+  "notification:stats:retry": {
+   "backend": 1,
+   "frontend": 0
+  },
+  "notification:stats:view": {
+   "backend": 6,
+   "frontend": 0
+  },
+  "notification:template:check": {
+   "backend": 1,
+   "frontend": 0
+  },
+  "notification:template:create": {
+   "backend": 2,
+   "frontend": 0
+  },
+  "notification:template:delete": {
+   "backend": 2,
+   "frontend": 0
+  },
+  "notification:template:detail": {
+   "backend": 2,
+   "frontend": 0
+  },
+  "notification:template:export": {
+   "backend": 1,
+   "frontend": 0
+  },
+  "notification:template:list": {
+   "backend": 2,
+   "frontend": 0
+  },
+  "notification:template:refresh": {
+   "backend": 1,
+   "frontend": 0
+  },
+  "notification:template:update": {
+   "backend": 1,
+   "frontend": 0
+  },
+  "notification:template:view": {
+   "backend": 4,
+   "frontend": 0
+  },
+  "notification:webhook-log:list": {
+   "backend": 2,
+   "frontend": 0
+  },
+  "notification:webhook:check": {
+   "backend": 1,
+   "frontend": 0
+  },
+  "notification:webhook:create": {
+   "backend": 1,
+   "frontend": 0
+  },
+  "notification:webhook:delete": {
+   "backend": 1,
+   "frontend": 0
+  },
+  "notification:webhook:detail": {
+   "backend": 1,
+   "frontend": 0
+  },
+  "notification:webhook:execute": {
+   "backend": 1,
+   "frontend": 0
+  },
+  "notification:webhook:list": {
+   "backend": 3,
+   "frontend": 0
+  },
+  "notification:webhook:retry": {
+   "backend": 1,
+   "frontend": 0
+  },
+  "notification:webhook:update": {
+   "backend": 3,
+   "frontend": 0
+  },
+  "order:center:batchexport": {
+   "backend": 0,
+   "frontend": 1
   },
   "party:attachments:create": {
    "backend": 1,
@@ -2029,7 +3568,7 @@
   },
   "party:create": {
    "backend": 1,
-   "frontend": 0
+   "frontend": 1
   },
   "party:customer-region:create": {
    "backend": 1,
@@ -2053,30 +3592,30 @@
   },
   "party:delete": {
    "backend": 1,
-   "frontend": 0
+   "frontend": 1
   },
   "party:detail": {
    "backend": 5,
    "frontend": 0
   },
   "party:grades:create": {
-   "backend": 1,
+   "backend": 4,
    "frontend": 0
   },
   "party:grades:delete": {
-   "backend": 1,
+   "backend": 4,
    "frontend": 0
   },
   "party:grades:detail": {
-   "backend": 1,
+   "backend": 4,
    "frontend": 0
   },
   "party:grades:update": {
-   "backend": 1,
+   "backend": 6,
    "frontend": 0
   },
   "party:grades:view": {
-   "backend": 1,
+   "backend": 14,
    "frontend": 0
   },
   "party:list": {
@@ -2121,7 +3660,7 @@
   },
   "party:update": {
    "backend": 2,
-   "frontend": 0
+   "frontend": 1
   },
   "party:view": {
    "backend": 2,
@@ -2139,8 +3678,48 @@
    "backend": 3,
    "frontend": 4
   },
+  "payment:reconciliation:detail": {
+   "backend": 1,
+   "frontend": 0
+  },
+  "payment:reconciliation:execute": {
+   "backend": 1,
+   "frontend": 0
+  },
+  "payment:reconciliation:list": {
+   "backend": 2,
+   "frontend": 0
+  },
+  "payment:reconciliation:update": {
+   "backend": 1,
+   "frontend": 0
+  },
+  "payment:reconciliation:view": {
+   "backend": 1,
+   "frontend": 0
+  },
   "payment:record:list": {
    "backend": 2,
+   "frontend": 0
+  },
+  "payment:refund:approve": {
+   "backend": 1,
+   "frontend": 0
+  },
+  "payment:refund:create": {
+   "backend": 1,
+   "frontend": 0
+  },
+  "payment:refund:detail": {
+   "backend": 1,
+   "frontend": 0
+  },
+  "payment:refund:list": {
+   "backend": 2,
+   "frontend": 0
+  },
+  "payment:refund:view": {
+   "backend": 1,
    "frontend": 0
   },
   "payment:request:cancel": {
@@ -2232,6 +3811,302 @@
    "frontend": 0
   },
   "platform:tenant-quota:update": {
+   "backend": 1,
+   "frontend": 0
+  },
+  "pricing:approval:approve": {
+   "backend": 1,
+   "frontend": 1
+  },
+  "pricing:approval:create": {
+   "backend": 1,
+   "frontend": 1
+  },
+  "pricing:approval:detail": {
+   "backend": 1,
+   "frontend": 0
+  },
+  "pricing:approval:list": {
+   "backend": 3,
+   "frontend": 0
+  },
+  "pricing:approval:reject": {
+   "backend": 1,
+   "frontend": 1
+  },
+  "pricing:approval:view": {
+   "backend": 1,
+   "frontend": 0
+  },
+  "pricing:engine:execute": {
+   "backend": 1,
+   "frontend": 0
+  },
+  "pricing:engine:list": {
+   "backend": 1,
+   "frontend": 0
+  },
+  "pricing:engine:view": {
+   "backend": 8,
+   "frontend": 0
+  },
+  "pricing:price:create": {
+   "backend": 1,
+   "frontend": 0
+  },
+  "pricing:price:detail": {
+   "backend": 1,
+   "frontend": 0
+  },
+  "pricing:price:list": {
+   "backend": 1,
+   "frontend": 0
+  },
+  "pricing:price:update": {
+   "backend": 1,
+   "frontend": 0
+  },
+  "pricing:price:view": {
+   "backend": 2,
+   "frontend": 0
+  },
+  "pricing:strategy:check": {
+   "backend": 5,
+   "frontend": 0
+  },
+  "pricing:strategy:view": {
+   "backend": 8,
+   "frontend": 0
+  },
+  "pricing:tier:create": {
+   "backend": 1,
+   "frontend": 0
+  },
+  "pricing:tier:delete": {
+   "backend": 1,
+   "frontend": 0
+  },
+  "pricing:tier:list": {
+   "backend": 2,
+   "frontend": 0
+  },
+  "pricing:tier:update": {
+   "backend": 1,
+   "frontend": 0
+  },
+  "pricing:tier:view": {
+   "backend": 3,
+   "frontend": 0
+  },
+  "print:chain:create": {
+   "backend": 1,
+   "frontend": 0
+  },
+  "print:chain:delete": {
+   "backend": 1,
+   "frontend": 1
+  },
+  "print:chain:detail": {
+   "backend": 1,
+   "frontend": 0
+  },
+  "print:chain:list": {
+   "backend": 2,
+   "frontend": 0
+  },
+  "print:chain:status": {
+   "backend": 1,
+   "frontend": 1
+  },
+  "print:chain:update": {
+   "backend": 1,
+   "frontend": 1
+  },
+  "print:client:create": {
+   "backend": 1,
+   "frontend": 0
+  },
+  "print:client:delete": {
+   "backend": 1,
+   "frontend": 1
+  },
+  "print:client:detail": {
+   "backend": 1,
+   "frontend": 2
+  },
+  "print:client:list": {
+   "backend": 1,
+   "frontend": 0
+  },
+  "print:client:status": {
+   "backend": 1,
+   "frontend": 0
+  },
+  "print:client:update": {
+   "backend": 2,
+   "frontend": 1
+  },
+  "print:format:check": {
+   "backend": 1,
+   "frontend": 0
+  },
+  "print:format:view": {
+   "backend": 3,
+   "frontend": 1
+  },
+  "print:log:export": {
+   "backend": 1,
+   "frontend": 0
+  },
+  "print:log:list": {
+   "backend": 1,
+   "frontend": 0
+  },
+  "print:log:view": {
+   "backend": 1,
+   "frontend": 0
+  },
+  "print:message:send": {
+   "backend": 1,
+   "frontend": 0
+  },
+  "print:printer-group:assign": {
+   "backend": 1,
+   "frontend": 0
+  },
+  "print:printer-group:create": {
+   "backend": 1,
+   "frontend": 0
+  },
+  "print:printer-group:delete": {
+   "backend": 1,
+   "frontend": 0
+  },
+  "print:printer-group:detail": {
+   "backend": 1,
+   "frontend": 0
+  },
+  "print:printer-group:list": {
+   "backend": 1,
+   "frontend": 0
+  },
+  "print:printer-group:update": {
+   "backend": 1,
+   "frontend": 0
+  },
+  "print:printer:create": {
+   "backend": 1,
+   "frontend": 0
+  },
+  "print:printer:delete": {
+   "backend": 1,
+   "frontend": 0
+  },
+  "print:printer:detail": {
+   "backend": 1,
+   "frontend": 0
+  },
+  "print:printer:list": {
+   "backend": 1,
+   "frontend": 0
+  },
+  "print:printer:status": {
+   "backend": 1,
+   "frontend": 0
+  },
+  "print:printer:update": {
+   "backend": 1,
+   "frontend": 0
+  },
+  "print:printer:view": {
+   "backend": 1,
+   "frontend": 0
+  },
+  "print:screenshot:complete": {
+   "backend": 1,
+   "frontend": 0
+  },
+  "print:screenshot:create": {
+   "backend": 1,
+   "frontend": 0
+  },
+  "print:screenshot:detail": {
+   "backend": 1,
+   "frontend": 0
+  },
+  "print:screenshot:list": {
+   "backend": 1,
+   "frontend": 0
+  },
+  "print:screenshot:retry": {
+   "backend": 1,
+   "frontend": 1
+  },
+  "print:task:cancel": {
+   "backend": 2,
+   "frontend": 1
+  },
+  "print:task:confirm": {
+   "backend": 1,
+   "frontend": 1
+  },
+  "print:task:create": {
+   "backend": 1,
+   "frontend": 0
+  },
+  "print:task:detail": {
+   "backend": 2,
+   "frontend": 1
+  },
+  "print:task:execute": {
+   "backend": 1,
+   "frontend": 1
+  },
+  "print:task:list": {
+   "backend": 5,
+   "frontend": 0
+  },
+  "print:task:print": {
+   "backend": 1,
+   "frontend": 0
+  },
+  "print:task:retry": {
+   "backend": 1,
+   "frontend": 0
+  },
+  "print:task:view": {
+   "backend": 1,
+   "frontend": 0
+  },
+  "print:template:copy": {
+   "backend": 2,
+   "frontend": 1
+  },
+  "print:template:create": {
+   "backend": 2,
+   "frontend": 0
+  },
+  "print:template:delete": {
+   "backend": 2,
+   "frontend": 1
+  },
+  "print:template:detail": {
+   "backend": 2,
+   "frontend": 0
+  },
+  "print:template:list": {
+   "backend": 5,
+   "frontend": 0
+  },
+  "print:template:publish": {
+   "backend": 1,
+   "frontend": 2
+  },
+  "print:template:update": {
+   "backend": 2,
+   "frontend": 2
+  },
+  "print:template:view": {
    "backend": 1,
    "frontend": 0
   },
@@ -2327,6 +4202,22 @@
    "backend": 2,
    "frontend": 0
   },
+  "product:grade-price:create": {
+   "backend": 1,
+   "frontend": 0
+  },
+  "product:grade-price:delete": {
+   "backend": 1,
+   "frontend": 0
+  },
+  "product:grade-price:list": {
+   "backend": 1,
+   "frontend": 0
+  },
+  "product:grade-price:update": {
+   "backend": 2,
+   "frontend": 0
+  },
   "product:grade:create": {
    "backend": 1,
    "frontend": 0
@@ -2345,6 +4236,30 @@
   },
   "product:grade:update": {
    "backend": 1,
+   "frontend": 0
+  },
+  "product:kit:create": {
+   "backend": 2,
+   "frontend": 0
+  },
+  "product:kit:delete": {
+   "backend": 3,
+   "frontend": 0
+  },
+  "product:kit:detail": {
+   "backend": 2,
+   "frontend": 0
+  },
+  "product:kit:list": {
+   "backend": 2,
+   "frontend": 0
+  },
+  "product:kit:update": {
+   "backend": 7,
+   "frontend": 0
+  },
+  "product:kit:view": {
+   "backend": 4,
    "frontend": 0
   },
   "product:location:create": {
@@ -2447,6 +4362,10 @@
    "backend": 1,
    "frontend": 0
   },
+  "purchase:analytics:list": {
+   "backend": 1,
+   "frontend": 0
+  },
   "purchase:contract:approve": {
    "backend": 4,
    "frontend": 0
@@ -2468,11 +4387,19 @@
    "frontend": 1
   },
   "purchase:contract:list": {
-   "backend": 2,
+   "backend": 1,
+   "frontend": 0
+  },
+  "purchase:contract:submit": {
+   "backend": 1,
    "frontend": 0
   },
   "purchase:contract:update": {
-   "backend": 2,
+   "backend": 1,
+   "frontend": 0
+  },
+  "purchase:contract:view": {
+   "backend": 1,
    "frontend": 0
   },
   "purchase:cost-sharing:cancel": {
@@ -2492,10 +4419,162 @@
    "frontend": 0
   },
   "purchase:cost-sharing:list": {
-   "backend": 1,
+   "backend": 2,
    "frontend": 0
   },
   "purchase:cost-sharing:update": {
+   "backend": 1,
+   "frontend": 0
+  },
+  "purchase:doc-query:list": {
+   "backend": 1,
+   "frontend": 0
+  },
+  "purchase:doc-query:update": {
+   "backend": 3,
+   "frontend": 0
+  },
+  "purchase:exchange:approve": {
+   "backend": 2,
+   "frontend": 0
+  },
+  "purchase:exchange:cancel": {
+   "backend": 1,
+   "frontend": 0
+  },
+  "purchase:exchange:complete": {
+   "backend": 1,
+   "frontend": 0
+  },
+  "purchase:exchange:create": {
+   "backend": 1,
+   "frontend": 0
+  },
+  "purchase:exchange:delete": {
+   "backend": 2,
+   "frontend": 0
+  },
+  "purchase:exchange:detail": {
+   "backend": 1,
+   "frontend": 0
+  },
+  "purchase:exchange:export": {
+   "backend": 1,
+   "frontend": 0
+  },
+  "purchase:exchange:list": {
+   "backend": 3,
+   "frontend": 0
+  },
+  "purchase:exchange:print": {
+   "backend": 2,
+   "frontend": 0
+  },
+  "purchase:exchange:submit": {
+   "backend": 1,
+   "frontend": 0
+  },
+  "purchase:exchange:update": {
+   "backend": 1,
+   "frontend": 0
+  },
+  "purchase:exchange:view": {
+   "backend": 2,
+   "frontend": 0
+  },
+  "purchase:inbound:approve": {
+   "backend": 2,
+   "frontend": 0
+  },
+  "purchase:inbound:cancel": {
+   "backend": 1,
+   "frontend": 0
+  },
+  "purchase:inbound:complete": {
+   "backend": 1,
+   "frontend": 0
+  },
+  "purchase:inbound:confirm": {
+   "backend": 1,
+   "frontend": 0
+  },
+  "purchase:inbound:create": {
+   "backend": 2,
+   "frontend": 0
+  },
+  "purchase:inbound:delete": {
+   "backend": 2,
+   "frontend": 0
+  },
+  "purchase:inbound:detail": {
+   "backend": 3,
+   "frontend": 0
+  },
+  "purchase:inbound:export": {
+   "backend": 1,
+   "frontend": 0
+  },
+  "purchase:inbound:import": {
+   "backend": 1,
+   "frontend": 0
+  },
+  "purchase:inbound:list": {
+   "backend": 3,
+   "frontend": 0
+  },
+  "purchase:inbound:print": {
+   "backend": 1,
+   "frontend": 0
+  },
+  "purchase:inbound:submit": {
+   "backend": 1,
+   "frontend": 0
+  },
+  "purchase:inbound:update": {
+   "backend": 6,
+   "frontend": 0
+  },
+  "purchase:inbound:view": {
+   "backend": 1,
+   "frontend": 0
+  },
+  "purchase:inquiry:cancel": {
+   "backend": 1,
+   "frontend": 0
+  },
+  "purchase:inquiry:close": {
+   "backend": 1,
+   "frontend": 0
+  },
+  "purchase:inquiry:create": {
+   "backend": 1,
+   "frontend": 0
+  },
+  "purchase:inquiry:delete": {
+   "backend": 1,
+   "frontend": 0
+  },
+  "purchase:inquiry:detail": {
+   "backend": 4,
+   "frontend": 0
+  },
+  "purchase:inquiry:list": {
+   "backend": 1,
+   "frontend": 0
+  },
+  "purchase:inquiry:publish": {
+   "backend": 1,
+   "frontend": 0
+  },
+  "purchase:inquiry:send": {
+   "backend": 1,
+   "frontend": 0
+  },
+  "purchase:inquiry:update": {
+   "backend": 1,
+   "frontend": 0
+  },
+  "purchase:inquiry:view": {
    "backend": 1,
    "frontend": 0
   },
@@ -2508,7 +4587,7 @@
    "frontend": 0
   },
   "purchase:order:create": {
-   "backend": 2,
+   "backend": 1,
    "frontend": 0
   },
   "purchase:order:delete": {
@@ -2519,8 +4598,20 @@
    "backend": 2,
    "frontend": 0
   },
+  "purchase:order:export": {
+   "backend": 1,
+   "frontend": 0
+  },
+  "purchase:order:import": {
+   "backend": 1,
+   "frontend": 0
+  },
   "purchase:order:list": {
-   "backend": 2,
+   "backend": 5,
+   "frontend": 0
+  },
+  "purchase:order:print": {
+   "backend": 1,
    "frontend": 0
   },
   "purchase:order:submit": {
@@ -2531,28 +4622,304 @@
    "backend": 1,
    "frontend": 0
   },
-  "purchase:price:edit": {
-   "backend": 6,
+  "purchase:order:view": {
+   "backend": 1,
+   "frontend": 0
+  },
+  "purchase:price-track:create": {
+   "backend": 1,
+   "frontend": 0
+  },
+  "purchase:price-track:delete": {
+   "backend": 2,
+   "frontend": 0
+  },
+  "purchase:price-track:list": {
+   "backend": 1,
+   "frontend": 0
+  },
+  "purchase:price-track:update": {
+   "backend": 1,
+   "frontend": 0
+  },
+  "purchase:price-track:view": {
+   "backend": 1,
+   "frontend": 0
+  },
+  "purchase:quote:approve": {
+   "backend": 2,
+   "frontend": 0
+  },
+  "purchase:quote:create": {
+   "backend": 1,
+   "frontend": 0
+  },
+  "purchase:quote:detail": {
+   "backend": 4,
+   "frontend": 0
+  },
+  "purchase:quote:update": {
+   "backend": 3,
+   "frontend": 0
+  },
+  "purchase:quote:view": {
+   "backend": 2,
+   "frontend": 0
+  },
+  "purchase:return:approve": {
+   "backend": 2,
+   "frontend": 0
+  },
+  "purchase:return:cancel": {
+   "backend": 1,
+   "frontend": 0
+  },
+  "purchase:return:complete": {
+   "backend": 1,
+   "frontend": 0
+  },
+  "purchase:return:create": {
+   "backend": 2,
+   "frontend": 0
+  },
+  "purchase:return:delete": {
+   "backend": 2,
+   "frontend": 0
+  },
+  "purchase:return:detail": {
+   "backend": 3,
+   "frontend": 0
+  },
+  "purchase:return:export": {
+   "backend": 1,
+   "frontend": 0
+  },
+  "purchase:return:list": {
+   "backend": 3,
+   "frontend": 0
+  },
+  "purchase:return:print": {
+   "backend": 1,
+   "frontend": 0
+  },
+  "purchase:return:submit": {
+   "backend": 1,
+   "frontend": 0
+  },
+  "purchase:return:update": {
+   "backend": 3,
+   "frontend": 0
+  },
+  "purchase:return:view": {
+   "backend": 1,
+   "frontend": 0
+  },
+  "purchase:sales-driven:list": {
+   "backend": 1,
+   "frontend": 0
+  },
+  "purchase:sales-driven:update": {
+   "backend": 2,
+   "frontend": 0
+  },
+  "quality:certificate:create": {
+   "backend": 1,
+   "frontend": 0
+  },
+  "quality:certificate:delete": {
+   "backend": 1,
+   "frontend": 0
+  },
+  "quality:certificate:detail": {
+   "backend": 1,
+   "frontend": 0
+  },
+  "quality:certificate:list": {
+   "backend": 1,
+   "frontend": 0
+  },
+  "quality:certificate:update": {
+   "backend": 1,
+   "frontend": 0
+  },
+  "quality:defect:create": {
+   "backend": 1,
+   "frontend": 0
+  },
+  "quality:defect:detail": {
+   "backend": 1,
+   "frontend": 0
+  },
+  "quality:defect:list": {
+   "backend": 3,
+   "frontend": 0
+  },
+  "quality:defect:update": {
+   "backend": 1,
+   "frontend": 0
+  },
+  "quality:inspection:cancel": {
+   "backend": 1,
+   "frontend": 0
+  },
+  "quality:inspection:complete": {
+   "backend": 1,
+   "frontend": 0
+  },
+  "quality:inspection:create": {
+   "backend": 1,
+   "frontend": 0
+  },
+  "quality:inspection:delete": {
+   "backend": 2,
+   "frontend": 0
+  },
+  "quality:inspection:detail": {
+   "backend": 1,
+   "frontend": 0
+  },
+  "quality:inspection:list": {
+   "backend": 3,
+   "frontend": 0
+  },
+  "quality:inspection:update": {
+   "backend": 1,
+   "frontend": 0
+  },
+  "quality:standard:create": {
+   "backend": 1,
+   "frontend": 0
+  },
+  "quality:standard:delete": {
+   "backend": 1,
+   "frontend": 0
+  },
+  "quality:standard:detail": {
+   "backend": 1,
+   "frontend": 0
+  },
+  "quality:standard:list": {
+   "backend": 3,
+   "frontend": 0
+  },
+  "quality:standard:update": {
+   "backend": 1,
+   "frontend": 0
+  },
+  "sale:analysis-promotion-funnel:list": {
+   "backend": 1,
+   "frontend": 0
+  },
+  "sale:analysis:list": {
+   "backend": 5,
+   "frontend": 0
+  },
+  "sale:detail-query:export": {
+   "backend": 1,
+   "frontend": 1
+  },
+  "sale:detail-query:list": {
+   "backend": 1,
+   "frontend": 0
+  },
+  "sale:doc-query:list": {
+   "backend": 1,
+   "frontend": 0
+  },
+  "sale:doc-query:update": {
+   "backend": 1,
+   "frontend": 0
+  },
+  "sale:exchange:approve": {
+   "backend": 3,
+   "frontend": 0
+  },
+  "sale:exchange:cancel": {
+   "backend": 1,
+   "frontend": 0
+  },
+  "sale:exchange:complete": {
+   "backend": 1,
+   "frontend": 0
+  },
+  "sale:exchange:create": {
+   "backend": 1,
+   "frontend": 1
+  },
+  "sale:exchange:delete": {
+   "backend": 2,
+   "frontend": 0
+  },
+  "sale:exchange:detail": {
+   "backend": 1,
+   "frontend": 0
+  },
+  "sale:exchange:export": {
+   "backend": 1,
+   "frontend": 1
+  },
+  "sale:exchange:list": {
+   "backend": 4,
+   "frontend": 0
+  },
+  "sale:exchange:print": {
+   "backend": 2,
+   "frontend": 2
+  },
+  "sale:exchange:submit": {
+   "backend": 1,
+   "frontend": 0
+  },
+  "sale:exchange:update": {
+   "backend": 1,
+   "frontend": 0
+  },
+  "sale:exchange:view": {
+   "backend": 2,
+   "frontend": 0
+  },
+  "sale:logistics:create": {
+   "backend": 3,
+   "frontend": 0
+  },
+  "sale:logistics:delete": {
+   "backend": 2,
+   "frontend": 0
+  },
+  "sale:logistics:list": {
+   "backend": 1,
+   "frontend": 0
+  },
+  "sale:logistics:update": {
+   "backend": 4,
+   "frontend": 0
+  },
+  "sale:logistics:view": {
+   "backend": 5,
    "frontend": 0
   },
   "sale:order:approve": {
    "backend": 3,
-   "frontend": 0
+   "frontend": 2
   },
   "sale:order:cancel": {
    "backend": 1,
-   "frontend": 0
+   "frontend": 3
   },
   "sale:order:create": {
    "backend": 2,
-   "frontend": 0
+   "frontend": 1
   },
   "sale:order:delete": {
    "backend": 2,
-   "frontend": 0
+   "frontend": 1
+  },
+  "sale:order:detail": {
+   "backend": 3,
+   "frontend": 1
   },
   "sale:order:list": {
-   "backend": 1,
+   "backend": 3,
    "frontend": 0
   },
   "sale:order:payment": {
@@ -2565,19 +4932,123 @@
   },
   "sale:order:ship": {
    "backend": 1,
-   "frontend": 0
+   "frontend": 3
   },
   "sale:order:submit": {
    "backend": 1,
-   "frontend": 0
+   "frontend": 1
   },
   "sale:order:update": {
+   "backend": 4,
+   "frontend": 0
+  },
+  "sale:order:view": {
+   "backend": 13,
+   "frontend": 1
+  },
+  "sale:out:confirm": {
+   "backend": 1,
+   "frontend": 0
+  },
+  "sale:outbound:approve": {
    "backend": 2,
+   "frontend": 2
+  },
+  "sale:outbound:cancel": {
+   "backend": 1,
+   "frontend": 0
+  },
+  "sale:outbound:complete": {
+   "backend": 1,
+   "frontend": 0
+  },
+  "sale:outbound:create": {
+   "backend": 3,
+   "frontend": 1
+  },
+  "sale:outbound:delete": {
+   "backend": 2,
+   "frontend": 0
+  },
+  "sale:outbound:detail": {
+   "backend": 3,
+   "frontend": 0
+  },
+  "sale:outbound:export": {
+   "backend": 1,
+   "frontend": 1
+  },
+  "sale:outbound:import": {
+   "backend": 1,
+   "frontend": 1
+  },
+  "sale:outbound:list": {
+   "backend": 3,
+   "frontend": 0
+  },
+  "sale:outbound:print": {
+   "backend": 2,
+   "frontend": 2
+  },
+  "sale:outbound:submit": {
+   "backend": 1,
+   "frontend": 0
+  },
+  "sale:outbound:update": {
+   "backend": 11,
+   "frontend": 6
+  },
+  "sale:outbound:view": {
+   "backend": 3,
+   "frontend": 1
+  },
+  "sale:pre-order-analysis:list": {
+   "backend": 1,
+   "frontend": 0
+  },
+  "sale:pre-order:approve": {
+   "backend": 1,
+   "frontend": 0
+  },
+  "sale:pre-order:create": {
+   "backend": 1,
+   "frontend": 1
+  },
+  "sale:pre-order:delete": {
+   "backend": 1,
+   "frontend": 0
+  },
+  "sale:pre-order:detail": {
+   "backend": 1,
+   "frontend": 0
+  },
+  "sale:pre-order:export": {
+   "backend": 1,
+   "frontend": 1
+  },
+  "sale:pre-order:list": {
+   "backend": 2,
+   "frontend": 0
+  },
+  "sale:pre-order:print": {
+   "backend": 1,
+   "frontend": 1
+  },
+  "sale:pre-order:submit": {
+   "backend": 1,
+   "frontend": 0
+  },
+  "sale:pre-order:update": {
+   "backend": 2,
+   "frontend": 0
+  },
+  "sale:pre-order:view": {
+   "backend": 1,
    "frontend": 0
   },
   "sale:price:edit": {
    "backend": 7,
-   "frontend": 0
+   "frontend": 3
   },
   "sale:promotion:create": {
    "backend": 1,
@@ -2587,12 +5058,168 @@
    "backend": 1,
    "frontend": 0
   },
+  "sale:promotion:detail": {
+   "backend": 1,
+   "frontend": 0
+  },
+  "sale:promotion:list": {
+   "backend": 1,
+   "frontend": 0
+  },
   "sale:promotion:publish": {
    "backend": 2,
    "frontend": 0
   },
   "sale:promotion:update": {
    "backend": 1,
+   "frontend": 0
+  },
+  "sale:promotion:view": {
+   "backend": 3,
+   "frontend": 0
+  },
+  "sale:retail-shift:close": {
+   "backend": 1,
+   "frontend": 0
+  },
+  "sale:retail-shift:create": {
+   "backend": 1,
+   "frontend": 0
+  },
+  "sale:retail-shift:detail": {
+   "backend": 1,
+   "frontend": 0
+  },
+  "sale:retail-shift:list": {
+   "backend": 1,
+   "frontend": 0
+  },
+  "sale:retail-shift:view": {
+   "backend": 1,
+   "frontend": 0
+  },
+  "sale:retail:create": {
+   "backend": 2,
+   "frontend": 1
+  },
+  "sale:retail:delete": {
+   "backend": 1,
+   "frontend": 0
+  },
+  "sale:retail:detail": {
+   "backend": 1,
+   "frontend": 0
+  },
+  "sale:retail:list": {
+   "backend": 4,
+   "frontend": 0
+  },
+  "sale:retail:print": {
+   "backend": 1,
+   "frontend": 1
+  },
+  "sale:retail:update": {
+   "backend": 5,
+   "frontend": 0
+  },
+  "sale:retail:view": {
+   "backend": 3,
+   "frontend": 0
+  },
+  "sale:return-doc:approve": {
+   "backend": 3,
+   "frontend": 1
+  },
+  "sale:return-doc:cancel": {
+   "backend": 1,
+   "frontend": 0
+  },
+  "sale:return-doc:complete": {
+   "backend": 1,
+   "frontend": 0
+  },
+  "sale:return-doc:create": {
+   "backend": 1,
+   "frontend": 2
+  },
+  "sale:return-doc:delete": {
+   "backend": 2,
+   "frontend": 2
+  },
+  "sale:return-doc:detail": {
+   "backend": 2,
+   "frontend": 1
+  },
+  "sale:return-doc:export": {
+   "backend": 1,
+   "frontend": 1
+  },
+  "sale:return-doc:list": {
+   "backend": 3,
+   "frontend": 0
+  },
+  "sale:return-doc:print": {
+   "backend": 0,
+   "frontend": 2
+  },
+  "sale:return-doc:submit": {
+   "backend": 1,
+   "frontend": 0
+  },
+  "sale:return-doc:update": {
+   "backend": 1,
+   "frontend": 1
+  },
+  "sale:return-doc:view": {
+   "backend": 1,
+   "frontend": 0
+  },
+  "sale:return:approve": {
+   "backend": 3,
+   "frontend": 1
+  },
+  "sale:return:cancel": {
+   "backend": 1,
+   "frontend": 0
+  },
+  "sale:return:complete": {
+   "backend": 1,
+   "frontend": 0
+  },
+  "sale:return:create": {
+   "backend": 1,
+   "frontend": 1
+  },
+  "sale:return:delete": {
+   "backend": 2,
+   "frontend": 1
+  },
+  "sale:return:detail": {
+   "backend": 2,
+   "frontend": 0
+  },
+  "sale:return:export": {
+   "backend": 1,
+   "frontend": 2
+  },
+  "sale:return:list": {
+   "backend": 3,
+   "frontend": 0
+  },
+  "sale:return:submit": {
+   "backend": 1,
+   "frontend": 0
+  },
+  "sale:return:update": {
+   "backend": 1,
+   "frontend": 0
+  },
+  "sale:return:view": {
+   "backend": 1,
+   "frontend": 0
+  },
+  "set:app-center:view": {
+   "backend": 3,
    "frontend": 0
   },
   "set:company-info:save": {
@@ -2615,6 +5242,34 @@
    "backend": 6,
    "frontend": 0
   },
+  "set:initial-stock:create": {
+   "backend": 1,
+   "frontend": 0
+  },
+  "set:initial-stock:delete": {
+   "backend": 1,
+   "frontend": 0
+  },
+  "set:initial-stock:export": {
+   "backend": 1,
+   "frontend": 0
+  },
+  "set:initial-stock:list": {
+   "backend": 1,
+   "frontend": 0
+  },
+  "set:initial-stock:update": {
+   "backend": 1,
+   "frontend": 0
+  },
+  "set:menu-config:list": {
+   "backend": 1,
+   "frontend": 0
+  },
+  "set:menu-config:update": {
+   "backend": 1,
+   "frontend": 0
+  },
   "set:print-config:update": {
    "backend": 1,
    "frontend": 1
@@ -2633,6 +5288,38 @@
   },
   "set:system-task:view": {
    "backend": 1,
+   "frontend": 0
+  },
+  "signature:rating:create": {
+   "backend": 1,
+   "frontend": 0
+  },
+  "signature:rating:detail": {
+   "backend": 2,
+   "frontend": 0
+  },
+  "signature:rating:list": {
+   "backend": 1,
+   "frontend": 0
+  },
+  "signature:rating:view": {
+   "backend": 1,
+   "frontend": 0
+  },
+  "signature:record:check": {
+   "backend": 1,
+   "frontend": 0
+  },
+  "signature:record:create": {
+   "backend": 2,
+   "frontend": 0
+  },
+  "signature:record:detail": {
+   "backend": 2,
+   "frontend": 0
+  },
+  "signature:record:list": {
+   "backend": 2,
    "frontend": 0
   },
   "stock:alert-config:create": {
@@ -2660,6 +5347,10 @@
    "frontend": 0
   },
   "stock:alert:list": {
+   "backend": 1,
+   "frontend": 0
+  },
+  "stock:analytics:list": {
    "backend": 1,
    "frontend": 0
   },
@@ -2711,42 +5402,6 @@
    "backend": 1,
    "frontend": 0
   },
-  "stock:check:approve": {
-   "backend": 2,
-   "frontend": 0
-  },
-  "stock:check:check": {
-   "backend": 1,
-   "frontend": 0
-  },
-  "stock:check:create": {
-   "backend": 6,
-   "frontend": 0
-  },
-  "stock:check:delete": {
-   "backend": 1,
-   "frontend": 0
-  },
-  "stock:check:detail": {
-   "backend": 1,
-   "frontend": 0
-  },
-  "stock:check:export": {
-   "backend": 1,
-   "frontend": 0
-  },
-  "stock:check:list": {
-   "backend": 2,
-   "frontend": 0
-  },
-  "stock:check:submit": {
-   "backend": 1,
-   "frontend": 0
-  },
-  "stock:check:view": {
-   "backend": 1,
-   "frontend": 0
-  },
   "stock:cost-adjust:approve": {
    "backend": 2,
    "frontend": 0
@@ -2785,7 +5440,7 @@
   },
   "stock:create": {
    "backend": 3,
-   "frontend": 0
+   "frontend": 1
   },
   "stock:damage:create": {
    "backend": 3,
@@ -2821,11 +5476,11 @@
   },
   "stock:export": {
    "backend": 1,
-   "frontend": 0
+   "frontend": 1
   },
   "stock:freeze": {
    "backend": 1,
-   "frontend": 0
+   "frontend": 2
   },
   "stock:in:approve": {
    "backend": 2,
@@ -2833,7 +5488,7 @@
   },
   "stock:in:create": {
    "backend": 3,
-   "frontend": 0
+   "frontend": 1
   },
   "stock:in:delete": {
    "backend": 2,
@@ -2881,7 +5536,7 @@
   },
   "stock:out:create": {
    "backend": 3,
-   "frontend": 0
+   "frontend": 1
   },
   "stock:out:delete": {
    "backend": 2,
@@ -2985,7 +5640,7 @@
   },
   "stock:take:create": {
    "backend": 2,
-   "frontend": 0
+   "frontend": 1
   },
   "stock:take:delete": {
    "backend": 2,
@@ -3051,6 +5706,130 @@
    "backend": 3,
    "frontend": 0
   },
+  "supplier:check": {
+   "backend": 1,
+   "frontend": 0
+  },
+  "supplier:create": {
+   "backend": 1,
+   "frontend": 2
+  },
+  "supplier:dashboard:view": {
+   "backend": 1,
+   "frontend": 0
+  },
+  "supplier:delete": {
+   "backend": 2,
+   "frontend": 2
+  },
+  "supplier:detail": {
+   "backend": 2,
+   "frontend": 0
+  },
+  "supplier:export": {
+   "backend": 1,
+   "frontend": 2
+  },
+  "supplier:import": {
+   "backend": 1,
+   "frontend": 1
+  },
+  "supplier:inquiry:acceptquotation": {
+   "backend": 0,
+   "frontend": 1
+  },
+  "supplier:inquiry:create": {
+   "backend": 1,
+   "frontend": 1
+  },
+  "supplier:inquiry:detail": {
+   "backend": 1,
+   "frontend": 1
+  },
+  "supplier:inquiry:list": {
+   "backend": 3,
+   "frontend": 0
+  },
+  "supplier:inquiry:rejectquotation": {
+   "backend": 0,
+   "frontend": 1
+  },
+  "supplier:level:create": {
+   "backend": 1,
+   "frontend": 0
+  },
+  "supplier:level:delete": {
+   "backend": 1,
+   "frontend": 0
+  },
+  "supplier:level:list": {
+   "backend": 1,
+   "frontend": 0
+  },
+  "supplier:level:update": {
+   "backend": 1,
+   "frontend": 0
+  },
+  "supplier:level:view": {
+   "backend": 1,
+   "frontend": 0
+  },
+  "supplier:list": {
+   "backend": 3,
+   "frontend": 0
+  },
+  "supplier:performance:create": {
+   "backend": 2,
+   "frontend": 0
+  },
+  "supplier:performance:detail": {
+   "backend": 2,
+   "frontend": 0
+  },
+  "supplier:performance:evaluate": {
+   "backend": 0,
+   "frontend": 1
+  },
+  "supplier:performance:list": {
+   "backend": 2,
+   "frontend": 0
+  },
+  "supplier:performance:view": {
+   "backend": 3,
+   "frontend": 1
+  },
+  "supplier:points:list": {
+   "backend": 2,
+   "frontend": 0
+  },
+  "supplier:points:update": {
+   "backend": 2,
+   "frontend": 0
+  },
+  "supplier:points:view": {
+   "backend": 1,
+   "frontend": 0
+  },
+  "supplier:portal": {
+   "backend": 0,
+   "frontend": 3
+  },
+  "supplier:quotation:approve": {
+   "backend": 2,
+   "frontend": 0
+  },
+  "supplier:quotation:create": {
+   "backend": 1,
+   "frontend": 0
+  },
+  "supplier:update": {
+   "backend": 6,
+   "frontend": 2
+  },
+  "supplier:view": {
+   "backend": 2,
+   "frontend": 1
+  },
   "system:agent:activate": {
    "backend": 1,
    "frontend": 0
@@ -3068,7 +5847,7 @@
    "frontend": 0
   },
   "system:agent:list": {
-   "backend": 1,
+   "backend": 2,
    "frontend": 0
   },
   "system:agent:register": {
@@ -3079,9 +5858,29 @@
    "backend": 1,
    "frontend": 0
   },
-  "system:config:create": {
-   "backend": 0,
-   "frontend": 1
+  "system:assistant:create": {
+   "backend": 1,
+   "frontend": 0
+  },
+  "system:assistant:delete": {
+   "backend": 1,
+   "frontend": 0
+  },
+  "system:assistant:execute": {
+   "backend": 2,
+   "frontend": 0
+  },
+  "system:assistant:view": {
+   "backend": 2,
+   "frontend": 0
+  },
+  "system:cache:delete": {
+   "backend": 3,
+   "frontend": 0
+  },
+  "system:cache:view": {
+   "backend": 2,
+   "frontend": 0
   },
   "system:config:delete": {
    "backend": 3,
@@ -3092,27 +5891,35 @@
    "frontend": 0
   },
   "system:config:list": {
-   "backend": 12,
-   "frontend": 0
-  },
-  "system:config:query": {
-   "backend": 0,
+   "backend": 13,
    "frontend": 1
   },
   "system:config:update": {
    "backend": 9,
-   "frontend": 1
+   "frontend": 2
+  },
+  "system:dataexport:export": {
+   "backend": 5,
+   "frontend": 0
+  },
+  "system:dataexport:import": {
+   "backend": 2,
+   "frontend": 0
+  },
+  "system:dataexport:view": {
+   "backend": 2,
+   "frontend": 0
   },
   "system:dataimport:create": {
-   "backend": 1,
+   "backend": 4,
    "frontend": 0
   },
   "system:dataimport:delete": {
-   "backend": 1,
+   "backend": 2,
    "frontend": 0
   },
   "system:dataimport:list": {
-   "backend": 3,
+   "backend": 7,
    "frontend": 0
   },
   "system:dataimport:sync": {
@@ -3124,7 +5931,7 @@
    "frontend": 0
   },
   "system:dataimport:update": {
-   "backend": 2,
+   "backend": 3,
    "frontend": 0
   },
   "system:datasource:create": {
@@ -3179,13 +5986,157 @@
    "backend": 3,
    "frontend": 2
   },
+  "system:dict:detail": {
+   "backend": 3,
+   "frontend": 0
+  },
   "system:dict:export": {
    "backend": 2,
+   "frontend": 0
+  },
+  "system:dict:list": {
+   "backend": 6,
    "frontend": 0
   },
   "system:dict:update": {
    "backend": 7,
    "frontend": 2
+  },
+  "system:dict:view": {
+   "backend": 2,
+   "frontend": 0
+  },
+  "system:feedback:detail": {
+   "backend": 1,
+   "frontend": 0
+  },
+  "system:feedback:list": {
+   "backend": 1,
+   "frontend": 0
+  },
+  "system:feedback:view": {
+   "backend": 4,
+   "frontend": 0
+  },
+  "system:gateway:create": {
+   "backend": 1,
+   "frontend": 0
+  },
+  "system:gateway:delete": {
+   "backend": 1,
+   "frontend": 0
+  },
+  "system:gateway:update": {
+   "backend": 2,
+   "frontend": 0
+  },
+  "system:gateway:view": {
+   "backend": 2,
+   "frontend": 0
+  },
+  "system:import-template:check": {
+   "backend": 2,
+   "frontend": 0
+  },
+  "system:import-template:create": {
+   "backend": 1,
+   "frontend": 0
+  },
+  "system:import-template:delete": {
+   "backend": 1,
+   "frontend": 0
+  },
+  "system:import-template:detail": {
+   "backend": 2,
+   "frontend": 0
+  },
+  "system:import-template:export": {
+   "backend": 2,
+   "frontend": 0
+  },
+  "system:import-template:update": {
+   "backend": 1,
+   "frontend": 0
+  },
+  "system:import-template:view": {
+   "backend": 4,
+   "frontend": 0
+  },
+  "system:import:check": {
+   "backend": 1,
+   "frontend": 0
+  },
+  "system:import:create": {
+   "backend": 3,
+   "frontend": 0
+  },
+  "system:import:detail": {
+   "backend": 4,
+   "frontend": 0
+  },
+  "system:import:update": {
+   "backend": 1,
+   "frontend": 0
+  },
+  "system:import:view": {
+   "backend": 4,
+   "frontend": 0
+  },
+  "system:integration:create": {
+   "backend": 1,
+   "frontend": 0
+  },
+  "system:integration:delete": {
+   "backend": 1,
+   "frontend": 0
+  },
+  "system:integration:detail": {
+   "backend": 4,
+   "frontend": 0
+  },
+  "system:integration:execute": {
+   "backend": 9,
+   "frontend": 0
+  },
+  "system:integration:retry": {
+   "backend": 1,
+   "frontend": 0
+  },
+  "system:integration:update": {
+   "backend": 2,
+   "frontend": 0
+  },
+  "system:integration:view": {
+   "backend": 3,
+   "frontend": 0
+  },
+  "system:knowledge:create": {
+   "backend": 2,
+   "frontend": 0
+  },
+  "system:knowledge:delete": {
+   "backend": 1,
+   "frontend": 0
+  },
+  "system:knowledge:detail": {
+   "backend": 1,
+   "frontend": 0
+  },
+  "system:knowledge:execute": {
+   "backend": 1,
+   "frontend": 0
+  },
+  "system:knowledge:list": {
+   "backend": 3,
+   "frontend": 0
+  },
+  "system:knowledge:update": {
+   "backend": 1,
+   "frontend": 0
+  },
+  "system:menu:check": {
+   "backend": 1,
+   "frontend": 0
   },
   "system:menu:create": {
    "backend": 1,
@@ -3227,6 +6178,166 @@
    "backend": 4,
    "frontend": 0
   },
+  "system:monitor-alert:create": {
+   "backend": 1,
+   "frontend": 0
+  },
+  "system:monitor-alert:delete": {
+   "backend": 2,
+   "frontend": 0
+  },
+  "system:monitor-alert:detail": {
+   "backend": 1,
+   "frontend": 0
+  },
+  "system:monitor-alert:execute": {
+   "backend": 1,
+   "frontend": 0
+  },
+  "system:monitor-alert:update": {
+   "backend": 6,
+   "frontend": 0
+  },
+  "system:monitor-alert:view": {
+   "backend": 4,
+   "frontend": 0
+  },
+  "system:monitor-health:view": {
+   "backend": 7,
+   "frontend": 0
+  },
+  "system:monitor-infrastructure:view": {
+   "backend": 7,
+   "frontend": 0
+  },
+  "system:monitor-performance:view": {
+   "backend": 6,
+   "frontend": 0
+  },
+  "system:monitor:execute": {
+   "backend": 1,
+   "frontend": 0
+  },
+  "system:monitor:view": {
+   "backend": 8,
+   "frontend": 0
+  },
+  "system:mq-enhanced:detail": {
+   "backend": 1,
+   "frontend": 0
+  },
+  "system:mq-enhanced:execute": {
+   "backend": 5,
+   "frontend": 0
+  },
+  "system:mq-enhanced:retry": {
+   "backend": 2,
+   "frontend": 0
+  },
+  "system:mq-enhanced:view": {
+   "backend": 6,
+   "frontend": 0
+  },
+  "system:mq:execute": {
+   "backend": 5,
+   "frontend": 0
+  },
+  "system:mq:view": {
+   "backend": 3,
+   "frontend": 0
+  },
+  "system:recommendation:create": {
+   "backend": 2,
+   "frontend": 0
+  },
+  "system:recommendation:delete": {
+   "backend": 1,
+   "frontend": 0
+  },
+  "system:recommendation:list": {
+   "backend": 1,
+   "frontend": 0
+  },
+  "system:recommendation:view": {
+   "backend": 4,
+   "frontend": 0
+  },
+  "system:report-analytics:view": {
+   "backend": 9,
+   "frontend": 0
+  },
+  "system:report-schedule:create": {
+   "backend": 1,
+   "frontend": 0
+  },
+  "system:report-schedule:delete": {
+   "backend": 1,
+   "frontend": 0
+  },
+  "system:report-schedule:execute": {
+   "backend": 1,
+   "frontend": 0
+  },
+  "system:report-schedule:pause": {
+   "backend": 1,
+   "frontend": 0
+  },
+  "system:report-schedule:resume": {
+   "backend": 1,
+   "frontend": 0
+  },
+  "system:report-schedule:update": {
+   "backend": 1,
+   "frontend": 0
+  },
+  "system:report-schedule:view": {
+   "backend": 2,
+   "frontend": 0
+  },
+  "system:report:create": {
+   "backend": 2,
+   "frontend": 0
+  },
+  "system:report:delete": {
+   "backend": 1,
+   "frontend": 0
+  },
+  "system:report:detail": {
+   "backend": 1,
+   "frontend": 0
+  },
+  "system:report:export": {
+   "backend": 3,
+   "frontend": 0
+  },
+  "system:report:generate": {
+   "backend": 1,
+   "frontend": 0
+  },
+  "system:report:list": {
+   "backend": 1,
+   "frontend": 0
+  },
+  "system:report:update": {
+   "backend": 1,
+   "frontend": 0
+  },
+  "system:report:view": {
+   "backend": 2,
+   "frontend": 0
+  },
+  "system:search:delete": {
+   "backend": 3,
+   "frontend": 0
+  },
+  "system:search:list": {
+   "backend": 14,
+   "frontend": 0
+  },
+  "system:search:update": {
+   "backend": 4,
+   "frontend": 0
+  },
   "system:session:disable": {
    "backend": 2,
    "frontend": 0
@@ -3242,6 +6353,42 @@
   "system:simulate": {
    "backend": 3,
    "frontend": 2
+  },
+  "system:storage:check": {
+   "backend": 1,
+   "frontend": 0
+  },
+  "system:storage:create": {
+   "backend": 4,
+   "frontend": 0
+  },
+  "system:storage:delete": {
+   "backend": 3,
+   "frontend": 0
+  },
+  "system:storage:detail": {
+   "backend": 5,
+   "frontend": 0
+  },
+  "system:storage:export": {
+   "backend": 1,
+   "frontend": 0
+  },
+  "system:storage:view": {
+   "backend": 1,
+   "frontend": 0
+  },
+  "system:tenant-module:assign": {
+   "backend": 1,
+   "frontend": 0
+  },
+  "system:tenant-module:remove": {
+   "backend": 1,
+   "frontend": 0
+  },
+  "system:tenant-module:view": {
+   "backend": 1,
+   "frontend": 0
   },
   "system:tenant:approve": {
    "backend": 3,
@@ -3264,7 +6411,7 @@
    "frontend": 0
   },
   "system:tenant:update": {
-   "backend": 2,
+   "backend": 3,
    "frontend": 0
   },
   "tenant-admin:data-scope:assign": {
@@ -3288,23 +6435,23 @@
    "frontend": 0
   },
   "tenant-admin:department:create": {
-   "backend": 1,
-   "frontend": 0
+   "backend": 2,
+   "frontend": 1
   },
   "tenant-admin:department:delete": {
-   "backend": 2,
-   "frontend": 0
+   "backend": 4,
+   "frontend": 1
   },
   "tenant-admin:department:edit": {
-   "backend": 3,
-   "frontend": 0
+   "backend": 6,
+   "frontend": 1
   },
   "tenant-admin:department:list": {
-   "backend": 2,
+   "backend": 4,
    "frontend": 0
   },
   "tenant-admin:department:query": {
-   "backend": 1,
+   "backend": 2,
    "frontend": 0
   },
   "tenant-admin:field-permission:assign": {
@@ -3316,7 +6463,7 @@
    "frontend": 0
   },
   "tenant-admin:field-permission:list": {
-   "backend": 2,
+   "backend": 3,
    "frontend": 0
   },
   "tenant-admin:permission-template:apply": {
@@ -3349,14 +6496,14 @@
   },
   "tenant-admin:permission:assign": {
    "backend": 1,
-   "frontend": 1
+   "frontend": 2
   },
   "tenant-admin:permission:cache": {
    "backend": 2,
    "frontend": 0
   },
   "tenant-admin:permission:check": {
-   "backend": 3,
+   "backend": 4,
    "frontend": 0
   },
   "tenant-admin:permission:clear": {
@@ -3392,27 +6539,27 @@
    "frontend": 0
   },
   "tenant-admin:position:assign": {
-   "backend": 2,
+   "backend": 4,
    "frontend": 0
   },
   "tenant-admin:position:create": {
-   "backend": 2,
+   "backend": 4,
    "frontend": 0
   },
   "tenant-admin:position:delete": {
-   "backend": 3,
+   "backend": 6,
    "frontend": 1
   },
   "tenant-admin:position:edit": {
-   "backend": 4,
+   "backend": 8,
    "frontend": 3
   },
   "tenant-admin:position:list": {
-   "backend": 5,
+   "backend": 13,
    "frontend": 0
   },
   "tenant-admin:position:query": {
-   "backend": 3,
+   "backend": 6,
    "frontend": 0
   },
   "tenant-admin:record-rule:create": {
@@ -3433,7 +6580,7 @@
   },
   "tenant-admin:role-inheritance:manage": {
    "backend": 3,
-   "frontend": 0
+   "frontend": 1
   },
   "tenant-admin:role-inheritance:view": {
    "backend": 3,
@@ -3441,7 +6588,7 @@
   },
   "tenant-admin:role:assign": {
    "backend": 2,
-   "frontend": 1
+   "frontend": 0
   },
   "tenant-admin:role:assign-menu": {
    "backend": 1,
@@ -3449,7 +6596,7 @@
   },
   "tenant-admin:role:assign-permission": {
    "backend": 3,
-   "frontend": 0
+   "frontend": 2
   },
   "tenant-admin:role:clear": {
    "backend": 1,
@@ -3464,8 +6611,8 @@
    "frontend": 1
   },
   "tenant-admin:role:detail": {
-   "backend": 2,
-   "frontend": 0
+   "backend": 7,
+   "frontend": 1
   },
   "tenant-admin:role:list": {
    "backend": 1,
@@ -3505,7 +6652,7 @@
   },
   "tenant-admin:user:assign-role": {
    "backend": 2,
-   "frontend": 0
+   "frontend": 1
   },
   "tenant-admin:user:create": {
    "backend": 2,
@@ -3525,19 +6672,19 @@
   },
   "tenant-admin:user:list": {
    "backend": 3,
-   "frontend": 0
+   "frontend": 1
   },
   "tenant-admin:user:reset-password": {
    "backend": 1,
-   "frontend": 0
+   "frontend": 1
   },
   "tenant-admin:user:update": {
    "backend": 5,
-   "frontend": 3
+   "frontend": 1
   },
   "tenant-admin:user:update-status": {
    "backend": 1,
-   "frontend": 0
+   "frontend": 1
   },
   "tenant:menu:assign": {
    "backend": 1,
@@ -3549,6 +6696,130 @@
   },
   "tenant:menu:remove": {
    "backend": 2,
+   "frontend": 0
+  },
+  "trade:api-monitor:clear": {
+   "backend": 1,
+   "frontend": 0
+  },
+  "trade:api-monitor:execute": {
+   "backend": 1,
+   "frontend": 0
+  },
+  "trade:api-monitor:export": {
+   "backend": 1,
+   "frontend": 0
+  },
+  "trade:api-monitor:list": {
+   "backend": 3,
+   "frontend": 0
+  },
+  "trade:api-monitor:retry": {
+   "backend": 1,
+   "frontend": 0
+  },
+  "trade:api-monitor:view": {
+   "backend": 6,
+   "frontend": 0
+  },
+  "trade:channel:create": {
+   "backend": 1,
+   "frontend": 0
+  },
+  "trade:channel:delete": {
+   "backend": 1,
+   "frontend": 0
+  },
+  "trade:channel:detail": {
+   "backend": 3,
+   "frontend": 0
+  },
+  "trade:channel:execute": {
+   "backend": 2,
+   "frontend": 0
+  },
+  "trade:channel:list": {
+   "backend": 2,
+   "frontend": 0
+  },
+  "trade:channel:update": {
+   "backend": 2,
+   "frontend": 0
+  },
+  "trade:channel:view": {
+   "backend": 1,
+   "frontend": 0
+  },
+  "trade:external-order:list": {
+   "backend": 1,
+   "frontend": 0
+  },
+  "trade:external-order:retry": {
+   "backend": 1,
+   "frontend": 0
+  },
+  "trade:external-order:view": {
+   "backend": 2,
+   "frontend": 0
+  },
+  "trade:inventory-sync:export": {
+   "backend": 1,
+   "frontend": 0
+  },
+  "trade:inventory-sync:list": {
+   "backend": 1,
+   "frontend": 0
+  },
+  "trade:inventory-sync:retry": {
+   "backend": 1,
+   "frontend": 0
+  },
+  "trade:inventory-sync:view": {
+   "backend": 1,
+   "frontend": 0
+  },
+  "wms:borrow:approve": {
+   "backend": 1,
+   "frontend": 0
+  },
+  "wms:borrow:cancel": {
+   "backend": 1,
+   "frontend": 0
+  },
+  "wms:borrow:convert": {
+   "backend": 2,
+   "frontend": 0
+  },
+  "wms:borrow:create": {
+   "backend": 2,
+   "frontend": 0
+  },
+  "wms:borrow:delete": {
+   "backend": 1,
+   "frontend": 0
+  },
+  "wms:borrow:detail": {
+   "backend": 2,
+   "frontend": 0
+  },
+  "wms:borrow:list": {
+   "backend": 3,
+   "frontend": 0
+  },
+  "wms:borrow:post": {
+   "backend": 1,
+   "frontend": 0
+  },
+  "wms:borrow:return": {
+   "backend": 1,
+   "frontend": 0
+  },
+  "wms:borrow:submit": {
+   "backend": 1,
+   "frontend": 0
+  },
+  "wms:borrow:view": {
+   "backend": 3,
    "frontend": 0
   },
   "wms:category:create": {
@@ -3571,6 +6842,38 @@
    "backend": 1,
    "frontend": 0
   },
+  "wms:check:approve": {
+   "backend": 1,
+   "frontend": 0
+  },
+  "wms:check:create": {
+   "backend": 5,
+   "frontend": 0
+  },
+  "wms:check:delete": {
+   "backend": 1,
+   "frontend": 0
+  },
+  "wms:check:detail": {
+   "backend": 3,
+   "frontend": 0
+  },
+  "wms:check:execute": {
+   "backend": 1,
+   "frontend": 0
+  },
+  "wms:check:list": {
+   "backend": 1,
+   "frontend": 0
+  },
+  "wms:check:submit": {
+   "backend": 2,
+   "frontend": 0
+  },
+  "wms:check:view": {
+   "backend": 1,
+   "frontend": 0
+  },
   "wms:create": {
    "backend": 3,
    "frontend": 0
@@ -3583,15 +6886,287 @@
    "backend": 1,
    "frontend": 0
   },
+  "wms:event:execute": {
+   "backend": 0,
+   "frontend": 1
+  },
+  "wms:event:list": {
+   "backend": 1,
+   "frontend": 1
+  },
+  "wms:event:retry": {
+   "backend": 1,
+   "frontend": 1
+  },
   "wms:export": {
    "backend": 1,
+   "frontend": 0
+  },
+  "wms:inventory:freeze": {
+   "backend": 1,
+   "frontend": 0
+  },
+  "wms:inventory:list": {
+   "backend": 2,
+   "frontend": 0
+  },
+  "wms:inventory:release": {
+   "backend": 1,
+   "frontend": 0
+  },
+  "wms:inventory:update": {
+   "backend": 4,
+   "frontend": 0
+  },
+  "wms:inventory:view": {
+   "backend": 4,
    "frontend": 0
   },
   "wms:list": {
    "backend": 2,
    "frontend": 0
   },
+  "wms:location:create": {
+   "backend": 3,
+   "frontend": 0
+  },
+  "wms:location:delete": {
+   "backend": 2,
+   "frontend": 0
+  },
+  "wms:location:detail": {
+   "backend": 1,
+   "frontend": 0
+  },
+  "wms:location:export": {
+   "backend": 1,
+   "frontend": 0
+  },
+  "wms:location:generate": {
+   "backend": 1,
+   "frontend": 0
+  },
+  "wms:location:list": {
+   "backend": 2,
+   "frontend": 0
+  },
+  "wms:location:view": {
+   "backend": 2,
+   "frontend": 0
+  },
+  "wms:move:cancel": {
+   "backend": 1,
+   "frontend": 0
+  },
+  "wms:move:create": {
+   "backend": 4,
+   "frontend": 0
+  },
+  "wms:move:delete": {
+   "backend": 2,
+   "frontend": 0
+  },
+  "wms:move:detail": {
+   "backend": 3,
+   "frontend": 0
+  },
+  "wms:move:execute": {
+   "backend": 3,
+   "frontend": 0
+  },
+  "wms:move:list": {
+   "backend": 2,
+   "frontend": 0
+  },
+  "wms:move:view": {
+   "backend": 1,
+   "frontend": 0
+  },
+  "wms:pick:cancel": {
+   "backend": 1,
+   "frontend": 0
+  },
+  "wms:pick:complete": {
+   "backend": 2,
+   "frontend": 0
+  },
+  "wms:pick:confirm": {
+   "backend": 1,
+   "frontend": 0
+  },
+  "wms:pick:create": {
+   "backend": 6,
+   "frontend": 4
+  },
+  "wms:pick:delete": {
+   "backend": 2,
+   "frontend": 1
+  },
+  "wms:pick:detail": {
+   "backend": 3,
+   "frontend": 1
+  },
+  "wms:pick:execute": {
+   "backend": 1,
+   "frontend": 0
+  },
+  "wms:pick:list": {
+   "backend": 6,
+   "frontend": 0
+  },
+  "wms:pick:update": {
+   "backend": 4,
+   "frontend": 0
+  },
+  "wms:pick:view": {
+   "backend": 2,
+   "frontend": 0
+  },
+  "wms:putaway:cancel": {
+   "backend": 1,
+   "frontend": 0
+  },
+  "wms:putaway:confirm": {
+   "backend": 2,
+   "frontend": 0
+  },
+  "wms:putaway:create": {
+   "backend": 3,
+   "frontend": 0
+  },
+  "wms:putaway:delete": {
+   "backend": 1,
+   "frontend": 0
+  },
+  "wms:putaway:detail": {
+   "backend": 3,
+   "frontend": 0
+  },
+  "wms:putaway:execute": {
+   "backend": 1,
+   "frontend": 0
+  },
+  "wms:putaway:list": {
+   "backend": 1,
+   "frontend": 0
+  },
+  "wms:putaway:update": {
+   "backend": 1,
+   "frontend": 0
+  },
+  "wms:putaway:view": {
+   "backend": 2,
+   "frontend": 0
+  },
+  "wms:receipt:cancel": {
+   "backend": 1,
+   "frontend": 0
+  },
+  "wms:receipt:confirm": {
+   "backend": 2,
+   "frontend": 0
+  },
+  "wms:receipt:create": {
+   "backend": 3,
+   "frontend": 0
+  },
+  "wms:receipt:delete": {
+   "backend": 1,
+   "frontend": 0
+  },
+  "wms:receipt:detail": {
+   "backend": 3,
+   "frontend": 0
+  },
+  "wms:receipt:execute": {
+   "backend": 1,
+   "frontend": 0
+  },
+  "wms:receipt:list": {
+   "backend": 2,
+   "frontend": 0
+  },
+  "wms:receipt:update": {
+   "backend": 2,
+   "frontend": 0
+  },
+  "wms:receipt:view": {
+   "backend": 2,
+   "frontend": 0
+  },
+  "wms:ship:cancel": {
+   "backend": 1,
+   "frontend": 0
+  },
+  "wms:ship:confirm": {
+   "backend": 2,
+   "frontend": 0
+  },
+  "wms:ship:create": {
+   "backend": 4,
+   "frontend": 0
+  },
+  "wms:ship:delete": {
+   "backend": 1,
+   "frontend": 0
+  },
+  "wms:ship:detail": {
+   "backend": 3,
+   "frontend": 0
+  },
+  "wms:ship:execute": {
+   "backend": 1,
+   "frontend": 0
+  },
+  "wms:ship:list": {
+   "backend": 1,
+   "frontend": 0
+  },
+  "wms:ship:update": {
+   "backend": 1,
+   "frontend": 0
+  },
+  "wms:ship:view": {
+   "backend": 3,
+   "frontend": 0
+  },
+  "wms:task:complete": {
+   "backend": 1,
+   "frontend": 0
+  },
+  "wms:task:detail": {
+   "backend": 1,
+   "frontend": 0
+  },
+  "wms:task:execute": {
+   "backend": 1,
+   "frontend": 0
+  },
+  "wms:task:view": {
+   "backend": 1,
+   "frontend": 0
+  },
   "wms:view": {
+   "backend": 1,
+   "frontend": 0
+  },
+  "wms:warehouse:create": {
+   "backend": 2,
+   "frontend": 0
+  },
+  "wms:warehouse:delete": {
+   "backend": 1,
+   "frontend": 0
+  },
+  "wms:warehouse:detail": {
+   "backend": 1,
+   "frontend": 0
+  },
+  "wms:warehouse:list": {
+   "backend": 1,
+   "frontend": 0
+  },
+  "wms:warehouse:view": {
    "backend": 1,
    "frontend": 0
   },
@@ -3604,6 +7179,14 @@
    "frontend": 0
   },
   "workflow:audit:update": {
+   "backend": 1,
+   "frontend": 0
+  },
+  "workflow:callback-log:list": {
+   "backend": 1,
+   "frontend": 0
+  },
+  "workflow:callback-log:retry": {
    "backend": 1,
    "frontend": 0
   },
@@ -3627,6 +7210,10 @@
    "backend": 2,
    "frontend": 3
   },
+  "workflow:instance:cancel": {
+   "backend": 1,
+   "frontend": 0
+  },
   "workflow:instance:diagram": {
    "backend": 1,
    "frontend": 1
@@ -3635,20 +7222,28 @@
    "backend": 1,
    "frontend": 2
   },
+  "workflow:instance:start": {
+   "backend": 1,
+   "frontend": 0
+  },
   "workflow:instance:view": {
-   "backend": 4,
+   "backend": 7,
    "frontend": 2
   },
-  "workflow:task:approve": {
+  "workflow:instance:withdraw": {
    "backend": 1,
+   "frontend": 0
+  },
+  "workflow:task:approve": {
+   "backend": 3,
    "frontend": 1
   },
   "workflow:task:transfer": {
-   "backend": 1,
+   "backend": 2,
    "frontend": 1
   },
   "workflow:task:view": {
-   "backend": 3,
+   "backend": 6,
    "frontend": 1
   }
  }

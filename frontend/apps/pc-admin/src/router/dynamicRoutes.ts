@@ -1354,6 +1354,14 @@ function getRequiredRoutes(): RouteRecordRaw[] {
       meta: { title: '采购订单', icon: 'FileTextOutlined', keepAlive: false, requiresAuth: true, hidden: true, billType: '504' }
     },
     {
+      // 采购合同建单/编辑入口：列表页 push('/erp/purchase-contract/form')，
+      // 此前只注册了列表路由 ⇒ 点「新增/编辑」落到「页面不存在」。
+      path: 'erp/purchase-contract/form',
+      name: 'ErpPurchaseContractForm',
+      component: () => import('@/views/erp/purchase-contract/form.vue'),
+      meta: { title: '采购合同', icon: 'FileTextOutlined', keepAlive: false, requiresAuth: true, hidden: true }
+    },
+    {
       path: 'purchase/order/:id',
       name: 'PurchaseOrderDetail',
       component: () => import('@/views/erp/purchase/form.vue'),

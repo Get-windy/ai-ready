@@ -94,6 +94,20 @@ public class UserServiceImpl extends ServiceImpl<UserMapper, SysUser> implements
         return vo;
     }
 
+    /**
+     * ⚠️ **本方法不可达，故意不做与 {@link UserServiceOptimizedImpl#create} 同样的修复**。
+     *
+     * <p>本类未标 {@code @Primary}，而 {@link UserServiceOptimizedImpl} 标了 —— 所有注入点
+     * （{@code UserController} 等）都是**按类型**注入 {@code UserService}，Spring 解析到的是
+     * {@code @Primary} 那个实现；全仓也没有任何 {@code @Qualifier("userServiceImpl")} 或
+     * {@code @Resource(name=...)} 指向本类，故 {@code /api/v2/user} 的 create 永远不会走到这里。</p>
+     *
+     * <p>「补建 {@code sys_user_tenant} 关联 + tenantId 回退 + status 默认启用」的修复
+     * 只落在可达的 {@code UserServiceOptimizedImpl#create}（口径与 {@code SysUserServiceImpl#createUser} 一致）。
+     * 这里若照抄一遍，只是给死代码加一份永远不会被执行的副本、并让后来者分不清哪份才是生效的 ——
+     * 需要本类重新生效时（例如摘掉对方的 {@code @Primary}），请把 {@code UserServiceOptimizedImpl#create}
+     * 的完整实现搬过来，而不是在这里各写半份。</p>
+     */
     @Override
     @Transactional(rollbackFor = Exception.class)
     public Long create(UserCreateRequest request) {

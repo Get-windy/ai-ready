@@ -91,6 +91,20 @@ TARGETS: Dict[str, Tuple[str, str, List[Tuple[str, str]]]] = {
         ("easycode", "product_code_alias"), ("isstandard", "is_standard_product"),
         ("urtailprice", "retail_price"), ("origin", "origin"), ("pattern", "model"),
         ("imgurl", "image_url"), ("qty", "available_stock"),
+        # 以下 5 个是「源端有值、目标列却整列为空」的补映射（实测非空率见注释）；
+        # 语义都对着实体 `erp/erp-stock/.../entity/Product.java` 的字段注释核过：
+        #   near_expiry_days 注释「近效期天数」↔ batchwarndays（982/1000，值如 45）
+        #   use_coupon 注释「使用优惠券 0=否 1=是」↔ applycoupon（1000/1000）
+        #   barcode 注释「条形码」↔ commonunitbarcode（531/1000）
+        #   purchase_price ↔ recbuyprice（145/1000，多为 0，聊胜于无）
+        #   mall_shelf_status「上架状态」↔ isputon（989/1000）
+        # ⚠️ 刻意没补 `mixsaleprice`：值像「最低售价」而 standard_price 注释是「标准售价」，
+        #    语义对不上就不写（宁可空着，也别写错 —— 欠款抓错那次的教训）。
+        ("batchwarndays", "near_expiry_days"),
+        ("applycoupon", "use_coupon"),
+        ("commonunitbarcode", "barcode"),
+        ("recbuyprice", "purchase_price"),
+        ("isputon", "mall_shelf_status"),
     ]),
     # ★ 客户与供应商都是 **biz_party**（ERP 往来单位），用 `roles` 区分身份。
     #   ⚠️ 不是 crm_customer（那是 CRM 模块的客户），也不是 erp_supplier
@@ -104,6 +118,19 @@ TARGETS: Dict[str, Tuple[str, str, List[Tuple[str, str]]]] = {
         ("accountno", "bank_account"), ("fax", "fax"),
         ("legalperson", "legal_person"), ("memo", "remark"),
         ("email", "email"), ("website", "website"),
+        # 以下 7 个是「源端有值、目标列却整列为空」的补映射（2026-09-28 实测非空率）：
+        #   easycode 1000/1000、lng·lat 967、rfullname 997、fromtypename 1000、
+        #   defaultclerkbfullname 1000、lasttradedate 833（源端无 bankname/legalperson/
+        #   email/website 这些字段，taxno·accountno·fax 源端本就是 0/1000，别误当漏映射）
+        ("easycode", "mnemonic_code"),
+        ("lng", "longitude"), ("lat", "latitude"),
+        ("rfullname", "region"),
+        ("fromtypename", "customer_source"),
+        # ⚠️ 我方「默认经手人」取 `defaultcfullname`（默认业务员姓名，如 杨生淮/高晓丽），
+        #    **不是** `defaultclerkbfullname` —— 后者实测值是「管理部」，是**部门**。
+        #    （同一个坑在详情 header 的 `bfullname` 上踩过一次，这次是第二回。）
+        ("defaultcfullname", "default_handler_name"),
+        ("lasttradedate", "last_trade_time"),
     ]),
     "supplier": ("biz_party", "party_code", [
         ("fullname", "party_name"), ("code", "party_code"),
@@ -167,6 +194,7 @@ SOURCES["stock"] = SOURCES["store"]
 SOURCES["productunit"] = SOURCES["goods"]
 SOURCES["pricerule"] = SOURCES["goods"]
 SOURCES["acctperiod"] = SOURCES["goods"]
+SOURCES["contact"] = SOURCES["customer"]
 
 # 执行顺序（**依赖决定**，别按直觉排）：
 #   · 客户档案要引用客户等级的 id ⇒ grade 必须排在 customer **之前**
@@ -176,7 +204,7 @@ SOURCES["acctperiod"] = SOURCES["goods"]
 MASTER_ORDER = [
     "grade", "pricegrade", "gradeprice",     # 等级 + 价格等级 + 两者关联
     "goods", "category",                     # 商品 → 分类（分类会回填商品）
-    "customer", "partygrade",                # 往来单位（客户/供应商/物流同表）→ 再建等级关联
+    "customer", "partygrade", "contact",     # 往来单位（客户/供应商/物流同表）→ 等级关联 → 主联系人
     "supplier", "logistics", "store", "account",
     "tag", "brand", "unit", "region",
     "barcode",        # 依赖商品已同步（按 product_code 关联）
@@ -231,8 +259,14 @@ def _coerce(v: Any, t: str) -> Any:
             return float(str(v).replace(",", ""))
         except (ValueError, TypeError):
             return None
-    if t.startswith("timestamp") or t == "date":
-        return None            # 档案表这些列由 DB 默认值处理
+    if t.startswith("timestamp"):
+        # 源端给的是 "2026-08-02 00:00:00" 这类文本；交给 PG 隐式转换。
+        # （create_time/update_time 这类列本来就不出现在映射表里，不会误覆盖）
+        s = str(v).strip()
+        return s[:19] if len(s) >= 10 else None
+    if t == "date":
+        s = str(v).strip()
+        return s[:10] if len(s) >= 8 else None
     return str(v)[:4000]
 
 
@@ -634,6 +668,86 @@ async def _sync_party_grade(client, cur, conn, tenant_id: int) -> str:
     return f"partygrade biz_party_grade_relation 源 {len(rows):5} → 写入 {ok:5} / 跳过 {skip}"
 
 
+async def _sync_party_contact(client, cur, conn, tenant_id: int) -> str:
+    """
+    客户的主联系人 → `biz_party_contact`（前端「资料 → 客户 → 全部联系人」子标签的数据源）。
+
+    ql361 把主联系人**直接挂在客户档案上**（`cfullname` 1000/1000 有值、`c_tel` 998、
+    `c_address` 712、`c_region` 565、`c_weixin` 116、`c_qq` 98），而目标侧是独立的
+    `biz_party_contact` 表；不搬的话那个子标签永远是空表 ——
+    `PartyMapper.xml` 的 `selectContactPage` 是 `FROM biz_party_contact INNER JOIN biz_party`，
+    客户同步写得再全也不会让它多出一行。
+    """
+    rows = await _fetch_all(client, "customer")
+    supplier_rows = []
+    try:
+        supplier_rows = await _fetch_all(client, "supplier")
+    except Exception as e:                           # noqa: BLE001
+        logger.warning("拉取供应商做联系人失败: {}", str(e)[:90])
+    cols = _coltypes(cur, "biz_party_contact")
+    if not cols:
+        return "contact   biz_party_contact 目标表不存在，跳过"
+
+    # 源字段 → 目标列。
+    # ⚠️ **`c_` 前缀那一组才是「对方联系人」**（c_dutyofficer 是联系人姓名），
+    #    而**没有 `c_` 前缀的 `cfullname` 是我方业务员** —— 实测「敦煌市阿堡仔店」「金塔县中学」
+    #    等几十个客户的 `cfullname` 全是同一个人（杨生淮），且该名字在单据里出现在
+    #    `auditorfullname`/`postorfullname`（审核人/过账人）上；而 `c_dutyofficer`
+    #    每个客户都不同（魏海军/高俭/彭龙…），供应商「兰州华淇商贸-彭龙」更是把
+    #    联系人名字直接写进了档案名。**曾误用 cfullname 当联系人，导致「联系人都变成了业务员」。**
+    pairs = [
+        ("c_dutyofficer", "contact_name"), ("c_tel", "mobile"),
+        ("c_region", "region"), ("c_address", "detail_address"),
+        ("c_weixin", "wechat"), ("c_qq", "qq"),
+    ]
+    ok = skip = fail = 0
+    # 客户与供应商的档案字段同构（都有 c_dutyofficer/c_tel/c_address…），一起处理。
+    # 物流公司实测**没有**这些联系人字段（只有 tel），故不参与。
+    for role, src_rows in (("CUSTOMER", rows), ("SUPPLIER", supplier_rows)):
+      for row in src_rows:
+        code = str(row.get("code") or "").strip()
+        name = str(row.get("c_dutyofficer") or "").strip()
+        if not code or not name:
+            skip += 1
+            continue
+        try:
+            cur.execute("SELECT id FROM biz_party WHERE party_code = %s AND roles = %s "
+                        "AND tenant_id = %s AND deleted = 0 LIMIT 1",
+                        (code, role, tenant_id))
+            found = cur.fetchone()
+            if not found:
+                skip += 1
+                continue
+            party_id = found[0]
+
+            data: Dict[str, Any] = {"contact_name": name}
+            if "party_id" in cols:
+                data["party_id"] = party_id
+            if "is_primary" in cols:
+                # 该列是 integer（不是 boolean）—— 传 True 会被 PG 拒：integer 表达式不能是 boolean
+                data["is_primary"] = _coerce(1, cols["is_primary"])
+            if "status" in cols:
+                data["status"] = 1
+            for src, dst in pairs:
+                if dst not in cols or dst == "contact_name":
+                    continue
+                v = _coerce(row.get(src), cols[dst])
+                if v is not None:
+                    data[dst] = v
+
+            # 同一往来单位可能有多位联系人 ⇒ 幂等键是 (party_id, contact_name)
+            _upsert(cur, "biz_party_contact", cols, data, "contact_name", tenant_id,
+                    " AND party_id = %s", (party_id,))
+            ok += 1
+        except Exception as e:                       # noqa: BLE001
+            conn.rollback()
+            fail += 1
+            if fail <= 3:
+                logger.warning("联系人写入失败 [{}]: {}", code[:20], str(e).splitlines()[0][:110])
+    conn.commit()
+    return f"contact    biz_party_contact  源 {len(rows):5} → 写入 {ok:5} / 跳过 {skip} / 失败 {fail}"
+
+
 # ── 往来单位的应收应付余额（辅助核算余额表） ──
 # 科目编码 → (期初列, 当前列, 方向系数)
 #   ⚠️ 方向不能一律用「借 − 贷」：资产类（应收/预付）余额在**借方**，负债类（应付/预收）在**贷方**。
@@ -886,6 +1000,14 @@ def _to_float(v: Any) -> Optional[float]:
         return None
 
 
+# 目标表 finance_account_subject.subject_type 的口径是 1资产 2负债 3权益 4成本 5损益；
+# ql361 的科目接口**不给**这个字段，只能按科目编码首位推（会计准则编码：
+# 1资产 2负债 3共同 4所有者权益 5成本 6损益）—— 实测该租户只有 1/2/4/6 段，
+# 且 ql361 自己的一级节点就是 code='1' 资产类 / '2' 负债类 / '4' 所有者权益类 / '6' 损益类，
+# 与该规则自洽。共同类(3)在目标字典里无对应，并入权益(3)。
+_SUBJECT_TYPE_BY_HEAD = {"1": 1, "2": 2, "3": 3, "4": 3, "5": 4, "6": 5}
+
+
 async def _sync_subject(client, cur, conn, tenant_id: int) -> str:
     """
     会计科目（`bas.account.getlist` + `bastype=account`），树形需逐层展开。
@@ -930,6 +1052,8 @@ async def _sync_subject(client, cur, conn, tenant_id: int) -> str:
         if not acode or not nm:
             continue
         data: Dict[str, Any] = {"subject_code": acode, "subject_name": nm}
+        if "subject_type" in cols:
+            data["subject_type"] = _SUBJECT_TYPE_BY_HEAD.get(acode[:1], 1)
         if "parent_id" in cols:
             data["parent_id"] = idmap.get(str(x.get("pnode") or ""), 0) or 0
         if "level" in cols:
@@ -1446,6 +1570,8 @@ async def run_master_sync(client, db_dsn: str, tenant_id: int,
                     msg = await _sync_gradeprice(client, cur, conn, tenant_id)
                 elif kind == "partygrade":
                     msg = await _sync_party_grade(client, cur, conn, tenant_id)
+                elif kind == "contact":
+                    msg = await _sync_party_contact(client, cur, conn, tenant_id)
                 elif kind == "partybalance":
                     msg = await _sync_party_balance(client, cur, conn, tenant_id)
                 elif kind == "barcode":

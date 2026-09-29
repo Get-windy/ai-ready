@@ -464,6 +464,17 @@
             </a-card>
           </section>
 
+          <!-- ══════════════ 价格与敏感信息：敏感开关按业务名聚合（对标 ql361 的「价格权限」独立分组） ══════════════ -->
+          <section v-show="activeSection === 'price'">
+            <PriceSensitivePanel
+              :pool="permPool"
+              :checked-ids="Array.from(permCheckedIds)"
+              :ineffective-codes="Array.from(ineffectiveCodes)"
+              :module-labels="MODULE_CODE_LABELS"
+              @toggle="onSensitiveToggle"
+            />
+          </section>
+
           <!-- ══════════════ 能看哪些数据：行级可见范围 + 复杂条件规则 ══════════════ -->
           <section v-show="activeSection === 'data'">
             <a-alert
@@ -660,8 +671,9 @@
  * ③ **一定要有总览屏** —— 这就是本页新增「概要」的原因：配完不必靠脑补，
  *    一眼能看到聚合后的功能/菜单/单据/数据范围/字段保护/继承。
  *
- * <p>分组口径：概要 / 能做什么（功能+菜单+单据）/ 能看哪些数据（数据范围+记录规则）/
- * 高级（字段级保护+继承角色）。左侧导航复用 `SettingsLayout`，不另造外壳。</p>
+ * <p>分组口径：概要 / 能做什么（功能+菜单+单据）/ 价格与敏感信息（敏感开关聚合）/
+ * 能看哪些数据（数据范围+记录规则）/ 高级（字段级保护+继承角色）。
+ * 左侧导航复用 `SettingsLayout`，不另造外壳。</p>
  */
 import { ref, computed, onMounted, h } from 'vue'
 import { useRoute, useRouter, onBeforeRouteLeave } from 'vue-router'
@@ -683,15 +695,28 @@ import { useUserStore } from '@/stores/user'
 import RoleFieldPermissionTab from './components/RoleFieldPermissionTab.vue'
 import RoleDataScopeTab from './components/RoleDataScopeTab.vue'
 import RoleRecordRuleTab from './components/RoleRecordRuleTab.vue'
+// 价格与敏感信息：把散在各业务域里的敏感开关按业务名聚到一处（只读展示层，写的是同一批权限码）
+import PriceSensitivePanel from './components/PriceSensitivePanel.vue'
 
 const route = useRoute()
 const router = useRouter()
 const userStore = useUserStore()
 
-/** 左侧导航：四个入口 = 四个关注点（顺序即用户心智模型：先知道是什么 → 能做什么 → 能看什么 → 高级） */
+/**
+ * 左侧导航：五个入口 = 五个关注点。
+ *
+ * 顺序即用户心智模型：先知道是什么 → 能做什么 → 「钱与敏感数据」单独拉出来
+ * （对标 ql361 把「价格权限 / 特殊权限」做成独立一级分组）→ 能看哪些数据 → 高级。
+ *
+ * 为什么「价格与敏感信息」单独成组而不是留在功能矩阵里：这些码散在
+ * master-data / sale / purchase / finance / settings 五个模块的矩阵里，
+ * 「商品批发价查看」实际叫 `product:wholesale-price:view`，
+ * 管理员既找不到也看不懂（详见 `permissionPresets.ts` 顶部说明）。
+ */
 const NAV_ITEMS = [
   { key: 'overview', label: '概要' },
   { key: 'capability', label: '能做什么' },
+  { key: 'price', label: '价格与敏感信息' },
   { key: 'data', label: '能看哪些数据' },
   { key: 'advanced', label: '高级' },
 ]
@@ -1504,6 +1529,23 @@ function toggleDomainExpand(domainKey: string) {
 function selectModule(domainKey: string, moduleKey: string) {
   permMatrixDomainKey.value = domainKey
   permMatrixModuleKey.value = moduleKey
+}
+
+/**
+ * 「价格与敏感信息」面板的勾选：与功能矩阵共用同一个 `permCheckedIds`。
+ *
+ * 这里**不套用矩阵那条「查看必备」联动规则**（勾非查看列自动补勾查看）——
+ * 那条规则的前提是「同一功能点下的一行能力」，而本面板是一组**互相独立**的
+ * 业务开关（「能看成本价」与「能改销售单价」之间没有依赖），
+ * 强行联动会出现「只想给改价权、却被自动授了成本查看」的越权。
+ */
+function onSensitiveToggle(payload: { ids: string[]; checked: boolean }) {
+  const next = new Set(permCheckedIds.value)
+  for (const id of payload.ids) {
+    if (payload.checked) next.add(id)
+    else next.delete(id)
+  }
+  permCheckedIds.value = next
 }
 
 /* ══════════════ 保存 ══════════════ */

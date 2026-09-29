@@ -64,9 +64,10 @@ public class DictItemServiceImpl implements DictItemService {
         if (dictItem.getSortOrder() == null) {
             dictItem.setSortOrder(0);
         }
-        if (dictItem.getStatus() == null) {
-            dictItem.setStatus(DictItem.Status.ENABLED.getCode());
-        }
+        // 状态口径统一为大写：未传时兜底 ENABLED，传了小写（如 'enabled'）也归一为大写。
+        // 读取侧（DictItemMapper.xml）与前端都按大写判定，落库若为小写会被显示成「停用」
+        String status = DictItem.Status.normalize(dictItem.getStatus());
+        dictItem.setStatus(status == null ? DictItem.Status.ENABLED.getCode() : status);
         if (dictItem.getIsDefault() == null) {
             dictItem.setIsDefault("N");
         }
@@ -136,6 +137,11 @@ public class DictItemServiceImpl implements DictItemService {
         BeanCopyUtils.copyProperties(dictItemDTO, exist);
         if (dictItemDTO.getParentId() == null) {
             exist.setParentId(0L);
+        }
+        // 状态口径统一为大写（copyProperties 忽略 null，故此处不改动未传 status 的场景）
+        String status = DictItem.Status.normalize(exist.getStatus());
+        if (status != null) {
+            exist.setStatus(status);
         }
         dictItemMapper.updateById(exist);
         
@@ -244,7 +250,8 @@ public class DictItemServiceImpl implements DictItemService {
         Long dictTypeId = params.get("dictTypeId") != null ? Long.parseLong(params.get("dictTypeId").toString()) : null;
         String itemValue = (String) params.get("itemValue");
         String itemText = (String) params.get("itemText");
-        String status = (String) params.get("status");
+        // 查询条件也归一为大写：落库值统一为大写，若调用方按旧口径传 'enabled' 将筛不到
+        String status = DictItem.Status.normalize((String) params.get("status"));
         int page = params.get("page") != null ? Integer.parseInt(params.get("page").toString()) : 1;
         int pageSize = params.get("pageSize") != null ? Integer.parseInt(params.get("pageSize").toString()) : 10;
 
@@ -276,8 +283,13 @@ public class DictItemServiceImpl implements DictItemService {
         if (exist == null) {
             throw new RuntimeException("字典项不存在");
         }
-        
-        exist.setStatus(status);
+
+        // 状态口径统一为大写：外部若传 'enabled'，直接落库后读取侧（'ENABLED'）会立刻查不到
+        String normalized = DictItem.Status.normalize(status);
+        if (normalized == null) {
+            throw new RuntimeException("状态不能为空");
+        }
+        exist.setStatus(normalized);
         dictItemMapper.updateById(exist);
         
         // 刷新缓存
@@ -316,7 +328,8 @@ public class DictItemServiceImpl implements DictItemService {
         Long dictTypeId = params.get("dictTypeId") != null ? Long.parseLong(params.get("dictTypeId").toString()) : null;
         String itemValue = (String) params.get("itemValue");
         String itemText = (String) params.get("itemText");
-        String status = (String) params.get("status");
+        // 查询条件也归一为大写：落库值统一为大写，若调用方按旧口径传 'enabled' 将筛不到
+        String status = DictItem.Status.normalize((String) params.get("status"));
 
         LambdaQueryWrapper<DictItem> wrapper = new LambdaQueryWrapper<DictItem>()
             .eq(DictItem::getDeleted, 0)

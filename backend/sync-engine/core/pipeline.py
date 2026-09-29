@@ -392,7 +392,11 @@ class SyncPipeline:
             try:
                 detail = await self.source.get_bill_detail(bill_type, str(billid))
                 if detail:
-                    detail_map[billcode] = {
+                    # ⚠️ 索引用 **billid** 而不是 billcode：ql361 的红冲单与原单
+                    # **共用单据号**（实测 804 的 YSKJS-20250420-001 有两行，
+                    # billid 1393425168/-1755 与 1393424730/+1755）。
+                    # 用 billcode 索引会让后拉的那张覆盖前一张，两张单只剩一份详情。
+                    detail_map[str(billid)] = {
                         "header": detail.get("header") or {},
                         "body": detail.get("body") or [],
                     }

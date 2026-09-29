@@ -4,6 +4,7 @@ import com.baomidou.mybatisplus.annotation.*;
 import lombok.Data;
 
 import java.time.LocalDateTime;
+import java.util.Locale;
 
 /**
  * 字典类型实体
@@ -96,10 +97,14 @@ public class DictType {
 
     /**
      * 状态枚举
+     *
+     * code 一律为**大写**：读取侧（DictTypeMapper.xml 的 status 筛选）与前端
+     * （views/system/dict/index.vue 的 `status === 'ENABLED'`）都按大写判定，
+     * 字段注释口径也是大写，故写入必须同为 'ENABLED'/'DISABLED'。
      */
     public enum Status {
-        ENABLED("enabled", "启用"),
-        DISABLED("disabled", "禁用");
+        ENABLED("ENABLED", "启用"),
+        DISABLED("DISABLED", "禁用");
 
         private final String code;
         private final String desc;
@@ -111,5 +116,25 @@ public class DictType {
 
         public String getCode() { return code; }
         public String getDesc() { return desc; }
+
+        /**
+         * 归一化状态值：把外部传入的状态统一收敛为大写口径。
+         *
+         * 与 DictItem.Status#normalize 同理：历史实现写入小写、读取按大写匹配，
+         * 造成「保存成功但读不到」；前端又按大写精确比较，故写入侧必须统一转大写。
+         *
+         * @param status 外部传入的状态（可能为任意大小写）
+         * @return 去空格并大写后的状态；null / 空白返回 null，交由调用方兜底默认值
+         */
+        public static String normalize(String status) {
+            if (status == null) {
+                return null;
+            }
+            String trimmed = status.trim();
+            if (trimmed.isEmpty()) {
+                return null;
+            }
+            return trimmed.toUpperCase(Locale.ROOT);
+        }
     }
 }

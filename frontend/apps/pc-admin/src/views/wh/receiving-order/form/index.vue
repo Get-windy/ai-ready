@@ -123,7 +123,7 @@ import BillDetailTable from '@/components/BillFormPage/BillDetailTable/index.vue
 import type { DetailColumnConfig } from '@/components/BillFormPage/BillDetailTable/types'
 import { useBillForm } from '@/components/BillFormPage/useBillForm'
 import { receiptApi, type WmsReceiptTask, type WmsReceiptDetail } from '@/api/wms/receipt'
-import { supplierApi } from '@/api/supplier'
+import { optionsApi } from '@/api/options'
 import { locationApi } from '@/api/wms/warehouse'
 import { userPageConfigApi } from '@/api/erp'
 import { useUserStore } from '@/stores/user'
@@ -188,13 +188,14 @@ async function getById(id: number) {
   }
 }
 
-// ═══ 供应商主数据选项（待完善：supplierName 自由文本 → 供应商选择器） ═══
+// ═══ 供应商主数据选项（往来单位统一：biz_party partyType=supplier）═══
 const supplierOptions = ref<{ label: string; value: number }[]>([])
 async function loadSupplierOptions() {
   try {
-    const res: any = await supplierApi.page({ pageNum: 1, pageSize: 500 })
-    const list = res?.records || []
-    supplierOptions.value = list.map((s: any) => ({ label: s.supplierName, value: s.id }))
+    // 原走旧供应商门户接口并读 res.records（后端 PageResult 字段实为 list）⇒ 下拉恒空。
+    // 统一改用与其他采购单据一致的往来单位口径。
+    const list = await optionsApi.getSuppliers()
+    supplierOptions.value = (list || []).map((s: any) => ({ label: s.name, value: s.id }))
   } catch (e) { supplierOptions.value = []; console.warn('[收货单] 供应商选项获取失败', e) }
 }
 

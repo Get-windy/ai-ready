@@ -51,7 +51,8 @@ public class DictController {
         result.setDictCode(dictType.getDictCode());
         result.setDictName(dictType.getDictName());
         result.setItems(items.stream()
-                .filter(i -> "ENABLED".equals(i.getStatus()) || i.getStatus() == null)
+                // 状态判定大小写不敏感：口径是大写 ENABLED，但历史小写 enabled 行也应照常返回
+                .filter(i -> "ENABLED".equalsIgnoreCase(i.getStatus()) || i.getStatus() == null)
                 .map(i -> {
                     DictOption.Item item = new DictOption.Item();
                     item.setValue(i.getItemValue());

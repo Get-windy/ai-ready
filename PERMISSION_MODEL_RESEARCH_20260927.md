@@ -879,6 +879,36 @@ Odoo 的 superuser（id=1）与 Salesforce 的 Modify All Data 都是**绕过**�
 
 ---
 
+### 12.9 期四：字段级权限改为「从字段看授权」（2026-09-28）
+
+原形态是「按角色 + 手填目标表/字段」的规则表（`RoleFieldPermissionTab`），回答不了
+"**谁能看到哪些字段**"这个反向问题。改为**字段 × 角色矩阵**，两个口径按用户拍板定：
+
+1. **矩阵只读**，不在页内直改。理由：`fieldPermissionApi.save` 是**全量覆盖**语义 ——
+   在矩阵里改一格等于重写该角色的**全部**字段规则，手滑就静默删掉其它格；
+   而矩阵是跨角色视图，写入必然跨多个角色。要改：点格子跳到该角色的权限页
+   「高级 → 敏感信息保护」（`?section=advanced` 深链，见下）。
+2. **只列打了 `@DataMask` 的字段**。脱敏的消费方是序列化注解：没打注解的字段配了也不生效，
+   列出来就是"配了就行"的假象。清单仍以 `utils/businessObjects.ts` 为准（与注解一一对应）。
+
+落地：
+
+- 后端：`GET /api/field-permission/by-table?targetTable=X` → 该表**全部角色**的已配置规则
+  （复用 `SysFieldPermissionService#getByRoleAndTable`，不新增 SQL；权限码沿用
+  `tenant-admin:field-permission:list`）。**不复用 `/list`**：它在"只给 targetTable 不给 roleId"时
+  会退化成返回全表。
+- 前端：`views/system/role/effective.vue` 增加第三个视图「字段可见性」（`?view=field` 可深链）——
+  行 = 字段（业务名 + 物理名）、列 = 角色，单元格 `未配置 / 可见 / 隐藏 / 打码类型`，
+  顶部统计 `字段数 × 角色数 / 已配置 / 未配置`；另把"指向未登记字段的规则"单列提示，不静默吞掉。
+- `permission.vue` 支持 `?section=overview|capability|data|advanced` 深链（非法值退回「概要」），
+  否则矩阵点进来只能落在「概要」，用户还得自己找。
+
+**待跑的真机验证**（写在脚本里，本轮回话时后端正被并行会话全量重建，未能执行）：
+
+- `tools/verify-tenant-admin-role.py` 段⑧：夹具角色 + 两条规则（`erp_customer.phone` 打码、
+  `email` 隐藏）→ 断言接口返回这两条且只返回该表的行；顺带给脚本加了 **401 自愈**
+  （并行会话也用 admin 登录时 sa-token 会把 token 踢掉）。
+- `tools/e2e-effective-permission.cjs` 段 G：矩阵渲染、未配置格子、点格子 → 落到权限页「高级」。
 ## 十三、岗位权限页内聚三区 + 「有效权限总览」菜单退役（2026-09-28 晚）
 
 ### 13.1 用户口径
@@ -958,6 +988,33 @@ Odoo 的 superuser（id=1）与 Salesforce 的 Modify All Data 都是**绕过**�
 
 ---
 
+### 13.6 验收
+
+- **eslint 0 error**（改动文件：`role/index.vue`、`api/role.ts`、`router/dynamicRoutes.ts`、
+  `views/system/role/effective.vue` 与三个新组件；warning 全是存量的 `no-explicit-any`）。
+- **真机（vite 5656）**：单击行 → 右栏三段全部渲染且数字与库一致
+  （DEPT_ADMIN：332 权限 / 0 菜单 / 5 单据类型 ↔ `sys_role_permission=332`、`sys_role_menu=0`、
+  `sys_role_bill_type=5`）；行高亮生效；宽屏两栏、929px 窄屏右栏落到下方通栏；
+  右栏「设置权限」→ `/system/role/permission/<id>?from=/md/staff-role`；「复制权限」弹窗可开可关；
+  全程 **console 0 error**；验证过程**未写库**（复查三个计数不变）。
+- `tools/e2e-effective-permission.cjs` 的 **A 段与 F 段已按新形态改写**：
+  A 从「行内有『有效权限』按钮」改为「单击行右栏出现第③段 + 行内不再有同名按钮」；
+  F 从「菜单存在」改为「**菜单已退役** + 隐藏路由仍可直达 + `/set/role-effective` 不再注册」。
+
+### 13.7 尚未处理（登记）
+
+- **成员接口的真机验证**：需重启 dev 后端（会打断并行会话，故未擅自做）。
+- **子代理发现的既有隐患**（未修，超出本期范围）：`core-api` 的 `/api/v2/user/{id}/roles`
+  走 `@Primary UserServiceOptimizedImpl#assignRoles` 与 `UserServiceImpl` 两处 `batchInsert`
+  时**不设 `tenantId`**，而 `SysUserRoleMapper.batchInsert` 的 SQL 显式写了 `tenant_id` 列
+  ⇒ 落库为 **NULL**（默认值 0 不生效）。后果不止「查不到」：权限解析链的递归 CTE 同样被注入
+  `ur.tenant_id = 会话租户`，该角色等于**静默不生效**。当前前端「分配角色」走
+  `/api/user/{id}/roles`（`SysUserServiceImpl#assignUserRoles`，正确设置了 tenantId），
+  v2 那条只用于读详情，故库中暂无 NULL 行、隐患未被触发。
+- **用户级「这人实际能做什么」的入口**：现在只在隐藏路由全页里（页头「有效权限总览」→ 切「按用户」）。
+  若要在岗位权限页内也支持，需把 `UserEffectivePanel` 也嵌进右栏（并与 ② 的成员行联动：
+  点某人 → 看其有效权限）。属产品取舍，未擅自加。
+
 ## 十四、`sys_user.status` 口径修正 + 表格自定义插槽哑火（2026-09-28 晚）
 
 起因是核对 §13.6 成员表的状态列，结果查出**两个都影响面不小的既有缺陷**。
@@ -1034,70 +1091,116 @@ Odoo 的 superuser（id=1）与 Salesforce 的 Modify All Data 都是**绕过**�
 
 ### 14.5 未处理（登记）
 
+> 本节各条已在 **§15（2026-09-29）** 逐条处置。原文保留为登记时的存证。
+
 - **`updateUserStatus` 的守卫修复未做真机验证**（只有单测）：要观察得把当前库中唯一的在册租户管理员
   （`15095664266`）真置 0，若判断有误就会把人停掉，故按「不做破坏性验证」处理。改动本身是机械的 `status != 0` → `status != 1`。
 - **`/api/v2/user` 的 create 路径**（`UserServiceOptimizedImpl#create` / `UserServiceImpl#create`）同样**不建 `sys_user_tenant`** ⇒ 走它的新建账号也登不进去。前端不走这条路，本批未扩大改动面。
 - **`SysUserController#updateStatus` 与 `createUser` 都没有 `assertSameTenant`** ⇒ 租户管理员可跨租户改状态 / 建号，属鉴权缺陷，与本批无关，建议单独立项。
 - `verifyCredentials` / `findByPhoneForLogin` 的 `getStatus() != 1` 对 **NULL status 会 NPE**（DDL 允许 NULL；库内 0 行 NULL，且现在所有写入点都会写值）。
 - **DDL `sys_user.status ... DEFAULT 0` 未改**：`V5.0.0` 是已应用的迁移，改它会动 Flyway checksum。修复后所有写入路径都显式写 status，该默认值不再参与决策，留作单独迁移。
-- **`scripts/dev/backend/sql/execute_fix_user_role_status.py` 是个地雷**：它 `UPDATE sys_user SET status=1 WHERE status=0`（把禁用用户全启用），同一文件里还**给 `sys_role` 置 1**（那会把所有角色**禁用**）。属 ad-hoc 开发脚本、不在任何运行路径上，未改，仅登记。
-- **`sys_dict_item` 全库 0 行、无 `USER_TYPE` 种子迁移** ⇒ 插槽恢复后「用户类型」列显示「未知」（此前显示裸 `1` 是插槽没生效的假象）。属既有数据缺口，未改。
+- **`scripts/dev/backend/sql/execute_fix_user_role_status.py` 是个地雷（2026-09-28 已拆除）**：原内容 `UPDATE sys_user SET status=1 WHERE status=0`（把禁用/待审批用户全启用），同一文件里还**给 `sys_role` 置 1**（那会把所有角色**禁用**）。属 ad-hoc 开发脚本、不在任何运行路径上。现已改造为**只读诊断**（打印各表 status 分布 + 按各表口径标注；会话级 READ ONLY，无任何写操作、无 `--apply`），见该文件头注释。
+- **`sys_dict_item` 曾全库 0 行、无 `USER_TYPE` 种子迁移（2026-09-28 已补）** ⇒ 此前「用户类型」列显示「未知」。已由 `V11.560.0__Seed_User_Type_Dict.sql` 补种 `USER_TYPE`（0 系统用户/1 企业用户/2 代理用户）与 `ROLE_TYPE`（0 系统角色/1 自定义角色）；`POSITION_LEVEL`、`BILL_TYPE` 因证据不足/无消费点未种（待业务确认）。
 - 另有 **15+ 个遗留账号**（`crud_e2e_*` 等）缺 `sys_user_tenant` 关联，同样登不进去 —— 若要清理需先确认它们是纯夹具。
 
-### 13.6 验收
+---
 
-- **eslint 0 error**（改动文件：`role/index.vue`、`api/role.ts`、`router/dynamicRoutes.ts`、
-  `views/system/role/effective.vue` 与三个新组件；warning 全是存量的 `no-explicit-any`）。
-- **真机（vite 5656）**：单击行 → 右栏三段全部渲染且数字与库一致
-  （DEPT_ADMIN：332 权限 / 0 菜单 / 5 单据类型 ↔ `sys_role_permission=332`、`sys_role_menu=0`、
-  `sys_role_bill_type=5`）；行高亮生效；宽屏两栏、929px 窄屏右栏落到下方通栏；
-  右栏「设置权限」→ `/system/role/permission/<id>?from=/md/staff-role`；「复制权限」弹窗可开可关；
-  全程 **console 0 error**；验证过程**未写库**（复查三个计数不变）。
-- `tools/e2e-effective-permission.cjs` 的 **A 段与 F 段已按新形态改写**：
-  A 从「行内有『有效权限』按钮」改为「单击行右栏出现第③段 + 行内不再有同名按钮」；
-  F 从「菜单存在」改为「**菜单已退役** + 隐藏路由仍可直达 + `/set/role-effective` 不再注册」。
+## 十五、§14.5 登记的逐条处置（2026-09-29）
 
-### 13.7 尚未处理（登记）
+### 15.1 后端四项 + 一项补漏
 
-- **成员接口的真机验证**：需重启 dev 后端（会打断并行会话，故未擅自做）。
-- **子代理发现的既有隐患**（未修，超出本期范围）：`core-api` 的 `/api/v2/user/{id}/roles`
-  走 `@Primary UserServiceOptimizedImpl#assignRoles` 与 `UserServiceImpl` 两处 `batchInsert`
-  时**不设 `tenantId`**，而 `SysUserRoleMapper.batchInsert` 的 SQL 显式写了 `tenant_id` 列
-  ⇒ 落库为 **NULL**（默认值 0 不生效）。后果不止「查不到」：权限解析链的递归 CTE 同样被注入
-  `ur.tenant_id = 会话租户`，该角色等于**静默不生效**。当前前端「分配角色」走
-  `/api/user/{id}/roles`（`SysUserServiceImpl#assignUserRoles`，正确设置了 tenantId），
-  v2 那条只用于读详情，故库中暂无 NULL 行、隐患未被触发。
-- **用户级「这人实际能做什么」的入口**：现在只在隐藏路由全页里（页头「有效权限总览」→ 切「按用户」）。
-  若要在岗位权限页内也支持，需把 `UserEffectivePanel` 也嵌进右栏（并与 ② 的成员行联动：
-  点某人 → 看其有效权限）。属产品取舍，未擅自加。
+| # | 登记项 | 处置 |
+|---|---|---|
+| 1 | `updateUserStatus` 守卫只有单测 | **已补真机证据**（见下表），且用一次性账号，真人账号未触碰 |
+| 2 | `/api/v2/user` create 不建关联 | `UserServiceOptimizedImpl#create`（`:241-305`）重写：补建 `sys_user_tenant`（`is_default`、`status=1`）+ tenantId 为空回退会话租户 + status 为空兜底 1。`UserServiceImpl#create` 经查**不可达**（`@Primary` 在 `UserServiceOptimizedImpl`，全仓无按名注入），只在 `:97-113` 加注释说明「为何不在死路径上抄第二份」 |
+| 3 | `assertSameTenant` 漏 | 补 **3 处**：`createUser`（无 `{id}`，按其 tenantId 走新增的 `assertCanCreateInTenant`）、`updateStatus`、以及**原登记没点名的 `batchAssignRoles`**（缺守卫即「给别人租户的账号授权」的旁路，与 `batchDeleteUsers` 同形状）。其余端点逐个判定：`password/change` 有 `isSelf \|\| SUPER_ADMIN`、查询类由 `resolveScopedTenantId` 收敛 ⇒ 无需补 |
+| 4 | NULL status NPE | `Objects.equals(user.getStatus(), 1)`，语义不变（null = 非启用 = 拒绝登录） |
+| 5 | DDL 默认值 0 | 新迁移 **`V11.550.0`**：`ALTER TABLE sys_user ALTER COLUMN status SET DEFAULT 1` + 列注释（**不动已应用的 `V5.0.0`**，避免 checksum）。已预应用并在 `information_schema` 复核 |
 
-### 12.9 期四：字段级权限改为「从字段看授权」（2026-09-28）
+真机证据（守卫，一次性账号）：
+```
+SUPER_ADMIN 目标置 0 → 400「超级管理员不可禁用」      库内仍为 1  ✅
+TENANT_ADMIN 目标置 0 → 400「租户管理员不可禁用…」    库内仍为 1  ✅
+普通账号 0 → 200 落 0；再 1 → 200 落 1（可逆）                    ✅
+admin(id=1) status/deleted = (1, 0)  真人账号未被触碰            ✅
+清理：撤销角色、删 sys_user_tenant、软删 3 个账号；在册用户 73 → 73
+```
 
-原形态是「按角色 + 手填目标表/字段」的规则表（`RoleFieldPermissionTab`），回答不了
-"**谁能看到哪些字段**"这个反向问题。改为**字段 × 角色矩阵**，两个口径按用户拍板定：
+⚠️ **运行实例是 2026-09-28 23:29 构建的旧字节码（未重启，避免打断并行会话）**：
+`updateUserStatus` 的守卫方向已含在该 jar 内（`javap` 确认），故第 1 项真机证据有效；
+**新增的 3 处 `assertSameTenant`、NULL 安全、v2 create 补关联在运行实例上未生效**，
+其正确性由「编译通过 + 新增单测 `UserServiceOptimizedCreateTest` 3/3 + 代码审查」支撑；
+旧实例上用探针**复现了** v2 的缺陷（建号后 `sys_user_tenant` 0 行）并已清理。
 
-1. **矩阵只读**，不在页内直改。理由：`fieldPermissionApi.save` 是**全量覆盖**语义 ——
-   在矩阵里改一格等于重写该角色的**全部**字段规则，手滑就静默删掉其它格；
-   而矩阵是跨角色视图，写入必然跨多个角色。要改：点格子跳到该角色的权限页
-   「高级 → 敏感信息保护」（`?section=advanced` 深链，见下）。
-2. **只列打了 `@DataMask` 的字段**。脱敏的消费方是序列化注解：没打注解的字段配了也不生效，
-   列出来就是"配了就行"的假象。清单仍以 `utils/businessObjects.ts` 为准（与注解一一对应）。
+### 15.2 地雷脚本（一个登记 + 一个同族新发现）
 
-落地：
+- `scripts/dev/backend/sql/execute_fix_user_role_status.py`：
+  - **取证**：`git log --follow` 显示它来自提交 `e567cec1`（2026-06-18，一次 **456 文件的大扫除**），
+    无专属提交说明；全仓（含 `.github/`、`tools/`、`docs/`、`AGENTS.md`、`AI_DEVELOPER_RULES.md`）**零引用**；
+    `scripts/` 下无 README ⇒ **无任何文档把它列为运维步骤**。
+  - **危害实测**：`sys_role` 34 行全为 0（0=启用）⇒ 跑一次**全部角色禁用**；
+    `sys_user` 的 28 行 0 里混有 `TenantRegistrationService:137/150` 写的「**待审批**」⇒ 等于**静默批量批准**；
+    它还对本列是**字符串**的 `sys_dict_type/sys_dict_item` 写 `status = 1`（读取只认 `'ENABLED'`）
+    ⇒ **字典彻底读不出来** —— 比登记时说的还多一层破坏。
+  - **处置**：改为**只读诊断**（连接即 `conn.set_session(readonly=True)`，PostgreSQL 层面拒写；无 `--apply`）。
+    跑前/跑后各表 `count(*)` 与 `sys_user/sys_role/sys_department/sys_menu` 的 `sum(status)` **逐项一致**。
+- **同族第二个（原登记未发现）**：`scripts/dev/backend/sql/fix_role_status.py` 全文唯一动作是
+  `UPDATE sys_role SET status = 1 WHERE deleted = 0`，注释却写着「更新所有角色的状态为1（启用）」
+  —— 实际是**一次禁用全部 34 个角色**。已按同一形态改为只读诊断
+  （实测：34 行全 0、0 个异常、退出码 0，跑完库内分布不变）。
+- 同目录其余 `execute_*` 脚本已扫过：无同型**无条件** status 写入
+  （`execute_update_status*.py` 依赖的 `backend/sql/update_all_tables_status.sql` 不存在 ⇒ 实际跑不起来）。
 
-- 后端：`GET /api/field-permission/by-table?targetTable=X` → 该表**全部角色**的已配置规则
-  （复用 `SysFieldPermissionService#getByRoleAndTable`，不新增 SQL；权限码沿用
-  `tenant-admin:field-permission:list`）。**不复用 `/list`**：它在"只给 targetTable 不给 roleId"时
-  会退化成返回全表。
-- 前端：`views/system/role/effective.vue` 增加第三个视图「字段可见性」（`?view=field` 可深链）——
-  行 = 字段（业务名 + 物理名）、列 = 角色，单元格 `未配置 / 可见 / 隐藏 / 打码类型`，
-  顶部统计 `字段数 × 角色数 / 已配置 / 未配置`；另把"指向未登记字段的规则"单列提示，不静默吞掉。
-- `permission.vue` 支持 `?section=overview|capability|data|advanced` 深链（非法值退回「概要」），
-  否则矩阵点进来只能落在「概要」，用户还得自己找。
+### 15.3 字典：种子 + 大小写口径
 
-**待跑的真机验证**（写在脚本里，本轮回话时后端正被并行会话全量重建，未能执行）：
+**种子**（`V11.560.0__Seed_User_Type_Dict.sql`，只种**已确证**的码，7 行）：
+- `USER_TYPE` = 0 系统用户 / 1 企业用户 / 2 代理用户 —— 依据 `utils/statusConfig.ts:117` 的 `USER_TYPE_MAP`（逐字一致）
+  + `TenantRegistrationService:149` 的 `.setUserType(1) // 企业用户` + 库内 `user_type` 分布恰为 {0,1,2}
+- `ROLE_TYPE` = 0 系统角色 / 1 自定义角色 —— 依据 `role/index.vue:1050` 的 `ROLE_TYPE_LABELS`
+  + `PermissionInitializationConfig` 的 `setRoleType(0) // 系统角色`
+- **不种**：`POSITION_LEVEL`（三套值域互相冲突：HR 的 1–4 / `sys_position` 旧的 1–5 / 文档的 1–20，取不出唯一口径）、
+  `BILL_TYPE`（有清单但当前前端无消费点）⇒ 转「待业务确认」，**不编造**
+- 真机：`GET /api/dict/item/code/USER_TYPE` → 3 项；用户页「用户类型」列渲染为「企业用户 / 系统用户」标签，全文「未知」出现 **0** 次
 
-- `tools/verify-tenant-admin-role.py` 段⑧：夹具角色 + 两条规则（`erp_customer.phone` 打码、
-  `email` 隐藏）→ 断言接口返回这两条且只返回该表的行；顺带给脚本加了 **401 自愈**
-  （并行会话也用 admin 登录时 sa-token 会把 token 踢掉）。
-- `tools/e2e-effective-permission.cjs` 段 G：矩阵渲染、未配置格子、点格子 → 落到权限页「高级」。
+**大小写口径**（本轮新查出的真缺陷，`V11.561.0__Normalize_Dict_Status_Case.sql`）：
+写入侧 `Status.ENABLED.getCode()` 落**小写 `enabled`**，读取侧过滤**大写 `'ENABLED'`**
+⇒ **字典管理页新增的字典项保存成功却立刻读不到**。真机复现：
+```
+POST /api/dict/item（不传 status） → 200 保存成功，DB 落 'enabled'
+GET  /api/dict/item/type/{id}      → []        ← 缺陷坐实
+对照：显式传 "ENABLED" → 同一接口立刻返回该行
+```
+修法：**写入统一大写（canonical，新增 `Status.normalize()`）+ 读取侧大小写不敏感（`UPPER(status)='ENABLED'`）**。
+读取宽容的理由：写入必须唯一口径（前端 `record.status === 'ENABLED'` 是精确比较），而读取是用户可见的**静默失败面**，
+且两张表除主键外无索引、`UPPER` 不丢索引，还能兜住外部 API 客户端与历史数据。
+顺带修掉 `DictTypeServiceImpl` 内置字典更新时「未传 status 会把 status 覆盖成 NULL」。
+验证：编译 BUILD SUCCESS；新增 7 个单测全绿；迁移幂等（重跑 rowcount 全 0）；
+端到端——新建不传 status 的字典项 → 迁移纠正 → 真实接口返回该项且 `status="ENABLED"`；
+清理后 `type_alive=3, item_alive=5, 小写行=0`。
+
+### 15.4 仍未处理（本轮新登记）
+
+- **运行实例仍是旧字节码**：本轮新增的跨租户守卫、NULL 安全、v2 create 补关联、字典写入大写
+  **在运行实例上均未生效**（未重启）。替代证据见 15.1/15.3。
+- `AuthController:388`（select-tenant 回调）有与 `verifyCredentials` **同型的 `getStatus() != 1` 拆箱 NPE**，本轮范围外。
+- `schema.sql:26`（`local` profile 的建表脚本）`sys_user.status DEFAULT 0` 未改（本地 profile 不走 Flyway），
+  未与 `V11.550.0` 对齐。
+- **`sys_user_tenant` 在租户拦截器忽略清单内** ⇒ 关联行必须**显式写 `tenantId`**；
+  探针实测 `sys_user` 的 INSERT 会被自动注入 `tenant_id`，两者行为不同，后来者注意。
+- **29 个存活账号缺 `sys_user_tenant` 关联**（27 个 6 月夹具 + `sup_e2e` + `apitest_1781488026`），
+  经逐行核对**全是测试夹具、无真人账号** ⇒ 故**不做盲目回填**（盲目补会在真实环境里把「本就没有关联」的账号
+  硬接上某个租户，反而制造越权）。给运维的只读排查 SQL：
+  ```sql
+  SELECT u.id, u.username, u.tenant_id, u.status
+  FROM sys_user u
+  WHERE u.deleted = 0
+    AND NOT EXISTS (SELECT 1 FROM sys_user_tenant t WHERE t.user_id = u.id);
+  ```
+- **跨租户拒绝未做真机验证**（需要第二个租户的租户管理员会话），仅单测 + 代码层面确认。
+- 字典残留 1 行测试垃圾类型（`dict_mqd2xv8s`，id=0）未清理。
+- 并行会话范围内、本批未处理：`AuthzAnnotationCoverageTest` 的基线清单残留已删除的 `ErpCallbackController`；
+  `MallShopController` / `MallTagController` 无鉴权注解且不在基线（全量 `mvn test` 的 2 项既有失败）。
+- **文档结构**：本文件长期被多个并行会话各自「追加到末尾」，节序一度错乱
+  （§14 被插在 13.5 与 13.6 之间、12.9 落在文末）。2026-09-29 已按节号重排，
+  后续追加请接在**文件末尾**并在标题里写清节号。
+

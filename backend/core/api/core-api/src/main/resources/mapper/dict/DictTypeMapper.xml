@@ -45,7 +45,13 @@
     <select id="selectEnabled" resultMap="BaseResultMap">
         SELECT * FROM sys_dict_type
         WHERE deleted = 0
-        AND status = 'ENABLED'
+        <!--
+          状态用 UPPER(status) 做大小写不敏感判定（口径仍是文档约定的大写 ENABLED）。
+          原因：历史版本（旧版 DictType.Status 枚举 code='enabled'）在库里留下过小写行，
+          写入侧虽已统一为大写，读取侧仍保持宽容，避免「写入成功却读不到」的静默失败重演。
+          本表无 status 索引，UPPER 无索引代价。
+        -->
+        AND UPPER(status) = 'ENABLED'
         <if test="tenantId != null">
             AND tenant_id = #{tenantId}
         </if>
