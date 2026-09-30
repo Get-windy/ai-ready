@@ -1,7 +1,6 @@
 package cn.aiedge.knowledge.model;
 
 import lombok.Data;
-import java.util.List;
 
 /**
  * 知识库创建请求

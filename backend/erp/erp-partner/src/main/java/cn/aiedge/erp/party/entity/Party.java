@@ -48,18 +48,18 @@ public class Party {
 
     private Integer settlementDays;
 
-    @DataMask(table = "biz_party")
+    @DataMask(type = "CUSTOM", maskPrefixLen = 4, maskSuffixLen = 4, table = "biz_party")
     private String unifiedCode;
 
     private String businessLicense;
 
-    @DataMask(table = "biz_party")
+    @DataMask(type = "CUSTOM", maskPrefixLen = 4, maskSuffixLen = 4, table = "biz_party")
     private String taxNumber;
 
-    @DataMask(table = "biz_party")
+    @DataMask(type = "CUSTOM", maskPrefixLen = 2, maskSuffixLen = 2, table = "biz_party")
     private String bankName;
 
-    @DataMask(table = "biz_party")
+    @DataMask(type = "BANK_CARD", table = "biz_party")
     private String bankAccount;
 
     // ── 纳税人信息（基础资料：公司全称 / 地址 / 开户行地址） ──
@@ -69,20 +69,20 @@ public class Party {
 
     private String bankAddress;
 
-    @DataMask(table = "biz_party")
+    @DataMask(type = "PHONE", table = "biz_party")
     private String phone;
 
     private String fax;
 
-    @DataMask(table = "biz_party")
+    @DataMask(type = "EMAIL", table = "biz_party")
     private String email;
 
     private String website;
 
-    @DataMask(table = "biz_party")
+    @DataMask(type = "CUSTOM", maskPrefixLen = 1, table = "biz_party")
     private String legalPerson;
 
-    @DataMask(table = "biz_party")
+    @DataMask(type = "PHONE", table = "biz_party")
     private String legalPersonPhone;
 
     private Integer status;

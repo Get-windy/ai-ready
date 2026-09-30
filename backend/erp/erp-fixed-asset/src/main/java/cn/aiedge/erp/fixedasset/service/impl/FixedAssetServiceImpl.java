@@ -41,7 +41,7 @@ public class FixedAssetServiceImpl implements FixedAssetService {
     private final DepreciationContext depreciationContext;
 
     @Override
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public FixedAssetDTO create(FixedAssetDTO dto) {
         FixedAsset asset = toEntity(dto);
         if (asset.getAssetCode() == null || asset.getAssetCode().isBlank()) {
@@ -58,7 +58,7 @@ public class FixedAssetServiceImpl implements FixedAssetService {
     }
 
     @Override
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public FixedAssetDTO update(Long id, FixedAssetDTO dto) {
         FixedAsset asset = fixedAssetRepository.findById(id)
             .orElseThrow(() -> BusinessException.notFound("固定资产不存在: " + id));
@@ -69,7 +69,7 @@ public class FixedAssetServiceImpl implements FixedAssetService {
     }
 
     @Override
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public void delete(Long id) {
         FixedAsset asset = fixedAssetRepository.findById(id)
             .orElseThrow(() -> BusinessException.notFound("固定资产不存在: " + id));
@@ -122,7 +122,7 @@ public class FixedAssetServiceImpl implements FixedAssetService {
     }
 
     @Override
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public FixedAssetDTO depreciate(Long id) {
         FixedAsset asset = fixedAssetRepository.findById(id)
             .orElseThrow(() -> BusinessException.notFound("固定资产不存在: " + id));
@@ -157,7 +157,7 @@ public class FixedAssetServiceImpl implements FixedAssetService {
     }
 
     @Override
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public void batchDelete(List<Long> ids) {
         for (Long id : ids) {
             delete(id);

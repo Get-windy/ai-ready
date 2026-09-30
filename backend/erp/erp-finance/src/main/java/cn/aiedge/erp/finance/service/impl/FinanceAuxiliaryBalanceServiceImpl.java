@@ -30,7 +30,7 @@ import java.util.Set;
 @Slf4j
 @Service
 @RequiredArgsConstructor
-@Transactional(readOnly = true)
+@Transactional(readOnly = true, rollbackFor = Exception.class)
 public class FinanceAuxiliaryBalanceServiceImpl implements FinanceAuxiliaryBalanceService {
 
     /** 核算项类型白名单 */

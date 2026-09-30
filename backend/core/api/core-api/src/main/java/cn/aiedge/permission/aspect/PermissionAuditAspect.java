@@ -5,7 +5,6 @@ import cn.aiedge.audit.service.AuditLogService;
 import cn.aiedge.base.entity.SysOperLog;
 import cn.aiedge.base.security.SecurityContext;
 import cn.aiedge.base.service.SysOperLogService;
-import cn.aiedge.permission.annotation.RequirePermission;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import jakarta.servlet.http.HttpServletRequest;
 import lombok.RequiredArgsConstructor;
@@ -21,7 +20,6 @@ import org.springframework.web.context.request.ServletRequestAttributes;
 
 import java.time.LocalDateTime;
 import java.util.*;
-import java.util.stream.Collectors;
 
 /**
  * 权限变更审计切面

@@ -22,7 +22,6 @@ import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.LocalDateTime;
 import java.util.*;
-import java.util.stream.Collectors;
 
 /**
  * 业务指标服务实现
@@ -207,7 +206,7 @@ public class BusinessMetricServiceImpl implements BusinessMetricService {
     }
 
     @Override
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public void refreshMetrics(Long tenantId) {
         log.info("Refreshing metrics for tenant: {}", tenantId);
         
@@ -233,7 +232,7 @@ public class BusinessMetricServiceImpl implements BusinessMetricService {
     }
 
     @Override
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public MetricDefinition saveMetricDefinition(MetricDefinition definition) {
         if (definition.getId() == null) {
             metricDefinitionMapper.insert(definition);
@@ -244,7 +243,7 @@ public class BusinessMetricServiceImpl implements BusinessMetricService {
     }
 
     @Override
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public boolean deleteMetricDefinition(Long id) {
         return metricDefinitionMapper.deleteById(id) > 0;
     }

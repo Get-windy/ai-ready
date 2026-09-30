@@ -67,7 +67,7 @@ public class RoutePlanningServiceImpl implements RoutePlanningService {
     // ==================== 路线规划 ====================
 
     @Override
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public Map<String, Object> planOrder(Long routeId) {
         DeliveryRoute route = requireRoute(routeId);
         if (RouteStatus.COMPLETED.getCode().equals(route.getStatus())
@@ -154,7 +154,7 @@ public class RoutePlanningServiceImpl implements RoutePlanningService {
     // ==================== 催单：提前某客户 ====================
 
     @Override
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public Map<String, Object> expeditePoint(Long routeId, Long pointId, ExpeditePointDTO dto) {
         DeliveryRoute route = requireRoute(routeId);
         if (RouteStatus.COMPLETED.getCode().equals(route.getStatus())
@@ -237,7 +237,7 @@ public class RoutePlanningServiceImpl implements RoutePlanningService {
     // ==================== ETA 预估 ====================
 
     @Override
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public RouteEtaVO calcEta(Long routeId) {
         DeliveryRoute route = requireRoute(routeId);
         List<RoutePoint> all = pointMapper.selectByRouteId(routeId);
@@ -321,7 +321,7 @@ public class RoutePlanningServiceImpl implements RoutePlanningService {
     // ==================== ETA 通知（通道未接入，先落库保留能力） ====================
 
     @Override
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public Map<String, Object> notifyEta(Long routeId, List<Long> pointIds, String channel) {
         DeliveryRoute route = requireRoute(routeId);
         List<RoutePoint> points = pointMapper.selectByRouteId(routeId);
@@ -457,7 +457,7 @@ public class RoutePlanningServiceImpl implements RoutePlanningService {
     }
 
     @Override
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public int updateNotifyStatus(List<Long> ids, String status, String errorMsg) {
         if (ids == null || ids.isEmpty()) {
             throw BusinessException.badRequest("请先选择要操作的通知");

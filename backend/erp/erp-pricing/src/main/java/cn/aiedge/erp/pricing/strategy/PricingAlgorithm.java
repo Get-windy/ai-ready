@@ -3,7 +3,6 @@ package cn.aiedge.erp.pricing.strategy;
 import cn.aiedge.erp.pricing.strategy.entity.PriceCalculationRequest;
 import cn.aiedge.erp.pricing.strategy.entity.PricingStrategy;
 import cn.aiedge.erp.pricing.strategy.entity.PriceCalculationResult;
-import java.math.BigDecimal;
 
 /**
  * 定价算法接口

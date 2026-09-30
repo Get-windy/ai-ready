@@ -2,7 +2,6 @@ package cn.aiedge.common.serial;
 
 import cn.aiedge.base.utils.SecurityUtils;
 import cn.aiedge.common.serial.mapper.BizNumberSequenceMapper;
-import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;

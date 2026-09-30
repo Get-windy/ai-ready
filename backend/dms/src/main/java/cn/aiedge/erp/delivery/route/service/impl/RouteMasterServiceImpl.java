@@ -46,7 +46,7 @@ import java.util.stream.Collectors;
 @Slf4j
 @Service
 @RequiredArgsConstructor
-@Transactional(readOnly = true)
+@Transactional(readOnly = true, rollbackFor = Exception.class)
 public class RouteMasterServiceImpl implements RouteMasterService {
 
     private static final String STATUS_ENABLED = "ENABLED";
@@ -161,7 +161,7 @@ public class RouteMasterServiceImpl implements RouteMasterService {
     // ==================== 写操作 ====================
 
     @Override
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public RouteDTO create(RouteDTO dto) {
         String code = dto.getRouteCode() == null ? "" : dto.getRouteCode().trim();
         if (!StringUtils.hasText(code)) {
@@ -186,7 +186,7 @@ public class RouteMasterServiceImpl implements RouteMasterService {
     }
 
     @Override
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public RouteDTO update(Long id, RouteDTO dto) {
         RouteMaster entity = routeMasterMapper.selectById(id);
         if (entity == null) {
@@ -221,7 +221,7 @@ public class RouteMasterServiceImpl implements RouteMasterService {
     }
 
     @Override
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public void delete(Long id) {
         RouteMaster entity = routeMasterMapper.selectById(id);
         if (entity == null) {
@@ -236,7 +236,7 @@ public class RouteMasterServiceImpl implements RouteMasterService {
     }
 
     @Override
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public RouteDTO updateStatus(Long id, String status) {
         RouteMaster entity = routeMasterMapper.selectById(id);
         if (entity == null) {
@@ -250,7 +250,7 @@ public class RouteMasterServiceImpl implements RouteMasterService {
     }
 
     @Override
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public int batchStatus(List<Long> ids, String status) {
         if (ids == null || ids.isEmpty()) {
             throw BusinessException.badRequest("请先选择要操作的线路");
@@ -266,7 +266,7 @@ public class RouteMasterServiceImpl implements RouteMasterService {
     // ==================== 导入 ====================
 
     @Override
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public Map<String, Object> importExcel(MultipartFile file) {
         if (file == null || file.isEmpty()) {
             throw BusinessException.badRequest("请选择要导入的 Excel 文件");

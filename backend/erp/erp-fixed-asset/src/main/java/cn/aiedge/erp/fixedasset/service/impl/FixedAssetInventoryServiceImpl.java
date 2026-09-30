@@ -29,7 +29,7 @@ public class FixedAssetInventoryServiceImpl implements FixedAssetInventoryServic
     private final FixedAssetInventoryRepository inventoryRepository;
 
     @Override
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public FixedAssetInventoryDTO create(FixedAssetInventoryDTO dto) {
         FixedAssetInventory entity = toEntity(dto);
         if (entity.getInventoryNo() == null || entity.getInventoryNo().isBlank()) {
@@ -42,7 +42,7 @@ public class FixedAssetInventoryServiceImpl implements FixedAssetInventoryServic
     }
 
     @Override
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public FixedAssetInventoryDTO update(Long id, FixedAssetInventoryDTO dto) {
         FixedAssetInventory entity = inventoryRepository.findById(id)
             .orElseThrow(() -> BusinessException.notFound("盘点记录不存在: " + id));

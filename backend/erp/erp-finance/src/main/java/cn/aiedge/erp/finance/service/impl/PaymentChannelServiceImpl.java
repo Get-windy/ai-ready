@@ -44,7 +44,7 @@ import java.util.stream.Collectors;
 @Slf4j
 @Service
 @RequiredArgsConstructor
-@Transactional(readOnly = true)
+@Transactional(readOnly = true, rollbackFor = Exception.class)
 public class PaymentChannelServiceImpl extends ServiceImpl<PaymentChannelMapper, PaymentChannel>
         implements PaymentChannelService {
 
@@ -139,7 +139,7 @@ public class PaymentChannelServiceImpl extends ServiceImpl<PaymentChannelMapper,
     // ==================== 写操作 ====================
 
     @Override
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public PaymentChannelVO create(PaymentChannelDTO dto) {
         if (dto == null) {
             throw BusinessException.badRequest("请求参数不能为空");
@@ -172,7 +172,7 @@ public class PaymentChannelServiceImpl extends ServiceImpl<PaymentChannelMapper,
     }
 
     @Override
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public PaymentChannelVO update(Long id, PaymentChannelDTO dto) {
         PaymentChannel entity = baseMapper.selectById(id);
         if (entity == null) {
@@ -200,7 +200,7 @@ public class PaymentChannelServiceImpl extends ServiceImpl<PaymentChannelMapper,
     }
 
     @Override
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public void delete(Long id) {
         PaymentChannel entity = baseMapper.selectById(id);
         if (entity == null) {
@@ -211,7 +211,7 @@ public class PaymentChannelServiceImpl extends ServiceImpl<PaymentChannelMapper,
     }
 
     @Override
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public PaymentChannelVO updateStatus(Long id, Integer status) {
         PaymentChannel entity = baseMapper.selectById(id);
         if (entity == null) {
@@ -226,7 +226,7 @@ public class PaymentChannelServiceImpl extends ServiceImpl<PaymentChannelMapper,
     // ==================== 导入 ====================
 
     @Override
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public Map<String, Object> importExcel(MultipartFile file) {
         if (file == null || file.isEmpty()) {
             throw BusinessException.badRequest("请选择要导入的 Excel 文件");

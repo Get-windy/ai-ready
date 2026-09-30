@@ -2,7 +2,6 @@ package cn.aiedge.dms.route.spi;
 
 import cn.aiedge.dms.route.dto.*;
 
-import java.util.List;
 
 /**
  * 地图服务统一接口（SPI）

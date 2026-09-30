@@ -37,7 +37,7 @@ public class FixedAssetPurchaseServiceImpl implements FixedAssetPurchaseService 
     private final FixedAssetRepository fixedAssetRepository;
 
     @Override
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public FixedAssetPurchaseDTO create(FixedAssetPurchaseDTO dto) {
         FixedAssetPurchase entity = toEntity(dto);
         if (entity.getPurchaseNo() == null || entity.getPurchaseNo().isBlank()) {
@@ -51,7 +51,7 @@ public class FixedAssetPurchaseServiceImpl implements FixedAssetPurchaseService 
     }
 
     @Override
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public FixedAssetPurchaseDTO update(Long id, FixedAssetPurchaseDTO dto) {
         FixedAssetPurchase entity = purchaseRepository.findById(id)
             .orElseThrow(() -> BusinessException.notFound("购置申请不存在: " + id));
@@ -62,7 +62,7 @@ public class FixedAssetPurchaseServiceImpl implements FixedAssetPurchaseService 
     }
 
     @Override
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public void delete(Long id) {
         FixedAssetPurchase entity = purchaseRepository.findById(id)
             .orElseThrow(() -> BusinessException.notFound("购置申请不存在: " + id));
@@ -98,7 +98,7 @@ public class FixedAssetPurchaseServiceImpl implements FixedAssetPurchaseService 
     }
 
     @Override
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public FixedAssetPurchaseDTO submit(Long id) {
         FixedAssetPurchase entity = purchaseRepository.findById(id)
             .orElseThrow(() -> BusinessException.notFound("购置申请不存在: " + id));
@@ -112,7 +112,7 @@ public class FixedAssetPurchaseServiceImpl implements FixedAssetPurchaseService 
     }
 
     @Override
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public FixedAssetPurchaseDTO approve(Long id, String comment) {
         FixedAssetPurchase entity = purchaseRepository.findById(id)
             .orElseThrow(() -> BusinessException.notFound("购置申请不存在: " + id));
@@ -127,7 +127,7 @@ public class FixedAssetPurchaseServiceImpl implements FixedAssetPurchaseService 
     }
 
     @Override
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public FixedAssetPurchaseDTO reject(Long id, String comment) {
         FixedAssetPurchase entity = purchaseRepository.findById(id)
             .orElseThrow(() -> BusinessException.notFound("购置申请不存在: " + id));
@@ -142,7 +142,7 @@ public class FixedAssetPurchaseServiceImpl implements FixedAssetPurchaseService 
     }
 
     @Override
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public FixedAssetPurchaseDTO accept(Long id, FixedAssetPurchaseDTO dto) {
         FixedAssetPurchase entity = purchaseRepository.findById(id)
             .orElseThrow(() -> BusinessException.notFound("购置申请不存在: " + id));

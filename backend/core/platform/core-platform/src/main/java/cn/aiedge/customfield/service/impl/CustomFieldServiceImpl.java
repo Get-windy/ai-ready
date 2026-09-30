@@ -3,7 +3,6 @@ package cn.aiedge.customfield.service.impl;
 import cn.aiedge.customfield.dto.*;
 import cn.aiedge.customfield.entity.CustomField;
 import cn.aiedge.customfield.entity.CustomFieldGroup;
-import cn.aiedge.customfield.enums.FieldType;
 import cn.aiedge.customfield.mapper.CustomFieldGroupMapper;
 import cn.aiedge.customfield.mapper.CustomFieldMapper;
 import cn.aiedge.customfield.service.CustomFieldService;
@@ -25,7 +24,7 @@ public class CustomFieldServiceImpl implements CustomFieldService {
     private final CustomFieldGroupMapper groupMapper;
 
     @Override
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public CustomField createField(CustomFieldCreateRequest request) {
         if (!validateFieldName(request.getModelName(), request.getFieldName())) {
             throw new RuntimeException("字段名称已存在: " + request.getFieldName());
@@ -54,7 +53,7 @@ public class CustomFieldServiceImpl implements CustomFieldService {
     }
 
     @Override
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public CustomField updateField(Long id, CustomFieldCreateRequest request) {
         CustomField field = fieldMapper.selectById(id);
         if (field == null) {
@@ -116,13 +115,13 @@ public class CustomFieldServiceImpl implements CustomFieldService {
     }
 
     @Override
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public void deleteField(Long id) {
         fieldMapper.deleteById(id);
     }
 
     @Override
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public void activateField(Long id) {
         CustomField field = fieldMapper.selectById(id);
         if (field != null) {
@@ -132,7 +131,7 @@ public class CustomFieldServiceImpl implements CustomFieldService {
     }
 
     @Override
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public void deactivateField(Long id) {
         CustomField field = fieldMapper.selectById(id);
         if (field != null) {
@@ -147,7 +146,7 @@ public class CustomFieldServiceImpl implements CustomFieldService {
     }
 
     @Override
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public CustomFieldGroup createGroup(String modelName, String groupName, String description) {
         CustomFieldGroup group = new CustomFieldGroup();
         group.setGroupCode("GRP" + IdUtil.fastSimpleUUID().substring(0, 8));
@@ -161,7 +160,7 @@ public class CustomFieldServiceImpl implements CustomFieldService {
     }
 
     @Override
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public void deleteGroup(Long id) {
         groupMapper.deleteById(id);
     }

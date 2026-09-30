@@ -2,7 +2,6 @@ package cn.aiedge.permission.dto;
 
 import lombok.Data;
 
-import java.time.LocalDateTime;
 
 /**
  * 权限DTO

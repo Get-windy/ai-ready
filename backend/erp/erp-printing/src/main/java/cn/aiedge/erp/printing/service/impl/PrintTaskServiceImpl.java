@@ -39,7 +39,7 @@ public class PrintTaskServiceImpl implements PrintTaskService {
     private final SecurityContext securityContext;
 
     @Override
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public PrintTask createTask(PrintTaskCreateRequest request, String clientIp) {
         PrintTemplate template = templateMapper.selectById(request.getTemplateId());
         if (template == null) {
@@ -77,7 +77,7 @@ public class PrintTaskServiceImpl implements PrintTaskService {
     }
 
     @Override
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public BatchPrintResult batchPrint(BatchPrintRequest request, String clientIp) {
         BatchPrintResult result = new BatchPrintResult();
         result.setTotalCount(request.getDocumentIds().size());
@@ -133,7 +133,7 @@ public class PrintTaskServiceImpl implements PrintTaskService {
     }
 
     @Override
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public void cancelTask(Long id) {
         PrintTask task = taskMapper.selectById(id);
         if (task == null) {
@@ -152,7 +152,7 @@ public class PrintTaskServiceImpl implements PrintTaskService {
     }
 
     @Override
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public void retryTask(Long id) {
         PrintTask task = taskMapper.selectById(id);
         if (task == null) {
@@ -176,7 +176,7 @@ public class PrintTaskServiceImpl implements PrintTaskService {
     }
 
     @Override
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public void updateTaskStatus(Long id, String status, String errorMessage) {
         PrintTask task = taskMapper.selectById(id);
         if (task == null) {
@@ -274,7 +274,7 @@ public class PrintTaskServiceImpl implements PrintTaskService {
     }
 
     @Override
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public void processQueue() {
         Long tenantId = securityContext.getCurrentTenantId();
         List<PrintTask> pendingTasks = taskMapper.selectPendingTasks(10, tenantId);

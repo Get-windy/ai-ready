@@ -3,6 +3,7 @@ package cn.aiedge.erp.party.mapper;
 import lombok.Data;
 
 import java.time.LocalDate;
+import java.util.List;
 
 /**
  * Party 分页/搜索查询参数
@@ -12,7 +13,14 @@ public class PartyQueryParam {
     private String keyword;
     private Integer partyType;
     private Integer status;
-    private Long categoryId;
+    /**
+     * 「所选分类 + 其后代分类」的 id 集合，由
+     * {@code IPartyCategoryService#listSelfAndDescendantIds} 展开后填入。
+     * <p>分类过滤**只认这个集合**（不再有单值 categoryId）：源系统的往来单位全部挂在
+     * **最末级分类**上，只按父分类精确匹配会一条都查不到（点「餐饮客户」0 条、点「炸鸡小吃」307 条）。
+     * 调用方必须自己完成展开，避免又退化成精确匹配。</p>
+     */
+    private List<Long> categoryIds;
     /** 结款方式：1 挂账 / 0 现结（null=全部）——库中为整型列，须用数值类型避免 PG 类型不匹配 */
     private Integer settleType;
     /** 所属区域（模糊） */

@@ -2,7 +2,6 @@ package cn.aiedge.erp.signature.service.impl;
 
 import cn.aiedge.erp.signature.dto.*;
 import cn.aiedge.erp.signature.entity.SignatureRecord;
-import cn.aiedge.erp.signature.enums.SignatureStatus;
 import cn.aiedge.erp.signature.enums.SignatureType;
 import cn.aiedge.erp.signature.mapper.SignatureRecordMapper;
 import cn.aiedge.erp.signature.service.SignatureService;
@@ -26,7 +25,7 @@ public class SignatureServiceImpl implements SignatureService {
     private final SignatureRecordMapper signatureMapper;
 
     @Override
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public SignatureRecord photoSignature(PhotoSignatureRequest request, MultipartFile photo) {
         SignatureRecord record = new SignatureRecord();
         record.setSignatureCode("SIG" + IdUtil.fastSimpleUUID().substring(0, 8));
@@ -61,7 +60,7 @@ public class SignatureServiceImpl implements SignatureService {
     }
 
     @Override
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public SignatureRecord electronicSignature(ElectronicSignatureRequest request) {
         if (request.getSignatureData() == null || request.getSignatureData().isEmpty()) {
             throw new RuntimeException("签名数据不能为空");
@@ -126,7 +125,7 @@ public class SignatureServiceImpl implements SignatureService {
     }
 
     @Override
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public IntegrityVerifyResult verifyIntegrity(Long id) {
         SignatureRecord record = signatureMapper.selectById(id);
         if (record == null) {

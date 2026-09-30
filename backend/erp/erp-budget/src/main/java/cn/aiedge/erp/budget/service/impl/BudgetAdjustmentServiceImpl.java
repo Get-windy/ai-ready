@@ -3,7 +3,6 @@ package cn.aiedge.erp.budget.service.impl;
 import cn.aiedge.common.exception.BusinessException;
 import cn.aiedge.erp.budget.dto.BudgetAdjustmentDTO;
 import cn.aiedge.erp.budget.model.BudgetAdjustment;
-import cn.aiedge.erp.budget.model.BudgetItem;
 import cn.aiedge.erp.budget.repository.BudgetAdjustmentRepository;
 import cn.aiedge.erp.budget.repository.BudgetItemRepository;
 import cn.aiedge.erp.budget.service.BudgetAdjustmentService;
@@ -13,7 +12,6 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.*;
 import java.util.stream.Collectors;
@@ -26,7 +24,7 @@ public class BudgetAdjustmentServiceImpl implements BudgetAdjustmentService {
     private final BudgetItemRepository budgetItemRepository;
 
     @Override
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public BudgetAdjustmentDTO create(BudgetAdjustmentDTO dto) {
         BudgetAdjustment entity = new BudgetAdjustment();
         BeanUtil.copyProperties(dto, entity, "id");
@@ -47,7 +45,7 @@ public class BudgetAdjustmentServiceImpl implements BudgetAdjustmentService {
     }
 
     @Override
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public BudgetAdjustmentDTO update(Long id, BudgetAdjustmentDTO dto) {
         BudgetAdjustment entity = budgetAdjustmentRepository.findById(id)
                 .orElseThrow(() -> BusinessException.notFound("预算调整不存在: " + id));
@@ -105,7 +103,7 @@ public class BudgetAdjustmentServiceImpl implements BudgetAdjustmentService {
     }
 
     @Override
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public BudgetAdjustmentDTO submit(Long id) {
         BudgetAdjustment entity = budgetAdjustmentRepository.findById(id)
                 .orElseThrow(() -> BusinessException.notFound("预算调整不存在: " + id));
@@ -121,7 +119,7 @@ public class BudgetAdjustmentServiceImpl implements BudgetAdjustmentService {
     }
 
     @Override
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public BudgetAdjustmentDTO approve(Long id, String comment) {
         BudgetAdjustment entity = budgetAdjustmentRepository.findById(id)
                 .orElseThrow(() -> BusinessException.notFound("预算调整不存在: " + id));
@@ -169,7 +167,7 @@ public class BudgetAdjustmentServiceImpl implements BudgetAdjustmentService {
     }
 
     @Override
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public BudgetAdjustmentDTO reject(Long id, String comment) {
         BudgetAdjustment entity = budgetAdjustmentRepository.findById(id)
                 .orElseThrow(() -> BusinessException.notFound("预算调整不存在: " + id));
@@ -197,7 +195,7 @@ public class BudgetAdjustmentServiceImpl implements BudgetAdjustmentService {
     }
 
     @Override
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public void delete(Long id) {
         BudgetAdjustment entity = budgetAdjustmentRepository.findById(id)
                 .orElseThrow(() -> BusinessException.notFound("预算调整不存在: " + id));

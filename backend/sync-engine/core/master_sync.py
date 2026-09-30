@@ -81,6 +81,21 @@ SOURCES: Dict[str, Tuple[str, Dict[str, Any], Dict[str, Any]]] = {
     "barcode": ("cc.erp.bll.bas.barcode.getlist", R_PAGE, _c()),
 }
 
+# ── 往来单位分类树（客户 / 供应商）──
+# ql361 的往来单位本身就是一棵树：root=00001(全部客户) / 00002(全部供应商) / 00003(物流公司)。
+# 元组 = (取数方法, root, bastype, showstop, party_type, roles)
+#
+# ⚠️ 物流（00003）实测**没有下级分类**：68 家叶子直接挂在「物流公司」下（stage=2），
+#    `showtree=True` 也拿不到分类；「其他往来单位」在 ql361 根本没有数据源（bastype 试遍
+#    都报"不支持"）⇒ 只处理客户与供应商两类，物流/其他页面分类树为空是**符合源端事实**的。
+PARTY_CATEGORY_ROOTS: List[Tuple[str, str, str, Any, int, str]] = [
+    ("cc.erp.bll.bas.customer.getlist", "00001", "customer", False, 1, "CUSTOMER"),
+    ("cc.erp.bll.bas.supplier.getlist", "00002", "supplier", "2", 2, "SUPPLIER"),
+]
+
+# BFS 展开分类树的节点上限（防源端树异常大时把同步拖死；实测客户 60 + 供应商 11）
+PARTY_CATEGORY_MAX_NODES = 800
+
 # kind → (目标表, 幂等键列, [(源字段, 目标列)])
 TARGETS: Dict[str, Tuple[str, str, List[Tuple[str, str]]]] = {
     "goods": ("erp_product", "product_code", [
@@ -195,6 +210,9 @@ SOURCES["productunit"] = SOURCES["goods"]
 SOURCES["pricerule"] = SOURCES["goods"]
 SOURCES["acctperiod"] = SOURCES["goods"]
 SOURCES["contact"] = SOURCES["customer"]
+# 往来单位分类树：真正的方法/参数按 `PARTY_CATEGORY_ROOTS` 逐类型取（客户、供应商两套），
+# 这里登记只为通过 run_master_sync 的 `kind not in SOURCES` 校验。
+SOURCES["partycategory"] = SOURCES["customer"]
 
 # 执行顺序（**依赖决定**，别按直觉排）：
 #   · 客户档案要引用客户等级的 id ⇒ grade 必须排在 customer **之前**
@@ -205,7 +223,9 @@ MASTER_ORDER = [
     "grade", "pricegrade", "gradeprice",     # 等级 + 价格等级 + 两者关联
     "goods", "category",                     # 商品 → 分类（分类会回填商品）
     "customer", "partygrade", "contact",     # 往来单位（客户/供应商/物流同表）→ 等级关联 → 主联系人
-    "supplier", "logistics", "store", "account",
+    "supplier", "logistics",
+    "partycategory",                 # 往来单位分类树（建分类 + 把叶子挂到分类上，会更新 biz_party）
+    "store", "account",
     "tag", "brand", "unit", "region",
     "barcode",        # 依赖商品已同步（按 product_code 关联）
     "productprice",   # 商品各价格等级的价格（来自商品档案的 presaleprice1~8）
@@ -430,6 +450,263 @@ async def _sync_simple(client, cur, conn, kind: str, tenant_id: int) -> str:
                                str(data.get(keycol))[:24], str(e).splitlines()[0][:110])
     conn.commit()
     return f"{kind:10} {table:22} 源 {len(rows):5} → 写入 {ok:5} / 跳过 {skip} / 失败 {fail}"
+
+
+# ══════════════════════════════════════════════════════════════════
+# 往来单位分类（客户 / 供应商）
+# ══════════════════════════════════════════════════════════════════
+
+async def _call_with_backoff(client, method: str, postdata: Dict[str, Any],
+                             attempts: int = 6, base_delay: float = 2.0) -> Any:
+    """
+    ql361 请求的退避重试。
+
+    ⚠️ 这是**必需**的，不是保险：ql361 同一账号「后登录踢前登录」，本机同时跑同步
+       daemon 与调试脚本时双方会反复互踢（2026-09-30 实测：daemon 跑 905 全量期间，
+       分类同步每隔几个请求就被踢一次）。客户端自身那 3 次**快**重试不够用 ——
+       整棵分类树 BFS 有几十次请求，任何一次被踢就断掉一个分支
+       （客户分类曾因此少 3 个节点，11 个客户挂不上分类）。
+    """
+    last_err: Optional[Exception] = None
+    for i in range(attempts):
+        try:
+            return await client.call(method, postdata)
+        except Exception as e:                           # noqa: BLE001
+            last_err = e
+            if i < attempts - 1:
+                await asyncio.sleep(base_delay * (i + 1))
+    raise RuntimeError(f"接口连续 {attempts} 次失败（{method}）: {last_err}")
+
+
+async def _fetch_party_category_children(client, method: str, root: str, bastype: str,
+                                         showstop: Any, pnode: str) -> List[Dict[str, Any]]:
+    """取某个分类节点下的**直接子节点**（分类与叶子混在一起，调用方按 `isparent` 过滤）。"""
+    cond = _c(root=root, bastype=bastype, showstop=showstop,
+              showline=False, showtree=True, pnode=pnode)
+    r = await _call_with_backoff(client, method,
+                                 {"reportparam": dict(R_PAGE), "conditionparam": cond})
+    if not isinstance(r, dict):
+        raise RuntimeError(f"分类接口返回异常（{method} pnode={pnode}）")
+    return (r.get("data") or {}).get("datasource") or []
+
+
+async def _fetch_party_leaves(client, kind: str) -> List[Dict[str, Any]]:
+    """拉某类型的真实叶子（自动翻页 + 退避重试）—— 回填分类要用它上面的 `pnode`。"""
+    method, rp, cp = SOURCES[kind]
+    rows: List[Dict[str, Any]] = []
+    page = 0
+    while True:
+        pr = dict(rp)
+        pr["pagenumber"] = page
+        r = await _call_with_backoff(client, method,
+                                     {"reportparam": pr, "conditionparam": dict(cp)})
+        data = (r.get("data") or {}) if isinstance(r, dict) else {}
+        batch = data.get("datasource") or []
+        if not batch:
+            break
+        rows.extend(batch)
+        total = int(data.get("rowcount") or 0)
+        if len(rows) >= total or page > 20:
+            break
+        page += 1
+    return rows
+
+
+async def _collect_party_category_tree(client, method: str, root: str, bastype: str,
+                                       showstop: Any) -> Dict[str, Dict[str, Any]]:
+    """
+    BFS 展开分类树 → {tnode: {tnode, pnode, code, name, sonno}}。
+
+    三个「必须这么做」的点，都是实测踩出来的：
+      1. **必须 `showtree=True`**（同步叶子用的是 `showline=True`）。这正是分类树为空的根因：
+         旧参数拿回的全是 `isparent=false` 的真实客户/供应商，分类节点一个都没有
+         ⇒ `biz_party_category` 0 行 ⇒ 前端左侧分类树全空。
+      2. **必须逐层展开**：该接口一次只返回**当前层**（`pnode` 的直接子节点）。
+         只调一次（`pnode=00001`）实测只有 12 个客户顶层分类，而叶子的 `pnode` 指向的是
+         更深一层（如 `000011000410004` 炸鸡小吃）⇒ 少了这层，三千多个客户挂不上分类。
+      3. **必须按 `isparent` 过滤**：返回的子节点里分类与叶子是混在一起的，
+         不过滤就会把整份客户/供应商档案当成分类写进 `biz_party_category`。
+    """
+    nodes: Dict[str, Dict[str, Any]] = {}
+    queue: List[str] = [root]
+    while queue and len(nodes) < PARTY_CATEGORY_MAX_NODES:
+        pnode = queue.pop(0)
+        rows = await _fetch_party_category_children(client, method, root, bastype, showstop, pnode)
+        for r in rows:
+            if not r.get("isparent"):
+                continue
+            tnode = str(r.get("tnode") or "").strip()
+            if not tnode or tnode in nodes:
+                continue
+            nodes[tnode] = {
+                "tnode": tnode,
+                "pnode": str(r.get("pnode") or "").strip(),
+                "code": str(r.get("code") or "").strip(),
+                "name": str(r.get("fullname") or "").strip(),
+                "sonno": r.get("sonno"),
+            }
+            queue.append(tnode)
+    if queue:
+        logger.warning("分类节点数达到上限 {}，可能未展开完（剩 {} 个待处理）",
+                       PARTY_CATEGORY_MAX_NODES, len(queue))
+    return nodes
+
+
+def _category_level(tnode: str) -> int:
+    """
+    由 `tnode` 推层号（我们的顶层分类 = 1）。
+
+    ql361 的 tnode 每下一层追加 5 位：根 `00001`(5) → `0000110003`(10) → `000011000410001`(15)。
+    ⚠️ **不能用返回里的 `stage` 字段**：实测同一层节点会给出 2 或 3（存量二级分类报 2、
+       新建的报 3），语义不可靠；而 tnode 长度是稳定的。
+    """
+    return max(1, len(tnode) // 5 - 1)
+
+
+def _upsert_party_category(cur, cols: set, data: Dict[str, Any], tenant_id: int,
+                           party_type: int) -> Optional[int]:
+    """
+    `biz_party_category` 的幂等写入，返回主键 id。
+
+    ⚠️ 刻意**不复用通用 `_upsert`**：那张表的 `id` 是 **nextval 序列**（Java 端
+       `@TableId(type = IdType.AUTO)`，现存行 id 都是 11/12/… 这种小整数），
+       而通用 `_upsert` 只要有 id 列就写雪花 id —— 没必要在一张表里混两种 id 风格。
+    幂等键 = (tenant_id, party_type, category_code)。
+    """
+    code = data["category_code"]
+    cur.execute("SELECT id FROM biz_party_category WHERE tenant_id = %s AND party_type = %s "
+                "AND category_code = %s AND deleted = 0 LIMIT 1", (tenant_id, party_type, code))
+    found = cur.fetchone()
+    if found:
+        sets = ", ".join(f"{k} = %s" for k in data)
+        cur.execute(f"UPDATE biz_party_category SET {sets} WHERE id = %s",
+                    list(data.values()) + [found[0]])
+        return int(found[0])
+    keys = ["tenant_id"] + list(data)
+    vals: List[Any] = [tenant_id] + list(data.values())
+    if "deleted" in cols:
+        keys.append("deleted")
+        vals.append(0)
+    cur.execute(f"INSERT INTO biz_party_category ({','.join(keys)}) "
+                f"VALUES ({','.join(['%s'] * len(keys))}) RETURNING id", vals)
+    row = cur.fetchone()
+    return int(row[0]) if row else None
+
+
+async def _link_party_category(client, cur, conn, tenant_id: int, kind: str, roles: str,
+                               idmap: Dict[str, int]) -> Tuple[int, int]:
+    """
+    把叶子（真实客户/供应商）挂到分类上：`biz_party.category_id`。
+
+    叶子里带 `pnode`（父分类的 tnode）⇒ 用刚建好的 `idmap` 直接对上即可。
+    ⚠️ 不做这步的后果：分类树有了，但**点分类看不到任何往来单位**
+       —— 列表是 `p.category_id = ?` 精确过滤，不会按树前缀自动带出下级。
+    ⚠️ 匹配必须带 `roles`：客户码与供应商码都是纯数字，可能撞车（同码不同身份）。
+
+    Returns: (成功更新的行数, 父分类没找到的叶子数)
+    """
+    leaves = await _fetch_party_leaves(client, kind)
+    pairs: List[Tuple[str, str, int]] = []
+    seen: set = set()
+    missed = 0
+    for leaf in leaves:
+        if leaf.get("isparent"):          # 叶子批里理论上不该有分类节点，防一手
+            continue
+        code = str(leaf.get("code") or "").strip()
+        if not code:
+            continue
+        cat_id = idmap.get(str(leaf.get("pnode") or "").strip())
+        if not cat_id:
+            missed += 1
+            continue
+        if (code, cat_id) in seen:
+            continue
+        seen.add((code, cat_id))
+        pairs.append((code, roles, cat_id))
+
+    linked = 0
+    CHUNK = 500
+    for i in range(0, len(pairs), CHUNK):
+        chunk = pairs[i:i + CHUNK]
+        values = ", ".join(["(%s::varchar, %s::varchar, %s::bigint)"] * len(chunk))
+        params: List[Any] = [x for p in chunk for x in p] + [tenant_id]
+        cur.execute(
+            f"UPDATE biz_party p SET category_id = m.cat_id "
+            f"FROM (VALUES {values}) AS m(party_code, roles, cat_id) "
+            f"WHERE p.tenant_id = %s AND p.deleted = 0 "
+            f"  AND p.party_code = m.party_code AND p.roles = m.roles", params)
+        linked += cur.rowcount
+        conn.commit()
+    return linked, missed
+
+
+async def _sync_party_category_one(client, cur, conn, tenant_id: int, cols: set,
+                                   method: str, root: str, bastype: str, showstop: Any,
+                                   party_type: int, roles: str) -> str:
+    """同步**一个**往来单位类型（客户或供应商）的分类树，并把它的叶子挂上去。"""
+    nodes = await _collect_party_category_tree(client, method, root, bastype, showstop)
+    # 从浅到深写：子节点要引用父节点在我们库里的 id
+    ordered = sorted(nodes.values(), key=lambda n: (len(n["tnode"]), n["tnode"]))
+    idmap: Dict[str, int] = {}
+    ok = 0
+    for n in ordered:
+        data: Dict[str, Any] = {
+            "category_code": n["code"] or n["tnode"],
+            "category_name": n["name"] or n["tnode"],
+        }
+        if "party_type" in cols:
+            data["party_type"] = party_type
+        if "parent_id" in cols:
+            # 顶层分类的 pnode = root（00001/00002）⇒ 我们这边固定挂 0，
+            # 与后端 PartyCategoryController.applyParent / buildTree 的口径一致
+            data["parent_id"] = idmap.get(n["pnode"], 0) or 0
+        if "level" in cols:
+            data["level"] = _category_level(n["tnode"])
+        if "sort_order" in cols:
+            data["sort_order"] = int(n["sonno"] or 0)
+        if "status" in cols:
+            data["status"] = 1
+        try:
+            oid = _upsert_party_category(cur, cols, data, tenant_id, party_type)
+            if oid:
+                idmap[n["tnode"]] = oid
+                ok += 1
+        except Exception as e:                           # noqa: BLE001
+            conn.rollback()
+            logger.warning("往来单位分类写入失败 [{} {}]: {}", bastype,
+                           n["name"][:16], str(e).splitlines()[0][:110])
+    conn.commit()
+    kind = "customer" if bastype == "customer" else "supplier"
+    linked, missed = await _link_party_category(client, cur, conn, tenant_id,
+                                                kind, roles, idmap)
+    msg = f"{bastype} 分类 {len(nodes)} 条（写入 {ok}）→ 回填往来单位 {linked} 条"
+    if missed:
+        msg += f"，⚠️ {missed} 条叶子的父分类未取到"
+    return msg
+
+
+async def _sync_party_category(client, cur, conn, tenant_id: int) -> str:
+    """
+    往来单位分类树 → `biz_party_category`，并把叶子挂到分类上。
+
+    **本函数就是「分类树为空」的修复**：分类与叶子在 ql361 是两个查询模式
+    （`showtree=True` 给分类 / `showline=True` 给叶子），旧同步只用了后者，
+    库里因此一个分类节点都没有。两者必须**分两次取、写两张表** ——
+    混在一起取的话，分类节点会被当成客户写进 `biz_party`。
+    """
+    cols = _cols(cur, "biz_party_category")
+    parts: List[str] = []
+    # 每个类型独立兜错：客户回填失败不该把供应商整段带下水（互踢时确实发生过）
+    for method, root, bastype, showstop, party_type, roles in PARTY_CATEGORY_ROOTS:
+        try:
+            parts.append(await _sync_party_category_one(
+                client, cur, conn, tenant_id, cols, method, root, bastype,
+                showstop, party_type, roles))
+        except Exception as e:                           # noqa: BLE001
+            conn.rollback()
+            logger.warning("{} 分类同步失败: {}", bastype, str(e).splitlines()[0][:120])
+            parts.append(f"{bastype} 失败: {str(e).splitlines()[0][:80]}")
+    return "partycategory biz_party_category   " + "；".join(parts)
 
 
 async def _fetch_category_level(client, pnode: str) -> List[Dict[str, Any]]:
@@ -1564,6 +1841,8 @@ async def run_master_sync(client, db_dsn: str, tenant_id: int,
             try:
                 if kind == "category":
                     msg = await _sync_category(client, cur, conn, tenant_id)
+                elif kind == "partycategory":
+                    msg = await _sync_party_category(client, cur, conn, tenant_id)
                 elif kind == "pricegrade":
                     msg = await _sync_pricegrade(client, cur, conn, tenant_id)
                 elif kind == "gradeprice":

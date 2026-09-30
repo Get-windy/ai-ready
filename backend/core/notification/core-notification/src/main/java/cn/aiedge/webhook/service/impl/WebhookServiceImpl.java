@@ -35,7 +35,7 @@ public class WebhookServiceImpl implements WebhookService {
     private final WebhookLogMapper logMapper;
 
     @Override
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public Webhook createWebhook(WebhookCreateRequest request) {
         Webhook webhook = new Webhook();
         webhook.setWebhookCode("WH" + IdUtil.fastSimpleUUID().substring(0, 8));
@@ -56,7 +56,7 @@ public class WebhookServiceImpl implements WebhookService {
     }
 
     @Override
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public Webhook updateWebhook(Long id, WebhookCreateRequest request) {
         Webhook webhook = webhookMapper.selectById(id);
         if (webhook == null) {
@@ -108,13 +108,13 @@ public class WebhookServiceImpl implements WebhookService {
     }
 
     @Override
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public void deleteWebhook(Long id) {
         webhookMapper.deleteById(id);
     }
 
     @Override
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public void activateWebhook(Long id) {
         Webhook webhook = webhookMapper.selectById(id);
         if (webhook != null) {
@@ -124,7 +124,7 @@ public class WebhookServiceImpl implements WebhookService {
     }
 
     @Override
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public void deactivateWebhook(Long id) {
         Webhook webhook = webhookMapper.selectById(id);
         if (webhook != null) {
@@ -223,7 +223,7 @@ public class WebhookServiceImpl implements WebhookService {
     }
 
     @Override
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public void retryFailedWebhooks() {
         List<WebhookLog> pendingRetries = logMapper.selectPendingRetries(10);
 

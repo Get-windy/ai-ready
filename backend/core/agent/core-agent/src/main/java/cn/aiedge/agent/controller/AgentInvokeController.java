@@ -1,7 +1,6 @@
 package cn.aiedge.agent.controller;
 
 import cn.aiedge.agent.mapper.AgentMapper;
-import cn.aiedge.agent.protocol.JsonRpcErrorDetail;
 import cn.aiedge.agent.protocol.JsonRpcErrors;
 import cn.aiedge.agent.protocol.JsonRpcRequest;
 import cn.aiedge.agent.protocol.JsonRpcResponse;

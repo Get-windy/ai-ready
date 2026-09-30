@@ -12,9 +12,7 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import java.util.ArrayList;
 import java.util.List;
-import java.util.Map;
 import java.util.stream.Collectors;
 
 @Service
@@ -27,7 +25,7 @@ public class PrintChainServiceImpl implements PrintChainService {
     private final SysPrintClientMapper clientMapper;
 
     @Override
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public PrintChainVO createChain(PrintChainCreateRequest request, Long tenantId, Long userId) {
         // 校验重名
         LambdaQueryWrapper<SysPrintChain> nameCheck = new LambdaQueryWrapper<>();
@@ -57,7 +55,7 @@ public class PrintChainServiceImpl implements PrintChainService {
     }
 
     @Override
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public PrintChainVO updateChain(Long chainId, PrintChainCreateRequest request, Long tenantId, Long userId) {
         SysPrintChain chain = chainMapper.selectById(chainId);
         if (chain == null || !chain.getTenantId().equals(tenantId)) {
@@ -165,7 +163,7 @@ public class PrintChainServiceImpl implements PrintChainService {
     }
 
     @Override
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public void deleteChain(Long chainId, Long tenantId) {
         SysPrintChain chain = chainMapper.selectById(chainId);
         if (chain == null || !chain.getTenantId().equals(tenantId)) {
@@ -179,7 +177,7 @@ public class PrintChainServiceImpl implements PrintChainService {
     }
 
     @Override
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public void updateChainStatus(Long chainId, String status, Long tenantId) {
         SysPrintChain chain = chainMapper.selectById(chainId);
         if (chain == null || !chain.getTenantId().equals(tenantId)) {

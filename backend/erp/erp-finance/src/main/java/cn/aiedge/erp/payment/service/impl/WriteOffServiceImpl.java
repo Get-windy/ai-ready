@@ -1,6 +1,5 @@
 package cn.aiedge.erp.payment.service.impl;
 
-import cn.aiedge.common.exception.BusinessException;
 import cn.aiedge.erp.payment.entity.WriteOff;
 import cn.aiedge.erp.payment.mapper.WriteOffMapper;
 import cn.aiedge.erp.payment.service.WriteOffService;

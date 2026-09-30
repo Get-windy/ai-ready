@@ -34,7 +34,7 @@ public class PromotionEngineImpl implements PromotionEngine {
     private static final String EXCLUSIVE = "EXCLUSIVE";
 
     @Override
-    @Transactional(readOnly = true)
+    @Transactional(readOnly = true, rollbackFor = Exception.class)
     public PromotionResult evaluate(PromotionRequest req) {
         PromotionResult result = new PromotionResult();
         if (req == null || req.getLines() == null || req.getLines().isEmpty()) return result;

@@ -150,6 +150,10 @@ class QLAPIClient:
                     if "登录" in msg or "认证" in msg:
                         logger.warning("认证错误，尝试重新登录: {}", msg)
                         await self.auth.login(force=True)
+                        # 退避后再试：同一 ql361 账号被多处以「后登录踢前登录」的方式占用
+                        # （本机同时跑同步 daemon 与调试脚本时，双方会反复互踢），
+                        # 紧跟着立即重试往往还是失败，白耗掉重试次数。
+                        await asyncio.sleep(1.5 * (attempt + 1))
                         continue
                     raise QLApiError(f"API 错误 [{method}]: {msg}")
 
@@ -170,6 +174,14 @@ class QLAPIClient:
                     await asyncio.sleep(wait)
                     continue
                 raise
+
+        # ⚠️ 重试耗尽必须抛错，**不能隐式返回 None**：
+        #    调用方（`_fetch_all` / `_fetch_category_level`）拿到 None 会当成「这批没有数据」，
+        #    整批被静默丢弃。2026-09-30 实测：BFS 展开往来单位分类树时连撞 3 次
+        #    「用户已退出登录」（同一账号在别处登录会被踢），该分支整个消失 ——
+        #    客户分类因此少 3 个节点（政府单位/企业单位/部队）、11 个客户挂不上分类，
+        #    而日志里只有一行 WARNING，没有任何失败痕迹。
+        raise QLAuthError(f"API 调用失败（{method}）：3 次重试后仍未通过认证")
 
     async def get_bill_list(
         self,

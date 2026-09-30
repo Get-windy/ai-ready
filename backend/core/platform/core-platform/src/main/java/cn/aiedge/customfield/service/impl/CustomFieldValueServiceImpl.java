@@ -3,7 +3,6 @@ package cn.aiedge.customfield.service.impl;
 import cn.aiedge.customfield.dto.*;
 import cn.aiedge.customfield.entity.CustomField;
 import cn.aiedge.customfield.entity.CustomFieldValue;
-import cn.aiedge.customfield.enums.FieldType;
 import cn.aiedge.customfield.mapper.CustomFieldMapper;
 import cn.aiedge.customfield.mapper.CustomFieldValueMapper;
 import cn.aiedge.customfield.service.CustomFieldValueService;
@@ -25,7 +24,7 @@ public class CustomFieldValueServiceImpl implements CustomFieldValueService {
     private final CustomFieldValueMapper valueMapper;
 
     @Override
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public void saveFieldValue(String modelName, Long recordId, Long fieldId, Object value) {
         CustomField field = fieldMapper.selectById(fieldId);
         if (field == null) {
@@ -50,7 +49,7 @@ public class CustomFieldValueServiceImpl implements CustomFieldValueService {
     }
 
     @Override
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public void saveFieldValues(String modelName, Long recordId, Map<Long, Object> fieldValues) {
         for (Map.Entry<Long, Object> entry : fieldValues.entrySet()) {
             saveFieldValue(modelName, recordId, entry.getKey(), entry.getValue());
@@ -58,7 +57,7 @@ public class CustomFieldValueServiceImpl implements CustomFieldValueService {
     }
 
     @Override
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public void saveFieldValuesByName(String modelName, Long recordId, Map<String, Object> fieldValues) {
         List<CustomField> fields = fieldMapper.selectByModelName(modelName);
         Map<String, CustomField> fieldMap = new HashMap<>();
@@ -133,7 +132,7 @@ public class CustomFieldValueServiceImpl implements CustomFieldValueService {
     }
 
     @Override
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public void deleteFieldValues(String modelName, Long recordId) {
         List<CustomFieldValue> values = valueMapper.selectByRecord(modelName, recordId);
         for (CustomFieldValue value : values) {
@@ -177,7 +176,7 @@ public class CustomFieldValueServiceImpl implements CustomFieldValueService {
     }
 
     @Override
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public void copyFieldValues(String modelName, Long sourceRecordId, Long targetRecordId) {
         List<CustomFieldValue> sourceValues = valueMapper.selectByRecord(modelName, sourceRecordId);
         for (CustomFieldValue sourceValue : sourceValues) {

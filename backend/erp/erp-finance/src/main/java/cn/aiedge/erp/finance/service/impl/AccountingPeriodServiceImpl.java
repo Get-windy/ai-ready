@@ -14,7 +14,6 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import java.time.LocalDate;
 import java.time.YearMonth;
 import java.util.ArrayList;
 import java.util.List;
@@ -26,7 +25,7 @@ import java.util.stream.Collectors;
 @Slf4j
 @Service
 @RequiredArgsConstructor
-@Transactional(readOnly = true)
+@Transactional(readOnly = true, rollbackFor = Exception.class)
 public class AccountingPeriodServiceImpl implements AccountingPeriodService {
 
     /** 无租户上下文时回落的租户（定时任务/初始化场景，与既有初始化数据一致） */
@@ -69,7 +68,7 @@ public class AccountingPeriodServiceImpl implements AccountingPeriodService {
     }
 
     @Override
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public AccountingPeriodDTO create(AccountingPeriodDTO dto) {
         String periodCode = buildPeriodCode(dto);
 
@@ -94,7 +93,7 @@ public class AccountingPeriodServiceImpl implements AccountingPeriodService {
     }
 
     @Override
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public AccountingPeriodDTO updateStatus(Long id, Integer status) {
         if (status == null || (status != 0 && status != 1)) {
             throw BusinessException.badRequest("状态只能为 1(开启) 或 0(关闭)");
@@ -115,7 +114,7 @@ public class AccountingPeriodServiceImpl implements AccountingPeriodService {
     }
 
     @Override
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public List<AccountingPeriodDTO> saveDates(List<AccountingPeriodDateDTO> items) {
         if (items == null || items.isEmpty()) {
             throw BusinessException.badRequest("没有需要保存的会计期间");

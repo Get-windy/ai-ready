@@ -34,7 +34,7 @@ public class QualityDefectHandleServiceImpl implements QualityDefectHandleServic
     private final ApplicationEventPublisher eventPublisher;
 
     @Override
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public QualityDefectHandle create(Long inspectionId, String defectType, String defectDesc, BigDecimal defectQuantity, String defectLevel) {
         QualityDefectHandle handle = new QualityDefectHandle();
         handle.setInspectionId(inspectionId);
@@ -49,7 +49,7 @@ public class QualityDefectHandleServiceImpl implements QualityDefectHandleServic
     }
 
     @Override
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public void handle(Long id, String handleType, BigDecimal handleQuantity, String handleResult,
                        String correctiveAction, String preventiveAction) {
         QualityDefectHandle record = mapper.selectById(id);

@@ -313,7 +313,7 @@ public class AutoCampaignServiceImpl implements AutoCampaignService {
     }
 
     /** 按会员卡号补会员基础信息（积分到期触发的候选来自批次表，缺姓名/手机号） */
-    @Transactional(propagation = Propagation.NOT_SUPPORTED)
+    @Transactional(propagation = Propagation.NOT_SUPPORTED, rollbackFor = Exception.class)
     protected Map<String, Object> loadMemberInfo(String memberCardNo) {
         return queryMapper.selectMemberByCard(memberCardNo, tenantId());
     }

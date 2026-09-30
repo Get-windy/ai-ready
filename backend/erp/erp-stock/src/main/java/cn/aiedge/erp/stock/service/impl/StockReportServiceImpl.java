@@ -23,7 +23,7 @@ import java.util.Map;
  */
 @Service
 @RequiredArgsConstructor
-@Transactional(readOnly = true)
+@Transactional(readOnly = true, rollbackFor = Exception.class)
 public class StockReportServiceImpl implements StockReportService {
 
     private final StockReportMapper stockReportMapper;

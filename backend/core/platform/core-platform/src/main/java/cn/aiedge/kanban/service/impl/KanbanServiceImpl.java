@@ -64,7 +64,7 @@ public class KanbanServiceImpl implements KanbanService {
     }
 
     @Override
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public KanbanColumn createColumn(ColumnCreateRequest request) {
         KanbanColumn column = new KanbanColumn();
         column.setColumnCode("COL" + IdUtil.fastSimpleUUID().substring(0, 8));
@@ -80,7 +80,7 @@ public class KanbanServiceImpl implements KanbanService {
     }
 
     @Override
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public KanbanColumn updateColumn(Long id, ColumnCreateRequest request) {
         KanbanColumn column = columnMapper.selectById(id);
         if (column == null) {
@@ -94,7 +94,7 @@ public class KanbanServiceImpl implements KanbanService {
     }
 
     @Override
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public void deleteColumn(Long id) {
         List<KanbanCard> cards = cardMapper.selectByColumn(id);
         for (KanbanCard card : cards) {
@@ -104,7 +104,7 @@ public class KanbanServiceImpl implements KanbanService {
     }
 
     @Override
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public KanbanCard createCard(CardCreateRequest request) {
         KanbanCard card = new KanbanCard();
         card.setCardCode("CARD" + IdUtil.fastSimpleUUID().substring(0, 8));
@@ -126,7 +126,7 @@ public class KanbanServiceImpl implements KanbanService {
     }
 
     @Override
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public KanbanCard updateCard(Long id, CardCreateRequest request) {
         KanbanCard card = cardMapper.selectById(id);
         if (card == null) {
@@ -148,13 +148,13 @@ public class KanbanServiceImpl implements KanbanService {
     }
 
     @Override
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public void deleteCard(Long id) {
         cardMapper.deleteById(id);
     }
 
     @Override
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public void moveCard(CardMoveRequest request) {
         KanbanCard card = cardMapper.selectById(request.getCardId());
         if (card == null) {
@@ -202,7 +202,7 @@ public class KanbanServiceImpl implements KanbanService {
     }
 
     @Override
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public void syncCardsFromModel(String modelName, String groupField) {
         log.info("同步模型 {} 的看板卡片，分组字段: {}", modelName, groupField);
     }

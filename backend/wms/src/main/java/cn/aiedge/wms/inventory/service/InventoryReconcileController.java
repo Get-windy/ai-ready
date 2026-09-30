@@ -1,6 +1,5 @@
 package cn.aiedge.wms.inventory.service;
 
-import cn.aiedge.wms.inventory.service.InventoryReconcileService;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestMapping;

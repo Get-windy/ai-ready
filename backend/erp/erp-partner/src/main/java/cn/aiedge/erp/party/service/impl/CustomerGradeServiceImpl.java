@@ -109,7 +109,7 @@ public class CustomerGradeServiceImpl extends ServiceImpl<cn.aiedge.erp.party.ma
     }
 
     @Override
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public boolean enableGrade(Long id) {
         CustomerGrade grade = new CustomerGrade();
         grade.setId(id);
@@ -118,7 +118,7 @@ public class CustomerGradeServiceImpl extends ServiceImpl<cn.aiedge.erp.party.ma
     }
 
     @Override
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public boolean disableGrade(Long id) {
         CustomerGrade grade = new CustomerGrade();
         grade.setId(id);
@@ -138,7 +138,7 @@ public class CustomerGradeServiceImpl extends ServiceImpl<cn.aiedge.erp.party.ma
     }
 
     @Override
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public boolean setDefaultGrade(Long id) {
         return true;
     }

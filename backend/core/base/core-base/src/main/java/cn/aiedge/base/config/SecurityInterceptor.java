@@ -1,7 +1,6 @@
 package cn.aiedge.base.config;
 
 import cn.aiedge.base.security.StpInterfaceImpl;
-import cn.dev33.satoken.exception.NotLoginException;
 import cn.dev33.satoken.stp.StpUtil;
 import cn.hutool.core.util.StrUtil;
 import cn.hutool.json.JSONUtil;

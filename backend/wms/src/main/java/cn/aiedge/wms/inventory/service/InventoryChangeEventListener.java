@@ -1,7 +1,6 @@
 package cn.aiedge.wms.inventory.service;
 
 import cn.aiedge.common.event.InventoryChangeEvent;
-import cn.aiedge.wms.inventory.service.InventoryService;
 import org.springframework.context.event.EventListener;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;

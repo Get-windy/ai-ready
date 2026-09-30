@@ -5,7 +5,6 @@ import cn.aiedge.erp.purchase.purchasereturn.entity.PurchaseReturnItem;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.baomidou.mybatisplus.extension.service.IService;
 
-import java.math.BigDecimal;
 import java.util.List;
 
 public interface PurchaseReturnService extends IService<PurchaseReturn> {

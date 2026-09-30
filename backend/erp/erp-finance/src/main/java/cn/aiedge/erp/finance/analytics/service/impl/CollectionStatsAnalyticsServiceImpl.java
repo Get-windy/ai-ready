@@ -39,7 +39,7 @@ import java.util.Map;
 @Slf4j
 @Service
 @RequiredArgsConstructor
-@Transactional(readOnly = true)
+@Transactional(readOnly = true, rollbackFor = Exception.class)
 public class CollectionStatsAnalyticsServiceImpl implements CollectionStatsAnalyticsService {
 
     private final JdbcTemplate jdbcTemplate;

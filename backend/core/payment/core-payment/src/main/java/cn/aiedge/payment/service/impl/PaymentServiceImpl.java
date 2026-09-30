@@ -9,7 +9,6 @@ import cn.aiedge.payment.entity.PaymentRecord;
 import cn.aiedge.payment.mapper.PaymentRequestMapper;
 import cn.aiedge.payment.mapper.PaymentRecordMapper;
 import cn.aiedge.payment.service.PaymentService;
-import cn.hutool.core.util.IdUtil;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import lombok.RequiredArgsConstructor;
@@ -52,7 +51,7 @@ public class PaymentServiceImpl implements PaymentService {
     }
 
     @Override
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public PaymentRequest createPayment(String bizType, Long bizId, String bizNo, BigDecimal amount, String channel) {
         PaymentChannel paymentChannel = getChannelMap().get(channel);
         if (paymentChannel == null) {
@@ -119,7 +118,7 @@ public class PaymentServiceImpl implements PaymentService {
     }
 
     @Override
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public void cancelPayment(Long id) {
         PaymentRequest request = requestMapper.selectById(id);
         if (request == null) {
@@ -139,7 +138,7 @@ public class PaymentServiceImpl implements PaymentService {
     }
 
     @Override
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public PaymentRecord handleVerifiedCallback(Long tenantId, String channel, PaymentCallbackResult result) {
         // 只接受**已验签**的结果（调用方 PaymentController 在调本方法前已完成验签）。
         // 早先这里的入参是原始报文、并转交渠道实现的桩方法，那个桩无条件 setStatus(2) ——
@@ -204,7 +203,7 @@ public class PaymentServiceImpl implements PaymentService {
     }
 
     @Override
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public void confirmOfflinePayment(Long id, String channelOrderNo) {
         PaymentRequest request = requestMapper.selectById(id);
         if (request == null) {

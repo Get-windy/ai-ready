@@ -43,7 +43,7 @@ import java.util.stream.Collectors;
  * 对账记录服务实现
  */
 @Service
-@Transactional
+@Transactional(rollbackFor = Exception.class)
 public class ReconciliationServiceImpl extends ServiceImpl<ReconciliationMapper, Reconciliation> implements IReconciliationService {
 
     private static final Logger log = LoggerFactory.getLogger(ReconciliationServiceImpl.class);

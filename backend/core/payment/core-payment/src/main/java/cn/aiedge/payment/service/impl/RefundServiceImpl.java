@@ -54,7 +54,7 @@ public class RefundServiceImpl implements RefundService {
     }
 
     @Override
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public RefundRequest createRefund(Long paymentId, BigDecimal amount, String reason) {
         PaymentRequest payment = paymentRequestMapper.selectById(paymentId);
         if (payment == null) {
@@ -204,7 +204,7 @@ public class RefundServiceImpl implements RefundService {
     }
 
     @Override
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public void approveRefund(Long id, boolean approved, String remark) {
         RefundRequest request = requestMapper.selectById(id);
         if (request == null) {

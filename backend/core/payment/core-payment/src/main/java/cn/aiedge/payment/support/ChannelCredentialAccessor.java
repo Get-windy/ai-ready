@@ -3,7 +3,6 @@ package cn.aiedge.payment.support;
 import cn.aiedge.base.security.SecurityContext;
 import cn.aiedge.payment.callback.TenantChannelCredentialReader;
 import cn.aiedge.payment.config.PaymentConfigCatalog;
-import cn.aiedge.payment.dto.PaymentChannelParam;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;

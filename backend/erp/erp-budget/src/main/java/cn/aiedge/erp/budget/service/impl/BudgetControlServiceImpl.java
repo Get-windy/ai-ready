@@ -71,7 +71,7 @@ public class BudgetControlServiceImpl implements BudgetControlService {
     }
 
     @Override
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public Map<String, Object> freezeAmount(Long budgetId, Long budgetItemId, BigDecimal amount,
                                             String sourceType, String sourceNo, Long sourceId) {
         BigDecimal freeze = nvl(amount);
@@ -107,7 +107,7 @@ public class BudgetControlServiceImpl implements BudgetControlService {
     }
 
     @Override
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public Map<String, Object> releaseFrozenAmount(Long budgetId, Long budgetItemId, BigDecimal amount,
                                                    String sourceType, String sourceNo, Long sourceId) {
         BigDecimal release = nvl(amount);
@@ -142,14 +142,14 @@ public class BudgetControlServiceImpl implements BudgetControlService {
     }
 
     @Override
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public Map<String, Object> consumeBudget(Long budgetId, Long budgetItemId, BigDecimal amount,
                                              String sourceType, String sourceNo, Long sourceId, String description) {
         return consumeBudget(budgetId, budgetItemId, amount, sourceType, sourceNo, sourceId, description, false);
     }
 
     @Override
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public Map<String, Object> consumeBudget(Long budgetId, Long budgetItemId, BigDecimal amount,
                                              String sourceType, String sourceNo, Long sourceId, String description,
                                              boolean allowOverBudget) {

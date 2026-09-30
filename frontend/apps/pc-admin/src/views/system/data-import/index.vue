@@ -372,13 +372,15 @@
                   </div>
 
                   <!--
-                    注意两点（2026-09-29 修）：
-                    · **不要写 `:scroll="{ y: 500 }"`** —— antd 在该模式下会把表头拆到独立的
-                      `.ant-table-header` 容器，而这里表格没有固定高度 ⇒ 表头整个塌掉不渲染
-                      （实测 `.ant-table-thead` 都没生成，页面看起来"没有表头"）。
-                    · 一个单据类型有 110+ 行、每行还带多个输入框，**不分页会明显卡**；
-                      加分页把同时在 DOM 里的行降到 50，滚动与编辑都顺畅。
+                    表格滚动（2026-09-30 定稿，前面三次都修错过，务必看清）：
+                    · 本页**不用 antd 的 `:scroll`** —— 实测它在这个表格上会把表头 `<th>`
+                      的宽度算成 0（13 个表头单元格、文字都在 DOM 里，视觉上却是表格上方
+                      一大片空白）；而完全去掉 `:scroll` 表头立刻正常，但横竖都滚不动。
+                    · 所以改成**外层容器滚动**：`.table-scroll-area` 限高 + overflow:auto，
+                      表头正常、滚动也只在表格区域内，不带动整页。
+                    另：一个单据类型 110+ 行、每行还带输入框，**必须分页**，否则明显卡。
                   -->
+                  <div class="table-scroll-area">
                   <a-table
                     :columns="mappingColumns"
                     :data-source="mappingRows"
@@ -498,6 +500,7 @@
                       </template>
                     </template>
                   </a-table>
+                  </div>
                 </template>
               </div>
             </div>
@@ -558,6 +561,7 @@
                     刷新
                   </a-button>
                 </div>
+                <div class="table-scroll-area">
                 <a-table
                   :columns="historyColumns"
                   :data-source="historyRows"
@@ -603,6 +607,7 @@
                     </template>
                   </template>
                 </a-table>
+                </div>
               </div>
             </div>
           </div>
@@ -1118,6 +1123,16 @@ const mappingPagination = {
   pageSizeOptions: ['20', '50', '100'],
   showTotal: (total: number) => `共 ${total} 条`,
 }
+
+/**
+ * 表格滚动配置。
+ *
+ * ⚠️ `x` **必须给具体像素**，不能写 `'max-content'`：给字符串时 antd 算不出每列的
+ * 实际宽度，表头 `<th>` 会变成 `width:0` —— DOM 里 13 个表头单元格都在、文字也都在，
+ * 但视觉上就是表格上方**一大片空白**（用户连着报过两次"没有表头"）。
+ * `y` 让表体高度固定，滚动只发生在表格内、不带动整页。
+ */
+const mappingScroll = { x: 1500, y: 480 }
 
 /**
  * 当前看的是不是**平台通用映射**（profile=default）。
@@ -1717,6 +1732,21 @@ onMounted(async () => {
 .config-detail .detail-header h3 { margin: 0; font-size: 18px; }
 
 .mapping-detail { min-height: 500px; }
+
+/*
+ * 表格滚动区：限高 + 双向滚动，且**只在表格区域内滚**（不带动整页）。
+ * 之所以不用 antd 的 :scroll —— 见模板里的注释：它会把表头 th 宽度算成 0。
+ */
+.table-scroll-area {
+  max-height: 520px;
+  overflow: auto;
+}
+.table-scroll-area .ant-table-thead > tr > th {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  background: #fafafa;
+}
 
 .mapping-toolbar {
   display: flex;

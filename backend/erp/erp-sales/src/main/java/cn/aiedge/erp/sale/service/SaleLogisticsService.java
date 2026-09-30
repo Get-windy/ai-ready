@@ -495,8 +495,17 @@ public class SaleLogisticsService {
                 .orderByDesc(ShipmentNotify::getCreateTime));
     }
 
-    /** 推送一条发货通知；未配置回调地址 → 保持待发送并记录原因（不算失败） */
-    @Transactional(rollbackFor = Exception.class)
+    /**
+     * 推送一条发货通知；未配置回调地址 → 保持待发送并记录原因（不算失败）。
+     *
+     * <p><b>刻意不加 {@code @Transactional}</b>：方法内要做远程 HTTP 调用，
+     * 包在事务里会长时间持有数据库连接（对端超时几十秒 → 连接池耗尽，
+     * 2026-09-29 的连接饥饿事故正是这个形态）；而且远程请求一旦发出就无法回滚，
+     * 「事务回滚」只会让本地台账与外部事实不一致。</p>
+     *
+     * <p>方法内的写操作都是单行 update（成功标记 / 失败累加重试次数），
+     * 各自独立提交即可，不需要跨语句原子性。</p>
+     */
     public ShipmentNotify sendNotify(Long id) {
         ShipmentNotify notify = notifyMapper.selectById(id);
         if (notify == null) {
@@ -538,8 +547,12 @@ public class SaleLogisticsService {
         return notifyMapper.selectById(id);
     }
 
-    /** 推送全部待发送/失败的通知（供手工重试 / 定时任务） */
-    @Transactional(rollbackFor = Exception.class)
+    /**
+     * 推送全部待发送/失败的通知（供手工重试 / 定时任务）。
+     *
+     * <p>同 {@link #sendNotify(Long)}：内部循环会做远程调用，不能整体包在事务里。
+     * 批量重试本身也不要求原子性 —— 中途失败不应回滚已经推送成功的那些。</p>
+     */
     public Map<String, Object> sendPending() {
         List<ShipmentNotify> list = notifyMapper.selectList(new LambdaQueryWrapper<ShipmentNotify>()
                 .in(ShipmentNotify::getStatus, 0, 2));

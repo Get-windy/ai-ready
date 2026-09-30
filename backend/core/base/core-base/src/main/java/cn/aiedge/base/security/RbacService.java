@@ -1,14 +1,11 @@
 package cn.aiedge.base.security;
 
 import cn.aiedge.base.config.SuperAdminConfig;
-import cn.aiedge.base.entity.SysDept;
 import cn.aiedge.base.entity.SysPermission;
-import cn.aiedge.base.entity.SysRole;
 import cn.aiedge.base.mapper.SysDeptMapper;
 import cn.aiedge.base.service.SysPermissionService;
 import cn.aiedge.base.service.SysRoleService;
 import cn.aiedge.base.service.SysUserService;
-import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
@@ -242,7 +239,7 @@ public class RbacService {
      * 
      * @param userId 用户ID
      */
-    @Transactional(readOnly = true)
+    @Transactional(readOnly = true, rollbackFor = Exception.class)
     public void refreshUserPermissionCache(Long userId) {
         // Sa-Token 会自动刷新权限缓存
         // 如果需要手动清除，可以调用：

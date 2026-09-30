@@ -4,7 +4,6 @@ import cn.aiedge.erp.printing.dto.*;
 import cn.aiedge.erp.printing.entity.PrintLog;
 import cn.aiedge.erp.printing.mapper.PrintLogMapper;
 import cn.aiedge.erp.printing.service.PrintLogService;
-import cn.hutool.core.date.DateUtil;
 import cn.hutool.poi.excel.ExcelUtil;
 import cn.hutool.poi.excel.ExcelWriter;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;

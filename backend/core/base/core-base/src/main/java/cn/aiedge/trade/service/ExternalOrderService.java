@@ -1,10 +1,8 @@
 package cn.aiedge.trade.service;
 
 import cn.aiedge.common.result.PageResult;
-import cn.aiedge.trade.dto.ExternalOrderDTO;
 import cn.aiedge.trade.entity.ExternalOrderRaw;
 
-import java.util.List;
 
 /**
  * 外部订单接入服务

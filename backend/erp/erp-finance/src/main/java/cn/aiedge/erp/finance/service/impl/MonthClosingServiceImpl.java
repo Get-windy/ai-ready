@@ -51,7 +51,7 @@ import java.util.stream.Collectors;
 @Slf4j
 @Service
 @RequiredArgsConstructor
-@Transactional(readOnly = true)
+@Transactional(readOnly = true, rollbackFor = Exception.class)
 public class MonthClosingServiceImpl implements MonthClosingService {
 
     /** 无租户上下文时回落的租户（定时任务/初始化场景，与既有初始化数据一致） */
@@ -92,7 +92,7 @@ public class MonthClosingServiceImpl implements MonthClosingService {
     private final ObjectMapper objectMapper = new ObjectMapper();
 
     @Override
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public MonthClosingResultDTO execute(String periodCode, String operatorId, String operatorName) {
         int[] ym = parsePeriodCode(periodCode);
         AccountingPeriod period = getPeriodOrThrow(periodCode);
@@ -139,7 +139,7 @@ public class MonthClosingServiceImpl implements MonthClosingService {
     }
 
     @Override
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public List<MonthClosingResultDTO> batchExecute(List<String> periodCodes, String operatorId, String operatorName) {
         List<MonthClosingResultDTO> results = new ArrayList<>();
         if (periodCodes == null || periodCodes.isEmpty()) {
@@ -164,7 +164,7 @@ public class MonthClosingServiceImpl implements MonthClosingService {
     }
 
     @Override
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public MonthClosingResultDTO reopen(String periodCode, String operatorId, String operatorName) {
         parsePeriodCode(periodCode);
         AccountingPeriod period = getPeriodOrThrow(periodCode);

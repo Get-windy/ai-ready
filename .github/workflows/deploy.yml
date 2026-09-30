@@ -1,0 +1,90 @@
+name: Deploy
+
+# 手动触发的部署流水线。
+#
+# 设计取舍：**不做自动 CD**。镜像构建与扫描在 ci-optimized.yml 里完成；
+# 部署需要人对「发布窗口 / 迁移影响 / 回滚预案」负责，因此只提供一键手动入口，
+# 由 workflow_dispatch 显式触发，并在 GitHub Environment 上留审批痕迹。
+#
+# 需要配置的 Repository Secrets：
+#   DEPLOY_HOST      目标服务器地址
+#   DEPLOY_USER      SSH 用户
+#   DEPLOY_SSH_KEY   SSH 私钥
+#   DEPLOY_PATH      仓库在服务器上的绝对路径
+#
+# 未配置时第一步就会失败并报错，不会静默跳过（避免「以为部署了其实没跑」）。
+
+on:
+  workflow_dispatch:
+    inputs:
+      ref:
+        description: '要部署的 git ref（tag 或 commit，建议用 tag）'
+        required: true
+        type: string
+      environment:
+        description: '目标环境'
+        required: true
+        default: 'production'
+        type: choice
+        options:
+          - production
+          - staging
+
+jobs:
+  deploy:
+    name: Deploy ${{ inputs.ref }} → ${{ inputs.environment }}
+    runs-on: ubuntu-latest
+    environment: ${{ inputs.environment }}
+    steps:
+      - name: 校验部署凭据是否齐备
+        env:
+          DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
+          DEPLOY_USER: ${{ secrets.DEPLOY_USER }}
+          DEPLOY_SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+          DEPLOY_PATH: ${{ secrets.DEPLOY_PATH }}
+        run: |
+          missing=""
+          [ -z "$DEPLOY_HOST" ]    && missing="$missing DEPLOY_HOST"
+          [ -z "$DEPLOY_USER" ]    && missing="$missing DEPLOY_USER"
+          [ -z "$DEPLOY_SSH_KEY" ] && missing="$missing DEPLOY_SSH_KEY"
+          [ -z "$DEPLOY_PATH" ]    && missing="$missing DEPLOY_PATH"
+          if [ -n "$missing" ]; then
+            echo "::error::缺少部署 Secret：$missing"
+            exit 1
+          fi
+          echo "部署凭据齐备"
+
+      - name: 通过 SSH 重新构建并重启服务
+        env:
+          DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
+          DEPLOY_USER: ${{ secrets.DEPLOY_USER }}
+          DEPLOY_SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+          DEPLOY_PATH: ${{ secrets.DEPLOY_PATH }}
+          TARGET_REF: ${{ inputs.ref }}
+        run: |
+          set -e
+          mkdir -p ~/.ssh
+          printf '%s\n' "$DEPLOY_SSH_KEY" > ~/.ssh/deploy_key
+          chmod 600 ~/.ssh/deploy_key
+          ssh-keyscan -H "$DEPLOY_HOST" >> ~/.ssh/known_hosts 2>/dev/null || true
+
+          # 只重建 backend/frontend，postgres 与 sync-engine 保持运行（避免无谓的数据库重启）
+          ssh -i ~/.ssh/deploy_key "$DEPLOY_USER@$DEPLOY_HOST" \
+            "cd '$DEPLOY_PATH' && \
+             git fetch --all --tags && \
+             git checkout '$TARGET_REF' && \
+             docker compose build backend frontend && \
+             docker compose up -d backend frontend && \
+             docker compose ps"
+
+      - name: 部署后健康检查
+        env:
+          DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
+          DEPLOY_USER: ${{ secrets.DEPLOY_USER }}
+          DEPLOY_SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+          DEPLOY_PATH: ${{ secrets.DEPLOY_PATH }}
+        run: |
+          set -e
+          # backend 容器内探针（端口 5655，与 application*.yml 一致）
+          ssh -i ~/.ssh/deploy_key "$DEPLOY_USER@$DEPLOY_HOST" \
+            "cd '$DEPLOY_PATH' && docker compose exec -T backend wget -qO- http://localhost:5655/actuator/health"

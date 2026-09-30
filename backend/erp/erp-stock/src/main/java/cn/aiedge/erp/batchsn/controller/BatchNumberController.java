@@ -2,7 +2,6 @@ package cn.aiedge.erp.batchsn.controller;
 
 import cn.aiedge.erp.batchsn.controller.dto.BatchQueryRequest;
 import cn.aiedge.erp.batchsn.controller.dto.CreateBatchRequest;
-import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import cn.aiedge.erp.batchsn.controller.dto.BatchTransferRequest;
 import cn.aiedge.erp.batchsn.controller.dto.BatchInventoryRequest;
 import cn.aiedge.erp.batchsn.controller.dto.BatchAdvancedSearchRequest;

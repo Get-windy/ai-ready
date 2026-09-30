@@ -1,6 +1,5 @@
 package cn.aiedge.report.service;
 
-import cn.aiedge.report.model.ReportData;
 
 import java.time.LocalDate;
 import java.util.List;

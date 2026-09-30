@@ -45,7 +45,8 @@ spring:
     host: localhost
     port: 5672
     username: purchase_user
-    password: ${MQ_PASSWORD:SecureMQPass123!}
+    # 不留默认口令：原先回落到 SecureMQPass123! 这种写死在仓库里的「强口令」
+    password: ${MQ_PASSWORD}
     virtual-host: /erp_purchase
     publisher-confirms: true
     publisher-returns: true
@@ -104,7 +105,8 @@ sa-token:
   token-style: uuid
   is-log: false
   is-print: false
-  jwt-secret-key: erp-purchase-jwt-key-change-in-production
+  # 2026-09-30 移除 jwt-secret-key：本模块只用 uuid token-style（非 JWT 模式），
+  # 该键无任何代码读取，留着只是一个「看起来像生产密钥」的硬编码字符串。
 
 # 日志配置
 logging:

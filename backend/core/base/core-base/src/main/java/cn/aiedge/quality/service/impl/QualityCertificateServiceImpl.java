@@ -22,7 +22,7 @@ public class QualityCertificateServiceImpl implements QualityCertificateService 
     private final QualityCertificateMapper mapper;
 
     @Override
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public QualityCertificate create(QualityCertificate certificate) {
         if (!StringUtils.hasText(certificate.getCertificateNo())) {
             certificate.setCertificateNo(generateCertificateNo());
@@ -32,7 +32,7 @@ public class QualityCertificateServiceImpl implements QualityCertificateService 
     }
 
     @Override
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public QualityCertificate update(Long id, QualityCertificate certificate) {
         certificate.setId(id);
         mapper.updateById(certificate);
@@ -40,7 +40,7 @@ public class QualityCertificateServiceImpl implements QualityCertificateService 
     }
 
     @Override
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public void delete(Long id) {
         mapper.deleteById(id);
     }

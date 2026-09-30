@@ -27,6 +27,7 @@ from typing import Any, Dict, List, Optional
 
 from loguru import logger
 
+from .dead_letter import record_failure
 from .source import SourceAdapter
 from .target import TargetAdapter
 
@@ -350,6 +351,19 @@ class SyncPipeline:
             logger.error("同步 [{}] 失败: {}", bill_type, e)
             result.status = "failed"
             result.error_messages.append(str(e))
+
+            # 落死信表：日志会滚走、容器会重建，失败必须有个可查、可重投的载体。
+            # 写死信本身失败时只记日志，不能掩盖原始异常。
+            try:
+                await record_failure(
+                    tenant_id=self.tenant_id,
+                    config_id=self.config_id,
+                    bill_type=bill_type,
+                    error=str(e),
+                    error_detail="\n".join(result.error_messages[:50]),
+                )
+            except Exception as de:
+                logger.error("写死信失败（原始错误见上）: {}", de)
 
             if sync_id is not None:
                 await self.target.complete_sync_log(

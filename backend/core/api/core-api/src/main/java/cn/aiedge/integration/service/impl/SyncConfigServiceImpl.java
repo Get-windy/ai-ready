@@ -27,7 +27,7 @@ import java.util.*;
 @Slf4j
 @Service
 @RequiredArgsConstructor
-@Transactional
+@Transactional(rollbackFor = Exception.class)
 public class SyncConfigServiceImpl implements SyncConfigService {
 
     private final SyncDataSourceConfigMapper configMapper;

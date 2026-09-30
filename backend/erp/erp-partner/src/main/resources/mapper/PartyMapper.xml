@@ -58,8 +58,11 @@
             <if test="q.status != null">
                 AND p.status = #{q.status}
             </if>
-            <if test="q.categoryId != null">
-                AND p.category_id = #{q.categoryId}
+            <!-- 分类过滤：用「所选分类 + 其后代」的 id 集合（精确匹配查不到父分类下的单位，
+                 源系统把往来单位全挂最末级分类） -->
+            <if test="q.categoryIds != null and q.categoryIds.size() > 0">
+                AND p.category_id IN
+                <foreach collection="q.categoryIds" item="cid" open="(" separator="," close=")">#{cid}</foreach>
             </if>
             <if test="q.keyword != null and q.keyword != ''">
                 AND (p.party_code LIKE CONCAT('%', #{q.keyword}, '%')
@@ -141,8 +144,11 @@
             </if>
             AND ((p.member_card_no IS NOT NULL AND p.member_card_no &lt;&gt; '')
                  OR (p.member_name IS NOT NULL AND p.member_name &lt;&gt; ''))
-            <if test="q.categoryId != null">
-                AND p.category_id = #{q.categoryId}
+            <!-- 分类过滤：用「所选分类 + 其后代」的 id 集合（精确匹配查不到父分类下的单位，
+                 源系统把往来单位全挂最末级分类） -->
+            <if test="q.categoryIds != null and q.categoryIds.size() > 0">
+                AND p.category_id IN
+                <foreach collection="q.categoryIds" item="cid" open="(" separator="," close=")">#{cid}</foreach>
             </if>
             <if test="q.partyKeyword != null and q.partyKeyword != ''">
                 AND (p.party_code LIKE CONCAT('%', #{q.partyKeyword}, '%')
@@ -268,8 +274,9 @@
             <if test="ew != null and ew.status != null">
                 AND p.status = #{ew.status}
             </if>
-            <if test="ew != null and ew.categoryId != null">
-                AND p.category_id = #{ew.categoryId}
+            <if test="ew != null and ew.categoryIds != null and ew.categoryIds.size() > 0">
+                AND p.category_id IN
+                <foreach collection="ew.categoryIds" item="cid" open="(" separator="," close=")">#{cid}</foreach>
             </if>
             <if test="ew != null and ew.keyword != null and ew.keyword != ''">
                 AND (p.party_name LIKE CONCAT('%', #{ew.keyword}, '%')

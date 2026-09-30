@@ -62,7 +62,7 @@ public class RouteCollectionServiceImpl implements RouteCollectionService {
     // ==================== 围栏自动归集 ====================
 
     @Override
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public AutoCollectResultVO autoCollect(AutoCollectQueryDTO query) {
         AutoCollectQueryDTO q = query != null ? query : new AutoCollectQueryDTO();
         boolean dryRun = Boolean.TRUE.equals(q.getDryRun());
@@ -181,7 +181,7 @@ public class RouteCollectionServiceImpl implements RouteCollectionService {
     // ==================== 手动添加（不受围栏限制） ====================
 
     @Override
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public Map<String, Object> addPoints(Long routeId, AddRoutePointsDTO dto) {
         if (dto == null || dto.getItems() == null || dto.getItems().isEmpty()) {
             throw BusinessException.badRequest("请选择要添加的配送单据");
@@ -240,7 +240,7 @@ public class RouteCollectionServiceImpl implements RouteCollectionService {
     }
 
     @Override
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public Map<String, Object> saveCustomerGeo(Long customerId, java.math.BigDecimal latitude, java.math.BigDecimal longitude) {
         if (customerId == null) {
             throw BusinessException.badRequest("客户ID不能为空");

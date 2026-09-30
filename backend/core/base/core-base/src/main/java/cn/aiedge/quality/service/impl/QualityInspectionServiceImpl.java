@@ -38,7 +38,7 @@ public class QualityInspectionServiceImpl implements QualityInspectionService {
     private final ApplicationEventPublisher eventPublisher;
 
     @Override
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public QualityInspection create(QualityInspection inspection) {
         if (inspection.getQuantity() == null || inspection.getQuantity().compareTo(BigDecimal.ZERO) < 0) {
             throw BusinessException.badRequest("检验数量不能为空且不能为负");
@@ -60,7 +60,7 @@ public class QualityInspectionServiceImpl implements QualityInspectionService {
     }
 
     @Override
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public QualityInspection updateInspection(Long id, QualityInspection inspection) {
         QualityInspection exist = mapper.selectById(id);
         if (exist == null) {
@@ -95,7 +95,7 @@ public class QualityInspectionServiceImpl implements QualityInspectionService {
     }
 
     @Override
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public void complete(Long id, String result, BigDecimal passQuantity, BigDecimal failQuantity, String remark) {
         QualityInspection inspection = mapper.selectById(id);
         if (inspection == null) {
@@ -140,7 +140,7 @@ public class QualityInspectionServiceImpl implements QualityInspectionService {
     }
 
     @Override
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public QualityInspection cancel(Long id) {
         QualityInspection inspection = mapper.selectById(id);
         if (inspection == null) {
@@ -158,7 +158,7 @@ public class QualityInspectionServiceImpl implements QualityInspectionService {
     }
 
     @Override
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public void deleteInspection(Long id) {
         QualityInspection exist = mapper.selectById(id);
         if (exist == null) {
@@ -171,7 +171,7 @@ public class QualityInspectionServiceImpl implements QualityInspectionService {
     }
 
     @Override
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public void batchDeleteInspection(List<Long> ids) {
         if (ids == null || ids.isEmpty()) {
             return;

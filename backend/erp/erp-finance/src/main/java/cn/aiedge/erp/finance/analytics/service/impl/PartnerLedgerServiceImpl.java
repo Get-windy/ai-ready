@@ -71,7 +71,7 @@ public class PartnerLedgerServiceImpl implements PartnerLedgerService {
     // ════════════════════════════════════════════════════════════════
 
     @Override
-    @Transactional(readOnly = true)
+    @Transactional(readOnly = true, rollbackFor = Exception.class)
     public Map<String, Object> page(AnalyticsQuery query) {
         AnalyticsQuery q = query == null ? new AnalyticsQuery() : query;
         String start = AnalyticsSupport.hasText(q.getStartDate()) ? q.getStartDate().trim()
@@ -220,7 +220,7 @@ public class PartnerLedgerServiceImpl implements PartnerLedgerService {
     // ════════════════════════════════════════════════════════════════
 
     @Override
-    @Transactional(readOnly = true)
+    @Transactional(readOnly = true, rollbackFor = Exception.class)
     public Map<String, Object> detail(AnalyticsQuery query) {
         AnalyticsQuery q = query == null ? new AnalyticsQuery() : query;
         String name = q.getPartnerName();
@@ -387,7 +387,7 @@ public class PartnerLedgerServiceImpl implements PartnerLedgerService {
     // ════════════════════════════════════════════════════════════════
 
     @Override
-    @Transactional(readOnly = true)
+    @Transactional(readOnly = true, rollbackFor = Exception.class)
     public Map<String, Object> reconcileHistory(Integer page, Integer size) {
         List<Map<String, Object>> rows = jdbcTemplate.queryForList(
             "SELECT source_no AS \"docNo\", to_char(created_at,'YYYY-MM-DD') AS \"bizDate\","

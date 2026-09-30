@@ -1,0 +1,236 @@
+"""
+同步死信：失败落表、退避重投、超限告警。
+
+引入背景（2026-09-30）：此前 sync-engine 的失败处理只有 `_fetch_page_with_retry`
+的 3 次重试加一行 `logger.error` —— 失败的单据既不可查（日志会滚走 / 容器重建即丢），
+也不可重投（只能人工重新触发一次全量同步），更没有任何告警。
+
+现在的行为：
+- 任何一次「重试耗尽」都落一条 `sync_dead_letter`（同一条失败累加 attempts，不刷屏）；
+- 调度器周期扫描到期死信，重新触发其所属配置的增量同步；
+- 累计失败达到 `DEAD_LETTER_MAX_ATTEMPTS` 标记为 `dead` 并告警
+  （webhook 未配置时只写日志，不静默丢弃）。
+
+人工干预：把某行的 `status` 改回 `pending`、`next_retry_at` 置空，即可让它重新入队。
+"""
+from __future__ import annotations
+
+import hashlib
+from datetime import datetime, timedelta
+from typing import Any, Dict, List, Optional
+
+import aiohttp
+from loguru import logger
+from sqlalchemy import text
+
+from config import settings
+
+from .db import get_session_factory
+
+
+def _fingerprint(
+    tenant_id: int,
+    config_id: Optional[int],
+    bill_type: str,
+    page_no: Optional[int],
+    bill_id: Optional[str],
+) -> str:
+    """稳定指纹：同一条失败重复上报时用于累加计数，而不是每次插新行。"""
+    raw = f"{tenant_id}|{config_id or ''}|{bill_type or ''}|{page_no or ''}|{bill_id or ''}"
+    return hashlib.sha1(raw.encode("utf-8")).hexdigest()
+
+
+async def record_failure(
+    *,
+    tenant_id: int,
+    config_id: Optional[int],
+    bill_type: str,
+    error: str,
+    page_no: Optional[int] = None,
+    bill_id: Optional[str] = None,
+    error_detail: Optional[str] = None,
+) -> None:
+    """
+    记录一次失败。
+
+    同一 fingerprint 已存在时累加 attempts 并把状态重新置为 pending；
+    attempts 达到上限则置为 dead（不再自动重投，等待人工介入）。
+    """
+    fp = _fingerprint(tenant_id, config_id, bill_type, page_no, bill_id)
+    next_retry = datetime.now() + timedelta(minutes=int(settings.DEAD_LETTER_BACKOFF_MINUTES))
+
+    sql = text(
+        """
+        INSERT INTO sync_dead_letter
+            (fingerprint, tenant_id, config_id, bill_type, page_no, bill_id,
+             error_message, error_detail, attempts, status,
+             created_at, last_attempt_at, next_retry_at)
+        VALUES
+            (:fp, :tenant_id, :config_id, :bill_type, :page_no, :bill_id,
+             :error, :detail, 1, 'pending',
+             now(), now(), :next_retry)
+        ON CONFLICT (fingerprint) DO UPDATE SET
+            attempts        = sync_dead_letter.attempts + 1,
+            error_message   = EXCLUDED.error_message,
+            error_detail    = EXCLUDED.error_detail,
+            last_attempt_at = now(),
+            next_retry_at   = EXCLUDED.next_retry_at,
+            resolved_at     = NULL,
+            status          = CASE
+                                  WHEN sync_dead_letter.attempts + 1 >= :max_attempts THEN 'dead'
+                                  ELSE 'pending'
+                              END
+        """
+    )
+
+    factory = get_session_factory()
+    async with factory() as session:
+        await session.execute(
+            sql,
+            {
+                "fp": fp,
+                "tenant_id": tenant_id,
+                "config_id": config_id,
+                "bill_type": bill_type,
+                "page_no": page_no,
+                "bill_id": bill_id,
+                "error": (error or "")[:2000],
+                "detail": (error_detail or "")[:8000],
+                "next_retry": next_retry,
+                "max_attempts": int(settings.DEAD_LETTER_MAX_ATTEMPTS),
+            },
+        )
+        await session.commit()
+
+    logger.warning(
+        "已记录死信: tenant={} config={} bill={} page={} billId={} err={}",
+        tenant_id, config_id, bill_type, page_no, bill_id, str(error)[:200],
+    )
+
+
+async def due_dead_letters(limit: Optional[int] = None) -> List[Dict[str, Any]]:
+    """取到期待重投的死信（status=pending 且已过 next_retry_at）。"""
+    sql = text(
+        """
+        SELECT id, tenant_id, config_id, bill_type, attempts
+        FROM sync_dead_letter
+        WHERE status = 'pending'
+          AND (next_retry_at IS NULL OR next_retry_at <= now())
+        ORDER BY next_retry_at ASC NULLS FIRST
+        LIMIT :limit
+        """
+    )
+    factory = get_session_factory()
+    async with factory() as session:
+        rows = (await session.execute(
+            sql, {"limit": limit or int(settings.DEAD_LETTER_BATCH_SIZE)}
+        )).mappings().all()
+    return [dict(r) for r in rows]
+
+
+async def new_dead_letters_since(cutoff: datetime) -> List[Dict[str, Any]]:
+    """取某时刻之后新转入 dead 的记录（用于告警，避免重复通知）。"""
+    sql = text(
+        """
+        SELECT id, tenant_id, config_id, bill_type, page_no, bill_id,
+               attempts, error_message, last_attempt_at
+        FROM sync_dead_letter
+        WHERE status = 'dead'
+          AND last_attempt_at >= :cutoff
+        ORDER BY last_attempt_at DESC
+        """
+    )
+    factory = get_session_factory()
+    async with factory() as session:
+        rows = (await session.execute(sql, {"cutoff": cutoff})).mappings().all()
+    return [dict(r) for r in rows]
+
+
+async def mark_attempted(ids: List[int]) -> None:
+    """标记为「已重投一次」：推后下次重投时间，状态保持 pending。"""
+    if not ids:
+        return
+    sql = text(
+        """
+        UPDATE sync_dead_letter
+        SET status = 'pending',
+            next_retry_at = now() + make_interval(mins => :delay)
+        WHERE id = ANY(:ids)
+        """
+    )
+    factory = get_session_factory()
+    async with factory() as session:
+        await session.execute(
+            sql, {"ids": ids, "delay": int(settings.DEAD_LETTER_BACKOFF_MINUTES)}
+        )
+        await session.commit()
+
+
+async def mark_resolved(ids: List[int]) -> None:
+    """标记为已恢复（重投后该配置同步成功）。"""
+    if not ids:
+        return
+    sql = text(
+        """
+        UPDATE sync_dead_letter
+        SET status = 'resolved', resolved_at = now(), next_retry_at = NULL
+        WHERE id = ANY(:ids)
+        """
+    )
+    factory = get_session_factory()
+    async with factory() as session:
+        await session.execute(sql, {"ids": ids})
+        await session.commit()
+
+
+async def stats() -> Dict[str, int]:
+    """按状态统计（供 /health 或运维查询）。"""
+    sql = text("SELECT status, COUNT(*) AS n FROM sync_dead_letter GROUP BY status")
+    factory = get_session_factory()
+    async with factory() as session:
+        rows = (await session.execute(sql)).mappings().all()
+    return {r["status"]: int(r["n"]) for r in rows}
+
+
+async def alert_dead_letters(records: List[Dict[str, Any]]) -> None:
+    """
+    对已放弃的死信发告警。
+
+    webhook 未配置时只写 ERROR 日志 —— 不静默丢弃，但也绝不阻断主流程。
+    """
+    if not records:
+        return
+
+    summary = "同步死信告警：{} 条记录重投 {} 次后仍失败\n".format(
+        len(records), settings.DEAD_LETTER_MAX_ATTEMPTS
+    ) + "\n".join(
+        "- tenant={} bill={} billId={} err={}".format(
+            r.get("tenant_id"), r.get("bill_type"), r.get("bill_id"),
+            str(r.get("error_message"))[:120],
+        )
+        for r in records[:20]
+    )
+    logger.error(summary)
+
+    url = (settings.DEAD_LETTER_ALERT_WEBHOOK or "").strip()
+    if not url:
+        return
+
+    payload = {
+        "msgtype": "text",
+        "text": {"content": summary[:2000]},
+        # 同时带上通用字段，便于非企业微信的接收端读取
+        "source": "ai-ready-sync-engine",
+        "count": len(records),
+    }
+    try:
+        timeout = aiohttp.ClientTimeout(total=10)
+        async with aiohttp.ClientSession(timeout=timeout) as http:
+            async with http.post(url, json=payload) as resp:
+                if resp.status >= 300:
+                    logger.error("死信告警 webhook 返回 {}: {}", resp.status, await resp.text())
+                else:
+                    logger.info("死信告警已发送（{} 条）", len(records))
+    except Exception as e:
+        # 告警通道故障不能影响重投流程本身
+        logger.error("死信告警发送失败: {}", e)

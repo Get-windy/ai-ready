@@ -68,6 +68,18 @@ class Settings(BaseSettings):
     IMAGE_DOWNLOAD_TIMEOUT: float = 20.0
     IMAGE_MAX_BYTES: int = 8 * 1024 * 1024   # 单张图上限，超过跳过（防误抓大文件）
 
+    # ── 死信（同步失败记录）与告警 ──
+    # 同一处失败最多重投几次；超过即标记 dead 并告警，不再自动重试
+    DEAD_LETTER_MAX_ATTEMPTS: int = 5
+    # 每次重投之间的退避间隔（分钟）
+    DEAD_LETTER_BACKOFF_MINUTES: int = 30
+    # 死信扫描任务的执行间隔（分钟）
+    DEAD_LETTER_RETRY_INTERVAL_MINUTES: int = 10
+    # 单次扫描处理的死信条数上限
+    DEAD_LETTER_BATCH_SIZE: int = 200
+    # 死信告警 webhook（企业微信/钉钉机器人地址）；留空则只写 ERROR 日志
+    DEAD_LETTER_ALERT_WEBHOOK: str = ""
+
     # ── 调度配置 ──
     SCHEDULE_FULL_SYNC_CRON: Optional[str] = "0 3 * * 0"  # 每周日凌晨3点全量
     SCHEDULE_INCR_SYNC_CRON: Optional[str] = "*/30 * * * *"  # 默认每30分钟增量

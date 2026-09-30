@@ -36,7 +36,7 @@ import java.util.stream.Collectors;
 @Slf4j
 @Service
 @RequiredArgsConstructor
-@Transactional(readOnly = true)
+@Transactional(readOnly = true, rollbackFor = Exception.class)
 public class FinancialReportServiceImpl implements FinancialReportService {
 
     private final LedgerEntryMapper ledgerEntryMapper;

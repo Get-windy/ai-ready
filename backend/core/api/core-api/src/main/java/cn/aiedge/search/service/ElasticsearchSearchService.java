@@ -2,7 +2,6 @@ package cn.aiedge.search.service;
 
 import cn.aiedge.search.model.SearchRequest;
 import cn.aiedge.search.model.SearchResponse;
-import cn.aiedge.search.model.SearchResult;
 
 import java.util.List;
 import java.util.Map;

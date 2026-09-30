@@ -1,0 +1,29 @@
+# Prometheus 抓取配置（配合 docker-compose.yml 的 observability profile 使用）
+#
+# 启动：docker compose --profile observability up -d prometheus alertmanager
+# 指标端点：后端 Actuator 的 /actuator/prometheus（见 core-api 的 application.yml management 段）
+
+global:
+  scrape_interval: 15s
+  evaluation_interval: 15s
+  external_labels:
+    cluster: ai-ready
+
+rule_files:
+  - /etc/prometheus/alert-rules.yml
+
+alerting:
+  alertmanagers:
+    - static_configs:
+        - targets: ['alertmanager:9093']
+
+scrape_configs:
+  - job_name: 'ai-ready-backend'
+    metrics_path: '/actuator/prometheus'
+    static_configs:
+      # 容器内网络：backend 服务监听 5655
+      - targets: ['backend:5655']
+
+  - job_name: 'prometheus'
+    static_configs:
+      - targets: ['localhost:9090']

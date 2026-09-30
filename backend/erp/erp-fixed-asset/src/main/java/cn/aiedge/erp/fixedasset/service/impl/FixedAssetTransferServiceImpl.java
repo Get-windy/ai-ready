@@ -3,7 +3,6 @@ package cn.aiedge.erp.fixedasset.service.impl;
 import cn.aiedge.base.utils.SecurityUtils;
 import cn.aiedge.common.exception.BusinessException;
 import cn.aiedge.erp.fixedasset.dto.FixedAssetTransferDTO;
-import cn.aiedge.erp.fixedasset.model.FixedAsset;
 import cn.aiedge.erp.fixedasset.model.FixedAssetTransfer;
 import cn.aiedge.erp.fixedasset.repository.FixedAssetRepository;
 import cn.aiedge.erp.fixedasset.repository.FixedAssetTransferRepository;
@@ -34,7 +33,7 @@ public class FixedAssetTransferServiceImpl implements FixedAssetTransferService 
     private final FixedAssetRepository fixedAssetRepository;
 
     @Override
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public FixedAssetTransferDTO create(FixedAssetTransferDTO dto) {
         FixedAssetTransfer entity = toEntity(dto);
         if (entity.getTransferNo() == null || entity.getTransferNo().isBlank()) {
@@ -48,7 +47,7 @@ public class FixedAssetTransferServiceImpl implements FixedAssetTransferService 
     }
 
     @Override
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public FixedAssetTransferDTO update(Long id, FixedAssetTransferDTO dto) {
         FixedAssetTransfer entity = transferRepository.findById(id)
             .orElseThrow(() -> BusinessException.notFound("转移记录不存在: " + id));
@@ -59,7 +58,7 @@ public class FixedAssetTransferServiceImpl implements FixedAssetTransferService 
     }
 
     @Override
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public void delete(Long id) {
         FixedAssetTransfer entity = transferRepository.findById(id)
             .orElseThrow(() -> BusinessException.notFound("转移记录不存在: " + id));
@@ -93,7 +92,7 @@ public class FixedAssetTransferServiceImpl implements FixedAssetTransferService 
     }
 
     @Override
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public FixedAssetTransferDTO approve(Long id, String comment) {
         FixedAssetTransfer entity = transferRepository.findById(id)
             .orElseThrow(() -> BusinessException.notFound("转移记录不存在: " + id));
@@ -122,7 +121,7 @@ public class FixedAssetTransferServiceImpl implements FixedAssetTransferService 
     }
 
     @Override
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public FixedAssetTransferDTO reject(Long id, String comment) {
         FixedAssetTransfer entity = transferRepository.findById(id)
             .orElseThrow(() -> BusinessException.notFound("转移记录不存在: " + id));

@@ -1,7 +1,6 @@
 package cn.aiedge.erp.b2b.controller;
 
 import cn.aiedge.erp.b2b.dto.ApiResponse;
-import cn.aiedge.erp.b2b.model.MallNotice;
 import cn.aiedge.erp.b2b.service.MallNoticeService;
 import cn.aiedge.erp.b2b.support.MallGuestAccess;
 import io.swagger.v3.oas.annotations.Operation;

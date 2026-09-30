@@ -2,7 +2,6 @@ package cn.aiedge.notification.service;
 
 import cn.aiedge.notification.entity.NotificationRecord;
 import cn.aiedge.notification.entity.NotificationTemplate;
-import cn.aiedge.notification.model.Notification;
 
 import java.util.List;
 import java.util.Map;

@@ -73,19 +73,19 @@ public class HrEmployee {
     /**
      * 手机号
      */
-    @DataMask(table = "hr_employee")
+    @DataMask(type = "PHONE", table = "hr_employee")
     private String phone;
 
     /**
      * 邮箱
      */
-    @DataMask(table = "hr_employee")
+    @DataMask(type = "EMAIL", table = "hr_employee")
     private String email;
 
     /**
      * 身份证号
      */
-    @DataMask(table = "hr_employee")
+    @DataMask(type = "ID_CARD", table = "hr_employee")
     private String idCard;
 
     /**

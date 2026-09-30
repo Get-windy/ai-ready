@@ -1,15 +1,21 @@
 package cn.aiedge.monitor.controller;
 
+import cn.aiedge.base.service.MessageService;
 import cn.aiedge.monitor.mapper.AlertHistoryMapper;
 import cn.aiedge.monitor.model.AlertHistory;
 import cn.aiedge.monitor.model.AlertRule;
 import cn.aiedge.monitor.service.AlertRuleService;
+import cn.aiedge.webhook.dto.WebhookPayload;
+import cn.aiedge.webhook.entity.Webhook;
+import cn.aiedge.webhook.service.WebhookService;
+import cn.hutool.core.util.IdUtil;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import io.swagger.v3.oas.annotations.Operation;
 import cn.dev33.satoken.annotation.SaCheckLogin;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.web.bind.annotation.*;
 
 import java.time.LocalDateTime;
@@ -29,7 +35,16 @@ public class AlertManagementController {
     private final AlertRuleService alertRuleService;
     private final AlertHistoryMapper alertHistoryMapper;
 
+    /** 平台消息底座：邮件/短信测试消息统一走它，落到 sys_message 由 MessageSendTask 消费 */
+    private final MessageService messageService;
+
+    /** Webhook 服务可选注入（未加载 core-notification 时为 null） */
+    @Autowired(required = false)
+    private WebhookService webhookService;
+
     // 通知配置为运行时配置，使用内存存储
+    // ⚠️ 已知限制：进程重启后配置丢失（未持久化）。当前仅作为「渠道是否已配置」的开关使用，
+    //    告警实际发送的收件人取自告警规则自身的 notify_targets。
     private final Map<String, NotificationConfig> notificationConfigs = new ConcurrentHashMap<>();
 
     // ==================== 告警规则管理 ====================
@@ -236,21 +251,107 @@ public class AlertManagementController {
 
     @SaCheckPermission("system:monitor-alert:execute")
     @PostMapping("/notification/test")
-    @Operation(summary = "测试通知渠道")
+    @Operation(summary = "测试通知渠道（真实发送）")
     public Map<String, Object> testNotification(@RequestParam String channel) {
         NotificationConfig config = notificationConfigs.get(channel);
         if (config == null) {
             return Map.of("code", 400, "data", null, "message", "通知渠道未配置");
         }
+        if (!config.isEnabled()) {
+            return Map.of("code", 400, "data", null, "message", "通知渠道已停用");
+        }
 
-        log.info("测试通知渠道: {}", channel);
-        Map<String, Object> testAlert = new HashMap<>();
-        testAlert.put("id", UUID.randomUUID().toString());
-        testAlert.put("severity", "info");
-        testAlert.put("message", "Test notification from AI-Ready Monitor");
-        testAlert.put("timestamp", LocalDateTime.now().toString());
+        String targets = resolveTargets(config);
+        if (targets == null) {
+            return Map.of("code", 400, "data", null, "message",
+                    "渠道 " + channel + " 未配置目标地址（请提供 targets / to / email / phone / url）");
+        }
 
-        return Map.of("code", 200, "data", testAlert, "message", "测试通知已发送");
+        String title = "[测试] AI-Ready 告警通道";
+        String content = "这是一条测试消息，收到即表示「" + channel + "」通道可用。时间：" + LocalDateTime.now();
+
+        try {
+            switch (channel.toLowerCase(Locale.ROOT)) {
+                case "email" -> {
+                    for (String addr : splitTargets(targets)) {
+                        messageService.sendEmail(null, addr, title, content, "sys_alert_rule", null);
+                    }
+                }
+                case "sms" -> {
+                    for (String phone : splitTargets(targets)) {
+                        messageService.sendSms(null, phone, title, content, "sys_alert_rule", null);
+                    }
+                }
+                case "webhook" -> {
+                    if (webhookService == null) {
+                        return Map.of("code", 400, "data", null, "message",
+                                "Webhook 服务不可用（未加载 core-notification 模块）");
+                    }
+                    for (String url : splitTargets(targets)) {
+                        sendTestWebhook(url, title, content);
+                    }
+                }
+                default -> {
+                    return Map.of("code", 400, "data", null, "message", "不支持的渠道: " + channel);
+                }
+            }
+        } catch (Exception e) {
+            // 2026-09-30 前这里只打一行日志就返回「测试通知已发送」，
+            // 通道配错也不会有人发现 —— 现在把真实失败原样返回给运维。
+            log.error("测试通知渠道失败: channel={}, targets={}", channel, targets, e);
+            return Map.of("code", 500, "data", null, "message", "测试发送失败: " + e.getMessage());
+        }
+
+        log.info("测试通知已投递: channel={}, targets={}", channel, targets);
+        return Map.of("code", 200,
+                "data", Map.of("channel", channel, "targets", targets),
+                "message", "测试消息已投递（邮件/短信可在「消息中心」查看发送结果）");
+    }
+
+    /** 取渠道配置里的目标地址：按常见键依次尝试，取到第一个非空值 */
+    private String resolveTargets(NotificationConfig config) {
+        Map<String, Object> c = config.getConfig();
+        if (c == null) {
+            return null;
+        }
+        for (String key : List.of("targets", "to", "email", "phone", "mobile", "url")) {
+            Object v = c.get(key);
+            if (v != null && !v.toString().isBlank()) {
+                return v.toString();
+            }
+        }
+        return null;
+    }
+
+    /** 逗号 / 分号 / 空白分隔的多个目标地址 */
+    private List<String> splitTargets(String targets) {
+        return Arrays.stream(targets.split("[,;\\s]+"))
+                .map(String::trim)
+                .filter(s -> !s.isEmpty())
+                .collect(Collectors.toList());
+    }
+
+    /** Webhook 测试：直接向目标地址投递一条测试 payload */
+    private void sendTestWebhook(String url, String title, String content) {
+        Webhook webhook = new Webhook();
+        webhook.setWebhookCode("ALERTTEST" + IdUtil.fastSimpleUUID().substring(0, 8));
+        webhook.setWebhookName("alert-channel-test");
+        webhook.setTargetUrl(url);
+        webhook.setMethod("POST");
+        webhook.setActive(true);
+        webhook.setTimeout(10000);
+        webhook.setMaxRetry(0);
+        webhook.setRetryCount(0);
+
+        WebhookPayload payload = new WebhookPayload();
+        payload.setWebhookCode(webhook.getWebhookCode());
+        payload.setModelName("sys_alert_rule");
+        payload.setTriggerEvent("alert-test");
+        payload.setData(Map.of("title", title, "message", content,
+                "timestamp", LocalDateTime.now().toString()));
+        payload.setTimestamp(LocalDateTime.now());
+
+        webhookService.executeWebhook(webhook, payload);
     }
 
     // ==================== 告警统计 ====================

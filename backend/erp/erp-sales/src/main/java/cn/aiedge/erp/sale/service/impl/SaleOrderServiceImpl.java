@@ -1145,14 +1145,24 @@ public class SaleOrderServiceImpl extends ServiceImpl<SaleOrderMapper, SaleOrder
         log.info("拣货完成: orderId={}, pickedQuantity={}", id, totalPicked);
     }
 
+    /** 单次导出最大行数：不设限时一次导出几十万行会打满数据库连接与 JVM 内存，前端也直接卡死 */
+    private static final int MAX_EXPORT_ROWS = 5000;
+
     @Override
     public List<SaleOrderListDTO> exportList(String keyword, Long customerId, Integer status) {
         LambdaQueryWrapper<SaleOrder> wrapper = new LambdaQueryWrapper<>();
         wrapper.like(keyword != null && !keyword.isEmpty(), SaleOrder::getOrderNo, keyword)
                .eq(customerId != null, SaleOrder::getCustomerId, customerId)
                .eq(status != null, SaleOrder::getStatus, status)
-               .orderByDesc(SaleOrder::getCreateTime);
+               .orderByDesc(SaleOrder::getCreateTime)
+               // 多取一行用于判断是否被截断（省一次 count 查询）
+               .last("LIMIT " + (MAX_EXPORT_ROWS + 1));
         List<SaleOrder> orders = list(wrapper);
+        if (orders.size() > MAX_EXPORT_ROWS) {
+            log.warn("导出销售订单已达上限 {} 条，结果被截断；请收窄查询条件（keyword={}, customerId={}, status={}）",
+                    MAX_EXPORT_ROWS, keyword, customerId, status);
+            orders = new ArrayList<>(orders.subList(0, MAX_EXPORT_ROWS));
+        }
         Set<Long> customerIds = orders.stream().map(SaleOrder::getCustomerId).filter(Objects::nonNull).collect(Collectors.toSet());
         Map<Long, String> nameMap = batchGetCustomerNames(customerIds);
         return orders.stream().map(o -> {

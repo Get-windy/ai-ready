@@ -3,7 +3,6 @@ package cn.aiedge.erp.fixedasset.service.impl;
 import cn.aiedge.base.utils.SecurityUtils;
 import cn.aiedge.common.exception.BusinessException;
 import cn.aiedge.erp.fixedasset.dto.FixedAssetDisposalDTO;
-import cn.aiedge.erp.fixedasset.model.FixedAsset;
 import cn.aiedge.erp.fixedasset.model.FixedAssetDisposal;
 import cn.aiedge.erp.fixedasset.repository.FixedAssetDisposalRepository;
 import cn.aiedge.erp.fixedasset.repository.FixedAssetRepository;
@@ -19,7 +18,6 @@ import jakarta.persistence.criteria.Predicate;
 import org.springframework.data.jpa.domain.Specification;
 import org.springframework.util.StringUtils;
 
-import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -34,7 +32,7 @@ public class FixedAssetDisposalServiceImpl implements FixedAssetDisposalService 
     private final FixedAssetRepository fixedAssetRepository;
 
     @Override
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public FixedAssetDisposalDTO create(FixedAssetDisposalDTO dto) {
         FixedAssetDisposal entity = toEntity(dto);
         if (entity.getDisposalNo() == null || entity.getDisposalNo().isBlank()) {
@@ -53,7 +51,7 @@ public class FixedAssetDisposalServiceImpl implements FixedAssetDisposalService 
     }
 
     @Override
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public FixedAssetDisposalDTO update(Long id, FixedAssetDisposalDTO dto) {
         FixedAssetDisposal entity = disposalRepository.findById(id)
             .orElseThrow(() -> BusinessException.notFound("处置记录不存在: " + id));
@@ -69,7 +67,7 @@ public class FixedAssetDisposalServiceImpl implements FixedAssetDisposalService 
     }
 
     @Override
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public void delete(Long id) {
         FixedAssetDisposal entity = disposalRepository.findById(id)
             .orElseThrow(() -> BusinessException.notFound("处置记录不存在: " + id));
@@ -103,7 +101,7 @@ public class FixedAssetDisposalServiceImpl implements FixedAssetDisposalService 
     }
 
     @Override
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public FixedAssetDisposalDTO approve(Long id, String comment) {
         FixedAssetDisposal entity = disposalRepository.findById(id)
             .orElseThrow(() -> BusinessException.notFound("处置记录不存在: " + id));
@@ -125,7 +123,7 @@ public class FixedAssetDisposalServiceImpl implements FixedAssetDisposalService 
     }
 
     @Override
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public FixedAssetDisposalDTO reject(Long id, String comment) {
         FixedAssetDisposal entity = disposalRepository.findById(id)
             .orElseThrow(() -> BusinessException.notFound("处置记录不存在: " + id));

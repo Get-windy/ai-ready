@@ -47,7 +47,7 @@
     
     <properties>
         <!-- 项目版本号，统一管理，所有子模块通过 ${revision} 引用 -->
-        <revision>0.3.37</revision>
+        <revision>0.3.38</revision>
 
         <java.version>17</java.version>
         <maven.compiler.source>17</maven.compiler.source>
@@ -421,6 +421,23 @@
     <build>
         <pluginManagement>
             <plugins>
+                <!-- Checkstyle：规则集在 backend/config/checkstyle/checkstyle.xml。
+                     用 maven.multiModuleProjectDirectory 定位：该属性始终指向多模块工程根
+                     （backend/），否则子模块会去自己的目录下找 config/checkstyle 而找不到。 -->
+                <plugin>
+                    <groupId>org.apache.maven.plugins</groupId>
+                    <artifactId>maven-checkstyle-plugin</artifactId>
+                    <version>3.3.1</version>
+                    <configuration>
+                        <configLocation>${maven.multiModuleProjectDirectory}/config/checkstyle/checkstyle.xml</configLocation>
+                        <encoding>UTF-8</encoding>
+                        <consoleOutput>true</consoleOutput>
+                        <failOnViolation>true</failOnViolation>
+                        <violationSeverity>error</violationSeverity>
+                        <!-- 只查主代码：测试代码的写法约束不同，混在一起会稀释规则价值 -->
+                        <includeTestSourceDirectory>false</includeTestSourceDirectory>
+                    </configuration>
+                </plugin>
                 <plugin>
                     <groupId>org.springframework.boot</groupId>
                     <artifactId>spring-boot-maven-plugin</artifactId>

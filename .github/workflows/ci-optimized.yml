@@ -110,9 +110,13 @@ jobs:
     needs: changes
     if: needs.changes.outputs.backend == 'true'
     strategy:
+      # 只保留 checkstyle：spotbugs / pmd 从未在 backend/pom.xml 里配置过规则集，
+      # 直接调 `mvn spotbugs:check` 走的是插件默认规则，产出没人看也没人修。
+      # 与其留两个永远 continue-on-error 的空转步骤，不如先摘掉 ——
+      # 等规则集真正配好再加回来（配好后同样必须去掉 continue-on-error）。
       fail-fast: false
       matrix:
-        analyzer: [checkstyle, spotbugs, pmd]
+        analyzer: [checkstyle]
     steps:
       - uses: actions/checkout@v4
 
@@ -132,15 +136,13 @@ jobs:
             maven-${{ runner.os }}-
             maven-
 
-      - name: Run ${{ matrix.analyzer }}
+      # 规则集见 backend/config/checkstyle/checkstyle.xml（在 backend/pom.xml 的
+      # pluginManagement 里配置，本地与 CI 用同一份）。
+      # 这里**不再 continue-on-error**：规则集只收「确定是缺陷、几乎不误报」的规则，
+      # 当前代码库可通过；将来写坏代码会被真正拦住。
+      - name: Run checkstyle
         working-directory: backend
-        run: |
-          case "${{ matrix.analyzer }}" in
-            checkstyle) ./mvnw checkstyle:check -B ;;
-            spotbugs) ./mvnw spotbugs:check -B ;;
-            pmd) ./mvnw pmd:check -B ;;
-          esac
-        continue-on-error: true
+        run: ./mvnw checkstyle:check -B
 
   # ============================================
   # 阶段3: 并行单元测试（分片执行）

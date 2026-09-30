@@ -32,7 +32,7 @@ public class ScreenshotAutoConfirmScheduler {
     private static final int MAX_BATCH_SIZE = 50;
 
     @Scheduled(fixedRate = 15_000)
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public void autoConfirmExpiredScreenshots() {
         List<SysScreenshotTask> expiredTasks = screenshotMapper.selectExpiredManualConfirmTasks(MAX_BATCH_SIZE);
 

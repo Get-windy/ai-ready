@@ -12,7 +12,6 @@ import cn.aiedge.erp.sale.outbound.service.SaleOutboundService;
 import cn.dev33.satoken.stp.StpUtil;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import io.swagger.v3.oas.annotations.Operation;
-import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -458,16 +457,26 @@ public class SaleOutboundController {
     @PostMapping("/batch-print")
     @Operation(summary = "批量打印出库单")
     public List<SaleOutboundVO> batchPrint(@RequestBody List<Long> ids) {
-        return ids.stream().map(id -> {
-            SaleOutbound outbound = saleOutboundService.getById(id);
-            if (outbound != null) {
-                outbound.setPrintCount(outbound.getPrintCount() != null ? outbound.getPrintCount() + 1 : 1);
-                outbound.setPrintTime(java.time.LocalDateTime.now());
-                saleOutboundService.updateById(outbound);
-                return convertToVO(outbound);
+        if (ids == null || ids.isEmpty()) {
+            return List.of();
+        }
+        // 批量取单：原先在 stream 里逐条 getById —— N 张单就是 N 次查询
+        java.util.Map<Long, SaleOutbound> byId = saleOutboundService.listByIds(ids).stream()
+                .collect(Collectors.toMap(SaleOutbound::getId, o -> o, (a, b) -> a));
+
+        // 打印次数是按单递增的，合并不成一条 UPDATE，只能逐条写
+        List<SaleOutboundVO> result = new java.util.ArrayList<>(ids.size());
+        for (Long id : ids) {
+            SaleOutbound outbound = byId.get(id);
+            if (outbound == null) {
+                continue;
             }
-            return null;
-        }).filter(java.util.Objects::nonNull).collect(Collectors.toList());
+            outbound.setPrintCount(outbound.getPrintCount() != null ? outbound.getPrintCount() + 1 : 1);
+            outbound.setPrintTime(java.time.LocalDateTime.now());
+            saleOutboundService.updateById(outbound);
+            result.add(convertToVO(outbound));
+        }
+        return result;
     }
 
     @SaCheckPermission("sale:outbound:print")

@@ -16,6 +16,9 @@ RUN apt-get update && apt-get install -y maven && \
 # 复制构建的 jar 文件
 COPY target/*.jar app.jar
 
-EXPOSE 8080
+# 端口与 profile 必须与 application*.yml / 部署编排一致
+EXPOSE 5655
+
+ENV SPRING_PROFILES_ACTIVE=prod
 
 ENTRYPOINT ["java", "-jar", "/app/app.jar"]

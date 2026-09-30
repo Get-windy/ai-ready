@@ -29,13 +29,13 @@ import java.util.stream.Collectors;
 @Slf4j
 @Service
 @RequiredArgsConstructor
-@Transactional(readOnly = true)
+@Transactional(readOnly = true, rollbackFor = Exception.class)
 public class PayableServiceImpl implements PayableService {
 
     private final PayableMapper payableMapper;
 
     @Override
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public PayableDTO create(PayableDTO dto) {
         Payable entity = toEntity(dto);
         entity.setStatus("normal");
@@ -138,7 +138,7 @@ public class PayableServiceImpl implements PayableService {
     }
 
     @Override
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public PayableDTO writeOff(Long id, BigDecimal amount) {
         Payable entity = payableMapper.selectById(id);
         if (entity == null) {
@@ -171,7 +171,7 @@ public class PayableServiceImpl implements PayableService {
     }
 
     @Override
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public void deleteBatch(List<Long> ids) {
         payableMapper.deleteBatchIds(ids);
         log.info("批量删除应付账款: ids={}", ids);

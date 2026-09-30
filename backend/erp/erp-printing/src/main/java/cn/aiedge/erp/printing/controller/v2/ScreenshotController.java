@@ -12,8 +12,6 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
-import java.util.HashMap;
-import java.util.Map;
 import cn.dev33.satoken.annotation.SaCheckPermission;
 
 @Tag(name = "V2-截图服务", description = "打印模板截图生成、预览图获取，预留微信发送扩展")

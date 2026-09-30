@@ -4,8 +4,6 @@ import cn.aiedge.report.model.ReportData;
 import cn.aiedge.report.model.ReportDefinition;
 
 import java.io.OutputStream;
-import java.util.List;
-import java.util.Map;
 
 /**
  * 报表导出服务接口

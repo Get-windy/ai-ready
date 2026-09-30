@@ -27,7 +27,7 @@ public class PurchaseQuoteServiceImpl implements PurchaseQuoteService {
     private final PurchaseInquiryMapper inquiryMapper;
 
     @Override
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public PurchaseSupplierQuote submitQuote(PurchaseSupplierQuote quote, List<PurchaseQuoteItem> items) {
         quote.setQuoteNo(generateQuoteNo());
         quote.setQuoteStatus(QuoteStatus.SUBMITTED);
@@ -49,7 +49,7 @@ public class PurchaseQuoteServiceImpl implements PurchaseQuoteService {
     }
 
     @Override
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public PurchaseSupplierQuote updateQuote(Long id, PurchaseSupplierQuote quote) {
         PurchaseSupplierQuote existing = quoteMapper.findById(id);
         if (existing == null) {
@@ -61,7 +61,7 @@ public class PurchaseQuoteServiceImpl implements PurchaseQuoteService {
     }
 
     @Override
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public PurchaseSupplierQuote reviewQuote(Long id, Double priceScore, Double qualityScore, 
                                              Double serviceScore, String reviewComment) {
         PurchaseSupplierQuote quote = quoteMapper.findById(id);
@@ -89,7 +89,7 @@ public class PurchaseQuoteServiceImpl implements PurchaseQuoteService {
     }
 
     @Override
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public PurchaseSupplierQuote acceptQuote(Long id) {
         PurchaseSupplierQuote quote = quoteMapper.findById(id);
         if (quote == null) {
@@ -102,7 +102,7 @@ public class PurchaseQuoteServiceImpl implements PurchaseQuoteService {
     }
 
     @Override
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public PurchaseSupplierQuote rejectQuote(Long id, String reason) {
         PurchaseSupplierQuote quote = quoteMapper.findById(id);
         if (quote == null) {
@@ -115,7 +115,7 @@ public class PurchaseQuoteServiceImpl implements PurchaseQuoteService {
     }
 
     @Override
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public PurchaseSupplierQuote withdrawQuote(Long id) {
         PurchaseSupplierQuote quote = quoteMapper.findById(id);
         if (quote == null) {

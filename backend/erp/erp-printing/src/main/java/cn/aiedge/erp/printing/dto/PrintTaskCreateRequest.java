@@ -2,7 +2,6 @@ package cn.aiedge.erp.printing.dto;
 
 import lombok.Data;
 
-import java.util.List;
 
 @Data
 public class PrintTaskCreateRequest {

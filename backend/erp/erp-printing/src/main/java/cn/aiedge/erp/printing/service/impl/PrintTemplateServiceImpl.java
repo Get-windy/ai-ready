@@ -20,7 +20,7 @@ public class PrintTemplateServiceImpl implements PrintTemplateService {
     private final PrintTemplateMapper templateMapper;
 
     @Override
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public PrintTemplate createTemplate(PrintTemplate template) {
         template.setTemplateCode("TPL" + IdUtil.fastSimpleUUID().substring(0, 8));
         template.setStatus(1);
@@ -29,7 +29,7 @@ public class PrintTemplateServiceImpl implements PrintTemplateService {
     }
 
     @Override
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public PrintTemplate updateTemplate(Long id, PrintTemplate template) {
         PrintTemplate existing = templateMapper.selectById(id);
         if (existing == null) {
@@ -60,13 +60,13 @@ public class PrintTemplateServiceImpl implements PrintTemplateService {
     }
 
     @Override
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public void deleteTemplate(Long id) {
         templateMapper.deleteById(id);
     }
 
     @Override
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public PrintTemplate copyTemplate(Long id, String newName) {
         PrintTemplate source = templateMapper.selectById(id);
         if (source == null) {

@@ -1,6 +1,5 @@
 package cn.aiedge.erp.b2b.dao;
 
-import cn.aiedge.erp.b2b.dao.ErpProductMall;
 import com.baomidou.mybatisplus.core.mapper.BaseMapper;
 import org.apache.ibatis.annotations.Mapper;
 import org.apache.ibatis.annotations.Param;

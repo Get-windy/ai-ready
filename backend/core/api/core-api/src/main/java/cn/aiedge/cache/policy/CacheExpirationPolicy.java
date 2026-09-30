@@ -1,6 +1,5 @@
 package cn.aiedge.cache.policy;
 
-import java.util.concurrent.TimeUnit;
 
 /**
  * 缓存过期策略接口

@@ -29,13 +29,13 @@ import java.util.stream.Collectors;
 @Slf4j
 @Service
 @RequiredArgsConstructor
-@Transactional(readOnly = true)
+@Transactional(readOnly = true, rollbackFor = Exception.class)
 public class ReceivableServiceImpl implements ReceivableService {
 
     private final ReceivableMapper receivableMapper;
 
     @Override
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public ReceivableDTO create(ReceivableDTO dto) {
         Receivable entity = toEntity(dto);
         entity.setStatus("normal");
@@ -75,7 +75,7 @@ public class ReceivableServiceImpl implements ReceivableService {
     }
 
     @Override
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public int cancelBySource(String sourceType, Long sourceId, String reason) {
         if (!StringUtils.hasText(sourceType) || sourceId == null) {
             return 0;
@@ -175,7 +175,7 @@ public class ReceivableServiceImpl implements ReceivableService {
     }
 
     @Override
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public ReceivableDTO writeOff(Long id, BigDecimal amount) {
         Receivable entity = receivableMapper.selectById(id);
         if (entity == null) {
@@ -208,7 +208,7 @@ public class ReceivableServiceImpl implements ReceivableService {
     }
 
     @Override
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public ReceivableDTO markBadDebt(Long id) {
         Receivable entity = receivableMapper.selectById(id);
         if (entity == null) {
@@ -226,7 +226,7 @@ public class ReceivableServiceImpl implements ReceivableService {
     }
 
     @Override
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public void deleteBatch(List<Long> ids) {
         receivableMapper.deleteBatchIds(ids);
         log.info("批量删除应收账款: ids={}", ids);

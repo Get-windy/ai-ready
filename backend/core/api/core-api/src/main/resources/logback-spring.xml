@@ -157,7 +157,8 @@
     <logger name="com.rabbitmq" level="WARN"/>
 
     <!-- SQL日志（开发时可开启） -->
-    <logger name="cn.aiedge" level="DEBUG"/>
-    <logger name="cn.aiedge.mapper" level="DEBUG"/>
+    <!-- 2026-09-30 移除：原先这两行在 springProfile 块之外无条件生效，
+         prod 也会把 cn.aiedge / mapper 打到 DEBUG（含 SQL 与参数）。
+         dev 的 root 已是 DEBUG，本就不需要这两行；test/prod 保持 INFO/WARN。 -->
 
 </configuration>

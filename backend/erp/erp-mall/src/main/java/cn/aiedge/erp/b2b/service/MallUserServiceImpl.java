@@ -119,7 +119,7 @@ public class MallUserServiceImpl implements MallUserService {
     }
 
     @Override
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public AddressDTO addAddress(AddressDTO addressDTO) {
         log.info("新增地址: {}", addressDTO.getConsignee());
         Long userId = StpUtil.getLoginIdAsLong();
@@ -144,7 +144,7 @@ public class MallUserServiceImpl implements MallUserService {
     }
 
     @Override
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public AddressDTO updateAddress(Long id, AddressDTO addressDTO) {
         log.info("更新地址: {}", id);
         MallAddress address = mallAddressMapper.selectById(id);
@@ -167,7 +167,7 @@ public class MallUserServiceImpl implements MallUserService {
     }
 
     @Override
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public void deleteAddress(Long id) {
         log.info("删除地址: {}", id);
         MallAddress address = mallAddressMapper.selectById(id);
@@ -180,7 +180,7 @@ public class MallUserServiceImpl implements MallUserService {
     }
 
     @Override
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public void setDefaultAddress(Long id) {
         log.info("设置默认地址: {}", id);
         MallAddress address = mallAddressMapper.selectById(id);

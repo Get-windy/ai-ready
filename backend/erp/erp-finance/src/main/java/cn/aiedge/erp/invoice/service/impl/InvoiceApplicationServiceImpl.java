@@ -20,7 +20,7 @@ import java.util.Optional;
  * 发票申请服务实现类
  */
 @Service
-@Transactional
+@Transactional(rollbackFor = Exception.class)
 public class InvoiceApplicationServiceImpl implements InvoiceApplicationService {
 
     @Autowired

@@ -3,7 +3,6 @@ package cn.aiedge.wms.controller;
 import cn.aiedge.base.vo.Result;
 import cn.aiedge.wms.check.service.CheckService;
 import cn.aiedge.wms.entity.WmsCheckTask;
-import cn.aiedge.wms.entity.WmsMoveTask;
 import cn.aiedge.wms.move.dto.MoveTaskQuery;
 import cn.aiedge.wms.entity.WmsPickTask;
 import cn.aiedge.wms.entity.WmsPutawayTask;

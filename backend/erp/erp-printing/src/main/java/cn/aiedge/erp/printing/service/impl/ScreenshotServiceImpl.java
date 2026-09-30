@@ -43,7 +43,7 @@ public class ScreenshotServiceImpl implements ScreenshotService {
     private static final long MAX_IMAGE_BASE64_LENGTH = 10_485_760;
 
     @Override
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public ScreenshotVO createScreenshotTask(ScreenshotCreateRequest request, Long tenantId, Long userId) {
         // 速率限制：每租户每分钟最多创建 SCREENSHOT_RATE_LIMIT 个截图任务
         String rateKey = RATE_LIMIT_KEY_PREFIX + tenantId;
@@ -107,7 +107,7 @@ public class ScreenshotServiceImpl implements ScreenshotService {
     }
 
     @Override
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public void executeScreenshot(Long screenshotId) {
         SysScreenshotTask task = screenshotMapper.selectById(screenshotId);
         if (task == null) return;
@@ -142,7 +142,7 @@ public class ScreenshotServiceImpl implements ScreenshotService {
     }
 
     @Override
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public void completeScreenshot(Long screenshotId, String imageUrl, String imageBase64,
                                     Integer width, Integer height, Long fileSize) {
         SysScreenshotTask task = screenshotMapper.selectById(screenshotId);
@@ -168,7 +168,7 @@ public class ScreenshotServiceImpl implements ScreenshotService {
     }
 
     @Override
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public void failScreenshot(Long screenshotId, String errorMessage) {
         SysScreenshotTask task = screenshotMapper.selectById(screenshotId);
         if (task == null) return;
@@ -179,7 +179,7 @@ public class ScreenshotServiceImpl implements ScreenshotService {
     }
 
     @Override
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public void retryScreenshot(Long screenshotId) {
         SysScreenshotTask task = screenshotMapper.selectById(screenshotId);
         if (task == null) {

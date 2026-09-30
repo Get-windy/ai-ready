@@ -21,15 +21,17 @@ import org.springframework.beans.BeanUtils;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-import org.springframework.util.StringUtils;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
+import java.util.Set;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 
@@ -405,12 +407,13 @@ public class StockTransferServiceImpl extends ServiceImpl<StockTransferMapper, S
         List<StockTransferItem> items = getItems(transferId);
         Long userId = StpUtil.getLoginIdAsLong();
 
+        // 批量预加载两个仓库的相关库存：原先每条明细 selectOne 两次，
+        // N 条明细即 2N 次查询；现在一次批量查询 + 内存索引。
+        Map<String, Stock> stockIndex = preloadStocks(
+                items, transfer.getFromWarehouseId(), transfer.getToWarehouseId());
+
         for (StockTransferItem item : items) {
-            Stock fromStock = stockMapper.selectOne(
-                    new LambdaQueryWrapper<Stock>()
-                            .eq(Stock::getWarehouseId, transfer.getFromWarehouseId())
-                            .eq(Stock::getProductId, item.getProductId())
-            );
+            Stock fromStock = stockIndex.get(stockKey(transfer.getFromWarehouseId(), item.getProductId()));
 
             if (fromStock == null || fromStock.getQuantity().compareTo(item.getQuantity()) < 0) {
                 throw BusinessException.badRequest("源仓库库存不足: " + item.getProductName());
@@ -421,11 +424,7 @@ public class StockTransferServiceImpl extends ServiceImpl<StockTransferMapper, S
             fromStock.setUpdateBy(userId);
             stockMapper.updateById(fromStock);
 
-            Stock toStock = stockMapper.selectOne(
-                    new LambdaQueryWrapper<Stock>()
-                            .eq(Stock::getWarehouseId, transfer.getToWarehouseId())
-                            .eq(Stock::getProductId, item.getProductId())
-            );
+            Stock toStock = stockIndex.get(stockKey(transfer.getToWarehouseId(), item.getProductId()));
 
             if (toStock == null) {
                 toStock = new Stock();
@@ -438,6 +437,10 @@ public class StockTransferServiceImpl extends ServiceImpl<StockTransferMapper, S
                 toStock.setCreateTime(LocalDateTime.now());
                 toStock.setCreateBy(userId);
                 stockMapper.insert(toStock);
+                // 放回索引：同一商品在本单里可能有多行明细，后续行必须命中刚建成的这条，
+                // 否则会重复 insert 出两条库存记录。
+                // （原实现在同一事务内 selectOne 能看到刚插入的行，换成内存索引后要显式补上。）
+                stockIndex.put(stockKey(transfer.getToWarehouseId(), item.getProductId()), toStock);
             } else {
                 toStock.setQuantity(toStock.getQuantity().add(item.getQuantity()));
                 toStock.setUpdateTime(LocalDateTime.now());
@@ -457,6 +460,35 @@ public class StockTransferServiceImpl extends ServiceImpl<StockTransferMapper, S
         this.updateById(transfer);
 
         return transfer;
+    }
+
+    /** 库存索引键：仓库 + 商品 */
+    private static String stockKey(Long warehouseId, Long productId) {
+        return warehouseId + ":" + productId;
+    }
+
+    /**
+     * 批量预加载两个仓库的相关库存行，建立 (仓库:商品) → 库存 的索引。
+     *
+     * <p>原实现逐条明细 selectOne 两次（源仓、目标仓），N 条明细就是 2N 次查询。</p>
+     */
+    private Map<String, Stock> preloadStocks(List<StockTransferItem> items,
+                                             Long fromWarehouseId, Long toWarehouseId) {
+        Map<String, Stock> index = new HashMap<>();
+        Set<Long> productIds = items.stream()
+                .map(StockTransferItem::getProductId)
+                .filter(Objects::nonNull)
+                .collect(Collectors.toSet());
+        if (productIds.isEmpty()) {
+            return index;
+        }
+        List<Stock> stocks = stockMapper.selectList(new LambdaQueryWrapper<Stock>()
+                .in(Stock::getWarehouseId, List.of(fromWarehouseId, toWarehouseId))
+                .in(Stock::getProductId, productIds));
+        for (Stock s : stocks) {
+            index.put(stockKey(s.getWarehouseId(), s.getProductId()), s);
+        }
+        return index;
     }
 
     @Override

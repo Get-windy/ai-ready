@@ -1,12 +1,10 @@
 package cn.aiedge.mq.consumer;
 
-import cn.aiedge.mq.config.RabbitMQConfig;
 import cn.aiedge.mq.model.MessageEntity;
 import cn.aiedge.mq.model.MessageEntity.EmailPayload;
 import cn.aiedge.mq.model.MessageEntity.SmsPayload;
 import cn.aiedge.mq.model.MessageEntity.NotificationPayload;
 import cn.aiedge.notification.channel.EmailChannel;
-import cn.aiedge.notification.entity.NotificationRecord;
 import cn.aiedge.notification.service.NotificationService;
 import com.rabbitmq.client.Channel;
 import lombok.RequiredArgsConstructor;

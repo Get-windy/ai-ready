@@ -9,7 +9,6 @@ import cn.aiedge.erp.payment.entity.PaymentItem;
 import cn.aiedge.erp.payment.enums.ReceiptStatus;
 import cn.aiedge.erp.payment.service.PaymentService;
 import cn.dev33.satoken.stp.StpUtil;
-import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;

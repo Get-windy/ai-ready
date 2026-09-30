@@ -2,8 +2,6 @@ package cn.aiedge.base.service.message;
 
 import cn.aiedge.base.entity.SysMessage;
 import cn.aiedge.base.mapper.SysMessageMapper;
-import cn.aiedge.base.service.message.impl.EmailSenderImpl;
-import cn.aiedge.base.service.message.impl.SmsSenderImpl;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.scheduling.annotation.Scheduled;

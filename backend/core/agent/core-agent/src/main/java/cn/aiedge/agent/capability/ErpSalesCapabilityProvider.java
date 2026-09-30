@@ -3,7 +3,6 @@ package cn.aiedge.agent.capability;
 import cn.aiedge.agent.annotation.AgentCapability;
 import org.springframework.stereotype.Component;
 
-import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.List;

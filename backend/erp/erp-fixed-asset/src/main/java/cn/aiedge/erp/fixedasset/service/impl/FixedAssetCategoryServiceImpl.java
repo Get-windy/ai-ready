@@ -23,7 +23,7 @@ public class FixedAssetCategoryServiceImpl implements FixedAssetCategoryService 
     private final FixedAssetCategoryRepository categoryRepository;
 
     @Override
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public FixedAssetCategoryDTO create(FixedAssetCategoryDTO dto) {
         FixedAssetCategory entity = toEntity(dto);
         entity.setCreatedBy(String.valueOf(SecurityUtils.getCurrentUserId()));
@@ -32,7 +32,7 @@ public class FixedAssetCategoryServiceImpl implements FixedAssetCategoryService 
     }
 
     @Override
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public FixedAssetCategoryDTO update(Long id, FixedAssetCategoryDTO dto) {
         FixedAssetCategory entity = categoryRepository.findById(id)
             .orElseThrow(() -> BusinessException.notFound("分类不存在: " + id));
@@ -43,7 +43,7 @@ public class FixedAssetCategoryServiceImpl implements FixedAssetCategoryService 
     }
 
     @Override
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public void delete(Long id) {
         FixedAssetCategory entity = categoryRepository.findById(id)
             .orElseThrow(() -> BusinessException.notFound("分类不存在: " + id));

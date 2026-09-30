@@ -24,14 +24,14 @@ public class QualityStandardServiceImpl implements QualityStandardService {
     private final QualityStandardMapper mapper;
 
     @Override
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public QualityStandard create(QualityStandard standard) {
         mapper.insert(standard);
         return standard;
     }
 
     @Override
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public QualityStandard update(Long id, QualityStandard standard) {
         standard.setId(id);
         mapper.updateById(standard);
@@ -39,7 +39,7 @@ public class QualityStandardServiceImpl implements QualityStandardService {
     }
 
     @Override
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public void delete(Long id) {
         mapper.deleteById(id);
     }

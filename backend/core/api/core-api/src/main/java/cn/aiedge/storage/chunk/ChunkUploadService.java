@@ -1,7 +1,6 @@
 package cn.aiedge.storage.chunk;
 
 import cn.aiedge.storage.model.StorageFile;
-import cn.aiedge.storage.service.FileStorageService;
 
 import java.io.InputStream;
 import java.util.List;

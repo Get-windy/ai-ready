@@ -74,7 +74,7 @@ public class MultiStorageServiceImpl implements FileStorageService {
     }
 
     @Override
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public StorageFile upload(InputStream inputStream, String originalName, String contentType,
                                String customPath, String bizType, String bizId) {
         try {

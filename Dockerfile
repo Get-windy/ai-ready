@@ -1,11 +1,7 @@
-# ── 前端构建阶段 ──
-FROM node:18-alpine AS frontend-builder
-WORKDIR /app/frontend
-RUN corepack enable
-COPY frontend/package.json frontend/pnpm-lock.yaml frontend/pnpm-workspace.yaml ./
-COPY frontend/packages ./packages
-COPY frontend/apps/pc-admin ./apps/pc-admin
-RUN pnpm install --frozen-lockfile && pnpm build
+# 后端镜像（生产）
+# 前端由 frontend/Dockerfile 单独构建为 nginx 镜像，不再塞进后端容器 ——
+# 原先把 pc-admin/dist 拷到 /app/static 是无效的：后端 jar 外目录不在 classpath，
+# 未配 static-locations 时根本不会被 serve。
 
 # ── 后端构建阶段 ──
 FROM maven:3.9-eclipse-temurin-17-alpine AS backend-builder
@@ -50,9 +46,15 @@ FROM eclipse-temurin:17-jre-alpine
 WORKDIR /app
 RUN addgroup -S app && adduser -S app -G app
 COPY --from=backend-builder /app/backend/core/api/core-api/target/*-exec.jar app.jar
-COPY --from=frontend-builder /app/frontend/apps/pc-admin/dist /app/static
+# 上传目录：容器内需可写，且由 compose 挂卷持久化（否则重建即丢文件）
+RUN mkdir -p /app/uploads && chown -R app:app /app/uploads
+# 生产必须显式指定 profile：不设会回落到 application.yml 的默认 dev，
+# 把调试台、DEBUG 日志、Flyway out-of-order 一并带进生产。
+ENV SPRING_PROFILES_ACTIVE=prod
 USER app
-EXPOSE 8080
+# 端口必须与 application*.yml 的 server.port 一致（5655）。
+# 历史问题：这里写 8080 而应用听 5655，导致容器永远 unhealthy、nginx 反代打不通。
+EXPOSE 5655
 HEALTHCHECK --interval=30s --timeout=5s --retries=3 \
-  CMD wget -qO- http://localhost:8080/actuator/health || exit 1
+  CMD wget -qO- http://localhost:5655/actuator/health || exit 1
 ENTRYPOINT ["java", "-Xmx512m", "-jar", "app.jar"]

@@ -36,7 +36,7 @@ import java.util.stream.Collectors;
 @Slf4j
 @Service
 @RequiredArgsConstructor
-@Transactional(readOnly = true)
+@Transactional(readOnly = true, rollbackFor = Exception.class)
 public class LedgerServiceImpl implements LedgerService {
 
     private final LedgerEntryMapper ledgerEntryMapper;
@@ -403,7 +403,7 @@ public class LedgerServiceImpl implements LedgerService {
     }
 
     @Override
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public void postToLedger(Voucher voucher) {
         List<VoucherItem> items = voucher.getItems();
         if (items == null || items.isEmpty()) {
@@ -491,7 +491,7 @@ public class LedgerServiceImpl implements LedgerService {
     }
 
     @Override
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public void closePeriod(Integer fiscalYear, Integer fiscalPeriod) {
         List<LedgerEntry> currentEntries = ledgerEntryMapper.findByFiscalYear(fiscalYear).stream()
                 .filter(e -> e.getFiscalPeriod().intValue() == fiscalPeriod.intValue())

@@ -31,7 +31,7 @@ public class PurchaseContractServiceImpl implements PurchaseContractService {
     private final PurchaseContractItemMapper itemMapper;
 
     @Override
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public PurchaseContract generateContractFromQuote(PurchaseSupplierQuote quote, List<PurchaseContractItem> items) {
         PurchaseContract contract = new PurchaseContract();
         contract.setContractNo(generateContractNo());
@@ -55,7 +55,7 @@ public class PurchaseContractServiceImpl implements PurchaseContractService {
     }
 
     @Override
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public PurchaseContract submitForApproval(Long id, String reason) {
         PurchaseContract contract = contractMapper.findById(id);
         if (contract == null) {
@@ -70,7 +70,7 @@ public class PurchaseContractServiceImpl implements PurchaseContractService {
     }
 
     @Override
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public PurchaseContract approveContract(Long id, Long approverId, String comment, boolean approved) {
         PurchaseContract contract = contractMapper.findById(id);
         if (contract == null) {
@@ -86,7 +86,7 @@ public class PurchaseContractServiceImpl implements PurchaseContractService {
     }
 
     @Override
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public PurchaseContract activateContract(Long id) {
         PurchaseContract contract = contractMapper.findById(id);
         if (contract == null) {
@@ -101,7 +101,7 @@ public class PurchaseContractServiceImpl implements PurchaseContractService {
     }
 
     @Override
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public PurchaseContract updateExecutionProgress(Long id, BigDecimal executedAmount, BigDecimal executedPercent) {
         PurchaseContract contract = contractMapper.findById(id);
         if (contract == null) {
@@ -113,7 +113,7 @@ public class PurchaseContractServiceImpl implements PurchaseContractService {
     }
 
     @Override
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public PurchaseContract completeContract(Long id) {
         PurchaseContract contract = contractMapper.findById(id);
         if (contract == null) {
@@ -128,7 +128,7 @@ public class PurchaseContractServiceImpl implements PurchaseContractService {
     }
 
     @Override
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public PurchaseContract terminateContract(Long id, String reason) {
         PurchaseContract contract = contractMapper.findById(id);
         if (contract == null) {
@@ -143,7 +143,7 @@ public class PurchaseContractServiceImpl implements PurchaseContractService {
     }
 
     @Override
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public PurchaseContract archiveContract(Long id, String archiveNo, String reason) {
         PurchaseContract contract = contractMapper.findById(id);
         if (contract == null) {
@@ -223,7 +223,7 @@ public class PurchaseContractServiceImpl implements PurchaseContractService {
     }
 
     @Override
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public PurchaseContract renewContract(Long id, int extendMonths, String reason) {
         PurchaseContract contract = contractMapper.findById(id);
         if (contract == null) {
@@ -251,7 +251,7 @@ public class PurchaseContractServiceImpl implements PurchaseContractService {
     }
 
     @Override
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public PurchaseContract modifyContract(Long id, String modificationReason, String detail) {
         PurchaseContract contract = contractMapper.findById(id);
         if (contract == null) {
@@ -312,7 +312,7 @@ public class PurchaseContractServiceImpl implements PurchaseContractService {
     }
 
     @Override
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public PurchaseContract createContract(PurchaseContract contract) {
         if (contract.getContractTitle() == null || contract.getContractTitle().isBlank()) {
             throw new IllegalArgumentException("合同标题不能为空");
@@ -341,7 +341,7 @@ public class PurchaseContractServiceImpl implements PurchaseContractService {
     }
 
     @Override
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public PurchaseContract updateContract(Long id, PurchaseContract contract) {
         PurchaseContract existing = contractMapper.findById(id);
         if (existing == null) {
@@ -360,7 +360,7 @@ public class PurchaseContractServiceImpl implements PurchaseContractService {
     }
 
     @Override
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public void deleteContract(Long id) {
         PurchaseContract existing = contractMapper.findById(id);
         if (existing == null) {

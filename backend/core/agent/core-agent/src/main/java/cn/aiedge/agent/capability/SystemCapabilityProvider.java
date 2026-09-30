@@ -1,15 +1,9 @@
 package cn.aiedge.agent.capability;
 
 import cn.aiedge.agent.annotation.AgentCapability;
-import cn.aiedge.agent.protocol.AgentCallContext;
-import cn.aiedge.agent.security.AgentCallContextHolder;
 import org.springframework.stereotype.Component;
 
-import java.time.LocalDateTime;
-import java.time.format.DateTimeFormatter;
-import java.util.List;
 import java.util.Map;
-import java.util.UUID;
 
 @Component
 @AgentCapability(code = "system", name = "系统能力", tags = {"system"})

@@ -5,7 +5,6 @@ import cn.aiedge.base.entity.SysTenant;
 import cn.aiedge.base.mapper.TenantMapper;
 import cn.aiedge.base.mapper.UserMapper;
 import cn.aiedge.base.security.PasswordEncryptor;
-import cn.aiedge.common.exception.BusinessException;
 import cn.aiedge.common.result.ApiResponse;
 import cn.aiedge.erp.printing.dto.v2.*;
 import cn.aiedge.erp.printing.entity.v2.SysPrintClient;

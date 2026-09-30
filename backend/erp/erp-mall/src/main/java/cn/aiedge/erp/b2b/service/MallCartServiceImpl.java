@@ -139,7 +139,7 @@ public class MallCartServiceImpl implements MallCartService {
     }
 
     @Override
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public CartDTO addToCart(CartAddRequest request) {
         log.info("添加购物车: productId={}, quantity={}", request.getProductId(), request.getQuantity());
         Long customerId = StpUtil.getLoginIdAsLong();
@@ -187,7 +187,7 @@ public class MallCartServiceImpl implements MallCartService {
     }
 
     @Override
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public CartDTO updateCartItem(Long id, CartAddRequest request) {
         log.info("更新购物车: id={}, quantity={}", id, request.getQuantity());
         MallCart cart = mallCartMapper.selectById(id);
@@ -203,7 +203,7 @@ public class MallCartServiceImpl implements MallCartService {
     }
 
     @Override
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public void removeFromCart(Long id) {
         log.info("删除购物车项: {}", id);
         MallCart cart = mallCartMapper.selectById(id);
@@ -215,7 +215,7 @@ public class MallCartServiceImpl implements MallCartService {
     }
 
     @Override
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public int removeBatch(List<Long> ids) {
         if (ids == null || ids.isEmpty()) {
             return 0;
@@ -230,7 +230,7 @@ public class MallCartServiceImpl implements MallCartService {
     }
 
     @Override
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public void clearCart() {
         log.info("清空购物车");
         Long customerId = StpUtil.getLoginIdAsLong();

@@ -45,7 +45,7 @@ public class ExternalOrderServiceImpl implements ExternalOrderService {
     }
 
     @Override
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public ExternalOrderRaw receiveCallback(String channelCode, String callbackData) {
         // 幂等校验 - 先解析订单ID
         ExternalChannelAdapter adapter = getAdapterMap().get(channelCode);
@@ -142,7 +142,7 @@ public class ExternalOrderServiceImpl implements ExternalOrderService {
     }
 
     @Override
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public int processRawOrders(int limit) {
         List<ExternalOrderRaw> pending = rawMapper.selectPending(0, limit);
         int successCount = 0;
@@ -166,7 +166,7 @@ public class ExternalOrderServiceImpl implements ExternalOrderService {
     }
 
     @Override
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public Long convertAndSave(Long rawId) {
         ExternalOrderRaw raw = rawMapper.selectById(rawId);
         if (raw == null) {
@@ -200,7 +200,7 @@ public class ExternalOrderServiceImpl implements ExternalOrderService {
     }
 
     @Override
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public boolean retry(Long rawId) {
         ExternalOrderRaw raw = rawMapper.selectById(rawId);
         if (raw == null) {

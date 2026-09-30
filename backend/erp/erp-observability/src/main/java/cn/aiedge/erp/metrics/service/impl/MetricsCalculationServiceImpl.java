@@ -57,7 +57,7 @@ public class MetricsCalculationServiceImpl implements MetricsCalculationService 
     private final JdbcTemplate jdbcTemplate;
 
     @Override
-    @Transactional(propagation = Propagation.NOT_SUPPORTED, readOnly = true)
+    @Transactional(propagation = Propagation.NOT_SUPPORTED, readOnly = true, rollbackFor = Exception.class)
     public BigDecimal calculateMetric(BusinessMetric metric, LocalDateTime calculationTime) {
         log.debug("Calculating metric: {} at {}", metric.getMetricCode(), calculationTime);
 
@@ -83,7 +83,7 @@ public class MetricsCalculationServiceImpl implements MetricsCalculationService 
     }
 
     @Override
-    @Transactional(propagation = Propagation.NOT_SUPPORTED, readOnly = true)
+    @Transactional(propagation = Propagation.NOT_SUPPORTED, readOnly = true, rollbackFor = Exception.class)
     public Map<String, BigDecimal> calculateMetricsByType(MetricType type, LocalDateTime calculationTime) {
         log.info("Calculating all metrics for type: {} at {}", type, calculationTime);
 
@@ -138,7 +138,7 @@ public class MetricsCalculationServiceImpl implements MetricsCalculationService 
     }
 
     @Override
-    @Transactional(propagation = Propagation.NOT_SUPPORTED, readOnly = true)
+    @Transactional(propagation = Propagation.NOT_SUPPORTED, readOnly = true, rollbackFor = Exception.class)
     public BigDecimal calculateOrderMetric(String metricCode, LocalDateTime calculationTime) {
         switch (metricCode) {
             case "order_total_today":
@@ -236,7 +236,7 @@ public class MetricsCalculationServiceImpl implements MetricsCalculationService 
     }
 
     @Override
-    @Transactional(propagation = Propagation.NOT_SUPPORTED, readOnly = true)
+    @Transactional(propagation = Propagation.NOT_SUPPORTED, readOnly = true, rollbackFor = Exception.class)
     public BigDecimal calculateInventoryMetric(String metricCode, LocalDateTime calculationTime) {
         switch (metricCode) {
             case "inventory_total_value":
@@ -315,7 +315,7 @@ public class MetricsCalculationServiceImpl implements MetricsCalculationService 
     }
 
     @Override
-    @Transactional(propagation = Propagation.NOT_SUPPORTED, readOnly = true)
+    @Transactional(propagation = Propagation.NOT_SUPPORTED, readOnly = true, rollbackFor = Exception.class)
     public BigDecimal calculateUserMetric(String metricCode, LocalDateTime calculationTime) {
         switch (metricCode) {
             case "user_active_today":
@@ -396,7 +396,7 @@ public class MetricsCalculationServiceImpl implements MetricsCalculationService 
     }
 
     @Override
-    @Transactional(propagation = Propagation.NOT_SUPPORTED, readOnly = true)
+    @Transactional(propagation = Propagation.NOT_SUPPORTED, readOnly = true, rollbackFor = Exception.class)
     public BigDecimal calculateSalesMetric(String metricCode, LocalDateTime calculationTime) {
         switch (metricCode) {
             case "sales_revenue_today":
@@ -512,13 +512,13 @@ public class MetricsCalculationServiceImpl implements MetricsCalculationService 
     }
 
     @Override
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public void saveMetricData(MetricData metricData) {
         metricDataRepository.save(metricData);
     }
 
     @Override
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public void batchSaveMetricData(List<MetricData> metricDataList) {
         metricDataRepository.saveAll(metricDataList);
     }

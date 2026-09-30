@@ -1,7 +1,6 @@
 package cn.aiedge.erp.monitor.service.impl;
 
 import cn.aiedge.erp.monitor.entity.BusinessMetric;
-import cn.aiedge.erp.monitor.enums.MetricPeriod;
 import cn.aiedge.erp.monitor.enums.MetricStatus;
 import cn.aiedge.erp.monitor.enums.MetricType;
 import cn.aiedge.erp.monitor.mapper.MonitorBusinessMetricMapper;
@@ -329,7 +328,7 @@ public class MetricCollectorServiceImpl implements MetricCollectorService {
     }
 
     @Override
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public int batchCollectAndSave(Long tenantId, List<String> metricTypes) {
         LocalDateTime statTime = LocalDateTime.now();
         List<BusinessMetric> allMetrics = new ArrayList<>();

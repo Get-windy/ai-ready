@@ -2,7 +2,6 @@ package cn.aiedge.base.config;
 
 import cn.aiedge.base.entity.*;
 import cn.aiedge.base.mapper.SysPermissionMapper;
-import cn.aiedge.base.mapper.SysRoleBillTypeMapper;
 import cn.aiedge.base.mapper.SysRolePermissionMapper;
 import cn.aiedge.base.security.SecurityContext;
 import cn.aiedge.base.service.*;

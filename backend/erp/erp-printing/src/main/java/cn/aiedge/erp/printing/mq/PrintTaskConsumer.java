@@ -22,7 +22,7 @@ public class PrintTaskConsumer {
     private final SysPrintTaskMapper taskMapper;
 
     @RabbitListener(queues = "${print.status.queue:print.status.queue}")
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public void handleStatusUpdate(PrintTaskProducer.StatusMessage message) {
         if (message == null || message.taskId() == null) return;
 

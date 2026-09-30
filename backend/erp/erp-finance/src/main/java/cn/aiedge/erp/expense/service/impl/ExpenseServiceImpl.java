@@ -40,7 +40,7 @@ public class ExpenseServiceImpl implements ExpenseService {
     private final ExpenseAccountingService expenseAccountingService;
 
     @Override
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public ExpenseApplicationDTO applyExpense(ExpenseRequest request) {
         ExpenseApplication application = new ExpenseApplication();
         application.setApplicationCode(generateApplicationCode());
@@ -96,7 +96,7 @@ public class ExpenseServiceImpl implements ExpenseService {
     }
 
     @Override
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public ExpenseApplicationDTO updateExpense(Long id, ExpenseRequest request) {
         ExpenseApplication application = expenseApplicationRepository.findById(id)
                 .orElseThrow(() -> BusinessException.notFound("费用单不存在: " + id));
@@ -144,7 +144,7 @@ public class ExpenseServiceImpl implements ExpenseService {
     }
 
     @Override
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public void deleteExpense(Long id) {
         ExpenseApplication application = expenseApplicationRepository.findById(id)
                 .orElseThrow(() -> BusinessException.notFound("费用单不存在: " + id));
@@ -160,7 +160,7 @@ public class ExpenseServiceImpl implements ExpenseService {
     }
 
     @Override
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public ExpenseApplicationDTO submitForApproval(Long id) {
         ExpenseApplication application = expenseApplicationRepository.findById(id)
                 .orElseThrow(() -> BusinessException.notFound("费用单不存在: " + id));
@@ -206,7 +206,7 @@ public class ExpenseServiceImpl implements ExpenseService {
     }
 
     @Override
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public ExpenseApplicationDTO approveExpense(Long id, String comment) {
         ExpenseApplication application = expenseApplicationRepository.findById(id)
                 .orElseThrow(() -> BusinessException.notFound("费用单不存在: " + id));
@@ -277,7 +277,7 @@ public class ExpenseServiceImpl implements ExpenseService {
     }
 
     @Override
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public ExpenseApplicationDTO rejectExpense(Long id, String reason) {
         ExpenseApplication application = expenseApplicationRepository.findById(id)
                 .orElseThrow(() -> BusinessException.notFound("费用单不存在: " + id));
@@ -316,7 +316,7 @@ public class ExpenseServiceImpl implements ExpenseService {
     }
 
     @Override
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public ExpenseApplicationDTO withdrawApplication(Long id) {
         ExpenseApplication application = expenseApplicationRepository.findById(id)
                 .orElseThrow(() -> BusinessException.notFound("费用单不存在: " + id));

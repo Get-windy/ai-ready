@@ -66,7 +66,7 @@ public class FixedAssetDepreciationServiceImpl implements FixedAssetDepreciation
     }
 
     @Override
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public List<FixedAssetDepreciationDTO> batchCalculate() {
         List<FixedAsset> activeAssets = fixedAssetRepository.findByStatus("active");
         String period = LocalDate.now().format(DateTimeFormatter.ofPattern("yyyy-MM"));

@@ -37,7 +37,7 @@ import java.util.stream.Collectors;
 @Slf4j
 @Service
 @RequiredArgsConstructor
-@Transactional(readOnly = true)
+@Transactional(readOnly = true, rollbackFor = Exception.class)
 public class VoucherServiceImpl implements VoucherService {
 
     /** 无租户上下文时回落的租户（定时任务/初始化场景，与既有初始化数据一致） */
@@ -63,7 +63,7 @@ public class VoucherServiceImpl implements VoucherService {
     private final LedgerService ledgerService;
 
     @Override
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public VoucherDTO create(VoucherDTO dto) {
         // 验证借贷平衡
         BigDecimal totalDebit = BigDecimal.ZERO;
@@ -137,7 +137,7 @@ public class VoucherServiceImpl implements VoucherService {
     }
 
     @Override
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public VoucherDTO update(Long id, VoucherDTO dto) {
         Voucher voucher = voucherMapper.selectById(id);
         if (voucher == null) {
@@ -224,7 +224,7 @@ public class VoucherServiceImpl implements VoucherService {
     }
 
     @Override
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public VoucherDTO audit(Long id, String auditor) {
         Voucher voucher = voucherMapper.selectById(id);
         if (voucher == null) {
@@ -247,7 +247,7 @@ public class VoucherServiceImpl implements VoucherService {
     }
 
     @Override
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public VoucherDTO post(Long id, String poster) {
         Voucher voucher = voucherMapper.selectById(id);
         if (voucher == null) {
@@ -273,7 +273,7 @@ public class VoucherServiceImpl implements VoucherService {
     }
 
     @Override
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public VoucherDTO reverse(Long id, String reason) {
         Voucher original = voucherMapper.selectById(id);
         if (original == null) {
@@ -357,7 +357,7 @@ public class VoucherServiceImpl implements VoucherService {
     }
 
     @Override
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public void deleteBatch(List<Long> ids) {
         for (Long id : ids) {
             Voucher voucher = voucherMapper.selectById(id);

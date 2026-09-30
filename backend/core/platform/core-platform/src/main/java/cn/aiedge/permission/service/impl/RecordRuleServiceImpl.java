@@ -2,13 +2,11 @@ package cn.aiedge.permission.service.impl;
 
 import cn.aiedge.permission.dto.*;
 import cn.aiedge.permission.entity.RecordRule;
-import cn.aiedge.permission.enums.PermissionType;
 import cn.aiedge.permission.mapper.RecordRuleMapper;
 import cn.aiedge.permission.service.RecordRuleService;
 import cn.hutool.core.util.IdUtil;
 import cn.hutool.core.util.StrUtil;
 import cn.hutool.json.JSONArray;
-import cn.hutool.json.JSONObject;
 import cn.hutool.json.JSONUtil;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
@@ -51,7 +49,7 @@ public class RecordRuleServiceImpl implements RecordRuleService {
     private final AtomicBoolean loadingEnabledModels = new AtomicBoolean(false);
 
     @Override
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public RecordRule createRule(RecordRuleCreateRequest request) {
         RecordRule rule = new RecordRule();
         rule.setRuleCode("RR" + IdUtil.fastSimpleUUID().substring(0, 8));
@@ -73,7 +71,7 @@ public class RecordRuleServiceImpl implements RecordRuleService {
     }
 
     @Override
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public RecordRule updateRule(Long id, RecordRuleCreateRequest request) {
         RecordRule rule = ruleMapper.selectById(id);
         if (rule == null) {
@@ -134,14 +132,14 @@ public class RecordRuleServiceImpl implements RecordRuleService {
     }
 
     @Override
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public void deleteRule(Long id) {
         ruleMapper.deleteById(id);
         invalidateEnabledModelsCache();
     }
 
     @Override
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public void activateRule(Long id) {
         RecordRule rule = ruleMapper.selectById(id);
         if (rule != null) {
@@ -152,7 +150,7 @@ public class RecordRuleServiceImpl implements RecordRuleService {
     }
 
     @Override
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public void deactivateRule(Long id) {
         RecordRule rule = ruleMapper.selectById(id);
         if (rule != null) {

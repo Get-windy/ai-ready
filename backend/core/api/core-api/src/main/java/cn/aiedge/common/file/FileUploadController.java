@@ -54,11 +54,14 @@ public class FileUploadController {
     private static final long MAX_FILE_SIZE = 20L * 1024 * 1024;
 
     private static final Set<String> ALLOWED_EXT = Set.of(
-            "jpg", "jpeg", "png", "gif", "bmp", "webp", "svg",
+            "jpg", "jpeg", "png", "gif", "bmp", "webp",
             "pdf", "doc", "docx", "xls", "xlsx", "ppt", "pptx", "txt", "csv", "zip", "rar", "mp4", "mp3");
 
+    // 2026-09-30 起 svg 被列为禁止类型：SVG 是 XML，可内嵌 <script>，
+    // 而 /api/file/view/** 免鉴权且以 image/svg+xml 内联回显 —— 上传即存储型 XSS。
+    // 即便补了响应头，也不应把「可执行脚本的文档格式」当图片放行。
     private static final Set<String> DENIED_EXT = Set.of(
-            "exe", "bat", "cmd", "sh", "js", "vbs", "php", "asp", "aspx", "jsp", "jspx", "html", "htm");
+            "svg", "exe", "bat", "cmd", "sh", "js", "vbs", "php", "asp", "aspx", "jsp", "jspx", "html", "htm");
 
     /** 访问路径白名单形态：yyyy/MM/dd/{32位uuid}.{ext} */
     private static final Pattern SAFE_RELATIVE = Pattern.compile("^\\d{4}/\\d{2}/\\d{2}/[a-f0-9]{32}\\.[a-z0-9]{1,8}$");
@@ -68,7 +71,6 @@ public class FileUploadController {
             Map.entry("png", MediaType.IMAGE_PNG), Map.entry("gif", MediaType.IMAGE_GIF),
             Map.entry("bmp", MediaType.parseMediaType("image/bmp")),
             Map.entry("webp", MediaType.parseMediaType("image/webp")),
-            Map.entry("svg", MediaType.parseMediaType("image/svg+xml")),
             Map.entry("pdf", MediaType.APPLICATION_PDF));
 
     @PostMapping("/upload")
@@ -124,6 +126,9 @@ public class FileUploadController {
         MediaType mediaType = MEDIA_TYPES.getOrDefault(extensionOf(relative), MediaType.APPLICATION_OCTET_STREAM);
         return ResponseEntity.ok()
                 .contentType(mediaType)
+                // 上传内容不可信：禁止浏览器 MIME 嗅探；并阻断被当作 HTML 直接打开时的同源脚本执行
+                .header("X-Content-Type-Options", "nosniff")
+                .header("Content-Security-Policy", "default-src 'none'; style-src 'unsafe-inline'; sandbox")
                 .cacheControl(CacheControl.maxAge(java.time.Duration.ofDays(365)).cachePublic())
                 .body(bytes);
     }

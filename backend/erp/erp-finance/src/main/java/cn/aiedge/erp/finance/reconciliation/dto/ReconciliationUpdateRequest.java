@@ -2,7 +2,6 @@ package cn.aiedge.erp.finance.reconciliation.dto;
 
 import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.Data;
-import java.math.BigDecimal;
 
 /**
  * 对账记录更新请求

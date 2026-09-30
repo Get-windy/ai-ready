@@ -168,7 +168,7 @@ public class MallOrderServiceImpl implements MallOrderService {
     // ==================== 核心业务方法 ====================
 
     @Override
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public OrderDetailDTO createOrder(OrderCreateRequest request) {
         log.info("创建商城订单");
         Long userId = StpUtil.getLoginIdAsLong();
@@ -527,7 +527,7 @@ public class MallOrderServiceImpl implements MallOrderService {
     }
 
     @Override
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public void cancelOrder(Long id) {
         log.info("取消订单: {}", id);
         ErpSaleOrderMall order = requireMyOrder(id);
@@ -547,7 +547,7 @@ public class MallOrderServiceImpl implements MallOrderService {
     }
 
     @Override
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public void confirmOrder(Long id) {
         log.info("确认收货: {}", id);
         ErpSaleOrderMall order = requireMyOrder(id);

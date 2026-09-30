@@ -1,0 +1,38 @@
+# Alertmanager 路由配置
+#
+# 默认 receiver 只做「不丢弃」的处理：把告警转发到下面配置的 webhook。
+# 上线前请把 webhook 地址替换为实际的通知入口（企业微信/钉钉机器人，
+# 或平台的告警接收端点），否则告警只会停留在 Alertmanager UI 里没人看到。
+
+route:
+  receiver: 'default'
+  group_by: ['alertname', 'severity']
+  group_wait: 30s
+  group_interval: 5m
+  # 同一条告警 4 小时内不重复通知
+  repeat_interval: 4h
+
+  routes:
+    # critical 立刻发，且缩短重复间隔
+    - matchers:
+        - severity = critical
+      receiver: 'default'
+      group_wait: 10s
+      repeat_interval: 1h
+
+receivers:
+  - name: 'default'
+    webhook_configs:
+      # ⚠️ 替换为真实的通知地址。企业微信机器人形如：
+      #   https://qyapi.weixin.qq.com/cgi-bin/webhook/send?key=xxx
+      # 钉钉机器人形如：
+      #   https://oapi.dingtalk.com/robot/send?access_token=xxx
+      # 两者都接受 Alertmanager 默认的 JSON 结构（需要各自做一层字段映射）。
+      - url: 'http://backend:5655/api/webhook/alertmanager'
+        send_resolved: true
+
+inhibit_rules:
+  # 实例整个挂了的时候，不再重复报该实例上的资源类告警
+  - source_matchers: [severity = critical, alertname = BackendDown]
+    target_matchers: [severity =~ "warning|critical"]
+    equal: ['instance']

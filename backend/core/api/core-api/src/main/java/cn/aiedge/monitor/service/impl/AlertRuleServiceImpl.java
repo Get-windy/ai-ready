@@ -4,6 +4,7 @@ import cn.aiedge.monitor.mapper.AlertHistoryMapper;
 import cn.aiedge.monitor.mapper.AlertRuleMapper;
 import cn.aiedge.monitor.model.AlertHistory;
 import cn.aiedge.monitor.model.AlertRule;
+import cn.aiedge.base.service.MessageService;
 import cn.aiedge.monitor.service.AlertRuleService;
 import cn.aiedge.webhook.dto.WebhookPayload;
 import cn.aiedge.webhook.entity.Webhook;
@@ -26,6 +27,13 @@ public class AlertRuleServiceImpl implements AlertRuleService {
 
     private final AlertRuleMapper alertRuleMapper;
     private final AlertHistoryMapper alertHistoryMapper;
+
+    /**
+     * 平台消息底座：邮件/短信告警统一走它，而不是在本类里直接连 SMTP 或短信网关。
+     * 底座负责落 {@code sys_message} → 由 {@code MessageSendTask} 消费发送，
+     * 并统一承担重试与发送状态留痕。core-base 是核心模块，此 bean 必然存在。
+     */
+    private final MessageService messageService;
 
     /**
      * 同一指标的告警**静默期**（分钟）。
@@ -232,16 +240,67 @@ public class AlertRuleServiceImpl implements AlertRuleService {
 
         switch (notifyType.toLowerCase()) {
             case "email":
-                log.info("[EMAIL] Sending alert to {}: {}", rule.getNotifyTargets(), message);
+                sendEmailNotification(rule, alert);
                 break;
             case "sms":
-                log.info("[SMS] Sending alert to {}: {}", rule.getNotifyTargets(), message);
+                sendSmsNotification(rule, alert);
                 break;
             case "webhook":
                 sendWebhookNotification(rule, alert);
                 break;
             default:
-                log.info("[{}] Sending alert to {}: {}", notifyType, rule.getNotifyTargets(), message);
+                log.warn("[ALERT] 未知通知渠道 {}（规则 {}），本条告警仅落库、未外发",
+                        notifyType, rule.getRuleName());
+        }
+    }
+
+    /**
+     * 邮件告警：投递到平台消息底座（落 sys_message，由 MessageSendTask 消费）。
+     *
+     * <p>2026-09-30 前这里只打一行日志就返回「成功」，规则配了邮件却收不到任何东西。</p>
+     */
+    private void sendEmailNotification(AlertRule rule, Map<String, Object> alert) {
+        String targets = rule.getNotifyTargets();
+        String message = (String) alert.get("message");
+        if (targets == null || targets.isBlank()) {
+            log.warn("[EMAIL] 告警规则 {} 未配置收件人，跳过", rule.getRuleName());
+            return;
+        }
+        for (String addr : targets.split("[,;\\s]+")) {
+            if (addr.isBlank()) {
+                continue;
+            }
+            try {
+                // receiverId 传 null：告警收件人常是外部邮箱，不对应系统用户
+                messageService.sendEmail(null, addr.trim(),
+                        "[告警] " + rule.getRuleName(), message, "sys_alert_rule", rule.getId());
+                log.info("[EMAIL] 告警已投递到消息底座: rule={} → {}", rule.getRuleName(), addr.trim());
+            } catch (Exception e) {
+                // 告警外发失败不应影响指标采集主流程
+                log.error("[EMAIL] 告警投递失败: rule={} → {}", rule.getRuleName(), addr.trim(), e);
+            }
+        }
+    }
+
+    /** 短信告警：同 {@link #sendEmailNotification}，走底座 sendSms（网关未配置时由底座记录失败原因并重试） */
+    private void sendSmsNotification(AlertRule rule, Map<String, Object> alert) {
+        String targets = rule.getNotifyTargets();
+        String message = (String) alert.get("message");
+        if (targets == null || targets.isBlank()) {
+            log.warn("[SMS] 告警规则 {} 未配置接收号码，跳过", rule.getRuleName());
+            return;
+        }
+        for (String phone : targets.split("[,;\\s]+")) {
+            if (phone.isBlank()) {
+                continue;
+            }
+            try {
+                messageService.sendSms(null, phone.trim(),
+                        "[告警] " + rule.getRuleName(), message, "sys_alert_rule", rule.getId());
+                log.info("[SMS] 告警已投递到消息底座: rule={} → {}", rule.getRuleName(), phone.trim());
+            } catch (Exception e) {
+                log.error("[SMS] 告警投递失败: rule={} → {}", rule.getRuleName(), phone.trim(), e);
+            }
         }
     }
 

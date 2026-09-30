@@ -2,7 +2,6 @@ package cn.aiedge.customfield.dto;
 
 import lombok.Data;
 
-import java.util.Map;
 
 @Data
 public class CustomFieldCreateRequest {

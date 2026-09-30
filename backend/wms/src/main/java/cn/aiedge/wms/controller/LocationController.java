@@ -7,7 +7,6 @@ import cn.aiedge.wms.warehouse.dto.LocationQuery;
 import cn.aiedge.wms.warehouse.service.WarehouseService;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import io.swagger.v3.oas.annotations.Operation;
-import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.servlet.http.HttpServletResponse;
 import jakarta.validation.Valid;

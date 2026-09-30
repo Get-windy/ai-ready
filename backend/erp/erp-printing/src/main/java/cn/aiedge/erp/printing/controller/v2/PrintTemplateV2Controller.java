@@ -20,7 +20,6 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.bind.annotation.*;
 
-import java.util.HashMap;
 import java.util.Map;
 import cn.dev33.satoken.annotation.SaCheckPermission;
 
@@ -69,7 +68,7 @@ public class PrintTemplateV2Controller {
     @Operation(summary = "创建模板")
     @SaCheckPermission("print:template:create")
     @PostMapping
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public ResponseEntity<ApiResponse<Object>> create(
             @Valid @RequestBody PrintTemplateCreateRequest request,
             @RequestHeader(required = false) Long tenantId,
@@ -109,7 +108,7 @@ public class PrintTemplateV2Controller {
     @Operation(summary = "更新模板")
     @SaCheckPermission("print:template:update")
     @PutMapping("/{id}")
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public ResponseEntity<ApiResponse<Object>> update(
             @PathVariable Long id,
             @RequestBody PrintTemplateCreateRequest request,
@@ -186,7 +185,7 @@ public class PrintTemplateV2Controller {
     @Operation(summary = "删除模板")
     @SaCheckPermission("print:template:delete")
     @DeleteMapping("/{id}")
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public ResponseEntity<ApiResponse<Object>> delete(@PathVariable Long id, @RequestHeader(required = false) Long tenantId) {
         Long resolvedTenantId = resolveTenantId(tenantId);
         SysPrintTemplate entity = templateMapper.selectById(id);
@@ -200,7 +199,7 @@ public class PrintTemplateV2Controller {
     @Operation(summary = "发布模板")
     @SaCheckPermission("print:template:publish")
     @PutMapping("/{id}/publish")
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public ResponseEntity<ApiResponse<Object>> publish(@PathVariable Long id, @RequestHeader(required = false) Long tenantId) {
         Long resolvedTenantId = resolveTenantId(tenantId);
         SysPrintTemplate entity = templateMapper.selectById(id);
@@ -215,7 +214,7 @@ public class PrintTemplateV2Controller {
     @Operation(summary = "复制模板")
     @SaCheckPermission("print:template:copy")
     @PostMapping("/{id}/copy")
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public ResponseEntity<ApiResponse<Object>> copy(
             @PathVariable Long id,
             @RequestParam String newName,

@@ -39,7 +39,7 @@ import java.util.Set;
 @Slf4j
 @Service
 @RequiredArgsConstructor
-@Transactional(readOnly = true)
+@Transactional(readOnly = true, rollbackFor = Exception.class)
 public class ExpenseAnalyticsServiceImpl implements ExpenseAnalyticsService {
 
     private final JdbcTemplate jdbcTemplate;

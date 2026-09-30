@@ -15,15 +15,20 @@ import net.sf.jsqlparser.expression.operators.relational.EqualsTo;
 import net.sf.jsqlparser.expression.operators.relational.InExpression;
 import net.sf.jsqlparser.expression.operators.relational.ParenthesedExpressionList;
 import net.sf.jsqlparser.schema.Column;
+import net.sf.jsqlparser.statement.delete.Delete;
 import net.sf.jsqlparser.statement.select.PlainSelect;
 import net.sf.jsqlparser.statement.select.Select;
+import net.sf.jsqlparser.statement.update.Update;
 import org.apache.ibatis.executor.Executor;
+import org.apache.ibatis.executor.statement.StatementHandler;
 import org.apache.ibatis.mapping.BoundSql;
 import org.apache.ibatis.mapping.MappedStatement;
+import org.apache.ibatis.mapping.SqlCommandType;
 import org.apache.ibatis.session.ResultHandler;
 import org.apache.ibatis.session.RowBounds;
 
 import java.lang.reflect.Method;
+import java.sql.Connection;
 import java.sql.SQLException;
 import java.util.Map;
 import java.util.Optional;
@@ -127,6 +132,82 @@ public class DataPermissionInterceptor extends JsqlParserSupport implements Inne
     }
 
     /**
+     * 写操作（UPDATE / DELETE）的行级约束。
+     *
+     * <p>2026-09-30 补。此前本拦截器只重写 {@code beforeQuery}，于是「行级数据范围」只约束读：
+     * 用户在列表里看不到别的部门的数据，却仍能直接改/删它们（越权写）。</p>
+     *
+     * <p><b>为什么挂在 beforePrepare</b>：{@code beforeQuery} 只对 SELECT 触发，且写语句拿不到
+     * BoundSql；{@code beforePrepare} 能通过 StatementHandler 取到 BoundSql 并改写 SQL
+     * —— 这正是 MyBatis-Plus 官方租户插件（TenantLineInnerInterceptor）处理写语句的同一手法。</p>
+     *
+     * <p>判定口径与查询侧完全一致：仅当管理员为该表启用了数据权限控制、且当前用户非超管时注入。
+     * 未配置任何表时 {@code getEnabledDataScopeTables()} 为空 → 直接返回，
+     * 绝大多数写语句走这条零开销路径，行为与改造前无差异。</p>
+     */
+    @Override
+    public void beforePrepare(StatementHandler sh, Connection connection, Integer transactionTimeout) {
+        PluginUtils.MPStatementHandler mpSh = PluginUtils.mpStatementHandler(sh);
+        MappedStatement ms = mpSh.mappedStatement();
+        SqlCommandType commandType = ms.getSqlCommandType();
+        if (commandType != SqlCommandType.UPDATE && commandType != SqlCommandType.DELETE) {
+            return;
+        }
+
+        BoundSql boundSql = mpSh.boundSql();
+        String mainTable = resolveWriteTable(boundSql.getSql());
+        if (mainTable == null) {
+            return;
+        }
+        // 与查询侧同一判定：该表是否在「已启用数据权限控制」的清单里
+        if (!permissionService.getEnabledDataScopeTables().contains(mainTable.toLowerCase())) {
+            return;
+        }
+
+        Long userId = permissionService.getCurrentUserId();
+        if (userId == null || permissionService.isSuperAdmin()) {
+            return;
+        }
+
+        DataPermission.DataScopeType scopeType = getDataScopeFromUserRole();
+        Expression whereExpression = buildWhereExpression("dept_id", scopeType, userId, mainTable);
+        if (whereExpression != null) {
+            PluginUtils.MPBoundSql mpBs = PluginUtils.mpBoundSql(boundSql);
+            mpBs.sql(parserSingle(mpBs.sql(), whereExpression));
+        }
+    }
+
+    /**
+     * 解析 UPDATE / DELETE 的目标表名。
+     *
+     * <p>只支持**单表写**（不带 JOIN）：带 JOIN 的写语句里裸列名（如 {@code dept_id}）可能歧义，
+     * 与查询侧同一取舍 —— 宁可放弃过滤，也不生成语义不明的 SQL。</p>
+     *
+     * @return 目标表名；解析失败或带 JOIN 时返回 null
+     */
+    static String resolveWriteTable(String sql) {
+        try {
+            net.sf.jsqlparser.statement.Statement statement =
+                    net.sf.jsqlparser.parser.CCJSqlParserUtil.parse(sql);
+            if (statement instanceof Update update) {
+                if (update.getJoins() != null && !update.getJoins().isEmpty()) {
+                    return null;
+                }
+                return update.getTable() == null ? null : update.getTable().getName();
+            }
+            if (statement instanceof Delete delete) {
+                if (delete.getJoins() != null && !delete.getJoins().isEmpty()) {
+                    return null;
+                }
+                return delete.getTable() == null ? null : delete.getTable().getName();
+            }
+        } catch (Exception e) {
+            log.debug("解析写语句目标表失败: {}", e.getMessage());
+        }
+        return null;
+    }
+
+    /**
      * 表级自动模式判定：当前 SQL 的主表是否在「已启用数据权限控制」的表清单里。
      *
      * <p>先用 {@code contains} 做廉价粗筛（启用表通常个位数），命中才做 JSQLParser 解析，
@@ -200,11 +281,33 @@ public class DataPermissionInterceptor extends JsqlParserSupport implements Inne
             return;
         }
         PlainSelect plainSelect = (PlainSelect) select.getSelectBody();
-        if (plainSelect.getWhere() == null) {
-            plainSelect.setWhere(whereExpression);
-        } else {
-            plainSelect.setWhere(new AndExpression(plainSelect.getWhere(), whereExpression));
+        plainSelect.setWhere(mergeWhere(plainSelect.getWhere(), whereExpression));
+    }
+
+    /**
+     * UPDATE 的行级约束重写（由 beforePrepare → parserSingle 分发到这里）。
+     * 原有 WHERE 在前、数据权限条件在后，便于排查时辨认哪一段是注入的。
+     */
+    @Override
+    protected void processUpdate(Update update, int index, String sql, Object obj) {
+        if (!(obj instanceof Expression whereExpression)) {
+            return;
         }
+        update.setWhere(mergeWhere(update.getWhere(), whereExpression));
+    }
+
+    /** DELETE 的行级约束重写（同上） */
+    @Override
+    protected void processDelete(Delete delete, int index, String sql, Object obj) {
+        if (!(obj instanceof Expression whereExpression)) {
+            return;
+        }
+        delete.setWhere(mergeWhere(delete.getWhere(), whereExpression));
+    }
+
+    /** 把数据权限条件并入原有 WHERE；原条件为空时直接取新条件 */
+    private static Expression mergeWhere(Expression original, Expression extra) {
+        return original == null ? extra : new AndExpression(original, extra);
     }
 
     /**

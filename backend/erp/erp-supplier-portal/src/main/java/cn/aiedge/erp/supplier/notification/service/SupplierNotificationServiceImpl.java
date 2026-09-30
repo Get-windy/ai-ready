@@ -13,7 +13,6 @@ import cn.aiedge.erp.supplier.notification.model.DateRange;
 import cn.aiedge.erp.supplier.notification.repository.SupplierNotificationConfigRepository;
 import cn.aiedge.erp.supplier.notification.repository.SupplierNotificationRecordRepository;
 import cn.aiedge.erp.supplier.service.SupplierService;
-import cn.aiedge.notification.channel.NotificationChannel;
 import cn.aiedge.notification.entity.NotificationRecord;
 import cn.aiedge.notification.service.NotificationService;
 import com.fasterxml.jackson.core.JsonProcessingException;
@@ -28,7 +27,6 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDateTime;
-import java.time.temporal.ChronoUnit;
 import java.util.*;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ConcurrentHashMap;
@@ -57,7 +55,7 @@ public class SupplierNotificationServiceImpl implements SupplierNotificationServ
     private final Map<Long, SupplierNotificationConfig> configCache = new ConcurrentHashMap<>();
 
     @Override
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public NotificationResult sendNotification(SupplierNotificationRequest request) {
         try {
             log.info("开始发送供应商通知: supplierId={}, templateCode={}", 
@@ -111,7 +109,7 @@ public class SupplierNotificationServiceImpl implements SupplierNotificationServ
 
     @Override
     @Async
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public CompletableFuture<BatchNotificationResult> sendBatchNotifications(
             List<SupplierNotificationRequest> requests) {
         BatchNotificationResult result = new BatchNotificationResult();
@@ -144,7 +142,7 @@ public class SupplierNotificationServiceImpl implements SupplierNotificationServ
     }
 
     @Override
-    @Transactional(readOnly = true)
+    @Transactional(readOnly = true, rollbackFor = Exception.class)
     public SupplierNotificationConfig getConfig(Long supplierId) {
         // 先从缓存获取
         SupplierNotificationConfig cached = configCache.get(supplierId);
@@ -167,7 +165,7 @@ public class SupplierNotificationServiceImpl implements SupplierNotificationServ
     }
 
     @Override
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public void updateConfig(Long supplierId, SupplierNotificationConfig config) {
         config.setSupplierId(supplierId);
         config.setUpdatedAt(LocalDateTime.now());
@@ -181,7 +179,7 @@ public class SupplierNotificationServiceImpl implements SupplierNotificationServ
     }
 
     @Override
-    @Transactional(readOnly = true)
+    @Transactional(readOnly = true, rollbackFor = Exception.class)
     public List<SupplierNotificationRecord> getHistory(Long supplierId, DateRange range) {
         LocalDateTime start = range.getStart();
         LocalDateTime end = range.getEnd();
@@ -192,7 +190,7 @@ public class SupplierNotificationServiceImpl implements SupplierNotificationServ
     }
 
     @Override
-    @Transactional(readOnly = true)
+    @Transactional(readOnly = true, rollbackFor = Exception.class)
     public NotificationStatistics getStatistics(Long supplierId, DateRange range) {
         LocalDateTime start = range.getStart();
         LocalDateTime end = range.getEnd();

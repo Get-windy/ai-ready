@@ -2,7 +2,6 @@ package cn.aiedge.permission.vo;
 
 import lombok.Data;
 
-import java.util.List;
 import java.util.Set;
 
 /**

@@ -1,5 +1,13 @@
 version: '3.8'
 
+# 生产编排。启动前必须设置 DB_PASSWORD（compose 的 :? 语法会在缺失时直接报错，
+# 不再回落到 postgres 这种公开弱口令）。
+#
+#   DB_PASSWORD=<强口令> docker compose up -d
+#
+# 访问入口是 frontend（80 端口，nginx 静态资源 + /api 反代到 backend:5655）；
+# 后端与同步引擎只绑本机回环，不直接对外。
+
 services:
   # PostgreSQL数据库
   postgres:
@@ -8,9 +16,10 @@ services:
     environment:
       POSTGRES_DB: ai-ready
       POSTGRES_USER: postgres
-      POSTGRES_PASSWORD: ${DB_PASSWORD:-postgres}
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?必须设置 DB_PASSWORD 环境变量}
     ports:
-      - "5432:5432"
+      # 只绑回环：数据库不应暴露到公网（原为 "5432:5432"，等于全网可达）
+      - "127.0.0.1:5432:5432"
     volumes:
       - postgres-data:/var/lib/postgresql/data
     healthcheck:
@@ -19,19 +28,38 @@ services:
       timeout: 5s
       retries: 5
 
+  # 前端（nginx：静态资源 + /api 反代）
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+    container_name: ai-ready-frontend
+    ports:
+      - "80:80"
+    depends_on:
+      - backend
+    restart: unless-stopped
+
   # Java后端服务
   backend:
     build:
       context: .
       dockerfile: Dockerfile
     container_name: ai-ready-backend
-    ports:
-      - "8080:8080"
+    # 不对外暴露端口：同网络内由 frontend 的 nginx 反代（http://backend:5655）。
+    # 需要直连调试时改成 ports: ["127.0.0.1:5655:5655"]。
+    expose:
+      - "5655"
     environment:
-      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/ai-ready
+      SPRING_PROFILES_ACTIVE: prod
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/ai-ready?useUnicode=true&characterEncoding=UTF-8
       SPRING_DATASOURCE_USERNAME: postgres
-      SPRING_DATASOURCE_PASSWORD: ${DB_PASSWORD:-postgres}
+      SPRING_DATASOURCE_PASSWORD: ${DB_PASSWORD:?必须设置 DB_PASSWORD 环境变量}
       SYNC_ENGINE_URL: http://sync-engine:9800
+      STORAGE_LOCAL_BASE_PATH: /app/uploads
+    volumes:
+      # 上传文件必须落在卷里：否则容器重建/多实例时图片与附件全部丢失
+      - uploads-data:/app/uploads
     depends_on:
       postgres:
         condition: service_healthy
@@ -44,12 +72,12 @@ services:
       dockerfile: Dockerfile
     container_name: ai-ready-sync-engine
     ports:
-      - "9800:9800"
+      - "127.0.0.1:9800:9800"
     environment:
       DB_HOST: postgres
       DB_PORT: 5432
       DB_USER: postgres
-      DB_PASSWORD: ${DB_PASSWORD:-postgres}
+      DB_PASSWORD: ${DB_PASSWORD:?必须设置 DB_PASSWORD 环境变量}
       DB_NAME: ai-ready
     depends_on:
       postgres:
@@ -61,5 +89,36 @@ services:
       timeout: 10s
       retries: 3
 
+  # ── 可观测性（可选）──
+  # 用 --profile observability 显式启用：
+  #   docker compose --profile observability up -d prometheus alertmanager
+  # 不启用时这两个服务不参与编排，生产成本为零。
+  prometheus:
+    image: prom/prometheus:v2.54.1
+    container_name: ai-ready-prometheus
+    profiles: ["observability"]
+    volumes:
+      - ./deploy/observability/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - ./deploy/observability/alert-rules.yml:/etc/prometheus/alert-rules.yml:ro
+      - prometheus-data:/prometheus
+    ports:
+      # 只绑回环：监控面板不应直接暴露到公网（远程查看请走 SSH 隧道或加一层带鉴权的反代）
+      - "127.0.0.1:9090:9090"
+    restart: unless-stopped
+
+  alertmanager:
+    image: prom/alertmanager:v0.27.0
+    container_name: ai-ready-alertmanager
+    profiles: ["observability"]
+    volumes:
+      - ./deploy/observability/alertmanager.yml:/etc/alertmanager/alertmanager.yml:ro
+    ports:
+      - "127.0.0.1:9093:9093"
+    restart: unless-stopped
+
 volumes:
   postgres-data:
+  # 上传文件（图片/附件）持久化卷
+  uploads-data:
+  # Prometheus 时序数据
+  prometheus-data:

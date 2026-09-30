@@ -7,7 +7,6 @@ import cn.aiedge.erp.pricing.strategy.calculator.PromotionalDiscountCalculator;
 import cn.aiedge.erp.pricing.strategy.entity.DiscountRule;
 import cn.aiedge.erp.pricing.strategy.entity.PriceCalculationRequest;
 import cn.aiedge.erp.pricing.strategy.entity.PriceCalculationResult;
-import cn.aiedge.erp.pricing.strategy.entity.PricingStrategy;
 
 import org.springframework.stereotype.Component;
 

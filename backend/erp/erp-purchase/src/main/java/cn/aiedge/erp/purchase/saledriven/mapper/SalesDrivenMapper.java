@@ -3,7 +3,6 @@ package cn.aiedge.erp.purchase.saledriven.mapper;
 import cn.aiedge.erp.purchase.saledriven.dto.SalesDrivenItemDTO;
 import cn.aiedge.erp.purchase.saledriven.dto.SalesDrivenRowDTO;
 import com.baomidou.mybatisplus.core.conditions.Wrapper;
-import com.baomidou.mybatisplus.core.mapper.BaseMapper;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import org.apache.ibatis.annotations.Mapper;
 import org.apache.ibatis.annotations.Param;

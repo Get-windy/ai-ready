@@ -1,7 +1,5 @@
 package cn.aiedge.erp.purchase.service;
 
-import cn.aiedge.erp.purchase.dto.PurchaseDetailListDTO;
-import cn.aiedge.erp.purchase.dto.PurchaseDetailQueryDTO;
 import cn.aiedge.erp.purchase.dto.PurchaseDocQueryDTO;
 import cn.aiedge.erp.purchase.dto.PurchaseOrderListDTO;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;

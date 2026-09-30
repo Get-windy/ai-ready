@@ -7,7 +7,6 @@ import cn.aiedge.erp.finance.dto.FinanceAuxiliaryTypeDTO;
 import cn.aiedge.erp.finance.mapper.AccountSubjectMapper;
 import cn.aiedge.erp.finance.mapper.VoucherItemMapper;
 import cn.aiedge.erp.finance.model.entity.AccountSubject;
-import cn.aiedge.erp.finance.model.entity.VoucherItem;
 import cn.aiedge.erp.finance.service.AccountSubjectService;
 import cn.aiedge.erp.finance.support.AccountSubjectTreeBuilder;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
@@ -32,7 +31,7 @@ import java.util.stream.Collectors;
 @Slf4j
 @Service
 @RequiredArgsConstructor
-@Transactional(readOnly = true)
+@Transactional(readOnly = true, rollbackFor = Exception.class)
 public class AccountSubjectServiceImpl implements AccountSubjectService {
 
     private final AccountSubjectMapper accountSubjectMapper;
@@ -86,7 +85,7 @@ public class AccountSubjectServiceImpl implements AccountSubjectService {
     }
 
     @Override
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public AccountSubjectDTO create(AccountSubjectDTO dto) {
         if (dto.getSubjectCode() == null || dto.getSubjectCode().trim().isEmpty()) {
             throw BusinessException.badRequest("科目编号不能为空");
@@ -140,7 +139,7 @@ public class AccountSubjectServiceImpl implements AccountSubjectService {
     }
 
     @Override
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public AccountSubjectDTO update(Long id, AccountSubjectDTO dto) {
         AccountSubject entity = accountSubjectMapper.selectById(id);
         if (entity == null) {
@@ -204,7 +203,7 @@ public class AccountSubjectServiceImpl implements AccountSubjectService {
     }
 
     @Override
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public void delete(Long id) {
         AccountSubject entity = accountSubjectMapper.selectById(id);
         if (entity == null) {
@@ -260,7 +259,7 @@ public class AccountSubjectServiceImpl implements AccountSubjectService {
     }
 
     @Override
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public AccountSubjectDTO enable(Long id, boolean enabled) {
         AccountSubject entity = accountSubjectMapper.selectById(id);
         if (entity == null) {
@@ -273,7 +272,7 @@ public class AccountSubjectServiceImpl implements AccountSubjectService {
     }
 
     @Override
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public void deleteBatch(List<Long> ids) {
         for (Long id : ids) {
             delete(id);

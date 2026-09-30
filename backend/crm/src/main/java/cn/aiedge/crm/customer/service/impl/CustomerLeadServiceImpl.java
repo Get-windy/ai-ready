@@ -98,7 +98,7 @@ public class CustomerLeadServiceImpl extends ServiceImpl<CustomerLeadMapper, Cus
     }
 
     @Override
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public Customer convertToCustomer(Long leadId) {
         CustomerLead lead = baseMapper.selectById(leadId);
         if (lead == null || lead.getDeleted() == 1) {

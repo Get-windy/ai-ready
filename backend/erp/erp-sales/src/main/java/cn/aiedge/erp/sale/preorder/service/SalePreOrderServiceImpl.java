@@ -269,7 +269,7 @@ public class SalePreOrderServiceImpl extends ServiceImpl<SalePreOrderMapper, Sal
     }
 
     @Override
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public void submit(Long id) {
         SalePreOrder order = getById(id);
         if (order == null) throw new RuntimeException("预订货单不存在");
@@ -283,7 +283,7 @@ public class SalePreOrderServiceImpl extends ServiceImpl<SalePreOrderMapper, Sal
     }
 
     @Override
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public void approve(Long id) {
         SalePreOrder order = getById(id);
         if (order == null) throw new RuntimeException("预订货单不存在");
@@ -297,7 +297,7 @@ public class SalePreOrderServiceImpl extends ServiceImpl<SalePreOrderMapper, Sal
     }
 
     @Override
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public SalePreOrder validateAndCreate(SalePreOrder order, List<SalePreOrderItem> items) {
         // 1. 验证客户是否存在
         // 回填客户名：该列 NOT NULL 且无默认值，前端漏传名称时不能靠"撞库报错"暴露
@@ -371,7 +371,7 @@ public class SalePreOrderServiceImpl extends ServiceImpl<SalePreOrderMapper, Sal
     }
 
     @Override
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public void validateAndUpdate(Long id, SalePreOrder order, List<SalePreOrderItem> items) {
         // 1. 检查订单是否存在
         SalePreOrder existingOrder = getById(id);
@@ -510,7 +510,7 @@ public class SalePreOrderServiceImpl extends ServiceImpl<SalePreOrderMapper, Sal
     }
 
     @Override
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public void batchOrder(Long id) {
         SalePreOrder order = getById(id);
         if (order == null) throw new RuntimeException("预订货单不存在");
@@ -682,7 +682,7 @@ public class SalePreOrderServiceImpl extends ServiceImpl<SalePreOrderMapper, Sal
     }
 
     @Override
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public void incrementPrintCount(Long id) {
         SalePreOrder order = getById(id);
         if (order == null) throw new RuntimeException("预订货单不存在");

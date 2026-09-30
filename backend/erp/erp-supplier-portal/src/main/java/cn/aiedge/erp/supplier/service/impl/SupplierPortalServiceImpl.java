@@ -48,7 +48,7 @@ public class SupplierPortalServiceImpl implements SupplierPortalService {
     }
 
     @Override
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public SupplierPerformanceEntity createPerformance(SupplierPerformanceEntity performance) {
         performance.setTenantId(getCurrentTenantIdLong());
         performance.setCreateTime(LocalDateTime.now());
@@ -136,7 +136,7 @@ public class SupplierPortalServiceImpl implements SupplierPortalService {
     }
     
     @Override
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public InquiryQuotationEntity createInquiry(InquiryQuotationEntity inquiry) {
         inquiry.setTenantId(getCurrentTenantId());
         inquiry.setInquiryNo(generateInquiryNo());
@@ -172,7 +172,7 @@ public class SupplierPortalServiceImpl implements SupplierPortalService {
     }
     
     @Override
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public InquiryQuotationEntity submitQuotation(Long inquiryId, InquiryQuotationEntity quotation) {
         InquiryQuotationEntity inquiry = inquiryQuotationMapper.selectById(inquiryId);
         if (inquiry == null) {
@@ -196,7 +196,7 @@ public class SupplierPortalServiceImpl implements SupplierPortalService {
     }
     
     @Override
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public InquiryQuotationEntity acceptQuotation(Long quotationId) {
         InquiryQuotationEntity quotation = inquiryQuotationMapper.selectById(quotationId);
         if (quotation == null) {
@@ -214,7 +214,7 @@ public class SupplierPortalServiceImpl implements SupplierPortalService {
     }
     
     @Override
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public InquiryQuotationEntity rejectQuotation(Long quotationId, String reason) {
         InquiryQuotationEntity quotation = inquiryQuotationMapper.selectById(quotationId);
         if (quotation == null) {
@@ -236,7 +236,7 @@ public class SupplierPortalServiceImpl implements SupplierPortalService {
     }
     
     @Override
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public SupplierPointsRecordEntity addPoints(Long supplierId, Integer points, String reason, String ruleId) {
         SupplierPointsRecordEntity record = new SupplierPointsRecordEntity();
         record.setTenantId(getCurrentTenantIdLong());
@@ -258,7 +258,7 @@ public class SupplierPortalServiceImpl implements SupplierPortalService {
     }
     
     @Override
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public SupplierPointsRecordEntity consumePoints(Long supplierId, Integer points, String reason) {
         BigDecimal totalPoints = getTotalPointsAsBigDecimal(supplierId);
         if (totalPoints.compareTo(new BigDecimal(points)) < 0) {

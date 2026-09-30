@@ -1,15 +1,10 @@
 package cn.aiedge.permission.controller;
 
 import cn.aiedge.permission.annotation.RequirePermission;
-import cn.aiedge.permission.dto.PermissionDTO;
 import cn.dev33.satoken.annotation.SaCheckLogin;
 import cn.aiedge.permission.dto.RoleDTO;
 import cn.aiedge.permission.dto.UserRoleDTO;
 import cn.aiedge.permission.service.PermissionService;
-import cn.aiedge.permission.vo.PermissionVO;
-import cn.aiedge.permission.vo.RoleVO;
-import cn.aiedge.permission.vo.UserPermissionVO;
-import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.tags.Tag;

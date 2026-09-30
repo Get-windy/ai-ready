@@ -1,6 +1,5 @@
 package cn.aiedge.report.service;
 
-import cn.aiedge.report.model.ReportData;
 import cn.aiedge.report.model.ReportDefinition;
 import java.util.List;
 import java.util.Map;

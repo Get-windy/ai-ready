@@ -1,0 +1,46 @@
+<?xml version="1.0"?>
+<!DOCTYPE module PUBLIC
+        "-//Checkstyle//DTD Checkstyle Configuration 1.3//EN"
+        "https://checkstyle.org/dtds/configuration_1_3.dtd">
+<!--
+  后端 Checkstyle 规则集（2026-09-30 建立）
+
+  设计原则：**只收「确定是缺陷、且几乎不会误报」的规则**。
+
+  为什么不直接用 sun_checks.xml / google_checks.xml：
+  本项目已有数十万行存量代码，那些规则集会产出成千上万条风格噪音（行长度、
+  缩进、Javadoc 缺失…），结果只有一个 —— 门禁永远是红的，然后被 continue-on-error
+  关掉，等于没有门禁。那正是 2026-09-30 之前的实际状态。
+
+  这里每一条都对应真实缺陷：
+    UnusedImports / RedundantImport  编译期无害，但会误导读者以为类还在用
+    EmptyCatchBlock                  吞异常（本项目踩过：异常被吞导致事务不回滚）
+    EqualsHashCode                   只重写 equals 不重写 hashCode，放 HashMap 会丢数据
+    StringLiteralEquality            用 == 比字符串，永远不成立
+    SimplifyBooleanExpression/Return 恒真/恒假的布尔写法，多为逻辑写错
+
+  需要更严格时再逐步加规则，并要求「先清理存量、再开门禁」。
+-->
+<module name="Checker">
+    <property name="charset" value="UTF-8"/>
+    <property name="severity" value="error"/>
+    <property name="fileExtensions" value="java"/>
+
+    <module name="TreeWalker">
+        <module name="UnusedImports">
+            <property name="processJavadoc" value="true"/>
+        </module>
+        <module name="RedundantImport"/>
+
+        <!-- 允许 catch 块为空，但变量名必须表达「这是有意忽略」
+             （如 e、expected、ignored），否则视为吞异常 -->
+        <module name="EmptyCatchBlock">
+            <property name="exceptionVariableName" value="expected|ignored|e|ex"/>
+        </module>
+
+        <module name="EqualsHashCode"/>
+        <module name="StringLiteralEquality"/>
+        <module name="SimplifyBooleanExpression"/>
+        <module name="SimplifyBooleanReturn"/>
+    </module>
+</module>

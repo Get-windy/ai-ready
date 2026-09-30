@@ -1,7 +1,6 @@
 package cn.aiedge.workflow;
 
 import cn.aiedge.workflow.entity.WorkflowDefinitionEntity;
-import cn.aiedge.workflow.entity.WorkflowNodeEntity;
 import cn.aiedge.workflow.mapper.WorkflowDefinitionMapper;
 import cn.aiedge.workflow.mapper.WorkflowNodeMapper;
 import cn.aiedge.workflow.model.WorkflowDefinition;

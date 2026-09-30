@@ -38,7 +38,7 @@ public class ReconciliationServiceImpl implements ReconciliationService {
     private final PaymentRequestMapper requestMapper;
 
     @Override
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public List<PaymentReconciliation> executeDailyReconciliation(LocalDate date, String channel) {
         // ── 我方口径：当日该渠道的全部支付请求（payment_request）= 「渠道路由总流水」 ──
         LambdaQueryWrapper<PaymentRequest> reqWrapper = new LambdaQueryWrapper<>();
@@ -286,7 +286,7 @@ public class ReconciliationServiceImpl implements ReconciliationService {
     }
 
     @Override
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public void handleDifference(Long id, String method, String remark) {
         PaymentReconciliation recon = reconciliationMapper.selectById(id);
         if (recon == null) {

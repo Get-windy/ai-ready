@@ -1,6 +1,5 @@
 package cn.aiedge.monitor.service;
 
-import cn.aiedge.monitor.model.SystemMetrics;
 import lombok.Data;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.data.redis.core.RedisTemplate;

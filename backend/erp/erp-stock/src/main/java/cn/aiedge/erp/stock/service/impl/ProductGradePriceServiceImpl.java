@@ -24,7 +24,7 @@ public class ProductGradePriceServiceImpl
     }
 
     @Override
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public void batchSave(Long productId, List<ProductGradePrice> priceList) {
         // 删除该产品的所有等级价格
         remove(new LambdaQueryWrapper<ProductGradePrice>()

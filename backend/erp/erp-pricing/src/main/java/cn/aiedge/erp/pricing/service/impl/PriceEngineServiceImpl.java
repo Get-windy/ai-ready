@@ -3,8 +3,6 @@ package cn.aiedge.erp.pricing.service.impl;
 import cn.aiedge.erp.pricing.config.IPriceRuleEngine;
 import cn.aiedge.erp.pricing.config.dto.PriceRule;
 import cn.aiedge.erp.pricing.optimization.IPriceOptimizationAlgorithm;
-import cn.aiedge.erp.pricing.optimization.dto.OptimizationRequest;
-import cn.aiedge.erp.pricing.optimization.dto.OptimizationResult;
 import cn.aiedge.erp.pricing.service.PriceEngineService;
 import cn.aiedge.erp.pricing.strategy.DiscountEngine;
 import cn.aiedge.erp.pricing.strategy.entity.DiscountRule;

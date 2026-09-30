@@ -21,7 +21,7 @@ import java.util.*;
 @Slf4j
 @Service
 @RequiredArgsConstructor
-@Transactional
+@Transactional(rollbackFor = Exception.class)
 public class SyncFieldMappingServiceImpl implements SyncFieldMappingService {
 
     @Override

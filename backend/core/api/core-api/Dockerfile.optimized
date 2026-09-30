@@ -90,8 +90,8 @@ RUN chown -R ai-ready:ai-ready /app && \
 # 切换到非root用户
 USER ai-ready
 
-# 暴露端口
-EXPOSE 8080
+# 暴露端口（必须与 application*.yml 的 server.port=5655 一致）
+EXPOSE 5655
 
 # JVM参数优化（容器感知）
 ENV JAVA_OPTS="\
@@ -114,11 +114,13 @@ ENV JAVA_OPTS="\
     -Dspring.jmx.enabled=false \
     -Dsun.zip.disableMemoryMapping=true"
 
-ENV SPRING_PROFILES_ACTIVE="production"
+# 注意：profile 名是 prod（application-prod.yml），不是 production
+# —— 原先写 production 会找不到任何 profile 配置文件，等于没启用生产配置。
+ENV SPRING_PROFILES_ACTIVE="prod"
 
 # 健康检查
 HEALTHCHECK --interval=30s --timeout=5s --start-period=45s --retries=3 \
-    CMD wget --no-verbose --tries=1 --spider http://localhost:8080/actuator/health || exit 1
+    CMD wget --no-verbose --tries=1 --spider http://localhost:5655/actuator/health || exit 1
 
 # 启动命令
 ENTRYPOINT ["sh", "-c", "java $JAVA_OPTS org.springframework.boot.loader.launch.JarLauncher"]

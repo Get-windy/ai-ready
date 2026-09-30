@@ -39,7 +39,7 @@ public class ProductBarcodeServiceImpl extends ServiceImpl<ProductBarcodeMapper,
     }
 
     @Override
-    @Transactional(readOnly = true)
+    @Transactional(readOnly = true, rollbackFor = Exception.class)
     public IPage<ProductBarcodeVO> pageBarcodes(Long categoryId, String keyword, String barcodeFilter,
                                                 Integer shelfStatus, String status,
                                                 String createTimeOp, String createTimeStart,
@@ -56,7 +56,7 @@ public class ProductBarcodeServiceImpl extends ServiceImpl<ProductBarcodeMapper,
     }
 
     @Override
-    @Transactional(readOnly = true)
+    @Transactional(readOnly = true, rollbackFor = Exception.class)
     public List<ProductBarcodeVO> listBarcodes(Long categoryId, String keyword, String barcodeFilter,
                                                Integer shelfStatus, String status,
                                                String createTimeOp, String createTimeStart,

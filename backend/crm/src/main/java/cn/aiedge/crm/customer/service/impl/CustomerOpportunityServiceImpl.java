@@ -106,7 +106,7 @@ public class CustomerOpportunityServiceImpl extends ServiceImpl<CustomerOpportun
     }
 
     @Override
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public CustomerOpportunity advanceStage(Long opportunityId) {
         CustomerOpportunity opportunity = baseMapper.selectById(opportunityId);
         if (opportunity == null || opportunity.getDeleted() == 1) {
@@ -131,7 +131,7 @@ public class CustomerOpportunityServiceImpl extends ServiceImpl<CustomerOpportun
     }
 
     @Override
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public CustomerOpportunity updateStage(Long opportunityId, Integer stage) {
         if (stage == null || stage < STAGE_MIN || stage > STAGE_MAX) {
             throw BusinessException.badRequest("商机阶段取值非法，应为 " + STAGE_MIN + "-" + STAGE_MAX + "：" + stage);
@@ -164,7 +164,7 @@ public class CustomerOpportunityServiceImpl extends ServiceImpl<CustomerOpportun
     }
 
     @Override
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public CustomerOpportunity winOpportunity(Long opportunityId, BigDecimal actualAmount) {
         CustomerOpportunity opportunity = baseMapper.selectById(opportunityId);
         if (opportunity == null || opportunity.getDeleted() == 1) {
@@ -185,7 +185,7 @@ public class CustomerOpportunityServiceImpl extends ServiceImpl<CustomerOpportun
     }
 
     @Override
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public CustomerOpportunity loseOpportunity(Long opportunityId, String loseReason) {
         CustomerOpportunity opportunity = baseMapper.selectById(opportunityId);
         if (opportunity == null || opportunity.getDeleted() == 1) {

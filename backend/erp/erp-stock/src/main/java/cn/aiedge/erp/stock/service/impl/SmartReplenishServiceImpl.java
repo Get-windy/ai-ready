@@ -22,7 +22,7 @@ import java.time.temporal.ChronoUnit;
  */
 @Service
 @RequiredArgsConstructor
-@Transactional(readOnly = true)
+@Transactional(readOnly = true, rollbackFor = Exception.class)
 public class SmartReplenishServiceImpl implements SmartReplenishService {
 
     private final SmartReplenishMapper smartReplenishMapper;

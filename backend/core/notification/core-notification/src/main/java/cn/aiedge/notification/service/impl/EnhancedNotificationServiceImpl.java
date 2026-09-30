@@ -21,9 +21,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDateTime;
 import java.util.*;
-import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.PriorityBlockingQueue;
-import java.util.concurrent.atomic.AtomicInteger;
 
 /**
  * 增强版通知服务实现
@@ -62,7 +60,7 @@ public class EnhancedNotificationServiceImpl implements NotificationService {
     // ==================== 模板管理（使用缓存） ====================
 
     @Override
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public NotificationTemplate createTemplate(NotificationTemplate template) {
         if (template.getStatus() == null) {
             template.setStatus(NotificationTemplate.STATUS_ENABLED);
@@ -73,7 +71,7 @@ public class EnhancedNotificationServiceImpl implements NotificationService {
     }
 
     @Override
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public NotificationTemplate updateTemplate(NotificationTemplate template) {
         templateMapper.updateById(template);
         templateCache.updateTemplate(template);
@@ -81,7 +79,7 @@ public class EnhancedNotificationServiceImpl implements NotificationService {
     }
 
     @Override
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public boolean deleteTemplate(Long templateId) {
         templateMapper.deleteById(templateId);
         templateCache.removeTemplate(templateId);
@@ -193,7 +191,7 @@ public class EnhancedNotificationServiceImpl implements NotificationService {
     }
 
     @Override
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public NotificationRecord send(String templateCode, Long receiverId, String receiverType,
                                    String receiverAddress, Map<String, Object> variables) {
         NotificationSendRequest request = NotificationSendRequest.of(templateCode, receiverId, receiverType, variables);
@@ -232,7 +230,7 @@ public class EnhancedNotificationServiceImpl implements NotificationService {
     // ==================== 批量发送优化 ====================
 
     @Override
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public List<NotificationRecord> sendBatch(String templateCode, List<Long> receiverIds,
                                                String receiverType, Map<String, Object> variables) {
         NotificationTemplate template = getTemplateByCode(templateCode);
@@ -287,7 +285,7 @@ public class EnhancedNotificationServiceImpl implements NotificationService {
     /**
      * 批量发送到不同接收者（每个接收者可以使用不同的变量）
      */
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public List<NotificationRecord> sendBatchPersonalized(String templateCode, 
             List<BatchReceiverInfo> receivers) {
         
@@ -355,7 +353,7 @@ public class EnhancedNotificationServiceImpl implements NotificationService {
     }
 
     @Override
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public boolean markAsRead(Long recordId) {
         NotificationRecord record = recordMapper.selectById(recordId);
         if (record != null) {
@@ -368,21 +366,21 @@ public class EnhancedNotificationServiceImpl implements NotificationService {
     }
 
     @Override
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public int markAllAsRead(Long userId) {
         return recordMapper.updateReadStatusByReceiverId(userId, 
                 NotificationRecord.READ_READ, LocalDateTime.now());
     }
 
     @Override
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public boolean deleteNotification(Long recordId) {
         recordMapper.deleteById(recordId);
         return true;
     }
 
     @Override
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public boolean deleteNotifications(List<Long> ids) {
         recordMapper.deleteBatchIds(ids);
         return true;
@@ -396,7 +394,7 @@ public class EnhancedNotificationServiceImpl implements NotificationService {
     // ==================== 重试与队列处理 ====================
 
     @Override
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public boolean retry(Long recordId) {
         NotificationRecord record = recordMapper.selectById(recordId);
         if (record == null || record.getStatus() != NotificationRecord.STATUS_FAILED) {
@@ -416,7 +414,7 @@ public class EnhancedNotificationServiceImpl implements NotificationService {
     }
 
     @Override
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public int processPendingNotifications() {
         List<NotificationRecord> pending = recordMapper.findByStatus(NotificationRecord.STATUS_PENDING);
         int count = 0;

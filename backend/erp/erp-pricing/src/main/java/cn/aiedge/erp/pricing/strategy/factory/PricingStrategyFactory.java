@@ -9,7 +9,6 @@ import cn.aiedge.erp.pricing.strategy.algorithm.pricing.*;
 import cn.aiedge.erp.pricing.strategy.calculator.*;
 import org.springframework.stereotype.Component;
 
-import java.math.BigDecimal;
 import java.util.*;
 import java.util.stream.Collectors;
 

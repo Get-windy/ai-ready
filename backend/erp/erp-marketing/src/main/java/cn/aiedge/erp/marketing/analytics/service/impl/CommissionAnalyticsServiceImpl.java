@@ -201,7 +201,7 @@ public class CommissionAnalyticsServiceImpl implements CommissionAnalyticsServic
     // ════════════════════════════════════════════════════════════════
 
     @Override
-    @Transactional(readOnly = true)
+    @Transactional(readOnly = true, rollbackFor = Exception.class)
     public Map<String, Object> riderMatrix(CommissionAnalyticsQuery query) {
         CommissionAnalyticsQuery q = query == null ? new CommissionAnalyticsQuery() : query;
         int year = q.getYear() == null ? LocalDate.now().getYear() : q.getYear();
@@ -366,7 +366,7 @@ public class CommissionAnalyticsServiceImpl implements CommissionAnalyticsServic
         + " WHERE c.deleted = 0 AND c.tenant_id = ? AND c.status <> 'CANCELLED'";
 
     @Override
-    @Transactional(readOnly = true)
+    @Transactional(readOnly = true, rollbackFor = Exception.class)
     public Map<String, Object> composition(CommissionAnalyticsQuery query) {
         CommissionAnalyticsQuery q = query == null ? new CommissionAnalyticsQuery() : query;
         StringBuilder sql = new StringBuilder(COMPOSITION_SELECT);
@@ -403,7 +403,7 @@ public class CommissionAnalyticsServiceImpl implements CommissionAnalyticsServic
     // ════════════════════════════════════════════════════════════════
 
     @Override
-    @Transactional(readOnly = true)
+    @Transactional(readOnly = true, rollbackFor = Exception.class)
     public Map<String, Object> planSummary(CommissionAnalyticsQuery query) {
         CommissionAnalyticsQuery q = query == null ? new CommissionAnalyticsQuery() : query;
         // ⚠️ erp_commission_record 无 rule_id（已核实 information_schema）→ 方案维度四列无来源，如实返回 null
@@ -677,7 +677,7 @@ public class CommissionAnalyticsServiceImpl implements CommissionAnalyticsServic
     }
 
     @Override
-    @Transactional(readOnly = true)
+    @Transactional(readOnly = true, rollbackFor = Exception.class)
     public Map<String, Object> performanceOverview(CommissionAnalyticsQuery query) {
         CommissionAnalyticsQuery q = query == null ? new CommissionAnalyticsQuery() : query;
         StringBuilder sql = new StringBuilder();
@@ -791,7 +791,7 @@ public class CommissionAnalyticsServiceImpl implements CommissionAnalyticsServic
     // ════════════════════════════════════════════════════════════════
 
     @Override
-    @Transactional(readOnly = true)
+    @Transactional(readOnly = true, rollbackFor = Exception.class)
     public Map<String, Object> performanceDetail(CommissionAnalyticsQuery query) {
         CommissionAnalyticsQuery q = query == null ? new CommissionAnalyticsQuery() : query;
         StringBuilder sql = new StringBuilder();
@@ -957,7 +957,7 @@ public class CommissionAnalyticsServiceImpl implements CommissionAnalyticsServic
     // ════════════════════════════════════════════════════════════════
 
     @Override
-    @Transactional(readOnly = true)
+    @Transactional(readOnly = true, rollbackFor = Exception.class)
     public List<Map<String, Object>> planList() {
         return jdbcTemplate.queryForList(
             "SELECT rule_code AS \"ruleCode\", rule_name AS \"ruleName\","

@@ -2,7 +2,6 @@ package cn.aiedge.erp.party.controller;
 
 import cn.aiedge.common.result.ApiResponse;
 import cn.aiedge.common.result.PageResult;
-import cn.aiedge.erp.party.dto.PartyDTO;
 import cn.aiedge.erp.party.entity.Party;
 import cn.aiedge.erp.party.service.PartyService;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;

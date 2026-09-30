@@ -1,6 +1,5 @@
 package cn.aiedge.base.service.impl;
 
-import cn.aiedge.base.config.SuperAdminConfig;
 import cn.aiedge.base.config.TenantAdminConfig;
 import cn.aiedge.base.entity.Department;
 import cn.aiedge.base.entity.SysRole;

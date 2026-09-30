@@ -39,7 +39,7 @@ import java.util.stream.Collectors;
 @Slf4j
 @Service
 @RequiredArgsConstructor
-@Transactional(readOnly = true)
+@Transactional(readOnly = true, rollbackFor = Exception.class)
 public class TrialBalanceServiceImpl implements TrialBalanceService {
 
     /** 科目类型名称（与 AccountSubject.subjectType 字典一致） */

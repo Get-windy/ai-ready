@@ -24,7 +24,6 @@ import cn.aiedge.dms.verification.enums.AlertTypeEnum;
 import cn.aiedge.dms.verification.enums.CertStatusEnum;
 import cn.aiedge.dms.verification.enums.CertTypeEnum;
 import cn.aiedge.dms.verification.enums.BindingStatusEnum;
-import cn.aiedge.dms.verification.enums.VerifyStatusEnum;
 import cn.aiedge.dms.verification.service.KycService;
 import cn.aiedge.dms.verification.service.OnboardingCheckService;
 import cn.aiedge.dms.verification.service.VerificationService;

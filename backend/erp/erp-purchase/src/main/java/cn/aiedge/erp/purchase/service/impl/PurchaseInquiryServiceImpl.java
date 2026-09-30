@@ -23,7 +23,7 @@ public class PurchaseInquiryServiceImpl implements PurchaseInquiryService {
     private final PurchaseInquiryMapper inquiryMapper;
 
     @Override
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public PurchaseInquiry createInquiry(PurchaseInquiry inquiry) {
         inquiry.setInquiryNo(generateInquiryNo());
         inquiry.setStatus(InquiryStatus.DRAFT);
@@ -32,7 +32,7 @@ public class PurchaseInquiryServiceImpl implements PurchaseInquiryService {
     }
 
     @Override
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public PurchaseInquiry updateInquiry(Long id, PurchaseInquiry inquiry) {
         PurchaseInquiry existing = inquiryMapper.findById(id);
         if (existing == null) {
@@ -44,7 +44,7 @@ public class PurchaseInquiryServiceImpl implements PurchaseInquiryService {
     }
 
     @Override
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public PurchaseInquiry publishInquiry(Long id) {
         PurchaseInquiry inquiry = inquiryMapper.findById(id);
         if (inquiry == null) {
@@ -57,13 +57,13 @@ public class PurchaseInquiryServiceImpl implements PurchaseInquiryService {
     }
 
     @Override
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public PurchaseInquiry closeInquiry(Long id) {
         return closeInquiry(id, null);
     }
 
     @Override
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public PurchaseInquiry closeInquiry(Long id, String reason) {
         PurchaseInquiry inquiry = inquiryMapper.findById(id);
         if (inquiry == null) {
@@ -88,7 +88,7 @@ public class PurchaseInquiryServiceImpl implements PurchaseInquiryService {
     }
 
     @Override
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public PurchaseInquiry cancelInquiry(Long id) {
         PurchaseInquiry inquiry = inquiryMapper.findById(id);
         if (inquiry == null) {
@@ -136,7 +136,7 @@ public class PurchaseInquiryServiceImpl implements PurchaseInquiryService {
     }
 
     @Override
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public void deleteInquiry(Long id) {
         inquiryMapper.deleteById(id);
     }
@@ -149,7 +149,7 @@ public class PurchaseInquiryServiceImpl implements PurchaseInquiryService {
         return prefix + datePart + randomPart;
     }
 
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public void updateQuoteCount(Long inquiryId) {
         PurchaseInquiry inquiry = inquiryMapper.findById(inquiryId);
         if (inquiry == null) {

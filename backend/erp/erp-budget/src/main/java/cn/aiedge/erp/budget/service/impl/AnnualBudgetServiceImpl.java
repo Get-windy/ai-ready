@@ -6,7 +6,6 @@ import cn.aiedge.erp.budget.dto.AnnualBudgetQuery;
 import cn.aiedge.erp.budget.dto.BudgetItemDTO;
 import cn.aiedge.erp.budget.model.AnnualBudget;
 import cn.aiedge.erp.budget.model.BudgetItem;
-import cn.aiedge.erp.budget.model.BudgetTemplate;
 import cn.aiedge.erp.budget.model.BudgetTemplateItem;
 import cn.aiedge.erp.budget.repository.AnnualBudgetRepository;
 import cn.aiedge.erp.budget.repository.BudgetItemRepository;
@@ -41,7 +40,7 @@ public class AnnualBudgetServiceImpl implements AnnualBudgetService {
     private final BudgetTemplateItemRepository budgetTemplateItemRepository;
 
     @Override
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public AnnualBudgetDTO create(AnnualBudgetDTO dto) {
         AnnualBudget entity = new AnnualBudget();
         BeanUtil.copyProperties(dto, entity, "id", "items");
@@ -114,7 +113,7 @@ public class AnnualBudgetServiceImpl implements AnnualBudgetService {
     }
 
     @Override
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public AnnualBudgetDTO update(Long id, AnnualBudgetDTO dto) {
         AnnualBudget entity = annualBudgetRepository.findById(id)
                 .orElseThrow(() -> BusinessException.notFound("年度预算不存在: " + id));
@@ -164,7 +163,7 @@ public class AnnualBudgetServiceImpl implements AnnualBudgetService {
     }
 
     @Override
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public void recalculateSummary(Long budgetId) {
         AnnualBudget entity = annualBudgetRepository.findById(budgetId).orElse(null);
         if (entity == null) {
@@ -174,7 +173,7 @@ public class AnnualBudgetServiceImpl implements AnnualBudgetService {
     }
 
     @Override
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public void delete(Long id) {
         AnnualBudget entity = annualBudgetRepository.findById(id)
                 .orElseThrow(() -> BusinessException.notFound("年度预算不存在: " + id));
@@ -200,7 +199,7 @@ public class AnnualBudgetServiceImpl implements AnnualBudgetService {
     }
 
     @Override
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public AnnualBudgetDTO submit(Long id) {
         AnnualBudget entity = annualBudgetRepository.findById(id)
                 .orElseThrow(() -> BusinessException.notFound("年度预算不存在: " + id));
@@ -213,7 +212,7 @@ public class AnnualBudgetServiceImpl implements AnnualBudgetService {
     }
 
     @Override
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public AnnualBudgetDTO approve(Long id) {
         AnnualBudget entity = annualBudgetRepository.findById(id)
                 .orElseThrow(() -> BusinessException.notFound("年度预算不存在: " + id));
@@ -228,7 +227,7 @@ public class AnnualBudgetServiceImpl implements AnnualBudgetService {
     }
 
     @Override
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public AnnualBudgetDTO reject(Long id) {
         AnnualBudget entity = annualBudgetRepository.findById(id)
                 .orElseThrow(() -> BusinessException.notFound("年度预算不存在: " + id));
@@ -241,7 +240,7 @@ public class AnnualBudgetServiceImpl implements AnnualBudgetService {
     }
 
     @Override
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public AnnualBudgetDTO startExec(Long id) {
         AnnualBudget entity = annualBudgetRepository.findById(id)
                 .orElseThrow(() -> BusinessException.notFound("年度预算不存在: " + id));
@@ -254,7 +253,7 @@ public class AnnualBudgetServiceImpl implements AnnualBudgetService {
     }
 
     @Override
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public AnnualBudgetDTO close(Long id) {
         AnnualBudget entity = annualBudgetRepository.findById(id)
                 .orElseThrow(() -> BusinessException.notFound("年度预算不存在: " + id));
@@ -281,7 +280,7 @@ public class AnnualBudgetServiceImpl implements AnnualBudgetService {
     // ═══════════════════════════════════════════════════════════
 
     @Override
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public AnnualBudgetDTO save(AnnualBudgetDTO dto) {
         if (dto.getId() != null && annualBudgetRepository.existsById(dto.getId())) {
             return update(dto.getId(), dto);
@@ -393,7 +392,7 @@ public class AnnualBudgetServiceImpl implements AnnualBudgetService {
     }
 
     @Override
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public int batchDelete(List<Long> ids) {
         int ok = 0;
         for (Long id : safeIds(ids)) {
@@ -412,7 +411,7 @@ public class AnnualBudgetServiceImpl implements AnnualBudgetService {
     }
 
     @Override
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public int batchSubmit(List<Long> ids) {
         int ok = 0;
         for (Long id : safeIds(ids)) {
@@ -431,7 +430,7 @@ public class AnnualBudgetServiceImpl implements AnnualBudgetService {
     }
 
     @Override
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public int batchApprove(List<Long> ids, Long auditorId, String auditorName, String auditRemark) {
         int ok = 0;
         for (Long id : safeIds(ids)) {
@@ -452,7 +451,7 @@ public class AnnualBudgetServiceImpl implements AnnualBudgetService {
     }
 
     @Override
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public int batchReject(List<Long> ids, Long auditorId, String auditorName, String auditRemark) {
         int ok = 0;
         for (Long id : safeIds(ids)) {
@@ -472,7 +471,7 @@ public class AnnualBudgetServiceImpl implements AnnualBudgetService {
     }
 
     @Override
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public void increasePrintCount(Long id) {
         AnnualBudget entity = annualBudgetRepository.findById(id)
                 .orElseThrow(() -> BusinessException.notFound("年度预算不存在: " + id));

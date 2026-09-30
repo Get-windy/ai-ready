@@ -1,0 +1,102 @@
+# 告警规则
+#
+# 指标名基于 micrometer 的默认导出（Actuator + Prometheus registry）：
+#   - up                                    Prometheus 自身探活
+#   - http_server_requests_seconds_count    Spring MVC 请求计数（标签 status/method/uri）
+#   - hikaricp_connections_*                Hikari 连接池
+#   - jvm_memory_used_bytes / _max_bytes    JVM 内存
+# 若改了 micrometer 的前缀或关掉了某项，规则需同步调整。
+
+groups:
+  - name: ai-ready-availability
+    rules:
+      - alert: BackendDown
+        expr: up{job="ai-ready-backend"} == 0
+        for: 2m
+        labels:
+          severity: critical
+        annotations:
+          summary: "后端实例不可达"
+          description: "{{ $labels.instance }} 连续 2 分钟抓取失败（进程退出或健康端点不可用）。"
+
+      - alert: BackendRestartedFrequently
+        # 进程启动时间在 10 分钟内多次回退 ⇒ 容器在反复重启
+        expr: changes(process_start_time_seconds{job="ai-ready-backend"}[15m]) > 2
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "后端实例在反复重启"
+          description: "近 15 分钟进程启动时间变化超过 2 次，请检查容器退出原因。"
+
+  - name: ai-ready-errors
+    rules:
+      - alert: HighHttp5xxRate
+        expr: |
+          sum(rate(http_server_requests_seconds_count{status=~"5.."}[5m]))
+          /
+          clamp_min(sum(rate(http_server_requests_seconds_count[5m])), 1) > 0.05
+        for: 5m
+        labels:
+          severity: critical
+        annotations:
+          summary: "接口 5xx 占比超过 5%"
+          description: "近 5 分钟 5xx 占比 {{ $value | humanizePercentage }}，请查看应用日志中的异常堆栈。"
+
+      - alert: SlowRequests
+        expr: |
+          histogram_quantile(0.95,
+            sum(rate(http_server_requests_seconds_bucket[5m])) by (le, uri)
+          ) > 3
+        for: 10m
+        labels:
+          severity: warning
+        annotations:
+          summary: "接口 P95 延迟超过 3 秒"
+          description: "{{ $labels.uri }} 的 P95 已达 {{ $value }}s。"
+
+  - name: ai-ready-resources
+    rules:
+      - alert: DbConnectionPoolSaturated
+        expr: hikaricp_connections_pending > 5
+        for: 3m
+        labels:
+          severity: critical
+        annotations:
+          summary: "数据库连接池出现排队"
+          description: "等待连接的请求数持续 > 5。可能原因：池子过小（DB_POOL_MAX_SIZE）、慢查询、或存在连接泄漏（关注 Hikari leak-detection 日志）。"
+
+      - alert: JvmHeapUsageHigh
+        expr: |
+          sum(jvm_memory_used_bytes{area="heap", job="ai-ready-backend"})
+          /
+          clamp_min(sum(jvm_memory_max_bytes{area="heap", job="ai-ready-backend"}), 1) > 0.9
+        for: 10m
+        labels:
+          severity: warning
+        annotations:
+          summary: "JVM 堆使用率超过 90%"
+          description: "当前 {{ $value | humanizePercentage }}，接近 OOM 风险（容器 -Xmx512m）。"
+
+      - alert: JvmGcPauseHigh
+        expr: rate(jvm_gc_pause_seconds_sum{job="ai-ready-backend"}[5m]) > 0.5
+        for: 10m
+        labels:
+          severity: warning
+        annotations:
+          summary: "GC 停顿占比过高"
+          description: "近 5 分钟 GC 停顿占比 {{ $value | humanizePercentage }}，吞吐受影响。"
+
+  - name: ai-ready-tenant
+    rules:
+      # 租户到期扫描（TenantExpiryScheduler）无自定义指标，
+      # 但「多租户实例失联」可通过业务接口错误率间接发现；
+      # 如需精确告警，后续可为该任务补 Counter 指标。
+      - alert: NoTrafficAnomaly
+        expr: sum(rate(http_server_requests_seconds_count{job="ai-ready-backend"}[10m])) == 0
+        for: 15m
+        labels:
+          severity: warning
+        annotations:
+          summary: "接口完全无流量"
+          description: "近 15 分钟没有任何请求进入，可能是上游 nginx 故障或实例未接流量。"

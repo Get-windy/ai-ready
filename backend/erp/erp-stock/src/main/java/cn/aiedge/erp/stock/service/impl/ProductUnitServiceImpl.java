@@ -3,7 +3,6 @@ package cn.aiedge.erp.stock.service.impl;
 import cn.aiedge.erp.stock.entity.ProductUnit;
 import cn.aiedge.erp.stock.mapper.ProductUnitMapper;
 import cn.aiedge.erp.stock.service.ProductUnitService;
-import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;

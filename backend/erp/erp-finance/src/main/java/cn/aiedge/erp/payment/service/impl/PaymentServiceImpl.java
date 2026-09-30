@@ -7,7 +7,6 @@ import cn.aiedge.erp.payment.entity.PaymentItem;
 import cn.aiedge.erp.payment.enums.ReceiptStatus;
 import cn.aiedge.erp.payment.mapper.PaymentItemMapper;
 import cn.aiedge.erp.payment.mapper.PaymentMapper;
-import cn.aiedge.erp.payment.entity.WriteOff;
 import cn.aiedge.erp.payment.service.CapitalFlowService;
 import cn.aiedge.erp.payment.service.PaymentService;
 import cn.aiedge.erp.payment.service.WriteOffService;

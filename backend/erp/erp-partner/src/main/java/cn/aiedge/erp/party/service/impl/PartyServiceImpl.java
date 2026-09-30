@@ -4,6 +4,7 @@ import cn.aiedge.erp.party.dto.PartyContactRow;
 import cn.aiedge.erp.party.entity.Party;
 import cn.aiedge.erp.party.mapper.PartyMapper;
 import cn.aiedge.erp.party.mapper.PartyQueryParam;
+import cn.aiedge.erp.party.service.IPartyCategoryService;
 import cn.aiedge.erp.party.service.PartyMirrorWriter;
 import cn.aiedge.erp.party.service.PartyService;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
@@ -31,6 +32,28 @@ public class PartyServiceImpl extends ServiceImpl<PartyMapper, Party> implements
     /** 双写：把 `biz_party` 的写入同步到 `party` / `party_tenant`（阶段 3 并存期，失败不阻断建档） */
     @Autowired
     private PartyMirrorWriter partyMirrorWriter;
+
+    @Autowired
+    private IPartyCategoryService partyCategoryService;
+
+    /**
+     * 按分类过滤往来单位：展开成「该分类 + 全部后代分类」再 IN。
+     *
+     * <p>⚠️ 不能用 {@code eq}：源系统的客户/供应商**全部挂在最末级分类**上，
+     * 精确匹配会让父分类点开为空（实测点「餐饮客户」0 条、「炸鸡小吃」307 条）。</p>
+     */
+    private void applyCategoryFilter(LambdaQueryWrapper<Party> wrapper, Long categoryId) {
+        if (categoryId == null) {
+            return;
+        }
+        List<Long> ids = partyCategoryService.listSelfAndDescendantIds(categoryId);
+        if (ids.isEmpty()) {
+            // 分类不存在：保持旧语义（等价于查不到），也避免 IN () 的语法错误
+            wrapper.eq(Party::getCategoryId, categoryId);
+        } else {
+            wrapper.in(Party::getCategoryId, ids);
+        }
+    }
 
     // ══════════════════════ 双写覆盖（阶段 3 · 方案 §3.3 方案 B 第 2 步） ══════════════════════
     //
@@ -158,8 +181,8 @@ public class PartyServiceImpl extends ServiceImpl<PartyMapper, Party> implements
     @Override
     public List<Party> listByCategoryId(Long categoryId) {
         LambdaQueryWrapper<Party> wrapper = new LambdaQueryWrapper<>();
-        wrapper.eq(Party::getCategoryId, categoryId);
         wrapper.eq(Party::getDeleted, 0);
+        applyCategoryFilter(wrapper, categoryId);
         wrapper.orderByAsc(Party::getCreateTime);
         return this.baseMapper.selectList(wrapper);
     }
@@ -248,9 +271,7 @@ public class PartyServiceImpl extends ServiceImpl<PartyMapper, Party> implements
         if (status != null) {
             wrapper.eq(Party::getStatus, status);
         }
-        if (categoryId != null) {
-            wrapper.eq(Party::getCategoryId, categoryId);
-        }
+        applyCategoryFilter(wrapper, categoryId);
         if (StringUtils.hasText(settleType)) {
             wrapper.eq(Party::getSettlementType, "挂账".equals(settleType) ? 1 : 0);
         }
@@ -301,9 +322,7 @@ public class PartyServiceImpl extends ServiceImpl<PartyMapper, Party> implements
         if (status != null) {
             wrapper.eq(Party::getStatus, status);
         }
-        if (categoryId != null) {
-            wrapper.eq(Party::getCategoryId, categoryId);
-        }
+        applyCategoryFilter(wrapper, categoryId);
         if (StringUtils.hasText(settleType)) {
             wrapper.eq(Party::getSettlementType, "挂账".equals(settleType) ? 1 : 0);
         }

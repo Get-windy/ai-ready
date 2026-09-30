@@ -2,7 +2,6 @@ package cn.aiedge.erp.invoice.repository;
 
 import cn.aiedge.erp.invoice.model.entity.Invoice;
 import cn.aiedge.erp.invoice.model.enums.InvoiceStatus;
-import cn.aiedge.erp.invoice.model.enums.InvoiceType;
 import cn.aiedge.erp.invoice.model.enums.PaymentStatus;
 import cn.aiedge.erp.invoice.model.enums.MatchingStatus;
 import org.springframework.data.domain.Page;

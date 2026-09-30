@@ -9,7 +9,6 @@ import cn.aiedge.dms.common.enums.VehicleStatusEnum;
 import cn.aiedge.dms.vehicle.mapper.DmsVehicleMapper;
 import cn.aiedge.dms.verification.entity.DmsRiderVehicleBinding;
 import cn.aiedge.dms.verification.enums.BindingStatusEnum;
-import cn.aiedge.dms.verification.enums.VerifyStatusEnum;
 import cn.aiedge.dms.verification.mapper.DmsRiderVehicleBindingMapper;
 import cn.aiedge.dms.verification.mapper.DmsVehicleInspectionMapper;
 import cn.aiedge.dms.verification.vo.EligibilityVO;

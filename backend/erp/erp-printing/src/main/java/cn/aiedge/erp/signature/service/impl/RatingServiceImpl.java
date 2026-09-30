@@ -22,7 +22,7 @@ public class RatingServiceImpl implements RatingService {
     private final DeliveryRatingMapper ratingMapper;
 
     @Override
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public DeliveryRating createRating(RatingCreateRequest request) {
         if (request.getRatingScore() == null || request.getRatingScore() < 1 || request.getRatingScore() > 5) {
             throw new RuntimeException("评分必须在1-5之间");

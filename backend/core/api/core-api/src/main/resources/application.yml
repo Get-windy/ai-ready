@@ -9,7 +9,10 @@ spring:
     allow-bean-definition-overriding: true
     allow-circular-references: true  # 允许循环引用以解决BeanPostProcessor警告
   profiles:
-    active: dev
+    # 默认 dev（本地开发无需显式指定）；测试/生产由环境变量 SPRING_PROFILES_ACTIVE 覆盖。
+    # 用 default 而非 active：active 是「硬编码激活」，语义上等于开发者本机也跑 dev，
+    # 且会让「忘了设 profile 的部署」静默拿到 dev 的一套开关。
+    default: dev
   # 文件上传上限：Spring 默认单文件仅 1MB，商品图片/Excel 导入等稍大文件会被
   # MaxUploadSizeExceededException 兜底成 500「系统异常」。此处与前端的
   # 10MB 图片校验对齐（单文件 10MB、单请求 50MB 以容纳多文件上传）。

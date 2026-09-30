@@ -24,7 +24,7 @@ import java.util.stream.Collectors;
 @Slf4j
 @Service
 @RequiredArgsConstructor
-@Transactional(readOnly = true)
+@Transactional(readOnly = true, rollbackFor = Exception.class)
 public class FinanceAuxiliaryItemServiceImpl implements FinanceAuxiliaryItemService {
 
     /** 无租户上下文时回落的租户（定时任务/初始化场景，与既有初始化数据一致） */
@@ -83,7 +83,7 @@ public class FinanceAuxiliaryItemServiceImpl implements FinanceAuxiliaryItemServ
     }
 
     @Override
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public FinanceAuxiliaryItemDTO create(FinanceAuxiliaryItemDTO dto) {
         // 验证辅助核算类型是否存在
         FinanceAuxiliaryType type = financeAuxiliaryTypeMapper.selectById(dto.getAuxiliaryTypeId());
@@ -121,7 +121,7 @@ public class FinanceAuxiliaryItemServiceImpl implements FinanceAuxiliaryItemServ
     }
 
     @Override
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public FinanceAuxiliaryItemDTO update(Long id, FinanceAuxiliaryItemDTO dto) {
         FinanceAuxiliaryItem entity = financeAuxiliaryItemMapper.selectById(id);
         if (entity == null) {
@@ -177,7 +177,7 @@ public class FinanceAuxiliaryItemServiceImpl implements FinanceAuxiliaryItemServ
     }
 
     @Override
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public FinanceAuxiliaryItemDTO enable(Long id, Boolean enabled) {
         FinanceAuxiliaryItem entity = financeAuxiliaryItemMapper.selectById(id);
         if (entity == null) {
@@ -191,7 +191,7 @@ public class FinanceAuxiliaryItemServiceImpl implements FinanceAuxiliaryItemServ
     }
 
     @Override
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public void delete(Long id) {
         FinanceAuxiliaryItem entity = financeAuxiliaryItemMapper.selectById(id);
         if (entity == null) {

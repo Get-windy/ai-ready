@@ -2,6 +2,7 @@ package cn.aiedge.base.config;
 
 import cn.hutool.crypto.digest.BCrypt;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.CommandLineRunner;
 import org.springframework.boot.context.event.ApplicationReadyEvent;
 import org.springframework.context.event.EventListener;
@@ -20,6 +21,14 @@ import org.springframework.stereotype.Component;
 public class DatabaseInitializer implements CommandLineRunner {
 
     private final JdbcTemplate jdbcTemplate;
+
+    /**
+     * 新库初始化时的 admin 初始口令。
+     * 生产环境必须通过环境变量 APP_INIT_ADMIN_PASSWORD 覆盖，并使用强口令；
+     * 首次登录后应立即在「用户管理」中改密（此值只在空库首次建表时使用一次）。
+     */
+    @Value("${app.init.admin-password:admin123}")
+    private String initAdminPassword;
 
     public DatabaseInitializer(JdbcTemplate jdbcTemplate) {
         this.jdbcTemplate = jdbcTemplate;
@@ -46,8 +55,10 @@ public class DatabaseInitializer implements CommandLineRunner {
                 tablesCreated = true;
                 log.info("数据库初始化完成！");
             } else {
-                log.info("数据库表已存在，检查并更新密码...");
-                updateAdminPassword();
+                // 表已存在时不做任何口令维护。
+                // 2026-09-30 移除：此处原会每次启动把 admin 口令重置为内置弱口令，
+                // 导致管理员改密在下次重启后被静默复原（等于永不生效的改密 + 公网弱口令后门）。
+                log.info("数据库表已存在，跳过初始化。");
             }
         } catch (Exception e) {
             log.error("createBasicTables 失败: {}", e.getMessage());
@@ -1297,19 +1308,11 @@ public class DatabaseInitializer implements CommandLineRunner {
     }
 
     /**
-     * 更新admin用户密码
+     * 更新admin用户密码 —— 已于 2026-09-30 整体删除。
+     *
+     * <p>原实现每次应用启动都把 admin 口令重置为固定弱口令，使改密不生效且构成后门。
+     * 管理员改密请走「系统管理 → 用户管理」，或由运维直接更新库表。</p>
      */
-    private void updateAdminPassword() {
-        try {
-            // 使用Hutool BCrypt生成密码哈希（与初始创建密码一致）
-            String passwordHash = BCrypt.hashpw("admin123", BCrypt.gensalt());
-
-            jdbcTemplate.update("UPDATE sys_user SET password = ? WHERE username = 'admin' AND tenant_id = 1", passwordHash);
-            log.info("Admin用户密码已更新");
-        } catch (Exception e) {
-            log.warn("更新密码失败: {}", e.getMessage());
-        }
-    }
 
     /**
      * 创建基础表（简化版）
@@ -1390,8 +1393,8 @@ public class DatabaseInitializer implements CommandLineRunner {
             VALUES (1, '系统租户', 'SYSTEM', 1)
         """);
         
-        // 生成BCrypt密码哈希
-        String passwordHash = BCrypt.hashpw("admin123", BCrypt.gensalt());
+        // 生成BCrypt密码哈希（口令来自 app.init.admin-password，生产用环境变量 APP_INIT_ADMIN_PASSWORD 覆盖）
+        String passwordHash = BCrypt.hashpw(initAdminPassword, BCrypt.gensalt());
         
         // 插入默认管理员用户
         jdbcTemplate.update("""

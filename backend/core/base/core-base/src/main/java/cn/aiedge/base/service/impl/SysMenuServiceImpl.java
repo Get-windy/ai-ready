@@ -10,7 +10,6 @@ import cn.aiedge.base.service.SysUserService;
 import cn.aiedge.base.security.MenuPermissionDeriver;
 import cn.aiedge.base.security.ModuleEntitlementResolver;
 import cn.aiedge.base.security.UnifiedPermissionCacheService;
-import cn.dev33.satoken.stp.StpUtil;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
 import lombok.RequiredArgsConstructor;
@@ -22,7 +21,6 @@ import org.springframework.transaction.annotation.Transactional;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Map;
 import java.util.Set;
 import java.util.stream.Collectors;
 

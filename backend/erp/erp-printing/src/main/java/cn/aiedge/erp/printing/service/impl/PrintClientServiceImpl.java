@@ -29,7 +29,7 @@ public class PrintClientServiceImpl implements PrintClientService {
     private final AmqpAdmin amqpAdmin;
 
     @Override
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public PrintClientVO register(PrintClientRegisterRequest request, Long tenantId, Long userId) {
         // 校验重名
         LambdaQueryWrapper<SysPrintClient> nameCheck = new LambdaQueryWrapper<>();
@@ -56,7 +56,7 @@ public class PrintClientServiceImpl implements PrintClientService {
     }
 
     @Override
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public PrintClientVO updateClient(Long clientId, PrintClientRegisterRequest request, Long tenantId) {
         SysPrintClient client = clientMapper.selectById(clientId);
         if (client == null || !client.getTenantId().equals(tenantId)) {
@@ -114,7 +114,7 @@ public class PrintClientServiceImpl implements PrintClientService {
     }
 
     @Override
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public void deleteClient(Long clientId, Long tenantId) {
         SysPrintClient client = clientMapper.selectById(clientId);
         if (client == null || !client.getTenantId().equals(tenantId)) {
@@ -124,7 +124,7 @@ public class PrintClientServiceImpl implements PrintClientService {
     }
 
     @Override
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public String resetAuthKey(Long clientId, Long tenantId) {
         SysPrintClient client = clientMapper.selectById(clientId);
         if (client == null || !client.getTenantId().equals(tenantId)) {
@@ -137,7 +137,7 @@ public class PrintClientServiceImpl implements PrintClientService {
     }
 
     @Override
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public void updateStatus(Long clientId, String status, Long tenantId) {
         SysPrintClient client = clientMapper.selectById(clientId);
         if (client == null || !client.getTenantId().equals(tenantId)) {
@@ -157,7 +157,7 @@ public class PrintClientServiceImpl implements PrintClientService {
     }
 
     @Override
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public SysPrintClient registerClient(PrintClientRegisterRequest request, Long tenantId, Long userId, String machineId) {
         // 校验重名
         LambdaQueryWrapper<SysPrintClient> nameCheck = new LambdaQueryWrapper<>();
@@ -185,7 +185,7 @@ public class PrintClientServiceImpl implements PrintClientService {
     }
 
     @Override
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public void processHeartbeat(Long clientId, String authKey, String clientVersion,
                                   String defaultPrinter, String clientIp) {
         SysPrintClient client = clientMapper.selectById(clientId);

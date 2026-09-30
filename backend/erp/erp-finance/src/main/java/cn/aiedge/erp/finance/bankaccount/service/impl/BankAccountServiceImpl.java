@@ -40,7 +40,7 @@ import java.util.stream.Collectors;
 @Slf4j
 @Service
 @RequiredArgsConstructor
-@Transactional(readOnly = true)
+@Transactional(readOnly = true, rollbackFor = Exception.class)
 public class BankAccountServiceImpl implements BankAccountService {
 
     private final FinanceAccountMapper financeAccountMapper;
@@ -198,7 +198,7 @@ public class BankAccountServiceImpl implements BankAccountService {
     // ==================== 写操作 ====================
 
     @Override
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public BankAccountDTO create(BankAccountDTO dto) {
         String code = dto.getSubjectCode() == null ? "" : dto.getSubjectCode().trim();
         if (!StringUtils.hasText(code)) {
@@ -237,7 +237,7 @@ public class BankAccountServiceImpl implements BankAccountService {
     }
 
     @Override
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public BankAccountDTO update(Long id, BankAccountDTO dto) {
         FinanceAccount entity = financeAccountMapper.selectById(id);
         if (entity == null) {
@@ -272,7 +272,7 @@ public class BankAccountServiceImpl implements BankAccountService {
     }
 
     @Override
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public void delete(Long id) {
         FinanceAccount entity = financeAccountMapper.selectById(id);
         if (entity == null) {
@@ -298,7 +298,7 @@ public class BankAccountServiceImpl implements BankAccountService {
     }
 
     @Override
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public BankAccountDTO updateStatus(Long id, Integer status) {
         FinanceAccount entity = financeAccountMapper.selectById(id);
         if (entity == null) {

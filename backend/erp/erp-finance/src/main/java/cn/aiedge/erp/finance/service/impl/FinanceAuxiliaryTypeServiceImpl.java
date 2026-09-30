@@ -22,7 +22,7 @@ import java.util.stream.Collectors;
 @Slf4j
 @Service
 @RequiredArgsConstructor
-@Transactional(readOnly = true)
+@Transactional(readOnly = true, rollbackFor = Exception.class)
 public class FinanceAuxiliaryTypeServiceImpl implements FinanceAuxiliaryTypeService {
 
     /** 无租户上下文时回落的租户（定时任务/初始化场景，与既有初始化数据一致） */
@@ -78,7 +78,7 @@ public class FinanceAuxiliaryTypeServiceImpl implements FinanceAuxiliaryTypeServ
     }
 
     @Override
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public FinanceAuxiliaryTypeDTO create(FinanceAuxiliaryTypeDTO dto) {
         financeAuxiliaryTypeMapper.findByTypeCode(dto.getTypeCode(), currentTenantId())
                 .ifPresent(t -> {
@@ -98,7 +98,7 @@ public class FinanceAuxiliaryTypeServiceImpl implements FinanceAuxiliaryTypeServ
     }
 
     @Override
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public FinanceAuxiliaryTypeDTO update(Long id, FinanceAuxiliaryTypeDTO dto) {
         FinanceAuxiliaryType entity = financeAuxiliaryTypeMapper.selectById(id);
         if (entity == null) {
@@ -132,7 +132,7 @@ public class FinanceAuxiliaryTypeServiceImpl implements FinanceAuxiliaryTypeServ
     }
 
     @Override
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public FinanceAuxiliaryTypeDTO enable(Long id, Boolean enabled) {
         FinanceAuxiliaryType entity = financeAuxiliaryTypeMapper.selectById(id);
         if (entity == null) {
@@ -146,7 +146,7 @@ public class FinanceAuxiliaryTypeServiceImpl implements FinanceAuxiliaryTypeServ
     }
 
     @Override
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public void delete(Long id) {
         FinanceAuxiliaryType entity = financeAuxiliaryTypeMapper.selectById(id);
         if (entity == null) {

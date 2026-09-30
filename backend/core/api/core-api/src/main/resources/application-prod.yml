@@ -1,12 +1,63 @@
 # 生产环境配置
 server:
   port: 5655
+  # 优雅停机：收到 SIGTERM 后先停止接收新请求，等在途请求处理完再退出。
+  # 默认 immediate 会让滚动发布/重启直接掐断在途请求。
+  shutdown: graceful
 
 spring:
+  lifecycle:
+    # 与 server.shutdown=graceful 配套：优雅停机最长等待时间
+    timeout-per-shutdown-phase: 30s
   datasource:
-    url: jdbc:postgresql://${DB_HOST:localhost}:${DB_PORT:5432}/${DB_NAME:aiready?useUnicode=true&characterEncoding=UTF-8}
-    username: ${DB_USER:produser}
-    password: ${DB_PASSWORD:}
+    url: jdbc:postgresql://${DB_HOST:localhost}:${DB_PORT:5432}/${DB_NAME:ai-ready}?useUnicode=true&characterEncoding=UTF-8
+    username: ${DB_USER:postgres}
+    # 不设默认值：生产未注入 DB_PASSWORD 时直接启动失败（fail-fast），
+    # 避免用空口令/弱口令静默连上数据库。
+    password: ${DB_PASSWORD}
+    hikari:
+      # 生产必须显式配连接池：不配则取默认，而 Hikari 的 minimumIdle 默认等于 maximumPoolSize
+      # ⇒ 每实例常驻占满空闲连接（PG max_connections 只有 100，多实例时很快耗尽）。
+      minimum-idle: ${DB_POOL_MIN_IDLE:5}
+      maximum-pool-size: ${DB_POOL_MAX_SIZE:20}
+      connection-timeout: 30000
+      leak-detection-threshold: 20000
+  flyway:
+    # 生产禁止乱序迁移：版本号必须单调递增（dev 才允许 out-of-order 修补历史版本）
+    out-of-order: false
+
+# ── 本地文件存储根目录（图片/附件）──
+# 容器内必须挂卷持久化，否则容器重建后所有上传文件丢失；
+# 对应 compose 的 uploads-data 卷（挂到 /app/uploads）。
+storage:
+  local:
+    base-path: ${STORAGE_LOCAL_BASE_PATH:/app/uploads}
+
+# ── 跨域白名单 ──
+# 生产前端与后端同源（由 nginx 反代 /api），通常留空即可（留空 = 不放行任何跨域来源）。
+# 仅当前端独立域名部署时，用环境变量 CORS_ALLOWED_ORIGINS 显式列出。
+app:
+  cors:
+    allowed-origins: ${CORS_ALLOWED_ORIGINS:}
+  # 调试台是「用户输入什么、服务端就往哪发请求」的唯一出站入口，生产必须关闭。
+  api-test:
+    enabled: false
+
+# ── 接口限流 ──
+# RateLimitInterceptor 用 matchIfMissing=false，即「不配就是不启用」。
+# 生产必须显式开启，否则登录/查询等接口完全无限流保护。
+ai-ready:
+  rate-limit:
+    enabled: true
+
+# ── 接口文档 ──
+# 生产关闭 springdoc 生成：SaTokenConfig 的白名单仍放行 /doc.html 等路径，
+# 但文档本身不再存在（访问 404），避免对外暴露完整接口清单。
+springdoc:
+  api-docs:
+    enabled: false
+  swagger-ui:
+    enabled: false
 
 logging:
   level:

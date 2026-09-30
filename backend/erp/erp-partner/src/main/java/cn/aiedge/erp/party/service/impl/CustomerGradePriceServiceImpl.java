@@ -90,7 +90,7 @@ public class CustomerGradePriceServiceImpl extends ServiceImpl<CustomerGradePric
     }
 
     @Override
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public boolean batchSetGradePrice(Long gradeId, List<Long> productIds, BigDecimal price) {
         for (Long productId : productIds) {
             CustomerGradePrice gradePrice = getByGradeAndProduct(gradeId, productId);
@@ -112,7 +112,7 @@ public class CustomerGradePriceServiceImpl extends ServiceImpl<CustomerGradePric
     }
 
     @Override
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public boolean batchSetDiscountRate(Long gradeId, List<Long> productIds, BigDecimal discountRate) {
         for (Long productId : productIds) {
             CustomerGradePrice gradePrice = getByGradeAndProduct(gradeId, productId);
@@ -135,7 +135,7 @@ public class CustomerGradePriceServiceImpl extends ServiceImpl<CustomerGradePric
     }
 
     @Override
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public boolean copyGradePrice(Long sourceGradeId, Long targetGradeId) {
         List<CustomerGradePrice> sourcePrices = listByGrade(sourceGradeId);
         List<CustomerGradePrice> targetPrices = new ArrayList<>();
@@ -157,7 +157,7 @@ public class CustomerGradePriceServiceImpl extends ServiceImpl<CustomerGradePric
     }
 
     @Override
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public boolean syncGradePrice(Long gradeId) {
         List<CustomerGradePrice> prices = listByGrade(gradeId);
         for (CustomerGradePrice price : prices) {
@@ -191,7 +191,7 @@ public class CustomerGradePriceServiceImpl extends ServiceImpl<CustomerGradePric
     }
 
     @Override
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public boolean setDefaultPrice(Long id) {
         CustomerGradePrice price = this.getById(id);
         if (price == null) {
@@ -278,7 +278,7 @@ public class CustomerGradePriceServiceImpl extends ServiceImpl<CustomerGradePric
     }
 
     @Override
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public boolean updatePriceStatus(Long id, Integer status) {
         CustomerGradePrice price = this.getById(id);
         if (price == null) {

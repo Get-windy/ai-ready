@@ -4,8 +4,6 @@ import cn.aiedge.erp.metrics.dto.*;
 import cn.aiedge.erp.metrics.entity.BusinessMetric;
 import cn.aiedge.erp.metrics.entity.MetricAggregation;
 import cn.aiedge.erp.metrics.entity.MetricData;
-import cn.aiedge.erp.metrics.enums.MetricPeriod;
-import cn.aiedge.erp.metrics.enums.MetricStatus;
 import cn.aiedge.erp.metrics.enums.MetricType;
 import cn.aiedge.erp.metrics.repository.BusinessMetricRepository;
 import cn.aiedge.erp.metrics.repository.MetricAggregationRepository;
@@ -19,7 +17,6 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
-import java.math.RoundingMode;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
@@ -320,7 +317,7 @@ public class MetricsServiceImpl implements MetricsService {
     }
     
     @Override
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public void refreshMetrics() {
         log.info("Refreshing all metrics");
         

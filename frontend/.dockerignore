@@ -1,0 +1,32 @@
+# 前端构建上下文排除清单
+# 构建 context 是 ./frontend，不排除 node_modules 会把整个依赖树（数百 MB）
+# 送进 daemon，构建极慢且可能污染容器内的安装结果。
+
+# 依赖（容器内用 pnpm install 重新安装）
+node_modules
+**/node_modules
+
+# 构建产物（容器内重新构建）
+dist
+**/dist
+.playwright
+coverage
+
+# 测试与报告产物
+test-results
+playwright-report
+tool-results
+
+# 本地日志与临时文件
+*.log
+mdloc-vite*.log
+
+# 开发期临时探针脚本（不属于产品代码）
+_probe_*.js
+_probe_targets.json
+
+# IDE / 版本控制
+.idea
+.vscode
+.git
+.gitignore

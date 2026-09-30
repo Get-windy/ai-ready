@@ -13,7 +13,6 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import java.math.BigDecimal;
 import java.util.*;
 import java.util.stream.Collectors;
 
@@ -25,7 +24,7 @@ public class BudgetTemplateServiceImpl implements BudgetTemplateService {
     private final BudgetTemplateItemRepository budgetTemplateItemRepository;
 
     @Override
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public BudgetTemplateDTO create(BudgetTemplateDTO dto) {
         BudgetTemplate entity = new BudgetTemplate();
         BeanUtil.copyProperties(dto, entity, "id", "items");
@@ -50,7 +49,7 @@ public class BudgetTemplateServiceImpl implements BudgetTemplateService {
     }
 
     @Override
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public BudgetTemplateDTO update(Long id, BudgetTemplateDTO dto) {
         BudgetTemplate entity = budgetTemplateRepository.findById(id)
                 .orElseThrow(() -> new RuntimeException("预算模板不存在: " + id));
@@ -72,7 +71,7 @@ public class BudgetTemplateServiceImpl implements BudgetTemplateService {
     }
 
     @Override
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public void delete(Long id) {
         BudgetTemplate entity = budgetTemplateRepository.findById(id)
                 .orElseThrow(() -> new RuntimeException("预算模板不存在: " + id));
@@ -121,7 +120,7 @@ public class BudgetTemplateServiceImpl implements BudgetTemplateService {
     }
 
     @Override
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public BudgetTemplateDTO publish(Long id) {
         BudgetTemplate entity = budgetTemplateRepository.findById(id)
                 .orElseThrow(() -> new RuntimeException("预算模板不存在: " + id));
@@ -144,7 +143,7 @@ public class BudgetTemplateServiceImpl implements BudgetTemplateService {
     }
 
     @Override
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public void batchDelete(List<Long> ids) {
         for (Long id : ids) {
             delete(id);

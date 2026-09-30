@@ -167,7 +167,7 @@ public class RouteServiceImpl implements RouteService {
     // ==================== 建单 / 改单 ====================
 
     @Override
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public String nextNo() {
         String prefix = NO_PREFIX + LocalDate.now().format(DAY_FMT) + "-";
         int max = 0;
@@ -183,7 +183,7 @@ public class RouteServiceImpl implements RouteService {
     }
 
     @Override
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public DeliveryRouteVO createRoute(DeliveryRouteSaveDTO dto) {
         if (dto == null) {
             throw BusinessException.badRequest("请求参数不能为空");
@@ -222,7 +222,7 @@ public class RouteServiceImpl implements RouteService {
     }
 
     @Override
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public DeliveryRouteVO updateRoute(Long routeId, DeliveryRouteSaveDTO dto) {
         DeliveryRoute route = routeMapper.selectById(routeId);
         if (route == null) {
@@ -316,7 +316,7 @@ public class RouteServiceImpl implements RouteService {
     }
 
     @Override
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public List<RoutePointResult> appendPoints(Long routeId, List<RoutePointSaveDTO> points) {
         DeliveryRoute route = requireRoute(routeId);
         if (TERMINAL.contains(route.getStatus())) {
@@ -407,7 +407,7 @@ public class RouteServiceImpl implements RouteService {
     // ==================== 状态流转 ====================
 
     @Override
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public void startRoute(Long routeId) {
         DeliveryRoute route = requireRoute(routeId);
         if (!STARTABLE.contains(route.getStatus())) {
@@ -431,7 +431,7 @@ public class RouteServiceImpl implements RouteService {
     }
 
     @Override
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public void completeRoute(Long routeId, String reason) {
         DeliveryRoute route = requireRoute(routeId);
         if (!RouteStatus.IN_PROGRESS.getCode().equals(route.getStatus())) {
@@ -452,7 +452,7 @@ public class RouteServiceImpl implements RouteService {
     }
 
     @Override
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public void cancelRoute(Long routeId, String reason) {
         DeliveryRoute route = requireRoute(routeId);
         if (TERMINAL.contains(route.getStatus())) {
@@ -469,7 +469,7 @@ public class RouteServiceImpl implements RouteService {
     }
 
     @Override
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public Map<String, Object> batchStatus(List<Long> ids, String action, String reason) {
         if (ids == null || ids.isEmpty()) {
             throw BusinessException.badRequest("请先选择要操作的配送路线");
@@ -514,7 +514,7 @@ public class RouteServiceImpl implements RouteService {
     // ==================== 点位签收 ====================
 
     @Override
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public void signPoint(Long routeId, Long pointId, RoutePointSignDTO dto) {
         DeliveryRoute route = requireRoute(routeId);
         if (TERMINAL.contains(route.getStatus())) {

@@ -3,7 +3,6 @@ package cn.aiedge.automation.service.impl;
 import cn.aiedge.automation.dto.*;
 import cn.aiedge.automation.entity.AutomationLog;
 import cn.aiedge.automation.entity.AutomationRule;
-import cn.aiedge.automation.enums.ActionType;
 import cn.aiedge.automation.enums.TriggerType;
 import cn.aiedge.automation.mapper.AutomationLogMapper;
 import cn.aiedge.automation.mapper.AutomationRuleMapper;
@@ -32,7 +31,7 @@ public class AutomationRuleServiceImpl implements AutomationRuleService {
     private final AutomationLogMapper logMapper;
 
     @Override
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public AutomationRule createRule(AutomationRuleCreateRequest request) {
         AutomationRule rule = new AutomationRule();
         rule.setRuleCode("AR" + IdUtil.fastSimpleUUID().substring(0, 8));
@@ -51,7 +50,7 @@ public class AutomationRuleServiceImpl implements AutomationRuleService {
     }
 
     @Override
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public AutomationRule updateRule(Long id, AutomationRuleCreateRequest request) {
         AutomationRule rule = ruleMapper.selectById(id);
         if (rule == null) {
@@ -101,13 +100,13 @@ public class AutomationRuleServiceImpl implements AutomationRuleService {
     }
 
     @Override
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public void deleteRule(Long id) {
         ruleMapper.deleteById(id);
     }
 
     @Override
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public void activateRule(Long id) {
         AutomationRule rule = ruleMapper.selectById(id);
         if (rule != null) {
@@ -117,7 +116,7 @@ public class AutomationRuleServiceImpl implements AutomationRuleService {
     }
 
     @Override
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public void deactivateRule(Long id) {
         AutomationRule rule = ruleMapper.selectById(id);
         if (rule != null) {
@@ -127,7 +126,7 @@ public class AutomationRuleServiceImpl implements AutomationRuleService {
     }
 
     @Override
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public void executeOnCreate(String modelName, Long recordId, Map<String, Object> values) {
         List<AutomationRule> rules = ruleMapper.selectByModelAndTrigger(modelName, TriggerType.ON_CREATE.getCode());
         AutomationExecutionContext context = new AutomationExecutionContext();
@@ -141,7 +140,7 @@ public class AutomationRuleServiceImpl implements AutomationRuleService {
     }
 
     @Override
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public void executeOnWrite(String modelName, Long recordId, Map<String, Object> oldValues, Map<String, Object> newValues) {
         List<AutomationRule> rules = ruleMapper.selectByModelAndTrigger(modelName, TriggerType.ON_WRITE.getCode());
         
@@ -173,7 +172,7 @@ public class AutomationRuleServiceImpl implements AutomationRuleService {
     }
 
     @Override
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public void executeOnDelete(String modelName, Long recordId) {
         List<AutomationRule> rules = ruleMapper.selectByModelAndTrigger(modelName, TriggerType.ON_DELETE.getCode());
         AutomationExecutionContext context = new AutomationExecutionContext();
@@ -185,7 +184,7 @@ public class AutomationRuleServiceImpl implements AutomationRuleService {
     }
 
     @Override
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public void executeOnChange(String modelName, Long recordId, String fieldName, Object oldValue, Object newValue) {
         List<AutomationRule> rules = ruleMapper.selectByModelAndTrigger(modelName, TriggerType.ON_CHANGE.getCode());
         
@@ -216,7 +215,7 @@ public class AutomationRuleServiceImpl implements AutomationRuleService {
     }
 
     @Override
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public void executeScheduledRules() {
         List<AutomationRule> rules = ruleMapper.selectScheduledRules();
         for (AutomationRule rule : rules) {

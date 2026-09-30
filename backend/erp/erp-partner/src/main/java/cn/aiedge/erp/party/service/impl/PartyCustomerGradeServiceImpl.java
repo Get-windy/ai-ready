@@ -59,7 +59,7 @@ public class PartyCustomerGradeServiceImpl
     }
 
     @Override
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public boolean assignDefaultGrade(Long partyId) {
         CustomerGrade defaultGrade = customerGradeService.getDefaultGrade();
         if (defaultGrade == null) {
@@ -81,7 +81,7 @@ public class PartyCustomerGradeServiceImpl
     }
 
     @Override
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public boolean manualSetGrade(Long partyId, Long gradeId, Long operatorId, String reason) {
         CustomerGrade grade = customerGradeService.getById(gradeId);
         if (grade == null) {
@@ -113,7 +113,7 @@ public class PartyCustomerGradeServiceImpl
     }
 
     @Override
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public boolean upgradeGrade(Long partyId, Long newGradeId) {
         CustomerGrade newGrade = customerGradeService.getById(newGradeId);
         if (newGrade == null) {
@@ -143,7 +143,7 @@ public class PartyCustomerGradeServiceImpl
     }
 
     @Override
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public boolean downgradeGrade(Long partyId, Long newGradeId, String reason) {
         CustomerGrade newGrade = customerGradeService.getById(newGradeId);
         if (newGrade == null) {
@@ -174,7 +174,7 @@ public class PartyCustomerGradeServiceImpl
     }
 
     @Override
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public boolean checkAndUpdateGrade(Long partyId) {
         Party party = partyService.getById(partyId);
         if (party == null) {
@@ -230,7 +230,7 @@ public class PartyCustomerGradeServiceImpl
     }
 
     @Override
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public boolean updateTotalAmount(Long partyId, BigDecimal amount) {
         PartyCustomerGrade relation = getCurrentRelation(partyId);
         if (relation == null) {
@@ -243,7 +243,7 @@ public class PartyCustomerGradeServiceImpl
     }
 
     @Override
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public boolean updateTotalOrders(Long partyId, Integer orders) {
         PartyCustomerGrade relation = getCurrentRelation(partyId);
         if (relation == null) {
@@ -346,7 +346,7 @@ public class PartyCustomerGradeServiceImpl
     }
 
     @Override
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public boolean extendGradeExpireTime(Long partyId, Integer days) {
         PartyCustomerGrade relation = getCurrentRelation(partyId);
         if (relation == null) {
@@ -363,7 +363,7 @@ public class PartyCustomerGradeServiceImpl
     }
 
     @Override
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public boolean cancelManualAdjust(Long partyId) {
         PartyCustomerGrade relation = getCurrentRelation(partyId);
         if (relation == null || !Boolean.TRUE.equals(relation.getManualAdjust())) {

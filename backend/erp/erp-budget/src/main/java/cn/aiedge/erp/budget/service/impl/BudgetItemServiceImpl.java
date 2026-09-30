@@ -33,7 +33,7 @@ public class BudgetItemServiceImpl implements BudgetItemService {
     }
 
     @Override
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public BudgetItemDTO update(Long id, BudgetItemDTO dto) {
         BudgetItem entity = budgetItemRepository.findById(id)
                 .orElseThrow(() -> BusinessException.notFound("预算科目不存在: " + id));

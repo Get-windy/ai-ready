@@ -1,7 +1,6 @@
 package cn.aiedge.feedback.controller;
 
 import cn.aiedge.feedback.model.Feedback;
-import cn.aiedge.feedback.model.FeedbackCategory;
 import cn.aiedge.feedback.model.FeedbackReply;
 import cn.aiedge.feedback.service.FeedbackService;
 import cn.dev33.satoken.annotation.SaCheckLogin;

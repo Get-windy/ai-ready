@@ -10,6 +10,7 @@
 from __future__ import annotations
 
 import asyncio
+from datetime import datetime
 from typing import Any, Dict, List, Optional, Set
 
 from apscheduler.schedulers.asyncio import AsyncIOScheduler
@@ -18,6 +19,12 @@ from loguru import logger
 
 from config import settings
 from core.db import get_tenant_configs
+from core.dead_letter import (
+    alert_dead_letters,
+    due_dead_letters,
+    mark_attempted,
+    new_dead_letters_since,
+)
 from core.orchestrator import TenantSyncOrchestrator
 
 # 每个配置的作业 id 前缀
@@ -48,12 +55,27 @@ class SyncScheduler:
         self._registered: Dict[int, str] = {}    # config_id -> cron（用于检测变更）
         self._refresh_task: Optional[asyncio.Task] = None
         self._started = False
+        # 上次死信告警的时间点：只对「新转入 dead」的记录告警，避免每轮重复通知
+        self._last_dead_alert_at: datetime = datetime.now()
 
     def start(self) -> None:
         """启动调度器，注册定时任务并开启配置热刷新"""
         logger.info("启动同步调度器")
         self._scheduler.start()
         self._started = True
+
+        # 死信重投：与租户 cron 相互独立，按固定间隔扫描到期死信
+        interval = max(1, min(59, int(settings.DEAD_LETTER_RETRY_INTERVAL_MINUTES)))
+        self._scheduler.add_job(
+            self._retry_dead_letters,
+            CronTrigger(minute=f"*/{interval}"),
+            id="dead_letter_retry",
+            name="同步死信重投",
+            replace_existing=True,
+            max_instances=1,
+            misfire_grace_time=300,
+        )
+        logger.info("已注册死信重投任务：每 {} 分钟一次", interval)
 
         # 首次加载 + 周期刷新
         self._refresh_task = asyncio.create_task(self._refresh_loop())
@@ -133,6 +155,51 @@ class SyncScheduler:
             logger.error("定时同步异常 configId={}: {}", config_id, e)
         finally:
             self._running.discard(config_id)
+
+    async def _retry_dead_letters(self) -> None:
+        """
+        扫描到期的死信并重新触发其所属配置的同步。
+
+        设计取舍：**不逐条精确重投单张单据** —— 源适配器没有「按单号拉取」的通用契约，
+        逐条重投得为每个平台各写一套。改为重新触发该配置的增量同步：增量窗口会覆盖
+        失败的记录；重投后若仍失败，`record_failure` 会把 attempts 累加，
+        达到 `DEAD_LETTER_MAX_ATTEMPTS` 自动转 dead 并告警。
+        """
+        try:
+            pending = await due_dead_letters()
+        except Exception as e:
+            logger.error("读取待重投死信失败: {}", e)
+            return
+
+        if pending:
+            # 同一配置只重跑一次，不必按死信条数跑 N 次
+            config_ids = sorted({int(r["config_id"]) for r in pending if r.get("config_id")})
+            await mark_attempted([int(r["id"]) for r in pending])
+            logger.info("死信重投：待处理 {} 条，涉及 {} 个配置", len(pending), len(config_ids))
+            for config_id in config_ids:
+                if config_id in self._running:
+                    logger.info("配置 {} 正在同步，本轮死信重投跳过", config_id)
+                    continue
+                try:
+                    await self._orchestrator.sync_config(
+                        config_id=config_id,
+                        sync_type="incremental",
+                        trigger_type="cron",
+                    )
+                except Exception as e:
+                    logger.error("死信重投执行失败 configId={}: {}", config_id, e)
+
+        await self._alert_new_dead()
+
+    async def _alert_new_dead(self) -> None:
+        """把「上一轮之后新转入 dead」的记录发一次告警（同一条不重复通知）。"""
+        try:
+            records = await new_dead_letters_since(self._last_dead_alert_at)
+            if records:
+                await alert_dead_letters(records)
+            self._last_dead_alert_at = datetime.now()
+        except Exception as e:
+            logger.error("死信告警检查失败: {}", e)
 
     async def run_once_full(self) -> Dict[str, Any]:
         """手动执行一次全量同步（所有启用配置）"""

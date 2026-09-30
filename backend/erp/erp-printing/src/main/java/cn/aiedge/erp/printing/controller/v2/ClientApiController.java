@@ -2,7 +2,6 @@ package cn.aiedge.erp.printing.controller.v2;
 
 import cn.aiedge.common.result.ApiResponse;
 import cn.aiedge.erp.printing.dto.v2.*;
-import cn.aiedge.erp.printing.entity.v2.SysPrintClient;
 import cn.aiedge.erp.printing.entity.v2.SysPrintTask;
 import cn.aiedge.erp.printing.entity.v2.SysPrintTemplate;
 import cn.aiedge.erp.printing.engine.FormatEngine;

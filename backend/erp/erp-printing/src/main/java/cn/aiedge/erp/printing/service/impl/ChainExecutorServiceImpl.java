@@ -48,7 +48,7 @@ public class ChainExecutorServiceImpl implements ChainExecutorService {
     private static final long CLIENT_LOCK_SECONDS = 30;
 
     @Override
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public List<PrintTaskVO> executeChain(ChainTaskExecuteRequest request, Long tenantId, Long userId) {
         // 1. 获取链路
         SysPrintChain chain = chainMapper.selectById(request.getChainId());
@@ -111,7 +111,7 @@ public class ChainExecutorServiceImpl implements ChainExecutorService {
     }
 
     @Override
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public void executeStep(Long taskId) {
         SysPrintTask task = taskMapper.selectById(taskId);
         if (task == null) return;
@@ -120,7 +120,7 @@ public class ChainExecutorServiceImpl implements ChainExecutorService {
     }
 
     @Override
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public void confirmScreenshot(Long taskId) {
         SysPrintTask task = taskMapper.selectById(taskId);
         if (task == null) throw BusinessException.notFound("任务不存在");
@@ -141,7 +141,7 @@ public class ChainExecutorServiceImpl implements ChainExecutorService {
     }
 
     @Override
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public void cancelWaitingTask(Long taskId) {
         SysPrintTask task = taskMapper.selectById(taskId);
         if (task == null) throw BusinessException.notFound("任务不存在");

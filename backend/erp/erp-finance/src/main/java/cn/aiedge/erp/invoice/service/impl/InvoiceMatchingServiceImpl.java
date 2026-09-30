@@ -25,7 +25,7 @@ import java.util.Optional;
 import cn.aiedge.erp.invoice.model.dto.MatchingStatistics;
 @Slf4j
 @Service
-@Transactional
+@Transactional(rollbackFor = Exception.class)
 public class InvoiceMatchingServiceImpl implements InvoiceMatchingService {
 
     @Autowired

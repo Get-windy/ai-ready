@@ -8,7 +8,6 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDateTime;
 import java.util.*;
-import java.util.stream.Collectors;
 import cn.aiedge.storage.mapper.FilePermissionMapper;
 
 /**
@@ -35,7 +34,7 @@ public class FilePermissionService {
      * @param expireTime 过期时间（可选）
      * @return 权限实体
      */
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public FilePermission grantPermission(Long fileId, 
                                            FilePermission.PermissionType permissionType,
                                            FilePermission.PrincipalType principalType,
@@ -76,7 +75,7 @@ public class FilePermissionService {
      * @param grantedBy 授权人ID
      * @return 授权成功的数量
      */
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public int grantPermissions(Long fileId, 
                                 List<PermissionRequest> permissionRequests,
                                 Long grantedBy) {
@@ -103,7 +102,7 @@ public class FilePermissionService {
      * @param permissionId 权限ID
      * @return 是否成功
      */
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public boolean revokePermission(Long permissionId) {
         int rows = permissionMapper.deleteById(permissionId);
         if (rows > 0) {
@@ -119,7 +118,7 @@ public class FilePermissionService {
      * @param fileId 文件ID
      * @return 撤销的数量
      */
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public int revokeAllPermissions(Long fileId) {
         List<FilePermission> permissions = permissionMapper.selectByFileId(fileId);
         int count = 0;
@@ -233,7 +232,7 @@ public class FilePermissionService {
      * @param grantedBy 授权人ID
      * @return 复制的权限数量
      */
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public int copyPermissions(Long sourceFileId, Long targetFileId, Long grantedBy) {
         List<FilePermission> sourcePermissions = permissionMapper.selectByFileId(sourceFileId);
         int count = 0;

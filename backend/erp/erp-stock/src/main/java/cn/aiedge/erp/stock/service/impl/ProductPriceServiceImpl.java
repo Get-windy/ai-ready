@@ -56,7 +56,7 @@ public class ProductPriceServiceImpl extends ServiceImpl<CustomerGradeDiscountMa
     // ══════════════════════ 子标签 1：商品价格批量修改 ══════════════════════
 
     @Override
-    @Transactional(readOnly = true)
+    @Transactional(readOnly = true, rollbackFor = Exception.class)
     public IPage<ProductPriceVO> pagePrices(Long categoryId, String keyword, String brand, String unitType,
                                             Long productId, Integer shelfStatus,
                                             String purchaseDateOp, String purchaseDate,
@@ -71,7 +71,7 @@ public class ProductPriceServiceImpl extends ServiceImpl<CustomerGradeDiscountMa
     }
 
     @Override
-    @Transactional(readOnly = true)
+    @Transactional(readOnly = true, rollbackFor = Exception.class)
     public List<ProductPriceVO> listPrices(Long categoryId, String keyword, String brand, String unitType,
                                            Long productId, Integer shelfStatus,
                                            String purchaseDateOp, String purchaseDate,
@@ -240,19 +240,19 @@ public class ProductPriceServiceImpl extends ServiceImpl<CustomerGradeDiscountMa
     }
 
     @Override
-    @Transactional(readOnly = true)
+    @Transactional(readOnly = true, rollbackFor = Exception.class)
     public List<String> listBrands() {
         return productPriceQueryMapper.selectBrands(MyBatisPlusConfig.getCurrentTenantIdValue());
     }
 
     @Override
-    @Transactional(readOnly = true)
+    @Transactional(readOnly = true, rollbackFor = Exception.class)
     public List<String> listCustomerGrades() {
         return productPriceQueryMapper.selectCustomerGrades(MyBatisPlusConfig.getCurrentTenantIdValue());
     }
 
     @Override
-    @Transactional(readOnly = true)
+    @Transactional(readOnly = true, rollbackFor = Exception.class)
     public List<String> listGradeNames() {
         // 按槽位号（gradeLevel）排序：index+1 即 grade_price_1~8 的槽位，与列表列顺序/导出表头严格一致
         return productGradeService.getActiveGrades().stream()
@@ -265,7 +265,7 @@ public class ProductPriceServiceImpl extends ServiceImpl<CustomerGradeDiscountMa
     // ══════════════════════ 统一取价（供销售/采购/零售复用） ══════════════════════
 
     @Override
-    @Transactional(readOnly = true)
+    @Transactional(readOnly = true, rollbackFor = Exception.class)
     public Map<String, Object> resolvePrice(Long customerId, Long productId, Long unitId) {
         Long tenantId = MyBatisPlusConfig.getCurrentTenantIdValue();
         ProductUnit unit = unitId != null ? productUnitMapper.selectById(unitId) : baseUnitOf(productId);
@@ -407,7 +407,7 @@ public class ProductPriceServiceImpl extends ServiceImpl<CustomerGradeDiscountMa
     // ══════════════════════ 子标签 2：客户级别折扣设置 ══════════════════════
 
     @Override
-    @Transactional(readOnly = true)
+    @Transactional(readOnly = true, rollbackFor = Exception.class)
     public IPage<CustomerGradeDiscount> pageGradeDiscounts(String keyword, int pageNum, int pageSize) {
         IPage<CustomerGradeDiscount> page = baseMapper.selectPage(new Page<>(pageNum, pageSize),
                 new LambdaQueryWrapper<CustomerGradeDiscount>()
@@ -418,7 +418,7 @@ public class ProductPriceServiceImpl extends ServiceImpl<CustomerGradeDiscountMa
     }
 
     @Override
-    @Transactional(readOnly = true)
+    @Transactional(readOnly = true, rollbackFor = Exception.class)
     public List<CustomerGradeDiscount> listGradeDiscounts(String keyword) {
         List<CustomerGradeDiscount> rows = baseMapper.selectList(new LambdaQueryWrapper<CustomerGradeDiscount>()
                 .like(StringUtils.hasText(keyword), CustomerGradeDiscount::getGradeName, keyword)
@@ -498,7 +498,7 @@ public class ProductPriceServiceImpl extends ServiceImpl<CustomerGradeDiscountMa
     // ══════════════════════ 子标签 3：级别指定价设置 ══════════════════════
 
     @Override
-    @Transactional(readOnly = true)
+    @Transactional(readOnly = true, rollbackFor = Exception.class)
     public IPage<GradePriceVO> pageLevelPrices(String gradeName, String keyword, String brand,
                                                int pageNum, int pageSize) {
         return gradePriceQueryMapper.selectLevelPricePage(new Page<>(pageNum, pageSize),
@@ -506,7 +506,7 @@ public class ProductPriceServiceImpl extends ServiceImpl<CustomerGradeDiscountMa
     }
 
     @Override
-    @Transactional(readOnly = true)
+    @Transactional(readOnly = true, rollbackFor = Exception.class)
     public List<GradePriceVO> listLevelPrices(String gradeName, String keyword, String brand) {
         return gradePriceQueryMapper.selectLevelPriceList(MyBatisPlusConfig.getCurrentTenantIdValue(),
                 gradeName, keyword, brand);
@@ -540,7 +540,7 @@ public class ProductPriceServiceImpl extends ServiceImpl<CustomerGradeDiscountMa
     // ══════════════════════ 子标签 4：客户指定价设置 ══════════════════════
 
     @Override
-    @Transactional(readOnly = true)
+    @Transactional(readOnly = true, rollbackFor = Exception.class)
     public IPage<GradePriceVO> pageCustomerPrices(Long customerId, Long productId, String keyword, String brand,
                                                   int pageNum, int pageSize) {
         return gradePriceQueryMapper.selectCustomerPricePage(new Page<>(pageNum, pageSize),
@@ -548,7 +548,7 @@ public class ProductPriceServiceImpl extends ServiceImpl<CustomerGradeDiscountMa
     }
 
     @Override
-    @Transactional(readOnly = true)
+    @Transactional(readOnly = true, rollbackFor = Exception.class)
     public List<GradePriceVO> listCustomerPrices(Long customerId, Long productId, String keyword, String brand) {
         return gradePriceQueryMapper.selectCustomerPriceList(MyBatisPlusConfig.getCurrentTenantIdValue(),
                 customerId, productId, keyword, brand);

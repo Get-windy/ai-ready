@@ -9,7 +9,8 @@ spring:
   datasource:
     url: jdbc:postgresql://localhost:5432/ai_ready?currentSchema=dms
     username: ${DB_USERNAME:postgres}
-    password: ${DB_PASSWORD:postgres}
+    # 不留弱默认：未注入 DB_PASSWORD 时应显式失败，而不是用 postgres 静默连上
+    password: ${DB_PASSWORD}
     driver-class-name: org.postgresql.Driver
   jackson:
     date-format: yyyy-MM-dd HH:mm:ss
@@ -67,7 +68,9 @@ dms:
     base-url: http://localhost:8081/api/wms
   callback:
     base-url: http://dms-service:8082/api/dms/callback
-    secret: dms-callback-secret-change-in-production
+    # 2026-09-30 移除 secret：回调密钥实际取自数据库里的渠道凭据
+    # （ChannelOrderService#callbackSecret → channelService.decryptConfig），
+    # 从不读这个配置项；留下的只是一个硬编码的假密钥。
   map:
     amap:
       api-key: ${AMAP_API_KEY:}

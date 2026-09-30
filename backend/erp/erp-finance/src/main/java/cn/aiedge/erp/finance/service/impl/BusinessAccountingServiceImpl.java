@@ -29,7 +29,6 @@ import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.UUID;
 
 /**
  * 业财集成网关Service实现类
@@ -69,7 +68,7 @@ import java.util.UUID;
 @Slf4j
 @Service
 @RequiredArgsConstructor
-@Transactional(readOnly = true)
+@Transactional(readOnly = true, rollbackFor = Exception.class)
 public class BusinessAccountingServiceImpl implements BusinessAccountingService {
 
     private static final String USAGE_AR = "生成应收到期日";

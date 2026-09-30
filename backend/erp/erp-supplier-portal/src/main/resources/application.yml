@@ -56,8 +56,9 @@ spring:
   mail:
     host: smtp.exmail.qq.com
     port: 465
-    username: noreply@aiedge.cn
-    password: your_password
+    username: ${MAIL_USERNAME:noreply@aiedge.cn}
+    # 不留占位口令：原先写死 your_password，容易被误当成「已配置」
+    password: ${MAIL_PASSWORD:}
     protocol: smtps
     properties:
       mail:
@@ -223,16 +224,10 @@ server:
     include-stacktrace: never
     include-message: always
 
-# 安全配置
-security:
-  jwt:
-    secret: your-jwt-secret-key-change-in-production
-    expiration: 86400000          # 24小时
-    header: Authorization
-    token-prefix: "Bearer "
-    ignore-urls:
-      - /api/supplier/login
-      - /api/supplier/register
+# 2026-09-30 移除 security.jwt.* 整块：本模块无任何 JWT 过滤器/拦截器实现
+# （37 个源文件里没有 JwtUtil / HandlerInterceptor / Jwts 引用），
+# 这块配置从未被读取，只贡献了一个硬编码的假密钥。
+# 供应商门户的登录放行由 core-base 的 SaTokenConfig 白名单承担。
       - /doc.html
       - /webjars/**
       - /swagger-resources/**

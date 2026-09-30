@@ -181,7 +181,8 @@ public class MdCustomerController {
         query.setKeyword(keyword);
         query.setPartyType(partyTypeVal);
         query.setStatus(resolveStatus(status));
-        query.setCategoryId(categoryId);
+        // 分类过滤要含子分类：源系统把往来单位全挂在最末级分类上，只按父分类精确匹配会空
+        query.setCategoryIds(partyCategoryService.listSelfAndDescendantIds(categoryId));
         query.setSettleType(resolveSettleType(settleType));
         query.setRegion(region);
         query.setHandler(handler);
@@ -250,7 +251,8 @@ public class MdCustomerController {
         query.setPartyType(1);
         query.setMemberKeyword(memberKeyword);
         query.setPartyKeyword(partyKeyword);
-        query.setCategoryId(categoryId);
+        // 分类过滤要含子分类：源系统把往来单位全挂在最末级分类上，只按父分类精确匹配会空
+        query.setCategoryIds(partyCategoryService.listSelfAndDescendantIds(categoryId));
         query.setPhone(phone);
         query.setCustomerId(customerId);
         query.setHandler(handler);

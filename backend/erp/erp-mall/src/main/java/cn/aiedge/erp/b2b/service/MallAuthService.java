@@ -3,7 +3,6 @@ package cn.aiedge.erp.b2b.service;
 import cn.aiedge.erp.b2b.dto.IdentityDTO;
 import cn.aiedge.erp.b2b.dto.LoginRequest;
 import cn.aiedge.erp.b2b.dto.LoginResponse;
-import cn.aiedge.erp.b2b.dto.UserInfo;
 
 import java.util.List;
 

@@ -7,15 +7,12 @@ import cn.aiedge.erp.stock.mapper.ProductCategoryMapper;
 import cn.aiedge.erp.stock.mapper.ProductMapper;
 import cn.aiedge.erp.stock.mapper.ProductSkuRuleMapper;
 import cn.aiedge.erp.stock.service.ProductSkuRuleService;
-import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.text.DecimalFormat;
-import java.util.regex.Matcher;
-import java.util.regex.Pattern;
 
 @Transactional(rollbackFor = Exception.class)
 @Service

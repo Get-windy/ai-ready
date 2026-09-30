@@ -29,7 +29,7 @@ public class PrinterServiceImpl implements PrinterService {
     private final SecurityContext securityContext;
 
     @Override
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public Printer createPrinter(Printer printer) {
         printer.setPrinterCode("PTR" + IdUtil.fastSimpleUUID().substring(0, 8));
         printer.setStatus(1);
@@ -41,7 +41,7 @@ public class PrinterServiceImpl implements PrinterService {
     }
 
     @Override
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public Printer updatePrinter(Long id, Printer printer) {
         Printer existing = printerMapper.selectById(id);
         if (existing == null) {
@@ -72,7 +72,7 @@ public class PrinterServiceImpl implements PrinterService {
     }
 
     @Override
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public void deletePrinter(Long id) {
         printerMapper.deleteById(id);
     }
@@ -95,7 +95,7 @@ public class PrinterServiceImpl implements PrinterService {
     }
 
     @Override
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public void updatePrinterStatus(Long id, String status, Boolean isOnline) {
         Printer printer = printerMapper.selectById(id);
         if (printer == null) {
@@ -110,7 +110,7 @@ public class PrinterServiceImpl implements PrinterService {
     }
 
     @Override
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public PrinterGroup createGroup(PrinterGroup group) {
         group.setGroupCode("GRP" + IdUtil.fastSimpleUUID().substring(0, 8));
         group.setStatus(1);
@@ -119,7 +119,7 @@ public class PrinterServiceImpl implements PrinterService {
     }
 
     @Override
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public PrinterGroup updateGroup(Long id, PrinterGroup group) {
         PrinterGroup existing = groupMapper.selectById(id);
         if (existing == null) {
@@ -131,7 +131,7 @@ public class PrinterServiceImpl implements PrinterService {
     }
 
     @Override
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public void deleteGroup(Long id) {
         groupMapper.deleteById(id);
     }
@@ -145,7 +145,7 @@ public class PrinterServiceImpl implements PrinterService {
     }
 
     @Override
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public void assignPrintersToGroup(Long groupId, List<Long> printerIds) {
         for (Long printerId : printerIds) {
             Printer printer = printerMapper.selectById(printerId);

@@ -3,7 +3,6 @@ package cn.aiedge.wms.event.service;
 import cn.aiedge.wms.entity.WmsEventOutbox;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 
-import java.util.List;
 
 /**
  * WMS 事件发件箱服务。

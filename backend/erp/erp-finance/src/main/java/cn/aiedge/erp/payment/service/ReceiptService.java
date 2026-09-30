@@ -1,7 +1,5 @@
 package cn.aiedge.erp.payment.service;
 
-import cn.aiedge.erp.payment.entity.Payment;
-import cn.aiedge.erp.payment.entity.PaymentItem;
 import cn.aiedge.erp.payment.entity.Receipt;
 import cn.aiedge.erp.payment.entity.ReceiptItem;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;

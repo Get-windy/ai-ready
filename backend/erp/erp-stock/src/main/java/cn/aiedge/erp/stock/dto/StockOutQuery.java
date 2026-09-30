@@ -2,7 +2,6 @@ package cn.aiedge.erp.stock.dto;
 
 import lombok.Data;
 
-import java.time.LocalDate;
 
 /**
  * 其他出库单列表查询条件（按单据/按明细共用）

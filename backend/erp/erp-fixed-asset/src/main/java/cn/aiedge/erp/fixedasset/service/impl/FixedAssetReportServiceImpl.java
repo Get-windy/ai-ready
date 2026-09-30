@@ -21,7 +21,7 @@ import java.util.stream.Collectors;
  */
 @Service
 @RequiredArgsConstructor
-@Transactional(readOnly = true)
+@Transactional(readOnly = true, rollbackFor = Exception.class)
 public class FixedAssetReportServiceImpl implements FixedAssetReportService {
 
     private final FixedAssetRepository fixedAssetRepository;

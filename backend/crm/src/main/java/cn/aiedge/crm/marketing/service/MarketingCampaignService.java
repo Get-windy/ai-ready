@@ -1,8 +1,6 @@
 package cn.aiedge.crm.marketing.service;
 
 import cn.aiedge.crm.marketing.entity.MarketingCampaign;
-import cn.aiedge.crm.marketing.entity.MarketingChannel;
-import cn.aiedge.crm.marketing.entity.MarketingContent;
 import cn.aiedge.crm.marketing.entity.MarketingExecution;
 import cn.aiedge.crm.marketing.entity.MarketingTarget;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;

@@ -132,12 +132,15 @@ public class DataMaskSerializer extends JsonSerializer<String> implements Contex
         }
         String normalized = type == null ? "NONE" : type.toUpperCase();
         return switch (normalized) {
+            case "NONE" -> value;
             case "PHONE" -> maskPhone(value, maskChar);
             case "EMAIL" -> maskEmail(value, maskChar);
             case "ID_CARD" -> maskIdCard(value, maskChar);
             case "BANK_CARD" -> maskBankCard(value, maskChar);
             case "CUSTOM" -> maskCustom(value, maskChar, prefixLen, suffixLen);
-            default -> value;
+            // 未知类型 fail-close：不认识的打码方式按「全部掩码」处理，而不是原样返回明文。
+            // 原先 default -> value 会让配置里一个拼写错误静默失效（该脱敏的字段照样明文下发）。
+            default -> maskCustom(value, maskChar, 0, 0);
         };
     }
 

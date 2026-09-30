@@ -60,7 +60,7 @@ public class MallPaymentServiceImpl implements MallPaymentService {
     }
 
     @Override
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public void createPayment(Map<String, Object> paymentRequest) {
         log.info("创建支付请求: {}", paymentRequest);
         String orderId = paymentRequest.get("orderId") != null ? paymentRequest.get("orderId").toString() : null;
@@ -83,7 +83,7 @@ public class MallPaymentServiceImpl implements MallPaymentService {
     }
 
     @Override
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public void handleVerifiedCallback(Long tenantId, PaymentCallbackResult result) {
         log.info("处理已验签支付回调: tenantId={}, orderNo={}, channelOrderNo={}, success={}, amount={}",
                 tenantId, result.merchantOrderNo(), result.channelOrderNo(), result.success(), result.paidAmount());
