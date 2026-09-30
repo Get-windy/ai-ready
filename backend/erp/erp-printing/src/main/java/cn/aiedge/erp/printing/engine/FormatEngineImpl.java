@@ -9,7 +9,6 @@ import org.springframework.stereotype.Component;
 import java.math.BigDecimal;
 import java.math.BigInteger;
 import java.util.*;
-import java.util.stream.Collectors;
 
 /**
  * 格式化引擎实现
@@ -777,6 +776,47 @@ public class FormatEngineImpl implements FormatEngine {
                         sb.append(escapeHtml(label)).append("：");
                     }
                     sb.append(escapeHtml(cellValue(it, data))).append("</div>");
+                    break;
+                }
+                case "barcode": {
+                    // 与自由布局同一套编码：分区模板多为「明细要分页」的单据（拣货单等），
+                    // 流式区出不了真码就等于逼用户在「多页明细」和「能扫码」之间二选一
+                    String raw = cellValue(it, data);
+                    String image = BarcodeImageRenderer.toDataUri(raw,
+                            str(it.get("barcodeFormat"), "CODE128"), 360, 96);
+                    sb.append("<div style=\"text-align:center;").append(css).append("\">");
+                    if (image == null) {
+                        sb.append(escapeHtml(raw));
+                    } else {
+                        sb.append("<img src=\"").append(image)
+                                .append("\" style=\"height:14mm;width:auto;max-width:100%;\">");
+                    }
+                    sb.append("</div>");
+                    break;
+                }
+                case "qrcode": {
+                    String raw = cellValue(it, data);
+                    String image = BarcodeImageRenderer.toDataUri(raw, "QR_CODE", 240, 240);
+                    sb.append("<div style=\"text-align:center;").append(css).append("\">");
+                    if (image == null) {
+                        sb.append(escapeHtml(raw));
+                    } else {
+                        sb.append("<img src=\"").append(image)
+                                .append("\" style=\"height:20mm;width:20mm;\">");
+                    }
+                    sb.append("</div>");
+                    break;
+                }
+                case "image": {
+                    String src = str(it.get("src"), "");
+                    sb.append("<div style=\"text-align:center;").append(css).append("\">");
+                    if (src.isEmpty()) {
+                        sb.append("[图片]");
+                    } else {
+                        sb.append("<img src=\"").append(escapeHtml(src))
+                                .append("\" style=\"max-height:20mm;max-width:100%;\">");
+                    }
+                    sb.append("</div>");
                     break;
                 }
                 default: {

@@ -292,6 +292,109 @@ export interface PrintPageFields {
 }
 
 // ═══════════════════════════════════════════════════════════════
+// 分区模板（templateJson 里带 sections 的那一套）
+//
+// 与「自由布局」（顶层 components + 绝对坐标）并存，由引擎按有没有
+// sections 自动分流。这里只描述前端设计器要编辑的字段，取值一律可缺省。
+// ═══════════════════════════════════════════════════════════════
+
+/** 分区里的一条条目：文字 / 字段 / 页码 */
+export interface SectionEntry {
+  /**
+   * 流式区（页眉/页脚）可用 label / field / pageNumber / barcode / qrcode / image；
+   * 栅格区（单据信息/合计）只有 label / field（不写按 field 处理）
+   */
+  type?: 'label' | 'field' | 'pageNumber' | 'barcode' | 'qrcode' | 'image'
+  /** type=image 时的图片地址 */
+  src?: string
+  /** type=barcode 时的码制，默认 CODE128；与后端 BarcodeImageRenderer 取值一致 */
+  barcodeFormat?: string
+  /** type=label 时的文字内容 */
+  content?: string
+  /** 字段前面的标签，留空则只打印值 */
+  label?: string
+  /** 字段名 */
+  field?: string
+  /** 栅格区占几列（默认 1） */
+  span?: number
+  /** type=pageNumber 的页码格式，{0}=当前页 {1}=总页数 */
+  format?: string
+  /** 显示格式：date / number / enum / rmbUpper / expression */
+  formatConfig?: Record<string, any>
+  /** 数值小数位（等价于 formatConfig.number.decimals） */
+  digits?: number
+  /** 样式白名单：fontSize/fontWeight/fontFamily/color/backgroundColor/textAlign/border/padding/fontStyle/lineHeight */
+  style?: Record<string, any>
+  [key: string]: any
+}
+
+/** 页眉 / 页脚：竖向流式排布 */
+export interface PrintFlowSection {
+  /** 每页都打印（默认 true） */
+  repeat?: boolean
+  /** 固定高度（mm），不填按内容撑开 */
+  height?: number
+  /** 仅页脚：bottom=吸在纸底（默认），flow=跟着内容走 */
+  position?: 'bottom' | 'flow'
+  items: SectionEntry[]
+}
+
+/** 单据信息 / 合计：栅格自动排布 */
+export interface PrintGridSection {
+  /** 栅格总列数，默认 12 */
+  columns?: number
+  /** 字段标签占几列，默认 1 */
+  labelSpan?: number
+  /** 是否画边框，默认 true */
+  border?: boolean
+  items: SectionEntry[]
+}
+
+/** 明细列 */
+export interface PrintItemsColumn {
+  header: string
+  field: string
+  /** "70px" 或纯数字（自动补 px），留空自适应 */
+  width?: string | number
+  align?: 'left' | 'center' | 'right'
+  /** 只有 'sum' 会出合计 */
+  agg?: string
+  /** 合计行小数位，默认 2 */
+  digits?: number
+  [key: string]: any
+}
+
+/** 明细：自动分页的表 */
+export interface PrintItemsSection {
+  /** 明细数据字段名，默认 items */
+  field?: string
+  columns: PrintItemsColumn[]
+  /** 每页重印列头，默认 true */
+  repeatHeader?: boolean
+  /** 每页行数，0=按纸张高度自动估算 */
+  rowsPerPage?: number
+  /** 行高（mm），默认 8 */
+  rowHeight?: number
+  /** 明细不够一页时补空行（套打用） */
+  fillBlankRows?: boolean
+  /** 没有明细时整张表不打印，默认 true */
+  emptyWhenNoData?: boolean
+  /** 合计行标题，默认「合计」 */
+  totalLabel?: string
+  border?: boolean
+  [key: string]: any
+}
+
+/** 分区模板的五个区 */
+export interface PrintTemplateSections {
+  pageHeader?: PrintFlowSection
+  docHeader?: PrintGridSection
+  items?: PrintItemsSection
+  summary?: PrintGridSection
+  pageFooter?: PrintFlowSection
+}
+
+// ═══════════════════════════════════════════════════════════════
 // 打印模块 API
 // ═══════════════════════════════════════════════════════════════
 

@@ -17,6 +17,35 @@
             </a-breadcrumb-item>
             <a-breadcrumb-item>{{ isEdit ? '编辑模板' : '新建模板' }}</a-breadcrumb-item>
           </a-breadcrumb>
+
+          <!-- 新建时可选类型；已保存的模板按内容识别，不提供互转（避免误操作丢数据） -->
+          <div class="mode-switch">
+            <template v-if="!isEdit">
+              <span class="mode-label">模板类型：</span>
+              <a-radio-group
+                v-model:value="designerMode"
+                size="small"
+                button-style="solid"
+                @change="onModeChange"
+              >
+                <a-radio-button value="free">
+                  自由布局
+                </a-radio-button>
+                <a-radio-button value="section">
+                  分区模板（自动分页）
+                </a-radio-button>
+              </a-radio-group>
+            </template>
+            <template v-else>
+              <span class="mode-label">模板类型：</span>
+              <a-tag :color="isSectionMode ? 'blue' : 'default'">
+                {{ isSectionMode ? '分区模板' : '自由布局' }}
+              </a-tag>
+              <a-tooltip :title="MODE_LOCK_TIP">
+                <InfoCircleOutlined class="mode-info" />
+              </a-tooltip>
+            </template>
+          </div>
         </div>
         <div class="toolbar-center">
           <a-space>
@@ -105,59 +134,123 @@
       <div class="designer-body">
         <!-- 左侧：组件面板 -->
         <div class="component-panel">
-          <div class="panel-header">
-            组件
-          </div>
-          <div class="panel-body">
-            <div
-              v-for="comp in componentTypes"
-              :key="comp.type"
-              class="component-item"
-              draggable="true"
-              @dragstart="onDragStart($event, comp)"
-            >
-              <component
-                :is="comp.icon"
-                class="comp-icon"
-              />
-              <span class="comp-label">{{ comp.label }}</span>
+          <!-- 自由布局：拖拽组件 + 组件图层 -->
+          <template v-if="!isSectionMode">
+            <div class="panel-header">
+              组件
             </div>
-          </div>
-          <a-divider />
-          <div class="panel-header">
-            模板列表
-          </div>
-          <div class="panel-body">
-            <a-select
-              v-model:value="activeLayerIndex"
-              style="width: 100%"
-              @change="onLayerSelect"
-            >
-              <a-select-option
-                v-for="(comp, idx) in templateJson.components"
-                :key="idx"
-                :value="idx"
+            <div class="panel-body">
+              <div
+                v-for="comp in componentTypes"
+                :key="comp.type"
+                class="component-item"
+                draggable="true"
+                @dragstart="onDragStart($event, comp)"
               >
-                {{ comp.type }} #{{ idx + 1 }}
-                <template v-if="comp.field">
-                  - {{ comp.field }}
+                <component
+                  :is="comp.icon"
+                  class="comp-icon"
+                />
+                <span class="comp-label">{{ comp.label }}</span>
+              </div>
+            </div>
+            <a-divider />
+            <div class="panel-header">
+              模板列表
+            </div>
+            <div class="panel-body">
+              <a-select
+                v-model:value="activeLayerIndex"
+                style="width: 100%"
+                @change="onLayerSelect"
+              >
+                <a-select-option
+                  v-for="(comp, idx) in templateJson.components"
+                  :key="idx"
+                  :value="idx"
+                >
+                  {{ comp.type }} #{{ idx + 1 }}
+                  <template v-if="comp.field">
+                    - {{ comp.field }}
+                  </template>
+                </a-select-option>
+              </a-select>
+              <a-button
+                type="link"
+                danger
+                size="small"
+                style="margin-top: 8px; width: 100%"
+                :disabled="activeLayerIndex < 0"
+                @click="deleteComponent(activeLayerIndex)"
+              >
+                <template #icon>
+                  <DeleteOutlined />
                 </template>
-              </a-select-option>
-            </a-select>
-            <a-button
-              type="link"
-              danger
-              size="small"
-              style="margin-top: 8px; width: 100%"
-              :disabled="activeLayerIndex < 0"
-              @click="deleteComponent(activeLayerIndex)"
-            >
-              <template #icon>
-                <DeleteOutlined />
-              </template>
-              删除选中组件
-            </a-button>
-          </div>
+                删除选中组件
+              </a-button>
+            </div>
+          </template>
+
+          <!-- 分区模板：按区列出条目 -->
+          <template v-else>
+            <div class="panel-header">
+              分区结构
+            </div>
+            <div class="panel-body">
+              <div class="panel-tip">
+                内容按区从上到下排版：明细超过每页行数自动分页，表头可每页重印，末页自动出合计。
+              </div>
+              <div class="section-summary">
+                <div
+                  v-for="block in sectionBlocks"
+                  :key="block.key"
+                  class="section-summary-item"
+                >
+                  <span class="section-summary-title">{{ block.title }}</span>
+                  <span class="section-summary-count">{{ blockCount(block.key) }}</span>
+                </div>
+              </div>
+            </div>
+            <a-divider />
+            <div class="panel-header">
+              条目
+            </div>
+            <div class="panel-body">
+              <a-select
+                :value="entrySelectValue"
+                style="width: 100%"
+                placeholder="选择要编辑的条目"
+                @change="onSectionLayerSelect"
+              >
+                <a-select-opt-group
+                  v-for="group in sectionLayerGroups"
+                  :key="group.key"
+                  :label="group.label"
+                >
+                  <a-select-option
+                    v-for="opt in group.options"
+                    :key="opt.value"
+                    :value="opt.value"
+                  >
+                    {{ opt.label }}
+                  </a-select-option>
+                </a-select-opt-group>
+              </a-select>
+              <a-button
+                type="link"
+                danger
+                size="small"
+                style="margin-top: 8px; width: 100%"
+                :disabled="!selectedEntry"
+                @click="deleteSelectedEntry"
+              >
+                <template #icon>
+                  <DeleteOutlined />
+                </template>
+                删除选中条目
+              </a-button>
+            </div>
+          </template>
         </div>
 
         <!-- 中间：画布 -->
@@ -165,7 +258,30 @@
           ref="canvasAreaRef"
           class="canvas-area"
         >
+          <!-- 分区模板：纸张按真实宽高，内容按区流式排版 -->
           <div
+            v-if="isSectionMode"
+            class="designer-canvas section-canvas"
+            :style="canvasStyle"
+          >
+            <div class="paper-size-label">
+              {{ paperLabel }}
+            </div>
+            <SectionEditor
+              v-if="templateJson.sections"
+              :sections="templateJson.sections"
+              :blocks="sectionBlocks"
+              :head-options="headFieldOptions"
+              :item-options="itemFieldOptions"
+              :selected="selectedEntry"
+              @select="onEntrySelect"
+              @change="onPropChange"
+            />
+          </div>
+
+          <!-- 自由布局：绝对坐标画布 -->
+          <div
+            v-else
             class="designer-canvas"
             :class="{ 'show-grid': showGrid }"
             :style="canvasStyle"
@@ -344,9 +460,373 @@
           </div>
         </div>
 
-        <!-- 右侧：属性面板 -->
+        <!-- 右侧：分区属性面板 -->
         <div
-          v-if="selectedComponent"
+          v-if="isSectionMode && templateJson.sections && templateJson.margin"
+          class="property-panel"
+        >
+          <div class="panel-header">
+            分区属性
+          </div>
+          <div class="panel-body">
+            <a-form
+              :label-col="{ span: 9 }"
+              :wrapper-col="{ span: 15 }"
+              size="small"
+            >
+              <a-divider>纸张与页边距</a-divider>
+              <a-form-item label="纸张">
+                <a-select
+                  v-model:value="templateJson.paperSize"
+                  :options="paperSizeOptions"
+                  @change="onPaperSizeChange"
+                />
+              </a-form-item>
+              <template v-if="templateJson.paperSize === 'CUSTOM'">
+                <a-form-item label="纸宽 (mm)">
+                  <a-input-number
+                    v-model:value="templateJson.paperWidth"
+                    :min="50"
+                    :max="1000"
+                    style="width: 100%"
+                    @change="onPropChange"
+                  />
+                </a-form-item>
+                <a-form-item label="纸高 (mm)">
+                  <a-input-number
+                    v-model:value="templateJson.paperHeight"
+                    :min="50"
+                    :max="2000"
+                    style="width: 100%"
+                    @change="onPropChange"
+                  />
+                </a-form-item>
+                <div class="preset-row">
+                  <span class="preset-label">常用针式规格：</span>
+                  <a-tag
+                    v-for="preset in stitchingPresets"
+                    :key="preset.label"
+                    class="preset-tag"
+                    @click="applyPaperPreset(preset)"
+                  >
+                    {{ preset.label }}
+                  </a-tag>
+                </div>
+              </template>
+              <a-form-item label="上边距 (mm)">
+                <a-input-number
+                  v-model:value="templateJson.margin.top"
+                  :min="0"
+                  :max="100"
+                  style="width: 100%"
+                  @change="onPropChange"
+                />
+              </a-form-item>
+              <a-form-item label="下边距 (mm)">
+                <a-input-number
+                  v-model:value="templateJson.margin.bottom"
+                  :min="0"
+                  :max="100"
+                  style="width: 100%"
+                  @change="onPropChange"
+                />
+              </a-form-item>
+              <a-form-item label="左边距 (mm)">
+                <a-input-number
+                  v-model:value="templateJson.margin.left"
+                  :min="0"
+                  :max="100"
+                  style="width: 100%"
+                  @change="onPropChange"
+                />
+              </a-form-item>
+              <a-form-item label="右边距 (mm)">
+                <a-input-number
+                  v-model:value="templateJson.margin.right"
+                  :min="0"
+                  :max="100"
+                  style="width: 100%"
+                  @change="onPropChange"
+                />
+              </a-form-item>
+
+              <a-divider>区段设置</a-divider>
+              <a-form-item label="当前区段">
+                <a-select
+                  v-model:value="sectionEditKey"
+                  :options="sectionBlockOptions"
+                />
+              </a-form-item>
+
+              <!-- 页眉 / 页脚 -->
+              <template v-if="sectionEditKey === 'pageHeader' || sectionEditKey === 'pageFooter'">
+                <a-form-item label="每页打印">
+                  <a-switch
+                    v-model:checked="activeFlowSection.repeat"
+                    @change="onPropChange"
+                  />
+                </a-form-item>
+                <a-form-item
+                  v-if="sectionEditKey === 'pageFooter'"
+                  label="页脚吸底"
+                >
+                  <a-switch
+                    :checked="activeFlowSection.position !== 'flow'"
+                    @change="(v: any) => setFooterBottom(!!v)"
+                  />
+                </a-form-item>
+                <a-form-item label="固定高度 (mm)">
+                  <a-input-number
+                    v-model:value="activeFlowSection.height"
+                    :min="0"
+                    :max="150"
+                    placeholder="不填按内容"
+                    style="width: 100%"
+                    @change="onPropChange"
+                  />
+                </a-form-item>
+                <div class="form-hint">
+                  页脚吸底打开时，内容固定在纸张最底部（签字栏用）；关闭则紧跟在正文后面。
+                </div>
+              </template>
+
+              <!-- 单据信息 / 合计 -->
+              <template v-else-if="sectionEditKey === 'docHeader' || sectionEditKey === 'summary'">
+                <a-form-item label="栅格列数">
+                  <a-input-number
+                    v-model:value="activeGridSection.columns"
+                    :min="1"
+                    :max="24"
+                    style="width: 100%"
+                    @change="onPropChange"
+                  />
+                </a-form-item>
+                <a-form-item label="标签占列">
+                  <a-input-number
+                    v-model:value="activeGridSection.labelSpan"
+                    :min="1"
+                    :max="12"
+                    style="width: 100%"
+                    @change="onPropChange"
+                  />
+                </a-form-item>
+                <a-form-item label="显示边框">
+                  <a-switch
+                    v-model:checked="activeGridSection.border"
+                    @change="onPropChange"
+                  />
+                </a-form-item>
+                <div class="form-hint">
+                  条目的「占列数」合计不超过栅格列数时自动换行；标签占列控制「标签」单元格的宽度。
+                </div>
+              </template>
+
+              <!-- 明细 -->
+              <template v-else>
+                <a-form-item label="明细字段">
+                  <a-auto-complete
+                    v-model:value="activeItemsSection.field"
+                    :options="headFieldOptions"
+                    :filter-option="filterFieldOption"
+                    placeholder="一般为 items"
+                    @change="onPropChange"
+                  />
+                </a-form-item>
+                <a-form-item label="每页行数">
+                  <a-input-number
+                    v-model:value="activeItemsSection.rowsPerPage"
+                    :min="0"
+                    :max="200"
+                    style="width: 100%"
+                    @change="onPropChange"
+                  />
+                </a-form-item>
+                <div class="form-hint">
+                  填 0 表示按纸张高度自动估算。套打（纸上已印好格子）时请按格子数填固定值。
+                </div>
+                <a-form-item label="行高 (mm)">
+                  <a-input-number
+                    v-model:value="activeItemsSection.rowHeight"
+                    :min="4"
+                    :max="50"
+                    style="width: 100%"
+                    @change="onPropChange"
+                  />
+                </a-form-item>
+                <a-form-item label="每页重印列头">
+                  <a-switch
+                    v-model:checked="activeItemsSection.repeatHeader"
+                    @change="onPropChange"
+                  />
+                </a-form-item>
+                <a-form-item label="补空行">
+                  <a-switch
+                    v-model:checked="activeItemsSection.fillBlankRows"
+                    @change="onPropChange"
+                  />
+                </a-form-item>
+                <a-form-item label="无明细不打印">
+                  <a-switch
+                    v-model:checked="activeItemsSection.emptyWhenNoData"
+                    @change="onPropChange"
+                  />
+                </a-form-item>
+                <a-form-item label="合计标题">
+                  <a-input
+                    v-model:value="activeItemsSection.totalLabel"
+                    placeholder="合计"
+                    @change="onPropChange"
+                  />
+                </a-form-item>
+                <a-form-item label="显示边框">
+                  <a-switch
+                    v-model:checked="activeItemsSection.border"
+                    @change="onPropChange"
+                  />
+                </a-form-item>
+                <div class="form-hint">
+                  补空行用于套打：明细不足一页时补满每页行数；合计只在最后一页打印，按全部明细汇总。
+                </div>
+              </template>
+
+              <!-- 选中条目 -->
+              <template v-if="selectedEntryData">
+                <a-divider>选中条目</a-divider>
+                <a-form-item label="所在区">
+                  <a-tag>{{ sectionTitleOf(selectedEntrySection) }}</a-tag>
+                </a-form-item>
+
+                <template v-if="!selectedEntryIsColumn">
+                  <a-form-item label="类型">
+                    <a-tag>{{ entryTypeLabel(selectedEntryData, selectedEntrySection) }}</a-tag>
+                  </a-form-item>
+                  <a-form-item
+                    v-if="selectedEntryData.type === 'pageNumber'"
+                    label="页码格式"
+                  >
+                    <a-input
+                      v-model:value="selectedEntryData.format"
+                      placeholder="第{0}页 / 共{1}页"
+                      @change="onPropChange"
+                    />
+                  </a-form-item>
+                  <a-form-item
+                    v-if="isGridSection(selectedEntrySection)"
+                    label="占列数"
+                  >
+                    <a-input-number
+                      :value="selectedEntryData.span || 1"
+                      :min="1"
+                      :max="24"
+                      style="width: 100%"
+                      @change="(v: any) => setEntrySpan(selectedEntryData, v)"
+                    />
+                  </a-form-item>
+                  <a-form-item
+                    v-if="selectedEntryData.type !== 'pageNumber'"
+                    label="显示格式"
+                  >
+                    <a-select
+                      :value="formatKindOf(selectedEntryData)"
+                      :options="formatKindOptions"
+                      @change="(v: any) => applyFormatKind(selectedEntryData, v)"
+                    />
+                  </a-form-item>
+                  <template v-if="formatKindOf(selectedEntryData) === 'date'">
+                    <a-form-item label="日期格式">
+                      <a-input
+                        :value="selectedEntryData.formatConfig?.pattern"
+                        placeholder="yyyy-MM-dd"
+                        @change="(e: any) => setFormatParam(selectedEntryData, 'pattern', e.target.value)"
+                      />
+                    </a-form-item>
+                  </template>
+                  <template v-if="formatKindOf(selectedEntryData) === 'number'">
+                    <a-form-item label="小数位">
+                      <a-input-number
+                        :value="selectedEntryData.formatConfig?.decimals"
+                        :min="0"
+                        :max="6"
+                        style="width: 100%"
+                        @change="(v: any) => setFormatParam(selectedEntryData, 'decimals', v ?? 2)"
+                      />
+                    </a-form-item>
+                  </template>
+                </template>
+
+                <template v-else>
+                  <a-form-item label="列标题">
+                    <a-input
+                      v-model:value="selectedEntryData.header"
+                      @change="onPropChange"
+                    />
+                  </a-form-item>
+                  <a-form-item label="字段">
+                    <a-auto-complete
+                      v-model:value="selectedEntryData.field"
+                      :options="itemFieldOptions"
+                      :filter-option="filterFieldOption"
+                      placeholder="选择或输入字段"
+                      @change="onPropChange"
+                    />
+                  </a-form-item>
+                  <a-form-item label="列宽">
+                    <a-input
+                      v-model:value="selectedEntryData.width"
+                      placeholder="如 70px，留空自动"
+                      @change="onPropChange"
+                    />
+                  </a-form-item>
+                  <a-form-item label="小数位">
+                    <a-input-number
+                      v-model:value="selectedEntryData.digits"
+                      :min="0"
+                      :max="6"
+                      style="width: 100%"
+                      @change="onPropChange"
+                    />
+                  </a-form-item>
+                </template>
+
+                <a-form-item label="字体大小">
+                  <a-input
+                    :value="selectedEntryData.style?.fontSize"
+                    placeholder="如 12px"
+                    @change="(e: any) => setEntryStyle(selectedEntryData, 'fontSize', e.target.value)"
+                  />
+                </a-form-item>
+                <a-form-item label="加粗">
+                  <a-switch
+                    :checked="selectedEntryData.style?.fontWeight === 'bold'"
+                    @change="(v: any) => setEntryStyle(selectedEntryData, 'fontWeight', v ? 'bold' : '')"
+                  />
+                </a-form-item>
+                <a-form-item label="对齐">
+                  <a-radio-group
+                    :value="selectedEntryData.style?.textAlign || (selectedEntryIsColumn ? selectedEntryData.align : undefined)"
+                    button-style="solid"
+                    size="small"
+                    @change="(e: any) => setEntryAlign(selectedEntryData, e.target.value)"
+                  >
+                    <a-radio-button value="left">
+                      左
+                    </a-radio-button>
+                    <a-radio-button value="center">
+                      中
+                    </a-radio-button>
+                    <a-radio-button value="right">
+                      右
+                    </a-radio-button>
+                  </a-radio-group>
+                </a-form-item>
+              </template>
+            </a-form>
+          </div>
+        </div>
+
+        <!-- 右侧：自由布局组件属性面板 -->
+        <div
+          v-else-if="selectedComponent"
           class="property-panel"
         >
           <div class="panel-header">
@@ -579,10 +1059,13 @@
         :footer="null"
         :body-style="{ padding: 0 }"
       >
+        <div class="preview-tip">
+          预览用示例数据填充（明细造了多行，方便看分页效果）；实际打印时按单据真实数据填充。
+        </div>
         <iframe
           ref="previewFrame"
           :srcdoc="previewHtml"
-          style="width: 100%; height: 600px; border: none;"
+          style="width: 100%; height: 560px; border: none;"
         />
       </a-modal>
 
@@ -629,9 +1112,19 @@ import {
   BarcodeOutlined,
   QrcodeOutlined,
   FontColorsOutlined,
+  InfoCircleOutlined,
 } from '@ant-design/icons-vue'
 import { printingApi } from '@/api/printing'
+import type {
+  PrintPageField,
+  PrintTemplateSections,
+  PrintFlowSection,
+  PrintGridSection,
+  PrintItemsSection,
+  SectionEntry,
+} from '@/api/printing'
 import ErrorBoundary from '@/components/ErrorBoundary/ErrorBoundary.vue'
+import SectionEditor from './SectionEditor.vue'
 
 const route = useRoute()
 const router = useRouter()
@@ -655,7 +1148,14 @@ interface DesignerComponent {
   [key: string]: any
 }
 
+/**
+ * 模板正文。两套写法并存：
+ * - 自由布局：顶层 components（绝对坐标）+ marginTop 等四个页边距
+ * - 分区模板：顶层 sections + margin 对象
+ * 引擎按「有没有 sections」自动分流，所以两种模式只差一个模板类型，不需要各自一套设计器。
+ */
 interface TemplateJson {
+  version?: number
   paperSize: string
   paperWidth: number
   paperHeight: number
@@ -664,7 +1164,23 @@ interface TemplateJson {
   marginLeft: number
   marginRight: number
   components: DesignerComponent[]
+  margin?: { top: number; bottom: number; left: number; right: number }
+  sections?: PrintTemplateSections
+  /** 其它顶层键（如针式套打的 offsetX/offsetY）：原样保留，保存时不能丢 */
+  [key: string]: any
 }
+
+/** 分区模式下当前选中的条目/列 */
+interface SelectedEntryRef {
+  section: string
+  index: number
+  kind: 'entry' | 'column'
+}
+
+/** 顶层的模板类型（仅新建模板时可选；已有模板按内容识别，不提供互转） */
+type DesignerMode = 'free' | 'section'
+
+const MODE_LOCK_TIP = '模板类型由已保存的内容决定：带分区配置的按分区模板打印，其余按自由布局打印。为避免误操作丢数据，这里不提供相互转换，需要换类型请新建模板。'
 
 const componentTypes = [
   { type: 'label', label: '标签', icon: 'FontColorsOutlined' },
@@ -699,6 +1215,16 @@ const redoStack = ref<string[]>([])
 
 const canvasAreaRef = ref<HTMLElement | null>(null)
 
+/** 新建模板时的类型选择；已有模板只看内容（isSectionMode） */
+const designerMode = ref<DesignerMode>('free')
+
+/** 分区模式下选中的条目/列，右侧属性面板据此显示条目属性 */
+const selectedEntry = ref<SelectedEntryRef | null>(null)
+/** 右侧「区段设置」当前编辑的区段 */
+const sectionEditKey = ref<string>('items')
+
+const defaultMargin = { top: 10, bottom: 10, left: 10, right: 10 }
+
 const defaultTemplateJson: TemplateJson = {
   paperSize: 'A4',
   paperWidth: 210,
@@ -721,26 +1247,96 @@ const templateJson = reactive<TemplateJson>({
   components: [],
 })
 
+// ── 分区模板：结构定义与纸张常量 ─────────────────────────
+
+/** 五个区。标题/说明只在这里维护一份，左侧结构、中部折叠面板、右侧区段下拉共用 */
+const sectionBlocks = [
+  { key: 'pageHeader', title: '页眉', hint: '每页顶部都会打印', kind: 'flow' },
+  { key: 'docHeader', title: '单据信息', hint: '只在第一页打印', kind: 'grid' },
+  { key: 'items', title: '明细', hint: '按每页行数自动分页', kind: 'items' },
+  { key: 'summary', title: '合计', hint: '只在最后一页打印', kind: 'grid' },
+  { key: 'pageFooter', title: '页脚', hint: '每页底部都会打印', kind: 'flow' },
+]
+
+const sectionBlockOptions = sectionBlocks.map((b) => ({ label: b.title, value: b.key }))
+
+/** 常用纸张尺寸（mm）。数据库纸型 CHECK 只允许 A4/A5/CUSTOM，针式纸走 CUSTOM + 宽高 */
+const PAPER_DIMENSIONS: Record<string, { width: number; height: number }> = {
+  A4: { width: 210, height: 297 },
+  A5: { width: 148, height: 210 },
+}
+
+const paperSizeOptions = [
+  { label: 'A4 (210 x 297mm)', value: 'A4' },
+  { label: 'A5 (148 x 210mm)', value: 'A5' },
+  { label: '自定义 / 针式纸', value: 'CUSTOM' },
+]
+
+/** 针式打印机常用连纸规格（与模板管理页保持一致） */
+const stitchingPresets = [
+  { label: '针式 241×140 (两联)', width: 241, height: 140 },
+  { label: '针式 241×93 (单联)', width: 241, height: 93 },
+  { label: '针式 241×279 (等宽)', width: 241, height: 279 },
+]
+
+/** 明细字段的显示格式选项（枚举映射、表达式需要更复杂的编辑，暂不放进来） */
+const formatKindOptions = [
+  { label: '默认', value: 'none' },
+  { label: '日期', value: 'date' },
+  { label: '数字', value: 'number' },
+  { label: '金额大写', value: 'rmbUpper' },
+]
+
 // ── 计算属性 ────────────────────────────────────────────
+
+/** 有没有分区配置就是分区模板 —— 与服务端分流规则一致 */
+const isSectionMode = computed(() => !!templateJson.sections)
+
+/** 当前纸张的毫米尺寸（不区分模式） */
+function paperMm() {
+  if (templateJson.paperSize === 'CUSTOM') {
+    return {
+      width: numOr(templateJson.paperWidth, 210),
+      height: numOr(templateJson.paperHeight, 297),
+    }
+  }
+  return PAPER_DIMENSIONS[templateJson.paperSize] || PAPER_DIMENSIONS.A4
+}
+
+/** 当前生效的页边距：分区模板读 margin 对象，自由布局读顶层四键 */
+const currentMargin = computed(() => {
+  const m = templateJson.margin
+  if (m) {
+    return {
+      top: numOr(m.top, 10),
+      right: numOr(m.right, 10),
+      bottom: numOr(m.bottom, 10),
+      left: numOr(m.left, 10),
+    }
+  }
+  return {
+    top: numOr(templateJson.marginTop, 10),
+    right: numOr(templateJson.marginRight, 10),
+    bottom: numOr(templateJson.marginBottom, 10),
+    left: numOr(templateJson.marginLeft, 10),
+  }
+})
+
+const paperLabel = computed(() => {
+  const { width, height } = paperMm()
+  return `${templateJson.paperSize === 'CUSTOM' ? '自定义' : templateJson.paperSize} ${width}mm × ${height}mm`
+})
 
 const canvasStyle = computed(() => {
   const scale = zoomLevel.value / 100
   // 1mm ≈ 3.78px at 96dpi, use 3.75 for simpler math
   const pxPerMm = 3.75 * scale
-  const w = templateJson.paperSize === 'CUSTOM'
-    ? templateJson.paperWidth * pxPerMm
-    : templateJson.paperSize === 'A5'
-      ? 148 * pxPerMm
-      : 210 * pxPerMm
-  const h = templateJson.paperSize === 'CUSTOM'
-    ? templateJson.paperHeight * pxPerMm
-    : templateJson.paperSize === 'A5'
-      ? 210 * pxPerMm
-      : 297 * pxPerMm
+  const { width, height } = paperMm()
+  const m = currentMargin.value
   return {
-    width: `${w}px`,
-    minHeight: `${h}px`,
-    padding: `${templateJson.marginTop * pxPerMm}px ${templateJson.marginRight * pxPerMm}px ${templateJson.marginBottom * pxPerMm}px ${templateJson.marginLeft * pxPerMm}px`,
+    width: `${width * pxPerMm}px`,
+    minHeight: `${height * pxPerMm}px`,
+    padding: `${m.top * pxPerMm}px ${m.right * pxPerMm}px ${m.bottom * pxPerMm}px ${m.left * pxPerMm}px`,
   }
 })
 
@@ -750,6 +1346,103 @@ const selectedComponent = computed(() => {
   }
   return null
 })
+
+// ── 分区模板：区段与条目 ────────────────────────────────
+
+/** 右侧区段设置绑定的区段对象（用 computed 包一层方便模板里直接绑定） */
+const activeFlowSection = computed(() => (templateJson.sections as any)?.[sectionEditKey.value] || {})
+const activeGridSection = computed(() => (templateJson.sections as any)?.[sectionEditKey.value] || {})
+const activeItemsSection = computed<PrintItemsSection>(
+  () => templateJson.sections?.items || { columns: [] },
+)
+
+const selectedEntrySection = computed(() => selectedEntry.value?.section || '')
+const selectedEntryIsColumn = computed(() => selectedEntry.value?.kind === 'column')
+
+/** 选中条目的原始对象（属性面板直接改它） */
+const selectedEntryData = computed<any>(() => {
+  const sel = selectedEntry.value
+  if (!sel || !templateJson.sections) return null
+  if (sel.kind === 'column') {
+    return templateJson.sections.items?.columns?.[sel.index] || null
+  }
+  const list = (templateJson.sections as any)[sel.section]?.items
+  return Array.isArray(list) ? list[sel.index] || null : null
+})
+
+/** 条目下拉的 value：entry 用「区:序号」，明细列用「column:序号」 */
+const entrySelectValue = computed(() => {
+  const sel = selectedEntry.value
+  if (!sel) return undefined
+  return sel.kind === 'column' ? `column:${sel.index}` : `${sel.section}:${sel.index}`
+})
+
+/** 左侧「条目」列表：按区分组列出条目与明细列 */
+const sectionLayerGroups = computed(() => {
+  const s = templateJson.sections
+  if (!s) return []
+  const groups: Array<{ key: string; label: string; options: Array<{ value: string; label: string }> }> = []
+  for (const block of sectionBlocks) {
+    const options: Array<{ value: string; label: string }> = []
+    const items: SectionEntry[] = (s as any)[block.key]?.items || []
+    items.forEach((item, idx) => {
+      options.push({ value: `${block.key}:${idx}`, label: entryLabel(block.key, item, idx) })
+    })
+    if (block.key === 'items') {
+      const columns = s.items?.columns || []
+      columns.forEach((col, idx) => {
+        options.push({ value: `column:${idx}`, label: `列 ${idx + 1}：${col.header || col.field || '未命名'}` })
+      })
+    }
+    if (options.length) groups.push({ key: block.key, label: block.title, options })
+  }
+  return groups
+})
+
+function sectionTitleOf(key: string) {
+  return sectionBlocks.find((b) => b.key === key)?.title || key
+}
+
+function isGridSection(key: string) {
+  const block = sectionBlocks.find((b) => b.key === key)
+  return block?.kind === 'grid'
+}
+
+function blockCount(key: string) {
+  const s = templateJson.sections
+  if (!s) return 0
+  if (key === 'items') return (s.items?.columns || []).length
+  return ((s as any)[key]?.items || []).length
+}
+
+function entryLabel(section: string, item: SectionEntry, idx: number) {
+  if (isGridSection(section)) {
+    return item.type === 'label'
+      ? `文字：${item.content || '空'}`
+      : `字段：${item.label || item.field || '未设置'}`
+  }
+  const type = item.type || 'label'
+  if (type === 'pageNumber') return `页码 #{${idx + 1}}`
+  if (type === 'field') return `字段：${item.label || item.field || '未设置'}`
+  return `文字：${item.content || '空'}`
+}
+
+function entryTypeLabel(item: SectionEntry, section: string) {
+  if (isGridSection(section)) return item.type === 'label' ? '文字' : '字段'
+  const type = item.type || 'label'
+  if (type === 'pageNumber') return '页码'
+  return type === 'field' ? '字段' : '文字'
+}
+
+function numOr(value: any, fallback: number) {
+  const n = Number(value)
+  return Number.isFinite(n) ? n : fallback
+}
+
+/** 没填的值：null / undefined / 空串都算，落库时这类键直接省掉 */
+function isEmptyValue(value: any) {
+  return value === null || value === undefined || value === ''
+}
 
 // ── 初始化 ──────────────────────────────────────────────
 
@@ -775,33 +1468,198 @@ async function loadTemplate(id: number) {
     if (res.data) {
       templateName.value = (res.data as any).templateName
       pageCode.value = (res.data as any).pageCode
-      Object.assign(templateJson, JSON.parse((res.data as any).templateJson))
+      applySnapshot((res.data as any).templateJson, res.data as any)
     }
   } catch (e: any) {
     message.error('加载模板失败: ' + (e.message || '未知错误'))
   }
 }
 
+/**
+ * 把 templateJson 复原成出厂状态。
+ * 必须把所有键清干净：两个模式互相切换、以及套用撤销快照时，
+ * 靠它免得上一份的内容（自由布局的 marginTop、分区模板的 sections 等）残留下来互相打架。
+ */
+function resetTemplateJson() {
+  for (const key of Object.keys(templateJson)) {
+    delete templateJson[key]
+  }
+  templateJson.paperSize = defaultTemplateJson.paperSize
+  templateJson.paperWidth = defaultTemplateJson.paperWidth
+  templateJson.paperHeight = defaultTemplateJson.paperHeight
+  templateJson.marginTop = defaultTemplateJson.marginTop
+  templateJson.marginBottom = defaultTemplateJson.marginBottom
+  templateJson.marginLeft = defaultTemplateJson.marginLeft
+  templateJson.marginRight = defaultTemplateJson.marginRight
+  templateJson.components = []
+}
+
+/**
+ * 套用一份模板正文。
+ * 用 Object.assign 合并会留下上一次的脏键（比如自由布局的 marginTop 混进分区模板），
+ * 所以先复原再按模式显式赋值。
+ */
+function applySnapshot(templateJsonText: string, dbRow?: any) {
+  let parsed: any = {}
+  try {
+    parsed = JSON.parse(templateJsonText || '{}') || {}
+  } catch {
+    parsed = {}
+  }
+  resetTemplateJson()
+
+  if (parsed.paperSize) templateJson.paperSize = parsed.paperSize
+  templateJson.paperWidth = numOr(parsed.paperWidth, numOr(dbRow?.paperWidth, 210))
+  templateJson.paperHeight = numOr(parsed.paperHeight, numOr(dbRow?.paperHeight, 297))
+
+  if (parsed.sections && typeof parsed.sections === 'object') {
+    templateJson.version = 2
+    templateJson.sections = normalizeSections(parsed.sections)
+    templateJson.margin = {
+      top: numOr(parsed.margin?.top, numOr(dbRow?.marginTop, 10)),
+      bottom: numOr(parsed.margin?.bottom, numOr(dbRow?.marginBottom, 10)),
+      left: numOr(parsed.margin?.left, numOr(dbRow?.marginLeft, 10)),
+      right: numOr(parsed.margin?.right, numOr(dbRow?.marginRight, 10)),
+    }
+    designerMode.value = 'section'
+    sectionEditKey.value = 'items'
+  } else {
+    templateJson.components = Array.isArray(parsed.components) ? parsed.components : []
+    templateJson.marginTop = numOr(parsed.marginTop, numOr(dbRow?.marginTop, 10))
+    templateJson.marginBottom = numOr(parsed.marginBottom, numOr(dbRow?.marginBottom, 10))
+    templateJson.marginLeft = numOr(parsed.marginLeft, numOr(dbRow?.marginLeft, 10))
+    templateJson.marginRight = numOr(parsed.marginRight, numOr(dbRow?.marginRight, 10))
+    // 自由布局里的其它顶层键（针式套打偏移 offsetX/offsetY 等）原样留住，不能因为不认它就丢掉
+    const knownKeys = new Set([
+      'paperSize', 'paperWidth', 'paperHeight',
+      'marginTop', 'marginBottom', 'marginLeft', 'marginRight',
+      'components', 'sections', 'margin', 'version',
+    ])
+    for (const [key, value] of Object.entries(parsed)) {
+      if (!knownKeys.has(key)) templateJson[key] = value
+    }
+    designerMode.value = 'free'
+  }
+
+  selectedIndex.value = -1
+  activeLayerIndex.value = -1
+  selectedEntry.value = null
+}
+
+/** 补齐五个区的默认值，保留模板里的未知键（比如数据定列的 columnsFrom） */
+function normalizeSections(raw: any): PrintTemplateSections {
+  const src = raw && typeof raw === 'object' ? raw : {}
+  const flow = (key: string, def: PrintFlowSection): PrintFlowSection => {
+    const b = src[key] && typeof src[key] === 'object' ? src[key] : {}
+    return {
+      ...b,
+      repeat: b.repeat !== false,
+      items: Array.isArray(b.items) ? b.items : def.items,
+    }
+  }
+  const grid = (key: string, def: PrintGridSection): PrintGridSection => {
+    const b = src[key] && typeof src[key] === 'object' ? src[key] : {}
+    return {
+      ...b,
+      columns: numOr(b.columns, 12),
+      labelSpan: numOr(b.labelSpan, 1),
+      border: b.border !== false,
+      items: Array.isArray(b.items) ? b.items : def.items,
+    }
+  }
+  const it = src.items && typeof src.items === 'object' ? src.items : {}
+  return {
+    pageHeader: flow('pageHeader', defaultSections().pageHeader!),
+    docHeader: grid('docHeader', defaultSections().docHeader!),
+    items: {
+      ...it,
+      field: it.field || 'items',
+      columns: Array.isArray(it.columns) ? it.columns : [],
+      repeatHeader: it.repeatHeader !== false,
+      rowsPerPage: numOr(it.rowsPerPage, 0),
+      rowHeight: numOr(it.rowHeight, 8),
+      fillBlankRows: it.fillBlankRows === true,
+      emptyWhenNoData: it.emptyWhenNoData !== false,
+      totalLabel: it.totalLabel || '合计',
+      border: it.border !== false,
+    },
+    summary: grid('summary', defaultSections().summary!),
+    pageFooter: flow('pageFooter', defaultSections().pageFooter!),
+  }
+}
+
+/** 分区模板的出厂样子：各区先放一两个示例条目，让人看得出该往哪填 */
+function defaultSections(): PrintTemplateSections {
+  return {
+    pageHeader: {
+      repeat: true,
+      height: 16,
+      items: [
+        { type: 'label', content: '单据标题', style: { textAlign: 'center', fontSize: '18px', fontWeight: 'bold' } },
+      ],
+    },
+    docHeader: {
+      columns: 12,
+      labelSpan: 1,
+      border: true,
+      items: [
+        { type: 'field', label: '单据编号', field: '', span: 6 },
+        { type: 'field', label: '单据日期', field: '', span: 6 },
+      ],
+    },
+    items: {
+      field: 'items',
+      repeatHeader: true,
+      rowsPerPage: 0,
+      rowHeight: 8,
+      fillBlankRows: false,
+      emptyWhenNoData: true,
+      totalLabel: '合计',
+      border: true,
+      columns: [],
+    },
+    summary: { columns: 12, labelSpan: 1, border: true, items: [] },
+    pageFooter: {
+      repeat: true,
+      position: 'bottom',
+      items: [
+        { type: 'label', content: '制单：________　审核：________' },
+        { type: 'pageNumber', format: '第{0}页 / 共{1}页' },
+      ],
+    },
+  }
+}
+
 // ── 字段清单（后端装配器采样，供字段选择下拉） ──────────────────
 const headFieldOptions = ref<{ value: string }[]>([])
 const itemFieldOptions = ref<{ value: string }[]>([])
+/** 原始字段清单（带类型），预览造示例数据用 */
+const headFieldsRaw = ref<PrintPageField[]>([])
+const itemFieldsRaw = ref<PrintPageField[]>([])
 
 async function loadPageFields() {
   if (!pageCode.value) {
-    headFieldOptions.value = []
-    itemFieldOptions.value = []
+    clearPageFields()
     return
   }
   try {
     const res = await printingApi.getPageFields(pageCode.value)
     const data = res.data
-    headFieldOptions.value = (data?.fields || []).map((f) => ({ value: f.field }))
-    itemFieldOptions.value = (data?.itemFields || []).map((f) => ({ value: f.field }))
+    headFieldsRaw.value = data?.fields || []
+    itemFieldsRaw.value = data?.itemFields || []
+    headFieldOptions.value = headFieldsRaw.value.map((f) => ({ value: f.field }))
+    itemFieldOptions.value = itemFieldsRaw.value.map((f) => ({ value: f.field }))
   } catch {
     // 拿不到清单不阻塞设计：下拉为空时仍可手输字段名（兼容历史模板）
-    headFieldOptions.value = []
-    itemFieldOptions.value = []
+    clearPageFields()
   }
+}
+
+function clearPageFields() {
+  headFieldOptions.value = []
+  itemFieldOptions.value = []
+  headFieldsRaw.value = []
+  itemFieldsRaw.value = []
 }
 
 watch(pageCode, loadPageFields)
@@ -821,14 +1679,14 @@ function undo() {
   if (undoStack.value.length === 0) return
   redoStack.value.push(JSON.stringify(templateJson))
   const prev = undoStack.value.pop()!
-  Object.assign(templateJson, JSON.parse(prev))
+  applySnapshot(prev)
 }
 
 function redo() {
   if (redoStack.value.length === 0) return
   undoStack.value.push(JSON.stringify(templateJson))
   const next = redoStack.value.pop()!
-  Object.assign(templateJson, JSON.parse(next))
+  applySnapshot(next)
 }
 
 // ── 缩放 ────────────────────────────────────────────────
@@ -857,6 +1715,8 @@ function onDragStart(event: DragEvent, compType: typeof componentTypes[0]) {
 }
 
 function onDrop(event: DragEvent) {
+  // 分区模板没有坐标概念，内容一律在分区面板里加
+  if (isSectionMode.value) return
   const type = event.dataTransfer?.getData('text/plain')
   if (!type) return
 
@@ -1023,8 +1883,17 @@ function handleKeydown(event: KeyboardEvent) {
     event.preventDefault()
     redo()
   }
-  if (event.key === 'Delete' && selectedIndex.value >= 0) {
-    deleteComponent(selectedIndex.value)
+  if (event.key === 'Delete') {
+    // 正在输入框里按 Delete 是在删字符，不能顺手把选中的条目也删了
+    const target = event.target as HTMLElement | null
+    const tag = target?.tagName
+    if (tag === 'INPUT' || tag === 'TEXTAREA' || (target as any)?.isContentEditable) return
+
+    if (isSectionMode.value) {
+      if (selectedEntry.value) deleteSelectedEntry()
+    } else if (selectedIndex.value >= 0) {
+      deleteComponent(selectedIndex.value)
+    }
   }
 }
 
@@ -1070,7 +1939,134 @@ function onLayerSelect(idx: number) {
   selectedIndex.value = idx
 }
 
+// ── 分区模板：模式切换与条目操作 ────────────────────────
+
+/** 新建模板时切换「自由布局 / 分区模板」 */
+function onModeChange() {
+  saveSnapshot()
+  if (designerMode.value === 'section') {
+    templateJson.sections = defaultSections()
+    templateJson.margin = { ...defaultMargin }
+    templateJson.version = 2
+    sectionEditKey.value = 'items'
+    selectedEntry.value = null
+  } else {
+    delete templateJson.sections
+    delete templateJson.margin
+    delete templateJson.version
+  }
+}
+
+/** 分区模式下选中条目/列；同时把右侧「当前区段」切到它所在的区 */
+function onEntrySelect(payload: SelectedEntryRef | null) {
+  selectedEntry.value = payload
+  if (payload) sectionEditKey.value = payload.section
+}
+
+function onSectionLayerSelect(value: any) {
+  if (typeof value !== 'string') return
+  if (value.startsWith('column:')) {
+    selectedEntry.value = { section: 'items', index: Number(value.slice(7)), kind: 'column' }
+    sectionEditKey.value = 'items'
+    return
+  }
+  const [section, idx] = value.split(':')
+  selectedEntry.value = { section, index: Number(idx), kind: 'entry' }
+  sectionEditKey.value = section
+}
+
+function deleteSelectedEntry() {
+  const sel = selectedEntry.value
+  const s = templateJson.sections
+  if (!sel || !s) return
+  saveSnapshot()
+  if (sel.kind === 'column') {
+    s.items?.columns?.splice(sel.index, 1)
+  } else {
+    const list = (s as any)[sel.section]?.items
+    if (Array.isArray(list)) list.splice(sel.index, 1)
+  }
+  selectedEntry.value = null
+}
+
+function setFooterBottom(bottom: boolean) {
+  const footer = templateJson.sections?.pageFooter
+  if (!footer) return
+  saveSnapshot()
+  footer.position = bottom ? 'bottom' : 'flow'
+}
+
+function setEntrySpan(item: any, span: number) {
+  if (!item) return
+  saveSnapshot()
+  item.span = span || 1
+}
+
+function setEntryStyle(item: any, key: string, value: any) {
+  if (!item) return
+  saveSnapshot()
+  if (!item.style) item.style = {}
+  if (isEmptyValue(value)) {
+    delete item.style[key]
+  } else {
+    item.style[key] = value
+  }
+  if (!Object.keys(item.style).length) delete item.style
+}
+
+/** 明细列的对齐打在列上（引擎读 align），其余条目的对齐落在 style.textAlign */
+function setEntryAlign(item: any, align: string) {
+  if (!item) return
+  saveSnapshot()
+  if (selectedEntryIsColumn.value) {
+    item.align = align
+  } else {
+    setEntryStyle(item, 'textAlign', align)
+  }
+}
+
+function formatKindOf(item: any): string {
+  return item?.formatConfig?.type || 'none'
+}
+
+/** 切换显示格式。数字的默认小数位取条目上的 digits，避免用户切完还要再填一遍 */
+function applyFormatKind(item: any, kind: string) {
+  if (!item) return
+  saveSnapshot()
+  if (kind === 'none') {
+    delete item.formatConfig
+  } else if (kind === 'date') {
+    item.formatConfig = { type: 'date', pattern: 'yyyy-MM-dd' }
+  } else if (kind === 'number') {
+    item.formatConfig = { type: 'number', decimals: numOr(item.digits, 2), thousands: true }
+  } else {
+    item.formatConfig = { type: kind }
+  }
+}
+
+function setFormatParam(item: any, key: string, value: any) {
+  if (!item?.formatConfig) return
+  saveSnapshot()
+  item.formatConfig[key] = value
+}
+
 // ── 纸张设置 ────────────────────────────────────────────
+
+function onPaperSizeChange(value: string) {
+  const dims = PAPER_DIMENSIONS[value]
+  if (dims) {
+    templateJson.paperWidth = dims.width
+    templateJson.paperHeight = dims.height
+  }
+  onPropChange()
+}
+
+function applyPaperPreset(preset: { width: number; height: number }) {
+  saveSnapshot()
+  templateJson.paperSize = 'CUSTOM'
+  templateJson.paperWidth = preset.width
+  templateJson.paperHeight = preset.height
+}
 
 function getComponentStyle(comp: DesignerComponent): any {
   const scale = zoomLevel.value / 100
@@ -1089,8 +2085,87 @@ function getComponentStyle(comp: DesignerComponent): any {
 
 // ── 保存与发布 ──────────────────────────────────────────
 
+/**
+ * 导出模板正文。
+ * 分区模板只写 sections + 顶层纸张/页边距（不写 freeLayout，也不写自由布局的 marginTop 等键，
+ * 否则会留下两套边距互相打架）；自由布局维持原样。
+ */
 function buildTemplateJson(): string {
+  const paper = {
+    paperSize: templateJson.paperSize,
+    paperWidth: templateJson.paperWidth,
+    paperHeight: templateJson.paperHeight,
+  }
+  if (isSectionMode.value && templateJson.sections) {
+    return JSON.stringify({
+      version: 2,
+      ...paper,
+      margin: { ...defaultMargin, ...(templateJson.margin || {}) },
+      sections: buildSectionsPayload(templateJson.sections),
+    })
+  }
+  // 自由布局原样序列化：里面可能还有偏移量等设计器不认但引擎要用的键
   return JSON.stringify(templateJson)
+}
+
+/** 只写有内容的区，省下的空区块不落库；取值与引擎默认一致时省略，JSON 更好读 */
+function buildSectionsPayload(sections: PrintTemplateSections) {
+  const out: Record<string, any> = {}
+
+  const flow = (key: 'pageHeader' | 'pageFooter') => {
+    const block = sections[key]
+    const items = block?.items || []
+    if (!block || !items.length) return
+    const payload: Record<string, any> = { items }
+    if (block.repeat === false) payload.repeat = false
+    if (!isEmptyValue(block.height)) payload.height = block.height
+    if (key === 'pageFooter' && block.position === 'flow') payload.position = 'flow'
+    out[key] = payload
+  }
+
+  const grid = (key: 'docHeader' | 'summary') => {
+    const block = sections[key]
+    const items = block?.items || []
+    if (!block || !items.length) return
+    const payload: Record<string, any> = { items }
+    if (!isEmptyValue(block.columns)) payload.columns = block.columns
+    if (!isEmptyValue(block.labelSpan) && block.labelSpan !== 1) payload.labelSpan = block.labelSpan
+    if (block.border === false) payload.border = false
+    out[key] = payload
+  }
+
+  flow('pageHeader')
+  grid('docHeader')
+
+  const it = sections.items
+  const columns = (it?.columns || [])
+    .filter((c) => (c.header || '').trim() || (c.field || '').trim())
+    .map((c) => {
+      const col: Record<string, any> = { header: c.header || '', field: c.field || '' }
+      if (!isEmptyValue(c.width)) col.width = c.width
+      if (c.align) col.align = c.align
+      if (c.agg) col.agg = c.agg
+      if (!isEmptyValue(c.digits)) col.digits = c.digits
+      return col
+    })
+  if (it && columns.length) {
+    const payload: Record<string, any> = {
+      field: it.field || 'items',
+      columns,
+      repeatHeader: it.repeatHeader !== false,
+      rowsPerPage: numOr(it.rowsPerPage, 0),
+      rowHeight: numOr(it.rowHeight, 8),
+      emptyWhenNoData: it.emptyWhenNoData !== false,
+      totalLabel: it.totalLabel || '合计',
+    }
+    if (it.fillBlankRows) payload.fillBlankRows = true
+    if (it.border === false) payload.border = false
+    out.items = payload
+  }
+
+  grid('summary')
+  flow('pageFooter')
+  return out
 }
 
 const defaultFormData = {
@@ -1112,6 +2187,7 @@ async function handleSaveDraft() {
   }
 
   try {
+    const margin = currentMargin.value
     const payload = {
       pageCode: pageCode.value || 'common',
       templateName: templateName.value,
@@ -1119,11 +2195,12 @@ async function handleSaveDraft() {
       paperSize: templateJson.paperSize,
       paperWidth: templateJson.paperWidth,
       paperHeight: templateJson.paperHeight,
+      // 后端模板表列要用，两种模式都传（分区模板取自 margin 对象）
       margins: {
-        top: templateJson.marginTop,
-        bottom: templateJson.marginBottom,
-        left: templateJson.marginLeft,
-        right: templateJson.marginRight,
+        top: margin.top,
+        bottom: margin.bottom,
+        left: margin.left,
+        right: margin.right,
       },
     }
 
@@ -1163,24 +2240,95 @@ async function handlePublish() {
 }
 
 async function handlePreview() {
+  // 模板里只有字段名，没有值，直接拿 '{}' 渲染会得到一片空白（明细区更是整块不出）。
+  // 这里按字段清单造一份示例数据，好让分页、合计这些效果看得见。
+  const dataJson = buildSampleDataJson()
   try {
     const res = await printingApi.renderTemplate({
       templateJson: buildTemplateJson(),
-      dataJson: '{}',
+      dataJson,
     })
-    previewHtml.value = (res.data as any).html || '<p>渲染失败</p>'
-    previewVisible.value = true
+    previewHtml.value = (res.data as any)?.html || previewErrorDoc('服务端没有返回可预览的内容。')
   } catch (e: any) {
-    // Fallback: generate basic preview locally
-    previewHtml.value = generateLocalPreview()
-    previewVisible.value = true
+    if (isSectionMode.value) {
+      // 分区模板的分页/合计/页码全靠服务端算，本地兜底画不出来 —— 宁可明确报错也不给空白
+      previewHtml.value = previewErrorDoc(
+        '预览失败：' + (e?.message || '未知错误')
+        + '<br/>分区模板的分页、合计与页码由服务端生成，请检查网络后重试，或先「保存草稿」再预览。',
+      )
+    } else {
+      previewHtml.value = generateLocalPreview()
+    }
   }
+  previewVisible.value = true
+}
+
+/** 预览失败时给一张说明页，而不是空白 */
+function previewErrorDoc(text: string): string {
+  return `<!DOCTYPE html><html><head><meta charset="utf-8"><style>
+    body { font-family: 'Microsoft YaHei', sans-serif; padding: 40px; color: #333; }
+    .preview-error { border: 1px solid #ffccc7; background: #fff2f0; border-radius: 4px;
+                     padding: 16px 20px; font-size: 14px; line-height: 1.8; }
+  </style></head><body><div class="preview-error">${text}</div></body></html>`
+}
+
+/**
+ * 造预览用的示例数据。
+ * 单据头字段按类型填占位值；明细按每页行数造 2 页多一点，触发分页与末页合计。
+ * 页面上已注明这是示例数据。
+ */
+function buildSampleDataJson(): string {
+  const data: Record<string, any> = {}
+  for (const f of headFieldsRaw.value) {
+    data[f.field] = sampleValue(f)
+  }
+
+  const itemsField = isSectionMode.value
+    ? (templateJson.sections?.items?.field || 'items')
+    : (templateJson.components.find((c) => c.type === 'table' && c.field)?.field || 'items')
+
+  let itemFields: Array<{ field: string; type: string }> = itemFieldsRaw.value
+  if (!itemFields.length && isSectionMode.value) {
+    itemFields = (templateJson.sections?.items?.columns || [])
+      .filter((c) => c.field)
+      .map((c) => ({ field: c.field, type: 'string' }))
+  }
+
+  const rowsPerPage = numOr(templateJson.sections?.items?.rowsPerPage, 0)
+  const rowCount = isSectionMode.value
+    ? (rowsPerPage > 0 ? Math.min(rowsPerPage * 2 + 2, 200) : 60)
+    : 12
+
+  const rows: Array<Record<string, any>> = []
+  for (let i = 1; i <= rowCount; i++) {
+    const row: Record<string, any> = {}
+    for (const f of itemFields) {
+      row[f.field] = sampleValue(f, i)
+    }
+    rows.push(row)
+  }
+  if (itemFields.length) data[itemsField] = rows
+
+  return JSON.stringify(data)
+}
+
+function sampleValue(field: PrintPageField, index = 0) {
+  if (field.type === 'number') {
+    // 用递增的两位数，合计效果看得出来
+    return index > 0 ? Math.round(index * 12.5 * 100) / 100 : 1288.5
+  }
+  if (field.type === 'boolean') return true
+  if (field.type === 'list' || field.type === 'object') return null
+  if (index > 0) return `示例${index}`
+  if (/date|time|日期|时间/i.test(field.field)) return '2026-01-01'
+  return '示例内容'
 }
 
 function generateLocalPreview(): string {
   const pxPerMm = 3.75
-  const w = templateJson.paperSize === 'CUSTOM' ? templateJson.paperWidth * pxPerMm : 210 * pxPerMm
-  const h = templateJson.paperSize === 'CUSTOM' ? templateJson.paperHeight * pxPerMm : 297 * pxPerMm
+  const { width, height } = paperMm()
+  const w = width * pxPerMm
+  const h = height * pxPerMm
 
   let componentsHtml = ''
   for (const comp of templateJson.components) {
@@ -1316,9 +2464,89 @@ function h(tag: string, attrs: any, children?: any): any {
   flex-shrink: 0;
 }
 
-.toolbar-left { flex: 0 0 auto; }
+.toolbar-left {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
 .toolbar-center { flex: 1; text-align: center; }
 .toolbar-right { flex: 0 0 auto; }
+
+.mode-switch {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.mode-label {
+  font-size: 13px;
+  color: #666;
+}
+.mode-info {
+  color: #999;
+  cursor: help;
+}
+
+.panel-tip {
+  font-size: 12px;
+  color: #888;
+  line-height: 1.7;
+}
+
+.section-summary {
+  margin-top: 8px;
+  border: 1px solid #f0f0f0;
+  border-radius: 4px;
+}
+.section-summary-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 4px 8px;
+  font-size: 12px;
+  border-bottom: 1px solid #f5f5f5;
+}
+.section-summary-item:last-child {
+  border-bottom: none;
+}
+.section-summary-title {
+  color: #333;
+}
+.section-summary-count {
+  color: #999;
+}
+
+.preset-row {
+  margin: -4px 0 12px;
+  font-size: 12px;
+  color: #999;
+}
+.preset-label {
+  margin-right: 4px;
+}
+.preset-tag {
+  cursor: pointer;
+  margin-bottom: 4px;
+}
+
+.form-hint {
+  margin: -8px 0 12px;
+  font-size: 12px;
+  color: #999;
+  line-height: 1.6;
+}
+
+.preview-tip {
+  padding: 8px 12px;
+  font-size: 12px;
+  color: #666;
+  background: #fafafa;
+  border-bottom: 1px solid #f0f0f0;
+}
+
+.section-canvas {
+  display: block;
+}
 
 .designer-body {
   flex: 1;

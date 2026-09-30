@@ -230,6 +230,49 @@ class FormatEngineTest {
     }
 
     @Test
+    @DisplayName("v2 流式区：条码/二维码同样出真码图（分区模板不能丢扫码能力）")
+    void testFlowSectionBarcode() {
+        String template = """
+                {
+                  "version": 2,
+                  "paperSize": "A4",
+                  "sections": {
+                    "pageHeader": {"items": [
+                      {"type": "barcode", "field": "orderNo"},
+                      {"type": "qrcode", "field": "orderNo"}]},
+                    "items": {"columns": [{"header": "商品", "field": "productName"}]}
+                  }
+                }
+                """;
+
+        String html = formatEngine.renderToHtml(template, saleOrderData(1));
+
+        assertEquals(2, count(html, "data:image/png;base64,"), "条码与二维码都应编码成真码图");
+    }
+
+    @Test
+    @DisplayName("v2 流式区条码：值不符合码制时退回文字，不让整页打不出来")
+    void testFlowSectionBarcodeFallback() {
+        String template = """
+                {
+                  "version": 2,
+                  "paperSize": "A4",
+                  "sections": {
+                    "pageHeader": {"items": [
+                      {"type": "barcode", "field": "orderNo", "barcodeFormat": "EAN13"}]},
+                    "items": {"columns": [{"header": "商品", "field": "productName"}]}
+                  }
+                }
+                """;
+
+        String html = formatEngine.renderToHtml(template, saleOrderData(1));
+
+        // 单号不是 13 位数字，EAN13 编码必然失败
+        assertEquals(0, count(html, "data:image/png;base64,"));
+        assertTrue(html.contains("XSDD-20260926-001"), "应退回显示原值");
+    }
+
+    @Test
     @DisplayName("v2 套打：固定行数切页 + 末页补空行")
     void testFixedRowsPerPageWithBlankFill() {
         String html = formatEngine.renderToHtml(sectionsTemplate(3, true), saleOrderData(5));
