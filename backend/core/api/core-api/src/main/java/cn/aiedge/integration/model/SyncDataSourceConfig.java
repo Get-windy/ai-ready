@@ -70,6 +70,18 @@ public class SyncDataSourceConfig {
      */
     private String mappingProfile;
 
+    /**
+     * 验证同步：**每类单据最多同步的条数**（0 = 不限）。
+     *
+     * <p>开发验证阶段用它做小样试跑：填 10 就每类只跑 10 条，先看字段/明细对不对，
+     * 不必动辄全量几万条、跑很久还不好定位问题。</p>
+     *
+     * <p>>0 时同步引擎（`sync-engine/core/pipeline.py` 的 `verify_limit`）会
+     * 只跑第一页、且 **不推进增量水位** —— 否则验证跑完之后，正式增量同步会从
+     * 验证那一刻往后拉，中间的数据被静默跳过。</p>
+     */
+    private Integer verifyLimit;
+
     /** 同步方向: inbound=外部→系统, outbound=系统→外部, bidirectional=双向 */
     private String syncDirection;
 

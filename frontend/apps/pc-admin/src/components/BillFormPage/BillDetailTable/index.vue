@@ -519,7 +519,7 @@
 </template>
 
 <script setup lang="ts">
-import { ref, computed, watch, reactive, nextTick, onMounted, onBeforeUnmount, useSlots } from 'vue'
+import { ref, computed, watch, reactive, nextTick, onMounted, onBeforeUnmount, useSlots, getCurrentInstance } from 'vue'
 import { SettingOutlined, FullscreenOutlined, CaretUpOutlined, CaretDownOutlined, QuestionCircleOutlined } from '@ant-design/icons-vue'
 import { Modal, Button, Checkbox, Select, InputNumber, Input, Tabs } from 'ant-design-vue'
 import type { DetailColumnConfig, ColumnSetting, DetailColumnOption } from './types'
@@ -1412,14 +1412,43 @@ function onProductPicked(rows: any[]) {
   emit('cellChange', record, fieldKey, p.id)
 }
 
+/**
+ * `getCurrentInstance()` **只在 setup 执行期间**有值，在事件回调里调用会拿到 null。
+ * 所以这里在 setup 顶层取一次存下来 —— 在 enterEdit 里现取会永远得到 null，
+ * 结果是"页面监听了也永远回退内置选择器"。
+ */
+const instance = getCurrentInstance()
+
+/**
+ * 页面有没有真的监听 `open-select-modal`。
+ *
+ * ⚠️ 不能只判断 props 里有没有这个 key：模板写了 `@open-select-modal="neverDefinedFn"`
+ * 时 key 也存在、值是 undefined，会被误判成"页面负责弹窗"，结果是点了没反应。
+ * 必须判断**是不是函数**。
+ */
+function hasOpenSelectModalListener(): boolean {
+  const props: any = instance?.vnode?.props || {}
+  return typeof props.onOpenSelectModal === 'function'
+}
+
 /** 进入编辑态（点击 / 回车） */
 function enterEdit(rowIndex: number, col: DetailColumnConfig, record: any) {
   if (!isEditableText(col, record)) return
-  // 商品列：对齐 ql361 —— 点击直接弹「商品选择器」，不走内联下拉。
-  // 判定：显式 modalPicker，或本项目约定的商品列 key='productId'。
-  // ⚠️ 不能放宽成「searchable 且以 Id 结尾」——货位列（locationId/toLocationId/fromLocationId）
-  //    也满足该形状，会被误弹成商品选择器。其它主数据列需要弹窗时请显式配 modalPicker。
-  if (col.modalPicker || (col.searchable && col.key === 'productId')) {
+  // 需要弹「选择器」的列（对齐 ql361 的「点单元格弹选择框」），两条路：
+  //   ① 页面监听了 `open-select-modal` → **交给页面**弹它自己的选择器
+  //      （科目 / 货位 / 客户…都走这条）；
+  //   ② 页面没监听 → 回退到组件内置的**商品选择器**（商品列的默认行为）。
+  // ⚠️ 判定商品列用的是 `searchable && key==='productId'`，不能放宽成「searchable 且以 Id 结尾」
+  //    —— 货位列（locationId/toLocationId/fromLocationId）也满足该形状，会被误弹成商品选择器。
+  if (col.modalPicker) {
+    if (hasOpenSelectModalListener()) {
+      emit('openSelectModal', record, rowIndex, col.key)
+    } else {
+      openProductPicker(rowIndex, record, col)
+    }
+    return
+  }
+  if (col.searchable && col.key === 'productId') {
     openProductPicker(rowIndex, record, col)
     return
   }

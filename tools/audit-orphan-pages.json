@@ -1,61 +1,55 @@
 {
  "summary": {
-  "componentMap_keys": 678,
-  "views_vue_files": 491,
-  "db_menu_rows": 389,
-  "db_distinct_components": 272,
-  "required_routes": 72,
-  "orphan_keys": 254,
+  "componentMap_keys": 633,
+  "views_vue_files": 467,
+  "db_menu_rows": 414,
+  "db_distinct_components": 303,
+  "required_routes": 80,
+  "orphan_keys": 173,
   "untracked_view_files": 0,
-  "db_missing_in_frontend": 2
+  "db_missing_in_frontend": 1
  },
  "orphan_keys": [
   {
-   "key": "budget/adjustment/index",
+   "key": "agreement/detail",
    "files": [
-    "budget/adjustment/index.vue"
+    "agreement/detail.vue"
    ]
   },
   {
-   "key": "budget/annual/detail",
+   "key": "agreement/invite",
    "files": [
-    "budget/annual/BudgetDetail.vue"
+    "agreement/invite/index.vue"
    ]
   },
   {
-   "key": "budget/annual/index",
+   "key": "agreement/invite/index",
    "files": [
-    "budget/annual/index.vue"
+    "agreement/invite/index.vue"
    ]
   },
   {
-   "key": "budget/index",
+   "key": "agreement/template",
    "files": [
-    "budget/index.vue"
+    "agreement/template/index.vue"
    ]
   },
   {
-   "key": "budget/report/index",
+   "key": "agreement/template/index",
    "files": [
-    "budget/report/index.vue"
+    "agreement/template/index.vue"
    ]
   },
   {
-   "key": "budget/template/index",
+   "key": "agreement/wizard",
    "files": [
-    "budget/template/index.vue"
+    "agreement/wizard/index.vue"
    ]
   },
   {
-   "key": "charts/index",
+   "key": "agreement/wizard/index",
    "files": [
-    "charts/index.vue"
-   ]
-  },
-  {
-   "key": "common/placeholder/index",
-   "files": [
-    "common/placeholder/index.vue"
+    "agreement/wizard/index.vue"
    ]
   },
   {
@@ -68,18 +62,6 @@
    "key": "crm/customer/form",
    "files": [
     "crm/customer/form.vue"
-   ]
-  },
-  {
-   "key": "crm/invoice",
-   "files": [
-    "crm/invoice/index.vue"
-   ]
-  },
-  {
-   "key": "crm/invoice/index",
-   "files": [
-    "crm/invoice/index.vue"
    ]
   },
   {
@@ -137,21 +119,9 @@
    ]
   },
   {
-   "key": "erp/batch/index",
-   "files": [
-    "erp/batch/index.vue"
-   ]
-  },
-  {
    "key": "erp/column-config/sale-order-item",
    "files": [
     "erp/column-config/SaleOrderItemColumnConfig.vue"
-   ]
-  },
-  {
-   "key": "erp/dashboard/index",
-   "files": [
-    "erp/dashboard/index.vue"
    ]
   },
   {
@@ -173,12 +143,6 @@
    ]
   },
   {
-   "key": "erp/expense/payment/index",
-   "files": [
-    "erp/expense/payment/index.vue"
-   ]
-  },
-  {
    "key": "erp/expense/reimbursement/detail",
    "files": [
     "erp/expense/reimbursement/detail.vue"
@@ -191,39 +155,9 @@
    ]
   },
   {
-   "key": "erp/expense/statistics/index",
-   "files": [
-    "erp/expense/statistics/index.vue"
-   ]
-  },
-  {
-   "key": "erp/mall/banner/index",
-   "files": [
-    "erp/mall/banner/index.vue"
-   ]
-  },
-  {
-   "key": "erp/mall/config/index",
-   "files": [
-    "erp/mall/config/index.vue"
-   ]
-  },
-  {
-   "key": "erp/mall/order/index",
-   "files": [
-    "erp/mall/order/index.vue"
-   ]
-  },
-  {
    "key": "erp/mall/product/index",
    "files": [
     "erp/mall/product/index.vue"
-   ]
-  },
-  {
-   "key": "erp/mall/user-audit/index",
-   "files": [
-    "erp/mall/user-audit/index.vue"
    ]
   },
   {
@@ -239,12 +173,6 @@
    ]
   },
   {
-   "key": "erp/pricing/tiers/index",
-   "files": [
-    "erp/pricing/tiers/index.vue"
-   ]
-  },
-  {
    "key": "erp/product/create",
    "files": [
     "erp/product/form.vue"
@@ -257,33 +185,9 @@
    ]
   },
   {
-   "key": "erp/product/grade",
-   "files": [
-    "erp/product/grade.vue"
-   ]
-  },
-  {
-   "key": "erp/product/inventory-mode",
-   "files": [
-    "erp/product/inventory-mode.vue"
-   ]
-  },
-  {
-   "key": "erp/product/price-batch",
-   "files": [
-    "erp/product/price-batch.vue"
-   ]
-  },
-  {
    "key": "erp/purchase-contract/form",
    "files": [
     "erp/purchase-contract/form.vue"
-   ]
-  },
-  {
-   "key": "erp/purchase-contract/index",
-   "files": [
-    "erp/purchase-contract/index.vue"
    ]
   },
   {
@@ -295,7 +199,7 @@
   {
    "key": "erp/return",
    "files": [
-    "erp/return/index.vue"
+    "sales/return-doc/index.vue"
    ]
   },
   {
@@ -305,27 +209,9 @@
    ]
   },
   {
-   "key": "erp/return/index",
-   "files": [
-    "erp/return/index.vue"
-   ]
-  },
-  {
    "key": "erp/sale/index",
    "files": [
     "erp/sale/index.vue"
-   ]
-  },
-  {
-   "key": "erp/sales-analysis/index",
-   "files": [
-    "erp/sales-analysis/index.vue"
-   ]
-  },
-  {
-   "key": "erp/sales-report/index",
-   "files": [
-    "erp/sales-report/index.vue"
    ]
   },
   {
@@ -401,12 +287,6 @@
    ]
   },
   {
-   "key": "erp/stock-replenishment/index",
-   "files": [
-    "erp/stock/replenishment/index.vue"
-   ]
-  },
-  {
    "key": "erp/stock-split/index",
    "files": [
     "erp/stock-split/index.vue"
@@ -422,12 +302,6 @@
    "key": "erp/stock/index",
    "files": [
     "erp/stock/index.vue"
-   ]
-  },
-  {
-   "key": "erp/stock/replenishment/index",
-   "files": [
-    "erp/stock/replenishment/index.vue"
    ]
   },
   {
@@ -473,18 +347,6 @@
    ]
   },
   {
-   "key": "finance/auxiliary",
-   "files": [
-    "finance/auxiliary/index.vue"
-   ]
-  },
-  {
-   "key": "finance/auxiliary/index",
-   "files": [
-    "finance/auxiliary/index.vue"
-   ]
-  },
-  {
    "key": "finance/budget-plan",
    "files": [
     "finance/budget-plan/index.vue"
@@ -494,12 +356,6 @@
    "key": "finance/budget-plan/index",
    "files": [
     "finance/budget-plan/index.vue"
-   ]
-  },
-  {
-   "key": "finance/capital-flow/index",
-   "files": [
-    "finance/capital-flow/index.vue"
    ]
   },
   {
@@ -515,24 +371,6 @@
    ]
   },
   {
-   "key": "finance/deposit/index",
-   "files": [
-    "finance/deposit/index.vue"
-   ]
-  },
-  {
-   "key": "finance/expense-apply",
-   "files": [
-    "finance/expense-apply/index.vue"
-   ]
-  },
-  {
-   "key": "finance/expense-apply/index",
-   "files": [
-    "finance/expense-apply/index.vue"
-   ]
-  },
-  {
    "key": "finance/expense-doc",
    "files": [
     "finance/expense-doc/index.vue"
@@ -545,39 +383,15 @@
    ]
   },
   {
-   "key": "finance/expense-pay",
+   "key": "finance/invoice",
    "files": [
-    "finance/expense-pay/index.vue"
+    "finance/invoice/index.vue"
    ]
   },
   {
-   "key": "finance/expense-pay/index",
+   "key": "finance/invoice/index",
    "files": [
-    "finance/expense-pay/index.vue"
-   ]
-  },
-  {
-   "key": "finance/expense-reimburse",
-   "files": [
-    "finance/expense-reimburse/index.vue"
-   ]
-  },
-  {
-   "key": "finance/expense-reimburse/index",
-   "files": [
-    "finance/expense-reimburse/index.vue"
-   ]
-  },
-  {
-   "key": "finance/index",
-   "files": [
-    "finance/index.vue"
-   ]
-  },
-  {
-   "key": "finance/offset/index",
-   "files": [
-    "finance/offset/index.vue"
+    "finance/invoice/index.vue"
    ]
   },
   {
@@ -605,12 +419,6 @@
    ]
   },
   {
-   "key": "finance/payable/index",
-   "files": [
-    "finance/payable/index.vue"
-   ]
-  },
-  {
    "key": "finance/payment-doc",
    "files": [
     "finance/payment-doc/index.vue"
@@ -620,24 +428,6 @@
    "key": "finance/payment-doc/index",
    "files": [
     "finance/payment-doc/index.vue"
-   ]
-  },
-  {
-   "key": "finance/payment/index",
-   "files": [
-    "finance/payment/index.vue"
-   ]
-  },
-  {
-   "key": "finance/pre-payment/index",
-   "files": [
-    "finance/pre-payment/index.vue"
-   ]
-  },
-  {
-   "key": "finance/pre-receipt/index",
-   "files": [
-    "finance/pre-receipt/index.vue"
    ]
   },
   {
@@ -653,51 +443,9 @@
    ]
   },
   {
-   "key": "finance/receipt/index",
-   "files": [
-    "finance/receipt/index.vue"
-   ]
-  },
-  {
-   "key": "finance/receivable/index",
-   "files": [
-    "finance/receivable/index.vue"
-   ]
-  },
-  {
-   "key": "finance/report/index",
-   "files": [
-    "finance/report/index.vue"
-   ]
-  },
-  {
-   "key": "finance/reports/index",
-   "files": [
-    "finance/reports/index.vue"
-   ]
-  },
-  {
-   "key": "finance/subject/index",
-   "files": [
-    "finance/subject/index.vue"
-   ]
-  },
-  {
-   "key": "finance/voucher/VoucherDetail",
-   "files": [
-    "finance/voucher/VoucherDetail.vue"
-   ]
-  },
-  {
    "key": "finance/voucher/index",
    "files": [
     "finance/voucher/index.vue"
-   ]
-  },
-  {
-   "key": "finance/write-off/index",
-   "files": [
-    "finance/write-off/index.vue"
    ]
   },
   {
@@ -731,12 +479,6 @@
    ]
   },
   {
-   "key": "fixed-asset/index",
-   "files": [
-    "fixed-asset/index.vue"
-   ]
-  },
-  {
    "key": "fixed-asset/inventory/index",
    "files": [
     "fixed-asset/inventory/index.vue"
@@ -761,87 +503,9 @@
    ]
   },
   {
-   "key": "hr/attendance/index",
-   "files": [
-    "hr/attendance/index.vue"
-   ]
-  },
-  {
-   "key": "hr/employee/form",
-   "files": [
-    "hr/employee/form.vue"
-   ]
-  },
-  {
-   "key": "hr/employee/index",
-   "files": [
-    "hr/employee/index.vue"
-   ]
-  },
-  {
-   "key": "hr/leave/index",
-   "files": [
-    "hr/leave/index.vue"
-   ]
-  },
-  {
-   "key": "hr/organization/index",
-   "files": [
-    "hr/organization/index.vue"
-   ]
-  },
-  {
-   "key": "hr/performance/index",
-   "files": [
-    "hr/performance/index.vue"
-   ]
-  },
-  {
-   "key": "hr/salary/form",
-   "files": [
-    "hr/salary/form.vue"
-   ]
-  },
-  {
-   "key": "hr/salary/index",
-   "files": [
-    "hr/salary/index.vue"
-   ]
-  },
-  {
-   "key": "mall/banner/index",
-   "files": [
-    "erp/mall/banner/index.vue"
-   ]
-  },
-  {
-   "key": "mall/config/index",
-   "files": [
-    "erp/mall/config/index.vue"
-   ]
-  },
-  {
-   "key": "mall/order/index",
-   "files": [
-    "erp/mall/order/index.vue"
-   ]
-  },
-  {
    "key": "mall/product/index",
    "files": [
     "erp/mall/product/index.vue"
-   ]
-  },
-  {
-   "key": "mall/user-audit",
-   "files": [
-    "erp/mall/user-audit/index.vue"
-   ]
-  },
-  {
-   "key": "mall/user-audit/index",
-   "files": [
-    "erp/mall/user-audit/index.vue"
    ]
   },
   {
@@ -893,18 +557,6 @@
    ]
   },
   {
-   "key": "member/points-history",
-   "files": [
-    "member/points-history/index.vue"
-   ]
-  },
-  {
-   "key": "member/points-history/index",
-   "files": [
-    "member/points-history/index.vue"
-   ]
-  },
-  {
    "key": "member/profile",
    "files": [
     "member/profile/index.vue"
@@ -941,33 +593,9 @@
    ]
   },
   {
-   "key": "printing/chain/index",
-   "files": [
-    "printing/chain/index.vue"
-   ]
-  },
-  {
-   "key": "printing/client/index",
-   "files": [
-    "printing/client/index.vue"
-   ]
-  },
-  {
    "key": "printing/designer/index",
    "files": [
     "printing/designer/index.vue"
-   ]
-  },
-  {
-   "key": "printing/task/index",
-   "files": [
-    "printing/task/index.vue"
-   ]
-  },
-  {
-   "key": "printing/template/index",
-   "files": [
-    "printing/template/index.vue"
    ]
   },
   {
@@ -1007,12 +635,6 @@
    ]
   },
   {
-   "key": "purchase/exchange/form",
-   "files": [
-    "purchase/exchange/form.vue"
-   ]
-  },
-  {
    "key": "purchase/exchange/index",
    "files": [
     "purchase/exchange/index.vue"
@@ -1037,6 +659,12 @@
    ]
   },
   {
+   "key": "purchase/inquiry/form",
+   "files": [
+    "purchase/inquiry/form.vue"
+   ]
+  },
+  {
    "key": "purchase/order",
    "files": [
     "erp/purchase/index.vue"
@@ -1052,12 +680,6 @@
    "key": "purchase/return/index",
    "files": [
     "purchase/return/index.vue"
-   ]
-  },
-  {
-   "key": "quality/certificate/list",
-   "files": [
-    "quality/certificate/list.vue"
    ]
   },
   {
@@ -1165,7 +787,7 @@
   {
    "key": "sales/return",
    "files": [
-    "erp/return/index.vue"
+    "sales/return-doc/index.vue"
    ]
   },
   {
@@ -1271,39 +893,21 @@
    ]
   },
   {
-   "key": "supplier/inquiry/index",
-   "files": [
-    "supplier/inquiry/index.vue"
-   ]
-  },
-  {
-   "key": "supplier/performance/index",
-   "files": [
-    "supplier/performance/index.vue"
-   ]
-  },
-  {
-   "key": "system/department/index",
-   "files": [
-    "system/department/index.vue"
-   ]
-  },
-  {
    "key": "system/log/index",
    "files": [
     "system/log/index.vue"
    ]
   },
   {
-   "key": "trade/mall-return",
+   "key": "system/position/index",
    "files": [
-    "trade/mall-return/index.vue"
+    "system/position/index.vue"
    ]
   },
   {
-   "key": "trade/mall-return/index",
+   "key": "system/role/effective",
    "files": [
-    "trade/mall-return/index.vue"
+    "system/role/effective.vue"
    ]
   },
   {
@@ -1316,18 +920,6 @@
    "key": "wh/borrow-out/index",
    "files": [
     "wh/borrow-out/index.vue"
-   ]
-  },
-  {
-   "key": "wh/inventory-order/form",
-   "files": [
-    "wh/inventory-order/form/index.vue"
-   ]
-  },
-  {
-   "key": "wh/inventory-order/index",
-   "files": [
-    "wh/inventory-order/index.vue"
    ]
   },
   {
@@ -1358,42 +950,6 @@
    "key": "wh/shipping-order/index",
    "files": [
     "wh/shipping-order/index.vue"
-   ]
-  },
-  {
-   "key": "wms/check",
-   "files": [
-    "wms/check/index.vue"
-   ]
-  },
-  {
-   "key": "wms/check/form",
-   "files": [
-    "wms/check/form.vue"
-   ]
-  },
-  {
-   "key": "wms/check/index",
-   "files": [
-    "wms/check/index.vue"
-   ]
-  },
-  {
-   "key": "wms/event/index",
-   "files": [
-    "wms/event/index.vue"
-   ]
-  },
-  {
-   "key": "wms/inventory/index",
-   "files": [
-    "wms/inventory/index.vue"
-   ]
-  },
-  {
-   "key": "wms/location/index",
-   "files": [
-    "wms/location/index.vue"
    ]
   },
   {
@@ -1451,24 +1007,6 @@
    ]
   },
   {
-   "key": "wms/receipt",
-   "files": [
-    "wms/receipt/index.vue"
-   ]
-  },
-  {
-   "key": "wms/receipt/form",
-   "files": [
-    "wms/receipt/form.vue"
-   ]
-  },
-  {
-   "key": "wms/receipt/index",
-   "files": [
-    "wms/receipt/index.vue"
-   ]
-  },
-  {
    "key": "wms/receive",
    "files": [
     "wh/receiving-order/index.vue"
@@ -1505,30 +1043,6 @@
    ]
   },
   {
-   "key": "wms/warehouse/index",
-   "files": [
-    "wms/warehouse/index.vue"
-   ]
-  },
-  {
-   "key": "wms/wave",
-   "files": [
-    "wms/wave/index.vue"
-   ]
-  },
-  {
-   "key": "wms/wave/form",
-   "files": [
-    "wms/wave/form.vue"
-   ]
-  },
-  {
-   "key": "wms/wave/index",
-   "files": [
-    "wms/wave/index.vue"
-   ]
-  },
-  {
    "key": "workflow/definition",
    "files": [
     "workflow/designer/index.vue"
@@ -1537,10 +1051,39 @@
  ],
  "untracked_view_files": [],
  "db_missing_in_frontend": [
-  "erp/purchase-exchange/form",
   "workflow/designer/index"
  ],
  "required_routes": [
+  {
+   "path": "agreement/detail/:id",
+   "name": "AgreementDetail",
+   "component": "agreement/detail.vue",
+   "title": "协议详情"
+  },
+  {
+   "path": "agreement/term-option",
+   "name": "AgreementTermOption",
+   "component": "agreement/term-option/index.vue",
+   "title": "条款字典维护"
+  },
+  {
+   "path": "agreement/wizard",
+   "name": "AgreementWizard",
+   "component": "agreement/wizard/index.vue",
+   "title": "发起契约"
+  },
+  {
+   "path": "agreement/template",
+   "name": "AgreementTemplate",
+   "component": "agreement/template/index.vue",
+   "title": "契约模板"
+  },
+  {
+   "path": "agreement/invite",
+   "name": "AgreementInviteOpen",
+   "component": "agreement/invite/index.vue",
+   "title": "打开契约邀请"
+  },
   {
    "path": "erp/product/create",
    "name": "ErpProductCreate",
@@ -1552,12 +1095,6 @@
    "name": "ErpProductFormEdit",
    "component": "erp/product/form.vue",
    "title": "编辑商品"
-  },
-  {
-   "path": "erp/product/price-batch",
-   "name": "ErpProductPriceBatch",
-   "component": "erp/product/price-batch.vue",
-   "title": "批量价格管理"
   },
   {
    "path": "erp/product/inventory-mode",
@@ -1578,10 +1115,22 @@
    "title": "采购订单"
   },
   {
+   "path": "erp/purchase-contract/form",
+   "name": "ErpPurchaseContractForm",
+   "component": "erp/purchase-contract/form.vue",
+   "title": "采购合同"
+  },
+  {
    "path": "purchase/order/:id",
    "name": "PurchaseOrderDetail",
    "component": "erp/purchase/form.vue",
    "title": "采购订单详情"
+  },
+  {
+   "path": "purchase/inquiry/form",
+   "name": "PurchaseInquiryForm",
+   "component": "purchase/inquiry/form.vue",
+   "title": "采购询价"
   },
   {
    "path": "purchase/inquiry/:id",
@@ -1728,40 +1277,22 @@
    "title": "个人中心"
   },
   {
-   "path": "charts/index",
-   "name": "Charts",
-   "component": "charts/index.vue",
-   "title": "图表"
-  },
-  {
    "path": "system/data-import",
    "name": "DataImport",
    "component": "system/data-import/index.vue",
    "title": "数据导入"
   },
   {
-   "path": "mall/config",
-   "name": "MallConfig",
-   "component": "erp/mall/config/index.vue",
-   "title": "商城配置"
+   "path": "system/role/permission/:roleId",
+   "name": "RolePermissionConfig",
+   "component": "system/role/permission.vue",
+   "title": "角色权限设置"
   },
   {
-   "path": "mall/user-audit",
-   "name": "MallUserAudit",
-   "component": "erp/mall/user-audit/index.vue",
-   "title": "用户审核"
-  },
-  {
-   "path": "mall/banner",
-   "name": "MallBanner",
-   "component": "erp/mall/banner/index.vue",
-   "title": "轮播图管理"
-  },
-  {
-   "path": "mall/order",
-   "name": "MallOrder",
-   "component": "erp/mall/order/index.vue",
-   "title": "订单管理"
+   "path": "system/role/effective",
+   "name": "RoleEffectivePermission",
+   "component": "system/role/effective.vue",
+   "title": "有效权限总览"
   },
   {
    "path": "mall/product",
@@ -1773,7 +1304,7 @@
    "path": "stock",
    "name": "Stock",
    "component": "erp/stock/index.vue",
-   "title": "销售出库"
+   "title": "库存管理"
   },
   {
    "path": "finance",
@@ -1806,12 +1337,6 @@
    "title": "采购询价"
   },
   {
-   "path": "erp/sales-analysis",
-   "name": "ErpSalesAnalysis",
-   "component": "erp/sales-analysis/index.vue",
-   "title": "销售分析"
-  },
-  {
    "path": "erp/sales-report",
    "name": "ErpSalesReport",
    "component": "erp/sales-report/index.vue",
@@ -1836,12 +1361,6 @@
    "title": "库存盘点"
   },
   {
-   "path": "erp/stock/replenishment",
-   "name": "ErpStockReplenishment",
-   "component": "erp/stock/replenishment/index.vue",
-   "title": "智能补货"
-  },
-  {
    "path": "erp/batch",
    "name": "ErpBatchMain",
    "component": "erp/batch/index.vue",
@@ -1852,12 +1371,6 @@
    "name": "ErpSerialMain",
    "component": "erp/serial/index.vue",
    "title": "序列号管理"
-  },
-  {
-   "path": "erp/return",
-   "name": "ErpReturnMain",
-   "component": "erp/return/index.vue",
-   "title": "退货管理"
   },
   {
    "path": "erp/stock-bom",
@@ -1906,6 +1419,54 @@
    "name": "SaleReturnApplyFormEdit",
    "component": "sales/return-apply/form.vue",
    "title": "编辑销售退货申请"
+  },
+  {
+   "path": "sales/return-doc/create",
+   "name": "SaleReturnDocCreate",
+   "component": "sales/return-doc/form.vue",
+   "title": "新增销售退货单"
+  },
+  {
+   "path": "sales/return-doc/form/:id",
+   "name": "SaleReturnDocFormEdit",
+   "component": "sales/return-doc/form.vue",
+   "title": "销售退货单详情"
+  },
+  {
+   "path": "sales/return-doc",
+   "name": "SaleReturnDocListAlias",
+   "component": "sales/return-doc/index.vue",
+   "title": "销售退货单"
+  },
+  {
+   "path": "sales/outbound/create",
+   "name": "SaleOutboundCreate",
+   "component": "sales/outbound/form.vue",
+   "title": "新增销售出库单"
+  },
+  {
+   "path": "sales/outbound",
+   "name": "SaleOutboundListAlias",
+   "component": "sales/outbound/index.vue",
+   "title": "销售出库单"
+  },
+  {
+   "path": "sales/return-apply/create",
+   "name": "SaleReturnApplyCreate",
+   "component": "sales/return-apply/form.vue",
+   "title": "新增销售退货申请"
+  },
+  {
+   "path": "sales/return-apply",
+   "name": "SaleReturnApplyListAlias",
+   "component": "sales/return-apply/index.vue",
+   "title": "销售退货申请"
+  },
+  {
+   "path": "sales/order/form/:id",
+   "name": "SaleOrderFormDetail",
+   "component": "erp/sale/form.vue",
+   "title": "销售订单详情"
   },
   {
    "path": "mall/user-audit/form",
@@ -1980,10 +1541,6 @@
    "component": "dashboard/index.vue"
   },
   {
-   "path": "charts/index",
-   "component": "charts/index.vue"
-  },
-  {
    "path": "notification",
    "component": "notification/index.vue"
   },
@@ -1993,10 +1550,19 @@
   }
  ],
  "component_map": {
+  "agreement/index": "agreement/index.vue",
+  "agreement/detail": "agreement/detail.vue",
+  "agreement/term-option/index": "agreement/term-option/index.vue",
+  "agreement/term-option": "agreement/term-option/index.vue",
+  "agreement/wizard/index": "agreement/wizard/index.vue",
+  "agreement/wizard": "agreement/wizard/index.vue",
+  "agreement/template/index": "agreement/template/index.vue",
+  "agreement/template": "agreement/template/index.vue",
+  "agreement/invite/index": "agreement/invite/index.vue",
+  "agreement/invite": "agreement/invite/index.vue",
   "erp/product/index": "erp/product/index.vue",
   "erp/product/create": "erp/product/form.vue",
   "erp/product/form": "erp/product/form.vue",
-  "erp/product/price-batch": "erp/product/price-batch.vue",
   "erp/product/inventory-mode": "erp/product/inventory-mode.vue",
   "erp/product/grade": "erp/product/grade.vue",
   "erp/column-config/sale-order-item": "erp/column-config/SaleOrderItemColumnConfig.vue",
@@ -2004,31 +1570,21 @@
   "partner/detail": "erp/partner/detail.vue",
   "erp/partner/index": "erp/partner/index.vue",
   "erp/partner/detail": "erp/partner/detail.vue",
-  "charts/index": "charts/index.vue",
   "crm/contract/index": "crm/contract/index.vue",
   "crm/customer/index": "crm/customer/index.vue",
-  "crm/invoice/index": "crm/invoice/index.vue",
+  "finance/invoice/index": "finance/invoice/index.vue",
   "crm/lead/index": "crm/lead/index.vue",
   "crm/opportunity/index": "crm/opportunity/index.vue",
   "crm/quotation/index": "crm/quotation/index.vue",
   "dashboard/index": "dashboard/index.vue",
   "finance/index": "finance/index.vue",
   "finance/reconciliation/index": "finance/reconciliation/index.vue",
-  "finance/reports/index": "finance/reports/index.vue",
   "finance/voucher/index": "finance/voucher/index.vue",
-  "finance/voucher/VoucherDetail": "finance/voucher/VoucherDetail.vue",
-  "finance/subject/index": "finance/subject/index.vue",
   "finance/receivable/index": "finance/receivable/index.vue",
   "finance/payable/index": "finance/payable/index.vue",
-  "finance/pre-receipt/index": "finance/pre-receipt/index.vue",
-  "finance/pre-payment/index": "finance/pre-payment/index.vue",
   "finance/deposit/index": "finance/deposit/index.vue",
   "finance/write-off/index": "finance/write-off/index.vue",
   "finance/offset/index": "finance/offset/index.vue",
-  "finance/capital-flow/index": "finance/capital-flow/index.vue",
-  "finance/receipt/index": "finance/receipt/index.vue",
-  "finance/payment/index": "finance/payment/index.vue",
-  "finance/report/index": "finance/report/index.vue",
   "notification/index": "notification/index.vue",
   "order-center/index": "order-center/index.vue",
   "profile/index": "profile/index.vue",
@@ -2045,13 +1601,14 @@
   "supplier/inquiry/index": "supplier/inquiry/index.vue",
   "supplier/performance/index": "supplier/performance/index.vue",
   "system/config/index": "system/config/index.vue",
-  "system/department/index": "system/department/index.vue",
   "system/dict/index": "system/dict/index.vue",
   "system/log/index": "system/log/index.vue",
   "system/menu/index": "system/menu/index.vue",
   "system/permission/index": "system/permission/index.vue",
   "system/position/index": "system/position/index.vue",
   "system/role/index": "system/role/index.vue",
+  "system/role/effective": "system/role/effective.vue",
+  "system/department/index": "system/department/index.vue",
   "system/user/index": "system/user/index.vue",
   "system/data-import/index": "system/data-import/index.vue",
   "workflow/instance-monitor": "workflow/instance-monitor.vue",
@@ -2067,16 +1624,12 @@
   "erp/sale/index": "erp/sale/index.vue",
   "erp/sale/form": "erp/sale/form.vue",
   "erp/stock/index": "erp/stock/index.vue",
-  "erp/sales-analysis/index": "erp/sales-analysis/index.vue",
   "erp/sales-report/index": "erp/sales-report/index.vue",
   "erp/stock-in/index": "erp/stock-in/index.vue",
   "erp/stock-out/index": "erp/stock-out/index.vue",
-  "erp/stock/replenishment/index": "erp/stock/replenishment/index.vue",
   "erp/stocktake/index": "erp/stocktake/index.vue",
-  "erp/return/index": "erp/return/index.vue",
   "erp/shipment/index": "erp/shipment/index.vue",
   "erp/pricing/approval/index": "erp/pricing/approval/index.vue",
-  "erp/pricing/tiers/index": "erp/pricing/tiers/index.vue",
   "erp/dashboard/index": "erp/dashboard/index.vue",
   "erp/purchase/index": "erp/purchase/index.vue",
   "erp/purchase/form": "erp/purchase/form.vue",
@@ -2093,7 +1646,6 @@
   "erp/stock-damage/form": "erp/stock-damage/form.vue",
   "erp/stock-transfer/index": "erp/stock-transfer/index.vue",
   "erp/stock-transfer/form": "erp/stock-transfer/form.vue",
-  "erp/stock-replenishment/index": "erp/stock/replenishment/index.vue",
   "erp/stock-alert-config/index": "erp/stock-alert-config/index.vue",
   "erp/stock-bom/index": "erp/stock-bom/index.vue",
   "erp/stock-bom/form": "erp/stock-bom/form.vue",
@@ -2102,26 +1654,13 @@
   "erp/stock-assemble/form": "erp/stock-assemble/form.vue",
   "erp/stock-split/index": "erp/stock-split/index.vue",
   "erp/stock-split/form": "erp/stock-split/form.vue",
-  "wms/warehouse/index": "wms/warehouse/index.vue",
-  "wms/location/index": "wms/location/index.vue",
-  "wms/receipt/index": "wms/receipt/index.vue",
   "wms/putaway/index": "wh/putaway-order/index.vue",
   "wms/pick/index": "wh/picking-order/index.vue",
   "wms/wave/index": "wms/wave/index.vue",
   "wms/ship/index": "wh/shipping-order/index.vue",
-  "wms/inventory/index": "wms/inventory/index.vue",
   "wms/move/index": "wh/move-order/index.vue",
-  "wms/check/index": "wms/check/index.vue",
   "wms/event/index": "wms/event/index.vue",
-  "erp/mall/config/index": "erp/mall/config/index.vue",
-  "erp/mall/user-audit/index": "erp/mall/user-audit/index.vue",
-  "erp/mall/banner/index": "erp/mall/banner/index.vue",
-  "erp/mall/order/index": "erp/mall/order/index.vue",
   "erp/mall/product/index": "erp/mall/product/index.vue",
-  "mall/config/index": "erp/mall/config/index.vue",
-  "mall/user-audit/index": "erp/mall/user-audit/index.vue",
-  "mall/banner/index": "erp/mall/banner/index.vue",
-  "mall/order/index": "erp/mall/order/index.vue",
   "mall/product/index": "erp/mall/product/index.vue",
   "fixed-asset/index": "fixed-asset/index.vue",
   "fixed-asset/asset/index": "fixed-asset/asset/index.vue",
@@ -2138,12 +1677,8 @@
   "erp/expense/reimbursement/index": "erp/expense/reimbursement/index.vue",
   "erp/expense/reimbursement/detail": "erp/expense/reimbursement/detail.vue",
   "erp/expense/approval/index": "erp/expense/approval/index.vue",
-  "erp/expense/payment/index": "erp/expense/payment/index.vue",
-  "erp/expense/statistics/index": "erp/expense/statistics/index.vue",
   "budget/index": "budget/index.vue",
   "budget/template/index": "budget/template/index.vue",
-  "budget/annual/index": "budget/annual/index.vue",
-  "budget/annual/detail": "budget/annual/BudgetDetail.vue",
   "budget/adjustment/index": "budget/adjustment/index.vue",
   "budget/report/index": "budget/report/index.vue",
   "dms/dashboard/index": "dms/dashboard/index.vue",
@@ -2191,18 +1726,14 @@
   "admin/platform/sms": "admin/platform/sms/index.vue",
   "admin/platform/storage": "admin/platform/storage/index.vue",
   "admin/platform/security": "admin/platform/security/index.vue",
-  "common/placeholder/index": "common/placeholder/index.vue",
   "erp/shipment/form": "erp/shipment/form.vue",
   "erp/return/form": "erp/return/form.vue",
   "erp/stock-in/form": "erp/stock-in/form.vue",
   "erp/stocktake/form": "erp/stocktake/form.vue",
-  "wms/receipt/form": "wms/receipt/form.vue",
   "wms/putaway/form": "wh/putaway-order/form/index.vue",
   "wms/pick/form": "wh/picking-order/form/index.vue",
-  "wms/wave/form": "wms/wave/form.vue",
   "wms/ship/form": "wh/shipping-order/form/index.vue",
   "wms/move/form": "wh/move-order/form/index.vue",
-  "wms/check/form": "wms/check/form.vue",
   "finance/receipt-doc/form": "finance/receipt-doc/form.vue",
   "finance/receipt-doc": "finance/receipt-doc/index.vue",
   "finance/receipt-doc/index": "finance/receipt-doc/index.vue",
@@ -2219,18 +1750,14 @@
   "dms/vehicle/form": "dms/vehicle/form.vue",
   "sales/order": "erp/sale/index.vue",
   "purchase/order": "erp/purchase/index.vue",
-  "sales/return": "erp/return/index.vue",
+  "sales/return": "sales/return-doc/index.vue",
   "sales/shipment": "erp/shipment/index.vue",
-  "wms/receipt": "wms/receipt/index.vue",
   "wms/putaway": "wh/putaway-order/index.vue",
   "wms/pick": "wh/picking-order/index.vue",
-  "wms/wave": "wms/wave/index.vue",
   "wms/ship": "wh/shipping-order/index.vue",
   "wms/move": "wh/move-order/index.vue",
-  "wms/check": "wms/check/index.vue",
-  "mall/user-audit": "erp/mall/user-audit/index.vue",
   "crm/quotation": "crm/quotation/index.vue",
-  "crm/invoice": "crm/invoice/index.vue",
+  "finance/invoice": "finance/invoice/index.vue",
   "crm/customer": "crm/customer/index.vue",
   "crm/lead": "crm/lead/index.vue",
   "crm/opportunity": "crm/opportunity/index.vue",
@@ -2240,7 +1767,7 @@
   "dms/sign": "dms/sign/index.vue",
   "dms/settlement": "dms/settlement/index.vue",
   "dms/payment": "dms/payment/index.vue",
-  "erp/return": "erp/return/index.vue",
+  "erp/return": "sales/return-doc/index.vue",
   "erp/shipment": "erp/shipment/index.vue",
   "sales/visit-plan": "sales/visit-plan/index.vue",
   "sales/visit-plan/index": "sales/visit-plan/index.vue",
@@ -2307,6 +1834,9 @@
   "purchase/detail-query/index": "purchase/detail-query/index.vue",
   "purchase/price-track": "purchase/price-track/index.vue",
   "purchase/price-track/index": "purchase/price-track/index.vue",
+  "purchase/inquiry": "purchase/inquiry/index.vue",
+  "purchase/inquiry/index": "purchase/inquiry/index.vue",
+  "purchase/inquiry/form": "purchase/inquiry/form.vue",
   "dispatch/query": "dispatch/query/index.vue",
   "dispatch/query/index": "dispatch/query/index.vue",
   "dispatch/logistics-ship": "dispatch/logistics-ship/index.vue",
@@ -2341,14 +1871,8 @@
   "finance/balance-report/index": "finance/balance-report/index.vue",
   "finance/profit-report": "finance/profit-report/index.vue",
   "finance/profit-report/index": "finance/profit-report/index.vue",
-  "finance/expense-apply": "finance/expense-apply/index.vue",
-  "finance/expense-apply/index": "finance/expense-apply/index.vue",
-  "finance/expense-reimburse": "finance/expense-reimburse/index.vue",
-  "finance/expense-reimburse/index": "finance/expense-reimburse/index.vue",
   "finance/expense-approval": "finance/expense-approval/index.vue",
   "finance/expense-approval/index": "finance/expense-approval/index.vue",
-  "finance/expense-pay": "finance/expense-pay/index.vue",
-  "finance/expense-pay/index": "finance/expense-pay/index.vue",
   "finance/expense-stats": "finance/expense-stats/index.vue",
   "finance/expense-stats/index": "finance/expense-stats/index.vue",
   "finance/advance-receipt": "finance/advance-receipt/index.vue",
@@ -2391,20 +1915,12 @@
   "crm/customer-analysis": "crm/customer-analysis/index.vue",
   "crm/customer-analysis/index": "crm/customer-analysis/index.vue",
   "hr/employee/list": "hr/employee/list.vue",
-  "hr/employee/index": "hr/employee/index.vue",
-  "hr/employee/form": "hr/employee/form.vue",
   "hr/attendance/list": "hr/attendance/list.vue",
-  "hr/attendance/index": "hr/attendance/index.vue",
   "hr/leave/list": "hr/leave/list.vue",
-  "hr/leave/index": "hr/leave/index.vue",
   "hr/salary/list": "hr/salary/list.vue",
-  "hr/salary/index": "hr/salary/index.vue",
-  "hr/salary/form": "hr/salary/form.vue",
   "hr/performance/list": "hr/performance/list.vue",
-  "hr/performance/index": "hr/performance/index.vue",
   "hr/recruitment/list": "hr/recruitment/list.vue",
   "hr/organization/position-list": "hr/organization/position-list.vue",
-  "hr/organization/index": "hr/organization/index.vue",
   "trade/mall-order/list": "trade/mall-order/list.vue",
   "trade/cart/list": "trade/cart/list.vue",
   "trade/api-monitor/list": "trade/api-monitor/list.vue",
@@ -2477,7 +1993,7 @@
   "crm/opportunity/form": "crm/opportunity/form.vue",
   "crm/contract/form": "crm/contract/form.vue",
   "crm/quotation/form": "crm/quotation/form.vue",
-  "crm/invoice/form": "crm/invoice/form.vue",
+  "finance/invoice/form": "finance/invoice/form.vue",
   "md/product/form": "erp/product/form.vue",
   "md/product": "erp/product/index.vue",
   "md/customer/form": "md/customer/form.vue",
@@ -2556,8 +2072,6 @@
   "mall/notice-config/index": "mall/notice-config/index.vue",
   "mall/keyword-bank": "mall/keyword-bank/index.vue",
   "mall/keyword-bank/index": "mall/keyword-bank/index.vue",
-  "trade/mall-return": "trade/mall-return/index.vue",
-  "trade/mall-return/index": "trade/mall-return/index.vue",
   "member/profile": "member/profile/index.vue",
   "member/profile/index": "member/profile/index.vue",
   "member/points-history": "member/points-history/index.vue",
@@ -2644,7 +2158,6 @@
   "wh/picking-order/form": "wh/picking-order/form/index.vue",
   "wh/shipping-order/form": "wh/shipping-order/form/index.vue",
   "wh/move-order/form": "wh/move-order/form/index.vue",
-  "wh/inventory-order/form": "wh/inventory-order/form/index.vue",
   "wh/borrow-query": "wh/borrow-query/index.vue",
   "wh/borrow-query/index": "wh/borrow-query/index.vue",
   "wh/borrow-in/index": "wh/borrow-in/index.vue",
@@ -2654,7 +2167,6 @@
   "wh/picking-order/index": "wh/picking-order/index.vue",
   "wh/shipping-order/index": "wh/shipping-order/index.vue",
   "wh/move-order/index": "wh/move-order/index.vue",
-  "wh/inventory-order/index": "wh/inventory-order/index.vue",
   "sales/order-center": "sales/order-center/index.vue",
   "sales/order-center/index": "sales/order-center/index.vue",
   "finance/cash-transfer/form": "finance/cash-transfer/form/index.vue",

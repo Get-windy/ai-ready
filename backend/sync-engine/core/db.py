@@ -51,7 +51,7 @@ _CONFIG_COLUMNS = """
     id, tenant_id, source_type, display_name,
     source_username, source_password,
     base_url, sync_mode, sync_cron,
-    heartbeat_interval, bill_types, sync_direction, status
+    heartbeat_interval, bill_types, sync_direction, status, verify_limit
 """
 
 
@@ -81,6 +81,8 @@ def _row_to_config(row) -> dict:
         "sync_cron": row.sync_cron or "",
         "heartbeat_interval": row.heartbeat_interval or 300,
         "bill_types": bill_types,
+        # 验证同步：每类单据最多同步的条数（0=不限）。见 pipeline.SyncPipeline.verify_limit
+        "verify_limit": int(row.verify_limit or 0),
     }
 
 

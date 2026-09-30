@@ -381,6 +381,10 @@ const totalQty = computed(() => (formData.details || []).reduce((s: number, d: a
 const locationOptions = ref<{ label: string; value: number }[]>([])
 async function loadLocations(warehouseId: number) {
   locationOptions.value = []
+  // ⚠️ 仓库还没选/还没加载出来时**不发请求**：否则 URL 会拼成
+  //    `/wms/location/list-by-warehouse/undefined`，后端拿 "undefined" 当路径参数解析失败
+  //    ⇒ 打开收货单新建页就报 400（2026-09-30 报障）。上架单那边已有同样的守卫。
+  if (!warehouseId) return
   try {
     const list: any = await locationApi.listByWarehouse(warehouseId)
     locationOptions.value = (Array.isArray(list) ? list : []).map((l: any) => ({ label: `${l.locationCode}${l.locationName ? ' ' + l.locationName : ''}`, value: l.id }))

@@ -743,6 +743,7 @@ const detailColumns = computed<DetailColumnConfig[]>(() => [
   { key: 'productCode', title: '货号', type: 'input', width: 100 },
   {
     // 对齐 ql361：显示记录自带的 productName，点击直接弹商品选择器（服务端搜索）
+    // 本页监听了 @open-select-modal ⇒ 弹的是**本页**的 ProductSelectModal（服务端分页 + 四个筛选）
     key: 'productId', title: '商品名称', type: 'input', searchable: true, modalPicker: true,
     options: optionRefs.products.map((p: any) => ({
       label: p.name, value: p.id,

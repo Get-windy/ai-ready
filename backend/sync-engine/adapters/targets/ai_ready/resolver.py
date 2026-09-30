@@ -119,6 +119,22 @@ class NameResolver:
             "identity": {"party_type": 2, "roles": "SUPPLIER"},
             "defaults": {"status": 1, "deleted": 0},
         },
+        # 单据上的「往来单位」：ql361 只在单据头给一个**名字 + 编码**
+        #（903 费用单的 `dfullname` / `dcode`），没有明确的客户/供应商身份列
+        #（`dtypefullname` 实测全是**客户等级名**：零售客户 / A餐饮客户）。
+        # 落 biz_party 时：
+        #   · **查询不限身份**（identity 留空）—— 同名档案不管是客户还是供应商都直接挂上，
+        #     否则会给同一个单位建出第二张档案（实测这批单位在库里多是供应商身份，
+        #     编码 spgy049 / gys026 与源编码一致）；
+        #   · 未命中才建档，按**其他往来单位**（party_type=4，与「资料 → 其他往来单位」
+        #     同口径）—— 单据上没有任何字段能区分客户/供应商，写成客户或供应商都会误导。
+        "expense_partner": {
+            "table": "biz_party",
+            "name_col": "party_name",
+            "code_col": "party_code",
+            "code_src": "partner_code",
+            "defaults": {"party_type": 4, "roles": "OTHER", "status": 1, "deleted": 0},
+        },
         "warehouse": {
             "table": "erp_warehouse",
             "name_col": "warehouse_name",
@@ -315,8 +331,11 @@ class NameResolver:
 
         col_types = await self._table_columns(table)
 
-        # 真实编码优先（商品用 ql361 的 gcode、客户用 dcode），拿不到才生成哈希码
-        real_code = extra.get(code_col)
+        # 真实编码优先（商品用 ql361 的 gcode、客户用 dcode），拿不到才生成哈希码。
+        # ⚠️ 必须按 `code_src`（**源数据里的列名**）取：客户的编码在 data 里叫
+        # `customer_code`、目标列才叫 `party_code`，只看 `code_col` 永远取不到
+        # ⇒ 自动建出来的档案编码是哈希码，而不是源系统的编码。
+        real_code = extra.get(cfg.get("code_src") or code_col)
         code_val = str(real_code).strip() if real_code not in (None, "") else _generate_code(name)
 
         cols: List[str] = []
@@ -425,6 +444,9 @@ class NameResolver:
 NAME_FK_RULES: List[Tuple[str, str, str]] = [
     ("customer_name", "customer_id", "customer"),
     ("supplier_name", "supplier_id", "supplier"),
+    # 单据上的「往来单位」（erp_expense_doc.partner_name / partner_id 等）—— 见
+    # `_ENTITY_CONFIG["expense_partner"]`：不限身份查、未命中按客户建档。
+    ("partner_name", "partner_id", "expense_partner"),
     ("warehouse_name", "warehouse_id", "warehouse"),
     ("from_warehouse_name", "from_warehouse_id", "warehouse"),
     ("to_warehouse_name", "to_warehouse_id", "warehouse"),

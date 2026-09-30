@@ -15,13 +15,21 @@ public interface BizNumberSequenceMapper extends BaseMapper<BizNumberSequence> {
     /**
      * 原子递增序列号（SELECT FOR UPDATE + UPDATE）
      * 如果日期已变化，先重置为0再递增
+     *
+     * <p>⚠️ 必须关掉多租户注入：SQL 里**已经显式**带 `tenant_id = #{tenantId}`，
+     * 拦截器再叠一个「会话租户」条件就是两条互相打架的条件 —— 当调用方传的租户
+     * 与会话租户不同（定时任务、或用错租户的调用）时**恒查不到行**，
+     * 表现成「号段明明在库里，却报未配置编号序列」。</p>
      */
+    @InterceptorIgnore(tenantLine = "true")
     @Select("SELECT id, biz_type, locale, current_seq, seq_date, prefix, seq_length, max_seq, update_time FROM biz_number_sequence WHERE biz_type = #{bizType} AND locale = #{locale} AND tenant_id = #{tenantId} FOR UPDATE")
     BizNumberSequence selectForUpdateWithLocale(@Param("bizType") String bizType, @Param("locale") String locale, @Param("tenantId") Long tenantId);
 
     /**
      * 原子递增序列号（针对中文环境，使用默认zh_CN）
+     * 同上：显式条件已足够，不能再让拦截器叠加会话租户。
      */
+    @InterceptorIgnore(tenantLine = "true")
     @Select("SELECT id, biz_type, locale, current_seq, seq_date, prefix, seq_length, max_seq, update_time FROM biz_number_sequence WHERE biz_type = #{bizType} AND locale = 'zh_CN' AND tenant_id = #{tenantId} FOR UPDATE")
     BizNumberSequence selectForUpdate(@Param("bizType") String bizType, @Param("tenantId") Long tenantId);
 

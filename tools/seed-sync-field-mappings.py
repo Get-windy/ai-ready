@@ -48,7 +48,14 @@ GLOBAL_TENANT = 0
 GLOBAL_CONFIG_ID = 0
 
 
-def _pick(targets, cols):
+# 候选列一个都不在目标表里时的告警落点（种子跑完统一打印）。
+# 这类规则在同步落库时会被 `_filter_by_columns` 按目标表列**静默裁掉** —— 必须显式暴露，
+# 否则表现是「同步日志显示成功、但某字段永远是空的」，极难定位：
+# 2026-09-30 费用单 `doc_date` 全空（列表页按日期筛一条看不到）就是这么来的。
+_MISSES: list = []
+
+
+def _pick(targets, cols, ctx: str = ""):
     """
     从候选目标列里挑出**该表真实存在**的那个。
 
@@ -60,7 +67,10 @@ def _pick(targets, cols):
     for t in targets:
         if t in cols:
             return t
-    return targets[0]      # 一个都不匹配时保留首个（便于看出映射配置有问题）
+    # 一个都不匹配：要么候选漏了该表的列名，要么该表根本没有这一列的业务含义。
+    # 记下来并保留首个，让页面/日志能看出「这条映射配不到表」。
+    _MISSES.append((ctx, targets[0], tuple(targets[:6])))
+    return targets[0]
 
 
 def collect_bill_mappings():
@@ -91,15 +101,17 @@ def collect_bill_mappings():
         for src, targets, conv in COMMON_HEADER_FIELDS:
             if targets:
                 merged[src] = (targets, conv)
+        # 专属声明**覆盖**通用声明。空列表 = **显式删除**（该表的这个源字段没有可落的目标列），
+        # 必须让它覆盖掉 —— 早先这里写的是 `if targets:`，空列表被跳过 ⇒ 通用规则照旧生效、
+        # 值被 _filter_by_columns 静默裁掉，还会刷一串"目标列不存在"的告警（2026-09-30 实测 903）。
         for src, targets, conv in BILL_TYPE_HEADER_OVERRIDES.get(bt, []):
-            if targets:
-                merged[src] = (targets, conv)
-        rows = [(_src, _pick(_tg, main_cols), _cv or "direct", False)
-                for _src, (_tg, _cv) in merged.items()]
+            merged[src] = (targets or [], conv)
+        rows = [(_src, _pick(_tg, main_cols, f"{bt} 表头"), _cv or "direct", False)
+                for _src, (_tg, _cv) in merged.items() if _tg]
         for src, targets, conv in DETAIL_FIELD_MAPPINGS.get("*", []) + DETAIL_FIELD_MAPPINGS.get(bt, []):
             if not targets:
                 continue
-            rows.append((src, _pick(targets, detail_cols), conv or "direct", True))
+            rows.append((src, _pick(targets, detail_cols, f"{bt} 明细"), conv or "direct", True))
         out[bt] = rows
     return out
 
@@ -230,6 +242,21 @@ def main():
         print(f"   {bt:6} 表头{len(items) - n_detail:3} + 明细{n_detail:3}")
     for kind, (tbl, key, pairs) in sorted(masters.items()):
         print(f"   master:{kind:12} → {tbl:22} {len(pairs)} 个字段")
+
+    # ⚠️ 候选列一个都配不到目标表的规则：同步落库时会被 `_filter_by_columns` 静默裁掉，
+    #    症状是「同步日志显示成功、但字段永远为空」——必须显式报出来，不能悄悄过去。
+    #    重点看 `<类型> 表头` 里有没有**日期列**：那会让列表页按日期筛时一条都查不到。
+    if _MISSES:
+        # 分两类看：**日期/时间列**配不到表是高危（列表页按日期筛 ⇒ 恒空），其余多为
+        # 通用规则对该表本就不适用（例如给销售出库单也列了入库单才有的列），可忽略。
+        date_miss = [m for m in _MISSES if "date" in m[1] or "time" in m[1]]
+        print(f"\n⚠️ 目标列配不到目标表：{len(_MISSES)} 条"
+              f"（去重后 {len({(c, f) for c, f, _ in _MISSES})} 处）")
+        if date_miss:
+            print(f"   🔴 其中 {len(date_miss)} 条是**日期列** —— 会让列表页按日期筛时一条都查不到：")
+            for ctx, fallback, cands in date_miss:
+                print(f"      [{ctx}] 退化为 {fallback!r}（候选 {list(cands)}）")
+        print(f"   其余 {len(_MISSES) - len(date_miss)} 条为非日期列（通用规则对该表不适用，可忽略）")
 
     if dry:
         print("\n（--dry 预览，未写入）")

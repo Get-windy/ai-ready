@@ -53,11 +53,14 @@ public interface WmsShipDetailMapper extends BaseMapper<WmsShipDetail> {
             + "<if test='q.productCode != null and q.productCode != \"\"'>"
             + "  AND d.product_code LIKE CONCAT('%', #{q.productCode}, '%')"
             + "</if>"
+            // ⚠️ 必须显式 CAST：前端传的是 'yyyy-MM-dd' 字符串，直接比较会被绑成 varchar，
+            //    PostgreSQL 报「操作符不存在: timestamp >= character varying」⇒ 接口 500
+            //    （按单据查询那边同因，见 ShipServiceImpl.parseQueryDateTime）
             + "<if test='q.startDate != null and q.startDate != \"\"'>"
-            + "  AND t.create_time &gt;= #{q.startDate}"
+            + "  AND t.create_time &gt;= CAST(#{q.startDate} AS timestamp)"
             + "</if>"
             + "<if test='q.endDate != null and q.endDate != \"\"'>"
-            + "  AND t.create_time &lt;= CONCAT(#{q.endDate}, ' 23:59:59')"
+            + "  AND t.create_time &lt;= CAST(CONCAT(#{q.endDate}, ' 23:59:59') AS timestamp)"
             + "</if>"
             + "</where>"
             + " ORDER BY d.id DESC"

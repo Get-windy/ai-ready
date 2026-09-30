@@ -20,6 +20,7 @@
 from __future__ import annotations
 
 import asyncio
+import os
 import time
 from dataclasses import dataclass, field
 from datetime import datetime
@@ -101,6 +102,7 @@ class SyncPipeline:
         page_delay: float = 0.5,
         max_retries: int = 3,
         retry_delay: float = 2.0,
+        verify_limit: int = 0,
     ):
         if tenant_id is None or int(tenant_id) <= 0:
             raise ValueError(
@@ -120,6 +122,14 @@ class SyncPipeline:
         self.page_delay = page_delay
         self.max_retries = max_retries
         self.retry_delay = retry_delay
+        # 验证模式（`sync_data_source.verify_limit > 0`）：每类单据最多同步这么多条，
+        # 只跑第一页。开发验证阶段用它先看字段/明细对不对，不必动辄全量几万条：
+        #   · 页大小就地压到 N ⇒ 第一页最多 N 条；
+        #   · 不翻页（见 _sync_one）；
+        #   · **不推进增量水位**（见 _sync_one 的 last_sync 与 adapter.get_last_sync_time）。
+        self.verify_limit = max(0, int(verify_limit or 0))
+        if self.verify_limit > 0:
+            self.page_size = max(1, min(self.page_size, self.verify_limit))
 
     async def run_full_sync(
         self,
@@ -231,7 +241,9 @@ class SyncPipeline:
         result = SyncResult(
             bill_type=bill_type,
             bill_type_name=bill_type_name,
-            sync_type="incremental" if incremental else "full",
+            # 验证模式单独记一个 sync_type：同步历史里能一眼区分，
+            # 而且 `get_last_sync_time` 会排除它（否则验证会推进增量水位）
+            sync_type="verify" if self.verify_limit > 0 else ("incremental" if incremental else "full"),
         )
 
         start_time = time.monotonic()
@@ -239,8 +251,10 @@ class SyncPipeline:
 
         try:
             # 增量模式：取本租户 + 本配置 + 本单据类型的上次成功时间
+            # 验证模式刻意**不看水位**：目的就是"从第 1 页拿 N 条样本看看对不对"，
+            # 带上水位会变成"只拉我上次之后的新数据"，样本随水位漂移、验证不直观。
             last_sync: Optional[datetime] = None
-            if incremental:
+            if incremental and self.verify_limit <= 0:
                 last_sync_str = await self.target.get_last_sync_time(
                     tenant_id=self.tenant_id,
                     config_id=self.config_id,
@@ -329,13 +343,25 @@ class SyncPipeline:
                     result.error_messages.extend(errors[:10])
 
                 has_more = page_data.get("has_more", len(records) >= self.page_size)
+                if self.verify_limit > 0:
+                    # 验证模式：只跑第一页（页大小已在 __init__ 里压到 <= verify_limit）
+                    has_more = False
 
                 if has_more:
                     page += 1
                     await asyncio.sleep(self.page_delay)
 
             # 源系统报告的总数优先（分页累加会把同一单据的明细行重复计数）
-            result.total_records = total_reported if total_reported is not None else result.success_count
+            if self.verify_limit > 0:
+                # 验证模式写"实际处理数"：历史行显示 total=2964、success=10 会像失败，
+                # 源总数只写进日志（用户看的是"这批样本对不对"）。
+                logger.info(
+                    "验证模式 [{}]: 本次仅同步前 {} 条（源共 {} 条）",
+                    bill_type, result.success_count, total_reported,
+                )
+                result.total_records = result.success_count
+            else:
+                result.total_records = total_reported if total_reported is not None else result.success_count
 
             result.status = "success" if result.failed_count == 0 else "partial"
             await self.target.complete_sync_log(
@@ -406,26 +432,40 @@ class SyncPipeline:
             拉不到的单据不出现在结果里（主表退回列表行、明细表不写它）。
         """
         detail_map: Dict[str, Dict[str, Any]] = {}
-        for record in records:
+
+        # ── 并发拉详情（2026-09-30 改）──
+        # 原先是一条一条 `await`，每单约 0.66 秒纯等网络。905 会计凭证有 20.9 万条，
+        # 实测 4.65 小时才跑 2.5 万条（11.9%）⇒ 全量要 39 小时，用户会以为"卡死了"。
+        # 这里用信号量限并发（默认 8，可用环境变量调），既快又不会把源站打满。
+        concurrency = int(os.environ.get("DETAIL_CONCURRENCY", "8"))
+        sem = asyncio.Semaphore(max(1, concurrency))
+        done = {"n": 0}
+
+        async def _one(record: Dict[str, Any]) -> None:
             billcode = str(record.get("billcode") or record.get("billCode") or "")
             billid = record.get("billid") or record.get("billId")
             if not billcode or not billid:
-                continue
-            try:
-                detail = await self.source.get_bill_detail(bill_type, str(billid))
-                if detail:
-                    # ⚠️ 索引用 **billid** 而不是 billcode：ql361 的红冲单与原单
-                    # **共用单据号**（实测 804 的 YSKJS-20250420-001 有两行，
-                    # billid 1393425168/-1755 与 1393424730/+1755）。
-                    # 用 billcode 索引会让后拉的那张覆盖前一张，两张单只剩一份详情。
-                    detail_map[str(billid)] = {
-                        "header": detail.get("header") or {},
-                        "body": detail.get("body") or [],
-                    }
-            except Exception as e:
-                logger.warning("拉取详情失败 [{} {}]: {}", bill_type, billcode, str(e)[:120])
-            if self.page_delay:
-                await asyncio.sleep(self.page_delay / 2)
+                return
+            async with sem:
+                try:
+                    detail = await self.source.get_bill_detail(bill_type, str(billid))
+                    if detail:
+                        # ⚠️ 索引用 **billid** 而不是 billcode：ql361 的红冲单与原单
+                        # **共用单据号**（实测 804 的 YSKJS-20250420-001 有两行，
+                        # billid 1393425168/-1755 与 1393424730/+1755）。
+                        # 用 billcode 索引会让后拉的那张覆盖前一张，两张单只剩一份详情。
+                        detail_map[str(billid)] = {
+                            "header": detail.get("header") or {},
+                            "body": detail.get("body") or [],
+                        }
+                except Exception as e:
+                    logger.warning("拉取详情失败 [{} {}]: {}", bill_type, billcode, str(e)[:120])
+                done["n"] += 1
+                # 每 500 单报一次进度：大数据量下没有进度条，用户会以为卡死
+                if done["n"] % 500 == 0:
+                    logger.info("拉详情进度 [{}]: {}/{}", bill_type, done["n"], len(records))
+
+        await asyncio.gather(*(_one(r) for r in records))
 
         if detail_map:
             n_rows = sum(len(v.get("body") or []) for v in detail_map.values())

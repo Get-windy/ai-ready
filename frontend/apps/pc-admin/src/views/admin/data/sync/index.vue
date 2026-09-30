@@ -437,6 +437,8 @@ const STATUS_OPTIONS = [
 const SYNC_TYPE_MAP: Record<string, string> = {
   full: '全量同步',
   incremental: '增量同步',
+  // 验证同步：同步配置里填了「验证同步条数」>0 时，每类单据只跑这么多条
+  verify: '验证同步',
 }
 const SYNC_TYPE_OPTIONS = [
   { label: '全量同步', value: 'full' },

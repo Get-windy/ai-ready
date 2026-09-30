@@ -14,6 +14,7 @@ import org.springframework.web.bind.annotation.*;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 /**
  * 系统配置控制器（系统参数页 / 支付配置页共用的 `/api/config`）
@@ -291,6 +292,62 @@ public class SystemConfigController {
             return ResponseEntity.notFound().build();
         }
         return ResponseEntity.ok(Map.of("key", configKey, "value", config.getConfigValue(), "config", config));
+    }
+
+    /**
+     * **业务开关**白名单：这些键是业务字典性质（页面上的开关/枚举），不含密钥，
+     * 租户用户登录即可读写。新键必须显式登记 —— 见下面两个接口的说明。
+     */
+    private static final Set<String> BUSINESS_FLAG_KEYS = Set.of("md:supplier:name-duplicate");
+
+    /**
+     * 读取业务开关（白名单键，登录即可）。
+     *
+     * <p><b>为什么单独开一个接口</b>：供应商新增页要读『名称重复处理方式』
+     * （`md:supplier:name-duplicate`）来决定是否拦重名，原先走通用配置值接口
+     * `/config/value/{key}` —— 而那个接口**刻意**保留 `system:config:list`
+     * （见其注释：可能含密钥，不能按"同一批接口"一起放开），system 模块又只开给系统租户，
+     * 于是租户用户一打开供应商新增页就 403（2026-09-30 报障）。</p>
+     *
+     * <p>这里按白名单把**业务开关类**的键单独暴露：只返回值，不返回 SystemConfig 实体
+     * （避免把备注/创建人等无关字段带出去）。</p>
+     */
+    @GetMapping("/business-flags")
+    @SaCheckLogin
+    @Operation(summary = "读取业务开关（白名单键，登录即可）")
+    public ResponseEntity<Map<String, String>> getBusinessFlags(
+            @RequestHeader(value = "X-Tenant-Id", required = false) Long tenantId) {
+
+        Map<String, String> flags = new LinkedHashMap<>();
+        for (String key : BUSINESS_FLAG_KEYS) {
+            String value = configService.getConfigValue(key, tenantId);
+            if (value != null) {
+                flags.put(key, value);
+            }
+        }
+        return ResponseEntity.ok(flags);
+    }
+
+    /**
+     * 保存业务开关（白名单键，登录即可）。
+     *
+     * <p>只接受白名单里的键 —— 未登记的键一律拒绝，避免这个"登录即可写"的口子
+     * 被拿去改系统级配置。</p>
+     */
+    @PostMapping("/business-flags")
+    @SaCheckLogin
+    @Operation(summary = "保存业务开关（白名单键，登录即可）")
+    public ResponseEntity<Map<String, Object>> saveBusinessFlag(
+            @RequestBody Map<String, String> body,
+            @RequestHeader(value = "X-Tenant-Id", required = false) Long tenantId) {
+
+        String key = body == null ? null : body.get("configKey");
+        String value = body == null ? null : body.get("configValue");
+        if (key == null || !BUSINESS_FLAG_KEYS.contains(key)) {
+            throw new IllegalArgumentException("该配置项不允许通过业务开关接口修改: " + key);
+        }
+        configService.saveConfigValue(key, value, tenantId);
+        return ResponseEntity.ok(Map.of("success", true, "key", key, "value", value == null ? "" : value));
     }
 
     @PostMapping("/save")

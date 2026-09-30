@@ -1160,6 +1160,8 @@ const detailColumns = computed<DetailColumnConfig[]>(() => [
   {
     // 对齐 ql361：单元格显示记录自带的 productName，点击直接弹商品选择器（服务端搜索），
     // 不再依赖"商品必须全部在选项池里"。
+    // 本页监听了 @open-select-modal ⇒ 弹的是**本页**的 ProductSelectModal（服务端分页 +
+    // 编码/名称/条码/分类四个筛选），与工具栏「录入明细」同一个弹窗。
     key: 'productId', title: '商品名称', type: 'input', searchable: true, modalPicker: true,
     options: optionRefs.products.map((p: any) => ({
       label: p.name,

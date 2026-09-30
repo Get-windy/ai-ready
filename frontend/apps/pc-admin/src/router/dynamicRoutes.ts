@@ -1014,10 +1014,18 @@ function transformMenuToRoutes(menu: MenuItem, parentPath: string = ''): RouteRe
   // 双入口：displayMode=1 时额外注册一条隐藏列表页路由
   if (menu.displayMode === 1 && menu.listPath) {
     let listRoutePath = menu.listPath
-    if (parentPath && menu.listPath.startsWith(parentPath + '/')) {
-      listRoutePath = menu.listPath.substring(parentPath.length + 1)
-    } else if (menu.listPath.startsWith('/')) {
+    if (menu.listPath.startsWith('/')) {
+      // 菜单里写的就是绝对路径：去掉前导斜杠交给路由（子路由里以 / 开头同样算绝对路径）
       listRoutePath = menu.listPath.substring(1)
+    } else if (parentPath && menu.listPath.startsWith(parentPath + '/')) {
+      listRoutePath = menu.listPath.substring(parentPath.length + 1)
+    } else if (parentPath) {
+      // ⚠️ 父目录带 path、但 listPath **不属于**该父级（首段前缀不同，例如父 = 'wms'
+      //    而 listPath = 'wh/receiving-order/index'）：相对注册会被 Vue Router 拼成
+      //    `/wms/wh/receiving-order/index` ⇒ 404。这里退回**绝对路径**注册。
+      //    库里目前所有双入口菜单的父目录 path 都是 NULL（走不到这个分支），
+      //    但一旦有人给父目录填上 path 就会踩雷（见体检报告 §五）。
+      listRoutePath = '/' + menu.listPath
     }
 
     const listBillType = billType

@@ -47,7 +47,14 @@ public class StockTakeServiceImpl extends ServiceImpl<StockTakeMapper, StockTake
 
     @Override
     public String generateNo() {
-        return bizNumberGeneratorService.nextNumber(BIZ_TYPE, 1L, "zh_CN");
+        // ⚠️ 不能写死租户 1：号段表的唯一键是 (tenant_id, biz_type, locale)，
+        //    而 `selectForUpdateWithLocale` 的 SQL 里已经带 `tenant_id = #{tenantId}`，
+        //    多租户拦截器还会再注入**会话租户**条件 —— 两者不一致时**恒查不到行**。
+        //    更坏的是补种分支：`seedMissingSequence` 因 ON CONFLICT DO NOTHING 插 0 行
+        //    （租户 1 早就有 PDD 那一行，只是 seq_date 陈旧），于是直接抛
+        //    「未配置编号序列: bizType=PDD … tenantId=1」—— 盘点单新建页 400 即此。
+        //    用无参重载：取**当前会话租户**（无会话时它自己回退 1，行为不变）。
+        return bizNumberGeneratorService.nextNumber(BIZ_TYPE);
     }
 
     /** 从查询条件构建单据级过滤 wrapper（按单据/按明细共用） */

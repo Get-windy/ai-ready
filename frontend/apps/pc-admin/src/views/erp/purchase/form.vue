@@ -21,7 +21,6 @@
         :storage-key="'purchase-order-form-columns'"
         @cell-change="handleCellChange"
         @expand-change="onExpandChange"
-        @open-select-modal="handleOpenProductSelectModal"
       >
         <!-- 图片真渲染（对照 erp/product/index.vue）；同步来的 image 是内链，浏览器按当前站点解析 -->
         <template #imageCell="{ record }">

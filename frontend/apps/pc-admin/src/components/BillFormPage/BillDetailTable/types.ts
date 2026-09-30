@@ -42,7 +42,15 @@ export interface DetailColumnConfig {
   labelField?: string
   /**
    * 点击单元格**直接弹出选择器**（而不是进入内联下拉/输入），对齐 ql361 的明细「点单元格弹选择框」。
-   * 需页面已监听 BillDetailTable 的 `@open-select-modal`，否则点击无反应 —— 故必须显式开启。
+   *
+   * 弹哪个选择器按顺序决定（2026-09-30 订正：此前文档写的"必须页面监听、否则点击无反应"
+   * 与实现不符 —— 当时是**无条件**弹内置商品选择器）：
+   *   ① 页面监听了 `@open-select-modal` 且给的是**函数** → emit 给页面，由页面弹它自己的选择器
+   *      （商品 / 科目 / 货位 / 客户…任意主数据）；
+   *   ② 页面没监听（或监听器不是函数）→ 回退到组件**内置的商品选择器**（商品列的默认行为）。
+   *
+   * ⚠️ 只对显式配了 `modalPicker` 的列生效；商品列另有一条隐式规则：
+   *    `searchable && key === 'productId'` 也弹内置商品选择器。
    */
   modalPicker?: boolean
   /** 数字精度（type=number） */

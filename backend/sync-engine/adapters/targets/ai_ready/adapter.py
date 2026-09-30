@@ -170,6 +170,10 @@ class AiReadyTargetAdapter(TargetAdapter):
                       AND config_id = :config_id
                       AND bill_type = :bill_type
                       AND status IN ('success', 'partial')
+                      -- 验证同步（sync_type='verify'，每类只跑 N 条）**不推进水位**：
+                      -- 拿它当上次同步时间，正式增量同步会从那一刻往后拉，
+                      -- 中间的数据被静默跳过。
+                      AND sync_type <> 'verify'
                     ORDER BY start_time DESC
                     LIMIT 1
                 """),
@@ -335,6 +339,9 @@ class AiReadyTargetAdapter(TargetAdapter):
         if not groups:
             return 0, 0, []
 
+        # 本批开始前先拍一张快照：结束时只报**本批**新丢的列（见 _filter_by_columns）
+        dropped_before = dict(_DROPPED_COLUMNS)
+
         success = 0
         failed = 0
         error_messages: List[str] = []
@@ -466,6 +473,22 @@ class AiReadyTargetAdapter(TargetAdapter):
                 bill_type, st["downloaded"], st["reused"], st["failed"], st["skipped"],
             )
 
+        # 「映射了但目标表没有这一列」的汇总告警 —— 这类问题原先完全静默，
+        # 表现是「同步日志成功、页面某列永远为空」（详见 _filter_by_columns 的注释）。
+        dropped = sorted(
+            ((t, c, n - dropped_before.get((t, c), 0))
+             for (t, c), n in _DROPPED_COLUMNS.items()
+             if n > dropped_before.get((t, c), 0)),
+            key=lambda x: -x[2],
+        )
+        if dropped:
+            logger.warning(
+                "单据 {} 有 {} 处映射的**目标列在目标表里不存在**（有值却被裁掉、不会落库）: {}"
+                " —— 多为映射写错列名或目标表缺列，可用 tools/seed-sync-field-mappings.py --dry 复核",
+                bill_type, len(dropped),
+                "; ".join(f"{t}.{c}×{n}" for t, c, n in dropped[:12]),
+            )
+
         if failed:
             logger.warning("业务表导入完成 [{}]: {} 成功, {} 失败", bill_type, success, failed)
         else:
@@ -491,7 +514,7 @@ class AiReadyTargetAdapter(TargetAdapter):
         #    `settlement_status: 0` 落到 varchar 列就变成 "expected str, got int"，
         #    整条单据写入失败（2026-09-28 实测：加了默认值后 601/602/603/605 从成功变失败）。
         data = _fill_defaults(data, existing_cols, tenant_id=tenant_id)
-        filtered = _filter_by_columns(data, existing_cols, tenant_id=tenant_id)
+        filtered = _filter_by_columns(data, existing_cols, tenant_id=tenant_id, table=table)
 
         from adapters.targets.ai_ready.resolver import resolve_record_fks
         filtered = await resolve_record_fks(filtered, resolver, set(existing_cols.keys()))
@@ -499,7 +522,7 @@ class AiReadyTargetAdapter(TargetAdapter):
         # `finance_receivable.customer_id` 这一列竟是 **varchar**（不是 bigint），
         # 把雪花 ID（int）写进去直接 `expected str, got int`，整单失败。
         # 所以凡是"转换后再赋值"的步骤，都要再归一一次。
-        filtered = _filter_by_columns(filtered, existing_cols, tenant_id=tenant_id)
+        filtered = _filter_by_columns(filtered, existing_cols, tenant_id=tenant_id, table=table)
         filtered = _fill_primary_key(filtered, existing_cols)
 
         if not filtered:
@@ -614,9 +637,9 @@ class AiReadyTargetAdapter(TargetAdapter):
 
             # 同 _upsert_main：默认值要先补、再统一做类型转换；FK 解析后再归一一次
             data = _fill_defaults(data, detail_cols, tenant_id=tenant_id)
-            filtered = _filter_by_columns(data, detail_cols, tenant_id=tenant_id)
+            filtered = _filter_by_columns(data, detail_cols, tenant_id=tenant_id, table=detail_table)
             filtered = await resolve_record_fks(filtered, resolver, set(detail_cols.keys()))
-            filtered = _filter_by_columns(filtered, detail_cols, tenant_id=tenant_id)
+            filtered = _filter_by_columns(filtered, detail_cols, tenant_id=tenant_id, table=detail_table)
             filtered = _fill_primary_key(filtered, detail_cols)
 
             if bill_no_col and billcode and bill_no_col not in filtered:
@@ -897,6 +920,11 @@ async def _localize_image_columns(
             logger.warning("回写商品图片地址失败 [{}]: {}", pid, _brief_error(e))
 
 
+# 「有值、但目标表没有这一列」被裁掉的统计：(表名, 列名) -> 次数。
+# 批次结束时由 import_to_business_tables 汇总成一条 WARNING（见 _filter_by_columns）。
+_DROPPED_COLUMNS: Dict[Tuple[str, str], int] = {}
+
+
 async def _load_columns(session: AsyncSession, table: str) -> Dict[str, str]:
     """读取目标表列名 → 数据类型"""
     rows = await session.execute(
@@ -909,11 +937,25 @@ async def _load_columns(session: AsyncSession, table: str) -> Dict[str, str]:
     return {r[0]: r[1] for r in rows.fetchall()}
 
 
-def _filter_by_columns(data: Dict[str, Any], cols: Dict[str, str], *, tenant_id: int) -> Dict[str, Any]:
-    """只保留目标表存在的列，去掉系统维护列，并**强制**盖上目标租户"""
+def _filter_by_columns(data: Dict[str, Any], cols: Dict[str, str], *, tenant_id: int,
+                       table: str = "") -> Dict[str, Any]:
+    """只保留目标表存在的列，去掉系统维护列，并**强制**盖上目标租户。
+
+    目标表里没有的列会被丢弃 —— 这是刻意设计（同一套候选列服务多张表），
+    但**不能悄悄丢**：2026-09-30 的体检里，「映射写了个目标表不存在的列名」
+    是一整类缺陷的共同根因（日期列全空 ⇒ 列表页按日期筛恒空、明细整块不写…），
+    而症状只是「同步日志成功、页面上某列永远为空」，极难定位。
+    这里把**有值却被丢掉**的 (表, 列) 记进 `_DROPPED_COLUMNS`，
+    由 `import_to_business_tables` 在批次结束时汇总成一条 WARNING。
+    """
     out: Dict[str, Any] = {}
     for col, val in data.items():
-        if col not in cols or col in SYSTEM_COLS:
+        if col in SYSTEM_COLS:
+            continue
+        if col not in cols:
+            if table and val not in (None, "") and val != 0:
+                key = (table, col)
+                _DROPPED_COLUMNS[key] = _DROPPED_COLUMNS.get(key, 0) + 1
             continue
         db_type = cols[col]
         if db_type.startswith("timestamp") or db_type == "date":

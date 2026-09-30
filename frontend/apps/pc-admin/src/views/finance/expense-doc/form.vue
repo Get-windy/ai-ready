@@ -47,6 +47,23 @@
                 </a-space>
               </template>
             </template>
+
+            <!-- 费用编号 = 费用科目：点击单元格弹「会计科目选择」（对标 ql361 的明细点单元格弹选择框） -->
+            <template #expenseSubjectCell="{ record }">
+              <span
+                class="subject-cell"
+                :class="{ 'is-empty': !record.expenseCode }"
+                @click="openExpenseSubjectPicker(record)"
+              >
+                <template v-if="record.expenseCode">
+                  <span class="subject-cell-code">{{ record.expenseCode }}</span>
+                  <span>{{ record.expenseName }}</span>
+                </template>
+                <template v-else>
+                  点击选择费用科目
+                </template>
+              </span>
+            </template>
           </BillDetailTable>
         </template>
 
@@ -127,7 +144,15 @@
         <a-table :columns="moreAccountColumns" :data-source="moreAccounts" :pagination="false" size="small" row-key="rowKey">
           <template #bodyCell="{ column, record }">
             <template v-if="column.key === 'payAccount'">
-              <a-select v-model:value="record.accountId" show-search size="small" style="width:100%" :options="accountOptions" placeholder="选择付款账户" @change="(v:any) => handleMoreAccountChange(record, v)" />
+              <!-- 点击弹「会计科目选择」（限定 1001 库存现金 / 1002 银行存款 及其下级），对齐 ql361 -->
+              <a-input
+                :value="record.accountName ? `${record.subjectCode || ''} ${record.accountName}`.trim() : ''"
+                readonly
+                size="small"
+                style="width:100%"
+                placeholder="点击选择付款账户"
+                @click="openMoreAccountPicker(record)"
+              />
             </template>
             <template v-if="column.key === 'payAmount'">
               <a-input-number v-model:value="record.amount" size="small" :min="0" :precision="2" style="width:100%" placeholder="金额" />
@@ -145,6 +170,16 @@
     page-code="finance-expense-doc"
     :document-id="printData.id"
     :print-data="printData"
+  />
+
+  <!-- ═══ 会计科目选择（明细「费用编号/费用名称」与「付款账户」共用，对标 ql361 的 accountlistEditor）═══ -->
+  <SubjectPickerModal
+    v-model:open="subjectPicker.open"
+    :title="subjectPicker.title"
+    :subject-type="subjectPicker.subjectType"
+    :direction="subjectPicker.direction"
+    :under-codes="subjectPicker.underCodes"
+    @select="onSubjectPicked"
   />
   </ErrorBoundary>
 </template>
@@ -165,8 +200,9 @@ import BillDetailTable from '@/components/BillFormPage/BillDetailTable/index.vue
 import type { DetailColumnConfig } from '@/components/BillFormPage/BillDetailTable/types'
 import type { BillHeaderConfig, BasicInfoField, SummaryRow, BillFooterConfig } from '@/components/BillFormPage/types'
 import { useBillForm } from '@/components/BillFormPage/useBillForm'
-import { expenseDocApi } from '@/api/finance'
+import { expenseDocApi, accountSubjectApi } from '@/api/finance'
 import { userPageConfigApi } from '@/api/erp'
+import SubjectPickerModal from '@/components/business/SubjectPickerModal/index.vue'
 import optionsApi from '@/api/options'
 import { useUserStore } from '@/stores/user'
 import PrintDialog from '@/components/PrintDialog/index.vue'
@@ -282,6 +318,8 @@ const {
           lineNo: d.lineNo || i + 1,
           expenseCode: d.expenseCode || '',
           expenseName: d.expenseName || '',
+          subjectCode: d.subjectCode || d.expenseCode || '',
+          subjectName: d.subjectName || d.expenseName || '',
           amount: d.amount ?? 0,
           remark: d.remark || '',
         })),
@@ -298,7 +336,8 @@ const {
     { key: 'date', label: '单据日期', type: 'date', required: true },
   ],
   productDefaults: {
-    expenseCode: '', expenseName: '', amount: 0, remark: '',
+    // expenseCode = 费用科目（用户从「费用编号」下拉里选），expenseName 由它带出来
+    expenseCode: '', expenseName: '', subjectCode: '', subjectName: '', amount: 0, remark: '',
   },
   onFieldChange: (fieldKey, val, fd) => {
     if (fieldKey === 'expenseType') {
@@ -324,7 +363,8 @@ const {
     }
     if (fieldKey === 'payAccountId') {
       const acc = accountOptions.value.find((x: any) => x.value === val)
-      fd.payAccountName = acc?.label || ''
+      fd.payAccountName = acc?.name || acc?.label || ''
+      fd.paySubjectCode = acc?.code || ''
     }
   },
   transformPayload: (fd, status) => ({
@@ -361,6 +401,9 @@ const {
         lineNo: i + 1,
         expenseCode: p.expenseCode || '',
         expenseName: p.expenseName || '',
+        // 科目编码/名称与费用编号/名称同源（费用名称就是费用科目，对标 ql361 的 acode/afullname）
+        subjectCode: p.subjectCode || p.expenseCode || '',
+        subjectName: p.subjectName || p.expenseName || '',
         amount: Number(p.amount) || 0,
         remark: p.remark || '',
       })),
@@ -519,7 +562,133 @@ const accountOptions = ref<any[]>([])
 
 async function loadExtraOptions() {
   try { departmentOptions.value = await optionsApi.getDepartments() } catch { departmentOptions.value = [] }
-  try { accountOptions.value = (await optionsApi.getAccounts()).map((a: any) => ({ label: a.name, value: a.id })) } catch { accountOptions.value = [] }
+  loadCashBankSubjects()
+}
+
+/**
+ * 付款账户的可选项 = **现金 / 银行存款科目**（ql361 的付款账户就是会计科目：
+ * `underpnode='0000100001,0000100002'`、`jd:-1`，即 1001 / 1002 及其下级）。
+ * 之前这里用的是"通用财务账户"下拉，与 ql361 口径不符。
+ */
+async function loadCashBankSubjects() {
+  try {
+    const res: any = await accountSubjectApi.getTree({ subjectType: 1, direction: 1, hierarchical: true, includeDisabled: false } as any)
+    const list = Array.isArray(res) ? res : (res?.records || res?.data || [])
+    const out: any[] = []
+    const walk = (nodes: any[]) => {
+      for (const n of nodes || []) {
+        const code = String(n.subjectCode || '')
+        const inRange = code.startsWith('1001') || code.startsWith('1002')
+        if (inRange && n.isLeaf !== false) {
+          out.push({ label: `${code} ${n.subjectName}`, value: n.id, code, name: n.subjectName })
+        }
+        if (n.children?.length) walk(n.children)
+      }
+    }
+    walk(list)
+    accountOptions.value = out
+  } catch {
+    accountOptions.value = []
+  }
+}
+
+// ═══ 会计科目选择（明细「费用编号/费用名称」+ 单头「付款账户」共用）═══
+//
+// 对标 ql361：这几处都不是自由输入，也不是通用下拉，而是点击后弹出**同一个**
+// 「会计科目选择」对话框（`editorViewName:"accountlistEditor"`），只是过滤范围不同：
+//   · 明细「费用编号/费用名称」→ 损益类 + 借方（我们的 subject_type=5, direction=1）
+//   · 单头「付款账户 / 付款账户2-4」→ 限定在 1001 库存现金 / 1002 银行存款 及其下级
+//     （ql361 是 `underpnode:'0000100001,0000100002'`、`jd:-1`）
+const subjectPicker = reactive<{
+  open: boolean
+  target: 'expense' | 'payAccount' | 'moreAccount'
+  record: any
+  title: string
+  subjectType?: number
+  direction?: number
+  underCodes: string[]
+}>({
+  open: false,
+  target: 'expense',
+  record: null,
+  title: '会计科目选择',
+  subjectType: 5,
+  direction: 1,
+  underCodes: [],
+})
+
+/** 明细：点「费用编号」单元格 → 选费用科目 */
+function openExpenseSubjectPicker(record: any) {
+  if (isLocked.value) return
+  subjectPicker.target = 'expense'
+  subjectPicker.record = record
+  subjectPicker.title = '会计科目选择'
+  subjectPicker.subjectType = 5      // 损益类
+  subjectPicker.direction = 1        // 借方（费用）
+  subjectPicker.underCodes = []
+  subjectPicker.open = true
+}
+
+/** 单头「付款账户」：现金 / 银行存款科目 */
+function openPayAccountPicker() {
+  if (isLocked.value) return
+  subjectPicker.target = 'payAccount'
+  subjectPicker.record = null
+  subjectPicker.title = '会计科目选择（库存现金 / 银行存款）'
+  subjectPicker.subjectType = 1      // 资产类
+  subjectPicker.direction = 1
+  subjectPicker.underCodes = ['1001', '1002']
+  subjectPicker.open = true
+}
+
+/** 更多账户弹窗里的行 */
+function openMoreAccountPicker(record: any) {
+  subjectPicker.target = 'moreAccount'
+  subjectPicker.record = record
+  subjectPicker.title = '会计科目选择（库存现金 / 银行存款）'
+  subjectPicker.subjectType = 1
+  subjectPicker.direction = 1
+  subjectPicker.underCodes = ['1001', '1002']
+  subjectPicker.open = true
+}
+
+// 「付款账户」回显兜底：历史/同步单据上的科目可能不在当前选项池里（科目已停用或改名），
+// 选项池缺该条时 a-select 会退化成显示原始 id —— 用记录上的名称补一个选项。
+watch(() => formData.payAccountName, (name: string) => {
+  if (!name || !formData.payAccountId) return
+  const exists = accountOptions.value.some((o: any) => String(o.value) === String(formData.payAccountId))
+  if (!exists) {
+    accountOptions.value = [
+      {
+        label: `${formData.paySubjectCode || ''} ${name}`.trim(),
+        value: formData.payAccountId,
+        code: formData.paySubjectCode || '',
+        name,
+      },
+      ...accountOptions.value,
+    ]
+  }
+}, { immediate: true })
+
+function onSubjectPicked(s: { id?: number; subjectCode: string; subjectName: string }) {
+  if (subjectPicker.target === 'expense' && subjectPicker.record) {
+    // 「费用编号」= 科目编码、「费用名称」= 科目名称；同时落 subjectCode/subjectName
+    // （ExpenseItem 本来就有这两列，后端 replaceItems 已支持）
+    const r = subjectPicker.record
+    r.expenseCode = s.subjectCode
+    r.expenseName = s.subjectName
+    r.subjectCode = s.subjectCode
+    r.subjectName = s.subjectName
+  } else if (subjectPicker.target === 'payAccount') {
+    formData.payAccountId = s.id
+    formData.payAccountName = s.subjectName
+    formData.paySubjectCode = s.subjectCode
+  } else if (subjectPicker.target === 'moreAccount' && subjectPicker.record) {
+    subjectPicker.record.accountId = s.id
+    subjectPicker.record.accountName = s.subjectName
+    subjectPicker.record.subjectCode = s.subjectCode
+  }
+  subjectPicker.open = false
 }
 
 const EXPENSE_TYPE_OPTIONS = [
@@ -587,14 +756,36 @@ const footerConfig = computed<BillFooterConfig>(() => ({
 }))
 
 // ═══ 费用项明细列（5 列） ═══
-const detailColumns: DetailColumnConfig[] = [
+//
+// ⚠️ 「费用编号 / 费用名称」不是自由输入，而是**用户从费用科目里选**——
+// 对标 ql361 的费用单源码（`desktop/views/bill/finance/FeeBill.js`）：
+//
+//   {field:"acode",     label:"费用编号", editOn:"click",
+//    editorArgs:{ editorViewName:"accountlistEditor", valueAttr:"code",
+//                 viewConfig:{title:"会计科目选择"},
+//                 getViewParam:()=>({root:"00004", showtree:true, jd:"1", shieldShopFee:true, …}),
+//                 onGetSearchMap:()=>({fullname:"afullname", tnode:"tnode", code:"acode"})}}
+//   {field:"afullname", label:"费用名称", editorArgs:{… valueAttr:"fullname" …}}
+//   {field:"totalmoney", label:"金额", editorCondition:"#{acode} && !#{iscontractmoney}"}
+//
+// 即：两列都是**会计科目选择器**（root=损益类、jd=借方），选中后回填 acode/afullname；
+// **金额列必须先有科目才能编辑**（editorCondition）。我们对应的是「费用类型」页的同一批科目
+// （`finance_account_subject` 里 subject_type=5 损益类 + direction=1 借方）。
+//
+// 用 computed 而不是常量数组：科目选项是异步加载的，常量数组里 `options` 会停在初始的空数组上
+// （列定义不会跟着 ref 更新）。
+const detailColumns = computed<DetailColumnConfig[]>(() => [
   { key: 'rowNo', title: '', type: 'rowNo', width: 40, fixed: 'left' },
   { key: 'action', title: '操作', type: 'action', slotName: 'actionCell', width: 70, fixed: 'left' },
-  { key: 'expenseCode', title: '费用编号', type: 'input', width: 140 },
-  { key: 'expenseName', title: '费用名称', type: 'input', width: 220 },
+  // 用 slot 自己渲染「点击单元格 → 弹「会计科目选择」对话框」，而不是 select 内联下拉：
+  //   · ql361 就是点击单元格弹对话框（editOn:"click" + accountlistEditor）；
+  //   · BillDetailTable 内置的 modalPicker 走的是**商品选择器**（openProductPicker），
+  //     只在 key='productId' 时有意义，科目列用不了。
+  { key: 'expenseCode', title: '费用编号', type: 'slot', slotName: 'expenseSubjectCell', width: 200 },
+  { key: 'expenseName', title: '费用名称', type: 'input', width: 200, readonly: true },
   { key: 'amount', title: '金额', type: 'number', width: 140, precision: 2 },
   { key: 'remark', title: '备注', type: 'input', width: 180 },
-]
+])
 
 const tableSummaryColumns = computed(() => [
   { key: 'amount', value: Number(billTotal.value.toFixed(2)), highlight: true },
@@ -612,23 +803,18 @@ const moreAccountColumns = [
 function syncMoreAccountsFromFormData() {
   const rows: any[] = []
   if (formData.payAccount2Name || (formData.payAmount2 ?? 0) > 0) {
-    rows.push({ rowKey: '2', accountId: formData.payAccount2Id, accountName: formData.payAccount2Name, amount: Number(formData.payAmount2) || 0 })
+    rows.push({ rowKey: '2', accountId: formData.payAccount2Id, accountName: formData.payAccount2Name, subjectCode: formData.paySubjectCode2 || '', amount: Number(formData.payAmount2) || 0 })
   }
   if (formData.payAccount3Name || (formData.payAmount3 ?? 0) > 0) {
-    rows.push({ rowKey: '3', accountId: formData.payAccount3Id, accountName: formData.payAccount3Name, amount: Number(formData.payAmount3) || 0 })
+    rows.push({ rowKey: '3', accountId: formData.payAccount3Id, accountName: formData.payAccount3Name, subjectCode: formData.paySubjectCode3 || '', amount: Number(formData.payAmount3) || 0 })
   }
   if (formData.payAccount4Name || (formData.payAmount4 ?? 0) > 0) {
-    rows.push({ rowKey: '4', accountId: formData.payAccount4Id, accountName: formData.payAccount4Name, amount: Number(formData.payAmount4) || 0 })
+    rows.push({ rowKey: '4', accountId: formData.payAccount4Id, accountName: formData.payAccount4Name, subjectCode: formData.paySubjectCode4 || '', amount: Number(formData.payAmount4) || 0 })
   }
   if (rows.length === 0) {
-    rows.push({ rowKey: '2', accountId: undefined, accountName: '', amount: 0 })
+    rows.push({ rowKey: '2', accountId: undefined, accountName: '', subjectCode: '', amount: 0 })
   }
   moreAccounts.splice(0, moreAccounts.length, ...rows)
-}
-
-function handleMoreAccountChange(record: any, accountId: number) {
-  const acc = accountOptions.value.find((x: any) => x.value === accountId)
-  record.accountName = acc?.label || ''
 }
 
 function removeMoreAccount(record: any) {
@@ -641,6 +827,10 @@ function handleMoreAccountOk() {
   formData.payAccount2Id = raw[0]?.accountId; formData.payAccount2Name = raw[0]?.accountName || ''; formData.payAmount2 = Number(raw[0]?.amount) || 0
   formData.payAccount3Id = raw[1]?.accountId; formData.payAccount3Name = raw[1]?.accountName || ''; formData.payAmount3 = Number(raw[1]?.amount) || 0
   formData.payAccount4Id = raw[2]?.accountId; formData.payAccount4Name = raw[2]?.accountName || ''; formData.payAmount4 = Number(raw[2]?.amount) || 0
+  // 科目编码一并带回（pay_subject_code2/3/4，ql361 的付款账户就是科目）
+  formData.paySubjectCode2 = raw[0]?.subjectCode || ''
+  formData.paySubjectCode3 = raw[1]?.subjectCode || ''
+  formData.paySubjectCode4 = raw[2]?.subjectCode || ''
   showMoreAccount.value = false
 }
 
@@ -663,7 +853,9 @@ function handleInsertRow(index: number) {
 }
 
 function handleCellChange(_record: any, _fieldKey: string, _value: any) {
-  // 占位行(__ghost)提升已由 BillDetailTable 组件内部处理
+  // 占位行(__ghost)提升已由 BillDetailTable 组件内部处理。
+  // 说明：「费用编号」列是 slot（点击弹「会计科目选择」），值由 onSubjectPicked 直接写入，
+  // 不走这里；金额/备注仍是原生单元格编辑，也无需额外处理。
 }
 
 function handleFieldChange(fieldKey: string, val: any) {
@@ -674,6 +866,10 @@ function handleSearchBtn(fieldKey: string, _btnText: string) {
   if (fieldKey === 'moreAccount') {
     syncMoreAccountsFromFormData()
     showMoreAccount.value = true
+  }
+  // 「付款账户」的 +Q：弹「会计科目选择」（限定 1001 库存现金 / 1002 银行存款 及其下级）
+  if (fieldKey === 'payAccountId') {
+    openPayAccountPicker()
   }
   if (fieldKey === 'orderNo' && !formData.orderNo) {
     message.warning('请先保存生成单据编号')
@@ -757,6 +953,25 @@ onMounted(async () => {
 </script>
 
 <style scoped>
+/* 明细「费用编号」= 费用科目：整格可点，点击弹「会计科目选择」 */
+.subject-cell {
+  display: block;
+  width: 100%;
+  min-height: 22px;
+  line-height: 22px;
+  cursor: pointer;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.subject-cell .subject-cell-code {
+  color: #8c8c8c;
+  margin-right: 6px;
+  font-family: monospace;
+}
+.subject-cell.is-empty {
+  color: #bfbfbf;
+}
 .action-add-btn { color: #1890ff; padding: 0; font-size: 14px; }
 .action-del-btn { color: #ff4d4f; padding: 0; font-size: 14px; }
 .remark-section { padding: 4px 0; }

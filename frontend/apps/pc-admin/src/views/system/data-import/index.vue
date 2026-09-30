@@ -192,6 +192,15 @@
                   <a-descriptions-item label="心跳间隔">
                     {{ selectedConfig.heartbeatInterval ? selectedConfig.heartbeatInterval + '秒' : '未设置' }}
                   </a-descriptions-item>
+                  <a-descriptions-item label="验证同步">
+                    <a-tag
+                      v-if="selectedConfig.verifyLimit > 0"
+                      color="gold"
+                    >
+                      每类 {{ selectedConfig.verifyLimit }} 条
+                    </a-tag>
+                    <span v-else>不限（正式同步）</span>
+                  </a-descriptions-item>
                   <a-descriptions-item
                     label="同步单据"
                     :span="2"
@@ -577,7 +586,10 @@
                       </a-tag>
                     </template>
                     <template v-if="column.key === 'syncType'">
-                      <a-tag>{{ record.syncType === 'full' ? '全量' : '增量' }}</a-tag>
+                      <!-- verify = 验证同步（每类只跑 N 条，见「同步配置 → 验证同步条数」） -->
+                      <a-tag :color="record.syncType === 'verify' ? 'gold' : record.syncType === 'full' ? 'blue' : 'cyan'">
+                        {{ record.syncType === 'verify' ? '验证' : record.syncType === 'full' ? '全量' : '增量' }}
+                      </a-tag>
                     </template>
                     <template v-if="column.key === 'billType'">
                       {{ getBillTypeLabel(record.billType) }}
@@ -747,6 +759,17 @@
               style="width: 100%"
             />
           </a-form-item>
+          <a-form-item label="验证同步条数">
+            <a-input-number
+              v-model:value="configForm.verifyLimit"
+              :min="0"
+              :max="100000"
+              :step="10"
+              style="width: 100%"
+              placeholder="0 = 不限（正式同步）"
+            />
+            <span class="form-tip">填 &gt;0 时每类单据只同步这么多条（先跑小样看字段/明细对不对，不推进增量进度）；0 = 正常同步</span>
+          </a-form-item>
           <a-form-item label="同步单据类型">
             <a-checkbox-group v-model:value="selectedBillTypes">
               <a-checkbox
@@ -854,6 +877,11 @@ const defaultConfigForm = {
   remark: '',
   /** 字段映射方案；default = 平台通用映射（不选时就是它，行为与改造前一致） */
   mappingProfile: 'default',
+  /**
+   * 验证同步条数：>0 时**每类单据最多同步这么多条**（只跑第一页，且不推进增量水位）；
+   * 0 = 不限（正式同步，行为与改造前一致）。开发验证阶段用小样先看数据对不对。
+   */
+  verifyLimit: 0,
 }
 const configForm = reactive({ ...defaultConfigForm })
 
@@ -1367,6 +1395,7 @@ function editConfig(cfg: any) {
   configForm.syncDirection = cfg.syncDirection || 'inbound'
   configForm.remark = cfg.remark
   configForm.mappingProfile = cfg.mappingProfile || 'default'
+  configForm.verifyLimit = cfg.verifyLimit ?? 0
   try { selectedBillTypes.value = JSON.parse(cfg.billTypes || '[]') }
   catch { selectedBillTypes.value = [] }
   configDrawerVisible.value = true
@@ -1445,7 +1474,9 @@ async function syncNow(cfg: any) {
   try {
     const res = await request.post(`/v1/sync-config/${cfg.id}/sync?syncType=full`)
     if (res?.success) {
-      message.success('同步任务已启动，请稍后在「同步历史」查看结果')
+      message.success(cfg.verifyLimit > 0
+        ? `验证同步已启动（每类单据最多 ${cfg.verifyLimit} 条），请稍后在「同步历史」查看结果`
+        : '同步任务已启动，请稍后在「同步历史」查看结果')
       setTimeout(() => loadConfigs(), 3000)
     } else {
       message.error(res?.message || '触发同步失败')

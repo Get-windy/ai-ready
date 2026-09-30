@@ -112,6 +112,22 @@ export const configApi = {
     return request.get(`/config/value/${configKey}`)
   },
 
+  /**
+   * 业务开关（白名单键，登录即可读写）。
+   *
+   * 页面上的**业务字典类**配置（如供应商重名处理方式 `md:supplier:name-duplicate`）走这里，
+   * 不要走 `/config/value/{key}` —— 后者刻意要求 `system:config:list`（可能含密钥），
+   * 而 system 模块只开给系统租户，租户用户必 403。
+   */
+  getBusinessFlags(): Promise<Record<string, string>> {
+    return request.get('/config/business-flags')
+  },
+
+  /** 保存业务开关（只允许白名单键） */
+  saveBusinessFlag(configKey: string, configValue: string): Promise<any> {
+    return request.post('/config/business-flags', { configKey, configValue })
+  },
+
   // 保存配置
   save(data: Partial<SystemConfig>): Promise<any> {
     return request.post('/config/save', data)

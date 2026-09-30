@@ -270,6 +270,8 @@ class TenantSyncOrchestrator:
             page_delay=self.page_delay,
             max_retries=self.max_retries,
             retry_delay=self.retry_delay,
+            # 验证模式：配置里填了 >0 时，每类单据最多同步这么多条（见 SyncPipeline.verify_limit）
+            verify_limit=config.get("verify_limit") or 0,
         )
 
         try:

@@ -21,7 +21,9 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.StringUtils;
 
 import java.math.BigDecimal;
+import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.time.format.DateTimeFormatter;
 import java.util.List;
 import java.util.UUID;
 
@@ -147,14 +149,36 @@ public class ShipServiceImpl implements ShipService {
                 wrapper.eq(WmsShipTask::getStatus, query.getStatus());
             }
             if (StringUtils.hasText(query.getStartDate())) {
-                wrapper.ge(WmsShipTask::getCreateTime, query.getStartDate());
+                wrapper.ge(WmsShipTask::getCreateTime, parseQueryDateTime(query.getStartDate(), false));
             }
             if (StringUtils.hasText(query.getEndDate())) {
-                wrapper.le(WmsShipTask::getCreateTime, query.getEndDate() + " 23:59:59");
+                wrapper.le(WmsShipTask::getCreateTime, parseQueryDateTime(query.getEndDate(), true));
             }
         }
         wrapper.orderByDesc(WmsShipTask::getId);
         return taskMapper.selectPage(page, wrapper);
+    }
+
+    /**
+     * 把查询里的日期串（前端传 `yyyy-MM-dd`，也容忍带时间）解析成 {@link LocalDateTime}。
+     *
+     * <p>⚠️ 直接把字符串交给 MyBatis-Plus 的 `ge/le`，绑定参数就是 **varchar**，
+     * PostgreSQL 会报「操作符不存在: timestamp without time zone &gt;= character varying」
+     * ⇒ 发货单列表（`/wms/ship/task/query`）一点就 500。
+     * 其它模块的查询 DTO 用的是 {@code LocalDate} 再 `atStartOfDay()`，这里补上同样的类型转换。</p>
+     *
+     * @param endOfDay true=按当天 23:59:59 收口（"止"日期的语义是含当天）
+     */
+    private static LocalDateTime parseQueryDateTime(String raw, boolean endOfDay) {
+        String t = raw == null ? "" : raw.trim();
+        if (t.isEmpty()) {
+            return null;
+        }
+        if (t.length() <= 10) {
+            LocalDate d = LocalDate.parse(t, DateTimeFormatter.ofPattern("yyyy-MM-dd"));
+            return endOfDay ? d.atTime(23, 59, 59) : d.atStartOfDay();
+        }
+        return LocalDateTime.parse(t.replace(' ', 'T'));
     }
 
     @Override

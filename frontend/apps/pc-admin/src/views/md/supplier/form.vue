@@ -532,7 +532,10 @@ const dupConfigLabel = computed(() => DUP_LABELS[dupConfigValue.value] || '')
 
 async function loadDupConfig() {
   try {
-    const value = await configApi.getValue(DUP_CONFIG_KEY)
+    // 走「业务开关」接口（登录即可）：/config/value/{key} 要求 system:config:list，
+    // 而 system 模块只开给系统租户 ⇒ 租户用户打开本页必 403（2026-09-30 报障）
+    const flags: any = await configApi.getBusinessFlags()
+    const value = flags?.[DUP_CONFIG_KEY]
     if (typeof value === 'string' && DUP_LABELS[value]) {
       dupConfigValue.value = value
     }
@@ -546,7 +549,7 @@ function openDupConfig() {
 async function saveDupConfig() {
   dupConfigSaving.value = true
   try {
-    await configApi.saveValue(DUP_CONFIG_KEY, dupConfigValue.value)
+    await configApi.saveBusinessFlag(DUP_CONFIG_KEY, dupConfigValue.value)
     message.success('名称重复配置已保存')
     dupConfigVisible.value = false
   } catch {

@@ -19,6 +19,7 @@
         :footer="footerConfig"
         @update:model-value="handleModelUpdate"
         @field-change="handleFieldChange"
+        @search-btn="handleSearchBtn"
         @action="handleHeaderAction"
         @draft="handleSaveDraft"
         @submit="handlePrimarySubmit"
@@ -42,6 +43,23 @@
                   <MinusCircleOutlined />
                 </a-button>
               </a-space>
+            </template>
+
+            <!-- 收入编号 = 收入科目：点击单元格弹「会计科目选择」（对标 ql361） -->
+            <template #incomeSubjectCell="{ record }">
+              <span
+                class="subject-cell"
+                :class="{ 'is-empty': !record.incomeNo }"
+                @click="openIncomeSubjectPicker(record)"
+              >
+                <template v-if="record.incomeNo">
+                  <span class="subject-cell-code">{{ record.incomeNo }}</span>
+                  <span>{{ record.incomeName }}</span>
+                </template>
+                <template v-else>
+                  点击选择收入科目
+                </template>
+              </span>
             </template>
           </BillDetailTable>
         </template>
@@ -103,6 +121,16 @@
         </a-tabs>
       </a-modal>
     </PageContainer>
+
+  <!-- ═══ 会计科目选择（明细「收入编号/收入名称」与「收款账户」共用，对标 ql361）═══ -->
+  <SubjectPickerModal
+    v-model:open="subjectPicker.open"
+    :title="subjectPicker.title"
+    :subject-type="subjectPicker.subjectType"
+    :direction="subjectPicker.direction"
+    :under-codes="subjectPicker.underCodes"
+    @select="onSubjectPicked"
+  />
   </ErrorBoundary>
 </template>
 
@@ -123,6 +151,7 @@ import type { BasicInfoField, BillHeaderConfig, BillTabConfig, TabField, Summary
 import type { DetailColumnConfig } from '@/components/BillFormPage/BillDetailTable/types'
 import { otherIncomeApi } from '@/api/finance'
 import { userPageConfigApi } from '@/api/erp'
+import SubjectPickerModal from '@/components/business/SubjectPickerModal/index.vue'
 import optionsApi from '@/api/options'
 import { useUserStore } from '@/stores/user'
 import request from '@/utils/request'
@@ -229,7 +258,8 @@ const ALL_BASIC_INFO_FIELDS: BasicInfoField[] = [
   { key: 'handlerId', label: '经手人', type: 'select', searchBtn: '+Q' },
   { key: 'departmentId', label: '部门', type: 'select', searchBtn: '+Q' },
   { key: 'incomeDate', label: '单据日期', type: 'date', required: true },
-  { key: 'receiptAccount1', label: '收款账户', type: 'select' },
+  // 收款账户的 +Q 弹「会计科目选择」（限定 1001 库存现金 / 1002 银行存款），对标 ql361
+  { key: 'receiptAccount1', label: '收款账户', type: 'select', searchBtn: '+Q' },
   { key: 'receiptAmount1', label: '收款金额', type: 'number', precision: 2, suffixBtn: '全/清' },
   { key: 'moreAccount', label: '更多账户', type: 'input', suffixBtn: '···' },
   { key: 'summary', label: '摘要', type: 'input', width: 'wide' },
@@ -402,14 +432,80 @@ function onFieldValueChange() {
 }
 
 // ═══ 收入项明细（5 列） ═══
+//
+// 「收入编号 / 收入名称」与费用单同口径：**收入类会计科目**，由用户从「会计科目选择」
+// 对话框里选（对标 ql361：费用单/其他收入单共用 `FinanceBillBase` 的 `accountlistEditor`，
+// 过滤条件是损益类 + 贷方方向）。收入编号=科目编码、收入名称=科目名称。
+// 「收入编号」用 slot 而不是内联下拉 —— 组件内置的 modalPicker 走的是**商品选择器**，科目列用不了。
 const detailColumns: DetailColumnConfig[] = [
   { key: 'rowNo', title: '', type: 'rowNo', width: 40, fixed: 'left' },
   { key: 'action', title: '操作', type: 'action', slotName: 'actionCell', width: 56, fixed: 'left' },
-  { key: 'incomeNo', title: '收入编号', type: 'input', width: 150 },
-  { key: 'incomeName', title: '收入名称', type: 'input', width: 220 },
+  { key: 'incomeNo', title: '收入编号', type: 'slot', slotName: 'incomeSubjectCell', width: 180 },
+  { key: 'incomeName', title: '收入名称', type: 'input', width: 220, readonly: true },
   { key: 'amount', title: '金额', type: 'number', width: 130, precision: 2 },
   { key: 'remark', title: '备注', type: 'input', width: 220 },
 ]
+
+// ═══ 会计科目选择（明细「收入编号/收入名称」+ 单头「收款账户」共用）═══
+// 对标 ql361 的「会计科目选择」对话框：
+//   · 明细收入项 → 损益类 + **贷方**（收入类科目）
+//   · 收款账户   → 限定 1001 库存现金 / 1002 银行存款 及其下级（与费用单的付款账户同范围）
+const subjectPicker = reactive<{
+  open: boolean
+  target: 'income' | 'receiptAccount'
+  record: any
+  title: string
+  subjectType?: number
+  direction?: number
+  underCodes: string[]
+}>({
+  open: false,
+  target: 'income',
+  record: null,
+  title: '会计科目选择',
+  subjectType: 5,
+  direction: -1,
+  underCodes: [],
+})
+
+function openIncomeSubjectPicker(record: any) {
+  if (isLocked.value) return
+  subjectPicker.target = 'income'
+  subjectPicker.record = record
+  subjectPicker.title = '会计科目选择'
+  subjectPicker.subjectType = 5      // 损益类
+  subjectPicker.direction = -1       // 贷方（收入）
+  subjectPicker.underCodes = []
+  subjectPicker.open = true
+}
+
+function openReceiptAccountPicker() {
+  if (isLocked.value) return
+  subjectPicker.target = 'receiptAccount'
+  subjectPicker.record = null
+  subjectPicker.title = '会计科目选择（库存现金 / 银行存款）'
+  subjectPicker.subjectType = 1      // 资产类
+  subjectPicker.direction = 1
+  subjectPicker.underCodes = ['1001', '1002']
+  subjectPicker.open = true
+}
+
+function onSubjectPicked(s: { id?: number; subjectCode: string; subjectName: string }) {
+  if (subjectPicker.target === 'income' && subjectPicker.record) {
+    const r = subjectPicker.record
+    r.incomeNo = s.subjectCode
+    r.incomeName = s.subjectName
+    r.subjectCode = s.subjectCode
+  } else if (subjectPicker.target === 'receiptAccount') {
+    formData.receiptAccount1 = s.subjectName
+    formData.accountSubjectCode = s.subjectCode
+  }
+  subjectPicker.open = false
+}
+
+function handleSearchBtn(fieldKey: string, _btnText: string) {
+  if (fieldKey === 'receiptAccount1') openReceiptAccountPicker()
+}
 
 const detailSummaryColumns = computed(() => {
   const total = formData.items.reduce((s: number, r: any) => s + Number(r.amount || 0), 0)
@@ -428,6 +524,7 @@ function handleAddRow() {
     _key: `manual_${Date.now()}`,
     incomeNo: '',
     incomeName: '',
+    subjectCode: '',
     amount: 0,
     remark: '',
   })
@@ -597,7 +694,7 @@ async function loadDetail(id: number) {
         incomeNo: d.incomeNo || '',
         incomeName: d.incomeName || '',
         amount: Number(d.amount || 0),
-        subjectCode: d.subjectCode || undefined,
+        subjectCode: d.subjectCode || d.incomeNo || '',
         remark: d.remark || '',
       }))
       onFieldValueChange()
@@ -635,6 +732,10 @@ onMounted(async () => {
 </script>
 
 <style scoped>
+/* 明细「收入编号」= 收入科目：整格可点，点击弹「会计科目选择」 */
+.subject-cell { display: block; width: 100%; min-height: 22px; line-height: 22px; cursor: pointer; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.subject-cell .subject-cell-code { color: #8c8c8c; margin-right: 6px; font-family: monospace; }
+.subject-cell.is-empty { color: #bfbfbf; }
 .config-hint { color: #999; font-size: 13px; margin-bottom: 8px; }
 .remark-section { display: flex; flex-direction: column; gap: 6px; padding: 6px 0; }
 .remark-row { display: flex; align-items: center; gap: 8px; }

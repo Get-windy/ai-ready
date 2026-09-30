@@ -177,15 +177,18 @@ BILL_TYPE_TABLE_MAPPING: Dict[str, List[str]] = {
     "612": ["erp_sale_pre_order", "erp_sale_pre_order_item"],        # 预订货单
     # ── 采购 ──
     "501": ["erp_purchase_inbound", "erp_purchase_inbound_item"],   # 采购入库单
-    "502": ["erp_purchase_return"],                                  # 采购退货单
-    "504": ["erp_purchase_order"],                                   # 采购订单
+    "502": ["erp_purchase_return",  "erp_purchase_return_item"],     # 采购退货单
+    "504": ["erp_purchase_order",   "erp_purchase_order_item"],      # 采购订单
     # ── 库存 ──
-    "702": ["erp_stock_transfer"],                                   # 调拨单
-    "705": ["erp_stock_damage"],                                     # 报损单
-    "706": ["erp_stock_overflow"],                                   # 报溢单
-    "707": ["erp_stock_cost_adjust"],                                # 成本调价单
-    "709": ["erp_stock_take"],                                       # 抽盘
-    "711": ["erp_stock_out"],                                        # 其他出库单
+    # ⚠️ 第 2 项是**明细表**，不能省：落库时 `detail_tables = tables[1:]`
+    #    （adapters/targets/ai_ready/adapter.py），只登记主表 ⇒ 明细整块不写，
+    #    且**不报错、不打日志**。2026-09-30 体检时这 8 类全是空的。
+    "702": ["erp_stock_transfer",   "erp_stock_transfer_item"],      # 调拨单
+    "705": ["erp_stock_damage",     "erp_stock_damage_item"],        # 报损单
+    "706": ["erp_stock_overflow",   "erp_stock_overflow_item"],      # 报溢单
+    "707": ["erp_stock_cost_adjust","erp_stock_cost_adjust_item"],   # 成本调价单
+    "709": ["erp_stock_take",       "erp_stock_take_item"],          # 抽盘
+    "711": ["erp_stock_out",        "erp_stock_out_item"],           # 其他出库单
     # ⚠️ 715 借出单原先也挤在 `erp_stock_out`（与 711 同表），但项目里有**专门的借出表**：
     #    `wms_borrow_order`（有 order_no / direction 借出借入方向 / borrow_date /
     #    expected_return_date / returned_quantity —— 是"要还"的资产，与"其他出库"的
@@ -199,13 +202,17 @@ BILL_TYPE_TABLE_MAPPING: Dict[str, List[str]] = {
     "804": ["finance_receivable"],                                   # 应收减少单
     "805": ["finance_payable"],                                      # 应付增加单
     "806": ["finance_payable"],                                      # 应付减少单
-    "807": ["erp_pre_receipt"],                                      # 预收款单
-    "808": ["erp_pre_payment"],                                      # 预付款单
-    "809": ["erp_pre_receipt"],                                      # 预订货收款单
+    # 807/809 是**两张单据共用一个主表**（预收款单 / 预订货收款单），明细表也同一张；
+    # 明细按 (tenant_id, pre_receipt_id) 先删后插，两张单的主表行不同 ⇒ 互不干扰。
+    "807": ["erp_pre_receipt",      "erp_pre_receipt_item"],         # 预收款单
+    "808": ["erp_pre_payment",      "erp_pre_payment_item"],         # 预付款单
+    "809": ["erp_pre_receipt",      "erp_pre_receipt_item"],         # 预订货收款单
     # ── 财务 ──
-    "901": ["erp_cash_transfer"],                                    # 提现存现转款单
-    "903": ["erp_expense_doc"],                                      # 费用单
-    "904": ["fin_other_income_doc"],                                 # 其他收入单
+    # 801/802 收付款单**刻意不登记明细**：ql361 的收付款单详情 body 恒为 0 行
+    #（核销信息全在 header 的 billarap/oldarap/artotal 里），登记了也没有一行数据。
+    "901": ["erp_cash_transfer",    "erp_cash_transfer_item"],       # 提现存现转款单
+    "903": ["erp_expense_doc",      "erp_expense_item"],             # 费用单
+    "904": ["fin_other_income_doc", "fin_other_income_doc_item"],    # 其他收入单
     "905": ["finance_voucher", "finance_voucher_item"],              # 会计凭证
 }
 
@@ -399,15 +406,42 @@ BILL_TYPE_HEADER_OVERRIDES: Dict[str, List[HeaderRule]] = {
         ("soutfullname", ["from_warehouse_name"], "to_str"),
         ("sinfullname",  ["to_warehouse_name"], "to_str"),
     ],
+    # ⚠️ 901/903 原先照抄了 702 调拨单的 `bill_date` —— 但它们的**目标表日期列完全不同**：
+    #    702 落 `erp_stock_transfer.bill_date`（该表确有此列，故 702 正确），
+    #    而 901 落 `erp_cash_transfer`、903 落 `erp_expense_doc`，两表的日期列都叫 **doc_date**。
+    #    写错的列名不会报错、只会被 `_filter_by_columns` 静默裁掉 ⇒ `doc_date` 永远是 NULL
+    #    ⇒ 列表页默认按「本周/近一周」筛日期，`WHERE doc_date BETWEEN ...` 命中 0 行
+    #    ⇒ **同步显示成功、页面却一条看不到**（2026-09-30 费用单就是这个症状）。
+    #    原注释「报损单（903）」也是错的：903 是费用单，报损单是 705（走通用规则落 damage_date）。
     "901": [
-        ("billdate", ["bill_date"], "to_date"),
-        ("soutfullname", ["from_warehouse_name"], "to_str"),
-        ("sinfullname",  ["to_warehouse_name"], "to_str"),
+        ("billdate", ["doc_date"], "to_date"),
     ],
-    # 报损单（903）：只有报损仓（soutfullname）
     "903": [
-        ("billdate", ["bill_date"], "to_date"),
-        ("soutfullname", ["from_warehouse_name"], "to_str"),
+        ("billdate", ["doc_date"], "to_date"),
+        # ── 付款资金账户（这笔费用从哪个账户支出、各支出多少）──
+        # ql361 用 `afullnameN`（账户名）+ `moneyN`（金额）表达，实测列表行有
+        # `afullname1='蚂蚁花呗' / money1=2062.13`；目标表 `erp_expense_doc` 正好
+        # 预留了 4 组 `pay_account*_name` / `pay_amount*` 列。
+        # ⚠️ 必须在这里**覆盖**通用规则：通用把 `afullname1` 指向的是 `bank_name`，
+        #    而该表没有 bank_name 列 ⇒ 账户名会被静默裁掉、页面显示不出从哪支出。
+        ("afullname1", ["pay_account_name"],  "to_str"),
+        ("money1",     ["pay_amount"],        "to_float"),
+        ("afullname2", ["pay_account2_name"], "to_str"),
+        ("money2",     ["pay_amount2"],       "to_float"),
+        ("afullname3", ["pay_account3_name"], "to_str"),
+        ("money3",     ["pay_amount3"],       "to_float"),
+        ("afullname4", ["pay_account4_name"], "to_str"),
+        ("money4",     ["pay_amount4"],       "to_float"),
+        # 以下通用候选列在 `erp_expense_doc` 里**不存在**，源值一直被静默裁掉
+        #（同步时刷一串"目标列不存在"的告警）。该表没有结算方式/银行/含税总额这些列，
+        # 资金信息用上面那 4 组表达 —— 显式置空，别再生成无效规则。
+        ("depositbank",          [], None),   # → bank_name（该表无此列）
+        ("settlementmethodname", [], None),   # → settlement_method
+        ("paytype",              [], None),   # → payment_method
+        ("paytypename",          [], None),   # → payment_method
+        ("ifsettledtext",        [], None),   # → settle_status
+        ("taxedmoney",           [], None),   # → total_amount_with_tax
+        ("jshjmoney",            [], None),   # → settled_amount
     ],
     # 销售出库 / 换货 / 领料出库：单号列 outbound_no（通用已含），
     # 这里的 order_no 是「关联销售订单号」，由 orderbillcode 填
@@ -418,20 +452,58 @@ BILL_TYPE_HEADER_OVERRIDES: Dict[str, List[HeaderRule]] = {
         # 同 602：`billcode` 通用候选里没有 `exchange_no`，而它是 NOT NULL 主键列
         ("billcode", ["exchange_no"], "to_str"),
         ("orderbillcode", ["order_no"], "to_str"),
+        # 日期列是 `exchange_date`，不在 `billdate` 的通用候选里（见文件头"日期列"说明）
+        ("billdate", ["exchange_date"], "to_date"),
     ],
     "715": [
         # `billcode` 通用候选里没有 `order_no`（那是刻意排除的，见文件头注释），
         # 但 `wms_borrow_order` 的单据号列正是 `order_no` 且 NOT NULL
         ("billcode", ["order_no"], "to_str"),
+        ("billdate", ["borrow_date"], "to_date"),
     ],
     "733": [
         # 同理：`erp_stock_assemble` 的单据号列叫 `assemble_no`，不在通用候选里
         ("billcode", ["assemble_no"], "to_str"),
+        ("billdate", ["assemble_date"], "to_date"),
+    ],
+    # ── 807/808/809：预收款单 / 预付款单 / 预订货收款单 ──
+    # 它们的主日期列是 receipt_date / payment_date，**同样不在 `billdate` 通用候选里**。
+    # 不单独声明时，种子脚本 `_pick()` 会退化成"候选第一项"（`outbound_date`），
+    # 落库前被 `_filter_by_columns` 按目标表列静默裁掉 ⇒ 日期永远 NULL
+    # ⇒ 列表页默认按「本周/近一周」筛，`WHERE receipt_date BETWEEN ...` 命中 0 行
+    # ⇒ **同步日志显示成功、页面一条看不到**（2026-09-30 费用单/预收款单即此症状）。
+    "807": [
+        ("billdate", ["receipt_date"], "to_date"),
+    ],
+    "808": [
+        ("billdate", ["payment_date"], "to_date"),
+    ],
+    "809": [
+        ("billdate", ["receipt_date"], "to_date"),   # 与 807 同落 erp_pre_receipt
     ],
     "904": [
-        ("dfullname", ["receiver_name"], "to_str"),
-        ("dcode",     [], None),
-        ("orderbillcode", ["order_no"], "to_str"),
+        # `fin_other_income_doc` **没有 receiver_name / order_no 列**：
+        #   往来单位落 partner_name / partner_code（与 903 费用单同口径），
+        #   原先写 receiver_name 会让 dfullname 整个丢掉；orderbillcode 也没有列可落。
+        ("dfullname",     ["partner_name"], "to_str"),
+        ("orderbillcode", [], None),
+        # 收款资金账户（与 903 的付款账户对称）：ql361 用 `afullnameN` + `moneyN` 表达，
+        # 目标表有 receipt_account1..4 / receipt_amount1..4。通用规则把 afullname1 指向
+        # `bank_name`（该表恰好有这一列），但那语义是"银行名"、装不下"现金收入"这类账户名。
+        ("afullname1", ["receipt_account1"], "to_str"),
+        ("money1",     ["receipt_amount1"],  "to_float"),
+        ("afullname2", ["receipt_account2"], "to_str"),
+        ("money2",     ["receipt_amount2"],  "to_float"),
+        ("afullname3", ["receipt_account3"], "to_str"),
+        ("money3",     ["receipt_amount3"],  "to_float"),
+        ("afullname4", ["receipt_account4"], "to_str"),
+        ("money4",     ["receipt_amount4"],  "to_float"),
+        # 该表没有 payment_method / total_amount_with_tax / settled_amount 列 → 显式删除，
+        # 别再生成"目标列不存在"的无效规则（值会被静默裁掉并刷告警）
+        ("paytype",     [], None),
+        ("paytypename", [], None),
+        ("taxedmoney",  [], None),
+        ("jshjmoney",   [], None),
     ],
     # 收款单：对方是客户，日期列 receipt_date。
     # ⚠️ 收款方式列**也叫 payment_method**（erp_receipt 表里没有 receipt_method，
@@ -837,7 +909,34 @@ def map_with_db_rules(record: Dict[str, Any],
 # 各单据类型的商品行结构一致（都是 ql361 的商品明细行），故共用一份；
 # 目标列名不统一的问题同样用「候选列表 + 按目标表裁剪」解决
 # （如规格列：erp_sale_order_item 叫 specification，erp_sale_outbound_item 叫 product_spec）。
+_FUND_BILL_DETAIL_RULES: List[DetailRule] = [
+    # ql361 的**资金/凭证类**单据（901 提存转款 / 903 费用 / 904 其他收入 /
+    # 807、809 预收款 / 808 预付款）详情 body **不是商品行**，而是**会计分录行**：
+    # 实测非空字段 19~23 个，核心是 acode(科目编码) / afullname(科目名) /
+    # jd(借贷方向) / tnode / totalmoney(金额) / remark —— **没有** gcode/gfullname/qty。
+    # 若拿商品行映射（下面的 "*"）去套，只有 `amount` 一列能落进去，写出来就是
+    # 「金额有值、费用项目与科目全空」的假明细（2026-09-30 实测确认）。
+    # 目标表列名不统一（expense_code / income_no / to_account_no / account_no …），
+    # 仍旧用「候选列表 + 按目标表裁剪」解决。
+    # 候选顺序即优先级：种子脚本 `_pick()` 只取**第一个在目标表里存在**的列
+    # （erp_expense_item 有 expense_code + subject_code，erp_cash_transfer_item
+    #   有 to_account_no + to_subject_code），主列排在前面。
+    ("acode",      ["expense_code", "income_no", "account_no", "to_account_no",
+                    "subject_code", "to_subject_code"],                "none_if_empty"),
+    ("afullname",  ["expense_name", "income_name", "account_name",
+                    "to_account_name", "subject_name"],                "none_if_empty"),
+    ("totalmoney", ["amount"],                                         "to_float"),
+    ("remark",     ["remark"],                                         "none_if_empty"),
+]
+
 DETAIL_FIELD_MAPPINGS: Dict[str, List[DetailRule]] = {
+    # 资金类单据走分录行规则（见上）；其余单据（商品行）落到 "*"
+    "901": _FUND_BILL_DETAIL_RULES,
+    "903": _FUND_BILL_DETAIL_RULES,
+    "904": _FUND_BILL_DETAIL_RULES,
+    "807": _FUND_BILL_DETAIL_RULES,
+    "808": _FUND_BILL_DETAIL_RULES,
+    "809": _FUND_BILL_DETAIL_RULES,
     "*": [
         # ── 商品标识 ──
         ("gcode",         ["product_code", "item_code"],       "none_if_empty"),

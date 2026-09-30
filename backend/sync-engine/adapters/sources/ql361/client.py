@@ -79,11 +79,24 @@ class QLAPIClient:
     def __init__(
         self,
         auth: QLAuthManager,
-        max_requests_per_second: float = 2.0,
+        max_requests_per_second: float = 0.0,
         request_timeout: float = 60.0,
     ):
         self.auth = auth
-        self.rate_limiter = RateLimiter(max_per_second=max_requests_per_second)
+        # 请求频率上限（令牌桶，全局生效 —— 并发再高也绕不过它）。
+        # 默认值原先**硬编码 2.0**，而调用方从不传参 ⇒ 实际就是"每秒 2 个请求"，
+        # 20.9 万条会计凭证要 29 小时，用户以为同步卡死了。
+        # 改成可用环境变量 QL361_MAX_RPS 调（缺省 10），并保留显式传参优先。
+        if max_requests_per_second and max_requests_per_second > 0:
+            rps = max_requests_per_second
+        else:
+            import os
+            try:
+                rps = float(os.environ.get("QL361_MAX_RPS", "10"))
+            except ValueError:
+                rps = 10.0
+        self.max_requests_per_second = rps
+        self.rate_limiter = RateLimiter(max_per_second=rps)
         self.timeout = request_timeout
 
     async def call(
