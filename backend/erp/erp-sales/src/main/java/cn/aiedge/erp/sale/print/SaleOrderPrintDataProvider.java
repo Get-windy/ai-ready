@@ -5,6 +5,7 @@ import cn.aiedge.erp.sale.entity.SaleOrder;
 import cn.aiedge.erp.sale.entity.SaleOrderItem;
 import cn.aiedge.erp.sale.mapper.SaleOrderItemMapper;
 import cn.aiedge.erp.sale.mapper.SaleOrderMapper;
+import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
 
@@ -111,6 +112,28 @@ public class SaleOrderPrintDataProvider implements PrintDataProvider {
         data.put("totalAmount", sum(items, SaleOrderItem::getAmount));
         data.put("totalLineDiscount", sum(items, SaleOrderItem::getDiscountAmount));
         return data;
+    }
+
+    /**
+     * 给模板设计器采样字段结构：取一条真实单据，原样走一遍 {@link #load(Long)}。
+     *
+     * <p>刻意不另写一套字段拼装，字段名/类型直接来自真实打印数据包，
+     * 设计器下拉里的字段才能和实际打印一一对上。只取字段名与类型，值不下发。</p>
+     *
+     * <p>空库或取数异常时返回 null，由上层显示「暂无字段清单」，这属于正常分支。</p>
+     */
+    @Override
+    public Map<String, Object> sample() {
+        List<SaleOrder> docs;
+        try {
+            docs = orderMapper.selectList(new QueryWrapper<SaleOrder>().last("limit 1"));
+        } catch (Exception e) {
+            return null;
+        }
+        if (docs.isEmpty()) {
+            return null;
+        }
+        return load(docs.get(0).getId());
     }
 
     @Override

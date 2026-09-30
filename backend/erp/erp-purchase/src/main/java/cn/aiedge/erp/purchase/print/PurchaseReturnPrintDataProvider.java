@@ -5,6 +5,7 @@ import cn.aiedge.erp.purchase.purchasereturn.entity.PurchaseReturn;
 import cn.aiedge.erp.purchase.purchasereturn.entity.PurchaseReturnItem;
 import cn.aiedge.erp.purchase.purchasereturn.mapper.PurchaseReturnItemMapper;
 import cn.aiedge.erp.purchase.purchasereturn.mapper.PurchaseReturnMapper;
+import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
 
@@ -144,6 +145,27 @@ public class PurchaseReturnPrintDataProvider implements PrintDataProvider {
     public String documentNo(Long documentId) {
         PurchaseReturn doc = returnMapper.selectById(documentId);
         return doc != null ? doc.getReturnNo() : null;
+    }
+
+    /**
+     * 采样一份打印数据，供模板设计器列出该页面可引用的字段名与类型。
+     *
+     * <p>任取库里一条采购退货单，拿到主键后走与真实打印完全相同的 {@link #load(Long)}，
+     * 保证设计器字段与实际上纸字段一致。空库或采样失败返回 null
+     * （上层显示「暂无字段清单」），不抛异常。</p>
+     */
+    @Override
+    public Map<String, Object> sample() {
+        try {
+            List<PurchaseReturn> docs = returnMapper.selectList(
+                    new QueryWrapper<PurchaseReturn>().last("limit 1"));
+            if (docs == null || docs.isEmpty()) {
+                return null;
+            }
+            return load(docs.get(0).getId());
+        } catch (Exception e) {
+            return null;
+        }
     }
 
     private BigDecimal sum(List<PurchaseReturnItem> items,

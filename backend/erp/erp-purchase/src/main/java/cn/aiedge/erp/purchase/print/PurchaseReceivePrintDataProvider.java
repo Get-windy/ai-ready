@@ -39,4 +39,16 @@ public class PurchaseReceivePrintDataProvider implements PrintDataProvider {
     public String documentNo(Long documentId) {
         return purchaseOrderProvider.documentNo(documentId);
     }
+
+    /**
+     * 采样一份打印数据，供模板设计器列出该页面可引用的字段名与类型。
+     *
+     * <p>本页打的就是采购订单（{@link #load(Long)} 也是委托给订单装配器的），
+     * 所以采样同样委托，保证两个 pageCode 的字段清单完全一致。
+     * 订单表为空或采样失败时返回 null（上层显示「暂无字段清单」），不抛异常。</p>
+     */
+    @Override
+    public Map<String, Object> sample() {
+        return purchaseOrderProvider.sample();
+    }
 }

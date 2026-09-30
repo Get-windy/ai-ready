@@ -35,6 +35,17 @@ public class ShipQueryPrintDataProvider implements PrintDataProvider {
         return saleOutboundProvider.load(documentId);
     }
 
+    /**
+     * 给模板设计器采样字段结构：本页打的就是销售出库单，{@link #load(Long)} 已委托给
+     * {@link SaleOutboundPrintDataProvider}，采样同样委托，保证设计器字段与真实打印一致。
+     *
+     * <p>出库单表为空时上游返回 null，上层显示「暂无字段清单」，这属于正常分支。</p>
+     */
+    @Override
+    public Map<String, Object> sample() {
+        return saleOutboundProvider.sample();
+    }
+
     @Override
     public String documentNo(Long documentId) {
         return saleOutboundProvider.documentNo(documentId);

@@ -6,6 +6,7 @@ import cn.aiedge.erp.delivery.mapper.DeliveryRouteMapper;
 import cn.aiedge.erp.delivery.mapper.RoutePointMapper;
 import cn.aiedge.erp.printing.spi.PrintDataProvider;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
+import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import lombok.RequiredArgsConstructor;
@@ -65,6 +66,29 @@ public class DeliveryRoutePrintDataProvider implements PrintDataProvider {
         }
         data.put("items", rows);
         return data;
+    }
+
+    /**
+     * 给模板设计器采样字段结构：取一条真实配送路线，原样走一遍 {@link #load(Long)}。
+     *
+     * <p>不另写一套字段拼装，字段名/类型直接来自真实打印数据包（点位明细由 load 内部
+     * 按 route_id 取，这里同样能采到 items），设计器下拉才能和实际打印一一对上。
+     * 只取字段名与类型，值不下发。</p>
+     *
+     * <p>空库或取数异常时返回 null，由上层显示「暂无字段清单」，这属于正常分支。</p>
+     */
+    @Override
+    public Map<String, Object> sample() {
+        List<DeliveryRoute> docs;
+        try {
+            docs = routeMapper.selectList(new QueryWrapper<DeliveryRoute>().last("limit 1"));
+        } catch (Exception e) {
+            return null;
+        }
+        if (docs.isEmpty()) {
+            return null;
+        }
+        return load(docs.get(0).getId());
     }
 
     @Override

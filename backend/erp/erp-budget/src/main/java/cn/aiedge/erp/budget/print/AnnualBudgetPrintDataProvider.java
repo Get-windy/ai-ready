@@ -8,6 +8,7 @@ import cn.aiedge.erp.printing.spi.PrintDataProvider;
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import lombok.RequiredArgsConstructor;
+import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Component;
 
 import java.util.ArrayList;
@@ -66,6 +67,29 @@ public class AnnualBudgetPrintDataProvider implements PrintDataProvider {
     @Override
     public String documentNo(Long documentId) {
         return annualBudgetRepository.findById(documentId).map(AnnualBudget::getBudgetNo).orElse(null);
+    }
+
+    /**
+     * 给模板设计器采样字段结构：取一条真实年度预算单，原样走一遍 {@link #load(Long)}。
+     *
+     * <p>预算模块是 JPA、没有 mapper，这里用「取第一条」的最小查询拿到真实主键，
+     * 再交给 {@link #load(Long)} 装配 —— 明细（items）也随之带出，字段名/类型与真实打印一致。
+     * 不加期间/状态等业务过滤：样例只要一条能代表字段结构的单据即可。只取字段名与类型，值不下发。</p>
+     *
+     * <p>空库或取数异常时返回 null，由上层显示「暂无字段清单」，这属于正常分支。</p>
+     */
+    @Override
+    public Map<String, Object> sample() {
+        List<AnnualBudget> docs;
+        try {
+            docs = annualBudgetRepository.findAll(PageRequest.of(0, 1)).getContent();
+        } catch (Exception e) {
+            return null;
+        }
+        if (docs.isEmpty()) {
+            return null;
+        }
+        return load(docs.get(0).getId());
     }
 
     private Map<String, Object> toMap(Object bean) {

@@ -57,8 +57,10 @@
 - ✅ v1 补 `@page size`，按模板纸型输出
 - ✅ 模板级 `offsetX/offsetY`（mm）：后端渲染整体平移，模板管理页表单可配置
 - ✅ 设计器字段改为可选下拉：新增 `GET /api/v2/print/documents/{pageCode}/fields`
-  （`PrintDataProvider.sample()` 采样 → 只返回字段名与类型，不带值），
+  （`PrintDataProvider.sample()` 采样 → 只返回字段名与类型，**不带值**），
   设计器改用 `a-auto-complete`，既能选也能手输（兼容历史模板）
+- ✅ 字段清单覆盖全部装配器：通用装配器按实体属性自动采样；16 个手写装配器逐个补齐
+  （其中 3 个「委托型」页面直接委托被委托装配器，保证两个 pageCode 字段一致）
 - ✅ 针式规格预设：模板管理页提供 241×140 / 241×93 / 241×279 一键填入（走 CUSTOM，不动纸型枚举）
 - ✅ v1 明细表跨页改善：`thead` 每页重印、单行不被拦腰截断
 

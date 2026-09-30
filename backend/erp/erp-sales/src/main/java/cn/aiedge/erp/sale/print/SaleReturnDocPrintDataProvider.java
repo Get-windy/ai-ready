@@ -6,6 +6,7 @@ import cn.aiedge.erp.sale.returnDoc.entity.SaleReturnDocItem;
 import cn.aiedge.erp.sale.returnDoc.mapper.SaleReturnDocItemMapper;
 import cn.aiedge.erp.sale.returnDoc.mapper.SaleReturnDocMapper;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
+import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
 
@@ -137,6 +138,29 @@ public class SaleReturnDocPrintDataProvider implements PrintDataProvider {
         data.put("totalLineAmount", sum(items, SaleReturnDocItem::getLineAmount));
         data.put("totalDiscountedAmount", sum(items, SaleReturnDocItem::getDiscountedAmount));
         return data;
+    }
+
+    /**
+     * 给模板设计器采样字段结构：取一条真实退货单，原样走一遍 {@link #load(Long)}。
+     *
+     * <p>不另写字段拼装，字段名/类型直接来自真实打印数据包，
+     * 设计器下拉才能和实际打印（含 returnQuantity / lineAmount 这些易混字段）一致。
+     * 只取字段名与类型，值不下发。</p>
+     *
+     * <p>空库或取数异常时返回 null，由上层显示「暂无字段清单」，这属于正常分支。</p>
+     */
+    @Override
+    public Map<String, Object> sample() {
+        List<SaleReturnDoc> docs;
+        try {
+            docs = docMapper.selectList(new QueryWrapper<SaleReturnDoc>().last("limit 1"));
+        } catch (Exception e) {
+            return null;
+        }
+        if (docs.isEmpty()) {
+            return null;
+        }
+        return load(docs.get(0).getId());
     }
 
     @Override

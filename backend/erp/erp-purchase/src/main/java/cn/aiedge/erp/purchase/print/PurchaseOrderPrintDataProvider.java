@@ -12,6 +12,7 @@ import cn.aiedge.erp.purchase.mapper.PurchaseOrderPartnerSnapshotMapper;
 import cn.aiedge.erp.stock.entity.Warehouse;
 import cn.aiedge.erp.stock.service.WarehouseService;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
+import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
@@ -131,6 +132,28 @@ public class PurchaseOrderPrintDataProvider implements PrintDataProvider {
     public String documentNo(Long documentId) {
         PurchaseOrder order = orderMapper.selectById(documentId);
         return order != null ? order.getOrderNo() : null;
+    }
+
+    /**
+     * 采样一份打印数据，供模板设计器列出该页面可引用的字段名与类型。
+     *
+     * <p>任取库里一条采购订单，拿到主键后走与真实打印完全相同的 {@link #load(Long)}，
+     * 这样设计器给出的字段才不会与实际上纸的字段对不上。空库或采样失败返回 null，
+     * 由上层显示「暂无字段清单」，不抛异常。</p>
+     */
+    @Override
+    public Map<String, Object> sample() {
+        try {
+            List<PurchaseOrder> docs = orderMapper.selectList(
+                    new QueryWrapper<PurchaseOrder>().last("limit 1"));
+            if (docs == null || docs.isEmpty()) {
+                return null;
+            }
+            return load(docs.get(0).getId());
+        } catch (Exception e) {
+            log.warn("采样采购订单打印字段失败 - {}", e.getMessage());
+            return null;
+        }
     }
 
     private Map<String, Object> itemRow(PurchaseOrderItem item) {
