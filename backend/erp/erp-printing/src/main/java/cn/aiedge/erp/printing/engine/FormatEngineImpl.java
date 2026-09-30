@@ -172,6 +172,9 @@ public class FormatEngineImpl implements FormatEngine {
         html.append("  font-size: 12px; color: #333; }");
         html.append("table { border-collapse: collapse; width: 100%; }");
         html.append("td, th { border: 1px solid #ccc; padding: 4px 6px; text-align: left; }");
+        // 明细超过一页时：表头在每页顶部重印、单行不被拦腰截断
+        html.append("thead { display: table-header-group; }");
+        html.append("tr { page-break-inside: avoid; }");
         html.append(".barcode-placeholder { display: inline-block; border: 1px dashed #999; ");
         html.append("  padding: 10px 20px; background: #f5f5f5; text-align: center; ");
         html.append("  font-size: 11px; color: #666; }");

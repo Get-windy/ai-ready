@@ -249,6 +249,18 @@
                   style="width: 100%"
                 />
               </a-form-item>
+
+              <div style="margin: -8px 0 16px;">
+                <span style="color: #999; font-size: 12px; margin-right: 8px;">常用针式规格：</span>
+                <a-tag
+                  v-for="preset in stitchingPaperPresets"
+                  :key="preset.label"
+                  style="cursor: pointer"
+                  @click="applyPaperPreset(preset)"
+                >
+                  {{ preset.label }}
+                </a-tag>
+              </div>
             </template>
 
             <a-divider>页面边距 (mm)</a-divider>
@@ -758,6 +770,23 @@ const handleEdit = (record: PrintTemplateVO) => {
     saveFormSnapshot()
     watchReady = true
   })
+}
+
+/**
+ * 针式打印机常用连纸规格。
+ * 走「自定义 + 毫米尺寸」而不是新增纸型枚举：数据库纸型 CHECK 只允许 A4/A5/CUSTOM，
+ * 新增枚举名要连带改 DDL 与后端纸型表，而本机打印只需宽高就够。
+ */
+const stitchingPaperPresets = [
+  { label: '针式 241×140 (两联)', width: 241, height: 140 },
+  { label: '针式 241×93 (单联)', width: 241, height: 93 },
+  { label: '针式 241×279 (等宽)', width: 241, height: 279 },
+]
+
+function applyPaperPreset(preset: { width: number; height: number }) {
+  formState.paperWidth = preset.width
+  formState.paperHeight = preset.height
+  nextTick(() => formRef.value?.clearValidate(['paperWidth', 'paperHeight']))
 }
 
 // 纸张大小切换

@@ -108,6 +108,31 @@ public class GenericPrintDataProvider implements PrintDataProvider {
         return null;
     }
 
+    /**
+     * 取一张单据摊平后的字段结构，供设计器做字段选择。
+     * 主表字段本来就等于实体属性名，所以这里无需额外维护字段清单。
+     */
+    @Override
+    @SuppressWarnings("unchecked")
+    public Map<String, Object> sample() {
+        List<Object> docs = ((BaseMapper<Object>) docMapper)
+                .selectList(new QueryWrapper<>().last("limit 1"));
+        if (docs.isEmpty()) {
+            return null;
+        }
+        Map<String, Object> data = new LinkedHashMap<>(toMap(docs.get(0)));
+        List<Map<String, Object>> rows = new ArrayList<>();
+        if (itemMapper != null) {
+            List<Object> items = ((BaseMapper<Object>) itemMapper)
+                    .selectList(new QueryWrapper<>().last("limit 1"));
+            if (!items.isEmpty()) {
+                rows.add(toMap(items.get(0)));
+            }
+        }
+        data.put("items", rows);
+        return data;
+    }
+
     private Map<String, Object> toMap(Object bean) {
         return objectMapper.convertValue(bean, new TypeReference<Map<String, Object>>() {
         });

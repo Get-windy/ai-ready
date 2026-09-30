@@ -4,6 +4,7 @@ import cn.aiedge.erp.printing.dto.v2.DocumentPrintResult;
 import cn.aiedge.erp.printing.entity.v2.SysPrintTemplate;
 
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 
 /**
@@ -21,6 +22,14 @@ public interface DocumentPrintService {
 
     /** 某页面已发布的模板，默认模板排在最前 */
     List<SysPrintTemplate> listPublished(String pageCode);
+
+    /**
+     * 该页面可引用的模板字段清单（设计器做字段选择用），避免用户凭记忆手敲字段名。
+     *
+     * <p>返回 {@code { pageCode, supported, sampled, fields, itemFields }}，
+     * 每项形如 {@code { field, type }}；**不含任何真实数据值**（采样单据可能来自任意租户）。</p>
+     */
+    Map<String, Object> pageFields(String pageCode);
 
     /**
      * 按单据渲染打印 HTML。

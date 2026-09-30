@@ -161,4 +161,27 @@ class GenericPrintDataProviderTest {
         when(docMapper.selectById(100L)).thenReturn(doc());
         assertEquals("CGRK-20260927-0001", provider().documentNo(100L));
     }
+
+    @Test
+    @DisplayName("sample：空库返回 null，设计器据此显示「暂无字段清单」而不是瞎列字段")
+    void sampleWithoutData() {
+        when(docMapper.selectList(ArgumentMatchers.<Wrapper<TestDoc>>any())).thenReturn(new ArrayList<>());
+        assertNull(provider().sample());
+    }
+
+    @Test
+    @DisplayName("sample：字段名即模板可引用的 field，明细列来自第一行")
+    void sampleFields() {
+        when(docMapper.selectList(ArgumentMatchers.<Wrapper<TestDoc>>any())).thenReturn(List.of(doc()));
+        when(itemMapper.selectList(ArgumentMatchers.<Wrapper<TestItem>>any()))
+                .thenReturn(List.of(item(1, "商品甲", "2.0000")));
+
+        Map<String, Object> sample = provider().sample();
+
+        assertNotNull(sample);
+        assertTrue(sample.containsKey("stockInNo"));
+        assertTrue(sample.containsKey("partnerName"));
+        assertEquals(1, items(sample).size());
+        assertTrue(items(sample).get(0).containsKey("productName"));
+    }
 }

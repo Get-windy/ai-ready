@@ -42,4 +42,19 @@ public interface PrintDataProvider {
     default String documentNo(Long documentId) {
         return null;
     }
+
+    /**
+     * 采样一份数据包，供设计器展示「这个页面能引用哪些字段」。
+     *
+     * <p>默认不支持：手写装配器的字段随业务口径变化，给不出可靠清单时宁可让设计器
+     * 显示「该页面暂无字段清单」，也不要凭猜测列一批错字段。字段名直接来自实体属性名的
+     * 装配器（{@code GenericPrintDataProvider}）能自动实现本方法。</p>
+     *
+     * <p>⚠️ 只用来取**字段名与类型**，调用方不得把里面的值下发出去——采样走的可能是任意租户的单据。</p>
+     *
+     * @return 采样数据包；无样例数据（空库）返回 null
+     */
+    default Map<String, Object> sample() {
+        return null;
+    }
 }

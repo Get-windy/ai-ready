@@ -75,6 +75,13 @@ public class DocumentPrintController {
         return ResponseEntity.ok(ApiResponse.ok(body));
     }
 
+    @Operation(summary = "页面可引用的模板字段清单（设计器字段选择用）")
+    @SaCheckPermission("print:template:list")
+    @GetMapping("/{pageCode}/fields")
+    public ResponseEntity<ApiResponse<Object>> fields(@PathVariable String pageCode) {
+        return ResponseEntity.ok(ApiResponse.ok(documentPrintService.pageFields(pageCode)));
+    }
+
     @Operation(summary = "按单据渲染打印内容")
     @SaCheckPermission("print:format:view")
     @PostMapping("/{pageCode}/{documentId}/render")

@@ -273,6 +273,24 @@ export interface DocumentPrintResultVO {
   documentNo: string | null
 }
 
+/** 模板可引用字段（设计器字段选择用；只有字段名与类型，不含真实值） */
+export interface PrintPageField {
+  field: string
+  type: string
+}
+
+export interface PrintPageFields {
+  pageCode: string
+  /** 该页面是否已注册后端装配器 */
+  supported: boolean
+  /** 是否成功取到样例（取不到时字段清单为空） */
+  sampled: boolean
+  /** 单据头字段 */
+  fields: PrintPageField[]
+  /** 明细行字段（表格列用） */
+  itemFields: PrintPageField[]
+}
+
 // ═══════════════════════════════════════════════════════════════
 // 打印模块 API
 // ═══════════════════════════════════════════════════════════════
@@ -308,6 +326,13 @@ export const printingApi = {
    */
   getTemplates(params: PrintTemplateQuery): Promise<ApiResponse<PageResponse<PrintTemplateVO>>> {
     return request.get(`${PREFIX}/templates`, params)
+  },
+
+  /**
+   * 该页面可引用的模板字段清单（设计器字段选择用）
+   */
+  getPageFields(pageCode: string): Promise<ApiResponse<PrintPageFields>> {
+    return request.get(`${PREFIX}/documents/${pageCode}/fields`)
   },
 
   /**

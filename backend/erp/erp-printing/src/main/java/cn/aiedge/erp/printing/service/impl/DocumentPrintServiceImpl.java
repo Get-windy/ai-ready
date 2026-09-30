@@ -18,6 +18,8 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -58,6 +60,69 @@ public class DocumentPrintServiceImpl implements DocumentPrintService {
                 .orderByDesc(SysPrintTemplate::getIsDefault)
                 .orderByDesc(SysPrintTemplate::getUpdatedAt);
         return templateMapper.selectList(wrapper);
+    }
+
+    @Override
+    @SuppressWarnings("unchecked")
+    public Map<String, Object> pageFields(String pageCode) {
+        Map<String, Object> body = new LinkedHashMap<>();
+        body.put("pageCode", pageCode);
+        boolean supported = providerRegistry.supports(pageCode);
+        body.put("supported", supported);
+
+        Map<String, Object> sample = supported ? providerRegistry.require(pageCode).sample() : null;
+        body.put("sampled", sample != null);
+
+        List<Map<String, Object>> fields = new ArrayList<>();
+        List<Map<String, Object>> itemFields = new ArrayList<>();
+        if (sample != null) {
+            for (Map.Entry<String, Object> entry : sample.entrySet()) {
+                if (entry.getValue() instanceof List) {
+                    // 明细行：列清单取自第一行，模板里用 items 循环引用
+                    Object first = ((List<?>) entry.getValue()).stream().findFirst().orElse(null);
+                    if (first instanceof Map) {
+                        itemFields = describeFields((Map<String, Object>) first);
+                    }
+                    continue;
+                }
+                fields.add(describeField(entry.getKey(), entry.getValue()));
+            }
+        }
+        body.put("fields", fields);
+        body.put("itemFields", itemFields);
+        return body;
+    }
+
+    /** 只输出字段名与类型，不带值——采样可能取到别的租户的单据 */
+    private List<Map<String, Object>> describeFields(Map<String, Object> values) {
+        List<Map<String, Object>> list = new ArrayList<>();
+        for (Map.Entry<String, Object> entry : values.entrySet()) {
+            list.add(describeField(entry.getKey(), entry.getValue()));
+        }
+        return list;
+    }
+
+    private Map<String, Object> describeField(String name, Object value) {
+        Map<String, Object> field = new LinkedHashMap<>();
+        field.put("field", name);
+        field.put("type", valueType(value));
+        return field;
+    }
+
+    private String valueType(Object value) {
+        if (value instanceof Number) {
+            return "number";
+        }
+        if (value instanceof Boolean) {
+            return "boolean";
+        }
+        if (value instanceof List) {
+            return "list";
+        }
+        if (value instanceof Map) {
+            return "object";
+        }
+        return "string";
     }
 
     @Override

@@ -56,7 +56,11 @@
 - ✅ 引入 zxing（`BarcodeImageRenderer`），后端输出真实码图；前端 print-client 用 bwip-js 出同款 SVG
 - ✅ v1 补 `@page size`，按模板纸型输出
 - ✅ 模板级 `offsetX/offsetY`（mm）：后端渲染整体平移，模板管理页表单可配置
-- ⬜ 设计器字段改为下拉选择，新增后端 `/{pageCode}/fields` 端点（需要各 `PrintDataProvider` 声明字段，17 个实现待补）
+- ✅ 设计器字段改为可选下拉：新增 `GET /api/v2/print/documents/{pageCode}/fields`
+  （`PrintDataProvider.sample()` 采样 → 只返回字段名与类型，不带值），
+  设计器改用 `a-auto-complete`，既能选也能手输（兼容历史模板）
+- ✅ 针式规格预设：模板管理页提供 241×140 / 241×93 / 241×279 一键填入（走 CUSTOM，不动纸型枚举）
+- ✅ v1 明细表跨页改善：`thead` 每页重印、单行不被拦腰截断
 
 **阶段 ② 完整方案**
 - 设计器支持 v2 sections（分页、承前过次、每页表头小计）

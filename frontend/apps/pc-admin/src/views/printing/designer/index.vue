@@ -418,8 +418,11 @@
 
               <template v-if="selectedComponent.type === 'field'">
                 <a-form-item label="字段">
-                  <a-input
+                  <a-auto-complete
                     v-model:value="selectedComponent.field"
+                    :options="headFieldOptions"
+                    :filter-option="filterFieldOption"
+                    placeholder="选择或输入字段名"
                     @change="onPropChange"
                   />
                 </a-form-item>
@@ -434,8 +437,11 @@
 
               <template v-if="selectedComponent.type === 'table'">
                 <a-form-item label="数据字段">
-                  <a-input
+                  <a-auto-complete
                     v-model:value="selectedComponent.field"
+                    :options="headFieldOptions"
+                    :filter-option="filterFieldOption"
+                    placeholder="一般为 items"
                     @change="onPropChange"
                   />
                 </a-form-item>
@@ -464,8 +470,10 @@
                       style="width: 45%; margin-right: 4px"
                       @change="onPropChange"
                     />
-                    <a-input
+                    <a-auto-complete
                       v-model:value="col.field"
+                      :options="itemFieldOptions"
+                      :filter-option="filterFieldOption"
                       placeholder="字段"
                       size="small"
                       style="width: 40%; margin-right: 4px"
@@ -493,8 +501,11 @@
 
               <template v-if="selectedComponent.type === 'barcode' || selectedComponent.type === 'qrcode'">
                 <a-form-item label="数据字段">
-                  <a-input
+                  <a-auto-complete
                     v-model:value="selectedComponent.field"
+                    :options="headFieldOptions"
+                    :filter-option="filterFieldOption"
+                    placeholder="选择或输入字段名"
                     @change="onPropChange"
                   />
                 </a-form-item>
@@ -769,6 +780,35 @@ async function loadTemplate(id: number) {
   } catch (e: any) {
     message.error('加载模板失败: ' + (e.message || '未知错误'))
   }
+}
+
+// ── 字段清单（后端装配器采样，供字段选择下拉） ──────────────────
+const headFieldOptions = ref<{ value: string }[]>([])
+const itemFieldOptions = ref<{ value: string }[]>([])
+
+async function loadPageFields() {
+  if (!pageCode.value) {
+    headFieldOptions.value = []
+    itemFieldOptions.value = []
+    return
+  }
+  try {
+    const res = await printingApi.getPageFields(pageCode.value)
+    const data = res.data
+    headFieldOptions.value = (data?.fields || []).map((f) => ({ value: f.field }))
+    itemFieldOptions.value = (data?.itemFields || []).map((f) => ({ value: f.field }))
+  } catch {
+    // 拿不到清单不阻塞设计：下拉为空时仍可手输字段名（兼容历史模板）
+    headFieldOptions.value = []
+    itemFieldOptions.value = []
+  }
+}
+
+watch(pageCode, loadPageFields)
+
+/** 下拉按子串过滤，同时允许输入清单外的字段名 */
+function filterFieldOption(input: string, option: { value: string }) {
+  return option.value.toLowerCase().includes(input.toLowerCase())
 }
 
 function saveSnapshot() {
