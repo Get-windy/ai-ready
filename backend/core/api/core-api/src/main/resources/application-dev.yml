@@ -98,9 +98,12 @@ storage:
 # 此处显式列出只是为了「配置可发现」。同步引擎地址不在这里配 —— 它只有一个事实来源：
 # cn.aiedge.integration 的 sync-engine.api-url（本模块复用其服务，不重复配置）。
 app:
-  # 本地开发允许的前端来源（vite dev server）。生产走同源反代，在 application-prod.yml 里留空。
+  # 本地开发允许的前端来源。生产走同源反代，在 application-prod.yml 里留空。
+  # ⚠️ 白名单是 **fail-close**（见 CorsConfig）：漏配的来源会被 CorsFilter 直接拒成
+  #    `403 Invalid CORS request`，症状是「登录页所有请求失败、密码明明是对的」。
+  #    5656 是本仓 pc-admin 的 dev 端口，5173/5174 是 vite 默认端口。
   cors:
-    allowed-origins: ${CORS_ALLOWED_ORIGINS:http://localhost:5173,http://localhost:5174,http://localhost:3000}
+    allowed-origins: ${CORS_ALLOWED_ORIGINS:http://localhost:5173,http://localhost:5174,http://localhost:3000,http://localhost:5656,http://127.0.0.1:5656}
   data-maintenance:
     backup:
       # 备份落盘根目录（服务端唯一可信根，所有路径校验都锚定它）。
