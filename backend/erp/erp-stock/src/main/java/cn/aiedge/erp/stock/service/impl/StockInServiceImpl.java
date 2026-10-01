@@ -272,7 +272,9 @@ public class StockInServiceImpl extends ServiceImpl<StockInMapper, StockIn> impl
                 if (it.getProductId() == null || it.getQuantity() == null || it.getQuantity().signum() <= 0) continue;
                 applicationEventPublisher.publishEvent(new InventoryChangeEvent(
                         InventoryChangeEvent.ChangeType.INCREASE, it.getProductId(), d.getWarehouseId(), null,
-                        it.getBatchCode(), it.getQuantity(), "STOCK_IN", id, d.getStockInNo(), d.getHandlerId(), d.getHandlerName()));
+                        it.getBatchCode(), it.getQuantity(), "STOCK_IN", id, d.getStockInNo(), d.getHandlerId(), d.getHandlerName(),
+                        // 其他入库同样带成本入层（明细单价），否则这批货在库存账里是 0 成本（审计 A2）
+                        it.getUnitPrice()));
             }
         }
         return d;

@@ -132,8 +132,22 @@ public class AuditLogServiceImpl implements AuditLogService {
         return auditLogMapper.selectList(wrapper);
     }
 
+    /**
+     * 审计日志最短保留天数（等保三级：审计记录留存不少于 6 个月）。
+     *
+     * <p><b>2026-10-01（审计 B6）</b>：本方法原先**完全没有下限校验** ——
+     * {@code DELETE /api/audit/clean?days=0} 就能把整张审计表清空，
+     * 而审计日志恰恰是"谁改了金额、谁授了权"的唯一证据。清理的目的是控体积，
+     * 不是让痕迹消失，所以下限必须落在合规线上。</p>
+     */
+    private static final int MIN_RETENTION_DAYS = 180;
+
     @Override
     public int cleanLogs(int days) {
+        if (days < MIN_RETENTION_DAYS) {
+            throw cn.aiedge.common.exception.BusinessException.badRequest(
+                    "审计日志保留天数不能少于 " + MIN_RETENTION_DAYS + " 天（等保要求留存≥6个月）");
+        }
         LocalDateTime threshold = LocalDateTime.now().minusDays(days);
         LambdaQueryWrapper<AuditLog> wrapper = new LambdaQueryWrapper<AuditLog>()
                 .lt(AuditLog::getOperTime, threshold);

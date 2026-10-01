@@ -12,13 +12,21 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Random;
 
 /**
  * 指标采集服务实现
+ *
+ * <p><b>2026-10-01 修复</b>：订单/库存/用户/销售/采购五类指标此前**全部是
+ * {@code generateRandomValue(...)} 造的随机数**（当时仅财务指标已是真实取数），
+ * 导致巡观测看板展示的经营数据与实际业务毫无关系，会误导经营决策。现全部改为按真实表取数。</p>
+ *
+ * <p>取数统一口径：所有业务表 SQL 强制带 {@code tenant_id = ?} 与 {@code deleted = 0}
+ * （系统表 {@code sys_login_log} 无 deleted 列，仅按租户过滤）；「今日/本月/本年」的时间边界
+ * 一律由入参 {@code statTime} 推导，不再调用 {@code LocalDateTime.now()}，便于回补历史数据与测试。</p>
  *
  * @author AI-Ready Team
  * @since 1.0.0
@@ -29,167 +37,300 @@ import java.util.Random;
 public class MetricCollectorServiceImpl implements MetricCollectorService {
 
     private final MonitorBusinessMetricMapper businessMetricMapper;
-    /** 用于财务指标的**真实取数**（本模块只依赖 core-base，故直查财务表；同模块 MetricsCalculationServiceImpl 亦是此做法）。 */
+    /** 用于各业务指标的**真实取数**（本模块只依赖 core-base，故直查业务表；同模块 MetricsCalculationServiceImpl 亦是此做法）。 */
     private final org.springframework.jdbc.core.JdbcTemplate jdbcTemplate;
-    private final Random random = new Random();
 
+    /**
+     * 订单指标（源表 {@code erp_sale_order}，status：0=草稿 1=待审核 2=待发货 3=部分发货
+     * 4=发货完成 5=交易完成 6=已取消）。
+     *
+     * <p>口径说明：</p>
+     * <ul>
+     *   <li>「今日」按 {@code order_date}（下单日期）当天，而非 create_time —— 业务上按单据日期统计更贴近看板语义；</li>
+     *   <li>今日订单数/金额**不过滤已取消**：与取消率（分子取今日 status=6、分母取今日全部单）保持同口径，避免看板数字互相对不上；</li>
+     *   <li>待处理订单 = 待审核(1)/待发货(2)/部分发货(3)，即「未完成且未取消」的在途单；</li>
+     *   <li>已完成订单 = 交易完成(5)，为全量累计值（看板语义为累计已完成单数）；</li>
+     *   <li>环比 = (今日 − 昨日) ÷ 昨日 × 100，昨日为 0 时无法计算，按 0 处理（见 {@link #chainRatio}）。</li>
+     * </ul>
+     */
     @Override
     public List<BusinessMetric> collectOrderMetrics(Long tenantId, LocalDateTime statTime) {
         List<BusinessMetric> metrics = new ArrayList<>();
-        
-        // 今日订单数
-        metrics.add(createMetric(tenantId, "order_today_count", "今日订单数", 
-            MetricType.ORDER.getCode(), generateRandomValue(100, 200), "笔", 
-            "realtime", statTime));
-        
-        // 今日订单金额
-        metrics.add(createMetric(tenantId, "order_today_amount", "今日订单金额", 
-            MetricType.ORDER.getCode(), generateRandomValue(30000, 60000), "元", 
-            "realtime", statTime));
-        
-        // 待处理订单数
-        metrics.add(createMetric(tenantId, "order_pending_count", "待处理订单数", 
-            MetricType.ORDER.getCode(), generateRandomValue(10, 50), "笔", 
-            "realtime", statTime));
-        
-        // 已完成订单数
-        metrics.add(createMetric(tenantId, "order_completed_count", "已完成订单数", 
-            MetricType.ORDER.getCode(), generateRandomValue(80, 180), "笔", 
-            "realtime", statTime));
-        
-        // 订单取消率
-        metrics.add(createMetric(tenantId, "order_cancel_rate", "订单取消率", 
-            MetricType.ORDER.getCode(), generateRandomValue(0, 5), "%", 
-            "realtime", statTime));
-        
-        // 平均订单金额
-        metrics.add(createMetric(tenantId, "order_avg_amount", "平均订单金额", 
-            MetricType.ORDER.getCode(), generateRandomValue(200, 400), "元", 
-            "realtime", statTime));
-        
+        LocalDate today = statTime.toLocalDate();
+        LocalDate yesterday = today.minusDays(1);
+
+        // 今日订单数 / 金额
+        BigDecimal todayCount = queryCount(
+                "SELECT COUNT(*) FROM erp_sale_order " +
+                "WHERE deleted = 0 AND tenant_id = ? AND order_date::date = ?", tenantId, today);
+        BigDecimal todayAmount = queryDecimal(
+                "SELECT COALESCE(SUM(total_amount), 0) FROM erp_sale_order " +
+                "WHERE deleted = 0 AND tenant_id = ? AND order_date::date = ?", tenantId, today);
+        // 昨日订单数 / 金额（仅用于环比）
+        BigDecimal yesterdayCount = queryCount(
+                "SELECT COUNT(*) FROM erp_sale_order " +
+                "WHERE deleted = 0 AND tenant_id = ? AND order_date::date = ?", tenantId, yesterday);
+        BigDecimal yesterdayAmount = queryDecimal(
+                "SELECT COALESCE(SUM(total_amount), 0) FROM erp_sale_order " +
+                "WHERE deleted = 0 AND tenant_id = ? AND order_date::date = ?", tenantId, yesterday);
+        // 待处理订单数（在途：待审核/待发货/部分发货）
+        BigDecimal pendingCount = queryCount(
+                "SELECT COUNT(*) FROM erp_sale_order " +
+                "WHERE deleted = 0 AND tenant_id = ? AND status IN (1, 2, 3)", tenantId);
+        // 已完成订单数（累计）
+        BigDecimal completedCount = queryCount(
+                "SELECT COUNT(*) FROM erp_sale_order " +
+                "WHERE deleted = 0 AND tenant_id = ? AND status = 5", tenantId);
+        // 今日取消订单数（取消率的分子，同时供业务指标服务组装 cancelledCount）
+        BigDecimal todayCancelledCount = queryCount(
+                "SELECT COUNT(*) FROM erp_sale_order " +
+                "WHERE deleted = 0 AND tenant_id = ? AND status = 6 AND order_date::date = ?", tenantId, today);
+
+        // 今日取消率(%)：分母为今日全部订单，为 0 时置 0
+        BigDecimal cancelRate = todayCount.signum() == 0
+                ? BigDecimal.ZERO
+                : todayCancelledCount.multiply(BigDecimal.valueOf(100))
+                        .divide(todayCount, 2, RoundingMode.HALF_UP);
+        // 今日客单价：分母为今日订单数，为 0 时置 0
+        BigDecimal avgAmount = todayCount.signum() == 0
+                ? BigDecimal.ZERO
+                : todayAmount.divide(todayCount, 2, RoundingMode.HALF_UP);
+
+        metrics.add(createMetric(tenantId, "order_today_count", "今日订单数",
+                MetricType.ORDER.getCode(), todayCount, "笔", "realtime", statTime));
+        metrics.add(createMetric(tenantId, "order_today_amount", "今日订单金额",
+                MetricType.ORDER.getCode(), todayAmount, "元", "realtime", statTime));
+        metrics.add(createMetric(tenantId, "order_pending_count", "待处理订单数",
+                MetricType.ORDER.getCode(), pendingCount, "笔", "realtime", statTime));
+        metrics.add(createMetric(tenantId, "order_completed_count", "已完成订单数",
+                MetricType.ORDER.getCode(), completedCount, "笔", "realtime", statTime));
+        metrics.add(createMetric(tenantId, "order_today_cancelled_count", "今日取消订单数",
+                MetricType.ORDER.getCode(), todayCancelledCount, "笔", "realtime", statTime));
+        metrics.add(createMetric(tenantId, "order_cancel_rate", "订单取消率",
+                MetricType.ORDER.getCode(), cancelRate, "%", "realtime", statTime));
+        metrics.add(createMetric(tenantId, "order_avg_amount", "平均订单金额",
+                MetricType.ORDER.getCode(), avgAmount, "元", "realtime", statTime));
+        metrics.add(createMetric(tenantId, "order_today_count_chain_ratio", "今日订单数环比",
+                MetricType.ORDER.getCode(), chainRatio(todayCount, yesterdayCount), "%", "realtime", statTime));
+        metrics.add(createMetric(tenantId, "order_today_amount_chain_ratio", "今日订单金额环比",
+                MetricType.ORDER.getCode(), chainRatio(todayAmount, yesterdayAmount), "%", "realtime", statTime));
+
         return metrics;
     }
 
+    /**
+     * 库存指标（源表 {@code erp_stock}）。
+     *
+     * <p>口径说明：</p>
+     * <ul>
+     *   <li>库存总量 = SUM(quantity)，库存总价值 = SUM(quantity × unit_price)（库存表自带单价列，
+     *       不关联商品成本价，避免与业务系统的成本口径打架）；</li>
+     *   <li>低库存 = available_quantity ≤ COALESCE(safety_stock, min_stock, 0) 且安全/最低库存 > 0，
+     *       **未设安全库存的商品不计入**（否则会把「没配阈值」误报成低库存）；</li>
+     *   <li>缺货 = available_quantity ≤ 0；可用量为 NULL 时按 0 计（保守认为无货）；</li>
+     *   <li>库存周转率(次/年) = 本年销货成本 ÷ 期末库存金额，其中销货成本取
+     *       {@code erp_sale_outbound_item.cost_amount}（出库单已带成本金额），
+     *       期末库存金额取当前库存总价值；分母为 0 时置 0。</li>
+     * </ul>
+     */
     @Override
     public List<BusinessMetric> collectInventoryMetrics(Long tenantId, LocalDateTime statTime) {
         List<BusinessMetric> metrics = new ArrayList<>();
-        
-        // 库存总量
-        metrics.add(createMetric(tenantId, "inventory_total_quantity", "库存总量", 
-            MetricType.INVENTORY.getCode(), generateRandomValue(10000, 15000), "件", 
-            "realtime", statTime));
-        
-        // 库存总价值
-        metrics.add(createMetric(tenantId, "inventory_total_value", "库存总价值", 
-            MetricType.INVENTORY.getCode(), generateRandomValue(400000, 700000), "元", 
-            "realtime", statTime));
-        
-        // SKU数量
-        metrics.add(createMetric(tenantId, "inventory_sku_count", "SKU数量", 
-            MetricType.INVENTORY.getCode(), generateRandomValue(300, 400), "个", 
-            "realtime", statTime));
-        
-        // 低库存商品数
-        metrics.add(createMetric(tenantId, "inventory_low_stock_count", "低库存商品数", 
-            MetricType.INVENTORY.getCode(), generateRandomValue(5, 20), "个", 
-            "realtime", statTime));
-        
-        // 缺货商品数
-        metrics.add(createMetric(tenantId, "inventory_out_of_stock_count", "缺货商品数", 
-            MetricType.INVENTORY.getCode(), generateRandomValue(0, 5), "个", 
-            "realtime", statTime));
-        
-        // 库存周转率
-        metrics.add(createMetric(tenantId, "inventory_turnover_rate", "库存周转率", 
-            MetricType.INVENTORY.getCode(), generateRandomValue(3, 6), "次/年", 
-            "realtime", statTime));
-        
+        int year = statTime.getYear();
+
+        BigDecimal totalQuantity = queryDecimal(
+                "SELECT COALESCE(SUM(quantity), 0) FROM erp_stock " +
+                "WHERE deleted = 0 AND tenant_id = ?", tenantId);
+        BigDecimal totalValue = queryDecimal(
+                "SELECT COALESCE(SUM(quantity * COALESCE(unit_price, 0)), 0) FROM erp_stock " +
+                "WHERE deleted = 0 AND tenant_id = ?", tenantId);
+        BigDecimal skuCount = queryCount(
+                "SELECT COUNT(DISTINCT product_id) FROM erp_stock " +
+                "WHERE deleted = 0 AND tenant_id = ?", tenantId);
+        // 低库存：仅统计已配置安全库存（safety_stock 或 min_stock > 0）且可用量已达阈值的记录
+        BigDecimal lowStockCount = queryCount(
+                "SELECT COUNT(*) FROM erp_stock " +
+                "WHERE deleted = 0 AND tenant_id = ? " +
+                "  AND COALESCE(available_quantity, 0) <= COALESCE(safety_stock, min_stock, 0) " +
+                "  AND COALESCE(safety_stock, min_stock, 0) > 0", tenantId);
+        BigDecimal outOfStockCount = queryCount(
+                "SELECT COUNT(*) FROM erp_stock " +
+                "WHERE deleted = 0 AND tenant_id = ? AND COALESCE(available_quantity, 0) <= 0", tenantId);
+        // 本年销货成本：出库明细的成本金额合计（出库单主表过滤租户/未删除，明细表过滤未删除）
+        BigDecimal yearCost = queryDecimal(
+                "SELECT COALESCE(SUM(i.cost_amount), 0) " +
+                "FROM erp_sale_outbound_item i " +
+                "JOIN erp_sale_outbound o ON o.id = i.outbound_id " +
+                "WHERE i.deleted = 0 AND o.deleted = 0 AND o.tenant_id = ? " +
+                "  AND EXTRACT(YEAR FROM o.outbound_date) = ?", tenantId, year);
+        BigDecimal turnoverRate = totalValue.signum() == 0
+                ? BigDecimal.ZERO
+                : yearCost.divide(totalValue, 2, RoundingMode.HALF_UP);
+
+        metrics.add(createMetric(tenantId, "inventory_total_quantity", "库存总量",
+                MetricType.INVENTORY.getCode(), totalQuantity, "件", "realtime", statTime));
+        metrics.add(createMetric(tenantId, "inventory_total_value", "库存总价值",
+                MetricType.INVENTORY.getCode(), totalValue, "元", "realtime", statTime));
+        metrics.add(createMetric(tenantId, "inventory_sku_count", "SKU数量",
+                MetricType.INVENTORY.getCode(), skuCount, "个", "realtime", statTime));
+        metrics.add(createMetric(tenantId, "inventory_low_stock_count", "低库存商品数",
+                MetricType.INVENTORY.getCode(), lowStockCount, "个", "realtime", statTime));
+        metrics.add(createMetric(tenantId, "inventory_out_of_stock_count", "缺货商品数",
+                MetricType.INVENTORY.getCode(), outOfStockCount, "个", "realtime", statTime));
+        metrics.add(createMetric(tenantId, "inventory_turnover_rate", "库存周转率",
+                MetricType.INVENTORY.getCode(), turnoverRate, "次/年", "realtime", statTime));
+
         return metrics;
     }
 
+    /**
+     * 用户指标（源表 {@code sys_user} / {@code sys_login_log}）。
+     *
+     * <p>口径说明：</p>
+     * <ul>
+     *   <li>用户总数 = sys_user 未删除(tenant_id 过滤)，**不按 status 过滤**：看板要的是「有多少账号」，
+     *       停用账号也应计入（活跃率的分母同理）；</li>
+     *   <li>今日活跃 = sys_login_log 中今日登录成功(login_result = 0)的去重用户数。
+     *       语义已核实：{@code SysLoginLogServiceImpl} 写入时 {@code loginResult == 0 ? "成功" : "失败"}，
+     *       且现网数据只有 0/1、无 NULL，故按 login_result = 0 过滤，避免把登录失败也当成活跃；</li>
+     *   <li>在线用户数 = 最近 30 分钟内登录成功的去重用户数，是**近似口径**（真实在线应取
+     *       Sa-Token 会话，系统无会话表，故用登录日志近似）；</li>
+     *   <li>日活跃率 = 今日活跃 ÷ 用户总数 × 100，分母为 0 时置 0；</li>
+     *   <li>新增/活跃环比 = (今日 − 昨日) ÷ 昨日 × 100，昨日为 0 时按 0 处理。</li>
+     * </ul>
+     */
     @Override
     public List<BusinessMetric> collectUserMetrics(Long tenantId, LocalDateTime statTime) {
         List<BusinessMetric> metrics = new ArrayList<>();
-        
-        // 用户总数
-        metrics.add(createMetric(tenantId, "user_total_count", "用户总数", 
-            MetricType.USER.getCode(), generateRandomValue(2000, 3000), "人", 
-            "realtime", statTime));
-        
-        // 今日新增用户
-        metrics.add(createMetric(tenantId, "user_new_today", "今日新增用户", 
-            MetricType.USER.getCode(), generateRandomValue(5, 20), "人", 
-            "realtime", statTime));
-        
-        // 今日活跃用户
-        metrics.add(createMetric(tenantId, "user_active_today", "今日活跃用户", 
-            MetricType.USER.getCode(), generateRandomValue(150, 250), "人", 
-            "realtime", statTime));
-        
-        // 在线用户数
-        metrics.add(createMetric(tenantId, "user_online_count", "在线用户数", 
-            MetricType.USER.getCode(), generateRandomValue(30, 60), "人", 
-            "realtime", statTime));
-        
-        // 用户日活跃率
-        metrics.add(createMetric(tenantId, "user_daily_active_rate", "用户日活跃率", 
-            MetricType.USER.getCode(), generateRandomValue(5, 15), "%", 
-            "realtime", statTime));
-        
+        LocalDate today = statTime.toLocalDate();
+        LocalDate yesterday = today.minusDays(1);
+
+        BigDecimal totalCount = queryCount(
+                "SELECT COUNT(*) FROM sys_user WHERE deleted = 0 AND tenant_id = ?", tenantId);
+        BigDecimal newToday = queryCount(
+                "SELECT COUNT(*) FROM sys_user " +
+                "WHERE deleted = 0 AND tenant_id = ? AND create_time::date = ?", tenantId, today);
+        BigDecimal newYesterday = queryCount(
+                "SELECT COUNT(*) FROM sys_user " +
+                "WHERE deleted = 0 AND tenant_id = ? AND create_time::date = ?", tenantId, yesterday);
+        // sys_login_log 无 deleted 列，只按租户 + 日期过滤
+        BigDecimal activeToday = queryCount(
+                "SELECT COUNT(DISTINCT user_id) FROM sys_login_log " +
+                "WHERE tenant_id = ? AND login_time::date = ? AND login_result = 0", tenantId, today);
+        BigDecimal activeYesterday = queryCount(
+                "SELECT COUNT(DISTINCT user_id) FROM sys_login_log " +
+                "WHERE tenant_id = ? AND login_time::date = ? AND login_result = 0", tenantId, yesterday);
+        // 在线数近似口径：近 30 分钟内有成功登录的去重用户（真实在线需 Sa-Token 会话支撑）
+        BigDecimal onlineCount = queryCount(
+                "SELECT COUNT(DISTINCT user_id) FROM sys_login_log " +
+                "WHERE tenant_id = ? AND login_result = 0 " +
+                "  AND login_time >= NOW() - INTERVAL '30 minutes'", tenantId);
+
+        BigDecimal dailyActiveRate = totalCount.signum() == 0
+                ? BigDecimal.ZERO
+                : activeToday.multiply(BigDecimal.valueOf(100))
+                        .divide(totalCount, 2, RoundingMode.HALF_UP);
+
+        metrics.add(createMetric(tenantId, "user_total_count", "用户总数",
+                MetricType.USER.getCode(), totalCount, "人", "realtime", statTime));
+        metrics.add(createMetric(tenantId, "user_new_today", "今日新增用户",
+                MetricType.USER.getCode(), newToday, "人", "realtime", statTime));
+        metrics.add(createMetric(tenantId, "user_active_today", "今日活跃用户",
+                MetricType.USER.getCode(), activeToday, "人", "realtime", statTime));
+        metrics.add(createMetric(tenantId, "user_online_count", "在线用户数",
+                MetricType.USER.getCode(), onlineCount, "人", "realtime", statTime));
+        metrics.add(createMetric(tenantId, "user_daily_active_rate", "用户日活跃率",
+                MetricType.USER.getCode(), dailyActiveRate, "%", "realtime", statTime));
+        metrics.add(createMetric(tenantId, "user_new_today_chain_ratio", "今日新增用户环比",
+                MetricType.USER.getCode(), chainRatio(newToday, newYesterday), "%", "realtime", statTime));
+        metrics.add(createMetric(tenantId, "user_active_today_chain_ratio", "今日活跃用户环比",
+                MetricType.USER.getCode(), chainRatio(activeToday, activeYesterday), "%", "realtime", statTime));
+
         return metrics;
     }
 
+    /**
+     * 销售指标（源表 {@code erp_sale_order}）。
+     *
+     * <p>口径说明：</p>
+     * <ul>
+     *   <li>今日/本月/本年销售额 = 对应时间范围内 {@code SUM(total_amount)}，**未按 status 过滤**，
+     *       与订单指标保持同口径（净销售额是否需剔除已取消/未完成单，需业务确认，见类注释留痕）；</li>
+     *   <li>本月按 {@code date_trunc('month', order_date)} 与 statTime 所在月比较，不依赖 CURRENT_DATE；</li>
+     *   <li>客单价 = 今日金额 ÷ 今日单数，分母为 0 时置 0；</li>
+     *   <li><b>sales_target_completion（销售目标完成率）已下线</b>：全仓不存在销售目标表，
+     *       无法真实计算，故删除该指标，不再用 0 或随机数冒充；待销售目标表落地后再恢复。</li>
+     * </ul>
+     */
     @Override
     public List<BusinessMetric> collectSalesMetrics(Long tenantId, LocalDateTime statTime) {
         List<BusinessMetric> metrics = new ArrayList<>();
-        
-        // 今日销售额
-        metrics.add(createMetric(tenantId, "sales_today_amount", "今日销售额", 
-            MetricType.SALES.getCode(), generateRandomValue(30000, 60000), "元", 
-            "realtime", statTime));
-        
-        // 本月销售额
-        metrics.add(createMetric(tenantId, "sales_month_amount", "本月销售额", 
-            MetricType.SALES.getCode(), generateRandomValue(1000000, 1500000), "元", 
-            "realtime", statTime));
-        
-        // 本年销售额
-        metrics.add(createMetric(tenantId, "sales_year_amount", "本年销售额", 
-            MetricType.SALES.getCode(), generateRandomValue(10000000, 15000000), "元", 
-            "realtime", statTime));
-        
-        // 销售目标完成率
-        metrics.add(createMetric(tenantId, "sales_target_completion", "销售目标完成率", 
-            MetricType.SALES.getCode(), generateRandomValue(70, 95), "%", 
-            "realtime", statTime));
-        
-        // 客单价
-        metrics.add(createMetric(tenantId, "sales_avg_order_value", "客单价", 
-            MetricType.SALES.getCode(), generateRandomValue(250, 350), "元", 
-            "realtime", statTime));
-        
+        LocalDate today = statTime.toLocalDate();
+        int year = statTime.getYear();
+
+        BigDecimal todayAmount = queryDecimal(
+                "SELECT COALESCE(SUM(total_amount), 0) FROM erp_sale_order " +
+                "WHERE deleted = 0 AND tenant_id = ? AND order_date::date = ?", tenantId, today);
+        BigDecimal todayCount = queryCount(
+                "SELECT COUNT(*) FROM erp_sale_order " +
+                "WHERE deleted = 0 AND tenant_id = ? AND order_date::date = ?", tenantId, today);
+        BigDecimal monthAmount = queryDecimal(
+                "SELECT COALESCE(SUM(total_amount), 0) FROM erp_sale_order " +
+                "WHERE deleted = 0 AND tenant_id = ? " +
+                "  AND date_trunc('month', order_date) = date_trunc('month', ?::timestamp)", tenantId, statTime);
+        BigDecimal yearAmount = queryDecimal(
+                "SELECT COALESCE(SUM(total_amount), 0) FROM erp_sale_order " +
+                "WHERE deleted = 0 AND tenant_id = ? " +
+                "  AND EXTRACT(YEAR FROM order_date) = ?", tenantId, year);
+        BigDecimal avgOrderValue = todayCount.signum() == 0
+                ? BigDecimal.ZERO
+                : todayAmount.divide(todayCount, 2, RoundingMode.HALF_UP);
+
+        metrics.add(createMetric(tenantId, "sales_today_amount", "今日销售额",
+                MetricType.SALES.getCode(), todayAmount, "元", "realtime", statTime));
+        metrics.add(createMetric(tenantId, "sales_month_amount", "本月销售额",
+                MetricType.SALES.getCode(), monthAmount, "元", "realtime", statTime));
+        metrics.add(createMetric(tenantId, "sales_year_amount", "本年销售额",
+                MetricType.SALES.getCode(), yearAmount, "元", "realtime", statTime));
+        metrics.add(createMetric(tenantId, "sales_avg_order_value", "客单价",
+                MetricType.SALES.getCode(), avgOrderValue, "元", "realtime", statTime));
+
         return metrics;
     }
 
+    /**
+     * 采购指标（源表 {@code erp_purchase_order}，status：0=草稿 1=待审批 2=已审批 3=已下达
+     * 4=执行中 5=部分入库 6=已完成 7=已取消）。
+     *
+     * <p>口径说明：</p>
+     * <ul>
+     *   <li>今日/本月采购金额 = 对应时间范围内 {@code SUM(total_amount)}；</li>
+     *   <li>待入库采购单数 = 已审批(2)/已下达(3)/执行中(4)/部分入库(5)，即「已进入履约、尚未入库完成」的在途单。</li>
+     * </ul>
+     */
     @Override
     public List<BusinessMetric> collectPurchaseMetrics(Long tenantId, LocalDateTime statTime) {
         List<BusinessMetric> metrics = new ArrayList<>();
-        
-        // 今日采购金额
-        metrics.add(createMetric(tenantId, "purchase_today_amount", "今日采购金额", 
-            MetricType.PURCHASE.getCode(), generateRandomValue(10000, 30000), "元", 
-            "realtime", statTime));
-        
-        // 本月采购金额
-        metrics.add(createMetric(tenantId, "purchase_month_amount", "本月采购金额", 
-            MetricType.PURCHASE.getCode(), generateRandomValue(300000, 500000), "元", 
-            "realtime", statTime));
-        
-        // 待入库采购单数
-        metrics.add(createMetric(tenantId, "purchase_pending_count", "待入库采购单数", 
-            MetricType.PURCHASE.getCode(), generateRandomValue(5, 20), "笔", 
-            "realtime", statTime));
-        
+        LocalDate today = statTime.toLocalDate();
+
+        BigDecimal todayAmount = queryDecimal(
+                "SELECT COALESCE(SUM(total_amount), 0) FROM erp_purchase_order " +
+                "WHERE deleted = 0 AND tenant_id = ? AND order_date::date = ?", tenantId, today);
+        BigDecimal monthAmount = queryDecimal(
+                "SELECT COALESCE(SUM(total_amount), 0) FROM erp_purchase_order " +
+                "WHERE deleted = 0 AND tenant_id = ? " +
+                "  AND date_trunc('month', order_date) = date_trunc('month', ?::timestamp)", tenantId, statTime);
+        BigDecimal pendingCount = queryCount(
+                "SELECT COUNT(*) FROM erp_purchase_order " +
+                "WHERE deleted = 0 AND tenant_id = ? AND status IN (2, 3, 4, 5)", tenantId);
+
+        metrics.add(createMetric(tenantId, "purchase_today_amount", "今日采购金额",
+                MetricType.PURCHASE.getCode(), todayAmount, "元", "realtime", statTime));
+        metrics.add(createMetric(tenantId, "purchase_month_amount", "本月采购金额",
+                MetricType.PURCHASE.getCode(), monthAmount, "元", "realtime", statTime));
+        metrics.add(createMetric(tenantId, "purchase_pending_count", "待入库采购单数",
+                MetricType.PURCHASE.getCode(), pendingCount, "笔", "realtime", statTime));
+
         return metrics;
     }
 
@@ -287,7 +428,7 @@ public class MetricCollectorServiceImpl implements MetricCollectorService {
     }
 
     /**
-     * 财务指标取数兜底：查询异常时记日志并返回 0，避免单个指标取数失败影响其它指标。
+     * 数值类取数兜底：查询异常时记日志并返回 0，避免单个指标取数失败影响其它指标。
      * （注意：返回 0 与「真实值为 0」不可区分，故异常必须留日志。）
      */
     private BigDecimal queryDecimal(String sql, Object... args) {
@@ -295,36 +436,110 @@ public class MetricCollectorServiceImpl implements MetricCollectorService {
             BigDecimal value = jdbcTemplate.queryForObject(sql, BigDecimal.class, args);
             return value != null ? value : BigDecimal.ZERO;
         } catch (Exception e) {
-            log.warn("[财务指标] 取数失败，本次按 0 处理: {}", e.getMessage());
+            log.warn("[指标采集] 取数失败，本次按 0 处理: {}", e.getMessage());
             return BigDecimal.ZERO;
         }
+    }
+
+    /**
+     * 计数类取数兜底：COUNT(*) 先按 Long 取回再转 BigDecimal，
+     * 避免不同驱动对 bigint → BigDecimal 隐式转换的差异；异常处理同 {@link #queryDecimal}。
+     */
+    private BigDecimal queryCount(String sql, Object... args) {
+        try {
+            Long value = jdbcTemplate.queryForObject(sql, Long.class, args);
+            return value != null ? BigDecimal.valueOf(value) : BigDecimal.ZERO;
+        } catch (Exception e) {
+            log.warn("[指标采集] 计数取数失败，本次按 0 处理: {}", e.getMessage());
+            return BigDecimal.ZERO;
+        }
+    }
+
+    /**
+     * 环比计算：{@code (本期 − 上期) ÷ 上期 × 100}。
+     * 上期为 0（或缺失）时环比在数学上无定义，按 0 处理并记 debug 日志，不用 100%/随机数冒充。
+     */
+    private BigDecimal chainRatio(BigDecimal current, BigDecimal previous) {
+        if (current == null || previous == null || previous.signum() == 0) {
+            log.debug("[指标采集] 环比基数缺失（上期为 0），环比按 0 处理");
+            return BigDecimal.ZERO;
+        }
+        return current.subtract(previous)
+                .multiply(BigDecimal.valueOf(100))
+                .divide(previous, 2, RoundingMode.HALF_UP);
     }
 
     @Override
     public List<BusinessMetric> collectAllMetrics(Long tenantId, LocalDateTime statTime) {
         List<BusinessMetric> allMetrics = new ArrayList<>();
-        
+
         allMetrics.addAll(collectOrderMetrics(tenantId, statTime));
         allMetrics.addAll(collectInventoryMetrics(tenantId, statTime));
         allMetrics.addAll(collectUserMetrics(tenantId, statTime));
         allMetrics.addAll(collectSalesMetrics(tenantId, statTime));
         allMetrics.addAll(collectPurchaseMetrics(tenantId, statTime));
         allMetrics.addAll(collectFinanceMetrics(tenantId, statTime));
-        
+
         return allMetrics;
     }
 
+    /**
+     * 实时计算单个指标。
+     *
+     * <p><b>2026-10-01 修复</b>：原先直接返回 {@code generateRandomValue(100, 1000)} 随机数，
+     * 前端按需拉取的实时值全是假的。现改为按 metric_code 前缀路由到对应采集方法取真实值。</p>
+     *
+     * <p>取不到时 metricValue 置 {@code null} 并记 warn（由上层决定如何展示），
+     * **绝不返回 0 或随机数冒充真实值**；status 统一保持 NORMAL（未知指标不代表业务异常）。</p>
+     */
     @Override
     public BusinessMetric calculateRealTimeMetric(String metricCode, Long tenantId) {
-        // 实时计算特定指标
+        LocalDateTime statTime = LocalDateTime.now();
+
         BusinessMetric metric = new BusinessMetric();
         metric.setTenantId(tenantId);
         metric.setMetricCode(metricCode);
-        metric.setMetricValue(generateRandomValue(100, 1000));
         metric.setPeriod("realtime");
-        metric.setStatTime(LocalDateTime.now());
+        metric.setStatTime(statTime);
         metric.setStatus(MetricStatus.NORMAL.getCode());
+
+        BigDecimal value = collectValueByCode(metricCode, tenantId, statTime);
+        if (value == null) {
+            log.warn("[实时指标] 未识别的 metric_code 或该指标已下线，metricValue 置空: {}", metricCode);
+        }
+        metric.setMetricValue(value);
         return metric;
+    }
+
+    /**
+     * 按 metric_code 前缀路由到对应的采集方法，再按 code 精确匹配取值。
+     * 未识别的 code 或已下线指标返回 {@code null}，由调用方决定如何提示。
+     */
+    private BigDecimal collectValueByCode(String metricCode, Long tenantId, LocalDateTime statTime) {
+        if (metricCode == null) {
+            return null;
+        }
+        List<BusinessMetric> candidates;
+        if (metricCode.startsWith("order_")) {
+            candidates = collectOrderMetrics(tenantId, statTime);
+        } else if (metricCode.startsWith("inventory_")) {
+            candidates = collectInventoryMetrics(tenantId, statTime);
+        } else if (metricCode.startsWith("user_")) {
+            candidates = collectUserMetrics(tenantId, statTime);
+        } else if (metricCode.startsWith("sales_")) {
+            candidates = collectSalesMetrics(tenantId, statTime);
+        } else if (metricCode.startsWith("purchase_")) {
+            candidates = collectPurchaseMetrics(tenantId, statTime);
+        } else if (metricCode.startsWith("finance_")) {
+            candidates = collectFinanceMetrics(tenantId, statTime);
+        } else {
+            return null;
+        }
+        return candidates.stream()
+                .filter(m -> metricCode.equals(m.getMetricCode()))
+                .map(BusinessMetric::getMetricValue)
+                .findFirst()
+                .orElse(null);
     }
 
     @Override
@@ -332,7 +547,7 @@ public class MetricCollectorServiceImpl implements MetricCollectorService {
     public int batchCollectAndSave(Long tenantId, List<String> metricTypes) {
         LocalDateTime statTime = LocalDateTime.now();
         List<BusinessMetric> allMetrics = new ArrayList<>();
-        
+
         for (String type : metricTypes) {
             switch (type) {
                 case "order":
@@ -357,17 +572,17 @@ public class MetricCollectorServiceImpl implements MetricCollectorService {
                     log.warn("Unknown metric type: {}", type);
             }
         }
-        
+
         // 批量保存
         if (!allMetrics.isEmpty()) {
             return businessMetricMapper.batchInsertOrUpdate(allMetrics);
         }
-        
+
         return 0;
     }
-    
-    private BusinessMetric createMetric(Long tenantId, String code, String name, 
-                                         String type, BigDecimal value, String unit, 
+
+    private BusinessMetric createMetric(Long tenantId, String code, String name,
+                                         String type, BigDecimal value, String unit,
                                          String period, LocalDateTime statTime) {
         BusinessMetric metric = new BusinessMetric();
         metric.setTenantId(tenantId);
@@ -380,10 +595,5 @@ public class MetricCollectorServiceImpl implements MetricCollectorService {
         metric.setStatTime(statTime);
         metric.setStatus(MetricStatus.NORMAL.getCode());
         return metric;
-    }
-    
-    private BigDecimal generateRandomValue(int min, int max) {
-        int value = min + random.nextInt(max - min);
-        return new BigDecimal(value).setScale(2, RoundingMode.HALF_UP);
     }
 }

@@ -69,7 +69,7 @@ public class InventoryController {
                 request.productId(), request.warehouseId(), request.locationId(),
                 request.batchNo(), request.quantity(), request.traceId(),
                 request.sourceType(), request.sourceId(), request.sourceNo(),
-                request.operatorId(), request.operatorName());
+                request.operatorId(), request.operatorName(), request.unitPrice());
         log.info("库存增加: productId={}, warehouseId={}, qty={}, traceId={}",
                 request.productId(), request.warehouseId(), request.quantity(), request.traceId());
         return Result.ok("增加库存成功");
@@ -147,7 +147,9 @@ public class InventoryController {
             @Schema(description = "来源单据ID") Long sourceId,
             @Schema(description = "来源单据号") String sourceNo,
             @Schema(description = "操作人ID") Long operatorId,
-            @Schema(description = "操作人姓名") String operatorName) {}
+            @Schema(description = "操作人姓名") String operatorName,
+            @Schema(description = "核定成本单价（仅 /increase 使用；不传=无成本，库存单价保持不动，不会按 0 参与加权）")
+            BigDecimal unitPrice) {}
 
     @Schema(description = "冻结/解冻请求")
     public record FreezeRequest(

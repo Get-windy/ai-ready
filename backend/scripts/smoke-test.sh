@@ -56,9 +56,25 @@ echo "  Target: $BASE_URL"
 echo "============================================"
 echo ""
 
+# 就绪探针：必须严格 200 + status=UP。
+# 不能复用 check_endpoint —— 它对 401 一律算通过，而探针恰恰是「401 也算过」导致恒过的地方（审计 C7）。
+# 原先这里打 /api/system/health（该端点不存在，恒 401/404）⇒ 冒烟从未验证过真的就绪。
+check_ready() {
+    local desc="$1" path="$2"
+    local body code payload
+    body=$(curl -s -w '\n%{http_code}' "${BASE_URL}${path}" 2>/dev/null || printf '\n000')
+    code=$(echo "$body" | tail -1)
+    payload=$(echo "$body" | sed '$d')
+    if [[ "$code" == "200" ]] && echo "$payload" | grep -q '"status":"UP"'; then
+        log_pass "$desc (HTTP $code, $payload)"
+    else
+        log_fail "$desc" "${code}${payload:+ $payload}"
+    fi
+}
+
 # ─── 1. 系统基础 ───
 echo "── 系统基础 ──"
-check_endpoint "健康检查" "GET" "/api/system/health" "200" || true
+check_ready "就绪探针(/actuator/health)" "/actuator/health" || true
 
 # ─── 2. 销售退货申请 (修复: timestamp >= varchar) ───
 echo ""

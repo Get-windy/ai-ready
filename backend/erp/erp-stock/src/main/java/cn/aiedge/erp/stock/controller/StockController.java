@@ -91,10 +91,13 @@ public class StockController {
     public Result<Boolean> increaseStock(
             @Parameter(description = "产品ID") @RequestParam Long productId,
             @Parameter(description = "仓库ID") @RequestParam Long warehouseId,
-            @Parameter(description = "增加数量") @RequestParam BigDecimal quantity) {
-        boolean success = stockService.increaseStock(productId, warehouseId, quantity);
+            @Parameter(description = "增加数量") @RequestParam BigDecimal quantity,
+            @Parameter(description = "核定成本单价（可选；不传=保留原库存单价，不按 0 参与加权）")
+            @RequestParam(required = false) BigDecimal unitPrice) {
+        boolean success = stockService.increaseStock(productId, warehouseId, quantity, unitPrice);
         if (success) {
-            log.info("库存增加成功: productId={}, warehouseId={}, quantity={}", productId, warehouseId, quantity);
+            log.info("库存增加成功: productId={}, warehouseId={}, quantity={}, costPrice={}",
+                    productId, warehouseId, quantity, unitPrice);
         }
         return Result.ok(success);
     }

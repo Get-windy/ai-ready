@@ -468,6 +468,44 @@ public class PurchaseReturnServiceImpl extends ServiceImpl<PurchaseReturnMapper,
 
     @Override
     @Transactional(rollbackFor = Exception.class)
+    public boolean deleteReturns(List<Long> ids) {
+        if (ids == null || ids.isEmpty()) {
+            return false;
+        }
+        for (Long id : ids) {
+            PurchaseReturn ret = getById(id);
+            if (ret == null) {
+                throw BusinessException.notFound("退货单不存在: " + id);
+            }
+            // 只有草稿可删：已审批/已完成的退货单已经参与库存与应付冲销
+            if (!ReturnStatus.DRAFT.getCode().equals(ret.getStatus())) {
+                throw BusinessException.badRequest("只有草稿状态的退货单才能删除，当前状态: "
+                        + statusDesc(ret.getStatus()));
+            }
+            // 级联软删明细，避免孤儿明细
+            LambdaQueryWrapper<PurchaseReturnItem> wrapper = new LambdaQueryWrapper<>();
+            wrapper.eq(PurchaseReturnItem::getReturnId, id);
+            returnItemMapper.delete(wrapper);
+            removeById(id);
+        }
+        return true;
+    }
+
+    /** 状态码 → 中文描述（删除失败文案用） */
+    private String statusDesc(Integer status) {
+        if (status == null) {
+            return "未知";
+        }
+        for (ReturnStatus s : ReturnStatus.values()) {
+            if (s.getCode().equals(status)) {
+                return s.getDesc();
+            }
+        }
+        return "未知(" + status + ")";
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
     public void updateStock(Long returnId) {
         PurchaseReturn ret = getById(returnId);
         Long warehouseId = ret.getWarehouseId();
@@ -482,7 +520,8 @@ public class PurchaseReturnServiceImpl extends ServiceImpl<PurchaseReturnMapper,
                 // 会造成两轨单向漂移（2026-09-20 修复）。库存不足由 WMS 侧抛异常并回滚本事务。
                 eventPublisher.publishEvent(new InventoryChangeEvent(
                         InventoryChangeEvent.ChangeType.DECREASE, item.getProductId(), warehouseId, null,
-                        null, qty, "PURCHASE_RETURN", returnId, ret.getReturnNo(), null, null));
+                        null, qty, "PURCHASE_RETURN", returnId, ret.getReturnNo(), null, null,
+                        null)); // 退货出库：只减数量，不动移动平均单价
                 log.info("采购退货回写库存(WMS 过账): 退货单ID={}, 产品ID={}, 仓库ID={}, 数量={}",
                         returnId, item.getProductId(), warehouseId, qty);
             }

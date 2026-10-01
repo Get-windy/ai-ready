@@ -54,9 +54,13 @@ spring:
       mandatory: true
   
   # JPA/Hibernate配置
+  # 2026-10-01：ddl-auto 由 update 改为 none —— 库结构的唯一来源是 Flyway 迁移
+  # （backend/core/api/core-api/src/main/resources/db/migration）。
+  # 留着 update 会让 Hibernate 在启动时和 Flyway 抢着改表结构：迁移记录与实际列不一致、
+  # 交付库结构不可复现，且改坏了没有回滚依据（审计 C4/E4）。
   jpa:
     hibernate:
-      ddl-auto: update
+      ddl-auto: none
     show-sql: false
     properties:
       hibernate:

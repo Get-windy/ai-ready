@@ -117,9 +117,10 @@ public class InventoryServiceImpl implements InventoryService {
     @Transactional(rollbackFor = Exception.class)
     public void increase(Long productId, Long warehouseId, Long locationId, String batchNo,
                          BigDecimal quantity, String traceId, String sourceType,
-                         Long sourceId, String sourceNo, Long operatorId, String operatorName) {
-        log.info("库存增加: productId={}, warehouseId={}, quantity={}, traceId={}",
-                productId, warehouseId, quantity, traceId);
+                         Long sourceId, String sourceNo, Long operatorId, String operatorName,
+                         BigDecimal unitPrice) {
+        log.info("库存增加: productId={}, warehouseId={}, quantity={}, costPrice={}, traceId={}",
+                productId, warehouseId, quantity, unitPrice, traceId);
 
         WmsInventory inventory = selectForUpdate(productId, warehouseId, locationId, batchNo);
 
@@ -136,6 +137,8 @@ public class InventoryServiceImpl implements InventoryService {
             inventory.setQuantity(quantity);
             inventory.setAvailableQuantity(quantity);
             inventory.setFrozenQuantity(BigDecimal.ZERO);
+            // 首笔入库：unit_cost 直接取本次成本（调用方没给成本时留 null，不用 0 冒充）
+            inventory.setUnitCost(unitPrice);
             beforeQty = BigDecimal.ZERO;
             beforeAvailable = BigDecimal.ZERO;
             inventoryMapper.insert(inventory);
@@ -145,6 +148,11 @@ public class InventoryServiceImpl implements InventoryService {
             beforeAvailable = inventory.getAvailableQuantity();
             inventory.setQuantity(inventory.getQuantity().add(quantity));
             inventory.setAvailableQuantity(inventory.getAvailableQuantity().add(quantity));
+            // 移动加权平均成本：新单价 = (旧数量×旧单价 + 本次数量×本次单价) ÷ 新数量。
+            // 只有在**本次带了成本**且旧数量 > 0 时才重算；否则保持原单价 —— 用 0 参与加权
+            // 会把已经算对的平均成本稀释成错数（审计 A2）。
+            inventory.setUnitCost(weightedAverageCost(
+                    beforeQty, inventory.getUnitCost(), quantity, unitPrice));
             int affected = inventoryMapper.updateById(inventory);
             if (affected == 0) {
                 throw new WmsBusinessException("库存更新失败，数据已被修改");
@@ -158,12 +166,36 @@ public class InventoryServiceImpl implements InventoryService {
                 sourceType, sourceId, sourceNo, operatorId, operatorName);
 
         // 镜像增量到 ERP 轨仓库级汇总账 erp_stock（同事务；库位/批次维度丢弃）。
+        // 成本单价一并镜像 —— 否则 ERP 轨的 unit_price 永远进不了采购价（审计 A2）。
         // 返回 false 视为两轨不一致，抛异常回滚，不允许只成功一轨。
-        if (!stockService.increaseStock(productId, warehouseId, quantity)) {
+        if (!stockService.increaseStock(productId, warehouseId, quantity, unitPrice)) {
             throw new WmsBusinessException(
                     String.format("ERP轨库存镜像失败(increaseStock返回false): productId=%d, warehouseId=%d, quantity=%s",
                             productId, warehouseId, quantity));
         }
+    }
+
+    /**
+     * 移动加权平均成本：新单价 = (旧数量×旧单价 + 本次数量×本次单价) ÷ (旧数量+本次数量)。
+     *
+     * <p>三种保持原值的情形（都返回旧单价，不做"按 0 加权"）：
+     * ① 本次没有成本（unitPrice == null）② 旧数量为 0（首笔直接取本次价）
+     * ③ 旧单价缺失（历史行为 null，无法作为加权基数）。</p>
+     */
+    private BigDecimal weightedAverageCost(BigDecimal oldQty, BigDecimal oldPrice,
+                                           BigDecimal inQty, BigDecimal inPrice) {
+        if (inPrice == null) {
+            return oldPrice;
+        }
+        if (oldPrice == null || oldQty == null || oldQty.signum() <= 0) {
+            return inPrice;
+        }
+        BigDecimal newQty = oldQty.add(inQty);
+        if (newQty.signum() <= 0) {
+            return inPrice;
+        }
+        return oldQty.multiply(oldPrice).add(inQty.multiply(inPrice))
+                .divide(newQty, 4, java.math.RoundingMode.HALF_UP);
     }
 
     @Override

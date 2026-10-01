@@ -149,6 +149,12 @@ public class SysOperLogServiceImpl extends ServiceImpl<SysOperLogMapper, SysOper
     // 审计日志不可删除，防止篡改审计记录
     // 仅可通过 cleanLogs() 进行受控的定时清理
 
+    /**
+     * 审计日志的最短保留天数（等保三级要求审计记录留存不少于 6 个月）。
+     * 清理只能删「比这个还旧」的记录，任何请求更短保留期的调用一律拒绝。
+     */
+    private static final int MIN_RETENTION_DAYS = 180;
+
     @Override
     public boolean removeById(Serializable id) {
         throw BusinessException.badRequest("审计日志不可删除");
@@ -190,8 +196,13 @@ public class SysOperLogServiceImpl extends ServiceImpl<SysOperLogMapper, SysOper
 
     @Override
     public int cleanLogs(int days) {
-        if (days < 30) {
-            throw BusinessException.badRequest("日志保留天数不能少于30天");
+        // 2026-10-01（审计 B6）：下限由 30 天提到 180 天。
+        // 原因是等保对审计记录要求**留存不少于 6 个月**，而 30 天的下限意味着
+        // 管理员可以把近半年的操作痕迹一把清掉 —— "审计日志不可删"的防删除保护
+        // （上面那一串 removeById/remove 抛异常）就被这个"受控清理"入口绕过去了。
+        // 清理历史是为了控体积，不是为了让痕迹消失，所以保留下限必须落在合规线上。
+        if (days < MIN_RETENTION_DAYS) {
+            throw BusinessException.badRequest("审计日志保留天数不能少于 " + MIN_RETENTION_DAYS + " 天（等保要求留存≥6个月）");
         }
         LocalDateTime threshold = LocalDateTime.now().minusDays(days);
         int deleted = baseMapper.cleanLogsBeforeDate(threshold.toString());

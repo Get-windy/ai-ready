@@ -112,7 +112,13 @@ public class SaTokenConfig implements WebMvcConfigurer {
                         "/swagger-resources/**",
                         "/v3/api-docs/**",
                         "/favicon.ico",
-                        "/error"
+                        "/error",
+                        // 探针端点（CI 健康检查 / docker healthcheck / 负载均衡就绪检查）：
+                        // 必须匿名可达，否则探针拿到 401 也会被当成"已启动"（见审计 C7）。
+                        // 放行的只有 health 本身；`show-details: when_authorized` 保证未授权者
+                        // 只能看到 status 汇总，看不到数据库/Redis 的明细。
+                        "/actuator/health",
+                        "/actuator/health/**"
                 )
                 .order(0);
 
@@ -201,7 +207,10 @@ public class SaTokenConfig implements WebMvcConfigurer {
                         "/swagger-resources/**",
                         "/v3/api-docs/**",
                         "/favicon.ico",
-                        "/error"
+                        "/error",
+                        // 同 order=0 白名单：探针端点匿名可达（只放行 health）
+                        "/actuator/health",
+                        "/actuator/health/**"
                 )
                 .order(1);
 

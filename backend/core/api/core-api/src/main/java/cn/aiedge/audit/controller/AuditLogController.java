@@ -108,9 +108,9 @@ public class AuditLogController {
 
     @DeleteMapping("/clean")
     @SaCheckPermission("log:audit:delete")
-    @Operation(summary = "清理历史日志")
+    @Operation(summary = "清理历史日志（保留期不得少于 180 天，等保要求留存≥6个月）")
     public Map<String, Object> cleanLogs(
-            @Parameter(description = "保留天数") @RequestParam(defaultValue = "90") int days) {
+            @Parameter(description = "保留天数，最小 180") @RequestParam(defaultValue = "180") int days) {
         int count = auditLogService.cleanLogs(days);
         return Map.of("success", true, "deletedCount", count);
     }

@@ -97,9 +97,12 @@ public class BusinessMetricServiceImpl implements BusinessMetricService {
         dashboard.setCoreMetrics(coreMetrics);
         
         // 趋势图表
+        // 2026-10-01：原来传的 metricCode 是 "order_trend"/"sales_trend" —— 这两个 code
+        // 在指标采集里**根本不存在**，图表只能靠随机数编。改为传真实落库的指标 code
+        // （collectOrderMetrics / collectSalesMetrics 产出的那个），图表才有真实历史可取。
         List<MetricDashboardDTO.MetricChartDTO> charts = new ArrayList<>();
-        charts.add(createTrendChart(tenantId, "order_trend", "订单趋势", "line"));
-        charts.add(createTrendChart(tenantId, "sales_trend", "销售趋势", "line"));
+        charts.add(createTrendChart(tenantId, "order_today_count", "订单趋势", "line"));
+        charts.add(createTrendChart(tenantId, "sales_today_amount", "销售趋势", "line"));
         dashboard.setCharts(charts);
         
         // 告警列表（模拟数据）
@@ -153,19 +156,39 @@ public class BusinessMetricServiceImpl implements BusinessMetricService {
         }
         chart.setXAxis(xAxis);
         
-        // 模拟趋势数据
+        // 真实趋势：近 7 天该指标在 erp_business_metric 里的落库值，每天取当天最后一次采集。
+        // 2026-10-01：原先这里用 `new Random().nextInt(100)+50` 编 7 个点 ——
+        // 看板上的"订单趋势/销售趋势"折线图与真实经营数据毫无关系（审计 D3）。
+        Map<String, BigDecimal> valueByDay = new HashMap<>();
+        try {
+            List<BusinessMetric> history = businessMetricMapper.selectHistoryMetrics(
+                    tenantId, metricCode, "realtime",
+                    now.minusDays(6).toLocalDate().atStartOfDay(), now);
+            for (BusinessMetric m : history) {
+                if (m.getStatTime() == null || m.getMetricValue() == null) {
+                    continue;
+                }
+                // mapper 按 stat_time 升序返回，同一天后写覆盖先写 ⇒ 留当天最后一次采集值
+                valueByDay.put(m.getStatTime().toLocalDate().toString(), m.getMetricValue());
+            }
+        } catch (Exception e) {
+            log.warn("趋势图历史取数失败，本次返回空序列: tenantId={}, metricCode={}, err={}",
+                    tenantId, metricCode, e.getMessage());
+        }
+
         List<MetricDashboardDTO.MetricSeriesDTO> series = new ArrayList<>();
         MetricDashboardDTO.MetricSeriesDTO seriesData = new MetricDashboardDTO.MetricSeriesDTO();
         seriesData.setName(title);
         List<BigDecimal> data = new ArrayList<>();
-        Random random = new Random();
-        for (int i = 0; i < 7; i++) {
-            data.add(new BigDecimal(random.nextInt(100) + 50));
+        for (String day : xAxis) {
+            // 该日无采集记录时补 null（图表上显示断点）—— 不用 0 冒充，
+            // 0 会被读成"那天的订单数真的是 0"，与"那天没采集到"是两回事
+            data.add(valueByDay.get(day));
         }
         seriesData.setData(data);
         series.add(seriesData);
         chart.setSeries(series);
-        
+
         return chart;
     }
 
@@ -264,14 +287,18 @@ public class BusinessMetricServiceImpl implements BusinessMetricService {
     public Map<String, Object> getOrderMetrics(Long tenantId, String period) {
         Map<String, Object> metrics = new HashMap<>();
         
-        // 模拟订单指标数据
-        metrics.put("todayCount", new BigDecimal("156"));
-        metrics.put("todayAmount", new BigDecimal("45680.50"));
-        metrics.put("dayChainRatio", new BigDecimal("12.5"));
-        metrics.put("amountChainRatio", new BigDecimal("8.3"));
-        metrics.put("pendingCount", new BigDecimal("23"));
-        metrics.put("completedCount", new BigDecimal("133"));
-        metrics.put("cancelledCount", new BigDecimal("0"));
+        // 真实取数：交由指标采集服务按 tenant_id 查业务表，本方法只负责 metric_code → 前端 key 的映射。
+        // period 入参保留仅为兼容接口签名（前端按 realtime 调用），采集侧统一按「今日/累计」口径取值。
+        Map<String, BigDecimal> values = toValueMap(
+                metricCollectorService.collectOrderMetrics(tenantId, LocalDateTime.now()));
+        metrics.put("todayCount", values.getOrDefault("order_today_count", BigDecimal.ZERO));
+        metrics.put("todayAmount", values.getOrDefault("order_today_amount", BigDecimal.ZERO));
+        metrics.put("dayChainRatio", values.getOrDefault("order_today_count_chain_ratio", BigDecimal.ZERO));
+        metrics.put("amountChainRatio", values.getOrDefault("order_today_amount_chain_ratio", BigDecimal.ZERO));
+        metrics.put("pendingCount", values.getOrDefault("order_pending_count", BigDecimal.ZERO));
+        metrics.put("completedCount", values.getOrDefault("order_completed_count", BigDecimal.ZERO));
+        // 取消数由采集侧单独产出 order_today_cancelled_count（原硬编码常量已删除）
+        metrics.put("cancelledCount", values.getOrDefault("order_today_cancelled_count", BigDecimal.ZERO));
         
         return metrics;
     }
@@ -280,13 +307,15 @@ public class BusinessMetricServiceImpl implements BusinessMetricService {
     public Map<String, Object> getInventoryMetrics(Long tenantId, String period) {
         Map<String, Object> metrics = new HashMap<>();
         
-        // 模拟库存指标数据
-        metrics.put("totalQuantity", new BigDecimal("12580"));
-        metrics.put("totalValue", new BigDecimal("568420.00"));
-        metrics.put("skuCount", new BigDecimal("356"));
-        metrics.put("lowStockCount", new BigDecimal("12"));
-        metrics.put("outOfStockCount", new BigDecimal("3"));
-        metrics.put("turnoverRate", new BigDecimal("4.2"));
+        // 真实取数：库存总量/价值/SKU/低库存/缺货/周转率均来自 erp_stock 与出库成本，见采集侧口径
+        Map<String, BigDecimal> values = toValueMap(
+                metricCollectorService.collectInventoryMetrics(tenantId, LocalDateTime.now()));
+        metrics.put("totalQuantity", values.getOrDefault("inventory_total_quantity", BigDecimal.ZERO));
+        metrics.put("totalValue", values.getOrDefault("inventory_total_value", BigDecimal.ZERO));
+        metrics.put("skuCount", values.getOrDefault("inventory_sku_count", BigDecimal.ZERO));
+        metrics.put("lowStockCount", values.getOrDefault("inventory_low_stock_count", BigDecimal.ZERO));
+        metrics.put("outOfStockCount", values.getOrDefault("inventory_out_of_stock_count", BigDecimal.ZERO));
+        metrics.put("turnoverRate", values.getOrDefault("inventory_turnover_rate", BigDecimal.ZERO));
         
         return metrics;
     }
@@ -295,13 +324,15 @@ public class BusinessMetricServiceImpl implements BusinessMetricService {
     public Map<String, Object> getUserMetrics(Long tenantId, String period) {
         Map<String, Object> metrics = new HashMap<>();
         
-        // 模拟用户指标数据
-        metrics.put("totalCount", new BigDecimal("2580"));
-        metrics.put("activeToday", new BigDecimal("186"));
-        metrics.put("newToday", new BigDecimal("12"));
-        metrics.put("dayGrowthRate", new BigDecimal("0.47"));
-        metrics.put("activeChainRatio", new BigDecimal("5.2"));
-        metrics.put("onlineCount", new BigDecimal("45"));
+        // 真实取数：来自 sys_user 与 sys_login_log；在线数为「近 30 分钟登录」的近似口径
+        Map<String, BigDecimal> values = toValueMap(
+                metricCollectorService.collectUserMetrics(tenantId, LocalDateTime.now()));
+        metrics.put("totalCount", values.getOrDefault("user_total_count", BigDecimal.ZERO));
+        metrics.put("activeToday", values.getOrDefault("user_active_today", BigDecimal.ZERO));
+        metrics.put("newToday", values.getOrDefault("user_new_today", BigDecimal.ZERO));
+        metrics.put("dayGrowthRate", values.getOrDefault("user_new_today_chain_ratio", BigDecimal.ZERO));
+        metrics.put("activeChainRatio", values.getOrDefault("user_active_today_chain_ratio", BigDecimal.ZERO));
+        metrics.put("onlineCount", values.getOrDefault("user_online_count", BigDecimal.ZERO));
         
         return metrics;
     }
@@ -310,15 +341,35 @@ public class BusinessMetricServiceImpl implements BusinessMetricService {
     public Map<String, Object> getSalesMetrics(Long tenantId, String period) {
         Map<String, Object> metrics = new HashMap<>();
         
-        // 模拟销售指标数据
-        metrics.put("todaySales", new BigDecimal("45680.50"));
-        metrics.put("monthSales", new BigDecimal("1256800.00"));
-        metrics.put("yearSales", new BigDecimal("12568000.00"));
-        metrics.put("monthTarget", new BigDecimal("1500000.00"));
-        metrics.put("completionRate", new BigDecimal("83.8"));
-        metrics.put("avgOrderAmount", new BigDecimal("292.8"));
+        // 真实取数：来自 erp_sale_order 的当日/当月/当年金额与客单价
+        // 注意：monthTarget（月度目标）与 completionRate（完成率）两个 key 已**删除** ——
+        // 全仓不存在销售目标表，无法真实计算，删除而非填 0，待目标表落地后恢复。
+        Map<String, BigDecimal> values = toValueMap(
+                metricCollectorService.collectSalesMetrics(tenantId, LocalDateTime.now()));
+        metrics.put("todaySales", values.getOrDefault("sales_today_amount", BigDecimal.ZERO));
+        metrics.put("monthSales", values.getOrDefault("sales_month_amount", BigDecimal.ZERO));
+        metrics.put("yearSales", values.getOrDefault("sales_year_amount", BigDecimal.ZERO));
+        metrics.put("avgOrderAmount", values.getOrDefault("sales_avg_order_value", BigDecimal.ZERO));
         
         return metrics;
+    }
+
+    /**
+     * 把采集结果按 {@code metric_code} 拍平成 Map，供上面四个方法按前端 key 取名。
+     * 值为 null 的指标不放入 Map，调用方用 {@code getOrDefault(..., ZERO)} 兜底，
+     * 避免前端拿到 null 后报错（真实为 0 与取数失败都会呈现 0，故采集侧必须保留 warn 日志）。
+     */
+    private Map<String, BigDecimal> toValueMap(List<BusinessMetric> metrics) {
+        Map<String, BigDecimal> map = new HashMap<>();
+        if (metrics == null) {
+            return map;
+        }
+        for (BusinessMetric metric : metrics) {
+            if (metric.getMetricCode() != null && metric.getMetricValue() != null) {
+                map.put(metric.getMetricCode(), metric.getMetricValue());
+            }
+        }
+        return map;
     }
 
     private MetricRealTimeDTO convertToRealTimeDTO(BusinessMetric metric) {

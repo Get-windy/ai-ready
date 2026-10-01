@@ -100,7 +100,7 @@ public class StockServiceTest {
         assertNull(existingStock, "测试前库存记录不应存在");
 
         // 执行测试
-        boolean result = stockService.increaseStock(TEST_PRODUCT_ID, TEST_WAREHOUSE_ID, new BigDecimal("50"));
+        boolean result = stockService.increaseStock(TEST_PRODUCT_ID, TEST_WAREHOUSE_ID, new BigDecimal("50"), null);
 
         // 验证结果
         assertTrue(result, "增加库存应成功");
@@ -125,7 +125,7 @@ public class StockServiceTest {
         stockService.save(stock);
 
         // 执行测试
-        boolean result = stockService.increaseStock(TEST_PRODUCT_ID, TEST_WAREHOUSE_ID, new BigDecimal("30"));
+        boolean result = stockService.increaseStock(TEST_PRODUCT_ID, TEST_WAREHOUSE_ID, new BigDecimal("30"), null);
 
         // 验证结果
         assertTrue(result, "增加库存应成功");
@@ -338,7 +338,7 @@ public class StockServiceTest {
         stockService.save(stock);
 
         // 执行测试
-        boolean result = stockService.increaseStock(TEST_PRODUCT_ID, TEST_WAREHOUSE_ID, new BigDecimal("0"));
+        boolean result = stockService.increaseStock(TEST_PRODUCT_ID, TEST_WAREHOUSE_ID, new BigDecimal("0"), null);
 
         // 验证结果
         assertFalse(result, "增加数量为0时应返回false");
@@ -360,7 +360,7 @@ public class StockServiceTest {
         stockService.save(stock);
 
         // 执行测试
-        boolean result = stockService.increaseStock(TEST_PRODUCT_ID, TEST_WAREHOUSE_ID, new BigDecimal("-10"));
+        boolean result = stockService.increaseStock(TEST_PRODUCT_ID, TEST_WAREHOUSE_ID, new BigDecimal("-10"), null);
 
         // 验证结果
         assertFalse(result, "增加数量为负数时应返回false");
@@ -427,7 +427,7 @@ public class StockServiceTest {
         stockService.save(stock);
 
         // 执行测试
-        boolean result = stockService.increaseStock(TEST_PRODUCT_ID, TEST_WAREHOUSE_ID, null);
+        boolean result = stockService.increaseStock(TEST_PRODUCT_ID, TEST_WAREHOUSE_ID, null, null);
 
         // 验证结果
         assertFalse(result, "增加数量为null时应返回false");
@@ -498,7 +498,7 @@ public class StockServiceTest {
         stockService.save(stock);
 
         // 执行增加和减少操作
-        stockService.increaseStock(TEST_PRODUCT_ID, TEST_WAREHOUSE_ID, new BigDecimal("50"));
+        stockService.increaseStock(TEST_PRODUCT_ID, TEST_WAREHOUSE_ID, new BigDecimal("50"), null);
         stockService.decreaseStock(TEST_PRODUCT_ID, TEST_WAREHOUSE_ID, new BigDecimal("30"));
 
         // 验证结果

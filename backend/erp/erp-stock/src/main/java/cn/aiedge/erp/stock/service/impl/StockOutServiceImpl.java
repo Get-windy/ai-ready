@@ -272,7 +272,8 @@ public class StockOutServiceImpl extends ServiceImpl<StockOutMapper, StockOut> i
                 if (it.getProductId() == null || it.getQuantity() == null || it.getQuantity().signum() <= 0) continue;
                 applicationEventPublisher.publishEvent(new InventoryChangeEvent(
                         InventoryChangeEvent.ChangeType.DECREASE, it.getProductId(), d.getWarehouseId(), null,
-                        it.getBatchCode(), it.getQuantity(), "STOCK_OUT", id, d.getStockOutNo(), d.getHandlerId(), d.getHandlerName()));
+                        it.getBatchCode(), it.getQuantity(), "STOCK_OUT", id, d.getStockOutNo(), d.getHandlerId(), d.getHandlerName(),
+                        null)); // 其他出库：只减数量，不参与移动平均重算
             }
         }
         return d;

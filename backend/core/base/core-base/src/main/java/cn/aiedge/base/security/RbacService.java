@@ -147,11 +147,18 @@ public class RbacService {
             return userId.equals(dataCreateBy);
         }
 
-        // 本部门/本部门及下级数据权限需要 dataDeptId 参数
-        // 当前调用未传入 dataDeptId 时，默认放行（向后兼容）
-        // 建议使用新增的重载方法 checkDataPermission(userId, tenantId, createBy, scope, dataDeptId)
-        log.debug("部门级数据权限缺少 dataDeptId，默认放行 userId={}", userId);
-        return true;
+        // 本部门/本部门及下级需要 dataDeptId 才能判定。
+        // 2026-10-01：原先此处「缺参数即放行」是 fail-open —— 拿不到部门就当作有权限，
+        // 与「范围越小越安全」的取向相反。改为由创建人反查其部门后交给带 dataDeptId 的重载，
+        // 查不到部门时由重载按拒绝处理（dataDeptId 为 null ⇒ 不相等 ⇒ false）。
+        Long dataDeptId = null;
+        if (dataCreateBy != null) {
+            cn.aiedge.base.entity.SysUser creator = userService.getById(dataCreateBy);
+            if (creator != null) {
+                dataDeptId = creator.getDeptId();
+            }
+        }
+        return checkDataPermission(userId, dataTenantId, dataCreateBy, dataScope, dataDeptId);
     }
 
     /**
@@ -190,7 +197,9 @@ public class RbacService {
             return isDescendantDept(user.getDeptId(), dataDeptId);
         }
 
-        return true;
+        // 4=自定义（需表上下文，本方法无从判定）或未知取值：一律拒绝，不再 fail-open
+        log.debug("无法判定的数据权限范围，按拒绝处理: userId={}, dataScope={}", userId, dataScope);
+        return false;
     }
 
     /**

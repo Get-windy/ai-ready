@@ -24,14 +24,17 @@ public interface StockService extends IService<Stock> {
     Stock getStockDetail(Long productId, Long warehouseId);
 
     /**
-     * 库存增加
+     * 库存增加（仓库级汇总账）。
      *
      * @param productId 产品ID
      * @param warehouseId 仓库ID
      * @param quantity 增加数量
+     * @param unitPrice 本次入库的**核定成本单价**；null 表示调用方没有可靠成本 ——
+     *                  此时数量照增、{@code unit_price} 保持不动（绝不按 0 参与移动加权，
+     *                  那样会把已算对的平均成本稀释成错数）。采购入库必须带（审计 A2）。
      * @return 操作结果
      */
-    boolean increaseStock(Long productId, Long warehouseId, java.math.BigDecimal quantity);
+    boolean increaseStock(Long productId, Long warehouseId, java.math.BigDecimal quantity, java.math.BigDecimal unitPrice);
 
     /**
      * 库存减少

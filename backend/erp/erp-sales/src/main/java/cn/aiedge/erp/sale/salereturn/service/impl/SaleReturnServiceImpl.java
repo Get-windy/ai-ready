@@ -467,7 +467,8 @@ public class SaleReturnServiceImpl extends ServiceImpl<SaleReturnMapper, SaleRet
             applicationEventPublisher.publishEvent(new InventoryChangeEvent(
                     InventoryChangeEvent.ChangeType.DECREASE, item.getProductId(), returnOrder.getWarehouseId(), null,
                     null, qty, "SALE_RETURN_APPLY_CANCEL", returnOrder.getId(), returnOrder.getReturnNo(),
-                    returnOrder.getHandlerId(), returnOrder.getHandlerName()));
+                    returnOrder.getHandlerId(), returnOrder.getHandlerName(),
+                    null)); // 取消回冲：只减数量，不动移动平均单价
             log.info("销售退货取消触发库存回冲: returnNo=" + returnOrder.getReturnNo()
                     + ", productId=" + item.getProductId() + ", qty=" + qty);
         }
@@ -622,6 +623,52 @@ public class SaleReturnServiceImpl extends ServiceImpl<SaleReturnMapper, SaleRet
         saleReturnItemMapper.deleteById(itemId);
 
         calculateTotals(item.getReturnId());
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public void deleteReturn(Long returnId) {
+        SaleReturn returnOrder = this.getById(returnId);
+        if (returnOrder == null) {
+            throw BusinessException.notFound("退货申请单不存在");
+        }
+        // 只有草稿可删：单据一旦提交/审核，已经参与库存与应收冲销，删除即数据错乱
+        if (!Integer.valueOf(0).equals(returnOrder.getStatus())) {
+            throw BusinessException.badRequest(
+                    "只有草稿状态的退货申请单才能删除，当前状态: " + statusText(returnOrder.getStatus()));
+        }
+        // 级联软删明细：原先只删主表，明细会变成孤儿（审计实测 22 条）
+        LambdaQueryWrapper<SaleReturnItem> wrapper = new LambdaQueryWrapper<>();
+        wrapper.eq(SaleReturnItem::getReturnId, returnId);
+        saleReturnItemMapper.delete(wrapper);
+        removeById(returnId);
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public boolean deleteReturns(List<Long> ids) {
+        if (ids == null || ids.isEmpty()) {
+            return false;
+        }
+        for (Long id : ids) {
+            deleteReturn(id);
+        }
+        return true;
+    }
+
+    /** 删除失败文案里的状态描述（与前端 STATUS_MAP 同一口径） */
+    private String statusText(Integer status) {
+        if (status == null) {
+            return "未知";
+        }
+        switch (status) {
+            case 0: return "草稿";
+            case 1: return "审核中";
+            case 2: return "审核通过";
+            case 3: return "已完成";
+            case 4: return "已取消";
+            default: return "未知(" + status + ")";
+        }
     }
 
     @Override

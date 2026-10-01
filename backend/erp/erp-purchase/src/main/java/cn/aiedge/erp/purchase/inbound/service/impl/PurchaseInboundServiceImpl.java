@@ -227,6 +227,16 @@ public class PurchaseInboundServiceImpl extends ServiceImpl<PurchaseInboundMappe
         if (order == null) {
             throw BusinessException.notFound("采购订单不存在: " + orderId);
         }
+        // 状态前置：只有「已开始履行」的订单能收货。
+        // 原实现只查订单存在 ⇒ 对已取消(4)/已完成(6)的订单也能点「收货」，生成一张 0 明细草稿入库单
+        // 污染单据流（配送工作台行级「收货」原先对任何状态都渲染）。
+        // 口径按 PurchaseOrderServiceImpl / 前端 ORDER_STATUS_MAP 的既有编码（**不是** enums/OrderStatus，
+        // 那份枚举 4=执行中、7=已取消，与本模块实际写入的 4=已取消相矛盾且全仓无引用）。
+        Integer orderStatus = order.getStatus();
+        if (orderStatus != null && (orderStatus == 4 || orderStatus == 6)) {
+            throw BusinessException.badRequest("采购订单已" + (orderStatus == 4 ? "取消" : "完成")
+                    + "，不能再收货: " + order.getOrderNo());
+        }
         PurchaseInbound inbound = new PurchaseInbound();
         inbound.setOrderId(orderId);
         inbound.setOrderNo(order.getOrderNo());
@@ -269,6 +279,11 @@ public class PurchaseInboundServiceImpl extends ServiceImpl<PurchaseInboundMappe
             item.setTaxRate(oi.getTaxRate() == null ? BigDecimal.ZERO : oi.getTaxRate());
             item.setRemark(oi.getRemark());
             items.add(item);
+        }
+        // 空明细拦截：订单已收满（或全部明细都已收完）时不再生成「0 明细草稿入库单」。
+        // 这类单据没有任何商品行，既不能入库也不能记账，只能人工删除，是纯粹的脏数据来源。
+        if (items.isEmpty()) {
+            throw BusinessException.badRequest("该采购订单没有待收货明细（已收满），无需生成入库单: " + order.getOrderNo());
         }
         log.info("由采购订单生成入库单: orderId={}, orderNo={}, 待收明细 {} 行", orderId, order.getOrderNo(), items.size());
         return createInbound(inbound, items);
@@ -726,6 +741,44 @@ public class PurchaseInboundServiceImpl extends ServiceImpl<PurchaseInboundMappe
 
     @Override
     @Transactional(rollbackFor = Exception.class)
+    public boolean deleteInbounds(List<Long> ids) {
+        if (ids == null || ids.isEmpty()) {
+            return false;
+        }
+        for (Long id : ids) {
+            PurchaseInbound inbound = getById(id);
+            if (inbound == null) {
+                throw BusinessException.notFound("入库单不存在: " + id);
+            }
+            // 只有草稿可删：已审批/已收货/已入库的单据已经参与库存与应付，删除即账实不符
+            if (!InboundStatus.DRAFT.getCode().equals(inbound.getStatus())) {
+                throw BusinessException.badRequest("只有草稿状态的入库单才能删除，当前状态: "
+                        + statusDesc(inbound.getStatus()));
+            }
+            // 级联软删明细，避免孤儿明细
+            LambdaQueryWrapper<PurchaseInboundItem> wrapper = new LambdaQueryWrapper<>();
+            wrapper.eq(PurchaseInboundItem::getInboundId, id);
+            inboundItemMapper.delete(wrapper);
+            removeById(id);
+        }
+        return true;
+    }
+
+    /** 状态码 → 中文描述（删除失败文案用） */
+    private String statusDesc(Integer status) {
+        if (status == null) {
+            return "未知";
+        }
+        for (InboundStatus s : InboundStatus.values()) {
+            if (s.getCode().equals(status)) {
+                return s.getDesc();
+            }
+        }
+        return "未知(" + status + ")";
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
     public void updateStock(Long inboundId) {
         List<PurchaseInboundItem> items = getItems(inboundId);
         PurchaseInbound inbound = getById(inboundId);
@@ -736,13 +789,36 @@ public class PurchaseInboundServiceImpl extends ServiceImpl<PurchaseInboundMappe
         for (PurchaseInboundItem item : items) {
             BigDecimal qty = item.getInboundQuantity();
             if (qty != null && qty.compareTo(BigDecimal.ZERO) > 0 && item.getProductId() != null) {
-                // TODO-P0 库存收敛：仓库入库改由 WMS InventoryService 统一过账（唯一写入口），不再直写 erp_stock
+                // 成本随事件一起入账（审计 A2）：优先取费用分摊后的 unit_cost，未分摊时退回采购单价 unit_price。
+                // 不带成本的话，erp_stock.unit_price 永远进不了采购价 —— 移动加权平均拿不到输入，
+                // 出库成本与毛利整条链跟着错（这是 A 组「钱与货」的第一个缺口）。
+                BigDecimal cost = resolveInboundCost(item);
+                // 库存收敛：仓库入库改由 WMS InventoryService 统一过账（唯一写入口），不再直写 erp_stock
                 applicationEventPublisher.publishEvent(new InventoryChangeEvent(
                         InventoryChangeEvent.ChangeType.INCREASE, item.getProductId(), warehouseId, null,
-                        null, qty, "PURCHASE_INBOUND", inboundId, inbound.getInboundNo(), null, null));
-                log.info("采购入库触发库存入账事件: 入库单ID={}, 产品ID={}, 数量={}", inboundId, item.getProductId(), qty);
+                        null, qty, "PURCHASE_INBOUND", inboundId, inbound.getInboundNo(), null, null, cost));
+                log.info("采购入库触发库存入账事件: 入库单ID={}, 产品ID={}, 数量={}, 成本单价={}",
+                        inboundId, item.getProductId(), qty, cost);
             }
         }
+    }
+
+    /**
+     * 入库明细的**核定成本单价**（库存入账用，审计 A2）。
+     *
+     * <p>口径：优先 `unit_cost`（费用分摊后成本，当前普遍为 0 = 未分摊），
+     * 未分摊时退回 `unit_price`（采购单价，即 Odoo 的「收货即按 PO 价入层」口径）。
+     * 两者都取不到时返回 null —— 让库存侧保留原单价，而不是按 0 参与移动加权
+     * （按 0 加权会把已算对的平均成本稀释成错数）。</p>
+     */
+    private BigDecimal resolveInboundCost(PurchaseInboundItem item) {
+        if (item.getUnitCost() != null && item.getUnitCost().compareTo(BigDecimal.ZERO) > 0) {
+            return item.getUnitCost();
+        }
+        if (item.getUnitPrice() != null && item.getUnitPrice().compareTo(BigDecimal.ZERO) > 0) {
+            return item.getUnitPrice();
+        }
+        return null;
     }
 
     /**
@@ -757,9 +833,10 @@ public class PurchaseInboundServiceImpl extends ServiceImpl<PurchaseInboundMappe
             if (qty != null && qty.compareTo(BigDecimal.ZERO) > 0 && item.getProductId() != null && warehouseId != null) {
                 // 与 updateStock 对称：反向回冲同样走 WMS 唯一写入口（发事件），不再直写 erp_stock。
                 // 此前正向走 WMS 双写、反向只写 ERP 单轨，每次「取消入库」都会制造一次单向漂移（2026-09-20 修复）
+                // 回冲只减数量，不参与成本重算（unitPrice 传 null —— 出库不会改变移动平均单价）
                 applicationEventPublisher.publishEvent(new InventoryChangeEvent(
                         InventoryChangeEvent.ChangeType.DECREASE, item.getProductId(), warehouseId, null,
-                        null, qty, "PURCHASE_INBOUND_CANCEL", inboundId, inbound.getInboundNo(), null, null));
+                        null, qty, "PURCHASE_INBOUND_CANCEL", inboundId, inbound.getInboundNo(), null, null, null));
                 log.info("采购入库取消回冲库存(WMS 过账): 入库单ID={}, 产品ID={}, 仓库ID={}, 数量={}",
                         inboundId, item.getProductId(), warehouseId, qty);
             }

@@ -43,6 +43,16 @@ public class StockServiceImpl extends ServiceImpl<StockMapper, Stock> implements
     private WarehouseMapper warehouseMapper;
 
     /**
+     * 年度关账判定 —— **复用财务期初同一套口径**，不在这里重写一遍「该年度是否已全部关账」。
+     *
+     * <p>用 {@link org.springframework.beans.factory.ObjectProvider} 容忍"财务模块未部署"：
+     * 拿不到实现时不做拦截（与改造前行为一致）。绝不因为一个跨模块依赖缺失就让库存期初录不进去 ——
+     * 这是本仓既有的可选依赖写法（对照 `BusinessAccountingServiceImpl` 对 `TradeCreditTermProvider` 的用法）。</p>
+     */
+    @Autowired
+    private org.springframework.beans.factory.ObjectProvider<cn.aiedge.erp.finance.initial.service.InitialFinanceService> initialFinanceServiceProvider;
+
+    /**
      * 默认库存预警阈值（从配置文件读取）
      */
     @Value("${stock.alert.low-stock-threshold:10}")
@@ -57,13 +67,38 @@ public class StockServiceImpl extends ServiceImpl<StockMapper, Stock> implements
         return this.getOne(queryWrapper);
     }
 
+    /**
+     * 悲观锁读取库存行（{@code SELECT ... FOR UPDATE}）——**只用于写路径**。
+     *
+     * <p><b>为什么必须加（审计 A1，2026-10-01）</b>：本类所有变更都是
+     * 「读出数量 → 加减 → updateById」。没有行锁时两个并发请求会各自读到同一份旧值、
+     * 各写各的：后写者的 UPDATE 覆盖先写者的结果（经典 lost update），
+     * 表现为库存少扣 / 超卖，而且**没有任何报错**。</p>
+     *
+     * <p>口径与 WMS 轨的 {@code InventoryServiceImpl#selectForUpdate} 一致（那里一直是这么做的）；
+     * 本次把 ERP 轨的仓库级汇总账补齐到同一水位。行锁只在事务内有效，
+     * 本类方法均标注了 {@code @Transactional}。</p>
+     *
+     * <p>行不存在时返回 null（首笔入库需要 insert），此时并发插入由
+     * {@code uk_erp_stock_tenant_product_warehouse} 部分唯一索引兜底，不会插出重复行。</p>
+     */
+    private Stock selectForUpdate(Long productId, Long warehouseId) {
+        QueryWrapper<Stock> qw = new QueryWrapper<>();
+        qw.eq("product_id", productId)
+                .eq("warehouse_id", warehouseId)
+                .eq("deleted", 0)
+                .last("FOR UPDATE");
+        return this.getOne(qw, false);
+    }
+
     @Override
-    public boolean increaseStock(Long productId, Long warehouseId, java.math.BigDecimal quantity) {
+    public boolean increaseStock(Long productId, Long warehouseId, java.math.BigDecimal quantity,
+                                 java.math.BigDecimal unitPrice) {
         if (quantity == null || quantity.compareTo(BigDecimal.ZERO) <= 0) {
             return false;
         }
 
-        Stock stock = getStockDetail(productId, warehouseId);
+        Stock stock = selectForUpdate(productId, warehouseId);
         if (stock == null) {
             // 如果库存记录不存在，创建新的库存记录
             stock = new Stock();
@@ -72,15 +107,34 @@ public class StockServiceImpl extends ServiceImpl<StockMapper, Stock> implements
             stock.setQuantity(quantity);
             stock.setAvailableQuantity(quantity);
             stock.setFrozenQuantity(BigDecimal.ZERO);
+            // 首笔入库：成本单价直接取本次核定成本（调用方没给成本时留空，不用 0 冒充 ——
+            // 「没给」与「明确给了 0」是两回事，后者同样是有效输入）
+            if (unitPrice != null) {
+                stock.setUnitPrice(unitPrice);
+            }
             // 本方法只收 id（调用方如 wms 的 ERP 轨镜像无从传名称）⇒ 快照必须自己查档案补
             fillSnapshot(stock);
             return this.save(stock);
         } else {
             // 更新现有库存
-            BigDecimal newQuantity = stock.getQuantity().add(quantity);
+            BigDecimal oldQty = stock.getQuantity() != null ? stock.getQuantity() : BigDecimal.ZERO;
+            BigDecimal oldPrice = stock.getUnitPrice() != null ? stock.getUnitPrice() : BigDecimal.ZERO;
+            BigDecimal newQuantity = oldQty.add(quantity);
             BigDecimal newAvailableQuantity = stock.getAvailableQuantity().add(quantity);
             stock.setQuantity(newQuantity);
             stock.setAvailableQuantity(newAvailableQuantity);
+            // 移动加权平均成本：新单价 = (旧数量×旧单价 + 本次数量×本次单价) ÷ 新数量。
+            // 只有本次带了成本才重算 —— 否则保留原单价，避免用 0 稀释已算对的平均成本（审计 A2）。
+            // ⚠️ 判据是 unitPrice != null（而不是 "> 0"）：调用方明确给的 0 也要参与加权
+            //    （例如无偿受赠/盘盈按 0 成本入账），而"没给"与"给了 0"是两回事。
+            if (unitPrice != null && newQuantity.signum() > 0) {
+                if (oldQty.signum() > 0) {
+                    stock.setUnitPrice(oldQty.multiply(oldPrice).add(quantity.multiply(unitPrice))
+                            .divide(newQuantity, 4, RoundingMode.HALF_UP));
+                } else {
+                    stock.setUnitPrice(unitPrice);
+                }
+            }
             // 顺带自愈历史空快照行（已完整的行不查库、不改值）
             fillSnapshot(stock);
             return this.updateById(stock);
@@ -93,7 +147,7 @@ public class StockServiceImpl extends ServiceImpl<StockMapper, Stock> implements
             return false;
         }
 
-        Stock stock = getStockDetail(productId, warehouseId);
+        Stock stock = selectForUpdate(productId, warehouseId);
         if (stock == null || stock.getAvailableQuantity().compareTo(quantity) < 0) {
             return false; // 库存不足
         }
@@ -123,6 +177,9 @@ public class StockServiceImpl extends ServiceImpl<StockMapper, Stock> implements
                 .eq("deleted", 0);
         if (StringUtils.hasText(movement.getBatchNo())) qw.eq("batch_no", movement.getBatchNo());
         if (movement.getValidityDate() != null) qw.eq("validity_date", movement.getValidityDate());
+        // 行锁：本方法要按「旧数量 × 旧单价 + 本次数量 × 本次单价」重算移动加权平均单价，
+        // 读改写之间若被并发插入/更新打断，算出的单价会丢掉对方的成本（审计 A1）。
+        qw.last("FOR UPDATE");
         Stock exist = this.getOne(qw, false);
 
         if (exist == null) {
@@ -185,6 +242,9 @@ public class StockServiceImpl extends ServiceImpl<StockMapper, Stock> implements
                 .eq("warehouse_id", warehouseId)
                 .eq("deleted", 0);
         if (StringUtils.hasText(movement.getBatchNo())) qw.eq("batch_no", movement.getBatchNo());
+        // 行锁：出库是「查可用量 → 判断够不够 → 扣减」的读改写，
+        // 不加锁时两个并发出库会各自读到同一份可用量、都判定"够"，双双扣减 ⇒ 超卖（审计 A1）
+        qw.last("FOR UPDATE");
         Stock exist = this.getOne(qw, false);
         if (exist == null) return false;
 
@@ -201,7 +261,7 @@ public class StockServiceImpl extends ServiceImpl<StockMapper, Stock> implements
             return false;
         }
 
-        Stock stock = getStockDetail(productId, warehouseId);
+        Stock stock = selectForUpdate(productId, warehouseId);
         if (stock == null || stock.getAvailableQuantity().compareTo(quantity) < 0) {
             return false; // 可用库存不足
         }
@@ -219,7 +279,7 @@ public class StockServiceImpl extends ServiceImpl<StockMapper, Stock> implements
             return false;
         }
 
-        Stock stock = getStockDetail(productId, warehouseId);
+        Stock stock = selectForUpdate(productId, warehouseId);
         if (stock == null || stock.getFrozenQuantity().compareTo(quantity) < 0) {
             return false; // 冻结库存不足
         }
@@ -237,7 +297,7 @@ public class StockServiceImpl extends ServiceImpl<StockMapper, Stock> implements
             return false;
         }
 
-        Stock stock = getStockDetail(productId, warehouseId);
+        Stock stock = selectForUpdate(productId, warehouseId);
         if (stock == null) {
             stock = new Stock();
             stock.setProductId(productId);
@@ -347,6 +407,12 @@ public class StockServiceImpl extends ServiceImpl<StockMapper, Stock> implements
             return;
         }
         for (InitialStockDTO dto : initialStockList) {
+            // 关账保护：目标年度已全部关账（已月结）时不允许新增/覆盖期初（审计 08 模块 P1）。
+            // 未指定年度时补**当前会计年**，这样"新录入的期初"天然带上年度，不会因为漏传而被放行。
+            if (dto.getInitialPeriodYear() == null) {
+                dto.setInitialPeriodYear(java.time.LocalDate.now().getYear());
+            }
+            assertInitialPeriodEditable(dto.getInitialPeriodYear());
             // 同商品 + 同仓库已存在期初行 → 走更新，避免重复期初行
             Stock existingStock = findInitialStock(dto.getProductId(), dto.getWarehouseId());
             if (existingStock != null) {
@@ -378,6 +444,8 @@ public class StockServiceImpl extends ServiceImpl<StockMapper, Stock> implements
         if (existingStock == null || existingStock.getIsInitial() == null || existingStock.getIsInitial() != 1) {
             return;
         }
+        // 关账保护：以**行上已有的年度**为准（不看请求体 —— 否则改个年度就能绕过锁定期）
+        assertInitialPeriodEditable(existingStock.getInitialPeriodYear());
         // ⚠️ 用 LambdaUpdateWrapper 显式 set 每一列：MyBatis-Plus 的 updateById **忽略 null 字段**，
         //    会导致「清空生产日期 / 有效期至 / 备注」静默失效（改了等于没改）。
         //    这里 null 也会被写入，因此「清空」是本页可表达的语义。
@@ -413,6 +481,8 @@ public class StockServiceImpl extends ServiceImpl<StockMapper, Stock> implements
                 || existingStock.getIsInitial() != 1) {
             return false;
         }
+        // 关账保护：与新增/修改同口径 —— 已月结年度的期初不允许删（删掉等于凭空抹掉账实起点）
+        assertInitialPeriodEditable(existingStock.getInitialPeriodYear());
         return this.removeById(id);
     }
 
@@ -448,5 +518,37 @@ public class StockServiceImpl extends ServiceImpl<StockMapper, Stock> implements
         stock.setRemark(dto.getRemark());
         // 期初数量全部计入可用数量（期初不设冻结）
         stock.setAvailableQuantity(dto.getQuantity());
+        // 归属年度：前端未传时保留原值（更新场景），新增场景由 saveInitialStock 兜底为当前会计年
+        if (dto.getInitialPeriodYear() != null) {
+            stock.setInitialPeriodYear(dto.getInitialPeriodYear());
+        }
+    }
+
+    /**
+     * 期初库存的**关账保护**（审计 08 模块 P1：已月结年度仍可改期初数量/单价）。
+     *
+     * <p>判定口径**不另立**：直接问财务的 {@code InitialFinanceService#periodStatus(year)} ——
+     * 「该年度只要还有一个开启期间就允许；全部关闭（已月结）才禁止」，与财务期初页给出的
+     * 提示语完全一致（"如需调整请先到《会计期间》开启对应期间"）。</p>
+     *
+     * <p>业界依据：金蝶「账户初始数据仅允许在启用期间录入或修改；如已完成结账，需先反结账至
+     * 启用期间再操作」，且「只有出纳管理、库存管理都没结账才能编辑」；用友「已记账后不能改期初，
+     * 要改须恢复记账到期初」。即：**期初的锁定点就是期间结账，库存与财务同受一套约束**。</p>
+     *
+     * <p>年度为空（存量数据）或财务模块不可用时**放行**：这是"宁可漏拦、不可误拦"的选择 ——
+     * 期初录不进去是业务停顿，比少拦一次更难接受；且页面会在录入时补上年度。</p>
+     */
+    private void assertInitialPeriodEditable(Integer periodYear) {
+        if (periodYear == null) {
+            return;
+        }
+        cn.aiedge.erp.finance.initial.service.InitialFinanceService finance = initialFinanceServiceProvider.getIfAvailable();
+        if (finance == null) {
+            return;
+        }
+        cn.aiedge.erp.finance.initial.vo.PeriodStatusVO status = finance.periodStatus(periodYear);
+        if (status != null && !status.isEditable()) {
+            throw new cn.aiedge.common.exception.BusinessException(status.getReason());
+        }
     }
 }

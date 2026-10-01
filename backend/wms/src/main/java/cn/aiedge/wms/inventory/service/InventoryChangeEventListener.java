@@ -29,7 +29,9 @@ public class InventoryChangeEventListener {
         if (e.getType() == InventoryChangeEvent.ChangeType.INCREASE) {
             inventoryService.increase(e.getProductId(), e.getWarehouseId(), e.getLocationId(), e.getBatchNo(),
                     e.getQuantity(), java.util.UUID.randomUUID().toString(), e.getSourceType(), e.getSourceId(), e.getSourceNo(),
-                    e.getOperatorId(), e.getOperatorName());
+                    e.getOperatorId(), e.getOperatorName(),
+                    // 成本随事件一路带到 WMS 轨与 ERP 轨，采购成本才能进库存（审计 A2）
+                    e.getUnitPrice());
         } else {
             inventoryService.decrease(e.getProductId(), e.getWarehouseId(), e.getLocationId(), e.getBatchNo(),
                     e.getQuantity(), java.util.UUID.randomUUID().toString(), e.getSourceType(), e.getSourceId(), e.getSourceNo(),

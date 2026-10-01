@@ -146,10 +146,12 @@ spring:
         max-wait: -1ms
 
   # 数据库配置 (PostgreSQL)
+  # 2026-10-01：口令不再写死在仓库里，改由环境变量注入（与 application-prod.yml 同一约定：
+  # 不给默认值 ⇒ 未注入时启动即失败，而不是悄悄用仓库里的弱口令连上）。
   datasource:
     url: jdbc:postgresql://localhost:5432/devdb?useUnicode=true&characterEncoding=utf8
     username: devuser
-    password: Dev@2026#Local
+    password: ${DB_PASSWORD}
     driver-class-name: org.postgresql.Driver
     hikari:
       # Pool sizing - increased for better concurrency handling

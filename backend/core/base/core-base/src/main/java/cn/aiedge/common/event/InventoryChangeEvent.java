@@ -25,9 +25,25 @@ public class InventoryChangeEvent {
     private final Long operatorId;
     private final String operatorName;
 
+    /**
+     * 本次入库的**核定成本单价**（仅 INCREASE 有意义；DECREASE 传 null）。
+     *
+     * <p><b>为什么必须有这个字段（审计 A2，2026-10-01）</b>：事件原先只带数量，
+     * WMS 监听到之后一路 {@code increase(productId, warehouseId, quantity)} —— 成本在事件里
+     * 就丢了。后果是 {@code erp_stock.unit_price} 永远保持建行时的值（多数行为 NULL/0），
+     * 而 {@code StockServiceImpl.recordStockIn} 里那套移动加权平均**拿不到输入**：
+     * 采购价再准，也进不了库存账，进而毛利只能退回去取商品档案价（审计 A3）。
+     * 这里把成本随事件一起带过去，是「采购成本入库存」这条链的第一个缺口。</p>
+     *
+     * <p><b>null 的语义</b>：调用方**没有可靠成本**（例如销售出库、退货回冲、换货出库）。
+     * 此时库存数量照常增减，但 {@code unit_price} 保持不动 —— 绝不能按 0 参与加权，
+     * 那会把已算对的移动平均单价稀释成错数。</p>
+     */
+    private final BigDecimal unitPrice;
+
     public InventoryChangeEvent(ChangeType type, Long productId, Long warehouseId, Long locationId,
                                 String batchNo, BigDecimal quantity, String sourceType, Long sourceId,
-                                String sourceNo, Long operatorId, String operatorName) {
+                                String sourceNo, Long operatorId, String operatorName, BigDecimal unitPrice) {
         this.type = type;
         this.productId = productId;
         this.warehouseId = warehouseId;
@@ -39,6 +55,7 @@ public class InventoryChangeEvent {
         this.sourceNo = sourceNo;
         this.operatorId = operatorId;
         this.operatorName = operatorName;
+        this.unitPrice = unitPrice;
     }
 
     public ChangeType getType() { return type; }
@@ -52,4 +69,5 @@ public class InventoryChangeEvent {
     public String getSourceNo() { return sourceNo; }
     public Long getOperatorId() { return operatorId; }
     public String getOperatorName() { return operatorName; }
+    public BigDecimal getUnitPrice() { return unitPrice; }
 }

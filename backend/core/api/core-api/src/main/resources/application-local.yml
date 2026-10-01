@@ -63,16 +63,19 @@ spring:
       validation-query: SELECT 1
 
   # JPA/Hibernate 配置
+  # 2026-10-01：本 profile 禁用 Flyway，库结构的唯一来源是下面 sql.init 执行的 schema.sql，
+  # 因此 ddl-auto 必须是 none —— 由 Hibernate 补列会让"本地能跑、交付库缺列"，
+  # 本地环境与 Flyway 迁移的口径永久分叉（审计 C4/E4）。
   jpa:
     database-platform: org.hibernate.dialect.H2Dialect
     hibernate:
-      ddl-auto: update
+      ddl-auto: none
     show-sql: false
     properties:
       hibernate:
         format_sql: false
 
-  # SQL初始化配置
+  # SQL初始化配置（本地 H2 的唯一建表来源，必须与 Flyway 迁移保持同步）
   sql:
     init:
       mode: always

@@ -372,7 +372,9 @@ public class SaleExchangeServiceImpl extends ServiceImpl<SaleExchangeMapper, Sal
                     item.getProductId(),
                     inType ? exchange.getInWarehouseId() : exchange.getOutWarehouseId(),
                     null, null, item.getQuantity(), "SALE_EXCHANGE",
-                    exchange.getId(), exchange.getExchangeNo(), null, null));
+                    exchange.getId(), exchange.getExchangeNo(), null, null,
+                    // 换入按明细成本价回层；换出只减数量（审计 A2）
+                    inType ? item.getCostPrice() : null));
         }
     }
 
@@ -395,7 +397,9 @@ public class SaleExchangeServiceImpl extends ServiceImpl<SaleExchangeMapper, Sal
                     item.getProductId(),
                     inType ? exchange.getInWarehouseId() : exchange.getOutWarehouseId(),
                     null, null, item.getQuantity(), "SALE_EXCHANGE_ROLLBACK",
-                    exchange.getId(), exchange.getExchangeNo(), null, null));
+                    exchange.getId(), exchange.getExchangeNo(), null, null,
+                    // 反向冲销与过账相反：只有变成 INCREASE 的那一侧才带成本
+                    inType ? null : item.getCostPrice()));
         }
     }
 

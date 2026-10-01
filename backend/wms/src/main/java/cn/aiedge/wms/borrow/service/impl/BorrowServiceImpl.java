@@ -200,7 +200,8 @@ public class BorrowServiceImpl implements BorrowService {
                 ensureInventoryRow(item, order);
                 inventoryService.increase(item.getProductId(), order.getWarehouseId(), null, null,
                         item.getQuantity(), traceId, SRC_BORROW_IN, order.getId(), order.getOrderNo(),
-                        operatorId, operatorName);
+                        operatorId, operatorName,
+                        null); // 借进无采购成本：数量照增，库存成本单价保持不动（不按 0 参与加权）
             } else {
                 // 借出：库存按批次扣减（批次为空则整仓扣减）；decrease 内部校验可用量不足
                 inventoryService.decrease(item.getProductId(), order.getWarehouseId(), null, item.getBatchCode(),
@@ -313,7 +314,8 @@ public class BorrowServiceImpl implements BorrowService {
                 ensureInventoryRow(item, order);
                 inventoryService.increase(item.getProductId(), order.getWarehouseId(), null, null,
                         ri.getQuantity(), traceId, SRC_BORROW_OUT_RETURN, ret.getId(), order.getOrderNo(),
-                        request.getOperatorId(), request.getOperatorName());
+                        request.getOperatorId(), request.getOperatorName(),
+                        null); // 借出归还是还回原货：数量照增，库存成本单价保持不动
             }
 
             // 归还记录明细

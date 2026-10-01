@@ -1,6 +1,7 @@
 package cn.aiedge.erp.sale.outbound.service.impl;
 
 import cn.aiedge.common.event.InventoryChangeEvent;
+import cn.aiedge.common.exception.BusinessException;
 import cn.aiedge.erp.party.service.PartyCreditService;
 import cn.aiedge.erp.pricing.service.PriceEngineService;
 import cn.aiedge.erp.pricing.strategy.entity.PriceCalculationRequest;
@@ -543,7 +544,7 @@ public class SaleOutboundServiceImpl extends ServiceImpl<SaleOutboundMapper, Sal
     public SaleOutbound copyOutbound(Long sourceId) {
         SaleOutbound source = getById(sourceId);
         if (source == null) {
-            throw new RuntimeException("出库单不存在: " + sourceId);
+            throw BusinessException.notFound("出库单不存在: " + sourceId);
         }
         // 复制表头（清空ID和状态）
         SaleOutbound copy = new SaleOutbound();
@@ -595,13 +596,13 @@ public class SaleOutboundServiceImpl extends ServiceImpl<SaleOutboundMapper, Sal
     @Transactional(rollbackFor = Exception.class)
     public int importOutbound(org.springframework.web.multipart.MultipartFile file) {
         if (file == null || file.isEmpty()) {
-            throw new RuntimeException("导入文件不能为空");
+            throw BusinessException.badRequest("导入文件不能为空");
         }
         String filename = file.getOriginalFilename();
         log.info("批量导入出库单，文件名={}, 大小={}", filename, file.getSize());
 
         if (filename == null || (!filename.endsWith(".xlsx") && !filename.endsWith(".xls"))) {
-            throw new RuntimeException("仅支持 .xlsx / .xls 格式的Excel文件");
+            throw BusinessException.badRequest("仅支持 .xlsx / .xls 格式的Excel文件");
         }
 
         int importedCount = 0;
@@ -611,7 +612,7 @@ public class SaleOutboundServiceImpl extends ServiceImpl<SaleOutboundMapper, Sal
 
             Sheet sheet = workbook.getSheetAt(0);
             if (sheet == null) {
-                throw new RuntimeException("Excel文件中没有找到工作表");
+                throw BusinessException.badRequest("Excel文件中没有找到工作表");
             }
 
             int rowCount = sheet.getPhysicalNumberOfRows();
@@ -691,7 +692,7 @@ public class SaleOutboundServiceImpl extends ServiceImpl<SaleOutboundMapper, Sal
             }
         } catch (Exception e) {
             log.error("Excel解析失败", e);
-            throw new RuntimeException("导入文件解析失败: " + e.getMessage());
+            throw BusinessException.badRequest("导入文件解析失败: " + e.getMessage());
         }
 
         log.info("批量导入完成，共导入{}条", importedCount);
@@ -809,7 +810,7 @@ public class SaleOutboundServiceImpl extends ServiceImpl<SaleOutboundMapper, Sal
         // 1. 查询销售订单
         SaleOrder order = saleOrderService.getById(orderId);
         if (order == null) {
-            throw new RuntimeException("销售订单不存在: " + orderId);
+            throw BusinessException.notFound("销售订单不存在: " + orderId);
         }
 
         // 2. 查询订单明细
@@ -993,15 +994,15 @@ public class SaleOutboundServiceImpl extends ServiceImpl<SaleOutboundMapper, Sal
     public SaleOutbound updateOutbound(Long outboundId, SaleOutbound outbound, List<SaleOutboundItem> items) {
         SaleOutbound existing = getById(outboundId);
         if (existing == null) {
-            throw new RuntimeException("出库单不存在");
+            throw BusinessException.notFound("出库单不存在");
         }
         if (existing.getStatus() != OutboundStatus.DRAFT.getCode()) {
-            throw new RuntimeException("只有草稿状态的出库单可以修改");
+            throw BusinessException.badRequest("只有草稿状态的出库单可以修改");
         }
         // 乐观锁并发控制（对标SAP/金蝶版本号机制）
         if (outbound.getVersionNo() != null && existing.getVersionNo() != null
                 && !outbound.getVersionNo().equals(existing.getVersionNo())) {
-            throw new RuntimeException("数据已被其他操作员修改，请刷新后重试");
+            throw BusinessException.badRequest("数据已被其他操作员修改，请刷新后重试");
         }
         outbound.setId(outboundId);
         outbound.setVersionNo(existing.getVersionNo() != null ? existing.getVersionNo() + 1 : 1);
@@ -1033,10 +1034,10 @@ public class SaleOutboundServiceImpl extends ServiceImpl<SaleOutboundMapper, Sal
     public SaleOutbound submitForApproval(Long outboundId) {
         SaleOutbound outbound = getById(outboundId);
         if (outbound == null) {
-            throw new RuntimeException("出库单不存在");
+            throw BusinessException.notFound("出库单不存在");
         }
         if (outbound.getStatus() != OutboundStatus.DRAFT.getCode()) {
-            throw new RuntimeException("只有草稿状态的出库单可以提交审批");
+            throw BusinessException.badRequest("只有草稿状态的出库单可以提交审批");
         }
 
         // 信用额度检查（对标Odoo credit control / SAP credit management）
@@ -1096,10 +1097,10 @@ public class SaleOutboundServiceImpl extends ServiceImpl<SaleOutboundMapper, Sal
     public SaleOutbound approve(Long outboundId, Long approverId, String note) {
         SaleOutbound outbound = getById(outboundId);
         if (outbound == null) {
-            throw new RuntimeException("出库单不存在");
+            throw BusinessException.notFound("出库单不存在");
         }
         if (outbound.getStatus() != OutboundStatus.PENDING_APPROVAL.getCode()) {
-            throw new RuntimeException("只有待审批状态的出库单可以审批");
+            throw BusinessException.badRequest("只有待审批状态的出库单可以审批");
         }
         outbound.setStatus(OutboundStatus.APPROVED.getCode());
         outbound.setApprovedBy(approverId);
@@ -1114,10 +1115,10 @@ public class SaleOutboundServiceImpl extends ServiceImpl<SaleOutboundMapper, Sal
     public SaleOutbound reject(Long outboundId, String reason) {
         SaleOutbound outbound = getById(outboundId);
         if (outbound == null) {
-            throw new RuntimeException("出库单不存在");
+            throw BusinessException.notFound("出库单不存在");
         }
         if (outbound.getStatus() != OutboundStatus.PENDING_APPROVAL.getCode()) {
-            throw new RuntimeException("只有待审批状态的出库单可以拒绝");
+            throw BusinessException.badRequest("只有待审批状态的出库单可以拒绝");
         }
         outbound.setStatus(OutboundStatus.DRAFT.getCode());
         outbound.setRemark(reason);
@@ -1130,10 +1131,10 @@ public class SaleOutboundServiceImpl extends ServiceImpl<SaleOutboundMapper, Sal
     public SaleOutbound startPicking(Long outboundId, Long pickerId) {
         SaleOutbound outbound = getById(outboundId);
         if (outbound == null) {
-            throw new RuntimeException("出库单不存在");
+            throw BusinessException.notFound("出库单不存在");
         }
         if (outbound.getStatus() != OutboundStatus.APPROVED.getCode()) {
-            throw new RuntimeException("只有已审批状态的出库单可以开始拣货");
+            throw BusinessException.badRequest("只有已审批状态的出库单可以开始拣货");
         }
         outbound.setStatus(OutboundStatus.PICKING.getCode());
         outbound.setPickingBy(pickerId);
@@ -1147,11 +1148,11 @@ public class SaleOutboundServiceImpl extends ServiceImpl<SaleOutboundMapper, Sal
     public SaleOutboundItem pickItem(Long itemId, BigDecimal outboundQuantity, String batchNo) {
         SaleOutboundItem item = outboundItemMapper.selectById(itemId);
         if (item == null) {
-            throw new RuntimeException("出库明细不存在");
+            throw BusinessException.notFound("出库明细不存在");
         }
         SaleOutbound outbound = getById(item.getOutboundId());
         if (outbound.getStatus() != OutboundStatus.PICKING.getCode()) {
-            throw new RuntimeException("只有拣货中状态的出库单可以处理明细");
+            throw BusinessException.badRequest("只有拣货中状态的出库单可以处理明细");
         }
         item.setOutboundQuantity(outboundQuantity);
         item.setPendingQuantity(item.getOrderQuantity().subtract(outboundQuantity));
@@ -1170,7 +1171,10 @@ public class SaleOutboundServiceImpl extends ServiceImpl<SaleOutboundMapper, Sal
     public SaleOutbound completePicking(Long outboundId) {
         SaleOutbound outbound = getById(outboundId);
         if (outbound == null) {
-            throw new RuntimeException("出库单不存在");
+            throw BusinessException.notFound("出库单不存在");
+        }
+        if (outbound.getStatus() != OutboundStatus.PICKING.getCode()) {
+            throw BusinessException.badRequest("只有拣货中状态的出库单可以完成拣货");
         }
         outbound.setStatus(OutboundStatus.PICKED.getCode());
         updateById(outbound);
@@ -1182,10 +1186,10 @@ public class SaleOutboundServiceImpl extends ServiceImpl<SaleOutboundMapper, Sal
     public SaleOutbound startPacking(Long outboundId, Long packerId) {
         SaleOutbound outbound = getById(outboundId);
         if (outbound == null) {
-            throw new RuntimeException("出库单不存在");
+            throw BusinessException.notFound("出库单不存在");
         }
         if (outbound.getStatus() != OutboundStatus.PICKED.getCode()) {
-            throw new RuntimeException("只有已拣货状态的出库单可以开始打包");
+            throw BusinessException.badRequest("只有已拣货状态的出库单可以开始打包");
         }
         outbound.setStatus(OutboundStatus.PACKING.getCode());
         outbound.setPackingBy(packerId);
@@ -1199,11 +1203,11 @@ public class SaleOutboundServiceImpl extends ServiceImpl<SaleOutboundMapper, Sal
     public SaleOutboundItem packItem(Long itemId) {
         SaleOutboundItem item = outboundItemMapper.selectById(itemId);
         if (item == null) {
-            throw new RuntimeException("出库明细不存在");
+            throw BusinessException.notFound("出库明细不存在");
         }
         SaleOutbound outbound = getById(item.getOutboundId());
         if (outbound.getStatus() != OutboundStatus.PACKING.getCode()) {
-            throw new RuntimeException("只有打包中状态的出库单可以处理明细");
+            throw BusinessException.badRequest("只有打包中状态的出库单可以处理明细");
         }
         item.setPackingStatus(1);
         item.setPackingBy(outbound.getPackingBy());
@@ -1217,7 +1221,10 @@ public class SaleOutboundServiceImpl extends ServiceImpl<SaleOutboundMapper, Sal
     public SaleOutbound completePacking(Long outboundId) {
         SaleOutbound outbound = getById(outboundId);
         if (outbound == null) {
-            throw new RuntimeException("出库单不存在");
+            throw BusinessException.notFound("出库单不存在");
+        }
+        if (outbound.getStatus() != OutboundStatus.PACKING.getCode()) {
+            throw BusinessException.badRequest("只有打包中状态的出库单可以完成打包");
         }
         outbound.setStatus(OutboundStatus.PACKED.getCode());
         updateById(outbound);
@@ -1229,7 +1236,7 @@ public class SaleOutboundServiceImpl extends ServiceImpl<SaleOutboundMapper, Sal
     public SaleOutbound confirmFromWms(Long saleOrderId) {
         SaleOutbound outbound = createFromOrder(saleOrderId);
         if (outbound == null) {
-            throw new RuntimeException("由销售订单[" + saleOrderId + "]创建出库单失败");
+            throw BusinessException.badRequest("由销售订单[" + saleOrderId + "]创建出库单失败");
         }
         // WMS 已用 InventoryService.decrease 完成库存扣减（唯一扣减点），此处仅推进为已发货，不再扣减（避免双扣链路）
         outbound.setStatus(OutboundStatus.SHIPPED.getCode());
@@ -1244,10 +1251,10 @@ public class SaleOutboundServiceImpl extends ServiceImpl<SaleOutboundMapper, Sal
     public SaleOutbound ship(Long outboundId, Long shipperId, String trackingNumber, String logisticsCompany) {
         SaleOutbound outbound = getById(outboundId);
         if (outbound == null) {
-            throw new RuntimeException("出库单不存在");
+            throw BusinessException.notFound("出库单不存在");
         }
         if (outbound.getStatus() != OutboundStatus.PACKED.getCode()) {
-            throw new RuntimeException("只有已打包状态的出库单可以发货");
+            throw BusinessException.badRequest("只有已打包状态的出库单可以发货");
         }
         outbound.setStatus(OutboundStatus.SHIPPED.getCode());
         outbound.setShippedBy(shipperId);
@@ -1265,10 +1272,10 @@ public class SaleOutboundServiceImpl extends ServiceImpl<SaleOutboundMapper, Sal
     public SaleOutbound complete(Long outboundId) {
         SaleOutbound outbound = getById(outboundId);
         if (outbound == null) {
-            throw new RuntimeException("出库单不存在");
+            throw BusinessException.notFound("出库单不存在");
         }
         if (outbound.getStatus() != OutboundStatus.SHIPPED.getCode()) {
-            throw new RuntimeException("只有已发货状态的出库单可以完成");
+            throw BusinessException.badRequest("只有已发货状态的出库单可以完成");
         }
         outbound.setStatus(OutboundStatus.COMPLETED.getCode());
         outbound.setCompletedBy(outbound.getCreateBy());
@@ -1389,7 +1396,11 @@ public class SaleOutboundServiceImpl extends ServiceImpl<SaleOutboundMapper, Sal
     public SaleOutbound cancel(Long outboundId, String reason) {
         SaleOutbound outbound = getById(outboundId);
         if (outbound == null) {
-            throw new RuntimeException("出库单不存在");
+            throw BusinessException.notFound("出库单不存在");
+        }
+        // 已取消的单据不可重复取消：否则会再次回退源单履约数量、再次回滚库存/生成红冲凭证。
+        if (OutboundStatus.CANCELLED.getCode().equals(outbound.getStatus())) {
+            throw BusinessException.badRequest("出库单已是取消状态，不能重复取消");
         }
 
         // 已完成的出库单：需要红冲处理（反向库存 + 红字凭证）
@@ -1488,7 +1499,9 @@ public class SaleOutboundServiceImpl extends ServiceImpl<SaleOutboundMapper, Sal
                     item.getBatchNo(), qty,
                     "SALE_OUTBOUND_CANCEL", outbound.getId(), outbound.getOutboundNo(),
                     outbound.getShippedBy() != null ? outbound.getShippedBy() : outbound.getCreateBy(),
-                    outbound.getCreatorName()));
+                    outbound.getCreatorName(),
+                    // 回冲数量、不动移动平均单价（减/加对称，都是 null，成本口径保持不变）
+                    null));
             log.info("取消出库触发库存回冲: outboundNo={}, productId={}, qty={}",
                     outbound.getOutboundNo(), item.getProductId(), qty);
         }
@@ -1553,10 +1566,10 @@ public class SaleOutboundServiceImpl extends ServiceImpl<SaleOutboundMapper, Sal
     public SaleOutboundItem addItem(Long outboundId, SaleOutboundItem item) {
         SaleOutbound outbound = getById(outboundId);
         if (outbound == null) {
-            throw new RuntimeException("出库单不存在");
+            throw BusinessException.notFound("出库单不存在");
         }
         if (outbound.getStatus() != OutboundStatus.DRAFT.getCode()) {
-            throw new RuntimeException("只有草稿状态的出库单可以添加明细");
+            throw BusinessException.badRequest("只有草稿状态的出库单可以添加明细");
         }
         List<SaleOutboundItem> existingItems = getItems(outboundId);
         item.setOutboundId(outboundId);
@@ -1577,11 +1590,11 @@ public class SaleOutboundServiceImpl extends ServiceImpl<SaleOutboundMapper, Sal
     public SaleOutboundItem updateItem(Long itemId, SaleOutboundItem item) {
         SaleOutboundItem existing = outboundItemMapper.selectById(itemId);
         if (existing == null) {
-            throw new RuntimeException("出库明细不存在");
+            throw BusinessException.notFound("出库明细不存在");
         }
         SaleOutbound outbound = getById(existing.getOutboundId());
         if (outbound.getStatus() != OutboundStatus.DRAFT.getCode()) {
-            throw new RuntimeException("只有草稿状态的出库单可以修改明细");
+            throw BusinessException.badRequest("只有草稿状态的出库单可以修改明细");
         }
         item.setId(itemId);
         item.setPendingQuantity(item.getOrderQuantity());
@@ -1596,14 +1609,59 @@ public class SaleOutboundServiceImpl extends ServiceImpl<SaleOutboundMapper, Sal
     public void removeItem(Long itemId) {
         SaleOutboundItem item = outboundItemMapper.selectById(itemId);
         if (item == null) {
-            throw new RuntimeException("出库明细不存在");
+            throw BusinessException.notFound("出库明细不存在");
         }
         SaleOutbound outbound = getById(item.getOutboundId());
         if (outbound.getStatus() != OutboundStatus.DRAFT.getCode()) {
-            throw new RuntimeException("只有草稿状态的出库单可以删除明细");
+            throw BusinessException.badRequest("只有草稿状态的出库单可以删除明细");
         }
         outboundItemMapper.deleteById(itemId);
         calculateTotals(item.getOutboundId());
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public void deleteOutbound(Long outboundId) {
+        SaleOutbound outbound = getById(outboundId);
+        if (outbound == null) {
+            throw BusinessException.notFound("出库单不存在");
+        }
+        // 只有草稿可删：已进入审批及以后流程的单据已经产生库存/应收等副作用，删除即数据错乱
+        // （写法对标 VoucherServiceImpl.deleteBatch：业务异常 400 + 可读文案，而不是 500「系统异常」）
+        if (!OutboundStatus.DRAFT.getCode().equals(outbound.getStatus())) {
+            throw BusinessException.badRequest(
+                    "只有草稿状态的出库单才能删除，当前状态: " + outboundStatusDesc(outbound.getStatus()));
+        }
+        // 级联软删明细：原先只删主表，明细全部变成孤儿（主表已软删、明细仍在，审计已实测 5 条）
+        LambdaQueryWrapper<SaleOutboundItem> itemWrapper = new LambdaQueryWrapper<>();
+        itemWrapper.eq(SaleOutboundItem::getOutboundId, outboundId);
+        outboundItemMapper.delete(itemWrapper);
+        removeById(outboundId);
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public boolean deleteOutbounds(List<Long> ids) {
+        if (ids == null || ids.isEmpty()) {
+            return false;
+        }
+        for (Long id : ids) {
+            deleteOutbound(id);
+        }
+        return true;
+    }
+
+    /** 状态码 → 中文描述（删除失败文案里给用户看） */
+    private String outboundStatusDesc(Integer status) {
+        if (status == null) {
+            return "未知";
+        }
+        for (OutboundStatus s : OutboundStatus.values()) {
+            if (s.getCode().equals(status)) {
+                return s.getDesc();
+            }
+        }
+        return "未知";
     }
 
     @Override
@@ -1656,16 +1714,16 @@ public class SaleOutboundServiceImpl extends ServiceImpl<SaleOutboundMapper, Sal
     public void updateStock(Long outboundId) {
         SaleOutbound outbound = getById(outboundId);
         if (outbound == null) {
-            throw new RuntimeException("出库单不存在: " + outboundId);
+            throw BusinessException.notFound("出库单不存在: " + outboundId);
         }
         Long warehouseId = outbound.getWarehouseId();
         if (warehouseId == null) {
-            throw new RuntimeException("出库单未指定发货仓库，无法过账库存");
+            throw BusinessException.badRequest("出库单未指定发货仓库，无法过账库存");
         }
         List<SaleOutboundItem> items = getItems(outboundId);
         if (items.isEmpty()) {
             // 没有明细就不该走到发货：宁可拦住，也不要把"零成本出库"写进库存账
-            throw new RuntimeException("出库单 " + outbound.getOutboundNo() + " 没有明细行，无法过账库存，已阻止发货");
+            throw BusinessException.badRequest("出库单 " + outbound.getOutboundNo() + " 没有明细行，无法过账库存，已阻止发货");
         }
         boolean anyPosted = false;
         int skipped = 0;
@@ -1683,7 +1741,9 @@ public class SaleOutboundServiceImpl extends ServiceImpl<SaleOutboundMapper, Sal
                     item.getBatchNo(), qty,
                     "SALE_OUTBOUND", outbound.getId(), outbound.getOutboundNo(),
                     outbound.getShippedBy() != null ? outbound.getShippedBy() : outbound.getCreateBy(),
-                    outbound.getCreatorName()));
+                    outbound.getCreatorName(),
+                    // 销售出库：只减数量，不参与移动平均重算
+                    null));
             log.info("销售出库触发库存出账: outboundNo={}, productId={}, qty={}",
                     outbound.getOutboundNo(), item.getProductId(), qty);
             anyPosted = true;
@@ -1694,16 +1754,31 @@ public class SaleOutboundServiceImpl extends ServiceImpl<SaleOutboundMapper, Sal
             // 明细 product_id 为空的那几张就是这么"静默漏扣"掉的。
             // 一条明细都过不了账 = 数据缺陷（缺商品或数量为空），必须拦住：
             // ship() 是 @Transactional，抛异常会连同上面的状态变更一起回滚，不留痕迹。
-            throw new RuntimeException(String.format(
+            throw BusinessException.badRequest(String.format(
                     "出库单 %s 没有任何可过账的明细（共 %d 行，其中 %d 行的商品或数量为空），"
                             + "已阻止发货以避免库存漏扣；请先补全明细的商品与出库数量",
                     outbound.getOutboundNo(), items.size(), skipped));
         }
-        refreshStockSnapshot(warehouseId, items);
+        refreshStockSnapshotAndCost(warehouseId, items);
     }
 
-    /** 回填明细行库存快照（可用库存/账面库存），供列表与明细页展示 */
-    private void refreshStockSnapshot(Long warehouseId, List<SaleOutboundItem> items) {
+    /**
+     * 过账后回填明细行的**库存快照**（可用/账面数量）与**实际出库成本**，并重算毛利。
+     *
+     * <p><b>为什么成本要在这里回写（审计 A3，2026-10-01）</b>：此前 `cost_price` 来自销售订单
+     * 建单时从**商品档案**取的参考成本价（{@code SaleOrderServiceImpl#setCostPrice(product.getCostPrice())}），
+     * 与这批货**实际是从哪个仓库、按什么移动加权单价出去的**毫无关系 ⇒ cost_amount / gross_profit
+     * 全链路失真，毛利不能用于经营决策。</p>
+     *
+     * <p>正确口径（对标 Odoo 的 stock move valuation / SAP 的物料分类账）：
+     * 出库成本 = **出库时点该商品在该仓库的库存移动加权单价**（{@code erp_stock.unit_price}）。
+     * 时点也正好：本方法在库存事件过账**之后**调用，而出库扣减只改数量、不改单价，
+     * 因此这里读到的是「本次出库前的加权平均价」，正是本批货应结转的成本。</p>
+     *
+     * <p>取不到库存单价时**保留原参考成本价**（不置 0）—— 0 成本会让毛利虚高，
+     * 比"用档案参考价"更有害；这一点在结果里是保守的。</p>
+     */
+    private void refreshStockSnapshotAndCost(Long warehouseId, List<SaleOutboundItem> items) {
         for (SaleOutboundItem item : items) {
             if (item.getProductId() == null) {
                 continue;
@@ -1713,10 +1788,16 @@ public class SaleOutboundServiceImpl extends ServiceImpl<SaleOutboundMapper, Sal
                 if (stock != null) {
                     item.setAvailableStock(stock.getAvailableQuantity() != null ? stock.getAvailableQuantity() : BigDecimal.ZERO);
                     item.setBookStock(stock.getQuantity() != null ? stock.getQuantity() : BigDecimal.ZERO);
-                    outboundItemMapper.updateById(item);
+                    if (stock.getUnitPrice() != null && stock.getUnitPrice().signum() > 0) {
+                        item.setCostPrice(stock.getUnitPrice());
+                    }
                 }
+                // 用（可能已被实际成本覆盖的）costPrice 重算 costAmount / grossProfit
+                calculateItemAmounts(item);
+                outboundItemMapper.updateById(item);
             } catch (Exception e) {
-                log.warn("回填库存快照失败: 产品ID={}, 仓库ID={}, 原因={}", item.getProductId(), warehouseId, e.getMessage());
+                log.warn("回填库存快照/实际成本失败: 产品ID={}, 仓库ID={}, 原因={}",
+                        item.getProductId(), warehouseId, e.getMessage());
             }
         }
     }

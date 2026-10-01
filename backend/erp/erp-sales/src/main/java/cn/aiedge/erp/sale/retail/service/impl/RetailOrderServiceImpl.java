@@ -268,6 +268,17 @@ public class RetailOrderServiceImpl extends ServiceImpl<RetailOrderMapper, Retai
     @Override
     @Transactional(rollbackFor = Exception.class)
     public RetailOrder updateWithItems(RetailOrder order, List<RetailOrderItem> items) {
+        // ⚠️ 审计 01 模块 P1：原实现没有任何状态前置，且**先软删全部明细再重建** ⇒
+        //    已结算(1)/已作废(3) 的零售单被 PUT 覆盖一次，原有明细整批消失、换成请求体里的行，
+        //    金额同时被重算 —— 等于把一笔已完成的销售悄悄改成另一笔（库存与收款都不跟着动）。
+        //    口径与前端 lockWhen（status ∈ {1,3} 只读）一致：只有草稿与挂单可改。
+        RetailOrder existing = order.getId() != null ? getById(order.getId()) : null;
+        if (existing != null && existing.getStatus() != null
+                && (existing.getStatus() == 1 || existing.getStatus() == 3)) {
+            throw cn.aiedge.common.exception.BusinessException.badRequest(
+                    "只有草稿或挂单状态的零售单可以修改，当前状态: " + existing.getStatus()
+                            + "（" + (existing.getStatus() == 1 ? "已完成" : "已作废") + "）");
+        }
         // 重新计算金额
         calculateAmounts(order, items);
         order.setUpdateTime(LocalDateTime.now());
@@ -408,7 +419,9 @@ public class RetailOrderServiceImpl extends ServiceImpl<RetailOrderMapper, Retai
                         : InventoryChangeEvent.ChangeType.DECREASE;
                 eventPublisher.publishEvent(new InventoryChangeEvent(
                         changeType, item.getProductId(), order.getWarehouseId(), null,
-                        null, quantity, "RETAIL_ORDER", orderId, order.getRetailNo(), null, null));
+                        null, quantity, "RETAIL_ORDER", orderId, order.getRetailNo(), null, null,
+                        // 零售退货入库按明细参考成本价回层；销售出库只减数量（审计 A2）
+                        isReturn ? item.getCostPrice() : null));
             }
         } else {
             log.warn("零售单 {} 未指定仓库，跳过库存处理", orderId);

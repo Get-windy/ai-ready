@@ -109,7 +109,9 @@
         WHERE tenant_id = #{tenantId}
         AND metric_code = #{metricCode}
         AND period = #{period}
-        AND stat_time >= DATE_SUB(NOW(), INTERVAL #{hours} HOUR)
+        <!-- 2026-10-01：原为 MySQL 的 DATE_SUB(NOW(), INTERVAL n HOUR)，本项目跑 PostgreSQL，
+             该函数不存在 ⇒ /metric/trend 接口必抛 SQL 异常（500）。改为 PG 的区间写法。 -->
+        AND stat_time >= NOW() - (#{hours}::int * INTERVAL '1 hour')
         AND deleted = 0
         ORDER BY stat_time
     </select>

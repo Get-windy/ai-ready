@@ -23,10 +23,13 @@ spring:
       validation-query: SELECT 1
       
   # JPA/Hibernate 配置
+  # 2026-10-01：本 profile 走 PostgreSQL + Flyway（Flyway 开关继承 application.yml 的 true），
+  # ddl-auto 必须为 none —— 否则 Hibernate 会在 Flyway 之外偷偷建/改表，
+  # 测试跑在"Flyway 建不出来的库"上也能绿，回归网形同虚设（审计 C4/E4/C5）。
   jpa:
     database-platform: org.hibernate.dialect.PostgreSQLDialect
     hibernate:
-      ddl-auto: update
+      ddl-auto: none
     show-sql: false
     properties:
       hibernate:

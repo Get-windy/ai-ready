@@ -389,7 +389,10 @@ public class SaleReturnDocServiceImpl extends ServiceImpl<SaleReturnDocMapper, S
             applicationEventPublisher.publishEvent(new InventoryChangeEvent(
                     InventoryChangeEvent.ChangeType.INCREASE, item.getProductId(), returnDoc.getWarehouseId(), null,
                     null, qty, "SALE_RETURN_DOC", returnDoc.getId(), returnDoc.getReturnDocNo(),
-                    returnDoc.getHandlerId(), returnDoc.getHandlerName()));
+                    returnDoc.getHandlerId(), returnDoc.getHandlerName(),
+                    // 退货入库按「原出库成本价」回层（明细的 ref_cost_price），
+                    // 否则退货会把商品按 0 成本补回库存、稀释移动平均（审计 A2）
+                    item.getRefCostPrice()));
             log.info("销售退货单审核触发库存入账: returnDocNo=" + returnDoc.getReturnDocNo()
                     + ", productId=" + item.getProductId() + ", qty=" + qty);
             anyApplied = true;
@@ -414,7 +417,8 @@ public class SaleReturnDocServiceImpl extends ServiceImpl<SaleReturnDocMapper, S
             applicationEventPublisher.publishEvent(new InventoryChangeEvent(
                     InventoryChangeEvent.ChangeType.DECREASE, item.getProductId(), returnDoc.getWarehouseId(), null,
                     null, qty, "SALE_RETURN_DOC_CANCEL", returnDoc.getId(), returnDoc.getReturnDocNo(),
-                    returnDoc.getHandlerId(), returnDoc.getHandlerName()));
+                    returnDoc.getHandlerId(), returnDoc.getHandlerName(),
+                    null)); // 取消回冲：只减数量，不动移动平均单价
             log.info("销售退货单取消触发库存回冲: returnDocNo=" + returnDoc.getReturnDocNo()
                     + ", productId=" + item.getProductId() + ", qty=" + qty);
         }
@@ -600,6 +604,52 @@ public class SaleReturnDocServiceImpl extends ServiceImpl<SaleReturnDocMapper, S
         saleReturnDocItemMapper.deleteById(itemId);
 
         calculateTotals(item.getReturnDocId());
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public void deleteReturnDoc(Long returnDocId) {
+        SaleReturnDoc returnDoc = this.getById(returnDocId);
+        if (returnDoc == null) {
+            throw BusinessException.notFound("退货单不存在");
+        }
+        // 只有草稿可删：单据一旦提交/审核，已经参与库存回减与应收冲销，删除即数据错乱
+        if (!Integer.valueOf(0).equals(returnDoc.getStatus())) {
+            throw BusinessException.badRequest(
+                    "只有草稿状态的退货单才能删除，当前状态: " + statusText(returnDoc.getStatus()));
+        }
+        // 级联软删明细，避免主表删除后留下孤儿明细
+        LambdaQueryWrapper<SaleReturnDocItem> wrapper = new LambdaQueryWrapper<>();
+        wrapper.eq(SaleReturnDocItem::getReturnDocId, returnDocId);
+        saleReturnDocItemMapper.delete(wrapper);
+        removeById(returnDocId);
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public boolean deleteReturnDocs(List<Long> ids) {
+        if (ids == null || ids.isEmpty()) {
+            return false;
+        }
+        for (Long id : ids) {
+            deleteReturnDoc(id);
+        }
+        return true;
+    }
+
+    /** 删除失败文案里的状态描述（与前端 STATUS_MAP 同一口径） */
+    private String statusText(Integer status) {
+        if (status == null) {
+            return "未知";
+        }
+        switch (status) {
+            case 0: return "草稿";
+            case 1: return "待审核";
+            case 2: return "已审核";
+            case 3: return "已完成";
+            case 4: return "已取消";
+            default: return "未知(" + status + ")";
+        }
     }
 
     @Override

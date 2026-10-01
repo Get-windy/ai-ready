@@ -1,6 +1,7 @@
 package cn.aiedge.erp.purchase.purchaseexchange.service.impl;
 
 import cn.aiedge.base.config.MyBatisPlusConfig;
+import cn.aiedge.common.exception.BusinessException;
 import cn.aiedge.common.event.InventoryChangeEvent;
 import cn.aiedge.erp.purchase.purchaseexchange.entity.ExchangeApprovalRecord;
 import cn.aiedge.erp.purchase.purchaseexchange.entity.PurchaseExchange;
@@ -203,10 +204,10 @@ public class PurchaseExchangeServiceImpl extends ServiceImpl<PurchaseExchangeMap
     public PurchaseExchange updateExchange(Long id, PurchaseExchange exchange, List<PurchaseExchangeItem> items) {
         PurchaseExchange existing = this.getById(id);
         if (existing == null) {
-            throw new RuntimeException("换货单不存在");
+            throw BusinessException.notFound("换货单不存在");
         }
         if (existing.getStatus() != 0) {
-            throw new RuntimeException("只有草稿状态的换货单可以修改");
+            throw BusinessException.badRequest("只有草稿状态的换货单可以修改");
         }
 
         exchange.setId(id);
@@ -251,10 +252,10 @@ public class PurchaseExchangeServiceImpl extends ServiceImpl<PurchaseExchangeMap
     public PurchaseExchange submitForApproval(Long id) {
         PurchaseExchange exchange = this.getById(id);
         if (exchange == null) {
-            throw new RuntimeException("换货单不存在");
+            throw BusinessException.notFound("换货单不存在");
         }
         if (exchange.getStatus() != 0) {
-            throw new RuntimeException("只有草稿状态的换货单可以提交审批");
+            throw BusinessException.badRequest("只有草稿状态的换货单可以提交审批");
         }
 
         exchange.setStatus(1);
@@ -270,10 +271,10 @@ public class PurchaseExchangeServiceImpl extends ServiceImpl<PurchaseExchangeMap
     public PurchaseExchange approve(Long id, Long approverId, String approvedByName, String remark) {
         PurchaseExchange exchange = this.getById(id);
         if (exchange == null) {
-            throw new RuntimeException("换货单不存在");
+            throw BusinessException.notFound("换货单不存在");
         }
         if (exchange.getStatus() != 1) {
-            throw new RuntimeException("只有待审批状态的换货单可以审批");
+            throw BusinessException.badRequest("只有待审批状态的换货单可以审批");
         }
 
         exchange.setStatus(2);
@@ -292,10 +293,10 @@ public class PurchaseExchangeServiceImpl extends ServiceImpl<PurchaseExchangeMap
     public PurchaseExchange reject(Long id, String remark) {
         PurchaseExchange exchange = this.getById(id);
         if (exchange == null) {
-            throw new RuntimeException("换货单不存在");
+            throw BusinessException.notFound("换货单不存在");
         }
         if (exchange.getStatus() != 1) {
-            throw new RuntimeException("只有待审批状态的换货单可以拒绝");
+            throw BusinessException.badRequest("只有待审批状态的换货单可以拒绝");
         }
 
         exchange.setStatus(5);
@@ -311,10 +312,15 @@ public class PurchaseExchangeServiceImpl extends ServiceImpl<PurchaseExchangeMap
     public PurchaseExchange cancel(Long id, String reason) {
         PurchaseExchange exchange = this.getById(id);
         if (exchange == null) {
-            throw new RuntimeException("换货单不存在");
+            throw BusinessException.notFound("换货单不存在");
         }
         if (exchange.getStatus() == 6) {
-            throw new RuntimeException("换货单已取消");
+            throw BusinessException.badRequest("换货单已取消");
+        }
+        // 已完成的换货单不能取消：换出/换入两侧库存都已过账、应付也已冲销
+        // （原先只挡「已取消」，已完成的单据照样能被改成取消态）
+        if (exchange.getStatus() == 4) {
+            throw BusinessException.badRequest("已完成的换货单不能取消");
         }
 
         exchange.setStatus(6);
@@ -331,10 +337,10 @@ public class PurchaseExchangeServiceImpl extends ServiceImpl<PurchaseExchangeMap
     public PurchaseExchange complete(Long id) {
         PurchaseExchange exchange = this.getById(id);
         if (exchange == null) {
-            throw new RuntimeException("换货单不存在");
+            throw BusinessException.notFound("换货单不存在");
         }
         if (exchange.getStatus() != 2) {
-            throw new RuntimeException("只有已审批状态的换货单可以完成");
+            throw BusinessException.badRequest("只有已审批状态的换货单可以完成");
         }
 
         exchange.setStatus(4);
@@ -373,14 +379,16 @@ public class PurchaseExchangeServiceImpl extends ServiceImpl<PurchaseExchangeMap
             boolean isOut = item.getWarehouseType() != null && item.getWarehouseType() == 2;
             Long warehouseId = isOut ? outWarehouseId : inWarehouseId;
             if (warehouseId == null) {
-                throw new RuntimeException((isOut ? "换出" : "换入") + "仓库未指定，无法完成换货");
+                throw BusinessException.badRequest((isOut ? "换出" : "换入") + "仓库未指定，无法完成换货");
             }
             applicationEventPublisher.publishEvent(new InventoryChangeEvent(
                     isOut ? InventoryChangeEvent.ChangeType.DECREASE : InventoryChangeEvent.ChangeType.INCREASE,
                     item.getProductId(), warehouseId, null,
                     null, qty,
                     isOut ? "PURCHASE_EXCHANGE_OUT" : "PURCHASE_EXCHANGE_IN",
-                    exchange.getId(), exchangeNo, null, null));
+                    exchange.getId(), exchangeNo, null, null,
+                    // 换入按明细单价入层；换出只减数量、不参与成本重算（审计 A2）
+                    isOut ? null : item.getUnitPrice()));
             log.info("采购换货库存过账({}): 换货单={}, 商品ID={}, 仓库ID={}, 数量={}",
                     isOut ? "换出" : "换入", exchangeNo, item.getProductId(), warehouseId, qty);
         }
@@ -391,7 +399,7 @@ public class PurchaseExchangeServiceImpl extends ServiceImpl<PurchaseExchangeMap
     public void print(Long id) {
         PurchaseExchange exchange = this.getById(id);
         if (exchange == null) {
-            throw new RuntimeException("换货单不存在");
+            throw BusinessException.notFound("换货单不存在");
         }
         int count = exchange.getPrintCount() == null ? 0 : exchange.getPrintCount();
         exchange.setPrintCount(count + 1);
@@ -418,6 +426,52 @@ public class PurchaseExchangeServiceImpl extends ServiceImpl<PurchaseExchangeMap
     }
 
     @Override
+    @Transactional(rollbackFor = Exception.class)
+    public void deleteExchange(Long id) {
+        PurchaseExchange exchange = this.getById(id);
+        if (exchange == null) {
+            throw BusinessException.notFound("换货单不存在");
+        }
+        // 只有草稿可删：已提交/已审批/已完成的换货单参与库存与应付，删除即账实不符
+        if (!Integer.valueOf(0).equals(exchange.getStatus())) {
+            throw BusinessException.badRequest(
+                    "只有草稿状态的换货单才能删除，当前状态: " + statusDesc(exchange.getStatus()));
+        }
+        // 级联软删明细（草稿态不会有审批记录，审批记录无需处理）
+        purchaseExchangeItemMapper.delete(new LambdaQueryWrapper<PurchaseExchangeItem>()
+                .eq(PurchaseExchangeItem::getExchangeId, id));
+        removeById(id);
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public boolean deleteExchanges(List<Long> ids) {
+        if (ids == null || ids.isEmpty()) {
+            return false;
+        }
+        for (Long id : ids) {
+            deleteExchange(id);
+        }
+        return true;
+    }
+
+    /** 状态码 → 中文描述（删除失败文案用） */
+    private String statusDesc(Integer status) {
+        if (status == null) {
+            return "未知";
+        }
+        switch (status) {
+            case 0: return "草稿";
+            case 1: return "待审批";
+            case 2: return "已审批";
+            case 4: return "已完成";
+            case 5: return "已驳回";
+            case 6: return "已取消";
+            default: return "未知(" + status + ")";
+        }
+    }
+
+    @Override
     public List<ExchangeApprovalRecord> getApprovalRecords(Long exchangeId) {
         return exchangeApprovalRecordMapper.selectList(
                 new LambdaQueryWrapper<ExchangeApprovalRecord>()
@@ -430,7 +484,7 @@ public class PurchaseExchangeServiceImpl extends ServiceImpl<PurchaseExchangeMap
     public Map<String, Object> getTracking(Long exchangeId) {
         PurchaseExchange exchange = this.getById(exchangeId);
         if (exchange == null) {
-            throw new RuntimeException("换货单不存在");
+            throw BusinessException.notFound("换货单不存在");
         }
 
         List<PurchaseExchangeItem> items = getItems(exchangeId);
