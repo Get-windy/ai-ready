@@ -24,6 +24,15 @@
       <artifactId>erp-printing</artifactId>
       <version>${project.version}</version>
     </dependency>
+    <!-- 财务模块：**只为「期初库存的关账保护」**复用财务既有的年度关账判定
+         （InitialFinanceService#periodStatus），不重复实现一遍「该年度是否已全部关账」。
+         ⚠️ 依赖方向不成环：erp-finance 只依赖 core-base / erp-printing / erp-budget，不依赖 erp-stock。
+         若将来要拆库部署，这条边应改成对该判定的 HTTP 调用（与 erp-sales → erp-finance 同性质）。 -->
+    <dependency>
+      <groupId>cn.aiedge.erp</groupId>
+      <artifactId>erp-finance</artifactId>
+      <version>${project.version}</version>
+    </dependency>
     <!-- Spring Boot Starter -->
     <dependency>
       <groupId>org.springframework.boot</groupId>
