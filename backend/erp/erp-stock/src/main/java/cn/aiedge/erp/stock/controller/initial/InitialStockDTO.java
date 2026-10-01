@@ -56,4 +56,17 @@ public class InitialStockDTO {
 
     /** 备注 */
     private String remark;
+
+    /**
+     * 期初归属的**会计年度**（迁移 V11.577.0）。
+     *
+     * <p>业界口径（金蝶 / 用友）：期初数据是**按期（会计年 / 启用期间）**存在的，且受该期是否结账约束 ——
+     * 金蝶「账户初始数据仅允许在启用期间录入或修改；如已完成结账，需先反结账至启用期间再操作」，
+     * 用友则是「已记账后不能改期初，要改必须恢复记账到期初」。本仓财务期初早已按年度存
+     * （`finance_initial_subject.period_year`）并硬拦已关账年度，而库存期初**没有年度**、
+     * 也就无从判定，故补这一列对齐（见 StockServiceImpl#assertInitialPeriodEditable）。</p>
+     *
+     * <p>为空时按「不校验关账」处理 —— 存量数据缺年度的兜底，不因为缺一个字段就让人录不进去。</p>
+     */
+    private Integer initialPeriodYear;
 }
