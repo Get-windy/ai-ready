@@ -66,6 +66,19 @@ public interface SaleOutboundService extends IService<SaleOutbound> {
 
     void removeItem(Long itemId);
 
+    /**
+     * 删除出库单（仅草稿可删，且级联软删明细）。
+     * 服务端独立校验状态：Controller 直接用 removeBatchByIds 会绕过校验，已过账单据也能被删。
+     */
+    void deleteOutbound(Long outboundId);
+
+    /**
+     * 批量删除出库单（逐个走 {@link #deleteOutbound(Long)}，同一事务，任一失败全部回滚）
+     *
+     * @return 是否有单据被删除（空集合返回 false，与 MyBatis-Plus 原行为一致）
+     */
+    boolean deleteOutbounds(List<Long> ids);
+
     void updateStock(Long outboundId);
 
     /**

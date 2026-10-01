@@ -57,6 +57,15 @@ public interface SaleReturnDocService extends IService<SaleReturnDoc> {
     void removeItem(Long itemId);
 
     /**
+     * 删除退货单（仅草稿可删，级联软删明细）。
+     * Controller 直接 removeById 会绕过状态校验，非草稿单据也能被删。
+     */
+    void deleteReturnDoc(Long returnDocId);
+
+    /** 批量删除退货单（逐个走 {@link #deleteReturnDoc(Long)}，同一事务） */
+    boolean deleteReturnDocs(java.util.List<Long> ids);
+
+    /**
      * 按明细分页查询退货单
      */
     Page<Map<String, Object>> pageDetail(

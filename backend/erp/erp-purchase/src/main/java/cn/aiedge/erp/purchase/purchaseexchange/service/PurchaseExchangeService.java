@@ -44,4 +44,17 @@ public interface PurchaseExchangeService extends IService<PurchaseExchange> {
     List<ExchangeApprovalRecord> getApprovalRecords(Long exchangeId);
 
     Map<String, Object> getTracking(Long exchangeId);
+
+    /**
+     * 删除换货单（仅草稿可删，级联软删明细）。
+     * Controller 原先直接 removeById，非草稿单据也能被删。
+     */
+    void deleteExchange(Long id);
+
+    /**
+     * 批量删除换货单（逐个走 {@link #deleteExchange(Long)}，同一事务）
+     *
+     * @return 是否有单据被删除（空集合返回 false，与 MyBatis-Plus 原行为一致）
+     */
+    boolean deleteExchanges(java.util.List<Long> ids);
 }

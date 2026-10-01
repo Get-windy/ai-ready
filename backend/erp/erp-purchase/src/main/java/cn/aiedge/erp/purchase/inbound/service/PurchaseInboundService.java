@@ -69,5 +69,13 @@ public interface PurchaseInboundService extends IService<PurchaseInbound> {
 
     void removeItem(Long itemId);
 
+    /**
+     * 批量删除入库单（逐个校验状态：仅草稿可删，并级联软删明细，同一事务）。
+     * Controller 原先直接 removeBatchByIds，已入库单据也能被删且明细不级联。
+     *
+     * @return 是否有单据被删除（空集合返回 false，与 MyBatis-Plus 原行为一致）
+     */
+    boolean deleteInbounds(java.util.List<Long> ids);
+
     void updateStock(Long inboundId);
 }

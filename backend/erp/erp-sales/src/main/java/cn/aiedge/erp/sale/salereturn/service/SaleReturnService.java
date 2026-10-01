@@ -67,6 +67,15 @@ public interface SaleReturnService extends IService<SaleReturn> {
     void removeItem(Long itemId);
 
     /**
+     * 删除退货申请单（仅草稿可删，级联软删明细）。
+     * Controller 直接 removeById 会绕过状态校验，非草稿单据也能被删。
+     */
+    void deleteReturn(Long returnId);
+
+    /** 批量删除退货申请单（逐个走 {@link #deleteReturn(Long)}，同一事务） */
+    boolean deleteReturns(java.util.List<Long> ids);
+
+    /**
      * 按明细分页查询退货申请单（Tab2「按明细」）。
      *
      * <p>返回强类型 {@link SaleReturnItemPageDTO}（原为 {@code Page<Map<String,Object>>}，字段名
