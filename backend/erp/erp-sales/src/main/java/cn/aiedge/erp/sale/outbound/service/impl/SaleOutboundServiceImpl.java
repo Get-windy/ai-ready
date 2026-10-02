@@ -1,7 +1,9 @@
 package cn.aiedge.erp.sale.outbound.service.impl;
 
+import cn.aiedge.base.utils.SecurityUtils;
 import cn.aiedge.common.event.InventoryChangeEvent;
 import cn.aiedge.common.exception.BusinessException;
+import cn.aiedge.common.serial.BizNumberGeneratorService;
 import cn.aiedge.erp.party.service.PartyCreditService;
 import cn.aiedge.erp.pricing.dto.PricingResult;
 import cn.aiedge.erp.pricing.service.PricingService;
@@ -73,10 +75,14 @@ public class SaleOutboundServiceImpl extends ServiceImpl<SaleOutboundMapper, Sal
     private final ProductCategoryService productCategoryService;
     /** 换算率快照解析器（审计 A7）：出库行建单/改单时把当时的档案换算率写死 */
     private final UnitConversionRateResolver unitConversionRateResolver;
+    /** 出库单发号走库内号段（行锁原子递增），见 {@link #generateOutboundNo()}。 */
+    private final BizNumberGeneratorService bizNumberGeneratorService;
     /**
      * 库存变动的**唯一入口是事件**（`InventoryChangeEvent`）：本类只发布请求，不写 `erp_stock`。
-     * 事件由 `InventoryChangeEventListener` 按租户模块门分流 —— 开通 wms 走 WMS 库位账、
-     * 未开通则直写 ERP 账。口径见 `InventoryChangeEvent` 类注释。
+     * 事件由 `InventoryChangeEventListener` 按**固定两步**处理（2026-10-02 用户裁定后改的口径）：
+     * ① 先写 `erp_stock`（唯一裁决者，不足即拒单）；② 若租户开通 `wms`，再让 WMS 库位账
+     * 按 ERP 派生跟随（跟不上只记 ERROR，**不阻断**单据）。原先"按模块门二选一"的写法已废。
+     * 口径见 `InventoryChangeEvent` 与 `InventoryChangeEventListener` 的类注释。
      */
     private final ApplicationEventPublisher applicationEventPublisher;
 
@@ -747,20 +753,16 @@ public class SaleOutboundServiceImpl extends ServiceImpl<SaleOutboundMapper, Sal
 
     @Override
     public String generateOutboundNo() {
-        String prefix = "XSCK";
-        String dateStr = LocalDate.now().format(DateTimeFormatter.ofPattern("yyyyMMdd"));
-        LambdaQueryWrapper<SaleOutbound> wrapper = new LambdaQueryWrapper<>();
-        wrapper.likeRight(SaleOutbound::getOutboundNo, prefix + dateStr)
-                .eq(SaleOutbound::getDeleted, 0)
-                .orderByDesc(SaleOutbound::getOutboundNo)
-                .last("LIMIT 1");
-        SaleOutbound lastOutbound = getOne(wrapper);
-        int seq = 1;
-        if (lastOutbound != null) {
-            String lastNo = lastOutbound.getOutboundNo();
-            seq = Integer.parseInt(lastNo.substring(lastNo.length() - 4)) + 1;
-        }
-        return prefix + dateStr + String.format("%04d", seq);
+        // 走库内号段（selectForUpdate 行锁 + 按日重置），不再「查当天最大号 +1」。
+        //
+        // 原实现在并发/多实例下会让两个单据拿到同一个号：2026-10-02 实测
+        // XSCK202609300001 同时落在两条不同客户、不同金额的单据上，而表上当时
+        // 连唯一索引都没有（V11.604.0 已补部分唯一索引作为兜底）。
+        //
+        // 格式保持不带连字符（XSCK + yyyyMMdd + 4 位），与库中既有单号一致 ——
+        // 所以用 nextCompactNumber 而不是带连字符的 nextNumber。
+        Long tenantId = SecurityUtils.getCurrentTenantId();
+        return bizNumberGeneratorService.nextCompactNumber("XSCK", tenantId != null ? tenantId : 1L);
     }
 
     @Override

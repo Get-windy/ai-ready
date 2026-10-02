@@ -4,6 +4,7 @@ import cn.aiedge.erp.b2b.dao.MallTagOption;
 import cn.aiedge.erp.b2b.dao.MallTagOptionMapper;
 import cn.aiedge.erp.b2b.dto.ApiResponse;
 import cn.aiedge.erp.b2b.support.MallGuestAccess;
+import cn.dev33.satoken.annotation.SaIgnore;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -28,9 +29,14 @@ import java.util.stream.Collectors;
  * ——未开通游客的店铺仍会被 403 拒绝。需在 {@code SaTokenConfig} 匿名白名单登记
  * {@code /api/v1/mall/tags}。</p>
  *
+ * <p>2026-10-02 补：同 {@code MallShopController}，加类级 {@code @SaIgnore} 把"刻意公开"
+ * 变成机器可见的声明 —— 鉴权覆盖率门禁只认注解不读注释，原先本类被判"登录后即可访问"而报红。
+ * 运行期行为不变（本路径本就在白名单里）。</p>
+ *
  * <p>数据源是 {@code erp_mall_tag}（现有 20 条，{@code tag_code} 形如 {@code TAG_n}），
  * 由管理端「商品上架 → 商品标签」维护。</p>
  */
+@SaIgnore
 @RestController
 @RequestMapping("/api/v1/mall/tags")
 @Tag(name = "商城-商品标签", description = "标签下发（游客可达，用于分类页顶部标签栏与商品卡角标）")

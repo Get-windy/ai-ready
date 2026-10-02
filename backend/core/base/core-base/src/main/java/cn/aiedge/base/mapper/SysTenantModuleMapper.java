@@ -43,4 +43,35 @@ public interface SysTenantModuleMapper extends BaseMapper<SysTenantModule> {
             + "status, create_time, update_time, create_by, update_by, deleted "
             + "FROM sys_tenant_module WHERE tenant_id = #{tenantId} AND deleted = 0 AND status = 0")
     List<SysTenantModule> selectValidByTenantId(@Param("tenantId") Long tenantId);
+
+    /**
+     * 按租户读取**全部**开通记录（含已停用/已过期），显式忽略租户拦截器。
+     *
+     * <p>与 {@link #selectValidByTenantId} 的差别只在于**不过滤 status**：平台侧「应用中心」
+     * 要能区分「没开通过」与「开通过但已停用」，全用 valid 口径会把后者的状态抹掉。</p>
+     *
+     * <p>2026-10-02 补：这里同样必须忽略租户注入 —— 调用方传的是**被查看的租户**，
+     * 而 2026-10-02 起平台超管的会话也有租户（未选活动租户时回退到自己的会话租户）。
+     * 若叠上注入，就会出现 {@code tenant_id = A AND tenant_id = B} ⇒ 恒空 ⇒
+     * 应用中心显示"什么都没开通"（平台看别的租户时的静默假阴性）。</p>
+     */
+    @InterceptorIgnore(tenantLine = "true")
+    @Select("SELECT id, tenant_id, module_code, module_name, purchase_type, expire_time, "
+            + "status, create_time, update_time, create_by, update_by, deleted "
+            + "FROM sys_tenant_module WHERE tenant_id = #{tenantId} AND deleted = 0")
+    List<SysTenantModule> selectByTenantIdIgnoreTenant(@Param("tenantId") Long tenantId);
+
+    /**
+     * **跨租户**取「模块 → 已开通租户」的二元组（去重），显式忽略租户拦截器。
+     *
+     * <p>用途：平台侧「模块使用统计」里的"已授权租户数"（{@code ModuleServiceImpl}）。
+     * 那条统计的语义**本身就是跨租户**的，一旦被注入会话租户，结果会静默退化成
+     * "我自己有没有开通这个模块" —— 数字看着正常、其实是错的。</p>
+     *
+     * <p>只 SELECT 两列并去重，复用 {@code SysTenantModule} 承载（其余字段为 null），
+     * 调用方只读 {@code moduleCode} / {@code tenantId}。</p>
+     */
+    @InterceptorIgnore(tenantLine = "true")
+    @Select("SELECT DISTINCT module_code, tenant_id FROM sys_tenant_module WHERE deleted = 0")
+    List<SysTenantModule> selectGrantedModuleTenantPairsIgnoreTenant();
 }

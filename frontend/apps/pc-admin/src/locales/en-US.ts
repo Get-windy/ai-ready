@@ -8,6 +8,17 @@ export default {
     title: 'AI-Ready Management System',
     loading: 'Loading...',
   },
+
+  // Platform admin tenant context (view as a tenant / Act-as)
+  tenantScope: {
+    label: 'Active tenant',
+    selectPlaceholder: 'Select a tenant to view',
+    viewing: 'Viewing',
+    exit: 'Exit',
+    switched: 'Switched to tenant',
+    exited: 'Exited tenant context',
+    switchFailed: 'Failed to switch tenant',
+  },
   
   // Navigation Menu
   menu: {

@@ -150,7 +150,6 @@ cn.aiedge.trade.controller.OpenApiController
 
 # ── 商品 / 库存 / 采购 / 销售（主数据与单据，量大）─────────────────────────
 # cn.aiedge.erp.controller
-cn.aiedge.erp.controller.ErpBasicController
 # cn.aiedge.erp.customer.controller
 # ✅ 2026-09-21 **客户等级已出清**（E-01 partnerlevel 批次：CustomerLevelController 12 处
 #    @SaCheckPermission，码 `party:customer-level:*`，迁移 V11.480.0 补 7 个码）。
@@ -288,7 +287,6 @@ cn.aiedge.erp.printing.controller.v2.ClientApiController
 # 2026-09-21 E-01 wms 批次已给 20 个控制器补上 @SaCheckPermission（见迁移 V11.459.0），
 # 相应行已按「基线是棘轮、只允许缩小」的规则删除。
 # 仍在册的 3 个是**有意不加权限码**的，不是待办：
-cn.aiedge.wms.controller.ErpCallbackController
 #   内部 outbox 回调（/api/erp/wms/**），调用方不带认证头；无会话，加码必然打不通。
 #   ⚠️ 它也不在白名单里、且**没有任何验签实现** ⇒ 该链路的正确修法是补服务间鉴权
 #   （验签/内部令牌），不是塞白名单（那会变成匿名可达）。属独立决策项。

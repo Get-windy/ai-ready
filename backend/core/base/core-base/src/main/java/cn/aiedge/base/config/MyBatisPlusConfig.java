@@ -286,8 +286,22 @@ public class MyBatisPlusConfig {
         TEMP_TENANT_ID.remove();
     }
 
+    /** 会话里「当前活动租户」的键名：平台超管切换租户时写入，普通用户不使用。 */
+    private static final String SESSION_ACTIVE_TENANT = "activeTenantId";
+
     /**
      * 获取当前租户ID
+     *
+     * <p><b>2026-10-02 起：平台超管不再「整体豁免」，而是「按活动租户注入」。</b>
+     * 超管选定租户后（见 {@link #setActiveTenantId}），所有业务读写按该租户收敛；
+     * 未选定时回退到它自己的会话租户。两种情况下**任何时刻都只有一个租户上下文**，
+     * 不再有「不带 tenant_id、所有租户混排」的列表。</p>
+     *
+     * <p>为什么废掉旧的豁免口径：全局豁免下查询不带 tenant_id，读出来的列表**没有租户列可归因** ——
+     * 既答不出「这条属于谁」，也分不清「两个租户各有一条」与「同一条被写了两遍」
+     * （2026-10-02 实际影响：把 A 租户的单据重复误判成同步写错租户，排查绕了一大圈）。
+     * 业界口径是控制平面（平台运营）与数据平面（租户业务）分离，前者用「Act-as 选定租户」，
+     * 后者永远只有一个租户上下文。</p>
      */
     public static Long getCurrentTenantIdValue() {
         // 1. 优先使用临时租户ID（用于登录等未认证场景）
@@ -295,9 +309,20 @@ public class MyBatisPlusConfig {
         if (tempTenantId != null) {
             return tempTenantId;
         }
-        // 2. 从 Sa-Token Session 获取（登录时存入）
         try {
             if (StpUtil.isLogin()) {
+                // 2. 平台超管：优先「当前活动租户」（切换后业务读写按它收敛）；
+                //    未选定时**回退到会话租户**，而不是返回 null —— 否则登录后连自己的
+                //    用户信息都查不到（`sys_user` 已不从租户忽略表里放行），系统直接不可用。
+                //    与旧口径的关键差别：**任何时刻都有且只有一个租户**，不再存在
+                //    「不带 tenant_id 的跨租户混合视图」——那正是本次要消掉的东西。
+                if (isTenantScopeExempt()) {
+                    Long active = getActiveTenantId();
+                    if (active != null) {
+                        return active;
+                    }
+                }
+                // 3. 普通用户：登录时写入的会话租户
                 Object sessionTenantId = StpUtil.getSession().get("tenantId");
                 if (sessionTenantId != null) {
                     return Long.parseLong(sessionTenantId.toString());
@@ -306,8 +331,46 @@ public class MyBatisPlusConfig {
         } catch (Exception ignored) {
             // session 不可用时忽略
         }
-        // 3. 未登录时返回 null（不注入租户条件）
+        // 4. 未登录时返回 null（不注入租户条件）
         return null;
+    }
+
+    /**
+     * 平台超管当前选定的「活动租户」；未选定或非登录态时为 null。
+     *
+     * <p>这是「以某租户身份查看」的唯一开关：它只影响超管，普通用户的租户永远来自会话租户。</p>
+     */
+    public static Long getActiveTenantId() {
+        try {
+            if (!StpUtil.isLogin()) {
+                return null;
+            }
+            Object cached = StpUtil.getSession().get(SESSION_ACTIVE_TENANT);
+            return cached == null ? null : Long.parseLong(cached.toString());
+        } catch (Exception ignored) {
+            return null;
+        }
+    }
+
+    /**
+     * 设定超管的当前活动租户。
+     *
+     * <p>调用方**必须**先校验调用者确为平台超管（复用 {@link #isTenantScopeExempt()} 或 HTTP 层的
+     * {@code assertPlatformAdmin}），否则等于给任意登录用户开放跨租户视野。</p>
+     */
+    public static void setActiveTenantId(Long tenantId) {
+        StpUtil.getSession().set(SESSION_ACTIVE_TENANT, tenantId);
+    }
+
+    /** 退出「以某租户身份查看」，回到未选定状态（此后业务查询按 fail-closed 返回空）。 */
+    public static void clearActiveTenantId() {
+        try {
+            if (StpUtil.isLogin()) {
+                StpUtil.getSession().delete(SESSION_ACTIVE_TENANT);
+            }
+        } catch (Exception ignored) {
+            // session 不可用时忽略
+        }
     }
 
     /**
@@ -341,6 +404,22 @@ public class MyBatisPlusConfig {
         } catch (Exception ignored) {
             return false;
         }
+    }
+
+    /**
+     * 是否处于「平台超管、且没有显式选定租户」的状态（2026-10-02 补）。
+     *
+     * <p><b>为什么要单独有这个方法</b>：超管未选定活动租户时，{@link #getCurrentTenantIdValue()}
+     * 会**回退到它的会话租户**（admin 是 tenant 1）。此前没有这个判定，于是拦截器注释里写的
+     * 「未选租户 ⇒ fail-closed 查不到 / 拒绝写入」**并不成立** —— 实际是**静默按租户 1 读写**，
+     * 新建的业务数据会落进平台租户（比原来的 tenant_id=0 更难发现：它看起来是个合法租户）。
+     * 写入守卫需要它来做表级判定，见 {@code AiReadyTenantLineInnerInterceptor#processInsert}。</p>
+     *
+     * <p>三个条件缺一不可：已登录 + 超管标记 + 既无活动租户又无临时租户（后者是租户开通、
+     * 审批回调等流程为「以某租户身份跑一段代码」设置的，不能被误判成"没选租户"）。</p>
+     */
+    public static boolean isPlatformAdminWithoutSelectedTenant() {
+        return isTenantScopeExempt() && getActiveTenantId() == null && TEMP_TENANT_ID.get() == null;
     }
 
     /**

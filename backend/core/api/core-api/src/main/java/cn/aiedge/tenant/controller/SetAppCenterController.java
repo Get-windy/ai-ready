@@ -144,9 +144,9 @@ public class SetAppCenterController {
         // （口径见 PlatformModules#isVisibleToTenant）。
         List<SysModule> installed = visibleInstalledModules(tenantId);
         data.put("installedModuleCount", installed.size());
-        data.put("openedModuleCount", tenantModuleMapper.selectList(
-                new LambdaQueryWrapper<SysTenantModule>()
-                        .eq(SysTenantModule::getTenantId, tenantId)).size());
+        // 显式忽略租户注入：这里查的是**被查看的租户**，而平台超管的会话也有租户
+        // （未选活动租户时回退会话租户）—— 叠注入会变成 tenant_id=A AND tenant_id=B ⇒ 恒空
+        data.put("openedModuleCount", tenantModuleMapper.selectByTenantIdIgnoreTenant(tenantId).size());
 
         // ── 短信用量（真实计量来源，2026-09-18 核实后接入）──
         data.put("sms", smsUsage(tenantId));
@@ -260,9 +260,8 @@ public class SetAppCenterController {
         Long tenantId = requireTenantId();
 
         List<SysModule> installed = visibleInstalledModules(tenantId);
-        List<SysTenantModule> opened = tenantModuleMapper.selectList(
-                new LambdaQueryWrapper<SysTenantModule>()
-                        .eq(SysTenantModule::getTenantId, tenantId));
+        // 同上游两处：显式忽略租户注入，避免"平台看别的租户"时被会话租户叠加成恒空
+        List<SysTenantModule> opened = tenantModuleMapper.selectByTenantIdIgnoreTenant(tenantId);
 
         Map<String, SysTenantModule> openedByCode = new HashMap<>();
         for (SysTenantModule item : opened) {

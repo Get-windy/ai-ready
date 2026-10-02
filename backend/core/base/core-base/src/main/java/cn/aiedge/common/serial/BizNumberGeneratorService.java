@@ -64,6 +64,38 @@ public class BizNumberGeneratorService {
      */
     @Transactional(rollbackFor = Exception.class)
     public String nextNumber(String bizType, Long tenantId, String locale) {
+        return nextNumberInternal(bizType, tenantId, locale, false);
+    }
+
+    /**
+     * 生成「紧凑格式」编号：{@code 前缀 + yyyyMMdd + 补零序号}，**不带连字符**。
+     *
+     * <p>与 {@link #nextNumber(String, Long, String)} 共用同一套行锁（{@code selectForUpdate}）
+     * 与「按日重置」逻辑，只改拼接格式。存在的理由：部分单据的历史单号本来就是不带连字符的
+     * （销售出库单 {@code XSCK202609300001}），若直接切到 {@code PREFIX-yyyyMMdd-nnn}，
+     * 同一张列表里会混排两种格式，还会打挂按固定宽度反解序号的既有代码。</p>
+     *
+     * <p>2026-10-02 起因：出库单发号此前是「查当天最大号 +1」且无锁，并发下两个单据会拿到
+     * 同一个号（实测 {@code XSCK202609300001} 落在两条不同客户、不同金额的单据上）。
+     * 改用号段表后由行锁保证原子性。</p>
+     */
+    @Transactional(rollbackFor = Exception.class)
+    public String nextCompactNumber(String bizType, Long tenantId, String locale) {
+        return nextNumberInternal(bizType, tenantId, locale, true);
+    }
+
+    /** 指定租户的紧凑格式编号（中文环境）。 */
+    @Transactional(rollbackFor = Exception.class)
+    public String nextCompactNumber(String bizType, Long tenantId) {
+        return nextNumberInternal(bizType, tenantId, "zh_CN", true);
+    }
+
+    /**
+     * 取号内核：行锁 → 按日重置 → 递增 → 拼串。两种格式只差最后一步的拼法。
+     *
+     * @param compact true 走 {@code PREFIX+日期+序号}，false 走 {@code PREFIX-日期-序号}
+     */
+    private String nextNumberInternal(String bizType, Long tenantId, String locale, boolean compact) {
         String today = LocalDate.now().format(DATE_FMT);
 
         BizNumberSequence seq = sequenceMapper.selectForUpdateWithLocale(bizType, locale, tenantId);
@@ -104,7 +136,9 @@ public class BizNumberGeneratorService {
         }
 
         String seqStr = String.format("%0" + seq.getSeqLength() + "d", seq.getCurrentSeq());
-        String number = seq.getPrefix() + "-" + today + "-" + seqStr;
+        String number = compact
+                ? seq.getPrefix() + today + seqStr
+                : seq.getPrefix() + "-" + today + "-" + seqStr;
         log.debug("生成编号: bizType={}, locale={}, tenantId={}, number={}", bizType, locale, tenantId, number);
         return number;
     }

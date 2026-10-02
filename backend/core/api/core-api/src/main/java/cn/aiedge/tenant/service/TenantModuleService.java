@@ -121,12 +121,10 @@ public class TenantModuleService {
             return Collections.emptySet();
         }
 
-        List<SysTenantModule> modules = tenantModuleMapper.selectList(
-                new LambdaQueryWrapper<SysTenantModule>()
-                        .eq(SysTenantModule::getTenantId, tenantId)
-                        .eq(SysTenantModule::getStatus, 0)
-                        .eq(SysTenantModule::getDeleted, 0)
-        );
+        // 走 mapper 里显式忽略租户拦截器的方法：本表的 tenant_id 是**数据归属**列（给谁开通了），
+        // 不是"本次会话属于谁"；调用方传的 tenantId 就是判定的主体。若再叠一层会话租户注入，
+        // 「判定租户 ≠ 会话租户」时会变成恒空 = 该租户什么都没开通 ⇒ 整个租户的菜单/接口被打死。
+        List<SysTenantModule> modules = tenantModuleMapper.selectValidByTenantId(tenantId);
 
         LocalDateTime now = LocalDateTime.now();
         return modules.stream()
@@ -175,11 +173,8 @@ public class TenantModuleService {
         if (tenantId == null) {
             return Collections.emptyList();
         }
-        return tenantModuleMapper.selectList(
-                new LambdaQueryWrapper<SysTenantModule>()
-                        .eq(SysTenantModule::getTenantId, tenantId)
-                        .eq(SysTenantModule::getDeleted, 0)
-        );
+        // 同上：显式忽略租户注入 + 显式条件（含已停用/已过期，仅按 deleted 过滤）
+        return tenantModuleMapper.selectByTenantIdIgnoreTenant(tenantId);
     }
 
     /**

@@ -132,6 +132,7 @@ declare module 'vue' {
     SubjectPickerModal: typeof import('./components/business/SubjectPickerModal/index.vue')['default']
     TableList: typeof import('./components/TableList/TableList.vue')['default']
     TabsView: typeof import('./components/TabsView/TabsView.vue')['default']
+    TenantScopeBar: typeof import('./components/TenantScopeBar/index.vue')['default']
     VxeTableList: typeof import('./components/VxeTableList/VxeTableList.vue')['default']
   }
 }

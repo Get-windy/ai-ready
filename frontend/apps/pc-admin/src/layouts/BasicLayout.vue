@@ -166,6 +166,8 @@
               </a-menu>
             </template>
           </a-dropdown>
+          <!-- 平台超管的「当前租户」作用域条：未选租户时业务列表为空，靠它切换 -->
+          <TenantScopeBar />
         </div>
 
         <div class="header-right">
@@ -501,6 +503,7 @@ import LocaleSwitcher from '@/components/LocaleSwitcher.vue'
 import GlobalSearch from '@/components/GlobalSearch/GlobalSearch.vue'
 import TabsView from '@/components/TabsView/TabsView.vue'
 import SimulationBanner from '@/components/SimulationBanner.vue'
+import TenantScopeBar from '@/components/TenantScopeBar/index.vue'
 import { useResponsive } from '@/composables/useResponsiveState'
 import { useNotification } from '@/composables/useNotification'
 import { getToken } from '@/utils/tokenRefresher'

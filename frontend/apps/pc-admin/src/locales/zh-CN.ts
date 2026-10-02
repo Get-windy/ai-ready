@@ -8,6 +8,17 @@ export default {
     title: 'AI-Ready 管理系统',
     loading: '加载中...',
   },
+
+  // 平台超管的租户上下文（以某租户身份查看 / Act-as）
+  tenantScope: {
+    label: '当前租户',
+    selectPlaceholder: '选择要查看的租户',
+    viewing: '正在查看',
+    exit: '退出',
+    switched: '已切换到租户',
+    exited: '已退出租户上下文',
+    switchFailed: '切换租户失败',
+  },
   
   // 导航菜单
   menu: {

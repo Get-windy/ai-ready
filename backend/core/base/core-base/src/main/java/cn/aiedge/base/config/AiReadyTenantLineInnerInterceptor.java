@@ -1,5 +1,6 @@
 package cn.aiedge.base.config;
 
+import cn.aiedge.common.exception.BusinessException;
 import cn.dev33.satoken.stp.StpUtil;
 import com.baomidou.mybatisplus.extension.plugins.handler.TenantLineHandler;
 import com.baomidou.mybatisplus.extension.plugins.inner.TenantLineInnerInterceptor;
@@ -38,10 +39,11 @@ public class AiReadyTenantLineInnerInterceptor extends TenantLineInnerIntercepto
      * <p><b>适用范围</b>：只用于 SELECT / UPDATE / DELETE（读与改的过滤口径）。
      * <b>INSERT 不走本方法</b> —— 写路径必须盖章，见 {@link #processInsert}。</p>
      * <ol>
-     *   <li><b>当前会话整体豁免</b>：平台超级管理员（`SUPER_ADMIN`）⇒ 跳过。
-     *       拦截器本身不认识「超管」，不加这一条，给某张表开了自动注入后超管也会被收敛到自己的会话租户，
-     *       表现为「admin 突然看不到别的租户数据」。口径与
-     *       `SysUserServiceImpl.resolveScopedTenantId` / `SysUserController.assertSameTenant` 同源。</li>
+     *   <li><b>平台超管（`SUPER_ADMIN`）不再整体豁免</b>（2026-10-02 改造）：其租户由
+     *       `MyBatisPlusConfig#getCurrentTenantIdValue()` 给出 —— 选定了活动租户就注入它，
+     *       未选定则回退到自己的会话租户。关键在于**它始终有租户**，因此读出来的列表永远可按
+     *       tenant_id 归因；旧口径（豁免 ⇒ 全局视野）读出来的是所有租户混排，既答不出
+     *       「这条属于谁」，也分不清「两个租户各有一条」与「同一条被写了两遍」。</li>
      *   <li><b>已解析出会话租户</b>（或临时租户上下文）⇒ 不跳过，正常注入。</li>
      *   <li><b>无租户上下文</b> ⇒ 只有**未登录**（认证前链路：登录/注册/启动任务/异步线程）才跳过；
      *       已登录却没有租户**不跳过**，按 fail-closed 处理。<b>这是平台-BREAK-01 的修复点</b>，
@@ -68,11 +70,15 @@ public class AiReadyTenantLineInnerInterceptor extends TenantLineInnerIntercepto
      * </p>
      */
     private boolean shouldSkip() {
-        // ① 平台超管：显式豁免（全局视野 / 可切换租户），意图明确，保留。
-        if (MyBatisPlusConfig.isTenantScopeExempt()) {
-            return true;
-        }
-        // ② 已解析出会话租户：正常注入。
+        // ① 平台超管**不再整体豁免**（2026-10-02 改造）：它的租户由
+        //    `getCurrentTenantIdValue()` 给出 —— 选定了活动租户就注入该租户；
+        //    **没选定时回退到它的会话租户**（admin 是 tenant 1，见 AuthController 登录时写 session）。
+        //
+        //    ⚠️ 注意与实际行为对齐（2026-10-02 复核订正）：这里**不是**"返回 null ⇒ fail-closed ⇒
+        //    查不到、必须选租户"。回退意味着读是**单租户、可归因**的（比旧的全租户混排好），
+        //    但"没选租户也能读写租户 1"这件事必须靠**写入侧**拦，见 processInsert 的表级守卫。
+        //    旧行为（豁免 ⇒ 跨租户混合视图）已废，理由见方法头 javadoc 第①条。
+        // ② 已解析出租户（普通用户的会话租户 / 超管选定的活动租户）：正常注入。
         if (MyBatisPlusConfig.getCurrentTenantIdValue() != null) {
             return false;
         }
@@ -122,22 +128,79 @@ public class AiReadyTenantLineInnerInterceptor extends TenantLineInnerIntercepto
      * 永远进不了 SQL**。全仓只有 `mall/b2b/model/BaseEntity` 与 `ApiAccessLog` 两处给 tenantId 标了 fill，
      * 其余 439 处能正确落租户的写入**全部是业务代码显式 `setTenantId(...)`**。
      *
-     * <p>于是：非超管写入时，父类 `processInsert` 会兜底盖章；而超管走的是 `shouldSkip()` 的第①支
-     * （租户隔离整体豁免），**连写也一起跳过了** → 新行落到 `tenant_id` 列默认值 **0**，对自己租户不可见，
+     * <p>于是：只要没有可解析的租户，新行就落到 `tenant_id` 列默认值 **0**，对自己租户不可见，
      * 全程无报错、无日志。2026-09-18 起 `biz_party`（客户/会员建档，唯一只依赖 fill 的路径）
      * 持续落 0，正是此因；`tools/e2e-marketing.cjs` 的前置守卫因此长期失败。
      *
-     * <p>所以这里把「读豁免」和「写盖章」分开：读（SELECT/UPDATE/DELETE）照旧豁免，超管保留全局视野；
-     * **写（INSERT）只要有可解析的租户就必须盖章**，解析不出（未登录的种子/登录链路、无租户上下文的
-     * 调度线程）才跳过，由调用方显式指定。调用方已显式 `setTenantId` 时，
+     * <p>所以写路径的判据是：**只要「已登录」就必须有租户，否则 fail-closed 拒绝写入**。
+     * 「解析不出租户」不再一律跳过 —— 只有**未登录**（种子/登录链路/无租户上下文的调度线程）
+     * 才跳过，由调用方显式指定租户。调用方已显式 `setTenantId` 时，
      * 父类 `ignoreInsert` 会因列已存在而跳过，原值不会被覆盖。
+     *
+     * <p>2026-10-02 补：平台超管改造为「按活动租户注入」后，走的是"回退会话租户"这条路 ——
+     * 已登录、租户非 null，所以**不会**落到上面「拒绝写入」那支（那段守卫只对"登录了却连会话租户
+     * 都没有"的漏写链路生效）。于是另加一道**表级守卫**（见方法体后半段）：
+     * 「业务表 + 超管未选定租户 + 调用方没显式盖章」⇒ 拒绝，避免业务数据静默落进平台租户。
      */
     @Override
     protected void processInsert(Insert insert, int index, String sql, Object obj) {
         if (MyBatisPlusConfig.getCurrentTenantIdValue() == null) {
+            if (isLoggedInSafely()) {
+                throw BusinessException.badRequest(
+                        "未选定租户，已拒绝写入业务数据：平台超管请先切换到目标租户再操作"
+                                + "（见 /api/tenant-context/switch）");
+            }
+            // 未登录：种子 / 登录链路 / 无租户上下文的调度线程，跳过盖章
             return;
         }
+        // 2026-10-02 补：超管**未选定活动租户**时，getCurrentTenantIdValue() 会回退到它的会话租户
+        // （admin 是 tenant 1）⇒ 若照旧盖章，新建的业务数据会**静默落进平台租户**。
+        // 这里对「业务表 + 未显式盖章」的组合直接拒绝，把问题暴露在第一次写入时：
+        //   · 平台表（忽略清单里的 sys_* 等）照旧 —— 否则连租户/菜单/权限都建不出来；
+        //   · 调用方**已显式 setTenantId** 的一律放行（列已存在，父类 ignoreInsert 本就跳过覆盖）——
+        //     租户开通、部门/角色模板复制、审批回调等流程都靠这条，不能被误伤。
+        String table = tableNameOf(insert);
+        if (table != null
+                && !MyBatisPlusConfig.isTenantIgnoredTable(table)
+                && MyBatisPlusConfig.isPlatformAdminWithoutSelectedTenant()
+                && !hasExplicitTenantColumn(insert)) {
+            throw BusinessException.badRequest(
+                    "平台超管尚未选定租户：请先在顶部切到目标租户，再写入业务数据（表 " + table + "）");
+        }
         super.processInsert(insert, index, sql, obj);
+    }
+
+    /** 取 INSERT 的目标表名（小写、去引号与 schema 前缀）；取不到返回 null（当作"判不出"处理）。 */
+    private static String tableNameOf(Insert insert) {
+        try {
+            String name = insert.getTable() == null ? null : insert.getTable().getName();
+            if (name == null || name.isBlank()) {
+                return null;
+            }
+            int dot = name.lastIndexOf('.');
+            return (dot >= 0 ? name.substring(dot + 1) : name).replace("\"", "").trim().toLowerCase();
+        } catch (Exception e) {
+            return null;
+        }
+    }
+
+    /**
+     * INSERT 的列里是否已包含 tenant_id（= 调用方显式盖了章）。
+     *
+     * <p>与父类 {@code ignoreInsert} 同一判据：列已存在时父类不会覆盖原值，所以这种写入
+     * 是有明确归属的，不该被"未选定租户"守卫拦下。</p>
+     */
+    private static boolean hasExplicitTenantColumn(Insert insert) {
+        try {
+            if (insert.getColumns() == null) {
+                return false;
+            }
+            return insert.getColumns().stream()
+                    .anyMatch(c -> c != null && c.getColumnName() != null
+                            && "tenant_id".equalsIgnoreCase(c.getColumnName().replace("\"", "").trim()));
+        } catch (Exception e) {
+            return false;
+        }
     }
 
     @Override

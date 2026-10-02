@@ -320,6 +320,41 @@ class NameResolver:
             if found is not None:
                 existing = int(found)
 
+        # 3b) 名称兜底：**不限身份**再查一次，命中就复用，绝不新建。
+        #
+        # 为什么必须补这一层：客户与供应商共用 `biz_party`，而同一个单位在源系统里
+        # 两种身份都有是常态，master 同步按源档案却可能只建了其中一种。上面按身份查
+        # 因此会落空，随后 `_auto_create` 就给**已经存在的同名单位**再建一条 ——
+        # 2026-10-02 实测这样产生了 29 组「同一单位一条 CUSTOMER + 一条 SUPPLIER」，
+        # 编码一条是源编码、另一条是 QL- 哈希码，人工无从分辨。
+        #
+        # 复用后把当前身份补进 `roles`（逗号分隔多值），`party_type` 保持原值作主身份：
+        # 客户/供应商列表的查询口径本就是「本类型 ∪ roles 含该身份」（见
+        # `MdCustomerController` 的 `showAsRole` 分支与 `ROLE_BY_PARTY_TYPE`），
+        # 所以补完之后该单位在两个列表里都看得到，而档案只有一条。
+        # 这与同文件 `expense_partner` 的口径一致（它干脆不带 identity 查）。
+        if existing is None and identity:
+            row = await self._session.execute(
+                text(
+                    f"SELECT id FROM {table} "
+                    f"WHERE LOWER({name_col}) = :name AND tenant_id = :tid AND {deleted_col} = 0 "
+                    f"LIMIT 1"
+                ),
+                {"name": name_key, "tid": self._tenant_id},
+            )
+            found = row.scalar_one_or_none()
+            if found is not None:
+                existing = int(found)
+                # 留痕（2026-10-02 补）：这是唯一一处"按名称就把两条档案认成同一个单位"的地方。
+                # `biz_party` 没有税号/统一社会信用代码列，做不了强标识匹配 ⇒ 同名不同主体
+                # （两家同名店、两个同名自然人）会被误并。语义保持不变（与 expense_partner 同口径），
+                # 但每次都记下来：事后要核对/回滚时，靠这行日志能捞出发起并的那些行。
+                logger.warning(
+                    "名称兜底复用（存在同名不同主体的误并风险，请留意）: table={} name={} partyId={} roles={}",
+                    table, name_key, existing, identity.get("roles"),
+                )
+                await self._append_role(table, existing, identity.get("roles"))
+
         if existing is not None:
             cache[name_key] = existing
             if real_code:
@@ -336,6 +371,31 @@ class NameResolver:
             if real_code:
                 code_cache[real_code] = new_id
         return new_id
+
+    async def _append_role(self, table: str, row_id: int, role: Optional[str]) -> None:
+        """把身份补进既有行的 `roles`（逗号分隔多值，幂等）。列不存在或已含该身份则不动。
+
+        只在「同名但另一身份」的复用路径上调用，是 3b) 兜底命中后的收尾：
+        `party_type` 代表主身份、保持原值，多身份由 `roles` 表达。
+        """
+        if not role:
+            return
+        cols = await self._table_columns(table)
+        if "roles" not in cols:
+            return
+        row = await self._session.execute(
+            text(f"SELECT roles FROM {table} WHERE id = :id"),
+            {"id": row_id},
+        )
+        current = row.scalar_one_or_none()
+        parts = [p.strip() for p in str(current or "").split(",") if p.strip()]
+        if role in parts:
+            return
+        parts.append(role)
+        await self._session.execute(
+            text(f"UPDATE {table} SET roles = :roles WHERE id = :id"),
+            {"roles": ",".join(parts), "id": row_id},
+        )
 
     async def _auto_create(
         self,

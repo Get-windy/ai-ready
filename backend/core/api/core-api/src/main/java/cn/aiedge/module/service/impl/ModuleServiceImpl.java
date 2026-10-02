@@ -210,10 +210,9 @@ public class ModuleServiceImpl implements ModuleService {
 
         // 真实「已授权租户数」：按模块编码统计 sys_tenant_module 的去重租户数
         // （此前该字段硬编码为 1 —— 属假数据，见《使用统计开发文档》§3.6）
-        List<SysTenantModule> grants = sysTenantModuleMapper.selectList(
-                new LambdaQueryWrapper<SysTenantModule>()
-                        .eq(SysTenantModule::getDeleted, 0)
-        );
+        // 这条统计的语义**本身就是跨租户**（每个模块被多少租户开通），必须显式忽略租户注入：
+        // 否则超管会话（未选租户时回退到自己的租户）会让它静默退化成"我自己有没有开这个模块"。
+        List<SysTenantModule> grants = sysTenantModuleMapper.selectGrantedModuleTenantPairsIgnoreTenant();
         Map<String, Set<Long>> tenantSets = new HashMap<>();
         for (SysTenantModule g : grants) {
             if (StringUtils.hasText(g.getModuleCode()) && g.getTenantId() != null) {
