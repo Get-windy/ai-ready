@@ -1,6 +1,7 @@
 package cn.aiedge.wms.inventory.service.impl;
 
 import cn.aiedge.erp.stock.entity.Product;
+import cn.aiedge.erp.stock.entity.Stock;
 import cn.aiedge.erp.stock.service.ProductService;
 import cn.aiedge.erp.stock.service.StockService;
 import cn.aiedge.erp.stock.service.StockService.StockChangeContext;
@@ -515,6 +516,101 @@ public class InventoryServiceImpl implements InventoryService {
             }
         }
         return wrapper;
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public boolean syncWarehouseLevelFromErp(Long productId, Long warehouseId,
+                                             String traceId, String sourceType, Long sourceId, String sourceNo,
+                                             Long operatorId, String operatorName) {
+        if (productId == null || warehouseId == null) {
+            return false;
+        }
+        Stock erp = stockService.getStockDetail(productId, warehouseId);
+        if (erp == null) {
+            log.error("库位账派生失败：ERP 账没有该「商品×仓库」的行，无法派生仓库级库位账。"
+                            + "productId={}, warehouseId={}, 单据={}", productId, warehouseId, sourceNo);
+            return false;
+        }
+
+        // 明细行 = 带库位或带批次的行；仓库级行（两者都为 null）是本次要重算的目标
+        List<WmsInventory> details = inventoryMapper.selectList(new LambdaQueryWrapper<WmsInventory>()
+                .eq(WmsInventory::getProductId, productId)
+                .eq(WmsInventory::getWarehouseId, warehouseId)
+                .and(w -> w.isNotNull(WmsInventory::getLocationId).or().isNotNull(WmsInventory::getBatchNo)));
+        BigDecimal detailQty = BigDecimal.ZERO, detailAvail = BigDecimal.ZERO, detailFrozen = BigDecimal.ZERO;
+        for (WmsInventory x : details) {
+            detailQty = detailQty.add(nz(x.getQuantity()));
+            detailAvail = detailAvail.add(nz(x.getAvailableQuantity()));
+            detailFrozen = detailFrozen.add(nz(x.getFrozenQuantity()));
+        }
+
+        BigDecimal erpQty = nz(erp.getQuantity());
+        BigDecimal erpAvail = nz(erp.getAvailableQuantity());
+        BigDecimal erpFrozen = nz(erp.getFrozenQuantity());
+        BigDecimal targetQty = erpQty.subtract(detailQty);
+        BigDecimal targetAvail = erpAvail.subtract(detailAvail);
+        BigDecimal targetFrozen = erpFrozen.subtract(detailFrozen);
+        if (targetQty.signum() < 0 || targetAvail.signum() < 0) {
+            log.error("库位账派生失败：明细行合计已超过 ERP 账，不写负行（库位账待校准）。"
+                            + "productId={}, warehouseId={}, 单据={}, detailQty={} vs erpQty={}, detailAvail={} vs erpAvail={}",
+                    productId, warehouseId, sourceNo, detailQty, erpQty, detailAvail, erpAvail);
+            return false;
+        }
+
+        WmsInventory row = getByUniqueKey(productId, warehouseId, null, null);
+        if (row == null) {
+            row = new WmsInventory();
+            row.setProductId(productId);
+            fillProductSnapshot(row, productId);
+            row.setWarehouseId(warehouseId);
+            row.setLocationId(null);
+            row.setBatchNo(null);
+            row.setQuantity(targetQty);
+            row.setAvailableQuantity(targetAvail);
+            row.setFrozenQuantity(targetFrozen);
+            row.setUnitCost(erp.getUnitPrice());
+            inventoryMapper.insert(row);
+            if (targetQty.signum() != 0) {
+                recordLog(traceId, productId, warehouseId, null, null,
+                        targetQty.signum() > 0 ? InventoryChangeType.INBOUND : InventoryChangeType.OUTBOUND,
+                        targetQty.signum() > 0 ? InventoryDirection.IN : InventoryDirection.OUT,
+                        targetQty.abs(), BigDecimal.ZERO, targetQty, BigDecimal.ZERO, targetAvail,
+                        sourceType, sourceId, sourceNo, operatorId, operatorName);
+            }
+            log.info("库位账派生建档: productId={}, warehouseId={}, qty={}, avail={}",
+                    productId, warehouseId, targetQty, targetAvail);
+            return true;
+        }
+
+        BigDecimal beforeQty = nz(row.getQuantity());
+        BigDecimal beforeAvail = nz(row.getAvailableQuantity());
+        if (beforeQty.compareTo(targetQty) == 0 && beforeAvail.compareTo(targetAvail) == 0) {
+            // 已经一致 ⇒ 不写多余流水（每次 ERP 变动都会调到这里，靠这条把日志量压住）
+            return true;
+        }
+        row.setQuantity(targetQty);
+        row.setAvailableQuantity(targetAvail);
+        row.setFrozenQuantity(targetFrozen);
+        if (erp.getUnitPrice() != null) {
+            row.setUnitCost(erp.getUnitPrice());
+        }
+        if (inventoryMapper.updateById(row) == 0) {
+            log.error("库位账派生失败：更新未命中（并发改动？）productId={}, warehouseId={}, 单据={}",
+                    productId, warehouseId, sourceNo);
+            return false;
+        }
+        BigDecimal delta = targetQty.subtract(beforeQty);
+        recordLog(traceId, productId, warehouseId, null, null,
+                delta.signum() >= 0 ? InventoryChangeType.INBOUND : InventoryChangeType.OUTBOUND,
+                delta.signum() >= 0 ? InventoryDirection.IN : InventoryDirection.OUT,
+                delta.abs(), beforeQty, targetQty, beforeAvail, targetAvail,
+                sourceType, sourceId, sourceNo, operatorId, operatorName);
+        return true;
+    }
+
+    private static BigDecimal nz(BigDecimal v) {
+        return v == null ? BigDecimal.ZERO : v;
     }
 
     /**

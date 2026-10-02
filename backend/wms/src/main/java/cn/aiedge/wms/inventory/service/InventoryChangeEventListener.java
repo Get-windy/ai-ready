@@ -32,24 +32,33 @@ import java.util.UUID;
  * <b>「库存记录不存在，无法扣减」</b>，销售/采购流程直接中断。
  * 实测当时 devdb 的租户 {@code 2104228493089542145}（1860 行 erp_stock、0 行 wms_inventory）就是这样。</p>
  *
- * <h3>分流判据</h3>
- * <p>租户开通了 {@code wms} 模块 → 走 WMS 库位账（{@link InventoryService}，它会在同事务内镜像回
- * {@code erp_stock}）；未开通 → **直写 ERP 账**（{@link StockService}）。
- * 直写 ERP 与 {@code SaleOrderServiceImpl} 里既有的 ERP 直写先例同路（那条路一直没经过 WMS）。</p>
+ * <h3>过账顺序：ERP 先裁决，库位账再跟随（2026-10-02 用户裁定）</h3>
+ * <p>用户口径原话：<b>「销售及采购发生的库存变化都应该归 ERP 系统的库存管理模块管」</b>、
+ * <b>「即便别的模块租户没有购买，只要用户有基础模块就不会影响用户的基础体验不断档」</b>。
+ * 因此本类不再"按模块门二选一"，而是<b>固定两步</b>：</p>
+ * <ol>
+ *   <li><b>第一步（必经 + 裁决）</b>：{@link StockService#increaseStock}/{@link StockService#decreaseStock}
+ *       写 {@code erp_stock}。可用量不足或写失败 ⇒ 抛异常拒单 —— 这是唯一的"能不能出"判定点。</li>
+ *   <li><b>第二步（可选 + 跟随）</b>：租户开通 {@code wms} 时，再调
+ *       {@link InventoryService#syncWarehouseLevelFromErp} 把仓库级库位账按
+ *       「ERP 当前值 − 已有库位/批次行」重算一遍（派生式，任何起点都能一次算对）；
+ *       跟不上（明细超过 ERP / 无 ERP 行）只记 ERROR 返回 false，<b>绝不抛</b>
+ *       —— 抛出去会把第一步已经完成的 ERP 扣减一起回滚，就又变成"可选模块阻断基础业务"。</li>
+ * </ol>
  *
- * <h3>失败方向：判不出租户 → 走 ERP 直写</h3>
- * <p>两条路失败后果不对称：</p>
- * <ul>
- *   <li>把 WMS 租户误判成非 WMS → 库位账漏记（可由 ERP 账对账纠正，且库位账本就以 erp_stock 为准）；</li>
- *   <li>把非 WMS 租户误判成 WMS → **开单直接失败**，基础业务被可选模块挡住。</li>
- * </ul>
- * <p>故 {@link #usesWmsLedger()} 在「租户上下文取不到」或「读开通记录异常」时一律判为 <b>false</b>
- * （走 ERP），并记 ERROR。这条方向与 {@code ModuleEntitlementResolver} 文档里
- * 「模块门不是数据隔离的最后一道防线」的取向不同是**刻意的**：那说的是接口层 403，
- * 而这里决定的是「账本写哪一本」，ERP 账是权威且永不缺席的那本。</p>
+ * <p>为什么不是"开通 WMS 就走 WMS 那条路"：那条件等于把 WMS 库位账变成硬前置 ——
+ * 只要库位账缺一行（新商品、历史库存没建档、两轨漂移），基础单据就挂。业界也是这个取向：
+ * SAP 里 MM-IM 是记账口径的账本、EWM 的货物移动是<b>上报</b>给它（S/4HANA 还专门做了同步过账来
+ * 避免两轨错配）；Dynamics 365 里 WMS 是<b>按仓库逐个启用</b>的，未启用的仓库直接由库存管理模块
+ * 管在手量；Odoo 更是只有一个库存池，库位是同一本账的维度。见
+ * {@code erp-stock-ledger-verdict-20261002} 记忆与本类改造记录。</p>
  *
- * <p><b>已知缺口（已立任务，非本类职责）</b>：变动明细（库存流水）目前只有 WMS 侧的
- * {@code wms_inventory_log}，走 ERP 直写的租户看不到流水 —— 需补 {@code erp_stock_log}。</p>
+ * <h3>失败方向：判不出租户 → 只走第一步（不跟随库位账）</h3>
+ * <p>{@link #usesWmsLedger()} 在「租户上下文取不到」或「读开通记录异常」时判 <b>false</b>，
+ * 即<b>不做第二步</b>：库位账最多漏记（可对账纠正），而 ERP 账永远正确。</p>
+ *
+ * <p><b>WMS 内部作业不受本类影响</b>：拣货/移库/上架仍走 {@code InventoryService.decrease/move}，
+ * 那边"库位没货就拒绝"是对的（现场确实做不了）。本类只管 ERP 单据发起的变动。</p>
  */
 @Slf4j
 @Component
@@ -79,57 +88,67 @@ public class InventoryChangeEventListener {
         if (e.getQuantity() == null || e.getQuantity().signum() == 0) {
             return;
         }
+        // 第一步：ERP 账（裁决者，必经）
+        applyViaErp(e);
+        // 第二步：库位账跟随（可选，不阻断）
         if (usesWmsLedger()) {
-            applyViaWms(e);
-        } else {
-            applyViaErp(e);
+            followUpWmsLedger(e);
         }
     }
 
     /**
-     * 本租户是否用 WMS 库位账。取不到租户、或读开通记录失败时判 false（走 ERP 直写）。
+     * 本租户是否用 WMS 库位账。取不到租户、或读开通记录失败时判 false（不做第二步跟随）。
      *
      * @see InventoryChangeEventListener 类注释「失败方向」
      */
     private boolean usesWmsLedger() {
         Long tenantId = securityContext.getCurrentTenantId();
         if (tenantId == null) {
-            log.warn("库存变动分流：当前上下文取不到租户，按「未开通 WMS」处理，走 ERP 直写 erp_stock。");
+            log.warn("库存变动：当前上下文取不到租户，跳过库位账跟随（ERP 账已完成，不受影响）。");
             return false;
         }
         try {
             Set<String> valid = entitlementResolver.tenantModuleCodes(tenantId);
             return entitlementResolver.isModuleOpen(valid, WMS_MODULE);
         } catch (Exception ex) {
-            log.error("库存变动分流：读取租户[{}]模块开通记录失败，本次退回 ERP 直写 erp_stock"
-                    + "（ERP 账是权威账，误判到 WMS 会让开单直接失败）。", tenantId, ex);
+            log.error("库存变动：读取租户[{}]模块开通记录失败，跳过库位账跟随"
+                    + "（ERP 账已完成；库位账最多漏记，可对账纠正）。", tenantId, ex);
             return false;
         }
     }
 
-    /** WMS 路径：库位账 + 同事务镜像 erp_stock（成本随事件带给移动加权平均，审计 A2）。 */
-    private void applyViaWms(InventoryChangeEvent e) {
-        if (e.getType() == InventoryChangeEvent.ChangeType.INCREASE) {
-            inventoryService.increase(e.getProductId(), e.getWarehouseId(), e.getLocationId(), e.getBatchNo(),
-                    e.getQuantity(), UUID.randomUUID().toString(), e.getSourceType(), e.getSourceId(), e.getSourceNo(),
-                    e.getOperatorId(), e.getOperatorName(),
-                    // 成本随事件一路带到 WMS 轨与 ERP 轨，采购成本才能进库存（审计 A2）
-                    e.getUnitPrice());
-        } else {
-            inventoryService.decrease(e.getProductId(), e.getWarehouseId(), e.getLocationId(), e.getBatchNo(),
-                    e.getQuantity(), UUID.randomUUID().toString(), e.getSourceType(), e.getSourceId(), e.getSourceNo(),
+    /**
+     * 第二步：让仓库级库位账跟随本事件（按同一增量，不镜像 ERP、不抛业务异常）。
+     *
+     * <p>外面再包一层 catch 是刻意的双保险：本方法跑在 {@link #onInventoryChange} 的事务里，
+     * 任何逃逸的异常都会把第一步的 ERP 过账一起回滚 —— 那就违背了「可选层不许阻断基础业务」。</p>
+     */
+    private void followUpWmsLedger(InventoryChangeEvent e) {
+        try {
+            // 派生式：把仓库级库位账按「ERP 当前值 − 已有库位/批次行」重算一遍。
+            // 不传本次增量 —— 派生结果与增量无关，且这样对"库位账还是空的"那种历史状态也能一次算对。
+            boolean ok = inventoryService.syncWarehouseLevelFromErp(
+                    e.getProductId(), e.getWarehouseId(),
+                    UUID.randomUUID().toString(), e.getSourceType(), e.getSourceId(), e.getSourceNo(),
                     e.getOperatorId(), e.getOperatorName());
+            if (!ok) {
+                log.error("库位账未能跟随本次变动（ERP 账已按权威口径完成，不影响单据）: "
+                                + "productId={}, warehouseId={}, quantity={}, 单据={}, 类型={}",
+                        e.getProductId(), e.getWarehouseId(), e.getQuantity(), e.getSourceNo(), e.getType());
+            }
+        } catch (Exception ex) {
+            log.error("库位账跟随异常（ERP 账已按权威口径完成，不影响单据）: productId={}, warehouseId={}, 单据={}",
+                    e.getProductId(), e.getWarehouseId(), e.getSourceNo(), ex);
         }
     }
 
     /**
-     * ERP 直写路径：只写 {@code erp_stock}（仓库级汇总账），不碰 WMS 库位账。
+     * 第一步：写 {@code erp_stock}（仓库级汇总账）—— **唯一裁决点**。
      *
      * <p>库位/批次维度在 ERP 轨本就不存在（原镜像逻辑也会丢弃），故此处刻意忽略
      * {@code locationId} / {@code batchNo} —— 这是有意的降维，不是遗漏。</p>
      *
-     * <p>返回 false 必须抛出：ERP 直写通常沿用了 WMS 侧的「唯一写入口」语义 ——
-     * 允许静默失败会让单据显示成功而库存不动（审计 R2/R4 的现场）。</p>
+     * <p>返回 false 必须抛出：允许静默失败会让单据显示成功而库存不动（审计 R2/R4 的现场）。</p>
      */
     private void applyViaErp(InventoryChangeEvent e) {
         // 来源上下文一并传下去：这条路径没有 WMS 库位账，erp_stock_log 就是这家租户
@@ -153,7 +172,7 @@ public class InventoryChangeEventListener {
 
     private String erpFailureMessage(String action, InventoryChangeEvent e) {
         BigDecimal qty = e.getQuantity();
-        String base = String.format("ERP 库存%s失败（erp_stock，租户未开通 WMS 模块故走 ERP 直写）: "
+        String base = String.format("ERP 库存%s失败（erp_stock 是唯一权威账本，此处为过账的裁决点）: "
                         + "productId=%s, warehouseId=%s, quantity=%s, 单据=%s",
                 action, e.getProductId(), e.getWarehouseId(), qty, e.getSourceNo());
         if (e.getType() == InventoryChangeEvent.ChangeType.DECREASE) {

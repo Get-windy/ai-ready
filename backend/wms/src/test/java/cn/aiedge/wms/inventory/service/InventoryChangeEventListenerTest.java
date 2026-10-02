@@ -23,22 +23,24 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
-import static org.mockito.ArgumentMatchers.isNull;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 /**
- * 库存变动分流的单测（L0-2，2026-10-02）。
+ * 库存变动监听的单测（2026-10-02 用户裁定后重写）。
  *
- * <p>验收判据就一条：<b>租户开没开 WMS，决定库存变动写哪本账</b> ——
- * 没开 WMS 的租户必须走 ERP 直写（{@link StockService}），
- * 绝不能再去碰 WMS 库位账（那正是「未开 WMS 的租户出库必失败」的根因）。</p>
+ * <p>裁定后的过账模型是**固定两步**，不再是"按模块门二选一"：</p>
+ * <ol>
+ *   <li><b>必经 + 裁决</b>：先写 {@code erp_stock}（{@link StockService}），不足即拒单；</li>
+ *   <li><b>可选 + 跟随</b>：租户开通 {@code wms} 时才让库位账按同一增量跟随
+ *       （{@link InventoryService#syncWarehouseLevelFromErp}）；跟不上只记 ERROR，<b>不阻断</b>。</li>
+ * </ol>
  *
- * <p>另外覆盖两条「失败方向」：租户上下文取不到、读开通记录抛异常时，
- * 都必须判为「未开通 WMS」→ 走 ERP 直写（ERP 账是权威且永不缺席的那本；
- * 反向误判会让非 WMS 租户开单直接失败）。</p>
+ * <p>验收判据三条：① 任何租户（开没开 wms）ERP 账都必须被写；
+ * ② 只有开通 wms 的租户才额外跟随库位账，且跟的是**同一增量**（出库为负）；
+ * ③ 库位账跟随失败或抛异常，单据都不能失败（ERP 账已完成）。</p>
  */
 @ExtendWith(MockitoExtension.class)
 class InventoryChangeEventListenerTest {
@@ -67,43 +69,40 @@ class InventoryChangeEventListenerTest {
                 qty, "sale_outbound", 6001L, "XSCK-001", 3L, "tester", null);
     }
 
+    /** 本类用例里 ERP 账（第一步）一律成功；各用例只关心第二步与其失败方向。
+     *  拆成入/出两个：MockitoExtension 默认 STRICT_STUBS，多余的打桩会直接判失败。 */
+    private void stockOkInbound() {
+        when(stockService.increaseStock(eq(9001L), eq(77L), any(), any(), any(StockChangeContext.class)))
+                .thenReturn(true);
+    }
+
+    private void stockOkOutbound() {
+        when(stockService.decreaseStock(eq(9001L), eq(77L), any(), any(StockChangeContext.class)))
+                .thenReturn(true);
+    }
+
+    // ── 第一步：ERP 账必经（与是否开通 WMS 无关）──────────────────────────
+
     @Test
-    @DisplayName("未开通 WMS 的租户：入库走 ERP 直写，成本一并入账，不碰 WMS 库位账")
-    void routesInboundToErpWhenWmsNotOpen() {
+    @DisplayName("未开通 WMS：入库写 ERP 账（带成本），不碰库位账")
+    void inboundWritesErpOnlyWhenWmsNotOpen() {
         when(securityContext.getCurrentTenantId()).thenReturn(TENANT);
         when(entitlementResolver.tenantModuleCodes(TENANT)).thenReturn(Set.of("sale", "purchase", "warehouse"));
-        when(stockService.increaseStock(eq(9001L), eq(77L), eq(new BigDecimal("12")), eq(new BigDecimal("8.5")),
-                any(StockChangeContext.class))).thenReturn(true);
+        stockOkInbound();
 
         listener.onInventoryChange(inbound(new BigDecimal("12"), new BigDecimal("8.5")));
 
-        verify(stockService).increaseStock(eq(9001L), eq(77L), eq(new BigDecimal("12")), eq(new BigDecimal("8.5")),
-                any(StockChangeContext.class));
+        verify(stockService).increaseStock(eq(9001L), eq(77L), eq(new BigDecimal("12")),
+                eq(new BigDecimal("8.5")), any(StockChangeContext.class));
         verifyNoInteractions(inventoryService);
     }
 
     @Test
-    @DisplayName("开通 WMS 的租户：入库仍走 WMS 库位账（并带成本），不直写 ERP")
-    void routesInboundToWmsWhenWmsOpen() {
-        when(securityContext.getCurrentTenantId()).thenReturn(1L);
-        when(entitlementResolver.tenantModuleCodes(1L)).thenReturn(Set.of("warehouse", "wms"));
-        when(entitlementResolver.isModuleOpen(Set.of("warehouse", "wms"), "wms")).thenReturn(true);
-
-        listener.onInventoryChange(inbound(new BigDecimal("12"), new BigDecimal("8.5")));
-
-        verify(inventoryService).increase(eq(9001L), eq(77L), isNull(), isNull(), eq(new BigDecimal("12")),
-                anyString(), eq("purchase_inbound"), eq(5001L), eq("CGRK-001"), eq(3L), eq("tester"),
-                eq(new BigDecimal("8.5")));
-        verifyNoInteractions(stockService);
-    }
-
-    @Test
-    @DisplayName("未开通 WMS 的租户：出库走 ERP 直写（这就是「库存记录不存在，无法扣减」的修复点）")
-    void routesOutboundToErpWhenWmsNotOpen() {
+    @DisplayName("未开通 WMS：出库写 ERP 账（这就是「库存记录不存在，无法扣减」的修复点）")
+    void outboundWritesErpOnlyWhenWmsNotOpen() {
         when(securityContext.getCurrentTenantId()).thenReturn(TENANT);
         when(entitlementResolver.tenantModuleCodes(TENANT)).thenReturn(Set.of("warehouse", "sale"));
-        when(stockService.decreaseStock(eq(9001L), eq(77L), eq(new BigDecimal("3")),
-                any(StockChangeContext.class))).thenReturn(true);
+        stockOkOutbound();
 
         listener.onInventoryChange(outbound(new BigDecimal("3")));
 
@@ -113,10 +112,10 @@ class InventoryChangeEventListenerTest {
     }
 
     @Test
-    @DisplayName("ERP 轨库存不足时抛业务异常，绝不静默放过（否则单据显示成功而库存不动）")
+    @DisplayName("ERP 轨库存不足：抛业务异常拒单，且不去动库位账")
     void throwsWhenErpDecreaseFails() {
-        when(securityContext.getCurrentTenantId()).thenReturn(TENANT);
-        when(entitlementResolver.tenantModuleCodes(TENANT)).thenReturn(Set.of("warehouse", "sale"));
+        // 刻意不打桩租户上下文：第一步就抛了，第二步（库位账跟随）根本不会执行 ——
+        // 打了桩反而会被 STRICT_STUBS 判为 UnnecessaryStubbing（这条也正是"拒单时不碰库位账"的证据）
         when(stockService.decreaseStock(eq(9001L), eq(77L), eq(new BigDecimal("3")),
                 any(StockChangeContext.class))).thenReturn(false);
 
@@ -124,14 +123,101 @@ class InventoryChangeEventListenerTest {
                 () -> listener.onInventoryChange(outbound(new BigDecimal("3"))));
         assertTrue(ex.getMessage().contains("XSCK-001"),
                 "异常消息要带上单据号，便于定位: " + ex.getMessage());
+        verifyNoInteractions(inventoryService);
+    }
+
+    // ── 第二步：库位账跟随（只有开通 wms 才做）───────────────────────────
+
+    @Test
+    @DisplayName("开通 WMS：入库先写 ERP 账，再让库位账跟随同一增量（成本一并带过去）")
+    void inboundFollowsUpWmsLedgerWhenWmsOpen() {
+        when(securityContext.getCurrentTenantId()).thenReturn(1L);
+        when(entitlementResolver.tenantModuleCodes(1L)).thenReturn(Set.of("warehouse", "wms"));
+        when(entitlementResolver.isModuleOpen(Set.of("warehouse", "wms"), "wms")).thenReturn(true);
+        stockOkInbound();
+
+        listener.onInventoryChange(inbound(new BigDecimal("12"), new BigDecimal("8.5")));
+
+        // 第一步照样走 ERP —— 开通 WMS 不等于把 ERP 账让出去
+        verify(stockService).increaseStock(eq(9001L), eq(77L), eq(new BigDecimal("12")),
+                eq(new BigDecimal("8.5")), any(StockChangeContext.class));
+        // 第二步库位账按 ERP 派生重算（不传增量：派生结果与增量无关）
+        verify(inventoryService).syncWarehouseLevelFromErp(eq(9001L), eq(77L), anyString(),
+                eq("purchase_inbound"), eq(5001L), eq("CGRK-001"), eq(3L), eq("tester"));
     }
 
     @Test
-    @DisplayName("取不到租户上下文：判为未开通 WMS，走 ERP 直写")
-    void fallsBackToErpWhenTenantUnknown() {
+    @DisplayName("开通 WMS：出库先写 ERP 账，再让库位账跟随同一增量（出库为负）")
+    void outboundFollowsUpWmsLedgerWhenWmsOpen() {
+        when(securityContext.getCurrentTenantId()).thenReturn(1L);
+        when(entitlementResolver.tenantModuleCodes(1L)).thenReturn(Set.of("wms"));
+        when(entitlementResolver.isModuleOpen(Set.of("wms"), "wms")).thenReturn(true);
+        stockOkOutbound();
+
+        listener.onInventoryChange(outbound(new BigDecimal("3")));
+
+        verify(stockService).decreaseStock(eq(9001L), eq(77L), eq(new BigDecimal("3")),
+                any(StockChangeContext.class));
+        verify(inventoryService).syncWarehouseLevelFromErp(eq(9001L), eq(77L), anyString(),
+                eq("sale_outbound"), eq(6001L), eq("XSCK-001"), eq(3L), eq("tester"));
+    }
+
+    @Test
+    @DisplayName("模块码带后缀（wms:xxx）也算开通 —— 与 ModuleEntitlementResolver.isModuleOpen 的历史口径一致")
+    void treatsPrefixedModuleCodeAsOpen() {
+        when(securityContext.getCurrentTenantId()).thenReturn(TENANT);
+        when(entitlementResolver.tenantModuleCodes(TENANT)).thenReturn(Set.of("warehouse", "wms:inventory"));
+        when(entitlementResolver.isModuleOpen(Set.of("warehouse", "wms:inventory"), "wms")).thenReturn(true);
+        stockOkOutbound();
+
+        listener.onInventoryChange(outbound(new BigDecimal("3")));
+
+        verify(inventoryService).syncWarehouseLevelFromErp(anyLong(), anyLong(), anyString(),
+                anyString(), anyLong(), anyString(), anyLong(), anyString());
+    }
+
+    // ── 第三步：库位账跟不上，单据必须照样成功（可选层不许阻断基础业务）──
+
+    @Test
+    @DisplayName("库位账跟随返回 false（无行/不足）：单据不失败，ERP 账保持已过账")
+    void wmsFollowUpReturningFalseDoesNotBreakDocument() {
+        when(securityContext.getCurrentTenantId()).thenReturn(1L);
+        when(entitlementResolver.tenantModuleCodes(1L)).thenReturn(Set.of("warehouse", "wms"));
+        when(entitlementResolver.isModuleOpen(Set.of("warehouse", "wms"), "wms")).thenReturn(true);
+        stockOkOutbound();
+        when(inventoryService.syncWarehouseLevelFromErp(anyLong(), anyLong(), anyString(), anyString(),
+                anyLong(), anyString(), anyLong(), anyString())).thenReturn(false);
+
+        assertDoesNotThrow(() -> listener.onInventoryChange(outbound(new BigDecimal("3"))));
+
+        verify(stockService).decreaseStock(eq(9001L), eq(77L), eq(new BigDecimal("3")),
+                any(StockChangeContext.class));
+    }
+
+    @Test
+    @DisplayName("库位账跟随抛异常：被吞掉并记 ERROR，单据不失败（「不断档」的关键用例）")
+    void wmsFollowUpThrowingDoesNotBreakDocument() {
+        when(securityContext.getCurrentTenantId()).thenReturn(1L);
+        when(entitlementResolver.tenantModuleCodes(1L)).thenReturn(Set.of("warehouse", "wms"));
+        when(entitlementResolver.isModuleOpen(Set.of("warehouse", "wms"), "wms")).thenReturn(true);
+        stockOkOutbound();
+        when(inventoryService.syncWarehouseLevelFromErp(anyLong(), anyLong(), anyString(), anyString(),
+                anyLong(), anyString(), anyLong(), anyString()))
+                .thenThrow(new IllegalStateException("wms ledger down"));
+
+        assertDoesNotThrow(() -> listener.onInventoryChange(outbound(new BigDecimal("3"))));
+
+        verify(stockService).decreaseStock(eq(9001L), eq(77L), eq(new BigDecimal("3")),
+                any(StockChangeContext.class));
+    }
+
+    // ── 失败方向：判不出租户 / 读开通记录异常 → 不做第二步，但 ERP 账照写 ──
+
+    @Test
+    @DisplayName("取不到租户上下文：照写 ERP 账，跳过库位账跟随")
+    void skipsWmsFollowUpWhenTenantUnknown() {
         when(securityContext.getCurrentTenantId()).thenReturn(null);
-        when(stockService.decreaseStock(eq(9001L), eq(77L), eq(new BigDecimal("3")),
-                any(StockChangeContext.class))).thenReturn(true);
+        stockOkOutbound();
 
         listener.onInventoryChange(outbound(new BigDecimal("3")));
 
@@ -141,12 +227,11 @@ class InventoryChangeEventListenerTest {
     }
 
     @Test
-    @DisplayName("读租户开通记录异常：退回 ERP 直写，不把异常抛给业务方")
-    void fallsBackToErpWhenModuleLookupFails() {
+    @DisplayName("读租户开通记录异常：照写 ERP 账，跳过库位账跟随，不把异常抛给业务方")
+    void skipsWmsFollowUpWhenModuleLookupFails() {
         when(securityContext.getCurrentTenantId()).thenReturn(TENANT);
         when(entitlementResolver.tenantModuleCodes(TENANT)).thenThrow(new IllegalStateException("db down"));
-        when(stockService.decreaseStock(eq(9001L), eq(77L), eq(new BigDecimal("3")),
-                any(StockChangeContext.class))).thenReturn(true);
+        stockOkOutbound();
 
         assertDoesNotThrow(() -> listener.onInventoryChange(outbound(new BigDecimal("3"))));
 
@@ -161,34 +246,7 @@ class InventoryChangeEventListenerTest {
         listener.onInventoryChange(outbound(BigDecimal.ZERO));
 
         verifyNoInteractions(inventoryService);
+        verifyNoInteractions(stockService);
         verify(securityContext, never()).getCurrentTenantId();
-    }
-
-    @Test
-    @DisplayName("开通 WMS 的租户出库：走 WMS 库位账（decrease 只收增减量，不带成本）")
-    void routesOutboundToWmsWhenWmsOpen() {
-        when(securityContext.getCurrentTenantId()).thenReturn(1L);
-        when(entitlementResolver.tenantModuleCodes(1L)).thenReturn(Set.of("wms"));
-        when(entitlementResolver.isModuleOpen(Set.of("wms"), "wms")).thenReturn(true);
-
-        listener.onInventoryChange(outbound(new BigDecimal("3")));
-
-        verify(inventoryService).decrease(eq(9001L), eq(77L), isNull(), isNull(), eq(new BigDecimal("3")),
-                anyString(), eq("sale_outbound"), eq(6001L), eq("XSCK-001"), eq(3L), eq("tester"));
-        verifyNoInteractions(stockService);
-    }
-
-    @Test
-    @DisplayName("模块码带后缀（wms:xxx）也算开通 —— 与 ModuleEntitlementResolver.isModuleOpen 的历史口径一致")
-    void treatsPrefixedModuleCodeAsOpen() {
-        when(securityContext.getCurrentTenantId()).thenReturn(TENANT);
-        when(entitlementResolver.tenantModuleCodes(TENANT)).thenReturn(Set.of("warehouse", "wms:inventory"));
-        when(entitlementResolver.isModuleOpen(Set.of("warehouse", "wms:inventory"), "wms")).thenReturn(true);
-
-        listener.onInventoryChange(outbound(new BigDecimal("3")));
-
-        verify(inventoryService).decrease(anyLong(), anyLong(), isNull(), isNull(), any(), anyString(),
-                anyString(), anyLong(), anyString(), anyLong(), anyString());
-        verifyNoInteractions(stockService);
     }
 }

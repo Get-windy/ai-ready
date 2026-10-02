@@ -1,11 +1,13 @@
 package cn.aiedge.wms.inventory.service;
 
+import cn.aiedge.base.config.MyBatisPlusConfig;
 import cn.aiedge.erp.stock.entity.Stock;
 import cn.aiedge.erp.stock.service.StockService;
 import cn.aiedge.wms.entity.WmsInventory;
 import cn.aiedge.wms.inventory.mapper.WmsInventoryMapper;
 import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
 import jakarta.annotation.Resource;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -21,6 +23,7 @@ import java.util.Map;
  * 并提供对账接口检测两表差异，逐步消除"双账割裂"。</p>
  * <p>注意：仅用于期初初始化/对账，不改变业务过账路径。初始化幂等（已有则跳过），对账只读。</p>
  */
+@Slf4j
 @Service
 public class InventoryReconcileService {
 
@@ -72,6 +75,44 @@ public class InventoryReconcileService {
         r.put("created", created);
         r.put("skipped", skipped);
         return r;
+    }
+
+    /**
+     * 给**指定租户**幂等校准（不依赖调用方会话的租户，供平台侧开通 wms 时调用）。
+     *
+     * <h3>为什么需要"指定租户"这版</h3>
+     * <p>平台方给租户开通 {@code wms} 时，会话租户是平台自己（tenant 1），而
+     * {@link #initFromErp()} 读的是**会话租户**的 erp_stock ⇒ 不指定租户就会给平台自己建档，
+     * 目标租户依然空。跨租户靠临时租户上下文（{@code MyBatisPlusConfig.setTempTenantId}）完成，
+     * 用完必须清掉（ThreadLocal 不清会渗给同线程的后续请求）。</p>
+     *
+     * <p><b>失败不抛</b>：开通动作不该被可选模块的初始化拖死；而且 2026-10-02 起
+     * 库存变动已经改成「ERP 账先裁决、库位账再跟随」，库位账没建档也不会再让单据挂掉
+     * （见 {@code InventoryChangeEventListener}），所以这里失败只需留痕。</p>
+     */
+    public Map<String, Object> calibrateForTenant(Long tenantId) {
+        Map<String, Object> r = new HashMap<>();
+        if (tenantId == null) {
+            r.put("created", 0);
+            r.put("skipped", 0);
+            r.put("error", "tenantId 为空，未执行");
+            return r;
+        }
+        try {
+            MyBatisPlusConfig.setTempTenantId(tenantId);
+            r = initFromErp();
+            log.info("wms 库位账校准完成: tenantId={}, created={}, skipped={}",
+                    tenantId, r.get("created"), r.get("skipped"));
+            return r;
+        } catch (Exception e) {
+            log.error("wms 库位账校准失败（不阻断开通；库位账可由对账/期初建档接口补）: tenantId={}", tenantId, e);
+            r.put("created", 0);
+            r.put("skipped", 0);
+            r.put("error", String.valueOf(e.getMessage()));
+            return r;
+        } finally {
+            MyBatisPlusConfig.clearTempTenantId();
+        }
     }
 
     /**

@@ -9,14 +9,17 @@ import cn.aiedge.module.mapper.SysModuleMapper;
 import cn.aiedge.module.model.PlatformModules;
 import cn.aiedge.module.model.SysModule;
 import cn.aiedge.tenant.mapper.TenantModuleTombstoneMapper;
+import cn.aiedge.wms.inventory.service.InventoryReconcileService;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.stereotype.Service;
 
 import java.time.LocalDateTime;
 import java.util.Collections;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.stream.Collectors;
 
@@ -38,6 +41,9 @@ public class TenantModuleService {
     private static final Long SYSTEM_TENANT_ID = PlatformModules.SYSTEM_TENANT_ID;
     /** purchase_type 缺省值（与 V11.454.0 回填口径一致：不加期限即永久）。 */
     private static final String DEFAULT_PURCHASE_TYPE = "permanent";
+
+    /** 可选模块码：WMS 库内作业（V11.600.0 从 warehouse 拆出）。开通它要顺带校准库位账。 */
+    private static final String WMS_MODULE_CODE = "wms";
 
     /**
      * 新租户**默认开通**的模块（用户口径 2026-09-27：「新租户开通以后拥有除了配送和 CRM 以外的其他基础模块」）。
@@ -76,6 +82,15 @@ public class TenantModuleService {
     private final SysModuleMapper sysModuleMapper;
     /** 租户表（`sys_tenant`，在 IGNORE_TENANT_TABLES 里）：开通/停用前校验目标租户真实存在。 */
     private final TenantMapper tenantMapper;
+
+    /**
+     * wms 库位账校准（开通 {@code wms} 时调用）。
+     *
+     * <p>用 {@link ObjectProvider} 而不是直接注入：本类在 core-api，WMS 是可选模块，
+     * 万一某个部署形态里没有 wms 模块，这里不该把整个租户模块服务拖成启动失败。
+     * 同时这也避开了 {@code TenantModuleService → wms → erp-stock} 的构造期强依赖。</p>
+     */
+    private final ObjectProvider<InventoryReconcileService> wmsReconcileProvider;
 
     /**
      * 获取租户的有效模块编码集合
@@ -194,7 +209,39 @@ public class TenantModuleService {
      * @return 落库后的开通记录（复用行或新建行）
      */
     public SysTenantModule assignModule(Long tenantId, String moduleCode,
-                                       String purchaseType, LocalDateTime expireTime) {
+                                        String purchaseType, LocalDateTime expireTime) {
+        SysTenantModule granted = doAssignModule(tenantId, moduleCode, purchaseType, expireTime);
+        // 开通 wms ⇒ 立刻按 erp_stock 给这家租户的库位账做一次幂等建档。
+        // 为什么挂在这里：2026-10-02 实测过"给老租户补开 wms 但库位账是空的"这种状态，
+        // 那时 WMS 内部作业（拣货/移库）会因为查不到库位行而失败。校准失败只记日志 ——
+        // 自 L0 改造后，库位账空着也不影响 ERP 基础单据（见 InventoryChangeEventListener）。
+        if (WMS_MODULE_CODE.equals(granted.getModuleCode())) {
+            calibrateWmsLedger(tenantId);
+        }
+        return granted;
+    }
+
+    /**
+     * 开通 wms 后给该租户幂等建档；失败只记日志，绝不让开通动作失败。
+     */
+    private void calibrateWmsLedger(Long tenantId) {
+        InventoryReconcileService reconcile = wmsReconcileProvider.getIfAvailable();
+        if (reconcile == null) {
+            log.warn("开通 wms 后需要给租户[{}]的库位账建档，但本部署没有 InventoryReconcileService —— "
+                    + "请用 `POST /api/wms/inventory/init-from-erp`（租户自己登录后调）补建档", tenantId);
+            return;
+        }
+        try {
+            Map<String, Object> r = reconcile.calibrateForTenant(tenantId);
+            log.info("开通 wms 后已校准租户[{}]的库位账: created={}, skipped={}, error={}",
+                    tenantId, r.get("created"), r.get("skipped"), r.get("error"));
+        } catch (Exception e) {
+            log.error("开通 wms 后校准租户[{}]库位账失败（不阻断开通）", tenantId, e);
+        }
+    }
+
+    private SysTenantModule doAssignModule(Long tenantId, String moduleCode,
+                                           String purchaseType, LocalDateTime expireTime) {
         if (tenantId == null) {
             throw BusinessException.badRequest("租户ID不能为空");
         }
