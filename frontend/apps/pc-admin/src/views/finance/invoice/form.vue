@@ -12,7 +12,7 @@
              issuer→issuedByName、amount→subtotalAmount（原 amount 后端不存在，金额恒 0 默认值）
           ② P0 发票类型改后端 InvoiceType 12 个枚举 name（原 special/normal/electronic → Jackson 反序列化必 400）
           ③ P0 编辑走 PUT /erp/invoice/{id}（后端本轮已补，部分更新语义；原端点不存在 → 必 404）
-          ④ P1 补齐实体已有但 UI 无入口的字段：dueDate / currencyCode / taxType /
+          ④ P1 补齐实体已有但 UI 无入口的字段：dueDate / taxType /
              discountAmount / shippingAmount / otherAmount / 往来方税号地址电话银行 / 单据号 / 付款条件
           ⑤ P1 客户下拉改真实接口（原 index 弹窗硬编码 3 条）；新增供应商下拉（supplierApi）
           ⑥ P1 Ctrl+S / F8 改真实监听（原只是提示文字）；删掉「提交」（后端无发票提交端点，名不副实）
@@ -283,16 +283,6 @@
                     </a-col>
                   </a-row>
                   <a-row :gutter="24">
-                    <a-col :span="8">
-                      <a-form-item label="币种">
-                        <a-select
-                          v-model:value="form.currencyCode"
-                          :options="CURRENCY_OPTIONS"
-                          :disabled="!editable"
-                          size="small"
-                        />
-                      </a-form-item>
-                    </a-col>
                     <a-col :span="8">
                       <a-form-item label="税种/税类型">
                         <a-input
@@ -973,11 +963,6 @@ const STATUS_COLOR: Record<string, string> = {
   CREDITED: 'magenta',
   VOIDED: 'default',
 }
-const CURRENCY_OPTIONS = [
-  { label: '人民币(CNY)', value: 'CNY' },
-  { label: '美元(USD)', value: 'USD' },
-  { label: '欧元(EUR)', value: 'EUR' },
-]
 /** 发送方式：后端 send_method 为 varchar，取值域 EMAIL/SMS/POSTAL/PORTAL */
 const SEND_METHOD_OPTIONS = [
   { label: '邮件', value: 'EMAIL' },
@@ -1045,7 +1030,6 @@ const form = reactive<Record<string, any>>({
   invoiceDate: dayjs().format('YYYY-MM-DD'),
   dueDate: dayjs().add(30, 'day').format('YYYY-MM-DD'),
   issuedByName: '',
-  currencyCode: 'CNY',
   taxType: '',
   customerId: undefined,
   customerName: '',
@@ -1383,7 +1367,6 @@ async function loadDetail(id: string) {
     form.invoiceDate = data.invoiceDate || ''
     form.dueDate = data.dueDate || ''
     form.issuedByName = data.issuedByName || ''
-    form.currencyCode = data.currencyCode || 'CNY'
     form.taxType = data.taxType || ''
     form.customerId = data.customerId ?? undefined
     form.customerName = data.customerName || ''
@@ -1472,7 +1455,6 @@ function buildPayload() {
     invoiceType: form.invoiceType || undefined,
     invoiceDate: form.invoiceDate || undefined,
     dueDate: form.dueDate || undefined,
-    currencyCode: form.currencyCode || undefined,
     taxType: form.taxType || undefined,
     customerId: form.customerId ?? undefined,
     customerName: form.customerName || undefined,

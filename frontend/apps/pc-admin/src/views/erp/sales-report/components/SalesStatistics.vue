@@ -250,6 +250,7 @@ import {
   ArrowDownOutlined
 } from '@ant-design/icons-vue'
 import { salesReportApi, type SalesStats } from '@/api/sales-report'
+import { optionsApi } from '@/api/options'
 
 // ── 防抖工具 ──────────────────────────────────────────
 const debounceMap = new Map<string, number>()
@@ -287,16 +288,40 @@ const stats = reactive<SalesStats & {
   returnAmount: 0
 })
 
-const salespersons = ref<{ id: number; name: string }[]>([
-  { id: 1, name: '张三' },
-  { id: 2, name: '李四' },
-  { id: 3, name: '王五' }
-])
+// 2026-10-02：原先这两个下拉是**写死的假选项**（销售员 张三/李四/王五、
+// 仓库 北京仓库/上海仓库），选了以后查的却是真实数据 —— 只要真实库里没有
+// "张三"这个 id，筛选就是必然查空。改为从真实来源加载：
+//   · 销售员 → `optionsApi.getUsers()`（`GET /user/list`，租户用户）
+//   · 仓库   → `optionsApi.getWarehouses()`（`GET /erp/stock/warehouses`，ERP 仓库主数据）
+const salespersons = ref<{ id: number | string; name: string }[]>([])
+const warehouses = ref<{ id: number | string; name: string }[]>([])
 
-const warehouses = ref<{ id: number; name: string }[]>([
-  { id: 1, name: '北京仓库' },
-  { id: 2, name: '上海仓库' }
-])
+/** 下拉与筛选必须同一口径：这里只保留有 id 的项，避免选了 undefined 查全表。 */
+async function loadFilterOptions() {
+  try {
+    const users: any = await optionsApi.getUsers()
+    const list = Array.isArray(users) ? users : users?.records || []
+    salespersons.value = list
+      .filter((u: any) => u.id !== undefined && u.id !== null)
+      .map((u: any) => ({
+        id: u.id,
+        name: u.nickname || u.name || u.realName || u.username || String(u.id)
+      }))
+  } catch (e) {
+    console.warn('[销售统计] 销售员下拉加载失败', e)
+    salespersons.value = []
+  }
+  try {
+    const whs: any = await optionsApi.getWarehouses()
+    const list = Array.isArray(whs) ? whs : whs?.records || []
+    warehouses.value = list
+      .filter((w: any) => w.id !== undefined && w.id !== null)
+      .map((w: any) => ({ id: w.id, name: w.warehouseName || w.name || String(w.id) }))
+  } catch (e) {
+    console.warn('[销售统计] 仓库下拉加载失败', e)
+    warehouses.value = []
+  }
+}
 
 const detailVxeColumns: any = [
   { field: 'date', title: '日期', width: 120 },
@@ -419,7 +444,11 @@ const initChart = (data?: any[]) => {
   })
 }
 
-onMounted(() => handleQuery())
+onMounted(() => {
+  // 下拉选项与首次查询并发，互不阻塞（下拉慢不该把报表卡住）
+  loadFilterOptions()
+  handleQuery()
+})
 onUnmounted(() => {
   window.removeEventListener('resize', handleResize)
   chart?.dispose()

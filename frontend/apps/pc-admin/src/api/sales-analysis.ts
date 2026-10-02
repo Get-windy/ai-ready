@@ -82,9 +82,11 @@ export const salesAnalysisApi = {
   getWarehouses(): Promise<ApiResponse<{ id: number; name: string }[]>> {
     return request.get('/erp/stock/warehouses')
   },
-  getSalespersons(): Promise<ApiResponse<{ id: number; name: string }[]>> {
-    return request.get('/erp/basic/salespersons')
-  },
+  // 2026-10-02 删除 getSalespersons()：它打的是 `/erp/basic/salespersons`，
+  // 而后端 `ErpBasicController` 返回的是**写死的「张三/李四/王五/赵六/陈七」演示数据**
+  // （仓库那个端点同理返回"主仓库/备用仓库/临时仓库"）。该控制器与这两个前端方法
+  // 都已确认**零消费方**，故一并删除，不给"看起来有、其实是假"的接口留位。
+  // 真实的人员下拉走 `optionsApi.getUsers()`（`GET /user/list`）。
   /** 导出报表（Blob 下载） */
   exportReport(params?: SalesAnalysisQuery & { format?: ExportFormat; includeTabs?: string[] }): Promise<Blob> {
     return request.get('/erp/sales-analysis/export', { params, responseType: 'blob' })

@@ -229,6 +229,7 @@ import { ref, reactive, onMounted, watch, computed } from 'vue'
 import { message } from 'ant-design-vue'
 import type { FormInstance } from 'ant-design-vue'
 import dayjs from 'dayjs'
+import { optionsApi } from '@/api/options'
 
 interface SearchParams {
   orderNo: string
@@ -301,11 +302,29 @@ const statusOptions = [
   { value: 5, label: '已取消' }
 ]
 
-const purchaserOptions = [
-  { value: 1, label: '张三' },
-  { value: 2, label: '李四' },
-  { value: 3, label: '王五' }
-]
+/**
+ * 采购员下拉 —— 2026-10-02 由**写死的「张三/李四/王五」**改为真实用户列表。
+ *
+ * 写死选项的筛选条件在真实库里必然查空（那三个 id 对不上任何用户），
+ * 而页面上看不出"选的不是真人"，是典型的"装作有"。
+ */
+const purchaserOptions = ref<{ value: number | string; label: string }[]>([])
+
+async function loadPurchaserOptions() {
+  try {
+    const users: any = await optionsApi.getUsers()
+    const list = Array.isArray(users) ? users : users?.records || []
+    purchaserOptions.value = list
+      .filter((u: any) => u.id !== undefined && u.id !== null)
+      .map((u: any) => ({
+        value: u.id,
+        label: u.nickname || u.name || u.realName || u.username || String(u.id)
+      }))
+  } catch (e) {
+    console.warn('[采购付款] 采购员下拉加载失败', e)
+    purchaserOptions.value = []
+  }
+}
 
 // 切换高级搜索
 const toggleAdvancedSearch = () => {
@@ -469,6 +488,9 @@ onMounted(() => {
   if (props.initialParams) {
     Object.assign(formState, props.initialParams)
   }
+
+  // 采购员下拉走真实用户列表
+  loadPurchaserOptions()
 })
 
 // 监听加载状态变化

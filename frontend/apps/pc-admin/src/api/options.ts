@@ -131,9 +131,18 @@ export const optionsApi = {
     return request.get(`/dict/${dictCode}`)
   },
 
-  /** 获取仓库下拉列表 */
+  /**
+   * 获取仓库下拉列表。
+   *
+   * <p>2026-10-02 改端点：原先打 `/wms/warehouse/list-all`（WMS 库内仓库，3 行），
+   * 而仓库**主数据**其实在 ERP 的 `erp_warehouse`（14 行活数据），由
+   * `GET /erp/stock/warehouses`（`stock:view` → 模块 warehouse）提供 —— 站内其它页面
+   * （分析域 5 个页、批次页）本来就用的是这一个。
+   * 两个问题一起解决了：① 下拉里少了 11 个仓库；② 模块拆分后 `wms:` 归新模块，
+   * 未购买 WMS 的租户调这个下拉会 **403**，而出库单/组装单/拆分单的表单都要用它。</p>
+   */
   getWarehouses(): Promise<OptionItem[]> {
-    return request.get('/wms/warehouse/list-all')
+    return request.get('/erp/stock/warehouses')
   },
 
   /** 获取部门下拉列表 */

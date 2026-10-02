@@ -21,10 +21,10 @@
                   本月收入
                 </div>
                 <div class="rt-value rt-income">
-                  {{ formatMoney(realtime.monthlyIncome) }}
+                  {{ formatMoneyOrDash(realtime.monthlyIncome) }}
                 </div>
                 <div class="rt-today">
-                  今日{{ formatMoney(realtime.todayIncome) }}
+                  今日{{ formatMoneyOrDash(realtime.todayIncome) }}
                 </div>
               </div>
             </a-col>
@@ -34,10 +34,10 @@
                   本月支出
                 </div>
                 <div class="rt-value rt-expense">
-                  {{ formatMoney(realtime.monthlyExpense) }}
+                  {{ formatMoneyOrDash(realtime.monthlyExpense) }}
                 </div>
                 <div class="rt-today">
-                  今日{{ formatMoney(realtime.todayExpense) }}
+                  今日{{ formatMoneyOrDash(realtime.todayExpense) }}
                 </div>
               </div>
             </a-col>
@@ -48,12 +48,12 @@
                 </div>
                 <div
                   class="rt-value"
-                  :class="realtime.monthlyProfit >= 0 ? 'rt-income' : 'rt-expense'"
+                  :class="(realtime.monthlyProfit ?? 0) >= 0 ? 'rt-income' : 'rt-expense'"
                 >
-                  {{ formatMoney(realtime.monthlyProfit) }}
+                  {{ formatMoneyOrDash(realtime.monthlyProfit) }}
                 </div>
                 <div class="rt-today">
-                  今日{{ formatMoney(realtime.todayProfit) }}
+                  今日{{ formatMoneyOrDash(realtime.todayProfit) }}
                 </div>
               </div>
             </a-col>
@@ -147,7 +147,7 @@
           :gutter="4"
           class="rank-row"
         >
-          <a-col :span="12">
+          <a-col :span="8">
             <div class="dash-section rank-section">
               <div class="section-header">
                 <h2 class="section-title">
@@ -188,7 +188,7 @@
               </table>
             </div>
           </a-col>
-          <a-col :span="12">
+          <a-col :span="8">
             <div class="dash-section rank-section">
               <div class="section-header">
                 <h2 class="section-title">
@@ -218,6 +218,46 @@
                     </td>
                   </tr>
                   <tr v-if="productRanking.length === 0">
+                    <td
+                      colspan="3"
+                      class="empty-text"
+                    >
+                      暂无数据
+                    </td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          </a-col>
+          <a-col :span="8">
+            <div class="dash-section rank-section">
+              <div class="section-header">
+                <h2 class="section-title">
+                  <span class="title-bar" /> 本月员工业绩排行
+                </h2>
+              </div>
+              <table class="rank-table">
+                <thead>
+                  <tr>
+                    <th style="width:50px">
+                      排名
+                    </th><th>业务员</th><th style="width:100px">
+                      销售金额
+                    </th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr
+                    v-for="(r, i) in employeeRanking"
+                    :key="String(r.id ?? i)"
+                  >
+                    <td>{{ i + 1 }}</td>
+                    <td>{{ r.name || '—' }}</td>
+                    <td class="rank-amount">
+                      {{ formatMoney(r.amount) }}
+                    </td>
+                  </tr>
+                  <tr v-if="employeeRanking.length === 0">
                     <td
                       colspan="3"
                       class="empty-text"
@@ -320,7 +360,12 @@ import {
   type KpiIndicator,
   type UserRole
 } from '@/utils/dashboardIndicators'
-import { dashboardApi, type TrendChartData } from '@/api/dashboard'
+import {
+  dashboardApi,
+  type TrendChartData,
+  type DashboardStats,
+  type RankingItem
+} from '@/api/dashboard'
 
 const userStore = useUserStore()
 
@@ -366,18 +411,43 @@ function handleResetIndicators() {
 }
 
 // ── 实时数据 ─────────────────────────────────
-const realtime = ref({
-  monthlyIncome: 0,
-  todayIncome: 0,
-  monthlyExpense: 0,
-  todayExpense: 0,
-  monthlyProfit: 0,
-  todayProfit: 0
+/**
+ * 六个数都来自 `/dashboard/stats`（口径见 backend `DashboardMapper`）。
+ *
+ * `null` 的语义是「本系统没有这个口径的数据源」⇒ 展示 `—`。
+ * 改造前这里是**六个硬编码假数**（570185.94 / 33869.51 / 656103.03 / 27589.94 /
+ * -85917.09 / 6279.57）写在一个 `if (statsRes.data)` 里 —— 而拦截器已解包、
+ * `statsRes.data` 恒为 undefined，所以那段代码**从未执行**，卡片一直显示 0。
+ * 两种错法都不该回来：既不要假数，也不要把"没有口径"显示成 0。
+ */
+const realtime = ref<{
+  monthlyIncome: number | null
+  todayIncome: number | null
+  monthlyExpense: number | null
+  todayExpense: number | null
+  monthlyProfit: number | null
+  todayProfit: number | null
+}>({
+  monthlyIncome: null,
+  todayIncome: null,
+  monthlyExpense: null,
+  todayExpense: null,
+  monthlyProfit: null,
+  todayProfit: null
 })
 
+/**
+ * KPI 指标条的原始数据源 —— 与 realtime 同一份响应。
+ * `KpiIndicator.apiField`（monthlyIncome / salesAmount / customerCount / pendingShip …）
+ * 直接就是 `/dashboard/stats` 的扁平键名，所以这里原样存、`formatKpiValue` 直接取。
+ */
+const kpiStats = ref<Record<string, unknown>>({})
+
 // ── 排行 ─────────────────────────────────────
-const customerRanking = ref<{ name: string; amount: number }[]>([])
-const productRanking = ref<{ name: string; amount: number }[]>([])
+// 三个榜都来自 `/dashboard/rankings`（与 KPI 的销售额同源，保证能对上账）。
+const customerRanking = ref<RankingItem[]>([])
+const productRanking = ref<RankingItem[]>([])
+const employeeRanking = ref<RankingItem[]>([])
 
 // ── 公告 ──────────────────────────────────────
 const notices = ref<{ id: number; title: string; date: string }[]>([
@@ -420,9 +490,22 @@ function formatMoney(n: number): string {
   return n.toLocaleString('zh-CN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
 }
 
+/**
+ * 金额展示：`null`（本系统没有该口径）显示 `—`，真实的 0 显示 `0`。
+ * 两者必须可区分 —— 把"没这个指标"画成 0，是另一种"装作有"。
+ */
+function formatMoneyOrDash(v: number | null | undefined): string {
+  return v === null || v === undefined ? '—' : formatMoney(v)
+}
+
+/**
+ * KPI 指标条的取值：字段缺失显示 `—`（改造前是 `return '0'`，
+ * 于是 visitCount/newCustomer/tenantCount 等**没有数据源**的指标一律显示 0，
+ * 看起来像"统计到了、结果是 0"）。
+ */
 function formatKpiValue(ind: KpiIndicator): string {
-  const val = (realtime.value as Record<string, any>)[ind.apiField]
-  if (val == null) return '0'
+  const val = kpiStats.value[ind.apiField]
+  if (val === null || val === undefined || val === '') return '—'
   if (typeof val === 'number') {
     if (ind.prefix === '¥') {
       return val.toLocaleString('zh-CN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
@@ -434,36 +517,78 @@ function formatKpiValue(ind: KpiIndicator): string {
 
 // ── 数据加载 ──────────────────────────────────
 async function loadDashboardData() {
-  // 实时数据（使用已有 API 模拟）
+  // 实时数据：全部来自后端真实聚合（口径见 backend `DashboardMapper`）。
+  // ⚠️ 响应拦截器**已经解包**（返回 data 本身），写 `statsRes.data` 恒为 undefined
+  //    —— 改造前那六个硬编码假数就写在这个恒不执行的 if 里。
   try {
-    const statsRes = await dashboardApi.getStats()
-    if (statsRes.data) {
-      realtime.value = {
-        monthlyIncome: 570185.94,
-        todayIncome: 33869.51,
-        monthlyExpense: 656103.03,
-        todayExpense: 27589.94,
-        monthlyProfit: -85917.09,
-        todayProfit: 6279.57
-      }
+    const stats = (await dashboardApi.getStats()) as unknown as DashboardStats
+    kpiStats.value = (stats || {}) as Record<string, unknown>
+    realtime.value = {
+      monthlyIncome: pickNum(stats?.monthlyIncome),
+      todayIncome: pickNum(stats?.todayIncome),
+      monthlyExpense: pickNum(stats?.monthlyExpense),
+      todayExpense: pickNum(stats?.todayExpense),
+      monthlyProfit: pickNum(stats?.monthlyProfit),
+      todayProfit: pickNum(stats?.todayProfit)
     }
-  } catch {
-    // API 未就绪时使用默认值
+  } catch (e) {
+    console.warn('[工作台] KPI 加载失败：卡片显示 `—`（不回填假数据、也不冒充 0）', e)
+    kpiStats.value = {}
+    realtime.value = {
+      monthlyIncome: null,
+      todayIncome: null,
+      monthlyExpense: null,
+      todayExpense: null,
+      monthlyProfit: null,
+      todayProfit: null
+    }
   }
 
-  // 趋势图
-  await loadTrend()
+  await Promise.all([loadTrend(), loadRankings()])
 }
+
+/** 后端缺该字段 = 本系统没有这个口径 ⇒ null（展示为 `—`），不是 0。 */
+function pickNum(v: unknown): number | null {
+  return typeof v === 'number' && Number.isFinite(v) ? v : null
+}
+
+/** 「本月 / 本周 / 本季度」→ 天数（后端 /dashboard/trend?days=N）。 */
+const PERIOD_DAYS: Record<string, number> = { week: 7, month: 30, quarter: 90 }
 
 async function loadTrend() {
   try {
-    const res = await dashboardApi.getTrend()
-    trendData = res.data || null
-  } catch {
+    const days = PERIOD_DAYS[periodType.value] ?? 30
+    // 同上：拦截器已解包。改造前这里写的是 `res.data`（恒 undefined），
+    // 而图表根本没用它 —— 日期轴在前端现造、数值全部 push(0)，是一条假图。
+    trendData = ((await dashboardApi.getTrend({ days })) as unknown as TrendChartData) || null
+  } catch (e) {
+    console.warn('[工作台] 趋势数据加载失败', e)
     trendData = null
   }
   await nextTick()
   initChart()
+}
+
+async function loadRankings() {
+  const load = async (type: 'product' | 'customer' | 'employee') => {
+    try {
+      const res = (await dashboardApi.getRankings({ type, range: 'month', limit: 10 })) as unknown as {
+        items?: RankingItem[]
+      }
+      return Array.isArray(res?.items) ? res.items : []
+    } catch (e) {
+      console.warn(`[工作台] ${type} 排行加载失败`, e)
+      return []
+    }
+  }
+  const [products, customers, employees] = await Promise.all([
+    load('product'),
+    load('customer'),
+    load('employee')
+  ])
+  productRanking.value = products
+  customerRanking.value = customers
+  employeeRanking.value = employees
 }
 
 async function initChart() {
@@ -477,44 +602,41 @@ async function initChart() {
       chartInstance = echartsInst.init(trendChartRef.value)
     }
 
-    // 生成当月日期序列
-    const now = new Date()
-    const daysInMonth = new Date(now.getFullYear(), now.getMonth() + 1, 0).getDate()
-    const categories: string[] = []
-    const data: number[] = []
-    for (let d = 1; d <= daysInMonth; d++) {
-      categories.push(`${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(d).padStart(2, '0')}`)
-      data.push(0)
-    }
+    // 日期轴与数值都来自后端（后端按 days 生成 categories）——
+    // 前端不再自己造轴，否则轴与数据必然对不上。
+    const categories: string[] = trendData?.categories ?? []
+    const series = (trendData?.series ?? []).map((s) => ({
+      name: s.name,
+      type: 'line',
+      smooth: true,
+      symbol: 'circle',
+      symbolSize: 4,
+      data: s.data
+    }))
+    const tickInterval = categories.length > 10 ? Math.floor(categories.length / 8) : 0
 
     chartInstance.setOption({
-      grid: { left: 40, right: 20, top: 10, bottom: 30 },
+      tooltip: { trigger: 'axis' },
+      legend: series.length > 1 ? { data: series.map((s) => s.name), top: 0, textStyle: { fontSize: 11 } } : undefined,
+      grid: { left: 40, right: 20, top: series.length > 1 ? 28 : 10, bottom: 30 },
       xAxis: {
         type: 'category',
         boundaryGap: false,
         data: categories,
         axisLine: { lineStyle: { color: '#e8e8e8' } },
-        axisLabel: { color: '#999', fontSize: 10, interval: Math.floor(daysInMonth / 8) }
+        axisLabel: { color: '#999', fontSize: 10, interval: tickInterval }
       },
       yAxis: {
         type: 'value',
-        max: 1,
         axisLine: { show: false },
         splitLine: { lineStyle: { type: 'dashed', color: '#e8e8e8' } },
         axisLabel: { color: '#999', fontSize: 10 }
       },
-      series: [{
-        type: 'line',
-        smooth: true,
-        symbol: 'circle',
-        symbolSize: 4,
-        data,
-        itemStyle: { color: '#ff4d4f' },
-        lineStyle: { color: '#ff4d4f', width: 1.5 }
-      }]
-    })
-  } catch {
-    // ECharts 加载失败
+      series
+    }, true)
+    chartInstance.resize()
+  } catch (e) {
+    console.warn('[工作台] 趋势图渲染失败', e)
   }
 }
 

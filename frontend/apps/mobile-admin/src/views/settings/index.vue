@@ -53,7 +53,6 @@
         </template>
       </van-cell>
       <van-cell title="自动锁定" is-link :value="settings.autoLock" @click="showAutoLockPicker = true" />
-      <van-cell title="登录记录" is-link @click="viewLoginHistory" />
     </van-cell-group>
 
     <van-cell-group inset title="数据设置">
@@ -190,10 +189,6 @@ const goBack = () => router.back()
 
 const changePassword = () => {
   router.push('/profile/change-password')
-}
-
-const viewLoginHistory = () => {
-  router.push('/settings/login-history')
 }
 
 const clearCache = async () => {

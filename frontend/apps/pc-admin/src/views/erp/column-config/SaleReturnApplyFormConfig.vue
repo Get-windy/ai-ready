@@ -339,7 +339,8 @@ async function handleAddDefault(key: string) {
       const res = await request.get('/erp/md/customer/list', { partnerType: 'CUSTOMER', status: 'ENABLED', pageSize: 500 })
       selectorOptions.value = res || []
     } else if (key === 'warehouseId') {
-      const res = await request.get('/wms/warehouse/list-all')
+      // 2026-10-02：同 SaleOutboundFormConfig —— 改打 ERP 仓库主数据
+      const res = await request.get('/erp/stock/warehouses')
       selectorOptions.value = res || []
     } else if (key === 'handlerId') {
       const res = await request.get('/user/list', { status: 1, pageSize: 1000 })

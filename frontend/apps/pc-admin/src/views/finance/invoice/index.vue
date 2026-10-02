@@ -545,9 +545,6 @@
               <a-descriptions-item label="未付金额">
                 <span class="mono">¥{{ formatAmount(detailData.unpaidAmount) }}</span>
               </a-descriptions-item>
-              <a-descriptions-item label="币种">
-                {{ detailData.currencyCode || '-' }}
-              </a-descriptions-item>
               <a-descriptions-item label="开票人">
                 {{ detailData.issuedByName || '-' }}
               </a-descriptions-item>
@@ -967,7 +964,6 @@ function buildColumns(tab: string): DetailColumnConfig[] {
     { key: 'issuedByName', title: '开票人', type: 'input', width: 100 },
     { key: 'issuedAt', title: '开票时间', type: 'input', width: 170, defaultHidden: true, formatter: (raw: any) => formatDateTime(raw) },
     { key: 'isCreditNote', title: '红冲票', type: 'slot', slotName: 'creditCell', width: 90, defaultHidden: true },
-    { key: 'currencyCode', title: '币种', type: 'input', width: 80, defaultHidden: true },
     { key: 'orderNumber', title: '订单编号', type: 'input', width: 150, defaultHidden: true },
     { key: 'contractNumber', title: '合同编号', type: 'input', width: 150, defaultHidden: true },
     { key: 'deliveryNumber', title: '发货单号', type: 'input', width: 150, defaultHidden: true },

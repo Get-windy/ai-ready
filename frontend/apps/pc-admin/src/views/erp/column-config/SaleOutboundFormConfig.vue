@@ -378,7 +378,9 @@ async function handleAddDefault(key: string) {
       const res = await request.get('/erp/md/customer/list', { partnerType: 'CUSTOMER', status: 'ENABLED', pageSize: 500 })
       selectorOptions.value = res || []
     } else if (key === 'warehouseId') {
-      const res = await request.get('/wms/warehouse/list-all')
+      // 2026-10-02：改打 ERP 仓库主数据（原 `/wms/warehouse/list-all` 是 WMS 库内仓库，
+      // 只有 3 行，且模块拆分后归 wms 模块 —— 未购 WMS 的租户会 403）
+      const res = await request.get('/erp/stock/warehouses')
       selectorOptions.value = res || []
     } else if (key === 'salesPersonId') {
       const res = await request.get('/user/list', { status: 1, pageSize: 1000 })

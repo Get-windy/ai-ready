@@ -303,7 +303,7 @@
       <!-- 库存明细弹窗 -->
       <a-modal
         v-model:open="logModalVisible"
-        title="库存明细"
+        title="库存流水"
         :footer="null"
         width="800px"
       >
@@ -876,10 +876,29 @@ useRowDblclick(tableWrap, () => tableData.value, handleView, 'id')
 
 const handleStockLog = async (record: any) => {
   try {
-    const res = await request.get(`/erp/stock/${record.id}/logs`)
-    stockLogs.value = res?.data || []
+    // 2026-10-02 修端点：原先打的是 `/erp/stock/{id}/logs` —— **后端没有这个路由**，
+    // 每次都是 404 落进 catch，弹窗永远显示"暂无库存流水数据"（把 404 伪装成了"没数据"）。
+    // 真实端点是 `/erp/stock/log/page`（表 erp_stock_log，模块 warehouse，WMS 租户与非 WMS 租户都有）。
+    // 注意参数是 **productId** 不是库存行的 id。
+    const res: any = await request.get('/erp/stock/log/page', {
+      params: { productId: record.productId, pageNum: 1, pageSize: 100 }
+    })
+    const rows = res?.records || (Array.isArray(res) ? res : [])
+    // 列契约（logVxeColumns）是 type/quantity/orderNo/time/operator，
+    // 而后端 erp_stock_log 给的是 changeType/quantity/sourceNo/createTime/operatorName
+    // ⇒ 在**这一处**做映射，不给列定义再加一套字段名（两套字段名以后必然对不上）。
+    stockLogs.value = rows.map((r: any) => ({
+      type: r.changeType === 'DECREASE' ? 'out' : 'in',
+      quantity: r.quantity,
+      orderNo: r.sourceNo || r.sourceType || '—',
+      time: r.createTime,
+      operator: r.operatorName || '—'
+    }))
     logModalVisible.value = true
-  } catch (err) { console.warn('[库存管理] 获取库存流水失败', err); message.warning('暂无库存流水数据') }
+  } catch (err) {
+    console.warn('[库存管理] 获取库存流水失败', err)
+    message.warning('获取库存流水失败')
+  }
 }
 
 const handleLock = () => {
