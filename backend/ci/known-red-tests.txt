@@ -22,8 +22,14 @@
 #   待主代码恢复编译后按同一口径补登记（补登记同样要动棘轮文件）。
 #
 # ── 一、单元测试类：MP/Mockito 内部机制导致的历史红（与数据库无关）──
-unit|cn.aiedge.base.service.SysRoleServiceTest|2026-10-02 CI 分区审计|Mock 未注入被测类字段：`this.sysUserRoleMapper is null`，12 个用例中 4 error/1 skip|补 @InjectMocks 或改用 Spring 上下文；修好后删本行
-unit|cn.aiedge.base.service.SysUserServiceTest|2026-10-02 CI 分区审计|租户上下文相关断言不符（1 failure）＋ 4 处 error（用户不存在/租户查询）|先修 mock 数据与租户上下文；修好后删本行
+#   ✅ 原「core-base 两个单测」红单已于 2026-10-02 第三批修复（已从本表与棘轮各删 2 行）：
+#     · SysRoleServiceTest：SysRoleServiceImpl 后来新增了 `sysUserRoleMapper` / `stpInterface`
+#       两个构造依赖，测试没跟上 ⇒ @InjectMocks 传 null ⇒ 4 个 error。补两个 @Mock 即绿（12/0/0）。
+#     · SysUserServiceTest：服务侧 2026-09-28 加固（updateUser/deleteUser/resetPassword/
+#       updateUserStatus 先 getById 校验；pageUsers 按会话租户收敛且 fail-fast）后，测试的
+#       mock 与断言没同步 ⇒ 1 failure + 6 error。按「改测试不改生产」补齐 selectById/selectByIds
+#       桩、changePassword 的 selectById 期望次数改 2、pageUsers 用 mockStatic(SecurityUtils)
+#       注入会话租户。实测 14/0/0。
 unit|cn.aiedge.erp.purchase.service.PurchaseContractServiceTest|2026-10-02 CI 分区审计|Mockito strict stubbing 参数不匹配：countByStatus 实参与 stub 不一致|按新签名改 stub；修好后删本行
 unit|cn.aiedge.erp.purchase.service.PurchaseIntegrationTest|2026-10-02 CI 分区审计|异常类型断言过期：期望 IllegalArgumentException，实抛 BusinessException|更新断言为 BusinessException；修好后删本行
 unit|cn.aiedge.payment.callback.UnionPayCallbackVerifierTest|2026-10-02 全量单测复核|`sha1SignatureSupported` 1 error：Rsa2 验签器只实现 SHA256，用例却断言 SHA1 也支持 ⇒ 银联回调验签失败（**预存缺陷，非本次引入**）|补 SHA1 支持或明确不支持并改用例；修好后删本行
@@ -40,7 +46,19 @@ unit|cn.aiedge.payment.callback.UnionPayCallbackVerifierTest|2026-10-02 全量�
 # ── 二、集成测试类：需要 Spring 容器/数据库，但当前连上下文都起不来 ──
 #   ⚠️ 这些在本地（无库、无 services）必红；**接进 integration 作业后需复验**：
 #      若在带 PG/Redis 的 CI 里能起来，应从本表移除（别把"本地没库"当成永久红）。
-integration|cn.aiedge.base.log.LogAuditIntegrationTest|2026-10-02 CI 分区审计|@SpringBootTest 加载上下文失败：`Failed to determine a suitable driver class`（core-base 测试 classpath 无 datasource 配置）|integration 作业带库后复验；仍红则补测试用 datasource 配置
+#
+#   【2026-10-02 第三批 重新归因】下面 4 个 core-base 类的失败**不再是"缺 datasource"**：
+#     · 已补 `com.h2database:h2`（test scope）⇒ 驱动能加载；
+#     · 已给 `cn.aiedge.base.config.TestConfig` 补 `@MapperScan("cn.aiedge.base.**.mapper")`
+#       ⇒ Mapper Bean 能注册（此前报 `No qualifying bean of type ...Mapper`）。
+#     现在卡在**最后一道**：H2 里没有 MyBatis 侧的表（`sys_module_permission` 等）——
+#     本仓的表结构来源是 Flyway 迁移，而迁移都在 **core-api** 的 resources 里，
+#     core-base 的测试 classpath 根本看不到；`@SpringBootTest` 用的最小上下文也没有建表器。
+#   ⇒ 结论：这 4 个类**不该留在库模块**跑。待办（需单独立项，不在本批）：
+#       ① 移到 core-api 测试模块（那里有完整 schema + @MapperScan），或
+#       ② 给它们一个**独立的** PG 库并跑 Flyway（**禁止**指向共享 devdb —— 它们会写
+#          sys_permission/sys_role/日志表）。
+integration|cn.aiedge.base.log.LogAuditIntegrationTest|2026-10-02 CI 分区审计|@SpringBootTest 上下文：已修驱动与 MapperScan，现卡「H2 无 sys_module_permission 等 MyBatis 表」（迁移只在 core-api）|按上文 ①/② 处置；处置前不解登记
 integration|cn.aiedge.base.log.service.SystemLogServiceTest|2026-10-02 CI 分区审计|同上（ApplicationContext failure threshold exceeded）|同上
 integration|cn.aiedge.base.permission.PermissionManagementTest|2026-10-02 CI 分区审计|同上（ApplicationContext failure threshold exceeded）|同上
 integration|cn.aiedge.base.permission.PermissionManagementConcurrentTest|2026-10-02 CI 分区审计|同上（ApplicationContext failure threshold exceeded）|同上
@@ -51,6 +69,10 @@ integration|cn.aiedge.base.permission.PermissionManagementConcurrentTest|2026-10
 #   本地剩下的失败是"连不上库/测试 classpath 无 PG 驱动"：`Failed to determine a suitable
 #   driver class` —— 这正是 integration 作业带 PG/Redis 要覆盖的场景，**必须在 CI 复验**；
 #   若 CI 里转绿就从本表与棘轮删掉这 3 行（别让已修的东西继续挂着）。
-integration|cn.aiedge.erp.stock.StockControllerTest|2026-10-02 CI 分区审计|根因已修（补 TestApplication）；本地仍失败于无 datasource/驱动|CI 带库复验，绿了删本行
+#   【2026-10-02 第三批 T3 补充】这 3 个类已打 `@Tag("integration")`，并给根 pom 的 surefire
+#   配了 `<excludedGroups>integration</excludedGroups>` ⇒ 本地 `mvn test` 也不会再跑它们
+#   （实测 erp-stock `mvn clean test` = 126/0/0 全绿，WMS = 5/0/0）。带库环境要跑：
+#   `-DexcludedGroups= -Dgroups=integration`。
+integration|cn.aiedge.erp.stock.StockControllerTest|2026-10-02 CI 分区审计|根因已修（补 TestApplication）；本地仍失败于无 datasource/驱动；已 @Tag("integration") 显式排除|CI 带库复验，绿了删本行
 integration|cn.aiedge.erp.stock.StockServiceTest|2026-10-02 CI 分区审计|同上|同上
 integration|cn.aiedge.erp.stock.service.StockServiceIntegrationTest|2026-10-02 CI 分区审计|同上|同上

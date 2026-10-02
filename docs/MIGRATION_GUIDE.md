@@ -60,6 +60,38 @@ python backend/scripts/check-migration-idempotency.py --strict    # 有违规则
 
 （历史文件里这类混写很多，同样不再回改。）
 
+### 规则四：**迁移里禁止 `CREATE INDEX CONCURRENTLY`**（2026-10-02 定）
+
+三条路都试过，**都走不通**（有具体 Flyway 报错，不是推测）：
+
+1. 同一个迁移文件里普通 DDL 与 CIC 混用 → Flyway **解析期**就拒绝（CIC 不能在事务块里）；
+2. `-- flyway:mixed=true` → 该开关**不被识别**，无效；
+3. 单独拆一个迁移文件只放 CIC → Flyway 持 advisory lock 跑迁移，CIC 要等所有事务结束，
+   **与本迁移自身的事务自我死锁 → 卡死**。
+
+因此：
+
+- **迁移内不放 CIC**；`V11.586.0` 那种普通 `CREATE INDEX` 保留，但它**只适用于中小表**；
+- **大表索引走独立的部署步骤**（见 `DEPLOYMENT_AND_ROLLBACK.md` §7），包含
+  `CREATE INDEX CONCURRENTLY` → 失败后 `DROP INDEX CONCURRENTLY` 复查 → 查 `pg_index`
+  确认 `indisvalid = true` 才算成功。
+
+### 规则五：每个迁移自带「体检 + 改 + 自检 + 删除清单」（2026-10-02 定）
+
+模板见 `V11.593.0`（去伪造指标）、`V11.594.0`（多币种残留）、`V11.596.0`（第二指标值存储）。
+四段结构：
+
+1. **体检**：`DO $$ ... RAISE NOTICE` 报出被操作对象的当前状态（存在性 / 行数 / 非空值）。
+   只报告、**不中断**，让人从启动日志就能看到"迁移前是什么样"。
+2. **改**：DDL/DML 本体。跨环境安全要求 `ALTER TABLE IF EXISTS` + `DROP COLUMN IF EXISTS`
+   **两处都写**（前者保护表不存在，后者保护列不存在，保护范围不同）。
+3. **删除/变更清单**：落 `biz_migration_log`（`WHERE NOT EXISTS` 幂等），写清**判据**与回滚依据。
+4. **自检**：`DO $$ ... RAISE EXCEPTION` 断言**不变量**。
+
+⚠️ **自检里不要写"跨表行数相等"这类快照断言** —— 两次迁移之间业务数据还会增长，
+快照断言会让迁移**恒失败**（2026-09-26 实踩）。应断言不变量（列已删、子表不悬空、
+每行都有租户/来源标记），行数类信息用 `RAISE NOTICE` 报出即可。
+
 ## 2. 版本号
 
 格式：`V{主}.{次}.{修订}__{中文或英文描述}.sql`

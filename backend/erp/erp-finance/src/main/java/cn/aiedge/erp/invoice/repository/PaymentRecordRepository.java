@@ -18,8 +18,8 @@ public interface PaymentRecordRepository extends JpaRepository<PaymentRecord, Lo
     
     List<PaymentRecord> findByPaymentStatus(PaymentStatus paymentStatus);
     
-    @Query("SELECT p FROM PaymentRecord p WHERE p.customerId = :customerId AND p.supplierId = :supplierId AND p.currencyCode = :currency AND p.paymentStatus = 'PENDING'")
-    List<PaymentRecord> findAvailableForAutoMatching(@Param("customerId") Long customerId, @Param("supplierId") Long supplierId, @Param("currency") String currency);
+    @Query("SELECT p FROM PaymentRecord p WHERE p.customerId = :customerId AND p.supplierId = :supplierId AND p.paymentStatus = 'PENDING'")
+    List<PaymentRecord> findAvailableForAutoMatching(@Param("customerId") Long customerId, @Param("supplierId") Long supplierId);
     
     @Modifying
     @Query("DELETE FROM PaymentRecord p WHERE p.paymentDate < :date AND p.paymentStatus = 'PENDING'")

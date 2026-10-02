@@ -1,18 +1,21 @@
 package cn.aiedge.base.service;
 
 import cn.aiedge.base.entity.SysRole;
+import cn.dev33.satoken.stp.StpUtil;
 import cn.aiedge.base.mapper.SysRoleMapper;
 import cn.aiedge.base.mapper.SysRoleMenuMapper;
 import cn.aiedge.base.mapper.SysRolePermissionMapper;
+import cn.aiedge.base.mapper.SysUserRoleMapper;
+import cn.aiedge.base.security.StpInterfaceImpl;
 import cn.aiedge.base.service.impl.SysRoleServiceImpl;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
 import org.junit.jupiter.api.BeforeEach;
-import org.junit.jupiter.api.Disabled;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
+import org.mockito.MockedStatic;
 import org.mockito.junit.jupiter.MockitoExtension;
 
 import java.lang.reflect.Field;
@@ -41,6 +44,16 @@ class SysRoleServiceTest {
 
     @Mock
     private SysRoleMenuMapper roleMenuMapper;
+
+    /**
+     * SysRoleServiceImpl 后来新增的两个构造依赖（角色变更后要清理相关用户的权限缓存）。
+     * 测试没跟上 ⇒ @InjectMocks 传 null，方法一旦走到就是 NPE（2026-10-02 T3 定位）。
+     */
+    @Mock
+    private SysUserRoleMapper sysUserRoleMapper;
+
+    @Mock
+    private StpInterfaceImpl stpInterface;
 
     @InjectMocks
     private SysRoleServiceImpl roleService;
@@ -79,17 +92,20 @@ class SysRoleServiceTest {
     }
 
     @Test
-    @Disabled("需要 Sa-Token 登录上下文，跳过此测试")
     void testCreateRole_Success() {
-        // given
+        // given：createRole 会写 createBy = StpUtil.getLoginIdAsLong()，本测试无语境故静态打桩
         when(roleMapper.insert(any(SysRole.class))).thenReturn(1);
 
-        // when
-        Long roleId = roleService.createRole(testRole);
+        try (MockedStatic<StpUtil> stp = mockStatic(StpUtil.class)) {
+            stp.when(StpUtil::getLoginIdAsLong).thenReturn(1L);
 
-        // then
-        assertNotNull(roleId);
-        verify(roleMapper).insert(any(SysRole.class));
+            // when
+            Long roleId = roleService.createRole(testRole);
+
+            // then
+            assertNotNull(roleId);
+            verify(roleMapper).insert(any(SysRole.class));
+        }
     }
 
     @Test

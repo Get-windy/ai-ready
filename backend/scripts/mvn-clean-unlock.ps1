@@ -12,8 +12,11 @@
     - IDE language servers (jdt.ls / equinox.launcher) are NEVER killed.
     - A running Maven build (classworlds.launcher.Launcher) is NEVER killed;
       the script aborts and asks you to wait for it.
-    - Only java processes whose command line references THIS backend root
-      (absolute or "backend/.../target/..." relative form) are killed.
+    - Only dev-service java processes are killed: those launched with
+      "java -jar <project-jar>" (absolute path inside backend root, or a
+      bare relative jar name typically started from a target/ dir) or
+      with "-cp .../target/..." (PropertiesLauncher). Other java processes
+      are left untouched.
 
 .PARAMETER DryRun
   Only detect and report; do not kill and do not run mvn clean.
@@ -44,14 +47,25 @@ function Get-JavaProcs {
     Get-CimInstance Win32_Process -Filter "Name='java.exe'" -ErrorAction SilentlyContinue
 }
 
-function Test-RefsProjectTarget {
+function Test-IsDevService {
     param([string]$CmdLine)
     if (-not $CmdLine) { return $false }
-    if ($CmdLine -notmatch 'target[\\/]') { return $false }
-    # Absolute path form (both slash directions), e.g. I:/AI-Ready/backend/.../target/
-    if ($CmdLine -like "*$rootAlt*") { return $true }
-    # Relative form used from the workspace root, e.g. -jar backend/core/.../target/x.jar
-    if ($CmdLine -match '(?:^|\s)(?:-jar|-cp)\s+backend[\\/][^\s]*[\\/]target[\\/]') { return $true }
+
+    # Form A: -jar <jar>  — covers absolute path, relative target path, and bare name
+    if ($CmdLine -match '(?:^|\s)-jar\s+') {
+        # A1: absolute path inside this backend root
+        if ($CmdLine -like "*$rootAlt*") { return $true }
+        # A2: relative path with target/, e.g. backend/core/.../target/x.jar
+        if ($CmdLine -match '\sbackend[\\/].*[\\/]target[\\/]') { return $true }
+        # A3: bare jar name (no path separator), started from within a target/ dir,
+        #     e.g. "java -jar core-api-0.3.40-exec.jar"
+        if ($CmdLine -match '(?:^|\s)-jar\s+[^\s\\/]+\.jar(\s|$)') { return $true }
+        return $false
+    }
+
+    # Form B: -cp .../target/... (Spring Boot PropertiesLauncher, also holds the jar)
+    if ($CmdLine -match '(?:^|\s)-cp\s+[^\s]*[\\/]target[\\/]') { return $true }
+
     return $false
 }
 
@@ -76,7 +90,7 @@ foreach ($proc in (Get-JavaProcs)) {
         continue
     }
 
-    if (Test-RefsProjectTarget -CmdLine $cmd) {
+    if (Test-IsDevService -CmdLine $cmd) {
         $lockers += $proc
     }
 }
@@ -115,7 +129,7 @@ else {
     # Re-verify
     $remaining = @()
     foreach ($proc in (Get-JavaProcs)) {
-        if ($proc.CommandLine -and (Test-RefsProjectTarget -CmdLine $proc.CommandLine)) {
+        if ($proc.CommandLine -and (Test-IsDevService -CmdLine $proc.CommandLine)) {
             $remaining += $proc
         }
     }

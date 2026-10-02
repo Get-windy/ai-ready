@@ -233,7 +233,9 @@ public class StockDamageServiceImpl extends ServiceImpl<StockDamageMapper, Stock
                 move.setWarehouseId(d.getWarehouseId());
                 move.setQuantity(item.getQuantity());
                 move.setBatchNo(item.getBatchCode() != null ? item.getBatchCode() : item.getBatchNo());
-                if (!stockService.recordStockOut(move)) {
+                // 来源上下文：让 erp_stock_log 的流水能按报损单号回溯
+                if (!stockService.recordStockOut(move, new cn.aiedge.erp.stock.service.StockService.StockChangeContext(
+                        "STOCK_DAMAGE", d.getId(), d.getDamageNo(), null, null, null))) {
                     throw BusinessException.badRequest("报损出库失败（库存不足），商品：" + item.getProductName());
                 }
             }

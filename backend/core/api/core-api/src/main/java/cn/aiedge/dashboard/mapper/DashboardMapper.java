@@ -1,0 +1,207 @@
+package cn.aiedge.dashboard.mapper;
+
+import org.apache.ibatis.annotations.Mapper;
+import org.apache.ibatis.annotations.Param;
+import org.apache.ibatis.annotations.Select;
+
+import java.math.BigDecimal;
+import java.time.LocalDateTime;
+import java.util.List;
+import java.util.Map;
+
+/**
+ * 工作台（仪表盘）的聚合查询。
+ *
+ * <h3>为什么单独一个 Mapper 而不是散落在各业务模块</h3>
+ * <p>工作台要的是**跨模块的同口径对照**（销售额 vs 采购额 vs 毛利）。分散定义时
+ * 四处查询的时间口径、状态过滤、金额列各写各的，KPI 之间就不可比 ——
+ * 这正是改造前的现状（今日销售额按销售订单算、采购额按"本月"算、利润硬编码）。
+ * 集中在这里，口径只写一次、一处可审。</p>
+ *
+ * <h3>三条口径（都是刻意的，改之前先看这里）</h3>
+ * <ol>
+ *   <li><b>销售额/毛利取「销售出库」，不取销售订单</b>：本项目的毛利就落在
+ *       {@code erp_sale_outbound_item.gross_profit} 上（审计 A3 修的就是它），
+ *       收入与毛利同源才可比；销售订单只有"下单额"，没有成本。
+ *       收入列取 {@code line_amount}（与 T4 实跑验证过的
+ *       {@code gross_profit = line_amount − cost_amount} 一致）。</li>
+ *   <li><b>时间轴一律用 {@code create_time}（记录时间），不用业务日期</b>：
+ *       同步进来的历史单据业务日期是**原系统的日期**（实测 tenant 2104228493089542145
+ *       的 {@code erp_purchase_order.order_date} 落在 2022~2023、{@code erp_sale_outbound.outbound_date}
+ *       从 2022-10-30 起），按业务日期做"今日/本月"会**恒为空** ——
+ *       见记忆「列表页看不到数据的先验：默认日期筛选 × 日期列全空」。</li>
+ *   <li><b>采购额口径与采购分析页保持一致</b>：{@code total_amount} 列、
+ *       {@code deleted=0} + {@code create_time} 区间（照抄
+ *       {@code PurchaseOrderServiceImpl#getPurchaseStatistics}，切换实现前后数值不变）。</li>
+ * </ol>
+ *
+ * <p>状态过滤：销售出库排除 {@code status = 12}（已取消，见 {@code OutboundStatus}）。
+ * 采购订单不额外过滤状态 —— 与采购统计页口径一致。</p>
+ */
+@Mapper
+public interface DashboardMapper {
+
+    // ══════════════════ 汇总 ══════════════════
+
+    /** 区间内销售出库额（发货口径，收入）。 */
+    @Select("SELECT COALESCE(SUM(i.line_amount), 0) "
+            + "FROM erp_sale_outbound o "
+            + "JOIN erp_sale_outbound_item i ON i.outbound_id = o.id AND i.deleted = 0 "
+            + "WHERE o.tenant_id = #{tenantId} AND o.deleted = 0 AND o.status <> 12 "
+            + "  AND o.create_time >= #{start} AND o.create_time < #{end}")
+    BigDecimal sumSalesAmount(@Param("tenantId") Long tenantId,
+                              @Param("start") LocalDateTime start,
+                              @Param("end") LocalDateTime end);
+
+    /** 区间内销售毛利润（明细 gross_profit 合计；无成本的明细按 0 计）。 */
+    @Select("SELECT COALESCE(SUM(i.gross_profit), 0) "
+            + "FROM erp_sale_outbound o "
+            + "JOIN erp_sale_outbound_item i ON i.outbound_id = o.id AND i.deleted = 0 "
+            + "WHERE o.tenant_id = #{tenantId} AND o.deleted = 0 AND o.status <> 12 "
+            + "  AND o.create_time >= #{start} AND o.create_time < #{end}")
+    BigDecimal sumSalesGrossProfit(@Param("tenantId") Long tenantId,
+                                   @Param("start") LocalDateTime start,
+                                   @Param("end") LocalDateTime end);
+
+    /** 区间内采购订单额（口径同采购分析页：total_amount + create_time）。 */
+    @Select("SELECT COALESCE(SUM(o.total_amount), 0) FROM erp_purchase_order o "
+            + "WHERE o.tenant_id = #{tenantId} AND o.deleted = 0 "
+            + "  AND o.create_time >= #{start} AND o.create_time < #{end}")
+    BigDecimal sumPurchaseAmount(@Param("tenantId") Long tenantId,
+                                 @Param("start") LocalDateTime start,
+                                 @Param("end") LocalDateTime end);
+
+    /** 区间内销售订单额（下单口径，用于「实订金额」指标；与"实销"是两回事）。 */
+    @Select("SELECT COALESCE(SUM(o.total_amount), 0) FROM erp_sale_order o "
+            + "WHERE o.tenant_id = #{tenantId} AND o.deleted = 0 "
+            + "  AND o.create_time >= #{start} AND o.create_time < #{end}")
+    BigDecimal sumSaleOrderAmount(@Param("tenantId") Long tenantId,
+                                  @Param("start") LocalDateTime start,
+                                  @Param("end") LocalDateTime end);
+
+    /** 区间内销售退货额（退货单已审核=status 2 才算，草稿/待审不占用指标）。 */
+    @Select("SELECT COALESCE(SUM(o.total_amount), 0) FROM erp_sale_return_doc o "
+            + "WHERE o.tenant_id = #{tenantId} AND o.deleted = 0 AND o.status = 2 "
+            + "  AND o.create_time >= #{start} AND o.create_time < #{end}")
+    BigDecimal sumReturnAmount(@Param("tenantId") Long tenantId,
+                               @Param("start") LocalDateTime start,
+                               @Param("end") LocalDateTime end);
+
+    /** 区间内回款额（收款单金额）。 */
+    @Select("SELECT COALESCE(SUM(o.receipt_amount), 0) FROM erp_receipt o "
+            + "WHERE o.tenant_id = #{tenantId} AND o.deleted = 0 "
+            + "  AND o.create_time >= #{start} AND o.create_time < #{end}")
+    BigDecimal sumReceiptAmount(@Param("tenantId") Long tenantId,
+                                @Param("start") LocalDateTime start,
+                                @Param("end") LocalDateTime end);
+
+    // ══════════════════ 计数 ══════════════════
+
+    /** 客户总数（往来单位中带 CUSTOMER 角色的行；roles 是多值列，用 LIKE 命中）。 */
+    @Select("SELECT COUNT(*) FROM biz_party p "
+            + "WHERE p.tenant_id = #{tenantId} AND p.deleted = 0 AND p.roles LIKE '%CUSTOMER%'")
+    long countCustomers(@Param("tenantId") Long tenantId);
+
+    /**
+     * 待发货单数（销售出库已审批但未发货：状态 3~9，见 {@code OutboundStatus}）。
+     * 不含 0/1/2（还没审批完）与 10/11（已发货/已完成）。
+     */
+    @Select("SELECT COUNT(*) FROM erp_sale_outbound o "
+            + "WHERE o.tenant_id = #{tenantId} AND o.deleted = 0 AND o.status BETWEEN 3 AND 9")
+    long countPendingShip(@Param("tenantId") Long tenantId);
+
+    /** 待收货单数（采购订单未收满）。 */
+    @Select("SELECT COUNT(*) FROM erp_purchase_order o "
+            + "WHERE o.tenant_id = #{tenantId} AND o.deleted = 0 "
+            + "  AND COALESCE(o.received_quantity, 0) < COALESCE(o.total_quantity, 0)")
+    long countPendingReceive(@Param("tenantId") Long tenantId);
+
+    // ══════════════════ 每日趋势 ══════════════════
+
+    /** 每日销售额；返回 [{day: LocalDate, amount: BigDecimal}]。 */
+    @Select("SELECT DATE(o.create_time) AS day, COALESCE(SUM(i.line_amount), 0) AS amount "
+            + "FROM erp_sale_outbound o "
+            + "JOIN erp_sale_outbound_item i ON i.outbound_id = o.id AND i.deleted = 0 "
+            + "WHERE o.tenant_id = #{tenantId} AND o.deleted = 0 AND o.status <> 12 "
+            + "  AND o.create_time >= #{start} AND o.create_time < #{end} "
+            + "GROUP BY DATE(o.create_time) ORDER BY day")
+    List<Map<String, Object>> selectDailySales(@Param("tenantId") Long tenantId,
+                                               @Param("start") LocalDateTime start,
+                                               @Param("end") LocalDateTime end);
+
+    /** 每日毛利；返回 [{day, amount}]。 */
+    @Select("SELECT DATE(o.create_time) AS day, COALESCE(SUM(i.gross_profit), 0) AS amount "
+            + "FROM erp_sale_outbound o "
+            + "JOIN erp_sale_outbound_item i ON i.outbound_id = o.id AND i.deleted = 0 "
+            + "WHERE o.tenant_id = #{tenantId} AND o.deleted = 0 AND o.status <> 12 "
+            + "  AND o.create_time >= #{start} AND o.create_time < #{end} "
+            + "GROUP BY DATE(o.create_time) ORDER BY day")
+    List<Map<String, Object>> selectDailyGrossProfit(@Param("tenantId") Long tenantId,
+                                                     @Param("start") LocalDateTime start,
+                                                     @Param("end") LocalDateTime end);
+
+    /** 每日采购额；返回 [{day, amount}]。 */
+    @Select("SELECT DATE(o.create_time) AS day, COALESCE(SUM(o.total_amount), 0) AS amount "
+            + "FROM erp_purchase_order o "
+            + "WHERE o.tenant_id = #{tenantId} AND o.deleted = 0 "
+            + "  AND o.create_time >= #{start} AND o.create_time < #{end} "
+            + "GROUP BY DATE(o.create_time) ORDER BY day")
+    List<Map<String, Object>> selectDailyPurchase(@Param("tenantId") Long tenantId,
+                                                  @Param("start") LocalDateTime start,
+                                                  @Param("end") LocalDateTime end);
+
+    // ══════════════════ 排行（分析能力） ══════════════════
+    // 三个排行同源同口径：销售出库明细 + 区间 create_time + 排除已取消。
+
+    /** 商品销售排行：金额降序。 */
+    @Select("SELECT i.product_id AS id, i.product_code AS code, i.product_name AS name, "
+            + "       COALESCE(SUM(i.line_amount), 0) AS amount, "
+            + "       COALESCE(SUM(i.outbound_quantity), 0) AS quantity "
+            + "FROM erp_sale_outbound o "
+            + "JOIN erp_sale_outbound_item i ON i.outbound_id = o.id AND i.deleted = 0 "
+            + "WHERE o.tenant_id = #{tenantId} AND o.deleted = 0 AND o.status <> 12 "
+            + "  AND o.create_time >= #{start} AND o.create_time < #{end} "
+            + "GROUP BY i.product_id, i.product_code, i.product_name "
+            + "ORDER BY amount DESC LIMIT #{limit}")
+    List<Map<String, Object>> rankProducts(@Param("tenantId") Long tenantId,
+                                           @Param("start") LocalDateTime start,
+                                           @Param("end") LocalDateTime end,
+                                           @Param("limit") int limit);
+
+    /** 客户销售排行：金额降序。 */
+    @Select("SELECT o.customer_id AS id, o.customer_name AS name, "
+            + "       COALESCE(SUM(i.line_amount), 0) AS amount, "
+            + "       COUNT(DISTINCT o.id) AS orders "
+            + "FROM erp_sale_outbound o "
+            + "JOIN erp_sale_outbound_item i ON i.outbound_id = o.id AND i.deleted = 0 "
+            + "WHERE o.tenant_id = #{tenantId} AND o.deleted = 0 AND o.status <> 12 "
+            + "  AND o.create_time >= #{start} AND o.create_time < #{end} "
+            + "  AND o.customer_id IS NOT NULL "
+            + "GROUP BY o.customer_id, o.customer_name "
+            + "ORDER BY amount DESC LIMIT #{limit}")
+    List<Map<String, Object>> rankCustomers(@Param("tenantId") Long tenantId,
+                                            @Param("start") LocalDateTime start,
+                                            @Param("end") LocalDateTime end,
+                                            @Param("limit") int limit);
+
+    /**
+     * 员工业绩排行：金额降序。
+     *
+     * <p>取 {@code sales_person_id/name}（出库单上的业务员快照）。若该列为空则不出现在排行里
+     * —— 不按 {@code create_by} 兜底：那会把"谁录入的"当成"谁做的业绩"，是两回事。</p>
+     */
+    @Select("SELECT o.sales_person_id AS id, o.sales_person_name AS name, "
+            + "       COALESCE(SUM(i.line_amount), 0) AS amount, "
+            + "       COUNT(DISTINCT o.id) AS orders "
+            + "FROM erp_sale_outbound o "
+            + "JOIN erp_sale_outbound_item i ON i.outbound_id = o.id AND i.deleted = 0 "
+            + "WHERE o.tenant_id = #{tenantId} AND o.deleted = 0 AND o.status <> 12 "
+            + "  AND o.create_time >= #{start} AND o.create_time < #{end} "
+            + "  AND o.sales_person_id IS NOT NULL "
+            + "GROUP BY o.sales_person_id, o.sales_person_name "
+            + "ORDER BY amount DESC LIMIT #{limit}")
+    List<Map<String, Object>> rankEmployees(@Param("tenantId") Long tenantId,
+                                            @Param("start") LocalDateTime start,
+                                            @Param("end") LocalDateTime end,
+                                            @Param("limit") int limit);
+}

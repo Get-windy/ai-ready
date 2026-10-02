@@ -3,6 +3,7 @@ package cn.aiedge.wms.inventory.service.impl;
 import cn.aiedge.erp.stock.entity.Product;
 import cn.aiedge.erp.stock.service.ProductService;
 import cn.aiedge.erp.stock.service.StockService;
+import cn.aiedge.erp.stock.service.StockService.StockChangeContext;
 import cn.aiedge.wms.entity.WmsInventory;
 import cn.aiedge.wms.entity.WmsInventoryLog;
 import cn.aiedge.wms.enums.InventoryChangeType;
@@ -167,8 +168,11 @@ public class InventoryServiceImpl implements InventoryService {
 
         // 镜像增量到 ERP 轨仓库级汇总账 erp_stock（同事务；库位/批次维度丢弃）。
         // 成本单价一并镜像 —— 否则 ERP 轨的 unit_price 永远进不了采购价（审计 A2）。
+        // 来源上下文也一并带过去：WMS 轨写 wms_inventory_log、ERP 轨写 erp_stock_log，
+        // 两边带同一份 source/trace，才能按同一张单据把两轨流水对起来。
         // 返回 false 视为两轨不一致，抛异常回滚，不允许只成功一轨。
-        if (!stockService.increaseStock(productId, warehouseId, quantity, unitPrice)) {
+        if (!stockService.increaseStock(productId, warehouseId, quantity, unitPrice,
+                new StockChangeContext(sourceType, sourceId, sourceNo, traceId, operatorId, operatorName))) {
             throw new WmsBusinessException(
                     String.format("ERP轨库存镜像失败(increaseStock返回false): productId=%d, warehouseId=%d, quantity=%s",
                             productId, warehouseId, quantity));
@@ -237,7 +241,8 @@ public class InventoryServiceImpl implements InventoryService {
         // 此前此处只记 error、不回滚（理由"避免历史漂移卡死仓库现场作业"），是双轨漂移的主要来源；
         // 历史差异已由迁移 V11.437.0 按 erp_stock 校准，此后若再失败说明 ERP 轨确实不足，
         // 应让本次作业失败并暴露出来，而不是悄悄放过继续累积差异。
-        if (!stockService.decreaseStock(productId, warehouseId, quantity)) {
+        if (!stockService.decreaseStock(productId, warehouseId, quantity,
+                new StockChangeContext(sourceType, sourceId, sourceNo, traceId, operatorId, operatorName))) {
             log.error("ERP轨库存镜像扣减失败(erp_stock 可用量不足，两轨不一致需对账): productId={}, warehouseId={}, 应扣量={}, traceId={}",
                     productId, warehouseId, quantity, traceId);
             throw new WmsBusinessException(String.format(

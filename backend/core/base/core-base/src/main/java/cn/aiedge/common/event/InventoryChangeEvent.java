@@ -3,11 +3,31 @@ package cn.aiedge.common.event;
 import java.math.BigDecimal;
 
 /**
- * 库存变动请求事件（进程内）。
- * <p>用途：ERP 侧业务动作（其他出入库/采购入库等）不再直接写 {@code erp_stock}，
- * 而是发布本事件；WMS 侧 {@code InventoryChangeEventListener} 监听后统一经
- * {@code InventoryService.increase/decrease} 过账（唯一写入口，双写 wms_inventory + 镜像 erp_stock）。</p>
- * <p>约束：erp 侧不再直写 erp_stock（A 方案红线），库存变动只能走 InventoryService。</p>
+ * 库存变动请求事件（进程内）—— ERP 侧单据表达"库存要变多少"的**唯一通道**。
+ *
+ * <h3>谁发、谁收、写到哪本账</h3>
+ * <p>ERP 侧业务动作（采购入库/销售出库/退货/换货/零售/其他出入库…，共 14 处）**不直接写
+ * {@code erp_stock}**，只发布本事件；收口在 {@code wms} 模块的
+ * {@code InventoryChangeEventListener}，由它**按租户模块门分流到两条过账路径**：</p>
+ * <ul>
+ *   <li>租户开通了 {@code wms} 模块 → {@code InventoryService.increase/decrease}
+ *       （库位级 {@code wms_inventory} + 同事务镜像到 {@code erp_stock}）；</li>
+ *   <li>租户没开通 {@code wms} → 直接 {@code StockService.increaseStock/decreaseStock}
+ *       写 {@code erp_stock}（仓库级汇总账）。</li>
+ * </ul>
+ *
+ * <p><b>为什么是两条路（2026-10-02 用户裁定：ERP 是核心、WMS 是可选层）</b>：
+ * 拆分之前监听器**无模块门**、无条件走 WMS，于是 WMS 从"可选层"变成了"必经中间层" ——
+ * 没买 WMS 的租户 {@code wms_inventory} 无行，一出库就报
+ * 「库存记录不存在，无法扣减」，销售/采购流程直接中断。
+ * 迁移 {@code V11.600.0} 把 WMS 库内作业拆成独立模块 {@code wms}，
+ * 本次监听器改造把分流判据接上。</p>
+ *
+ * <p><b>对发布方（ERP 单据）的约束不变</b>：仍然只发事件、不自己写 {@code erp_stock}。
+ * 分流是监听器的职责 —— 单据侧不该知道租户买没买 WMS。</p>
+ *
+ * <p><b>已知缺口</b>：变动明细（库存流水）目前只有 WMS 侧的 {@code wms_inventory_log}；
+ * 走 ERP 直写路径的租户看不到流水，需补 {@code erp_stock_log}（已立任务）。</p>
  */
 public class InventoryChangeEvent {
 

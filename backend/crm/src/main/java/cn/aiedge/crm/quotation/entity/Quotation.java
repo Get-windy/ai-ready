@@ -64,8 +64,6 @@ public class Quotation {
 
     private String currency;
 
-    private BigDecimal exchangeRate;
-
     private Long salesPersonId;
 
     private String salesPersonName;

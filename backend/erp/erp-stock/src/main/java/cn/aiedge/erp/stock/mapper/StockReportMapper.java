@@ -37,7 +37,22 @@ import java.time.LocalDate;
 @Mapper
 public interface StockReportMapper {
 
-    /** 库存变动 UNION（7类生效单据），供进销存汇总与变动流水共用 */
+    /**
+     * 库存变动 UNION（7类生效单据），供进销存汇总与变动流水共用。
+     *
+     * <p><b>⚠️ 它是「单据派生视图」，不是库存账</b>（2026-10-02 措辞收紧）。
+     * 库存账是 {@code erp_stock_log}（迁移 V11.603.0，由 {@code StockServiceImpl}
+     * 在**写入口**同事务落库）；本 CTE 只是"把货主单据读一遍拼出来"，
+     * 两者的差别是**覆盖面**：</p>
+     * <ul>
+     *   <li>本 CTE 只覆盖 7 类有单据的变动（采购入库/销售出库/调拨进出/报溢/报损/盘点调整）；</li>
+     *   <li>**它看不到**：期初库存（{@code saveInitialStock}）、同步引擎的绝对量调整
+     *       （{@code erp_stock_adjustment}，T2）、以及任何"改了 erp_stock 却没有对应单据"的写入。</li>
+     * </ul>
+     * <p>因此：**不要在它上面做对账结论**（差异可能只是它没覆盖，不代表账不平）；
+     * 也不要把它当成"另一套账"去和 {@code erp_stock_log} 对齐 —— 它是报告，账在后者。
+     * 收敛计划（把本视图改为读 {@code erp_stock_log}）已立任务。</p>
+     */
     String MOVEMENTS_CTE =
         "WITH movements AS ("
         // 采购入库（已收货及以后）

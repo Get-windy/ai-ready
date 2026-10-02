@@ -202,6 +202,17 @@
             <artifactId>jakarta.servlet-api</artifactId>
             <version>5.0.0</version>
         </dependency>
+        <!--
+          H2：src/test/resources/application-test.yml 把数据源配成 jdbc:h2:mem:testdb / org.h2.Driver，
+          但本模块一直没有 H2 依赖 ⇒ 4 个 @SpringBootTest 类在 context 加载期就报
+          「Cannot load driver class: org.h2.Driver」而整类报错（2026-10-02 T3 定位）。
+          版本由 spring-boot-dependencies 统一管理，与 core-api / tests 模块同款。
+        -->
+        <dependency>
+            <groupId>com.h2database</groupId>
+            <artifactId>h2</artifactId>
+            <scope>test</scope>
+        </dependency>
     </dependencies>
 
     <build>

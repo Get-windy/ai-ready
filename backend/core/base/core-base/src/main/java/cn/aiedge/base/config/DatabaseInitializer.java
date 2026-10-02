@@ -517,7 +517,7 @@ public class DatabaseInitializer implements CommandLineRunner {
             "deleted INTEGER DEFAULT 0, create_time TIMESTAMP DEFAULT CURRENT_TIMESTAMP, " +
             "update_time TIMESTAMP DEFAULT CURRENT_TIMESTAMP, create_by BIGINT, update_by BIGINT, " +
             "purchaser_id BIGINT, purchaser_name VARCHAR(100), dept_id BIGINT, currency_id BIGINT, " +
-            "exchange_rate DECIMAL(18,6) DEFAULT 1, total_amount_with_tax DECIMAL(18,2) DEFAULT 0, " +
+            "total_amount_with_tax DECIMAL(18,2) DEFAULT 0, " +
             "total_quantity DECIMAL(18,2) DEFAULT 0, received_amount DECIMAL(18,2) DEFAULT 0, " +
             "fulfillment_percent DECIMAL(5,2) DEFAULT 0, contract_id BIGINT, source_type INTEGER DEFAULT 0, " +
             "source_id BIGINT, source_bill_no VARCHAR(100), children_flag INTEGER DEFAULT 0, " +

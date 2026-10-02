@@ -1,0 +1,1188 @@
+[
+ {
+  "permission_code": "wms:borrow:approve",
+  "segments": "borrow",
+  "modules": [
+   "wms"
+  ],
+  "files": {
+   "wms": [
+    "wms/src/main/java/cn/aiedge/wms/controller/BorrowController.java"
+   ]
+  }
+ },
+ {
+  "permission_code": "wms:borrow:cancel",
+  "segments": "borrow",
+  "modules": [
+   "wms"
+  ],
+  "files": {
+   "wms": [
+    "wms/src/main/java/cn/aiedge/wms/controller/BorrowController.java"
+   ]
+  }
+ },
+ {
+  "permission_code": "wms:borrow:convert",
+  "segments": "borrow",
+  "modules": [
+   "wms"
+  ],
+  "files": {
+   "wms": [
+    "wms/src/main/java/cn/aiedge/wms/controller/BorrowController.java"
+   ]
+  }
+ },
+ {
+  "permission_code": "wms:borrow:create",
+  "segments": "borrow",
+  "modules": [
+   "wms"
+  ],
+  "files": {
+   "wms": [
+    "wms/src/main/java/cn/aiedge/wms/controller/BorrowController.java"
+   ]
+  }
+ },
+ {
+  "permission_code": "wms:borrow:delete",
+  "segments": "borrow",
+  "modules": [
+   "wms"
+  ],
+  "files": {
+   "wms": [
+    "wms/src/main/java/cn/aiedge/wms/controller/BorrowController.java"
+   ]
+  }
+ },
+ {
+  "permission_code": "wms:borrow:detail",
+  "segments": "borrow",
+  "modules": [
+   "wms"
+  ],
+  "files": {
+   "wms": [
+    "wms/src/main/java/cn/aiedge/wms/controller/BorrowController.java"
+   ]
+  }
+ },
+ {
+  "permission_code": "wms:borrow:list",
+  "segments": "borrow",
+  "modules": [
+   "wms"
+  ],
+  "files": {
+   "wms": [
+    "wms/src/main/java/cn/aiedge/wms/controller/BorrowController.java"
+   ]
+  }
+ },
+ {
+  "permission_code": "wms:borrow:post",
+  "segments": "borrow",
+  "modules": [
+   "wms"
+  ],
+  "files": {
+   "wms": [
+    "wms/src/main/java/cn/aiedge/wms/controller/BorrowController.java"
+   ]
+  }
+ },
+ {
+  "permission_code": "wms:borrow:return",
+  "segments": "borrow",
+  "modules": [
+   "wms"
+  ],
+  "files": {
+   "wms": [
+    "wms/src/main/java/cn/aiedge/wms/controller/BorrowController.java"
+   ]
+  }
+ },
+ {
+  "permission_code": "wms:borrow:submit",
+  "segments": "borrow",
+  "modules": [
+   "wms"
+  ],
+  "files": {
+   "wms": [
+    "wms/src/main/java/cn/aiedge/wms/controller/BorrowController.java"
+   ]
+  }
+ },
+ {
+  "permission_code": "wms:borrow:view",
+  "segments": "borrow",
+  "modules": [
+   "wms"
+  ],
+  "files": {
+   "wms": [
+    "wms/src/main/java/cn/aiedge/wms/controller/BorrowController.java"
+   ]
+  }
+ },
+ {
+  "permission_code": "wms:category:create",
+  "segments": "category",
+  "modules": [
+   "erp/erp-stock"
+  ],
+  "files": {
+   "erp/erp-stock": [
+    "erp/erp-stock/src/main/java/cn/aiedge/erp/stock/controller/WarehouseCategoryController.java"
+   ]
+  }
+ },
+ {
+  "permission_code": "wms:category:delete",
+  "segments": "category",
+  "modules": [
+   "erp/erp-stock"
+  ],
+  "files": {
+   "erp/erp-stock": [
+    "erp/erp-stock/src/main/java/cn/aiedge/erp/stock/controller/WarehouseCategoryController.java"
+   ]
+  }
+ },
+ {
+  "permission_code": "wms:category:detail",
+  "segments": "category",
+  "modules": [
+   "erp/erp-stock"
+  ],
+  "files": {
+   "erp/erp-stock": [
+    "erp/erp-stock/src/main/java/cn/aiedge/erp/stock/controller/WarehouseCategoryController.java"
+   ]
+  }
+ },
+ {
+  "permission_code": "wms:category:list",
+  "segments": "category",
+  "modules": [
+   "erp/erp-stock"
+  ],
+  "files": {
+   "erp/erp-stock": [
+    "erp/erp-stock/src/main/java/cn/aiedge/erp/stock/controller/WarehouseCategoryController.java"
+   ]
+  }
+ },
+ {
+  "permission_code": "wms:category:update",
+  "segments": "category",
+  "modules": [
+   "erp/erp-stock"
+  ],
+  "files": {
+   "erp/erp-stock": [
+    "erp/erp-stock/src/main/java/cn/aiedge/erp/stock/controller/WarehouseCategoryController.java"
+   ]
+  }
+ },
+ {
+  "permission_code": "wms:check:approve",
+  "segments": "check",
+  "modules": [
+   "wms"
+  ],
+  "files": {
+   "wms": [
+    "wms/src/main/java/cn/aiedge/wms/controller/CheckController.java"
+   ]
+  }
+ },
+ {
+  "permission_code": "wms:check:create",
+  "segments": "check",
+  "modules": [
+   "wms"
+  ],
+  "files": {
+   "wms": [
+    "wms/src/main/java/cn/aiedge/wms/controller/CheckController.java",
+    "wms/src/main/java/cn/aiedge/wms/controller/PdaCheckController.java"
+   ]
+  }
+ },
+ {
+  "permission_code": "wms:check:delete",
+  "segments": "check",
+  "modules": [
+   "wms"
+  ],
+  "files": {
+   "wms": [
+    "wms/src/main/java/cn/aiedge/wms/controller/CheckController.java"
+   ]
+  }
+ },
+ {
+  "permission_code": "wms:check:detail",
+  "segments": "check",
+  "modules": [
+   "wms"
+  ],
+  "files": {
+   "wms": [
+    "wms/src/main/java/cn/aiedge/wms/controller/CheckController.java",
+    "wms/src/main/java/cn/aiedge/wms/controller/PdaCheckController.java"
+   ]
+  }
+ },
+ {
+  "permission_code": "wms:check:execute",
+  "segments": "check",
+  "modules": [
+   "wms"
+  ],
+  "files": {
+   "wms": [
+    "wms/src/main/java/cn/aiedge/wms/controller/CheckController.java"
+   ]
+  }
+ },
+ {
+  "permission_code": "wms:check:list",
+  "segments": "check",
+  "modules": [
+   "wms"
+  ],
+  "files": {
+   "wms": [
+    "wms/src/main/java/cn/aiedge/wms/controller/CheckController.java"
+   ]
+  }
+ },
+ {
+  "permission_code": "wms:check:submit",
+  "segments": "check",
+  "modules": [
+   "wms"
+  ],
+  "files": {
+   "wms": [
+    "wms/src/main/java/cn/aiedge/wms/controller/CheckController.java",
+    "wms/src/main/java/cn/aiedge/wms/controller/PdaCheckController.java"
+   ]
+  }
+ },
+ {
+  "permission_code": "wms:check:view",
+  "segments": "check",
+  "modules": [
+   "wms"
+  ],
+  "files": {
+   "wms": [
+    "wms/src/main/java/cn/aiedge/wms/controller/PdaCheckController.java"
+   ]
+  }
+ },
+ {
+  "permission_code": "wms:create",
+  "segments": "(root)",
+  "modules": [
+   "erp/erp-stock"
+  ],
+  "files": {
+   "erp/erp-stock": [
+    "erp/erp-stock/src/main/java/cn/aiedge/erp/stock/controller/WarehouseController.java"
+   ]
+  }
+ },
+ {
+  "permission_code": "wms:delete",
+  "segments": "(root)",
+  "modules": [
+   "erp/erp-stock"
+  ],
+  "files": {
+   "erp/erp-stock": [
+    "erp/erp-stock/src/main/java/cn/aiedge/erp/stock/controller/WarehouseController.java"
+   ]
+  }
+ },
+ {
+  "permission_code": "wms:detail",
+  "segments": "(root)",
+  "modules": [
+   "erp/erp-stock"
+  ],
+  "files": {
+   "erp/erp-stock": [
+    "erp/erp-stock/src/main/java/cn/aiedge/erp/stock/controller/WarehouseController.java"
+   ]
+  }
+ },
+ {
+  "permission_code": "wms:event:list",
+  "segments": "event",
+  "modules": [
+   "wms"
+  ],
+  "files": {
+   "wms": [
+    "wms/src/main/java/cn/aiedge/wms/controller/EventController.java"
+   ]
+  }
+ },
+ {
+  "permission_code": "wms:event:retry",
+  "segments": "event",
+  "modules": [
+   "wms"
+  ],
+  "files": {
+   "wms": [
+    "wms/src/main/java/cn/aiedge/wms/controller/EventController.java"
+   ]
+  }
+ },
+ {
+  "permission_code": "wms:export",
+  "segments": "(root)",
+  "modules": [
+   "erp/erp-stock"
+  ],
+  "files": {
+   "erp/erp-stock": [
+    "erp/erp-stock/src/main/java/cn/aiedge/erp/stock/controller/WarehouseController.java"
+   ]
+  }
+ },
+ {
+  "permission_code": "wms:inventory:freeze",
+  "segments": "inventory",
+  "modules": [
+   "wms"
+  ],
+  "files": {
+   "wms": [
+    "wms/src/main/java/cn/aiedge/wms/controller/InventoryController.java"
+   ]
+  }
+ },
+ {
+  "permission_code": "wms:inventory:list",
+  "segments": "inventory",
+  "modules": [
+   "wms"
+  ],
+  "files": {
+   "wms": [
+    "wms/src/main/java/cn/aiedge/wms/controller/InventoryController.java"
+   ]
+  }
+ },
+ {
+  "permission_code": "wms:inventory:release",
+  "segments": "inventory",
+  "modules": [
+   "wms"
+  ],
+  "files": {
+   "wms": [
+    "wms/src/main/java/cn/aiedge/wms/controller/InventoryController.java"
+   ]
+  }
+ },
+ {
+  "permission_code": "wms:inventory:update",
+  "segments": "inventory",
+  "modules": [
+   "wms"
+  ],
+  "files": {
+   "wms": [
+    "wms/src/main/java/cn/aiedge/wms/controller/InventoryController.java",
+    "wms/src/main/java/cn/aiedge/wms/inventory/service/InventoryReconcileController.java"
+   ]
+  }
+ },
+ {
+  "permission_code": "wms:inventory:view",
+  "segments": "inventory",
+  "modules": [
+   "wms"
+  ],
+  "files": {
+   "wms": [
+    "wms/src/main/java/cn/aiedge/wms/controller/InventoryController.java",
+    "wms/src/main/java/cn/aiedge/wms/controller/PdaInventoryController.java",
+    "wms/src/main/java/cn/aiedge/wms/inventory/service/InventoryReconcileController.java"
+   ]
+  }
+ },
+ {
+  "permission_code": "wms:list",
+  "segments": "(root)",
+  "modules": [
+   "erp/erp-stock"
+  ],
+  "files": {
+   "erp/erp-stock": [
+    "erp/erp-stock/src/main/java/cn/aiedge/erp/stock/controller/WarehouseController.java"
+   ]
+  }
+ },
+ {
+  "permission_code": "wms:location:create",
+  "segments": "location",
+  "modules": [
+   "wms"
+  ],
+  "files": {
+   "wms": [
+    "wms/src/main/java/cn/aiedge/wms/controller/LocationController.java"
+   ]
+  }
+ },
+ {
+  "permission_code": "wms:location:delete",
+  "segments": "location",
+  "modules": [
+   "wms"
+  ],
+  "files": {
+   "wms": [
+    "wms/src/main/java/cn/aiedge/wms/controller/LocationController.java"
+   ]
+  }
+ },
+ {
+  "permission_code": "wms:location:detail",
+  "segments": "location",
+  "modules": [
+   "wms"
+  ],
+  "files": {
+   "wms": [
+    "wms/src/main/java/cn/aiedge/wms/controller/LocationController.java"
+   ]
+  }
+ },
+ {
+  "permission_code": "wms:location:export",
+  "segments": "location",
+  "modules": [
+   "wms"
+  ],
+  "files": {
+   "wms": [
+    "wms/src/main/java/cn/aiedge/wms/controller/LocationController.java"
+   ]
+  }
+ },
+ {
+  "permission_code": "wms:location:generate",
+  "segments": "location",
+  "modules": [
+   "wms"
+  ],
+  "files": {
+   "wms": [
+    "wms/src/main/java/cn/aiedge/wms/controller/LocationController.java"
+   ]
+  }
+ },
+ {
+  "permission_code": "wms:location:list",
+  "segments": "location",
+  "modules": [
+   "wms"
+  ],
+  "files": {
+   "wms": [
+    "wms/src/main/java/cn/aiedge/wms/controller/LocationController.java"
+   ]
+  }
+ },
+ {
+  "permission_code": "wms:location:view",
+  "segments": "location",
+  "modules": [
+   "wms"
+  ],
+  "files": {
+   "wms": [
+    "wms/src/main/java/cn/aiedge/wms/controller/LocationController.java"
+   ]
+  }
+ },
+ {
+  "permission_code": "wms:move:cancel",
+  "segments": "move",
+  "modules": [
+   "wms"
+  ],
+  "files": {
+   "wms": [
+    "wms/src/main/java/cn/aiedge/wms/controller/MoveController.java"
+   ]
+  }
+ },
+ {
+  "permission_code": "wms:move:create",
+  "segments": "move",
+  "modules": [
+   "wms"
+  ],
+  "files": {
+   "wms": [
+    "wms/src/main/java/cn/aiedge/wms/controller/MoveController.java",
+    "wms/src/main/java/cn/aiedge/wms/controller/PdaMoveController.java"
+   ]
+  }
+ },
+ {
+  "permission_code": "wms:move:delete",
+  "segments": "move",
+  "modules": [
+   "wms"
+  ],
+  "files": {
+   "wms": [
+    "wms/src/main/java/cn/aiedge/wms/controller/MoveController.java"
+   ]
+  }
+ },
+ {
+  "permission_code": "wms:move:detail",
+  "segments": "move",
+  "modules": [
+   "wms"
+  ],
+  "files": {
+   "wms": [
+    "wms/src/main/java/cn/aiedge/wms/controller/MoveController.java",
+    "wms/src/main/java/cn/aiedge/wms/controller/PdaMoveController.java"
+   ]
+  }
+ },
+ {
+  "permission_code": "wms:move:execute",
+  "segments": "move",
+  "modules": [
+   "wms"
+  ],
+  "files": {
+   "wms": [
+    "wms/src/main/java/cn/aiedge/wms/controller/MoveController.java",
+    "wms/src/main/java/cn/aiedge/wms/controller/PdaMoveController.java"
+   ]
+  }
+ },
+ {
+  "permission_code": "wms:move:list",
+  "segments": "move",
+  "modules": [
+   "wms"
+  ],
+  "files": {
+   "wms": [
+    "wms/src/main/java/cn/aiedge/wms/controller/MoveController.java"
+   ]
+  }
+ },
+ {
+  "permission_code": "wms:move:view",
+  "segments": "move",
+  "modules": [
+   "wms"
+  ],
+  "files": {
+   "wms": [
+    "wms/src/main/java/cn/aiedge/wms/controller/MoveController.java"
+   ]
+  }
+ },
+ {
+  "permission_code": "wms:pick:cancel",
+  "segments": "pick",
+  "modules": [
+   "wms"
+  ],
+  "files": {
+   "wms": [
+    "wms/src/main/java/cn/aiedge/wms/controller/PickController.java"
+   ]
+  }
+ },
+ {
+  "permission_code": "wms:pick:complete",
+  "segments": "pick",
+  "modules": [
+   "wms"
+  ],
+  "files": {
+   "wms": [
+    "wms/src/main/java/cn/aiedge/wms/controller/PdaPickController.java",
+    "wms/src/main/java/cn/aiedge/wms/controller/PickController.java"
+   ]
+  }
+ },
+ {
+  "permission_code": "wms:pick:confirm",
+  "segments": "pick",
+  "modules": [
+   "wms"
+  ],
+  "files": {
+   "wms": [
+    "wms/src/main/java/cn/aiedge/wms/controller/PdaPickController.java"
+   ]
+  }
+ },
+ {
+  "permission_code": "wms:pick:create",
+  "segments": "pick",
+  "modules": [
+   "wms"
+  ],
+  "files": {
+   "wms": [
+    "wms/src/main/java/cn/aiedge/wms/controller/PickController.java"
+   ]
+  }
+ },
+ {
+  "permission_code": "wms:pick:delete",
+  "segments": "pick",
+  "modules": [
+   "wms"
+  ],
+  "files": {
+   "wms": [
+    "wms/src/main/java/cn/aiedge/wms/controller/PickController.java"
+   ]
+  }
+ },
+ {
+  "permission_code": "wms:pick:detail",
+  "segments": "pick",
+  "modules": [
+   "wms"
+  ],
+  "files": {
+   "wms": [
+    "wms/src/main/java/cn/aiedge/wms/controller/PdaPickController.java",
+    "wms/src/main/java/cn/aiedge/wms/controller/PickController.java"
+   ]
+  }
+ },
+ {
+  "permission_code": "wms:pick:execute",
+  "segments": "pick",
+  "modules": [
+   "wms"
+  ],
+  "files": {
+   "wms": [
+    "wms/src/main/java/cn/aiedge/wms/controller/PickController.java"
+   ]
+  }
+ },
+ {
+  "permission_code": "wms:pick:list",
+  "segments": "pick",
+  "modules": [
+   "wms"
+  ],
+  "files": {
+   "wms": [
+    "wms/src/main/java/cn/aiedge/wms/controller/PickController.java"
+   ]
+  }
+ },
+ {
+  "permission_code": "wms:pick:update",
+  "segments": "pick",
+  "modules": [
+   "wms"
+  ],
+  "files": {
+   "wms": [
+    "wms/src/main/java/cn/aiedge/wms/controller/PdaPickController.java",
+    "wms/src/main/java/cn/aiedge/wms/controller/PickController.java"
+   ]
+  }
+ },
+ {
+  "permission_code": "wms:pick:view",
+  "segments": "pick",
+  "modules": [
+   "wms"
+  ],
+  "files": {
+   "wms": [
+    "wms/src/main/java/cn/aiedge/wms/controller/PdaPickController.java",
+    "wms/src/main/java/cn/aiedge/wms/controller/PickController.java"
+   ]
+  }
+ },
+ {
+  "permission_code": "wms:putaway:cancel",
+  "segments": "putaway",
+  "modules": [
+   "wms"
+  ],
+  "files": {
+   "wms": [
+    "wms/src/main/java/cn/aiedge/wms/controller/PutawayController.java"
+   ]
+  }
+ },
+ {
+  "permission_code": "wms:putaway:confirm",
+  "segments": "putaway",
+  "modules": [
+   "wms"
+  ],
+  "files": {
+   "wms": [
+    "wms/src/main/java/cn/aiedge/wms/controller/PdaPutawayController.java",
+    "wms/src/main/java/cn/aiedge/wms/controller/PutawayController.java"
+   ]
+  }
+ },
+ {
+  "permission_code": "wms:putaway:create",
+  "segments": "putaway",
+  "modules": [
+   "wms"
+  ],
+  "files": {
+   "wms": [
+    "wms/src/main/java/cn/aiedge/wms/controller/PutawayController.java"
+   ]
+  }
+ },
+ {
+  "permission_code": "wms:putaway:delete",
+  "segments": "putaway",
+  "modules": [
+   "wms"
+  ],
+  "files": {
+   "wms": [
+    "wms/src/main/java/cn/aiedge/wms/controller/PutawayController.java"
+   ]
+  }
+ },
+ {
+  "permission_code": "wms:putaway:detail",
+  "segments": "putaway",
+  "modules": [
+   "wms"
+  ],
+  "files": {
+   "wms": [
+    "wms/src/main/java/cn/aiedge/wms/controller/PdaPutawayController.java",
+    "wms/src/main/java/cn/aiedge/wms/controller/PutawayController.java"
+   ]
+  }
+ },
+ {
+  "permission_code": "wms:putaway:execute",
+  "segments": "putaway",
+  "modules": [
+   "wms"
+  ],
+  "files": {
+   "wms": [
+    "wms/src/main/java/cn/aiedge/wms/controller/PutawayController.java"
+   ]
+  }
+ },
+ {
+  "permission_code": "wms:putaway:list",
+  "segments": "putaway",
+  "modules": [
+   "wms"
+  ],
+  "files": {
+   "wms": [
+    "wms/src/main/java/cn/aiedge/wms/controller/PutawayController.java"
+   ]
+  }
+ },
+ {
+  "permission_code": "wms:putaway:update",
+  "segments": "putaway",
+  "modules": [
+   "wms"
+  ],
+  "files": {
+   "wms": [
+    "wms/src/main/java/cn/aiedge/wms/controller/PdaPutawayController.java"
+   ]
+  }
+ },
+ {
+  "permission_code": "wms:putaway:view",
+  "segments": "putaway",
+  "modules": [
+   "wms"
+  ],
+  "files": {
+   "wms": [
+    "wms/src/main/java/cn/aiedge/wms/controller/PdaPutawayController.java",
+    "wms/src/main/java/cn/aiedge/wms/controller/PutawayController.java"
+   ]
+  }
+ },
+ {
+  "permission_code": "wms:receipt:cancel",
+  "segments": "receipt",
+  "modules": [
+   "wms"
+  ],
+  "files": {
+   "wms": [
+    "wms/src/main/java/cn/aiedge/wms/controller/ReceiptController.java"
+   ]
+  }
+ },
+ {
+  "permission_code": "wms:receipt:confirm",
+  "segments": "receipt",
+  "modules": [
+   "wms"
+  ],
+  "files": {
+   "wms": [
+    "wms/src/main/java/cn/aiedge/wms/controller/PdaReceiveController.java",
+    "wms/src/main/java/cn/aiedge/wms/controller/ReceiptController.java"
+   ]
+  }
+ },
+ {
+  "permission_code": "wms:receipt:create",
+  "segments": "receipt",
+  "modules": [
+   "wms"
+  ],
+  "files": {
+   "wms": [
+    "wms/src/main/java/cn/aiedge/wms/controller/ReceiptController.java"
+   ]
+  }
+ },
+ {
+  "permission_code": "wms:receipt:delete",
+  "segments": "receipt",
+  "modules": [
+   "wms"
+  ],
+  "files": {
+   "wms": [
+    "wms/src/main/java/cn/aiedge/wms/controller/ReceiptController.java"
+   ]
+  }
+ },
+ {
+  "permission_code": "wms:receipt:detail",
+  "segments": "receipt",
+  "modules": [
+   "wms"
+  ],
+  "files": {
+   "wms": [
+    "wms/src/main/java/cn/aiedge/wms/controller/PdaReceiveController.java",
+    "wms/src/main/java/cn/aiedge/wms/controller/ReceiptController.java"
+   ]
+  }
+ },
+ {
+  "permission_code": "wms:receipt:execute",
+  "segments": "receipt",
+  "modules": [
+   "wms"
+  ],
+  "files": {
+   "wms": [
+    "wms/src/main/java/cn/aiedge/wms/controller/ReceiptController.java"
+   ]
+  }
+ },
+ {
+  "permission_code": "wms:receipt:list",
+  "segments": "receipt",
+  "modules": [
+   "wms"
+  ],
+  "files": {
+   "wms": [
+    "wms/src/main/java/cn/aiedge/wms/controller/ReceiptController.java"
+   ]
+  }
+ },
+ {
+  "permission_code": "wms:receipt:update",
+  "segments": "receipt",
+  "modules": [
+   "wms"
+  ],
+  "files": {
+   "wms": [
+    "wms/src/main/java/cn/aiedge/wms/controller/PdaReceiveController.java"
+   ]
+  }
+ },
+ {
+  "permission_code": "wms:receipt:view",
+  "segments": "receipt",
+  "modules": [
+   "wms"
+  ],
+  "files": {
+   "wms": [
+    "wms/src/main/java/cn/aiedge/wms/controller/PdaReceiveController.java",
+    "wms/src/main/java/cn/aiedge/wms/controller/ReceiptController.java"
+   ]
+  }
+ },
+ {
+  "permission_code": "wms:ship:cancel",
+  "segments": "ship",
+  "modules": [
+   "wms"
+  ],
+  "files": {
+   "wms": [
+    "wms/src/main/java/cn/aiedge/wms/controller/ShipController.java"
+   ]
+  }
+ },
+ {
+  "permission_code": "wms:ship:confirm",
+  "segments": "ship",
+  "modules": [
+   "wms"
+  ],
+  "files": {
+   "wms": [
+    "wms/src/main/java/cn/aiedge/wms/controller/PdaShipController.java",
+    "wms/src/main/java/cn/aiedge/wms/controller/ShipController.java"
+   ]
+  }
+ },
+ {
+  "permission_code": "wms:ship:create",
+  "segments": "ship",
+  "modules": [
+   "wms"
+  ],
+  "files": {
+   "wms": [
+    "wms/src/main/java/cn/aiedge/wms/controller/ShipController.java"
+   ]
+  }
+ },
+ {
+  "permission_code": "wms:ship:delete",
+  "segments": "ship",
+  "modules": [
+   "wms"
+  ],
+  "files": {
+   "wms": [
+    "wms/src/main/java/cn/aiedge/wms/controller/ShipController.java"
+   ]
+  }
+ },
+ {
+  "permission_code": "wms:ship:detail",
+  "segments": "ship",
+  "modules": [
+   "wms"
+  ],
+  "files": {
+   "wms": [
+    "wms/src/main/java/cn/aiedge/wms/controller/PdaShipController.java",
+    "wms/src/main/java/cn/aiedge/wms/controller/ShipController.java"
+   ]
+  }
+ },
+ {
+  "permission_code": "wms:ship:execute",
+  "segments": "ship",
+  "modules": [
+   "wms"
+  ],
+  "files": {
+   "wms": [
+    "wms/src/main/java/cn/aiedge/wms/controller/ShipController.java"
+   ]
+  }
+ },
+ {
+  "permission_code": "wms:ship:list",
+  "segments": "ship",
+  "modules": [
+   "wms"
+  ],
+  "files": {
+   "wms": [
+    "wms/src/main/java/cn/aiedge/wms/controller/ShipController.java"
+   ]
+  }
+ },
+ {
+  "permission_code": "wms:ship:update",
+  "segments": "ship",
+  "modules": [
+   "wms"
+  ],
+  "files": {
+   "wms": [
+    "wms/src/main/java/cn/aiedge/wms/controller/PdaShipController.java"
+   ]
+  }
+ },
+ {
+  "permission_code": "wms:ship:view",
+  "segments": "ship",
+  "modules": [
+   "wms"
+  ],
+  "files": {
+   "wms": [
+    "wms/src/main/java/cn/aiedge/wms/controller/PdaShipController.java",
+    "wms/src/main/java/cn/aiedge/wms/controller/ShipController.java"
+   ]
+  }
+ },
+ {
+  "permission_code": "wms:task:complete",
+  "segments": "task",
+  "modules": [
+   "wms"
+  ],
+  "files": {
+   "wms": [
+    "wms/src/main/java/cn/aiedge/wms/controller/PdaTaskController.java"
+   ]
+  }
+ },
+ {
+  "permission_code": "wms:task:detail",
+  "segments": "task",
+  "modules": [
+   "wms"
+  ],
+  "files": {
+   "wms": [
+    "wms/src/main/java/cn/aiedge/wms/controller/PdaTaskController.java"
+   ]
+  }
+ },
+ {
+  "permission_code": "wms:task:execute",
+  "segments": "task",
+  "modules": [
+   "wms"
+  ],
+  "files": {
+   "wms": [
+    "wms/src/main/java/cn/aiedge/wms/controller/PdaTaskController.java"
+   ]
+  }
+ },
+ {
+  "permission_code": "wms:task:view",
+  "segments": "task",
+  "modules": [
+   "wms"
+  ],
+  "files": {
+   "wms": [
+    "wms/src/main/java/cn/aiedge/wms/controller/PdaTaskController.java"
+   ]
+  }
+ },
+ {
+  "permission_code": "wms:view",
+  "segments": "(root)",
+  "modules": [
+   "erp/erp-stock"
+  ],
+  "files": {
+   "erp/erp-stock": [
+    "erp/erp-stock/src/main/java/cn/aiedge/erp/stock/controller/WarehouseController.java"
+   ]
+  }
+ },
+ {
+  "permission_code": "wms:warehouse:create",
+  "segments": "warehouse",
+  "modules": [
+   "wms"
+  ],
+  "files": {
+   "wms": [
+    "wms/src/main/java/cn/aiedge/wms/controller/WarehouseController.java"
+   ]
+  }
+ },
+ {
+  "permission_code": "wms:warehouse:delete",
+  "segments": "warehouse",
+  "modules": [
+   "wms"
+  ],
+  "files": {
+   "wms": [
+    "wms/src/main/java/cn/aiedge/wms/controller/WarehouseController.java"
+   ]
+  }
+ },
+ {
+  "permission_code": "wms:warehouse:detail",
+  "segments": "warehouse",
+  "modules": [
+   "wms"
+  ],
+  "files": {
+   "wms": [
+    "wms/src/main/java/cn/aiedge/wms/controller/WarehouseController.java"
+   ]
+  }
+ },
+ {
+  "permission_code": "wms:warehouse:list",
+  "segments": "warehouse",
+  "modules": [
+   "wms"
+  ],
+  "files": {
+   "wms": [
+    "wms/src/main/java/cn/aiedge/wms/controller/WarehouseController.java"
+   ]
+  }
+ },
+ {
+  "permission_code": "wms:warehouse:view",
+  "segments": "warehouse",
+  "modules": [
+   "wms"
+  ],
+  "files": {
+   "wms": [
+    "wms/src/main/java/cn/aiedge/wms/controller/WarehouseController.java"
+   ]
+  }
+ }
+]

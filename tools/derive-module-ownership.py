@@ -56,6 +56,12 @@ NAMESPACE_MAP = {
     "ana": "analytics",
     "mkt": "marketing",
     "wh": "warehouse",
+    # 2026-10-02 模块拆分：`mega:wh:lend`（借进借出）与 `mega:wh:inventory-work`（库内作业）
+    # 整组都是 WMS 库内作业页面（子菜单码 `wh:borrow-*` / `wh:receiving-order` / …），
+    # 归新的 `wms` 模块；仓储下其余 `mega:wh:*` 分组仍是 ERP 库存（warehouse）。
+    # 键更长者先命中（mega_namespace 从最具体开始试），故这两条要能压过上面的 "wh"。
+    "wh:lend": "wms",
+    "wh:inventory-work": "wms",
     "fin": "finance",
     "md": "master-data",
     "set": "settings",

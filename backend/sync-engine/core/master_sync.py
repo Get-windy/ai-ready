@@ -19,6 +19,7 @@
 from __future__ import annotations
 
 import asyncio
+import datetime
 import json
 import re
 from typing import Any, Dict, List, Optional, Tuple
@@ -1514,12 +1515,48 @@ async def _sync_stock(client, cur, conn, tenant_id: int) -> str:
     cur.execute("SELECT warehouse_name, id FROM erp_warehouse WHERE tenant_id = %s", (tenant_id,))
     wh_map = {r[0]: r[1] for r in cur.fetchall()}
 
-    ok = 0
+    # ★ 第三次库存语义改造（2026-10-02 T2 / 拍板 D2）：本函数**不再直写 erp_stock**。
+    #   ql361 给的是**绝对量**，而 erp_stock 的写入口是事件式（加/减量）—— 直写会绕过
+    #   行锁、乐观锁与审计（2026-10-01 审计 R2/R4 的现场）。改为写「库存调整单」草稿：
+    #   source=QL361_SYNC + 本批 batch 号作幂等键，由 Java 侧过账时走唯一写入口
+    #   `StockService.adjustToAbsolute`（见 StockAdjustmentServiceImpl）。
+    batch = "sync-" + datetime.datetime.now().strftime("%Y%m%d-%H%M%S")
+
+    ok = 0          # 写入的调整明细条数
+    skipped = 0     # 空调整（账面已等于目标量）跳过的条数
     for st in stores:
         sid = st.get("sid")
         wname = str(st.get("fullname") or "").strip()
         if not sid or not wname:
             continue
+        # ⚠️ 旧实现把"仓库名映射不到"写成 warehouse_id=0（脏行）。调整单的 warehouse_id
+        #    是硬语义（过账要按仓定位库存行），映射不到就**整仓跳过**并告警。
+        wid = wh_map.get(wname)
+        if not wid:
+            logger.warning("库存同步：仓库 [{}] 在 erp_warehouse 里没有对应行，整仓跳过", wname[:16])
+            continue
+        adj_key = f"QL361_SYNC|{batch}|{wid}"
+        try:
+            cur.execute(
+                "INSERT INTO erp_stock_adjustment (id, tenant_id, adjust_no, source, source_batch, "
+                "adjust_reason, warehouse_id, warehouse_name, status, idempotency_key, item_count, "
+                "diff_quantity, deleted, create_time, update_time) "
+                "VALUES (%s, %s, NULL, 'QL361_SYNC', %s, 'ABSOLUTE_MIRROR', %s, %s, 'DRAFT', %s, "
+                "0, 0, 0, NOW(), NOW()) "
+                "ON CONFLICT (tenant_id, idempotency_key) WHERE deleted = 0 DO NOTHING",
+                (next_id(), tenant_id, batch, wid, wname, adj_key))
+            cur.execute("SELECT id FROM erp_stock_adjustment WHERE tenant_id = %s "
+                        "AND idempotency_key = %s AND deleted = 0", (tenant_id, adj_key))
+            got = cur.fetchone()
+            conn.commit()
+        except Exception as e:                       # noqa: BLE001
+            conn.rollback()
+            logger.warning("库存调整单建/取失败 [{}]: {}", wname[:16], str(e).splitlines()[0][:90])
+            continue
+        if not got:
+            logger.warning("库存同步：调整单建/取失败（仓 {}），整仓跳过", wname[:16])
+            continue
+        adj_id = got[0]
         cp = {"pageid": "stock_status", "pagetype": "erp", "billtype": "2513",
               "sfullname": "", "gfullname": "", "gid": "", "gnode": "", "keywords": "",
               "showtree": True, "onlywarning": "0",
@@ -1552,67 +1589,62 @@ async def _sync_stock(client, cur, conn, tenant_id: int) -> str:
             #    否则前端每个仓库都会列出全部 3283 个商品（用户一眼就看出"库存不对"）。
             if (_to_float(x.get("qty")) or 0.0) == 0:
                 continue
-            data: Dict[str, Any] = {
-                "product_id": pid, "product_code": gcode or None, "product_name": nm,
-                "warehouse_id": wh_map.get(wname, 0), "warehouse_name": wname,
-                # ⚠️ 两列**精度不同**：quantity 是 numeric(18,2)、available_quantity 是 numeric(18,4)，
-                #    而表上有 CHECK `available_quantity <= quantity`。
-                #    ql361 的数量带 4 位小数（如 0.8333）⇒ quantity 存成 0.83、
-                #    available 存成 0.8333 ⇒ **违反约束**（实测卡住过一条）。统一按 2 位取。
-                "quantity": round(_to_float(x.get("qty")) or 0.0, 2),
-                # ⚠️ 表上有 CHECK 约束 `可用数量 <= 数量`，而 ql361 的 realqty 有时**大于** qty
-                #    （账面/实物换算口径不同）—— 直接写会违反约束、整条被拒。
-                "available_quantity": round(min(_to_float(x.get("realqty")) or 0.0,
-                                                _to_float(x.get("qty")) or 0.0), 2),
-                "unit_price": _to_float(x.get("costprice")),
-                # ⚠️ 单位必须带上：返回里的 `ufullname` 是"瓶/箱/袋"，
-                #    漏了前端就只能显示一个光秃秃的数字（用户会直接说"库存不对"）。
-                "unit": str(x.get("ufullname") or "").strip() or None,
-                "tenant_id": tenant_id, "deleted": 0,
-            }
-            data = {k: v for k, v in data.items() if k in cols and v is not None}
-            # ⚠️ 这两列必须成对更新：只更新 quantity 而不更新 available_quantity 时，
-            #    旧行的可用数量会大于新数量 ⇒ 违反 CHECK `avail <= qty`（实测卡住过一条）。
-            qty_v = round(data.get("quantity", 0.0) or 0.0, 2)
-            av_v = data.get("available_quantity")
-            data["quantity"] = qty_v
-            data["available_quantity"] = (round(min(av_v, qty_v), 2)
-                                          if av_v is not None else qty_v)
+            qty_after = round(_to_float(x.get("qty")) or 0.0, 2)
             try:
-                # ⚠️ 必须带 deleted = 0：否则会命中被逻辑删除的旧行（迁移合并 / 删除路径留下），
-                #    UPDATE 把 deleted 改回 0 ⇒ **复活已删行** ⇒ 与在世行撞唯一索引
-                #    uk_erp_stock_tenant_product_warehouse（2026-10-01 审计 R2）。
-                #    ORDER BY id：LIMIT 1 不带排序时命中哪一行不确定，同一三元组的更新目标必须固定。
-                cur.execute("SELECT id FROM erp_stock WHERE tenant_id = %s AND product_id = %s "
+                # ★ 空调整防护（裁决书 §1.1）：账面数量已等于目标量 ⇒ 不建明细、不入账、
+                #   不计入 item_count。否则每次同步都会产出"空调整单"，污染台账与审核队列。
+                #   （这里读到的只是**建单时**的账面值；过账时的权威 qty_before 由 Java 在行锁内取。）
+                cur.execute("SELECT quantity FROM erp_stock WHERE tenant_id = %s AND product_id = %s "
                             "AND warehouse_id = %s AND deleted = 0 ORDER BY id LIMIT 1",
-                            (tenant_id, pid, data.get("warehouse_id")))
-                found = cur.fetchone()
-                if found:
-                    sets = ", ".join(f"{k} = %s" for k in data)
-                    # ⚠️ 旁路写者必须自增 version：erp_stock.version 是 MyBatis-Plus @Version 乐观锁的
-                    #    判据，而本引擎走的是原生 SQL，不自增就会让「同步写入」与「ERP 轨实体写入」
-                    #    的版本序脱节 —— 乐观锁对本路径完全无效（2026-10-01 审计 R4）。
-                    cur.execute(f"UPDATE erp_stock SET {sets}, version = COALESCE(version, 0) + 1 WHERE id = %s",
-                                list(data.values()) + [found[0]])
-                else:
-                    if "id" in cols:
-                        data["id"] = next_id()
-                    ks = list(data)
-                    cur.execute(f"INSERT INTO erp_stock ({','.join(ks)}) "
-                                f"VALUES ({','.join(['%s'] * len(ks))})", [data[k] for k in ks])
-                # ⚠️ 先提交、再计数：原实现是「逐行 rollback + 循环外唯一 commit + 立刻 ok += 1」，
-                #    任意一行失败都会回滚掉本事务里已写入的全部行，而 ok 已把它们算进去
-                #    ⇒ 汇报「写入 N 条」但实际一条没落（**静默少写**，审计 R2）。
-                #    改成逐行提交、提交成功才计数，让计数与真实落库一致。
+                            (tenant_id, pid, wid))
+                row = cur.fetchone()
+                cur_qty = float(row[0]) if row and row[0] is not None else 0.0
+                if abs(cur_qty - qty_after) < 1e-9:
+                    # 把此前残留的**未过账**同业务键明细**软删**掉，否则它会以 0 差异过账
+                    cur.execute("UPDATE erp_stock_adjustment_item SET deleted = 1, update_time = NOW() "
+                                "WHERE tenant_id = %s AND source_batch = %s AND warehouse_id = %s "
+                                "AND product_id = %s AND applied = false",
+                                (tenant_id, batch, wid, pid))
+                    conn.commit()
+                    skipped += 1
+                    continue
+                # 只写「调整明细」草稿，**不碰 erp_stock**。
+                # · 幂等键是**业务键** (tenant, source_batch, warehouse, product)：
+                #   明细自身即可判幂等 —— 建单后部分失败重试 / 单据软删后重建 / 误建第二张
+                #   同批次单，三种情形都挡得住（裁决书 §1.1）；
+                # · 已过账(applied=true)的行不动（不得回改已入账的值）。
+                cur.execute(
+                    "INSERT INTO erp_stock_adjustment_item (id, tenant_id, adjustment_id, source_batch, "
+                    "warehouse_id, product_id, product_code, product_name, qty_before, qty_after, "
+                    "diff_qty, unit_cost, applied, deleted, create_time, update_time) "
+                    "VALUES (%s, %s, %s, %s, %s, %s, %s, %s, 0, %s, 0, %s, false, 0, NOW(), NOW()) "
+                    "ON CONFLICT (tenant_id, source_batch, warehouse_id, product_id) WHERE deleted = 0 "
+                    "DO UPDATE SET qty_after = EXCLUDED.qty_after, "
+                    "product_code = EXCLUDED.product_code, product_name = EXCLUDED.product_name, "
+                    "unit_cost = EXCLUDED.unit_cost, update_time = NOW() "
+                    "WHERE erp_stock_adjustment_item.applied = false",
+                    (next_id(), tenant_id, adj_id, batch, wid, pid, gcode or None, nm,
+                     qty_after, _to_float(x.get("costprice"))))
+                # ⚠️ 先提交、再计数（沿用 2026-10-01 审计 R2 的修法）：
+                #    逐行提交、提交成功才 ok += 1，避免「汇报写入 N 条但实际一条没落」。
                 conn.commit()
                 ok += 1
             except Exception as e:                   # noqa: BLE001
                 conn.rollback()
-                logger.warning("库存写入失败 [{}@{}]: {}", nm[:14], wname[:8],
+                logger.warning("调整明细写入失败 [{}@{}]: {}", nm[:14], wname[:8],
                                str(e).splitlines()[0][:90])
-        # 循环内已逐行提交，此处不再收尾 commit（保留反而会让「计数已加、提交未成」的风险复现）
+        # 回填明细数（供过账方与前端展示；不影响过账正确性）
+        try:
+            cur.execute("UPDATE erp_stock_adjustment SET item_count = (SELECT COUNT(*) FROM "
+                        "erp_stock_adjustment_item WHERE adjustment_id = %s AND deleted = 0), "
+                        "update_time = NOW() WHERE id = %s", (adj_id, adj_id))
+            conn.commit()
+        except Exception as e:                       # noqa: BLE001
+            conn.rollback()
+            logger.warning("回填调整单明细数失败 [{}]: {}", wname[:16], str(e).splitlines()[0][:80])
         await asyncio.sleep(0.2)
-    return f"stock      erp_stock             {len(stores)} 个仓库 → 写入 {ok} 条库存"
+    return (f"stock      erp_stock_adjustment  {len(stores)} 个仓库 → 写入 {ok} 条调整明细"
+            f"（空调整跳过 {skipped} 条；批次 {batch}，待 Java 过账；已不再直写 erp_stock）")
 
 
 async def _sync_product_unit(client, cur, conn, tenant_id: int) -> str:

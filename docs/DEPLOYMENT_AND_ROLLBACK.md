@@ -100,3 +100,51 @@ docker compose exec postgres pg_dump -U postgres ai-ready > backup_$(date +%F_%H
 - `DEPLOY_PATH`：仓库在服务器上的路径
 
 触发前请在本地跑通 §2/§3 的步骤，手动部署仍是默认路径 —— 自动部署只是省去 SSH 往返。
+
+## 7. 大表索引：作为独立运维步骤执行（2026-10-02 定）
+
+**迁移里不能放 `CREATE INDEX CONCURRENTLY`**（原因与三次实测见 `MIGRATION_GUIDE.md` 规则四）。
+大表（百万行以上，或会被写入阻塞的业务表）建索引按下面的步骤在**部署窗口内单独执行**：
+
+```sql
+-- 1) 建（不能包在事务里，逐条执行）
+CREATE INDEX CONCURRENTLY IF NOT EXISTS idx_xxx ON big_table (col);
+
+-- 2) 校验：必须 indisvalid = true 才算成功（CIC 失败会留下 INVALID 索引，占空间且拖慢写入）
+SELECT c.relname AS index_name, i.indisvalid, i.indisready
+  FROM pg_index i JOIN pg_class c ON c.oid = i.indexrelid
+ WHERE c.relname = 'idx_xxx';
+
+-- 3) 失败（indisvalid = false 或语句报错）时的复查与清理
+DROP INDEX CONCURRENTLY IF EXISTS idx_xxx;
+-- 然后回到 1) 重试；确认不存在残留：
+SELECT count(*) FROM pg_class WHERE relname = 'idx_xxx';
+```
+
+纪律：
+
+- CIC **不能**与其它 DDL 同事务；用 psql 直接逐条执行，别包 `BEGIN`。
+- CIC 期间会多一次全表扫描且期间**不能**有长事务持有该表快照，否则会一直等待；
+  先查 `pg_stat_activity` 里有没有长事务/`idle in transaction`。
+- 索引名与迁移里 `V11.586.0` 那种普通 `CREATE INDEX` 保持同一命名，避免重复建。
+- 建完把「执行时间 / `indisvalid` / 索引大小」记进发布记录。
+
+## 8. 验收运行必须留产物与校验和（2026-10-02 定）
+
+**"启动过、接口 200" 不算验收证据** —— 必须能回答"跑的是哪个产物、它对应哪份源码"。
+
+每次验收/冒烟运行，归档以下四样：
+
+| 项 | 内容 | 用途 |
+|---|---|---|
+| ① 产物 | jar 的**绝对路径** + `sha256sum` 值 | 证明跑的是哪个二进制 |
+| ② 启动日志头 | 含 `Starting AiReadyApplication vX.Y.Z` 与 `using Java ...` 的那几行 | 证明产物版本与 JVM |
+| ③ 关键请求 | 逐步的状态码（含业务流：采购入库→销售出库→毛利→收款核销） | 证明功能真跑通 |
+| ④ 库表前后值 | 关键表的迁移/写入前后取值 | 证明数据真落库 |
+
+硬规则：
+
+- 产物**必须**是 `mvn clean package`（或 CI 出的镜像）的产物；
+- **`tools/patch-jar-resource.py` 打的补丁包只能用于排障，不得作为验收证据** ——
+  它是把工作区资源塞进已构建 jar 的快捷方式，无法证明"当前源码的干净构建"能跑起来；
+- 归档目录建议 `tools/logs/`（已有 `run-*.log` 的先例），与 `tools/backups/` 的库备份一并留存。

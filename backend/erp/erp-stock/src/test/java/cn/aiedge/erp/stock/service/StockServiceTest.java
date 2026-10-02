@@ -3,6 +3,7 @@ package cn.aiedge.erp.stock.service;
 import cn.aiedge.base.audit.FieldChangeAuditRecorder;
 import cn.aiedge.erp.stock.entity.Stock;
 import cn.aiedge.erp.stock.mapper.ProductMapper;
+import cn.aiedge.erp.stock.mapper.StockLogMapper;
 import cn.aiedge.erp.stock.mapper.StockMapper;
 import cn.aiedge.erp.stock.mapper.WarehouseMapper;
 import cn.aiedge.erp.stock.service.impl.StockServiceImpl;
@@ -54,6 +55,14 @@ class StockServiceTest {
     /** increaseStock 成功后会写字段级留痕 */
     @Mock
     private FieldChangeAuditRecorder fieldChangeAuditRecorder;
+
+    /**
+     * 库存变动流水（`erp_stock_log`，V11.603.0 起由 {@code StockServiceImpl} 的五个写方法共用）。
+     * ⚠️ 忘了这个 @Mock 会在每个写路径上抛 `stockLogMapper is null` ——
+     * 新增依赖时必须同批补测试装配点（本仓已有同类踩坑记录）。
+     */
+    @Mock
+    private StockLogMapper stockLogMapper;
 
     @InjectMocks
     private StockServiceImpl stockService;
@@ -500,12 +509,19 @@ class StockServiceTest {
         });
         when(stockMapper.updateById(any(Stock.class))).thenAnswer(invocation -> {
             Stock s = invocation.getArgument(0);
-            if (s.getVersion() == null || s.getVersion() != version.get()) {
+            if (s.getVersion() == null) {
+                return 0;
+            }
+            // ⚠️ 「读 version → 比较 → 自增」必须原子：原先写成
+            //    `s.getVersion() != version.get()` + `version.incrementAndGet()`，
+            //    两步之间有窗口 —— 两个线程都读到 0 时会**双双判定成功**，
+            //    用例偶发 `expected 1 but was 2`（2026-10-02 T3 实测到）。用 CAS 收口。
+            int expected = s.getVersion();
+            if (!version.compareAndSet(expected, expected + 1)) {
                 return 0; // 版本失配 = 并发方已先提交
             }
             row.setQuantity(s.getQuantity());
             row.setAvailableQuantity(s.getAvailableQuantity());
-            version.incrementAndGet();
             return 1;
         });
 

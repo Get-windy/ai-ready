@@ -94,7 +94,6 @@ public class InvoiceApplicationServiceImpl implements InvoiceApplicationService 
             existingApp.setCustomerId(application.getCustomerId());
             existingApp.setSupplierId(application.getSupplierId());
             existingApp.setInvoiceType(application.getInvoiceType());
-            existingApp.setCurrencyCode(application.getCurrencyCode());
             existingApp.setSubtotalAmount(application.getSubtotalAmount());
             existingApp.setTaxAmount(application.getTaxAmount());
             existingApp.setDiscountAmount(application.getDiscountAmount());

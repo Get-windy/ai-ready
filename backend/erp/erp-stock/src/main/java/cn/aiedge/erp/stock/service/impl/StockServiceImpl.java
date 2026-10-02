@@ -5,8 +5,10 @@ import cn.aiedge.base.audit.FieldChangeDiff;
 import cn.aiedge.erp.stock.controller.initial.InitialStockDTO;
 import cn.aiedge.erp.stock.entity.Product;
 import cn.aiedge.erp.stock.entity.Stock;
+import cn.aiedge.erp.stock.entity.StockLog;
 import cn.aiedge.erp.stock.entity.Warehouse;
 import cn.aiedge.erp.stock.mapper.ProductMapper;
+import cn.aiedge.erp.stock.mapper.StockLogMapper;
 import cn.aiedge.erp.stock.mapper.StockMapper;
 import cn.aiedge.erp.stock.mapper.WarehouseMapper;
 import cn.aiedge.erp.stock.service.StockService;
@@ -46,6 +48,15 @@ public class StockServiceImpl extends ServiceImpl<StockMapper, Stock> implements
     /** 用于补齐库存行的展示快照列（仓库名）——见 {@link #fillSnapshot} */
     @Autowired
     private WarehouseMapper warehouseMapper;
+
+    /**
+     * 库存变动流水（表 {@code erp_stock_log}，迁移 V11.603.0）。
+     *
+     * <p>本类是 **erp_stock 的唯一写入口**，所以流水只在这里写一次、五个写方法共用同一个 helper
+     * —— 这样"改了库存却没有流水"在结构上不可能发生（而不是靠每个调用方自觉）。</p>
+     */
+    @Autowired
+    private StockLogMapper stockLogMapper;
 
     /**
      * 年度关账判定 —— **复用财务期初同一套口径**，不在这里重写一遍「该年度是否已全部关账」。
@@ -105,7 +116,7 @@ public class StockServiceImpl extends ServiceImpl<StockMapper, Stock> implements
 
     @Override
     public boolean increaseStock(Long productId, Long warehouseId, java.math.BigDecimal quantity,
-                                 java.math.BigDecimal unitPrice) {
+                                 java.math.BigDecimal unitPrice, StockChangeContext context) {
         if (quantity == null || quantity.compareTo(BigDecimal.ZERO) <= 0) {
             return false;
         }
@@ -126,12 +137,18 @@ public class StockServiceImpl extends ServiceImpl<StockMapper, Stock> implements
             }
             // 本方法只收 id（调用方如 wms 的 ERP 轨镜像无从传名称）⇒ 快照必须自己查档案补
             fillSnapshot(stock);
-            return this.save(stock);
+            boolean created = this.save(stock);
+            if (created) {
+                recordStockLog(stock, "INCREASE", quantity, BigDecimal.ZERO, BigDecimal.ZERO,
+                        BigDecimal.ZERO, BigDecimal.ZERO, unitPrice, context);
+            }
+            return created;
         } else {
             // 审计 B5：写库前抓旧值（stock 会被原地修改）
             Map<String, Object> beforeSnapshot = FieldChangeDiff.capture(stock, AUDITED_FIELDS);
             // 更新现有库存
             BigDecimal oldQty = stock.getQuantity() != null ? stock.getQuantity() : BigDecimal.ZERO;
+            BigDecimal oldAvail = stock.getAvailableQuantity() != null ? stock.getAvailableQuantity() : BigDecimal.ZERO;
             BigDecimal oldPrice = stock.getUnitPrice() != null ? stock.getUnitPrice() : BigDecimal.ZERO;
             BigDecimal newQuantity = oldQty.add(quantity);
             BigDecimal newAvailableQuantity = stock.getAvailableQuantity().add(quantity);
@@ -154,6 +171,8 @@ public class StockServiceImpl extends ServiceImpl<StockMapper, Stock> implements
             boolean updated = this.updateById(stock);
             if (updated) {
                 recordStockFieldChange(stock, beforeSnapshot);
+                recordStockLog(stock, "INCREASE", quantity, oldQty, oldAvail,
+                        newQuantity, newAvailableQuantity, unitPrice, context);
             }
             return updated;
         }
@@ -163,19 +182,83 @@ public class StockServiceImpl extends ServiceImpl<StockMapper, Stock> implements
      * 记录库存行数量/单价的变更（before/after → {@code sys_oper_log.diff_data}）。
      */
     private void recordStockFieldChange(Stock stock, Map<String, Object> before) {
+        recordStockFieldChange(stock, before, "StockServiceImpl.increaseStock");
+    }
+
+    /**
+     * 记录库存行数量/单价的变更（before/after → {@code sys_oper_log.diff_data}）。
+     *
+     * @param method 触发方法名，写进留痕便于区分是"事件式入库"还是"绝对量调整"
+     */
+    private void recordStockFieldChange(Stock stock, Map<String, Object> before, String method) {
         try {
             Map<String, Object> after = FieldChangeDiff.capture(stock, AUDITED_FIELDS);
             String diff = FieldChangeDiff.diffJson(before, after, AUDITED_FIELDS);
             fieldChangeAuditRecorder.recordFieldChange("库存", "变动",
-                    "StockServiceImpl.increaseStock", "erp_stock",
+                    method, "erp_stock",
                     stock.getId() != null ? String.valueOf(stock.getId()) : null, diff);
         } catch (Exception e) {
             log.warn("记录库存字段变更失败: stockId={}", stock.getId(), e);
         }
     }
 
+    /**
+     * 追加一条库存变动流水（表 {@code erp_stock_log}，迁移 V11.603.0）。
+     *
+     * <p><b>为什么集中在这一个 helper</b>：本类是 {@code erp_stock} 的唯一写入口，
+     * 流水只由这一个方法落库、被 5 个写方法共用 —— 这样"改了库存却没有流水"
+     * 在结构上不可能发生（而不是靠每个调用方自觉，本仓被这类"自觉"咬过多次）。</p>
+     *
+     * <p><b>为什么不 try/catch 兜住（与上面的字段留痕刻意不同）</b>：流水与库存变动在
+     * **同一个事务**里，而 PG 中一条语句报错会 **abort 整个事务**（catch 兜不住）。
+     * 所以"吞掉流水异常、照常提交库存"是做不到的假象 —— 真这么做只会在 commit 时
+     * 报一个更难懂的错。这里让异常正常抛出，语义明确：<b>流水写不进去，这次库存变动就不算数</b>。</p>
+     *
+     * <p>{@code tenantId} **不在这里赋值**：由多租户拦截器在 insert 时盖章
+     * （口径见记忆「写入路径租户盖章的真实机制」）。落库后必须回查一次确认，
+     * 否则会得到"写入成功但按租户查 0 条"的静默故障。</p>
+     *
+     * @param qty      变动量（恒为正；为 0 时不记流水）
+     * @param context  来源上下文，可为 null
+     */
+    private void recordStockLog(Stock stock, String changeType, BigDecimal qty,
+                                BigDecimal beforeQty, BigDecimal beforeAvail,
+                                BigDecimal afterQty, BigDecimal afterAvail,
+                                BigDecimal unitPrice, StockChangeContext context) {
+        if (stock == null || stock.getProductId() == null || stock.getWarehouseId() == null
+                || qty == null || qty.signum() == 0) {
+            return;
+        }
+        StockChangeContext ctx = context == null ? StockChangeContext.empty() : context;
+        LocalDateTime now = LocalDateTime.now();
+        StockLog entry = new StockLog()
+                .setProductId(stock.getProductId())
+                .setProductCode(stock.getProductCode())
+                .setProductName(stock.getProductName())
+                .setWarehouseId(stock.getWarehouseId())
+                .setWarehouseName(stock.getWarehouseName())
+                .setChangeType(changeType)
+                .setQuantity(qty)
+                .setBeforeQuantity(beforeQty)
+                .setAfterQuantity(afterQty)
+                .setBeforeAvailable(beforeAvail)
+                .setAfterAvailable(afterAvail)
+                .setUnitPrice(unitPrice)
+                .setSourceType(ctx.sourceType())
+                .setSourceId(ctx.sourceId())
+                .setSourceNo(ctx.sourceNo())
+                .setTraceId(ctx.traceId())
+                .setOperatorId(ctx.operatorId())
+                .setOperatorName(ctx.operatorName())
+                .setDeleted(0)
+                .setCreateTime(now)
+                .setUpdateTime(now);
+        stockLogMapper.insert(entry);
+    }
+
     @Override
-    public boolean decreaseStock(Long productId, Long warehouseId, java.math.BigDecimal quantity) {
+    public boolean decreaseStock(Long productId, Long warehouseId, java.math.BigDecimal quantity,
+                                 StockChangeContext context) {
         if (quantity == null || quantity.compareTo(BigDecimal.ZERO) <= 0) {
             return false;
         }
@@ -185,15 +268,22 @@ public class StockServiceImpl extends ServiceImpl<StockMapper, Stock> implements
             return false; // 库存不足
         }
 
-        BigDecimal newQuantity = stock.getQuantity().subtract(quantity);
-        BigDecimal newAvailableQuantity = stock.getAvailableQuantity().subtract(quantity);
+        BigDecimal beforeQty = stock.getQuantity();
+        BigDecimal beforeAvail = stock.getAvailableQuantity();
+        BigDecimal newQuantity = beforeQty.subtract(quantity);
+        BigDecimal newAvailableQuantity = beforeAvail.subtract(quantity);
         stock.setQuantity(newQuantity);
         stock.setAvailableQuantity(newAvailableQuantity);
-        return this.updateById(stock);
+        boolean updated = this.updateById(stock);
+        if (updated) {
+            recordStockLog(stock, "DECREASE", quantity, beforeQty, beforeAvail,
+                    newQuantity, newAvailableQuantity, null, context);
+        }
+        return updated;
     }
 
     @Override
-    public boolean recordStockIn(Stock movement) {
+    public boolean recordStockIn(Stock movement, StockChangeContext context) {
         if (movement == null || movement.getQuantity() == null
                 || movement.getQuantity().compareTo(BigDecimal.ZERO) <= 0
                 || movement.getProductId() == null || movement.getWarehouseId() == null) {
@@ -235,7 +325,12 @@ public class StockServiceImpl extends ServiceImpl<StockMapper, Stock> implements
             s.setIsInitial(0);
             // 调用方漏传的名称/编码/单位在这里兜住（单据传了的以单据为准）
             fillSnapshot(s);
-            return this.save(s);
+            boolean created = this.save(s);
+            if (created) {
+                recordStockLog(s, "INCREASE", qty, BigDecimal.ZERO, BigDecimal.ZERO,
+                        qty, qty, cost, context);
+            }
+            return created;
         }
 
         BigDecimal oldQty = exist.getQuantity() != null ? exist.getQuantity() : BigDecimal.ZERO;
@@ -265,11 +360,16 @@ public class StockServiceImpl extends ServiceImpl<StockMapper, Stock> implements
         if (exist.getUnit() == null) exist.setUnit(movement.getUnit());
         // 仓库名等仍未补齐的列回档案取（历史空快照行在此自愈）
         fillSnapshot(exist);
-        return this.updateById(exist);
+        boolean updated = this.updateById(exist);
+        if (updated) {
+            recordStockLog(exist, "INCREASE", qty, oldQty, oldAvail,
+                    newQty, oldAvail.add(qty), cost, context);
+        }
+        return updated;
     }
 
     @Override
-    public boolean recordStockOut(Stock movement) {
+    public boolean recordStockOut(Stock movement, StockChangeContext context) {
         if (movement == null || movement.getQuantity() == null
                 || movement.getQuantity().compareTo(BigDecimal.ZERO) <= 0
                 || movement.getProductId() == null || movement.getWarehouseId() == null) {
@@ -292,9 +392,16 @@ public class StockServiceImpl extends ServiceImpl<StockMapper, Stock> implements
 
         BigDecimal avail = exist.getAvailableQuantity() != null ? exist.getAvailableQuantity() : BigDecimal.ZERO;
         if (avail.compareTo(qty) < 0) return false; // 库存不足
-        exist.setQuantity(exist.getQuantity().subtract(qty));
-        exist.setAvailableQuantity(avail.subtract(qty));
-        return this.updateById(exist);
+        BigDecimal beforeQty = exist.getQuantity();
+        BigDecimal newQty = beforeQty.subtract(qty);
+        BigDecimal newAvail = avail.subtract(qty);
+        exist.setQuantity(newQty);
+        exist.setAvailableQuantity(newAvail);
+        boolean updated = this.updateById(exist);
+        if (updated) {
+            recordStockLog(exist, "DECREASE", qty, beforeQty, avail, newQty, newAvail, null, context);
+        }
+        return updated;
     }
 
     @Override
@@ -335,8 +442,26 @@ public class StockServiceImpl extends ServiceImpl<StockMapper, Stock> implements
 
     @Override
     public boolean checkStock(Long productId, Long warehouseId, java.math.BigDecimal actualQuantity) {
-        if (actualQuantity == null || actualQuantity.compareTo(BigDecimal.ZERO) < 0) {
-            return false;
+        // 盘点与"外部镜像调整"是同一件事的两个入口 ⇒ 统一委托 adjustToAbsolute，
+        // 绝不在这里再留第二套"置绝对量"的写法（双实现 = 双口径，本仓被咬过多次）。
+        return adjustToAbsolute(productId, warehouseId, actualQuantity) != null;
+    }
+
+    /**
+     * 绝对量写入的**唯一实现**（第三种库存语义：外部镜像 / 手工调整 / 盘点实存）。
+     *
+     * <p>与事件式入口共用同一把锁（{@code SELECT ... FOR UPDATE}）与同一套乐观锁
+     * （{@code Stock.version}），并按 {@link #AUDITED_FIELDS} 记 before/after 留痕。
+     * 返回 {@code before/after/diff} 供调用方（库存调整单）落明细。</p>
+     *
+     * <p>写失败**不静默**：{@code updateById} 返回 0（乐观锁冲突 / 行不存在）时抛业务异常，
+     * 而不是像旧实现那样直接把 false 交出去（审计 R3：updateById=0 静默）。</p>
+     */
+    @Override
+    public StockAdjustResult adjustToAbsolute(Long productId, Long warehouseId, BigDecimal qtyAfter) {
+        if (productId == null || warehouseId == null
+                || qtyAfter == null || qtyAfter.compareTo(BigDecimal.ZERO) < 0) {
+            return null;
         }
 
         Stock stock = selectForUpdate(productId, warehouseId);
@@ -344,18 +469,41 @@ public class StockServiceImpl extends ServiceImpl<StockMapper, Stock> implements
             stock = new Stock();
             stock.setProductId(productId);
             stock.setWarehouseId(warehouseId);
-            stock.setQuantity(actualQuantity);
-            stock.setAvailableQuantity(actualQuantity);
+            stock.setQuantity(qtyAfter);
+            stock.setAvailableQuantity(qtyAfter);
             stock.setFrozenQuantity(BigDecimal.ZERO);
-            // 盘点调整是「凭空建行」的高发路径（StockTakeServiceImpl 只传 id）⇒ 同样要补快照
+            // 盘点/调整是「凭空建行」的高发路径（调用方只传 id）⇒ 必须补快照
             fillSnapshot(stock);
-            return this.save(stock);
-        } else {
-            stock.setQuantity(actualQuantity);
-            stock.setAvailableQuantity(actualQuantity.subtract(stock.getFrozenQuantity()));
-            fillSnapshot(stock);
-            return this.updateById(stock);
+            if (!this.save(stock)) {
+                throw cn.aiedge.common.exception.BusinessException.badRequest("库存调整写入失败（新建库存行未成功）");
+            }
+            // 流水：绝对量写入记为 ADJUST，变动量取目标量本身（新建行时从 0 起）
+            recordStockLog(stock, "ADJUST", qtyAfter, BigDecimal.ZERO, BigDecimal.ZERO,
+                    qtyAfter, qtyAfter, null,
+                    new StockChangeContext("STOCK_ADJUSTMENT", null, null, null, null, null));
+            return new StockAdjustResult(stock.getId(), BigDecimal.ZERO, qtyAfter, qtyAfter, true);
         }
+
+        BigDecimal before = stock.getQuantity() != null ? stock.getQuantity() : BigDecimal.ZERO;
+        BigDecimal frozen = stock.getFrozenQuantity() != null ? stock.getFrozenQuantity() : BigDecimal.ZERO;
+        Map<String, Object> beforeSnapshot = FieldChangeDiff.capture(stock, AUDITED_FIELDS);
+
+        stock.setQuantity(qtyAfter);
+        stock.setAvailableQuantity(qtyAfter.subtract(frozen));
+        fillSnapshot(stock);
+
+        if (!this.updateById(stock)) {
+            // 乐观锁冲突 / 行已被删：明确失败，不静默返回 false
+            throw cn.aiedge.common.exception.BusinessException.badRequest(
+                    "库存调整失败：并发冲突或该库存行已不存在，请重试");
+        }
+        recordStockFieldChange(stock, beforeSnapshot, "StockServiceImpl.adjustToAbsolute");
+        // 流水：ADJUST 的「变动量」取绝对值，方向由 before/after 的差表达
+        recordStockLog(stock, "ADJUST", qtyAfter.subtract(before).abs(), before,
+                beforeSnapshot.get("availableQuantity") instanceof BigDecimal ba ? ba : before,
+                qtyAfter, qtyAfter.subtract(frozen), null,
+                new StockChangeContext("STOCK_ADJUSTMENT", null, null, null, null, null));
+        return new StockAdjustResult(stock.getId(), before, qtyAfter, qtyAfter.subtract(before), false);
     }
 
     @Override

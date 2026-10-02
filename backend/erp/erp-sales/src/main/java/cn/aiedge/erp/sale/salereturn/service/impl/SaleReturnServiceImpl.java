@@ -35,7 +35,10 @@ public class SaleReturnServiceImpl extends ServiceImpl<SaleReturnMapper, SaleRet
     @Autowired
     private SaleReturnItemMapper saleReturnItemMapper;
 
-    /** 库存唯一写入口：发布库存变动事件，由 WMS InventoryService 统一过账（ERP 侧不直写 erp_stock） */
+    /**
+     * 库存变动入口：只发布 `InventoryChangeEvent`（不直写 `erp_stock`）；
+     * 走 WMS 库位账还是直写 ERP 账，由监听器按租户模块门分流（见 `InventoryChangeEvent`）。
+     */
     @Autowired
     private ApplicationEventPublisher applicationEventPublisher;
 

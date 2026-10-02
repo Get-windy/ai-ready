@@ -73,7 +73,11 @@ public class SaleOutboundServiceImpl extends ServiceImpl<SaleOutboundMapper, Sal
     private final ProductCategoryService productCategoryService;
     /** 换算率快照解析器（审计 A7）：出库行建单/改单时把当时的档案换算率写死 */
     private final UnitConversionRateResolver unitConversionRateResolver;
-    /** 库存变动唯一写入口在 WMS（InventoryChangeEvent → InventoryService），ERP 侧只发布请求 */
+    /**
+     * 库存变动的**唯一入口是事件**（`InventoryChangeEvent`）：本类只发布请求，不写 `erp_stock`。
+     * 事件由 `InventoryChangeEventListener` 按租户模块门分流 —— 开通 wms 走 WMS 库位账、
+     * 未开通则直写 ERP 账。口径见 `InventoryChangeEvent` 类注释。
+     */
     private final ApplicationEventPublisher applicationEventPublisher;
 
     @Override

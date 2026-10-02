@@ -1575,7 +1575,15 @@ public class SaleOrderServiceImpl extends ServiceImpl<SaleOrderMapper, SaleOrder
     @Override
     public LambdaQueryWrapper<SaleOrder> buildQueryWrapper(Long tenantId, Map<String, Object> filters) {
         LambdaQueryWrapper<SaleOrder> wrapper = new LambdaQueryWrapper<>();
-        wrapper.eq(SaleOrder::getTenantId, tenantId);
+        // ⚠️ 必须是「条件式 eq」（2026-10-02 实机踩到）：
+        // 原先是无条件 `eq(SaleOrder::getTenantId, tenantId)`，而 tenantId 在
+        // `SaleOrderController#page` 上是 `@RequestParam(required = false)` ——
+        // **不传就变成 `tenant_id IS NULL`**，再与多租户拦截器注入的
+        // `tenant_id = <会话租户>` 相 AND ⇒ 恒空。
+        // 表现为"分页接口 200 但 total=0"（实测该租户库里有 51 张订单：不传返回 0、传了返回 51）
+        // —— 一个声明为可选的参数实际让接口不可用，属静默故障。
+        // 语义：tenantId 只用于**平台超管的跨租户查询**；不传时交给租户拦截器按会话租户收口。
+        wrapper.eq(tenantId != null, SaleOrder::getTenantId, tenantId);
 
         String orderNo = filters.get("orderNo") != null ? filters.get("orderNo").toString() : null;
         if (orderNo != null && !orderNo.isEmpty()) wrapper.like(SaleOrder::getOrderNo, orderNo);

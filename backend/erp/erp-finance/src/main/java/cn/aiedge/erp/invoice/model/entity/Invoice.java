@@ -191,12 +191,6 @@ public class Invoice extends BaseEntity {
     private String supplierBankAccount;
     
     /**
-     * 币种代码
-     */
-    @Column(name = "currency_code", nullable = false, length = 3)
-    private String currencyCode = "CNY";
-    
-    /**
      * 不含税金额
      */
     @Column(name = "subtotal_amount", nullable = false, precision = 15, scale = 2)
@@ -659,7 +653,7 @@ public class Invoice extends BaseEntity {
      * 获取金额显示字符串
      */
     public String getAmountDisplay() {
-        return String.format("%s %.2f", currencyCode, totalAmount);
+        return String.format("¥%.2f", totalAmount);
     }
     
     /**

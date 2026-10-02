@@ -25,6 +25,7 @@ import static org.junit.jupiter.api.Assertions.*;
  */
 @SpringBootTest
 @TestMethodOrder(MethodOrderer.OrderAnnotation.class)
+@Tag("integration")
 @DisplayName("库存管理模块测试")
 public class StockServiceTest {
 

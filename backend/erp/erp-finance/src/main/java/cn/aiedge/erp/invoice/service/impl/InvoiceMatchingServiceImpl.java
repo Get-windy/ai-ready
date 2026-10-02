@@ -316,7 +316,7 @@ public class InvoiceMatchingServiceImpl implements InvoiceMatchingService {
         for (Invoice invoice : dueInvoices) {
             // 查找合适的付款记录进行自动匹配
             List<PaymentRecord> availablePayments = paymentRecordRepository.findAvailableForAutoMatching(
-                invoice.getCustomerId(), invoice.getSupplierId(), invoice.getCurrencyCode());
+                invoice.getCustomerId(), invoice.getSupplierId());
             
             for (PaymentRecord payment : availablePayments) {
                 if (autoMatchInvoiceToPayment(invoice.getId(), payment.getId(), MatchingType.AUTO)) {

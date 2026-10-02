@@ -5,6 +5,7 @@ import cn.aiedge.base.entity.SysUserTenant;
 import cn.aiedge.base.mapper.SysUserMapper;
 import cn.aiedge.base.mapper.SysUserTenantMapper;
 import cn.aiedge.base.service.impl.SysUserServiceImpl;
+import cn.aiedge.base.utils.SecurityUtils;
 import cn.aiedge.common.exception.BusinessException;
 import cn.hutool.crypto.digest.BCrypt;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
@@ -14,6 +15,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
+import org.mockito.MockedStatic;
 import org.mockito.junit.jupiter.MockitoExtension;
 
 import java.lang.reflect.Field;
@@ -147,7 +149,8 @@ class SysUserServiceTest {
 
     @Test
     void testUpdateUser_Success() {
-        // given
+        // given：updateUser 先 getById 校验存在性（2026-09-28 加固），mock 必须提供该行
+        when(userMapper.selectById(1L)).thenReturn(testUser);
         when(userMapper.updateById(any(SysUser.class))).thenReturn(1);
 
         // when
@@ -159,7 +162,8 @@ class SysUserServiceTest {
 
     @Test
     void testDeleteUser_Success() {
-        // given
+        // given：deleteUser 先 getById，再查超管/租户超管角色（adminRoleGuard 默认返回 false）
+        when(userMapper.selectById(1L)).thenReturn(testUser);
         when(userMapper.deleteById(anyLong())).thenReturn(1);
 
         // when
@@ -171,8 +175,10 @@ class SysUserServiceTest {
 
     @Test
     void testBatchDeleteUsers_Success() {
-        // given
+        // given：batchDeleteUsers 用 listByIds 取回全部行再逐个查角色，行数必须对得上
         List<Long> userIds = Arrays.asList(1L, 2L, 3L);
+        when(userMapper.selectByIds(anyList())).thenReturn(Arrays.asList(
+                new SysUser().setId(1L), new SysUser().setId(2L), new SysUser().setId(3L)));
         when(userMapper.deleteByIds(anyList())).thenReturn(3);
 
         // when
@@ -184,7 +190,8 @@ class SysUserServiceTest {
 
     @Test
     void testResetPassword_Success() {
-        // given
+        // given：resetPassword 先 getById，再查是否平台超管（默认 false）
+        when(userMapper.selectById(1L)).thenReturn(testUser);
         when(userMapper.updateById(any(SysUser.class))).thenReturn(1);
 
         // when
@@ -203,8 +210,8 @@ class SysUserServiceTest {
         // when
         userService.changePassword(1L, "password123", "newPassword123");
 
-        // then
-        verify(userMapper, times(1)).selectById(1L);
+        // then：changePassword 自己 getById 一次、委托 resetPassword 再 getById 一次 ⇒ 共 2 次
+        verify(userMapper, times(2)).selectById(1L);
         verify(userMapper, times(1)).updateById(any(SysUser.class));
     }
 
@@ -222,17 +229,22 @@ class SysUserServiceTest {
 
     @Test
     void testPageUsers() {
-        // given
+        // given：pageUsers 会把「调用方传入的租户」收敛到**会话租户**（非平台超管时忽略入参），
+        //        取不到会话租户即 fail-fast 拒绝（2026-10-02 加固）。用 mockStatic 固定会话租户。
         Page<SysUser> page = new Page<>(1, 10);
         when(userMapper.selectUserPage(any(Page.class), anyLong(), any(), any(), any()))
                 .thenReturn(page);
 
-        // when
-        Page<SysUser> result = userService.pageUsers(page, 1L, "test", 0, null);
+        try (MockedStatic<SecurityUtils> security = mockStatic(SecurityUtils.class)) {
+            security.when(SecurityUtils::getCurrentTenantId).thenReturn(1L);
 
-        // then
-        assertNotNull(result);
-        verify(userMapper).selectUserPage(page, 1L, "test", 0, null);
+            // when
+            Page<SysUser> result = userService.pageUsers(page, 1L, "test", 0, null);
+
+            // then
+            assertNotNull(result);
+            verify(userMapper).selectUserPage(page, 1L, "test", 0, null);
+        }
     }
 
     @Test
@@ -250,7 +262,8 @@ class SysUserServiceTest {
 
     @Test
     void testUpdateUserStatus() {
-        // given
+        // given：先 getById 校验存在性；非管理员（adminRoleGuard 默认 false）直接放行
+        when(userMapper.selectById(1L)).thenReturn(testUser);
         when(userMapper.updateById(any(SysUser.class))).thenReturn(1);
 
         // when

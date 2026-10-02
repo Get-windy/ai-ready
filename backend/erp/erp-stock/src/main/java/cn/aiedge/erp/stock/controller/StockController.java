@@ -36,6 +36,12 @@ public class StockController {
 
     private final StockService stockService;
     private final WarehouseService warehouseService;
+    /**
+     * 库存变动流水：这里**只读**。
+     * 刻意不注入 {@code IService}——那会顺带给出 save/update/remove 能力，
+     * 而"流水只能追加、不能被改"是这张表的语义（写入集中在 `StockServiceImpl.recordStockLog`）。
+     */
+    private final cn.aiedge.erp.stock.mapper.StockLogMapper stockLogMapper;
 
     @Operation(summary = "查询仓库列表")
     @SaCheckPermission("stock:view")
@@ -170,5 +176,36 @@ public class StockController {
     @GetMapping("/export")
     public Result<List<Stock>> export() {
         return Result.ok(stockService.list());
+    }
+
+    /**
+     * 库存变动流水（分页）—— 表 {@code erp_stock_log}，迁移 V11.603.0。
+     *
+     * <p><b>为什么放在 ERP 侧而不是沿用 WMS 的 {@code /api/wms/inventory/log/page}</b>：
+     * WMS 自 V11.600.0 起是**可选**模块，那条路径对未购 WMS 的租户会 403，
+     * 而「库存流水」是基础能力。ERP 侧的流水**对 WMS 租户同样完整**
+     * （WMS 轨的写入最终也会经 {@code InventoryServiceImpl} 落到 {@code StockServiceImpl}），
+     * 所以前端可以统一读这一个端点，不必按模块分叉。</p>
+     *
+     * <p>权限码 {@code stock:log:list} 归模块 {@code warehouse}（基础，人人都有）。</p>
+     */
+    @Operation(summary = "库存变动流水（分页）")
+    @SaCheckPermission("stock:log:list")
+    @GetMapping("/log/page")
+    public Result<IPage<cn.aiedge.erp.stock.entity.StockLog>> pageLog(
+            @Parameter(description = "页码") @RequestParam(defaultValue = "1") long pageNum,
+            @Parameter(description = "每页条数") @RequestParam(defaultValue = "20") long pageSize,
+            @Parameter(description = "商品ID") @RequestParam(required = false) Long productId,
+            @Parameter(description = "仓库ID") @RequestParam(required = false) Long warehouseId,
+            @Parameter(description = "变动类型 INCREASE / DECREASE / ADJUST") @RequestParam(required = false) String changeType,
+            @Parameter(description = "来源单据号（模糊）") @RequestParam(required = false) String sourceNo) {
+        QueryWrapper<cn.aiedge.erp.stock.entity.StockLog> qw = new QueryWrapper<>();
+        qw.eq(productId != null, "product_id", productId)
+                .eq(warehouseId != null, "warehouse_id", warehouseId)
+                .eq(StringUtils.hasText(changeType), "change_type", changeType)
+                .like(StringUtils.hasText(sourceNo), "source_no", sourceNo)
+                .eq("deleted", 0)
+                .orderByDesc("create_time", "id");
+        return Result.ok(stockLogMapper.selectPage(new Page<>(pageNum, Math.min(pageSize, 200)), qw));
     }
 }

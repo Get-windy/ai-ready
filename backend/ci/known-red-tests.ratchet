@@ -10,10 +10,10 @@
 # 校验命令：python tools/ci-test-partition.py --check-registry
 # 记录时间：2026-10-02（首次建立 18 条；同日全量单测复核后 +1 = 19 条，来源见 backend/ci/known-red-tests.txt 的归因）
 #          2026-10-02 审计 C1：7 个 erp-stock 单测修复转绿，-7 ⇒ 12 条（unit 5 / integration 7）
+#          2026-10-02 第三批 T3：core-base 的 SysRoleServiceTest / SysUserServiceTest 修复转绿，
+#          -2 ⇒ **10 条（unit 3 / integration 7）**
 #
 # 单元（unit）
-cn.aiedge.base.service.SysRoleServiceTest
-cn.aiedge.base.service.SysUserServiceTest
 cn.aiedge.erp.purchase.service.PurchaseContractServiceTest
 cn.aiedge.erp.purchase.service.PurchaseIntegrationTest
 cn.aiedge.payment.callback.UnionPayCallbackVerifierTest

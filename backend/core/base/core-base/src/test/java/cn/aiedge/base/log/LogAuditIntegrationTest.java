@@ -5,6 +5,7 @@ import cn.aiedge.base.log.annotation.OperationLog;
 import cn.aiedge.base.log.entity.SystemLog;
 import cn.aiedge.base.log.service.SystemLogService;
 import cn.aiedge.base.vo.Result;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -18,6 +19,7 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
  * @since 1.0.0
  */
 @SpringBootTest(classes = TestConfig.class)
+@Tag("integration")
 public class LogAuditIntegrationTest {
 
     @Autowired

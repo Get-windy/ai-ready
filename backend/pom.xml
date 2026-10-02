@@ -435,6 +435,16 @@
                     <artifactId>maven-surefire-plugin</artifactId>
                     <configuration>
                         <failIfNoSpecifiedTests>false</failIfNoSpecifiedTests>
+                        <!-- 「需要真库/真容器」的测试打 @Tag("integration")，默认不跑。
+                             2026-10-02 T3 落地：此前本仓**一个 @Tag 都没有**，而 C2 又把
+                             `-Dtest.groups` 那套无效属性清掉了 ⇒ 本地 `mvn test` 会把
+                             core-base 里 4 个 @SpringBootTest 集成类一起跑，在无库环境下必红，
+                             "门禁恒红 = 门禁失效"。
+                             这些类的 CI 归属仍由 backend/ci/known-red-tests.txt 与
+                             tools/ci-test-partition.py 决定（unit 作业本就排除它们）；
+                             该 tag 只是给**本地/任意环境**一个一致的显式排除口径；
+                             要在带库环境里跑它们：`-DexcludedGroups=`（清空）+ `-Dgroups=integration`。 -->
+                        <excludedGroups>integration</excludedGroups>
                     </configuration>
                 </plugin>
                 <!-- Checkstyle：规则集在 backend/config/checkstyle/checkstyle.xml。

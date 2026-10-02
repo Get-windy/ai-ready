@@ -58,8 +58,6 @@ public class Contract {
 
     private String currency;
 
-    private BigDecimal exchangeRate;
-
     private String paymentTerms;
 
     private Integer paymentDays;

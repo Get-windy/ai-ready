@@ -139,24 +139,6 @@ public class PaymentRecord extends BaseEntity {
     private String payeeAccount;
     
     /**
-     * 货币代码
-     */
-    @Column(name = "currency_code", nullable = false, length = 3)
-    private String currencyCode = "CNY";
-    
-    /**
-     * 实际付款金额（原币）
-     */
-    @Column(name = "original_amount", precision = 15, scale = 2)
-    private BigDecimal originalAmount;
-    
-    /**
-     * 实际付款货币
-     */
-    @Column(name = "original_currency", length = 3)
-    private String originalCurrency;
-    
-    /**
      * 匹配说明
      */
     @Column(name = "matching_notes", columnDefinition = "TEXT")
@@ -293,7 +275,6 @@ public class PaymentRecord extends BaseEntity {
         record.setPaymentReference(paymentReference);
         record.setPaymentStatus(PaymentStatus.PENDING);
         record.setMatchingType(MatchingType.MANUAL);
-        record.setCurrencyCode(invoice.getCurrencyCode());
         return record;
     }
     
@@ -388,7 +369,7 @@ public class PaymentRecord extends BaseEntity {
      * 获取显示名称
      */
     public String getDisplayName() {
-        return paymentReference + " - " + paymentAmount + " " + currencyCode + 
+        return paymentReference + " - " + paymentAmount +
                (matchedAmount != null ? " (已匹配: " + matchedAmount + ")" : "");
     }
     

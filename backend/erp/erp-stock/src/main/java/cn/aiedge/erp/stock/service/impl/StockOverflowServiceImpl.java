@@ -274,7 +274,9 @@ public class StockOverflowServiceImpl extends ServiceImpl<StockOverflowMapper, S
                 move.setBatchNo(item.getBatchCode() != null ? item.getBatchCode() : item.getBatchNo());
                 move.setProductionDate(item.getProductionDate() != null ? item.getProductionDate().atStartOfDay() : null);
                 move.setValidityDate(item.getExpiryDate() != null ? item.getExpiryDate().atStartOfDay() : null);
-                if (!stockService.recordStockIn(move)) {
+                // 来源上下文：让 erp_stock_log 的流水能按报溢单号回溯
+                if (!stockService.recordStockIn(move, new cn.aiedge.erp.stock.service.StockService.StockChangeContext(
+                        "STOCK_OVERFLOW", o.getId(), o.getOverflowNo(), null, null, null))) {
                     throw BusinessException.badRequest("报溢入库失败，商品：" + item.getProductName());
                 }
             }

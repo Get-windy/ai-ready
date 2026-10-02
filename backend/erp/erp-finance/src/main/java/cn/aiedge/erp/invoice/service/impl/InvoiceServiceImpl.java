@@ -171,7 +171,6 @@ public class InvoiceServiceImpl implements InvoiceService {
         invoice.setSupplierAddress(application.getSupplierAddress());
         invoice.setSupplierPhone(application.getSupplierPhone());
         invoice.setSupplierBankAccount(application.getSupplierBankAccount());
-        invoice.setCurrencyCode(application.getCurrencyCode());
         invoice.setSubtotalAmount(application.getSubtotalAmount());
         invoice.setTaxAmount(application.getTaxAmount());
         invoice.setDiscountAmount(application.getDiscountAmount());
@@ -327,7 +326,6 @@ public class InvoiceServiceImpl implements InvoiceService {
             creditInvoice.setSupplierAddress(originalInvoice.getSupplierAddress());
             creditInvoice.setSupplierPhone(originalInvoice.getSupplierPhone());
             creditInvoice.setSupplierBankAccount(originalInvoice.getSupplierBankAccount());
-            creditInvoice.setCurrencyCode(originalInvoice.getCurrencyCode());
             creditInvoice.setSubtotalAmount(originalInvoice.getSubtotalAmount().negate());
             creditInvoice.setTaxAmount(originalInvoice.getTaxAmount().negate());
             creditInvoice.setDiscountAmount(originalInvoice.getDiscountAmount() != null ? 
@@ -464,11 +462,10 @@ public class InvoiceServiceImpl implements InvoiceService {
         Optional<Invoice> optionalInvoice = invoiceRepository.findById(invoiceId);
         if (optionalInvoice.isPresent()) {
             Invoice invoice = optionalInvoice.get();
-            return String.format("发票[%s] - %s - 金额: %.2f %s - 状态: %s", 
+            return String.format("发票[%s] - %s - 金额: ¥%.2f - 状态: %s",
                                invoice.getInvoiceNumber(),
                                invoice.getPartyDisplayName(),
                                invoice.getTotalAmount(),
-                               invoice.getCurrencyCode(),
                                invoice.getStatusDisplay());
         }
         return "发票不存在";

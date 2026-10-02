@@ -37,7 +37,10 @@ public class PurchaseExchangeServiceImpl extends ServiceImpl<PurchaseExchangeMap
     @Autowired
     private ExchangeApprovalRecordMapper exchangeApprovalRecordMapper;
 
-    /** 换货完成要双向过账库存：换出走 WMS 扣减、换入走 WMS 增加（与采购入库同一条唯一写入口） */
+    /**
+     * 换货完成要双向过账库存：换出发扣减、换入发增加，都走 `InventoryChangeEvent` 这一条唯一入口
+     * （与采购入库同一条）；具体落到 WMS 库位账还是 ERP 账由模块门分流。
+     */
     @Autowired
     private ApplicationEventPublisher applicationEventPublisher;
 
