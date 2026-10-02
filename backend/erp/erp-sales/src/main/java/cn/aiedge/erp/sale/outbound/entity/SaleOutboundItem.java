@@ -68,7 +68,16 @@ public class SaleOutboundItem {
     private BigDecimal smallPack;      // 小包装
 
     // ═══ 单位换算 ═══
-    private String conversionRelation;   // 换算关系
+    private String conversionRelation;   // 换算关系（展示文本，换算出错时的旧口径回退来源）
+    /**
+     * 多单位换算率快照（相对基本单位 = 1 的倍数；审计 A7，列由 V11.590.0 建）。
+     *
+     * <p>由销售订单行带出（BeanUtils 全字段复制），或建单/改单时按「商品 + 计价单位」
+     * 从 {@code erp_product_unit.conversion_rate} 取**当时**值写死。
+     * 重算/打印/查询历史单据的数量换算一律读本列；{@code NULL} = 无快照，退回解析
+     * {@link #conversionRelation} 文本的旧口径，不按当前档案率回填。</p>
+     */
+    private BigDecimal conversionRate;
     private BigDecimal conversionResult; // 换算结果
     private String smallUnit;            // 小单位
     private BigDecimal smallUnitQuantity;// 小单位数量
@@ -89,10 +98,14 @@ public class SaleOutboundItem {
     private BigDecimal favorableUnitPrice;   // 惠后单价
     private BigDecimal favorableAmount;      // 优惠后金额
 
-    // ═══ 参考/成本 ═══
-    private BigDecimal costPrice;        // 参考成本单价
-    private BigDecimal costAmount;       // 参考成本金额
-    private BigDecimal grossProfit;      // 参考毛利
+    // ═══ 成本/毛利 ═══
+    // 口径（2026-10-01 审计 A3/D-4）：出库单是**实际成本**的落点 —— 出库过账后由
+    // refreshStockSnapshotAndCost 按该商品在该仓库的库存移动加权单价（erp_stock.unit_price）
+    // 回写 costPrice 并重算 costAmount/grossProfit。所有毛利/成本报表一律以本表为准；
+    // 销售订单行的 costPrice 只是「下单时参考快照」，两者不得混用。
+    private BigDecimal costPrice;        // 实际出库成本单价（库存移动加权）
+    private BigDecimal costAmount;       // 实际出库成本金额
+    private BigDecimal grossProfit;      // 毛利（金额口径取本表）
 
     // ═══ 市场价格快照 ═══
     private BigDecimal retailPrice;          // 零售价

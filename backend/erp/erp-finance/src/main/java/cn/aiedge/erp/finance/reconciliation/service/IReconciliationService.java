@@ -34,9 +34,16 @@ public interface IReconciliationService extends IService<Reconciliation> {
     ReconciliationVO getReconciliationById(Long id);
 
     /**
-     * 删除对账记录
+     * 删除对账记录（仅「待对账」可删；不存在或跨租户抛 404）
      */
     void deleteReconciliation(Long id);
+
+    /**
+     * 批量删除对账记录（逐个走 {@link #deleteReconciliation(Long)}，同一事务）
+     *
+     * @return 是否有记录被删除（空集合返回 false，与 MyBatis-Plus 原行为一致）
+     */
+    boolean deleteReconciliations(java.util.List<Long> ids);
 
     /**
      * 执行对账操作

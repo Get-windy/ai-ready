@@ -406,7 +406,12 @@ public class HrSalaryPaymentServiceImpl extends ServiceImpl<HrSalaryPaymentMappe
     @Override
     @Transactional(rollbackFor = Exception.class)
     public void deletePayment(Long id) {
-        require(id);
+        HrSalaryPayment payment = require(id);
+        // 已发放(1)的记录不能直接删：先「撤销」（revokePayment 置 2）再删，
+        // 否则工资发放痕迹连同 payment_date 直接消失。
+        if (payment.getStatus() != null && payment.getStatus() == 1) {
+            throw new BusinessException("已发放的薪资记录不能删除，请先撤销");
+        }
         removeById(id);
     }
 

@@ -176,14 +176,14 @@ public class MarketBasedPricingStrategy implements PricingAlgorithm {
         // 1. 竞争对手价格影响
         if (request.getCompetitorPrices() != null && !request.getCompetitorPrices().isEmpty()) {
             BigDecimal competitorFactor = calculateCompetitorFactor(request);
-            BigDecimal competitorWeight = extractParameter(parameters, "competitorWeight", new BigDecimal("0.4"));
+            BigDecimal competitorWeight = PricingParameterUtils.extract(parameters, "competitorWeight", new BigDecimal("0.4"));
             adjustedFactor = adjustedFactor.multiply(
                 BigDecimal.ONE.add(competitorFactor.subtract(BigDecimal.ONE).multiply(competitorWeight))
             );
         }
         
-        BigDecimal minFactor = extractParameter(parameters, "minMarketFactor", new BigDecimal("0.5"));
-        BigDecimal maxFactor = extractParameter(parameters, "maxMarketFactor", new BigDecimal("2.0"));
+        BigDecimal minFactor = PricingParameterUtils.extract(parameters, "minMarketFactor", new BigDecimal("0.5"));
+        BigDecimal maxFactor = PricingParameterUtils.extract(parameters, "maxMarketFactor", new BigDecimal("2.0"));
         
         if (adjustedFactor.compareTo(minFactor) < 0) {
             adjustedFactor = minFactor;
@@ -249,28 +249,7 @@ public class MarketBasedPricingStrategy implements PricingAlgorithm {
     }
     
     private BigDecimal extractMarketFactor(Map<String, Object> parameters) {
-        return extractParameter(parameters, "marketFactor", new BigDecimal("1.0"));
+        return PricingParameterUtils.extract(parameters, "marketFactor", new BigDecimal("1.0"));
     }
     
-    private BigDecimal extractParameter(Map<String, Object> parameters, String fieldName, BigDecimal defaultValue) {
-        if (parameters == null) {
-            return defaultValue;
-        }
-        
-        try {
-            Object value = parameters.get(fieldName);
-            if (value != null) {
-                if (value instanceof BigDecimal) {
-                    return (BigDecimal) value;
-                } else if (value instanceof Number) {
-                    return new BigDecimal(value.toString());
-                } else if (value instanceof String) {
-                    return new BigDecimal((String) value);
-                }
-            }
-        } catch (Exception e) {
-        }
-        
-        return defaultValue;
-    }
 }

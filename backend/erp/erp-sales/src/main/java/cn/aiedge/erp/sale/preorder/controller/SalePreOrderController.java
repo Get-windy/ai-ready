@@ -234,14 +234,10 @@ public class SalePreOrderController {
 
     @SaCheckPermission("sale:pre-order:delete")
     @DeleteMapping("/{id}")
-    @Operation(summary = "删除预订货单")
+    @Operation(summary = "删除预订货单（仅草稿，级联删除明细）")
     @SaCheckLogin
     public ApiResponse<Void> delete(@PathVariable Long id) {
-        salePreOrderService.removeById(id);
-        // 同时删除明细
-        LambdaQueryWrapper<SalePreOrderItem> wrapper = new LambdaQueryWrapper<>();
-        wrapper.eq(SalePreOrderItem::getOrderId, id);
-        itemMapper.delete(wrapper);
+        salePreOrderService.deletePreOrder(id);
         return ApiResponse.ok(null);
     }
 

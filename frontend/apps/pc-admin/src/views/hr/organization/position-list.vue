@@ -447,6 +447,7 @@ import { departmentApi } from '@/api/department'
 import { hrPositionApi, POSITION_LEVEL_MAP, type HrPosition } from '@/api/hr'
 import PrintDialog from '@/components/PrintDialog/index.vue'
 import { useListPrint } from '@/composables/useListPrint'
+import type { RuleObject } from 'ant-design-vue/es/form'
 
 defineOptions({ name: 'HrPositionList' })
 
@@ -626,7 +627,7 @@ const emptyForm = () => ({
 })
 const formState = reactive(emptyForm())
 
-const rules = {
+const rules: Record<string, RuleObject | RuleObject[]> = {
   positionName: [{ required: true, message: '请输入岗位名称', trigger: 'blur' }],
 }
 

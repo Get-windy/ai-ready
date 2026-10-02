@@ -1,6 +1,7 @@
 package cn.aiedge.erp.marketing.controller;
 
 import cn.aiedge.base.vo.Result;
+import cn.aiedge.common.exception.BusinessException;
 import cn.aiedge.erp.marketing.entity.FlashSale;
 import cn.aiedge.erp.marketing.entity.FlashSaleOrder;
 import cn.aiedge.erp.marketing.service.FlashSaleService;
@@ -66,6 +67,12 @@ public class FlashSaleController {
     @SaCheckPermission("marketing:flash-sale:update")
     @PutMapping("/{id}")
     public Result<Boolean> update(@PathVariable Long id, @RequestBody FlashSale flashSale) {
+        FlashSale exist = requireExist(id);
+        // ⚠️ 只有草稿可改：已发布场次正在按秒杀价/限量实时成交，改价或改限量会让已下单的用户
+        //    与未下单的用户口径不一致（审计 09 模块 P1：PUT /{id} 是模板代码直通，没跟业务规则对齐）。
+        if (exist.getStatus() == null || exist.getStatus() != FlashSale.STATUS_DRAFT) {
+            throw BusinessException.badRequest("只有草稿状态的秒杀场次可以修改，当前状态: " + exist.getStatus());
+        }
         flashSale.setId(id);
         // sold_count 由参与记录累计，不允许手工维护
         flashSale.setSoldCount(null);
@@ -76,7 +83,22 @@ public class FlashSaleController {
     @SaCheckPermission("marketing:flash-sale:delete")
     @DeleteMapping("/{id}")
     public Result<Boolean> delete(@PathVariable Long id) {
+        FlashSale exist = requireExist(id);
+        // 只有草稿可删：已发布的场次一旦删掉，参与记录（flash_sale_order）就指向了不存在的场次，
+        // 变成查不到来源的孤儿数据；要先 cancel 再删。
+        if (exist.getStatus() == null || exist.getStatus() != FlashSale.STATUS_DRAFT) {
+            throw BusinessException.badRequest("只有草稿状态的秒杀场次可以删除，请先取消");
+        }
         return Result.ok(flashSaleService.removeById(id));
+    }
+
+    /** 取场次并断言存在（不存在时给 404，而不是静默返回 false） */
+    private FlashSale requireExist(Long id) {
+        FlashSale exist = flashSaleService.getById(id);
+        if (exist == null) {
+            throw BusinessException.notFound("秒杀场次不存在: " + id);
+        }
+        return exist;
     }
 
     @Operation(summary = "发布秒杀场次（校验时间与库存）")

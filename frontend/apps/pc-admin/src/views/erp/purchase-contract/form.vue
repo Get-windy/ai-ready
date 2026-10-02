@@ -21,7 +21,7 @@
       </div>
       <div class="header-right">
         <a-button
-          v-if="formData.contractStatus === ContractStatus.DRAFT || !formData.contractStatus"
+          v-if="isEditable"
           size="small"
           :loading="saving"
           @click="handleSaveDraft"
@@ -32,7 +32,7 @@
           保存
         </a-button>
         <a-button
-          v-if="formData.contractStatus === ContractStatus.DRAFT || !formData.contractStatus"
+          v-if="isEditable"
           size="small"
           type="primary"
           :loading="saving"
@@ -99,6 +99,7 @@
         <a-form
           :label-col="{ span: 6 }"
           :wrapper-col="{ span: 18 }"
+          :disabled="!isEditable"
         >
           <a-row :gutter="16">
             <a-col :span="8">
@@ -208,6 +209,7 @@
         <a-form
           :label-col="{ span: 6 }"
           :wrapper-col="{ span: 18 }"
+          :disabled="!isEditable"
         >
           <a-row :gutter="16">
             <a-col :span="8">
@@ -266,6 +268,7 @@
         <a-form
           :label-col="{ span: 3 }"
           :wrapper-col="{ span: 21 }"
+          :disabled="!isEditable"
         >
           <a-form-item label="合同备注">
             <a-textarea
@@ -490,6 +493,7 @@ import {
   ThunderboltOutlined, StopOutlined, PlusCircleOutlined, UploadOutlined,
 } from '@ant-design/icons-vue'
 import type { UploadFile } from 'ant-design-vue'
+import type { FileType } from 'ant-design-vue/es/upload/interface'
 import {
   purchaseContractApi, ContractStatus,
   type PurchaseContract, type PurchaseContractItem,
@@ -522,6 +526,17 @@ const formData = reactive<PurchaseContract & { items: PurchaseContractItem[] }>(
   contractFileUrl: '',
   items: [],
 })
+
+/**
+ * 可编辑 = 草稿 或 已驳回 —— 与后端 `PurchaseContractServiceImpl` 的状态前置同口径：
+ * updateContract / submitApproval 都明确放行 DRAFT 与 REJECTED（报错文案：「只有草稿或已驳回状态的合同可以编辑/提交审批」）。
+ * 此处原先只认 DRAFT，把「驳回 → 修改 → 重提」这条回路在前端锁死了（后端允许、界面不给入口），属前后端口径不一致的 bug。
+ * 同口径先例：finance/budget-plan/form.vue 用 !['draft','rejected'].includes(status)。
+ * 后端 approve(rejected=true) 会把合同置为 REJECTED，submit/update 均放行该状态，故驳回单必须能改、能重提。
+ */
+const isEditable = computed(() => !formData.contractStatus
+  || formData.contractStatus === ContractStatus.DRAFT
+  || formData.contractStatus === ContractStatus.REJECTED)
 
 const saving = ref(false)
 const loadingOptions = ref(false)
@@ -633,7 +648,8 @@ const calculateAmount = (index: number) => {
   }
 }
 
-const beforeUpload = (file: File) => {
+// antd Upload 的 beforeUpload 回调参数是 FileType（File & { uid }），不是原生 File
+const beforeUpload = (file: FileType) => {
   fileList.value.push({
     uid: file.uid,
     name: file.name,

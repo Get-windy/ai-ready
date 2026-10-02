@@ -205,7 +205,12 @@ public class HrLeaveRequestServiceImpl extends ServiceImpl<HrLeaveRequestMapper,
     @Override
     @Transactional(rollbackFor = Exception.class)
     public void deleteRequest(Long id) {
-        require(id);
+        HrLeaveRequest request = require(id);
+        // 已批准的请假单不能直接删：考勤已打休假标记、假期额度已扣（见 approve/revoke 的联动）。
+        // 口径沿用 revoke：先「撤销」（还原标记与额度）再删。
+        if (request.getStatus() != null && request.getStatus() == STATUS_APPROVED) {
+            throw BusinessException.badRequest("已批准的请假单不能删除，请先撤销");
+        }
         removeById(id);
     }
 

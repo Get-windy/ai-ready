@@ -101,8 +101,13 @@ public class QualityInspectionServiceImpl implements QualityInspectionService {
         if (inspection == null) {
             throw BusinessException.notFound("检验记录不存在");
         }
-        if (inspection.getStatus() != null && inspection.getStatus() == 2) {
-            throw BusinessException.badRequest("已作废质检单不能完成检验");
+        // ⚠️ 审计 12 模块 P1：原先只拦「已作废(2)」，**已完成的单可以反复 complete** ——
+        //    而 complete 末尾会发布 QualityInspectionCompletedEvent，由库存侧监听驱动
+        //    **放行/冻结**。重复调用 = 重复放行/重复冻结同一批库存，是账实不符的直接来源。
+        //    口径：只有「待检(0)」可以完成检验；已完成/已作废一律 400。
+        if (inspection.getStatus() == null || inspection.getStatus() != 0) {
+            throw BusinessException.badRequest("只有待检状态的质检单可以完成检验，当前状态: " + inspection.getStatus()
+                    + (inspection.getStatus() != null && inspection.getStatus() == 2 ? "（已作废）" : "（已完成，请勿重复提交）"));
         }
         if (result == null || !COMPLETE_RESULTS.contains(result)) {
             throw BusinessException.badRequest("检验结果不合法，仅支持 PASS/CONCESSION/FAIL");

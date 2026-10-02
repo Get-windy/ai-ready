@@ -353,6 +353,7 @@ import PageConfigPanel from '@/components/PageConfigPanel/index.vue'
 import { useAutoGridSpan } from '@/composables/useAutoGridSpan'
 import { borrowApi } from '@/api/wms/borrow'
 import { useUserStore } from '@/stores/user'
+import type { ColumnsType } from 'ant-design-vue/es/table'
 
 const router = useRouter()
 const userStore = useUserStore()
@@ -834,7 +835,7 @@ const convertOrderNo = ref('')
 const convertItems = ref<any[]>([])
 const convertLoading = ref(false)
 const converting = ref(false)
-const convertColumns = [
+const convertColumns: ColumnsType<any> = [
   { title: '商品编码', dataIndex: 'productCode', width: 120 },
   { title: '商品名称', dataIndex: 'productName', width: 180, ellipsis: true },
   { title: '借进数量', dataIndex: 'quantity', width: 90, align: 'right' },

@@ -137,39 +137,39 @@
         <template v-else-if="column.dataIndex === 'action'">
           <a-space :size="0">
             <a-button
-              v-if="canOperate && canSign(record)"
+              v-if="canOperate && canSign(asPoint(record))"
               type="link"
               size="small"
-              @click="openExpedite(record)"
+              @click="openExpedite(asPoint(record))"
             >
               提前
             </a-button>
             <a-button
-              v-if="canSign(record)"
+              v-if="canSign(asPoint(record))"
               type="link"
               size="small"
-              @click="openSign(record, 'ARRIVED')"
+              @click="openSign(asPoint(record), 'ARRIVED')"
             >
               到达
             </a-button>
             <a-button
-              v-if="canSign(record)"
+              v-if="canSign(asPoint(record))"
               type="link"
               size="small"
-              @click="openSign(record, 'DELIVERED')"
+              @click="openSign(asPoint(record), 'DELIVERED')"
             >
               送达
             </a-button>
             <a-button
-              v-if="canSign(record)"
+              v-if="canSign(asPoint(record))"
               type="link"
               size="small"
               danger
-              @click="openSign(record, 'FAILED')"
+              @click="openSign(asPoint(record), 'FAILED')"
             >
               失败
             </a-button>
-            <span v-if="!canSign(record)" class="done-text">已处理</span>
+            <span v-if="!canSign(asPoint(record))" class="done-text">已处理</span>
           </a-space>
         </template>
       </template>
@@ -446,6 +446,11 @@ function pointStatusColor(status?: string) {
 function fmt(val?: string | null): string {
   if (!val) return '-'
   return String(val).replace('T', ' ').slice(0, 19)
+}
+
+/** 表格 slot 的 record 由 antdv 推断为 Record<string, any>，此处收窄回 DeliveryRoutePoint（运行时即同一对象） */
+function asPoint(record: Record<string, any>): DeliveryRoutePoint {
+  return record as DeliveryRoutePoint
 }
 
 function canSign(record: DeliveryRoutePoint): boolean {

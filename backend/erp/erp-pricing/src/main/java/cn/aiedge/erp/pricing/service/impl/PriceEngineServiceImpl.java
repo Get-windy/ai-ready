@@ -18,6 +18,12 @@ import java.util.*;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.stream.Collectors;
 
+/**
+ * @deprecated 审计 D1：规则引擎从未装载（规则表 0 行、loadRules 无调用方），
+ *         这里的「客户等级折扣/数量折扣」是硬编码编造值，业务已改用 {@code PricingService}。
+ *         保留以兼容 {@code /api/v1/price-engine} 只读管理接口，请勿在金额链路中调用。
+ */
+@Deprecated
 @Service
 public class PriceEngineServiceImpl implements PriceEngineService {
     

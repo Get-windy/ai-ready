@@ -292,6 +292,12 @@ public class ReconciliationServiceImpl implements ReconciliationService {
         if (recon == null) {
             throw new IllegalArgumentException("对账记录不存在");
         }
+        // 只有「有差异(2)」才谈得上处理差异：否则用这个入口可以把**已对账(1)**甚至
+        // **处理中(3)**的记录直接改判为 1/3，等于绕过对账流程强行结案。
+        // 口径与 erp-finance 模块 ReconciliationServiceImpl#handleDifference 对齐。
+        if (recon.getStatus() == null || recon.getStatus() != 2) {
+            throw new IllegalArgumentException("只有「有差异」状态的对账记录才能处理差异，当前状态: " + recon.getStatus());
+        }
         recon.setRemark(remark);
         recon.setHandleMethod(method);
 

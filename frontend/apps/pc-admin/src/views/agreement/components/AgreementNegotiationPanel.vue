@@ -155,10 +155,10 @@
                   {{ record.label || record.code || '—' }}
                 </template>
                 <template v-else-if="column.key === 'before'">
-                  {{ renderSide(record, 'before') }}
+                  {{ renderSide(asDiff(record), 'before') }}
                 </template>
                 <template v-else-if="column.key === 'after'">
-                  {{ renderSide(record, 'after') }}
+                  {{ renderSide(asDiff(record), 'after') }}
                 </template>
               </template>
             </a-table>
@@ -405,6 +405,10 @@ function changeColor(type?: string): string {
   if (type === 'REMOVED') return 'red'
   if (type === 'CHANGED') return 'orange'
   return 'default'
+}
+/** 表格 slot 的 record 由 antdv 推断为 Record<string, any>，此处收窄回 AgreementDiffItem（运行时即同一对象） */
+function asDiff(record: Record<string, any>): AgreementDiffItem {
+  return record as AgreementDiffItem
 }
 function renderSide(record: AgreementDiffItem, side: 'before' | 'after'): string {
   const text = side === 'before' ? record.beforeText : record.afterText

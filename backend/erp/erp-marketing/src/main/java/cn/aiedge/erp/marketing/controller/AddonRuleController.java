@@ -1,6 +1,7 @@
 package cn.aiedge.erp.marketing.controller;
 
 import cn.aiedge.base.vo.Result;
+import cn.aiedge.common.exception.BusinessException;
 import cn.aiedge.erp.marketing.entity.AddonRule;
 import cn.aiedge.erp.marketing.service.AddonRuleService;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
@@ -67,7 +68,15 @@ public class AddonRuleController {
     @SaCheckPermission("marketing:addon-rule:update")
     @PutMapping("/{id}")
     public Result<Boolean> update(@PathVariable Long id, @RequestBody AddonRule addonRule) {
+        AddonRule exist = requireExist(id);
+        // ⚠️ 已启用(1)的规则不能被原地改：加价购正在按当前门槛/加价商品实时算价，
+        //    改关键字段会让同一天的订单按两套规则成交（审计 09 模块 P1，PUT /{id} 直通）。
+        //    要改先「停用」。status 也不允许从这里改（启用/停用走 /enable、/disable 两个动词端点）。
+        if (exist.getStatus() != null && exist.getStatus() == AddonRule.STATUS_ENABLED) {
+            throw BusinessException.badRequest("已启用的加价购规则不能修改，请先停用");
+        }
         addonRule.setId(id);
+        addonRule.setStatus(null);
         return Result.ok(addonRuleService.updateById(addonRule));
     }
 
@@ -75,7 +84,20 @@ public class AddonRuleController {
     @SaCheckPermission("marketing:addon-rule:delete")
     @DeleteMapping("/{id}")
     public Result<Boolean> delete(@PathVariable Long id) {
+        AddonRule exist = requireExist(id);
+        if (exist.getStatus() != null && exist.getStatus() == AddonRule.STATUS_ENABLED) {
+            throw BusinessException.badRequest("已启用的加价购规则不能删除，请先停用");
+        }
         return Result.ok(addonRuleService.removeById(id));
+    }
+
+    /** 取规则并断言存在（不存在时给 404，而不是静默返回 false） */
+    private AddonRule requireExist(Long id) {
+        AddonRule exist = addonRuleService.getById(id);
+        if (exist == null) {
+            throw BusinessException.notFound("加价购规则不存在: " + id);
+        }
+        return exist;
     }
 
     @Operation(summary = "启用加价购规则")

@@ -773,7 +773,7 @@ function handlePageConfigChange(config: any) {
 const { printDialogRef, printData, handlePrint } = useListPrint({
   pageCode: 'finance-budget-exec',
   title: '页面配置',
-  columns: () => currentColumns,
+  columns: () => currentColumns.value,
   rows: () => tableData.value,
   emptyTip: '没有可打印的数据',
 })

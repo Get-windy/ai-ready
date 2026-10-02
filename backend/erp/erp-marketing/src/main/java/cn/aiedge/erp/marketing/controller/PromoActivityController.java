@@ -2,6 +2,7 @@ package cn.aiedge.erp.marketing.controller;
 
 import cn.aiedge.base.utils.SecurityUtils;
 import cn.aiedge.base.vo.Result;
+import cn.aiedge.common.exception.BusinessException;
 import cn.aiedge.erp.marketing.dto.PromoCustomerRow;
 import cn.aiedge.erp.marketing.dto.PromoProductRow;
 import cn.aiedge.erp.marketing.entity.PromoActivity;
@@ -42,8 +43,12 @@ public class PromoActivityController {
     private final JdbcTemplate jdbcTemplate;
 
     private Long tenantId() {
+        // 原为 t == null ? 1L : t（猜租户），2026-10-02 按 T2.3 改为 fail-fast
         Long t = SecurityUtils.getCurrentTenantId();
-        return t == null ? 1L : t;
+        if (t == null) {
+            throw new cn.aiedge.common.exception.BusinessException(401, "无法确定当前租户，请重新登录");
+        }
+        return t;
     }
 
     @Operation(summary = "分页查询促销活动（activityType 省略＝全部促销方式，供「我要推广-促销」使用）")
@@ -92,6 +97,13 @@ public class PromoActivityController {
     @SaCheckPermission("marketing:promotion-activity:update")
     @PutMapping("/{id}")
     public Result<Boolean> update(@PathVariable Long id, @RequestBody PromoActivity req) {
+        PromoActivity exist = requireExist(id);
+        // ⚠️ 只有「未开始(draft)」可以改。促销中(published)/已结束(expired)的活动，促销引擎
+        //    已经按**当期规则**给订单算过价；再改折扣率 / 特价 / 门槛 / 时间窗，会让历史订单的
+        //    成交口径与活动配置对不上（审计 09 模块 P1：动词端点有校验、PUT /{id} 直通是共同根因）。
+        if (!"draft".equals(exist.getStatus())) {
+            throw BusinessException.badRequest("只有未开始的促销活动可以修改，当前状态: " + exist.getStatus());
+        }
         validate(req);
         req.setId(id);
         req.setTenantId(null);
@@ -104,17 +116,42 @@ public class PromoActivityController {
     @SaCheckPermission("marketing:promotion-activity:delete")
     @DeleteMapping("/{id}")
     public Result<Boolean> delete(@PathVariable Long id) {
+        PromoActivity exist = requireExist(id);
+        // 「促销中」不允许删：活动正在参与实时算价，直接删会让在途订单失去规则来源。
+        // 要先停用（changeStatus → cancelled）再删。未开始 / 已结束 / 已停用可删。
+        if ("published".equals(exist.getStatus())) {
+            throw BusinessException.badRequest("促销中的活动不能删除，请先停用");
+        }
         return Result.ok(mapper.deleteById(id) > 0);
     }
+
+    /** 允许设置的状态值（与实体 status 注释一致：published 促销中 / draft 未开始 / expired 已结束 / cancelled 已停用） */
+    private static final java.util.Set<String> ALLOWED_STATUS =
+            java.util.Set.of("published", "draft", "expired", "cancelled");
 
     @Operation(summary = "启用/停用促销活动")
     @SaCheckPermission("marketing:promotion-activity:create")
     @PostMapping("/{id}/status")
     public Result<Boolean> changeStatus(@PathVariable Long id, @RequestParam String status) {
+        requireExist(id);
+        // 目标值必须是已知状态之一：原先把 status 原样写库，传进去什么就是什么，
+        // 写进字典外的值后列表页与促销引擎都认不出来（审计 09 模块：状态白名单缺失）。
+        if (!ALLOWED_STATUS.contains(status)) {
+            throw BusinessException.badRequest("不支持的状态: " + status + "（可选 " + ALLOWED_STATUS + "）");
+        }
         return Result.ok(mapper.update(null, new LambdaUpdateWrapper<PromoActivity>()
                 .eq(PromoActivity::getId, id)
                 .set(PromoActivity::getStatus, status)
                 .set(PromoActivity::getUpdateTime, LocalDateTime.now())) > 0);
+    }
+
+    /** 取活动并断言存在（不存在时给 404，而不是静默返回 false） */
+    private PromoActivity requireExist(Long id) {
+        PromoActivity exist = mapper.selectById(id);
+        if (exist == null) {
+            throw BusinessException.notFound("促销活动不存在: " + id);
+        }
+        return exist;
     }
 
     @Operation(summary = "查看促销商品")

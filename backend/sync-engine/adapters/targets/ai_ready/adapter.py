@@ -398,6 +398,16 @@ class AiReadyTargetAdapter(TargetAdapter):
                 # 必须先按**目标表自己的状态机**翻译，否则 4 万条出库单会全写成 20
                 translate_status(main_table, source_record)
 
+                # 费用单的「往来单位费用 / 内部费用」是**派生**出来的，源里没有这个字段：
+                # ql361 新增页上那两个 radio（`selectedType` 0=往来单位费用 / 1=内部费用）
+                # 是按**有没有往来单位**反推的 —— FeeBill.js 的 setReadonly 里
+                # `d = !!header.dfullname`，然后 `value==0 ? checked=d : checked=!d`。
+                # 我们表里的 `expense_type` 与它同口径（0=往来单位费用 / 1=内部费用）。
+                # 不派生的话该列会一直吃建表默认值 0，所有内部费用都被标成往来单位费用。
+                if bill_type == "903":
+                    has_partner = bool(str(source_record.get("dfullname") or "").strip())
+                    source_record["expense_type"] = 0 if has_partner else 1
+
                 # 应收/应付的「减少单」（804 应收减少 / 806 应付减少）在 ql361 里金额是**正数**
                 # （实测 804 的 totalmoney 全为正），但我们只有一张余额表、没有方向列 ⇒
                 # 按管家婆口径用**负金额**表示减少方向（调增记正、调减记负）。

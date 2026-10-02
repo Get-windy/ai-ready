@@ -5,6 +5,7 @@
 
       <BillFormPage
         v-model="formData"
+        :mode="isLocked ? 'view' : undefined"
         :header="headerConfig"
         :basic-info-fields="basicInfoFields"
         :summary="summaryConfig"
@@ -26,9 +27,9 @@
           >
             <template #actionCell="{ index, empty }">
               <a-space :size="2">
-                <a-button v-if="!empty" type="link" size="small" class="action-add-btn" @click="handleInsertDetail(index)"><PlusCircleOutlined /></a-button>
-                <a-button v-if="!empty" type="link" size="small" class="action-del-btn" @click="handleRemoveDetail(index)"><MinusCircleOutlined /></a-button>
-                <a-button v-else type="link" size="small" class="action-add-btn" @click="handleAddDetail()"><PlusCircleOutlined /></a-button>
+                <a-button v-if="!empty" type="link" size="small" class="action-add-btn" :disabled="isLocked" @click="handleInsertDetail(index)"><PlusCircleOutlined /></a-button>
+                <a-button v-if="!empty" type="link" size="small" class="action-del-btn" :disabled="isLocked" @click="handleRemoveDetail(index)"><MinusCircleOutlined /></a-button>
+                <a-button v-else type="link" size="small" class="action-add-btn" :disabled="isLocked" @click="handleAddDetail()"><PlusCircleOutlined /></a-button>
               </a-space>
             </template>
             <template #diffQuantityCell="{ record }">
@@ -200,7 +201,7 @@ async function loadSupplierOptions() {
   } catch (e) { supplierOptions.value = []; console.warn('[收货单] 供应商选项获取失败', e) }
 }
 
-const { formData, loadingOptions, saving, optionRefs, filterOption,
+const { formData, loadingOptions, saving, isLocked, optionRefs, filterOption,
   handleFieldChange: baseFieldChange,
   handlePickerSelect } = useBillForm({
   api: {
@@ -210,6 +211,10 @@ const { formData, loadingOptions, saving, optionRefs, filterOption,
   },
   redirectPath: '/wms/receive',
   optionTypes: ['warehouses', 'users', 'products'],
+  // 整页只读的判定：非草稿(0) 且非异常(4) —— 已进入收货流程（进行中/已完成/已取消）不许在 PC 上改，
+  // 但异常(4) 必须留一个「有人能在界面上修」的入口（改数量/货位后重新保存），后端 updateTask 同样放开异常、
+  // 只禁止状态回退（详见 ReceiptServiceImpl.updateTask）。
+  lockWhen: fd => !!fd?.id && ![0, 4].includes(Number(fd?.status ?? 0)),
   fields: [
     { key: 'warehouseId', label: '收货仓库', type: 'select', required: true },
     { key: 'sourceType', label: '来源类型', type: 'select' },
@@ -240,7 +245,8 @@ const { formData, loadingOptions, saving, optionRefs, filterOption,
     expectedTime: fd.expectedTime || undefined,
     priority: fd.priority ?? 0,
     remark: fd.remark || '',
-    status: 0,
+    // 状态随单据当前值回写：定死 0 会把异常(4)单在保存时悄悄退回「待处理」，且后端已禁止状态回退
+    status: Number(fd.status ?? 0),
   }),
 })
 
@@ -254,9 +260,9 @@ if (formData.status === undefined) formData.status = 0
 if (formData.details === undefined) formData.details = []
 
 const currentStatus = computed(() => Number(formData.status ?? 0))
-const isLocked = computed(() => editing.value && currentStatus.value !== 0)
+// isLocked（非草稿 = 整页只读）由上方 useBillForm 的 lockWhen 统一算出，页面不再自行定义
 
-// ═══ 状态化保存（草稿/主按钮均走 save status0） ═══
+// ═══ 状态化保存（草稿/主按钮均保存业务字段，状态随单据现值回写） ═══
 const buildPayload = () => ({
   taskNo: formData.taskNo || genTaskNo('RC'),
   sourceType: formData.sourceType ?? 0,
@@ -268,7 +274,8 @@ const buildPayload = () => ({
   expectedTime: formData.expectedTime || undefined,
   priority: formData.priority ?? 0,
   remark: formData.remark || '',
-  status: 0,
+  // 定死 0 会把异常(4)单在保存时悄悄退回「待处理」；进行中(1)/异常(4)的单据只改业务字段，状态保持原值。
+  status: Number(formData.status ?? 0),
 })
 const doSave = async (isSubmit: boolean) => {
   const payload = buildPayload()
@@ -451,10 +458,11 @@ const footerConfig = computed<BillFooterConfig>(() => ({
   amountLabel: '应收数量',
   amountValue: totalQty.value.toString(),
   amountHighlight: true,
-  draftBtnText: editing.value && currentStatus.value !== 0 ? undefined : '保存草稿',
-  draftShortcut: editing.value && currentStatus.value !== 0 ? undefined : 'Ctrl+S',
-  primaryBtnText: editing.value && currentStatus.value !== 0 ? '保存修改' : '保存单据',
-  primaryShortcut: 'Ctrl+Enter',
+  // 非草稿：整页只读，页脚主操作按钮一并隐藏（后端同样拒绝修改）
+  draftBtnText: isLocked.value ? undefined : '保存草稿',
+  draftShortcut: isLocked.value ? undefined : 'Ctrl+S',
+  primaryBtnText: isLocked.value ? undefined : (editing.value ? '保存修改' : '保存单据'),
+  primaryShortcut: isLocked.value ? undefined : 'Ctrl+Enter',
   saving: saving.value,
 }))
 

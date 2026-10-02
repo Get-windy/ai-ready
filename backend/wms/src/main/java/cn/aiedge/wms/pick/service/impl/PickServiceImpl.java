@@ -40,8 +40,29 @@ public class PickServiceImpl implements PickService {
 
     /** 拣货任务状态机：0待拣货 / 1拣货中 / 2已完成 / 3缺货 / 4已取消（区别于通用 WmsTaskStatus 的 3=已取消/4=异常） */
     private static final int TASK_CANCELLED = 4;
+    /** 拣货缺货（3）：与已完成/已取消同属终态，不允许再改 */
+    private static final int TASK_SHORTAGE = 3;
     /** 拣货单号前缀 */
     private static final String NO_PREFIX = "PK-";
+
+    /**
+     * 拣货任务状态文案.
+     * <p>拣货单有独立状态机，禁止复用 {@link WmsTaskStatus#getText(int)}：通用口径 3=已取消/4=异常，
+     * 而本状态机 3=缺货/4=已取消，混用会把「缺货」报成「已取消」、「已取消」报成「异常」。</p>
+     */
+    private static String taskStatusText(Integer status) {
+        if (status == null) {
+            return "未知";
+        }
+        return switch (status) {
+            case WmsTaskStatus.PENDING -> "待拣货";
+            case WmsTaskStatus.IN_PROGRESS -> "拣货中";
+            case WmsTaskStatus.COMPLETED -> "已完成";
+            case TASK_SHORTAGE -> "缺货";
+            case TASK_CANCELLED -> "已取消";
+            default -> "未知";
+        };
+    }
 
     private final WmsPickWaveMapper waveMapper;
     private final WmsPickTaskMapper taskMapper;
@@ -75,6 +96,17 @@ public class PickServiceImpl implements PickService {
     @Override
     @Transactional(rollbackFor = Exception.class)
     public boolean updateWave(WmsPickWave wave) {
+        WmsPickWave existing = waveMapper.selectById(wave.getId());
+        if (existing == null) {
+            throw new WmsBusinessException("拣货波次[" + wave.getId() + "]不存在");
+        }
+        // 终态波次不允许再改（原先无任何状态校验）
+        if (existing.getStatus() != null
+                && (existing.getStatus() == WmsTaskStatus.COMPLETED
+                    || existing.getStatus() == WmsTaskStatus.CANCELLED)) {
+            throw new WmsBusinessException("拣货波次[" + existing.getWaveNo() + "]已"
+                    + WmsTaskStatus.getText(existing.getStatus()) + "，不能修改");
+        }
         return waveMapper.updateById(wave) > 0;
     }
 
@@ -113,6 +145,17 @@ public class PickServiceImpl implements PickService {
     @Override
     @Transactional(rollbackFor = Exception.class)
     public boolean removeWave(Long id) {
+        WmsPickWave existing = waveMapper.selectById(id);
+        if (existing == null) {
+            throw new WmsBusinessException("拣货波次[" + id + "]不存在");
+        }
+        // 进行中/已完成的波次不能删除（原先直删）
+        if (existing.getStatus() != null
+                && (existing.getStatus() == WmsTaskStatus.IN_PROGRESS
+                    || existing.getStatus() == WmsTaskStatus.COMPLETED)) {
+            throw new WmsBusinessException("拣货波次[" + existing.getWaveNo() + "]已"
+                    + WmsTaskStatus.getText(existing.getStatus()) + "，不能删除");
+        }
         return waveMapper.deleteById(id) > 0;
     }
 
@@ -125,6 +168,27 @@ public class PickServiceImpl implements PickService {
     @Override
     @Transactional(rollbackFor = Exception.class)
     public boolean updateTask(WmsPickTask task) {
+        WmsPickTask existing = taskMapper.selectById(task.getId());
+        if (existing == null) {
+            throw WmsBusinessException.taskNotFound(task.getId(), "拣货");
+        }
+        // 终态任务不允许再改（原先无任何状态校验：已完成/已取消的 WMS 任务照样能被改）。
+        // 拣货单状态机 2已完成/3缺货/4已取消 均为终态：此处不能照抄通用枚举的 3=已取消 —— 本状态机 3 是「缺货」，
+        // 「已取消」是 4，照抄会让已取消的拣货单可改。
+        if (existing.getStatus() != null
+                && (existing.getStatus() == WmsTaskStatus.COMPLETED
+                    || existing.getStatus() == TASK_SHORTAGE
+                    || existing.getStatus() == TASK_CANCELLED)) {
+            throw new WmsBusinessException("拣货[" + existing.getTaskNo() + "]已"
+                    + taskStatusText(existing.getStatus()) + "，不能修改");
+        }
+        // 禁止状态回退：新状态低于库内状态一律拒绝（0→1 前进不受影响；堵 1→0 这类由通用更新端点
+        // POST /api/wms/pick/task/update 触发的悄悄回退）。
+        if (task.getStatus() != null && existing.getStatus() != null && task.getStatus() < existing.getStatus()) {
+            throw new WmsBusinessException("拣货[" + existing.getTaskNo() + "]当前为"
+                    + taskStatusText(existing.getStatus()) + "，不允许回退为"
+                    + taskStatusText(task.getStatus()));
+        }
         return taskMapper.updateById(task) > 0;
     }
 
@@ -177,6 +241,17 @@ public class PickServiceImpl implements PickService {
     @Override
     @Transactional(rollbackFor = Exception.class)
     public boolean removeTask(Long id) {
+        WmsPickTask existing = taskMapper.selectById(id);
+        if (existing == null) {
+            throw WmsBusinessException.taskNotFound(id, "拣货");
+        }
+        // 进行中/已完成的任务不能删除（原先直删：已完成任务也删得掉）
+        if (existing.getStatus() != null
+                && (existing.getStatus() == WmsTaskStatus.IN_PROGRESS
+                    || existing.getStatus() == WmsTaskStatus.COMPLETED)) {
+            throw new WmsBusinessException("拣货[" + existing.getTaskNo() + "]已"
+                    + taskStatusText(existing.getStatus()) + "，不能删除");
+        }
         return taskMapper.deleteById(id) > 0;
     }
 
@@ -189,6 +264,19 @@ public class PickServiceImpl implements PickService {
     @Override
     @Transactional(rollbackFor = Exception.class)
     public boolean updateDetail(WmsPickDetail detail) {
+        WmsPickDetail existing = detail.getId() == null ? null : detailMapper.selectById(detail.getId());
+        if (existing == null) {
+            throw WmsBusinessException.taskNotFound(detail.getId(), "拣货明细");
+        }
+        // 明细行不能绕过主任务状态单独改：主任务为终态（2已完成/3缺货/4已取消）时，明细与 updateTask 同口径拒绝。
+        WmsPickTask task = taskMapper.selectById(existing.getTaskId());
+        if (task != null && task.getStatus() != null
+                && (task.getStatus() == WmsTaskStatus.COMPLETED
+                    || task.getStatus() == TASK_SHORTAGE
+                    || task.getStatus() == TASK_CANCELLED)) {
+            throw new WmsBusinessException("拣货[" + task.getTaskNo() + "]已"
+                    + taskStatusText(task.getStatus()) + "，明细不能修改");
+        }
         return detailMapper.updateById(detail) > 0;
     }
 
@@ -311,7 +399,8 @@ public class PickServiceImpl implements PickService {
         WmsPickTask task = taskMapper.selectById(taskId);
         if (task == null) throw WmsBusinessException.taskNotFound(taskId, "拣货");
         if (task.getStatus() == WmsTaskStatus.COMPLETED || task.getStatus() == TASK_CANCELLED) {
-            throw new WmsBusinessException(String.format("拣货任务[%s]当前状态[%d]不允许取消", task.getTaskNo(), task.getStatus()));
+            throw new WmsBusinessException(String.format("拣货任务[%s]当前状态[%s]不允许取消",
+                    task.getTaskNo(), taskStatusText(task.getStatus())));
         }
         task.setStatus(TASK_CANCELLED);
         if (reason != null && !reason.isBlank()) {

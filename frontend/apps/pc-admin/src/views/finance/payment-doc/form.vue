@@ -12,6 +12,7 @@
 
       <BillFormPage
         :model-value="formData"
+        :mode="isLocked ? 'view' : undefined"
         :header="headerConfig"
         :basic-info-fields="basicInfoFields"
         :tabs="tabsConfig"

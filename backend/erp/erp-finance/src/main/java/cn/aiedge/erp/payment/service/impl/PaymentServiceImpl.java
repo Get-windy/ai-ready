@@ -457,6 +457,12 @@ public class PaymentServiceImpl extends ServiceImpl<PaymentMapper, Payment> impl
         if (payment == null) {
             throw BusinessException.notFound("付款单不存在");
         }
+        // 只有「核销中」可完成核销：原先任意状态都能直跳「已核销」，
+        // 草稿/已取消的付款单也能被置成已核销，绕过 startVerify → verifyItem 的正常链路
+        if (payment.getStatus() != ReceiptStatus.VERIFYING.getCode()) {
+            throw BusinessException.badRequest("只有核销中状态的付款单可以完成核销，当前状态: "
+                    + paymentStatusText(payment.getStatus()));
+        }
         payment.setStatus(ReceiptStatus.VERIFIED.getCode());
         payment.setVerifiedBy(payment.getCreateBy());
         payment.setVerifiedTime(LocalDateTime.now());
@@ -491,6 +497,14 @@ public class PaymentServiceImpl extends ServiceImpl<PaymentMapper, Payment> impl
         }
         if (payment.getStatus() == ReceiptStatus.COMPLETED.getCode()) {
             throw BusinessException.badRequest("已完成的付款单不能取消");
+        }
+        // 已核销的付款单不能直接取消：核销已经形成应付核销记录与资金流水，
+        // 取消却不回滚它们 ⇒ 账上钱付了、单据却是取消态（原先只挡「已完成」）
+        if (payment.getStatus() == ReceiptStatus.VERIFIED.getCode()) {
+            throw BusinessException.badRequest("已核销的付款单不能取消，请先处理核销记录");
+        }
+        if (payment.getStatus() == ReceiptStatus.CANCELLED.getCode()) {
+            throw BusinessException.badRequest("付款单已取消");
         }
         payment.setStatus(ReceiptStatus.CANCELLED.getCode());
         payment.setRemark(reason);
@@ -552,13 +566,55 @@ public class PaymentServiceImpl extends ServiceImpl<PaymentMapper, Payment> impl
 
     @Override
     @Transactional(rollbackFor = Exception.class)
+    public boolean deletePayments(List<Long> ids) {
+        if (ids == null || ids.isEmpty()) {
+            return false;
+        }
+        for (Long id : ids) {
+            Payment payment = getById(id);
+            if (payment == null) {
+                throw BusinessException.notFound("付款单不存在: " + id);
+            }
+            // 只有草稿可删：已审批及以后状态的付款单已产生资金流水/核销，删除即账实不符
+            if (!ReceiptStatus.DRAFT.getCode().equals(payment.getStatus())) {
+                throw BusinessException.badRequest("只有草稿状态的付款单才能删除，当前状态: "
+                        + paymentStatusText(payment.getStatus()));
+            }
+            // 级联软删明细，避免孤儿明细
+            paymentItemMapper.delete(new LambdaQueryWrapper<PaymentItem>()
+                    .eq(PaymentItem::getPaymentId, id));
+            removeById(id);
+        }
+        return true;
+    }
+
+    /** 状态码 → 中文描述（删除失败文案用） */
+    private String paymentStatusText(Integer status) {
+        if (status == null) {
+            return "未知";
+        }
+        for (ReceiptStatus s : ReceiptStatus.values()) {
+            if (s.getCode().equals(status)) {
+                return s.getDesc();
+            }
+        }
+        return "未知(" + status + ")";
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
     public Payment writeOff(Long paymentId, BigDecimal amount) {
         Payment payment = getById(paymentId);
         if (payment == null) {
             throw BusinessException.notFound("付款单不存在");
         }
-        if (payment.getStatus() == ReceiptStatus.COMPLETED.getCode() || payment.getStatus() == ReceiptStatus.CANCELLED.getCode()) {
-            throw BusinessException.badRequest("已完成或已取消的付款单不能核销");
+        // ⚠️ 审计 04 模块 P2：原先只挡「已完成/已取消」——**草稿(0) / 待审批(1) 也能直接核销**，
+        //    等于略过审批直接把钱抵掉。核销只应发生在「待核销(4)」与「核销中(5)」这两个已审批过的状态
+        //    （与 completeVerify 的前置口径一致）。
+        if (payment.getStatus() == null
+                || (payment.getStatus() != ReceiptStatus.PENDING_VERIFY.getCode()
+                    && payment.getStatus() != ReceiptStatus.VERIFYING.getCode())) {
+            throw BusinessException.badRequest("只有「待核销 / 核销中」的付款单可以核销，当前状态: " + payment.getStatus());
         }
         BigDecimal pending = payment.getPendingAmount() != null ? payment.getPendingAmount() : payment.getPaymentAmount();
         if (amount.compareTo(pending) > 0) {

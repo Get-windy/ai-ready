@@ -1,9 +1,20 @@
 package cn.aiedge.erp.party.service.impl;
 
+import cn.aiedge.common.exception.BusinessException;
 import cn.aiedge.erp.party.dto.PartyContactRow;
 import cn.aiedge.erp.party.entity.Party;
+import cn.aiedge.erp.party.entity.PartyAttachment;
+import cn.aiedge.erp.party.entity.PartyContact;
+import cn.aiedge.erp.party.entity.PartyCustomerGrade;
+import cn.aiedge.erp.party.entity.PartyLogisticsGrade;
+import cn.aiedge.erp.party.entity.PartySupplierGrade;
+import cn.aiedge.erp.party.mapper.PartyAttachmentMapper;
+import cn.aiedge.erp.party.mapper.PartyContactMapper;
+import cn.aiedge.erp.party.mapper.PartyCustomerGradeMapper;
+import cn.aiedge.erp.party.mapper.PartyLogisticsGradeMapper;
 import cn.aiedge.erp.party.mapper.PartyMapper;
 import cn.aiedge.erp.party.mapper.PartyQueryParam;
+import cn.aiedge.erp.party.mapper.PartySupplierGradeMapper;
 import cn.aiedge.erp.party.service.IPartyCategoryService;
 import cn.aiedge.erp.party.service.PartyMirrorWriter;
 import cn.aiedge.erp.party.service.PartyService;
@@ -19,8 +30,10 @@ import org.springframework.util.StringUtils;
 import java.io.Serializable;
 import java.time.LocalDate;
 import java.time.format.DateTimeFormatter;
+import java.util.ArrayList;
 import java.util.Collection;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -35,6 +48,18 @@ public class PartyServiceImpl extends ServiceImpl<PartyMapper, Party> implements
 
     @Autowired
     private IPartyCategoryService partyCategoryService;
+
+    // ── 删除时的级联目标（见 removeParty） ──
+    @Autowired
+    private PartyContactMapper partyContactMapper;
+    @Autowired
+    private PartyAttachmentMapper partyAttachmentMapper;
+    @Autowired
+    private PartyCustomerGradeMapper partyCustomerGradeMapper;
+    @Autowired
+    private PartySupplierGradeMapper partySupplierGradeMapper;
+    @Autowired
+    private PartyLogisticsGradeMapper partyLogisticsGradeMapper;
 
     /**
      * 按分类过滤往来单位：展开成「该分类 + 全部后代分类」再 IN。
@@ -242,8 +267,109 @@ public class PartyServiceImpl extends ServiceImpl<PartyMapper, Party> implements
 
     @Override
     public boolean hasTransactions(Long partyId) {
-        Long count = this.baseMapper.hasTransactions(partyId);
-        return count != null && count > 0;
+        return partyId != null && this.baseMapper.hasTransactions(partyId);
+    }
+
+    /**
+     * 往来单位的唯一删除入口。三处 Controller（`/api/erp/party`、`/api/erp/md/customer`、
+     * `/api/supplier`）全部改为调用本方法，语义见接口 javadoc。
+     *
+     * <p>⚠️ 供应商扩展行 `biz_party_supplier_ext` 的级联**不在这里**：该表由
+     * `erp-supplier-portal` 拥有，而本模块不依赖它（模块各管自己的扩展表）。
+     * `/api/supplier` 的调用方在本方法返回后再软删自己那张扩展行。</p>
+     */
+    @Override
+    public void removeParty(Long partyId, String role) {
+        if (partyId == null) {
+            throw BusinessException.badRequest("往来单位 ID 不能为空");
+        }
+        Party party = getById(partyId);
+        if (party == null) {
+            throw BusinessException.notFound("往来单位不存在或已被删除");
+        }
+
+        String targetRole = StringUtils.hasText(role) ? role.trim().toUpperCase(Locale.ROOT) : null;
+        List<String> current = splitRoles(party.getRoles());
+        if (targetRole != null && !current.isEmpty() && !current.contains(targetRole)) {
+            throw BusinessException.badRequest("该往来单位不具备「" + targetRole + "」身份，不能按该身份删除");
+        }
+
+        // ① 有业务单据引用 ⇒ 拒绝（主数据只能停用，不能删）
+        //    错误文案带上编码+名称：批量删除时前端只弹一条消息，不带标识就没法定位是哪一个
+        if (hasTransactions(partyId)) {
+            String who = (party.getPartyCode() == null ? "" : party.getPartyCode() + " ")
+                    + (party.getPartyName() == null ? "" : party.getPartyName());
+            throw BusinessException.badRequest(
+                    "往来单位「" + who.trim() + "」已被业务单据引用，不能删除；请改用「停用」");
+        }
+
+        List<String> kept = new ArrayList<>();
+        for (String r : current) {
+            if (!r.equals(targetRole)) {
+                kept.add(r);
+            }
+        }
+
+        if (targetRole != null && !kept.isEmpty()) {
+            // ② 多身份：只摘掉这一重身份，主体保留（否则客户/供应商/物流身份会一起消失）
+            party.setRoles(String.join(",", kept));
+            updateById(party);
+        } else {
+            // ③ 仅剩这一重身份（或未指定身份）：软删主体 + 级联单位级附属
+            //    注：`removeById` 已被本类覆写，会一并处理 `party` / `party_tenant` 镜像的删除
+            removeById(partyId);
+            cascadeSubjectChildren(partyId);
+        }
+
+        if (targetRole != null) {
+            cascadeRoleChildren(partyId, targetRole);
+        }
+    }
+
+    /** 逗号分隔的多身份 → 列表（去空白项） */
+    private static List<String> splitRoles(String roles) {
+        List<String> out = new ArrayList<>();
+        if (!StringUtils.hasText(roles)) {
+            return out;
+        }
+        for (String r : roles.split(",")) {
+            String t = r.trim();
+            if (!t.isEmpty()) {
+                out.add(t);
+            }
+        }
+        return out;
+    }
+
+    /**
+     * 单位级附属：主体不存在就没有意义的从属数据，**只在整体软删时**级联。
+     *
+     * <p>注意 `biz_party_contact` 是「单位 × 联系人」的**关联行**（联系人是独立实体，
+     * 可挂多个单位）⇒ 这里只软删关联行，**不删联系人本体**。</p>
+     */
+    private void cascadeSubjectChildren(Long partyId) {
+        partyContactMapper.delete(new LambdaQueryWrapper<PartyContact>()
+                .eq(PartyContact::getPartyId, partyId));
+        partyAttachmentMapper.delete(new LambdaQueryWrapper<PartyAttachment>()
+                .eq(PartyAttachment::getPartnerId, partyId));
+    }
+
+    /**
+     * 身份级附属：摘掉某一重身份时，把只属于该身份的关联一并软删。
+     * （供应商扩展行由 `erp-supplier-portal` 自己处理，见 {@link #removeParty} 的说明。）
+     */
+    private void cascadeRoleChildren(Long partyId, String role) {
+        switch (role) {
+            case PartyService.ROLE_CUSTOMER -> partyCustomerGradeMapper.delete(
+                    new LambdaQueryWrapper<PartyCustomerGrade>().eq(PartyCustomerGrade::getPartyId, partyId));
+            case PartyService.ROLE_SUPPLIER -> partySupplierGradeMapper.delete(
+                    new LambdaQueryWrapper<PartySupplierGrade>().eq(PartySupplierGrade::getPartyId, partyId));
+            case PartyService.ROLE_LOGISTICS -> partyLogisticsGradeMapper.delete(
+                    new LambdaQueryWrapper<PartyLogisticsGrade>().eq(PartyLogisticsGrade::getPartyId, partyId));
+            default -> {
+                // 未识别身份：无身份级附属需要级联
+            }
+        }
     }
 
     @Override

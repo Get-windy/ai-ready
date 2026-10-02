@@ -13,6 +13,7 @@
 
       <BillFormPage
         v-model="formData"
+        :mode="isLocked ? 'view' : undefined"
         :header="headerConfig"
         :basic-info-fields="basicInfoFields"
         :summary="summaryConfig"
@@ -47,17 +48,17 @@
             <template #actionCell="{ index, empty }">
               <template v-if="!empty">
                 <a-space :size="2">
-                  <a-button type="link" size="small" class="action-add-btn" @click="handleInsertProduct(index)">
+                  <a-button type="link" size="small" class="action-add-btn" :disabled="isLocked" @click="handleInsertProduct(index)">
                     <PlusCircleOutlined />
                   </a-button>
-                  <a-button type="link" size="small" class="action-del-btn" @click="handleRemoveProduct(index)">
+                  <a-button type="link" size="small" class="action-del-btn" :disabled="isLocked" @click="handleRemoveProduct(index)">
                     <MinusCircleOutlined />
                   </a-button>
                 </a-space>
               </template>
               <template v-else>
                 <a-space :size="2">
-                  <a-button type="link" size="small" class="action-add-btn" @click="handleAddProduct()">
+                  <a-button type="link" size="small" class="action-add-btn" :disabled="isLocked" @click="handleAddProduct()">
                     <PlusCircleOutlined />
                   </a-button>
                   <a-button type="link" size="small" class="action-del-btn" disabled>
@@ -215,6 +216,7 @@ import { purchaseReturnApi } from '@/api/erp'
 import { PRODUCT_PURCHASE_DEFAULTS } from '@/utils/productDefaults'
 import request from '@/utils/request'
 import { useUserStore } from '@/stores/user'
+import type { ColumnsType } from 'ant-design-vue/es/table'
 
 defineOptions({ name: 'PurchaseReturnForm' })
 
@@ -259,7 +261,7 @@ const orderList = ref<any[]>([])
 const orderPagination = reactive({ current: 1, pageSize: 10, total: 0 })
 const selectedOrder = ref<any>(null)
 
-const orderSelectColumns = [
+const orderSelectColumns: ColumnsType<any> = [
   { title: '订单编号', dataIndex: 'orderNo', key: 'orderNo', width: 160 },
   { title: '供应商', dataIndex: 'supplierName', key: 'supplierName', width: 160 },
   { title: '订单日期', dataIndex: 'orderDate', key: 'orderDate', width: 110 },
@@ -398,6 +400,7 @@ const {
   optionRefs,
   filterOption,
   effectiveMode,
+  isLocked,
   handleAddProduct,
   handleRemoveProduct,
   handleFieldChange: baseFieldChange,
@@ -479,6 +482,8 @@ const {
     { key: 'returnType', label: '退货类型', type: 'select', required: true },
   ],
   productDefaults: PRODUCT_PURCHASE_DEFAULTS,
+  // 非草稿单据 = 已进入审批/执行流程：前端整页只读（后端同样拒绝修改）
+  lockWhen: fd => !!fd?.id && Number(fd?.status ?? 0) !== 0,
   onFieldChange: (fieldKey, val, fd) => {
     if (fieldKey === 'supplierId') {
       const s: any = optionRefs.suppliers.find((x: any) => x.id === val)
@@ -620,7 +625,7 @@ if (formData.status === undefined) formData.status = 0
 const currentStatus = computed(() => Number(formData.status ?? 0))
 const statusText = computed(() => RETURN_STATUS_MAP[currentStatus.value]?.text || '草稿')
 const statusColor = computed(() => RETURN_STATUS_MAP[currentStatus.value]?.color || 'default')
-const isLocked = computed(() => effectiveMode.value === 'edit' && currentStatus.value !== 0)
+// isLocked 由 useBillForm 的 lockWhen 提供（非草稿 = 整页只读），此处不再本地定义
 
 const totalCostAmount = computed(() =>
   formData.products.reduce((s: number, p: any) => s + ((p.quantity || 0) * (p.costPrice || 0)), 0)
@@ -755,10 +760,11 @@ const footerConfig = computed<BillFooterConfig>(() => ({
   amountLabel: '本单金额',
   amountValue: `¥${totalWithTax.value.toFixed(2)}`,
   amountHighlight: true,
-  draftBtnText: '保存草稿',
-  draftShortcut: 'Ctrl+S',
-  primaryBtnText: '提交审批',
-  primaryShortcut: 'Ctrl+Enter',
+  // 非草稿单据不显示「保存草稿 / 提交审批」按钮（后端亦拒绝修改，此处是入口层拦截）
+  draftBtnText: isLocked.value ? undefined : '保存草稿',
+  draftShortcut: isLocked.value ? undefined : 'Ctrl+S',
+  primaryBtnText: isLocked.value ? undefined : '提交审批',
+  primaryShortcut: isLocked.value ? undefined : 'Ctrl+Enter',
   saving: saving.value,
 }))
 

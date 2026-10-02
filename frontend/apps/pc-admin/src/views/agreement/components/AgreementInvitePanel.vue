@@ -179,7 +179,7 @@
         </template>
         <template v-else-if="column.key === 'action'">
           <a-tooltip
-            v-if="canRevoke(record)"
+            v-if="canRevoke(asInvite(record))"
             title="撤回后链接立即失效（与「已过期」「已领取」是三种不同的失效）"
             placement="bottom"
           >
@@ -188,7 +188,7 @@
               type="link"
               size="small"
               danger
-              @click="handleRevoke(record)"
+              @click="handleRevoke(asInvite(record))"
             >
               撤回
             </a-button>
@@ -197,7 +197,7 @@
             v-else
             class="ainv-muted"
           >
-            {{ revokeBlockReason(record) }}
+            {{ revokeBlockReason(asInvite(record)) }}
           </span>
         </template>
       </template>
@@ -377,6 +377,10 @@ async function copy(text: string, what: string) {
 }
 
 // ── 邀请记录 ──
+/** 表格 slot 的 record 由 antdv 推断为 Record<string, any>，此处收窄回 AgreementInvite（运行时即同一对象） */
+function asInvite(record: Record<string, any>): AgreementInvite {
+  return record as AgreementInvite
+}
 function canRevoke(record: AgreementInvite): boolean {
   return record.status === 0
 }

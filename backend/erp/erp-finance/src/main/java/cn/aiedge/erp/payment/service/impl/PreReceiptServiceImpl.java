@@ -118,15 +118,15 @@ public class PreReceiptServiceImpl extends ServiceImpl<PreReceiptMapper, PreRece
         // Record capital flow
         capitalFlowService.recordPreReceiptFlow(receipt);
 
-        // Call accounting service to create receipt voucher
+        // 预收专用记账：贷 2203 预收账款（负债），不得复用收款逻辑记成 1122 应收账款。
+        // 预收不核销应收，故走 postPreReceiptVoucher（无 receivableId 参数）。
         try {
-            paymentAccountingService.postReceiptVoucher(
+            paymentAccountingService.postPreReceiptVoucher(
                     receipt.getId(),
                     receipt.getPreReceiptNo(),
                     String.valueOf(receipt.getCustomerId()),
                     receipt.getCustomerName(),
-                    nvl(receipt.getAmount()),
-                    null
+                    nvl(receipt.getAmount())
             );
         } catch (Exception e) {
             // 记账失败必须回滚，不允许「单据已提交、凭证缺失」的中间态（对齐 SAP 同一 LUW 语义）。
@@ -199,15 +199,14 @@ public class PreReceiptServiceImpl extends ServiceImpl<PreReceiptMapper, PreRece
         // 记录资金流水（资金实收=本次预收）
         capitalFlowService.recordPreReceiptFlow(receipt);
 
-        // 记账生成凭证（KJPZ-，2203 预收账款，资金实收）
+        // 记账生成凭证（KJPZ-，2203 预收账款，资金实收）——预收专用记账，不核销应收。
         try {
-            paymentAccountingService.postReceiptVoucher(
+            paymentAccountingService.postPreReceiptVoucher(
                     receipt.getId(),
                     receipt.getPreReceiptNo(),
                     String.valueOf(receipt.getCustomerId()),
                     receipt.getCustomerName(),
-                    nvl(receipt.getAmount()),
-                    null
+                    nvl(receipt.getAmount())
             );
         } catch (Exception e) {
             // 记账失败必须回滚，不允许「单据已提交、凭证缺失」的中间态（对齐 SAP 同一 LUW 语义）。
@@ -247,6 +246,12 @@ public class PreReceiptServiceImpl extends ServiceImpl<PreReceiptMapper, PreRece
         PreReceipt preReceipt = getById(preReceiptId);
         if (preReceipt == null) {
             throw BusinessException.notFound("预收款单不存在");
+        }
+        // 状态前置（原先只校金额、不看状态），口径与同类的 confirm/void 一致：
+        // 只有「已记账(confirmed) / 已收款(received)」可冲抵；draft 尚未记账，
+        // 已 offset 的再冲抵会把已完结的余额重算一遍。
+        if (!STATUS_CONFIRMED.equals(preReceipt.getStatus()) && !"received".equals(preReceipt.getStatus())) {
+            throw BusinessException.badRequest("只有已记账或已收款状态的预收款单可以冲抵，当前状态: " + preReceipt.getStatus());
         }
 
         calculateRemaining(preReceiptId);

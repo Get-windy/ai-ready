@@ -6,7 +6,6 @@ import router from './router'
 import { setupI18n } from './locales'
 import { initErrorReporter } from './utils/errorReporter'
 import { permission, role } from './directives/permission'
-import { initFeatureFlags, getFeatureFlagService } from '@/utils/featureFlags'
 import { initSentry, setSentryUser, clearSentryUser } from '@/utils/sentry'
 import { trackPageLoad, setupRouteTracking } from '@/utils/performanceMonitor'
 import { useUserStore } from '@/stores/user'
@@ -31,9 +30,6 @@ import './styles/index.css'
 import './styles/accessibility.css'
 import './styles/table-grid-overrides.css'
 
-// 初始化 Feature Flags
-initFeatureFlags()
-
 dayjs.locale('zh-cn')
 
 // 创建 Pinia 实例
@@ -49,9 +45,6 @@ app.use(pinia)
 // 注册指令
 app.directive('permission', permission)
 app.directive('role', role)
-
-// 提供 Feature Flag 服务（全局注入，组件可通过 inject 获取）
-app.provide('featureFlagService', getFeatureFlagService())
 
 // 初始化错误上报器
 initErrorReporter(app, {

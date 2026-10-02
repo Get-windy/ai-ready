@@ -41,6 +41,14 @@ export interface DmsSettlement {
   pushCount?: number
   pushTraceId?: string
   ruleSnapshot?: string
+  /** 生成时命中的计费规则ID（NULL = 用全局缺省费率） */
+  ruleId?: number
+  /** 推送 ERP 生成的记账凭证号（KJPZ-…，幂等凭据） */
+  erpVoucherNo?: string
+  /** 推送 ERP 生成的应付单ID */
+  erpPayableId?: number
+  /** 推送 ERP 生成的应付单号 */
+  erpPayableNo?: string
   remark?: string
   createTime?: string
 }

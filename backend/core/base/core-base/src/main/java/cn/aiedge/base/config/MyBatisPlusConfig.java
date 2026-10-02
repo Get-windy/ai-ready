@@ -89,13 +89,39 @@ public class MyBatisPlusConfig {
         // 触发执行报参数非法」（2026-09-14 实踩）
         "scheduled_task",
         "scheduled_task_log",
-        // 工作流四表：多租户拦截属 P1 未实现项（见 AGENTS.md 核心差距），
-        // 现阶段由 WorkflowServiceImpl 按 X-Tenant-Id 显式过滤；自动注入会使
-        // 启动种子判重（tenant_id = null 永不匹配）与空租户会话下的可见性失效
+        // ================== 工作流四表「按表分治」（审计 B1 / 决策 D-2，2026-10-02） ==================
+        // 这四张表**不是一类**，此前整批登记在本清单里（一律靠 Service 手写条件）是错的口径。
+        //
+        // ① `workflow_definition` / `workflow_node` —— **共享定义 + 租户覆盖**，保留显式过滤，**继续忽略**：
+        //    系统级内置流程（WorkflowSeedRunner 与迁移种子）落在 `tenant_id = 0`，
+        //    租户自建流程落本租户 ⇒ 读口径必须是 `tenant_id IN (:当前租户, 0)`，
+        //    写口径必须落当前租户（见 WorkflowServiceImpl#getWorkflowDefinition 系列）。
+        //    若让插件自动注入 `tenant_id = <会话租户>`，内置流程（全 0）对任何租户会话都读不到，
+        //    「按编码发起流程 / 查看内置流程设计」会整体失效 —— 这是"表建了却读不出来"的经典形态。
+        //    ⚠️ 另一后果：启动种子判重（`process_code` 查重）与空租户会话下的可见性同样会失效。
+        //    ⇒ **不给这两张表加自动注入**（D-2 拍板）。
+        //
+        // ② `workflow_instance` / `workflow_task` —— **在途实例与待办，没有"共享"语义**，已移出本清单：
+        //    一条审批实例只可能属于某一个租户，不存在"全局默认实例"。挂着 `tenant_id = 0`
+        //    只是历史脏值（V11.589.0 已把两表的 0 行回填为 1，并把列默认值收口到 1）。
+        //    ⇒ 纳入**强制租户隔离**：读/改由本插件按会话租户自动注入
+        //      （SELECT / UPDATE / DELETE），INSERT 由 processInsert 兜底盖章；
+        //      `selectById / updateById / selectPage / selectCount / selectMaps` 这些
+        //      "按 id 直取"的路径终于也有了归属校验（此前它们不带任何租户条件 = 任意租户可按 id 读改）。
+        //
+        //    ⚠️ 超管语义**保留**：AiReadyTenantLineInnerInterceptor#shouldSkip 第①支
+        //       （isTenantScopeExempt）让平台超管整体豁免 ⇒ 超管仍可跨租户巡检/切换租户，
+        //       这是有意的能力，不是漏洞。普通租户会话则由 `TenantHeaderInterceptor` 保证
+        //       `X-Tenant-Id == 会话租户`，故"头驱动"的显式条件与自动注入值一致，不会互相打架。
+        //
+        //    ⚠️ 已知陷阱（改造时按此处理）：本插件对手写 SQL / CTE **不生效或注入出错列**、
+        //       对 `inSql / apply` 内嵌 SQL 也不生效。因此这两张表的 4 条手写统计 SQL
+        //       （WorkflowInstanceMapper#selectOverallStats / #selectProcessDurations、
+        //        WorkflowTaskMapper#selectNodeDurations / #selectDailyTaskStats）
+        //        **逐条**加了 `@InterceptorIgnore(tenantLine = "true")` 并自行显式写 `tenant_id` 条件，
+        //       避开 JSqlParser 解析 `FILTER (WHERE ...)` / `INTERVAL` / 多表 JOIN 的风险。
         "workflow_definition",
         "workflow_node",
-        "workflow_instance",
-        "workflow_task",
         // 商城装修模板（商城 → 商城设置 → 商城装修）：
         // ⚠️ `shop_template` **无 tenant_id 列**（真库 information_schema 已核；V6.4.0 建表即无）。
         // 该表按设计是**平台共享**（「模板库」14 个行业模板为全租户共用，见 V11.366.0 注释），
@@ -120,8 +146,10 @@ public class MyBatisPlusConfig {
         // ⚠️ `biz_party_address` 已于 2026-09-29 从本清单**移除并 DROP**（V11.548.0）——
         //    它无实体、无写入、无读取（「往来单位多地址」从未实现），留着只是指向空表的死条目。
         //    见 docs/遗留孤儿表清理方案-20260929.md §2.3。
+        // ⚠️ `biz_party_transaction` 已于 2026-10-01 从本清单**移除并 DROP**（V11.580.0）——
+        //    它 0 行、无实体、无写入；此前唯一引用 `PartyMapper.hasTransactions` 是个恒 false
+        //    的死检查（查的表没人写），已改为查真实业务单据表 ⇒ 它成为真孤儿。
         "biz_party_role",
-        "biz_party_transaction",
         "biz_customer_grade_price",
         "biz_migration_log",
         // 通知记录（通知服务）：⚠️ **无 tenant_id 列**（真库 information_schema 已核，2026-09-22）。
@@ -222,6 +250,24 @@ public class MyBatisPlusConfig {
         "agreement_signature",
         "agreement_termination"
     ));
+
+    /**
+     * 该表是否**不参与**租户隔离自动注入（跳过租户插件）。
+     *
+     * <p>单独抽成 static 而不是内联在 {@code ignoreTable} 里：这是"哪张表被自动隔离"的**唯一判据**，
+     * 生产拦截器与单测必须查同一份清单 —— 否则单测构造一份自己的清单，改错清单时测试照样绿
+     * （等于没测）。{@code workflow_instance} / {@code workflow_task} 的"已移出清单"正是靠这条被断言。</p>
+     *
+     * @param tableName SQL 中的表名（大小写与写入的一致）
+     * @return true = 跳过注入（系统级/无租户维度的表）
+     */
+    public static boolean isTenantIgnoredTable(String tableName) {
+        if (tableName == null) {
+            return true;
+        }
+        // 无下划线的表名一律跳过（历史简单判断，保留原行为）
+        return IGNORE_TENANT_TABLES.contains(tableName) || !tableName.contains("_");
+    }
 
     /** 临时租户ID（ThreadLocal）- 用于登录等未认证场景 */
     private static final ThreadLocal<Long> TEMP_TENANT_ID = new ThreadLocal<>();
@@ -326,9 +372,9 @@ public class MyBatisPlusConfig {
 
             @Override
             public boolean ignoreTable(String tableName) {
-                // 跳过系统表和非多租户表
-                return IGNORE_TENANT_TABLES.contains(tableName)
-                    || !tableName.contains("_");  // 简单判断：无下划线的表名跳过
+                // 跳过系统表和非多租户表（判据收敛到 isTenantIgnoredTable，供单测复用同一口径，
+                // 避免"改清单忘了改判据"或两处口径漂移）
+                return isTenantIgnoredTable(tableName);
             }
 
             @Override

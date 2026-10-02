@@ -352,17 +352,37 @@ public class EnhancedNotificationServiceImpl implements NotificationService {
         return recordMapper.countByReceiverIdAndReadStatus(userId, NotificationRecord.READ_UNREAD);
     }
 
+    /** 当前登录用户；无会话上下文（内部/定时调用）返回 null */
+    private Long currentUserIdOrNull() {
+        try {
+            return cn.dev33.satoken.stp.StpUtil.getLoginIdAsLong();
+        } catch (Exception e) {
+            return null;
+        }
+    }
+
+    /**
+     * 该通知是否属于当前登录用户。
+     *
+     * <p>无会话上下文时放行（内部/定时调用），有会话时**必须** receiverId 匹配 ——
+     * 原先 markAsRead / deleteNotification 只按记录 id 取数，同租户内可标记、删除<b>他人</b>通知（BOLA）。</p>
+     */
+    private boolean isOwnRecord(NotificationRecord record) {
+        Long uid = currentUserIdOrNull();
+        return uid == null || uid.equals(record.getReceiverId());
+    }
+
     @Override
     @Transactional(rollbackFor = Exception.class)
     public boolean markAsRead(Long recordId) {
         NotificationRecord record = recordMapper.selectById(recordId);
-        if (record != null) {
-            record.setReadStatus(NotificationRecord.READ_READ);
-            record.setReadTime(LocalDateTime.now());
-            saveRecord(record);
-            return true;
+        if (record == null || !isOwnRecord(record)) {
+            return false;
         }
-        return false;
+        record.setReadStatus(NotificationRecord.READ_READ);
+        record.setReadTime(LocalDateTime.now());
+        saveRecord(record);
+        return true;
     }
 
     @Override
@@ -375,6 +395,10 @@ public class EnhancedNotificationServiceImpl implements NotificationService {
     @Override
     @Transactional(rollbackFor = Exception.class)
     public boolean deleteNotification(Long recordId) {
+        NotificationRecord record = recordMapper.selectById(recordId);
+        if (record == null || !isOwnRecord(record)) {
+            return false;
+        }
         recordMapper.deleteById(recordId);
         return true;
     }
@@ -382,6 +406,15 @@ public class EnhancedNotificationServiceImpl implements NotificationService {
     @Override
     @Transactional(rollbackFor = Exception.class)
     public boolean deleteNotifications(List<Long> ids) {
+        if (ids == null || ids.isEmpty()) {
+            return false;
+        }
+        // 批量入口不能比单条宽：混进一条他人通知就整批拒绝
+        for (NotificationRecord r : recordMapper.selectBatchIds(ids)) {
+            if (!isOwnRecord(r)) {
+                return false;
+            }
+        }
         recordMapper.deleteBatchIds(ids);
         return true;
     }

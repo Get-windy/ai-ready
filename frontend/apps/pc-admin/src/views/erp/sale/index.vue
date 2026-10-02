@@ -54,7 +54,9 @@
                 <a-space :size="4">
                   <a-button v-if="record.status >= 4" type="link" size="small" @click="handlePayment(record)">收款</a-button>
                   <a-button type="link" size="small" @click="handleCancel(record)">取消</a-button>
-                  <a-button type="link" size="small" @click="goEdit(record.id)">修改</a-button>
+                  <!-- 修改：仅草稿 —— 与 form.vue 的 lockWhen(status !== 0) 及后端 updateOrder(仅 status=0 可改) 同口径。
+                       非草稿单仍可从「更多 → 详情」进入只读页。 -->
+                  <a-button v-if="record.status === 0" type="link" size="small" @click="goEdit(record.id)">修改</a-button>
                   <a-dropdown>
                     <a-button type="link" size="small">更多<DownOutlined /></a-button>
                     <template #overlay>
@@ -1331,10 +1333,17 @@ function handleBatchPickComplete() {
     content: `确定要对 ${selectedRows.value.length} 条订单执行拣完发货吗？`,
     onOk: async () => {
       try {
-        for (const row of selectedRows.value) {
-          await saleOrderApi.ship(Number(row.id), 0)
+        // 仓库取行上的 warehouseId（后端按仓库扣库存）：
+        // 原先写死 0 会让订单置「已发货」而库存一点没动（异常被吞）。
+        const noWarehouse = selectedRows.value.filter((r: any) => !r.warehouseId)
+        if (noWarehouse.length) {
+          message.warning(`有 ${noWarehouse.length} 条订单缺少仓库，无法发货，已跳过`)
         }
-        message.success(`已完成 ${selectedRows.value.length} 条订单发货`)
+        const shipRows = selectedRows.value.filter((r: any) => !!r.warehouseId)
+        for (const row of shipRows) {
+          await saleOrderApi.ship(Number(row.id), Number(row.warehouseId))
+        }
+        message.success(`已完成 ${shipRows.length} 条订单发货`)
         fetchData()
       } catch (e: any) {
         message.error(e?.response?.data?.message || '批量发货失败')
@@ -1554,7 +1563,12 @@ function handlePickShip(record: any) {
     title: '确认拣完发货',
     content: `确定要对订单 ${record.orderNo} 执行拣完发货吗？`,
     onOk: async () => {
-      try { await saleOrderApi.ship(record.id, 0); message.success('发货成功'); fetchData() }
+      try {
+        // 仓库取行上的 warehouseId，不再硬编码 0（否则订单已发货但库存未扣）
+        if (!record.warehouseId) { message.warning('订单缺少仓库，无法发货'); return }
+        await saleOrderApi.ship(record.id, Number(record.warehouseId))
+        message.success('发货成功'); fetchData()
+      }
       catch (e: any) { message.error(e?.response?.data?.message || '发货失败') }
     },
   })

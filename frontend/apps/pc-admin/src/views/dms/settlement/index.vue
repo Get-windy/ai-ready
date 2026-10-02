@@ -884,6 +884,7 @@ import { settlementApi, type DmsSettlement, type DmsSettlementItem, type DmsSett
 import { channelApi } from '@/api/dms/channel'
 import { riderApi } from '@/api/dms/rider'
 import { mdRouteApi } from '@/api/md'
+import type { RuleObject } from 'ant-design-vue/es/form'
 
 const TABS = [
   { key: 'settlement', label: '结算单' },
@@ -1270,7 +1271,7 @@ const ruleForm = reactive<Record<string, any>>({
   timeSurchargeRate: 1.5, urgentSurcharge: 10, settleCycle: 1,
   effectiveStart: undefined, effectiveEnd: undefined, priority: 100, status: 1, remark: ''
 })
-const ruleRules = {
+const ruleRules: Record<string, RuleObject | RuleObject[]> = {
   ruleName: [{ required: true, message: '请输入规则名称', trigger: 'blur' }],
   targetType: [{ required: true, message: '请选择结算对象', trigger: 'change' }]
 }

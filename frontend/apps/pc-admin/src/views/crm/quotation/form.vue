@@ -496,6 +496,7 @@
                     :min-rows="0"
                     :row-key="'__key'"
                     :summary-columns="itemSummaryColumns"
+                    :view-mode="!editable"
                     storage-key="crm-quotation-form-item-columns"
                     global-config-key="crm-quotation-form-item-columns"
                   >

@@ -418,6 +418,10 @@ BILL_TYPE_HEADER_OVERRIDES: Dict[str, List[HeaderRule]] = {
     ],
     "903": [
         ("billdate", ["doc_date"], "to_date"),
+        # 「往来单位费用 / 内部费用」：源里**没有**这个字段，由 adapter 按「有没有往来单位」
+        # 派生进 source_record 的 `expense_type`（见 ai_ready/adapter.py 的说明），
+        # 这里只需要把它落到目标表同名同口径的列上。
+        ("expense_type", ["expense_type"], "to_int"),
         # ── 付款资金账户（这笔费用从哪个账户支出、各支出多少）──
         # ql361 用 `afullnameN`（账户名）+ `moneyN`（金额）表达，实测列表行有
         # `afullname1='蚂蚁花呗' / money1=2062.13`；目标表 `erp_expense_doc` 正好
@@ -969,7 +973,12 @@ DETAIL_FIELD_MAPPINGS: Dict[str, List[DetailRule]] = {
         ("expiredate",    ["expiry_date", "validity_date"],    "to_date"),
 
         # ── 数量（订货 / 出库 / 入库 / 拣货 / 未完成）──
-        ("qty",           ["quantity", "order_quantity"],      "to_float"),
+        # 退货类明细表（602 退货单 / 605 退货申请 / 502 采购退货）没有 quantity，
+        # 它的"本行数量"列叫 return_quantity ⇒ 追加候选，否则退货明细的数量永远是空。
+        # ⚠️ 抽盘单（709）的 qty 是**账面数量**（→ stock_quantity），不是本行的通用候选，
+        #    它走下面的 709 专属规则；此处**不要**把 stock_quantity 加进来，
+        #    否则其它表一旦有同名列会被误配。
+        ("qty",           ["quantity", "order_quantity", "return_quantity"], "to_float"),
         ("outqty",        ["outbound_quantity", "shipped_quantity",
                            "shipped_quantity_detail"],         "to_float"),
         ("pickqty",       ["picked_quantity"],                 "to_float"),
@@ -984,7 +993,9 @@ DETAIL_FIELD_MAPPINGS: Dict[str, List[DetailRule]] = {
         ("qtyrate",       ["conversion_relation"],             "to_str"),
 
         # ── 价格 ──
-        ("price",         ["unit_price"],                      "to_float"),
+        # 单价：`price` 兜底是为了 wms_borrow_order_item（借出单，列名就叫 price）；
+        # 放在最后 ⇒ 只有前两个都不存在的表才会用到它。
+        ("price",         ["unit_price", "unit_cost", "price"],  "to_float"),
         ("mprice",        ["small_unit_price"],                "to_float"),
         ("taxedprice",    ["unit_price_with_tax"],             "to_float"),
         ("initmprice",    ["original_price"],                  "to_float"),
@@ -992,7 +1003,8 @@ DETAIL_FIELD_MAPPINGS: Dict[str, List[DetailRule]] = {
         ("retailprice",   ["retail_price"],                    "to_float"),
         ("recentsaleprice", ["latest_sale_price"],             "to_float"),
         ("presaleprice",  ["wholesale_price"],                 "to_float"),
-        ("costprice",     ["cost_price"],                      "to_float"),
+        # 成本价：各表列名不统一（成本调价单叫 old/new_cost 是特例，见 707 专属规则）
+        ("costprice",     ["cost_price", "unit_cost", "ref_cost_price"], "to_float"),
 
         # ── 金额 ──
         ("totalmoney",    ["amount", "line_amount"],           "to_float"),
@@ -1001,7 +1013,8 @@ DETAIL_FIELD_MAPPINGS: Dict[str, List[DetailRule]] = {
         ("discountamount", ["discount_amount"],                "to_float"),
         ("discountmoney", ["discounted_amount"],               "to_float"),
         ("discountmoney1", ["favorable_amount"],               "to_float"),
-        ("costmoney",     ["cost_amount"],                     "to_float"),
+        # 成本金额：退货类明细表没有 cost_amount，叫 ref_cost_amount（参考成本金额）
+        ("costmoney",     ["cost_amount", "ref_cost_amount"],  "to_float"),
         ("costgrossprofit", ["gross_profit"],                  "to_float"),
 
         # ── 折扣 / 税率 ──
@@ -1023,6 +1036,38 @@ DETAIL_FIELD_MAPPINGS: Dict[str, List[DetailRule]] = {
         ("remark",        ["remark"],                          "none_if_empty"),
         ("comment",       ["line_attribute"],                  "none_if_empty"),
     ],
+
+    # ── 707 成本调价单：明细行的语义是「原成本 → 新成本 → 差额」，**不是**通用商品行 ──
+    # 目标表 erp_stock_cost_adjust_item 的列是 current_quantity / old_cost / new_cost /
+    # old_amount / new_amount / diff_amount，通用候选（quantity / unit_price / amount…）
+    # 一个都对不上 ⇒ 落库时被 `_filter_by_columns` 全裁掉，明细行只剩商品名与批次
+    # （2026-09-30 实测：该表 15 处核心字段落空）。
+    # 源字段取自 getfulldata 的 body 实测（tools/ql361-detail-peek.py 707）：
+    #   qty=30.0  precostprice=28.1177  newcostprice=25.0
+    #   precostmoney=843.53  newcostmoney=750.0  totalmoney=-93.53（差额）
+    "707": [
+        ("qty",          ["current_quantity"], "to_float"),
+        ("precostprice", ["old_cost"],         "to_float"),
+        ("newcostprice", ["new_cost"],         "to_float"),
+        ("precostmoney", ["old_amount"],       "to_float"),
+        ("newcostmoney", ["new_amount"],       "to_float"),
+        ("totalmoney",   ["diff_amount"],      "to_float"),
+        ("mqty",         ["piece_quantity"],   "to_float"),
+    ],
+
+    # ── 709 抽盘：明细行是「账面 / 实盘 / 差异」，列名同样是抽盘专用的 ──
+    # erp_stock_take_item：stock_quantity(账面) / check_quantity(实盘) / diff_quantity(差异)
+    # / cost_price / diff_amount。
+    # 源字段取自 getfulldata 的 body 实测（tools/ql361-detail-peek.py 709）：
+    #   qty=6.0(账面)  realqty=4.0(实盘)  offsetqty=2.0(差异)
+    #   costprice=44.5  offsetmoney=89.0(差异金额)
+    "709": [
+        ("qty",        ["stock_quantity"],  "to_float"),
+        ("realqty",    ["check_quantity"],  "to_float"),
+        ("offsetqty",  ["diff_quantity"],   "to_float"),
+        ("costprice",  ["cost_price"],      "to_float"),
+        ("offsetmoney", ["diff_amount"],    "to_float"),
+    ],
 }
 
 
@@ -1038,7 +1083,7 @@ def map_detail_row(bill_type: str, row: Dict[str, Any]) -> Dict[str, Any]:
         {目标列名: 值}；只包含非 None 值。返回值可能含目标表不存在的列名，
         由调用方的 `_filter_by_columns` 裁剪。
     """
-    field_list = DETAIL_FIELD_MAPPINGS.get(bill_type) or DETAIL_FIELD_MAPPINGS["*"]
+    field_list = detail_rule_list(bill_type)
     data: Dict[str, Any] = {}
     for ql361_field, targets, transform_name in field_list:
         raw = row.get(ql361_field)
@@ -1089,9 +1134,27 @@ def header_mapped_sources(bill_type: str) -> set[str]:
     return {src for src, _t, _f in header_rules(bill_type)}
 
 
+def detail_rule_list(bill_type: str) -> List[DetailRule]:
+    """
+    某单据类型的**明细映射规则**（通用 + 专属，专属的同名源字段覆盖通用）。
+
+    ⚠️ 口径必须与 `tools/seed-sync-field-mappings.py` 的 `collect_bill_mappings` 一致。
+    原先这里写的是 `DETAIL_FIELD_MAPPINGS.get(bill_type) or DETAIL_FIELD_MAPPINGS["*"]`
+    —— 专属规则**替换**通用规则。对 707 成本调价 / 709 抽盘这类"核心列名与通用商品行不同、
+    但商品名/规格/批次仍走通用规则"的单据，会在「DB 映射缺失」的兜底路径下把商品行信息
+    整段丢掉，两条路径行为不一致（2026-09-30 修正）。
+    """
+    merged: Dict[str, DetailRule] = {}
+    for src, targets, conv in DETAIL_FIELD_MAPPINGS.get("*", []):
+        merged[src] = (src, targets, conv)
+    for src, targets, conv in DETAIL_FIELD_MAPPINGS.get(bill_type, []):
+        merged[src] = (src, targets, conv)
+    return list(merged.values())
+
+
 def detail_mapped_sources(bill_type: str) -> set[str]:
     """明细映射**声明消费**的源字段名"""
-    field_list = DETAIL_FIELD_MAPPINGS.get(bill_type) or DETAIL_FIELD_MAPPINGS["*"]
+    field_list = detail_rule_list(bill_type)
     return {src for src, _t, _f in field_list}
 
 

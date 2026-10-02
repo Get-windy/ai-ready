@@ -491,7 +491,7 @@ async function handleCancel(record: any) {
 const { printDialogRef, printData, handlePrint } = useListPrint({
   pageCode: 'wh-move-order-list',
   title: '移库单',
-  columns: () => currentColumns,
+  columns: () => currentColumns.value,
   rows: () => tableData.value,
   emptyTip: '没有可打印的数据',
 })

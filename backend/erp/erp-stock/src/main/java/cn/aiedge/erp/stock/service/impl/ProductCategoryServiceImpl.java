@@ -9,7 +9,9 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.stream.Collectors;
 
 /**
@@ -26,7 +28,32 @@ public class ProductCategoryServiceImpl extends ServiceImpl<ProductCategoryMappe
     public List<ProductCategory> getCategoryTree() {
         // 获取所有分类,在内存中构建树
         List<ProductCategory> all = productCategoryMapper.selectAllOrdered();
-        return buildTree(all, 0L);
+        // 一次性取各分类的商品数后在内存回填，替代原先「每个节点查一次」的 N+1
+        return buildTree(all, 0L, loadProductCountMap());
+    }
+
+    /**
+     * 一次查询各分类下的商品数（category_id → 商品数）。
+     * <p>
+     * 原 buildTree 对每个节点调一次 countProductByCategory：158 个分类 = 158 次数据库往返。
+     * 改为一条 GROUP BY 查询；结果中没有的分类即商品数为 0。
+     */
+    private Map<Long, Integer> loadProductCountMap() {
+        Map<Long, Integer> counts = new HashMap<>();
+        List<Map<String, Object>> rows = productCategoryMapper.countProductGroupByCategory();
+        if (rows == null) {
+            return counts;
+        }
+        for (Map<String, Object> row : rows) {
+            Object categoryId = row.get("category_id");
+            Object cnt = row.get("cnt");
+            // category_id 为 NULL 的商品（未分类）不属于任何节点，跳过
+            if (categoryId == null) {
+                continue;
+            }
+            counts.put(((Number) categoryId).longValue(), cnt != null ? ((Number) cnt).intValue() : 0);
+        }
+        return counts;
     }
 
     @Override
@@ -127,17 +154,19 @@ public class ProductCategoryServiceImpl extends ServiceImpl<ProductCategoryMappe
 
     /**
      * 构建分类树
+     *
+     * @param productCountMap 各分类的商品数（由 {@link #loadProductCountMap()} 一次查出）
      */
-    private List<ProductCategory> buildTree(List<ProductCategory> all, Long parentId) {
+    private List<ProductCategory> buildTree(List<ProductCategory> all, Long parentId, Map<Long, Integer> productCountMap) {
         List<ProductCategory> children = all.stream()
                 .filter(c -> parentId.equals(c.getParentId()))
                 .collect(Collectors.toList());
 
         for (ProductCategory category : children) {
-            List<ProductCategory> subs = buildTree(all, category.getId());
+            List<ProductCategory> subs = buildTree(all, category.getId(), productCountMap);
             category.setChildren(subs);
-            // 统计产品数量
-            Integer count = productCategoryMapper.countProductByCategory(category.getId());
+            // 统计产品数量：直接取一次 GROUP BY 的结果，缺省即 0
+            Integer count = productCountMap.get(category.getId());
             category.setProductCount(count != null ? count : 0);
         }
         return children;

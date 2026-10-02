@@ -5,6 +5,7 @@
 
       <BillFormPage
         v-model="formData"
+        :mode="isLocked ? 'view' : undefined"
         :header="headerConfig"
         :basic-info-fields="basicInfoFields"
         :summary="summaryConfig"
@@ -25,9 +26,9 @@
           >
             <template #actionCell="{ index, empty }">
               <a-space :size="2">
-                <a-button v-if="!empty" type="link" size="small" class="action-add-btn" @click="handleInsertDetail(index)"><PlusCircleOutlined /></a-button>
-                <a-button v-if="!empty" type="link" size="small" class="action-del-btn" @click="handleRemoveDetail(index)"><MinusCircleOutlined /></a-button>
-                <a-button v-else type="link" size="small" class="action-add-btn" @click="handleAddDetail()"><PlusCircleOutlined /></a-button>
+                <a-button v-if="!empty" type="link" size="small" class="action-add-btn" :disabled="isLocked" @click="handleInsertDetail(index)"><PlusCircleOutlined /></a-button>
+                <a-button v-if="!empty" type="link" size="small" class="action-del-btn" :disabled="isLocked" @click="handleRemoveDetail(index)"><MinusCircleOutlined /></a-button>
+                <a-button v-else type="link" size="small" class="action-add-btn" :disabled="isLocked" @click="handleAddDetail()"><PlusCircleOutlined /></a-button>
               </a-space>
             </template>
           </BillDetailTable>
@@ -135,11 +136,15 @@ async function getById(id: number) {
   }
 }
 
-const { formData, loadingOptions, saving, optionRefs, filterOption,
+const { formData, loadingOptions, saving, isLocked, optionRefs, filterOption,
   handleFieldChange: baseFieldChange } = useBillForm({
-  api: { create: (d: any) => putawayApi.save({ ...d, status: 0 }), update: (id: number, d: any) => putawayApi.update({ ...d, id }), getById },
+  api: { create: (d: any) => putawayApi.save({ ...d, status: 0 }), update: (id: number, d: any) => putawayApi.update({ ...d, id, status: Number(formData.status ?? 0) }), getById },
   redirectPath: '/wms/putaway',
   optionTypes: ['warehouses', 'users', 'products'],
+  // 整页只读的判定：非草稿(0) 且非异常(4)。4=异常 由通用 WmsTaskStatus 定义（收货单已实装，上架单本身只跑 0-3），
+  // 这里一并放开的口径是「状态一旦为 4/未知，界面必须留一个人工修复入口」，而不是把它永久锁死；
+  // 后端 updateTask 同步放开异常、只禁止状态回退。
+  lockWhen: fd => !!fd?.id && ![0, 4].includes(Number(fd?.status ?? 0)),
   fields: [{ key: 'warehouseId', label: '上架仓库', type: 'select', required: true }],
   productDefaults: { productId: undefined, productCode: '', productName: '', productSpec: '', productUnit: '', quantity: 0, fromLocationId: undefined, fromLocationCode: '', toLocationId: undefined, toLocationCode: '', batchNo: '', productionDate: undefined, validityDate: undefined },
   onFieldChange: (fieldKey, val, fd) => {
@@ -156,9 +161,10 @@ if (formData.status === undefined) formData.status = 0
 if (formData.details === undefined) formData.details = []
 
 const currentStatus = computed(() => Number(formData.status ?? 0))
-const isLocked = computed(() => editing.value && currentStatus.value !== 0)
+// isLocked（非草稿 = 整页只读）由上方 useBillForm 的 lockWhen 统一算出，页面不再自行定义
 
-const buildPayload = () => ({ taskNo: formData.taskNo || genTaskNo('PA'), sourceType: formData.sourceType ?? 0, sourceId: formData.sourceId, sourceOrderNo: formData.sourceOrderNo || '', warehouseId: formData.warehouseId, warehouseName: formData.warehouseName || '', remark: formData.remark || '', status: 0 })
+// 状态随单据现值回写：定死 0 会把异常(4)单在保存时悄悄退回「待处理」，且后端已禁止状态回退
+const buildPayload = () => ({ taskNo: formData.taskNo || genTaskNo('PA'), sourceType: formData.sourceType ?? 0, sourceId: formData.sourceId, sourceOrderNo: formData.sourceOrderNo || '', warehouseId: formData.warehouseId, warehouseName: formData.warehouseName || '', remark: formData.remark || '', status: Number(formData.status ?? 0) })
 const doSave = async () => {
   const payload = buildPayload()
   if (!payload.warehouseId) { message.warning('请选择上架仓库'); return }
@@ -253,7 +259,7 @@ async function saveDetails() {
 
 const headerConfig = computed<BillHeaderConfig>(() => ({ title: '上架单', orderNo: formData.orderNo, showAttachment: true, actions: availableActions(currentStatus.value).map(a => ({ key: a.key, label: a.label, icon: a.icon })) }))
 const summaryConfig = computed<SummaryRow[]>(() => [{ label: '上架数量', value: totalQty.value, statusLabel: statusText(currentStatus.value) }, { label: '商品行数', value: (formData.details || []).filter((d: any) => d.productId != null).length, divider: true }])
-const footerConfig = computed<BillFooterConfig>(() => ({ amountLabel: '上架数量', amountValue: totalQty.value.toString(), amountHighlight: true, draftBtnText: editing.value && currentStatus.value !== 0 ? undefined : '保存草稿', draftShortcut: editing.value && currentStatus.value !== 0 ? undefined : 'Ctrl+S', primaryBtnText: editing.value && currentStatus.value !== 0 ? '保存修改' : '保存单据', primaryShortcut: 'Ctrl+Enter', saving: saving.value }))
+const footerConfig = computed<BillFooterConfig>(() => ({ amountLabel: '上架数量', amountValue: totalQty.value.toString(), amountHighlight: true, draftBtnText: isLocked.value ? undefined : '保存草稿', draftShortcut: isLocked.value ? undefined : 'Ctrl+S', primaryBtnText: isLocked.value ? undefined : (editing.value ? '保存修改' : '保存单据'), primaryShortcut: isLocked.value ? undefined : 'Ctrl+Enter', saving: saving.value }))
 
 function currentUser() { return { userId: userStore.userId || 0, userName: currentUserName.value } }
 async function doAction(fn: () => Promise<any>, ok: string) { try { await fn(); message.success(ok); await refreshCurrent() } catch (e: any) { message.error(e?.message || '操作失败') } }

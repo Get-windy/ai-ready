@@ -1,6 +1,7 @@
 package cn.aiedge.erp.stock.controller;
 
 import cn.aiedge.base.vo.Result;
+import cn.aiedge.common.exception.BusinessException;
 import cn.aiedge.erp.stock.dto.GroupBuyActivityRowVO;
 import cn.aiedge.erp.stock.dto.GroupBuyOrderRowVO;
 import cn.aiedge.erp.stock.entity.GroupBuyActivity;
@@ -98,18 +99,48 @@ public class GroupBuyController {
     @SaCheckPermission("marketing:group-buy:update")
     @PutMapping("/{id}")
     public Result<Boolean> update(@PathVariable Long id, @RequestBody GroupBuyActivity activity) {
+        GroupBuyActivity exist = requireExist(id);
+        // ⚠️ 只有「未开始(DRAFT)」可改：进行中的团购正在按团价/起团人数/时限实时成团，
+        //    改关键字段会让先参团与后参团的人按两套规则成交（审计 09 模块 P1，PUT /{id} 直通）。
+        //    status 也不允许从这里改（启用/停用走 /status）。
+        if (!"DRAFT".equals(exist.getStatus())) {
+            throw BusinessException.badRequest("只有未开始的团购活动可以修改，当前状态: " + exist.getStatus());
+        }
         activity.setId(id);
+        activity.setStatus(null);
         return Result.ok(activityService.updateById(activity));
     }
+
+    /** 允许设置的目标状态（与前端 GROUP_STATUS_MAP 一致） */
+    private static final java.util.Set<String> ALLOWED_STATUS =
+            java.util.Set.of("DRAFT", "ACTIVE", "FINISHED", "CANCELLED");
 
     @Operation(summary = "变更活动状态")
     @SaCheckPermission("marketing:group-buy:update")
     @PutMapping("/{id}/status")
     public Result<Boolean> updateStatus(@PathVariable Long id, @RequestParam String status) {
+        GroupBuyActivity exist = requireExist(id);
+        // 白名单 + 终态不可迁出：原实现把入参原样写库 ⇒ 已结束/已取消的团能被改回 ACTIVE「复活」，
+        // 而它们的历史拼团记录早已按结束态结算过（审计 09 模块 P1）。
+        if (!ALLOWED_STATUS.contains(status)) {
+            throw BusinessException.badRequest("不支持的状态: " + status + "（可选 " + ALLOWED_STATUS + "）");
+        }
+        if ("FINISHED".equals(exist.getStatus()) || "CANCELLED".equals(exist.getStatus())) {
+            throw BusinessException.badRequest("已结束/已取消的团购活动状态不可再变更，当前状态: " + exist.getStatus());
+        }
         GroupBuyActivity a = new GroupBuyActivity();
         a.setId(id);
         a.setStatus(status);
         return Result.ok(activityService.updateById(a));
+    }
+
+    /** 取活动并断言存在 */
+    private GroupBuyActivity requireExist(Long id) {
+        GroupBuyActivity exist = activityService.getById(id);
+        if (exist == null) {
+            throw BusinessException.notFound("团购活动不存在: " + id);
+        }
+        return exist;
     }
 
     @Operation(summary = "查询参与记录")

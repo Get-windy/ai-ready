@@ -618,7 +618,7 @@
                 <a-button
                   type="link"
                   size="small"
-                  @click="handleEditContract(record)"
+                  @click="handleEditContract(asContract(record))"
                 >
                   修改
                 </a-button>
@@ -627,7 +627,7 @@
                   type="link"
                   size="small"
                   danger
-                  @click="handleTerminateContract(record)"
+                  @click="handleTerminateContract(asContract(record))"
                 >
                   终止
                 </a-button>
@@ -635,7 +635,7 @@
                   type="link"
                   size="small"
                   danger
-                  @click="handleDeleteContract(record)"
+                  @click="handleDeleteContract(asContract(record))"
                 >
                   删除
                 </a-button>
@@ -885,6 +885,7 @@ import {
 } from '@/api/hr'
 import PrintDialog from '@/components/PrintDialog/index.vue'
 import { useListPrint } from '@/composables/useListPrint'
+import type { RuleObject } from 'ant-design-vue/es/form'
 
 defineOptions({ name: 'HrEmployeeList' })
 
@@ -1140,7 +1141,7 @@ const emptyForm = () => ({
 })
 const formState = reactive(emptyForm())
 
-const rules = {
+const rules: Record<string, RuleObject | RuleObject[]> = {
   employeeName: [{ required: true, message: '请输入员工姓名', trigger: 'blur' }],
   hireDate: [{ required: true, message: '请选择入职日期', trigger: 'change' }],
   phone: [{ pattern: /^1[3-9]\d{9}$/, message: '手机号格式不正确', trigger: 'blur' }],
@@ -1382,6 +1383,11 @@ function resetContractForm() {
 function handleAddContract() {
   resetContractForm()
   contractFormOpen.value = true
+}
+
+/** 表格 slot 的 record 由 antdv 推断为 Record<string, any>，此处收窄回 HrContract（运行时即同一对象） */
+function asContract(record: Record<string, any>): HrContract {
+  return record as HrContract
 }
 
 function handleEditContract(record: HrContract) {

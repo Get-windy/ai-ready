@@ -55,7 +55,7 @@ GLOBAL_CONFIG_ID = 0
 _MISSES: list = []
 
 
-def _pick(targets, cols, ctx: str = ""):
+def _pick(targets, cols, ctx: str = "", src: str = ""):
     """
     从候选目标列里挑出**该表真实存在**的那个。
 
@@ -68,8 +68,9 @@ def _pick(targets, cols, ctx: str = ""):
         if t in cols:
             return t
     # 一个都不匹配：要么候选漏了该表的列名，要么该表根本没有这一列的业务含义。
-    # 记下来并保留首个，让页面/日志能看出「这条映射配不到表」。
-    _MISSES.append((ctx, targets[0], tuple(targets[:6])))
+    # 记下来并保留首个，让页面/日志能看出「这条映射配不到表」；带上源字段，
+    # 后面的报告才能判出"落空的到底是不是核心业务字段"。
+    _MISSES.append((ctx, targets[0], tuple(targets[:6]), src))
     return targets[0]
 
 
@@ -106,12 +107,41 @@ def collect_bill_mappings():
         # 值被 _filter_by_columns 静默裁掉，还会刷一串"目标列不存在"的告警（2026-09-30 实测 903）。
         for src, targets, conv in BILL_TYPE_HEADER_OVERRIDES.get(bt, []):
             merged[src] = (targets or [], conv)
-        rows = [(_src, _pick(_tg, main_cols, f"{bt} 表头"), _cv or "direct", False)
-                for _src, (_tg, _cv) in merged.items() if _tg]
-        for src, targets, conv in DETAIL_FIELD_MAPPINGS.get("*", []) + DETAIL_FIELD_MAPPINGS.get(bt, []):
-            if not targets:
+        # 表头与明细同一口径：候选一个都不在目标表里的行**不导出**（导出了也不会落库，
+        # 运行时按 `_filter_by_columns` 裁剪，只留下"看着有、实际永远不生效"的规则 + 每次同步刷一遍告警）。
+        # 2026-09-30 实测的样本：807 预收款表头映射出 total_amount_with_tax / settled_amount /
+        # settlement_method / settle_status / salesman_name / source_bill_no 六处，
+        # 在 erp_pre_receipt 上都不存在。
+        rows = []
+        for _src, (_tg, _cv) in merged.items():
+            if not _tg:
                 continue
-            rows.append((src, _pick(targets, detail_cols, f"{bt} 明细"), conv or "direct", True))
+            _picked = _pick(_tg, main_cols, f"{bt} 表头", _src)
+            if _picked not in main_cols:
+                continue
+            rows.append((_src, _picked, _cv or "direct", False))
+        # 明细：与表头同一套口径 —— 专属规则**覆盖**通用，且只导出**真正能落库**的规则。
+        #
+        # 为什么要覆盖：707 成本调价 / 709 抽盘的核心列名（current_quantity / old_cost /
+        # check_quantity / diff_amount…）与通用商品行完全不同，通用候选一个都配不上该表；
+        # 不覆盖就会出现「同一条源字段两行规则」，其中通用那行指向不存在的列。
+        #
+        # 为什么要跳过落空的行：导出了也不会落库（运行时 `_filter_by_columns` 按目标表列裁剪），
+        # 只会在「字段映射」页显示成一条看着有、实际永远不生效的规则，
+        # 并让每次同步都刷一遍"目标列不存在"的告警 —— 真正的问题反被淹掉。
+        # 落空的规则仍会进 `_MISSES`，由下面的报告列出来（那是"该补候选"的信号）。
+        merged_detail = {}
+        for src, targets, conv in DETAIL_FIELD_MAPPINGS.get("*", []):
+            if targets:
+                merged_detail[src] = (targets, conv)
+        for src, targets, conv in DETAIL_FIELD_MAPPINGS.get(bt, []):
+            if targets:
+                merged_detail[src] = (targets, conv)
+        for src, (targets, conv) in merged_detail.items():
+            picked = _pick(targets, detail_cols, f"{bt} 明细", src)
+            if picked not in detail_cols:
+                continue
+            rows.append((src, picked, conv or "direct", True))
         out[bt] = rows
     return out
 
@@ -247,16 +277,33 @@ def main():
     #    症状是「同步日志显示成功、但字段永远为空」——必须显式报出来，不能悄悄过去。
     #    重点看 `<类型> 表头` 里有没有**日期列**：那会让列表页按日期筛时一条都查不到。
     if _MISSES:
-        # 分两类看：**日期/时间列**配不到表是高危（列表页按日期筛 ⇒ 恒空），其余多为
-        # 通用规则对该表本就不适用（例如给销售出库单也列了入库单才有的列），可忽略。
+        # 分三类看：
+        #   · **日期/时间列** 配不到表 —— 列表页按日期筛时一条都查不到，高危；
+        #   · **核心业务字段**（商品标识/数量/价格/金额）配不到表 —— 整段业务值丢失、
+        #     明细行只剩商品名，同样高危。**不能**按"通用规则对该表不适用"打发：
+        #     2026-09-30 实测 707 成本调价、709 抽盘的 qty/price/totalmoney 全部落空。
+        #   · 其余（赠品标记/积分/包装/入库专用列……）确属"通用规则套到该表本就不适用"，可忽略。
+        CORE_MISS_SOURCES = {
+            "gcode", "gfullname", "barcode", "qty", "mqty", "price", "mprice", "taxedprice",
+            "totalmoney", "taxedmoney", "taxmoney", "costmoney", "costprice",
+            "acode", "afullname",
+        }
         date_miss = [m for m in _MISSES if "date" in m[1] or "time" in m[1]]
+        core_miss = [m for m in _MISSES
+                     if m not in date_miss and m[3] in CORE_MISS_SOURCES]
         print(f"\n⚠️ 目标列配不到目标表：{len(_MISSES)} 条"
-              f"（去重后 {len({(c, f) for c, f, _ in _MISSES})} 处）")
+              f"（去重后 {len({(c, f) for c, f, *_ in _MISSES})} 处）")
         if date_miss:
-            print(f"   🔴 其中 {len(date_miss)} 条是**日期列** —— 会让列表页按日期筛时一条都查不到：")
-            for ctx, fallback, cands in date_miss:
-                print(f"      [{ctx}] 退化为 {fallback!r}（候选 {list(cands)}）")
-        print(f"   其余 {len(_MISSES) - len(date_miss)} 条为非日期列（通用规则对该表不适用，可忽略）")
+            print(f"   🔴 {len(date_miss)} 条是**日期列** —— 会让列表页按日期筛时一条都查不到：")
+            for ctx, fallback, cands, _src in date_miss:
+                print(f"      [{ctx}] 源字段退化为 {fallback!r}（候选 {list(cands)}）")
+        if core_miss:
+            print(f"   🔴 {len(core_miss)} 条是**核心业务字段**（数量/价格/金额/商品标识）"
+                  f"—— 落库时整段值被裁掉，明细行只剩商品名：")
+            for ctx, fallback, cands, src in core_miss:
+                print(f"      [{ctx}] {src} 退化为 {fallback!r}（候选 {list(cands)}）—— 候选缺该表真实列名")
+        print(f"   其余 {len(_MISSES) - len(date_miss) - len(core_miss)} 条为非核心列"
+              f"（赠品/积分/包装/别类单据专用列，通用规则对该表不适用，可忽略）")
 
     if dry:
         print("\n（--dry 预览，未写入）")

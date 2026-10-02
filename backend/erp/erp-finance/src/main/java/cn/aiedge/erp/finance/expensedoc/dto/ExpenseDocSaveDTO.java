@@ -45,12 +45,22 @@ public class ExpenseDocSaveDTO {
 
     private String payAccountName;
 
+    /**
+     * 付款账户的科目编码。
+     * **同步过来的单据只有账户名与科目编码、没有我们的 `finance_account` id**
+     * （ql361 的 `afullname1` → `pay_account_name`），所以允许调用方直接传科目编码，
+     * 否则它会被按 id 反查的逻辑整列丢掉。
+     */
+    private String paySubjectCode;
+
     private BigDecimal payAmount;
 
     /** 付款账户2 */
     private Long payAccount2Id;
 
     private String payAccount2Name;
+
+    private String paySubjectCode2;
 
     private BigDecimal payAmount2;
 
@@ -59,12 +69,16 @@ public class ExpenseDocSaveDTO {
 
     private String payAccount3Name;
 
+    private String paySubjectCode3;
+
     private BigDecimal payAmount3;
 
     /** 付款账户4 */
     private Long payAccount4Id;
 
     private String payAccount4Name;
+
+    private String paySubjectCode4;
 
     private BigDecimal payAmount4;
 

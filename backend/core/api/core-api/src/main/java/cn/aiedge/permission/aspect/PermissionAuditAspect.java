@@ -5,15 +5,18 @@ import cn.aiedge.audit.service.AuditLogService;
 import cn.aiedge.base.entity.SysOperLog;
 import cn.aiedge.base.security.SecurityContext;
 import cn.aiedge.base.service.SysOperLogService;
+import cn.aiedge.common.utils.ClientIpUtils;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import jakarta.servlet.http.HttpServletRequest;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.aspectj.lang.JoinPoint;
-import org.aspectj.lang.annotation.AfterReturning;
+import org.aspectj.lang.ProceedingJoinPoint;
+import org.aspectj.lang.annotation.Around;
 import org.aspectj.lang.annotation.Aspect;
 import org.aspectj.lang.annotation.Pointcut;
 import org.aspectj.lang.reflect.MethodSignature;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Component;
 import org.springframework.web.context.request.RequestContextHolder;
 import org.springframework.web.context.request.ServletRequestAttributes;
@@ -33,6 +36,16 @@ import java.util.*;
  *   <li>权限模板应用</li>
  * </ul>
  *
+ * <p><b>2026-10-02 按 T4#1 接线 beforeData</b>：授权类操作的审计改为 {@code @Around}，
+ * 在业务方法执行前按目标类型采集"变更前的授权现状"并写入 {@code sys_audit_log.before_data}
+ * （此前该字段"字段在、逻辑无"）。
+ *
+ * <p><b>两套留痕的分工边界</b>（二者并存属分工，不是重复）：
+ * <ul>
+ *   <li>{@code sys_audit_log}（本切面，含 beforeData/afterData）= <b>权限/安全类</b>变更审计；</li>
+ *   <li>{@code sys_oper_log.diff_data}（{@code FieldChangeAuditRecorder}）= <b>业务单据字段级</b>变更留痕。</li>
+ * </ul>
+ *
  * @author AI-Ready Team
  * @since 1.0.0
  */
@@ -45,6 +58,8 @@ public class PermissionAuditAspect {
     private final SysOperLogService operLogService;
     private final AuditLogService auditLogService;
     private final SecurityContext securityContext;
+    /** 只读采集"变更前授权现状"用；JdbcTemplate 不走 MyBatis-Plus 租户拦截器，条件需自行写全 */
+    private final JdbcTemplate jdbcTemplate;
     private final ObjectMapper objectMapper = new ObjectMapper();
 
     // ==================== 切点定义 ====================
@@ -100,31 +115,61 @@ public class PermissionAuditAspect {
 
     // ==================== 通知 ====================
 
-    @AfterReturning(pointcut = "roleOperations() || newRoleOperations() || " +
-                               "permissionOperations() || grantOperations() || " +
-                               "userRoleAssignment() || newUserRoleAssignment() || " +
-                               "menuOperations() || roleInheritanceOperations() || " +
-                               "permissionTemplateOperations() || billTypeAssignment() || " +
-                               "sessionManagement()",
-                    returning = "result")
-    public void auditPermissionChange(JoinPoint joinPoint, Object result) {
+    /**
+     * 权限变更审计（授权类操作含变更前快照 beforeData）
+     *
+     * <p><b>2026-10-02 按 T4#1 接线 beforeData</b>：由 {@code @AfterReturning} 改为
+     * {@code @Around}，在 {@code proceed()} <b>之前</b>采集"变更前的授权现状"，
+     * proceed 成功后再按原逻辑写 {@code sys_oper_log} 与 {@code sys_audit_log}。
+     *
+     * <p><b>分工边界</b>：{@code sys_audit_log}（本切面，权限/安全类变更，含 before/after）
+     * 与 {@code sys_oper_log.diff_data}（{@code FieldChangeAuditRecorder}，业务单据字段级变更）
+     * 域不同、消费方不同，二者是分工而非重复。
+     *
+     * <p>审计失败绝不影响业务：采集与写库异常均被吞掉并只记日志；
+     * 业务方法自身的异常原样抛出，不由审计吞掉。
+     */
+    @Around("roleOperations() || newRoleOperations() || " +
+            "permissionOperations() || grantOperations() || " +
+            "userRoleAssignment() || newUserRoleAssignment() || " +
+            "menuOperations() || roleInheritanceOperations() || " +
+            "permissionTemplateOperations() || billTypeAssignment() || " +
+            "sessionManagement()")
+    public Object auditPermissionChange(ProceedingJoinPoint joinPoint) throws Throwable {
+        String methodName = "";
+        String className = "";
         try {
             MethodSignature signature = (MethodSignature) joinPoint.getSignature();
-            String methodName = signature.getMethod().getName();
-            String className = joinPoint.getTarget().getClass().getSimpleName();
+            methodName = signature.getMethod().getName();
+            className = joinPoint.getTarget().getClass().getSimpleName();
+        } catch (Exception e) {
+            // 取不到方法信息时退化为"只执行业务、不写审计"，不影响业务
+            log.debug("解析权限审计切点信息失败: {}", e.getMessage());
+        }
 
-            // 跳过查询类操作（get/list/page/tree/check）
-            if (methodName.startsWith("get") || methodName.startsWith("list") ||
-                methodName.startsWith("page") || methodName.startsWith("tree") ||
-                methodName.startsWith("check") || methodName.startsWith("export")) {
-                return;
-            }
+        // 跳过查询类操作（get/list/page/tree/check/export）
+        boolean skipAudit = methodName.startsWith("get") || methodName.startsWith("list") ||
+                            methodName.startsWith("page") || methodName.startsWith("tree") ||
+                            methodName.startsWith("check") || methodName.startsWith("export");
 
-            // 判断是否授权类操作
-            boolean isGrantOp = methodName.startsWith("assign") ||
-                                methodName.startsWith("batch") ||
-                                methodName.startsWith("clear");
+        // 判断是否授权类操作
+        boolean isGrantOp = methodName.startsWith("assign") ||
+                            methodName.startsWith("batch") ||
+                            methodName.startsWith("clear");
 
+        // proceed 之前采集"变更前的授权现状"（仅授权类操作；采集失败返回 null，不影响业务）
+        String beforeData = (!skipAudit && isGrantOp)
+                ? captureBeforeData(joinPoint, className, methodName)
+                : null;
+
+        // 执行原业务方法：业务异常原样抛出，审计不吞
+        Object result = joinPoint.proceed();
+
+        if (skipAudit) {
+            return result;
+        }
+
+        try {
             // 构建 SysOperLog 日志
             SysOperLog operLog = new SysOperLog();
             operLog.setTenantId(securityContext.getCurrentTenantId());
@@ -146,15 +191,142 @@ public class PermissionAuditAspect {
             // 对授权类操作，额外记录详细审计日志（含 beforeData/afterData）
             if (isGrantOp) {
                 AuditLog auditLog = buildAuditLog(joinPoint, className, methodName);
+                if (beforeData != null) {
+                    auditLog.setBeforeData(beforeData);
+                }
                 auditLogService.recordAsync(auditLog);
             }
 
         } catch (Exception e) {
             log.warn("记录权限审计日志失败: {}", e.getMessage());
         }
+        return result;
     }
 
     // ==================== 辅助方法 ====================
+
+    /**
+     * 采集"变更前的授权现状"并 JSON 化，供 {@code sys_audit_log.before_data} 落库。
+     *
+     * <p>口径（按目标类型查当前授权现状，不猜不编）：
+     * <ul>
+     *   <li>ROLE + 菜单类方法（方法名含 menu）→ {@code sys_role_menu.menu_id}（deleted = 0）；</li>
+     *   <li>ROLE + 其余授权 → {@code sys_role_permission.permission_id}；</li>
+     *   <li>USER → {@code sys_user_role.role_id}；</li>
+     *   <li>PERMISSION → 仓库内无"权限互授"关联表，beforeData 不适用，留空。</li>
+     * </ul>
+     *
+     * <p>目标 id 取自第一个参数（与 {@link #buildAuditLog} 一致；首个参数为请求 DTO 时，
+     * 从中读取 userId/roleId/id 字段）。查不到目标或查库异常时返回 {@code null} 并记 debug，
+     * <b>绝不因此让业务或审计失败</b>。
+     */
+    private String captureBeforeData(JoinPoint joinPoint, String className, String methodName) {
+        try {
+            Object[] args = joinPoint.getArgs();
+            if (args == null || args.length == 0) {
+                return null;
+            }
+            String targetType = resolveTargetType(className);
+            Long targetId = resolveTargetId(args[0]);
+            if (targetId == null) {
+                log.debug("beforeData 跳过：无法从 args[0] 解析目标ID (class={}, method={})", className, methodName);
+                return null;
+            }
+
+            String relation;
+            List<Long> ids;
+            if ("ROLE".equals(targetType)) {
+                if (methodName.toLowerCase().contains("menu")) {
+                    // 角色-菜单授权：该角色当前已分配的菜单ID
+                    relation = "sys_role_menu.menu_id";
+                    ids = jdbcTemplate.queryForList(
+                            "SELECT menu_id FROM sys_role_menu WHERE role_id = ? AND deleted = 0",
+                            Long.class, targetId);
+                } else {
+                    // 角色-权限授权：该角色当前已分配的权限ID
+                    relation = "sys_role_permission.permission_id";
+                    ids = jdbcTemplate.queryForList(
+                            "SELECT permission_id FROM sys_role_permission WHERE role_id = ?",
+                            Long.class, targetId);
+                }
+            } else if ("USER".equals(targetType)) {
+                // 用户-角色授权：该用户当前已分配的角色ID
+                relation = "sys_user_role.role_id";
+                ids = jdbcTemplate.queryForList(
+                        "SELECT role_id FROM sys_user_role WHERE user_id = ?",
+                        Long.class, targetId);
+            } else {
+                // PERMISSION：该目标类型无授权关联表（无 permission→permission 互授关系表），beforeData 不适用
+                log.debug("beforeData 跳过：目标类型 {} 无授权关联表 (class={}, method={})",
+                        targetType, className, methodName);
+                return null;
+            }
+
+            Map<String, Object> snapshot = new LinkedHashMap<>();
+            snapshot.put("targetType", targetType);
+            snapshot.put("targetId", targetId);
+            snapshot.put("relation", relation);
+            snapshot.put("ids", ids);
+            return objectMapper.writeValueAsString(snapshot);
+        } catch (Exception e) {
+            log.debug("采集 beforeData 失败，已跳过（不影响业务）: {}", e.getMessage());
+            return null;
+        }
+    }
+
+    /**
+     * 判定审计目标类型（沿用 buildAuditLog 原有逻辑：Role→ROLE、User→USER、其余→PERMISSION）。
+     */
+    private String resolveTargetType(String className) {
+        return className.contains("Role") || className.contains("role")
+                ? "ROLE" : className.contains("User") || className.contains("user")
+                ? "USER" : "PERMISSION";
+    }
+
+    /**
+     * 解析审计目标ID：数字/数字字符串直接用；DTO/Map 类首个参数则读取其中的 userId/roleId/id 字段。
+     */
+    private Long resolveTargetId(Object arg) {
+        if (arg == null) {
+            return null;
+        }
+        if (arg instanceof Number number) {
+            return number.longValue();
+        }
+        if (arg instanceof CharSequence cs) {
+            return parseLong(cs.toString());
+        }
+        try {
+            Map<?, ?> map = objectMapper.convertValue(arg, Map.class);
+            for (String key : new String[]{"userId", "roleId", "id", "targetId"}) {
+                Long parsed = toLong(map.get(key));
+                if (parsed != null) {
+                    return parsed;
+                }
+            }
+        } catch (IllegalArgumentException e) {
+            log.debug("args[0] 无法解析为审计目标ID (type={})", arg.getClass().getSimpleName());
+        }
+        return null;
+    }
+
+    private Long toLong(Object value) {
+        if (value instanceof Number number) {
+            return number.longValue();
+        }
+        if (value instanceof CharSequence cs) {
+            return parseLong(cs.toString());
+        }
+        return null;
+    }
+
+    private Long parseLong(String text) {
+        try {
+            return Long.valueOf(text.trim());
+        } catch (NumberFormatException e) {
+            return null;
+        }
+    }
 
     private String getModule(String className) {
         return switch (className) {
@@ -269,9 +441,7 @@ public class PermissionAuditAspect {
             }
         }
 
-        auditLog.setTargetType(className.contains("Role") || className.contains("role")
-                ? "ROLE" : className.contains("User") || className.contains("user")
-                ? "USER" : "PERMISSION");
+        auditLog.setTargetType(resolveTargetType(className));
 
         return auditLog;
     }
@@ -279,18 +449,7 @@ public class PermissionAuditAspect {
     private String getClientIpFromContext() {
         try {
             ServletRequestAttributes attrs = (ServletRequestAttributes) RequestContextHolder.getRequestAttributes();
-            if (attrs != null) {
-                HttpServletRequest request = attrs.getRequest();
-                String ip = request.getHeader("X-Forwarded-For");
-                if (ip == null || ip.isEmpty() || "unknown".equalsIgnoreCase(ip)) {
-                    ip = request.getHeader("X-Real-IP");
-                }
-                if (ip == null || ip.isEmpty() || "unknown".equalsIgnoreCase(ip)) {
-                    ip = request.getRemoteAddr();
-                }
-                return ip;
-            }
-            return null;
+            return attrs == null ? null : ClientIpUtils.getClientIp(attrs.getRequest());
         } catch (Exception e) {
             return null;
         }

@@ -203,8 +203,9 @@
             <!-- 操作列 -->
             <template #actionCell="{ record }">
               <a-space :size="4">
+                <!-- 已结算的行不再给收款入口：原先只看 activeTab -->
                 <a-button
-                  v-if="activeTab === 'pending' || activeTab === 'overdue' || activeTab === 'all'"
+                  v-if="(activeTab === 'pending' || activeTab === 'overdue' || activeTab === 'all') && record.settlementStatus !== '已结算'"
                   type="link"
                   size="small"
                   @click="handleRowReceipt(record)"
@@ -924,7 +925,7 @@ const { printDialogRef, printData, handlePrint: handlePrintF8 } = useListPrint({
   // 列是 computed（随 Tab / 列配置变），静态生成器写不进模板 → 明确按数据列打
   useDataColumns: true,
   title: '按单收款',
-  columns: () => currentColumns,
+  columns: () => currentColumns.value,
   rows: () => tableData.value,
   selectedRows: () => selectedRows.value,
   emptyTip: '没有可打印的数据',

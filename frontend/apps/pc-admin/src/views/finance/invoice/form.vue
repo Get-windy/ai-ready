@@ -12,7 +12,7 @@
              issuer→issuedByName、amount→subtotalAmount（原 amount 后端不存在，金额恒 0 默认值）
           ② P0 发票类型改后端 InvoiceType 12 个枚举 name（原 special/normal/electronic → Jackson 反序列化必 400）
           ③ P0 编辑走 PUT /erp/invoice/{id}（后端本轮已补，部分更新语义；原端点不存在 → 必 404）
-          ④ P1 补齐实体已有但 UI 无入口的字段：dueDate / currencyCode / exchangeRate / taxType /
+          ④ P1 补齐实体已有但 UI 无入口的字段：dueDate / currencyCode / taxType /
              discountAmount / shippingAmount / otherAmount / 往来方税号地址电话银行 / 单据号 / 付款条件
           ⑤ P1 客户下拉改真实接口（原 index 弹窗硬编码 3 条）；新增供应商下拉（supplierApi）
           ⑥ P1 Ctrl+S / F8 改真实监听（原只是提示文字）；删掉「提交」（后端无发票提交端点，名不副实）
@@ -178,7 +178,7 @@
                 class="form-alert"
                 type="warning"
                 show-icon
-                :message="`当前状态「${getStatusText(form.invoiceStatus)}」为终态（已取消/已冲红/已作废），不可修改。`"
+                :message="lockReason"
               />
 
               <!-- 基本信息 -->
@@ -289,18 +289,6 @@
                           v-model:value="form.currencyCode"
                           :options="CURRENCY_OPTIONS"
                           :disabled="!editable"
-                          size="small"
-                        />
-                      </a-form-item>
-                    </a-col>
-                    <a-col :span="8">
-                      <a-form-item label="汇率">
-                        <a-input-number
-                          v-model:value="form.exchangeRate"
-                          :min="0"
-                          :precision="6"
-                          :disabled="!editable"
-                          style="width: 100%"
                           size="small"
                         />
                       </a-form-item>
@@ -1058,7 +1046,6 @@ const form = reactive<Record<string, any>>({
   dueDate: dayjs().add(30, 'day').format('YYYY-MM-DD'),
   issuedByName: '',
   currencyCode: 'CNY',
-  exchangeRate: 1,
   taxType: '',
   customerId: undefined,
   customerName: '',
@@ -1113,8 +1100,23 @@ const invoiceTypeOptions = computed(() => {
   return list.map(k => ({ label: INVOICE_TYPE_TEXT[k] || k, value: k }))
 })
 
-/** 终态不可改（后端 PUT /{id} 为部分更新且无状态守卫，前端只屏蔽已取消/已冲红/已作废） */
-const editable = computed(() => !form.id || !TERMINAL_STATUSES.includes(String(form.invoiceStatus)))
+/**
+ * 可编辑判定 —— 与后端 `InvoiceServiceImpl.updateInvoice` 的两条守卫逐条对齐：
+ *  ① 终态（已取消 / 已冲红 / 已作废）不可改；
+ *  ② 已付款 / 部分付款不可改（发票金额与抬头那时已进往来对账）。
+ * 此前只判了 ①，已付款的发票仍能打开编辑态，要等保存时才被后端 400 驳回。
+ */
+const PAYMENT_LOCKED_STATUSES = ['PAID', 'PARTIALLY_PAID']
+const editable = computed(() => {
+  if (!form.id) return true
+  if (TERMINAL_STATUSES.includes(String(form.invoiceStatus))) return false
+  return !PAYMENT_LOCKED_STATUSES.includes(String(form.paymentStatus))
+})
+
+/** 只读原因文案 —— 与 editable 的两条判据一一对应 */
+const lockReason = computed(() => TERMINAL_STATUSES.includes(String(form.invoiceStatus))
+  ? `当前状态「${getStatusText(form.invoiceStatus)}」为终态（已取消/已冲红/已作废），不可修改。`
+  : `当前发票已付款或部分付款（${form.paymentStatus}），其金额与抬头已进往来对账，不可修改。`)
 
 // ═══ 金额口径（与后端 calculateNetAmount / calculateTotalAmount 一致） ═══
 const hasItems = computed(() => form.items.length > 0)
@@ -1382,7 +1384,6 @@ async function loadDetail(id: string) {
     form.dueDate = data.dueDate || ''
     form.issuedByName = data.issuedByName || ''
     form.currencyCode = data.currencyCode || 'CNY'
-    form.exchangeRate = data.exchangeRate ?? 1
     form.taxType = data.taxType || ''
     form.customerId = data.customerId ?? undefined
     form.customerName = data.customerName || ''
@@ -1411,6 +1412,7 @@ async function loadDetail(id: string) {
     form.paidAmount = Number(data.paidAmount) || 0
     form.unpaidAmount = Number(data.unpaidAmount) || 0
     form.invoiceStatus = data.invoiceStatus || 'DRAFT'
+    form.paymentStatus = data.paymentStatus || 'PENDING'
     form.notes = data.notes || ''
     // 方向无落库列，由 invoiceType 反推（后端 InvoiceType.isPurchaseType()）
     form.direction = PURCHASE_TYPES.includes(String(data.invoiceType)) ? 'purchase' : 'sales'
@@ -1471,7 +1473,6 @@ function buildPayload() {
     invoiceDate: form.invoiceDate || undefined,
     dueDate: form.dueDate || undefined,
     currencyCode: form.currencyCode || undefined,
-    exchangeRate: form.exchangeRate ?? undefined,
     taxType: form.taxType || undefined,
     customerId: form.customerId ?? undefined,
     customerName: form.customerName || undefined,

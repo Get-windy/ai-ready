@@ -211,7 +211,8 @@ const paymentMethodOptions = Object.entries(PAYMENT_METHOD_MAP).map(([value, lab
 // ═══ 状态 ═══
 const loading = ref(false)
 const tableData = ref<any[]>([])
-const dateRange = ref<any[]>([])
+// a-range-picker 的 v-model 是二元组，空值用 undefined
+const dateRange = ref<[string, string] | undefined>(undefined)
 
 // ═══ 搜索参数 ═══
 const searchParams = reactive<Record<string, any>>({

@@ -3,7 +3,7 @@ package cn.aiedge.base.aspect;
 import cn.aiedge.base.annotation.OperLog;
 import cn.aiedge.base.entity.SysOperLog;
 import cn.aiedge.base.service.SysOperLogService;
-import cn.hutool.core.util.StrUtil;
+import cn.aiedge.common.utils.ClientIpUtils;
 import cn.hutool.json.JSONUtil;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
@@ -80,7 +80,7 @@ public class OperLogAspect {
             operLog.setRequestMethod(request.getMethod());
             operLog.setOperTime(LocalDateTime.now());
             operLog.setCostTime(costTime);
-            operLog.setOperIp(getClientIp(request));
+            operLog.setOperIp(ClientIpUtils.getClientIp(request));
             operLog.setStatus(e == null ? 0 : 1);
             
             if (e != null) {
@@ -109,17 +109,6 @@ public class OperLogAspect {
     private HttpServletRequest getRequest() {
         ServletRequestAttributes attributes = (ServletRequestAttributes) RequestContextHolder.getRequestAttributes();
         return attributes != null ? attributes.getRequest() : null;
-    }
-
-    private String getClientIp(HttpServletRequest request) {
-        String ip = request.getHeader("X-Forwarded-For");
-        if (StrUtil.isBlank(ip) || "unknown".equalsIgnoreCase(ip)) {
-            ip = request.getHeader("X-Real-IP");
-        }
-        if (StrUtil.isBlank(ip) || "unknown".equalsIgnoreCase(ip)) {
-            ip = request.getRemoteAddr();
-        }
-        return ip;
     }
 
     private String getRequestParams(JoinPoint joinPoint, boolean ignoreSensitive) {

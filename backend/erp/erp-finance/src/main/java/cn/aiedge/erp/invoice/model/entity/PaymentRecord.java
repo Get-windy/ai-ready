@@ -145,12 +145,6 @@ public class PaymentRecord extends BaseEntity {
     private String currencyCode = "CNY";
     
     /**
-     * 汇率
-     */
-    @Column(name = "exchange_rate", precision = 10, scale = 6)
-    private BigDecimal exchangeRate;
-    
-    /**
      * 实际付款金额（原币）
      */
     @Column(name = "original_amount", precision = 15, scale = 2)

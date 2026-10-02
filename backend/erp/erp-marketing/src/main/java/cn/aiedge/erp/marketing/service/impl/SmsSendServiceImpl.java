@@ -56,7 +56,11 @@ public class SmsSendServiceImpl implements SmsSendService {
         if (signName == null || signName.isBlank()) {
             throw new IllegalArgumentException("公司签名不能为空");
         }
-        Long tid = tenantId == null ? 1L : tenantId;
+        // 原为 tenantId == null ? 1L : tenantId（猜租户），2026-10-02 按 T2.3 改为 fail-fast
+        if (tenantId == null) {
+            throw new cn.aiedge.common.exception.BusinessException(401, "无法确定当前租户，请重新登录");
+        }
+        Long tid = tenantId;
 
         SmsSetting setting = loadOrCreateSetting(tid);
         List<Map<String, Object>> contacts = marketingQueryMapper.selectPartnerContacts(tid, partnerIds);

@@ -60,6 +60,8 @@ class QLAuthManager:
         self._subdomain: Optional[str] = None
         self._version_path: Optional[str] = None
         self._last_login: float = 0.0
+        # 重登单飞锁（惰性创建，避免在没有事件循环时构造 asyncio 原语）
+        self._login_lock: Optional["asyncio.Lock"] = None
 
     @property
     def client(self) -> httpx.AsyncClient:
@@ -79,10 +81,10 @@ class QLAuthManager:
 
     async def login(self, force: bool = False) -> None:
         """
-        执行完整登录流程
+        执行完整登录流程（**单飞**：并发的重登只真正执行一次）
 
         Args:
-            force: 是否强制重新登录（忽略缓存）
+            force: 是否强制重新登录（忽略 10 分钟的会话缓存）
 
         Raises:
             QLAuthError: 登录失败
@@ -91,25 +93,44 @@ class QLAuthManager:
             logger.debug("使用缓存的登录会话")
             return
 
-        logger.info("开始登录 [{}]", self.username)
+        # ⚠️ 必须串行化：`_fetch_details` 并发发几十个详情请求，一旦会话失效，
+        #    它们会同时走到这里。没有这把锁时每个协程各登一次 ——
+        #    而 ql361 同一账号是「后登录踢前登录」⇒ 后登的把先登的顶掉，先登的请求报
+        #    "已退出登录"又去重登 …… 永远收敛不了
+        #    （2026-09-30 实测日志：同一秒里两条"登录成功"夹两条"认证错误"，补明细卡死）。
+        if self._login_lock is None:
+            import asyncio
 
-        try:
-            # Step 1: 账号密码登录获取 token/sign
-            tok, sign, subdomain, version_path = await self._step1_login()
+            self._login_lock = asyncio.Lock()
+        # 进锁前记下"我看到的登录时刻"，用来判断**等锁期间**是否有别人替我们登过了
+        observed_last_login = self._last_login
+        async with self._login_lock:
+            # 等锁期间有别的协程刚登成功 ⇒ 直接复用它的会话。
+            # 判据是"登录时刻变了"，而不是"刚刚登过" —— 后者会把一个**已经失效**的旧会话
+            # 也当成可复用，导致 3 次重试全打在坏会话上、白耗重试次数。
+            if (self._tok and self._s and self._last_login > observed_last_login):
+                logger.debug("复用其它协程刚建立的登录会话")
+                return
 
-            self._tok = tok
-            self._s = sign
-            self._subdomain = subdomain
-            self._version_path = version_path
+            logger.info("开始登录 [{}]", self.username)
 
-            # Step 2: 子域名认证（访问 desktop.html 带 URL 参数）
-            await self._step2_subdomain_auth(tok, sign)
+            try:
+                # Step 1: 账号密码登录获取 token/sign
+                tok, sign, subdomain, version_path = await self._step1_login()
 
-            self._last_login = time.time()
-            logger.info("登录成功 [{}]", self.subdomain)
+                self._tok = tok
+                self._s = sign
+                self._subdomain = subdomain
+                self._version_path = version_path
 
-        except Exception as e:
-            raise QLAuthError(f"登录失败: {e}") from e
+                # Step 2: 子域名认证（访问 desktop.html 带 URL 参数）
+                await self._step2_subdomain_auth(tok, sign)
+
+                self._last_login = time.time()
+                logger.info("登录成功 [{}]", self.subdomain)
+
+            except Exception as e:
+                raise QLAuthError(f"登录失败: {e}") from e
 
     async def _step1_login(self) -> Tuple[str, str, str, str]:
         """登录获取 token/sign 和子域名信息"""

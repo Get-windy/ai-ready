@@ -33,6 +33,8 @@ public class WmsReceiptDetail extends BaseEntity {
     private BigDecimal receivedQuantity;
     @Schema(description = "破损数量（不入库，需红冲/调整）")
     private BigDecimal brokenQuantity;
+    @Schema(description = "入库核定成本单价（由采购订单价带入，收货确认时传给库存；NULL=无可靠成本，保持原单价；不可界面手工录入）")
+    private BigDecimal unitCost;
     @Schema(description = "已上架数量")
     private BigDecimal putawayQuantity;
     @Schema(description = "上架货位ID")

@@ -81,4 +81,12 @@ public interface PaymentService extends IService<Payment> {
     PaymentItem addItem(Long paymentId, PaymentItem item);
 
     void removeItem(Long itemId);
+
+    /**
+     * 批量删除付款单（逐个校验状态：仅草稿可删，并级联软删明细，同一事务）。
+     * Controller 原先直接 removeBatchByIds，已审批/已核销单据也能被删且明细不级联。
+     *
+     * @return 是否有单据被删除（空集合返回 false，与 MyBatis-Plus 原行为一致）
+     */
+    boolean deletePayments(java.util.List<Long> ids);
 }

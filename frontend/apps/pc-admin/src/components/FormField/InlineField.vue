@@ -139,10 +139,12 @@ import { computed } from 'vue'
 defineOptions({ name: 'InlineField' })
 
 const props = withDefaults(defineProps<{
-  /** 字段类型 */
-  type: 'select' | 'tree-select' | 'date' | 'number' | 'input' | 'textarea' | 'display'
+  /** 字段类型（master=主数据：显示记录自带名称 + 选择按钮，模板内已单独处理） */
+  type: 'select' | 'tree-select' | 'date' | 'number' | 'input' | 'textarea' | 'display' | 'master'
   /** 标签文本（显示在 placeholder 中） */
   label: string
+  /** 占位文本（不传时模板回退用 label；BillFormPage 目前未透传，声明以匹配模板引用） */
+  placeholder?: string
   /** 当前值 */
   modelValue?: any
   /** 下拉选项（type=select） */

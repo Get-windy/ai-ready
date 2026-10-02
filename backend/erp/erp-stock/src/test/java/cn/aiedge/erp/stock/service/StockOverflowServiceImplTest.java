@@ -9,14 +9,18 @@ import cn.aiedge.erp.stock.mapper.StockOverflowItemMapper;
 import cn.aiedge.erp.stock.mapper.StockOverflowMapper;
 import cn.aiedge.erp.stock.service.impl.StockOverflowServiceImpl;
 import cn.dev33.satoken.stp.StpUtil;
+import com.baomidou.mybatisplus.core.MybatisConfiguration;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
+import com.baomidou.mybatisplus.core.metadata.TableInfoHelper;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
+import org.apache.ibatis.builder.MapperBuilderAssistant;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.*;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.test.util.ReflectionTestUtils;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
@@ -82,6 +86,13 @@ class StockOverflowServiceImplTest {
         item2.setUnitCost(new BigDecimal("100"));
         item2.setAmount(new BigDecimal("2000"));
         testItems.add(item2);
+
+        // MP ServiceImpl 的 save/updateById/getById/page/list 走基类 CrudRepository.baseMapper，
+        // @InjectMocks 只填本类字段，故手工注入。
+        ReflectionTestUtils.setField(overflowService, "baseMapper", overflowMapper);
+        // pageDetail() 的 wrapper.select(StockOverflow::getId) 立即解析列名，需要 TableInfo 缓存，
+        // 否则抛 "can not find lambda cache for this entity"；此处预热 MP 元信息缓存。
+        TableInfoHelper.initTableInfo(new MapperBuilderAssistant(new MybatisConfiguration(), ""), StockOverflow.class);
     }
 
     @Test
@@ -142,7 +153,8 @@ class StockOverflowServiceImplTest {
         itemPage.setTotal(1);
         when(overflowMapper.selectList(any(LambdaQueryWrapper.class))).thenReturn(List.of(testOverflow));
         when(overflowItemMapper.selectPage(any(Page.class), any(LambdaQueryWrapper.class))).thenReturn(itemPage);
-        when(overflowMapper.selectBatchIds(anyCollection())).thenReturn(List.of(testOverflow));
+        // MP 3.5.10 的 ServiceImpl.listByIds 走 BaseMapper.selectByIds（selectBatchIds 已废弃），
+        // 只留真正会被调到的那一个 stub，否则 Mockito strict-stubs 报 UnnecessaryStubbing。
         when(overflowMapper.selectByIds(anyCollection())).thenReturn(List.of(testOverflow));
 
         Page<StockOverflowItemVO> result = overflowService.pageDetail(new StockOverflowQuery());
@@ -248,11 +260,16 @@ class StockOverflowServiceImplTest {
     @DisplayName("提交审批 - 草稿→待审批")
     void testSubmitForApproval() {
         when(overflowMapper.selectById(1L)).thenReturn(testOverflow);
+        try (MockedStatic<StpUtil> stpUtil = mockStatic(StpUtil.class)) {
+            stpUtil.when(StpUtil::getLoginIdAsLong).thenReturn(100L);
+            stpUtil.when(StpUtil::getLoginId).thenReturn(100L);
 
-        StockOverflow result = overflowService.submitForApproval(1L);
+            StockOverflow result = overflowService.submitForApproval(1L);
 
-        assertEquals(1, result.getStatus());
-        verify(overflowMapper).updateById(argThat((StockOverflow o) -> o.getStatus() == 1));
+            assertEquals(1, result.getStatus());
+            assertEquals(100L, result.getApplicantId());
+            verify(overflowMapper).updateById(argThat((StockOverflow o) -> o.getStatus() == 1));
+        }
     }
 
     @Test
@@ -394,27 +411,22 @@ class StockOverflowServiceImplTest {
     @Test
     @DisplayName("状态流程: 草稿→提交→审批→执行")
     void testFullWorkflow() {
-        when(overflowMapper.selectById(1L))
-                .thenReturn(testOverflow)  // submit
-                .thenReturn(testOverflow); // approve (status updated by spy)
-        testOverflow.setStatus(2);  // for execute
-        when(overflowMapper.selectById(1L))
-                .thenReturn(testOverflow);  // execute
+        // 服务内部就地修改同一个实体，状态按 草稿(0)→待审批(1)→已审批(2)→已完成(3) 自然演进；
+        // 因此这里统一返回同一个 testOverflow，且不再提前改状态（提前置 2 会让第一步提交就因非草稿被拒）。
+        when(overflowMapper.selectById(1L)).thenReturn(testOverflow);
         try (MockedStatic<StpUtil> stpUtil = mockStatic(StpUtil.class)) {
             stpUtil.when(StpUtil::getLoginIdAsLong).thenReturn(100L);
             stpUtil.when(StpUtil::getLoginId).thenReturn(100L);
 
-            // Submit
+            // Submit（要求草稿）
             StockOverflow submitted = overflowService.submitForApproval(1L);
             assertEquals(1, submitted.getStatus());
-            testOverflow.setStatus(1);
 
-            // Approve
+            // Approve（要求待审批）
             StockOverflow approved = overflowService.approve(1L, 200L, null);
             assertEquals(2, approved.getStatus());
-            testOverflow.setStatus(2);
 
-            // Execute
+            // Execute（要求已审批）
             StockOverflow executed = overflowService.execute(1L);
             assertEquals(3, executed.getStatus());
         }

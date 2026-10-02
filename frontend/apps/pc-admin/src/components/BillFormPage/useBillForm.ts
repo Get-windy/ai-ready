@@ -51,7 +51,17 @@ export interface UseBillFormOptions {
   /** 保存成功回调（清理dirty标记等） */
   afterSave?: (status: number) => void
   /** 详情加载后回调：页面可在此把嵌套 DTO（order/快照/结算等）映射到表单顶层字段 */
-  onDetailLoaded?: (data: any) => void
+  // 第二个参数为表单响应式对象（内部以 onDetailLoaded?.(data, formData) 调用），页面据此做字段名映射
+  onDetailLoaded?: (data: any, formData: Record<string, any>) => void
+  /**
+   * 只读判定（如「单据已过账/非草稿」）。传入后 composable 会算出 `isLocked` 并：
+   *   ① 禁止 doSubmit（页脚按钮的兜底）
+   *   ② 禁用 Ctrl+S / Ctrl+Enter 快捷键
+   * 页面再把 `isLocked` 传给 BillFormPage 的 `mode='view'`（字段只读 + 隐藏页脚），
+   * BillDetailTable 会经由 provide/inject 自动进入只读，无需页面额外接线。
+   * 不传 = 永不锁定（新建页/无状态概念的表单）。
+   */
+  lockWhen?: (formData: Record<string, any>) => boolean
 }
 
 // ── 当前活动表单的商品池 ──
@@ -81,6 +91,7 @@ export function useBillForm(options: UseBillFormOptions) {
     codeApiPath,
     afterSave,
     onDetailLoaded,
+    lockWhen,
   } = options
 
   const router = useRouter()
@@ -120,12 +131,24 @@ export function useBillForm(options: UseBillFormOptions) {
     return text.toString().toLowerCase().includes(input.toLowerCase())
   }
 
+  /**
+   * 路由上的单据 id：可能是 string[]（通配路由的 params 类型），统一取首个字符串，
+   * 避免把数组传给 api.update / loadDetail（它们只接受 number | string）。
+   */
+  function routeIdParam(): string | undefined {
+    const raw = route.params.id || route.query.id
+    if (Array.isArray(raw)) return raw[0]
+    return raw ?? undefined
+  }
+
   // ── 模式推断 ──
   const effectiveMode = computed(() => {
     if (explicitMode) return explicitMode
-    const editId = route.params.id || route.query.id
-    return editId ? 'edit' : 'create'
+    return routeIdParam() ? 'edit' : 'create'
   })
+
+  // ── 单据锁定（已过账/非草稿等）：页面据此进入只读，并兜住提交入口 ──
+  const isLocked = computed(() => !!lockWhen?.(formData))
 
   // ── 单据编号（使用系统级 codeGenerator）──
   async function generateBillNo() {
@@ -331,11 +354,15 @@ export function useBillForm(options: UseBillFormOptions) {
 
   // ── 提交 ──
   async function doSubmit(status: number) {
+    if (isLocked.value) {
+      message.warning('当前单据状态不允许修改')
+      return
+    }
     if (!validate()) return
     saving.value = true
     try {
       const payload = buildPayload(status)
-      const editId = route.params.id || route.query.id
+      const editId = routeIdParam()
       if (effectiveMode.value === 'edit' && editId && api.update) {
         await api.update(editId, payload)
       } else {
@@ -356,6 +383,7 @@ export function useBillForm(options: UseBillFormOptions) {
 
   // ── 快捷键 ──
   function handleKeydown(e: KeyboardEvent) {
+    if (isLocked.value) return
     if ((e.ctrlKey || e.metaKey) && e.key === 's') { e.preventDefault(); handleSaveDraft() }
     if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') { e.preventDefault(); handleSubmit() }
   }
@@ -383,7 +411,7 @@ export function useBillForm(options: UseBillFormOptions) {
 
   // ── 生命周期 ──
   onMounted(() => {
-    const editId = route.params.id || route.query.id
+    const editId = routeIdParam()
     const copyFrom = route.query.copyFrom
     // 编辑/查看模式不取新号：generateBillNo 是异步的，会晚于 loadDetail 回来并覆盖真实单号。
     // 复制模式也由 loadCopySource 在载入内容之后重新取号，此处不重复调用（避免两次取号互相覆盖）。
@@ -410,6 +438,8 @@ export function useBillForm(options: UseBillFormOptions) {
     optionRefs,
     filterOption,
     effectiveMode,
+    /** 单据是否已锁定（lockWhen 判定）——页面据此传 BillFormPage 的 mode='view' */
+    isLocked,
     /** 供页面在同路由 query 变化（?id 切换）时手动重载详情 */
     loadDetail,
     handleAddProduct,

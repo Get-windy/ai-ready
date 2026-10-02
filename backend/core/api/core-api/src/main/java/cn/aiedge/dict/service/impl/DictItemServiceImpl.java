@@ -318,9 +318,15 @@ public class DictItemServiceImpl implements DictItemService {
         if (ids == null || ids.isEmpty()) {
             return false;
         }
-        int deleted = dictItemMapper.deleteBatchIds(ids);
-        log.info("批量删除字典项: count={}", deleted);
-        return deleted > 0;
+        // ⚠️ 审计 08 模块 P1：原实现直接 `dictItemMapper.deleteBatchIds(ids)`，绕过了单条删除
+        //    `delete(id)` 的全部前置 —— 不校验存在性、**不校验"下面还有子字典项"**、
+        //    也不刷新字典缓存 ⇒ 删完后缓存里仍留着已删项（页面继续下拉出已删除的值）。
+        //    改成逐条走同一个 Service 方法：一处规则、两个入口口径一致（照抄 SaleOrderController 的批量删法）。
+        for (Long id : ids) {
+            delete(id);
+        }
+        log.info("批量删除字典项: count={}", ids.size());
+        return true;
     }
 
     @Override

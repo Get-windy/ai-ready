@@ -42,10 +42,16 @@ public class ProductBrandController {
     };
 
     private final ProductBrandService productBrandService;
+    /** 删品牌前查商品引用（erp_product.brand 存的是**品牌名**，不是外键） */
+    private final cn.aiedge.erp.stock.mapper.ProductMapper productMapper;
 
     private Long currentTenantId() {
+        // 原为 tenantId == null ? 1L : tenantId（猜租户），2026-10-02 按 T2.3 改为 fail-fast
         Long tenantId = SecurityUtils.getCurrentTenantId();
-        return tenantId == null ? 1L : tenantId;
+        if (tenantId == null) {
+            throw new cn.aiedge.common.exception.BusinessException(401, "无法确定当前租户，请重新登录");
+        }
+        return tenantId;
     }
 
     @Operation(summary = "分页查询品牌列表")
@@ -88,6 +94,22 @@ public class ProductBrandController {
     @SaCheckPermission("product:brand:delete")
     @DeleteMapping("/{id}")
     public Result<Boolean> delete(@PathVariable Long id) {
+        // ⚠️ 审计 07 模块 P1：原实现直接 removeById，**没有任何引用保护** ——
+        //    商品上 `erp_product.brand` 存的是品牌名快照，删掉字典后商品仍显示品牌名，
+        //    但品牌下拉里再也选不到它，无法按品牌筛选/统计（数据"看着还在、其实已脱链"）。
+        //    口径与同族主数据一致：有商品在用就拒绝，提示改用停用。
+        ProductBrand brand = productBrandService.getById(id);
+        if (brand == null) {
+            throw cn.aiedge.common.exception.BusinessException.notFound("品牌不存在: " + id);
+        }
+        // deleted 由 @TableLogic 自动追加，不必手写
+        Long used = productMapper.selectCount(
+                new com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper<cn.aiedge.erp.stock.entity.Product>()
+                        .eq(cn.aiedge.erp.stock.entity.Product::getBrand, brand.getBrandName()));
+        if (used != null && used > 0) {
+            throw cn.aiedge.common.exception.BusinessException.badRequest(
+                    "该品牌下还有 " + used + " 个商品，不能删除；请改用「停用」");
+        }
         return Result.ok(productBrandService.removeById(id));
     }
 

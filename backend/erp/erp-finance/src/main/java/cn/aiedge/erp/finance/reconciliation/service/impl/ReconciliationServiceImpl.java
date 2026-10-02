@@ -113,6 +113,16 @@ public class ReconciliationServiceImpl extends ServiceImpl<ReconciliationMapper,
 
     @Override
     public void updateReconciliation(ReconciliationUpdateRequest request) {
+        // 存在性 + 租户 + 状态前置（原先三者都没有）：可以按 id 盲改**任意租户**的记录，
+        // 且对已对账/有差异的记录也能改处理信息，绕过 handleDifference 留下的处理痕迹。
+        Reconciliation existing = reconciliationMapper.selectById(request.getId());
+        if (existing == null || !getCurrentTenantId().equals(existing.getTenantId())) {
+            throw BusinessException.notFound("对账记录不存在");
+        }
+        if (existing.getStatus() == null || existing.getStatus() != 0) {
+            throw BusinessException.badRequest("只有「待对账」状态的对账记录可以修改基本信息，当前状态: "
+                    + existing.getStatus());
+        }
         Reconciliation reconciliation = new Reconciliation();
         reconciliation.setId(request.getId());
         reconciliation.setDifferenceReason(request.getDifferenceReason());
@@ -166,24 +176,62 @@ public class ReconciliationServiceImpl extends ServiceImpl<ReconciliationMapper,
     @Override
     public void deleteReconciliation(Long id) {
         Reconciliation reconciliation = reconciliationMapper.selectById(id);
-        if (reconciliation != null && reconciliation.getTenantId().equals(getCurrentTenantId())) {
-            // 删除关联的对账明细项
-            LambdaQueryWrapper<ReconciliationItem> itemWrapper = Wrappers.lambdaQuery(ReconciliationItem.class)
-                    .eq(ReconciliationItem::getReconciliationId, id);
-            reconciliationItemMapper.delete(itemWrapper);
-            
-            // 删除对账记录
-            reconciliationMapper.deleteById(id);
+        if (reconciliation == null || !reconciliation.getTenantId().equals(getCurrentTenantId())) {
+            // 原先静默返回：越权/不存在都没有任何反馈，调用方会误以为删成功了
+            throw BusinessException.notFound("对账记录不存在");
+        }
+        // 只有「待对账」(status=0) 可删：已对账/有差异的记录已产出核销与差异结论，
+        // 删掉会让已核销的应收应付失去对账依据
+        if (!Integer.valueOf(0).equals(reconciliation.getStatus())) {
+            throw BusinessException.badRequest("只有待对账的对账记录才能删除，当前状态: "
+                    + reconciliationStatusText(reconciliation.getStatus()));
+        }
+        // 删除关联的对账明细项
+        LambdaQueryWrapper<ReconciliationItem> itemWrapper = Wrappers.lambdaQuery(ReconciliationItem.class)
+                .eq(ReconciliationItem::getReconciliationId, id);
+        reconciliationItemMapper.delete(itemWrapper);
+
+        // 删除对账记录
+        reconciliationMapper.deleteById(id);
+    }
+
+    @Override
+    public boolean deleteReconciliations(List<Long> ids) {
+        if (ids == null || ids.isEmpty()) {
+            return false;
+        }
+        for (Long id : ids) {
+            deleteReconciliation(id);
+        }
+        return true;
+    }
+
+    /** 状态码 → 中文描述（删除失败文案用） */
+    private String reconciliationStatusText(Integer status) {
+        if (status == null) {
+            return "未知";
+        }
+        switch (status) {
+            case 0: return "待对账";
+            case 1: return "已对账";
+            case 2: return "有差异";
+            default: return "未知(" + status + ")";
         }
     }
 
     @Override
     public void reconcile(Long id) {
         Reconciliation reconciliation = reconciliationMapper.selectById(id);
-        if (reconciliation == null || !reconciliation.getTenantId().equals(getCurrentTenantId())) {
+        if (reconciliation == null || !getCurrentTenantId().equals(reconciliation.getTenantId())) {
             throw BusinessException.notFound("对账记录不存在");
         }
-        
+        // 只有「待对账(0)」可执行对账：对已对账/有差异的记录再点一次会直接重置状态，
+        // 与 handleDifference 的 REPROCESS 分支（要求 status==2 才可重算）语义打架。
+        if (reconciliation.getStatus() == null || reconciliation.getStatus() != 0) {
+            throw BusinessException.badRequest("只有「待对账」状态的对账记录可以执行对账，当前状态: "
+                    + reconciliation.getStatus());
+        }
+
         // 计算差异
         BigDecimal difference = reconciliation.getSystemBalance().subtract(reconciliation.getActualBalance());
         
@@ -205,6 +253,14 @@ public class ReconciliationServiceImpl extends ServiceImpl<ReconciliationMapper,
         Reconciliation reconciliation = reconciliationMapper.selectById(id);
         if (reconciliation == null || !reconciliation.getTenantId().equals(getCurrentTenantId())) {
             throw BusinessException.notFound("对账记录不存在");
+        }
+        // ⚠️ 审计 05 模块 P1：「处理差异」原先不校验状态 ⇒ 对**待对账(0)**甚至**已对账(1)**的记录
+        //    照样可以把状态直接改成 1（已对账），并顺带下推一张应收应付调整单 ——
+        //    等于用"处理差异"这个入口把一笔还没核对的账强行结案。
+        //    口径：只有「有差异(2)」才谈得上处理差异。
+        if (reconciliation.getStatus() == null || reconciliation.getStatus() != 2) {
+            throw BusinessException.badRequest("只有「有差异」状态的对账记录才能处理差异，当前状态: "
+                    + reconciliation.getStatus());
         }
 
         // P1 差异闭环：客户/供应商差异下推《应收应付调整》（记账经凭证，调整应收/应付余额）

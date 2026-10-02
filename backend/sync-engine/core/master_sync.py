@@ -325,9 +325,16 @@ def _upsert(cur, table: str, cols: set, data: Dict[str, Any], keycol: str,
     return data.get("id")
 
 
-async def _fetch_all(client, kind: str) -> List[Dict[str, Any]]:
-    """按 kind 拉全部（自动翻页：ql361 单页上限 1000，商品 3283 只取首页会漏 2/3）"""
-    method, rp, cp = SOURCES[kind]
+# 资金账户在 ql361 里挂在**两个**节点下：1001 库存现金（现金 / 店面备用金 / 敦煌店面备用金 …）
+# 与 1002 银行存款（农业银行一 / 微信账户 / 支付宝账户 …）。
+# ⚠️ 2026-09-30 之前只拉了「银行存款」一个节点 ⇒ 现金类账户从来没同步过来，
+#    费用单上「现金 / 店面备用金」这类付款账户因此挂不上档案（252 条单据受影响）。
+ACCOUNT_PNODES = ("0000100001", "0000100002")
+
+
+async def _fetch_pages(client, method: str, rp: Dict[str, Any],
+                       cp: Dict[str, Any]) -> List[Dict[str, Any]]:
+    """拉一个条件组合下的全部行（自动翻页：ql361 单页上限 1000，商品 3283 只取首页会漏 2/3）"""
     rows: List[Dict[str, Any]] = []
     page = 0
     while True:
@@ -344,6 +351,25 @@ async def _fetch_all(client, kind: str) -> List[Dict[str, Any]]:
             break
         page += 1
     return rows
+
+
+async def _fetch_all(client, kind: str) -> List[Dict[str, Any]]:
+    """按 kind 拉全部（自动翻页；`account` 需要合并现金 + 银行两个节点）"""
+    method, rp, cp = SOURCES[kind]
+    if kind != "account":
+        return await _fetch_pages(client, method, rp, cp)
+
+    merged: List[Dict[str, Any]] = []
+    seen: set = set()
+    for pnode in ACCOUNT_PNODES:
+        for row in await _fetch_pages(client, method, rp, {**cp, "pnode": pnode}):
+            # 账户编码（缺失时退回名称）去重，避免两个节点间出现重复行
+            key = str(row.get("code") or row.get("acode") or row.get("fullname") or id(row))
+            if key in seen:
+                continue
+            seen.add(key)
+            merged.append(row)
+    return merged
 
 
 async def _sync_simple(client, cur, conn, kind: str, tenant_id: int) -> str:
@@ -382,6 +408,13 @@ async def _sync_simple(client, cur, conn, kind: str, tenant_id: int) -> str:
             val = _coerce(row.get(src), types[dst])
             if val is not None:
                 data[dst] = val
+        # 资金账户的幂等键是 `easy_code`，但源侧它**可以为空**（实测 100101「现金」的
+        # easycode 就是空串）—— 那样整条账户会被跳过、永远同步不进来。
+        # 用科目编码（源 `code`，账户的科目号，唯一且必有）兜底。
+        if kind == "account" and "easy_code" not in data:
+            code = str(row.get("code") or "").strip()
+            if code:
+                data["easy_code"] = code
         if keycol not in data:
             skip += 1
             continue
@@ -440,6 +473,14 @@ async def _sync_simple(client, cur, conn, kind: str, tenant_id: int) -> str:
                 extra_w = " AND roles = %s"
                 extra_p = ({"customer": "CUSTOMER", "supplier": "SUPPLIER",
                             "logistics": "LOGISTICS"}[kind],)
+            elif kind == "account":
+                # ⚠️ 账户的幂等键 `easy_code` 在源侧**会撞车**：实测 100218 交行信用卡与
+                #    100219 建行信用卡的 easycode 都是 `JXXYK` ⇒ 只按它查重会互相覆盖
+                #    （后同步的那条把先同步的**连名字一起改掉**，库里因此出现过两条
+                #    「建行信用卡」，其中一条实际是交行信用卡）。
+                #    追加 `subject_code`（源 `code`，账户唯一且必有）作为第二判据。
+                extra_w = " AND subject_code = %s"
+                extra_p = (str(row.get("code") or "").strip(),)
             _upsert(cur, table, cols, data, keycol, tenant_id, extra_w, extra_p)
             ok += 1
         except Exception as e:                       # noqa: BLE001
@@ -1538,13 +1579,20 @@ async def _sync_stock(client, cur, conn, tenant_id: int) -> str:
             data["available_quantity"] = (round(min(av_v, qty_v), 2)
                                           if av_v is not None else qty_v)
             try:
+                # ⚠️ 必须带 deleted = 0：否则会命中被逻辑删除的旧行（迁移合并 / 删除路径留下），
+                #    UPDATE 把 deleted 改回 0 ⇒ **复活已删行** ⇒ 与在世行撞唯一索引
+                #    uk_erp_stock_tenant_product_warehouse（2026-10-01 审计 R2）。
+                #    ORDER BY id：LIMIT 1 不带排序时命中哪一行不确定，同一三元组的更新目标必须固定。
                 cur.execute("SELECT id FROM erp_stock WHERE tenant_id = %s AND product_id = %s "
-                            "AND warehouse_id = %s LIMIT 1",
+                            "AND warehouse_id = %s AND deleted = 0 ORDER BY id LIMIT 1",
                             (tenant_id, pid, data.get("warehouse_id")))
                 found = cur.fetchone()
                 if found:
                     sets = ", ".join(f"{k} = %s" for k in data)
-                    cur.execute(f"UPDATE erp_stock SET {sets} WHERE id = %s",
+                    # ⚠️ 旁路写者必须自增 version：erp_stock.version 是 MyBatis-Plus @Version 乐观锁的
+                    #    判据，而本引擎走的是原生 SQL，不自增就会让「同步写入」与「ERP 轨实体写入」
+                    #    的版本序脱节 —— 乐观锁对本路径完全无效（2026-10-01 审计 R4）。
+                    cur.execute(f"UPDATE erp_stock SET {sets}, version = COALESCE(version, 0) + 1 WHERE id = %s",
                                 list(data.values()) + [found[0]])
                 else:
                     if "id" in cols:
@@ -1552,12 +1600,17 @@ async def _sync_stock(client, cur, conn, tenant_id: int) -> str:
                     ks = list(data)
                     cur.execute(f"INSERT INTO erp_stock ({','.join(ks)}) "
                                 f"VALUES ({','.join(['%s'] * len(ks))})", [data[k] for k in ks])
+                # ⚠️ 先提交、再计数：原实现是「逐行 rollback + 循环外唯一 commit + 立刻 ok += 1」，
+                #    任意一行失败都会回滚掉本事务里已写入的全部行，而 ok 已把它们算进去
+                #    ⇒ 汇报「写入 N 条」但实际一条没落（**静默少写**，审计 R2）。
+                #    改成逐行提交、提交成功才计数，让计数与真实落库一致。
+                conn.commit()
                 ok += 1
             except Exception as e:                   # noqa: BLE001
                 conn.rollback()
                 logger.warning("库存写入失败 [{}@{}]: {}", nm[:14], wname[:8],
                                str(e).splitlines()[0][:90])
-        conn.commit()
+        # 循环内已逐行提交，此处不再收尾 commit（保留反而会让「计数已加、提交未成」的风险复现）
         await asyncio.sleep(0.2)
     return f"stock      erp_stock             {len(stores)} 个仓库 → 写入 {ok} 条库存"
 

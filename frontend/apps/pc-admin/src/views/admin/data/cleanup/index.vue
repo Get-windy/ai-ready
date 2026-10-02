@@ -341,6 +341,7 @@ import type { DetailColumnConfig } from '@/components/BillFormPage/BillDetailTab
 import StandardPagination from '@/components/Pagination/Pagination.vue'
 import PageConfigPanel from '@/components/PageConfigPanel/index.vue'
 import { cleanupRuleApi, type CleanupRuleItem } from '@/api/admin'
+import type { RuleObject } from 'ant-design-vue/es/form'
 
 defineOptions({ name: 'AdminDataCleanup' })
 
@@ -498,7 +499,7 @@ const emptyForm = () => ({
   description: '' as string,
 })
 const editForm = reactive(emptyForm())
-const formRules = {
+const formRules: Record<string, RuleObject | RuleObject[]> = {
   ruleName: [{ required: true, message: '请输入规则名称', trigger: 'blur' }],
   targetTable: [{ required: true, message: '请输入目标数据表', trigger: 'blur' }],
 }

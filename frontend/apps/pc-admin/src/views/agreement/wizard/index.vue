@@ -620,13 +620,21 @@ const draftVersionNo = ref<number | null>(null)
 const templateSourceText = ref('')
 const templateChecked = ref(false)
 
+/**
+ * 兼容两种返回形态：axios 拦截器通常已解包，但后端裸 Map 响应可能整体带 data 字段。
+ * 运行期防御性解包（纯类型收敛为一个受控断言，运行逻辑不变）。
+ */
+function unwrapData<T>(res: T): T {
+  return (res as T & { data?: T })?.data ?? res
+}
+
 async function loadDraft(agreementId: number | string) {
   const [dRes, vRes] = await Promise.all([
     agreementApi.getDetail(agreementId),
     agreementApi.listVersions(agreementId).catch(() => [] as any)
   ])
-  created.value = (dRes?.data ?? dRes) || null
-  const list: any = vRes?.data ?? vRes ?? []
+  created.value = unwrapData(dRes) || null
+  const list: any = unwrapData(vRes) ?? []
   const versions: any[] = Array.isArray(list) ? list : (list?.records || [])
   const draft = versions.find(v => v.status === 'DRAFT')
   draftVersionId.value = draft?.id ?? null
@@ -808,7 +816,8 @@ onMounted(async () => {
     const hit = templates.value.find(t => String(t.id) === String(tplId))
     origin.value = 'template'
     if (hit) await selectTemplate(hit)
-    else selectedTemplateId.value = tplId
+    // tplId 来自 route.query，可能是 string[]；String() 与原先赋值给字符串字段的语义一致
+    else selectedTemplateId.value = String(tplId)
   }
 })
 </script>

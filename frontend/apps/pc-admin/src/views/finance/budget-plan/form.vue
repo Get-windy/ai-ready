@@ -13,6 +13,7 @@
 
       <BillFormPage
         v-model="formData"
+        :mode="isLocked ? 'view' : undefined"
         :header="headerConfig"
         :basic-info-fields="basicInfoFields"
         :summary="summaryConfig"
@@ -40,6 +41,7 @@
                     type="link"
                     size="small"
                     class="action-add-btn"
+                    :disabled="isLocked"
                     @click="handleInsertRow(index)"
                   >
                     <PlusCircleOutlined />
@@ -48,6 +50,7 @@
                     type="link"
                     size="small"
                     class="action-del-btn"
+                    :disabled="isLocked"
                     @click="handleRemoveRow(index)"
                   >
                     <MinusCircleOutlined />
@@ -60,6 +63,7 @@
                     type="link"
                     size="small"
                     class="action-add-btn"
+                    :disabled="isLocked"
                     @click="handleAddRow()"
                   >
                     <PlusCircleOutlined />
@@ -491,6 +495,9 @@ const {
     subjectId: undefined, subjectCode: '', subjectName: '', subjectType: '',
     budgetAmount: 0, usedAmount: 0, frozenAmount: 0, remainingAmount: 0, executionRate: 0, remark: '',
   },
+  // 非草稿单据 = 已进入审批/执行流程：前端整页只读 + 禁止提交（后端同样拒绝修改，
+  // 后端口径为「只有草稿或已驳回状态的预算可以编辑」，故 status 为字符串枚举且 rejected 仍可编辑）
+  lockWhen: fd => !!fd?.id && !['draft', 'rejected'].includes(String(fd?.status ?? 'draft')),
   onFieldChange: (fieldKey, val, fd) => {
     if (fieldKey === 'departmentId') {
       const d = departmentOptions.value.find((x: any) => x.id === val)
@@ -816,7 +823,7 @@ const footerConfig = computed<BillFooterConfig>(() => ({
   draftBtnText: isLocked.value ? undefined : '保存草稿',
   draftShortcut: isLocked.value ? undefined : 'Ctrl+S',
   primaryBtnText: isLocked.value ? undefined : '提交审批',
-  primaryShortcut: 'Ctrl+Enter',
+  primaryShortcut: isLocked.value ? undefined : 'Ctrl+Enter',
   saving: saving.value,
 }))
 

@@ -138,7 +138,8 @@ export const qualityStandardApi = {
 
 // 检验记录 API
 export const qualityInspectionApi = {
-  create: (inspection: QualityInspection) =>
+  // 请求体用 Partial：id/tenantId/qualityNo 等由后端生成，passQuantity/failQuantity 在检验完成时回填
+  create: (inspection: Partial<QualityInspection>) =>
     request.post<Result<QualityInspection>>('/quality/inspection', inspection),
 
   update: (id: number, inspection: Partial<QualityInspection>) =>

@@ -951,8 +951,8 @@ MODULES = {
         'label': '打印',
         'slot': 16,
         'domain': 'print',
-        # 模块根：同时覆盖 `erp.printing.*`（v1 `/api/v1/print/*` 与 v2 `/api/v2/print/*`）
-        # 与 `erp.signature.*`（`/api/signature`、`/api/rating`）—— 后者属同一 Maven 模块。
+        # 模块根：覆盖 `erp.printing.*`（**只剩 v2 `/api/v2/print/*`**，v1 已于 2026-10-01 退役，
+        # 见 V11.580.0）与 `erp.signature.*`（`/api/signature`、`/api/rating`）—— 后者属同一 Maven 模块。
         'dirs': ['backend/erp/erp-printing/src/main/java/cn/aiedge'],
         # ── 安全阀：以下**整类**不加权限注解 ──
         'skip_bases': [
@@ -991,28 +991,12 @@ MODULES = {
             '/api/rating':    {'domain': 'signature', 'resource': 'rating'},
         },
         'code_rules': {
-            '/api/v1/print/logs': [
-                # 裸 GET 是分页列表（RULES 的 GET 兜底会给 `view`）
-                ('GET', r'$', 'print:log:list'),
-            ],
-            '/api/v1/print/tasks': [
-                ('GET', r'$',        'print:task:list'),
-                ('GET', r'/queue$',  'print:task:list'),
-                ('GET', r'/history$', 'print:task:list'),
-                # 批量打印 = 执行打印（不是"新建任务"）
-                ('POST', r'/batch$', 'print:task:print'),
-            ],
-            '/api/v1/print/templates': [
-                ('GET',  r'$',                        'print:template:list'),
-                # `GET /type/{templateType}` 会被 RULES 判成 detail（路径以 `{...}` 结尾），
-                # 语义是按类型取**模板列表** ⇒ list
-                ('GET',  r'/type/\{[^/}]+\}$',        'print:template:list'),
-                # 复制 = 复制（不动原模板）；预览是渲染读取，归 view
-                ('POST', r'/\{[^/}]+\}/copy$',        'print:template:copy'),
-                ('POST', r'/\{[^/}]+\}/preview$',     'print:template:view'),
-            ],
-            # v2 与 v1 是同一业务对象的**两代实现**（同 `/api/import` 与 `/api/import/v2`
-            # 共用 `system:import:*` 的先例）⇒ 共用 `print:template:*` / `print:task:*`
+            # ⚠️ 2026-10-01：`/api/v1/print/*` 的三段 code_rules 已随 v1 整链退役删除
+            #   （迁移 V11.580.0，4 控制器 + 5 实体 + 5 Mapper + 4 对 Service 已物理删除）。
+            #   删除而非保留的理由：本生成器按**注解**产出码，端点不存在就再也生成不出这些码；
+            #   留着这些规则会让重跑种子时把 `api_path` 指向不存在的端点。
+            #   （重跑不会删除库里已有的码 —— 那些码现在无人引用，是否回收见
+            #    tools/verify-module-authz.cjs 里同日的说明。）
             '/api/v2/print/templates': [
                 ('GET',  r'$',                 'print:template:list'),
                 ('POST', r'/\{[^/}]+\}/copy$', 'print:template:copy'),
@@ -1044,17 +1028,9 @@ MODULES = {
             '/api/v2/print/messages': [
                 ('POST', r'/send$', 'print:message:send'),
             ],
-            '/api/v1/print/printers': [
-                ('GET', r'$', 'print:printer:list'),
-                # 打印机分组是**独立对象**（组本身有增删改查），不并进 printer ——
-                # 否则"删打印机"与"删分组"共用一个码，粒度错位。
-                ('POST',   r'/groups$',                        'print:printer-group:create'),
-                ('PUT',    r'/groups/\{[^/}]+\}$',             'print:printer-group:update'),
-                ('DELETE', r'/groups/\{[^/}]+\}$',             'print:printer-group:delete'),
-                ('GET',    r'/groups$',                        'print:printer-group:list'),
-                ('POST',   r'/groups/\{[^/}]+\}/assign$',      'print:printer-group:assign'),
-                ('GET',    r'/groups/\{[^/}]+\}/printers$',    'print:printer-group:detail'),
-            ],
+            # ⚠️ `'/api/v1/print/printers'` 的整套规则（print:printer:* / print:printer-group:*）
+            #   也已随 v1 整链退役删除（2026-10-01，V11.580.0）—— 那些码同理留在库里但无人引用。
+            #   将来若 v2 要做"打印机/分组"管理，应重新加注解并按本生成器产出新码，不要复活旧码。
             '/api/signature': [
                 ('GET', r'/list$',                          'signature:record:list'),
                 ('GET', r'/delivery-person/\{[^/}]+\}$',    'signature:record:list'),

@@ -55,6 +55,36 @@ public class PurchaseInboundController {
         return purchaseInboundService.generateInboundNo();
     }
 
+    /**
+     * 状态机全表：每个状态允许哪些操作。
+     *
+     * <p><b>为什么要有这个端点</b>（对标销售出库单的样板 / ql361 的 {@code getstatusforbilloperation}）：
+     * 按钮可用性此前散落在前端 `v-if`、前端 `lockWhen`、后端 Service 三处，各自演化 ⇒
+     * 出过"按钮还在、点了报错"与"按钮没了、接口还能调"两种偏差。
+     * 列表页**一次拉取本表**，再按行状态本地判断，按钮显隐从此只有一个来源。</p>
+     *
+     * <p>为什么不做成"逐行返回能力"：列表一页 20~100 行，逐行请求会变成 N+1。
+     * 单张单据的能力见 {@code GET /{id}/capabilities}（详情/表单页用）。</p>
+     */
+    @SaCheckPermission("purchase:inbound:list")
+    @GetMapping("/status-machine")
+    @Operation(summary = "入库单状态机（状态 × 允许操作），前端按钮显隐的唯一来源")
+    public Map<String, Object> statusMachine() {
+        return cn.aiedge.erp.purchase.inbound.capabilities.InboundCapability.statusMachine();
+    }
+
+    /** 单张入库单当前可执行的操作（详情/表单页用；列表页请用 /status-machine 避免 N+1） */
+    @SaCheckPermission("purchase:inbound:detail")
+    @GetMapping("/{id}/capabilities")
+    @Operation(summary = "当前单据可执行的操作（can 集合）")
+    public Map<String, Object> capabilities(@PathVariable Long id) {
+        PurchaseInbound inbound = purchaseInboundService.getById(id);
+        if (inbound == null) {
+            throw cn.aiedge.common.exception.BusinessException.notFound("入库单不存在");
+        }
+        return cn.aiedge.erp.purchase.inbound.capabilities.InboundCapability.of(inbound.getStatus());
+    }
+
     @SaCheckPermission("purchase:inbound:detail")
     @GetMapping("/{id}")
     @Operation(summary = "获取入库单详情")
@@ -218,9 +248,10 @@ public class PurchaseInboundController {
 
     @SaCheckPermission("purchase:inbound:delete")
     @DeleteMapping("/batch")
-    @Operation(summary = "批量删除入库单")
+    @Operation(summary = "批量删除入库单（逐个校验状态，仅草稿可删）")
     public boolean batchDelete(@RequestBody List<Long> ids) {
-        return purchaseInboundService.removeBatchByIds(ids);
+        // 原先直接 removeBatchByIds：绕过状态校验，已入库/已完成单据也能被删且明细不级联
+        return purchaseInboundService.deleteInbounds(ids);
     }
 
     @SaCheckPermission("purchase:inbound:export")

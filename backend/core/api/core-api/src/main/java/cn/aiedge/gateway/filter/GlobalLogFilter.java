@@ -1,5 +1,6 @@
 package cn.aiedge.gateway.filter;
 
+import cn.aiedge.common.utils.ClientIpUtils;
 import cn.aiedge.gateway.service.GatewayLogService;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.cloud.gateway.filter.GatewayFilterChain;
@@ -37,7 +38,7 @@ public class GlobalLogFilter implements GlobalFilter, Ordered {
         String method = exchange.getRequest().getMethod() != null ? exchange.getRequest().getMethod().name() : "UNKNOWN";
         String path = exchange.getRequest().getURI().getPath();
         String queryString = exchange.getRequest().getURI().getQuery();
-        String remoteAddr = getRemoteAddress(exchange);
+        String remoteAddr = ClientIpUtils.getClientIp(exchange);
         String userAgent = exchange.getRequest().getHeaders().getFirst("User-Agent");
         String referer = exchange.getRequest().getHeaders().getFirst("Referer");
 
@@ -69,23 +70,4 @@ public class GlobalLogFilter implements GlobalFilter, Ordered {
         return -1; // 在其他过滤器之前执行
     }
 
-    /**
-     * 获取客户端真实IP地址
-     * 
-     * @param exchange 服务器Web交换
-     * @return 客户端IP地址
-     */
-    private String getRemoteAddress(ServerWebExchange exchange) {
-        String xForwardedFor = exchange.getRequest().getHeaders().getFirst("X-Forwarded-For");
-        if (xForwardedFor != null && !xForwardedFor.isEmpty()) {
-            return xForwardedFor.split(",")[0].trim();
-        }
-        
-        String xRealIP = exchange.getRequest().getHeaders().getFirst("X-Real-IP");
-        if (xRealIP != null && !xRealIP.isEmpty()) {
-            return xRealIP;
-        }
-        
-        return exchange.getRequest().getRemoteAddress().getAddress().getHostAddress();
-    }
 }

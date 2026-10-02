@@ -108,8 +108,12 @@ public class MessageServiceImpl extends ServiceImpl<SysMessageMapper, SysMessage
         message.setSendStatus(0); // 待发送
         message.setBusinessType(businessType);
         message.setBusinessId(businessId);
-        message.setTenantId(cn.aiedge.base.utils.SecurityUtils.getCurrentTenantId() == null
-                ? 1L : cn.aiedge.base.utils.SecurityUtils.getCurrentTenantId());
+        // 原为 getCurrentTenantId() == null ? 1L : ...（猜租户），2026-10-02 按 T2.3 改为 fail-fast
+        Long currentTenantId = cn.aiedge.base.utils.SecurityUtils.getCurrentTenantId();
+        if (currentTenantId == null) {
+            throw new cn.aiedge.common.exception.BusinessException(401, "无法确定当前租户，请重新登录");
+        }
+        message.setTenantId(currentTenantId);
         message.setRetryCount(0);
 
         messageMapper.insert(message);

@@ -473,7 +473,7 @@
                     type="link"
                     size="small"
                     :loading="snapshotLoadingId === record.id"
-                    @click="openSnapshot(record)"
+                    @click="openSnapshot(asVersion(record))"
                   >
                     查看条款快照
                   </a-button>
@@ -614,7 +614,7 @@ import {
   type Agreement,
   type AgreementType,
   type AgreementStatus,
-  type AgreementTerm,
+  type AgreementTermVO,
   type AgreementTermOptionGroup,
   type AgreementVersion,
   type AgreementVersionStatus
@@ -685,14 +685,14 @@ const selected = reactive<Record<string, { optionCode?: string; paramValue?: str
 const savingTerms = ref(false)
 
 /** 从版本里取条款明细：优先版本自带的 terms，其次解析快照 */
-function extractTerms(version?: AgreementVersion | null): AgreementTerm[] {
+function extractTerms(version?: AgreementVersion | null): AgreementTermVO[] {
   if (!version) return []
   if (Array.isArray(version.terms) && version.terms.length) return version.terms
   let snap: any = version.snapshot ?? version.snapshotJson
   if (typeof snap === 'string') {
     try { snap = JSON.parse(snap) } catch { return [] }
   }
-  if (snap && Array.isArray(snap.terms)) return snap.terms as AgreementTerm[]
+  if (snap && Array.isArray(snap.terms)) return snap.terms as AgreementTermVO[]
   return []
 }
 
@@ -803,9 +803,22 @@ const versionColumns = [
 // ── 快照弹窗（任何版本都可取证查看，包括已被取代的历史版本） ──
 const snapshotVisible = ref(false)
 const snapshotVersion = ref<AgreementVersion | null>(null)
-const snapshotTerms = ref<AgreementTerm[]>([])
+const snapshotTerms = ref<AgreementTermVO[]>([])
 const snapshotRaw = ref('')
 const snapshotLoadingId = ref<number | string | null>(null)
+
+/**
+ * 兼容两种返回形态：axios 拦截器通常已解包，但后端裸 Map 响应可能整体带 data 字段。
+ * 这是运行期的防御性解包（纯类型收敛为一个受控断言，运行逻辑不变）。
+ */
+function unwrapData<T>(res: T): T {
+  return (res as T & { data?: T })?.data ?? res
+}
+
+/** 表格 slot 的 record 由 antdv 推断为 Record<string, any>，此处收窄回 AgreementVersion（运行时即同一对象） */
+function asVersion(record: Record<string, any>): AgreementVersion {
+  return record as AgreementVersion
+}
 
 async function openSnapshot(record: AgreementVersion) {
   snapshotLoadingId.value = record.id
@@ -888,16 +901,16 @@ async function reload() {
       agreementApi.listVersions(id).catch(() => [] as AgreementVersion[]),
       agreementApi.listTermOptionGroups().catch(() => [] as AgreementTermOptionGroup[])
     ])
-    const d: any = dRes?.data ?? dRes
+    const d: any = unwrapData(dRes)
     detail.value = d || null
 
-    const vList: any = vRes?.data ?? vRes
+    const vList: any = unwrapData(vRes)
     let list: AgreementVersion[] = Array.isArray(vList) ? vList : (vList?.records || [])
     // 后端未单独下发版本列表时，用详情带出的当前生效版本兜底
     if (!list.length && d?.currentVersion) list = [d.currentVersion]
     versions.value = list
 
-    const g: any = gRes?.data ?? gRes
+    const g: any = unwrapData(gRes)
     termGroups.value = normalizeGroups(g)
 
     syncSelection()

@@ -168,7 +168,9 @@ function loadPageConfig() {
     if (parsed.printConfig) printConfig.value = { ...printConfig.value, ...parsed.printConfig }
   } catch { /* ignore */ }
 }
-function savePageConfig(close?: boolean) {
+// close 既可能是手工调用传入的 boolean，也可能来自 a-checkbox 的 @change 事件对象；
+// 仅作真值判断（与原逻辑一致），故参数放宽为 unknown
+function savePageConfig(close?: unknown) {
   localStorage.setItem(PAGE_CONFIG_KEY, JSON.stringify({
     fields: pageFieldsConfig.value,
     printConfig: printConfig.value,

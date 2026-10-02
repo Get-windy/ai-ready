@@ -725,13 +725,14 @@ const todoQuery = reactive({
   taskName: '',
   processName: '',
   priority: undefined as string | undefined,
-  dateRange: [] as string[]
+  // a-range-picker 的 v-model 类型是二元组（value-format 下为 [string,string]），空值用 undefined 表达
+  dateRange: undefined as [string, string] | undefined
 })
 const doneQuery = reactive({
   taskName: '',
   processName: '',
   priority: undefined as string | undefined,
-  dateRange: [] as string[]
+  dateRange: undefined as [string, string] | undefined
 })
 
 const activeQuery = computed(() => (activeTab.value === 'todo' ? todoQuery : doneQuery))
@@ -954,7 +955,7 @@ function handleReset() {
   q.taskName = ''
   q.processName = ''
   q.priority = undefined
-  q.dateRange = []
+  q.dateRange = undefined
   handleQuery()
 }
 

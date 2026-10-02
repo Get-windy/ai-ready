@@ -97,23 +97,32 @@ public class MetricCollectorServiceImpl implements MetricCollectorService {
                 : todayAmount.divide(todayCount, 2, RoundingMode.HALF_UP);
 
         metrics.add(createMetric(tenantId, "order_today_count", "今日订单数",
-                MetricType.ORDER.getCode(), todayCount, "笔", "realtime", statTime));
+                MetricType.ORDER.getCode(), todayCount, "笔", "realtime", statTime,
+                "erp_sale_order.order_date=当日 COUNT(*)"));
         metrics.add(createMetric(tenantId, "order_today_amount", "今日订单金额",
-                MetricType.ORDER.getCode(), todayAmount, "元", "realtime", statTime));
+                MetricType.ORDER.getCode(), todayAmount, "元", "realtime", statTime,
+                "erp_sale_order.total_amount 当日 SUM"));
         metrics.add(createMetric(tenantId, "order_pending_count", "待处理订单数",
-                MetricType.ORDER.getCode(), pendingCount, "笔", "realtime", statTime));
+                MetricType.ORDER.getCode(), pendingCount, "笔", "realtime", statTime,
+                "erp_sale_order.status IN(1,2,3) COUNT(*)"));
         metrics.add(createMetric(tenantId, "order_completed_count", "已完成订单数",
-                MetricType.ORDER.getCode(), completedCount, "笔", "realtime", statTime));
+                MetricType.ORDER.getCode(), completedCount, "笔", "realtime", statTime,
+                "erp_sale_order.status=5 COUNT(*)"));
         metrics.add(createMetric(tenantId, "order_today_cancelled_count", "今日取消订单数",
-                MetricType.ORDER.getCode(), todayCancelledCount, "笔", "realtime", statTime));
+                MetricType.ORDER.getCode(), todayCancelledCount, "笔", "realtime", statTime,
+                "erp_sale_order.status=6 且 order_date=当日 COUNT(*)"));
         metrics.add(createMetric(tenantId, "order_cancel_rate", "订单取消率",
-                MetricType.ORDER.getCode(), cancelRate, "%", "realtime", statTime));
+                MetricType.ORDER.getCode(), cancelRate, "%", "realtime", statTime,
+                "erp_sale_order 当日取消数/当日总数*100"));
         metrics.add(createMetric(tenantId, "order_avg_amount", "平均订单金额",
-                MetricType.ORDER.getCode(), avgAmount, "元", "realtime", statTime));
+                MetricType.ORDER.getCode(), avgAmount, "元", "realtime", statTime,
+                "erp_sale_order 当日总额/当日单数"));
         metrics.add(createMetric(tenantId, "order_today_count_chain_ratio", "今日订单数环比",
-                MetricType.ORDER.getCode(), chainRatio(todayCount, yesterdayCount), "%", "realtime", statTime));
+                MetricType.ORDER.getCode(), chainRatio(todayCount, yesterdayCount), "%", "realtime", statTime,
+                "erp_sale_order 当日单数 环比(今日-昨日)/昨日*100"));
         metrics.add(createMetric(tenantId, "order_today_amount_chain_ratio", "今日订单金额环比",
-                MetricType.ORDER.getCode(), chainRatio(todayAmount, yesterdayAmount), "%", "realtime", statTime));
+                MetricType.ORDER.getCode(), chainRatio(todayAmount, yesterdayAmount), "%", "realtime", statTime,
+                "erp_sale_order 当日金额 环比(今日-昨日)/昨日*100"));
 
         return metrics;
     }
@@ -168,17 +177,23 @@ public class MetricCollectorServiceImpl implements MetricCollectorService {
                 : yearCost.divide(totalValue, 2, RoundingMode.HALF_UP);
 
         metrics.add(createMetric(tenantId, "inventory_total_quantity", "库存总量",
-                MetricType.INVENTORY.getCode(), totalQuantity, "件", "realtime", statTime));
+                MetricType.INVENTORY.getCode(), totalQuantity, "件", "realtime", statTime,
+                "erp_stock.quantity SUM"));
         metrics.add(createMetric(tenantId, "inventory_total_value", "库存总价值",
-                MetricType.INVENTORY.getCode(), totalValue, "元", "realtime", statTime));
+                MetricType.INVENTORY.getCode(), totalValue, "元", "realtime", statTime,
+                "erp_stock.quantity*unit_price SUM"));
         metrics.add(createMetric(tenantId, "inventory_sku_count", "SKU数量",
-                MetricType.INVENTORY.getCode(), skuCount, "个", "realtime", statTime));
+                MetricType.INVENTORY.getCode(), skuCount, "个", "realtime", statTime,
+                "erp_stock.product_id COUNT(DISTINCT)"));
         metrics.add(createMetric(tenantId, "inventory_low_stock_count", "低库存商品数",
-                MetricType.INVENTORY.getCode(), lowStockCount, "个", "realtime", statTime));
+                MetricType.INVENTORY.getCode(), lowStockCount, "个", "realtime", statTime,
+                "erp_stock.available_quantity<=COALESCE(safety_stock,min_stock,0) 且阈值>0"));
         metrics.add(createMetric(tenantId, "inventory_out_of_stock_count", "缺货商品数",
-                MetricType.INVENTORY.getCode(), outOfStockCount, "个", "realtime", statTime));
+                MetricType.INVENTORY.getCode(), outOfStockCount, "个", "realtime", statTime,
+                "erp_stock.available_quantity<=0"));
         metrics.add(createMetric(tenantId, "inventory_turnover_rate", "库存周转率",
-                MetricType.INVENTORY.getCode(), turnoverRate, "次/年", "realtime", statTime));
+                MetricType.INVENTORY.getCode(), turnoverRate, "次/年", "realtime", statTime,
+                "erp_sale_outbound_item.cost_amount 本年/erp_stock 库存价值"));
 
         return metrics;
     }
@@ -232,19 +247,26 @@ public class MetricCollectorServiceImpl implements MetricCollectorService {
                         .divide(totalCount, 2, RoundingMode.HALF_UP);
 
         metrics.add(createMetric(tenantId, "user_total_count", "用户总数",
-                MetricType.USER.getCode(), totalCount, "人", "realtime", statTime));
+                MetricType.USER.getCode(), totalCount, "人", "realtime", statTime,
+                "sys_user COUNT(*)"));
         metrics.add(createMetric(tenantId, "user_new_today", "今日新增用户",
-                MetricType.USER.getCode(), newToday, "人", "realtime", statTime));
+                MetricType.USER.getCode(), newToday, "人", "realtime", statTime,
+                "sys_user.create_time=当日 COUNT(*)"));
         metrics.add(createMetric(tenantId, "user_active_today", "今日活跃用户",
-                MetricType.USER.getCode(), activeToday, "人", "realtime", statTime));
+                MetricType.USER.getCode(), activeToday, "人", "realtime", statTime,
+                "sys_login_log.login_time=当日 且 login_result=0 COUNT(DISTINCT user_id)"));
         metrics.add(createMetric(tenantId, "user_online_count", "在线用户数",
-                MetricType.USER.getCode(), onlineCount, "人", "realtime", statTime));
+                MetricType.USER.getCode(), onlineCount, "人", "realtime", statTime,
+                "sys_login_log.login_time>=NOW()-30min COUNT(DISTINCT user_id)"));
         metrics.add(createMetric(tenantId, "user_daily_active_rate", "用户日活跃率",
-                MetricType.USER.getCode(), dailyActiveRate, "%", "realtime", statTime));
+                MetricType.USER.getCode(), dailyActiveRate, "%", "realtime", statTime,
+                "sys_login_log 当日活跃/sys_user 总数*100"));
         metrics.add(createMetric(tenantId, "user_new_today_chain_ratio", "今日新增用户环比",
-                MetricType.USER.getCode(), chainRatio(newToday, newYesterday), "%", "realtime", statTime));
+                MetricType.USER.getCode(), chainRatio(newToday, newYesterday), "%", "realtime", statTime,
+                "sys_user 当日新增 环比(今日-昨日)/昨日*100"));
         metrics.add(createMetric(tenantId, "user_active_today_chain_ratio", "今日活跃用户环比",
-                MetricType.USER.getCode(), chainRatio(activeToday, activeYesterday), "%", "realtime", statTime));
+                MetricType.USER.getCode(), chainRatio(activeToday, activeYesterday), "%", "realtime", statTime,
+                "sys_login_log 当日活跃 环比(今日-昨日)/昨日*100"));
 
         return metrics;
     }
@@ -287,13 +309,17 @@ public class MetricCollectorServiceImpl implements MetricCollectorService {
                 : todayAmount.divide(todayCount, 2, RoundingMode.HALF_UP);
 
         metrics.add(createMetric(tenantId, "sales_today_amount", "今日销售额",
-                MetricType.SALES.getCode(), todayAmount, "元", "realtime", statTime));
+                MetricType.SALES.getCode(), todayAmount, "元", "realtime", statTime,
+                "erp_sale_order.total_amount 当日 SUM"));
         metrics.add(createMetric(tenantId, "sales_month_amount", "本月销售额",
-                MetricType.SALES.getCode(), monthAmount, "元", "realtime", statTime));
+                MetricType.SALES.getCode(), monthAmount, "元", "realtime", statTime,
+                "erp_sale_order.total_amount 本月 SUM"));
         metrics.add(createMetric(tenantId, "sales_year_amount", "本年销售额",
-                MetricType.SALES.getCode(), yearAmount, "元", "realtime", statTime));
+                MetricType.SALES.getCode(), yearAmount, "元", "realtime", statTime,
+                "erp_sale_order.total_amount 本年 SUM"));
         metrics.add(createMetric(tenantId, "sales_avg_order_value", "客单价",
-                MetricType.SALES.getCode(), avgOrderValue, "元", "realtime", statTime));
+                MetricType.SALES.getCode(), avgOrderValue, "元", "realtime", statTime,
+                "erp_sale_order 当日总额/当日单数"));
 
         return metrics;
     }
@@ -325,11 +351,14 @@ public class MetricCollectorServiceImpl implements MetricCollectorService {
                 "WHERE deleted = 0 AND tenant_id = ? AND status IN (2, 3, 4, 5)", tenantId);
 
         metrics.add(createMetric(tenantId, "purchase_today_amount", "今日采购金额",
-                MetricType.PURCHASE.getCode(), todayAmount, "元", "realtime", statTime));
+                MetricType.PURCHASE.getCode(), todayAmount, "元", "realtime", statTime,
+                "erp_purchase_order.total_amount 当日 SUM"));
         metrics.add(createMetric(tenantId, "purchase_month_amount", "本月采购金额",
-                MetricType.PURCHASE.getCode(), monthAmount, "元", "realtime", statTime));
+                MetricType.PURCHASE.getCode(), monthAmount, "元", "realtime", statTime,
+                "erp_purchase_order.total_amount 本月 SUM"));
         metrics.add(createMetric(tenantId, "purchase_pending_count", "待入库采购单数",
-                MetricType.PURCHASE.getCode(), pendingCount, "笔", "realtime", statTime));
+                MetricType.PURCHASE.getCode(), pendingCount, "笔", "realtime", statTime,
+                "erp_purchase_order.status IN(2,3,4,5) COUNT(*)"));
 
         return metrics;
     }
@@ -414,15 +443,20 @@ public class MetricCollectorServiceImpl implements MetricCollectorService {
                         .divide(yearRevenue, 2, RoundingMode.HALF_UP);
 
         metrics.add(createMetric(tenantId, "finance_today_revenue", "今日收入",
-                MetricType.FINANCE.getCode(), todayRevenue, "元", "realtime", statTime));
+                MetricType.FINANCE.getCode(), todayRevenue, "元", "realtime", statTime,
+                "finance_voucher_item.credit-debit 当日已过账(收入类科目)"));
         metrics.add(createMetric(tenantId, "finance_today_expense", "今日支出",
-                MetricType.FINANCE.getCode(), todayExpense, "元", "realtime", statTime));
+                MetricType.FINANCE.getCode(), todayExpense, "元", "realtime", statTime,
+                "finance_voucher_item.debit-credit 当日已过账(费用类科目)"));
         metrics.add(createMetric(tenantId, "finance_receivable", "应收账款",
-                MetricType.FINANCE.getCode(), receivable, "元", "realtime", statTime));
+                MetricType.FINANCE.getCode(), receivable, "元", "realtime", statTime,
+                "finance_receivable.remaining_amount SUM(未结清)"));
         metrics.add(createMetric(tenantId, "finance_payable", "应付账款",
-                MetricType.FINANCE.getCode(), payable, "元", "realtime", statTime));
+                MetricType.FINANCE.getCode(), payable, "元", "realtime", statTime,
+                "finance_payable.remaining_amount SUM(未结清)"));
         metrics.add(createMetric(tenantId, "finance_gross_margin", "毛利率",
-                MetricType.FINANCE.getCode(), grossMargin, "%", "realtime", statTime));
+                MetricType.FINANCE.getCode(), grossMargin, "%", "realtime", statTime,
+                "(finance_voucher_item 本年收入-本年成本)/本年收入*100"));
 
         return metrics;
     }
@@ -573,6 +607,13 @@ public class MetricCollectorServiceImpl implements MetricCollectorService {
             }
         }
 
+        // 口径可追溯（T1.1-3）：同一次采集任务的所有指标共用一个批次标识（按采集日），
+        // 便于日后识别"哪些行属于哪一批口径"。source/calc_version 已在 createMetric 中写入。
+        String calcBatch = "collect-" + statTime.toLocalDate().toString().replace("-", "");
+        for (BusinessMetric metric : allMetrics) {
+            metric.setCalcBatch(calcBatch);
+        }
+
         // 批量保存
         if (!allMetrics.isEmpty()) {
             return businessMetricMapper.batchInsertOrUpdate(allMetrics);
@@ -581,9 +622,16 @@ public class MetricCollectorServiceImpl implements MetricCollectorService {
         return 0;
     }
 
+    /**
+     * 构造一条待落库的指标，并写入口径可追溯标记（T1.1-3）。
+     *
+     * @param source 该指标的实际取数来源（表/公式标识，必须与方法内的 SQL 一致，不得臆造）；
+     *               {@code calc_version} 统一为 {@code v1}（口径变更时递增），
+     *               {@code calc_batch} 由 {@link #batchCollectAndSave} 按采集批次统一回填。
+     */
     private BusinessMetric createMetric(Long tenantId, String code, String name,
                                          String type, BigDecimal value, String unit,
-                                         String period, LocalDateTime statTime) {
+                                         String period, LocalDateTime statTime, String source) {
         BusinessMetric metric = new BusinessMetric();
         metric.setTenantId(tenantId);
         metric.setMetricCode(code);
@@ -594,6 +642,8 @@ public class MetricCollectorServiceImpl implements MetricCollectorService {
         metric.setPeriod(period);
         metric.setStatTime(statTime);
         metric.setStatus(MetricStatus.NORMAL.getCode());
+        metric.setSource(source);
+        metric.setCalcVersion("v1");
         return metric;
     }
 }

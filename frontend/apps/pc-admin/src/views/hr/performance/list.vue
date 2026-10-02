@@ -520,6 +520,7 @@ import {
 } from '@/api/hr'
 import PrintDialog from '@/components/PrintDialog/index.vue'
 import { useListPrint } from '@/composables/useListPrint'
+import type { RuleObject } from 'ant-design-vue/es/form'
 
 defineOptions({ name: 'HrPerformanceList' })
 
@@ -784,7 +785,7 @@ const emptyForm = () => ({
 })
 const formState = reactive(emptyForm())
 
-const rules = {
+const rules: Record<string, RuleObject | RuleObject[]> = {
   employeeId: [{ required: true, message: '请选择被考核员工', trigger: 'change' }],
   reviewPeriod: [{ required: true, message: '请填写考核周期', trigger: 'blur' }],
   score: [

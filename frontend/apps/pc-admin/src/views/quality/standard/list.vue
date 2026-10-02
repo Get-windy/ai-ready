@@ -255,7 +255,8 @@ function handleEdit(record: any) { router.push(`/quality/standard/form?id=${reco
 
 // ── 行内启用/停用 ──
 const statusLoadingId = ref<number | null>(null)
-async function handleStatusToggle(record: any, checked: boolean) {
+// checked 来自 a-switch 的 @change（antd 类型为 CheckedType），仅作真值判断，故放宽为 unknown
+async function handleStatusToggle(record: any, checked: unknown) {
   const newStatus = checked ? 1 : 0
   if (record.status === newStatus) return
   statusLoadingId.value = record.id

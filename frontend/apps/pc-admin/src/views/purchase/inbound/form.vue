@@ -13,6 +13,7 @@
 
       <BillFormPage
         v-model="formData"
+        :mode="isLocked ? 'view' : undefined"
         :header="headerConfig"
         :basic-info-fields="basicInfoFields"
         :summary="summaryConfig"
@@ -48,17 +49,17 @@
             <template #actionCell="{ index, empty }">
               <template v-if="!empty">
                 <a-space :size="2">
-                  <a-button type="link" size="small" class="action-add-btn" @click="handleInsertProduct(index)">
+                  <a-button type="link" size="small" class="action-add-btn" :disabled="isLocked" @click="handleInsertProduct(index)">
                     <PlusCircleOutlined />
                   </a-button>
-                  <a-button type="link" size="small" class="action-del-btn" @click="handleRemoveProduct(index)">
+                  <a-button type="link" size="small" class="action-del-btn" :disabled="isLocked" @click="handleRemoveProduct(index)">
                     <MinusCircleOutlined />
                   </a-button>
                 </a-space>
               </template>
               <template v-else>
                 <a-space :size="2">
-                  <a-button type="link" size="small" class="action-add-btn" @click="handleAddProduct()">
+                  <a-button type="link" size="small" class="action-add-btn" :disabled="isLocked" @click="handleAddProduct()">
                     <PlusCircleOutlined />
                   </a-button>
                   <a-button type="link" size="small" class="action-del-btn" disabled>
@@ -75,10 +76,10 @@
           <div class="pay-area">
             <div class="pay-row">
               <span class="pay-item"><label>付款账户</label>
-                <a-select v-model:value="formData.paymentAccountId" show-search allow-clear size="small" style="width:150px" placeholder="+Q" :options="(accountOptions||[]).map((a:any)=>({label:a.name,value:a.id}))" />
+                <a-select v-model:value="formData.paymentAccountId" show-search allow-clear size="small" style="width:150px" placeholder="+Q" :disabled="isLocked" :options="(accountOptions||[]).map((a:any)=>({label:a.name,value:a.id}))" />
               </span>
               <span class="pay-item"><label>付款金额</label>
-                <a-input-number v-model:value="formData.paymentAmount" size="small" :precision="2" style="width:120px" />
+                <a-input-number v-model:value="formData.paymentAmount" size="small" :precision="2" style="width:120px" :disabled="isLocked" />
               </span>
               <span class="pay-item"><label>更多账户</label>
                 <a-input v-model:value="formData.moreAccounts" size="small" style="width:120px" disabled />
@@ -87,7 +88,7 @@
                 <a-input-number v-model:value="formData.prevPrepaid" size="small" :precision="2" style="width:120px" disabled />
               </span>
               <span class="pay-item"><label>使用预付款</label>
-                <a-input-number v-model:value="formData.usePrepaid" size="small" :precision="2" style="width:120px" />
+                <a-input-number v-model:value="formData.usePrepaid" size="small" :precision="2" style="width:120px" :disabled="isLocked" />
               </span>
               <span class="pay-item"><label>预付余额</label>
                 <a-input-number v-model:value="formData.prepaidBalance" size="small" :precision="2" style="width:120px" disabled />
@@ -104,13 +105,13 @@
                 <a-input-number v-model:value="formData.debtBalance" size="small" :precision="2" style="width:120px" disabled />
               </span>
               <span class="pay-item"><label>付款期限</label>
-                <a-input v-model:value="formData.paymentTerm" size="small" style="width:150px" />
+                <a-input v-model:value="formData.paymentTerm" size="small" style="width:150px" :disabled="isLocked" />
               </span>
               <span class="pay-item"><label>其他费用</label>
-                <a-input-number v-model:value="formData.otherExpense" size="small" :precision="2" style="width:120px" />
+                <a-input-number v-model:value="formData.otherExpense" size="small" :precision="2" style="width:120px" :disabled="isLocked" />
               </span>
               <span class="pay-item"><label>源单</label>
-                <a-input v-model:value="formData.sourceBillNo" size="small" style="width:160px" />
+                <a-input v-model:value="formData.sourceBillNo" size="small" style="width:160px" :disabled="isLocked" />
               </span>
             </div>
           </div>
@@ -573,6 +574,7 @@ const {
   saving,
   optionRefs,
   effectiveMode,
+  isLocked,
   handleAddProduct,
   handleRemoveProduct,
   handleFieldChange: baseFieldChange,
@@ -640,6 +642,8 @@ const {
     { key: 'inboundType', label: '入库类型', type: 'select', required: true },
   ],
   productDefaults: PRODUCT_PURCHASE_DEFAULTS,
+  // 非草稿单据 = 已进入审批/执行流程：前端整页只读（后端同样拒绝修改）
+  lockWhen: fd => !!fd?.id && Number(fd?.status ?? 0) !== 0,
   onFieldChange: (fieldKey, val, fd) => {
     if (fieldKey === 'supplierId') {
       const s = optionRefs.suppliers.find((x: any) => x.id === val)
@@ -760,7 +764,7 @@ if (formData.status === undefined) formData.status = 0
 const currentStatus = computed(() => Number(formData.status ?? 0))
 const statusText = computed(() => INBOUND_STATUS_MAP[currentStatus.value]?.text || '草稿')
 const statusColor = computed(() => INBOUND_STATUS_MAP[currentStatus.value]?.color || 'default')
-const isLocked = computed(() => effectiveMode.value === 'edit' && currentStatus.value !== 0)
+// isLocked 由 useBillForm 的 lockWhen 提供（非草稿 = 整页只读），此处不再本地定义
 
 // 汇总计算
 const totalCostAmount = computed(() =>
@@ -1011,10 +1015,11 @@ const footerConfig = computed<BillFooterConfig>(() => ({
   amountLabel: '价税合计',
   amountValue: `¥${totalWithTax.value.toFixed(2)}`,
   amountHighlight: true,
-  draftBtnText: '保存草稿',
-  draftShortcut: 'Ctrl+S',
-  primaryBtnText: '提交审批',
-  primaryShortcut: 'Ctrl+Enter',
+  // 非草稿单据不显示「保存草稿 / 提交审批」按钮（后端亦拒绝修改，此处是入口层拦截）
+  draftBtnText: isLocked.value ? undefined : '保存草稿',
+  draftShortcut: isLocked.value ? undefined : 'Ctrl+S',
+  primaryBtnText: isLocked.value ? undefined : '提交审批',
+  primaryShortcut: isLocked.value ? undefined : 'Ctrl+Enter',
   saving: saving.value,
 }))
 

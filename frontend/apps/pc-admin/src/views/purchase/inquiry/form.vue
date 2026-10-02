@@ -164,6 +164,7 @@ import ErrorBoundary from '@/components/ErrorBoundary/ErrorBoundary.vue'
 import PageContainer from '@/components/PageContainer/PageContainer.vue'
 import { inquiryApi } from '@/api/erp'
 import optionsApi from '@/api/options'
+import type { RuleObject } from 'ant-design-vue/es/form'
 
 defineOptions({ name: 'PurchaseInquiryForm' })
 
@@ -206,7 +207,7 @@ const form = reactive<FormState>({
 /** 邀请的供应商：后端是逗号分隔字符串，前端用数组更好操作 */
 const invitedSupplierIds = ref<(string | number)[]>([])
 
-const rules = {
+const rules: Record<string, RuleObject | RuleObject[]> = {
   title: [{ required: true, message: '请输入询价标题', trigger: 'blur' }],
   inquiryType: [{ required: true, message: '请选择或输入询价类型', trigger: 'change' }],
   deadlineDate: [{ required: true, message: '请选择报价截止时间', trigger: 'change' }],

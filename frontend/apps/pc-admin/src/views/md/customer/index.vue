@@ -861,11 +861,14 @@
                         <a-menu-item @click="handleView(record)">
                           查看客户档案
                         </a-menu-item>
-                        <a-menu-item
-                          danger
-                          @click="handleDelete(record)"
-                        >
-                          删除会员卡
+                        <!-- ⚠️ 2026-09-30 修复：此项原名「删除会员卡」，但 click 绑的是列表页通用
+                             `handleDelete` → `partnerApi.delete(record.id)`，删的是 biz_party 客户档案本身
+                             （连同全部业务关联），与文案不符且不可恢复。
+                             会员卡在本系统就是 biz_party 上的 member_card_no/member_card_status
+                             （`erp_loyalty_card` 为空表、全域无调用），故改为与《会员管理》页同一口径的
+                             「停用 / 启用会员卡」，双向可切换。 -->
+                        <a-menu-item @click="handleToggleMemberCard(record)">
+                          {{ record.memberCardStatus === 'STOPPED' ? '启用会员卡' : '停用会员卡' }}
                         </a-menu-item>
                       </a-menu>
                     </template>
@@ -2277,6 +2280,29 @@ function handleDelete(record: any) {
     onOk: async () => {
       await partnerApi.delete(record.id)
       message.success('删除成功')
+      loadData()
+    },
+  })
+}
+
+/**
+ * 停用 / 启用会员卡（会员管理子标签）
+ *
+ * <p>口径与《会员管理》页一致：会员卡就是 `biz_party` 上的 `member_card_status`，
+ * 停用只是不能再刷卡消费，**不动客户档案**。此前这里绑的是通用删除（删整个往来单位）。</p>
+ */
+function handleToggleMemberCard(record: any) {
+  const next = record.memberCardStatus === 'STOPPED' ? 'NORMAL' : 'STOPPED'
+  const label = next === 'STOPPED' ? '停用' : '启用'
+  Modal.confirm({
+    title: `${label}会员卡`,
+    content: `确定要${label}「${record.memberName || record.partnerName}」的会员卡吗？`
+      + (next === 'STOPPED' ? '停用后该会员不能再刷卡消费，客户档案不受影响。' : ''),
+    okText: `确认${label}`,
+    okType: next === 'STOPPED' ? 'danger' : 'primary',
+    onOk: async () => {
+      await partnerApi.update(record.id, { memberCardStatus: next })
+      message.success(`已${label}会员卡`)
       loadData()
     },
   })

@@ -463,7 +463,8 @@ interface VxeColumnDef {
   sortable?: boolean
   fixed?: string
   align?: string
-  showOverflow?: string
+  /** vxe-table 的 showOverflow 支持 boolean（关/开）或字符串模式（'ellipsis'/'title'/'tooltip'） */
+  showOverflow?: boolean | string
   slots?: Record<string, string>
   formatter?: Function
   treeNode?: boolean

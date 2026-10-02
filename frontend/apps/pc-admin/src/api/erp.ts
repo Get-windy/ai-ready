@@ -129,6 +129,13 @@ export const inboundApi = {
   complete(id: number) { return request.post(`/erp/purchase/inbound/${id}/complete`) },
   cancel(id: number, reason: string) { return request.post(`/erp/purchase/inbound/${id}/cancel`, null, { params: { reason } }) },
   statistics() { return request.get('/erp/purchase/inbound/statistics') },
+  /**
+   * 状态机全表（状态 × 允许操作）—— 按钮显隐的**唯一来源**（与销售出库单同款样板）。
+   * 列表页拉一次本表、按行状态本地判断；**不要**逐行请求 /{id}/capabilities（那是 N+1）。
+   */
+  statusMachine() { return request.get('/erp/purchase/inbound/status-machine') },
+  /** 单张单据的能力（详情/表单页用） */
+  capabilities(id: number) { return request.get(`/erp/purchase/inbound/${id}/capabilities`) },
 }
 
 // ── 采购费用分摊 ────────────────────────────────────────
@@ -342,6 +349,16 @@ export const outboundApi = {
   complete(id: number) { return request.post(`/erp/sale/outbound/${id}/complete`) },
   cancel(id: number, reason?: string) { return request.post(`/erp/sale/outbound/${id}/cancel`, null, { params: { reason } }) },
   getItems(id: number) { return request.get(`/erp/sale/outbound/${id}/items`) },
+  /**
+   * 状态机全表（状态 × 允许操作）—— 按钮显隐的**唯一来源**。
+   *
+   * 背景：按钮可用性原先散落在前端 v-if / 前端 lockWhen / 后端 Service 三处、各自演化，
+   * 出过"按钮还在、点了报错"与"按钮没了、接口还能调"两个方向的偏差。
+   * 列表页拉一次本表、按行状态本地判断即可；**不要**逐行请求 /{id}/capabilities（那是 N+1）。
+   */
+  statusMachine() { return request.get('/erp/sale/outbound/status-machine') },
+  /** 单张单据的能力（详情/表单页用） */
+  capabilities(id: number) { return request.get(`/erp/sale/outbound/${id}/capabilities`) },
   /** 后端号段：下一个出库单号（前端禁止自增/演示号） */
   nextNo() { return request.get('/erp/sale/outbound/next-no') },
   /** 导出：后端返回真实 Excel 流 */
@@ -801,40 +818,119 @@ export const replenishmentApi = {
 }
 
 // ── 库存组装 ──────────────────────────────────────────
+/** 组装单明细（对齐后端 StockAssembleItem 实体） */
 export interface StockAssembleItem {
-  id: number
-  productId: number
-  productName: string
-  unit: string
-  quantity: number
+  id?: number
+  assembleId?: number
+  productId?: number
+  productCode?: string
+  productName?: string
+  productSpec?: string
+  productUnit?: string
+  barcode?: string
+  model?: string
+  origin?: string
+  brand?: string
+  region?: string
+  location?: string
+  itemExtNum1?: number
+  itemExtNum2?: number
+  itemExtNum3?: number
+  itemExtText1?: string
+  itemExtText2?: string
+  batchCode?: string
   batchNo?: string
-  producedDate?: string
+  productionDate?: string
+  shelfLife?: string
   expiryDate?: string
+  quantity?: number
+  conversionRelation?: string
+  conversionResult?: number
+  pieceQuantity?: number
+  bigPack?: number
+  midPack?: number
+  smallPack?: number
+  smallUnit?: string
+  smallUnitQuantity?: number
+  smallUnitPrice?: number
+  wholesalePrice?: number
+  retailPrice?: number
+  unitPrice?: number
+  availableStock?: number
+  availableStockConverted?: number
+  unitCost?: number
+  cost?: number
+  weight?: number
+  volume?: number
+  image?: string
   remark?: string
-  // Add other properties as needed
+  createTime?: string
+  updateTime?: string
 }
 
+/** 组装单（对齐后端 StockAssemble 实体；单号/审计字段由后端生成，故可选） */
 export interface StockAssemble {
-  id: number
-  assembleNo: string
-  productId: number
-  productName: string
-  assembleQty: number
-  unit: string
-  warehouseId: number
-  warehouseName: string
-  status: number
+  id?: number
+  tenantId?: number
+  assembleNo?: string
+  assembleDate?: string
+  warehouseId?: number
+  warehouseName?: string
+  inWarehouseId?: number
+  inWarehouseName?: string
+  outWarehouseId?: number
+  outWarehouseName?: string
+  handlerName?: string
+  produceUnit?: string
+  deptId?: number
+  deptName?: string
+  printCount?: number
+  printRecords?: string
+  summary?: string
+  attachment?: string
+  bookkeeperId?: number
+  bookkeeperName?: string
+  bookkeepingTime?: string
+  creatorName?: string
+  totalWeight?: number
+  totalVolume?: number
+  cancelReason?: string
+  bomId?: number
+  bomNo?: string
+  bomName?: string
+  productId?: number
+  productCode?: string
+  productName?: string
+  productSpec?: string
+  productUnit?: string
+  assembleQuantity?: number
+  subTotalCost?: number
+  assembleFee?: number
+  totalCost?: number
+  outputQuantity?: number
+  totalItems?: number
+  status?: number
+  applicantId?: number
+  applicantName?: string
+  applyTime?: string
+  approvedBy?: number
+  approvedTime?: string
+  approvedNote?: string
+  executedBy?: number
+  executedTime?: string
   remark?: string
-  items: StockAssembleItem[]
-  createTime: string
-  updateTime: string
+  createTime?: string
+  updateTime?: string
+  createBy?: number
+  updateBy?: number
+  items?: StockAssembleItem[]
 }
 
 export const stockAssembleApi = {
   page(params: PageQuery): Promise<PageResult<StockAssemble>> {
     return request.get('/erp/stock/assemble/page', params)
   },
-  getById(id: number): Promise<ApiResponse<StockAssemble>> {
+  getById(id: number | string): Promise<ApiResponse<StockAssemble>> {
     return request.get(`/erp/stock/assemble/${id}`)
   },
   create(data: StockAssemble): Promise<ApiResponse<StockAssemble>> {
@@ -864,40 +960,118 @@ export const stockAssembleApi = {
 }
 
 // ── 库存拆分 ──────────────────────────────────────────
+/** 拆分单明细（对齐后端 StockSplitItem 实体） */
 export interface StockSplitItem {
-  id: number
-  productId: number
-  productName: string
-  unit: string
-  quantity: number
+  id?: number
+  splitId?: number
+  productId?: number
+  productCode?: string
+  productName?: string
+  productSpec?: string
+  productUnit?: string
+  barcode?: string
+  model?: string
+  origin?: string
+  brand?: string
+  region?: string
+  location?: string
+  itemExtNum1?: number
+  itemExtNum2?: number
+  itemExtNum3?: number
+  itemExtText1?: string
+  itemExtText2?: string
+  batchCode?: string
   batchNo?: string
-  producedDate?: string
+  productionDate?: string
+  shelfLife?: string
   expiryDate?: string
+  quantity?: number
+  conversionRelation?: string
+  conversionResult?: number
+  pieceQuantity?: number
+  bigPack?: number
+  midPack?: number
+  smallPack?: number
+  smallUnit?: string
+  smallUnitQuantity?: number
+  smallUnitPrice?: number
+  wholesalePrice?: number
+  retailPrice?: number
+  unitPrice?: number
+  availableStock?: number
+  availableStockConverted?: number
+  unitCost?: number
+  cost?: number
+  allocationRatio?: number
+  weight?: number
+  volume?: number
+  image?: string
   remark?: string
-  // Add other properties as needed
+  createTime?: string
+  updateTime?: string
 }
 
+/** 拆分单（对齐后端 StockSplit 实体；单号/审计字段由后端生成，故可选） */
 export interface StockSplit {
-  id: number
-  splitNo: string
-  productId: number
-  productName: string
-  splitQty: number
-  unit: string
-  warehouseId: number
-  warehouseName: string
-  status: number
+  id?: number
+  tenantId?: number
+  splitNo?: string
+  splitDate?: string
+  warehouseId?: number
+  warehouseName?: string
+  inWarehouseId?: number
+  inWarehouseName?: string
+  outWarehouseId?: number
+  outWarehouseName?: string
+  handlerName?: string
+  deptId?: number
+  deptName?: string
+  printCount?: number
+  printRecords?: string
+  summary?: string
+  attachment?: string
+  bookkeeperId?: number
+  bookkeeperName?: string
+  bookkeepingTime?: string
+  creatorName?: string
+  totalWeight?: number
+  totalVolume?: number
+  cancelReason?: string
+  totalCost?: number
+  bomId?: number
+  bomNo?: string
+  bomName?: string
+  productId?: number
+  productCode?: string
+  productName?: string
+  productSpec?: string
+  productUnit?: string
+  splitQuantity?: number
+  outputTotalCost?: number
+  subTotalCost?: number
+  totalItems?: number
+  status?: number
+  applicantId?: number
+  applicantName?: string
+  applyTime?: string
+  approvedBy?: number
+  approvedTime?: string
+  approvedNote?: string
+  executedBy?: number
+  executedTime?: string
   remark?: string
-  items: StockSplitItem[]
-  createTime: string
-  updateTime: string
+  createTime?: string
+  updateTime?: string
+  createBy?: number
+  updateBy?: number
+  items?: StockSplitItem[]
 }
 
 export const stockSplitApi = {
   page(params: PageQuery): Promise<PageResult<StockSplit>> {
     return request.get('/erp/stock/split/page', params)
   },
-  getById(id: number): Promise<ApiResponse<StockSplit>> {
+  getById(id: number | string): Promise<ApiResponse<StockSplit>> {
     return request.get(`/erp/stock/split/${id}`)
   },
   create(data: StockSplit): Promise<ApiResponse<StockSplit>> {
@@ -1709,7 +1883,8 @@ export const purchaseOrderApi = {
   getPage(params: any): Promise<PageResult<PurchaseOrder>> {
     return request.get('/erp/purchase/order/page', params)
   },
-  getById(id: number) { return request.get(`/erp/purchase/order/${id}`) },
+  // 雪花 ID 以字符串透传（前端路由参数即字符串），后端 Long 可直接解析
+  getById(id: number | string) { return request.get(`/erp/purchase/order/${id}`) },
   create(data: any) { return request.post('/erp/purchase/order', data) },
   update(id: number, data: any) { return request.put(`/erp/purchase/order/${id}`, data) },
   delete(id: number) { return request.delete(`/erp/purchase/order/${id}`) },

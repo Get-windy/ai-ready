@@ -789,7 +789,8 @@ function handleClose(record: any) {
   })
 }
 
-async function handleBatchAction({ key }: { key: string }) {
+// a-menu 的 @click 回调参数为 MenuInfo，其 key 类型是 Key（string | number）
+async function handleBatchAction({ key }: { key: string | number }) {
   const ids = selectedRowKeys.value.map(k => Number(k))
   if (ids.length === 0) {
     message.warning('请先选择单据')
@@ -802,8 +803,8 @@ async function handleBatchAction({ key }: { key: string }) {
     delete: '批量删除',
   }
   Modal.confirm({
-    title: labels[key] || '批量操作',
-    content: `确定对已选中的 ${ids.length} 张单据执行「${labels[key]}」？`,
+    title: labels[String(key)] || '批量操作',
+    content: `确定对已选中的 ${ids.length} 张单据执行「${labels[String(key)]}」？`,
     okText: '确认',
     okType: key === 'delete' || key === 'reject' ? 'danger' : 'primary',
     cancelText: '取消',
@@ -815,7 +816,7 @@ async function handleBatchAction({ key }: { key: string }) {
         else if (key === 'approve') affected = Number((await annualBudgetApi.batchApprove(ids, { auditorId: u.id, auditorName: u.name }) as any)?.data) || 0
         else if (key === 'reject') affected = Number((await annualBudgetApi.batchReject(ids, { auditorId: u.id, auditorName: u.name }) as any)?.data) || 0
         else affected = Number((await annualBudgetApi.batchDelete(ids) as any)?.data) || 0
-        message.success(`${labels[key]}完成，成功 ${affected} 张`)
+        message.success(`${labels[String(key)]}完成，成功 ${affected} 张`)
         selectedRowKeys.value = []
         fetchData()
       } catch (error: any) {

@@ -87,8 +87,14 @@ public class SysLogStubController {
     /** 导出文件名时间戳 */
     private static final DateTimeFormatter FILE_TS_FMT = DateTimeFormatter.ofPattern("yyyyMMdd_HHmmss");
 
-    /** 「清理历史日志」的最短保留天数保护：小于该值一律拒绝，避免误删近期日志 */
-    private static final int MIN_RETAIN_DAYS = 7;
+    /**
+     * 「清理历史日志」的最短保留天数保护：小于该值一律拒绝，避免误删近期日志。
+     *
+     * <p>⚠️ 2026-10-01 审计 B6：原值为 7，是「180 天下限」之外最宽的一条旁路
+     * （本端点直连 mapper 删除 sys_oper_log，绕过了 SysOperLogServiceImpl 的 180 天校验）。
+     * 现统一到与 SysOperLogServiceImpl / AuditLogServiceImpl 一致的 180 天。</p>
+     */
+    private static final int MIN_RETAIN_DAYS = 180;
 
     /** 单次导出最大条数（防止一次性拉爆内存） */
     private static final int MAX_EXPORT_ROWS = 10000;
@@ -171,7 +177,7 @@ public class SysLogStubController {
     @Operation(summary = "清理前预览：返回「保留 days 天」将删除的日志条数（供前端如实展示）")
     @GetMapping("/clear/preview")
     @SaCheckPermission("log:oper:delete")
-    public Result<Integer> clearPreview(@RequestParam(defaultValue = "90") int days) {
+    public Result<Integer> clearPreview(@RequestParam(defaultValue = "180") int days) {
         if (days < MIN_RETAIN_DAYS) {
             return Result.fail("日志保留天数不能少于" + MIN_RETAIN_DAYS + "天");
         }
@@ -193,7 +199,7 @@ public class SysLogStubController {
     @DeleteMapping("/clear")
     @SaCheckPermission("log:oper:delete")
     public Result<Integer> clearLogs(
-            @RequestParam(defaultValue = "90") int days) {
+            @RequestParam(defaultValue = "180") int days) {
         if (days < MIN_RETAIN_DAYS) {
             return Result.fail("日志保留天数不能少于" + MIN_RETAIN_DAYS + "天");
         }

@@ -122,7 +122,8 @@ app:
       allowed-tables:
         - sys_oper_log
         - sys_login_log
-        - sys_audit_log
+        # sys_audit_log 已于 2026-10-01 移除（审计 B6）：审计日志禁删，只允许走
+        # AuditLogServiceImpl.cleanLogs（180 天下限），不得由本批量清理工具放行。
         - sys_system_log
         - sys_job_log
         - scheduled_task_log
@@ -132,5 +133,6 @@ app:
         - sync_history
       batch-size: 1000
       max-rows-per-run: 5000
-      min-retention-days: 1
+      # 2026-10-01 审计 B6：由 1 提到 180，堵住「批量清理工具绕过业务侧 180 天下限」的口子。
+      min-retention-days: 180
       require-temporal-column: true

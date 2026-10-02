@@ -13,6 +13,7 @@
 
       <BillFormPage
         v-model="formData"
+        :mode="isLocked ? 'view' : undefined"
         :header="headerConfig"
         :basic-info-fields="basicInfoFields"
         :summary="summaryConfig"
@@ -51,9 +52,9 @@
           >
             <template #actionCell="{ index, empty }">
               <a-space :size="2">
-                <a-button v-if="!empty" type="link" size="small" class="action-add-btn" @click="handleInsertProduct(index)"><PlusCircleOutlined /></a-button>
-                <a-button v-if="!empty" type="link" size="small" class="action-del-btn" @click="handleRemoveProduct(index)"><MinusCircleOutlined /></a-button>
-                <a-button v-else type="link" size="small" class="action-add-btn" @click="handleAddProduct()"><PlusCircleOutlined /></a-button>
+                <a-button v-if="!empty" type="link" size="small" class="action-add-btn" :disabled="isLocked" @click="handleInsertProduct(index)"><PlusCircleOutlined /></a-button>
+                <a-button v-if="!empty" type="link" size="small" class="action-del-btn" :disabled="isLocked" @click="handleRemoveProduct(index)"><MinusCircleOutlined /></a-button>
+                <a-button v-else type="link" size="small" class="action-add-btn" :disabled="isLocked" @click="handleAddProduct()"><PlusCircleOutlined /></a-button>
               </a-space>
             </template>
           </BillDetailTable>
@@ -165,7 +166,7 @@ const currentUserName = computed(() => userStore?.userInfo?.nickname || userStor
 const currentStatus = computed(() => Number(formData.status ?? 0))
 const statusText = computed(() => WMS_STATUS_MAP[currentStatus.value]?.text || '未知')
 const statusColor = computed(() => WMS_STATUS_MAP[currentStatus.value]?.color || 'default')
-const isLocked = computed(() => effectiveMode.value === 'edit' && currentStatus.value !== 0)
+// isLocked（非草稿 = 整页只读）由下方 useBillForm 的 lockWhen 统一算出，页面不再自行定义
 
 // ═══ 客户/承运商/拣货任务 远程搜索选项 ═══
 const customerOptions = ref<{ label: string; value: number; name: string }[]>([])
@@ -241,6 +242,7 @@ const {
   formData,
   loadingOptions,
   saving,
+  isLocked,
   optionRefs,
   filterOption,
   effectiveMode,
@@ -299,6 +301,10 @@ const {
   fields: [
     { key: 'warehouseId', label: '发货仓库', type: 'select', required: true },
   ],
+  // 整页只读的判定：非草稿(0) 且非异常(4)。4=异常 由通用 WmsTaskStatus 定义（收货单已实装，发货单本身只跑 0-3），
+  // 这里一并放开的口径是「状态一旦为 4/未知，界面必须留一个人工修复入口」；后端 updateTask 同步放开异常、只禁止状态回退。
+  // 保存走 updateWithStatus，payload 不带 status（后端按原值保留），不存在把异常单写回待处理的问题。
+  lockWhen: fd => !!fd?.id && ![0, 4].includes(Number(fd?.status ?? 0)),
   productDefaults: {
     productCode: '', productName: '', productSpec: '', productUnit: '',
     quantity: 0, locationId: undefined, locationCode: '', batchNo: '', serialNo: '', status: 0,
@@ -552,7 +558,7 @@ const footerConfig = computed<BillFooterConfig>(() => ({
   draftBtnText: isLocked.value ? undefined : '保存单据',
   draftShortcut: isLocked.value ? undefined : 'Ctrl+S',
   primaryBtnText: isLocked.value ? undefined : '保存单据',
-  primaryShortcut: 'Ctrl+Enter',
+  primaryShortcut: isLocked.value ? undefined : 'Ctrl+Enter',
   saving: saving.value,
 }))
 

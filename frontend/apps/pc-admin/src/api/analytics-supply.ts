@@ -41,8 +41,10 @@ export interface SupplyAnalyticsQuery {
   supplierName?: string
   /** 商品关键字（名称/货号/条码） */
   keyword?: string
-  /** 采购分析：经手人；预订货查询：经手人；推广分析：职员名称 */
+  /** 采购分析：经手人；预订货查询：经手人 */
   handlerName?: string
+  /** 推广分析：职员名称（后端 PromotionFunnelQueryDTO.staffName） */
+  staffName?: string
   /** 采购分析：仓库名称模糊 */
   warehouseName?: string
   /** 进阶存分析调拨视图：出库仓库名称模糊 */

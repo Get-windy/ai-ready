@@ -429,6 +429,7 @@ import {
 } from '@/api/erp/partner'
 import configApi from '@/api/config'
 import { generatePartnerCodeAsync } from '../utils/generateCode'
+import type { RuleObject } from 'ant-design-vue/es/form'
 
 defineOptions({ name: 'MdSupplierForm' })
 
@@ -468,7 +469,7 @@ const form = reactive({
   operatingArea: undefined as number | undefined,
 })
 
-const rules = {
+const rules: Record<string, RuleObject | RuleObject[]> = {
   partnerName: [{ required: true, message: '请输入供应商名称', trigger: 'blur' }],
   partnerCode: [{ required: true, message: '请填写供应商编号', trigger: 'blur' }],
   partnerCategoryId: [{ required: true, message: '请选择所属分类', trigger: 'change' }],

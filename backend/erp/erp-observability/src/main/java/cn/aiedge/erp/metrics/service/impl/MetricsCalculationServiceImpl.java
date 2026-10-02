@@ -36,20 +36,22 @@ import java.util.Map;
 public class MetricsCalculationServiceImpl implements MetricsCalculationService {
 
     /**
-     * 无租户上下文时的回落租户（与 monitor 包 MetricCollectorConfig 保持一致）。
+     * 本次计算所属租户：调度/会话上下文必须存在，**取不到就显式失败，不回落到任何默认租户**。
      *
-     * <p>正常路径不会用到它：定时任务由 {@code MetricsScheduler} 逐租户
-     * {@code setTempTenantId} 后调用，请求触发时取会话租户。
-     * <b>2026-09-20 修复</b>：此前本类所有指标 SQL 都把租户**写死成 1**
-     * （字符串拼接 `" AND tenant_id = " + currentTenantId()`），
-     * 导致非平台租户的管理员在经营看板上看到的是**租户 1 的数据** —— 既不准也属跨租户泄露。</p>
+     * <p>正常路径由 {@code MetricsScheduler} 逐租户 {@code setTempTenantId} 后调用，
+     * 请求触发时取会话租户 —— 也就是说"回落"只在**上下文没设对**（编程错误）时触发。</p>
+     *
+     * <p><b>2026-10-02 口径返工（第二批整改指令 T1.1-4 / T2.3）</b>：此前本方法无上下文时
+     * 回落到 {@code 1L}。那会把别的租户的指标算成租户 1 的 —— 既不准，也属跨租户串数。
+     * 按"不许猜租户"口径改为 fail-fast。</p>
      */
-    private static final long FALLBACK_TENANT_ID = 1L;
-
-    /** 本次计算所属租户：调度/会话上下文优先，都取不到才回落 */
     private long currentTenantId() {
         Long tid = cn.aiedge.base.config.MyBatisPlusConfig.getCurrentTenantIdValue();
-        return tid != null ? tid : FALLBACK_TENANT_ID;
+        if (tid == null) {
+            throw new cn.aiedge.common.exception.BusinessException(
+                    401, "无法确定当前租户，指标计算需要明确的租户上下文");
+        }
+        return tid;
     }
 
     private final BusinessMetricRepository metricRepository;
@@ -61,6 +63,9 @@ public class MetricsCalculationServiceImpl implements MetricsCalculationService 
     public BigDecimal calculateMetric(BusinessMetric metric, LocalDateTime calculationTime) {
         log.debug("Calculating metric: {} at {}", metric.getMetricCode(), calculationTime);
 
+        // 租户上下文在**进入 try 之前**校验：本方法的 catch 会吞掉一切异常并返回 0，
+        // 若把租户解析留在 try 内，"无租户上下文"会被静默降级成 0（假数）而不是报错。
+        currentTenantId();
         try {
             switch (metric.getMetricType()) {
                 case ORDER:
@@ -87,6 +92,8 @@ public class MetricsCalculationServiceImpl implements MetricsCalculationService 
     public Map<String, BigDecimal> calculateMetricsByType(MetricType type, LocalDateTime calculationTime) {
         log.info("Calculating all metrics for type: {} at {}", type, calculationTime);
 
+        // 同上：批次入口先校验租户上下文，避免"无上下文 → 每个指标各返回 0"的静默假数
+        currentTenantId();
         List<BusinessMetric> metrics = metricRepository.findActiveMetricsByType(type);
         Map<String, BigDecimal> results = new HashMap<>();
 
@@ -253,12 +260,18 @@ public class MetricsCalculationServiceImpl implements MetricsCalculationService 
     }
 
     /**
-     * 库存总价值：erp_stock.quantity × erp_product.cost_price（库存表无单价列，关联商品成本价）
+     * 库存总价值：erp_stock.quantity × erp_stock.unit_price（库存表**自带**单价列，唯一事实源）。
+     *
+     * <p><b>2026-10-02 口径唯一化（第二批整改指令 T1.1-1）</b>：本方法原先 JOIN {@code erp_product}
+     * 取 {@code cost_price}（注释还写着"库存表无单价列"，与事实相反），而
+     * {@code MetricCollectorServiceImpl} 取 {@code erp_stock.unit_price} ——
+     * 同一个 {@code inventory_total_value} 指标两套口径，两个页面能算出不同数字。
+     * 现统一到唯一事实源 {@code erp_stock.unit_price}，不再回读商品档案成本价。</p>
      */
     private BigDecimal calculateInventoryTotalValue(LocalDateTime calculationTime) {
         try {
-            String sql = "SELECT COALESCE(SUM(s.quantity * COALESCE(p.cost_price, 0)), 0) " +
-                    "FROM erp_stock s JOIN erp_product p ON p.id = s.product_id AND p.deleted = 0 " +
+            String sql = "SELECT COALESCE(SUM(s.quantity * COALESCE(s.unit_price, 0)), 0) " +
+                    "FROM erp_stock s " +
                     "WHERE s.deleted = 0 AND s.tenant_id = " + currentTenantId();
             BigDecimal value = jdbcTemplate.queryForObject(sql, BigDecimal.class);
             return value != null ? value : BigDecimal.ZERO;

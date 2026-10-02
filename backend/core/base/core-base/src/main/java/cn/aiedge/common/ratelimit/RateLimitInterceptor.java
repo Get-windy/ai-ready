@@ -1,5 +1,6 @@
 package cn.aiedge.common.ratelimit;
 
+import cn.aiedge.common.utils.ClientIpUtils;
 import cn.hutool.core.util.StrUtil;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
@@ -55,7 +56,7 @@ public class RateLimitInterceptor implements HandlerInterceptor {
         // 无注解时应用默认全局限流，保护所有端点（可通过 ai-ready.rate-limit.* 配置调整）
         boolean annotated = rateLimit != null;
         if (!annotated) {
-            log.debug("未配置@RateLimit注解，应用默认限流: uri={}, ip={}", request.getRequestURI(), getClientIp(request));
+            log.debug("未配置@RateLimit注解，应用默认限流: uri={}, ip={}", request.getRequestURI(), ClientIpUtils.getClientIp(request));
         }
 
         // 初始化限流器
@@ -82,7 +83,7 @@ public class RateLimitInterceptor implements HandlerInterceptor {
 
         if (!allowed) {
             log.warn("请求被限流: key={}, uri={}, ip={}",
-                key, request.getRequestURI(), getClientIp(request));
+                key, request.getRequestURI(), ClientIpUtils.getClientIp(request));
 
             // 返回HTTP 429
             response.setStatus(429);
@@ -111,7 +112,7 @@ public class RateLimitInterceptor implements HandlerInterceptor {
         RateLimit.LimitType type = rateLimit != null ? rateLimit.type() : RateLimit.LimitType.IP;
         switch (type) {
             case IP:
-                keyBuilder.append("ip:").append(getClientIp(request));
+                keyBuilder.append("ip:").append(ClientIpUtils.getClientIp(request));
                 break;
             case USER:
                 // 从请求属性或Header获取用户ID
@@ -127,26 +128,10 @@ public class RateLimitInterceptor implements HandlerInterceptor {
             default:
                 // 默认使用URI + IP组合
                 keyBuilder.append(request.getRequestURI())
-                    .append(":").append(getClientIp(request));
+                    .append(":").append(ClientIpUtils.getClientIp(request));
         }
         
         return keyBuilder.toString();
     }
 
-    /**
-     * 获取客户端IP
-     */
-    private String getClientIp(HttpServletRequest request) {
-        String ip = request.getHeader("X-Forwarded-For");
-        if (ip == null || ip.isEmpty() || "unknown".equalsIgnoreCase(ip)) {
-            ip = request.getHeader("X-Real-IP");
-        }
-        if (ip == null || ip.isEmpty() || "unknown".equalsIgnoreCase(ip)) {
-            ip = request.getRemoteAddr();
-        }
-        if (ip != null && ip.contains(",")) {
-            ip = ip.split(",")[0].trim();
-        }
-        return ip;
-    }
 }

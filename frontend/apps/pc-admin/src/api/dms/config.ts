@@ -53,6 +53,8 @@ export interface ConfigItem extends DmsConfigMeta {
   tenantOverride?: boolean
   scope?: string
   updateTime?: string
+  /** 页面内的编辑态草稿值（纯前端 UI 状态，不提交后端；见 config-params 页 toggleEdit/numValue） */
+  __edit?: string | number | boolean
 }
 
 export interface ConfigQuery {

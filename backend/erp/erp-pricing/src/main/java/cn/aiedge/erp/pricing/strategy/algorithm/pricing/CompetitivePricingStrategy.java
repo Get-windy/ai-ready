@@ -46,7 +46,7 @@ public class CompetitivePricingStrategy implements PricingAlgorithm {
         
         BigDecimal competitionBasePrice = calculateCompetitionBasePrice(request);
         
-        BigDecimal priceAdjustmentRatio = extractParameter(strategy.getParameters(), "competitionIntensity", new BigDecimal("0.95"));
+        BigDecimal priceAdjustmentRatio = PricingParameterUtils.extract(strategy.getParameters(), "competitionIntensity", new BigDecimal("0.95"));
         
         BigDecimal finalPrice = competitionBasePrice.multiply(priceAdjustmentRatio)
                                                    .setScale(2, RoundingMode.HALF_UP);
@@ -157,25 +157,4 @@ public class CompetitivePricingStrategy implements PricingAlgorithm {
         }
     }
     
-    private BigDecimal extractParameter(Map<String, Object> parameters, String fieldName, BigDecimal defaultValue) {
-        if (parameters == null) {
-            return defaultValue;
-        }
-        
-        try {
-            Object value = parameters.get(fieldName);
-            if (value != null) {
-                if (value instanceof BigDecimal) {
-                    return (BigDecimal) value;
-                } else if (value instanceof Number) {
-                    return new BigDecimal(value.toString());
-                } else if (value instanceof String) {
-                    return new BigDecimal((String) value);
-                }
-            }
-        } catch (Exception e) {
-        }
-        
-        return defaultValue;
-    }
 }

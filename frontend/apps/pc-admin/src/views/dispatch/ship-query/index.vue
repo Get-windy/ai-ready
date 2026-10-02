@@ -568,7 +568,8 @@ const queryFields = ref<QueryFieldSetting[]>(DEFAULT_QUERY_FIELDS.map(f => ({ ..
 const renderQueryFields = computed(() =>
   queryFields.value
     .filter(f => f.visible && (f.key === 'date' || QUERY_FIELD_DEFS[f.key]))
-    .map(f => ({ key: f.key, label: f.label, ...(QUERY_FIELD_DEFS[f.key] || { type: 'input' as const }) })))
+    // 回退分支也要带上 placeholder（否则联合类型里缺该属性，模板取 field.placeholder 报错）
+    .map(f => ({ key: f.key, label: f.label, ...(QUERY_FIELD_DEFS[f.key] || { type: 'input' as const, placeholder: undefined }) })))
 
 // ═══ 功能按钮（对标实测 6 项；「配置」即右上角齿轮，恒显不参与开关） ═══
 interface FunctionButtonSetting { key: string; label: string; enabled: boolean }

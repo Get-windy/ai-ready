@@ -15,16 +15,16 @@ import java.util.List;
 @Mapper
 public interface StockAlertConfigMapper extends BaseMapper<StockAlertConfig> {
 
-    @Select("SELECT * FROM erp_stock_alert_config WHERE product_id = #{productId} AND warehouse_id = #{warehouseId} AND active = 1 AND deleted = 0")
+    @Select("SELECT * FROM erp_stock_alert_config WHERE product_id = #{productId} AND warehouse_id = #{warehouseId} AND active = true AND deleted = 0")
     StockAlertConfig selectByProductAndWarehouse(@Param("productId") Long productId, @Param("warehouseId") Long warehouseId);
 
-    @Select("SELECT * FROM erp_stock_alert_config WHERE warehouse_id = #{warehouseId} AND active = 1 AND deleted = 0")
+    @Select("SELECT * FROM erp_stock_alert_config WHERE warehouse_id = #{warehouseId} AND active = true AND deleted = 0")
     List<StockAlertConfig> selectByWarehouse(@Param("warehouseId") Long warehouseId);
 
-    @Select("SELECT * FROM erp_stock_alert_config WHERE active = 1 AND deleted = 0")
+    @Select("SELECT * FROM erp_stock_alert_config WHERE active = true AND deleted = 0")
     List<StockAlertConfig> selectAllActive();
 
-    @Select("SELECT COUNT(*) FROM erp_stock_alert_config WHERE active = 1 AND deleted = 0 AND tenant_id = #{tenantId}")
+    @Select("SELECT COUNT(*) FROM erp_stock_alert_config WHERE active = true AND deleted = 0 AND tenant_id = #{tenantId}")
     Integer countActive(@Param("tenantId") Long tenantId);
 
     /**
@@ -95,7 +95,7 @@ public interface StockAlertConfigMapper extends BaseMapper<StockAlertConfig> {
         + "     AND COALESCE(c.deleted, 0) = 0"
         + "    </when>"
         + "    <otherwise>"
-        + "     AND c.deleted = 0 AND c.active = 1"
+        + "     AND c.deleted = 0 AND c.active = true"
         + "    </otherwise>"
         + "   </choose>"
         + "   AND (CAST(#{keyword} AS VARCHAR) IS NULL OR CAST(#{keyword} AS VARCHAR) = ''"

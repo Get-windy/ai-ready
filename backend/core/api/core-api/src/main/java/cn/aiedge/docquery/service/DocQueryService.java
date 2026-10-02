@@ -173,15 +173,19 @@ public class DocQueryService {
             + "create_by_name, NULL::varchar, summary, remark, " + HAS_ATTACHMENT + ", create_time, "
             + "NULL::timestamp, print_count, NULL::integer, (status::text = '6') FROM erp_stock_transfer",
             "tenant_id = ? AND deleted = 0", true, "AND status = 1", "AND status = 0"),
+        // ⚠️ 2026-09-30 修复：报损单状态机只有 3 档（0 草稿 / 1 已记账 / 2 已作废，见 StockDamageServiceImpl），
+        //    此处原按报溢单的 6 档（0~5）解释 ⇒ 「已记账（=已过账）」被 CASE 翻成「待审批」，
+        //    而 pendingCond `status = 1` 又正好把它捞进「待审批单据」清单
+        //    —— 于是**已过账单据在分析页显示"待审批"并配「审核」按钮**（点了只会提示不支持该操作）。
+        //    报损单业务域没有审批态（docTypes.ts 能力矩阵也只有 remove/cancel），故 pendingCond 恒假。
         new DocBranch("STOCK_DAMAGE", "报损单",
             "SELECT damage_no, COALESCE(damage_date::timestamp, create_time), warehouse_name, total_amount, "
             + "status::text, "
-            + "CASE status WHEN 0 THEN '草稿' WHEN 1 THEN '待审批' WHEN 2 THEN '已审核' "
-            + "WHEN 3 THEN '已执行' WHEN 4 THEN '已拒绝' WHEN 5 THEN '已取消' ELSE '未知' END, create_by",
+            + "CASE status WHEN 0 THEN '草稿' WHEN 1 THEN '已记账' WHEN 2 THEN '已作废' ELSE '未知' END, create_by",
             "SELECT id, NULL::varchar, warehouse_name, NULL::varchar, handler_name, dept_name, "
             + "creator_name, bookkeeper_name, summary, remark, " + HAS_ATTACHMENT + ", create_time, "
-            + "bookkeeping_time, print_count, NULL::integer, (status::text = '5') FROM erp_stock_damage",
-            "tenant_id = ? AND deleted = 0", true, "AND status = 1", "AND status = 0"),
+            + "bookkeeping_time, print_count, NULL::integer, (status::text = '2') FROM erp_stock_damage",
+            "tenant_id = ? AND deleted = 0", true, "AND 1 = 0", "AND status = 0"),
         new DocBranch("STOCK_OVERFLOW", "报溢单",
             "SELECT overflow_no, COALESCE(overflow_date::timestamp, create_time), warehouse_name, total_amount, "
             + "status::text, "

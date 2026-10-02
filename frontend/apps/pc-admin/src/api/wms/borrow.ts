@@ -52,16 +52,20 @@ export interface WmsBorrowOrder {
 
 // ── 借进借出单明细（对齐 WmsBorrowOrderItem 实体） ────
 export interface WmsBorrowOrderItem {
-  id: number
-  orderId: number
-  lineNo: number
+  /** 明细主键：后端生成，新建/更新请求体里不带 */
+  id?: number
+  /** 所属单据：后端按单据写入，请求体里不带 */
+  orderId?: number
+  /** 行号：后端生成 */
+  lineNo?: number
   productId: number
   productCode: string
   productName: string
   productSpec: string
   unit: string
   quantity: number
-  returnedQuantity: number
+  /** 已还数量：后端按台账累计，请求体里不带 */
+  returnedQuantity?: number
   price: number
   amount: number
   remark: string

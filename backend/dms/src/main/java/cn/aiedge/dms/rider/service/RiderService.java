@@ -198,6 +198,11 @@ public class RiderService {
             throw BusinessException.notFound("配送员不存在");
         }
         copyEditableFields(dto, rider);
+        if (dto.getStatus() != null) {
+            // 与 updateStatus 同一道状态机 + 资质门控（原先编辑表单可绕过）
+            assertStatusTransition(rider, dto.getStatus());
+            rider.setStatus(dto.getStatus());
+        }
         validateByType(rider, false);
         String riderNo = trim(dto.getRiderNo());
         if (riderNo != null) {
@@ -234,9 +239,8 @@ public class RiderService {
         rider.setWorkHoursEnd(dto.getWorkHoursEnd());
         rider.setDepositAmount(dto.getDepositAmount());
         rider.setRemark(dto.getRemark());
-        if (dto.getStatus() != null) {
-            rider.setStatus(dto.getStatus());
-        }
+        // ⚠️ status 不在这里写：状态必须经 assertStatusTransition（状态机 + 资质门控），
+        // 直接跟随编辑表单落库会让未审核/证照过期的人把自己改成「空闲」去接单。
     }
 
     /**
@@ -606,8 +610,12 @@ public class RiderService {
             1, "按单结算", 2, "月结", 3, "时段结算");
 
     private Long currentTenantId() {
+        // 原为 tenantId == null ? 0L : tenantId（猜租户），2026-10-02 按 T2.3 改为 fail-fast
         Long tenantId = MyBatisPlusConfig.getCurrentTenantIdValue();
-        return tenantId == null ? 0L : tenantId;
+        if (tenantId == null) {
+            throw new cn.aiedge.common.exception.BusinessException(401, "无法确定当前租户，请重新登录");
+        }
+        return tenantId;
     }
 
     private static String trim(String value) {

@@ -391,6 +391,7 @@ import type { DetailColumnConfig } from '@/components/BillFormPage/BillDetailTab
 import StandardPagination from '@/components/Pagination/Pagination.vue'
 import PageConfigPanel from '@/components/PageConfigPanel/index.vue'
 import { platformConfigApi, type PlatformConfigItem, type ConfigChangeLogItem } from '@/api/admin'
+import type { RuleObject } from 'ant-design-vue/es/form'
 
 defineOptions({ name: 'AdminPlatformParams' })
 
@@ -508,7 +509,7 @@ const emptyCreateForm = () => ({
   description: '' as string,
 })
 const createForm = reactive(emptyCreateForm())
-const createRules = {
+const createRules: Record<string, RuleObject | RuleObject[]> = {
   configKey: [{ required: true, message: '请输入参数键', trigger: 'blur' }],
   configName: [{ required: true, message: '请输入参数名称', trigger: 'blur' }],
 }

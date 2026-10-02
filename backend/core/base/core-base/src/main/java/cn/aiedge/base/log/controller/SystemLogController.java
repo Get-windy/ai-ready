@@ -172,7 +172,7 @@ public class SystemLogController {
     @SaCheckPermission("log:oper:delete")
     @DeleteMapping("/system/clean")
     @Operation(summary = "清理历史系统日志")
-    public Result<Integer> cleanSystemLogs(@RequestParam(defaultValue = "90") int days) {
+    public Result<Integer> cleanSystemLogs(@RequestParam(defaultValue = "180") int days) {
         return Result.ok(systemLogService.cleanLogs(days));
     }
 

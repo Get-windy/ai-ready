@@ -5,6 +5,7 @@
   >
     <BillFormPage
       v-model="formData"
+      :mode="isLocked ? 'view' : undefined"
       :header="headerConfig"
       :basic-info-fields="visibleBasicInfoFields"
       :tabs="tabsConfig"
@@ -53,17 +54,17 @@
           <template #actionCell="{ index, empty }">
             <template v-if="!empty">
               <a-space :size="2">
-                <a-button type="link" size="small" class="action-add-btn" @click="handleInsertProduct(index)">
+                <a-button type="link" size="small" class="action-add-btn" :disabled="isLocked" @click="handleInsertProduct(index)">
                   <PlusCircleOutlined />
                 </a-button>
-                <a-button type="link" size="small" class="action-del-btn" @click="handleRemoveProduct(index)">
+                <a-button type="link" size="small" class="action-del-btn" :disabled="isLocked" @click="handleRemoveProduct(index)">
                   <MinusCircleOutlined />
                 </a-button>
               </a-space>
             </template>
             <template v-else>
               <a-space :size="2">
-                <a-button type="link" size="small" class="action-add-btn" @click="handleAddProduct()">
+                <a-button type="link" size="small" class="action-add-btn" :disabled="isLocked" @click="handleAddProduct()">
                   <PlusCircleOutlined />
                 </a-button>
                 <a-button type="link" size="small" class="action-del-btn" disabled>
@@ -80,11 +81,11 @@
         <div class="remark-section">
           <div class="remark-row">
             <span class="remark-label">单据备注</span>
-            <a-input v-model:value="formData.remark" size="small" class="remark-input" />
+            <a-input v-model:value="formData.remark" size="small" class="remark-input" :disabled="isLocked" />
           </div>
           <div class="remark-row">
             <span class="remark-label">买家备注</span>
-            <a-input v-model:value="formData.buyerRemark" size="small" class="remark-input" />
+            <a-input v-model:value="formData.buyerRemark" size="small" class="remark-input" :disabled="isLocked" />
           </div>
         </div>
         <div class="doc-info-row">
@@ -173,7 +174,7 @@ import ColumnConfigPanel from '@/components/ColumnConfigPanel/index.vue'
 import SaleReturnApplyFormConfig from '@/views/erp/column-config/SaleReturnApplyFormConfig.vue'
 import { useColumnConfig, isLockedColumn } from '@/composables/useColumnConfig'
 import type { DetailColumnConfig } from '@/components/BillFormPage/BillDetailTable/types'
-import type { BillHeaderConfig, BasicInfoField, BillTabConfig, SummaryRow, BillFooterConfig } from '@/components/BillFormPage/types'
+import type { BillHeaderConfig, BasicInfoField, TabField, BillTabConfig, SummaryRow, BillFooterConfig } from '@/components/BillFormPage/types'
 import { useBillForm } from '@/components/BillFormPage/useBillForm'
 import { saleReturnApi } from '@/api/erp'
 import { PRODUCT_SALES_DEFAULTS } from '@/utils/productDefaults'
@@ -216,6 +217,7 @@ const {
   formData,
   loadingOptions,
   saving,
+  isLocked,
   optionRefs,
   filterOption,
   effectiveMode,
@@ -247,6 +249,8 @@ const {
     { key: 'returnApplyType', label: '销售类型', type: 'select', required: true },
   ],
   productDefaults: PRODUCT_SALES_DEFAULTS,
+  // 非草稿单据 = 已进入审批/执行流程：前端整页只读（后端同样拒绝修改）
+  lockWhen: fd => !!fd?.id && Number(fd?.status ?? 0) !== 0,
   onFieldChange: (fieldKey, val, fd) => {
     if (fieldKey === 'customerId') {
       const c = optionRefs.customers.find((x: any) => x.id === val)
@@ -546,7 +550,8 @@ const ALL_BASIC_FIELD_KEYS = [
 const EXT_TAB_KEYS = new Set(['extNum1', 'extNum2', 'extText1', 'extText2', 'extText3', 'footerExtText1', 'footerExtText2'])
 
 /** 扩展信息 Tab 字段（对标文档：表头自定义字段1~5 + 表尾自定义字段1~2） */
-const EXT_TAB_FIELDS: BasicInfoField[] = [
+// 这组字段供底部标签页（TabField）使用，不是头部基本信息字段（两者 type 联合不同）
+const EXT_TAB_FIELDS: TabField[] = [
   { key: 'extNum1', label: '自定义字段1(数字)', type: 'number', inlineLabel: true, width: 210 },
   { key: 'extNum2', label: '自定义字段2(数字)', type: 'number', inlineLabel: true, width: 210 },
   { key: 'extText1', label: '自定义字段3(文本)', type: 'input', inlineLabel: true, width: 210 },
@@ -677,10 +682,11 @@ const footerConfig = computed<BillFooterConfig>(() => ({
   amountLabel: '本单金额',
   amountValue: `\u00a5${totalAmount.value.toFixed(2)}`,
   amountHighlight: true,
-  draftBtnText: '保存草稿',
-  draftShortcut: 'Ctrl+S',
-  primaryBtnText: '提交',
-  primaryShortcut: 'Ctrl+Enter',
+  // 非草稿单据不显示「保存草稿 / 提交」按钮（后端亦拒绝修改，此处是入口层拦截）
+  draftBtnText: isLocked.value ? undefined : '保存草稿',
+  draftShortcut: isLocked.value ? undefined : 'Ctrl+S',
+  primaryBtnText: isLocked.value ? undefined : '提交',
+  primaryShortcut: isLocked.value ? undefined : 'Ctrl+Enter',
   saving: saving.value,
 }))
 

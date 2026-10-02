@@ -108,7 +108,7 @@
                 >无继承</span>
               </template>
               <template v-else>
-                {{ rowText(record, column.dataIndex) }}
+                {{ rowText(asUserRoleRow(record), column.dataIndex) }}
               </template>
             </template>
           </a-table>
@@ -241,9 +241,14 @@ const userRoleColumns = [
   { title: '有效权限', dataIndex: 'permissionCount', key: 'permissionCount', width: 110 },
 ]
 
-/** 模板表达式不做 TS 断言，统一走取值函数 */
-function rowText(record: UserRoleRow, key?: string) {
-  const value = key ? (record as unknown as Record<string, unknown>)[key] : undefined
+/** 表格 slot 的 record 由 antdv 推断为 Record<string, any>，此处收窄回 UserRoleRow（运行时即同一对象） */
+function asUserRoleRow(record: Record<string, any>): UserRoleRow {
+  return record as UserRoleRow
+}
+
+/** 模板表达式不做 TS 断言，统一走取值函数；key 取 antd 列的 dataIndex（string | number | 数组），此处统一转字符串 */
+function rowText(record: UserRoleRow, key?: unknown) {
+  const value = key != null ? (record as unknown as Record<string, unknown>)[String(key)] : undefined
   return value === undefined || value === null || value === '' ? '-' : String(value)
 }
 
@@ -267,8 +272,11 @@ async function loadUserOptions(keyword?: string) {
   }
 }
 
+/** 只用到 id/roleName/roleCode；id 兼容雪花字符串，故放宽为 number | string */
+type RoleBrief = Pick<RoleInfo, 'roleName' | 'roleCode'> & { id: number | string }
+
 /** 用户视图里「本角色」要改口径为「来自某角色」：把直接授权也标注上角色名 */
-function asUserViewGrant(grant: EffectiveGrant, role: RoleInfo): EffectiveGrant {
+function asUserViewGrant(grant: EffectiveGrant, role: RoleBrief): EffectiveGrant {
   if (grant.sourceRoleId) {
     return { ...grant, sourceRoleName: grant.sourceRoleName || String(grant.sourceRoleId) }
   }
@@ -332,7 +340,9 @@ async function loadUserEffective(userId?: string) {
     roleResults.forEach((data, index) => {
       const roleId = roleIds[index]
       if (!data) return
-      const roleInfo: RoleInfo = roleNameById.get(roleId) || ({ id: roleId, roleName: data.roleName } as RoleInfo)
+      // 只用到 id / roleName / roleCode：用 RoleBrief 表达，避免为兜底对象补齐 RoleInfo 的全部必填字段
+      const roleInfo: RoleBrief =
+        roleNameById.get(roleId) || { id: roleId, roleName: data.roleName, roleCode: '' }
       rows.push({
         roleId,
         roleName: data.roleName || roleInfo.roleName || roleId,

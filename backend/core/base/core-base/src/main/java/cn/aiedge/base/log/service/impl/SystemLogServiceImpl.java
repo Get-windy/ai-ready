@@ -29,6 +29,9 @@ import java.util.Map;
 public class SystemLogServiceImpl extends ServiceImpl<SystemLogMapper, SystemLog> 
         implements SystemLogService {
 
+    /** 清理历史日志的最短保留天数（等保≥6个月）；与 SysOperLogServiceImpl / AuditLogServiceImpl 同口径 */
+    private static final int MIN_RETENTION_DAYS = 180;
+
     private final SystemLogMapper systemLogMapper;
 
     @Override
@@ -113,6 +116,12 @@ public class SystemLogServiceImpl extends ServiceImpl<SystemLogMapper, SystemLog
 
     @Override
     public Integer cleanLogs(int days) {
+        // ⚠️ 2026-10-01 审计 B6：本方法原**无任何下限**（days=0 即清空整表），
+        //    与 SysOperLogServiceImpl / AuditLogServiceImpl 的 180 天下限不一致，是最宽的一条旁路。
+        if (days < MIN_RETENTION_DAYS) {
+            throw cn.aiedge.common.exception.BusinessException.badRequest(
+                    "系统日志保留天数不能少于 " + MIN_RETENTION_DAYS + " 天（等保要求留存≥6个月）");
+        }
         LocalDateTime beforeTime = LocalDateTime.now().minusDays(days);
         LambdaQueryWrapper<SystemLog> wrapper = new LambdaQueryWrapper<>();
         wrapper.lt(SystemLog::getCreateTime, beforeTime);

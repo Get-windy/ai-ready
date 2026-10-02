@@ -102,12 +102,13 @@ public class ReconciliationController {
         return ApiResponse.success();
     }
 
-    @Operation(summary = "批量删除对账记录")
+    @Operation(summary = "批量删除对账记录（逐个校验状态，仅待对账可删）")
     @DeleteMapping("/batch")
     @SaCheckPermission("finance:reconciliation:delete")
     @OperationLog(module = "对账管理", type = "DELETE", desc = "批量删除对账记录")
     public ApiResponse<Void> deleteBatch(@RequestBody List<Long> ids) {
-        reconciliationService.removeBatchByIds(ids);
+        // 原先 removeBatchByIds 直删：已对账/有差异的记录也能删，且不级联删对账明细项
+        reconciliationService.deleteReconciliations(ids);
         return ApiResponse.success();
     }
 

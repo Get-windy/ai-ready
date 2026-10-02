@@ -1,6 +1,7 @@
 package cn.aiedge.base.aspect;
 
 import cn.aiedge.common.exception.BusinessException;
+import cn.aiedge.common.utils.ClientIpUtils;
 import jakarta.servlet.http.HttpServletRequest;
 import lombok.extern.slf4j.Slf4j;
 import org.aspectj.lang.ProceedingJoinPoint;
@@ -48,7 +49,7 @@ public class SecurityAspect {
             return joinPoint.proceed();
         }
 
-        String clientIp = getClientIp(request);
+        String clientIp = ClientIpUtils.getClientIp(request);
         String requestUri = request.getRequestURI();
         String requestMethod = request.getMethod();
 
@@ -138,7 +139,7 @@ public class SecurityAspect {
 
     private void logSensitiveOperation(HttpServletRequest request, ProceedingJoinPoint joinPoint) {
         try {
-            String clientIp = getClientIp(request);
+            String clientIp = ClientIpUtils.getClientIp(request);
             String requestUri = request.getRequestURI();
             String requestMethod = request.getMethod();
             log.info("敏感操作审计: method={}, uri={}, ip={}", requestMethod, requestUri, clientIp);
@@ -152,26 +153,4 @@ public class SecurityAspect {
         return attributes != null ? attributes.getRequest() : null;
     }
 
-    private String getClientIp(HttpServletRequest request) {
-        String ip = request.getHeader("X-Forwarded-For");
-        if (ip == null || ip.isEmpty() || "unknown".equalsIgnoreCase(ip)) {
-            ip = request.getHeader("Proxy-Client-IP");
-        }
-        if (ip == null || ip.isEmpty() || "unknown".equalsIgnoreCase(ip)) {
-            ip = request.getHeader("WL-Proxy-Client-IP");
-        }
-        if (ip == null || ip.isEmpty() || "unknown".equalsIgnoreCase(ip)) {
-            ip = request.getHeader("HTTP_CLIENT_IP");
-        }
-        if (ip == null || ip.isEmpty() || "unknown".equalsIgnoreCase(ip)) {
-            ip = request.getHeader("HTTP_X_FORWARDED_FOR");
-        }
-        if (ip == null || ip.isEmpty() || "unknown".equalsIgnoreCase(ip)) {
-            ip = request.getRemoteAddr();
-        }
-        if (ip != null && ip.contains(",")) {
-            ip = ip.split(",")[0].trim();
-        }
-        return ip != null ? ip : "unknown";
-    }
 }

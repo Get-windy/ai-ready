@@ -421,6 +421,22 @@
     <build>
         <pluginManagement>
             <plugins>
+                <!-- Surefire：CI 的 unit / integration 作业用 `-Dtest='!A,!B'` 这种**纯排除**
+                     模式把集成测试与「已知红」测试挡在门外（见 tools/ci-test-partition.py）。
+                     问题：本仓有一批模块**完全没有测试源码**（如 erp-budget），或测试被整批排除，
+                     这时 Surefire 会以 "No tests matching pattern ... were executed!" 直接失败
+                     —— 那是"没东西可排除"而不是测试失败，不该弄红 CI。
+                     在父 POM 统一关掉比在每个作业里记 `-Dsurefire.failIfNoSpecifiedTests=false`
+                     可靠：命令行参数容易被漏写，而漏写会让门禁无声变红（恒红=失效）。
+                     ⚠️ 只关"没有匹配到用例"这一项；`-Dmaven.test.failure.ignore=false` 的
+                     "测试失败即构建失败"保持不变。 -->
+                <plugin>
+                    <groupId>org.apache.maven.plugins</groupId>
+                    <artifactId>maven-surefire-plugin</artifactId>
+                    <configuration>
+                        <failIfNoSpecifiedTests>false</failIfNoSpecifiedTests>
+                    </configuration>
+                </plugin>
                 <!-- Checkstyle：规则集在 backend/config/checkstyle/checkstyle.xml。
                      用 maven.multiModuleProjectDirectory 定位：该属性始终指向多模块工程根
                      （backend/），否则子模块会去自己的目录下找 config/checkstyle 而找不到。 -->

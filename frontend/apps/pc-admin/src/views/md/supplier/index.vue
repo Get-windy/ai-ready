@@ -499,6 +499,7 @@ import { partnerApi, partnerAttachmentApi, partnerCategoryApi, type PartnerAttac
 import dayjs from 'dayjs'
 import PrintDialog from '@/components/PrintDialog/index.vue'
 import { useListPrint } from '@/composables/useListPrint'
+import type { RuleObject } from 'ant-design-vue/es/form'
 
 defineOptions({ name: 'MdSupplier' })
 
@@ -644,7 +645,7 @@ const categoryForm = reactive({
   parentId: undefined as any,
   sortOrder: 0,
 })
-const categoryRules = {
+const categoryRules: Record<string, RuleObject | RuleObject[]> = {
   categoryName: [{ required: true, message: '请输入分类名称', trigger: 'blur' }],
 }
 

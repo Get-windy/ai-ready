@@ -1,0 +1,7455 @@
+{
+ "total": 726,
+ "ungated": 128,
+ "flow": [
+  {
+   "tag": "a-button",
+   "label": "执行",
+   "conds": [],
+   "file": "frontend/apps/pc-admin/src/views/admin/data/sync/index.vue",
+   "line": 235,
+   "gated": false
+  },
+  {
+   "tag": "a-button",
+   "label": "{{ record.status === 1 ? '关闭' : '开启' }}",
+   "conds": [],
+   "file": "frontend/apps/pc-admin/src/views/set/accounting-period/index.vue",
+   "line": 115,
+   "gated": false
+  }
+ ],
+ "crud": [
+  {
+   "tag": "a-button",
+   "label": "删除",
+   "conds": [],
+   "file": "frontend/apps/pc-admin/src/views/admin/data/backup/index.vue",
+   "line": 234,
+   "gated": false
+  },
+  {
+   "tag": "a-button",
+   "label": "编辑",
+   "conds": [],
+   "file": "frontend/apps/pc-admin/src/views/admin/data/sync/index.vue",
+   "line": 235,
+   "gated": false
+  },
+  {
+   "tag": "a-button",
+   "label": "删除",
+   "conds": [],
+   "file": "frontend/apps/pc-admin/src/views/admin/data/sync/index.vue",
+   "line": 235,
+   "gated": false
+  },
+  {
+   "tag": "a-button",
+   "label": "编辑",
+   "conds": [],
+   "file": "frontend/apps/pc-admin/src/views/agreement/term-option/index.vue",
+   "line": 145,
+   "gated": false
+  },
+  {
+   "tag": "a-button",
+   "label": "删除",
+   "conds": [],
+   "file": "frontend/apps/pc-admin/src/views/agreement/term-option/index.vue",
+   "line": 145,
+   "gated": false
+  },
+  {
+   "tag": "a-button",
+   "label": "删除",
+   "conds": [],
+   "file": "frontend/apps/pc-admin/src/views/dispatch/dispatch-order/index.vue",
+   "line": 380,
+   "gated": false
+  },
+  {
+   "tag": "a-button",
+   "label": "编辑",
+   "conds": [],
+   "file": "frontend/apps/pc-admin/src/views/dms/channel/index.vue",
+   "line": 281,
+   "gated": false
+  },
+  {
+   "tag": "a-button",
+   "label": "删除",
+   "conds": [],
+   "file": "frontend/apps/pc-admin/src/views/dms/channel/index.vue",
+   "line": 281,
+   "gated": false
+  },
+  {
+   "tag": "a-button",
+   "label": "编辑",
+   "conds": [],
+   "file": "frontend/apps/pc-admin/src/views/dms/rider/index.vue",
+   "line": 299,
+   "gated": false
+  },
+  {
+   "tag": "a-button",
+   "label": "删除",
+   "conds": [],
+   "file": "frontend/apps/pc-admin/src/views/dms/rider/index.vue",
+   "line": 299,
+   "gated": false
+  },
+  {
+   "tag": "a-button",
+   "label": "修改",
+   "conds": [],
+   "file": "frontend/apps/pc-admin/src/views/dms/route/index.vue",
+   "line": 1058,
+   "gated": false
+  },
+  {
+   "tag": "a-button",
+   "label": "删除",
+   "conds": [],
+   "file": "frontend/apps/pc-admin/src/views/dms/route/index.vue",
+   "line": 1058,
+   "gated": false
+  },
+  {
+   "tag": "a-button",
+   "label": "修改",
+   "conds": [],
+   "file": "frontend/apps/pc-admin/src/views/md/components/PartnerListPage.vue",
+   "line": 309,
+   "gated": false
+  },
+  {
+   "tag": "a-menu-item",
+   "label": "删除",
+   "conds": [],
+   "file": "frontend/apps/pc-admin/src/views/md/components/PartnerListPage.vue",
+   "line": 309,
+   "gated": false
+  },
+  {
+   "tag": "a-button",
+   "label": "修改",
+   "conds": [],
+   "file": "frontend/apps/pc-admin/src/views/md/logistics/index.vue",
+   "line": 158,
+   "gated": false
+  },
+  {
+   "tag": "a-button",
+   "label": "删除",
+   "conds": [],
+   "file": "frontend/apps/pc-admin/src/views/md/logistics/index.vue",
+   "line": 158,
+   "gated": false
+  },
+  {
+   "tag": "a-button",
+   "label": "修改",
+   "conds": [],
+   "file": "frontend/apps/pc-admin/src/views/md/payment-method/index.vue",
+   "line": 179,
+   "gated": false
+  },
+  {
+   "tag": "a-button",
+   "label": "删除",
+   "conds": [],
+   "file": "frontend/apps/pc-admin/src/views/md/payment-method/index.vue",
+   "line": 179,
+   "gated": false
+  },
+  {
+   "tag": "a-button",
+   "label": "修改",
+   "conds": [],
+   "file": "frontend/apps/pc-admin/src/views/md/product-price/index.vue",
+   "line": 371,
+   "gated": false
+  },
+  {
+   "tag": "a-button",
+   "label": "删除",
+   "conds": [],
+   "file": "frontend/apps/pc-admin/src/views/md/product-price/index.vue",
+   "line": 371,
+   "gated": false
+  },
+  {
+   "tag": "a-button",
+   "label": "修改",
+   "conds": [],
+   "file": "frontend/apps/pc-admin/src/views/md/product-supplement/index.vue",
+   "line": 89,
+   "gated": false
+  },
+  {
+   "tag": "a-button",
+   "label": "删除",
+   "conds": [],
+   "file": "frontend/apps/pc-admin/src/views/md/product-supplement/index.vue",
+   "line": 89,
+   "gated": false
+  },
+  {
+   "tag": "a-button",
+   "label": "修改",
+   "conds": [],
+   "file": "frontend/apps/pc-admin/src/views/purchase/price-track/index.vue",
+   "line": 112,
+   "gated": false
+  },
+  {
+   "tag": "a-button",
+   "label": "删除",
+   "conds": [],
+   "file": "frontend/apps/pc-admin/src/views/purchase/price-track/index.vue",
+   "line": 112,
+   "gated": false
+  },
+  {
+   "tag": "a-button",
+   "label": "编辑",
+   "conds": [],
+   "file": "frontend/apps/pc-admin/src/views/quality/standard/list.vue",
+   "line": 101,
+   "gated": false
+  },
+  {
+   "tag": "a-button",
+   "label": "删除",
+   "conds": [],
+   "file": "frontend/apps/pc-admin/src/views/quality/standard/list.vue",
+   "line": 101,
+   "gated": false
+  },
+  {
+   "tag": "a-button",
+   "label": "编辑",
+   "conds": [],
+   "file": "frontend/apps/pc-admin/src/views/set/initial-finance/index.vue",
+   "line": 291,
+   "gated": false
+  },
+  {
+   "tag": "a-button",
+   "label": "删除",
+   "conds": [],
+   "file": "frontend/apps/pc-admin/src/views/set/initial-finance/index.vue",
+   "line": 291,
+   "gated": false
+  },
+  {
+   "tag": "a-button",
+   "label": "编辑",
+   "conds": [],
+   "file": "frontend/apps/pc-admin/src/views/system/dict/index.vue",
+   "line": 229,
+   "gated": false
+  },
+  {
+   "tag": "a-button",
+   "label": "删除",
+   "conds": [],
+   "file": "frontend/apps/pc-admin/src/views/system/dict/index.vue",
+   "line": 229,
+   "gated": false
+  },
+  {
+   "tag": "a-button",
+   "label": "编辑",
+   "conds": [],
+   "file": "frontend/apps/pc-admin/src/views/system/position/index.vue",
+   "line": 180,
+   "gated": false
+  },
+  {
+   "tag": "a-button",
+   "label": "删除",
+   "conds": [],
+   "file": "frontend/apps/pc-admin/src/views/system/position/index.vue",
+   "line": 377,
+   "gated": false
+  },
+  {
+   "tag": "a-button",
+   "label": "删除",
+   "conds": [],
+   "file": "frontend/apps/pc-admin/src/views/workflow/designer/index.vue",
+   "line": 182,
+   "gated": false
+  }
+ ],
+ "all": [
+  {
+   "tag": "a-button",
+   "label": "恢复",
+   "conds": [
+    "v-if=canRestore(record)"
+   ],
+   "file": "frontend/apps/pc-admin/src/views/admin/data/backup/index.vue",
+   "line": 234,
+   "gated": true
+  },
+  {
+   "tag": "a-button",
+   "label": "恢复",
+   "conds": [
+    "disabled(静态)"
+   ],
+   "file": "frontend/apps/pc-admin/src/views/admin/data/backup/index.vue",
+   "line": 234,
+   "gated": true
+  },
+  {
+   "tag": "a-button",
+   "label": "删除",
+   "conds": [],
+   "file": "frontend/apps/pc-admin/src/views/admin/data/backup/index.vue",
+   "line": 234,
+   "gated": false
+  },
+  {
+   "tag": "a-button",
+   "label": "执行",
+   "conds": [
+    "v-if=!record.__ghost"
+   ],
+   "file": "frontend/apps/pc-admin/src/views/admin/data/cleanup/index.vue",
+   "line": 174,
+   "gated": true
+  },
+  {
+   "tag": "a-button",
+   "label": "编辑",
+   "conds": [
+    "v-if=!record.__ghost"
+   ],
+   "file": "frontend/apps/pc-admin/src/views/admin/data/cleanup/index.vue",
+   "line": 174,
+   "gated": true
+  },
+  {
+   "tag": "a-button",
+   "label": "删除",
+   "conds": [
+    "v-if=!record.__ghost"
+   ],
+   "file": "frontend/apps/pc-admin/src/views/admin/data/cleanup/index.vue",
+   "line": 174,
+   "gated": true
+  },
+  {
+   "tag": "a-button",
+   "label": "测试",
+   "conds": [
+    "v-if=!record.__ghost"
+   ],
+   "file": "frontend/apps/pc-admin/src/views/admin/data/connection/index.vue",
+   "line": 189,
+   "gated": true
+  },
+  {
+   "tag": "a-button",
+   "label": "编辑",
+   "conds": [
+    "v-if=!record.__ghost"
+   ],
+   "file": "frontend/apps/pc-admin/src/views/admin/data/connection/index.vue",
+   "line": 189,
+   "gated": true
+  },
+  {
+   "tag": "a-button",
+   "label": "删除",
+   "conds": [
+    "v-if=!record.__ghost"
+   ],
+   "file": "frontend/apps/pc-admin/src/views/admin/data/connection/index.vue",
+   "line": 189,
+   "gated": true
+  },
+  {
+   "tag": "a-button",
+   "label": "详情",
+   "conds": [
+    "v-if=!record.__ghost"
+   ],
+   "file": "frontend/apps/pc-admin/src/views/admin/data/slow-query/index.vue",
+   "line": 151,
+   "gated": true
+  },
+  {
+   "tag": "a-button",
+   "label": "执行",
+   "conds": [],
+   "file": "frontend/apps/pc-admin/src/views/admin/data/sync/index.vue",
+   "line": 235,
+   "gated": false
+  },
+  {
+   "tag": "a-button",
+   "label": "{{ record.status === 'running' ? '暂停' : ",
+   "conds": [],
+   "file": "frontend/apps/pc-admin/src/views/admin/data/sync/index.vue",
+   "line": 235,
+   "gated": false
+  },
+  {
+   "tag": "a-button",
+   "label": "编辑",
+   "conds": [],
+   "file": "frontend/apps/pc-admin/src/views/admin/data/sync/index.vue",
+   "line": 235,
+   "gated": false
+  },
+  {
+   "tag": "a-button",
+   "label": "删除",
+   "conds": [],
+   "file": "frontend/apps/pc-admin/src/views/admin/data/sync/index.vue",
+   "line": 235,
+   "gated": false
+  },
+  {
+   "tag": "a-button",
+   "label": "详情",
+   "conds": [
+    "v-if=!record.__ghost"
+   ],
+   "file": "frontend/apps/pc-admin/src/views/admin/dev/api-doc/index.vue",
+   "line": 184,
+   "gated": true
+  },
+  {
+   "tag": "a-button",
+   "label": "立即执行",
+   "conds": [
+    "v-if=!record.__ghost"
+   ],
+   "file": "frontend/apps/pc-admin/src/views/admin/dev/scheduler/index.vue",
+   "line": 172,
+   "gated": true
+  },
+  {
+   "tag": "a-button",
+   "label": "执行日志",
+   "conds": [
+    "v-if=!record.__ghost"
+   ],
+   "file": "frontend/apps/pc-admin/src/views/admin/dev/scheduler/index.vue",
+   "line": 172,
+   "gated": true
+  },
+  {
+   "tag": "a-button",
+   "label": "编辑",
+   "conds": [
+    "v-if=!record.__ghost"
+   ],
+   "file": "frontend/apps/pc-admin/src/views/admin/dev/scheduler/index.vue",
+   "line": 172,
+   "gated": true
+  },
+  {
+   "tag": "a-button",
+   "label": "删除",
+   "conds": [
+    "v-if=!record.__ghost"
+   ],
+   "file": "frontend/apps/pc-admin/src/views/admin/dev/scheduler/index.vue",
+   "line": 172,
+   "gated": true
+  },
+  {
+   "tag": "a-button",
+   "label": "预览",
+   "conds": [
+    "v-if=!record.__ghost"
+   ],
+   "file": "frontend/apps/pc-admin/src/views/admin/dev/template/index.vue",
+   "line": 149,
+   "gated": true
+  },
+  {
+   "tag": "a-button",
+   "label": "下载",
+   "conds": [
+    "v-if=!record.__ghost"
+   ],
+   "file": "frontend/apps/pc-admin/src/views/admin/dev/template/index.vue",
+   "line": 149,
+   "gated": true
+  },
+  {
+   "tag": "a-button",
+   "label": "删除",
+   "conds": [
+    "v-if=!record.__ghost"
+   ],
+   "file": "frontend/apps/pc-admin/src/views/admin/dev/template/index.vue",
+   "line": 149,
+   "gated": true
+  },
+  {
+   "tag": "a-button",
+   "label": "编辑",
+   "conds": [
+    "v-if=!record.__ghost"
+   ],
+   "file": "frontend/apps/pc-admin/src/views/admin/module/list/index.vue",
+   "line": 128,
+   "gated": true
+  },
+  {
+   "tag": "a-button",
+   "label": "版本",
+   "conds": [
+    "v-if=!record.__ghost"
+   ],
+   "file": "frontend/apps/pc-admin/src/views/admin/module/list/index.vue",
+   "line": 128,
+   "gated": true
+  },
+  {
+   "tag": "a-button",
+   "label": "{{ record.status === 1 ? '停用' : '启用' }}",
+   "conds": [
+    "v-if=!record.__ghost"
+   ],
+   "file": "frontend/apps/pc-admin/src/views/admin/module/list/index.vue",
+   "line": 128,
+   "gated": true
+  },
+  {
+   "tag": "a-button",
+   "label": "删除",
+   "conds": [
+    "v-if=!record.__ghost"
+   ],
+   "file": "frontend/apps/pc-admin/src/views/admin/module/list/index.vue",
+   "line": 128,
+   "gated": true
+  },
+  {
+   "tag": "a-button",
+   "label": "详情",
+   "conds": [
+    "v-if=!record.__ghost"
+   ],
+   "file": "frontend/apps/pc-admin/src/views/admin/module/release/index.vue",
+   "line": 133,
+   "gated": true
+  },
+  {
+   "tag": "a-button",
+   "label": "回滚",
+   "conds": [
+    "v-if=!record.__ghost"
+   ],
+   "file": "frontend/apps/pc-admin/src/views/admin/module/release/index.vue",
+   "line": 133,
+   "gated": true
+  },
+  {
+   "tag": "a-button",
+   "label": "详情",
+   "conds": [
+    "v-if=!record.__ghost"
+   ],
+   "file": "frontend/apps/pc-admin/src/views/admin/module/version/index.vue",
+   "line": 133,
+   "gated": true
+  },
+  {
+   "tag": "a-button",
+   "label": "发布",
+   "conds": [
+    "v-if=!record.__ghost",
+    ":disabled=record.releaseStatus === 'released'"
+   ],
+   "file": "frontend/apps/pc-admin/src/views/admin/module/version/index.vue",
+   "line": 133,
+   "gated": true
+  },
+  {
+   "tag": "a-button",
+   "label": "回滚",
+   "conds": [
+    "v-if=!record.__ghost"
+   ],
+   "file": "frontend/apps/pc-admin/src/views/admin/module/version/index.vue",
+   "line": 133,
+   "gated": true
+  },
+  {
+   "tag": "a-button",
+   "label": "详情",
+   "conds": [
+    "v-if=!record.__ghost"
+   ],
+   "file": "frontend/apps/pc-admin/src/views/admin/monitor/audit/index.vue",
+   "line": 201,
+   "gated": true
+  },
+  {
+   "tag": "a-button",
+   "label": "编辑",
+   "conds": [
+    "v-if=!record.__ghost"
+   ],
+   "file": "frontend/apps/pc-admin/src/views/admin/platform/params/index.vue",
+   "line": 147,
+   "gated": true
+  },
+  {
+   "tag": "a-button",
+   "label": "删除",
+   "conds": [
+    "v-if=!record.__ghost",
+    "v-if=record.systemConfig",
+    "disabled(静态)"
+   ],
+   "file": "frontend/apps/pc-admin/src/views/admin/platform/params/index.vue",
+   "line": 147,
+   "gated": true
+  },
+  {
+   "tag": "a-button",
+   "label": "删除",
+   "conds": [
+    "v-if=!record.__ghost"
+   ],
+   "file": "frontend/apps/pc-admin/src/views/admin/platform/params/index.vue",
+   "line": 147,
+   "gated": true
+  },
+  {
+   "tag": "a-button",
+   "label": "变更日志",
+   "conds": [
+    "v-if=!record.__ghost"
+   ],
+   "file": "frontend/apps/pc-admin/src/views/admin/platform/params/index.vue",
+   "line": 147,
+   "gated": true
+  },
+  {
+   "tag": "a-button",
+   "label": "通过",
+   "conds": [
+    "v-if=!record.__ghost"
+   ],
+   "file": "frontend/apps/pc-admin/src/views/admin/tenant/approval/index.vue",
+   "line": 106,
+   "gated": true
+  },
+  {
+   "tag": "a-button",
+   "label": "驳回",
+   "conds": [
+    "v-if=!record.__ghost"
+   ],
+   "file": "frontend/apps/pc-admin/src/views/admin/tenant/approval/index.vue",
+   "line": 106,
+   "gated": true
+  },
+  {
+   "tag": "a-button",
+   "label": "编辑",
+   "conds": [
+    "v-if=!record.__ghost"
+   ],
+   "file": "frontend/apps/pc-admin/src/views/admin/tenant/list/index.vue",
+   "line": 134,
+   "gated": true
+  },
+  {
+   "tag": "a-button",
+   "label": "{{ record.status === 1 ? '禁用' : '启用' }}",
+   "conds": [
+    "v-if=!record.__ghost"
+   ],
+   "file": "frontend/apps/pc-admin/src/views/admin/tenant/list/index.vue",
+   "line": 134,
+   "gated": true
+  },
+  {
+   "tag": "a-button",
+   "label": "删除",
+   "conds": [
+    "v-if=!record.__ghost"
+   ],
+   "file": "frontend/apps/pc-admin/src/views/admin/tenant/list/index.vue",
+   "line": 134,
+   "gated": true
+  },
+  {
+   "tag": "a-button",
+   "label": "编辑",
+   "conds": [
+    "v-if=!record.__ghost"
+   ],
+   "file": "frontend/apps/pc-admin/src/views/admin/tenant/package/index.vue",
+   "line": 122,
+   "gated": true
+  },
+  {
+   "tag": "a-button",
+   "label": "删除",
+   "conds": [
+    "v-if=!record.__ghost"
+   ],
+   "file": "frontend/apps/pc-admin/src/views/admin/tenant/package/index.vue",
+   "line": 122,
+   "gated": true
+  },
+  {
+   "tag": "a-button",
+   "label": "编辑",
+   "conds": [
+    "v-if=!record.__ghost"
+   ],
+   "file": "frontend/apps/pc-admin/src/views/admin/tenant/quota/index.vue",
+   "line": 116,
+   "gated": true
+  },
+  {
+   "tag": "a-button",
+   "label": "删除",
+   "conds": [
+    "v-if=!record.__ghost"
+   ],
+   "file": "frontend/apps/pc-admin/src/views/admin/tenant/quota/index.vue",
+   "line": 116,
+   "gated": true
+  },
+  {
+   "tag": "a-button",
+   "label": "查看详情",
+   "conds": [],
+   "file": "frontend/apps/pc-admin/src/views/agreement/index.vue",
+   "line": 230,
+   "gated": false
+  },
+  {
+   "tag": "a-button",
+   "label": "编辑",
+   "conds": [
+    "v-if=record.status === 'DRAFT'"
+   ],
+   "file": "frontend/apps/pc-admin/src/views/agreement/index.vue",
+   "line": 230,
+   "gated": true
+  },
+  {
+   "tag": "a-button",
+   "label": "发起变更",
+   "conds": [
+    "v-if=record.status === 'ACTIVE' || record.status === 'SUSPENDED'"
+   ],
+   "file": "frontend/apps/pc-admin/src/views/agreement/index.vue",
+   "line": 230,
+   "gated": true
+  },
+  {
+   "tag": "a-button",
+   "label": "删除",
+   "conds": [
+    "v-if=record.status === 'DRAFT'"
+   ],
+   "file": "frontend/apps/pc-admin/src/views/agreement/index.vue",
+   "line": 230,
+   "gated": true
+  },
+  {
+   "tag": "a-button",
+   "label": "查看",
+   "conds": [],
+   "file": "frontend/apps/pc-admin/src/views/agreement/template/index.vue",
+   "line": 227,
+   "gated": false
+  },
+  {
+   "tag": "a-button",
+   "label": "修改",
+   "conds": [
+    ":disabled=!record.manageable"
+   ],
+   "file": "frontend/apps/pc-admin/src/views/agreement/template/index.vue",
+   "line": 227,
+   "gated": true
+  },
+  {
+   "tag": "a-button",
+   "label": "删除",
+   "conds": [
+    ":disabled=!record.manageable"
+   ],
+   "file": "frontend/apps/pc-admin/src/views/agreement/template/index.vue",
+   "line": 227,
+   "gated": true
+  },
+  {
+   "tag": "a-button",
+   "label": "编辑",
+   "conds": [],
+   "file": "frontend/apps/pc-admin/src/views/agreement/term-option/index.vue",
+   "line": 145,
+   "gated": false
+  },
+  {
+   "tag": "a-button",
+   "label": "删除",
+   "conds": [],
+   "file": "frontend/apps/pc-admin/src/views/agreement/term-option/index.vue",
+   "line": 145,
+   "gated": false
+  },
+  {
+   "tag": "a-button",
+   "label": "红冲(作废)",
+   "conds": [
+    "v-if=canDo(record.docTypeCode, 'cancel')"
+   ],
+   "file": "frontend/apps/pc-admin/src/views/analytics/business-history/index.vue",
+   "line": 116,
+   "gated": true
+  },
+  {
+   "tag": "a-button",
+   "label": "复制",
+   "conds": [
+    "v-if=canDo(record.docTypeCode, 'copy')"
+   ],
+   "file": "frontend/apps/pc-admin/src/views/analytics/business-history/index.vue",
+   "line": 116,
+   "gated": true
+  },
+  {
+   "tag": "a-button",
+   "label": "备注",
+   "conds": [],
+   "file": "frontend/apps/pc-admin/src/views/analytics/business-history/index.vue",
+   "line": 116,
+   "gated": false
+  },
+  {
+   "tag": "a-button",
+   "label": "批次跟踪",
+   "conds": [],
+   "file": "frontend/apps/pc-admin/src/views/analytics/check-batch/index.vue",
+   "line": 170,
+   "gated": false
+  },
+  {
+   "tag": "a-button",
+   "label": "对账",
+   "conds": [
+    "v-if=activeTab === 'balance'"
+   ],
+   "file": "frontend/apps/pc-admin/src/views/analytics/check-fund/index.vue",
+   "line": 192,
+   "gated": true
+  },
+  {
+   "tag": "a-button",
+   "label": "明细",
+   "conds": [
+    "v-else-if=activeTab === 'statement'"
+   ],
+   "file": "frontend/apps/pc-admin/src/views/analytics/check-fund/index.vue",
+   "line": 192,
+   "gated": true
+  },
+  {
+   "tag": "a-button",
+   "label": "付款",
+   "conds": [],
+   "file": "frontend/apps/pc-admin/src/views/analytics/check-payable/index.vue",
+   "line": 159,
+   "gated": false
+  },
+  {
+   "tag": "a-button",
+   "label": "对账",
+   "conds": [],
+   "file": "frontend/apps/pc-admin/src/views/analytics/check-payable/index.vue",
+   "line": 159,
+   "gated": false
+  },
+  {
+   "tag": "a-button",
+   "label": "收款",
+   "conds": [
+    "v-if=activeTab === 'receivable'"
+   ],
+   "file": "frontend/apps/pc-admin/src/views/analytics/check-receivable/index.vue",
+   "line": 215,
+   "gated": true
+  },
+  {
+   "tag": "a-button",
+   "label": "对账",
+   "conds": [],
+   "file": "frontend/apps/pc-admin/src/views/analytics/check-receivable/index.vue",
+   "line": 215,
+   "gated": false
+  },
+  {
+   "tag": "a-button",
+   "label": "明细",
+   "conds": [],
+   "file": "frontend/apps/pc-admin/src/views/analytics/check-stock/index.vue",
+   "line": 143,
+   "gated": false
+  },
+  {
+   "tag": "a-button",
+   "label": "对账",
+   "conds": [],
+   "file": "frontend/apps/pc-admin/src/views/analytics/check-stock/index.vue",
+   "line": 143,
+   "gated": false
+  },
+  {
+   "tag": "a-button",
+   "label": "删除",
+   "conds": [
+    "v-if=canDo(record.docTypeCode, 'remove')"
+   ],
+   "file": "frontend/apps/pc-admin/src/views/analytics/draft/index.vue",
+   "line": 140,
+   "gated": true
+  },
+  {
+   "tag": "a-button",
+   "label": "复制",
+   "conds": [
+    "v-if=canDo(record.docTypeCode, 'copy')"
+   ],
+   "file": "frontend/apps/pc-admin/src/views/analytics/draft/index.vue",
+   "line": 140,
+   "gated": true
+  },
+  {
+   "tag": "a-button",
+   "label": "对账",
+   "conds": [],
+   "file": "frontend/apps/pc-admin/src/views/analytics/inventory-analysis/index.vue",
+   "line": 143,
+   "gated": false
+  },
+  {
+   "tag": "a-button",
+   "label": "详情",
+   "conds": [],
+   "file": "frontend/apps/pc-admin/src/views/analytics/mkt-activity-analysis/index.vue",
+   "line": 123,
+   "gated": false
+  },
+  {
+   "tag": "a-button",
+   "label": "审核",
+   "conds": [
+    "v-if=canDo(record.docTypeCode, 'approve')"
+   ],
+   "file": "frontend/apps/pc-admin/src/views/analytics/pending-approval/index.vue",
+   "line": 201,
+   "gated": true
+  },
+  {
+   "tag": "a-button",
+   "label": "商品",
+   "conds": [],
+   "file": "frontend/apps/pc-admin/src/views/analytics/sales-analysis/index.vue",
+   "line": 198,
+   "gated": false
+  },
+  {
+   "tag": "a-button",
+   "label": "品牌",
+   "conds": [],
+   "file": "frontend/apps/pc-admin/src/views/analytics/sales-analysis/index.vue",
+   "line": 198,
+   "gated": false
+  },
+  {
+   "tag": "a-button",
+   "label": "批次号",
+   "conds": [],
+   "file": "frontend/apps/pc-admin/src/views/analytics/stock-detail/index.vue",
+   "line": 139,
+   "gated": false
+  },
+  {
+   "tag": "a-button",
+   "label": "<a-button v-permission=\"'crm:contract:vi",
+   "conds": [
+    "v-if=!record.__ghost"
+   ],
+   "file": "frontend/apps/pc-admin/src/views/crm/contract/index.vue",
+   "line": 292,
+   "gated": true
+  },
+  {
+   "tag": "a-button",
+   "label": "<a-button v-permission=\"'crm:contract:ed",
+   "conds": [
+    "v-if=!record.__ghost",
+    "v-if=Number(record.status) === 0"
+   ],
+   "file": "frontend/apps/pc-admin/src/views/crm/contract/index.vue",
+   "line": 292,
+   "gated": true
+  },
+  {
+   "tag": "a-button",
+   "label": "<a-button v-permission=\"'crm:contract:ap",
+   "conds": [
+    "v-if=!record.__ghost",
+    "v-if=Number(record.status) === 1"
+   ],
+   "file": "frontend/apps/pc-admin/src/views/crm/contract/index.vue",
+   "line": 292,
+   "gated": true
+  },
+  {
+   "tag": "a-button",
+   "label": "<a-button v-permission=\"'crm:contract:si",
+   "conds": [
+    "v-if=!record.__ghost",
+    "v-if=Number(record.status) === 2 || Number(record.status) === 3"
+   ],
+   "file": "frontend/apps/pc-admin/src/views/crm/contract/index.vue",
+   "line": 292,
+   "gated": true
+  },
+  {
+   "tag": "a-button",
+   "label": "通过",
+   "conds": [
+    "v-if=!record.__ghost",
+    "v-if=Number(record.status) === 1"
+   ],
+   "file": "frontend/apps/pc-admin/src/views/crm/contract-approval/index.vue",
+   "line": 212,
+   "gated": true
+  },
+  {
+   "tag": "a-button",
+   "label": "驳回",
+   "conds": [
+    "v-if=!record.__ghost",
+    "v-if=Number(record.status) === 1"
+   ],
+   "file": "frontend/apps/pc-admin/src/views/crm/contract-approval/index.vue",
+   "line": 212,
+   "gated": true
+  },
+  {
+   "tag": "a-button",
+   "label": "提交审批",
+   "conds": [
+    "v-if=!record.__ghost",
+    "v-else-if=Number(record.status) === 0"
+   ],
+   "file": "frontend/apps/pc-admin/src/views/crm/contract-approval/index.vue",
+   "line": 212,
+   "gated": true
+  },
+  {
+   "tag": "a-button",
+   "label": "<a-button v-permission=\"'crm:customer:vi",
+   "conds": [
+    "v-if=!record.__ghost"
+   ],
+   "file": "frontend/apps/pc-admin/src/views/crm/customer/index.vue",
+   "line": 406,
+   "gated": true
+  },
+  {
+   "tag": "a-button",
+   "label": "修改",
+   "conds": [
+    "v-if=!record.__ghost"
+   ],
+   "file": "frontend/apps/pc-admin/src/views/crm/customer-follow/index.vue",
+   "line": 230,
+   "gated": true
+  },
+  {
+   "tag": "a-button",
+   "label": "删除",
+   "conds": [
+    "v-if=!record.__ghost"
+   ],
+   "file": "frontend/apps/pc-admin/src/views/crm/customer-follow/index.vue",
+   "line": 230,
+   "gated": true
+  },
+  {
+   "tag": "a-button",
+   "label": "调整等级",
+   "conds": [
+    "v-if=!record.__ghost"
+   ],
+   "file": "frontend/apps/pc-admin/src/views/crm/customer-grade/index.vue",
+   "line": 173,
+   "gated": true
+  },
+  {
+   "tag": "a-button",
+   "label": "领取",
+   "conds": [
+    "v-if=!record.__ghost",
+    "v-if=record.status === 1"
+   ],
+   "file": "frontend/apps/pc-admin/src/views/crm/customer-pool/index.vue",
+   "line": 189,
+   "gated": true
+  },
+  {
+   "tag": "a-button",
+   "label": "退回",
+   "conds": [
+    "v-if=!record.__ghost",
+    "v-if=record.status === 1 || record.status === 2"
+   ],
+   "file": "frontend/apps/pc-admin/src/views/crm/customer-pool/index.vue",
+   "line": 189,
+   "gated": true
+  },
+  {
+   "tag": "a-button",
+   "label": "修改",
+   "conds": [
+    "v-if=!record.__ghost"
+   ],
+   "file": "frontend/apps/pc-admin/src/views/crm/lead/index.vue",
+   "line": 292,
+   "gated": true
+  },
+  {
+   "tag": "a-button",
+   "label": "删除",
+   "conds": [
+    "v-if=!record.__ghost"
+   ],
+   "file": "frontend/apps/pc-admin/src/views/crm/lead/index.vue",
+   "line": 292,
+   "gated": true
+  },
+  {
+   "tag": "a-button",
+   "label": "分配",
+   "conds": [
+    "v-if=!record.__ghost"
+   ],
+   "file": "frontend/apps/pc-admin/src/views/crm/lead/index.vue",
+   "line": 292,
+   "gated": true
+  },
+  {
+   "tag": "a-button",
+   "label": "转化",
+   "conds": [
+    "v-if=!record.__ghost",
+    "v-if=canConvert(record)"
+   ],
+   "file": "frontend/apps/pc-admin/src/views/crm/lead/index.vue",
+   "line": 292,
+   "gated": true
+  },
+  {
+   "tag": "a-button",
+   "label": "转化",
+   "conds": [
+    "v-if=!record.__ghost",
+    "v-if=canConvert(record)"
+   ],
+   "file": "frontend/apps/pc-admin/src/views/crm/lead-convert/index.vue",
+   "line": 249,
+   "gated": true
+  },
+  {
+   "tag": "a-button",
+   "label": "<a-button v-permission=\"'crm:opportunity",
+   "conds": [
+    "v-if=!record.__ghost"
+   ],
+   "file": "frontend/apps/pc-admin/src/views/crm/opportunity/index.vue",
+   "line": 293,
+   "gated": true
+  },
+  {
+   "tag": "a-button",
+   "label": "<a-button v-permission=\"'crm:opportunity",
+   "conds": [
+    "v-if=!record.__ghost",
+    "v-if=Number(record.opportunityStage) === 5"
+   ],
+   "file": "frontend/apps/pc-admin/src/views/crm/opportunity/index.vue",
+   "line": 293,
+   "gated": true
+  },
+  {
+   "tag": "a-menu-item",
+   "label": "添加跟进 <Fi",
+   "conds": [
+    "v-if=!record.__ghost"
+   ],
+   "file": "frontend/apps/pc-admin/src/views/crm/opportunity/index.vue",
+   "line": 293,
+   "gated": true
+  },
+  {
+   "tag": "a-menu-item",
+   "label": "创建报价 <a-menu-item",
+   "conds": [
+    "v-if=!record.__ghost"
+   ],
+   "file": "frontend/apps/pc-admin/src/views/crm/opportunity/index.vue",
+   "line": 293,
+   "gated": true
+  },
+  {
+   "tag": "a-menu-item",
+   "label": "关闭商机",
+   "conds": [
+    "v-if=!record.__ghost"
+   ],
+   "file": "frontend/apps/pc-admin/src/views/crm/opportunity/index.vue",
+   "line": 293,
+   "gated": true
+  },
+  {
+   "tag": "a-button",
+   "label": "推进",
+   "conds": [
+    "v-if=!record.__ghost",
+    ":disabled=!isActive(record) || !record.opportunityStage || Number(record.opportunityStage) >= 5"
+   ],
+   "file": "frontend/apps/pc-admin/src/views/crm/opportunity-stage/index.vue",
+   "line": 198,
+   "gated": true
+  },
+  {
+   "tag": "a-button",
+   "label": "赢单",
+   "conds": [
+    "v-if=!record.__ghost",
+    ":disabled=!isActive(record)"
+   ],
+   "file": "frontend/apps/pc-admin/src/views/crm/opportunity-stage/index.vue",
+   "line": 198,
+   "gated": true
+  },
+  {
+   "tag": "a-button",
+   "label": "输单",
+   "conds": [
+    "v-if=!record.__ghost",
+    ":disabled=!isActive(record)"
+   ],
+   "file": "frontend/apps/pc-admin/src/views/crm/opportunity-stage/index.vue",
+   "line": 198,
+   "gated": true
+  },
+  {
+   "tag": "a-button",
+   "label": "查看",
+   "conds": [
+    "v-if=!record.__ghost"
+   ],
+   "file": "frontend/apps/pc-admin/src/views/crm/quotation/index.vue",
+   "line": 338,
+   "gated": true
+  },
+  {
+   "tag": "a-button",
+   "label": "编辑",
+   "conds": [
+    "v-if=!record.__ghost",
+    "v-if=record.status === 0"
+   ],
+   "file": "frontend/apps/pc-admin/src/views/crm/quotation/index.vue",
+   "line": 338,
+   "gated": true
+  },
+  {
+   "tag": "a-button",
+   "label": "提交审批",
+   "conds": [
+    "v-if=!record.__ghost",
+    "v-if=record.status === 0"
+   ],
+   "file": "frontend/apps/pc-admin/src/views/crm/quotation/index.vue",
+   "line": 338,
+   "gated": true
+  },
+  {
+   "tag": "a-button",
+   "label": "审批通过",
+   "conds": [
+    "v-if=!record.__ghost",
+    "v-if=record.status === 1"
+   ],
+   "file": "frontend/apps/pc-admin/src/views/crm/quotation/index.vue",
+   "line": 338,
+   "gated": true
+  },
+  {
+   "tag": "a-button",
+   "label": "发送",
+   "conds": [
+    "v-if=!record.__ghost",
+    "v-if=record.status === 2"
+   ],
+   "file": "frontend/apps/pc-admin/src/views/crm/quotation/index.vue",
+   "line": 338,
+   "gated": true
+  },
+  {
+   "tag": "a-button",
+   "label": "标记已接受",
+   "conds": [
+    "v-if=!record.__ghost",
+    "v-if=record.status === 3"
+   ],
+   "file": "frontend/apps/pc-admin/src/views/crm/quotation/index.vue",
+   "line": 338,
+   "gated": true
+  },
+  {
+   "tag": "a-button",
+   "label": "转订单",
+   "conds": [
+    "v-if=!record.__ghost",
+    "v-if=record.status === 4"
+   ],
+   "file": "frontend/apps/pc-admin/src/views/crm/quotation/index.vue",
+   "line": 338,
+   "gated": true
+  },
+  {
+   "tag": "a-button",
+   "label": "更多",
+   "conds": [
+    "v-if=!record.__ghost"
+   ],
+   "file": "frontend/apps/pc-admin/src/views/crm/quotation/index.vue",
+   "line": 338,
+   "gated": true
+  },
+  {
+   "tag": "a-menu-item",
+   "label": "审批拒绝",
+   "conds": [
+    "v-if=!record.__ghost",
+    "v-if=record.status === 1"
+   ],
+   "file": "frontend/apps/pc-admin/src/views/crm/quotation/index.vue",
+   "line": 338,
+   "gated": true
+  },
+  {
+   "tag": "a-menu-item",
+   "label": "客户拒绝",
+   "conds": [
+    "v-if=!record.__ghost",
+    "v-if=record.status === 3"
+   ],
+   "file": "frontend/apps/pc-admin/src/views/crm/quotation/index.vue",
+   "line": 338,
+   "gated": true
+  },
+  {
+   "tag": "a-menu-item",
+   "label": "复制报价 <HistoryO",
+   "conds": [
+    "v-if=!record.__ghost"
+   ],
+   "file": "frontend/apps/pc-admin/src/views/crm/quotation/index.vue",
+   "line": 338,
+   "gated": true
+  },
+  {
+   "tag": "a-menu-item",
+   "label": "版本历史 <a-menu-item v-if=\"record.statu",
+   "conds": [
+    "v-if=!record.__ghost"
+   ],
+   "file": "frontend/apps/pc-admin/src/views/crm/quotation/index.vue",
+   "line": 338,
+   "gated": true
+  },
+  {
+   "tag": "a-menu-item",
+   "label": "取消",
+   "conds": [
+    "v-if=!record.__ghost",
+    "v-if=record.status !== 7 && record.status !== 8"
+   ],
+   "file": "frontend/apps/pc-admin/src/views/crm/quotation/index.vue",
+   "line": 338,
+   "gated": true
+  },
+  {
+   "tag": "a-menu-item",
+   "label": "下载 PDF <a-menu-ite",
+   "conds": [
+    "v-if=!record.__ghost"
+   ],
+   "file": "frontend/apps/pc-admin/src/views/crm/quotation/index.vue",
+   "line": 338,
+   "gated": true
+  },
+  {
+   "tag": "a-menu-item",
+   "label": "<DeleteOut",
+   "conds": [
+    "v-if=!record.__ghost",
+    "v-if=record.status === 0"
+   ],
+   "file": "frontend/apps/pc-admin/src/views/crm/quotation/index.vue",
+   "line": 338,
+   "gated": true
+  },
+  {
+   "tag": "a-button",
+   "label": "查看",
+   "conds": [],
+   "file": "frontend/apps/pc-admin/src/views/dispatch/dispatch-order/index.vue",
+   "line": 380,
+   "gated": false
+  },
+  {
+   "tag": "a-button",
+   "label": "修改",
+   "conds": [
+    "v-if=[0, 1].includes(record.status)"
+   ],
+   "file": "frontend/apps/pc-admin/src/views/dispatch/dispatch-order/index.vue",
+   "line": 380,
+   "gated": true
+  },
+  {
+   "tag": "a-button",
+   "label": "审核",
+   "conds": [
+    "v-if=record.status === 0"
+   ],
+   "file": "frontend/apps/pc-admin/src/views/dispatch/dispatch-order/index.vue",
+   "line": 380,
+   "gated": true
+  },
+  {
+   "tag": "a-button",
+   "label": "反审核",
+   "conds": [
+    "v-if=record.status === 1 && !record.riderId"
+   ],
+   "file": "frontend/apps/pc-admin/src/views/dispatch/dispatch-order/index.vue",
+   "line": 380,
+   "gated": true
+  },
+  {
+   "tag": "a-button",
+   "label": "取消",
+   "conds": [
+    "v-if=[0, 1].includes(record.status)"
+   ],
+   "file": "frontend/apps/pc-admin/src/views/dispatch/dispatch-order/index.vue",
+   "line": 380,
+   "gated": true
+  },
+  {
+   "tag": "a-button",
+   "label": "删除",
+   "conds": [],
+   "file": "frontend/apps/pc-admin/src/views/dispatch/dispatch-order/index.vue",
+   "line": 380,
+   "gated": false
+  },
+  {
+   "tag": "a-button",
+   "label": "查看",
+   "conds": [
+    "v-if=!record.__ghost"
+   ],
+   "file": "frontend/apps/pc-admin/src/views/dispatch/purchase-receive/index.vue",
+   "line": 210,
+   "gated": true
+  },
+  {
+   "tag": "a-button",
+   "label": "收货",
+   "conds": [
+    "v-if=!record.__ghost",
+    "v-if=activeTab === 'doc' && Number(record.unreceiveQuantity ?? 0) > 0 && record.status !== 4 && record.status !== 6"
+   ],
+   "file": "frontend/apps/pc-admin/src/views/dispatch/purchase-receive/index.vue",
+   "line": 210,
+   "gated": true
+  },
+  {
+   "tag": "a-button",
+   "label": "打印",
+   "conds": [
+    "v-if=!Number(record.printCount)"
+   ],
+   "file": "frontend/apps/pc-admin/src/views/dispatch/query/index.vue",
+   "line": 253,
+   "gated": true
+  },
+  {
+   "tag": "a-button",
+   "label": "补打",
+   "conds": [],
+   "file": "frontend/apps/pc-admin/src/views/dispatch/query/index.vue",
+   "line": 253,
+   "gated": false
+  },
+  {
+   "tag": "a-button",
+   "label": "单据明细",
+   "conds": [],
+   "file": "frontend/apps/pc-admin/src/views/dispatch/query/index.vue",
+   "line": 253,
+   "gated": false
+  },
+  {
+   "tag": "a-button",
+   "label": "取消",
+   "conds": [
+    "v-if=canCancel(record)"
+   ],
+   "file": "frontend/apps/pc-admin/src/views/dispatch/query/index.vue",
+   "line": 253,
+   "gated": true
+  },
+  {
+   "tag": "a-button",
+   "label": "查看",
+   "conds": [
+    "v-if=!record.__ghost"
+   ],
+   "file": "frontend/apps/pc-admin/src/views/dispatch/ship-query/index.vue",
+   "line": 228,
+   "gated": true
+  },
+  {
+   "tag": "a-button",
+   "label": "打印",
+   "conds": [
+    "v-if=!record.__ghost"
+   ],
+   "file": "frontend/apps/pc-admin/src/views/dispatch/ship-query/index.vue",
+   "line": 228,
+   "gated": true
+  },
+  {
+   "tag": "a-button",
+   "label": "编辑",
+   "conds": [],
+   "file": "frontend/apps/pc-admin/src/views/dms/channel/index.vue",
+   "line": 281,
+   "gated": false
+  },
+  {
+   "tag": "a-button",
+   "label": "派单",
+   "conds": [],
+   "file": "frontend/apps/pc-admin/src/views/dms/channel/index.vue",
+   "line": 281,
+   "gated": false
+  },
+  {
+   "tag": "a-button",
+   "label": "台账",
+   "conds": [],
+   "file": "frontend/apps/pc-admin/src/views/dms/channel/index.vue",
+   "line": 281,
+   "gated": false
+  },
+  {
+   "tag": "a-button",
+   "label": "测试",
+   "conds": [],
+   "file": "frontend/apps/pc-admin/src/views/dms/channel/index.vue",
+   "line": 281,
+   "gated": false
+  },
+  {
+   "tag": "a-button",
+   "label": "同步",
+   "conds": [],
+   "file": "frontend/apps/pc-admin/src/views/dms/channel/index.vue",
+   "line": 281,
+   "gated": false
+  },
+  {
+   "tag": "a-button",
+   "label": "删除",
+   "conds": [],
+   "file": "frontend/apps/pc-admin/src/views/dms/channel/index.vue",
+   "line": 281,
+   "gated": false
+  },
+  {
+   "tag": "a-button",
+   "label": "恢复默认",
+   "conds": [
+    "v-if=!record.__ghost",
+    ":disabled=record.editable === false || !record.defaultValue && record.valueType !== 'TEXT'"
+   ],
+   "file": "frontend/apps/pc-admin/src/views/dms/config-params/index.vue",
+   "line": 321,
+   "gated": true
+  },
+  {
+   "tag": "a-button",
+   "label": "变更历史",
+   "conds": [
+    "v-if=!record.__ghost"
+   ],
+   "file": "frontend/apps/pc-admin/src/views/dms/config-params/index.vue",
+   "line": 321,
+   "gated": true
+  },
+  {
+   "tag": "a-button",
+   "label": "手动指派",
+   "conds": [
+    "v-if=!record.__ghost"
+   ],
+   "file": "frontend/apps/pc-admin/src/views/dms/dispatch/index.vue",
+   "line": 448,
+   "gated": true
+  },
+  {
+   "tag": "a-button",
+   "label": "指派",
+   "conds": [
+    "v-if=!record.__ghost",
+    "v-if=record.status === 0"
+   ],
+   "file": "frontend/apps/pc-admin/src/views/dms/dispatch-task/index.vue",
+   "line": 434,
+   "gated": true
+  },
+  {
+   "tag": "a-button",
+   "label": "改派",
+   "conds": [
+    "v-if=!record.__ghost",
+    "v-if=record.status === 1 || record.status === 2"
+   ],
+   "file": "frontend/apps/pc-admin/src/views/dms/dispatch-task/index.vue",
+   "line": 434,
+   "gated": true
+  },
+  {
+   "tag": "a-button",
+   "label": "取消",
+   "conds": [
+    "v-if=!record.__ghost",
+    "v-if=record.status === 0 || record.status === 1"
+   ],
+   "file": "frontend/apps/pc-admin/src/views/dms/dispatch-task/index.vue",
+   "line": 434,
+   "gated": true
+  },
+  {
+   "tag": "a-button",
+   "label": "轨迹",
+   "conds": [
+    "v-if=!record.__ghost",
+    "v-if=record.riderId && [2, 3, 4].includes(record.status)"
+   ],
+   "file": "frontend/apps/pc-admin/src/views/dms/dispatch-task/index.vue",
+   "line": 434,
+   "gated": true
+  },
+  {
+   "tag": "a-button",
+   "label": "更多",
+   "conds": [
+    "v-if=!record.__ghost"
+   ],
+   "file": "frontend/apps/pc-admin/src/views/dms/dispatch-task/index.vue",
+   "line": 434,
+   "gated": true
+  },
+  {
+   "tag": "a-menu-item",
+   "label": "<ExclamationCircl",
+   "conds": [
+    "v-if=!record.__ghost",
+    ":disabled=![2, 3, 4, 5].includes(record.status)"
+   ],
+   "file": "frontend/apps/pc-admin/src/views/dms/dispatch-task/index.vue",
+   "line": 434,
+   "gated": true
+  },
+  {
+   "tag": "a-menu-item",
+   "label": "调度审计 <Profile",
+   "conds": [
+    "v-if=!record.__ghost"
+   ],
+   "file": "frontend/apps/pc-admin/src/views/dms/dispatch-task/index.vue",
+   "line": 434,
+   "gated": true
+  },
+  {
+   "tag": "a-menu-item",
+   "label": "单据明细 <Printe",
+   "conds": [
+    "v-if=!record.__ghost"
+   ],
+   "file": "frontend/apps/pc-admin/src/views/dms/dispatch-task/index.vue",
+   "line": 434,
+   "gated": true
+  },
+  {
+   "tag": "a-menu-item",
+   "label": "打印配送单",
+   "conds": [
+    "v-if=!record.__ghost"
+   ],
+   "file": "frontend/apps/pc-admin/src/views/dms/dispatch-task/index.vue",
+   "line": 434,
+   "gated": true
+  },
+  {
+   "tag": "a-button",
+   "label": "查看竞标",
+   "conds": [],
+   "file": "frontend/apps/pc-admin/src/views/dms/order-pool/index.vue",
+   "line": 299,
+   "gated": false
+  },
+  {
+   "tag": "a-button",
+   "label": "强制分配",
+   "conds": [
+    "v-if=[0, 1].includes(record.poolStatus)"
+   ],
+   "file": "frontend/apps/pc-admin/src/views/dms/order-pool/index.vue",
+   "line": 299,
+   "gated": true
+  },
+  {
+   "tag": "a-button",
+   "label": "开启竞价",
+   "conds": [
+    "v-if=record.poolStatus === 0"
+   ],
+   "file": "frontend/apps/pc-admin/src/views/dms/order-pool/index.vue",
+   "line": 299,
+   "gated": true
+  },
+  {
+   "tag": "a-button",
+   "label": "结算中标",
+   "conds": [
+    "v-if=record.poolStatus === 1"
+   ],
+   "file": "frontend/apps/pc-admin/src/views/dms/order-pool/index.vue",
+   "line": 299,
+   "gated": true
+  },
+  {
+   "tag": "a-button",
+   "label": "关闭竞价",
+   "conds": [
+    "v-if=record.poolStatus === 1"
+   ],
+   "file": "frontend/apps/pc-admin/src/views/dms/order-pool/index.vue",
+   "line": 299,
+   "gated": true
+  },
+  {
+   "tag": "a-button",
+   "label": "代客出价",
+   "conds": [
+    "v-if=[0, 1].includes(record.poolStatus)"
+   ],
+   "file": "frontend/apps/pc-admin/src/views/dms/order-pool/index.vue",
+   "line": 299,
+   "gated": true
+  },
+  {
+   "tag": "a-button",
+   "label": "下架",
+   "conds": [
+    "v-if=[0, 1].includes(record.poolStatus)"
+   ],
+   "file": "frontend/apps/pc-admin/src/views/dms/order-pool/index.vue",
+   "line": 299,
+   "gated": true
+  },
+  {
+   "tag": "a-button",
+   "label": "收款码",
+   "conds": [
+    "v-if=!record.__ghost",
+    "v-if=record.status === 0"
+   ],
+   "file": "frontend/apps/pc-admin/src/views/dms/payment/index.vue",
+   "line": 324,
+   "gated": true
+  },
+  {
+   "tag": "a-button",
+   "label": "确认收款",
+   "conds": [
+    "v-if=!record.__ghost",
+    "v-if=record.status === 0"
+   ],
+   "file": "frontend/apps/pc-admin/src/views/dms/payment/index.vue",
+   "line": 324,
+   "gated": true
+  },
+  {
+   "tag": "a-button",
+   "label": "标记未付",
+   "conds": [
+    "v-if=!record.__ghost",
+    "v-if=record.status === 0"
+   ],
+   "file": "frontend/apps/pc-admin/src/views/dms/payment/index.vue",
+   "line": 324,
+   "gated": true
+  },
+  {
+   "tag": "a-button",
+   "label": "交款",
+   "conds": [
+    "v-if=!record.__ghost",
+    "v-if=record.status === 1 && record.handoverStatus !== 2"
+   ],
+   "file": "frontend/apps/pc-admin/src/views/dms/payment/index.vue",
+   "line": 324,
+   "gated": true
+  },
+  {
+   "tag": "a-button",
+   "label": "核销",
+   "conds": [
+    "v-if=!record.__ghost",
+    "v-if=record.status === 3"
+   ],
+   "file": "frontend/apps/pc-admin/src/views/dms/payment/index.vue",
+   "line": 324,
+   "gated": true
+  },
+  {
+   "tag": "a-button",
+   "label": "推财务",
+   "conds": [
+    "v-if=!record.__ghost",
+    "v-if=record.status === 1 && record.financePushStatus !== 1"
+   ],
+   "file": "frontend/apps/pc-admin/src/views/dms/payment/index.vue",
+   "line": 324,
+   "gated": true
+  },
+  {
+   "tag": "a-button",
+   "label": "催收",
+   "conds": [
+    "v-if=!record.__ghost"
+   ],
+   "file": "frontend/apps/pc-admin/src/views/dms/payment/index.vue",
+   "line": 406,
+   "gated": true
+  },
+  {
+   "tag": "a-button",
+   "label": "核销",
+   "conds": [
+    "v-if=!record.__ghost"
+   ],
+   "file": "frontend/apps/pc-admin/src/views/dms/payment/index.vue",
+   "line": 406,
+   "gated": true
+  },
+  {
+   "tag": "a-button",
+   "label": "催收记录",
+   "conds": [
+    "v-if=!record.__ghost"
+   ],
+   "file": "frontend/apps/pc-admin/src/views/dms/payment/index.vue",
+   "line": 406,
+   "gated": true
+  },
+  {
+   "tag": "a-button",
+   "label": "查看",
+   "conds": [],
+   "file": "frontend/apps/pc-admin/src/views/dms/rider/index.vue",
+   "line": 299,
+   "gated": false
+  },
+  {
+   "tag": "a-button",
+   "label": "编辑",
+   "conds": [],
+   "file": "frontend/apps/pc-admin/src/views/dms/rider/index.vue",
+   "line": 299,
+   "gated": false
+  },
+  {
+   "tag": "a-button",
+   "label": "审核",
+   "conds": [
+    "v-if=record.verifyStatus === 0"
+   ],
+   "file": "frontend/apps/pc-admin/src/views/dms/rider/index.vue",
+   "line": 299,
+   "gated": true
+  },
+  {
+   "tag": "a-button",
+   "label": "删除",
+   "conds": [],
+   "file": "frontend/apps/pc-admin/src/views/dms/rider/index.vue",
+   "line": 299,
+   "gated": false
+  },
+  {
+   "tag": "a-button",
+   "label": "修改",
+   "conds": [],
+   "file": "frontend/apps/pc-admin/src/views/dms/route/index.vue",
+   "line": 1058,
+   "gated": false
+  },
+  {
+   "tag": "a-button",
+   "label": "{{ record.status === 'ENABLED' ? '停用' : ",
+   "conds": [],
+   "file": "frontend/apps/pc-admin/src/views/dms/route/index.vue",
+   "line": 1058,
+   "gated": false
+  },
+  {
+   "tag": "a-button",
+   "label": "删除",
+   "conds": [],
+   "file": "frontend/apps/pc-admin/src/views/dms/route/index.vue",
+   "line": 1058,
+   "gated": false
+  },
+  {
+   "tag": "a-button",
+   "label": "详情",
+   "conds": [
+    "v-if=!record.__ghost"
+   ],
+   "file": "frontend/apps/pc-admin/src/views/dms/route-list/index.vue",
+   "line": 270,
+   "gated": true
+  },
+  {
+   "tag": "a-button",
+   "label": "开始配送",
+   "conds": [
+    "v-if=!record.__ghost",
+    "v-if=canStart(record)"
+   ],
+   "file": "frontend/apps/pc-admin/src/views/dms/route-list/index.vue",
+   "line": 270,
+   "gated": true
+  },
+  {
+   "tag": "a-button",
+   "label": "完成",
+   "conds": [
+    "v-if=!record.__ghost",
+    "v-if=record.status === 'IN_PROGRESS'"
+   ],
+   "file": "frontend/apps/pc-admin/src/views/dms/route-list/index.vue",
+   "line": 270,
+   "gated": true
+  },
+  {
+   "tag": "a-button",
+   "label": "更多",
+   "conds": [
+    "v-if=!record.__ghost"
+   ],
+   "file": "frontend/apps/pc-admin/src/views/dms/route-list/index.vue",
+   "line": 270,
+   "gated": true
+  },
+  {
+   "tag": "a-menu-item",
+   "label": "修改",
+   "conds": [
+    "v-if=!record.__ghost",
+    "v-if=canEdit(record)"
+   ],
+   "file": "frontend/apps/pc-admin/src/views/dms/route-list/index.vue",
+   "line": 270,
+   "gated": true
+  },
+  {
+   "tag": "a-menu-item",
+   "label": "取消 <a-menu-item key=\"print",
+   "conds": [
+    "v-if=!record.__ghost",
+    "v-if=canCancel(record)"
+   ],
+   "file": "frontend/apps/pc-admin/src/views/dms/route-list/index.vue",
+   "line": 270,
+   "gated": true
+  },
+  {
+   "tag": "a-menu-item",
+   "label": "打印路线单",
+   "conds": [
+    "v-if=!record.__ghost"
+   ],
+   "file": "frontend/apps/pc-admin/src/views/dms/route-list/index.vue",
+   "line": 270,
+   "gated": true
+  },
+  {
+   "tag": "a-button",
+   "label": "明细",
+   "conds": [],
+   "file": "frontend/apps/pc-admin/src/views/dms/settlement/index.vue",
+   "line": 233,
+   "gated": false
+  },
+  {
+   "tag": "a-button",
+   "label": "确认",
+   "conds": [
+    "v-if=record.status === 0"
+   ],
+   "file": "frontend/apps/pc-admin/src/views/dms/settlement/index.vue",
+   "line": 233,
+   "gated": true
+  },
+  {
+   "tag": "a-button",
+   "label": "推送ERP",
+   "conds": [
+    "v-if=record.status === 1"
+   ],
+   "file": "frontend/apps/pc-admin/src/views/dms/settlement/index.vue",
+   "line": 233,
+   "gated": true
+  },
+  {
+   "tag": "a-button",
+   "label": "删除",
+   "conds": [
+    "v-if=record.status === 0"
+   ],
+   "file": "frontend/apps/pc-admin/src/views/dms/settlement/index.vue",
+   "line": 233,
+   "gated": true
+  },
+  {
+   "tag": "a-button",
+   "label": "查看详情",
+   "conds": [
+    "v-if=!record.__ghost"
+   ],
+   "file": "frontend/apps/pc-admin/src/views/dms/sign/index.vue",
+   "line": 353,
+   "gated": true
+  },
+  {
+   "tag": "a-button",
+   "label": "审核",
+   "conds": [
+    "v-if=!record.__ghost",
+    "v-if=record.auditStatus === 0"
+   ],
+   "file": "frontend/apps/pc-admin/src/views/dms/sign/index.vue",
+   "line": 353,
+   "gated": true
+  },
+  {
+   "tag": "a-button",
+   "label": "驳回",
+   "conds": [
+    "v-if=!record.__ghost",
+    "v-if=record.auditStatus === 0"
+   ],
+   "file": "frontend/apps/pc-admin/src/views/dms/sign/index.vue",
+   "line": 353,
+   "gated": true
+  },
+  {
+   "tag": "a-button",
+   "label": "地图查看",
+   "conds": [
+    "v-if=!record.__ghost"
+   ],
+   "file": "frontend/apps/pc-admin/src/views/dms/tracking/index.vue",
+   "line": 287,
+   "gated": true
+  },
+  {
+   "tag": "a-button",
+   "label": "编辑",
+   "conds": [
+    "v-if=!record.__ghost"
+   ],
+   "file": "frontend/apps/pc-admin/src/views/dms/vehicle/index.vue",
+   "line": 284,
+   "gated": true
+  },
+  {
+   "tag": "a-button",
+   "label": "状态变更",
+   "conds": [
+    "v-if=!record.__ghost"
+   ],
+   "file": "frontend/apps/pc-admin/src/views/dms/vehicle/index.vue",
+   "line": 284,
+   "gated": true
+  },
+  {
+   "tag": "a-button",
+   "label": "更多",
+   "conds": [
+    "v-if=!record.__ghost"
+   ],
+   "file": "frontend/apps/pc-admin/src/views/dms/vehicle/index.vue",
+   "line": 284,
+   "gated": true
+  },
+  {
+   "tag": "a-menu-item",
+   "label": "<TeamOutlined",
+   "conds": [
+    "v-if=!record.__ghost",
+    ":disabled=!!record.currentRiderId || record.status === 3"
+   ],
+   "file": "frontend/apps/pc-admin/src/views/dms/vehicle/index.vue",
+   "line": 284,
+   "gated": true
+  },
+  {
+   "tag": "a-menu-item",
+   "label": "解绑",
+   "conds": [
+    "v-if=!record.__ghost",
+    ":disabled=!record.currentRiderId"
+   ],
+   "file": "frontend/apps/pc-admin/src/views/dms/vehicle/index.vue",
+   "line": 284,
+   "gated": true
+  },
+  {
+   "tag": "a-menu-item",
+   "label": "绑定流水",
+   "conds": [
+    "v-if=!record.__ghost"
+   ],
+   "file": "frontend/apps/pc-admin/src/views/dms/vehicle/index.vue",
+   "line": 284,
+   "gated": true
+  },
+  {
+   "tag": "a-menu-item",
+   "label": "维保记录 <a-menu-item",
+   "conds": [
+    "v-if=!record.__ghost"
+   ],
+   "file": "frontend/apps/pc-admin/src/views/dms/vehicle/index.vue",
+   "line": 284,
+   "gated": true
+  },
+  {
+   "tag": "a-menu-item",
+   "label": "删除",
+   "conds": [
+    "v-if=!record.__ghost"
+   ],
+   "file": "frontend/apps/pc-admin/src/views/dms/vehicle/index.vue",
+   "line": 284,
+   "gated": true
+  },
+  {
+   "tag": "a-button",
+   "label": "修改",
+   "conds": [
+    "v-if=!record.__ghost"
+   ],
+   "file": "frontend/apps/pc-admin/src/views/dms/vehicle/maintenance.vue",
+   "line": 313,
+   "gated": true
+  },
+  {
+   "tag": "a-button",
+   "label": "删除",
+   "conds": [
+    "v-if=!record.__ghost"
+   ],
+   "file": "frontend/apps/pc-admin/src/views/dms/vehicle/maintenance.vue",
+   "line": 313,
+   "gated": true
+  },
+  {
+   "tag": "a-button",
+   "label": "{{ record.verifyStatus === 2 ? '查看' : '编",
+   "conds": [
+    "v-if=record && !record.__ghost",
+    "v-if=activeTab === 'kyc'"
+   ],
+   "file": "frontend/apps/pc-admin/src/views/dms/verification/components/VerificationTabs.vue",
+   "line": 304,
+   "gated": true
+  },
+  {
+   "tag": "a-button",
+   "label": "审核",
+   "conds": [
+    "v-if=record && !record.__ghost",
+    "v-if=activeTab === 'kyc'",
+    "v-if=record.verifyStatus === 1"
+   ],
+   "file": "frontend/apps/pc-admin/src/views/dms/verification/components/VerificationTabs.vue",
+   "line": 304,
+   "gated": true
+  },
+  {
+   "tag": "a-button",
+   "label": "详情",
+   "conds": [
+    "v-if=record && !record.__ghost",
+    "v-else-if=activeTab === 'binding'"
+   ],
+   "file": "frontend/apps/pc-admin/src/views/dms/verification/components/VerificationTabs.vue",
+   "line": 304,
+   "gated": true
+  },
+  {
+   "tag": "a-button",
+   "label": "交车",
+   "conds": [
+    "v-if=record && !record.__ghost",
+    "v-else-if=activeTab === 'binding'",
+    "v-if=record.status === 0"
+   ],
+   "file": "frontend/apps/pc-admin/src/views/dms/verification/components/VerificationTabs.vue",
+   "line": 304,
+   "gated": true
+  },
+  {
+   "tag": "a-button",
+   "label": "处理",
+   "conds": [
+    "v-if=record && !record.__ghost",
+    "v-else-if=activeTab === 'alert'",
+    ":disabled=record.handleStatus !== 0"
+   ],
+   "file": "frontend/apps/pc-admin/src/views/dms/verification/components/VerificationTabs.vue",
+   "line": 304,
+   "gated": true
+  },
+  {
+   "tag": "a-button",
+   "label": "绑定详情",
+   "conds": [
+    "v-if=record && !record.__ghost",
+    "v-else-if=activeTab === 'alert'",
+    "v-if=record.bindingId"
+   ],
+   "file": "frontend/apps/pc-admin/src/views/dms/verification/components/VerificationTabs.vue",
+   "line": 304,
+   "gated": true
+  },
+  {
+   "tag": "a-button",
+   "label": "编辑",
+   "conds": [
+    "v-if=record && !record.__ghost",
+    "v-else-if=activeTab === 'energy'"
+   ],
+   "file": "frontend/apps/pc-admin/src/views/dms/verification/components/VerificationTabs.vue",
+   "line": 304,
+   "gated": true
+  },
+  {
+   "tag": "a-button",
+   "label": "删除",
+   "conds": [
+    "v-if=record && !record.__ghost",
+    "v-else-if=activeTab === 'energy'"
+   ],
+   "file": "frontend/apps/pc-admin/src/views/dms/verification/components/VerificationTabs.vue",
+   "line": 304,
+   "gated": true
+  },
+  {
+   "tag": "a-button",
+   "label": "编辑",
+   "conds": [
+    "v-if=record && !record.__ghost",
+    "v-else-if=activeTab === 'energyCard'"
+   ],
+   "file": "frontend/apps/pc-admin/src/views/dms/verification/components/VerificationTabs.vue",
+   "line": 304,
+   "gated": true
+  },
+  {
+   "tag": "a-button",
+   "label": "{{ record.status === 1 ? '停用' : '启用' }}",
+   "conds": [
+    "v-if=record && !record.__ghost",
+    "v-else-if=activeTab === 'energyCard'"
+   ],
+   "file": "frontend/apps/pc-admin/src/views/dms/verification/components/VerificationTabs.vue",
+   "line": 304,
+   "gated": true
+  },
+  {
+   "tag": "a-button",
+   "label": "删除",
+   "conds": [
+    "v-if=record && !record.__ghost",
+    "v-else-if=activeTab === 'energyCard'"
+   ],
+   "file": "frontend/apps/pc-admin/src/views/dms/verification/components/VerificationTabs.vue",
+   "line": 304,
+   "gated": true
+  },
+  {
+   "tag": "a-button",
+   "label": "查看台账",
+   "conds": [
+    "v-if=record && !record.__ghost",
+    "v-else-if=activeTab === 'onboarding'"
+   ],
+   "file": "frontend/apps/pc-admin/src/views/dms/verification/components/VerificationTabs.vue",
+   "line": 304,
+   "gated": true
+  },
+  {
+   "tag": "a-button",
+   "label": "查看台账",
+   "conds": [
+    "v-if=record && !record.__ghost",
+    "v-else-if=activeTab === 'cert'",
+    "v-if=record.verificationId"
+   ],
+   "file": "frontend/apps/pc-admin/src/views/dms/verification/components/VerificationTabs.vue",
+   "line": 304,
+   "gated": true
+  },
+  {
+   "tag": "a-button",
+   "label": "详情",
+   "conds": [
+    "v-if=record && !record.__ghost"
+   ],
+   "file": "frontend/apps/pc-admin/src/views/dms/verification/components/VerificationTabs.vue",
+   "line": 304,
+   "gated": true
+  },
+  {
+   "tag": "a-button",
+   "label": "审核",
+   "conds": [
+    "v-if=record && !record.__ghost"
+   ],
+   "file": "frontend/apps/pc-admin/src/views/dms/verification/components/VerificationTabs.vue",
+   "line": 304,
+   "gated": true
+  },
+  {
+   "tag": "a-button",
+   "label": "<a-button v-if=\"index < UNIT_MIN_ROWS\" t",
+   "conds": [
+    "v-if=index < UNIT_MIN_ROWS"
+   ],
+   "file": "frontend/apps/pc-admin/src/views/erp/product/form.vue",
+   "line": 362,
+   "gated": true
+  },
+  {
+   "tag": "a-button",
+   "label": "<a-button v-else type=\"link\" size=\"small",
+   "conds": [
+    ":disabled=!canRemoveUnitRow(index)"
+   ],
+   "file": "frontend/apps/pc-admin/src/views/erp/product/form.vue",
+   "line": 362,
+   "gated": true
+  },
+  {
+   "tag": "a-button",
+   "label": "取消屏蔽",
+   "conds": [
+    "v-if=activeTab === 'auth'"
+   ],
+   "file": "frontend/apps/pc-admin/src/views/erp/product/index.vue",
+   "line": 313,
+   "gated": true
+  },
+  {
+   "tag": "a-button",
+   "label": "<a-button t",
+   "conds": [
+    ":disabled=isLocked"
+   ],
+   "file": "frontend/apps/pc-admin/src/views/erp/purchase/form.vue",
+   "line": 37,
+   "gated": true
+  },
+  {
+   "tag": "a-button",
+   "label": "查看",
+   "conds": [],
+   "file": "frontend/apps/pc-admin/src/views/erp/purchase/index.vue",
+   "line": 59,
+   "gated": false
+  },
+  {
+   "tag": "a-button",
+   "label": "编辑",
+   "conds": [
+    "v-if=record.status === 0"
+   ],
+   "file": "frontend/apps/pc-admin/src/views/erp/purchase/index.vue",
+   "line": 59,
+   "gated": true
+  },
+  {
+   "tag": "a-button",
+   "label": "提交",
+   "conds": [
+    "v-if=record.status === 0"
+   ],
+   "file": "frontend/apps/pc-admin/src/views/erp/purchase/index.vue",
+   "line": 59,
+   "gated": true
+  },
+  {
+   "tag": "a-button",
+   "label": "审批",
+   "conds": [
+    "v-if=record.status === 1"
+   ],
+   "file": "frontend/apps/pc-admin/src/views/erp/purchase/index.vue",
+   "line": 59,
+   "gated": true
+  },
+  {
+   "tag": "a-button",
+   "label": "<a-button type=\"link\" size=\"small\" class",
+   "conds": [
+    "v-if=!empty",
+    ":disabled=isLocked"
+   ],
+   "file": "frontend/apps/pc-admin/src/views/erp/sale/form.vue",
+   "line": 46,
+   "gated": true
+  },
+  {
+   "tag": "a-button",
+   "label": "收款",
+   "conds": [
+    "v-if=mainTab === 'all' && subTab === 'byDoc'",
+    "v-if=record.status >= 4"
+   ],
+   "file": "frontend/apps/pc-admin/src/views/erp/sale/index.vue",
+   "line": 52,
+   "gated": true
+  },
+  {
+   "tag": "a-button",
+   "label": "取消",
+   "conds": [
+    "v-if=mainTab === 'all' && subTab === 'byDoc'"
+   ],
+   "file": "frontend/apps/pc-admin/src/views/erp/sale/index.vue",
+   "line": 52,
+   "gated": true
+  },
+  {
+   "tag": "a-button",
+   "label": "修改",
+   "conds": [
+    "v-if=mainTab === 'all' && subTab === 'byDoc'"
+   ],
+   "file": "frontend/apps/pc-admin/src/views/erp/sale/index.vue",
+   "line": 52,
+   "gated": true
+  },
+  {
+   "tag": "a-button",
+   "label": "更多",
+   "conds": [
+    "v-if=mainTab === 'all' && subTab === 'byDoc'"
+   ],
+   "file": "frontend/apps/pc-admin/src/views/erp/sale/index.vue",
+   "line": 52,
+   "gated": true
+  },
+  {
+   "tag": "a-menu-item",
+   "label": "详情",
+   "conds": [
+    "v-if=mainTab === 'all' && subTab === 'byDoc'"
+   ],
+   "file": "frontend/apps/pc-admin/src/views/erp/sale/index.vue",
+   "line": 52,
+   "gated": true
+  },
+  {
+   "tag": "a-menu-item",
+   "label": "打印",
+   "conds": [
+    "v-if=mainTab === 'all' && subTab === 'byDoc'"
+   ],
+   "file": "frontend/apps/pc-admin/src/views/erp/sale/index.vue",
+   "line": 52,
+   "gated": true
+  },
+  {
+   "tag": "a-button",
+   "label": "<a-button v-if=\"!empty\" type=\"link\" size",
+   "conds": [
+    ":disabled=!editable"
+   ],
+   "file": "frontend/apps/pc-admin/src/views/erp/stock-assemble/form.vue",
+   "line": 123,
+   "gated": true
+  },
+  {
+   "tag": "a-button",
+   "label": "查看",
+   "conds": [],
+   "file": "frontend/apps/pc-admin/src/views/erp/stock-assemble/index.vue",
+   "line": 179,
+   "gated": false
+  },
+  {
+   "tag": "a-button",
+   "label": "修改",
+   "conds": [
+    "v-if=record.status === 0"
+   ],
+   "file": "frontend/apps/pc-admin/src/views/erp/stock-assemble/index.vue",
+   "line": 179,
+   "gated": true
+  },
+  {
+   "tag": "a-button",
+   "label": "审批",
+   "conds": [
+    "v-if=record.status === 1"
+   ],
+   "file": "frontend/apps/pc-admin/src/views/erp/stock-assemble/index.vue",
+   "line": 179,
+   "gated": true
+  },
+  {
+   "tag": "a-button",
+   "label": "执行",
+   "conds": [
+    "v-if=record.status === 2"
+   ],
+   "file": "frontend/apps/pc-admin/src/views/erp/stock-assemble/index.vue",
+   "line": 179,
+   "gated": true
+  },
+  {
+   "tag": "a-button",
+   "label": "取消",
+   "conds": [
+    "v-if=record.status === 0 || record.status === 2"
+   ],
+   "file": "frontend/apps/pc-admin/src/views/erp/stock-assemble/index.vue",
+   "line": 179,
+   "gated": true
+  },
+  {
+   "tag": "a-button",
+   "label": "<a-button type=\"link\" size",
+   "conds": [],
+   "file": "frontend/apps/pc-admin/src/views/erp/stock-bom/form.vue",
+   "line": 23,
+   "gated": false
+  },
+  {
+   "tag": "a-button",
+   "label": "查看",
+   "conds": [],
+   "file": "frontend/apps/pc-admin/src/views/erp/stock-cost-adjust/index.vue",
+   "line": 128,
+   "gated": false
+  },
+  {
+   "tag": "a-button",
+   "label": "修改",
+   "conds": [
+    "v-if=record.status === 0"
+   ],
+   "file": "frontend/apps/pc-admin/src/views/erp/stock-cost-adjust/index.vue",
+   "line": 128,
+   "gated": true
+  },
+  {
+   "tag": "a-button",
+   "label": "提交",
+   "conds": [
+    "v-if=record.status === 0"
+   ],
+   "file": "frontend/apps/pc-admin/src/views/erp/stock-cost-adjust/index.vue",
+   "line": 128,
+   "gated": true
+  },
+  {
+   "tag": "a-button",
+   "label": "审核",
+   "conds": [
+    "v-if=record.status === 1"
+   ],
+   "file": "frontend/apps/pc-admin/src/views/erp/stock-cost-adjust/index.vue",
+   "line": 128,
+   "gated": true
+  },
+  {
+   "tag": "a-button",
+   "label": "驳回",
+   "conds": [
+    "v-if=record.status === 1"
+   ],
+   "file": "frontend/apps/pc-admin/src/views/erp/stock-cost-adjust/index.vue",
+   "line": 128,
+   "gated": true
+  },
+  {
+   "tag": "a-button",
+   "label": "记账",
+   "conds": [
+    "v-if=record.status === 2"
+   ],
+   "file": "frontend/apps/pc-admin/src/views/erp/stock-cost-adjust/index.vue",
+   "line": 128,
+   "gated": true
+  },
+  {
+   "tag": "a-button",
+   "label": "删除",
+   "conds": [
+    "v-if=record.status === 0"
+   ],
+   "file": "frontend/apps/pc-admin/src/views/erp/stock-cost-adjust/index.vue",
+   "line": 128,
+   "gated": true
+  },
+  {
+   "tag": "a-button",
+   "label": "查看",
+   "conds": [],
+   "file": "frontend/apps/pc-admin/src/views/erp/stock-damage/index.vue",
+   "line": 242,
+   "gated": false
+  },
+  {
+   "tag": "a-button",
+   "label": "修改",
+   "conds": [
+    "v-if=record.status === 0"
+   ],
+   "file": "frontend/apps/pc-admin/src/views/erp/stock-damage/index.vue",
+   "line": 242,
+   "gated": true
+  },
+  {
+   "tag": "a-button",
+   "label": "记帐",
+   "conds": [
+    "v-if=record.status === 0"
+   ],
+   "file": "frontend/apps/pc-admin/src/views/erp/stock-damage/index.vue",
+   "line": 242,
+   "gated": true
+  },
+  {
+   "tag": "a-button",
+   "label": "删除",
+   "conds": [
+    "v-if=record.status === 0"
+   ],
+   "file": "frontend/apps/pc-admin/src/views/erp/stock-damage/index.vue",
+   "line": 242,
+   "gated": true
+  },
+  {
+   "tag": "a-button",
+   "label": "查看",
+   "conds": [],
+   "file": "frontend/apps/pc-admin/src/views/erp/stock-in/index.vue",
+   "line": 254,
+   "gated": false
+  },
+  {
+   "tag": "a-button",
+   "label": "修改",
+   "conds": [
+    "v-if=record.status === 0"
+   ],
+   "file": "frontend/apps/pc-admin/src/views/erp/stock-in/index.vue",
+   "line": 254,
+   "gated": true
+  },
+  {
+   "tag": "a-button",
+   "label": "审批",
+   "conds": [
+    "v-if=record.status === 1"
+   ],
+   "file": "frontend/apps/pc-admin/src/views/erp/stock-in/index.vue",
+   "line": 254,
+   "gated": true
+  },
+  {
+   "tag": "a-button",
+   "label": "入库",
+   "conds": [
+    "v-if=record.status === 2"
+   ],
+   "file": "frontend/apps/pc-admin/src/views/erp/stock-in/index.vue",
+   "line": 254,
+   "gated": true
+  },
+  {
+   "tag": "a-button",
+   "label": "删除",
+   "conds": [
+    "v-if=record.status === 0"
+   ],
+   "file": "frontend/apps/pc-admin/src/views/erp/stock-in/index.vue",
+   "line": 254,
+   "gated": true
+  },
+  {
+   "tag": "a-button",
+   "label": "<a-button type=\"link\" size=\"small\" class",
+   "conds": [
+    ":disabled=isLocked"
+   ],
+   "file": "frontend/apps/pc-admin/src/views/erp/stock-out/form.vue",
+   "line": 94,
+   "gated": true
+  },
+  {
+   "tag": "a-button",
+   "label": "查看",
+   "conds": [],
+   "file": "frontend/apps/pc-admin/src/views/erp/stock-out/index.vue",
+   "line": 254,
+   "gated": false
+  },
+  {
+   "tag": "a-button",
+   "label": "修改",
+   "conds": [
+    "v-if=record.status === 0"
+   ],
+   "file": "frontend/apps/pc-admin/src/views/erp/stock-out/index.vue",
+   "line": 254,
+   "gated": true
+  },
+  {
+   "tag": "a-button",
+   "label": "审批",
+   "conds": [
+    "v-if=record.status === 1"
+   ],
+   "file": "frontend/apps/pc-admin/src/views/erp/stock-out/index.vue",
+   "line": 254,
+   "gated": true
+  },
+  {
+   "tag": "a-button",
+   "label": "出库",
+   "conds": [
+    "v-if=record.status === 2"
+   ],
+   "file": "frontend/apps/pc-admin/src/views/erp/stock-out/index.vue",
+   "line": 254,
+   "gated": true
+  },
+  {
+   "tag": "a-button",
+   "label": "删除",
+   "conds": [
+    "v-if=record.status === 0"
+   ],
+   "file": "frontend/apps/pc-admin/src/views/erp/stock-out/index.vue",
+   "line": 254,
+   "gated": true
+  },
+  {
+   "tag": "a-button",
+   "label": "查看",
+   "conds": [],
+   "file": "frontend/apps/pc-admin/src/views/erp/stock-overflow/index.vue",
+   "line": 248,
+   "gated": false
+  },
+  {
+   "tag": "a-button",
+   "label": "修改",
+   "conds": [
+    "v-if=record.status === 0"
+   ],
+   "file": "frontend/apps/pc-admin/src/views/erp/stock-overflow/index.vue",
+   "line": 248,
+   "gated": true
+  },
+  {
+   "tag": "a-button",
+   "label": "审批",
+   "conds": [
+    "v-if=record.status === 1"
+   ],
+   "file": "frontend/apps/pc-admin/src/views/erp/stock-overflow/index.vue",
+   "line": 248,
+   "gated": true
+  },
+  {
+   "tag": "a-button",
+   "label": "入库",
+   "conds": [
+    "v-if=record.status === 2"
+   ],
+   "file": "frontend/apps/pc-admin/src/views/erp/stock-overflow/index.vue",
+   "line": 248,
+   "gated": true
+  },
+  {
+   "tag": "a-button",
+   "label": "删除",
+   "conds": [
+    "v-if=record.status === 0"
+   ],
+   "file": "frontend/apps/pc-admin/src/views/erp/stock-overflow/index.vue",
+   "line": 248,
+   "gated": true
+  },
+  {
+   "tag": "a-button",
+   "label": "<a-button v-if=\"!empty\" type=\"link\" size",
+   "conds": [
+    ":disabled=!editable"
+   ],
+   "file": "frontend/apps/pc-admin/src/views/erp/stock-split/form.vue",
+   "line": 125,
+   "gated": true
+  },
+  {
+   "tag": "a-button",
+   "label": "查看",
+   "conds": [],
+   "file": "frontend/apps/pc-admin/src/views/erp/stock-split/index.vue",
+   "line": 173,
+   "gated": false
+  },
+  {
+   "tag": "a-button",
+   "label": "修改",
+   "conds": [
+    "v-if=record.status === 0"
+   ],
+   "file": "frontend/apps/pc-admin/src/views/erp/stock-split/index.vue",
+   "line": 173,
+   "gated": true
+  },
+  {
+   "tag": "a-button",
+   "label": "审批",
+   "conds": [
+    "v-if=record.status === 1"
+   ],
+   "file": "frontend/apps/pc-admin/src/views/erp/stock-split/index.vue",
+   "line": 173,
+   "gated": true
+  },
+  {
+   "tag": "a-button",
+   "label": "执行",
+   "conds": [
+    "v-if=record.status === 2"
+   ],
+   "file": "frontend/apps/pc-admin/src/views/erp/stock-split/index.vue",
+   "line": 173,
+   "gated": true
+  },
+  {
+   "tag": "a-button",
+   "label": "取消",
+   "conds": [
+    "v-if=record.status === 0 || record.status === 2"
+   ],
+   "file": "frontend/apps/pc-admin/src/views/erp/stock-split/index.vue",
+   "line": 173,
+   "gated": true
+  },
+  {
+   "tag": "a-button",
+   "label": "查看",
+   "conds": [],
+   "file": "frontend/apps/pc-admin/src/views/erp/stock-transfer/index.vue",
+   "line": 283,
+   "gated": false
+  },
+  {
+   "tag": "a-button",
+   "label": "修改",
+   "conds": [
+    "v-if=record.status === 0"
+   ],
+   "file": "frontend/apps/pc-admin/src/views/erp/stock-transfer/index.vue",
+   "line": 283,
+   "gated": true
+  },
+  {
+   "tag": "a-button",
+   "label": "记帐",
+   "conds": [
+    "v-if=record.status === 0"
+   ],
+   "file": "frontend/apps/pc-admin/src/views/erp/stock-transfer/index.vue",
+   "line": 283,
+   "gated": true
+  },
+  {
+   "tag": "a-button",
+   "label": "审批",
+   "conds": [
+    "v-if=record.status === 1"
+   ],
+   "file": "frontend/apps/pc-admin/src/views/erp/stock-transfer/index.vue",
+   "line": 283,
+   "gated": true
+  },
+  {
+   "tag": "a-button",
+   "label": "执行",
+   "conds": [
+    "v-if=record.status === 2"
+   ],
+   "file": "frontend/apps/pc-admin/src/views/erp/stock-transfer/index.vue",
+   "line": 283,
+   "gated": true
+  },
+  {
+   "tag": "a-button",
+   "label": "删除",
+   "conds": [
+    "v-if=record.status === 0"
+   ],
+   "file": "frontend/apps/pc-admin/src/views/erp/stock-transfer/index.vue",
+   "line": 283,
+   "gated": true
+  },
+  {
+   "tag": "a-button",
+   "label": "<a-button type=\"link\" size=\"sma",
+   "conds": [
+    "v-if=!empty",
+    ":disabled=isLocked"
+   ],
+   "file": "frontend/apps/pc-admin/src/views/erp/stocktake/form.vue",
+   "line": 95,
+   "gated": true
+  },
+  {
+   "tag": "a-button",
+   "label": "查看",
+   "conds": [],
+   "file": "frontend/apps/pc-admin/src/views/erp/stocktake/index.vue",
+   "line": 210,
+   "gated": false
+  },
+  {
+   "tag": "a-button",
+   "label": "修改",
+   "conds": [
+    "v-if=record.status !== 2"
+   ],
+   "file": "frontend/apps/pc-admin/src/views/erp/stocktake/index.vue",
+   "line": 210,
+   "gated": true
+  },
+  {
+   "tag": "a-button",
+   "label": "盘点处理",
+   "conds": [
+    "v-if=record.status !== 2"
+   ],
+   "file": "frontend/apps/pc-admin/src/views/erp/stocktake/index.vue",
+   "line": 210,
+   "gated": true
+  },
+  {
+   "tag": "a-button",
+   "label": "删除",
+   "conds": [
+    "v-if=record.status !== 2"
+   ],
+   "file": "frontend/apps/pc-admin/src/views/erp/stocktake/index.vue",
+   "line": 210,
+   "gated": true
+  },
+  {
+   "tag": "a-button",
+   "label": "查看",
+   "conds": [],
+   "file": "frontend/apps/pc-admin/src/views/finance/advance-payment/index.vue",
+   "line": 169,
+   "gated": false
+  },
+  {
+   "tag": "a-button",
+   "label": "修改",
+   "conds": [
+    "v-if=['draft'].includes(record.status)"
+   ],
+   "file": "frontend/apps/pc-admin/src/views/finance/advance-payment/index.vue",
+   "line": 169,
+   "gated": true
+  },
+  {
+   "tag": "a-button",
+   "label": "记账",
+   "conds": [
+    "v-if=['draft'].includes(record.status)"
+   ],
+   "file": "frontend/apps/pc-admin/src/views/finance/advance-payment/index.vue",
+   "line": 169,
+   "gated": true
+  },
+  {
+   "tag": "a-button",
+   "label": "收回",
+   "conds": [
+    "v-if=['confirmed', 'offset'].includes(record.status)"
+   ],
+   "file": "frontend/apps/pc-admin/src/views/finance/advance-payment/index.vue",
+   "line": 169,
+   "gated": true
+  },
+  {
+   "tag": "a-button",
+   "label": "退款",
+   "conds": [
+    "v-if=['confirmed', 'offset'].includes(record.status)"
+   ],
+   "file": "frontend/apps/pc-admin/src/views/finance/advance-payment/index.vue",
+   "line": 169,
+   "gated": true
+  },
+  {
+   "tag": "a-button",
+   "label": "查看",
+   "conds": [],
+   "file": "frontend/apps/pc-admin/src/views/finance/advance-receipt/index.vue",
+   "line": 176,
+   "gated": false
+  },
+  {
+   "tag": "a-button",
+   "label": "修改",
+   "conds": [
+    "v-if=['draft'].includes(record.status)"
+   ],
+   "file": "frontend/apps/pc-admin/src/views/finance/advance-receipt/index.vue",
+   "line": 176,
+   "gated": true
+  },
+  {
+   "tag": "a-button",
+   "label": "记账",
+   "conds": [
+    "v-if=['draft'].includes(record.status)"
+   ],
+   "file": "frontend/apps/pc-admin/src/views/finance/advance-receipt/index.vue",
+   "line": 176,
+   "gated": true
+  },
+  {
+   "tag": "a-button",
+   "label": "没收",
+   "conds": [
+    "v-if=['confirmed', 'received'].includes(record.status)"
+   ],
+   "file": "frontend/apps/pc-admin/src/views/finance/advance-receipt/index.vue",
+   "line": 176,
+   "gated": true
+  },
+  {
+   "tag": "a-button",
+   "label": "退款",
+   "conds": [
+    "v-if=['confirmed', 'received'].includes(record.status)"
+   ],
+   "file": "frontend/apps/pc-admin/src/views/finance/advance-receipt/index.vue",
+   "line": 176,
+   "gated": true
+  },
+  {
+   "tag": "a-button",
+   "label": "查看",
+   "conds": [],
+   "file": "frontend/apps/pc-admin/src/views/finance/ar-ap-adjust/index.vue",
+   "line": 160,
+   "gated": false
+  },
+  {
+   "tag": "a-button",
+   "label": "修改",
+   "conds": [
+    "v-if=record.status === 0"
+   ],
+   "file": "frontend/apps/pc-admin/src/views/finance/ar-ap-adjust/index.vue",
+   "line": 160,
+   "gated": true
+  },
+  {
+   "tag": "a-button",
+   "label": "记账",
+   "conds": [
+    "v-if=record.status === 0"
+   ],
+   "file": "frontend/apps/pc-admin/src/views/finance/ar-ap-adjust/index.vue",
+   "line": 160,
+   "gated": true
+  },
+  {
+   "tag": "a-button",
+   "label": "更多",
+   "conds": [
+    "v-if=record.status === 0"
+   ],
+   "file": "frontend/apps/pc-admin/src/views/finance/ar-ap-adjust/index.vue",
+   "line": 160,
+   "gated": true
+  },
+  {
+   "tag": "a-menu-item",
+   "label": "取消",
+   "conds": [
+    "v-if=record.status === 0"
+   ],
+   "file": "frontend/apps/pc-admin/src/views/finance/ar-ap-adjust/index.vue",
+   "line": 160,
+   "gated": true
+  },
+  {
+   "tag": "a-menu-item",
+   "label": "删除",
+   "conds": [
+    "v-if=record.status === 0"
+   ],
+   "file": "frontend/apps/pc-admin/src/views/finance/ar-ap-adjust/index.vue",
+   "line": 160,
+   "gated": true
+  },
+  {
+   "tag": "a-button",
+   "label": "明细",
+   "conds": [
+    "v-if=record.budgetNo"
+   ],
+   "file": "frontend/apps/pc-admin/src/views/finance/budget-exec/index.vue",
+   "line": 203,
+   "gated": true
+  },
+  {
+   "tag": "a-button",
+   "label": "<a-button type=\"link\" size=\"small\" class",
+   "conds": [
+    "v-if=!empty",
+    ":disabled=isLocked"
+   ],
+   "file": "frontend/apps/pc-admin/src/views/finance/budget-plan/form.vue",
+   "line": 37,
+   "gated": true
+  },
+  {
+   "tag": "a-button",
+   "label": "查看",
+   "conds": [],
+   "file": "frontend/apps/pc-admin/src/views/finance/budget-plan/index.vue",
+   "line": 302,
+   "gated": false
+  },
+  {
+   "tag": "a-button",
+   "label": "修改",
+   "conds": [
+    "v-if=['draft', 'rejected'].includes(record.status)"
+   ],
+   "file": "frontend/apps/pc-admin/src/views/finance/budget-plan/index.vue",
+   "line": 302,
+   "gated": true
+  },
+  {
+   "tag": "a-button",
+   "label": "提交",
+   "conds": [
+    "v-if=['draft', 'rejected'].includes(record.status)"
+   ],
+   "file": "frontend/apps/pc-admin/src/views/finance/budget-plan/index.vue",
+   "line": 302,
+   "gated": true
+  },
+  {
+   "tag": "a-button",
+   "label": "通过",
+   "conds": [
+    "v-if=record.status === 'submitted'"
+   ],
+   "file": "frontend/apps/pc-admin/src/views/finance/budget-plan/index.vue",
+   "line": 302,
+   "gated": true
+  },
+  {
+   "tag": "a-button",
+   "label": "驳回",
+   "conds": [
+    "v-if=record.status === 'submitted'"
+   ],
+   "file": "frontend/apps/pc-admin/src/views/finance/budget-plan/index.vue",
+   "line": 302,
+   "gated": true
+  },
+  {
+   "tag": "a-button",
+   "label": "开始执行",
+   "conds": [
+    "v-if=record.status === 'approved'"
+   ],
+   "file": "frontend/apps/pc-admin/src/views/finance/budget-plan/index.vue",
+   "line": 302,
+   "gated": true
+  },
+  {
+   "tag": "a-button",
+   "label": "关闭",
+   "conds": [
+    "v-if=record.status === 'executing'"
+   ],
+   "file": "frontend/apps/pc-admin/src/views/finance/budget-plan/index.vue",
+   "line": 302,
+   "gated": true
+  },
+  {
+   "tag": "a-button",
+   "label": "查看",
+   "conds": [],
+   "file": "frontend/apps/pc-admin/src/views/finance/cash-transfer/index.vue",
+   "line": 212,
+   "gated": false
+  },
+  {
+   "tag": "a-button",
+   "label": "修改",
+   "conds": [
+    "v-if=record.status === 0"
+   ],
+   "file": "frontend/apps/pc-admin/src/views/finance/cash-transfer/index.vue",
+   "line": 212,
+   "gated": true
+  },
+  {
+   "tag": "a-button",
+   "label": "记账",
+   "conds": [
+    "v-if=record.status === 0"
+   ],
+   "file": "frontend/apps/pc-admin/src/views/finance/cash-transfer/index.vue",
+   "line": 212,
+   "gated": true
+  },
+  {
+   "tag": "a-button",
+   "label": "更多",
+   "conds": [
+    "v-if=record.status === 0"
+   ],
+   "file": "frontend/apps/pc-admin/src/views/finance/cash-transfer/index.vue",
+   "line": 212,
+   "gated": true
+  },
+  {
+   "tag": "a-menu-item",
+   "label": "取消",
+   "conds": [
+    "v-if=record.status === 0"
+   ],
+   "file": "frontend/apps/pc-admin/src/views/finance/cash-transfer/index.vue",
+   "line": 212,
+   "gated": true
+  },
+  {
+   "tag": "a-menu-item",
+   "label": "删除",
+   "conds": [
+    "v-if=record.status === 0"
+   ],
+   "file": "frontend/apps/pc-admin/src/views/finance/cash-transfer/index.vue",
+   "line": 212,
+   "gated": true
+  },
+  {
+   "tag": "a-button",
+   "label": "通过",
+   "conds": [
+    "v-if=isPending(record)"
+   ],
+   "file": "frontend/apps/pc-admin/src/views/finance/expense-approval/index.vue",
+   "line": 312,
+   "gated": true
+  },
+  {
+   "tag": "a-button",
+   "label": "驳回",
+   "conds": [
+    "v-if=isPending(record)"
+   ],
+   "file": "frontend/apps/pc-admin/src/views/finance/expense-approval/index.vue",
+   "line": 312,
+   "gated": true
+  },
+  {
+   "tag": "a-button",
+   "label": "提交审批",
+   "conds": [
+    "v-if=canSubmit(record)"
+   ],
+   "file": "frontend/apps/pc-admin/src/views/finance/expense-approval/index.vue",
+   "line": 312,
+   "gated": true
+  },
+  {
+   "tag": "a-button",
+   "label": "详情",
+   "conds": [],
+   "file": "frontend/apps/pc-admin/src/views/finance/expense-approval/index.vue",
+   "line": 312,
+   "gated": false
+  },
+  {
+   "tag": "a-button",
+   "label": "<a-button type=\"link\" size=\"small\" cl",
+   "conds": [
+    "v-if=!empty",
+    ":disabled=isLocked"
+   ],
+   "file": "frontend/apps/pc-admin/src/views/finance/expense-doc/form.vue",
+   "line": 38,
+   "gated": true
+  },
+  {
+   "tag": "a-button",
+   "label": "查看",
+   "conds": [],
+   "file": "frontend/apps/pc-admin/src/views/finance/expense-doc/index.vue",
+   "line": 166,
+   "gated": false
+  },
+  {
+   "tag": "a-button",
+   "label": "修改",
+   "conds": [
+    "v-if=String(record.status) === '0'"
+   ],
+   "file": "frontend/apps/pc-admin/src/views/finance/expense-doc/index.vue",
+   "line": 166,
+   "gated": true
+  },
+  {
+   "tag": "a-button",
+   "label": "记账",
+   "conds": [
+    "v-if=String(record.status) === '0'"
+   ],
+   "file": "frontend/apps/pc-admin/src/views/finance/expense-doc/index.vue",
+   "line": 166,
+   "gated": true
+  },
+  {
+   "tag": "a-button",
+   "label": "取消",
+   "conds": [
+    "v-if=String(record.status) === '0'"
+   ],
+   "file": "frontend/apps/pc-admin/src/views/finance/expense-doc/index.vue",
+   "line": 166,
+   "gated": true
+  },
+  {
+   "tag": "a-button",
+   "label": "查看",
+   "conds": [
+    "v-if=!record.__ghost"
+   ],
+   "file": "frontend/apps/pc-admin/src/views/finance/invoice/index.vue",
+   "line": 318,
+   "gated": true
+  },
+  {
+   "tag": "a-button",
+   "label": "编辑",
+   "conds": [
+    "v-if=!record.__ghost",
+    "v-if=isEditable(record)"
+   ],
+   "file": "frontend/apps/pc-admin/src/views/finance/invoice/index.vue",
+   "line": 318,
+   "gated": true
+  },
+  {
+   "tag": "a-button",
+   "label": "开具",
+   "conds": [
+    "v-if=!record.__ghost",
+    "v-if=canIssue(record)"
+   ],
+   "file": "frontend/apps/pc-admin/src/views/finance/invoice/index.vue",
+   "line": 318,
+   "gated": true
+  },
+  {
+   "tag": "a-button",
+   "label": "发送",
+   "conds": [
+    "v-if=!record.__ghost",
+    "v-if=canSend(record)"
+   ],
+   "file": "frontend/apps/pc-admin/src/views/finance/invoice/index.vue",
+   "line": 318,
+   "gated": true
+  },
+  {
+   "tag": "a-button",
+   "label": "作废",
+   "conds": [
+    "v-if=!record.__ghost",
+    "v-if=canVoid(record)"
+   ],
+   "file": "frontend/apps/pc-admin/src/views/finance/invoice/index.vue",
+   "line": 318,
+   "gated": true
+  },
+  {
+   "tag": "a-button",
+   "label": "月结",
+   "conds": [
+    "v-if=record.status === 1"
+   ],
+   "file": "frontend/apps/pc-admin/src/views/finance/month-closing/index.vue",
+   "line": 109,
+   "gated": true
+  },
+  {
+   "tag": "a-button",
+   "label": "<a-button v-if=",
+   "conds": [
+    ":disabled=isLocked"
+   ],
+   "file": "frontend/apps/pc-admin/src/views/finance/other-income-doc/form.vue",
+   "line": 38,
+   "gated": true
+  },
+  {
+   "tag": "a-button",
+   "label": "查看",
+   "conds": [],
+   "file": "frontend/apps/pc-admin/src/views/finance/other-income-doc/index.vue",
+   "line": 222,
+   "gated": false
+  },
+  {
+   "tag": "a-button",
+   "label": "修改",
+   "conds": [
+    "v-if=(record.status !== undefined ? record.status : record.docStatus) === 0"
+   ],
+   "file": "frontend/apps/pc-admin/src/views/finance/other-income-doc/index.vue",
+   "line": 222,
+   "gated": true
+  },
+  {
+   "tag": "a-button",
+   "label": "记账",
+   "conds": [
+    "v-if=(record.status !== undefined ? record.status : record.docStatus) === 0"
+   ],
+   "file": "frontend/apps/pc-admin/src/views/finance/other-income-doc/index.vue",
+   "line": 222,
+   "gated": true
+  },
+  {
+   "tag": "a-button",
+   "label": "删除",
+   "conds": [
+    "v-if=(record.status !== undefined ? record.status : record.docStatus) === 0"
+   ],
+   "file": "frontend/apps/pc-admin/src/views/finance/other-income-doc/index.vue",
+   "line": 222,
+   "gated": true
+  },
+  {
+   "tag": "a-button",
+   "label": "对账",
+   "conds": [
+    "v-if=activeTab === 'pending' || activeTab === 'all'"
+   ],
+   "file": "frontend/apps/pc-admin/src/views/finance/payment-by-doc/index.vue",
+   "line": 174,
+   "gated": true
+  },
+  {
+   "tag": "a-button",
+   "label": "付款",
+   "conds": [
+    "v-if=(activeTab === 'pending' || activeTab === 'all') && record.settlementStatus !== '已结算'"
+   ],
+   "file": "frontend/apps/pc-admin/src/views/finance/payment-by-doc/index.vue",
+   "line": 174,
+   "gated": true
+  },
+  {
+   "tag": "a-button",
+   "label": "查看",
+   "conds": [],
+   "file": "frontend/apps/pc-admin/src/views/finance/payment-by-doc/index.vue",
+   "line": 174,
+   "gated": false
+  },
+  {
+   "tag": "a-button",
+   "label": "<a-button v-if=",
+   "conds": [
+    ":disabled=isLocked"
+   ],
+   "file": "frontend/apps/pc-admin/src/views/finance/payment-doc/form.vue",
+   "line": 40,
+   "gated": true
+  },
+  {
+   "tag": "a-button",
+   "label": "查看",
+   "conds": [],
+   "file": "frontend/apps/pc-admin/src/views/finance/payment-doc/index.vue",
+   "line": 238,
+   "gated": false
+  },
+  {
+   "tag": "a-button",
+   "label": "修改",
+   "conds": [
+    "v-if=record.status === 0"
+   ],
+   "file": "frontend/apps/pc-admin/src/views/finance/payment-doc/index.vue",
+   "line": 238,
+   "gated": true
+  },
+  {
+   "tag": "a-button",
+   "label": "记账",
+   "conds": [
+    "v-if=record.status === 0"
+   ],
+   "file": "frontend/apps/pc-admin/src/views/finance/payment-doc/index.vue",
+   "line": 238,
+   "gated": true
+  },
+  {
+   "tag": "a-button",
+   "label": "完成",
+   "conds": [
+    "v-if=record.status === 6"
+   ],
+   "file": "frontend/apps/pc-admin/src/views/finance/payment-doc/index.vue",
+   "line": 238,
+   "gated": true
+  },
+  {
+   "tag": "a-button",
+   "label": "取消",
+   "conds": [
+    "v-if=[1, 2, 4, 5].includes(record.status)"
+   ],
+   "file": "frontend/apps/pc-admin/src/views/finance/payment-doc/index.vue",
+   "line": 238,
+   "gated": true
+  },
+  {
+   "tag": "a-button",
+   "label": "确认",
+   "conds": [
+    "v-if=canConfirm(record)"
+   ],
+   "file": "frontend/apps/pc-admin/src/views/finance/pending-confirm/index.vue",
+   "line": 132,
+   "gated": true
+  },
+  {
+   "tag": "a-button",
+   "label": "收款",
+   "conds": [
+    "v-if=(activeTab === 'pending' || activeTab === 'overdue' || activeTab === 'all') && record.settlementStatus !== '已结算'"
+   ],
+   "file": "frontend/apps/pc-admin/src/views/finance/receipt-by-doc/index.vue",
+   "line": 204,
+   "gated": true
+  },
+  {
+   "tag": "a-button",
+   "label": "查看",
+   "conds": [],
+   "file": "frontend/apps/pc-admin/src/views/finance/receipt-by-doc/index.vue",
+   "line": 204,
+   "gated": false
+  },
+  {
+   "tag": "a-button",
+   "label": "<a-button v-if=",
+   "conds": [
+    ":disabled=isLocked"
+   ],
+   "file": "frontend/apps/pc-admin/src/views/finance/receipt-doc/form.vue",
+   "line": 40,
+   "gated": true
+  },
+  {
+   "tag": "a-button",
+   "label": "查看",
+   "conds": [],
+   "file": "frontend/apps/pc-admin/src/views/finance/receipt-doc/index.vue",
+   "line": 241,
+   "gated": false
+  },
+  {
+   "tag": "a-button",
+   "label": "修改",
+   "conds": [
+    "v-if=record.status === 0"
+   ],
+   "file": "frontend/apps/pc-admin/src/views/finance/receipt-doc/index.vue",
+   "line": 241,
+   "gated": true
+  },
+  {
+   "tag": "a-button",
+   "label": "记账",
+   "conds": [
+    "v-if=record.status === 0"
+   ],
+   "file": "frontend/apps/pc-admin/src/views/finance/receipt-doc/index.vue",
+   "line": 241,
+   "gated": true
+  },
+  {
+   "tag": "a-button",
+   "label": "完成",
+   "conds": [
+    "v-if=record.status === 6"
+   ],
+   "file": "frontend/apps/pc-admin/src/views/finance/receipt-doc/index.vue",
+   "line": 241,
+   "gated": true
+  },
+  {
+   "tag": "a-button",
+   "label": "取消",
+   "conds": [
+    "v-if=[1, 2, 4, 5].includes(record.status)"
+   ],
+   "file": "frontend/apps/pc-admin/src/views/finance/receipt-doc/index.vue",
+   "line": 241,
+   "gated": true
+  },
+  {
+   "tag": "a-button",
+   "label": "处理差异",
+   "conds": [
+    "v-if=activeTab === 'difference'"
+   ],
+   "file": "frontend/apps/pc-admin/src/views/finance/reconciliation/index.vue",
+   "line": 148,
+   "gated": true
+  },
+  {
+   "tag": "a-button",
+   "label": "<a-button v-if=",
+   "conds": [
+    ":disabled=isLocked"
+   ],
+   "file": "frontend/apps/pc-admin/src/views/finance/voucher/form.vue",
+   "line": 39,
+   "gated": true
+  },
+  {
+   "tag": "a-button",
+   "label": "查看",
+   "conds": [
+    "v-if=record._isHeader"
+   ],
+   "file": "frontend/apps/pc-admin/src/views/finance/voucher/index.vue",
+   "line": 147,
+   "gated": true
+  },
+  {
+   "tag": "a-button",
+   "label": "修改",
+   "conds": [
+    "v-if=record._isHeader",
+    "v-if=record.status === 'draft'"
+   ],
+   "file": "frontend/apps/pc-admin/src/views/finance/voucher/index.vue",
+   "line": 147,
+   "gated": true
+  },
+  {
+   "tag": "a-button",
+   "label": "记账",
+   "conds": [
+    "v-if=record._isHeader",
+    "v-if=record.status === 'draft' || record.status === 'audited'"
+   ],
+   "file": "frontend/apps/pc-admin/src/views/finance/voucher/index.vue",
+   "line": 147,
+   "gated": true
+  },
+  {
+   "tag": "a-button",
+   "label": "复制",
+   "conds": [
+    "v-if=record._isHeader"
+   ],
+   "file": "frontend/apps/pc-admin/src/views/finance/voucher/index.vue",
+   "line": 147,
+   "gated": true
+  },
+  {
+   "tag": "a-button",
+   "label": "删除",
+   "conds": [
+    "v-if=record._isHeader",
+    "v-if=record.status === 'draft'"
+   ],
+   "file": "frontend/apps/pc-admin/src/views/finance/voucher/index.vue",
+   "line": 147,
+   "gated": true
+  },
+  {
+   "tag": "a-button",
+   "label": "修改",
+   "conds": [
+    "v-if=!record.__ghost"
+   ],
+   "file": "frontend/apps/pc-admin/src/views/hr/attendance/list.vue",
+   "line": 212,
+   "gated": true
+  },
+  {
+   "tag": "a-button",
+   "label": "重算",
+   "conds": [
+    "v-if=!record.__ghost"
+   ],
+   "file": "frontend/apps/pc-admin/src/views/hr/attendance/list.vue",
+   "line": 212,
+   "gated": true
+  },
+  {
+   "tag": "a-button",
+   "label": "删除",
+   "conds": [
+    "v-if=!record.__ghost"
+   ],
+   "file": "frontend/apps/pc-admin/src/views/hr/attendance/list.vue",
+   "line": 212,
+   "gated": true
+  },
+  {
+   "tag": "a-button",
+   "label": "修改",
+   "conds": [
+    "v-if=!record.__ghost"
+   ],
+   "file": "frontend/apps/pc-admin/src/views/hr/employee/list.vue",
+   "line": 248,
+   "gated": true
+  },
+  {
+   "tag": "a-button",
+   "label": "合同",
+   "conds": [
+    "v-if=!record.__ghost"
+   ],
+   "file": "frontend/apps/pc-admin/src/views/hr/employee/list.vue",
+   "line": 248,
+   "gated": true
+  },
+  {
+   "tag": "a-button",
+   "label": "更多",
+   "conds": [
+    "v-if=!record.__ghost"
+   ],
+   "file": "frontend/apps/pc-admin/src/views/hr/employee/list.vue",
+   "line": 248,
+   "gated": true
+  },
+  {
+   "tag": "a-menu-item",
+   "label": "转正",
+   "conds": [
+    "v-if=!record.__ghost",
+    "v-if=record.status === 2"
+   ],
+   "file": "frontend/apps/pc-admin/src/views/hr/employee/list.vue",
+   "line": 248,
+   "gated": true
+  },
+  {
+   "tag": "a-menu-item",
+   "label": "离职",
+   "conds": [
+    "v-if=!record.__ghost",
+    "v-if=record.status === 1 || record.status === 2"
+   ],
+   "file": "frontend/apps/pc-admin/src/views/hr/employee/list.vue",
+   "line": 248,
+   "gated": true
+  },
+  {
+   "tag": "a-menu-item",
+   "label": "异动记录",
+   "conds": [
+    "v-if=!record.__ghost"
+   ],
+   "file": "frontend/apps/pc-admin/src/views/hr/employee/list.vue",
+   "line": 248,
+   "gated": true
+  },
+  {
+   "tag": "a-menu-item",
+   "label": "删除",
+   "conds": [
+    "v-if=!record.__ghost"
+   ],
+   "file": "frontend/apps/pc-admin/src/views/hr/employee/list.vue",
+   "line": 248,
+   "gated": true
+  },
+  {
+   "tag": "a-button",
+   "label": "批准",
+   "conds": [
+    "v-if=!record.__ghost",
+    "v-if=Number(record.status) === 0"
+   ],
+   "file": "frontend/apps/pc-admin/src/views/hr/leave/list.vue",
+   "line": 225,
+   "gated": true
+  },
+  {
+   "tag": "a-button",
+   "label": "拒绝",
+   "conds": [
+    "v-if=!record.__ghost",
+    "v-if=Number(record.status) === 0"
+   ],
+   "file": "frontend/apps/pc-admin/src/views/hr/leave/list.vue",
+   "line": 225,
+   "gated": true
+  },
+  {
+   "tag": "a-button",
+   "label": "修改",
+   "conds": [
+    "v-if=!record.__ghost",
+    "v-if=Number(record.status) === 0"
+   ],
+   "file": "frontend/apps/pc-admin/src/views/hr/leave/list.vue",
+   "line": 225,
+   "gated": true
+  },
+  {
+   "tag": "a-button",
+   "label": "撤销",
+   "conds": [
+    "v-if=!record.__ghost",
+    "v-if=Number(record.status) === 0"
+   ],
+   "file": "frontend/apps/pc-admin/src/views/hr/leave/list.vue",
+   "line": 225,
+   "gated": true
+  },
+  {
+   "tag": "a-button",
+   "label": "删除",
+   "conds": [
+    "v-if=!record.__ghost",
+    "v-if=Number(record.status) === 0"
+   ],
+   "file": "frontend/apps/pc-admin/src/views/hr/leave/list.vue",
+   "line": 225,
+   "gated": true
+  },
+  {
+   "tag": "a-button",
+   "label": "撤销",
+   "conds": [
+    "v-if=!record.__ghost",
+    "v-else-if=Number(record.status) === 1"
+   ],
+   "file": "frontend/apps/pc-admin/src/views/hr/leave/list.vue",
+   "line": 225,
+   "gated": true
+  },
+  {
+   "tag": "a-button",
+   "label": "删除",
+   "conds": [
+    "v-if=!record.__ghost"
+   ],
+   "file": "frontend/apps/pc-admin/src/views/hr/leave/list.vue",
+   "line": 225,
+   "gated": true
+  },
+  {
+   "tag": "a-button",
+   "label": "修改",
+   "conds": [
+    "v-if=!record.__ghost"
+   ],
+   "file": "frontend/apps/pc-admin/src/views/hr/organization/position-list.vue",
+   "line": 203,
+   "gated": true
+  },
+  {
+   "tag": "a-button",
+   "label": "删除",
+   "conds": [
+    "v-if=!record.__ghost"
+   ],
+   "file": "frontend/apps/pc-admin/src/views/hr/organization/position-list.vue",
+   "line": 203,
+   "gated": true
+  },
+  {
+   "tag": "a-button",
+   "label": "修改",
+   "conds": [
+    "v-if=!record.__ghost",
+    "v-if=canEdit(record)"
+   ],
+   "file": "frontend/apps/pc-admin/src/views/hr/performance/list.vue",
+   "line": 244,
+   "gated": true
+  },
+  {
+   "tag": "a-button",
+   "label": "确认",
+   "conds": [
+    "v-if=!record.__ghost",
+    "v-if=canConfirm(record)"
+   ],
+   "file": "frontend/apps/pc-admin/src/views/hr/performance/list.vue",
+   "line": 244,
+   "gated": true
+  },
+  {
+   "tag": "a-button",
+   "label": "删除",
+   "conds": [
+    "v-if=!record.__ghost",
+    "v-if=canDelete(record)"
+   ],
+   "file": "frontend/apps/pc-admin/src/views/hr/performance/list.vue",
+   "line": 244,
+   "gated": true
+  },
+  {
+   "tag": "a-button",
+   "label": "删除",
+   "conds": [
+    "v-if=!record.__ghost"
+   ],
+   "file": "frontend/apps/pc-admin/src/views/mall/buyer-account/index.vue",
+   "line": 221,
+   "gated": true
+  },
+  {
+   "tag": "a-button",
+   "label": "编辑",
+   "conds": [
+    "v-if=!record.__ghost"
+   ],
+   "file": "frontend/apps/pc-admin/src/views/mall/buyer-account/index.vue",
+   "line": 221,
+   "gated": true
+  },
+  {
+   "tag": "a-button",
+   "label": "解锁",
+   "conds": [
+    "v-if=!record.__ghost",
+    "v-if=record.status !== 1"
+   ],
+   "file": "frontend/apps/pc-admin/src/views/mall/buyer-account/index.vue",
+   "line": 221,
+   "gated": true
+  },
+  {
+   "tag": "a-button",
+   "label": "禁用",
+   "conds": [
+    "v-if=!record.__ghost"
+   ],
+   "file": "frontend/apps/pc-admin/src/views/mall/buyer-account/index.vue",
+   "line": 221,
+   "gated": true
+  },
+  {
+   "tag": "a-button",
+   "label": "通过",
+   "conds": [
+    "v-if=!record.__ghost && record.auditStatus === 0"
+   ],
+   "file": "frontend/apps/pc-admin/src/views/mall/buyer-apply/index.vue",
+   "line": 211,
+   "gated": true
+  },
+  {
+   "tag": "a-button",
+   "label": "驳回",
+   "conds": [
+    "v-if=!record.__ghost && record.auditStatus === 0"
+   ],
+   "file": "frontend/apps/pc-admin/src/views/mall/buyer-apply/index.vue",
+   "line": 211,
+   "gated": true
+  },
+  {
+   "tag": "a-button",
+   "label": "修改",
+   "conds": [
+    "v-if=!record.__ghost"
+   ],
+   "file": "frontend/apps/pc-admin/src/views/mall/keyword-bank/index.vue",
+   "line": 136,
+   "gated": true
+  },
+  {
+   "tag": "a-button",
+   "label": "删除",
+   "conds": [
+    "v-if=!record.__ghost"
+   ],
+   "file": "frontend/apps/pc-admin/src/views/mall/keyword-bank/index.vue",
+   "line": 136,
+   "gated": true
+  },
+  {
+   "tag": "a-button",
+   "label": "编辑",
+   "conds": [
+    "v-if=!record.__ghost"
+   ],
+   "file": "frontend/apps/pc-admin/src/views/mall/notice-config/index.vue",
+   "line": 159,
+   "gated": true
+  },
+  {
+   "tag": "a-button",
+   "label": "发布",
+   "conds": [
+    "v-if=!record.__ghost",
+    "v-if=record.status !== 1"
+   ],
+   "file": "frontend/apps/pc-admin/src/views/mall/notice-config/index.vue",
+   "line": 159,
+   "gated": true
+  },
+  {
+   "tag": "a-button",
+   "label": "下线",
+   "conds": [
+    "v-if=!record.__ghost",
+    "v-if=record.status === 1"
+   ],
+   "file": "frontend/apps/pc-admin/src/views/mall/notice-config/index.vue",
+   "line": 159,
+   "gated": true
+  },
+  {
+   "tag": "a-button",
+   "label": "删除",
+   "conds": [
+    "v-if=!record.__ghost"
+   ],
+   "file": "frontend/apps/pc-admin/src/views/mall/notice-config/index.vue",
+   "line": 159,
+   "gated": true
+  },
+  {
+   "tag": "a-button",
+   "label": "审核",
+   "conds": [
+    "v-if=!record.__ghost",
+    ":disabled=!canApprove(record)"
+   ],
+   "file": "frontend/apps/pc-admin/src/views/mall/order-process/index.vue",
+   "line": 899,
+   "gated": true
+  },
+  {
+   "tag": "a-button",
+   "label": "收款",
+   "conds": [
+    "v-if=!record.__ghost",
+    ":disabled=!canReceive(record)"
+   ],
+   "file": "frontend/apps/pc-admin/src/views/mall/order-process/index.vue",
+   "line": 899,
+   "gated": true
+  },
+  {
+   "tag": "a-button",
+   "label": "终止",
+   "conds": [
+    "v-if=!record.__ghost",
+    ":disabled=!canTerminate(record)"
+   ],
+   "file": "frontend/apps/pc-admin/src/views/mall/order-process/index.vue",
+   "line": 899,
+   "gated": true
+  },
+  {
+   "tag": "a-button",
+   "label": "更多",
+   "conds": [
+    "v-if=!record.__ghost"
+   ],
+   "file": "frontend/apps/pc-admin/src/views/mall/order-process/index.vue",
+   "line": 899,
+   "gated": true
+  },
+  {
+   "tag": "a-menu-item",
+   "label": "详情",
+   "conds": [
+    "v-if=!record.__ghost"
+   ],
+   "file": "frontend/apps/pc-admin/src/views/mall/order-process/index.vue",
+   "line": 899,
+   "gated": true
+  },
+  {
+   "tag": "a-menu-item",
+   "label": "审核驳回",
+   "conds": [
+    "v-if=!record.__ghost",
+    ":disabled=!canReject(record)"
+   ],
+   "file": "frontend/apps/pc-admin/src/views/mall/order-process/index.vue",
+   "line": 899,
+   "gated": true
+  },
+  {
+   "tag": "a-button",
+   "label": "详情",
+   "conds": [
+    "v-if=!record.__ghost"
+   ],
+   "file": "frontend/apps/pc-admin/src/views/mall/product-combo/index.vue",
+   "line": 214,
+   "gated": true
+  },
+  {
+   "tag": "a-button",
+   "label": "编辑",
+   "conds": [
+    "v-if=!record.__ghost"
+   ],
+   "file": "frontend/apps/pc-admin/src/views/mall/product-combo/index.vue",
+   "line": 214,
+   "gated": true
+  },
+  {
+   "tag": "a-button",
+   "label": "复制",
+   "conds": [
+    "v-if=!record.__ghost"
+   ],
+   "file": "frontend/apps/pc-admin/src/views/mall/product-combo/index.vue",
+   "line": 214,
+   "gated": true
+  },
+  {
+   "tag": "a-button",
+   "label": "{{ record.active ? '停用' : '启用' }}",
+   "conds": [
+    "v-if=!record.__ghost"
+   ],
+   "file": "frontend/apps/pc-admin/src/views/mall/product-combo/index.vue",
+   "line": 214,
+   "gated": true
+  },
+  {
+   "tag": "a-button",
+   "label": "删除",
+   "conds": [
+    "v-if=!record.__ghost"
+   ],
+   "file": "frontend/apps/pc-admin/src/views/mall/product-combo/index.vue",
+   "line": 214,
+   "gated": true
+  },
+  {
+   "tag": "a-button",
+   "label": "详情",
+   "conds": [
+    "v-if=!record.__ghost"
+   ],
+   "file": "frontend/apps/pc-admin/src/views/mall/return-process/index.vue",
+   "line": 654,
+   "gated": true
+  },
+  {
+   "tag": "a-button",
+   "label": "通过",
+   "conds": [
+    "v-if=!record.__ghost",
+    "v-if=record.status === 1"
+   ],
+   "file": "frontend/apps/pc-admin/src/views/mall/return-process/index.vue",
+   "line": 654,
+   "gated": true
+  },
+  {
+   "tag": "a-button",
+   "label": "拒绝",
+   "conds": [
+    "v-if=!record.__ghost",
+    "v-if=record.status === 1"
+   ],
+   "file": "frontend/apps/pc-admin/src/views/mall/return-process/index.vue",
+   "line": 654,
+   "gated": true
+  },
+  {
+   "tag": "a-button",
+   "label": "完成",
+   "conds": [
+    "v-if=!record.__ghost",
+    "v-if=record.status === 2"
+   ],
+   "file": "frontend/apps/pc-admin/src/views/mall/return-process/index.vue",
+   "line": 654,
+   "gated": true
+  },
+  {
+   "tag": "a-button",
+   "label": "修改",
+   "conds": [
+    "v-if=!record.__ghost"
+   ],
+   "file": "frontend/apps/pc-admin/src/views/marketing/add-on-deal/index.vue",
+   "line": 119,
+   "gated": true
+  },
+  {
+   "tag": "a-button",
+   "label": "更多",
+   "conds": [
+    "v-if=!record.__ghost"
+   ],
+   "file": "frontend/apps/pc-admin/src/views/marketing/add-on-deal/index.vue",
+   "line": 119,
+   "gated": true
+  },
+  {
+   "tag": "a-menu-item",
+   "label": "{{ record.status === 1 ? '停用' : '启用' }}",
+   "conds": [
+    "v-if=!record.__ghost"
+   ],
+   "file": "frontend/apps/pc-admin/src/views/marketing/add-on-deal/index.vue",
+   "line": 119,
+   "gated": true
+  },
+  {
+   "tag": "a-menu-item",
+   "label": "删除",
+   "conds": [
+    "v-if=!record.__ghost"
+   ],
+   "file": "frontend/apps/pc-admin/src/views/marketing/add-on-deal/index.vue",
+   "line": 119,
+   "gated": true
+  },
+  {
+   "tag": "a-button",
+   "label": "候选预览",
+   "conds": [
+    "v-if=!record.__ghost"
+   ],
+   "file": "frontend/apps/pc-admin/src/views/marketing/auto-campaign/index.vue",
+   "line": 168,
+   "gated": true
+  },
+  {
+   "tag": "a-button",
+   "label": "执行一次",
+   "conds": [
+    "v-if=!record.__ghost"
+   ],
+   "file": "frontend/apps/pc-admin/src/views/marketing/auto-campaign/index.vue",
+   "line": 168,
+   "gated": true
+  },
+  {
+   "tag": "a-button",
+   "label": "更多",
+   "conds": [
+    "v-if=!record.__ghost"
+   ],
+   "file": "frontend/apps/pc-admin/src/views/marketing/auto-campaign/index.vue",
+   "line": 168,
+   "gated": true
+  },
+  {
+   "tag": "a-menu-item",
+   "label": "修改",
+   "conds": [
+    "v-if=!record.__ghost"
+   ],
+   "file": "frontend/apps/pc-admin/src/views/marketing/auto-campaign/index.vue",
+   "line": 168,
+   "gated": true
+  },
+  {
+   "tag": "a-menu-item",
+   "label": "查看执行记录",
+   "conds": [
+    "v-if=!record.__ghost"
+   ],
+   "file": "frontend/apps/pc-admin/src/views/marketing/auto-campaign/index.vue",
+   "line": 168,
+   "gated": true
+  },
+  {
+   "tag": "a-menu-item",
+   "label": "删除",
+   "conds": [
+    "v-if=!record.__ghost"
+   ],
+   "file": "frontend/apps/pc-admin/src/views/marketing/auto-campaign/index.vue",
+   "line": 168,
+   "gated": true
+  },
+  {
+   "tag": "a-button",
+   "label": "查看",
+   "conds": [
+    "v-if=!record.__ghost"
+   ],
+   "file": "frontend/apps/pc-admin/src/views/marketing/components/PromoActivityPage.vue",
+   "line": 141,
+   "gated": true
+  },
+  {
+   "tag": "a-button",
+   "label": "修改",
+   "conds": [
+    "v-if=!record.__ghost",
+    "v-if=record.status === 'draft'"
+   ],
+   "file": "frontend/apps/pc-admin/src/views/marketing/components/PromoActivityPage.vue",
+   "line": 141,
+   "gated": true
+  },
+  {
+   "tag": "a-button",
+   "label": "更多",
+   "conds": [
+    "v-if=!record.__ghost"
+   ],
+   "file": "frontend/apps/pc-admin/src/views/marketing/components/PromoActivityPage.vue",
+   "line": 141,
+   "gated": true
+  },
+  {
+   "tag": "a-menu-item",
+   "label": "{{ record.status === 'cancelled' ? '启用活动",
+   "conds": [
+    "v-if=!record.__ghost"
+   ],
+   "file": "frontend/apps/pc-admin/src/views/marketing/components/PromoActivityPage.vue",
+   "line": 141,
+   "gated": true
+  },
+  {
+   "tag": "a-menu-item",
+   "label": "删除",
+   "conds": [
+    "v-if=!record.__ghost",
+    "v-if=record.status !== 'published'"
+   ],
+   "file": "frontend/apps/pc-admin/src/views/marketing/components/PromoActivityPage.vue",
+   "line": 141,
+   "gated": true
+  },
+  {
+   "tag": "a-button",
+   "label": "发优惠券",
+   "conds": [
+    "v-if=!record.__ghost"
+   ],
+   "file": "frontend/apps/pc-admin/src/views/marketing/coupon/index.vue",
+   "line": 185,
+   "gated": true
+  },
+  {
+   "tag": "a-button",
+   "label": "作废",
+   "conds": [
+    "v-if=!record.__ghost",
+    ":disabled=record.status === 'VOID'"
+   ],
+   "file": "frontend/apps/pc-admin/src/views/marketing/coupon/index.vue",
+   "line": 185,
+   "gated": true
+  },
+  {
+   "tag": "a-button",
+   "label": "修改",
+   "conds": [
+    "v-if=!record.__ghost"
+   ],
+   "file": "frontend/apps/pc-admin/src/views/marketing/coupon/index.vue",
+   "line": 185,
+   "gated": true
+  },
+  {
+   "tag": "a-button",
+   "label": "修改",
+   "conds": [
+    "v-if=!record.__ghost"
+   ],
+   "file": "frontend/apps/pc-admin/src/views/marketing/hot-keywords/index.vue",
+   "line": 96,
+   "gated": true
+  },
+  {
+   "tag": "a-button",
+   "label": "删除",
+   "conds": [
+    "v-if=!record.__ghost"
+   ],
+   "file": "frontend/apps/pc-admin/src/views/marketing/hot-keywords/index.vue",
+   "line": 96,
+   "gated": true
+  },
+  {
+   "tag": "a-button",
+   "label": "修改",
+   "conds": [
+    "v-if=!record.__ghost"
+   ],
+   "file": "frontend/apps/pc-admin/src/views/marketing/mall-flash/index.vue",
+   "line": 119,
+   "gated": true
+  },
+  {
+   "tag": "a-button",
+   "label": "更多",
+   "conds": [
+    "v-if=!record.__ghost"
+   ],
+   "file": "frontend/apps/pc-admin/src/views/marketing/mall-flash/index.vue",
+   "line": 119,
+   "gated": true
+  },
+  {
+   "tag": "a-menu-item",
+   "label": "发布",
+   "conds": [
+    "v-if=!record.__ghost",
+    "v-if=record.status !== 1"
+   ],
+   "file": "frontend/apps/pc-admin/src/views/marketing/mall-flash/index.vue",
+   "line": 119,
+   "gated": true
+  },
+  {
+   "tag": "a-menu-item",
+   "label": "取消",
+   "conds": [
+    "v-if=!record.__ghost",
+    "v-if=record.status === 1"
+   ],
+   "file": "frontend/apps/pc-admin/src/views/marketing/mall-flash/index.vue",
+   "line": 119,
+   "gated": true
+  },
+  {
+   "tag": "a-menu-item",
+   "label": "参与记录",
+   "conds": [
+    "v-if=!record.__ghost"
+   ],
+   "file": "frontend/apps/pc-admin/src/views/marketing/mall-flash/index.vue",
+   "line": 119,
+   "gated": true
+  },
+  {
+   "tag": "a-menu-item",
+   "label": "删除",
+   "conds": [
+    "v-if=!record.__ghost"
+   ],
+   "file": "frontend/apps/pc-admin/src/views/marketing/mall-flash/index.vue",
+   "line": 119,
+   "gated": true
+  },
+  {
+   "tag": "a-button",
+   "label": "修改",
+   "conds": [
+    "v-if=!record.__ghost"
+   ],
+   "file": "frontend/apps/pc-admin/src/views/marketing/mall-group/index.vue",
+   "line": 156,
+   "gated": true
+  },
+  {
+   "tag": "a-button",
+   "label": "更多",
+   "conds": [
+    "v-if=!record.__ghost"
+   ],
+   "file": "frontend/apps/pc-admin/src/views/marketing/mall-group/index.vue",
+   "line": 156,
+   "gated": true
+  },
+  {
+   "tag": "a-menu-item",
+   "label": "{{ record.status === 'ACTIVE' ? '停用' : '",
+   "conds": [
+    "v-if=!record.__ghost"
+   ],
+   "file": "frontend/apps/pc-admin/src/views/marketing/mall-group/index.vue",
+   "line": 156,
+   "gated": true
+  },
+  {
+   "tag": "a-menu-item",
+   "label": "查看拼团订单",
+   "conds": [
+    "v-if=!record.__ghost"
+   ],
+   "file": "frontend/apps/pc-admin/src/views/marketing/mall-group/index.vue",
+   "line": 156,
+   "gated": true
+  },
+  {
+   "tag": "a-button",
+   "label": "修改",
+   "conds": [
+    "v-if=!record.__ghost"
+   ],
+   "file": "frontend/apps/pc-admin/src/views/marketing/mall-popup/index.vue",
+   "line": 119,
+   "gated": true
+  },
+  {
+   "tag": "a-button",
+   "label": "更多",
+   "conds": [
+    "v-if=!record.__ghost"
+   ],
+   "file": "frontend/apps/pc-admin/src/views/marketing/mall-popup/index.vue",
+   "line": 119,
+   "gated": true
+  },
+  {
+   "tag": "a-menu-item",
+   "label": "发布",
+   "conds": [
+    "v-if=!record.__ghost",
+    "v-if=record.status !== 1"
+   ],
+   "file": "frontend/apps/pc-admin/src/views/marketing/mall-popup/index.vue",
+   "line": 119,
+   "gated": true
+  },
+  {
+   "tag": "a-menu-item",
+   "label": "下线",
+   "conds": [
+    "v-if=!record.__ghost",
+    "v-if=record.status === 1"
+   ],
+   "file": "frontend/apps/pc-admin/src/views/marketing/mall-popup/index.vue",
+   "line": 119,
+   "gated": true
+  },
+  {
+   "tag": "a-menu-item",
+   "label": "删除",
+   "conds": [
+    "v-if=!record.__ghost"
+   ],
+   "file": "frontend/apps/pc-admin/src/views/marketing/mall-popup/index.vue",
+   "line": 119,
+   "gated": true
+  },
+  {
+   "tag": "a-button",
+   "label": "修改",
+   "conds": [
+    "v-if=!record.__ghost"
+   ],
+   "file": "frontend/apps/pc-admin/src/views/marketing/mall-presale/index.vue",
+   "line": 160,
+   "gated": true
+  },
+  {
+   "tag": "a-button",
+   "label": "更多",
+   "conds": [
+    "v-if=!record.__ghost"
+   ],
+   "file": "frontend/apps/pc-admin/src/views/marketing/mall-presale/index.vue",
+   "line": 160,
+   "gated": true
+  },
+  {
+   "tag": "a-menu-item",
+   "label": "发布",
+   "conds": [
+    "v-if=!record.__ghost",
+    "v-if=record.status !== 1"
+   ],
+   "file": "frontend/apps/pc-admin/src/views/marketing/mall-presale/index.vue",
+   "line": 160,
+   "gated": true
+  },
+  {
+   "tag": "a-menu-item",
+   "label": "取消",
+   "conds": [
+    "v-if=!record.__ghost",
+    "v-if=record.status === 1"
+   ],
+   "file": "frontend/apps/pc-admin/src/views/marketing/mall-presale/index.vue",
+   "line": 160,
+   "gated": true
+  },
+  {
+   "tag": "a-menu-item",
+   "label": "查看预售订单",
+   "conds": [
+    "v-if=!record.__ghost"
+   ],
+   "file": "frontend/apps/pc-admin/src/views/marketing/mall-presale/index.vue",
+   "line": 160,
+   "gated": true
+  },
+  {
+   "tag": "a-menu-item",
+   "label": "删除",
+   "conds": [
+    "v-if=!record.__ghost"
+   ],
+   "file": "frontend/apps/pc-admin/src/views/marketing/mall-presale/index.vue",
+   "line": 160,
+   "gated": true
+  },
+  {
+   "tag": "a-button",
+   "label": "修改",
+   "conds": [
+    "v-if=!record.__ghost"
+   ],
+   "file": "frontend/apps/pc-admin/src/views/marketing/member-manage/index.vue",
+   "line": 266,
+   "gated": true
+  },
+  {
+   "tag": "a-button",
+   "label": "积分明细",
+   "conds": [
+    "v-if=!record.__ghost"
+   ],
+   "file": "frontend/apps/pc-admin/src/views/marketing/member-manage/index.vue",
+   "line": 266,
+   "gated": true
+  },
+  {
+   "tag": "a-button",
+   "label": "更多",
+   "conds": [
+    "v-if=!record.__ghost"
+   ],
+   "file": "frontend/apps/pc-admin/src/views/marketing/member-manage/index.vue",
+   "line": 266,
+   "gated": true
+  },
+  {
+   "tag": "a-menu-item",
+   "label": "{{ record.memberCardStatus === 'STOPPED'",
+   "conds": [
+    "v-if=!record.__ghost"
+   ],
+   "file": "frontend/apps/pc-admin/src/views/marketing/member-manage/index.vue",
+   "line": 266,
+   "gated": true
+  },
+  {
+   "tag": "a-menu-item",
+   "label": "发优惠券",
+   "conds": [
+    "v-if=!record.__ghost"
+   ],
+   "file": "frontend/apps/pc-admin/src/views/marketing/member-manage/index.vue",
+   "line": 266,
+   "gated": true
+  },
+  {
+   "tag": "a-menu-item",
+   "label": "发短信",
+   "conds": [
+    "v-if=!record.__ghost"
+   ],
+   "file": "frontend/apps/pc-admin/src/views/marketing/member-manage/index.vue",
+   "line": 266,
+   "gated": true
+  },
+  {
+   "tag": "a-button",
+   "label": "修改",
+   "conds": [
+    "v-if=!record.__ghost"
+   ],
+   "file": "frontend/apps/pc-admin/src/views/marketing/package-deal/index.vue",
+   "line": 117,
+   "gated": true
+  },
+  {
+   "tag": "a-button",
+   "label": "{{ record.active === false ? '启用' : '停用'",
+   "conds": [
+    "v-if=!record.__ghost"
+   ],
+   "file": "frontend/apps/pc-admin/src/views/marketing/package-deal/index.vue",
+   "line": 117,
+   "gated": true
+  },
+  {
+   "tag": "a-button",
+   "label": "复制",
+   "conds": [
+    "v-if=!record.__ghost"
+   ],
+   "file": "frontend/apps/pc-admin/src/views/marketing/package-deal/index.vue",
+   "line": 117,
+   "gated": true
+  },
+  {
+   "tag": "a-button",
+   "label": "删除",
+   "conds": [
+    "v-if=!record.__ghost"
+   ],
+   "file": "frontend/apps/pc-admin/src/views/marketing/package-deal/index.vue",
+   "line": 117,
+   "gated": true
+  },
+  {
+   "tag": "a-button",
+   "label": "修改",
+   "conds": [
+    "v-if=!record.__ghost"
+   ],
+   "file": "frontend/apps/pc-admin/src/views/marketing/points-exchange/index.vue",
+   "line": 101,
+   "gated": true
+  },
+  {
+   "tag": "a-button",
+   "label": "删除",
+   "conds": [
+    "v-if=!record.__ghost"
+   ],
+   "file": "frontend/apps/pc-admin/src/views/marketing/points-exchange/index.vue",
+   "line": 101,
+   "gated": true
+  },
+  {
+   "tag": "a-button",
+   "label": "分享",
+   "conds": [
+    "v-if=!record.__ghost && activeTab !== 'mine'"
+   ],
+   "file": "frontend/apps/pc-admin/src/views/marketing/promote-create/index.vue",
+   "line": 129,
+   "gated": true
+  },
+  {
+   "tag": "a-button",
+   "label": "移出名单",
+   "conds": [
+    "v-if=!record.__ghost"
+   ],
+   "file": "frontend/apps/pc-admin/src/views/marketing/sms-send/index.vue",
+   "line": 313,
+   "gated": true
+  },
+  {
+   "tag": "a-button",
+   "label": "修改",
+   "conds": [
+    "v-if=!record.__ghost"
+   ],
+   "file": "frontend/apps/pc-admin/src/views/marketing/sms-send/index.vue",
+   "line": 355,
+   "gated": true
+  },
+  {
+   "tag": "a-button",
+   "label": "删除",
+   "conds": [
+    "v-if=!record.__ghost"
+   ],
+   "file": "frontend/apps/pc-admin/src/views/marketing/sms-send/index.vue",
+   "line": 355,
+   "gated": true
+  },
+  {
+   "tag": "a-button",
+   "label": "查看",
+   "conds": [
+    "v-if=!record.__ghost"
+   ],
+   "file": "frontend/apps/pc-admin/src/views/marketing/special-price/index.vue",
+   "line": 138,
+   "gated": true
+  },
+  {
+   "tag": "a-button",
+   "label": "修改",
+   "conds": [
+    "v-if=!record.__ghost"
+   ],
+   "file": "frontend/apps/pc-admin/src/views/marketing/special-price/index.vue",
+   "line": 138,
+   "gated": true
+  },
+  {
+   "tag": "a-button",
+   "label": "更多",
+   "conds": [
+    "v-if=!record.__ghost"
+   ],
+   "file": "frontend/apps/pc-admin/src/views/marketing/special-price/index.vue",
+   "line": 138,
+   "gated": true
+  },
+  {
+   "tag": "a-menu-item",
+   "label": "{{ record.status === 'cancelled' ? '启用活动",
+   "conds": [
+    "v-if=!record.__ghost"
+   ],
+   "file": "frontend/apps/pc-admin/src/views/marketing/special-price/index.vue",
+   "line": 138,
+   "gated": true
+  },
+  {
+   "tag": "a-menu-item",
+   "label": "删除",
+   "conds": [
+    "v-if=!record.__ghost"
+   ],
+   "file": "frontend/apps/pc-admin/src/views/marketing/special-price/index.vue",
+   "line": 138,
+   "gated": true
+  },
+  {
+   "tag": "a-button",
+   "label": "充值",
+   "conds": [
+    "v-if=!record.__ghost",
+    ":disabled=record.status === 'FROZEN' || record.status === 'REFUNDED'"
+   ],
+   "file": "frontend/apps/pc-admin/src/views/marketing/stored-card/index.vue",
+   "line": 155,
+   "gated": true
+  },
+  {
+   "tag": "a-button",
+   "label": "消费",
+   "conds": [
+    "v-if=!record.__ghost",
+    ":disabled=record.status === 'FROZEN' || record.status === 'REFUNDED'"
+   ],
+   "file": "frontend/apps/pc-admin/src/views/marketing/stored-card/index.vue",
+   "line": 155,
+   "gated": true
+  },
+  {
+   "tag": "a-button",
+   "label": "更多",
+   "conds": [
+    "v-if=!record.__ghost"
+   ],
+   "file": "frontend/apps/pc-admin/src/views/marketing/stored-card/index.vue",
+   "line": 155,
+   "gated": true
+  },
+  {
+   "tag": "a-menu-item",
+   "label": "退款",
+   "conds": [
+    "v-if=!record.__ghost"
+   ],
+   "file": "frontend/apps/pc-admin/src/views/marketing/stored-card/index.vue",
+   "line": 155,
+   "gated": true
+  },
+  {
+   "tag": "a-menu-item",
+   "label": "查看流水",
+   "conds": [
+    "v-if=!record.__ghost"
+   ],
+   "file": "frontend/apps/pc-admin/src/views/marketing/stored-card/index.vue",
+   "line": 155,
+   "gated": true
+  },
+  {
+   "tag": "a-menu-item",
+   "label": "{{ record.status === 'FROZEN' ? '解冻' : '",
+   "conds": [
+    "v-if=!record.__ghost"
+   ],
+   "file": "frontend/apps/pc-admin/src/views/marketing/stored-card/index.vue",
+   "line": 155,
+   "gated": true
+  },
+  {
+   "tag": "a-button",
+   "label": "修改",
+   "conds": [
+    "v-if=!record.__ghost"
+   ],
+   "file": "frontend/apps/pc-admin/src/views/md/accounting-subject/index.vue",
+   "line": 174,
+   "gated": true
+  },
+  {
+   "tag": "a-button",
+   "label": "删除",
+   "conds": [
+    "v-if=!record.__ghost",
+    ":disabled=hasChildren(record)"
+   ],
+   "file": "frontend/apps/pc-admin/src/views/md/accounting-subject/index.vue",
+   "line": 174,
+   "gated": true
+  },
+  {
+   "tag": "a-button",
+   "label": "更多",
+   "conds": [
+    "v-if=!record.__ghost"
+   ],
+   "file": "frontend/apps/pc-admin/src/views/md/accounting-subject/index.vue",
+   "line": 174,
+   "gated": true
+  },
+  {
+   "tag": "a-menu-item",
+   "label": "新增下级",
+   "conds": [
+    "v-if=!record.__ghost"
+   ],
+   "file": "frontend/apps/pc-admin/src/views/md/accounting-subject/index.vue",
+   "line": 174,
+   "gated": true
+  },
+  {
+   "tag": "a-menu-item",
+   "label": "{{ record.isEnabled === false ? '启用' : '",
+   "conds": [
+    "v-if=!record.__ghost"
+   ],
+   "file": "frontend/apps/pc-admin/src/views/md/accounting-subject/index.vue",
+   "line": 174,
+   "gated": true
+  },
+  {
+   "tag": "a-button",
+   "label": "修改",
+   "conds": [
+    "v-if=!record.__ghost"
+   ],
+   "file": "frontend/apps/pc-admin/src/views/md/bank-account/index.vue",
+   "line": 181,
+   "gated": true
+  },
+  {
+   "tag": "a-button",
+   "label": "删除",
+   "conds": [
+    "v-if=!record.__ghost"
+   ],
+   "file": "frontend/apps/pc-admin/src/views/md/bank-account/index.vue",
+   "line": 181,
+   "gated": true
+  },
+  {
+   "tag": "a-button",
+   "label": "更多",
+   "conds": [
+    "v-if=!record.__ghost"
+   ],
+   "file": "frontend/apps/pc-admin/src/views/md/bank-account/index.vue",
+   "line": 181,
+   "gated": true
+  },
+  {
+   "tag": "a-menu-item",
+   "label": "查看详情",
+   "conds": [
+    "v-if=!record.__ghost"
+   ],
+   "file": "frontend/apps/pc-admin/src/views/md/bank-account/index.vue",
+   "line": 181,
+   "gated": true
+  },
+  {
+   "tag": "a-menu-item",
+   "label": "{{ record.status === 1 ? '停用' : '启用' }}",
+   "conds": [
+    "v-if=!record.__ghost"
+   ],
+   "file": "frontend/apps/pc-admin/src/views/md/bank-account/index.vue",
+   "line": 181,
+   "gated": true
+  },
+  {
+   "tag": "a-menu-item",
+   "label": "复制科目编号",
+   "conds": [
+    "v-if=!record.__ghost"
+   ],
+   "file": "frontend/apps/pc-admin/src/views/md/bank-account/index.vue",
+   "line": 181,
+   "gated": true
+  },
+  {
+   "tag": "a-button",
+   "label": "修改",
+   "conds": [
+    "v-if=record && record.unitId"
+   ],
+   "file": "frontend/apps/pc-admin/src/views/md/barcode/index.vue",
+   "line": 147,
+   "gated": true
+  },
+  {
+   "tag": "a-button",
+   "label": "修改",
+   "conds": [],
+   "file": "frontend/apps/pc-admin/src/views/md/components/PartnerListPage.vue",
+   "line": 309,
+   "gated": false
+  },
+  {
+   "tag": "a-button",
+   "label": "{{ record.status === 'ENABLED' ? '停用' : ",
+   "conds": [],
+   "file": "frontend/apps/pc-admin/src/views/md/components/PartnerListPage.vue",
+   "line": 309,
+   "gated": false
+  },
+  {
+   "tag": "a-button",
+   "label": "更多",
+   "conds": [],
+   "file": "frontend/apps/pc-admin/src/views/md/components/PartnerListPage.vue",
+   "line": 309,
+   "gated": false
+  },
+  {
+   "tag": "a-menu-item",
+   "label": "查看详情",
+   "conds": [],
+   "file": "frontend/apps/pc-admin/src/views/md/components/PartnerListPage.vue",
+   "line": 309,
+   "gated": false
+  },
+  {
+   "tag": "a-menu-item",
+   "label": "删除",
+   "conds": [],
+   "file": "frontend/apps/pc-admin/src/views/md/components/PartnerListPage.vue",
+   "line": 309,
+   "gated": false
+  },
+  {
+   "tag": "a-button",
+   "label": "代客下单",
+   "conds": [
+    "v-if=!record.__ghost",
+    "v-if=activeTab === 'all'"
+   ],
+   "file": "frontend/apps/pc-admin/src/views/md/customer/index.vue",
+   "line": 791,
+   "gated": true
+  },
+  {
+   "tag": "a-button",
+   "label": "修改",
+   "conds": [
+    "v-if=!record.__ghost",
+    "v-if=activeTab === 'all'"
+   ],
+   "file": "frontend/apps/pc-admin/src/views/md/customer/index.vue",
+   "line": 791,
+   "gated": true
+  },
+  {
+   "tag": "a-button",
+   "label": "更多",
+   "conds": [
+    "v-if=!record.__ghost",
+    "v-if=activeTab === 'all'"
+   ],
+   "file": "frontend/apps/pc-admin/src/views/md/customer/index.vue",
+   "line": 791,
+   "gated": true
+  },
+  {
+   "tag": "a-menu-item",
+   "label": "查看详情",
+   "conds": [
+    "v-if=!record.__ghost",
+    "v-if=activeTab === 'all'"
+   ],
+   "file": "frontend/apps/pc-admin/src/views/md/customer/index.vue",
+   "line": 791,
+   "gated": true
+  },
+  {
+   "tag": "a-menu-item",
+   "label": "{{ record.status === 'ENABLED' ? '停用' : ",
+   "conds": [
+    "v-if=!record.__ghost",
+    "v-if=activeTab === 'all'"
+   ],
+   "file": "frontend/apps/pc-admin/src/views/md/customer/index.vue",
+   "line": 791,
+   "gated": true
+  },
+  {
+   "tag": "a-menu-item",
+   "label": "删除",
+   "conds": [
+    "v-if=!record.__ghost",
+    "v-if=activeTab === 'all'"
+   ],
+   "file": "frontend/apps/pc-admin/src/views/md/customer/index.vue",
+   "line": 791,
+   "gated": true
+  },
+  {
+   "tag": "a-button",
+   "label": "修改",
+   "conds": [
+    "v-if=!record.__ghost"
+   ],
+   "file": "frontend/apps/pc-admin/src/views/md/expense-type/index.vue",
+   "line": 141,
+   "gated": true
+  },
+  {
+   "tag": "a-button",
+   "label": "删除",
+   "conds": [
+    "v-if=!record.__ghost",
+    ":disabled=hasChildren(record)"
+   ],
+   "file": "frontend/apps/pc-admin/src/views/md/expense-type/index.vue",
+   "line": 141,
+   "gated": true
+  },
+  {
+   "tag": "a-button",
+   "label": "更多",
+   "conds": [
+    "v-if=!record.__ghost"
+   ],
+   "file": "frontend/apps/pc-admin/src/views/md/expense-type/index.vue",
+   "line": 141,
+   "gated": true
+  },
+  {
+   "tag": "a-menu-item",
+   "label": "新增下级",
+   "conds": [
+    "v-if=!record.__ghost"
+   ],
+   "file": "frontend/apps/pc-admin/src/views/md/expense-type/index.vue",
+   "line": 141,
+   "gated": true
+  },
+  {
+   "tag": "a-menu-item",
+   "label": "{{ record.isEnabled === false ? '启用' : '",
+   "conds": [
+    "v-if=!record.__ghost"
+   ],
+   "file": "frontend/apps/pc-admin/src/views/md/expense-type/index.vue",
+   "line": 141,
+   "gated": true
+  },
+  {
+   "tag": "a-button",
+   "label": "解绑",
+   "conds": [
+    "v-if=!record.__ghost"
+   ],
+   "file": "frontend/apps/pc-admin/src/views/md/linked-account/index.vue",
+   "line": 136,
+   "gated": true
+  },
+  {
+   "tag": "a-button",
+   "label": "删除",
+   "conds": [
+    "v-if=!record.__ghost"
+   ],
+   "file": "frontend/apps/pc-admin/src/views/md/linked-account/index.vue",
+   "line": 136,
+   "gated": true
+  },
+  {
+   "tag": "a-button",
+   "label": "设置",
+   "conds": [
+    "v-if=record && !record.__ghost"
+   ],
+   "file": "frontend/apps/pc-admin/src/views/md/location/index.vue",
+   "line": 183,
+   "gated": true
+  },
+  {
+   "tag": "a-button",
+   "label": "删除",
+   "conds": [
+    "v-if=record && !record.__ghost",
+    "v-if=record.locationId"
+   ],
+   "file": "frontend/apps/pc-admin/src/views/md/location/index.vue",
+   "line": 183,
+   "gated": true
+  },
+  {
+   "tag": "a-button",
+   "label": "修改",
+   "conds": [],
+   "file": "frontend/apps/pc-admin/src/views/md/logistics/index.vue",
+   "line": 158,
+   "gated": false
+  },
+  {
+   "tag": "a-button",
+   "label": "删除",
+   "conds": [],
+   "file": "frontend/apps/pc-admin/src/views/md/logistics/index.vue",
+   "line": 158,
+   "gated": false
+  },
+  {
+   "tag": "a-button",
+   "label": "更多",
+   "conds": [],
+   "file": "frontend/apps/pc-admin/src/views/md/logistics/index.vue",
+   "line": 158,
+   "gated": false
+  },
+  {
+   "tag": "a-menu-item",
+   "label": "{{ record.status === 'ENABLED' ? '停用' : ",
+   "conds": [],
+   "file": "frontend/apps/pc-admin/src/views/md/logistics/index.vue",
+   "line": 158,
+   "gated": false
+  },
+  {
+   "tag": "a-button",
+   "label": "修改",
+   "conds": [
+    "v-if=!record.__ghost"
+   ],
+   "file": "frontend/apps/pc-admin/src/views/md/other-income/index.vue",
+   "line": 102,
+   "gated": true
+  },
+  {
+   "tag": "a-button",
+   "label": "删除",
+   "conds": [
+    "v-if=!record.__ghost"
+   ],
+   "file": "frontend/apps/pc-admin/src/views/md/other-income/index.vue",
+   "line": 102,
+   "gated": true
+  },
+  {
+   "tag": "a-button",
+   "label": "更多",
+   "conds": [
+    "v-if=!record.__ghost"
+   ],
+   "file": "frontend/apps/pc-admin/src/views/md/other-income/index.vue",
+   "line": 102,
+   "gated": true
+  },
+  {
+   "tag": "a-menu-item",
+   "label": "{{ record.isEnabled === false ? '启用' : '",
+   "conds": [
+    "v-if=!record.__ghost"
+   ],
+   "file": "frontend/apps/pc-admin/src/views/md/other-income/index.vue",
+   "line": 102,
+   "gated": true
+  },
+  {
+   "tag": "a-button",
+   "label": "修改",
+   "conds": [
+    "v-if=!record.__ghost"
+   ],
+   "file": "frontend/apps/pc-admin/src/views/md/partner/index.vue",
+   "line": 231,
+   "gated": true
+  },
+  {
+   "tag": "a-button",
+   "label": "更多",
+   "conds": [
+    "v-if=!record.__ghost"
+   ],
+   "file": "frontend/apps/pc-admin/src/views/md/partner/index.vue",
+   "line": 231,
+   "gated": true
+  },
+  {
+   "tag": "a-menu-item",
+   "label": "查看详情",
+   "conds": [
+    "v-if=!record.__ghost"
+   ],
+   "file": "frontend/apps/pc-admin/src/views/md/partner/index.vue",
+   "line": 231,
+   "gated": true
+  },
+  {
+   "tag": "a-menu-item",
+   "label": "删除",
+   "conds": [
+    "v-if=!record.__ghost"
+   ],
+   "file": "frontend/apps/pc-admin/src/views/md/partner/index.vue",
+   "line": 231,
+   "gated": true
+  },
+  {
+   "tag": "a-button",
+   "label": "修改",
+   "conds": [
+    "v-if=!record.__ghost"
+   ],
+   "file": "frontend/apps/pc-admin/src/views/md/payment-account/index.vue",
+   "line": 193,
+   "gated": true
+  },
+  {
+   "tag": "a-button",
+   "label": "余额调整",
+   "conds": [
+    "v-if=!record.__ghost"
+   ],
+   "file": "frontend/apps/pc-admin/src/views/md/payment-account/index.vue",
+   "line": 193,
+   "gated": true
+  },
+  {
+   "tag": "a-button",
+   "label": "{{ record.status === 1 ? '停用' : '启用' }}",
+   "conds": [
+    "v-if=!record.__ghost"
+   ],
+   "file": "frontend/apps/pc-admin/src/views/md/payment-account/index.vue",
+   "line": 193,
+   "gated": true
+  },
+  {
+   "tag": "a-button",
+   "label": "删除",
+   "conds": [
+    "v-if=!record.__ghost"
+   ],
+   "file": "frontend/apps/pc-admin/src/views/md/payment-account/index.vue",
+   "line": 193,
+   "gated": true
+  },
+  {
+   "tag": "a-button",
+   "label": "修改",
+   "conds": [
+    "v-if=!record.__ghost"
+   ],
+   "file": "frontend/apps/pc-admin/src/views/md/payment-channel/index.vue",
+   "line": 195,
+   "gated": true
+  },
+  {
+   "tag": "a-button",
+   "label": "{{ record.status === 1 ? '停用' : '启用' }}",
+   "conds": [
+    "v-if=!record.__ghost"
+   ],
+   "file": "frontend/apps/pc-admin/src/views/md/payment-channel/index.vue",
+   "line": 195,
+   "gated": true
+  },
+  {
+   "tag": "a-button",
+   "label": "删除",
+   "conds": [
+    "v-if=!record.__ghost"
+   ],
+   "file": "frontend/apps/pc-admin/src/views/md/payment-channel/index.vue",
+   "line": 195,
+   "gated": true
+  },
+  {
+   "tag": "a-button",
+   "label": "修改",
+   "conds": [],
+   "file": "frontend/apps/pc-admin/src/views/md/payment-method/index.vue",
+   "line": 179,
+   "gated": false
+  },
+  {
+   "tag": "a-button",
+   "label": "删除",
+   "conds": [],
+   "file": "frontend/apps/pc-admin/src/views/md/payment-method/index.vue",
+   "line": 179,
+   "gated": false
+  },
+  {
+   "tag": "a-button",
+   "label": "更多",
+   "conds": [],
+   "file": "frontend/apps/pc-admin/src/views/md/payment-method/index.vue",
+   "line": 179,
+   "gated": false
+  },
+  {
+   "tag": "a-menu-item",
+   "label": "{{ record.status === 1 ? '停用' : '启用' }}",
+   "conds": [],
+   "file": "frontend/apps/pc-admin/src/views/md/payment-method/index.vue",
+   "line": 179,
+   "gated": false
+  },
+  {
+   "tag": "a-button",
+   "label": "修改",
+   "conds": [],
+   "file": "frontend/apps/pc-admin/src/views/md/product-price/index.vue",
+   "line": 371,
+   "gated": false
+  },
+  {
+   "tag": "a-button",
+   "label": "删除",
+   "conds": [],
+   "file": "frontend/apps/pc-admin/src/views/md/product-price/index.vue",
+   "line": 371,
+   "gated": false
+  },
+  {
+   "tag": "a-button",
+   "label": "修改",
+   "conds": [],
+   "file": "frontend/apps/pc-admin/src/views/md/product-supplement/index.vue",
+   "line": 89,
+   "gated": false
+  },
+  {
+   "tag": "a-button",
+   "label": "{{ record.status === 0 ? '启用' : '停用' }}",
+   "conds": [
+    "v-if=activeTab === 'tag'"
+   ],
+   "file": "frontend/apps/pc-admin/src/views/md/product-supplement/index.vue",
+   "line": 89,
+   "gated": true
+  },
+  {
+   "tag": "a-button",
+   "label": "删除",
+   "conds": [],
+   "file": "frontend/apps/pc-admin/src/views/md/product-supplement/index.vue",
+   "line": 89,
+   "gated": false
+  },
+  {
+   "tag": "a-button",
+   "label": "修改",
+   "conds": [
+    "v-if=!record.__ghost"
+   ],
+   "file": "frontend/apps/pc-admin/src/views/md/route/index.vue",
+   "line": 151,
+   "gated": true
+  },
+  {
+   "tag": "a-button",
+   "label": "删除",
+   "conds": [
+    "v-if=!record.__ghost"
+   ],
+   "file": "frontend/apps/pc-admin/src/views/md/route/index.vue",
+   "line": 151,
+   "gated": true
+  },
+  {
+   "tag": "a-button",
+   "label": "{{ record.status === 'ENABLED' ? '停用' : ",
+   "conds": [
+    "v-if=!record.__ghost"
+   ],
+   "file": "frontend/apps/pc-admin/src/views/md/route/index.vue",
+   "line": 151,
+   "gated": true
+  },
+  {
+   "tag": "a-button",
+   "label": "修改",
+   "conds": [
+    "v-if=!record.__ghost"
+   ],
+   "file": "frontend/apps/pc-admin/src/views/md/staff-dept/index.vue",
+   "line": 255,
+   "gated": true
+  },
+  {
+   "tag": "a-button",
+   "label": "{{ record.status === 1 ? '停用' : '启用' }}",
+   "conds": [
+    "v-if=!record.__ghost"
+   ],
+   "file": "frontend/apps/pc-admin/src/views/md/staff-dept/index.vue",
+   "line": 255,
+   "gated": true
+  },
+  {
+   "tag": "a-button",
+   "label": "删除",
+   "conds": [
+    "v-if=!record.__ghost"
+   ],
+   "file": "frontend/apps/pc-admin/src/views/md/staff-dept/index.vue",
+   "line": 255,
+   "gated": true
+  },
+  {
+   "tag": "a-button",
+   "label": "订货",
+   "conds": [
+    "v-if=!record.__ghost"
+   ],
+   "file": "frontend/apps/pc-admin/src/views/md/supplier/index.vue",
+   "line": 201,
+   "gated": true
+  },
+  {
+   "tag": "a-button",
+   "label": "修改",
+   "conds": [
+    "v-if=!record.__ghost"
+   ],
+   "file": "frontend/apps/pc-admin/src/views/md/supplier/index.vue",
+   "line": 201,
+   "gated": true
+  },
+  {
+   "tag": "a-button",
+   "label": "更多",
+   "conds": [
+    "v-if=!record.__ghost"
+   ],
+   "file": "frontend/apps/pc-admin/src/views/md/supplier/index.vue",
+   "line": 201,
+   "gated": true
+  },
+  {
+   "tag": "a-menu-item",
+   "label": "删除",
+   "conds": [
+    "v-if=!record.__ghost"
+   ],
+   "file": "frontend/apps/pc-admin/src/views/md/supplier/index.vue",
+   "line": 201,
+   "gated": true
+  },
+  {
+   "tag": "a-menu-item",
+   "label": "停用",
+   "conds": [
+    "v-if=!record.__ghost"
+   ],
+   "file": "frontend/apps/pc-admin/src/views/md/supplier/index.vue",
+   "line": 201,
+   "gated": true
+  },
+  {
+   "tag": "a-menu-item",
+   "label": "详情",
+   "conds": [
+    "v-if=!record.__ghost"
+   ],
+   "file": "frontend/apps/pc-admin/src/views/md/supplier/index.vue",
+   "line": 201,
+   "gated": true
+  },
+  {
+   "tag": "a-menu-item",
+   "label": "客商合并",
+   "conds": [
+    "v-if=!record.__ghost",
+    ":disabled=!canMergePartner(record)"
+   ],
+   "file": "frontend/apps/pc-admin/src/views/md/supplier/index.vue",
+   "line": 201,
+   "gated": true
+  },
+  {
+   "tag": "a-button",
+   "label": "详情",
+   "conds": [
+    "v-if=!record.__ghost"
+   ],
+   "file": "frontend/apps/pc-admin/src/views/payment/reconciliation/daily.vue",
+   "line": 182,
+   "gated": true
+  },
+  {
+   "tag": "a-button",
+   "label": "处理差异",
+   "conds": [
+    "v-if=!record.__ghost",
+    "v-if=record.status === 2 && isButtonEnabled('handleDiff')"
+   ],
+   "file": "frontend/apps/pc-admin/src/views/payment/reconciliation/daily.vue",
+   "line": 182,
+   "gated": true
+  },
+  {
+   "tag": "a-button",
+   "label": "详情",
+   "conds": [
+    "v-if=!record.__ghost"
+   ],
+   "file": "frontend/apps/pc-admin/src/views/payment/record/list.vue",
+   "line": 193,
+   "gated": true
+  },
+  {
+   "tag": "a-button",
+   "label": "详情",
+   "conds": [
+    "v-if=!record.__ghost"
+   ],
+   "file": "frontend/apps/pc-admin/src/views/payment/refund/list.vue",
+   "line": 209,
+   "gated": true
+  },
+  {
+   "tag": "a-button",
+   "label": "批准",
+   "conds": [
+    "v-if=!record.__ghost",
+    "v-if=record.status === 0 && isButtonEnabled('approve')"
+   ],
+   "file": "frontend/apps/pc-admin/src/views/payment/refund/list.vue",
+   "line": 209,
+   "gated": true
+  },
+  {
+   "tag": "a-button",
+   "label": "拒绝",
+   "conds": [
+    "v-if=!record.__ghost",
+    "v-if=record.status === 0 && isButtonEnabled('reject')"
+   ],
+   "file": "frontend/apps/pc-admin/src/views/payment/refund/list.vue",
+   "line": 209,
+   "gated": true
+  },
+  {
+   "tag": "a-button",
+   "label": "详情",
+   "conds": [
+    "v-if=!record.__ghost"
+   ],
+   "file": "frontend/apps/pc-admin/src/views/payment/request/list.vue",
+   "line": 220,
+   "gated": true
+  },
+  {
+   "tag": "a-button",
+   "label": "确认收款",
+   "conds": [
+    "v-if=!record.__ghost",
+    "v-if=canConfirmOffline(record)"
+   ],
+   "file": "frontend/apps/pc-admin/src/views/payment/request/list.vue",
+   "line": 220,
+   "gated": true
+  },
+  {
+   "tag": "a-button",
+   "label": "取消支付",
+   "conds": [
+    "v-if=!record.__ghost",
+    "v-if=canCancel(record)"
+   ],
+   "file": "frontend/apps/pc-admin/src/views/payment/request/list.vue",
+   "line": 220,
+   "gated": true
+  },
+  {
+   "tag": "a-button",
+   "label": "查看",
+   "conds": [],
+   "file": "frontend/apps/pc-admin/src/views/purchase/cost-sharing/index.vue",
+   "line": 39,
+   "gated": false
+  },
+  {
+   "tag": "a-button",
+   "label": "编辑",
+   "conds": [
+    "v-if=record.status === 0 || record.status === '0'"
+   ],
+   "file": "frontend/apps/pc-admin/src/views/purchase/cost-sharing/index.vue",
+   "line": 39,
+   "gated": true
+  },
+  {
+   "tag": "a-button",
+   "label": "复制",
+   "conds": [],
+   "file": "frontend/apps/pc-admin/src/views/purchase/doc-query/index.vue",
+   "line": 302,
+   "gated": false
+  },
+  {
+   "tag": "a-button",
+   "label": "整单备注",
+   "conds": [],
+   "file": "frontend/apps/pc-admin/src/views/purchase/doc-query/index.vue",
+   "line": 302,
+   "gated": false
+  },
+  {
+   "tag": "a-button",
+   "label": "查看",
+   "conds": [],
+   "file": "frontend/apps/pc-admin/src/views/purchase/exchange/index.vue",
+   "line": 39,
+   "gated": false
+  },
+  {
+   "tag": "a-button",
+   "label": "编辑",
+   "conds": [
+    "v-if=record.status === 0"
+   ],
+   "file": "frontend/apps/pc-admin/src/views/purchase/exchange/index.vue",
+   "line": 39,
+   "gated": true
+  },
+  {
+   "tag": "a-button",
+   "label": "提交",
+   "conds": [
+    "v-if=record.status === 0"
+   ],
+   "file": "frontend/apps/pc-admin/src/views/purchase/exchange/index.vue",
+   "line": 39,
+   "gated": true
+  },
+  {
+   "tag": "a-button",
+   "label": "查看",
+   "conds": [],
+   "file": "frontend/apps/pc-admin/src/views/purchase/inbound/index.vue",
+   "line": 39,
+   "gated": false
+  },
+  {
+   "tag": "a-button",
+   "label": "编辑",
+   "conds": [
+    "v-if=canDo(record, 'update')"
+   ],
+   "file": "frontend/apps/pc-admin/src/views/purchase/inbound/index.vue",
+   "line": 39,
+   "gated": true
+  },
+  {
+   "tag": "a-button",
+   "label": "提交",
+   "conds": [
+    "v-if=canDo(record, 'submit')"
+   ],
+   "file": "frontend/apps/pc-admin/src/views/purchase/inbound/index.vue",
+   "line": 39,
+   "gated": true
+  },
+  {
+   "tag": "a-button",
+   "label": "生成质检单",
+   "conds": [],
+   "file": "frontend/apps/pc-admin/src/views/purchase/inbound/index.vue",
+   "line": 39,
+   "gated": false
+  },
+  {
+   "tag": "a-button",
+   "label": "查看",
+   "conds": [],
+   "file": "frontend/apps/pc-admin/src/views/purchase/inquiry/index.vue",
+   "line": 42,
+   "gated": false
+  },
+  {
+   "tag": "a-button",
+   "label": "编辑",
+   "conds": [
+    "v-if=isDraft(record)"
+   ],
+   "file": "frontend/apps/pc-admin/src/views/purchase/inquiry/index.vue",
+   "line": 42,
+   "gated": true
+  },
+  {
+   "tag": "a-button",
+   "label": "发送",
+   "conds": [
+    "v-if=isDraft(record)"
+   ],
+   "file": "frontend/apps/pc-admin/src/views/purchase/inquiry/index.vue",
+   "line": 42,
+   "gated": true
+  },
+  {
+   "tag": "a-button",
+   "label": "更多",
+   "conds": [
+    "v-if=hasMoreActions(record)"
+   ],
+   "file": "frontend/apps/pc-admin/src/views/purchase/inquiry/index.vue",
+   "line": 42,
+   "gated": true
+  },
+  {
+   "tag": "a-menu-item",
+   "label": "关闭",
+   "conds": [
+    "v-if=hasMoreActions(record)",
+    "v-if=canClose(record)"
+   ],
+   "file": "frontend/apps/pc-admin/src/views/purchase/inquiry/index.vue",
+   "line": 42,
+   "gated": true
+  },
+  {
+   "tag": "a-menu-item",
+   "label": "取消",
+   "conds": [
+    "v-if=hasMoreActions(record)",
+    "v-if=canCancel(record)"
+   ],
+   "file": "frontend/apps/pc-admin/src/views/purchase/inquiry/index.vue",
+   "line": 42,
+   "gated": true
+  },
+  {
+   "tag": "a-menu-item",
+   "label": "删除",
+   "conds": [
+    "v-if=hasMoreActions(record)",
+    "v-if=canDelete(record)"
+   ],
+   "file": "frontend/apps/pc-admin/src/views/purchase/inquiry/index.vue",
+   "line": 42,
+   "gated": true
+  },
+  {
+   "tag": "a-button",
+   "label": "修改",
+   "conds": [],
+   "file": "frontend/apps/pc-admin/src/views/purchase/price-track/index.vue",
+   "line": 112,
+   "gated": false
+  },
+  {
+   "tag": "a-button",
+   "label": "删除",
+   "conds": [],
+   "file": "frontend/apps/pc-admin/src/views/purchase/price-track/index.vue",
+   "line": 112,
+   "gated": false
+  },
+  {
+   "tag": "a-button",
+   "label": "趋势",
+   "conds": [],
+   "file": "frontend/apps/pc-admin/src/views/purchase/price-track/index.vue",
+   "line": 112,
+   "gated": false
+  },
+  {
+   "tag": "a-button",
+   "label": "查看",
+   "conds": [],
+   "file": "frontend/apps/pc-admin/src/views/purchase/return/index.vue",
+   "line": 39,
+   "gated": false
+  },
+  {
+   "tag": "a-button",
+   "label": "编辑",
+   "conds": [
+    "v-if=record.status === 0"
+   ],
+   "file": "frontend/apps/pc-admin/src/views/purchase/return/index.vue",
+   "line": 39,
+   "gated": true
+  },
+  {
+   "tag": "a-button",
+   "label": "提交",
+   "conds": [
+    "v-if=record.status === 0"
+   ],
+   "file": "frontend/apps/pc-admin/src/views/purchase/return/index.vue",
+   "line": 39,
+   "gated": true
+  },
+  {
+   "tag": "a-button",
+   "label": "采购成品",
+   "conds": [
+    ":disabled=record.hasPurchased"
+   ],
+   "file": "frontend/apps/pc-admin/src/views/purchase/sales-driven/index.vue",
+   "line": 384,
+   "gated": true
+  },
+  {
+   "tag": "a-button",
+   "label": "采购原料",
+   "conds": [
+    ":disabled=record.hasPurchased"
+   ],
+   "file": "frontend/apps/pc-admin/src/views/purchase/sales-driven/index.vue",
+   "line": 384,
+   "gated": true
+  },
+  {
+   "tag": "a-button",
+   "label": "查看",
+   "conds": [],
+   "file": "frontend/apps/pc-admin/src/views/quality/certificate/list.vue",
+   "line": 95,
+   "gated": false
+  },
+  {
+   "tag": "a-button",
+   "label": "编辑",
+   "conds": [
+    "v-if=record.status === 0"
+   ],
+   "file": "frontend/apps/pc-admin/src/views/quality/certificate/list.vue",
+   "line": 95,
+   "gated": true
+  },
+  {
+   "tag": "a-button",
+   "label": "删除",
+   "conds": [
+    "v-if=record.status === 0"
+   ],
+   "file": "frontend/apps/pc-admin/src/views/quality/certificate/list.vue",
+   "line": 95,
+   "gated": true
+  },
+  {
+   "tag": "a-button",
+   "label": "查看",
+   "conds": [],
+   "file": "frontend/apps/pc-admin/src/views/quality/defect/list.vue",
+   "line": 111,
+   "gated": false
+  },
+  {
+   "tag": "a-button",
+   "label": "处理",
+   "conds": [
+    "v-if=record.status === 0 || record.status === 'PENDING'"
+   ],
+   "file": "frontend/apps/pc-admin/src/views/quality/defect/list.vue",
+   "line": 111,
+   "gated": true
+  },
+  {
+   "tag": "a-button",
+   "label": "完成检验",
+   "conds": [
+    "v-if=record.status === 0"
+   ],
+   "file": "frontend/apps/pc-admin/src/views/quality/inspection/list.vue",
+   "line": 93,
+   "gated": true
+  },
+  {
+   "tag": "a-button",
+   "label": "查看",
+   "conds": [],
+   "file": "frontend/apps/pc-admin/src/views/quality/inspection/list.vue",
+   "line": 93,
+   "gated": false
+  },
+  {
+   "tag": "a-button",
+   "label": "不合格处理",
+   "conds": [
+    "v-if=record.inspectionResult === 'FAIL'"
+   ],
+   "file": "frontend/apps/pc-admin/src/views/quality/inspection/list.vue",
+   "line": 93,
+   "gated": true
+  },
+  {
+   "tag": "a-button",
+   "label": "删除",
+   "conds": [
+    "v-if=record.status === 0"
+   ],
+   "file": "frontend/apps/pc-admin/src/views/quality/inspection/list.vue",
+   "line": 93,
+   "gated": true
+  },
+  {
+   "tag": "a-button",
+   "label": "<a-button type=\"l",
+   "conds": [
+    "v-if=!empty"
+   ],
+   "file": "frontend/apps/pc-admin/src/views/quality/standard/form.vue",
+   "line": 24,
+   "gated": true
+  },
+  {
+   "tag": "a-button",
+   "label": "查看",
+   "conds": [],
+   "file": "frontend/apps/pc-admin/src/views/quality/standard/list.vue",
+   "line": 101,
+   "gated": false
+  },
+  {
+   "tag": "a-button",
+   "label": "编辑",
+   "conds": [],
+   "file": "frontend/apps/pc-admin/src/views/quality/standard/list.vue",
+   "line": 101,
+   "gated": false
+  },
+  {
+   "tag": "a-button",
+   "label": "删除",
+   "conds": [],
+   "file": "frontend/apps/pc-admin/src/views/quality/standard/list.vue",
+   "line": 101,
+   "gated": false
+  },
+  {
+   "tag": "a-button",
+   "label": "批次号",
+   "conds": [],
+   "file": "frontend/apps/pc-admin/src/views/sales/detail-query/index.vue",
+   "line": 150,
+   "gated": false
+  },
+  {
+   "tag": "a-button",
+   "label": "明细备注",
+   "conds": [],
+   "file": "frontend/apps/pc-admin/src/views/sales/detail-query/index.vue",
+   "line": 150,
+   "gated": false
+  },
+  {
+   "tag": "a-button",
+   "label": "复制",
+   "conds": [],
+   "file": "frontend/apps/pc-admin/src/views/sales/doc-query/index.vue",
+   "line": 239,
+   "gated": false
+  },
+  {
+   "tag": "a-button",
+   "label": "整单备注",
+   "conds": [],
+   "file": "frontend/apps/pc-admin/src/views/sales/doc-query/index.vue",
+   "line": 239,
+   "gated": false
+  },
+  {
+   "tag": "a-button",
+   "label": "<a-button type=\"link\" size=\"small\" class",
+   "conds": [
+    "v-if=!empty",
+    ":disabled=isLocked"
+   ],
+   "file": "frontend/apps/pc-admin/src/views/sales/exchange/form.vue",
+   "line": 52,
+   "gated": true
+  },
+  {
+   "tag": "a-button",
+   "label": "取消",
+   "conds": [
+    "v-if=mainTab === 'picking'"
+   ],
+   "file": "frontend/apps/pc-admin/src/views/sales/order-center/index.vue",
+   "line": 71,
+   "gated": true
+  },
+  {
+   "tag": "a-button",
+   "label": "拣完",
+   "conds": [
+    "v-if=mainTab === 'picking'",
+    ":disabled=pickedDone(record)"
+   ],
+   "file": "frontend/apps/pc-admin/src/views/sales/order-center/index.vue",
+   "line": 71,
+   "gated": true
+  },
+  {
+   "tag": "a-button",
+   "label": "发货",
+   "conds": [
+    "v-if=mainTab === 'picking'"
+   ],
+   "file": "frontend/apps/pc-admin/src/views/sales/order-center/index.vue",
+   "line": 71,
+   "gated": true
+  },
+  {
+   "tag": "a-button",
+   "label": "更多",
+   "conds": [
+    "v-if=mainTab === 'picking'"
+   ],
+   "file": "frontend/apps/pc-admin/src/views/sales/order-center/index.vue",
+   "line": 71,
+   "gated": true
+  },
+  {
+   "tag": "a-menu-item",
+   "label": "查看",
+   "conds": [
+    "v-if=mainTab === 'picking'"
+   ],
+   "file": "frontend/apps/pc-admin/src/views/sales/order-center/index.vue",
+   "line": 71,
+   "gated": true
+  },
+  {
+   "tag": "a-menu-item",
+   "label": "物流/备注",
+   "conds": [
+    "v-if=mainTab === 'picking'"
+   ],
+   "file": "frontend/apps/pc-admin/src/views/sales/order-center/index.vue",
+   "line": 71,
+   "gated": true
+  },
+  {
+   "tag": "a-menu-item",
+   "label": "包裹/运单",
+   "conds": [
+    "v-if=mainTab === 'picking'"
+   ],
+   "file": "frontend/apps/pc-admin/src/views/sales/order-center/index.vue",
+   "line": 71,
+   "gated": true
+  },
+  {
+   "tag": "a-menu-item",
+   "label": "打印",
+   "conds": [
+    "v-if=mainTab === 'picking'"
+   ],
+   "file": "frontend/apps/pc-admin/src/views/sales/order-center/index.vue",
+   "line": 71,
+   "gated": true
+  },
+  {
+   "tag": "a-button",
+   "label": "<a-button type=\"link\" size=\"small\" class",
+   "conds": [
+    "v-if=!empty",
+    ":disabled=isLocked"
+   ],
+   "file": "frontend/apps/pc-admin/src/views/sales/outbound/form.vue",
+   "line": 57,
+   "gated": true
+  },
+  {
+   "tag": "a-button",
+   "label": "查看",
+   "conds": [],
+   "file": "frontend/apps/pc-admin/src/views/sales/outbound/index.vue",
+   "line": 359,
+   "gated": false
+  },
+  {
+   "tag": "a-button",
+   "label": "修改",
+   "conds": [
+    "v-if=canDo(record, 'update')"
+   ],
+   "file": "frontend/apps/pc-admin/src/views/sales/outbound/index.vue",
+   "line": 359,
+   "gated": true
+  },
+  {
+   "tag": "a-button",
+   "label": "删除",
+   "conds": [
+    "v-if=canDo(record, 'delete')"
+   ],
+   "file": "frontend/apps/pc-admin/src/views/sales/outbound/index.vue",
+   "line": 359,
+   "gated": true
+  },
+  {
+   "tag": "a-button",
+   "label": "<a-button type=\"link\" size=\"small\" class",
+   "conds": [
+    "v-if=!empty",
+    ":disabled=isLocked"
+   ],
+   "file": "frontend/apps/pc-admin/src/views/sales/pre-order/form.vue",
+   "line": 45,
+   "gated": true
+  },
+  {
+   "tag": "a-button",
+   "label": "编辑",
+   "conds": [
+    "v-if=rowStatus(record) === 0"
+   ],
+   "file": "frontend/apps/pc-admin/src/views/sales/pre-order/index.vue",
+   "line": 320,
+   "gated": true
+  },
+  {
+   "tag": "a-button",
+   "label": "更多",
+   "conds": [
+    "v-if=rowWorkflowActions(record).length"
+   ],
+   "file": "frontend/apps/pc-admin/src/views/sales/pre-order/index.vue",
+   "line": 320,
+   "gated": true
+  },
+  {
+   "tag": "a-menu-item",
+   "label": "{{ act.label }}",
+   "conds": [
+    "v-if=rowWorkflowActions(record).length"
+   ],
+   "file": "frontend/apps/pc-admin/src/views/sales/pre-order/index.vue",
+   "line": 320,
+   "gated": true
+  },
+  {
+   "tag": "a-button",
+   "label": "修改",
+   "conds": [
+    "v-if=!record.__ghost"
+   ],
+   "file": "frontend/apps/pc-admin/src/views/sales/price-track/index.vue",
+   "line": 122,
+   "gated": true
+  },
+  {
+   "tag": "a-button",
+   "label": "删除",
+   "conds": [
+    "v-if=!record.__ghost"
+   ],
+   "file": "frontend/apps/pc-admin/src/views/sales/price-track/index.vue",
+   "line": 122,
+   "gated": true
+  },
+  {
+   "tag": "a-button",
+   "label": "趋势",
+   "conds": [
+    "v-if=!record.__ghost"
+   ],
+   "file": "frontend/apps/pc-admin/src/views/sales/price-track/index.vue",
+   "line": 122,
+   "gated": true
+  },
+  {
+   "tag": "a-button",
+   "label": "<a-button type=\"link\" size=\"small\" class",
+   "conds": [
+    "v-if=!empty",
+    ":disabled=isLocked"
+   ],
+   "file": "frontend/apps/pc-admin/src/views/sales/retail/form.vue",
+   "line": 51,
+   "gated": true
+  },
+  {
+   "tag": "a-button",
+   "label": "查看",
+   "conds": [
+    "v-if=record && !record.__ghost"
+   ],
+   "file": "frontend/apps/pc-admin/src/views/sales/retail/index.vue",
+   "line": 211,
+   "gated": true
+  },
+  {
+   "tag": "a-button",
+   "label": "编辑",
+   "conds": [
+    "v-if=record && !record.__ghost",
+    "v-if=record.status === 0"
+   ],
+   "file": "frontend/apps/pc-admin/src/views/sales/retail/index.vue",
+   "line": 211,
+   "gated": true
+  },
+  {
+   "tag": "a-button",
+   "label": "删除",
+   "conds": [
+    "v-if=record && !record.__ghost",
+    "v-if=record.status === 0"
+   ],
+   "file": "frontend/apps/pc-admin/src/views/sales/retail/index.vue",
+   "line": 211,
+   "gated": true
+  },
+  {
+   "tag": "a-button",
+   "label": "取单",
+   "conds": [
+    "v-if=record && !record.__ghost",
+    "v-if=record.status === 2"
+   ],
+   "file": "frontend/apps/pc-admin/src/views/sales/retail/index.vue",
+   "line": 211,
+   "gated": true
+  },
+  {
+   "tag": "a-button",
+   "label": "更多",
+   "conds": [
+    "v-if=record && !record.__ghost",
+    "v-if=record.status > 0"
+   ],
+   "file": "frontend/apps/pc-admin/src/views/sales/retail/index.vue",
+   "line": 211,
+   "gated": true
+  },
+  {
+   "tag": "a-menu-item",
+   "label": "打印",
+   "conds": [
+    "v-if=record && !record.__ghost",
+    "v-if=record.status > 0"
+   ],
+   "file": "frontend/apps/pc-admin/src/views/sales/retail/index.vue",
+   "line": 211,
+   "gated": true
+  },
+  {
+   "tag": "a-menu-item",
+   "label": "复制",
+   "conds": [
+    "v-if=record && !record.__ghost",
+    "v-if=record.status > 0"
+   ],
+   "file": "frontend/apps/pc-admin/src/views/sales/retail/index.vue",
+   "line": 211,
+   "gated": true
+  },
+  {
+   "tag": "a-menu-item",
+   "label": "作废",
+   "conds": [
+    "v-if=record && !record.__ghost",
+    "v-if=record.status > 0",
+    "v-if=record.status !== 3"
+   ],
+   "file": "frontend/apps/pc-admin/src/views/sales/retail/index.vue",
+   "line": 211,
+   "gated": true
+  },
+  {
+   "tag": "a-button",
+   "label": "详情",
+   "conds": [],
+   "file": "frontend/apps/pc-admin/src/views/sales/return-apply/index.vue",
+   "line": 409,
+   "gated": false
+  },
+  {
+   "tag": "a-button",
+   "label": "编辑",
+   "conds": [
+    "v-if=record.status === 0"
+   ],
+   "file": "frontend/apps/pc-admin/src/views/sales/return-apply/index.vue",
+   "line": 409,
+   "gated": true
+  },
+  {
+   "tag": "a-button",
+   "label": "删除",
+   "conds": [
+    "v-if=record.status === 0"
+   ],
+   "file": "frontend/apps/pc-admin/src/views/sales/return-apply/index.vue",
+   "line": 409,
+   "gated": true
+  },
+  {
+   "tag": "a-button",
+   "label": "详情",
+   "conds": [],
+   "file": "frontend/apps/pc-admin/src/views/sales/return-doc/index.vue",
+   "line": 228,
+   "gated": false
+  },
+  {
+   "tag": "a-button",
+   "label": "编辑",
+   "conds": [
+    "v-if=record.status === 0"
+   ],
+   "file": "frontend/apps/pc-admin/src/views/sales/return-doc/index.vue",
+   "line": 228,
+   "gated": true
+  },
+  {
+   "tag": "a-button",
+   "label": "复制",
+   "conds": [
+    "v-if=record.status === 0"
+   ],
+   "file": "frontend/apps/pc-admin/src/views/sales/return-doc/index.vue",
+   "line": 228,
+   "gated": true
+  },
+  {
+   "tag": "a-button",
+   "label": "删除",
+   "conds": [
+    "v-if=record.status === 0"
+   ],
+   "file": "frontend/apps/pc-admin/src/views/sales/return-doc/index.vue",
+   "line": 228,
+   "gated": true
+  },
+  {
+   "tag": "a-button",
+   "label": "更多",
+   "conds": [
+    "v-if=record.status > 0"
+   ],
+   "file": "frontend/apps/pc-admin/src/views/sales/return-doc/index.vue",
+   "line": 228,
+   "gated": true
+  },
+  {
+   "tag": "a-menu-item",
+   "label": "审核通过",
+   "conds": [
+    "v-if=record.status > 0",
+    "v-if=record.status === 1"
+   ],
+   "file": "frontend/apps/pc-admin/src/views/sales/return-doc/index.vue",
+   "line": 228,
+   "gated": true
+  },
+  {
+   "tag": "a-menu-item",
+   "label": "审核拒绝",
+   "conds": [
+    "v-if=record.status > 0",
+    "v-if=record.status === 1"
+   ],
+   "file": "frontend/apps/pc-admin/src/views/sales/return-doc/index.vue",
+   "line": 228,
+   "gated": true
+  },
+  {
+   "tag": "a-menu-item",
+   "label": "完成",
+   "conds": [
+    "v-if=record.status > 0",
+    "v-if=record.status === 2"
+   ],
+   "file": "frontend/apps/pc-admin/src/views/sales/return-doc/index.vue",
+   "line": 228,
+   "gated": true
+  },
+  {
+   "tag": "a-menu-item",
+   "label": "取消",
+   "conds": [
+    "v-if=record.status > 0",
+    "v-if=record.status !== 3 && record.status !== 4"
+   ],
+   "file": "frontend/apps/pc-admin/src/views/sales/return-doc/index.vue",
+   "line": 228,
+   "gated": true
+  },
+  {
+   "tag": "a-button",
+   "label": "编辑",
+   "conds": [
+    "v-if=!record.__ghost"
+   ],
+   "file": "frontend/apps/pc-admin/src/views/sales/visit-exec/index.vue",
+   "line": 240,
+   "gated": true
+  },
+  {
+   "tag": "a-button",
+   "label": "删除",
+   "conds": [
+    "v-if=!record.__ghost"
+   ],
+   "file": "frontend/apps/pc-admin/src/views/sales/visit-exec/index.vue",
+   "line": 240,
+   "gated": true
+  },
+  {
+   "tag": "a-button",
+   "label": "编辑",
+   "conds": [
+    "v-if=!record.__ghost"
+   ],
+   "file": "frontend/apps/pc-admin/src/views/sales/visit-plan/index.vue",
+   "line": 222,
+   "gated": true
+  },
+  {
+   "tag": "a-button",
+   "label": "取消计划",
+   "conds": [
+    "v-if=!record.__ghost",
+    "v-if=record.status === 0 || record.status === 1"
+   ],
+   "file": "frontend/apps/pc-admin/src/views/sales/visit-plan/index.vue",
+   "line": 222,
+   "gated": true
+  },
+  {
+   "tag": "a-button",
+   "label": "删除",
+   "conds": [
+    "v-if=!record.__ghost"
+   ],
+   "file": "frontend/apps/pc-admin/src/views/sales/visit-plan/index.vue",
+   "line": 222,
+   "gated": true
+  },
+  {
+   "tag": "a-button",
+   "label": "{{ record.status === 1 ? '关闭' : '开启' }}",
+   "conds": [],
+   "file": "frontend/apps/pc-admin/src/views/set/accounting-period/index.vue",
+   "line": 115,
+   "gated": false
+  },
+  {
+   "tag": "a-button",
+   "label": "编辑",
+   "conds": [],
+   "file": "frontend/apps/pc-admin/src/views/set/initial-finance/index.vue",
+   "line": 291,
+   "gated": false
+  },
+  {
+   "tag": "a-button",
+   "label": "删除",
+   "conds": [],
+   "file": "frontend/apps/pc-admin/src/views/set/initial-finance/index.vue",
+   "line": 291,
+   "gated": false
+  },
+  {
+   "tag": "a-button",
+   "label": "修改",
+   "conds": [
+    "v-if=!record.__ghost"
+   ],
+   "file": "frontend/apps/pc-admin/src/views/set/initial-stock/index.vue",
+   "line": 194,
+   "gated": true
+  },
+  {
+   "tag": "a-button",
+   "label": "删除",
+   "conds": [
+    "v-if=!record.__ghost"
+   ],
+   "file": "frontend/apps/pc-admin/src/views/set/initial-stock/index.vue",
+   "line": 194,
+   "gated": true
+  },
+  {
+   "tag": "a-button",
+   "label": "编辑",
+   "conds": [],
+   "file": "frontend/apps/pc-admin/src/views/system/dict/index.vue",
+   "line": 229,
+   "gated": false
+  },
+  {
+   "tag": "a-button",
+   "label": "删除",
+   "conds": [],
+   "file": "frontend/apps/pc-admin/src/views/system/dict/index.vue",
+   "line": 229,
+   "gated": false
+  },
+  {
+   "tag": "a-button",
+   "label": "详情",
+   "conds": [
+    "v-if=!record.__ghost"
+   ],
+   "file": "frontend/apps/pc-admin/src/views/system/log/index.vue",
+   "line": 230,
+   "gated": true
+  },
+  {
+   "tag": "a-button",
+   "label": "编辑",
+   "conds": [],
+   "file": "frontend/apps/pc-admin/src/views/system/position/index.vue",
+   "line": 180,
+   "gated": false
+  },
+  {
+   "tag": "a-button",
+   "label": "部门关联",
+   "conds": [],
+   "file": "frontend/apps/pc-admin/src/views/system/position/index.vue",
+   "line": 180,
+   "gated": false
+  },
+  {
+   "tag": "a-button",
+   "label": "更多",
+   "conds": [],
+   "file": "frontend/apps/pc-admin/src/views/system/position/index.vue",
+   "line": 180,
+   "gated": false
+  },
+  {
+   "tag": "a-menu-item",
+   "label": "{{",
+   "conds": [],
+   "file": "frontend/apps/pc-admin/src/views/system/position/index.vue",
+   "line": 180,
+   "gated": false
+  },
+  {
+   "tag": "a-button",
+   "label": "删除",
+   "conds": [],
+   "file": "frontend/apps/pc-admin/src/views/system/position/index.vue",
+   "line": 377,
+   "gated": false
+  },
+  {
+   "tag": "a-button",
+   "label": "删除",
+   "conds": [
+    "v-if=!record.__ghost"
+   ],
+   "file": "frontend/apps/pc-admin/src/views/trade/cart/list.vue",
+   "line": 135,
+   "gated": true
+  },
+  {
+   "tag": "a-button",
+   "label": "配置",
+   "conds": [
+    "v-if=!record.__ghost"
+   ],
+   "file": "frontend/apps/pc-admin/src/views/trade/channel/config.vue",
+   "line": 196,
+   "gated": true
+  },
+  {
+   "tag": "a-button",
+   "label": "{{ record.status === 1 ? '禁用' : '启用' }}",
+   "conds": [
+    "v-if=!record.__ghost"
+   ],
+   "file": "frontend/apps/pc-admin/src/views/trade/channel/config.vue",
+   "line": 196,
+   "gated": true
+  },
+  {
+   "tag": "a-button",
+   "label": "初始化",
+   "conds": [
+    "v-if=!record.__ghost",
+    "v-if=!record.accessToken"
+   ],
+   "file": "frontend/apps/pc-admin/src/views/trade/channel/config.vue",
+   "line": 196,
+   "gated": true
+  },
+  {
+   "tag": "a-button",
+   "label": "同步",
+   "conds": [
+    "v-if=!record.__ghost"
+   ],
+   "file": "frontend/apps/pc-admin/src/views/trade/channel/config.vue",
+   "line": 196,
+   "gated": true
+  },
+  {
+   "tag": "a-button",
+   "label": "查看密钥",
+   "conds": [
+    "v-if=!record.__ghost"
+   ],
+   "file": "frontend/apps/pc-admin/src/views/trade/channel/config.vue",
+   "line": 196,
+   "gated": true
+  },
+  {
+   "tag": "a-button",
+   "label": "删除",
+   "conds": [
+    "v-if=!record.__ghost"
+   ],
+   "file": "frontend/apps/pc-admin/src/views/trade/channel/config.vue",
+   "line": 196,
+   "gated": true
+  },
+  {
+   "tag": "a-button",
+   "label": "重试",
+   "conds": [
+    "v-if=!record.__ghost",
+    "v-if=record.processStatus === 3"
+   ],
+   "file": "frontend/apps/pc-admin/src/views/trade/external-order/list.vue",
+   "line": 199,
+   "gated": true
+  },
+  {
+   "tag": "a-button",
+   "label": "查看订单",
+   "conds": [
+    "v-if=!record.__ghost",
+    "v-if=record.processStatus === 2"
+   ],
+   "file": "frontend/apps/pc-admin/src/views/trade/external-order/list.vue",
+   "line": 199,
+   "gated": true
+  },
+  {
+   "tag": "a-button",
+   "label": "重试",
+   "conds": [
+    "v-if=!record.__ghost && record.syncStatus === 2"
+   ],
+   "file": "frontend/apps/pc-admin/src/views/trade/inventory-sync/list.vue",
+   "line": 224,
+   "gated": true
+  },
+  {
+   "tag": "a-button",
+   "label": "审核",
+   "conds": [
+    "v-if=!record.__ghost",
+    ":disabled=!canApprove(record)"
+   ],
+   "file": "frontend/apps/pc-admin/src/views/trade/mall-order/list.vue",
+   "line": 901,
+   "gated": true
+  },
+  {
+   "tag": "a-button",
+   "label": "收款",
+   "conds": [
+    "v-if=!record.__ghost",
+    ":disabled=!canReceive(record)"
+   ],
+   "file": "frontend/apps/pc-admin/src/views/trade/mall-order/list.vue",
+   "line": 901,
+   "gated": true
+  },
+  {
+   "tag": "a-button",
+   "label": "终止",
+   "conds": [
+    "v-if=!record.__ghost",
+    ":disabled=!canTerminate(record)"
+   ],
+   "file": "frontend/apps/pc-admin/src/views/trade/mall-order/list.vue",
+   "line": 901,
+   "gated": true
+  },
+  {
+   "tag": "a-button",
+   "label": "更多",
+   "conds": [
+    "v-if=!record.__ghost"
+   ],
+   "file": "frontend/apps/pc-admin/src/views/trade/mall-order/list.vue",
+   "line": 901,
+   "gated": true
+  },
+  {
+   "tag": "a-menu-item",
+   "label": "详情",
+   "conds": [
+    "v-if=!record.__ghost"
+   ],
+   "file": "frontend/apps/pc-admin/src/views/trade/mall-order/list.vue",
+   "line": 901,
+   "gated": true
+  },
+  {
+   "tag": "a-menu-item",
+   "label": "发货",
+   "conds": [
+    "v-if=!record.__ghost",
+    ":disabled=!canShip(record)"
+   ],
+   "file": "frontend/apps/pc-admin/src/views/trade/mall-order/list.vue",
+   "line": 901,
+   "gated": true
+  },
+  {
+   "tag": "a-menu-item",
+   "label": "退款",
+   "conds": [
+    "v-if=!record.__ghost",
+    ":disabled=!canRefund(record)"
+   ],
+   "file": "frontend/apps/pc-admin/src/views/trade/mall-order/list.vue",
+   "line": 901,
+   "gated": true
+  },
+  {
+   "tag": "a-menu-item",
+   "label": "审核驳回",
+   "conds": [
+    "v-if=!record.__ghost",
+    ":disabled=!canReject(record)"
+   ],
+   "file": "frontend/apps/pc-admin/src/views/trade/mall-order/list.vue",
+   "line": 901,
+   "gated": true
+  },
+  {
+   "tag": "a-button",
+   "label": "查看",
+   "conds": [],
+   "file": "frontend/apps/pc-admin/src/views/wh/borrow-in/index.vue",
+   "line": 253,
+   "gated": false
+  },
+  {
+   "tag": "a-button",
+   "label": "修改",
+   "conds": [
+    "v-if=record.status === 0"
+   ],
+   "file": "frontend/apps/pc-admin/src/views/wh/borrow-in/index.vue",
+   "line": 253,
+   "gated": true
+  },
+  {
+   "tag": "a-button",
+   "label": "记账",
+   "conds": [
+    "v-if=record.status === 0 || record.status === 1"
+   ],
+   "file": "frontend/apps/pc-admin/src/views/wh/borrow-in/index.vue",
+   "line": 253,
+   "gated": true
+  },
+  {
+   "tag": "a-button",
+   "label": "借转采购",
+   "conds": [
+    "v-if=record.status === 2 || record.status === 3"
+   ],
+   "file": "frontend/apps/pc-admin/src/views/wh/borrow-in/index.vue",
+   "line": 253,
+   "gated": true
+  },
+  {
+   "tag": "a-button",
+   "label": "取消",
+   "conds": [
+    "v-if=record.status === 0 || record.status === 1"
+   ],
+   "file": "frontend/apps/pc-admin/src/views/wh/borrow-in/index.vue",
+   "line": 253,
+   "gated": true
+  },
+  {
+   "tag": "a-button",
+   "label": "删除",
+   "conds": [
+    "v-if=record.status === 0"
+   ],
+   "file": "frontend/apps/pc-admin/src/views/wh/borrow-in/index.vue",
+   "line": 253,
+   "gated": true
+  },
+  {
+   "tag": "a-button",
+   "label": "查看",
+   "conds": [],
+   "file": "frontend/apps/pc-admin/src/views/wh/borrow-out/index.vue",
+   "line": 252,
+   "gated": false
+  },
+  {
+   "tag": "a-button",
+   "label": "修改",
+   "conds": [
+    "v-if=record.status === 0"
+   ],
+   "file": "frontend/apps/pc-admin/src/views/wh/borrow-out/index.vue",
+   "line": 252,
+   "gated": true
+  },
+  {
+   "tag": "a-button",
+   "label": "记账",
+   "conds": [
+    "v-if=record.status === 0 || record.status === 1"
+   ],
+   "file": "frontend/apps/pc-admin/src/views/wh/borrow-out/index.vue",
+   "line": 252,
+   "gated": true
+  },
+  {
+   "tag": "a-button",
+   "label": "取消",
+   "conds": [
+    "v-if=record.status === 0 || record.status === 1"
+   ],
+   "file": "frontend/apps/pc-admin/src/views/wh/borrow-out/index.vue",
+   "line": 252,
+   "gated": true
+  },
+  {
+   "tag": "a-button",
+   "label": "归还",
+   "conds": [
+    "v-if=record.status === 2 || record.status === 3"
+   ],
+   "file": "frontend/apps/pc-admin/src/views/wh/borrow-out/index.vue",
+   "line": 252,
+   "gated": true
+  },
+  {
+   "tag": "a-button",
+   "label": "借转销售",
+   "conds": [
+    "v-if=record.status === 2 || record.status === 3"
+   ],
+   "file": "frontend/apps/pc-admin/src/views/wh/borrow-out/index.vue",
+   "line": 252,
+   "gated": true
+  },
+  {
+   "tag": "a-button",
+   "label": "删除",
+   "conds": [
+    "v-if=record.status === 0"
+   ],
+   "file": "frontend/apps/pc-admin/src/views/wh/borrow-out/index.vue",
+   "line": 252,
+   "gated": true
+  },
+  {
+   "tag": "a-button",
+   "label": "查看",
+   "conds": [],
+   "file": "frontend/apps/pc-admin/src/views/wh/move-order/index.vue",
+   "line": 165,
+   "gated": false
+  },
+  {
+   "tag": "a-button",
+   "label": "编辑",
+   "conds": [
+    "v-if=record.status === 0"
+   ],
+   "file": "frontend/apps/pc-admin/src/views/wh/move-order/index.vue",
+   "line": 165,
+   "gated": true
+  },
+  {
+   "tag": "a-button",
+   "label": "开始",
+   "conds": [
+    "v-if=record.status === 0"
+   ],
+   "file": "frontend/apps/pc-admin/src/views/wh/move-order/index.vue",
+   "line": 165,
+   "gated": true
+  },
+  {
+   "tag": "a-button",
+   "label": "执行",
+   "conds": [
+    "v-if=record.status === 1"
+   ],
+   "file": "frontend/apps/pc-admin/src/views/wh/move-order/index.vue",
+   "line": 165,
+   "gated": true
+  },
+  {
+   "tag": "a-button",
+   "label": "取消",
+   "conds": [
+    "v-if=record.status === 0 || record.status === 1"
+   ],
+   "file": "frontend/apps/pc-admin/src/views/wh/move-order/index.vue",
+   "line": 165,
+   "gated": true
+  },
+  {
+   "tag": "a-button",
+   "label": "删除",
+   "conds": [
+    "v-if=record.status === 0"
+   ],
+   "file": "frontend/apps/pc-admin/src/views/wh/move-order/index.vue",
+   "line": 165,
+   "gated": true
+  },
+  {
+   "tag": "a-button",
+   "label": "查看",
+   "conds": [],
+   "file": "frontend/apps/pc-admin/src/views/wh/picking-order/index.vue",
+   "line": 166,
+   "gated": false
+  },
+  {
+   "tag": "a-button",
+   "label": "编辑",
+   "conds": [
+    "v-if=record.status === 0"
+   ],
+   "file": "frontend/apps/pc-admin/src/views/wh/picking-order/index.vue",
+   "line": 166,
+   "gated": true
+  },
+  {
+   "tag": "a-button",
+   "label": "开始拣货",
+   "conds": [
+    "v-if=record.status === 0"
+   ],
+   "file": "frontend/apps/pc-admin/src/views/wh/picking-order/index.vue",
+   "line": 166,
+   "gated": true
+  },
+  {
+   "tag": "a-button",
+   "label": "完成拣货",
+   "conds": [
+    "v-if=record.status === 1"
+   ],
+   "file": "frontend/apps/pc-admin/src/views/wh/picking-order/index.vue",
+   "line": 166,
+   "gated": true
+  },
+  {
+   "tag": "a-button",
+   "label": "取消",
+   "conds": [
+    "v-if=record.status === 0 || record.status === 1"
+   ],
+   "file": "frontend/apps/pc-admin/src/views/wh/picking-order/index.vue",
+   "line": 166,
+   "gated": true
+  },
+  {
+   "tag": "a-button",
+   "label": "删除",
+   "conds": [
+    "v-if=record.status === 0"
+   ],
+   "file": "frontend/apps/pc-admin/src/views/wh/picking-order/index.vue",
+   "line": 166,
+   "gated": true
+  },
+  {
+   "tag": "a-button",
+   "label": "<a-button v-if=\"!empty",
+   "conds": [
+    "v-if=!empty",
+    ":disabled=isLocked"
+   ],
+   "file": "frontend/apps/pc-admin/src/views/wh/putaway-order/form/index.vue",
+   "line": 27,
+   "gated": true
+  },
+  {
+   "tag": "a-button",
+   "label": "<a-button v-else type",
+   "conds": [
+    "v-if=!empty",
+    ":disabled=isLocked"
+   ],
+   "file": "frontend/apps/pc-admin/src/views/wh/putaway-order/form/index.vue",
+   "line": 27,
+   "gated": true
+  },
+  {
+   "tag": "a-button",
+   "label": "查看",
+   "conds": [],
+   "file": "frontend/apps/pc-admin/src/views/wh/putaway-order/index.vue",
+   "line": 56,
+   "gated": false
+  },
+  {
+   "tag": "a-button",
+   "label": "生成质检单",
+   "conds": [],
+   "file": "frontend/apps/pc-admin/src/views/wh/putaway-order/index.vue",
+   "line": 56,
+   "gated": false
+  },
+  {
+   "tag": "a-button",
+   "label": "开始上架",
+   "conds": [
+    "v-if=(record.status || 0) === 0"
+   ],
+   "file": "frontend/apps/pc-admin/src/views/wh/putaway-order/index.vue",
+   "line": 56,
+   "gated": true
+  },
+  {
+   "tag": "a-button",
+   "label": "确认上架",
+   "conds": [
+    "v-if=(record.status || 0) === 1"
+   ],
+   "file": "frontend/apps/pc-admin/src/views/wh/putaway-order/index.vue",
+   "line": 56,
+   "gated": true
+  },
+  {
+   "tag": "a-button",
+   "label": "删除",
+   "conds": [
+    "v-if=(record.status || 0) === 0"
+   ],
+   "file": "frontend/apps/pc-admin/src/views/wh/putaway-order/index.vue",
+   "line": 56,
+   "gated": true
+  },
+  {
+   "tag": "a-button",
+   "label": "<a-button v-if=\"!empty",
+   "conds": [
+    "v-if=!empty",
+    ":disabled=isLocked"
+   ],
+   "file": "frontend/apps/pc-admin/src/views/wh/receiving-order/form/index.vue",
+   "line": 28,
+   "gated": true
+  },
+  {
+   "tag": "a-button",
+   "label": "<a-button v-else type",
+   "conds": [
+    "v-if=!empty",
+    ":disabled=isLocked"
+   ],
+   "file": "frontend/apps/pc-admin/src/views/wh/receiving-order/form/index.vue",
+   "line": 28,
+   "gated": true
+  },
+  {
+   "tag": "a-button",
+   "label": "查看",
+   "conds": [],
+   "file": "frontend/apps/pc-admin/src/views/wh/receiving-order/index.vue",
+   "line": 112,
+   "gated": false
+  },
+  {
+   "tag": "a-button",
+   "label": "生成质检单",
+   "conds": [],
+   "file": "frontend/apps/pc-admin/src/views/wh/receiving-order/index.vue",
+   "line": 112,
+   "gated": false
+  },
+  {
+   "tag": "a-button",
+   "label": "开始收货",
+   "conds": [
+    "v-if=record.status === 0"
+   ],
+   "file": "frontend/apps/pc-admin/src/views/wh/receiving-order/index.vue",
+   "line": 112,
+   "gated": true
+  },
+  {
+   "tag": "a-button",
+   "label": "确认收货",
+   "conds": [
+    "v-if=record.status === 1"
+   ],
+   "file": "frontend/apps/pc-admin/src/views/wh/receiving-order/index.vue",
+   "line": 112,
+   "gated": true
+  },
+  {
+   "tag": "a-button",
+   "label": "删除",
+   "conds": [
+    "v-if=record.status === 0"
+   ],
+   "file": "frontend/apps/pc-admin/src/views/wh/receiving-order/index.vue",
+   "line": 112,
+   "gated": true
+  },
+  {
+   "tag": "a-button",
+   "label": "<a-button v-if=\"!empt",
+   "conds": [
+    "v-if=!empty",
+    ":disabled=isLocked"
+   ],
+   "file": "frontend/apps/pc-admin/src/views/wh/shipping-order/form/index.vue",
+   "line": 53,
+   "gated": true
+  },
+  {
+   "tag": "a-button",
+   "label": "<a-button v-else typ",
+   "conds": [
+    "v-if=!empty",
+    ":disabled=isLocked"
+   ],
+   "file": "frontend/apps/pc-admin/src/views/wh/shipping-order/form/index.vue",
+   "line": 53,
+   "gated": true
+  },
+  {
+   "tag": "a-button",
+   "label": "查看",
+   "conds": [],
+   "file": "frontend/apps/pc-admin/src/views/wh/shipping-order/index.vue",
+   "line": 161,
+   "gated": false
+  },
+  {
+   "tag": "a-button",
+   "label": "编辑",
+   "conds": [
+    "v-if=record.status === 0"
+   ],
+   "file": "frontend/apps/pc-admin/src/views/wh/shipping-order/index.vue",
+   "line": 161,
+   "gated": true
+  },
+  {
+   "tag": "a-button",
+   "label": "删除",
+   "conds": [
+    "v-if=record.status === 0"
+   ],
+   "file": "frontend/apps/pc-admin/src/views/wh/shipping-order/index.vue",
+   "line": 161,
+   "gated": true
+  },
+  {
+   "tag": "a-button",
+   "label": "设计",
+   "conds": [],
+   "file": "frontend/apps/pc-admin/src/views/workflow/designer/index.vue",
+   "line": 182,
+   "gated": false
+  },
+  {
+   "tag": "a-button",
+   "label": "发布",
+   "conds": [
+    "v-if=!record.enabled"
+   ],
+   "file": "frontend/apps/pc-admin/src/views/workflow/designer/index.vue",
+   "line": 182,
+   "gated": true
+  },
+  {
+   "tag": "a-button",
+   "label": "停用",
+   "conds": [],
+   "file": "frontend/apps/pc-admin/src/views/workflow/designer/index.vue",
+   "line": 182,
+   "gated": false
+  },
+  {
+   "tag": "a-button",
+   "label": "删除",
+   "conds": [],
+   "file": "frontend/apps/pc-admin/src/views/workflow/designer/index.vue",
+   "line": 182,
+   "gated": false
+  },
+  {
+   "tag": "a-button",
+   "label": "查看详情",
+   "conds": [],
+   "file": "frontend/apps/pc-admin/src/views/workflow/instance-monitor.vue",
+   "line": 233,
+   "gated": false
+  },
+  {
+   "tag": "a-button",
+   "label": "流程图",
+   "conds": [],
+   "file": "frontend/apps/pc-admin/src/views/workflow/instance-monitor.vue",
+   "line": 233,
+   "gated": false
+  },
+  {
+   "tag": "a-button",
+   "label": "流程干预",
+   "conds": [
+    "v-if=canIntervene(record)"
+   ],
+   "file": "frontend/apps/pc-admin/src/views/workflow/instance-monitor.vue",
+   "line": 233,
+   "gated": true
+  },
+  {
+   "tag": "a-menu-item",
+   "label": "{{ item.label }}",
+   "conds": [
+    "v-if=canIntervene(record)"
+   ],
+   "file": "frontend/apps/pc-admin/src/views/workflow/instance-monitor.vue",
+   "line": 233,
+   "gated": true
+  },
+  {
+   "tag": "a-button",
+   "label": "查看详情",
+   "conds": [],
+   "file": "frontend/apps/pc-admin/src/views/workflow/task-management.vue",
+   "line": 354,
+   "gated": false
+  },
+  {
+   "tag": "a-button",
+   "label": "审批",
+   "conds": [
+    "v-if=activeTab === 'todo'"
+   ],
+   "file": "frontend/apps/pc-admin/src/views/workflow/task-management.vue",
+   "line": 354,
+   "gated": true
+  },
+  {
+   "tag": "a-button",
+   "label": "转办",
+   "conds": [
+    "v-if=activeTab === 'todo'"
+   ],
+   "file": "frontend/apps/pc-admin/src/views/workflow/task-management.vue",
+   "line": 354,
+   "gated": true
+  }
+ ]
+}

@@ -1,6 +1,10 @@
 package cn.aiedge.erp.payment.service.integration;
 
 import cn.aiedge.common.exception.BusinessException;
+import cn.aiedge.erp.finance.mapper.PayableMapper;
+import cn.aiedge.erp.finance.mapper.ReceivableMapper;
+import cn.aiedge.erp.finance.model.entity.Payable;
+import cn.aiedge.erp.finance.model.entity.Receivable;
 import cn.aiedge.erp.payment.entity.Payment;
 import cn.aiedge.erp.payment.entity.Receipt;
 import cn.aiedge.erp.payment.service.CapitalFlowService;
@@ -9,11 +13,14 @@ import cn.aiedge.erp.payment.service.ReceiptService;
 import cn.aiedge.erp.payment.service.WriteOffService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
+import java.util.List;
+import java.util.Optional;
 
 /**
  * 业务模块集成服务
@@ -48,6 +55,16 @@ public class PaymentBusinessIntegrationService {
     private final WriteOffService writeOffService;
     private final PaymentAccountingService paymentAccountingService;
 
+    /** 应收/应付查询（核销目标解析用；数据读写仍留在财务模块内部）。 */
+    private final ReceivableMapper receivableMapper;
+    private final PayableMapper payableMapper;
+
+    /**
+     * 业务单据 → 应收/应付来源 的解析端口；实现由业务模块提供（销售侧解析销售订单→出库单）。
+     * 用 {@link ObjectProvider} 容忍「实现不存在」（模块未部署/未接入）⇒ 解析为空、不核销。
+     */
+    private final ObjectProvider<BusinessArapSourceResolver> arapSourceResolvers;
+
     // ==================== 收款单集成 ====================
 
     /**
@@ -62,11 +79,16 @@ public class PaymentBusinessIntegrationService {
         Receipt receipt = buildReceipt(orderId, orderNo, customerId, customerName, amount, "SALE_ORDER");
         receipt = receiptService.createReceipt(receipt, null);
 
+        // A类（已接线）：销售回款的应收由销售侧按「SALE_SHIPMENT + 出库单ID」建立，
+        // 而此处拿到的是销售订单ID ⇒ 经解析端口 orderId→出库单→应收，唯一命中才核销；
+        // 未出库/未建应收/命中多张时返回 null（保持不核销）并 debug，不阻断单据。
+        Long receivableId = resolveReceivableId("SALE_ORDER", orderId);
+
         // 通知财务模块创建应收账款
         try {
             paymentAccountingService.postReceiptVoucher(
                     receipt.getId(), receipt.getReceiptNo(),
-                    String.valueOf(customerId), customerName, amount, null);
+                    String.valueOf(customerId), customerName, amount, receivableId);
         } catch (Exception e) {
             // 记账失败必须让单据整体回滚，不允许「单据已建、应收/应付与凭证缺失」的中间态
             // （对齐 SAP FI/MM 的同一 LUW 语义）。原实现仅 log.warn，调用方看到的仍是成功。
@@ -90,6 +112,8 @@ public class PaymentBusinessIntegrationService {
         receipt = receiptService.createReceipt(receipt, null);
 
         try {
+            // B类（保持 null）：采购退货已由采购侧按 PURCHASE_RETURN 冲减应付（负数应付），
+            // 本单只是「供应商退现金」的收款，不对应任何应收 ⇒ 无核销对象，刻意不核销。
             paymentAccountingService.postReceiptVoucher(
                     receipt.getId(), receipt.getReceiptNo(),
                     String.valueOf(supplierId), supplierName, amount, null);
@@ -115,6 +139,8 @@ public class PaymentBusinessIntegrationService {
         receipt = receiptService.createReceipt(receipt, null);
 
         try {
+            // B类（保持 null）：资产处置收款未走 createReceivableFromBusiness，不存在对应应收
+            // ⇒ 无核销对象，刻意不核销。
             paymentAccountingService.postReceiptVoucher(
                     receipt.getId(), receipt.getReceiptNo(),
                     String.valueOf(customerId), customerName, amount, null);
@@ -140,6 +166,8 @@ public class PaymentBusinessIntegrationService {
         receipt = receiptService.createReceipt(receipt, null);
 
         try {
+            // B类（保持 null）：员工退还是预支冲回，未建立任何应收（甚至无客户主体）
+            // ⇒ 无核销对象，刻意不核销。
             paymentAccountingService.postReceiptVoucher(
                     receipt.getId(), receipt.getReceiptNo(),
                     String.valueOf(employeeId), employeeName, amount, null);
@@ -166,10 +194,17 @@ public class PaymentBusinessIntegrationService {
         Payment payment = buildPayment(orderId, orderNo, supplierId, supplierName, amount, "PURCHASE_ORDER");
         payment = paymentService.createPayment(payment, null);
 
+        // A类（已接线，当前依赖实现缺失 ⇒ 暂不核销）：采购付款的应付由采购侧按
+        // 「PURCHASE_RECEIPT + 收货单ID」建立，而此处拿到的是采购订单ID ⇒ 经解析端口
+        // orderId→收货单→应付，唯一命中才核销。erp-purchase 尚未提供该端口实现
+        // （本次改动范围不含采购模块）⇒ resolvePayableId 返回 null、保持不核销并 debug；
+        // 实现方接入后本行自动生效，无需再改财务侧代码。
+        Long payableId = resolvePayableId("PURCHASE_ORDER", orderId);
+
         try {
             paymentAccountingService.postPaymentVoucher(
                     payment.getId(), payment.getPaymentNo(),
-                    String.valueOf(supplierId), supplierName, amount, null);
+                    String.valueOf(supplierId), supplierName, amount, payableId);
         } catch (Exception e) {
             // 记账失败必须让单据整体回滚，不允许「单据已建、应收/应付与凭证缺失」的中间态
             // （对齐 SAP FI/MM 的同一 LUW 语义）。原实现仅 log.warn，调用方看到的仍是成功。
@@ -192,6 +227,8 @@ public class PaymentBusinessIntegrationService {
         payment = paymentService.createPayment(payment, null);
 
         try {
+            // B类（保持 null）：销售退货只按 SALE_RETURN_* 冲减收入/应收（红字凭证），
+            // 不产生应付 ⇒ 无核销对象，刻意不核销。
             paymentAccountingService.postPaymentVoucher(
                     payment.getId(), payment.getPaymentNo(),
                     String.valueOf(customerId), customerName, amount, null);
@@ -217,6 +254,8 @@ public class PaymentBusinessIntegrationService {
         payment = paymentService.createPayment(payment, null);
 
         try {
+            // B类（保持 null）：费用支付未走 createPayableFromBusiness，不产生应付
+            // ⇒ 无核销对象，刻意不核销。
             paymentAccountingService.postPaymentVoucher(
                     payment.getId(), payment.getPaymentNo(),
                     String.valueOf(employeeId), employeeName, amount, null);
@@ -242,6 +281,8 @@ public class PaymentBusinessIntegrationService {
         payment = paymentService.createPayment(payment, null);
 
         try {
+            // B类（保持 null）：资产购置付款未走 createPayableFromBusiness，不产生应付
+            // ⇒ 无核销对象，刻意不核销。
             paymentAccountingService.postPaymentVoucher(
                     payment.getId(), payment.getPaymentNo(),
                     String.valueOf(supplierId), supplierName, amount, null);
@@ -315,6 +356,69 @@ public class PaymentBusinessIntegrationService {
         capitalFlowService.recordPaymentFlow(payment);
 
         return payment;
+    }
+
+    // ==================== 核销目标解析 ====================
+
+    /**
+     * 解析业务单据对应的<b>应收</b>ID，供 {@code postReceiptVoucher} 末参使用。
+     *
+     * <p>链路：业务单据ID →（{@link BusinessArapSourceResolver}，业务模块实现）→ 可能的应收来源
+     * {sourceType, sourceId} →（{@link ReceivableMapper#findBySourceTypeAndSourceId}）→ 应收ID。</p>
+     *
+     * <p><b>只在目标唯一时才返回</b>：来源为空（尚未建应收 / 端口无实现）或命中应收数 ≠ 1
+     * （一张订单多次出库、部分未记账等）一律返回 {@code null} 并打 debug 日志，由调用点保持
+     * 「不核销」。<b>绝不猜一张核销</b> —— 核销到错误单据比不核销更糟；也绝不抛异常，
+     * 「尚未建应收」是正常状态，不应阻断单据。</p>
+     */
+    private Long resolveReceivableId(String businessSourceType, Long businessId) {
+        List<BusinessArapSourceResolver.ArapSource> sources = arapSourceResolvers.stream()
+                .filter(r -> r.supports(businessSourceType))
+                .flatMap(r -> r.resolveReceivableSources(businessId).stream())
+                .toList();
+        if (sources.isEmpty()) {
+            log.debug("未解析到应收来源，本单暂不核销应收: businessSourceType={}, businessId={}",
+                    businessSourceType, businessId);
+            return null;
+        }
+        List<Long> receivableIds = sources.stream()
+                .map(s -> receivableMapper.findBySourceTypeAndSourceId(s.sourceType(), s.sourceId()))
+                .flatMap(Optional::stream)
+                .map(Receivable::getId)
+                .toList();
+        if (receivableIds.size() != 1) {
+            log.debug("应收尚未建立或不唯一，本单暂不核销应收: businessSourceType={}, businessId={}, 命中应收数={}",
+                    businessSourceType, businessId, receivableIds.size());
+            return null;
+        }
+        return receivableIds.get(0);
+    }
+
+    /**
+     * 解析业务单据对应的<b>应付</b>ID，语义与 {@link #resolveReceivableId} 完全对称
+     * （目标不唯一或尚未建应付即返回 {@code null}，不猜、不抛）。
+     */
+    private Long resolvePayableId(String businessSourceType, Long businessId) {
+        List<BusinessArapSourceResolver.ArapSource> sources = arapSourceResolvers.stream()
+                .filter(r -> r.supports(businessSourceType))
+                .flatMap(r -> r.resolvePayableSources(businessId).stream())
+                .toList();
+        if (sources.isEmpty()) {
+            log.debug("未解析到应付来源，本单暂不核销应付: businessSourceType={}, businessId={}",
+                    businessSourceType, businessId);
+            return null;
+        }
+        List<Long> payableIds = sources.stream()
+                .map(s -> payableMapper.findBySourceTypeAndSourceId(s.sourceType(), s.sourceId()))
+                .flatMap(Optional::stream)
+                .map(Payable::getId)
+                .toList();
+        if (payableIds.size() != 1) {
+            log.debug("应付尚未建立或不唯一，本单暂不核销应付: businessSourceType={}, businessId={}, 命中应付数={}",
+                    businessSourceType, businessId, payableIds.size());
+            return null;
+        }
+        return payableIds.get(0);
     }
 
     // ==================== 内部构建方法 ====================

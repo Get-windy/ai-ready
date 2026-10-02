@@ -219,8 +219,10 @@
                   >
                     查看
                   </a-button>
+                  <!-- 与批量入口同口径：已收满（无待收数量）或订单已取消(4)/已完成(6)的行不给「收货」，
+                       否则只会生成一张 0 明细的草稿《采购入库单》 -->
                   <a-button
-                    v-if="activeTab === 'doc'"
+                    v-if="activeTab === 'doc' && Number(record.unreceiveQuantity ?? 0) > 0 && record.status !== 4 && record.status !== 6"
                     type="link"
                     size="small"
                     @click="handleReceiveOne(record)"
@@ -391,6 +393,8 @@ interface QueryFieldDef {
   /** numberRange：自定义数字字段用「最小 / 最大」区间（与《采购单据查询》同口径） */
   type: 'input' | 'select' | 'number' | 'numberRange'
   options?: Array<{ label: string; value: any }>
+  /** 输入框占位文案（模板按 `field.placeholder || 默认` 展示） */
+  placeholder?: string
 }
 const STATUS_OPTIONS = Object.keys(ORDER_STATUS_MAP).map(k => ({ label: ORDER_STATUS_MAP[Number(k)].label, value: Number(k) }))
 
@@ -498,7 +502,8 @@ const renderQueryFields = computed(() =>
     .map(f => ({
       key: f.key,
       label: f.label,
-      ...(activeDefs.value[f.key] || { type: 'input' as const }),
+      // 回退分支也要带上 placeholder（否则联合类型里缺该属性，模板取 field.placeholder 报错）
+      ...(activeDefs.value[f.key] || { type: 'input' as const, placeholder: undefined }),
     })))
 
 function isButtonEnabled(key: string): boolean {

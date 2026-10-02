@@ -272,7 +272,11 @@ public class ChannelOrderService {
             throw new DmsBusinessException("渠道编码 " + code + " 在多个租户下存在，回调必须携带 tenantId");
         }
 
-        Long tenantId = channel.getTenantId() == null ? 0L : channel.getTenantId();
+        // 原为 channel.getTenantId() == null ? 0L : channel.getTenantId()（猜租户），2026-10-02 按 T2.3 改为 fail-fast
+        if (channel.getTenantId() == null) {
+            throw new cn.aiedge.common.exception.BusinessException(401, "无法确定当前租户，请重新登录");
+        }
+        Long tenantId = channel.getTenantId();
         // 无登录会话：显式指定租户上下文，保证后续读写落在渠道所属租户
         MyBatisPlusConfig.setTempTenantId(tenantId);
         try {

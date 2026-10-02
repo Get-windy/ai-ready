@@ -1,5 +1,6 @@
 package cn.aiedge.erp.invoice.service.impl;
 
+import cn.aiedge.common.exception.BusinessException;
 import cn.aiedge.common.serial.BizNumberGeneratorService;
 import cn.aiedge.erp.invoice.model.entity.Invoice;
 import cn.aiedge.erp.invoice.model.entity.InvoiceApplication;
@@ -43,7 +44,16 @@ public class InvoiceServiceImpl implements InvoiceService {
     @Override
     public Invoice updateInvoice(Long invoiceId, Invoice payload) {
         Invoice existing = invoiceRepository.findById(invoiceId)
-                .orElseThrow(() -> new IllegalArgumentException("发票不存在: " + invoiceId));
+                .orElseThrow(() -> BusinessException.notFound("发票不存在: " + invoiceId));
+
+        // 状态守卫（原先完全没有）：已付款/部分付款的发票金额与抬头已经进了往来对账；
+        // 已作废/已取消/已冲红的发票是终态。两者都不允许再改。
+        assertNotTerminal(existing, "修改");
+        if (existing.getPaymentStatus() != null
+                && (existing.getPaymentStatus().isPaid() || existing.getPaymentStatus().isPartiallyPaid())) {
+            throw BusinessException.badRequest("已付款或部分付款的发票不能修改，当前付款状态: "
+                    + existing.getPaymentStatus().getDescription());
+        }
 
         // 部分更新语义：只覆盖请求里**显式携带（非 null）**的字段，未传字段保持原值。
         // 走 Jackson 合并而非逐字段赋值，避免字段数量增长时漏搬（本实体 60+ 字段）。
@@ -162,7 +172,6 @@ public class InvoiceServiceImpl implements InvoiceService {
         invoice.setSupplierPhone(application.getSupplierPhone());
         invoice.setSupplierBankAccount(application.getSupplierBankAccount());
         invoice.setCurrencyCode(application.getCurrencyCode());
-        invoice.setExchangeRate(application.getExchangeRate());
         invoice.setSubtotalAmount(application.getSubtotalAmount());
         invoice.setTaxAmount(application.getTaxAmount());
         invoice.setDiscountAmount(application.getDiscountAmount());
@@ -275,6 +284,13 @@ public class InvoiceServiceImpl implements InvoiceService {
         Optional<Invoice> optionalInvoice = invoiceRepository.findById(invoiceId);
         if (optionalInvoice.isPresent()) {
             Invoice invoice = optionalInvoice.get();
+            // 状态守卫（原先完全没有）：已作废/已冲红不能再作废；已付款要走冲红(credit)而不是作废
+            assertNotTerminal(invoice, "作废");
+            if (invoice.getPaymentStatus() != null
+                    && (invoice.getPaymentStatus().isPaid() || invoice.getPaymentStatus().isPartiallyPaid())) {
+                throw BusinessException.badRequest("已付款或部分付款的发票不能作废，请改用冲红，当前付款状态: "
+                        + invoice.getPaymentStatus().getDescription());
+            }
             invoice.setInvoiceStatus(InvoiceStatus.VOIDED);
             invoice.setNotes("作废原因: " + reason);
             invoice.setDeletedBy(voidedBy.toString());
@@ -291,6 +307,9 @@ public class InvoiceServiceImpl implements InvoiceService {
         Optional<Invoice> optionalInvoice = invoiceRepository.findById(invoiceId);
         if (optionalInvoice.isPresent()) {
             Invoice originalInvoice = optionalInvoice.get();
+            // 冲红守卫（原先完全没有）：已冲红/已作废/已取消是终态。
+            // 已冲红的发票再冲一次会重复生成红字发票（同一张原票冲两遍），金额重复挂账。
+            assertNotTerminal(originalInvoice, "冲红");
             
             // 创建冲红发票
             Invoice creditInvoice = new Invoice();
@@ -309,7 +328,6 @@ public class InvoiceServiceImpl implements InvoiceService {
             creditInvoice.setSupplierPhone(originalInvoice.getSupplierPhone());
             creditInvoice.setSupplierBankAccount(originalInvoice.getSupplierBankAccount());
             creditInvoice.setCurrencyCode(originalInvoice.getCurrencyCode());
-            creditInvoice.setExchangeRate(originalInvoice.getExchangeRate());
             creditInvoice.setSubtotalAmount(originalInvoice.getSubtotalAmount().negate());
             creditInvoice.setTaxAmount(originalInvoice.getTaxAmount().negate());
             creditInvoice.setDiscountAmount(originalInvoice.getDiscountAmount() != null ? 
@@ -518,5 +536,18 @@ public class InvoiceServiceImpl implements InvoiceService {
     public boolean permanentlyDeleteInvoice(Long invoiceId) {
         invoiceRepository.deleteById(invoiceId);
         return true;
+    }
+
+    /** 终态（已取消/已冲红/已作废）发票不允许再做任何修改类动作 */
+    private void assertNotTerminal(Invoice invoice, String action) {
+        InvoiceStatus st = invoice.getInvoiceStatus();
+        if (st == null) {
+            return;
+        }
+        for (InvoiceStatus t : InvoiceStatus.getTerminalStatuses()) {
+            if (t == st) {
+                throw BusinessException.badRequest("发票当前状态不允许" + action + ": " + st.getChineseName());
+            }
+        }
     }
 }

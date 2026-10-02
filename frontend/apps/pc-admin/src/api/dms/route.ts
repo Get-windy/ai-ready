@@ -32,6 +32,29 @@ export interface DmsRoutePlanRequest {
   visitedCount?: number
   vehicleType?: number
   plateNo?: string
+  /** 单车载重上限（启用容量约束时使用） */
+  vehicleCapacity?: number
+  /** 可用车辆数（不足时部分点位进入 unassigned） */
+  vehicleCount?: number
+  /** 出发时刻 "HH:mm"（时间窗约束用） */
+  departureTime?: string
+  /** 显式启用容量/时间窗约束 */
+  enableConstraints?: boolean
+  /** 多起点（不传则用 origin） */
+  origins?: DmsCoordinate[]
+  /** 多车型清单（按「能装下的最小车型」分配） */
+  vehicles?: DmsVehicleSpec[]
+  /** 硬时间窗：true 时晚于时间窗的点移出排程并进入 unassigned（默认软约束，仅告警） */
+  hardTimeWindow?: boolean
+}
+
+/** 多车型规格 */
+export interface DmsVehicleSpec {
+  name?: string
+  /** 载重上限 */
+  capacity?: number
+  /** 可用数量 */
+  count?: number
 }
 
 export interface DmsRouteStop {
@@ -44,6 +67,38 @@ export interface DmsRouteStop {
   distanceFromPrev?: number
   durationFromPrev?: number
   sourceIndex?: number
+  /** 所属批次（第几辆车，启用容量/时间窗约束时有值） */
+  batchNo?: number
+  /** 需求量（后端 BigDecimal） */
+  demand?: number | string | null
+  /** 时间窗开始 "HH:mm" */
+  timeWindowStart?: string
+  /** 时间窗结束 "HH:mm" */
+  timeWindowEnd?: string
+  /** 预计到达时刻 "HH:mm"（启用约束时有值） */
+  eta?: string
+}
+
+/** 车辆分批结果（VRP：一车一批） */
+export interface DmsRouteBatch {
+  /** 批次号，从 1 开始（即第几辆车） */
+  batchNo: number
+  /** 本批载量合计 */
+  load?: number | string | null
+  totalDistance?: number
+  totalDuration?: number
+  /** 起点下标（多起点时指明从哪个出发点出发） */
+  originIndex?: number | null
+  /** 起点地址快照 */
+  originAddress?: string
+  /** 分配车型名称 */
+  vehicleName?: string
+  /** 该车型载重上限 */
+  capacity?: number | string | null
+  /** 本批点位（含批内 ETA） */
+  stops?: DmsRouteStop[]
+  /** 本批路线坐标（绘图用） */
+  routePoints?: Array<{ lat: number; lng: number; address?: string }>
 }
 
 export interface DmsRoutePlanResult {
@@ -62,6 +117,16 @@ export interface DmsRoutePlanResult {
   steps?: Array<{ fromIndex: number; toIndex: number; instruction?: string; distance?: number; duration?: number; roadName?: string }>
   optimizedOrder?: number[]
   stops?: DmsRouteStop[]
+  /** 车辆分批结果（启用容量/时间窗约束时有值；一车一批） */
+  batches?: DmsRouteBatch[]
+  /** 约束告警（晚于时间窗、超出载重、车辆数不足等，不阻断规划） */
+  warnings?: string[]
+  /** 未能排入的点位（硬时间窗超窗 / 无合适车型 / 超出车辆数） */
+  unassigned?: DmsRouteStop[]
+  /** 分段时长来源：MAP-地图服务路网时长 ESTIMATE-按平均时速估算 */
+  durationSource?: string
+  /** 原始地图服务返回的完整 JSON */
+  rawResponse?: string
 }
 
 export interface DmsGeocodeCandidate {
@@ -161,6 +226,10 @@ export interface DmsRouteConfig {
   configKey: string
   /** 按当前来源生成的配置指引（下一步去哪配） */
   hint: string
+  /** 前端底图用高德 JS SDK Key（明文返回，留空时前端回退自研矢量画布） */
+  jsKey?: string
+  /** JS SDK Key 是否已配置 */
+  jsKeyConfigured?: boolean
   providers: DmsRouteProviderStatus[]
   coordSystem: string
   travelModes: string[]
@@ -213,7 +282,8 @@ export const routeApi = {
     lat?: number
     lng?: number
     points?: Array<{ lat: number; lng: number; address?: string }>
-    fenceId?: number
+    /** 围栏 ID（后端 Long，雪花 ID 以字符串下发，故兼容 string） */
+    fenceId?: number | string
     fenceType?: string
     centerLat?: number
     centerLng?: number
@@ -299,13 +369,25 @@ export interface DeliveryRoute {
   deliveryPersonName: string
   vehicleId?: number
   vehicleNo?: string
+  /** 所属电子围栏 */
+  fenceId?: number | null
+  fenceName?: string | null
+  /** 1-自动归集点位 */
+  autoCollect?: number
+  /** 仅保存请求使用（后端 DeliveryRouteSaveDTO.clearFence）：true 表示清空所属围栏；查询响应不返回 */
+  clearFence?: boolean
   planDate?: string
   totalPoints?: number
   completedPoints?: number
   failedPoints?: number
   progress?: string
   startPoint?: string
+  /** 起点坐标（后端以字符串存储/下发） */
+  startLatitude?: string
+  startLongitude?: string
   endPoint?: string
+  endLatitude?: string
+  endLongitude?: string
   totalDistance?: number
   totalDuration?: number
   actualDuration?: number

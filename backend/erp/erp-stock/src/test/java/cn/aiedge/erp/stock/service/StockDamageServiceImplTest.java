@@ -16,6 +16,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.*;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.test.util.ReflectionTestUtils;
 
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
@@ -68,6 +69,10 @@ class StockDamageServiceImplTest {
         item.setUnitCost(new BigDecimal("100"));
         item.setAmount(new BigDecimal("2000"));
         testItems.add(item);
+
+        // MP ServiceImpl 的 save/updateById/getById/page 走基类 CrudRepository.baseMapper，
+        // @InjectMocks 只填本类字段，故手工注入，避免 "baseMapper can not be null"。
+        ReflectionTestUtils.setField(damageService, "baseMapper", damageMapper);
     }
 
     @Test
@@ -124,8 +129,15 @@ class StockDamageServiceImplTest {
     @DisplayName("记帐（草稿→已记账）")
     void testExecute() {
         when(damageMapper.selectById(1L)).thenReturn(testDamage); // status 0
-        StockDamage result = damageService.execute(1L);
-        assertEquals(1, result.getStatus());
+        try (MockedStatic<StpUtil> stpUtil = mockStatic(StpUtil.class)) {
+            stpUtil.when(StpUtil::getLoginIdAsLong).thenReturn(100L);
+            stpUtil.when(StpUtil::getLoginId).thenReturn(100L);
+
+            StockDamage result = damageService.execute(1L);
+
+            assertEquals(1, result.getStatus());
+            assertEquals(100L, result.getBookkeeperId());
+        }
     }
 
     @Test

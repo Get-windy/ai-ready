@@ -544,7 +544,8 @@ const addForm = reactive({
   type: 'bank' as 'bank' | 'customer' | 'supplier',
   targetId: undefined as number | undefined,
   targetName: '',
-  dateRange: [] as string[],
+  // a-range-picker 的 v-model 是二元组（value-format 下为 [string,string]），空值用 undefined
+  dateRange: undefined as [string, string] | undefined,
   systemBalance: 0,
   actualBalance: 0,
   remark: '',
@@ -616,7 +617,7 @@ function handleAdd() {
   addForm.type = activeTab.value === 'difference' ? 'bank' : activeTab.value
   addForm.targetId = undefined
   addForm.targetName = ''
-  addForm.dateRange = []
+  addForm.dateRange = undefined
   addForm.systemBalance = 0
   addForm.actualBalance = 0
   addForm.remark = ''

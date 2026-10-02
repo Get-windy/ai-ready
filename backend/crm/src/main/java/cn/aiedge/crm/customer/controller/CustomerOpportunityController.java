@@ -22,7 +22,11 @@ import cn.dev33.satoken.annotation.SaCheckPermission;
 public class CustomerOpportunityController {
     
     private final CustomerOpportunityService customerOpportunityService;
-    
+    /** 删商机前查引用（报价单 / 合同挂在商机上）与级联软删跟进记录 */
+    private final cn.aiedge.crm.quotation.mapper.QuotationMapper quotationMapper;
+    private final cn.aiedge.crm.contract.mapper.ContractMapper contractMapper;
+    private final cn.aiedge.crm.customer.mapper.CustomerFollowUpMapper customerFollowUpMapper;
+
     @Operation(summary = "分页查询商机列表")
     @SaCheckPermission("crm:opportunity:view")
     @GetMapping("/page")
@@ -69,15 +73,64 @@ public class CustomerOpportunityController {
     @SaCheckPermission("crm:opportunity:edit")
     @PutMapping("/{id}")
     public CustomerOpportunity update(@PathVariable Long id, @RequestBody CustomerOpportunity opportunity) {
+        CustomerOpportunity exist = customerOpportunityService.getById(id);
+        if (exist == null) {
+            throw BusinessException.notFound("商机不存在: " + id);
+        }
+        // ⚠️ 审计 11 模块 P1「绕过锁定的旁路入口」：通用 PUT 原先直通 updateById，
+        //    于是「已赢单/已输单」这些终态可以通过它被改状态、改阶段、改成交金额 ——
+        //    专用端点（win/lose/updateStage）的状态前置形同虚设。
+        //    这里把"结果性字段"从通用编辑里摘掉：终态只允许改备注这类描述性字段。
+        Integer status = exist.getStatus();
+        if (status != null && (status == 2 || status == 3)) {
+            opportunity.setStatus(null);
+            opportunity.setStatusDesc(null);
+            opportunity.setOpportunityStage(null);
+            opportunity.setOpportunityStageDesc(null);
+            opportunity.setProbability(null);
+            opportunity.setActualAmount(null);
+            opportunity.setActualCloseDate(null);
+            opportunity.setLoseReason(null);
+        }
+        // 兜底：非终态(1=进行中)商机也不接受经通用 PUT 直接写成终态（2=赢单 / 3=输单）。
+        // 原先的剥离只在"改前已是终态"时生效，于是进行中商机可以绕过 winOpportunity /
+        // loseOpportunity 的业务处理（成交额、成交日期、概率清零、阶段落点）把状态一步写死。
+        if (opportunity.getStatus() != null && (opportunity.getStatus() == 2 || opportunity.getStatus() == 3)) {
+            throw BusinessException.badRequest("商机赢单/输单请使用「赢单」「输单」操作，不能通过通用编辑修改状态");
+        }
         opportunity.setId(id);
         customerOpportunityService.updateById(opportunity);
-        return opportunity;
+        return customerOpportunityService.getById(id);
     }
-    
+
+    /**
+     * 删除商机前置：有报价单/合同引用时拒绝；无引用则级联软删其跟进记录。
+     *
+     * <p>⚠️ 审计 11 模块 P1「删除不级联在 CRM 全域成立」：原实现直接 `removeById`，
+     * 删完之后 `customer_follow_up.opportunity_id` 留下一批指向不存在商机的孤儿跟进，
+     * 客户详情页的"跟进历史"会凭空少掉几条却查不出原因。</p>
+     */
+    private void assertDeletable(Long id) {
+        Long quotations = quotationMapper.selectCount(
+                new com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper<cn.aiedge.crm.quotation.entity.Quotation>()
+                        .eq(cn.aiedge.crm.quotation.entity.Quotation::getOpportunityId, id));
+        if (quotations != null && quotations > 0) {
+            throw BusinessException.badRequest("该商机下还有 " + quotations + " 张报价单，不能删除");
+        }
+        Long contracts = contractMapper.selectCount(
+                new com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper<cn.aiedge.crm.contract.entity.Contract>()
+                        .eq(cn.aiedge.crm.contract.entity.Contract::getOpportunityId, id));
+        if (contracts != null && contracts > 0) {
+            throw BusinessException.badRequest("该商机下还有 " + contracts + " 份合同，不能删除");
+        }
+    }
+
     @Operation(summary = "删除商机")
     @SaCheckPermission("crm:opportunity:delete")
     @DeleteMapping("/{id}")
     public boolean delete(@PathVariable Long id) {
+        assertDeletable(id);
+        cascadeFollowUps(List.of(id));
         return customerOpportunityService.removeById(id);
     }
 
@@ -85,7 +138,18 @@ public class CustomerOpportunityController {
     @SaCheckPermission("crm:opportunity:delete")
     @DeleteMapping("/batch")
     public boolean batchDelete(@RequestBody List<Long> ids) {
+        if (ids != null && !ids.isEmpty()) {
+            ids.forEach(this::assertDeletable);
+            cascadeFollowUps(ids);
+        }
         return customerOpportunityService.removeBatchByIds(ids);
+    }
+
+    /** 级联软删该商机下的跟进记录（跟进是商机的附属记录，不是独立业务凭证） */
+    private void cascadeFollowUps(List<Long> opportunityIds) {
+        customerFollowUpMapper.delete(
+                new com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper<cn.aiedge.crm.customer.entity.CustomerFollowUp>()
+                        .in(cn.aiedge.crm.customer.entity.CustomerFollowUp::getOpportunityId, opportunityIds));
     }
 
     @Operation(summary = "导出商机列表")

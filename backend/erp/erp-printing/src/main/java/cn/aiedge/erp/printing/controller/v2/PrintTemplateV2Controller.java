@@ -118,6 +118,12 @@ public class PrintTemplateV2Controller {
         if (entity == null || !entity.getTenantId().equals(resolvedTenantId)) {
             return ResponseEntity.badRequest().body(ApiResponse.fail("模板不存在"));
         }
+        // ⚠️ 审计 14 模块 P1：原先 update 完全不看状态，「已发布」只是个显示标签 ——
+        //    发布中的模板被改模板体/纸型/页边距后**立即用于下一次打印**，且改动不留痕
+        //    （version 只自增，没有历史快照）。要改先「下线」：PUT /{id}/disable。
+        if ("PUBLISHED".equals(entity.getStatus())) {
+            return ResponseEntity.badRequest().body(ApiResponse.fail("模板已发布，不能直接修改；请先下线"));
+        }
 
         // 校验重名（排除自身）
         LambdaQueryWrapper<SysPrintTemplate> nameCheck = new LambdaQueryWrapper<>();
@@ -192,6 +198,11 @@ public class PrintTemplateV2Controller {
         if (entity == null || !entity.getTenantId().equals(resolvedTenantId)) {
             return ResponseEntity.badRequest().body(ApiResponse.fail("模板不存在"));
         }
+        // 发布中的模板不能删：它正在被打印链路引用（打印任务按 pageCode 找已发布模板），
+        // 删掉会变成死引用（打印时找不到模板）。要删先下线。
+        if ("PUBLISHED".equals(entity.getStatus())) {
+            return ResponseEntity.badRequest().body(ApiResponse.fail("模板已发布，不能删除；请先下线"));
+        }
         templateMapper.deleteById(id);
         return ResponseEntity.ok(ApiResponse.ok(null));
     }
@@ -207,6 +218,33 @@ public class PrintTemplateV2Controller {
             return ResponseEntity.badRequest().body(ApiResponse.fail("模板不存在"));
         }
         entity.setStatus("PUBLISHED");
+        templateMapper.updateById(entity);
+        return ResponseEntity.ok(ApiResponse.ok(null));
+    }
+
+    /**
+     * 下线模板（PUBLISHED → DRAFT）。
+     *
+     * <p>补这个端点的原因（审计 14 模块 P1）：模板虽然有 DRAFT/PUBLISHED 两态，但原先
+     * **只有"发布"没有"下线"** ⇒ 一旦发布就再也改不了、也删不掉，形成单向门。
+     * 有了它，正确流程才是闭环的：下线 → 修改 → 再发布。</p>
+     *
+     * <p>不删任何数据、不影响历史打印任务（打印任务落的是快照），只是让该模板不再被新打印选中。</p>
+     */
+    @Operation(summary = "下线模板")
+    @SaCheckPermission("print:template:publish")
+    @PutMapping("/{id}/disable")
+    @Transactional(rollbackFor = Exception.class)
+    public ResponseEntity<ApiResponse<Object>> disable(@PathVariable Long id, @RequestHeader(required = false) Long tenantId) {
+        Long resolvedTenantId = resolveTenantId(tenantId);
+        SysPrintTemplate entity = templateMapper.selectById(id);
+        if (entity == null || !entity.getTenantId().equals(resolvedTenantId)) {
+            return ResponseEntity.badRequest().body(ApiResponse.fail("模板不存在"));
+        }
+        if (!"PUBLISHED".equals(entity.getStatus())) {
+            return ResponseEntity.badRequest().body(ApiResponse.fail("只有已发布的模板可以下线，当前状态: " + entity.getStatus()));
+        }
+        entity.setStatus("DRAFT");
         templateMapper.updateById(entity);
         return ResponseEntity.ok(ApiResponse.ok(null));
     }

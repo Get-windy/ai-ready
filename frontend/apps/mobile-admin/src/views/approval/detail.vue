@@ -10,7 +10,12 @@
       </template>
     </van-nav-bar>
 
-    <div class="detail-content" v-if="approvalDetail">
+    <div v-if="loading" class="detail-state">
+      <van-loading size="24" vertical>加载中...</van-loading>
+    </div>
+    <van-empty v-else-if="loadError" description="审批详情加载失败或流程实例不存在" />
+
+    <div class="detail-content" v-else-if="approvalDetail">
       <div class="status-card" :class="approvalDetail.status">
         <div class="status-icon">
           <van-icon :name="getStatusIcon(approvalDetail.status)" size="32" />
@@ -24,12 +29,14 @@
         <van-cell title="审批标题" :value="approvalDetail.title" />
         <van-cell title="申请金额" :value="approvalDetail.amount" />
         <van-cell title="申请人" :value="approvalDetail.applicant" />
-        <van-cell title="申请部门" :value="approvalDetail.department" />
+        <van-cell title="当前节点" :value="approvalDetail.currentNode" />
         <van-cell title="申请时间" :value="approvalDetail.createTime" />
       </van-cell-group>
 
       <van-cell-group inset title="审批内容">
-        <div class="content-box">
+        <!-- 后端 /api/workflow/instance/detail 不返回审批正文（content），此处如实留空 -->
+        <van-empty v-if="!approvalDetail.content" image-size="60" description="后端未提供审批正文" />
+        <div v-else class="content-box">
           {{ approvalDetail.content }}
         </div>
       </van-cell-group>
@@ -43,7 +50,7 @@
             <van-button size="small" type="primary" plain @click="previewFile(file)">预览</van-button>
           </template>
         </van-cell>
-        <van-empty v-if="!approvalDetail.attachments?.length" description="暂无附件" />
+        <van-empty v-if="!approvalDetail.attachments?.length" image-size="60" description="暂无附件（后端详情未提供附件字段）" />
       </van-cell-group>
 
       <van-cell-group inset title="审批流程">
@@ -57,6 +64,7 @@
             </div>
           </van-step>
         </van-steps>
+        <van-empty v-if="!approvalDetail.flowSteps.length" image-size="60" description="暂无审批流转记录" />
       </van-cell-group>
 
       <van-cell-group inset title="审批记录">
@@ -67,20 +75,21 @@
           :label="record.time"
         >
           <template #icon>
-            <van-icon :name="record.action === 'approve' ? 'success' : 'cross'" :class="record.action" />
+            <van-icon :name="record.action === 'approve' ? 'success' : 'records'" />
           </template>
           <template #value>
-            <van-tag :type="record.action === 'approve' ? 'success' : 'danger'">
-              {{ record.action === 'approve' ? '通过' : '拒绝' }}
+            <van-tag :type="record.actionType">
+              {{ record.actionText }}
             </van-tag>
           </template>
         </van-cell>
+        <van-empty v-if="!approvalDetail.records.length" image-size="60" description="暂无审批记录" />
       </van-cell-group>
     </div>
 
-    <van-action-bar v-if="approvalDetail?.status === 'pending'">
-      <van-action-bar-button type="danger" text="拒绝" @click="handleReject" />
-      <van-action-bar-button type="primary" text="通过" @click="handleApprove" />
+    <van-action-bar v-if="approvalDetail?.canAct">
+      <van-action-bar-button type="danger" text="拒绝" :loading="acting" @click="handleReject" />
+      <van-action-bar-button type="primary" text="通过" :loading="acting" @click="handleApprove" />
     </van-action-bar>
 
     <van-action-sheet
@@ -110,81 +119,29 @@
       </div>
     </van-popup>
 
-    <van-popup v-model:show="showTransferPopup" position="bottom" round>
-      <div class="reject-popup">
-        <div class="popup-header">
-          <span>转交审批</span>
-          <van-icon name="cross" @click="showTransferPopup = false" />
-        </div>
-        <div class="user-list">
-          <van-cell
-            v-for="user in availableReviewers"
-            :key="user.id"
-            :title="user.name"
-            :label="user.department"
-            is-link
-            @click="confirmTransfer(user)"
-          />
-        </div>
-      </div>
-    </van-popup>
-
-    <van-popup v-model:show="showCountersignPopup" position="bottom" round>
-      <div class="reject-popup">
-        <div class="popup-header">
-          <span>加签审批</span>
-          <van-icon name="cross" @click="showCountersignPopup = false" />
-        </div>
-        <van-field
-          v-model="countersignRemark"
-          rows="2"
-          autosize
-          type="textarea"
-          placeholder="请输入加签意见（可选）"
-        />
-        <div class="popup-actions">
-          <van-button block type="primary" @click="confirmCountersign">确认加签</van-button>
-        </div>
-      </div>
-    </van-popup>
-
-    <van-popup v-model:show="showReturnPopup" position="bottom" round>
-      <div class="reject-popup">
-        <div class="popup-header">
-          <span>退回申请</span>
-          <van-icon name="cross" @click="showReturnPopup = false" />
-        </div>
-        <van-field
-          v-model="returnReason"
-          rows="4"
-          autosize
-          type="textarea"
-          placeholder="请输入退回原因"
-        />
-        <div class="popup-actions">
-          <van-button block type="primary" @click="confirmReturn">确认退回</van-button>
-        </div>
-      </div>
-    </van-popup>
   </div>
 </template>
 
 <script setup lang="ts">
-import { ref, onMounted } from 'vue'
+import { ref, computed, onMounted } from 'vue'
 import { useRouter, useRoute } from 'vue-router'
 import { showConfirmDialog, showSuccessToast, showToast } from 'vant'
+import dayjs from 'dayjs'
+import { workflowApi, resolveBizType, resolveStatusLabel, resolveStatusKey } from '@/api/workflow'
+import type { WorkflowInstanceDetail } from '@/api/workflow'
 
 const router = useRouter()
 const route = useRoute()
 
 const showActions = ref(false)
 const showRejectPopup = ref(false)
-const showTransferPopup = ref(false)
-const showCountersignPopup = ref(false)
-const showReturnPopup = ref(false)
 const rejectReason = ref('')
-const countersignRemark = ref('')
-const returnReason = ref('')
+const loading = ref(false)
+const loadError = ref(false)
+/** 审批动作提交中 */
+const acting = ref(false)
+/** 后端流程实例详情原始数据 */
+const detail = ref<WorkflowInstanceDetail | null>(null)
 
 const actions = [
   { name: '转交', value: 'transfer' },
@@ -193,46 +150,104 @@ const actions = [
   { name: '打印', value: 'print' }
 ]
 
-const availableReviewers = [
-  { id: 1, name: '李四', department: '技术部' },
-  { id: 2, name: '赵六', department: '财务部' },
-  { id: 3, name: '钱七', department: '运营部' }
-]
+const formatTime = (value?: string) => {
+  if (!value) return '-'
+  const d = dayjs(value)
+  return d.isValid() ? d.format('YYYY-MM-DD HH:mm') : String(value)
+}
 
-const approvalDetail = ref<any>(null)
+/** businessData.amount 为发起时透传的业务金额；没有则留空，不编造 */
+const formatAmount = (value: any) => {
+  const n = Number(value)
+  return Number.isFinite(n)
+    ? `¥${n.toLocaleString('zh-CN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
+    : ''
+}
+
+/** 后端原始动作串 → 展示文案/配色（不把未知动作硬塞成「拒绝」） */
+const ACTION_LABEL: Record<string, { text: string; type: 'success' | 'danger' | 'warning' | 'default' }> = {
+  approve: { text: '通过', type: 'success' },
+  reject: { text: '拒绝', type: 'danger' },
+  transfer: { text: '转交', type: 'default' },
+  return: { text: '退回', type: 'warning' },
+  intervene: { text: '干预', type: 'warning' },
+  submit: { text: '提交', type: 'default' }
+}
+const actionMeta = (action?: string) =>
+  (action && ACTION_LABEL[action]) || { text: action || '-', type: 'default' }
+
+/**
+ * 展示模型：仅用后端真实字段（WorkflowController:284 /api/workflow/instance/detail）。
+ * 后端详情不返回：附件、审批正文（content）、申请部门、流程节点定义，
+ * 这些一律留空态/占位，不编造。
+ */
+const approvalDetail = computed(() => {
+  const d = detail.value
+  if (!d) return null
+  const biz = resolveBizType(d.businessType)
+  const records = Array.isArray(d.records) ? d.records : []
+  return {
+    id: d.instanceId,
+    status: resolveStatusKey(d.canonicalStatus),
+    statusLabel: resolveStatusLabel(d.canonicalStatus),
+    typeLabel: biz.label,
+    title: d.processName || d.currentNode || '审批流程',
+    amount: formatAmount(d.businessData?.amount) || '-',
+    applicant: d.initiator || '-',
+    // 后端详情不返回申请部门
+    department: '-',
+    createTime: formatTime(d.startTime),
+    // 后端不返回审批正文
+    content: '',
+    currentNode: d.currentNode || '-',
+    canAct: d.canonicalStatus === 'approving',
+    // 后端不返回附件
+    attachments: [] as any[],
+    currentStep: records.length,
+    // 流程步骤由真实审批记录还原（nodeName / approverName / comment）
+    flowSteps: records.map((r, i) => ({
+      id: i + 1,
+      title: r.nodeName || '审批节点',
+      userName: r.approverName || '',
+      time: formatTime(r.time),
+      remark: r.comment || ''
+    })),
+    records: records.map((r, i) => {
+      const meta = actionMeta(r.action)
+      return {
+        id: i + 1,
+        userName: r.approverName || '',
+        action: r.action,
+        actionText: meta.text,
+        actionType: meta.type,
+        time: formatTime(r.time),
+        remark: r.comment || ''
+      }
+    })
+  }
+})
 
 onMounted(() => {
   loadDetail()
 })
 
-const loadDetail = () => {
-  const id = route.params.id
-  approvalDetail.value = {
-    id,
-    title: '采购订单审批',
-    type: 'purchase',
-    typeLabel: '采购审批',
-    amount: '¥58,000',
-    status: 'pending',
-    statusLabel: '待审批',
-    applicant: '张三',
-    department: '采购部',
-    createTime: '2024-01-15 10:30',
-    content: '申请采购办公用品一批，包括：打印机2台、办公桌椅5套、文件柜3个。总金额为58,000元。供应商：北京办公用品有限公司。交货日期：2024年1月25日前。',
-    currentStep: 2,
-    attachments: [
-      { id: 1, name: '采购清单.xlsx', type: 'excel', url: '' },
-      { id: 2, name: '供应商报价单.pdf', type: 'pdf', url: '' }
-    ],
-    flowSteps: [
-      { id: 1, title: '提交申请', userName: '张三', time: '2024-01-15 10:30', remark: '' },
-      { id: 2, title: '部门主管审批', userName: '李四', time: '2024-01-15 14:20', remark: '同意，请财务审核' },
-      { id: 3, title: '财务审批', userName: '王五', time: '', remark: '' },
-      { id: 4, title: '总经理审批', userName: '赵六', time: '', remark: '' }
-    ],
-    records: [
-      { id: 1, userName: '李四', action: 'approve', time: '2024-01-15 14:20', remark: '同意，请财务审核' }
-    ]
+const loadDetail = async () => {
+  const id = String(route.params.id || '')
+  if (!id) {
+    loadError.value = true
+    return
+  }
+  loading.value = true
+  loadError.value = false
+  try {
+    detail.value = await workflowApi.getInstanceDetail(id)
+    if (!detail.value) loadError.value = true
+  } catch {
+    detail.value = null
+    loadError.value = true
+    showToast('审批详情加载失败')
+  } finally {
+    loading.value = false
   }
 }
 
@@ -269,10 +284,25 @@ const handleApprove = async () => {
       title: '确认通过',
       message: '确定要通过该审批吗？'
     })
-    showSuccessToast('审批通过')
-    router.back()
   } catch {
-    // 用户取消
+    return // 用户取消
+  }
+  const id = approvalDetail.value?.id
+  if (!id) return
+  acting.value = true
+  try {
+    // WorkflowController:495 POST /api/workflow/{instanceId}/approve
+    const res = await workflowApi.approve(id)
+    if (res.success) {
+      showSuccessToast('审批通过')
+      router.back()
+    } else {
+      showToast(res.message || '审批失败')
+    }
+  } catch {
+    showToast('审批失败，请稍后重试')
+  } finally {
+    acting.value = false
   }
 }
 
@@ -285,62 +315,51 @@ const confirmReject = async () => {
     showToast('请输入拒绝原因')
     return
   }
-  showSuccessToast('已拒绝')
-  showRejectPopup.value = false
-  router.back()
+  const id = approvalDetail.value?.id
+  if (!id) return
+  acting.value = true
+  try {
+    // WorkflowController:514 POST /api/workflow/{instanceId}/reject，body { comment }
+    const res = await workflowApi.reject(id, rejectReason.value.trim())
+    if (res.success) {
+      showSuccessToast('已拒绝')
+      showRejectPopup.value = false
+      rejectReason.value = ''
+      router.back()
+    } else {
+      showToast(res.message || '操作失败')
+    }
+  } catch {
+    showToast('操作失败，请稍后重试')
+  } finally {
+    acting.value = false
+  }
 }
+
+/**
+ * 移动端暂未接入的审批动作统一提示（不伪造成功）。
+ * - 转交：后端有 POST /api/workflow/{instanceId}/transfer，但需要真实人员 ID 选择接口，
+ *   移动端当前用的是硬编码假人员列表，未接入 → 不做假成功。
+ * - 加签：后端无对应端点（WorkflowController 无 countersign / add-sign）。
+ * - 退回：后端仅有任务级 /api/workflow/task/* 的退回，实例级无端点。
+ */
+const NOT_WIRED_TIP = '该操作暂未在移动端接入，请到 PC 端处理'
 
 const onActionSelect = (action: any) => {
   switch (action.value) {
     case 'transfer':
-      showTransferPopup.value = true
-      break
     case 'countersign':
-      showCountersignPopup.value = true
-      break
     case 'return':
-      showReturnPopup.value = true
+      showToast(NOT_WIRED_TIP)
       break
     case 'print':
       try {
         window.print()
-        showSuccessToast('已发送打印请求')
       } catch {
-        showSuccessToast('打印功能已触发')
+        showToast('当前环境不支持打印')
       }
       break
   }
-}
-
-const confirmTransfer = (user: any) => {
-  showSuccessToast(`已转交给 ${user.name}`)
-  showTransferPopup.value = false
-}
-
-const confirmCountersign = async () => {
-  try {
-    await showConfirmDialog({
-      title: '确认加签',
-      message: countersignRemark.value
-        ? `加签意见: ${countersignRemark.value}\n确定要加签该审批吗？`
-        : '确定要加签该审批吗？'
-    })
-    showSuccessToast('加签成功')
-    showCountersignPopup.value = false
-    countersignRemark.value = ''
-  } catch {
-    // 用户取消
-  }
-}
-
-const confirmReturn = () => {
-  if (!returnReason.value.trim()) {
-    showToast('请输入退回原因')
-    return
-  }
-  showSuccessToast('已退回申请')
-  showReturnPopup.value = false
-  returnReason.value = ''
 }
 </script>
 
@@ -349,6 +368,12 @@ const confirmReturn = () => {
   min-height: 100vh;
   background: #f5f5f5;
   padding-bottom: 60px;
+}
+
+.detail-state {
+  display: flex;
+  justify-content: center;
+  padding-top: 120px;
 }
 
 .status-card {

@@ -5,6 +5,7 @@
   >
     <BillFormPage
       v-model="formData"
+      :mode="isLocked ? 'view' : undefined"
       :header="headerConfig"
       :basic-info-fields="basicInfoFields"
       :tabs="tabsConfig"
@@ -55,6 +56,7 @@
                     type="link"
                     size="small"
                     class="action-add-btn"
+                    :disabled="isLocked"
                     @click="handleInsertInWarehouseProduct(index)"
                   >
                     <PlusCircleOutlined />
@@ -63,6 +65,7 @@
                     type="link"
                     size="small"
                     class="action-del-btn"
+                    :disabled="isLocked"
                     @click="handleRemoveInWarehouseProduct(index)"
                   >
                     <MinusCircleOutlined />
@@ -75,6 +78,7 @@
                     type="link"
                     size="small"
                     class="action-add-btn"
+                    :disabled="isLocked"
                     @click="handleAddInWarehouseProduct()"
                   >
                     <PlusCircleOutlined />
@@ -116,6 +120,7 @@
                     type="link"
                     size="small"
                     class="action-add-btn"
+                    :disabled="isLocked"
                     @click="handleInsertOutWarehouseProduct(index)"
                   >
                     <PlusCircleOutlined />
@@ -124,6 +129,7 @@
                     type="link"
                     size="small"
                     class="action-del-btn"
+                    :disabled="isLocked"
                     @click="handleRemoveOutWarehouseProduct(index)"
                   >
                     <MinusCircleOutlined />
@@ -136,6 +142,7 @@
                     type="link"
                     size="small"
                     class="action-add-btn"
+                    :disabled="isLocked"
                     @click="handleAddOutWarehouseProduct()"
                   >
                     <PlusCircleOutlined />
@@ -164,6 +171,7 @@
               v-model:value="formData.remark"
               size="small"
               class="remark-input"
+              :disabled="isLocked"
             />
           </div>
         </div>
@@ -404,6 +412,7 @@ const {
   formData,
   loadingOptions,
   saving,
+  isLocked,
   optionRefs,
   handleFieldChange: baseFieldChange,
   handlePickerSelect,
@@ -421,6 +430,8 @@ const {
   redirectPath: '/sales/exchange',
   optionTypes: ['customers', 'warehouses', 'users', 'products'],
   productDefaults: PRODUCT_SALES_DEFAULTS,
+  // 非草稿单据 = 已进入审批/执行流程：前端整页只读（后端同样拒绝修改）
+  lockWhen: fd => !!fd?.id && Number(fd?.status ?? 0) !== 0,
   onFieldChange: (fieldKey, val, fd) => {
     if (fieldKey === 'customerId') {
       const c = optionRefs.customers.find((x: any) => x.id === val)
@@ -1105,10 +1116,11 @@ const footerConfig = computed<BillFooterConfig>(() => ({
   amountLabel: '本单金额',
   amountValue: `\u00a5${calcTotalDiscountAmount().toFixed(2)}`,
   amountHighlight: true,
-  draftBtnText: '保存草稿',
-  draftShortcut: 'Ctrl+S',
-  primaryBtnText: '提交',
-  primaryShortcut: 'Ctrl+Enter',
+  // 非草稿单据不显示「保存草稿 / 提交」按钮（后端亦拒绝修改，此处是入口层拦截）
+  draftBtnText: isLocked.value ? undefined : '保存草稿',
+  draftShortcut: isLocked.value ? undefined : 'Ctrl+S',
+  primaryBtnText: isLocked.value ? undefined : '提交',
+  primaryShortcut: isLocked.value ? undefined : 'Ctrl+Enter',
   saving: saving.value,
 }))
 

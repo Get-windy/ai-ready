@@ -319,6 +319,7 @@ import type { DetailColumnConfig } from '@/components/BillFormPage/BillDetailTab
 import StandardPagination from '@/components/Pagination/Pagination.vue'
 import PageConfigPanel from '@/components/PageConfigPanel/index.vue'
 import { tenantApi, type TenantInfo } from '@/api/tenant'
+import type { RuleObject } from 'ant-design-vue/es/form'
 
 defineOptions({ name: 'AdminTenantList' })
 
@@ -449,7 +450,7 @@ const emptyForm = () => ({
   remark: '',
 })
 const modalForm = reactive(emptyForm())
-const modalRules = {
+const modalRules: Record<string, RuleObject | RuleObject[]> = {
   tenantCode: [{ required: true, message: '请输入租户编码', trigger: 'blur' }],
   tenantName: [{ required: true, message: '请输入租户名称', trigger: 'blur' }],
 }

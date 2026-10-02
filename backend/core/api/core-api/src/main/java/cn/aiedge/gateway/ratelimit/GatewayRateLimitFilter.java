@@ -1,5 +1,6 @@
 package cn.aiedge.common.ratelimit;
 
+import cn.aiedge.common.utils.ClientIpUtils;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.cloud.gateway.filter.GatewayFilterChain;
@@ -53,7 +54,11 @@ public class GatewayRateLimitFilter implements GlobalFilter, Ordered {
         }
 
         String path = exchange.getRequest().getPath().value();
-        String clientIp = getClientIp(exchange);
+        // 解析不到时用 "unknown" 兜底：限流 key 不能为空，否则所有异常来源会被并成同一个桶
+        String clientIp = ClientIpUtils.getClientIp(exchange);
+        if (clientIp == null) {
+            clientIp = "unknown";
+        }
         String userId = getUserId(exchange);
         
         // 构建限流key
@@ -167,21 +172,6 @@ public class GatewayRateLimitFilter implements GlobalFilter, Ordered {
     /**
      * 获取客户端IP
      */
-    private String getClientIp(ServerWebExchange exchange) {
-        String ip = exchange.getRequest().getHeaders().getFirst("X-Forwarded-For");
-        if (ip == null || ip.isEmpty() || "unknown".equalsIgnoreCase(ip)) {
-            ip = exchange.getRequest().getHeaders().getFirst("X-Real-IP");
-        }
-        if (ip == null || ip.isEmpty() || "unknown".equalsIgnoreCase(ip)) {
-            ip = exchange.getRequest().getRemoteAddress() != null ?
-                exchange.getRequest().getRemoteAddress().getAddress().getHostAddress() : "unknown";
-        }
-        if (ip != null && ip.contains(",")) {
-            ip = ip.split(",")[0].trim();
-        }
-        return ip;
-    }
-
     /**
      * 获取用户ID
      */

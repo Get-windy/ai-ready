@@ -13,6 +13,7 @@
 
       <BillFormPage
         v-model="formData"
+        :mode="isLocked ? 'view' : undefined"
         :header="headerConfig"
         :basic-info-fields="basicInfoFields"
         :summary="summaryConfig"
@@ -30,19 +31,20 @@
             v-model:data-source="formData.products"
             :summary-columns="tableSummaryColumns"
             :storage-key="'expense-doc-form-columns'"
+            :view-mode="isLocked"
             @cell-change="handleCellChange"
             @expand-change="onExpandChange"
           >
             <template #actionCell="{ index, empty }">
               <template v-if="!empty">
                 <a-space :size="2">
-                  <a-button type="link" size="small" class="action-add-btn" @click="handleInsertRow(index)"><PlusCircleOutlined /></a-button>
-                  <a-button type="link" size="small" class="action-del-btn" @click="handleRemoveRow(index)"><MinusCircleOutlined /></a-button>
+                  <a-button type="link" size="small" class="action-add-btn" :disabled="isLocked" @click="handleInsertRow(index)"><PlusCircleOutlined /></a-button>
+                  <a-button type="link" size="small" class="action-del-btn" :disabled="isLocked" @click="handleRemoveRow(index)"><MinusCircleOutlined /></a-button>
                 </a-space>
               </template>
               <template v-else>
                 <a-space :size="2">
-                  <a-button type="link" size="small" class="action-add-btn" @click="handleAddRow()"><PlusCircleOutlined /></a-button>
+                  <a-button type="link" size="small" class="action-add-btn" :disabled="isLocked" @click="handleAddRow()"><PlusCircleOutlined /></a-button>
                   <a-button type="link" size="small" class="action-del-btn" disabled><MinusCircleOutlined /></a-button>
                 </a-space>
               </template>
@@ -52,7 +54,7 @@
             <template #expenseSubjectCell="{ record }">
               <span
                 class="subject-cell"
-                :class="{ 'is-empty': !record.expenseCode }"
+                :class="{ 'is-empty': !record.expenseCode, 'is-locked': isLocked }"
                 @click="openExpenseSubjectPicker(record)"
               >
                 <template v-if="record.expenseCode">
@@ -144,14 +146,16 @@
         <a-table :columns="moreAccountColumns" :data-source="moreAccounts" :pagination="false" size="small" row-key="rowKey">
           <template #bodyCell="{ column, record }">
             <template v-if="column.key === 'payAccount'">
-              <!-- 点击弹「会计科目选择」（限定 1001 库存现金 / 1002 银行存款 及其下级），对齐 ql361 -->
-              <a-input
-                :value="record.accountName ? `${record.subjectCode || ''} ${record.accountName}`.trim() : ''"
-                readonly
+              <!-- 付款账户 = finance_account 主数据（不是会计科目），用可搜索下拉即可 -->
+              <a-select
+                v-model:value="record.accountId"
+                show-search
                 size="small"
                 style="width:100%"
-                placeholder="点击选择付款账户"
-                @click="openMoreAccountPicker(record)"
+                :options="accountOptions"
+                :filter-option="(input: string, option: any) => String(option?.label || '').toLowerCase().includes(input.toLowerCase())"
+                placeholder="选择付款账户"
+                @change="(v:any) => handleMoreAccountChange(record, v)"
               />
             </template>
             <template v-if="column.key === 'payAmount'">
@@ -200,7 +204,7 @@ import BillDetailTable from '@/components/BillFormPage/BillDetailTable/index.vue
 import type { DetailColumnConfig } from '@/components/BillFormPage/BillDetailTable/types'
 import type { BillHeaderConfig, BasicInfoField, SummaryRow, BillFooterConfig } from '@/components/BillFormPage/types'
 import { useBillForm } from '@/components/BillFormPage/useBillForm'
-import { expenseDocApi, accountSubjectApi } from '@/api/finance'
+import { expenseDocApi } from '@/api/finance'
 import { userPageConfigApi } from '@/api/erp'
 import SubjectPickerModal from '@/components/business/SubjectPickerModal/index.vue'
 import optionsApi from '@/api/options'
@@ -292,6 +296,10 @@ const {
         ...data,
         orderNo: data.docNo || '',
         date: toDateStr(data.docDate) || '',
+        // 费用归属（0=往来单位费用 / 1=内部费用）**必须回显**：
+        // 漏了会一律落在默认值 0 上 —— 同步过来的内部费用单据打开时会被显示成
+        // 「往来单位费用」，还会多出一个根本不该有的「往来单位」框。
+        expenseType: data.expenseType ?? 0,
         partnerId: data.partnerId,
         partnerCode: data.partnerCode || '',
         partnerName: data.partnerName || '',
@@ -299,9 +307,23 @@ const {
         handlerName: data.handlerName || '',
         deptId: data.deptId || undefined,
         deptName: data.deptName || '',
+        // 付款账户 1-4（同步过来的已支出单据靠这些列表达「从哪个账户支出、各支出多少」）
         payAccountId: data.payAccountId,
         payAccountName: data.payAccountName || '',
+        paySubjectCode: data.paySubjectCode || '',
         payAmount: data.payAmount ?? 0,
+        payAccount2Id: data.payAccount2Id,
+        payAccount2Name: data.payAccount2Name || '',
+        paySubjectCode2: data.paySubjectCode2 || '',
+        payAmount2: data.payAmount2 ?? 0,
+        payAccount3Id: data.payAccount3Id,
+        payAccount3Name: data.payAccount3Name || '',
+        paySubjectCode3: data.paySubjectCode3 || '',
+        payAmount3: data.payAmount3 ?? 0,
+        payAccount4Id: data.payAccount4Id,
+        payAccount4Name: data.payAccount4Name || '',
+        paySubjectCode4: data.paySubjectCode4 || '',
+        payAmount4: data.payAmount4 ?? 0,
         summary: data.summary || '',
         remark: data.remark || '',
         creatorName: data.creatorName || '',
@@ -380,17 +402,23 @@ const {
     handlerName: fd.handlerName || undefined,
     deptId: fd.deptId || undefined,
     deptName: fd.deptName || undefined,
-    payAccountId: fd.payAccountId,
+    // 账户 id 一律走 safeAccountId：同步单据只有账户名、没有 id（兜底选项的 value 是
+    // `name:xxx` 占位），直接提交会往 bigint 列写字符串 ⇒ 整单保存失败
+    payAccountId: safeAccountId(fd.payAccountId),
     payAccountName: fd.payAccountName || undefined,
+    paySubjectCode: fd.paySubjectCode || undefined,
     payAmount: Number(fd.payAmount) || 0,
-    payAccount2Id: fd.payAccount2Id,
+    payAccount2Id: safeAccountId(fd.payAccount2Id),
     payAccount2Name: fd.payAccount2Name || undefined,
+    paySubjectCode2: fd.paySubjectCode2 || undefined,
     payAmount2: Number(fd.payAmount2) || 0,
-    payAccount3Id: fd.payAccount3Id,
+    payAccount3Id: safeAccountId(fd.payAccount3Id),
     payAccount3Name: fd.payAccount3Name || undefined,
+    paySubjectCode3: fd.paySubjectCode3 || undefined,
     payAmount3: Number(fd.payAmount3) || 0,
-    payAccount4Id: fd.payAccount4Id,
+    payAccount4Id: safeAccountId(fd.payAccount4Id),
     payAccount4Name: fd.payAccount4Name || undefined,
+    paySubjectCode4: fd.paySubjectCode4 || undefined,
     payAmount4: Number(fd.payAmount4) || 0,
     summary: fd.summary || undefined,
     remark: fd.remark || undefined,
@@ -500,7 +528,7 @@ const ALL_BASIC_INFO_FIELDS: BasicInfoField[] = [
   { key: 'handlerId', label: '经手人', type: 'select', required: true, inlineLabel: true, width: 180, searchBtn: '+Q' },
   { key: 'deptId', label: '部门', type: 'select', inlineLabel: true, width: 160, searchBtn: '+Q' },
   { key: 'date', label: '单据日期', type: 'date', required: true, inlineLabel: true, width: 160 },
-  { key: 'payAccountId', label: '付款账户', type: 'select', inlineLabel: true, width: 220, searchBtn: '+Q' },
+  { key: 'payAccountId', label: '付款账户', type: 'select', inlineLabel: true, width: 220 },
   { key: 'payAmount', label: '付款金额', type: 'number', inlineLabel: true, width: 150, precision: 2 },
   { key: 'moreAccount', label: '更多账户', type: 'input', inlineLabel: true, width: 150, searchBtn: '···' },
   { key: 'auditorName', label: '审核人', type: 'display', inlineLabel: true, width: 100 },
@@ -562,31 +590,25 @@ const accountOptions = ref<any[]>([])
 
 async function loadExtraOptions() {
   try { departmentOptions.value = await optionsApi.getDepartments() } catch { departmentOptions.value = [] }
-  loadCashBankSubjects()
+  loadAccounts()
 }
 
 /**
- * 付款账户的可选项 = **现金 / 银行存款科目**（ql361 的付款账户就是会计科目：
- * `underpnode='0000100001,0000100002'`、`jd:-1`，即 1001 / 1002 及其下级）。
- * 之前这里用的是"通用财务账户"下拉，与 ql361 口径不符。
+ * 付款账户的可选项 = **财务账户主数据**（`finance_account`：农业银行一 / 微信账户 / 支付宝账户…）。
+ *
+ * ⚠️ 别跟「会计科目」混了：ql361 那边"付款账户"确实是会计科目（所以他们弹科目树，
+ * `underpnode=1001,1002`），但**我们这边账户是独立主数据**，字段 `pay_account_id` 指向
+ * `finance_account.id`。若把选项池换成科目 id，提交的值就落到了错误的语义上
+ * （后端按 id 反查 `finance_account` 会查不到，科目编码也随之丢失）。
  */
-async function loadCashBankSubjects() {
+async function loadAccounts() {
   try {
-    const res: any = await accountSubjectApi.getTree({ subjectType: 1, direction: 1, hierarchical: true, includeDisabled: false } as any)
-    const list = Array.isArray(res) ? res : (res?.records || res?.data || [])
-    const out: any[] = []
-    const walk = (nodes: any[]) => {
-      for (const n of nodes || []) {
-        const code = String(n.subjectCode || '')
-        const inRange = code.startsWith('1001') || code.startsWith('1002')
-        if (inRange && n.isLeaf !== false) {
-          out.push({ label: `${code} ${n.subjectName}`, value: n.id, code, name: n.subjectName })
-        }
-        if (n.children?.length) walk(n.children)
-      }
-    }
-    walk(list)
-    accountOptions.value = out
+    accountOptions.value = (await optionsApi.getAccounts()).map((a: any) => ({
+      label: a.name,
+      value: a.id,
+      code: a.code || '',
+      name: a.name,
+    }))
   } catch {
     accountOptions.value = []
   }
@@ -601,7 +623,7 @@ async function loadCashBankSubjects() {
 //     （ql361 是 `underpnode:'0000100001,0000100002'`、`jd:-1`）
 const subjectPicker = reactive<{
   open: boolean
-  target: 'expense' | 'payAccount' | 'moreAccount'
+  target: 'expense'
   record: any
   title: string
   subjectType?: number
@@ -629,49 +651,37 @@ function openExpenseSubjectPicker(record: any) {
   subjectPicker.open = true
 }
 
-/** 单头「付款账户」：现金 / 银行存款科目 */
-function openPayAccountPicker() {
-  if (isLocked.value) return
-  subjectPicker.target = 'payAccount'
-  subjectPicker.record = null
-  subjectPicker.title = '会计科目选择（库存现金 / 银行存款）'
-  subjectPicker.subjectType = 1      // 资产类
-  subjectPicker.direction = 1
-  subjectPicker.underCodes = ['1001', '1002']
-  subjectPicker.open = true
-}
-
-/** 更多账户弹窗里的行 */
-function openMoreAccountPicker(record: any) {
-  subjectPicker.target = 'moreAccount'
-  subjectPicker.record = record
-  subjectPicker.title = '会计科目选择（库存现金 / 银行存款）'
-  subjectPicker.subjectType = 1
-  subjectPicker.direction = 1
-  subjectPicker.underCodes = ['1001', '1002']
-  subjectPicker.open = true
-}
-
-// 「付款账户」回显兜底：历史/同步单据上的科目可能不在当前选项池里（科目已停用或改名），
-// 选项池缺该条时 a-select 会退化成显示原始 id —— 用记录上的名称补一个选项。
+// 「付款账户」回显兜底：同步过来的单据**只有账户名、没有账户 id**
+//（ql361 的 afullname1 → pay_account_name，付款账户 id 我们没解析），
+// 选项池里当然也没有它 —— 不兜底的话这个框会一片空白，看不到"从哪个账户支出的"。
+// 这里用记录上的名称补一个选项（value 取 id，没有 id 时退化成名称，保存时会被过滤掉）。
 watch(() => formData.payAccountName, (name: string) => {
-  if (!name || !formData.payAccountId) return
-  const exists = accountOptions.value.some((o: any) => String(o.value) === String(formData.payAccountId))
-  if (!exists) {
-    accountOptions.value = [
-      {
-        label: `${formData.paySubjectCode || ''} ${name}`.trim(),
-        value: formData.payAccountId,
-        code: formData.paySubjectCode || '',
-        name,
-      },
-      ...accountOptions.value,
-    ]
-  }
+  if (!name) return
+  const key = formData.payAccountId ?? `name:${name}`
+  const exists = accountOptions.value.some((o: any) => String(o.value) === String(key))
+  if (exists) return
+  accountOptions.value = [
+    {
+      label: `${formData.paySubjectCode || ''} ${name}`.trim(),
+      value: key,
+      code: formData.paySubjectCode || '',
+      name,
+    },
+    ...accountOptions.value,
+  ]
 }, { immediate: true })
 
+/**
+ * 付款账户 id 只允许写**数字**。
+ * 同步单据没有账户 id，上面兜底时用的是 `name:xxx` 这种占位值 —— 直接提交会往
+ * bigint 列写字符串，后端整单保存失败。非数字一律按「未设置」处理（名称仍然落库）。
+ */
+function safeAccountId(v: any): number | undefined {
+  return typeof v === 'number' && Number.isFinite(v) ? v : undefined
+}
+
 function onSubjectPicked(s: { id?: number; subjectCode: string; subjectName: string }) {
-  if (subjectPicker.target === 'expense' && subjectPicker.record) {
+  if (subjectPicker.record) {
     // 「费用编号」= 科目编码、「费用名称」= 科目名称；同时落 subjectCode/subjectName
     // （ExpenseItem 本来就有这两列，后端 replaceItems 已支持）
     const r = subjectPicker.record
@@ -679,14 +689,6 @@ function onSubjectPicked(s: { id?: number; subjectCode: string; subjectName: str
     r.expenseName = s.subjectName
     r.subjectCode = s.subjectCode
     r.subjectName = s.subjectName
-  } else if (subjectPicker.target === 'payAccount') {
-    formData.payAccountId = s.id
-    formData.payAccountName = s.subjectName
-    formData.paySubjectCode = s.subjectCode
-  } else if (subjectPicker.target === 'moreAccount' && subjectPicker.record) {
-    subjectPicker.record.accountId = s.id
-    subjectPicker.record.accountName = s.subjectName
-    subjectPicker.record.subjectCode = s.subjectCode
   }
   subjectPicker.open = false
 }
@@ -696,16 +698,27 @@ const EXPENSE_TYPE_OPTIONS = [
   { label: '内部费用', value: 1 },
 ]
 
+// 「内部费用」没有往来单位 —— 对标 ql361：内部费用单的校验里压根没有往来单位，
+// 只有 `case 0`（往来单位费用）才要求 `if (i.did) break; showMessage("往来单位费用单，需要填写往来单位!")`。
+const isInternalExpense = computed(() => Number(formData.expenseType) === 1)
+
 const basicInfoFields = computed<BasicInfoField[]>(() =>
   ALL_BASIC_INFO_FIELDS
     .filter(f => pageConfig[f.key]?.visible !== false)
-    .map(f => {
-      if (f.key === 'expenseType') return { ...f, options: EXPENSE_TYPE_OPTIONS }
-      if (f.key === 'partnerId') return { ...f, options: (optionRefs.customers || []).map((c: any) => ({ label: c.name + (c.code ? `(${c.code})` : ''), value: c.id })), loading: loadingOptions.value }
-      if (f.key === 'handlerId') return { ...f, options: (optionRefs.users || []).map((u: any) => ({ label: u.name, value: u.id })), loading: loadingOptions.value }
-      if (f.key === 'deptId') return { ...f, options: (departmentOptions.value || []).map((d: any) => ({ label: d.name, value: d.id })), loading: loadingOptions.value }
-      if (f.key === 'payAccountId') return { ...f, options: accountOptions.value, loading: loadingOptions.value }
-      return { ...f }
+    // 内部费用 ⇒ 页面上不出现「往来单位 / 往来编号」两个框
+    .filter(f => !(isInternalExpense.value && (f.key === 'partnerId' || f.key === 'partnerCode')))
+    .map<BasicInfoField>(f => {
+      let next: BasicInfoField = { ...f }
+      if (f.key === 'expenseType') next = { ...next, options: EXPENSE_TYPE_OPTIONS }
+      else if (f.key === 'partnerId') next = { ...next, options: (optionRefs.customers || []).map((c: any) => ({ label: c.name + (c.code ? `(${c.code})` : ''), value: c.id })), loading: loadingOptions.value }
+      else if (f.key === 'handlerId') next = { ...next, options: (optionRefs.users || []).map((u: any) => ({ label: u.name, value: u.id })), loading: loadingOptions.value }
+      else if (f.key === 'deptId') next = { ...next, options: (departmentOptions.value || []).map((d: any) => ({ label: d.name, value: d.id })), loading: loadingOptions.value }
+      else if (f.key === 'payAccountId') next = { ...next, options: accountOptions.value, loading: loadingOptions.value }
+      // 已记账 / 审批中的单据**整单只读** —— 同步过来已过账的费用单尤其如此：
+      // 「往来单位费用 / 内部费用」的归属、付款账户与付款金额都不允许再改（ql361 同口径：
+      // setReadonly 在 status ∈ {10,11,12,14,20} 时把 selectedType 也 set("disabled", true)）。
+      if (isLocked.value) next.disabled = true
+      return next
     })
 )
 
@@ -751,7 +764,7 @@ const footerConfig = computed<BillFooterConfig>(() => ({
   draftBtnText: isLocked.value ? undefined : '保存草稿',
   draftShortcut: isLocked.value ? undefined : 'Ctrl+S',
   primaryBtnText: isLocked.value ? undefined : '记账',
-  primaryShortcut: 'Ctrl+Enter',
+  primaryShortcut: isLocked.value ? undefined : 'Ctrl+Enter',
   saving: saving.value,
 }))
 
@@ -817,6 +830,12 @@ function syncMoreAccountsFromFormData() {
   moreAccounts.splice(0, moreAccounts.length, ...rows)
 }
 
+function handleMoreAccountChange(record: any, accountId: number) {
+  const acc = accountOptions.value.find((x: any) => x.value === accountId)
+  record.accountName = acc?.name || acc?.label || ''
+  record.subjectCode = acc?.code || ''
+}
+
 function removeMoreAccount(record: any) {
   const idx = moreAccounts.findIndex((r: any) => r.rowKey === record.rowKey)
   if (idx >= 0) moreAccounts.splice(idx, 1)
@@ -864,12 +883,9 @@ function handleFieldChange(fieldKey: string, val: any) {
 
 function handleSearchBtn(fieldKey: string, _btnText: string) {
   if (fieldKey === 'moreAccount') {
+    if (isLocked.value) return   // 已过账：付款账户2-4 同样不能再改
     syncMoreAccountsFromFormData()
     showMoreAccount.value = true
-  }
-  // 「付款账户」的 +Q：弹「会计科目选择」（限定 1001 库存现金 / 1002 银行存款 及其下级）
-  if (fieldKey === 'payAccountId') {
-    openPayAccountPicker()
   }
   if (fieldKey === 'orderNo' && !formData.orderNo) {
     message.warning('请先保存生成单据编号')
@@ -878,12 +894,24 @@ function handleSearchBtn(fieldKey: string, _btnText: string) {
 
 async function handlePrimarySubmit() {
   if (isLocked.value) return
-  // 金额守恒校验：本单金额 = Σ付款金额
   const payTotal = (Number(formData.payAmount) || 0)
     + (Number(formData.payAmount2) || 0) + (Number(formData.payAmount3) || 0) + (Number(formData.payAmount4) || 0)
-  if (billTotal.value !== payTotal) {
-    message.warning(`金额不平衡：费用项合计(${billTotal.value.toFixed(2)})≠付款合计(${payTotal.toFixed(2)})`)
-    return
+
+  // 记账前的校验，逐条对标 ql361（FeeBill.js 的 canContinue）：
+  //   往来单位费用(0)：**必须填往来单位**；金额不强制配平（往来单位费用可以挂账）；
+  //   内部费用(1)    ：账户与金额必须同时录入，且**费用合计必须等于付款合计**。
+  //（ql361 里 `primaryValidator` 对 saveDraft 直接放行，草稿不走这两条 —— 我们这里同理，
+  //  校验只挂在「记账」入口上。）
+  if (!isInternalExpense.value) {
+    if (!formData.partnerId) {
+      message.warning('往来单位费用单，需要填写往来单位')
+      return
+    }
+  } else {
+    if (billTotal.value !== payTotal) {
+      message.warning(`内部费用单：费用项合计(${billTotal.value.toFixed(2)})必须等于付款合计(${payTotal.toFixed(2)})`)
+      return
+    }
   }
   handleSubmit()
 }
@@ -972,6 +1000,8 @@ onMounted(async () => {
 .subject-cell.is-empty {
   color: #bfbfbf;
 }
+/* 已记账/审批中：科目单元格不可点，去掉可点击的手型光标 */
+.subject-cell.is-locked { cursor: default; }
 .action-add-btn { color: #1890ff; padding: 0; font-size: 14px; }
 .action-del-btn { color: #ff4d4f; padding: 0; font-size: 14px; }
 .remark-section { padding: 4px 0; }

@@ -89,12 +89,6 @@ public class BatchNumber {
     private BigDecimal availableQuantity;
     
     /**
-     * 预留数量（销售预留/生产占用）
-     */
-    @TableField("reserved_quantity")
-    private BigDecimal reservedQuantity;
-    
-    /**
      * 来源类型：PURCHASE-采购入库, PRODUCTION-生产入库, SALE_RETURN-销售退货
      */
     @TableField("source_type")

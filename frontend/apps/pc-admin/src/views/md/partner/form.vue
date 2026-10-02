@@ -365,6 +365,7 @@ import {
 } from '@/api/erp/partner'
 import { userApi, type UserInfo } from '@/api/user'
 import { generatePartnerCodeAsync } from '../utils/generateCode'
+import type { RuleObject } from 'ant-design-vue/es/form'
 
 defineOptions({ name: 'MdPartnerForm' })
 
@@ -410,7 +411,7 @@ const form = reactive({
   settleType: '挂账',
 })
 
-const rules = {
+const rules: Record<string, RuleObject | RuleObject[]> = {
   partnerName: [{ required: true, message: '请输入单位名称', trigger: 'blur' }],
   partnerCode: [{ required: true, message: '请填写单位编号', trigger: 'blur' }],
   // 其他往来单位的核心标识就是「单位类别」（银行/政府机构/劳务公司…），与供应商页口径一致强制选择

@@ -130,7 +130,7 @@
           @refresh="debounceClick('refresh', fetchData)()"
           @page-change="handlePageChange"
           @filter-change="handleFilterChange"
-          @selection-change="(keys: any) => { (selectedRowKeys as any) = keys }"
+          @selection-change="setSelectedRowKeys"
         >
           <template #toolbar-actions>
             <a-button @click="handleCategoryManage">
@@ -726,7 +726,14 @@ const searchForm = reactive<PositionQuery>({
 // 表格数据
 const tableData = ref<PositionInfo[]>([])
 const loading = ref(false)
+// ⚠️ 勾选必须回填到 .value：原先 `@selection-change` 写的是 `(selectedRowKeys as any) = keys`
+//    （给表达式赋值，TS 非法且运行期不生效）⇒ 勾选永远为空、工具栏「批量删除」点了只提示"请先选择"。
+//    见 tools/audit-selection-binding.py
 const selectedRowKeys = ref<number[]>([])
+/** 勾选回填：模板中 ref 被 vue-tsc 视作已解包，`selectedRowKeys.value = ...` 在模板里类型不通过，故收敛为脚本方法（运行期等价） */
+function setSelectedRowKeys(keys: any) {
+  selectedRowKeys.value = (keys || []) as number[]
+}
 const lastUpdateTime = ref('')
 const autoRefreshCountdown = ref(0)
 const refreshLoading = ref(false)

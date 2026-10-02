@@ -89,7 +89,7 @@
             <a-button v-if="activeTab === 'doc' && selectedRowKeys.length > 0" v-permission="'sale:return:approve'" size="small" @click="handleBatchApprove">
               <CheckOutlined /> 批量审核
             </a-button>
-            <a-button v-if="selectedRowKeys.length > 0" v-permission="'sale:return:delete'" size="small" danger @click="handleBatchDelete">
+            <a-button v-if="activeTab === 'doc' && selectedRowKeys.length > 0" v-permission="'sale:return:delete'" size="small" danger @click="handleBatchDelete">
               <DeleteOutlined /> 批量删除
             </a-button>
           </a-space>
@@ -972,6 +972,9 @@ async function loadCategoryTree() {
 
 function handleTabChange(key: string) {
   activeTab.value = key
+  // 两个 Tab 的 row-key 不同（按单据=id、按明细=itemId），选中项必须清空：
+  // 否则明细 Tab 勾选的 itemId 会残留到「按单据」Tab，批量删除时会拿明细 id 去删别的单据
+  selectedRowKeys.value = []
   pagination.current = 1
   fetchData()
 }

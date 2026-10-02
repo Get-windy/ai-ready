@@ -1,11 +1,12 @@
 package cn.aiedge.erp.sale.service.impl;
 
+import cn.aiedge.base.audit.FieldChangeAuditRecorder;
+import cn.aiedge.base.audit.FieldChangeDiff;
 import cn.aiedge.base.workflow.facade.ApprovalFacade;
 import cn.aiedge.common.exception.BusinessException;
 import cn.aiedge.common.serial.BizNumberGeneratorService;
-import cn.aiedge.erp.pricing.service.PriceEngineService;
-import cn.aiedge.erp.pricing.strategy.entity.PriceCalculationRequest;
-import cn.aiedge.erp.pricing.strategy.entity.PriceCalculationResult;
+import cn.aiedge.erp.pricing.dto.PricingResult;
+import cn.aiedge.erp.pricing.service.PricingService;
 import cn.aiedge.erp.party.entity.CustomerGrade;
 import cn.aiedge.erp.party.service.CustomerGradeService;
 import cn.aiedge.erp.party.service.PartyCustomerGradeService;
@@ -24,6 +25,7 @@ import cn.aiedge.erp.payment.mapper.PreReceiptMapper;
 import cn.aiedge.erp.stock.entity.Product;
 import cn.aiedge.erp.stock.service.ProductService;
 import cn.aiedge.erp.stock.service.ProductUnitService;
+import cn.aiedge.erp.stock.service.UnitConversionRateResolver;
 import cn.aiedge.erp.stock.entity.Stock;
 import cn.aiedge.erp.stock.service.StockService;
 import cn.dev33.satoken.stp.StpUtil;
@@ -58,12 +60,26 @@ public class SaleOrderServiceImpl extends ServiceImpl<SaleOrderMapper, SaleOrder
     private final SaleOrderMapper orderMapper;
     private final SaleOrderItemMapper itemMapper;
     private final StockService stockService;
-    private final PriceEngineService priceEngineService;
+    /** 审计 D1：服务端唯一取价入口（替代从未装载规则的 PriceEngineService） */
+    private final PricingService pricingService;
     private final CustomerGradeService customerGradeService;
     private final ProductService productService;
     private final ProductUnitService productUnitService;
+    /** 换算率快照解析器（审计 A7）：建单/改单时把当时的档案换算率写死进单据行 */
+    private final UnitConversionRateResolver unitConversionRateResolver;
     private final PartyCustomerGradeService partyCustomerGradeService;
     private final BizNumberGeneratorService bizNumberGeneratorService;
+
+    /** 字段级变更留痕（审计 B5）：把金额/状态的 before-after 写进 sys_oper_log.diff_data */
+    private final FieldChangeAuditRecorder fieldChangeAuditRecorder;
+
+    /**
+     * 销售订单需要留痕的字段（审计 B5，刻意只覆盖金额与状态）。
+     *
+     * <p>范围收窄的理由：字段级凭证的噪声与成本都很高，先在最关键的「钱」与「态」上落地，
+     * 全仓铺开属于后续批次。</p>
+     */
+    private static final String[] AUDITED_FIELDS = {"status", "billAmount", "productAmount", "discountAmount"};
 
     // 子表 Mapper
     private final SaleOrderPartnerSnapshotMapper partnerSnapshotMapper;
@@ -331,12 +347,37 @@ public class SaleOrderServiceImpl extends ServiceImpl<SaleOrderMapper, SaleOrder
         return order.getId();
     }
 
+    /**
+     * 记录销售订单的金额/状态变更（before/after → {@code sys_oper_log.diff_data}）。
+     *
+     * <p>调用约定：写库前用 {@link FieldChangeDiff#capture} 抓取旧值，写库成功后传入。</p>
+     */
+    private void recordFieldChange(Long orderId, Map<String, Object> before, SaleOrder current, String action) {
+        try {
+            Map<String, Object> after = FieldChangeDiff.capture(current, AUDITED_FIELDS);
+            String diff = FieldChangeDiff.diffJson(before, after, AUDITED_FIELDS);
+            fieldChangeAuditRecorder.recordFieldChange("销售订单", action,
+                    "SaleOrderServiceImpl", "erp_sale_order", String.valueOf(orderId), diff);
+        } catch (Exception e) {
+            log.warn("记录销售订单字段变更失败: orderId={}", orderId, e);
+        }
+    }
+
     @Override
     @Transactional(rollbackFor = Exception.class)
     public void updateOrder(SaleOrderDTO dto) {
         SaleOrder order = getById(dto.getId());
         if (order == null) throw BusinessException.notFound("订单不存在");
-        if (order.getStatus() > 1) throw BusinessException.badRequest("只有草稿和待审批状态的订单可以修改");
+        // 只有草稿可改（原条件为 status > 1，即待审批(1)也可改）。
+        // 待审批可改 = 审批人看到的和批准的不是同一份：改单不会重新走审批（提交人/提交时间由
+        // submitForApproval 写入），改完直接 approve，等于被改内容跳过了审批 —— 内控硬伤。
+        // 合法解锁回路：审批人驳回 → 回草稿(0) → 改 → 重提。前端列表与表单已按 status !== 0 锁死，此处单边跟上。
+        if (order.getStatus() != 0) {
+            throw BusinessException.badRequest("只有草稿状态的订单可以修改，待审批/已审批订单请先驳回再改");
+        }
+
+        // 审计 B5：order 之后会被原地修改，必须先抓取旧值
+        Map<String, Object> beforeSnapshot = FieldChangeDiff.capture(order, AUDITED_FIELDS);
 
         calculateAmount(dto);
 
@@ -385,6 +426,9 @@ public class SaleOrderServiceImpl extends ServiceImpl<SaleOrderMapper, SaleOrder
         if (dto.getSummary() != null) order.setSummary(dto.getSummary());
         if (dto.getShippingFee() != null) order.setShippingFee(dto.getShippingFee());
         updateById(order);
+
+        // 审计 B5：金额/状态变更留痕
+        recordFieldChange(order.getId(), beforeSnapshot, order, "修改");
 
         // 更新子表 (先删后增)
         deleteSubTables(order.getId());
@@ -444,12 +488,18 @@ public class SaleOrderServiceImpl extends ServiceImpl<SaleOrderMapper, SaleOrder
         if (order == null) throw BusinessException.notFound("订单不存在");
         if (order.getStatus() != 0) throw BusinessException.badRequest("只有草稿状态的订单可以提交审批");
 
+        // 审计 B5：写库前抓旧值（状态 0→1）
+        Map<String, Object> beforeSnapshot = FieldChangeDiff.capture(order, AUDITED_FIELDS);
+
         // 更新状态 + 提交人信息
         order.setStatus(1);
         order.setSubmitTime(LocalDateTime.now());
         order.setSubmitterId(StpUtil.getLoginIdAsLong());
         order.setSubmitterName(getCurrentUserName());
         updateById(order);
+
+        // 审计 B5：状态变更留痕
+        recordFieldChange(id, beforeSnapshot, order, "提交审批");
 
         // 记录审核流水
         saveAuditTrail(id, "SUBMIT", StpUtil.getLoginIdAsLong(), getCurrentUserName(), null);
@@ -499,12 +549,18 @@ public class SaleOrderServiceImpl extends ServiceImpl<SaleOrderMapper, SaleOrder
             throw BusinessException.badRequest("库存不足，无法审批通过：\n" + String.join("\n", stockShortages));
         }
 
+        // 审计 B5：写库前抓旧值（状态 1→2）
+        Map<String, Object> beforeSnapshot = FieldChangeDiff.capture(order, AUDITED_FIELDS);
+
         // 更新状态 + 审核人信息
         order.setStatus(2);
         order.setAuditorId(auditorId);
         order.setAuditorName(resolvedAuditorName);
         order.setAuditTime(LocalDateTime.now());
         updateById(order);
+
+        // 审计 B5：状态变更留痕
+        recordFieldChange(id, beforeSnapshot, order, "审批通过");
 
         // 审核通过后增加客户欠款
         if (order.getCustomerId() != null && order.getBillAmount() != null && order.getBillAmount().compareTo(BigDecimal.ZERO) > 0) {
@@ -603,9 +659,25 @@ public class SaleOrderServiceImpl extends ServiceImpl<SaleOrderMapper, SaleOrder
             // 先解冻（审批时已冻结），再扣减：净效果为总库存减少、冻结归零
             try {
                 stockService.unfreezeStock(item.getProductId(), warehouseId, item.getQuantity());
-                stockService.decreaseStock(item.getProductId(), warehouseId, item.getQuantity());
             } catch (Exception e) {
-                log.error("库存扣减异常: productId={}", item.getProductId(), e);
+                // 未冻结/已解冻属正常旁支，不构成发货失败，仅记录
+                log.warn("解冻库存失败（可能未冻结）: orderId={}, productId={}", id, item.getProductId(), e);
+            }
+            boolean decreased;
+            try {
+                decreased = stockService.decreaseStock(item.getProductId(), warehouseId, item.getQuantity());
+            } catch (Exception e) {
+                log.error("库存扣减异常，阻断发货: orderId={}, productId={}", id, item.getProductId(), e);
+                throw BusinessException.badRequest("库存扣减失败，已阻止发货（商品ID " + item.getProductId() + "）："
+                        + (e.getMessage() != null ? e.getMessage() : e.getClass().getSimpleName()));
+            }
+            // ⚠️ 2026-10-01 审计 N1：原实现吞掉异常后**照样**把明细置已发、主表置已发货
+            //    ⇒ 「订单显示已发货、库存没扣」的钱货不一致，也让 A2/A3 的成本回写完全失效。
+            //    注意 decreaseStock 在**库存不足时返回 false 而非抛异常**，只 catch 拦不住，
+            //    必须显式判返回值；本方法是 @Transactional，抛出即整体回滚。
+            if (!decreased) {
+                throw BusinessException.badRequest(
+                        "库存扣减失败（库存不足或并发冲突），已阻止发货（商品ID " + item.getProductId() + "）");
             }
             itemMapper.updateShippedQuantity(item.getId(), item.getQuantity());
             BigDecimal qty = item.getQuantity() != null ? item.getQuantity() : BigDecimal.ZERO;
@@ -665,6 +737,11 @@ public class SaleOrderServiceImpl extends ServiceImpl<SaleOrderMapper, SaleOrder
     public void recordPayment(Long id, BigDecimal amount) {
         SaleOrder order = getById(id);
         if (order == null) throw BusinessException.notFound("订单不存在");
+        // ⚠️ 审计 01 模块 P1：原实现不看状态就往已收金额上加 —— 已取消(6) 的订单也能被记上收款，
+        //    并且顺带把客户欠款往下减 ⇒ 客户欠款凭空变少，而这张单其实一分钱都不该收。
+        if (order.getStatus() != null && order.getStatus() == 6) {
+            throw BusinessException.badRequest("订单已取消，不能登记收款");
+        }
         orderMapper.addReceivedAmount(id, amount);
         // 同步更新客户欠款（收款减少欠款）
         if (order.getCustomerId() != null && amount != null && amount.compareTo(BigDecimal.ZERO) > 0) {
@@ -710,8 +787,25 @@ public class SaleOrderServiceImpl extends ServiceImpl<SaleOrderMapper, SaleOrder
 
         for (SaleOrderItemDTO item : dto.getItems()) {
             BigDecimal qty = item.getQuantity() != null ? item.getQuantity() : BigDecimal.ZERO;
-            BigDecimal price = item.getCalculatedPrice() != null ? item.getCalculatedPrice() :
-                    (item.getUnitPrice() != null ? item.getUnitPrice() : BigDecimal.ZERO);
+
+            // 审计 D1：**服务端权威取价**。此前表头金额直接取前端 calculatedPrice/unitPrice
+            //   ⇒ 前端可改单价影响订单总额与信用校验。现改为服务端解析，并回写 DTO，
+            //   使下游 createOrderItem / 促销引擎 / 落库全部使用同一份权威价。
+            //   若服务端解析不到可用价（商品无价格档案），保留前端值并告警 —— 口径不明时不猜价。
+            PricingResult pricing = pricingService.resolve(
+                    item.getProductId(), dto.getCustomerId(), "SALE", qty, null);
+            BigDecimal price;
+            if (pricing.resolved()) {
+                price = pricing.price();
+                item.setUnitPrice(price);
+                item.setCalculatedPrice(price);
+                item.setPriceSource(pricing.source());
+            } else {
+                price = item.getCalculatedPrice() != null ? item.getCalculatedPrice() :
+                        (item.getUnitPrice() != null ? item.getUnitPrice() : BigDecimal.ZERO);
+                log.warn("销售订单行未解析到服务端权威价，保留前端值: orderNo={}, productId={}, customerId={}, price={}",
+                        dto.getOrderNo(), item.getProductId(), dto.getCustomerId(), price);
+            }
             BigDecimal taxRate = item.getTaxRate() != null ? item.getTaxRate() : BigDecimal.ZERO;
 
             BigDecimal amount = qty.multiply(price).setScale(2, RoundingMode.HALF_UP);
@@ -2317,6 +2411,13 @@ public class SaleOrderServiceImpl extends ServiceImpl<SaleOrderMapper, SaleOrder
         item.setShippedQuantity(BigDecimal.ZERO);
         item.setCreateTime(LocalDateTime.now());
 
+        // 换算率快照（审计 A7）：建单/改单时把「当时的」档案换算率写死。
+        // 前端未带快照（历史前端/导入）时按「商品 + 计价单位」解析；解析不出则保持 NULL
+        // （NULL 语义 = 无快照，读取退回解析 conversion_relation 的旧口径，不猜）。
+        if (item.getConversionRate() == null) {
+            item.setConversionRate(unitConversionRateResolver.resolveRate(item.getProductId(), item.getUnit()));
+        }
+
         // 查询当前可用库存，填充到明细行（供前端查看）
         if (item.getProductId() != null && warehouseId != null) {
             try {
@@ -2330,23 +2431,17 @@ public class SaleOrderServiceImpl extends ServiceImpl<SaleOrderMapper, SaleOrder
             }
         }
 
-        // 价格引擎
-        PriceCalculationRequest priceRequest = new PriceCalculationRequest();
-        priceRequest.setCustomerId(customerId != null ? customerId.toString() : "");
-        priceRequest.setProductId(itemDTO.getProductId() != null ? itemDTO.getProductId().toString() : "");
-        priceRequest.setQuantity(itemDTO.getQuantity() != null ? itemDTO.getQuantity().intValue() : 1);
-        priceRequest.setCustomerLevel(getCustomerGradeCode(customerId));
-        priceRequest.setCalculationTime(LocalDateTime.now());
-
+        // 价格（审计 D1）：单价已由 calculateAmount 用 PricingService 解析并回写 DTO，
+        // 这里只消费权威价（BeanUtils.copyProperties 已带入 unitPrice/calculatedPrice/priceSource）。
+        // 说明：本方法必须在 calculateAmount 之后调用（createOrder/updateOrder 均如此），
+        // 以保证明细行与表头金额同一口径；前端 priceLevel1..8 仅作参考快照，不参与金额计算。
         Product product = itemDTO.getProductId() != null ? productService.getById(itemDTO.getProductId()) : null;
-        if (product != null) {
-            priceRequest.setProductName(product.getProductName());
-            priceRequest.setBasePrice(product.getStandardPrice());
+        if (item.getCalculatedPrice() == null) {
+            item.setCalculatedPrice(item.getUnitPrice());
         }
-
-        PriceCalculationResult priceResult = priceEngineService.calculatePrice(priceRequest);
-        item.setCalculatedPrice(priceResult.getFinalPrice() != null ? priceResult.getFinalPrice() : item.getUnitPrice());
-        item.setPriceSource(priceResult.getCalculationExplanation() != null ? priceResult.getCalculationExplanation() : "Default");
+        if (itemDTO.getPriceSource() == null) {
+            item.setPriceSource("Default");
+        }
         item.setCustomerGradeCode(getCustomerGradeCode(customerId));
         item.setCustomerGradeName(getCustomerGradeName(customerId));
 
@@ -2354,7 +2449,6 @@ public class SaleOrderServiceImpl extends ServiceImpl<SaleOrderMapper, SaleOrder
             item.setPriceGradeCode("PG_" + (getCustomerGradeCode(customerId) != null ? getCustomerGradeCode(customerId) : "DEFAULT"));
         }
 
-        item.setUnitPrice(priceResult.getFinalPrice() != null ? priceResult.getFinalPrice() : item.getUnitPrice());
         if (product != null) {
             item.setCostPrice(product.getCostPrice());
         }
@@ -2637,10 +2731,16 @@ public class SaleOrderServiceImpl extends ServiceImpl<SaleOrderMapper, SaleOrder
         if (ids == null || ids.isEmpty()) return;
         for (Long id : ids) {
             SaleOrder order = getById(id);
-            if (order != null) {
-                order.setOrderRemark(remark);
-                updateById(order);
+            if (order == null) continue;
+            // ⚠️ 审计 01/总览 §3.5「锁定只锁了一个入口」：表单页对非草稿单据整页只读，
+            //    而这里的「批量物流备注」是一条**绕过锁定**的批量写入口。
+            //    物流信息在发货后确实需要维护，所以不按"仅草稿"一刀切；但**已取消(6)** 的单据
+            //    不该再被写入任何内容（它是作废凭证，留痕才有意义）。
+            if (order.getStatus() != null && order.getStatus() == 6) {
+                throw BusinessException.badRequest("订单已取消，不能修改物流备注: " + order.getOrderNo());
             }
+            order.setOrderRemark(remark);
+            updateById(order);
         }
         log.info("批量更新物流备注: ids={}, remark={}", ids.size(), remark);
     }

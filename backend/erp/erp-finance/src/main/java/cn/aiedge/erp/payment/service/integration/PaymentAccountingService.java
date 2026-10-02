@@ -152,6 +152,59 @@ public class PaymentAccountingService {
     }
 
     /**
+     * 预收款单记账时创建预收款凭证（预收专用，不得复用 {@link #postReceiptVoucher}）。
+     *
+     * <p>预收是<b>负债</b>（2203 预收账款），不是收回欠款：其对应科目与「收回应收账款」
+     * 完全不同。历史上预收复用了 {@code postReceiptVoucher} ⇒ 贷方被硬编码记成
+     * {@code 1122 应收账款}，会把负债冲成资产、虚减应收（审计 A5）。故单列此方法：</p>
+     * <p>Dr. 银行存款 (1002) / Cr. 预收账款 (2203)</p>
+     *
+     * <p>⚠️ 预收<b>不核销应收</b>：预收是客户先付、企业尚未履约的负债，业务上不存在
+     * 「收回已欠货款」这回事；若在此调用 {@code receivableService.writeOff} 会凭空冲销
+     * 一张（可能属于别的订单的）应收。核销只应发生在正式收款/预收转正环节。</p>
+     *
+     * @param receiptId    预收款单ID
+     * @param receiptNo    预收款单编号
+     * @param customerId   客户ID
+     * @param customerName 客户名称
+     * @param amount       本次预收金额
+     */
+    public void postPreReceiptVoucher(Long receiptId, String receiptNo, String customerId,
+                                      String customerName, BigDecimal amount) {
+        log.info("创建预收款凭证: receiptNo={}, amount={}", receiptNo, amount);
+
+        BusinessAccountingRequest voucherRequest = new BusinessAccountingRequest();
+        voucherRequest.setSourceType("PRE_RECEIPT");
+        voucherRequest.setSourceId(receiptId);
+        voucherRequest.setSourceNo(receiptNo);
+        voucherRequest.setCustomerId(customerId);
+        voucherRequest.setCustomerName(customerName);
+        voucherRequest.setAmount(amount);
+        voucherRequest.setSummary("预收款 - " + receiptNo);
+        voucherRequest.setVoucherDate(LocalDate.now());
+
+        // Accounting entries: Dr. Bank Deposit, Cr. Prepayment Received (预收账款)
+        BusinessAccountingRequest.AccountingRequestItem debitEntry = new BusinessAccountingRequest.AccountingRequestItem();
+        debitEntry.setSummary("银行存款");
+        debitEntry.setSubjectCode("1002");  // 银行存款
+        debitEntry.setDebitAmount(amount);
+        debitEntry.setCreditAmount(BigDecimal.ZERO);
+
+        BusinessAccountingRequest.AccountingRequestItem creditEntry = new BusinessAccountingRequest.AccountingRequestItem();
+        creditEntry.setSummary("预收账款");
+        creditEntry.setSubjectCode("2203");  // 预收账款（负债，非应收账款）
+        creditEntry.setDebitAmount(BigDecimal.ZERO);
+        creditEntry.setCreditAmount(amount);
+        creditEntry.setAuxUnit(customerName);  // 核算项-客户（辅助核算余额表按往来单位归集）
+
+        voucherRequest.setItems(List.of(debitEntry, creditEntry));
+
+        VoucherDTO voucherResult = businessAccountingService.createVoucherFromBusiness(voucherRequest);
+        log.info("预收款凭证创建成功: voucherNo={}", voucherResult.getVoucherNo());
+        // 预收为负债，不核销应收：核销逻辑刻意不在此实现，见方法注释。
+    }
+
+    /**
      * 预付款单记账时创建预付款凭证
      * Dr. Prepayment (预付账款 1123)
      * Cr. Bank Deposit (银行存款 1002)

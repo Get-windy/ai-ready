@@ -78,17 +78,17 @@ public class PurchaseExchangeController {
 
     @SaCheckPermission("purchase:exchange:delete")
     @DeleteMapping("/{id}")
-    @Operation(summary = "删除换货单")
+    @Operation(summary = "删除换货单（仅草稿）")
     public ApiResponse<Void> delete(@PathVariable Long id) {
-        purchaseExchangeService.removeById(id);
+        purchaseExchangeService.deleteExchange(id);
         return ApiResponse.ok();
     }
 
     @SaCheckPermission("purchase:exchange:delete")
     @DeleteMapping("/batch")
-    @Operation(summary = "批量删除换货单")
+    @Operation(summary = "批量删除换货单（逐个校验状态，仅草稿可删）")
     public ApiResponse<Boolean> batchDelete(@RequestBody List<Long> ids) {
-        return ApiResponse.ok(purchaseExchangeService.removeBatchByIds(ids));
+        return ApiResponse.ok(purchaseExchangeService.deleteExchanges(ids));
     }
 
     @SaCheckPermission("purchase:exchange:submit")

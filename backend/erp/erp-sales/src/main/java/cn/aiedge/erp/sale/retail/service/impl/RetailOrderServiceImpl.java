@@ -54,6 +54,8 @@ public class RetailOrderServiceImpl extends ServiceImpl<RetailOrderMapper, Retai
     private final StockService stockService;
     private final BizNumberGeneratorService bizNumberGeneratorService;
     private final ApplicationEventPublisher eventPublisher;
+    /** 审计 D1/D2：服务端唯一取价入口；零售单价与应付金额不再信前端 */
+    private final cn.aiedge.erp.pricing.service.PricingService pricingService;
 
     @Override
     public IPage<RetailOrder> pageByDoc(Page<RetailOrder> page, RetailQueryDTO query) {
@@ -811,35 +813,61 @@ public class RetailOrderServiceImpl extends ServiceImpl<RetailOrderMapper, Retai
     }
 
     /**
-     * 计算金额
+     * 计算金额（审计 D1/D2：服务端权威口径）
+     *
+     * <p>单价：逐行用 {@code PricingService}（RETAIL 口径：客户/级别规则价 → 商品零售价 → 成本价）
+     * 覆盖前端传入的 unitPrice；前端单价仅作参考。解析不到时不猜价，保留原值并告警。</p>
+     *
+     * <p>应付金额：**一律服务端重算**（商品总额 − 优惠 + 其他费用 − 抹零），
+     * 不再采信前端传入的 payableAmount。选择「服务端为准」而非「直接拒绝」的理由：
+     * 前端 payableAmount 与本服务端算法（含抹零/费用项四舍五入）本就会存在分位差异，
+     * 直接拒绝会让正常收银被误伤；应收必须是唯一真源，故以服务端结果覆盖并记录差异。</p>
+     *
+     * <p>已知剩余缺口：优惠项（directDiscount/couponDiscount/promoDiscount）仍来自前端，
+     * 零售侧尚未接入营销促销引擎，本次不动其语义（见审计汇报）。</p>
      */
     private void calculateAmounts(RetailOrder order, List<RetailOrderItem> items) {
-        // 计算商品总金额
-        BigDecimal totalAmount = items.stream()
-                .map(i -> {
-                    BigDecimal qty = i.getQuantity() != null ? i.getQuantity() : BigDecimal.ZERO;
-                    BigDecimal price = i.getUnitPrice() != null ? i.getUnitPrice() : BigDecimal.ZERO;
-                    BigDecimal amt = qty.multiply(price);
-                    i.setAmount(amt);
-                    if (i.getLineAmount() == null) i.setLineAmount(amt);
-                    return amt;
-                })
-                .reduce(BigDecimal.ZERO, BigDecimal::add);
+        // 计算商品总金额：逐行按服务端权威价
+        BigDecimal totalAmount = BigDecimal.ZERO;
+        for (RetailOrderItem i : items) {
+            BigDecimal qty = i.getQuantity() != null ? i.getQuantity() : BigDecimal.ZERO;
+            cn.aiedge.erp.pricing.dto.PricingResult pricing = pricingService.resolve(
+                    i.getProductId(), order.getCustomerId(), "RETAIL", qty, null);
+            if (pricing.resolved()) {
+                i.setUnitPrice(pricing.price());
+            } else {
+                log.warn("零售单明细未解析到服务端权威价，保留前端单价: retailNo={}, productId={}, customerId={}, price={}",
+                        order.getRetailNo(), i.getProductId(), order.getCustomerId(), i.getUnitPrice());
+            }
+            BigDecimal price = i.getUnitPrice() != null ? i.getUnitPrice() : BigDecimal.ZERO;
+            BigDecimal amt = qty.multiply(price).setScale(2, java.math.RoundingMode.HALF_UP);
+            i.setAmount(amt);
+            if (i.getLineAmount() == null) i.setLineAmount(amt);
+            totalAmount = totalAmount.add(amt);
+        }
         order.setAmount(totalAmount);
         order.setTotalQuantity(items.stream()
                 .map(i -> i.getQuantity() != null ? i.getQuantity() : BigDecimal.ZERO)
                 .reduce(BigDecimal.ZERO, BigDecimal::add));
         order.setBoxCount(items.size());
 
-        // 计算应付金额
+        // 计算应付金额（服务端权威）
         BigDecimal discount = (order.getDirectDiscount() != null ? order.getDirectDiscount() : BigDecimal.ZERO)
                 .add(order.getCouponDiscount() != null ? order.getCouponDiscount() : BigDecimal.ZERO)
                 .add(order.getPromoDiscount() != null ? order.getPromoDiscount() : BigDecimal.ZERO);
+        if (discount.compareTo(totalAmount) > 0) {
+            throw BusinessException.badRequest("优惠合计 " + discount + " 超过商品金额 " + totalAmount + "，请调整优惠后重试");
+        }
         BigDecimal otherFee = order.getOtherFee() != null ? order.getOtherFee() : BigDecimal.ZERO;
         BigDecimal roundingAmount = order.getRoundingAmount() != null ? order.getRoundingAmount() : BigDecimal.ZERO;
-        BigDecimal payableAmount = totalAmount.subtract(discount).add(otherFee).subtract(roundingAmount);
-        if (order.getPayableAmount() == null || order.getPayableAmount().compareTo(BigDecimal.ZERO) <= 0) {
-            order.setPayableAmount(payableAmount);
+        BigDecimal payableAmount = totalAmount.subtract(discount).add(otherFee).subtract(roundingAmount)
+                .setScale(2, java.math.RoundingMode.HALF_UP);
+
+        BigDecimal frontendPayable = order.getPayableAmount();
+        if (frontendPayable != null && frontendPayable.compareTo(payableAmount) != 0) {
+            log.warn("零售单应付金额与前端传值不一致，以服务端为准: retailNo={}, 前端={}, 服务端={}",
+                    order.getRetailNo(), frontendPayable, payableAmount);
         }
+        order.setPayableAmount(payableAmount);
     }
 }

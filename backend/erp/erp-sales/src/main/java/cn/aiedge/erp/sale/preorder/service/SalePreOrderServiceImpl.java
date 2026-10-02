@@ -6,6 +6,7 @@ import cn.aiedge.erp.sale.preorder.entity.SalePreOrderItem;
 import cn.aiedge.erp.sale.preorder.mapper.SalePreOrderItemMapper;
 import cn.aiedge.erp.sale.preorder.mapper.SalePreOrderMapper;
 import cn.aiedge.common.serial.BizNumberGeneratorService;
+import cn.aiedge.common.exception.BusinessException;
 import cn.aiedge.erp.sale.entity.SaleOrder;
 import cn.aiedge.erp.sale.entity.SaleOrderItem;
 import cn.aiedge.erp.sale.mapper.SaleOrderItemMapper;
@@ -52,6 +53,8 @@ public class SalePreOrderServiceImpl extends ServiceImpl<SalePreOrderMapper, Sal
     private final SaleOrderItemMapper saleOrderItemMapper;
     private final ProductCategoryMapper productCategoryMapper;
     private final SysUserMapper sysUserMapper;
+    /** 审计 D1：服务端唯一取价入口；预订货明细单价不再直接吃前端 unitPrice */
+    private final cn.aiedge.erp.pricing.service.PricingService pricingService;
 
     @Override
     public Page<SalePreOrder> pageList(String keyword, Long customerId, String customerName,
@@ -284,6 +287,25 @@ public class SalePreOrderServiceImpl extends ServiceImpl<SalePreOrderMapper, Sal
 
     @Override
     @Transactional(rollbackFor = Exception.class)
+    public void deletePreOrder(Long id) {
+        SalePreOrder order = getById(id);
+        if (order == null) {
+            throw BusinessException.notFound("预订货单不存在");
+        }
+        // 只有草稿可删：已提交/已审核/已订货的单据删除会带走下游订货链路，且状态与事实不符
+        if (!Integer.valueOf(0).equals(order.getStatus())) {
+            throw BusinessException.badRequest(
+                    "只有草稿状态的预订货单才能删除，当前状态: " + getStatusName(order.getStatus()));
+        }
+        // 级联软删明细（原 Controller 里手写 itemMapper.delete，此处保留同一行为，加上状态校验）
+        LambdaQueryWrapper<SalePreOrderItem> wrapper = new LambdaQueryWrapper<>();
+        wrapper.eq(SalePreOrderItem::getOrderId, id);
+        itemMapper.delete(wrapper);
+        removeById(id);
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
     public void approve(Long id) {
         SalePreOrder order = getById(id);
         if (order == null) throw new RuntimeException("预订货单不存在");
@@ -317,6 +339,9 @@ public class SalePreOrderServiceImpl extends ServiceImpl<SalePreOrderMapper, Sal
                 validateProduct(item.getProductId());
             }
         }
+
+        // 3.5 服务端取价（审计 D1）：明细单价用服务端权威价覆盖前端传值，再据此重算金额/本单金额
+        applyServerPrices(order, items);
 
         // 4. 生产级ERP: 信用额度校验
         if (order.getOrderAmount() != null && order.getOrderAmount().compareTo(BigDecimal.ZERO) > 0
@@ -402,6 +427,9 @@ public class SalePreOrderServiceImpl extends ServiceImpl<SalePreOrderMapper, Sal
                 validateProduct(item.getProductId());
             }
         }
+
+        // 5.5 服务端取价（审计 D1）：与创建一致，避免改单时前端把单价改小
+        applyServerPrices(order, items);
 
         // 6. 生产级ERP: 信用额度校验
         if (order.getOrderAmount() != null && order.getOrderAmount().compareTo(BigDecimal.ZERO) > 0
@@ -624,9 +652,25 @@ public class SalePreOrderServiceImpl extends ServiceImpl<SalePreOrderMapper, Sal
             saleItem.setBigPack(preItem.getBigPack());
             saleItem.setMidPack(preItem.getMidPack());
             saleItem.setSmallPack(preItem.getSmallPack());
-            // 价格
-            saleItem.setUnitPrice(preItem.getUnitPrice());
-            saleItem.setAmount(preItem.getUnitPrice() != null ? thisOrderQty.multiply(preItem.getUnitPrice()) : BigDecimal.ZERO);
+            // 价格（审计 D1）：批量订货是真正的下单节点，重新用服务端权威价解析一次，
+            // 服务端价与预订单留存价不一致时以服务端为准并告警（预订单价亦已是服务端解析值，
+            // 仅规则/档案在预订后变更或历史脏数据时才会不一致）。
+            BigDecimal conversionPrice = preItem.getUnitPrice();
+            cn.aiedge.erp.pricing.dto.PricingResult conversionPricing = pricingService.resolve(
+                    preItem.getProductId(), order.getCustomerId(), "SALE", thisOrderQty, null);
+            if (conversionPricing.resolved()) {
+                conversionPrice = conversionPricing.price();
+                if (preItem.getUnitPrice() != null && preItem.getUnitPrice().compareTo(conversionPrice) != 0) {
+                    log.warn("预订货转销售单：服务端价与预订单价不一致，以服务端为准。orderNo={}, productId={}, 预订单价={}, 服务端价={}({})",
+                            order.getOrderNo(), preItem.getProductId(), preItem.getUnitPrice(),
+                            conversionPrice, conversionPricing.source());
+                }
+            } else {
+                log.warn("预订货转销售单未解析到服务端权威价，沿用预订单价: orderNo={}, productId={}",
+                        order.getOrderNo(), preItem.getProductId());
+            }
+            saleItem.setUnitPrice(conversionPrice);
+            saleItem.setAmount(conversionPrice != null ? thisOrderQty.multiply(conversionPrice) : BigDecimal.ZERO);
             saleItem.setSmallUnitPrice(preItem.getSmallUnitPrice());
             saleItem.setDiscountRate(preItem.getDiscountRate());
             saleItem.setDiscountedUnitPrice(preItem.getDiscountedPrice());
@@ -761,6 +805,53 @@ public class SalePreOrderServiceImpl extends ServiceImpl<SalePreOrderMapper, Sal
         order.setUnShippedQuantity(order.getPreOrderQuantity().subtract(order.getShippedQuantity()).max(BigDecimal.ZERO));
         order.setTotalWeight(weight);
         order.setTotalVolume(volume);
+    }
+
+    /**
+     * 服务端权威取价（审计 D1）：明细单价按「客户/级别规则价 → 标准售价 → 成本价」解析，
+     * 解析到即覆盖前端传的 unitPrice；前端 priceLevel1..8 仅作参考快照，不参与金额计算。
+     *
+     * <p>金额重算口径（宁缺勿猜）：仅在「该行没有折扣字段」时按 qty × 权威单价 重算 amount；
+     * 若前端带了 discountRate/discountedPrice/discountedAmount，折扣口径不明确，
+     * 保持原 amount 不动，避免把「已打折扣的净额」当成原价再算一遍。</p>
+     *
+     * <p>本单金额 orderAmount：仅当全部明细都无折扣字段且金额可算时，才用 Σ amount 覆盖前端值
+     * （供信用校验用服务端口径）；否则保留前端值并告警。</p>
+     */
+    private void applyServerPrices(SalePreOrder order, List<SalePreOrderItem> items) {
+        if (items == null || items.isEmpty()) {
+            return;
+        }
+        boolean allPriced = true;
+        boolean anyDiscount = false;
+        BigDecimal serverTotal = BigDecimal.ZERO;
+        for (SalePreOrderItem item : items) {
+            boolean hasDiscount = item.getDiscountRate() != null || item.getDiscountedPrice() != null
+                    || item.getDiscountedAmount() != null;
+            if (hasDiscount) {
+                anyDiscount = true;
+            }
+            cn.aiedge.erp.pricing.dto.PricingResult pricing = pricingService.resolve(
+                    item.getProductId(), order.getCustomerId(), "SALE", item.getQuantity(), null);
+            if (pricing.resolved()) {
+                item.setUnitPrice(pricing.price());
+                if (!hasDiscount && item.getQuantity() != null) {
+                    item.setAmount(item.getQuantity().multiply(pricing.price())
+                            .setScale(2, java.math.RoundingMode.HALF_UP));
+                }
+            } else {
+                log.warn("预订货明细未解析到服务端权威价，保留前端值: orderNo={}, productId={}, customerId={}",
+                        order.getOrderNo(), item.getProductId(), order.getCustomerId());
+            }
+            if (item.getAmount() == null) {
+                allPriced = false;
+            } else {
+                serverTotal = serverTotal.add(item.getAmount());
+            }
+        }
+        if (allPriced && !anyDiscount) {
+            order.setOrderAmount(serverTotal);
+        }
     }
 
     /** 当前登录用户ID（未登录返回 null，避免对外键列写入脏值） */

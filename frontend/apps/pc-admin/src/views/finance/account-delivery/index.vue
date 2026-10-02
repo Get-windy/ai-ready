@@ -318,6 +318,11 @@ interface ColumnDef {
   align?: string
   defaultHidden?: boolean
   sortable?: boolean
+  /**
+   * 金额格式化回调（声明式配置：BillTableList 的列定义带索引签名会原样透传，
+   * 但基础表格不消费 formatter，故仅为类型兼容声明，不改变现有渲染结果）。
+   */
+  formatter?: (value: any, record: any) => string
 }
 
 function moneyFormatter(v: any): string {
@@ -720,7 +725,7 @@ const { printDialogRef, printData, handlePrint: handlePrintF8 } = useListPrint({
   // 列是 computed（随 Tab / 列配置变），静态生成器写不进模板 → 明确按数据列打
   useDataColumns: true,
   title: '代管账户',
-  columns: () => currentColumns,
+  columns: () => currentColumns.value,
   rows: () => allRows.value,
   selectedRows: () => selectedRows.value,
   emptyTip: '没有可打印的数据',

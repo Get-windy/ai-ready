@@ -25,7 +25,13 @@ public class CustomerController {
 
     private final CustomerService customerService;
     private final CustomerFollowUpService customerFollowUpService;
-    
+    /** 删客户前查引用（商机 / 报价单 / 合同都挂在客户上） */
+    private final cn.aiedge.crm.customer.mapper.CustomerOpportunityMapper customerOpportunityMapper;
+    private final cn.aiedge.crm.quotation.mapper.QuotationMapper quotationMapper;
+    private final cn.aiedge.crm.contract.mapper.ContractMapper contractMapper;
+    /** 删客户前查引用：客户还在公海池中时不得删（池行会变成指向不存在客户的孤儿） */
+    private final cn.aiedge.crm.customer.mapper.CustomerPoolMapper customerPoolMapper;
+
     @Operation(summary = "分页查询客户列表")
     @SaCheckPermission("crm:customer:list")
     @GetMapping("/page")
@@ -78,10 +84,54 @@ public class CustomerController {
         return customer;
     }
     
+    /**
+     * 删除客户前置：有商机/报价单/合同时拒绝；无引用则级联软删跟进记录。
+     *
+     * <p>⚠️ 审计 11 模块 P1「删除不级联在 CRM 全域成立」：原实现直接 `removeById`，
+     * 删完之后 `customer_follow_up.customer_id` 留下指向不存在客户的孤儿跟进，
+     * 而商机/报价/合同更严重 —— 它们会变成"客户为空"的业务凭证。</p>
+     */
+    private void assertDeletable(Long id) {
+        Long opportunities = customerOpportunityMapper.selectCount(
+                new com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper<cn.aiedge.crm.customer.entity.CustomerOpportunity>()
+                        .eq(cn.aiedge.crm.customer.entity.CustomerOpportunity::getCustomerId, id));
+        if (opportunities != null && opportunities > 0) {
+            throw BusinessException.badRequest("该客户下还有 " + opportunities + " 条商机，不能删除");
+        }
+        Long quotations = quotationMapper.selectCount(
+                new com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper<cn.aiedge.crm.quotation.entity.Quotation>()
+                        .eq(cn.aiedge.crm.quotation.entity.Quotation::getCustomerId, id));
+        if (quotations != null && quotations > 0) {
+            throw BusinessException.badRequest("该客户下还有 " + quotations + " 张报价单，不能删除");
+        }
+        Long contracts = contractMapper.selectCount(
+                new com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper<cn.aiedge.crm.contract.entity.Contract>()
+                        .eq(cn.aiedge.crm.contract.entity.Contract::getCustomerId, id));
+        if (contracts != null && contracts > 0) {
+            throw BusinessException.badRequest("该客户下还有 " + contracts + " 份合同，不能删除");
+        }
+        // 公海池引用（此前遗漏）：客户还在 crm_customer_pool 里时删除，池行会变成孤儿。
+        Long pools = customerPoolMapper.selectCount(
+                new com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper<cn.aiedge.crm.customer.entity.CustomerPool>()
+                        .eq(cn.aiedge.crm.customer.entity.CustomerPool::getCustomerId, id));
+        if (pools != null && pools > 0) {
+            throw BusinessException.badRequest("该客户还在客户公海中，请先从公海移出再删除");
+        }
+    }
+
+    /** 级联软删该客户下的跟进记录（跟进是客户的附属记录，不是独立业务凭证） */
+    private void cascadeFollowUps(List<Long> customerIds) {
+        customerFollowUpService.remove(
+                new com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper<cn.aiedge.crm.customer.entity.CustomerFollowUp>()
+                        .in(cn.aiedge.crm.customer.entity.CustomerFollowUp::getCustomerId, customerIds));
+    }
+
     @Operation(summary = "删除客户")
     @SaCheckPermission("crm:customer:delete")
     @DeleteMapping("/{id}")
     public boolean delete(@PathVariable Long id) {
+        assertDeletable(id);
+        cascadeFollowUps(List.of(id));
         return customerService.removeById(id);
     }
 
@@ -89,6 +139,10 @@ public class CustomerController {
     @SaCheckPermission("crm:customer:delete")
     @DeleteMapping("/batch")
     public boolean batchDelete(@RequestBody List<Long> ids) {
+        if (ids != null && !ids.isEmpty()) {
+            ids.forEach(this::assertDeletable);
+            cascadeFollowUps(ids);
+        }
         return customerService.removeBatchByIds(ids);
     }
 

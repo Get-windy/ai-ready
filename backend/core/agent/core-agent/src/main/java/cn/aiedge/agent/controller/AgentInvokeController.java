@@ -8,6 +8,7 @@ import cn.aiedge.agent.registry.CapabilityDefinition;
 import cn.aiedge.agent.registry.CapabilityRegistry;
 import cn.aiedge.agent.security.AgentCallContextHolder;
 import cn.aiedge.agent.service.AgentAuditService;
+import cn.aiedge.common.utils.ClientIpUtils;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.http.ResponseEntity;
@@ -79,7 +80,7 @@ public class AgentInvokeController {
         long startTime = System.currentTimeMillis();
         String requestId = String.valueOf(request.getId());
         String capabilityCode = null;
-        String clientIp = getClientIp(httpRequest);
+        String clientIp = ClientIpUtils.getClientIp(httpRequest);
         String agentId = null;
         Long userId = null;
         Long tenantId = null;
@@ -190,17 +191,4 @@ public class AgentInvokeController {
                         "capabilities", registry.getCapabilityCount())));
     }
 
-    private String getClientIp(HttpServletRequest request) {
-        String ip = request.getHeader("X-Forwarded-For");
-        if (ip == null || ip.isEmpty() || "unknown".equalsIgnoreCase(ip)) {
-            ip = request.getHeader("X-Real-IP");
-        }
-        if (ip == null || ip.isEmpty() || "unknown".equalsIgnoreCase(ip)) {
-            ip = request.getRemoteAddr();
-        }
-        if (ip != null && ip.contains(",")) {
-            ip = ip.split(",")[0].trim();
-        }
-        return ip;
-    }
 }

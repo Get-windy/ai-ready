@@ -50,8 +50,12 @@ public class AutoCampaignServiceImpl implements AutoCampaignService {
     private static final String CFG_GLOBAL_FREQ_CAP = "marketing.autoCampaign.globalFreqCap";
 
     private Long tenantId() {
+        // 原为 t == null ? 1L : t（猜租户），2026-10-02 按 T2.3 改为 fail-fast
         Long t = SecurityUtils.getCurrentTenantId();
-        return t == null ? 1L : t;
+        if (t == null) {
+            throw new cn.aiedge.common.exception.BusinessException(401, "无法确定当前租户，请重新登录");
+        }
+        return t;
     }
 
     @Override

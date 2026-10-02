@@ -648,7 +648,7 @@
               <a-button
                 type="link"
                 size="small"
-                @click="handleExpiringEdit(record)"
+                @click="handleExpiringEdit(asMaintenance(record))"
               >
                 查看/登记
               </a-button>
@@ -838,7 +838,8 @@ const searchForm = reactive({
   maintNo: '',
   vehicleId: undefined as number | undefined,
   maintTypes: [] as number[],
-  dateRange: [] as string[],
+  // a-range-picker 的 v-model 是二元组（value-format 下为 [string,string]），空值用 undefined
+  dateRange: undefined as [string, string] | undefined,
   costMin: undefined as number | undefined,
   costMax: undefined as number | undefined,
   vendor: '',
@@ -1380,6 +1381,11 @@ async function loadExpiringCount() {
 function openExpiring() {
   expiringVisible.value = true
   loadExpiring()
+}
+
+/** 表格 slot 的 record 由 antdv 推断为 Record<string, any>，此处收窄回 MaintenanceVO（运行时即同一对象） */
+function asMaintenance(record: Record<string, any>): MaintenanceVO {
+  return record as MaintenanceVO
 }
 
 function handleExpiringEdit(record: MaintenanceVO) {

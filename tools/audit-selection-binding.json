@@ -1,0 +1,41 @@
+{
+ "inline_bad": [],
+ "fn_bad": [
+  {
+   "file": "frontend/apps/pc-admin/src/views/erp/partner/index.vue",
+   "line": 204,
+   "handler": "handleSelectionChange"
+  },
+  {
+   "file": "frontend/apps/pc-admin/src/views/finance/deposit/index.vue",
+   "line": 130,
+   "handler": "handleSelectionChange"
+  },
+  {
+   "file": "frontend/apps/pc-admin/src/views/finance/deposit/index.vue",
+   "line": 242,
+   "handler": "handleSelectionChange"
+  },
+  {
+   "file": "frontend/apps/pc-admin/src/views/finance/payable/index.vue",
+   "line": 139,
+   "handler": "handleSelectionChange"
+  },
+  {
+   "file": "frontend/apps/pc-admin/src/views/finance/receivable/index.vue",
+   "line": 139,
+   "handler": "handleSelectionChange"
+  },
+  {
+   "file": "frontend/apps/pc-admin/src/views/finance/write-off/index.vue",
+   "line": 130,
+   "handler": "handleSelectionChange"
+  },
+  {
+   "file": "frontend/apps/pc-admin/src/views/finance/write-off/index.vue",
+   "line": 243,
+   "handler": "handleSelectionChange"
+  }
+ ],
+ "orphan": []
+}

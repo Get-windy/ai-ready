@@ -257,6 +257,11 @@ public class ContractServiceImpl extends ServiceImpl<ContractMapper, Contract> i
         if (contract == null) {
             throw BusinessException.notFound("合同不存在");
         }
+        // ⚠️ 审计 11 模块 P1：complete/terminate/renew 原先都不看状态 ——
+        //    已终止/已取消的合同可以被"完成"，已完成的可被"终止"，任何状态都能"续签"改结束日期。
+        //    口径：只有已经生效/执行中的合同谈得上完成。
+        assertStatusIn(contract, "只有生效中或执行中的合同可以标记完成",
+                ContractStatus.EFFECTIVE, ContractStatus.EXECUTING);
         contract.setStatus(ContractStatus.COMPLETED.getCode());
         contract.setExecutionProgress(100);
         updateById(contract);
@@ -270,6 +275,9 @@ public class ContractServiceImpl extends ServiceImpl<ContractMapper, Contract> i
         if (contract == null) {
             throw BusinessException.notFound("合同不存在");
         }
+        // 终态（已完成/已终止/已取消/已过期）不能再次终止：重复终止会把 terminatedTime/Reason 覆盖掉，
+        // 让"第一次为什么终止"永久丢失。
+        assertNotTerminal(contract, "合同已是终态，不能再次终止");
         contract.setStatus(ContractStatus.TERMINATED.getCode());
         contract.setTerminatedBy(terminatorId);
         contract.setTerminatedTime(LocalDateTime.now());
@@ -301,10 +309,52 @@ public class ContractServiceImpl extends ServiceImpl<ContractMapper, Contract> i
         if (contract == null) {
             throw BusinessException.notFound("合同不存在");
         }
+        // 只有生效中/执行中/已过期的合同可以续签；已完成/已终止/已取消的续签等于"复活"，
+        // 会让已结算的执行进度凭空接上（审计 11 模块 P1）。
+        assertStatusIn(contract, "只有生效中、执行中或已过期的合同可以续签",
+                ContractStatus.EFFECTIVE, ContractStatus.EXECUTING, ContractStatus.EXPIRED);
+        if (newEndDate == null) {
+            throw BusinessException.badRequest("新的结束日期不能为空");
+        }
         contract.setEndDate(newEndDate);
-        contract.setRenewalCount(contract.getRenewalCount() + 1);
+        contract.setRenewalCount((contract.getRenewalCount() == null ? 0 : contract.getRenewalCount()) + 1);
         updateById(contract);
         return contract;
+    }
+
+    /** 当前状态必须落在给定集合内，否则 400（用于把"动词端点有校验、CRUD 端点直通"补齐） */
+    private void assertStatusIn(Contract contract, String message, ContractStatus... allowed) {
+        Integer current = contract.getStatus();
+        for (ContractStatus status : allowed) {
+            if (status.getCode().equals(current)) {
+                return;
+            }
+        }
+        throw BusinessException.badRequest(message + "，当前状态: " + current
+                + "（" + describeStatus(current) + "）");
+    }
+
+    /** 终态判定：已完成 / 已终止 / 已过期 / 已取消 */
+    private void assertNotTerminal(Contract contract, String message) {
+        Integer current = contract.getStatus();
+        if (ContractStatus.COMPLETED.getCode().equals(current)
+                || ContractStatus.TERMINATED.getCode().equals(current)
+                || ContractStatus.EXPIRED.getCode().equals(current)
+                || ContractStatus.CANCELLED.getCode().equals(current)) {
+            throw BusinessException.badRequest(message + "，当前状态: " + current + "（" + describeStatus(current) + "）");
+        }
+    }
+
+    private static String describeStatus(Integer code) {
+        if (code == null) {
+            return "未知";
+        }
+        for (ContractStatus status : ContractStatus.values()) {
+            if (status.getCode().equals(code)) {
+                return status.getDesc();
+            }
+        }
+        return "未知";
     }
 
     @Override
@@ -508,6 +558,11 @@ public class ContractServiceImpl extends ServiceImpl<ContractMapper, Contract> i
         if (change == null) {
             throw BusinessException.notFound("合同变更不存在");
         }
+        // 与 executeChange（仅已审批可执行）配套：只有「待审(0)」的变更可以审批。
+        // 原先无前置 ⇒ 已执行(3)/已驳回(2) 的变更能被重新批掉，状态与变更内容脱节。
+        if (change.getStatus() == null || change.getStatus() != 0) {
+            throw BusinessException.badRequest("只有待审批状态的合同变更可以审批，当前状态: " + change.getStatus());
+        }
         change.setStatus(1);
         change.setApprovedBy(approverId);
         change.setApprovedTime(LocalDateTime.now());
@@ -522,6 +577,11 @@ public class ContractServiceImpl extends ServiceImpl<ContractMapper, Contract> i
         ContractChange change = changeMapper.selectById(changeId);
         if (change == null) {
             throw BusinessException.notFound("合同变更不存在");
+        }
+        // 与 approveChange 同口径：只有「待审(0)」的变更可以驳回。
+        // 原先无前置 ⇒ 已审批(1)/已执行(3) 的变更能被直接改判为驳回。
+        if (change.getStatus() == null || change.getStatus() != 0) {
+            throw BusinessException.badRequest("只有待审批状态的合同变更可以驳回，当前状态: " + change.getStatus());
         }
         change.setStatus(2);
         changeMapper.updateById(change);
@@ -572,5 +632,50 @@ public class ContractServiceImpl extends ServiceImpl<ContractMapper, Contract> i
         }
         long remaining = java.time.temporal.ChronoUnit.DAYS.between(LocalDate.now(), contract.getEndDate());
         return remaining >= 0 && remaining <= days;
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public void deleteContract(Long contractId) {
+        Contract contract = getById(contractId);
+        if (contract == null) {
+            throw BusinessException.notFound("合同不存在");
+        }
+        // 只有草稿可删：已审批/已签署的合同具有法律效力并已产生收付款计划，删除即数据错乱
+        if (!ContractStatus.DRAFT.getCode().equals(contract.getStatus())) {
+            throw BusinessException.badRequest("只有草稿状态的合同才能删除，当前状态: "
+                    + contractStatusText(contract.getStatus()));
+        }
+        // 级联软删子表（条款/附件/收付款计划/变更单），避免主表删除后留下孤儿行
+        clauseMapper.delete(new LambdaQueryWrapper<ContractClause>().eq(ContractClause::getContractId, contractId));
+        attachmentMapper.delete(new LambdaQueryWrapper<ContractAttachment>().eq(ContractAttachment::getContractId, contractId));
+        paymentMapper.delete(new LambdaQueryWrapper<ContractPayment>().eq(ContractPayment::getContractId, contractId));
+        changeMapper.delete(new LambdaQueryWrapper<ContractChange>().eq(ContractChange::getContractId, contractId));
+        removeById(contractId);
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public boolean deleteContracts(List<Long> ids) {
+        if (ids == null || ids.isEmpty()) {
+            return false;
+        }
+        for (Long id : ids) {
+            deleteContract(id);
+        }
+        return true;
+    }
+
+    /** 状态码 → 中文描述（删除失败文案用） */
+    private String contractStatusText(Integer status) {
+        if (status == null) {
+            return "未知";
+        }
+        for (ContractStatus s : ContractStatus.values()) {
+            if (s.getCode().equals(status)) {
+                return s.getDesc();
+            }
+        }
+        return "未知(" + status + ")";
     }
 }

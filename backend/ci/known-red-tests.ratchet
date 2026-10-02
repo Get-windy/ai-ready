@@ -1,0 +1,28 @@
+# 「已知红」棘轮（ratchet）：只能缩，不能涨。
+#
+# 本文件保存"**上次已批准**"的已知红模式集合；backend/ci/known-red-tests.txt（登记清单）
+# 必须是它的**子集**。想往登记清单里加一条已知红，就必须同时在这里加一行 ——
+# 于是一次"把新失败塞进清单让门禁变绿"的行为会变成两处文件的显式改动，评审时藏不住。
+#
+# 只减不增：清掉一条已知红后，从两个文件各删一行；`--check-registry` 会提示
+# 哪些行已经不在登记清单里（可以删），但不会因为你删了就报错。
+#
+# 校验命令：python tools/ci-test-partition.py --check-registry
+# 记录时间：2026-10-02（首次建立 18 条；同日全量单测复核后 +1 = 19 条，来源见 backend/ci/known-red-tests.txt 的归因）
+#          2026-10-02 审计 C1：7 个 erp-stock 单测修复转绿，-7 ⇒ 12 条（unit 5 / integration 7）
+#
+# 单元（unit）
+cn.aiedge.base.service.SysRoleServiceTest
+cn.aiedge.base.service.SysUserServiceTest
+cn.aiedge.erp.purchase.service.PurchaseContractServiceTest
+cn.aiedge.erp.purchase.service.PurchaseIntegrationTest
+cn.aiedge.payment.callback.UnionPayCallbackVerifierTest
+#
+# 集成（integration）
+cn.aiedge.base.log.LogAuditIntegrationTest
+cn.aiedge.base.log.service.SystemLogServiceTest
+cn.aiedge.base.permission.PermissionManagementTest
+cn.aiedge.base.permission.PermissionManagementConcurrentTest
+cn.aiedge.erp.stock.StockControllerTest
+cn.aiedge.erp.stock.StockServiceTest
+cn.aiedge.erp.stock.service.StockServiceIntegrationTest

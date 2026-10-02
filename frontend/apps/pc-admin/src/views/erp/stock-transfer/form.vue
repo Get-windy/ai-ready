@@ -13,6 +13,7 @@
 
       <BillFormPage
         v-model="formData"
+        :mode="isLocked ? 'view' : undefined"
         :header="headerConfig"
         :basic-info-fields="basicInfoFields"
         :summary="summaryConfig"
@@ -47,17 +48,17 @@
             <template #actionCell="{ index, empty }">
               <template v-if="!empty">
                 <a-space :size="2">
-                  <a-button type="link" size="small" class="action-add-btn" @click="handleInsertProduct(index)">
+                  <a-button type="link" size="small" class="action-add-btn" :disabled="isLocked" @click="handleInsertProduct(index)">
                     <PlusCircleOutlined />
                   </a-button>
-                  <a-button type="link" size="small" class="action-del-btn" @click="handleRemoveProduct(index)">
+                  <a-button type="link" size="small" class="action-del-btn" :disabled="isLocked" @click="handleRemoveProduct(index)">
                     <MinusCircleOutlined />
                   </a-button>
                 </a-space>
               </template>
               <template v-else>
                 <a-space :size="2">
-                  <a-button type="link" size="small" class="action-add-btn" @click="handleAddProduct()">
+                  <a-button type="link" size="small" class="action-add-btn" :disabled="isLocked" @click="handleAddProduct()">
                     <PlusCircleOutlined />
                   </a-button>
                   <a-button type="link" size="small" class="action-del-btn" disabled>
@@ -269,6 +270,11 @@ function getAvailableActions(status: number) {
     case 0: return [
       { key: 'submit', label: '记帐', icon: CheckOutlined },
     ]
+    // 待审批(1) 原先没有任何入口：「记帐」串联 submit→approve→execute，
+    // 中间任一步失败单据就卡在 1，永远推不下去。
+    case 1: return [
+      { key: 'approve', label: '审批', icon: AuditOutlined },
+    ]
     case 2: return [
       { key: 'execute', label: '执行调拨', icon: AuditOutlined },
     ]
@@ -309,6 +315,7 @@ const {
   saving,
   optionRefs,
   effectiveMode,
+  isLocked,
   handleAddProduct,
   handleRemoveProduct,
   handleFieldChange: baseFieldChange,
@@ -438,6 +445,8 @@ const {
       fd.deptName = d?.name || ''
     }
   },
+  // 非草稿单据 = 已进入审批/执行流程：前端整页只读（后端同样拒绝修改）
+  lockWhen: fd => !!fd?.id && Number(fd?.status ?? 0) !== 0,
   transformPayload: (fd, status): any => ({
     status,
     transferType: fd.transferType ?? 1,
@@ -540,7 +549,7 @@ if (formData.status === undefined) formData.status = 0
 const currentStatus = computed(() => Number(formData.status ?? 0))
 const statusText = computed(() => TRANSFER_STATUS_MAP[currentStatus.value]?.text || '草稿')
 const statusColor = computed(() => TRANSFER_STATUS_MAP[currentStatus.value]?.color || 'default')
-const isLocked = computed(() => effectiveMode.value === 'edit' && currentStatus.value !== 0)
+// isLocked 由 useBillForm 的 lockWhen 提供（非草稿 = 整页只读），此处不再本地定义
 const transferTypeText = computed(() => TRANSFER_TYPE_MAP[formData.transferType] || '同价调拨')
 const availableActions = computed(() => getAvailableActions(currentStatus.value))
 
@@ -751,8 +760,8 @@ const footerConfig = computed<BillFooterConfig>(() => ({
   amountHighlight: true,
   draftBtnText: isLocked.value ? undefined : '保存草稿',
   draftShortcut: isLocked.value ? undefined : 'Ctrl+S',
-  primaryBtnText: isLocked.value ? '记帐' : (currentStatus.value === 0 ? '记帐' : '记帐'),
-  primaryShortcut: 'Ctrl+Enter',
+  primaryBtnText: isLocked.value ? undefined : '记帐',
+  primaryShortcut: isLocked.value ? undefined : 'Ctrl+Enter',
   saving: saving.value,
 }))
 
@@ -937,6 +946,9 @@ async function handleAction(actionKey: string) {
     case 'submit':
       handlePrimarySubmit()
       break
+    case 'approve':
+      handleApprove()
+      break
     case 'execute':
       handleExecute()
       break
@@ -1050,6 +1062,27 @@ function handleExport() {
 }
 
 // ── 执行调拨 ──
+// 审批（仅待审批可用）：补上「记帐」串联失败后的续接入口
+function handleApprove() {
+  const id = Number(formData.id)
+  if (!id) return
+  Modal.confirm({
+    title: '审批确认',
+    content: `确认审批调拨单 ${formData.orderNo} 吗？`,
+    okText: '确认审批',
+    cancelText: '取消',
+    onOk: async () => {
+      try {
+        await stockTransferApi.approve(id)
+        message.success('已审批，可执行调拨')
+        await reloadDetail(id)
+      } catch (err: any) {
+        message.error(err?.message || '审批失败')
+      }
+    },
+  })
+}
+
 function handleExecute() {
   const id = Number(formData.id)
   if (!id) return

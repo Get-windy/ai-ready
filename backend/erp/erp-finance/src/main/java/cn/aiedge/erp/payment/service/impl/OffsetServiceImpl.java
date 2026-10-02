@@ -115,6 +115,10 @@ public class OffsetServiceImpl extends ServiceImpl<OffsetMapper, Offset> impleme
         // Call accounting service for the offset
         try {
             // Record receivable reduction (IN flow showing receivable settled)
+            // 末参 receivableId 保持 null（待决策）：对冲单只带往来方(partyId)与总额，
+            // 不指明冲的是哪一张应收。同一往来方同方向可能有多张未结应收，
+            // 仅凭 partyId 无法唯一确定目标 ⇒ 猜一张核销会核销到错误单据（比不核销更糟）。
+            // 需先明确对冲明细（OffsetItem）到具体应收/应付的关联口径，再接线。
             paymentAccountingService.postReceiptVoucher(
                     offset.getId(),
                     offset.getOffsetNo(),
@@ -132,6 +136,7 @@ public class OffsetServiceImpl extends ServiceImpl<OffsetMapper, Offset> impleme
 
         try {
             // Record payable reduction (OUT flow showing payable settled)
+            // 末参 payableId 保持 null（待决策）：理由同上——partyId 无法唯一定位一张应付。
             paymentAccountingService.postPaymentVoucher(
                     offset.getId(),
                     offset.getOffsetNo(),

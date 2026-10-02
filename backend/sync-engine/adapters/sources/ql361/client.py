@@ -125,11 +125,22 @@ class QLAPIClient:
         await self.auth.ensure_logged_in()
         await self.rate_limiter.acquire()
 
-        # 构造 URL: 方法 + 固定参数 + 认证参数
-        url = self.auth.get_api_url(method)
-        auth_params = self.auth.get_request_params()
-        if auth_params:
-            url += "&" + "&".join(f"{k}={v}" for k, v in auth_params.items())
+        def build_url() -> str:
+            """
+            拼 URL：方法 + 固定参数 + **当前**认证参数（tok/sign）。
+
+            ⚠️ 必须在**每次尝试之前**重新拼，不能像原先那样在重试循环之外拼一次。
+            原因：认证参数是会话级的，ql361 同一账号「后登录踢前登录」——
+            一旦会话被判失效，第 164 行会 `login(force=True)` 换一套新的 tok/sign，
+            但重试用的仍是**旧 tok 的 URL** ⇒ 必然再次"用户已退出登录" ⇒ 再登录 ⇒ …
+            成了永远收敛不了的重登循环（2026-09-30 实测：补明细时同一秒刷十几条
+            "认证错误/开始登录/登录成功"，数据一条没同步进去）。
+            """
+            url = self.auth.get_api_url(method)
+            auth_params = self.auth.get_request_params()
+            if auth_params:
+                url += "&" + "&".join(f"{k}={v}" for k, v in auth_params.items())
+            return url
 
         headers = {
             "Referer": f"{self.auth.api_base}/",
@@ -147,7 +158,7 @@ class QLAPIClient:
         for attempt in range(3):
             try:
                 response = await self.auth.client.post(
-                    url,
+                    build_url(),
                     data=body,
                     headers=headers,
                     timeout=self.timeout,

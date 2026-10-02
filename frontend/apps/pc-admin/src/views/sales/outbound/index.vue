@@ -358,15 +358,20 @@
               <!-- 操作列 -->
               <template #actionCell="{ record }">
                 <a-space :size="4">
+                  <!-- 原「审核」按钮的 click 只是打开详情页（不调审批接口），对任何状态都显示，
+                       已过账/已取消单据上误导用户；改为与行为一致的「查看」 -->
                   <a-button
                     type="link"
                     size="small"
                     @click="handleView(record)"
                   >
-                    审核
+                    查看
                   </a-button>
+                  <!-- 可改/可删由**服务端状态机**决定（GET /status-machine，本页 onMounted 拉一次）。
+                       原先这里写 `record.status === 0`，与后端 Service 各自维护一套口径；
+                       现在两边读同一张表，不会再出现"按钮还在、点了报错"或"按钮没了、接口还能调" -->
                   <a-button
-                    v-if="record.status === 0"
+                    v-if="canDo(record, 'update')"
                     type="link"
                     size="small"
                     @click="handleEdit(record)"
@@ -374,7 +379,7 @@
                     修改
                   </a-button>
                   <a-button
-                    v-if="record.status === 0"
+                    v-if="canDo(record, 'delete')"
                     type="link"
                     size="small"
                     danger
@@ -382,24 +387,6 @@
                   >
                     删除
                   </a-button>
-                  <a-dropdown v-if="record.status > 0">
-                    <a-button
-                      type="link"
-                      size="small"
-                    >
-                      更多
-                    </a-button>
-                    <template #overlay>
-                      <a-menu>
-                        <a-menu-item @click="handleEdit(record)">
-                          修改
-                        </a-menu-item>
-                        <a-menu-item @click="handleDelete(record)">
-                          删除
-                        </a-menu-item>
-                      </a-menu>
-                    </template>
-                  </a-dropdown>
                 </a-space>
               </template>
             </BillTableList>
@@ -1424,10 +1411,43 @@ function handleLogisticsRemark() {
   })
 }
 
+/**
+ * 行级操作可用性 —— 读**服务端状态机**（GET /erp/sale/outbound/status-machine）。
+ *
+ * 这是总览 §四 第 4 批的样板：按钮显隐不再由本页硬编码，而是消费服务端给的能力集合
+ * （对标 ql361 的 getstatusforbilloperation）。后端把这张表放在
+ * `OutboundCapability`（与 Service 的状态前置同源），改状态机只改那一处。
+ *
+ * 拉取失败时**保守化为「只给查看」**：宁可少给按钮，也不要给出点了必报错的入口。
+ */
+const statusMachine = ref<Record<number, string[]>>({})
+
+async function loadStatusMachine() {
+  try {
+    const res: any = await outboundApi.statusMachine()
+    const payload = res?.data?.data ?? res?.data ?? res
+    const rows: any[] = payload?.statuses ?? []
+    statusMachine.value = rows.reduce((acc: Record<number, string[]>, row: any) => {
+      acc[Number(row.code)] = row.actions ?? []
+      return acc
+    }, {})
+  } catch {
+    statusMachine.value = {}
+  }
+}
+
+function canDo(record: any, action: string): boolean {
+  const actions = statusMachine.value[Number(record?.status ?? 0)]
+  // 状态机还没拉到（或该状态未登记）时只放行「查看」，其余一律不显示
+  if (!actions) return action === 'view'
+  return actions.includes(action)
+}
+
 // ═══ 初始化 ═══
 onMounted(() => {
   loadPageConfig()
   setQuickDate('lastWeek')
+  loadStatusMachine()
   fetchData()
   loadCategoryTree()
   document.addEventListener('keydown', handleKeydown)

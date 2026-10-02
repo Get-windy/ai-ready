@@ -110,6 +110,8 @@ tool-results/
 runtime-logs/
 # 运维脚本产生的数据备份（含租户业务数据，不入库）
 tools/backups/
+# scripts/pre-migrate-backup.sh 的迁移前数据库备份（含真实业务数据，绝不入库）
+backups/
 
 # 商标初筛脚本用的浏览器临时 profile（Chromium 缓存/凭据，约 12MB，绝不入库）
 tools/.tm-clearance-profile/

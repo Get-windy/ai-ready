@@ -153,12 +153,35 @@ public class ScheduledTaskServiceImpl extends ServiceImpl<ScheduledTaskMapper, S
         if (task == null) {
             return false;
         }
+        // ⚠️ 审计 08 模块 P1：原实现前后端都无门控 —— 已暂停的任务照样能"立即执行"
+        //    （暂停的语义就是"别再跑它了"），而且连点没有任何并发保护，
+        //    同一个任务会被并发触发多次，产生多条 RUNNING 日志并重复执行业务副作用
+        //    （定时任务里跑的多是同步/清理类写操作）。
+        if ("PAUSED".equals(task.getStatus())) {
+            throw BusinessException.badRequest("任务已暂停，不能执行；请先「启用」再执行");
+        }
+        assertNotRunning(taskId);
 
         // 发起人必须在**本线程**（仍有 Sa-Token 会话）解析后透传：
         // executeImmediately 内部会切到调度线程池执行，届时会话上下文已丢失（2026-09-18）
         Operator operator = currentOperator();
         taskExecutor.executeImmediately(task, operator.id(), operator.name());
         return true;
+    }
+
+    /**
+     * 并发保护：同一任务已有一次执行处于 RUNNING 时，不允许再发起。
+     *
+     * <p>判据取「执行日志里有 RUNNING 行」而不是任务的 status —— 任务 status 在执行成功/失败后
+     * 会回到其它值，而日志行是**每次执行**的独立记录，能如实反映"此刻是否在跑"。</p>
+     */
+    private void assertNotRunning(Long taskId) {
+        Long running = logMapper.selectCount(new LambdaQueryWrapper<ScheduledTaskLog>()
+                .eq(ScheduledTaskLog::getTaskId, taskId)
+                .eq(ScheduledTaskLog::getExecuteStatus, "RUNNING"));
+        if (running != null && running > 0) {
+            throw BusinessException.badRequest("该任务正在执行中，请等本次结束后再发起");
+        }
     }
 
     @Override

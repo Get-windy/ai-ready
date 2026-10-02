@@ -35,8 +35,12 @@ public class PromotionEngineController {
     @PostMapping("/calc")
     public Result<PromotionResult> calc(@RequestBody PromotionRequest req) {
         if (req.getTenantId() == null) {
+            // 原为 tid == null ? 1L : tid（猜租户），2026-10-02 按 T2.3 改为 fail-fast
             Long tid = SecurityUtils.getCurrentTenantId();
-            req.setTenantId(tid == null ? 1L : tid);
+            if (tid == null) {
+                throw new cn.aiedge.common.exception.BusinessException(401, "无法确定当前租户，请重新登录");
+            }
+            req.setTenantId(tid);
         }
         if (req.getChannel() == null || req.getChannel().isBlank()) {
             req.setChannel("OFFLINE");

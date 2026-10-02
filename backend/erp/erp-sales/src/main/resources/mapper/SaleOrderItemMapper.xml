@@ -82,6 +82,8 @@
         <result column="available_stock_converted" property="availableStockConverted"/>
         <result column="book_stock" property="bookStock"/>
         <result column="conversion_relation" property="conversionRelation"/>
+        <!-- 换算率快照（审计 A7，V11.590.0 建列）：历史单据换算的唯一读取口径 -->
+        <result column="conversion_rate" property="conversionRate"/>
         <result column="unshipped_quantity" property="unshippedQuantity"/>
         <result column="shipped_quantity_detail" property="shippedQuantityDetail"/>
         <result column="cost_price" property="costPrice"/>
@@ -121,6 +123,7 @@
         small_unit, small_unit_price, small_unit_quantity, latest_sale_date, latest_sale_price,
         retail_price, wholesale_price, lowest_price, restaurant, canteen, vip_self, large_group,
         special_customer, available_stock, available_stock_converted, book_stock, conversion_relation,
+        conversion_rate,
         unshipped_quantity, shipped_quantity_detail, cost_price, cost_amount, gross_profit,
         discount_percent, discounted_unit_price, original_price, discounted_amount,
         favorable_unit_price, favorable_amount, gift_item, exchange_points, used_points,

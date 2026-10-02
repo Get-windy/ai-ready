@@ -52,6 +52,7 @@ class MallAdminUserPageTest {
                 null, null, null, null, null, null, null, null, null, null,   // 其余 mapper
                 securityContext,
                 mock(CustomerGradeService.class),
+                null,                 // refundService —— 本用例只走「列表条件组装」，不触发退款
                 mock(PlatformTransactionManager.class));
     }
 

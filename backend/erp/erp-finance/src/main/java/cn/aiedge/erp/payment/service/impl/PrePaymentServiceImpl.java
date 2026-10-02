@@ -242,6 +242,12 @@ public class PrePaymentServiceImpl extends ServiceImpl<PrePaymentMapper, PrePaym
         if (prePayment == null) {
             throw BusinessException.notFound("预付款单不存在");
         }
+        // 状态前置（原先只校金额、不看状态）：预付款的状态机是
+        // draft(草稿) → confirmed(已记账) → offset/recovered/refunded，
+        // draft 尚未记账不该冲抵；已 offset/recovered/refunded 的再冲抵会把已完结的余额重算一遍。
+        if (!STATUS_CONFIRMED.equals(prePayment.getStatus())) {
+            throw BusinessException.badRequest("只有已记账状态的预付款单可以冲抵，当前状态: " + prePayment.getStatus());
+        }
 
         calculateRemaining(prePaymentId);
         prePayment = getById(prePaymentId);

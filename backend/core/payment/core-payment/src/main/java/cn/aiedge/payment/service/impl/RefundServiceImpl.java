@@ -1,6 +1,7 @@
 package cn.aiedge.payment.service.impl;
 
 import cn.aiedge.common.result.PageResult;
+import cn.aiedge.common.utils.TimeParsers;
 import cn.aiedge.base.entity.SysUser;
 import cn.aiedge.base.mapper.SysUserMapper;
 import cn.aiedge.payment.channel.PaymentChannel;
@@ -19,11 +20,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
-import java.time.LocalDate;
 import java.time.LocalDateTime;
-import java.time.LocalTime;
-import java.time.format.DateTimeFormatter;
-import java.time.format.DateTimeParseException;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -33,9 +30,6 @@ import java.util.stream.Collectors;
 @Service
 @RequiredArgsConstructor
 public class RefundServiceImpl implements RefundService {
-
-    private static final DateTimeFormatter SPACE = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss");
-    private static final DateTimeFormatter SPACE_MINUTE = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm");
 
     private final RefundRequestMapper requestMapper;
     private final RefundRecordMapper recordMapper;
@@ -56,15 +50,37 @@ public class RefundServiceImpl implements RefundService {
     @Override
     @Transactional(rollbackFor = Exception.class)
     public RefundRequest createRefund(Long paymentId, BigDecimal amount, String reason) {
-        PaymentRequest payment = paymentRequestMapper.selectById(paymentId);
+        if (paymentId == null) {
+            throw new IllegalArgumentException("支付请求ID不能为空");
+        }
+        if (amount == null || amount.signum() <= 0) {
+            throw new IllegalArgumentException("退款金额必须大于 0");
+        }
+        // ★ 累计退款校验的并发前提（审计 A6）：对支付请求行加悲观锁。
+        //   同一支付单的并发退款申请在此串行化 —— 否则两个请求会各自读到同样的「已退合计」，
+        //   双双通过「已退 + 本次 <= 原额」的检查（典型的先查后写竞态）。
+        //   锁在事务结束时释放；后到的请求会等前者提交后再读合计，因此读到的是最新值。
+        PaymentRequest payment = paymentRequestMapper.selectOne(new LambdaQueryWrapper<PaymentRequest>()
+                .eq(PaymentRequest::getId, paymentId)
+                .last("FOR UPDATE"));
         if (payment == null) {
             throw new IllegalArgumentException("支付请求不存在");
         }
-        if (payment.getStatus() != 2) {
+        if (payment.getStatus() == null || payment.getStatus() != 2) {
             throw new IllegalArgumentException("支付未完成，无法退款");
         }
-        if (amount.compareTo(payment.getAmount()) > 0) {
-            throw new IllegalArgumentException("退款金额超过支付金额");
+        // 累计校验：已申请（未拒绝）金额 + 本次 <= 原单金额。
+        // 只统计未拒绝的申请（status <> 3），否则一次「申请后又拒绝」会永久吃掉可退额度；
+        // 单笔金额超过原单的情形也被本式覆盖（已退合计 >= 0）。
+        BigDecimal alreadyRefunded = requestMapper.sumActiveAmount(paymentId);
+        if (alreadyRefunded == null) {
+            alreadyRefunded = BigDecimal.ZERO;
+        }
+        BigDecimal cumulative = alreadyRefunded.add(amount);
+        if (cumulative.compareTo(payment.getAmount()) > 0) {
+            throw new IllegalArgumentException(String.format(
+                    "累计退款金额超过支付金额：已退 %s + 本次 %s > 原单 %s",
+                    alreadyRefunded, amount, payment.getAmount()));
         }
 
         RefundRequest request = new RefundRequest();
@@ -72,6 +88,41 @@ public class RefundServiceImpl implements RefundService {
         request.setAmount(amount);
         request.setReason(reason);
         request.setStatus(0); // 待处理
+
+        requestMapper.insert(request);
+        return request;
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public RefundRequest createRefundForBusiness(String bizType, Long bizId, String bizNo,
+                                                 BigDecimal amount, String reason) {
+        if (!hasText(bizType) || bizId == null) {
+            throw new IllegalArgumentException("业务来源类型与单据ID不能为空");
+        }
+        if (amount == null || amount.signum() <= 0) {
+            throw new IllegalArgumentException("退款金额必须大于 0");
+        }
+        // 幂等：同一业务单据只允许一条「未拒绝」的退款申请。
+        // 与迁移 V11.576.0 的部分唯一索引 uk_refund_request_biz 双保险 ——
+        // 这里先查是为了给出可读的业务提示，索引是并发下的最终兜底。
+        Long existing = requestMapper.selectCount(new LambdaQueryWrapper<RefundRequest>()
+                .eq(RefundRequest::getBizType, bizType)
+                .eq(RefundRequest::getBizId, bizId)
+                .ne(RefundRequest::getStatus, 3));
+        if (existing != null && existing > 0) {
+            throw new IllegalArgumentException("该单据已有退款申请，请勿重复发起");
+        }
+
+        RefundRequest request = new RefundRequest();
+        request.setBizType(bizType);
+        request.setBizId(bizId);
+        request.setBizNo(bizNo);
+        request.setAmount(amount);
+        request.setReason(reason);
+        request.setStatus(0); // 待处理
+        request.setApplicantId(currentUserId());
+        request.setApplicantName(resolveUserName(request.getApplicantId()));
 
         requestMapper.insert(request);
         return request;
@@ -102,11 +153,11 @@ public class RefundServiceImpl implements RefundService {
             }
             wrapper.in(RefundRequest::getPaymentId, paymentIds);
         }
-        LocalDateTime from = parseTime(startTime);
-        LocalDateTime to = parseTime(endTime);
+        LocalDateTime from = TimeParsers.parse(startTime);
+        LocalDateTime to = TimeParsers.parse(endTime);
         // 退款日期口径 = 申请创建时间（退款完成时间 refundedTime 仅回调成功后写入）
         wrapper.ge(from != null, RefundRequest::getCreateTime, from);
-        wrapper.lt(to != null, RefundRequest::getCreateTime, endOfRange(to));
+        wrapper.lt(to != null, RefundRequest::getCreateTime, TimeParsers.endOfRange(to));
         wrapper.orderByDesc(RefundRequest::getCreateTime).orderByDesc(RefundRequest::getId);
 
         Page<RefundRequest> page = requestMapper.selectPage(new Page<>(pageNum, pageSize), wrapper);
@@ -149,53 +200,10 @@ public class RefundServiceImpl implements RefundService {
         return data;
     }
 
-    // ── 查询参数宽松解析（与交易模块 TimeParsers 同口径；core-payment 不依赖 core-base 的 trade 包） ──
+    // ── 查询参数宽松解析：统一走 cn.aiedge.common.utils.TimeParsers（core-base 依赖已在 pom 里） ──
 
     private static boolean hasText(String value) {
         return value != null && !value.isBlank();
-    }
-
-    private static LocalDateTime parseTime(String text) {
-        if (text == null || text.isBlank()) {
-            return null;
-        }
-        String value = text.trim().replace('T', ' ');
-        if (value.endsWith("Z")) {
-            value = value.substring(0, value.length() - 1).trim();
-        }
-        int dot = value.indexOf('.');
-        if (dot > 0) {
-            value = value.substring(0, dot);
-        }
-        for (DateTimeFormatter formatter : new DateTimeFormatter[]{SPACE, SPACE_MINUTE}) {
-            try {
-                return LocalDateTime.parse(value, formatter);
-            } catch (DateTimeParseException ignored) {
-                // 继续尝试下一种格式
-            }
-        }
-        try {
-            return LocalDate.parse(value).atStartOfDay();
-        } catch (DateTimeParseException e) {
-            return null;
-        }
-    }
-
-    /**
-     * 结束时间只传日期（00:00:00）时按「含当日」处理。
-     *
-     * <p>⚠️ 必须容忍 `to == null`：调用方写的是
-     * {@code wrapper.lt(to != null, col, endOfRange(to))}，而 Java 会**先求值实参**再传参，
-     * 即条件为 false（不筛结束时间）时 `endOfRange(null)` 仍会被执行 →
-     * 原实现在「不传时间区间」的默认查询下必抛
-     * {@code NullPointerException: Cannot invoke "LocalDateTime.toLocalTime()" because "to" is null}，
-     * 表现为 `/api/refund/request/page` 直接 500（2026-09-14 实踩）。返回 null 表示不设上界。</p>
-     */
-    private static LocalDateTime endOfRange(LocalDateTime to) {
-        if (to == null) {
-            return null;
-        }
-        return to.toLocalTime().equals(LocalTime.MIDNIGHT) ? to.plusDays(1) : to;
     }
 
     @Override
@@ -240,6 +248,17 @@ public class RefundServiceImpl implements RefundService {
         if (channel != null) {
             String channelRefundNo = channel.createRefund(request, payment);
             request.setChannelRefundNo(channelRefundNo);
+            requestMapper.updateById(request);
+            return;
+        }
+
+        // 无支付请求 / 无渠道 = 业务侧发起的「线下退款登记」（paymentId 为空，见 createRefundForBusiness）。
+        // 这类退款没有渠道可回调，若也停在「处理中」就永远不会变成「已退款」。
+        // 钱是线下退的、由审批动作确认，故审批通过即视为退款完成。
+        // 注意只对 paymentId 为空的记录生效，不改动支付中心自己的退款流转（那些要等渠道回调才置 refundedTime）。
+        if (request.getPaymentId() == null) {
+            request.setStatus(2); // 已退款
+            request.setRefundedTime(LocalDateTime.now());
             requestMapper.updateById(request);
         }
     }

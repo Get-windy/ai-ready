@@ -70,10 +70,23 @@ public class SysRoleServiceImpl extends ServiceImpl<SysRoleMapper, SysRole>
     public void deleteRole(Long roleId) {
         // 预置（系统内置）角色保护：除系统级超级管理员外任何人不得删除
         assertNotPresetRole(roleId);
+        // ⚠️ 审计 08 模块 P1：原实现只清 sys_role_permission / sys_role_menu，
+        //    **不清 sys_user_role、也不拒绝"已分配给用户"的角色** ⇒ 删完后
+        //    用户与角色之间留一批指向不存在角色的孤儿行，`StpInterfaceImpl` 拿它们去查权限
+        //    只得到空集，表现为"这个人突然什么都没权限了"却查不出原因。
+        //    口径：**已分配给用户的角色不允许删**（提示先移出用户），比静默剥夺权限可控。
+        Long assigned = sysUserRoleMapper.selectCount(new LambdaQueryWrapper<SysUserRole>()
+                .eq(SysUserRole::getRoleId, roleId));
+        if (assigned != null && assigned > 0) {
+            throw BusinessException.badRequest("该角色还分配给 " + assigned + " 个用户，不能删除；请先在用户里改绑其它角色");
+        }
         // 删除角色前先删除关联数据（sys_role_permission 无 deleted 列 → 物理删除；租户条件由拦截器注入）
         rolePermissionMapper.delete(new LambdaQueryWrapper<SysRolePermission>()
                 .eq(SysRolePermission::getRoleId, roleId));
         roleMenuMapper.deleteByRoleId(roleId);
+        // 兜底：历史数据里可能有指向已删用户的 sys_user_role 残留行，一并清掉，避免下一次统计又命中
+        sysUserRoleMapper.delete(new LambdaQueryWrapper<SysUserRole>()
+                .eq(SysUserRole::getRoleId, roleId));
         removeById(roleId);
         log.info("删除角色成功: roleId={}", roleId);
     }

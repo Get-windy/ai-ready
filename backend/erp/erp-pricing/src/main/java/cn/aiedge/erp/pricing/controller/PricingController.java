@@ -1,12 +1,12 @@
 package cn.aiedge.erp.pricing.controller;
 
 import cn.aiedge.base.vo.Result;
+import cn.aiedge.erp.pricing.dto.PricingResult;
 import cn.aiedge.erp.pricing.entity.PriceMemory;
 import cn.aiedge.erp.pricing.entity.PricingRuleConfig;
-import cn.aiedge.erp.stock.entity.Product;
 import cn.aiedge.erp.pricing.mapper.PriceMemoryMapper;
 import cn.aiedge.erp.pricing.mapper.PricingRuleConfigMapper;
-import cn.aiedge.erp.stock.mapper.ProductMapper;
+import cn.aiedge.erp.pricing.service.PricingService;
 import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
 import com.baomidou.mybatisplus.core.conditions.update.UpdateWrapper;
 import com.baomidou.mybatisplus.core.metadata.IPage;
@@ -30,7 +30,8 @@ public class PricingController {
 
     private final PricingRuleConfigMapper configMapper;
     private final PriceMemoryMapper priceMemoryMapper;
-    private final ProductMapper productMapper;
+    /** 审计 D1：取价逻辑已下沉为服务，本控制器只做协议适配，避免逻辑两份 */
+    private final PricingService pricingService;
 
     @Operation(summary = "查询取价配置")
     @SaCheckPermission("pricing:price:view")
@@ -53,67 +54,22 @@ public class PricingController {
     @GetMapping("/resolve")
     public Result<Map<String, Object>> resolve(
             @RequestParam Long productId,
-            @RequestParam Long customerId,
+            @RequestParam(required = false) Long customerId,
             @RequestParam(defaultValue = "SALE") String bizType,
-            @RequestParam(defaultValue = "1") BigDecimal quantity) {
+            @RequestParam(defaultValue = "1") BigDecimal quantity,
+            @RequestParam(required = false) Long unitId) {
+        // 审计 D1：逻辑已统一到 PricingService，控制器只做协议适配（避免与业务流两份实现）
+        PricingResult resolved = pricingService.resolve(productId, customerId, bizType, quantity, unitId);
+
         Map<String, Object> result = new LinkedHashMap<>();
         result.put("productId", productId);
         result.put("customerId", customerId);
-        result.put("bizType", bizType);
-
-        Product product = productMapper.selectById(productId);
-        if (product == null) {
-            return Result.fail("产品不存在");
-        }
-
-        List<Map<String, Object>> priceChain = new ArrayList<>();
-        BigDecimal finalPrice = null;
-        String finalSource = null;
-
-        // 1. 最近交易价
-        PriceMemory latest = priceMemoryMapper.selectLatest(productId, customerId, bizType);
-        if (latest != null) {
-            Map<String, Object> entry = new LinkedHashMap<>();
-            entry.put("source", "PRICE_MEMORY");
-            entry.put("label", "最近交易价");
-            entry.put("price", latest.getUnitPrice());
-            priceChain.add(entry);
-            if (finalPrice == null) {
-                finalPrice = latest.getUnitPrice();
-                finalSource = "PRICE_MEMORY";
-            }
-        }
-
-        // 2. 标准售价/采购价
-        BigDecimal defaultPrice = "SALE".equals(bizType) ? product.getStandardPrice() : product.getPurchasePrice();
-        if (defaultPrice != null && defaultPrice.compareTo(BigDecimal.ZERO) > 0) {
-            Map<String, Object> entry = new LinkedHashMap<>();
-            entry.put("source", "STANDARD_PRICE");
-            entry.put("label", "SALE".equals(bizType) ? "标准售价" : "采购价");
-            entry.put("price", defaultPrice);
-            priceChain.add(entry);
-            if (finalPrice == null) {
-                finalPrice = defaultPrice;
-                finalSource = "STANDARD_PRICE";
-            }
-        }
-
-        // 3. 成本价(最后兜底)
-        if (product.getCostPrice() != null && product.getCostPrice().compareTo(BigDecimal.ZERO) > 0) {
-            Map<String, Object> entry = new LinkedHashMap<>();
-            entry.put("source", "COST_PRICE");
-            entry.put("label", "成本价");
-            entry.put("price", product.getCostPrice());
-            priceChain.add(entry);
-            if (finalPrice == null) {
-                finalPrice = product.getCostPrice();
-                finalSource = "COST_PRICE";
-            }
-        }
-
-        result.put("priceChain", priceChain);
-        result.put("finalPrice", finalPrice);
-        result.put("finalSource", finalSource);
+        result.put("bizType", resolved.bizType());
+        result.put("priceChain", resolved.priceChain());
+        result.put("finalPrice", resolved.price());
+        result.put("finalSource", resolved.source());
+        result.put("finalSourceText", resolved.sourceText());
+        result.put("resolved", resolved.resolved());
         return Result.ok(result);
     }
 

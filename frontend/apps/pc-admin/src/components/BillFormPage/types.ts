@@ -76,6 +76,16 @@ export interface BasicInfoField {
   /** 是否禁用 */
   disabled?: boolean
   /**
+   * 只读声明（字段值来自主数据、不允许手工编辑）。
+   * 注意：BillFormPage 当前只识别 `disabled`，本字段尚未透传到输入控件，
+   * 保留声明是为了让换货等页面的字段配置语义完整，勿据它认为只读已生效。
+   */
+  readonly?: boolean
+  /** 右侧内联按钮文本（如 '全/清'、'···'）；同 readonly，当前基础信息区未渲染，仅为配置兼容声明 */
+  suffixBtn?: string
+  /** 内联按钮是否为警示色（同上，未渲染，仅为配置兼容声明） */
+  suffixBtnDanger?: boolean
+  /**
    * type='master'：显示名称所用的字段名（如 'customerName'）。
    * 控件显示 `modelValue[nameKey]` 这个**名称文本**，不再从下拉选项池反查 label
    * （对齐 ql361 的主数据字段形态，从根上避免"选项池缺该条就显示雪花 ID"）。
@@ -95,6 +105,8 @@ export interface TabField {
   label: string
   /** 字段类型 */
   type: TabFieldType
+  /** 是否必填（配置态声明；BillFormPage 标签页当前未按它渲染红星，保留声明以免页面配置报错） */
+  required?: boolean
   /** 占位文本 */
   placeholder?: string
   /** 是否禁用 */

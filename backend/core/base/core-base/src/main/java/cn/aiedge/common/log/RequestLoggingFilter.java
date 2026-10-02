@@ -1,5 +1,6 @@
 package cn.aiedge.common.log;
 
+import cn.aiedge.common.utils.ClientIpUtils;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
@@ -78,7 +79,7 @@ public class RequestLoggingFilter extends OncePerRequestFilter {
         LogContext.setRequestId(requestId);
         
         // 客户端IP
-        String clientIp = getClientIp(request);
+        String clientIp = ClientIpUtils.getClientIp(request);
         LogContext.put("clientIp", clientIp);
         
         // 设置响应头
@@ -110,21 +111,4 @@ public class RequestLoggingFilter extends OncePerRequestFilter {
         }
     }
 
-    /**
-     * 获取客户端IP
-     */
-    private String getClientIp(HttpServletRequest request) {
-        String ip = request.getHeader("X-Forwarded-For");
-        if (ip == null || ip.isEmpty() || "unknown".equalsIgnoreCase(ip)) {
-            ip = request.getHeader("X-Real-IP");
-        }
-        if (ip == null || ip.isEmpty() || "unknown".equalsIgnoreCase(ip)) {
-            ip = request.getRemoteAddr();
-        }
-        // 多层代理时取第一个
-        if (ip != null && ip.contains(",")) {
-            ip = ip.split(",")[0].trim();
-        }
-        return ip;
-    }
 }

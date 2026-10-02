@@ -625,12 +625,13 @@ const props = defineProps({
   emptyIcon: { type: Object, default: undefined },
 
   // 分页
+  // 同时接受 false：调用方用 `:pagination="false"` 关闭分页（模板/计算属性处已按 falsy 处理，纯类型放宽）
   pagination: {
-    type: Object as PropType<{
+    type: [Object, Boolean] as unknown as PropType<{
       current?: number; pageSize?: number; total?: number
       showSizeChanger?: boolean; showQuickJumper?: boolean
       pageSizeOptions?: string[]; showTotal?: boolean | ((total: number, range: [number, number]) => string)
-    }>,
+    } | boolean>,
     default: () => ({
       current: 1, pageSize: 10, total: 0,
       showSizeChanger: true, showQuickJumper: true,
@@ -1025,7 +1026,7 @@ const paginationConfig = computed(() => {
   if (!props.pagination) return false
   return {
     ...props.pagination,
-    showTotal: typeof props.pagination?.showTotal === 'function'
+    showTotal: typeof props.pagination.showTotal === 'function'
       ? props.pagination.showTotal
       : (total: number) => `共 ${total} 条`,
     onChange: (page: number, pageSize: number) => {

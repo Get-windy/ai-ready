@@ -243,6 +243,8 @@ interface LinkRow {
   _uid: number
   relId?: number
   partyId?: any
+  /** 关联往来单位名称（后端 relation 查询带出，用于回显） */
+  partyName?: string
   isPrimary: number
   position?: string
   department?: string

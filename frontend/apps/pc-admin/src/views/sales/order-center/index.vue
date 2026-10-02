@@ -272,6 +272,7 @@ import type {
   SearchConfigMap, SearchCheckboxConfigMap, SearchFieldItem,
   StatCardConfigMap, ToolbarConfigMap, ToolbarButtonItem,
 } from '@/components/DocCenterLayout/types'
+import type { ColumnsType } from 'ant-design-vue/es/table'
 
 defineOptions({ name: 'OrderCenter' })
 const router = useRouter()
@@ -675,7 +676,7 @@ const byDocColumns: DetailColumnConfig[] = [
 ]
 
 // 商品汇总弹窗列
-const productSummaryColumns = [
+const productSummaryColumns: ColumnsType<any> = [
   { title: '商品名称', dataIndex: 'productName', key: 'productName', width: 220, ellipsis: true },
   { title: '货号', dataIndex: 'productCode', key: 'productCode', width: 110 },
   { title: '规格', dataIndex: 'spec', key: 'spec', width: 100 },

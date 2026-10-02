@@ -13,6 +13,7 @@
 
       <BillFormPage
         v-model="formData"
+        :mode="isLocked ? 'view' : undefined"
         :header="headerConfig"
         :basic-info-fields="basicInfoFields"
         :summary="summaryConfig"
@@ -47,17 +48,17 @@
             <template #actionCell="{ index, empty }">
               <template v-if="!empty">
                 <a-space :size="2">
-                  <a-button type="link" size="small" class="action-add-btn" @click="handleInsertProduct(index)">
+                  <a-button type="link" size="small" class="action-add-btn" :disabled="isLocked" @click="handleInsertProduct(index)">
                     <PlusCircleOutlined />
                   </a-button>
-                  <a-button type="link" size="small" class="action-del-btn" @click="handleRemoveProduct(index)">
+                  <a-button type="link" size="small" class="action-del-btn" :disabled="isLocked" @click="handleRemoveProduct(index)">
                     <MinusCircleOutlined />
                   </a-button>
                 </a-space>
               </template>
               <template v-else>
                 <a-space :size="2">
-                  <a-button type="link" size="small" class="action-add-btn" @click="handleAddProduct()">
+                  <a-button type="link" size="small" class="action-add-btn" :disabled="isLocked" @click="handleAddProduct()">
                     <PlusCircleOutlined />
                   </a-button>
                   <a-button type="link" size="small" class="action-del-btn" disabled>
@@ -306,6 +307,7 @@ const {
   saving,
   optionRefs,
   effectiveMode,
+  isLocked,
   handleAddProduct,
   handleRemoveProduct,
   handleFieldChange: baseFieldChange,
@@ -433,6 +435,8 @@ const {
       fd.partnerCode = c?.code || c?.customerCode || ''
     }
   },
+  // 非草稿单据 = 已进入审批/执行流程：前端整页只读（后端同样拒绝修改）
+  lockWhen: fd => !!fd?.id && Number(fd?.status ?? 0) !== 0,
   transformPayload: (fd, status) => ({
     status,
     stockInType: fd.stockInType ?? 4,
@@ -524,7 +528,7 @@ if (formData.status === undefined) formData.status = 0
 const currentStatus = computed(() => Number(formData.status ?? 0))
 const statusText = computed(() => INBOUND_STATUS_MAP[currentStatus.value]?.text || '草稿')
 const statusColor = computed(() => INBOUND_STATUS_MAP[currentStatus.value]?.color || 'default')
-const isLocked = computed(() => effectiveMode.value === 'edit' && currentStatus.value !== 0)
+// isLocked 由 useBillForm 的 lockWhen 提供（非草稿 = 整页只读），此处不再本地定义
 const stockInTypeText = computed(() => STOCK_IN_TYPE_MAP[formData.stockInType] || '其他')
 const availableActions = computed(() => getAvailableActions(currentStatus.value))
 
@@ -721,8 +725,8 @@ const footerConfig = computed<BillFooterConfig>(() => ({
   amountHighlight: true,
   draftBtnText: isLocked.value ? undefined : '保存草稿',
   draftShortcut: isLocked.value ? undefined : 'Ctrl+S',
-  primaryBtnText: currentStatus.value === 2 ? '记账' : (currentStatus.value === 0 ? '提交审批' : '提交'),
-  primaryShortcut: 'Ctrl+Enter',
+  primaryBtnText: isLocked.value ? undefined : (currentStatus.value === 2 ? '记账' : (currentStatus.value === 0 ? '提交审批' : '提交')),
+  primaryShortcut: isLocked.value ? undefined : 'Ctrl+Enter',
   saving: saving.value,
 }))
 

@@ -481,7 +481,16 @@ function sumQty(rows: any[]) {
 }
 
 // ── 基本信息字段（可配置显隐，无生产单位） ──
-const ALL_BASIC_INFO_FIELDS = [
+// 显式声明字段形状：各字段属性不一（有的无 placeholder/options），
+// 否则推导出的是成员属性不齐的联合类型，模板里取 f.placeholder 会报「属性不存在」
+const ALL_BASIC_INFO_FIELDS: Array<{
+  key: string
+  label: string
+  type: string
+  disabled?: boolean
+  required?: boolean
+  placeholder?: string
+}> = [
   { key: 'splitNo', label: '编号', type: 'input', disabled: true },
   { key: 'outWarehouseId', label: '成品仓库', type: 'select', required: true },
   { key: 'inWarehouseId', label: '原料仓库', type: 'select', required: true },

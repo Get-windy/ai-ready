@@ -1072,7 +1072,8 @@ async function fetchStatistics() {
     const get = (desc: string) => Number(res?.[desc]) || 0
     statsCounts.sent = get('已发送')
     statsCounts.accepted = get('已接受')
-    statsCounts.total = Object.values(res || {}).reduce((s: number, v: any) => s + (Number(v) || 0), 0)
+    // 显式指定 reduce 的累加器类型：Object.values 返回 unknown[]，否则累加器会被推成 unknown
+    statsCounts.total = Object.values(res || {}).reduce<number>((s, v) => s + (Number(v) || 0), 0)
   } catch (err) {
     console.warn('[CRM报价] 统计接口不可用，回退为当前页统计', err)
     const rows = tableData.value.filter((r: any) => !r.__ghost)

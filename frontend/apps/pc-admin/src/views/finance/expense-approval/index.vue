@@ -590,6 +590,7 @@ import ApproverConfigModal from './ApproverConfigModal.vue'
 import { useAutoGridSpan } from '@/composables/useAutoGridSpan'
 import { expenseApprovalApi } from '@/api/finance'
 import optionsApi from '@/api/options'
+import type { ColumnsType } from 'ant-design-vue/es/table'
 
 defineOptions({ name: 'FinanceExpenseApprovalPage' })
 
@@ -999,7 +1000,7 @@ const detailModalOpen = ref(false)
 const detailLoading = ref(false)
 const detail = ref<any>(null)
 
-const itemColumns = [
+const itemColumns: ColumnsType<any> = [
   { title: '行号', key: 'lineNo', dataIndex: 'lineNo', width: 70 },
   { title: '费用编号', key: 'expenseCode', dataIndex: 'expenseCode', width: 140 },
   { title: '费用名称', key: 'expenseName', dataIndex: 'expenseName', width: 200 },

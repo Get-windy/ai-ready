@@ -13,6 +13,7 @@
 
       <BillFormPage
         v-model="formData"
+        :mode="isLocked ? 'view' : undefined"
         :header="headerConfig"
         :basic-info-fields="basicInfoFields"
         :summary="summaryConfig"
@@ -47,17 +48,17 @@
             <template #actionCell="{ index, empty }">
               <template v-if="!empty">
                 <a-space :size="2">
-                  <a-button type="link" size="small" class="action-add-btn" @click="handleInsertProduct(index)">
+                  <a-button type="link" size="small" class="action-add-btn" :disabled="isLocked" @click="handleInsertProduct(index)">
                     <PlusCircleOutlined />
                   </a-button>
-                  <a-button type="link" size="small" class="action-del-btn" @click="handleRemoveProduct(index)">
+                  <a-button type="link" size="small" class="action-del-btn" :disabled="isLocked" @click="handleRemoveProduct(index)">
                     <MinusCircleOutlined />
                   </a-button>
                 </a-space>
               </template>
               <template v-else>
                 <a-space :size="2">
-                  <a-button type="link" size="small" class="action-add-btn" @click="handleAddProduct()">
+                  <a-button type="link" size="small" class="action-add-btn" :disabled="isLocked" @click="handleAddProduct()">
                     <PlusCircleOutlined />
                   </a-button>
                   <a-button type="link" size="small" class="action-del-btn" disabled>
@@ -276,6 +277,7 @@ const {
   formData,
   loadingOptions,
   saving,
+  isLocked,
   optionRefs,
   effectiveMode,
   handleAddProduct,
@@ -357,6 +359,8 @@ const {
   redirectPath: '/wh/borrow-in/index',
   codeApiPath: '/wms/borrow/next-no',
   optionTypes: ['warehouses', 'users', 'products', 'customers'],
+  // 非草稿单据（status ≠ 0 草稿）= 已进入记账流程：前端整页只读 + 禁止提交（后端同样拒绝修改）
+  lockWhen: fd => !!fd?.id && Number(fd?.status ?? 0) !== 0,
   fields: [
     { key: 'partnerId', label: '往来单位', type: 'select', required: true },
     { key: 'warehouseId', label: '入库仓库', type: 'select', required: true },
@@ -451,7 +455,8 @@ const {
       itemExtText1: p.itemExtText1 || undefined,
       itemExtText2: p.itemExtText2 || undefined,
       remark: p.remark || undefined,
-    }) as WmsBorrowOrderItem[]),
+    // 注意括号位置：as 要落在 .map(...) 的结果（数组）上，而不是 map 回调返回的对象上
+    })) as WmsBorrowOrderItem[],
   }),
 })
 
@@ -476,7 +481,7 @@ if (formData.status === undefined) formData.status = 0
 const currentStatus = computed(() => Number(formData.status ?? 0))
 const statusText = computed(() => BORROW_STATUS_MAP[currentStatus.value]?.text || '草稿')
 const statusColor = computed(() => BORROW_STATUS_MAP[currentStatus.value]?.color || 'default')
-const isLocked = computed(() => effectiveMode.value === 'edit' && currentStatus.value !== 0)
+// isLocked（非草稿 = 整页只读）由上方 useBillForm 的 lockWhen 统一算出，页面不再自行定义
 
 // ═══ 页眉配置 ═══
 const headerConfig = computed<BillHeaderConfig>(() => ({
@@ -642,7 +647,7 @@ const footerConfig = computed<BillFooterConfig>(() => ({
   draftBtnText: isLocked.value ? undefined : '保存草稿',
   draftShortcut: isLocked.value ? undefined : 'Ctrl+S',
   primaryBtnText: isLocked.value ? undefined : '记账',
-  primaryShortcut: 'Ctrl+Enter',
+  primaryShortcut: isLocked.value ? undefined : 'Ctrl+Enter',
   saving: saving.value,
 }))
 

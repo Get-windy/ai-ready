@@ -1,0 +1,23 @@
+# 前端类型检查（vue-tsc --noEmit）棘轮基线：**只减不增**。
+#
+# 门禁脚本：tools/ci-frontend-typecheck.py
+# 门禁作业：.github/workflows/ci-optimized.yml 的 `frontend-typecheck`
+# 校验命令（本地同款）：NODE_OPTIONS=--max-old-space-size=10240 python tools/ci-frontend-typecheck.py
+#
+# ── 27 这个数字的来历 ───────────────────────────────────────────────
+# 2026-10-02 审计 C2：这些类型错误长期不可见，是因为 `vue-tsc --noEmit`
+# （frontend/apps/pc-admin/package.json 的 typecheck 脚本）**从未被任何 workflow 调用**，
+# 一路从 0 累积到 411 个。本轮先把 411 → 27，再把 27 登记为棘轮基线，
+# 让"新增类型错误"从此进不了 CI；余下 27 个多为跨模块 DTO 定义缺失等真 bug，
+# 待逐条修，修一批就把下面的数字改小一次。
+#
+# ⚠️ 纪律：
+#   · 只能改小，不能改大。要改大必须单独说明理由并走评审（等于承认引入了一批新类型错误）。
+#   · 数字是 `vue-tsc` 输出里 `error TS` 的**行数**（等价 `grep -c "error TS"`），
+#     不是文件数、也不是 tsc 的 exit code。
+#   · vue-tsc 在默认堆下会 OOM（退出码 134）——那是"跑不起来"，脚本会判定失败，
+#     **不会**被当成 0 错误。CI 里必须设 NODE_OPTIONS=--max-old-space-size=10240。
+#
+# 格式：一行 `errors = <整数>`，其余为注释。
+
+errors = 27

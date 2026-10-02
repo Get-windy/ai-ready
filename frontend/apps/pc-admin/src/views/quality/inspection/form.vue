@@ -12,6 +12,7 @@
 
       <BillFormPage
         v-model="formData"
+        :mode="isLocked ? 'view' : undefined"
         :header="headerConfig"
         :basic-info-fields="basicInfoFields"
         :summary="summaryConfig"
@@ -33,17 +34,17 @@
             <template #actionCell="{ index, empty }">
               <template v-if="!empty">
                 <a-space :size="2">
-                  <a-button type="link" size="small" class="action-add-btn" @click="handleInsertInspectionItem(index)">
+                  <a-button type="link" size="small" class="action-add-btn" :disabled="isLocked" @click="handleInsertInspectionItem(index)">
                     <PlusCircleOutlined />
                   </a-button>
-                  <a-button type="link" size="small" class="action-del-btn" @click="handleRemoveInspectionItem(index)">
+                  <a-button type="link" size="small" class="action-del-btn" :disabled="isLocked" @click="handleRemoveInspectionItem(index)">
                     <MinusCircleOutlined />
                   </a-button>
                 </a-space>
               </template>
               <template v-else>
                 <a-space :size="2">
-                  <a-button type="link" size="small" class="action-add-btn" @click="handleAddInspectionItem()">
+                  <a-button type="link" size="small" class="action-add-btn" :disabled="isLocked" @click="handleAddInspectionItem()">
                     <PlusCircleOutlined />
                   </a-button>
                   <a-button type="link" size="small" class="action-del-btn" disabled>
@@ -159,6 +160,8 @@ const STATUS_MAP: Record<number, { text: string; color: string }> = {
 const currentStatus = computed(() => Number(formData.status ?? 0))
 const statusText = computed(() => STATUS_MAP[currentStatus.value]?.text || '待检')
 const statusColor = computed(() => STATUS_MAP[currentStatus.value]?.color || 'default')
+// 非草稿（待检=0）单据整页只读：口径 = 编辑既有单据（路由带 id）且 status ≠ 0
+// （后端 QualityInspectionServiceImpl.update 亦校验「仅待检状态的质检单可编辑」）
 const isLocked = computed(() => effectiveMode.value === 'edit' && currentStatus.value !== 0)
 
 // ── header ──
@@ -270,8 +273,9 @@ const summaryConfig = computed<SummaryRow[]>(() => [
 const footerConfig = computed<BillFooterConfig>(() => ({
   amountLabel: '检验数量',
   amountValue: String(formData.quantity ?? 0),
-  primaryBtnText: '完成检验',
-  draftBtnText: '保存草稿',
+  // 非草稿（已完成/已作废）单据不显示页脚主操作按钮（后端同样拒绝修改）
+  primaryBtnText: isLocked.value ? undefined : '完成检验',
+  draftBtnText: isLocked.value ? undefined : '保存草稿',
 }))
 
 // ── 保存 ──

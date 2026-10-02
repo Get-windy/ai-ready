@@ -182,8 +182,8 @@ public class InventoryServiceImpl implements InventoryService {
      * ① 本次没有成本（unitPrice == null）② 旧数量为 0（首笔直接取本次价）
      * ③ 旧单价缺失（历史行为 null，无法作为加权基数）。</p>
      */
-    private BigDecimal weightedAverageCost(BigDecimal oldQty, BigDecimal oldPrice,
-                                           BigDecimal inQty, BigDecimal inPrice) {
+    static BigDecimal weightedAverageCost(BigDecimal oldQty, BigDecimal oldPrice,
+                                          BigDecimal inQty, BigDecimal inPrice) {
         if (inPrice == null) {
             return oldPrice;
         }

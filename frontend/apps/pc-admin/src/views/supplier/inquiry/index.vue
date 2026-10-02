@@ -305,6 +305,23 @@
             </a-form-item>
           </a-form>
         </a-modal>
+
+        <!-- 拒绝报价：原因由用户真实输入，提交时作为 reason 参数传给后端 -->
+        <a-modal
+          v-model:open="showRejectModal"
+          title="拒绝报价"
+          :confirm-loading="rejectLoading"
+          ok-text="确认拒绝"
+          @ok="submitRejectQuotation"
+        >
+          <a-textarea
+            v-model:value="rejectReason"
+            :rows="4"
+            placeholder="请输入拒绝原因（必填）"
+            :maxlength="200"
+            show-count
+          />
+        </a-modal>
       </div>
     </ErrorBoundary>
   </PageContainer>
@@ -525,27 +542,44 @@ const handleAcceptQuotation = async (inquiry: InquiryRecord) => {
   })
 }
 
-const handleRejectQuotation = async (inquiry: InquiryRecord) => {
-  const reason = ''
-  Modal.confirm({
-    title: '拒绝报价',
-    content: '请输入拒绝原因',
-    onOk: async () => {
-      if (!reason.trim()) {
-        message.warning('请输入拒绝原因')
-        throw new Error('请输入拒绝原因')
-      }
-      try {
-        await request.post(`/v1/supplier-portal/quotations/${inquiry.id}/reject`, null, { params: { reason } })
-        console.warn('[供应商] 操作成功: 报价已拒绝')
-        message.success('报价已拒绝')
-        await loadInquiries()
-      } catch (err: any) {
-        console.warn('[供应商] 拒绝报价失败', err)
-        message.error(err?.message || '操作失败')
-      }
-    }
-  })
+// ── 拒绝报价：原因必须取「用户在弹窗里真实输入的值」 ──────────────
+// 原实现 `const reason = ''` 恒为空串，且 Modal.confirm 只有纯文本、没有输入框，
+// 校验必然命中 throw（死逻辑），提交时也永远带不上真实原因。
+// 改为独立弹窗 + 表单输入，提交时把 rejectReason 作为 reason 参数带给后端。
+const showRejectModal = ref(false)
+const rejectLoading = ref(false)
+const rejectReason = ref('')
+const rejectTarget = ref<InquiryRecord | null>(null)
+
+const handleRejectQuotation = (inquiry: InquiryRecord) => {
+  rejectTarget.value = inquiry
+  rejectReason.value = ''
+  showRejectModal.value = true
+}
+
+const submitRejectQuotation = async () => {
+  const reason = rejectReason.value.trim()
+  if (!reason) {
+    message.warning('请输入拒绝原因')
+    return
+  }
+  const target = rejectTarget.value
+  if (!target) return
+  rejectLoading.value = true
+  try {
+    // SupplierPortalController:156 POST /api/v1/supplier-portal/quotations/{quotationId}/reject?reason=...（reason 必填）
+    await request.post(`/v1/supplier-portal/quotations/${target.id}/reject`, null, { params: { reason } })
+    console.warn('[供应商] 操作成功: 报价已拒绝', { quotationId: target.id, reason })
+    message.success('报价已拒绝')
+    showRejectModal.value = false
+    rejectTarget.value = null
+    await loadInquiries()
+  } catch (err: any) {
+    console.warn('[供应商] 拒绝报价失败', err)
+    message.error(err?.message || '操作失败')
+  } finally {
+    rejectLoading.value = false
+  }
 }
 
 const handleBack = () => {

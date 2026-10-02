@@ -3,11 +3,11 @@
   "componentMap_keys": 633,
   "views_vue_files": 467,
   "db_menu_rows": 414,
-  "db_distinct_components": 303,
+  "db_distinct_components": 304,
   "required_routes": 80,
-  "orphan_keys": 173,
+  "orphan_keys": 171,
   "untracked_view_files": 0,
-  "db_missing_in_frontend": 1
+  "db_missing_in_frontend": 0
  },
  "orphan_keys": [
   {
@@ -851,12 +851,6 @@
    ]
   },
   {
-   "key": "set/workflow-designer",
-   "files": [
-    "workflow/designer/index.vue"
-   ]
-  },
-  {
    "key": "stock/detail/StockDetail",
    "files": [
     "erp/stock/index.vue"
@@ -1041,18 +1035,10 @@
    "files": [
     "wh/shipping-order/index.vue"
    ]
-  },
-  {
-   "key": "workflow/definition",
-   "files": [
-    "workflow/designer/index.vue"
-   ]
   }
  ],
  "untracked_view_files": [],
- "db_missing_in_frontend": [
-  "workflow/designer/index"
- ],
+ "db_missing_in_frontend": [],
  "required_routes": [
   {
    "path": "agreement/detail/:id",

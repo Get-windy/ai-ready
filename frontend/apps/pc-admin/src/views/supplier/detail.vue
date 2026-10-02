@@ -512,10 +512,15 @@ const handleAddPointsOk = async () => {
   }
   addPointsSubmitting.value = true
   try {
-    await request.post(`/supplier-portal/points/${supplier.value!.id}/add`, {
-      points: addPointsForm.value.points,
-      reason: addPointsForm.value.reason,
-      date: addPointsForm.value.date
+    // ⚠️ 后端是 SupplierPortalController（前缀 `/api/v1/supplier-portal`）的
+    //    `@PostMapping("/points/{supplierId}/add")`，入参为 `@RequestParam points/reason/ruleId`。
+    //    原实现打的是 `/supplier-portal/...`（缺 `/v1`，必 404）且发 JSON body（补前缀后仍会 400）。
+    //    后端不接受 date，故不再发送该字段。
+    await request.post(`/v1/supplier-portal/points/${supplier.value!.id}/add`, null, {
+      params: {
+        points: addPointsForm.value.points,
+        reason: addPointsForm.value.reason
+      }
     })
     console.warn('[供应商] 操作成功: 增加积分')
     message.success(`成功增加 ${addPointsForm.value.points} 积分`)
@@ -551,10 +556,12 @@ const handleConsumePointsOk = async () => {
   }
   consumePointsSubmitting.value = true
   try {
-    await request.post(`/supplier-portal/points/${supplier.value!.id}/consume`, {
-      points: consumePointsForm.value.points,
-      reason: consumePointsForm.value.reason,
-      date: consumePointsForm.value.date
+    // 同 handleAddPointsOk：必须带 `/v1` 前缀，且后端是 @RequestParam（query 传参），后端不接受 date
+    await request.post(`/v1/supplier-portal/points/${supplier.value!.id}/consume`, null, {
+      params: {
+        points: consumePointsForm.value.points,
+        reason: consumePointsForm.value.reason
+      }
     })
     console.warn('[供应商] 操作成功: 消费积分')
     message.success(`成功消费 ${consumePointsForm.value.points} 积分`)

@@ -4,6 +4,7 @@ import cn.aiedge.base.entity.SysOperLog;
 import cn.aiedge.base.log.annotation.OperationLog;
 import cn.aiedge.base.service.SysOperLogService;
 import cn.aiedge.base.utils.SecurityUtils;
+import cn.aiedge.common.utils.ClientIpUtils;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -78,7 +79,7 @@ public class OperationLogAspect {
         if (request != null) {
             operLog.setRequestUrl(request.getRequestURI());
             operLog.setRequestMethod(request.getMethod());
-            operLog.setOperIp(getClientIp(request));
+            operLog.setOperIp(ClientIpUtils.getClientIp(request));
         }
 
         // 执行耗时
@@ -127,20 +128,4 @@ public class OperationLogAspect {
         sysOperLogService.recordLogAsync(operLog);
     }
 
-    private String getClientIp(HttpServletRequest request) {
-        String ip = request.getHeader("X-Forwarded-For");
-        if (ip == null || ip.isEmpty() || "unknown".equalsIgnoreCase(ip)) {
-            ip = request.getHeader("Proxy-Client-IP");
-        }
-        if (ip == null || ip.isEmpty() || "unknown".equalsIgnoreCase(ip)) {
-            ip = request.getHeader("WL-Proxy-Client-IP");
-        }
-        if (ip == null || ip.isEmpty() || "unknown".equalsIgnoreCase(ip)) {
-            ip = request.getRemoteAddr();
-        }
-        if (ip != null && ip.contains(",")) {
-            ip = ip.split(",")[0].trim();
-        }
-        return ip;
-    }
 }

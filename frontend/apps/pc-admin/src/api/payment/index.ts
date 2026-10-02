@@ -224,7 +224,14 @@ export interface PaymentRecord {
 export interface RefundRequest {
   id: number
   tenantId: number
-  paymentId: number
+  /** 支付请求ID；业务侧发起的线下退款登记为空（迁移 V11.576.0 起允许） */
+  paymentId: number | null
+  /** 业务来源类型：MALL_ORDER=商城订单；支付中心自建退款为空 */
+  bizType?: string
+  /** 业务来源单据ID */
+  bizId?: number
+  /** 业务来源单号快照 */
+  bizNo?: string
   amount: number
   reason: string
   status: number

@@ -60,7 +60,7 @@
         </template>
 
         <!-- 商品名称列：空行时可搜索选品 -->
-        <template v-else-if="column.key === 'productName' && column.editable && !readonly && !record.productId">
+        <template v-else-if="column.key === 'productName' && asGridColumn(column).editable && !readonly && !record.productId">
           <ProductSelector
             :show-price="false"
             :show-stock="false"
@@ -72,13 +72,13 @@
         <!-- 可编辑单元格 -->
         <template v-else>
           <a-input
-            v-if="isTextColumn(column) && column.editable && !readonly"
+            v-if="isTextColumn(asGridColumn(column)) && asGridColumn(column).editable && !readonly"
             v-model:value="record[column.key]"
             size="small"
             @change="onCellChange(record)"
           />
           <a-input-number
-            v-else-if="column.valueType === 'money' && column.editable && !readonly"
+            v-else-if="asGridColumn(column).valueType === 'money' && asGridColumn(column).editable && !readonly"
             v-model:value="record[column.key]"
             :min="0"
             :precision="2"
@@ -87,7 +87,7 @@
             @change="onCellChange(record)"
           />
           <a-input-number
-            v-else-if="column.valueType === 'number' && column.editable && !readonly"
+            v-else-if="asGridColumn(column).valueType === 'number' && asGridColumn(column).editable && !readonly"
             v-model:value="record[column.key]"
             :min="0"
             :precision="4"
@@ -96,14 +96,14 @@
             @change="onCellChange(record)"
           />
           <a-date-picker
-            v-else-if="column.valueType === 'date' && column.editable && !readonly"
+            v-else-if="asGridColumn(column).valueType === 'date' && asGridColumn(column).editable && !readonly"
             v-model:value="record[column.key]"
             size="small"
             style="width: 100%"
             value-format="YYYY-MM-DD"
           />
           <span
-            v-else-if="column.valueType === 'money'"
+            v-else-if="asGridColumn(column).valueType === 'money'"
             class="money-cell"
           >
             ¥{{ (Number(record[column.key]) || 0).toFixed(2) }}
@@ -200,6 +200,11 @@ function isTextColumn(col: any) {
   return !col.valueType || col.valueType === 'text'
 }
 
+/** a-table 插槽的 column 被 antd 推断为 ColumnType，丢失本组件的 GridColumn 扩展字段，此处收窄（运行时即同一对象） */
+function asGridColumn(col: any): GridColumn {
+  return col as GridColumn
+}
+
 function handleAddRow() {
   emit('add-row')
 }
@@ -221,7 +226,7 @@ function onCellChange(record: any) {
   emit('update-rows')
 }
 
-function handleProductChange(product: any, record: any, isNewRow: boolean) {
+function handleProductChange(product: any, record: any, isNewRow = false) {
   if (!product) return
   record.productId = product.id
   record.productCode = product.productCode || ''

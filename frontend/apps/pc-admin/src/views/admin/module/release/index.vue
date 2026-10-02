@@ -295,6 +295,7 @@ import type { DetailColumnConfig } from '@/components/BillFormPage/BillDetailTab
 import StandardPagination from '@/components/Pagination/Pagination.vue'
 import PageConfigPanel from '@/components/PageConfigPanel/index.vue'
 import { moduleApi, type ModuleItem, type ModuleVersionItem } from '@/api/admin'
+import type { RuleObject } from 'ant-design-vue/es/form'
 
 defineOptions({ name: 'AdminModuleRelease' })
 
@@ -432,7 +433,7 @@ const createForm = reactive({
   version: '' as string,
   changelog: '' as string,
 })
-const createRules = {
+const createRules: Record<string, RuleObject | RuleObject[]> = {
   moduleId: [{ required: true, message: '请选择模块', trigger: 'change' }],
   version: [{ required: true, message: '请输入版本号', trigger: 'blur' }],
 }

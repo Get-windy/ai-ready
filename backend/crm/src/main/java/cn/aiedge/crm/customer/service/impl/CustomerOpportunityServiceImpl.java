@@ -117,7 +117,12 @@ public class CustomerOpportunityServiceImpl extends ServiceImpl<CustomerOpportun
         if (currentStage >= 5) {
             throw BusinessException.badRequest("商机已处于最终阶段");
         }
-        
+        // ⚠️ 审计 11 模块 P1：终态（已赢单 2 / 已输单 3）不能再推进阶段 ——
+        //    「推进」会把 stage 一路加上去，等于把一笔已经结算的商机重新拉回进行中。
+        if (opportunity.getStatus() != null && (opportunity.getStatus() == 2 || opportunity.getStatus() == 3)) {
+            throw BusinessException.badRequest("商机已是终态（赢单/输单），不能再推进阶段");
+        }
+
         int nextStage = currentStage + 1;
         opportunity.setOpportunityStage(nextStage);
         opportunity.setOpportunityStageDesc(getStageDesc(nextStage));
@@ -139,6 +144,18 @@ public class CustomerOpportunityServiceImpl extends ServiceImpl<CustomerOpportun
         CustomerOpportunity opportunity = baseMapper.selectById(opportunityId);
         if (opportunity == null || (opportunity.getDeleted() != null && opportunity.getDeleted() == 1)) {
             throw BusinessException.notFound("商机不存在: " + opportunityId);
+        }
+
+        // ⚠️ 审计 11 模块 P1：原实现不看当前状态就能把商机拖来拖去 ——
+        //    已赢单(status=2)的商机可被拖回未成交阶段（顺带把赢单痕迹 actualCloseDate 清掉），
+        //    已输单(status=3)的也能被"复活"。赢单/输单是**已经进了业绩口径**的终态，
+        //    要改判应当新建商机，而不是原地改写历史。
+        Integer currentStatus = opportunity.getStatus();
+        if (currentStatus != null && currentStatus == 3) {
+            throw BusinessException.badRequest("已输单的商机不能再调整阶段");
+        }
+        if (currentStatus != null && currentStatus == 2 && stage != STAGE_MAX) {
+            throw BusinessException.badRequest("已赢单的商机不能回退阶段；如需重开请新建商机");
         }
 
         opportunity.setOpportunityStage(stage);
@@ -171,6 +188,10 @@ public class CustomerOpportunityServiceImpl extends ServiceImpl<CustomerOpportun
             throw BusinessException.notFound("商机不存在: " + opportunityId);
         }
         
+        // 已输单的商机不能再改判赢单（与 loseOpportunity 里"已赢单不能改判输单"对称）
+        if (opportunity.getStatus() != null && opportunity.getStatus() == 3) {
+            throw BusinessException.badRequest("已输单的商机不能改判为赢单；如需重开请新建商机");
+        }
         opportunity.setOpportunityStage(5);
         opportunity.setOpportunityStageDesc("成交");
         opportunity.setStatus(2);
@@ -192,6 +213,11 @@ public class CustomerOpportunityServiceImpl extends ServiceImpl<CustomerOpportun
             throw BusinessException.notFound("商机不存在: " + opportunityId);
         }
         
+        // ⚠️ 审计 11 模块 P1：已赢单的商机不能再被判输 —— 赢单已经产生实际成交金额与业绩统计，
+        //    原地改判会让"这个月的成交额"事后变小，且没有任何冲销痕迹。
+        if (opportunity.getStatus() != null && opportunity.getStatus() == 2) {
+            throw BusinessException.badRequest("已赢单的商机不能改判为输单");
+        }
         opportunity.setStatus(3);
         opportunity.setStatusDesc("输单");
         opportunity.setLoseReason(loseReason);

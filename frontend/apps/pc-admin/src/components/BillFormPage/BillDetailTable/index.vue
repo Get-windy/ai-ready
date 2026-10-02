@@ -519,7 +519,7 @@
 </template>
 
 <script setup lang="ts">
-import { ref, computed, watch, reactive, nextTick, onMounted, onBeforeUnmount, useSlots, getCurrentInstance } from 'vue'
+import { ref, computed, watch, reactive, nextTick, onMounted, onBeforeUnmount, useSlots, getCurrentInstance, inject } from 'vue'
 import { SettingOutlined, FullscreenOutlined, CaretUpOutlined, CaretDownOutlined, QuestionCircleOutlined } from '@ant-design/icons-vue'
 import { Modal, Button, Checkbox, Select, InputNumber, Input, Tabs } from 'ant-design-vue'
 import type { DetailColumnConfig, ColumnSetting, DetailColumnOption } from './types'
@@ -732,7 +732,14 @@ function onPageChange(page: number, pageSize: number) {
   emit('page-change', { page, pageSize })
 }
 
-const isViewMode = computed(() => props.viewMode)
+/**
+ * 只读态有两个来源：
+ *   ① 页面显式传的 `view-mode`（老写法，保持兼容）；
+ *   ② 外层 BillFormPage 处于只读/查看态时 provide 的标记（新写法：页面只要给 BillFormPage
+ *      传 `mode='view'`，明细表格自动跟着只读，不必再重复接线）。
+ */
+const injectedReadonly = inject<any>('billFormReadonly', null)
+const isViewMode = computed(() => props.viewMode || !!injectedReadonly?.value)
 
 /** 表格容器样式
  * ⚠️ maxHeight 默认不应用（maxHeight prop 默认值 = 0），

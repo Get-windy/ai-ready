@@ -133,12 +133,6 @@ public class InvoiceApplication extends BaseEntity {
     private String currencyCode = "CNY";
     
     /**
-     * 汇率 - 相对于本位币
-     */
-    @Column(name = "exchange_rate", precision = 12, scale = 6)
-    private BigDecimal exchangeRate = BigDecimal.ONE;
-    
-    /**
      * 不含税金额
      */
     @Column(name = "subtotal_amount", nullable = false, precision = 15, scale = 2)

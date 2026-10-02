@@ -319,7 +319,10 @@
               <!-- 操作列：单据行工作流（提交 → 审核 → 订货） -->
               <template #actionCell="{ record }">
                 <a-space :size="4">
+                  <!-- 只有草稿可编辑：已提交/已审核/已订货的单据表单页整页只读（form.vue lockWhen status !== 0），
+                       列表页再给入口只会点进一个不可改的页面 -->
                   <a-button
+                    v-if="rowStatus(record) === 0"
                     type="link"
                     size="small"
                     @click="handleEdit(record)"

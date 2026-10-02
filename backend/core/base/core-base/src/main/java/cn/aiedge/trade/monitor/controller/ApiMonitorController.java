@@ -2,7 +2,7 @@ package cn.aiedge.trade.monitor.controller;
 
 import cn.aiedge.base.vo.Result;
 import cn.aiedge.common.result.PageResult;
-import cn.aiedge.trade.monitor.TimeParsers;
+import cn.aiedge.common.utils.TimeParsers;
 import cn.aiedge.trade.monitor.dto.ApiCallQuery;
 import cn.aiedge.trade.monitor.dto.ApiEndpointVO;
 import cn.aiedge.trade.monitor.dto.ApiMonitorAlertVO;

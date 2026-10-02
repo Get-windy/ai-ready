@@ -1,43 +1,4 @@
 {
- "check/page": [
-  {
-   "verb": "GET",
-   "path": "/api/erp/stock/check/page",
-   "cls": "StockCheckController",
-   "file": "backend/erp/erp-stock/src/main/java/cn/aiedge/erp/stock/controller/StockCheckController.java",
-   "frontend_unused": false
-  },
-  {
-   "verb": "GET",
-   "path": "/api/wms/check/page",
-   "cls": "CheckController",
-   "file": "backend/wms/src/main/java/cn/aiedge/wms/controller/CheckController.java",
-   "frontend_unused": false
-  }
- ],
- "check/{}": [
-  {
-   "verb": "GET",
-   "path": "/api/erp/stock/check/{}",
-   "cls": "StockCheckController",
-   "file": "backend/erp/erp-stock/src/main/java/cn/aiedge/erp/stock/controller/StockCheckController.java",
-   "frontend_unused": false
-  },
-  {
-   "verb": "GET",
-   "path": "/api/wms/check/{}",
-   "cls": "CheckController",
-   "file": "backend/wms/src/main/java/cn/aiedge/wms/controller/CheckController.java",
-   "frontend_unused": false
-  },
-  {
-   "verb": "DELETE",
-   "path": "/api/wms/check/{}",
-   "cls": "CheckController",
-   "file": "backend/wms/src/main/java/cn/aiedge/wms/controller/CheckController.java",
-   "frontend_unused": false
-  }
- ],
  "config/batch": [
   {
    "verb": "DELETE",
@@ -132,6 +93,38 @@
    "frontend_unused": false
   }
  ],
+ "contract/export": [
+  {
+   "verb": "GET",
+   "path": "/api/crm/contract/export",
+   "cls": "ContractController",
+   "file": "backend/crm/src/main/java/cn/aiedge/crm/contract/controller/ContractController.java",
+   "frontend_unused": false
+  },
+  {
+   "verb": "GET",
+   "path": "/api/erp/purchase/contract/export",
+   "cls": "PurchaseContractController",
+   "file": "backend/erp/erp-purchase/src/main/java/cn/aiedge/erp/purchase/controller/PurchaseContractController.java",
+   "frontend_unused": false
+  }
+ ],
+ "contract/page": [
+  {
+   "verb": "GET",
+   "path": "/api/crm/contract/page",
+   "cls": "ContractController",
+   "file": "backend/crm/src/main/java/cn/aiedge/crm/contract/controller/ContractController.java",
+   "frontend_unused": false
+  },
+  {
+   "verb": "GET",
+   "path": "/api/erp/purchase/contract/page",
+   "cls": "PurchaseContractController",
+   "file": "backend/erp/erp-purchase/src/main/java/cn/aiedge/erp/purchase/controller/PurchaseContractController.java",
+   "frontend_unused": false
+  }
+ ],
  "contract/statistics": [
   {
    "verb": "GET",
@@ -165,6 +158,20 @@
   },
   {
    "verb": "GET",
+   "path": "/api/erp/purchase/contract/{}",
+   "cls": "PurchaseContractController",
+   "file": "backend/erp/erp-purchase/src/main/java/cn/aiedge/erp/purchase/controller/PurchaseContractController.java",
+   "frontend_unused": false
+  },
+  {
+   "verb": "PUT",
+   "path": "/api/erp/purchase/contract/{}",
+   "cls": "PurchaseContractController",
+   "file": "backend/erp/erp-purchase/src/main/java/cn/aiedge/erp/purchase/controller/PurchaseContractController.java",
+   "frontend_unused": false
+  },
+  {
+   "verb": "DELETE",
    "path": "/api/erp/purchase/contract/{}",
    "cls": "PurchaseContractController",
    "file": "backend/erp/erp-purchase/src/main/java/cn/aiedge/erp/purchase/controller/PurchaseContractController.java",
@@ -222,7 +229,7 @@
  "customer/batch": [
   {
    "verb": "DELETE",
-   "path": "/api/customer/batch",
+   "path": "/api/crm/customer/batch",
    "cls": "CustomerController",
    "file": "backend/crm/src/main/java/cn/aiedge/crm/customer/controller/CustomerController.java",
    "frontend_unused": false
@@ -238,7 +245,7 @@
  "customer/export": [
   {
    "verb": "GET",
-   "path": "/api/customer/export",
+   "path": "/api/crm/customer/export",
    "cls": "CustomerController",
    "file": "backend/crm/src/main/java/cn/aiedge/crm/customer/controller/CustomerController.java",
    "frontend_unused": false
@@ -254,7 +261,7 @@
  "customer/import": [
   {
    "verb": "POST",
-   "path": "/api/customer/import",
+   "path": "/api/crm/customer/import",
    "cls": "CustomerController",
    "file": "backend/crm/src/main/java/cn/aiedge/crm/customer/controller/CustomerController.java",
    "frontend_unused": false
@@ -267,43 +274,13 @@
    "frontend_unused": true
   }
  ],
- "customer/level/{}": [
-  {
-   "verb": "GET",
-   "path": "/api/customer/level/{}",
-   "cls": "CustomerController",
-   "file": "backend/crm/src/main/java/cn/aiedge/crm/customer/controller/CustomerController.java",
-   "frontend_unused": true
-  },
-  {
-   "verb": "GET",
-   "path": "/api/erp/customer/level/{}",
-   "cls": "CustomerLevelController",
-   "file": "backend/erp/erp-partner/src/main/java/cn/aiedge/erp/customer/controller/CustomerLevelController.java",
-   "frontend_unused": false
-  },
-  {
-   "verb": "PUT",
-   "path": "/api/erp/customer/level/{}",
-   "cls": "CustomerLevelController",
-   "file": "backend/erp/erp-partner/src/main/java/cn/aiedge/erp/customer/controller/CustomerLevelController.java",
-   "frontend_unused": false
-  },
-  {
-   "verb": "DELETE",
-   "path": "/api/erp/customer/level/{}",
-   "cls": "CustomerLevelController",
-   "file": "backend/erp/erp-partner/src/main/java/cn/aiedge/erp/customer/controller/CustomerLevelController.java",
-   "frontend_unused": false
-  }
- ],
  "customer/list": [
   {
    "verb": "GET",
-   "path": "/api/customer/list",
+   "path": "/api/crm/customer/list",
    "cls": "CustomerController",
    "file": "backend/crm/src/main/java/cn/aiedge/crm/customer/controller/CustomerController.java",
-   "frontend_unused": true
+   "frontend_unused": false
   },
   {
    "verb": "GET",
@@ -316,7 +293,7 @@
  "customer/page": [
   {
    "verb": "GET",
-   "path": "/api/customer/page",
+   "path": "/api/crm/customer/page",
    "cls": "CustomerController",
    "file": "backend/crm/src/main/java/cn/aiedge/crm/customer/controller/CustomerController.java",
    "frontend_unused": false
@@ -332,21 +309,21 @@
  "customer/{}": [
   {
    "verb": "GET",
-   "path": "/api/customer/{}",
+   "path": "/api/crm/customer/{}",
    "cls": "CustomerController",
    "file": "backend/crm/src/main/java/cn/aiedge/crm/customer/controller/CustomerController.java",
    "frontend_unused": false
   },
   {
    "verb": "PUT",
-   "path": "/api/customer/{}",
+   "path": "/api/crm/customer/{}",
    "cls": "CustomerController",
    "file": "backend/crm/src/main/java/cn/aiedge/crm/customer/controller/CustomerController.java",
    "frontend_unused": false
   },
   {
    "verb": "DELETE",
-   "path": "/api/customer/{}",
+   "path": "/api/crm/customer/{}",
    "cls": "CustomerController",
    "file": "backend/crm/src/main/java/cn/aiedge/crm/customer/controller/CustomerController.java",
    "frontend_unused": false
@@ -376,7 +353,7 @@
  "customer/{}/follow": [
   {
    "verb": "POST",
-   "path": "/api/customer/{}/follow",
+   "path": "/api/crm/customer/{}/follow",
    "cls": "CustomerController",
    "file": "backend/crm/src/main/java/cn/aiedge/crm/customer/controller/CustomerController.java",
    "frontend_unused": false
@@ -392,7 +369,7 @@
  "customer/{}/status": [
   {
    "verb": "PUT",
-   "path": "/api/customer/{}/status",
+   "path": "/api/crm/customer/{}/status",
    "cls": "CustomerController",
    "file": "backend/crm/src/main/java/cn/aiedge/crm/customer/controller/CustomerController.java",
    "frontend_unused": false
@@ -769,9 +746,32 @@
    "frontend_unused": false
   }
  ],
+ "order/page": [
+  {
+   "verb": "GET",
+   "path": "/api/erp/purchase/order/page",
+   "cls": "PurchaseOrderController",
+   "file": "backend/erp/erp-purchase/src/main/java/cn/aiedge/erp/purchase/controller/PurchaseOrderController.java",
+   "frontend_unused": false
+  },
+  {
+   "verb": "GET",
+   "path": "/api/erp/sale/order/page",
+   "cls": "SaleOrderController",
+   "file": "backend/erp/erp-sales/src/main/java/cn/aiedge/erp/sale/controller/SaleOrderController.java",
+   "frontend_unused": false
+  }
+ ],
  "order/{}": [
   {
    "verb": "PUT",
+   "path": "/api/erp/purchase/order/{}",
+   "cls": "PurchaseOrderController",
+   "file": "backend/erp/erp-purchase/src/main/java/cn/aiedge/erp/purchase/controller/PurchaseOrderController.java",
+   "frontend_unused": false
+  },
+  {
+   "verb": "GET",
    "path": "/api/erp/purchase/order/{}",
    "cls": "PurchaseOrderController",
    "file": "backend/erp/erp-purchase/src/main/java/cn/aiedge/erp/purchase/controller/PurchaseOrderController.java",

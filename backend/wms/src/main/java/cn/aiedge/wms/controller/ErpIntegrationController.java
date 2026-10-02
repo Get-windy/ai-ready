@@ -78,6 +78,13 @@ public class ErpIntegrationController {
                 detail.setExpectedQuantity(BigDecimal.valueOf(item.path("quantity").asDouble(0)));
                 detail.setReceivedQuantity(BigDecimal.ZERO);
                 detail.setStatus(0); // 待收货
+                // 采购成本随下推带入（审计 A2 / D-5）：取 ERP 下发的 unitPrice，缺省回退 price；
+                // 非正数视为"无成本"留 null —— 确认收货时仍会按采购订单行单价兜底解析，绝不按 0 兜底。
+                BigDecimal pushedPrice = item.hasNonNull("unitPrice")
+                        ? item.path("unitPrice").decimalValue()
+                        : (item.hasNonNull("price") ? item.path("price").decimalValue() : null);
+                detail.setUnitCost(pushedPrice != null && pushedPrice.compareTo(BigDecimal.ZERO) > 0
+                        ? pushedPrice : null);
                 receiptService.saveDetail(detail);
             }
         }

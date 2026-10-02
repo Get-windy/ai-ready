@@ -2,6 +2,7 @@ package cn.aiedge.erp.marketing.controller;
 
 import cn.aiedge.base.utils.SecurityUtils;
 import cn.aiedge.base.vo.Result;
+import cn.aiedge.common.exception.BusinessException;
 import cn.aiedge.erp.marketing.dto.PresaleOrderRowVO;
 import cn.aiedge.erp.marketing.entity.Presale;
 import cn.aiedge.erp.marketing.mapper.MarketingQueryMapper;
@@ -87,6 +88,12 @@ public class PresaleController {
     @SaCheckPermission("marketing:presale:update")
     @PutMapping("/{id}")
     public Result<Boolean> update(@PathVariable Long id, @RequestBody Presale presale) {
+        Presale exist = requireExist(id);
+        // ⚠️ 只有「未开始(0)」可改：预售一旦进行中，定金/尾款/库存/时间窗就是用户已看到并据此下单的
+        //    承诺，改动会让已付定金的人与活动配置对不上（审计 09 模块 P1：PUT /{id} 直通）。
+        if (exist.getStatus() == null || exist.getStatus() != Presale.STATUS_PENDING) {
+            throw BusinessException.badRequest("只有未开始的预售活动可以修改，当前状态: " + exist.getStatus());
+        }
         presale.setId(id);
         // sold_count 由参与记录累计，不允许手工维护
         presale.setSoldCount(null);
@@ -97,7 +104,21 @@ public class PresaleController {
     @SaCheckPermission("marketing:presale:delete")
     @DeleteMapping("/{id}")
     public Result<Boolean> delete(@PathVariable Long id) {
+        Presale exist = requireExist(id);
+        // 只有未开始可删：进行中的预售删掉后，预售订单同样指向不存在的活动；应先 cancel。
+        if (exist.getStatus() == null || exist.getStatus() != Presale.STATUS_PENDING) {
+            throw BusinessException.badRequest("只有未开始的预售活动可以删除，请先取消");
+        }
         return Result.ok(presaleService.removeById(id));
+    }
+
+    /** 取预售活动并断言存在（不存在时给 404，而不是静默返回 false） */
+    private Presale requireExist(Long id) {
+        Presale exist = presaleService.getById(id);
+        if (exist == null) {
+            throw BusinessException.notFound("预售活动不存在: " + id);
+        }
+        return exist;
     }
 
     @Operation(summary = "发布预售活动（校验时间与库存）")

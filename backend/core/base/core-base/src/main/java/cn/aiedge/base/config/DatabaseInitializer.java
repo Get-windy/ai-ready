@@ -963,8 +963,7 @@ public class DatabaseInitializer implements CommandLineRunner {
             "stat_time TIMESTAMP, dimension1_type VARCHAR(50), dimension1_value VARCHAR(100), " +
             "dimension2_type VARCHAR(50), dimension2_value VARCHAR(100), " +
             "dimension3_type VARCHAR(50), dimension3_value VARCHAR(100), " +
-            "chain_ratio DECIMAL(10,4), year_ratio DECIMAL(10,4), " +
-            "target_value DECIMAL(20,4), completion_rate DECIMAL(10,4), " +
+            "source VARCHAR(128), calc_version VARCHAR(32), calc_batch VARCHAR(64), " +
             "status VARCHAR(50) DEFAULT 'normal', remark TEXT, deleted INTEGER DEFAULT 0, " +
             "create_time TIMESTAMP DEFAULT CURRENT_TIMESTAMP, update_time TIMESTAMP DEFAULT CURRENT_TIMESTAMP, " +
             "create_by BIGINT, update_by BIGINT");

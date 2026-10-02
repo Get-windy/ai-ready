@@ -91,6 +91,20 @@ export interface AgreementVersion {
   status?: AgreementVersionStatus
   /** 变更原因（发起变更时填写） */
   changeReason?: string
+  /** 状态中文名（后端下发） */
+  statusLabel?: string
+  /** 提出方：A-甲方 B-乙方 */
+  proposedBySide?: string
+  /** 提出方中文名 */
+  proposedBySideLabel?: string
+  /** 提出人 */
+  proposedByPerson?: number | string | null
+  /** 变更说明 */
+  proposalNote?: string
+  /** 变更来源版本 */
+  originVersionId?: number | string
+  /** 不溯及说明（变更不追溯既往时的补充说明） */
+  noRetroactiveNote?: string
   /** 甲方确认人 / 时间 */
   partyAConfirmedBy?: number | string | null
   partyAConfirmedAt?: string | null
@@ -104,8 +118,29 @@ export interface AgreementVersion {
   effectiveTo?: string
   createdBy?: number | string
   createdAt?: string
+  updateTime?: string
   /** 版本上的条款明细（后端带出时直接可用） */
-  terms?: AgreementTerm[]
+  terms?: AgreementTermVO[]
+}
+
+/**
+ * 条款（后端 AgreementTermVO：下发给前端的形态 = 编码 + **当时的**名称/语义 + 参数）
+ * 与 AgreementTerm 的区别：多 termName/needsParam，用于展示（名称来自快照，字典日后被改也能还原当时约定）
+ */
+export interface AgreementTermVO {
+  id?: number | string
+  agreementId?: number | string
+  versionId?: number | string
+  termCode: string
+  /** 条款类别中文名 */
+  termName?: string
+  optionCode?: string
+  optionLabel?: string
+  semantics?: string
+  /** 需要参数时的参数名 */
+  needsParam?: string
+  paramValue?: string | number | null
+  required?: boolean
 }
 
 /** 协议条款：从平台字典里选一个选项 + 可选参数 */

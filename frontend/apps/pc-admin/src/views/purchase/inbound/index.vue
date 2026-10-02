@@ -39,8 +39,8 @@
             <template #actionCell="{ record }">
               <a-space :size="4">
                 <a-button type="link" size="small" @click="goDetail(record)">查看</a-button>
-                <a-button v-if="record.status === 0" type="link" size="small" @click="goEdit(record)">编辑</a-button>
-                <a-button v-if="record.status === 0" type="link" size="small" @click="handleSubmit(record)">提交</a-button>
+                <a-button v-if="canDo(record, 'update')" type="link" size="small" @click="goEdit(record)">编辑</a-button>
+                <a-button v-if="canDo(record, 'submit')" type="link" size="small" @click="handleSubmit(record)">提交</a-button>
                 <a-button type="link" size="small" @click="goQuality(record)">生成质检单</a-button>
               </a-space>
             </template>
@@ -91,7 +91,7 @@ import BillDetailTable from '@/components/BillFormPage/BillDetailTable/index.vue
 import PageContainer from '@/components/PageContainer/PageContainer.vue'
 import PageConfigPanel from '@/components/PageConfigPanel/index.vue'
 import PrintDialog from '@/components/PrintDialog/index.vue'
-import { userPageConfigApi } from '@/api/erp'
+import { userPageConfigApi, inboundApi } from '@/api/erp'
 import request from '@/utils/request'
 import { showImportResult } from '@/utils/importResult'
 import { exportCsvFromColumns } from '@/utils/exportCsv'
@@ -477,9 +477,41 @@ const getStatusText = (status: number) => {
 
 const handleError = (err: any) => { console.warn('[采购入库单] ErrorBoundary:', err) }
 
+/**
+ * 行级操作可用性 —— 读**服务端状态机**（GET /erp/purchase/inbound/status-machine）。
+ *
+ * 与销售出库单同款样板（总览 §四 第 4 批）：按钮显隐不再由本页硬编码
+ * （原先写死 `record.status === 0`，与后端 Service 各维护一套口径），
+ * 而是消费服务端给的能力集合。**拉取失败时保守化为「只给查看」**：
+ * 宁可少给按钮，也不给点了必报错的入口。
+ */
+const statusMachine = ref<Record<number, string[]>>({})
+
+async function loadStatusMachine() {
+  try {
+    const res: any = await inboundApi.statusMachine()
+    const payload = res?.data?.data ?? res?.data ?? res
+    const rows: any[] = payload?.statuses ?? []
+    statusMachine.value = rows.reduce((acc: Record<number, string[]>, row: any) => {
+      acc[Number(row.code)] = row.actions ?? []
+      return acc
+    }, {})
+  } catch {
+    statusMachine.value = {}
+  }
+}
+
+function canDo(record: any, action: string): boolean {
+  const actions = statusMachine.value[Number(record?.status ?? 0)]
+  // 状态机还没拉到（或该状态未登记）时只放行「查看」，其余一律不显示
+  if (!actions) return action === 'view'
+  return actions.includes(action)
+}
+
 onMounted(async () => {
   await loadPageConfig()
   applyHiddenSearchFields()
+  loadStatusMachine()
   fetchData()
 })
 </script>

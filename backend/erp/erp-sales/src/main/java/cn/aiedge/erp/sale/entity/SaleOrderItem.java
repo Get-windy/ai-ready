@@ -95,8 +95,18 @@ public class SaleOrderItem {
     private BigDecimal availableStockConverted;
     /** 账面库存 */
     private BigDecimal bookStock;
-    /** 换算关系 */
+    /** 换算关系：展示文本，如 "1箱=12袋"（换算出错时的旧口径回退来源） */
     private String conversionRelation;
+    /**
+     * 多单位换算率快照（相对基本单位 = 1 的倍数；审计 A7，列由 V11.590.0 建）。
+     *
+     * <p>建单/改单时由后端按「商品 + 计价单位」从 {@code erp_product_unit.conversion_rate}
+     * 取**当时**的值写死；档案率此后只用于新建单据的默认值。
+     * 重算/打印/查询历史单据的数量-金额换算一律读本列，不回读档案。
+     * {@code NULL} = 该行无快照（历史行或单位无法解析），读取时退回解析
+     * {@link #conversionRelation} 文本的旧口径，不猜、不按当前档案率回填。</p>
+     */
+    private BigDecimal conversionRate;
     /** 未发数量 */
     private BigDecimal unshippedQuantity;
     /** 已发数量 */
@@ -117,7 +127,14 @@ public class SaleOrderItem {
     private BigDecimal lowestPrice;
     /** 单价（不含税） */
     private BigDecimal unitPrice;
-    /** 参考成本单价 */
+    /**
+     * 下单时的**参考成本快照**（建单时取自商品档案），**不是**该批货的实际出库成本。
+     *
+     * <p>口径（2026-10-01 审计 A3/D-4 拍板）：本列只作「下单时参考」留档，允许与真实成本不一致；
+     * <b>实际成本</b>在出库单（{@code erp_sale_outbound_item.cost_price / cost_amount}），
+     * 由出库过账按库存移动加权单价回写。<b>所有毛利/成本报表一律取出库单口径</b>；
+     * 若报表同时用到本列与出库列，必须显式标注口径，禁止混用。</p>
+     */
     private BigDecimal costPrice;
 
     // ═══ 客户类型（价格等级标准化字段） ═══

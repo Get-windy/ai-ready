@@ -6,6 +6,7 @@ import cn.aiedge.erp.stock.entity.StockAssemble;
 import cn.aiedge.erp.stock.entity.StockAssembleItem;
 import cn.aiedge.erp.stock.mapper.StockAssembleItemMapper;
 import cn.aiedge.erp.stock.mapper.StockAssembleMapper;
+import cn.aiedge.erp.stock.mapper.StockMapper;
 import cn.aiedge.erp.stock.service.impl.StockAssembleServiceImpl;
 import cn.dev33.satoken.stp.StpUtil;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
@@ -16,6 +17,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.*;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.test.util.ReflectionTestUtils;
 
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
@@ -36,6 +38,10 @@ class StockAssembleServiceImplTest {
     @Mock
     private StockAssembleItemMapper assembleItemMapper;
 
+    /** execute() 会按仓库读写库存行，这里补上手写 mock；只测单据状态流转时不会被触发 */
+    @Mock
+    private StockMapper stockMapper;
+
     @InjectMocks
     private StockAssembleServiceImpl assembleService;
 
@@ -55,6 +61,10 @@ class StockAssembleServiceImplTest {
         testAssemble.setTotalCost(new BigDecimal("5000"));
         testAssemble.setStatus(0);
         testAssemble.setCreateTime(LocalDateTime.now());
+        // MP 的 ServiceImpl.save/updateById/getById/page 都走父类 CrudRepository.baseMapper，
+        // Mockito 的 @InjectMocks 只注入了本类声明的 Mapper 字段，基类字段仍为 null，
+        // 故这里手工把 mapper 塞进 baseMapper，被测逻辑才走得到真正的分支。
+        ReflectionTestUtils.setField(assembleService, "baseMapper", assembleMapper);
     }
 
     @Test
@@ -98,7 +108,8 @@ class StockAssembleServiceImplTest {
 
             assertNotNull(result);
             assertEquals(0, result.getStatus());
-            assertTrue(result.getAssembleNo().startsWith("AS"));
+            // 单号前缀以实现为准：generateAssembleNo()/generateNo() 产出 "ZZD-"+yyyyMMdd+随机
+            assertTrue(result.getAssembleNo().startsWith("ZZD-"));
             verify(assembleMapper).insert(any(StockAssemble.class));
             verify(assembleItemMapper).insert(any(StockAssembleItem.class));
         }
@@ -169,8 +180,13 @@ class StockAssembleServiceImplTest {
     void testExecute() {
         testAssemble.setStatus(2);
         when(assembleMapper.selectById(1L)).thenReturn(testAssemble);
-        StockAssemble result = assembleService.execute(1L);
-        assertEquals(3, result.getStatus());
+        try (MockedStatic<StpUtil> stpUtil = mockStatic(StpUtil.class)) {
+            stpUtil.when(StpUtil::getLoginIdAsLong).thenReturn(100L);
+
+            StockAssemble result = assembleService.execute(1L);
+
+            assertEquals(3, result.getStatus());
+        }
     }
 
     @Test

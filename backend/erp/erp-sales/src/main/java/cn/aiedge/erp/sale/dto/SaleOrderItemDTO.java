@@ -53,6 +53,8 @@ public class SaleOrderItemDTO {
     private BigDecimal availableStockConverted;
     private BigDecimal bookStock;
     private String conversionRelation;
+    /** 多单位换算率快照（相对基本单位=1 的倍数；历史单据读取口径，见实体注释） */
+    private BigDecimal conversionRate;
     private BigDecimal unshippedQuantity;
     private BigDecimal shippedQuantityDetail;
 

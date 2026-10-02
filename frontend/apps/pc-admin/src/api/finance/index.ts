@@ -1022,7 +1022,7 @@ export const expenseDocApi = {
   getPageDetail: (params: any): Promise<ApiResponse<PageResponse<any>>> =>
     request.get('/erp/finance/expense-doc/page-detail', { params }),
   /** 详情（含费用项明细） */
-  getById: (id: number): Promise<ApiResponse<any>> =>
+  getById: (id: number | string): Promise<ApiResponse<any>> =>
     request.get(`/erp/finance/expense-doc/${id}`),
   /** 保存草稿 */
   saveDraft: (data: any): Promise<ApiResponse<any>> =>

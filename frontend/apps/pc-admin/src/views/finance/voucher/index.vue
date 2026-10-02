@@ -248,7 +248,17 @@ const showPageConfig = ref(false)
 
 // ═══ 页面配置：查询条件（21） + 功能按钮（6） ═══
 const PAGE_CONFIG_STORAGE_KEY = 'voucher-page-config'
-interface QueryFieldSetting { key: string; label: string; visible: boolean; type: string; mapped?: boolean }
+interface QueryFieldSetting {
+  key: string
+  label: string
+  visible: boolean
+  type: string
+  mapped?: boolean
+  /** 下拉选项（type=select 时使用） */
+  options?: Array<{ label: string; value: any }>
+  /** 输入框占位文案（模板按 `qf.placeholder || qf.label` 展示） */
+  placeholder?: string
+}
 interface FunctionButtonSetting { key: string; label: string; enabled: boolean }
 
 const DEFAULT_QUERY_FIELDS: QueryFieldSetting[] = [

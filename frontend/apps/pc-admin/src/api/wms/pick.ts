@@ -51,9 +51,12 @@ export interface WmsPickTask {
 
 // ── 拣货明细（对齐 WmsPickDetail 实体） ───────────────
 export interface WmsPickDetail {
-  id: number
-  taskId: number
-  lineNo: number
+  /** 明细主键：后端生成，新建/更新请求体里不带 */
+  id?: number
+  /** 所属拣货任务：后端写入，请求体里不带 */
+  taskId?: number
+  /** 行号：后端生成 */
+  lineNo?: number
   productId: number
   productCode: string
   productName: string
@@ -62,12 +65,15 @@ export interface WmsPickDetail {
   locationId: number
   locationCode: string
   expectedQuantity: number
-  pickedQuantity: number
-  shortageQuantity: number
+  /** 实拣数量：作业中回填，请求体可缺省 */
+  pickedQuantity?: number
+  /** 缺货数量：派生字段 */
+  shortageQuantity?: number
   batchNo: string
   serialNo: string
-  status: number
-  remark: string
+  /** 状态：后端按流程维护 */
+  status?: number
+  remark?: string
 }
 
 export const pickApi = {

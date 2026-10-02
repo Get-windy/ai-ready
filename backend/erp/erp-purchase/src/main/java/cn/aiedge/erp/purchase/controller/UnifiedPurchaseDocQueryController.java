@@ -1,5 +1,6 @@
 package cn.aiedge.erp.purchase.controller;
 
+import cn.aiedge.common.exception.BusinessException;
 import cn.aiedge.erp.finance.mapper.PayableMapper;
 import cn.aiedge.erp.finance.model.entity.Payable;
 import cn.aiedge.erp.payment.entity.PaymentItem;
@@ -7,10 +8,12 @@ import cn.aiedge.erp.payment.mapper.PaymentItemMapper;
 import cn.aiedge.erp.purchase.dto.UnifiedPurchaseDocQueryDTO;
 import cn.aiedge.erp.purchase.dto.UnifiedPurchaseDocumentDTO;
 import cn.aiedge.erp.purchase.inbound.entity.PurchaseInbound;
+import cn.aiedge.erp.purchase.inbound.enums.InboundStatus;
 import cn.aiedge.erp.purchase.inbound.service.PurchaseInboundService;
 import cn.aiedge.erp.purchase.purchaseexchange.entity.PurchaseExchange;
 import cn.aiedge.erp.purchase.purchaseexchange.service.PurchaseExchangeService;
 import cn.aiedge.erp.purchase.purchasereturn.entity.PurchaseReturn;
+import cn.aiedge.erp.purchase.purchasereturn.enums.ReturnStatus;
 import cn.aiedge.erp.purchase.purchasereturn.service.PurchaseReturnService;
 import cn.aiedge.erp.purchase.service.UnifiedPurchaseDocQueryService;
 import cn.dev33.satoken.annotation.SaCheckLogin;
@@ -72,17 +75,43 @@ public class UnifiedPurchaseDocQueryController {
         switch (docType) {
             case "INBOUND": {
                 PurchaseInbound e = purchaseInboundService.getById(id);
-                if (e != null) { e.setRemark(remark); updated = purchaseInboundService.updateById(e); }
+                if (e == null) {
+                    throw BusinessException.notFound("入库单不存在");
+                }
+                // 整单备注原先无状态校验 = 给「已入库/已完成」单据开了一个绕过表单 lockWhen 的写入口。
+                // 口径与入库单自身 update() 保持一致：只有草稿可改。
+                if (!InboundStatus.DRAFT.getCode().equals(e.getStatus())) {
+                    throw BusinessException.badRequest("只有草稿状态的入库单可以修改备注，当前状态: "
+                            + inboundStatusText(e.getStatus()));
+                }
+                e.setRemark(remark);
+                updated = purchaseInboundService.updateById(e);
                 break;
             }
             case "RETURN": {
                 PurchaseReturn e = purchaseReturnService.getById(id);
-                if (e != null) { e.setRemark(remark); updated = purchaseReturnService.updateById(e); }
+                if (e == null) {
+                    throw BusinessException.notFound("退货单不存在");
+                }
+                if (!ReturnStatus.DRAFT.getCode().equals(e.getStatus())) {
+                    throw BusinessException.badRequest("只有草稿状态的退货单可以修改备注，当前状态: "
+                            + purchaseReturnStatusText(e.getStatus()));
+                }
+                e.setRemark(remark);
+                updated = purchaseReturnService.updateById(e);
                 break;
             }
             case "EXCHANGE": {
                 PurchaseExchange e = purchaseExchangeService.getById(id);
-                if (e != null) { e.setRemark(remark); updated = purchaseExchangeService.updateById(e); }
+                if (e == null) {
+                    throw BusinessException.notFound("换货单不存在");
+                }
+                if (!Integer.valueOf(0).equals(e.getStatus())) {
+                    throw BusinessException.badRequest("只有草稿状态的换货单可以修改备注，当前状态: "
+                            + exchangeStatusText(e.getStatus()));
+                }
+                e.setRemark(remark);
+                updated = purchaseExchangeService.updateById(e);
                 break;
             }
             default:
@@ -160,7 +189,17 @@ public class UnifiedPurchaseDocQueryController {
         }
         int processed = 0;
         int updatedDocs = 0;
+        int skipped = 0;
         for (Long docId : docIds) {
+            // 前置：只有「已入库(8)/已完成(9)」的入库单才谈得上事后补核销。
+            // 已取消(10) 或尚未入库的单据，即使还挂着应付，也不得从这条旁路把应付直接写成「已核销」。
+            PurchaseInbound doc = purchaseInboundService.getById(docId);
+            if (doc == null
+                    || (!InboundStatus.WAREHOUSE_CONFIRMED.getCode().equals(doc.getStatus())
+                    && !InboundStatus.COMPLETED.getCode().equals(doc.getStatus()))) {
+                skipped++;
+                continue;
+            }
             Payable payable = payableMapper.selectOne(new QueryWrapper<Payable>()
                     .eq("source_type", "PURCHASE_RECEIPT")
                     .eq("source_id", docId)
@@ -193,12 +232,11 @@ public class UnifiedPurchaseDocQueryController {
                 paymentItemMapper.updateById(item);
                 processed++;
             }
-            // 单据置为已结算
-            PurchaseInbound inbound = purchaseInboundService.getById(docId);
-            if (inbound != null && (inbound.getSettleStatus() == null || inbound.getSettleStatus() != 1)) {
-                inbound.setSettleStatus(1);
-                inbound.setSettledAmount(total);
-                purchaseInboundService.updateById(inbound);
+            // 单据置为已结算（doc 已在循环开头取过并校验过状态）
+            if (doc.getSettleStatus() == null || doc.getSettleStatus() != 1) {
+                doc.setSettleStatus(1);
+                doc.setSettledAmount(total);
+                purchaseInboundService.updateById(doc);
                 updatedDocs++;
             }
             // 应付置为已核销
@@ -210,7 +248,51 @@ public class UnifiedPurchaseDocQueryController {
         res.put("success", true);
         res.put("processed", processed);
         res.put("updatedDocs", updatedDocs);
-        res.put("message", "已补核销 " + processed + " 条付款明细 / " + updatedDocs + " 张单据");
+        res.put("skipped", skipped);
+        res.put("message", "已补核销 " + processed + " 条付款明细 / " + updatedDocs + " 张单据"
+                + (skipped > 0 ? "；跳过 " + skipped + " 张（未入库或已取消）" : ""));
         return res;
+    }
+
+    /** 状态码 → 中文描述（整单备注拒改文案用） */
+    private String inboundStatusText(Integer status) {
+        if (status == null) {
+            return "未知";
+        }
+        for (InboundStatus s
+                : InboundStatus.values()) {
+            if (s.getCode().equals(status)) {
+                return s.getDesc();
+            }
+        }
+        return "未知(" + status + ")";
+    }
+
+    private String purchaseReturnStatusText(Integer status) {
+        if (status == null) {
+            return "未知";
+        }
+        for (ReturnStatus s
+                : ReturnStatus.values()) {
+            if (s.getCode().equals(status)) {
+                return s.getDesc();
+            }
+        }
+        return "未知(" + status + ")";
+    }
+
+    private String exchangeStatusText(Integer status) {
+        if (status == null) {
+            return "未知";
+        }
+        switch (status) {
+            case 0: return "草稿";
+            case 1: return "待审批";
+            case 2: return "已审批";
+            case 4: return "已完成";
+            case 5: return "已驳回";
+            case 6: return "已取消";
+            default: return "未知(" + status + ")";
+        }
     }
 }

@@ -63,14 +63,14 @@
             <a-button
               type="link"
               size="small"
-              @click="openEdit(record)"
+              @click="openEdit(asGrade(record))"
             >
               修改
             </a-button>
             <a-button
               type="link"
               size="small"
-              @click="toggleStatus(record)"
+              @click="toggleStatus(asGrade(record))"
             >
               {{ record.status === 1 ? '停用' : '启用' }}
             </a-button>
@@ -78,7 +78,7 @@
               title="确定删除该等级吗？已被往来单位使用时不允许删除。"
               ok-text="删除"
               cancel-text="取消"
-              @confirm="removeGrade(record)"
+              @confirm="removeGrade(asGrade(record))"
             >
               <a-button
                 type="link"
@@ -428,6 +428,11 @@ function resetForm() {
 function openCreate() {
   resetForm()
   modalVisible.value = true
+}
+
+/** 表格 slot 的 record 由 antdv 推断为 Record<string, any>，此处收窄回 AnyGrade（运行时即同一对象） */
+function asGrade(record: Record<string, any>): AnyGrade {
+  return record as AnyGrade
 }
 
 function openEdit(record: AnyGrade) {

@@ -9,12 +9,12 @@
     />
 
     <van-tabs v-model:active="activeTab" sticky @change="onTabChange">
-      <van-tab title="待审批" :badge="pendingCount">
+      <van-tab title="待审批" :badge="pendingCount || ''">
         <van-pull-refresh v-model="refreshing" @refresh="onRefresh">
           <van-list
             v-model:loading="loading"
             :finished="finished"
-            finished-text="没有更多了"
+            :finished-text="approvalList.length ? '没有更多了' : ''"
             @load="onLoad"
           >
             <van-cell-group inset>
@@ -32,7 +32,7 @@
                   </template>
                   <template #value>
                     <div class="approval-info">
-                      <div class="approval-amount">{{ item.amount }}</div>
+                      <div v-if="item.amount" class="approval-amount">{{ item.amount }}</div>
                       <van-tag :type="getStatusType(item.status)">
                         {{ item.statusLabel }}
                       </van-tag>
@@ -46,11 +46,12 @@
                   </template>
                 </van-cell>
                 <template #right>
-                  <van-button square type="primary" text="通过" class="swipe-btn" @click="handleApprove(item)" />
-                  <van-button square type="danger" text="拒绝" class="swipe-btn" @click="handleReject(item)" />
+                  <van-button square type="primary" text="通过" class="swipe-btn" :loading="actingId === item.id" @click="handleApprove(item)" />
+                  <van-button square type="danger" text="拒绝" class="swipe-btn" :loading="actingId === item.id" @click="handleReject(item)" />
                 </template>
               </van-swipe-cell>
             </van-cell-group>
+            <van-empty v-if="!loading && !approvalList.length" description="暂无待审批数据" />
           </van-list>
         </van-pull-refresh>
       </van-tab>
@@ -60,7 +61,7 @@
           <van-list
             v-model:loading="loading"
             :finished="finished"
-            finished-text="没有更多了"
+            :finished-text="approvedList.length ? '没有更多了' : ''"
             @load="onLoad"
           >
             <van-cell-group inset>
@@ -79,11 +80,12 @@
                 </template>
                 <template #value>
                   <div class="approval-result" :class="item.approveResult">
-                    {{ item.approveResult === 'approved' ? '已通过' : '已拒绝' }}
+                    {{ item.approveResultLabel }}
                   </div>
                 </template>
               </van-cell>
             </van-cell-group>
+            <van-empty v-if="!loading && !approvedList.length" description="暂无已审批数据" />
           </van-list>
         </van-pull-refresh>
       </van-tab>
@@ -93,7 +95,7 @@
           <van-list
             v-model:loading="loading"
             :finished="finished"
-            finished-text="没有更多了"
+            :finished-text="myApprovalList.length ? '没有更多了' : ''"
             @load="onLoad"
           >
             <van-cell-group inset>
@@ -117,6 +119,7 @@
                 </template>
               </van-cell>
             </van-cell-group>
+            <van-empty v-if="!loading && !myApprovalList.length" description="暂无我发起的审批" />
           </van-list>
         </van-pull-refresh>
       </van-tab>
@@ -147,14 +150,10 @@
               </van-dropdown-menu>
             </template>
           </van-field>
-          <van-field label="申请人">
-            <template #input>
-              <van-dropdown-menu>
-                <van-dropdown-item v-model="filter.applicant" :options="applicantOptions" />
-              </van-dropdown-menu>
-            </template>
-          </van-field>
         </van-cell-group>
+        <div class="filter-tip">
+          当前审批端点仅支持分页参数，类型/时间筛选暂未开放
+        </div>
         <div class="filter-actions">
           <van-button block type="default" @click="resetFilter">重置</van-button>
           <van-button block type="primary" @click="applyFilter">确定</van-button>
@@ -165,24 +164,33 @@
 </template>
 
 <script setup lang="ts">
-import { ref, reactive, onMounted } from 'vue'
+import { ref, reactive, computed, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
 import { showConfirmDialog, showSuccessToast, showToast } from 'vant'
+import dayjs from 'dayjs'
+import {
+  workflowApi,
+  resolveBizType,
+  resolveStatusKey,
+  resolveStatusLabel
+} from '@/api/workflow'
+import type { WorkflowInstance } from '@/api/workflow'
 
 const router = useRouter()
 
 const searchText = ref('')
 const activeTab = ref(0)
 const refreshing = ref(false)
-const loading = ref(false)
+const loading = ref(true)
 const finished = ref(false)
 const showFilter = ref(false)
-const pendingCount = ref(5)
+const pendingCount = ref(0)
+/** 正在提交审批的行 ID（用于行内按钮 loading） */
+const actingId = ref<string | null>(null)
 
 const filter = reactive({
   type: 0,
-  timeRange: 0,
-  applicant: 0
+  timeRange: 0
 })
 
 const typeOptions = [
@@ -201,41 +209,114 @@ const timeRangeOptions = [
   { text: '本月', value: 3 }
 ]
 
-const applicantOptions = [
-  { text: '全部申请人', value: 0 },
-  { text: '张三', value: 1 },
-  { text: '李四', value: 2 },
-  { text: '王五', value: 3 }
-]
+/** 原始行（三个 Tab 各一份，来自真实接口） */
+const pendingRaw = ref<any[]>([])
+const approvedRaw = ref<any[]>([])
+const mineRaw = ref<any[]>([])
 
-const approvalList = ref<any[]>([])
-const approvedList = ref<any[]>([])
-const myApprovalList = ref<any[]>([])
+/** 关键词过滤（端点上没有搜索入参，这里只对已加载的数据做本地筛选，不假装服务端搜索） */
+function filterRows(rows: any[]) {
+  const kw = searchText.value.trim().toLowerCase()
+  if (!kw) return rows
+  return rows.filter((r) =>
+    `${r.title || ''}${r.typeLabel || ''}${r.statusLabel || ''}${r.applicant || ''}`
+      .toLowerCase()
+      .includes(kw)
+  )
+}
+
+const approvalList = computed(() => filterRows(pendingRaw.value))
+const approvedList = computed(() => filterRows(approvedRaw.value))
+const myApprovalList = computed(() => filterRows(mineRaw.value))
+
+// ── 字段映射：后端 WorkflowInstance → 页面展示字段 ────────────
+
+const formatTime = (value?: string) => {
+  if (!value) return '-'
+  const d = dayjs(value)
+  return d.isValid() ? d.format('YYYY-MM-DD HH:mm') : String(value)
+}
+
+/** businessData.amount 为发起时透传的业务金额；没有就留空，不编造 */
+const formatAmount = (value: any) => {
+  const n = Number(value)
+  return Number.isFinite(n) ? `¥${n.toLocaleString('zh-CN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}` : ''
+}
+
+const toBaseRow = (inst: WorkflowInstance) => {
+  const biz = resolveBizType(inst.businessType)
+  return {
+    id: inst.instanceId,
+    title: inst.workflowName || inst.currentNodeName || '审批流程',
+    type: biz.type,
+    typeLabel: biz.label,
+    status: resolveStatusKey(inst.status),
+    statusLabel: resolveStatusLabel(inst.status),
+    createTime: formatTime(inst.applyTime),
+    applicant: inst.applicantName || '',
+    amount: formatAmount(inst.businessData?.amount)
+  }
+}
+
+/** 已办：状态串 → 结果标签（含撤回/取消等非通过/驳回终态，不硬编码成只有两种） */
+const DONE_RESULT_MAP: Record<string, { result: string; label: string }> = {
+  approved: { result: 'approved', label: '已通过' },
+  rejected: { result: 'rejected', label: '已驳回' },
+  terminated: { result: 'rejected', label: '已终止' },
+  withdrawn: { result: 'withdrawn', label: '已撤回' },
+  cancelled: { result: 'withdrawn', label: '已取消' },
+  suspended: { result: 'withdrawn', label: '已挂起' }
+}
+
+const toDoneRow = (inst: WorkflowInstance) => {
+  const base = toBaseRow(inst)
+  const mapped = (inst.status && DONE_RESULT_MAP[inst.status]) || {
+    result: 'withdrawn',
+    label: resolveStatusLabel(inst.status)
+  }
+  return {
+    ...base,
+    approveResult: mapped.result,
+    approveResultLabel: mapped.label,
+    approveTime: formatTime(inst.completeTime || inst.applyTime)
+  }
+}
 
 onMounted(() => {
   loadData()
 })
 
-const loadData = () => {
-  approvalList.value = [
-    { id: 1, title: '采购订单审批', type: 'purchase', typeLabel: '采购', amount: '¥58,000', status: 'pending', statusLabel: '待审批', createTime: '2024-01-15 10:30', applicant: '张三' },
-    { id: 2, title: '差旅费用报销', type: 'expense', typeLabel: '报销', amount: '¥3,500', status: 'pending', statusLabel: '待审批', createTime: '2024-01-15 09:20', applicant: '李四' },
-    { id: 3, title: '销售合同审批', type: 'contract', typeLabel: '合同', amount: '¥128,000', status: 'pending', statusLabel: '待审批', createTime: '2024-01-15 08:15', applicant: '王五' },
-    { id: 4, title: '年假申请', type: 'leave', typeLabel: '请假', amount: '3天', status: 'pending', statusLabel: '待审批', createTime: '2024-01-14 16:30', applicant: '赵六' },
-    { id: 5, title: '付款申请', type: 'payment', typeLabel: '付款', amount: '¥25,000', status: 'pending', statusLabel: '待审批', createTime: '2024-01-14 14:20', applicant: '钱七' }
-  ]
-
-  approvedList.value = [
-    { id: 6, title: '采购订单审批', type: 'purchase', typeLabel: '采购', amount: '¥32,000', approveResult: 'approved', approveTime: '2024-01-14 15:30' },
-    { id: 7, title: '费用报销', type: 'expense', typeLabel: '报销', amount: '¥1,200', approveResult: 'rejected', approveTime: '2024-01-14 11:20' }
-  ]
-
-  myApprovalList.value = [
-    { id: 8, title: '销售报价审批', type: 'quotation', typeLabel: '报价', amount: '¥85,000', status: 'approved', statusLabel: '已通过', createTime: '2024-01-13 10:00' },
-    { id: 9, title: '请假申请', type: 'leave', typeLabel: '请假', amount: '2天', status: 'pending', statusLabel: '审批中', createTime: '2024-01-12 09:30' }
-  ]
-
-  pendingCount.value = approvalList.value.length
+/** 只加载当前 Tab（后端这三个端点都不支持 类型/时间/关键词 过滤） */
+const loadData = async () => {
+  loading.value = true
+  try {
+    if (activeTab.value === 0) {
+      const [list, count] = await Promise.all([
+        workflowApi.getPending({ pageSize: 50 }),
+        workflowApi.getPendingCount()
+      ])
+      pendingRaw.value = list.map(toBaseRow)
+      pendingCount.value = count
+    } else if (activeTab.value === 1) {
+      approvedRaw.value = (await workflowApi.getApproved({ pageSize: 50 })).map(toDoneRow)
+    } else {
+      mineRaw.value = (await workflowApi.getMyApplications({ pageSize: 50 })).map(toBaseRow)
+    }
+  } catch {
+    // 失败即置空，绝不回落到假数据
+    if (activeTab.value === 0) {
+      pendingRaw.value = []
+      pendingCount.value = 0
+    } else if (activeTab.value === 1) {
+      approvedRaw.value = []
+    } else {
+      mineRaw.value = []
+    }
+    showToast('审批数据加载失败')
+  } finally {
+    loading.value = false
+    finished.value = true
+  }
 }
 
 const onRefresh = async () => {
@@ -249,12 +330,11 @@ const onLoad = () => {
 }
 
 const onSearch = () => {
-  loadData()
+  // 本地筛选（见 filterRows），无需重新请求
 }
 
 const onCancel = () => {
   searchText.value = ''
-  loadData()
 }
 
 const onTabChange = () => {
@@ -264,6 +344,7 @@ const onTabChange = () => {
 const getTypeClass = (type: string) => {
   const classes: Record<string, string> = {
     purchase: 'type-purchase',
+    sale: 'type-sale',
     expense: 'type-expense',
     contract: 'type-contract',
     leave: 'type-leave',
@@ -276,6 +357,7 @@ const getTypeClass = (type: string) => {
 const getTypeIcon = (type: string) => {
   const icons: Record<string, string> = {
     purchase: 'shopping-cart-o',
+    sale: 'notes-o',
     expense: 'balance-list-o',
     contract: 'description',
     leave: 'clock-o',
@@ -304,10 +386,22 @@ const handleApprove = async (item: any) => {
       title: '确认通过',
       message: `确定要通过"${item.title}"吗？`
     })
-    showSuccessToast('审批通过')
-    loadData()
   } catch {
-    // 用户取消
+    return // 用户取消
+  }
+  actingId.value = item.id
+  try {
+    const res = await workflowApi.approve(item.id)
+    if (res.success) {
+      showSuccessToast('审批通过')
+      await loadData()
+    } else {
+      showToast(res.message || '审批失败')
+    }
+  } catch {
+    showToast('审批失败，请稍后重试')
+  } finally {
+    actingId.value = null
   }
 }
 
@@ -317,22 +411,33 @@ const handleReject = async (item: any) => {
       title: '确认拒绝',
       message: `确定要拒绝"${item.title}"吗？`
     })
-    showSuccessToast('已拒绝')
-    loadData()
   } catch {
-    // 用户取消
+    return // 用户取消
+  }
+  actingId.value = item.id
+  try {
+    const res = await workflowApi.reject(item.id)
+    if (res.success) {
+      showSuccessToast('已拒绝')
+      await loadData()
+    } else {
+      showToast(res.message || '操作失败')
+    }
+  } catch {
+    showToast('操作失败，请稍后重试')
+  } finally {
+    actingId.value = null
   }
 }
 
 const resetFilter = () => {
   filter.type = 0
   filter.timeRange = 0
-  filter.applicant = 0
 }
 
 const applyFilter = () => {
   showFilter.value = false
-  loadData()
+  // 端点不支持这些筛选入参，这里只收起弹窗（见弹窗内提示文案）
 }
 </script>
 
@@ -356,6 +461,11 @@ const applyFilter = () => {
   &.type-purchase {
     background: #e8f4ff;
     color: #1989fa;
+  }
+
+  &.type-sale {
+    background: #f0e8ff;
+    color: #7232dd;
   }
 
   &.type-expense {
@@ -412,6 +522,10 @@ const applyFilter = () => {
   &.rejected {
     color: #ee0a24;
   }
+
+  &.withdrawn {
+    color: #969799;
+  }
 }
 
 .swipe-btn {
@@ -420,6 +534,13 @@ const applyFilter = () => {
 
 .filter-popup {
   padding: 16px;
+
+  .filter-tip {
+    margin-top: 8px;
+    font-size: 12px;
+    color: #969799;
+    line-height: 1.5;
+  }
 
   .filter-header {
     display: flex;

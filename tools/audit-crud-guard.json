@@ -1,0 +1,5177 @@
+{
+  "suspect": [
+    {
+      "file": "backend/agreement/src/main/java/cn/aiedge/agreement/service/impl/AgreementServiceImpl.java",
+      "verbs": [
+        {
+          "http": "-",
+          "name": "confirm"
+        },
+        {
+          "http": "-",
+          "name": "activate"
+        }
+      ],
+      "passthrough": [
+        {
+          "http": "-",
+          "name": "reject",
+          "line": 416
+        }
+      ]
+    },
+    {
+      "file": "backend/core/api/core-api/src/main/java/cn/aiedge/scheduler/service/impl/ScheduledTaskServiceImpl.java",
+      "verbs": [
+        {
+          "http": "-",
+          "name": "executeTask"
+        }
+      ],
+      "passthrough": [
+        {
+          "http": "-",
+          "name": "deleteTask",
+          "line": 115
+        },
+        {
+          "http": "-",
+          "name": "enableTask",
+          "line": 122
+        },
+        {
+          "http": "-",
+          "name": "disableTask",
+          "line": 137
+        },
+        {
+          "http": "-",
+          "name": "pauseTask",
+          "line": 208
+        },
+        {
+          "http": "-",
+          "name": "resumeTask",
+          "line": 221
+        }
+      ]
+    },
+    {
+      "file": "backend/core/base/core-base/src/main/java/cn/aiedge/base/service/impl/SysUserServiceImpl.java",
+      "verbs": [
+        {
+          "http": "-",
+          "name": "verifyCredentials"
+        }
+      ],
+      "passthrough": [
+        {
+          "http": "-",
+          "name": "updateUser",
+          "line": 415
+        },
+        {
+          "http": "-",
+          "name": "deleteUser",
+          "line": 430
+        },
+        {
+          "http": "-",
+          "name": "batchDeleteUsers",
+          "line": 447
+        },
+        {
+          "http": "-",
+          "name": "resetPassword",
+          "line": 471
+        },
+        {
+          "http": "-",
+          "name": "updateUserStatus",
+          "line": 703
+        }
+      ]
+    },
+    {
+      "file": "backend/core/payment/core-payment/src/main/java/cn/aiedge/payment/service/impl/PaymentServiceImpl.java",
+      "verbs": [
+        {
+          "http": "-",
+          "name": "cancelPayment"
+        },
+        {
+          "http": "-",
+          "name": "handleVerifiedCallback"
+        },
+        {
+          "http": "-",
+          "name": "confirmOfflinePayment"
+        }
+      ],
+      "passthrough": [
+        {
+          "http": "-",
+          "name": "createPayment",
+          "line": 49
+        }
+      ]
+    },
+    {
+      "file": "backend/crm/src/main/java/cn/aiedge/crm/contract/service/impl/ContractServiceImpl.java",
+      "verbs": [
+        {
+          "http": "-",
+          "name": "submitForApproval"
+        },
+        {
+          "http": "-",
+          "name": "approve"
+        },
+        {
+          "http": "-",
+          "name": "reject"
+        },
+        {
+          "http": "-",
+          "name": "sign"
+        },
+        {
+          "http": "-",
+          "name": "makeEffective"
+        },
+        {
+          "http": "-",
+          "name": "complete"
+        },
+        {
+          "http": "-",
+          "name": "terminate"
+        },
+        {
+          "http": "-",
+          "name": "cancel"
+        },
+        {
+          "http": "-",
+          "name": "renew"
+        },
+        {
+          "http": "-",
+          "name": "executeChange"
+        }
+      ],
+      "passthrough": [
+        {
+          "http": "-",
+          "name": "markExpiredContracts",
+          "line": 374
+        },
+        {
+          "http": "-",
+          "name": "updatePaidAmount",
+          "line": 402
+        },
+        {
+          "http": "-",
+          "name": "updateClause",
+          "line": 435
+        },
+        {
+          "http": "-",
+          "name": "removeClause",
+          "line": 447
+        },
+        {
+          "http": "-",
+          "name": "removeAttachment",
+          "line": 473
+        },
+        {
+          "http": "-",
+          "name": "updatePayment",
+          "line": 500
+        },
+        {
+          "http": "-",
+          "name": "confirmPayment",
+          "line": 512
+        },
+        {
+          "http": "-",
+          "name": "approveChange",
+          "line": 556
+        },
+        {
+          "http": "-",
+          "name": "rejectChange",
+          "line": 571
+        }
+      ]
+    },
+    {
+      "file": "backend/crm/src/main/java/cn/aiedge/crm/customer/service/impl/CustomerOpportunityServiceImpl.java",
+      "verbs": [
+        {
+          "http": "-",
+          "name": "loseOpportunity"
+        }
+      ],
+      "passthrough": [
+        {
+          "http": "-",
+          "name": "advanceStage",
+          "line": 110
+        },
+        {
+          "http": "-",
+          "name": "winOpportunity",
+          "line": 180
+        }
+      ]
+    },
+    {
+      "file": "backend/crm/src/main/java/cn/aiedge/crm/marketing/service/impl/MarketingCampaignServiceImpl.java",
+      "verbs": [
+        {
+          "http": "-",
+          "name": "submitForApproval"
+        },
+        {
+          "http": "-",
+          "name": "approve"
+        },
+        {
+          "http": "-",
+          "name": "reject"
+        },
+        {
+          "http": "-",
+          "name": "start"
+        },
+        {
+          "http": "-",
+          "name": "complete"
+        },
+        {
+          "http": "-",
+          "name": "cancel"
+        }
+      ],
+      "passthrough": [
+        {
+          "http": "-",
+          "name": "updateProgress",
+          "line": 269
+        },
+        {
+          "http": "-",
+          "name": "updateCost",
+          "line": 290
+        },
+        {
+          "http": "-",
+          "name": "updateRevenue",
+          "line": 302
+        },
+        {
+          "http": "-",
+          "name": "calculateROI",
+          "line": 314
+        },
+        {
+          "http": "-",
+          "name": "updateTarget",
+          "line": 356
+        },
+        {
+          "http": "-",
+          "name": "removeTarget",
+          "line": 368
+        }
+      ]
+    },
+    {
+      "file": "backend/crm/src/main/java/cn/aiedge/crm/quotation/service/impl/QuotationServiceImpl.java",
+      "verbs": [
+        {
+          "http": "-",
+          "name": "submitForApproval"
+        },
+        {
+          "http": "-",
+          "name": "approve"
+        },
+        {
+          "http": "-",
+          "name": "reject"
+        },
+        {
+          "http": "-",
+          "name": "convertToOrder"
+        },
+        {
+          "http": "-",
+          "name": "cancel"
+        }
+      ],
+      "passthrough": [
+        {
+          "http": "-",
+          "name": "calculateAmounts",
+          "line": 451
+        },
+        {
+          "http": "-",
+          "name": "markExpiredQuotations",
+          "line": 495
+        }
+      ]
+    },
+    {
+      "file": "backend/erp/erp-finance/src/main/java/cn/aiedge/erp/finance/reconciliation/service/impl/ReconciliationServiceImpl.java",
+      "verbs": [
+        {
+          "http": "-",
+          "name": "handleDifference"
+        }
+      ],
+      "passthrough": [
+        {
+          "http": "-",
+          "name": "updateReconciliation",
+          "line": 115
+        },
+        {
+          "http": "-",
+          "name": "reconcile",
+          "line": 213
+        }
+      ]
+    },
+    {
+      "file": "backend/erp/erp-finance/src/main/java/cn/aiedge/erp/payment/service/impl/PaymentServiceImpl.java",
+      "verbs": [
+        {
+          "http": "-",
+          "name": "submitForApproval"
+        },
+        {
+          "http": "-",
+          "name": "approve"
+        },
+        {
+          "http": "-",
+          "name": "reject"
+        },
+        {
+          "http": "-",
+          "name": "startVerify"
+        },
+        {
+          "http": "-",
+          "name": "verifyItem"
+        },
+        {
+          "http": "-",
+          "name": "completeVerify"
+        },
+        {
+          "http": "-",
+          "name": "complete"
+        },
+        {
+          "http": "-",
+          "name": "cancel"
+        }
+      ],
+      "passthrough": [
+        {
+          "http": "-",
+          "name": "calculateTotals",
+          "line": 518
+        }
+      ]
+    },
+    {
+      "file": "backend/erp/erp-finance/src/main/java/cn/aiedge/erp/payment/service/impl/PrePaymentServiceImpl.java",
+      "verbs": [
+        {
+          "http": "-",
+          "name": "confirm"
+        }
+      ],
+      "passthrough": [
+        {
+          "http": "-",
+          "name": "offsetToPayment",
+          "line": 240
+        },
+        {
+          "http": "-",
+          "name": "calculateRemaining",
+          "line": 336
+        }
+      ]
+    },
+    {
+      "file": "backend/erp/erp-finance/src/main/java/cn/aiedge/erp/payment/service/impl/PreReceiptServiceImpl.java",
+      "verbs": [
+        {
+          "http": "-",
+          "name": "confirm"
+        }
+      ],
+      "passthrough": [
+        {
+          "http": "-",
+          "name": "offsetToReceipt",
+          "line": 246
+        },
+        {
+          "http": "-",
+          "name": "calculateRemaining",
+          "line": 344
+        }
+      ]
+    },
+    {
+      "file": "backend/erp/erp-finance/src/main/java/cn/aiedge/erp/payment/service/impl/ReceiptServiceImpl.java",
+      "verbs": [
+        {
+          "http": "-",
+          "name": "submitForApproval"
+        },
+        {
+          "http": "-",
+          "name": "approve"
+        },
+        {
+          "http": "-",
+          "name": "reject"
+        },
+        {
+          "http": "-",
+          "name": "startVerify"
+        },
+        {
+          "http": "-",
+          "name": "verifyItem"
+        },
+        {
+          "http": "-",
+          "name": "completeVerify"
+        },
+        {
+          "http": "-",
+          "name": "complete"
+        },
+        {
+          "http": "-",
+          "name": "cancel"
+        }
+      ],
+      "passthrough": [
+        {
+          "http": "-",
+          "name": "calculateTotals",
+          "line": 565
+        }
+      ]
+    },
+    {
+      "file": "backend/erp/erp-mall/src/main/java/cn/aiedge/erp/b2b/service/impl/MallAdminServiceImpl.java",
+      "verbs": [
+        {
+          "http": "-",
+          "name": "receiveOrder"
+        },
+        {
+          "http": "-",
+          "name": "shipOrder"
+        }
+      ],
+      "passthrough": [
+        {
+          "http": "-",
+          "name": "updateConfig",
+          "line": 194
+        },
+        {
+          "http": "-",
+          "name": "deleteUser",
+          "line": 384
+        },
+        {
+          "http": "-",
+          "name": "updateUser",
+          "line": 403
+        },
+        {
+          "http": "-",
+          "name": "approveUser",
+          "line": 498
+        },
+        {
+          "http": "-",
+          "name": "rejectUser",
+          "line": 509
+        },
+        {
+          "http": "-",
+          "name": "toggleUserStatus",
+          "line": 535
+        },
+        {
+          "http": "-",
+          "name": "updateBanner",
+          "line": 572
+        },
+        {
+          "http": "-",
+          "name": "deleteBanner",
+          "line": 586
+        },
+        {
+          "http": "-",
+          "name": "approveOrder",
+          "line": 947
+        },
+        {
+          "http": "-",
+          "name": "rejectOrder",
+          "line": 966
+        },
+        {
+          "http": "-",
+          "name": "refundOrder",
+          "line": 1093
+        },
+        {
+          "http": "-",
+          "name": "terminateOrder",
+          "line": 1142
+        },
+        {
+          "http": "-",
+          "name": "deleteDecoration",
+          "line": 1439
+        }
+      ]
+    },
+    {
+      "file": "backend/erp/erp-mall/src/main/java/cn/aiedge/erp/b2b/service/impl/MallPartyLinkServiceImpl.java",
+      "verbs": [
+        {
+          "http": "-",
+          "name": "revoke"
+        }
+      ],
+      "passthrough": [
+        {
+          "http": "-",
+          "name": "apply",
+          "line": 42
+        },
+        {
+          "http": "-",
+          "name": "enterpriseApprove",
+          "line": 125
+        },
+        {
+          "http": "-",
+          "name": "enterpriseReject",
+          "line": 144
+        },
+        {
+          "http": "-",
+          "name": "tenantApprove",
+          "line": 162
+        },
+        {
+          "http": "-",
+          "name": "tenantReject",
+          "line": 178
+        }
+      ]
+    },
+    {
+      "file": "backend/erp/erp-printing/src/main/java/cn/aiedge/erp/printing/service/impl/ChainExecutorServiceImpl.java",
+      "verbs": [
+        {
+          "http": "-",
+          "name": "executeChain"
+        },
+        {
+          "http": "-",
+          "name": "cancelWaitingTask"
+        }
+      ],
+      "passthrough": [
+        {
+          "http": "-",
+          "name": "confirmScreenshot",
+          "line": 124
+        }
+      ]
+    },
+    {
+      "file": "backend/erp/erp-printing/src/main/java/cn/aiedge/erp/printing/service/impl/PrintTaskServiceImpl.java",
+      "verbs": [
+        {
+          "http": "-",
+          "name": "cancelTask"
+        }
+      ],
+      "passthrough": [
+        {
+          "http": "-",
+          "name": "updateTaskStatus",
+          "line": 180
+        },
+        {
+          "http": "-",
+          "name": "processQueue",
+          "line": 278
+        }
+      ]
+    },
+    {
+      "file": "backend/erp/erp-purchase/src/main/java/cn/aiedge/erp/purchase/inbound/service/impl/PurchaseInboundServiceImpl.java",
+      "verbs": [
+        {
+          "http": "-",
+          "name": "submitForApproval"
+        },
+        {
+          "http": "-",
+          "name": "approve"
+        },
+        {
+          "http": "-",
+          "name": "reject"
+        },
+        {
+          "http": "-",
+          "name": "receive"
+        },
+        {
+          "http": "-",
+          "name": "receiveItem"
+        },
+        {
+          "http": "-",
+          "name": "confirmWarehouse"
+        },
+        {
+          "http": "-",
+          "name": "complete"
+        },
+        {
+          "http": "-",
+          "name": "cancel"
+        }
+      ],
+      "passthrough": [
+        {
+          "http": "-",
+          "name": "batchPrint",
+          "line": 421
+        },
+        {
+          "http": "-",
+          "name": "calculateTotals",
+          "line": 668
+        }
+      ]
+    },
+    {
+      "file": "backend/erp/erp-purchase/src/main/java/cn/aiedge/erp/purchase/purchaseexchange/service/impl/PurchaseExchangeServiceImpl.java",
+      "verbs": [
+        {
+          "http": "-",
+          "name": "submitForApproval"
+        },
+        {
+          "http": "-",
+          "name": "approve"
+        },
+        {
+          "http": "-",
+          "name": "reject"
+        },
+        {
+          "http": "-",
+          "name": "cancel"
+        },
+        {
+          "http": "-",
+          "name": "complete"
+        }
+      ],
+      "passthrough": [
+        {
+          "http": "-",
+          "name": "print",
+          "line": 397
+        },
+        {
+          "http": "-",
+          "name": "calculateTotals",
+          "line": 524
+        }
+      ]
+    },
+    {
+      "file": "backend/erp/erp-purchase/src/main/java/cn/aiedge/erp/purchase/purchasereturn/service/impl/PurchaseReturnServiceImpl.java",
+      "verbs": [
+        {
+          "http": "-",
+          "name": "submitForApproval"
+        },
+        {
+          "http": "-",
+          "name": "approve"
+        },
+        {
+          "http": "-",
+          "name": "reject"
+        },
+        {
+          "http": "-",
+          "name": "complete"
+        },
+        {
+          "http": "-",
+          "name": "cancel"
+        }
+      ],
+      "passthrough": [
+        {
+          "http": "-",
+          "name": "batchPrint",
+          "line": 164
+        },
+        {
+          "http": "-",
+          "name": "calculateTotals",
+          "line": 394
+        }
+      ]
+    },
+    {
+      "file": "backend/erp/erp-purchase/src/main/java/cn/aiedge/erp/purchase/service/impl/PurchaseDemandAnalysisServiceImpl.java",
+      "verbs": [
+        {
+          "http": "-",
+          "name": "submitForApproval"
+        },
+        {
+          "http": "-",
+          "name": "approveDemand"
+        },
+        {
+          "http": "-",
+          "name": "rejectDemand"
+        },
+        {
+          "http": "-",
+          "name": "convertToInquiry"
+        },
+        {
+          "http": "-",
+          "name": "cancelDemand"
+        }
+      ],
+      "passthrough": [
+        {
+          "http": "-",
+          "name": "updateDemand",
+          "line": 67
+        },
+        {
+          "http": "-",
+          "name": "autoMergeSimilarDemands",
+          "line": 494
+        },
+        {
+          "http": "-",
+          "name": "updateDemandRelations",
+          "line": 907
+        }
+      ]
+    },
+    {
+      "file": "backend/erp/erp-purchase/src/main/java/cn/aiedge/erp/purchase/service/impl/PurchaseOrderServiceImpl.java",
+      "verbs": [
+        {
+          "http": "-",
+          "name": "submitForApproval"
+        },
+        {
+          "http": "-",
+          "name": "approve"
+        },
+        {
+          "http": "-",
+          "name": "cancel"
+        }
+      ],
+      "passthrough": [
+        {
+          "http": "-",
+          "name": "reject",
+          "line": 271
+        },
+        {
+          "http": "-",
+          "name": "batchApprove",
+          "line": 311
+        },
+        {
+          "http": "-",
+          "name": "exportOrders",
+          "line": 358
+        },
+        {
+          "http": "-",
+          "name": "batchPrint",
+          "line": 797
+        }
+      ]
+    },
+    {
+      "file": "backend/erp/erp-sales/src/main/java/cn/aiedge/erp/sale/outbound/service/impl/SaleOutboundServiceImpl.java",
+      "verbs": [
+        {
+          "http": "-",
+          "name": "submitForApproval"
+        },
+        {
+          "http": "-",
+          "name": "approve"
+        },
+        {
+          "http": "-",
+          "name": "reject"
+        },
+        {
+          "http": "-",
+          "name": "startPicking"
+        },
+        {
+          "http": "-",
+          "name": "completePicking"
+        },
+        {
+          "http": "-",
+          "name": "startPacking"
+        },
+        {
+          "http": "-",
+          "name": "completePacking"
+        },
+        {
+          "http": "-",
+          "name": "confirmFromWms"
+        },
+        {
+          "http": "-",
+          "name": "ship"
+        },
+        {
+          "http": "-",
+          "name": "complete"
+        },
+        {
+          "http": "-",
+          "name": "cancel"
+        }
+      ],
+      "passthrough": [
+        {
+          "http": "-",
+          "name": "calculateTotals",
+          "line": 1538
+        },
+        {
+          "http": "-",
+          "name": "updateStock",
+          "line": 1702
+        }
+      ]
+    },
+    {
+      "file": "backend/erp/erp-sales/src/main/java/cn/aiedge/erp/sale/preorder/service/SalePreOrderServiceImpl.java",
+      "verbs": [
+        {
+          "http": "-",
+          "name": "submit"
+        },
+        {
+          "http": "-",
+          "name": "approve"
+        }
+      ],
+      "passthrough": [
+        {
+          "http": "-",
+          "name": "incrementPrintCount",
+          "line": 706
+        }
+      ]
+    },
+    {
+      "file": "backend/erp/erp-sales/src/main/java/cn/aiedge/erp/sale/retail/service/impl/RetailOrderServiceImpl.java",
+      "verbs": [
+        {
+          "http": "-",
+          "name": "settle"
+        },
+        {
+          "http": "-",
+          "name": "voidOrder"
+        }
+      ],
+      "passthrough": [
+        {
+          "http": "-",
+          "name": "updateWithItems",
+          "line": 270
+        }
+      ]
+    },
+    {
+      "file": "backend/erp/erp-sales/src/main/java/cn/aiedge/erp/sale/returnDoc/service/impl/SaleReturnDocServiceImpl.java",
+      "verbs": [
+        {
+          "http": "-",
+          "name": "submitForApproval"
+        },
+        {
+          "http": "-",
+          "name": "approve"
+        },
+        {
+          "http": "-",
+          "name": "reject"
+        },
+        {
+          "http": "-",
+          "name": "complete"
+        },
+        {
+          "http": "-",
+          "name": "cancel"
+        }
+      ],
+      "passthrough": [
+        {
+          "http": "-",
+          "name": "calculateTotals",
+          "line": 732
+        }
+      ]
+    },
+    {
+      "file": "backend/erp/erp-sales/src/main/java/cn/aiedge/erp/sale/saleexchange/service/impl/SaleExchangeServiceImpl.java",
+      "verbs": [
+        {
+          "http": "-",
+          "name": "cancel"
+        },
+        {
+          "http": "-",
+          "name": "complete"
+        }
+      ],
+      "passthrough": [
+        {
+          "http": "-",
+          "name": "submitForApproval",
+          "line": 259
+        },
+        {
+          "http": "-",
+          "name": "approve",
+          "line": 270
+        },
+        {
+          "http": "-",
+          "name": "reject",
+          "line": 303
+        },
+        {
+          "http": "-",
+          "name": "calculateTotals",
+          "line": 459
+        },
+        {
+          "http": "-",
+          "name": "print",
+          "line": 573
+        }
+      ]
+    },
+    {
+      "file": "backend/erp/erp-sales/src/main/java/cn/aiedge/erp/sale/salereturn/service/impl/SaleReturnServiceImpl.java",
+      "verbs": [
+        {
+          "http": "-",
+          "name": "submitForApproval"
+        },
+        {
+          "http": "-",
+          "name": "approve"
+        },
+        {
+          "http": "-",
+          "name": "reject"
+        },
+        {
+          "http": "-",
+          "name": "complete"
+        },
+        {
+          "http": "-",
+          "name": "cancel"
+        }
+      ],
+      "passthrough": [
+        {
+          "http": "-",
+          "name": "writebackReceivedProgress",
+          "line": 403
+        },
+        {
+          "http": "-",
+          "name": "calculateTotals",
+          "line": 833
+        }
+      ]
+    },
+    {
+      "file": "backend/erp/erp-sales/src/main/java/cn/aiedge/erp/sale/service/impl/PromotionServiceImpl.java",
+      "verbs": [
+        {
+          "http": "-",
+          "name": "publishPromotion"
+        },
+        {
+          "http": "-",
+          "name": "cancelPromotion"
+        }
+      ],
+      "passthrough": [
+        {
+          "http": "-",
+          "name": "updatePromotion",
+          "line": 62
+        },
+        {
+          "http": "-",
+          "name": "deletePromotion",
+          "line": 86
+        }
+      ]
+    },
+    {
+      "file": "backend/erp/erp-sales/src/main/java/cn/aiedge/erp/sale/service/impl/SaleOrderServiceImpl.java",
+      "verbs": [
+        {
+          "http": "-",
+          "name": "submitForApproval"
+        },
+        {
+          "http": "-",
+          "name": "approve"
+        },
+        {
+          "http": "-",
+          "name": "reject"
+        },
+        {
+          "http": "-",
+          "name": "cancelOrder"
+        },
+        {
+          "http": "-",
+          "name": "confirmShipment"
+        }
+      ],
+      "passthrough": [
+        {
+          "http": "-",
+          "name": "recordPayment",
+          "line": 665
+        },
+        {
+          "http": "-",
+          "name": "batchImport",
+          "line": 1177
+        },
+        {
+          "http": "-",
+          "name": "batchUpdateLogisticsRemark",
+          "line": 2636
+        }
+      ]
+    },
+    {
+      "file": "backend/erp/erp-stock/src/main/java/cn/aiedge/erp/stock/service/impl/StockAssembleServiceImpl.java",
+      "verbs": [
+        {
+          "http": "-",
+          "name": "submitForApproval"
+        },
+        {
+          "http": "-",
+          "name": "approve"
+        },
+        {
+          "http": "-",
+          "name": "reject"
+        },
+        {
+          "http": "-",
+          "name": "execute"
+        },
+        {
+          "http": "-",
+          "name": "cancel"
+        }
+      ],
+      "passthrough": [
+        {
+          "http": "-",
+          "name": "createAssemble",
+          "line": 81
+        }
+      ]
+    },
+    {
+      "file": "backend/erp/erp-stock/src/main/java/cn/aiedge/erp/stock/service/impl/StockCostAdjustServiceImpl.java",
+      "verbs": [
+        {
+          "http": "-",
+          "name": "cancel"
+        }
+      ],
+      "passthrough": [
+        {
+          "http": "-",
+          "name": "submitForApproval",
+          "line": 222
+        },
+        {
+          "http": "-",
+          "name": "approve",
+          "line": 234
+        },
+        {
+          "http": "-",
+          "name": "reject",
+          "line": 246
+        },
+        {
+          "http": "-",
+          "name": "execute",
+          "line": 256
+        }
+      ]
+    },
+    {
+      "file": "backend/erp/erp-stock/src/main/java/cn/aiedge/erp/stock/service/impl/StockDamageServiceImpl.java",
+      "verbs": [
+        {
+          "http": "-",
+          "name": "cancel"
+        }
+      ],
+      "passthrough": [
+        {
+          "http": "-",
+          "name": "execute",
+          "line": 224
+        }
+      ]
+    },
+    {
+      "file": "backend/erp/erp-stock/src/main/java/cn/aiedge/erp/stock/service/impl/StockInServiceImpl.java",
+      "verbs": [
+        {
+          "http": "-",
+          "name": "cancel"
+        }
+      ],
+      "passthrough": [
+        {
+          "http": "-",
+          "name": "submitForApproval",
+          "line": 224
+        },
+        {
+          "http": "-",
+          "name": "approve",
+          "line": 236
+        },
+        {
+          "http": "-",
+          "name": "reject",
+          "line": 248
+        },
+        {
+          "http": "-",
+          "name": "execute",
+          "line": 258
+        }
+      ]
+    },
+    {
+      "file": "backend/erp/erp-stock/src/main/java/cn/aiedge/erp/stock/service/impl/StockOutServiceImpl.java",
+      "verbs": [
+        {
+          "http": "-",
+          "name": "cancel"
+        }
+      ],
+      "passthrough": [
+        {
+          "http": "-",
+          "name": "submitForApproval",
+          "line": 224
+        },
+        {
+          "http": "-",
+          "name": "approve",
+          "line": 236
+        },
+        {
+          "http": "-",
+          "name": "reject",
+          "line": 248
+        },
+        {
+          "http": "-",
+          "name": "execute",
+          "line": 258
+        }
+      ]
+    },
+    {
+      "file": "backend/erp/erp-stock/src/main/java/cn/aiedge/erp/stock/service/impl/StockOverflowServiceImpl.java",
+      "verbs": [
+        {
+          "http": "-",
+          "name": "cancel"
+        }
+      ],
+      "passthrough": [
+        {
+          "http": "-",
+          "name": "submitForApproval",
+          "line": 223
+        },
+        {
+          "http": "-",
+          "name": "approve",
+          "line": 235
+        },
+        {
+          "http": "-",
+          "name": "reject",
+          "line": 247
+        },
+        {
+          "http": "-",
+          "name": "execute",
+          "line": 258
+        }
+      ]
+    },
+    {
+      "file": "backend/erp/erp-stock/src/main/java/cn/aiedge/erp/stock/service/impl/StockSplitServiceImpl.java",
+      "verbs": [
+        {
+          "http": "-",
+          "name": "submitForApproval"
+        },
+        {
+          "http": "-",
+          "name": "approve"
+        },
+        {
+          "http": "-",
+          "name": "reject"
+        },
+        {
+          "http": "-",
+          "name": "execute"
+        },
+        {
+          "http": "-",
+          "name": "cancel"
+        }
+      ],
+      "passthrough": [
+        {
+          "http": "-",
+          "name": "createSplit",
+          "line": 78
+        }
+      ]
+    },
+    {
+      "file": "backend/erp/erp-stock/src/main/java/cn/aiedge/erp/stock/service/impl/StockTransferServiceImpl.java",
+      "verbs": [
+        {
+          "http": "-",
+          "name": "submitForApproval"
+        },
+        {
+          "http": "-",
+          "name": "approve"
+        },
+        {
+          "http": "-",
+          "name": "reject"
+        },
+        {
+          "http": "-",
+          "name": "execute"
+        },
+        {
+          "http": "-",
+          "name": "cancel"
+        }
+      ],
+      "passthrough": [
+        {
+          "http": "-",
+          "name": "calculateTotals",
+          "line": 591
+        }
+      ]
+    },
+    {
+      "file": "backend/hr/hr-base/src/main/java/cn/aiedge/hr/service/impl/HrLeaveRequestServiceImpl.java",
+      "verbs": [
+        {
+          "http": "-",
+          "name": "approve"
+        },
+        {
+          "http": "-",
+          "name": "reject"
+        },
+        {
+          "http": "-",
+          "name": "cancel"
+        }
+      ],
+      "passthrough": [
+        {
+          "http": "-",
+          "name": "deleteRequest",
+          "line": 207
+        },
+        {
+          "http": "-",
+          "name": "saveQuota",
+          "line": 268
+        }
+      ]
+    },
+    {
+      "file": "backend/hr/hr-base/src/main/java/cn/aiedge/hr/service/impl/HrSalaryPaymentServiceImpl.java",
+      "verbs": [
+        {
+          "http": "-",
+          "name": "confirmPayment"
+        },
+        {
+          "http": "-",
+          "name": "revokePayment"
+        }
+      ],
+      "passthrough": [
+        {
+          "http": "-",
+          "name": "deletePayment",
+          "line": 408
+        }
+      ]
+    },
+    {
+      "file": "backend/wms/src/main/java/cn/aiedge/wms/move/service/impl/MoveServiceImpl.java",
+      "verbs": [
+        {
+          "http": "-",
+          "name": "startMove"
+        },
+        {
+          "http": "-",
+          "name": "executeMove"
+        },
+        {
+          "http": "-",
+          "name": "cancelMove"
+        }
+      ],
+      "passthrough": [
+        {
+          "http": "-",
+          "name": "updateDetail",
+          "line": 100
+        }
+      ]
+    },
+    {
+      "file": "backend/wms/src/main/java/cn/aiedge/wms/pick/service/impl/PickServiceImpl.java",
+      "verbs": [
+        {
+          "http": "-",
+          "name": "startPick"
+        },
+        {
+          "http": "-",
+          "name": "confirmPickItem"
+        },
+        {
+          "http": "-",
+          "name": "completePick"
+        },
+        {
+          "http": "-",
+          "name": "cancelTask"
+        }
+      ],
+      "passthrough": [
+        {
+          "http": "-",
+          "name": "updateDetail",
+          "line": 235
+        }
+      ]
+    },
+    {
+      "file": "backend/wms/src/main/java/cn/aiedge/wms/putaway/service/impl/PutawayServiceImpl.java",
+      "verbs": [
+        {
+          "http": "-",
+          "name": "startPutaway"
+        },
+        {
+          "http": "-",
+          "name": "confirmPutaway"
+        },
+        {
+          "http": "-",
+          "name": "cancelPutaway"
+        }
+      ],
+      "passthrough": [
+        {
+          "http": "-",
+          "name": "updateTask",
+          "line": 49
+        },
+        {
+          "http": "-",
+          "name": "updateDetail",
+          "line": 110
+        }
+      ]
+    },
+    {
+      "file": "backend/wms/src/main/java/cn/aiedge/wms/receipt/service/impl/ReceiptServiceImpl.java",
+      "verbs": [
+        {
+          "http": "-",
+          "name": "startReceipt"
+        },
+        {
+          "http": "-",
+          "name": "confirmReceipt"
+        },
+        {
+          "http": "-",
+          "name": "cancelReceipt"
+        }
+      ],
+      "passthrough": [
+        {
+          "http": "-",
+          "name": "updateDetail",
+          "line": 160
+        }
+      ]
+    },
+    {
+      "file": "backend/wms/src/main/java/cn/aiedge/wms/ship/service/impl/ShipServiceImpl.java",
+      "verbs": [
+        {
+          "http": "-",
+          "name": "startShip"
+        },
+        {
+          "http": "-",
+          "name": "confirmShip"
+        },
+        {
+          "http": "-",
+          "name": "cancelShip"
+        }
+      ],
+      "passthrough": [
+        {
+          "http": "-",
+          "name": "updateDetail",
+          "line": 127
+        }
+      ]
+    }
+  ],
+  "note": [
+    {
+      "file": "backend/agreement/src/main/java/cn/aiedge/agreement/service/impl/AgreementLifecycleServiceImpl.java",
+      "passthrough": [
+        {
+          "http": "-",
+          "name": "revokeInvite",
+          "line": 254
+        },
+        {
+          "http": "-",
+          "name": "confirmTermination",
+          "line": 469
+        },
+        {
+          "http": "-",
+          "name": "objectTermination",
+          "line": 495
+        }
+      ]
+    },
+    {
+      "file": "backend/agreement/src/main/java/cn/aiedge/agreement/service/impl/AgreementTemplateServiceImpl.java",
+      "passthrough": [
+        {
+          "http": "-",
+          "name": "delete",
+          "line": 217
+        }
+      ]
+    },
+    {
+      "file": "backend/core/agent/core-agent/src/main/java/cn/aiedge/agent/service/impl/AgentServiceImpl.java",
+      "passthrough": [
+        {
+          "http": "-",
+          "name": "updateAgent",
+          "line": 56
+        },
+        {
+          "http": "-",
+          "name": "unregister",
+          "line": 64
+        },
+        {
+          "http": "-",
+          "name": "activate",
+          "line": 71
+        },
+        {
+          "http": "-",
+          "name": "deactivate",
+          "line": 82
+        },
+        {
+          "http": "-",
+          "name": "heartbeat",
+          "line": 93
+        },
+        {
+          "http": "-",
+          "name": "incrementInvokeCount",
+          "line": 142
+        }
+      ]
+    },
+    {
+      "file": "backend/core/api/core-api/src/main/java/cn/aiedge/datasource/service/impl/BackupServiceImpl.java",
+      "passthrough": [
+        {
+          "http": "-",
+          "name": "delete",
+          "line": 236
+        }
+      ]
+    },
+    {
+      "file": "backend/core/api/core-api/src/main/java/cn/aiedge/datasource/service/impl/CleanupRuleServiceImpl.java",
+      "passthrough": [
+        {
+          "http": "-",
+          "name": "update",
+          "line": 75
+        },
+        {
+          "http": "-",
+          "name": "delete",
+          "line": 93
+        }
+      ]
+    },
+    {
+      "file": "backend/core/api/core-api/src/main/java/cn/aiedge/datasource/service/impl/DataSourceServiceImpl.java",
+      "passthrough": [
+        {
+          "http": "-",
+          "name": "update",
+          "line": 60
+        },
+        {
+          "http": "-",
+          "name": "delete",
+          "line": 78
+        },
+        {
+          "http": "-",
+          "name": "testConnection",
+          "line": 111
+        }
+      ]
+    },
+    {
+      "file": "backend/core/api/core-api/src/main/java/cn/aiedge/datasource/service/impl/SyncTaskServiceImpl.java",
+      "passthrough": [
+        {
+          "http": "-",
+          "name": "update",
+          "line": 88
+        },
+        {
+          "http": "-",
+          "name": "delete",
+          "line": 106
+        }
+      ]
+    },
+    {
+      "file": "backend/core/api/core-api/src/main/java/cn/aiedge/department/service/impl/DepartmentServiceImpl.java",
+      "passthrough": [
+        {
+          "http": "-",
+          "name": "delete",
+          "line": 238
+        },
+        {
+          "http": "-",
+          "name": "updateStatus",
+          "line": 292
+        },
+        {
+          "http": "-",
+          "name": "move",
+          "line": 305
+        }
+      ]
+    },
+    {
+      "file": "backend/core/api/core-api/src/main/java/cn/aiedge/dev/service/impl/DevTemplateServiceImpl.java",
+      "passthrough": [
+        {
+          "http": "-",
+          "name": "update",
+          "line": 45
+        },
+        {
+          "http": "-",
+          "name": "delete",
+          "line": 57
+        },
+        {
+          "http": "-",
+          "name": "activate",
+          "line": 62
+        },
+        {
+          "http": "-",
+          "name": "deactivate",
+          "line": 73
+        }
+      ]
+    },
+    {
+      "file": "backend/core/api/core-api/src/main/java/cn/aiedge/dict/controller/DictItemController.java",
+      "passthrough": [
+        {
+          "http": "-",
+          "name": "batchDelete",
+          "line": 167
+        }
+      ]
+    },
+    {
+      "file": "backend/core/api/core-api/src/main/java/cn/aiedge/dict/service/impl/DictItemServiceImpl.java",
+      "passthrough": [
+        {
+          "http": "-",
+          "name": "delete",
+          "line": 160
+        },
+        {
+          "http": "-",
+          "name": "removeBatchByIds",
+          "line": 317
+        }
+      ]
+    },
+    {
+      "file": "backend/core/api/core-api/src/main/java/cn/aiedge/dict/service/impl/DictTypeServiceImpl.java",
+      "passthrough": [
+        {
+          "http": "-",
+          "name": "delete",
+          "line": 124
+        }
+      ]
+    },
+    {
+      "file": "backend/core/api/core-api/src/main/java/cn/aiedge/integration/service/impl/SyncConfigServiceImpl.java",
+      "passthrough": [
+        {
+          "http": "-",
+          "name": "updateConfig",
+          "line": 172
+        },
+        {
+          "http": "-",
+          "name": "deleteConfig",
+          "line": 205
+        },
+        {
+          "http": "-",
+          "name": "toggleStatus",
+          "line": 230
+        }
+      ]
+    },
+    {
+      "file": "backend/core/api/core-api/src/main/java/cn/aiedge/integration/service/impl/SyncFieldMappingServiceImpl.java",
+      "passthrough": [
+        {
+          "http": "-",
+          "name": "delete",
+          "line": 136
+        }
+      ]
+    },
+    {
+      "file": "backend/core/api/core-api/src/main/java/cn/aiedge/knowledge/service/impl/DocumentServiceImpl.java",
+      "passthrough": [
+        {
+          "http": "-",
+          "name": "parseDocument",
+          "line": 35
+        },
+        {
+          "http": "-",
+          "name": "deleteDocument",
+          "line": 58
+        }
+      ]
+    },
+    {
+      "file": "backend/core/api/core-api/src/main/java/cn/aiedge/knowledge/service/impl/KnowledgeBaseServiceImpl.java",
+      "passthrough": [
+        {
+          "http": "-",
+          "name": "deleteKnowledgeBase",
+          "line": 48
+        }
+      ]
+    },
+    {
+      "file": "backend/core/api/core-api/src/main/java/cn/aiedge/module/service/impl/ModuleServiceImpl.java",
+      "passthrough": [
+        {
+          "http": "-",
+          "name": "updateModule",
+          "line": 78
+        },
+        {
+          "http": "-",
+          "name": "deleteModule",
+          "line": 90
+        },
+        {
+          "http": "-",
+          "name": "toggleStatus",
+          "line": 101
+        },
+        {
+          "http": "-",
+          "name": "rollbackVersion",
+          "line": 133
+        },
+        {
+          "http": "-",
+          "name": "publishVersion",
+          "line": 161
+        }
+      ]
+    },
+    {
+      "file": "backend/core/api/core-api/src/main/java/cn/aiedge/monitor/controller/AlertManagementController.java",
+      "passthrough": [
+        {
+          "http": "-",
+          "name": "acknowledgeAlert",
+          "line": 187
+        },
+        {
+          "http": "-",
+          "name": "resolveAlert",
+          "line": 204
+        }
+      ]
+    },
+    {
+      "file": "backend/core/api/core-api/src/main/java/cn/aiedge/monitor/service/impl/AlertRuleServiceImpl.java",
+      "passthrough": [
+        {
+          "http": "-",
+          "name": "updateRule",
+          "line": 68
+        },
+        {
+          "http": "-",
+          "name": "deleteRule",
+          "line": 82
+        },
+        {
+          "http": "-",
+          "name": "enableRule",
+          "line": 183
+        },
+        {
+          "http": "-",
+          "name": "disableRule",
+          "line": 196
+        }
+      ]
+    },
+    {
+      "file": "backend/core/api/core-api/src/main/java/cn/aiedge/platform/service/impl/MailConfigServiceImpl.java",
+      "passthrough": [
+        {
+          "http": "-",
+          "name": "saveConfig",
+          "line": 42
+        }
+      ]
+    },
+    {
+      "file": "backend/core/api/core-api/src/main/java/cn/aiedge/platform/service/impl/SecurityPolicyServiceImpl.java",
+      "passthrough": [
+        {
+          "http": "-",
+          "name": "savePolicy",
+          "line": 36
+        }
+      ]
+    },
+    {
+      "file": "backend/core/api/core-api/src/main/java/cn/aiedge/platform/service/impl/SmsConfigServiceImpl.java",
+      "passthrough": [
+        {
+          "http": "-",
+          "name": "saveConfig",
+          "line": 41
+        }
+      ]
+    },
+    {
+      "file": "backend/core/api/core-api/src/main/java/cn/aiedge/platform/service/impl/StorageConfigServiceImpl.java",
+      "passthrough": [
+        {
+          "http": "-",
+          "name": "saveConfig",
+          "line": 45
+        }
+      ]
+    },
+    {
+      "file": "backend/core/api/core-api/src/main/java/cn/aiedge/position/service/impl/PositionCategoryServiceImpl.java",
+      "passthrough": [
+        {
+          "http": "-",
+          "name": "update",
+          "line": 129
+        },
+        {
+          "http": "-",
+          "name": "updateStatus",
+          "line": 152
+        },
+        {
+          "http": "-",
+          "name": "delete",
+          "line": 165
+        }
+      ]
+    },
+    {
+      "file": "backend/core/api/core-api/src/main/java/cn/aiedge/position/service/impl/PositionServiceImpl.java",
+      "passthrough": [
+        {
+          "http": "-",
+          "name": "update",
+          "line": 118
+        },
+        {
+          "http": "-",
+          "name": "delete",
+          "line": 137
+        },
+        {
+          "http": "-",
+          "name": "updateStatus",
+          "line": 158
+        }
+      ]
+    },
+    {
+      "file": "backend/core/api/core-api/src/main/java/cn/aiedge/report/service/impl/ReportScheduleServiceImpl.java",
+      "passthrough": [
+        {
+          "http": "-",
+          "name": "updateScheduleReport",
+          "line": 51
+        },
+        {
+          "http": "-",
+          "name": "deleteScheduleReport",
+          "line": 73
+        },
+        {
+          "http": "-",
+          "name": "triggerScheduleReport",
+          "line": 111
+        },
+        {
+          "http": "-",
+          "name": "pauseScheduleReport",
+          "line": 143
+        },
+        {
+          "http": "-",
+          "name": "resumeScheduleReport",
+          "line": 155
+        }
+      ]
+    },
+    {
+      "file": "backend/core/api/core-api/src/main/java/cn/aiedge/report/service/impl/ReportServiceImpl.java",
+      "passthrough": [
+        {
+          "http": "-",
+          "name": "saveReportDefinition",
+          "line": 209
+        }
+      ]
+    },
+    {
+      "file": "backend/core/api/core-api/src/main/java/cn/aiedge/tenant/controller/TenantController.java",
+      "passthrough": [
+        {
+          "http": "-",
+          "name": "update",
+          "line": 132
+        },
+        {
+          "http": "-",
+          "name": "getCurrentProfile",
+          "line": 153
+        },
+        {
+          "http": "-",
+          "name": "delete",
+          "line": 205
+        },
+        {
+          "http": "-",
+          "name": "batchDelete",
+          "line": 217
+        },
+        {
+          "http": "-",
+          "name": "updateStatus",
+          "line": 268
+        }
+      ]
+    },
+    {
+      "file": "backend/core/api/core-api/src/main/java/cn/aiedge/tenant/service/impl/TenantPackageServiceImpl.java",
+      "passthrough": [
+        {
+          "http": "-",
+          "name": "update",
+          "line": 47
+        },
+        {
+          "http": "-",
+          "name": "delete",
+          "line": 59
+        }
+      ]
+    },
+    {
+      "file": "backend/core/api/core-api/src/main/java/cn/aiedge/tenant/service/impl/TenantQuotaServiceImpl.java",
+      "passthrough": [
+        {
+          "http": "-",
+          "name": "update",
+          "line": 44
+        },
+        {
+          "http": "-",
+          "name": "delete",
+          "line": 55
+        }
+      ]
+    },
+    {
+      "file": "backend/core/api/core-api/src/main/java/cn/aiedge/workflow/service/impl/WorkflowServiceImpl.java",
+      "passthrough": [
+        {
+          "http": "-",
+          "name": "publishWorkflowDefinition",
+          "line": 178
+        },
+        {
+          "http": "-",
+          "name": "disableWorkflowDefinition",
+          "line": 191
+        },
+        {
+          "http": "-",
+          "name": "deleteWorkflowDefinition",
+          "line": 214
+        },
+        {
+          "http": "-",
+          "name": "cancelWorkflow",
+          "line": 333
+        },
+        {
+          "http": "-",
+          "name": "cancelInFlightByBusiness",
+          "line": 354
+        },
+        {
+          "http": "-",
+          "name": "approve",
+          "line": 414
+        },
+        {
+          "http": "-",
+          "name": "reject",
+          "line": 469
+        },
+        {
+          "http": "-",
+          "name": "transfer",
+          "line": 493
+        },
+        {
+          "http": "-",
+          "name": "withdraw",
+          "line": 532
+        },
+        {
+          "http": "-",
+          "name": "interveneInstance",
+          "line": 1025
+        },
+        {
+          "http": "-",
+          "name": "returnTask",
+          "line": 1175
+        },
+        {
+          "http": "-",
+          "name": "getAnalysisReport",
+          "line": 1373
+        }
+      ]
+    },
+    {
+      "file": "backend/core/base/core-base/src/main/java/cn/aiedge/base/controller/NotificationController.java",
+      "passthrough": [
+        {
+          "http": "-",
+          "name": "delete",
+          "line": 194
+        }
+      ]
+    },
+    {
+      "file": "backend/core/base/core-base/src/main/java/cn/aiedge/base/controller/SysDataScopeController.java",
+      "passthrough": [
+        {
+          "http": "-",
+          "name": "delete",
+          "line": 67
+        }
+      ]
+    },
+    {
+      "file": "backend/core/base/core-base/src/main/java/cn/aiedge/base/controller/SysFieldPermissionController.java",
+      "passthrough": [
+        {
+          "http": "-",
+          "name": "delete",
+          "line": 105
+        }
+      ]
+    },
+    {
+      "file": "backend/core/base/core-base/src/main/java/cn/aiedge/base/controller/SysSodRuleController.java",
+      "passthrough": [
+        {
+          "http": "-",
+          "name": "update",
+          "line": 62
+        },
+        {
+          "http": "-",
+          "name": "delete",
+          "line": 71
+        }
+      ]
+    },
+    {
+      "file": "backend/core/base/core-base/src/main/java/cn/aiedge/base/controller/UserPageConfigController.java",
+      "passthrough": [
+        {
+          "http": "-",
+          "name": "savePageConfig",
+          "line": 68
+        }
+      ]
+    },
+    {
+      "file": "backend/core/base/core-base/src/main/java/cn/aiedge/base/log/service/impl/SystemLogServiceImpl.java",
+      "passthrough": [
+        {
+          "http": "-",
+          "name": "deleteLog",
+          "line": 126
+        },
+        {
+          "http": "-",
+          "name": "batchDeleteLogs",
+          "line": 132
+        }
+      ]
+    },
+    {
+      "file": "backend/core/base/core-base/src/main/java/cn/aiedge/base/service/impl/MenuVisibilityServiceImpl.java",
+      "passthrough": [
+        {
+          "http": "-",
+          "name": "updateVisibility",
+          "line": 57
+        }
+      ]
+    },
+    {
+      "file": "backend/core/base/core-base/src/main/java/cn/aiedge/base/service/impl/MessageServiceImpl.java",
+      "passthrough": [
+        {
+          "http": "-",
+          "name": "updateTemplate",
+          "line": 241
+        },
+        {
+          "http": "-",
+          "name": "deleteTemplate",
+          "line": 248
+        }
+      ]
+    },
+    {
+      "file": "backend/core/base/core-base/src/main/java/cn/aiedge/base/service/impl/PermissionServiceImpl.java",
+      "passthrough": [
+        {
+          "http": "-",
+          "name": "update",
+          "line": 126
+        },
+        {
+          "http": "-",
+          "name": "delete",
+          "line": 143
+        },
+        {
+          "http": "-",
+          "name": "batchDelete",
+          "line": 175
+        },
+        {
+          "http": "-",
+          "name": "updateStatus",
+          "line": 206
+        }
+      ]
+    },
+    {
+      "file": "backend/core/base/core-base/src/main/java/cn/aiedge/base/service/impl/PermissionTemplateServiceImpl.java",
+      "passthrough": [
+        {
+          "http": "-",
+          "name": "updateTemplate",
+          "line": 62
+        },
+        {
+          "http": "-",
+          "name": "deleteTemplate",
+          "line": 80
+        },
+        {
+          "http": "-",
+          "name": "updateTemplateStatus",
+          "line": 173
+        }
+      ]
+    },
+    {
+      "file": "backend/core/base/core-base/src/main/java/cn/aiedge/base/service/impl/RoleInheritanceServiceImpl.java",
+      "passthrough": [
+        {
+          "http": "-",
+          "name": "setRoleInheritance",
+          "line": 61
+        }
+      ]
+    },
+    {
+      "file": "backend/core/base/core-base/src/main/java/cn/aiedge/base/service/impl/SysMenuServiceImpl.java",
+      "passthrough": [
+        {
+          "http": "-",
+          "name": "updateMenu",
+          "line": 71
+        },
+        {
+          "http": "-",
+          "name": "deleteMenu",
+          "line": 85
+        },
+        {
+          "http": "-",
+          "name": "updateMenuSort",
+          "line": 219
+        },
+        {
+          "http": "-",
+          "name": "updateMenuStatus",
+          "line": 230
+        }
+      ]
+    },
+    {
+      "file": "backend/core/base/core-base/src/main/java/cn/aiedge/base/service/impl/SysOperLogServiceImpl.java",
+      "passthrough": [
+        {
+          "http": "-",
+          "name": "removeById",
+          "line": 153
+        },
+        {
+          "http": "-",
+          "name": "removeByIds",
+          "line": 158
+        },
+        {
+          "http": "-",
+          "name": "removeById",
+          "line": 168
+        },
+        {
+          "http": "-",
+          "name": "removeByIds",
+          "line": 173
+        },
+        {
+          "http": "-",
+          "name": "removeById",
+          "line": 181
+        },
+        {
+          "http": "-",
+          "name": "removeById",
+          "line": 185
+        }
+      ]
+    },
+    {
+      "file": "backend/core/base/core-base/src/main/java/cn/aiedge/base/service/impl/SysPermissionServiceImpl.java",
+      "passthrough": [
+        {
+          "http": "-",
+          "name": "updatePermission",
+          "line": 51
+        },
+        {
+          "http": "-",
+          "name": "deletePermission",
+          "line": 64
+        },
+        {
+          "http": "-",
+          "name": "batchDeletePermissions",
+          "line": 79
+        },
+        {
+          "http": "-",
+          "name": "updatePermissionStatus",
+          "line": 148
+        },
+        {
+          "http": "-",
+          "name": "updatePermissionSort",
+          "line": 159
+        }
+      ]
+    },
+    {
+      "file": "backend/core/base/core-base/src/main/java/cn/aiedge/base/service/impl/SysRoleServiceImpl.java",
+      "passthrough": [
+        {
+          "http": "-",
+          "name": "updateRole",
+          "line": 59
+        },
+        {
+          "http": "-",
+          "name": "deleteRole",
+          "line": 70
+        },
+        {
+          "http": "-",
+          "name": "updateRoleStatus",
+          "line": 348
+        }
+      ]
+    },
+    {
+      "file": "backend/core/base/core-base/src/main/java/cn/aiedge/base/service/impl/UserServiceImpl.java",
+      "passthrough": [
+        {
+          "http": "-",
+          "name": "update",
+          "line": 153
+        },
+        {
+          "http": "-",
+          "name": "delete",
+          "line": 187
+        },
+        {
+          "http": "-",
+          "name": "batchDelete",
+          "line": 208
+        },
+        {
+          "http": "-",
+          "name": "changePassword",
+          "line": 232
+        },
+        {
+          "http": "-",
+          "name": "resetPassword",
+          "line": 255
+        },
+        {
+          "http": "-",
+          "name": "updateStatus",
+          "line": 290
+        }
+      ]
+    },
+    {
+      "file": "backend/core/base/core-base/src/main/java/cn/aiedge/quality/service/impl/QualityCertificateServiceImpl.java",
+      "passthrough": [
+        {
+          "http": "-",
+          "name": "update",
+          "line": 37
+        }
+      ]
+    },
+    {
+      "file": "backend/core/base/core-base/src/main/java/cn/aiedge/quality/service/impl/QualityDefectHandleServiceImpl.java",
+      "passthrough": [
+        {
+          "http": "-",
+          "name": "handle",
+          "line": 53
+        },
+        {
+          "http": "-",
+          "name": "linkDownstream",
+          "line": 162
+        }
+      ]
+    },
+    {
+      "file": "backend/core/base/core-base/src/main/java/cn/aiedge/quality/service/impl/QualityStandardServiceImpl.java",
+      "passthrough": [
+        {
+          "http": "-",
+          "name": "update",
+          "line": 35
+        },
+        {
+          "http": "-",
+          "name": "delete",
+          "line": 43
+        }
+      ]
+    },
+    {
+      "file": "backend/core/base/core-base/src/main/java/cn/aiedge/trade/service/impl/ChannelConfigServiceImpl.java",
+      "passthrough": [
+        {
+          "http": "-",
+          "name": "update",
+          "line": 43
+        },
+        {
+          "http": "-",
+          "name": "delete",
+          "line": 56
+        },
+        {
+          "http": "-",
+          "name": "toggleStatus",
+          "line": 124
+        },
+        {
+          "http": "-",
+          "name": "updateToken",
+          "line": 136
+        },
+        {
+          "http": "-",
+          "name": "updateSyncTime",
+          "line": 152
+        }
+      ]
+    },
+    {
+      "file": "backend/core/base/core-base/src/main/java/cn/aiedge/trade/service/impl/ExternalOrderServiceImpl.java",
+      "passthrough": [
+        {
+          "http": "-",
+          "name": "pullOrders",
+          "line": 100
+        },
+        {
+          "http": "-",
+          "name": "processRawOrders",
+          "line": 146
+        },
+        {
+          "http": "-",
+          "name": "convertAndSave",
+          "line": 170
+        },
+        {
+          "http": "-",
+          "name": "retry",
+          "line": 204
+        }
+      ]
+    },
+    {
+      "file": "backend/core/notification/core-notification/src/main/java/cn/aiedge/notification/service/impl/EnhancedNotificationServiceImpl.java",
+      "passthrough": [
+        {
+          "http": "-",
+          "name": "updateTemplate",
+          "line": 75
+        },
+        {
+          "http": "-",
+          "name": "deleteTemplate",
+          "line": 83
+        },
+        {
+          "http": "-",
+          "name": "deleteNotification",
+          "line": 377
+        },
+        {
+          "http": "-",
+          "name": "deleteNotifications",
+          "line": 384
+        },
+        {
+          "http": "-",
+          "name": "BatchReceiverInfo",
+          "line": 554
+        }
+      ]
+    },
+    {
+      "file": "backend/core/notification/core-notification/src/main/java/cn/aiedge/webhook/service/impl/WebhookServiceImpl.java",
+      "passthrough": [
+        {
+          "http": "-",
+          "name": "updateWebhook",
+          "line": 60
+        },
+        {
+          "http": "-",
+          "name": "deleteWebhook",
+          "line": 112
+        },
+        {
+          "http": "-",
+          "name": "activateWebhook",
+          "line": 118
+        },
+        {
+          "http": "-",
+          "name": "deactivateWebhook",
+          "line": 128
+        },
+        {
+          "http": "-",
+          "name": "executeWebhook",
+          "line": 177
+        }
+      ]
+    },
+    {
+      "file": "backend/core/payment/core-payment/src/main/java/cn/aiedge/payment/service/impl/ReconciliationServiceImpl.java",
+      "passthrough": [
+        {
+          "http": "-",
+          "name": "executeDailyReconciliation",
+          "line": 42
+        },
+        {
+          "http": "-",
+          "name": "handleDifference",
+          "line": 290
+        }
+      ]
+    },
+    {
+      "file": "backend/core/platform/core-platform/src/main/java/cn/aiedge/automation/service/impl/AutomationRuleServiceImpl.java",
+      "passthrough": [
+        {
+          "http": "-",
+          "name": "updateRule",
+          "line": 54
+        },
+        {
+          "http": "-",
+          "name": "deleteRule",
+          "line": 104
+        },
+        {
+          "http": "-",
+          "name": "activateRule",
+          "line": 110
+        },
+        {
+          "http": "-",
+          "name": "deactivateRule",
+          "line": 120
+        }
+      ]
+    },
+    {
+      "file": "backend/core/platform/core-platform/src/main/java/cn/aiedge/customfield/service/impl/CustomFieldServiceImpl.java",
+      "passthrough": [
+        {
+          "http": "-",
+          "name": "updateField",
+          "line": 57
+        },
+        {
+          "http": "-",
+          "name": "deleteField",
+          "line": 119
+        },
+        {
+          "http": "-",
+          "name": "activateField",
+          "line": 125
+        },
+        {
+          "http": "-",
+          "name": "deactivateField",
+          "line": 135
+        },
+        {
+          "http": "-",
+          "name": "deleteGroup",
+          "line": 164
+        }
+      ]
+    },
+    {
+      "file": "backend/core/platform/core-platform/src/main/java/cn/aiedge/customfield/service/impl/CustomFieldValueServiceImpl.java",
+      "passthrough": [
+        {
+          "http": "-",
+          "name": "saveFieldValue",
+          "line": 28
+        },
+        {
+          "http": "-",
+          "name": "deleteFieldValues",
+          "line": 136
+        }
+      ]
+    },
+    {
+      "file": "backend/core/platform/core-platform/src/main/java/cn/aiedge/kanban/service/impl/KanbanServiceImpl.java",
+      "passthrough": [
+        {
+          "http": "-",
+          "name": "updateColumn",
+          "line": 84
+        },
+        {
+          "http": "-",
+          "name": "deleteColumn",
+          "line": 98
+        },
+        {
+          "http": "-",
+          "name": "updateCard",
+          "line": 130
+        },
+        {
+          "http": "-",
+          "name": "deleteCard",
+          "line": 152
+        },
+        {
+          "http": "-",
+          "name": "moveCard",
+          "line": 158
+        }
+      ]
+    },
+    {
+      "file": "backend/core/platform/core-platform/src/main/java/cn/aiedge/permission/service/impl/RecordRuleServiceImpl.java",
+      "passthrough": [
+        {
+          "http": "-",
+          "name": "updateRule",
+          "line": 75
+        },
+        {
+          "http": "-",
+          "name": "deleteRule",
+          "line": 136
+        },
+        {
+          "http": "-",
+          "name": "activateRule",
+          "line": 143
+        },
+        {
+          "http": "-",
+          "name": "deactivateRule",
+          "line": 154
+        }
+      ]
+    },
+    {
+      "file": "backend/crm/src/main/java/cn/aiedge/crm/customer/controller/CustomerController.java",
+      "passthrough": [
+        {
+          "http": "-",
+          "name": "update",
+          "line": 79
+        },
+        {
+          "http": "-",
+          "name": "delete",
+          "line": 123
+        },
+        {
+          "http": "-",
+          "name": "batchDelete",
+          "line": 132
+        },
+        {
+          "http": "-",
+          "name": "updateStatus",
+          "line": 199
+        }
+      ]
+    },
+    {
+      "file": "backend/crm/src/main/java/cn/aiedge/crm/customer/controller/CustomerFollowUpController.java",
+      "passthrough": [
+        {
+          "http": "-",
+          "name": "update",
+          "line": 62
+        },
+        {
+          "http": "-",
+          "name": "delete",
+          "line": 71
+        }
+      ]
+    },
+    {
+      "file": "backend/crm/src/main/java/cn/aiedge/crm/customer/controller/CustomerLeadController.java",
+      "passthrough": [
+        {
+          "http": "-",
+          "name": "update",
+          "line": 91
+        },
+        {
+          "http": "-",
+          "name": "delete",
+          "line": 101
+        },
+        {
+          "http": "-",
+          "name": "batchDelete",
+          "line": 109
+        }
+      ]
+    },
+    {
+      "file": "backend/crm/src/main/java/cn/aiedge/crm/customer/controller/CustomerOpportunityController.java",
+      "passthrough": [
+        {
+          "http": "-",
+          "name": "delete",
+          "line": 125
+        },
+        {
+          "http": "-",
+          "name": "batchDelete",
+          "line": 134
+        }
+      ]
+    },
+    {
+      "file": "backend/crm/src/main/java/cn/aiedge/crm/customer/service/impl/CustomerLeadServiceImpl.java",
+      "passthrough": [
+        {
+          "http": "-",
+          "name": "convertToCustomer",
+          "line": 102
+        }
+      ]
+    },
+    {
+      "file": "backend/crm/src/main/java/cn/aiedge/crm/customer/service/impl/CustomerPoolServiceImpl.java",
+      "passthrough": [
+        {
+          "http": "-",
+          "name": "checkExpired",
+          "line": 210
+        }
+      ]
+    },
+    {
+      "file": "backend/crm/src/main/java/cn/aiedge/crm/quotation/controller/QuotationController.java",
+      "passthrough": [
+        {
+          "http": "-",
+          "name": "delete",
+          "line": 260
+        }
+      ]
+    },
+    {
+      "file": "backend/crm/src/main/java/cn/aiedge/crm/quotation/controller/QuotationTemplateController.java",
+      "passthrough": [
+        {
+          "http": "-",
+          "name": "delete",
+          "line": 117
+        }
+      ]
+    },
+    {
+      "file": "backend/crm/src/main/java/cn/aiedge/crm/quotation/service/impl/QuotationTemplateServiceImpl.java",
+      "passthrough": [
+        {
+          "http": "-",
+          "name": "updateTemplate",
+          "line": 97
+        },
+        {
+          "http": "-",
+          "name": "activateTemplate",
+          "line": 149
+        },
+        {
+          "http": "-",
+          "name": "deactivateTemplate",
+          "line": 160
+        },
+        {
+          "http": "-",
+          "name": "incrementUsageCount",
+          "line": 171
+        },
+        {
+          "http": "-",
+          "name": "updateTemplateItem",
+          "line": 203
+        },
+        {
+          "http": "-",
+          "name": "removeTemplateItem",
+          "line": 215
+        }
+      ]
+    },
+    {
+      "file": "backend/crm/src/main/java/cn/aiedge/crm/visit/controller/VisitController.java",
+      "passthrough": [
+        {
+          "http": "-",
+          "name": "updatePlan",
+          "line": 88
+        },
+        {
+          "http": "-",
+          "name": "deletePlan",
+          "line": 98
+        },
+        {
+          "http": "-",
+          "name": "updateRecord",
+          "line": 139
+        },
+        {
+          "http": "-",
+          "name": "deleteRecord",
+          "line": 148
+        }
+      ]
+    },
+    {
+      "file": "backend/crm/src/main/java/cn/aiedge/crm/visit/service/impl/VisitPlanServiceImpl.java",
+      "passthrough": [
+        {
+          "http": "-",
+          "name": "cancel",
+          "line": 55
+        }
+      ]
+    },
+    {
+      "file": "backend/crm/src/main/java/cn/aiedge/crm/visit/service/impl/VisitRecordServiceImpl.java",
+      "passthrough": [
+        {
+          "http": "-",
+          "name": "checkIn",
+          "line": 44
+        }
+      ]
+    },
+    {
+      "file": "backend/dms/src/main/java/cn/aiedge/erp/delivery/route/service/impl/RouteMasterServiceImpl.java",
+      "passthrough": [
+        {
+          "http": "-",
+          "name": "update",
+          "line": 190
+        },
+        {
+          "http": "-",
+          "name": "updateStatus",
+          "line": 240
+        }
+      ]
+    },
+    {
+      "file": "backend/dms/src/main/java/cn/aiedge/erp/delivery/service/impl/RoutePlanningServiceImpl.java",
+      "passthrough": [
+        {
+          "http": "-",
+          "name": "dispatchPending",
+          "line": 428
+        }
+      ]
+    },
+    {
+      "file": "backend/erp/erp-finance/src/main/java/cn/aiedge/erp/finance/bankaccount/service/impl/BankAccountServiceImpl.java",
+      "passthrough": [
+        {
+          "http": "-",
+          "name": "update",
+          "line": 241
+        },
+        {
+          "http": "-",
+          "name": "updateStatus",
+          "line": 302
+        }
+      ]
+    },
+    {
+      "file": "backend/erp/erp-finance/src/main/java/cn/aiedge/erp/finance/initial/service/impl/InitialFinanceServiceImpl.java",
+      "passthrough": [
+        {
+          "http": "-",
+          "name": "deleteSubject",
+          "line": 286
+        },
+        {
+          "http": "-",
+          "name": "deletePartner",
+          "line": 415
+        }
+      ]
+    },
+    {
+      "file": "backend/erp/erp-finance/src/main/java/cn/aiedge/erp/finance/service/impl/AccountingPeriodServiceImpl.java",
+      "passthrough": [
+        {
+          "http": "-",
+          "name": "updateStatus",
+          "line": 97
+        }
+      ]
+    },
+    {
+      "file": "backend/erp/erp-finance/src/main/java/cn/aiedge/erp/finance/service/impl/AccountSubjectServiceImpl.java",
+      "passthrough": [
+        {
+          "http": "-",
+          "name": "create",
+          "line": 89
+        },
+        {
+          "http": "-",
+          "name": "update",
+          "line": 143
+        },
+        {
+          "http": "-",
+          "name": "delete",
+          "line": 207
+        },
+        {
+          "http": "-",
+          "name": "enable",
+          "line": 263
+        },
+        {
+          "http": "-",
+          "name": "getAuxTypeOptions",
+          "line": 315
+        }
+      ]
+    },
+    {
+      "file": "backend/erp/erp-finance/src/main/java/cn/aiedge/erp/finance/service/impl/FinanceAccountServiceImpl.java",
+      "passthrough": [
+        {
+          "http": "-",
+          "name": "updateAccountStatus",
+          "line": 76
+        },
+        {
+          "http": "-",
+          "name": "updateAccountBalance",
+          "line": 93
+        }
+      ]
+    },
+    {
+      "file": "backend/erp/erp-finance/src/main/java/cn/aiedge/erp/finance/service/impl/FinanceAuxiliaryItemServiceImpl.java",
+      "passthrough": [
+        {
+          "http": "-",
+          "name": "update",
+          "line": 125
+        },
+        {
+          "http": "-",
+          "name": "enable",
+          "line": 181
+        },
+        {
+          "http": "-",
+          "name": "delete",
+          "line": 195
+        }
+      ]
+    },
+    {
+      "file": "backend/erp/erp-finance/src/main/java/cn/aiedge/erp/finance/service/impl/FinanceAuxiliaryTypeServiceImpl.java",
+      "passthrough": [
+        {
+          "http": "-",
+          "name": "update",
+          "line": 102
+        },
+        {
+          "http": "-",
+          "name": "enable",
+          "line": 136
+        },
+        {
+          "http": "-",
+          "name": "delete",
+          "line": 150
+        }
+      ]
+    },
+    {
+      "file": "backend/erp/erp-finance/src/main/java/cn/aiedge/erp/finance/service/impl/FinanceReportServiceImpl.java",
+      "passthrough": [
+        {
+          "http": "-",
+          "name": "approveReport",
+          "line": 54
+        },
+        {
+          "http": "-",
+          "name": "deleteDraftReport",
+          "line": 67
+        }
+      ]
+    },
+    {
+      "file": "backend/erp/erp-finance/src/main/java/cn/aiedge/erp/finance/service/impl/FinanceTaxDeclarationServiceImpl.java",
+      "passthrough": [
+        {
+          "http": "-",
+          "name": "updateDeclarationStatus",
+          "line": 50
+        }
+      ]
+    },
+    {
+      "file": "backend/erp/erp-finance/src/main/java/cn/aiedge/erp/finance/service/impl/FinanceTransactionServiceImpl.java",
+      "passthrough": [
+        {
+          "http": "-",
+          "name": "approveTransaction",
+          "line": 75
+        },
+        {
+          "http": "-",
+          "name": "revokeTransaction",
+          "line": 88
+        }
+      ]
+    },
+    {
+      "file": "backend/erp/erp-finance/src/main/java/cn/aiedge/erp/finance/service/impl/LedgerServiceImpl.java",
+      "passthrough": [
+        {
+          "http": "-",
+          "name": "postToLedger",
+          "line": 407
+        },
+        {
+          "http": "-",
+          "name": "closePeriod",
+          "line": 495
+        }
+      ]
+    },
+    {
+      "file": "backend/erp/erp-finance/src/main/java/cn/aiedge/erp/finance/service/impl/PayableServiceImpl.java",
+      "passthrough": [
+        {
+          "http": "-",
+          "name": "deleteBatch",
+          "line": 175
+        }
+      ]
+    },
+    {
+      "file": "backend/erp/erp-finance/src/main/java/cn/aiedge/erp/finance/service/impl/PaymentChannelServiceImpl.java",
+      "passthrough": [
+        {
+          "http": "-",
+          "name": "update",
+          "line": 176
+        },
+        {
+          "http": "-",
+          "name": "delete",
+          "line": 204
+        }
+      ]
+    },
+    {
+      "file": "backend/erp/erp-finance/src/main/java/cn/aiedge/erp/finance/service/impl/PaymentMethodServiceImpl.java",
+      "passthrough": [
+        {
+          "http": "-",
+          "name": "delete",
+          "line": 224
+        },
+        {
+          "http": "-",
+          "name": "updateStatus",
+          "line": 239
+        }
+      ]
+    },
+    {
+      "file": "backend/erp/erp-finance/src/main/java/cn/aiedge/erp/finance/service/impl/ReceivableServiceImpl.java",
+      "passthrough": [
+        {
+          "http": "-",
+          "name": "cancelBySource",
+          "line": 79
+        },
+        {
+          "http": "-",
+          "name": "deleteBatch",
+          "line": 230
+        }
+      ]
+    },
+    {
+      "file": "backend/erp/erp-finance/src/main/java/cn/aiedge/erp/payment/service/impl/CapitalFlowServiceImpl.java",
+      "passthrough": [
+        {
+          "http": "-",
+          "name": "toggleReconcileFlag",
+          "line": 105
+        }
+      ]
+    },
+    {
+      "file": "backend/erp/erp-mall/src/main/java/cn/aiedge/erp/b2b/service/impl/MallKeywordServiceImpl.java",
+      "passthrough": [
+        {
+          "http": "-",
+          "name": "updateKeyword",
+          "line": 78
+        },
+        {
+          "http": "-",
+          "name": "deleteKeyword",
+          "line": 96
+        },
+        {
+          "http": "-",
+          "name": "toggleStatus",
+          "line": 103
+        }
+      ]
+    },
+    {
+      "file": "backend/erp/erp-mall/src/main/java/cn/aiedge/erp/b2b/service/impl/MallNoticeServiceImpl.java",
+      "passthrough": [
+        {
+          "http": "-",
+          "name": "updateNotice",
+          "line": 102
+        },
+        {
+          "http": "-",
+          "name": "deleteNotice",
+          "line": 114
+        },
+        {
+          "http": "-",
+          "name": "publishNotice",
+          "line": 121
+        }
+      ]
+    },
+    {
+      "file": "backend/erp/erp-mall/src/main/java/cn/aiedge/erp/b2b/service/MallCartServiceImpl.java",
+      "passthrough": [
+        {
+          "http": "-",
+          "name": "addToCart",
+          "line": 143
+        },
+        {
+          "http": "-",
+          "name": "updateCartItem",
+          "line": 191
+        },
+        {
+          "http": "-",
+          "name": "removeFromCart",
+          "line": 207
+        },
+        {
+          "http": "-",
+          "name": "removeBatch",
+          "line": 219
+        },
+        {
+          "http": "-",
+          "name": "clearCart",
+          "line": 234
+        }
+      ]
+    },
+    {
+      "file": "backend/erp/erp-mall/src/main/java/cn/aiedge/erp/b2b/service/MallOrderServiceImpl.java",
+      "passthrough": [
+        {
+          "http": "-",
+          "name": "cancelOrder",
+          "line": 531
+        },
+        {
+          "http": "-",
+          "name": "confirmOrder",
+          "line": 551
+        }
+      ]
+    },
+    {
+      "file": "backend/erp/erp-mall/src/main/java/cn/aiedge/erp/b2b/service/MallPaymentServiceImpl.java",
+      "passthrough": [
+        {
+          "http": "-",
+          "name": "handleVerifiedCallback",
+          "line": 87
+        }
+      ]
+    },
+    {
+      "file": "backend/erp/erp-mall/src/main/java/cn/aiedge/erp/b2b/service/MallUserServiceImpl.java",
+      "passthrough": [
+        {
+          "http": "-",
+          "name": "updateProfile",
+          "line": 82
+        },
+        {
+          "http": "-",
+          "name": "updateAddress",
+          "line": 148
+        },
+        {
+          "http": "-",
+          "name": "deleteAddress",
+          "line": 171
+        },
+        {
+          "http": "-",
+          "name": "setDefaultAddress",
+          "line": 184
+        }
+      ]
+    },
+    {
+      "file": "backend/erp/erp-marketing/src/main/java/cn/aiedge/erp/marketing/controller/AutoCampaignController.java",
+      "passthrough": [
+        {
+          "http": "-",
+          "name": "update",
+          "line": 94
+        },
+        {
+          "http": "-",
+          "name": "delete",
+          "line": 106
+        },
+        {
+          "http": "-",
+          "name": "changeStatus",
+          "line": 113
+        }
+      ]
+    },
+    {
+      "file": "backend/erp/erp-marketing/src/main/java/cn/aiedge/erp/marketing/controller/CommissionRecordController.java",
+      "passthrough": [
+        {
+          "http": "-",
+          "name": "delete",
+          "line": 44
+        }
+      ]
+    },
+    {
+      "file": "backend/erp/erp-marketing/src/main/java/cn/aiedge/erp/marketing/controller/CommissionRuleController.java",
+      "passthrough": [
+        {
+          "http": "-",
+          "name": "update",
+          "line": 60
+        },
+        {
+          "http": "-",
+          "name": "delete",
+          "line": 68
+        }
+      ]
+    },
+    {
+      "file": "backend/erp/erp-marketing/src/main/java/cn/aiedge/erp/marketing/controller/CouponTemplateController.java",
+      "passthrough": [
+        {
+          "http": "-",
+          "name": "delete",
+          "line": 98
+        }
+      ]
+    },
+    {
+      "file": "backend/erp/erp-marketing/src/main/java/cn/aiedge/erp/marketing/controller/LoyaltyCardController.java",
+      "passthrough": [
+        {
+          "http": "-",
+          "name": "update",
+          "line": 73
+        },
+        {
+          "http": "-",
+          "name": "delete",
+          "line": 97
+        }
+      ]
+    },
+    {
+      "file": "backend/erp/erp-marketing/src/main/java/cn/aiedge/erp/marketing/controller/LoyaltyCouponController.java",
+      "passthrough": [
+        {
+          "http": "-",
+          "name": "delete",
+          "line": 65
+        }
+      ]
+    },
+    {
+      "file": "backend/erp/erp-marketing/src/main/java/cn/aiedge/erp/marketing/controller/LoyaltyProgramController.java",
+      "passthrough": [
+        {
+          "http": "-",
+          "name": "update",
+          "line": 92
+        },
+        {
+          "http": "-",
+          "name": "delete",
+          "line": 100
+        }
+      ]
+    },
+    {
+      "file": "backend/erp/erp-marketing/src/main/java/cn/aiedge/erp/marketing/controller/MarketingRuleController.java",
+      "passthrough": [
+        {
+          "http": "-",
+          "name": "update",
+          "line": 59
+        },
+        {
+          "http": "-",
+          "name": "delete",
+          "line": 67
+        }
+      ]
+    },
+    {
+      "file": "backend/erp/erp-marketing/src/main/java/cn/aiedge/erp/marketing/controller/PointsExchangeController.java",
+      "passthrough": [
+        {
+          "http": "-",
+          "name": "update",
+          "line": 85
+        },
+        {
+          "http": "-",
+          "name": "delete",
+          "line": 96
+        }
+      ]
+    },
+    {
+      "file": "backend/erp/erp-marketing/src/main/java/cn/aiedge/erp/marketing/controller/ProductPointsRuleController.java",
+      "passthrough": [
+        {
+          "http": "-",
+          "name": "update",
+          "line": 60
+        },
+        {
+          "http": "-",
+          "name": "delete",
+          "line": 70
+        }
+      ]
+    },
+    {
+      "file": "backend/erp/erp-marketing/src/main/java/cn/aiedge/erp/marketing/controller/SmsMarketingController.java",
+      "passthrough": [
+        {
+          "http": "-",
+          "name": "saveSetting",
+          "line": 71
+        },
+        {
+          "http": "-",
+          "name": "updateTemplate",
+          "line": 164
+        },
+        {
+          "http": "-",
+          "name": "deleteTemplate",
+          "line": 174
+        },
+        {
+          "http": "-",
+          "name": "removeOptOut",
+          "line": 243
+        }
+      ]
+    },
+    {
+      "file": "backend/erp/erp-marketing/src/main/java/cn/aiedge/erp/marketing/service/impl/AutoCampaignServiceImpl.java",
+      "passthrough": [
+        {
+          "http": "-",
+          "name": "candidatesCount",
+          "line": 150
+        }
+      ]
+    },
+    {
+      "file": "backend/erp/erp-marketing/src/main/java/cn/aiedge/erp/marketing/service/impl/LoyaltyCardServiceImpl.java",
+      "passthrough": [
+        {
+          "http": "-",
+          "name": "addPoints",
+          "line": 40
+        },
+        {
+          "http": "-",
+          "name": "deductPoints",
+          "line": 55
+        }
+      ]
+    },
+    {
+      "file": "backend/erp/erp-marketing/src/main/java/cn/aiedge/erp/marketing/service/impl/LoyaltyCouponServiceImpl.java",
+      "passthrough": [
+        {
+          "http": "-",
+          "name": "useCoupon",
+          "line": 33
+        }
+      ]
+    },
+    {
+      "file": "backend/erp/erp-marketing/src/main/java/cn/aiedge/erp/marketing/service/impl/LoyaltyProgramServiceImpl.java",
+      "passthrough": [
+        {
+          "http": "-",
+          "name": "incrementUsage",
+          "line": 42
+        }
+      ]
+    },
+    {
+      "file": "backend/erp/erp-marketing/src/main/java/cn/aiedge/erp/marketing/service/impl/MemberConfigServiceImpl.java",
+      "passthrough": [
+        {
+          "http": "-",
+          "name": "saveConfig",
+          "line": 72
+        }
+      ]
+    },
+    {
+      "file": "backend/erp/erp-marketing/src/main/java/cn/aiedge/erp/marketing/service/impl/PointsLedgerServiceImpl.java",
+      "passthrough": [
+        {
+          "http": "-",
+          "name": "use",
+          "line": 86
+        },
+        {
+          "http": "-",
+          "name": "expireDue",
+          "line": 125
+        },
+        {
+          "http": "-",
+          "name": "useByPartner",
+          "line": 267
+        }
+      ]
+    },
+    {
+      "file": "backend/erp/erp-marketing/src/main/java/cn/aiedge/erp/marketing/service/impl/StoredCardServiceImpl.java",
+      "passthrough": [
+        {
+          "http": "-",
+          "name": "consume",
+          "line": 127
+        }
+      ]
+    },
+    {
+      "file": "backend/erp/erp-observability/src/main/java/cn/aiedge/erp/monitor/service/impl/BusinessMetricServiceImpl.java",
+      "passthrough": [
+        {
+          "http": "-",
+          "name": "saveMetricDefinition",
+          "line": 236
+        },
+        {
+          "http": "-",
+          "name": "deleteMetricDefinition",
+          "line": 247
+        }
+      ]
+    },
+    {
+      "file": "backend/erp/erp-partner/src/main/java/cn/aiedge/erp/party/controller/ContactController.java",
+      "passthrough": [
+        {
+          "http": "-",
+          "name": "update",
+          "line": 99
+        },
+        {
+          "http": "-",
+          "name": "delete",
+          "line": 109
+        },
+        {
+          "http": "-",
+          "name": "link",
+          "line": 151
+        },
+        {
+          "http": "-",
+          "name": "bindParty",
+          "line": 228
+        },
+        {
+          "http": "-",
+          "name": "unbindParty",
+          "line": 266
+        }
+      ]
+    },
+    {
+      "file": "backend/erp/erp-partner/src/main/java/cn/aiedge/erp/party/controller/CustomerGradeController.java",
+      "passthrough": [
+        {
+          "http": "-",
+          "name": "update",
+          "line": 96
+        },
+        {
+          "http": "-",
+          "name": "delete",
+          "line": 108
+        }
+      ]
+    },
+    {
+      "file": "backend/erp/erp-partner/src/main/java/cn/aiedge/erp/party/controller/CustomerRegionController.java",
+      "passthrough": [
+        {
+          "http": "-",
+          "name": "update",
+          "line": 92
+        },
+        {
+          "http": "-",
+          "name": "delete",
+          "line": 124
+        }
+      ]
+    },
+    {
+      "file": "backend/erp/erp-partner/src/main/java/cn/aiedge/erp/party/controller/LinkedAccountController.java",
+      "passthrough": [
+        {
+          "http": "-",
+          "name": "update",
+          "line": 183
+        },
+        {
+          "http": "-",
+          "name": "delete",
+          "line": 269
+        },
+        {
+          "http": "-",
+          "name": "batchDelete",
+          "line": 276
+        }
+      ]
+    },
+    {
+      "file": "backend/erp/erp-partner/src/main/java/cn/aiedge/erp/party/controller/LogisticsGradeController.java",
+      "passthrough": [
+        {
+          "http": "-",
+          "name": "update",
+          "line": 89
+        },
+        {
+          "http": "-",
+          "name": "delete",
+          "line": 101
+        }
+      ]
+    },
+    {
+      "file": "backend/erp/erp-partner/src/main/java/cn/aiedge/erp/party/controller/MdCustomerController.java",
+      "passthrough": [
+        {
+          "http": "-",
+          "name": "update",
+          "line": 438
+        },
+        {
+          "http": "-",
+          "name": "delete",
+          "line": 460
+        },
+        {
+          "http": "-",
+          "name": "savePrimaryContact",
+          "line": 652
+        },
+        {
+          "http": "-",
+          "name": "batchDelete",
+          "line": 772
+        },
+        {
+          "http": "-",
+          "name": "mergePartner",
+          "line": 843
+        }
+      ]
+    },
+    {
+      "file": "backend/erp/erp-partner/src/main/java/cn/aiedge/erp/party/controller/MemberLevelController.java",
+      "passthrough": [
+        {
+          "http": "-",
+          "name": "update",
+          "line": 56
+        },
+        {
+          "http": "-",
+          "name": "delete",
+          "line": 66
+        }
+      ]
+    },
+    {
+      "file": "backend/erp/erp-partner/src/main/java/cn/aiedge/erp/party/controller/PartyAttachmentController.java",
+      "passthrough": [
+        {
+          "http": "-",
+          "name": "delete",
+          "line": 43
+        }
+      ]
+    },
+    {
+      "file": "backend/erp/erp-partner/src/main/java/cn/aiedge/erp/party/controller/PartyCategoryController.java",
+      "passthrough": [
+        {
+          "http": "-",
+          "name": "update",
+          "line": 85
+        },
+        {
+          "http": "-",
+          "name": "delete",
+          "line": 119
+        }
+      ]
+    },
+    {
+      "file": "backend/erp/erp-partner/src/main/java/cn/aiedge/erp/party/controller/PartyContactController.java",
+      "passthrough": [
+        {
+          "http": "-",
+          "name": "updateContact",
+          "line": 102
+        },
+        {
+          "http": "-",
+          "name": "deleteContact",
+          "line": 116
+        },
+        {
+          "http": "-",
+          "name": "setPrimaryContact",
+          "line": 129
+        }
+      ]
+    },
+    {
+      "file": "backend/erp/erp-partner/src/main/java/cn/aiedge/erp/party/controller/PartyController.java",
+      "passthrough": [
+        {
+          "http": "-",
+          "name": "update",
+          "line": 127
+        },
+        {
+          "http": "-",
+          "name": "delete",
+          "line": 146
+        }
+      ]
+    },
+    {
+      "file": "backend/erp/erp-partner/src/main/java/cn/aiedge/erp/party/controller/PartyGradeController.java",
+      "passthrough": [
+        {
+          "http": "-",
+          "name": "update",
+          "line": 103
+        },
+        {
+          "http": "-",
+          "name": "delete",
+          "line": 122
+        }
+      ]
+    },
+    {
+      "file": "backend/erp/erp-partner/src/main/java/cn/aiedge/erp/party/controller/PartyRoleController.java",
+      "passthrough": [
+        {
+          "http": "-",
+          "name": "updateRole",
+          "line": 104
+        },
+        {
+          "http": "-",
+          "name": "deleteRole",
+          "line": 129
+        },
+        {
+          "http": "-",
+          "name": "updateStatus",
+          "line": 144
+        }
+      ]
+    },
+    {
+      "file": "backend/erp/erp-partner/src/main/java/cn/aiedge/erp/party/controller/SupplierGradeController.java",
+      "passthrough": [
+        {
+          "http": "-",
+          "name": "update",
+          "line": 93
+        },
+        {
+          "http": "-",
+          "name": "delete",
+          "line": 105
+        }
+      ]
+    },
+    {
+      "file": "backend/erp/erp-partner/src/main/java/cn/aiedge/erp/party/service/impl/CustomerGradePriceServiceImpl.java",
+      "passthrough": [
+        {
+          "http": "-",
+          "name": "batchSetGradePrice",
+          "line": 94
+        },
+        {
+          "http": "-",
+          "name": "batchSetDiscountRate",
+          "line": 116
+        },
+        {
+          "http": "-",
+          "name": "setDefaultPrice",
+          "line": 195
+        },
+        {
+          "http": "-",
+          "name": "updatePriceStatus",
+          "line": 282
+        }
+      ]
+    },
+    {
+      "file": "backend/erp/erp-partner/src/main/java/cn/aiedge/erp/party/service/impl/CustomerGradeServiceImpl.java",
+      "passthrough": [
+        {
+          "http": "-",
+          "name": "enableGrade",
+          "line": 113
+        },
+        {
+          "http": "-",
+          "name": "disableGrade",
+          "line": 122
+        }
+      ]
+    },
+    {
+      "file": "backend/erp/erp-partner/src/main/java/cn/aiedge/erp/party/service/impl/PartyCustomerGradeServiceImpl.java",
+      "passthrough": [
+        {
+          "http": "-",
+          "name": "manualSetGrade",
+          "line": 85
+        },
+        {
+          "http": "-",
+          "name": "upgradeGrade",
+          "line": 117
+        },
+        {
+          "http": "-",
+          "name": "downgradeGrade",
+          "line": 147
+        },
+        {
+          "http": "-",
+          "name": "updateTotalAmount",
+          "line": 234
+        },
+        {
+          "http": "-",
+          "name": "updateTotalOrders",
+          "line": 247
+        },
+        {
+          "http": "-",
+          "name": "extendGradeExpireTime",
+          "line": 350
+        },
+        {
+          "http": "-",
+          "name": "cancelManualAdjust",
+          "line": 367
+        }
+      ]
+    },
+    {
+      "file": "backend/erp/erp-partner/src/main/java/cn/aiedge/erp/party/service/impl/PartyLogisticsGradeServiceImpl.java",
+      "passthrough": [
+        {
+          "http": "-",
+          "name": "setGrade",
+          "line": 55
+        }
+      ]
+    },
+    {
+      "file": "backend/erp/erp-partner/src/main/java/cn/aiedge/erp/party/service/impl/PartyServiceImpl.java",
+      "passthrough": [
+        {
+          "http": "-",
+          "name": "updateById",
+          "line": 108
+        },
+        {
+          "http": "-",
+          "name": "removeById",
+          "line": 144
+        },
+        {
+          "http": "-",
+          "name": "removeByIds",
+          "line": 153
+        },
+        {
+          "http": "-",
+          "name": "updatePartyStatus",
+          "line": 208
+        }
+      ]
+    },
+    {
+      "file": "backend/erp/erp-partner/src/main/java/cn/aiedge/erp/party/service/impl/PartySupplierGradeServiceImpl.java",
+      "passthrough": [
+        {
+          "http": "-",
+          "name": "setGrade",
+          "line": 55
+        }
+      ]
+    },
+    {
+      "file": "backend/erp/erp-pricing/src/main/java/cn/aiedge/erp/pricing/controller/PriceApprovalController.java",
+      "passthrough": [
+        {
+          "http": "-",
+          "name": "reject",
+          "line": 182
+        }
+      ]
+    },
+    {
+      "file": "backend/erp/erp-pricing/src/main/java/cn/aiedge/erp/pricing/controller/PricingController.java",
+      "passthrough": [
+        {
+          "http": "-",
+          "name": "updateConfig",
+          "line": 46
+        }
+      ]
+    },
+    {
+      "file": "backend/erp/erp-pricing/src/main/java/cn/aiedge/erp/pricing/controller/ProductGradePriceController.java",
+      "passthrough": [
+        {
+          "http": "-",
+          "name": "update",
+          "line": 55
+        },
+        {
+          "http": "-",
+          "name": "delete",
+          "line": 63
+        }
+      ]
+    },
+    {
+      "file": "backend/erp/erp-printing/src/main/java/cn/aiedge/erp/printing/controller/v2/ClientApiController.java",
+      "passthrough": [
+        {
+          "http": "-",
+          "name": "pollTasks",
+          "line": 55
+        },
+        {
+          "http": "-",
+          "name": "reportStatus",
+          "line": 112
+        },
+        {
+          "http": "-",
+          "name": "confirmScreenshot",
+          "line": 148
+        }
+      ]
+    },
+    {
+      "file": "backend/erp/erp-printing/src/main/java/cn/aiedge/erp/printing/controller/v2/PrintTemplateV2Controller.java",
+      "passthrough": [
+        {
+          "http": "-",
+          "name": "update",
+          "line": 112
+        },
+        {
+          "http": "-",
+          "name": "delete",
+          "line": 195
+        },
+        {
+          "http": "-",
+          "name": "publish",
+          "line": 214
+        },
+        {
+          "http": "-",
+          "name": "disable",
+          "line": 238
+        }
+      ]
+    },
+    {
+      "file": "backend/erp/erp-printing/src/main/java/cn/aiedge/erp/printing/service/impl/PrintChainServiceImpl.java",
+      "passthrough": [
+        {
+          "http": "-",
+          "name": "updateChain",
+          "line": 59
+        },
+        {
+          "http": "-",
+          "name": "deleteChain",
+          "line": 167
+        },
+        {
+          "http": "-",
+          "name": "updateChainStatus",
+          "line": 181
+        }
+      ]
+    },
+    {
+      "file": "backend/erp/erp-printing/src/main/java/cn/aiedge/erp/printing/service/impl/PrintClientServiceImpl.java",
+      "passthrough": [
+        {
+          "http": "-",
+          "name": "updateClient",
+          "line": 60
+        },
+        {
+          "http": "-",
+          "name": "deleteClient",
+          "line": 118
+        },
+        {
+          "http": "-",
+          "name": "resetAuthKey",
+          "line": 128
+        },
+        {
+          "http": "-",
+          "name": "updateStatus",
+          "line": 141
+        }
+      ]
+    },
+    {
+      "file": "backend/erp/erp-printing/src/main/java/cn/aiedge/erp/printing/service/impl/PrintConfigServiceImpl.java",
+      "passthrough": [
+        {
+          "http": "-",
+          "name": "save",
+          "line": 76
+        }
+      ]
+    },
+    {
+      "file": "backend/erp/erp-printing/src/main/java/cn/aiedge/erp/printing/service/impl/PrinterServiceImpl.java",
+      "passthrough": [
+        {
+          "http": "-",
+          "name": "updatePrinter",
+          "line": 45
+        },
+        {
+          "http": "-",
+          "name": "deletePrinter",
+          "line": 76
+        },
+        {
+          "http": "-",
+          "name": "updateGroup",
+          "line": 123
+        },
+        {
+          "http": "-",
+          "name": "deleteGroup",
+          "line": 135
+        },
+        {
+          "http": "-",
+          "name": "assignPrintersToGroup",
+          "line": 149
+        }
+      ]
+    },
+    {
+      "file": "backend/erp/erp-printing/src/main/java/cn/aiedge/erp/printing/service/impl/PrintTemplateServiceImpl.java",
+      "passthrough": [
+        {
+          "http": "-",
+          "name": "updateTemplate",
+          "line": 33
+        },
+        {
+          "http": "-",
+          "name": "deleteTemplate",
+          "line": 64
+        }
+      ]
+    },
+    {
+      "file": "backend/erp/erp-printing/src/main/java/cn/aiedge/erp/printing/service/impl/ScreenshotServiceImpl.java",
+      "passthrough": [
+        {
+          "http": "-",
+          "name": "executeScreenshot",
+          "line": 111
+        },
+        {
+          "http": "-",
+          "name": "completeScreenshot",
+          "line": 146
+        },
+        {
+          "http": "-",
+          "name": "failScreenshot",
+          "line": 172
+        }
+      ]
+    },
+    {
+      "file": "backend/erp/erp-printing/src/main/java/cn/aiedge/erp/signature/service/impl/SignatureServiceImpl.java",
+      "passthrough": [
+        {
+          "http": "-",
+          "name": "verifyIntegrity",
+          "line": 129
+        }
+      ]
+    },
+    {
+      "file": "backend/erp/erp-purchase/src/main/java/cn/aiedge/erp/purchase/controller/UnifiedPurchaseDocQueryController.java",
+      "passthrough": [
+        {
+          "http": "-",
+          "name": "reconcile",
+          "line": 139
+        },
+        {
+          "http": "-",
+          "name": "noSettleWriteOff",
+          "line": 183
+        }
+      ]
+    },
+    {
+      "file": "backend/erp/erp-purchase/src/main/java/cn/aiedge/erp/purchase/service/impl/PurchasePriceTrackServiceImpl.java",
+      "passthrough": [
+        {
+          "http": "-",
+          "name": "saveTrack",
+          "line": 51
+        },
+        {
+          "http": "-",
+          "name": "updateTrack",
+          "line": 90
+        },
+        {
+          "http": "-",
+          "name": "deleteTrack",
+          "line": 119
+        },
+        {
+          "http": "-",
+          "name": "batchDelete",
+          "line": 125
+        }
+      ]
+    },
+    {
+      "file": "backend/erp/erp-sales/src/main/java/cn/aiedge/erp/product/kit/service/impl/ProductKitServiceImpl.java",
+      "passthrough": [
+        {
+          "http": "-",
+          "name": "updateKit",
+          "line": 112
+        },
+        {
+          "http": "-",
+          "name": "activateKit",
+          "line": 161
+        },
+        {
+          "http": "-",
+          "name": "deactivateKit",
+          "line": 172
+        },
+        {
+          "http": "-",
+          "name": "calculateKitCost",
+          "line": 219
+        },
+        {
+          "http": "-",
+          "name": "updateKitItem",
+          "line": 258
+        },
+        {
+          "http": "-",
+          "name": "removeKitItem",
+          "line": 272
+        },
+        {
+          "http": "-",
+          "name": "deleteKit",
+          "line": 283
+        },
+        {
+          "http": "-",
+          "name": "deleteKits",
+          "line": 297
+        }
+      ]
+    },
+    {
+      "file": "backend/erp/erp-sales/src/main/java/cn/aiedge/erp/sale/outbound/controller/SaleOutboundController.java",
+      "passthrough": [
+        {
+          "http": "-",
+          "name": "batchDelete",
+          "line": 337
+        },
+        {
+          "http": "-",
+          "name": "batchPrint",
+          "line": 498
+        },
+        {
+          "http": "-",
+          "name": "print",
+          "line": 524
+        }
+      ]
+    },
+    {
+      "file": "backend/erp/erp-sales/src/main/java/cn/aiedge/erp/sale/service/impl/AccountDeliveryServiceImpl.java",
+      "passthrough": [
+        {
+          "http": "-",
+          "name": "deliver",
+          "line": 104
+        }
+      ]
+    },
+    {
+      "file": "backend/erp/erp-sales/src/main/java/cn/aiedge/erp/sale/service/impl/SalePriceTrackServiceImpl.java",
+      "passthrough": [
+        {
+          "http": "-",
+          "name": "saveTrack",
+          "line": 53
+        },
+        {
+          "http": "-",
+          "name": "updateTrack",
+          "line": 93
+        },
+        {
+          "http": "-",
+          "name": "deleteTrack",
+          "line": 122
+        },
+        {
+          "http": "-",
+          "name": "batchDelete",
+          "line": 128
+        }
+      ]
+    },
+    {
+      "file": "backend/erp/erp-stock/src/main/java/cn/aiedge/erp/batchsn/service/impl/BatchNumberServiceImpl.java",
+      "passthrough": [
+        {
+          "http": "-",
+          "name": "updateBatch",
+          "line": 113
+        },
+        {
+          "http": "-",
+          "name": "inbound",
+          "line": 135
+        },
+        {
+          "http": "-",
+          "name": "outbound",
+          "line": 161
+        },
+        {
+          "http": "-",
+          "name": "qualityInspection",
+          "line": 182
+        },
+        {
+          "http": "-",
+          "name": "expireBatch",
+          "line": 240
+        },
+        {
+          "http": "-",
+          "name": "transfer",
+          "line": 261
+        },
+        {
+          "http": "-",
+          "name": "inventory",
+          "line": 287
+        }
+      ]
+    },
+    {
+      "file": "backend/erp/erp-stock/src/main/java/cn/aiedge/erp/batchsn/service/impl/SerialNumberServiceImpl.java",
+      "passthrough": [
+        {
+          "http": "-",
+          "name": "updateSerial",
+          "line": 101
+        },
+        {
+          "http": "-",
+          "name": "inbound",
+          "line": 114
+        },
+        {
+          "http": "-",
+          "name": "outbound",
+          "line": 139
+        },
+        {
+          "http": "-",
+          "name": "updateStatus",
+          "line": 161
+        },
+        {
+          "http": "-",
+          "name": "addMaintenanceRecord",
+          "line": 182
+        },
+        {
+          "http": "-",
+          "name": "scrapSerial",
+          "line": 252
+        }
+      ]
+    },
+    {
+      "file": "backend/erp/erp-stock/src/main/java/cn/aiedge/erp/stock/controller/MallTagController.java",
+      "passthrough": [
+        {
+          "http": "-",
+          "name": "update",
+          "line": 80
+        },
+        {
+          "http": "-",
+          "name": "delete",
+          "line": 96
+        }
+      ]
+    },
+    {
+      "file": "backend/erp/erp-stock/src/main/java/cn/aiedge/erp/stock/controller/ProductAttachmentController.java",
+      "passthrough": [
+        {
+          "http": "-",
+          "name": "delete",
+          "line": 41
+        }
+      ]
+    },
+    {
+      "file": "backend/erp/erp-stock/src/main/java/cn/aiedge/erp/stock/controller/ProductAttributeController.java",
+      "passthrough": [
+        {
+          "http": "-",
+          "name": "updateDef",
+          "line": 46
+        },
+        {
+          "http": "-",
+          "name": "deleteDef",
+          "line": 54
+        }
+      ]
+    },
+    {
+      "file": "backend/erp/erp-stock/src/main/java/cn/aiedge/erp/stock/controller/ProductBarcodeController.java",
+      "passthrough": [
+        {
+          "http": "-",
+          "name": "update",
+          "line": 167
+        },
+        {
+          "http": "-",
+          "name": "delete",
+          "line": 175
+        }
+      ]
+    },
+    {
+      "file": "backend/erp/erp-stock/src/main/java/cn/aiedge/erp/stock/controller/ProductBrandController.java",
+      "passthrough": [
+        {
+          "http": "-",
+          "name": "update",
+          "line": 84
+        },
+        {
+          "http": "-",
+          "name": "delete",
+          "line": 92
+        }
+      ]
+    },
+    {
+      "file": "backend/erp/erp-stock/src/main/java/cn/aiedge/erp/stock/controller/ProductController.java",
+      "passthrough": [
+        {
+          "http": "-",
+          "name": "delete",
+          "line": 144
+        },
+        {
+          "http": "-",
+          "name": "approval",
+          "line": 243
+        }
+      ]
+    },
+    {
+      "file": "backend/erp/erp-stock/src/main/java/cn/aiedge/erp/stock/controller/ProductRelatedController.java",
+      "passthrough": [
+        {
+          "http": "-",
+          "name": "delete",
+          "line": 41
+        }
+      ]
+    },
+    {
+      "file": "backend/erp/erp-stock/src/main/java/cn/aiedge/erp/stock/controller/ProductSkuRuleController.java",
+      "passthrough": [
+        {
+          "http": "-",
+          "name": "update",
+          "line": 41
+        },
+        {
+          "http": "-",
+          "name": "delete",
+          "line": 49
+        }
+      ]
+    },
+    {
+      "file": "backend/erp/erp-stock/src/main/java/cn/aiedge/erp/stock/controller/ProductUnitController.java",
+      "passthrough": [
+        {
+          "http": "-",
+          "name": "update",
+          "line": 41
+        },
+        {
+          "http": "-",
+          "name": "delete",
+          "line": 49
+        }
+      ]
+    },
+    {
+      "file": "backend/erp/erp-stock/src/main/java/cn/aiedge/erp/stock/controller/ProductUnitDictController.java",
+      "passthrough": [
+        {
+          "http": "-",
+          "name": "update",
+          "line": 86
+        },
+        {
+          "http": "-",
+          "name": "delete",
+          "line": 94
+        }
+      ]
+    },
+    {
+      "file": "backend/erp/erp-stock/src/main/java/cn/aiedge/erp/stock/controller/StockAlertConfigController.java",
+      "passthrough": [
+        {
+          "http": "-",
+          "name": "delete",
+          "line": 107
+        }
+      ]
+    },
+    {
+      "file": "backend/erp/erp-stock/src/main/java/cn/aiedge/erp/stock/controller/StockBomController.java",
+      "passthrough": [
+        {
+          "http": "-",
+          "name": "delete",
+          "line": 120
+        }
+      ]
+    },
+    {
+      "file": "backend/erp/erp-stock/src/main/java/cn/aiedge/erp/stock/controller/StockCostAdjustController.java",
+      "passthrough": [
+        {
+          "http": "-",
+          "name": "delete",
+          "line": 88
+        },
+        {
+          "http": "-",
+          "name": "batchDelete",
+          "line": 134
+        }
+      ]
+    },
+    {
+      "file": "backend/erp/erp-stock/src/main/java/cn/aiedge/erp/stock/controller/StockDamageController.java",
+      "passthrough": [
+        {
+          "http": "-",
+          "name": "delete",
+          "line": 84
+        },
+        {
+          "http": "-",
+          "name": "batchDelete",
+          "line": 116
+        }
+      ]
+    },
+    {
+      "file": "backend/erp/erp-stock/src/main/java/cn/aiedge/erp/stock/controller/StockInController.java",
+      "passthrough": [
+        {
+          "http": "-",
+          "name": "delete",
+          "line": 86
+        },
+        {
+          "http": "-",
+          "name": "batchDelete",
+          "line": 132
+        }
+      ]
+    },
+    {
+      "file": "backend/erp/erp-stock/src/main/java/cn/aiedge/erp/stock/controller/StockOutController.java",
+      "passthrough": [
+        {
+          "http": "-",
+          "name": "delete",
+          "line": 86
+        },
+        {
+          "http": "-",
+          "name": "batchDelete",
+          "line": 132
+        }
+      ]
+    },
+    {
+      "file": "backend/erp/erp-stock/src/main/java/cn/aiedge/erp/stock/controller/StockOverflowController.java",
+      "passthrough": [
+        {
+          "http": "-",
+          "name": "delete",
+          "line": 85
+        },
+        {
+          "http": "-",
+          "name": "batchDelete",
+          "line": 138
+        }
+      ]
+    },
+    {
+      "file": "backend/erp/erp-stock/src/main/java/cn/aiedge/erp/stock/controller/StockTakeController.java",
+      "passthrough": [
+        {
+          "http": "-",
+          "name": "delete",
+          "line": 93
+        },
+        {
+          "http": "-",
+          "name": "batchDelete",
+          "line": 111
+        }
+      ]
+    },
+    {
+      "file": "backend/erp/erp-stock/src/main/java/cn/aiedge/erp/stock/controller/StockTransferController.java",
+      "passthrough": [
+        {
+          "http": "-",
+          "name": "delete",
+          "line": 83
+        },
+        {
+          "http": "-",
+          "name": "batchDelete",
+          "line": 94
+        }
+      ]
+    },
+    {
+      "file": "backend/erp/erp-stock/src/main/java/cn/aiedge/erp/stock/service/impl/CloudProductServiceImpl.java",
+      "passthrough": [
+        {
+          "http": "-",
+          "name": "cloudImport",
+          "line": 46
+        }
+      ]
+    },
+    {
+      "file": "backend/erp/erp-stock/src/main/java/cn/aiedge/erp/stock/service/impl/MallTagServiceImpl.java",
+      "passthrough": [
+        {
+          "http": "-",
+          "name": "updateStatus",
+          "line": 68
+        }
+      ]
+    },
+    {
+      "file": "backend/erp/erp-stock/src/main/java/cn/aiedge/erp/stock/service/impl/ProductAttributeDefServiceImpl.java",
+      "passthrough": [
+        {
+          "http": "-",
+          "name": "updateOption",
+          "line": 38
+        },
+        {
+          "http": "-",
+          "name": "removeOption",
+          "line": 43
+        }
+      ]
+    },
+    {
+      "file": "backend/erp/erp-stock/src/main/java/cn/aiedge/erp/stock/service/impl/ProductBarcodeServiceImpl.java",
+      "passthrough": [
+        {
+          "http": "-",
+          "name": "updateUnitBarcode",
+          "line": 171
+        }
+      ]
+    },
+    {
+      "file": "backend/erp/erp-stock/src/main/java/cn/aiedge/erp/stock/service/impl/ProductCategoryServiceImpl.java",
+      "passthrough": [
+        {
+          "http": "-",
+          "name": "updateCategory",
+          "line": 77
+        },
+        {
+          "http": "-",
+          "name": "deleteCategory",
+          "line": 110
+        }
+      ]
+    },
+    {
+      "file": "backend/erp/erp-stock/src/main/java/cn/aiedge/erp/stock/service/impl/ProductImageServiceImpl.java",
+      "passthrough": [
+        {
+          "http": "-",
+          "name": "autoMatch",
+          "line": 235
+        },
+        {
+          "http": "-",
+          "name": "bind",
+          "line": 281
+        },
+        {
+          "http": "-",
+          "name": "move",
+          "line": 304
+        },
+        {
+          "http": "-",
+          "name": "deleteImages",
+          "line": 332
+        }
+      ]
+    },
+    {
+      "file": "backend/erp/erp-stock/src/main/java/cn/aiedge/erp/stock/service/impl/ProductPriceServiceImpl.java",
+      "passthrough": [
+        {
+          "http": "-",
+          "name": "batchModifyPrices",
+          "line": 111
+        },
+        {
+          "http": "-",
+          "name": "deleteGradeDiscount",
+          "line": 494
+        },
+        {
+          "http": "-",
+          "name": "saveLevelPrice",
+          "line": 517
+        },
+        {
+          "http": "-",
+          "name": "saveCustomerPrice",
+          "line": 559
+        }
+      ]
+    },
+    {
+      "file": "backend/erp/erp-stock/src/main/java/cn/aiedge/erp/stock/service/impl/ProductServiceImpl.java",
+      "passthrough": [
+        {
+          "http": "-",
+          "name": "updateProduct",
+          "line": 564
+        },
+        {
+          "http": "-",
+          "name": "updateProductStatus",
+          "line": 570
+        },
+        {
+          "http": "-",
+          "name": "batchDelete",
+          "line": 668
+        },
+        {
+          "http": "-",
+          "name": "removeById",
+          "line": 682
+        },
+        {
+          "http": "-",
+          "name": "importFromExcel",
+          "line": 943
+        }
+      ]
+    },
+    {
+      "file": "backend/erp/erp-stock/src/main/java/cn/aiedge/erp/stock/service/impl/ProductShieldServiceImpl.java",
+      "passthrough": [
+        {
+          "http": "-",
+          "name": "batchCancel",
+          "line": 84
+        }
+      ]
+    },
+    {
+      "file": "backend/erp/erp-stock/src/main/java/cn/aiedge/erp/stock/service/impl/ProductUnitGroupServiceImpl.java",
+      "passthrough": [
+        {
+          "http": "-",
+          "name": "deleteGroup",
+          "line": 98
+        }
+      ]
+    },
+    {
+      "file": "backend/erp/erp-stock/src/main/java/cn/aiedge/erp/stock/service/impl/StockAlertConfigServiceImpl.java",
+      "passthrough": [
+        {
+          "http": "-",
+          "name": "updateConfig",
+          "line": 87
+        },
+        {
+          "http": "-",
+          "name": "activateConfig",
+          "line": 99
+        },
+        {
+          "http": "-",
+          "name": "deactivateConfig",
+          "line": 110
+        },
+        {
+          "http": "-",
+          "name": "batchSetItems",
+          "line": 164
+        }
+      ]
+    },
+    {
+      "file": "backend/erp/erp-stock/src/main/java/cn/aiedge/erp/stock/service/impl/StockBomServiceImpl.java",
+      "passthrough": [
+        {
+          "http": "-",
+          "name": "createBom",
+          "line": 60
+        },
+        {
+          "http": "-",
+          "name": "updateBom",
+          "line": 100
+        },
+        {
+          "http": "-",
+          "name": "enableBom",
+          "line": 166
+        },
+        {
+          "http": "-",
+          "name": "disableBom",
+          "line": 179
+        }
+      ]
+    },
+    {
+      "file": "backend/erp/erp-stock/src/main/java/cn/aiedge/erp/stock/service/impl/StockServiceImpl.java",
+      "passthrough": [
+        {
+          "http": "-",
+          "name": "increaseStock",
+          "line": 61
+        },
+        {
+          "http": "-",
+          "name": "decreaseStock",
+          "line": 91
+        },
+        {
+          "http": "-",
+          "name": "recordStockIn",
+          "line": 109
+        },
+        {
+          "http": "-",
+          "name": "recordStockOut",
+          "line": 173
+        },
+        {
+          "http": "-",
+          "name": "freezeStock",
+          "line": 199
+        },
+        {
+          "http": "-",
+          "name": "unfreezeStock",
+          "line": 217
+        },
+        {
+          "http": "-",
+          "name": "checkStock",
+          "line": 235
+        },
+        {
+          "http": "-",
+          "name": "saveInitialStock",
+          "line": 345
+        },
+        {
+          "http": "-",
+          "name": "deleteInitialStock",
+          "line": 405
+        }
+      ]
+    },
+    {
+      "file": "backend/erp/erp-stock/src/main/java/cn/aiedge/erp/stock/service/impl/WarehouseCategoryServiceImpl.java",
+      "passthrough": [
+        {
+          "http": "-",
+          "name": "updateCategory",
+          "line": 116
+        },
+        {
+          "http": "-",
+          "name": "removeCategory",
+          "line": 160
+        }
+      ]
+    },
+    {
+      "file": "backend/erp/erp-supplier-portal/src/main/java/cn/aiedge/erp/supplier/controller/SupplierPortalController.java",
+      "passthrough": [
+        {
+          "http": "-",
+          "name": "updateLevel",
+          "line": 64
+        },
+        {
+          "http": "-",
+          "name": "deleteLevel",
+          "line": 73
+        }
+      ]
+    },
+    {
+      "file": "backend/erp/erp-supplier-portal/src/main/java/cn/aiedge/erp/supplier/service/impl/SupplierPortalServiceImpl.java",
+      "passthrough": [
+        {
+          "http": "-",
+          "name": "submitQuotation",
+          "line": 176
+        },
+        {
+          "http": "-",
+          "name": "acceptQuotation",
+          "line": 200
+        },
+        {
+          "http": "-",
+          "name": "rejectQuotation",
+          "line": 218
+        }
+      ]
+    },
+    {
+      "file": "backend/erp/erp-supplier-portal/src/main/java/cn/aiedge/erp/supplier/service/impl/SupplierServiceImpl.java",
+      "passthrough": [
+        {
+          "http": "-",
+          "name": "createSupplier",
+          "line": 277
+        },
+        {
+          "http": "-",
+          "name": "updateSupplier",
+          "line": 316
+        },
+        {
+          "http": "-",
+          "name": "deleteSupplier",
+          "line": 419
+        },
+        {
+          "http": "-",
+          "name": "updateSupplierLevel",
+          "line": 519
+        },
+        {
+          "http": "-",
+          "name": "syncSupplierPortalAccount",
+          "line": 550
+        }
+      ]
+    },
+    {
+      "file": "backend/hr/hr-base/src/main/java/cn/aiedge/hr/controller/HrRecruitmentController.java",
+      "passthrough": [
+        {
+          "http": "-",
+          "name": "delete",
+          "line": 121
+        }
+      ]
+    },
+    {
+      "file": "backend/hr/hr-base/src/main/java/cn/aiedge/hr/service/impl/HrAttendanceServiceImpl.java",
+      "passthrough": [
+        {
+          "http": "-",
+          "name": "saveRule",
+          "line": 81
+        },
+        {
+          "http": "-",
+          "name": "updateAttendance",
+          "line": 272
+        },
+        {
+          "http": "-",
+          "name": "deleteAttendance",
+          "line": 290
+        },
+        {
+          "http": "-",
+          "name": "batchDelete",
+          "line": 299
+        },
+        {
+          "http": "-",
+          "name": "recalculate",
+          "line": 309
+        },
+        {
+          "http": "-",
+          "name": "markLeave",
+          "line": 427
+        },
+        {
+          "http": "-",
+          "name": "unmarkLeave",
+          "line": 460
+        }
+      ]
+    },
+    {
+      "file": "backend/hr/hr-base/src/main/java/cn/aiedge/hr/service/impl/HrContractServiceImpl.java",
+      "passthrough": [
+        {
+          "http": "-",
+          "name": "updateContract",
+          "line": 100
+        },
+        {
+          "http": "-",
+          "name": "deleteContract",
+          "line": 141
+        }
+      ]
+    },
+    {
+      "file": "backend/hr/hr-base/src/main/java/cn/aiedge/hr/service/impl/HrEmployeeServiceImpl.java",
+      "passthrough": [
+        {
+          "http": "-",
+          "name": "batchRemove",
+          "line": 326
+        }
+      ]
+    },
+    {
+      "file": "backend/hr/hr-base/src/main/java/cn/aiedge/hr/service/impl/HrPositionServiceImpl.java",
+      "passthrough": [
+        {
+          "http": "-",
+          "name": "updatePosition",
+          "line": 114
+        },
+        {
+          "http": "-",
+          "name": "deletePosition",
+          "line": 134
+        },
+        {
+          "http": "-",
+          "name": "refreshCurrentCount",
+          "line": 146
+        }
+      ]
+    },
+    {
+      "file": "backend/hr/hr-base/src/main/java/cn/aiedge/hr/service/impl/HrRecruitmentServiceImpl.java",
+      "passthrough": [
+        {
+          "http": "-",
+          "name": "updateRecruitment",
+          "line": 99
+        }
+      ]
+    },
+    {
+      "file": "backend/hr/hr-base/src/main/java/cn/aiedge/hr/service/impl/HrSalaryStructureServiceImpl.java",
+      "passthrough": [
+        {
+          "http": "-",
+          "name": "updateStructure",
+          "line": 107
+        },
+        {
+          "http": "-",
+          "name": "deleteStructure",
+          "line": 122
+        }
+      ]
+    },
+    {
+      "file": "backend/wms/src/main/java/cn/aiedge/wms/check/service/impl/CheckServiceImpl.java",
+      "passthrough": [
+        {
+          "http": "-",
+          "name": "updateTask",
+          "line": 36
+        },
+        {
+          "http": "-",
+          "name": "removeTask",
+          "line": 74
+        },
+        {
+          "http": "-",
+          "name": "updateResult",
+          "line": 86
+        },
+        {
+          "http": "-",
+          "name": "startCheck",
+          "line": 126
+        },
+        {
+          "http": "-",
+          "name": "submitResult",
+          "line": 138
+        },
+        {
+          "http": "-",
+          "name": "approveCheck",
+          "line": 150
+        }
+      ]
+    },
+    {
+      "file": "backend/wms/src/main/java/cn/aiedge/wms/inventory/service/impl/InventoryServiceImpl.java",
+      "passthrough": [
+        {
+          "http": "-",
+          "name": "increase",
+          "line": 118
+        },
+        {
+          "http": "-",
+          "name": "decrease",
+          "line": 171
+        },
+        {
+          "http": "-",
+          "name": "freeze",
+          "line": 219
+        },
+        {
+          "http": "-",
+          "name": "unfreeze",
+          "line": 268
+        },
+        {
+          "http": "-",
+          "name": "move",
+          "line": 318
+        }
+      ]
+    },
+    {
+      "file": "backend/wms/src/main/java/cn/aiedge/wms/warehouse/service/impl/WarehouseServiceImpl.java",
+      "passthrough": [
+        {
+          "http": "-",
+          "name": "updateWarehouse",
+          "line": 43
+        },
+        {
+          "http": "-",
+          "name": "removeWarehouse",
+          "line": 78
+        },
+        {
+          "http": "-",
+          "name": "updateLocation",
+          "line": 90
+        },
+        {
+          "http": "-",
+          "name": "removeLocation",
+          "line": 145
+        },
+        {
+          "http": "-",
+          "name": "updateLocationEnabled",
+          "line": 294
+        },
+        {
+          "http": "-",
+          "name": "batchRemoveLocations",
+          "line": 307
+        }
+      ]
+    }
+  ],
+  "cleanFiles": 506
+}

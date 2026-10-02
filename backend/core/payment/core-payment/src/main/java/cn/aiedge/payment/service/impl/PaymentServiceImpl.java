@@ -2,6 +2,7 @@ package cn.aiedge.payment.service.impl;
 
 import cn.aiedge.base.payment.PaymentCallbackResult;
 import cn.aiedge.common.result.PageResult;
+import cn.aiedge.common.utils.TimeParsers;
 import cn.aiedge.payment.channel.ChannelPayResult;
 import cn.aiedge.payment.channel.PaymentChannel;
 import cn.aiedge.payment.entity.PaymentRequest;
@@ -10,6 +11,7 @@ import cn.aiedge.payment.mapper.PaymentRequestMapper;
 import cn.aiedge.payment.mapper.PaymentRecordMapper;
 import cn.aiedge.payment.service.PaymentService;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
+import com.baomidou.mybatisplus.core.toolkit.IdWorker;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -17,11 +19,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
-import java.time.LocalDate;
 import java.time.LocalDateTime;
-import java.time.LocalTime;
-import java.time.format.DateTimeFormatter;
-import java.time.format.DateTimeParseException;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -32,9 +30,6 @@ import java.util.stream.Collectors;
 @Service
 @RequiredArgsConstructor
 public class PaymentServiceImpl implements PaymentService {
-
-    private static final DateTimeFormatter SPACE = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss");
-    private static final DateTimeFormatter SPACE_MINUTE = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm");
 
     private final PaymentRequestMapper requestMapper;
     private final PaymentRecordMapper recordMapper;
@@ -67,6 +62,17 @@ public class PaymentServiceImpl implements PaymentService {
             throw new IllegalArgumentException("支付金额超过最高限额");
         }
 
+        // 请求侧幂等（2026-10-02，第二批指令 T3 / V11.587）：
+        // 同一业务单据 + 同一渠道若已有「待支付/支付中」的请求，显式拒绝重复发起 ——
+        // 渠道下单是有副作用的（会向网关注册 out_trade_no），重复发起会产生两笔在途支付单，
+        // 回调到达时就有重复入账风险。并发下的第二笔由部分唯一索引
+        // uk_payment_request_active_biz 挡下（DuplicateKeyException），转成同一个显式错误。
+        PaymentRequest active = findActiveRequest(bizType, bizId, channel);
+        if (active != null) {
+            throw new IllegalArgumentException("该单据在渠道 " + channel + " 已有进行中的支付请求（requestId="
+                    + active.getId() + "，状态=" + active.getStatus() + "），请勿重复发起");
+        }
+
         PaymentRequest request = new PaymentRequest();
         request.setBizType(bizType);
         request.setBizId(bizId);
@@ -76,7 +82,14 @@ public class PaymentServiceImpl implements PaymentService {
         request.setStatus(0); // 待支付
         request.setExpireTime(LocalDateTime.now().plusHours(24));
 
-        requestMapper.insert(request);
+        try {
+            requestMapper.insert(request);
+        } catch (org.springframework.dao.DuplicateKeyException e) {
+            // 并发：另一线程刚插入了同一业务+渠道的活跃请求。
+            // ⚠️ PostgreSQL 下语句报错已 abort 整个事务，此处**不能再查库**（会报事务已中止），
+            //    直接抛同一个显式错误即可 —— 要求"显式失败"，不是静默。
+            throw new IllegalArgumentException("该单据在渠道 " + channel + " 已有进行中的支付请求，请勿重复发起");
+        }
 
         // 调用渠道下单：拿「渠道订单标识」+「客户端付款地址」
         ChannelPayResult payResult = paymentChannel.createPayment(request);
@@ -102,10 +115,10 @@ public class PaymentServiceImpl implements PaymentService {
         wrapper.eq(status != null, PaymentRequest::getStatus, status);
         // 付款人（payer_name）模糊查询：原先前端仅能展示/导出该列，无法按付款人筛选
         wrapper.like(hasText(payerName), PaymentRequest::getPayerName, payerName);
-        LocalDateTime from = parseTime(startTime);
-        LocalDateTime to = parseTime(endTime);
+        LocalDateTime from = TimeParsers.parse(startTime);
+        LocalDateTime to = TimeParsers.parse(endTime);
         wrapper.ge(from != null, PaymentRequest::getCreateTime, from);
-        wrapper.lt(to != null, PaymentRequest::getCreateTime, endOfRange(to));
+        wrapper.lt(to != null, PaymentRequest::getCreateTime, TimeParsers.endOfRange(to));
         wrapper.orderByDesc(PaymentRequest::getCreateTime).orderByDesc(PaymentRequest::getId);
 
         Page<PaymentRequest> page = requestMapper.selectPage(new Page<>(pageNum, pageSize), wrapper);
@@ -115,6 +128,21 @@ public class PaymentServiceImpl implements PaymentService {
     @Override
     public PaymentRequest getPaymentRequest(Long id) {
         return requestMapper.selectById(id);
+    }
+
+    /**
+     * 查询同一业务单据 + 渠道的**活跃**支付请求（status 0 待支付 / 1 支付中）。
+     *
+     * <p>租户由 MyBatis-Plus 租户拦截器自动注入，与唯一索引
+     * {@code uk_payment_request_active_biz} 的谓词（deleted = 0 AND status IN (0,1)）同口径。</p>
+     */
+    private PaymentRequest findActiveRequest(String bizType, Long bizId, String channel) {
+        return requestMapper.selectOne(new LambdaQueryWrapper<PaymentRequest>()
+                .eq(PaymentRequest::getBizType, bizType)
+                .eq(PaymentRequest::getBizId, bizId)
+                .eq(PaymentRequest::getChannel, channel)
+                .in(PaymentRequest::getStatus, 0, 1)
+                .last("LIMIT 1"));
     }
 
     @Override
@@ -169,6 +197,18 @@ public class PaymentServiceImpl implements PaymentService {
                     result.merchantOrderNo(), result.channelOrderNo());
         }
 
+        // 幂等键 =「渠道 + 渠道交易号」。渠道交易号（支付宝 trade_no / 微信 transaction_id）
+        // 由渠道按「这笔交易」生成且全局唯一 ⇒ 同一笔支付的重复回调必然带同一个键。
+        // 为什么不用我方请求号（biz_no）：它是本地生成的，上游重试若换了业务单号就挡不住；
+        // 而渠道交易号是"这笔钱"的身份标识，天然抗重放。仅当渠道未回传交易号时，
+        // 才退化为我方商户单号作为兜底（保证键非空），并留痕。
+        String channelTradeNo = hasText(result.channelOrderNo())
+                ? result.channelOrderNo() : result.merchantOrderNo();
+        if (!hasText(result.channelOrderNo())) {
+            log.warn("回调未携带渠道交易号，幂等键退化为我方商户单号：tenantId={}, channel={}, merchantOrderNo={}",
+                    tenantId, channel, result.merchantOrderNo());
+        }
+
         PaymentRecord record = new PaymentRecord();
         // ⚠️ **必须显式写租户**：本方法由回调驱动，而回调是匿名的（无 Sa-Token 会话），
         //    BaseEntity 的 @TableField(fill = INSERT) 自动填充拿不到租户 ⇒ tenant_id 落 null ⇒
@@ -179,12 +219,27 @@ public class PaymentServiceImpl implements PaymentService {
         record.setRequestId(request == null ? null : request.getId());
         record.setChannel(channel);   // 渠道码由控制器从路径传入（PaymentCallbackResult 里没有该字段）
         record.setChannelOrderNo(result.channelOrderNo());
-        record.setChannelTradeNo(result.channelOrderNo());
+        record.setChannelTradeNo(channelTradeNo);
         record.setAmount(result.paidAmount());
         record.setStatus(2);
         record.setCallbackTime(LocalDateTime.now());
         record.setCallbackData(result.rawPayload());
-        recordMapper.insert(record);
+        // 主键无数据库默认值：BaseMapper.insert 会自动生成雪花 id，而手写 INSERT 不会 ⇒ 显式给
+        record.setId(IdWorker.getId());
+
+        // ★ 幂等落点（审计 A6）：唯一索引 uk_payment_record_channel_trade + ON CONFLICT DO NOTHING。
+        //   同一渠道交易号的第二个**并发**回调会阻塞在该唯一索引上，等第一个事务提交后插 0 行 ——
+        //   所以这挡得住真正的并发，不是"先 select 再 insert"那种假幂等。
+        //   返回 0 行 = 该笔交易此前已入账，直接按"已处理"返回成功（并让网关停止重推）。
+        int inserted = recordMapper.insertIgnoreDuplicate(record);
+        if (inserted == 0) {
+            log.info("重复支付回调，已幂等忽略（未重复入账）：tenantId={}, channel={}, channelTradeNo={}",
+                    tenantId, channel, channelTradeNo);
+            return recordMapper.selectOne(new LambdaQueryWrapper<PaymentRecord>()
+                    .eq(PaymentRecord::getChannel, channel)
+                    .eq(PaymentRecord::getChannelTradeNo, channelTradeNo)
+                    .last("LIMIT 1"));
+        }
 
         if (request == null) {
             // 没有对应支付请求：记录已留痕，但状态无从更新 —— 明确抛出让渠道重推（网关会再发）
@@ -243,11 +298,11 @@ public class PaymentServiceImpl implements PaymentService {
         wrapper.eq(channel != null, PaymentRecord::getChannel, channel);
         wrapper.eq(status != null, PaymentRecord::getStatus, status);
         wrapper.like(hasText(channelOrderNo), PaymentRecord::getChannelOrderNo, channelOrderNo);
-        LocalDateTime from = parseTime(startTime);
-        LocalDateTime to = parseTime(endTime);
+        LocalDateTime from = TimeParsers.parse(startTime);
+        LocalDateTime to = TimeParsers.parse(endTime);
         // 支付时间口径 = 回调时间（payment_record 无独立「支付时间」列）
         wrapper.ge(from != null, PaymentRecord::getCallbackTime, from);
-        wrapper.lt(to != null, PaymentRecord::getCallbackTime, endOfRange(to));
+        wrapper.lt(to != null, PaymentRecord::getCallbackTime, TimeParsers.endOfRange(to));
         wrapper.orderByDesc(PaymentRecord::getCallbackTime).orderByDesc(PaymentRecord::getId);
 
         Page<PaymentRecord> page = recordMapper.selectPage(new Page<>(pageNum, pageSize), wrapper);
@@ -297,53 +352,10 @@ public class PaymentServiceImpl implements PaymentService {
         return data;
     }
 
-    // ── 查询参数宽松解析（与交易模块 TimeParsers 同口径；core-payment 不依赖 core-base 的 trade 包） ──
+    // ── 查询参数宽松解析：统一走 cn.aiedge.common.utils.TimeParsers（core-base 依赖已在 pom 里） ──
 
     private static boolean hasText(String value) {
         return value != null && !value.isBlank();
-    }
-
-    private static LocalDateTime parseTime(String text) {
-        if (text == null || text.isBlank()) {
-            return null;
-        }
-        String value = text.trim().replace('T', ' ');
-        if (value.endsWith("Z")) {
-            value = value.substring(0, value.length() - 1).trim();
-        }
-        int dot = value.indexOf('.');
-        if (dot > 0) {
-            value = value.substring(0, dot);
-        }
-        for (DateTimeFormatter formatter : new DateTimeFormatter[]{SPACE, SPACE_MINUTE}) {
-            try {
-                return LocalDateTime.parse(value, formatter);
-            } catch (DateTimeParseException ignored) {
-                // 继续尝试下一种格式
-            }
-        }
-        try {
-            return LocalDate.parse(value).atStartOfDay();
-        } catch (DateTimeParseException e) {
-            return null;
-        }
-    }
-
-    /**
-     * 结束时间只传日期（00:00:00）时按「含当日」处理。
-     *
-     * <p>⚠️ 必须容忍 `to == null`：调用方写的是
-     * {@code wrapper.lt(to != null, col, endOfRange(to))}，而 Java 会**先求值实参**再传参，
-     * 即条件为 false（不筛结束时间）时 `endOfRange(null)` 仍会被执行 →
-     * 原实现在「不传时间区间」的默认查询下必抛
-     * {@code NullPointerException: Cannot invoke "LocalDateTime.toLocalTime()" because "to" is null}，
-     * 表现为 `/api/payment/record/page` 直接 500（2026-09-14 实踩）。返回 null 表示不设上界。</p>
-     */
-    private static LocalDateTime endOfRange(LocalDateTime to) {
-        if (to == null) {
-            return null;
-        }
-        return to.toLocalTime().equals(LocalTime.MIDNIGHT) ? to.plusDays(1) : to;
     }
 
     @Override

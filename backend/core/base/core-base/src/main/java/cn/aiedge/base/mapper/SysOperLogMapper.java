@@ -47,6 +47,8 @@ public interface SysOperLogMapper extends BaseMapper<SysOperLog> {
     /**
      * 清理指定日期之前的日志
      */
-    @Select("DELETE FROM sys_oper_log WHERE oper_time &lt; #{beforeDate}")
+    // ⚠️ 必须套 <script>：MyBatis 只在 SQL 以 <script> 开头时才按 XML 解析、才会解码实体；
+    //    裸 SQL 里写 &lt; 会被原样下发成 4 个字符，PG 报语法错误（2026-10-01 审计 N2）。
+    @Select("<script>DELETE FROM sys_oper_log WHERE oper_time &lt; #{beforeDate}</script>")
     int cleanLogsBeforeDate(@Param("beforeDate") String beforeDate);
 }

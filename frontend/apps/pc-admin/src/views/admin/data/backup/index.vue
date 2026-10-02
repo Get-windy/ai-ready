@@ -381,6 +381,7 @@ import type { DetailColumnConfig } from '@/components/BillFormPage/BillDetailTab
 import StandardPagination from '@/components/Pagination/Pagination.vue'
 import PageConfigPanel from '@/components/PageConfigPanel/index.vue'
 import { backupApi, dataSourceApi, type BackupRecordItem, type DataSourceItem } from '@/api/admin'
+import type { RuleObject } from 'ant-design-vue/es/form'
 
 defineOptions({ name: 'AdminDataBackup' })
 
@@ -632,7 +633,7 @@ const createForm = reactive({
   backupName: '' as string,
   backupType: 'full' as string,
 })
-const createRules = {
+const createRules: Record<string, RuleObject | RuleObject[]> = {
   dataSourceId: [{ required: true, message: '请选择数据源', trigger: 'change' }],
 }
 

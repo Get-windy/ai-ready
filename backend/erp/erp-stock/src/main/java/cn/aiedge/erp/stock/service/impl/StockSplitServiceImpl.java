@@ -324,7 +324,9 @@ public class StockSplitServiceImpl extends ServiceImpl<StockSplitMapper, StockSp
         originalStock.setAvailableQuantity(originalStock.getAvailableQuantity().subtract(neededQuantity));
         originalStock.setUpdateTime(LocalDateTime.now());
         originalStock.setUpdateBy(userId);
-        stockMapper.updateById(originalStock);
+        if (stockMapper.updateById(originalStock) == 0) {
+            throw BusinessException.badRequest("原品库存已被并发修改，请重试");
+        }
 
         // Increase stock for each sub-item in 原料仓库 with cost allocation
         List<StockSplitItem> items = getItemList(id);
@@ -362,7 +364,9 @@ public class StockSplitServiceImpl extends ServiceImpl<StockSplitMapper, StockSp
                 subStock.setAvailableQuantity(subStock.getAvailableQuantity().add(addQuantity));
                 subStock.setUpdateTime(LocalDateTime.now());
                 subStock.setUpdateBy(userId);
-                stockMapper.updateById(subStock);
+                if (stockMapper.updateById(subStock) == 0) {
+                    throw BusinessException.badRequest("子件库存已被并发修改，请重试");
+                }
             }
 
             // Allocate cost based on allocation ratio or proportionally

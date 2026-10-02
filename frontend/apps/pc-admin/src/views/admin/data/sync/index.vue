@@ -413,6 +413,7 @@ import type { DetailColumnConfig } from '@/components/BillFormPage/BillDetailTab
 import StandardPagination from '@/components/Pagination/Pagination.vue'
 import PageConfigPanel from '@/components/PageConfigPanel/index.vue'
 import { syncTaskApi, dataSourceApi, type SyncTaskItem, type DataSourceItem } from '@/api/admin'
+import type { RuleObject } from 'ant-design-vue/es/form'
 
 defineOptions({ name: 'AdminDataSync' })
 
@@ -656,7 +657,7 @@ const emptyForm = () => ({
   description: '' as string,
 })
 const modalForm = reactive(emptyForm())
-const modalRules = {
+const modalRules: Record<string, RuleObject | RuleObject[]> = {
   taskName: [{ required: true, message: '请输入任务名称', trigger: 'blur' }],
   sourceId: [{ required: true, message: '请选择源数据源', trigger: 'change' }],
   targetId: [

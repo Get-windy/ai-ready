@@ -382,7 +382,9 @@ public class BusinessMetricServiceImpl implements BusinessMetricService {
         dto.setCollectTime(metric.getStatTime());
         dto.setUpdateTime(metric.getUpdateTime());
         dto.setStatus(metric.getStatus());
-        dto.setDayChainRatio(metric.getChainRatio());
+        // 2026-10-02：erp_business_metric.chain_ratio 列已随 V11.593.0 删除，
+        // 原 dto.setDayChainRatio(metric.getChainRatio()) 恒为 null 且无消费方，已移除该 DTO 字段。
+        // 真实环比是独立的指标行（metric_code 形如 *_chain_ratio），前端目前未消费实时接口的环比。
         return dto;
     }
 }

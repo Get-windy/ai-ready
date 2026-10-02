@@ -87,8 +87,17 @@ public class PurchaseOrderItem {
     private BigDecimal smallPack;
     /** 小单位数量 */
     private BigDecimal smallUnitQuantity;
-    /** 换算关系 */
+    /** 换算关系（展示文本，换算出错时的旧口径回退来源） */
     private String conversionRelation;
+    /**
+     * 多单位换算率快照（相对基本单位 = 1 的倍数；审计 A7，列由 V11.590.0 建）。
+     *
+     * <p>建单/改单时由后端按「商品 + 计价单位」从 {@code erp_product_unit.conversion_rate}
+     * 取**当时**的值写死；档案率此后只用于新建单据的默认值。
+     * 历史单据的数量-金额换算一律读本列；{@code NULL} = 无快照（历史行或单位无法解析），
+     * 读取时退回解析 {@link #conversionRelation} 文本的旧口径，不猜、不按当前档案率回填。</p>
+     */
+    private BigDecimal conversionRate;
 
     // ═══ 库存快照 ═══
     /** 可用库存 */

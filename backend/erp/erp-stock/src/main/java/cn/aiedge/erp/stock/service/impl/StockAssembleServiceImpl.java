@@ -304,7 +304,10 @@ public class StockAssembleServiceImpl extends ServiceImpl<StockAssembleMapper, S
             stock.setAvailableQuantity(stock.getAvailableQuantity().subtract(neededQuantity));
             stock.setUpdateTime(LocalDateTime.now());
             stock.setUpdateBy(userId);
-            stockMapper.updateById(stock);
+            // @Version 下返回 0 行 = 版本冲突，静默继续会让「单据走完、库存没动」（审计 R3）
+            if (stockMapper.updateById(stock) == 0) {
+                throw BusinessException.badRequest("库存已被并发修改，请重试（商品ID " + item.getProductId() + "）");
+            }
         }
 
         // Increase stock for the assembled product in 成品仓库
@@ -339,7 +342,9 @@ public class StockAssembleServiceImpl extends ServiceImpl<StockAssembleMapper, S
             productStock.setAvailableQuantity(productStock.getAvailableQuantity().add(outputQty));
             productStock.setUpdateTime(LocalDateTime.now());
             productStock.setUpdateBy(userId);
-            stockMapper.updateById(productStock);
+            if (stockMapper.updateById(productStock) == 0) {
+                throw BusinessException.badRequest("成品库存已被并发修改，请重试");
+            }
         }
 
         // 记账信息

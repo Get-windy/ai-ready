@@ -7,6 +7,7 @@ import cn.aiedge.erp.stock.mapper.ProductMapper;
 import cn.aiedge.erp.stock.mapper.StockBomItemMapper;
 import cn.aiedge.erp.stock.mapper.StockBomMapper;
 import cn.aiedge.erp.stock.service.impl.StockBomServiceImpl;
+import cn.dev33.satoken.stp.StpUtil;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import org.junit.jupiter.api.BeforeEach;
@@ -15,6 +16,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.*;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.test.util.ReflectionTestUtils;
 
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
@@ -68,6 +70,10 @@ class StockBomServiceImplTest {
         item.setQuantity(new BigDecimal("2"));
         item.setUnitCost(new BigDecimal("10.00"));
         testItems.add(item);
+
+        // MP ServiceImpl 的 save/updateById/getById/page 走基类 CrudRepository.baseMapper，
+        // @InjectMocks 只填本类字段，故手工注入，避免 "baseMapper can not be null"。
+        ReflectionTestUtils.setField(bomService, "baseMapper", bomMapper);
     }
 
     @Test
@@ -86,34 +92,37 @@ class StockBomServiceImplTest {
     @Test
     @DisplayName("创建BOM")
     void testCreateBom() {
-        when(bomMapper.insert(any(StockBom.class))).thenAnswer(invocation -> {
-            StockBom b = invocation.getArgument(0);
-            b.setId(2L);
-            return 1;
-        });
+        try (MockedStatic<StpUtil> stpUtil = mockStatic(StpUtil.class)) {
+            stpUtil.when(StpUtil::getLoginIdAsLong).thenReturn(100L);
+            when(bomMapper.insert(any(StockBom.class))).thenAnswer(invocation -> {
+                StockBom b = invocation.getArgument(0);
+                b.setId(2L);
+                return 1;
+            });
 
-        StockBom bom = new StockBom();
-        bom.setBomName("新产品BOM");
-        bom.setProductId(1002L);
-        bom.setProductCode("P002");
-        bom.setProductName("成品B");
-        bom.setBomType(1);
-        bom.setOutputQuantity(new BigDecimal("1"));
+            StockBom bom = new StockBom();
+            bom.setBomName("新产品BOM");
+            bom.setProductId(1002L);
+            bom.setProductCode("P002");
+            bom.setProductName("成品B");
+            bom.setBomType(1);
+            bom.setOutputQuantity(new BigDecimal("1"));
 
-        StockBomItem item = new StockBomItem();
-        item.setProductId(2002L);
-        item.setProductCode("M002");
-        item.setProductName("原材料B");
-        item.setQuantity(new BigDecimal("3"));
-        item.setUnitCost(new BigDecimal("5.00"));
+            StockBomItem item = new StockBomItem();
+            item.setProductId(2002L);
+            item.setProductCode("M002");
+            item.setProductName("原材料B");
+            item.setQuantity(new BigDecimal("3"));
+            item.setUnitCost(new BigDecimal("5.00"));
 
-        StockBom result = bomService.createBom(bom, List.of(item));
+            StockBom result = bomService.createBom(bom, List.of(item));
 
-        assertNotNull(result);
-        assertEquals(1, result.getStatus()); // enabled by default
-        assertTrue(result.getBomNo().startsWith("BOM"));
-        verify(bomMapper).insert(any(StockBom.class));
-        verify(bomItemMapper).insert(any(StockBomItem.class));
+            assertNotNull(result);
+            assertEquals(1, result.getStatus()); // enabled by default
+            assertTrue(result.getBomNo().startsWith("BOM"));
+            verify(bomMapper).insert(any(StockBom.class));
+            verify(bomItemMapper).insert(any(StockBomItem.class));
+        }
     }
 
     @Test

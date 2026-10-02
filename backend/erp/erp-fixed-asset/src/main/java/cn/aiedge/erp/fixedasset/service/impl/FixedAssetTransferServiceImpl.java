@@ -51,6 +51,11 @@ public class FixedAssetTransferServiceImpl implements FixedAssetTransferService 
     public FixedAssetTransferDTO update(Long id, FixedAssetTransferDTO dto) {
         FixedAssetTransfer entity = transferRepository.findById(id)
             .orElseThrow(() -> BusinessException.notFound("转移记录不存在: " + id));
+        // 同 approve / reject / delete：只有草稿可改。
+        // 原 update 无前置 ⇒ 已审批的转移单还能改资产/新部门，而资产已实际转移，凭据与实际不符。
+        if (!STATUS_DRAFT.equals(entity.getStatus())) {
+            throw BusinessException.badRequest("只有草稿状态的转移单可以修改，当前状态: " + entity.getStatus());
+        }
         updateEntity(entity, dto);
         entity.setUpdatedBy(String.valueOf(SecurityUtils.getCurrentUserId()));
         entity = transferRepository.save(entity);
@@ -62,10 +67,18 @@ public class FixedAssetTransferServiceImpl implements FixedAssetTransferService 
     public void delete(Long id) {
         FixedAssetTransfer entity = transferRepository.findById(id)
             .orElseThrow(() -> BusinessException.notFound("转移记录不存在: " + id));
+        // ⚠️ 审计 14 模块 P1：原实现不看状态就地软删 —— 已审批的转移单删掉后，资产已经挂到
+        //    新部门/新保管人，但"谁批的、为什么转"的凭据没了。只有草稿可以删。
+        if (!STATUS_DRAFT.equals(entity.getStatus())) {
+            throw BusinessException.badRequest("只有草稿状态的转移单可以删除，当前状态: " + entity.getStatus());
+        }
         entity.setUpdatedBy(String.valueOf(SecurityUtils.getCurrentUserId()));
         entity.markAsDeleted();
         transferRepository.save(entity);
     }
+
+    /** 草稿态：唯一允许编辑/删除/审批的状态 */
+    private static final String STATUS_DRAFT = "draft";
 
     @Override
     public FixedAssetTransferDTO getById(Long id) {
@@ -96,6 +109,11 @@ public class FixedAssetTransferServiceImpl implements FixedAssetTransferService 
     public FixedAssetTransferDTO approve(Long id, String comment) {
         FixedAssetTransfer entity = transferRepository.findById(id)
             .orElseThrow(() -> BusinessException.notFound("转移记录不存在: " + id));
+        // ⚠️ 审计 14 模块 P1：原实现无条件置 approved，并**每次都无条件把资产的部门/保管人改成目标值**。
+        //    后果：已审批的转移单可以反复审批，把资产在多个部门之间来回搬；已驳回的也能"翻案"。
+        if (!STATUS_DRAFT.equals(entity.getStatus())) {
+            throw BusinessException.badRequest("只有草稿状态的转移单可以审批，当前状态: " + entity.getStatus());
+        }
         entity.setStatus("approved");
         entity.setApprovalComment(comment);
         entity.setUpdatedBy(String.valueOf(SecurityUtils.getCurrentUserId()));
@@ -125,6 +143,10 @@ public class FixedAssetTransferServiceImpl implements FixedAssetTransferService 
     public FixedAssetTransferDTO reject(Long id, String comment) {
         FixedAssetTransfer entity = transferRepository.findById(id)
             .orElseThrow(() -> BusinessException.notFound("转移记录不存在: " + id));
+        // 同 approve：只有草稿可驳回，已审批的不能再改判（资产已迁走）
+        if (!STATUS_DRAFT.equals(entity.getStatus())) {
+            throw BusinessException.badRequest("只有草稿状态的转移单可以驳回，当前状态: " + entity.getStatus());
+        }
         entity.setStatus("rejected");
         entity.setApprovalComment(comment);
         entity.setUpdatedBy(String.valueOf(SecurityUtils.getCurrentUserId()));

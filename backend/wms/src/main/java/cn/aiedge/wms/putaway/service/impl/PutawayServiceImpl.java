@@ -47,6 +47,24 @@ public class PutawayServiceImpl implements PutawayService {
     @Override
     @Transactional(rollbackFor = Exception.class)
     public boolean updateTask(WmsPutawayTask task) {
+        WmsPutawayTask existing = task.getId() == null ? null : taskMapper.selectById(task.getId());
+        if (existing == null) {
+            throw WmsBusinessException.taskNotFound(task.getId(), "上架");
+        }
+        // 终态任务不允许再改（与 move/pick/receipt/ship 同口径；上一批修了那四个，漏了本类）
+        if (existing.getStatus() != null
+                && (existing.getStatus() == WmsTaskStatus.COMPLETED
+                    || existing.getStatus() == WmsTaskStatus.CANCELLED)) {
+            throw new WmsBusinessException("上架[" + existing.getTaskNo() + "]已"
+                    + WmsTaskStatus.getText(existing.getStatus()) + "，不能修改");
+        }
+        // 禁止状态回退：新状态低于库内状态一律拒绝。PDA 扫码写回与「开始/确认上架」全是前进，不受影响；
+        // 堵的是通用更新端点（POST /api/wms/putaway/update）把 status 悄悄写回更小值（如 1→0）—— 界面与接口的口径必须一致。
+        if (task.getStatus() != null && existing.getStatus() != null && task.getStatus() < existing.getStatus()) {
+            throw new WmsBusinessException("上架[" + existing.getTaskNo() + "]当前为"
+                    + WmsTaskStatus.getText(existing.getStatus()) + "，不允许回退为"
+                    + WmsTaskStatus.getText(task.getStatus()));
+        }
         return taskMapper.updateById(task) > 0;
     }
 
@@ -108,6 +126,18 @@ public class PutawayServiceImpl implements PutawayService {
     @Override
     @Transactional(rollbackFor = Exception.class)
     public boolean updateDetail(WmsPutawayDetail detail) {
+        WmsPutawayDetail existing = detail.getId() == null ? null : detailMapper.selectById(detail.getId());
+        if (existing == null) {
+            throw WmsBusinessException.taskNotFound(detail.getId(), "上架明细");
+        }
+        // 明细行不能绕过主任务状态单独改：主任务已完成/已取消时，明细与 updateTask 同口径拒绝。
+        WmsPutawayTask task = taskMapper.selectById(existing.getTaskId());
+        if (task != null && task.getStatus() != null
+                && (task.getStatus() == WmsTaskStatus.COMPLETED
+                    || task.getStatus() == WmsTaskStatus.CANCELLED)) {
+            throw new WmsBusinessException("上架[" + task.getTaskNo() + "]已"
+                    + WmsTaskStatus.getText(task.getStatus()) + "，明细不能修改");
+        }
         return detailMapper.updateById(detail) > 0;
     }
 

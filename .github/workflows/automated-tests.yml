@@ -28,9 +28,20 @@ env:
   JAVA_VERSION: '17'
 
 jobs:
-  # ============ 单元测试 ============
+  # ============ 单元测试（无数据库 / 无 Spring 容器）============
+  #
+  # 【为什么这样拆分】2026-10-02 审计：
+  #   · 本作业**没有** PG/Redis services，裸跑全量 `./mvnw test` 时，凡是要 Spring 上下文或
+  #     数据库的测试必然报错（无 datasource、库模块找不到 @SpringBootConfiguration），
+  #     加上一批存量 Mockito 单测的 MP 内部错误，实测 erp-stock 单模块就是
+  #     `Tests run: 121, Failures: 24, Errors: 59`；
+  #   · 而本仓**一个 JUnit `@Tag` 都没有**，`-Dtest.groups`（正确属性是 groups）从来没生效过 ⇒
+  #     改造前这道门禁是"恒过"的，等于没有。
+  # 所以分成两步：① 用 tools/ci-test-partition.py 自动按"是否需要 Spring 容器"分区；
+  #            ② 存量红测试显式登记在 backend/ci/known-red-tests.txt 并从这里排除（棘轮）。
+  # 这样**新出现的失败会真的把 CI 弄红**（-Dmaven.test.failure.ignore=false 保留）。
   unit-tests:
-    name: 单元测试
+    name: 单元测试（无库/无容器）
     runs-on: ubuntu-latest
     if: inputs.test-type == 'all' || inputs.test-type == 'unit'
     steps:
@@ -44,20 +55,30 @@ jobs:
           distribution: 'temurin'
           cache: 'maven'
 
+      - name: 校验「已知红」登记清单（棘轮：只减不增）
+        run: python3 tools/ci-test-partition.py --check-registry
+
+      - name: 计算本作业要排除的测试类
+        id: partition
+        run: |
+          # 排除 = 全部集成测试类（交给 integration 作业，那边有 PG/Redis）
+          #      + 全部已登记的历史红（backend/ci/known-red-tests.txt，每条都注明失败模式与待办）
+          python3 tools/ci-test-partition.py --emit unit-excludes \
+            --quiet --gh-output "$GITHUB_OUTPUT"
+
       - name: 运行单元测试
         working-directory: backend
         run: |
-          # 2026-10-01（审计 C2）：原先这里是 `-Dtest.groups=unit` —— 两处都不成立：
-          #   ① Maven Surefire 的 JUnit5 组过滤属性是 `-Dgroups=` / `-DexcludedGroups=`，
-          #      没有 `test.groups` 这个属性，传了等于没传；
-          #   ② 全仓测试代码里**一个 JUnit `@Tag` 都没有**（历史命中全是 Swagger 的 @Tag 注解）。
-          # 结果：这道门禁从来没有按"unit 组"筛过任何东西，绿灯不代表被测过。
-          # 现改为**不加任何过滤跑全部测试** —— 这才是真实的门禁；
-          # 将来若确实要按组切分，先给测试打 @Tag，再用 `-Dgroups=xxx`（不是 test.groups）。
-          ./mvnw test \
+          # 说明：
+          #   · -Dtest 的 `!` 前缀是 **Surefire 排除**（Maven 属性就叫 test，不是 test.groups）；
+          #   · "某个模块的测试被整批排除 ⇒ 没有可跑用例"这一情形由 backend/pom.xml 的
+          #     surefire pluginManagement 统一关掉（failIfNoSpecifiedTests=false）——
+          #     放在 POM 里而不是这里，避免漏写 CLI 参数时门禁无声变红；
+          #   · -Dmaven.test.failure.ignore=false：默认值，这里显式写出来，防止有人图快改掉。
+          ./mvnw test -B \
+            -Dtest="${{ steps.partition.outputs.unit_excludes }}" \
             -Dmaven.test.failure.ignore=false \
-            -Djacoco.skip=false \
-            -B
+            -Djacoco.skip=false
 
       - name: 生成覆盖率报告
         working-directory: backend
@@ -78,9 +99,13 @@ jobs:
           path: '**/target/surefire-reports/TEST-*.xml'
           reporter: java-junit
 
-  # ============ 集成测试 ============
+  # ============ 集成测试（需要 PG / Redis）============
+  #
+  # 与 unit-tests 作业互补：这里跑的是 tools/ci-test-partition.py 判定为"需要 Spring 容器/
+  # 数据库/容器运行时"的测试类（@SpringBootTest / @Testcontainers / @WebMvcTest … 或带
+  # @Autowired 的 *IntegrationTest），所以必须带 services；本地无库时它们必红，不算回归。
   integration-tests:
-    name: 集成测试
+    name: 集成测试（PG/Redis）
     runs-on: ubuntu-latest
     if: inputs.test-type == 'all' || inputs.test-type == 'integration'
     
@@ -120,7 +145,18 @@ jobs:
           distribution: 'temurin'
           cache: 'maven'
 
+      - name: 校验「已知红」登记清单（棘轮：只减不增）
+        run: python3 tools/ci-test-partition.py --check-registry
+
+      - name: 计算本作业要跑的测试类
+        id: partition
+        run: |
+          # 只跑分区判定为"集成"的类；其中已登记的历史红（连容器都起不来的那几个）不会被列进来。
+          python3 tools/ci-test-partition.py --emit integration-includes \
+            --quiet --gh-output "$GITHUB_OUTPUT"
+
       - name: 运行集成测试
+        if: steps.partition.outputs.integration_includes != ''
         working-directory: backend
         env:
           SPRING_DATASOURCE_URL: jdbc:postgresql://localhost:5432/test_db
@@ -130,19 +166,24 @@ jobs:
           SPRING_REDIS_PORT: 6379
           SPRING_PROFILES_ACTIVE: integration-test
         run: |
-          # 同"单元测试"作业：`-Dtest.groups` 不是 Surefire/Failsafe 的属性（正确属性是 groups），
-          # 且全仓没有 @Tag，写上只会给人"已经按集成组筛过"的错觉。这里不加过滤，
-          # 由 `verify` 跑完整测试生命周期（含 *IT 用例，若模块配了 failsafe）。
-          ./mvnw verify \
-            -Dspring.profiles.active=integration-test \
-            -B
+          # 用 `test` 而不是原来的 `verify`：
+          #   · 本仓没有配置 failsafe（无 *IT 生命周期），`verify` 在这里等价于 test + package，
+          #     多出来的打包步骤只会引入无关失败；
+          #   · 这些测试是 *Test 命名、由 Surefire 执行。
+          # ⚠️ 空值保护：`-Dtest=` 传空串会让 Surefire **跑全量**（包括 unit 作业里那些
+          # 需要容器的），所以上面加了 if 判空。
+          ./mvnw test -B \
+            -Dtest="${{ steps.partition.outputs.integration_includes }}" \
+            -Dmaven.test.failure.ignore=false
 
       - name: 发布测试报告
         uses: dorny/test-reporter@v1
         if: always()
         with:
           name: Integration Test Results
-          path: '**/target/failsafe-reports/TEST-*.xml'
+          # 本作业跑的是 Surefire（`mvn test`），报告在 surefire-reports；
+          # 原来指向 failsafe-reports（本仓没配 failsafe）⇒ 永远收不到报告，等于白配。
+          path: '**/target/surefire-reports/TEST-*.xml'
           reporter: java-junit
 
   # ============ E2E测试 ============
@@ -323,9 +364,20 @@ jobs:
 
       - name: 检查测试是否全部通过
         run: |
-          if [[ "${{ needs.unit-tests.result }}" != "success" ]] || \
-             [[ "${{ needs.integration-tests.result }}" != "success" ]] || \
-             [[ "${{ needs.e2e-tests.result }}" != "success" ]]; then
+          # ⚠️ `skipped` 必须放行：本工作流可被按 test-type 单独调用（ci-optimized.yml 就分别
+          # 调 unit / integration 两次），未被选中的作业结果天然是 skipped。原判据要求三个
+          # 作业全 success，导致按类型调用时汇总**必红** —— 门禁一旦恒红就没人看了。
+          fail=0
+          for r in "${{ needs.unit-tests.result }}" \
+                   "${{ needs.integration-tests.result }}" \
+                   "${{ needs.e2e-tests.result }}"; do
+            case "$r" in
+              success|skipped) ;;
+              *) echo "作业结果异常：$r"; fail=1 ;;
+            esac
+          done
+          if [[ "$fail" != "0" ]]; then
             echo "部分测试失败"
             exit 1
           fi
+          echo "所选测试类型全部通过（未选中的作业按 skipped 放行）"

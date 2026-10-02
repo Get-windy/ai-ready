@@ -1,5 +1,6 @@
 package cn.aiedge.quality.service.impl;
 
+import cn.aiedge.common.exception.BusinessException;
 import cn.aiedge.common.result.PageResult;
 import cn.aiedge.quality.entity.QualityCertificate;
 import cn.aiedge.quality.mapper.QualityCertificateMapper;
@@ -34,6 +35,12 @@ public class QualityCertificateServiceImpl implements QualityCertificateService 
     @Override
     @Transactional(rollbackFor = Exception.class)
     public QualityCertificate update(Long id, QualityCertificate certificate) {
+        QualityCertificate existing = mapper.selectById(id);
+        if (existing == null) {
+            throw BusinessException.notFound("质量证书不存在");
+        }
+        // 只有草稿可改：已生效的证书是对客出证依据，已撤销的是终态
+        requireDraft(existing, "修改");
         certificate.setId(id);
         mapper.updateById(certificate);
         return certificate;
@@ -42,7 +49,32 @@ public class QualityCertificateServiceImpl implements QualityCertificateService 
     @Override
     @Transactional(rollbackFor = Exception.class)
     public void delete(Long id) {
+        QualityCertificate existing = mapper.selectById(id);
+        if (existing == null) {
+            throw BusinessException.notFound("质量证书不存在");
+        }
+        // 只有草稿可删（原先直删：已生效/已撤销的证书也删得掉）
+        requireDraft(existing, "删除");
         mapper.deleteById(id);
+    }
+
+    /** 证书状态：0-草稿 1-已生效 2-已过期 3-已撤销 */
+    private void requireDraft(QualityCertificate certificate, String action) {
+        Integer status = certificate.getStatus();
+        if (status != null && status != 0) {
+            throw BusinessException.badRequest("只有草稿状态的质量证书可以" + action
+                    + "，当前状态: " + certificateStatusText(status));
+        }
+    }
+
+    private String certificateStatusText(Integer status) {
+        return switch (status) {
+            case 0 -> "草稿";
+            case 1 -> "已生效";
+            case 2 -> "已过期";
+            case 3 -> "已撤销";
+            default -> "未知(" + status + ")";
+        };
     }
 
     @Override

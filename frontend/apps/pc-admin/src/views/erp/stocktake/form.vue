@@ -12,6 +12,7 @@
 
       <BillFormPage
         v-model="formData"
+        :mode="isLocked ? 'view' : undefined"
         :header="headerConfig"
         :basic-info-fields="basicInfoFields"
         :summary="summaryConfig"
@@ -94,13 +95,13 @@
               <template #actionCell="{ index, empty }">
                 <template v-if="!empty">
                   <a-space :size="2">
-                    <a-button type="link" size="small" class="action-add-btn" @click="handleInsertProduct(index)"><PlusCircleOutlined /></a-button>
-                    <a-button type="link" size="small" class="action-del-btn" @click="handleRemoveProduct(index)"><MinusCircleOutlined /></a-button>
+                    <a-button type="link" size="small" class="action-add-btn" :disabled="isLocked" @click="handleInsertProduct(index)"><PlusCircleOutlined /></a-button>
+                    <a-button type="link" size="small" class="action-del-btn" :disabled="isLocked" @click="handleRemoveProduct(index)"><MinusCircleOutlined /></a-button>
                   </a-space>
                 </template>
                 <template v-else>
                   <a-space :size="2">
-                    <a-button type="link" size="small" class="action-add-btn" @click="handleAddProduct"><PlusCircleOutlined /></a-button>
+                    <a-button type="link" size="small" class="action-add-btn" :disabled="isLocked" @click="handleAddProduct"><PlusCircleOutlined /></a-button>
                     <a-button type="link" size="small" class="action-del-btn" disabled><MinusCircleOutlined /></a-button>
                   </a-space>
                 </template>
@@ -253,6 +254,9 @@ const STATUS_MAP: Record<number, { text: string; color: string }> = {
 const currentStatus = computed(() => Number(formData.status ?? 0))
 const statusText = computed(() => STATUS_MAP[currentStatus.value]?.text || '草稿')
 const statusColor = computed(() => STATUS_MAP[currentStatus.value]?.color || 'default')
+// 本页无 useBillForm，只读判定由本页自持。
+// 口径来自后端 StockTakeServiceImpl：status 0(草稿)/1(已保存) 均可改，仅 2(已盘点) 拒绝 →
+// 故「非草稿」在本页表现为 已盘点(2) 才锁整页，不可照抄别页的 status !== 0。
 const isLocked = computed(() => currentStatus.value === 2)
 
 // ═══ 表单数据 ═══
@@ -737,7 +741,7 @@ const footerConfig = computed<BillFooterConfig>(() => ({
   amountHighlight: true,
   draftBtnText: isLocked.value ? undefined : '保存',
   draftShortcut: isLocked.value ? undefined : 'Ctrl+S',
-  primaryBtnText: isLocked.value ? '已盘点' : '盘点处理',
+  primaryBtnText: isLocked.value ? undefined : '盘点处理',
   primaryShortcut: isLocked.value ? undefined : 'Ctrl+Enter',
   saving: saving.value,
 }))

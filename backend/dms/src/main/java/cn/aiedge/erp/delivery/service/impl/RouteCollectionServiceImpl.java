@@ -281,10 +281,14 @@ public class RouteCollectionServiceImpl implements RouteCollectionService {
 
     // ==================== 工具 ====================
 
-    /** 当前租户ID（缺失时回落 1，与系统租户默认口径一致） */
+    /** 当前租户ID：**取不到时显式失败**，不再回落 1（2026-10-02 按 T2.3 改为 fail-fast） */
     private Long currentTenantId() {
+        // 原为 tid == null ? 1L : tid（猜租户），2026-10-02 按 T2.3 改为 fail-fast
         Long tid = SecurityUtils.getCurrentTenantId();
-        return tid == null ? 1L : tid;
+        if (tid == null) {
+            throw new cn.aiedge.common.exception.BusinessException(401, "无法确定当前租户，请重新登录");
+        }
+        return tid;
     }
 
     private DeliveryDemandVO loadDemand(String sourceType, Long sourceId) {

@@ -1,6 +1,7 @@
 package cn.aiedge.erp.purchase.service.impl;
 
 import cn.aiedge.base.config.MyBatisPlusConfig;
+import cn.aiedge.common.exception.BusinessException;
 import cn.aiedge.erp.purchase.dto.ContractStatisticsDTO;
 import cn.aiedge.erp.purchase.dto.PurchaseContractQueryDTO;
 import cn.aiedge.erp.purchase.entity.PurchaseContract;
@@ -57,11 +58,14 @@ public class PurchaseContractServiceImpl implements PurchaseContractService {
     @Override
     @Transactional(rollbackFor = Exception.class)
     public PurchaseContract submitForApproval(Long id, String reason) {
-        PurchaseContract contract = contractMapper.findById(id);
-        if (contract == null) {
-            throw new IllegalArgumentException("合同不存在");
-        }
+        PurchaseContract contract = requireContract(id);
 
+        // 草稿可提交；已驳回可改后重提（与 updateContract 允许编辑的状态一致）
+        if (contract.getContractStatus() != ContractStatus.DRAFT
+                && contract.getContractStatus() != ContractStatus.REJECTED) {
+            throw BusinessException.badRequest("只有草稿或已驳回状态的合同可以提交审批，当前状态: "
+                    + statusText(contract.getContractStatus()));
+        }
         contract.setContractStatus(ContractStatus.PENDING_APPROVAL);
         contract.setSubmitTime(LocalDateTime.now());
         contractMapper.updateStatus(id, ContractStatus.PENDING_APPROVAL.name(), LocalDateTime.now());
@@ -72,11 +76,13 @@ public class PurchaseContractServiceImpl implements PurchaseContractService {
     @Override
     @Transactional(rollbackFor = Exception.class)
     public PurchaseContract approveContract(Long id, Long approverId, String comment, boolean approved) {
-        PurchaseContract contract = contractMapper.findById(id);
-        if (contract == null) {
-            throw new IllegalArgumentException("合同不存在");
-        }
+        PurchaseContract contract = requireContract(id);
 
+        // 只有待审批可审批：原先无状态前置，已归档的合同也能被"再审批"
+        if (contract.getContractStatus() != ContractStatus.PENDING_APPROVAL) {
+            throw BusinessException.badRequest("只有待审批状态的合同可以审批，当前状态: "
+                    + statusText(contract.getContractStatus()));
+        }
         ContractStatus newStatus = approved ? ContractStatus.APPROVED : ContractStatus.REJECTED;
         contract.setContractStatus(newStatus);
         contractMapper.updateStatus(id, newStatus.name(), LocalDateTime.now());
@@ -88,11 +94,13 @@ public class PurchaseContractServiceImpl implements PurchaseContractService {
     @Override
     @Transactional(rollbackFor = Exception.class)
     public PurchaseContract activateContract(Long id) {
-        PurchaseContract contract = contractMapper.findById(id);
-        if (contract == null) {
-            throw new IllegalArgumentException("合同不存在");
-        }
+        PurchaseContract contract = requireContract(id);
 
+        // 只有已审批可生效：原先草稿也能被直接激活（跳过审批）
+        if (contract.getContractStatus() != ContractStatus.APPROVED) {
+            throw BusinessException.badRequest("只有已审批状态的合同可以生效，当前状态: "
+                    + statusText(contract.getContractStatus()));
+        }
         contract.setContractStatus(ContractStatus.ACTIVE);
         contractMapper.updateStatus(id, ContractStatus.ACTIVE.name(), LocalDateTime.now());
         contractMapper.updateActivationTime(id, LocalDateTime.now());
@@ -103,10 +111,7 @@ public class PurchaseContractServiceImpl implements PurchaseContractService {
     @Override
     @Transactional(rollbackFor = Exception.class)
     public PurchaseContract updateExecutionProgress(Long id, BigDecimal executedAmount, BigDecimal executedPercent) {
-        PurchaseContract contract = contractMapper.findById(id);
-        if (contract == null) {
-            throw new IllegalArgumentException("合同不存在");
-        }
+        PurchaseContract contract = requireContract(id);
 
         contractMapper.updateExecutionProgress(id, executedAmount, executedPercent);
         return contractMapper.findById(id);
@@ -115,11 +120,13 @@ public class PurchaseContractServiceImpl implements PurchaseContractService {
     @Override
     @Transactional(rollbackFor = Exception.class)
     public PurchaseContract completeContract(Long id) {
-        PurchaseContract contract = contractMapper.findById(id);
-        if (contract == null) {
-            throw new IllegalArgumentException("合同不存在");
-        }
+        PurchaseContract contract = requireContract(id);
 
+        // 只有生效中的合同可完成
+        if (contract.getContractStatus() != ContractStatus.ACTIVE) {
+            throw BusinessException.badRequest("只有生效中状态的合同可以完成，当前状态: "
+                    + statusText(contract.getContractStatus()));
+        }
         contract.setContractStatus(ContractStatus.COMPLETED);
         contractMapper.updateStatus(id, ContractStatus.COMPLETED.name(), LocalDateTime.now());
         contractMapper.updateCompletionTime(id, LocalDateTime.now());
@@ -130,11 +137,15 @@ public class PurchaseContractServiceImpl implements PurchaseContractService {
     @Override
     @Transactional(rollbackFor = Exception.class)
     public PurchaseContract terminateContract(Long id, String reason) {
-        PurchaseContract contract = contractMapper.findById(id);
-        if (contract == null) {
-            throw new IllegalArgumentException("合同不存在");
-        }
+        PurchaseContract contract = requireContract(id);
 
+        // 已归档/已终止/已完成是终态，不能再终止（原先无条件门控）
+        if (contract.getContractStatus() == ContractStatus.ARCHIVED
+                || contract.getContractStatus() == ContractStatus.TERMINATED
+                || contract.getContractStatus() == ContractStatus.COMPLETED) {
+            throw BusinessException.badRequest("合同当前状态不可终止: "
+                    + statusText(contract.getContractStatus()));
+        }
         contract.setContractStatus(ContractStatus.TERMINATED);
         contractMapper.updateStatus(id, ContractStatus.TERMINATED.name(), LocalDateTime.now());
         contractMapper.updateTerminationInfo(id, LocalDateTime.now(), reason);
@@ -145,11 +156,15 @@ public class PurchaseContractServiceImpl implements PurchaseContractService {
     @Override
     @Transactional(rollbackFor = Exception.class)
     public PurchaseContract archiveContract(Long id, String archiveNo, String reason) {
-        PurchaseContract contract = contractMapper.findById(id);
-        if (contract == null) {
-            throw new IllegalArgumentException("合同不存在");
-        }
+        PurchaseContract contract = requireContract(id);
 
+        // 必须是已决策过的合同才能归档：草稿/待审批不可归档，且归档后不可重复归档
+        if (contract.getContractStatus() == ContractStatus.DRAFT
+                || contract.getContractStatus() == ContractStatus.PENDING_APPROVAL
+                || contract.getContractStatus() == ContractStatus.ARCHIVED) {
+            throw BusinessException.badRequest("合同当前状态不可归档: "
+                    + statusText(contract.getContractStatus()));
+        }
         contract.setContractStatus(ContractStatus.ARCHIVED);
         contractMapper.updateStatus(id, ContractStatus.ARCHIVED.name(), LocalDateTime.now());
         contractMapper.updateArchiveInfo(id, archiveNo, LocalDateTime.now());
@@ -225,10 +240,7 @@ public class PurchaseContractServiceImpl implements PurchaseContractService {
     @Override
     @Transactional(rollbackFor = Exception.class)
     public PurchaseContract renewContract(Long id, int extendMonths, String reason) {
-        PurchaseContract contract = contractMapper.findById(id);
-        if (contract == null) {
-            throw new IllegalArgumentException("合同不存在");
-        }
+        PurchaseContract contract = requireContract(id);
 
         PurchaseContract newContract = new PurchaseContract();
         newContract.setContractNo(generateContractNo());
@@ -253,10 +265,7 @@ public class PurchaseContractServiceImpl implements PurchaseContractService {
     @Override
     @Transactional(rollbackFor = Exception.class)
     public PurchaseContract modifyContract(Long id, String modificationReason, String detail) {
-        PurchaseContract contract = contractMapper.findById(id);
-        if (contract == null) {
-            throw new IllegalArgumentException("合同不存在");
-        }
+        PurchaseContract contract = requireContract(id);
 
         contract.setModificationNo("MOD-" + System.currentTimeMillis());
         contract.setModificationReason(modificationReason);
@@ -315,10 +324,10 @@ public class PurchaseContractServiceImpl implements PurchaseContractService {
     @Transactional(rollbackFor = Exception.class)
     public PurchaseContract createContract(PurchaseContract contract) {
         if (contract.getContractTitle() == null || contract.getContractTitle().isBlank()) {
-            throw new IllegalArgumentException("合同标题不能为空");
+            throw BusinessException.badRequest("合同标题不能为空");
         }
         if (contract.getSupplierId() == null) {
-            throw new IllegalArgumentException("供应商不能为空");
+            throw BusinessException.badRequest("供应商不能为空");
         }
         if (contract.getContractNo() == null || contract.getContractNo().isBlank()) {
             contract.setContractNo(generateContractNo());
@@ -345,11 +354,11 @@ public class PurchaseContractServiceImpl implements PurchaseContractService {
     public PurchaseContract updateContract(Long id, PurchaseContract contract) {
         PurchaseContract existing = contractMapper.findById(id);
         if (existing == null) {
-            throw new IllegalArgumentException("合同不存在");
+            throw BusinessException.notFound("合同不存在");
         }
         if (existing.getContractStatus() != ContractStatus.DRAFT
                 && existing.getContractStatus() != ContractStatus.REJECTED) {
-            throw new IllegalStateException("只有草稿或已驳回状态的合同可以编辑");
+            throw BusinessException.badRequest("只有草稿或已驳回状态的合同可以编辑，当前状态: " + statusText(existing.getContractStatus()));
         }
         contract.setId(id);
         // 编号与状态不由编辑接口改写（状态只能经 submit/approve/terminate 等流转）
@@ -364,13 +373,27 @@ public class PurchaseContractServiceImpl implements PurchaseContractService {
     public void deleteContract(Long id) {
         PurchaseContract existing = contractMapper.findById(id);
         if (existing == null) {
-            throw new IllegalArgumentException("合同不存在");
+            throw BusinessException.notFound("合同不存在");
         }
         if (existing.getContractStatus() != ContractStatus.DRAFT) {
-            throw new IllegalStateException("只有草稿状态的合同可以删除");
+            throw BusinessException.badRequest("只有草稿状态的合同可以删除，当前状态: " + statusText(existing.getContractStatus()));
         }
         // 先删明细再删主表：本表无外键约束，不做这一步会留下孤儿明细
         itemMapper.deleteByContractId(id);
         contractMapper.deleteById(id);
+    }
+
+    /** 查合同，不存在抛 404（原先每个方法各写一遍 IllegalArgumentException） */
+    private PurchaseContract requireContract(Long id) {
+        PurchaseContract contract = contractMapper.findById(id);
+        if (contract == null) {
+            throw BusinessException.notFound("合同不存在");
+        }
+        return contract;
+    }
+
+    /** 状态 → 中文描述（拒绝文案用） */
+    private String statusText(ContractStatus status) {
+        return status == null ? "未知" : status.getDescription();
     }
 }

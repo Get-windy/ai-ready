@@ -20,7 +20,6 @@ export interface BatchNumber {
   batchStatus: string
   totalQuantity: number
   availableQuantity: number
-  reservedQuantity: number
   sourceType?: string
   sourceRefNo?: string
   warehouseId?: number

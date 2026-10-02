@@ -395,7 +395,6 @@ public class BatchNumberController {
         batch.setBatchStatus(request.getBatchStatus());
         batch.setTotalQuantity(request.getTotalQuantity());
         batch.setAvailableQuantity(request.getAvailableQuantity());
-        batch.setReservedQuantity(request.getReservedQuantity());
         batch.setSourceType(request.getSourceType());
         batch.setSourceRefNo(request.getSourceRefNo());
         batch.setWarehouseId(request.getWarehouseId());

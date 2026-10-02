@@ -169,7 +169,7 @@
               >
                 <span class="search-label">手写签名</span>
                 <a-select
-                  v-model:value="searchForm.hasSignature"
+                  v-model:value="hasSignatureModel"
                   placeholder="全部"
                   size="small"
                   style="width: 100px"
@@ -184,7 +184,7 @@
               >
                 <span class="search-label">签收照片</span>
                 <a-select
-                  v-model:value="searchForm.hasPhoto"
+                  v-model:value="hasPhotoModel"
                   placeholder="全部"
                   size="small"
                   style="width: 100px"
@@ -614,7 +614,9 @@ const AUDIT_MAP: Record<number, { label: string; color: string }> = {
 const AUDIT_OPTIONS = [
   { label: '待审核', value: 0 }, { label: '已通过', value: 1 }, { label: '已驳回', value: 2 },
 ]
-const YES_NO_OPTIONS = [{ label: '有', value: true }, { label: '无', value: false }]
+// a-select 的 value 类型（SelectValue）不含 boolean，选项值与 v-model 用字符串代理，
+// 回填到 searchForm 时仍还原为 boolean（请求参数不变）
+const YES_NO_OPTIONS: { label: string; value: string }[] = [{ label: '有', value: 'true' }, { label: '无', value: 'false' }]
 
 // ═══ 状态 ═══
 const loading = ref(false)
@@ -634,6 +636,16 @@ const searchForm = reactive({
   onlyWarning: false,
   hasSignature: undefined as boolean | undefined,
   hasPhoto: undefined as boolean | undefined,
+})
+
+/** a-select 不接受 boolean 值，这里做字符串 ↔ boolean 代理（searchForm 与请求参数保持 boolean 不变） */
+const hasSignatureModel = computed<string | undefined>({
+  get: () => (searchForm.hasSignature === undefined ? undefined : String(searchForm.hasSignature)),
+  set: (v) => { searchForm.hasSignature = v === undefined ? undefined : v === 'true' },
+})
+const hasPhotoModel = computed<string | undefined>({
+  get: () => (searchForm.hasPhoto === undefined ? undefined : String(searchForm.hasPhoto)),
+  set: (v) => { searchForm.hasPhoto = v === undefined ? undefined : v === 'true' },
 })
 const signTimeRange = ref<[string, string] | undefined>()
 

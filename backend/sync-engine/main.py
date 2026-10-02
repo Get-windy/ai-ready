@@ -32,11 +32,18 @@ from logger import setup_logger
 
 async def run_once_legacy(
     bill_types: Optional[List[str]],
+    full: bool = False,
 ) -> None:
     """
     传统单租户模式：使用环境变量中的 SOURCE_USERNAME/PASSWORD 执行同步
 
     仅在没有 sync_data_source 表或需要测试单个配置时使用。
+
+    :param full: **强制全量重拉**，不看增量水位。补历史数据（例如给早年导入的单据
+        回填明细）必须用它：默认的 incremental 会先查 `get_last_sync_time`，
+        而 once 模式用的是 `SOURCE_CONFIG_ID`（默认 0）—— 第一次跑完就留下了
+        sync_history，第二次起水位生效、直接"成功=0 条"，看起来跑通了其实一条没重拉
+        （2026-09-30 实测踩到）。
     """
     from adapters.sources import create_source
     from adapters.targets.ai_ready import AiReadyTargetAdapter
@@ -82,10 +89,12 @@ async def run_once_legacy(
 
     try:
         await source.authenticate()
-        results = await pipeline.run_incremental_sync(bill_types)
+        results = (await pipeline.run_full_sync(bill_types) if full
+                   else await pipeline.run_incremental_sync(bill_types))
         total_success = sum(r.success_count for r in results.values())
         total_failed = sum(r.failed_count for r in results.values())
-        logger.info("同步完成: 成功={}, 失败={}", total_success, total_failed)
+        logger.info("同步完成{}: 成功={}, 失败={}", "（全量重拉）" if full else "",
+                    total_success, total_failed)
     finally:
         await source.close()
         await target.close()
@@ -165,6 +174,11 @@ def _parse_args() -> argparse.Namespace:
         nargs="*",
         help="要同步的单据类型代码（仅 once 模式有效）",
     )
+    parser.add_argument(
+        "--full",
+        action="store_true",
+        help="仅 once 模式：强制全量重拉，不看增量水位（补历史数据/回填明细时用）",
+    )
     return parser.parse_args()
 
 
@@ -178,7 +192,7 @@ async def main() -> None:
     if args.mode == "daemon":
         await run_daemon()
     elif args.mode == "once":
-        await run_once_legacy(args.bill_types)
+        await run_once_legacy(args.bill_types, full=args.full)
     else:
         await run_multi_tenant(args.mode)
 

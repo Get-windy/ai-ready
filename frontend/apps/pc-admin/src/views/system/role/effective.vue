@@ -138,19 +138,19 @@
                   <span
                     class="field-cell__value"
                     :title="'点击去该角色的权限页修改'"
-                    @click="goRoleFieldRule(column.roleId)"
+                    @click="goRoleFieldRule(asFieldColumn(column).roleId)"
                   >
-                    <template v-if="!record[column.dataIndex]">
+                    <template v-if="!record[asFieldColumn(column).dataIndex]">
                       <a-tag>未配置</a-tag>
                     </template>
-                    <template v-else-if="record[column.dataIndex].visible === 0">
+                    <template v-else-if="record[asFieldColumn(column).dataIndex].visible === 0">
                       <a-tag color="red">
                         隐藏
                       </a-tag>
                     </template>
-                    <template v-else-if="record[column.dataIndex].maskType && record[column.dataIndex].maskType !== 'NONE'">
+                    <template v-else-if="record[asFieldColumn(column).dataIndex].maskType && record[asFieldColumn(column).dataIndex].maskType !== 'NONE'">
                       <a-tag color="orange">
-                        {{ maskLabel(record[column.dataIndex].maskType) }}
+                        {{ maskLabel(record[asFieldColumn(column).dataIndex].maskType) }}
                       </a-tag>
                     </template>
                     <template v-else>
@@ -356,6 +356,14 @@ async function loadFieldMatrix() {
   } finally {
     fieldLoading.value = false
   }
+}
+
+/**
+ * a-table 插槽的 column 被 antd 推断为 ColumnType（dataIndex 为联合类型、且不认识本页额外挂的 roleId），
+ * 本页列定义必为字符串 dataIndex + roleId，此处收窄（运行时即同一对象）
+ */
+function asFieldColumn(column: any): { dataIndex: string; roleId?: string } {
+  return column as { dataIndex: string; roleId?: string }
 }
 
 /** 点格子 → 该角色的权限页「高级」分组（保存是全量覆盖，故不在矩阵里直改） */

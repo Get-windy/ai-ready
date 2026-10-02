@@ -8,6 +8,7 @@ import cn.aiedge.erp.purchase.dto.PurchaseOrderStatisticsDTO;
 import cn.aiedge.erp.purchase.entity.*;
 import cn.aiedge.erp.purchase.mapper.*;
 import cn.aiedge.erp.purchase.service.PurchaseOrderService;
+import cn.aiedge.erp.stock.service.UnitConversionRateResolver;
 import cn.dev33.satoken.stp.StpUtil;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
@@ -53,6 +54,9 @@ public class PurchaseOrderServiceImpl extends ServiceImpl<PurchaseOrderMapper, P
     /** 审批门面（影子模式）：core-api 有引擎实现时可选注入，无实现时保持原行为 */
     private final ObjectProvider<ApprovalFacade> approvalFacadeProvider;
 
+    /** 换算率快照解析器（审计 A7）：采购订单行建单/改单时把当时的档案换算率写死 */
+    private final UnitConversionRateResolver unitConversionRateResolver;
+
     @Override
     @Transactional(rollbackFor = Exception.class)
     public Long createOrder(PurchaseOrderDTO dto) {
@@ -89,8 +93,11 @@ public class PurchaseOrderServiceImpl extends ServiceImpl<PurchaseOrderMapper, P
         if (existing == null) {
             throw BusinessException.notFound("订单不存在");
         }
-        if (existing.getStatus() > 1) {
-            throw BusinessException.badRequest("订单已审批，无法修改");
+        // 只有草稿可改（原条件为 status > 1，即待审批(1)也可改，与销售订单同型）。
+        // 待审批可改 = 审批人看到的和批准的不是同一份（改单不重新走审批）。合法解锁回路：
+        // 审批人驳回 → 回草稿(0) → 改 → 重提。前端表单 lockWhen 已是 status !== 0，此处单边跟上。
+        if (existing.getStatus() != 0) {
+            throw BusinessException.badRequest("只有草稿状态的订单可以修改，待审批/已审批订单请先驳回再改");
         }
 
         PurchaseOrder order = dto.getOrder();
@@ -273,6 +280,11 @@ public class PurchaseOrderServiceImpl extends ServiceImpl<PurchaseOrderMapper, P
         if (order == null) {
             throw BusinessException.notFound("订单不存在");
         }
+        // 与 approve 同口径（原先 reject 无状态前置）：非待审批的订单也能被驳回，
+        // 把已审批/已取消的单子直接改回草稿，且不留任何抵触点。
+        if (order.getStatus() != 1) {
+            throw BusinessException.badRequest("订单不在待审批状态");
+        }
 
         // 第三期（影子转正式）：存在在途引擎实例时由引擎驱动驳回（终态由回调回写）
         if (tryDriveEngineApproval(orderId, "reject", reason)) {
@@ -396,6 +408,12 @@ public class PurchaseOrderServiceImpl extends ServiceImpl<PurchaseOrderMapper, P
             int lineNo = 1;
             for (PurchaseOrderItem item : dto.getItems()) {
                 item.setId(null).setOrderId(orderId).setLineNo(lineNo++);
+                // 换算率快照（审计 A7）：建单/改单时把「当时的」档案换算率写死进行。
+                // 前端未带快照（历史前端/导入）时按「商品 + 计价单位」解析；解析不出保持 NULL
+                // （NULL 语义 = 无快照，读取退回解析 conversion_relation 的旧口径，不猜）。
+                if (item.getConversionRate() == null) {
+                    item.setConversionRate(unitConversionRateResolver.resolveRate(item.getProductId(), item.getUnit()));
+                }
                 orderItemMapper.insert(item);
             }
         }
@@ -434,6 +452,12 @@ public class PurchaseOrderServiceImpl extends ServiceImpl<PurchaseOrderMapper, P
             int lineNo = 1;
             for (PurchaseOrderItem item : dto.getItems()) {
                 item.setId(null).setOrderId(orderId).setLineNo(lineNo++);
+                // 换算率快照（审计 A7）：建单/改单时把「当时的」档案换算率写死进行。
+                // 前端未带快照（历史前端/导入）时按「商品 + 计价单位」解析；解析不出保持 NULL
+                // （NULL 语义 = 无快照，读取退回解析 conversion_relation 的旧口径，不猜）。
+                if (item.getConversionRate() == null) {
+                    item.setConversionRate(unitConversionRateResolver.resolveRate(item.getProductId(), item.getUnit()));
+                }
                 orderItemMapper.insert(item);
             }
         }

@@ -264,6 +264,7 @@ import type { DetailColumnConfig } from '@/components/BillFormPage/BillDetailTab
 import StandardPagination from '@/components/Pagination/Pagination.vue'
 import PageConfigPanel from '@/components/PageConfigPanel/index.vue'
 import { tenantQuotaApi, tenantApi, type TenantQuotaInfo, type TenantInfo } from '@/api/tenant'
+import type { RuleObject } from 'ant-design-vue/es/form'
 
 defineOptions({ name: 'AdminTenantQuota' })
 
@@ -367,7 +368,7 @@ const emptyForm = (): QuotaEditForm => ({
   maxApiCalls: 10000,
 })
 const editForm = reactive<QuotaEditForm>(emptyForm())
-const formRules = {
+const formRules: Record<string, RuleObject | RuleObject[]> = {
   tenantId: [{ required: true, message: '请选择租户', trigger: 'change' }],
 }
 

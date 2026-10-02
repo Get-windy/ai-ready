@@ -273,9 +273,10 @@ public class PaymentController {
 
     @SaCheckPermission("finance:payment:delete")
     @DeleteMapping("/batch")
-    @Operation(summary = "批量删除付款单")
+    @Operation(summary = "批量删除付款单（逐个校验状态，仅草稿可删）")
     public boolean batchDelete(@RequestBody List<Long> ids) {
-        return paymentService.removeBatchByIds(ids);
+        // 原先直接 removeBatchByIds：绕过状态校验，已审批/已核销单据也能被删且明细不级联
+        return paymentService.deletePayments(ids);
     }
 
     @SaCheckPermission("finance:payment:create")

@@ -231,7 +231,7 @@ const { printDialogRef, printData, handlePrint: handlePrintF8 } = useListPrint({
   // 列是 computed（随 Tab / 列配置变），静态生成器写不进模板 → 明确按数据列打
   useDataColumns: true,
   title: 'BOM 清单',
-  columns: () => vxeColumns,
+  columns: () => vxeColumns.value,
   rows: () => tableData.value,
   emptyTip: '没有可打印的数据',
 })

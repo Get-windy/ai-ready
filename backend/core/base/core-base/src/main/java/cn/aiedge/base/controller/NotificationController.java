@@ -89,6 +89,24 @@ public class NotificationController {
         return wrapper;
     }
 
+    /**
+     * 取「本人的」通知 —— 按 id 的端点唯一的取数口径。
+     *
+     * <p>为什么必须带 receiverId：分页/列表/未读统计一直按 receiverId 过滤，
+     * 而详情、标记已读、删除、批删此前只吃原始 id，前后自相矛盾 ⇒
+     * 同租户内任意用户可读/改/删<b>他人</b>通知（BOLA 越权）。
+     * 这里把 receiver_id 拼进条件，命中不到即视为「通知不存在」，
+     * <b>不</b>区分「真不存在」与「不是你的」，避免被用来探测他人消息 id。</p>
+     */
+    private SysMessage findOwnMessage(Long id) {
+        if (id == null) {
+            return null;
+        }
+        return messageService.getOne(new LambdaQueryWrapper<SysMessage>()
+                .eq(SysMessage::getId, id)
+                .eq(SysMessage::getReceiverId, StpUtil.getLoginIdAsLong()));
+    }
+
     // ── API 端点 ─────────────────────────────────────────────
 
     @Operation(summary = "分页查询通知")
@@ -108,7 +126,7 @@ public class NotificationController {
     @Operation(summary = "获取通知详情")
     @GetMapping("/{id}")
     public Result<NotificationVO> getById(@PathVariable Long id) {
-        SysMessage msg = messageService.getById(id);
+        SysMessage msg = findOwnMessage(id);
         if (msg == null) {
             return Result.fail(404, "通知不存在");
         }
@@ -151,6 +169,10 @@ public class NotificationController {
     @Operation(summary = "标记已读")
     @PutMapping("/{id}/read")
     public Result<Void> markAsRead(@PathVariable Long id) {
+        // 先验归属再落库：markAsRead 是 mapper 直更，不带 receiver 条件
+        if (findOwnMessage(id) == null) {
+            return Result.fail(404, "通知不存在");
+        }
         messageService.markAsRead(id);
         return Result.ok();
     }
@@ -170,6 +192,9 @@ public class NotificationController {
     @Operation(summary = "删除通知")
     @DeleteMapping("/{id}")
     public Result<Void> delete(@PathVariable Long id) {
+        if (findOwnMessage(id) == null) {
+            return Result.fail(404, "通知不存在");
+        }
         messageService.removeById(id);
         return Result.ok();
     }
@@ -177,9 +202,13 @@ public class NotificationController {
     @Operation(summary = "批量删除通知")
     @DeleteMapping("/batch")
     public Result<Void> batchDelete(@RequestBody List<Long> ids) {
-        if (ids != null && !ids.isEmpty()) {
-            messageService.removeByIds(ids);
+        if (ids == null || ids.isEmpty()) {
+            return Result.ok();
         }
+        // 带 receiver 条件批量删：别人的 id 混进来时静默跳过，不会被删
+        messageService.remove(new LambdaQueryWrapper<SysMessage>()
+                .in(SysMessage::getId, ids)
+                .eq(SysMessage::getReceiverId, StpUtil.getLoginIdAsLong()));
         return Result.ok();
     }
 }

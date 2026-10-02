@@ -69,7 +69,7 @@
               v-permission="'tenant-admin:sod-rule:update'"
               type="link"
               size="small"
-              @click="openEdit(record)"
+              @click="openEdit(asSodRule(record))"
             >
               编辑
             </a-button>
@@ -78,7 +78,7 @@
               type="link"
               size="small"
               danger
-              @click="handleRemove(record)"
+              @click="handleRemove(asSodRule(record))"
             >
               删除
             </a-button>
@@ -166,6 +166,7 @@ import { PlusOutlined } from '@ant-design/icons-vue'
 import { sodRuleApi, type SodRule } from '@/api/sodRule'
 import { roleApi } from '@/api/role'
 import { useUserStore } from '@/stores/user'
+import type { RuleObject } from 'ant-design-vue/es/form'
 
 const userStore = useUserStore()
 
@@ -186,7 +187,7 @@ const form = reactive({
   description: '',
 })
 
-const formRules = {
+const formRules: Record<string, RuleObject | RuleObject[]> = {
   ruleName: { required: true, message: '请输入规则名称', trigger: 'blur' },
   conflictRoleIds: {
     validator: () => (form.roleIds.length >= 2 ? Promise.resolve() : Promise.reject('互斥角色至少选择两个')),
@@ -251,6 +252,11 @@ function openCreate() {
   form.status = 1
   form.description = ''
   modalVisible.value = true
+}
+
+/** 表格 slot 的 record 由 antdv 推断为 Record<string, any>，此处收窄回 SodRule（运行时即同一对象） */
+function asSodRule(record: Record<string, any>): SodRule {
+  return record as SodRule
 }
 
 function openEdit(record: SodRule) {

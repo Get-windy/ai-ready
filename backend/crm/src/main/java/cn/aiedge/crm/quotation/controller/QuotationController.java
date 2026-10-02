@@ -258,14 +258,17 @@ public class QuotationController {
     @DeleteMapping("/{id}")
     @Operation(summary = "删除报价单")
     public boolean delete(@PathVariable Long id) {
-        return quotationService.removeById(id);
+        // 原先直接 removeById：非草稿报价单也能被删，且明细不级联 —— 与 /batch 入口不对称。
+        quotationService.deleteQuotation(id);
+        return true;
     }
 
     @SaCheckPermission("crm:quotation:delete")
     @DeleteMapping("/batch")
-    @Operation(summary = "批量删除报价单")
+    @Operation(summary = "批量删除报价单（逐个校验状态，仅草稿可删）")
     public boolean batchDelete(@RequestBody List<Long> ids) {
-        return quotationService.removeBatchByIds(ids);
+        // 原先直接 removeBatchByIds：非草稿报价单也能被删，且明细不级联
+        return quotationService.deleteQuotations(ids);
     }
 
     @SaCheckPermission("crm:quotation:downloadpdf")

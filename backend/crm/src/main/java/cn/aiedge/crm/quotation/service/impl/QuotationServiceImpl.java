@@ -576,4 +576,47 @@ public class QuotationServiceImpl extends ServiceImpl<QuotationMapper, Quotation
             }
         }
     }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public void deleteQuotation(Long quotationId) {
+        Quotation quotation = getById(quotationId);
+        if (quotation == null) {
+            throw BusinessException.notFound("报价单不存在");
+        }
+        // 只有草稿可删：已审批/已发送/已转订单的报价单是对客承诺或已有下游单据
+        if (!QuotationStatus.DRAFT.getCode().equals(quotation.getStatus())) {
+            throw BusinessException.badRequest("只有草稿状态的报价单才能删除，当前状态: "
+                    + quotationStatusText(quotation.getStatus()));
+        }
+        // 级联软删明细，避免孤儿明细
+        quotationItemMapper.delete(new LambdaQueryWrapper<QuotationItem>()
+                .eq(QuotationItem::getQuotationId, quotationId));
+        removeById(quotationId);
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public boolean deleteQuotations(List<Long> ids) {
+        if (ids == null || ids.isEmpty()) {
+            return false;
+        }
+        for (Long id : ids) {
+            deleteQuotation(id);
+        }
+        return true;
+    }
+
+    /** 状态码 → 中文描述（删除失败文案用） */
+    private String quotationStatusText(Integer status) {
+        if (status == null) {
+            return "未知";
+        }
+        for (QuotationStatus s : QuotationStatus.values()) {
+            if (s.getCode().equals(status)) {
+                return s.getDesc();
+            }
+        }
+        return "未知(" + status + ")";
+    }
 }

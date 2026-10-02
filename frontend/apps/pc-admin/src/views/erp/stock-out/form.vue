@@ -64,7 +64,7 @@
         :basic-info-fields="basicInfoFields"
         :summary="summaryConfig"
         :footer="footerConfig"
-        :mode="pageMode"
+        :mode="isLocked ? 'view' : undefined"
         @action="handleAction"
         @field-change="handleFieldChange"
         @draft="handleSaveDraft"
@@ -97,6 +97,7 @@
                   type="link"
                   size="small"
                   class="action-add-btn"
+                  :disabled="isLocked"
                   @click="handleInsertProduct(index)"
                 >
                   <PlusCircleOutlined />
@@ -105,6 +106,7 @@
                   type="link"
                   size="small"
                   class="action-del-btn"
+                  :disabled="isLocked"
                   @click="handleRemoveProduct(index)"
                 >
                   <MinusCircleOutlined />
@@ -123,6 +125,7 @@
                 size="small"
                 class="remark-input"
                 placeholder="请输入单据备注"
+                :disabled="isLocked"
               />
             </div>
           </div>
@@ -267,11 +270,7 @@ const STOCK_OUT_STATUS_MAP: Record<number, { text: string; color: string }> = {
 }
 
 // ── 页面模式 ──
-const route = useRouter().currentRoute
-const pageMode = computed<'create' | 'edit' | 'view'>(() => {
-  const id = route.value.params.id || route.value.query.id
-  return id ? 'edit' : 'create'
-})
+// 编辑/只读由 useBillForm 的 lockWhen → isLocked 决定（非草稿整页只读），不再本地推断
 
 // ── API 包装：保存+提交两步合一 ──
 async function createWithStatus(data: any) {
@@ -300,6 +299,7 @@ const {
   saving,
   optionRefs,
   effectiveMode,
+  isLocked,
   handleAddProduct,
   handleRemoveProduct,
   handleFieldChange: baseFieldChange,
@@ -376,6 +376,8 @@ const {
       fd.handlerName = u?.name || ''
     }
   },
+  // 非草稿单据 = 已进入审批/执行流程：前端整页只读（后端同样拒绝修改）
+  lockWhen: fd => !!fd?.id && Number(fd?.status ?? 0) !== 0,
   transformPayload: (fd, status) => ({
     status,
     stockOutType: fd.stockOutType ?? 5,
@@ -426,7 +428,7 @@ if (formData.status === undefined) formData.status = 0
 const currentStatus = computed(() => Number(formData.status ?? 0))
 const statusText = computed(() => STOCK_OUT_STATUS_MAP[currentStatus.value]?.text || '草稿')
 const statusColor = computed(() => STOCK_OUT_STATUS_MAP[currentStatus.value]?.color || 'default')
-const isLocked = computed(() => effectiveMode.value === 'edit' && currentStatus.value !== 0)
+// isLocked 由 useBillForm 的 lockWhen 提供（非草稿 = 整页只读），此处不再本地定义
 const currentStockOutTypeText = computed(() => STOCK_OUT_TYPE_MAP[formData.stockOutType] || '其他')
 
 // ── 头部配置 ──
@@ -548,7 +550,7 @@ const footerConfig = computed<BillFooterConfig>(() => ({
   amountHighlight: true,
   draftBtnText: isLocked.value ? undefined : '保存草稿',
   draftShortcut: isLocked.value ? undefined : 'Ctrl+S',
-  primaryBtnText: isLocked.value ? '提交审批' : '提交审批',
+  primaryBtnText: isLocked.value ? undefined : '提交审批',
   primaryShortcut: isLocked.value ? undefined : 'Ctrl+Enter',
   saving: saving.value,
 }))

@@ -19,6 +19,15 @@ public class RefundRequest extends BaseEntity {
     /** 支付请求ID */
     private Long paymentId;
 
+    /** 业务来源类型：MALL_ORDER=商城订单；支付中心自建退款为空（迁移 V11.576.0 补列） */
+    private String bizType;
+
+    /** 业务来源单据ID（与 bizType 配套） */
+    private Long bizId;
+
+    /** 业务来源单号快照（便于退款管理页直接展示） */
+    private String bizNo;
+
     /** 退款金额 */
     private BigDecimal amount;
 

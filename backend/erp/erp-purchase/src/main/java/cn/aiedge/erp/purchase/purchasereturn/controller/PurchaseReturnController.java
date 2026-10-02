@@ -188,9 +188,10 @@ public class PurchaseReturnController {
 
     @SaCheckPermission("purchase:return:delete")
     @DeleteMapping("/batch")
-    @Operation(summary = "批量删除退货单")
+    @Operation(summary = "批量删除退货单（逐个校验状态，仅草稿可删）")
     public boolean batchDelete(@RequestBody List<Long> ids) {
-        return purchaseReturnService.removeBatchByIds(ids);
+        // 原先直接 removeBatchByIds：绕过状态校验，已审批/已完成单据也能被删且明细不级联
+        return purchaseReturnService.deleteReturns(ids);
     }
 
     @SaCheckPermission("purchase:return:export")

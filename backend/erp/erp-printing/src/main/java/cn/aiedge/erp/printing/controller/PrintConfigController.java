@@ -29,8 +29,13 @@ import java.util.Map;
  *
  * <p><b>为什么放在 {@code cn.aiedge.erp.printing} 包</b>：该包已在
  * {@code AiReadyApplication.scanBasePackages} 中装配（无需改启动类），且本页属打印域；
- * 打印引擎（模板/链路/客户端/任务）的既有端点 {@code /api/v1/print/*}、{@code /api/v2/print/*}
- * **一律直接复用**，本控制器不重复实现任何打印执行能力。</p>
+ * 打印引擎的既有端点 {@code /api/v2/print/*} **一律直接复用**，本控制器不重复实现任何打印执行能力。</p>
+ *
+ * <p>⚠️ {@code /api/v1/print/*} 已于 2026-10-01 **整链退役**（迁移 {@code V11.580.0}）：
+ * 4 个 v1 控制器 + 5 实体 + 5 Mapper + 4 对 Service 已物理删除，5 张 v1 表已 DROP。
+ * <b>勿新增指向 v1 的调用方</b>，请用 v2。本控制器与 {@code set_print_config} 表
+ * <b>不属于 v1</b>（表名不在 {@code erp_print_*} 命名空间，被 v2 的 {@code DocumentPrintServiceImpl}
+ * 与 {@code PrintBehaviorApplier} 使用）⇒ 保留。</p>
  *
  * <p><b>租户</b>：一律由服务端从 Sa-Token 会话解析（{@code MyBatisPlusConfig.getCurrentTenantIdValue()}），
  * 请求体与查询串里**都没有 tenantId** —— 客户端无从跨租户写入（开发文档 §6.1-1 / §10.1-12）。</p>

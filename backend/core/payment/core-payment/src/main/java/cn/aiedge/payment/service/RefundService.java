@@ -21,6 +21,25 @@ public interface RefundService {
     RefundRequest createRefund(Long paymentId, BigDecimal amount, String reason);
 
     /**
+     * 由业务单据发起退款（无支付请求记录的场景，如商城订单的线下退款登记）。
+     *
+     * <p>为什么要这条通道：{@link #createRefund} 要求 paymentId，而业务侧（商城订单）在当前
+     * 支付链路下**没有支付请求记录**（core-payment 的 createPayment 与各渠道实现均为桩），
+     * 因此历史实现退化为「只改订单状态 + 把退款金额写进 remark」，退款在《退款管理》里查不到。
+     * 本方法落一条带业务来源（bizType / bizId / bizNo）的退款请求，使退款可查、可对账。</p>
+     *
+     * <p>幂等保护：同一 (bizType, bizId) 下存在**未拒绝**的退款申请时抛业务异常，
+     * 与迁移 V11.576.0 的部分唯一索引 {@code uk_refund_request_biz} 形成双重防线。</p>
+     *
+     * @param bizType 业务来源类型（如 {@code MALL_ORDER}）
+     * @param bizId   业务来源单据ID
+     * @param bizNo   业务来源单号（快照，可为空）
+     * @param amount  退款金额（必须大于 0）
+     * @param reason  退款原因
+     */
+    RefundRequest createRefundForBusiness(String bizType, Long bizId, String bizNo, BigDecimal amount, String reason);
+
+    /**
      * 分页查询退款请求
      *
      * @param refundNo  退款单号 / 支付请求ID（模糊，可空）

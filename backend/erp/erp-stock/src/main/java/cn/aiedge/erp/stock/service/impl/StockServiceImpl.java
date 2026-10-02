@@ -1,5 +1,7 @@
 package cn.aiedge.erp.stock.service.impl;
 
+import cn.aiedge.base.audit.FieldChangeAuditRecorder;
+import cn.aiedge.base.audit.FieldChangeDiff;
 import cn.aiedge.erp.stock.controller.initial.InitialStockDTO;
 import cn.aiedge.erp.stock.entity.Product;
 import cn.aiedge.erp.stock.entity.Stock;
@@ -10,6 +12,7 @@ import cn.aiedge.erp.stock.mapper.WarehouseMapper;
 import cn.aiedge.erp.stock.service.StockService;
 import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
@@ -20,6 +23,7 @@ import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.Map;
 
 /**
  * 库存管理ServiceImpl
@@ -27,6 +31,7 @@ import java.util.List;
  * @author AI-Ready Team
  * @since 1.0.0
  */
+@Slf4j
 @Transactional(rollbackFor = Exception.class)
 @Service
 public class StockServiceImpl extends ServiceImpl<StockMapper, Stock> implements StockService {
@@ -57,6 +62,13 @@ public class StockServiceImpl extends ServiceImpl<StockMapper, Stock> implements
      */
     @Value("${stock.alert.low-stock-threshold:10}")
     private Integer defaultLowStockThreshold;
+
+    /** 字段级变更留痕（审计 B5）：把数量/单价的 before-after 写进 sys_oper_log.diff_data */
+    @Autowired
+    private FieldChangeAuditRecorder fieldChangeAuditRecorder;
+
+    /** 库存需要留痕的字段（审计 B5，刻意只覆盖数量与单价） */
+    private static final String[] AUDITED_FIELDS = {"quantity", "availableQuantity", "unitPrice"};
 
     @Override
     public Stock getStockDetail(Long productId, Long warehouseId) {
@@ -116,6 +128,8 @@ public class StockServiceImpl extends ServiceImpl<StockMapper, Stock> implements
             fillSnapshot(stock);
             return this.save(stock);
         } else {
+            // 审计 B5：写库前抓旧值（stock 会被原地修改）
+            Map<String, Object> beforeSnapshot = FieldChangeDiff.capture(stock, AUDITED_FIELDS);
             // 更新现有库存
             BigDecimal oldQty = stock.getQuantity() != null ? stock.getQuantity() : BigDecimal.ZERO;
             BigDecimal oldPrice = stock.getUnitPrice() != null ? stock.getUnitPrice() : BigDecimal.ZERO;
@@ -137,7 +151,26 @@ public class StockServiceImpl extends ServiceImpl<StockMapper, Stock> implements
             }
             // 顺带自愈历史空快照行（已完整的行不查库、不改值）
             fillSnapshot(stock);
-            return this.updateById(stock);
+            boolean updated = this.updateById(stock);
+            if (updated) {
+                recordStockFieldChange(stock, beforeSnapshot);
+            }
+            return updated;
+        }
+    }
+
+    /**
+     * 记录库存行数量/单价的变更（before/after → {@code sys_oper_log.diff_data}）。
+     */
+    private void recordStockFieldChange(Stock stock, Map<String, Object> before) {
+        try {
+            Map<String, Object> after = FieldChangeDiff.capture(stock, AUDITED_FIELDS);
+            String diff = FieldChangeDiff.diffJson(before, after, AUDITED_FIELDS);
+            fieldChangeAuditRecorder.recordFieldChange("库存", "变动",
+                    "StockServiceImpl.increaseStock", "erp_stock",
+                    stock.getId() != null ? String.valueOf(stock.getId()) : null, diff);
+        } catch (Exception e) {
+            log.warn("记录库存字段变更失败: stockId={}", stock.getId(), e);
         }
     }
 
@@ -169,7 +202,9 @@ public class StockServiceImpl extends ServiceImpl<StockMapper, Stock> implements
         Long productId = movement.getProductId();
         Long warehouseId = movement.getWarehouseId();
         BigDecimal qty = movement.getQuantity();
-        BigDecimal cost = movement.getUnitPrice() != null ? movement.getUnitPrice() : BigDecimal.ZERO;
+        // ⚠️ 成本为 null 的语义是「无可靠成本，不参与移动加权」，**绝不能按 0 兜底**——
+        //    0 会把已算对的加权均价直接稀释成错数（审计 R6，与 InventoryChangeEvent 的 null 语义一致）。
+        BigDecimal cost = movement.getUnitPrice();
 
         QueryWrapper<Stock> qw = new QueryWrapper<>();
         qw.eq("product_id", productId)
@@ -204,14 +239,21 @@ public class StockServiceImpl extends ServiceImpl<StockMapper, Stock> implements
         }
 
         BigDecimal oldQty = exist.getQuantity() != null ? exist.getQuantity() : BigDecimal.ZERO;
-        BigDecimal oldPrice = exist.getUnitPrice() != null ? exist.getUnitPrice() : BigDecimal.ZERO;
+        BigDecimal oldPrice = exist.getUnitPrice();
         BigDecimal newQty = oldQty.add(qty);
         // 移动加权平均成本核定：新单价 = (旧数量×旧单价 + 本次数量×核定单价) / 新数量
-        BigDecimal newPrice = cost;
-        if (oldQty.signum() > 0) {
-            BigDecimal totalCost = oldQty.multiply(oldPrice).add(qty.multiply(cost));
-            if (totalCost.signum() > 0 && newQty.signum() > 0) {
-                newPrice = totalCost.divide(newQty, 4, RoundingMode.HALF_UP);
+        // cost == null（本次无可靠成本）⇒ 保持原单价不动，不参与加权（审计 R6）。
+        BigDecimal newPrice = oldPrice;
+        if (cost != null) {
+            if (oldQty.signum() > 0 && oldPrice != null) {
+                BigDecimal totalCost = oldQty.multiply(oldPrice).add(qty.multiply(cost));
+                if (totalCost.signum() > 0 && newQty.signum() > 0) {
+                    newPrice = totalCost.divide(newQty, 4, RoundingMode.HALF_UP);
+                } else {
+                    newPrice = cost;
+                }
+            } else {
+                newPrice = cost;
             }
         }
         exist.setQuantity(newQty);
@@ -413,11 +455,27 @@ public class StockServiceImpl extends ServiceImpl<StockMapper, Stock> implements
                 dto.setInitialPeriodYear(java.time.LocalDate.now().getYear());
             }
             assertInitialPeriodEditable(dto.getInitialPeriodYear());
-            // 同商品 + 同仓库已存在期初行 → 走更新，避免重复期初行
+            // 同商品 + 同仓库的**在世库存行**（唯一索引口径，而非只看 is_initial=1）→ 走更新
             Stock existingStock = findInitialStock(dto.getProductId(), dto.getWarehouseId());
             if (existingStock != null) {
+                // ⚠️ 2026-10-01 审计 R1：原判据只看 is_initial = 1，与新加的唯一索引
+                //    uk_erp_stock_tenant_product_warehouse（product_id, warehouse_id WHERE deleted=0）
+                //    不是同一个键 —— 商品已有**日常库存行**时会判「不存在」→ INSERT → 撞索引 500。
+                //    现按索引键取行；若取到的是日常行，既不 INSERT（撞索引）也不覆盖
+                //    （会改掉真实台账），而是明确拒绝。「期初能否并进日常库存」属业务口径决策，未拍板不放行。
+                if (existingStock.getIsInitial() == null || existingStock.getIsInitial() != 1) {
+                    throw cn.aiedge.common.exception.BusinessException.badRequest(String.format(
+                            "商品「%s」在仓库「%s」已有日常库存（账面数量 %s），不能重复录入期初；"
+                                    + "期初仅用于开账前，如需调整库存请走出入库单据",
+                            dto.getProductName() != null ? dto.getProductName() : dto.getProductId(),
+                            dto.getWarehouseName() != null ? dto.getWarehouseName() : dto.getWarehouseId(),
+                            existingStock.getQuantity()));
+                }
                 applyInitialStockFields(existingStock, dto);
-                this.updateById(existingStock);
+                if (!this.updateById(existingStock)) {
+                    throw cn.aiedge.common.exception.BusinessException.badRequest(
+                            "期初库存已被并发修改，请刷新后重试");
+                }
                 continue;
             }
 
@@ -449,8 +507,11 @@ public class StockServiceImpl extends ServiceImpl<StockMapper, Stock> implements
         // ⚠️ 用 LambdaUpdateWrapper 显式 set 每一列：MyBatis-Plus 的 updateById **忽略 null 字段**，
         //    会导致「清空生产日期 / 有效期至 / 备注」静默失效（改了等于没改）。
         //    这里 null 也会被写入，因此「清空」是本页可表达的语义。
-        this.lambdaUpdate()
+        boolean updated = this.lambdaUpdate()
                 .eq(Stock::getId, initialStockDTO.getId())
+                // 乐观锁：链式 update 不经过 MyBatis-Plus 的 @Version 处理，须手工带期望版本并自增，
+                // 否则这条旁路写者对 version 无影响 ⇒ 乐观锁形同虚设（2026-10-01 审计 R4）
+                .eq(Stock::getVersion, existingStock.getVersion())
                 .set(Stock::getProductId, initialStockDTO.getProductId())
                 .set(Stock::getProductCode, initialStockDTO.getProductCode())
                 .set(Stock::getProductName, initialStockDTO.getProductName())
@@ -464,9 +525,15 @@ public class StockServiceImpl extends ServiceImpl<StockMapper, Stock> implements
                 .set(Stock::getProductionDate, initialStockDTO.getProductionDate())
                 .set(Stock::getValidityDate, initialStockDTO.getValidityDate())
                 .set(Stock::getRemark, initialStockDTO.getRemark())
+                .set(Stock::getVersion, (existingStock.getVersion() == null ? 0 : existingStock.getVersion()) + 1)
                 // updateTime 的自动填充只在 updateById 链路生效，此处手工补齐
                 .set(Stock::getUpdateTime, LocalDateTime.now())
                 .update();
+        // 返回 0 行 = 版本已变（并发改动）或行已被删：静默成功会掩盖「单据走完、库存没动」（审计 R3）
+        if (!updated) {
+            throw cn.aiedge.common.exception.BusinessException.badRequest(
+                    "期初库存更新失败：记录已被删除或正被他人修改，请刷新后重试（id=" + initialStockDTO.getId() + "）");
+        }
     }
 
     @Override
@@ -487,17 +554,25 @@ public class StockServiceImpl extends ServiceImpl<StockMapper, Stock> implements
     }
 
     /**
-     * 查询某商品在某仓库的期初库存行（未找到返回 null）
+     * 查询某商品在某仓库的**在世库存行**（未找到返回 null）。
+     *
+     * <p>⚠️ 判据必须与新加的唯一索引 {@code uk_erp_stock_tenant_product_warehouse}
+     * （{@code tenant_id, product_id, warehouse_id WHERE deleted = 0}）**对齐**，
+     * 而不是只看 {@code is_initial = 1}（2026-10-01 审计 R1）：
+     * {@code erp_stock} 是「商品 × 仓库」的单行汇总账（{@code recordStockIn} 也按同一个键取行），
+     * 期初行与日常行**不可能并存**。原先只查 is_initial = 1，遇到已有日常库存的商品会判
+     * 「不存在」→ INSERT → 撞唯一索引 → 页面 500。</p>
+     *
+     * <p>逻辑删除由 {@code @TableLogic} 自动追加 {@code deleted = 0}，无需显式写。</p>
      */
     private Stock findInitialStock(Long productId, Long warehouseId) {
         if (productId == null || warehouseId == null) {
             return null;
         }
         return lambdaQuery()
-                .eq(Stock::getIsInitial, 1)
                 .eq(Stock::getProductId, productId)
                 .eq(Stock::getWarehouseId, warehouseId)
-                .last("LIMIT 1")
+                .last("ORDER BY id LIMIT 1")
                 .one();
     }
 

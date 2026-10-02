@@ -171,6 +171,24 @@ service.interceptors.request.use(
 
 // ── 响应拦截器 ──────────────────────────────────────────
 
+/**
+ * 从错误响应体里取后端业务文案。
+ *
+ * <p>后端 `GlobalExceptionHandler` 把 `BusinessException` 按错误码映射成 HTTP 4xx/5xx，
+ * 响应体仍是 `{ code, message, data }` —— 可读原因在 `message` 里
+ * （例如「该往来单位已被业务单据引用，不能删除；请改用「停用」」）。
+ * 错误分支若不取它、只按状态码弹通用文案，业务原因就整段丢失。</p>
+ */
+function extractServerMessage(data: any): string {
+  if (!data) return ''
+  if (typeof data === 'string') return data
+  if (typeof data === 'object') {
+    const m = data.message ?? data.msg
+    return typeof m === 'string' ? m : ''
+  }
+  return ''
+}
+
 service.interceptors.response.use(
   (response: AxiosResponse<ApiResponse>) => {
     const url = `${response.config.baseURL || ''}${response.config.url || ''}`
@@ -311,6 +329,11 @@ service.interceptors.response.use(
     // 处理 HTTP 错误
     if (error.response) {
       const { status } = error.response
+      // 后端业务拒绝（BusinessException）会按错误码映射成 HTTP 4xx/5xx，此时**响应体里带着可读原因**
+      // （例如「该往来单位已被业务单据引用，不能删除；请改用「停用」」）。
+      // 原先这里只按状态码弹通用文案，把业务原因整段丢掉了 —— 用户只看到"请求错误 (400)"。
+      // 口径：**服务端有 message 就用它**，没有才回落到通用文案。
+      const serverMsg = extractServerMessage(error.response.data)
       switch (status) {
         case 401:
           if (!config?._skipAuthRefresh) {
@@ -329,16 +352,16 @@ service.interceptors.response.use(
           handleUnauthorized()
           break
         case 403:
-          message.error('拒绝访问')
+          message.error(serverMsg || '拒绝访问')
           break
         case 404:
-          message.error('请求资源不存在')
+          message.error(serverMsg || '请求资源不存在')
           break
         case 500:
-          message.error('服务器内部错误')
+          message.error(serverMsg || '服务器内部错误')
           break
         default:
-          message.error(`请求错误 (${status})`)
+          message.error(serverMsg || `请求错误 (${status})`)
       }
     } else if (error.code === 'ECONNABORTED') {
       message.error('请求超时，请稍后重试')
@@ -414,7 +437,7 @@ export const request = {
    *   request.get(url, params, options)     — 传查询参数 + 选项（含 _skipAuthRefresh, headers 等）
    *   request.get(url, options)             — 选项作为第二个参数（无查询参数但有选项）
    */
-  get<T = any>(url: string, paramsOrOptions?: any, options?: RequestOptions): Promise<any> {
+  get<T = any, R = any>(url: string, paramsOrOptions?: any, options?: RequestOptions): Promise<R> {
     // 判断 paramsOrOptions 是 params 对象还是 RequestOptions
     let params: any
     let opts: RequestOptions | undefined
@@ -446,32 +469,33 @@ export const request = {
     }
     if (opts?._skipAuthRefresh) config._skipAuthRefresh = true
 
-    return service.get(url, config)
+    // 第二个类型参数 R 对齐 axios 的「解包后的响应体」语义（不传时仍为 any，与旧行为一致）
+    return service.get<any, R>(url, config)
   },
 
-  post<T = any>(url: string, data?: any, options?: RequestOptions): Promise<any> {
+  post<T = any, R = any>(url: string, data?: any, options?: RequestOptions): Promise<R> {
     const config = buildConfig(options)
     if (options?._skipAuthRefresh) config._skipAuthRefresh = true
-    return service.post(url, data, config)
+    return service.post<any, R>(url, data, config)
   },
 
-  put<T = any>(url: string, data?: any, options?: RequestOptions): Promise<any> {
+  put<T = any, R = any>(url: string, data?: any, options?: RequestOptions): Promise<R> {
     const config = buildConfig(options)
     if (options?._skipAuthRefresh) config._skipAuthRefresh = true
-    return service.put(url, data, config)
+    return service.put<any, R>(url, data, config)
   },
 
-  delete<T = any>(url: string, options?: RequestOptions): Promise<any> {
+  delete<T = any, R = any>(url: string, options?: RequestOptions): Promise<R> {
     const config = buildConfig(options)
     if (options?._skipAuthRefresh) config._skipAuthRefresh = true
-    return service.delete(url, config)
+    return service.delete<any, R>(url, config)
   },
 
   /** PATCH 方法 */
-  patch<T = any>(url: string, data?: any, options?: RequestOptions): Promise<any> {
+  patch<T = any, R = any>(url: string, data?: any, options?: RequestOptions): Promise<R> {
     const config = buildConfig(options)
     if (options?._skipAuthRefresh) config._skipAuthRefresh = true
-    return service.patch(url, data, config)
+    return service.patch<any, R>(url, data, config)
   },
 
   /** 通用请求方法（直接调用 axios） */

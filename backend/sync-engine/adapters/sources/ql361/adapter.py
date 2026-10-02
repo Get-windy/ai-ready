@@ -67,6 +67,9 @@ class QL361SourceAdapter(SourceAdapter):
         self._username = username
         self._password = password
         self._base_url = base_url
+        # 是否**显式**给过清单。区分这一点很关键：没给过时「支持清单」应当是注册表全量，
+        # 而不是下面这份 4 条的兜底常量（见 get_supported_bill_types 的注释）。
+        self._bill_types_explicit = bool(bill_types)
         self._bill_types = bill_types or list(KNOWN_BILL_TYPES.keys())
 
         self._auth: Optional[QLAuthManager] = None
@@ -159,11 +162,20 @@ class QL361SourceAdapter(SourceAdapter):
         （2026-09-28 实测：配置 [604,605,504]，605 被静默跳过，日志里连一行提示都没有）。
 
         改为：优先用注册表声明的清单，注册表取不到才退回本文件的兜底常量。
+
+        ⚠️ 2026-09-30 补第二处：**没显式给过清单时**（`bill_types=None`，例如 `main.py --mode once`、
+        以及「测试连接」路径）应当返回**注册表全量**，而不是上面那份 4 条的兜底常量。
+        原实现把 `bill_types or list(KNOWN_BILL_TYPES.keys())` 的结果当"支持清单"，
+        于是 once 模式下面 `--bill-types 707` 会被判为"不被数据源支持"直接跳过 ——
+        与它自己注释里要消灭的「配置勾了 18 种只同步 4 种」是同一个坑的另一半。
         """
         from adapters.sources import SOURCE_REGISTRY
 
         spec = SOURCE_REGISTRY.get(self.name)
         catalogue = spec.bill_types if (spec and spec.bill_types) else KNOWN_BILL_TYPES
+
+        if not self._bill_types_explicit:
+            return dict(catalogue)
 
         result: Dict[str, str] = {}
         for bt in self._bill_types:

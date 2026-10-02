@@ -312,7 +312,9 @@ public class StockCostAdjustServiceImpl extends ServiceImpl<StockCostAdjustMappe
             return;
         }
         stock.setUnitPrice(newCost);
-        stockMapper.updateById(stock);
+        if (stockMapper.updateById(stock) == 0) {
+            throw BusinessException.badRequest("库存已被并发修改，请重试");
+        }
     }
 
     @Override

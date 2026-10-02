@@ -3,8 +3,19 @@
     class="form-page-container"
     style="height:100%;display:flex;flex-direction:column;"
   >
+    <!-- 已过账（非草稿）单据：整页只读，与后端「只有草稿状态的出库单可以修改」的校验对齐 -->
+    <a-alert
+      v-if="isLocked"
+      :message="`当前单据状态为「${statusText}」，已进入审批/执行流程，内容不可修改`"
+      type="warning"
+      show-icon
+      banner
+      style="flex-shrink:0"
+    />
     <BillFormPage
       v-model="formData"
+      :mode="isLocked ? 'view' : undefined"
+      style="flex:1;min-height:0"
       :header="headerConfig"
       :basic-info-fields="basicInfoFields"
       :tabs="tabsConfig"
@@ -26,6 +37,7 @@
           :summary-columns="tableSummaryColumns"
           storage-key="sale-outbound-form-detail-columns"
           global-config-key="sale-outbound-form-detail-columns"
+          :view-mode="isLocked"
           @cell-change="handleCellChange"
           @expand-change="onExpandChange"
           @open-select-modal="handleOpenProductSelectModal"
@@ -49,6 +61,7 @@
                   type="link"
                   size="small"
                   class="action-add-btn"
+                  :disabled="isLocked"
                   @click="handleInsertProduct(index)"
                 >
                   <PlusCircleOutlined />
@@ -57,6 +70,7 @@
                   type="link"
                   size="small"
                   class="action-del-btn"
+                  :disabled="isLocked"
                   @click="handleRemoveProduct(index)"
                 >
                   <MinusCircleOutlined />
@@ -69,6 +83,7 @@
                   type="link"
                   size="small"
                   class="action-add-btn"
+                  :disabled="isLocked"
                   @click="handleAddProduct()"
                 >
                   <PlusCircleOutlined />
@@ -96,6 +111,7 @@
               v-model:value="formData.remark"
               size="small"
               class="remark-input"
+              :disabled="isLocked"
             />
           </div>
           <div class="remark-row">
@@ -104,14 +120,19 @@
               v-model:value="formData.buyerRemark"
               size="small"
               class="remark-input"
+              :disabled="isLocked"
             />
           </div>
         </div>
         <div class="doc-info-row">
+          <span class="doc-info-item">单据状态 <a-tag
+            :color="statusColor"
+            size="small"
+          >{{ statusText }}</a-tag></span>
           <span class="doc-info-item">制单人 <a-tag
             color="blue"
             size="small"
-          >{{ currentUserName || '系统' }}</a-tag></span>
+          >{{ formData.creatorName || currentUserName || '系统' }}</a-tag></span>
           <span class="doc-info-item">制单时间 {{ formatNow() }}</span>
           <span class="doc-info-item">打印次数 {{ formData.printCount || 0 }}</span>
           <a-button
@@ -173,7 +194,7 @@
 import { computed, ref, onMounted } from 'vue'
 
 defineOptions({ name: 'SaleOutboundForm' })
-import { useRouter } from 'vue-router'
+import { useRouter, useRoute } from 'vue-router'
 import { message } from 'ant-design-vue'
 import {
   PrinterOutlined,
@@ -189,7 +210,7 @@ import BillDetailTable from '@/components/BillFormPage/BillDetailTable/index.vue
 import ProductSelectModal from '@/components/ProductSelectModal/index.vue'
 import SaleOutboundFormConfig from '@/views/erp/column-config/SaleOutboundFormConfig.vue'
 import type { DetailColumnConfig } from '@/components/BillFormPage/BillDetailTable/types'
-import type { BillHeaderConfig, BasicInfoField, BillTabConfig, SummaryRow, BillFooterConfig, TabField } from '@/components/BillFormPage/types'
+import type { BillHeaderConfig, BasicInfoField, BillTabConfig, SummaryRow, BillFooterConfig, TabField, HeaderAction } from '@/components/BillFormPage/types'
 import { useBillForm } from '@/components/BillFormPage/useBillForm'
 import { outboundApi } from '@/api/erp'
 import { PRODUCT_PACK_DEFAULTS } from '@/utils/productDefaults'
@@ -198,8 +219,32 @@ import request from '@/utils/request'
 import { useUserStore } from '@/stores/user'
 
 const router = useRouter()
+const route = useRoute()
 const userStore = useUserStore()
 const currentUserName = computed(() => userStore?.userInfo?.nickname || userStore?.userInfo?.username || '')
+
+// ═══ 单据状态：非草稿单据在编辑页整页只读（与后端「只有草稿状态的出库单可以修改」对齐） ═══
+const OUTBOUND_STATUS: Record<number, { text: string; color: string }> = {
+  0: { text: '草稿', color: 'default' },
+  1: { text: '待审批', color: 'orange' },
+  2: { text: '已审批', color: 'blue' },
+  3: { text: '待拣货', color: 'cyan' },
+  4: { text: '拣货中', color: 'processing' },
+  5: { text: '已拣货', color: 'cyan' },
+  6: { text: '待打包', color: 'orange' },
+  7: { text: '打包中', color: 'processing' },
+  8: { text: '已打包', color: 'orange' },
+  9: { text: '待发货', color: 'geekblue' },
+  10: { text: '已发货', color: 'geekblue' },
+  11: { text: '已完成', color: 'green' },
+  12: { text: '已取消', color: 'red' },
+}
+
+/** 是否新建（无 id 即新建；?copyFrom= 复制出来的也是新单） */
+const isNew = computed(() => {
+  const id = route.params.id || route.query.id
+  return !id || id === 'new' || id === '0'
+})
 
 // ═══ 配置弹窗状态 ═══
 const showProductSelect = ref(false)
@@ -260,6 +305,7 @@ const {
   formData,
   loadingOptions,
   saving,
+  isLocked,
   optionRefs,
   filterOption,
   handleAddProduct,
@@ -282,6 +328,8 @@ const {
   redirectPath: '/sales/outbound',
   optionTypes: ['customers', 'warehouses', 'users', 'products'],
   productDefaults: PRODUCT_PACK_DEFAULTS,
+  // 非草稿单据 = 已进入审批/执行流程：前端整页只读 + 禁止提交（后端亦拒绝修改）
+  lockWhen: fd => !isNew.value && Number(fd?.status ?? 0) !== 0,
   onFieldChange: (fieldKey, val, fd) => {
     if (fieldKey === 'customerId') {
       const c = optionRefs.customers.find((x: any) => x.id === val)
@@ -487,6 +535,10 @@ const {
   }),
 })
 
+/** 单据状态文案（只读提示条 + 底部信息行） */
+const statusText = computed(() => OUTBOUND_STATUS[Number(formData.status ?? 0)]?.text || '未知')
+const statusColor = computed(() => OUTBOUND_STATUS[Number(formData.status ?? 0)]?.color || 'default')
+
 // ═══ 下拉选项：仓库/用户接口未做字段归一化（返回 warehouseName / nickname），此处统一映射为 label ═══
 const warehouseOptions = computed(() => optionRefs.warehouses.map((w: any) => ({
   label: w.warehouseName || w.name || w.warehouseCode || String(w.id),
@@ -568,26 +620,30 @@ const tableSummaryColumns = computed(() => [
 // BillFormPage 配置
 // ═══════════════════════════════════════
 
-const headerConfig = computed<BillHeaderConfig>(() => ({
-  title: '销售出库单',
-  // 编号字段受页面配置「编号」显隐控制
-  orderNo: isFieldVisible('outboundNo') ? (formData.outboundNo || formData.orderNo) : '',
-  showAttachment: true,
-  actions: [
+const headerConfig = computed<BillHeaderConfig>(() => {
+  const actions: HeaderAction[] = [
     { key: 'print', label: '打印(F8)', icon: PrinterOutlined, children: [
       { key: 'print-outbound', label: '打印出库单' },
       { key: 'print-summary', label: '打印汇总' },
     ]},
     { key: 'page-config', label: '', icon: SettingOutlined },
     { key: 'history', label: '历史', icon: ClockCircleOutlined },
-    { key: 'import', label: '导入', icon: ImportOutlined },
+    // 非草稿单据：导入会覆盖明细、保存草稿会改表头，一律不提供入口
+    ...(isLocked.value ? [] : [{ key: 'import', label: '导入', icon: ImportOutlined }]),
     { key: 'more', label: '更多', children: [
-      { key: 'save-draft', label: '保存草稿' },
+      ...(isLocked.value ? [] : [{ key: 'save-draft', label: '保存草稿' }]),
       { key: 'copy-outbound', label: '复制出库单' },
       { key: 'export', label: '导出' },
     ]},
-  ],
-}))
+  ]
+  return {
+    title: '销售出库单',
+    // 编号字段受页面配置「编号」显隐控制
+    orderNo: isFieldVisible('outboundNo') ? (formData.outboundNo || formData.orderNo) : '',
+    showAttachment: true,
+    actions,
+  }
+})
 
 const basicInfoFields = computed<BasicInfoField[]>(() => {
   const allFields: BasicInfoField[] = [
@@ -725,10 +781,11 @@ const footerConfig = computed<BillFooterConfig>(() => ({
   amountLabel: '本单金额',
   amountValue: `¥${totalWithTax.value.toFixed(2)}`,
   amountHighlight: true,
-  draftBtnText: '保存草稿',
-  draftShortcut: 'Ctrl+S',
-  primaryBtnText: '记账',
-  primaryShortcut: 'Ctrl+Enter',
+  // 非草稿单据不显示「保存草稿 / 记账」按钮（后端亦拒绝修改，此处是入口层拦截）
+  draftBtnText: isLocked.value ? undefined : '保存草稿',
+  draftShortcut: isLocked.value ? undefined : 'Ctrl+S',
+  primaryBtnText: isLocked.value ? undefined : '记账',
+  primaryShortcut: isLocked.value ? undefined : 'Ctrl+Enter',
   saving: saving.value,
 }))
 

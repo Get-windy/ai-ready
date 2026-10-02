@@ -66,6 +66,12 @@ public class MdCustomerController {
     private final cn.aiedge.erp.party.service.IPartyContactService partyContactService;
     /** 客商合并需要跨表迁移引用 + 物理删除，走原生 SQL */
     private final org.springframework.jdbc.core.JdbcTemplate jdbcTemplate;
+    /**
+     * 审计 E2：合并会把源档案**物理删除**，而删除走的是原生 SQL，
+     * 绕过了 {@code PartyServiceImpl.removeById} 里的镜像软删 ⇒ 新载体 {@code party}
+     * 里会留下一条 deleted = 0 的"幽灵档案"。这里显式补上镜像软删。
+     */
+    private final cn.aiedge.erp.party.service.PartyMirrorWriter partyMirrorWriter;
 
     // ── 类型映射 ──
     private static final Map<String, Integer> PARTNER_TYPE_TO_PARTY = Map.of(
@@ -208,8 +214,11 @@ public class MdCustomerController {
 
         IPage<Party> page = partyService.getCustomerPage(query, pageNum, pageSize);
 
+        // 分类名一次批量取回后在内存拼装：原先 toVO 里逐行调 partyCategoryService.getById，
+        // 一页 20 行就是 20 次往返（分类名 20 条 SQL → 1 条）
+        Map<Long, String> categoryNameMap = loadCategoryNames(page.getRecords());
         List<MdCustomerVO> voList = page.getRecords().stream()
-                .map(this::toVO)
+                .map(party -> toVO(party, categoryNameMap))
                 .collect(Collectors.toList());
         fillPrimaryContacts(voList);
         fillAttachmentCounts(voList);
@@ -454,12 +463,13 @@ public class MdCustomerController {
 
     // ==== 删除 ====
 
-    @Operation(summary = "删除MD客户")
+    @Operation(summary = "删除MD客户",
+            description = "统一走 PartyService.removeParty(CUSTOMER)：有单据引用则拒绝、多身份只摘客户身份、级联按归属")
     @SaCheckPermission("md:customer:delete")
     @DeleteMapping("/{id}")
     public ResponseEntity<ApiResponse<Boolean>> delete(@PathVariable Long id) {
-        boolean success = partyService.removeById(id);
-        return ResponseEntity.ok(ApiResponse.ok(success));
+        partyService.removeParty(id, PartyService.ROLE_CUSTOMER);
+        return ResponseEntity.ok(ApiResponse.ok(true));
     }
 
     // ==== 下一个编号 ====
@@ -766,7 +776,9 @@ public class MdCustomerController {
         return ResponseEntity.ok(ApiResponse.ok(partyService.updateBatchById(updates)));
     }
 
-    @Operation(summary = "批量删除")
+    @Operation(summary = "批量删除",
+            description = "逐个走统一删除入口（引用校验/身份语义/级联三者与单删一致）；"
+                    + "任一条被拒则整体回滚并返回被拒单位")
     @SaCheckPermission("md:customer:delete")
     @DeleteMapping("/batch")
     public ResponseEntity<ApiResponse<Boolean>> batchDelete(@RequestBody Map<String, Object> body) {
@@ -774,7 +786,12 @@ public class MdCustomerController {
         if (ids.isEmpty()) {
             return ResponseEntity.ok(ApiResponse.ok(false));
         }
-        return ResponseEntity.ok(ApiResponse.ok(partyService.removeByIds(ids)));
+        // ⚠️ 不能再用 `removeByIds`：它会绕过引用校验与身份语义（裸批量软删主体）。
+        // 逐个走 removeParty 后语义与单删完全一致；方法本身在事务里，任一被拒即整体回滚。
+        for (Long id : ids) {
+            partyService.removeParty(id, PartyService.ROLE_CUSTOMER);
+        }
+        return ResponseEntity.ok(ApiResponse.ok(true));
     }
 
     @Operation(summary = "批量搬移（改所属分类）")
@@ -833,8 +850,21 @@ public class MdCustomerController {
      * 本接口把**源**（当前行）**彻底**并入**目标**：
      * ① 迁移源档案在**全部业务表**中的引用（联系人、附件、订单、出入库、收付款、应收应付、发票…）；
      * ② 目标承接身份（roles）/ 分类（目标为空时）/ 期初金额（累加）；
-     * ③ 源档案**物理删除**（开发阶段不留历史包袱，不做逻辑删除留痕）。
+     * ③ 源档案**逻辑删除**（deleted = 1，与全站主数据删除语义一致）。
      * </p>
+     *
+     * <p><b>2026-10-02 口径返工（第二批整改指令 T3 / V11.585）：合并改为逻辑删除</b>
+     * （初版走原生 {@code DELETE FROM biz_party} 绕过 {@code @TableLogic}，被判为留债 ——
+     * 物理删除后"这条档案曾存在过"在库里没有任何痕迹，业务口径随之中断）。
+     * 同时补两处兜底：</p>
+     * <ul>
+     *   <li>{@code biz_party_merge_log}（V11.585.0）—— 删除前落一条「源档案整行快照 + 迁移计数 +
+     *       操作人 + 时间」。合并因此**可追溯**，源档案主档字段可据此**人工还原**；
+     *       ⚠️ 引用迁移不做自动回滚（90+ 张表的逐行改动没有留明细），此为已知边界；</li>
+     *   <li>镜像软删（{@code partyMirrorWriter.onDelete}）—— 原生 DELETE 绕过了
+     *       {@code PartyServiceImpl.removeById} 的镜像逻辑，不补这一步，新载体 {@code party}
+     *       里会留下 deleted = 0 的幽灵档案（切读之后被合并掉的主体又会"复活"）。</li>
+     * </ul>
      */
     @Operation(summary = "客商合并（源彻底并入目标）")
     @SaCheckPermission("md:customer:update")
@@ -876,8 +906,24 @@ public class MdCustomerController {
         }
         partyService.updateById(targetUpdate);
 
-        // 3) 源档案物理删除（绕过 @TableLogic 的逻辑删除）
-        jdbcTemplate.update("DELETE FROM biz_party WHERE id = ?", id);
+        // 3) 源档案逻辑删除（deleted = 1）
+        //    2026-10-02 口径返工：初版走原生 `DELETE FROM biz_party` 绕过 @TableLogic，被判为留债
+        //    —— 物理删除后"这条档案曾存在过"在库里没有痕迹，与全站主数据删除语义也不一致。
+        //    删除**之前**先落一条合并留痕（合并前整行快照 + 迁移计数），合错了对象时它是唯一副本。
+        //    ⚠️ 只解决"可追溯 + 主档可人工还原"，引用迁移（90+ 张表）不做自动回滚，边界见 V11.585.0。
+        jdbcTemplate.update(
+                "INSERT INTO biz_party_merge_log (id, tenant_id, source_id, source_snapshot, target_id, "
+                        + "moved_contacts, moved_attachments, moved_references, merged_by, merge_time) "
+                        + "SELECT ?, tenant_id, id, row_to_json(biz_party)::text, ?, ?, ?, ?, ?, now() "
+                        + "FROM biz_party WHERE id = ?",
+                com.baomidou.mybatisplus.core.toolkit.IdWorker.getId(),
+                targetId, contacts, attachments, movedRefs,
+                cn.dev33.satoken.stp.StpUtil.isLogin() ? cn.dev33.satoken.stp.StpUtil.getLoginIdAsLong() : null,
+                id);
+        jdbcTemplate.update("UPDATE biz_party SET deleted = 1, update_time = now() WHERE id = ?", id);
+        // 4) 同步软删新载体 party / 子表 / 贸易边（物理删除绕过 PartyServiceImpl.removeById，
+        //    不补这一步会在镜像里留下指向已删主档的活行）
+        partyMirrorWriter.onDelete(id);
 
         result.put("merged", true);
         result.put("targetId", String.valueOf(targetId));
@@ -887,6 +933,27 @@ public class MdCustomerController {
         result.put("movedReferences", movedRefs);
         result.put("roles", targetUpdate.getRoles());
         return ResponseEntity.ok(ApiResponse.ok(result));
+    }
+
+    /**
+     * 合并留痕查询（2026-10-02 口径返工，第二批指令 T3 / V11.585）。
+     *
+     * <p>源档案已改为逻辑删除，{@code biz_party_merge_log} 里保存了合并前的整行快照与迁移计数。
+     * 本接口把与某条档案相关的合并记录（作为源被合并、或作为目标接收）按时间倒序返回，
+     * 供"合错了对象"时人工核对与还原。</p>
+     *
+     * <p>⚠️ 只读，不做自动回滚：引用迁移涉及 90+ 张表的逐行改动、未留明细，回滚需人工排查。</p>
+     */
+    @Operation(summary = "查询某往来单位的合并留痕（供回滚合并时读取）")
+    @SaCheckPermission("md:customer:list")
+    @GetMapping("/{id}/merge-logs")
+    public ResponseEntity<ApiResponse<List<Map<String, Object>>>> listMergeLogs(@PathVariable Long id) {
+        List<Map<String, Object>> rows = jdbcTemplate.queryForList(
+                "SELECT id, tenant_id, source_id, source_snapshot, target_id, moved_contacts, "
+                        + "moved_attachments, moved_references, merged_by, merge_time "
+                        + "FROM biz_party_merge_log WHERE source_id = ? OR target_id = ? "
+                        + "ORDER BY merge_time DESC", id, id);
+        return ResponseEntity.ok(ApiResponse.ok(rows));
     }
 
     /** 往来单位外键列命名（业务表对 biz_party 的软引用列） */
@@ -1250,7 +1317,44 @@ public class MdCustomerController {
     // 内部转换方法
     // ============================================================
 
+    /**
+     * 批量取本页涉及的分类名（categoryId → categoryName），消除 toVO 里的逐行 getById。
+     * 单条查询失败/无分类时不报错，交由 toVO 兜底为 null（与原来 getById 返回 null 时的行为一致）。
+     */
+    private Map<Long, String> loadCategoryNames(List<Party> parties) {
+        if (parties == null || parties.isEmpty()) {
+            return Collections.emptyMap();
+        }
+        List<Long> categoryIds = parties.stream()
+                .map(Party::getCategoryId)
+                .filter(Objects::nonNull)
+                .distinct()
+                .collect(Collectors.toList());
+        if (categoryIds.isEmpty()) {
+            return Collections.emptyMap();
+        }
+        List<PartyCategory> categories = partyCategoryService.listByIds(categoryIds);
+        if (categories == null || categories.isEmpty()) {
+            return Collections.emptyMap();
+        }
+        Map<Long, String> nameMap = new HashMap<>();
+        for (PartyCategory category : categories) {
+            if (category != null && category.getId() != null) {
+                nameMap.put(category.getId(), category.getCategoryName());
+            }
+        }
+        return nameMap;
+    }
+
     private MdCustomerVO toVO(Party party) {
+        return toVO(party, null);
+    }
+
+    /**
+     * @param categoryNameMap 分类名映射（{@link #loadCategoryNames} 批量取）；为 null 时退回单条 getById，
+     *                        供分页之外的单条场景（详情/新建回显）复用且不改行为
+     */
+    private MdCustomerVO toVO(Party party, Map<Long, String> categoryNameMap) {
         if (party == null) return null;
         MdCustomerVO vo = new MdCustomerVO();
         vo.setId(party.getId());
@@ -1261,8 +1365,12 @@ public class MdCustomerController {
         vo.setPartnerType(PARTY_TYPE_TO_PARTNER.getOrDefault(party.getPartyType(), "customer"));
         vo.setCategoryId(party.getCategoryId());
         if (party.getCategoryId() != null) {
-            PartyCategory category = partyCategoryService.getById(party.getCategoryId());
-            vo.setCategoryName(category != null ? category.getCategoryName() : null);
+            if (categoryNameMap != null) {
+                vo.setCategoryName(categoryNameMap.get(party.getCategoryId()));
+            } else {
+                PartyCategory category = partyCategoryService.getById(party.getCategoryId());
+                vo.setCategoryName(category != null ? category.getCategoryName() : null);
+            }
         }
         vo.setGradeName(party.getPartyLevel());
         // settlementType Integer → settleType String

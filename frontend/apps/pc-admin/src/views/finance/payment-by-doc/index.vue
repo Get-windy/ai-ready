@@ -179,8 +179,10 @@
                   size="small"
                   @click="handleReconcile(record)"
                 >对账</a-button>
+                <!-- 已结算的行不再给付款入口（列上已渲染「已结算」）：
+                     原先只看 activeTab，点下去会又开一张付款单 -->
                 <a-button
-                  v-if="activeTab === 'pending' || activeTab === 'all'"
+                  v-if="(activeTab === 'pending' || activeTab === 'all') && record.settlementStatus !== '已结算'"
                   type="link"
                   size="small"
                   @click="handleRowPay(record)"
@@ -788,7 +790,7 @@ const { printDialogRef, printData, handlePrint: handlePrintF8 } = useListPrint({
   // 列是 computed（随 Tab / 列配置变），静态生成器写不进模板 → 明确按数据列打
   useDataColumns: true,
   title: '按单付款',
-  columns: () => currentColumns,
+  columns: () => currentColumns.value,
   rows: () => tableData.value,
   selectedRows: () => selectedRows.value,
   emptyTip: '没有可打印的数据',

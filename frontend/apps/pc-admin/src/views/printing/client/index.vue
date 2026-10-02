@@ -115,7 +115,7 @@
           @refresh="debounceClick('refresh', fetchData)()"
           @page-change="handlePageChange"
           @filter-change="handleFilterChange"
-          @selection-change="(_rows: any, ids: any) => { selectedRowKeys = ids as number[] }"
+          @selection-change="setSelectedRowKeys"
         >
           <template #statusCell="{ record }">
             <a-tag :color="getStatusColor(record.status)">
@@ -273,7 +273,14 @@ import ErrorBoundary from '@/components/ErrorBoundary/ErrorBoundary.vue'
 // ── 表格数据 ────────────────────────────────────────────
 const tableData = ref<PrintClientVO[]>([])
 const loading = ref(false)
+// ⚠️ 勾选必须回填到 .value：原先 `@selection-change` 里写的是 `selectedRowKeys = ids`
+//    （给 const ref 本身赋值，TS 非法且运行期不生效）⇒ 勾选永远为空、工具栏「批量删除」
+//    点了只提示"请先选择"。见 tools/audit-selection-binding.py
 const selectedRowKeys = ref<number[]>([])
+/** 勾选回填：模板中 ref 被 vue-tsc 视作已解包，`selectedRowKeys.value = ...` 在模板里类型不通过，故收敛为脚本方法（运行期等价） */
+function setSelectedRowKeys(_rows: any, ids: any) {
+  selectedRowKeys.value = (ids || []) as number[]
+}
 const lastUpdateTime = ref('')
 const autoRefreshCountdown = ref(0)
 const hasError = ref(false)

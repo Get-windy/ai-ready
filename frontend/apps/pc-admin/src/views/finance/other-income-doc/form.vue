@@ -12,6 +12,7 @@
 
       <BillFormPage
         :model-value="formData"
+        :mode="isLocked ? 'view' : undefined"
         :header="headerConfig"
         :basic-info-fields="basicInfoFields"
         :tabs="tabsConfig"
@@ -49,7 +50,7 @@
             <template #incomeSubjectCell="{ record }">
               <span
                 class="subject-cell"
-                :class="{ 'is-empty': !record.incomeNo }"
+                :class="{ 'is-empty': !record.incomeNo, 'is-locked': isLocked }"
                 @click="openIncomeSubjectPicker(record)"
               >
                 <template v-if="record.incomeNo">
@@ -736,6 +737,8 @@ onMounted(async () => {
 .subject-cell { display: block; width: 100%; min-height: 22px; line-height: 22px; cursor: pointer; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .subject-cell .subject-cell-code { color: #8c8c8c; margin-right: 6px; font-family: monospace; }
 .subject-cell.is-empty { color: #bfbfbf; }
+/* 非草稿（已记账）：科目单元格不可点，去掉可点击的手型光标 */
+.subject-cell.is-locked { cursor: default; }
 .config-hint { color: #999; font-size: 13px; margin-bottom: 8px; }
 .remark-section { display: flex; flex-direction: column; gap: 6px; padding: 6px 0; }
 .remark-row { display: flex; align-items: center; gap: 8px; }

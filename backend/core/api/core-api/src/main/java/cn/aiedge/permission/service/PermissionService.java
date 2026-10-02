@@ -145,11 +145,6 @@ public interface PermissionService {
     boolean checkApiPermission(Long userId, String apiPath, String method);
 
     /**
-     * 验证数据访问权限
-     */
-    boolean checkDataPermission(Long userId, Long dataTenantId, Long dataCreateBy);
-
-    /**
      * 验证租户访问权限
      */
     boolean checkTenantPermission(Long userId, Long tenantId);

@@ -51,9 +51,6 @@ public class BatchNumberServiceImpl extends ServiceImpl<BatchNumberMapper, Batch
         if (batch.getAvailableQuantity() == null) {
             batch.setAvailableQuantity(BigDecimal.ZERO);
         }
-        if (batch.getReservedQuantity() == null) {
-            batch.setReservedQuantity(BigDecimal.ZERO);
-        }
         batch.setCreatedAt(LocalDateTime.now());
         batch.setUpdatedAt(LocalDateTime.now());
         batchNumberMapper.insert(batch);
@@ -390,12 +387,6 @@ public class BatchNumberServiceImpl extends ServiceImpl<BatchNumberMapper, Batch
     public BigDecimal getAvailableQuantity(Long batchId) {
         BatchNumber batch = batchNumberMapper.selectById(batchId);
         return batch != null ? batch.getAvailableQuantity() : BigDecimal.ZERO;
-    }
-
-    @Override
-    public BigDecimal getReservedQuantity(Long batchId) {
-        BatchNumber batch = batchNumberMapper.selectById(batchId);
-        return batch != null ? batch.getReservedQuantity() : BigDecimal.ZERO;
     }
 
     private void recordFlow(BatchNumber batch, String flowType, BigDecimal quantityChange,

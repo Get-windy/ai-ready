@@ -143,7 +143,7 @@ defineOptions({ name: 'LabelField' })
 
 const props = withDefaults(defineProps<{
   /** 字段类型 */
-  type: 'select' | 'tree-select' | 'date' | 'number' | 'input' | 'textarea' | 'display'
+  type: 'select' | 'tree-select' | 'date' | 'number' | 'input' | 'textarea' | 'display' | 'master'
   /** 标签文本（显示在外部） */
   label: string
   /** 是否必填 */

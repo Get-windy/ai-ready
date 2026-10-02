@@ -422,7 +422,9 @@ public class StockTransferServiceImpl extends ServiceImpl<StockTransferMapper, S
             fromStock.setQuantity(fromStock.getQuantity().subtract(item.getQuantity()));
             fromStock.setUpdateTime(LocalDateTime.now());
             fromStock.setUpdateBy(userId);
-            stockMapper.updateById(fromStock);
+            if (stockMapper.updateById(fromStock) == 0) {
+                throw BusinessException.badRequest("调出仓库存已被并发修改，请重试: " + item.getProductName());
+            }
 
             Stock toStock = stockIndex.get(stockKey(transfer.getToWarehouseId(), item.getProductId()));
 
@@ -445,7 +447,9 @@ public class StockTransferServiceImpl extends ServiceImpl<StockTransferMapper, S
                 toStock.setQuantity(toStock.getQuantity().add(item.getQuantity()));
                 toStock.setUpdateTime(LocalDateTime.now());
                 toStock.setUpdateBy(userId);
-                stockMapper.updateById(toStock);
+                if (stockMapper.updateById(toStock) == 0) {
+                    throw BusinessException.badRequest("调入仓库存已被并发修改，请重试: " + item.getProductName());
+                }
             }
 
             item.setStatus(1);

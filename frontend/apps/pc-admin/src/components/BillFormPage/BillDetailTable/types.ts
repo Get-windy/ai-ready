@@ -22,6 +22,12 @@ export interface DetailColumnConfig {
   title: string
   /** 列宽（px） */
   width?: number
+  /**
+   * 内容超宽时省略号截断的**配置态声明**（主数据列表惯用写法）。
+   * 说明：BillDetailTable 当前按列宽统一 `text-overflow` 样式渲染，本字段不参与运行时分支，
+   * 加它是为了让页面的列配置与表格通用列约定保持一致，不改变渲染结果。
+   */
+  ellipsis?: boolean
   /** 是否固定 */
   fixed?: 'left' | 'right'
   /** 列类型：默认 input（原生单元格直接输入）；select/number/date/searchable 为其它原生类型；slot=自定义插槽，rowNo=行号，action=操作列；业务页确需非默认类型才改并在列定义处注释原因 */

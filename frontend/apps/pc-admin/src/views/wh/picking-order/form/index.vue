@@ -13,6 +13,7 @@
 
       <BillFormPage
         v-model="formData"
+        :mode="isLocked ? 'view' : undefined"
         :header="headerConfig"
         :basic-info-fields="basicInfoFields"
         @action="handleAction"
@@ -35,17 +36,17 @@
             <template #actionCell="{ index, empty }">
               <template v-if="!empty">
                 <a-space :size="2">
-                  <a-button type="link" size="small" class="action-add-btn" @click="handleInsertProduct(index)">
+                  <a-button type="link" size="small" class="action-add-btn" :disabled="isLocked" @click="handleInsertProduct(index)">
                     <PlusCircleOutlined />
                   </a-button>
-                  <a-button type="link" size="small" class="action-del-btn" @click="handleRemoveProduct(index)">
+                  <a-button type="link" size="small" class="action-del-btn" :disabled="isLocked" @click="handleRemoveProduct(index)">
                     <MinusCircleOutlined />
                   </a-button>
                 </a-space>
               </template>
               <template v-else>
                 <a-space :size="2">
-                  <a-button type="link" size="small" class="action-add-btn" @click="handleAddProduct()">
+                  <a-button type="link" size="small" class="action-add-btn" :disabled="isLocked" @click="handleAddProduct()">
                     <PlusCircleOutlined />
                   </a-button>
                   <a-button type="link" size="small" class="action-del-btn" disabled>
@@ -185,7 +186,7 @@ const userStore = useUserStore()
 const currentStatus = computed(() => Number(formData.status ?? 0))
 const statusText = computed(() => PICK_STATUS_MAP[currentStatus.value]?.text || '未知')
 const statusColor = computed(() => PICK_STATUS_MAP[currentStatus.value]?.color || 'default')
-const isLocked = computed(() => effectiveMode.value === 'edit' && currentStatus.value !== 0)
+// isLocked（非草稿 = 整页只读）由下方 useBillForm 的 lockWhen 统一算出，页面不再自行定义
 
 const priorityOptions = [
   { label: '普通', value: 0 },
@@ -195,7 +196,7 @@ const priorityOptions = [
 
 // ═══ useBillForm ═══
 const {
-  formData, loadingOptions, optionRefs, filterOption, effectiveMode,
+  formData, loadingOptions, isLocked, optionRefs, filterOption, effectiveMode,
   handleAddProduct, handleRemoveProduct, handleProductChange, handleFieldChange,
   handleSaveDraft, totalQuantity,
 } = useBillForm({
@@ -203,6 +204,10 @@ const {
   codeApiPath: '/wms/pick/next-no',
   redirectPath: '/wms/pick',
   optionTypes: ['warehouses', 'users', 'products'],
+  // 非草稿单据（status ≠ 0 待拣货）= 已进入拣货流程：前端整页只读 + 禁止提交（后端同样拒绝修改）。
+  // ⚠️ 拣货单是独立状态机（0待拣货/1拣货中/2已完成/3缺货/4已取消），4 是「已取消」而非收货/上架/发货/移库那套的「异常」，
+  //    所以这里**不能**照抄那 4 个页面的 `![0, 4].includes(...)` 放宽 —— 放开 4 等于让已取消的拣货单可编辑。
+  lockWhen: fd => !!fd?.id && Number(fd?.status ?? 0) !== 0,
   api: {
     create: async (data: any) => {
       const { items, ...task } = data
@@ -266,7 +271,8 @@ const {
       batchNo: p.batchNo || '',
       serialNo: p.serialNo || '',
       status: Number(p.status ?? 0),
-    }) as WmsPickDetail[]),
+    // 注意括号位置：as 要落在 .map(...) 的结果（数组）上，而不是 map 回调返回的对象上
+    })) as WmsPickDetail[],
   }),
 })
 
@@ -318,7 +324,8 @@ const ALL_BASIC_INFO_FIELDS: BasicInfoField[] = [
 ]
 
 const DEFAULT_HIDDEN_FIELDS = ['remark', 'creatorName', 'createTime', 'printCount']
-type FieldConfig = { visible: boolean; enterJump: boolean }
+// displayName：页面配置里可自定义字段显示名（见 pageConfigFields），缺省回退字段 label
+type FieldConfig = { visible: boolean; enterJump: boolean; displayName?: string }
 const pageConfig = reactive<Record<string, FieldConfig>>({})
 for (const f of ALL_BASIC_INFO_FIELDS) {
   pageConfig[f.key] = {

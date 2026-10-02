@@ -13,6 +13,7 @@
 
       <BillFormPage
         v-model="formData"
+        :mode="isLocked ? 'view' : undefined"
         :header="headerConfig"
         :basic-info-fields="basicInfoFields"
         :summary="summaryConfig"
@@ -37,17 +38,17 @@
             <template #actionCell="{ index, empty }">
               <template v-if="!empty">
                 <a-space :size="2">
-                  <a-button type="link" size="small" class="action-add-btn" @click="handleInsertRow(index)">
+                  <a-button type="link" size="small" class="action-add-btn" :disabled="isLocked" @click="handleInsertRow(index)">
                     <PlusCircleOutlined />
                   </a-button>
-                  <a-button type="link" size="small" class="action-del-btn" @click="handleRemoveRow(index)">
+                  <a-button type="link" size="small" class="action-del-btn" :disabled="isLocked" @click="handleRemoveRow(index)">
                     <MinusCircleOutlined />
                   </a-button>
                 </a-space>
               </template>
               <template v-else>
                 <a-space :size="2">
-                  <a-button type="link" size="small" class="action-add-btn" @click="handleAddRow()">
+                  <a-button type="link" size="small" class="action-add-btn" :disabled="isLocked" @click="handleAddRow()">
                     <PlusCircleOutlined />
                   </a-button>
                   <a-button type="link" size="small" class="action-del-btn" disabled>
@@ -317,6 +318,10 @@ const {
   productDefaults: {
     accountNo: '', accountName: '', amount: 0, remark: '',
   },
+  // 非草稿单据 = 已进入记账流程：前端整页只读 + 禁止提交（后端同样拒绝修改）
+  // 注意：本单 status 为**字符串枚举**（draft/confirmed/received/offset/forfeited/refunded），
+  // 草稿态取值 'draft'，与后端 PreReceiptServiceImpl 的 STATUS_DRAFT 一致。
+  lockWhen: fd => !!fd?.id && String(fd?.status ?? 'draft') !== 'draft',
   onFieldChange: (fieldKey, val, fd) => {
     if (fieldKey === 'customerId') {
       const c = optionRefs.customers.find((x: any) => x.id === val)
@@ -554,7 +559,7 @@ const footerConfig = computed<BillFooterConfig>(() => ({
   draftBtnText: isLocked.value ? undefined : '保存草稿',
   draftShortcut: isLocked.value ? undefined : 'Ctrl+S',
   primaryBtnText: isLocked.value ? undefined : '记账',
-  primaryShortcut: 'Ctrl+Enter',
+  primaryShortcut: isLocked.value ? undefined : 'Ctrl+Enter',
   saving: saving.value,
 }))
 

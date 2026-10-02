@@ -1,6 +1,8 @@
 package cn.aiedge.erp.sale.service.impl;
 
 import cn.aiedge.base.config.MyBatisPlusConfig;
+import cn.aiedge.common.utils.NumberParsers;
+import cn.aiedge.common.utils.ReportRows;
 import cn.aiedge.erp.sale.dto.SaleAnalysisReportQueryDTO;
 import cn.aiedge.erp.sale.service.SaleAnalysisReportService;
 import lombok.RequiredArgsConstructor;
@@ -13,7 +15,6 @@ import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.LocalDate;
 import java.util.ArrayList;
-import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -813,7 +814,7 @@ public class SaleAnalysisReportServiceImpl implements SaleAnalysisReportService 
         if (b == null) {
             return a;
         }
-        return toDecimal(a).add(toDecimal(b));
+        return NumberParsers.toDecimal(a).add(NumberParsers.toDecimal(b));
     }
 
     /** 单行聚合容器 */
@@ -856,25 +857,8 @@ public class SaleAnalysisReportServiceImpl implements SaleAnalysisReportService 
     //  数值工具
     // ════════════════════════════════════════════════════════════════
 
-    private static BigDecimal toDecimal(Object v) {
-        if (v == null) {
-            return BigDecimal.ZERO;
-        }
-        if (v instanceof BigDecimal b) {
-            return b;
-        }
-        if (v instanceof Number n) {
-            return new BigDecimal(n.toString());
-        }
-        try {
-            return new BigDecimal(v.toString());
-        } catch (NumberFormatException e) {
-            return BigDecimal.ZERO;
-        }
-    }
-
     private static BigDecimal num(Map<String, Object> m, String key) {
-        return m == null ? BigDecimal.ZERO : toDecimal(m.get(key));
+        return m == null ? BigDecimal.ZERO : NumberParsers.toDecimal(m.get(key));
     }
 
     /** 比率（×100）：分母为 0 或缺失时返回 null（前端显示 -），不返回 0 冒充 */
@@ -882,11 +866,11 @@ public class SaleAnalysisReportServiceImpl implements SaleAnalysisReportService 
         if (numerator == null) {
             return null;
         }
-        BigDecimal den = toDecimal(denominator);
+        BigDecimal den = NumberParsers.toDecimal(denominator);
         if (den.compareTo(BigDecimal.ZERO) == 0) {
             return null;
         }
-        return toDecimal(numerator).multiply(BigDecimal.valueOf(100)).divide(den, scale, RoundingMode.HALF_UP);
+        return NumberParsers.toDecimal(numerator).multiply(BigDecimal.valueOf(100)).divide(den, scale, RoundingMode.HALF_UP);
     }
 
     /** 比值（不 ×100，如平均交易额） */
@@ -894,11 +878,11 @@ public class SaleAnalysisReportServiceImpl implements SaleAnalysisReportService 
         if (numerator == null) {
             return null;
         }
-        BigDecimal den = toDecimal(denominator);
+        BigDecimal den = NumberParsers.toDecimal(denominator);
         if (den.compareTo(BigDecimal.ZERO) == 0) {
             return null;
         }
-        return toDecimal(numerator).divide(den, scale, RoundingMode.HALF_UP);
+        return NumberParsers.toDecimal(numerator).divide(den, scale, RoundingMode.HALF_UP);
     }
 
     // ════════════════════════════════════════════════════════════════
@@ -1014,7 +998,7 @@ public class SaleAnalysisReportServiceImpl implements SaleAnalysisReportService 
         for (Map<String, Object> m : rows) {
             m.forEach((k, v) -> {
                 if (v instanceof BigDecimal || v instanceof Integer || v instanceof Long) {
-                    s.merge(k, toDecimal(v), this::addValues);
+                    s.merge(k, NumberParsers.toDecimal(v), this::addValues);
                 }
             });
         }
@@ -1076,7 +1060,7 @@ public class SaleAnalysisReportServiceImpl implements SaleAnalysisReportService 
             }
             out.add(m);
         }
-        sortBy(out, "time".equals(dim) ? "dimKey" : "saleAmount", "time".equals(dim));
+        ReportRows.sortBy(out, "time".equals(dim) ? "dimKey" : "saleAmount", "time".equals(dim));
         Map<String, Object> result = pageResult(out, query);
         result.put("summary", summary(out, true, false));
         return result;
@@ -1112,7 +1096,7 @@ public class SaleAnalysisReportServiceImpl implements SaleAnalysisReportService 
             }
             out.add(m);
         }
-        sortBy(out, "time".equals(dim) ? "dimKey" : "saleAmount", "time".equals(dim));
+        ReportRows.sortBy(out, "time".equals(dim) ? "dimKey" : "saleAmount", "time".equals(dim));
         deriveShares(out);
         Map<String, Object> result = pageResult(out, query);
         result.put("summary", summary(out, false, false));
@@ -1217,17 +1201,17 @@ public class SaleAnalysisReportServiceImpl implements SaleAnalysisReportService 
         for (Map<String, Object> r : list) {
             Long oid = r.get("orderId") instanceof Number n ? n.longValue() : null;
             Map<String, Object> sp = oid == null ? null : ship.get(oid);
-            BigDecimal shippedQty = sp == null ? BigDecimal.ZERO : toDecimal(sp.get("shippedQty"));
-            BigDecimal shippedAmount = sp == null ? BigDecimal.ZERO : toDecimal(sp.get("shippedAmount"));
-            BigDecimal tax = toDecimal(r.get("taxAmount"));
-            BigDecimal settled = toDecimal(r.get("settledAmount"));
+            BigDecimal shippedQty = sp == null ? BigDecimal.ZERO : NumberParsers.toDecimal(sp.get("shippedQty"));
+            BigDecimal shippedAmount = sp == null ? BigDecimal.ZERO : NumberParsers.toDecimal(sp.get("shippedAmount"));
+            BigDecimal tax = NumberParsers.toDecimal(r.get("taxAmount"));
+            BigDecimal settled = NumberParsers.toDecimal(r.get("settledAmount"));
             BigDecimal receipt = oid == null ? null : receiptByOrder.get(oid);
             if (receipt != null) {
                 settled = receipt;
             }
             r.put("shippedQty", shippedQty);
             r.put("shippedAmount", shippedAmount);
-            r.put("unshippedQty", toDecimal(r.get("orderQty")).subtract(shippedQty));
+            r.put("unshippedQty", NumberParsers.toDecimal(r.get("orderQty")).subtract(shippedQty));
             r.put("unshippedAmount", tax.subtract(shippedAmount));
             r.put("settledAmount", settled);
             r.put("unsettledAmount", tax.subtract(settled));
@@ -1282,7 +1266,7 @@ public class SaleAnalysisReportServiceImpl implements SaleAnalysisReportService 
         params.addAll(orderIds);
         for (Map<String, Object> r : jdbcTemplate.queryForList(sql, params.toArray())) {
             if (r.get("orderId") instanceof Number n) {
-                out.put(n.longValue(), toDecimal(r.get("amt")));
+                out.put(n.longValue(), NumberParsers.toDecimal(r.get("amt")));
             }
         }
         return out;
@@ -1321,20 +1305,20 @@ public class SaleAnalysisReportServiceImpl implements SaleAnalysisReportService 
                 n.put("settledAmount", BigDecimal.ZERO);
                 return n;
             });
-            m.put("orderDocCount", toDecimal(m.get("orderDocCount")).add(BigDecimal.ONE));
+            m.put("orderDocCount", NumberParsers.toDecimal(m.get("orderDocCount")).add(BigDecimal.ONE));
             for (String f : List.of("orderQty", "shippedQty", "shippedAmount", "taxAmount", "settledAmount")) {
-                m.put(f, toDecimal(m.get(f)).add(toDecimal(o.get(f))));
+                m.put(f, NumberParsers.toDecimal(m.get(f)).add(NumberParsers.toDecimal(o.get(f))));
             }
         }
         List<Map<String, Object>> out = new ArrayList<>(acc.values());
         for (Map<String, Object> m : out) {
-            BigDecimal tax = toDecimal(m.get("taxAmount"));
-            m.put("unshippedQty", toDecimal(m.get("orderQty")).subtract(toDecimal(m.get("shippedQty"))));
-            m.put("unshippedAmount", tax.subtract(toDecimal(m.get("shippedAmount"))));
-            m.put("unsettledAmount", tax.subtract(toDecimal(m.get("settledAmount"))));
-            m.put("fulfillmentRate", rate(toDecimal(m.get("shippedAmount")), tax, 2));
+            BigDecimal tax = NumberParsers.toDecimal(m.get("taxAmount"));
+            m.put("unshippedQty", NumberParsers.toDecimal(m.get("orderQty")).subtract(NumberParsers.toDecimal(m.get("shippedQty"))));
+            m.put("unshippedAmount", tax.subtract(NumberParsers.toDecimal(m.get("shippedAmount"))));
+            m.put("unsettledAmount", tax.subtract(NumberParsers.toDecimal(m.get("settledAmount"))));
+            m.put("fulfillmentRate", rate(NumberParsers.toDecimal(m.get("shippedAmount")), tax, 2));
         }
-        sortBy(out, "taxAmount", false);
+        ReportRows.sortBy(out, "taxAmount", false);
         return out;
     }
 
@@ -1377,7 +1361,7 @@ public class SaleAnalysisReportServiceImpl implements SaleAnalysisReportService 
             derive(m, true, true);
             out.add(m);
         }
-        sortBy(out, "debtBalance", false);
+        ReportRows.sortBy(out, "debtBalance", false);
         deriveShares(out);
         Map<String, Object> result = pageResult(out, query);
         result.put("summary", summary(out, true, true));
@@ -1388,24 +1372,4 @@ public class SaleAnalysisReportServiceImpl implements SaleAnalysisReportService 
     //  排序
     // ════════════════════════════════════════════════════════════════
 
-    private void sortBy(List<Map<String, Object>> rows, String field, boolean asc) {
-        Comparator<Map<String, Object>> cmp = (a, b) -> {
-            Object va = a.get(field);
-            Object vb = b.get(field);
-            if (va == null && vb == null) {
-                return 0;
-            }
-            if (va == null) {
-                return 1;
-            }
-            if (vb == null) {
-                return -1;
-            }
-            if (va instanceof Number && vb instanceof Number) {
-                return toDecimal(va).compareTo(toDecimal(vb));
-            }
-            return va.toString().compareTo(vb.toString());
-        };
-        rows.sort(asc ? cmp : cmp.reversed());
-    }
 }

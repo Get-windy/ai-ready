@@ -1,6 +1,7 @@
 package cn.aiedge.erp.purchase.analytics.service.impl;
 
 import cn.aiedge.base.config.MyBatisPlusConfig;
+import cn.aiedge.common.utils.ReportRows;
 import cn.aiedge.erp.purchase.analytics.dto.PurchaseAnalysisQueryDTO;
 import cn.aiedge.erp.purchase.analytics.service.PurchaseAnalysisReportService;
 import lombok.RequiredArgsConstructor;
@@ -12,7 +13,6 @@ import org.springframework.util.StringUtils;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.util.ArrayList;
-import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -581,27 +581,6 @@ public class PurchaseAnalysisReportServiceImpl implements PurchaseAnalysisReport
         return out;
     }
 
-    private void sortBy(List<Map<String, Object>> rows, String field, boolean asc) {
-        Comparator<Map<String, Object>> cmp = (a, b) -> {
-            Object va = a.get(field);
-            Object vb = b.get(field);
-            if (va == null && vb == null) {
-                return 0;
-            }
-            if (va == null) {
-                return 1;
-            }
-            if (vb == null) {
-                return -1;
-            }
-            if (isNumeric(va) && isNumeric(vb)) {
-                return toDecimal(va).compareTo(toDecimal(vb));
-            }
-            return va.toString().compareTo(vb.toString());
-        };
-        rows.sort(asc ? cmp : cmp.reversed());
-    }
-
     // ════════════════════════════════════════════════════════════════
     //  入口
     // ════════════════════════════════════════════════════════════════
@@ -626,9 +605,9 @@ public class PurchaseAnalysisReportServiceImpl implements PurchaseAnalysisReport
             out.add(m);
         }
         if ("time".equals(dim)) {
-            sortBy(out, "dimKey", true);
+            ReportRows.sortBy(out, "dimKey", true);
         } else {
-            sortBy(out, "purchaseAmount", false);
+            ReportRows.sortBy(out, "purchaseAmount", false);
         }
         Map<String, Object> result = pageResult(out, query);
         result.put("summary", summary(out));

@@ -82,7 +82,7 @@ export const menuApi = {
   },
 
   // 获取菜单列表（扁平）
-  getList(tenantId: number): Promise<MenuInfo[]> {
+  getList(tenantId: number | string): Promise<MenuInfo[]> {
     return request.get('/menu/list', { tenantId })
   },
 

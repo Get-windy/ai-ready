@@ -30,7 +30,7 @@
             <a-button
               v-if="isButtonEnabled('mapDispatch')"
               size="small"
-              @click="openMapDispatch"
+              @click="openMapDispatch()"
             >
               <EnvironmentOutlined /> 地图派单
             </a-button>
@@ -271,7 +271,7 @@
               >
                 <span class="search-label">有无配送员</span>
                 <a-select
-                  v-model:value="searchForm.unassigned"
+                  v-model:value="unassignedModel"
                   placeholder="全部"
                   size="small"
                   style="width: 110px"
@@ -286,7 +286,7 @@
               >
                 <span class="search-label">是否异常</span>
                 <a-select
-                  v-model:value="searchForm.abnormal"
+                  v-model:value="abnormalModel"
                   placeholder="全部"
                   size="small"
                   style="width: 110px"
@@ -694,7 +694,7 @@
                   type="link"
                   size="small"
                   :disabled="!record.eligible"
-                  @click="assignFromMap(record)"
+                  @click="assignFromMap(asCandidate(record))"
                 >
                   指派
                 </a-button>
@@ -986,13 +986,15 @@ const ACTION_COLOR: Record<string, string> = {
 const STATUS_OPTIONS = Object.entries(STATUS_MAP).map(([v, m]) => ({ label: m.label, value: Number(v) }))
 const ORDER_TYPE_OPTIONS = Object.entries(ORDER_TYPE_MAP).map(([v, m]) => ({ label: m.label, value: Number(v) }))
 const PRIORITY_OPTIONS = Object.entries(PRIORITY_MAP).map(([v, m]) => ({ label: m.label, value: Number(v) }))
-const ASSIGN_STATE_OPTIONS = [
-  { label: '仅未分配', value: true },
-  { label: '仅已分配', value: false },
+// a-select 的 value 类型（SelectValue）不含 boolean，选项值与 v-model 用字符串代理，
+// 回填到 searchForm 时仍还原为 boolean（后端 DmsTaskQuery.unassigned/abnormal 为 Boolean），请求逻辑不变
+const ASSIGN_STATE_OPTIONS: { label: string; value: string }[] = [
+  { label: '仅未分配', value: 'true' },
+  { label: '仅已分配', value: 'false' },
 ]
-const ABNORMAL_OPTIONS = [
-  { label: '仅异常', value: true },
-  { label: '非异常', value: false },
+const ABNORMAL_OPTIONS: { label: string; value: string }[] = [
+  { label: '仅异常', value: 'true' },
+  { label: '非异常', value: 'false' },
 ]
 
 function statusMeta(status?: number) {
@@ -1056,6 +1058,16 @@ const searchForm = reactive({
   routeArea: '',
   unassigned: undefined as boolean | undefined,
   abnormal: undefined as boolean | undefined,
+})
+
+/** a-select 不接受 boolean 值，这里做字符串 ↔ boolean 代理（searchForm 与请求参数保持 boolean 不变） */
+const unassignedModel = computed<string | undefined>({
+  get: () => (searchForm.unassigned === undefined ? undefined : String(searchForm.unassigned)),
+  set: (v) => { searchForm.unassigned = v === undefined ? undefined : v === 'true' },
+})
+const abnormalModel = computed<string | undefined>({
+  get: () => (searchForm.abnormal === undefined ? undefined : String(searchForm.abnormal)),
+  set: (v) => { searchForm.abnormal = v === undefined ? undefined : v === 'true' },
 })
 
 const deliveryDateRange = ref<[string, string] | undefined>()
@@ -1752,6 +1764,11 @@ function handleMapMarkerClick(marker: { key?: string }) {
     const candidate = mapCandidates.value.find(c => String(c.riderId) === riderId)
     if (candidate) assignFromMap(candidate)
   }
+}
+
+/** 表格 slot 的 record 由 antdv 推断为 Record<string, any>，此处收窄回 DispatchCandidate（运行时即同一对象） */
+function asCandidate(record: Record<string, any>): DispatchCandidate {
+  return record as DispatchCandidate
 }
 
 async function assignFromMap(candidate: DispatchCandidate) {

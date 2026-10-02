@@ -207,9 +207,10 @@ public class ContractController {
 
     @SaCheckPermission("crm:contract:delete")
     @DeleteMapping("/batch")
-    @Operation(summary = "批量删除合同")
+    @Operation(summary = "批量删除合同（逐个校验状态，仅草稿可删）")
     public boolean batchDelete(@RequestBody List<Long> ids) {
-        return contractService.removeBatchByIds(ids);
+        // 原先直接 removeBatchByIds：非草稿合同也能被删，且条款/附件/收付款计划不级联
+        return contractService.deleteContracts(ids);
     }
 
     @SaCheckPermission("crm:contract:download")

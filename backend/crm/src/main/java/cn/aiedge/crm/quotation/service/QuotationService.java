@@ -69,4 +69,13 @@ public interface QuotationService extends IService<Quotation> {
     List<QuotationItem> getItems(Long quotationId);
 
     void reorderItems(Long quotationId, List<Long> itemIds);
+
+    /**
+     * 删除报价单（仅草稿可删，级联软删明细）。
+     * Controller 原先直接 removeBatchByIds，非草稿报价单也能被删且明细不级联。
+     */
+    void deleteQuotation(Long quotationId);
+
+    /** 批量删除报价单（逐个走 {@link #deleteQuotation(Long)}，同一事务） */
+    boolean deleteQuotations(java.util.List<Long> ids);
 }

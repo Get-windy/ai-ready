@@ -28,6 +28,13 @@
             </exclusions>
         </dependency>
 
+        <!-- 支付中心：商城订单退款要落退款单（RefundService.createRefundForBusiness）才能进退款管理与对账。
+             ⚠️ 若需拆分部署，这条边要改成支付中心的 HTTP 接口（其它 erp 模块直接依赖 erp-finance 同理）。 -->
+        <dependency>
+            <groupId>cn.aiedge</groupId>
+            <artifactId>core-payment</artifactId>
+        </dependency>
+
         <!-- Spring Boot -->
         <dependency>
             <groupId>org.springframework.boot</groupId>

@@ -130,36 +130,14 @@ public class ValueBasedPricingStrategy implements PricingAlgorithm {
     }
     
     private BigDecimal extractValueMultiplier(Map<String, Object> parameters) {
-        return extractParameter(parameters, "valueMultiplier", new BigDecimal("2.5"));
-    }
-    
-    private BigDecimal extractParameter(Map<String, Object> parameters, String fieldName, BigDecimal defaultValue) {
-        if (parameters == null) {
-            return defaultValue;
-        }
-        
-        try {
-            Object value = parameters.get(fieldName);
-            if (value != null) {
-                if (value instanceof BigDecimal) {
-                    return (BigDecimal) value;
-                } else if (value instanceof Number) {
-                    return new BigDecimal(value.toString());
-                } else if (value instanceof String) {
-                    return new BigDecimal((String) value);
-                }
-            }
-        } catch (Exception e) {
-        }
-        
-        return defaultValue;
+        return PricingParameterUtils.extract(parameters, "valueMultiplier", new BigDecimal("2.5"));
     }
     
     public BigDecimal getMinValueMultiplier(Map<String, Object> parameters) {
-        return extractParameter(parameters, "minValueMultiplier", new BigDecimal("1.5"));
+        return PricingParameterUtils.extract(parameters, "minValueMultiplier", new BigDecimal("1.5"));
     }
-    
+
     public BigDecimal getMaxValueMultiplier(Map<String, Object> parameters) {
-        return extractParameter(parameters, "maxValueMultiplier", new BigDecimal("5.0"));
+        return PricingParameterUtils.extract(parameters, "maxValueMultiplier", new BigDecimal("5.0"));
     }
 }

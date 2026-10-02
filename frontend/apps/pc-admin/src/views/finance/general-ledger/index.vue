@@ -250,7 +250,8 @@ const columns: any[] = [
   { title: '余额', field: 'balance', key: 'balance', width: 140, align: 'right', type: 'slot', slotName: 'balanceCell' },
 ]
 
-function formatMoney(val: number | null | undefined): string {
+// 参数放宽到 string：后端数值列可能是数字字符串，函数内部已用 Number() 归一（空串仍按 '-' 处理）
+function formatMoney(val: number | string | null | undefined): string {
   if (val === null || val === undefined || val === '' || isNaN(Number(val))) return '-'
   return Number(val).toLocaleString('zh-CN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
 }

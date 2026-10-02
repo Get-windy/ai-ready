@@ -4,6 +4,7 @@ import cn.aiedge.erp.sale.dto.UnifiedSalesDocQueryDTO;
 import cn.aiedge.erp.sale.dto.UnifiedSalesDocumentDTO;
 import cn.aiedge.erp.sale.entity.SaleOrder;
 import cn.aiedge.erp.sale.outbound.entity.SaleOutbound;
+import cn.aiedge.erp.sale.outbound.enums.OutboundStatus;
 import cn.aiedge.erp.sale.returnDoc.entity.SaleReturnDoc;
 import cn.aiedge.erp.sale.saleexchange.entity.SaleExchange;
 import cn.aiedge.erp.sale.service.ISaleOrderService;
@@ -92,34 +93,60 @@ public class SalesDocQueryController {
 
         boolean updated;
         switch (docType) {
-            case "SALE_ORDER":
-                if (saleOrderService.getById(id) == null) {
+            case "SALE_ORDER": {
+                SaleOrder order = saleOrderService.getById(id);
+                if (order == null) {
                     return Map.of("success", false, "message", "单据不存在或已删除");
+                }
+                // 整单备注原先零状态校验 = 给已过账/已完成单据开了一个绕过表单 lockWhen 的写入口。
+                // 口径：备注放行「草稿(0)/待审批(1)」，比整单修改（仅草稿，SaleOrderServiceImpl.updateOrder）宽一档 ——
+                // 备注不参与审批判断，单据在途时补一句说明是正常业务；status >= 2 一律禁止。
+                if (order.getStatus() != null && order.getStatus() > 1) {
+                    return Map.of("success", false, "message", "只有草稿或待审批状态的销售订单可以修改备注");
                 }
                 updated = saleOrderService.update(new UpdateWrapper<SaleOrder>()
                         .eq("id", id).set("remark", remark));
                 break;
-            case "OUTBOUND":
-                if (saleOutboundService.getById(id) == null) {
+            }
+            case "OUTBOUND": {
+                SaleOutbound outbound = saleOutboundService.getById(id);
+                if (outbound == null) {
                     return Map.of("success", false, "message", "单据不存在或已删除");
+                }
+                // 口径与 SaleOutboundServiceImpl.updateOutbound 一致：只有草稿可改。
+                if (!OutboundStatus.DRAFT.getCode().equals(outbound.getStatus())) {
+                    return Map.of("success", false, "message", "只有草稿状态的出库单可以修改备注");
                 }
                 updated = saleOutboundService.update(new UpdateWrapper<SaleOutbound>()
                         .eq("id", id).set("remark", remark));
                 break;
-            case "RETURN":
-                if (saleReturnDocService.getById(id) == null) {
+            }
+            case "RETURN": {
+                SaleReturnDoc returnDoc = saleReturnDocService.getById(id);
+                if (returnDoc == null) {
                     return Map.of("success", false, "message", "单据不存在或已删除");
+                }
+                // 口径与 SaleReturnDocServiceImpl.updateReturnDoc 一致：只有草稿可改。
+                if (!Integer.valueOf(0).equals(returnDoc.getStatus())) {
+                    return Map.of("success", false, "message", "只有草稿状态的退货单可以修改备注");
                 }
                 updated = saleReturnDocService.update(new UpdateWrapper<SaleReturnDoc>()
                         .eq("id", id).set("remark", remark));
                 break;
-            case "EXCHANGE":
-                if (saleExchangeService.getById(id) == null) {
+            }
+            case "EXCHANGE": {
+                SaleExchange exchange = saleExchangeService.getById(id);
+                if (exchange == null) {
                     return Map.of("success", false, "message", "单据不存在或已删除");
+                }
+                // 口径与 SaleExchangeServiceImpl.updateExchange 一致：只有草稿可改。
+                if (!Integer.valueOf(0).equals(exchange.getStatus())) {
+                    return Map.of("success", false, "message", "只有草稿状态的换货单可以修改备注");
                 }
                 updated = saleExchangeService.update(new UpdateWrapper<SaleExchange>()
                         .eq("id", id).set("remark", remark));
                 break;
+            }
             default:
                 throw new IllegalArgumentException("不支持的单据类型: " + docType);
         }

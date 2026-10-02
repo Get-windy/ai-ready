@@ -42,8 +42,12 @@ public class MallProductServiceImpl implements MallProductService {
      * {@link #requireShop()} 明确拒绝，不再用 0 冒充一个租户。</p>
      */
     private Long getTenantId() {
+        // 原为 tenantId == null ? 0L : tenantId（猜租户/空商城），2026-10-02 按 T2.3 改为 fail-fast
         Long tenantId = guestAccess.currentShopTenantId();
-        return tenantId == null ? 0L : tenantId;
+        if (tenantId == null) {
+            throw new cn.aiedge.common.exception.BusinessException(401, "无法确定当前租户，请重新登录");
+        }
+        return tenantId;
     }
 
     /**

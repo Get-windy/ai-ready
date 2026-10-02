@@ -1,6 +1,7 @@
 package cn.aiedge.workflow.controller;
 
 import cn.aiedge.common.result.ApiResponse;
+import cn.aiedge.workflow.engine.WorkflowEngine;
 import cn.aiedge.workflow.facade.ApprovalCallbackDispatcher;
 import cn.aiedge.workflow.model.ApprovalRecord;
 import cn.aiedge.workflow.model.AuditRuleSaveRequest;
@@ -39,6 +40,7 @@ public class WorkflowController {
     private final WorkflowService workflowService;
     private final AuditRuleService auditRuleService;
     private final ApprovalCallbackDispatcher callbackDispatcher;
+    private final WorkflowEngine workflowEngine;
 
     /**
      * 当前用户ID：优先取 X-User-Id 头，缺省时回退 Sa-Token 登录会话
@@ -438,6 +440,50 @@ public class WorkflowController {
         return ApiResponse.ok(result);
     }
 
+    /**
+     * 催办：把待办任务的处理人经**已有站内信能力**提醒一次，并在工作流操作记录里留痕。
+     *
+     * <p>这是引擎 {@code remind} 事件的人工入口（另一入口是 {@code WorkflowTimeoutScheduler}
+     * 对 {@code timeout} 的自动扫描）。权限码复用 {@code workflow:task:approve}：催办与审批同属
+     * 任务操作面，且不新增权限码（避免额外迁移）。</p>
+     */
+    @PostMapping("/task/remind")
+    @SaCheckPermission("workflow:task:approve")
+    @Operation(summary = "催办任务（站内信通知处理人并留痕）")
+    public ApiResponse<Map<String, Object>> remindTask(
+            @RequestBody TaskRemindRequest request,
+            @Parameter(hidden = true) @RequestHeader(value = "X-User-Id", required = false) Long userId) {
+
+        String taskId = request != null ? request.getTaskId() : null;
+        if (taskId == null || taskId.isBlank()) {
+            return ApiResponse.error(400, "任务ID不能为空");
+        }
+        Map<String, Object> detail = workflowService.getTaskDetail(taskId);
+        if (detail == null) {
+            return ApiResponse.error(404, "任务不存在: " + taskId);
+        }
+        Object status = detail.get("status");
+        if (status instanceof Integer statusCode
+                && statusCode != cn.aiedge.workflow.service.impl.WorkflowConverter.TASK_STATUS_PENDING) {
+            return ApiResponse.error(400, "任务已处理，无法催办: " + taskId);
+        }
+        Object instanceId = detail.get("instanceId");
+        if (instanceId == null) {
+            return ApiResponse.error(400, "任务未关联流程实例: " + taskId);
+        }
+        log.info("催办任务: taskId={}, instanceId={}, userId={}", taskId, instanceId, userId);
+
+        Map<String, Object> eventData = new HashMap<>();
+        eventData.put("taskId", taskId);
+        eventData.put("operatorId", resolveUserId(userId));
+        workflowEngine.triggerEvent(instanceId.toString(), "remind", eventData);
+
+        Map<String, Object> result = new HashMap<>();
+        result.put("success", true);
+        result.put("message", "催办已发送");
+        return ApiResponse.ok(result);
+    }
+
     @PostMapping("/task/transfer")
     @SaCheckPermission("workflow:task:transfer")
     @Operation(summary = "按任务转办他人（本系统只有「转办」一种语义，无「委托」）")
@@ -724,6 +770,14 @@ public class WorkflowController {
         public void setComment(String comment) { this.comment = comment; }
         public String getReturnNode() { return returnNode; }
         public void setReturnNode(String returnNode) { this.returnNode = returnNode; }
+    }
+
+    public static class TaskRemindRequest {
+        /** 待催办的任务ID */
+        private String taskId;
+
+        public String getTaskId() { return taskId; }
+        public void setTaskId(String taskId) { this.taskId = taskId; }
     }
 
     public static class TaskTransferRequest {

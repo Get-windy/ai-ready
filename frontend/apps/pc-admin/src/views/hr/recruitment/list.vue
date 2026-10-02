@@ -989,6 +989,7 @@ import {
 } from '@/api/hr'
 import PrintDialog from '@/components/PrintDialog/index.vue'
 import { useListPrint } from '@/composables/useListPrint'
+import type { RuleObject } from 'ant-design-vue/es/form'
 
 defineOptions({ name: 'HrRecruitmentList' })
 
@@ -1307,7 +1308,7 @@ const emptyRecruitmentForm = () => ({
 
 const recruitmentForm = reactive(emptyRecruitmentForm())
 
-const recruitmentRules = {
+const recruitmentRules: Record<string, RuleObject | RuleObject[]> = {
   positionName: [{ required: true, message: '请输入岗位名称', trigger: 'blur' }],
   headcount: [{ required: true, message: '请输入招聘人数', trigger: 'blur' }],
   salaryMax: [{
@@ -1464,7 +1465,7 @@ const emptyCandidateForm = () => ({
 
 const candidateForm = reactive(emptyCandidateForm())
 
-const candidateRules = {
+const candidateRules: Record<string, RuleObject | RuleObject[]> = {
   recruitmentId: [{ required: true, message: '请选择应聘职位', trigger: 'change' }],
   name: [{ required: true, message: '请输入候选人姓名', trigger: 'blur' }],
   phone: [{ pattern: /^1[3-9]\d{9}$/, message: '手机号格式不正确', trigger: 'blur' }],

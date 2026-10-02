@@ -1,5 +1,6 @@
 package cn.aiedge.crm.visit.controller;
 
+import cn.aiedge.common.exception.BusinessException;
 import cn.aiedge.crm.visit.entity.VisitPlan;
 import cn.aiedge.crm.visit.entity.VisitRecord;
 import cn.aiedge.crm.visit.service.VisitPlanService;
@@ -58,10 +59,34 @@ public class VisitController {
         return plan;
     }
 
+    /** 拜访计划状态（实体注释口径）：0 待执行 / 1 执行中 / 2 已完成 / 3 已取消 */
+    private static final int PLAN_FINISHED = 2;
+    private static final int PLAN_CANCELLED = 3;
+
+    /**
+     * 终止态（已完成/已取消）的计划不允许再改删。
+     *
+     * <p>⚠️ 审计 01 模块 P1：原实现前后端都不拦 —— 已完成的计划还能改客户/时间/负责人，
+     * 已取消的还能删。已完成计划是"这次拜访确实发生过"的依据，改掉等于篡改履历；
+     * 已取消计划保留是为了让"谁在什么时候取消了它"可查。</p>
+     */
+    private VisitPlan requireOpenPlan(Long id) {
+        VisitPlan exist = visitPlanService.getById(id);
+        if (exist == null) {
+            throw BusinessException.notFound("拜访计划不存在: " + id);
+        }
+        Integer status = exist.getStatus();
+        if (status != null && (status == PLAN_FINISHED || status == PLAN_CANCELLED)) {
+            throw BusinessException.badRequest("已完成/已取消的拜访计划不能修改或删除，当前状态: " + status);
+        }
+        return exist;
+    }
+
     @Operation(summary = "更新拜访计划")
     @SaCheckPermission("crm:visit:update")
     @PutMapping("/plan/{id}")
     public VisitPlan updatePlan(@PathVariable Long id, @RequestBody VisitPlan plan) {
+        requireOpenPlan(id);
         plan.setId(id);
         visitPlanService.updateById(plan);
         return plan;
@@ -71,6 +96,7 @@ public class VisitController {
     @SaCheckPermission("crm:visit:delete")
     @DeleteMapping("/plan/{id}")
     public boolean deletePlan(@PathVariable Long id) {
+        requireOpenPlan(id);
         return visitPlanService.removeById(id);
     }
 

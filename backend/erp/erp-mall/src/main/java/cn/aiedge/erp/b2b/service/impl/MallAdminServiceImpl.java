@@ -35,7 +35,7 @@ import cn.aiedge.erp.b2b.service.MallAdminService;
 import cn.aiedge.erp.party.entity.CustomerGrade;
 import cn.aiedge.erp.party.service.CustomerGradeService;
 import cn.aiedge.base.security.SecurityContext;
-import cn.aiedge.trade.monitor.TimeParsers;
+import cn.aiedge.common.utils.TimeParsers;
 import cn.dev33.satoken.stp.StpUtil;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
@@ -99,6 +99,11 @@ public class MallAdminServiceImpl implements MallAdminService {
     /** 客户级别主数据（biz_customer_grade）：/user/page?gradeId= 过滤时把级别ID解析为级别名称 */
     private final CustomerGradeService customerGradeService;
     /**
+     * 退款单落库通道：商城订单退款必须落 {@code refund_request}（带 biz_type/biz_id 业务关联），
+     * 否则退款在《退款管理》与对账里查不到（见 refundOrder 上的注释）。
+     */
+    private final cn.aiedge.payment.service.RefundService refundService;
+    /**
      * 批量操作逐条独立事务（REQUIRES_NEW）：单条状态校验失败只回滚自身，
      * 不会把同一批次中已成功条目一并回滚，使「返回成功条数」真实可信。
      */
@@ -119,6 +124,7 @@ public class MallAdminServiceImpl implements MallAdminService {
                                 MallTradeAnalysisMapper mallTradeAnalysisMapper,
                                 SecurityContext securityContext,
                                 CustomerGradeService customerGradeService,
+                                cn.aiedge.payment.service.RefundService refundService,
                                 PlatformTransactionManager transactionManager) {
         this.shopConfigMapper = shopConfigMapper;
         this.shopUserMapper = shopUserMapper;
@@ -135,6 +141,7 @@ public class MallAdminServiceImpl implements MallAdminService {
         this.mallTradeAnalysisMapper = mallTradeAnalysisMapper;
         this.securityContext = securityContext;
         this.customerGradeService = customerGradeService;
+        this.refundService = refundService;
         this.batchTxTemplate = new TransactionTemplate(transactionManager);
         this.batchTxTemplate.setPropagationBehavior(TransactionDefinition.PROPAGATION_REQUIRES_NEW);
     }
@@ -490,6 +497,11 @@ public class MallAdminServiceImpl implements MallAdminService {
     @Transactional(rollbackFor = Exception.class)
     public void approveUser(Long userId) {
         ShopUserTenant link = requireShopLink(userId);
+        // 只有「待审核(0)」可批准：已生效的再批是空操作，已拒绝(2)/已撤销(3)的再批属改判，
+        // 应由明确的状态动作承担（原先无前置，任何状态都能被这一步直接改成已生效）。
+        if (link.getStatus() == null || link.getStatus() != ShopUserTenant.STATUS_PENDING) {
+            throw BusinessException.badRequest("只有待审核的顾客可以批准，当前状态: " + link.getStatus());
+        }
         link.setStatus(ShopUserTenant.STATUS_ACTIVE);
         link.setAuditBy(StpUtil.getLoginIdAsLong());
         link.setAuditTime(LocalDateTime.now());
@@ -501,6 +513,10 @@ public class MallAdminServiceImpl implements MallAdminService {
     @Transactional(rollbackFor = Exception.class)
     public void rejectUser(Long userId, String reason) {
         ShopUserTenant link = requireShopLink(userId);
+        // 与 approveUser 同口径：只有「待审核(0)」可拒绝（原先任何状态都能被直接改成已拒绝）。
+        if (link.getStatus() == null || link.getStatus() != ShopUserTenant.STATUS_PENDING) {
+            throw BusinessException.badRequest("只有待审核的顾客可以拒绝，当前状态: " + link.getStatus());
+        }
         link.setStatus(ShopUserTenant.STATUS_REJECTED);
         link.setAuditBy(StpUtil.getLoginIdAsLong());
         link.setAuditTime(LocalDateTime.now());
@@ -1048,12 +1064,17 @@ public class MallAdminServiceImpl implements MallAdminService {
     public void shipOrder(Long orderId, MallOrderShipRequest request) {
         ErpSaleOrderMall order = requireOrder(orderId);
         String mallStatus = resolveMallStatus(order);
-        if ("CANCELLED".equals(mallStatus) || "REJECTED".equals(mallStatus) || "COMPLETED".equals(mallStatus)) {
-            throw BusinessException.badRequest("当前订单状态不允许发货");
+        // ⚠️ 2026-09-30 修复：原实现只排除已取消/已驳回/已完成，且随后把**任何未推进的单据**
+        //    一步推到「已发货」——注释自认「未推进到已审批的商城单同步推进」。
+        //    后果是绕过审批直接调 /order/{id}/ship 就能发货（前端 order-process 只挡了批量按钮，
+        //    行级契约写在前端 canShip：仅 APPROVED）。
+        //    此处按前端已声明的契约收紧：只允许「已审批（待发货）」发货。
+        if (!"APPROVED".equals(mallStatus)) {
+            throw BusinessException.badRequest("只有已审批（待发货）的商城订单可以发货，当前状态: " + (mallStatus != null ? mallStatus : "未知"));
         }
 
         order.setDeliveryStatus(DELIVERY_STATUS_SHIPPED);
-        // 订单状态：未推进到「已审批」的商城单同步推进为 3（部分出库/已发货）；已是 3/4 的不回退
+        // 已审批(2) → 已发货(3)；已是 3/4 的不回退（本方法此时只可能是 2）
         Integer status = order.getStatus();
         if (status == null || status < toErpStatus("SHIPPED")) {
             order.setStatus(toErpStatus("SHIPPED"));
@@ -1083,30 +1104,57 @@ public class MallAdminServiceImpl implements MallAdminService {
         if (order.getPaymentStatus() == null || order.getPaymentStatus() != PAY_STATUS_PAID) {
             throw BusinessException.badRequest("当前订单未支付，不允许退款");
         }
-
-        order.setPaymentStatus(PAY_STATUS_REFUNDED);
-        // 无独立退款金额列：退款金额/原因/备注统一落单头备注，退款率按 payment_status=4 计数派生
-        if (request != null) {
-            StringBuilder remark = new StringBuilder();
-            if (request.getAmount() != null) {
-                remark.append("退款金额：").append(request.getAmount());
-            }
-            if (request.getReason() != null && !request.getReason().isEmpty()) {
-                if (remark.length() > 0) remark.append("；");
-                remark.append("退款原因：").append(request.getReason());
-            }
-            if (request.getRemark() != null && !request.getRemark().isEmpty()) {
-                if (remark.length() > 0) remark.append("；");
-                remark.append(request.getRemark());
-            }
-            if (remark.length() > 0) {
-                order.setRemark(remark.toString());
-            }
+        // 订单状态前置（原先只判付款状态）：前端 canRefund 限定 APPROVED/SHIPPED，
+        // 后端不校验 ⇒ 已取消/已终止/待付款的订单也能经接口退款并把付款状态改成「已退款」。
+        // 口径与 views/trade/mall-order/list.vue 的 canRefund() 保持一致。
+        String mallStatus = resolveMallStatus(order);
+        if (!"APPROVED".equals(mallStatus) && !"SHIPPED".equals(mallStatus)) {
+            throw BusinessException.badRequest("只有「已审批」或「已发货」状态的商城订单可以退款，当前状态: " + mallStatus);
         }
+
+        // ⚠️ 2026-09-30 修复（审计 P0-11「假退款」）：原实现只把 payment_status 置为已退款、
+        //    把退款金额/原因塞进单头 remark 文本 —— **既不落退款单也不调渠道退款**，
+        //    导致退款在《退款管理》页与对账里查不到，资金账实脱节。
+        //    现在改为落一条带业务关联（biz_type=MALL_ORDER / biz_id=订单ID / biz_no=订单号）
+        //    的退款请求，并当场审批通过 —— 钱是线下退的、由商城管理员这一动作确认；
+        //    渠道退款本身在本仓仍是桩（core-base/PaymentCallbackVerifier 类注释），
+        //    故 createRefundForBusiness 走的正是「无支付请求」的业务退款通道。
+        BigDecimal paid = order.getReceivedAmount() != null ? order.getReceivedAmount()
+                : (order.getTotalAmount() != null ? order.getTotalAmount() : BigDecimal.ZERO);
+        BigDecimal amount = (request != null && request.getAmount() != null) ? request.getAmount() : paid;
+        if (amount.signum() <= 0) {
+            throw BusinessException.badRequest("退款金额必须大于 0");
+        }
+        if (amount.compareTo(paid) > 0) {
+            throw BusinessException.badRequest("退款金额不能超过已收金额 " + paid);
+        }
+        String reason = request != null && request.getReason() != null && !request.getReason().isEmpty()
+                ? request.getReason() : "商城订单退款";
+        // 已有未拒绝的退款申请时，createRefundForBusiness 会拒绝（与唯一索引双保险）
+        cn.aiedge.payment.entity.RefundRequest refund = refundService.createRefundForBusiness(
+                "MALL_ORDER", orderId, order.getOrderNo(), amount, reason);
+        refundService.approveRefund(refund.getId(), true, "商城订单退款（线下退款登记，审批即完成）");
+
+        // 只有「全额退款」才置为已退款：本状态机没有"部分退款"档，部分退款时保留「已支付」
+        // （未退余额仍在）；金额与原因一律以退款单为权威记录。
+        if (amount.compareTo(paid) >= 0) {
+            order.setPaymentStatus(PAY_STATUS_REFUNDED);
+        }
+        // 单头备注仍留一行摘要，便于在订单页直接看到退款金额与原因（权威数据在退款单）
+        StringBuilder remark = new StringBuilder();
+        remark.append("退款金额：").append(amount);
+        if (reason != null && !reason.isEmpty()) {
+            remark.append("；退款原因：").append(reason);
+        }
+        if (request != null && request.getRemark() != null && !request.getRemark().isEmpty()) {
+            remark.append("；").append(request.getRemark());
+        }
+        order.setRemark(remark.toString());
         order.setUpdateBy(getCurrentUserId());
         order.setUpdateTime(LocalDateTime.now());
         erpSaleOrderMapper.updateById(order);
-        log.info("商城订单退款成功: orderNo={}", order.getOrderNo());
+        log.info("商城订单退款成功: orderNo={}, amount={}, refundRequestId={}",
+                order.getOrderNo(), amount, refund.getId());
     }
 
     @Override

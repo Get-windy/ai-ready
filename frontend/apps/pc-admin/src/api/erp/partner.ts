@@ -232,7 +232,6 @@ export interface Partner {
   /** 对方地址（物流公司地址/联系地址，后端由主网点 detail_address 带出） */
   address?: string
   creditLimit?: number
-  creditDays?: number
   paymentTerms?: string
   settleType?: string
   taxRate?: number
@@ -474,6 +473,8 @@ export const partnerApi = {
 export interface PartyContact {
   id: number
   partyId: number
+  /** 联系人主数据 ID（关联表 contact_id；按往来单位查关联时由后端带出，客户表单据此解除关联） */
+  contactId?: number | string
   /** 名称：客户/供应商场景=联系人姓名；网点场景=网点名称 */
   contactName: string
   /** 网点场景下的联系人姓名 */
@@ -492,7 +493,6 @@ export interface PartyContact {
   status: number
   remark: string
   region?: string
-  detailAddress?: string
   deliveryMethod?: string
   deliveryRoute?: string
   openMallAccount?: number

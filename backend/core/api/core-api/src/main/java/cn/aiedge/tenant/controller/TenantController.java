@@ -5,6 +5,7 @@ import cn.aiedge.base.entity.SysTenantProfile;
 import cn.aiedge.base.mapper.TenantMapper;
 import cn.aiedge.base.security.SecurityContext;
 import cn.aiedge.base.vo.Result;
+import cn.aiedge.common.exception.BusinessException;
 import cn.aiedge.tenant.dto.CompanyProfileDTO;
 import cn.aiedge.tenant.dto.CompanyProfileVO;
 import cn.aiedge.tenant.service.TenantProfileService;
@@ -47,6 +48,9 @@ import java.util.Map;
 public class TenantController {
 
     private final TenantMapper tenantMapper;
+
+    /** 删租户前统计该租户的用户数（跨租户查询，见 assertTenantDeletable） */
+    private final cn.aiedge.base.mapper.SysUserMapper sysUserMapper;
 
     private final SecurityContext securityContext;
 
@@ -189,6 +193,9 @@ public class TenantController {
         return Result.ok(true);
     }
 
+    /** 平台租户（SYSTEM）：平台自身的用户/角色挂在这里，删掉整个平台就没了 —— 恒不可删 */
+    private static final Long SYSTEM_TENANT_ID = 1L;
+
     /**
      * 删除租户
      */
@@ -196,6 +203,7 @@ public class TenantController {
     @Operation(summary = "删除租户")
     @SaCheckPermission("system:tenant:delete")
     public Result<Boolean> delete(@PathVariable Long id) {
+        assertTenantDeletable(id);
         int rows = tenantMapper.deleteById(id);
         return Result.ok(rows > 0);
     }
@@ -207,8 +215,48 @@ public class TenantController {
     @Operation(summary = "批量删除租户")
     @SaCheckPermission("system:tenant:delete")
     public Result<Boolean> batchDelete(@RequestBody List<Long> ids) {
+        if (ids != null) {
+            // 逐个校验：混进一个不允许删的就要整批拒绝，不能"删到哪算哪"
+            ids.forEach(this::assertTenantDeletable);
+        }
         int rows = tenantMapper.deleteBatchIds(ids);
         return Result.ok(rows > 0);
+    }
+
+    /**
+     * 删租户前置校验（审计 08 模块 P1「删租户零保护/零状态校验」）。
+     *
+     * <p>原实现直接 `deleteById`，没有任何前置条件 ⇒ 可以删掉平台自己的租户（id=1）、
+     * 删掉当前登录所在的租户（自己把自己踢出系统）、以及删掉**还有用户**的租户
+     * （那些用户会变成查不到租户的孤儿账号，登录即失败且没有恢复入口）。</p>
+     *
+     * <p>⚠️ 用户数必须**跨租户**统计：`sys_user` 不在 MyBatis-Plus 的
+     * {@code IGNORE_TENANT_TABLES} 里（见 MyBatisPlusConfig 的注释：它在 2026-09-18 被移出），
+     * 直接 count 会被注入会话租户条件、永远查不到别人家的用户。故按平台约定的做法
+     * （AI_DEVELOPER_RULES §9.1 第 3 条）临时切租户并在 finally 里清理 ThreadLocal。</p>
+     */
+    private void assertTenantDeletable(Long id) {
+        if (id == null) {
+            throw BusinessException.badRequest("租户ID不能为空");
+        }
+        if (SYSTEM_TENANT_ID.equals(id)) {
+            throw BusinessException.badRequest("平台租户不允许删除");
+        }
+        if (id.equals(securityContext.getCurrentTenantId())) {
+            throw BusinessException.badRequest("不能删除当前登录所在的租户");
+        }
+        Long users;
+        try {
+            cn.aiedge.base.config.MyBatisPlusConfig.setTempTenantId(id);
+            users = sysUserMapper.selectCount(
+                    new LambdaQueryWrapper<cn.aiedge.base.entity.SysUser>()
+                            .eq(cn.aiedge.base.entity.SysUser::getTenantId, id));
+        } finally {
+            cn.aiedge.base.config.MyBatisPlusConfig.clearTempTenantId();
+        }
+        if (users != null && users > 0) {
+            throw BusinessException.badRequest("该租户下还有 " + users + " 个用户，不能删除；请先移出用户或改用「停用」");
+        }
     }
 
     /**

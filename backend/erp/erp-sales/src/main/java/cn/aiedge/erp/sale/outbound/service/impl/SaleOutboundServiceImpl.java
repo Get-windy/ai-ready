@@ -3,9 +3,8 @@ package cn.aiedge.erp.sale.outbound.service.impl;
 import cn.aiedge.common.event.InventoryChangeEvent;
 import cn.aiedge.common.exception.BusinessException;
 import cn.aiedge.erp.party.service.PartyCreditService;
-import cn.aiedge.erp.pricing.service.PriceEngineService;
-import cn.aiedge.erp.pricing.strategy.entity.PriceCalculationRequest;
-import cn.aiedge.erp.pricing.strategy.entity.PriceCalculationResult;
+import cn.aiedge.erp.pricing.dto.PricingResult;
+import cn.aiedge.erp.pricing.service.PricingService;
 import cn.aiedge.erp.sale.entity.SaleOrder;
 import cn.aiedge.erp.sale.entity.SaleOrderItem;
 import cn.aiedge.erp.sale.mapper.SaleOrderItemMapper;
@@ -24,6 +23,7 @@ import cn.aiedge.erp.stock.entity.Stock;
 import cn.aiedge.erp.stock.mapper.ProductMapper;
 import cn.aiedge.erp.stock.service.ProductCategoryService;
 import cn.aiedge.erp.stock.service.StockService;
+import cn.aiedge.erp.stock.service.UnitConversionRateResolver;
 import cn.dev33.satoken.stp.StpUtil;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
@@ -64,12 +64,15 @@ public class SaleOutboundServiceImpl extends ServiceImpl<SaleOutboundMapper, Sal
     private final ISaleOrderService saleOrderService;
     private final SaleOrderItemMapper saleOrderItemMapper;
     private final StockService stockService;
-    private final PriceEngineService priceEngineService;
+    /** 审计 D1：服务端唯一取价入口（替代从未装载规则的 PriceEngineService） */
+    private final PricingService pricingService;
     /** 信用归属 ERP（erp-partner）：入参 outbound.getCustomerId() 就是往来单位 ID，ID 域一致 */
     private final PartyCreditService partyCreditService;
     private final SalesAccountingService salesAccountingService;
     private final ProductMapper productMapper;
     private final ProductCategoryService productCategoryService;
+    /** 换算率快照解析器（审计 A7）：出库行建单/改单时把当时的档案换算率写死 */
+    private final UnitConversionRateResolver unitConversionRateResolver;
     /** 库存变动唯一写入口在 WMS（InventoryChangeEvent → InventoryService），ERP 侧只发布请求 */
     private final ApplicationEventPublisher applicationEventPublisher;
 
@@ -932,8 +935,10 @@ public class SaleOutboundServiceImpl extends ServiceImpl<SaleOutboundMapper, Sal
                 item.setMidPack(oi.getMidPack());
                 item.setSmallPack(oi.getSmallPack());
 
-                // 单位换算
+                // 单位换算 —— 换算率快照必须**原样带出订单行**（审计 A7），
+                // 否则出库行回退成「按当前档案率重算」，档案改率后历史单据随之漂移。
                 item.setConversionRelation(oi.getConversionRelation());
+                item.setConversionRate(oi.getConversionRate());
                 item.setSmallUnit(oi.getSmallUnit());
                 item.setSmallUnitQuantity(oi.getSmallUnitQuantity());
 
@@ -1674,30 +1679,29 @@ public class SaleOutboundServiceImpl extends ServiceImpl<SaleOutboundMapper, Sal
                 result.put("message", "客户和商品不能为空");
                 return result;
             }
-            // 使用定价引擎计算最优价格（对标Odoo pricelist / SAP条件定价）
-            PriceCalculationRequest request = new PriceCalculationRequest();
-            request.setProductId(String.valueOf(productId));
-            request.setCustomerId(String.valueOf(customerId));
-            request.setQuantity(quantity != null ? quantity.intValue() : 1);
-            request.setBasePrice(unitPrice);
-            PriceCalculationResult priceResult = priceEngineService.getOptimalPrice(request);
-            if (priceResult != null && priceResult.getSuccess() != null && priceResult.getSuccess()) {
+            // 审计 D1：统一走服务端取价入口（原 PriceEngineService 规则引擎从未装载，
+            // 只会把前端 unitPrice 原样返回，等于「取价」形同虚设）
+            PricingResult pricing = pricingService.resolve(productId, customerId, "SALE", quantity, null);
+            if (pricing.resolved()) {
                 result.put("success", true);
-                result.put("unitPrice", priceResult.getUnitPrice() != null ? priceResult.getUnitPrice() : unitPrice);
-                result.put("finalPrice", priceResult.getFinalPrice());
-                result.put("basePrice", priceResult.getBasePrice());
-                result.put("discountedPrice", priceResult.getDiscountedPrice());
-                result.put("totalDiscountRate", priceResult.getTotalDiscountRate());
-                result.put("totalDiscountAmount", priceResult.getTotalDiscountAmount());
-                result.put("costPrice", priceResult.getCostPrice());
-                result.put("grossProfitMargin", priceResult.getGrossProfitMargin());
-                result.put("strategyName", priceResult.getPrimaryPricingStrategyName());
+                result.put("unitPrice", pricing.price());
+                result.put("finalPrice", pricing.price());
+                result.put("basePrice", pricing.price());
+                result.put("discountedPrice", null);
+                result.put("totalDiscountRate", null);
+                result.put("totalDiscountAmount", BigDecimal.ZERO);
+                result.put("costPrice", null);
+                result.put("grossProfitMargin", null);
+                result.put("strategyName", null);
+                result.put("priceSource", pricing.source());
+                result.put("priceSourceText", pricing.sourceText());
                 result.put("message", "价格计算完成");
             } else {
+                // 无权威价：原样回显前端传值（不猜价），由业务侧核对商品价格档案
                 result.put("success", true);
                 result.put("unitPrice", unitPrice);
                 result.put("finalPrice", unitPrice);
-                result.put("message", "定价引擎暂不可用，使用原价");
+                result.put("message", "未解析到服务端价格，使用原价");
             }
         } catch (Exception e) {
             log.warn("价格计算异常: customerId={}, productId={}: {}", customerId, productId, e.getMessage());
@@ -1814,6 +1818,12 @@ public class SaleOutboundServiceImpl extends ServiceImpl<SaleOutboundMapper, Sal
      * 链8: smallUnitPrice / smallUnitQuantity / conversionResult（单位换算）
      */
     private void calculateItemAmounts(SaleOutboundItem item) {
+        // 换算率快照（审计 A7）：建单/改单时把「当时的」档案换算率写死进行。
+        // 该方法是出库明细创建/修改的统一入口（create / updateItems / addItem / updateItem）。
+        if (item.getConversionRate() == null) {
+            item.setConversionRate(unitConversionRateResolver.resolveRate(item.getProductId(), item.getProductUnit()));
+        }
+
         BigDecimal quantity = item.getOutboundQuantity() != null ? item.getOutboundQuantity() : BigDecimal.ZERO;
         BigDecimal unitPrice = item.getUnitPrice() != null ? item.getUnitPrice() : BigDecimal.ZERO;
 
@@ -1869,28 +1879,45 @@ public class SaleOutboundServiceImpl extends ServiceImpl<SaleOutboundMapper, Sal
             item.setSmallUnitPrice(smallUnitPrice);
         }
 
-        // 链6: 换算结果
+        // 链6: 换算结果 —— 一律优先读**换算率快照**（审计 A7），历史单据不按当前档案率重算；
+        // 快照为 NULL（历史行）时才退回解析 conversion_relation 文本的旧口径。
         String conversionRelation = item.getConversionRelation();
-        if (conversionRelation != null && !conversionRelation.isEmpty() && quantity.compareTo(BigDecimal.ZERO) > 0) {
-            try {
-                // 换算关系格式如 "1箱=12盒" 或 "1:12"
-                BigDecimal conversionResult = calculateConversion(quantity, conversionRelation);
-                item.setConversionResult(conversionResult);
-            } catch (Exception e) {
-                log.debug("换算计算失败: {}", conversionRelation);
+        BigDecimal conversionRate = item.getConversionRate();
+        if (quantity.compareTo(BigDecimal.ZERO) > 0) {
+            if (conversionRate != null && conversionRate.compareTo(BigDecimal.ZERO) > 0) {
+                item.setConversionResult(quantity.multiply(conversionRate).setScale(2, RoundingMode.HALF_UP));
+            } else if (conversionRelation != null && !conversionRelation.isEmpty()) {
+                try {
+                    // 换算关系格式如 "1箱=12盒" 或 "1:12"
+                    BigDecimal conversionResult = calculateConversion(quantity, conversionRelation);
+                    item.setConversionResult(conversionResult);
+                } catch (Exception e) {
+                    log.debug("换算计算失败: {}", conversionRelation);
+                }
             }
         }
     }
 
     /**
-     * 计算单位换算结果
+     * 计算单位换算结果（旧口径回退路径，仅在无换算率快照时使用）
      * 支持格式: "1箱=12盒" / "1:12" / "12"
+     *
+     * <p>取值口径：优先取等号/冒号**右侧**的数值（如 "1箱=12盒" 取 12），
+     * 无分隔符时取整串数字。历史实现在 "1箱=12盒" 上会先剥离非数字得到 "112"
+     * （1 与 12 拼接），换算结果放大 100 倍，此处一并纠正。</p>
      */
     private BigDecimal calculateConversion(BigDecimal quantity, String conversionRelation) {
         if (conversionRelation == null || conversionRelation.isEmpty()) return quantity;
         try {
-            // 尝试提取换算比例数字
-            String ratio = conversionRelation.replaceAll("[^0-9.]", "");
+            String text = conversionRelation.trim();
+            String ratio = null;
+            int sep = Math.max(text.lastIndexOf('='), text.lastIndexOf(':'));
+            if (sep >= 0 && sep < text.length() - 1) {
+                ratio = text.substring(sep + 1).replaceAll("[^0-9.]", "");
+            }
+            if (ratio == null || ratio.isEmpty()) {
+                ratio = text.replaceAll("[^0-9.]", "");
+            }
             if (!ratio.isEmpty()) {
                 BigDecimal factor = new BigDecimal(ratio);
                 if (factor.compareTo(BigDecimal.ZERO) > 0) {

@@ -8,6 +8,20 @@ version: '3.8'
 # 访问入口是 frontend（80 端口，nginx 静态资源 + /api 反代到 backend:5655）；
 # 后端与同步引擎只绑本机回环，不直接对外。
 
+# ── 镜像版本与回滚（审计 C3）──
+# 三个自建镜像（frontend/backend/sync-engine）原先只有 build、没有 image 名，
+# 每次 up 都覆盖同一个匿名标签 ⇒ **没有可回滚的版本**。
+# 现在统一带 IMAGE_TAG：发布时指定版本，出问题可退回上一个 tag。
+#
+#   # 发布 0.3.41（后端）：构建并打标签
+#   IMAGE_TAG=0.3.41 docker compose build backend sync-engine frontend
+#   IMAGE_TAG=0.3.41 docker compose up -d
+#
+#   # 回滚到 0.3.40（用已存在的本地镜像，不重新构建）
+#   IMAGE_TAG=0.3.40 docker compose up -d --no-build
+#
+# 注意：镜像回滚**不会**回滚数据库。迁移是不可逆的，回滚前请先跑
+# scripts/pre-migrate-backup.sh 留档，并确认新版本没有执行过破坏性迁移。
 services:
   # PostgreSQL数据库
   postgres:
@@ -30,6 +44,7 @@ services:
 
   # 前端（nginx：静态资源 + /api 反代）
   frontend:
+    image: ai-ready-frontend:${IMAGE_TAG:-latest}
     build:
       context: ./frontend
       dockerfile: Dockerfile
@@ -42,6 +57,7 @@ services:
 
   # Java后端服务
   backend:
+    image: ai-ready-backend:${IMAGE_TAG:-latest}
     build:
       context: .
       dockerfile: Dockerfile
@@ -67,6 +83,7 @@ services:
 
   # Python同步引擎
   sync-engine:
+    image: ai-ready-sync-engine:${IMAGE_TAG:-latest}
     build:
       context: ./backend/sync-engine
       dockerfile: Dockerfile

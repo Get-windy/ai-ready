@@ -1,24 +1,34 @@
 package cn.aiedge.erp.stock.service;
 
+import cn.aiedge.base.audit.FieldChangeAuditRecorder;
 import cn.aiedge.erp.stock.entity.Stock;
+import cn.aiedge.erp.stock.mapper.ProductMapper;
 import cn.aiedge.erp.stock.mapper.StockMapper;
+import cn.aiedge.erp.stock.mapper.WarehouseMapper;
 import cn.aiedge.erp.stock.service.impl.StockServiceImpl;
+import com.baomidou.mybatisplus.core.conditions.Wrapper;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.ArgumentCaptor;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.test.util.ReflectionTestUtils;
 
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.concurrent.CyclicBarrier;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicInteger;
 
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyBoolean;
 import static org.mockito.Mockito.*;
 
 /**
@@ -33,6 +43,17 @@ class StockServiceTest {
 
     @Mock
     private StockMapper stockMapper;
+
+    /** fillSnapshot 回档案补展示列时用；本组用例都自带快照列，正常不会被调用 */
+    @Mock
+    private ProductMapper productMapper;
+
+    @Mock
+    private WarehouseMapper warehouseMapper;
+
+    /** increaseStock 成功后会写字段级留痕 */
+    @Mock
+    private FieldChangeAuditRecorder fieldChangeAuditRecorder;
 
     @InjectMocks
     private StockServiceImpl stockService;
@@ -58,6 +79,38 @@ class StockServiceTest {
         testStock.setUnit("件");
         testStock.setCreateTime(LocalDateTime.now());
         testStock.setUpdateTime(LocalDateTime.now());
+        // 服务逻辑用例走 MP ServiceImpl 的 getOne/save/updateById，其父类 CrudRepository.baseMapper
+        // 不会被 @InjectMocks 注入，需手工塞入，否则报 "baseMapper can not be null"。
+        ReflectionTestUtils.setField(stockService, "baseMapper", stockMapper);
+    }
+
+    /** 造一条"库里已存在"的库存行：快照列给全，避免 fillSnapshot 触发档案查询 */
+    private Stock existingStock(String quantity, String unitPrice) {
+        Stock stock = new Stock();
+        stock.setId(1L);
+        stock.setTenantId(1L);
+        stock.setProductId(100L);
+        stock.setProductCode("PROD_001");
+        stock.setProductName("测试产品");
+        stock.setUnit("件");
+        stock.setWarehouseId(10L);
+        stock.setWarehouseName("主仓库");
+        stock.setQuantity(new BigDecimal(quantity));
+        stock.setAvailableQuantity(new BigDecimal(quantity));
+        stock.setFrozenQuantity(BigDecimal.ZERO);
+        stock.setUnitPrice(new BigDecimal(unitPrice));
+        stock.setVersion(0);
+        return stock;
+    }
+
+    /** 造一条入库流水；unitPrice 传 null 表示"本次无可靠成本" */
+    private Stock movement(String quantity, BigDecimal unitPrice) {
+        Stock movement = new Stock();
+        movement.setProductId(100L);
+        movement.setWarehouseId(10L);
+        movement.setQuantity(new BigDecimal(quantity));
+        movement.setUnitPrice(unitPrice);
+        return movement;
     }
 
     @Test
@@ -321,7 +374,156 @@ class StockServiceTest {
     void testProductCodeUniqueness() {
         String productCode = "UNIQUE_PROD_001";
         testStock.setProductCode(productCode);
-        
+
         assertEquals(productCode, testStock.getProductCode());
+    }
+
+    // ══════════════ 关键路径：移动加权成本（审计 A2 / R6） ══════════════
+
+    @Test
+    @DisplayName("recordStockIn 带成本：按 (旧数量×旧单价 + 本次数量×本次成本)/新数量 重算加权单价")
+    void testRecordStockInRecomputesMovingAverageCost() {
+        Stock exist = existingStock("1000", "10.0000");
+        when(stockMapper.selectOne(any(), anyBoolean())).thenReturn(exist);
+        when(stockMapper.updateById(any(Stock.class))).thenReturn(1);
+
+        assertTrue(stockService.recordStockIn(movement("500", new BigDecimal("16.00"))));
+
+        // (1000×10 + 500×16) / 1500 = 18000 / 1500 = 12.0000
+        assertEquals(0, exist.getUnitPrice().compareTo(new BigDecimal("12.0000")),
+                "移动加权单价必须是 12.0000，算成 10 或 16 都是错的");
+        assertEquals(0, exist.getQuantity().compareTo(new BigDecimal("1500")));
+    }
+
+    @Test
+    @DisplayName("recordStockIn 本次成本为 null：保持原单价、不参与加权（绝不能被 0 稀释）")
+    void testRecordStockInNullCostKeepsUnitPrice() {
+        Stock exist = existingStock("1000", "10.0000");
+        when(stockMapper.selectOne(any(), anyBoolean())).thenReturn(exist);
+        when(stockMapper.updateById(any(Stock.class))).thenReturn(1);
+
+        assertTrue(stockService.recordStockIn(movement("500", null)));
+
+        // 若把 null 当 0 兜底参与加权（旧实现/易犯的错），结果会变成 6.6667 ⇒ 本断言能抓到
+        assertEquals(0, exist.getUnitPrice().compareTo(new BigDecimal("10.0000")),
+                "本次没给成本时单价应原封不动");
+        assertEquals(0, exist.getQuantity().compareTo(new BigDecimal("1500")), "数量照常累加");
+    }
+
+    @Test
+    @DisplayName("recordStockIn 成本显式给 0：要参与加权（「没给 null」与「给了 0」是两回事）")
+    void testRecordStockInExplicitZeroCostParticipates() {
+        Stock exist = existingStock("1000", "10.0000");
+        when(stockMapper.selectOne(any(), anyBoolean())).thenReturn(exist);
+        when(stockMapper.updateById(any(Stock.class))).thenReturn(1);
+
+        assertTrue(stockService.recordStockIn(movement("500", BigDecimal.ZERO)));
+
+        // (1000×10 + 500×0) / 1500 = 6.6667；若判据写成 unitPrice > 0，这里会错成 10.0000
+        assertEquals(0, exist.getUnitPrice().compareTo(new BigDecimal("6.6667")),
+                "明确给 0 的成本必须拉低加权均价（无偿受赠/盘盈按 0 入账）");
+    }
+
+    @Test
+    @DisplayName("increaseStock 未传成本(null)：保留原单价（审计 A2）")
+    void testIncreaseStockNullUnitPriceKeepsExistingPrice() {
+        Stock exist = existingStock("100", "8.5000");
+        when(stockMapper.selectOne(any(), anyBoolean())).thenReturn(exist);
+        when(stockMapper.updateById(any(Stock.class))).thenReturn(1);
+
+        assertTrue(stockService.increaseStock(100L, 10L, new BigDecimal("50"), null));
+
+        assertEquals(0, exist.getUnitPrice().compareTo(new BigDecimal("8.5000")));
+        assertEquals(0, exist.getQuantity().compareTo(new BigDecimal("150")));
+        assertEquals(0, exist.getAvailableQuantity().compareTo(new BigDecimal("150")));
+    }
+
+    // ══════════════ 关键路径：库存扣减的并发/行锁语义（审计 A1） ══════════════
+
+    @Test
+    @DisplayName("decreaseStock 读库存行必须带 FOR UPDATE 行锁（并发只扣一次的机制保证）")
+    void testDecreaseStockUsesRowLock() {
+        Stock exist = existingStock("10", "5.0000");
+        when(stockMapper.selectOne(any(), anyBoolean())).thenReturn(exist);
+        when(stockMapper.updateById(any(Stock.class))).thenReturn(1);
+
+        assertTrue(stockService.decreaseStock(100L, 10L, new BigDecimal("3")));
+
+        ArgumentCaptor<Wrapper<Stock>> captor = ArgumentCaptor.forClass(Wrapper.class);
+        verify(stockMapper).selectOne(captor.capture(), anyBoolean());
+        assertTrue(captor.getValue().getSqlSegment().toUpperCase().contains("FOR UPDATE"),
+                "扣减前必须 SELECT ... FOR UPDATE；去掉行锁后并发请求会各自读到旧值 ⇒ 少扣/超卖，且没有任何报错");
+    }
+
+    @Test
+    @DisplayName("decreaseStock 乐观锁冲突(更新 0 行)：返回 false，不得静默报成功")
+    void testDecreaseStockVersionConflictReturnsFalse() {
+        Stock exist = existingStock("10", "5.0000");
+        when(stockMapper.selectOne(any(), anyBoolean())).thenReturn(exist);
+        // @Version 失配：行已被并发方改过 → MP 更新 0 行
+        when(stockMapper.updateById(any(Stock.class))).thenReturn(0);
+
+        assertFalse(stockService.decreaseStock(100L, 10L, new BigDecimal("3")),
+                "并发冲突必须暴露为失败；返回 true 会让调用方以为已扣减 ⇒ 单据走完库存没动");
+    }
+
+    @Test
+    @DisplayName("decreaseStock 可用量不足：直接拒绝且不写库（不超扣）")
+    void testDecreaseStockInsufficientAvailableReturnsFalseWithoutUpdate() {
+        Stock exist = existingStock("10", "5.0000");
+        exist.setAvailableQuantity(new BigDecimal("2"));
+        when(stockMapper.selectOne(any(), anyBoolean())).thenReturn(exist);
+
+        assertFalse(stockService.decreaseStock(100L, 10L, new BigDecimal("3")));
+
+        verify(stockMapper, never()).updateById(any(Stock.class));
+        assertEquals(0, exist.getAvailableQuantity().compareTo(new BigDecimal("2")), "被拒时不得就地改库存");
+    }
+
+    @Test
+    @DisplayName("decreaseStock 两线程并发：只有一个能扣成功，库存只被扣一次")
+    void testDecreaseStockConcurrentOnlyOneDecrementWins() throws Exception {
+        // 模拟 DB 同一行 + 版本号：两个线程都会读到 version=0 的快照（真实行锁下后到者会阻塞，
+        // 这里用乐观锁 CAS 表达同一语义 —— 只有第一个提交能生效）。
+        Stock row = existingStock("5", "10.0000");
+        AtomicInteger version = new AtomicInteger(0);
+        CyclicBarrier bothHaveRead = new CyclicBarrier(2);
+
+        when(stockMapper.selectOne(any(), anyBoolean())).thenAnswer(invocation -> {
+            Stock snapshot = new Stock();
+            snapshot.setId(row.getId());
+            snapshot.setQuantity(row.getQuantity());
+            snapshot.setAvailableQuantity(row.getAvailableQuantity());
+            snapshot.setVersion(version.get());
+            bothHaveRead.await(5, TimeUnit.SECONDS); // 保证两线程都读到同一旧值后才去更新
+            return snapshot;
+        });
+        when(stockMapper.updateById(any(Stock.class))).thenAnswer(invocation -> {
+            Stock s = invocation.getArgument(0);
+            if (s.getVersion() == null || s.getVersion() != version.get()) {
+                return 0; // 版本失配 = 并发方已先提交
+            }
+            row.setQuantity(s.getQuantity());
+            row.setAvailableQuantity(s.getAvailableQuantity());
+            version.incrementAndGet();
+            return 1;
+        });
+
+        AtomicInteger successes = new AtomicInteger();
+        Runnable decrease = () -> {
+            if (stockService.decreaseStock(100L, 10L, new BigDecimal("3"))) {
+                successes.incrementAndGet();
+            }
+        };
+        Thread t1 = new Thread(decrease);
+        Thread t2 = new Thread(decrease);
+        t1.start();
+        t2.start();
+        t1.join(10000);
+        t2.join(10000);
+
+        assertEquals(1, successes.get(), "两个并发扣减只允许一个成功（否则就是同一份库存被扣两次）");
+        assertEquals(0, row.getQuantity().compareTo(new BigDecimal("2")),
+                "库存 5 只扣一次 3 ⇒ 剩 2（若重复扣会变成 -1）");
     }
 }

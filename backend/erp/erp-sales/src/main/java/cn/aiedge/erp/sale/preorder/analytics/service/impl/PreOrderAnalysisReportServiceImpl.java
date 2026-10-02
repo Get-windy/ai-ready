@@ -1,6 +1,8 @@
 package cn.aiedge.erp.sale.preorder.analytics.service.impl;
 
 import cn.aiedge.base.config.MyBatisPlusConfig;
+import cn.aiedge.common.utils.NumberParsers;
+import cn.aiedge.common.utils.ReportRows;
 import cn.aiedge.erp.sale.preorder.analytics.dto.PreOrderAnalysisQueryDTO;
 import cn.aiedge.erp.sale.preorder.analytics.service.PreOrderAnalysisReportService;
 import lombok.RequiredArgsConstructor;
@@ -12,7 +14,6 @@ import org.springframework.util.StringUtils;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.util.ArrayList;
-import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -169,7 +170,7 @@ public class PreOrderAnalysisReportServiceImpl implements PreOrderAnalysisReport
             r.put("taxFee", null);
             r.put("rowKey", String.valueOf(r.get("dimKey")));
         }
-        sortBy(rows, "amount", false);
+        ReportRows.sortBy(rows, "amount", false);
         return pageResult(rows, q);
     }
 
@@ -236,7 +237,7 @@ public class PreOrderAnalysisReportServiceImpl implements PreOrderAnalysisReport
                 }
                 Object cur = acc.get(k);
                 if (cur instanceof Number && v instanceof Number) {
-                    acc.put(k, toDecimal(cur).add(toDecimal(v)));
+                    acc.put(k, NumberParsers.toDecimal(cur).add(NumberParsers.toDecimal(v)));
                 } else if (cur == null) {
                     acc.put(k, v);
                 }
@@ -246,9 +247,9 @@ public class PreOrderAnalysisReportServiceImpl implements PreOrderAnalysisReport
         Map<String, Map<String, Object>> deposits = depositByCustomer(q);
         for (Map<String, Object> r : out) {
             Map<String, Object> dep = deposits.get(String.valueOf(r.get("dimKey")));
-            r.put("receivedDeposit", dep == null ? BigDecimal.ZERO : toDecimal(dep.get("receivedDeposit")));
-            r.put("unreceivedDeposit", dep == null ? BigDecimal.ZERO : toDecimal(dep.get("unreceivedDeposit")));
-            r.put("depositBalance", dep == null ? BigDecimal.ZERO : toDecimal(dep.get("depositBalance")));
+            r.put("receivedDeposit", dep == null ? BigDecimal.ZERO : NumberParsers.toDecimal(dep.get("receivedDeposit")));
+            r.put("unreceivedDeposit", dep == null ? BigDecimal.ZERO : NumberParsers.toDecimal(dep.get("unreceivedDeposit")));
+            r.put("depositBalance", dep == null ? BigDecimal.ZERO : NumberParsers.toDecimal(dep.get("depositBalance")));
             // 无税额/含税列：显式置 null（前端显示 -）
             r.put("taxAmount", null);
             r.put("taxFee", null);
@@ -257,7 +258,7 @@ public class PreOrderAnalysisReportServiceImpl implements PreOrderAnalysisReport
             }
             r.put("rowKey", String.valueOf(r.get("dimKey")));
         }
-        sortBy(out, "amount", false);
+        ReportRows.sortBy(out, "amount", false);
         return pageResult(out, q);
     }
 
@@ -288,41 +289,24 @@ public class PreOrderAnalysisReportServiceImpl implements PreOrderAnalysisReport
     //  工具
     // ════════════════════════════════════════════════════════════════
 
-    private static BigDecimal toDecimal(Object v) {
-        if (v == null) {
-            return BigDecimal.ZERO;
-        }
-        if (v instanceof BigDecimal b) {
-            return b;
-        }
-        if (v instanceof Number n) {
-            return new BigDecimal(n.toString());
-        }
-        try {
-            return new BigDecimal(v.toString());
-        } catch (NumberFormatException e) {
-            return BigDecimal.ZERO;
-        }
-    }
-
     /** 合计行：数值列求和；单价类列按合计口径重算（金额总和 ÷ 数量总和） */
     private Map<String, Object> summary(List<Map<String, Object>> rows) {
         Map<String, Object> s = new LinkedHashMap<>();
         for (Map<String, Object> m : rows) {
             m.forEach((k, v) -> {
                 if (v instanceof BigDecimal || v instanceof Number) {
-                    s.merge(k, toDecimal(v), (a, b) -> toDecimal(a).add(toDecimal(b)));
+                    s.merge(k, NumberParsers.toDecimal(v), (a, b) -> NumberParsers.toDecimal(a).add(NumberParsers.toDecimal(b)));
                 }
             });
         }
         s.remove("dimKey");
-        BigDecimal qty = toDecimal(s.get("quantity"));
+        BigDecimal qty = NumberParsers.toDecimal(s.get("quantity"));
         if (qty.compareTo(BigDecimal.ZERO) == 0) {
             s.put("unitPrice", null);
             s.put("discountedPrice", null);
         } else {
-            s.put("unitPrice", toDecimal(s.get("amount")).divide(qty, 4, RoundingMode.HALF_UP));
-            s.put("discountedPrice", toDecimal(s.get("discountedAmount")).divide(qty, 4, RoundingMode.HALF_UP));
+            s.put("unitPrice", NumberParsers.toDecimal(s.get("amount")).divide(qty, 4, RoundingMode.HALF_UP));
+            s.put("discountedPrice", NumberParsers.toDecimal(s.get("discountedAmount")).divide(qty, 4, RoundingMode.HALF_UP));
         }
         return s;
     }
@@ -341,27 +325,6 @@ public class PreOrderAnalysisReportServiceImpl implements PreOrderAnalysisReport
         out.put("pages", (int) Math.ceil(total / (double) size));
         out.put("summary", summary(all));
         return out;
-    }
-
-    private void sortBy(List<Map<String, Object>> rows, String field, boolean asc) {
-        Comparator<Map<String, Object>> cmp = (a, b) -> {
-            Object va = a.get(field);
-            Object vb = b.get(field);
-            if (va == null && vb == null) {
-                return 0;
-            }
-            if (va == null) {
-                return 1;
-            }
-            if (vb == null) {
-                return -1;
-            }
-            if (va instanceof Number && vb instanceof Number) {
-                return toDecimal(va).compareTo(toDecimal(vb));
-            }
-            return va.toString().compareTo(vb.toString());
-        };
-        rows.sort(asc ? cmp : cmp.reversed());
     }
 
     @Override

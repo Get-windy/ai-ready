@@ -5,6 +5,7 @@
   >
     <BillFormPage
       v-model="formData"
+      :mode="isLocked ? 'view' : undefined"
       :header="headerConfig"
       :basic-info-fields="basicInfoFields"
       :tabs="tabsConfig"
@@ -49,6 +50,7 @@
                   type="link"
                   size="small"
                   class="action-add-btn"
+                  :disabled="isLocked"
                   @click="handleInsertProduct(index)"
                 >
                   <PlusCircleOutlined />
@@ -57,6 +59,7 @@
                   type="link"
                   size="small"
                   class="action-del-btn"
+                  :disabled="isLocked"
                   @click="handleRemoveProduct(index)"
                 >
                   <MinusCircleOutlined />
@@ -69,6 +72,7 @@
                   type="link"
                   size="small"
                   class="action-add-btn"
+                  :disabled="isLocked"
                   @click="handleAddProduct()"
                 >
                   <PlusCircleOutlined />
@@ -96,6 +100,7 @@
               v-model:value="formData.orderRemark"
               size="small"
               class="remark-input"
+              :disabled="isLocked"
             />
           </div>
           <div v-if="isFieldVisible('buyerRemark')" class="remark-row">
@@ -104,6 +109,7 @@
               v-model:value="formData.buyerRemark"
               size="small"
               class="remark-input"
+              :disabled="isLocked"
             />
           </div>
           <div v-if="isFieldVisible('footerExtText1')" class="remark-row">
@@ -112,6 +118,7 @@
               v-model:value="formData.footerExtText1"
               size="small"
               class="remark-input"
+              :disabled="isLocked"
             />
           </div>
           <div v-if="isFieldVisible('footerExtText2')" class="remark-row">
@@ -120,6 +127,7 @@
               v-model:value="formData.footerExtText2"
               size="small"
               class="remark-input"
+              :disabled="isLocked"
             />
           </div>
         </div>
@@ -318,7 +326,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, ref, onMounted, onBeforeUnmount } from 'vue'
+import { computed, ref, reactive, onMounted, onBeforeUnmount } from 'vue'
 
 defineOptions({ name: 'SaleForm' })
 import { useRouter, useRoute } from 'vue-router'
@@ -631,6 +639,7 @@ const {
   optionRefs,
   filterOption,
   effectiveMode,
+  isLocked,
   handleAddProduct,
   handleRemoveProduct,
   handleFieldChange: baseFieldChange,
@@ -777,6 +786,8 @@ const {
       refreshAllProductStock(fd.products, val)
     }
   },
+  // 非草稿单据 = 已进入审批/执行流程：前端整页只读（后端同样拒绝修改）
+  lockWhen: fd => !!fd?.id && Number(fd?.status ?? 0) !== 0,
   transformPayload: (fd, status) => {
     // 配置项（录单默认值 / 打印设置）属于本地设置，不进入单据 payload
     const bill: Record<string, any> = { ...fd }
@@ -1138,10 +1149,10 @@ const footerConfig = computed<BillFooterConfig>(() => ({
   amountLabel: '本单金额',
   amountValue: `¥${billAmount.value.toFixed(2)}`,
   amountHighlight: true,
-  draftBtnText: '保存草稿',
-  draftShortcut: 'Ctrl+S',
-  primaryBtnText: '提交',
-  primaryShortcut: 'Ctrl+Enter',
+  draftBtnText: isLocked.value ? undefined : '保存草稿',
+  draftShortcut: isLocked.value ? undefined : 'Ctrl+S',
+  primaryBtnText: isLocked.value ? undefined : '提交',
+  primaryShortcut: isLocked.value ? undefined : 'Ctrl+Enter',
   saving: saving.value,
 }))
 

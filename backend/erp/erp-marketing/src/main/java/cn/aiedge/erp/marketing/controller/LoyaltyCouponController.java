@@ -63,6 +63,15 @@ public class LoyaltyCouponController {
     @SaCheckPermission("marketing:coupon:delete")
     @DeleteMapping("/{id}")
     public Result<Boolean> delete(@PathVariable Long id) {
+        LoyaltyCoupon coupon = loyaltyCouponService.getById(id);
+        if (coupon == null) {
+            return Result.fail("优惠券不存在");
+        }
+        // 券有状态机（UNUSED → USED / EXPIRED / CANCELLED，见实体 status 注释与 /{id}/use 端点）：
+        // 只有「未使用」可删。已使用的券删掉会丢失 usedOrderId 关联，订单侧的优惠凭据断链。
+        if (!"UNUSED".equals(coupon.getStatus())) {
+            return Result.fail("只有未使用的优惠券可以删除，当前状态: " + coupon.getStatus());
+        }
         return Result.ok(loyaltyCouponService.removeById(id));
     }
 }

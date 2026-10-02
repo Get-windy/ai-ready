@@ -165,6 +165,13 @@ public class SalesDrivenServiceImpl implements SalesDrivenService {
         if (orderNo == null) {
             throw BusinessException.notFound("销售订单不存在");
         }
+        // 状态前置（原先只查单据是否存在）：已取消的销售订单不该再生成采购单，
+        // 否则会为一张作废订单持续占用供应商与采购额度。
+        // 口径按 PurchaseOrderServiceImpl.cancel 写回的实际编码：4 = 已取消。
+        Integer orderStatus = salesDrivenMapper.selectOrderStatusById(orderId);
+        if (Integer.valueOf(4).equals(orderStatus)) {
+            throw BusinessException.badRequest("销售订单已取消，不能生成采购单");
+        }
         String finalMode = MODE_MATERIAL.equals(mode) ? MODE_MATERIAL : MODE_FINISHED;
 
         // 重复采购校验：同一销售单已存在在途采购单则拦截

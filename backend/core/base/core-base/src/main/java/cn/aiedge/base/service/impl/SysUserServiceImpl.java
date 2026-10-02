@@ -202,8 +202,9 @@ public class SysUserServiceImpl extends ServiceImpl<SysUserMapper, SysUser>
      *
      * <p><b>为什么必须有这一步</b>：{@code DataPermissionInterceptor}、
      * {@code PermissionServiceImpl#getCurrentUserDataScope/getCurrentUserDeptId/getCurrentUserDeptAndChildIds}
-     * 与 {@code checkDataPermission} 读的都是 Session 里的 {@code dataScope} / {@code deptId} /
-     * {@code deptAndChildIds} 三个键。此前全仓**没有任何写入点**，于是
+     * 读的都是 Session 里的 {@code dataScope} / {@code deptId} /
+     * {@code deptAndChildIds} 三个键（原先还列了 {@code checkDataPermission}，该方法因全仓零业务调用
+     * 已于 2026-10-02 删除，见 {@code docs} 审计记录）。此前全仓**没有任何写入点**，于是
      * {@code getCurrentUserDataScope()} 恒返回 0（= 全部数据）——
      * 「按角色的数据可见范围」这条线看起来在、实际从未生效。</p>
      *

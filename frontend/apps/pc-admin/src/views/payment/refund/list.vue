@@ -290,6 +290,10 @@
         <a-descriptions v-if="detailData" :column="1" bordered size="small">
           <a-descriptions-item label="退款单ID">{{ detailData.id }}</a-descriptions-item>
           <a-descriptions-item label="支付请求ID">{{ detailData.paymentId ?? '-' }}</a-descriptions-item>
+          <!-- 业务侧发起的退款（如商城订单）没有支付请求，靠来源单号定位业务单据 -->
+          <a-descriptions-item label="业务来源单号">
+            {{ detailData.bizNo || '-' }}{{ detailData.bizType ? `（${detailData.bizType}）` : '' }}
+          </a-descriptions-item>
           <a-descriptions-item label="退款金额">
             <span class="amount-danger">¥{{ formatAmount(detailData.amount) }}</span>
           </a-descriptions-item>
@@ -396,7 +400,8 @@ const requestColumns: DetailColumnConfig[] = [
   { key: 'rowNo', title: '', type: 'rowNo', width: 40, fixed: 'left' },
   { key: 'checkbox', title: '', type: 'checkbox', width: 40, fixed: 'left' },
   { key: 'action', title: '操作', type: 'action', slotName: 'actionCell', width: 150, fixed: 'left' },
-  { key: 'paymentId', title: '支付请求ID', type: 'input', width: 110 },
+  { key: 'paymentId', title: '支付请求ID', type: 'input', width: 110, defaultHidden: true },
+  { key: 'bizNo', title: '业务来源单号', type: 'input', width: 170 },
   { key: 'amount', title: '退款金额', type: 'slot', slotName: 'amountCell', width: 120, align: 'right' },
   { key: 'reason', title: '退款原因', type: 'input', width: 200 },
   { key: 'applicantName', title: '申请人', type: 'input', width: 110 },
@@ -711,13 +716,13 @@ function handleExport() {
   }
   const isRequest = activeTab.value === 'request'
   const headers = isRequest
-    ? ['支付请求ID', '退款金额', '退款原因', '申请人', '状态', '渠道退款号', '审批人ID', '审批备注', '处理时间', '创建时间']
+    ? ['支付请求ID', '业务来源单号', '退款金额', '退款原因', '申请人', '状态', '渠道退款号', '审批人ID', '审批备注', '处理时间', '创建时间']
     : ['退款单ID', '渠道', '渠道退款号', '退款金额', '状态', '回调时间', '错误码', '错误信息']
   const csv = [
     headers.join(','),
     ...rows.map((r: any) => (isRequest
       ? [
-        r.paymentId ?? '', r.amount ?? '', r.reason || '', r.applicantName || '',
+        r.paymentId ?? '', r.bizNo || '', r.amount ?? '', r.reason || '', r.applicantName || '',
         REFUND_STATUS_MAP[r.status]?.text || '', r.channelRefundNo || '',
         r.approverId ?? '', r.approveRemark || '',
         r.processTime ? fmtTime(r.processTime) : '', r.createTime ? fmtTime(r.createTime) : ''

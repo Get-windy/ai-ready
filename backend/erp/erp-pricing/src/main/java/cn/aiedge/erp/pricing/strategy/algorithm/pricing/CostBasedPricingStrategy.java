@@ -140,33 +140,11 @@ public class CostBasedPricingStrategy implements PricingAlgorithm {
     }
     
     public BigDecimal getMinProfitMargin(Map<String, Object> parameters) {
-        return extractParameter(parameters, "minProfitMargin", new BigDecimal("0.10"));
+        return PricingParameterUtils.extract(parameters, "minProfitMargin", new BigDecimal("0.10"));
     }
     
     public BigDecimal getMaxProfitMargin(Map<String, Object> parameters) {
-        return extractParameter(parameters, "maxProfitMargin", new BigDecimal("0.50"));
-    }
-    
-    private BigDecimal extractParameter(Map<String, Object> parameters, String fieldName, BigDecimal defaultValue) {
-        if (parameters == null) {
-            return defaultValue;
-        }
-        
-        try {
-            Object value = parameters.get(fieldName);
-            if (value != null) {
-                if (value instanceof BigDecimal) {
-                    return (BigDecimal) value;
-                } else if (value instanceof Number) {
-                    return new BigDecimal(value.toString());
-                } else if (value instanceof String) {
-                    return new BigDecimal((String) value);
-                }
-            }
-        } catch (Exception e) {
-        }
-        
-        return defaultValue;
+        return PricingParameterUtils.extract(parameters, "maxProfitMargin", new BigDecimal("0.50"));
     }
     
     public boolean validateProfitMargin(BigDecimal profitMargin, Map<String, Object> parameters) {

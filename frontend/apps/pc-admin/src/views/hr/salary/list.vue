@@ -768,6 +768,7 @@ import {
 } from '@/api/hr'
 import PrintDialog from '@/components/PrintDialog/index.vue'
 import { useListPrint } from '@/composables/useListPrint'
+import type { RuleObject } from 'ant-design-vue/es/form'
 
 defineOptions({ name: 'HrSalaryList' })
 
@@ -1184,7 +1185,7 @@ const emptyStructureForm = () => ({
 
 const structureForm = reactive(emptyStructureForm())
 
-const structureRules = {
+const structureRules: Record<string, RuleObject | RuleObject[]> = {
   employeeId: [{ required: true, message: '请选择员工', trigger: 'change' }],
   baseSalary: [{ required: true, message: '请输入基本工资', trigger: 'blur' }],
 }

@@ -35,6 +35,14 @@ public interface SalesDrivenMapper {
     Page<SalesDrivenRowDTO> selectPageWithDetails(Page<?> page, @Param("ew") Wrapper<SalesDrivenRowDTO> wrapper);
 
     /**
+     * 查询销售订单状态（以销定购前置：已取消的订单不得再生成采购单）
+     *
+     * @param orderId 销售订单ID
+     * @return 状态码；订单不存在返回 null
+     */
+    Integer selectOrderStatusById(@Param("orderId") Long orderId);
+
+    /**
      * 查询销售订单明细（用于采购成品/采购原料）
      *
      * @param orderId 销售订单ID

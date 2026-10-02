@@ -47,11 +47,16 @@ public class MetricDashboardDTO {
         /** 单位 */
         private String unit;
 
-        /** 环比增长率 */
+        /**
+         * 环比增长率。
+         * 2026-10-02：保留 —— 它由 BusinessMetricServiceImpl#createMetricCard 填充，
+         * 取值来自采集器产出的真实指标行（metric_code 形如 *_chain_ratio），
+         * 与已被 V11.593.0 删除的 erp_business_metric.chain_ratio 列无关。
+         */
         private BigDecimal chainRatio;
 
-        /** 同比增长率 */
-        private BigDecimal yearRatio;
+        // 2026-10-02 删除 yearRatio 字段：全仓无任何 setYearRatio 调用（字段在、逻辑无），
+        // 前端亦无消费，随 erp_business_metric.year_ratio 死列一并清理，不留第三态。
 
         /** 状态 */
         private String status;

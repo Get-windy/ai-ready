@@ -88,13 +88,6 @@ public class CreateBatchRequest {
     private BigDecimal availableQuantity;
 
     /**
-     * 预留数量
-     */
-    @NotNull(message = "预留数量不能为空")
-    @PositiveOrZero(message = "预留数量必须大于等于0")
-    private BigDecimal reservedQuantity;
-
-    /**
      * 来源类型
      */
     @Size(max = 20, message = "来源类型长度不能超过20个字符")

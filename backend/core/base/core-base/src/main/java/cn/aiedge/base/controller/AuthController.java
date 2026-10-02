@@ -11,6 +11,7 @@ import cn.aiedge.base.service.message.SmsSender;
 import cn.aiedge.base.vo.Result;
 import cn.aiedge.common.exception.BusinessException;
 import cn.aiedge.common.ratelimit.RateLimit;
+import cn.aiedge.common.utils.ClientIpUtils;
 import cn.dev33.satoken.annotation.SaCheckLogin;
 import cn.dev33.satoken.stp.StpUtil;
 import cn.hutool.core.util.IdUtil;
@@ -179,7 +180,7 @@ public class AuthController {
             @Valid @RequestBody AuthDTO.Login dto,
             HttpServletRequest request) {
 
-        String loginIp = getClientIp(request);
+        String loginIp = ClientIpUtils.getClientIp(request);
         String userAgent = request.getHeader("User-Agent");
 
         // 验证码校验
@@ -285,7 +286,7 @@ public class AuthController {
     @PostMapping("/login-by-sms")
     public Result<Map<String, Object>> loginBySms(@Valid @RequestBody AuthDTO.LoginBySms dto,
                                                   HttpServletRequest request) {
-        String loginIp = getClientIp(request);
+        String loginIp = ClientIpUtils.getClientIp(request);
         String userAgent = request.getHeader("User-Agent");
 
         // 锁定检查：手机号同样全局计数
@@ -374,7 +375,7 @@ public class AuthController {
             @Valid @RequestBody AuthDTO.SelectTenant dto,
             HttpServletRequest request) {
 
-        String loginIp = getClientIp(request);
+        String loginIp = ClientIpUtils.getClientIp(request);
         String userAgent = request.getHeader("User-Agent");
 
         // 票据一次性消费：先取后删，避免同一票据被重放
@@ -593,27 +594,4 @@ public class AuthController {
         return Result.ok(result);
     }
 
-    /**
-     * 获取客户端IP
-     */
-    private String getClientIp(HttpServletRequest request) {
-        String ip = request.getHeader("X-Forwarded-For");
-        if (ip == null || ip.isEmpty() || "unknown".equalsIgnoreCase(ip)) {
-            ip = request.getHeader("Proxy-Client-IP");
-        }
-        if (ip == null || ip.isEmpty() || "unknown".equalsIgnoreCase(ip)) {
-            ip = request.getHeader("WL-Proxy-Client-IP");
-        }
-        if (ip == null || ip.isEmpty() || "unknown".equalsIgnoreCase(ip)) {
-            ip = request.getHeader("X-Real-IP");
-        }
-        if (ip == null || ip.isEmpty() || "unknown".equalsIgnoreCase(ip)) {
-            ip = request.getRemoteAddr();
-        }
-        // 处理多IP的情况（取第一个）
-        if (ip != null && ip.contains(",")) {
-            ip = ip.split(",")[0].trim();
-        }
-        return ip;
-    }
 }

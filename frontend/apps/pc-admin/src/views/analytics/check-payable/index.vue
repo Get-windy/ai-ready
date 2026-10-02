@@ -272,6 +272,7 @@ import type { FunctionButtonSetting, QueryFieldSetting } from '../shared/useAnal
 import QuerySchemeBar from '../shared/QuerySchemeBar.vue'
 import PrintDialog from '@/components/PrintDialog/index.vue'
 import { useListPrint } from '@/composables/useListPrint'
+import type { ColumnsType } from 'ant-design-vue/es/table'
 
 defineOptions({ name: 'AnalyticsCheckPayable' })
 
@@ -510,7 +511,7 @@ const reconcileVisible = ref(false)
 const reconcileLoading = ref(false)
 const reconcileRow = ref<any>(null)
 const reconcileDetails = ref<any[]>([])
-const DETAIL_COLUMNS = [
+const DETAIL_COLUMNS: ColumnsType<any> = [
   { title: '来源单号', dataIndex: 'sourceNo', key: 'sourceNo', width: 160 },
   { title: '应付总额', dataIndex: 'totalAmount', key: 'totalAmount', width: 110, align: 'right' },
   { title: '已付金额', dataIndex: 'paidAmount', key: 'paidAmount', width: 110, align: 'right' },

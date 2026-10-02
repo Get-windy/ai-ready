@@ -226,14 +226,13 @@ const PROBES = {
   //   /v2/print/client/auth/**（客户端登录/注册/自省/登出）。
   // ⚠️ 有码但**不做探针**的资源：print:format:*（只有 3 个纯计算 POST）、
   //   print:message:send（「发送消息，功能即将开放」的写端点）—— 无读端点。
+  // ⚠️ 2026-10-01：**7 条 `/v1/print/*` 探针已随 v1 整链退役删除**（迁移 V11.580.0）——
+  //   端点不再存在，探针会拿到 404 而非 401/403，留着必然失败。
+  //   随之失去引用方的权限码（`print:log:*` / `print:printer:*` / `print:printer-group:*` /
+  //   `print:task:create|print|retry|view` / `print:template:view`）仍留在 `sys_permission` 里：
+  //   本仓门禁 `audit-permission-codes.py --check` 是「注解引用 → 库」单向对账，
+  //   库里有未被引用的码不算违规；是否回收建议单独立项（可能有外部集成方仍在申请这些码）。
   erpprinting: [
-    { m: 'GET', p: '/v1/print/logs', code: 'print:log:list' },
-    { m: 'GET', p: '/v1/print/logs/statistics', code: 'print:log:view' },
-    { m: 'GET', p: '/v1/print/tasks', code: 'print:task:list' },
-    { m: 'GET', p: '/v1/print/tasks/queue/length', code: 'print:task:view' },
-    { m: 'GET', p: '/v1/print/templates', code: 'print:template:list' },
-    { m: 'GET', p: '/v1/print/printers', code: 'print:printer:list' },
-    { m: 'GET', p: '/v1/print/printers/groups', code: 'print:printer-group:list' },
     { m: 'GET', p: '/v2/print/chains', code: 'print:chain:list' },
     { m: 'GET', p: '/v2/print/clients', code: 'print:client:list' },
     // ScreenshotController 的每个方法都声明了 `@RequestHeader Long tenantId`（必填）

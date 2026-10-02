@@ -61,13 +61,43 @@ public class SaleOutboundController {
         return saleOutboundService.generateOutboundNo();
     }
 
+    /**
+     * 状态机全表：每个状态允许哪些操作。
+     *
+     * <p><b>为什么要有这个端点</b>（总览 §四 第 4 批 / 对标 ql361 的 {@code getstatusforbilloperation}）：
+     * 按钮可用性此前散落在前端 `v-if`、前端 `lockWhen`、后端 Service 三处，各自演化 ⇒
+     * 出过"按钮还在、点了报错"（列表页「审核」）与"按钮没了、接口还能调"（批量删除）两种偏差。
+     * 列表页**一次拉取本表**，再按行状态本地判断，按钮显隐从此只有一个来源；</p>
+     *
+     * <p>为什么不做成"逐行返回能力"：列表一页 20~100 行，逐行请求会变成 N+1。
+     * 单张单据的能力见 {@code GET /{id}/capabilities}（详情/表单页用）。</p>
+     */
+    @SaCheckPermission("sale:outbound:list")
+    @GetMapping("/status-machine")
+    @Operation(summary = "出库单状态机（状态 × 允许操作），前端按钮显隐的唯一来源")
+    public Map<String, Object> statusMachine() {
+        return cn.aiedge.erp.sale.outbound.capabilities.OutboundCapability.statusMachine();
+    }
+
+    /** 单张出库单当前可执行的操作（详情/表单页用；列表页请用 /status-machine 避免 N+1） */
+    @SaCheckPermission("sale:outbound:detail")
+    @GetMapping("/{id}/capabilities")
+    @Operation(summary = "当前单据可执行的操作（can 集合）")
+    public Map<String, Object> capabilities(@PathVariable Long id) {
+        SaleOutbound outbound = saleOutboundService.getById(id);
+        if (outbound == null) {
+            throw cn.aiedge.common.exception.BusinessException.notFound("出库单不存在");
+        }
+        return cn.aiedge.erp.sale.outbound.capabilities.OutboundCapability.of(outbound.getStatus());
+    }
+
     @SaCheckPermission("sale:outbound:detail")
     @GetMapping("/{id}")
     @Operation(summary = "获取出库单详情")
     public SaleOutboundVO getById(@PathVariable Long id) {
         SaleOutbound outbound = saleOutboundService.getById(id);
         if (outbound == null) {
-            throw new RuntimeException("出库单不存在");
+            throw cn.aiedge.common.exception.BusinessException.notFound("出库单不存在");
         }
         SaleOutboundVO vo = convertToVO(outbound);
         vo.setItems(saleOutboundService.getItems(id));
@@ -294,10 +324,19 @@ public class SaleOutboundController {
     }
 
     @SaCheckPermission("sale:outbound:delete")
+    @DeleteMapping("/{id}")
+    @Operation(summary = "删除出库单（仅草稿）")
+    public void delete(@PathVariable Long id) {
+        // 前端列表页「删除」一直在调 DELETE /{id}，后端此前没有该端点 ⇒ 实测 405
+        saleOutboundService.deleteOutbound(id);
+    }
+
+    @SaCheckPermission("sale:outbound:delete")
     @DeleteMapping("/batch")
-    @Operation(summary = "批量删除出库单")
+    @Operation(summary = "批量删除出库单（逐个校验状态，仅草稿可删）")
     public boolean batchDelete(@RequestBody List<Long> ids) {
-        return saleOutboundService.removeBatchByIds(ids);
+        // 原先直接 removeBatchByIds(ids)：绕过 Service 状态校验，已过账单据也能被删且明细不级联
+        return saleOutboundService.deleteOutbounds(ids);
     }
 
     @SaCheckPermission("sale:outbound:export")
@@ -485,7 +524,7 @@ public class SaleOutboundController {
     public SaleOutboundVO print(@PathVariable Long id) {
         SaleOutbound outbound = saleOutboundService.getById(id);
         if (outbound == null) {
-            throw new RuntimeException("出库单不存在");
+            throw cn.aiedge.common.exception.BusinessException.notFound("出库单不存在");
         }
         outbound.setPrintCount(outbound.getPrintCount() != null ? outbound.getPrintCount() + 1 : 1);
         outbound.setPrintTime(java.time.LocalDateTime.now());
@@ -499,7 +538,7 @@ public class SaleOutboundController {
     public SaleOutboundVO copy(@PathVariable Long id) {
         SaleOutbound source = saleOutboundService.getById(id);
         if (source == null) {
-            throw new RuntimeException("出库单不存在");
+            throw cn.aiedge.common.exception.BusinessException.notFound("出库单不存在");
         }
         SaleOutbound copied = saleOutboundService.copyOutbound(id);
         return convertToVO(copied);

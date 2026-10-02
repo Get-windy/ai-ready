@@ -456,6 +456,7 @@ import type { StatCardItem } from '@/components/ARReportPage/types'
 import { financeAccountApi, type PaymentAccountInfo, type PaymentAccountQuery } from '@/api/md'
 import PrintDialog from '@/components/PrintDialog/index.vue'
 import { useListPrint } from '@/composables/useListPrint'
+import type { RuleObject } from 'ant-design-vue/es/form'
 
 defineOptions({ name: 'MdPaymentAccount' })
 
@@ -668,7 +669,7 @@ const formState = reactive({
   remark: '',
 })
 
-const formRules = {
+const formRules: Record<string, RuleObject | RuleObject[]> = {
   accountName: [{ required: true, message: '请输入账户名称', trigger: 'blur' }],
   subjectCode: [{ required: true, message: '请输入账户编号', trigger: 'blur' }],
   accountType: [{ required: true, message: '请选择账户类型', trigger: 'change' }],

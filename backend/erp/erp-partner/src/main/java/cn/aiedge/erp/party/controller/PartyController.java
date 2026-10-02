@@ -140,12 +140,14 @@ public class PartyController {
         return ResponseEntity.ok(ApiResponse.ok(success));
     }
 
-    @Operation(summary = "删除往来单位")
+    @Operation(summary = "删除往来单位",
+            description = "统一走 PartyService.removeParty(role=null)：有单据引用则拒绝、多身份只摘身份、级联按归属")
     @SaCheckPermission("party:delete")
     @DeleteMapping("/{id}")
     public ResponseEntity<ApiResponse<Boolean>> delete(@PathVariable Long id) {
-        boolean success = partyService.removeById(id);
-        return ResponseEntity.ok(ApiResponse.ok(success));
+        // role=null：通用往来单位页不区分身份
+        partyService.removeParty(id, null);
+        return ResponseEntity.ok(ApiResponse.ok(true));
     }
 
     @Operation(summary = "检查往来单位是否有交易记录")

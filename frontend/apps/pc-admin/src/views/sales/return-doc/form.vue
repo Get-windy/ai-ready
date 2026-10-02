@@ -2,6 +2,7 @@
   <div class="form-page-container" style="height:100%;display:flex;flex-direction:column;">
     <BillFormPage
       :model-value="formData"
+      :mode="isLocked ? 'view' : undefined"
       @update:model-value="(v: any) => Object.assign(formData, v)"
       :header="headerConfig"
       :basic-info-fields="visibleBasicInfoFields"
@@ -42,17 +43,17 @@
           <template #actionCell="{ index, empty }">
             <template v-if="!empty">
               <a-space :size="2">
-                <a-button type="link" size="small" class="action-add-btn" @click="handleInsertProduct(index)">
+                <a-button type="link" size="small" class="action-add-btn" :disabled="isLocked" @click="handleInsertProduct(index)">
                   <PlusCircleOutlined />
                 </a-button>
-                <a-button type="link" size="small" class="action-del-btn" @click="handleRemoveProduct(index)">
+                <a-button type="link" size="small" class="action-del-btn" :disabled="isLocked" @click="handleRemoveProduct(index)">
                   <MinusCircleOutlined />
                 </a-button>
               </a-space>
             </template>
             <template v-else>
               <a-space :size="2">
-                <a-button type="link" size="small" class="action-add-btn" @click="handleAddProduct()">
+                <a-button type="link" size="small" class="action-add-btn" :disabled="isLocked" @click="handleAddProduct()">
                   <PlusCircleOutlined />
                 </a-button>
                 <a-button type="link" size="small" class="action-del-btn" disabled>
@@ -69,11 +70,11 @@
         <div class="remark-section">
           <div class="remark-row">
             <span class="remark-label">单据备注</span>
-            <a-input v-model:value="formData.remark" size="small" class="remark-input" />
+            <a-input v-model:value="formData.remark" size="small" class="remark-input" :disabled="isLocked" />
           </div>
           <div class="remark-row">
             <span class="remark-label">内部备注</span>
-            <a-input v-model:value="formData.internalNote" size="small" class="remark-input" />
+            <a-input v-model:value="formData.internalNote" size="small" class="remark-input" :disabled="isLocked" />
           </div>
         </div>
         <div class="doc-info-row">
@@ -210,6 +211,7 @@ const {
   formData,
   loadingOptions,
   saving,
+  isLocked,
   optionRefs,
   filterOption,
   effectiveMode,
@@ -234,6 +236,8 @@ const {
   //（useBillForm 的顺序是 afterSave() → redirectPath 跳转，配了 redirectPath 就来不及打印）。
   optionTypes: ['customers', 'warehouses', 'users', 'products'],
   productDefaults: PRODUCT_SALES_DEFAULTS,
+  // 非草稿单据 = 已进入审批/执行流程：前端整页只读（后端同样拒绝修改）
+  lockWhen: fd => !!fd?.id && Number(fd?.status ?? 0) !== 0,
   onFieldChange: (fieldKey, val, fd) => {
     if (fieldKey === 'customerId') {
       const c = optionRefs.customers.find((x: any) => x.id === val)
@@ -734,10 +738,11 @@ const footerConfig = computed<BillFooterConfig>(() => ({
   amountLabel: '本单金额',
   amountValue: `\u00a5${totalAmount.value.toFixed(2)}`,
   amountHighlight: true,
-  draftBtnText: '保存草稿',
-  draftShortcut: 'Ctrl+S',
-  primaryBtnText: '提交',
-  primaryShortcut: 'Ctrl+Enter',
+  // 非草稿单据不显示「保存草稿 / 提交」按钮（后端亦拒绝修改，此处是入口层拦截）
+  draftBtnText: isLocked.value ? undefined : '保存草稿',
+  draftShortcut: isLocked.value ? undefined : 'Ctrl+S',
+  primaryBtnText: isLocked.value ? undefined : '提交',
+  primaryShortcut: isLocked.value ? undefined : 'Ctrl+Enter',
   saving: saving.value,
 }))
 

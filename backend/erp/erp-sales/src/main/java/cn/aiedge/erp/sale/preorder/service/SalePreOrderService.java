@@ -77,6 +77,12 @@ public interface SalePreOrderService extends IService<SalePreOrder> {
     void batchOrder(Long id);
 
     /**
+     * 删除预订货单（仅草稿可删，级联软删明细）。
+     * 原先 Controller 直接 removeById，非草稿单据也能被删且不校验状态。
+     */
+    void deletePreOrder(Long id);
+
+    /**
      * 打印计数递增
      */
     void incrementPrintCount(Long id);

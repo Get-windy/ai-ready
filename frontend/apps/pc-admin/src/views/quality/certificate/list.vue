@@ -95,8 +95,10 @@
               <template #actionCell="{ record }">
                 <a-space :size="4">
                   <a-button type="link" size="small" @click="showViewModal(record)">查看</a-button>
-                  <a-button type="link" size="small" @click="showEditModal(record)">编辑</a-button>
-                  <a-popconfirm title="确定删除该证书？" ok-text="删除" cancel-text="取消" @confirm="handleDelete(record)">
+                  <!-- 后端已要求「只有草稿可改/可删」（已生效证书是对客出证依据，
+                       已撤销是终态）；入口同步收紧，避免点下去必报错 -->
+                  <a-button v-if="record.status === 0" type="link" size="small" @click="showEditModal(record)">编辑</a-button>
+                  <a-popconfirm v-if="record.status === 0" title="确定删除该证书？" ok-text="删除" cancel-text="取消" @confirm="handleDelete(record)">
                     <a-button type="link" size="small" danger>删除</a-button>
                   </a-popconfirm>
                 </a-space>
@@ -116,8 +118,19 @@
       @change="handlePageConfigChange"
     />
 
-    <a-modal v-model:open="modalVisible" :title="editingId ? '编辑证书' : '新增证书'" width="700px" @ok="handleSave" :confirm-loading="saving">
-      <a-form :label-col="{ span: 5 }" :wrapper-col="{ span: 17 }">
+    <!-- ⚠️ 查看必须与编辑分开：原先 showViewModal 直接复用 showEditModal，
+         弹窗带 @ok=handleSave ⇒ 用户点「查看」可以改内容并保存（审计 12 模块 P1）。
+         现在 viewOnly 时：标题只读、表单整体 disabled、页脚不渲染保存按钮。 -->
+    <a-modal
+      v-model:open="modalVisible"
+      :title="viewOnly ? '查看证书' : (editingId ? '编辑证书' : '新增证书')"
+      width="700px"
+      :footer="viewOnly ? null : undefined"
+      @ok="handleSave"
+      :confirm-loading="saving"
+    >
+      <!-- a-form 的 disabled 会一并禁用所有子表单项，无需逐个改 -->
+      <a-form :label-col="{ span: 5 }" :wrapper-col="{ span: 17 }" :disabled="viewOnly">
         <a-row :gutter="16">
           <a-col :span="12">
             <a-form-item label="证书编号">
@@ -233,6 +246,8 @@ defineOptions({ name: 'QualityCertificateList' })
 // ── 弹窗/配置状态 ──
 const modalVisible = ref(false)
 const editingId = ref<number | null>(null)
+/** 查看态：表单整体只读、不渲染保存按钮（见模板里 modal 上的注释） */
+const viewOnly = ref(false)
 const saving = ref(false)
 const showPageConfig = ref(false)
 const PAGE_CONFIG_STORAGE_KEY = 'quality-certificate-page-config'
@@ -376,6 +391,7 @@ function showCreateModal() {
   modalVisible.value = true
 }
 function showEditModal(record: any) {
+  viewOnly.value = false   // 编辑态必须显式复位，否则从「查看」进来后再点「编辑」仍是只读
   editingId.value = record.id
   form.certificateNo = record.certificateNo || ''
   form.certificateType = record.certificateType || 'COA'
@@ -394,7 +410,11 @@ function showEditModal(record: any) {
   form.status = record.status ?? 0
   modalVisible.value = true
 }
-function showViewModal(record: any) { showEditModal(record) }
+/** 查看：复用同一份数据填充，但置为只读（原先直接 `= showEditModal`，查看即编辑） */
+function showViewModal(record: any) {
+  showEditModal(record)
+  viewOnly.value = true
+}
 
 async function handleSave() {
   if (!form.productName) { message.warning('请填写产品名称'); return }
@@ -437,8 +457,14 @@ function handleBatchDelete() {
     cancelText: '取消',
     onOk: async () => {
       try {
-        for (const id of selectedRowKeys.value) {
-          await qualityCertificateApi.delete(id)
+        // 只删草稿：尾部后端会拒绝非草稿的证书，这里先分流，避免一条报错带崩整批
+        const deletable = tableData.value.filter((r: any) => selectedRowKeys.value.includes(r.id) && r.status === 0)
+        const skipped = selectedRowKeys.value.length - deletable.length
+        if (skipped > 0) {
+          message.warning(`已跳过 ${skipped} 条非草稿证书`)
+        }
+        for (const r of deletable) {
+          await qualityCertificateApi.delete(r.id)
         }
         message.success('批量删除成功')
         selectedRowKeys.value = []

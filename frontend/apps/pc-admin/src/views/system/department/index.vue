@@ -91,7 +91,7 @@
               :disabled="!canEdit"
               checked-children="启用"
               un-checked-children="停用"
-              @change="(v: any) => onToggleStatus(record, v)"
+              @change="(v: any) => onToggleStatus(asDept(record), v)"
             />
           </template>
 
@@ -99,18 +99,18 @@
             <a-space :size="8">
               <a
                 v-if="canCreate"
-                @click="openCreate(record)"
+                @click="openCreate(asDept(record))"
               >新增下级</a>
               <a
                 v-if="canEdit"
-                @click="openEdit(record)"
+                @click="openEdit(asDept(record))"
               >编辑</a>
               <a-popconfirm
                 v-if="canDelete"
                 title="确定删除该部门吗？（有下级部门或已挂员工时会被拒绝）"
                 ok-text="删除"
                 cancel-text="取消"
-                @confirm="onDelete(record)"
+                @confirm="onDelete(asDept(record))"
               >
                 <a class="dept-danger">删除</a>
               </a-popconfirm>
@@ -249,6 +249,7 @@
 <script setup lang="ts">
 import { computed, onMounted, reactive, ref } from 'vue'
 import { message, type FormInstance } from 'ant-design-vue'
+import type { RuleObject } from 'ant-design-vue/es/form'
 import { PlusOutlined, ReloadOutlined } from '@ant-design/icons-vue'
 import ErrorBoundary from '@/components/ErrorBoundary/ErrorBoundary.vue'
 import PageContainer from '@/components/PageContainer/PageContainer.vue'
@@ -322,7 +323,7 @@ const formVisible = ref(false)
 const editingId = ref<string | number | null>(null)
 const formRef = ref<FormInstance>()
 const form = reactive({
-  parentId: undefined as string | number | undefined,
+  parentId: undefined as number | undefined,
   departmentName: '',
   departmentCode: '',
   leaderName: '',
@@ -333,7 +334,8 @@ const form = reactive({
   description: '',
 })
 
-const rules = {
+// 显式标注为 antd 规则表类型：否则 `trigger: 'blur'` 会被推断成 string，与 RuleObject 的字面量联合不兼容
+const rules: Record<string, RuleObject | RuleObject[]> = {
   departmentName: [{ required: true, message: '请填写部门名称', trigger: 'blur' }],
 }
 
@@ -363,6 +365,11 @@ function resetForm() {
   form.sort = 0
   form.status = 0
   form.description = ''
+}
+
+/** 表格 slot 的 record 由 antdv 推断为 Record<string, any>，此处收窄回 DepartmentInfo（运行时即同一对象） */
+function asDept(record: Record<string, any>): DepartmentInfo {
+  return record as DepartmentInfo
 }
 
 function openCreate(parent: DepartmentInfo | null) {

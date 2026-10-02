@@ -110,7 +110,7 @@
               v-permission="'agreement:terminate:confirm'"
               type="link"
               size="small"
-              @click="openAction(record, 'confirm')"
+              @click="openAction(asTermination(record), 'confirm')"
             >
               确认终止
             </a-button>
@@ -120,7 +120,7 @@
               type="link"
               size="small"
               danger
-              @click="openAction(record, 'object')"
+              @click="openAction(asTermination(record), 'object')"
             >
               提异议
             </a-button>
@@ -129,7 +129,7 @@
               v-permission="'agreement:terminate:request'"
               type="link"
               size="small"
-              @click="openAction(record, 'withdraw')"
+              @click="openAction(asTermination(record), 'withdraw')"
             >
               撤回终止
             </a-button>
@@ -423,6 +423,11 @@ const actionOkText = computed(() => {
   if (actionKind.value === 'withdraw') return '确认撤回'
   return '确认终止'
 })
+
+/** 表格 slot 的 record 由 antdv 推断为 Record<string, any>，此处收窄回 AgreementTermination（运行时即同一对象） */
+function asTermination(record: Record<string, any>): AgreementTermination {
+  return record as AgreementTermination
+}
 
 function openAction(record: AgreementTermination, kind: 'confirm' | 'object' | 'withdraw') {
   actionTarget.value = record

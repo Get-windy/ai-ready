@@ -407,7 +407,7 @@ import PageConfigPanel from '@/components/PageConfigPanel/index.vue'
 import type { StatCardItem } from '@/components/ARReportPage/types'
 import {
   dashboardApi,
-  type DmsDashboardStats, type DmsTrendPoint, type DmsTaskSummaryItem,
+  type DmsDashboardQuery, type DmsDashboardStats, type DmsTrendPoint, type DmsTaskSummaryItem,
   type DmsDistributionItem, type DmsTopRider, type DmsActiveBinding, type DmsPendingAlert,
 } from '@/api/dms/dashboard'
 import { channelApi } from '@/api/dms/channel'
@@ -426,7 +426,10 @@ function handleError(e: Error) {
 // ═══════════════════════════════════════════════
 // 时间范围
 // ═══════════════════════════════════════════════
-const RANGE_OPTIONS = [
+/** 时间范围取值直接取自接口约定，避免本地 string 与接口联合类型对不上 */
+type DashboardRange = NonNullable<DmsDashboardQuery['range']>
+
+const RANGE_OPTIONS: { key: DashboardRange; label: string }[] = [
   { key: 'today', label: '今日' },
   { key: 'yesterday', label: '昨日' },
   { key: 'last7', label: '近 7 日' },
@@ -442,7 +445,7 @@ const ORDER_TYPE_OPTIONS = [
 ]
 
 const query = reactive<{
-  range: string
+  range: DashboardRange
   startDate?: string
   endDate?: string
   /** 渠道 ID 保持字符串：雪花 ID 超出 JS 安全整数，转 number 会精度丢失 */
@@ -479,7 +482,7 @@ function rangeDatePair(): [string, string] {
   }
 }
 
-function setRange(key: string) {
+function setRange(key: DashboardRange) {
   query.range = key
   if (key === 'custom' && !customRange.value) {
     // 默认展示近 7 日，便于直接确认
@@ -568,7 +571,7 @@ const stats = reactive<DmsDashboardStats>({
   totalRiders: 0, activeRiders: 0, onlineRiders: 0,
   totalVehicles: 0, activeVehicles: 0,
   orderCount: 0, pendingOrders: 0, assignedOrders: 0, inTransitOrders: 0,
-  completedOrders: 0, cancelledOrders: 0, exceptionOrders: 0,
+  completedOrders: 0, cancelledOrders: 0, exceptionOrders: 0, overdueOrders: 0,
   onTimeRate: null, avgDeliveryMinutes: null,
   deliveryFee: 0, collectOnDelivery: 0, goodsAmount: 0,
   activeBindingCount: 0, pendingAlertCount: 0,
@@ -601,7 +604,7 @@ function toggleCharts() {
 // ═══════════════════════════════════════════════
 // 请求
 // ═══════════════════════════════════════════════
-function buildQuery() {
+function buildQuery(): DmsDashboardQuery {
   return {
     range: query.range,
     startDate: query.range === 'custom' ? query.startDate : undefined,

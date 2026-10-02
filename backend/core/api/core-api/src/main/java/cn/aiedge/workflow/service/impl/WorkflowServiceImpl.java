@@ -1,5 +1,6 @@
 package cn.aiedge.workflow.service.impl;
 
+import cn.aiedge.base.config.MyBatisPlusConfig;
 import cn.aiedge.base.entity.SysRole;
 import cn.aiedge.base.entity.SysDept;
 import cn.aiedge.base.entity.SysUser;
@@ -52,6 +53,51 @@ import java.util.function.Consumer;
  * dept 取节点配置部门（approverIds 逐项为部门ID）的全体正常成员（sys_user.status=1 启用，仅本部门不递归）。
  * sys_dept.leader（字符串）按 用户ID(纯数字) → username → real_name 顺序解析 sys_user；
  * 部门 leader 为空或解析失败时沿 parent 链向上找，全链无果则落占位任务（assignee_id 为空）。
+ *
+ * <h3>租户口径：四表「按表分治」（审计 B1 / 决策 D-2，2026-10-02）</h3>
+ *
+ * <p>四张表的租户语义**本来就不一样**，此前被当一类处理（全部登记在
+ * {@code MyBatisPlusConfig.IGNORE_TENANT_TABLES}，一律靠本类手写条件）。现在拆成两组：</p>
+ *
+ * <ul>
+ *   <li><b>{@code workflow_definition} / {@code workflow_node} —— 共享定义 + 租户覆盖，保留显式过滤。</b>
+ *       读口径 {@code tenant_id IN (:当前租户, 0)}：内置流程落在 {@code tenant_id = 0}
+ *       （{@link cn.aiedge.workflow.WorkflowSeedRunner} 与迁移种子），租户自建落本租户 ——
+ *       详见 {@link #getWorkflowDefinitions}。写口径**必须落当前租户**：新建/更新定义与镜像节点
+ *       都用会话租户（{@link #saveWorkflowDefinition} / {@link #mirrorNodes}），
+ *       不允许把租户自建流程写成 {@code tenant_id = 0} 的"伪全局"行（那会跨租户可见）。
+ *       ⇒ **不给这两张表加自动注入**（加了内置流程对任何租户会话都读不到）。</li>
+ *
+ *   <li><b>{@code workflow_instance} / {@code workflow_task} —— 在途实例与待办，无共享语义，强制隔离。</b>
+ *       已移出忽略清单 ⇒ 读/改由多租户插件按**会话租户**自动注入，写入由插件 processInsert 兜底盖章
+ *       （本类各写入点仍显式 {@code setTenantId}，插件见列已存在即不覆盖）。
+ *       最容易出事的是"按 id 直取"的路径（{@code selectById / updateById}）：以前它们**不带任何租户条件**，
+ *       任意租户拿到 id 就能读改别家实例；现在插件统一补上归属条件。
+ *       ⚠️ 手工 SQL 例外：{@code WorkflowInstanceMapper} / {@code WorkflowTaskMapper} 的 4 条统计 SQL
+ *       逐条 {@code @InterceptorIgnore(tenantLine = "true")} 并自写 {@code tenant_id} 条件，
+ *       由 {@link #resolveSessionTenant} 供值（避开插件解析 {@code FILTER}/{@code INTERVAL}/JOIN 的风险）。</li>
+ * </ul>
+ *
+ * <p><b>超管语义（刻意保留，不是漏洞）</b>：平台超管（{@code is_super_admin} / 角色 {@code SUPER_ADMIN}）
+ * 经 {@code MyBatisPlusConfig.isTenantScopeExempt()} 对租户插件**整体豁免**，
+ * 仍可跨租户巡检 / 用 {@code X-Tenant-Id} 切换租户。普通租户会话则由
+ * {@code TenantHeaderInterceptor} 保证 {@code X-Tenant-Id == 会话租户}（不等直接 403），
+ * 所以本类里"按请求头手写的显式条件"与"插件的自动注入值"对普通用户必然一致，不会互相打架。
+ * 任何"收紧到连超管也读不到别家实例"的改法都会破坏平台巡检能力，故一律保留豁免。</p>
+ *
+ * <p><b>产品决策留档：租户能否修改系统流程（definition/node）—— 当前未定，尚未实现。</b>
+ * 现状：{@link #getWorkflowDefinitions} 的列表里，内置流程（{@code tenant_id = 0}）与租户自建流程
+ * 是同列表呈现的，前端看不出哪条是系统级；{@link #updateWorkflowDefinition} /
+ * {@link #deleteWorkflowDefinition} 也**不做归属判定**（拿到 definitionId 就能改/删）。
+ * 两种选择的后果：</p>
+ * <ul>
+ *   <li><b>不允许租户改系统流程</b>（推荐方向）：系统流程全局唯一、行为一致，平台升级不受存量租户影响；
+ *       代价是需要"复制为租户流程"的入口，否则租户想微调任何一个节点都得整条重建。</li>
+ *   <li><b>允许租户改系统流程</b>：灵活，且不用引入复制/覆盖机制；代价是同一份内置流程在不同租户下
+ *       行为分叉，平台的流程升级只能"跳过被改过的租户"，排障时也难判定"这条规则是谁改的"。</li>
+ * </ul>
+ * <p>⚠️ 无论选哪边，都必须先补上"写操作的归属判定"（当前 {@code update/delete} 无归属校验，
+ * 属于本组改造未覆盖的越权面），本组改造只解决"读得到哪些行"，不回答"能不能改系统流程"。</p>
  *
  * @author AI-Ready Team
  * @since 1.0.0
@@ -138,6 +184,15 @@ public class WorkflowServiceImpl implements WorkflowService {
         WorkflowDefinitionEntity entity = findDefinitionEntity(definitionId);
         if (entity == null) {
             throw new RuntimeException("流程定义不存在: " + definitionId);
+        }
+        // ⚠️ 审计 14 模块 P1：已启用(status=1)的流程定义原先可以**原地改写** ——
+        //    `process_config`（节点/审批人/条件）被直接覆盖，只有 version 自增、没有历史快照。
+        //    正在流转中的实例会按新配置继续走，于是「同一张单前后两步按两套规则审批」，
+        //    事后既看不出改过、也查不到改之前是什么。
+        //    口径：要改先停用（POST /api/workflow/definitions/{id}/disable），改完再发布。
+        //    （真正的版本快照是更大的改造，本次先把"改活流程"这条旁路堵住。）
+        if (entity.getStatus() != null && entity.getStatus() == 1) {
+            throw new RuntimeException("流程定义已启用，不能直接修改；请先停用，改完再发布");
         }
         if (definition.getName() != null) {
             entity.setProcessName(definition.getName());
@@ -413,8 +468,17 @@ public class WorkflowServiceImpl implements WorkflowService {
             return false;
         }
 
-        // 完成当前用户的待办任务
-        completeUserTask(entity, userId, WorkflowConverter.ACTION_APPROVE, comment);
+        // 完成当前用户的待办任务（返回该任务行，供 approveMode 节点级判定定位节点）
+        WorkflowTaskEntity currentTask =
+                completeUserTask(entity, userId, WorkflowConverter.ACTION_APPROVE, comment);
+
+        // approveMode（或签/会签）节点级判定：未通过则不流转，等待同节点其余审批人。
+        // 只在此既有入口上加分支，不改状态机。
+        if (!nodePassedAfterApprove(entity, definition, currentTask)) {
+            log.info("审批节点未通过（approveMode={}），等待其余审批人: instanceId={}, userId={}",
+                    resolveTaskApproveMode(definition, currentTask), instanceId, userId);
+            return true;
+        }
 
         // 经引擎计算下一节点（线性 nextNodeId 或条件节点的 SpEL 分支求值）
         ExecutionContext context = ExecutionContext.builder()
@@ -472,6 +536,9 @@ public class WorkflowServiceImpl implements WorkflowService {
         entity.setFinishTime(LocalDateTime.now());
         entity.setUpdateTime(LocalDateTime.now());
         instanceMapper.updateById(entity);
+
+        // 任一审批人拒绝即节点拒绝、流程终止：回收本实例其余待办（会签场景下避免残留无人认领的待办）
+        closePendingTasks(entity.getId(), "流程已驳回");
 
         // 第二期：实例到达 rejected 终态，发布事件（事务提交后异步回调业务模块回写单据）
         publishApprovalCompleted(entity, "rejected", userId, comment);
@@ -704,14 +771,53 @@ public class WorkflowServiceImpl implements WorkflowService {
     }
 
     /**
+     * 解析「当前会话租户」作用域 —— instance / task 两张强制隔离表的统一租户判据。
+     *
+     * <p><b>优先级与理由</b>：</p>
+     * <ol>
+     *   <li><b>平台超管</b>（{@code isTenantScopeExempt}）⇒ 返回请求头带来的 {@code headerTenantId}。
+     *       超管对多租户插件整体豁免（可跨租户巡检、可用 {@code X-Tenant-Id} 切换租户），
+     *       此时"头"就是唯一判据：带头 = 按该租户收敛，不带头（null）= 全局视野。
+     *       <b>这是刻意保留的能力</b>，不是漏注。</li>
+     *   <li><b>普通登录会话</b> ⇒ 返回会话租户（{@code session.tenantId}）。
+     *       不用请求头：{@code TenantHeaderInterceptor} 已保证头与会话租户一致（不等即 403），
+     *       但万一某条路径没走到那个拦截器，也必须以会话为准 —— 头是客户端可改的，
+     *       以头为准等于把隔离交给调用方。</li>
+     *   <li><b>无会话租户</b>（登录入口/异步回调/调度线程）⇒ 退回 {@code headerTenantId}（通常为 null）
+     *       并返回 null。调用方此时**不写租户条件**，与插件对"未登录线程整体跳过注入"
+     *       的既有口径一致（见 {@code AiReadyTenantLineInnerInterceptor#shouldSkip}）——
+     *       异步/无会话链路本来就没有租户上下文，强行 fail-closed 会把审批回调整体打断。</li>
+     * </ol>
+     *
+     * @param headerTenantId 控制器透传的 {@code X-Tenant-Id}（可空）
+     * @return 用于 WHERE 的租户值；null = 不加租户条件（超管全局 / 无租户上下文）
+     */
+    private Long resolveSessionTenant(Long headerTenantId) {
+        if (MyBatisPlusConfig.isTenantScopeExempt()) {
+            return headerTenantId;
+        }
+        Long sessionTenantId = MyBatisPlusConfig.getCurrentTenantIdValue();
+        if (sessionTenantId != null) {
+            return sessionTenantId;
+        }
+        return headerTenantId;
+    }
+
+    /**
      * 流程实例查询公共条件（租户 / 定义 / 开始时间区间）
-     * 说明：workflow_instance 在租户插件忽略清单内（MyBatisPlusConfig），租户条件必须在此手写。
+     *
+     * <p>说明：{@code workflow_instance} 已**移出**租户插件忽略清单（审计 B1 / D-2），
+     * Mapper 的 wrapper 查询由插件按会话租户自动注入；此处仍显式再写一遍租户条件，
+     * 目的是**超管可切换租户**：插件对超管整体豁免，若这里不写，超管带
+     * {@code X-Tenant-Id = 2} 时也会看到全部租户的实例，"切换租户"就失灵了。
+     * 对普通会话两者取值必然相同（{@code TenantHeaderInterceptor} 保证），是冗余但无害的防线。</p>
      */
     private LambdaQueryWrapper<WorkflowInstanceEntity> instanceWrapper(List<Long> defIds,
                                                                       String startDate, String endDate, Long tenantId) {
         LambdaQueryWrapper<WorkflowInstanceEntity> wrapper = new LambdaQueryWrapper<>();
-        if (tenantId != null) {
-            wrapper.eq(WorkflowInstanceEntity::getTenantId, tenantId);
+        Long scopedTenantId = resolveSessionTenant(tenantId);
+        if (scopedTenantId != null) {
+            wrapper.eq(WorkflowInstanceEntity::getTenantId, scopedTenantId);
         }
         if (defIds != null) {
             wrapper.in(WorkflowInstanceEntity::getDefinitionId, defIds);
@@ -839,7 +945,11 @@ public class WorkflowServiceImpl implements WorkflowService {
 
     /**
      * 超时判定子查询：节点的 time_limit（小时）存在且 create_time + time_limit &lt; now()。
-     * workflow_task / workflow_node 均在租户插件忽略清单内，租户条件由外层 wrapper 手写，不受影响。
+     *
+     * <p>⚠️ 本串经 {@code wrapper.apply(...)} 内嵌，插件对 apply/inSql 内嵌 SQL **不解析**
+     * （本仓已知陷阱）—— 这里刚好不需要它解析：外层主表 {@code workflow_task} 的租户条件
+     * 由 {@link #taskWrapper} 显式写 + 插件对主表自动注入，子查询里的
+     * {@code workflow_node} 属「保留忽略」的共享定义表，本就不该带租户条件。</p>
      */
     private static final String OVERDUE_TASK_SQL =
             "EXISTS (SELECT 1 FROM workflow_node n WHERE n.id = workflow_task.node_id "
@@ -848,7 +958,10 @@ public class WorkflowServiceImpl implements WorkflowService {
 
     /**
      * 任务查询公共条件（待办/已办口径 + 租户 + 名称 + 优先级 + 创建时间区间）
-     * 说明：workflow_task 在租户插件忽略清单内（MyBatisPlusConfig），租户条件必须在此手写。
+     *
+     * <p>说明：{@code workflow_task} 已**移出**租户插件忽略清单（审计 B1 / D-2），wrapper 查询由插件
+     * 按会话租户自动注入；此处再显式写一遍，口径与理由同
+     * {@link #instanceWrapper}（超管可切换租户 + 冗余防线）。</p>
      *
      * @param instanceIds 流程名称过滤反查出的实例ID集合；null = 不过滤；空集合由调用方短路
      * @param extra       额外条件（统计按状态/动作/优先级分组时逐项追加）
@@ -868,8 +981,9 @@ public class WorkflowServiceImpl implements WorkflowService {
         } else {
             wrapper.eq("status", WorkflowConverter.TASK_STATUS_PENDING);
         }
-        if (tenantId != null) {
-            wrapper.eq("tenant_id", tenantId);
+        Long scopedTenantId = resolveSessionTenant(tenantId);
+        if (scopedTenantId != null) {
+            wrapper.eq("tenant_id", scopedTenantId);
         }
         if (taskName != null && !taskName.isBlank()) {
             wrapper.like("node_name", taskName);
@@ -1313,8 +1427,10 @@ public class WorkflowServiceImpl implements WorkflowService {
     public Map<String, Object> getAnalysisSummary(String processName, Long tenantId) {
         // 空白串一律归一为 null（「全部流程」），避免 SQL 里出现 process_name = '' 的假筛选
         String nodeProcessFilter = (processName != null && !processName.isBlank()) ? processName : null;
+        // 分析页 4 条手写 SQL 逐条 @InterceptorIgnore，租户条件必须显式传下去（口径见 resolveSessionTenant）
+        Long scopedTenantId = resolveSessionTenant(tenantId);
 
-        Map<String, Object> stats = instanceMapper.selectOverallStats();
+        Map<String, Object> stats = instanceMapper.selectOverallStats(scopedTenantId);
         Long todoTasks = taskMapper.selectCount(new LambdaQueryWrapper<WorkflowTaskEntity>()
                 .eq(WorkflowTaskEntity::getStatus, WorkflowConverter.TASK_STATUS_PENDING)
                 .eq(WorkflowTaskEntity::getTaskType, WorkflowConverter.TASK_TYPE_APPROVAL));
@@ -1327,7 +1443,7 @@ public class WorkflowServiceImpl implements WorkflowService {
 
         // 按流程分组的耗时
         List<Map<String, Object>> processDuration = new ArrayList<>();
-        for (Map<String, Object> row : instanceMapper.selectProcessDurations()) {
+        for (Map<String, Object> row : instanceMapper.selectProcessDurations(scopedTenantId)) {
             Map<String, Object> item = new HashMap<>();
             item.put("processName", row.get("process_name"));
             item.put("instanceCount", toLong(row.get("instance_count")));
@@ -1339,7 +1455,7 @@ public class WorkflowServiceImpl implements WorkflowService {
 
         // 按节点分组的耗时与超时（processName 非空时按流程过滤，供前端「节点耗时分析」下拉使用）
         List<Map<String, Object>> nodeDuration = new ArrayList<>();
-        for (Map<String, Object> row : taskMapper.selectNodeDurations(nodeProcessFilter)) {
+        for (Map<String, Object> row : taskMapper.selectNodeDurations(nodeProcessFilter, scopedTenantId)) {
             Map<String, Object> item = new HashMap<>();
             long taskCount = toLong(row.get("task_count"));
             long overdueCount = toLong(row.get("overdue_count"));
@@ -1364,9 +1480,11 @@ public class WorkflowServiceImpl implements WorkflowService {
     public Map<String, Object> getAnalysisReport(String startDate, String endDate, Long tenantId) {
         LocalDate end = parseDateOrDefault(endDate, LocalDate.now());
         LocalDate start = parseDateOrDefault(startDate, end.minusDays(6));
+        // 手写 SQL 的租户条件需显式传参（@InterceptorIgnore 已关闭插件注入）
+        Long scopedTenantId = resolveSessionTenant(tenantId);
 
         List<Map<String, Object>> records = new ArrayList<>();
-        for (Map<String, Object> row : taskMapper.selectDailyTaskStats(start.toString(), end.toString())) {
+        for (Map<String, Object> row : taskMapper.selectDailyTaskStats(start.toString(), end.toString(), scopedTenantId)) {
             long total = toLong(row.get("total_tasks"));
             long completed = toLong(row.get("completed_tasks"));
             int completionRate = total > 0 ? (int) Math.round(completed * 100.0 / total) : 0;
@@ -1522,12 +1640,15 @@ public class WorkflowServiceImpl implements WorkflowService {
 
     /**
      * 完成用户在当前实例上的待办任务
+     *
+     * @return 被处理的任务行（未找到则为 null）—— approveMode 节点级判定需要它定位节点
      */
-    private void completeUserTask(WorkflowInstanceEntity instance, Long userId, int actionCode, String comment) {
+    private WorkflowTaskEntity completeUserTask(WorkflowInstanceEntity instance, Long userId,
+                                                int actionCode, String comment) {
         WorkflowTaskEntity task = findPendingTask(instance.getId(), userId);
         if (task == null) {
             log.warn("未找到用户待办任务: instanceId={}, userId={}", instance.getId(), userId);
-            return;
+            return null;
         }
         task.setStatus(WorkflowConverter.TASK_STATUS_DONE);
         task.setAction(actionCode);
@@ -1535,6 +1656,115 @@ public class WorkflowServiceImpl implements WorkflowService {
         task.setHandleTime(LocalDateTime.now());
         task.setUpdateTime(LocalDateTime.now());
         taskMapper.updateById(task);
+        return task;
+    }
+
+    // ==================== approveMode（或签/会签）节点级判定 ====================
+
+    /**
+     * 审批方式归一化。
+     *
+     * <p>本仓同时存在三套词汇，必须一起认（任一漏认都会让 UI 上的配置"配了不生效"）：</p>
+     * <ol>
+     *   <li>流程设计器 UI（pc-admin 的 {@code APPROVE_MODE_MAP}）：{@code single}/{@code or}/{@code and}；</li>
+     *   <li>模型 Schema 注释与 {@link cn.aiedge.workflow.WorkflowSeedRunner}：{@code any}/{@code all}/{@code sequence}；</li>
+     *   <li>存量 {@code workflow_node.branch_nodes}：{@code any} 或 null（实测）。</li>
+     * </ol>
+     *
+     * @return {@code "any"} = 或签，{@code "all"} = 会签；{@code null} = 保持既有行为
+     *         （single / sequence / 空 / 未知值）。其中 sequence（顺序审批）本批**未接线** ——
+     *         现存数据无该取值，不为不存在的语义臆造实现。
+     */
+    private static String normalizeApproveMode(String approveMode) {
+        if (approveMode == null || approveMode.isBlank()) {
+            return null;
+        }
+        return switch (approveMode.trim().toLowerCase()) {
+            case "any", "or", "or-sign", "orsign", "or_sign" -> "any";
+            case "all", "and", "countersign" -> "all";
+            default -> null;
+        };
+    }
+
+    /**
+     * 取某个待办任务所属节点的审批方式（节点行ID → 节点编码 → 定义内节点）。
+     * 任务/定义为空返回 null（调用方按"保持既有行为"处理）。
+     */
+    private String resolveTaskApproveMode(WorkflowDefinition definition, WorkflowTaskEntity task) {
+        if (task == null || task.getNodeId() == null || definition == null) {
+            return null;
+        }
+        WorkflowNode node = findNode(definition, resolveNodeCode(task.getNodeId()));
+        return node != null ? node.getApproveMode() : null;
+    }
+
+    /**
+     * approveMode 的节点级判定 —— 只在既有「任务完成 → 流转」入口上加分支，不重写状态机。
+     *
+     * <ul>
+     *   <li><b>或签（any/or）</b>：本节点任一审批人通过即视为节点通过，同节点其余待办自动作废
+     *       （用表内已有枚举值，见 {@link #closePeerPendingTasks}）。</li>
+     *   <li><b>会签（all/and）</b>：同节点全部待办处理完才算通过；仍有 pending 即返回 false，
+     *       本次不流转，等其余审批人再走同一入口。任一审批人拒绝仍走 {@link #reject}，
+     *       节点/实例直接驳回。</li>
+     * </ul>
+     *
+     * <p><b>边界</b>：节点配置只有 approveMode，<b>没有</b>通过比例/人数阈值字段
+     * （{@link WorkflowNode} 无此类字段），故会签按「全员通过」最简语义实现，不新增字段。</p>
+     *
+     * @param currentTask 本次刚处理完的任务（已置为已处理）；为 null 时不做判定（保持既有行为）
+     * @return true = 节点通过，可继续流转；false = 等待其余审批人
+     */
+    private boolean nodePassedAfterApprove(WorkflowInstanceEntity instance, WorkflowDefinition definition,
+                                           WorkflowTaskEntity currentTask) {
+        if (currentTask == null || currentTask.getNodeId() == null) {
+            return true;
+        }
+        String mode = normalizeApproveMode(resolveTaskApproveMode(definition, currentTask));
+        if (mode == null) {
+            return true;
+        }
+        Long nodeRowId = currentTask.getNodeId();
+        if ("any".equals(mode)) {
+            closePeerPendingTasks(instance.getId(), nodeRowId, currentTask.getId(),
+                    "或签：节点已由他人通过，本待办自动作废");
+            return true;
+        }
+        // 会签：本次任务已置为已处理，若同节点仍有待办则节点未通过
+        Long remaining = taskMapper.selectCount(new LambdaQueryWrapper<WorkflowTaskEntity>()
+                .eq(WorkflowTaskEntity::getInstanceId, instance.getId())
+                .eq(WorkflowTaskEntity::getNodeId, nodeRowId)
+                .eq(WorkflowTaskEntity::getTaskType, WorkflowConverter.TASK_TYPE_APPROVAL)
+                .eq(WorkflowTaskEntity::getStatus, WorkflowConverter.TASK_STATUS_PENDING));
+        return remaining == null || remaining == 0;
+    }
+
+    /**
+     * 或签通过后作废同节点其余待办。
+     *
+     * <p>状态沿用表内**已有**枚举值：{@code status=1}（已处理）+ {@code action=6}（取消）+
+     * comment 写明原因。{@code workflow_task.status} 只有 0/1/2（待处理/已处理/已转交），
+     * 表里没有「已跳过」枚举，故不新造值。</p>
+     */
+    private void closePeerPendingTasks(Long instanceId, Long nodeRowId, Long excludeTaskId, String note) {
+        List<WorkflowTaskEntity> peers = taskMapper.selectList(new LambdaQueryWrapper<WorkflowTaskEntity>()
+                .eq(WorkflowTaskEntity::getInstanceId, instanceId)
+                .eq(WorkflowTaskEntity::getNodeId, nodeRowId)
+                .eq(WorkflowTaskEntity::getTaskType, WorkflowConverter.TASK_TYPE_APPROVAL)
+                .eq(WorkflowTaskEntity::getStatus, WorkflowConverter.TASK_STATUS_PENDING)
+                .ne(excludeTaskId != null, WorkflowTaskEntity::getId, excludeTaskId));
+        for (WorkflowTaskEntity peer : peers) {
+            peer.setStatus(WorkflowConverter.TASK_STATUS_DONE);
+            peer.setAction(WorkflowConverter.ACTION_CANCEL);
+            peer.setComment(note);
+            peer.setHandleTime(LocalDateTime.now());
+            peer.setUpdateTime(LocalDateTime.now());
+            taskMapper.updateById(peer);
+        }
+        if (!peers.isEmpty()) {
+            log.info("或签作废同节点其余待办: instanceId={}, nodeRowId={}, count={}",
+                    instanceId, nodeRowId, peers.size());
+        }
     }
 
     private void closePendingTasks(Long instanceId, String note) {

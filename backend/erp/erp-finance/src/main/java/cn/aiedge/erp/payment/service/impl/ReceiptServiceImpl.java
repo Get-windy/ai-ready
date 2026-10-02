@@ -504,6 +504,12 @@ public class ReceiptServiceImpl extends ServiceImpl<ReceiptMapper, Receipt> impl
         if (receipt == null) {
             throw BusinessException.notFound("收款单不存在");
         }
+        // 只有「核销中」可完成核销：原先任意状态都能直跳「已核销」，
+        // 草稿/已取消的收款单也能被置成已核销，绕过 startVerify → verifyItem 的正常链路
+        if (receipt.getStatus() != ReceiptStatus.VERIFYING.getCode()) {
+            throw BusinessException.badRequest("只有核销中状态的收款单可以完成核销，当前状态: "
+                    + receiptStatusText(receipt.getStatus()));
+        }
         receipt.setStatus(ReceiptStatus.VERIFIED.getCode());
         receipt.setVerifiedBy(receipt.getCreateBy());
         receipt.setVerifiedTime(LocalDateTime.now());
@@ -538,6 +544,14 @@ public class ReceiptServiceImpl extends ServiceImpl<ReceiptMapper, Receipt> impl
         }
         if (receipt.getStatus() == ReceiptStatus.COMPLETED.getCode()) {
             throw BusinessException.badRequest("已完成的收款单不能取消");
+        }
+        // 已核销的收款单不能直接取消：核销已经形成应收核销记录与资金流水，
+        // 取消却不回滚它们 ⇒ 账上钱收了、单据却是取消态（原先只挡「已完成」）
+        if (receipt.getStatus() == ReceiptStatus.VERIFIED.getCode()) {
+            throw BusinessException.badRequest("已核销的收款单不能取消，请先处理核销记录");
+        }
+        if (receipt.getStatus() == ReceiptStatus.CANCELLED.getCode()) {
+            throw BusinessException.badRequest("收款单已取消");
         }
         receipt.setStatus(ReceiptStatus.CANCELLED.getCode());
         receipt.setRemark(reason);
@@ -604,8 +618,13 @@ public class ReceiptServiceImpl extends ServiceImpl<ReceiptMapper, Receipt> impl
         if (receipt == null) {
             throw BusinessException.notFound("收款单不存在");
         }
-        if (receipt.getStatus() == ReceiptStatus.COMPLETED.getCode() || receipt.getStatus() == ReceiptStatus.CANCELLED.getCode()) {
-            throw BusinessException.badRequest("已完成或已取消的收款单不能核销");
+        // ⚠️ 审计 04 模块 P2：原先只挡「已完成/已取消」——**草稿(0) / 待审批(1) 也能直接核销**，
+        //    等于略过审批直接把钱抵掉。核销只应发生在「待核销(4)」与「核销中(5，部分核销后继续）」
+        //    这两个已经审批过的状态（与 completeVerify 的前置口径一致）。
+        if (receipt.getStatus() == null
+                || (receipt.getStatus() != ReceiptStatus.PENDING_VERIFY.getCode()
+                    && receipt.getStatus() != ReceiptStatus.VERIFYING.getCode())) {
+            throw BusinessException.badRequest("只有「待核销 / 核销中」的收款单可以核销，当前状态: " + receipt.getStatus());
         }
         BigDecimal pending = receipt.getPendingAmount() != null ? receipt.getPendingAmount() : receipt.getReceiptAmount();
         if (amount.compareTo(pending) > 0) {
@@ -627,5 +646,18 @@ public class ReceiptServiceImpl extends ServiceImpl<ReceiptMapper, Receipt> impl
 
         log.info("收款单核销成功: receiptId={}, amount={}", receiptId, amount);
         return receipt;
+    }
+
+    /** 状态码 → 中文描述（错误文案用） */
+    private String receiptStatusText(Integer status) {
+        if (status == null) {
+            return "未知";
+        }
+        for (ReceiptStatus s : ReceiptStatus.values()) {
+            if (s.getCode().equals(status)) {
+                return s.getDesc();
+            }
+        }
+        return "未知(" + status + ")";
     }
 }

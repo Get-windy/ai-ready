@@ -1,6 +1,8 @@
 package cn.aiedge.erp.stock.analytics.service.impl;
 
 import cn.aiedge.base.config.MyBatisPlusConfig;
+import cn.aiedge.common.utils.NumberParsers;
+import cn.aiedge.common.utils.ReportRows;
 import cn.aiedge.erp.stock.analytics.dto.InventoryAnalysisQueryDTO;
 import cn.aiedge.erp.stock.analytics.service.InventoryAnalysisReportService;
 import lombok.RequiredArgsConstructor;
@@ -11,7 +13,6 @@ import org.springframework.util.StringUtils;
 
 import java.math.BigDecimal;
 import java.util.ArrayList;
-import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -322,7 +323,7 @@ public class InventoryAnalysisReportServiceImpl implements InventoryAnalysisRepo
             }
             r.put("rowKey", String.valueOf(r.get("productId")));
         }
-        sortBy(rows, "outTotalAmount", false);
+        ReportRows.sortBy(rows, "outTotalAmount", false);
         return pageResult(rows, q, "summary");
     }
 
@@ -362,7 +363,7 @@ public class InventoryAnalysisReportServiceImpl implements InventoryAnalysisRepo
             // 差异金额 = 调拨金额 − 成本金额（对标实测等式）
             r.put("diffAmount", num(r, "transferAmount").subtract(num(r, "costAmount")));
         }
-        sortBy(rows, "transferAmount", false);
+        ReportRows.sortBy(rows, "transferAmount", false);
         return pageResult(rows, q, "summary");
     }
 
@@ -411,7 +412,7 @@ public class InventoryAnalysisReportServiceImpl implements InventoryAnalysisRepo
                 r.put("dimLabel", r.get("productId"));
             }
         }
-        sortBy(rows, "transferAmount", false);
+        ReportRows.sortBy(rows, "transferAmount", false);
         return pageResult(rows, q, "summary");
     }
 
@@ -465,25 +466,8 @@ public class InventoryAnalysisReportServiceImpl implements InventoryAnalysisRepo
         }
     }
 
-    private static BigDecimal toDecimal(Object v) {
-        if (v == null) {
-            return BigDecimal.ZERO;
-        }
-        if (v instanceof BigDecimal b) {
-            return b;
-        }
-        if (v instanceof Number n) {
-            return new BigDecimal(n.toString());
-        }
-        try {
-            return new BigDecimal(v.toString());
-        } catch (NumberFormatException e) {
-            return BigDecimal.ZERO;
-        }
-    }
-
     private static BigDecimal num(Map<String, Object> m, String key) {
-        return m == null ? BigDecimal.ZERO : toDecimal(m.get(key));
+        return m == null ? BigDecimal.ZERO : NumberParsers.toDecimal(m.get(key));
     }
 
     /** 合计行：数值列求和（比率类列本页无，全部为可加量额） */
@@ -492,7 +476,7 @@ public class InventoryAnalysisReportServiceImpl implements InventoryAnalysisRepo
         for (Map<String, Object> m : rows) {
             m.forEach((k, v) -> {
                 if (v instanceof BigDecimal || v instanceof Number) {
-                    s.merge(k, toDecimal(v), (a, b) -> toDecimal(a).add(toDecimal(b)));
+                    s.merge(k, NumberParsers.toDecimal(v), (a, b) -> NumberParsers.toDecimal(a).add(NumberParsers.toDecimal(b)));
                 }
             });
         }
@@ -514,27 +498,6 @@ public class InventoryAnalysisReportServiceImpl implements InventoryAnalysisRepo
         out.put("pages", (int) Math.ceil(total / (double) size));
         out.put(summaryKey, summary(all));
         return out;
-    }
-
-    private void sortBy(List<Map<String, Object>> rows, String field, boolean asc) {
-        Comparator<Map<String, Object>> cmp = (a, b) -> {
-            Object va = a.get(field);
-            Object vb = b.get(field);
-            if (va == null && vb == null) {
-                return 0;
-            }
-            if (va == null) {
-                return 1;
-            }
-            if (vb == null) {
-                return -1;
-            }
-            if (va instanceof Number && vb instanceof Number) {
-                return toDecimal(va).compareTo(toDecimal(vb));
-            }
-            return va.toString().compareTo(vb.toString());
-        };
-        rows.sort(asc ? cmp : cmp.reversed());
     }
 
     // ════════════════════════════════════════════════════════════════

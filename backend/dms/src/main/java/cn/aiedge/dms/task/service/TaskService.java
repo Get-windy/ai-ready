@@ -559,7 +559,18 @@ public class TaskService {
      */
     @Transactional(rollbackFor = Exception.class)
     public void update(DmsTask task) {
-        getById(task.getId()); // 确保存在
+        DmsTask existing = getById(task.getId()); // 确保存在
+        // 状态门控：与 delete() 同一口径 —— 已进入配送执行的任务不允许再编辑
+        // （原先只查“存在”就直接 updateById，任意状态都能被改）
+        Integer status = existing.getStatus();
+        boolean editable = Objects.equals(status, TaskStatusEnum.PENDING.getValue())
+                || Objects.equals(status, TaskStatusEnum.ASSIGNED.getValue())
+                || Objects.equals(status, TaskStatusEnum.CANCELLED.getValue());
+        if (!editable) {
+            throw BusinessException.badRequest("配送单已进入配送执行，不能修改");
+        }
+        // 状态不由通用编辑接口改写，必须走 audit/assign/cancel 等专用动作
+        task.setStatus(null);
         taskMapper.updateById(task);
         log.info("Task updated: id={}", task.getId());
     }

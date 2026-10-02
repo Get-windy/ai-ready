@@ -2,6 +2,7 @@
   <div>
   <BillFormPage
     v-model="formData"
+    :mode="isLocked ? 'view' : undefined"
     :header="headerConfig"
     :basic-info-fields="basicInfoFields"
     :summary="summaryConfig"
@@ -35,10 +36,10 @@
         </template>
         <template #actionCell="{ index }">
           <a-space :size="2">
-            <a-button type="link" size="small" class="action-add-btn" @click="handleInsertProduct(index)">
+            <a-button type="link" size="small" class="action-add-btn" :disabled="isLocked" @click="handleInsertProduct(index)">
               <PlusCircleOutlined />
             </a-button>
-            <a-button type="link" size="small" class="action-del-btn" @click="handleRemoveProduct(index)">
+            <a-button type="link" size="small" class="action-del-btn" :disabled="isLocked" @click="handleRemoveProduct(index)">
               <MinusCircleOutlined />
             </a-button>
           </a-space>
@@ -52,13 +53,13 @@
         <div class="pay-row">
           <span v-if="pageConfig['depositAccount1']?.visible !== false" class="pay-item">
             <label>订金账户1</label>
-            <a-select v-model:value="formData.depositAccount1" size="small" show-search allow-clear style="width:130px" placeholder="+Q">
+            <a-select v-model:value="formData.depositAccount1" size="small" show-search allow-clear :disabled="isLocked" style="width:130px" placeholder="+Q">
               <a-select-option v-for="a in accountOptions" :key="a.id" :value="a.id">{{ a.name }}</a-select-option>
             </a-select>
           </span>
           <span v-if="pageConfig['depositAmount1']?.visible !== false" class="pay-item">
             <label>订金金额1</label>
-            <a-input-number v-model:value="formData.depositAmount1" size="small" :precision="2" style="width:110px" />
+            <a-input-number v-model:value="formData.depositAmount1" size="small" :precision="2" :disabled="isLocked" style="width:110px" />
           </span>
           <span v-if="pageConfig['moreAccounts']?.visible !== false" class="pay-item">
             <label>更多账户</label>
@@ -80,22 +81,22 @@
         <div class="pay-row">
           <span v-if="pageConfig['expectedReceiveDate']?.visible !== false" class="pay-item">
             <label>预计到货</label>
-            <a-date-picker v-model:value="formData.expectedReceiveDate" size="small" style="width:130px" value-format="YYYY-MM-DD" />
+            <a-date-picker v-model:value="formData.expectedReceiveDate" size="small" :disabled="isLocked" style="width:130px" value-format="YYYY-MM-DD" />
           </span>
           <span v-if="pageConfig['paymentTerm']?.visible !== false" class="pay-item">
             <label>付款期限</label>
-            <a-input v-model:value="formData.paymentTerm" size="small" style="width:150px" />
+            <a-input v-model:value="formData.paymentTerm" size="small" :disabled="isLocked" style="width:150px" />
           </span>
           <span v-if="pageConfig['otherExpense']?.visible !== false" class="pay-item">
             <label>其他费用</label>
-            <a-input-number v-model:value="formData.otherExpense" size="small" :precision="2" style="width:110px" />
+            <a-input-number v-model:value="formData.otherExpense" size="small" :precision="2" :disabled="isLocked" style="width:110px" />
           </span>
         </div>
       </div>
       <!-- ═══ 备注区 ═══ -->
       <div v-if="pageConfig['remark']?.visible !== false" class="remark-row">
         <label class="remark-label">单据备注</label>
-        <a-input v-model:value="formData.remark" size="small" class="remark-input" placeholder="请输入备注" />
+        <a-input v-model:value="formData.remark" size="small" class="remark-input" placeholder="请输入备注" :disabled="isLocked" />
       </div>
       <!-- ═══ 单据信息 ═══ -->
       <div class="doc-info-row">
@@ -251,6 +252,7 @@ const {
   saving,
   optionRefs,
   effectiveMode,
+  isLocked,
   handleAddProduct,
   handleRemoveProduct,
   handleFieldChange: baseFieldChange,
@@ -321,6 +323,8 @@ const {
       }
     }
   },
+  // 非草稿单据 = 已进入审批/执行流程：前端整页只读（后端同样拒绝修改）
+  lockWhen: fd => !!fd?.id && Number(fd?.status ?? 0) !== 0,
   transformPayload: (fd: any, status: number) => ({
     order: {
       id: fd.id || undefined,
@@ -665,10 +669,10 @@ const footerConfig = computed<BillFooterConfig>(() => ({
   amountLabel: '本单金额',
   amountValue: `¥${billAmount.value.toFixed(2)}`,
   amountHighlight: true,
-  draftBtnText: '保存草稿',
-  draftShortcut: 'Ctrl+S',
-  primaryBtnText: '提交',
-  primaryShortcut: 'Ctrl+Enter',
+  draftBtnText: isLocked.value ? undefined : '保存草稿',
+  draftShortcut: isLocked.value ? undefined : 'Ctrl+S',
+  primaryBtnText: isLocked.value ? undefined : '提交',
+  primaryShortcut: isLocked.value ? undefined : 'Ctrl+Enter',
   saving: saving.value,
 }))
 

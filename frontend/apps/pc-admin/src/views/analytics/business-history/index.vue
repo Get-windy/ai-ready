@@ -171,7 +171,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, reactive, ref } from 'vue'
+import { computed, h, onBeforeUnmount, onMounted, reactive, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { Modal, message } from 'ant-design-vue'
 import {
@@ -295,17 +295,35 @@ const {
 
 // ═══ 行级动作 ═══
 function handleReverse(record: DocHistoryItem) {
+  // ⚠️ 2026-09-30 修复：原先不收集原因，而 `docActionApi.cancel` 只在 reason 有值时才带 query 参数
+  //    ⇒ 对销售出库单/采购订单/采购入库/采购退货/收款单/付款单这 6 个「reason 必填」的域点红冲
+  //    必然 400（MissingServletRequestParameterException）。红冲原因本身也是要落到单据上的业务信息。
+  let reason = ''
   Modal.confirm({
     title: '红冲（作废）',
-    content: `确认红冲 ${record.docType}「${record.docNo}」？红冲后该单据作废并影响库存/账务，操作不可撤销。`,
+    content: () => h('div', [
+      h('div', { style: 'margin-bottom:8px;font-size:13px;color:#595959' },
+        `确认红冲 ${record.docType}「${record.docNo}」？红冲后该单据作废并影响库存/账务，操作不可撤销。`),
+      h('input', {
+        class: 'ant-input ant-input-sm',
+        placeholder: '红冲原因（必填）',
+        onInput: (e: any) => { reason = e.target.value },
+      }),
+    ]),
     okText: '确认红冲',
     okType: 'danger',
     cancelText: '取消',
     onOk: async () => {
-      if (await runDocAction(record, 'cancel')) {
+      const trimmed = (reason || '').trim()
+      if (!trimmed) {
+        message.warning('请填写红冲原因')
+        return Promise.reject()
+      }
+      if (await runDocAction(record, 'cancel', { reason: trimmed })) {
         message.success('已红冲')
         await fetchData()
       }
+      return undefined
     }
   })
 }

@@ -462,6 +462,7 @@ import {
 } from '@/api/hr'
 import PrintDialog from '@/components/PrintDialog/index.vue'
 import { useListPrint } from '@/composables/useListPrint'
+import type { RuleObject } from 'ant-design-vue/es/form'
 
 defineOptions({ name: 'HrAttendanceList' })
 
@@ -632,7 +633,7 @@ const emptyForm = () => ({
 })
 const formState = reactive(emptyForm())
 
-const rules = {
+const rules: Record<string, RuleObject | RuleObject[]> = {
   employeeId: [{ required: true, message: '请选择员工', trigger: 'change' }],
   attendanceDate: [{ required: true, message: '请选择考勤日期', trigger: 'change' }],
 }

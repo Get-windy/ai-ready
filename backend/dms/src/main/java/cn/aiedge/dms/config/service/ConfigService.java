@@ -221,10 +221,15 @@ public class ConfigService {
 
     /** 记录一条变更审计（敏感键的展示值掩码 + 明文列仅服务端回滚用） */
     private void recordHistory(Long tenantId, String key, String oldValue, String newValue, String changeType) {
+        // 原为 tenantId == null ? 0L : tenantId（猜租户），2026-10-02 按 T2.3 改为 fail-fast
+        // 注意：校验必须放在下面的 try 之外，否则会被 catch(Exception) 吞掉变成静默失败
+        if (tenantId == null) {
+            throw new cn.aiedge.common.exception.BusinessException(401, "无法确定当前租户，请重新登录");
+        }
         try {
             boolean secret = SecretMasker.isSecret(key);
             DmsConfigHistory history = new DmsConfigHistory();
-            history.setTenantId(tenantId == null ? 0L : tenantId);
+            history.setTenantId(tenantId);
             history.setConfigKey(key);
             history.setSecret(secret ? 1 : 0);
             history.setChangeType(changeType);
@@ -539,7 +544,11 @@ public class ConfigService {
                 .toList();
         ConfigExportVO vo = new ConfigExportVO();
         vo.setExportedAt(LocalDateTime.now());
-        vo.setTenantId(tenantId == null ? 0L : tenantId);
+        // 原为 tenantId == null ? 0L : tenantId（猜租户），2026-10-02 按 T2.3 改为 fail-fast
+        if (tenantId == null) {
+            throw new cn.aiedge.common.exception.BusinessException(401, "无法确定当前租户，请重新登录");
+        }
+        vo.setTenantId(tenantId);
         vo.setCount(items.size());
         vo.setItems(items);
         log.info("参数集导出: tenantId={}, count={}", vo.getTenantId(), items.size());

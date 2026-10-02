@@ -722,9 +722,12 @@ public class ApiMonitorServiceImpl implements ApiMonitorService {
     }
 
     private ConfigSnapshot loadConfigs(String prefix) {
+        // 原为 tenantId == null ? 0L : tenantId（猜租户），2026-10-02 按 T2.3 改为 fail-fast
         Long tenantId = MyBatisPlusConfig.getCurrentTenantIdValue();
-        List<Map<String, Object>> rows = configMapper.selectConfigsByPrefix(
-                prefix, tenantId == null ? 0L : tenantId);
+        if (tenantId == null) {
+            throw new cn.aiedge.common.exception.BusinessException(401, "无法确定当前租户，请重新登录");
+        }
+        List<Map<String, Object>> rows = configMapper.selectConfigsByPrefix(prefix, tenantId);
         Map<String, String> values = new HashMap<>();
         Map<String, String> sources = new HashMap<>();
         for (Map<String, Object> row : rows) {

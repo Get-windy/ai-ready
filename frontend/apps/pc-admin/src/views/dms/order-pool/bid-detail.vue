@@ -73,6 +73,7 @@ import { message } from 'ant-design-vue'
 import PageContainer from '@/components/PageContainer/PageContainer.vue'
 import ErrorBoundary from '@/components/ErrorBoundary/ErrorBoundary.vue'
 import { orderPoolApi, POOL_STATUS_MAP } from '@/api/dms/order-pool'
+import type { ColumnsType } from 'ant-design-vue/es/table'
 
 defineOptions({ name: 'DmsOrderPoolBidDetail' })
 
@@ -88,7 +89,7 @@ const loading = ref(false)
 /** 池状态：决定出价是否还能取消（仅「竞价中(1)」可撤） */
 const poolStatus = ref<number | undefined>(undefined)
 
-const columns = [
+const columns: ColumnsType<any> = [
   { title: '名次', key: 'rank', width: 90 },
   { title: '配送员', dataIndex: 'riderName', key: 'riderName', width: 150 },
   { title: '报价', dataIndex: 'bidPrice', key: 'bidPrice', width: 120, align: 'right', sorter: (a: any, b: any) => Number(a.bidPrice) - Number(b.bidPrice) },

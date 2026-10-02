@@ -158,14 +158,20 @@ public class GeocodeCache {
                 .encodeToString(raw.getBytes(StandardCharsets.UTF_8));
     }
 
-    /** 当前租户（未登录/无上下文按 0 处理） */
+    /** 当前租户：**取不到时显式失败**，不再回落 0（2026-10-02 按 T2.3 改为 fail-fast） */
     private Long currentTenantId() {
+        Long tenantId = null;
         try {
-            Long tenantId = SecurityUtils.getCurrentTenantId();
-            return tenantId == null ? 0L : tenantId;
+            tenantId = SecurityUtils.getCurrentTenantId();
         } catch (Exception e) {
-            return 0L;
+            // 解析异常同样视为"无租户上下文"，下面统一 fail-fast（不再吞掉回落 0）
+            log.debug("[GeocodeCache] 解析当前租户失败: {}", e.getMessage());
         }
+        // 原为 tenantId == null ? 0L : tenantId（猜租户），2026-10-02 按 T2.3 改为 fail-fast
+        if (tenantId == null) {
+            throw new cn.aiedge.common.exception.BusinessException(401, "无法确定当前租户，请重新登录");
+        }
+        return tenantId;
     }
 
     /**

@@ -43,7 +43,4 @@ public class MetricRealTimeDTO {
 
     /** 昨日同期值 */
     private BigDecimal yesterdaySameTime;
-
-    /** 日环比 */
-    private BigDecimal dayChainRatio;
 }

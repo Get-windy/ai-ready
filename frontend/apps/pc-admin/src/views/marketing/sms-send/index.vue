@@ -418,7 +418,7 @@
               <a-button
                 type="link"
                 size="small"
-                @click="pickTemplate(record)"
+                @click="pickTemplate(asTemplate(record))"
               >
                 选择
               </a-button>
@@ -692,6 +692,11 @@ async function loadTemplateOptions() {
   } finally {
     templateLoading.value = false
   }
+}
+
+/** 表格 slot 的 record 由 antdv 推断为 Record<string, any>，此处收窄回 SmsTemplate（运行时即同一对象） */
+function asTemplate(record: Record<string, any>): SmsTemplate {
+  return record as SmsTemplate
 }
 
 function pickTemplate(tpl: SmsTemplate) {

@@ -301,9 +301,24 @@ public class HrEmployeeServiceImpl extends ServiceImpl<HrEmployeeMapper, HrEmplo
     @Transactional(rollbackFor = Exception.class)
     public void removeEmployee(Long id) {
         HrEmployee employee = requireEmployee(id);
+        assertResigned(employee);
         removeById(id);
         positionService.refreshCurrentCount(employee.getPositionId());
         log.info("删除员工: id={}, employeeNo={}", id, employee.getEmployeeNo());
+    }
+
+    /**
+     * 删除前置：**只有在职状态为「离职(0)」的员工可以删除**。
+     *
+     * <p>⚠️ 审计 13 模块 P1：原实现不看状态直接删 —— 在职/试用员工删掉后，考勤/请假/薪酬/绩效/
+     * 招聘等 6 张关联表**不级联**，留下一批指向不存在员工的孤儿行；而且绕过了产品设计的
+     * 「先办离职、再归档」流程（在职 → 离职的流转见 {@code resign}）。</p>
+     */
+    private void assertResigned(HrEmployee employee) {
+        Integer status = employee.getStatus();
+        if (status == null || status != STATUS_RESIGNED) {
+            throw new BusinessException("只有在职状态为「离职」的员工可以删除；请先办理离职。当前状态: " + status);
+        }
     }
 
     @Override
@@ -313,6 +328,8 @@ public class HrEmployeeServiceImpl extends ServiceImpl<HrEmployeeMapper, HrEmplo
             throw new BusinessException("请选择要删除的员工");
         }
         List<HrEmployee> employees = listByIds(ids);
+        // 与单条删除同一口径：逐个校验「已离职」才允许删（批量入口不能比单条入口宽）
+        employees.forEach(this::assertResigned);
         removeByIds(ids);
         employees.stream().map(HrEmployee::getPositionId).filter(Objects::nonNull).distinct()
                 .forEach(positionService::refreshCurrentCount);

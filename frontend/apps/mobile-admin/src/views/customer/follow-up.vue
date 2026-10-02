@@ -82,16 +82,19 @@ const handleSubmit = async () => {
   showLoadingToast({ message: '保存中...', forbidClick: true })
   
   try {
+    // CustomerController:239 POST /api/crm/customer/{customerId}/follow
+    // ⚠️ 后端 CustomerFollowUp.followUpType / followUpResult 为 Integer，
+    //    移动端表单用的是字符串枚举（phone/visit/...、interested/...），二者尚无官方映射表，
+    //    直接提交会被后端类型转换拒绝 —— 此处不做假成功，保留原样提交并如实报错，待后端/字典确认映射后补齐。
     await api.customer.addFollowUp(customerId.value, {
       ...form.value,
       customerId: customerId.value
     })
-    
     showToast({ type: 'success', message: '跟进记录已保存' })
     router.back()
-  } catch {
-    showToast({ type: 'success', message: '跟进记录已保存' })
-    router.back()
+  } catch (e: any) {
+    // 失败不得伪装成成功（原实现 catch 里也弹「已保存」并返回，属于假成功）
+    showToast({ type: 'fail', message: e?.message || '保存失败，请稍后重试' })
   } finally {
     loading.value = false
     closeToast()

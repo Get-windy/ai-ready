@@ -3,8 +3,10 @@ package cn.aiedge.erp.supplier.service.impl;
 import cn.aiedge.base.utils.SecurityUtils;
 import cn.aiedge.common.core.domain.PageResult;
 import cn.aiedge.common.core.domain.R;
+import cn.aiedge.common.exception.BusinessException;
 import cn.aiedge.erp.party.entity.Party;
 import cn.aiedge.erp.party.mapper.PartyMapper;
+import cn.aiedge.erp.party.service.PartyService;
 import cn.aiedge.erp.supplier.dto.SupplierDTO;
 import cn.aiedge.erp.supplier.dto.SupplierPerformanceDTO;
 import cn.aiedge.erp.supplier.dto.SupplierQueryDTO;
@@ -62,6 +64,7 @@ public class SupplierServiceImpl implements SupplierService {
     private static final ObjectMapper JSON = new ObjectMapper();
 
     private final PartyMapper partyMapper;
+    private final PartyService partyService;
     private final SupplierExtMapper supplierExtMapper;
     private final SupplierPerformanceRepository supplierPerformanceRepository;
 
@@ -422,40 +425,22 @@ public class SupplierServiceImpl implements SupplierService {
             if (party == null || !isSupplier(party)) {
                 return fail("供应商不存在或已被删除");
             }
-            detachSupplierRole(party);
-            // 扩展行是「供应商身份」的附属，身份摘掉就一并软删（只做写不做删会让属性残留）
+            // 语义（引用校验 / 多身份只摘身份 / 单身份才软删主体 / 级联身份级附属）
+            // 统一由 PartyService.removeParty 承担 —— 与客户页、通用往来单位页同一套实现。
+            partyService.removeParty(id, PartyService.ROLE_SUPPLIER);
+            // 扩展行 `biz_party_supplier_ext` 归本模块所有，故由本模块一并软删
+            // （只做写不做删会让属性残留；erp-partner 不依赖本模块，只能在这里做）
             SupplierExtEntity e = extOf(id);
             if (e != null) {
                 supplierExtMapper.deleteById(e.getId());
             }
             return R.ok(true);
+        } catch (BusinessException be) {
+            // 业务拒绝（如"已被业务单据引用"）：把可读原因原样透出，不裹成"删除失败"
+            return fail(be.getMessage());
         } catch (Exception e) {
             log.error("删除供应商失败：", e);
             return fail("删除供应商失败：" + e.getMessage());
-        }
-    }
-
-    /**
-     * 摘掉 SUPPLIER 身份：
-     * 多角色主体只从 roles 里去掉 SUPPLIER（不软删，否则客户/物流身份跟着消失）；
-     * 只有供应商单一身份时才软删主体。
-     */
-    private void detachSupplierRole(Party party) {
-        String roles = party.getRoles();
-        List<String> kept = new ArrayList<>();
-        if (StringUtils.hasText(roles)) {
-            for (String r : roles.split(",")) {
-                String t = r.trim();
-                if (StringUtils.hasText(t) && !ROLE_SUPPLIER.equals(t)) {
-                    kept.add(t);
-                }
-            }
-        }
-        if (kept.isEmpty()) {
-            partyMapper.deleteById(party.getId());
-        } else {
-            party.setRoles(String.join(",", kept));
-            partyMapper.updateById(party);
         }
     }
 

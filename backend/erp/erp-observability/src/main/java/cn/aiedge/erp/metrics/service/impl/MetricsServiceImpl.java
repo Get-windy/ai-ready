@@ -41,13 +41,19 @@ public class MetricsServiceImpl implements MetricsService {
     private final MetricsCalculationService calculationService;
     private final JdbcTemplate jdbcTemplate;
 
-    /** 无租户上下文时的回落租户（与 monitor 包采集任务口径一致；正常路径由调度器逐租户设置上下文） */
-    private static final long FALLBACK_TENANT_ID = 1L;
-
-    /** 本次查询所属租户：调度/会话上下文优先，都取不到才回落（2026-09-20 修复写死租户 1 的问题） */
+    /**
+     * 本次查询所属租户：调度/会话上下文必须存在，**取不到就显式失败，不回落到任何默认租户**。
+     *
+     * <p><b>2026-10-02 口径返工（第二批整改指令 T1.1-4 / T2.3）</b>：此前无上下文时回落 {@code 1L}。
+     * 看板是**面向当前登录用户**的查询，会话里必然有租户；一旦解析不出（旧 token、登录链路漏存
+     * tenantId），回落 1 就等于把租户 1 的经营数据展示给另一个租户的用户。宁可报"请重新登录"。</p>
+     */
     private long currentTenantId() {
         Long tid = cn.aiedge.base.config.MyBatisPlusConfig.getCurrentTenantIdValue();
-        return tid != null ? tid : FALLBACK_TENANT_ID;
+        if (tid == null) {
+            throw new cn.aiedge.common.exception.BusinessException(401, "无法确定当前租户，请重新登录");
+        }
+        return tid;
     }
     
     @Override

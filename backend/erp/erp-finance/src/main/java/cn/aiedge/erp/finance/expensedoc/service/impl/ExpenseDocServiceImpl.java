@@ -357,19 +357,21 @@ public class ExpenseDocServiceImpl extends ServiceImpl<ExpenseDocMapper, Expense
         doc.setDeptName(dto.getDeptName());
         doc.setPayAccountId(dto.getPayAccountId());
         doc.setPayAccountName(dto.getPayAccountName());
-        doc.setPaySubjectCode(resolveAccountSubject(dto.getPayAccountId()));
+        // 科目编码优先用调用方给的值：**同步过来的单据只有账户名、没有账户 id**
+        //（ql361 的 afullname1 → pay_account_name），只靠 id 反查会把它整列丢掉。
+        doc.setPaySubjectCode(pickSubjectCode(dto.getPaySubjectCode(), dto.getPayAccountId()));
         doc.setPayAmount(nvl(dto.getPayAmount()));
         doc.setPayAccount2Id(dto.getPayAccount2Id());
         doc.setPayAccount2Name(dto.getPayAccount2Name());
-        doc.setPaySubjectCode2(resolveAccountSubject(dto.getPayAccount2Id()));
+        doc.setPaySubjectCode2(pickSubjectCode(dto.getPaySubjectCode2(), dto.getPayAccount2Id()));
         doc.setPayAmount2(nvl(dto.getPayAmount2()));
         doc.setPayAccount3Id(dto.getPayAccount3Id());
         doc.setPayAccount3Name(dto.getPayAccount3Name());
-        doc.setPaySubjectCode3(resolveAccountSubject(dto.getPayAccount3Id()));
+        doc.setPaySubjectCode3(pickSubjectCode(dto.getPaySubjectCode3(), dto.getPayAccount3Id()));
         doc.setPayAmount3(nvl(dto.getPayAmount3()));
         doc.setPayAccount4Id(dto.getPayAccount4Id());
         doc.setPayAccount4Name(dto.getPayAccount4Name());
-        doc.setPaySubjectCode4(resolveAccountSubject(dto.getPayAccount4Id()));
+        doc.setPaySubjectCode4(pickSubjectCode(dto.getPaySubjectCode4(), dto.getPayAccount4Id()));
         doc.setPayAmount4(nvl(dto.getPayAmount4()));
         doc.setCreatorName(dto.getCreatorName());
         doc.setSummary(dto.getSummary());
@@ -384,6 +386,20 @@ public class ExpenseDocServiceImpl extends ServiceImpl<ExpenseDocMapper, Expense
      * （见 FINANCE_MODULE_AUDIT §2.4）。现取 {@code finance_account.subject_code}
      * （账户档案上已维护：库存现金=1001、基本户/一般户=1002），查不到才兜底 1002。</p>
      */
+    /**
+     * 付款账户的科目编码：**调用方给了就用它**，没给才按账户 id 反查。
+     *
+     * <p>为什么不能只反查：同步过来的费用单来自 ql361，那边只给账户名
+     * （`afullname1`）与科目编码，**没有我们的 `finance_account` id** ⇒
+     * 反查必然为空，账户科目就整列丢了。</p>
+     */
+    private String pickSubjectCode(String provided, Long accountId) {
+        if (provided != null && !provided.isBlank()) {
+            return provided;
+        }
+        return resolveAccountSubject(accountId);
+    }
+
     private String resolveAccountSubject(Long accountId) {
         if (accountId == null) {
             return null;

@@ -1,5 +1,6 @@
 package cn.aiedge.wms.receipt.service.impl;
 
+import cn.aiedge.base.purchase.PurchaseOrderPriceProvider;
 import cn.aiedge.common.event.PurchaseReceiptBackfillEvent;
 import cn.aiedge.quality.service.QualityInspectionService;
 import cn.aiedge.wms.controller.dto.WmsReceiptDetailVO;
@@ -18,6 +19,7 @@ import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.BeanUtils;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.context.ApplicationEventPublisher;
 
 import java.util.HashMap;
@@ -54,6 +56,15 @@ public class ReceiptServiceImpl implements ReceiptService {
      * 详见 {@link PurchaseReceiptBackfillEvent}。</p>
      */
     private final ApplicationEventPublisher applicationEventPublisher;
+
+    /**
+     * 采购订单行单价提供方（SPI，实现在 erp-purchase）。
+     *
+     * <p>可选注入：wms 不依赖 erp-purchase（依赖方向约定），实现缺失时
+     * {@code getIfAvailable()} 返回 null，收货明细又没带成本时退化为 null —
+     * 与接入前行为逐字一致（数量照增、库存单价保持不动）。</p>
+     */
+    private final ObjectProvider<PurchaseOrderPriceProvider> purchaseOrderPriceProvider;
 
     @Override
     @Transactional(rollbackFor = Exception.class)
@@ -177,6 +188,10 @@ public class ReceiptServiceImpl implements ReceiptService {
             throw new WmsBusinessException("收货[" + task.getTaskNo() + "]已"
                     + WmsTaskStatus.getText(task.getStatus()) + "，明细不能修改");
         }
+        // 内控：入库成本单价不允许经明细更新接口（含 PDA 扫码写回）手工覆盖 ——
+        // 只从采购订单价带入，改价需具备相应权限的角色；当前 wms:receipt:* 权限集内无合适权限码，
+        // 先保守为"不可手工覆盖"，故此处强制保留库内原值。
+        detail.setUnitCost(existing.getUnitCost());
         return detailMapper.updateById(detail) > 0;
     }
 
@@ -212,6 +227,9 @@ public class ReceiptServiceImpl implements ReceiptService {
             detail.setTaskId(taskId);
             detail.setLineNo(lineNo++);
             if (detail.getStatus() == null) detail.setStatus(0);
+            // 内控：入库成本单价不接受界面手工录入，保存时一律清空（只从采购订单价带入）。
+            // 确认收货时 confirmReceipt 会按明细 unit_cost → 采购订单行单价 解析并传给库存。
+            detail.setUnitCost(null);
             detailMapper.insert(detail);
             if (detail.getExpectedQuantity() != null) {
                 totalQuantity = totalQuantity.add(detail.getExpectedQuantity());
@@ -377,11 +395,10 @@ public class ReceiptServiceImpl implements ReceiptService {
             inventoryService.increase(d.getProductId(), task.getWarehouseId(), locationId, d.getBatchNo(),
                     qty, "RECEIPT-" + task.getTaskNo(), "RECEIPT",
                     task.getId(), task.getTaskNo(), userId, userName,
-                    // ⚠️ WMS 收货明细（wms_receipt_detail）没有价格列，本路径拿不到采购成本，只能传 null
-                    //    （数量照增、库存成本单价保持不动，绝不按 0 参与加权）。
-                    //    采购成本入层的正路是 ERP 侧采购入库事件 —— InventoryChangeEvent 已带 unitPrice（审计 A2）；
-                    //    收货任务从采购订单下推时，成本应在下推环节落到 ERP 入库明细的 unit_price 上。
-                    null);
+                    // 成本随数量一起入账（审计 A2 / D-5）：优先用明细上已带入的 unit_cost（下推时的采购订单价快照），
+                    // 否则按 order_id + product_id 兜底解析采购订单行单价；两者都取不到传 null ——
+                    // 库存侧数量照增、单价保持不动，绝不按 0 参与移动加权。
+                    resolveReceiptCost(task, d));
         }
         // 跨模块：收货确认后回写采购订单明细已收数量（进程内事件 → core-api 编排）
         if (task.getSourceOrderId() != null) {
@@ -391,6 +408,38 @@ public class ReceiptServiceImpl implements ReceiptService {
         task.setCompletedTime(LocalDateTime.now());
         taskMapper.updateById(task);
         log.info("收货任务完成: taskId={}, userId={}, items={}", taskId, userId, details.size());
+    }
+
+    /**
+     * 收货入账成本单价的取值（审计 A2 / D-5「采购成本进库存」的最后一段）。
+     *
+     * <p>优先级：</p>
+     * <ol>
+     *   <li>明细上的 {@code unit_cost}（下推/带入时已写入，正数才有效）；</li>
+     *   <li>采购订单行单价 —— 仅当来源是采购入库（{@code sourceType=0}）且能拿到
+     *       {@code sourceOrderId} 时，经 {@link PurchaseOrderPriceProvider} 按
+     *       order_id + product_id 解析；</li>
+     *   <li>都取不到 → {@code null}（库存侧保持原单价，绝不按 0 兜底加权）。</li>
+     * </ol>
+     *
+     * <p>非采购来源（生产/退货/调拨/其他）不得拿"来源单据 ID"去采购表里硬猜价格，
+     * 否则会把别的单据号误当采购订单 → 取到错误成本污染移动加权。</p>
+     */
+    private BigDecimal resolveReceiptCost(WmsReceiptTask task, WmsReceiptDetail detail) {
+        if (detail.getUnitCost() != null && detail.getUnitCost().compareTo(BigDecimal.ZERO) > 0) {
+            return detail.getUnitCost();
+        }
+        // 仅采购入库（sourceType=0）才溯源采购订单价；其余来源的 sourceOrderId 指向别的单据
+        if (task.getSourceType() == null || task.getSourceType() != 0
+                || task.getSourceOrderId() == null || detail.getProductId() == null) {
+            return null;
+        }
+        PurchaseOrderPriceProvider provider = purchaseOrderPriceProvider.getIfAvailable();
+        if (provider == null) {
+            return null;
+        }
+        BigDecimal poPrice = provider.resolveUnitPrice(task.getSourceOrderId(), detail.getProductId());
+        return (poPrice != null && poPrice.compareTo(BigDecimal.ZERO) > 0) ? poPrice : null;
     }
 
     /**

@@ -1,14 +1,25 @@
 package cn.aiedge.permission.interceptor;
 
+import cn.aiedge.permission.service.PermissionService;
 import net.sf.jsqlparser.expression.Expression;
 import net.sf.jsqlparser.expression.LongValue;
 import net.sf.jsqlparser.expression.NullValue;
 import net.sf.jsqlparser.expression.operators.relational.EqualsTo;
 import net.sf.jsqlparser.schema.Column;
+import org.apache.ibatis.mapping.BoundSql;
+import org.apache.ibatis.mapping.MappedStatement;
+import org.apache.ibatis.session.Configuration;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
+import java.util.List;
+import java.util.Set;
+
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
 
 /**
  * 数据权限的 SQL 重写测试。
@@ -131,6 +142,94 @@ class DataPermissionSqlRewriteTest {
         // 条件必须在 GROUP BY 之前，否则 SQL 语法错误
         assertThat(rewritten.toUpperCase().indexOf("DEPT_ID = 7"))
                 .isLessThan(rewritten.toUpperCase().indexOf("GROUP BY"));
+    }
+
+    // ══════════════ ③ JOIN 漏过：放弃注入必须可见（不能静默越权） ══════════════
+
+    @Test
+    @DisplayName("粗筛按整标识符匹配：sys_user_role 不应被误判成登记表 sys_user")
+    void tokenMatchAvoidsSubstringFalsePositive() {
+        assertThat(DataPermissionInterceptor.matchedEnabledTables(
+                "select * from sys_user_role where role_id = 1", Set.of("sys_user")))
+                .as("sys_user 是 sys_user_role 的子串，但整标识符匹配不应命中")
+                .isEmpty();
+
+        assertThat(DataPermissionInterceptor.matchedEnabledTables(
+                "select * from sys_user u where u.id = 1", Set.of("sys_user")))
+                .isEqualTo("sys_user");
+    }
+
+    @Test
+    @DisplayName("登记表被 JOIN 查询：放弃注入，但记录告警去重键（可观测）")
+    void joinOverEnabledTableIsWarnedAndSkipped() throws Exception {
+        PermissionService permissionService = mock(PermissionService.class);
+        when(permissionService.getEnabledDataScopeTables()).thenReturn(Set.of("erp_sale_order"));
+
+        DataPermissionInterceptor interceptor = new DataPermissionInterceptor(permissionService);
+        BoundSql boundSql = new BoundSql(new Configuration(),
+                "SELECT o.id FROM erp_sale_order o LEFT JOIN erp_customer c ON c.id = o.customer_id",
+                List.of(), null);
+        MappedStatement ms = mock(MappedStatement.class);
+        when(ms.getId()).thenReturn("cn.aiedge.erp.mapper.SaleOrderMapper.selectJoinPage");
+
+        interceptor.beforeQuery(null, ms, null, null, null, boundSql);
+
+        assertThat(interceptor.warnedJoinSkipsSnapshot())
+                .as("放弃注入时必须有告警去重键，否则越权面不可见")
+                .contains("cn.aiedge.erp.mapper.SaleOrderMapper.selectJoinPage|erp_sale_order");
+        verify(permissionService, never()).getCurrentUserId();
+    }
+
+    @Test
+    @DisplayName("单一登记表查询：正常进入后续注入流程（对照，不做粗筛误伤）")
+    void singleTableStillProceeds() throws Exception {
+        PermissionService permissionService = mock(PermissionService.class);
+        when(permissionService.getEnabledDataScopeTables()).thenReturn(Set.of("erp_sale_order"));
+        // getCurrentUserId 返回 null ⇒ 后续注入整体跳过；本测试只证明它**没有**在解析阶段被拦掉
+        when(permissionService.getCurrentUserId()).thenReturn(null);
+
+        DataPermissionInterceptor interceptor = new DataPermissionInterceptor(permissionService);
+        BoundSql boundSql = new BoundSql(new Configuration(),
+                "SELECT * FROM erp_sale_order WHERE status = 1", List.of(), null);
+        MappedStatement ms = mock(MappedStatement.class);
+        when(ms.getId()).thenReturn("cn.aiedge.erp.mapper.SaleOrderMapper.selectList");
+
+        interceptor.beforeQuery(null, ms, null, null, null, boundSql);
+
+        assertThat(interceptor.warnedJoinSkipsSnapshot()).isEmpty();
+        verify(permissionService).getCurrentUserId();
+    }
+
+    // ══════════════ ④ CUSTOM 分支 fail-closed（2026-10-02 审计） ══════════════
+
+    @Test
+    @DisplayName("CUSTOM 规则都解析不出条件（ruleType 不被支持）：注恒假，绝不静默全量放行")
+    void customScopeWithoutResolvableConditionFailsClosed() throws Exception {
+        PermissionService permissionService = mock(PermissionService.class);
+        when(permissionService.getEnabledDataScopeTables()).thenReturn(Set.of("erp_sale_order"));
+        when(permissionService.getCurrentUserId()).thenReturn(1L);
+        when(permissionService.isSuperAdmin()).thenReturn(false);
+        when(permissionService.getCurrentUserDataScope()).thenReturn(4);   // 4 = CUSTOM
+
+        // ruleType=TABLE 不被 buildCustomExpression 支持 ⇒ 表达式返回 null。
+        // 原实现此时直接 yield null = 不加过滤 = 该表全量可见（fail-open）。
+        cn.aiedge.base.entity.SysDataScope unsupported = new cn.aiedge.base.entity.SysDataScope();
+        unsupported.setRuleType("TABLE");
+        when(permissionService.getUserCustomDataScopes("erp_sale_order"))
+                .thenReturn(List.of(unsupported));
+
+        DataPermissionInterceptor interceptor = new DataPermissionInterceptor(permissionService);
+        BoundSql boundSql = new BoundSql(new Configuration(),
+                "SELECT * FROM erp_sale_order WHERE status = 1", List.of(), null);
+        MappedStatement ms = mock(MappedStatement.class);
+        when(ms.getId()).thenReturn("cn.aiedge.erp.mapper.SaleOrderMapper.selectList");
+
+        interceptor.beforeQuery(null, ms, null, null, null, boundSql);
+
+        assertThat(boundSql.getSql()).containsIgnoringCase("status = 1");
+        assertThat(boundSql.getSql())
+                .as("解析不出条件时必须 fail-closed（恒假条件），不能等同于「不注入」")
+                .containsIgnoringCase("null = null");
     }
 
     // ══════════════ 辅助 ══════════════

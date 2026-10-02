@@ -431,17 +431,20 @@
           class="table-container"
         >
           <BillTableList
+            ref="tableRef"
             :columns="displayColumns"
             :data-source="displayData"
             row-key="_rowKey"
             :pagination="false as any"
             :loading="loading"
             :show-toolbar="false"
-            :selectable="false"
+            :selectable="true"
+            row-key-field="_rowKey"
             :show-add="false"
             :show-search="false"
             :show-export="false"
             :show-batch-delete="false"
+            @selection-change="setSelectedRowKeys"
           >
             <template #orderTypeCell="{ record }">
               <a-tag
@@ -742,6 +745,10 @@ const error = ref<string | null>(null)
 const hasError = ref(false)
 const dataSource = ref<UnifiedOrder[]>([])
 const selectedRowKeys = ref<(string | number)[]>([])
+/** 勾选回填：模板中 ref 被 vue-tsc 视作已解包，`selectedRowKeys.value = ...` 在模板里类型不通过，故收敛为脚本方法（运行期等价） */
+function setSelectedRowKeys(_rows: any[], keys: any[]) {
+  selectedRowKeys.value = keys || []
+}
 const lastUpdateTime = ref('')
 const autoRefreshCountdown = ref(0)
 const refreshLoading = ref(false)
@@ -778,6 +785,8 @@ watch(visibleColumnKeys, (val) => {
 
 const scrollY = ref(480)
 const tableContainerRef = ref<HTMLElement | null>(null)
+/** 表格组件实例：刷新数据时用它同步清掉行上的勾选态（只清 selectedRowKeys 会「批量条消失、行上仍勾着」） */
+const tableRef = ref<InstanceType<typeof BillTableList> | null>(null)
 const createTypeModalVisible = ref(false)
 
   // ── 日期工具 ──────────────────────────────────────────────
@@ -973,10 +982,10 @@ const pendingCount = computed(() =>
   dateFiltered.value.filter(o => o.orderStatus === 1).length
 )
 
-/** 选中项金额合计 */
+/** 选中项金额合计（按 `_rowKey` 匹配，裸 id 会撞号） */
 const selectedTotalAmount = computed(() => {
   return selectedRowKeys.value.reduce<number>((sum, key) => {
-    const order = dataSource.value.find(o => o.id === key)
+    const order = dataSource.value.find(o => o._rowKey === key)
     return sum + (order?.totalAmount || 0)
   }, 0)
 })
@@ -994,7 +1003,38 @@ const emptyContextText = computed(() =>
     : '暂无订单数据'
 )
 
-// ── 行选择（BillTableList 暂不可用自定义行选择，保留状态供批量操作使用）
+// ── 行选择 ──────────────────────────────────────────────
+//
+// ⚠️ 2026-09-30 修复（审计 §3.4「选中态从未回填」）：本页原先 `:selectable="false"` 且
+// **完全没有 `@selection-change` 绑定** —— 表格不渲染勾选框、selectedRowKeys 永远为空，
+// 而顶部「已选 N 项 / 批量删除 / 批量导出」照常显示，点了只会提示"请先选择"。
+//
+// 这里选中项存的是 **`_rowKey`**（形如 `purchase_123` / `sales_123`），不是裸 id：
+// 本页把采购订单与销售订单合并成一张列表，两者的 id 各自从 1 开始、**会撞号**，
+// 用裸 id 无法分辨属于哪种单据（批量删除就会删错单）。所以：
+//   · 表格传 `row-key-field="_rowKey"`，让它按行键上报；
+//   · 下面所有消费 selectedRowKeys 的地方都按 `_rowKey` 解析单据类型与 id。
+
+/** `purchase_123` → { type: 'purchase', id: 123 } */
+function parseRowKey(key: string | number): { type: string; id: number } | null {
+  const raw = String(key)
+  const idx = raw.indexOf('_')
+  if (idx <= 0) return null
+  return { type: raw.slice(0, idx), id: Number(raw.slice(idx + 1)) }
+}
+
+/** 把选中的 `_rowKey` 按单据来源拆成两组 id（批量删除/导出共用） */
+function splitSelectedKeys(): { purchaseIds: number[]; salesIds: number[] } {
+  const purchaseIds: number[] = []
+  const salesIds: number[] = []
+  selectedRowKeys.value.forEach(key => {
+    const parsed = parseRowKey(key)
+    if (!parsed || !Number.isFinite(parsed.id)) return
+    if (parsed.type === 'purchase') purchaseIds.push(parsed.id)
+    else if (parsed.type === 'sales') salesIds.push(parsed.id)
+  })
+  return { purchaseIds, salesIds }
+}
 
 // ── 自适应滚动高度 ──────────────────────────────────────
 
@@ -1021,7 +1061,11 @@ async function fetchData(append = false) {
   loading.value = true
   hasError.value = false
   error.value = null
-  if (!append) selectedRowKeys.value = []
+  if (!append) {
+    selectedRowKeys.value = []
+    // 同清子表勾选态：只清 selectedRowKeys 会出现「批量条消失、行上仍勾着」的漂移
+    tableRef.value?.clearSelection?.()
+  }
   try {
     // 构建请求参数 - 使用真实分页，不再全量拉取
     const params: any = {
@@ -1327,17 +1371,8 @@ async function handleBatchDelete() {
     centered: true,
     async onOk() {
       batchDeleting.value = true
-      const allKeys = [...selectedRowKeys.value]
-      const purchaseIds: number[] = []
-      const salesIds: number[] = []
-
-      allKeys.forEach(id => {
-        const order = dataSource.value.find(o => o.id === id)
-        if (order?.orderType === 'purchase') purchaseIds.push(Number(id))
-        else if (order?.orderType === 'sales') salesIds.push(Number(id))
-      })
-
-      const total = allKeys.length
+      const { purchaseIds, salesIds } = splitSelectedKeys()
+      const total = purchaseIds.length + salesIds.length
       let succeeded = 0
       let failed = 0
       const msgKey = 'batch-delete-progress'
@@ -1396,13 +1431,7 @@ async function handleBatchExport() {
     centered: true,
     async onOk() {
       batchExporting.value = true
-      const allKeys = [...selectedRowKeys.value]
-      const purchaseIds = allKeys.filter(id =>
-        dataSource.value.find(o => o.id === id)?.orderType === 'purchase'
-      )
-      const salesIds = allKeys.filter(id =>
-        dataSource.value.find(o => o.id === id)?.orderType === 'sales'
-      )
+      const { purchaseIds, salesIds } = splitSelectedKeys()
 
       message.loading({ content: '正在导出...', key: 'batch-export', duration: 0 })
       try {

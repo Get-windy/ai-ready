@@ -12,18 +12,6 @@
   ]
  },
  {
-  "jaccard": 1.0,
-  "a": "delivery/sign.vue",
-  "b": "sign/index.vue",
-  "a_orphan": false,
-  "b_orphan": false,
-  "shared": [
-   "dms#dataUrlToBlob",
-   "dms#dmsApi",
-   "dms#uploadFile"
-  ]
- },
- {
   "jaccard": 0.8,
   "a": "crm/opportunity-stage/index.vue",
   "b": "crm/opportunity/index.vue",

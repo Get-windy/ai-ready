@@ -13,6 +13,7 @@
 
       <BillFormPage
         v-model="formData"
+        :mode="isLocked ? 'view' : undefined"
         :header="headerConfig"
         :basic-info-fields="basicInfoFields"
         :summary="summaryConfig"
@@ -225,6 +226,7 @@ import { costSharingApi, inboundApi } from '@/api/erp'
 import optionsApi from '@/api/options'
 import request from '@/utils/request'
 import { useUserStore } from '@/stores/user'
+import type { ColumnsType } from 'ant-design-vue/es/table'
 
 defineOptions({ name: 'PurchaseCostSharingForm' })
 
@@ -319,10 +321,11 @@ const footerConfig = computed<BillFooterConfig>(() => ({
   amountLabel: '本单金额',
   amountValue: `¥${fmtAmount(formData.totalAmount)}`,
   amountHighlight: true,
-  draftBtnText: '保存草稿',
-  draftShortcut: 'Ctrl+S',
-  primaryBtnText: '记账',
-  primaryShortcut: 'Ctrl+Enter',
+  // 非草稿（已记账/已取消）单据不显示「保存草稿 / 记账」按钮（后端亦拒绝修改，此处是入口层拦截）
+  draftBtnText: isLocked.value ? undefined : '保存草稿',
+  draftShortcut: isLocked.value ? undefined : 'Ctrl+S',
+  primaryBtnText: isLocked.value ? undefined : '记账',
+  primaryShortcut: isLocked.value ? undefined : 'Ctrl+Enter',
   saving: saving.value,
 }))
 
@@ -423,7 +426,7 @@ const expenseSelection = computed(() => ({
   onChange: (keys: any[]) => { selectedExpenseIds.value = keys },
 }))
 
-const expensePickerCols = [
+const expensePickerCols: ColumnsType<any> = [
   { title: '费用单编号', dataIndex: 'applicationCode', key: 'applicationCode', width: 160 },
   { title: '申请人', dataIndex: 'applicantName', key: 'applicantName', width: 120 },
   { title: '结算单位', dataIndex: 'departmentName', key: 'departmentName', width: 130 },
@@ -483,7 +486,7 @@ const inboundSelection = computed(() => ({
   onChange: (keys: any[]) => { selectedInboundIds.value = keys },
 }))
 
-const inboundPickerCols = [
+const inboundPickerCols: ColumnsType<any> = [
   { title: '入库单号', dataIndex: 'inboundNo', key: 'inboundNo', width: 160 },
   { title: '供应商', dataIndex: 'supplierName', key: 'supplierName', width: 160 },
   { title: '入库日期', dataIndex: 'inboundDate', key: 'inboundDate', width: 110 },
@@ -636,6 +639,8 @@ async function saveBill(): Promise<number> {
 
 async function handleSaveDraft() {
   if (saving.value) return
+  // 非草稿单据已锁定：入口层直接拦截（与后端「只有草稿状态的分摊单才能修改」对齐）
+  if (isLocked.value) { message.warning('当前单据状态不允许修改'); return }
   saving.value = true
   try {
     const id = await saveBill()
@@ -652,6 +657,8 @@ async function handleSaveDraft() {
 
 async function handleSubmit() {
   if (saving.value) return
+  // 非草稿单据已锁定：入口层直接拦截（Ctrl+Enter 亦走此处）
+  if (isLocked.value) { message.warning('当前单据状态不允许修改'); return }
   Modal.confirm({
     title: '记账确认',
     content: `确认记账？将把合计 ¥${fmtAmount(expenseTotal.value)} 分摊至 ${items.value.length} 条入库单明细，回写采购成本。`,

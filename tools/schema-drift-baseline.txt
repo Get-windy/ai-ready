@@ -1,0 +1,149 @@
+# 门禁 tools/audit-entity-table-drift.py --check 的**棘轮基线**：基线内的漂移不拦 CI，
+# 基线外的新漂移一律 exit 1。棘轮**只减不增**（同 tools/tenant-ignore-list-baseline.txt）。
+#
+# 格式：kind|table|column|理由章节
+#   kind   = TABLE_MISSING / COLUMN_MISSING / NOT_NULL_BLOCKER
+#   column = 列名；`*` 表示该表该类问题整表豁免（本文件刻意**不用** * —— 逐列登记才能
+#            拦住"同一张表上又新增了一个不存在的列"，用 * 会把新列一起放行）
+#
+# ⚠️ 这些**不是"已确认无害"**，是"**待逐条清理**"。每条只有两个合法出路：
+#     (A) 实体声明错了 ⇒ 删字段 / 标 @TableField(exist = false)（派生字段）；
+#     (B) 表结构落后了 ⇒ 补一条迁移（补列 / 补默认值 / 允许 NULL）。
+#     ⚠️ 别图省事一律走 (B)：`sys_file_permission` 那组是**列名口径不一致**
+#     （表里叫 permission，实体叫 permissionType），补列只会让两个名字并存、埋更大的坑。
+#
+# 审计来源：2026-10-02 首次接入门禁时由 `python tools/audit-entity-table-drift.py`
+#   对 devdb（507 张表）跑出的存量清单，逐条人工归类。失败模式统一为：
+#   · COLUMN_MISSING    → MP 把实体列名拼进 SELECT/INSERT，列不存在 ⇒ SQL 报错、接口 500；
+#   · NOT_NULL_BLOCKER  → INSERT 省略了 NOT NULL 无默认列 ⇒ 写入必失败。
+# 负责人/待办：模块 owner 待指派（登记时各模块无在册 owner），随各模块下一轮审计认领。
+
+# ── §1 erp-pricing 定价引擎：**实体误标 @TableName 的死代码/内存对象**（另案清理）──
+# 依据：tools/tenant-ignore-list-baseline.txt 已判定这组实体只被 PriceEngineServiceImpl
+# 当内存对象用、无 Mapper 注入点 ⇒ 运行期不经过 MyBatis，列名对不上不会真的报错。
+# 待办：连同实体上的 @TableName 一起清理（另一案），清理后删掉本组基线行。
+COLUMN_MISSING|erp_pricing_rule|deleted|§1
+COLUMN_MISSING|erp_pricing_rule|priority|§1
+COLUMN_MISSING|erp_pricing_rule|status|§1
+COLUMN_MISSING|erp_pricing_strategy|condition_expression|§1
+COLUMN_MISSING|erp_price_calculation_request|calculation_mode|§1
+COLUMN_MISSING|erp_price_calculation_request|customer_credit_level|§1
+COLUMN_MISSING|erp_price_calculation_request|customer_purchase_count|§1
+COLUMN_MISSING|erp_price_calculation_request|customer_region|§1
+COLUMN_MISSING|erp_price_calculation_request|customer_total_purchase_amount|§1
+COLUMN_MISSING|erp_price_calculation_request|immediate_calculation|§1
+COLUMN_MISSING|erp_price_calculation_request|include_shipping|§1
+COLUMN_MISSING|erp_price_calculation_request|include_tax|§1
+COLUMN_MISSING|erp_price_calculation_request|is_holiday|§1
+COLUMN_MISSING|erp_price_calculation_request|market_supply_demand|§1
+COLUMN_MISSING|erp_price_calculation_request|return_detailed_process|§1
+COLUMN_MISSING|erp_price_calculation_request|season_factor|§1
+COLUMN_MISSING|erp_price_calculation_request|shipping_amount|§1
+COLUMN_MISSING|erp_price_calculation_request|tax_rate|§1
+COLUMN_MISSING|erp_price_calculation_request|total_purchase_amount|§1
+COLUMN_MISSING|erp_price_calculation_request|total_quantity|§1
+
+# ── §2 供应商协同门户：通知配置/记录实体按新设计声明，表还没跟上（缺迁移）──
+# 影响：供应商通知的配置读取/落库都会 500。待办：补迁移对齐（或把未用字段标 exist=false）。
+COLUMN_MISSING|supplier_notification_config|config_version|§2
+COLUMN_MISSING|supplier_notification_config|daily_max_notifications|§2
+COLUMN_MISSING|supplier_notification_config|default_language|§2
+COLUMN_MISSING|supplier_notification_config|enable_app_push|§2
+COLUMN_MISSING|supplier_notification_config|enable_email|§2
+COLUMN_MISSING|supplier_notification_config|enable_im|§2
+COLUMN_MISSING|supplier_notification_config|enable_in_app|§2
+COLUMN_MISSING|supplier_notification_config|enable_sms|§2
+COLUMN_MISSING|supplier_notification_config|enable_voice|§2
+COLUMN_MISSING|supplier_notification_config|quiet_hours_end|§2
+COLUMN_MISSING|supplier_notification_config|quiet_hours_start|§2
+COLUMN_MISSING|supplier_notification_config|receive_delivery_reminder|§2
+COLUMN_MISSING|supplier_notification_config|receive_payment|§2
+COLUMN_MISSING|supplier_notification_config|receive_performance|§2
+COLUMN_MISSING|supplier_notification_config|receive_purchase_order|§2
+COLUMN_MISSING|supplier_notification_config|receive_quality|§2
+COLUMN_MISSING|supplier_notification_config|today_notification_count|§2
+COLUMN_MISSING|supplier_notification_record|archived|§2
+COLUMN_MISSING|supplier_notification_record|cost_currency|§2
+COLUMN_MISSING|supplier_notification_record|has_receipt|§2
+COLUMN_MISSING|supplier_notification_record|language|§2
+COLUMN_MISSING|supplier_notification_record|max_retry_count|§2
+COLUMN_MISSING|supplier_notification_record|require_receipt|§2
+COLUMN_MISSING|supplier_notification_record|retry_count|§2
+
+# ── §3 erp-finance 收付款：核销/冲销实体按新模型声明，表列未同步 ──
+# 待办：新增/删除账与核销（offset / write_off / reconciliation）落地前必须先补列迁移，
+# 否则这三个接口处于"一调就 500"的状态（当前无数据/无入口才没被发现）。
+COLUMN_MISSING|erp_offset|balance_amount|§3
+COLUMN_MISSING|erp_offset|party_id|§3
+COLUMN_MISSING|erp_offset|party_name|§3
+COLUMN_MISSING|erp_offset|party_type|§3
+COLUMN_MISSING|erp_offset|payable_amount|§3
+COLUMN_MISSING|erp_offset|receivable_amount|§3
+COLUMN_MISSING|erp_offset|version_no|§3
+COLUMN_MISSING|erp_write_off|customer_id|§3
+COLUMN_MISSING|erp_write_off|customer_name|§3
+COLUMN_MISSING|erp_write_off|payable_id|§3
+COLUMN_MISSING|erp_write_off|payment_id|§3
+COLUMN_MISSING|erp_write_off|payment_no|§3
+COLUMN_MISSING|erp_write_off|receipt_no|§3
+COLUMN_MISSING|erp_write_off|receivable_id|§3
+COLUMN_MISSING|erp_write_off|remaining_amount|§3
+COLUMN_MISSING|erp_write_off|supplier_id|§3
+COLUMN_MISSING|erp_write_off|supplier_name|§3
+COLUMN_MISSING|erp_write_off|total_amount|§3
+COLUMN_MISSING|erp_write_off|version_no|§3
+COLUMN_MISSING|fin_reconciliation_item|actual_amount|§3
+COLUMN_MISSING|fin_reconciliation_item|difference|§3
+COLUMN_MISSING|fin_reconciliation_item|difference_reason|§3
+COLUMN_MISSING|fin_reconciliation_item|item_id|§3
+COLUMN_MISSING|fin_reconciliation_item|item_no|§3
+COLUMN_MISSING|fin_reconciliation_item|item_type|§3
+COLUMN_MISSING|fin_reconciliation_item|matched|§3
+COLUMN_MISSING|fin_reconciliation_item|system_amount|§3
+
+# ── §4 BaseEntity 公共列缺失：实体继承 core-base BaseEntity，但建表时漏了这几列 ──
+# 待办：补迁移补列（create_by/update_by 为 varchar/bigint 需与实体类型一致）。
+COLUMN_MISSING|quality_standard|create_by|§4
+COLUMN_MISSING|quality_standard|update_by|§4
+COLUMN_MISSING|quality_standard|version|§4
+COLUMN_MISSING|external_channel_config|create_by|§4
+COLUMN_MISSING|external_channel_config|update_by|§4
+COLUMN_MISSING|external_channel_config|version|§4
+COLUMN_MISSING|fin_reconciliation_item|create_by|§4
+
+# ── §5 sys_file_permission：**表列名与实体口径不一致**（不是"缺列"）──
+# 表里是 permission / user_id / role_id / desc；实体是 permissionType / principalType /
+# principalId / inheritable / expire_time / granted_by / deleted。补列会造出两套名字并存，
+# 必须先定口径（谁是真源）再改实体或改表。⚠️ 实体带 @TableLogic(deleted)，而表没有该列
+# ⇒ 任何 MP 查询都会报错，这组优先级最高。
+COLUMN_MISSING|sys_file_permission|deleted|§5
+COLUMN_MISSING|sys_file_permission|expire_time|§5
+COLUMN_MISSING|sys_file_permission|granted_by|§5
+COLUMN_MISSING|sys_file_permission|inheritable|§5
+COLUMN_MISSING|sys_file_permission|permission_type|§5
+COLUMN_MISSING|sys_file_permission|principal_id|§5
+COLUMN_MISSING|sys_file_permission|principal_type|§5
+
+# ── §6 单点缺列（逐个模块小敞口）──
+# set_print_config：实体用 created_at/created_by/updated_at/updated_by，表里是 create_time/create_by/... 待定口径；
+# erp_product_attribute_option：color_hex/option_label/status 未建列；
+# erp_stock_transfer_item.batch_code：批次号字段未建列（调拨批次功能不可用）；
+# payment_request.pay_url：支付链接列未建列。
+COLUMN_MISSING|set_print_config|created_at|§6
+COLUMN_MISSING|set_print_config|created_by|§6
+COLUMN_MISSING|set_print_config|updated_at|§6
+COLUMN_MISSING|set_print_config|updated_by|§6
+COLUMN_MISSING|erp_product_attribute_option|color_hex|§6
+COLUMN_MISSING|erp_product_attribute_option|option_label|§6
+COLUMN_MISSING|erp_product_attribute_option|status|§6
+COLUMN_MISSING|erp_stock_transfer_item|batch_code|§6
+COLUMN_MISSING|payment_request|pay_url|§6
+
+# ── §7 表有 NOT NULL 无默认列、实体不写 ──
+# biz_number_sequence.tenant_id：实体是纯序列号生成表映射，未写 tenant_id ⇒ INSERT 必失败；
+#   需确认该表是否真按租户切分（若是，实体补 tenantId；若否，列应允许 NULL 或给默认值）。
+# erp_product.product_code：ErpProductWrite 是**刻意只写部分列**的更新映射（见类注释），
+#   本实体只用于 UPDATE，不会走 INSERT；属"门禁的已知误报"，
+#   正确处置是给该实体一个显式的"仅更新"标注机制（另案），本轮保留基线。
+NOT_NULL_BLOCKER|biz_number_sequence|tenant_id|§7
+NOT_NULL_BLOCKER|erp_product|product_code|§7

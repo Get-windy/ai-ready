@@ -2,6 +2,7 @@
   <div class="retail-form-page">
     <BillFormPage
       v-model="formData"
+      :mode="isLocked ? 'view' : undefined"
       :header="headerConfig"
       :basic-info-fields="basicInfoFields"
       :tabs="[]"
@@ -24,6 +25,7 @@
             placeholder="条码/名称/编码"
             size="small"
             class="product-search-input"
+            :disabled="isLocked"
             @press-enter="handleProductSearch"
           />
         </div>
@@ -53,6 +55,7 @@
                   type="link"
                   size="small"
                   class="action-add-btn"
+                  :disabled="isLocked"
                   @click="handleInsertProduct(index)"
                 >
                   <PlusCircleOutlined />
@@ -61,6 +64,7 @@
                   type="link"
                   size="small"
                   class="action-del-btn"
+                  :disabled="isLocked"
                   @click="handleRemoveProduct(index)"
                 >
                   <MinusCircleOutlined />
@@ -73,6 +77,7 @@
                   type="link"
                   size="small"
                   class="action-add-btn"
+                  :disabled="isLocked"
                   @click="handleAddProduct()"
                 >
                   <PlusCircleOutlined />
@@ -121,6 +126,7 @@
                     size="small"
                     style="width: 140px"
                     placeholder="0"
+                    :disabled="isLocked"
                     @change="updateChangeAmount"
                   />
                 </div>
@@ -133,6 +139,7 @@
                     size="small"
                     style="width: 120px"
                     placeholder="0"
+                    :disabled="isLocked"
                     @change="updateChangeAmount"
                   />
                 </div>
@@ -145,6 +152,7 @@
                     size="small"
                     style="width: 110px"
                     placeholder="0"
+                    :disabled="isLocked"
                     @change="updateChangeAmount"
                   />
                 </div>
@@ -162,35 +170,35 @@
               <div v-if="showExtInfo" class="ext-info-row">
                 <div v-if="isVisible('bankName')" class="ext-field">
                   <span class="ext-label">开户行</span>
-                  <a-input v-model:value="formData.bankName" size="small" />
+                  <a-input v-model:value="formData.bankName" size="small" :disabled="isLocked" />
                 </div>
                 <div v-if="isVisible('bankAccount')" class="ext-field">
                   <span class="ext-label">银行账号</span>
-                  <a-input v-model:value="formData.bankAccount" size="small" />
+                  <a-input v-model:value="formData.bankAccount" size="small" :disabled="isLocked" />
                 </div>
                 <div v-if="isVisible('taxNo')" class="ext-field">
                   <span class="ext-label">税号</span>
-                  <a-input v-model:value="formData.taxNo" size="small" />
+                  <a-input v-model:value="formData.taxNo" size="small" :disabled="isLocked" />
                 </div>
                 <div v-if="isVisible('extNum1')" class="ext-field">
                   <span class="ext-label">自定义字段1</span>
-                  <a-input-number v-model:value="formData.extNum1" size="small" :precision="2" style="width:100%" />
+                  <a-input-number v-model:value="formData.extNum1" size="small" :precision="2" style="width:100%" :disabled="isLocked" />
                 </div>
                 <div v-if="isVisible('extNum2')" class="ext-field">
                   <span class="ext-label">自定义字段2</span>
-                  <a-input-number v-model:value="formData.extNum2" size="small" :precision="2" style="width:100%" />
+                  <a-input-number v-model:value="formData.extNum2" size="small" :precision="2" style="width:100%" :disabled="isLocked" />
                 </div>
                 <div v-if="isVisible('extNum3')" class="ext-field">
                   <span class="ext-label">自定义字段3</span>
-                  <a-input-number v-model:value="formData.extNum3" size="small" :precision="2" style="width:100%" />
+                  <a-input-number v-model:value="formData.extNum3" size="small" :precision="2" style="width:100%" :disabled="isLocked" />
                 </div>
                 <div v-if="isVisible('extText1')" class="ext-field">
                   <span class="ext-label">自定义字段4</span>
-                  <a-input v-model:value="formData.extText1" size="small" />
+                  <a-input v-model:value="formData.extText1" size="small" :disabled="isLocked" />
                 </div>
                 <div v-if="isVisible('extText2')" class="ext-field">
                   <span class="ext-label">自定义字段5</span>
-                  <a-input v-model:value="formData.extText2" size="small" />
+                  <a-input v-model:value="formData.extText2" size="small" :disabled="isLocked" />
                 </div>
               </div>
 
@@ -201,6 +209,7 @@
                   v-model:value="formData.orderRemark"
                   size="small"
                   class="remark-input"
+                  :disabled="isLocked"
                 />
               </div>
               <!-- 单据信息 -->
@@ -236,7 +245,7 @@
               </div>
               <div class="payment-buttons">
                 <label v-if="isVisible('combinedPayment')" class="combined-payment-label">
-                  <a-checkbox v-model:checked="combinedPayment" @change="handleCombinedChange" />
+                  <a-checkbox v-model:checked="combinedPayment" :disabled="isLocked" @change="handleCombinedChange" />
                   <span>组合收款</span>
                 </label>
                 <a-button type="link" size="small" @click="clearPayments">清空收款</a-button>
@@ -249,7 +258,7 @@
                 </div>
                 <div v-if="isVisible('payMethod1')" class="payment-detail-row">
                   <span class="payment-detail-label">收款方式1</span>
-                  <a-select v-model:value="primaryMethod" size="small" style="width:120px" :options="enabledPayMethods.map(m => ({ label: m.label, value: m.value }))" />
+                  <a-select v-model:value="primaryMethod" size="small" style="width:120px" :disabled="isLocked" :options="enabledPayMethods.map(m => ({ label: m.label, value: m.value }))" />
                 </div>
                 <div v-if="isVisible('payAmount')" class="payment-detail-row">
                   <span class="payment-detail-label">收款金额</span>
@@ -259,12 +268,13 @@
                     :precision="2"
                     size="small"
                     style="width: 120px"
+                    :disabled="isLocked"
                     @change="updateChangeAmount"
                   />
                 </div>
                 <div v-if="isVisible('payMethod')" class="payment-detail-row">
                   <span class="payment-detail-label">收款方式2</span>
-                  <a-select v-model:value="secondMethod" size="small" style="width:120px" :options="enabledPayMethods.map(m => ({ label: m.label, value: m.value }))" />
+                  <a-select v-model:value="secondMethod" size="small" style="width:120px" :disabled="isLocked" :options="enabledPayMethods.map(m => ({ label: m.label, value: m.value }))" />
                 </div>
                 <div v-if="isVisible('availablePrepaid')" class="payment-detail-row">
                   <span class="payment-detail-label">可用预收</span>
@@ -276,7 +286,7 @@
                 </div>
                 <div v-if="isVisible('payQrCode')" class="payment-detail-row">
                   <span class="payment-detail-label">收款码</span>
-                  <a-input v-model:value="paymentQrCode" size="small" style="width: 160px" placeholder="扫码/账号" />
+                  <a-input v-model:value="paymentQrCode" size="small" style="width: 160px" placeholder="扫码/账号" :disabled="isLocked" />
                 </div>
                 <div v-if="isVisible('changeAmount')" class="payment-detail-row">
                   <span class="payment-detail-label">找零金额</span>
@@ -660,12 +670,14 @@
           <div class="pos-bottom-actions">
             <button
               class="pos-action-btn-large pos-btn-hold"
+              :disabled="isLocked"
               @click="handleHoldOrder"
             >
               挂单<br><span class="pos-shortcut-text">(F3)</span>
             </button>
             <button
               class="pos-action-btn-large pos-btn-settle"
+              :disabled="isLocked"
               @click="handleSettle"
             >
               收款<br><span class="pos-shortcut-text">(空格键)</span>
@@ -930,6 +942,7 @@ const {
   formData,
   loadingOptions,
   saving,
+  isLocked,
   optionRefs,
   handleAddProduct,
   handleRemoveProduct,
@@ -951,6 +964,11 @@ const {
   redirectPath: '/sales/retail',
   optionTypes: ['warehouses', 'users', 'products'],
   productDefaults: PRODUCT_RETAIL_DEFAULTS,
+  // 非草稿单据 = 已进入审批/执行流程：前端整页只读（后端同样拒绝修改）。
+  // ⚠️ 本页 status 语义与其它单据不同：0=草稿 1=已完成 2=挂单 3=已作废，
+  // 其中「挂单(2)」是待取单继续收银的中间态（列表「取单」会先 unhold 回 0），必须保持可编辑，
+  // 故只锁「已完成(1)」与「已作废(3)」（与后端 settle/voidOrder 的拒绝口径一致）。
+  lockWhen: fd => !!fd?.id && [1, 3].includes(Number(fd?.status ?? 0)),
   onDetailLoaded: (data: any) => {
     // 已结算单据：回填收款方式金额与支付明细
     const order = data?.order || data || {}
@@ -1330,10 +1348,11 @@ const footerConfig = computed<BillFooterConfig>(() => ({
   amountLabel: '本单应收',
   amountValue: `\u00a5${payableAmount.value.toFixed(2)}`,
   amountHighlight: true,
-  draftBtnText: '挂单',
-  draftShortcut: 'F3',
-  primaryBtnText: '记账',
-  primaryShortcut: 'Ctrl+Enter',
+  // 非草稿（已完成/已作废）单据不显示「挂单 / 记账」按钮（后端亦拒绝修改，此处是入口层拦截）
+  draftBtnText: isLocked.value ? undefined : '挂单',
+  draftShortcut: isLocked.value ? undefined : 'F3',
+  primaryBtnText: isLocked.value ? undefined : '记账',
+  primaryShortcut: isLocked.value ? undefined : 'Ctrl+Enter',
   saving: saving.value,
 }))
 
@@ -1711,6 +1730,12 @@ function handleCombinedChange() {
 
 // ═══ 挂单（F3）：先落草稿，再调后端 /hold 置为挂单状态 ═══
 async function handleHoldOrder() {
+  // 锁定单据（已完成/已作废）不允许再持久化：快捷键是页面里唯一绕过按钮隐藏的入口，
+  // 按钮已经由 draftBtnText/primaryBtnText 隐藏，这里是实际落库前的最后一道闸（同 useBillForm.handleKeydown）
+  if (isLocked.value) {
+    message.warning('单据已结算或已作废，不可修改')
+    return
+  }
   if (!ensureProducts()) return
   saving.value = true
   try {
@@ -1738,7 +1763,9 @@ function ensureProducts(): boolean {
 /** 保存单据（新建或更新），返回订单ID —— 结算/挂单均以此为基础 */
 async function persistOrder(status = 0): Promise<any> {
   const payload = buildPayload(status)
-  const editId = route.query.id || route.params.id
+  const rawEditId = route.query.id || route.params.id
+  // 路由 id 可能是 string[]（通配路由），取首个字符串，避免把数组传给 api.update
+  const editId = Array.isArray(rawEditId) ? rawEditId[0] : rawEditId
   let order: any
   if (editId) {
     order = await retailOrderApi.update(editId, { order: payload, items: payload.items })
@@ -1755,6 +1782,12 @@ async function persistOrder(status = 0): Promise<any> {
 
 // ═══ 记账（Ctrl+Enter）：先落单，再由后端 /settle 完成收款落库 + 库存扣减 ═══
 async function handleSettle() {
+  // 锁定单据（已完成/已作废）不允许再持久化：快捷键是页面里唯一绕过按钮隐藏的入口，
+  // 按钮已经由 draftBtnText/primaryBtnText 隐藏，这里是实际落库前的最后一道闸（同 useBillForm.handleKeydown）
+  if (isLocked.value) {
+    message.warning('单据已结算或已作废，不可修改')
+    return
+  }
   if (payableAmount.value > 0 && totalPaid.value < payableAmount.value) {
     message.warning(`收款不足：应收 ${payableAmount.value.toFixed(2)}，已收 ${totalPaid.value.toFixed(2)}`)
     return

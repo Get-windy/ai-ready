@@ -41,6 +41,22 @@ import java.util.stream.Collectors;
  * 基于 MyBatis-Plus InnerInterceptor 实现数据权限过滤
  * 使用 JSQLParser Expression 对象构建 WHERE 条件，避免 SQL 注入
  *
+ * <h3>已知取舍：多表 JOIN / FROM 子查询会放弃注入（2026-10-02 审计确认）</h3>
+ * <p>表级自动模式下，本拦截器必须先解析出 SQL 的**唯一主表**才能决定「这条 SQL 归不归数据权限管」，
+ * 也才能生成不带歧义的裸列名条件（如 {@code dept_id = 1}）。因此 {@link #extractMainTable(String)}
+ * 遇到多表 JOIN、逗号隐式连接、或 FROM 是子查询时**固定返回 null**，调用方随即放弃注入。</p>
+ *
+ * <p><b>为什么不做「主表 + JOIN」的注入</b>：把条件限定到主表别名（{@code t.dept_id}）在语法上可行，
+ * 但语义风险高 —— ①CUSTOM 规则里的 {@code targetField} 可能是**被 JOIN 表**的列，限定主表会过滤错对象；
+ * ②同一张登记表与不同表 JOIN 时，到底该按主表还是按业务语义上的「归属表」过滤，SQL 本身无法告知；
+ * ③把「静默少过滤」换成「过滤错表 / SQL 报错」是更坏的形态。故此处刻意保守：宁可不过滤。</p>
+ *
+ * <p><b>代价（本类新增的可见性补丁）</b>：这确实是一条真实的越权面 —— 一张登记在册的隔离表
+ * （{@code sys_data_scope.status=1} 的 target_table）只要被写成 JOIN 查询，行级过滤就**静默失效**。
+ * 因此放弃注入时必须留下可观测信号：{@link #warnJoinSkip} 会按「mapperId + 命中的登记表」去重后打 WARN。
+ * 后续若要真正支持 JOIN，应做成「按表逐个注入限定别名」的能力，并补上覆盖 JOIN 的单测，而不是在
+ * 这里放开对裸列名的判定。</p>
+ *
  * @author AI-Ready Team
  * @since 1.0.0
  */
@@ -71,6 +87,21 @@ public class DataPermissionInterceptor extends JsqlParserSupport implements Inne
      */
     private final Map<String, Optional<DataPermission>> annotationCache = new ConcurrentHashMap<>();
 
+    /**
+     * 「因 JOIN / 子查询放弃行级过滤」的告警去重集合（key = mapperId + 命中的登记表）。
+     *
+     * <p>为什么要去重：{@code beforeQuery} 是**每一条 SQL 的必经之路**，同一个 JOIN 查询
+     * 页面刷新一次就可能执行几十次；若每次都 warn，日志会被同一行刷屏，真正**新增**的越权面
+     * 反而被淹没。这里对「同一 mapper + 同一登记表组合」只告警一次。</p>
+     *
+     * <p>为什么不用引入限流组件：这只是一条诊断日志，key 的量级是
+     * 「不同 mapper 数 × 不同登记表组合数」，本身很小；仍设上限兜底，防止异常输入撑大内存。</p>
+     */
+    private final Set<String> warnedJoinSkips = ConcurrentHashMap.newKeySet();
+
+    /** 告警去重集合的上限（超过即整体清空重来，宁可偶尔多打一行，也不让集合无界增长） */
+    private static final int WARNED_JOIN_SKIP_MAX = 512;
+
     @Override
     public void beforeQuery(Executor executor, MappedStatement ms, Object parameter,
                            RowBounds rowBounds, ResultHandler resultHandler, BoundSql boundSql)
@@ -84,7 +115,7 @@ public class DataPermissionInterceptor extends JsqlParserSupport implements Inne
         // 未配置任何表时 enabled 集合为空 → 立即返回，这是绝大多数查询的路径，零额外开销。
         String mainTable;
         if (dataPermission == null) {
-            mainTable = resolveDataScopeTable(sql);
+            mainTable = resolveDataScopeTable(sql, ms.getId());
             if (mainTable == null) {
                 return;
             }
@@ -210,29 +241,30 @@ public class DataPermissionInterceptor extends JsqlParserSupport implements Inne
     /**
      * 表级自动模式判定：当前 SQL 的主表是否在「已启用数据权限控制」的表清单里。
      *
-     * <p>先用 {@code contains} 做廉价粗筛（启用表通常个位数），命中才做 JSQLParser 解析，
+     * <p>先用整词匹配做廉价粗筛（启用表通常几十张），命中才做 JSQLParser 解析，
      * 避免给每条 SQL 都加上解析成本。</p>
      *
+     * <p><b>为什么解析不出主表时要告警</b>：SQL 里出现了登记在册的隔离表，却因为多表 JOIN /
+     * FROM 子查询导致主表不可解析 —— 这正是「行级权限被绕过」的路径。放弃注入是刻意的安全取舍，
+     * 但绝不能静默（见类注释）。{@link #warnJoinSkip} 负责去重后打 WARN。</p>
+     *
+     * @param mapperId 当前 Mapper 方法 id（仅用于告警定位）
      * @return 命中时返回主表名，否则 null
      */
-    private String resolveDataScopeTable(String sql) {
+    private String resolveDataScopeTable(String sql, String mapperId) {
         java.util.Set<String> enabled = permissionService.getEnabledDataScopeTables();
         if (enabled.isEmpty()) {
             return null;
         }
         String lowerSql = sql.toLowerCase();
-        boolean maybe = false;
-        for (String table : enabled) {
-            if (lowerSql.contains(table)) {
-                maybe = true;
-                break;
-            }
-        }
-        if (!maybe) {
+        String matched = matchedEnabledTables(lowerSql, enabled);
+        if (matched.isEmpty()) {
             return null;
         }
         String mainTable = extractMainTable(sql);
         if (mainTable == null) {
+            // 命中登记表但主表解析不出（JOIN / 子查询 / 解析失败）→ 放弃注入，但必须可见
+            warnJoinSkip(mapperId, matched);
             return null;
         }
         // 数据权限自身的元数据表永不参与过滤：拦截器读它时若再注入条件会形成递归调用
@@ -241,6 +273,63 @@ public class DataPermissionInterceptor extends JsqlParserSupport implements Inne
             return null;
         }
         return enabled.contains(mainTable.toLowerCase()) ? mainTable : null;
+    }
+
+    /**
+     * 在 SQL 文本里找出**以完整标识符形式出现**的登记表名，逗号拼接用于告警定位。
+     *
+     * <p>不能用 {@code String.contains}：登记表 {@code sys_user} 是 {@code sys_user_role} 的子串，
+     * 直接 contains 会把后者的查询误判成「碰到了隔离表 sys_user」，从而打出误导性的越权告警。</p>
+     */
+    // 包私有 static：同上，供单测断言「粗筛是否会把 sys_user_role 误判成 sys_user」这类边界
+    static String matchedEnabledTables(String lowerSql, Set<String> enabled) {
+        StringBuilder sb = new StringBuilder();
+        for (String table : enabled) {
+            if (!containsTableToken(lowerSql, table)) {
+                continue;
+            }
+            if (sb.length() > 0) {
+                sb.append(',');
+            }
+            sb.append(table);
+        }
+        return sb.toString();
+    }
+
+    /** {@code table} 是否以完整标识符出现在 {@code lowerSql} 中（左右都不能紧邻标识符字符） */
+    private static boolean containsTableToken(String lowerSql, String table) {
+        int idx = lowerSql.indexOf(table);
+        while (idx >= 0) {
+            int end = idx + table.length();
+            boolean leftOk = idx == 0 || !isIdentifierChar(lowerSql.charAt(idx - 1));
+            boolean rightOk = end >= lowerSql.length() || !isIdentifierChar(lowerSql.charAt(end));
+            if (leftOk && rightOk) {
+                return true;
+            }
+            idx = lowerSql.indexOf(table, idx + 1);
+        }
+        return false;
+    }
+
+    private static boolean isIdentifierChar(char c) {
+        return c == '_' || Character.isLetterOrDigit(c);
+    }
+
+    /**
+     * 记录一次「因主表不可解析而放弃行级过滤」的告警（同一 mapper + 表组合只告警一次）。
+     *
+     * <p>这正是把「静默越权」变成「可观测越权」的最小改动：不改注入语义，只在放弃点留信号。
+     * key 里带 mapperId，便于直接定位是哪条 Mapper 方法需要改造（把 JOIN 拆成主表查询 + 关联查询，
+     * 或改用带明确归属表的数据权限注解）。</p>
+     */
+    private void warnJoinSkip(String mapperId, String clue) {
+        if (warnedJoinSkips.size() >= WARNED_JOIN_SKIP_MAX) {
+            warnedJoinSkips.clear();
+        }
+        if (warnedJoinSkips.add(mapperId + "|" + clue)) {
+            log.warn("[行级数据权限] SQL 含登记在册的数据权限表 [{}]，但主表不可解析（多表 JOIN / FROM 子查询 / 解析失败），"
+                    + "已放弃注入行级过滤 —— 该查询可能绕过数据隔离。mapper={}", clue, mapperId);
+        }
     }
 
     /**
@@ -308,6 +397,13 @@ public class DataPermissionInterceptor extends JsqlParserSupport implements Inne
     /** 把数据权限条件并入原有 WHERE；原条件为空时直接取新条件 */
     private static Expression mergeWhere(Expression original, Expression extra) {
         return original == null ? extra : new AndExpression(original, extra);
+    }
+
+    /**
+     * 仅供单测断言：放弃注入时是否已记录告警去重键（生产代码不应调用）。
+     */
+    Set<String> warnedJoinSkipsSnapshot() {
+        return Set.copyOf(warnedJoinSkips);
     }
 
     /**
@@ -444,9 +540,20 @@ public class DataPermissionInterceptor extends JsqlParserSupport implements Inne
                     yield noDataExpression();
                 }
 
-                // 合并所有自定义规则的 WHERE 条件
+                // 合并所有自定义规则的 WHERE 条件。
+                // ⚠️ 2026-10-02 审计（fail-open）：原实现直接 `yield combined`，而 combined 在
+                //    「所有规则都解析不出条件」时为 null —— 而 null 在本方法里的语义是
+                //    **「不注入过滤」= 全量可见**。于是 ruleType 不被支持（例如 TABLE）
+                //    或自定义 SQL 解析失败时，该表对该用户会**静默全量放行**。
+                //    现按「是否显式授予全部」区分：只有存在 ruleType=ALL 才放行，
+                //    否则一律注恒假条件并告警（与上面「配置缺失」同一取向）。
                 net.sf.jsqlparser.expression.Expression combined = null;
+                boolean explicitlyGrantedAll = false;
                 for (cn.aiedge.base.entity.SysDataScope scope : customScopes) {
+                    if ("ALL".equals(scope.getRuleType())) {
+                        explicitlyGrantedAll = true;   // ruleType=ALL 的语义就是"该表全量可见"
+                        continue;
+                    }
                     Expression customExpr = buildCustomExpression(scope, userId);
                     if (customExpr != null) {
                         if (combined == null) {
@@ -455,6 +562,15 @@ public class DataPermissionInterceptor extends JsqlParserSupport implements Inne
                             combined = new net.sf.jsqlparser.expression.operators.conditional.OrExpression(combined, customExpr);
                         }
                     }
+                }
+                if (explicitlyGrantedAll) {
+                    yield null;   // 显式授予全部：不注入任何过滤
+                }
+                if (combined == null) {
+                    log.warn("数据权限：表 {} 的 CUSTOM 规则没有任何可解析条件"
+                            + "（ruleType 不被支持或自定义 SQL 解析失败），按「无数据」处理；"
+                            + "若确实要放行，请显式配置一条 ruleType=ALL 的规则", tableName);
+                    yield noDataExpression();
                 }
                 yield combined;
             }

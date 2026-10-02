@@ -7,11 +7,11 @@
             round
             width="48"
             height="48"
-            :src="userStore.userInfo?.avatar || defaultAvatar"
+            :src="userStore.user?.avatar || defaultAvatar"
           />
           <div class="user-detail">
-            <div class="user-name">{{ userStore.userInfo?.nickname || '用户' }}</div>
-            <div class="user-role">{{ userStore.userInfo?.roleName || '管理员' }}</div>
+            <div class="user-name">{{ userStore.user?.nickname || '用户' }}</div>
+            <div class="user-role">{{ userStore.user?.roles?.[0] || '—' }}</div>
           </div>
           <van-icon name="bell" size="24" :badge="notificationCount" @click="goNotification" />
         </div>
@@ -113,6 +113,8 @@ import { ref, reactive, onMounted, onUnmounted } from 'vue'
 import { useRouter } from 'vue-router'
 import { useUserStore } from '@/stores/user'
 import { api } from '@/api'
+import { workflowApi, resolveStatusLabel } from '@/api/workflow'
+import type { WorkflowInstance } from '@/api/workflow'
 import * as echarts from 'echarts'
 
 const router = useRouter()
@@ -136,15 +138,18 @@ const quickActions = reactive([
   { name: 'more', icon: 'apps-o', text: '更多', badge: '' }
 ])
 
+/** 四项均对应 DashboardController:41 `GET /api/dashboard/stats` 的真实字段，不再使用后端不存在的「今日订单数/新增客户」 */
 const dashboardData = ref([
   { label: '今日销售额', value: '--', trend: 0 },
-  { label: '今日订单数', value: '--', trend: 0 },
-  { label: '新增客户', value: '--', trend: 0 },
-  { label: '待审批', value: '--', trend: 0 }
+  { label: '今日采购额', value: '--', trend: 0 },
+  { label: '待审批', value: '--', trend: 0 },
+  { label: '库存预警', value: '--', trend: 0 }
 ])
 
 const pendingList = ref<any[]>([])
 const recentOrders = ref<any[]>([])
+/** /api/dashboard/trend 返回的 { categories, series } */
+const salesTrend = ref<any>(null)
 
 onMounted(() => {
   loadDashboardData()
@@ -157,25 +162,67 @@ const onRefresh = async () => {
 }
 
 const loadDashboardData = async () => {
+  // KPI：DashboardController:41 /api/dashboard/stats（Result<Map>，字段在 data）
   try {
-    const res = await api.order.getStatistics({})
-    if (res?.todaySales !== undefined) dashboardData.value[0].value = `¥${res.todaySales?.toLocaleString?.() ?? '--'}`
-    if (res?.todayOrders !== undefined) dashboardData.value[1].value = String(res.todayOrders ?? '--')
-    if (res?.newCustomers !== undefined) dashboardData.value[2].value = String(res.newCustomers ?? '--')
-    if (res?.pendingApprovals !== undefined) dashboardData.value[3].value = String(res.pendingApprovals ?? '--')
-  } catch { /* keep placeholders */ }
+    const res: any = await api.dashboard.getKpiData()
+    const d = res?.data ?? {}
+    const money = (v: any) => (v === undefined || v === null ? '--' : `¥${Number(v).toLocaleString()}`)
+    dashboardData.value[0].value = money(d.todaySales?.value)
+    dashboardData.value[0].trend = Number(d.todaySales?.trend ?? 0) || 0
+    dashboardData.value[1].value = money(d.todayPurchase?.value)
+    dashboardData.value[2].value = d.pendingApprovals !== undefined ? String(d.pendingApprovals.value ?? 0) : '--'
+    dashboardData.value[3].value = d.stockAlerts !== undefined ? String(d.stockAlerts.value ?? 0) : '--'
+  } catch { /* 加载失败保留占位符，不回落假数据 */ }
 
+  // 待办：真实工作流端点（WorkflowController:302/358）
   try {
-    const pendingRes = await api.approval.getPendingCount()
-    if (pendingRes) notificationCount.value = typeof pendingRes === 'number' ? pendingRes : (pendingRes as any)?.count ?? 0
-    const listRes = await api.approval.getList({ pageNum: 1, pageSize: 5 })
-    pendingList.value = Array.isArray(listRes?.records) ? listRes.records : (Array.isArray(listRes) ? listRes : [])
+    notificationCount.value = await workflowApi.getPendingCount()
+    const list: WorkflowInstance[] = await workflowApi.getPending({ pageSize: 5 })
+    pendingList.value = list.map((inst) => ({
+      id: inst.instanceId,
+      title: inst.workflowName || inst.currentNodeName || '审批流程',
+      type: inst.businessType === 'sale_order' ? 'sale' : 'purchase',
+      typeLabel: inst.businessType === 'sale_order' ? '销售' : inst.businessType === 'purchase_order' ? '采购' : '审批',
+      statusLabel: resolveStatusLabel(inst.status),
+      createTime: inst.applyTime || ''
+    }))
   } catch { pendingList.value = [] }
 
+  // 最近订单：SaleOrderController:45 /api/erp/sale/order/page（ApiResponse<Page>，records 在 data 内）
   try {
-    const orderRes = await api.order.getList({ pageNum: 1, pageSize: 3 })
-    recentOrders.value = Array.isArray(orderRes?.records) ? orderRes.records : (Array.isArray(orderRes) ? orderRes : [])
+    const orderRes: any = await api.order.getList({ pageNum: 1, pageSize: 3 })
+    const records = orderRes?.data?.records ?? []
+    recentOrders.value = (Array.isArray(records) ? records : []).map((o: any) => ({
+      id: o.id,
+      orderNo: o.orderNo,
+      customerName: o.customerName || '',
+      amount: Number(o.billAmount ?? 0).toLocaleString(),
+      status: o.status,
+      statusLabel: resolveOrderStatusLabel(o.status)
+    }))
   } catch { recentOrders.value = [] }
+
+  // 销售趋势：DashboardController:117 /api/dashboard/trend
+  try {
+    const trendRes: any = await api.dashboard.getSalesData()
+    salesTrend.value = trendRes?.data ?? null
+    applyChartData()
+  } catch { salesTrend.value = null }
+}
+
+/** 销售订单状态 → 展示文案；口径抄自 SaleOrder.java:51「0-草稿 1-待审核 2-待发货 3-部分发货 4-发货完成 5-交易完成 6-已取消」 */
+const resolveOrderStatusLabel = (status: any) => {
+  const n = Number(status)
+  const map: Record<number, string> = {
+    0: '草稿',
+    1: '待审核',
+    2: '待发货',
+    3: '部分发货',
+    4: '发货完成',
+    5: '交易完成',
+    6: '已取消'
+  }
+  return map[n] || String(status ?? '-')
 }
 
 const loadPending = () => {
@@ -187,6 +234,16 @@ let chart: echarts.ECharts | null = null
 
 const handleResize = () => {
   chart?.resize()
+}
+
+/** 用真实 /api/dashboard/trend 数据刷新图表（无数据时留空，不用假数据填充） */
+const applyChartData = () => {
+  if (!chart) return
+  const categories: string[] = salesTrend.value?.categories ?? []
+  const series = Array.isArray(salesTrend.value?.series)
+    ? salesTrend.value.series.map((s: any) => ({ ...s, type: 'line', smooth: true }))
+    : []
+  chart.setOption({ xAxis: { data: categories }, series })
 }
 
 const initSalesChart = () => {
@@ -206,33 +263,15 @@ const initSalesChart = () => {
     xAxis: {
       type: 'category',
       boundaryGap: false,
-      data: ['周一', '周二', '周三', '周四', '周五', '周六', '周日']
+      data: [] as string[]
     },
     yAxis: {
       type: 'value'
     },
-    series: [
-      {
-        name: '销售额',
-        type: 'line',
-        smooth: true,
-        areaStyle: {
-          color: new echarts.graphic.LinearGradient(0, 0, 0, 1, [
-            { offset: 0, color: 'rgba(25, 137, 250, 0.3)' },
-            { offset: 1, color: 'rgba(25, 137, 250, 0.05)' }
-          ])
-        },
-        lineStyle: {
-          color: '#1989fa'
-        },
-        itemStyle: {
-          color: '#1989fa'
-        },
-        data: [820, 932, 901, 934, 1290, 1330, 1320]
-      }
-    ]
+    series: [] as any[]
   }
   chart.setOption(option)
+  applyChartData()
 
   window.addEventListener('resize', handleResize)
 }
@@ -266,9 +305,12 @@ const handleQuickAction = (action: any) => {
   }
 }
 
-const getApprovalType = (type: string) => {
-  const types: Record<string, string> = {
+type TagType = 'primary' | 'success' | 'warning' | 'danger' | 'default'
+
+const getApprovalType = (type: string): TagType => {
+  const types: Record<string, TagType> = {
     purchase: 'primary',
+    sale: 'success',
     expense: 'warning',
     contract: 'success',
     leave: 'default'
@@ -276,8 +318,8 @@ const getApprovalType = (type: string) => {
   return types[type] || 'default'
 }
 
-const getOrderStatusType = (status: string) => {
-  const types: Record<string, string> = {
+const getOrderStatusType = (status: string): TagType => {
+  const types: Record<string, TagType> = {
     pending: 'warning',
     confirmed: 'primary',
     shipped: 'success',

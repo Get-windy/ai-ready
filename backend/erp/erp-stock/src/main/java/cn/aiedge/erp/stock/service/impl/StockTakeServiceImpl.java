@@ -315,7 +315,11 @@ public class StockTakeServiceImpl extends ServiceImpl<StockTakeMapper, StockTake
         for (StockTakeItem item : items) {
             if (StringUtils.hasText(item.getToLocationCode())) continue;
             if (item.getProductId() != null && item.getCheckQuantity() != null && d.getWarehouseId() != null) {
-                stockService.checkStock(item.getProductId(), d.getWarehouseId(), item.getCheckQuantity());
+                // checkStock 返回 false（并发冲突/参数异常）时静默跳过 = 盘点结果没落账（审计 R3）
+                if (!stockService.checkStock(item.getProductId(), d.getWarehouseId(), item.getCheckQuantity())) {
+                    throw BusinessException.badRequest(
+                            "盘点回写库存失败（并发冲突或参数异常），已阻断：商品ID " + item.getProductId());
+                }
             }
         }
 

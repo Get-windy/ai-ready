@@ -40,7 +40,6 @@ public class PermissionServiceImpl implements PermissionService {
 
     private final RedisTemplate<String, Object> redisTemplate;
     private final SysUserRoleMapper sysUserRoleMapper;
-    private final cn.aiedge.base.mapper.SysUserMapper sysUserMapper;
     private final SysRolePermissionMapper sysRolePermissionMapper;
     private final SysPermissionMapper sysPermissionMapper;
     private final RoleMapper roleMapper;
@@ -548,83 +547,6 @@ public class PermissionServiceImpl implements PermissionService {
             log.error("检查API权限失败: userId={}, apiPath={}, method={}, error={}",
                     userId, apiPath, method, e.getMessage(), e);
             return false;
-        }
-    }
-
-    @Override
-    public boolean checkDataPermission(Long userId, Long dataTenantId, Long dataCreateBy) {
-        if (userId == null) {
-            return false;
-        }
-
-        // 超级管理员有所有权限
-        if (isSuperAdmin()) {
-            return true;
-        }
-
-        // 检查租户权限
-        if (dataTenantId != null && !checkTenantPermission(userId, dataTenantId)) {
-            return false;
-        }
-
-        // 检查数据权限范围
-        Integer dataScope = getCurrentUserDataScope();
-        if (dataScope == null || dataScope == 0) {
-            return true; // 0: 全部数据权限
-        }
-
-        if (dataScope == 3) {
-            // 3: 仅本人数据权限
-            return dataCreateBy != null && userId.equals(dataCreateBy);
-        }
-
-        if (dataScope == 1 || dataScope == 2) {
-            // 1: 本部门数据权限
-            // 2: 本部门及以下数据权限
-            Long userDeptId = getCurrentUserDeptId();
-            if (userDeptId == null) {
-                log.debug("用户 {} 没有部门信息，无法进行部门级别数据权限检查", userId);
-                return false;
-            }
-
-            // 🔴 2026-10-01 修正（原实现拿「部门 ID」比「创建人 ID」，两者不同域，恒不相等）：
-            //    部门级范围的比较对象必须是**数据所属部门**，而不是数据创建人。
-            //    本方法只有 createBy 入参，故由创建人反查其部门；查不到一律拒绝（fail-closed）。
-            Long dataDeptId = resolveUserDeptId(dataCreateBy);
-            if (dataDeptId == null) {
-                log.debug("数据创建人 {} 无部门信息，部门级数据权限判定为拒绝: userId={}, dataScope={}",
-                        dataCreateBy, userId, dataScope);
-                return false;
-            }
-
-            if (dataScope == 1) {
-                // 仅限本部门
-                return userDeptId.equals(dataDeptId);
-            }
-
-            // 本部门及子部门（集合内含本部门自身，见 SysUserServiceImpl#loadDeptAndChildIds）
-            Set<Long> deptAndChildIds = getCurrentUserDeptAndChildIds();
-            return deptAndChildIds.contains(dataDeptId);
-        }
-
-        // 4: 自定义（需要表名 + 该用户角色的 sys_data_scope 规则才能判定）
-        //    本方法只拿到「租户 + 创建人」，没有表上下文，无法解析自定义规则 ⇒ 默认拒绝。
-        //    原先在此 return true 是 fail-open：越权放行且无日志线索。
-        log.debug("自定义数据权限范围缺少表上下文，判定为拒绝: userId={}, dataScope={}", userId, dataScope);
-        return false;
-    }
-
-    /** 由创建人反查其所属部门 ID（查不到返回 null，调用方按拒绝处理） */
-    private Long resolveUserDeptId(Long userId) {
-        if (userId == null) {
-            return null;
-        }
-        try {
-            cn.aiedge.base.entity.SysUser user = sysUserMapper.selectById(userId);
-            return user != null ? user.getDeptId() : null;
-        } catch (Exception e) {
-            log.debug("反查创建人部门失败: userId={}, err={}", userId, e.getMessage());
-            return null;
         }
     }
 

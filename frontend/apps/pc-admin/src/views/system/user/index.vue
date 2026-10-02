@@ -119,7 +119,7 @@
           @refresh="debounceClick('refresh', fetchData)"
           @page-change="handlePageChange"
           @filter-change="handleFilterChange"
-          @selection-change="(keys: any) => { (selectedRowKeys as any) = keys }"
+          @selection-change="setSelectedRowKeys"
         >
           <template #empty>
             <div class="empty-state-wrapper">
@@ -728,7 +728,14 @@ const searchForm = reactive({ username: '', phone: '', status: undefined as numb
 
 const tableData = ref<UserInfo[]>([])
 const loading = ref(false)
+// ⚠️ 勾选必须回填到 .value：原先 `@selection-change` 写的是 `(selectedRowKeys as any) = keys`
+//    （给表达式赋值，TS 非法且运行期不生效）⇒ 勾选永远为空、工具栏「批量删除」点了只提示"请先选择"。
+//    见 tools/audit-selection-binding.py
 const selectedRowKeys = ref<number[]>([])
+/** 勾选回填：模板中 ref 被 vue-tsc 视作已解包，`selectedRowKeys.value = ...` 在模板里类型不通过，故收敛为脚本方法（运行期等价） */
+function setSelectedRowKeys(keys: any) {
+  selectedRowKeys.value = (keys || []) as number[]
+}
 const { isSubmitting: batchDeleteLoading } = useSubmitLock()
 
 const { executeOptimistic, isUndoing: isUndoInProgress } = useOptimisticUpdate<UserInfo>({
@@ -1312,7 +1319,8 @@ function formatDateTime(value?: string) {
 
 const deptLabel = computed(() => {
   const deptId = detailData.value?.deptId
-  if (deptId === undefined || deptId === null || deptId === '') return '-'
+  // String(deptId) === '' 等价于原 `deptId === ''`（类型上 deptId 为 number，后端可能下发空串，运行时行为不变）
+  if (deptId === undefined || deptId === null || String(deptId) === '') return '-'
   return deptName.value || `部门ID ${deptId}`
 })
 

@@ -50,6 +50,8 @@ export interface FinanceAnalyticsQuery {
   staffName?: string
   /** 往来单位名称模糊 */
   partnerName?: string
+  /** 分组键（收款统计按分组查看时使用，后端 AnalyticsQuery.groupKey 原样接收） */
+  groupKey?: string
   /** 单据编号 / 科目关键字模糊 */
   keyword?: string
   /** 仅显示既是客户又是供应商（往来余额表清账场景） */

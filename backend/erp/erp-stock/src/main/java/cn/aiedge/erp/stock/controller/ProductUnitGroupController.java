@@ -44,8 +44,12 @@ public class ProductUnitGroupController {
     private final ProductUnitGroupService productUnitGroupService;
 
     private Long currentTenantId() {
+        // 原为 tenantId == null ? 1L : tenantId（猜租户），2026-10-02 按 T2.3 改为 fail-fast
         Long tenantId = SecurityUtils.getCurrentTenantId();
-        return tenantId == null ? 1L : tenantId;
+        if (tenantId == null) {
+            throw new cn.aiedge.common.exception.BusinessException(401, "无法确定当前租户，请重新登录");
+        }
+        return tenantId;
     }
 
     @Operation(summary = "分页查询单位组")

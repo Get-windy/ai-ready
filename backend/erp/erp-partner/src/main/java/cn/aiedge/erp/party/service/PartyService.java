@@ -11,6 +11,11 @@ import java.util.List;
 
 public interface PartyService extends IService<Party> {
 
+    /** 往来单位身份（`biz_party.roles` 的取值；`roles` 为逗号分隔的多身份） */
+    String ROLE_CUSTOMER = "CUSTOMER";
+    String ROLE_SUPPLIER = "SUPPLIER";
+    String ROLE_LOGISTICS = "LOGISTICS";
+
     Party getByPartyCode(String partyCode);
 
     List<Party> listByPartyType(Integer partyType);
@@ -30,6 +35,29 @@ public interface PartyService extends IService<Party> {
     Party getPartyDetailById(Long partyId);
 
     boolean hasTransactions(Long partyId);
+
+    /**
+     * **往来单位的唯一删除入口**（原三条删除路径收敛到此）。
+     *
+     * <p>为什么必须唯一：`biz_party` 一张表上原本有 `/api/erp/party`、`/api/erp/md/customer`、
+     * `/api/supplier` 三处删除实现，其中两处是裸 `removeById`（无引用校验、无级联、不分身份），
+     * 另一处（供应商）有身份语义 —— 同一实体三份权威、语义还不同。</p>
+     *
+     * <p>三条语义：</p>
+     * <ol>
+     *   <li><b>有引用则拒绝</b>：该单位已被任一业务单据引用 → 抛 400，引导改用「停用」
+     *       （主数据被单据引用时删除是错的）；</li>
+     *   <li><b>多身份只摘身份、单身份才软删主体</b>：避免"从客户页删一次，供应商/物流身份一起消失"；</li>
+     *   <li><b>级联按归属</b>：单位级附属（联系人关联、附件）只在**整体软删**时级联；
+     *       身份级附属（等级关系）在**摘该身份**时级联。联系人是独立实体，只删关联行、不删联系人。</li>
+     * </ol>
+     *
+     * @param partyId 往来单位 ID
+     * @param role    要移除的身份（{@link #ROLE_CUSTOMER}/{@link #ROLE_SUPPLIER}/{@link #ROLE_LOGISTICS}）；
+     *                传 null 表示"不区分身份、直接删主体"（通用往来单位页）
+     * @throws cn.aiedge.common.exception.BusinessException 主体不存在 / 不具备该身份 / 已被单据引用
+     */
+    void removeParty(Long partyId, String role);
 
     /**
      * 分页查询往来单位

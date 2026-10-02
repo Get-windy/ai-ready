@@ -150,7 +150,10 @@
                   >
                     查看
                   </a-button>
+                  <!-- 只有「未开始(draft)」可改：促销中/已结束的活动已被促销引擎按当期规则算过价，
+                       后端 PUT 也会拒（审计 09 模块 P1），入口同步收紧，避免点了必报错 -->
                   <a-button
+                    v-if="record.status === 'draft'"
                     type="link"
                     size="small"
                     @click="openEdit(record)"
@@ -169,7 +172,8 @@
                         <a-menu-item key="toggle">
                           {{ record.status === 'cancelled' ? '启用活动' : '停用活动' }}
                         </a-menu-item>
-                        <a-menu-item key="delete">删除</a-menu-item>
+                        <!-- 「促销中」不允许删（活动正在实时算价），后端也会拒；要删先停用 -->
+                        <a-menu-item v-if="record.status !== 'published'" key="delete">删除</a-menu-item>
                       </a-menu>
                     </template>
                   </a-dropdown>

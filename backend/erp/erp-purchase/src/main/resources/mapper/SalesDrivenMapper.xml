@@ -140,6 +140,15 @@
     </select>
 
     <!-- ══════════════════════════════════════════════════════════════ -->
+    <!-- 查询销售订单状态（以销定购前置）                                  -->
+    <!-- ══════════════════════════════════════════════════════════════ -->
+    <select id="selectOrderStatusById" resultType="java.lang.Integer">
+        SELECT status
+        FROM erp_sale_order
+        WHERE id = #{orderId} AND deleted = 0
+    </select>
+
+    <!-- ══════════════════════════════════════════════════════════════ -->
     <!-- 查询销售发货仓库ID                                               -->
     <!-- ══════════════════════════════════════════════════════════════ -->
     <select id="selectWarehouseIdById" resultType="java.lang.Long">

@@ -276,16 +276,18 @@
                 >
                   查看
                 </a-button>
+                <!-- 编辑：草稿或已驳回 —— 后端 updateContract 放行 DRAFT/REJECTED；只认 DRAFT 会把「驳回→修改→重提」锁死 -->
                 <a-button
-                  v-if="record.contractStatus === ContractStatus.DRAFT"
+                  v-if="record.contractStatus === ContractStatus.DRAFT || record.contractStatus === ContractStatus.REJECTED"
                   type="link"
                   size="small"
                   @click="handleEdit(record)"
                 >
                   编辑
                 </a-button>
+                <!-- 提交：草稿或已驳回 —— 后端 submitApproval 同样放行 DRAFT/REJECTED（可改后重提） -->
                 <a-button
-                  v-if="record.contractStatus === ContractStatus.DRAFT"
+                  v-if="record.contractStatus === ContractStatus.DRAFT || record.contractStatus === ContractStatus.REJECTED"
                   type="link"
                   size="small"
                   @click="handleSubmit(record)"
@@ -325,8 +327,10 @@
                 >
                   归档
                 </a-button>
+                <!-- 后端 deleteContract 只允许草稿删除；原先这里还放开了 REJECTED，
+                     点下去必然报「只有草稿状态的合同可以删除」（入口与守卫对齐） -->
                 <a-button
-                  v-if="record.contractStatus === ContractStatus.DRAFT || record.contractStatus === ContractStatus.REJECTED"
+                  v-if="record.contractStatus === ContractStatus.DRAFT"
                   type="link"
                   size="small"
                   danger
@@ -437,7 +441,8 @@ const searchFields: SearchField[] = [
     { label: '已终止', value: ContractStatus.TERMINATED },
     { label: '已归档', value: ContractStatus.ARCHIVED },
   ]},
-  { name: 'dateRange', label: '签订日期', type: 'dateRange', placeholder: '请选择日期范围' },
+  // type 用连字符写法，与查询条件渲染组件约定的 'date-range' 对齐
+  { name: 'dateRange', label: '签订日期', type: 'date-range', placeholder: '请选择日期范围' },
 ]
 
 const queryParams = reactive({

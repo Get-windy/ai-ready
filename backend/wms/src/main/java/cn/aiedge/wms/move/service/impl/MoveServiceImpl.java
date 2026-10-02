@@ -46,6 +46,24 @@ public class MoveServiceImpl implements MoveService {
     @Override
     @Transactional(rollbackFor = Exception.class)
     public boolean updateTask(WmsMoveTask task) {
+        WmsMoveTask existing = taskMapper.selectById(task.getId());
+        if (existing == null) {
+            throw WmsBusinessException.taskNotFound(task.getId(), "移库");
+        }
+        // 终态任务不允许再改（原先无任何状态校验：已完成/已取消的 WMS 任务照样能被改）
+        if (existing.getStatus() != null
+                && (existing.getStatus() == WmsTaskStatus.COMPLETED
+                    || existing.getStatus() == WmsTaskStatus.CANCELLED)) {
+            throw new WmsBusinessException("移库[" + existing.getTaskNo() + "]已"
+                    + WmsTaskStatus.getText(existing.getStatus()) + "，不能修改");
+        }
+        // 禁止状态回退：新状态低于库内状态一律拒绝。PDA 执行与「开始/确认移库」全是前进，不受影响；
+        // 堵的是通用更新端点（POST /api/wms/move/update）把 status 悄悄写回更小值（如 1→0）—— 界面与接口的口径必须一致。
+        if (task.getStatus() != null && existing.getStatus() != null && task.getStatus() < existing.getStatus()) {
+            throw new WmsBusinessException("移库[" + existing.getTaskNo() + "]当前为"
+                    + WmsTaskStatus.getText(existing.getStatus()) + "，不允许回退为"
+                    + WmsTaskStatus.getText(task.getStatus()));
+        }
         return taskMapper.updateById(task) > 0;
     }
 
@@ -64,6 +82,17 @@ public class MoveServiceImpl implements MoveService {
     @Override
     @Transactional(rollbackFor = Exception.class)
     public boolean removeTask(Long id) {
+        WmsMoveTask existing = taskMapper.selectById(id);
+        if (existing == null) {
+            throw WmsBusinessException.taskNotFound(id, "移库");
+        }
+        // 进行中/已完成的任务不能删除（原先直删：已完成任务也删得掉）
+        if (existing.getStatus() != null
+                && (existing.getStatus() == WmsTaskStatus.IN_PROGRESS
+                    || existing.getStatus() == WmsTaskStatus.COMPLETED)) {
+            throw new WmsBusinessException("移库[" + existing.getTaskNo() + "]已"
+                    + WmsTaskStatus.getText(existing.getStatus()) + "，不能删除");
+        }
         return taskMapper.deleteById(id) > 0;
     }
 
@@ -76,6 +105,18 @@ public class MoveServiceImpl implements MoveService {
     @Override
     @Transactional(rollbackFor = Exception.class)
     public boolean updateDetail(WmsMoveDetail detail) {
+        WmsMoveDetail existing = detail.getId() == null ? null : detailMapper.selectById(detail.getId());
+        if (existing == null) {
+            throw WmsBusinessException.taskNotFound(detail.getId(), "移库明细");
+        }
+        // 明细行不能绕过主任务状态单独改：主任务已完成/已取消时，明细与 updateTask 同口径拒绝。
+        WmsMoveTask task = taskMapper.selectById(existing.getTaskId());
+        if (task != null && task.getStatus() != null
+                && (task.getStatus() == WmsTaskStatus.COMPLETED
+                    || task.getStatus() == WmsTaskStatus.CANCELLED)) {
+            throw new WmsBusinessException("移库[" + task.getTaskNo() + "]已"
+                    + WmsTaskStatus.getText(task.getStatus()) + "，明细不能修改");
+        }
         return detailMapper.updateById(detail) > 0;
     }
 

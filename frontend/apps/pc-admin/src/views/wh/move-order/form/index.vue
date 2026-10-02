@@ -13,6 +13,7 @@
 
       <BillFormPage
         v-model="formData"
+        :mode="isLocked ? 'view' : undefined"
         :header="headerConfig"
         :basic-info-fields="basicInfoFields"
         :summary="summaryConfig"
@@ -37,17 +38,17 @@
             <template #actionCell="{ index, empty }">
               <template v-if="!empty">
                 <a-space :size="2">
-                  <a-button type="link" size="small" class="action-add-btn" @click="handleInsertProduct(index)">
+                  <a-button type="link" size="small" class="action-add-btn" :disabled="isLocked" @click="handleInsertProduct(index)">
                     <PlusCircleOutlined />
                   </a-button>
-                  <a-button type="link" size="small" class="action-del-btn" @click="handleRemoveProduct(index)">
+                  <a-button type="link" size="small" class="action-del-btn" :disabled="isLocked" @click="handleRemoveProduct(index)">
                     <MinusCircleOutlined />
                   </a-button>
                 </a-space>
               </template>
               <template v-else>
                 <a-space :size="2">
-                  <a-button type="link" size="small" class="action-add-btn" @click="handleAddProduct()">
+                  <a-button type="link" size="small" class="action-add-btn" :disabled="isLocked" @click="handleAddProduct()">
                     <PlusCircleOutlined />
                   </a-button>
                   <a-button type="link" size="small" class="action-del-btn" disabled>
@@ -188,7 +189,8 @@ function currentOperator() {
 }
 
 // ═══ 货位加载（按仓库） ═══
-const locationOptions = ref<{ label: string; value: number }[]>([])
+// code=货位编码（选中后回填 from/toLocationCode，后端 locationCode）
+const locationOptions = ref<{ label: string; value: number; code?: string }[]>([])
 const locationLoading = ref(false)
 async function loadLocationsByWarehouse(warehouseId?: number) {
   if (!warehouseId) { locationOptions.value = []; return }
@@ -221,6 +223,7 @@ const {
   formData,
   loadingOptions,
   saving,
+  isLocked,
   optionRefs,
   filterOption,
   effectiveMode,
@@ -275,6 +278,10 @@ const {
   fields: [
     { key: 'warehouseId', label: '移库仓库', type: 'select', required: true },
   ],
+  // 整页只读的判定：非草稿(0) 且非异常(4)。4=异常 由通用 WmsTaskStatus 定义（收货单已实装，移库单本身只跑 0-3），
+  // 这里一并放开的口径是「状态一旦为 4/未知，界面必须留一个人工修复入口」；后端 updateTask 同步放开异常、只禁止状态回退。
+  // 保存走 updateWithStatus，payload 不带 status（后端按原值保留），不存在把异常单写回待处理的问题。
+  lockWhen: fd => !!fd?.id && ![0, 4].includes(Number(fd?.status ?? 0)),
   productDefaults: {
     productCode: '', productName: '', productSpec: '', productUnit: '',
     quantity: 0, fromLocationId: undefined, fromLocationCode: '',
@@ -341,7 +348,7 @@ if (formData.status === undefined) formData.status = 0
 const currentStatus = computed(() => Number(formData.status ?? 0))
 const statusText = computed(() => statusTextOf(currentStatus.value))
 const statusColor = computed(() => statusColorOf(currentStatus.value))
-const isLocked = computed(() => effectiveMode.value === 'edit' && currentStatus.value !== 0)
+// isLocked（非草稿 = 整页只读）由上方 useBillForm 的 lockWhen 统一算出，页面不再自行定义
 
 // ═══ 页眉配置 ═══
 const headerConfig = computed<BillHeaderConfig>(() => {
@@ -485,7 +492,7 @@ const footerConfig = computed<BillFooterConfig>(() => ({
   draftBtnText: isLocked.value ? undefined : '保存单据',
   draftShortcut: isLocked.value ? undefined : 'Ctrl+S',
   primaryBtnText: isLocked.value ? undefined : '保存单据',
-  primaryShortcut: 'Ctrl+Enter',
+  primaryShortcut: isLocked.value ? undefined : 'Ctrl+Enter',
   saving: saving.value,
 }))
 

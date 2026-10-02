@@ -43,6 +43,21 @@ def collect_pages():
     return sorted(pages, key=lambda x: x['rel'])
 
 
+def load_json(path, producer):
+    """读中间产物；缺失时返回 None 并提示应先生成，而不是让整个脚本崩溃。"""
+    if not os.path.exists(path):
+        print('[跳过] 缺少中间产物 %s —— 请先运行 %s' % (
+            os.path.relpath(path, ROOT).replace('\\', '/'), producer))
+        return None
+    try:
+        with open(path, encoding='utf-8') as f:
+            return json.load(f)
+    except (OSError, ValueError) as e:
+        print('[跳过] 中间产物 %s 无法解析（%s）—— 请重新运行 %s' % (
+            os.path.relpath(path, ROOT).replace('\\', '/'), e, producer))
+        return None
+
+
 def main():
     os.makedirs(OUT_DIR, exist_ok=True)
     src = open(ROUTES, encoding='utf-8').read()
@@ -116,27 +131,29 @@ def main():
             ','.join(x['referenced_by'][:2]) or '-'))
 
     # B. 后端未调用端点
-    usage = json.load(open(os.path.join(ROOT, 'tools/audit-api-usage.json'), encoding='utf-8'))
-    perm = json.load(open(os.path.join(OUT_DIR, 'permission-audit.json'), encoding='utf-8'))
-    ctrl_files = {c['file'] for c in perm['relevant']}
-    print()
-    print('=' * 130)
-    print('B. 资料模块 controller 中「前端从未调用」的端点')
-    print('=' * 130)
+    usage = load_json(os.path.join(ROOT, 'tools/audit-api-usage.json'), 'tools/audit-api-usage.py')
+    perm = load_json(os.path.join(OUT_DIR, 'permission-audit.json'), 'tools/audit-md-permission.py')
     b = []
-    for path, items in usage['unused_normal'].items():
-        for method, f, line in items:
-            if f in ctrl_files:
-                b.append({'path': path, 'method': method, 'file': f, 'line': line})
-    for x in sorted(b, key=lambda y: (y['file'], y['line'])):
-        print('  %-6s %-58s %s:%s' % (x['method'], x['path'], os.path.basename(x['file']), x['line']))
-    print('  小计: %d' % len(b))
+    if usage and perm:
+        ctrl_files = {c['file'] for c in perm['relevant']}
+        print()
+        print('=' * 130)
+        print('B. 资料模块 controller 中「前端从未调用」的端点')
+        print('=' * 130)
+        for path, items in usage['unused_normal'].items():
+            for method, f, line in items:
+                if f in ctrl_files:
+                    b.append({'path': path, 'method': method, 'file': f, 'line': line})
+        for x in sorted(b, key=lambda y: (y['file'], y['line'])):
+            print('  %-6s %-58s %s:%s' % (x['method'], x['path'], os.path.basename(x['file']), x['line']))
+        print('  小计: %d' % len(b))
 
     # C. 前端零消费方封装
-    au = json.load(open(os.path.join(OUT_DIR, 'api-usage.json'), encoding='utf-8'))
-    dead = [r for r in au['rows'] if not r['usage_all']]
-    print()
-    print('C. 前端 api 封装零消费方: %d 条（明细见 api-usage.json 的 C 段）' % len(dead))
+    au = load_json(os.path.join(OUT_DIR, 'api-usage.json'), 'tools/audit-md-api-usage.py')
+    dead = [r for r in au['rows'] if not r['usage_all']] if au else []
+    if au:
+        print()
+        print('C. 前端 api 封装零消费方: %d 条（明细见 api-usage.json 的 C 段）' % len(dead))
 
     json.dump({'pages': out, 'backend_unused': b, 'frontend_dead_api': len(dead)},
               open(os.path.join(OUT_DIR, 'deadcode.json'), 'w', encoding='utf-8'),

@@ -548,9 +548,6 @@
               <a-descriptions-item label="币种">
                 {{ detailData.currencyCode || '-' }}
               </a-descriptions-item>
-              <a-descriptions-item label="汇率">
-                {{ detailData.exchangeRate ?? '-' }}
-              </a-descriptions-item>
               <a-descriptions-item label="开票人">
                 {{ detailData.issuedByName || '-' }}
               </a-descriptions-item>

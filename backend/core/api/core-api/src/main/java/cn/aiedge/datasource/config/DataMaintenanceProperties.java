@@ -89,7 +89,10 @@ public class DataMaintenanceProperties {
         private List<String> allowedTables = new ArrayList<>(Arrays.asList(
                 "sys_oper_log",
                 "sys_login_log",
-                "sys_audit_log",
+                // ⚠️ 2026-10-01 审计 B6：sys_audit_log 已从白名单移除。
+                //    审计日志按等保要求「禁删 + 留存≥6个月」，其清理只能走
+                //    AuditLogServiceImpl.cleanLogs（带 180 天下限校验）；
+                //    放行到本批量清理工具等于绕过该校验（原 minRetentionDays=1 即可删）。
                 "sys_system_log",
                 // "sys_job_log" 已于 2026-09-29 移除：它是**已废弃的旧调度设计**的日志表
                 //（sys_job / sys_scheduled_task 已在 V11.547.0 删掉），在用的调度日志是 scheduled_task_log。
@@ -114,7 +117,7 @@ public class DataMaintenanceProperties {
         /**
          * 最短保留天数。{@code retentionDays < 该值} 一律拒绝（retentionDays=0 等价于「全表删除」）。
          */
-        private int minRetentionDays = 1;
+        private int minRetentionDays = 180;
 
         /**
          * 是否要求条件列必须是**时间类型**列。

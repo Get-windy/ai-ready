@@ -285,6 +285,8 @@
                   <a-button type="link" size="small" @click="handleView(record)">查看</a-button>
                   <a-button v-if="record.status === 0" type="link" size="small" @click="handleEdit(record)">修改</a-button>
                   <a-button v-if="record.status === 0" type="link" size="small" @click="handleSubmit(record)">记帐</a-button>
+                  <!-- 待审批(1) 原先无任何入口：记帐串联中途失败后单据永远卡在 1 -->
+                  <a-button v-if="record.status === 1" type="link" size="small" @click="handleApprove(record)">审批</a-button>
                   <a-button v-if="record.status === 2" type="link" size="small" @click="handleExecute(record)">执行</a-button>
                   <a-button
                     v-if="record.status === 0"
@@ -817,6 +819,23 @@ function handleSubmit(record: any) {
         fetchData()
       } catch (error: any) {
         message.error(error?.response?.data?.message || '记帐失败')
+      }
+    },
+  })
+}
+function handleApprove(record: any) {
+  Modal.confirm({
+    title: '审批确认',
+    content: `确认审批调拨单 ${record.transferNo} 吗？`,
+    okText: '确认审批',
+    cancelText: '取消',
+    onOk: async () => {
+      try {
+        await stockTransferApi.approve(record.id)
+        message.success('已审批，可执行调拨')
+        fetchData()
+      } catch (error: any) {
+        message.error(error?.response?.data?.message || '审批失败')
       }
     },
   })

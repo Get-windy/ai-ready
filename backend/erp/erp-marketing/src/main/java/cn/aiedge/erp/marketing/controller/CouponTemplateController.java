@@ -2,6 +2,7 @@ package cn.aiedge.erp.marketing.controller;
 
 import cn.aiedge.base.utils.SecurityUtils;
 import cn.aiedge.base.vo.Result;
+import cn.aiedge.common.exception.BusinessException;
 import cn.aiedge.erp.marketing.dto.CouponRecordRow;
 import cn.aiedge.erp.marketing.entity.CouponCustomer;
 import cn.aiedge.erp.marketing.entity.CouponTemplate;
@@ -63,9 +64,13 @@ public class CouponTemplateController {
     @SaCheckPermission("marketing:coupon-template:create")
     @PostMapping
     public Result<CouponTemplate> create(@RequestBody CouponTemplate tpl) {
+        // 原为 tenantId == null ? 1L : tenantId（猜租户），2026-10-02 按 T2.3 改为 fail-fast
         Long tenantId = SecurityUtils.getCurrentTenantId();
+        if (tenantId == null) {
+            throw new cn.aiedge.common.exception.BusinessException(401, "无法确定当前租户，请重新登录");
+        }
         tpl.setId(null);
-        tpl.setTenantId(tenantId == null ? 1L : tenantId);
+        tpl.setTenantId(tenantId);
         applyDefaults(tpl);
         tpl.setCreateTime(LocalDateTime.now());
         tpl.setUpdateTime(LocalDateTime.now());
@@ -78,6 +83,12 @@ public class CouponTemplateController {
     @SaCheckPermission("marketing:coupon-template:update")
     @PutMapping("/{id}")
     public Result<CouponTemplate> update(@PathVariable Long id, @RequestBody CouponTemplate tpl) {
+        CouponTemplate exist = requireExist(id);
+        // ⚠️ 已作废(VOID)的券模板不能再改：模板一作废，已发出去的券面额/有效期就已固化，
+        //    再改模板会让「券记录」与「模板」两个口径互相矛盾（审计 09 模块 P1）。
+        if ("VOID".equals(exist.getStatus())) {
+            throw BusinessException.badRequest("已作废的优惠券模板不能修改");
+        }
         tpl.setId(id);
         tpl.setTenantId(null);
         tpl.setUpdateTime(LocalDateTime.now());
@@ -89,7 +100,23 @@ public class CouponTemplateController {
     @SaCheckPermission("marketing:coupon-template:delete")
     @DeleteMapping("/{id}")
     public Result<Boolean> delete(@PathVariable Long id) {
+        CouponTemplate exist = requireExist(id);
+        // 已发过券的模板不能直接删：券记录会指向不存在的模板，领券/核销页都查不到来源。
+        // 正确做法是先「作废」（会同步作废其未使用的券），再删。
+        Integer received = exist.getReceivedCount();
+        if (received != null && received > 0) {
+            throw BusinessException.badRequest("该优惠券已发出 " + received + " 张，不能删除，请改用「作废」");
+        }
         return Result.ok(couponTemplateService.removeById(id));
+    }
+
+    /** 取模板并断言存在（不存在时给 404，而不是静默返回 false） */
+    private CouponTemplate requireExist(Long id) {
+        CouponTemplate exist = couponTemplateService.getById(id);
+        if (exist == null) {
+            throw BusinessException.notFound("优惠券模板不存在: " + id);
+        }
+        return exist;
     }
 
     @Operation(summary = "作废优惠券（同步作废其未使用的券）")

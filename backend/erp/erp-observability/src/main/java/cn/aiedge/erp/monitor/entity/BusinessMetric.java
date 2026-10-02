@@ -63,17 +63,18 @@ public class BusinessMetric {
     /** 维度3值 */
     private String dimension3Value;
 
-    /** 环比增长率（%） */
-    private BigDecimal chainRatio;
+    /**
+     * 口径来源（表/公式标识），口径可追溯用。
+     * 2026-10-02：随 target_value/completion_rate/chain_ratio/year_ratio 四死列的删除而新增，
+     * 与 V11.593.0 迁移对齐；写入方见 {@code MetricCollectorServiceImpl#createMetric}。
+     */
+    private String source;
 
-    /** 同比增长率（%） */
-    private BigDecimal yearRatio;
+    /** 口径版本号，口径变更时递增，用于识别旧口径行 */
+    private String calcVersion;
 
-    /** 目标值 */
-    private BigDecimal targetValue;
-
-    /** 完成率（%） */
-    private BigDecimal completionRate;
+    /** 重算批次标识，便于按批回滚/比对 */
+    private String calcBatch;
 
     /** 状态：normal-正常, warning-警告, critical-严重, unknown-未知 */
     private String status;

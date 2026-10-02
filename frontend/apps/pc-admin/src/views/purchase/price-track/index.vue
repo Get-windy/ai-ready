@@ -253,6 +253,7 @@ import request from '@/utils/request'
 import PrintDialog from '@/components/PrintDialog/index.vue'
 import { useListPrint } from '@/composables/useListPrint'
 import * as XLSX from 'xlsx'
+import type { RuleObject } from 'ant-design-vue/es/form'
 
 defineOptions({ name: 'PurchasePriceTrack' })
 
@@ -446,7 +447,7 @@ const form = reactive<any>({
   purchasePrice: undefined,
   purchaseDate: dayjs().format('YYYY-MM-DD'),
 })
-const formRules = {
+const formRules: Record<string, RuleObject | RuleObject[]> = {
   partnerId: [{ required: true, message: '请选择往来单位', trigger: 'change' }],
   productId: [{ required: true, message: '请选择商品', trigger: 'change' }],
   purchasePrice: [{ required: true, message: '请输入采购价格', trigger: 'blur' }],
@@ -654,6 +655,8 @@ async function handleImportFileChange(e: Event) {
 
     let ok = 0
     let fail = 0
+    // 本次导入内复用一次批量拉取的商品索引（替代原先「每行一次 /erp/product/page」的 N+1）
+    productIndex = null
     for (const row of rows) {
       const productName = row['商品名称'] || row['商品'] || ''
       const partnerName = row['往来单位名称'] || row['往来单位'] || ''
@@ -683,9 +686,33 @@ async function handleImportFileChange(e: Event) {
     message.error('导入失败，请检查文件格式')
   } finally {
     input.value = ''
+    productIndex = null
   }
 }
+/**
+ * 商品名 → 商品 的本次导入索引。
+ * 原实现是「Excel 每行调一次 /erp/product/page」，导入 N 行就是 N 次请求；
+ * 改为导入开始时**一次**拉取商品（pageSize 足以覆盖全量）后在内存匹配。
+ * 拉取失败或商品数超过 pageSize 时，lookupProduct 会退回单条搜索兜底，行为不变。
+ */
+let productIndex: Map<string, any> | null = null
+async function ensureProductIndex(): Promise<Map<string, any>> {
+  if (productIndex) return productIndex
+  const res: any = await request.get('/erp/product/page', { params: { pageNum: 1, pageSize: 5000 } })
+  const records = res?.data?.records || res?.records || []
+  const map = new Map<string, any>()
+  for (const r of records) {
+    if (r?.productName) map.set(r.productName, r)
+  }
+  productIndex = map
+  return map
+}
 async function lookupProduct(productName: string): Promise<any> {
+  try {
+    const index = await ensureProductIndex()
+    const hit = index.get(productName)
+    if (hit) return hit
+  } catch { /* 索引不可用时走下面的单条搜索兜底 */ }
   try {
     const res: any = await request.get('/erp/product/page', { params: { keyword: productName, current: 1, size: 5 } })
     const records = res?.data?.records || res?.records || []

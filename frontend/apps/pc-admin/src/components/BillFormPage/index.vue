@@ -354,7 +354,7 @@
 </template>
 
 <script setup lang="ts">
-import { ref, computed, watch, nextTick, onMounted, onBeforeUnmount } from 'vue'
+import { ref, reactive, computed, watch, nextTick, onMounted, onBeforeUnmount, provide } from 'vue'
 import { useRoute } from 'vue-router'
 import {
   PaperClipOutlined,
@@ -539,6 +539,12 @@ const effectiveMode = computed(() => {
 
 /** 是否为查看模式 */
 const isViewMode = computed(() => effectiveMode.value === 'view')
+
+/**
+ * 只读态下发给子组件：明细表格（BillDetailTable）据此自动进入只读，
+ * 业务页只要给本组件传 `mode='view'`，无需再手写 `:view-mode`。
+ */
+provide('billFormReadonly', isViewMode)
 
 /** select 搜索过滤 */
 const filterOption = (input: string, option: any) => {

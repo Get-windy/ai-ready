@@ -474,7 +474,7 @@
                 type="link"
                 size="small"
                 :loading="quotaSavingKey === record.leaveType"
-                @click="handleSaveQuota(record)"
+                @click="handleSaveQuota(asQuota(record))"
               >
                 保存
               </a-button>
@@ -578,6 +578,7 @@ import {
 } from '@/api/hr'
 import PrintDialog from '@/components/PrintDialog/index.vue'
 import { useListPrint } from '@/composables/useListPrint'
+import type { RuleObject } from 'ant-design-vue/es/form'
 
 defineOptions({ name: 'HrLeaveList' })
 
@@ -747,7 +748,7 @@ function recalcDays() {
   formState.days = end.isBefore(start, 'day') ? 0 : end.diff(start, 'day') + 1
 }
 
-const rules = {
+const rules: Record<string, RuleObject | RuleObject[]> = {
   employeeId: [{ required: true, message: '请选择申请人员工', trigger: 'change' }],
   leaveType: [{ required: true, message: '请选择请假类型', trigger: 'change' }],
   startDate: [{ required: true, message: '请选择开始日期', trigger: 'change' }],
@@ -972,6 +973,11 @@ async function loadQuotas() {
   } finally {
     quotaLoading.value = false
   }
+}
+
+/** 表格 slot 的 record 由 antdv 推断为 Record<string, any>，此处收窄回 HrLeaveQuota（运行时即同一对象） */
+function asQuota(record: Record<string, any>): HrLeaveQuota {
+  return record as HrLeaveQuota
 }
 
 async function handleSaveQuota(row: HrLeaveQuota) {

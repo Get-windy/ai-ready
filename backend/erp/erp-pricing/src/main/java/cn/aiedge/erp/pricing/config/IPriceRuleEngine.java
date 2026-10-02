@@ -8,7 +8,12 @@ import java.util.Map;
 
 /**
  * 价格规则引擎接口
+ *
+ * @deprecated 审计 D1：{@link #loadRules} / {@link #loadConditions} 全仓无业务调用方，
+ *         规则从未装载；规则表也无数据。业务取价请使用
+ *         {@code cn.aiedge.erp.pricing.service.PricingService}。保留仅为兼容旧接口。
  */
+@Deprecated
 public interface IPriceRuleEngine {
     
     /**

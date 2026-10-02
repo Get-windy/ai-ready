@@ -16,6 +16,7 @@ import org.springframework.transaction.annotation.Transactional;
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.Set;
 
 @Slf4j
 @Service
@@ -29,9 +30,23 @@ public class StoredCardServiceImpl extends ServiceImpl<StoredCardMapper, StoredC
 
     private static final BigDecimal ZERO = BigDecimal.ZERO;
 
+    /**
+     * `changeStatus` 允许设置的目标状态白名单。
+     *
+     * <p>**不含 REFUNDED**：退卡必须走 {@link #refund}，那条路径会同时写退款流水与会计凭证；
+     * 允许从 changeStatus 直接置成已退卡，等于给了一条"账上没退、状态已退"的白拿通道。</p>
+     */
+    private static final Set<String> ALLOWED_STATUS = Set.of(
+            StoredCard.STATUS_ACTIVE, StoredCard.STATUS_FROZEN,
+            StoredCard.STATUS_USED_UP, StoredCard.STATUS_EXPIRED);
+
     private Long tenantId() {
+        // 原为 t == null ? 1L : t（猜租户），2026-10-02 按 T2.3 改为 fail-fast
         Long t = SecurityUtils.getCurrentTenantId();
-        return t == null ? 1L : t;
+        if (t == null) {
+            throw new cn.aiedge.common.exception.BusinessException(401, "无法确定当前租户，请重新登录");
+        }
+        return t;
     }
 
     private static BigDecimal nz(BigDecimal v) { return v == null ? ZERO : v; }
@@ -141,6 +156,11 @@ public class StoredCardServiceImpl extends ServiceImpl<StoredCardMapper, StoredC
         if (StoredCard.STATUS_REFUNDED.equals(card.getStatus())) {
             throw new IllegalArgumentException("该卡已退卡，不能重复退款");
         }
+        // ⚠️ 只有「正常」卡能退款：冻结卡是被风控/争议冻结的资金，允许退款等于绕过冻结；
+        //    已过期 / 已用完同理（审计 09 模块 P1：refund 原先只拦「已退卡」）。
+        if (!StoredCard.STATUS_ACTIVE.equals(card.getStatus())) {
+            throw new IllegalArgumentException("只有正常状态的储值卡可以退款，当前状态: " + card.getStatus());
+        }
         BigDecimal amt = nz(amount);
         if (amt.compareTo(ZERO) <= 0) throw new IllegalArgumentException("退款金额必须大于 0");
         if (nz(card.getBalance()).compareTo(amt) < 0) {
@@ -166,6 +186,24 @@ public class StoredCardServiceImpl extends ServiceImpl<StoredCardMapper, StoredC
     public StoredCard changeStatus(Long cardId, String status, String remark) {
         StoredCard card = getById(cardId);
         if (card == null) throw new IllegalArgumentException("卡不存在");
+        // ⚠️ 状态机 + 白名单（审计 09 模块 P1「储值卡可任意改状态」）：
+        //    原实现把入参 status 原样写库，没有任何校验 —— 已退卡(REFUNDED)/已过期(EXPIRED)
+        //    能被改回 ACTIVE 直接「复活」，且写一条 0 金额流水把痕迹盖掉。
+        //    · 白名单：只允许落到 ACTIVE / FROZEN / USED_UP / EXPIRED 四个值
+        //      （REFUNDED 只能由 refund() 产生 —— 那条路径同时写退款流水与凭证）；
+        //    · 终态不可迁出：REFUNDED（钱已退出去）与 EXPIRED（有效期已过）拒绝任何变更。
+        if (!ALLOWED_STATUS.contains(status)) {
+            throw new IllegalArgumentException("不支持的状态: " + status + "（可选 " + ALLOWED_STATUS + "）");
+        }
+        if (StoredCard.STATUS_REFUNDED.equals(card.getStatus())) {
+            throw new IllegalArgumentException("该卡已退卡，状态不可再变更");
+        }
+        if (StoredCard.STATUS_EXPIRED.equals(card.getStatus())) {
+            throw new IllegalArgumentException("该卡已过期，状态不可再变更");
+        }
+        if (status.equals(card.getStatus())) {
+            throw new IllegalArgumentException("该卡已是「" + status + "」，无需重复操作");
+        }
         card.setStatus(status);
         card.setUpdateTime(LocalDateTime.now());
         baseMapper.updateById(card);

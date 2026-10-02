@@ -5,6 +5,7 @@
   >
     <BillFormPage
       v-model="formData"
+      :mode="isLocked ? 'view' : undefined"
       :header="headerConfig"
       :basic-info-fields="basicInfoFields"
       :tabs="tabsConfig"
@@ -48,6 +49,7 @@
                   type="link"
                   size="small"
                   class="action-add-btn"
+                  :disabled="isLocked"
                   @click="handleInsertProduct(index)"
                 >
                   <PlusCircleOutlined />
@@ -56,6 +58,7 @@
                   type="link"
                   size="small"
                   class="action-del-btn"
+                  :disabled="isLocked"
                   @click="handleRemoveProduct(index)"
                 >
                   <MinusCircleOutlined />
@@ -68,6 +71,7 @@
                   type="link"
                   size="small"
                   class="action-add-btn"
+                  :disabled="isLocked"
                   @click="handleAddProduct()"
                 >
                   <PlusCircleOutlined />
@@ -95,6 +99,7 @@
               v-model:value="formData.remark"
               size="small"
               class="remark-input"
+              :disabled="isLocked"
             />
           </div>
           <div class="remark-row">
@@ -103,6 +108,7 @@
               v-model:value="formData.summary"
               size="small"
               class="remark-input"
+              :disabled="isLocked"
             />
           </div>
         </div>
@@ -317,6 +323,7 @@ const {
   saving,
   optionRefs,
   filterOption,
+  isLocked,
   handleAddProduct,
   handleRemoveProduct,
   handleFieldChange: baseFieldChange,
@@ -333,6 +340,8 @@ const {
   redirectPath: '/sales/pre-order',
   optionTypes: ['customers', 'warehouses', 'users', 'products'],
   productDefaults: PRODUCT_EXTEND_DEFAULTS,
+  // 非草稿单据 = 已进入审批/执行流程：前端整页只读（后端同样拒绝修改）
+  lockWhen: fd => !!fd?.id && Number(fd?.status ?? 0) !== 0,
   onDetailLoaded: (data, fd) => {
     // 明细：列表用 itemCode 承载「货号」，后端字段为 productCode，编辑回填时补齐
     fd.products.forEach((p: any) => {
@@ -634,10 +643,11 @@ const footerConfig = computed<BillFooterConfig>(() => ({
   amountLabel: '本单金额',
   amountValue: `¥${totalWithTax.value.toFixed(2)}`,
   amountHighlight: true,
-  draftBtnText: '保存草稿',
-  draftShortcut: 'Ctrl+S',
-  primaryBtnText: '提交',
-  primaryShortcut: 'Ctrl+Enter',
+  // 非草稿单据不显示「保存草稿 / 提交」按钮（后端亦拒绝修改，此处是入口层拦截）
+  draftBtnText: isLocked.value ? undefined : '保存草稿',
+  draftShortcut: isLocked.value ? undefined : 'Ctrl+S',
+  primaryBtnText: isLocked.value ? undefined : '提交',
+  primaryShortcut: isLocked.value ? undefined : 'Ctrl+Enter',
   saving: saving.value,
 }))
 

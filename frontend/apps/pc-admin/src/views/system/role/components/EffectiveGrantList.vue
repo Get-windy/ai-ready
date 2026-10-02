@@ -209,8 +209,9 @@ function maskTypeLabel(code?: string) {
   return MASK_TYPE_LABELS.find(o => o.value === code)?.label ?? code
 }
 
-function cellText(record: EffectiveGrant, key?: string) {
-  const value = key ? (record as unknown as Record<string, unknown>)[key] : undefined
+/** key 取 antd 列的 dataIndex（string | number | 数组），此处统一转字符串 */
+function cellText(record: EffectiveGrant, key?: unknown) {
+  const value = key != null ? (record as unknown as Record<string, unknown>)[String(key)] : undefined
   return value === undefined || value === null || value === '' ? '-' : String(value)
 }
 </script>

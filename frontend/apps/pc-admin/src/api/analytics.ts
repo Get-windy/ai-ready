@@ -113,6 +113,11 @@ export interface DocHistoryItem {
   bookkeepingTime: string
   printCount: number
   accountPeriodDays: number
+  /**
+   * 行唯一键（草稿/待审批列表的 row-key 与勾选回填用它）。
+   * 后端 DocQueryService 未下发该字段，前端列表若需要须自行按 `${docTypeCode}:${docId}` 派生。
+   */
+  rowKey?: string
 }
 
 /** 待审批单据按类型计数 */

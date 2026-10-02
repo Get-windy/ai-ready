@@ -225,7 +225,7 @@
                 </a-button>
               </a-tooltip>
               <a-tooltip
-                v-if="record.status === 0"
+                v-if="record.status === 1"
                 title="审核"
               >
                 <a-button
@@ -240,7 +240,7 @@
                 </a-button>
               </a-tooltip>
               <a-tooltip
-                v-if="record.status === 1"
+                v-if="record.status === 8"
                 title="出库"
               >
                 <a-button
@@ -504,7 +504,7 @@
               关闭
             </a-button>
             <a-button
-              v-if="detailData?.status === 0"
+              v-if="detailData?.status === 1"
               v-permission="'sale:outbound:approve'"
               type="primary"
               @click="handleApprove(detailData)"
@@ -512,7 +512,7 @@
               审核
             </a-button>
             <a-button
-              v-if="detailData?.status === 1"
+              v-if="detailData?.status === 8"
               v-permission="'sale:outbound:update'"
               type="primary"
               @click="handleShip(detailData)"
@@ -1397,7 +1397,8 @@ const handleApprove = (record: Shipment) => {
     cancelText: '取消',
     onOk: async () => {
       try {
-        await request.put(`/erp/sale/outbound/${record.id}/approve`)
+        // 后端是 @PostMapping("/{id}/approve")，原先用 PUT → 实测 405
+        await request.post(`/erp/sale/outbound/${record.id}/approve`)
         message.success('审核成功')
         fetchData()
         if (detailVisible.value && detailData.value?.id === record.id) {
@@ -1419,7 +1420,8 @@ const handleShip = (record: Shipment) => {
     cancelText: '取消',
     onOk: async () => {
       try {
-        await request.put(`/erp/sale/outbound/${record.id}/ship`)
+        // 后端是 @PostMapping("/{id}/ship")，原先用 PUT → 实测 405
+        await request.post(`/erp/sale/outbound/${record.id}/ship`)
         message.success('出库成功')
         fetchData()
         if (detailVisible.value && detailData.value?.id === record.id) {

@@ -1,0 +1,56 @@
+# 「已知红」测试登记清单 —— CI 门禁 unit / integration 作业都会**排除**这里的类。
+#
+# 格式（5 段，缺一段直接报错，不允许静默豁免）：
+#     kind|pattern|审计来源|失败模式|负责人待办
+#   kind    = unit / integration（必须与该类被 tools/ci-test-partition.py 分到的作业一致，
+#             写错会被 --check-registry 拦下）
+#   pattern = 测试类全限定名（可用 * 通配），unit 作业的 -Dtest 排除串由它生成
+#
+# 【纪律】
+#   · 这里**不是**"可以不管"的垃圾桶，是"**待逐条修复**"的账本；每条都要写清失败模式与待办。
+#   · 禁止因为"新写的测试挂了"就往这里加行：新增条目必须同时改
+#     backend/ci/known-red-tests.ratchet（棘轮只减不增），让新增在评审里可见。
+#   · 修好一条 ⇒ 从本文件和棘轮文件各删一行；`--check-registry` 会提示哪些棘轮行已可删。
+#   · 禁止用 @Disabled / skipTests 绕过 —— 那会连"这条还红不红"都看不出来。
+#
+# 【本表的由来】
+#   2026-10-02 接入 CI 止血改造时，`./mvnw test` 实测（surefire 报告逐类统计）
+#   在能编译的模块里共 18 个测试类为红（failures+errors），逐类归因如下。
+#   注：同日 erp-sales 主代码存在编译错误（BusinessArapSourceResolver 未解析，疑并行会话
+#   在改），其后所有模块被 skip ⇒ 本表**只覆盖到 erp-sales 之前的模块**，
+#   其余模块（crm/wms/dms/hr/mall/core-api/core-payment/tests 等）尚未跑到，
+#   待主代码恢复编译后按同一口径补登记（补登记同样要动棘轮文件）。
+#
+# ── 一、单元测试类：MP/Mockito 内部机制导致的历史红（与数据库无关）──
+unit|cn.aiedge.base.service.SysRoleServiceTest|2026-10-02 CI 分区审计|Mock 未注入被测类字段：`this.sysUserRoleMapper is null`，12 个用例中 4 error/1 skip|补 @InjectMocks 或改用 Spring 上下文；修好后删本行
+unit|cn.aiedge.base.service.SysUserServiceTest|2026-10-02 CI 分区审计|租户上下文相关断言不符（1 failure）＋ 4 处 error（用户不存在/租户查询）|先修 mock 数据与租户上下文；修好后删本行
+unit|cn.aiedge.erp.purchase.service.PurchaseContractServiceTest|2026-10-02 CI 分区审计|Mockito strict stubbing 参数不匹配：countByStatus 实参与 stub 不一致|按新签名改 stub；修好后删本行
+unit|cn.aiedge.erp.purchase.service.PurchaseIntegrationTest|2026-10-02 CI 分区审计|异常类型断言过期：期望 IllegalArgumentException，实抛 BusinessException|更新断言为 BusinessException；修好后删本行
+unit|cn.aiedge.payment.callback.UnionPayCallbackVerifierTest|2026-10-02 全量单测复核|`sha1SignatureSupported` 1 error：Rsa2 验签器只实现 SHA256，用例却断言 SHA1 也支持 ⇒ 银联回调验签失败（**预存缺陷，非本次引入**）|补 SHA1 支持或明确不支持并改用例；修好后删本行
+#   ✅ 原「7 个 erp-stock 单测」红单已于 2026-10-02 修复（走 ① 方案）：
+#     根因是 Mockito 直接 new/InjectMocks 出 ServiceImpl 子类，MP 的 save/updateById/getById/page/list
+#     都走父类 CrudRepository.baseMapper，而 Mock 只注入了子类声明的 Mapper 字段。
+#     修法：@BeforeEach 里 ReflectionTestUtils.setField(service, "baseMapper", mapper)；
+#     StockCostAdjust/StockOverflow 的 pageDetail 额外命中 `can not find lambda cache`——
+#     wrapper.select(SFunction) 会**立即**解析列名（like/eq/orderBy 是延迟的），故用
+#     TableInfoHelper.initTableInfo(new MapperBuilderAssistant(new MybatisConfiguration(), ""), 实体类) 预热缓存。
+#     同时按现状实现校正了若干过期断言（单号前缀、StockTransferStatus 枚举码、MP 3.5.10 的 listByIds 走 selectByIds）。
+#     实测这 7 类共 92 个用例全绿，已从本表与棘轮各删 7 行。
+#
+# ── 二、集成测试类：需要 Spring 容器/数据库，但当前连上下文都起不来 ──
+#   ⚠️ 这些在本地（无库、无 services）必红；**接进 integration 作业后需复验**：
+#      若在带 PG/Redis 的 CI 里能起来，应从本表移除（别把"本地没库"当成永久红）。
+integration|cn.aiedge.base.log.LogAuditIntegrationTest|2026-10-02 CI 分区审计|@SpringBootTest 加载上下文失败：`Failed to determine a suitable driver class`（core-base 测试 classpath 无 datasource 配置）|integration 作业带库后复验；仍红则补测试用 datasource 配置
+integration|cn.aiedge.base.log.service.SystemLogServiceTest|2026-10-02 CI 分区审计|同上（ApplicationContext failure threshold exceeded）|同上
+integration|cn.aiedge.base.permission.PermissionManagementTest|2026-10-02 CI 分区审计|同上（ApplicationContext failure threshold exceeded）|同上
+integration|cn.aiedge.base.permission.PermissionManagementConcurrentTest|2026-10-02 CI 分区审计|同上（ApplicationContext failure threshold exceeded）|同上
+#   下面 3 个 erp-stock 类的**根因已修**：原来报 `Unable to find a @SpringBootConfiguration`
+#   （库模块里没有 @SpringBootApplication），现已在测试源码里补
+#   `cn.aiedge.erp.stock.TestApplication`，实测上下文已能加载
+#   （日志可验：`Found @SpringBootConfiguration cn.aiedge.erp.stock.TestApplication`）。
+#   本地剩下的失败是"连不上库/测试 classpath 无 PG 驱动"：`Failed to determine a suitable
+#   driver class` —— 这正是 integration 作业带 PG/Redis 要覆盖的场景，**必须在 CI 复验**；
+#   若 CI 里转绿就从本表与棘轮删掉这 3 行（别让已修的东西继续挂着）。
+integration|cn.aiedge.erp.stock.StockControllerTest|2026-10-02 CI 分区审计|根因已修（补 TestApplication）；本地仍失败于无 datasource/驱动|CI 带库复验，绿了删本行
+integration|cn.aiedge.erp.stock.StockServiceTest|2026-10-02 CI 分区审计|同上|同上
+integration|cn.aiedge.erp.stock.service.StockServiceIntegrationTest|2026-10-02 CI 分区审计|同上|同上

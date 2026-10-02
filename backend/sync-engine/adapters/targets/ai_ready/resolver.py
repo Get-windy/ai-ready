@@ -135,6 +135,20 @@ class NameResolver:
             "code_src": "partner_code",
             "defaults": {"party_type": 4, "roles": "OTHER", "status": 1, "deleted": 0},
         },
+        # 单据上的「付款账户 / 收款账户」：ql361 只给一个账户名（`afullname1` … ），
+        # 对应我们的 `finance_account`（银行账户/现金账户主数据）。
+        #   · 表用的是 `deleted_flag` 而不是 `deleted`，所以要显式声明删除列；
+        #   · **只解析、不自动建档**（auto_create=False）：财务账户是含银行账号、科目、
+        #     余额的主数据，凭一个名字凭空建一条会污染余额与对账；
+        #     匹配不上就让它留空 —— 账户名本身仍在 `pay_account_name` 里，页面照样看得见。
+        "expense_account": {
+            "table": "finance_account",
+            "name_col": "account_name",
+            "code_col": "easy_code",
+            "deleted_col": "deleted_flag",
+            "auto_create": False,
+            "defaults": {"status": 1},
+        },
         "warehouse": {
             "table": "erp_warehouse",
             "name_col": "warehouse_name",
@@ -266,6 +280,10 @@ class NameResolver:
         table = cfg["table"]
         name_col = cfg["name_col"]
 
+        # 软删列：本仓不统一（`biz_party` 等是 `deleted`，`finance_account` 是 `deleted_flag`），
+        # 写死 `deleted = 0` 会在后一类表上直接报「列不存在」。
+        deleted_col = cfg.get("deleted_col") or "deleted"
+
         # 身份条件：客户/供应商/物流共用 biz_party 时靠 party_type / roles 区分，
         # 不加这一条会把「同名供应商」当成客户挂到销售单上。
         identity = cfg.get("identity") or {}
@@ -279,7 +297,7 @@ class NameResolver:
             row = await self._session.execute(
                 text(
                     f"SELECT id FROM {table} "
-                    f"WHERE {code_col} = :code AND tenant_id = :tid AND deleted = 0"
+                    f"WHERE {code_col} = :code AND tenant_id = :tid AND {deleted_col} = 0"
                     f"{ident_sql} LIMIT 1"
                 ),
                 {"code": real_code, "tid": self._tenant_id, **ident_params},
@@ -292,7 +310,7 @@ class NameResolver:
             row = await self._session.execute(
                 text(
                     f"SELECT id FROM {table} "
-                    f"WHERE LOWER({name_col}) = :name AND tenant_id = :tid AND deleted = 0"
+                    f"WHERE LOWER({name_col}) = :name AND tenant_id = :tid AND {deleted_col} = 0"
                     f"{ident_sql} "
                     f"LIMIT 1"
                 ),
@@ -308,7 +326,10 @@ class NameResolver:
                 code_cache[real_code] = existing
             return existing
 
-        # 4) 自动创建
+        # 4) 自动创建（`auto_create=False` 的实体只解析已有档案，匹配不上就返回 0）
+        if cfg.get("auto_create") is False:
+            cache[name_key] = 0
+            return 0
         new_id = await self._auto_create(entity_type, name, cfg, extra)
         if new_id:
             cache[name_key] = new_id
@@ -447,6 +468,11 @@ NAME_FK_RULES: List[Tuple[str, str, str]] = [
     # 单据上的「往来单位」（erp_expense_doc.partner_name / partner_id 等）—— 见
     # `_ENTITY_CONFIG["expense_partner"]`：不限身份查、未命中按客户建档。
     ("partner_name", "partner_id", "expense_partner"),
+    # 单据上的「付款账户 / 收款账户」（ql361 只给账户名）→ finance_account。只解析已有档案。
+    ("pay_account_name", "pay_account_id", "expense_account"),
+    ("pay_account2_name", "pay_account2_id", "expense_account"),
+    ("pay_account3_name", "pay_account3_id", "expense_account"),
+    ("pay_account4_name", "pay_account4_id", "expense_account"),
     ("warehouse_name", "warehouse_id", "warehouse"),
     ("from_warehouse_name", "from_warehouse_id", "warehouse"),
     ("to_warehouse_name", "to_warehouse_id", "warehouse"),

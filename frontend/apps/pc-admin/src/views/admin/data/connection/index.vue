@@ -368,6 +368,7 @@ import type { DetailColumnConfig } from '@/components/BillFormPage/BillDetailTab
 import StandardPagination from '@/components/Pagination/Pagination.vue'
 import PageConfigPanel from '@/components/PageConfigPanel/index.vue'
 import { dataSourceApi, type DataSourceItem } from '@/api/admin'
+import type { RuleObject } from 'ant-design-vue/es/form'
 
 defineOptions({ name: 'AdminDataConnection' })
 
@@ -490,7 +491,7 @@ const emptyForm = () => ({
 })
 const form = reactive(emptyForm())
 /** 与后端 DDL 的 NOT NULL 列对齐（此前 required 只是视觉星号，端口/类型无校验） */
-const formRules = {
+const formRules: Record<string, RuleObject | RuleObject[]> = {
   name: [{ required: true, message: '请输入连接名称', trigger: 'blur' }],
   dbType: [{ required: true, message: '请选择数据库类型', trigger: 'change' }],
   host: [{ required: true, message: '请输入主机地址', trigger: 'blur' }],

@@ -134,7 +134,7 @@
                   class="search-field-item"
                 >
                   <a-select
-                    v-model:value="searchForm.methodsEnabled"
+                    v-model:value="methodsEnabledModel"
                     placeholder="是否启用"
                     size="small"
                     allow-clear
@@ -592,6 +592,7 @@
 <script setup lang="ts">
 import { ref, reactive, computed, onMounted, nextTick } from 'vue'
 import { message } from 'ant-design-vue'
+import type { RuleObject } from 'ant-design-vue/es/form'
 import { ReloadOutlined, SettingOutlined } from '@ant-design/icons-vue'
 import ErrorBoundary from '@/components/ErrorBoundary/ErrorBoundary.vue'
 import PageContainer from '@/components/PageContainer/PageContainer.vue'
@@ -624,9 +625,11 @@ const activeTab = ref('wechat')
 /** 矩阵列 = 后端渠道 Bean 的 5 个渠道码（非 ql361 的 8 个渠道，§8.3 明确不借鉴其渠道清单） */
 const CHANNEL_CODES = ['ALIPAY', 'WECHAT', 'UNIONPAY', 'BANK', 'CASH'] as const
 
-const ENABLED_OPTIONS = [
-  { label: '启用', value: true },
-  { label: '停用', value: false },
+// a-select 的 value 类型（SelectValue）不含 boolean，选项值与 v-model 用字符串代理，
+// 回填到 searchForm 时仍还原为 boolean（请求参数与后端语义不变）
+const ENABLED_OPTIONS: { label: string; value: string }[] = [
+  { label: '启用', value: 'true' },
+  { label: '停用', value: 'false' },
 ]
 
 // ═══ 格式化 ═══
@@ -715,6 +718,12 @@ const searchForm = reactive({
   methodsAmount: undefined as number | undefined,
   scenesKeyword: '' as string,
   refundKeyword: '' as string,
+})
+
+// a-select 不接受 boolean 值，这里做字符串 ↔ boolean 代理（searchForm 与请求参数保持 boolean 不变）
+const methodsEnabledModel = computed<string | undefined>({
+  get: () => (searchForm.methodsEnabled === undefined ? undefined : String(searchForm.methodsEnabled)),
+  set: (v) => { searchForm.methodsEnabled = v === undefined ? undefined : v === 'true' },
 })
 
 // ═══ 数据状态 ═══
@@ -1096,7 +1105,8 @@ const certsError = computed(() => {
   }
 })
 
-const paramRules = computed(() => {
+// 显式标注规则表类型：否则 `trigger: 'blur'` 会被推断成 string，与 antd RuleObject 的字面量联合不兼容
+const paramRules = computed<Record<string, RuleObject | RuleObject[]>>(() => {
   const code = String(currentChannel.value?.channelCode || '').toUpperCase()
   const requiredOnline = ONLINE_CHANNELS.includes(code)
   return {

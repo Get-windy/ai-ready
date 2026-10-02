@@ -203,7 +203,7 @@
 
     <!-- 分页（表格展开显示时自动让位，表格长到页面底部） -->
     <div
-      v-if="pagination && !tableExpanded"
+      v-if="pagination !== false && !tableExpanded"
       class="table-pagination"
     >
       <StandardPagination
@@ -292,10 +292,21 @@ const props = defineProps({
   showBatchDelete: { type: Boolean, default: true },
   showExport: { type: Boolean, default: false },
   selectable: { type: Boolean, default: true },
+  /**
+   * 选中项 id 的取值字段，**须与调用方的 `row-key` 一致**。
+   * 默认 `id` 与改造前行为一致；多来源合并列表（逗号分隔两个接口的数据）应传 `_rowKey`，
+   * 否则两种单据 id 撞号时会归错类（见 emitSelectionChange 的注释）。
+   */
+  rowKeyField: { type: String, default: 'id' },
   filterFields: { type: Array as PropType<FilterField[]>, default: () => [] },
+  /**
+   * 分页配置；传 `false` 关闭分页。
+   * ⚠️ 不能给 default：Vue 的类型推导会在有 default 时改用 default 值的类型（对象），
+   * 导致调用方 `:pagination="false"` 报「boolean 不能赋给 {current,pageSize,total}」。
+   * 缺省时的 1/20/0 与「是否显示分页」已在组件内按“未传即显示”处理，运行期行为不变。
+   */
   pagination: {
-    type: [Object, Boolean] as PropType<{ current?: number; pageSize?: number; total?: number } | boolean>,
-    default: () => ({ current: 1, pageSize: 20, total: 0 })
+    type: [Object, Boolean] as unknown as PropType<{ current?: number; pageSize?: number; total?: number } | boolean>,
   },
   addPermission: { type: String, default: '' },
   deletePermission: { type: String, default: '' },
@@ -409,12 +420,26 @@ function handleCheckboxChange(record: any, rowIndex: number, checked: boolean) {
       selectedRecords.value.splice(idx, 1)
     }
   }
-  emit('selection-change', [...selectedRecords.value], selectedRecords.value.map(r => r.id))
+  emitSelectionChange()
 }
 
 function handleCheckboxAll(checked: boolean, records: any[]) {
   selectedRecords.value = records
-  emit('selection-change', [...selectedRecords.value], selectedRecords.value.map(r => r.id))
+  emitSelectionChange()
+}
+
+/**
+ * 上报选中项 id。
+ *
+ * ⚠️ 取值字段必须跟着调用方的 `row-key` 走：本组件原先硬编码 `r.id`，
+ * 而「订单处理中心」这类**多来源合并列表**的 row-key 是 `_rowKey`（形如 `purchase_123` /
+ * `sales_123`，正是为了解决"采购单与销售单 id 可能撞号"）。硬编码 `r.id` 会让
+ * 两边 id 相同时把采购单当成销售单处理 —— 批量删除会删错单。
+ * 故新增 `rowKeyField` 属性（默认 `id`，与既有调用方行为完全一致）。
+ */
+function emitSelectionChange() {
+  const field = props.rowKeyField || 'id'
+  emit('selection-change', [...selectedRecords.value], selectedRecords.value.map(r => r?.[field]))
 }
 
 function handleSortChange(key: string | null, order: string | null) {
@@ -436,11 +461,13 @@ defineExpose({
 
 // ========== 生命周期 ==========
 watch(() => props.pagination, (val) => {
-  if (val && typeof val === 'object') {
-    currentPage.value = val.current || 1
-    pageSize.value = val.pageSize || 20
-    paginationTotal.value = Number(val.total) || 0
-  }
+  // 排除 boolean/false：只有对象形态才带 current/pageSize/total
+  if (!val || typeof val === 'boolean') return
+  // 运行时才知形状：PropType 经 [Object, Boolean] 数组声明，Vue 推导为 unknown，此处按分页配置收敛（运行时同一对象）
+  const p = val as { current?: number; pageSize?: number; total?: number }
+  currentPage.value = p.current || 1
+  pageSize.value = p.pageSize || 20
+  paginationTotal.value = Number(p.total) || 0
 }, { deep: true })
 
 onMounted(() => {

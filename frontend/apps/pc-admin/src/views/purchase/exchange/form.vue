@@ -5,6 +5,7 @@
   >
     <BillFormPage
       v-model="formData"
+      :mode="isLocked ? 'view' : undefined"
       :header="headerConfig"
       :basic-info-fields="basicInfoFields"
       :tabs="tabsConfig"
@@ -216,6 +217,7 @@ const {
   handleFieldChange: baseFieldChange,
   handlePickerSelect,
   effectiveMode,
+  isLocked,
 } = useBillForm({
   billPrefix: 'CGHD',
   api: {
@@ -226,6 +228,8 @@ const {
   redirectPath: '/purchase/exchange',
   optionTypes: ['suppliers', 'warehouses', 'users', 'products'],
   productDefaults: PRODUCT_PURCHASE_DEFAULTS,
+  // 非草稿单据 = 已进入审批/执行流程：前端整页只读（后端同样拒绝修改）
+  lockWhen: fd => !!fd?.id && Number(fd?.status ?? 0) !== 0,
   onFieldChange: (fieldKey, val, fd) => {
     if (fieldKey === 'supplierId') {
       const s = optionRefs.suppliers.find((x: any) => x.id === val)
@@ -310,7 +314,7 @@ const EXCHANGE_STATUS_MAP: Record<number, { text: string; color: string }> = {
 
 const currentStatus = computed(() => Number(formData.status ?? 0))
 const statusText = computed(() => EXCHANGE_STATUS_MAP[currentStatus.value]?.text || '草稿')
-const isLocked = computed(() => effectiveMode.value === 'edit' && currentStatus.value !== 0)
+// isLocked 由 useBillForm 的 lockWhen 提供（非草稿 = 整页只读），此处不再本地定义
 
 // ═══════════════════════════════════════
 // 明细行构建辅助
@@ -519,10 +523,11 @@ const footerConfig = computed<BillFooterConfig>(() => ({
   amountLabel: '本单金额',
   amountValue: `\u00a5${combinedDiscountAmount.value.toFixed(2)}`,
   amountHighlight: true,
-  draftBtnText: '保存草稿',
-  draftShortcut: 'Ctrl+S',
-  primaryBtnText: '记账',
-  primaryShortcut: 'Ctrl+Enter',
+  // 非草稿单据不显示「保存草稿 / 记账」按钮（后端亦拒绝修改，此处是入口层拦截）
+  draftBtnText: isLocked.value ? undefined : '保存草稿',
+  draftShortcut: isLocked.value ? undefined : 'Ctrl+S',
+  primaryBtnText: isLocked.value ? undefined : '记账',
+  primaryShortcut: isLocked.value ? undefined : 'Ctrl+Enter',
   saving: saving.value,
 }))
 

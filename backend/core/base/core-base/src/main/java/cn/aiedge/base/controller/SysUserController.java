@@ -12,6 +12,7 @@ import cn.aiedge.base.service.SysUserService;
 import cn.aiedge.base.utils.SecurityUtils;
 import cn.aiedge.base.vo.Result;
 import cn.aiedge.common.exception.BusinessException;
+import cn.aiedge.common.utils.ClientIpUtils;
 import cn.dev33.satoken.annotation.SaCheckLogin;
 import cn.dev33.satoken.annotation.SaCheckPermission;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
@@ -112,7 +113,7 @@ public class SysUserController {
     @PostMapping("/login")
     public Result<String> login(@RequestBody @Valid UserLoginRequest dto,
                                 HttpServletRequest request) {
-        String loginIp = getClientIp(request);
+        String loginIp = ClientIpUtils.getClientIp(request);
         String token = userService.login(dto.getUsername(), dto.getPassword(), dto.getTenantId(), loginIp);
         return Result.ok("登录成功", token);
     }
@@ -314,29 +315,6 @@ public class SysUserController {
     }
 
     // ==================== 私有方法 ====================
-
-    /**
-     * 获取客户端IP
-     */
-    private String getClientIp(HttpServletRequest request) {
-        String ip = request.getHeader("X-Forwarded-For");
-        if (ip == null || ip.isEmpty() || "unknown".equalsIgnoreCase(ip)) {
-            ip = request.getHeader("Proxy-Client-IP");
-        }
-        if (ip == null || ip.isEmpty() || "unknown".equalsIgnoreCase(ip)) {
-            ip = request.getHeader("WL-Proxy-Client-IP");
-        }
-        if (ip == null || ip.isEmpty() || "unknown".equalsIgnoreCase(ip)) {
-            ip = request.getHeader("X-Real-IP");
-        }
-        if (ip == null || ip.isEmpty() || "unknown".equalsIgnoreCase(ip)) {
-            ip = request.getRemoteAddr();
-        }
-        if (ip != null && ip.contains(",")) {
-            ip = ip.split(",")[0].trim();
-        }
-        return ip;
-    }
 
     private SysUser convertToEntity(UserCreateRequest dto) {
         return new SysUser()

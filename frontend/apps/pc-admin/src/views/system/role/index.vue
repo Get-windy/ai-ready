@@ -985,8 +985,9 @@ const handleStatusChange = async (record: RoleInfo, checked: boolean) => {
 
 
 const roleTypeColorMap: Record<number, string> = { 0: 'blue', 1: 'green' }
-const getRoleTypeColor = (type: number) => roleTypeColorMap[type] || 'default'
-const getRoleTypeName = (type: number) => {
+// roleType 在后端形如 number | string（RoleInfo），这里按 number 取值（JS 索引对数字字符串同样按数字处理，行为不变）
+const getRoleTypeColor = (type: number | string) => roleTypeColorMap[Number(type)] || 'default'
+const getRoleTypeName = (type: number | string) => {
   const found = roleTypeOptions.value.find(o => o.value === type)
   return found ? found.label : '未知'
 }

@@ -21,8 +21,11 @@ GREEN='\033[0;32m'
 YELLOW='\033[1;33m'
 NC='\033[0m'
 
-log_pass() { ((PASS++)); ((TOTAL++)); echo -e "  ${GREEN}PASS${NC} $1"; }
-log_fail() { ((FAIL++)); ((TOTAL++)); echo -e "  ${RED}FAIL${NC} $1 — HTTP $2"; }
+# ⚠️ 不能写 ((PASS++))：set -e 下该算术命令在初值为 0 时返回退出码 1，
+#    会让脚本在「第一个计数」处直接中断（2026-10-01 审计 C7 的 bash 陷阱）。
+#    改用赋值形式，退出码恒为 0。
+log_pass() { PASS=$((PASS + 1)); TOTAL=$((TOTAL + 1)); echo -e "  ${GREEN}PASS${NC} $1"; }
+log_fail() { FAIL=$((FAIL + 1)); TOTAL=$((TOTAL + 1)); echo -e "  ${RED}FAIL${NC} $1 — HTTP $2"; }
 log_skip() { echo -e "  ${YELLOW}SKIP${NC} $1 (no token)"; }
 
 # 通用请求函数
@@ -74,7 +77,7 @@ check_ready() {
 
 # ─── 1. 系统基础 ───
 echo "── 系统基础 ──"
-check_ready "就绪探针(/actuator/health)" "/actuator/health" || true
+check_ready "就绪探针(/actuator/health)" "/actuator/health"
 
 # ─── 2. 销售退货申请 (修复: timestamp >= varchar) ───
 echo ""

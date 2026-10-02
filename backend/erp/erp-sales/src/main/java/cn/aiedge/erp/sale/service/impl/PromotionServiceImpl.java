@@ -64,6 +64,13 @@ public class PromotionServiceImpl extends ServiceImpl<PromotionActivityMapper, P
         if (activity == null) {
             throw BusinessException.notFound("促销活动不存在");
         }
+        // ⚠️ 审计 09 模块 P1 的同一根因（动词端点有校验、CRUD 端点直通）：
+        //    促销活动状态是 draft / published / expired / cancelled。
+        //    已发布的活动正在参与实时算价，改折扣率/门槛/时间窗会让同一天的订单按两套规则成交；
+        //    已过期/已取消的是终态，改回去等于"复活"。只有 draft 可改。
+        if (!"draft".equals(activity.getStatus())) {
+            throw BusinessException.badRequest("只有草稿状态的促销活动可以修改，当前状态: " + activity.getStatus());
+        }
         BeanUtils.copyProperties(dto, activity, "id", "createTime", "createBy", "status");
 
         // 转换列表为逗号分隔字符串
@@ -84,6 +91,15 @@ public class PromotionServiceImpl extends ServiceImpl<PromotionActivityMapper, P
     @Override
     @Transactional(rollbackFor = Exception.class)
     public void deletePromotion(Long id) {
+        // ⚠️ 审计 09 模块 P1：原实现是裸 `deleteById`（连单据是否存在都不看，删不存在的也报成功）。
+        //    「已发布」的活动正在实时算价，直接删会让在途订单失去规则来源 —— 要先停用再删。
+        PromotionActivity activity = promotionMapper.selectById(id);
+        if (activity == null) {
+            throw BusinessException.notFound("促销活动不存在: " + id);
+        }
+        if ("published".equals(activity.getStatus())) {
+            throw BusinessException.badRequest("已发布的促销活动不能删除，请先停用");
+        }
         promotionMapper.deleteById(id);
     }
 

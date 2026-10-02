@@ -748,6 +748,8 @@ export interface ProductRecommend {
   recommendProductName?: string
   recommendProductCode?: string
   recommendProductSpec?: string
+  /** 推荐商品型号（后端 ProductRecommend.recommendProductModel / 查询别名 recommend_product_model） */
+  recommendProductModel?: string
   recommendProductUnit?: string
   recommendProductOrigin?: string
   recommendProductBrand?: string

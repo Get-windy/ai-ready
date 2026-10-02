@@ -136,16 +136,6 @@ public class PermissionController {
         return permissionService.checkApiPermission(userId, apiPath, method);
     }
 
-    @Operation(summary = "验证数据访问权限")
-    @GetMapping("/check/data")
-    @RequirePermission("tenant-admin:permission:check")
-    public boolean checkDataPermission(
-            @Parameter(description = "用户ID") @RequestParam Long userId,
-            @Parameter(description = "数据租户ID") @RequestParam(required = false) Long dataTenantId,
-            @Parameter(description = "数据创建人") @RequestParam(required = false) Long dataCreateBy) {
-        return permissionService.checkDataPermission(userId, dataTenantId, dataCreateBy);
-    }
-
     @Operation(summary = "验证租户访问权限")
     @GetMapping("/check/tenant")
     @RequirePermission("tenant-admin:permission:check")

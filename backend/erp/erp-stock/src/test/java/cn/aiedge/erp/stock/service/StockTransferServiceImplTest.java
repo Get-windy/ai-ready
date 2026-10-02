@@ -17,6 +17,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.*;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.test.util.ReflectionTestUtils;
 
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
@@ -67,6 +68,10 @@ class StockTransferServiceImplTest {
         item.setUnitCost(new BigDecimal("50"));
         item.setLineAmount(new BigDecimal("5000"));
         testItems.add(item);
+
+        // MP ServiceImpl 的 save/updateById/getById/page/getOne 走基类 CrudRepository.baseMapper，
+        // @InjectMocks 只填本类字段，故手工注入，避免 "baseMapper can not be null"。
+        ReflectionTestUtils.setField(transferService, "baseMapper", transferMapper);
     }
 
     @Test
@@ -87,19 +92,16 @@ class StockTransferServiceImplTest {
     void testCreateTransfer() {
         try (MockedStatic<StpUtil> stpUtil = mockStatic(StpUtil.class)) {
             stpUtil.when(StpUtil::getLoginIdAsLong).thenReturn(100L);
+            // 用 insert 收到的真实实体回填 selectById，模拟"落库后再查回来"，
+            // 这样断言校验的是服务真正生成/计算出来的字段，而不是测试自己塞进去的假数据。
+            StockTransfer[] savedRef = new StockTransfer[1];
             when(transferMapper.insert(any(StockTransfer.class))).thenAnswer(invocation -> {
                 StockTransfer t = invocation.getArgument(0);
                 t.setId(2L);
+                savedRef[0] = t;
                 return 1;
             });
-            StockTransfer saved = new StockTransfer();
-            saved.setId(2L);
-            saved.setTransferNo("TR20260610TEST01");
-            saved.setStatus(0);
-            saved.setFromWarehouseId(10L);
-            saved.setToWarehouseId(20L);
-            saved.setTenantId(100L);
-            when(transferMapper.selectById(2L)).thenReturn(saved);
+            when(transferMapper.selectById(2L)).thenAnswer(invocation -> savedRef[0]);
             when(transferItemMapper.selectList(any(LambdaQueryWrapper.class))).thenReturn(testItems);
             when(transferMapper.updateById(any(StockTransfer.class))).thenReturn(1);
 
@@ -119,7 +121,8 @@ class StockTransferServiceImplTest {
 
             assertNotNull(result);
             assertEquals(0, result.getStatus());
-            assertTrue(result.getTransferNo().startsWith("TR"));
+            // 单号前缀以实现 generateTransferNo() 为准："DB"+yyyyMMdd+4 位流水
+            assertTrue(result.getTransferNo().startsWith("DB"));
             verify(transferMapper).insert(any(StockTransfer.class));
             verify(transferItemMapper).insert(any(StockTransferItem.class));
         }
@@ -130,17 +133,15 @@ class StockTransferServiceImplTest {
     void testCreateTransferEmptyItems() {
         try (MockedStatic<StpUtil> stpUtil = mockStatic(StpUtil.class)) {
             stpUtil.when(StpUtil::getLoginIdAsLong).thenReturn(100L);
+            // 同上：回填真实实体，totalItems 才能校验到服务端 calculateTotals 的计算结果
+            StockTransfer[] savedRef = new StockTransfer[1];
             when(transferMapper.insert(any(StockTransfer.class))).thenAnswer(invocation -> {
                 StockTransfer t = invocation.getArgument(0);
                 t.setId(3L);
+                savedRef[0] = t;
                 return 1;
             });
-            StockTransfer saved = new StockTransfer();
-            saved.setId(3L);
-            saved.setTransferNo("TR20260610TEST02");
-            saved.setStatus(0);
-            saved.setTenantId(100L);
-            when(transferMapper.selectById(3L)).thenReturn(saved);
+            when(transferMapper.selectById(3L)).thenAnswer(invocation -> savedRef[0]);
             when(transferItemMapper.selectList(any(LambdaQueryWrapper.class))).thenReturn(List.of());
             when(transferMapper.updateById(any(StockTransfer.class))).thenReturn(1);
 
@@ -179,16 +180,23 @@ class StockTransferServiceImplTest {
         testTransfer.setStatus(1);
         when(transferMapper.selectById(1L)).thenReturn(testTransfer);
         StockTransfer result = transferService.reject(1L, "库存不足");
-        assertEquals(4, result.getStatus());
+        // 状态码取值以实现 StockTransferStatus 枚举为准：REJECTED=3
+        assertEquals(3, result.getStatus());
     }
 
     @Test
     @DisplayName("执行调拨")
     void testExecute() {
-        testTransfer.setStatus(2);
+        testTransfer.setStatus(2); // APPROVED
         when(transferMapper.selectById(1L)).thenReturn(testTransfer);
-        StockTransfer result = transferService.execute(1L);
-        assertEquals(3, result.getStatus());
+        try (MockedStatic<StpUtil> stpUtil = mockStatic(StpUtil.class)) {
+            stpUtil.when(StpUtil::getLoginIdAsLong).thenReturn(100L);
+
+            StockTransfer result = transferService.execute(1L);
+
+            // 状态码取值以实现 StockTransferStatus 枚举为准：COMPLETED=5
+            assertEquals(5, result.getStatus());
+        }
     }
 
     @Test
@@ -196,13 +204,14 @@ class StockTransferServiceImplTest {
     void testCancel() {
         when(transferMapper.selectById(1L)).thenReturn(testTransfer); // status 0
         StockTransfer result = transferService.cancel(1L, "不再调拨");
-        assertEquals(5, result.getStatus());
+        // 状态码取值以实现 StockTransferStatus 枚举为准：CANCELLED=6
+        assertEquals(6, result.getStatus());
     }
 
     @Test
-    @DisplayName("取消 - 已执行异常")
+    @DisplayName("取消 - 已完成异常")
     void testCancelExecuted() {
-        testTransfer.setStatus(3);
+        testTransfer.setStatus(5); // COMPLETED，已执行完的调拨单不允许取消
         when(transferMapper.selectById(1L)).thenReturn(testTransfer);
         assertThrows(BusinessException.class, () -> transferService.cancel(1L, "test"));
     }

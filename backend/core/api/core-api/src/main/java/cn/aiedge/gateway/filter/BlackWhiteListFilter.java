@@ -1,5 +1,6 @@
 package cn.aiedge.gateway.filter;
 
+import cn.aiedge.common.utils.ClientIpUtils;
 import org.springframework.cloud.gateway.filter.GatewayFilterChain;
 import org.springframework.cloud.gateway.filter.GlobalFilter;
 import org.springframework.core.Ordered;
@@ -39,7 +40,7 @@ public class BlackWhiteListFilter implements GlobalFilter, Ordered {
 
     @Override
     public Mono<Void> filter(ServerWebExchange exchange, GatewayFilterChain chain) {
-        String clientIp = getClientIp(exchange);
+        String clientIp = ClientIpUtils.getClientIp(exchange);
 
         // 检查黑名单
         if (blackList.contains(clientIp)) {
@@ -64,23 +65,4 @@ public class BlackWhiteListFilter implements GlobalFilter, Ordered {
         return -2; // 在日志过滤器之前执行
     }
 
-    /**
-     * 获取客户端真实IP地址
-     * 
-     * @param exchange 服务器Web交换
-     * @return 客户端IP地址
-     */
-    private String getClientIp(ServerWebExchange exchange) {
-        String xForwardedFor = exchange.getRequest().getHeaders().getFirst("X-Forwarded-For");
-        if (xForwardedFor != null && !xForwardedFor.isEmpty()) {
-            return xForwardedFor.split(",")[0].trim();
-        }
-
-        String xRealIP = exchange.getRequest().getHeaders().getFirst("X-Real-IP");
-        if (xRealIP != null && !xRealIP.isEmpty()) {
-            return xRealIP;
-        }
-
-        return exchange.getRequest().getRemoteAddress().getAddress().getHostAddress();
-    }
 }

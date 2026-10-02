@@ -193,19 +193,19 @@ public class SaleReturnController {
 
     @SaCheckPermission("sale:return:delete")
     @DeleteMapping("/{id}")
-    @Operation(summary = "删除退货申请单")
+    @Operation(summary = "删除退货申请单（仅草稿）")
     @SaCheckLogin
     public ApiResponse<Void> delete(@PathVariable Long id) {
-        saleReturnService.removeById(id);
+        saleReturnService.deleteReturn(id);
         return ApiResponse.ok(null);
     }
 
     @SaCheckPermission("sale:return:delete")
     @DeleteMapping("/batch")
-    @Operation(summary = "批量删除退货申请单")
+    @Operation(summary = "批量删除退货申请单（逐个校验状态，仅草稿可删）")
     @SaCheckLogin
     public ApiResponse<Boolean> batchDelete(@RequestBody List<Long> ids) {
-        boolean result = saleReturnService.removeBatchByIds(ids);
+        boolean result = saleReturnService.deleteReturns(ids);
         return ApiResponse.ok(result);
     }
 

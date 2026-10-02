@@ -35,6 +35,25 @@ public class WarehouseServiceImpl implements WarehouseService {
     @Override
     @Transactional(rollbackFor = Exception.class)
     public boolean saveWarehouse(WmsWarehouse warehouse) {
+        // 本表是 erp_warehouse 的**扩展表**，不能凭空建仓库。
+        //
+        // 为什么必须校验：两表的 @TableId 都是 IdType.ASSIGN_ID（雪花），各自生成必然不同源；
+        // 而全库 44 张业务表的 warehouse_id 指向 erp_warehouse.id，业务下拉读的却是本表。
+        // 一旦从这里 insert 出一条自带雪花 id 的记录，用户在下拉里选中它、写回业务表的 id
+        // 就与其他数据不同源（DB 层无任何外键约束兜底）。
+        // 正常建仓请走 ERP 仓库规划页 —— 它会发事件，由 WarehouseSyncListener 用同一个 id 补建本行。
+        Long wid = warehouse.getWarehouseId();
+        if (wid == null) {
+            throw new IllegalArgumentException("缺少 warehouse_id：本接口只用于为已存在的 ERP 仓库补建 WMS 扩展行");
+        }
+        if (erpWarehouseMapper.selectById(wid) == null) {
+            throw new IllegalArgumentException("仓库不存在（warehouse_id=" + wid + "），请先在 ERP 仓库规划页建档");
+        }
+        if (warehouseMapper.selectById(wid) != null) {
+            throw new IllegalArgumentException("该仓库的 WMS 扩展行已存在（warehouse_id=" + wid + "），请改用更新");
+        }
+        // id 与 warehouse_id 同源 —— 与 WarehouseSyncListener 的约定保持一致
+        warehouse.setId(wid);
         return warehouseMapper.insert(warehouse) > 0;
     }
 

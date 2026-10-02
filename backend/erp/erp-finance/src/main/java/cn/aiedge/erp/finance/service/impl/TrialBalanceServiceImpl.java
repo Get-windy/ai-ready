@@ -42,9 +42,25 @@ import java.util.stream.Collectors;
 @Transactional(readOnly = true, rollbackFor = Exception.class)
 public class TrialBalanceServiceImpl implements TrialBalanceService {
 
-    /** 科目类型名称（与 AccountSubject.subjectType 字典一致） */
-    private static final Map<Integer, String> SUBJECT_TYPE_NAMES = Map.of(
-            1, "资产类", 2, "负债类", 3, "权益类", 4, "成本类", 5, "损益类");
+    /**
+     * 科目类型名称（与 AccountSubject.subjectType 字典一致）。
+     *
+     * <p>⚠️ 2026-10-01 审计：原用 {@code Map.of(...)}（JDK 不可变 Map），而它**对 null key 会抛
+     * {@code NPE: Cannot invoke "Object.hashCode()" because "pk" is null}**；而 {@code subject_type}
+     * 为 null 的科目在数据里确实存在（下方查询只过滤了删除/启用/编码，未过滤类型）
+     * ⇒ 试算平衡分页必 500。改用 HashMap：允许 null key，缺失即落到「其他」。</p>
+     */
+    private static final Map<Integer, String> SUBJECT_TYPE_NAMES = buildSubjectTypeNames();
+
+    private static Map<Integer, String> buildSubjectTypeNames() {
+        Map<Integer, String> m = new java.util.HashMap<>();
+        m.put(1, "资产类");
+        m.put(2, "负债类");
+        m.put(3, "权益类");
+        m.put(4, "成本类");
+        m.put(5, "损益类");
+        return java.util.Collections.unmodifiableMap(m);
+    }
 
     private final TrialBalanceMapper trialBalanceMapper;
     private final AccountSubjectMapper accountSubjectMapper;

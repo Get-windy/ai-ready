@@ -1,5 +1,6 @@
 package cn.aiedge.erp.stock.service.impl;
 
+import cn.aiedge.common.exception.BusinessException;
 import cn.aiedge.erp.stock.dto.BatchPriceUpdateDTO;
 import cn.aiedge.erp.stock.entity.Product;
 import cn.aiedge.erp.stock.entity.ProductCategory;
@@ -50,6 +51,8 @@ public class ProductServiceImpl extends ServiceImpl<ProductMapper, Product> impl
     private final cn.aiedge.erp.stock.service.ProductShieldService productShieldService;
     private final cn.aiedge.erp.stock.mapper.ProductImageMapper productImageMapper;
     private final cn.aiedge.erp.stock.service.ProductImageStorageService productImageStorageService;
+    /** 审计 E3：删除前的引用检查需要按 information_schema 动态拼查引用表，走原生 SQL */
+    private final org.springframework.jdbc.core.JdbcTemplate jdbcTemplate;
 
     @Override
     public List<Product> getProductList() {
@@ -196,6 +199,7 @@ public class ProductServiceImpl extends ServiceImpl<ProductMapper, Product> impl
         }
 
         IPage<Product> result = baseMapper.selectProductPage(page, wrapper);
+        fillStockSummary(result.getRecords());
         fillGradePriceMap(result);
         fillUnitDerivedFields(result.getRecords());
         fillProductImage(result.getRecords());
@@ -204,6 +208,47 @@ public class ProductServiceImpl extends ServiceImpl<ProductMapper, Product> impl
 
     /** 图片视图URL前缀（与图片管理模块 ProductImageServiceImpl.VIEW_PREFIX 保持一致） */
     private static final String IMAGE_VIEW_PREFIX = "/api/erp/md/image/view/";
+
+    /**
+     * 补齐当前页商品的可用库存汇总。
+     * <p>
+     * 原实现把汇总放在分页 SQL 的派生表里（对 erp_stock **全表** GROUP BY），每次请求都要
+     * 聚合整张库存表；改为只对当前页商品 ID 批量查一次，聚合行数从「全表」降到「当前页 20 个商品」。
+     * 口径与原派生表一致：SUM 为空取 0，默认仓库名取可用量最大那条库存的仓库名（无库存行时为 null）。
+     */
+    private void fillStockSummary(List<Product> records) {
+        if (records == null || records.isEmpty()) {
+            return;
+        }
+        List<Long> productIds = new ArrayList<>();
+        Map<Long, Product> productById = new HashMap<>();
+        for (Product p : records) {
+            productIds.add(p.getId());
+            productById.put(p.getId(), p);
+            // 与原 SQL 的 COALESCE(st.available_stock, 0) 对齐：无库存行时可用量为 0
+            p.setAvailableStock(BigDecimal.ZERO);
+            p.setDefaultWarehouseName(null);
+        }
+
+        List<Map<String, Object>> rows = baseMapper.selectStockSummaryByProductIds(productIds);
+        if (rows == null) {
+            return;
+        }
+        for (Map<String, Object> row : rows) {
+            Object pid = row.get("product_id");
+            Object stock = row.get("available_stock");
+            Object warehouse = row.get("default_warehouse_name");
+            if (pid == null) {
+                continue;
+            }
+            Product product = productById.get(((Number) pid).longValue());
+            if (product == null) {
+                continue;
+            }
+            product.setAvailableStock(stock == null ? BigDecimal.ZERO : new BigDecimal(stock.toString()));
+            product.setDefaultWarehouseName(warehouse != null ? warehouse.toString() : null);
+        }
+    }
 
     /**
      * 修正商品图片列：image_url 指向的图片若已被删除/不存在，则回退到该商品当前有效的主图（其次任意有效图），
@@ -530,11 +575,23 @@ public class ProductServiceImpl extends ServiceImpl<ProductMapper, Product> impl
         if (!StringUtils.hasText(product.getProductCodeAlias())) {
             product.setProductCodeAlias("SP" + Long.toString(System.currentTimeMillis(), 36).toUpperCase());
         }
-        // product_code 为库表 NOT NULL 列：未传时取货号，并保证唯一（重复则追加序号）
+        // product_code 为库表 NOT NULL 列：未传时取货号
         if (!StringUtils.hasText(product.getProductCode())) {
             product.setProductCode(product.getProductCodeAlias());
         }
-        product.setProductCode(ensureUniqueProductCode(product.getProductCode()));
+        // 审计 E1（P0）：交互式建档**不再「重名即静默追加 -2 / -3 后缀」**。
+        // 取舍理由（按优先级）：
+        // ① 编码是用户可见、可被外部系统（条码/对账/接口）引用的业务主键，"唯一"是它的语义；
+        //    静默改写会让用户以为建的是 A、库里却是 A-2，且把编码唯一性失效这件事藏起来。
+        // ② 用户输入不可被系统偷偷改掉 —— 因此交互路径改为**明确拒绝**（400），
+        //    错误文案直接给出冲突的编码，由用户自己决定换编码还是去改已有档案。
+        // ③ 批量/导入建档（importFromExcel / importFromCsv）**与交互路径同口径**：
+        //    编码冲突即拒绝、该行不落库，由调用方把"第 N 行：编码 X 已存在"计入 errors 回传。
+        //    2026-10-02 口径返工（第二批指令 T3 / V11.584）：**不再自动追加 -2/-3 后缀** ——
+        //    静默改名会把"编码重复"这个应当暴露的问题掩盖成一批脏编码（本库已产生 44 条）。
+        // ⚠️ 唯一性以「同租户 + 未删除」为准：本 count 走 MyBatis-Plus，
+        //    租户插件会自动注入 tenant_id = 会话租户，与下方 V11.584.0 的部分唯一索引同口径。
+        assertProductCodeAvailable(product.getProductCode());
         // 验证分类是否存在
         if (product.getCategoryId() != null && product.getCategoryId() > 0) {
             ProductCategory category = productCategoryMapper.selectById(product.getCategoryId());
@@ -545,18 +602,25 @@ public class ProductServiceImpl extends ServiceImpl<ProductMapper, Product> impl
         return save(product);
     }
 
-    /** 商品编码唯一化：已存在时追加 -2、-3 … */
-    private String ensureUniqueProductCode(String code) {
+    /**
+     * 商品编码占用校验（审计 E1）：编码已存在即抛 400，**绝不静默改写用户输入**。
+     *
+     * <p>校验口径 = 同租户 + 未删除。{@code count} 经 MyBatis-Plus 执行，租户插件会自动补
+     * {@code tenant_id = 会话租户}；与 {@code V11.584.0} 的部分唯一索引
+     * {@code (tenant_id, product_code) WHERE deleted = 0} 完全一致，不存在"应用层查不到、
+     * 数据库层撞键"的口径差。</p>
+     *
+     * <p>⚠️ 已知边界：当编码与货号**都**为空、由系统按 {@code SP + 时间戳36进制} 生成时，
+     * 同一毫秒内的两次建档可能撞同一个生成值。此时同样报 400（提示该编码已存在），
+     * 用户改一下编码即可 —— 宁可让用户看见并重试，也不要在用户不知情的情况下换掉编码。</p>
+     */
+    private void assertProductCodeAvailable(String code) {
         if (!StringUtils.hasText(code)) {
-            return code;
+            return;
         }
-        String candidate = code;
-        int seq = 1;
-        while (this.count(new QueryWrapper<Product>().eq("product_code", candidate).eq("deleted", 0)) > 0) {
-            seq++;
-            candidate = code + "-" + seq;
+        if (this.count(new QueryWrapper<Product>().eq("product_code", code).eq("deleted", 0)) > 0) {
+            throw BusinessException.badRequest("编码 " + code + " 已存在，请更换商品编码或货号");
         }
-        return candidate;
     }
 
     @Override
@@ -663,11 +727,121 @@ public class ProductServiceImpl extends ServiceImpl<ProductMapper, Product> impl
         };
     }
 
+    // ══════════════════ 引用保护（审计 E3）：被引用的商品不得裸删 ══════════════════
+    //
+    // 统一判据（主数据通用）：
+    //   主数据只要被**任何业务表**引用 ⇒ 拒绝删除，抛 400 业务异常并说明"被谁引用"；
+    //   只有"零引用"的干净档案才允许删。想停用请走「停用」，不要删（删了就再也查不到历史归属）。
+    //
+    // 为什么是"动态发现"而不是手写清单：引用列由 information_schema 反查
+    // （全部 base table 的 product_id / product_code），施工期实测 79 张表、134 个引用列；
+    // 后续新增业务表会自动纳入保护，避免"新表忘了加校验"这类漏网。
+    //
+    // ⚠️ 排除两类，否则会误伤/误拦：
+    //   ① 视图（table_type <> 'BASE TABLE'）—— 视图不是数据，不构成引用；
+    //   ② 商品自身的附属子表（表名以 erp_product_ 开头：单位/条码/图片/等级价/属性/推荐/
+    //      关联/附件/屏蔽/组套/库位）—— 它们随主档同生共死，属于"商品的一部分"而非"引用商品"。
+    //
+    // ⚠️ 定位口径：product_id 是雪花 id（全局唯一）⇒ 直接按 id 查；
+    //    product_code 只在**租户内**唯一（见 V11.584.0 的部分唯一索引）⇒ 必须带 tenant_id 限定，
+    //    否则会被别的租户的同名编码挡住。施工期实测：带 product_code 的表都有 tenant_id，
+    //    所以这条限定永远能加上；product_id 列则无需限定。
+
+    /** 商品自身的附属子表前缀（随主档同生共死，不作为"被引用"的阻断理由） */
+    private static final String PRODUCT_CHILD_TABLE_PREFIX = "erp_product_";
+
+    /** 合法标识符（防止元数据被污染时拼出非法 SQL），与 MdCustomerController 同口径 */
+    private static final java.util.regex.Pattern REF_IDENT =
+            java.util.regex.Pattern.compile("^[a-z_][a-z0-9_]*$");
+
+    /** 阻断文案里最多列出多少个引用来源（其余折叠成"等"，避免一条报错刷满屏） */
+    private static final int REF_HIT_DISPLAY_LIMIT = 8;
+
+    /**
+     * 删除前校验：商品是否仍被业务数据引用；被引用即抛 400（阻断删除）。
+     *
+     * @param product 待删除商品（需要 id / product_code / tenant_id）
+     */
+    private void assertProductNotReferenced(Product product) {
+        if (product == null || product.getId() == null) {
+            return;
+        }
+        Long tenantId = product.getTenantId();
+        String code = product.getProductCode();
+
+        // ⚠️ 必须把引用列与 tenant_id 列的**实际类型**一起查出来：本库历史原因下有部分
+        //    product_id 建成了 varchar（实测 mall_product / mall_cart / erp_price_calculation_request），
+        //    直接绑 Long 会报 "operator does not exist: character varying = bigint"（500），
+        //    必须按列类型传参（varchar 列传字符串）。
+        List<Map<String, Object>> refs = jdbcTemplate.queryForList(
+                "SELECT c.table_name, c.column_name, c.data_type AS col_type, t.data_type AS tenant_type "
+                        + "FROM information_schema.columns c "
+                        + "JOIN information_schema.tables tb ON tb.table_schema = c.table_schema "
+                        + "  AND tb.table_name = c.table_name AND tb.table_type = 'BASE TABLE' "
+                        + "LEFT JOIN information_schema.columns t ON t.table_schema = 'public' "
+                        + "  AND t.table_name = c.table_name AND t.column_name = 'tenant_id' "
+                        + "WHERE c.table_schema = 'public' AND c.table_name <> 'erp_product' "
+                        + "AND c.column_name IN ('product_id','product_code')");
+
+        List<String> hits = new ArrayList<>();
+        for (Map<String, Object> ref : refs) {
+            String table = String.valueOf(ref.get("table_name"));
+            String column = String.valueOf(ref.get("column_name"));
+            if (!REF_IDENT.matcher(table).matches() || !REF_IDENT.matcher(column).matches()) {
+                continue;
+            }
+            if (table.startsWith(PRODUCT_CHILD_TABLE_PREFIX)) {
+                continue;
+            }
+            StringBuilder sql = new StringBuilder("SELECT count(*) FROM ").append(table)
+                    .append(" WHERE ").append(column).append(" = ?");
+            List<Object> args = new ArrayList<>();
+            if ("product_id".equals(column)) {
+                args.add(castRefValue(String.valueOf(ref.get("col_type")), product.getId()));
+            } else {
+                if (!StringUtils.hasText(code)) {
+                    continue;
+                }
+                args.add(code);
+                Object tenantType = ref.get("tenant_type");
+                if (tenantType == null || tenantId == null) {
+                    // 没有 tenant_id 列就没法把编码限定在本租户内 ⇒ 按编码比会跨租户误拦，跳过该列
+                    continue;
+                }
+                sql.append(" AND tenant_id = ?");
+                args.add(castRefValue(String.valueOf(tenantType), tenantId));
+            }
+            Integer n = jdbcTemplate.queryForObject(sql.toString(), Integer.class, args.toArray());
+            if (n != null && n > 0) {
+                hits.add(table + "（" + n + " 条）");
+            }
+        }
+        if (!hits.isEmpty()) {
+            String who = hits.size() > REF_HIT_DISPLAY_LIMIT
+                    ? String.join("、", hits.subList(0, REF_HIT_DISPLAY_LIMIT)) + " 等 " + hits.size() + " 处"
+                    : String.join("、", hits);
+            throw BusinessException.badRequest("商品「" + (code == null ? "" : code + " ")
+                    + (product.getProductName() == null ? "" : product.getProductName())
+                    + "」已被业务数据引用，不能删除；请改用「停用」。引用来源：" + who.trim());
+        }
+    }
+
+    /** 按列的**实际类型**把主键/租户 id 转成可绑定参数（历史库里可能建成 varchar） */
+    private static Object castRefValue(String dataType, Long id) {
+        String type = dataType == null ? "" : dataType.toLowerCase();
+        boolean textual = type.contains("char") || type.contains("text");
+        return textual ? String.valueOf(id) : id;
+    }
+
     @Override
     @Transactional(rollbackFor = Exception.class)
     public boolean batchDelete(List<Long> ids) {
         if (ids == null || ids.isEmpty()) {
             return false;
+        }
+        // 审计 E3：先整体校验引用，任一条被引用即整体拒绝（不静默跳过、不做半截删除）
+        for (Product p : listByIds(ids)) {
+            assertProductNotReferenced(p);
         }
         boolean ok = removeByIds(ids);
         // 级联软删商品授权（屏蔽客户）关系，避免商品授权子标签出现孤儿行
@@ -680,6 +854,10 @@ public class ProductServiceImpl extends ServiceImpl<ProductMapper, Product> impl
     @Override
     @Transactional(rollbackFor = Exception.class)
     public boolean removeById(java.io.Serializable id) {
+        // 审计 E3：被业务数据引用的商品一律拒绝裸删（本方法即 DELETE /erp/product/{id} 的唯一入口）
+        if (id != null) {
+            assertProductNotReferenced(getById(Long.valueOf(String.valueOf(id))));
+        }
         boolean ok = super.removeById(id);
         if (ok && id != null) {
             productShieldService.cancelByProductIds(
@@ -1019,7 +1197,15 @@ public class ProductServiceImpl extends ServiceImpl<ProductMapper, Product> impl
         return result;
     }
 
-    /** 按表头构建一行商品 + 基本单位 */
+    /**
+     * 按表头构建一行商品 + 基本单位。
+     *
+     * <p>⚠️ 审计 E1 修正：本方法原先把 {@code 货号} 直接写进 {@code product_code} 且**不做任何查重**
+     * （CSV 路径有查重、Excel 路径没有）——同一份 Excel 里出现重复货号时会直接落下重复编码，
+     * 而重复编码会让"按编码查商品"这类外部契约失效。现改为与 CSV 路径共用同一条规则
+     * {@link #assertProductCodeAvailable}：编码冲突即拒绝本行（不再自动追加 -2/-3 后缀），
+     * 由调用方计入 {@code errors} 回传给用户。</p>
+     */
     private void createImportedProduct(org.apache.poi.ss.usermodel.Row row,
                                        Map<String, Integer> headIndex, String productName) {
         Product product = new Product();
@@ -1049,6 +1235,8 @@ public class ProductServiceImpl extends ServiceImpl<ProductMapper, Product> impl
         if (product.getProductCodeAlias() == null || product.getProductCodeAlias().isEmpty()) {
             product.setProductCodeAlias("SP" + java.util.UUID.randomUUID().toString().replace("-", "").substring(0, 10).toUpperCase());
         }
+        // 2026-10-02 口径返工：冲突即拒绝（不再自动追加 -2/-3 后缀）
+        assertProductCodeAvailable(product.getProductCodeAlias());
         product.setProductCode(product.getProductCodeAlias());
         product.setProductType("SINGLE");
         product.setStatus("ENABLED");
@@ -1148,7 +1336,9 @@ public class ProductServiceImpl extends ServiceImpl<ProductMapper, Product> impl
                     if (!StringUtils.hasText(product.getProductCodeAlias())) {
                         product.setProductCodeAlias("SP" + java.util.UUID.randomUUID().toString().replace("-", "").substring(0, 10).toUpperCase());
                     }
-                    product.setProductCode(ensureUniqueProductCode(product.getProductCodeAlias()));
+                    // 2026-10-02 口径返工：冲突即拒绝（不再自动追加 -2/-3 后缀）
+                    assertProductCodeAvailable(product.getProductCodeAlias());
+                    product.setProductCode(product.getProductCodeAlias());
                     product.setProductType("SINGLE");
                     product.setStatus("ENABLED");
                     product.setMallShelfStatus(0);

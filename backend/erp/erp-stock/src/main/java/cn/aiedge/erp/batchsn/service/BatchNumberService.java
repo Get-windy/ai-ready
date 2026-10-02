@@ -149,14 +149,9 @@ public interface BatchNumberService extends IService<BatchNumber> {
         int page,
         int size
     );
-    
+
     /**
      * 查询批次可用数量
      */
     BigDecimal getAvailableQuantity(Long batchId);
-    
-    /**
-     * 查询批次预留数量
-     */
-    BigDecimal getReservedQuantity(Long batchId);
 }

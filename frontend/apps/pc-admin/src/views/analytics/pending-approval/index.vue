@@ -199,7 +199,8 @@
                 {{ record.bizDate }}
               </template>
               <template #actionCell="{ record }">
-                <a-button type="link" size="small" @click="openAudit(record)">审核</a-button>
+                <!-- 行级与批量同口径：按能力矩阵（docTypes.ts）渲染，不给「点了只弹不支持」的入口 -->
+                <a-button v-if="canDo(record.docTypeCode, 'approve')" type="link" size="small" @click="openAudit(record)">审核</a-button>
               </template>
             </BillDetailTable>
           </div>

@@ -103,4 +103,13 @@ public interface ContractService extends IService<Contract> {
     Integer calculateDaysRemaining(Long contractId);
 
     Boolean isExpiring(Long contractId, int days);
+
+    /**
+     * 删除合同（仅草稿可删，级联软删条款/附件/收付款计划/变更单）。
+     * Controller 原先直接 removeBatchByIds，非草稿合同也能被删且子表不级联。
+     */
+    void deleteContract(Long contractId);
+
+    /** 批量删除合同（逐个走 {@link #deleteContract(Long)}，同一事务） */
+    boolean deleteContracts(java.util.List<Long> ids);
 }

@@ -7,16 +7,21 @@ import cn.aiedge.erp.stock.entity.StockCostAdjust;
 import cn.aiedge.erp.stock.entity.StockCostAdjustItem;
 import cn.aiedge.erp.stock.mapper.StockCostAdjustItemMapper;
 import cn.aiedge.erp.stock.mapper.StockCostAdjustMapper;
+import cn.aiedge.erp.stock.mapper.StockMapper;
 import cn.aiedge.erp.stock.service.impl.StockCostAdjustServiceImpl;
 import cn.dev33.satoken.stp.StpUtil;
+import com.baomidou.mybatisplus.core.MybatisConfiguration;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
+import com.baomidou.mybatisplus.core.metadata.TableInfoHelper;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
+import org.apache.ibatis.builder.MapperBuilderAssistant;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.*;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.test.util.ReflectionTestUtils;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
@@ -37,6 +42,10 @@ class StockCostAdjustServiceImplTest {
 
     @Mock
     private StockCostAdjustItemMapper adjustItemMapper;
+
+    /** execute() 记账后要把调后成本价回写到 erp_stock.unit_price，这里补上库存 Mapper */
+    @Mock
+    private StockMapper stockMapper;
 
     @InjectMocks
     private StockCostAdjustServiceImpl adjustService;
@@ -70,6 +79,13 @@ class StockCostAdjustServiceImplTest {
         item.setOldCost(new BigDecimal("10.00"));
         item.setNewCost(new BigDecimal("12.00"));
         testItems.add(item);
+
+        // MP ServiceImpl 的 save/updateById/getById/page/list 都走基类 CrudRepository.baseMapper，
+        // @InjectMocks 只填本类声明的字段，故手工注入。
+        ReflectionTestUtils.setField(adjustService, "baseMapper", adjustMapper);
+        // pageDetail() 里 wrapper.select(StockCostAdjust::getId) 是立即解析列名的（不同于 like/eq 的延迟解析），
+        // 没有 TableInfo 缓存就会抛 "can not find lambda cache for this entity"；此处预热 MP 元信息缓存。
+        TableInfoHelper.initTableInfo(new MapperBuilderAssistant(new MybatisConfiguration(), ""), StockCostAdjust.class);
     }
 
     @Test
@@ -255,17 +271,22 @@ class StockCostAdjustServiceImplTest {
     @Test
     @DisplayName("完整状态流转")
     void testFullWorkflow() {
-        when(adjustMapper.selectById(1L)).thenReturn(testAdjust);
-        StockCostAdjust submitted = adjustService.submitForApproval(1L);
-        assertEquals(1, submitted.getStatus());
+        try (MockedStatic<StpUtil> stpUtil = mockStatic(StpUtil.class)) {
+            stpUtil.when(StpUtil::getLoginIdAsLong).thenReturn(100L);
+            stpUtil.when(StpUtil::getLoginId).thenReturn(100L);
 
-        testAdjust.setStatus(1);
-        StockCostAdjust approved = adjustService.approve(1L, 200L, null);
-        assertEquals(2, approved.getStatus());
+            when(adjustMapper.selectById(1L)).thenReturn(testAdjust);
+            StockCostAdjust submitted = adjustService.submitForApproval(1L);
+            assertEquals(1, submitted.getStatus());
 
-        testAdjust.setStatus(2);
-        when(adjustItemMapper.selectList(any(LambdaQueryWrapper.class))).thenReturn(testItems);
-        StockCostAdjust executed = adjustService.execute(1L);
-        assertEquals(3, executed.getStatus());
+            testAdjust.setStatus(1);
+            StockCostAdjust approved = adjustService.approve(1L, 200L, null);
+            assertEquals(2, approved.getStatus());
+
+            testAdjust.setStatus(2);
+            when(adjustItemMapper.selectList(any(LambdaQueryWrapper.class))).thenReturn(testItems);
+            StockCostAdjust executed = adjustService.execute(1L);
+            assertEquals(3, executed.getStatus());
+        }
     }
 }

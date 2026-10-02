@@ -1,6 +1,7 @@
 package cn.aiedge.erp.b2b.controller;
 
 import cn.aiedge.base.vo.Result;
+import cn.aiedge.common.exception.BusinessException;
 import cn.aiedge.erp.b2b.model.MallPopupAd;
 import cn.aiedge.erp.b2b.service.MallPopupAdService;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
@@ -74,6 +75,12 @@ public class MallAdminPopupAdController {
     @PutMapping("/{id}")
     @Operation(summary = "更新弹窗广告")
     public Result<Void> update(@PathVariable Long id, @RequestBody MallPopupAd popupAd) {
+        MallPopupAd exist = requireExist(id);
+        // ⚠️ 只有草稿可改：投放中的弹窗内容正在对客展示，编辑接口还能改图片/跳转/时间窗
+        //    ⇒ 改完立即生效、且没有留痕（审计 09 模块 P1）。要改先「下线」。
+        if (exist.getStatus() == null || exist.getStatus() != MallPopupAd.STATUS_DRAFT) {
+            throw BusinessException.badRequest("只有草稿状态的弹窗广告可以修改，请先下线");
+        }
         popupAd.setId(id);
         // 状态由发布/下线操作管理，不允许编辑接口直接修改
         popupAd.setStatus(null);
@@ -85,8 +92,21 @@ public class MallAdminPopupAdController {
     @DeleteMapping("/{id}")
     @Operation(summary = "删除弹窗广告")
     public Result<Void> delete(@PathVariable Long id) {
+        MallPopupAd exist = requireExist(id);
+        if (exist.getStatus() != null && exist.getStatus() == MallPopupAd.STATUS_ACTIVE) {
+            throw BusinessException.badRequest("投放中的弹窗广告不能删除，请先下线");
+        }
         mallPopupAdService.removeById(id);
         return Result.ok();
+    }
+
+    /** 取弹窗广告并断言存在（不存在时给 404，而不是静默返回成功） */
+    private MallPopupAd requireExist(Long id) {
+        MallPopupAd exist = mallPopupAdService.getById(id);
+        if (exist == null) {
+            throw BusinessException.notFound("弹窗广告不存在: " + id);
+        }
+        return exist;
     }
 
     @SaCheckPermission("mall:popup-ad:publish")
