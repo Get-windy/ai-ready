@@ -287,18 +287,10 @@ const handleQuickAction = (action: any) => {
     case 'order':
       router.push('/order')
       break
-    case 'report':
-      router.push('/report')
-      break
-    case 'scan':
-      router.push('/scan')
-      break
-    case 'expense':
-      router.push('/expense')
-      break
-    case 'leave':
-      router.push('/leave')
-      break
+    // 2026-10-02 T5/D6：report / scan / expense / leave 四个入口对应页面**后端无支撑**
+    // （纯本地假数据），已随路由一并摘除 ⇒ 这里不再保留跳转分支；
+    // 若日后补了后端能力，再按「接线」而不是「恢复假页面」的方式加回。
+
     case 'more':
       router.push('/more')
       break
@@ -329,7 +321,9 @@ const getOrderStatusType = (status: string): TagType => {
   return types[status] || 'default'
 }
 
-const goNotification = () => router.push('/notification')
+// 通知中心页已在 T5/D6 摘除（后端无 /api/notifications/**）：角标是真实待办数
+// （`/workflow/pending/count`），点击改去承载这些待办的「审批中心」，不再指向已删路由
+const goNotification = () => router.push('/approval')
 const goApproval = () => router.push('/approval')
 const goApprovalDetail = (item: any) => router.push(`/approval/${item.id}`)
 const goOrder = () => router.push('/order')

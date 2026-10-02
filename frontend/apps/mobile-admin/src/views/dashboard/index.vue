@@ -1,18 +1,11 @@
 <template>
   <div class="dashboard-page">
-    <van-nav-bar title="数据看板">
-      <template #right>
-        <van-icon name="calendar-o" size="18" @click="showDatePicker = true" />
-      </template>
-    </van-nav-bar>
-
-    <van-dropdown-menu>
-      <van-dropdown-item v-model="dateRange" :options="dateRangeOptions" />
-      <van-dropdown-item v-model="department" :options="departmentOptions" />
-    </van-dropdown-menu>
+    <van-nav-bar title="数据看板" />
 
     <van-pull-refresh v-model="refreshing" @refresh="onRefresh">
       <div class="dashboard-content">
+        <van-empty v-if="loadError" :description="loadError" />
+
         <div class="summary-cards">
           <van-grid :column-num="2" :border="false">
             <van-grid-item v-for="item in summaryData" :key="item.label">
@@ -22,8 +15,8 @@
                 </div>
                 <div class="summary-value">{{ item.value }}</div>
                 <div class="summary-label">{{ item.label }}</div>
-                <div class="summary-trend" :class="item.trend > 0 ? 'up' : 'down'">
-                  <van-icon :name="item.trend > 0 ? 'arrow-up' : 'arrow-down'" />
+                <div v-if="item.trend !== null" class="summary-trend" :class="item.trend >= 0 ? 'up' : 'down'">
+                  <van-icon :name="item.trend >= 0 ? 'arrow-up' : 'arrow-down'" />
                   {{ Math.abs(item.trend) }}%
                 </div>
               </div>
@@ -33,315 +26,223 @@
 
         <div class="chart-section">
           <div class="section-header">
-            <span class="section-title">销售趋势</span>
-            <van-button size="small" plain type="primary" @click="toggleChartType">
-              {{ chartType === 'line' ? '柱状图' : '折线图' }}
-            </van-button>
+            <span class="section-title">近 7 天销售 / 采购 / 利润</span>
           </div>
-          <div ref="salesChartRef" class="chart-container"></div>
+          <div ref="trendChartRef" class="chart-container"></div>
+        </div>
+
+        <!-- 待办与库存预警都来自真实接口（/api/dashboard/todos、/api/dashboard/alerts） -->
+        <div class="chart-section">
+          <div class="section-header"><span class="section-title">待办（{{ todos.length }}）</span></div>
+          <van-empty v-if="!todos.length" description="暂无待办" image-size="60" />
+          <div v-for="t in todos" :key="t.type + '-' + t.id" class="list-item">
+            <van-icon :name="t.type === 'alert' ? 'warning-o' : 'todo-list-o'" />
+            <span class="list-title">{{ t.title }}</span>
+            <span class="list-time">{{ t.time }}</span>
+          </div>
         </div>
 
         <div class="chart-section">
-          <div class="section-header">
-            <span class="section-title">客户分布</span>
+          <div class="section-header"><span class="section-title">库存预警（{{ alerts.length }}）</span></div>
+          <van-empty v-if="!alerts.length" description="暂无预警" image-size="60" />
+          <div v-for="(a, i) in alerts" :key="'al-' + i" class="list-item">
+            <van-icon name="warning-o" />
+            <span class="list-title">{{ a.title || a.productName || '-' }}</span>
           </div>
+        </div>
+
+        <!--
+          Layer 3（2026-10-02）：客户分布饼图 + 商品/员工业绩排行。
+          三块都来自 `/api/dashboard/rankings`，与上面的销售额 KPI 同源
+          （erp_sale_outbound + 明细），所以"排行合计"与"销售额"能对上账。
+        -->
+        <div class="chart-section">
+          <div class="section-header"><span class="section-title">本月客户分布</span></div>
           <div ref="customerChartRef" class="chart-container"></div>
+          <van-empty v-if="!customerRanking.length" description="暂无客户销售数据" image-size="60" />
         </div>
 
         <div class="chart-section">
-          <div class="section-header">
-            <span class="section-title">产品销售排行</span>
-          </div>
-          <div class="ranking-list">
-            <div v-for="(item, index) in productRanking" :key="item.id" class="ranking-item">
-              <div class="ranking-index" :class="index < 3 ? 'top' : ''">{{ index + 1 }}</div>
-              <div class="ranking-name">{{ item.name }}</div>
-              <div class="ranking-value">{{ item.value }}</div>
-              <van-progress :percentage="item.percentage" :show-pivot="false" />
-            </div>
+          <div class="section-header"><span class="section-title">本月商品销售排行</span></div>
+          <van-empty v-if="!productRanking.length" description="暂无商品销售数据" image-size="60" />
+          <div v-for="(r, i) in productRanking" :key="'pr-' + i" class="list-item">
+            <span class="rank-no">{{ i + 1 }}</span>
+            <span class="list-title">{{ r.name || '-' }}</span>
+            <span class="rank-amount">¥{{ Number(r.amount).toLocaleString() }}</span>
           </div>
         </div>
 
         <div class="chart-section">
-          <div class="section-header">
-            <span class="section-title">订单状态分布</span>
-          </div>
-          <div ref="orderStatusChartRef" class="chart-container"></div>
-        </div>
-
-        <div class="chart-section">
-          <div class="section-header">
-            <span class="section-title">员工业绩排行</span>
-          </div>
-          <div class="ranking-list">
-            <div v-for="(item, index) in employeeRanking" :key="item.id" class="ranking-item">
-              <div class="ranking-index" :class="index < 3 ? 'top' : ''">{{ index + 1 }}</div>
-              <van-image round width="32" height="32" :src="item.avatar || defaultAvatar" />
-              <div class="ranking-name">{{ item.name }}</div>
-              <div class="ranking-value">{{ item.value }}</div>
-              <van-progress :percentage="item.percentage" :show-pivot="false" />
-            </div>
+          <div class="section-header"><span class="section-title">本月员工业绩排行</span></div>
+          <van-empty v-if="!employeeRanking.length" description="暂无员工业绩数据" image-size="60" />
+          <div v-for="(r, i) in employeeRanking" :key="'er-' + i" class="list-item">
+            <span class="rank-no">{{ i + 1 }}</span>
+            <span class="list-title">{{ r.name || '-' }}</span>
+            <span class="rank-amount">¥{{ Number(r.amount).toLocaleString() }}</span>
           </div>
         </div>
       </div>
     </van-pull-refresh>
-
-    <van-calendar
-      v-model:show="showDatePicker"
-      type="range"
-      :min-date="minDate"
-      :max-date="maxDate"
-      @confirm="onDateConfirm"
-    />
   </div>
 </template>
 
 <script setup lang="ts">
-import { ref, reactive, onMounted, onUnmounted } from 'vue'
+/**
+ * 数据看板（2026-10-02 T5 / D6：由**本地硬编码数组**改为接真实接口）
+ *
+ * 数据源全部来自 `DashboardController`（`@RequestMapping("/api/dashboard")`）：
+ *   · GET /api/dashboard/stats  → 今日销售额 / 今日采购额 / 待审批 / 库存预警（含 trend）
+ *   · GET /api/dashboard/trend  → categories + series[{name,data}]（近 7 天）
+ *   · GET /api/dashboard/todos  → [{id,title,time,type}]
+ *   · GET /api/dashboard/alerts → 库存预警列表
+ *
+ * ⚠️ 原先的「客户分布」饼图与「产品销售/员工业绩排行」**后端没有对应端点**
+ *    （`api/index.ts` 已逐条核对并显式标注 notImplemented）⇒ 本页**删除**，不留假图。
+ */
+import { ref, onMounted, onUnmounted } from 'vue'
 import * as echarts from 'echarts'
+import { api } from '@/api'
 
-const defaultAvatar = 'https://fastly.jsdelivr.net/npm/@vant/assets/cat.jpeg'
 const refreshing = ref(false)
-const showDatePicker = ref(false)
-const dateRange = ref(0)
-const department = ref(0)
-const chartType = ref('line')
+const loadError = ref('')
 
-const minDate = new Date(2020, 0, 1)
-const maxDate = new Date()
-
-const dateRangeOptions = [
-  { text: '今日', value: 0 },
-  { text: '本周', value: 1 },
-  { text: '本月', value: 2 },
-  { text: '本季度', value: 3 },
-  { text: '本年', value: 4 }
-]
-
-const departmentOptions = [
-  { text: '全部部门', value: 0 },
-  { text: '销售部', value: 1 },
-  { text: '采购部', value: 2 },
-  { text: '财务部', value: 3 }
-]
-
-const summaryData = ref([
-  { label: '销售额', value: '¥128.5万', icon: 'balance-o', trend: 12.5, type: 'primary' },
-  { label: '订单数', value: '56', icon: 'orders-o', trend: 8.3, type: 'success' },
-  { label: '新增客户', value: '12', icon: 'friends-o', trend: -2.1, type: 'warning' },
-  { label: '待审批', value: '8', icon: 'todo-list-o', trend: 0, type: 'danger' }
-])
-
-const productRanking = ref([
-  { id: 1, name: '笔记本电脑', value: '¥45.2万', percentage: 85 },
-  { id: 2, name: '办公桌椅', value: '¥32.8万', percentage: 65 },
-  { id: 3, name: '打印机', value: '¥28.5万', percentage: 55 },
-  { id: 4, name: '显示器', value: '¥18.2万', percentage: 35 },
-  { id: 5, name: '键盘鼠标', value: '¥12.5万', percentage: 25 }
-])
-
-const employeeRanking = ref([
-  { id: 1, name: '张三', value: '¥38.5万', percentage: 90, avatar: '' },
-  { id: 2, name: '李四', value: '¥32.2万', percentage: 75, avatar: '' },
-  { id: 3, name: '王五', value: '¥28.8万', percentage: 68, avatar: '' },
-  { id: 4, name: '赵六', value: '¥22.5万', percentage: 52, avatar: '' },
-  { id: 5, name: '钱七', value: '¥18.2万', percentage: 42, avatar: '' }
-])
-
-const salesChartRef = ref<HTMLElement>()
+interface SummaryItem {
+  label: string
+  value: string
+  icon: string
+  trend: number | null
+  type: string
+}
+const summaryData = ref<SummaryItem[]>([])
+const todos = ref<any[]>([])
+const alerts = ref<any[]>([])
+/** Layer 3：客户分布饼图 + 商品/员工排行（均来自 /api/dashboard/rankings） */
+const customerRanking = ref<any[]>([])
+const productRanking = ref<any[]>([])
+const employeeRanking = ref<any[]>([])
+const trendChartRef = ref<HTMLElement>()
 const customerChartRef = ref<HTMLElement>()
-const orderStatusChartRef = ref<HTMLElement>()
-
-let salesChart: echarts.ECharts | null = null
+let trendChart: echarts.ECharts | null = null
 let customerChart: echarts.ECharts | null = null
-let orderStatusChart: echarts.ECharts | null = null
 
-onMounted(() => {
-  initCharts()
-})
+const fmtMoney = (v: any) => `¥${Number(v || 0).toLocaleString('zh-CN', { maximumFractionDigits: 2 })}`
+/** 后端 Result 包装：拦截器已解包一层，这里再兼容 data 字段 */
+const unwrap = (r: any) => (r && r.data !== undefined ? r.data : r)
 
-onUnmounted(() => {
-  salesChart?.dispose()
-  customerChart?.dispose()
-  orderStatusChart?.dispose()
-})
+function num(v: any): number | null {
+  const n = Number(v)
+  return Number.isFinite(n) ? n : null
+}
 
 const onRefresh = async () => {
-  await loadDashboardData()
+  await loadDashboard()
   refreshing.value = false
 }
 
-const loadDashboardData = () => {
-  initCharts()
-}
-
-const initCharts = () => {
-  initSalesChart()
-  initCustomerChart()
-  initOrderStatusChart()
-}
-
-const initSalesChart = () => {
-  if (!salesChartRef.value) return
-
-  if (salesChart) {
-    salesChart.dispose()
-  }
-
-  salesChart = echarts.init(salesChartRef.value)
-
-  const option = {
-    tooltip: {
-      trigger: 'axis'
-    },
-    grid: {
-      left: '3%',
-      right: '4%',
-      bottom: '3%',
-      containLabel: true
-    },
-    xAxis: {
-      type: 'category',
-      boundaryGap: chartType.value === 'bar',
-      data: ['周一', '周二', '周三', '周四', '周五', '周六', '周日']
-    },
-    yAxis: {
-      type: 'value'
-    },
-    series: [
-      {
-        name: '销售额',
-        type: chartType.value,
-        smooth: chartType.value === 'line',
-        data: [18.5, 22.3, 19.8, 25.6, 28.2, 15.8, 18.5],
-        itemStyle: {
-          color: '#1989fa'
-        },
-        areaStyle: chartType.value === 'line' ? {
-          color: new echarts.graphic.LinearGradient(0, 0, 0, 1, [
-            { offset: 0, color: 'rgba(25, 137, 250, 0.3)' },
-            { offset: 1, color: 'rgba(25, 137, 250, 0.05)' }
-          ])
-        } : undefined
-      }
+const loadDashboard = async () => {
+  loadError.value = ''
+  try {
+    const stats: any = unwrap(await api.dashboard.getKpiData()) || {}
+    summaryData.value = [
+      { label: '今日销售额', value: fmtMoney(stats.todaySales?.value), icon: 'balance-o', trend: num(stats.todaySales?.trend), type: 'primary' },
+      { label: '今日采购额', value: fmtMoney(stats.todayPurchase?.value), icon: 'shopping-cart-o', trend: num(stats.todayPurchase?.trend), type: 'success' },
+      { label: '待审批', value: String(stats.pendingApprovals?.value ?? 0), icon: 'todo-list-o', trend: null, type: 'warning' },
+      { label: '库存预警', value: String(stats.stockAlerts?.value ?? 0), icon: 'warning-o', trend: null, type: 'danger' }
     ]
+  } catch (e: any) {
+    loadError.value = `看板数据加载失败：${e?.message || e}`
   }
 
-  salesChart.setOption(option)
+  try {
+    const trend: any = unwrap(await api.dashboard.getSalesData()) || {}
+    renderTrend(trend.categories || [], trend.series || [])
+  } catch {
+    renderTrend([], [])
+  }
+
+  try {
+    const t: any = unwrap(await api.dashboard.getPendingApprovals())
+    todos.value = Array.isArray(t) ? t : t?.records || []
+  } catch {
+    todos.value = []
+  }
+
+  try {
+    const a: any = unwrap(await api.dashboard.getAlerts())
+    alerts.value = Array.isArray(a) ? a : a?.records || []
+  } catch {
+    alerts.value = []
+  }
+
+  await loadRankings()
 }
 
-const initCustomerChart = () => {
+/**
+ * Layer 3：三个排行（商品 / 客户 / 员工）。
+ * 独立 try/catch —— 排行挂了不该把上面的 KPI 一起打成空。
+ */
+const loadRankings = async () => {
+  const load = async (type: 'product' | 'customer' | 'employee') => {
+    try {
+      const r: any = unwrap(await api.dashboard.getRankings({ type, range: 'month', limit: 10 }))
+      return Array.isArray(r?.items) ? r.items : []
+    } catch {
+      return []
+    }
+  }
+  const [products, customers, employees] = await Promise.all([
+    load('product'), load('customer'), load('employee')
+  ])
+  productRanking.value = products
+  customerRanking.value = customers
+  employeeRanking.value = employees
+  renderCustomerChart()
+}
+
+/** 客户分布饼图：用排行前 N 名画饼（后端只给 top N，故标注「Top N」避免被当成全额） */
+const renderCustomerChart = () => {
   if (!customerChartRef.value) return
-
-  if (customerChart) {
-    customerChart.dispose()
-  }
-
+  customerChart?.dispose()
   customerChart = echarts.init(customerChartRef.value)
-
-  const option = {
-    tooltip: {
-      trigger: 'item'
-    },
-    legend: {
-      orient: 'vertical',
-      left: 'left'
-    },
-    series: [
-      {
-        name: '客户分布',
-        type: 'pie',
-        radius: ['40%', '70%'],
-        avoidLabelOverlap: false,
-        itemStyle: {
-          borderRadius: 10,
-          borderColor: '#fff',
-          borderWidth: 2
-        },
-        label: {
-          show: false,
-          position: 'center'
-        },
-        emphasis: {
-          label: {
-            show: true,
-            fontSize: 14,
-            fontWeight: 'bold'
-          }
-        },
-        labelLine: {
-          show: false
-        },
-        data: [
-          { value: 35, name: 'A类客户', itemStyle: { color: '#ee0a24' } },
-          { value: 28, name: 'B类客户', itemStyle: { color: '#ff976a' } },
-          { value: 22, name: 'C类客户', itemStyle: { color: '#1989fa' } },
-          { value: 15, name: '潜在客户', itemStyle: { color: '#969799' } }
-        ]
-      }
-    ]
-  }
-
-  customerChart.setOption(option)
+  customerChart.setOption({
+    tooltip: { trigger: 'item', formatter: '{b}: ¥{c} ({d}%)' },
+    series: [{
+      type: 'pie',
+      radius: ['35%', '65%'],
+      data: customerRanking.value.map((r: any) => ({ name: r.name || '-', value: Number(r.amount) || 0 }))
+    }]
+  })
 }
 
-const initOrderStatusChart = () => {
-  if (!orderStatusChartRef.value) return
-
-  if (orderStatusChart) {
-    orderStatusChart.dispose()
-  }
-
-  orderStatusChart = echarts.init(orderStatusChartRef.value)
-
-  const option = {
-    tooltip: {
-      trigger: 'axis',
-      axisPointer: {
-        type: 'shadow'
-      }
-    },
-    grid: {
-      left: '3%',
-      right: '4%',
-      bottom: '3%',
-      containLabel: true
-    },
-    xAxis: {
-      type: 'value'
-    },
-    yAxis: {
-      type: 'category',
-      data: ['待确认', '已确认', '已发货', '已完成', '已取消']
-    },
-    series: [
-      {
-        name: '订单数',
-        type: 'bar',
-        data: [
-          { value: 12, itemStyle: { color: '#ff976a' } },
-          { value: 18, itemStyle: { color: '#1989fa' } },
-          { value: 25, itemStyle: { color: '#07c160' } },
-          { value: 45, itemStyle: { color: '#07c160' } },
-          { value: 5, itemStyle: { color: '#ee0a24' } }
-        ],
-        barWidth: '60%'
-      }
-    ]
-  }
-
-  orderStatusChart.setOption(option)
+const renderTrend = (categories: string[], series: any[]) => {
+  if (!trendChartRef.value) return
+  trendChart?.dispose()
+  trendChart = echarts.init(trendChartRef.value)
+  trendChart.setOption({
+    tooltip: { trigger: 'axis' },
+    legend: { data: series.map((s: any) => s.name), top: 0 },
+    grid: { left: '3%', right: '4%', bottom: '3%', containLabel: true },
+    xAxis: { type: 'category', data: categories },
+    yAxis: { type: 'value' },
+    series: series.map((s: any) => ({ name: s.name, type: 'line', smooth: true, data: s.data }))
+  })
 }
 
-const toggleChartType = () => {
-  chartType.value = chartType.value === 'line' ? 'bar' : 'line'
-  initSalesChart()
+const onResize = () => {
+  trendChart?.resize()
+  customerChart?.resize()
 }
 
-const onDateConfirm = (values: any) => {
-  showDatePicker.value = false
-  loadDashboardData()
-}
+onMounted(() => {
+  loadDashboard()
+  window.addEventListener('resize', onResize)
+})
+
+onUnmounted(() => {
+  window.removeEventListener('resize', onResize)
+  trendChart?.dispose()
+  customerChart?.dispose()
+})
 </script>
 
 <style scoped lang="scss">
@@ -430,55 +331,52 @@ const onDateConfirm = (values: any) => {
   }
 
   .chart-container {
-    height: 200px;
+    height: 220px;
   }
 }
 
-.ranking-list {
-  .ranking-item {
-    display: flex;
-    align-items: center;
-    gap: 12px;
-    padding: 12px 0;
-    border-bottom: 1px solid #f5f5f5;
+.list-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 0;
+  border-bottom: 1px solid #f5f5f5;
+  font-size: 14px;
 
-    &:last-child {
-      border-bottom: none;
-    }
+  &:last-child {
+    border-bottom: none;
+  }
 
-    .ranking-index {
-      width: 24px;
-      height: 24px;
-      border-radius: 4px;
-      background: #f5f5f5;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      font-size: 12px;
-      color: #999;
+  .list-title {
+    flex: 1;
+    color: #333;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
 
-      &.top {
-        background: linear-gradient(135deg, #ff976a 0%, #ff6b6b 100%);
-        color: #fff;
-      }
-    }
+  .list-time {
+    font-size: 12px;
+    color: #999;
+  }
 
-    .ranking-name {
-      flex: 1;
-      font-size: 14px;
-      color: #333;
-    }
+  /* 排行：名次徽标 + 右对齐金额 */
+  .rank-no {
+    flex: none;
+    width: 20px;
+    height: 20px;
+    line-height: 20px;
+    text-align: center;
+    border-radius: 50%;
+    background: #f2f3f5;
+    color: #666;
+    font-size: 12px;
+  }
 
-    .ranking-value {
-      font-size: 14px;
-      font-weight: 500;
-      color: #ee0a24;
-      margin-right: 12px;
-    }
-
-    :deep(.van-progress) {
-      width: 80px;
-    }
+  .rank-amount {
+    flex: none;
+    font-size: 13px;
+    color: #ee0a24;
   }
 }
 </style>

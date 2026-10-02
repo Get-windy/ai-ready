@@ -2,7 +2,7 @@
 import { ref, onMounted, computed } from 'vue'
 import { useRouter, useRoute } from 'vue-router'
 import { NavBar, Form, Field, Button, CellGroup, Popup, showLoadingToast, closeToast, showToast, Dialog } from 'vant'
-import { api } from '@/api'
+import { api, unwrap } from '@/api'
 
 const router = useRouter()
 const route = useRoute()
@@ -10,35 +10,42 @@ const route = useRoute()
 const customerId = computed(() => route.params.id as string)
 
 const form = ref({
-  followUpType: '',
+  followUpType: undefined as number | undefined,
   content: '',
   nextAction: '',
   nextFollowUpDate: '',
-  followUpResult: '',
-  opportunityId: '',
-  leadId: ''
+  followUpResult: undefined as number | undefined
 })
 
 const showDatePicker = ref(false)
 const showTypePicker = ref(false)
+const showResultPicker = ref(false)
 const loading = ref(false)
 
+/**
+ * 值域必须是**后端 Integer 口径**（`CustomerFollowUp.followUpType/followUpResult` 是 Integer）。
+ * 原先这里是自造的字符串枚举（phone/visit/…、interested/…），提交必被类型转换拒绝 ——
+ * 现对齐 pc-admin `views/crm/customer-follow/index.vue` 的真值域：
+ *   followUpType：1=电话 2=拜访 3=邮件 4=微信 5=其他
+ *   followUpResult：1=有意向 2=无意向 3=待跟进
+ */
 const followUpTypes = [
-  { text: '电话沟通', value: 'phone' },
-  { text: '上门拜访', value: 'visit' },
-  { text: '邮件联系', value: 'email' },
-  { text: '微信沟通', value: 'wechat' },
-  { text: '会议洽谈', value: 'meeting' },
-  { text: '其他方式', value: 'other' }
+  { text: '电话', value: 1 },
+  { text: '拜访', value: 2 },
+  { text: '邮件', value: 3 },
+  { text: '微信', value: 4 },
+  { text: '其他', value: 5 }
 ]
 
 const followUpResults = [
-  { text: '有意向', value: 'interested' },
-  { text: '暂无意向', value: 'not_interested' },
-  { text: '需要跟进', value: 'need_follow' },
-  { text: '已成交', value: 'closed' },
-  { text: '已流失', value: 'lost' }
+  { text: '有意向', value: 1 },
+  { text: '无意向', value: 2 },
+  { text: '待跟进', value: 3 }
 ]
+
+/** 只读字段要显示中文，不能直接绑 Integer（否则框里是 "1"） */
+const typeText = computed(() => followUpTypes.find(t => t.value === form.value.followUpType)?.text || '')
+const resultText = computed(() => followUpResults.find(r => r.value === form.value.followUpResult)?.text || '')
 
 const customerInfo = ref<any>(null)
 
@@ -50,19 +57,15 @@ const loadCustomerInfo = async () => {
   showLoadingToast({ message: '加载中...', forbidClick: true })
   
   try {
-    const res = await api.customer.getDetail(customerId.value)
-    customerInfo.value = res.data
+    // 取载荷统一走 `unwrap`：本模块拦截器返回的是信封（`{code,message,data}`），
+    // 与 pc-admin 已解包的约定相反 —— 硬写 `.data` 或硬不写，改天都会静默拿到 undefined。
+    customerInfo.value = unwrap(await api.customer.getDetail(customerId.value))
   } finally {
     closeToast()
   }
 }
 
-const handleTypeConfirm = ({ selectedValues }) => {
-  form.value.followUpType = selectedValues[0]
-  showTypePicker.value = false
-}
-
-const handleDateConfirm = ({ selectedValues }) => {
+const handleDateConfirm = ({ selectedValues }: { selectedValues: string[] }) => {
   form.value.nextFollowUpDate = selectedValues.join('-')
   showDatePicker.value = false
 }
@@ -83,13 +86,17 @@ const handleSubmit = async () => {
   
   try {
     // CustomerController:239 POST /api/crm/customer/{customerId}/follow
-    // ⚠️ 后端 CustomerFollowUp.followUpType / followUpResult 为 Integer，
-    //    移动端表单用的是字符串枚举（phone/visit/...、interested/...），二者尚无官方映射表，
-    //    直接提交会被后端类型转换拒绝 —— 此处不做假成功，保留原样提交并如实报错，待后端/字典确认映射后补齐。
-    await api.customer.addFollowUp(customerId.value, {
-      ...form.value,
-      customerId: customerId.value
-    })
+    // 只提交**确有值**的字段：空串打进 `LocalDate nextFollowUpDate` 之类会被类型转换拒，
+    // 而未填的可选项本就该缺席（后端字段可空）。
+    const payload: Record<string, unknown> = {
+      followUpType: form.value.followUpType,
+      content: form.value.content
+    }
+    if (form.value.followUpResult !== undefined) payload.followUpResult = form.value.followUpResult
+    if (form.value.nextAction) payload.nextAction = form.value.nextAction
+    if (form.value.nextFollowUpDate) payload.nextFollowUpDate = form.value.nextFollowUpDate
+
+    await api.customer.addFollowUp(customerId.value, payload)
     showToast({ type: 'success', message: '跟进记录已保存' })
     router.back()
   } catch (e: any) {
@@ -127,7 +134,7 @@ const goBack = () => {
       <Form @submit="handleSubmit">
         <CellGroup inset>
           <Field
-            v-model="form.followUpType"
+            :model-value="typeText"
             label="跟进方式"
             placeholder="请选择跟进方式"
             readonly
@@ -146,11 +153,12 @@ const goBack = () => {
           />
           
           <Field
-            v-model="form.followUpResult"
+            :model-value="resultText"
             label="跟进结果"
             placeholder="请选择跟进结果"
             readonly
             is-link
+            @click="showResultPicker = true"
           />
           
           <Field
@@ -209,9 +217,33 @@ const goBack = () => {
       </div>
     </Popup>
     
-    <Popup 
-      v-model:show="showDatePicker" 
-      position="bottom" 
+    <Popup
+      v-model:show="showResultPicker"
+      position="bottom"
+      round
+    >
+      <div class="picker-content">
+        <div class="picker-header">
+          <span>选择跟进结果</span>
+          <Button size="small" @click="showResultPicker = false">确定</Button>
+        </div>
+        <div class="picker-options">
+          <div
+            v-for="result in followUpResults"
+            :key="result.value"
+            class="picker-option"
+            :class="{ active: form.followUpResult === result.value }"
+            @click="form.followUpResult = result.value; showResultPicker = false"
+          >
+            {{ result.text }}
+          </div>
+        </div>
+      </div>
+    </Popup>
+
+    <Popup
+      v-model:show="showDatePicker"
+      position="bottom"
       round
     >
       <DatetimePicker

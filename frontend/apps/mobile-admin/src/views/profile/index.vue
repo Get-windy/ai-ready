@@ -8,7 +8,6 @@
         width="80"
         height="80"
         :src="userInfo.avatar || defaultAvatar"
-        @click="changeAvatar"
       />
       <div class="user-name">{{ userInfo.name }}</div>
       <div class="user-role">{{ userInfo.roleName }}</div>
@@ -18,37 +17,15 @@
     <van-cell-group inset title="个人信息">
       <van-cell title="用户名" :value="userInfo.username" />
       <van-cell title="姓名" :value="userInfo.name" />
-      <van-cell title="手机号" :value="userInfo.phone" is-link @click="editPhone" />
-      <van-cell title="邮箱" :value="userInfo.email" is-link @click="editEmail" />
+      <van-cell title="手机号" :value="userInfo.phone" />
+      <van-cell title="邮箱" :value="userInfo.email" />
       <van-cell title="部门" :value="userInfo.department" />
-      <van-cell title="职位" :value="userInfo.position" />
-    </van-cell-group>
-
-    <van-cell-group inset title="工作统计">
-      <van-grid :column-num="4" :border="false">
-        <van-grid-item>
-          <div class="stat-value">{{ userInfo.orderCount }}</div>
-          <div class="stat-label">订单数</div>
-        </van-grid-item>
-        <van-grid-item>
-          <div class="stat-value">{{ userInfo.customerCount }}</div>
-          <div class="stat-label">客户数</div>
-        </van-grid-item>
-        <van-grid-item>
-          <div class="stat-value">{{ userInfo.salesAmount }}</div>
-          <div class="stat-label">销售额</div>
-        </van-grid-item>
-        <van-grid-item>
-          <div class="stat-value">{{ userInfo.approvalCount }}</div>
-          <div class="stat-label">审批数</div>
-        </van-grid-item>
-      </van-grid>
+      <van-cell title="角色" :value="userInfo.roleName" />
     </van-cell-group>
 
     <van-cell-group inset title="常用功能">
       <van-cell title="修改密码" is-link @click="changePassword" />
-      <van-cell title="消息通知" is-link :value="notificationCount" @click="goNotification" />
-      <van-cell title="我的审批" is-link @click="goMyApproval" />
+      <van-cell title="我的审批" is-link :value="pendingCount > 0 ? String(pendingCount) : ''" @click="goMyApproval" />
       <van-cell title="我的订单" is-link @click="goMyOrder" />
       <van-cell title="我的客户" is-link @click="goMyCustomer" />
     </van-cell-group>
@@ -56,14 +33,11 @@
     <van-cell-group inset title="系统设置">
       <van-cell title="语言设置" is-link :value="language" @click="showLanguagePicker = true" />
       <van-cell title="主题设置" is-link :value="theme" @click="showThemePicker = true" />
-      <van-cell title="通知设置" is-link @click="goNotificationSettings" />
       <van-cell title="清除缓存" is-link @click="clearCache" />
     </van-cell-group>
 
     <van-cell-group inset title="其他">
-      <van-cell title="帮助中心" is-link @click="goHelp" />
       <van-cell title="关于我们" is-link @click="goAbout" />
-      <van-cell title="意见反馈" is-link @click="goFeedback" />
     </van-cell-group>
 
     <div class="logout-btn">
@@ -93,14 +67,13 @@
 <script setup lang="ts">
 import { ref, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
-import { showConfirmDialog, showSuccessToast, showToast, showDialog } from 'vant'
-import { useUserStore } from '@/stores/user'
+import { showConfirmDialog, showSuccessToast } from 'vant'
+import { api, unwrap } from '@/api'
 
 const router = useRouter()
-const userStore = useUserStore()
 
 const defaultAvatar = 'https://fastly.jsdelivr.net/npm/@vant/assets/cat.jpeg'
-const notificationCount = ref(5)
+const pendingCount = ref(0)
 const language = ref('简体中文')
 const theme = ref('浅色模式')
 const showLanguagePicker = ref(false)
@@ -118,50 +91,64 @@ const themeOptions = [
   { text: '跟随系统', value: 'auto' }
 ]
 
+/**
+ * 2026-10-02 T5 接线：本页原先 `userInfo` 是**写死的假资料**（张三/销售部/销售经理 +
+ * 四个假工作统计），且读的是 `userStore.userInfo` —— 这个属性**根本不存在**
+ * （store 暴露的是 `user`），所以连"覆盖假数据"那一步都没生效。
+ *
+ * 现改读真实端点 `GET /api/profile`（ProfileController:33），并删除三处**无后端能力**的内容：
+ *   · 「工作统计」四个数 —— `GET /api/user-statistics` 一类端点不存在（api/index.ts 已标 notImplemented）；
+ *   · 头像上传 —— `POST /api/profile/avatar` 只是拼了个 URL 字符串返回，**文件并不落盘**
+ *     （后端注释自认"简单实现，生产应使用 OSS/MinIO"），接上等于显示一个必然 404 的头像；
+ *   · 「消息通知 / 通知设置 / 帮助中心 / 意见反馈」—— 对应页面与路由都已移除（T5/D6）。
+ * 「我的审批」的角标改用真实待办数（WorkflowController:358 `/workflow/pending/count`）。
+ */
 const userInfo = ref({
-  id: 1,
-  name: '张三',
-  username: 'zhangsan',
-  phone: '138****1234',
-  email: 'zhangsan@example.com',
-  department: '销售部',
-  position: '销售经理',
-  roleName: '管理员',
-  avatar: '',
-  orderCount: 28,
-  customerCount: 15,
-  salesAmount: '¥258万',
-  approvalCount: 12
+  id: '',
+  name: '',
+  username: '',
+  phone: '',
+  email: '',
+  department: '',
+  roleName: '',
+  avatar: ''
 })
 
-onMounted(() => {
-  loadUserInfo()
-})
+const dash = (v: any) => (v === null || v === undefined || v === '' ? '—' : String(v))
 
-const loadUserInfo = () => {
-  if (userStore.userInfo) {
-    userInfo.value = { ...userInfo.value, ...userStore.userInfo }
+const loadUserInfo = async () => {
+  try {
+    const p: any = unwrap(await api.user.getInfo())
+    if (!p) return
+    const roles: string[] = Array.isArray(p.roleNames) ? p.roleNames : []
+    userInfo.value = {
+      id: String(p.id ?? ''),
+      name: dash(p.nickname),
+      username: dash(p.username),
+      phone: dash(p.phone),
+      email: dash(p.email),
+      department: p.deptName ? String(p.deptName) : '—',
+      roleName: roles.length ? roles.join(' / ') : '—',
+      avatar: p.avatar || ''
+    }
+  } catch (e) {
+    console.warn('[移动端个人中心] 资料加载失败', e)
+  }
+
+  // 待办角标独立 try/catch：拿不到不该影响资料展示
+  try {
+    const c: any = unwrap(await api.approval.getPendingCount())
+    pendingCount.value = Number(c?.count ?? c ?? 0) || 0
+  } catch (e) {
+    console.warn('[移动端个人中心] 待办数加载失败', e)
+    pendingCount.value = 0
   }
 }
 
-const changeAvatar = () => {
-  const input = document.createElement('input'); input.type = 'file'; input.accept = 'image/*'; input.onchange = (e) => { const f = e.target?.files?.[0]; if (f) { showToast('头像更新成功') } }; input.click()
-}
-
-const editPhone = () => {
-  router.push('/profile/edit-phone')
-}
-
-const editEmail = () => {
-  router.push('/profile/edit-email')
-}
+onMounted(loadUserInfo)
 
 const changePassword = () => {
   router.push('/profile/change-password')
-}
-
-const goNotification = () => {
-  router.push('/notification')
 }
 
 const goMyApproval = () => {
@@ -174,10 +161,6 @@ const goMyOrder = () => {
 
 const goMyCustomer = () => {
   router.push('/customer')
-}
-
-const goNotificationSettings = () => {
-  router.push('/settings/notification')
 }
 
 const clearCache = async () => {
@@ -193,16 +176,8 @@ const clearCache = async () => {
   }
 }
 
-const goHelp = () => {
-  router.push('/help')
-}
-
 const goAbout = () => {
   router.push('/about')
-}
-
-const goFeedback = () => {
-  router.push('/feedback')
 }
 
 const handleLogout = async () => {
@@ -211,7 +186,7 @@ const handleLogout = async () => {
       title: '退出登录',
       message: '确定要退出登录吗？'
     })
-    userStore.logout()
+    localStorage.removeItem('token')
     router.replace('/login')
   } catch {
     // 用户取消

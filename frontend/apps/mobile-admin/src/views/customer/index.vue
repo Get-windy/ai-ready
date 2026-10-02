@@ -2,26 +2,27 @@
   <div class="customer-page">
     <van-search
       v-model="searchText"
-      placeholder="搜索客户名称/联系人/电话"
+      placeholder="搜索客户名称/编号/电话"
       show-action
       @search="onSearch"
       @cancel="onCancel"
     />
 
     <van-dropdown-menu>
-      <van-dropdown-item v-model="filter.level" :options="levelOptions" title="客户等级" />
-      <van-dropdown-item v-model="filter.status" :options="statusOptions" title="客户状态" />
-      <van-dropdown-item v-model="filter.source" :options="sourceOptions" title="客户来源" />
+      <van-dropdown-item v-model="filter.level" :options="levelOptions" title="客户等级" @change="reload" />
+      <van-dropdown-item v-model="filter.type" :options="typeOptions" title="客户类型" @change="reload" />
+      <van-dropdown-item v-model="filter.status" :options="statusOptions" title="状态" @change="reload" />
     </van-dropdown-menu>
 
     <van-pull-refresh v-model="refreshing" @refresh="onRefresh">
       <van-list
         v-model:loading="loading"
         :finished="finished"
-        finished-text="没有更多了"
+        :finished-text="customerList.length ? '没有更多了' : ''"
         @load="onLoad"
       >
-        <van-cell-group inset>
+        <van-empty v-if="!loading && !customerList.length" description="没有符合条件的客户" />
+        <van-cell-group v-else inset>
           <van-cell
             v-for="customer in customerList"
             :key="customer.id"
@@ -39,20 +40,21 @@
             <template #title>
               <div class="customer-title">
                 <span class="customer-name">{{ customer.name }}</span>
-                <van-tag :type="getLevelType(customer.level)" size="small">
+                <van-tag v-if="customer.level" :type="getLevelType(customer.level)">
                   {{ customer.levelLabel }}
                 </van-tag>
+                <van-tag v-if="customer.status === 0" type="default">停用</van-tag>
               </div>
             </template>
             <template #label>
               <div class="customer-info">
                 <div class="info-row">
-                  <van-icon name="user-o" />
-                  <span>{{ customer.contact }}</span>
-                </div>
-                <div class="info-row">
                   <van-icon name="phone-o" />
                   <span>{{ customer.phone }}</span>
+                </div>
+                <div class="info-row">
+                  <van-icon name="location-o" />
+                  <span>{{ customer.address }}</span>
                 </div>
               </div>
             </template>
@@ -72,17 +74,13 @@
         </van-cell-group>
       </van-list>
     </van-pull-refresh>
-
-    <van-floating-bubble
-      icon="plus"
-      @click="goAdd"
-    />
   </div>
 </template>
 
 <script setup lang="ts">
-import { ref, reactive, onMounted } from 'vue'
+import { ref, reactive } from 'vue'
 import { useRouter } from 'vue-router'
+import { api, unwrap } from '@/api'
 
 const router = useRouter()
 
@@ -91,87 +89,139 @@ const searchText = ref('')
 const refreshing = ref(false)
 const loading = ref(false)
 const finished = ref(false)
+const pageNum = ref(1)
 
+/**
+ * 2026-10-02 T5 接线：本页原先的 `loadData()` 是**五条写死的假客户**
+ * （北京科技有限公司 ¥258万 …），筛选下拉也是自造的。现改读真实端点
+ * `GET /api/crm/customer/page`（CustomerController:37）。
+ *
+ * 下拉值域**不再是猜的**，逐项对齐 pc-admin 同页（`views/crm/customer/index.vue` 的
+ * LEVEL_OPTIONS / STATUS_OPTIONS / CUSTOMER_TYPE_OPTIONS）：
+ *   · 等级 customerLevel：1=VIP客户 2=重要客户 3=普通客户 4=潜在客户
+ *   · 状态 status：1=正常 0=停用（与 crm_customer.status 列默认值一致）
+ *   · 类型 customerType：1=经销商 2=零售商 3=餐饮店 4=其他
+ * 原先的第三个下拉是「客户来源」（线上推广/线下活动/客户转介/主动咨询）——
+ * **后端 `/crm/customer/page` 根本不接受 source 参数**，pc-admin 也没有这个筛选项，
+ * 属自造值域 ⇒ 删除（留着就是"选了必然查空"的静默筛选错）。
+ */
 const filter = reactive({
-  level: 0,
-  status: 0,
-  source: 0
+  level: -1,
+  type: -1,
+  status: -1
 })
 
+/** 全部 = -1（后端 required=false，不传即不过滤；不能用 0，0 在 status 上是"停用"） */
+const ALL = { text: '全部', value: -1 }
+
 const levelOptions = [
-  { text: '全部等级', value: 0 },
-  { text: 'A类客户', value: 1 },
-  { text: 'B类客户', value: 2 },
-  { text: 'C类客户', value: 3 },
+  ALL,
+  { text: 'VIP客户', value: 1 },
+  { text: '重要客户', value: 2 },
+  { text: '普通客户', value: 3 },
   { text: '潜在客户', value: 4 }
 ]
 
-const statusOptions = [
-  { text: '全部状态', value: 0 },
-  { text: '活跃', value: 1 },
-  { text: '沉默', value: 2 },
-  { text: '流失', value: 3 }
+const typeOptions = [
+  ALL,
+  { text: '经销商', value: 1 },
+  { text: '零售商', value: 2 },
+  { text: '餐饮店', value: 3 },
+  { text: '其他', value: 4 }
 ]
 
-const sourceOptions = [
-  { text: '全部来源', value: 0 },
-  { text: '线上推广', value: 1 },
-  { text: '线下活动', value: 2 },
-  { text: '客户转介', value: 3 },
-  { text: '主动咨询', value: 4 }
+const statusOptions = [
+  ALL,
+  { text: '正常', value: 1 },
+  { text: '停用', value: 0 }
 ]
+
+type TagType = 'primary' | 'success' | 'danger' | 'warning' | 'default'
+
+const LEVEL_LABEL: Record<number, string> = { 1: 'VIP', 2: '重要', 3: '普通', 4: '潜在' }
+const LEVEL_COLOR: Record<number, TagType> = { 1: 'danger', 2: 'warning', 3: 'primary', 4: 'default' }
 
 const customerList = ref<any[]>([])
 
-onMounted(() => {
-  loadData()
-})
+/** 空值统一显示 `—`（不拿 0 或空串冒充「有值」） */
+const dash = (v: any) => (v === null || v === undefined || v === '' ? '—' : String(v))
 
-const loadData = () => {
-  customerList.value = [
-    { id: 1, name: '北京科技有限公司', contact: '张经理', phone: '138****1234', level: 1, levelLabel: 'A类', status: 1, orderCount: 28, totalAmount: '¥258万', avatar: '' },
-    { id: 2, name: '上海贸易公司', contact: '李总', phone: '139****5678', level: 2, levelLabel: 'B类', status: 1, orderCount: 15, totalAmount: '¥128万', avatar: '' },
-    { id: 3, name: '广州制造企业', contact: '王主任', phone: '137****9012', level: 1, levelLabel: 'A类', status: 1, orderCount: 42, totalAmount: '¥520万', avatar: '' },
-    { id: 4, name: '深圳电子公司', contact: '赵总', phone: '136****3456', level: 3, levelLabel: 'C类', status: 2, orderCount: 5, totalAmount: '¥35万', avatar: '' },
-    { id: 5, name: '杭州互联网公司', contact: '钱经理', phone: '135****7890', level: 2, levelLabel: 'B类', status: 1, orderCount: 18, totalAmount: '¥96万', avatar: '' }
-  ]
+const formatMoney = (v: any) => {
+  if (v === null || v === undefined || v === '') return '—'
+  const n = Number(v)
+  return Number.isFinite(n) ? `¥${n.toLocaleString()}` : '—'
 }
 
+const loadData = async (reset = false) => {
+  if (reset) {
+    pageNum.value = 1
+    finished.value = false
+  }
+  loading.value = true
+  try {
+    const res: any = unwrap(await api.customer.getList({
+      pageNum: pageNum.value,
+      pageSize: 20,
+      keyword: searchText.value || undefined,
+      customerLevel: filter.level >= 0 ? filter.level : undefined,
+      customerType: filter.type >= 0 ? filter.type : undefined,
+      status: filter.status >= 0 ? filter.status : undefined
+    }))
+    const records = res?.records ?? []
+    const rows = records.map((c: any) => ({
+      // 雪花 ID 必须以字符串承载（本仓有 JS 大整数丢精度的前车之鉴）
+      id: c.id,
+      name: dash(c.customerName),
+      phone: dash(c.phone),
+      address: dash(c.address),
+      level: c.customerLevel ?? null,
+      levelLabel: dash(c.customerLevelDesc) !== '—'
+        ? c.customerLevelDesc
+        : (LEVEL_LABEL[c.customerLevel as number] || ''),
+      status: c.status ?? null,
+      orderCount: c.tradeCount ?? 0,
+      totalAmount: formatMoney(c.tradeAmount),
+      avatar: ''
+    }))
+    customerList.value = reset ? rows : customerList.value.concat(rows)
+    const total = Number(res?.total ?? rows.length)
+    finished.value = customerList.value.length >= total || rows.length === 0
+    if (!finished.value) pageNum.value += 1
+  } catch (e) {
+    console.warn('[移动端客户] 加载失败', e)
+    if (reset) customerList.value = []
+    finished.value = true
+  } finally {
+    loading.value = false
+  }
+}
+
+const reload = () => loadData(true)
+
 const onRefresh = async () => {
-  await loadData()
+  await loadData(true)
   refreshing.value = false
 }
 
 const onLoad = () => {
-  loading.value = false
-  finished.value = true
-}
-
-const onSearch = () => {
+  if (finished.value) {
+    loading.value = false
+    return
+  }
   loadData()
 }
+
+const onSearch = () => loadData(true)
 
 const onCancel = () => {
   searchText.value = ''
-  loadData()
+  loadData(true)
 }
 
-const getLevelType = (level: number) => {
-  const types: Record<number, string> = {
-    1: 'danger',
-    2: 'warning',
-    3: 'primary',
-    4: 'default'
-  }
-  return types[level] || 'default'
-}
+const getLevelType = (level: number): TagType => LEVEL_COLOR[level] || 'default'
 
 const goDetail = (customer: any) => {
   router.push(`/customer/${customer.id}`)
-}
-
-const goAdd = () => {
-  router.push('/customer/add')
 }
 </script>
 
@@ -179,7 +229,7 @@ const goAdd = () => {
 .customer-page {
   min-height: 100vh;
   background: #f5f5f5;
-  padding-bottom: 80px;
+  padding-bottom: 20px;
 }
 
 .customer-title {
@@ -203,6 +253,13 @@ const goAdd = () => {
     font-size: 12px;
     color: #999;
     margin-top: 2px;
+    overflow: hidden;
+
+    span {
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
   }
 }
 

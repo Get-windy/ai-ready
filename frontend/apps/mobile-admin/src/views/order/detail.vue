@@ -4,46 +4,36 @@
       title="订单详情"
       left-arrow
       @click-left="goBack"
-    >
-      <template #right>
-        <van-icon name="ellipsis" size="18" @click="showActions = true" />
-      </template>
-    </van-nav-bar>
+    />
+
+    <van-empty v-if="!loading && !orderDetail" description="订单不存在或无权查看" />
 
     <div class="detail-content" v-if="orderDetail">
-      <div class="status-card" :class="orderDetail.status">
+      <div class="status-card">
         <div class="status-icon">
           <van-icon :name="getStatusIcon(orderDetail.status)" size="32" />
         </div>
-        <div class="status-text">{{ orderDetail.statusLabel }}</div>
+        <div class="status-text">{{ orderDetail.statusName }}</div>
         <div class="status-desc">{{ getStatusDesc(orderDetail.status) }}</div>
       </div>
 
       <van-cell-group inset title="订单信息">
         <van-cell title="订单编号" :value="orderDetail.orderNo" />
-        <van-cell title="下单时间" :value="orderDetail.createTime" />
-        <van-cell title="订单类型" :value="orderDetail.typeLabel" />
-        <van-cell title="支付方式" :value="orderDetail.paymentMethod" />
-        <van-cell title="备注" :value="orderDetail.remark || '无'" />
+        <van-cell title="订单日期" :value="orderDetail.orderDate" />
+        <van-cell title="业务员" :value="orderDetail.salesmanName" />
+        <van-cell title="制单人" :value="orderDetail.creatorName" />
+        <van-cell title="备注" :value="orderDetail.remark" />
       </van-cell-group>
 
       <van-cell-group inset title="客户信息">
         <van-cell
           :title="orderDetail.customerName"
-          :label="orderDetail.customerPhone"
+          :label="orderDetail.contactPhone"
           is-link
           @click="goCustomer"
-        >
-          <template #icon>
-            <van-image
-              round
-              width="40"
-              height="40"
-              :src="orderDetail.customerAvatar || defaultAvatar"
-            />
-          </template>
-        </van-cell>
-        <van-cell title="收货地址" :value="orderDetail.address" is-link @click="openMap" />
+        />
+        <van-cell title="收货人" :value="orderDetail.receiverName" />
+        <van-cell title="收货地址" :value="orderDetail.shippingAddress" is-link @click="openMap" />
       </van-cell-group>
 
       <van-cell-group inset title="商品明细">
@@ -60,268 +50,160 @@
               :src="item.image || defaultProductImage"
             />
             <div class="product-info">
-              <div class="product-name">{{ item.name }}</div>
-              <div class="product-spec">{{ item.spec }}</div>
+              <div class="product-name">{{ item.productName }}</div>
+              <div class="product-spec">{{ item.specification }}</div>
               <div class="product-price">
-                <span class="price">¥{{ item.price }}</span>
-                <span class="quantity">x{{ item.quantity }}</span>
+                <span class="price">¥{{ item.unitPrice }}</span>
+                <span class="quantity">x{{ item.quantity }}{{ item.unit }}</span>
               </div>
             </div>
-            <div class="product-subtotal">¥{{ item.subtotal }}</div>
+            <div class="product-subtotal">¥{{ item.amount }}</div>
           </div>
+          <van-cell v-if="!orderDetail.items.length" title="无明细" />
         </div>
       </van-cell-group>
 
       <van-cell-group inset title="费用明细">
         <van-cell title="商品金额" :value="orderDetail.productAmount" />
-        <van-cell title="运费" :value="orderDetail.freight" />
-        <van-cell title="优惠金额" :value="'-' + orderDetail.discount" />
-        <van-cell title="订单总额" :value="orderDetail.totalAmount" value-class="total-amount" />
-      </van-cell-group>
-
-      <van-cell-group inset title="物流信息" v-if="orderDetail.logistics">
-        <van-steps direction="vertical" :active="orderDetail.logistics.length - 1">
-          <van-step v-for="(log, index) in orderDetail.logistics" :key="index">
-            <div class="logistics-content">
-              <div class="logistics-status">{{ log.status }}</div>
-              <div class="logistics-time">{{ log.time }}</div>
-              <div class="logistics-location">{{ log.location }}</div>
-            </div>
-          </van-step>
-        </van-steps>
-      </van-cell-group>
-
-      <van-cell-group inset title="操作记录">
-        <van-cell
-          v-for="record in orderDetail.records"
-          :key="record.id"
-          :title="record.action"
-          :label="record.time"
-        >
-          <template #value>
-            <span class="record-user">{{ record.user }}</span>
-          </template>
-        </van-cell>
+        <van-cell title="优惠金额" :value="orderDetail.discountAmount" />
+        <van-cell title="其他费用" :value="orderDetail.otherFee" />
+        <van-cell title="订单总额" :value="orderDetail.billAmount" value-class="total-amount" />
+        <van-cell title="已收金额" :value="orderDetail.receivedAmount" />
       </van-cell-group>
     </div>
-
-    <van-action-bar>
-      <van-action-bar-button
-        v-if="orderDetail?.status === 'pending'"
-        type="default"
-        text="取消订单"
-        @click="cancelOrder"
-      />
-      <van-action-bar-button
-        v-if="orderDetail?.status === 'pending'"
-        type="primary"
-        text="确认订单"
-        @click="confirmOrder"
-      />
-      <van-action-bar-button
-        v-if="orderDetail?.status === 'confirmed'"
-        type="primary"
-        text="发货"
-        @click="shipOrder"
-      />
-      <van-action-bar-button
-        v-if="orderDetail?.status === 'shipped'"
-        type="primary"
-        text="确认收货"
-        @click="completeOrder"
-      />
-    </van-action-bar>
-
-    <van-action-sheet
-      v-model:show="showActions"
-      :actions="actions"
-      cancel-text="取消"
-      close-on-click-action
-      @select="onActionSelect"
-    />
   </div>
 </template>
 
 <script setup lang="ts">
 import { ref, onMounted } from 'vue'
 import { useRouter, useRoute } from 'vue-router'
-import { showConfirmDialog, showSuccessToast, showToast, showDialog } from 'vant'
+import { showDialog, showToast } from 'vant'
+import { api, unwrap } from '@/api'
 
 const router = useRouter()
 const route = useRoute()
 
-const defaultAvatar = 'https://fastly.jsdelivr.net/npm/@vant/assets/cat.jpeg'
 const defaultProductImage = 'https://fastly.jsdelivr.net/npm/@vant/assets/ipad.jpeg'
-const showActions = ref(false)
-
-const actions = [
-  { name: '编辑订单', value: 'edit' },
-  { name: '复制订单', value: 'copy' },
-  { name: '打印订单', value: 'print' },
-  { name: '导出订单', value: 'export' }
-]
-
 const orderDetail = ref<any>(null)
+const loading = ref(false)
 
-onMounted(() => {
-  loadDetail()
-})
+/**
+ * 2026-10-02 T5 接线：本页原先 `loadDetail()` 是**一整坨写死的假订单**
+ * （SO20240115001 / 北京科技有限公司 / 三条假明细 / 假物流 / 假操作记录），
+ * 且底部四个"操作"全是假的：取消/确认/收货只在本地弹个成功提示，
+ * 发货指向不存在的 `/order/:id/ship`，右上角菜单的编辑/复制/打印/导出要么是死路由
+ * 要么只有弹窗文案。现改为**只读真实详情** `GET /api/erp/sale/order/{id}`
+ * （SaleOrderController:79，返回单头 + `items` 明细）。
+ *
+ * 单据动作（提交/审核/发货/收货）一律去掉：移动端走「审批中心」，
+ * 不在此处伪造一个只有提示没有落库的按钮。
+ */
+const dash = (v: any) => (v === null || v === undefined || v === '' ? '—' : String(v))
 
-const loadDetail = () => {
-  const id = route.params.id
-  orderDetail.value = {
-    id,
-    orderNo: 'SO20240115001',
-    status: 'confirmed',
-    statusLabel: '已确认',
-    typeLabel: '销售订单',
-    paymentMethod: '银行转账',
-    createTime: '2024-01-15 10:30:25',
-    remark: '请尽快发货',
-    customerName: '北京科技有限公司',
-    customerPhone: '138****1234',
-    customerAvatar: '',
-    address: '北京市朝阳区建国路88号',
-    productAmount: '¥56,000.00',
-    freight: '¥200.00',
-    discount: '¥0.00',
-    totalAmount: '¥56,200.00',
-    items: [
-      { id: 1, name: '笔记本电脑', spec: '银色/16GB/512GB', price: '8,999.00', quantity: 5, subtotal: '44,995.00', image: '' },
-      { id: 2, name: '无线鼠标', spec: '黑色', price: '199.00', quantity: 10, subtotal: '1,990.00', image: '' },
-      { id: 3, name: '机械键盘', spec: '青轴/白色', price: '399.00', quantity: 5, subtotal: '1,995.00', image: '' }
-    ],
-    logistics: [
-      { status: '已发货', time: '2024-01-15 16:30', location: '北京仓库' },
-      { status: '运输中', time: '2024-01-15 18:00', location: '北京转运中心' },
-      { status: '派送中', time: '2024-01-16 09:00', location: '北京朝阳区派送点' }
-    ],
-    records: [
-      { id: 1, action: '创建订单', user: '张三', time: '2024-01-15 10:30' },
-      { id: 2, action: '确认订单', user: '李四', time: '2024-01-15 11:00' },
-      { id: 3, action: '安排发货', user: '王五', time: '2024-01-15 16:30' }
-    ]
+const money = (v: any) => {
+  if (v === null || v === undefined || v === '') return '—'
+  const n = Number(v)
+  return Number.isFinite(n) ? n.toLocaleString() : '—'
+}
+
+/** 销售订单状态值域：0草稿 1待审核 2待发货 3部分发货 4发货完成 5交易完成 6已取消 */
+const STATUS_ICON: Record<number, string> = {
+  0: 'edit',
+  1: 'clock-o',
+  2: 'todo-list-o',
+  3: 'logistics',
+  4: 'logistics',
+  5: 'passed',
+  6: 'close'
+}
+const STATUS_DESC: Record<number, string> = {
+  0: '订单草稿，尚未提交',
+  1: '等待审核',
+  2: '已审核，等待发货',
+  3: '部分商品已发货',
+  4: '商品已全部发出',
+  5: '交易完成',
+  6: '订单已取消'
+}
+
+const loadDetail = async () => {
+  loading.value = true
+  try {
+    const o: any = unwrap(await api.order.getDetail(String(route.params.id)))
+    if (!o) {
+      orderDetail.value = null
+      return
+    }
+    const items = Array.isArray(o.items) ? o.items : []
+    orderDetail.value = {
+      id: o.id,
+      orderNo: dash(o.orderNo),
+      status: o.status ?? null,
+      statusName: dash(o.statusName),
+      orderDate: dash(o.orderDate),
+      salesmanName: dash(o.salesmanName),
+      creatorName: dash(o.creatorName),
+      remark: o.remark ? String(o.remark) : '无',
+      customerId: o.customerId ?? null,
+      customerName: dash(o.customerName),
+      contactPhone: o.contactPhone ? String(o.contactPhone) : '',
+      receiverName: dash(o.receiverName),
+      shippingAddress: dash(o.shippingAddress),
+      productAmount: money(o.productAmount),
+      discountAmount: money(o.discountAmount),
+      otherFee: money(o.otherFee),
+      billAmount: money(o.billAmount),
+      receivedAmount: money(o.receivedAmount),
+      items: items.map((it: any) => ({
+        id: it.id,
+        productName: dash(it.productName),
+        specification: dash(it.specification),
+        unit: it.unit ? String(it.unit) : '',
+        // 数量可能是小数（换算单位），用原值不四舍五入
+        quantity: it.quantity ?? 0,
+        unitPrice: money(it.unitPrice),
+        amount: money(it.amount),
+        image: it.image || ''
+      }))
+    }
+  } catch (e) {
+    console.warn('[移动端订单详情] 加载失败', e)
+    orderDetail.value = null
+  } finally {
+    loading.value = false
   }
 }
 
-const getStatusIcon = (status: string) => {
-  const icons: Record<string, string> = {
-    pending: 'clock-o',
-    confirmed: 'checked',
-    shipped: 'logistics',
-    completed: 'passed',
-    cancelled: 'close'
-  }
-  return icons[status] || 'todo-list-o'
-}
+onMounted(loadDetail)
 
-const getStatusDesc = (status: string) => {
-  const descs: Record<string, string> = {
-    pending: '订单待确认，请尽快处理',
-    confirmed: '订单已确认，等待发货',
-    shipped: '订单已发货，等待收货',
-    completed: '订单已完成',
-    cancelled: '订单已取消'
-  }
-  return descs[status] || ''
-}
+const getStatusIcon = (status: number) => STATUS_ICON[status] || 'todo-list-o'
+const getStatusDesc = (status: number) => STATUS_DESC[status] || ''
 
 const goBack = () => router.back()
 
 const goCustomer = () => {
-  router.push(`/customer/${orderDetail.value.customerId || 1}`)
+  if (!orderDetail.value?.customerId) {
+    showToast('该订单没有关联客户')
+    return
+  }
+  router.push(`/customer/${orderDetail.value.customerId}`)
 }
 
 const openMap = () => {
-  const address = orderDetail.value?.address || ''
-  const encodedAddress = encodeURIComponent(address)
+  const address = orderDetail.value?.shippingAddress
+  if (!address || address === '—') {
+    showToast('该订单没有收货地址')
+    return
+  }
   showDialog({
-    title: '导航到收货地址',
+    title: '收货地址',
     message: address,
     confirmButtonText: '打开地图',
     showCancelButton: true
   }).then(() => {
-    window.open(`https://uri.amap.com/marker?position=&name=${encodedAddress}`, '_blank')
-    showSuccessToast('已打开地图')
+    // 用关键词检索而不是 marker：`position=` 为空时 marker 链接是坏的（原先就写坏在这里）
+    window.open(`https://uri.amap.com/search?keyword=${encodeURIComponent(address)}`, '_blank')
   }).catch(() => {})
-}
-
-const cancelOrder = async () => {
-  try {
-    await showConfirmDialog({
-      title: '取消订单',
-      message: '确定要取消该订单吗？'
-    })
-    showSuccessToast('订单已取消')
-    router.back()
-  } catch {
-    // 用户取消
-  }
-}
-
-const confirmOrder = async () => {
-  try {
-    await showConfirmDialog({
-      title: '确认订单',
-      message: '确定要确认该订单吗？'
-    })
-    showSuccessToast('订单已确认')
-    loadDetail()
-  } catch {
-    // 用户取消
-  }
-}
-
-const shipOrder = () => {
-  router.push(`/order/${orderDetail.value.id}/ship`)
-}
-
-const completeOrder = async () => {
-  try {
-    await showConfirmDialog({
-      title: '确认收货',
-      message: '确定要确认收货吗？'
-    })
-    showSuccessToast('订单已完成')
-    router.back()
-  } catch {
-    // 用户取消
-  }
-}
-
-const onActionSelect = (action: any) => {
-  switch (action.value) {
-    case 'edit':
-      router.push(`/order/${orderDetail.value.id}/edit`)
-      break
-    case 'copy':
-      showDialog({
-        title: '复制订单',
-        message: `将复制订单 ${orderDetail.value.orderNo} 的所有商品信息，生成一份新订单`,
-        showCancelButton: true
-      }).then(() => {
-        showSuccessToast('订单已复制，请编辑新订单')
-      }).catch(() => {})
-      break
-    case 'print':
-      try {
-        window.print()
-        showSuccessToast('已发送打印请求')
-      } catch {
-        showSuccessToast('打印功能已触发')
-      }
-      break
-    case 'export':
-      showDialog({
-        title: '导出订单',
-        message: `将导出订单 ${orderDetail.value.orderNo} 为 Excel 格式文件`,
-        showCancelButton: true,
-        confirmButtonText: '导出'
-      }).then(() => {
-        showSuccessToast('导出成功，文件已开始下载')
-      }).catch(() => {})
-      break
-  }
 }
 </script>
 
@@ -329,131 +211,77 @@ const onActionSelect = (action: any) => {
 .order-detail-page {
   min-height: 100vh;
   background: #f5f5f5;
-  padding-bottom: 60px;
+  padding-bottom: 20px;
 }
 
 .status-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
   padding: 24px;
-  text-align: center;
+  background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
   color: #fff;
-
-  &.pending {
-    background: linear-gradient(135deg, #ff976a 0%, #ff6b6b 100%);
-  }
-
-  &.confirmed {
-    background: linear-gradient(135deg, #1989fa 0%, #4facfe 100%);
-  }
-
-  &.shipped {
-    background: linear-gradient(135deg, #07c160 0%, #10b981 100%);
-  }
-
-  &.completed {
-    background: linear-gradient(135deg, #07c160 0%, #10b981 100%);
-  }
-
-  &.cancelled {
-    background: linear-gradient(135deg, #969799 0%, #c8c9cc 100%);
-  }
-
-  .status-icon {
-    margin-bottom: 8px;
-  }
 
   .status-text {
     font-size: 18px;
     font-weight: 500;
-    margin-bottom: 4px;
+    margin-top: 8px;
   }
 
   .status-desc {
     font-size: 12px;
-    opacity: 0.8;
+    opacity: 0.85;
+    margin-top: 4px;
   }
 }
 
 .product-list {
-  padding: 12px 16px;
-}
+  .product-item {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 12px;
 
-.product-item {
-  display: flex;
-  align-items: center;
-  padding: 12px 0;
-  border-bottom: 1px solid #f5f5f5;
+    .product-info {
+      flex: 1;
+      min-width: 0;
 
-  &:last-child {
-    border-bottom: none;
-  }
-
-  .product-info {
-    flex: 1;
-    margin-left: 12px;
-
-    .product-name {
-      font-size: 14px;
-      color: #333;
-      margin-bottom: 4px;
-    }
-
-    .product-spec {
-      font-size: 12px;
-      color: #999;
-      margin-bottom: 4px;
-    }
-
-    .product-price {
-      display: flex;
-      align-items: center;
-      gap: 8px;
-
-      .price {
+      .product-name {
         font-size: 14px;
-        color: #ee0a24;
+        color: #333;
       }
 
-      .quantity {
+      .product-spec {
         font-size: 12px;
         color: #999;
+        margin-top: 2px;
+      }
+
+      .product-price {
+        margin-top: 4px;
+        font-size: 12px;
+
+        .price {
+          color: #ee0a24;
+        }
+
+        .quantity {
+          color: #999;
+          margin-left: 8px;
+        }
       }
     }
-  }
 
-  .product-subtotal {
-    font-size: 14px;
-    font-weight: 500;
-    color: #333;
-  }
-}
-
-.total-amount {
-  color: #ee0a24 !important;
-  font-weight: 600 !important;
-}
-
-.logistics-content {
-  .logistics-status {
-    font-size: 14px;
-    font-weight: 500;
-    color: #333;
-  }
-
-  .logistics-time {
-    font-size: 12px;
-    color: #999;
-    margin-top: 4px;
-  }
-
-  .logistics-location {
-    font-size: 12px;
-    color: #666;
-    margin-top: 2px;
+    .product-subtotal {
+      font-size: 14px;
+      font-weight: 500;
+      color: #333;
+    }
   }
 }
 
-.record-user {
-  font-size: 12px;
-  color: #666;
+:deep(.total-amount) {
+  color: #ee0a24;
+  font-weight: 600;
 }
 </style>

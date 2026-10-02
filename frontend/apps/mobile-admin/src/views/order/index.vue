@@ -27,17 +27,13 @@
         <order-list :orders="toPayOrders" @click="goDetail" />
       </van-tab>
     </van-tabs>
-
-    <van-floating-bubble
-      icon="plus"
-      @click="goAdd"
-    />
   </div>
 </template>
 
 <script setup lang="ts">
 import { ref, reactive, onMounted, computed } from 'vue'
 import { useRouter } from 'vue-router'
+import { api } from '@/api'
 
 const router = useRouter()
 
@@ -45,18 +41,42 @@ const searchText = ref('')
 const activeTab = ref(0)
 
 const filter = reactive({
-  status: 0,
+  // ⚠️ 默认必须是 -1（全部状态）：状态值域改成真实口径后，0 已经表示「草稿」，
+  // 沿用旧默认值会让页面一进来就只看草稿单 —— 静默的筛选错。
+  status: -1,
   dateRange: 0
 })
 
-const statusOptions = [
-  { text: '全部状态', value: 0 },
-  { text: '待确认', value: 1 },
-  { text: '已确认', value: 2 },
-  { text: '已发货', value: 3 },
-  { text: '已完成', value: 4 },
-  { text: '已取消', value: 5 }
+/**
+ * 2026-10-02 接线：本页原先的 `loadData()` 是**五条写死的假订单**
+ * （SO20240115001 北京科技有限公司 ¥58,000 …），点了会走详情、看着像真的。
+ * 现改读真实端点 `GET /api/erp/sale/order/page`（SaleOrderController:45）。
+ *
+ * 状态值域用真实口径：`0-草稿 1-待审核 2-待发货 3-部分发货 4-发货完成 5-交易完成 6-已取消`
+ * （SaleOrder 实体注释）。**原先下拉里那套 1=待确认/2=已确认… 是自造的**，
+ * 与后端状态码对不上 —— 拿着它去筛选必然查空，故一并按真实值域重列。
+ */
+const SALES_STATUS_OPTIONS = [
+  { text: '全部状态', value: -1 },
+  { text: '草稿', value: 0 },
+  { text: '待审核', value: 1 },
+  { text: '待发货', value: 2 },
+  { text: '部分发货', value: 3 },
+  { text: '发货完成', value: 4 },
+  { text: '交易完成', value: 5 },
+  { text: '已取消', value: 6 }
 ]
+
+/** 真实状态码 → 本页 Tab 用的语义键（Tab 的筛选逻辑不动，只改喂给它的数据） */
+const STATUS_KEY: Record<number, string> = {
+  0: 'pending', 1: 'pending',
+  2: 'confirmed', 3: 'confirmed',
+  4: 'shipped',
+  5: 'completed',
+  6: 'cancelled'
+}
+
+const statusOptions = SALES_STATUS_OPTIONS
 
 const dateRangeOptions = [
   { text: '全部时间', value: 0 },
@@ -64,6 +84,20 @@ const dateRangeOptions = [
   { text: '本周', value: 2 },
   { text: '本月', value: 3 }
 ]
+
+/** 时间范围 → [startDate, endDate]（后端收 yyyy-MM-dd 字符串） */
+const dateRangeToParams = (range: number) => {
+  if (!range) return {}
+  const fmt = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
+  const today = new Date()
+  const end = fmt(today)
+  if (range === 1) return { startDate: end, endDate: end }
+  const start = new Date(today)
+  // 本周从周一算（range=2），本月从 1 号算（range=3）
+  if (range === 2) start.setDate(today.getDate() - ((today.getDay() + 6) % 7))
+  else start.setDate(1)
+  return { startDate: fmt(start), endDate: end }
+}
 
 const orderList = ref<any[]>([])
 
@@ -75,14 +109,31 @@ onMounted(() => {
   loadData()
 })
 
-const loadData = () => {
-  orderList.value = [
-    { id: 1, orderNo: 'SO20240115001', customerName: '北京科技有限公司', amount: '¥58,000', status: 'pending', statusLabel: '待确认', createTime: '2024-01-15 10:30', itemCount: 5 },
-    { id: 2, orderNo: 'SO20240115002', customerName: '上海贸易公司', amount: '¥32,500', status: 'confirmed', statusLabel: '已确认', createTime: '2024-01-15 09:20', itemCount: 3 },
-    { id: 3, orderNo: 'SO20240114003', customerName: '广州制造企业', amount: '¥128,000', status: 'shipped', statusLabel: '已发货', createTime: '2024-01-14 16:45', itemCount: 8 },
-    { id: 4, orderNo: 'SO20240114004', customerName: '深圳电子公司', amount: '¥45,800', status: 'completed', statusLabel: '已完成', createTime: '2024-01-14 14:30', itemCount: 4 },
-    { id: 5, orderNo: 'SO20240113005', customerName: '杭州互联网公司', amount: '¥18,200', status: 'pending', statusLabel: '待确认', createTime: '2024-01-13 11:20', itemCount: 2 }
-  ]
+const loadData = async () => {
+  try {
+    const res: any = await api.order.getList({
+      pageNum: 1,
+      pageSize: 50,
+      orderNo: searchText.value || undefined,
+      status: filter.status >= 0 ? filter.status : undefined,
+      ...dateRangeToParams(filter.dateRange)
+    })
+    const records = res?.records ?? (Array.isArray(res) ? res : [])
+    orderList.value = records.map((o: any) => ({
+      // 雪花 ID 必须以字符串承载，别经 Number（本仓有 JS 大整数精度丢精度的前车之鉴）
+      id: o.id,
+      orderNo: o.orderNo,
+      customerName: o.customerName || '—',
+      amount: o.billAmount === null || o.billAmount === undefined
+        ? '—' : `¥${Number(o.billAmount).toLocaleString()}`,
+      status: STATUS_KEY[Number(o.status)] || 'pending',
+      statusLabel: o.statusName || SALES_STATUS_OPTIONS.find(s => s.value === Number(o.status))?.text || '—',
+      createTime: o.orderDate || ''
+    }))
+  } catch (e) {
+    console.warn('[移动端订单] 加载失败', e)
+    orderList.value = []
+  }
 }
 
 const onSearch = () => {
@@ -101,15 +152,11 @@ const onTabChange = () => {
 const goDetail = (order: any) => {
   router.push(`/order/${order.id}`)
 }
-
-const goAdd = () => {
-  router.push('/order/add')
-}
 </script>
 
 <script lang="ts">
 import { defineComponent, h } from 'vue'
-import { Cell, CellGroup, Tag, Image } from 'vant'
+import { Cell, CellGroup, Tag } from 'vant'
 
 const OrderList = defineComponent({
   name: 'OrderList',
@@ -122,7 +169,7 @@ const OrderList = defineComponent({
   emits: ['click'],
   setup(props, { emit }) {
     const getStatusType = (status: string) => {
-      const types: Record<string, string> = {
+      const types: Record<string, 'warning' | 'primary' | 'success' | 'danger' | 'default'> = {
         pending: 'warning',
         confirmed: 'primary',
         shipped: 'success',
@@ -147,12 +194,17 @@ const OrderList = defineComponent({
             ]),
             title: () => h('div', { class: 'order-title' }, [
               h('span', { class: 'order-no' }, order.orderNo),
-              h(Tag, { type: getStatusType(order.status), size: 'small' }, () => order.statusLabel)
+              h(Tag, { type: getStatusType(order.status) }, () => order.statusLabel)
             ]),
             value: () => h('div', { class: 'order-value' }, [
               h('div', { class: 'order-amount' }, order.amount),
               h('div', { class: 'order-customer' }, order.customerName),
-              h('div', { class: 'order-items' }, `${order.itemCount}件商品`)
+              // 件数改为「明细行数」：后端列表 DTO（SaleOrderListDTO）不返回商品件数，
+              // 原来那行 `${order.itemCount}件商品` 接真数据后会恒显示 "undefined件商品"。
+              // 有值才渲染，没有就不显示（不拿 0 冒充）。
+              order.itemCount
+                ? h('div', { class: 'order-items' }, `${order.itemCount}件商品`)
+                : null
             ])
           })
         )

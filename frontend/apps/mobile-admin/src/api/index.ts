@@ -45,6 +45,16 @@ function notImplemented(name: string): never {
   throw new Error(`[mobile-admin] 后端未提供该接口能力：${name}（详见 api/index.ts 注释）`)
 }
 
+/**
+ * 取响应载荷。本模块的拦截器返回的是**信封**（`{code, message, data}`）而不是 data 本身
+ * —— 与 pc-admin 的 `utils/request.ts`（已解包）**约定相反**，两处不要串用。
+ *
+ * 之所以写成防御式的"有 data 就取 data、没有就用原值"：本仓既有接口都带信封，
+ * 但 `dashboard/index.vue` 早已这么写（`unwrap`），沿用同一写法可避免某天后端
+ * 改成直接返回载荷时静默拿到 `undefined`（本仓被"再写一层 .data"咬过多次）。
+ */
+export const unwrap = (r: any) => (r && r.data !== undefined ? r.data : r)
+
 export const api = {
   auth: {
     /**
@@ -117,11 +127,17 @@ export const api = {
   dashboard: {
     /** DashboardController:41 `GET /api/dashboard/stats`（原 `/dashboard/kpi` 不存在） */
     getKpiData: () => request.get('/dashboard/stats'),
-    /** DashboardController:117 `GET /api/dashboard/trend`（7 天销售/采购/利润趋势；无 period 入参） */
-    getSalesData: () => request.get('/dashboard/trend'),
+    /**
+     * `GET /api/dashboard/trend`（销售/采购/毛利按日趋势）。
+     * @param days 天数（含今天），1~92，默认 7；2026-10-02 起后端支持该入参
+     */
+    getSalesData: (params?: { days?: number }) => request.get('/dashboard/trend', { params }),
+    /** `GET /api/dashboard/rankings`（商品/客户/员工销售排行；2026-10-02 Layer 3 新增） */
+    getRankings: (params: { type: 'product' | 'customer' | 'employee'; range?: 'today' | 'month'; limit?: number }) =>
+      request.get('/dashboard/rankings', { params }),
     /** DashboardController:187 `GET /api/dashboard/todos`（含待审批 + 库存预警，非纯审批） */
     getPendingApprovals: () => request.get('/dashboard/todos'),
-    /** ⚠️ 后端无「最近动态」端点（DashboardController 仅 stats/trend/todos/alerts） */
+    /** ⚠️ 后端无「最近动态」端点（DashboardController 仅 stats/trend/todos/alerts/rankings） */
     getRecentActivities: () => notImplemented('GET 最近动态'),
     /** DashboardController:229 `GET /api/dashboard/alerts` */
     getAlerts: () => request.get('/dashboard/alerts')
@@ -141,6 +157,14 @@ export const api = {
   },
 
   user: {
+    /**
+     * SysUserController:195 `GET /api/user/page`（租户用户分页）。
+     * 返回字段有限：id/username/nickname/realName/phone/avatar/status/deptId/isTenantAdmin
+     * —— **不含角色名与部门名**（列表 DTO 就没有），故页面不能按角色/部门名筛选或展示。
+     */
+    getList: (params?: any) => request.get('/user/page', { params }),
+    /** SysUserController:223 `GET /api/user/{id}` */
+    getDetail: (id: string) => request.get(`/user/${id}`),
     /** ProfileController:33 `GET /api/profile`（原 `/user/info` 不存在；返回 id/username/nickname/avatar/phone/roleNames） */
     getInfo: () => request.get('/profile'),
     /** ProfileController:60 `PUT /api/profile` */

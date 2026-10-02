@@ -41,7 +41,7 @@
                   <template #title>
                     <div class="approval-title">
                       <span>{{ item.title }}</span>
-                      <van-tag plain size="small">{{ item.typeLabel }}</van-tag>
+                      <van-tag plain>{{ item.typeLabel }}</van-tag>
                     </div>
                   </template>
                 </van-cell>
@@ -367,8 +367,10 @@ const getTypeIcon = (type: string) => {
   return icons[type] || 'todo-list-o'
 }
 
-const getStatusType = (status: string) => {
-  const types: Record<string, string> = {
+type TagType = 'primary' | 'success' | 'danger' | 'warning' | 'default'
+
+const getStatusType = (status: string): TagType => {
+  const types: Record<string, TagType> = {
     pending: 'warning',
     approved: 'success',
     rejected: 'danger'

@@ -57,12 +57,6 @@ const routes: RouteRecordRaw[] = [
     meta: { title: '数据看板', showTabBar: false }
   },
   {
-    path: '/statistics',
-    name: 'Statistics',
-    component: () => import('@/views/statistics/index.vue'),
-    meta: { title: '统计分析', showTabBar: false }
-  },
-  {
     path: '/user',
     name: 'User',
     component: () => import('@/views/user/index.vue'),
@@ -73,12 +67,6 @@ const routes: RouteRecordRaw[] = [
     name: 'Login',
     component: () => import('@/views/login/index.vue'),
     meta: { title: '登录', showTabBar: false }
-  },
-  {
-    path: '/report',
-    name: 'Report',
-    component: () => import('@/views/report/index.vue'),
-    meta: { title: '报表查看', showTabBar: false }
   },
   {
     path: '/settings',
@@ -92,31 +80,15 @@ const routes: RouteRecordRaw[] = [
     component: () => import('@/views/profile/index.vue'),
     meta: { title: '个人信息', showTabBar: false }
   },
-  {
-    path: '/notification',
-    name: 'Notification',
-    component: () => import('@/views/notification/index.vue'),
-    meta: { title: '通知中心', showTabBar: false }
-  },
-  // 功能页路由（Phase 3 补全）
-  {
-    path: '/scan',
-    name: 'Scan',
-    component: () => import('@/views/scan/index.vue'),
-    meta: { title: '扫码', showTabBar: false }
-  },
-  {
-    path: '/expense',
-    name: 'Expense',
-    component: () => import('@/views/expense/index.vue'),
-    meta: { title: '报销', showTabBar: false }
-  },
-  {
-    path: '/leave',
-    name: 'Leave',
-    component: () => import('@/views/leave/index.vue'),
-    meta: { title: '请假', showTabBar: false }
-  },
+  // 2026-10-02 T5/D6 摘菜单：以下页面的数据源在后端**没有对应能力**（见 api/index.ts 的
+  // notImplemented 标注与 T4 两栏对照单），原先是纯本地假数据 ⇒ 路由与页面一并移除，
+  // 不留在交付范围里「装作有」：
+  //   /statistics（统计分析，后端无 /api/statistics/**）、/report（报表查看）、
+  //   /notification（通知中心）、/scan（扫码）、/expense（报销）、/leave（请假）
+  //   /settings/login-history（登录记录）—— 后端**有能力**（`GET /api/system/log/login/recent/{userId}`），
+  //     但权限码 `log:login:list` 的 module_code 是 `system`（平台级），只授给 SUPER_ADMIN /
+  //     PLATFORM_SUPPORT，**业务租户管理员必然 403**（实测确认）。故不是"接线"能解决的，
+  //     属权限归属待定项：摘除页面，待 `log:` 族归属重新裁定后再恢复。
   {
     path: '/more',
     name: 'More',
@@ -128,12 +100,6 @@ const routes: RouteRecordRaw[] = [
     name: 'ChangePassword',
     component: () => import('@/views/profile/change-password.vue'),
     meta: { title: '修改密码', showTabBar: false }
-  },
-  {
-    path: '/settings/login-history',
-    name: 'LoginHistory',
-    component: () => import('@/views/settings/login-history.vue'),
-    meta: { title: '登录记录', showTabBar: false }
   },
   {
     path: '/about',
@@ -160,7 +126,7 @@ const router = createRouter({
   routes
 })
 
-router.beforeEach((to, from, next) => {
+router.beforeEach((to, _from, next) => {
   document.title = to.meta.title as string || '企智连管理端'
   next()
 })

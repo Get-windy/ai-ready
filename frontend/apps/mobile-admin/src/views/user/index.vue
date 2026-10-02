@@ -1,39 +1,29 @@
 <template>
   <div class="user-page">
-    <van-nav-bar title="用户管理">
-      <template #right>
-        <van-icon name="plus" size="18" @click="goAdd" />
-      </template>
-    </van-nav-bar>
+    <van-nav-bar title="用户管理" />
 
     <van-search
       v-model="searchText"
-      placeholder="搜索用户名/姓名/手机号"
+      placeholder="搜索用户名"
       show-action
       @search="onSearch"
       @cancel="onCancel"
     />
 
     <van-dropdown-menu>
-      <van-dropdown-item v-model="filter.role" :options="roleOptions" title="角色" />
-      <van-dropdown-item v-model="filter.status" :options="statusOptions" title="状态" />
-      <van-dropdown-item v-model="filter.department" :options="departmentOptions" title="部门" />
+      <van-dropdown-item v-model="filter.status" :options="statusOptions" title="状态" @change="reload" />
     </van-dropdown-menu>
 
     <van-pull-refresh v-model="refreshing" @refresh="onRefresh">
       <van-list
         v-model:loading="loading"
         :finished="finished"
-        finished-text="没有更多了"
+        :finished-text="userList.length ? '没有更多了' : ''"
         @load="onLoad"
       >
-        <van-cell-group inset>
-          <van-cell
-            v-for="user in userList"
-            :key="user.id"
-            is-link
-            @click="goDetail(user)"
-          >
+        <van-empty v-if="!loading && !userList.length" description="没有符合条件的用户" />
+        <van-cell-group v-else inset>
+          <van-cell v-for="user in userList" :key="user.id">
             <template #icon>
               <van-image
                 round
@@ -45,9 +35,10 @@
             <template #title>
               <div class="user-title">
                 <span class="user-name">{{ user.name }}</span>
-                <van-tag :type="getStatusType(user.status)" size="small">
+                <van-tag :type="getStatusType(user.status)">
                   {{ user.statusLabel }}
                 </van-tag>
+                <van-tag v-if="user.isTenantAdmin" type="primary">管理员</van-tag>
               </div>
             </template>
             <template #label>
@@ -63,7 +54,7 @@
               </div>
             </template>
             <template #value>
-              <div class="user-role">{{ user.roleName }}</div>
+              <div class="user-role">{{ user.lastLoginTime }}</div>
             </template>
           </van-cell>
         </van-cell-group>
@@ -73,97 +64,101 @@
 </template>
 
 <script setup lang="ts">
-import { ref, reactive, onMounted } from 'vue'
-import { useRouter } from 'vue-router'
-
-const router = useRouter()
+import { ref, reactive } from 'vue'
+import { api, unwrap } from '@/api'
 
 const defaultAvatar = 'https://fastly.jsdelivr.net/npm/@vant/assets/cat.jpeg'
 const searchText = ref('')
 const refreshing = ref(false)
 const loading = ref(false)
 const finished = ref(false)
+const pageNum = ref(1)
 
-const filter = reactive({
-  role: 0,
-  status: 0,
-  department: 0
-})
-
-const roleOptions = [
-  { text: '全部角色', value: 0 },
-  { text: '管理员', value: 1 },
-  { text: '销售', value: 2 },
-  { text: '采购', value: 3 },
-  { text: '财务', value: 4 }
-]
+/**
+ * 2026-10-02 T5 接线：本页原先 `loadData()` 是**五条写死的假员工**
+ * （张三/李四/王五…），筛选下拉也是自造的。现改读真实端点
+ * `GET /api/user/page`（SysUserController:195）。
+ *
+ * 两处下拉**删除**而不是保留，原因是后端给不出对应事实：
+ *   · 「角色」—— `/user/page` 返回的是 `SysUser` 实体，**不含角色名**（角色在
+ *     `sys_user_role` 关联表里，列表接口不 join）⇒ 按角色筛选无从谈起；
+ *   · 「部门」—— 返回 `deptId`（本租户用户该列为 null），没有部门名，也没有可用的
+ *     移动端部门接口 ⇒ 保留了也是"选了必然查空"的静默筛选错。
+ * 状态口径与 pc-admin `views/system/user/index.vue` 一致：**1=正常 0=停用**（与 sys_role 相反）。
+ */
+const filter = reactive({ status: -1 })
 
 const statusOptions = [
-  { text: '全部状态', value: 0 },
-  { text: '在职', value: 1 },
-  { text: '离职', value: 2 },
-  { text: '禁用', value: 3 }
-]
-
-const departmentOptions = [
-  { text: '全部部门', value: 0 },
-  { text: '销售部', value: 1 },
-  { text: '采购部', value: 2 },
-  { text: '财务部', value: 3 },
-  { text: '行政部', value: 4 }
+  { text: '全部', value: -1 },
+  { text: '正常', value: 1 },
+  { text: '停用', value: 0 }
 ]
 
 const userList = ref<any[]>([])
 
-onMounted(() => {
-  loadData()
-})
+const dash = (v: any) => (v === null || v === undefined || v === '' ? '—' : String(v))
 
-const loadData = () => {
-  userList.value = [
-    { id: 1, name: '张三', username: 'zhangsan', phone: '138****1234', role: 1, roleName: '管理员', status: 1, statusLabel: '在职', department: '销售部', avatar: '' },
-    { id: 2, name: '李四', username: 'lisi', phone: '139****5678', role: 2, roleName: '销售', status: 1, statusLabel: '在职', department: '销售部', avatar: '' },
-    { id: 3, name: '王五', username: 'wangwu', phone: '137****9012', role: 3, roleName: '采购', status: 1, statusLabel: '在职', department: '采购部', avatar: '' },
-    { id: 4, name: '赵六', username: 'zhaoliu', phone: '136****3456', role: 4, roleName: '财务', status: 1, statusLabel: '在职', department: '财务部', avatar: '' },
-    { id: 5, name: '钱七', username: 'qianqi', phone: '135****7890', role: 2, roleName: '销售', status: 2, statusLabel: '离职', department: '销售部', avatar: '' }
-  ]
+const loadData = async (reset = false) => {
+  if (reset) {
+    pageNum.value = 1
+    finished.value = false
+  }
+  loading.value = true
+  try {
+    const res: any = unwrap(await api.user.getList({
+      pageNum: pageNum.value,
+      pageSize: 20,
+      username: searchText.value || undefined,
+      status: filter.status >= 0 ? filter.status : undefined
+    }))
+    const records = res?.records ?? []
+    const rows = records.map((u: any) => ({
+      id: u.id,
+      name: dash(u.nickname || u.realName || u.username),
+      username: dash(u.username),
+      phone: dash(u.phone),
+      avatar: u.avatar || '',
+      status: u.status ?? null,
+      statusLabel: u.status === 1 ? '正常' : '停用',
+      isTenantAdmin: !!u.isTenantAdmin,
+      lastLoginTime: u.lastLoginTime ? `最近登录 ${String(u.lastLoginTime).slice(0, 10)}` : ''
+    }))
+    userList.value = reset ? rows : userList.value.concat(rows)
+    const total = Number(res?.total ?? rows.length)
+    finished.value = userList.value.length >= total || rows.length === 0
+    if (!finished.value) pageNum.value += 1
+  } catch (e) {
+    console.warn('[移动端用户] 加载失败', e)
+    if (reset) userList.value = []
+    finished.value = true
+  } finally {
+    loading.value = false
+  }
 }
 
+const reload = () => loadData(true)
+
 const onRefresh = async () => {
-  await loadData()
+  await loadData(true)
   refreshing.value = false
 }
 
 const onLoad = () => {
-  loading.value = false
-  finished.value = true
-}
-
-const onSearch = () => {
+  if (finished.value) {
+    loading.value = false
+    return
+  }
   loadData()
 }
+
+const onSearch = () => loadData(true)
 
 const onCancel = () => {
   searchText.value = ''
-  loadData()
+  loadData(true)
 }
 
-const getStatusType = (status: number) => {
-  const types: Record<number, string> = {
-    1: 'success',
-    2: 'default',
-    3: 'danger'
-  }
-  return types[status] || 'default'
-}
-
-const goDetail = (user: any) => {
-  router.push(`/user/${user.id}`)
-}
-
-const goAdd = () => {
-  router.push('/user/add')
-}
+const getStatusType = (status: number): 'success' | 'default' => (status === 1 ? 'success' : 'default')
 </script>
 
 <style scoped lang="scss">
@@ -198,6 +193,6 @@ const goAdd = () => {
 
 .user-role {
   font-size: 12px;
-  color: #666;
+  color: #999;
 }
 </style>

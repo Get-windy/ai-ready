@@ -1,5 +1,4 @@
 <script setup lang="ts">
-import { ref } from 'vue'
 import TabBar from '@/components/layout/TabBar.vue'
 
 const tabBarItems = [
