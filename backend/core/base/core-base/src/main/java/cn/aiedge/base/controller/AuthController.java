@@ -5,6 +5,7 @@ import cn.aiedge.base.entity.SysLoginLog;
 import cn.aiedge.base.entity.SysMessage;
 import cn.aiedge.base.entity.SysTenant;
 import cn.aiedge.base.entity.SysUser;
+import cn.aiedge.base.mapper.TenantMapper;
 import cn.aiedge.base.service.SysLoginLogService;
 import cn.aiedge.base.service.SysUserService;
 import cn.aiedge.base.service.message.SmsSender;
@@ -50,6 +51,8 @@ public class AuthController {
     private static final long SMS_CODE_RESEND_SECONDS = 60;
 
     private final SysUserService userService;
+    /** 取本会话租户名（`sys_tenant` 在租户忽略清单里，跨租户只读安全）。 */
+    private final TenantMapper tenantMapper;
     private final SysLoginLogService loginLogService;
     private final cn.aiedge.base.security.StpInterfaceImpl stpInterface;
     private final cn.aiedge.base.service.LoginFlowService loginFlowService;
@@ -517,22 +520,52 @@ public class AuthController {
     }
 
     /**
-     * 获取当前用户信息
+     * 获取当前用户信息。
+     *
+     * <p><b>2026-10-03 补：昵称/头像/用户类型/租户名</b>。此前这里只回会话里的
+     * userId/username/tenantId + 角色/权限/单据类型，**没有 `nickname`** ——
+     * 而前端顶栏渲染的是 {@code userStore.nickname}（= `userInfo?.nickname`），
+     * 于是登录后右上角恒显示「欢迎您，」后面空着，租户名也取不到
+     * （用户报的「主页登录后右上角不显示名称、组织等关键信息」就是这一条）。</p>
+     *
+     * <p>数据来源是**本人那一行** `sys_user`（`sys_user` 不在租户忽略清单 ⇒ 拦截器按会话租户
+     * 过滤，正好命中自己所在租户），租户名走 `sys_tenant`（在忽略清单里，跨租户只读安全）。</p>
      */
     @Operation(summary = "获取当前用户信息")
     @GetMapping("/userinfo")
     @SaCheckLogin
     public Result<Map<String, Object>> getUserInfo() {
         Long userId = StpUtil.getLoginIdAsLong();
-        
+
         Map<String, Object> result = new HashMap<>();
         result.put("userId", userId);
         result.put("username", StpUtil.getSession().getString("username"));
-        result.put("tenantId", StpUtil.getSession().get("tenantId"));
+        Object sessionTenantId = StpUtil.getSession().get("tenantId");
+        result.put("tenantId", sessionTenantId);
         result.put("roles", StpUtil.getRoleList());
         result.put("permissions", StpUtil.getPermissionList());
         result.put("billTypes", roleBillTypeService.getUserBillTypes(userId));
         result.put("passwordExpired", StpUtil.getSession().get("passwordExpired"));
+
+        // 顶栏/头像/企业管理员判定要用到的字段（缺了就是"右上角没名字"）
+        SysUser user = userService.getById(userId);
+        if (user != null) {
+            result.put("nickname", user.getNickname());
+            result.put("realName", user.getRealName());
+            result.put("avatar", user.getAvatar());
+            result.put("userType", user.getUserType());
+            result.put("phone", user.getPhone());
+        }
+
+        // 租户名：前端顶栏的租户切换器在 userTenants 命中不到时用它兜底（原来只能靠登录响应里的值）
+        if (sessionTenantId != null) {
+            try {
+                SysTenant tenant = tenantMapper.selectById(Long.parseLong(sessionTenantId.toString()));
+                result.put("tenantName", tenant == null ? null : tenant.getTenantName());
+            } catch (Exception e) {
+                log.warn("取租户名失败（不影响用户信息返回）: tenantId={}", sessionTenantId, e);
+            }
+        }
 
         return Result.ok(result);
     }
