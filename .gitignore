@@ -129,3 +129,7 @@ tools/.secrets.local.json
 
 # AtCode tool runtime
 **/.atcode/
+
+# 前端构建期临时目录（scripts/build-app.mjs 把 TEMP 钉在这里，绕开 %TEMP% 上的清理竞态）
+/.build-tmp/
+frontend/.build-tmp/
