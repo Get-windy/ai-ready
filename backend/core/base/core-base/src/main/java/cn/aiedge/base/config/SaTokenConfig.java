@@ -39,6 +39,14 @@ public class SaTokenConfig implements WebMvcConfigurer {
                         "/api/auth/captcha/**",
                         "/auth/check",
                         "/api/auth/check",
+                        // 第三方登录（社交登录）：`providers` 取可用方式、`{platform}/authorize-url` 取授权地址、
+                        // `{platform}/callback` 接回调、`exchange` 换本系统 token —— **全部发生在登录之前**，
+                        // 必须匿名可达。登录页未登录时就会调 `providers`，此前不在白名单 ⇒ 控制台一路 401
+                        // （2026-10-03 用户实报）。
+                        // ⚠️ 放行的是整个前缀，但同控制器的 `bindings` / `unbind` 自带 `@SaCheckLogin`
+                        // ⇒ 仍要求登录：注解才是那两条的真正闸门，白名单只关掉拦截器的兜底。
+                        "/auth/social/**",
+                        "/api/auth/social/**",
                         "/auth/user/login",
                         "/api/user/login",
                         "/api/user/register",
@@ -134,6 +142,14 @@ public class SaTokenConfig implements WebMvcConfigurer {
                         "/api/auth/captcha/**",
                         "/auth/check",
                         "/api/auth/check",
+                        // 第三方登录（社交登录）：`providers` 取可用方式、`{platform}/authorize-url` 取授权地址、
+                        // `{platform}/callback` 接回调、`exchange` 换本系统 token —— **全部发生在登录之前**，
+                        // 必须匿名可达。登录页未登录时就会调 `providers`，此前不在白名单 ⇒ 控制台一路 401
+                        // （2026-10-03 用户实报）。
+                        // ⚠️ 放行的是整个前缀，但同控制器的 `bindings` / `unbind` 自带 `@SaCheckLogin`
+                        // ⇒ 仍要求登录：注解才是那两条的真正闸门，白名单只关掉拦截器的兜底。
+                        "/auth/social/**",
+                        "/api/auth/social/**",
                         "/auth/user/login",
                         "/api/user/login",
                         "/api/user/register",
