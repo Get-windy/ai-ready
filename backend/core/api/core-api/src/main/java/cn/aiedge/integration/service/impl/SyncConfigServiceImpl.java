@@ -146,7 +146,13 @@ public class SyncConfigServiceImpl implements SyncConfigService {
         if (config.getBillTypes() == null) {
             config.setBillTypes(defaultBillTypesFor(config.getSourceType()));
         }
-        if (config.getBaseUrl() == null) config.setBaseUrl("https://www.ql361.com");
+        // 平台地址：**系统内置**，不从租户输入（2026-10-03 用户口径：「外链平台的同步代码是系统开发的、
+        // 以后可以复用的、系统测试通过的通用代码，所以不用配置同步平台的网站等」）。
+        // 值取自来源注册表（FALLBACK_SOURCES 的 defaultBaseUrl，与引擎注册表逐字一致），
+        // 不再在这里写死字面量 —— 之前是 `"https://www.ql361.com"` 直接内联在本方法里。
+        if (config.getBaseUrl() == null || config.getBaseUrl().isBlank()) {
+            config.setBaseUrl(defaultBaseUrlFor(config.getSourceType()));
+        }
         // 字段映射方案默认 default（= 平台通用映射，全租户共用那套）
         if (config.getMappingProfile() == null) config.setMappingProfile("default");
         // 验证同步条数：默认 0 = 不限（正式同步）；填 >0 时每类单据只同步这么多条
@@ -376,6 +382,26 @@ public class SyncConfigServiceImpl implements SyncConfigService {
     }
 
     // ==================== 辅助方法 ====================
+
+    /**
+     * 取某来源的**内置平台地址**（适配器自带，不是租户配置项）。
+     *
+     * <p>2026-10-03 用户口径：「外链平台的同步代码是系统开发的、以后可以复用的、系统测试通过的通用代码，
+     * 所以不用配置同步平台的网站等」—— 地址属于适配器的一部分，由系统给。</p>
+     *
+     * <p>与 {@link #getSourceDisplayName} 同理用内置清单：避免在"保存配置"这条热路径上
+     * 同步 HTTP 调引擎（引擎没起时会把保存按钮卡住数秒）。查不到时返回 null，
+     * 由引擎侧按 source_type 走它自己的默认（{@code config.SOURCE_BASE_URL}）。</p>
+     */
+    private String defaultBaseUrlFor(String sourceType) {
+        for (Map<String, Object> source : FALLBACK_SOURCES) {
+            if (sourceType != null && sourceType.equals(source.get("systemCode"))) {
+                Object url = source.get("defaultBaseUrl");
+                return url != null ? url.toString() : null;
+            }
+        }
+        return null;
+    }
 
     private String getSourceDisplayName(String sourceType) {
         // 用内置清单而不是 getSupportedSources()：后者会发起 HTTP 调用同步引擎，

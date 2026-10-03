@@ -687,7 +687,20 @@
             >出于安全考虑密码不显示；留空表示沿用原密码，填写则覆盖</span>
           </a-form-item>
           <a-form-item label="API地址">
-            <a-input v-model:value="configForm.baseUrl" />
+            <!--
+              平台地址属于**系统内置适配器**的一部分（对接代码是我们开发并测试通过的通用能力），
+              租户不需要配置它 —— 2026-10-03 用户口径：「外链平台的同步代码是系统开发的、
+              以后可以复用的、系统测试通过的通用代码，所以不用配置同步平台的网站等」。
+              这里只做**只读展示**（值来自引擎注册表的 defaultBaseUrl，选平台时自动带出），
+              让租户看得见"连的是哪儿"，但不让它成为一道必填配置题。
+              若将来出现"租户自有私有部署、需要改地址"的场景，再把只读去掉即可。
+            -->
+            <a-input
+              v-model:value="configForm.baseUrl"
+              readonly
+              placeholder="选择导入系统后自动带出"
+            />
+            <span class="form-hint">系统内置的平台地址，无需修改</span>
           </a-form-item>
           <a-divider>字段映射方案</a-divider>
           <!--
@@ -867,9 +880,12 @@ const selectedBillTypes = ref<string[]>(['601', '604', '504', '801'])
 const defaultConfigForm = {
   sourceType: '',
   displayName: '',
+  // ⚠️ 登录信息与连接地址**不预置**（2026-10-03 用户口径：「清理硬编码的登录等信息，由租户自己配置」）。
+  //    账号/密码/地址三项一律留空，由租户填自己的外部平台账号；地址的**建议值**来自
+  //    引擎注册表的 defaultBaseUrl（见 onSourceChange），不在页面里写死字面量。
   sourceUsername: '',
   sourcePassword: '',
-  baseUrl: 'https://www.ql361.com',
+  baseUrl: '',
   syncMode: 'incremental',
   syncCron: '*/30 * * * *',
   heartbeatInterval: 300,
@@ -1418,6 +1434,11 @@ function onSourceChange(value: string) {
     .map((b: any) => String(b.code))
     .filter((c: string) => c !== '905')
   selectedBillTypes.value = codes
+  // 连接地址：给出**该来源的建议值**（来自引擎注册表），但不覆盖租户已经填过的内容。
+  // 用户口径是"由租户自己配置"，所以这里只做"帮一个忙"，不做"替你决定"。
+  if (!configForm.baseUrl && src?.defaultBaseUrl) {
+    configForm.baseUrl = src.defaultBaseUrl
+  }
 }
 
 async function saveConfig() {
