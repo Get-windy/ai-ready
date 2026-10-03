@@ -1,10 +1,11 @@
 import request from '@/utils/request'
 
 /**
- * 设置 → 系统配置 → 应用中心（菜单 80625）—— 租户级「已安装/已开通模块」只读总览。
+ * 设置 → 系统配置 → 应用中心（菜单 80625）—— 租户级「已安装/已开通模块」总览。
  *
- * · 后端 `SetAppCenterController`（`/api/set/app-center`）**只读**：无开通/停用/续费入口
- *   （授权下发属平台侧，在系统模块）。
+ * · 后端 `SetAppCenterController`（`/api/set/app-center`）**以只读为主**：开通/停用/续费的
+ *   授权下发仍属平台侧（系统模块）。**唯一的例外**是白名单模块的自助开启
+ *   （2026-10-03 起：`sync`，见 `enableModule` 与 `SELF_SERVICE_MODULE_CODES`）。
  * · 租户 id 一律由后端从登录会话取，前端不传（传了也会被忽略，见控制器注释）。
  * · 路径一律写相对路径（axios baseURL 已是 /api，写成 /api/... 会双前缀 404）。
  * · 拦截器已拆包：`Result.data` 直接就是返回值，**不要再取 res.data**（历史 P0 陷阱）。
@@ -131,7 +132,28 @@ export const appCenterApi = {
   /** 「短信及其他」能力入口（仅返回本系统真实存在的菜单） */
   capabilities(): Promise<AppCenterCapability[]> {
     return request.get('/set/app-center/capabilities')
+  },
+
+  /**
+   * 租户**自助开启**可自助模块（2026-10-03 用户裁定：「同步模块要默认关闭，租户手动开启」）。
+   *
+   * 后端 `SetAppCenterController#enableSelfServiceModule`：
+   * · 只认**会话租户**（不传 tenantId，传了也没用）—— 从根上排除"替别的租户开通"；
+   * · 只允许白名单模块（见 `SELF_SERVICE_MODULE_CODES`）；
+   * · 仅租户管理员（TENANT_ADMIN 角色 或 is_tenant_admin 标记）。
+   */
+  enableModule(moduleCode: string): Promise<{ moduleCode: string; moduleName: string; enabled: boolean }> {
+    return request.post(`/set/app-center/modules/${moduleCode}/enable`)
   }
 }
+
+/**
+ * 允许租户自助开启的模块白名单 —— **必须与后端保持一致**
+ * （`SetAppCenterController#SELF_SERVICE_MODULE_CODES`）。
+ *
+ * 白名单只放"不涉及计费、纯能力开关"的模块：模块开通在本系统是平台的商业闸门，
+ * 放开成任意模块可自助开，等于绕开售卖。
+ */
+export const SELF_SERVICE_MODULE_CODES = ['sync']
 
 export default appCenterApi

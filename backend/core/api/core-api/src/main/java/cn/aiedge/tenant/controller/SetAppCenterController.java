@@ -8,12 +8,17 @@ import cn.aiedge.base.mapper.SysMenuMapper;
 import cn.aiedge.base.mapper.SysTenantModuleMapper;
 import cn.aiedge.base.mapper.TenantMapper;
 import cn.aiedge.base.vo.Result;
+import cn.aiedge.common.exception.BusinessException;
 import cn.aiedge.module.mapper.SysModuleMapper;
 import cn.aiedge.module.model.PlatformModules;
 import cn.aiedge.module.model.SysModule;
+import cn.aiedge.module.service.ModuleEntitlementService;
 import cn.aiedge.tenant.mapper.SysTenantQuotaMapper;
 import cn.aiedge.tenant.model.SysTenantQuota;
+import cn.aiedge.tenant.service.TenantModuleService;
 import cn.dev33.satoken.annotation.SaCheckLogin;
+import cn.dev33.satoken.annotation.SaCheckPermission;
+import cn.dev33.satoken.stp.StpUtil;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -21,6 +26,8 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
@@ -68,6 +75,19 @@ public class SetAppCenterController {
     private final SysModuleMapper sysModuleMapper;
     private final SysTenantQuotaMapper tenantQuotaMapper;
     private final SysMenuMapper menuMapper;
+    /** 自助开通走与平台同一条开通链路（幂等、写 sys_tenant_module、由租户拦截器盖章）。 */
+    private final TenantModuleService tenantModuleService;
+    /** 开通后必须失效该租户的模块缓存，否则菜单/权限要等 30 秒 TTL 才生效。 */
+    private final ModuleEntitlementService moduleEntitlementService;
+
+    /**
+     * 允许租户**自助开启**的模块白名单（2026-10-03 用户裁定）。
+     *
+     * <p>模块开通在本系统是**平台的商业闸门**（哪些模块卖给了这个租户），所以不能放开成"任意模块都能自助开"。
+     * 白名单里只放**不涉及计费、纯能力开关**的模块。目前只有 {@code sync}（外链同步）：
+     * 用户口径是「同步模块要默认关闭，租户手动开启」。</p>
+     */
+    private static final Set<String> SELF_SERVICE_MODULE_CODES = Set.of("sync");
 
     /**
      * 短信用量是**跨模块只读聚合**（mkt_sms_setting / mkt_sms_record 属营销域）：
@@ -384,5 +404,73 @@ public class SetAppCenterController {
             throw new RuntimeException("无法解析当前会话租户，请重新登录后再试");
         }
         return tenantId;
+    }
+
+    /**
+     * 租户自助开启「可自助模块」（当前白名单只有 {@code sync}）。
+     *
+     * <p><b>为什么需要这个接口（2026-10-03 用户裁定）</b>：用户口径是「同步模块要默认关闭，
+     * 租户手动开启」。改造前应用中心只有 overview/modules/capabilities 三个**只读**接口，
+     * 而平台的 {@code /tenant-module/assign} 被 {@code system:tenant-module:assign}（平台级码）
+     * 把住 ⇒ 租户自己开不了任何模块。本接口就是那一步。</p>
+     *
+     * <p><b>三条安全约束</b>：① 只认**会话租户**（接口刻意不接受 tenantId 入参，从根上排除
+     * "替别的租户开通"）；② 只允许白名单模块（模块开通是平台的商业闸门，放开成全自助等于绕开售卖）；
+     * ③ 只有租户管理员（两套机制都认，见 {@link #assertTenantAdmin()}）。</p>
+     *
+     * <p>开通后立刻失效该租户的模块缓存 —— 否则菜单与权限要等 30 秒 TTL 才变，
+     * 用户点了没反应会以为失败。</p>
+     */
+    @PostMapping("/modules/{moduleCode}/enable")
+    @SaCheckPermission("set:app-center:view")
+    @Operation(summary = "租户自助开启可自助模块（当前仅 sync）")
+    public Result<Map<String, Object>> enableSelfServiceModule(@PathVariable("moduleCode") String moduleCode) {
+        assertTenantAdmin();
+        String code = moduleCode == null ? "" : moduleCode.trim().toLowerCase();
+        if (!SELF_SERVICE_MODULE_CODES.contains(code)) {
+            throw BusinessException.badRequest("该模块不支持租户自助开启，请联系平台开通: " + moduleCode);
+        }
+        Long tenantId = MyBatisPlusConfig.getCurrentTenantIdValue();
+        if (tenantId == null) {
+            throw BusinessException.forbidden("无法解析当前租户，请重新登录后再试");
+        }
+        SysTenantModule granted = tenantModuleService.assignModule(tenantId, code, null, null);
+        moduleEntitlementService.evictTenant(tenantId);
+        log.info("租户自助开启模块: tenantId={}, module={}, operator={}",
+                tenantId, code, StpUtil.getLoginIdAsString());
+        Map<String, Object> data = new LinkedHashMap<>();
+        data.put("moduleCode", granted.getModuleCode());
+        data.put("moduleName", granted.getModuleName());
+        data.put("enabled", true);
+        return Result.ok("模块已开启", data);
+    }
+
+    /**
+     * 只有租户管理员能自助开通模块；**两套机制都认**：
+     * {@code TENANT_ADMIN} 角色 或 {@code sys_user.is_tenant_admin} 标记 —— 本仓这两套并行，
+     * 只认一套会把另一类管理员挡在外面（见记忆 tenant-admin-dual-mechanism）。
+     *
+     * <p>用 {@link JdbcTemplate} 直读 {@code sys_user}：按主键查本人，不需要再叠租户条件，
+     * 也避免为核心模块引入 base 的 Service 依赖。</p>
+     */
+    private void assertTenantAdmin() {
+        try {
+            if (StpUtil.hasRole("TENANT_ADMIN")) {
+                return;
+            }
+        } catch (Exception ignored) {
+            // 无会话/无角色概念时落到下面的标记判定
+        }
+        try {
+            Long uid = StpUtil.getLoginIdAsLong();
+            Boolean flag = jdbcTemplate.queryForObject(
+                    "SELECT is_tenant_admin FROM sys_user WHERE id = ?", Boolean.class, uid);
+            if (Boolean.TRUE.equals(flag)) {
+                return;
+            }
+        } catch (Exception e) {
+            log.warn("判定租户管理员失败，按拒绝处理", e);
+        }
+        throw BusinessException.forbidden("仅租户管理员可自助开启模块");
     }
 }

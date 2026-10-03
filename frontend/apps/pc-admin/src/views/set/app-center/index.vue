@@ -193,7 +193,7 @@
             show-icon
             class="block-alert"
             message="本租户暂无模块开通记录（sys_tenant_module 无本租户行）"
-            description="模块开通/续费属平台侧授权（系统模块 → 模块管理），本页为租户级只读页，无法自行开通。下方列出的是本系统已安装的模块，供对照查看。"
+            description="模块开通/续费属平台侧授权（系统模块 → 模块管理）；只有少数白名单模块（当前：外链同步）可由租户管理员在本页自助开启。下方列出的是本系统已安装的模块，供对照查看。"
           />
 
           <a-spin :spinning="moduleLoading">
@@ -225,12 +225,23 @@
                         {{ mod.moduleCode }}
                       </a-tag>
                     </div>
-                    <!-- 开关=**只读状态展示**（本页无开通/停用入口，故 disabled，不做假交互） -->
+                    <!-- 开关=**只读状态展示**（授权下发仍归平台侧，故 disabled，不做假交互）；
+                         白名单模块（当前只有 sync）未开通时，旁边给一个**真的**开启入口
+                         —— 2026-10-03 用户口径「同步模块要默认关闭，租户手动开启」 -->
                     <a-switch
                       :checked="mod.licensed"
                       disabled
                       size="small"
                     />
+                    <a-button
+                      v-if="canSelfEnable(mod)"
+                      type="link"
+                      size="small"
+                      :loading="enablingCode === mod.moduleCode"
+                      @click="enableModule(mod)"
+                    >
+                      开启
+                    </a-button>
                   </div>
                   <div class="module-meta">
                     <div class="meta-row">
@@ -427,7 +438,7 @@ import {
 } from '@ant-design/icons-vue'
 import ErrorBoundary from '@/components/ErrorBoundary/ErrorBoundary.vue'
 import PageContainer from '@/components/PageContainer/PageContainer.vue'
-import { appCenterApi, type AppCenterCapability, type AppCenterModule, type AppCenterOverview } from '@/api/set/app-center'
+import { appCenterApi, SELF_SERVICE_MODULE_CODES, type AppCenterCapability, type AppCenterModule, type AppCenterOverview } from '@/api/set/app-center'
 import { tenantPackageApi, type TenantPackageInfo } from '@/api/tenant'
 import { useUserStore } from '@/stores/user'
 
@@ -666,6 +677,35 @@ async function loadModules() {
     console.warn('[应用中心] 功能模块获取失败', e)
   } finally {
     moduleLoading.value = false
+  }
+}
+
+/** 正在开启的模块编码（按钮 loading 用） */
+const enablingCode = ref('')
+
+/**
+ * 能否自助开启：**白名单模块** 且 本租户尚未开通。
+ *
+ * 为什么要有白名单而不是"未开通的可一键开"：模块开通在本系统是平台的商业闸门
+ * （哪些模块卖给了这个租户），放开成全自助等于绕开售卖。白名单与后端
+ * `SetAppCenterController#SELF_SERVICE_MODULE_CODES` 保持一致。
+ */
+function canSelfEnable(mod: AppCenterModule): boolean {
+  return !mod.licensed && SELF_SERVICE_MODULE_CODES.includes(mod.moduleCode)
+}
+
+/** 自助开启模块：成功后刷新模块清单与概览（计数要跟着变） */
+async function enableModule(mod: AppCenterModule) {
+  enablingCode.value = mod.moduleCode
+  try {
+    await appCenterApi.enableModule(mod.moduleCode)
+    message.success(`已开启「${mod.moduleName || mod.moduleCode}」`)
+    await Promise.all([loadModules(), loadOverview()])
+  } catch (e: any) {
+    // 后端会因"非白名单 / 非租户管理员 / 租户解析不到"返回可读原因，原样带出来
+    message.error(e?.message || '开启失败，请稍后重试')
+  } finally {
+    enablingCode.value = ''
   }
 }
 

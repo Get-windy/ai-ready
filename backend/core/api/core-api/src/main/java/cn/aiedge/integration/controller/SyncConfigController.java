@@ -51,7 +51,10 @@ public class SyncConfigController {
     @SaCheckPermission("system:dataimport:create")
     public ResponseEntity<ApiResponse<SyncDataSourceConfig>> createConfig(@RequestBody SyncDataSourceConfig config) {
         SyncDataSourceConfig saved = syncConfigService.createConfig(config);
-        return ResponseEntity.ok(ApiResponse.success(saved));
+        // 与 list/detail 同口径：**明文口令不回给前端**（2026-10-03 统一）。此前 list/detail 已 mask，
+        // 只有 create/update 的回显是原样实体 —— 虽然回的是调用方刚提交的值，但口令一旦进了响应体，
+        // 就会出现在浏览器缓存/前端日志/抓包里，没有理由留着。
+        return ResponseEntity.ok(ApiResponse.success(maskPassword(saved)));
     }
 
     @PutMapping("/{id}")
@@ -61,7 +64,8 @@ public class SyncConfigController {
             @PathVariable Long id,
             @RequestBody SyncDataSourceConfig config) {
         SyncDataSourceConfig updated = syncConfigService.updateConfig(id, config);
-        return ResponseEntity.ok(ApiResponse.success(updated));
+        // 同上：口令不回显
+        return ResponseEntity.ok(ApiResponse.success(maskPassword(updated)));
     }
 
     @DeleteMapping("/{id}")
