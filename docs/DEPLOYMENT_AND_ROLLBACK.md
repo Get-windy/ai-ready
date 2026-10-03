@@ -85,6 +85,7 @@ docker compose exec postgres pg_dump -U postgres ai-ready > backup_$(date +%F_%H
 | 前端 404 / 接口 502 | 检查 backend 是否 healthy、端口是否 5655（历史上 Dockerfile 曾写 8080 导致长期不健康） |
 | 数据库连接耗尽 | 通过 `DB_POOL_MAX_SIZE` 下调；观察 Hikari 的 leak-detection 日志 |
 | 定时任务重复执行 | 多实例部署时，`@Scheduled` 任务需要有分布式锁（见后续改造项） |
+| 前端 `pnpm -r build` 偶发失败：`[vite:esbuild-transpile] remove …\Temp\esbuild-…` | **并行构建竞态**（不是代码问题）：pnpm 默认并行跑各 app 的 vite build，多个进程共用同一个 esbuild 临时目录 ⇒ 一个进程在清理时被另一个占用/已被删。<br>处置：① 单独 `npx vite build` 那个 app 确认代码没问题 → ② 清 `%TEMP%\esbuild-*` 残留 → ③ 用**串行**构建：`pnpm run build`（`build:all` 已加 `--workspace-concurrency=1`；要并行的用 `pnpm run build:all:parallel`） |
 
 ## 6. CI 与 CD
 
