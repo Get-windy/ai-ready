@@ -52,6 +52,18 @@
             >
               <SettingOutlined />
             </a-button>
+            <!--
+              回滚清空（2026-10-03 用户要求）：平台开发期回滚同步进来的测试脏数据。
+              两段式 + 确认词，后端只认平台权限码 datasource:cleanup:execute（租户拿不到）。
+            -->
+            <a-button
+              size="small"
+              danger
+              title="回滚清空同步导入的业务数据（平台开发用）"
+              @click="openPurgeModal"
+            >
+              <DeleteOutlined /> 回滚清空
+            </a-button>
           </a-space>
         </template>
 
@@ -391,6 +403,62 @@
             />
           </a-form-item>
         </a-form>
+      </a-modal>
+
+      <!-- ═══ 回滚清空（平台开发用，2026-10-03）：两段式 + 确认词 ═══ -->
+      <a-modal
+        v-model:open="purgeVisible"
+        title="回滚清空：删除同步导入的业务数据"
+        width="720px"
+        :footer="null"
+      >
+        <a-alert
+          type="warning"
+          show-icon
+          class="purge-alert"
+          message="这是平台开发工具：删的是「外链同步导入的业务数据」"
+          description="只删引擎单据映射里登记过的主表 + 明细表；同步台账（sync_history / sync_records）、同步配置、sys_* 与号段一律不动。删之前先点「预览」看行数。"
+        />
+        <div class="purge-body">
+          <a-space :size="12" align="center">
+            <a-button
+              size="small"
+              :loading="purgePreviewLoading"
+              @click="doPurgePreview"
+            >
+              ① 预览将删行数
+            </a-button>
+            <span v-if="purgePreview">
+              共 <b>{{ purgePreview.totalRows }}</b> 行 / {{ (purgePreview.tables || []).length }} 张表
+            </span>
+            <span v-if="purgeDeleted !== null">
+              上次已清空 <b>{{ purgeDeleted }}</b> 行
+            </span>
+          </a-space>
+
+          <BillDetailTable
+            v-if="purgePreview"
+            :columns="purgeColumns"
+            :data-source="purgePreview.tables || []"
+            :view-mode="true"
+            :min-rows="1"
+            class="purge-table"
+          />
+
+          <a-input
+            v-model:value="purgeConfirmWord"
+            placeholder="输入 PURGE 以启用「执行清空」"
+          />
+          <a-button
+            danger
+            block
+            :disabled="purgeConfirmWord !== PURGE_CONFIRM || !purgePreview"
+            :loading="purgeExecuting"
+            @click="doPurgeExecute"
+          >
+            ② 执行清空（不可撤销）
+          </a-button>
+        </div>
       </a-modal>
     </PageContainer>
   </ErrorBoundary>
@@ -826,6 +894,64 @@ async function handleDelete(record: SyncTaskItem) {
   }
 }
 
+// ═══ 回滚清空（平台开发用，2026-10-03）═══
+// 两段式：先预览"每张表将删多少行"，再输入确认词执行。表名前端传不了 ——
+// 删什么由同步引擎的「单据 → 主表+明细表」映射决定；同步台账/配置表/sys_* 一律不删。
+const purgeVisible = ref(false)
+const purgePreviewLoading = ref(false)
+const purgeExecuting = ref(false)
+const purgeConfirmWord = ref('')
+const purgePreview = ref<any>(null)
+const purgeDeleted = ref<number | null>(null)
+const PURGE_CONFIRM = 'PURGE'
+const purgeColumns = [
+  { title: '表', dataIndex: 'table', key: 'table' },
+  { title: '将删行数', dataIndex: 'rows', key: 'rows', width: 120 },
+]
+
+function openPurgeModal() {
+  purgeConfirmWord.value = ''
+  purgePreview.value = null
+  purgeDeleted.value = null
+  purgeVisible.value = true
+}
+
+async function doPurgePreview() {
+  purgePreviewLoading.value = true
+  purgeDeleted.value = null
+  try {
+    const res: any = await syncTaskApi.purgeSyncData({ dry_run: true })
+    if (res?.success === false) {
+      message.error(res?.message || '预览失败')
+      return
+    }
+    purgePreview.value = res
+  } catch (error: any) {
+    message.error(error?.message || '预览失败（同步引擎可能未启动）')
+  } finally {
+    purgePreviewLoading.value = false
+  }
+}
+
+async function doPurgeExecute() {
+  if (purgeConfirmWord.value !== PURGE_CONFIRM) return
+  purgeExecuting.value = true
+  try {
+    const res: any = await syncTaskApi.purgeSyncData({ dry_run: false, confirm: PURGE_CONFIRM })
+    if (res?.success === false) {
+      message.error(res?.message || '清空失败')
+      return
+    }
+    purgeDeleted.value = Number(res?.totalDeleted ?? 0)
+    purgePreview.value = null
+    message.success(`已清空 ${purgeDeleted.value} 行同步数据`)
+  } catch (error: any) {
+    message.error(error?.message || '清空失败')
+  } finally {
+    purgeExecuting.value = false
+  }
+}
+
 function handleError(error: Error) {
   console.error('[同步任务] 页面错误', error)
   message.error(`页面错误: ${error.message}`)
@@ -848,4 +974,9 @@ onMounted(() => {
 .honesty-list { margin: 0; padding-left: 18px; font-size: 12px; line-height: 20px; }
 .cell-empty { color: #999; }
 .btn-add { background: #fa8c16; border-color: #fa8c16; }
+
+/* ── 回滚清空弹窗（2026-10-03）── */
+.purge-alert { margin-bottom: 12px; }
+.purge-body { display: flex; flex-direction: column; gap: 12px; }
+.purge-table { max-height: 320px; overflow-y: auto; }
 </style>

@@ -79,4 +79,13 @@ public interface SyncConfigService {
      * 获取所有启用的配置（供同步引擎轮询）
      */
     List<SyncDataSourceConfig> getAllEnabledConfigs();
+
+    /**
+     * 回滚清空同步导入的业务数据（平台开发期回滚测试脏数据用，2026-10-03）。
+     *
+     * <p>透传给同步引擎 {@code POST /api/sync/purge}：引擎持有「单据 → 主表+明细表」映射，
+     * 表名只来自引擎常量（调用方传不了表名）；两段式 —— 默认 {@code dry_run=true} 只报行数，
+     * 必须带 {@code confirm=PURGE} 才真删。实现侧不做删数逻辑，只转发 + 兜底"引擎不可达"。</p>
+     */
+    Map<String, Object> purgeSyncData(Map<String, Object> body);
 }

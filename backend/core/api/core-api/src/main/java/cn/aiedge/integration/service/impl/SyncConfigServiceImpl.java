@@ -381,6 +381,40 @@ public class SyncConfigServiceImpl implements SyncConfigService {
         return configMapper.selectAllEnabled();
     }
 
+    // ==================== 回滚清空 ====================
+
+    /**
+     * 回滚清空：透传给同步引擎 {@code POST /api/sync/purge}（2026-10-03 用户要求）。
+     *
+     * <p>删数逻辑**不在 Java 侧**：引擎持有「单据 → 主表 + 明细表」映射，表名只来自它的常量，
+     * 调用方传不了表名（避免"传个表名就把库清了"）。这里只做三件事：转发、兜底"引擎不可达"、
+     * 记日志（清空是高危动作，必须留痕）。</p>
+     */
+    @Override
+    public Map<String, Object> purgeSyncData(Map<String, Object> body) {
+        try {
+            Map<String, Object> payload = (body == null || body.isEmpty())
+                    ? Map.of("dry_run", true) : body;
+            String json = objectMapper.writeValueAsString(payload);
+            HttpRequest request = HttpRequest.newBuilder()
+                    .uri(URI.create(syncEngineApiUrl + "/api/sync/purge"))
+                    .header("Content-Type", "application/json")
+                    .timeout(java.time.Duration.ofSeconds(120))
+                    .POST(HttpRequest.BodyPublishers.ofString(json))
+                    .build();
+            HttpResponse<String> response = httpClient.send(request, HttpResponse.BodyHandlers.ofString());
+            Map<String, Object> result = objectMapper.readValue(response.body(), Map.class);
+            log.warn("回滚清空请求: httpStatus={}, payload={}, result={}",
+                    response.statusCode(), payload, result);
+            return result;
+        } catch (Exception e) {
+            log.error("回滚清空失败（同步引擎不可达 / 返回异常）: {}", e.getMessage(), e);
+            return Map.of("success", false,
+                    "message", "同步引擎不可达，无法执行回滚清空（引擎是独立服务，见 backend/sync-engine）: "
+                            + e.getMessage());
+        }
+    }
+
     // ==================== 辅助方法 ====================
 
     /**

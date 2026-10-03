@@ -145,4 +145,24 @@ public class SyncConfigController {
             @RequestParam(defaultValue = "incremental") String syncType) {
         return ResponseEntity.ok(ApiResponse.success(syncConfigService.triggerSync(id, syncType)));
     }
+
+    /**
+     * 回滚清空：删除**外链同步导入的业务数据**（2026-10-03 用户要求「给平台用户外链同步加回滚清空按钮，
+     * 方便平台开发过程中回滚测试脏数据」）。
+     *
+     * <p><b>为什么权限码用 {@code datasource:cleanup:execute}</b>：那是本仓既有的"数据清理执行"码，
+     * 归 {@code system} 模块 ⇒ 只有平台角色持有。这里刻意**不复用** {@code system:dataimport:*} ——
+     * 那些码已随 V11.606.0 划给可自助开通的 {@code sync} 模块，租户拿到模块后就会持有，
+     * 而"清空同步数据"是平台开发工具，不能让租户拿到。</p>
+     *
+     * <p>两段式：默认 {@code {"dry_run": true}} 只返回"每表将删多少行"；确认后带
+     * {@code {"dry_run": false, "confirm": "PURGE"}} 才真正删除。表名由引擎的映射常量决定。</p>
+     */
+    @PostMapping("/purge")
+    @Operation(summary = "回滚清空同步导入的业务数据（平台专用，两段式）")
+    @SaCheckPermission("datasource:cleanup:execute")
+    public ResponseEntity<ApiResponse<Map<String, Object>>> purge(
+            @RequestBody(required = false) Map<String, Object> body) {
+        return ResponseEntity.ok(ApiResponse.success(syncConfigService.purgeSyncData(body)));
+    }
 }

@@ -17,8 +17,29 @@ from typing import Any, Dict
 
 from aiohttp import web
 from loguru import logger
+from sqlalchemy import text
 
+from adapters.mapping import BILL_TYPE_TABLE_MAPPING
 from config import settings
+from core.db import get_session_factory
+
+# 回滚清空的确认词：必须由调用方显式带上，防止"少传一个参数就把数据清了"
+PURGE_CONFIRM_WORD = "PURGE"
+
+
+def _purgeable_tables(bill_types: list) -> list:
+    """回滚清空**允许删的表** = 该批单据类型在引擎映射里登记过的主表 + 明细表。
+
+    安全边界：表名全部来自 BILL_TYPE_TABLE_MAPPING 这个常量，**不接受调用方传表名**；
+    配置表 / sys_* / 号段 / 同步台账（sync_history、sync_records）一律不在其中。
+    """
+    tables: list = []
+    for b in bill_types:
+        for t in BILL_TYPE_TABLE_MAPPING.get(b, []):
+            if t not in tables:
+                tables.append(t)
+    return tables
+
 
 # 最近任务的内存登记表（进程内，重启即清空；持久记录请查 sync_history 表）
 _JOBS: "OrderedDict[str, Dict[str, Any]]" = OrderedDict()
@@ -382,7 +403,84 @@ def create_app() -> web.Application:
     app.router.add_get("/api/sync/jobs", list_jobs)
     app.router.add_post("/api/sync/test-connection", test_connection)
     app.router.add_post("/api/sync/report-names", get_report_names)
+    app.router.add_post("/api/sync/purge", purge_business_data)
     return app
+
+
+async def purge_business_data(request: web.Request) -> web.Response:
+    """回滚清空：删除**外链同步导入的业务数据**（2026-10-03，平台开发期回滚测试脏数据用）。
+
+    两段式，防误删：
+      ① 预览：`{"dry_run": true}`（默认）→ 返回每张表"将删多少行"，**不删任何东西**；
+      ② 执行：`{"dry_run": false, "confirm": "PURGE", "bill_types": [...可选], "tenant_ids": [...可选]}`。
+
+    边界（都是刻意的）：
+      · 只删引擎单据映射里登记过的**主表 + 明细表**（表名来自常量，调用方不能指定）；
+      · **不删**同步台账 `sync_history` / `sync_records` —— 那是"同步过什么"的记录，
+        回滚数据不该把事故现场也一起抹掉；
+      · 不删配置表 / `sys_*` / 号段；
+      · 单表出错（表不存在、没有 tenant_id 列）只记入 skipped，不阻断其余表。
+    """
+    try:
+        body = await request.json()
+    except Exception:
+        body = {}
+
+    wanted = [str(b) for b in (body.get("bill_types") or [])] or list(BILL_TYPE_TABLE_MAPPING.keys())
+    unknown = [b for b in wanted if b not in BILL_TYPE_TABLE_MAPPING]
+    if unknown:
+        return web.json_response(
+            {"success": False, "message": "未知单据类型（不在引擎映射里）: %s" % unknown}, status=400)
+
+    dry_run = bool(body.get("dry_run", True))
+    confirm = str(body.get("confirm") or "")
+    tenant_ids = [int(x) for x in (body.get("tenant_ids") or [])]
+
+    tables = _purgeable_tables(wanted)
+    tenant_clause = " AND tenant_id = ANY(:tids)" if tenant_ids else ""
+    params: Dict[str, Any] = {"tids": tenant_ids} if tenant_ids else {}
+
+    plan = []
+    errors = []
+    async with get_session_factory()() as session:
+        for t in tables:
+            try:
+                cnt = (await session.execute(
+                    text("SELECT COUNT(*) FROM %s WHERE 1=1%s" % (t, tenant_clause)), params)).scalar() or 0
+                plan.append({"table": t, "rows": int(cnt)})
+            except Exception as e:
+                errors.append({"table": t, "error": str(e)[:200]})
+
+        if dry_run:
+            return web.json_response({
+                "success": True, "dryRun": True, "billTypes": wanted,
+                "tables": plan, "totalRows": sum(p["rows"] for p in plan),
+                "skipped": errors, "confirmWord": PURGE_CONFIRM_WORD,
+            })
+
+        if confirm != PURGE_CONFIRM_WORD:
+            return web.json_response({
+                "success": False,
+                "message": "缺少确认词：先 dry_run 预览，确认后带 confirm=%s" % PURGE_CONFIRM_WORD,
+            }, status=400)
+
+        deleted = []
+        for p in plan:
+            t = p["table"]
+            try:
+                res = await session.execute(text("DELETE FROM %s WHERE 1=1%s" % (t, tenant_clause)), params)
+                deleted.append({"table": t, "deleted": int(res.rowcount or 0)})
+            except Exception as e:
+                errors.append({"table": t, "error": str(e)[:200]})
+        await session.commit()
+
+    total = sum(d["deleted"] for d in deleted)
+    logger.warning("回滚清空已执行: billTypes={} tenants={} 共删 {} 行（{} 表），跳过 {} 表",
+                   wanted, tenant_ids or "全部", total, len(deleted), len(errors))
+    return web.json_response({
+        "success": True, "dryRun": False, "billTypes": wanted,
+        "deleted": deleted, "totalDeleted": total, "skipped": errors,
+    })
 
 
 async def run_api_server(

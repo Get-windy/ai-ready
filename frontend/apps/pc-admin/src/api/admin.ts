@@ -253,6 +253,25 @@ export const syncTaskApi = {
   page(params?: { page?: number; pageSize?: number }): Promise<AdminPage<SyncTaskItem>> {
     return request.get('/data-source/sync/list', params)
   },
+
+  /**
+   * 回滚清空：删除**外链同步导入的业务数据**（2026-10-03，平台开发期回滚测试脏数据用）。
+   *
+   * 两段式：先 `{ dry_run: true }`（默认）拿"每张表将删多少行"的预览；确认后带
+   * `{ dry_run: false, confirm: 'PURGE' }` 才真正删除。
+   *
+   * 入参用后端/引擎的 **snake_case**（`dry_run` / `bill_types` / `tenant_ids`）——
+   * 请求体原样透传给同步引擎，中间不做字段名转换。
+   * 表名**前端传不了**：只由引擎的「单据 → 主表+明细表」映射决定（刻意如此）。
+   */
+  purgeSyncData(body: {
+    dry_run?: boolean
+    confirm?: string
+    bill_types?: string[]
+    tenant_ids?: number[]
+  }): Promise<Record<string, any>> {
+    return request.post('/v1/sync-config/purge', body)
+  },
   /** 新建同步任务 */
   create(data: Partial<SyncTaskItem>): Promise<SyncTaskItem> {
     return mutate('post', '/data-source/sync/', data)
