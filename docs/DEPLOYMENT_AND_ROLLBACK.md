@@ -85,7 +85,7 @@ docker compose exec postgres pg_dump -U postgres ai-ready > backup_$(date +%F_%H
 | 前端 404 / 接口 502 | 检查 backend 是否 healthy、端口是否 5655（历史上 Dockerfile 曾写 8080 导致长期不健康） |
 | 数据库连接耗尽 | 通过 `DB_POOL_MAX_SIZE` 下调；观察 Hikari 的 leak-detection 日志 |
 | 定时任务重复执行 | 多实例部署时，`@Scheduled` 任务需要有分布式锁（见后续改造项） |
-| 前端 `pnpm -r build` 偶发失败：`[vite:esbuild-transpile] remove …\Temp\esbuild-…` | **并行构建竞态**（不是代码问题）：pnpm 默认并行跑各 app 的 vite build，多个进程共用同一个 esbuild 临时目录 ⇒ 一个进程在清理时被另一个占用/已被删。<br>处置：① 单独 `npx vite build` 那个 app 确认代码没问题 → ② 清 `%TEMP%\esbuild-*` 残留 → ③ 用**串行**构建：`pnpm run build`（`build:all` 已加 `--workspace-concurrency=1`；要并行的用 `pnpm run build:all:parallel`） |
+| 前端构建偶发失败：`[vite:esbuild-transpile] remove …\Temp\esbuild-…: Access is denied.` | **不是编译失败**：vite 收尾时 `stop()` esbuild 服务，而该服务删自己的临时文件被系统拒绝（杀软扫描 / 句柄残留 / 多进程并行共用同一临时路径）。<br>① **先看产物**：`dist/` 里 `index.html` + 引用的 chunk 往往已经齐了（本次实测 1260 个文件、引用全部命中）⇒ 可直接部署，exit 1 只是打断脚本链路。<br>② 清残留：`rm -f "$TEMP"/esbuild-*`。<br>③ 用**单 app + 仓库内临时目录**构建：`pnpm run build:pc`（= `node scripts/build-app.mjs pc-admin`，把 TEMP/TMP/TMPDIR 钉在 `frontend/.build-tmp/`）—— 已实测 `✓ built in 4m 39s` 无该报错；其他端 `pnpm run build:app -- <app目录名>`。<br>④ 全量构建用串行 `pnpm run build`（`build:all` 含 `--workspace-concurrency=1`）。<br>⑤ 仍复现则加杀软排除（**需管理员**）：`Add-MpPreference -ExclusionPath "$env:TEMP"`，或排除仓库与 `node_modules`。 |
 
 ## 6. CI 与 CD
 
