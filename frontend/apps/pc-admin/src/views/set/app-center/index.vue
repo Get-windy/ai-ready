@@ -694,18 +694,44 @@ function canSelfEnable(mod: AppCenterModule): boolean {
   return !mod.licensed && SELF_SERVICE_MODULE_CODES.includes(mod.moduleCode)
 }
 
-/** 自助开启模块：成功后刷新模块清单与概览（计数要跟着变） */
+/**
+ * 自助开启模块：成功后刷新模块清单与概览（计数要跟着变）。
+ *
+ * ⚠️ 2026-10-03 补：**必须清掉菜单缓存再整页刷新** —— 侧栏菜单树在
+ * `dynamicRoutes.ts#loadDynamicRoutes` 里按 `menu_cache_<userId>_<tenantId>_<clientType>`
+ * 缓存在 localStorage，TTL **30 分钟**。不清的话，模块虽然开好了，侧栏仍是开启前那份菜单
+ * （用户看到的就是"我明明开了，菜单里还是没有"）。整页 reload 同时也让权限/路由重新拉一次。
+ */
 async function enableModule(mod: AppCenterModule) {
   enablingCode.value = mod.moduleCode
   try {
     await appCenterApi.enableModule(mod.moduleCode)
-    message.success(`已开启「${mod.moduleName || mod.moduleCode}」`)
-    await Promise.all([loadModules(), loadOverview()])
+    message.success(`已开启「${mod.moduleName || mod.moduleCode}」，正在刷新菜单…`)
+    clearMenuCache()
+    // 让菜单/权限/路由都以最新开通集重建（不 reload 的话，本地缓存与内存态都还是旧的）
+    window.location.reload()
+    return
   } catch (e: any) {
     // 后端会因"非白名单 / 非租户管理员 / 租户解析不到"返回可读原因，原样带出来
     message.error(e?.message || '开启失败，请稍后重试')
   } finally {
     enablingCode.value = ''
+  }
+}
+
+/** 清掉侧栏菜单的 localStorage 缓存（键前缀见 dynamicRoutes.ts#loadDynamicRoutes） */
+function clearMenuCache() {
+  try {
+    const keys: string[] = []
+    for (let i = 0; i < localStorage.length; i += 1) {
+      const k = localStorage.key(i)
+      if (k && (k.startsWith('menu_cache_') || k.startsWith('menu_cache_expiry_'))) {
+        keys.push(k)
+      }
+    }
+    keys.forEach(k => localStorage.removeItem(k))
+  } catch (e) {
+    console.warn('[应用中心] 清理菜单缓存失败（不影响已开通的模块）', e)
   }
 }
 

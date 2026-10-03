@@ -7,6 +7,7 @@ import cn.aiedge.base.entity.SysTenantModule;
 import cn.aiedge.base.mapper.SysMenuMapper;
 import cn.aiedge.base.mapper.SysTenantModuleMapper;
 import cn.aiedge.base.mapper.TenantMapper;
+import cn.aiedge.base.security.UnifiedPermissionCacheService;
 import cn.aiedge.base.vo.Result;
 import cn.aiedge.common.exception.BusinessException;
 import cn.aiedge.module.mapper.SysModuleMapper;
@@ -79,6 +80,8 @@ public class SetAppCenterController {
     private final TenantModuleService tenantModuleService;
     /** 开通后必须失效该租户的模块缓存，否则菜单/权限要等 30 秒 TTL 才生效。 */
     private final ModuleEntitlementService moduleEntitlementService;
+    /** 用户的**权限码集合**是单独缓存的（StpInterfaceImpl 读它）——新开通模块带来的码要靠它失效才能立刻生效。 */
+    private final UnifiedPermissionCacheService permissionCacheService;
 
     /**
      * 允许租户**自助开启**的模块白名单（2026-10-03 用户裁定）。
@@ -436,6 +439,17 @@ public class SetAppCenterController {
         }
         SysTenantModule granted = tenantModuleService.assignModule(tenantId, code, null, null);
         moduleEntitlementService.evictTenant(tenantId);
+        // ⚠️ 2026-10-03 补：光失效模块缓存不够 —— 用户的**权限码集合**是另缓存的
+        // （StpInterfaceImpl → UnifiedPermissionCacheService.getPermissions(userId)），
+        // 新开通模块带来的那批权限码不会自动出现在里面。实测症状：刚点完「开启」，
+        // 同步接口仍然 403「无权限访问: system:dataimport:list」，要等缓存 TTL 或重新登录才好
+        // —— 用户会理解成"我开了但没反应"。这里把当前用户的权限缓存一并失效。
+        try {
+            permissionCacheService.evictUserCache(StpUtil.getLoginIdAsLong());
+            permissionCacheService.evictTenantAdminPermissions(tenantId);
+        } catch (Exception e) {
+            log.warn("开启模块后失效权限缓存失败（不影响开通本身，最多晚一个 TTL 生效）: tenantId={}", tenantId, e);
+        }
         log.info("租户自助开启模块: tenantId={}, module={}, operator={}",
                 tenantId, code, StpUtil.getLoginIdAsString());
         Map<String, Object> data = new LinkedHashMap<>();
