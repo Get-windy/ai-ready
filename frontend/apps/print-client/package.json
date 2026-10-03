@@ -5,11 +5,12 @@
   "main": "dist/main/main.js",
   "scripts": {
     "dev": "electron-vite dev",
-    "build": "electron-vite build",
+    "build": "node build.mjs \"electron-vite build\"",
     "preview": "electron-vite preview",
     "start": "electron-vite preview && electron .",
     "test": "vitest run",
-    "test:watch": "vitest"
+    "test:watch": "vitest",
+    "build:raw": "electron-vite build"
   },
   "dependencies": {
     "@electron-toolkit/utils": "^4.0.0",

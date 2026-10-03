@@ -46,7 +46,7 @@ mkdirSync(tmpDir, { recursive: true })
 
 console.log(`[build-app] app=${app}  临时目录=${tmpDir}`)
 
-const res = spawnSync('pnpm', ['build'], {
+const res = spawnSync('pnpm', ['run', 'build:raw'], {
   cwd: appDir,
   stdio: 'inherit',
   shell: true,

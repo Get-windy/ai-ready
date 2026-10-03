@@ -5,7 +5,7 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "build": "vite build",
+    "build": "node build.mjs",
     "build:analyze": "vite build --mode analyze",
     "build:report": "vite build && start dist/stats.html",
     "preview": "vite preview",
@@ -16,7 +16,8 @@
     "test": "vitest",
     "test:coverage": "vitest run --coverage",
     "check-size": "npm run build && start dist/stats.html",
-    "clean": "rm -rf dist node_modules/.vite"
+    "clean": "rm -rf dist node_modules/.vite",
+    "build:raw": "vite build"
   },
   "dependencies": {
     "@ant-design/icons-vue": "^7.0.1",

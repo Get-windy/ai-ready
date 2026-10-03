@@ -5,10 +5,11 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "build": "vite build",
+    "build": "node build.mjs",
     "build:sw": "npx esbuild src/sw.ts --bundle --format=iife --target=es2017 --outfile=public/sw.js --minify",
     "preview": "vite build && vite preview",
-    "test": "vitest"
+    "test": "vitest",
+    "build:raw": "vite build"
   },
   "dependencies": {
     "vue": "^3.4.0",
