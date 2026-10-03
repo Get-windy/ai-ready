@@ -17,8 +17,9 @@
 #   tools/build-backend.sh --with-tests     # 构建时跑测试（默认 -DskipTests）
 #   PORT=5656 tools/build-backend.sh        # 指定端口做就绪探测
 #
-# ⚠️ 版本号（`VERSION`）是**手写常量**，与 backend/pom.xml 的 `<revision>` 必须一致。
-#    bump 版本时两处一起改，否则（见下）停服会失效。
+# ⚠️ 版本号（`VERSION`）**从 backend/pom.xml 的 `<revision>` 派生**（2026-10-03 起）。
+#    此前是手写常量、要求两处一致 —— 实测漂移了（pom 0.3.43 / 脚本 0.3.40），
+#    后果正是下面那条"停服失效"。派生之后不再需要人肉同步。
 #
 # ⚠️⚠️ **bump 版本前必须先停掉旧版本实例**：`stop_backend` 是按 jar 名匹配进程的，
 #    新版本号一改，**正在跑的旧版本实例就匹配不到了** ⇒ 不会被 kill ⇒ 端口仍被占 ⇒
@@ -39,8 +40,17 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 
 PORT="${PORT:-5655}"
-VERSION="0.3.40"
+# 版本号**从 backend/pom.xml 的 <revision> 派生**（2026-10-03 改）。
+#
+# 为什么不再手写：本脚本的 `stop_backend` 是按 jar 名匹配进程的，而 jar 名里含版本号 ——
+# 手写常量一旦与 pom 漂移，就会**匹配不到正在跑的实例**（旧实例不被 kill ⇒ 端口占着 ⇒
+# clean 删不掉旧 jar ⇒ 新实例起不来）。这不是假想：本文件第 20 行原本就写着"两处必须一致"，
+# 却在 0.3.40 → 0.3.43 的两次 bump 中漂移了（实测 VERSION=0.3.40 / pom=0.3.43）。
+# 派生之后，这个坑从"要求人记得同步"变成"结构上不可能发生"。
+VERSION="$(sed -n 's:.*<revision>\([^<]*\)</revision>.*:\1:p' backend/pom.xml | head -1)"
+[ -n "$VERSION" ] || { echo "!! 无法从 backend/pom.xml 解析 <revision>，中止" >&2; exit 1; }
 JAR="backend/core/api/core-api/target/core-api-${VERSION}-exec.jar"
+echo "==> 版本（取自 backend/pom.xml）: ${VERSION}"
 # 默认只构建「核心模块 + 聚合模块」，其余业务模块从本地仓库取，避免全仓重建。
 # ⚠️ 改了别的业务模块（如 erp/erp-finance）时必须显式带上它，否则 core-api 打包会从
 #    本地仓库取到**旧版**那个模块的 jar：
