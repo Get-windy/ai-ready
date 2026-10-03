@@ -11,6 +11,9 @@ export interface ProfileInfo {
   gender: number // 0: 未知, 1: 男, 2: 女
   roleNames: string[]
   deptName: string
+  /** 所属单位（租户/公司名）—— `/profile` 自 2026-10-03 起返回，个人中心展示"属于哪家单位" */
+  tenantId?: number | string
+  tenantName?: string
   createTime?: string
 }
 

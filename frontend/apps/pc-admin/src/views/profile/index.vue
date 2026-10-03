@@ -62,6 +62,10 @@
                 <a-descriptions-item label="用户名">
                   {{ userInfo.username || '-' }}
                 </a-descriptions-item>
+                <!-- 所属单位（租户/公司名，2026-10-03 补）：个人中心要能看出"这个人属于哪家单位" -->
+                <a-descriptions-item label="单位">
+                  {{ userInfo.tenantName || '-' }}
+                </a-descriptions-item>
                 <a-descriptions-item label="部门">
                   {{ userInfo.deptName || '未分配' }}
                 </a-descriptions-item>
@@ -395,7 +399,10 @@ const userInfo = reactive<ProfileInfo>({
   phone: '',
   gender: 0,
   roleNames: [],
-  deptName: ''
+  deptName: '',
+  // 所属单位（租户/公司名）—— 后端 /profile 自 2026-10-03 起返回
+  tenantId: '',
+  tenantName: ''
 })
 
 // ══════════════════════════════════════════════════════════
@@ -609,14 +616,18 @@ const fetchProfile = async () => {
   profileLoading.value = true
   profileError.value = false
   try {
-    const res = await profileApi.getProfile()
-    if (res.data) {
-      Object.assign(userInfo, res.data)
+    const res: any = await profileApi.getProfile()
+    // ⚠️ 2026-10-03 修：响应拦截器**已解包**（返回的就是 data 本身），所以原来写的
+    //    `if (res.data)` 恒为假 ⇒ 整块资料都不赋值 ⇒ 个人中心"所有字段都是空的"
+    //    （用户实测反馈的现象）。这里对两种形状都兼容，避免以后形状再变时又静默失效。
+    const p: any = (res && res.data) || res
+    if (p) {
+      Object.assign(userInfo, p)
       Object.assign(profileForm, {
-        nickname: res.nickname,
-        email: res.email,
-        phone: res.phone,
-        gender: res.gender
+        nickname: p.nickname,
+        email: p.email,
+        phone: p.phone,
+        gender: p.gender
       })
     }
     lastUpdateTime.value = dayjs().format('HH:mm:ss')

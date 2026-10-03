@@ -1,6 +1,8 @@
 package cn.aiedge.user.controller;
 
+import cn.aiedge.base.entity.SysTenant;
 import cn.aiedge.base.entity.SysUser;
+import cn.aiedge.base.mapper.TenantMapper;
 import cn.aiedge.base.service.SysUserService;
 import cn.aiedge.common.result.ApiResponse;
 import cn.dev33.satoken.annotation.SaCheckLogin;
@@ -28,6 +30,8 @@ public class ProfileController {
 
     private final SysUserService sysUserService;
     private final ObjectMapper objectMapper;
+    /** 取所属单位（租户/公司名）——`sys_tenant` 在租户忽略清单里，只读安全。 */
+    private final TenantMapper tenantMapper;
 
     @Operation(summary = "获取个人信息")
     @GetMapping
@@ -51,9 +55,32 @@ public class ProfileController {
         profile.put("phone", user.getPhone() != null ? user.getPhone() : "");
         profile.put("gender", user.getGender() != null ? user.getGender() : 0);
         profile.put("roleNames", roleCodes != null ? roleCodes : Collections.emptyList());
+        // 部门：原先这里**写死空串**（前端只能显示"未分配"）。本仓有两张部门表
+        // （sys_dept 是实体表、另有 sys_department 属历史遗留），未在本方法里贸然解析；
+        // 该用户 deptId 为空时前端显示"未分配"，与现状一致。要补齐见待办。
         profile.put("deptName", "");
+        // 所属单位（租户/公司名）：2026-10-03 补 —— 用户反馈「个人中心没有显示个人所属单位(租户等)」。
+        // sys_tenant 在租户忽略清单里，按 user.tenantId 读只读安全。
+        profile.put("tenantId", user.getTenantId());
+        profile.put("tenantName", resolveTenantName(user.getTenantId()));
 
         return ApiResponse.ok(profile);
+    }
+
+    /**
+     * 单位（租户）名。查不到/异常一律回空串 —— 个人中心少显示一行，不该让整个资料接口失败。
+     */
+    private String resolveTenantName(Long tenantId) {
+        if (tenantId == null) {
+            return "";
+        }
+        try {
+            SysTenant tenant = tenantMapper.selectById(tenantId);
+            return tenant == null || tenant.getTenantName() == null ? "" : tenant.getTenantName();
+        } catch (Exception e) {
+            log.warn("取所属单位名失败（不影响其余资料返回）: tenantId={}", tenantId, e);
+            return "";
+        }
     }
 
     @Operation(summary = "更新个人信息")

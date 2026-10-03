@@ -151,6 +151,11 @@ export const useUserStore = defineStore('user', {
       localStorage.setItem('tenantId', String(res.tenantId))
       localStorage.setItem('tenantName', res.tenantName || '')
       localStorage.setItem('userTenants', JSON.stringify(res.tenants || []))
+      // ⚠️ 2026-10-03 补：**登录成功也要清菜单缓存**。
+      // 菜单树在 localStorage 按 `menu_cache_<userId>_<tenantId>_<clientType>` 缓存 30 分钟，
+      // 而 clearMenuCache 原先只在 logout 里调 ⇒ "重新登录"不会刷新菜单：
+      // 平台刚给租户开了模块，用户重登后侧栏仍是旧菜单（实测反馈：「还是看不见外链同步」）。
+      this.clearMenuCache()
       console.info('[登录] Token已存储:', String(res.token).substring(0, 8) + '...')
       // 登录成功后建立 SSE 通知连接
       this.connectSse()
