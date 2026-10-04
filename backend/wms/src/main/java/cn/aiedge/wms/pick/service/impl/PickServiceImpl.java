@@ -1,8 +1,12 @@
 package cn.aiedge.wms.pick.service.impl;
 
+import cn.aiedge.base.sales.SaleOrderProvider;
+import cn.aiedge.base.security.SecurityContext;
 import cn.aiedge.wms.entity.WmsPickWave;
 import cn.aiedge.wms.entity.WmsPickTask;
 import cn.aiedge.wms.entity.WmsPickDetail;
+import cn.aiedge.wms.entity.WmsShipTask;
+import cn.aiedge.wms.entity.WmsShipDetail;
 import cn.aiedge.wms.enums.WmsTaskStatus;
 import cn.aiedge.wms.exception.WmsBusinessException;
 import cn.aiedge.wms.pick.mapper.WmsPickWaveMapper;
@@ -12,11 +16,14 @@ import cn.aiedge.wms.pick.dto.PickTaskDetailVO;
 import cn.aiedge.wms.inventory.service.InventoryService;
 import cn.aiedge.wms.pick.mapper.WmsPickDetailMapper;
 import cn.aiedge.wms.pick.service.PickService;
+import cn.aiedge.wms.ship.service.ShipService;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.StringUtils;
 
@@ -27,6 +34,7 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -68,6 +76,15 @@ public class PickServiceImpl implements PickService {
     private final WmsPickTaskMapper taskMapper;
     private final WmsPickDetailMapper detailMapper;
     private final InventoryService inventoryService;
+    /** 拣货完成 → 自动生成发货任务（待办 #22），走发货侧统一的建单入口（含幂等与数量守护）。 */
+    private final ShipService shipService;
+    /**
+     * 销售订单来源（core-base 契约、erp-sales 实现、**可选注入**）。
+     * 未部署销售模块时 {@code getIfAvailable()} 返回 null ⇒ 无法按订单生单，降级为跳过并记 WARN，不让 WMS 启动失败。
+     */
+    private final ObjectProvider<SaleOrderProvider> saleOrderProvider;
+    /** 取会话租户交给 provider 判归属（归属是 ERP 的职责，WMS 不自己比）。 */
+    private final SecurityContext securityContext;
 
     @Override
     @Transactional(rollbackFor = Exception.class)
@@ -85,6 +102,181 @@ public class PickServiceImpl implements PickService {
         waveMapper.insert(wave);
         log.info("创建拣货波次: waveId={}, waveNo={}, saleOrderIds={}", wave.getId(), wave.getWaveNo(), saleOrderIds);
         return wave;
+    }
+
+    /**
+     * 按销售订单生成拣货波次、任务与明细（ERP 下达销售订单的**兜底/重放/外部系统入口**）。
+     *
+     * <p><b>数据来源</b>：经 core-base 的 {@link SaleOrderProvider#resolveForPick} 取「订单头 + 可拣货行」，
+     * WMS 不直连 erp-sales；销售模块未部署时降级为不建单。真正的建单逻辑委托
+     * {@link #createTasksFromBriefs}（全仓唯一实现）。</p>
+     *
+     * <p><b>主通道 vs 兜底</b>：ERP 审批通过的**主通道**是进程内事件
+     * （{@code SaleOrderReadyForPickEvent} → {@code SaleOrderReadyForPickListener}），载荷自带订单数据、
+     * 不经过本方法；本方法服务于 HTTP 兜底/重放/外部系统下达（{@code POST /api/wms/erp/sale-order}）。</p>
+     */
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public List<WmsPickTask> createTasksForOrders(List<Long> saleOrderIds) {
+        List<WmsPickTask> created = new ArrayList<>();
+        if (saleOrderIds == null || saleOrderIds.isEmpty()) {
+            return created;
+        }
+        SaleOrderProvider provider = saleOrderProvider.getIfAvailable();
+        if (provider == null) {
+            log.warn("销售模块未部署（SaleOrderProvider 缺失）：无法按销售订单生成拣货任务，本次跳过");
+            return created;
+        }
+        // 归属由 ERP 侧判：有会话带会话租户；机器对机器（无会话）时为 null，实现方不按租户过滤。
+        List<SaleOrderProvider.SaleOrderPickBrief> orders =
+                provider.resolveForPick(saleOrderIds, securityContext.getCurrentTenantId());
+        // 未出现在解析结果里的就是"不存在/不属于当前租户"，单独提示便于现场定位。
+        List<Long> resolvedIds = new ArrayList<>();
+        for (SaleOrderProvider.SaleOrderPickBrief o : orders) {
+            resolvedIds.add(o.id());
+        }
+        for (Long id : saleOrderIds) {
+            if (id != null && !resolvedIds.contains(id)) {
+                log.warn("销售订单[{}]不存在或不属于当前租户，跳过创建拣货任务", id);
+            }
+        }
+        // 委托唯一建单实现。注意：本方法内部自调用同 Bean 方法**不走 Spring 代理**，故 HTTP 路径的这层委托
+        // 仍在当前请求事务内执行；@Transactional(REQUIRES_NEW) 只对监听器经代理的外部调用生效
+        // （见 createTasksFromBriefs 注释）。
+        return createTasksFromBriefs(orders);
+    }
+
+    /**
+     * 按已解析好的「订单头 + 可拣行」建单（**全仓唯一建单实现**，待办 #33）。
+     *
+     * <p><b>两条调用路径</b>：① ERP 审批通过事件的 WMS 监听器（主通道，直接带载荷、无竞态）；
+     * ② {@link #createTasksForOrders}（HTTP 兜底通道，先经 provider 解析再委托本方法）。</p>
+     *
+     * <p><b>口径</b>：① 按仓库拆波次（一仓一波次，同仓订单共用）；② 一个订单一个任务；
+     * ③ 明细逐行取「未出库量」，库位留空（拣货时才定）；④ 只对可拣货状态且存在未出库行的订单建单。
+     * 状态不允许 / 无可拣明细 / 已存在未结束任务的订单跳过并记 WARN，不打断同批其它订单。</p>
+     *
+     * <p><b>幂等</b>：同一 {@code sourceOrderId} 已有未结束（待拣货/拣货中）的拣货任务时跳过 ——
+     * 重放不能造出重复作业。</p>
+     *
+     * <p><b>为什么 REQUIRES_NEW</b>：监听器跑在 {@code SaleOrderServiceImpl.approve} 的调用链上（同线程），
+     * 若共用同一事务，WMS 侧建单失败会把 ERP 审批事务标记为 rollback-only，监听器里的 catch 也救不回来
+     * （待办 #29 的教训：{@code ProductPriceServiceImpl} 在只读事务里抛异常导致建单 500）。
+     * 独立事务后，WMS 失败只回滚它自己，ERP 审批照常提交。</p>
+     */
+    @Override
+    @Transactional(propagation = Propagation.REQUIRES_NEW, rollbackFor = Exception.class)
+    public List<WmsPickTask> createTasksFromBriefs(List<SaleOrderProvider.SaleOrderPickBrief> briefs) {
+        List<WmsPickTask> created = new ArrayList<>();
+        if (briefs == null || briefs.isEmpty()) {
+            return created;
+        }
+        // 仓库 → 波次：一仓一波次；仓库为空时归入同一"未指定仓库"波次（null 键，LinkedHashMap 允许）。
+        Map<Long, WmsPickWave> waveByWarehouse = new LinkedHashMap<>();
+        for (SaleOrderProvider.SaleOrderPickBrief order : briefs) {
+            // 幂等：同一来源订单已有未结束任务则跳过
+            WmsPickTask open = taskMapper.selectOne(new LambdaQueryWrapper<WmsPickTask>()
+                    .eq(WmsPickTask::getSourceOrderId, order.id())
+                    .in(WmsPickTask::getStatus, WmsTaskStatus.PENDING, WmsTaskStatus.IN_PROGRESS)
+                    .orderByDesc(WmsPickTask::getId).last("limit 1"));
+            if (open != null) {
+                log.warn("销售订单[{}]已存在未结束的拣货任务[{}]，跳过重复创建",
+                        order.orderNo(), open.getTaskNo());
+                continue;
+            }
+            if (!order.pickable()) {
+                log.warn("销售订单[{}]状态为「{}」，不允许拣货，跳过创建拣货任务",
+                        order.orderNo(), order.statusText());
+                continue;
+            }
+            List<SaleOrderProvider.SaleOrderPickLine> lines = order.lines();
+            if (lines == null || lines.isEmpty()) {
+                log.warn("销售订单[{}]无可拣明细（已全部出库或无有效商品行），跳过创建拣货任务", order.orderNo());
+                continue;
+            }
+            WmsPickWave wave = waveByWarehouse.get(order.warehouseId());
+            if (wave == null) {
+                wave = buildWaveForOrder(order.warehouseId(), order.warehouseName());
+                waveMapper.insert(wave);
+                waveByWarehouse.put(order.warehouseId(), wave);
+            }
+            // 任务：来源全部继承销售订单（sourceType=1 + sourceOrderId 是 #22 自动下推发货任务的前提）
+            WmsPickTask task = new WmsPickTask();
+            task.setTaskNo(generateNo());
+            task.setWaveId(wave.getId());
+            task.setSourceType(1); // 销售出库
+            task.setSourceOrderId(order.id());
+            task.setSourceOrderNo(order.orderNo());
+            task.setWarehouseId(order.warehouseId());
+            task.setWarehouseName(order.warehouseName());
+            task.setCustomerId(order.customerId());
+            task.setCustomerName(order.customerName());
+            task.setStatus(WmsTaskStatus.PENDING);
+            task.setPriority(1); // 普通
+            task.setPickedQuantity(BigDecimal.ZERO);
+            task.setExpectShipTime(order.expectedShipTime());
+            task.setRemark("ERP销售订单[" + order.orderNo() + "]下达自动创建");
+            BigDecimal total = BigDecimal.ZERO;
+            int lineNo = 1;
+            List<WmsPickDetail> details = new ArrayList<>();
+            for (SaleOrderProvider.SaleOrderPickLine line : lines) {
+                WmsPickDetail d = new WmsPickDetail();
+                d.setLineNo(lineNo++);
+                d.setProductId(line.productId());
+                d.setProductCode(line.productCode());
+                d.setProductName(line.productName());
+                d.setProductSpec(line.productSpec());
+                d.setProductUnit(line.productUnit());
+                // 库位在拣货时才确定，这里留空（不能预占库位）
+                d.setLocationId(null);
+                d.setExpectedQuantity(line.pickableQuantity());
+                d.setStatus(0); // 待拣货
+                details.add(d);
+                total = total.add(line.pickableQuantity());
+            }
+            task.setTotalItems(details.size());
+            task.setTotalQuantity(total);
+            taskMapper.insert(task);
+            for (WmsPickDetail d : details) {
+                d.setTaskId(task.getId());
+                detailMapper.insert(d);
+            }
+            // 波次头累计真实填写（不再恒为 0），循环结束后统一回写
+            wave.setOrderCount((wave.getOrderCount() == null ? 0 : wave.getOrderCount()) + 1);
+            wave.setItemCount((wave.getItemCount() == null ? 0 : wave.getItemCount()) + details.size());
+            wave.setTotalQuantity((wave.getTotalQuantity() == null ? BigDecimal.ZERO : wave.getTotalQuantity())
+                    .add(total));
+            created.add(task);
+        }
+        for (WmsPickWave wave : waveByWarehouse.values()) {
+            waveMapper.updateById(wave);
+        }
+        log.info("按销售订单生成拣货任务: 请求订单数={}, 波次数={}, 任务数={}",
+                briefs.size(), waveByWarehouse.size(), created.size());
+        return created;
+    }
+
+    /** 按仓库构建待插入的波次头（一仓一波次），累计量由调用方随任务/明细递增。 */
+    private WmsPickWave buildWaveForOrder(Long warehouseId, String warehouseName) {
+        WmsPickWave wave = new WmsPickWave();
+        wave.setWaveNo(generateWaveNo());
+        wave.setWarehouseId(warehouseId);
+        wave.setWarehouseName(warehouseName);
+        wave.setStatus(0); // 待分配
+        wave.setWaveType(1); // 按单波次
+        wave.setPriority(1); // 普通
+        wave.setOrderCount(0);
+        wave.setItemCount(0);
+        wave.setTotalQuantity(BigDecimal.ZERO);
+        wave.setPickedQuantity(BigDecimal.ZERO);
+        wave.setRemark("ERP销售订单下达自动创建");
+        return wave;
+    }
+
+    /** 波次号：WV- + 年月日时分秒 + 4 位随机（避免同一毫秒内多次创建撞号）。 */
+    private static String generateWaveNo() {
+        return "WV-" + LocalDateTime.now().format(DateTimeFormatter.ofPattern("yyyyMMddHHmmss"))
+                + UUID.randomUUID().toString().substring(0, 4).toUpperCase();
     }
 
     @Override
@@ -388,9 +580,81 @@ public class PickServiceImpl implements PickService {
         }
         task.setStatus(WmsTaskStatus.COMPLETED);
         taskMapper.updateById(task);
-        // 拣货完成：释放冻结并按实拣量统一扣减（erp_stock 仅在此扣一次，禁双扣）
-        settleTaskDetails(task, true);
+        // 拣货完成：**只释放冻结，不扣减**（2026-10-04 裁决书 §四-裁决2）。
+        // 扣减唯一在出库过账（ERP 出库 ship()/confirmFromWms → postOutbound → DECREASE 事件）；
+        // 本处若再 decrease，就会与发货/出库过账重复扣（原为全仓三个并行扣减点之一）。
+        settleTaskDetails(task);
+        // 拣货完成 → 自动生成发货任务（待办 #22），来源全部继承拣货任务，数量取实拣量。
+        autoCreateShipTask(task);
         log.info("拣货任务完成: taskId={}", taskId);
+    }
+
+    /**
+     * 拣货完成 → 生成发货任务（待办 #22）。
+     *
+     * <p>来源全部继承拣货任务、数量取<b>实拣量</b>（{@code pickedQuantity}，缺货行已由
+     * {@code markShortage} 置为 expected − shortage，故同一字段即是实拣口径）。幂等由发货侧
+     * {@code ShipService.createTaskFromSource} 按 pickTaskId 保证，同一拣货任务重复完成不会建出第二张。</p>
+     *
+     * <p><b>不建单的情形</b>（只记日志，不阻断拣货完成）：非销售出库来源（退货/调拨/盘亏的
+     * sourceOrderId 指向别的单据，不适用销售发货）；缺 sourceOrderId（发货单建单会做来源校验，
+     * 这里不绕过、也不硬造）；无有效实拣明细。</p>
+     */
+    private void autoCreateShipTask(WmsPickTask task) {
+        // 仅销售出库（sourceType=1）下推发货任务；其余来源的单据语义不同，强建会被发货侧来源校验拒绝。
+        if (task.getSourceType() == null || task.getSourceType() != 1) {
+            log.info("拣货任务[{}]来源类型[{}]非销售出库，跳过自动生成发货任务", task.getTaskNo(), task.getSourceType());
+            return;
+        }
+        if (task.getSourceOrderId() == null) {
+            log.warn("拣货任务[{}]缺少来源销售订单ID，跳过自动生成发货任务"
+                    + "（不绕过发货单的来源校验，请人工确认来源）", task.getTaskNo());
+            return;
+        }
+        List<WmsPickDetail> pickDetails = listByTaskId(task.getId());
+        List<WmsShipDetail> shipDetails = new ArrayList<>();
+        BigDecimal total = BigDecimal.ZERO;
+        int lineNo = 1;
+        for (WmsPickDetail p : pickDetails) {
+            BigDecimal picked = p.getPickedQuantity();
+            // 未拣/缺货为 0 的行不带入发货明细
+            if (p.getProductId() == null || picked == null || picked.signum() <= 0) {
+                continue;
+            }
+            WmsShipDetail d = new WmsShipDetail();
+            d.setLineNo(lineNo++);
+            d.setProductId(p.getProductId());
+            d.setProductCode(p.getProductCode());
+            d.setProductName(p.getProductName());
+            d.setProductSpec(p.getProductSpec());
+            d.setProductUnit(p.getProductUnit());
+            d.setLocationId(p.getLocationId());
+            d.setLocationCode(p.getLocationCode());
+            d.setBatchNo(p.getBatchNo());
+            d.setExpectedQuantity(picked); // 应发 = 实拣量
+            d.setStatus(0);                // 待扫描
+            shipDetails.add(d);
+            total = total.add(picked);
+        }
+        if (shipDetails.isEmpty()) {
+            log.warn("拣货任务[{}]无有效实拣明细，跳过自动生成发货任务", task.getTaskNo());
+            return;
+        }
+        WmsShipTask shipTask = new WmsShipTask();
+        shipTask.setPickTaskId(task.getId());
+        shipTask.setSourceOrderId(task.getSourceOrderId());
+        shipTask.setSourceOrderNo(task.getSourceOrderNo());
+        shipTask.setWarehouseId(task.getWarehouseId());
+        shipTask.setWarehouseName(task.getWarehouseName());
+        shipTask.setCustomerId(task.getCustomerId());
+        shipTask.setCustomerName(task.getCustomerName());
+        shipTask.setStatus(WmsTaskStatus.PENDING);
+        shipTask.setTotalItems(shipDetails.size());
+        shipTask.setTotalQuantity(total);
+        shipTask.setRemark("拣货任务[" + task.getTaskNo() + "]完成自动生成");
+        WmsShipTask created = shipService.createTaskFromSource(shipTask, shipDetails);
+        log.info("拣货完成自动生成发货任务: pickTaskId={}, shipTaskNo={}, items={}, total={}",
+                task.getId(), created == null ? null : created.getTaskNo(), shipDetails.size(), total);
     }
 
     @Override
@@ -408,7 +672,7 @@ public class PickServiceImpl implements PickService {
         }
         taskMapper.updateById(task);
         // 作废：释放明细冻结库存（不扣减），避免库存被长期锁死
-        settleTaskDetails(task, false);
+        settleTaskDetails(task);
         log.info("拣货任务取消: taskId={}, reason={}", taskId, reason);
     }
 
@@ -522,22 +786,18 @@ public class PickServiceImpl implements PickService {
     }
 
     /**
-     * 拣货完成/作废结算：先释放全部冻结；deduct=true 时再按实拣量统一扣减（erp_stock 仅在此扣一次，禁双扣）。
-     * 缺货行实拣量 = 应拣量 - 缺货量，扣减其已拣部分。
+     * 拣货完成/作废结算：**只释放预留，不扣减**（2026-10-04 裁决书 §四-裁决2）。
+     *
+     * <p>原实现在此按实拣量 {@code decrease} 并镜像 erp_stock —— 那是全仓三个并行扣减点之一
+     * （另两个：WMS 发货确认、ERP 出库发货），同一笔出库会被扣多次。按裁决，拣货 = 预留（reserve），
+     * 记账唯一由出库过账负责；故本方法退化为纯粹的"解冻"。</p>
      */
-    private void settleTaskDetails(WmsPickTask task, boolean deduct) {
+    private void settleTaskDetails(WmsPickTask task) {
         List<WmsPickDetail> details = listByTaskId(task.getId());
         for (WmsPickDetail d : details) {
             if (d.getProductId() == null || d.getExpectedQuantity() == null || d.getExpectedQuantity().signum() <= 0) continue;
             inventoryService.unfreeze(d.getProductId(), task.getWarehouseId(), d.getLocationId(), d.getBatchNo(),
                     d.getExpectedQuantity(), "PICK-" + task.getId(), "WMS_PICK", task.getId(), null, null);
-            if (deduct) {
-                BigDecimal picked = d.getPickedQuantity() != null ? d.getPickedQuantity() : BigDecimal.ZERO;
-                if (picked.signum() > 0) {
-                    inventoryService.decrease(d.getProductId(), task.getWarehouseId(), d.getLocationId(), d.getBatchNo(),
-                            picked, "PICK-" + task.getId(), "WMS_PICK", task.getId(), task.getTaskNo(), null, null);
-                }
-            }
         }
     }
 }

@@ -40,7 +40,7 @@ import java.util.UUID;
  *   <li><b>第一步（必经 + 裁决）</b>：{@link StockService#increaseStock}/{@link StockService#decreaseStock}
  *       写 {@code erp_stock}。可用量不足或写失败 ⇒ 抛异常拒单 —— 这是唯一的"能不能出"判定点。</li>
  *   <li><b>第二步（可选 + 跟随）</b>：租户开通 {@code wms} 时，再调
- *       {@link InventoryService#syncWarehouseLevelFromErp} 把仓库级库位账按
+ *       {@link InventoryService#rebalanceWarehouseLevelRow} 把仓库级库位账按
  *       「ERP 当前值 − 已有库位/批次行」重算一遍（派生式，任何起点都能一次算对）；
  *       跟不上（明细超过 ERP / 无 ERP 行）只记 ERROR 返回 false，<b>绝不抛</b>
  *       —— 抛出去会把第一步已经完成的 ERP 扣减一起回滚，就又变成"可选模块阻断基础业务"。</li>
@@ -127,7 +127,7 @@ public class InventoryChangeEventListener {
         try {
             // 派生式：把仓库级库位账按「ERP 当前值 − 已有库位/批次行」重算一遍。
             // 不传本次增量 —— 派生结果与增量无关，且这样对"库位账还是空的"那种历史状态也能一次算对。
-            boolean ok = inventoryService.syncWarehouseLevelFromErp(
+            boolean ok = inventoryService.rebalanceWarehouseLevelRow(
                     e.getProductId(), e.getWarehouseId(),
                     UUID.randomUUID().toString(), e.getSourceType(), e.getSourceId(), e.getSourceNo(),
                     e.getOperatorId(), e.getOperatorName());

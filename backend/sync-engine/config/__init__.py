@@ -80,6 +80,12 @@ class Settings(BaseSettings):
     # 死信告警 webhook（企业微信/钉钉机器人地址）；留空则只写 ERROR 日志
     DEAD_LETTER_ALERT_WEBHOOK: str = ""
 
+    # ── 单据来源引用巡检（悬空来源单号）──
+    # 周期检查「source_order 有值却解析不到源单」的行：这是「导入顺序错」唯一可观测的量。
+    # 间隔单位分钟；告警 webhook 留空时复用 DEAD_LETTER_ALERT_WEBHOOK。
+    SOURCE_REF_CHECK_INTERVAL_MINUTES: int = 60
+    SOURCE_REF_ALERT_WEBHOOK: str = ""
+
     # ── 调度配置 ──
     SCHEDULE_FULL_SYNC_CRON: Optional[str] = "0 3 * * 0"  # 每周日凌晨3点全量
     SCHEDULE_INCR_SYNC_CRON: Optional[str] = "*/30 * * * *"  # 默认每30分钟增量

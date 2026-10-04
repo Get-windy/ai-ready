@@ -35,7 +35,7 @@ import static org.mockito.Mockito.when;
  * <ol>
  *   <li><b>必经 + 裁决</b>：先写 {@code erp_stock}（{@link StockService}），不足即拒单；</li>
  *   <li><b>可选 + 跟随</b>：租户开通 {@code wms} 时才让库位账按同一增量跟随
- *       （{@link InventoryService#syncWarehouseLevelFromErp}）；跟不上只记 ERROR，<b>不阻断</b>。</li>
+ *       （{@link InventoryService#rebalanceWarehouseLevelRow}）；跟不上只记 ERROR，<b>不阻断</b>。</li>
  * </ol>
  *
  * <p>验收判据三条：① 任何租户（开没开 wms）ERP 账都必须被写；
@@ -142,7 +142,7 @@ class InventoryChangeEventListenerTest {
         verify(stockService).increaseStock(eq(9001L), eq(77L), eq(new BigDecimal("12")),
                 eq(new BigDecimal("8.5")), any(StockChangeContext.class));
         // 第二步库位账按 ERP 派生重算（不传增量：派生结果与增量无关）
-        verify(inventoryService).syncWarehouseLevelFromErp(eq(9001L), eq(77L), anyString(),
+        verify(inventoryService).rebalanceWarehouseLevelRow(eq(9001L), eq(77L), anyString(),
                 eq("purchase_inbound"), eq(5001L), eq("CGRK-001"), eq(3L), eq("tester"));
     }
 
@@ -158,7 +158,7 @@ class InventoryChangeEventListenerTest {
 
         verify(stockService).decreaseStock(eq(9001L), eq(77L), eq(new BigDecimal("3")),
                 any(StockChangeContext.class));
-        verify(inventoryService).syncWarehouseLevelFromErp(eq(9001L), eq(77L), anyString(),
+        verify(inventoryService).rebalanceWarehouseLevelRow(eq(9001L), eq(77L), anyString(),
                 eq("sale_outbound"), eq(6001L), eq("XSCK-001"), eq(3L), eq("tester"));
     }
 
@@ -172,7 +172,7 @@ class InventoryChangeEventListenerTest {
 
         listener.onInventoryChange(outbound(new BigDecimal("3")));
 
-        verify(inventoryService).syncWarehouseLevelFromErp(anyLong(), anyLong(), anyString(),
+        verify(inventoryService).rebalanceWarehouseLevelRow(anyLong(), anyLong(), anyString(),
                 anyString(), anyLong(), anyString(), anyLong(), anyString());
     }
 
@@ -185,7 +185,7 @@ class InventoryChangeEventListenerTest {
         when(entitlementResolver.tenantModuleCodes(1L)).thenReturn(Set.of("warehouse", "wms"));
         when(entitlementResolver.isModuleOpen(Set.of("warehouse", "wms"), "wms")).thenReturn(true);
         stockOkOutbound();
-        when(inventoryService.syncWarehouseLevelFromErp(anyLong(), anyLong(), anyString(), anyString(),
+        when(inventoryService.rebalanceWarehouseLevelRow(anyLong(), anyLong(), anyString(), anyString(),
                 anyLong(), anyString(), anyLong(), anyString())).thenReturn(false);
 
         assertDoesNotThrow(() -> listener.onInventoryChange(outbound(new BigDecimal("3"))));
@@ -201,7 +201,7 @@ class InventoryChangeEventListenerTest {
         when(entitlementResolver.tenantModuleCodes(1L)).thenReturn(Set.of("warehouse", "wms"));
         when(entitlementResolver.isModuleOpen(Set.of("warehouse", "wms"), "wms")).thenReturn(true);
         stockOkOutbound();
-        when(inventoryService.syncWarehouseLevelFromErp(anyLong(), anyLong(), anyString(), anyString(),
+        when(inventoryService.rebalanceWarehouseLevelRow(anyLong(), anyLong(), anyString(), anyString(),
                 anyLong(), anyString(), anyLong(), anyString()))
                 .thenThrow(new IllegalStateException("wms ledger down"));
 

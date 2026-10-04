@@ -270,7 +270,17 @@ public class ProductPriceServiceImpl extends ServiceImpl<CustomerGradeDiscountMa
         Long tenantId = MyBatisPlusConfig.getCurrentTenantIdValue();
         ProductUnit unit = unitId != null ? productUnitMapper.selectById(unitId) : baseUnitOf(productId);
         if (unit == null) {
-            throw new IllegalArgumentException("未找到商品单位价格行，请先在商品档案维护单位");
+            // 「商品档案没维护单位」是**正常业务态**（整个租户可以一行单位价格行都没有），不是异常。
+            // 这里曾经 `throw new IllegalArgumentException(...)`，而本方法带
+            // `@Transactional(readOnly = true, rollbackFor = Exception.class)`：异常穿过事务代理会把
+            // **外层事务**标记为 rollback-only ⇒ 调用方即使 catch 也提交不了，建销售订单等整单回滚、
+            // 接口返回通用 500（2026-10-04 实测，待办 #29）。
+            // 现改为返回「未解析」结果 —— 两个调用方都是按「命中的 price/source 是否有效」判断，
+            // 空结果会自然降级为「无权威价、保留原值」，不再污染调用方事务。
+            Map<String, Object> noPrice = new LinkedHashMap<>();
+            noPrice.put("unitId", null);
+            noPrice.put("gradeName", null);
+            return noPrice;
         }
         String gradeName = customerId == null ? null : gradePriceQueryMapper.selectCustomerLevel(tenantId, customerId);
         Map<String, Object> result = new LinkedHashMap<>();

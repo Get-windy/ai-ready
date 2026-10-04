@@ -56,7 +56,17 @@ public interface ISaleOrderService extends IService<SaleOrder> {
     /** 取消订单 */
     void cancelOrder(Long id, String reason);
 
-    /** 确认出库 */
+    /**
+     * 确认出库（订单级「拣完发货」）。
+     *
+     * <p>本方法只负责：① 解冻审批时冻结的库存；② 订单侧的数量/状态记账；
+     * ③ 生成/定位销售出库单并**交给出库过账**（{@code SaleOutboundService#confirmFromWms}
+     * → {@code postOutbound} → {@code InventoryChangeEvent} DECREASE）。</p>
+     *
+     * <p>库存的 erp_stock 扣减**不在这里直接执行** —— 唯一裁决点是出库过账，见
+     * {@code docs/库存扣减点裁决书-20261004.md}。参数 {@code warehouseId} 仅在订单未指定
+     * 仓库时作为解冻兜底；出库单仓库以订单头为准。</p>
+     */
     void confirmShipment(Long id, Long warehouseId);
 
     /** 记录收款 */

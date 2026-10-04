@@ -1,9 +1,10 @@
 version: '3.8'
 
 # 生产编排。启动前必须设置 DB_PASSWORD（compose 的 :? 语法会在缺失时直接报错，
-# 不再回落到 postgres 这种公开弱口令）。
+# 不再回落到 postgres 这种公开弱口令）；WMS_ERP_SHARED_TOKEN 同理 —— 它是
+# /api/wms/erp/** 服务间鉴权的预共享密钥，缺失时 backend 也会拒绝启动（代码层 fail-closed）。
 #
-#   DB_PASSWORD=<强口令> docker compose up -d
+#   DB_PASSWORD=<强口令> WMS_ERP_SHARED_TOKEN=<强随机串> docker compose up -d
 #
 # 访问入口是 frontend（80 端口，nginx 静态资源 + /api 反代到 backend:5655）；
 # 后端与同步引擎只绑本机回环，不直接对外。
@@ -71,6 +72,10 @@ services:
       SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/ai-ready?useUnicode=true&characterEncoding=UTF-8
       SPRING_DATASOURCE_USERNAME: postgres
       SPRING_DATASOURCE_PASSWORD: ${DB_PASSWORD:?必须设置 DB_PASSWORD 环境变量}
+      # 服务间预共享令牌（ERP → WMS 入站指令 /api/wms/erp/** 的鉴权）：
+      # 走环境变量而非 sys_config（落库密钥会随 pg_dump 进备份/开发库）；
+      # 缺失时 compose 直接报错，且后端代码在 prod profile 下也会拒绝启动（双保险）。
+      WMS_ERP_SHARED_TOKEN: ${WMS_ERP_SHARED_TOKEN:?必须设置 WMS_ERP_SHARED_TOKEN 环境变量}
       SYNC_ENGINE_URL: http://sync-engine:9800
       STORAGE_LOCAL_BASE_PATH: /app/uploads
     volumes:

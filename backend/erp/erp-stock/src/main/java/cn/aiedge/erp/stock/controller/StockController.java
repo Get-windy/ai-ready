@@ -91,36 +91,15 @@ public class StockController {
         return Result.ok(success);
     }
 
-    @Operation(summary = "库存增加")
-    @SaCheckPermission("stock:create")
-    @PostMapping("/increase")
-    public Result<Boolean> increaseStock(
-            @Parameter(description = "产品ID") @RequestParam Long productId,
-            @Parameter(description = "仓库ID") @RequestParam Long warehouseId,
-            @Parameter(description = "增加数量") @RequestParam BigDecimal quantity,
-            @Parameter(description = "核定成本单价（可选；不传=保留原库存单价，不按 0 参与加权）")
-            @RequestParam(required = false) BigDecimal unitPrice) {
-        boolean success = stockService.increaseStock(productId, warehouseId, quantity, unitPrice);
-        if (success) {
-            log.info("库存增加成功: productId={}, warehouseId={}, quantity={}, costPrice={}",
-                    productId, warehouseId, quantity, unitPrice);
-        }
-        return Result.ok(success);
-    }
-
-    @Operation(summary = "库存减少")
-    @SaCheckPermission("stock:create")
-    @PostMapping("/decrease")
-    public Result<Boolean> decreaseStock(
-            @Parameter(description = "产品ID") @RequestParam Long productId,
-            @Parameter(description = "仓库ID") @RequestParam Long warehouseId,
-            @Parameter(description = "减少数量") @RequestParam BigDecimal quantity) {
-        boolean success = stockService.decreaseStock(productId, warehouseId, quantity);
-        if (success) {
-            log.info("库存减少成功: productId={}, warehouseId={}, quantity={}", productId, warehouseId, quantity);
-        }
-        return Result.ok(success);
-    }
+    // ⚠️ 2026-10-04 移除：原 POST /increase 与 POST /decrease 两个「裸写端点」。
+    //
+    // 移除理由：它们直接调 StockService.increaseStock/decreaseStock，**不落任何单据、不发任何事件通知**
+    // —— 正是"改了 erp_stock 却不通知 wms 库位账"的写入口，是 Σ wms_inventory = erp_stock 不变式的破坏源
+    // （与 #15/#16 同一类）。全仓无业务调用方：前端零命中；仅 tools/verify-stock-snapshot.cjs 用过
+    // （该脚本每次运行都在制造 Σ 漂移，已立待办改为走「库存调整单」）。
+    //
+    // 本仓所有正当的库存变动都有单据背书：采购入库/销售出库/退货/换货/零售/其他出入库 → InventoryChangeEvent；
+    // 盘点/外部镜像 → 库存调整单（StockService.adjustToAbsolute）。手工改某个商品的库存数，请走「库存调整单」。
 
     @Operation(summary = "分页查询库存")
     @SaCheckPermission("stock:list")

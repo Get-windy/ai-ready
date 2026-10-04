@@ -77,6 +77,21 @@ class SyncScheduler:
         )
         logger.info("已注册死信重投任务：每 {} 分钟一次", interval)
 
+        # 单据来源引用巡检：与租户 cron 相互独立，按固定间隔检查「来源单号解析不到源单」。
+        # 它是「导入顺序错」唯一可观测的量 —— 下游单先于源单同步时，source_order 有值但
+        # 补不出 source_order_id，这里按 >0 告警（见 core/source_ref.py）。
+        ref_interval = max(1, min(59, int(settings.SOURCE_REF_CHECK_INTERVAL_MINUTES)))
+        self._scheduler.add_job(
+            self._check_source_refs,
+            CronTrigger(minute=f"*/{ref_interval}"),
+            id="source_ref_check",
+            name="单据来源引用巡检",
+            replace_existing=True,
+            max_instances=1,
+            misfire_grace_time=300,
+        )
+        logger.info("已注册来源引用巡检任务：每 {} 分钟一次", ref_interval)
+
         # 首次加载 + 周期刷新
         self._refresh_task = asyncio.create_task(self._refresh_loop())
 
@@ -190,6 +205,20 @@ class SyncScheduler:
                     logger.error("死信重投执行失败 configId={}: {}", config_id, e)
 
         await self._alert_new_dead()
+
+    async def _check_source_refs(self) -> None:
+        """
+        周期巡检「单据来源引用」：`source_order` 有值却解析不到源单的行 >0 即告警。
+
+        **只读**：只扫描与告警，不改数据；补引用由同步管线末步负责（见 core/source_ref.py）。
+        巡检失败（如库暂时不可用）只记日志，绝不影响调度器其它作业。
+        """
+        try:
+            from core.source_ref import check_and_alert_dangling_source_refs
+
+            await check_and_alert_dangling_source_refs()
+        except Exception as e:
+            logger.error("单据来源引用巡检失败: {}", e)
 
     async def _alert_new_dead(self) -> None:
         """把「上一轮之后新转入 dead」的记录发一次告警（同一条不重复通知）。"""

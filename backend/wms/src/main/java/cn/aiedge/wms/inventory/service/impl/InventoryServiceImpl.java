@@ -252,6 +252,68 @@ public class InventoryServiceImpl implements InventoryService {
         }
     }
 
+    /**
+     * 出库物理扣减（发货确认用）：不镜像 erp_stock + 目标行逐级退化。见 {@link InventoryService} 接口注释。
+     *
+     * <p>与 {@link #decrease} 的差异只有两点：① 不发 erp_stock 镜像（erp 由出库过账事件唯一裁决）；
+     * ② 目标行按「精确(库位+批次) → 仅库位 → 仓库级暂存桶」退化，避免期初只有仓库级行时发货直接失败。</p>
+     */
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public void decreaseOutboundForShip(Long productId, Long warehouseId, Long locationId, String batchNo,
+                                        BigDecimal quantity, String traceId, String sourceType,
+                                        Long sourceId, String sourceNo, Long operatorId, String operatorName) {
+        if (productId == null || warehouseId == null || quantity == null || quantity.signum() <= 0) {
+            throw new WmsBusinessException("出库扣减参数非法：productId/warehouseId 必填、数量必须 > 0");
+        }
+
+        // 逐级退化解析目标行
+        WmsInventory inventory = selectForUpdate(productId, warehouseId, locationId, batchNo);
+        String fallbackNote = null;
+        if (inventory == null && batchNo != null) {
+            inventory = selectForUpdate(productId, warehouseId, locationId, null);
+            if (inventory != null) {
+                fallbackNote = "批次行不存在，改按库位行发出";
+            }
+        }
+        if (inventory == null) {
+            inventory = selectForUpdate(productId, warehouseId, null, null);
+            if (inventory != null) {
+                fallbackNote = "库位/批次行不存在，从仓库级暂存桶发出（未分配库存）";
+            }
+        }
+        if (inventory == null) {
+            throw new WmsBusinessException("库存记录不存在，无法扣减");
+        }
+        if (inventory.getAvailableQuantity().compareTo(quantity) < 0) {
+            throw WmsBusinessException.insufficientStock(
+                    inventory.getProductCode(), inventory.getLocationCode());
+        }
+        if (fallbackNote != null) {
+            // 不静默：库位行积累起来后，要能区分"精确库位扣的"与"从暂存桶发的"
+            log.warn("[出库回落] {}：productId={}, warehouseId={}, 请求locationId={}, 请求batchNo={}, 命中行 locationId={}, batchNo={}, 单据={}",
+                    fallbackNote, productId, warehouseId, locationId, batchNo,
+                    inventory.getLocationId(), inventory.getBatchNo(), sourceNo);
+        }
+
+        BigDecimal beforeQty = inventory.getQuantity();
+        BigDecimal beforeAvailable = inventory.getAvailableQuantity();
+        inventory.setQuantity(inventory.getQuantity().subtract(quantity));
+        inventory.setAvailableQuantity(inventory.getAvailableQuantity().subtract(quantity));
+        if (inventoryMapper.updateById(inventory) == 0) {
+            throw new WmsBusinessException("库存扣减失败，数据已被修改");
+        }
+
+        recordLog(traceId, productId, warehouseId, inventory.getLocationId(), inventory.getBatchNo(),
+                InventoryChangeType.OUTBOUND, InventoryDirection.OUT, quantity,
+                beforeQty, inventory.getQuantity(),
+                beforeAvailable, inventory.getAvailableQuantity(),
+                sourceType, sourceId, sourceNo, operatorId, operatorName);
+
+        // 刻意**不**镜像 erp_stock：erp 的减量唯一由出库过账事件（postOutbound → DECREASE）裁决，
+        // 否则同一笔出库两处各扣一次。见 docs/库存扣减点裁决书-20261004.md §四-裁决3。
+    }
+
     @Override
     @Transactional(rollbackFor = Exception.class)
     public void freeze(Long productId, Long warehouseId, Long locationId, String batchNo,
@@ -520,7 +582,7 @@ public class InventoryServiceImpl implements InventoryService {
 
     @Override
     @Transactional(rollbackFor = Exception.class)
-    public boolean syncWarehouseLevelFromErp(Long productId, Long warehouseId,
+    public boolean rebalanceWarehouseLevelRow(Long productId, Long warehouseId,
                                              String traceId, String sourceType, Long sourceId, String sourceNo,
                                              Long operatorId, String operatorName) {
         if (productId == null || warehouseId == null) {

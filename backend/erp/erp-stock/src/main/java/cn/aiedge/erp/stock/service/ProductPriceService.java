@@ -43,6 +43,11 @@ public interface ProductPriceService {
     /**
      * 统一取价：按「客户指定价 → 级别指定价 → 客户级别折扣 → 商品单位价」优先级解析最终售价。
      * 供销售/采购/零售等取价链路复用，保证与商品价格管理页同口径。
+     *
+     * <p><b>契约：不抛异常</b>。查不到商品单位价格行（商品无单位档案、或传入的 {@code unitId} 无效）时
+     * 返回**不含 {@code price}/{@code source} 的空结果**，由调用方按「未解析」处理（保留原值、不猜价）。
+     * 刻意不抛：本方法属读路径且带只读事务，抛出会把调用方事务标记为 rollback-only，
+     * 让「调用方 catch 后降级」形同虚设（见待办 #29）。</p>
      */
     Map<String, Object> resolvePrice(Long customerId, Long productId, Long unitId);
 

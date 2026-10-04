@@ -1,7 +1,7 @@
 {
- "total_endpoints": 3337,
- "total_paths": 2906,
- "frontend_paths": 4156,
+ "total_endpoints": 3357,
+ "total_paths": 2925,
+ "frontend_paths": 4188,
  "unused_normal": {
   "/api/agreement/platform/compliance/page": [
    [
@@ -178,7 +178,7 @@
    [
     "DELETE",
     "backend/core/api/core-api/src/main/java/cn/aiedge/audit/controller/SysLogStubController.java",
-    193
+    199
    ]
   ],
   "/api/cache/region/{}": [
@@ -206,7 +206,7 @@
    [
     "GET",
     "backend/core/api/core-api/src/main/java/cn/aiedge/common/file/FileUploadController.java",
-    108
+    110
    ]
   ],
   "/api/data-source/backup/create": [
@@ -418,13 +418,6 @@
     163
    ]
   ],
-  "/api/erp/basic/warehouses": [
-   [
-    "GET",
-    "backend/core/api/core-api/src/main/java/cn/aiedge/erp/controller/ErpBasicController.java",
-    46
-   ]
-  ],
   "/api/import/upload": [
    [
     "POST",
@@ -471,63 +464,70 @@
    [
     "POST",
     "backend/core/api/core-api/src/main/java/cn/aiedge/export/controller/DataExportController.java",
-    36
+    34
    ]
   ],
   "/api/export/csv/export": [
    [
     "POST",
     "backend/core/api/core-api/src/main/java/cn/aiedge/export/controller/DataExportController.java",
-    52
+    48
    ]
   ],
   "/api/export/excel/import": [
    [
     "POST",
     "backend/core/api/core-api/src/main/java/cn/aiedge/export/controller/DataExportController.java",
-    66
+    60
    ]
   ],
   "/api/export/csv/import": [
    [
     "POST",
     "backend/core/api/core-api/src/main/java/cn/aiedge/export/controller/DataExportController.java",
-    83
+    78
    ]
   ],
   "/api/export/template/download": [
    [
     "POST",
     "backend/core/api/core-api/src/main/java/cn/aiedge/export/controller/DataExportController.java",
-    99
+    93
    ]
   ],
   "/api/export/batch/excel": [
    [
     "POST",
     "backend/core/api/core-api/src/main/java/cn/aiedge/export/controller/DataExportControllerExt.java",
-    37
+    36
    ]
   ],
   "/api/export/pdf/export": [
    [
     "POST",
     "backend/core/api/core-api/src/main/java/cn/aiedge/export/controller/DataExportControllerExt.java",
-    57
+    56
    ]
   ],
   "/api/export/pdf/report": [
    [
     "POST",
     "backend/core/api/core-api/src/main/java/cn/aiedge/export/controller/DataExportControllerExt.java",
-    76
+    75
    ]
   ],
   "/api/export/template/{}": [
    [
     "GET",
     "backend/core/api/core-api/src/main/java/cn/aiedge/export/controller/DataExportControllerExt.java",
-    91
+    90
+   ]
+  ],
+  "/api/import/v2/excel/{}": [
+   [
+    "POST",
+    "backend/core/api/core-api/src/main/java/cn/aiedge/export/controller/DataImportController.java",
+    46
    ]
   ],
   "/api/import/v2/csv/{}": [
@@ -649,77 +649,77 @@
    [
     "POST",
     "backend/core/api/core-api/src/main/java/cn/aiedge/feedback/controller/FeedbackController.java",
-    39
+    38
    ]
   ],
   "/api/feedback/submit/feishu": [
    [
     "POST",
     "backend/core/api/core-api/src/main/java/cn/aiedge/feedback/controller/FeedbackController.java",
-    64
+    63
    ]
   ],
   "/api/feedback/submit/email": [
    [
     "POST",
     "backend/core/api/core-api/src/main/java/cn/aiedge/feedback/controller/FeedbackController.java",
-    89
+    88
    ]
   ],
   "/api/feedback/list": [
    [
     "GET",
     "backend/core/api/core-api/src/main/java/cn/aiedge/feedback/controller/FeedbackController.java",
-    117
+    116
    ]
   ],
   "/api/feedback/{}": [
    [
     "GET",
     "backend/core/api/core-api/src/main/java/cn/aiedge/feedback/controller/FeedbackController.java",
-    148
+    147
    ]
   ],
   "/api/feedback/{}/replies": [
    [
     "GET",
     "backend/core/api/core-api/src/main/java/cn/aiedge/feedback/controller/FeedbackController.java",
-    159
+    158
    ]
   ],
   "/api/feedback/my/submitted": [
    [
     "GET",
     "backend/core/api/core-api/src/main/java/cn/aiedge/feedback/controller/FeedbackController.java",
-    168
+    167
    ]
   ],
   "/api/feedback/my/pending": [
    [
     "GET",
     "backend/core/api/core-api/src/main/java/cn/aiedge/feedback/controller/FeedbackController.java",
-    185
+    184
    ]
   ],
   "/api/feedback/statistics/by-status": [
    [
     "GET",
     "backend/core/api/core-api/src/main/java/cn/aiedge/feedback/controller/FeedbackController.java",
-    203
+    202
    ]
   ],
   "/api/feedback/statistics/by-type": [
    [
     "GET",
     "backend/core/api/core-api/src/main/java/cn/aiedge/feedback/controller/FeedbackController.java",
-    212
+    211
    ]
   ],
   "/api/feedback/statistics/by-category": [
    [
     "GET",
     "backend/core/api/core-api/src/main/java/cn/aiedge/feedback/controller/FeedbackController.java",
-    221
+    220
    ]
   ],
   "/api/gateway/routes": [
@@ -766,50 +766,50 @@
    [
     "POST",
     "backend/core/api/core-api/src/main/java/cn/aiedge/integration/controller/IntegrationController.java",
-    38
+    37
    ],
    [
     "GET",
     "backend/core/api/core-api/src/main/java/cn/aiedge/integration/controller/IntegrationController.java",
-    91
+    90
    ]
   ],
   "/api/integration/configs/{}": [
    [
     "GET",
     "backend/core/api/core-api/src/main/java/cn/aiedge/integration/controller/IntegrationController.java",
-    46
+    45
    ],
    [
     "PUT",
     "backend/core/api/core-api/src/main/java/cn/aiedge/integration/controller/IntegrationController.java",
-    68
+    67
    ],
    [
     "DELETE",
     "backend/core/api/core-api/src/main/java/cn/aiedge/integration/controller/IntegrationController.java",
-    81
+    80
    ]
   ],
   "/api/integration/configs/system/{}": [
    [
     "GET",
     "backend/core/api/core-api/src/main/java/cn/aiedge/integration/controller/IntegrationController.java",
-    57
+    56
    ]
   ],
   "/api/integration/configs/{}/toggle": [
    [
     "POST",
     "backend/core/api/core-api/src/main/java/cn/aiedge/integration/controller/IntegrationController.java",
-    99
+    98
    ]
   ],
   "/api/integration/test/{}": [
    [
     "POST",
     "backend/core/api/core-api/src/main/java/cn/aiedge/integration/controller/IntegrationController.java",
-    277
+    276
    ]
   ],
   "/api/knowledge/base": [
@@ -877,163 +877,163 @@
    [
     "GET",
     "backend/core/api/core-api/src/main/java/cn/aiedge/module/controller/ModuleController.java",
-    89
+    88
    ],
    [
     "PUT",
     "backend/core/api/core-api/src/main/java/cn/aiedge/module/controller/ModuleController.java",
-    108
+    107
    ],
    [
     "DELETE",
     "backend/core/api/core-api/src/main/java/cn/aiedge/module/controller/ModuleController.java",
-    122
+    121
    ]
   ],
   "/api/module/{}/status": [
    [
     "PUT",
     "backend/core/api/core-api/src/main/java/cn/aiedge/module/controller/ModuleController.java",
-    130
+    129
    ]
   ],
   "/api/module/{}/publish": [
    [
     "POST",
     "backend/core/api/core-api/src/main/java/cn/aiedge/module/controller/ModuleController.java",
-    141
+    140
    ]
   ],
   "/api/module/{}/rollback": [
    [
     "POST",
     "backend/core/api/core-api/src/main/java/cn/aiedge/module/controller/ModuleController.java",
-    164
+    163
    ]
   ],
   "/api/monitor/alerts/rules": [
    [
     "POST",
     "backend/core/api/core-api/src/main/java/cn/aiedge/monitor/controller/AlertManagementController.java",
-    38
+    53
    ],
    [
     "GET",
     "backend/core/api/core-api/src/main/java/cn/aiedge/monitor/controller/AlertManagementController.java",
-    76
+    91
    ]
   ],
   "/api/monitor/alerts/rules/{}": [
    [
     "PUT",
     "backend/core/api/core-api/src/main/java/cn/aiedge/monitor/controller/AlertManagementController.java",
-    46
+    61
    ],
    [
     "DELETE",
     "backend/core/api/core-api/src/main/java/cn/aiedge/monitor/controller/AlertManagementController.java",
-    57
+    72
    ],
    [
     "GET",
     "backend/core/api/core-api/src/main/java/cn/aiedge/monitor/controller/AlertManagementController.java",
-    65
+    80
    ]
   ],
   "/api/monitor/alerts/rules/{}/enable": [
    [
     "POST",
     "backend/core/api/core-api/src/main/java/cn/aiedge/monitor/controller/AlertManagementController.java",
-    98
+    113
    ]
   ],
   "/api/monitor/alerts/rules/{}/disable": [
    [
     "POST",
     "backend/core/api/core-api/src/main/java/cn/aiedge/monitor/controller/AlertManagementController.java",
-    106
+    121
    ]
   ],
   "/api/monitor/alerts/{}/acknowledge": [
    [
     "POST",
     "backend/core/api/core-api/src/main/java/cn/aiedge/monitor/controller/AlertManagementController.java",
-    170
+    185
    ]
   ],
   "/api/monitor/alerts/{}/resolve": [
    [
     "POST",
     "backend/core/api/core-api/src/main/java/cn/aiedge/monitor/controller/AlertManagementController.java",
-    187
+    202
    ]
   ],
   "/api/monitor/alerts/notification/config": [
    [
     "POST",
     "backend/core/api/core-api/src/main/java/cn/aiedge/monitor/controller/AlertManagementController.java",
-    208
+    223
    ],
    [
     "GET",
     "backend/core/api/core-api/src/main/java/cn/aiedge/monitor/controller/AlertManagementController.java",
-    228
+    243
    ]
   ],
   "/api/monitor/alerts/notification/test": [
    [
     "POST",
     "backend/core/api/core-api/src/main/java/cn/aiedge/monitor/controller/AlertManagementController.java",
-    238
+    253
    ]
   ],
   "/api/monitor/infrastructure/server/info": [
    [
     "GET",
     "backend/core/api/core-api/src/main/java/cn/aiedge/monitor/controller/InfrastructureMonitorController.java",
-    43
+    42
    ]
   ],
   "/api/monitor/infrastructure/cpu/detail": [
    [
     "GET",
     "backend/core/api/core-api/src/main/java/cn/aiedge/monitor/controller/InfrastructureMonitorController.java",
-    83
+    82
    ]
   ],
   "/api/monitor/infrastructure/disk/info": [
    [
     "GET",
     "backend/core/api/core-api/src/main/java/cn/aiedge/monitor/controller/InfrastructureMonitorController.java",
-    116
+    115
    ]
   ],
   "/api/monitor/infrastructure/network/interfaces": [
    [
     "GET",
     "backend/core/api/core-api/src/main/java/cn/aiedge/monitor/controller/InfrastructureMonitorController.java",
-    178
+    177
    ]
   ],
   "/api/monitor/infrastructure/network/stats": [
    [
     "GET",
     "backend/core/api/core-api/src/main/java/cn/aiedge/monitor/controller/InfrastructureMonitorController.java",
-    228
+    227
    ]
   ],
   "/api/monitor/infrastructure/process/info": [
    [
     "GET",
     "backend/core/api/core-api/src/main/java/cn/aiedge/monitor/controller/InfrastructureMonitorController.java",
-    262
+    261
    ]
   ],
   "/api/monitor/infrastructure/environment": [
    [
     "GET",
     "backend/core/api/core-api/src/main/java/cn/aiedge/monitor/controller/InfrastructureMonitorController.java",
-    285
+    284
    ]
   ],
   "/api/monitor/performance/compare": [
@@ -1159,164 +1159,136 @@
    [
     "POST",
     "backend/core/api/core-api/src/main/java/cn/aiedge/mq/controller/MessageQueueController.java",
-    38
+    37
    ]
   ],
   "/api/mq/send/sms": [
    [
     "POST",
     "backend/core/api/core-api/src/main/java/cn/aiedge/mq/controller/MessageQueueController.java",
-    53
+    52
    ]
   ],
   "/api/mq/send/notification": [
    [
     "POST",
     "backend/core/api/core-api/src/main/java/cn/aiedge/mq/controller/MessageQueueController.java",
-    67
+    66
    ]
   ],
   "/api/mq/send": [
    [
     "POST",
     "backend/core/api/core-api/src/main/java/cn/aiedge/mq/controller/MessageQueueController.java",
-    82
+    81
    ]
   ],
   "/api/mq/send-delayed": [
    [
     "POST",
     "backend/core/api/core-api/src/main/java/cn/aiedge/mq/controller/MessageQueueController.java",
-    97
+    96
    ]
   ],
   "/api/mq/queues": [
    [
     "GET",
     "backend/core/api/core-api/src/main/java/cn/aiedge/mq/controller/MessageQueueController.java",
-    116
+    115
    ]
   ],
   "/api/mq/stats": [
    [
     "GET",
     "backend/core/api/core-api/src/main/java/cn/aiedge/mq/controller/MessageQueueController.java",
-    157
-   ]
-  ],
-  "/api/user-permission/current/permissions": [
-   [
-    "GET",
-    "backend/core/api/core-api/src/main/java/cn/aiedge/permission/controller/PermissionController.java",
-    41
+    156
    ]
   ],
   "/api/user-permission/current/roles": [
    [
     "GET",
     "backend/core/api/core-api/src/main/java/cn/aiedge/permission/controller/PermissionController.java",
-    47
+    42
    ]
   ],
   "/api/user-permission/current/check-permission": [
    [
     "GET",
     "backend/core/api/core-api/src/main/java/cn/aiedge/permission/controller/PermissionController.java",
-    53
+    48
    ]
   ],
   "/api/user-permission/current/check-role": [
    [
     "GET",
     "backend/core/api/core-api/src/main/java/cn/aiedge/permission/controller/PermissionController.java",
-    60
-   ]
-  ],
-  "/api/user-permission/user/{}/permissions": [
-   [
-    "GET",
-    "backend/core/api/core-api/src/main/java/cn/aiedge/permission/controller/PermissionController.java",
-    69
+    55
    ]
   ],
   "/api/user-permission/user/{}/roles": [
    [
     "GET",
     "backend/core/api/core-api/src/main/java/cn/aiedge/permission/controller/PermissionController.java",
-    77
+    72
    ],
    [
     "DELETE",
     "backend/core/api/core-api/src/main/java/cn/aiedge/permission/controller/PermissionController.java",
-    100
-   ]
-  ],
-  "/api/user-permission/user/{}/role-ids": [
-   [
-    "GET",
-    "backend/core/api/core-api/src/main/java/cn/aiedge/permission/controller/PermissionController.java",
-    85
+    95
    ]
   ],
   "/api/user-permission/user/assign-roles": [
    [
     "POST",
     "backend/core/api/core-api/src/main/java/cn/aiedge/permission/controller/PermissionController.java",
-    93
+    88
    ]
   ],
   "/api/user-permission/role/{}/permissions": [
    [
     "GET",
     "backend/core/api/core-api/src/main/java/cn/aiedge/permission/controller/PermissionController.java",
-    110
+    105
    ],
    [
     "DELETE",
     "backend/core/api/core-api/src/main/java/cn/aiedge/permission/controller/PermissionController.java",
-    125
+    120
    ]
   ],
   "/api/user-permission/role/assign-permissions": [
    [
     "POST",
     "backend/core/api/core-api/src/main/java/cn/aiedge/permission/controller/PermissionController.java",
-    118
+    113
    ]
   ],
   "/api/user-permission/check/api": [
    [
     "GET",
     "backend/core/api/core-api/src/main/java/cn/aiedge/permission/controller/PermissionController.java",
-    135
-   ]
-  ],
-  "/api/user-permission/check/data": [
-   [
-    "GET",
-    "backend/core/api/core-api/src/main/java/cn/aiedge/permission/controller/PermissionController.java",
-    145
+    130
    ]
   ],
   "/api/user-permission/check/tenant": [
    [
     "GET",
     "backend/core/api/core-api/src/main/java/cn/aiedge/permission/controller/PermissionController.java",
-    155
+    140
    ]
   ],
   "/api/user-permission/cache/refresh/{}": [
    [
     "POST",
     "backend/core/api/core-api/src/main/java/cn/aiedge/permission/controller/PermissionController.java",
-    166
+    151
    ]
   ],
   "/api/user-permission/cache/clear": [
    [
     "DELETE",
     "backend/core/api/core-api/src/main/java/cn/aiedge/permission/controller/PermissionController.java",
-    174
+    159
    ]
   ],
   "/api/mail/test": [
@@ -1875,161 +1847,119 @@
    [
     "GET",
     "backend/core/api/core-api/src/main/java/cn/aiedge/workflow/controller/WorkflowController.java",
-    246
-   ]
-  ],
-  "/api/workflow/pending": [
-   [
-    "GET",
-    "backend/core/api/core-api/src/main/java/cn/aiedge/workflow/controller/WorkflowController.java",
-    302
-   ]
-  ],
-  "/api/workflow/approved": [
-   [
-    "GET",
-    "backend/core/api/core-api/src/main/java/cn/aiedge/workflow/controller/WorkflowController.java",
-    322
-   ]
-  ],
-  "/api/workflow/my-applications": [
-   [
-    "GET",
-    "backend/core/api/core-api/src/main/java/cn/aiedge/workflow/controller/WorkflowController.java",
-    340
-   ]
-  ],
-  "/api/workflow/pending/count": [
-   [
-    "GET",
-    "backend/core/api/core-api/src/main/java/cn/aiedge/workflow/controller/WorkflowController.java",
-    358
-   ]
-  ],
-  "/api/workflow/{}/approve": [
-   [
-    "POST",
-    "backend/core/api/core-api/src/main/java/cn/aiedge/workflow/controller/WorkflowController.java",
-    495
-   ]
-  ],
-  "/api/workflow/{}/reject": [
-   [
-    "POST",
-    "backend/core/api/core-api/src/main/java/cn/aiedge/workflow/controller/WorkflowController.java",
-    514
+    248
    ]
   ],
   "/api/workflow/{}/transfer": [
    [
     "POST",
     "backend/core/api/core-api/src/main/java/cn/aiedge/workflow/controller/WorkflowController.java",
-    533
+    579
    ]
   ],
   "/api/workflow/{}/cancel": [
    [
     "POST",
     "backend/core/api/core-api/src/main/java/cn/aiedge/workflow/controller/WorkflowController.java",
-    570
+    616
    ]
   ],
   "/api/auth/login-history": [
    [
     "GET",
     "backend/core/base/core-base/src/main/java/cn/aiedge/base/controller/AuthController.java",
-    370
+    577
    ]
   ],
   "/api/system/log/oper/page": [
    [
     "GET",
     "backend/core/base/core-base/src/main/java/cn/aiedge/base/controller/LogManageController.java",
-    44
+    49
    ]
   ],
   "/api/system/log/oper/{}": [
    [
     "GET",
     "backend/core/base/core-base/src/main/java/cn/aiedge/base/controller/LogManageController.java",
-    60
+    65
    ]
   ],
   "/api/system/log/oper/recent/{}": [
    [
     "GET",
     "backend/core/base/core-base/src/main/java/cn/aiedge/base/controller/LogManageController.java",
-    67
+    72
    ]
   ],
   "/api/system/log/oper/stats/module": [
    [
     "GET",
     "backend/core/base/core-base/src/main/java/cn/aiedge/base/controller/LogManageController.java",
-    74
+    79
    ]
   ],
   "/api/system/log/oper/stats/user": [
    [
     "GET",
     "backend/core/base/core-base/src/main/java/cn/aiedge/base/controller/LogManageController.java",
-    83
+    88
    ]
   ],
   "/api/system/log/oper/export": [
    [
     "GET",
     "backend/core/base/core-base/src/main/java/cn/aiedge/base/controller/LogManageController.java",
-    93
+    98
    ]
   ],
   "/api/system/log/oper/clean": [
    [
     "DELETE",
     "backend/core/base/core-base/src/main/java/cn/aiedge/base/controller/LogManageController.java",
-    135
+    140
    ]
   ],
   "/api/system/log/login/page": [
    [
     "GET",
     "backend/core/base/core-base/src/main/java/cn/aiedge/base/controller/LogManageController.java",
-    144
+    149
    ]
   ],
   "/api/system/log/login/{}": [
    [
     "GET",
     "backend/core/base/core-base/src/main/java/cn/aiedge/base/controller/LogManageController.java",
-    159
+    164
    ]
   ],
   "/api/system/log/login/recent/{}": [
    [
     "GET",
     "backend/core/base/core-base/src/main/java/cn/aiedge/base/controller/LogManageController.java",
-    166
+    171
    ]
   ],
   "/api/system/log/login/stats/daily": [
    [
     "GET",
     "backend/core/base/core-base/src/main/java/cn/aiedge/base/controller/LogManageController.java",
-    173
+    178
    ]
   ],
   "/api/system/log/login/abnormal": [
    [
     "GET",
     "backend/core/base/core-base/src/main/java/cn/aiedge/base/controller/LogManageController.java",
-    182
+    187
    ]
   ],
   "/api/system/log/login/export": [
    [
     "GET",
     "backend/core/base/core-base/src/main/java/cn/aiedge/base/controller/LogManageController.java",
-    191
+    196
    ]
   ],
   "/api/permission-template/{}": [
@@ -2103,20 +2033,6 @@
     "POST",
     "backend/core/base/core-base/src/main/java/cn/aiedge/base/controller/RoleInheritanceController.java",
     45
-   ]
-  ],
-  "/api/role-inheritance/parents/{}": [
-   [
-    "GET",
-    "backend/core/base/core-base/src/main/java/cn/aiedge/base/controller/RoleInheritanceController.java",
-    72
-   ]
-  ],
-  "/api/role-inheritance/children/{}": [
-   [
-    "GET",
-    "backend/core/base/core-base/src/main/java/cn/aiedge/base/controller/RoleInheritanceController.java",
-    83
    ]
   ],
   "/api/role-inheritance/permissions/{}": [
@@ -2298,21 +2214,21 @@
    [
     "GET",
     "backend/core/base/core-base/src/main/java/cn/aiedge/base/controller/SysFieldPermissionController.java",
-    35
+    61
    ]
   ],
   "/api/field-permission/save": [
    [
     "POST",
     "backend/core/base/core-base/src/main/java/cn/aiedge/base/controller/SysFieldPermissionController.java",
-    69
+    95
    ]
   ],
   "/api/menu/client/{}": [
    [
     "GET",
     "backend/core/base/core-base/src/main/java/cn/aiedge/base/controller/SysMenuController.java",
-    107
+    121
    ]
   ],
   "/api/permission/children/{}": [
@@ -2340,98 +2256,98 @@
    [
     "POST",
     "backend/core/base/core-base/src/main/java/cn/aiedge/base/controller/SysUserController.java",
-    74
+    113
    ]
   ],
   "/api/user/logout": [
    [
     "POST",
     "backend/core/base/core-base/src/main/java/cn/aiedge/base/controller/SysUserController.java",
-    86
+    125
    ]
   ],
   "/api/system/log/advanced/query": [
    [
     "POST",
     "backend/core/base/core-base/src/main/java/cn/aiedge/base/log/AdvancedLogController.java",
-    36
+    43
    ]
   ],
   "/api/system/log/advanced/fulltext": [
    [
     "GET",
     "backend/core/base/core-base/src/main/java/cn/aiedge/base/log/AdvancedLogController.java",
-    43
+    50
    ]
   ],
   "/api/system/log/advanced/ip/{}": [
    [
     "GET",
     "backend/core/base/core-base/src/main/java/cn/aiedge/base/log/AdvancedLogController.java",
-    53
+    60
    ]
   ],
   "/api/system/log/advanced/slow": [
    [
     "GET",
     "backend/core/base/core-base/src/main/java/cn/aiedge/base/log/AdvancedLogController.java",
-    65
+    72
    ]
   ],
   "/api/system/log/advanced/failed": [
    [
     "GET",
     "backend/core/base/core-base/src/main/java/cn/aiedge/base/log/AdvancedLogController.java",
-    75
+    82
    ]
   ],
   "/api/system/log/advanced/summary": [
    [
     "GET",
     "backend/core/base/core-base/src/main/java/cn/aiedge/base/log/AdvancedLogController.java",
-    87
+    94
    ]
   ],
   "/api/system/log/advanced/trend": [
    [
     "GET",
     "backend/core/base/core-base/src/main/java/cn/aiedge/base/log/AdvancedLogController.java",
-    98
+    105
    ]
   ],
   "/api/system/log/advanced/user-activity/{}": [
    [
     "GET",
     "backend/core/base/core-base/src/main/java/cn/aiedge/base/log/AdvancedLogController.java",
-    110
+    117
    ]
   ],
   "/api/system/log/advanced/anomaly": [
    [
     "GET",
     "backend/core/base/core-base/src/main/java/cn/aiedge/base/log/AdvancedLogController.java",
-    119
+    126
    ]
   ],
   "/api/system/log/advanced/export/excel": [
    [
     "GET",
     "backend/core/base/core-base/src/main/java/cn/aiedge/base/log/AdvancedLogController.java",
-    127
+    134
    ]
   ],
   "/api/system/log/advanced/export/csv": [
    [
     "GET",
     "backend/core/base/core-base/src/main/java/cn/aiedge/base/log/AdvancedLogController.java",
-    152
+    159
    ]
   ],
   "/api/system/log/advanced/export/json": [
    [
     "GET",
     "backend/core/base/core-base/src/main/java/cn/aiedge/base/log/AdvancedLogController.java",
-    177
+    184
    ]
   ],
   "/api/error-report/recent": [
@@ -2459,89 +2375,89 @@
    [
     "GET",
     "backend/core/base/core-base/src/main/java/cn/aiedge/base/log/StructuredLogController.java",
-    48
+    53
    ]
   ],
   "/api/system/log/structured/stats": [
    [
     "GET",
     "backend/core/base/core-base/src/main/java/cn/aiedge/base/log/StructuredLogController.java",
-    130
+    135
    ]
   ],
   "/api/system/log/structured/recent": [
    [
     "GET",
     "backend/core/base/core-base/src/main/java/cn/aiedge/base/log/StructuredLogController.java",
-    181
+    186
    ]
   ],
   "/api/logs/system/page": [
    [
     "GET",
     "backend/core/base/core-base/src/main/java/cn/aiedge/base/log/controller/SystemLogController.java",
-    42
+    48
    ]
   ],
   "/api/logs/system/{}": [
    [
     "GET",
     "backend/core/base/core-base/src/main/java/cn/aiedge/base/log/controller/SystemLogController.java",
-    62
+    68
    ],
    [
     "DELETE",
     "backend/core/base/core-base/src/main/java/cn/aiedge/base/log/controller/SystemLogController.java",
-    177
+    183
    ]
   ],
   "/api/logs/system/recent/{}": [
    [
     "GET",
     "backend/core/base/core-base/src/main/java/cn/aiedge/base/log/controller/SystemLogController.java",
-    72
+    78
    ]
   ],
   "/api/logs/system/stats/module": [
    [
     "GET",
     "backend/core/base/core-base/src/main/java/cn/aiedge/base/log/controller/SystemLogController.java",
-    82
+    88
    ]
   ],
   "/api/logs/system/stats/user": [
    [
     "GET",
     "backend/core/base/core-base/src/main/java/cn/aiedge/base/log/controller/SystemLogController.java",
-    94
+    100
    ]
   ],
   "/api/logs/system/stats/type": [
    [
     "GET",
     "backend/core/base/core-base/src/main/java/cn/aiedge/base/log/controller/SystemLogController.java",
-    107
+    113
    ]
   ],
   "/api/logs/system/export": [
    [
     "GET",
     "backend/core/base/core-base/src/main/java/cn/aiedge/base/log/controller/SystemLogController.java",
-    119
+    125
    ]
   ],
   "/api/logs/system/clean": [
    [
     "DELETE",
     "backend/core/base/core-base/src/main/java/cn/aiedge/base/log/controller/SystemLogController.java",
-    167
+    173
    ]
   ],
   "/api/logs/system/batch": [
    [
     "DELETE",
     "backend/core/base/core-base/src/main/java/cn/aiedge/base/log/controller/SystemLogController.java",
-    188
+    194
    ]
   ],
   "/api/quality/certificate/{}": [
@@ -2819,63 +2735,63 @@
    [
     "POST",
     "backend/core/base/core-base/src/main/java/cn/aiedge/trade/controller/OpenApiController.java",
-    56
+    69
    ]
   ],
   "/api/open/order/status/{}": [
    [
     "POST",
     "backend/core/base/core-base/src/main/java/cn/aiedge/trade/controller/OpenApiController.java",
-    73
+    86
    ]
   ],
   "/api/open/inventory/query": [
    [
     "GET",
     "backend/core/base/core-base/src/main/java/cn/aiedge/trade/controller/OpenApiController.java",
-    87
+    104
    ]
   ],
   "/api/open/inventory/batch-query": [
    [
     "POST",
     "backend/core/base/core-base/src/main/java/cn/aiedge/trade/controller/OpenApiController.java",
-    96
+    113
    ]
   ],
   "/api/open/inventory/lock": [
    [
     "POST",
     "backend/core/base/core-base/src/main/java/cn/aiedge/trade/controller/OpenApiController.java",
-    105
+    122
    ]
   ],
   "/api/open/inventory/release": [
    [
     "POST",
     "backend/core/base/core-base/src/main/java/cn/aiedge/trade/controller/OpenApiController.java",
-    121
+    137
    ]
   ],
   "/api/open/inventory/batch-sync/{}": [
    [
     "POST",
     "backend/core/base/core-base/src/main/java/cn/aiedge/trade/controller/OpenApiController.java",
-    141
+    158
    ]
   ],
   "/api/open/product/price/{}": [
    [
     "POST",
     "backend/core/base/core-base/src/main/java/cn/aiedge/trade/controller/OpenApiController.java",
-    152
+    169
    ]
   ],
   "/api/open/order/pending-count": [
    [
     "GET",
     "backend/core/base/core-base/src/main/java/cn/aiedge/trade/controller/OpenApiController.java",
-    174
+    191
    ]
   ],
   "/api/trade/api-monitor/stat": [
@@ -2952,89 +2868,89 @@
    [
     "GET",
     "backend/core/notification/core-notification/src/main/java/cn/aiedge/notification/controller/NotificationController.java",
-    52
+    51
    ]
   ],
   "/api/core/notification/list": [
    [
     "GET",
     "backend/core/notification/core-notification/src/main/java/cn/aiedge/notification/controller/NotificationController.java",
-    63
+    62
    ]
   ],
   "/api/core/notification/unread-count": [
    [
     "GET",
     "backend/core/notification/core-notification/src/main/java/cn/aiedge/notification/controller/NotificationController.java",
-    76
+    75
    ]
   ],
   "/api/core/notification/{}/read": [
    [
     "POST",
     "backend/core/notification/core-notification/src/main/java/cn/aiedge/notification/controller/NotificationController.java",
-    85
+    84
    ]
   ],
   "/api/core/notification/read-all": [
    [
     "POST",
     "backend/core/notification/core-notification/src/main/java/cn/aiedge/notification/controller/NotificationController.java",
-    94
+    93
    ]
   ],
   "/api/core/notification/{}": [
    [
     "DELETE",
     "backend/core/notification/core-notification/src/main/java/cn/aiedge/notification/controller/NotificationController.java",
-    103
+    102
    ]
   ],
   "/api/core/notification/batch": [
    [
     "DELETE",
     "backend/core/notification/core-notification/src/main/java/cn/aiedge/notification/controller/NotificationController.java",
-    112
+    111
    ]
   ],
   "/api/core/notification/export": [
    [
     "GET",
     "backend/core/notification/core-notification/src/main/java/cn/aiedge/notification/controller/NotificationController.java",
-    120
+    119
    ]
   ],
   "/api/core/notification/read": [
    [
     "DELETE",
     "backend/core/notification/core-notification/src/main/java/cn/aiedge/notification/controller/NotificationController.java",
-    126
+    125
    ]
   ],
   "/api/core/notification/send": [
    [
     "POST",
     "backend/core/notification/core-notification/src/main/java/cn/aiedge/notification/controller/NotificationController.java",
-    135
+    134
    ]
   ],
   "/api/core/notification/send-template": [
    [
     "POST",
     "backend/core/notification/core-notification/src/main/java/cn/aiedge/notification/controller/NotificationController.java",
-    146
+    145
    ]
   ],
   "/api/core/notification/templates": [
    [
     "GET",
     "backend/core/notification/core-notification/src/main/java/cn/aiedge/notification/controller/NotificationController.java",
-    163
+    162
    ],
    [
     "POST",
     "backend/core/notification/core-notification/src/main/java/cn/aiedge/notification/controller/NotificationController.java",
-    173
+    172
    ]
   ],
   "/api/notification-stats/channels": [
@@ -3215,63 +3131,63 @@
    [
     "POST",
     "backend/core/payment/core-payment/src/main/java/cn/aiedge/payment/controller/PaymentController.java",
-    41
+    53
    ]
   ],
   "/api/payment/request/page": [
    [
     "GET",
     "backend/core/payment/core-payment/src/main/java/cn/aiedge/payment/controller/PaymentController.java",
-    55
+    67
    ]
   ],
   "/api/payment/request/stat": [
    [
     "GET",
     "backend/core/payment/core-payment/src/main/java/cn/aiedge/payment/controller/PaymentController.java",
-    72
+    84
    ]
   ],
   "/api/payment/request/{}": [
    [
     "GET",
     "backend/core/payment/core-payment/src/main/java/cn/aiedge/payment/controller/PaymentController.java",
-    80
+    92
    ]
   ],
   "/api/payment/request/{}/cancel": [
    [
     "POST",
     "backend/core/payment/core-payment/src/main/java/cn/aiedge/payment/controller/PaymentController.java",
-    87
+    99
    ]
   ],
   "/api/payment/request/{}/confirm": [
    [
     "POST",
     "backend/core/payment/core-payment/src/main/java/cn/aiedge/payment/controller/PaymentController.java",
-    104
+    192
    ]
   ],
   "/api/payment/record/page": [
    [
     "GET",
     "backend/core/payment/core-payment/src/main/java/cn/aiedge/payment/controller/PaymentController.java",
-    114
+    202
    ]
   ],
   "/api/payment/record/stat": [
    [
     "GET",
     "backend/core/payment/core-payment/src/main/java/cn/aiedge/payment/controller/PaymentController.java",
-    129
+    217
    ]
   ],
   "/api/payment/channels": [
    [
     "GET",
     "backend/core/payment/core-payment/src/main/java/cn/aiedge/payment/controller/PaymentController.java",
-    137
+    225
    ]
   ],
   "/api/reconciliation/execute": [
@@ -3320,42 +3236,42 @@
    [
     "POST",
     "backend/core/payment/core-payment/src/main/java/cn/aiedge/payment/controller/RefundController.java",
-    30
+    33
    ]
   ],
   "/api/refund/request/page": [
    [
     "GET",
     "backend/core/payment/core-payment/src/main/java/cn/aiedge/payment/controller/RefundController.java",
-    42
+    45
    ]
   ],
   "/api/refund/request/stat": [
    [
     "GET",
     "backend/core/payment/core-payment/src/main/java/cn/aiedge/payment/controller/RefundController.java",
-    57
+    60
    ]
   ],
   "/api/refund/request/{}": [
    [
     "GET",
     "backend/core/payment/core-payment/src/main/java/cn/aiedge/payment/controller/RefundController.java",
-    65
+    68
    ]
   ],
   "/api/refund/request/{}/approve": [
    [
     "POST",
     "backend/core/payment/core-payment/src/main/java/cn/aiedge/payment/controller/RefundController.java",
-    72
+    75
    ]
   ],
   "/api/refund/record/page": [
    [
     "GET",
     "backend/core/payment/core-payment/src/main/java/cn/aiedge/payment/controller/RefundController.java",
-    92
+    107
    ]
   ],
   "/api/automation/{}": [
@@ -3731,6 +3647,13 @@
     119
    ]
   ],
+  "/api/crm/contract/{}/reject": [
+   [
+    "POST",
+    "backend/crm/src/main/java/cn/aiedge/crm/contract/controller/ContractController.java",
+    155
+   ]
+  ],
   "/api/crm/contract/{}/effective": [
    [
     "POST",
@@ -3763,221 +3686,277 @@
    [
     "POST",
     "backend/crm/src/main/java/cn/aiedge/crm/contract/controller/ContractController.java",
-    229
+    230
    ]
   ],
   "/api/crm/contract/mark-expired": [
    [
     "POST",
     "backend/crm/src/main/java/cn/aiedge/crm/contract/controller/ContractController.java",
-    237
+    238
    ]
   ],
   "/api/crm/contract/{}/progress": [
    [
     "PUT",
     "backend/crm/src/main/java/cn/aiedge/crm/contract/controller/ContractController.java",
-    244
+    245
    ]
   ],
   "/api/crm/contract/{}/clauses": [
    [
     "GET",
     "backend/crm/src/main/java/cn/aiedge/crm/contract/controller/ContractController.java",
-    255
+    256
    ],
    [
     "POST",
     "backend/crm/src/main/java/cn/aiedge/crm/contract/controller/ContractController.java",
-    262
+    263
    ]
   ],
   "/api/crm/contract/{}/clauses/{}": [
    [
     "PUT",
     "backend/crm/src/main/java/cn/aiedge/crm/contract/controller/ContractController.java",
-    269
+    270
    ],
    [
     "DELETE",
     "backend/crm/src/main/java/cn/aiedge/crm/contract/controller/ContractController.java",
-    276
+    277
    ]
   ],
   "/api/crm/contract/{}/attachments": [
    [
     "GET",
     "backend/crm/src/main/java/cn/aiedge/crm/contract/controller/ContractController.java",
-    283
+    284
    ],
    [
     "POST",
     "backend/crm/src/main/java/cn/aiedge/crm/contract/controller/ContractController.java",
-    290
+    291
    ]
   ],
   "/api/crm/contract/{}/attachments/{}": [
    [
     "DELETE",
     "backend/crm/src/main/java/cn/aiedge/crm/contract/controller/ContractController.java",
-    297
+    298
    ]
   ],
   "/api/crm/contract/{}/payments": [
    [
     "GET",
     "backend/crm/src/main/java/cn/aiedge/crm/contract/controller/ContractController.java",
-    304
+    305
    ],
    [
     "POST",
     "backend/crm/src/main/java/cn/aiedge/crm/contract/controller/ContractController.java",
-    318
+    319
    ]
   ],
   "/api/crm/contract/{}/payments/due": [
    [
     "GET",
     "backend/crm/src/main/java/cn/aiedge/crm/contract/controller/ContractController.java",
-    311
+    312
    ]
   ],
   "/api/crm/contract/{}/payments/{}": [
    [
     "PUT",
     "backend/crm/src/main/java/cn/aiedge/crm/contract/controller/ContractController.java",
-    325
+    326
    ]
   ],
   "/api/crm/contract/{}/payments/{}/confirm": [
    [
     "POST",
     "backend/crm/src/main/java/cn/aiedge/crm/contract/controller/ContractController.java",
-    332
+    333
    ]
   ],
   "/api/crm/contract/{}/changes": [
    [
     "GET",
     "backend/crm/src/main/java/cn/aiedge/crm/contract/controller/ContractController.java",
-    339
+    340
    ],
    [
     "POST",
     "backend/crm/src/main/java/cn/aiedge/crm/contract/controller/ContractController.java",
-    346
+    347
    ]
   ],
   "/api/crm/contract/{}/changes/{}/approve": [
    [
     "POST",
     "backend/crm/src/main/java/cn/aiedge/crm/contract/controller/ContractController.java",
-    353
+    354
    ]
   ],
   "/api/crm/contract/{}/changes/{}/reject": [
    [
     "POST",
     "backend/crm/src/main/java/cn/aiedge/crm/contract/controller/ContractController.java",
-    361
+    362
    ]
   ],
   "/api/crm/contract/{}/changes/{}/execute": [
    [
     "POST",
     "backend/crm/src/main/java/cn/aiedge/crm/contract/controller/ContractController.java",
-    369
+    370
    ]
   ],
-  "/api/customer/code/{}": [
+  "/api/crm/contract/statistics": [
+   [
+    "GET",
+    "backend/crm/src/main/java/cn/aiedge/crm/contract/controller/ContractController.java",
+    377
+   ]
+  ],
+  "/api/crm/customer/code/{}": [
    [
     "GET",
     "backend/crm/src/main/java/cn/aiedge/crm/customer/controller/CustomerController.java",
-    56
+    64
    ]
   ],
-  "/api/customer/salesPerson/{}": [
+  "/api/crm/customer/salesPerson/{}": [
    [
     "GET",
     "backend/crm/src/main/java/cn/aiedge/crm/customer/controller/CustomerController.java",
-    107
+    163
    ]
   ],
-  "/api/customer/level/{}": [
+  "/api/crm/customer/level/{}": [
    [
     "GET",
     "backend/crm/src/main/java/cn/aiedge/crm/customer/controller/CustomerController.java",
-    114
+    170
    ]
   ],
-  "/api/customer/list": [
+  "/api/crm/customer/list": [
    [
     "GET",
     "backend/crm/src/main/java/cn/aiedge/crm/customer/controller/CustomerController.java",
-    143
+    199
+   ]
+  ],
+  "/api/crm/customer/{}/status": [
+   [
+    "PUT",
+    "backend/crm/src/main/java/cn/aiedge/crm/customer/controller/CustomerController.java",
+    207
    ]
   ],
   "/api/crm/followUp/code/{}": [
    [
     "GET",
     "backend/crm/src/main/java/cn/aiedge/crm/customer/controller/CustomerFollowUpController.java",
-    46
+    45
    ]
   ],
   "/api/crm/followUp/opportunity/{}": [
    [
     "GET",
     "backend/crm/src/main/java/cn/aiedge/crm/customer/controller/CustomerFollowUpController.java",
-    85
+    84
    ]
   ],
   "/api/crm/followUp/lead/{}": [
    [
     "GET",
     "backend/crm/src/main/java/cn/aiedge/crm/customer/controller/CustomerFollowUpController.java",
-    92
+    91
    ]
   ],
   "/api/crm/lead/code/{}": [
    [
     "GET",
     "backend/crm/src/main/java/cn/aiedge/crm/customer/controller/CustomerLeadController.java",
-    53
+    78
    ]
   ],
   "/api/crm/lead/batch": [
    [
     "DELETE",
     "backend/crm/src/main/java/cn/aiedge/crm/customer/controller/CustomerLeadController.java",
-    85
+    131
    ]
   ],
   "/api/crm/lead/salesPerson/{}": [
    [
     "GET",
     "backend/crm/src/main/java/cn/aiedge/crm/customer/controller/CustomerLeadController.java",
-    117
+    169
    ]
   ],
   "/api/crm/opportunity/code/{}": [
    [
     "GET",
     "backend/crm/src/main/java/cn/aiedge/crm/customer/controller/CustomerOpportunityController.java",
-    54
+    58
    ]
   ],
   "/api/crm/opportunity/batch": [
    [
     "DELETE",
     "backend/crm/src/main/java/cn/aiedge/crm/customer/controller/CustomerOpportunityController.java",
-    86
+    139
+   ]
+  ],
+  "/api/crm/opportunity/{}/advance": [
+   [
+    "POST",
+    "backend/crm/src/main/java/cn/aiedge/crm/customer/controller/CustomerOpportunityController.java",
+    169
+   ]
+  ],
+  "/api/crm/opportunity/{}/win": [
+   [
+    "POST",
+    "backend/crm/src/main/java/cn/aiedge/crm/customer/controller/CustomerOpportunityController.java",
+    185
    ]
   ],
   "/api/crm/opportunity/salesPerson/{}": [
    [
     "GET",
     "backend/crm/src/main/java/cn/aiedge/crm/customer/controller/CustomerOpportunityController.java",
-    146
+    210
+   ]
+  ],
+  "/api/crm/opportunity/statistics": [
+   [
+    "GET",
+    "backend/crm/src/main/java/cn/aiedge/crm/customer/controller/CustomerOpportunityController.java",
+    217
+   ]
+  ],
+  "/api/crm/customer-pool/available": [
+   [
+    "GET",
+    "backend/crm/src/main/java/cn/aiedge/crm/customer/controller/CustomerPoolController.java",
+    53
+   ]
+  ],
+  "/api/crm/customer-pool/my-claimed": [
+   [
+    "GET",
+    "backend/crm/src/main/java/cn/aiedge/crm/customer/controller/CustomerPoolController.java",
+    60
+   ]
+  ],
+  "/api/crm/customer-pool/my-returned": [
+   [
+    "GET",
+    "backend/crm/src/main/java/cn/aiedge/crm/customer/controller/CustomerPoolController.java",
+    68
    ]
   ],
   "/api/crm/customer-pool/put/{}": [
@@ -4200,40 +4179,40 @@
    [
     "GET",
     "backend/crm/src/main/java/cn/aiedge/crm/quotation/controller/QuotationController.java",
-    272
+    275
    ]
   ],
   "/api/crm/quotation/{}/items/{}": [
    [
     "PUT",
     "backend/crm/src/main/java/cn/aiedge/crm/quotation/controller/QuotationController.java",
-    293
+    296
    ],
    [
     "DELETE",
     "backend/crm/src/main/java/cn/aiedge/crm/quotation/controller/QuotationController.java",
-    302
+    305
    ]
   ],
   "/api/crm/quotation/{}/items/reorder": [
    [
     "POST",
     "backend/crm/src/main/java/cn/aiedge/crm/quotation/controller/QuotationController.java",
-    309
+    312
    ]
   ],
   "/api/crm/quotation/expired": [
    [
     "GET",
     "backend/crm/src/main/java/cn/aiedge/crm/quotation/controller/QuotationController.java",
-    316
+    319
    ]
   ],
   "/api/crm/quotation/mark-expired": [
    [
     "POST",
     "backend/crm/src/main/java/cn/aiedge/crm/quotation/controller/QuotationController.java",
-    324
+    327
    ]
   ],
   "/api/crm/quotation-template/page": [
@@ -4330,59 +4309,59 @@
    [
     "POST",
     "backend/crm/src/main/java/cn/aiedge/crm/visit/controller/VisitController.java",
-    49
+    50
    ]
   ],
   "/api/crm/visit/plan/{}": [
    [
     "PUT",
     "backend/crm/src/main/java/cn/aiedge/crm/visit/controller/VisitController.java",
-    63
+    87
    ],
    [
     "DELETE",
     "backend/crm/src/main/java/cn/aiedge/crm/visit/controller/VisitController.java",
-    72
+    97
    ]
   ],
   "/api/crm/visit/plan/{}/cancel": [
    [
     "PUT",
     "backend/crm/src/main/java/cn/aiedge/crm/visit/controller/VisitController.java",
-    79
+    105
    ]
   ],
   "/api/crm/visit/record": [
    [
     "POST",
     "backend/crm/src/main/java/cn/aiedge/crm/visit/controller/VisitController.java",
-    105
+    131
    ]
   ],
   "/api/crm/visit/record/{}": [
    [
     "PUT",
     "backend/crm/src/main/java/cn/aiedge/crm/visit/controller/VisitController.java",
-    112
+    138
    ],
    [
     "DELETE",
     "backend/crm/src/main/java/cn/aiedge/crm/visit/controller/VisitController.java",
-    121
+    147
    ]
   ],
   "/api/crm/visit/review/page": [
    [
     "GET",
     "backend/crm/src/main/java/cn/aiedge/crm/visit/controller/VisitController.java",
-    130
+    156
    ]
   ],
   "/api/crm/visit/stats/summary": [
    [
     "GET",
     "backend/crm/src/main/java/cn/aiedge/crm/visit/controller/VisitController.java",
-    145
+    171
    ]
   ],
   "/api/dms/channel/page": [
@@ -4466,14 +4445,14 @@
    [
     "GET",
     "backend/dms/src/main/java/cn/aiedge/dms/event/controller/EventController.java",
-    36
+    35
    ]
   ],
   "/api/dms/event/{}/retry": [
    [
     "POST",
     "backend/dms/src/main/java/cn/aiedge/dms/event/controller/EventController.java",
-    43
+    42
    ]
   ],
   "/api/dms/execution/{}/load": [
@@ -4532,6 +4511,34 @@
     131
    ]
   ],
+  "/api/delivery/route/list": [
+   [
+    "GET",
+    "backend/dms/src/main/java/cn/aiedge/erp/delivery/controller/RouteController.java",
+    69
+   ]
+  ],
+  "/api/delivery/route/active/{}": [
+   [
+    "GET",
+    "backend/dms/src/main/java/cn/aiedge/erp/delivery/controller/RouteController.java",
+    336
+   ]
+  ],
+  "/api/erp/md/route/import-template": [
+   [
+    "GET",
+    "backend/dms/src/main/java/cn/aiedge/erp/delivery/route/controller/RouteMasterController.java",
+    139
+   ]
+  ],
+  "/api/erp/md/route/import-excel": [
+   [
+    "POST",
+    "backend/dms/src/main/java/cn/aiedge/erp/delivery/route/controller/RouteMasterController.java",
+    185
+   ]
+  ],
   "/api/erp/budget/annual/doc-query": [
    [
     "GET",
@@ -4586,34 +4593,6 @@
     "GET",
     "backend/erp/erp-budget/src/main/java/cn/aiedge/erp/budget/controller/BudgetTemplateController.java",
     99
-   ]
-  ],
-  "/api/delivery/route/list": [
-   [
-    "GET",
-    "backend/erp/erp-delivery-route/src/main/java/cn/aiedge/erp/delivery/controller/RouteController.java",
-    69
-   ]
-  ],
-  "/api/delivery/route/active/{}": [
-   [
-    "GET",
-    "backend/erp/erp-delivery-route/src/main/java/cn/aiedge/erp/delivery/controller/RouteController.java",
-    336
-   ]
-  ],
-  "/api/erp/md/route/import-template": [
-   [
-    "GET",
-    "backend/erp/erp-delivery-route/src/main/java/cn/aiedge/erp/delivery/route/controller/RouteMasterController.java",
-    139
-   ]
-  ],
-  "/api/erp/md/route/import-excel": [
-   [
-    "POST",
-    "backend/erp/erp-delivery-route/src/main/java/cn/aiedge/erp/delivery/route/controller/RouteMasterController.java",
-    185
    ]
   ],
   "/api/erp/expense/statistics/detail": [
@@ -4840,42 +4819,42 @@
    [
     "GET",
     "backend/erp/erp-finance/src/main/java/cn/aiedge/erp/finance/controller/FinanceTransactionController.java",
-    47
+    46
    ]
   ],
   "/api/erp/finance/transaction/statistics": [
    [
     "GET",
     "backend/erp/erp-finance/src/main/java/cn/aiedge/erp/finance/controller/FinanceTransactionController.java",
-    62
+    61
    ]
   ],
   "/api/erp/finance/transaction/approve/{}": [
    [
     "PUT",
     "backend/erp/erp-finance/src/main/java/cn/aiedge/erp/finance/controller/FinanceTransactionController.java",
-    75
+    74
    ]
   ],
   "/api/erp/finance/transaction/revoke/{}": [
    [
     "DELETE",
     "backend/erp/erp-finance/src/main/java/cn/aiedge/erp/finance/controller/FinanceTransactionController.java",
-    88
+    87
    ]
   ],
   "/api/erp/md/payment-channel/import-template": [
    [
     "GET",
     "backend/erp/erp-finance/src/main/java/cn/aiedge/erp/finance/controller/MdPaymentChannelController.java",
-    143
+    142
    ]
   ],
   "/api/erp/md/payment-channel/import-excel": [
    [
     "POST",
     "backend/erp/erp-finance/src/main/java/cn/aiedge/erp/finance/controller/MdPaymentChannelController.java",
-    173
+    172
    ]
   ],
   "/api/erp/finance/payable/batch": [
@@ -5137,68 +5116,68 @@
    [
     "GET",
     "backend/erp/erp-finance/src/main/java/cn/aiedge/erp/payment/controller/PaymentController.java",
-    109
+    108
    ],
    [
     "POST",
     "backend/erp/erp-finance/src/main/java/cn/aiedge/erp/payment/controller/PaymentController.java",
-    260
+    259
    ]
   ],
   "/api/erp/payment/supplier/{}": [
    [
     "GET",
     "backend/erp/erp-finance/src/main/java/cn/aiedge/erp/payment/controller/PaymentController.java",
-    116
+    115
    ]
   ],
   "/api/erp/payment/order/{}": [
    [
     "GET",
     "backend/erp/erp-finance/src/main/java/cn/aiedge/erp/payment/controller/PaymentController.java",
-    124
+    123
    ]
   ],
   "/api/erp/payment/from-order/{}": [
    [
     "POST",
     "backend/erp/erp-finance/src/main/java/cn/aiedge/erp/payment/controller/PaymentController.java",
-    151
+    150
    ]
   ],
   "/api/erp/payment/from-invoice/{}": [
    [
     "POST",
     "backend/erp/erp-finance/src/main/java/cn/aiedge/erp/payment/controller/PaymentController.java",
-    159
+    158
    ]
   ],
   "/api/erp/payment/{}/start-verify": [
    [
     "POST",
     "backend/erp/erp-finance/src/main/java/cn/aiedge/erp/payment/controller/PaymentController.java",
-    210
+    209
    ]
   ],
   "/api/erp/payment/{}/items/{}/verify": [
    [
     "POST",
     "backend/erp/erp-finance/src/main/java/cn/aiedge/erp/payment/controller/PaymentController.java",
-    218
+    217
    ]
   ],
   "/api/erp/payment/{}/items/{}": [
    [
     "DELETE",
     "backend/erp/erp-finance/src/main/java/cn/aiedge/erp/payment/controller/PaymentController.java",
-    269
+    268
    ]
   ],
   "/api/erp/payment/batch": [
    [
     "DELETE",
     "backend/erp/erp-finance/src/main/java/cn/aiedge/erp/payment/controller/PaymentController.java",
-    276
+    275
    ]
   ],
   "/api/erp/receipt/{}/items": [
@@ -5325,11 +5304,11 @@
     83
    ]
   ],
-  "/api/erp/mall/notice/list": [
+  "/api/v1/mall/notice/list": [
    [
     "GET",
     "backend/erp/erp-mall/src/main/java/cn/aiedge/erp/b2b/controller/MallNoticeController.java",
-    29
+    43
    ]
   ],
   "/api/v1/mall/orders/{}": [
@@ -5353,11 +5332,25 @@
     56
    ]
   ],
-  "/api/v1/mall/orders/payment-methods": [
+  "/api/v1/mall/orders/counts": [
    [
     "GET",
     "backend/erp/erp-mall/src/main/java/cn/aiedge/erp/b2b/controller/MallOrderController.java",
     73
+   ]
+  ],
+  "/api/v1/mall/orders/{}/track": [
+   [
+    "GET",
+    "backend/erp/erp-mall/src/main/java/cn/aiedge/erp/b2b/controller/MallOrderController.java",
+    79
+   ]
+  ],
+  "/api/v1/mall/orders/payment-methods": [
+   [
+    "GET",
+    "backend/erp/erp-mall/src/main/java/cn/aiedge/erp/b2b/controller/MallOrderController.java",
+    86
    ]
   ],
   "/api/v1/mall/party-link/apply": [
@@ -5448,49 +5441,56 @@
    [
     "GET",
     "backend/erp/erp-mall/src/main/java/cn/aiedge/erp/b2b/controller/MallProductController.java",
-    37
+    39
    ]
   ],
   "/api/v1/mall/products/categories": [
    [
     "GET",
     "backend/erp/erp-mall/src/main/java/cn/aiedge/erp/b2b/controller/MallProductController.java",
-    45
+    47
    ]
   ],
   "/api/v1/mall/products/categories/{}/products": [
    [
     "GET",
     "backend/erp/erp-mall/src/main/java/cn/aiedge/erp/b2b/controller/MallProductController.java",
-    52
+    54
    ]
   ],
   "/api/v1/mall/products/search": [
    [
     "GET",
     "backend/erp/erp-mall/src/main/java/cn/aiedge/erp/b2b/controller/MallProductController.java",
-    62
+    64
    ]
   ],
   "/api/v1/mall/products/recommendations": [
    [
     "GET",
     "backend/erp/erp-mall/src/main/java/cn/aiedge/erp/b2b/controller/MallProductController.java",
-    72
+    74
    ]
   ],
   "/api/v1/mall/products/hot": [
    [
     "GET",
     "backend/erp/erp-mall/src/main/java/cn/aiedge/erp/b2b/controller/MallProductController.java",
-    79
+    81
    ]
   ],
   "/api/v1/mall/products/banners": [
    [
     "GET",
     "backend/erp/erp-mall/src/main/java/cn/aiedge/erp/b2b/controller/MallProductController.java",
-    86
+    88
+   ]
+  ],
+  "/api/v1/mall/shop/config": [
+   [
+    "GET",
+    "backend/erp/erp-mall/src/main/java/cn/aiedge/erp/b2b/controller/MallShopController.java",
+    43
    ]
   ],
   "/api/v1/mall/user/info": [
@@ -5613,7 +5613,7 @@
    [
     "GET",
     "backend/erp/erp-marketing/src/main/java/cn/aiedge/erp/marketing/controller/CouponTemplateController.java",
-    105
+    132
    ]
   ],
   "/api/erp/marketing/card/member/{}": [
@@ -5641,7 +5641,7 @@
    [
     "GET",
     "backend/erp/erp-marketing/src/main/java/cn/aiedge/erp/marketing/controller/PointsExchangeController.java",
-    52
+    56
    ]
   ],
   "/api/erp/marketing/points-ledger/earn": [
@@ -5662,145 +5662,96 @@
    [
     "GET",
     "backend/erp/erp-marketing/src/main/java/cn/aiedge/erp/marketing/controller/StoredCardController.java",
-    78
+    82
    ]
   ],
   "/api/erp/monitor/realtime": [
    [
     "GET",
     "backend/erp/erp-observability/src/main/java/cn/aiedge/erp/monitor/controller/BusinessMetricController.java",
-    43
+    42
    ]
   ],
   "/api/erp/monitor/dashboard": [
    [
     "GET",
     "backend/erp/erp-observability/src/main/java/cn/aiedge/erp/monitor/controller/BusinessMetricController.java",
-    53
+    52
    ]
   ],
   "/api/erp/monitor/query": [
    [
     "POST",
     "backend/erp/erp-observability/src/main/java/cn/aiedge/erp/monitor/controller/BusinessMetricController.java",
-    63
+    62
    ]
   ],
   "/api/erp/monitor/history": [
    [
     "GET",
     "backend/erp/erp-observability/src/main/java/cn/aiedge/erp/monitor/controller/BusinessMetricController.java",
-    74
+    73
    ]
   ],
   "/api/erp/monitor/trend/{}": [
    [
     "GET",
     "backend/erp/erp-observability/src/main/java/cn/aiedge/erp/monitor/controller/BusinessMetricController.java",
-    86
+    85
    ]
   ],
   "/api/erp/monitor/core": [
    [
     "GET",
     "backend/erp/erp-observability/src/main/java/cn/aiedge/erp/monitor/controller/BusinessMetricController.java",
-    99
+    98
    ]
   ],
   "/api/erp/monitor/order": [
    [
     "GET",
     "backend/erp/erp-observability/src/main/java/cn/aiedge/erp/monitor/controller/BusinessMetricController.java",
-    107
+    106
    ]
   ],
   "/api/erp/monitor/inventory": [
    [
     "GET",
     "backend/erp/erp-observability/src/main/java/cn/aiedge/erp/monitor/controller/BusinessMetricController.java",
-    116
+    115
    ]
   ],
   "/api/erp/monitor/user": [
    [
     "GET",
     "backend/erp/erp-observability/src/main/java/cn/aiedge/erp/monitor/controller/BusinessMetricController.java",
-    125
+    124
    ]
   ],
   "/api/erp/monitor/definitions": [
    [
     "GET",
     "backend/erp/erp-observability/src/main/java/cn/aiedge/erp/monitor/controller/BusinessMetricController.java",
-    145
+    144
    ],
    [
     "POST",
     "backend/erp/erp-observability/src/main/java/cn/aiedge/erp/monitor/controller/BusinessMetricController.java",
-    154
+    153
    ]
   ],
   "/api/erp/monitor/definitions/{}": [
    [
     "DELETE",
     "backend/erp/erp-observability/src/main/java/cn/aiedge/erp/monitor/controller/BusinessMetricController.java",
-    162
+    161
    ]
   ],
   "/api/erp/monitor/refresh": [
    [
     "POST",
     "backend/erp/erp-observability/src/main/java/cn/aiedge/erp/monitor/controller/BusinessMetricController.java",
-    172
-   ]
-  ],
-  "/api/erp/customer/level/list": [
-   [
-    "GET",
-    "backend/erp/erp-partner/src/main/java/cn/aiedge/erp/customer/controller/CustomerLevelController.java",
-    25
-   ]
-  ],
-  "/api/erp/customer/level/list/enabled": [
-   [
-    "GET",
-    "backend/erp/erp-partner/src/main/java/cn/aiedge/erp/customer/controller/CustomerLevelController.java",
-    33
-   ]
-  ],
-  "/api/erp/customer/level/code/{}": [
-   [
-    "GET",
-    "backend/erp/erp-partner/src/main/java/cn/aiedge/erp/customer/controller/CustomerLevelController.java",
-    62
-   ]
-  ],
-  "/api/erp/customer/level/{}/enable": [
-   [
-    "PUT",
-    "backend/erp/erp-partner/src/main/java/cn/aiedge/erp/customer/controller/CustomerLevelController.java",
-    95
-   ]
-  ],
-  "/api/erp/customer/level/{}/disable": [
-   [
-    "PUT",
-    "backend/erp/erp-partner/src/main/java/cn/aiedge/erp/customer/controller/CustomerLevelController.java",
-    103
-   ]
-  ],
-  "/api/erp/customer/level/calculate": [
-   [
-    "POST",
-    "backend/erp/erp-partner/src/main/java/cn/aiedge/erp/customer/controller/CustomerLevelController.java",
-    111
-   ]
-  ],
-  "/api/erp/customer/level/assign/{}": [
-   [
-    "POST",
-    "backend/erp/erp-partner/src/main/java/cn/aiedge/erp/customer/controller/CustomerLevelController.java",
-    122
+    171
    ]
   ],
   "/api/erp/contact/page": [
@@ -5817,32 +5768,58 @@
     65
    ]
   ],
+  "/api/erp/partner/logistics-grades/relation/{}": [
+   [
+    "GET",
+    "backend/erp/erp-partner/src/main/java/cn/aiedge/erp/party/controller/LogisticsGradeController.java",
+    116
+   ],
+   [
+    "POST",
+    "backend/erp/erp-partner/src/main/java/cn/aiedge/erp/party/controller/LogisticsGradeController.java",
+    130
+   ]
+  ],
+  "/api/erp/partner/logistics-grades/relation/{}/history": [
+   [
+    "GET",
+    "backend/erp/erp-partner/src/main/java/cn/aiedge/erp/party/controller/LogisticsGradeController.java",
+    123
+   ]
+  ],
   "/api/erp/md/customer/{}/follow": [
    [
     "POST",
     "backend/erp/erp-partner/src/main/java/cn/aiedge/erp/party/controller/MdCustomerController.java",
-    478
+    490
+   ]
+  ],
+  "/api/erp/md/customer/{}/merge-logs": [
+   [
+    "GET",
+    "backend/erp/erp-partner/src/main/java/cn/aiedge/erp/party/controller/MdCustomerController.java",
+    949
    ]
   ],
   "/api/erp/md/customer/import": [
    [
     "POST",
     "backend/erp/erp-partner/src/main/java/cn/aiedge/erp/party/controller/MdCustomerController.java",
-    970
+    1039
    ]
   ],
   "/api/erp/md/customer/import-template": [
    [
     "GET",
     "backend/erp/erp-partner/src/main/java/cn/aiedge/erp/party/controller/MdCustomerController.java",
-    1012
+    1081
    ]
   ],
   "/api/erp/md/customer/import-excel": [
    [
     "POST",
     "backend/erp/erp-partner/src/main/java/cn/aiedge/erp/party/controller/MdCustomerController.java",
-    1068
+    1137
    ]
   ],
   "/api/erp/partner/contacts/page": [
@@ -5856,42 +5833,56 @@
    [
     "GET",
     "backend/erp/erp-partner/src/main/java/cn/aiedge/erp/party/controller/PartyController.java",
-    58
+    57
    ]
   ],
   "/api/erp/party/by-type/{}": [
    [
     "GET",
     "backend/erp/erp-partner/src/main/java/cn/aiedge/erp/party/controller/PartyController.java",
-    66
+    65
    ]
   ],
   "/api/erp/party/by-category/{}": [
    [
     "GET",
     "backend/erp/erp-partner/src/main/java/cn/aiedge/erp/party/controller/PartyController.java",
-    74
+    73
    ]
   ],
   "/api/erp/party/by-status/{}": [
    [
     "GET",
     "backend/erp/erp-partner/src/main/java/cn/aiedge/erp/party/controller/PartyController.java",
-    82
+    81
    ]
   ],
   "/api/erp/party/{}/status": [
    [
     "PUT",
     "backend/erp/erp-partner/src/main/java/cn/aiedge/erp/party/controller/PartyController.java",
-    136
+    135
    ]
   ],
   "/api/erp/party/{}/has-transactions": [
    [
     "GET",
     "backend/erp/erp-partner/src/main/java/cn/aiedge/erp/party/controller/PartyController.java",
-    154
+    155
+   ]
+  ],
+  "/api/erp/partner/other-grades/relation/{}": [
+   [
+    "GET",
+    "backend/erp/erp-partner/src/main/java/cn/aiedge/erp/party/controller/PartyGradeController.java",
+    138
+   ]
+  ],
+  "/api/erp/partner/other-grades/relation/{}/history": [
+   [
+    "GET",
+    "backend/erp/erp-partner/src/main/java/cn/aiedge/erp/party/controller/PartyGradeController.java",
+    147
    ]
   ],
   "/api/erp/partner/roles/page": [
@@ -5906,6 +5897,25 @@
     "PUT",
     "backend/erp/erp-partner/src/main/java/cn/aiedge/erp/party/controller/PartyRoleController.java",
     143
+   ]
+  ],
+  "/api/erp/partner/supplier-grades/relation/{}": [
+   [
+    "GET",
+    "backend/erp/erp-partner/src/main/java/cn/aiedge/erp/party/controller/SupplierGradeController.java",
+    120
+   ],
+   [
+    "POST",
+    "backend/erp/erp-partner/src/main/java/cn/aiedge/erp/party/controller/SupplierGradeController.java",
+    134
+   ]
+  ],
+  "/api/erp/partner/supplier-grades/relation/{}/history": [
+   [
+    "GET",
+    "backend/erp/erp-partner/src/main/java/cn/aiedge/erp/party/controller/SupplierGradeController.java",
+    127
    ]
   ],
   "/api/v1/price-engine/calculate": [
@@ -6113,42 +6123,42 @@
    [
     "GET",
     "backend/erp/erp-pricing/src/main/java/cn/aiedge/erp/pricing/controller/PricingController.java",
-    37
+    38
    ]
   ],
   "/api/erp/pricing/configs/{}": [
    [
     "PUT",
     "backend/erp/erp-pricing/src/main/java/cn/aiedge/erp/pricing/controller/PricingController.java",
-    45
+    46
    ]
   ],
   "/api/erp/pricing/resolve": [
    [
     "GET",
     "backend/erp/erp-pricing/src/main/java/cn/aiedge/erp/pricing/controller/PricingController.java",
-    53
+    54
    ]
   ],
   "/api/erp/pricing/price-memory/page": [
    [
     "GET",
     "backend/erp/erp-pricing/src/main/java/cn/aiedge/erp/pricing/controller/PricingController.java",
-    122
+    78
    ]
   ],
   "/api/erp/pricing/price-memory": [
    [
     "POST",
     "backend/erp/erp-pricing/src/main/java/cn/aiedge/erp/pricing/controller/PricingController.java",
-    137
+    93
    ]
   ],
   "/api/erp/pricing/price-memory/latest/{}/{}": [
    [
     "GET",
     "backend/erp/erp-pricing/src/main/java/cn/aiedge/erp/pricing/controller/PricingController.java",
-    152
+    108
    ]
   ],
   "/api/erp/product-grade-price/batch-save": [
@@ -6158,172 +6168,81 @@
     36
    ]
   ],
-  "/api/v1/print/printers/{}": [
-   [
-    "PUT",
-    "backend/erp/erp-printing/src/main/java/cn/aiedge/erp/printing/controller/PrinterController.java",
-    37
-   ],
-   [
-    "GET",
-    "backend/erp/erp-printing/src/main/java/cn/aiedge/erp/printing/controller/PrinterController.java",
-    45
-   ],
-   [
-    "DELETE",
-    "backend/erp/erp-printing/src/main/java/cn/aiedge/erp/printing/controller/PrinterController.java",
-    70
-   ]
-  ],
-  "/api/v1/print/printers/{}/status": [
-   [
-    "GET",
-    "backend/erp/erp-printing/src/main/java/cn/aiedge/erp/printing/controller/PrinterController.java",
-    78
-   ],
-   [
-    "PUT",
-    "backend/erp/erp-printing/src/main/java/cn/aiedge/erp/printing/controller/PrinterController.java",
-    86
-   ]
-  ],
-  "/api/v1/print/printers/groups": [
-   [
-    "POST",
-    "backend/erp/erp-printing/src/main/java/cn/aiedge/erp/printing/controller/PrinterController.java",
-    97
-   ],
-   [
-    "GET",
-    "backend/erp/erp-printing/src/main/java/cn/aiedge/erp/printing/controller/PrinterController.java",
-    121
-   ]
-  ],
-  "/api/v1/print/printers/groups/{}": [
-   [
-    "PUT",
-    "backend/erp/erp-printing/src/main/java/cn/aiedge/erp/printing/controller/PrinterController.java",
-    105
-   ],
-   [
-    "DELETE",
-    "backend/erp/erp-printing/src/main/java/cn/aiedge/erp/printing/controller/PrinterController.java",
-    113
-   ]
-  ],
-  "/api/v1/print/printers/groups/{}/assign": [
-   [
-    "POST",
-    "backend/erp/erp-printing/src/main/java/cn/aiedge/erp/printing/controller/PrinterController.java",
-    134
-   ]
-  ],
-  "/api/v1/print/printers/groups/{}/printers": [
-   [
-    "GET",
-    "backend/erp/erp-printing/src/main/java/cn/aiedge/erp/printing/controller/PrinterController.java",
-    144
-   ]
-  ],
-  "/api/v1/print/logs/statistics": [
-   [
-    "GET",
-    "backend/erp/erp-printing/src/main/java/cn/aiedge/erp/printing/controller/PrintLogController.java",
-    43
-   ]
-  ],
-  "/api/v1/print/logs/export": [
-   [
-    "GET",
-    "backend/erp/erp-printing/src/main/java/cn/aiedge/erp/printing/controller/PrintLogController.java",
-    54
-   ]
-  ],
-  "/api/v1/print/templates/{}": [
-   [
-    "PUT",
-    "backend/erp/erp-printing/src/main/java/cn/aiedge/erp/printing/controller/PrintTemplateController.java",
-    35
-   ],
-   [
-    "GET",
-    "backend/erp/erp-printing/src/main/java/cn/aiedge/erp/printing/controller/PrintTemplateController.java",
-    43
-   ],
-   [
-    "DELETE",
-    "backend/erp/erp-printing/src/main/java/cn/aiedge/erp/printing/controller/PrintTemplateController.java",
-    68
-   ]
-  ],
-  "/api/v1/print/templates/{}/copy": [
-   [
-    "POST",
-    "backend/erp/erp-printing/src/main/java/cn/aiedge/erp/printing/controller/PrintTemplateController.java",
-    76
-   ]
-  ],
-  "/api/v1/print/templates/{}/preview": [
-   [
-    "POST",
-    "backend/erp/erp-printing/src/main/java/cn/aiedge/erp/printing/controller/PrintTemplateController.java",
-    86
-   ]
-  ],
-  "/api/v1/print/templates/type/{}": [
-   [
-    "GET",
-    "backend/erp/erp-printing/src/main/java/cn/aiedge/erp/printing/controller/PrintTemplateController.java",
-    96
-   ]
-  ],
   "/api/v2/print/client/heartbeat": [
    [
     "POST",
     "backend/erp/erp-printing/src/main/java/cn/aiedge/erp/printing/controller/v2/ClientApiController.java",
-    39
+    38
    ]
   ],
   "/api/v2/print/client/screenshots/{}/confirm": [
    [
     "POST",
     "backend/erp/erp-printing/src/main/java/cn/aiedge/erp/printing/controller/v2/ClientApiController.java",
-    148
+    147
    ]
   ],
   "/api/v2/print/client/auth/login": [
    [
     "POST",
     "backend/erp/erp-printing/src/main/java/cn/aiedge/erp/printing/controller/v2/ClientAuthController.java",
-    46
+    45
    ]
   ],
   "/api/v2/print/client/auth/register": [
    [
     "POST",
     "backend/erp/erp-printing/src/main/java/cn/aiedge/erp/printing/controller/v2/ClientAuthController.java",
-    123
+    122
    ]
   ],
   "/api/v2/print/client/auth/me": [
    [
     "GET",
     "backend/erp/erp-printing/src/main/java/cn/aiedge/erp/printing/controller/v2/ClientAuthController.java",
-    164
+    163
    ]
   ],
   "/api/v2/print/client/auth/check": [
    [
     "GET",
     "backend/erp/erp-printing/src/main/java/cn/aiedge/erp/printing/controller/v2/ClientAuthController.java",
-    199
+    198
    ]
   ],
   "/api/v2/print/client/auth/logout": [
    [
     "POST",
     "backend/erp/erp-printing/src/main/java/cn/aiedge/erp/printing/controller/v2/ClientAuthController.java",
-    210
+    209
+   ]
+  ],
+  "/api/v2/print/documents/page-codes": [
+   [
+    "GET",
+    "backend/erp/erp-printing/src/main/java/cn/aiedge/erp/printing/controller/v2/DocumentPrintController.java",
+    39
+   ]
+  ],
+  "/api/v2/print/documents/{}/templates": [
+   [
+    "GET",
+    "backend/erp/erp-printing/src/main/java/cn/aiedge/erp/printing/controller/v2/DocumentPrintController.java",
+    46
+   ]
+  ],
+  "/api/v2/print/documents/{}/fields": [
+   [
+    "GET",
+    "backend/erp/erp-printing/src/main/java/cn/aiedge/erp/printing/controller/v2/DocumentPrintController.java",
+    80
+   ]
+  ],
+  "/api/v2/print/documents/{}/{}/render": [
+   [
+    "POST",
+    "backend/erp/erp-printing/src/main/java/cn/aiedge/erp/printing/controller/v2/DocumentPrintController.java",
+    87
    ]
   ],
   "/api/v2/print/format/validate-formula": [
@@ -6427,52 +6346,59 @@
    [
     "PUT",
     "backend/erp/erp-printing/src/main/java/cn/aiedge/erp/printing/controller/v2/PrintTemplateV2Controller.java",
-    111
+    110
    ],
    [
     "GET",
     "backend/erp/erp-printing/src/main/java/cn/aiedge/erp/printing/controller/v2/PrintTemplateV2Controller.java",
-    151
+    156
    ],
    [
     "DELETE",
     "backend/erp/erp-printing/src/main/java/cn/aiedge/erp/printing/controller/v2/PrintTemplateV2Controller.java",
-    188
+    193
    ]
   ],
   "/api/v2/print/templates/{}/publish": [
    [
     "PUT",
     "backend/erp/erp-printing/src/main/java/cn/aiedge/erp/printing/controller/v2/PrintTemplateV2Controller.java",
-    202
+    212
+   ]
+  ],
+  "/api/v2/print/templates/{}/disable": [
+   [
+    "PUT",
+    "backend/erp/erp-printing/src/main/java/cn/aiedge/erp/printing/controller/v2/PrintTemplateV2Controller.java",
+    236
    ]
   ],
   "/api/v2/print/templates/{}/copy": [
    [
     "POST",
     "backend/erp/erp-printing/src/main/java/cn/aiedge/erp/printing/controller/v2/PrintTemplateV2Controller.java",
-    217
+    254
    ]
   ],
   "/api/v2/print/screenshots/{}": [
    [
     "GET",
     "backend/erp/erp-printing/src/main/java/cn/aiedge/erp/printing/controller/v2/ScreenshotController.java",
-    40
+    38
    ]
   ],
   "/api/v2/print/screenshots/{}/complete": [
    [
     "PUT",
     "backend/erp/erp-printing/src/main/java/cn/aiedge/erp/printing/controller/v2/ScreenshotController.java",
-    59
+    57
    ]
   ],
   "/api/v2/print/screenshots/{}/retry": [
    [
     "POST",
     "backend/erp/erp-printing/src/main/java/cn/aiedge/erp/printing/controller/v2/ScreenshotController.java",
-    73
+    71
    ]
   ],
   "/api/rating/{}": [
@@ -6591,14 +6517,14 @@
    [
     "POST",
     "backend/erp/erp-purchase/src/main/java/cn/aiedge/erp/purchase/controller/PurchaseOrderController.java",
-    51
+    50
    ]
   ],
   "/api/erp/purchase/order/next-no": [
    [
     "GET",
     "backend/erp/erp-purchase/src/main/java/cn/aiedge/erp/purchase/controller/PurchaseOrderController.java",
-    210
+    209
    ]
   ],
   "/api/erp/purchase/quote/{}": [
@@ -6687,33 +6613,33 @@
    [
     "GET",
     "backend/erp/erp-purchase/src/main/java/cn/aiedge/erp/purchase/inbound/controller/PurchaseInboundController.java",
-    79
+    109
    ]
   ],
   "/api/erp/purchase/inbound/{}/items/{}/receive": [
    [
     "POST",
     "backend/erp/erp-purchase/src/main/java/cn/aiedge/erp/purchase/inbound/controller/PurchaseInboundController.java",
-    176
+    206
    ]
   ],
   "/api/erp/purchase/inbound/batch": [
    [
     "DELETE",
     "backend/erp/erp-purchase/src/main/java/cn/aiedge/erp/purchase/inbound/controller/PurchaseInboundController.java",
-    220
+    250
    ]
   ],
   "/api/erp/purchase/inbound/{}/items/{}": [
    [
     "PUT",
     "backend/erp/erp-purchase/src/main/java/cn/aiedge/erp/purchase/inbound/controller/PurchaseInboundController.java",
-    267
+    298
    ],
    [
     "DELETE",
     "backend/erp/erp-purchase/src/main/java/cn/aiedge/erp/purchase/inbound/controller/PurchaseInboundController.java",
-    276
+    307
    ]
   ],
   "/api/erp/purchase/exchange/batch": [
@@ -6741,12 +6667,12 @@
    [
     "PUT",
     "backend/erp/erp-purchase/src/main/java/cn/aiedge/erp/purchase/purchasereturn/controller/PurchaseReturnController.java",
-    231
+    232
    ],
    [
     "DELETE",
     "backend/erp/erp-purchase/src/main/java/cn/aiedge/erp/purchase/purchasereturn/controller/PurchaseReturnController.java",
-    240
+    241
    ]
   ],
   "/api/erp/purchase/sales-driven/{}/purchase-finished": [
@@ -6870,47 +6796,47 @@
    [
     "GET",
     "backend/erp/erp-sales/src/main/java/cn/aiedge/erp/sale/outbound/controller/SaleOutboundController.java",
-    86
+    115
    ]
   ],
   "/api/erp/sale/outbound/order/{}": [
    [
     "GET",
     "backend/erp/erp-sales/src/main/java/cn/aiedge/erp/sale/outbound/controller/SaleOutboundController.java",
-    94
+    123
    ]
   ],
   "/api/erp/sale/outbound/{}/items/{}/pick": [
    [
     "POST",
     "backend/erp/erp-sales/src/main/java/cn/aiedge/erp/sale/outbound/controller/SaleOutboundController.java",
-    177
+    206
    ]
   ],
   "/api/erp/sale/outbound/{}/items/{}/pack": [
    [
     "POST",
     "backend/erp/erp-sales/src/main/java/cn/aiedge/erp/sale/outbound/controller/SaleOutboundController.java",
-    204
+    233
    ]
   ],
   "/api/erp/sale/outbound/{}/items/{}": [
    [
     "PUT",
     "backend/erp/erp-sales/src/main/java/cn/aiedge/erp/sale/outbound/controller/SaleOutboundController.java",
-    256
+    285
    ],
    [
     "DELETE",
     "backend/erp/erp-sales/src/main/java/cn/aiedge/erp/sale/outbound/controller/SaleOutboundController.java",
-    265
+    294
    ]
   ],
   "/api/erp/sale/outbound/batch": [
    [
     "DELETE",
     "backend/erp/erp-sales/src/main/java/cn/aiedge/erp/sale/outbound/controller/SaleOutboundController.java",
-    298
+    335
    ]
   ],
   "/api/erp/sale/pre-order/analysis/page": [
@@ -6924,7 +6850,7 @@
    [
     "GET",
     "backend/erp/erp-sales/src/main/java/cn/aiedge/erp/sale/preorder/controller/SalePreOrderController.java",
-    114
+    113
    ]
   ],
   "/api/sales/retail/shift/open": [
@@ -6987,84 +6913,84 @@
    [
     "PATCH",
     "backend/erp/erp-stock/src/main/java/cn/aiedge/erp/batchsn/controller/BatchNumberController.java",
-    151
+    150
    ]
   ],
   "/api/erp/batch-sn/batches/inbound": [
    [
     "POST",
     "backend/erp/erp-stock/src/main/java/cn/aiedge/erp/batchsn/controller/BatchNumberController.java",
-    172
+    171
    ]
   ],
   "/api/erp/batch-sn/batches/outbound": [
    [
     "POST",
     "backend/erp/erp-stock/src/main/java/cn/aiedge/erp/batchsn/controller/BatchNumberController.java",
-    194
+    193
    ]
   ],
   "/api/erp/batch-sn/batches/{}/quality-inspection": [
    [
     "POST",
     "backend/erp/erp-stock/src/main/java/cn/aiedge/erp/batchsn/controller/BatchNumberController.java",
-    217
+    216
    ]
   ],
   "/api/erp/batch-sn/batches/expiring-warning": [
    [
     "GET",
     "backend/erp/erp-stock/src/main/java/cn/aiedge/erp/batchsn/controller/BatchNumberController.java",
-    237
+    236
    ]
   ],
   "/api/erp/batch-sn/batches/stock-summary": [
    [
     "GET",
     "backend/erp/erp-stock/src/main/java/cn/aiedge/erp/batchsn/controller/BatchNumberController.java",
-    247
+    246
    ]
   ],
   "/api/erp/batch-sn/batches/validate-batch-no": [
    [
     "GET",
     "backend/erp/erp-stock/src/main/java/cn/aiedge/erp/batchsn/controller/BatchNumberController.java",
-    256
+    255
    ]
   ],
   "/api/erp/batch-sn/batches/cache-stats": [
    [
     "GET",
     "backend/erp/erp-stock/src/main/java/cn/aiedge/erp/batchsn/controller/BatchNumberController.java",
-    265
+    264
    ]
   ],
   "/api/erp/batch-sn/batches/clear-cache": [
    [
     "DELETE",
     "backend/erp/erp-stock/src/main/java/cn/aiedge/erp/batchsn/controller/BatchNumberController.java",
-    272
+    271
    ]
   ],
   "/api/erp/batch-sn/batches/transfer": [
    [
     "POST",
     "backend/erp/erp-stock/src/main/java/cn/aiedge/erp/batchsn/controller/BatchNumberController.java",
-    287
+    286
    ]
   ],
   "/api/erp/batch-sn/batches/inventory": [
    [
     "POST",
     "backend/erp/erp-stock/src/main/java/cn/aiedge/erp/batchsn/controller/BatchNumberController.java",
-    319
+    318
    ]
   ],
   "/api/erp/batch-sn/batches/search": [
    [
     "POST",
     "backend/erp/erp-stock/src/main/java/cn/aiedge/erp/batchsn/controller/BatchNumberController.java",
-    349
+    348
    ]
   ],
   "/api/erp/batch-sn/serials/inbound": [
@@ -7120,7 +7046,7 @@
    [
     "PUT",
     "backend/erp/erp-stock/src/main/java/cn/aiedge/erp/stock/controller/MallTagController.java",
-    87
+    91
    ]
   ],
   "/api/erp/md/image/auto-match": [
@@ -7155,7 +7081,35 @@
    [
     "PUT",
     "backend/erp/erp-stock/src/main/java/cn/aiedge/erp/stock/controller/ProductUnitGroupController.java",
-    94
+    98
+   ]
+  ],
+  "/api/erp/stock/adjustment/{}/post": [
+   [
+    "POST",
+    "backend/erp/erp-stock/src/main/java/cn/aiedge/erp/stock/controller/StockAdjustmentController.java",
+    56
+   ]
+  ],
+  "/api/erp/stock/adjustment/post-pending": [
+   [
+    "POST",
+    "backend/erp/erp-stock/src/main/java/cn/aiedge/erp/stock/controller/StockAdjustmentController.java",
+    63
+   ]
+  ],
+  "/api/erp/stock/adjustment/page": [
+   [
+    "GET",
+    "backend/erp/erp-stock/src/main/java/cn/aiedge/erp/stock/controller/StockAdjustmentController.java",
+    69
+   ]
+  ],
+  "/api/erp/stock/adjustment/{}": [
+   [
+    "GET",
+    "backend/erp/erp-stock/src/main/java/cn/aiedge/erp/stock/controller/StockAdjustmentController.java",
+    85
    ]
   ],
   "/api/erp/stock-alert-config/page": [
@@ -7235,28 +7189,14 @@
    [
     "GET",
     "backend/erp/erp-stock/src/main/java/cn/aiedge/erp/stock/controller/StockAssembleController.java",
-    86
-   ]
-  ],
-  "/api/erp/stock/increase": [
-   [
-    "POST",
-    "backend/erp/erp-stock/src/main/java/cn/aiedge/erp/stock/controller/StockController.java",
-    90
-   ]
-  ],
-  "/api/erp/stock/decrease": [
-   [
-    "POST",
-    "backend/erp/erp-stock/src/main/java/cn/aiedge/erp/stock/controller/StockController.java",
-    104
+    85
    ]
   ],
   "/api/erp/stock/by-product/{}": [
    [
     "GET",
     "backend/erp/erp-stock/src/main/java/cn/aiedge/erp/stock/controller/StockController.java",
-    155
+    143
    ]
   ],
   "/api/erp/stock/cost-adjust/{}/items": [
@@ -7394,136 +7334,122 @@
    [
     "GET",
     "backend/erp/erp-supplier-portal/src/main/java/cn/aiedge/erp/supplier/controller/SupplierPortalController.java",
-    24
+    37
    ],
    [
     "POST",
     "backend/erp/erp-supplier-portal/src/main/java/cn/aiedge/erp/supplier/controller/SupplierPortalController.java",
-    38
+    51
    ]
   ],
   "/api/v1/supplier-portal/levels/score/{}": [
    [
     "GET",
     "backend/erp/erp-supplier-portal/src/main/java/cn/aiedge/erp/supplier/controller/SupplierPortalController.java",
-    31
+    44
    ]
   ],
   "/api/v1/supplier-portal/levels/{}": [
    [
     "PUT",
     "backend/erp/erp-supplier-portal/src/main/java/cn/aiedge/erp/supplier/controller/SupplierPortalController.java",
-    45
+    62
    ],
    [
     "DELETE",
     "backend/erp/erp-supplier-portal/src/main/java/cn/aiedge/erp/supplier/controller/SupplierPortalController.java",
-    52
+    71
    ]
   ],
   "/api/v1/supplier-portal/performances": [
    [
     "POST",
     "backend/erp/erp-supplier-portal/src/main/java/cn/aiedge/erp/supplier/controller/SupplierPortalController.java",
-    60
+    79
    ]
   ],
   "/api/v1/supplier-portal/performances/{}": [
    [
     "GET",
     "backend/erp/erp-supplier-portal/src/main/java/cn/aiedge/erp/supplier/controller/SupplierPortalController.java",
-    67
+    86
    ]
   ],
   "/api/v1/supplier-portal/performances/supplier/{}": [
    [
     "GET",
     "backend/erp/erp-supplier-portal/src/main/java/cn/aiedge/erp/supplier/controller/SupplierPortalController.java",
-    74
+    93
    ]
   ],
   "/api/v1/supplier-portal/performances/supplier/{}/latest/{}": [
    [
     "GET",
     "backend/erp/erp-supplier-portal/src/main/java/cn/aiedge/erp/supplier/controller/SupplierPortalController.java",
-    81
+    100
    ]
   ],
   "/api/v1/supplier-portal/performances/supplier/{}/average": [
    [
     "GET",
     "backend/erp/erp-supplier-portal/src/main/java/cn/aiedge/erp/supplier/controller/SupplierPortalController.java",
-    88
+    107
    ]
   ],
   "/api/v1/supplier-portal/performances/supplier/{}/summary": [
    [
     "GET",
     "backend/erp/erp-supplier-portal/src/main/java/cn/aiedge/erp/supplier/controller/SupplierPortalController.java",
-    95
+    114
    ]
   ],
   "/api/v1/supplier-portal/inquiries/{}": [
    [
     "GET",
     "backend/erp/erp-supplier-portal/src/main/java/cn/aiedge/erp/supplier/controller/SupplierPortalController.java",
-    109
+    128
    ]
   ],
   "/api/v1/supplier-portal/inquiries/supplier/{}": [
    [
     "GET",
     "backend/erp/erp-supplier-portal/src/main/java/cn/aiedge/erp/supplier/controller/SupplierPortalController.java",
-    116
+    135
    ]
   ],
   "/api/v1/supplier-portal/inquiries/{}/quotation": [
    [
     "POST",
     "backend/erp/erp-supplier-portal/src/main/java/cn/aiedge/erp/supplier/controller/SupplierPortalController.java",
-    123
+    142
    ]
   ],
   "/api/v1/supplier-portal/inquiries/pending": [
    [
     "GET",
     "backend/erp/erp-supplier-portal/src/main/java/cn/aiedge/erp/supplier/controller/SupplierPortalController.java",
-    144
-   ]
-  ],
-  "/api/v1/supplier-portal/points/{}/add": [
-   [
-    "POST",
-    "backend/erp/erp-supplier-portal/src/main/java/cn/aiedge/erp/supplier/controller/SupplierPortalController.java",
-    151
-   ]
-  ],
-  "/api/v1/supplier-portal/points/{}/consume": [
-   [
-    "POST",
-    "backend/erp/erp-supplier-portal/src/main/java/cn/aiedge/erp/supplier/controller/SupplierPortalController.java",
-    162
+    163
    ]
   ],
   "/api/v1/supplier-portal/points/{}/total": [
    [
     "GET",
     "backend/erp/erp-supplier-portal/src/main/java/cn/aiedge/erp/supplier/controller/SupplierPortalController.java",
-    172
+    191
    ]
   ],
   "/api/v1/supplier-portal/points/{}/records": [
    [
     "GET",
     "backend/erp/erp-supplier-portal/src/main/java/cn/aiedge/erp/supplier/controller/SupplierPortalController.java",
-    179
+    198
    ]
   ],
   "/api/v1/supplier-portal/dashboard/{}": [
    [
     "GET",
     "backend/erp/erp-supplier-portal/src/main/java/cn/aiedge/erp/supplier/controller/SupplierPortalController.java",
-    186
+    205
    ]
   ],
   "/api/wms/check/save": [
@@ -7605,21 +7531,21 @@
    [
     "POST",
     "backend/wms/src/main/java/cn/aiedge/wms/controller/ErpIntegrationController.java",
-    89
+    96
    ]
   ],
   "/api/wms/erp/product-sync": [
    [
     "POST",
     "backend/wms/src/main/java/cn/aiedge/wms/controller/ErpIntegrationController.java",
-    106
+    113
    ]
   ],
   "/api/wms/erp/check-command": [
    [
     "POST",
     "backend/wms/src/main/java/cn/aiedge/wms/controller/ErpIntegrationController.java",
-    118
+    125
    ]
   ],
   "/api/v1/warehouse/auth/login": [
@@ -7794,14 +7720,14 @@
    [
     "POST",
     "backend/wms/src/main/java/cn/aiedge/wms/inventory/service/InventoryReconcileController.java",
-    31
+    30
    ]
   ],
   "/api/wms/inventory/reconcile": [
    [
     "GET",
     "backend/wms/src/main/java/cn/aiedge/wms/inventory/service/InventoryReconcileController.java",
-    40
+    39
    ]
   ]
  },
@@ -7836,124 +7762,124 @@
    [
     "POST",
     "backend/core/api/core-api/src/main/java/cn/aiedge/integration/controller/IntegrationController.java",
-    114
+    113
    ]
   ],
   "/api/integration/sync/users": [
    [
     "POST",
     "backend/core/api/core-api/src/main/java/cn/aiedge/integration/controller/IntegrationController.java",
-    125
+    124
    ]
   ],
   "/api/integration/sync/order": [
    [
     "POST",
     "backend/core/api/core-api/src/main/java/cn/aiedge/integration/controller/IntegrationController.java",
-    138
+    137
    ]
   ],
   "/api/integration/sync/orders": [
    [
     "POST",
     "backend/core/api/core-api/src/main/java/cn/aiedge/integration/controller/IntegrationController.java",
-    149
+    148
    ]
   ],
   "/api/integration/sync/product": [
    [
     "POST",
     "backend/core/api/core-api/src/main/java/cn/aiedge/integration/controller/IntegrationController.java",
-    162
+    161
    ]
   ],
   "/api/integration/sync/full": [
    [
     "POST",
     "backend/core/api/core-api/src/main/java/cn/aiedge/integration/controller/IntegrationController.java",
-    175
+    174
    ]
   ],
   "/api/integration/sync/incremental": [
    [
     "POST",
     "backend/core/api/core-api/src/main/java/cn/aiedge/integration/controller/IntegrationController.java",
-    185
+    184
    ]
   ],
   "/api/integration/sync/records/{}": [
    [
     "GET",
     "backend/core/api/core-api/src/main/java/cn/aiedge/integration/controller/IntegrationController.java",
-    198
+    197
    ]
   ],
   "/api/integration/sync/records": [
    [
     "GET",
     "backend/core/api/core-api/src/main/java/cn/aiedge/integration/controller/IntegrationController.java",
-    209
+    208
    ]
   ],
   "/api/integration/sync/statistics": [
    [
     "GET",
     "backend/core/api/core-api/src/main/java/cn/aiedge/integration/controller/IntegrationController.java",
-    222
+    221
    ]
   ],
   "/api/integration/sync/records/{}/retry": [
    [
     "POST",
     "backend/core/api/core-api/src/main/java/cn/aiedge/integration/controller/IntegrationController.java",
-    230
+    229
    ]
   ],
   "/api/integration/webhook/{}": [
    [
     "POST",
     "backend/core/api/core-api/src/main/java/cn/aiedge/integration/controller/IntegrationController.java",
-    241
+    240
    ]
   ],
   "/api/integration/webhook/send/{}": [
    [
     "POST",
     "backend/core/api/core-api/src/main/java/cn/aiedge/integration/controller/IntegrationController.java",
-    254
+    253
    ]
   ],
   "/api/integration/health/{}": [
    [
     "GET",
     "backend/core/api/core-api/src/main/java/cn/aiedge/integration/controller/IntegrationController.java",
-    269
+    268
    ]
   ],
   "/api/v1/sync-config/{}/toggle": [
    [
     "POST",
     "backend/core/api/core-api/src/main/java/cn/aiedge/integration/controller/SyncConfigController.java",
-    93
+    118
    ]
   ],
   "/api/v1/sync-config/{}/sync": [
    [
     "POST",
     "backend/core/api/core-api/src/main/java/cn/aiedge/integration/controller/SyncConfigController.java",
-    115
+    140
    ]
   ],
   "/api/v1/sync-config/{}/field-mappings": [
    [
     "GET",
     "backend/core/api/core-api/src/main/java/cn/aiedge/integration/controller/SyncFieldMappingController.java",
-    35
+    37
    ],
    [
     "POST",
     "backend/core/api/core-api/src/main/java/cn/aiedge/integration/controller/SyncFieldMappingController.java",
-    61
+    100
    ]
   ],
   "/api/monitor/metrics": [
@@ -8002,7 +7928,7 @@
    [
     "GET",
     "backend/core/api/core-api/src/main/java/cn/aiedge/mq/controller/MessageQueueController.java",
-    136
+    135
    ]
   ],
   "/api/report/schedule/{}": [
@@ -8139,25 +8065,39 @@
     163
    ]
   ],
+  "/api/workflow/task/remind": [
+   [
+    "POST",
+    "backend/core/api/core-api/src/main/java/cn/aiedge/workflow/controller/WorkflowController.java",
+    450
+   ]
+  ],
   "/api/workflow/callback-log/page": [
    [
     "GET",
     "backend/core/api/core-api/src/main/java/cn/aiedge/workflow/controller/WorkflowController.java",
-    640
+    686
    ]
   ],
   "/api/workflow/callback-log/{}/retry": [
    [
     "POST",
     "backend/core/api/core-api/src/main/java/cn/aiedge/workflow/controller/WorkflowController.java",
-    651
+    697
+   ]
+  ],
+  "/api/auth/social/{}/callback": [
+   [
+    "GET",
+    "backend/core/base/core-base/src/main/java/cn/aiedge/base/controller/SocialAuthController.java",
+    129
    ]
   ],
   "/api/sse/notifications": [
    [
     "GET",
     "backend/core/base/core-base/src/main/java/cn/aiedge/base/websocket/SseNotificationController.java",
-    49
+    48
    ]
   ],
   "/api/trade/channel/{}/sync": [
@@ -8171,21 +8111,21 @@
    [
     "POST",
     "backend/core/base/core-base/src/main/java/cn/aiedge/trade/controller/OpenApiController.java",
-    45
+    58
    ]
   ],
   "/api/open/inventory/sync/{}": [
    [
     "POST",
     "backend/core/base/core-base/src/main/java/cn/aiedge/trade/controller/OpenApiController.java",
-    131
+    148
    ]
   ],
   "/api/open/health": [
    [
     "GET",
     "backend/core/base/core-base/src/main/java/cn/aiedge/trade/controller/OpenApiController.java",
-    164
+    181
    ]
   ],
   "/api/trade/api-monitor/sync/stat": [
@@ -8296,18 +8236,25 @@
     159
    ]
   ],
+  "/api/payment/callback/{}/{}": [
+   [
+    "POST",
+    "backend/core/payment/core-payment/src/main/java/cn/aiedge/payment/controller/PaymentController.java",
+    122
+   ]
+  ],
   "/api/payment/callback/{}": [
    [
     "POST",
     "backend/core/payment/core-payment/src/main/java/cn/aiedge/payment/controller/PaymentController.java",
-    95
+    166
    ]
   ],
   "/api/refund/callback/{}": [
    [
     "POST",
     "backend/core/payment/core-payment/src/main/java/cn/aiedge/payment/controller/RefundController.java",
-    82
+    98
    ]
   ],
   "/api/automation/trigger/scheduled": [
@@ -8443,67 +8390,18 @@
     230
    ]
   ],
-  "/api/v1/print/tasks/batch": [
-   [
-    "POST",
-    "backend/erp/erp-printing/src/main/java/cn/aiedge/erp/printing/controller/PrintTaskController.java",
-    61
-   ]
-  ],
-  "/api/v1/print/tasks/{}": [
-   [
-    "GET",
-    "backend/erp/erp-printing/src/main/java/cn/aiedge/erp/printing/controller/PrintTaskController.java",
-    85
-   ]
-  ],
-  "/api/v1/print/tasks/queue": [
-   [
-    "GET",
-    "backend/erp/erp-printing/src/main/java/cn/aiedge/erp/printing/controller/PrintTaskController.java",
-    110
-   ]
-  ],
-  "/api/v1/print/tasks/{}/cancel": [
-   [
-    "POST",
-    "backend/erp/erp-printing/src/main/java/cn/aiedge/erp/printing/controller/PrintTaskController.java",
-    118
-   ]
-  ],
-  "/api/v1/print/tasks/{}/retry": [
-   [
-    "POST",
-    "backend/erp/erp-printing/src/main/java/cn/aiedge/erp/printing/controller/PrintTaskController.java",
-    127
-   ]
-  ],
-  "/api/v1/print/tasks/history": [
-   [
-    "GET",
-    "backend/erp/erp-printing/src/main/java/cn/aiedge/erp/printing/controller/PrintTaskController.java",
-    136
-   ]
-  ],
-  "/api/v1/print/tasks/queue/length": [
-   [
-    "GET",
-    "backend/erp/erp-printing/src/main/java/cn/aiedge/erp/printing/controller/PrintTaskController.java",
-    152
-   ]
-  ],
   "/api/v2/print/client/tasks/poll": [
    [
     "POST",
     "backend/erp/erp-printing/src/main/java/cn/aiedge/erp/printing/controller/v2/ClientApiController.java",
-    55
+    54
    ]
   ],
   "/api/v2/print/client/tasks/status": [
    [
     "PUT",
     "backend/erp/erp-printing/src/main/java/cn/aiedge/erp/printing/controller/v2/ClientApiController.java",
-    112
+    111
    ]
   ],
   "/api/v2/print/tasks/{}": [
@@ -8545,43 +8443,42 @@
    [
     "GET",
     "backend/wms/src/main/java/cn/aiedge/wms/controller/PdaTaskController.java",
-    84
+    83
    ]
   ],
   "/api/v1/warehouse/tasks/{}/start": [
    [
     "PUT",
     "backend/wms/src/main/java/cn/aiedge/wms/controller/PdaTaskController.java",
-    126
+    125
    ]
   ],
   "/api/v1/warehouse/tasks/{}/complete": [
    [
     "PUT",
     "backend/wms/src/main/java/cn/aiedge/wms/controller/PdaTaskController.java",
-    146
+    145
    ]
   ]
  },
  "by_module": {
   "agreement": 2,
-  "core": 539,
-  "crm": 103,
-  "dms": 21,
+  "core": 527,
+  "crm": 112,
+  "dms": 25,
   "erp-budget": 8,
-  "erp-delivery-route": 4,
   "erp-finance": 94,
   "erp-fixed-asset": 2,
-  "erp-mall": 38,
+  "erp-mall": 41,
   "erp-marketing": 19,
   "erp-observability": 13,
-  "erp-partner": 22,
+  "erp-partner": 24,
   "erp-pricing": 36,
-  "erp-printing": 60,
+  "erp-printing": 46,
   "erp-purchase": 31,
   "erp-sales": 32,
-  "erp-stock": 49,
-  "erp-supplier-portal": 30,
+  "erp-stock": 51,
+  "erp-supplier-portal": 28,
   "wms": 40
  }
 }

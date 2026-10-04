@@ -95,6 +95,13 @@ public class SaTokenConfig implements WebMvcConfigurer {
                         // 缺任一环都不能放开 —— 那等于把「改单」的口子敞开（审计 P0-2）。
                         "/api/payment/callback/**",
                         "/api/v1/mall/payments/callback/**",
+                        // ── ERP → WMS 服务间入站指令（ErpIntegrationController）──
+                        // 上游是无会话的机器调用，必须匿名**可达**；此前未放行 ⇒ 共享令牌那一道够不着
+                        // （2026-10-05 实测：有会话无令牌 401 / 对令牌 200，加的门只对登录用户生效）。
+                        // ⚠️ 放行的只是**可达性**，准入由 `WmsErpSharedTokenInterceptor`（order=3）强制：
+                        // 必须携带 `X-WMS-ERP-Token` 并与 `WMS_ERP_SHARED_TOKEN` 常量时间比对通过。
+                        // 只放行不校验 = 匿名可建收货/拣货任务；只校验不放行 = 上游永远 401。
+                        "/api/wms/erp/**",
                         // PDA(仓库端)登录：登录接口若不放行，未登录就取不到 token（死锁，功能不可用）。
                         // 只放行登录本身 —— /api/v1/warehouse/ 下的业务接口仍需登录。
                         // 该接口 2026-09-20 已由桩实现改为真实鉴权（BCrypt + status + 租户校验）。
@@ -198,6 +205,13 @@ public class SaTokenConfig implements WebMvcConfigurer {
                         // 缺任一环都不能放开 —— 那等于把「改单」的口子敞开（审计 P0-2）。
                         "/api/payment/callback/**",
                         "/api/v1/mall/payments/callback/**",
+                        // ── ERP → WMS 服务间入站指令（ErpIntegrationController）──
+                        // 上游是无会话的机器调用，必须匿名**可达**；此前未放行 ⇒ 共享令牌那一道够不着
+                        // （2026-10-05 实测：有会话无令牌 401 / 对令牌 200，加的门只对登录用户生效）。
+                        // ⚠️ 放行的只是**可达性**，准入由 `WmsErpSharedTokenInterceptor`（order=3）强制：
+                        // 必须携带 `X-WMS-ERP-Token` 并与 `WMS_ERP_SHARED_TOKEN` 常量时间比对通过。
+                        // 只放行不校验 = 匿名可建收货/拣货任务；只校验不放行 = 上游永远 401。
+                        "/api/wms/erp/**",
                         // PDA(仓库端)登录：登录接口若不放行，未登录就取不到 token（死锁，功能不可用）。
                         // 只放行登录本身 —— /api/v1/warehouse/ 下的业务接口仍需登录。
                         // 该接口 2026-09-20 已由桩实现改为真实鉴权（BCrypt + status + 租户校验）。

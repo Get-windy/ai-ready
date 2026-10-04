@@ -2,6 +2,7 @@ package cn.aiedge.erp.sale.outbound.service.impl;
 
 import cn.aiedge.base.utils.SecurityUtils;
 import cn.aiedge.common.event.InventoryChangeEvent;
+import cn.aiedge.common.event.SaleOutboundReleasedEvent;
 import cn.aiedge.common.exception.BusinessException;
 import cn.aiedge.common.serial.BizNumberGeneratorService;
 import cn.aiedge.erp.party.service.PartyCreditService;
@@ -1118,7 +1119,56 @@ public class SaleOutboundServiceImpl extends ServiceImpl<SaleOutboundMapper, Sal
         outbound.setApprovedTime(LocalDateTime.now());
         outbound.setApprovedNote(note);
         updateById(outbound);
+        // 「下达」= 审批通过（PENDING_APPROVAL → APPROVED，此后才允许 startPicking/ship）。
+        // 在此把出库单下推给 WMS 生成发货任务，覆盖「不拣货直接发货」。走进程内事件（见事件类注释）。
+        publishReleasedToWms(outbound);
         return outbound;
+    }
+
+    /**
+     * 销售出库单「下达」→ 发布 WMS 下推事件（待办 #23）。
+     *
+     * <p>只在有来源销售订单、且至少有一行可下推商品时发布：WMS 发货单必须挂真实销售订单
+     * （出库过账唯一去向），硬推无来源出库单只会在 WMS 侧被来源校验拒绝。</p>
+     *
+     * <p>本方法在 {@code approve} 的同一事务内被调用；WMS 监听器以**独立事务**消费
+     * （{@code REQUIRES_NEW}），失败只记 ERROR，不会把 ERP 下达回滚。</p>
+     */
+    private void publishReleasedToWms(SaleOutbound outbound) {
+        if (outbound.getOrderId() == null) {
+            log.debug("出库单[{}]无来源销售订单，跳过往 WMS 下推发货任务", outbound.getOutboundNo());
+            return;
+        }
+        List<SaleOutboundItem> items = getItems(outbound.getId());
+        if (items.isEmpty()) {
+            log.warn("出库单[{}]无明细，跳过往 WMS 下推发货任务", outbound.getOutboundNo());
+            return;
+        }
+        List<SaleOutboundReleasedEvent.Line> lines = new ArrayList<>();
+        for (SaleOutboundItem item : items) {
+            if (item.getProductId() == null) {
+                continue;
+            }
+            // 下推数量口径：优先实际出库量，缺省回退订单量
+            BigDecimal qty = item.getOutboundQuantity() != null ? item.getOutboundQuantity() : item.getOrderQuantity();
+            lines.add(new SaleOutboundReleasedEvent.Line(
+                    item.getProductId(), item.getProductCode(), item.getProductName(),
+                    item.getProductSpec() != null ? item.getProductSpec() : item.getSpecification(),
+                    item.getProductUnit(), qty, item.getBatchNo(),
+                    item.getWarehouseLocationId() == null ? null : item.getWarehouseLocationId().longValue(),
+                    item.getWarehouseLocationCode()));
+        }
+        if (lines.isEmpty()) {
+            log.warn("出库单[{}]没有可下推的商品行，跳过往 WMS 下推发货任务", outbound.getOutboundNo());
+            return;
+        }
+        applicationEventPublisher.publishEvent(new SaleOutboundReleasedEvent(
+                outbound.getId(), outbound.getOutboundNo(),
+                outbound.getOrderId(), outbound.getOrderNo(),
+                outbound.getCustomerId(), outbound.getCustomerName(),
+                outbound.getWarehouseId(), outbound.getWarehouseName(), lines));
+        log.info("销售出库单已下达（审批通过），发布 WMS 下推事件: outboundNo={}, orderId={}, lines={}",
+                outbound.getOutboundNo(), outbound.getOrderId(), lines.size());
     }
 
     @Override
@@ -1245,16 +1295,29 @@ public class SaleOutboundServiceImpl extends ServiceImpl<SaleOutboundMapper, Sal
     @Override
     @Transactional(rollbackFor = Exception.class)
     public SaleOutbound confirmFromWms(Long saleOrderId) {
-        SaleOutbound outbound = createFromOrder(saleOrderId);
+        // 幂等：该订单已有出库单则复用，避免 WMS 重复回调建出第二张（createFromOrder 本身不去重）
+        SaleOutbound outbound = getOne(new LambdaQueryWrapper<SaleOutbound>()
+                .eq(SaleOutbound::getOrderId, saleOrderId)
+                .orderByDesc(SaleOutbound::getId)
+                .last("limit 1"), false);
+        if (outbound == null) {
+            outbound = createFromOrder(saleOrderId);
+        }
         if (outbound == null) {
             throw BusinessException.badRequest("由销售订单[" + saleOrderId + "]创建出库单失败");
         }
-        // WMS 已用 InventoryService.decrease 完成库存扣减（唯一扣减点），此处仅推进为已发货，不再扣减（避免双扣链路）
+        // WMS 已用 InventoryService 完成**库位级物理减**；erp_stock 的记账在 postOutbound（幂等）里做，
+        // 此处只推进单据状态。两个触发源（ERP ship / WMS 回写）共用 postOutbound，靠 stock_posted 去重。
         outbound.setStatus(OutboundStatus.SHIPPED.getCode());
         outbound.setShippedTime(LocalDateTime.now());
         outbound.setActualShipTime(LocalDateTime.now());
         updateById(outbound);
-        return outbound;
+        postOutbound(outbound.getId());
+        // 源单履约回写（待办 #27）：WMS 回写这条路径此前完全不写订单履约量，导致订单头/明细的
+        // shipped_quantity 只被 ERP 订单级路径维护 ⇒ 按它取数的「发货数量守护」偏低。
+        // 这里按「Σ 未取消出库明细」绝对回写（与 complete / cancel 同一口径、同一写者）。
+        updateSourceOrderFulfillment(saleOrderId);
+        return getById(outbound.getId());
     }
 
     @Override
@@ -1314,9 +1377,9 @@ public class SaleOutboundServiceImpl extends ServiceImpl<SaleOutboundMapper, Sal
 
         updateById(outbound);
 
-        // 源单履约跟踪：更新销售订单已出库数量（对标Odoo stock.picking → sale.order 回写）
+        // 源单履约跟踪：按 Σ 未取消出库明细绝对回写销售订单已出库数量（对标Odoo stock.picking → sale.order 回写）
         if (outbound.getOrderId() != null) {
-            updateSourceOrderFulfillment(outbound.getOrderId(), outboundId);
+            updateSourceOrderFulfillment(outbound.getOrderId());
         }
 
         // 业财直调：发货完成**一次**生成「应收 + 收入 + 成本」凭证（对标 Odoo invoice on delivery）。
@@ -1366,23 +1429,23 @@ public class SaleOutboundServiceImpl extends ServiceImpl<SaleOutboundMapper, Sal
     }
 
     /**
-     * 更新源单（销售订单）履约数量（对标Odoo sale.order.line.qty_delivered回写）
+     * 回写源单（销售订单）履约数量（对标 Odoo sale.order.line.qty_delivered）。
+     *
+     * <p><b>口径：绝对值</b> —— 每条订单明细的 {@code shipped_quantity} = 该明细在**全部未取消出库单**
+     * 上的 {@code outbound_quantity} 合计（{@link SaleOutboundItemMapper#sumDeliveredByOrderItemId}）。</p>
+     *
+     * <p><b>为什么不做增量（待办 #26）</b>：原先这里是「按本次出库量 +/−」，而订单级
+     * {@code SaleOrderServiceImpl.confirmShipment} 对同一字段做的是绝对值写 ⇒ 同一字段两个语义不同的
+     * 写者，任何一次「出库单 complete」都会在既有值上再加一遍（实测：确认出库后 shipped_quantity 翻倍）。
+     * 收敛成「单一字段、单一含义、单一写者」后，无论 {@code complete} / {@code cancel} /
+     * {@code confirmFromWms} 谁先谁后、被调几次，结果都收敛到同一值（幂等）。</p>
      */
-    private void updateSourceOrderFulfillment(Long orderId, Long outboundId) {
+    private void updateSourceOrderFulfillment(Long orderId) {
         try {
-            List<SaleOutboundItem> outboundItems = getItems(outboundId);
-            for (SaleOutboundItem outboundItem : outboundItems) {
-                if (outboundItem.getOrderItemId() != null) {
-                    // 查找该订单明细对应的所有出库明细合计已出库数量
-                    BigDecimal totalDelivered = outboundItemMapper.sumOutboundQuantityByOutboundId(outboundId);
-                    // 更新销售订单明细的已出库数量（对标Odoo sale.order.line.qty_delivered回写）
-                    SaleOrderItem orderItem = saleOrderItemMapper.selectById(outboundItem.getOrderItemId());
-                    if (orderItem != null) {
-                        BigDecimal currentShipped = orderItem.getShippedQuantity() != null ? orderItem.getShippedQuantity() : BigDecimal.ZERO;
-                        orderItem.setShippedQuantity(currentShipped.add(outboundItem.getOutboundQuantity()));
-                        saleOrderItemMapper.updateById(orderItem);
-                    }
-                }
+            for (SaleOrderItem orderItem : saleOrderItemMapper.selectByOrderId(orderId)) {
+                BigDecimal delivered = outboundItemMapper.sumDeliveredByOrderItemId(orderItem.getId());
+                saleOrderItemMapper.updateShippedQuantity(orderItem.getId(),
+                        delivered != null ? delivered : BigDecimal.ZERO);
             }
         } catch (Exception e) {
             log.warn("更新源单履约状态失败，订单ID={}: {}", orderId, e.getMessage());
@@ -1472,18 +1535,22 @@ public class SaleOutboundServiceImpl extends ServiceImpl<SaleOutboundMapper, Sal
             }
         }
 
-        // 如果出库单有对应的销售订单，按原履约数量回退
+        outbound.setStatus(OutboundStatus.CANCELLED.getCode());
+        // 取消 = 这笔库存过账已撤销 ⇒ 重置过账标记，允许"取消后重新发货"再过账一次
+        // （否则会被 postOutbound 的幂等闸挡掉）。必须与 status 同一笔 updateById 写入 —— 见 reverseStock 的注释。
+        outbound.setStockPosted(0);
+        outbound.setRemark(reason);
+        updateById(outbound);
+
+        // 源单履约回退必须**在状态落库之后**：口径是「Σ 未取消出库明细」，本单此刻才真正不计入合计。
+        // （原先放在置状态之前，对"绝对值重算"的写法会算上自己 ⇒ 回退不生效。）
         if (outbound.getOrderId() != null) {
             try {
-                reverseSourceOrderFulfillment(outbound.getOrderId(), outboundId);
+                reverseSourceOrderFulfillment(outbound.getOrderId());
             } catch (Exception e) {
                 log.warn("回退源单履约数量失败，订单ID={}: {}", outbound.getOrderId(), e.getMessage());
             }
         }
-
-        outbound.setStatus(OutboundStatus.CANCELLED.getCode());
-        outbound.setRemark(reason);
-        updateById(outbound);
         return outbound;
     }
 
@@ -1516,31 +1583,24 @@ public class SaleOutboundServiceImpl extends ServiceImpl<SaleOutboundMapper, Sal
             log.info("取消出库触发库存回冲: outboundNo={}, productId={}, qty={}",
                     outbound.getOutboundNo(), item.getProductId(), qty);
         }
+        // ⚠️ 过账标记的重置**刻意不在这里做**。reverseStock 之后，调用方 {@link #cancel} 会用
+        // 同一个 outbound 对象做一次 updateById（写 status/remark）。若在这里另起一个对象改：
+        //   ① 用 updateById ⇒ 自增 version_no（本实体带 @Version），让那次 updateById 静默失败
+        //      ——实测症状「库存已回冲、单据状态却没落库」；
+        //   ② 用版本无关的定向 UPDATE ⇒ 又被那次「整行写回」用内存里的旧值覆盖
+        //      ——实测症状「status 对、stock_posted 却仍是 1」。
+        // 故重置统一放在 cancel() 里，与 status 同一笔写入。见 {@link #cancel}。
     }
 
     /**
-     * 回退源单履约数量（取消出库时回退已出库数量）
+     * 回退源单履约数量（取消出库时）。
+     *
+     * <p>与 {@link #updateSourceOrderFulfillment} 是同一件事：口径是绝对值（Σ 未取消出库明细），
+     * 本单被置为 CANCELLED 后自然不计入合计，重算即回退 —— 不需要另写一套「按出库量相减」的逻辑
+     * （那正是 #26 的双写来源）。**调用点必须在状态落库之后**，见 {@link #cancel}。</p>
      */
-    private void reverseSourceOrderFulfillment(Long orderId, Long outboundId) {
-        try {
-            List<SaleOutboundItem> outboundItems = getItems(outboundId);
-            for (SaleOutboundItem outboundItem : outboundItems) {
-                if (outboundItem.getOrderItemId() != null) {
-                    SaleOrderItem orderItem = saleOrderItemMapper.selectById(outboundItem.getOrderItemId());
-                    if (orderItem != null) {
-                        BigDecimal currentShipped = orderItem.getShippedQuantity() != null ? orderItem.getShippedQuantity() : BigDecimal.ZERO;
-                        BigDecimal newShipped = currentShipped.subtract(outboundItem.getOutboundQuantity());
-                        if (newShipped.compareTo(BigDecimal.ZERO) < 0) {
-                            newShipped = BigDecimal.ZERO;
-                        }
-                        orderItem.setShippedQuantity(newShipped);
-                        saleOrderItemMapper.updateById(orderItem);
-                    }
-                }
-            }
-        } catch (Exception e) {
-            log.warn("回退源单履约数量失败，订单ID={}: {}", orderId, e.getMessage());
-        }
+    private void reverseSourceOrderFulfillment(Long orderId) {
+        updateSourceOrderFulfillment(orderId);
     }
 
     /**
@@ -1722,9 +1782,32 @@ public class SaleOutboundServiceImpl extends ServiceImpl<SaleOutboundMapper, Sal
     @Override
     @Transactional(rollbackFor = Exception.class)
     public void updateStock(Long outboundId) {
+        postOutbound(outboundId);
+    }
+
+    /**
+     * 出库库存过账（**幂等**，erp_stock 的唯一扣减入口）。
+     *
+     * <p><b>为什么要独立成方法并加幂等闸（2026-10-04 裁决）</b>：出库过账有两个触发源 ——
+     * ERP 端手工发货 {@link #ship} 与 WMS 回写 {@link #confirmFromWms}。客户可能两处都操作
+     * （先 ERP 打包发货、再 WMS 确认，或反过来）。原逻辑只有一个 {@code boolean anyPosted}
+     * 判断"有没有可过账明细"，**不判是否已过账** ⇒ 两个触发源会各扣一次 erp_stock。
+     * 现在以 {@code erp_sale_outbound.stock_posted} 为幂等判据（迁移 V11.610.0）。</p>
+     *
+     * <p>扣减本身仍走进程内事件（{@code InventoryChangeEvent} DECREASE）→
+     * {@code InventoryChangeEventListener} 第一步写 {@code erp_stock}（唯一裁决点）；
+     * 开通 wms 时第二步按派生值跟随仓库级库位账。见 {@code docs/库存扣减点裁决书-20261004.md}。</p>
+     */
+    @Transactional(rollbackFor = Exception.class)
+    public void postOutbound(Long outboundId) {
         SaleOutbound outbound = getById(outboundId);
         if (outbound == null) {
             throw BusinessException.notFound("出库单不存在: " + outboundId);
+        }
+        // 幂等闸：已过账直接返回，不再发事件、不再扣 erp_stock
+        if (outbound.getStockPosted() != null && outbound.getStockPosted() == 1) {
+            log.info("出库单[{}]库存已过账（stockPosted=1），跳过重复过账", outbound.getOutboundNo());
+            return;
         }
         Long warehouseId = outbound.getWarehouseId();
         if (warehouseId == null) {
@@ -1769,6 +1852,10 @@ public class SaleOutboundServiceImpl extends ServiceImpl<SaleOutboundMapper, Sal
                             + "已阻止发货以避免库存漏扣；请先补全明细的商品与出库数量",
                     outbound.getOutboundNo(), items.size(), skipped));
         }
+        // 落幂等标记（与事件发布同事务）：此后任何触发源再来都会被跳过
+        outbound.setStockPosted(1);
+        outbound.setStockPostedTime(LocalDateTime.now());
+        updateById(outbound);
         refreshStockSnapshotAndCost(warehouseId, items);
     }
 

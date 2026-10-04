@@ -82,8 +82,15 @@ public interface SaleOutboundService extends IService<SaleOutbound> {
     void updateStock(Long outboundId);
 
     /**
-     * WMS 发货确认回调：从销售订单创建/定位销售出库单并推进为已发货。
-     * 注意：WMS 侧已用 InventoryService.decrease 完成库存扣减，本方法**不再扣减**（避免双扣链路），仅建单+推进状态。
+     * 发货确认回调：从销售订单创建/定位销售出库单，推进为已发货，并交 {@code postOutbound} 过账。
+     *
+     * <p><b>两个触发源共用本方法</b>：WMS 确认发货（{@code ShipServiceImpl.confirmShip} →
+     * {@code ShipConfirmedEvent}）与 ERP 订单级确认出库（{@code SaleOrderServiceImpl.confirmShipment}）。</p>
+     *
+     * <p><b>扣减口径（勿再据旧注释误判）</b>：WMS 侧已用 {@code InventoryService} 完成
+     * <b>库位级物理减</b>；{@code erp_stock} 的记账在 {@code postOutbound} 里做（发
+     * {@code InventoryChangeEvent} DECREASE，唯一裁决点），并以 {@code erp_sale_outbound.stock_posted}
+     * 幂等去重 ⇒ 两个触发源都调也不会重复扣。本方法自身不重复扣库位账。</p>
      */
     SaleOutbound confirmFromWms(Long saleOrderId);
 

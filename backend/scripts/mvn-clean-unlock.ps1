@@ -42,29 +42,68 @@ $ErrorActionPreference = 'Stop'
 # This script lives in <backend-root>/scripts
 $root = Split-Path -Parent $PSScriptRoot
 $rootAlt = ($root -replace '\\', '/').TrimEnd('/')
+$rootWithSep = $root.TrimEnd('\') + '\'
 
 function Get-JavaProcs {
-    Get-CimInstance Win32_Process -Filter "Name='java.exe'" -ErrorAction SilentlyContinue
+    # java.exe (console) and javaw.exe (background windowless launch)
+    foreach ($name in @('java.exe', 'javaw.exe')) {
+        Get-CimInstance Win32_Process -Filter "Name='$name'" -ErrorAction SilentlyContinue
+    }
+}
+
+function Test-PathUnderRoot {
+    param([string]$FullPath)
+    try {
+        $full = [System.IO.Path]::GetFullPath($FullPath)
+        return $full.StartsWith($rootWithSep, [System.StringComparison]::OrdinalIgnoreCase)
+    } catch { return $false }
+}
+
+# Resolve a jar/classpath path against known launch base dirs and confirm the
+# file physically lives under THIS backend root. Handles every launch form:
+#   absolute:  I:/AI-Ready/backend/core/.../target/x.jar
+#   rel-from-workspace: backend/core/.../target/x.jar
+#   rel-from-backend:   core/api/core-api/target/x.jar
+#   bare name (cwd inside a target dir): core-api-x-exec.jar
+function Test-JarBelongsToProject {
+    param([string]$JarPath)
+    if (-not $JarPath) { return $false }
+
+    # Absolute path (drive letter or leading slash)
+    if ($JarPath -match '^[A-Za-z]:[\\/]' -or $JarPath -match '^[\\/]') {
+        return (Test-Path -LiteralPath $JarPath) -and (Test-PathUnderRoot -FullPath $JarPath)
+    }
+
+    # Bare jar name: started from within a target/ dir
+    if ($JarPath -notmatch '[\\/]') { return $true }
+
+    # Relative path: resolve against backend root and the workspace root (its parent)
+    foreach ($base in @($root, (Split-Path $root -Parent))) {
+        $candidate = Join-Path $base $JarPath
+        if (Test-Path -LiteralPath $candidate) {
+            if (Test-PathUnderRoot -FullPath $candidate) { return $true }
+        }
+    }
+    return $false
 }
 
 function Test-IsDevService {
     param([string]$CmdLine)
     if (-not $CmdLine) { return $false }
 
-    # Form A: -jar <jar>  — covers absolute path, relative target path, and bare name
-    if ($CmdLine -match '(?:^|\s)-jar\s+') {
-        # A1: absolute path inside this backend root
-        if ($CmdLine -like "*$rootAlt*") { return $true }
-        # A2: relative path with target/, e.g. backend/core/.../target/x.jar
-        if ($CmdLine -match '\sbackend[\\/].*[\\/]target[\\/]') { return $true }
-        # A3: bare jar name (no path separator), started from within a target/ dir,
-        #     e.g. "java -jar core-api-0.3.40-exec.jar"
-        if ($CmdLine -match '(?:^|\s)-jar\s+[^\s\\/]+\.jar(\s|$)') { return $true }
-        return $false
+    # Form A: -jar <jar>
+    if ($CmdLine -match '(?:^|\s)-jar\s+"?([^\s"]+)') {
+        return Test-JarBelongsToProject -JarPath $Matches[1]
     }
 
-    # Form B: -cp .../target/... (Spring Boot PropertiesLauncher, also holds the jar)
-    if ($CmdLine -match '(?:^|\s)-cp\s+[^\s]*[\\/]target[\\/]') { return $true }
+    # Form B: -cp <...target/...> (Spring Boot PropertiesLauncher; ';'-separated on Windows)
+    if ($CmdLine -match '(?:^|\s)-cp\s+"?([^\s"]+)') {
+        foreach ($entry in ($Matches[1] -split ';')) {
+            if ($entry -match 'target[\\/]' -and (Test-JarBelongsToProject -JarPath $entry)) {
+                return $true
+            }
+        }
+    }
 
     return $false
 }

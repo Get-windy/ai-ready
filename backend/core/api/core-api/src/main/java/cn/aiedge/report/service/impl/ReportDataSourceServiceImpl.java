@@ -94,8 +94,10 @@ public class ReportDataSourceServiceImpl implements ReportDataSourceService {
         // 默认使用 tenantId=1 的数据源作为默认数据源
         List<DataSource> dataSources = dataSourceService.list(null, tenantId != null ? tenantId : 1L);
         if (dataSources.isEmpty()) {
-            log.warn("未找到可用数据源，返回模拟数据: tenantId={}", tenantId);
-            return mockSqlResult(sql, parameters);
+            // 不返回伪造行：取不到数据源时报表必须显式失败，否则页面会把「张三/李四」当真账看
+            log.warn("未找到可用数据源，拒绝执行报表 SQL: tenantId={}", tenantId);
+            throw new IllegalStateException("未配置可用的数据源，无法执行报表 SQL（租户 " + tenantId
+                    + "）；请先在「数据源」中配置后再执行，不要用模拟数据代替");
         }
         return executeSqlOnDataSource(sql, parameters, dataSources.get(0));
     }
@@ -358,8 +360,9 @@ public class ReportDataSourceServiceImpl implements ReportDataSourceService {
             case "CustomReportHandler":
                 return handleCustomReport(definition, parameters, tenantId);
             default:
-                log.warn("未知的自定义处理器: {}, 返回模拟数据", handlerName);
-                return mockSqlResult("SELECT * FROM custom_data", parameters);
+                // 未知处理器不再返回伪造行：猜不出结果就报错，别让报表显示假数据
+                throw new IllegalArgumentException("未知的自定义处理器: " + handlerName
+                        + "（可选：CustomReportHandler）");
         }
     }
 
@@ -446,8 +449,9 @@ public class ReportDataSourceServiceImpl implements ReportDataSourceService {
             }
         }
 
-        log.debug("自定义报表无有效数据源，返回模拟数据: reportId={}", definition.getReportId());
-        return mockSqlResult("SELECT * FROM custom_data", parameters);
+        // 无有效数据源不再返回伪造行：如实报错，避免报表把假数据真展示
+        throw new IllegalStateException("自定义报表[" + definition.getReportId()
+                + "]未配置有效数据源（dataSourceId 缺失或指向的数据源不存在），无法取数");
     }
 
     // ==================== 数据合并 ====================
@@ -480,32 +484,4 @@ public class ReportDataSourceServiceImpl implements ReportDataSourceService {
         return merged;
     }
 
-    // ==================== 模拟数据（向后兼容） ====================
-
-    /**
-     * 模拟SQL查询结果 — 当无可用数据源时作为降级方案
-     */
-    private List<Map<String, Object>> mockSqlResult(String sql, Map<String, Object> parameters) {
-        String lowerSql = sql.toLowerCase();
-        if (lowerSql.contains("orders") || lowerSql.contains("order")) {
-            return List.of(
-                    Map.of("orderId", 1, "customerName", "张三", "amount", 1000.0, "status", "已完成"),
-                    Map.of("orderId", 2, "customerName", "李四", "amount", 2500.0, "status", "处理中"),
-                    Map.of("orderId", 3, "customerName", "王五", "amount", 580.0, "status", "已发货"),
-                    Map.of("orderId", 4, "customerName", "赵六", "amount", 3200.0, "status", "已完成")
-            );
-        } else if (lowerSql.contains("customers") || lowerSql.contains("customer")) {
-            return List.of(
-                    Map.of("customerId", 1, "name", "张三", "email", "zhangsan@example.com", "city", "北京"),
-                    Map.of("customerId", 2, "name", "李四", "email", "lisi@example.com", "city", "上海"),
-                    Map.of("customerId", 3, "name", "王五", "email", "wangwu@example.com", "city", "广州")
-            );
-        } else {
-            return List.of(
-                    Map.of("id", 1, "name", "测试数据1", "value", 100),
-                    Map.of("id", 2, "name", "测试数据2", "value", 200),
-                    Map.of("id", 3, "name", "测试数据3", "value", 300)
-            );
-        }
-    }
 }

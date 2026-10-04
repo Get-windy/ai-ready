@@ -59,6 +59,15 @@ public class StockServiceImpl extends ServiceImpl<StockMapper, Stock> implements
     private StockLogMapper stockLogMapper;
 
     /**
+     * 绝对量写入后通知下游（wms 库位账平衡行）重算。
+     * 事件类在 core-base ⇒ erp-stock 只发布、**不依赖 wms**；监听器在 wms 侧。
+     *
+     * @see cn.aiedge.common.event.StockAbsoluteSetEvent
+     */
+    @Autowired
+    private org.springframework.context.ApplicationEventPublisher applicationEventPublisher;
+
+    /**
      * 年度关账判定 —— **复用财务期初同一套口径**，不在这里重写一遍「该年度是否已全部关账」。
      *
      * <p>用 {@link org.springframework.beans.factory.ObjectProvider} 容忍"财务模块未部署"：
@@ -481,6 +490,7 @@ public class StockServiceImpl extends ServiceImpl<StockMapper, Stock> implements
             recordStockLog(stock, "ADJUST", qtyAfter, BigDecimal.ZERO, BigDecimal.ZERO,
                     qtyAfter, qtyAfter, null,
                     new StockChangeContext("STOCK_ADJUSTMENT", null, null, null, null, null));
+            notifyAbsoluteSet(productId, warehouseId);
             return new StockAdjustResult(stock.getId(), BigDecimal.ZERO, qtyAfter, qtyAfter, true);
         }
 
@@ -503,7 +513,28 @@ public class StockServiceImpl extends ServiceImpl<StockMapper, Stock> implements
                 beforeSnapshot.get("availableQuantity") instanceof BigDecimal ba ? ba : before,
                 qtyAfter, qtyAfter.subtract(frozen), null,
                 new StockChangeContext("STOCK_ADJUSTMENT", null, null, null, null, null));
+        notifyAbsoluteSet(productId, warehouseId);
         return new StockAdjustResult(stock.getId(), before, qtyAfter, qtyAfter.subtract(before), false);
+    }
+
+    /**
+     * 绝对量写入后发事件，通知 wms 侧重算该「商品 × 仓库」的**库位账平衡行**
+     * （不变式 {@code Σ wms_inventory = erp_stock} 靠它维持）。
+     *
+     * <p><b>为什么一处改就够</b>：{@code adjustToAbsolute} 是绝对量写入的**唯一实现**，
+     * 盘点 {@link #checkStock} 与 sync-engine 镜像都委托它 ⇒ 三条路径一次覆盖。</p>
+     *
+     * <p><b>为什么在这里 catch</b>：发布（同步监听）若意外抛出，绝不能把刚写好的
+     * {@code erp_stock} 一起回滚 —— 库位账是可选层，不该阻断基础库存写入。</p>
+     */
+    private void notifyAbsoluteSet(Long productId, Long warehouseId) {
+        try {
+            applicationEventPublisher.publishEvent(new cn.aiedge.common.event.StockAbsoluteSetEvent(
+                    productId, warehouseId, "STOCK_ADJUSTMENT", null, null, null, null));
+        } catch (Exception e) {
+            log.error("发布 StockAbsoluteSetEvent 失败（erp_stock 已写入，库位账待对账）: productId={}, warehouseId={}",
+                    productId, warehouseId, e);
+        }
     }
 
     @Override
@@ -624,6 +655,7 @@ public class StockServiceImpl extends ServiceImpl<StockMapper, Stock> implements
                     throw cn.aiedge.common.exception.BusinessException.badRequest(
                             "期初库存已被并发修改，请刷新后重试");
                 }
+                notifyAbsoluteSet(dto.getProductId(), dto.getWarehouseId());
                 continue;
             }
 
@@ -637,6 +669,7 @@ public class StockServiceImpl extends ServiceImpl<StockMapper, Stock> implements
             fillSnapshot(stock);
 
             this.save(stock);
+            notifyAbsoluteSet(dto.getProductId(), dto.getWarehouseId());
         }
     }
 

@@ -2,8 +2,11 @@ package cn.aiedge.erp.sale.service.impl;
 
 import cn.aiedge.base.audit.FieldChangeAuditRecorder;
 import cn.aiedge.base.audit.FieldChangeDiff;
+import cn.aiedge.base.sales.SaleOrderProvider.SaleOrderPickBrief;
 import cn.aiedge.base.workflow.facade.ApprovalFacade;
+import cn.aiedge.common.event.SaleOrderReadyForPickEvent;
 import cn.aiedge.common.exception.BusinessException;
+import cn.aiedge.erp.sale.provider.SaleOrderPickBriefFactory;
 import cn.aiedge.common.serial.BizNumberGeneratorService;
 import cn.aiedge.erp.pricing.dto.PricingResult;
 import cn.aiedge.erp.pricing.service.PricingService;
@@ -36,6 +39,7 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.BeanUtils;
 import org.springframework.beans.factory.ObjectProvider;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -114,6 +118,16 @@ public class SaleOrderServiceImpl extends ServiceImpl<SaleOrderMapper, SaleOrder
 
     /** 审批门面（影子模式）：core-api 有引擎实现时可选注入，无实现时保持原行为 */
     private final ObjectProvider<ApprovalFacade> approvalFacadeProvider;
+
+    /**
+     * 进程内事件发布器（待办 #33）：审批通过、状态写入之后发布
+     * {@link SaleOrderReadyForPickEvent}，由 WMS 同线程监听并建拣货任务。
+     * 这是「审批 → 建拣货任务」的**主通道**；{@code POST /api/wms/erp/sale-order} 退居兜底/重放/外部入口。
+     */
+    private final ApplicationEventPublisher eventPublisher;
+
+    /** 可拣行展开 + 摘要组装的唯一实现（与 HTTP 路径共用，杜绝第二份口径，见工厂类注释）。 */
+    private final SaleOrderPickBriefFactory pickBriefFactory;
 
     /** 出库 Service（延迟注入避免循环依赖）：确认出库时生成销售出库单 */
     private final ObjectProvider<cn.aiedge.erp.sale.outbound.service.SaleOutboundService> outboundServiceProvider;
@@ -581,6 +595,38 @@ public class SaleOrderServiceImpl extends ServiceImpl<SaleOrderMapper, SaleOrder
         // 记录审核流水
         saveAuditTrail(id, "APPROVE", auditorId, resolvedAuditorName, null);
         log.info("销售订单审批通过: orderId={}, auditorId={}", id, auditorId);
+
+        // 状态已写入（status=2）之后发布事件：WMS 侧建拣货任务（待办 #33 主通道）。
+        // 监听器标了 @TransactionalEventListener(AFTER_COMMIT)，实际在**本事务提交之后**才执行 ——
+        // 保证 WMS 建单时订单已落库且不会因本事务回滚而产生孤儿作业；放在方法末尾令载荷组装
+        // 发生在所有 ERP 写库之后（读到的即最终值）。
+        publishReadyForPick(order);
+    }
+
+    /**
+     * 审批通过 → 发布「可拣货」事件（待办 #33，主通道）。
+     *
+     * <p>载荷直接带「订单头快照 + 可拣行」（{@link SaleOrderPickBrief}），监听器无需回头查订单，
+     * 从根本上避开「接口已返回、状态尚未回写」的竞态。可拣行展开复用
+     * {@link SaleOrderPickBriefFactory}（与 HTTP 下达路径同一份口径）。</p>
+     *
+     * <p><b>失败方向</b>：事件监听器自身 try/catch 兜住 WMS 侧失败并只记 ERROR（WMS 是可选下游）。
+     * 这里再兜一层，是因为「组装载荷」属 ERP 侧读库动作，若它抛异常不应把已完成的审批一起回滚；
+     * catch 后记 ERROR，可由 {@code POST /api/wms/erp/sale-order} 兜底补建。</p>
+     */
+    private void publishReadyForPick(SaleOrder order) {
+        if (order == null || order.getId() == null) {
+            return;
+        }
+        try {
+            SaleOrderPickBrief brief = pickBriefFactory.buildPickBrief(order, true);
+            eventPublisher.publishEvent(new SaleOrderReadyForPickEvent(brief));
+            log.info("销售订单审批通过，已发布可拣货事件（WMS 主通道）: orderId={}, orderNo={}",
+                    order.getId(), order.getOrderNo());
+        } catch (Exception e) {
+            log.error("销售订单[{}]审批通过后发布可拣货事件失败（WMS 未建拣货任务，可经 "
+                    + "POST /api/wms/erp/sale-order 兜底补建）", order.getId(), e);
+        }
     }
 
     @Override
@@ -652,47 +698,52 @@ public class SaleOrderServiceImpl extends ServiceImpl<SaleOrderMapper, SaleOrder
         if (order.getStatus() != 2 && order.getStatus() != 3)
             throw BusinessException.badRequest("订单状态不允许出库");
 
-        List<SaleOrderItem> items = itemMapper.selectByOrderId(id);
-        BigDecimal totalShipped = BigDecimal.ZERO;
-        BigDecimal totalQty = BigDecimal.ZERO;
-        for (SaleOrderItem item : items) {
-            // 先解冻（审批时已冻结），再扣减：净效果为总库存减少、冻结归零
+        // 解冻以**订单仓库**为准：审批通过冻结时用的就是 order.getWarehouseId()（见 checkAndFreezeStock），
+        // 请求参数只在订单未指定仓库时兜底。用错仓库会让解冻落空、冻结量留在原仓库（冻结泄漏）。
+        Long freezeWarehouseId = order.getWarehouseId() != null ? order.getWarehouseId() : warehouseId;
+        for (SaleOrderItem item : itemMapper.selectByOrderId(id)) {
+            // 只解冻（审批时已冻结）：erp_stock 的冻结量只有这里能清零，漏掉即冻结泄漏。
+            // 库存的**扣减**不在这里做：2026-10-04 结构性检查后，erp_stock 的唯一扣减入口是出库过账
+            // （下方 confirmFromWms → postOutbound → InventoryChangeEvent DECREASE，唯一裁决点）。
             try {
-                stockService.unfreezeStock(item.getProductId(), warehouseId, item.getQuantity());
+                stockService.unfreezeStock(item.getProductId(), freezeWarehouseId, item.getQuantity());
             } catch (Exception e) {
                 // 未冻结/已解冻属正常旁支，不构成发货失败，仅记录
                 log.warn("解冻库存失败（可能未冻结）: orderId={}, productId={}", id, item.getProductId(), e);
             }
-            boolean decreased;
-            try {
-                decreased = stockService.decreaseStock(item.getProductId(), warehouseId, item.getQuantity());
-            } catch (Exception e) {
-                log.error("库存扣减异常，阻断发货: orderId={}, productId={}", id, item.getProductId(), e);
-                throw BusinessException.badRequest("库存扣减失败，已阻止发货（商品ID " + item.getProductId() + "）："
-                        + (e.getMessage() != null ? e.getMessage() : e.getClass().getSimpleName()));
-            }
-            // ⚠️ 2026-10-01 审计 N1：原实现吞掉异常后**照样**把明细置已发、主表置已发货
-            //    ⇒ 「订单显示已发货、库存没扣」的钱货不一致，也让 A2/A3 的成本回写完全失效。
-            //    注意 decreaseStock 在**库存不足时返回 false 而非抛异常**，只 catch 拦不住，
-            //    必须显式判返回值；本方法是 @Transactional，抛出即整体回滚。
-            if (!decreased) {
-                throw BusinessException.badRequest(
-                        "库存扣减失败（库存不足或并发冲突），已阻止发货（商品ID " + item.getProductId() + "）");
-            }
-            itemMapper.updateShippedQuantity(item.getId(), item.getQuantity());
-            BigDecimal qty = item.getQuantity() != null ? item.getQuantity() : BigDecimal.ZERO;
-            totalQty = totalQty.add(qty);
-            totalShipped = totalShipped.add(qty);
         }
 
-        // 更新主表数量汇总
-        order.setShippedQuantity(order.getShippedQuantity() != null ? order.getShippedQuantity().add(totalShipped) : totalShipped);
-        order.setUnshippedQuantity(totalQty.subtract(order.getShippedQuantity() != null ? order.getShippedQuantity() : BigDecimal.ZERO));
-        if (order.getUnshippedQuantity().compareTo(BigDecimal.ZERO) < 0) {
-            order.setUnshippedQuantity(BigDecimal.ZERO);
+        // 出库单 + 库存过账：复用**既有唯一过账入口** `confirmFromWms(saleOrderId)` ——
+        // 它按销售订单定位已有出库单（没有才 createFromOrder）→ 置「已发货」→ postOutbound
+        // （幂等，靠 erp_sale_outbound.stock_posted 去重）→ 发布 InventoryChangeEvent DECREASE
+        // → InventoryChangeEventListener 第一步写 erp_stock（唯一裁决点）、第二步让 wms 库位账跟随；
+        // 并按「Σ 未取消出库明细」绝对回写订单明细 shipped_quantity。
+        //
+        // ⚠️ 刻意**不 catch 吞异常**：原实现把 createFromOrder 的失败吞成一行 error 日志，
+        //    「订单已发货、出库单没建 / 库存没扣」无从上抛。库存不足、出库单缺仓库或明细
+        //    都必须在此拒单（本方法 @Transactional，抛出即整体回滚）。
+        cn.aiedge.erp.sale.outbound.service.SaleOutboundService outboundService = outboundServiceProvider.getIfAvailable();
+        if (outboundService == null) {
+            throw BusinessException.badRequest("销售出库服务不可用，无法完成出库过账");
         }
+        outboundService.confirmFromWms(id);
+        log.info("销售出库单已生成并完成库存过账: orderId={}", id);
 
+        // 订单侧记账（待办 #26 / #27：**绝对值 + 唯一来源**）。
+        // 已发累计取「Σ 订单明细 shipped_quantity」—— 该字段由出库侧按「Σ 未取消出库明细」单一维护，
+        // 是本方法唯一的权威来源。这里刻意不再：① 自己按订单量写明细（那会与出库侧形成两个语义不同的
+        // 写者，导致同一次出库被加两遍）；② 对订单头做 `+=`（增量写，重复确认出库会把数字翻倍）。
+        // 保留订单侧记账本身是为了「单据状态不与库存脱节」：过账失败时本事务回滚，不留半截状态。
         List<SaleOrderItem> updatedItems = itemMapper.selectByOrderId(id);
+        BigDecimal totalQty = BigDecimal.ZERO;
+        BigDecimal totalShipped = BigDecimal.ZERO;
+        for (SaleOrderItem item : updatedItems) {
+            totalQty = totalQty.add(item.getQuantity() != null ? item.getQuantity() : BigDecimal.ZERO);
+            totalShipped = totalShipped.add(
+                    item.getShippedQuantity() != null ? item.getShippedQuantity() : BigDecimal.ZERO);
+        }
+        order.setShippedQuantity(totalShipped);
+        order.setUnshippedQuantity(totalQty.subtract(totalShipped).max(BigDecimal.ZERO));
         // 已发数量以 shipped_quantity 为准（shipped_quantity_detail 为历史遗留列，本流程不写）
         boolean allShipped = updatedItems.stream().allMatch(item -> {
             BigDecimal shipped = item.getShippedQuantity() != null ? item.getShippedQuantity() : BigDecimal.ZERO;
@@ -701,17 +752,6 @@ public class SaleOrderServiceImpl extends ServiceImpl<SaleOrderMapper, SaleOrder
         });
         order.setStatus(allShipped ? 4 : 3);
         updateById(order);
-
-        // 生成销售出库单（业务闭环：出库查询/价格跟踪数据来源）
-        try {
-            cn.aiedge.erp.sale.outbound.service.SaleOutboundService outboundService = outboundServiceProvider.getIfAvailable();
-            if (outboundService != null) {
-                outboundService.createFromOrder(id);
-                log.info("销售出库单已生成: orderId={}", id);
-            }
-        } catch (Exception e) {
-            log.error("销售出库单生成失败: orderId={}", id, e);
-        }
 
         // 包裹层（P1）：发货 → 包裹置「已发货」
         try {

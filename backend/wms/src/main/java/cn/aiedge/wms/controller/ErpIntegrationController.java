@@ -4,14 +4,20 @@ import cn.aiedge.base.vo.Result;
 import cn.aiedge.wms.check.service.CheckService;
 import cn.aiedge.wms.entity.WmsCheckTask;
 import cn.aiedge.wms.entity.WmsReceiptDetail;
+import cn.aiedge.wms.entity.WmsPickTask;
 import cn.aiedge.wms.entity.WmsReceiptTask;
+import cn.aiedge.wms.entity.WmsShipDetail;
+import cn.aiedge.wms.entity.WmsShipTask;
+import cn.aiedge.wms.enums.WmsTaskStatus;
 import cn.aiedge.wms.pick.service.PickService;
 import cn.aiedge.wms.receipt.service.ReceiptService;
+import cn.aiedge.wms.ship.service.ShipService;
 import com.fasterxml.jackson.databind.JsonNode;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.util.StringUtils;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -19,6 +25,9 @@ import org.springframework.web.bind.annotation.RestController;
 
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.stream.Collectors;
 
 /**
  * ERP 集成控制器 - WMS 接收来自 ERP 的下游指令
@@ -33,6 +42,7 @@ public class ErpIntegrationController {
     private final ReceiptService receiptService;
     private final PickService pickService;
     private final CheckService checkService;
+    private final ShipService shipService;
 
     @PostMapping("/purchase-order")
     @Operation(summary = "WMS 接收采购订单", description = "ERP 下发采购订单，WMS 创建入库收货任务")
@@ -99,15 +109,83 @@ public class ErpIntegrationController {
         log.info("WMS 收到 ERP 销售订单: {}", payload);
 
         Long saleOrderId = payload.path("id").asLong();
-
-        // 使用拣货服务创建波次和拣货任务
-        var wave = pickService.createWave(java.util.List.of(saleOrderId));
-        if (wave != null) {
-            log.info("拣货波次已创建: waveId={}, saleOrderId={}", wave.getId(), saleOrderId);
-            return Result.ok("拣货任务已创建，波次单号: " + wave.getWaveNo());
+        if (saleOrderId == null || saleOrderId == 0L) {
+            return Result.fail("销售订单缺少有效的订单ID，未创建拣货任务");
         }
 
-        return Result.ok("已收到销售订单，拣货任务待创建");
+        // 按销售订单生成波次/任务/明细（订单头与可拣货行经 SaleOrderProvider 获取，WMS 不直连销售模块）
+        List<WmsPickTask> tasks = pickService.createTasksForOrders(List.of(saleOrderId));
+        if (tasks.isEmpty()) {
+            // 不再谎报：订单不存在 / 状态不允许拣货 / 无可拣明细 / 已有未结束任务时如实说明
+            return Result.ok("未创建拣货任务：订单不存在、状态不允许拣货、无可拣明细，或已存在未结束的拣货任务");
+        }
+        String taskNos = tasks.stream().map(WmsPickTask::getTaskNo).collect(Collectors.joining(", "));
+        log.info("拣货任务已创建: saleOrderId={}, taskNos={}", saleOrderId, taskNos);
+        return Result.ok("拣货任务已创建，任务单号: " + taskNos);
+    }
+
+    @PostMapping("/sale-outbound")
+    @Operation(summary = "WMS 接收销售出库单下达",
+            description = "ERP 销售出库单审批通过（下达），WMS 创建发货任务（覆盖不拣货直接发货）")
+    public Result<String> receiveSaleOutbound(@RequestBody JsonNode payload) {
+        log.info("WMS 收到 ERP 销售出库单下达: {}", payload);
+
+        Long outboundId = payload.path("id").asLong();
+        String outboundNo = payload.path("outboundNo").asText("");
+        // 来源销售订单：出库过账的唯一去向。发货单建单会校验其存在/归属/状态，这里不绕过。
+        Long saleOrderId = payload.hasNonNull("orderId") ? payload.path("orderId").asLong()
+                : (payload.hasNonNull("saleOrderId") ? payload.path("saleOrderId").asLong() : null);
+        String saleOrderNo = payload.path("orderNo").asText("");
+
+        WmsShipTask task = new WmsShipTask();
+        task.setSourceOrderId(saleOrderId);
+        // 来源单号优先取出库单号（#23 幂等判据），缺省回退销售订单号
+        task.setSourceOrderNo(StringUtils.hasText(outboundNo) ? outboundNo : saleOrderNo);
+        task.setWarehouseId(payload.hasNonNull("warehouseId") ? payload.path("warehouseId").asLong() : null);
+        task.setWarehouseName(payload.path("warehouseName").asText(""));
+        task.setCustomerId(payload.hasNonNull("customerId") ? payload.path("customerId").asLong() : null);
+        task.setCustomerName(payload.path("customerName").asText(""));
+        task.setStatus(WmsTaskStatus.PENDING);
+        task.setRemark("ERP销售出库单[" + outboundNo + "]下达自动下推");
+
+        List<WmsShipDetail> details = new ArrayList<>();
+        JsonNode items = payload.path("items");
+        BigDecimal total = BigDecimal.ZERO;
+        if (items.isArray()) {
+            int lineNo = 1;
+            for (JsonNode item : items) {
+                Long productId = item.path("productId").asLong();
+                BigDecimal qty = BigDecimal.valueOf(item.path("quantity").asDouble(0));
+                if (productId == null || productId == 0L || qty.signum() <= 0) {
+                    continue;
+                }
+                WmsShipDetail d = new WmsShipDetail();
+                d.setLineNo(lineNo++);
+                d.setProductId(productId);
+                d.setProductCode(item.path("productCode").asText(""));
+                d.setProductName(item.path("productName").asText(""));
+                d.setProductSpec(item.path("spec").asText(""));
+                d.setProductUnit(item.path("unit").asText(""));
+                d.setExpectedQuantity(qty);
+                d.setBatchNo(item.path("batchNo").asText(""));
+                d.setLocationId(item.hasNonNull("locationId") ? item.path("locationId").asLong() : null);
+                d.setLocationCode(item.path("locationCode").asText(""));
+                d.setStatus(0); // 待扫描
+                details.add(d);
+                total = total.add(qty);
+            }
+        }
+        if (details.isEmpty()) {
+            log.warn("销售出库单[id={}, no={}]下达无有效商品行，未创建发货任务", outboundId, outboundNo);
+            return Result.fail("销售出库单[" + outboundNo + "]没有可下推的商品行，未创建发货任务");
+        }
+        task.setTotalItems(details.size());
+        task.setTotalQuantity(total);
+        // 复用统一建单入口（含来源校验、#20 数量守护、按出库单幂等）
+        WmsShipTask created = shipService.createTaskFromSource(task, details);
+        log.info("销售出库单下达已创建发货任务: outboundNo={}, shipTaskNo={}, items={}",
+                outboundNo, created == null ? null : created.getTaskNo(), details.size());
+        return Result.ok("发货任务已创建，任务单号: " + (created == null ? "" : created.getTaskNo()));
     }
 
     @PostMapping("/product-sync")

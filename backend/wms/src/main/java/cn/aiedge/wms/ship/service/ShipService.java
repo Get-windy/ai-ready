@@ -12,6 +12,19 @@ import java.util.List;
 
 public interface ShipService {
     boolean saveTask(WmsShipTask task);
+
+    /**
+     * 按来源单据创建发货任务（待办 #22 拣货完成下推 / #23 ERP 出库单下达下推共用，含幂等与 #20 数量守护）。
+     *
+     * <p><b>事务：</b>以 {@code REQUIRES_NEW} 独立事务执行 —— 使「可选的 WMS 下游」建单失败不会把
+     * 调用方（ERP 下达 / 拣货完成）的事务标记为 rollback-only，从而允许事件监听器捕获并降级。</p>
+     *
+     * @param task    发货任务头（来源/客户/仓库/合计等；单号缺省时自动生成）
+     * @param details 发货明细（应发量口径）
+     * @return 新建的发货任务；命中幂等时返回已存在的那张
+     */
+    WmsShipTask createTaskFromSource(WmsShipTask task, List<WmsShipDetail> details);
+
     boolean updateTask(WmsShipTask task);
     WmsShipTask getTaskById(Long id);
     Page<WmsShipTask> pageTask(Page<WmsShipTask> page, WmsShipTask query);

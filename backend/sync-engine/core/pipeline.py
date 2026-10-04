@@ -173,8 +173,36 @@ class SyncPipeline:
 
             await asyncio.sleep(self.page_delay)
 
+        # ── 引用完整性补全阶段（管线末步，additive）──
+        # 必须排在**所有单据类型之后**：`source_order` 指向的源单要先落库，
+        # 下游单（如销售退货单引用销售退货申请单）才解析得出 `source_order_id` ——
+        # 这正是同步原则「**源单先于下游**」。它不参与 `sync_stages` 排序，
+        # 因此不会改动既有阶段顺序（含刻意压轴的 601）。
+        await self._backfill_source_refs()
+
         self._log_summary(results, sync_type)
         return results
+
+    async def _backfill_source_refs(self) -> None:
+        """
+        引用完整性补全（见 `core/source_ref.py`）。
+
+        在每轮同步收尾时把 `source_order` 文本按前缀分流解析回 `source_order_id`：
+        只填空值、只匹配已有单据、只在本租户内匹配。**补引用失败不影响同步结果**
+        —— 已完成落库的单据不会因为这一步出错而回滚或标失败。
+        """
+        try:
+            from .source_ref import backfill_source_refs
+
+            stats = await backfill_source_refs(tenant_id=self.tenant_id)
+            if stats.get("updated") or stats.get("unresolved") or stats.get("unknown_prefix"):
+                logger.info(
+                    "引用完整性补全 [tenant={}]: 补全 {} / 未匹配 {} / 前缀未登记 {}",
+                    self.tenant_id, stats.get("updated", 0),
+                    stats.get("unresolved", 0), stats.get("unknown_prefix", 0),
+                )
+        except Exception as e:  # noqa: BLE001 - 补引用不属于同步成败，绝不向上抛
+            logger.warning("引用完整性补全失败（不影响本次同步）: {}", e)
 
     async def _resolve_bill_types(
         self,

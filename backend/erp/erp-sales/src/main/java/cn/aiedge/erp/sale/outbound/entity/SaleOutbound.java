@@ -200,4 +200,16 @@ public class SaleOutbound {
 
     @Version
     private Integer versionNo;
+
+    // ═══ 库存过账标记（2026-10-04 裁决书 §六-1）═══
+    /**
+     * 库存是否已过账：0=未过账 1=已过账。
+     * <p>{@code ship()}（ERP 手工发货）与 {@code confirmFromWms()}（WMS 回写）是同一语义的
+     * 两个触发源，共用一个幂等的 {@code postOutbound}；幂等靠本标记，不靠"谁没被调用"
+     * —— 否则客户两处都操作就会各扣一次 erp_stock。</p>
+     */
+    private Integer stockPosted;
+
+    /** 库存过账时间 */
+    private LocalDateTime stockPostedTime;
 }
