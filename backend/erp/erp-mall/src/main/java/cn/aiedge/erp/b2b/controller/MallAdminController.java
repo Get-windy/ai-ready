@@ -316,9 +316,28 @@ public class MallAdminController {
             @Parameter(description = "收货人（模糊）") @RequestParam(required = false) String consignee,
             @Parameter(description = "支付方式（等值 ALIPAY/WECHAT/UNIONPAY/BANK/CASH）") @RequestParam(required = false) String paymentMethod,
             @Parameter(description = "订单来源（等值 2=企业客户商城 3=个人会员商城）") @RequestParam(required = false) Integer orderSource,
-            @Parameter(description = "商品名称/货号（反查 erp_sale_order_item 后按单据过滤）") @RequestParam(required = false) String productName) {
+            @Parameter(description = "商品名称/货号（反查 erp_sale_order_item 后按单据过滤）") @RequestParam(required = false) String productName,
+            // ── 订单处理页「按单据」其余筛选项（对齐 order-process/index.vue buildQuery） ──
+            @Parameter(description = "推广人（模糊 promoter_name）") @RequestParam(required = false) String promoterName,
+            @Parameter(description = "经手人（模糊 salesman_name）") @RequestParam(required = false) String handlerName,
+            @Parameter(description = "支付状态（等值 payment_status 0待支付/1支付中/2已支付/3部分支付/4已退款）") @RequestParam(required = false) Integer paymentStatus,
+            @Parameter(description = "仓库（模糊 warehouse_name）") @RequestParam(required = false) String warehouseName,
+            @Parameter(description = "配送方式（模糊 delivery_method）") @RequestParam(required = false) String deliveryMethod,
+            @Parameter(description = "卖家备注（模糊 remark）") @RequestParam(required = false) String sellerRemark,
+            @Parameter(description = "提货地址（模糊 pickup_address）") @RequestParam(required = false) String pickupAddress,
+            @Parameter(description = "客户备注（模糊 customer_remark）") @RequestParam(required = false) String customerRemark,
+            @Parameter(description = "部门（模糊 dept_name）") @RequestParam(required = false) String departmentName,
+            @Parameter(description = "表头自定义字段1(数字，等值 ext_num1)") @RequestParam(required = false) String extNum1,
+            @Parameter(description = "表头自定义字段2(数字，等值 ext_num2)") @RequestParam(required = false) String extNum2,
+            @Parameter(description = "表头自定义字段3(文本，等值 ext_text3)") @RequestParam(required = false) String extText3,
+            @Parameter(description = "表头自定义字段4(文本，等值 ext_text4)") @RequestParam(required = false) String extText4,
+            @Parameter(description = "表头自定义字段5(文本，等值 ext_text5)") @RequestParam(required = false) String extText5,
+            @Parameter(description = "审核时间（按 audit_time 当日范围，业务日期列）") @RequestParam(required = false) String auditTime) {
         return Result.ok(mallAdminService.pageOrders(pageNum, pageSize, keyword, orderStatus, status,
-                orderNo, startDate, endDate, consignee, paymentMethod, orderSource, productName));
+                orderNo, startDate, endDate, consignee, paymentMethod, orderSource, productName,
+                promoterName, handlerName, paymentStatus, warehouseName, deliveryMethod, sellerRemark,
+                pickupAddress, customerRemark, departmentName, extNum1, extNum2, extText3, extText4, extText5,
+                auditTime));
     }
 
     @SaCheckPermission("mall:order:detail")
@@ -370,9 +389,29 @@ public class MallAdminController {
             @Parameter(description = "收货人（模糊）") @RequestParam(required = false) String consignee,
             @Parameter(description = "支付方式（等值）") @RequestParam(required = false) String paymentMethod,
             @Parameter(description = "订单来源（等值 2/3）") @RequestParam(required = false) Integer orderSource,
-            @Parameter(description = "商品名称/货号（明细行 LIKE）") @RequestParam(required = false) String productName) {
+            @Parameter(description = "商品名称/货号（明细行 LIKE）") @RequestParam(required = false) String productName,
+            // ── 订单处理页「按明细」其余筛选项（对齐 order-process/index.vue buildQuery） ──
+            @Parameter(description = "推广人（模糊 promoter_name）") @RequestParam(required = false) String promoterName,
+            @Parameter(description = "经手人（模糊 salesman_name）") @RequestParam(required = false) String handlerName,
+            @Parameter(description = "支付状态（等值 payment_status）") @RequestParam(required = false) Integer paymentStatus,
+            @Parameter(description = "仓库（模糊 warehouse_name）") @RequestParam(required = false) String warehouseName,
+            @Parameter(description = "配送方式（模糊 delivery_method）") @RequestParam(required = false) String deliveryMethod,
+            @Parameter(description = "卖家备注（模糊 remark）") @RequestParam(required = false) String sellerRemark,
+            @Parameter(description = "提货地址（模糊 pickup_address）") @RequestParam(required = false) String pickupAddress,
+            @Parameter(description = "客户备注（模糊 customer_remark）") @RequestParam(required = false) String customerRemark,
+            @Parameter(description = "部门（模糊 dept_name）") @RequestParam(required = false) String departmentName,
+            @Parameter(description = "表头自定义字段1(数字，等值 ext_num1)") @RequestParam(required = false) String extNum1,
+            @Parameter(description = "表头自定义字段2(数字，等值 ext_num2)") @RequestParam(required = false) String extNum2,
+            @Parameter(description = "表头自定义字段3(文本，等值 ext_text3)") @RequestParam(required = false) String extText3,
+            @Parameter(description = "表头自定义字段4(文本，等值 ext_text4)") @RequestParam(required = false) String extText4,
+            @Parameter(description = "表头自定义字段5(文本，等值 ext_text5)") @RequestParam(required = false) String extText5,
+            @Parameter(description = "审核时间（按 audit_time 当日范围，业务日期列）") @RequestParam(required = false) String auditTime,
+            @Parameter(description = "明细备注（LIKE erp_sale_order_item.remark）") @RequestParam(required = false) String itemRemark) {
         return Result.ok(mallAdminService.pageOrderItems(pageNum, pageSize, keyword, orderStatus, status,
-                orderNo, startDate, endDate, consignee, paymentMethod, orderSource, productName));
+                orderNo, startDate, endDate, consignee, paymentMethod, orderSource, productName,
+                promoterName, handlerName, paymentStatus, warehouseName, deliveryMethod, sellerRemark,
+                pickupAddress, customerRemark, departmentName, extNum1, extNum2, extText3, extText4, extText5,
+                auditTime, itemRemark));
     }
 
     @SaCheckPermission("mall:order:payment")

@@ -8,6 +8,7 @@ import org.apache.ibatis.annotations.Mapper;
 import org.apache.ibatis.annotations.Param;
 import org.apache.ibatis.annotations.Select;
 
+import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.List;
 
@@ -43,6 +44,23 @@ public interface ErpSaleOrderItemMallMapper extends BaseMapper<ErpSaleOrderItemM
      * @param paymentMethod 支付方式（等值）
      * @param orderSource   订单来源（等值 2/3）
      * @param productName   商品名称/货号（明细行模糊）
+     * @param promoterName  推广人（单头 promoter_name 模糊）
+     * @param handlerName   经手人（单头 salesman_name 模糊）
+     * @param paymentStatus 支付状态（单头 payment_status 等值）
+     * @param warehouseName 仓库（单头 warehouse_name 模糊）
+     * @param deliveryMethod 配送方式（单头 delivery_method 模糊）
+     * @param sellerRemark  卖家备注（单头 remark 模糊）
+     * @param pickupAddress 提货地址（单头 pickup_address 模糊）
+     * @param customerRemark 客户备注（单头 customer_remark 模糊）
+     * @param departmentName 部门（单头 dept_name 模糊）
+     * @param extNum1      表头数字自定义1（单头 ext_num1 等值，已由调用方转 BigDecimal）
+     * @param extNum2      表头数字自定义2（单头 ext_num2 等值，已由调用方转 BigDecimal）
+     * @param extText3     表头文本自定义3（单头 ext_text3 等值）
+     * @param extText4     表头文本自定义4（单头 ext_text4 等值）
+     * @param extText5     表头文本自定义5（单头 ext_text5 等值）
+     * @param auditStart   审核时间范围起（业务日期列 audit_time，含）
+     * @param auditEnd     审核时间范围止（业务日期列 audit_time，调用方已补足为次日 00:00，用 {@code <}）
+     * @param itemRemark   明细备注（明细行 remark 模糊）
      */
     @Select("""
             <script>
@@ -163,6 +181,60 @@ public interface ErpSaleOrderItemMallMapper extends BaseMapper<ErpSaleOrderItemM
                     OR item.product_code LIKE CONCAT('%', #{productName}, '%')
                 )
             </if>
+            <!-- 订单处理页「按明细」补充筛选项（对齐 order-process/index.vue buildQuery，单头列一律走 o.） -->
+            <if test="promoterName != null and promoterName != ''">
+                AND o.promoter_name LIKE CONCAT('%', #{promoterName}, '%')
+            </if>
+            <if test="handlerName != null and handlerName != ''">
+                AND o.salesman_name LIKE CONCAT('%', #{handlerName}, '%')
+            </if>
+            <if test="paymentStatus != null">
+                AND o.payment_status = #{paymentStatus}
+            </if>
+            <if test="warehouseName != null and warehouseName != ''">
+                AND o.warehouse_name LIKE CONCAT('%', #{warehouseName}, '%')
+            </if>
+            <if test="deliveryMethod != null and deliveryMethod != ''">
+                AND o.delivery_method LIKE CONCAT('%', #{deliveryMethod}, '%')
+            </if>
+            <if test="sellerRemark != null and sellerRemark != ''">
+                AND o.remark LIKE CONCAT('%', #{sellerRemark}, '%')
+            </if>
+            <if test="pickupAddress != null and pickupAddress != ''">
+                AND o.pickup_address LIKE CONCAT('%', #{pickupAddress}, '%')
+            </if>
+            <if test="customerRemark != null and customerRemark != ''">
+                AND o.customer_remark LIKE CONCAT('%', #{customerRemark}, '%')
+            </if>
+            <if test="departmentName != null and departmentName != ''">
+                AND o.dept_name LIKE CONCAT('%', #{departmentName}, '%')
+            </if>
+            <if test="extNum1 != null">
+                AND o.ext_num1 = #{extNum1}
+            </if>
+            <if test="extNum2 != null">
+                AND o.ext_num2 = #{extNum2}
+            </if>
+            <if test="extText3 != null and extText3 != ''">
+                AND o.ext_text3 = #{extText3}
+            </if>
+            <if test="extText4 != null and extText4 != ''">
+                AND o.ext_text4 = #{extText4}
+            </if>
+            <if test="extText5 != null and extText5 != ''">
+                AND o.ext_text5 = #{extText5}
+            </if>
+            <!-- 审核时间：业务日期列 audit_time（非 create_time），调用方已按当日 [00:00, 次日 00:00) 归一 -->
+            <if test="auditStart != null">
+                AND o.audit_time &gt;= #{auditStart}
+            </if>
+            <if test="auditEnd != null">
+                AND o.audit_time &lt; #{auditEnd}
+            </if>
+            <!-- 明细备注：明细行 item.remark -->
+            <if test="itemRemark != null and itemRemark != ''">
+                AND item.remark LIKE CONCAT('%', #{itemRemark}, '%')
+            </if>
             ORDER BY o.create_time DESC, o.id DESC, item.line_no ASC
             </script>
             """)
@@ -175,5 +247,22 @@ public interface ErpSaleOrderItemMallMapper extends BaseMapper<ErpSaleOrderItemM
                                                  @Param("consignee") String consignee,
                                                  @Param("paymentMethod") String paymentMethod,
                                                  @Param("orderSource") Integer orderSource,
-                                                 @Param("productName") String productName);
+                                                 @Param("productName") String productName,
+                                                 @Param("promoterName") String promoterName,
+                                                 @Param("handlerName") String handlerName,
+                                                 @Param("paymentStatus") Integer paymentStatus,
+                                                 @Param("warehouseName") String warehouseName,
+                                                 @Param("deliveryMethod") String deliveryMethod,
+                                                 @Param("sellerRemark") String sellerRemark,
+                                                 @Param("pickupAddress") String pickupAddress,
+                                                 @Param("customerRemark") String customerRemark,
+                                                 @Param("departmentName") String departmentName,
+                                                 @Param("extNum1") BigDecimal extNum1,
+                                                 @Param("extNum2") BigDecimal extNum2,
+                                                 @Param("extText3") String extText3,
+                                                 @Param("extText4") String extText4,
+                                                 @Param("extText5") String extText5,
+                                                 @Param("auditStart") LocalDateTime auditStart,
+                                                 @Param("auditEnd") LocalDateTime auditEnd,
+                                                 @Param("itemRemark") String itemRemark);
 }

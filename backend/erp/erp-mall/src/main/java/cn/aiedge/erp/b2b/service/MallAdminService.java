@@ -240,12 +240,24 @@ public interface MallAdminService {
      *   <li>{@code paymentMethod} 支付方式等值</li>
      *   <li>{@code orderSource} 订单来源等值（2=企业客户商城 3=个人会员商城）</li>
      *   <li>{@code productName} 商品名称/货号：反查 erp_sale_order_item 的单据 ID 集合后过滤</li>
+     *   <li>订单处理页「按单据」其余筛选项（见 V11.361.3 / order-process/index.vue）：
+     *       {@code promoterName} 推广人（LIKE promoter_name）、{@code handlerName} 经手人（LIKE salesman_name）、
+     *       {@code paymentStatus} 支付状态（= payment_status）、{@code warehouseName} 仓库（LIKE warehouse_name）、
+     *       {@code deliveryMethod} 配送方式（LIKE delivery_method）、{@code sellerRemark} 卖家备注（LIKE remark）、
+     *       {@code pickupAddress} 提货地址（LIKE pickup_address）、{@code customerRemark} 客户备注（LIKE customer_remark）、
+     *       {@code departmentName} 部门（LIKE dept_name）、{@code extNum1}/{@code extNum2} 表头数字自定义（= ext_num1/2）、
+     *       {@code extText3/4/5} 表头文本自定义（= ext_text3/4/5）、
+     *       {@code auditTime} 审核时间（按 audit_time 当日 00:00 ~ 次日 00:00，业务日期列非 create_time）</li>
      * </ul>
      */
     Page<ErpSaleOrderMall> pageOrders(Integer pageNum, Integer pageSize, String keyword, String orderStatus,
                                       String status, String orderNo, String startDate, String endDate,
                                       String consignee, String paymentMethod, Integer orderSource,
-                                      String productName);
+                                      String productName, String promoterName, String handlerName,
+                                      Integer paymentStatus, String warehouseName, String deliveryMethod,
+                                      String sellerRemark, String pickupAddress, String customerRemark,
+                                      String departmentName, String extNum1, String extNum2,
+                                      String extText3, String extText4, String extText5, String auditTime);
 
     /**
      * 获取订单详情（数据源 erp_sale_order）
@@ -274,7 +286,7 @@ public interface MallAdminService {
      * 按明细分页（数据源 erp_sale_order_item JOIN erp_sale_order）
      *
      * <p>查询条件与 {@link #pageOrders} 同口径；明细行已透出 {@code departmentName}
-     * （来源列 erp_sale_order.dept_name）。</p>
+     * （来源列 erp_sale_order.dept_name）。额外的明细级条件：{@code itemRemark}（LIKE erp_sale_order_item.remark）。</p>
      *
      * @param orderStatus 商城状态串（逗号分隔，如 "PAID,APPROVED"），内部映射为 erp_sale_order.status 整数集合
      * @param status      erp_sale_order.status 数字单值/多值（与 orderStatus 取并集）
@@ -282,7 +294,12 @@ public interface MallAdminService {
     Page<MallOrderItemPageDTO> pageOrderItems(Integer pageNum, Integer pageSize, String keyword, String orderStatus,
                                               String status, String orderNo, String startDate, String endDate,
                                               String consignee, String paymentMethod, Integer orderSource,
-                                              String productName);
+                                              String productName, String promoterName, String handlerName,
+                                              Integer paymentStatus, String warehouseName, String deliveryMethod,
+                                              String sellerRemark, String pickupAddress, String customerRemark,
+                                              String departmentName, String extNum1, String extNum2,
+                                              String extText3, String extText4, String extText5, String auditTime,
+                                              String itemRemark);
 
     /**
      * 收款：received_amount 置为订单总额，payment_status 置 2（已支付）

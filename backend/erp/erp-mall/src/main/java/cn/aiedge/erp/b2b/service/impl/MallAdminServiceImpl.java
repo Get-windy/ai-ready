@@ -878,7 +878,11 @@ public class MallAdminServiceImpl implements MallAdminService {
     public Page<ErpSaleOrderMall> pageOrders(Integer pageNum, Integer pageSize, String keyword, String orderStatus,
                                              String status, String orderNo, String startDate, String endDate,
                                              String consignee, String paymentMethod, Integer orderSource,
-                                             String productName) {
+                                             String productName, String promoterName, String handlerName,
+                                             Integer paymentStatus, String warehouseName, String deliveryMethod,
+                                             String sellerRemark, String pickupAddress, String customerRemark,
+                                             String departmentName, String extNum1, String extNum2,
+                                             String extText3, String extText4, String extText5, String auditTime) {
         Long tenantId = getCurrentTenantId();
         LambdaQueryWrapper<ErpSaleOrderMall> wrapper = new LambdaQueryWrapper<>();
         wrapper.eq(ErpSaleOrderMall::getTenantId, tenantId);
@@ -916,6 +920,59 @@ public class MallAdminServiceImpl implements MallAdminService {
             cn.aiedge.common.utils.BatchIds.requireInLimit(orderIds.size());
             wrapper.in(ErpSaleOrderMall::getId, orderIds.isEmpty() ? List.of(-1L) : orderIds);
         }
+
+        // ── 订单处理页「按单据」补充筛选项（对齐 order-process/index.vue buildQuery） ──
+        // 推广人：模糊 promoter_name
+        if (promoterName != null && !promoterName.isEmpty()) {
+            wrapper.like(ErpSaleOrderMall::getPromoterName, promoterName.trim());
+        }
+        // 经手人：实体 handlerName 映射既有列 salesman_name
+        if (handlerName != null && !handlerName.isEmpty()) {
+            wrapper.like(ErpSaleOrderMall::getHandlerName, handlerName.trim());
+        }
+        // 支付状态：等值 payment_status（0待支付/1支付中/2已支付/3部分支付/4已退款）
+        wrapper.eq(paymentStatus != null, ErpSaleOrderMall::getPaymentStatus, paymentStatus);
+        // 仓库：模糊 warehouse_name（发货仓库快照）
+        if (warehouseName != null && !warehouseName.isEmpty()) {
+            wrapper.like(ErpSaleOrderMall::getWarehouseName, warehouseName.trim());
+        }
+        // 配送方式：模糊 delivery_method
+        if (deliveryMethod != null && !deliveryMethod.isEmpty()) {
+            wrapper.like(ErpSaleOrderMall::getDeliveryMethod, deliveryMethod.trim());
+        }
+        // 卖家备注：模糊 remark（与列表列 sellerRemark 同源）
+        if (sellerRemark != null && !sellerRemark.isEmpty()) {
+            wrapper.like(ErpSaleOrderMall::getRemark, sellerRemark.trim());
+        }
+        // 提货地址：模糊 pickup_address
+        if (pickupAddress != null && !pickupAddress.isEmpty()) {
+            wrapper.like(ErpSaleOrderMall::getPickupAddress, pickupAddress.trim());
+        }
+        // 客户备注：模糊 customer_remark
+        if (customerRemark != null && !customerRemark.isEmpty()) {
+            wrapper.like(ErpSaleOrderMall::getCustomerRemark, customerRemark.trim());
+        }
+        // 部门：模糊 dept_name（前端 detail 键 deptName，后端口径 departmentName）
+        if (departmentName != null && !departmentName.isEmpty()) {
+            wrapper.like(ErpSaleOrderMall::getDeptName, departmentName.trim());
+        }
+        // 表头数字自定义字段：等值 ext_num1/2；非法数字记日志忽略（不静默退化为全表）
+        BigDecimal extNum1Val = parseDecimalOrNull(extNum1, "extNum1");
+        wrapper.eq(extNum1Val != null, ErpSaleOrderMall::getExtNum1, extNum1Val);
+        BigDecimal extNum2Val = parseDecimalOrNull(extNum2, "extNum2");
+        wrapper.eq(extNum2Val != null, ErpSaleOrderMall::getExtNum2, extNum2Val);
+        // 表头文本自定义字段：等值 ext_text3/4/5
+        String extText3Val = trimToNull(extText3);
+        wrapper.eq(extText3Val != null, ErpSaleOrderMall::getExtText3, extText3Val);
+        String extText4Val = trimToNull(extText4);
+        wrapper.eq(extText4Val != null, ErpSaleOrderMall::getExtText4, extText4Val);
+        String extText5Val = trimToNull(extText5);
+        wrapper.eq(extText5Val != null, ErpSaleOrderMall::getExtText5, extText5Val);
+        // 审核时间：用业务日期列 audit_time（非 create_time），单选日期按当日 [00:00, 次日 00:00)
+        LocalDateTime auditStart = orderDateFrom(auditTime);
+        LocalDateTime auditEnd = orderDateTo(auditTime);
+        wrapper.ge(auditStart != null, ErpSaleOrderMall::getAuditTime, auditStart);
+        wrapper.lt(auditEnd != null, ErpSaleOrderMall::getAuditTime, auditEnd);
 
         if (keyword != null && !keyword.isEmpty()) {
             wrapper.and(w -> w.like(ErpSaleOrderMall::getOrderNo, keyword)
@@ -1018,7 +1075,12 @@ public class MallAdminServiceImpl implements MallAdminService {
     public Page<MallOrderItemPageDTO> pageOrderItems(Integer pageNum, Integer pageSize, String keyword, String orderStatus,
                                                      String status, String orderNo, String startDate, String endDate,
                                                      String consignee, String paymentMethod, Integer orderSource,
-                                                     String productName) {
+                                                     String productName, String promoterName, String handlerName,
+                                                     Integer paymentStatus, String warehouseName, String deliveryMethod,
+                                                     String sellerRemark, String pickupAddress, String customerRemark,
+                                                     String departmentName, String extNum1, String extNum2,
+                                                     String extText3, String extText4, String extText5, String auditTime,
+                                                     String itemRemark) {
         Page<MallOrderItemPageDTO> page = new Page<>(pageNum, pageSize);
         Set<Integer> statusSet = collectStatusSet(orderStatus, status);
         // tenant_id 由 MyBatis-Plus 多租户拦截器自动注入到 JOIN 的每张表
@@ -1032,7 +1094,25 @@ public class MallAdminServiceImpl implements MallAdminService {
                 trimToNull(consignee),
                 trimToNull(paymentMethod),
                 orderSource,
-                trimToNull(productName));
+                trimToNull(productName),
+                trimToNull(promoterName),
+                trimToNull(handlerName),
+                paymentStatus,
+                trimToNull(warehouseName),
+                trimToNull(deliveryMethod),
+                trimToNull(sellerRemark),
+                trimToNull(pickupAddress),
+                trimToNull(customerRemark),
+                trimToNull(departmentName),
+                parseDecimalOrNull(extNum1, "extNum1"),
+                parseDecimalOrNull(extNum2, "extNum2"),
+                trimToNull(extText3),
+                trimToNull(extText4),
+                trimToNull(extText5),
+                // 审核时间：业务日期列 audit_time（非 create_time），当日范围
+                orderDateFrom(auditTime),
+                orderDateTo(auditTime),
+                trimToNull(itemRemark));
         return (Page<MallOrderItemPageDTO>) result;
     }
 
@@ -1311,6 +1391,23 @@ public class MallAdminServiceImpl implements MallAdminService {
         }
         String trimmed = value.trim();
         return trimmed.isEmpty() ? null : trimmed;
+    }
+
+    /**
+     * 解析表头数字自定义字段查询值：空白或非法数字返回 {@code null}（不过滤）并记日志。
+     * 直接以字符串比较 numeric 列会触发 PostgreSQL 类型错误，故显式转 BigDecimal。
+     */
+    private BigDecimal parseDecimalOrNull(String value, String fieldName) {
+        String trimmed = trimToNull(value);
+        if (trimmed == null) {
+            return null;
+        }
+        try {
+            return new BigDecimal(trimmed);
+        } catch (NumberFormatException e) {
+            log.warn("商城订单查询：忽略无法识别的数字自定义字段 {}={}", fieldName, value);
+            return null;
+        }
     }
 
     // ==================== 页面模板 ====================

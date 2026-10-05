@@ -73,6 +73,14 @@ public class ErpSaleOrderMall implements Serializable {
     /** 备注 */
     private String remark;
 
+    /** 提货地址（erp_sale_order.pickup_address；订单处理页「按单据」筛选项） */
+    @TableField("pickup_address")
+    private String pickupAddress;
+
+    /** 客户备注（erp_sale_order.customer_remark；订单处理页「按明细」筛选项） */
+    @TableField("customer_remark")
+    private String customerRemark;
+
     /** 扩展信息（JSON，存储原始商城状态等） */
     private String extInfo;
 
