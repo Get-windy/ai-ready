@@ -35,7 +35,7 @@ import java.util.Set;
  * 且 {@code /settle} 拒绝跨过未结月份结算。</p>
  *
  * <p><b>提成矩阵数据源</b>：人员名单 = 已妥投配送任务（dms_task.status IN (5,6)）的配送员 ∪ 提成记录的推荐人；
- * 月份金额 = {@code erp_commission_record.commission_amount}（归属月 = COALESCE(confirm_time, create_time)）。</p>
+ * 月份金额 = {@code erp_commission_record.commission_amount}（归属月 = confirm_time）。</p>
  *
  * <p><b>业绩概览 / 业绩明细的行源</b>（2026-09-18 修正）：不再只读 {@code dms_task_item}，而是
  * {@code dms_task → dms_task_doc → 上游单据明细}（按 {@code doc_type} 分派：1 销售出库 / 2 销售退货 /
@@ -224,7 +224,7 @@ public class CommissionAnalyticsServiceImpl implements CommissionAnalyticsServic
             + " FROM erp_commission_record c"
             + " LEFT JOIN sys_user u ON u.id = c.referrer_id AND u.deleted = 0"
             + " WHERE c.deleted = 0 AND c.tenant_id = ?"
-            + " AND EXTRACT(YEAR FROM COALESCE(c.confirm_time, c.create_time)) = ?"
+            + " AND EXTRACT(YEAR FROM c.confirm_time) = ?"
             + " GROUP BY 1";
         for (Map<String, Object> r : jdbcTemplate.queryForList(refSql, tenantId(), year)) {
             String nm = r.get("nm") == null ? "未指定" : r.get("nm").toString();
@@ -247,15 +247,15 @@ public class CommissionAnalyticsServiceImpl implements CommissionAnalyticsServic
             names.keySet().retainAll(keep);
         }
 
-        // 月度提成金额
+        // 月度提成金额（按 confirm_time 归属：create_time 是外链同步落库时刻，会让整批提成挤进导入月）
         Map<String, BigDecimal[]> amountByRider = new LinkedHashMap<>();
         String amtSql = "SELECT COALESCE(u.real_name, u.nickname, '未指定') AS nm,"
-            + " EXTRACT(MONTH FROM COALESCE(c.confirm_time, c.create_time))::int AS m,"
+            + " EXTRACT(MONTH FROM c.confirm_time)::int AS m,"
             + " COALESCE(SUM(c.commission_amount),0) AS amt"
             + " FROM erp_commission_record c"
             + " LEFT JOIN sys_user u ON u.id = c.referrer_id AND u.deleted = 0"
             + " WHERE c.deleted = 0 AND c.tenant_id = ? AND c.status <> 'CANCELLED'"
-            + " AND EXTRACT(YEAR FROM COALESCE(c.confirm_time, c.create_time)) = ?"
+            + " AND EXTRACT(YEAR FROM c.confirm_time) = ?"
             + " GROUP BY 1,2";
         for (Map<String, Object> r : jdbcTemplate.queryForList(amtSql, tenantId(), year)) {
             String nm = r.get("nm") == null ? "未指定" : r.get("nm").toString();
@@ -268,10 +268,10 @@ public class CommissionAnalyticsServiceImpl implements CommissionAnalyticsServic
 
         // 结算顺序约束：最早出现未结（DRAFT/CONFIRMED）提成的月份 → 其后月份不显示
         int blockedFrom = 13;
-        String unsettledSql = "SELECT EXTRACT(MONTH FROM COALESCE(c.confirm_time, c.create_time))::int AS m"
+        String unsettledSql = "SELECT EXTRACT(MONTH FROM c.confirm_time)::int AS m"
             + " FROM erp_commission_record c"
             + " WHERE c.deleted = 0 AND c.tenant_id = ? AND c.status IN ('DRAFT','CONFIRMED')"
-            + " AND EXTRACT(YEAR FROM COALESCE(c.confirm_time, c.create_time)) = ?"
+            + " AND EXTRACT(YEAR FROM c.confirm_time) = ?"
             + " GROUP BY 1 ORDER BY 1 LIMIT 1";
         List<Map<String, Object>> unsettled = jdbcTemplate.queryForList(unsettledSql, tenantId(), year);
         if (!unsettled.isEmpty() && unsettled.get(0).get("m") instanceof Number n) {
@@ -377,7 +377,7 @@ public class CommissionAnalyticsServiceImpl implements CommissionAnalyticsServic
             params.add("%" + q.getRiderName().trim() + "%");
         }
         if (q.getYear() != null) {
-            sql.append(" AND EXTRACT(YEAR FROM COALESCE(c.confirm_time, c.create_time)) = ?");
+            sql.append(" AND EXTRACT(YEAR FROM c.confirm_time) = ?");
             params.add(q.getYear());
         }
         sql.append(" GROUP BY 1,2,3,4,5,7 ORDER BY 6 DESC");
@@ -415,7 +415,7 @@ public class CommissionAnalyticsServiceImpl implements CommissionAnalyticsServic
         List<Object> params = new ArrayList<>();
         params.add(tenantId());
         if (q.getYear() != null) {
-            sql.append(" AND EXTRACT(YEAR FROM COALESCE(c.confirm_time, c.create_time)) = ?");
+            sql.append(" AND EXTRACT(YEAR FROM c.confirm_time) = ?");
             params.add(q.getYear());
         }
         sql.append(" HAVING COALESCE(SUM(c.commission_amount),0) <> 0");
@@ -909,11 +909,11 @@ public class CommissionAnalyticsServiceImpl implements CommissionAnalyticsServic
         }
         // 结算顺序硬约束：更早月份存在未结提成时不允许跳过
         List<Map<String, Object>> earlier = jdbcTemplate.queryForList(
-            "SELECT EXTRACT(MONTH FROM COALESCE(c.confirm_time, c.create_time))::int AS m"
+            "SELECT EXTRACT(MONTH FROM c.confirm_time)::int AS m"
                 + " FROM erp_commission_record c"
                 + " WHERE c.deleted = 0 AND c.tenant_id = ? AND c.status IN ('DRAFT','CONFIRMED')"
-                + " AND EXTRACT(YEAR FROM COALESCE(c.confirm_time, c.create_time)) = ?"
-                + " AND EXTRACT(MONTH FROM COALESCE(c.confirm_time, c.create_time))::int < ?"
+                + " AND EXTRACT(YEAR FROM c.confirm_time) = ?"
+                + " AND EXTRACT(MONTH FROM c.confirm_time)::int < ?"
                 + " GROUP BY 1 ORDER BY 1 LIMIT 1", tenantId(), y, m);
         if (!earlier.isEmpty()) {
             throw BusinessException.badRequest("存在未结算的早期月份提成，请按月份顺序连续结算");
@@ -921,8 +921,8 @@ public class CommissionAnalyticsServiceImpl implements CommissionAnalyticsServic
         StringBuilder sql = new StringBuilder(
             "UPDATE erp_commission_record SET status = 'PAID', pay_time = ?, update_time = ?"
                 + " WHERE deleted = 0 AND tenant_id = ? AND status IN ('DRAFT','CONFIRMED')"
-                + " AND EXTRACT(YEAR FROM COALESCE(confirm_time, create_time)) = ?"
-                + " AND EXTRACT(MONTH FROM COALESCE(confirm_time, create_time))::int = ?");
+                + " AND EXTRACT(YEAR FROM confirm_time) = ?"
+                + " AND EXTRACT(MONTH FROM confirm_time)::int = ?");
         List<Object> params = new ArrayList<>();
         LocalDateTime now = LocalDateTime.now();
         params.add(now);

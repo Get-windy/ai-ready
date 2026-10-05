@@ -9,7 +9,8 @@ import java.math.BigDecimal;
  * 配送仪表盘 KPI 聚合
  *
  * 口径固化（见《配送仪表盘开发文档》§3.2）：
- * · 单量/金额类指标：按 dms_task.create_time 落在查询区间统计；
+ * · 单量/金额类指标：按 dms_task.delivery_date（指定配送日期）落在查询区间统计；
+ *   （不用 create_time：外链同步批量导入的历史单据 create_time 会全落在导入当天，导致日期口径失真）
  * · 状态分解：待分配=0、已分配/已接单=1,2、在途=3,4（取货中/配送中）、已完成=5,6（已签收/已完成）、
  *   已取消=7、异常=8、超时未签收=状态 0~4 且 deadline_time &lt; now()；
  * · 准时率 = 准时签收量 / 有截止时间的已签收量（completed_time &lt;= deadline_time）；

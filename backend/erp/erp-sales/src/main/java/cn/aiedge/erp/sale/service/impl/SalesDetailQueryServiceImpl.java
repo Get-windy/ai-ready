@@ -220,31 +220,8 @@ public class SalesDetailQueryServiceImpl implements SalesDetailQueryService {
         int pageNum = dto.getCurrent().intValue();
         int pageSize = dto.getSize().intValue();
 
-        LambdaQueryWrapper<SaleOutboundItem> itemWrapper = new LambdaQueryWrapper<>();
-        itemWrapper.select(
-            SaleOutboundItem::getId,
-            SaleOutboundItem::getOutboundId,
-            SaleOutboundItem::getProductId,
-            SaleOutboundItem::getProductCode,
-            SaleOutboundItem::getProductName,
-            SaleOutboundItem::getBarcode,
-            SaleOutboundItem::getSpecification,
-            SaleOutboundItem::getModel,
-            SaleOutboundItem::getOrigin,
-            SaleOutboundItem::getProductUnit,
-            SaleOutboundItem::getUnitPrice,
-            SaleOutboundItem::getDiscountRate
-        );
-        itemWrapper.eq(SaleOutboundItem::getDeleted, 0);
-        applyItemFilters(itemWrapper, dto);
-        itemWrapper.orderByDesc(SaleOutboundItem::getOutboundId);
-
-        List<SaleOutboundItem> items = outboundItemMapper.selectList(itemWrapper);
-        List<Long> outboundIds = items.stream().map(SaleOutboundItem::getOutboundId).distinct().toList();
-        if (outboundIds.isEmpty()) {
-            return new Page<>(pageNum, pageSize, 0);
-        }
-
+        // ⚠️ 顺序与 queryRows 同理：日期等条件挂在主表上，必须先查表头 ——
+        // 反过来先扫明细，日期条件对它无效，每次都是全表明细（2026-10-05 修）。
         LambdaQueryWrapper<SaleOutbound> headerWrapper = new LambdaQueryWrapper<>();
         headerWrapper.select(
             SaleOutbound::getId,
@@ -254,12 +231,50 @@ public class SalesDetailQueryServiceImpl implements SalesDetailQueryService {
             SaleOutbound::getOutboundDate,
             SaleOutbound::getUpdateTime
         );
-        headerWrapper.in(SaleOutbound::getId, outboundIds);
         headerWrapper.eq(SaleOutbound::getDeleted, 0);
         applyHeaderFilters(headerWrapper, dto);
         List<SaleOutbound> outbounds = outboundMapper.selectList(headerWrapper);
+        if (outbounds.isEmpty()) {
+            return new Page<>(pageNum, pageSize, 0);
+        }
+        if (outbounds.size() > MAX_CANDIDATE_DOCS) {
+            throw cn.aiedge.common.exception.BusinessException.badRequest("命中单据过多（" + outbounds.size()
+                    + " 张，上限 " + MAX_CANDIDATE_DOCS + "），请先选择日期区间或补充筛选条件后再查询");
+        }
         Map<Long, SaleOutbound> outboundMap = outbounds.stream()
                 .collect(java.util.stream.Collectors.toMap(SaleOutbound::getId, o -> o, (a, b) -> a));
+
+        // 明细：按表头 id 分批 IN（PostgreSQL 的 PreparedStatement 参数上限是 65535）
+        List<SaleOutboundItem> items = new java.util.ArrayList<>();
+        List<Long> headerIdList = new java.util.ArrayList<>(outboundMap.keySet());
+        for (int i = 0; i < headerIdList.size(); i += HEADER_IN_BATCH) {
+            List<Long> slice = headerIdList.subList(i, Math.min(i + HEADER_IN_BATCH, headerIdList.size()));
+            LambdaQueryWrapper<SaleOutboundItem> itemWrapper = new LambdaQueryWrapper<>();
+            itemWrapper.select(
+                SaleOutboundItem::getId,
+                SaleOutboundItem::getOutboundId,
+                SaleOutboundItem::getProductId,
+                SaleOutboundItem::getProductCode,
+                SaleOutboundItem::getProductName,
+                SaleOutboundItem::getBarcode,
+                SaleOutboundItem::getSpecification,
+                SaleOutboundItem::getModel,
+                SaleOutboundItem::getOrigin,
+                SaleOutboundItem::getProductUnit,
+                SaleOutboundItem::getUnitPrice,
+                SaleOutboundItem::getDiscountRate
+            );
+            itemWrapper.eq(SaleOutboundItem::getDeleted, 0);
+            itemWrapper.in(SaleOutboundItem::getOutboundId, slice);
+            applyItemFilters(itemWrapper, dto);
+            items.addAll(outboundItemMapper.selectList(itemWrapper));
+        }
+        if (items.isEmpty()) {
+            return new Page<>(pageNum, pageSize, 0);
+        }
+        // 分批后跨批顺序会乱：统一按 outboundId 倒序（本方法语义 = 每个 product+单位保留最近一条）
+        items.sort(java.util.Comparator.comparing(SaleOutboundItem::getOutboundId,
+                java.util.Comparator.nullsLast(java.util.Comparator.reverseOrder())));
 
         // 按 productId + 往来单位 分组，保留最近一条
         Map<String, Map<String, Object>> aggMap = new LinkedHashMap<>();

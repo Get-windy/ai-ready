@@ -398,10 +398,11 @@ public class ShipServiceImpl implements ShipService {
                 wrapper.eq(WmsShipTask::getStatus, query.getStatus());
             }
             if (StringUtils.hasText(query.getStartDate())) {
-                wrapper.ge(WmsShipTask::getCreateTime, parseQueryDateTime(query.getStartDate(), false));
+                // 日期口径改用发货时间 ship_time，不用导入时间 create_time
+                wrapper.ge(WmsShipTask::getShipTime, parseQueryDateTime(query.getStartDate(), false));
             }
             if (StringUtils.hasText(query.getEndDate())) {
-                wrapper.le(WmsShipTask::getCreateTime, parseQueryDateTime(query.getEndDate(), true));
+                wrapper.le(WmsShipTask::getShipTime, parseQueryDateTime(query.getEndDate(), true));
             }
         }
         wrapper.orderByDesc(WmsShipTask::getId);

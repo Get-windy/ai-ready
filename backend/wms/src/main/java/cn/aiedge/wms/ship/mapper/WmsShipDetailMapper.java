@@ -56,11 +56,12 @@ public interface WmsShipDetailMapper extends BaseMapper<WmsShipDetail> {
             // ⚠️ 必须显式 CAST：前端传的是 'yyyy-MM-dd' 字符串，直接比较会被绑成 varchar，
             //    PostgreSQL 报「操作符不存在: timestamp >= character varying」⇒ 接口 500
             //    （按单据查询那边同因，见 ShipServiceImpl.parseQueryDateTime）
+            // 日期口径改用发货时间 ship_time，不用导入时间 create_time
             + "<if test='q.startDate != null and q.startDate != \"\"'>"
-            + "  AND t.create_time &gt;= CAST(#{q.startDate} AS timestamp)"
+            + "  AND t.ship_time &gt;= CAST(#{q.startDate} AS timestamp)"
             + "</if>"
             + "<if test='q.endDate != null and q.endDate != \"\"'>"
-            + "  AND t.create_time &lt;= CAST(CONCAT(#{q.endDate}, ' 23:59:59') AS timestamp)"
+            + "  AND t.ship_time &lt;= CAST(CONCAT(#{q.endDate}, ' 23:59:59') AS timestamp)"
             + "</if>"
             + "</where>"
             + " ORDER BY d.id DESC"

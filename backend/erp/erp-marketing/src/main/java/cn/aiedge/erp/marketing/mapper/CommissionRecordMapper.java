@@ -34,11 +34,12 @@ public interface CommissionRecordMapper extends BaseMapper<CommissionRecord> {
             LEFT JOIN sys_user u ON u.id = r.referrer_id AND u.deleted = 0
             WHERE r.deleted = 0
               AND r.referrer_id IS NOT NULL
+            <!-- 区间口径用确认时间 confirm_time：create_time 是外链同步的落库时间，会让整批历史提成归到导入当天 -->
             <if test="startTime != null">
-              AND r.create_time &gt;= #{startTime}
+              AND r.confirm_time &gt;= #{startTime}
             </if>
             <if test="endTime != null">
-              AND r.create_time &lt;= #{endTime}
+              AND r.confirm_time &lt;= #{endTime}
             </if>
             <if test="keyword != null and keyword != ''">
               AND COALESCE(u.real_name, u.nickname, u.username) ILIKE CONCAT('%', #{keyword}, '%')

@@ -140,10 +140,11 @@ public class ReceiptServiceImpl implements ReceiptService {
                 wrapper.eq(WmsReceiptTask::getPriority, query.getPriority());
             }
             if (query.getDateStart() != null) {
-                wrapper.ge(WmsReceiptTask::getCreateTime, query.getDateStart().atStartOfDay());
+                // 日期口径改用完成时间 completed_time（expected_time 由创建时间+3天派生，同样失真）
+                wrapper.ge(WmsReceiptTask::getCompletedTime, query.getDateStart().atStartOfDay());
             }
             if (query.getDateEnd() != null) {
-                wrapper.le(WmsReceiptTask::getCreateTime, query.getDateEnd().atTime(java.time.LocalTime.MAX));
+                wrapper.le(WmsReceiptTask::getCompletedTime, query.getDateEnd().atTime(java.time.LocalTime.MAX));
             }
         }
         wrapper.orderByDesc(WmsReceiptTask::getId);
@@ -269,10 +270,11 @@ public class ReceiptServiceImpl implements ReceiptService {
             docWrapper.like(WmsReceiptTask::getWarehouseName, warehouseName);
         }
         if (dateStart != null) {
-            docWrapper.ge(WmsReceiptTask::getCreateTime, dateStart.atStartOfDay());
+            // 日期口径改用完成时间 completed_time，不用导入时间 create_time
+            docWrapper.ge(WmsReceiptTask::getCompletedTime, dateStart.atStartOfDay());
         }
         if (dateEnd != null) {
-            docWrapper.le(WmsReceiptTask::getCreateTime, dateEnd.atTime(java.time.LocalTime.MAX));
+            docWrapper.le(WmsReceiptTask::getCompletedTime, dateEnd.atTime(java.time.LocalTime.MAX));
         }
         docWrapper.select(WmsReceiptTask::getId);
         List<WmsReceiptTask> docs = taskMapper.selectList(docWrapper);

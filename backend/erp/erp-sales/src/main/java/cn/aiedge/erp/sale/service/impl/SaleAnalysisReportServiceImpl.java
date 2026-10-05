@@ -133,8 +133,9 @@ public class SaleAnalysisReportServiceImpl implements SaleAnalysisReportService 
                 d.rcLabel = agg(dateLabel("r.receipt_date", gran));
                 d.prKey = dateKey("pr.receipt_date", gran);
                 d.prLabel = agg(dateLabel("pr.receipt_date", gran));
-                d.ptKey = dateKey("bp.create_time", gran);
-                d.ptLabel = agg(dateLabel("bp.create_time", gran));
+                // 客户「新增时间」按建档日期：外链同步客户的 create_time 是导入时刻，会整批落到导入日
+                d.ptKey = dateKey("COALESCE(bp.establish_time, bp.create_time)", gran);
+                d.ptLabel = agg(dateLabel("COALESCE(bp.establish_time, bp.create_time)", gran));
                 d.rvKey = dateKey("fr.created_at", gran);
                 d.rvLabel = agg(dateLabel("fr.created_at", gran));
             }
@@ -638,8 +639,9 @@ public class SaleAnalysisReportServiceImpl implements SaleAnalysisReportService 
         w.like("bp.party_name", q.getCustomerName());
         w.like("bp.default_handler_name", q.getSalesmanName());
         Where wNew = new Where();
-        wNew.dateFrom("bp.create_time", q.getStartDate());
-        wNew.dateTo("bp.create_time", q.getEndDate());
+        // 拓客口径用建档日期：create_time 是外链同步的导入时刻，会让期初批量导入的客户全算作本期新增
+        wNew.dateFrom("COALESCE(bp.establish_time, bp.create_time)", q.getStartDate());
+        wNew.dateTo("COALESCE(bp.establish_time, bp.create_time)", q.getEndDate());
         // ⚠️ 参数顺序必须与 SQL 文本中 ? 的出现顺序一致：SELECT 内的新增客户条件在前，WHERE 的租户与过滤在后
         List<Object> params = new ArrayList<>();
         params.addAll(wNew.list());

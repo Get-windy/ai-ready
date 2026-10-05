@@ -707,10 +707,11 @@ public class PickServiceImpl implements PickService {
                 .eq(q.getStatus() != null, WmsPickTask::getStatus, q.getStatus())
                 .eq(q.getPriority() != null, WmsPickTask::getPriority, q.getPriority());
         if (StringUtils.hasText(q.getDateStart())) {
-            wrapper.ge(WmsPickTask::getCreateTime, LocalDate.parse(q.getDateStart()).atStartOfDay());
+            // 日期口径改用期望发货时间 expect_ship_time，不用导入时间 create_time
+            wrapper.ge(WmsPickTask::getExpectShipTime, LocalDate.parse(q.getDateStart()).atStartOfDay());
         }
         if (StringUtils.hasText(q.getDateEnd())) {
-            wrapper.le(WmsPickTask::getCreateTime, LocalDate.parse(q.getDateEnd()).plusDays(1).atStartOfDay());
+            wrapper.le(WmsPickTask::getExpectShipTime, LocalDate.parse(q.getDateEnd()).plusDays(1).atStartOfDay());
         }
         wrapper.orderByDesc(WmsPickTask::getId);
         return wrapper;

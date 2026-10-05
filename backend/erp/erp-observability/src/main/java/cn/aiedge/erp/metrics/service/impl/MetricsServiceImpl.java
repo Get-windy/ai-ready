@@ -160,14 +160,15 @@ public class MetricsServiceImpl implements MetricsService {
         chart.setChartType("line");
         chart.setTitle("订单趋势（近7天）");
 
-        // 真实数据：erp_sale_order 按 create_time 逐日统计（deleted=0，本租户）
+        // 真实数据：erp_sale_order 按 order_date（单据日期）逐日统计（deleted=0，本租户）
+        // ⚠️ 不能用 create_time：外链同步批量导入时它等于导入时刻，趋势会全堆到导入那一天（2026-10-05 修）
         LocalDate today = LocalDate.now();
         LocalDate from = today.minusDays(6);
         Map<LocalDate, Long> byDay = new HashMap<>();
         try {
-            String sql = "SELECT CAST(create_time AS date) AS d, COUNT(*) AS c "
-                    + "FROM erp_sale_order WHERE deleted = 0 AND tenant_id = ? AND create_time >= ? "
-                    + "GROUP BY CAST(create_time AS date)";
+            String sql = "SELECT CAST(order_date AS date) AS d, COUNT(*) AS c "
+                    + "FROM erp_sale_order WHERE deleted = 0 AND tenant_id = ? AND order_date >= ? "
+                    + "GROUP BY CAST(order_date AS date)";
             jdbcTemplate.query(sql, rs -> {
                 byDay.put(rs.getDate("d").toLocalDate(), rs.getLong("c"));
             }, tenantId, from);
@@ -207,7 +208,7 @@ public class MetricsServiceImpl implements MetricsService {
                     + "JOIN erp_sale_order o ON o.id = i.order_id "
                     + "LEFT JOIN erp_product p ON p.id = i.product_id "
                     + "WHERE o.deleted = 0 AND o.tenant_id = ? AND o.status = 5 "
-                    + "AND o.create_time >= ? "
+                    + "AND o.order_date >= ? "
                     + "GROUP BY COALESCE(NULLIF(p.category, ''), '未分类') ORDER BY amt DESC NULLS LAST LIMIT 10";
             jdbcTemplate.query(sql, rs -> {
                 labels.add(rs.getString("cat"));

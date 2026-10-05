@@ -841,8 +841,8 @@ public class PurchaseOrderServiceImpl extends ServiceImpl<PurchaseOrderMapper, P
      * 采购订单统计。
      *
      * <p>实现照搬旧模块 {@code cn.aiedge.erp.order.service.impl.PurchaseOrderServiceImpl#getPurchaseStatistics}，
-     * 口径刻意保持一致（同样按 tenantId + deleted=0 + createTime 区间过滤，总额同样取 total_amount 列），
-     * 目的是让首页 KPI 与采购分析页的数值在切换实现前后**不发生任何变化**。</p>
+     * 口径保持一致（同样按 tenantId + deleted=0 + 单据日期区间过滤，总额同样取 total_amount 列）。
+     * 注意：日期列由 create_time 改为 order_date（create_time 是外链同步的导入时刻，会把历史单据全算进导入当天）。</p>
      */
     @Override
     public PurchaseOrderStatisticsDTO getPurchaseStatistics(Long tenantId, LocalDateTime startDate, LocalDateTime endDate) {
@@ -855,7 +855,8 @@ public class PurchaseOrderServiceImpl extends ServiceImpl<PurchaseOrderMapper, P
         LambdaQueryWrapper<PurchaseOrder> queryWrapper = new LambdaQueryWrapper<>();
         queryWrapper.eq(PurchaseOrder::getTenantId, tenantId)
                 .eq(PurchaseOrder::getDeleted, 0)
-                .between(PurchaseOrder::getCreateTime, startDate, endDate);
+                // create_time 是导入时间，改用单据日期 order_date，避免同步进来的历史订单全落到导入当天
+                .between(PurchaseOrder::getOrderDate, startDate, endDate);
         List<PurchaseOrder> orders = list(queryWrapper);
 
         statistics.setTotalOrders(orders.size());

@@ -53,8 +53,9 @@ public interface DashboardMapper {
             FROM dms_task
             WHERE deleted = 0
               AND tenant_id = #{tenantId}
-              AND create_time &gt;= #{start}
-              AND create_time &lt; #{end}
+              -- 日期口径改用指定配送日期（delivery_date），不用导入时间 create_time
+              AND delivery_date &gt;= #{start}
+              AND delivery_date &lt; #{end}
               <if test="channelId != null">AND channel_id = #{channelId}</if>
               <if test="orderType != null">AND order_type = #{orderType}</if>
             </script>
@@ -93,8 +94,9 @@ public interface DashboardMapper {
             FROM dms_task
             WHERE deleted = 0
               AND tenant_id = #{tenantId}
-              AND create_time &gt;= #{start}
-              AND create_time &lt; #{end}
+              -- 日期口径改用指定配送日期（delivery_date），不用导入时间 create_time
+              AND delivery_date &gt;= #{start}
+              AND delivery_date &lt; #{end}
               <if test="channelId != null">AND channel_id = #{channelId}</if>
               <if test="orderType != null">AND order_type = #{orderType}</if>
             GROUP BY status
@@ -110,7 +112,8 @@ public interface DashboardMapper {
     /** 按日趋势（单量 / 完成量 / 准时量 / 平均时长 / 配送费） */
     @Select("<script>" + """
             SELECT
-                to_char(create_time::date, 'YYYY-MM-DD') AS stat_date,
+                -- 趋势按业务日期（指定配送日期）分日，不用导入时间 create_time
+                to_char(delivery_date, 'YYYY-MM-DD') AS stat_date,
                 count(*) AS order_count,
                 count(*) FILTER (WHERE status IN (5, 6)) AS completed_count,
                 count(*) FILTER (WHERE status IN (5, 6) AND deadline_time IS NOT NULL
@@ -124,12 +127,13 @@ public interface DashboardMapper {
             FROM dms_task
             WHERE deleted = 0
               AND tenant_id = #{tenantId}
-              AND create_time &gt;= #{start}
-              AND create_time &lt; #{end}
+              -- 日期口径改用指定配送日期（delivery_date），不用导入时间 create_time
+              AND delivery_date &gt;= #{start}
+              AND delivery_date &lt; #{end}
               <if test="channelId != null">AND channel_id = #{channelId}</if>
               <if test="orderType != null">AND order_type = #{orderType}</if>
-            GROUP BY create_time::date
-            ORDER BY create_time::date
+            GROUP BY delivery_date
+            ORDER BY delivery_date
             </script>
             """)
     List<TrendPointVO> selectTrend(@Param("tenantId") Long tenantId,
@@ -159,8 +163,9 @@ public interface DashboardMapper {
                    ON t.rider_id = r.id
                   AND t.deleted = 0
                   AND t.tenant_id = #{tenantId}
-                  AND t.create_time &gt;= #{start}
-                  AND t.create_time &lt; #{end}
+                  -- 日期口径改用指定配送日期（delivery_date），不用导入时间 create_time
+                  AND t.delivery_date &gt;= #{start}
+                  AND t.delivery_date &lt; #{end}
                   <if test="channelId != null">AND t.channel_id = #{channelId}</if>
                   <if test="orderType != null">AND t.order_type = #{orderType}</if>
             WHERE r.deleted = 0 AND r.tenant_id = #{tenantId}
@@ -191,8 +196,9 @@ public interface DashboardMapper {
                   AND c.tenant_id = #{tenantId}
             WHERE t.deleted = 0
               AND t.tenant_id = #{tenantId}
-              AND t.create_time &gt;= #{start}
-              AND t.create_time &lt; #{end}
+              -- 日期口径改用指定配送日期（delivery_date），不用导入时间 create_time
+              AND t.delivery_date &gt;= #{start}
+              AND t.delivery_date &lt; #{end}
               <if test="channelId != null">AND t.channel_id = #{channelId}</if>
               <if test="orderType != null">AND t.order_type = #{orderType}</if>
             GROUP BY COALESCE(t.channel_id, -1), c.channel_name
@@ -214,8 +220,9 @@ public interface DashboardMapper {
             FROM dms_task t
             WHERE t.deleted = 0
               AND t.tenant_id = #{tenantId}
-              AND t.create_time &gt;= #{start}
-              AND t.create_time &lt; #{end}
+              -- 日期口径改用指定配送日期（delivery_date），不用导入时间 create_time
+              AND t.delivery_date &gt;= #{start}
+              AND t.delivery_date &lt; #{end}
               <if test="channelId != null">AND t.channel_id = #{channelId}</if>
               <if test="orderType != null">AND t.order_type = #{orderType}</if>
             GROUP BY COALESCE(t.order_type, -1)

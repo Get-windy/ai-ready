@@ -450,11 +450,10 @@ public class SettlementService {
     private List<DmsTask> listSettleableTasks(LocalDate start, LocalDate end) {
         LocalDateTime from = start.atStartOfDay();
         LocalDateTime to = end.plusDays(1).atStartOfDay();
+        // 结算期口径以完成时间 completed_time 为准；原 update_time 兜底会让任何改单把任务挪进别的结算期
         return taskMapper.selectList(new LambdaQueryWrapper<DmsTask>()
                 .in(DmsTask::getStatus, 5, 6)
-                .and(w -> w.between(DmsTask::getCompletedTime, from, to)
-                        .or(o -> o.isNull(DmsTask::getCompletedTime)
-                                .between(DmsTask::getUpdateTime, from, to))));
+                .between(DmsTask::getCompletedTime, from, to));
     }
 
     /** 结算单分页（多条件） */

@@ -489,8 +489,13 @@ public class PaymentService {
         wrapper.eq(query.getRiderId() != null, DmsPayment::getRiderId, query.getRiderId());
         LocalDate start = parseDate(query.getStartDate());
         LocalDate end = parseDate(query.getEndDate());
-        wrapper.ge(start != null, DmsPayment::getCreateTime, start == null ? null : start.atStartOfDay());
-        wrapper.le(end != null, DmsPayment::getCreateTime, end == null ? null : end.plusDays(1).atStartOfDay());
+        // 收款口径改用支付时间 pay_time；未付/挂账（pay_time 为空）回落 create_time，避免被日期筛选漏掉
+        if (start != null) {
+            wrapper.apply("COALESCE(pay_time, create_time) >= {0}", start.atStartOfDay());
+        }
+        if (end != null) {
+            wrapper.apply("COALESCE(pay_time, create_time) < {0}", end.plusDays(1).atStartOfDay());
+        }
         return wrapper;
     }
 
@@ -588,8 +593,9 @@ public class PaymentService {
         LambdaQueryWrapper<DmsPayment> wrapper = new LambdaQueryWrapper<>();
         wrapper.eq(DmsPayment::getStatus, 1); // 仅已支付（有资金需上交）
         wrapper.eq(riderId != null, DmsPayment::getRiderId, riderId);
-        wrapper.ge(startDate != null, DmsPayment::getCreateTime, startDate == null ? null : startDate.atStartOfDay());
-        wrapper.le(endDate != null, DmsPayment::getCreateTime, endDate == null ? null : endDate.plusDays(1).atStartOfDay());
+        // 交款稽核口径改用支付时间 pay_time（此处已限定 status=1，pay_time 必有值）
+        wrapper.ge(startDate != null, DmsPayment::getPayTime, startDate == null ? null : startDate.atStartOfDay());
+        wrapper.le(endDate != null, DmsPayment::getPayTime, endDate == null ? null : endDate.plusDays(1).atStartOfDay());
         List<DmsPayment> list = paymentMapper.selectList(wrapper);
 
         Map<Long, List<DmsPayment>> grouped = list.stream()

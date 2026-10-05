@@ -939,7 +939,8 @@ public class SupplierServiceImpl implements SupplierService {
         if (explicitTid != null) {
             w.eq(Party::getTenantId, explicitTid);
         }
-        w.ge(Party::getCreateTime, from);
+        // create_time 是外链同步的导入时刻，改用建档日期兜底口径统计「本月/本周新增」
+        w.apply("COALESCE(establish_time, create_time) >= {0}", from);
         scopeSupplier(w);
         return partyMapper.selectCount(w);
     }
@@ -1041,10 +1042,11 @@ public class SupplierServiceImpl implements SupplierService {
             w.in(Party::getPartyLevel, q.getSupplierLevels());
         }
         if (q.getCreateTimeStart() != null) {
-            w.ge(Party::getCreateTime, q.getCreateTimeStart());
+            // create_time 是外链同步的导入时刻，建档时间改用 establish_time 兜底
+            w.apply("COALESCE(establish_time, create_time) >= {0}", q.getCreateTimeStart());
         }
         if (q.getCreateTimeEnd() != null) {
-            w.le(Party::getCreateTime, q.getCreateTimeEnd());
+            w.apply("COALESCE(establish_time, create_time) <= {0}", q.getCreateTimeEnd());
         }
         if (q.getUpdateTimeStart() != null) {
             w.ge(Party::getUpdateTime, q.getUpdateTimeStart());

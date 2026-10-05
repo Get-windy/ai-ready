@@ -32,7 +32,7 @@ public interface DeliveryDemandMapper {
                    COALESCE(NULLIF(o.receiver_name, ''), o.contact_name) AS receiver_name,
                    o.receiver_phone AS receiver_phone,
                    p.latitude AS latitude, p.longitude AS longitude,
-                   o.create_time AS bill_time
+                   o.outbound_date AS bill_time
               FROM erp_sale_outbound o
               LEFT JOIN biz_party p ON p.id = o.customer_id AND p.deleted = 0
                    AND (p.tenant_id = #{tenantId} OR p.tenant_id = 0)
@@ -46,7 +46,7 @@ public interface DeliveryDemandMapper {
                AND (#{keyword,jdbcType=VARCHAR} IS NULL
                     OR o.outbound_no ILIKE '%' || #{keyword,jdbcType=VARCHAR} || '%'
                     OR o.customer_name ILIKE '%' || #{keyword,jdbcType=VARCHAR} || '%')
-             ORDER BY o.create_time ASC, o.id ASC
+             ORDER BY o.outbound_date ASC, o.id ASC
              LIMIT #{limit}
             """)
     List<DeliveryDemandVO> selectOutboundDemands(@Param("tenantId") Long tenantId,
@@ -62,7 +62,7 @@ public interface DeliveryDemandMapper {
                    COALESCE(NULLIF(s.receiver_name, ''), NULLIF(s.consignee, ''), s.contact_name) AS receiver_name,
                    COALESCE(NULLIF(s.receiver_phone, ''), s.consignee_phone, s.contact_phone) AS receiver_phone,
                    p.latitude AS latitude, p.longitude AS longitude,
-                   s.create_time AS bill_time
+                   s.order_date AS bill_time
               FROM erp_sale_order s
               LEFT JOIN biz_party p ON p.id = s.customer_id AND p.deleted = 0
                    AND (p.tenant_id = #{tenantId} OR p.tenant_id = 0)
@@ -76,7 +76,7 @@ public interface DeliveryDemandMapper {
                AND (#{keyword,jdbcType=VARCHAR} IS NULL
                     OR s.order_no ILIKE '%' || #{keyword,jdbcType=VARCHAR} || '%'
                     OR s.customer_name ILIKE '%' || #{keyword,jdbcType=VARCHAR} || '%')
-             ORDER BY s.create_time ASC, s.id ASC
+             ORDER BY s.order_date ASC, s.id ASC
              LIMIT #{limit}
             """)
     List<DeliveryDemandVO> selectOrderDemands(@Param("tenantId") Long tenantId,
@@ -92,7 +92,7 @@ public interface DeliveryDemandMapper {
                    COALESCE(NULLIF(o.receiver_name, ''), o.contact_name) AS receiver_name,
                    o.receiver_phone AS receiver_phone,
                    p.latitude AS latitude, p.longitude AS longitude,
-                   o.create_time AS bill_time
+                   o.outbound_date AS bill_time
               FROM erp_sale_outbound o
               LEFT JOIN biz_party p ON p.id = o.customer_id AND p.deleted = 0
                    AND (p.tenant_id = #{tenantId} OR p.tenant_id = 0)
@@ -109,7 +109,7 @@ public interface DeliveryDemandMapper {
                    COALESCE(NULLIF(s.receiver_name, ''), NULLIF(s.consignee, ''), s.contact_name) AS receiver_name,
                    COALESCE(NULLIF(s.receiver_phone, ''), s.consignee_phone, s.contact_phone) AS receiver_phone,
                    p.latitude AS latitude, p.longitude AS longitude,
-                   s.create_time AS bill_time
+                   s.order_date AS bill_time
               FROM erp_sale_order s
               LEFT JOIN biz_party p ON p.id = s.customer_id AND p.deleted = 0
                    AND (p.tenant_id = #{tenantId} OR p.tenant_id = 0)
