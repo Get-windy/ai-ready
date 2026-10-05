@@ -247,9 +247,13 @@ const showMoreConditions = ref(false)
 const showPageConfig = ref(false)
 
 // ═══ 搜索参数 ═══
+// 默认最近 7 天：不带日期条件时，后端 Phase A 会扫全表明细（dev 库已有 11 万行），
+// 既慢（实测 22 秒）又会撞 PostgreSQL 的 IN 参数上限直接 400。
+// 与本仓其它列表页「默认近一周」的口径保持一致。
 const searchParams = reactive<Record<string, any>>({
   dateType: 'documentDate',
-  startDate: '', endDate: '',
+  startDate: dayjs().subtract(7, 'day').format('YYYY-MM-DD'),
+  endDate: dayjs().format('YYYY-MM-DD'),
   documentNo: '',
   documentType: '',
   warehouseName: '',

@@ -44,6 +44,15 @@ import java.util.stream.Collectors;
 @RequiredArgsConstructor
 public class SalesDetailQueryServiceImpl implements SalesDetailQueryService {
 
+    /** Phase B 回查表头时每批 IN 的 id 数。PostgreSQL 的 PreparedStatement 参数上限是 65535，必须分批 */
+    private static final int HEADER_IN_BATCH = 5000;
+
+    /**
+     * 命中单据数上限。超过就直接拒绝并提示缩小范围 —— 否则要多轮 IN 查询 + 内存组装，
+     * 接口会被拖到十几秒（2026-10-05 实测无日期条件时命中 11 万张单据、耗时 22 秒）。
+     */
+    private static final int MAX_CANDIDATE_DOCS = 50000;
+
     private final SaleOutboundMapper outboundMapper;
     private final SaleOutboundItemMapper outboundItemMapper;
     /** 来源订单主数据（来源订单日期 / 所属行业类别） */
@@ -93,17 +102,33 @@ public class SalesDetailQueryServiceImpl implements SalesDetailQueryService {
                 .filter(Objects::nonNull)
                 .collect(Collectors.toCollection(LinkedHashSet::new));
 
+        // 命中过多先拦下：不拦的话后面要多轮 IN + 内存组装，接口会卡十几秒。
+        // 明确提示「缩小范围」比让用户等 20 秒后拿个 400 好。
+        if (candidateIds.size() > MAX_CANDIDATE_DOCS) {
+            throw cn.aiedge.common.exception.BusinessException.badRequest("命中单据过多（" + candidateIds.size()
+                    + " 张，上限 " + MAX_CANDIDATE_DOCS + "），请先选择日期区间或补充筛选条件后再查询");
+        }
+
         // ═══ Phase B: 查询表头，应用表头级过滤 ═══
-        LambdaQueryWrapper<SaleOutbound> headerWrapper = new LambdaQueryWrapper<>();
-        headerWrapper.eq(SaleOutbound::getDeleted, 0);
-        headerWrapper.in(SaleOutbound::getId, candidateIds);
-        applyHeaderFilters(headerWrapper, dto);
-        List<SaleOutbound> headers = outboundMapper.selectList(headerWrapper);
-        if (headers.isEmpty()) {
+        // 分批 IN：candidateIds 在无日期条件时可达上万，而 PostgreSQL 的 PreparedStatement
+        // 参数上限是 65535 —— 一次性 IN 会直接抛
+        // "PreparedStatement can have at most 65,535 parameters"（实测单次 112,051 个参数）。
+        Map<Long, SaleOutbound> headerMap = new java.util.LinkedHashMap<>();
+        List<Long> candidateIdList = new java.util.ArrayList<>(candidateIds);
+        for (int i = 0; i < candidateIdList.size(); i += HEADER_IN_BATCH) {
+            List<Long> slice = candidateIdList.subList(i, Math.min(i + HEADER_IN_BATCH, candidateIdList.size()));
+            LambdaQueryWrapper<SaleOutbound> headerWrapper = new LambdaQueryWrapper<>();
+            headerWrapper.eq(SaleOutbound::getDeleted, 0);
+            headerWrapper.in(SaleOutbound::getId, slice);
+            applyHeaderFilters(headerWrapper, dto);
+            for (SaleOutbound header : outboundMapper.selectList(headerWrapper)) {
+                headerMap.putIfAbsent(header.getId(), header);
+            }
+        }
+        if (headerMap.isEmpty()) {
             return List.of();
         }
-        Map<Long, SaleOutbound> headerMap = headers.stream()
-                .collect(Collectors.toMap(SaleOutbound::getId, o -> o, (a, b) -> a));
+        List<SaleOutbound> headers = new java.util.ArrayList<>(headerMap.values());
 
         // ═══ Phase C: 主数据派生列回填 + 逐行组装 ═══
         Map<Long, LocalDate> orderDateById = orderDateByOrderId(headers);
