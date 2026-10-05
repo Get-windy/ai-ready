@@ -56,7 +56,7 @@ public class PurchaseReturnServiceImpl extends ServiceImpl<PurchaseReturnMapper,
     }
 
     @Override
-    public Page<PurchaseReturn> pageList(String keyword, Long supplierId, Long orderId, Long warehouseId, Integer status, Integer settleStatus, int pageNum, int pageSize) {
+    public Page<PurchaseReturn> pageList(String keyword, Long supplierId, Long orderId, Long warehouseId, Integer status, Integer settleStatus, String dateStart, String dateEnd, int pageNum, int pageSize) {
         LambdaQueryWrapper<PurchaseReturn> wrapper = new LambdaQueryWrapper<>();
         wrapper.eq(PurchaseReturn::getDeleted, 0);
         if (keyword != null && !keyword.isEmpty()) {
@@ -91,12 +91,18 @@ public class PurchaseReturnServiceImpl extends ServiceImpl<PurchaseReturnMapper,
         if (settleStatus != null) {
             wrapper.eq(PurchaseReturn::getSettleStatus, settleStatus);
         }
+        // 单据日期区间：return_date 是业务日期（DATE 类型），
+        // 不能用 create_time —— 外链同步批量导入时 create_time 是导入时刻，按它筛会把历史单据算到导入日。
+        LocalDate start = parseDate(dateStart);
+        LocalDate end = parseDate(dateEnd);
+        wrapper.ge(start != null, PurchaseReturn::getReturnDate, start)
+                .le(end != null, PurchaseReturn::getReturnDate, end);
         wrapper.orderByDesc(PurchaseReturn::getCreateTime);
         return page(new Page<>(pageNum, pageSize), wrapper);
     }
 
     @Override
-    public List<PurchaseReturn> exportList(String keyword, Long supplierId, Long orderId, Long warehouseId, Integer status) {
+    public List<PurchaseReturn> exportList(String keyword, Long supplierId, Long orderId, Long warehouseId, Integer status, Integer settleStatus, String dateStart, String dateEnd) {
         LambdaQueryWrapper<PurchaseReturn> wrapper = new LambdaQueryWrapper<>();
         wrapper.eq(PurchaseReturn::getDeleted, 0);
         if (keyword != null && !keyword.isEmpty()) {
@@ -128,8 +134,28 @@ public class PurchaseReturnServiceImpl extends ServiceImpl<PurchaseReturnMapper,
         if (status != null) {
             wrapper.eq(PurchaseReturn::getStatus, status);
         }
+        if (settleStatus != null) {
+            wrapper.eq(PurchaseReturn::getSettleStatus, settleStatus);
+        }
+        // 与列表页同口径：导出同样按单据日期 return_date 过滤（非 create_time）
+        LocalDate start = parseDate(dateStart);
+        LocalDate end = parseDate(dateEnd);
+        wrapper.ge(start != null, PurchaseReturn::getReturnDate, start)
+                .le(end != null, PurchaseReturn::getReturnDate, end);
         wrapper.orderByDesc(PurchaseReturn::getCreateTime);
         return baseMapper.selectList(wrapper);
+    }
+
+    /** 宽松解析前端传来的 yyyy-MM-dd；空串/格式非法一律忽略该边界，避免筛选条件整体报错 */
+    private LocalDate parseDate(String dateStr) {
+        if (dateStr == null || dateStr.isEmpty()) {
+            return null;
+        }
+        try {
+            return LocalDate.parse(dateStr);
+        } catch (Exception e) {
+            return null;
+        }
     }
 
     @Override

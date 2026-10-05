@@ -47,9 +47,13 @@ public class PurchaseReturnController {
             @Parameter(description = "仓库ID") @RequestParam(required = false) Long warehouseId,
             @Parameter(description = "状态") @RequestParam(required = false) Integer status,
             @Parameter(description = "结算状态") @RequestParam(required = false) Integer settleStatus,
+            // 日期区间按「单据日期 return_date」过滤（不是 create_time：外链同步批量导入时 create_time 是导入时刻，用它筛选会失真）。
+            // 参数名沿用前端已发起的 dateStart/dateEnd（yyyy-MM-dd）。
+            @Parameter(description = "单据日期起(yyyy-MM-dd)") @RequestParam(required = false) String dateStart,
+            @Parameter(description = "单据日期止(yyyy-MM-dd,含当天)") @RequestParam(required = false) String dateEnd,
             @Parameter(description = "页码") @RequestParam(defaultValue = "1") int pageNum,
             @Parameter(description = "每页数量") @RequestParam(defaultValue = "10") int pageSize) {
-        Page<PurchaseReturn> page = purchaseReturnService.pageList(keyword, supplierId, purchaseOrderId, warehouseId, status, settleStatus, pageNum, pageSize);
+        Page<PurchaseReturn> page = purchaseReturnService.pageList(keyword, supplierId, purchaseOrderId, warehouseId, status, settleStatus, dateStart, dateEnd, pageNum, pageSize);
         Page<PurchaseReturnVO> voPage = new Page<>(pageNum, pageSize, page.getTotal());
         voPage.setRecords(page.getRecords().stream().map(this::convertToVO).collect(Collectors.toList()));
         return voPage;
@@ -202,8 +206,12 @@ public class PurchaseReturnController {
             @Parameter(description = "供应商ID") @RequestParam(required = false) Long supplierId,
             @Parameter(description = "源订单ID") @RequestParam(required = false) Long purchaseOrderId,
             @Parameter(description = "仓库ID") @RequestParam(required = false) Long warehouseId,
-            @Parameter(description = "状态") @RequestParam(required = false) Integer status) {
-        return purchaseReturnService.exportList(keyword, supplierId, purchaseOrderId, warehouseId, status).stream()
+            @Parameter(description = "状态") @RequestParam(required = false) Integer status,
+            @Parameter(description = "结算状态") @RequestParam(required = false) Integer settleStatus,
+            // 导出与列表同口径：同样按「单据日期 return_date」区间过滤（非 create_time）
+            @Parameter(description = "单据日期起(yyyy-MM-dd)") @RequestParam(required = false) String dateStart,
+            @Parameter(description = "单据日期止(yyyy-MM-dd,含当天)") @RequestParam(required = false) String dateEnd) {
+        return purchaseReturnService.exportList(keyword, supplierId, purchaseOrderId, warehouseId, status, settleStatus, dateStart, dateEnd).stream()
                 .map(this::convertToVO).collect(Collectors.toList());
     }
 

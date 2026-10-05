@@ -11,9 +11,9 @@ public interface PurchaseReturnService extends IService<PurchaseReturn> {
 
     PurchaseReturn getByReturnNo(String returnNo);
 
-    Page<PurchaseReturn> pageList(String keyword, Long supplierId, Long orderId, Long warehouseId, Integer status, Integer settleStatus, int pageNum, int pageSize);
+    Page<PurchaseReturn> pageList(String keyword, Long supplierId, Long orderId, Long warehouseId, Integer status, Integer settleStatus, String dateStart, String dateEnd, int pageNum, int pageSize);
 
-    List<PurchaseReturn> exportList(String keyword, Long supplierId, Long orderId, Long warehouseId, Integer status);
+    List<PurchaseReturn> exportList(String keyword, Long supplierId, Long orderId, Long warehouseId, Integer status, Integer settleStatus, String dateStart, String dateEnd);
 
     List<PurchaseReturn> listBySupplierId(Long supplierId);
 
