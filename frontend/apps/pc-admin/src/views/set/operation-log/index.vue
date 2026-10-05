@@ -515,8 +515,11 @@ const LOGIN_RESULT_OPTIONS = [
   { label: '失败', value: 1 },
 ]
 
-/** 「清理历史日志」的保留天数：与后端 /clear 默认值一致（后端 <7 天直接拒绝） */
-const CLEAR_RETAIN_DAYS = 90
+/**
+ * 「清理历史日志」的保留天数：与后端 /clear 的默认值保持一致，避免前后端口径分叉。
+ * 后端下限为 30 天（2026-10-05 用户裁定由 180 降为 30；小于该值直接拒绝，防 days=0 清空整表）。
+ */
+const CLEAR_RETAIN_DAYS = 30
 
 /**
  * 两个 Tab 的列配置 storage-key（必须不同值：切 Tab 即换 key，列显隐互不影响）。
@@ -938,7 +941,7 @@ async function handleDetail(record: OperLogRow) {
  * 清理历史日志（语义订正）：
  * 后端 `DELETE /log/clear?days=N` **只删 oper_time 早于 N 天前的记录，不是「清空所有」**。
  * 因此这里先调 `/clear/preview` 取「将删除的条数」，在确认框里如实告知，
- * 避免历史缺陷（文案「清空所有」而实际只删 90 天前）造成的误导。
+ * 避免历史缺陷（文案「清空所有」而实际只删 N 天前）造成的误导。
  */
 async function handleClear() {
   if (activeTab.value !== 'oper') return

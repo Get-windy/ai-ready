@@ -121,9 +121,9 @@ export const logApi = {
 
   /**
    * 清理历史日志（**只删 oper_time 早于 now()-days 的记录，不是清空全部**）。
-   * 后端 `days < 7` 直接拒绝。
+   * 后端 `days < 30` 直接拒绝（下限保护，防 days=0 清空整表）。
    */
-  clearLogs(days = 90): Promise<any> {
+  clearLogs(days = 30): Promise<any> {
     return request.delete(`/log/clear?days=${days}`)
   },
 

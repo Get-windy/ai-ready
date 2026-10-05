@@ -90,11 +90,15 @@ public class SysLogStubController {
     /**
      * 「清理历史日志」的最短保留天数保护：小于该值一律拒绝，避免误删近期日志。
      *
-     * <p>⚠️ 2026-10-01 审计 B6：原值为 7，是「180 天下限」之外最宽的一条旁路
-     * （本端点直连 mapper 删除 sys_oper_log，绕过了 SysOperLogServiceImpl 的 180 天校验）。
-     * 现统一到与 SysOperLogServiceImpl / AuditLogServiceImpl 一致的 180 天。</p>
+     * <p>2026-10-01 审计 B6 曾把它从 7 提到 180 —— 本端点直连 mapper 删除 {@code sys_oper_log}，
+     * 绕过了 {@code SysOperLogServiceImpl} 的校验，是当时最宽的一条旁路。</p>
+     *
+     * <p>⚠️ 2026-10-05 用户裁定：随 {@code SysOperLogServiceImpl.MIN_RETENTION_DAYS} 一起
+     * 由 180 降为 30（取舍与等保代价见该常量的注释）。两处必须同值，否则又会分叉出一条旁路。</p>
+     *
+     * <p>下限本身保留：拦的是 days=0（等价于清空整表）这类误操作。</p>
      */
-    private static final int MIN_RETAIN_DAYS = 180;
+    private static final int MIN_RETAIN_DAYS = 30;
 
     /** 单次导出最大条数（防止一次性拉爆内存） */
     private static final int MAX_EXPORT_ROWS = 10000;
@@ -177,7 +181,7 @@ public class SysLogStubController {
     @Operation(summary = "清理前预览：返回「保留 days 天」将删除的日志条数（供前端如实展示）")
     @GetMapping("/clear/preview")
     @SaCheckPermission("log:oper:delete")
-    public Result<Integer> clearPreview(@RequestParam(defaultValue = "180") int days) {
+    public Result<Integer> clearPreview(@RequestParam(defaultValue = "30") int days) {
         if (days < MIN_RETAIN_DAYS) {
             return Result.fail("日志保留天数不能少于" + MIN_RETAIN_DAYS + "天");
         }
@@ -199,7 +203,7 @@ public class SysLogStubController {
     @DeleteMapping("/clear")
     @SaCheckPermission("log:oper:delete")
     public Result<Integer> clearLogs(
-            @RequestParam(defaultValue = "180") int days) {
+            @RequestParam(defaultValue = "30") int days) {
         if (days < MIN_RETAIN_DAYS) {
             return Result.fail("日志保留天数不能少于" + MIN_RETAIN_DAYS + "天");
         }

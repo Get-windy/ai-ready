@@ -138,9 +138,9 @@ public class LogManageController {
     }
 
     @DeleteMapping("/oper/clean")
-    @Operation(summary = "清理历史操作日志（保留期不得少于 180 天，等保要求留存≥6个月）")
+    @Operation(summary = "清理历史操作日志（保留期不得少于 30 天）")
     @SaCheckPermission("log:oper:delete")
-    public Result<Integer> cleanOperLogs(@RequestParam(defaultValue = "180") int days) {
+    public Result<Integer> cleanOperLogs(@RequestParam(defaultValue = "30") int days) {
         return Result.ok(operLogService.cleanLogs(days));
     }
 
