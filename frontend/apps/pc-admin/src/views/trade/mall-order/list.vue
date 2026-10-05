@@ -1448,8 +1448,9 @@ const pagination = reactive({ current: 1, pageSize: 20, total: 0 })
 const docQuery = reactive<Record<string, any>>({})
 const detailQuery = reactive<Record<string, any>>({})
 // 两个 Tab 均默认近 7 天：不带日期后端会全表扫
-const docDateRange = ref<[string, string] | undefined>([dayjs().subtract(7, 'day').format('YYYY-MM-DD'), dayjs().format('YYYY-MM-DD')])
-const detailDateRange = ref<[string, string] | undefined>([dayjs().subtract(7, 'day').format('YYYY-MM-DD'), dayjs().format('YYYY-MM-DD')])
+// 日期默认口径统一：subtract(7) → subtract(6)（含今日共 7 天）
+const docDateRange = ref<[string, string] | undefined>([dayjs().subtract(6, 'day').format('YYYY-MM-DD'), dayjs().format('YYYY-MM-DD')])
+const detailDateRange = ref<[string, string] | undefined>([dayjs().subtract(6, 'day').format('YYYY-MM-DD'), dayjs().format('YYYY-MM-DD')])
 const docShipDateStart = ref<string | undefined>()
 const docShipDateEnd = ref<string | undefined>()
 const docAuditTime = ref<string | undefined>()

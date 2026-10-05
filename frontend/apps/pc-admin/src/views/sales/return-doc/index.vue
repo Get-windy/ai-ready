@@ -352,7 +352,8 @@ const searchParams = reactive({
   generateType: undefined as string | undefined,
   printCount: undefined as number | undefined,
   showRedFlush: false,
-  startDate: dayjs().subtract(7, 'day').format('YYYY-MM-DD'),
+  // 日期默认口径统一：subtract(7) → subtract(6)（含今日共 7 天）
+  startDate: dayjs().subtract(6, 'day').format('YYYY-MM-DD'),
   endDate: dayjs().format('YYYY-MM-DD'),
 })
 

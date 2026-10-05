@@ -395,7 +395,8 @@ const searchForm = reactive<{
   channel?: string
 }>({
   // 默认近 7 天：不带日期会全表扫
-  dateRange: [dayjs().subtract(7, 'day').startOf('day').format('YYYY-MM-DD HH:mm:ss'), dayjs().endOf('day').format('YYYY-MM-DD HH:mm:ss')]
+  // 日期默认口径统一：subtract(7) → subtract(6)（含今日共 7 天）
+  dateRange: [dayjs().subtract(6, 'day').startOf('day').format('YYYY-MM-DD HH:mm:ss'), dayjs().endOf('day').format('YYYY-MM-DD HH:mm:ss')]
 })
 
 // ── Tab1 列（8 列 + 行号 + 勾选 + 操作） ──
@@ -550,7 +551,7 @@ function handleSearch() {
 
 function handleReset() {
   // 默认近 7 天：不带日期会全表扫（重置恢复默认，而非清空）
-  Object.assign(searchForm, { status: undefined, refundNo: undefined, dateRange: [dayjs().subtract(7, 'day').startOf('day').format('YYYY-MM-DD HH:mm:ss'), dayjs().endOf('day').format('YYYY-MM-DD HH:mm:ss')], channel: undefined })
+  Object.assign(searchForm, { status: undefined, refundNo: undefined, dateRange: [dayjs().subtract(6, 'day').startOf('day').format('YYYY-MM-DD HH:mm:ss'), dayjs().endOf('day').format('YYYY-MM-DD HH:mm:ss')], channel: undefined })
   pagination.current = 1
   refreshAll()
 }

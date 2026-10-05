@@ -645,7 +645,8 @@ const searchForm = reactive({
   keyword: '' as string,
 })
 // 默认近 7 天：不带日期会全表扫
-const timeRange = ref<[string, string] | undefined>([dayjs().subtract(7, 'day').startOf('day').format('YYYY-MM-DD HH:mm:ss'), dayjs().endOf('day').format('YYYY-MM-DD HH:mm:ss')])
+// 日期默认口径统一：subtract(7) → subtract(6)（含今日共 7 天）
+const timeRange = ref<[string, string] | undefined>([dayjs().subtract(6, 'day').startOf('day').format('YYYY-MM-DD HH:mm:ss'), dayjs().endOf('day').format('YYYY-MM-DD HH:mm:ss')])
 
 // 自动刷新（默认关闭）
 const autoRefreshOn = ref(false)
@@ -934,7 +935,7 @@ function handleReset() {
   searchForm.status = undefined
   searchForm.keyword = ''
   // 默认近 7 天：不带日期会全表扫（重置后同样恢复默认，不能清空）
-  timeRange.value = [dayjs().subtract(7, 'day').startOf('day').format('YYYY-MM-DD HH:mm:ss'), dayjs().endOf('day').format('YYYY-MM-DD HH:mm:ss')]
+  timeRange.value = [dayjs().subtract(6, 'day').startOf('day').format('YYYY-MM-DD HH:mm:ss'), dayjs().endOf('day').format('YYYY-MM-DD HH:mm:ss')]
   pagination.current = 1
   loadTable()
 }

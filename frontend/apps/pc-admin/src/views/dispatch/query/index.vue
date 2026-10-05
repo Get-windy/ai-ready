@@ -1164,7 +1164,8 @@ onMounted(() => {
   // 默认「近一周」（对标默认快捷段）
   setQuickDate('lastWeek', false)
   // 默认近 7 天：不带日期会全表扫
-  const createStart = dayjs().subtract(7, 'day')
+  // 日期默认口径统一：subtract(7) → subtract(6)（含今日共 7 天）
+  const createStart = dayjs().subtract(6, 'day')
   const createEnd = dayjs()
   createTimeRange.value = [createStart, createEnd]
   searchParams.createTimeStart = createStart.format('YYYY-MM-DD')

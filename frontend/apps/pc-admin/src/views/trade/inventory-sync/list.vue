@@ -331,7 +331,8 @@ const tableData = ref<InventorySyncRecord[]>([])
 const selectedRowKeys = ref<Array<number | string>>([])
 const pagination = reactive({ current: 1, pageSize: 20, total: 0 })
 // 默认近 7 天：不带日期会全表扫
-const timeRange = ref<[string, string] | undefined>([dayjs().subtract(7, 'day').startOf('day').format('YYYY-MM-DD HH:mm:ss'), dayjs().endOf('day').format('YYYY-MM-DD HH:mm:ss')])
+// 日期默认口径统一：subtract(7) → subtract(6)（含今日共 7 天）
+const timeRange = ref<[string, string] | undefined>([dayjs().subtract(6, 'day').startOf('day').format('YYYY-MM-DD HH:mm:ss'), dayjs().endOf('day').format('YYYY-MM-DD HH:mm:ss')])
 
 const searchForm = reactive<{
   channelCode?: string
@@ -470,7 +471,7 @@ function handleReset() {
     syncType: undefined, syncStatus: undefined, errorCategory: undefined
   })
   // 默认近 7 天：不带日期会全表扫（重置恢复默认，而非清空）
-  timeRange.value = [dayjs().subtract(7, 'day').startOf('day').format('YYYY-MM-DD HH:mm:ss'), dayjs().endOf('day').format('YYYY-MM-DD HH:mm:ss')]
+  timeRange.value = [dayjs().subtract(6, 'day').startOf('day').format('YYYY-MM-DD HH:mm:ss'), dayjs().endOf('day').format('YYYY-MM-DD HH:mm:ss')]
   pagination.current = 1
   fetchData()
 }

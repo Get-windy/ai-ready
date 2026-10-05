@@ -218,7 +218,8 @@ function getVoucherTypeText(t: string): string {
 const loading = ref(false)
 const tableData = ref<any[]>([])
 
-const dateRange = ref<[any, any] | null>([dayjs().subtract(7, 'day'), dayjs()])
+// 日期默认口径统一：subtract(7) → subtract(6)（含今日共 7 天）
+const dateRange = ref<[any, any] | null>([dayjs().subtract(6, 'day'), dayjs()])
 
 // ═══ 搜索参数 ═══
 const search = reactive<any>({
@@ -234,7 +235,7 @@ const search = reactive<any>({
   prepBy: '',
   verifyBy: '',
   showRed: false,
-  startDate: dayjs().subtract(7, 'day').format('YYYY-MM-DD'),
+  startDate: dayjs().subtract(6, 'day').format('YYYY-MM-DD'),
   endDate: dayjs().format('YYYY-MM-DD'),
 })
 

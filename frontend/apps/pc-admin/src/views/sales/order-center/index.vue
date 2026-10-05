@@ -309,7 +309,8 @@ const mainTab = ref(mainTabFromQuery())
 watch(() => route.query.tab, () => { mainTab.value = mainTabFromQuery() })
 const subTab = ref('byDoc')
 const dateShortcut = ref('thisWeek')
-const dateRange = ref<[Dayjs, Dayjs] | null>([dayjs().subtract(7, 'day'), dayjs()])
+// 日期默认口径统一：subtract(7) → subtract(6)（含今日共 7 天）
+const dateRange = ref<[Dayjs, Dayjs] | null>([dayjs().subtract(6, 'day'), dayjs()])
 
 // ═══ 搜索 ═══
 const searchForm = reactive<Record<string, any>>({})

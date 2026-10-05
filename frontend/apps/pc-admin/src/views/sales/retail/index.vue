@@ -339,7 +339,8 @@ const hasError = ref(false)
 const tableData = ref<any[]>([])
 
 // ═══ 日期范围 ═══
-const dateRange = ref<[Dayjs, Dayjs] | null>([dayjs().subtract(7, 'day'), dayjs()])
+// 日期默认口径统一：subtract(7) → subtract(6)（含今日共 7 天）
+const dateRange = ref<[Dayjs, Dayjs] | null>([dayjs().subtract(6, 'day'), dayjs()])
 
 // ═══ 搜索参数 ═══
 const searchParams = reactive({
@@ -363,7 +364,7 @@ const searchParams = reactive({
   extText3: '',
   printCount: '',
   showRedFlush: false,
-  startDate: dayjs().subtract(7, 'day').format('YYYY-MM-DD'),
+  startDate: dayjs().subtract(6, 'day').format('YYYY-MM-DD'),
   endDate: dayjs().format('YYYY-MM-DD'),
 })
 
@@ -766,8 +767,8 @@ function handleReset() {
     extNum1: '', extNum2: '', extText1: '', extText2: '', extText3: '',
     showRedFlush: false,
   })
-  dateRange.value = [dayjs().subtract(7, 'day'), dayjs()]
-  searchParams.startDate = dayjs().subtract(7, 'day').format('YYYY-MM-DD')
+  dateRange.value = [dayjs().subtract(6, 'day'), dayjs()]
+  searchParams.startDate = dayjs().subtract(6, 'day').format('YYYY-MM-DD')
   searchParams.endDate = dayjs().format('YYYY-MM-DD')
   pagination.current = 1
   fetchData()

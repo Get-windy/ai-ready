@@ -226,12 +226,13 @@ const detailActionRef = ref<HTMLElement | null>(null)
 const { span: docActionSpan } = useAutoGridSpan(docActionRef, docGridRef)
 const { span: detailActionSpan } = useAutoGridSpan(detailActionRef, detailGridRef)
 
-const dateRange = ref<[Dayjs, Dayjs] | null>([dayjs().subtract(7, 'day'), dayjs()])
+// 日期默认口径统一：subtract(7) → subtract(6)（含今日共 7 天）
+const dateRange = ref<[Dayjs, Dayjs] | null>([dayjs().subtract(6, 'day'), dayjs()])
 const searchParams = reactive({
   keyword: '', warehouseName: '', customerName: '', carrierName: '', remark: '',
   productName: '', productCode: '', productStatus: undefined as number | undefined,
   status: undefined as number | undefined,
-  startDate: dayjs().subtract(7, 'day').format('YYYY-MM-DD'),
+  startDate: dayjs().subtract(6, 'day').format('YYYY-MM-DD'),
   endDate: dayjs().format('YYYY-MM-DD'),
 })
 

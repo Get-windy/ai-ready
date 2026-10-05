@@ -419,7 +419,8 @@ const activeMainTab = defineModel<string>('activeMainTab', { default: 'all' })
 const activeSubTab = defineModel<string>('activeSubTab', { default: 'byDoc' })
 const dateShortcut = defineModel<string>('dateShortcut', { default: 'thisWeek2' })
 const dateRange = defineModel<[Dayjs, Dayjs] | null>('dateRange', {
-  default: () => [dayjs().subtract(7, 'day'), dayjs()],
+  // 日期默认口径统一：subtract(7) → subtract(6)（含今日共 7 天）
+  default: () => [dayjs().subtract(6, 'day'), dayjs()],
 })
 const searchValues = defineModel<Record<string, any>>('searchValues', { default: () => ({}) })
 const pageCurrent = defineModel<number>('pageCurrent', { default: 1 })

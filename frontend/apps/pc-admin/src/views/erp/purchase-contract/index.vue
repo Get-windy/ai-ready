@@ -452,7 +452,8 @@ const queryParams = reactive({
   contractTitle: '',
   contractStatus: undefined as ContractStatus | undefined,
   // 默认近 7 天：不带日期后端会全表扫
-  dateStart: dayjs().subtract(7, 'day').format('YYYY-MM-DD'),
+  // 日期默认口径统一：subtract(7) → subtract(6)（含今日共 7 天）
+  dateStart: dayjs().subtract(6, 'day').format('YYYY-MM-DD'),
   dateEnd: dayjs().format('YYYY-MM-DD'),
 })
 

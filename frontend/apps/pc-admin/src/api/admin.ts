@@ -166,8 +166,17 @@ export interface SlowQueryItem {
 }
 
 export const slowQueryApi = {
-  /** 慢查询分页（dataSourceId/page/pageSize） */
-  page(params?: { dataSourceId?: number; page?: number; pageSize?: number }): Promise<AdminPage<SlowQueryItem>> {
+  /** 慢查询分页（关键字/耗时/执行时间已下推后端；执行时间按业务列 query_time 过滤） */
+  page(params?: {
+    dataSourceId?: number
+    keyword?: string
+    /** 耗时阈值(ms)：>0 为严格大于 */
+    threshold?: number
+    dateStart?: string
+    dateEnd?: string
+    page?: number
+    pageSize?: number
+  }): Promise<AdminPage<SlowQueryItem>> {
     return request.get('/data-source/slow-query/list', params)
   },
   /** 慢查询全量导出（{success, records, total}，拦截器按 records+total 透传） */
@@ -201,8 +210,14 @@ export interface BackupRecordItem {
 }
 
 export const backupApi = {
-  /** 备份记录分页（dataSourceId/page/pageSize） */
-  page(params?: { dataSourceId?: number; page?: number; pageSize?: number }): Promise<AdminPage<BackupRecordItem>> {
+  /** 备份记录分页（时间范围已下推后端，按业务列 start_time 过滤） */
+  page(params?: {
+    dataSourceId?: number
+    dateStart?: string
+    dateEnd?: string
+    page?: number
+    pageSize?: number
+  }): Promise<AdminPage<BackupRecordItem>> {
     return request.get('/data-source/backup/list', params)
   },
   /** 创建备份（backupName/backupType 可空，后端有默认值；后端异步执行 pg_dump） */

@@ -27,8 +27,10 @@
               />
             </template>
             <template v-else-if="item.type === 'date-range'">
+              <!-- 统一 value-format，避免手动选日期时把 Dayjs 对象塞进请求参数（后端要 YYYY-MM-DD 字符串） -->
               <a-range-picker
                 v-model:value="searchForm[item.name]"
+                value-format="YYYY-MM-DD"
                 :placeholder="['开始日期', '结束日期']"
                 size="small"
                 style="min-width: 220px"
@@ -119,8 +121,10 @@
               />
             </template>
             <template v-else-if="item.type === 'date-range'">
+              <!-- 统一 value-format，避免手动选日期时把 Dayjs 对象塞进请求参数（后端要 YYYY-MM-DD 字符串） -->
               <a-range-picker
                 v-model:value="searchForm[item.name]"
+                value-format="YYYY-MM-DD"
                 size="small"
                 style="width: 100%"
               />

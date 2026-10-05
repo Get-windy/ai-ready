@@ -438,7 +438,8 @@ function handlePurchase() {
 onMounted(() => {
   loadCategoryTree()
   loadWarehouses()
-  const start = dayjs().subtract(7, 'day')
+  // 日期默认口径统一：subtract(7) → subtract(6)（含今日共 7 天）
+  const start = dayjs().subtract(6, 'day')
   const end = dayjs()
   dateRange.value = [start, end]
   searchParams.startDate = start.format('YYYY-MM-DD')

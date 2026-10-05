@@ -332,10 +332,11 @@ const searchParams = reactive<Record<string, any>>({
   status: undefined,
   reconciliationType: '',
   // 默认近 7 天：不带日期后端会全表扫（仅对账单 Tab 有该筛选）
-  startDateStart: dayjs().subtract(7, 'day').format('YYYY-MM-DD'),
+  // 日期默认口径统一：subtract(7) → subtract(6)（含今日共 7 天）
+  startDateStart: dayjs().subtract(6, 'day').format('YYYY-MM-DD'),
   startDateEnd: dayjs().format('YYYY-MM-DD'),
 })
-const rangeValue = reactive<Record<string, [Dayjs, Dayjs] | null>>({ period: [dayjs().subtract(7, 'day'), dayjs()] })
+const rangeValue = reactive<Record<string, [Dayjs, Dayjs] | null>>({ period: [dayjs().subtract(6, 'day'), dayjs()] })
 
 const currentSearchFields = computed(() => (activeTab.value === 'difference' ? DIFF_SEARCH_FIELDS : DOC_SEARCH_FIELDS))
 const visibleSearchFields = computed(() => {

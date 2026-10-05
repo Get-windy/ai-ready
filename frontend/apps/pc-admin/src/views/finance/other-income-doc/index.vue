@@ -306,8 +306,9 @@ const detailActionRef = ref<HTMLElement | null>(null)
 const { span: docActionSpan } = useAutoGridSpan(docActionRef, docGridRef)
 const { span: detailActionSpan } = useAutoGridSpan(detailActionRef, detailGridRef)
 
-const docDateRange = ref<[any, any] | null>([dayjs().subtract(7, 'day'), dayjs()])
-const detailDateRange = ref<[any, any] | null>([dayjs().subtract(7, 'day'), dayjs()])
+// 日期默认口径统一：subtract(7) → subtract(6)（含今日共 7 天）
+const docDateRange = ref<[any, any] | null>([dayjs().subtract(6, 'day'), dayjs()])
+const detailDateRange = ref<[any, any] | null>([dayjs().subtract(6, 'day'), dayjs()])
 
 // ═══ 搜索参数（按单据） ═══
 const docSearch = reactive<any>({
@@ -321,7 +322,7 @@ const docSearch = reactive<any>({
   status: undefined,
   remark: '',
   showRed: false,
-  startDate: dayjs().subtract(7, 'day').format('YYYY-MM-DD'),
+  startDate: dayjs().subtract(6, 'day').format('YYYY-MM-DD'),
   endDate: dayjs().format('YYYY-MM-DD'),
 })
 
@@ -337,7 +338,7 @@ const detailSearch = reactive<any>({
   status: undefined,
   remark: '',
   showRed: false,
-  startDate: dayjs().subtract(7, 'day').format('YYYY-MM-DD'),
+  startDate: dayjs().subtract(6, 'day').format('YYYY-MM-DD'),
   endDate: dayjs().format('YYYY-MM-DD'),
 })
 

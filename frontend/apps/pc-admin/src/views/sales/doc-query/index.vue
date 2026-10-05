@@ -1177,7 +1177,8 @@ onMounted(() => {
   loadSchemes()
   loadSavedPageConfig()
   // 默认近 7 天：不带日期会全表扫
-  const sourceOrderStart = dayjs().subtract(7, 'day')
+  // 日期默认口径统一：subtract(7) → subtract(6)（含今日共 7 天）
+  const sourceOrderStart = dayjs().subtract(6, 'day')
   const sourceOrderEnd = dayjs()
   sourceOrderDateRange.value = [sourceOrderStart, sourceOrderEnd]
   searchParams.sourceOrderStartDate = sourceOrderStart.format('YYYY-MM-DD')

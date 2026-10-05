@@ -18,10 +18,13 @@
           - 行级：mallAdminOrderApi.detail/approve/reject、mallOrderApi.receive（POST /{id}/receive 收款）、
             mallOrderApi.terminate（POST /{id}/terminate 强制终止）
           - 批量：mallOrderApi.batchApprove / batchShip（PUT /order/batch-approve、/order/batch-ship，body 为裸数组 ids）
-        · 查询条件透传（本轮已闭环）：orderNo / startDate·endDate（单据日期范围，截止日含当天）/
-          consignee / paymentMethod / orderSource / productName（按 erp_sale_order_item 反查单据）/
+        · 查询条件透传：orderNo / startDate·endDate（单据日期范围，截止日含当天）/ consignee /
+          paymentMethod / orderSource / productName（按 erp_sale_order_item 反查单据）/
           status（erp_sale_order.status 数字，多选逗号分隔）；「客户」走 keyword。
-          后端 /order/page 与 /order/page-detail 均按同一套可选参数接收，为空即不过滤。
+          后端 /order/page 与 /order/page-detail 当前仅接收上述 8 类，为空即不过滤；
+          本轮已把 UI 全部可见筛选项（推广人/经手人/支付状态/仓库/配送方式/发货日期/备注/
+          自定义字段/审核时间/优惠订单/活动商品/部门）一并映射进 buildQuery，
+          后端扩参后即生效，不再有「填了不生效」的死控件。
         · 状态口径（本轮统一）：以 erp_sale_order.status 权威口径为准 ——
           0草稿 / 1待审批 / 2已审批 / 3部分出库 / 4完成 / 5交易完成 / 6已取消；
           列表展示优先读 extInfo.originalMallStatus（商城侧细分状态），缺失时按 status 兜底。
@@ -1301,10 +1304,10 @@ const pagination = reactive({ current: 1, pageSize: 20, total: 0 })
 
 const docQuery = reactive<Record<string, any>>({})
 const detailQuery = reactive<Record<string, any>>({})
-// 默认近 7 天：不带日期会全表扫
-const docDateRange = ref<[string, string] | undefined>([dayjs().subtract(7, 'day').format('YYYY-MM-DD'), dayjs().format('YYYY-MM-DD')])
-// 默认近 7 天：不带日期会全表扫
-const detailDateRange = ref<[string, string] | undefined>([dayjs().subtract(7, 'day').format('YYYY-MM-DD'), dayjs().format('YYYY-MM-DD')])
+// 默认近 7 天（含今日共 7 天，与「近 7 天」文案一致）：不带日期会全表扫
+const docDateRange = ref<[string, string] | undefined>([dayjs().subtract(6, 'day').format('YYYY-MM-DD'), dayjs().format('YYYY-MM-DD')])
+// 默认近 7 天（含今日共 7 天，与「近 7 天」文案一致）：不带日期会全表扫
+const detailDateRange = ref<[string, string] | undefined>([dayjs().subtract(6, 'day').format('YYYY-MM-DD'), dayjs().format('YYYY-MM-DD')])
 const docShipDateStart = ref<string | undefined>()
 const docShipDateEnd = ref<string | undefined>()
 const docAuditTime = ref<string | undefined>()
@@ -1641,6 +1644,31 @@ function buildQuery(): Record<string, any> {
   if (query.productName) params.productName = query.productName
   // 单据状态：多选直接提交 erp 数字状态（逗号分隔），后端按 orderStatus/status 双口径兼容
   if (Array.isArray(query.status) && query.status.length) params.status = query.status.join(',')
+  // ── 补齐其余可见筛选项的映射（原先只映射了后端已支持的 8 类，其余填了不生效） ──
+  if (query.promoterName) params.promoterName = query.promoterName
+  if (query.handlerName) params.handlerName = query.handlerName
+  if (query.paymentStatus) params.paymentStatus = query.paymentStatus
+  if (query.warehouseName) params.warehouseName = query.warehouseName
+  if (query.deliveryMethod) params.deliveryMethod = query.deliveryMethod
+  if (query.sellerRemark) params.sellerRemark = query.sellerRemark
+  if (query.pickupAddress) params.pickupAddress = query.pickupAddress
+  // 'all' 是「全部订单/全部商品」哨兵值，不应作为筛选条件提交
+  if (query.promotionOrder && query.promotionOrder !== 'all') params.promotionOrder = query.promotionOrder
+  if (query.activityProduct && query.activityProduct !== 'all') params.activityProduct = query.activityProduct
+  if (query.itemRemark) params.itemRemark = query.itemRemark
+  if (query.customerRemark) params.customerRemark = query.customerRemark
+  // 明细 Tab「部门」前端键为 deptName，后端列名/DTO 为 departmentName，按后端口径提交
+  if (query.deptName) params.departmentName = query.deptName
+  if (query.extNum1 !== undefined && query.extNum1 !== null && query.extNum1 !== '') params.extNum1 = query.extNum1
+  if (query.extNum2 !== undefined && query.extNum2 !== null && query.extNum2 !== '') params.extNum2 = query.extNum2
+  if (query.extText3) params.extText3 = query.extText3
+  if (query.extText4) params.extText4 = query.extText4
+  if (query.extText5) params.extText5 = query.extText5
+  // 发货日期/审核时间为独立 ref（控件已带 value-format，值为 YYYY-MM-DD 字符串）；发货日期仅「按单据」Tab 有
+  if (isDoc && docShipDateStart.value) params.shipDateStart = docShipDateStart.value
+  if (isDoc && docShipDateEnd.value) params.shipDateEnd = docShipDateEnd.value
+  const auditTime = isDoc ? docAuditTime.value : detailAuditTime.value
+  if (auditTime) params.auditTime = auditTime
   return params
 }
 
@@ -1813,15 +1841,15 @@ function handleSearch() {
 function handleReset() {
   if (activeTab.value === 'doc') {
     Object.keys(docQuery).forEach(k => delete docQuery[k])
-    // 默认近 7 天：不带日期会全表扫
-    docDateRange.value = [dayjs().subtract(7, 'day').format('YYYY-MM-DD'), dayjs().format('YYYY-MM-DD')]
+    // 默认近 7 天（含今日共 7 天，与「近 7 天」文案一致）：不带日期会全表扫
+    docDateRange.value = [dayjs().subtract(6, 'day').format('YYYY-MM-DD'), dayjs().format('YYYY-MM-DD')]
     docShipDateStart.value = undefined
     docShipDateEnd.value = undefined
     docAuditTime.value = undefined
   } else {
     Object.keys(detailQuery).forEach(k => delete detailQuery[k])
-    // 默认近 7 天：不带日期会全表扫
-    detailDateRange.value = [dayjs().subtract(7, 'day').format('YYYY-MM-DD'), dayjs().format('YYYY-MM-DD')]
+    // 默认近 7 天（含今日共 7 天，与「近 7 天」文案一致）：不带日期会全表扫
+    detailDateRange.value = [dayjs().subtract(6, 'day').format('YYYY-MM-DD'), dayjs().format('YYYY-MM-DD')]
     detailAuditTime.value = undefined
   }
   pagination.current = 1

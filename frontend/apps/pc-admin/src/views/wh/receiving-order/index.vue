@@ -198,9 +198,10 @@ const showPageConfig = ref(false)
 // ═══ 搜索参数 ═══
 const searchParams = reactive<any>({
   keyword: '', productName: '', batchNo: '', sourceType: undefined, status: undefined, warehouseName: '',
-  startDate: dayjs().subtract(7, 'day').format('YYYY-MM-DD'), endDate: dayjs().format('YYYY-MM-DD'),
+  // 日期默认口径统一：subtract(7) → subtract(6)（含今日共 7 天）
+  startDate: dayjs().subtract(6, 'day').format('YYYY-MM-DD'), endDate: dayjs().format('YYYY-MM-DD'),
 })
-const dateRange = ref<[Dayjs, Dayjs] | null>([dayjs().subtract(7, 'day'), dayjs()])
+const dateRange = ref<[Dayjs, Dayjs] | null>([dayjs().subtract(6, 'day'), dayjs()])
 
 // ═══ 分页 ═══
 const pagination = reactive({ current: 1, pageSize: 20, total: 0 })

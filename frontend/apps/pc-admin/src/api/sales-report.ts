@@ -104,18 +104,41 @@ export type CardFilterKey = 'amount' | 'orders' | 'customers' | 'growth' | null
 
 // ── API 方法 ──────────────────────────────────────────────
 
+/**
+ * 统一日期参数命名。
+ *
+ * 页面与子组件有的传 `dateRange` 数组、有的传 `startDate/endDate`，
+ * 而后端 MetricsController 接收 `dateStart/dateEnd`（与全站列表接口口径一致）。
+ * 在 API 层归一一次，避免每个调用点各写一遍、也避免「前端发了日期但后端收不到」。
+ */
+function normalizeDateParams(params?: Record<string, unknown>): Record<string, unknown> {
+  const p: Record<string, unknown> = { ...(params || {}) }
+  const dr = p.dateRange
+  if (Array.isArray(dr) && dr.length === 2) {
+    p.dateStart = dr[0]
+    p.dateEnd = dr[1]
+  } else {
+    if (p.startDate != null) p.dateStart = p.startDate
+    if (p.endDate != null) p.dateEnd = p.endDate
+  }
+  delete p.dateRange
+  delete p.startDate
+  delete p.endDate
+  return p
+}
+
 export const salesReportApi = {
   getStatistics(params?: Record<string, unknown>): Promise<ApiResponse<SalesStats>> {
-    return request.get('/erp/metrics/dashboard', params)
+    return request.get('/erp/metrics/dashboard', normalizeDateParams(params))
   },
   getCustomerRanking(params?: Record<string, unknown>): Promise<ApiResponse<CustomerRankItem[]>> {
-    return request.get('/erp/metrics/history', { ...params, type: 'customer_ranking' })
+    return request.get('/erp/metrics/history', { ...normalizeDateParams(params), type: 'customer_ranking' })
   },
   getProductRanking(params?: Record<string, unknown>): Promise<ApiResponse<ProductRankItem[]>> {
-    return request.get('/erp/metrics/history', { ...params, type: 'product_ranking' })
+    return request.get('/erp/metrics/history', { ...normalizeDateParams(params), type: 'product_ranking' })
   },
   getSalesTrend(params?: Record<string, unknown>): Promise<ApiResponse<TrendData[]>> {
-    return request.get('/erp/metrics/type/sales', params)
+    return request.get('/erp/metrics/type/sales', normalizeDateParams(params))
   },
   /**
    * 导出报表数据（服务端导出，可能不支持所有格式）

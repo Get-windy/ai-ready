@@ -1348,11 +1348,12 @@ const searchParams = reactive<Record<string, any>>({
   certType: undefined,
   cardType: undefined, onlyBlocked: undefined,
   // 默认近 7 天：不带日期会全表扫
-  startDate: dayjs().subtract(7, 'day').format('YYYY-MM-DD'),
+  // 日期默认口径统一：subtract(7) → subtract(6)（含今日共 7 天）
+  startDate: dayjs().subtract(6, 'day').format('YYYY-MM-DD'),
   endDate: dayjs().format('YYYY-MM-DD'),
 })
 // 默认近 7 天：不带日期会全表扫（控件无 value-format，用 Dayjs 对象）
-const dateRange = ref<[Dayjs, Dayjs] | null>([dayjs().subtract(7, 'day'), dayjs()])
+const dateRange = ref<[Dayjs, Dayjs] | null>([dayjs().subtract(6, 'day'), dayjs()])
 
 function handleDateChange(dates: [Dayjs, Dayjs] | null) {
   if (dates && dates.length === 2) {
@@ -1433,9 +1434,9 @@ function resetSearchParams() {
     searchParams[k] = typeof searchParams[k] === 'boolean' ? false : undefined
   })
   // 默认近 7 天：不带日期会全表扫
-  searchParams.startDate = dayjs().subtract(7, 'day').format('YYYY-MM-DD')
+  searchParams.startDate = dayjs().subtract(6, 'day').format('YYYY-MM-DD')
   searchParams.endDate = dayjs().format('YYYY-MM-DD')
-  dateRange.value = [dayjs().subtract(7, 'day'), dayjs()]
+  dateRange.value = [dayjs().subtract(6, 'day'), dayjs()]
 }
 
 function handleTabChange(key: string) {

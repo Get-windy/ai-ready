@@ -429,9 +429,10 @@ const searchForm = reactive({
   vehicleId: undefined as number | undefined,
   status: [] as string[],
   // 默认近 7 天：不带日期会全表扫
-  planDate: [dayjs().subtract(7, 'day').format('YYYY-MM-DD'), dayjs().format('YYYY-MM-DD')],
+  // 日期默认口径统一：subtract(7) → subtract(6)（含今日共 7 天）
+  planDate: [dayjs().subtract(6, 'day').format('YYYY-MM-DD'), dayjs().format('YYYY-MM-DD')],
   // 默认近 7 天：不带日期会全表扫（与控件 value-format 对齐，含时分秒）
-  createTime: [dayjs().subtract(7, 'day').format('YYYY-MM-DD HH:mm:ss'), dayjs().format('YYYY-MM-DD HH:mm:ss')],
+  createTime: [dayjs().subtract(6, 'day').format('YYYY-MM-DD HH:mm:ss'), dayjs().format('YYYY-MM-DD HH:mm:ss')],
   showCancelled: false,
 })
 

@@ -816,12 +816,13 @@ const search = reactive<{
   linkStatus: null,
   status: null,
   // 默认近 7 天：不带日期会全表扫
-  startDate: dayjs().subtract(7, 'day').format('YYYY-MM-DD'),
+  // 日期默认口径统一：subtract(7) → subtract(6)（含今日共 7 天）
+  startDate: dayjs().subtract(6, 'day').format('YYYY-MM-DD'),
   endDate: dayjs().format('YYYY-MM-DD'),
 })
 
 // 默认近 7 天：不带日期会全表扫
-const createTimeRange = ref<[Dayjs, Dayjs] | null>([dayjs().subtract(7, 'day'), dayjs()])
+const createTimeRange = ref<[Dayjs, Dayjs] | null>([dayjs().subtract(6, 'day'), dayjs()])
 
 function handleDateChange(dates: [Dayjs, Dayjs] | null) {
   if (dates?.length === 2) {
@@ -906,9 +907,9 @@ function handleReset() {
   search.linkStatus = null
   search.status = null
   // 默认近 7 天：不带日期会全表扫
-  search.startDate = dayjs().subtract(7, 'day').format('YYYY-MM-DD')
+  search.startDate = dayjs().subtract(6, 'day').format('YYYY-MM-DD')
   search.endDate = dayjs().format('YYYY-MM-DD')
-  createTimeRange.value = [dayjs().subtract(7, 'day'), dayjs()]
+  createTimeRange.value = [dayjs().subtract(6, 'day'), dayjs()]
   handleSearch()
 }
 

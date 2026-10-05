@@ -226,12 +226,12 @@ const PAGE_CONFIG_STORAGE_KEY = 'quality-defect-page-config'
 // ── 查询/表格状态 ──
 const searchParams = reactive<any>({
   bizNo: '', inspectionId: '', defectType: '', defectLevel: '', status: '', handlerName: '',
-  // 默认近 7 天：不带日期会全表扫（fetchData 读的是这两个字符串，必须与默认区间同步，否则首屏仍不带日期）
-  createTimeStart: dayjs().subtract(7, 'day').format('YYYY-MM-DD'),
+  // 默认近 7 天（含今日共 7 天，与「近 7 天」文案一致）：不带日期会全表扫（fetchData 读的是这两个字符串，必须与默认区间同步，否则首屏仍不带日期）
+  createTimeStart: dayjs().subtract(6, 'day').format('YYYY-MM-DD'),
   createTimeEnd: dayjs().format('YYYY-MM-DD'),
 })
-// 默认近 7 天：不带日期会全表扫
-const createDateRange = ref<[Dayjs, Dayjs] | null>([dayjs().subtract(7, 'day'), dayjs()])
+// 默认近 7 天（含今日共 7 天，与「近 7 天」文案一致）：不带日期会全表扫
+const createDateRange = ref<[Dayjs, Dayjs] | null>([dayjs().subtract(6, 'day'), dayjs()])
 const pagination = reactive({ current: 1, pageSize: 20, total: 0 })
 const billPagination = computed(() => ({ current: pagination.current, pageSize: pagination.pageSize, total: pagination.total }))
 const tableData = ref<any[]>([])
@@ -247,18 +247,25 @@ function handleDateChange(dates: any) {
   }
 }
 
+// 统一构造筛选参数（不含分页）：列表与导出共用，避免导出绕过当前查询条件
+function buildFilterParams(): Record<string, any> {
+  const params: Record<string, any> = {}
+  if (searchParams.bizNo) params.bizNo = searchParams.bizNo
+  if (searchParams.inspectionId) params.inspectionId = searchParams.inspectionId
+  if (searchParams.defectType) params.defectType = searchParams.defectType
+  if (searchParams.defectLevel) params.defectLevel = searchParams.defectLevel
+  if (searchParams.status) params.status = searchParams.status
+  if (searchParams.handlerName) params.handlerName = searchParams.handlerName
+  if (searchParams.createTimeStart) params.createTimeStart = searchParams.createTimeStart
+  if (searchParams.createTimeEnd) params.createTimeEnd = searchParams.createTimeEnd
+  return params
+}
+
 async function fetchData() {
   loading.value = true
   try {
-    const params: any = { pageNum: pagination.current, pageSize: pagination.pageSize }
-    if (searchParams.bizNo) params.bizNo = searchParams.bizNo
-    if (searchParams.inspectionId) params.inspectionId = searchParams.inspectionId
-    if (searchParams.defectType) params.defectType = searchParams.defectType
-    if (searchParams.defectLevel) params.defectLevel = searchParams.defectLevel
-    if (searchParams.status) params.status = searchParams.status
-    if (searchParams.handlerName) params.handlerName = searchParams.handlerName
-    if (searchParams.createTimeStart) params.createTimeStart = searchParams.createTimeStart
-    if (searchParams.createTimeEnd) params.createTimeEnd = searchParams.createTimeEnd
+    // 列表 = 分页 + 筛选（筛选走 buildFilterParams，与导出同源）
+    const params: any = { pageNum: pagination.current, pageSize: pagination.pageSize, ...buildFilterParams() }
     const res: any = await qualityDefectHandleApi.page(params)
     tableData.value = res?.records || []
     pagination.total = Number(res?.total) || 0
@@ -271,10 +278,10 @@ async function fetchData() {
 function handleSearch() { pagination.current = 1; fetchData() }
 function handleReset() {
   searchParams.bizNo = ''; searchParams.inspectionId = ''; searchParams.defectType = ''; searchParams.defectLevel = ''; searchParams.status = ''; searchParams.handlerName = ''
-  // 重置恢复默认近 7 天：不带日期会全表扫
-  searchParams.createTimeStart = dayjs().subtract(7, 'day').format('YYYY-MM-DD')
+  // 重置恢复默认近 7 天（含今日共 7 天，与「近 7 天」文案一致）：不带日期会全表扫
+  searchParams.createTimeStart = dayjs().subtract(6, 'day').format('YYYY-MM-DD')
   searchParams.createTimeEnd = dayjs().format('YYYY-MM-DD')
-  createDateRange.value = [dayjs().subtract(7, 'day'), dayjs()]
+  createDateRange.value = [dayjs().subtract(6, 'day'), dayjs()]
   handleSearch()
 }
 function handlePageChange(p: any) { pagination.current = p.current; pagination.pageSize = p.pageSize; fetchData() }
@@ -430,7 +437,8 @@ function getExportValue(record: any, key: string) {
 }
 async function handleExport() {
   try {
-    const res: any = await qualityDefectHandleApi.page({ pageNum: 1, pageSize: 9999 })
+    // 导出复用列表同一套筛选条件（分页取全量上限），避免导出为全量、与页面所见不一致
+    const res: any = await qualityDefectHandleApi.page({ pageNum: 1, pageSize: 9999, ...buildFilterParams() })
     const rows = res?.records || []
     const exportCols = columns.filter(c => c.key && c.key !== 'action')
     const headers = exportCols.map(c => c.title)

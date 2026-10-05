@@ -56,13 +56,13 @@
           </a-space>
         </template>
 
-        <!-- ═══ 查询区（数据源走后端；备份名称/状态/时间范围后端不支持，走本地过滤） ═══ -->
+        <!-- ═══ 查询区（数据源 + 时间范围走后端；备份名称/状态后端不支持，走本地过滤） ═══ -->
         <template #search-fields>
           <div class="search-area">
             <div class="search-row">
               <template v-if="isQueryFieldVisible('backupName')">
                 <span class="search-label">备份名称</span>
-                <!-- 后端 /list 只有 dataSourceId/page/pageSize 三个入参 → 本项为本地模糊过滤 -->
+                <!-- 后端 /list 无名称入参 → 本项为本地模糊过滤（时间/数据源已下推后端） -->
                 <a-input
                   v-model:value="searchForm.backupName"
                   placeholder="请输入备份名称（本地过滤）"
@@ -100,7 +100,7 @@
               </template>
               <template v-if="isQueryFieldVisible('timeRange')">
                 <span class="search-label">时间范围</span>
-                <!-- 后端 /list 无时间入参 → 本地按 startTime（缺失时兜底 createTime）过滤 -->
+                <!-- 时间范围下推后端 /list?dateStart=&dateEnd=（按业务列 start_time 过滤） -->
                 <a-range-picker
                   v-model:value="searchForm.timeRange"
                   size="small"
@@ -471,24 +471,19 @@ const searchForm = reactive({
   dataSourceId: undefined as number | undefined,
   status: undefined as string | undefined,
   // 默认近 7 天：不带日期会全表扫（本页 picker 无 value-format，值为 dayjs 对象）
-  timeRange: [dayjs().subtract(7, 'day'), dayjs()] as [Dayjs, Dayjs] | undefined,
+  // 日期默认口径统一：subtract(7) → subtract(6)（含今日共 7 天）
+  timeRange: [dayjs().subtract(6, 'day'), dayjs()] as [Dayjs, Dayjs] | undefined,
 })
 
 const dataSourceOptions = computed(() => dataSources.value.map(ds => ({ label: ds.name, value: ds.id })))
 
-// ═══ 本地过滤（备份名称 / 状态 / 时间范围 —— 后端 /list 不支持这三个参数） ═══
+// ═══ 本地过滤（备份名称 / 状态 —— 这两项后端 /list 不支持，且已在内存中取全量；
+//     时间范围已改为下推后端，见 fetchAllRows 的 dateParams） ═══
 const filteredRows = computed(() => {
   const kw = searchForm.backupName.trim().toLowerCase()
-  const range = searchForm.timeRange
   return allRows.value.filter((r) => {
     if (kw && !String(r.backupName || '').toLowerCase().includes(kw)) return false
     if (searchForm.status && r.status !== searchForm.status) return false
-    if (range && range.length === 2) {
-      // 后端 startTime 恒有值；仍兜底 createTime，避免历史数据缺列时被误过滤
-      const t = dayjs(r.startTime || r.createTime)
-      if (!t.isValid()) return false
-      if (t.isBefore(range[0].startOf('day')) || t.isAfter(range[1].endOf('day'))) return false
-    }
     return true
   })
 })
@@ -560,9 +555,15 @@ async function fetchAllRows(): Promise<BackupRecordItem[]> {
   const PAGE_SIZE = 200
   const MAX_PAGES = 20
   const rows: BackupRecordItem[] = []
+  // 时间范围已下推后端（后端按业务列 start_time 过滤），避免日期筛选只作用于已拉取的当页
+  const dateParams = {
+    dateStart: searchForm.timeRange?.[0] ? dayjs(searchForm.timeRange[0]).format('YYYY-MM-DD') : undefined,
+    dateEnd: searchForm.timeRange?.[1] ? dayjs(searchForm.timeRange[1]).format('YYYY-MM-DD') : undefined,
+  }
   for (let page = 1; page <= MAX_PAGES; page++) {
     const res: any = await backupApi.page({
       dataSourceId: searchForm.dataSourceId,
+      ...dateParams,
       page,
       pageSize: PAGE_SIZE,
     })
@@ -616,7 +617,7 @@ function handleReset() {
   searchForm.dataSourceId = undefined
   searchForm.status = undefined
   // 默认近 7 天：不带日期会全表扫（重置后同样恢复默认，不能清空）
-  searchForm.timeRange = [dayjs().subtract(7, 'day'), dayjs()]
+  searchForm.timeRange = [dayjs().subtract(6, 'day'), dayjs()]
   pagination.current = 1
   fetchList()
 }

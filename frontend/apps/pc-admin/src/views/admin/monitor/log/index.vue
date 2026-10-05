@@ -615,8 +615,8 @@ const structuredStats = ref<StructuredLogStats>({})
 const structuredLogDirectory = ref('')
 const structuredListError = ref('')
 const structuredForm = reactive({
-  // 默认近 7 天：不带日期会全表扫
-  dateRange: [dayjs().subtract(7, 'day').format('YYYY-MM-DD'), dayjs().format('YYYY-MM-DD')] as [string, string] | undefined,
+  // 默认近 7 天（含今日共 7 天，与「近 7 天」文案一致）：不带日期会全表扫
+  dateRange: [dayjs().subtract(6, 'day').format('YYYY-MM-DD'), dayjs().format('YYYY-MM-DD')] as [string, string] | undefined,
   level: undefined as string | undefined,
   logger: '',
   keyword: '',
@@ -821,8 +821,8 @@ function handleReset() {
     loadErrorList()
     return
   }
-  // 默认近 7 天：不带日期会全表扫（重置后同样恢复默认，不能清空）
-  structuredForm.dateRange = [dayjs().subtract(7, 'day').format('YYYY-MM-DD'), dayjs().format('YYYY-MM-DD')]
+  // 默认近 7 天（含今日共 7 天，与「近 7 天」文案一致）：不带日期会全表扫（重置后同样恢复默认，不能清空）
+  structuredForm.dateRange = [dayjs().subtract(6, 'day').format('YYYY-MM-DD'), dayjs().format('YYYY-MM-DD')]
   structuredForm.level = undefined
   structuredForm.logger = ''
   structuredForm.keyword = ''

@@ -317,7 +317,8 @@ const showPageConfig = ref(false)
 const selectedRows = ref<any[]>([])
 
 // ═══ 日期范围 ═══
-const documentDateRange = ref<[Dayjs, Dayjs] | null>([dayjs().subtract(7, 'day'), dayjs()])
+// 日期默认口径统一：subtract(7) → subtract(6)（含今日共 7 天）
+const documentDateRange = ref<[Dayjs, Dayjs] | null>([dayjs().subtract(6, 'day'), dayjs()])
 
 // ═══ 搜索参数 ═══
 const searchParams = reactive<any>({
@@ -337,7 +338,7 @@ const searchParams = reactive<any>({
   issuedByName: '',
   overdueDays: '',
   showNoSettle: false,
-  dateStart: dayjs().subtract(7, 'day').format('YYYY-MM-DD'),
+  dateStart: dayjs().subtract(6, 'day').format('YYYY-MM-DD'),
   dateEnd: dayjs().format('YYYY-MM-DD'),
 })
 

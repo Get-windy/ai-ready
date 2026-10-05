@@ -1332,7 +1332,8 @@ const tableData = ref<DmsPayment[]>([])
 const ledgerStat = ref<Record<string, any>>({})
 const ledgerPage = reactive({ current: 1, pageSize: 20, total: 0 })
 // 默认近 7 天：不带日期会全表扫
-const ledgerRange = ref<[Dayjs, Dayjs] | null>([dayjs().subtract(7, 'day'), dayjs()])
+// 日期默认口径统一：subtract(7) → subtract(6)（含今日共 7 天）
+const ledgerRange = ref<[Dayjs, Dayjs] | null>([dayjs().subtract(6, 'day'), dayjs()])
 const selectedRows = ref<DmsPayment[]>([])
 const ledgerQuery = reactive<Record<string, any>>({
   keyword: '', paymentType: undefined, payChannel: undefined,
@@ -1386,7 +1387,7 @@ function handleLedgerReset() {
     status: undefined, handoverStatus: undefined, overdueOnly: false,
   })
   // 默认近 7 天：不带日期会全表扫
-  ledgerRange.value = [dayjs().subtract(7, 'day'), dayjs()]
+  ledgerRange.value = [dayjs().subtract(6, 'day'), dayjs()]
   handleLedgerSearch()
 }
 function handleLedgerPageChange(page: number, size: number) {
@@ -1410,7 +1411,7 @@ const unpaidData = ref<DmsPayment[]>([])
 const unpaidStatData = ref<Record<string, any>>({})
 const unpaidPage = reactive({ current: 1, pageSize: 20, total: 0 })
 // 默认近 7 天：不带日期会全表扫
-const unpaidRange = ref<[Dayjs, Dayjs] | null>([dayjs().subtract(7, 'day'), dayjs()])
+const unpaidRange = ref<[Dayjs, Dayjs] | null>([dayjs().subtract(6, 'day'), dayjs()])
 const unpaidQuery = reactive<Record<string, any>>({ taskNo: '', customerName: '' })
 
 function unpaidParams(current: number, size: number) {
@@ -1452,7 +1453,7 @@ function handleUnpaidSearch() {
 function handleUnpaidReset() {
   Object.assign(unpaidQuery, { taskNo: '', customerName: '' })
   // 默认近 7 天：不带日期会全表扫
-  unpaidRange.value = [dayjs().subtract(7, 'day'), dayjs()]
+  unpaidRange.value = [dayjs().subtract(6, 'day'), dayjs()]
   handleUnpaidSearch()
 }
 function handleUnpaidPageChange(page: number, size: number) {
@@ -1491,7 +1492,7 @@ const flowData = ref<PaymentFlow[]>([])
 const flowStatData = ref<Record<string, any>>({})
 const flowPage = reactive({ current: 1, pageSize: 20, total: 0 })
 // 默认近 7 天：不带日期会全表扫
-const flowRange = ref<[Dayjs, Dayjs] | null>([dayjs().subtract(7, 'day'), dayjs()])
+const flowRange = ref<[Dayjs, Dayjs] | null>([dayjs().subtract(6, 'day'), dayjs()])
 const flowQuery = reactive<Record<string, any>>({ channelCode: '', tradeNo: '', matchStatus: undefined })
 
 function flowParams(current: number, size: number) {
@@ -1539,7 +1540,7 @@ function handleFlowSearch() {
 function handleFlowReset() {
   Object.assign(flowQuery, { channelCode: '', tradeNo: '', matchStatus: undefined })
   // 默认近 7 天：不带日期会全表扫
-  flowRange.value = [dayjs().subtract(7, 'day'), dayjs()]
+  flowRange.value = [dayjs().subtract(6, 'day'), dayjs()]
   handleFlowSearch()
 }
 function handleFlowPageChange(page: number, size: number) {
@@ -1997,7 +1998,7 @@ async function submitFlowImport() {
 // ═══ 对账 ═══
 const showReconcile = ref(false)
 const reconcileForm = reactive<{ range: [Dayjs, Dayjs] | null; channelCode: string }>({
-  range: [dayjs().subtract(7, 'day'), dayjs()],
+  range: [dayjs().subtract(6, 'day'), dayjs()],
   channelCode: '',
 })
 const reconcileResult = ref<Record<string, any> | null>(null)

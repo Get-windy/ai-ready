@@ -1385,7 +1385,8 @@ const allQuery = reactive({
   keyword: '',
   address: '',
   // 默认近 7 天：不带日期会全表扫
-  createTimeStart: dayjs().subtract(7, 'day').format('YYYY-MM-DD') as any,
+  // 日期默认口径统一：subtract(7) → subtract(6)（含今日共 7 天）
+  createTimeStart: dayjs().subtract(6, 'day').format('YYYY-MM-DD') as any,
   // 默认近 7 天：不带日期会全表扫
   createTimeEnd: dayjs().format('YYYY-MM-DD') as any,
   lastTradeStart: undefined as any,

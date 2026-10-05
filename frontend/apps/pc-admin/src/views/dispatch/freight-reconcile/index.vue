@@ -269,7 +269,8 @@ function removeRule(record: any) {
 const rec = ref<Record<string, any>>({})
 const recCarrierId = ref<number | string | undefined>()
 // 默认近 7 天：不带日期会全表扫
-const recRange = ref<any>([dayjs().subtract(7, 'day').format('YYYY-MM-DD'), dayjs().format('YYYY-MM-DD')])
+// 日期默认口径统一：subtract(7) → subtract(6)（含今日共 7 天）
+const recRange = ref<any>([dayjs().subtract(6, 'day').format('YYYY-MM-DD'), dayjs().format('YYYY-MM-DD')])
 const selectedPkgIds = ref<any[]>([])
 const recColumns = [
   { title: '订单编号', dataIndex: 'orderNo', key: 'orderNo', width: 160 },

@@ -343,7 +343,8 @@ const pagination = reactive({
 const searchForm = reactive<SearchParams>({
   keyword: '',
   // 默认近 7 天：不带日期会全表扫
-  dateRange: [dayjs().subtract(7, 'day'), dayjs()]
+  // 日期默认口径统一：subtract(7) → subtract(6)（含今日共 7 天）
+  dateRange: [dayjs().subtract(6, 'day'), dayjs()]
 })
 
 const searchFields: any = [
@@ -407,17 +408,14 @@ async function fetchData(): Promise<void> {
       params.dateEnd = dayjs(searchForm.dateRange[1]).format('YYYY-MM-DD')
     }
 
-    if (activeTab.value === 'application') {
-      const res = await feeApplicationApi.page(params)
-      const data = res.data
-      dataList.value = data.records || []
-      pagination.total = data.total || 0
-    } else {
-      const res = await feeReimbursementApi.page(params)
-      const data = res.data
-      dataList.value = data.records || []
-      pagination.total = data.total || 0
-    }
+    // 响应拦截器会把后端 {code,data:{records,total}} 解包成 {records,total}，
+    // 因此 records/total 优先直接从 res 取（此前只读 res.data 拿不到分页结果），并保留 res.data 兜底。
+    const res: any = activeTab.value === 'application'
+      ? await feeApplicationApi.page(params)
+      : await feeReimbursementApi.page(params)
+    const pageBody: any = res?.records !== undefined ? res : (res?.data || {})
+    dataList.value = pageBody.records || []
+    pagination.total = pageBody.total || 0
     lastUpdateTime.value = new Date().toLocaleString('zh-CN')
     autoRefreshCountdown.value = 300
   } catch (err: unknown) {
@@ -448,9 +446,11 @@ async function fetchStats(): Promise<void> {
       feeApplicationApi.page({ ...pageParams, status: 'REJECTED' }),
       feeReimbursementApi.page({ ...pageParams, status: 'REJECTED' })
     ])
-    stats.pendingCount = (pendingApp.data.total || 0) + (pendingReimb.data.total || 0)
-    stats.approvedCount = (approvedApp.data.total || 0) + (approvedReimb.data.total || 0)
-    stats.rejectedCount = (rejectedApp.data.total || 0) + (rejectedReimb.data.total || 0)
+    // 同上：拦截器已解包，total 直接在 res 上，res.data 仅作兜底
+    const getTotal = (res: any) => res?.total ?? res?.data?.total ?? 0
+    stats.pendingCount = getTotal(pendingApp) + getTotal(pendingReimb)
+    stats.approvedCount = getTotal(approvedApp) + getTotal(approvedReimb)
+    stats.rejectedCount = getTotal(rejectedApp) + getTotal(rejectedReimb)
     stats.totalCount = stats.pendingCount + stats.approvedCount + stats.rejectedCount
     // 金额统计由各自业务接口返回，此处使用简化的计数展示
   } catch {
@@ -470,7 +470,7 @@ function handleSearch(formData: SearchParams): void {
   const next = { ...formData }
   // SearchBar 重置后表单日期为空，这里再兜一次；默认近 7 天：不带日期会全表扫
   if (!next.dateRange || next.dateRange.length !== 2) {
-    next.dateRange = [dayjs().subtract(7, 'day'), dayjs()]
+    next.dateRange = [dayjs().subtract(6, 'day'), dayjs()]
   }
   Object.assign(searchForm, next)
   pagination.current = 1
@@ -480,7 +480,7 @@ function handleSearch(formData: SearchParams): void {
 function handleReset(): void {
   searchForm.keyword = ''
   // 默认近 7 天：不带日期会全表扫
-  searchForm.dateRange = [dayjs().subtract(7, 'day'), dayjs()]
+  searchForm.dateRange = [dayjs().subtract(6, 'day'), dayjs()]
   pagination.current = 1
   fetchData()
 }

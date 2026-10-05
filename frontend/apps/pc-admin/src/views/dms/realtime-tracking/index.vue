@@ -487,7 +487,8 @@ const searchForm = reactive({
 })
 // 默认近 7 天：不带日期会全表扫（与控件 value-format 对齐，含时分秒）
 const replayRange = ref<[string, string] | undefined>([
-  dayjs().subtract(7, 'day').format('YYYY-MM-DD HH:mm:ss'),
+  // 日期默认口径统一：subtract(7) → subtract(6)（含今日共 7 天）
+  dayjs().subtract(6, 'day').format('YYYY-MM-DD HH:mm:ss'),
   dayjs().format('YYYY-MM-DD HH:mm:ss'),
 ])
 
@@ -612,7 +613,7 @@ function handleReset() {
   searchForm.onlineOnly = false
   // 默认近 7 天：不带日期会全表扫（与控件 value-format 对齐，含时分秒）
   replayRange.value = [
-    dayjs().subtract(7, 'day').format('YYYY-MM-DD HH:mm:ss'),
+    dayjs().subtract(6, 'day').format('YYYY-MM-DD HH:mm:ss'),
     dayjs().format('YYYY-MM-DD HH:mm:ss'),
   ]
   panelKey.value = 'ALL'

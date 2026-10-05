@@ -809,7 +809,8 @@ const searchForm = reactive({
   keyword: '',
   brand: '',
   // 默认近 7 天：不带日期会全表扫
-  createTimeStart: dayjs().subtract(7, 'day').format('YYYY-MM-DD'),
+  // 日期默认口径统一：subtract(7) → subtract(6)（含今日共 7 天）
+  createTimeStart: dayjs().subtract(6, 'day').format('YYYY-MM-DD'),
   createTimeEnd: dayjs().format('YYYY-MM-DD'),
   // 对标默认「已启用」
   status: 'ENABLED' as string,

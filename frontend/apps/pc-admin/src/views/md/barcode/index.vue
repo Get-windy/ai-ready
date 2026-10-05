@@ -401,7 +401,8 @@ const searchForm = reactive({
   status: 'ENABLED' as string,
   createTimeOp: '>=' as string,
   // 默认近 7 天：不带日期会全表扫
-  createTimeStart: dayjs().subtract(7, 'day') as any,
+  // 日期默认口径统一：subtract(7) → subtract(6)（含今日共 7 天）
+  createTimeStart: dayjs().subtract(6, 'day') as any,
   purchaseDateOp: '>=' as string,
   purchaseDateStart: null as any,
 })

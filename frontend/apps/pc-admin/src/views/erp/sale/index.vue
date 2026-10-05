@@ -242,7 +242,8 @@ const tenantId = computed(() => userStore?.tenantId || 1)
 const mainTab = ref('all')
 const subTab = ref('byDoc')
 const dateShortcut = ref('thisWeek2')
-const dateRange = ref<[Dayjs, Dayjs] | null>([dayjs().subtract(7, 'day'), dayjs()])
+// 日期默认口径统一：subtract(7) → subtract(6)（含今日共 7 天）
+const dateRange = ref<[Dayjs, Dayjs] | null>([dayjs().subtract(6, 'day'), dayjs()])
 const timeChartMode = ref('day')
 
 // ═══ 搜索表单 ═══

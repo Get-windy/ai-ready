@@ -507,7 +507,8 @@ const searchForm = reactive({
   deptId: undefined as number | string | undefined,
   status: undefined as string | undefined,
   // 默认近 7 天：不带日期会全表扫
-  dateRange: [dayjs().subtract(7, 'day').format('YYYY-MM-DD'), dayjs().format('YYYY-MM-DD')] as [string, string] | undefined,
+  // 日期默认口径统一：subtract(7) → subtract(6)（含今日共 7 天）
+  dateRange: [dayjs().subtract(6, 'day').format('YYYY-MM-DD'), dayjs().format('YYYY-MM-DD')] as [string, string] | undefined,
 })
 
 // ═══ 部门下拉（数据源 sys_department，HR 只读引用） ═══
@@ -589,7 +590,7 @@ function handleReset() {
   searchForm.deptId = undefined
   searchForm.status = undefined
   // 重置恢复默认近 7 天：不带日期会全表扫
-  searchForm.dateRange = [dayjs().subtract(7, 'day').format('YYYY-MM-DD'), dayjs().format('YYYY-MM-DD')]
+  searchForm.dateRange = [dayjs().subtract(6, 'day').format('YYYY-MM-DD'), dayjs().format('YYYY-MM-DD')]
   handleSearch()
 }
 

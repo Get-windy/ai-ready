@@ -854,7 +854,8 @@ const searchFields: any = [
 
 // 默认近 7 天：不带日期会全表扫
 const searchParams = ref<SalesReportQuery>({
-  dateRange: [dayjs().subtract(7, 'day').format('YYYY-MM-DD'), dayjs().format('YYYY-MM-DD')]
+  // 日期默认口径统一：subtract(7) → subtract(6)（含今日共 7 天）
+  dateRange: [dayjs().subtract(6, 'day').format('YYYY-MM-DD'), dayjs().format('YYYY-MM-DD')]
 })
 
 const activeTab = ref('statistics')
@@ -904,7 +905,7 @@ const showExportModal = ref(false)
 const exportFormat = ref<ExportFileFormat>('xlsx')
 // 默认近 7 天：不带日期会全表扫
 const exportDateRange = ref<any>([
-  dayjs().subtract(7, 'day').format('YYYY-MM-DD'),
+  dayjs().subtract(6, 'day').format('YYYY-MM-DD'),
   dayjs().format('YYYY-MM-DD')
 ])
 const exportScope = ref<'current' | 'all'>('current')
@@ -1111,7 +1112,7 @@ const handleSearch = (formData: SalesReportQuery) => {
   const next: SalesReportQuery = { ...formData }
   // 默认近 7 天：不带日期会全表扫（SearchBar 未绑定 modelValue，空表单会把默认值覆盖成空）
   if (!next.dateRange || next.dateRange.length !== 2) {
-    next.dateRange = [dayjs().subtract(7, 'day').format('YYYY-MM-DD'), dayjs().format('YYYY-MM-DD')]
+    next.dateRange = [dayjs().subtract(6, 'day').format('YYYY-MM-DD'), dayjs().format('YYYY-MM-DD')]
   }
   searchParams.value = next
   loadData()
@@ -1122,7 +1123,7 @@ const handleSearch = (formData: SalesReportQuery) => {
 const handleResetFilter = () => {
   // 重置后也恢复默认近 7 天：不带日期会全表扫
   searchParams.value = {
-    dateRange: [dayjs().subtract(7, 'day').format('YYYY-MM-DD'), dayjs().format('YYYY-MM-DD')]
+    dateRange: [dayjs().subtract(6, 'day').format('YYYY-MM-DD'), dayjs().format('YYYY-MM-DD')]
   }
   activeCardFilter.value = null
   loadData()

@@ -108,9 +108,11 @@
               allow-clear
               @change="handleFilterChange"
             />
+            <!-- 统一 value-format，避免手动选日期时把 Dayjs 对象抛给调用方（下游要 YYYY-MM-DD 字符串） -->
             <a-range-picker
               v-else-if="filter.type === 'dateRange'"
               v-model:value="filterValues[filter.key]"
+              value-format="YYYY-MM-DD"
               size="small"
               style="width: 100%"
               @change="handleFilterChange"

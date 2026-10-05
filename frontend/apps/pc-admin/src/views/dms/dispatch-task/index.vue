@@ -1073,7 +1073,8 @@ const abnormalModel = computed<string | undefined>({
 
 // 默认近 7 天：不带日期会全表扫
 const deliveryDateRange = ref<[string, string] | undefined>([
-  dayjs().subtract(7, 'day').format('YYYY-MM-DD'),
+  // 日期默认口径统一：subtract(7) → subtract(6)（含今日共 7 天）
+  dayjs().subtract(6, 'day').format('YYYY-MM-DD'),
   dayjs().format('YYYY-MM-DD'),
 ])
 const pagination = reactive({ current: 1, pageSize: 20, total: 0 })
@@ -1263,7 +1264,7 @@ function handleReset() {
   searchForm.abnormal = undefined
   // 默认近 7 天：不带日期会全表扫
   deliveryDateRange.value = [
-    dayjs().subtract(7, 'day').format('YYYY-MM-DD'),
+    dayjs().subtract(6, 'day').format('YYYY-MM-DD'),
     dayjs().format('YYYY-MM-DD'),
   ]
   sortState.field = undefined

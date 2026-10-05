@@ -712,7 +712,8 @@ const searchForm = reactive<Record<string, any>>({
   onlineStatus: undefined,
   qualifyExpireAlert: false,
   // 默认近 7 天：不带日期会全表扫（控件无 value-format，用 Dayjs 对象）
-  createTimeRange: [dayjs().subtract(7, 'day'), dayjs()],
+  // 日期默认口径统一：subtract(7) → subtract(6)（含今日共 7 天）
+  createTimeRange: [dayjs().subtract(6, 'day'), dayjs()],
 })
 
 const verifyOptions = Object.entries(RIDER_VERIFY_MAP).map(([value, item]) => ({
@@ -886,7 +887,7 @@ function handleReset() {
     onlineStatus: undefined,
     qualifyExpireAlert: false,
     // 默认近 7 天：不带日期会全表扫（控件无 value-format，用 Dayjs 对象）
-    createTimeRange: [dayjs().subtract(7, 'day'), dayjs()],
+    createTimeRange: [dayjs().subtract(6, 'day'), dayjs()],
   })
   handleSearch()
 }

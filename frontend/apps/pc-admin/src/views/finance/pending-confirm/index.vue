@@ -210,11 +210,12 @@ const selectedRows = ref<any[]>([])
 const tableRef = ref<any>()
 
 // ═══ 日期范围 ═══
-const dateRange = ref<[Dayjs, Dayjs] | null>([dayjs().subtract(7, 'day'), dayjs()])
+// 日期默认口径统一：subtract(7) → subtract(6)（含今日共 7 天）
+const dateRange = ref<[Dayjs, Dayjs] | null>([dayjs().subtract(6, 'day'), dayjs()])
 
 // ═══ 搜索参数 ═══
 const searchValues = reactive<Record<string, string>>({})
-const dateStart = ref(dayjs().subtract(7, 'day').format('YYYY-MM-DD'))
+const dateStart = ref(dayjs().subtract(6, 'day').format('YYYY-MM-DD'))
 const dateEnd = ref(dayjs().format('YYYY-MM-DD'))
 
 // ═══ 分页 ═══

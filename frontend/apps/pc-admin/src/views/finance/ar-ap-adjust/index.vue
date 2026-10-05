@@ -257,7 +257,8 @@ const actionRef = ref<HTMLElement | null>(null)
 const { span: actionSpan } = useAutoGridSpan(actionRef, gridRef)
 
 // ═══ 日期范围 ═══
-const dateRange = ref<[Dayjs, Dayjs] | null>([dayjs().subtract(7, 'day'), dayjs()])
+// 日期默认口径统一：subtract(7) → subtract(6)（含今日共 7 天）
+const dateRange = ref<[Dayjs, Dayjs] | null>([dayjs().subtract(6, 'day'), dayjs()])
 
 // ═══ 搜索参数 ═══
 const searchParams = reactive({
@@ -271,7 +272,7 @@ const searchParams = reactive({
   status: undefined as string | number | undefined,
   direction: undefined as string | number | undefined,
   showRed: false,
-  startDate: dayjs().subtract(7, 'day').format('YYYY-MM-DD'),
+  startDate: dayjs().subtract(6, 'day').format('YYYY-MM-DD'),
   endDate: dayjs().format('YYYY-MM-DD'),
 })
 

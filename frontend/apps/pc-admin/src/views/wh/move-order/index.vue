@@ -242,10 +242,11 @@ const searchParams = reactive<Record<string, any>>({
   keyword: '', status: undefined, sourceNo: '', moveType: undefined,
   assigneeName: '', productName: '', itemRemark: '',
   // 默认近 7 天：不带日期后端会全表扫
-  dateStart: dayjs().subtract(7, 'day').format('YYYY-MM-DD'),
+  // 日期默认口径统一：subtract(7) → subtract(6)（含今日共 7 天）
+  dateStart: dayjs().subtract(6, 'day').format('YYYY-MM-DD'),
   dateEnd: dayjs().format('YYYY-MM-DD'),
 })
-const dateRange = ref<[any, any] | null>([dayjs().subtract(7, 'day'), dayjs()])
+const dateRange = ref<[any, any] | null>([dayjs().subtract(6, 'day'), dayjs()])
 
 // ═══ 分页（后端 pageNum/pageSize） ═══
 const pagination = reactive({ current: 1, pageSize: 20, total: 0 })

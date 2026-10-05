@@ -592,7 +592,8 @@ const searchForm = reactive({
   editable: undefined as string | undefined,
   effect: undefined as string | undefined,
   // 默认近 7 天：不带日期会全表扫
-  updateRange: [dayjs().subtract(7, 'day').format('YYYY-MM-DD'), dayjs().format('YYYY-MM-DD')] as [string, string] | undefined,
+  // 日期默认口径统一：subtract(7) → subtract(6)（含今日共 7 天）
+  updateRange: [dayjs().subtract(6, 'day').format('YYYY-MM-DD'), dayjs().format('YYYY-MM-DD')] as [string, string] | undefined,
   configuredOnly: false,
 })
 
@@ -681,7 +682,7 @@ function handleReset() {
   searchForm.editable = undefined
   searchForm.effect = undefined
   // 默认近 7 天：不带日期会全表扫
-  searchForm.updateRange = [dayjs().subtract(7, 'day').format('YYYY-MM-DD'), dayjs().format('YYYY-MM-DD')]
+  searchForm.updateRange = [dayjs().subtract(6, 'day').format('YYYY-MM-DD'), dayjs().format('YYYY-MM-DD')]
   searchForm.configuredOnly = false
   selectedGroup.value = ''
   pagination.current = 1

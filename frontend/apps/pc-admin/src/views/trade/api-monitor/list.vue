@@ -898,9 +898,10 @@ const pagination = reactive({ current: 1, pageSize: 20, total: 0 })
 const callQuery = reactive<{ channelCode?: string; apiPath?: string; direction?: string; status?: string; keyword?: string }>({})
 const syncQuery = reactive<{ channelCode?: string; skuCode?: string; syncType?: string; syncStatus?: number; errorCategory?: string }>({})
 // 默认近 7 天：不带日期会全表扫
-const callTimeRange = ref<[string, string] | undefined>([dayjs().subtract(7, 'day').startOf('day').format('YYYY-MM-DD HH:mm:ss'), dayjs().endOf('day').format('YYYY-MM-DD HH:mm:ss')])
+// 日期默认口径统一：subtract(7) → subtract(6)（含今日共 7 天）
+const callTimeRange = ref<[string, string] | undefined>([dayjs().subtract(6, 'day').startOf('day').format('YYYY-MM-DD HH:mm:ss'), dayjs().endOf('day').format('YYYY-MM-DD HH:mm:ss')])
 // 默认近 7 天：不带日期会全表扫
-const syncTimeRange = ref<[string, string] | undefined>([dayjs().subtract(7, 'day').startOf('day').format('YYYY-MM-DD HH:mm:ss'), dayjs().endOf('day').format('YYYY-MM-DD HH:mm:ss')])
+const syncTimeRange = ref<[string, string] | undefined>([dayjs().subtract(6, 'day').startOf('day').format('YYYY-MM-DD HH:mm:ss'), dayjs().endOf('day').format('YYYY-MM-DD HH:mm:ss')])
 
 // 联调面板
 const sandboxCollapsed = ref(false)
@@ -1300,7 +1301,7 @@ function handleReset() {
     callQuery.status = undefined
     callQuery.keyword = undefined
     // 默认近 7 天：不带日期会全表扫
-    callTimeRange.value = [dayjs().subtract(7, 'day').startOf('day').format('YYYY-MM-DD HH:mm:ss'), dayjs().endOf('day').format('YYYY-MM-DD HH:mm:ss')]
+    callTimeRange.value = [dayjs().subtract(6, 'day').startOf('day').format('YYYY-MM-DD HH:mm:ss'), dayjs().endOf('day').format('YYYY-MM-DD HH:mm:ss')]
   } else if (activeTab.value === 'sync') {
     syncQuery.channelCode = undefined
     syncQuery.skuCode = undefined
@@ -1308,7 +1309,7 @@ function handleReset() {
     syncQuery.syncStatus = undefined
     syncQuery.errorCategory = undefined
     // 默认近 7 天：不带日期会全表扫
-    syncTimeRange.value = [dayjs().subtract(7, 'day').startOf('day').format('YYYY-MM-DD HH:mm:ss'), dayjs().endOf('day').format('YYYY-MM-DD HH:mm:ss')]
+    syncTimeRange.value = [dayjs().subtract(6, 'day').startOf('day').format('YYYY-MM-DD HH:mm:ss'), dayjs().endOf('day').format('YYYY-MM-DD HH:mm:ss')]
   }
   pagination.current = 1
   loadTable()

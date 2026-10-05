@@ -39,7 +39,7 @@
           </a-space>
         </template>
 
-        <!-- ═══ 查询区（数据源走后端；SQL 关键字/耗时阈值/时间范围为本地过滤） ═══ -->
+        <!-- ═══ 查询区（数据源/SQL关键字/耗时阈值/时间范围均下推后端） ═══ -->
         <template #search-fields>
           <div class="search-area">
             <div class="search-row">
@@ -288,7 +288,8 @@ const searchForm = reactive({
   keyword: '' as string,
   threshold: 1000 as number,
   // 默认近 7 天：不带日期会全表扫（本页 picker 无 value-format，值为 dayjs 对象）
-  timeRange: [dayjs().subtract(7, 'day'), dayjs()] as any,
+  // 日期默认口径统一：subtract(7) → subtract(6)（含今日共 7 天）
+  timeRange: [dayjs().subtract(6, 'day'), dayjs()] as any,
   dataSourceId: undefined as number | undefined,
 })
 
@@ -330,34 +331,16 @@ const columns: DetailColumnConfig[] = [
 ]
 
 /**
- * 展示行 = 后端当页数据 + SQL关键字/耗时阈值/时间范围本地过滤。
+ * 展示行 = 后端返回数据（关键字/耗时/执行时间已全部下推后端过滤）。
  *
- * ⚠️ 后端 GET /api/data-source/slow-query/list 只接收 dataSourceId / page / pageSize 三个入参
- * （SlowQueryController.list），没有 SQL 关键字、耗时与时间范围的筛选参数。
- * 故这三项为**前端本地过滤**，作用范围是后端返回的当前页；改动这三项不发请求（阈值口径见 §10.2）。
- * 后端补上筛选参数后，这三项应改为服务端条件。
+ * 后端 GET /api/data-source/slow-query/list 现已接收 keyword / threshold / dateStart / dateEnd，
+ * 过滤在分页前完成，total 与返回行数一致；此 computed 仅作展示别名，不再做本地过滤。
  */
-const displayData = computed(() => {
-  const kw = searchForm.keyword.trim().toLowerCase()
-  const range = searchForm.timeRange
-  return tableData.value.filter((r: SlowQueryItem) => {
-    // SQL 关键字
-    if (kw && !String(r.queryText || '').toLowerCase().includes(kw)) return false
-    // 耗时阈值：选「全部(0)」不做耗时过滤；其余为严格大于（与选项文案 >Nms 一致）
-    if (searchForm.threshold > 0 && (Number(r.queryTimeMs) || 0) <= searchForm.threshold) return false
-    // 执行时间区间（含首尾整日）
-    if (range && range[0] && range[1]) {
-      const t = r.queryTime ? dayjs(r.queryTime) : null
-      if (!t || !t.isValid()) return false
-      if (t.isBefore(dayjs(range[0]).startOf('day')) || t.isAfter(dayjs(range[1]).endOf('day'))) return false
-    }
-    return true
-  })
-})
+const displayData = computed(() => tableData.value)
 
 const thresholdTip = computed(() => {
   const label = THRESHOLD_OPTIONS.find(o => o.value === searchForm.threshold)?.label || '全部'
-  return `耗时筛选：${label}（当前页本地过滤）`
+  return `耗时筛选：${label}（服务端过滤）`
 })
 
 // ═══ 统计卡（口径：本地过滤后的当页数据） ═══
@@ -388,8 +371,14 @@ function fmtTime(val: string | null | undefined): string {
 async function fetchList() {
   loading.value = true
   try {
+    // 关键字/耗时/执行时间已下推后端（后端按业务列 query_time 过滤），分页在过滤之后进行，
+    // 因此 total 与返回行数一致，不再需要前端本地过滤。
     const res: any = await slowQueryApi.page({
       dataSourceId: searchForm.dataSourceId,
+      keyword: searchForm.keyword.trim() || undefined,
+      threshold: searchForm.threshold > 0 ? searchForm.threshold : undefined,
+      dateStart: searchForm.timeRange?.[0] ? dayjs(searchForm.timeRange[0]).format('YYYY-MM-DD') : undefined,
+      dateEnd: searchForm.timeRange?.[1] ? dayjs(searchForm.timeRange[1]).format('YYYY-MM-DD') : undefined,
       page: pagination.current,
       pageSize: pagination.pageSize,
     })
@@ -428,7 +417,7 @@ function handleReset() {
   searchForm.keyword = ''
   searchForm.threshold = 1000
   // 默认近 7 天：不带日期会全表扫（重置后同样恢复默认，不能清空）
-  searchForm.timeRange = [dayjs().subtract(7, 'day'), dayjs()]
+  searchForm.timeRange = [dayjs().subtract(6, 'day'), dayjs()]
   searchForm.dataSourceId = undefined
   pagination.current = 1
   fetchList()

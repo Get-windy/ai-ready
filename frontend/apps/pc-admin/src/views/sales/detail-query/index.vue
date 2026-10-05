@@ -252,7 +252,8 @@ const showPageConfig = ref(false)
 // 与本仓其它列表页「默认近一周」的口径保持一致。
 const searchParams = reactive<Record<string, any>>({
   dateType: 'documentDate',
-  startDate: dayjs().subtract(7, 'day').format('YYYY-MM-DD'),
+  // 日期默认口径统一：subtract(7) → subtract(6)（含今日共 7 天）
+  startDate: dayjs().subtract(6, 'day').format('YYYY-MM-DD'),
   endDate: dayjs().format('YYYY-MM-DD'),
   documentNo: '',
   documentType: '',

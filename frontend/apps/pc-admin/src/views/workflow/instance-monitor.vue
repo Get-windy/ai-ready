@@ -605,7 +605,8 @@ const searchForm = reactive({
   processName: '',
   status: undefined as string | undefined,
   // 默认近 7 天：不带日期会全表扫（保持本页 [] as any 写法，填 2 元素字符串数组）
-  dateRange: [dayjs().subtract(7, 'day').format('YYYY-MM-DD'), dayjs().format('YYYY-MM-DD')] as any,
+  // 日期默认口径统一：subtract(7) → subtract(6)（含今日共 7 天）
+  dateRange: [dayjs().subtract(6, 'day').format('YYYY-MM-DD'), dayjs().format('YYYY-MM-DD')] as any,
 })
 
 // ═══ 横向查询网格（动作组自动跨列） ═══
@@ -760,7 +761,7 @@ function handleReset() {
   searchForm.processName = ''
   searchForm.status = undefined
   // 默认近 7 天：不带日期会全表扫（重置后同样恢复默认，不能清空）
-  searchForm.dateRange = [dayjs().subtract(7, 'day').format('YYYY-MM-DD'), dayjs().format('YYYY-MM-DD')]
+  searchForm.dateRange = [dayjs().subtract(6, 'day').format('YYYY-MM-DD'), dayjs().format('YYYY-MM-DD')]
   pagination.current = 1
   refreshAll()
 }

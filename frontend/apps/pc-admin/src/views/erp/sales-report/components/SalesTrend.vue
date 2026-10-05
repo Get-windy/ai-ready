@@ -282,7 +282,8 @@ const chartMode = ref<'line' | 'bar' | 'area'>('area')
 
 const queryParams = reactive({
   // 默认近 7 天：不带日期会全表扫
-  dateRange: [dayjs().subtract(7, 'day').format('YYYY-MM-DD'), dayjs().format('YYYY-MM-DD')] as any,
+  // 日期默认口径统一：subtract(7) → subtract(6)（含今日共 7 天）
+  dateRange: [dayjs().subtract(6, 'day').format('YYYY-MM-DD'), dayjs().format('YYYY-MM-DD')] as any,
   type: 'daily',
   compareType: 'yoy'
 })
@@ -351,7 +352,7 @@ const handleQuery = async () => {
 
 const handleReset = () => {
   // 重置后也恢复默认近 7 天：不带日期会全表扫
-  queryParams.dateRange = [dayjs().subtract(7, 'day').format('YYYY-MM-DD'), dayjs().format('YYYY-MM-DD')]
+  queryParams.dateRange = [dayjs().subtract(6, 'day').format('YYYY-MM-DD'), dayjs().format('YYYY-MM-DD')]
   queryParams.type = 'daily'
   queryParams.compareType = 'yoy'
   handleQuery()

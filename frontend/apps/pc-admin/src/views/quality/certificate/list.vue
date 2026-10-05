@@ -254,8 +254,8 @@ const PAGE_CONFIG_STORAGE_KEY = 'quality-certificate-page-config'
 
 // ── 查询/分页 ──
 const searchParams = reactive<any>({ productName: '', batchNo: '', result: '' })
-// 默认近 7 天：不带日期会全表扫
-const dateRange = ref<[Dayjs, Dayjs] | null>([dayjs().subtract(7, 'day'), dayjs()])
+// 默认近 7 天（含今日共 7 天，与「近 7 天」文案一致）：不带日期会全表扫
+const dateRange = ref<[Dayjs, Dayjs] | null>([dayjs().subtract(6, 'day'), dayjs()])
 const pagination = reactive({ current: 1, pageSize: 20, total: 0 })
 const billPagination = computed(() => ({ current: pagination.current, pageSize: pagination.pageSize, total: pagination.total }))
 const tableData = ref<any[]>([])
@@ -266,17 +266,24 @@ const rowSelection = computed(() => ({
   onChange: (keys: any[]) => { selectedRowKeys.value = keys },
 }))
 
+// 统一构造筛选参数（不含分页）：列表与导出共用，避免导出绕过当前查询条件
+function buildFilterParams(): Record<string, any> {
+  const params: Record<string, any> = {}
+  if (searchParams.productName) params.productName = searchParams.productName
+  if (searchParams.batchNo) params.batchNo = searchParams.batchNo
+  if (searchParams.result) params.result = searchParams.result
+  if (dateRange.value && dateRange.value.length === 2) {
+    params.startDate = dateRange.value[0]?.format('YYYY-MM-DD') || ''
+    params.endDate = dateRange.value[1]?.format('YYYY-MM-DD') || ''
+  }
+  return params
+}
+
 async function fetchData() {
   loading.value = true
   try {
-    const params: any = { pageNum: pagination.current, pageSize: pagination.pageSize }
-    if (searchParams.productName) params.productName = searchParams.productName
-    if (searchParams.batchNo) params.batchNo = searchParams.batchNo
-    if (searchParams.result) params.result = searchParams.result
-    if (dateRange.value && dateRange.value.length === 2) {
-      params.startDate = dateRange.value[0]?.format('YYYY-MM-DD') || ''
-      params.endDate = dateRange.value[1]?.format('YYYY-MM-DD') || ''
-    }
+    // 列表 = 分页 + 筛选（筛选走 buildFilterParams，与导出同源）
+    const params: any = { pageNum: pagination.current, pageSize: pagination.pageSize, ...buildFilterParams() }
     const res: any = await qualityCertificateApi.page(params)
     tableData.value = res?.records || []
     pagination.total = Number(res?.total) || 0
@@ -289,8 +296,8 @@ async function fetchData() {
 function handleSearch() { pagination.current = 1; fetchData() }
 function handleReset() {
   searchParams.productName = ''; searchParams.batchNo = ''; searchParams.result = ''
-  // 重置恢复默认近 7 天：不带日期会全表扫
-  dateRange.value = [dayjs().subtract(7, 'day'), dayjs()]
+  // 重置恢复默认近 7 天（含今日共 7 天，与「近 7 天」文案一致）：不带日期会全表扫
+  dateRange.value = [dayjs().subtract(6, 'day'), dayjs()]
   handleSearch()
 }
 function handleDateChange(dates: [Dayjs, Dayjs] | null) { dateRange.value = dates }
@@ -488,7 +495,8 @@ function getExportValue(record: any, key: string) {
 }
 async function handleExport() {
   try {
-    const res: any = await qualityCertificateApi.page({ pageNum: 1, pageSize: 9999 })
+    // 导出复用列表同一套筛选条件（分页取全量上限），避免导出为全量、与页面所见不一致
+    const res: any = await qualityCertificateApi.page({ pageNum: 1, pageSize: 9999, ...buildFilterParams() })
     const rows = res?.records || []
     const exportCols = columns.filter(c => c.key && c.key !== 'action')
     const headers = exportCols.map(c => c.title)

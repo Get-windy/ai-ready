@@ -972,9 +972,10 @@ const pagination = reactive({ current: 1, pageSize: 20, total: 0 })
 const docQuery = reactive<Record<string, any>>({})
 const detailQuery = reactive<Record<string, any>>({})
 // 默认近 7 天：不带日期会全表扫
-const docDateRange = ref<[string, string] | undefined>([dayjs().subtract(7, 'day').format('YYYY-MM-DD'), dayjs().format('YYYY-MM-DD')])
+// 日期默认口径统一：subtract(7) → subtract(6)（含今日共 7 天）
+const docDateRange = ref<[string, string] | undefined>([dayjs().subtract(6, 'day').format('YYYY-MM-DD'), dayjs().format('YYYY-MM-DD')])
 // 默认近 7 天：不带日期会全表扫
-const detailDateRange = ref<[string, string] | undefined>([dayjs().subtract(7, 'day').format('YYYY-MM-DD'), dayjs().format('YYYY-MM-DD')])
+const detailDateRange = ref<[string, string] | undefined>([dayjs().subtract(6, 'day').format('YYYY-MM-DD'), dayjs().format('YYYY-MM-DD')])
 const docAuditTime = ref<string | undefined>()
 const detailAuditTime = ref<string | undefined>()
 
@@ -1374,12 +1375,12 @@ function handleReset() {
   if (activeTab.value === 'doc') {
     Object.keys(docQuery).forEach(k => delete docQuery[k])
     // 默认近 7 天：不带日期会全表扫
-    docDateRange.value = [dayjs().subtract(7, 'day').format('YYYY-MM-DD'), dayjs().format('YYYY-MM-DD')]
+    docDateRange.value = [dayjs().subtract(6, 'day').format('YYYY-MM-DD'), dayjs().format('YYYY-MM-DD')]
     docAuditTime.value = undefined
   } else {
     Object.keys(detailQuery).forEach(k => delete detailQuery[k])
     // 默认近 7 天：不带日期会全表扫
-    detailDateRange.value = [dayjs().subtract(7, 'day').format('YYYY-MM-DD'), dayjs().format('YYYY-MM-DD')]
+    detailDateRange.value = [dayjs().subtract(6, 'day').format('YYYY-MM-DD'), dayjs().format('YYYY-MM-DD')]
     detailAuditTime.value = undefined
   }
   pagination.current = 1

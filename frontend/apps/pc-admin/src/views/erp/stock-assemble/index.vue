@@ -265,7 +265,8 @@ const searchGridRef = ref<HTMLElement | null>(null)
 const searchActionRef = ref<HTMLElement | null>(null)
 const { span: actionSpan } = useAutoGridSpan(searchActionRef, searchGridRef)
 
-const dateRange = ref<[any, any] | null>([dayjs().subtract(7, 'day'), dayjs()])
+// 日期默认口径统一：subtract(7) → subtract(6)（含今日共 7 天）
+const dateRange = ref<[any, any] | null>([dayjs().subtract(6, 'day'), dayjs()])
 
 const searchParams = reactive<any>({
   assembleNo: '',
@@ -280,7 +281,7 @@ const searchParams = reactive<any>({
   remark: '',
   showRed: false,
   // 默认近 7 天：不带日期后端会全表扫；字段名须与 fetchData 读取的 dateStart/dateEnd 一致
-  dateStart: dayjs().subtract(7, 'day').format('YYYY-MM-DD'),
+  dateStart: dayjs().subtract(6, 'day').format('YYYY-MM-DD'),
   dateEnd: dayjs().format('YYYY-MM-DD'),
 })
 
