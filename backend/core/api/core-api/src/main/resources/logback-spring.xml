@@ -22,6 +22,10 @@
         <logDir>${LOG_PATH}/structured</logDir>
         <maxHistory>${LOG_MAX_HISTORY}</maxHistory>
         <maxFileSizeMB>200</maxFileSizeMB>
+        <!-- 总量上限：maxHistory 只按天清理，需再用总量兜底（与 APP_FILE 同口径）。
+             该属性由 JsonFileAppender#setTotalSizeCap 接收并解析 "10GB" 这类写法；
+             此前只设 maxHistory 却没有总量上限，是这条落盘通道真正的磁盘风险点。 -->
+        <totalSizeCap>${LOG_TOTAL_SIZE}</totalSizeCap>
         <threshold>WARN</threshold>
     </appender>
 
@@ -29,9 +33,11 @@
     <springProfile name="dev,local">
         <appender name="CONSOLE" class="ch.qos.logback.core.ConsoleAppender">
             <encoder>
-                <!-- 带 [traceId]：异步/定时线程的 traceId 已由 MdcTaskDecorator 与 ScheduledLockAspect 贯通（待办 #38），
-                     但此前控制台不打印它、结构化 JSONL 又只收 WARN+ ⇒ 排查最常用的 INFO 级反而看不到链路标识（待办 #40）。
-                     `%X{traceId:-}` 的 `:-` 表示缺失时输出空串，不会因无 MDC 而报错。仅 dev/local 加，生产日志量的取舍待评估。 -->
+                <!-- dev/local 控制台显式打印 [traceId]：`%X{traceId:-}` 的 `:-` 表示缺失时输出空串，不会因无 MDC 报错。
+                     异步/定时线程的 traceId 由 MdcTaskDecorator 与 ScheduledLockAspect 贯通（待办 #38）。
+                     prod 无需在此另加：其 CONSOLE / APP_FILE / ERROR_FILE 一律用 `%structured`
+                     （StructuredLogConverter 已输出 traceId/spanId/userId/tenantId/requestId），
+                     INFO 级同样带链路标识 —— 待办 #40 已完成，原先「生产日志量的取舍待评估」的表述已删除。 -->
                 <pattern>%d{yyyy-MM-dd HH:mm:ss.SSS} [%thread] [%X{traceId:-}] %highlight(%-5level) %cyan(%logger{36}) - %msg%n</pattern>
                 <charset>UTF-8</charset>
             </encoder>

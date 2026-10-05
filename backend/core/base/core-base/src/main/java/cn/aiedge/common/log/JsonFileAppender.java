@@ -16,9 +16,9 @@ import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
-import java.util.LinkedHashMap;
-import java.util.Map;
+import java.util.*;
 import java.util.concurrent.*;
+import java.util.stream.Collectors;
 import java.util.concurrent.atomic.AtomicLong;
 import java.util.zip.GZIPOutputStream;
 
@@ -74,6 +74,12 @@ public class JsonFileAppender extends AppenderBase<ILoggingEvent> {
     private int maxFileSizeMB = 200;
     /** 最低级别，默认 WARN */
     private String threshold = "WARN";
+    /**
+     * 归档日志总量上限（字节）。0 表示不限制（保持旧行为）。
+     * <p>maxHistory 只按「天」清理；WARN 峰值日下 30 天归档仍可能撑爆磁盘，
+     * 故补一个总量维度。由 logback 的 {@code <totalSizeCap>} 注入（如 "10GB"）。
+     */
+    private long totalSizeCapBytes = 0L;
 
     // ── 内部状态 ──
     private static final ObjectMapper MAPPER = new ObjectMapper()
@@ -302,6 +308,7 @@ public class JsonFileAppender extends AppenderBase<ILoggingEvent> {
     private void dailyRollAndClean() {
         rollOver(LocalDate.now().format(DATE_FMT));
         cleanOldFiles();
+        enforceTotalSizeCap();
     }
 
     private void cleanOldFiles() {
@@ -323,6 +330,86 @@ public class JsonFileAppender extends AppenderBase<ILoggingEvent> {
                         }
                     });
         } catch (IOException ignored) {
+        }
+    }
+
+    /**
+     * 归档总量上限保护：{@link #cleanOldFiles()} 只能按「天」清理，若某段时间 WARN 量高，
+     * 30 天内累计归档仍可能撑爆磁盘。这里按总字节数从**最旧**的归档开始删。
+     *
+     * <p>当前正在写入的 {@code app.jsonl} 永不删除 —— 它是活跃文件，删了会丢当日日志。
+     * 只对 {@code .gz} 归档动手。
+     */
+    private synchronized void enforceTotalSizeCap() {
+        if (totalSizeCapBytes <= 0) {
+            return;
+        }
+        try {
+            Path current = logDirPath.resolve("app.jsonl");
+            List<Path> files;
+            try (var stream = Files.list(logDirPath)) {
+                files = stream.filter(Files::isRegularFile).collect(Collectors.toList());
+            }
+            long total = 0L;
+            for (Path p : files) {
+                try {
+                    total += Files.size(p);
+                } catch (IOException ignored) {
+                }
+            }
+            if (total <= totalSizeCapBytes) {
+                return;
+            }
+            List<Path> archives = files.stream()
+                    .filter(p -> p.getFileName().toString().endsWith(".gz"))
+                    .filter(p -> !p.equals(current))
+                    .sorted(Comparator.comparingLong((Path p) -> p.toFile().lastModified()))
+                    .collect(Collectors.toList());
+            for (Path p : archives) {
+                if (total <= totalSizeCapBytes) {
+                    break;
+                }
+                long size;
+                try {
+                    size = Files.size(p);
+                } catch (IOException e) {
+                    continue;
+                }
+                try {
+                    if (Files.deleteIfExists(p)) {
+                        total -= size;
+                    }
+                } catch (IOException ignored) {
+                }
+            }
+        } catch (IOException ignored) {
+            // 静默：清理失败不能影响日志写入
+        }
+    }
+
+    /** 解析 "10GB" / "200MB" / "1024KB" / 纯数字（字节）；null、空串或非法值返回 0（不限制） */
+    private static long parseSize(String text) {
+        if (text == null || text.isBlank()) {
+            return 0L;
+        }
+        String s = text.trim().toUpperCase(Locale.ROOT);
+        long multiplier = 1L;
+        if (s.endsWith("GB")) {
+            multiplier = 1024L * 1024 * 1024;
+            s = s.substring(0, s.length() - 2);
+        } else if (s.endsWith("MB")) {
+            multiplier = 1024L * 1024;
+            s = s.substring(0, s.length() - 2);
+        } else if (s.endsWith("KB")) {
+            multiplier = 1024L;
+            s = s.substring(0, s.length() - 2);
+        } else if (s.endsWith("B")) {
+            s = s.substring(0, s.length() - 1);
+        }
+        try {
+            return (long) (Double.parseDouble(s.trim()) * multiplier);
+        } catch (NumberFormatException e) {
+            return 0L;
         }
     }
 
@@ -411,5 +498,13 @@ public class JsonFileAppender extends AppenderBase<ILoggingEvent> {
 
     public void setThreshold(String threshold) {
         this.threshold = threshold;
+    }
+
+    /**
+     * 归档总量上限，支持 "10GB" / "200MB" / "1024KB" / 纯数字（字节）写法。
+     * <p>未配置或解析失败时为 0（不限制），与 logback 的默认行为一致，绝不会因配置笔误误删归档。
+     */
+    public void setTotalSizeCap(String totalSizeCap) {
+        this.totalSizeCapBytes = parseSize(totalSizeCap);
     }
 }

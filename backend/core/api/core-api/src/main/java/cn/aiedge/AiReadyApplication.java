@@ -132,7 +132,12 @@ import io.swagger.v3.oas.annotations.info.License;
     "cn.aiedge.erp.fixedasset.model",
     "cn.aiedge.erp.budget.model"
 })
-@MapperScan(value = {"cn.aiedge.**.mapper", "cn.aiedge.**.dao", "cn.aiedge.common.serial.mapper",
+// 注：`cn.aiedge.common.serial.mapper` 曾在此显式登记，2026-10-05 移除 —— 它以 `.mapper` 结尾，
+// 已被上面的 "cn.aiedge.**.mapper" 覆盖 ⇒ 同一批接口被扫两次，Spring 每次启动都刷
+// "Skipping MapperFactoryBean with name '...BizNumberSequenceMapper' ... Bean already defined
+// with the same name!" 的 WARN（排除方法就是这一条）。
+// 下面这两个包则**必须保留**：它们不以 `.mapper`/`.dao` 结尾，通配规则扫不到。
+@MapperScan(value = {"cn.aiedge.**.mapper", "cn.aiedge.**.dao",
         "cn.aiedge.erp.supplier.repository",
         // ⚠️ 下面这个包**不以 `.mapper`/`.dao` 结尾**，通配规则扫不到它。
         // 而本仓用了显式 `@MapperScan` ⇒ MyBatis 的"自动扫 @Mapper 接口"会**退让**
