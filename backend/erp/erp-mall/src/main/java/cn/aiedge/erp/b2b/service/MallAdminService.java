@@ -288,7 +288,9 @@ public interface MallAdminService {
      * 按明细分页（数据源 erp_sale_order_item JOIN erp_sale_order）
      *
      * <p>查询条件与 {@link #pageOrders} 同口径；明细行已透出 {@code departmentName}
-     * （来源列 erp_sale_order.dept_name）。额外的明细级条件：{@code itemRemark}（LIKE erp_sale_order_item.remark）。</p>
+     * （来源列 erp_sale_order.dept_name）。额外的明细级条件：{@code itemRemark}（LIKE erp_sale_order_item.remark）。
+     * {@code activityProduct} 活动商品：前端提交 yes/no，按「该明细所属订单命中过促销活动」派生
+     * （数据源侧表 erp_sale_order_promo_detail，见实现方法注释）。</p>
      *
      * @param orderStatus 商城状态串（逗号分隔，如 "PAID,APPROVED"），内部映射为 erp_sale_order.status 整数集合
      * @param status      erp_sale_order.status 数字单值/多值（与 orderStatus 取并集）
@@ -301,7 +303,7 @@ public interface MallAdminService {
                                               String sellerRemark, String pickupAddress, String customerRemark,
                                               String departmentName, String extNum1, String extNum2,
                                               String extText3, String extText4, String extText5, String auditTime,
-                                              String itemRemark);
+                                              String itemRemark, String activityProduct);
 
     /**
      * 收款：received_amount 置为订单总额，payment_status 置 2（已支付）

@@ -1092,9 +1092,18 @@ public class MallAdminServiceImpl implements MallAdminService {
                                                      String sellerRemark, String pickupAddress, String customerRemark,
                                                      String departmentName, String extNum1, String extNum2,
                                                      String extText3, String extText4, String extText5, String auditTime,
-                                                     String itemRemark) {
+                                                     String itemRemark, String activityProduct) {
         Page<MallOrderItemPageDTO> page = new Page<>(pageNum, pageSize);
         Set<Integer> statusSet = collectStatusSet(orderStatus, status);
+        // 活动商品（order-process/index.vue「按明细」筛选项，前端提交 yes/no）：
+        // 口径 = 该明细所属订单命中过促销活动，直接**派生**自促销引擎落库的侧表
+        // erp_sale_order_promo_detail（不加列、不改同步口径）。引擎分摊行号 line_no 取自
+        // SaleOrderItemDTO.lineNo，但 PC 开单/改单前端并不回传 lineNo（实体行号在 calculateAmount
+        // 之后才生成）⇒ 侧表 line_no 实际为 NULL，无法精确到行，故放宽为按 order_id 关联
+        // 「该订单命中过活动」，命中订单的全部明细行都视为活动商品。
+        // 复用 parseYesNo：yes/1/true=1 追加条件；no/0/false/空/无法识别=不加条件（默认列表语义不变）。
+        // 用 String 接收（而非 Boolean），否则 Spring 会把 "yes" 静默转成 false 导致筛选失效。
+        Integer activityProductFlag = parseYesNo(activityProduct);
         // tenant_id 由 MyBatis-Plus 多租户拦截器自动注入到 JOIN 的每张表
         IPage<MallOrderItemPageDTO> result = erpSaleOrderItemMapper.selectDetailPage(
                 page,
@@ -1124,7 +1133,8 @@ public class MallAdminServiceImpl implements MallAdminService {
                 // 审核时间：业务日期列 audit_time（非 create_time），当日范围
                 orderDateFrom(auditTime),
                 orderDateTo(auditTime),
-                trimToNull(itemRemark));
+                trimToNull(itemRemark),
+                activityProductFlag);
         return (Page<MallOrderItemPageDTO>) result;
     }
 

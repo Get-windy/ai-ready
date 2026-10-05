@@ -61,6 +61,8 @@ public interface ErpSaleOrderItemMallMapper extends BaseMapper<ErpSaleOrderItemM
      * @param auditStart   审核时间范围起（业务日期列 audit_time，含）
      * @param auditEnd     审核时间范围止（业务日期列 audit_time，调用方已补足为次日 00:00，用 {@code <}）
      * @param itemRemark   明细备注（明细行 remark 模糊）
+     * @param activityProduct 活动商品（已由调用方 {@code parseYesNo} 归一：1=是，其余/null=不过滤）；
+     *                     口径 = 该明细所属订单命中过促销活动（EXISTS 侧表 erp_sale_order_promo_detail）
      */
     @Select("""
             <script>
@@ -235,6 +237,21 @@ public interface ErpSaleOrderItemMallMapper extends BaseMapper<ErpSaleOrderItemM
             <if test="itemRemark != null and itemRemark != ''">
                 AND item.remark LIKE CONCAT('%', #{itemRemark}, '%')
             </if>
+            <!-- 活动商品（order-process/index.vue「活动商品」筛选项，前端提交 yes/no）：
+                 口径 = 该明细所属订单命中过促销活动，数据源为促销引擎落库的侧表
+                 erp_sale_order_promo_detail（写入点 SaleOrderServiceImpl#savePromotionDetails）。
+                 **按 order_id 派生而非 line_no**：引擎分摊行号取自 SaleOrderItemDTO.lineNo，
+                 而 PC 开单/改单（erp/sale/form.vue 组装 items）并不回传 lineNo，实体行号在
+                 calculateAmount 之后才 lineNo++ 生成 ⇒ 侧表 line_no 实际为 NULL，精确不到行。
+                 故放宽为「该订单命中过活动」：命中订单的全部明细行都算活动商品（含整单级优惠）。
+                 仅显式选"是"（yes/1/true）时追加；未选/否/无法识别均不加条件，保持默认列表语义不变。
+                 p.deleted = 0 过滤侧表逻辑删除；子查询 tenant_id 由多租户拦截器注入。 -->
+            <if test="activityProduct != null and activityProduct == 1">
+                AND EXISTS (
+                    SELECT 1 FROM erp_sale_order_promo_detail p
+                    WHERE p.order_id = o.id AND p.deleted = 0
+                )
+            </if>
             ORDER BY o.create_time DESC, o.id DESC, item.line_no ASC
             </script>
             """)
@@ -264,5 +281,6 @@ public interface ErpSaleOrderItemMallMapper extends BaseMapper<ErpSaleOrderItemM
                                                  @Param("extText5") String extText5,
                                                  @Param("auditStart") LocalDateTime auditStart,
                                                  @Param("auditEnd") LocalDateTime auditEnd,
-                                                 @Param("itemRemark") String itemRemark);
+                                                 @Param("itemRemark") String itemRemark,
+                                                 @Param("activityProduct") Integer activityProduct);
 }

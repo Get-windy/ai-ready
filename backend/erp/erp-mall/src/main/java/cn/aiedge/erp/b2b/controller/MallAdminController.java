@@ -410,12 +410,16 @@ public class MallAdminController {
             @Parameter(description = "表头自定义字段4(文本，等值 ext_text4)") @RequestParam(required = false) String extText4,
             @Parameter(description = "表头自定义字段5(文本，等值 ext_text5)") @RequestParam(required = false) String extText5,
             @Parameter(description = "审核时间（按 audit_time 当日范围，业务日期列）") @RequestParam(required = false) String auditTime,
-            @Parameter(description = "明细备注（LIKE erp_sale_order_item.remark）") @RequestParam(required = false) String itemRemark) {
+            @Parameter(description = "明细备注（LIKE erp_sale_order_item.remark）") @RequestParam(required = false) String itemRemark,
+            // 活动商品口径：该明细所属订单命中过促销活动（侧表 erp_sale_order_promo_detail）。
+            // 前端 ACTIVITY_PRODUCT_OPTIONS 提交 yes/no/all，与 promotionOrder 同款，故用 String 宽松接收
+            // （声明为 Boolean 时 "yes" 会被静默转成 false）；yes/1/true=仅活动商品，no/false/空=不加条件
+            @Parameter(description = "活动商品（yes/1/true=仅活动商品；no/false/空=不过滤）") @RequestParam(required = false) String activityProduct) {
         return Result.ok(mallAdminService.pageOrderItems(pageNum, pageSize, keyword, orderStatus, status,
                 orderNo, startDate, endDate, consignee, paymentMethod, orderSource, productName,
                 promoterName, handlerName, paymentStatus, warehouseName, deliveryMethod, sellerRemark,
                 pickupAddress, customerRemark, departmentName, extNum1, extNum2, extText3, extText4, extText5,
-                auditTime, itemRemark));
+                auditTime, itemRemark, activityProduct));
     }
 
     @SaCheckPermission("mall:order:payment")
