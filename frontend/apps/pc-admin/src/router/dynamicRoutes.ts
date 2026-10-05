@@ -107,7 +107,6 @@ const componentMap: Record<string, () => Promise<any>> = {
   'supplier/performance/index': () => import('@/views/supplier/performance/index.vue'),
   'system/config/index': () => import('@/views/system/config/index.vue'),
   'system/dict/index': () => import('@/views/system/dict/index.vue'),
-  'system/log/index': () => import('@/views/system/log/index.vue'),
   'system/menu/index': () => import('@/views/system/menu/index.vue'),
   // 'system/permission/index' —— 权限配置页，2026-09-19 已挂菜单 6130704（系统 → 系统管理）
   'system/permission/index': () => import('@/views/system/permission/index.vue'),
@@ -238,11 +237,17 @@ const componentMap: Record<string, () => Promise<any>> = {
 
   // ── 系统级新增路由 ──
   'admin/tenant/approval': () => import('@/views/admin/tenant/approval/index.vue'),
-  // ⚠️ 别名：菜单 62204「系统日志」的 component 是 `views/admin/monitor/log`（见 V6.15.0），
-  //    归一化后命中本键，因此该菜单的**实际实现是 `views/system/log/index.vue`**。
-  //    原同名文件 `views/admin/monitor/log/index.vue`（167 行，只调不存在的 /api/audit-log/page）
-  //    因本别名而永不可达，已于 2026-09-19 删除。新增「系统日志」相关逻辑请改 system/log/index.vue。
-  'admin/monitor/log': () => import('@/views/system/log/index.vue'),
+  // 菜单 62204「系统日志」（component=`views/admin/monitor/log`，见 V6.15.0）的实际实现。
+  // 2026-10-04 改向：该键原别名指向 `views/system/log/index.vue`（操作日志台账，查 /api/log/*）；
+  //   本轮把「系统日志」页面按菜单语义落到 `views/admin/monitor/log/index.vue`，
+  //   数据源改为后端既有但此前无界面接入的错误/结构化日志接口
+  //   （/api/error-report/*、/api/system/log/structured/*）。
+  //   原别名目标 `views/system/log/index.vue` 是一个重复页：它并非独立菜单能力，改向前
+  //   仅靠本别名可达，改向后失去唯一入口，已删除，其别名键 'system/log/index' 同步移除。
+  //   ⚠️「操作日志」是**另一个页面** `views/set/operation-log/index.vue`（菜单 80630，
+  //   menu_code=set:operation-log），与本键及本页无关，能力不受影响。
+  //   （旧注释误称「操作日志由菜单 51611 提供」——该菜单在 sys_menu 中并不存在。）
+  'admin/monitor/log': () => import('@/views/admin/monitor/log/index.vue'),
   'admin/tenant/list': () => import('@/views/admin/tenant/list/index.vue'),
   'admin/tenant/package': () => import('@/views/admin/tenant/package/index.vue'),
   'admin/tenant/module-auth': () => import('@/views/admin/tenant/module-auth/index.vue'),

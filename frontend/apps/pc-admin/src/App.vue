@@ -14,7 +14,7 @@
 import { type ComponentPublicInstance } from 'vue'
 import zhCN from 'ant-design-vue/es/locale/zh_CN'
 import { ErrorBoundary } from '@/components/ErrorBoundary'
-import { reportError } from '@/utils/errorReporter'
+import { reportError } from '@ai-ready/utils'
 import { message } from 'ant-design-vue'
 
 // 错误提示文本

@@ -2,6 +2,7 @@ package cn.aiedge.workflow.facade;
 
 import cn.aiedge.base.config.MyBatisPlusConfig;
 import cn.aiedge.base.workflow.facade.ApprovalCallback;
+import cn.aiedge.common.log.MdcTaskDecorator;
 import cn.aiedge.workflow.entity.WorkflowCallbackLogEntity;
 import cn.aiedge.workflow.event.ApprovalCompletedEvent;
 import cn.aiedge.workflow.mapper.WorkflowCallbackLogMapper;
@@ -375,6 +376,8 @@ public class ApprovalCallbackDispatcher {
             executor.setMaxPoolSize(4);
             executor.setQueueCapacity(200);
             executor.setThreadNamePrefix("approval-callback-");
+            // 审批回调经 @Async 派发；透传发布线程（HTTP 请求线程）的 traceId，才能和审批操作日志对上
+            executor.setTaskDecorator(MdcTaskDecorator.INSTANCE);
             executor.initialize();
             return executor;
         }

@@ -1,5 +1,6 @@
 package cn.aiedge.datasource.config;
 
+import cn.aiedge.common.log.MdcTaskDecorator;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -41,6 +42,8 @@ public class DataMaintenanceExecutorConfig {
         executor.setQueueCapacity(50);
         executor.setKeepAliveSeconds(120);
         executor.setThreadNamePrefix("data-maint-");
+        // 跨线程透传提交线程的 traceId 等链路标识，让「创建备份」的异步日志仍挂在这次请求上
+        executor.setTaskDecorator(MdcTaskDecorator.INSTANCE);
         // 队列满时由调用线程执行：宁可让 HTTP 请求慢一点，也不静默丢任务（丢任务＝台账永停 pending）
         executor.setRejectedExecutionHandler(new ThreadPoolExecutor.CallerRunsPolicy());
         executor.setWaitForTasksToCompleteOnShutdown(true);

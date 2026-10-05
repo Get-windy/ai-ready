@@ -87,42 +87,6 @@ export interface LoginLogQuery {
 }
 
 /**
- * ⚠️ 历史遗留接口定义（**字段名与后端实体不符**）
- *
- * `operationType` / `operatorName` / `operationTime` / `ipAddress` / `description`
- * 在「系统日志」后端响应中**都不存在**（真实字段为 action / username / operTime / operIp；
- * 也没有 description 列）—— 它是「列表恒空」故障的同源产物。
- * 仅为不破坏仍在使用它的 `views/system/log/index.vue` 而原样保留；
- * 新页面请一律使用 `OperLogRow` / `LoginLogRow`。
- */
-export interface OperationLog {
-  id: number
-  module: string
-  operationType: string
-  description: string
-  requestUrl: string
-  requestMethod: string
-  operatorName: string
-  ipAddress: string
-  operationTime: string
-  costTime: number
-  status: number // 0: 成功, 1: 失败
-  requestParams?: string
-  responseResult?: string
-}
-
-// ── 日志查询参数（历史类型，保留给 views/system/log） ──────────────
-export interface LogQuery {
-  module?: string
-  operationType?: string
-  operatorName?: string
-  startDate?: string
-  endDate?: string
-  pageNum?: number
-  pageSize?: number
-}
-
-/**
  * 日志 API。
  * 返回值刻意声明为 `Promise<any>`（拦截器已拆包，形如 `{ records, total }` 或裸数组），
  * 避免误用 `res.data` 这一历史坑。

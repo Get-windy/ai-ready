@@ -4,7 +4,7 @@ import { message } from 'ant-design-vue'
 import { useUserStore } from '@/stores/user'
 import { refreshTokenAndRetry, getToken, isTokenExpired, clearTokenVerifyCache } from './tokenRefresher'
 import { trackApiCall, addSentryBreadcrumb } from './performanceMonitor'
-import { reportError } from './errorReporter'
+import { reportError } from '@ai-ready/utils'
 import NProgress from 'nprogress'
 import 'nprogress/nprogress.css'
 

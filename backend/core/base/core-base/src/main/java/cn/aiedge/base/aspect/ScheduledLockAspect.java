@@ -2,6 +2,7 @@ package cn.aiedge.base.aspect;
 
 import cn.aiedge.common.lock.DistributedLock;
 import cn.aiedge.common.lock.DistributedLockFactory;
+import cn.aiedge.common.log.LogContext;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.aspectj.lang.ProceedingJoinPoint;
@@ -50,46 +51,56 @@ public class ScheduledLockAspect {
 
     @Around("@annotation(org.springframework.scheduling.annotation.Scheduled)")
     public Object aroundScheduled(ProceedingJoinPoint pjp) throws Throwable {
-        RedisTemplate<String, Object> redisTemplate = redisTemplateProvider.getIfAvailable();
-        if (redisTemplate == null) {
-            return pjp.proceed();
-        }
-
-        String key = "scheduled:lock:" + pjp.getSignature().getDeclaringTypeName()
-                + "#" + pjp.getSignature().getName();
-
-        DistributedLock lock;
+        // 定时任务没有上游请求：每轮生成全新 traceId（不能沿用调度线程上残留的 MDC，否则多轮日志串线），
+        // 并以 module=scheduler / action=类#方法 标注来源，使本轮任务及其派生的 @Async 子任务的日志归拢到一条线上。
+        LogContext.beginScheduledTrace(pjp.getSignature().getDeclaringTypeName(),
+                pjp.getSignature().getName());
         try {
-            lock = DistributedLockFactory.createRedisLock(redisTemplate, key, LEASE_MS);
-        } catch (Exception e) {
-            log.warn("[定时互斥] 创建锁失败，本次直接执行: {}", key, e);
-            return pjp.proceed();
-        }
-
-        boolean acquired;
-        try {
-            acquired = lock.tryLock();
-        } catch (Exception e) {
-            // Redis 不可用：退化为「各实例都执行」，而不是全体停摆
-            log.warn("[定时互斥] 获取锁失败（Redis 不可用？），本次直接执行: {}", key, e);
-            return pjp.proceed();
-        }
-
-        if (!acquired) {
-            // 集群下这是正常现象，按 debug 记录，避免每轮重叠都刷一条告警
-            log.debug("[定时互斥] 另一实例正在执行 {}，本轮跳过", key);
-            return null;
-        }
-
-        try {
-            return pjp.proceed();
-        } finally {
-            try {
-                lock.unlock();
-            } catch (Exception e) {
-                // 释放失败不影响本次结果：锁会在租约到期后自动失效
-                log.warn("[定时互斥] 释放锁失败（将由租约自动过期）: {}", key, e);
+            RedisTemplate<String, Object> redisTemplate = redisTemplateProvider.getIfAvailable();
+            if (redisTemplate == null) {
+                return pjp.proceed();
             }
+
+            String key = "scheduled:lock:" + pjp.getSignature().getDeclaringTypeName()
+                    + "#" + pjp.getSignature().getName();
+
+            DistributedLock lock;
+            try {
+                lock = DistributedLockFactory.createRedisLock(redisTemplate, key, LEASE_MS);
+            } catch (Exception e) {
+                log.warn("[定时互斥] 创建锁失败，本次直接执行: {}", key, e);
+                return pjp.proceed();
+            }
+
+            boolean acquired;
+            try {
+                acquired = lock.tryLock();
+            } catch (Exception e) {
+                // Redis 不可用：退化为「各实例都执行」，而不是全体停摆
+                log.warn("[定时互斥] 获取锁失败（Redis 不可用？），本次直接执行: {}", key, e);
+                return pjp.proceed();
+            }
+
+            if (!acquired) {
+                // 集群下这是正常现象，按 debug 记录，避免每轮重叠都刷一条告警
+                log.debug("[定时互斥] 另一实例正在执行 {}，本轮跳过", key);
+                return null;
+            }
+
+            try {
+                return pjp.proceed();
+            } finally {
+                try {
+                    lock.unlock();
+                } catch (Exception e) {
+                    // 释放失败不影响本次结果：锁会在租约到期后自动失效
+                    log.warn("[定时互斥] 释放锁失败（将由租约自动过期）: {}", key, e);
+                }
+            }
+        } finally {
+            // 调度线程由线程池复用：必须清理，否则本轮 traceId 会泄漏给同一线程上的下一轮任务。
+            // 注意与 MdcTaskDecorator 的区别：这里是调度线程的「任务边界」，直接清空即可（不存在需要还原的上游上下文）。
+            LogContext.clear();
         }
     }
 }

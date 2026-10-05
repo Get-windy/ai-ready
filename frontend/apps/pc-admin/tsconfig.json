@@ -19,7 +19,9 @@
     "paths": {
       "@/*": ["src/*"],
       "@ai-ready/components": ["../../packages/components/src"],
-      "@ai-ready/components/*": ["../../packages/components/src/*"]
+      "@ai-ready/components/*": ["../../packages/components/src/*"],
+      "@ai-ready/utils": ["../../packages/utils/src"],
+      "@ai-ready/utils/*": ["../../packages/utils/src/*"]
     },
     "types": ["vite/client"]
   },

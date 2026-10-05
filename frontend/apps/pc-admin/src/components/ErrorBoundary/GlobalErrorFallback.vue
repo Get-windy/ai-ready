@@ -110,7 +110,7 @@ import {
 } from '@ant-design/icons-vue'
 import { message } from 'ant-design-vue'
 import dayjs from 'dayjs'
-import { reportError, categorizeError } from '@/utils/errorReporter'
+import { reportError, categorizeError } from '@ai-ready/utils'
 
 // Props
 interface Props {

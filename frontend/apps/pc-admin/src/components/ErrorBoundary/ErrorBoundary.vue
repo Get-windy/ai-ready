@@ -91,7 +91,7 @@
 import { ref, onErrorCaptured, type ComponentPublicInstance } from 'vue'
 import { useRouter } from 'vue-router'
 import { ReloadOutlined, HomeOutlined } from '@ant-design/icons-vue'
-import { reportError } from '@/utils/errorReporter'
+import { reportError } from '@ai-ready/utils'
 import { message } from 'ant-design-vue'
 
 // Props

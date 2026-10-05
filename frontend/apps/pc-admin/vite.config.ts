@@ -78,6 +78,7 @@ export default defineConfig({
     alias: {
       '@': resolve(__dirname, 'src'),
       '@ai-ready/components': resolve(__dirname, '../../packages/components/src'),
+      '@ai-ready/utils': resolve(__dirname, '../../packages/utils/src'),
     },
   },
 

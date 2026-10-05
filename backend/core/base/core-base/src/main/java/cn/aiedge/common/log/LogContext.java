@@ -31,6 +31,27 @@ public class LogContext {
     }
 
     /**
+     * 为一次定时任务执行初始化追踪上下文。
+     *
+     * <p>定时任务没有上游 HTTP 请求，<b>不能</b>沿用调度线程上残留的 MDC（那是上一轮任务留下的，
+     * 会造成多轮任务日志串线）。这里每次执行都生成全新的 traceId/spanId，并用 module=action
+     * 标注来源，使同一轮任务及其派生的 @Async 子任务的日志能归拢到一条线上。</p>
+     *
+     * <p>调用方必须在执行结束后 {@link #clear()}，否则 traceId 会泄漏给调度线程上的下一轮任务。</p>
+     *
+     * @param className  任务所在类的全限定名
+     * @param methodName 任务方法名
+     */
+    public static void beginScheduledTrace(String className, String methodName) {
+        String traceId = generateId();
+        MDC.put(TRACE_ID, traceId);
+        MDC.put(SPAN_ID, generateId().substring(0, 16));
+        // 复用既有顶层字段标注「定时任务来源」，不新增日志字段定义
+        MDC.put(MODULE, "scheduler");
+        MDC.put(ACTION, className + "#" + methodName);
+    }
+
+    /**
      * 设置追踪ID（从请求头获取时使用）
      */
     public static void setTraceId(String traceId) {

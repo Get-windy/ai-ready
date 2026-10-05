@@ -70,3 +70,6 @@ export function throttle<T extends (...args: any[]) => any>(fn: T, limit: number
 export function get(obj: any, path: string, def?: any): any {
   return path.replace(/\[(\d+)\]/g, '.$1').split('.').reduce((o, k) => o?.[k] ?? def, obj)
 }
+
+/** 前端错误上报（匿名，5 个 app 共用） */
+export * from './errorReporter'

@@ -36,9 +36,9 @@ def main():
                            ORDER BY id""")
             rows = cur.fetchall()
 
-    # componentMap 的别名：菜单里的 component 可能指向一个已删除的文件，
-    # 但 dynamicRoutes.ts 里配了别名把它重定向到现存的新实现
-    # （先例：菜单 62204 的 `admin/monitor/log` → `system/log/index.vue`）。
+    # componentMap 兜底：菜单里的 component 可能指向一个已删除的文件，
+    # 但 dynamicRoutes.ts 里配了同名键把它重定向到现存的新实现
+    # （机制仍在；菜单 62204 现已由真实文件 `admin/monitor/log/index.vue` 直接命中，不再依赖此层）。
     # 不把这一层算进来会误报"坏菜单"。
     aliases = set()
     routes_file = os.path.join(ROOT, 'frontend', 'apps', 'pc-admin', 'src', 'router', 'dynamicRoutes.ts')

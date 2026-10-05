@@ -48,6 +48,10 @@ RUN addgroup -S app && adduser -S app -G app
 COPY --from=backend-builder /app/backend/core/api/core-api/target/*-exec.jar app.jar
 # 上传目录：容器内需可写，且由 compose 挂卷持久化（否则重建即丢文件）
 RUN mkdir -p /app/uploads && chown -R app:app /app/uploads
+# 统一日志根（app.log.root 的 prod 默认值）：进程以 USER app 运行，父目录 /app 归 root，
+# 不预建并 chown，应用启动时 Files.createDirectories("/app/log") 会因权限被拒；
+# compose 的 logs-data 卷首次挂载会继承这里的属主。
+RUN mkdir -p /app/log && chown -R app:app /app/log
 # 生产必须显式指定 profile：不设会回落到 application.yml 的默认 dev，
 # 把调试台、DEBUG 日志、Flyway out-of-order 一并带进生产。
 ENV SPRING_PROFILES_ACTIVE=prod

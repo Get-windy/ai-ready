@@ -98,6 +98,12 @@ storage:
 # 此处显式列出只是为了「配置可发现」。同步引擎地址不在这里配 —— 它只有一个事实来源：
 # cn.aiedge.integration 的 sync-engine.api-url（本模块复用其服务，不重复配置）。
 app:
+  # ── 统一日志根目录（2026-10-04）──
+  # 唯一根：所有日志/上报都在其下 —— app/ 应用日志、structured/ 结构化、errors/ 后端自身异常、reports/ 外部上报。
+  # 与 storage.local.base-path 同口径：按 profile 给绝对默认值 + 环境变量 LOG_PATH 覆盖。
+  # 相对路径会按 JVM 工作目录解析（曾导致同机出现两份 errors 日志），故本地默认给绝对路径。
+  log:
+    root: ${LOG_PATH:I:/AI-Ready/backend/log}
   # 本地开发允许的前端来源。生产走同源反代，在 application-prod.yml 里留空。
   # ⚠️ 白名单是 **fail-close**（见 CorsConfig）：漏配的来源会被 CorsFilter 直接拒成
   #    `403 Invalid CORS request`，症状是「登录页所有请求失败、密码明明是对的」。

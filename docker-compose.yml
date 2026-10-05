@@ -78,9 +78,14 @@ services:
       WMS_ERP_SHARED_TOKEN: ${WMS_ERP_SHARED_TOKEN:?必须设置 WMS_ERP_SHARED_TOKEN 环境变量}
       SYNC_ENGINE_URL: http://sync-engine:9800
       STORAGE_LOCAL_BASE_PATH: /app/uploads
+      # 统一日志根（与 application-prod.yml 的 app.log.root 默认值一致，也和 storage 同口径）：
+      # app/ 应用日志、structured/ 结构化、errors/ 后端自身异常、reports/ 外部上报都在其下。
+      LOG_PATH: /app/log
     volumes:
       # 上传文件必须落在卷里：否则容器重建/多实例时图片与附件全部丢失
       - uploads-data:/app/uploads
+      # 日志目录持久化：否则容器重建即丢日志（对应 Dockerfile 里预建并 chown 的 /app/log）
+      - logs-data:/app/log
     depends_on:
       postgres:
         condition: service_healthy
@@ -142,5 +147,7 @@ volumes:
   postgres-data:
   # 上传文件（图片/附件）持久化卷
   uploads-data:
+  # 统一日志根持久化卷（挂到 /app/log；首次使用由 Docker 从镜像目录继承 app:app 属主）
+  logs-data:
   # Prometheus 时序数据
   prometheus-data:

@@ -1,5 +1,6 @@
 package cn.aiedge.notification.config;
 
+import cn.aiedge.common.log.MdcTaskDecorator;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.aop.interceptor.AsyncUncaughtExceptionHandler;
@@ -38,6 +39,8 @@ public class AsyncNotificationConfig implements AsyncConfigurer {
         executor.setQueueCapacity(1000);
         executor.setKeepAliveSeconds(60);
         executor.setThreadNamePrefix("notification-");
+        // 跨线程透传提交线程的 traceId 等链路标识（本 bean 同时是全局默认 @Async 执行器）
+        executor.setTaskDecorator(MdcTaskDecorator.INSTANCE);
         executor.setRejectedExecutionHandler(new ThreadPoolExecutor.CallerRunsPolicy());
         executor.setWaitForTasksToCompleteOnShutdown(true);
         executor.setAwaitTerminationSeconds(60);

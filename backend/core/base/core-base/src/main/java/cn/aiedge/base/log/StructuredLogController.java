@@ -23,7 +23,9 @@ import cn.dev33.satoken.annotation.SaCheckPermission;
 /**
  * 集中式结构化 JSON 日志查询控制器
  *
- * <p>提供对 {@code logs/structured/app.jsonl} 文件的查询、过滤和统计接口。</p>
+ * <p>提供对 {@code <日志根>/structured/app.jsonl} 文件的查询、过滤和统计接口。
+ * 日志根为 Spring 属性 {@code app.log.root}（dev 默认 {@code I:/AI-Ready/backend/log}，
+ * prod 默认 {@code /app/log}，环境变量 {@code LOG_PATH} 可覆盖）。</p>
  *
  * <p><b>⚠️ 本项目零调用方（2026-09-26 系统模块审计复核）</b>：全仓无任何 Java 代码引用本类，
  * 前端也没有任何页面或 api 封装调用本控制器的端点。本系统「日志」相关页面唯一在用的后端是
@@ -43,7 +45,8 @@ public class StructuredLogController {
 
     private static final DateTimeFormatter DATE_FMT = DateTimeFormatter.ofPattern("yyyy-MM-dd");
 
-    @Value("${app.log.structured.dir:./logs/structured}")
+    /** 结构化日志目录：默认从统一根 app.log.root 派生；单点覆盖键 app.log.structured.dir 仍生效。 */
+    @Value("${app.log.structured.dir:${app.log.root:./log}/structured}")
     private String structuredLogDir;
 
     /**

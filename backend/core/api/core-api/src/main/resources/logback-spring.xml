@@ -2,8 +2,13 @@
 <configuration scan="true" scanPeriod="30 seconds">
 
     <!-- 定义变量 -->
+    <!-- 日志根目录：唯一事实来源是 Spring 属性 app.log.root（dev/prod 在各自 application-*.yml 里
+         给绝对默认值，环境变量 LOG_PATH 可覆盖）。此处**不再直接读环境变量**，避免「yml 一套、
+         logback 另一套」两个口径（2026-10-04 统一根改造）。 -->
+    <springProperty name="LOG_PATH" source="app.log.root" defaultValue="./log"/>
     <property name="APP_NAME" value="ai-ready"/>
-    <property name="LOG_PATH" value="${LOG_PATH:-./logs}"/>
+    <!-- 应用日志子目录：<根>/app/，与结构化/自身异常/外部上报分家 -->
+    <property name="APP_LOG_PATH" value="${LOG_PATH}/app"/>
     <property name="LOG_MAX_HISTORY" value="30"/>
     <property name="LOG_MAX_SIZE" value="100MB"/>
     <property name="LOG_TOTAL_SIZE" value="10GB"/>
@@ -24,7 +29,10 @@
     <springProfile name="dev,local">
         <appender name="CONSOLE" class="ch.qos.logback.core.ConsoleAppender">
             <encoder>
-                <pattern>%d{yyyy-MM-dd HH:mm:ss.SSS} [%thread] %highlight(%-5level) %cyan(%logger{36}) - %msg%n</pattern>
+                <!-- 带 [traceId]：异步/定时线程的 traceId 已由 MdcTaskDecorator 与 ScheduledLockAspect 贯通（待办 #38），
+                     但此前控制台不打印它、结构化 JSONL 又只收 WARN+ ⇒ 排查最常用的 INFO 级反而看不到链路标识（待办 #40）。
+                     `%X{traceId:-}` 的 `:-` 表示缺失时输出空串，不会因无 MDC 而报错。仅 dev/local 加，生产日志量的取舍待评估。 -->
+                <pattern>%d{yyyy-MM-dd HH:mm:ss.SSS} [%thread] [%X{traceId:-}] %highlight(%-5level) %cyan(%logger{36}) - %msg%n</pattern>
                 <charset>UTF-8</charset>
             </encoder>
         </appender>
@@ -51,13 +59,13 @@
 
         <!-- 应用日志文件 -->
         <appender name="APP_FILE" class="ch.qos.logback.core.rolling.RollingFileAppender">
-            <file>${LOG_PATH}/${APP_NAME}.log</file>
+            <file>${APP_LOG_PATH}/${APP_NAME}.log</file>
             <encoder>
                 <pattern>%structured%n</pattern>
                 <charset>UTF-8</charset>
             </encoder>
             <rollingPolicy class="ch.qos.logback.core.rolling.SizeAndTimeBasedRollingPolicy">
-                <fileNamePattern>${LOG_PATH}/${APP_NAME}.%d{yyyy-MM-dd}.%i.log.gz</fileNamePattern>
+                <fileNamePattern>${APP_LOG_PATH}/${APP_NAME}.%d{yyyy-MM-dd}.%i.log.gz</fileNamePattern>
                 <maxHistory>${LOG_MAX_HISTORY}</maxHistory>
                 <maxFileSize>${LOG_MAX_SIZE}</maxFileSize>
                 <totalSizeCap>${LOG_TOTAL_SIZE}</totalSizeCap>
@@ -66,7 +74,7 @@
 
         <!-- 错误日志单独文件 -->
         <appender name="ERROR_FILE" class="ch.qos.logback.core.rolling.RollingFileAppender">
-            <file>${LOG_PATH}/${APP_NAME}-error.log</file>
+            <file>${APP_LOG_PATH}/${APP_NAME}-error.log</file>
             <encoder>
                 <pattern>%structured%n</pattern>
                 <charset>UTF-8</charset>
@@ -75,7 +83,7 @@
                 <level>ERROR</level>
             </filter>
             <rollingPolicy class="ch.qos.logback.core.rolling.SizeAndTimeBasedRollingPolicy">
-                <fileNamePattern>${LOG_PATH}/${APP_NAME}-error.%d{yyyy-MM-dd}.%i.log.gz</fileNamePattern>
+                <fileNamePattern>${APP_LOG_PATH}/${APP_NAME}-error.%d{yyyy-MM-dd}.%i.log.gz</fileNamePattern>
                 <maxHistory>${LOG_MAX_HISTORY}</maxHistory>
                 <maxFileSize>${LOG_MAX_SIZE}</maxFileSize>
                 <totalSizeCap>${LOG_TOTAL_SIZE}</totalSizeCap>
@@ -84,13 +92,13 @@
 
         <!-- 审计日志单独文件 -->
         <appender name="AUDIT_FILE" class="ch.qos.logback.core.rolling.RollingFileAppender">
-            <file>${LOG_PATH}/${APP_NAME}-audit.log</file>
+            <file>${APP_LOG_PATH}/${APP_NAME}-audit.log</file>
             <encoder>
                 <pattern>%structured%n</pattern>
                 <charset>UTF-8</charset>
             </encoder>
             <rollingPolicy class="ch.qos.logback.core.rolling.SizeAndTimeBasedRollingPolicy">
-                <fileNamePattern>${LOG_PATH}/${APP_NAME}-audit.%d{yyyy-MM-dd}.%i.log.gz</fileNamePattern>
+                <fileNamePattern>${APP_LOG_PATH}/${APP_NAME}-audit.%d{yyyy-MM-dd}.%i.log.gz</fileNamePattern>
                 <maxHistory>90</maxHistory>
                 <maxFileSize>${LOG_MAX_SIZE}</maxFileSize>
             </rollingPolicy>
@@ -98,13 +106,13 @@
 
         <!-- 慢查询日志 -->
         <appender name="SLOW_QUERY_FILE" class="ch.qos.logback.core.rolling.RollingFileAppender">
-            <file>${LOG_PATH}/${APP_NAME}-slow-query.log</file>
+            <file>${APP_LOG_PATH}/${APP_NAME}-slow-query.log</file>
             <encoder>
                 <pattern>%structured%n</pattern>
                 <charset>UTF-8</charset>
             </encoder>
             <rollingPolicy class="ch.qos.logback.core.rolling.SizeAndTimeBasedRollingPolicy">
-                <fileNamePattern>${LOG_PATH}/${APP_NAME}-slow-query.%d{yyyy-MM-dd}.%i.log.gz</fileNamePattern>
+                <fileNamePattern>${APP_LOG_PATH}/${APP_NAME}-slow-query.%d{yyyy-MM-dd}.%i.log.gz</fileNamePattern>
                 <maxHistory>30</maxHistory>
                 <maxFileSize>50MB</maxFileSize>
             </rollingPolicy>

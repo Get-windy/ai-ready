@@ -37,6 +37,11 @@ storage:
 # 生产前端与后端同源（由 nginx 反代 /api），通常留空即可（留空 = 不放行任何跨域来源）。
 # 仅当前端独立域名部署时，用环境变量 CORS_ALLOWED_ORIGINS 显式列出。
 app:
+  # ── 统一日志根目录（2026-10-04）──
+  # 唯一根：app/ 应用日志、structured/ 结构化、errors/ 后端自身异常、reports/ 外部上报。
+  # 容器内固定 /app/log，由 compose 挂卷持久化（logs-data:/app/log）；环境变量 LOG_PATH 可覆盖。
+  log:
+    root: ${LOG_PATH:/app/log}
   cors:
     allowed-origins: ${CORS_ALLOWED_ORIGINS:}
   # 调试台是「用户输入什么、服务端就往哪发请求」的唯一出站入口，生产必须关闭。

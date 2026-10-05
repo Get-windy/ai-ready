@@ -256,14 +256,19 @@ const cnt = (sql, p) => q(sql, p).then(r => Number(r[0].c))
   ok('3 个菜单均为 system-admin / status=1 / deleted=0',
     newMenus.every(m => m.client_type === 'system-admin' && Number(m.status) === 1 && Number(m.deleted) === 0))
 
-  // 幽灵文件的正确口径：菜单 62204 的 component 本来就是 `views/admin/monitor/log`（由别名换成 system/log 的实现），
-  // 所以「磁盘上那个永不被加载的 167 行同名文件必须已删除」，而不是改菜单 component。
-  const ghostFile = require('fs').existsSync('I:/AI-Ready/frontend/apps/pc-admin/src/views/admin/monitor/log/index.vue')
-  const realFile = require('fs').existsSync('I:/AI-Ready/frontend/apps/pc-admin/src/views/system/log/index.vue')
-  ok('幽灵文件 views/admin/monitor/log/index.vue 已删除', !ghostFile, `exists=${ghostFile}`)
-  ok('实际实现 views/system/log/index.vue 仍在（菜单 62204 靠别名指向它）', realFile, `exists=${realFile}`)
+  // 幽灵文件口径（2026-10-04 反转）：菜单 62204 的 component = `views/admin/monitor/log`。
+  //   原状：`componentMap['admin/monitor/log']` 只是个「别名」，指向 `views/system/log/index.vue`，
+  //         于是磁盘上的 `views/admin/monitor/log/index.vue` 永不被加载（= 幽灵文件），
+  //         当时的断言口径是「幽灵文件必须已删、system/log 实现必须在」。
+  //   现状：本轮把「系统日志」实现真正落到 `views/admin/monitor/log/index.vue`（错误日志 +
+  //         结构化日志），删除重复页 `views/system/log/index.vue` 并移除其别名键，
+  //         断言口径随之反转 —— 真正被加载的实现必须在、旧的重复实现必须不在。
+  const realFile = require('fs').existsSync('I:/AI-Ready/frontend/apps/pc-admin/src/views/admin/monitor/log/index.vue')
+  const staleFile = require('fs').existsSync('I:/AI-Ready/frontend/apps/pc-admin/src/views/system/log/index.vue')
+  ok('实际实现 views/admin/monitor/log/index.vue 存在（菜单 62204 直接加载，无别名中转）', realFile, `exists=${realFile}`)
+  ok('重复实现 views/system/log/index.vue 已删除（别名键 system/log/index 同步移除）', !staleFile, `exists=${staleFile}`)
   const menu62204 = await q(`select component from sys_menu where id=62204 and deleted=0`)
-  ok('菜单 62204 仍存在且 component 未变（别名逻辑保持）',
+  ok('菜单 62204 仍存在且 component=views/admin/monitor/log',
     menu62204[0]?.component === 'views/admin/monitor/log', `component=${menu62204[0]?.component}`)
 
   // 被删的重复实现：文件不应再存在

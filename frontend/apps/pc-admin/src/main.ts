@@ -4,9 +4,9 @@ import piniaPluginPersistedstate from 'pinia-plugin-persistedstate'
 import App from './App.vue'
 import router from './router'
 import { setupI18n } from './locales'
-import { initErrorReporter } from './utils/errorReporter'
+import { initErrorReporter } from '@ai-ready/utils'
 import { permission, role } from './directives/permission'
-import { initSentry, setSentryUser, clearSentryUser } from '@/utils/sentry'
+import { initSentry, setSentryUser, clearSentryUser, captureException } from '@/utils/sentry'
 import { trackPageLoad, setupRouteTracking } from '@/utils/performanceMonitor'
 import { useUserStore } from '@/stores/user'
 import '@/utils/antdDefaults'
@@ -46,12 +46,21 @@ app.use(pinia)
 app.directive('permission', permission)
 app.directive('role', role)
 
-// 初始化错误上报器
+// 初始化错误上报器（匿名上报：不带 token / Authorization / 身份字段）
 initErrorReporter(app, {
   enabled: true,
   endpoint: '/api/error-report',
   batchSize: 5,
-  flushInterval: 3000
+  flushInterval: 3000,
+  // 保留 pc-admin 既有 Sentry 双通道；DSN 未配置时 captureException 静默降级
+  onCapture: (report) => {
+    captureException(report.error, {
+      type: report.type,
+      componentInfo: report.componentInfo,
+      componentInstance: report.componentInstance,
+      url: report.url
+    })
+  }
 })
 
 // 异步初始化 i18n 并启动应用

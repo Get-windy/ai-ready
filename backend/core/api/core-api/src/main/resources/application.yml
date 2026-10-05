@@ -65,9 +65,10 @@ app:
     enabled: true
     cleanup-days: 30
   # 集中式结构化 JSON 日志
+  # 目录从统一根 app.log.root 派生（每 profile 给绝对默认值）；app.log.structured.dir 仍可单点覆盖。
   log:
     structured:
-      dir: ./logs/structured
+      dir: ${app.log.root:./log}/structured
 
   # ── 开发工具 → API测试（菜单 62404）· 受控出站请求的服务端安全边界 ──
   # 消费方：cn.aiedge.devtool（DevApiTestController / ApiTestTargetGuard / ApiTestOutboundService）
