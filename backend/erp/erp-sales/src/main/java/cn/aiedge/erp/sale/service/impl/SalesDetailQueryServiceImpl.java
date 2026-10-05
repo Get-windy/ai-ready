@@ -89,46 +89,42 @@ public class SalesDetailQueryServiceImpl implements SalesDetailQueryService {
      * <p>Phase A 明细过滤 → Phase B 表头过滤 → 主数据派生列回填 → 按单据日期倒序逐行输出</p>
      */
     private List<Map<String, Object>> queryRows(SalesDetailQueryDTO dto) {
-        // ═══ Phase A: 查询明细表，应用明细级过滤 ═══
-        LambdaQueryWrapper<SaleOutboundItem> itemWrapper = new LambdaQueryWrapper<>();
-        itemWrapper.eq(SaleOutboundItem::getDeleted, 0);
-        applyItemFilters(itemWrapper, dto);
-        List<SaleOutboundItem> matchedItems = outboundItemMapper.selectList(itemWrapper);
+        // ═══ Phase A: 先查表头，应用表头级过滤（日期就挂在这里）═══
+        // 顺序绝不能反：日期/单据号这些条件都在主表上，明细表没有日期列 ——
+        // 若先扫明细，日期条件对它无效，每次都是全表明细（dev 库 11 万行，实测 19.7 秒）。
+        // 先查表头可走索引、量小，再由它的 id 限定明细。
+        LambdaQueryWrapper<SaleOutbound> headerWrapper = new LambdaQueryWrapper<>();
+        headerWrapper.eq(SaleOutbound::getDeleted, 0);
+        applyHeaderFilters(headerWrapper, dto);
+        List<SaleOutbound> headers = outboundMapper.selectList(headerWrapper);
+        if (headers.isEmpty()) {
+            return List.of();
+        }
+        // 命中过多先拦下：此时只花了一次单表查询，不必等明细全扫完再拒绝
+        if (headers.size() > MAX_CANDIDATE_DOCS) {
+            throw cn.aiedge.common.exception.BusinessException.badRequest("命中单据过多（" + headers.size()
+                    + " 张，上限 " + MAX_CANDIDATE_DOCS + "），请先选择日期区间或补充筛选条件后再查询");
+        }
+        Map<Long, SaleOutbound> headerMap = headers.stream()
+                .collect(Collectors.toMap(SaleOutbound::getId, o -> o, (a, b) -> a));
+
+        // ═══ Phase B: 再查明细（分批 IN + 明细级过滤）═══
+        // 分批 IN：单据数可达上万，而 PostgreSQL 的 PreparedStatement 参数上限是
+        // 65535 —— 一次性 IN 会抛
+        // "PreparedStatement can have at most 65,535 parameters"（实测单次 112,051 个参数）。
+        List<Long> headerIdList = new java.util.ArrayList<>(headerMap.keySet());
+        List<SaleOutboundItem> matchedItems = new java.util.ArrayList<>();
+        for (int i = 0; i < headerIdList.size(); i += HEADER_IN_BATCH) {
+            List<Long> slice = headerIdList.subList(i, Math.min(i + HEADER_IN_BATCH, headerIdList.size()));
+            LambdaQueryWrapper<SaleOutboundItem> itemWrapper = new LambdaQueryWrapper<>();
+            itemWrapper.eq(SaleOutboundItem::getDeleted, 0);
+            itemWrapper.in(SaleOutboundItem::getOutboundId, slice);
+            applyItemFilters(itemWrapper, dto);
+            matchedItems.addAll(outboundItemMapper.selectList(itemWrapper));
+        }
         if (matchedItems.isEmpty()) {
             return List.of();
         }
-        Set<Long> candidateIds = matchedItems.stream()
-                .map(SaleOutboundItem::getOutboundId)
-                .filter(Objects::nonNull)
-                .collect(Collectors.toCollection(LinkedHashSet::new));
-
-        // 命中过多先拦下：不拦的话后面要多轮 IN + 内存组装，接口会卡十几秒。
-        // 明确提示「缩小范围」比让用户等 20 秒后拿个 400 好。
-        if (candidateIds.size() > MAX_CANDIDATE_DOCS) {
-            throw cn.aiedge.common.exception.BusinessException.badRequest("命中单据过多（" + candidateIds.size()
-                    + " 张，上限 " + MAX_CANDIDATE_DOCS + "），请先选择日期区间或补充筛选条件后再查询");
-        }
-
-        // ═══ Phase B: 查询表头，应用表头级过滤 ═══
-        // 分批 IN：candidateIds 在无日期条件时可达上万，而 PostgreSQL 的 PreparedStatement
-        // 参数上限是 65535 —— 一次性 IN 会直接抛
-        // "PreparedStatement can have at most 65,535 parameters"（实测单次 112,051 个参数）。
-        Map<Long, SaleOutbound> headerMap = new java.util.LinkedHashMap<>();
-        List<Long> candidateIdList = new java.util.ArrayList<>(candidateIds);
-        for (int i = 0; i < candidateIdList.size(); i += HEADER_IN_BATCH) {
-            List<Long> slice = candidateIdList.subList(i, Math.min(i + HEADER_IN_BATCH, candidateIdList.size()));
-            LambdaQueryWrapper<SaleOutbound> headerWrapper = new LambdaQueryWrapper<>();
-            headerWrapper.eq(SaleOutbound::getDeleted, 0);
-            headerWrapper.in(SaleOutbound::getId, slice);
-            applyHeaderFilters(headerWrapper, dto);
-            for (SaleOutbound header : outboundMapper.selectList(headerWrapper)) {
-                headerMap.putIfAbsent(header.getId(), header);
-            }
-        }
-        if (headerMap.isEmpty()) {
-            return List.of();
-        }
-        List<SaleOutbound> headers = new java.util.ArrayList<>(headerMap.values());
 
         // ═══ Phase C: 主数据派生列回填 + 逐行组装 ═══
         Map<Long, LocalDate> orderDateById = orderDateByOrderId(headers);
