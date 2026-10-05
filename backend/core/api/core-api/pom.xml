@@ -242,6 +242,14 @@
             <artifactId>itextpdf</artifactId>
             <version>5.5.13.3</version>
         </dependency>
+        <!-- iText 中日韩字体包：PdfExportService 用 BaseFont.createFont("STSong-Light", "UniGB-UCS2-H", …)，
+             该字体名由本包提供（缺它 createFont 必抛异常 → 字体留 null → 导出的 PDF 中文全是乱码，
+             而编译期完全看不出来，只在启动日志里刷一条 WARN）。 -->
+        <dependency>
+            <groupId>com.itextpdf</groupId>
+            <artifactId>itext-asian</artifactId>
+            <version>5.2.0</version>
+        </dependency>
         
         <!-- Elasticsearch Java Client -->
         <dependency>

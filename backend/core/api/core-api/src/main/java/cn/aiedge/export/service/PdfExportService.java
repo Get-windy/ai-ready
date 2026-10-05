@@ -19,16 +19,18 @@ import java.util.Map;
 @Service
 public class PdfExportService {
 
-    // 中文字体（需要添加itext-asian依赖）
-    private static final String FONT_PATH = "/fonts/simsun.ttc";
     private BaseFont chineseFont;
 
     public PdfExportService() {
         try {
-            // 尝试加载中文字体
+            // STSong-Light 是 iTextAsian（com.itextpdf:itext-asian）提供的 Adobe CJK 字体，
+            // NOT_EMBEDDED 表示不嵌入字体文件，由 PDF 阅读器自带的 CJK 支持渲染。
             chineseFont = BaseFont.createFont("STSong-Light", "UniGB-UCS2-H", BaseFont.NOT_EMBEDDED);
         } catch (Exception e) {
-            log.warn("无法加载中文字体，PDF中文可能显示异常");
+            // 必须带上异常对象：否则排查时看不到 "ClassNotFound: STSong-Light" 这类根因
+            //（历史上这条无参日志正是让人误判为「环境缺字体」的原因）。
+            log.warn("无法加载中文字体（STSong-Light），PDF 中文将显示异常；"
+                    + "请确认依赖 com.itextpdf:itext-asian 已加入 classpath", e);
         }
     }
 
