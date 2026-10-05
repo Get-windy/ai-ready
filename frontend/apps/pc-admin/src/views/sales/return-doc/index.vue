@@ -394,7 +394,11 @@ const DEFAULT_QUERY_FIELDS = [
   { key: 'region', label: '区域', visible: false },
   { key: 'generateType', label: '产生方式', visible: false },
   { key: 'printCount', label: '打印次数', visible: false },
-  { key: 'showRedFlush', label: '显示红冲', visible: true },
+  // 注：'showRedFlush'（显示红冲）**不在此列**。它在工具栏有专用的固定 checkbox（见模板里的
+  // .search-red-flush），列在这里会让它同时落进「折叠区」（extraQueryFields = 第 9 个之后的可见字段）
+  // 并被渲染成 a-input、绑上布尔值 ⇒ Vue 报
+  // "Invalid prop: type check failed for prop value. Expected String | Number | Symbol, got Boolean"
+  //（2026-10-05 实测）。它本就固定显示，不需要参与「页面配置」的可选项。
 ]
 const pageQueryFields = ref(DEFAULT_QUERY_FIELDS.map(f => ({ ...f })))
 

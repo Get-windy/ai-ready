@@ -731,7 +731,8 @@ const DEFAULT_DOC_QUERY_FIELDS: QueryFieldSetting[] = [
   { key: 'deliveryDriver', label: '配送司机', visible: false },
   { key: 'printCount', label: '打印次数', visible: false },
   { key: 'totalAmount', label: '本单金额', visible: false },
-  { key: 'showRed', label: '显示红冲', visible: true },
+  // 注：'showRed'（显示红冲）**不在此列** —— 它已有专用的固定 checkbox（见模板里两处 showRed 勾选框），
+  // 列在这里会被折叠区渲染成 a-input 并绑上布尔值 ⇒ Vue 报 prop 类型警告（2026-10-05 修）。
   { key: 'showAbnormal', label: '仅显示异常记账单据', visible: false },
 ]
 
@@ -754,7 +755,7 @@ const DEFAULT_DETAIL_QUERY_FIELDS: QueryFieldSetting[] = [
   { key: 'itemRemark', label: '明细备注', visible: false },
   { key: 'gift', label: '是否赠品', visible: false },
   { key: 'promoProduct', label: '促销商品', visible: false },
-  { key: 'showRed', label: '显示红冲', visible: true },
+  // 同上：'showRed' 由专用 checkbox 渲染，不再进折叠区。
 ]
 
 // 默认功能按钮
