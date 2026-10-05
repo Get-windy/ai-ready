@@ -986,7 +986,17 @@ function loadStoredSettings(storageKey: string, target: ColumnSetting[]) {
   let parsed: any[] | null = null
   try {
     const stored = localStorage.getItem(storageKey)
-    if (stored) parsed = JSON.parse(stored)
+    if (stored) {
+      const raw = JSON.parse(stored)
+      // 必须是数组：localStorage 里的值可能是历史格式、被别的用途覆盖过、或被手工改过。
+      // 非数组时直接 .find 会在 setup 阶段抛 "parsed?.find is not a function"，
+      // 整个表格（乃至所在页面）都会渲染失败 —— 2026-10-05 在销售退货单表单页实测。
+      if (Array.isArray(raw)) {
+        parsed = raw
+      } else {
+        console.warn(`列配置格式异常（期望数组，实际为 ${raw === null ? 'null' : typeof raw}），已忽略并使用默认列设置。key=${storageKey}`)
+      }
+    }
   } catch (error) {
     console.warn('加载列配置失败:', error)
   }
