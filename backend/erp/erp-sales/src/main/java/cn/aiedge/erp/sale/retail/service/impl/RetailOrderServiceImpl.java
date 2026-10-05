@@ -94,6 +94,9 @@ public class RetailOrderServiceImpl extends ServiceImpl<RetailOrderMapper, Retai
             emptyPage.setRecords(Collections.emptyList());
             return emptyPage;
         }
+        // 命中单据过多直接拒绝：下方按 matchedOrderIds 一次性 IN 再交给数据库分页，分页语义决定无法拆批；
+        // PostgreSQL 的 PreparedStatement 参数上限是 65535，超限会抛 PSQLException
+        cn.aiedge.common.utils.BatchIds.requireInLimit(matchedOrderIds.size());
 
         // 2) 明细条件 + 主表命中集合，一次性分页
         LambdaQueryWrapper<RetailOrderItem> itemWrapper = new LambdaQueryWrapper<RetailOrderItem>()

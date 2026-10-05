@@ -277,9 +277,13 @@ public class SignService {
         LambdaQueryWrapper<DmsTask> wrapper = new LambdaQueryWrapper<>();
         consumer.accept(wrapper);
         wrapper.select(DmsTask::getId);
-        return taskMapper.selectList(wrapper).stream()
+        Set<Long> ids = taskMapper.selectList(wrapper).stream()
                 .map(DmsTask::getId).filter(Objects::nonNull)
                 .collect(Collectors.toCollection(LinkedHashSet::new));
+        // 命中任务过多直接拒绝：该集合会作为 DmsSign 分页查询的 IN 条件，分页语义决定无法拆批；
+        // PostgreSQL 的 PreparedStatement 参数上限是 65535，超限会抛 PSQLException
+        cn.aiedge.common.utils.BatchIds.requireInLimit(ids.size());
+        return ids;
     }
 
     /** 空集合 → 恒假条件（`IN ()` 不是合法 SQL） */

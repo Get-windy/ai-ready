@@ -468,6 +468,9 @@ public class PaymentService {
                                     .or().like(DmsTask::getCustomerName, kw)
                                     .or().like(DmsTask::getRiderName, kw)))
                     .stream().map(DmsTask::getId).collect(Collectors.toList());
+            // 命中任务过多直接拒绝：taskIds 会作为 DmsPayment 分页查询的 IN 条件，分页语义决定无法拆批；
+            // PostgreSQL 的 PreparedStatement 参数上限是 65535，超限会抛 PSQLException
+            cn.aiedge.common.utils.BatchIds.requireInLimit(taskIds.size());
             if (hasTaskFilter && taskIds.isEmpty()) {
                 // 只按任务/客户过滤且无命中 → 空结果
                 wrapper.eq(DmsPayment::getId, -1L);

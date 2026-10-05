@@ -732,6 +732,9 @@ public class PickServiceImpl implements PickService {
         if (taskIds.isEmpty()) {
             return new Page<>(query.getPageNum(), query.getPageSize(), 0);
         }
+        // 命中任务过多直接拒绝：下方按 taskIds 一次性 IN 再交给数据库分页，分页语义决定无法拆批；
+        // PostgreSQL 的 PreparedStatement 参数上限是 65535，超限会抛 PSQLException
+        cn.aiedge.common.utils.BatchIds.requireInLimit(taskIds.size());
 
         // 2. 明细过滤 + 分页
         LambdaQueryWrapper<WmsPickDetail> itemWrapper = new LambdaQueryWrapper<>();

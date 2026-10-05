@@ -286,6 +286,9 @@ public class PutawayServiceImpl implements PutawayService {
         if (taskIds.isEmpty()) {
             return new Page<>(page.getCurrent(), page.getSize(), 0);
         }
+        // 命中任务过多直接拒绝：下方按 taskIds 一次性 IN 再交给数据库分页，分页语义决定无法拆批；
+        // PostgreSQL 的 PreparedStatement 参数上限是 65535，超限会抛 PSQLException
+        cn.aiedge.common.utils.BatchIds.requireInLimit(taskIds.size());
         // 2. 明细过滤
         LambdaQueryWrapper<WmsPutawayDetail> itemWrapper = new LambdaQueryWrapper<>();
         itemWrapper.in(WmsPutawayDetail::getTaskId, taskIds);

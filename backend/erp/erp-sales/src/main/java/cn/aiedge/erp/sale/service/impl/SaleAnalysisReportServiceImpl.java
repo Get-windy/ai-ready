@@ -1234,21 +1234,25 @@ public class SaleAnalysisReportServiceImpl implements SaleAnalysisReportService 
         if (orderIds.isEmpty()) {
             return out;
         }
-        String sql = "SELECT o.order_id AS \"orderId\","
-            + " SUM(COALESCE(o.total_quantity,0)) AS \"shippedQty\","
-            + " SUM(COALESCE(o.total_amount,0)) AS \"shippedAmount\""
-            + " FROM erp_sale_outbound o"
-            + " WHERE o.deleted = 0 AND o.tenant_id = ? AND o.status > 0 AND o.status <> 12"
-            + " AND o.order_id IN (" + "?,".repeat(orderIds.size() - 1) + "?)"
-            + " GROUP BY o.order_id";
-        List<Object> params = new ArrayList<>();
-        params.add(tenantId());
-        params.addAll(orderIds);
-        for (Map<String, Object> r : jdbcTemplate.queryForList(sql, params.toArray())) {
-            if (r.get("orderId") instanceof Number n) {
-                out.put(n.longValue(), r);
+        // 分批 IN：PostgreSQL PreparedStatement 参数上限 65535，订单数过万时一次性拼 IN 会直接抛错；
+        // 此处按 order_id 聚合，逐批查询后合并进同一张 map，输出与不分批一致
+        cn.aiedge.common.utils.BatchIds.forEachBatch(orderIds, ids -> {
+            String sql = "SELECT o.order_id AS \"orderId\","
+                + " SUM(COALESCE(o.total_quantity,0)) AS \"shippedQty\","
+                + " SUM(COALESCE(o.total_amount,0)) AS \"shippedAmount\""
+                + " FROM erp_sale_outbound o"
+                + " WHERE o.deleted = 0 AND o.tenant_id = ? AND o.status > 0 AND o.status <> 12"
+                + " AND o.order_id IN (" + "?,".repeat(ids.size() - 1) + "?)"
+                + " GROUP BY o.order_id";
+            List<Object> params = new ArrayList<>();
+            params.add(tenantId());
+            params.addAll(ids);
+            for (Map<String, Object> r : jdbcTemplate.queryForList(sql, params.toArray())) {
+                if (r.get("orderId") instanceof Number n) {
+                    out.put(n.longValue(), r);
+                }
             }
-        }
+        });
         return out;
     }
 
@@ -1258,19 +1262,23 @@ public class SaleAnalysisReportServiceImpl implements SaleAnalysisReportService 
         if (orderIds.isEmpty()) {
             return out;
         }
-        String sql = "SELECT r.order_id AS \"orderId\", SUM(COALESCE(r.receipt_amount,0)) AS \"amt\""
-            + " FROM erp_receipt r WHERE r.deleted = 0 AND r.tenant_id = ?"
-            + " AND r.status >= 2 AND r.status <> 3 AND r.status <> 8"
-            + " AND r.order_id IN (" + "?,".repeat(orderIds.size() - 1) + "?)"
-            + " GROUP BY r.order_id";
-        List<Object> params = new ArrayList<>();
-        params.add(tenantId());
-        params.addAll(orderIds);
-        for (Map<String, Object> r : jdbcTemplate.queryForList(sql, params.toArray())) {
-            if (r.get("orderId") instanceof Number n) {
-                out.put(n.longValue(), NumberParsers.toDecimal(r.get("amt")));
+        // 分批 IN：PostgreSQL PreparedStatement 参数上限 65535，订单数过万时一次性拼 IN 会直接抛错；
+        // 此处按 order_id 聚合，逐批查询后合并进同一张 map，输出与不分批一致
+        cn.aiedge.common.utils.BatchIds.forEachBatch(orderIds, ids -> {
+            String sql = "SELECT r.order_id AS \"orderId\", SUM(COALESCE(r.receipt_amount,0)) AS \"amt\""
+                + " FROM erp_receipt r WHERE r.deleted = 0 AND r.tenant_id = ?"
+                + " AND r.status >= 2 AND r.status <> 3 AND r.status <> 8"
+                + " AND r.order_id IN (" + "?,".repeat(ids.size() - 1) + "?)"
+                + " GROUP BY r.order_id";
+            List<Object> params = new ArrayList<>();
+            params.add(tenantId());
+            params.addAll(ids);
+            for (Map<String, Object> r : jdbcTemplate.queryForList(sql, params.toArray())) {
+                if (r.get("orderId") instanceof Number n) {
+                    out.put(n.longValue(), NumberParsers.toDecimal(r.get("amt")));
+                }
             }
-        }
+        });
         return out;
     }
 

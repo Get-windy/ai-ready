@@ -911,6 +911,9 @@ public class MallAdminServiceImpl implements MallAdminService {
         // 商品名称/货号：erp_sale_order 无该列，按 erp_sale_order_item 反查单据 ID 集合
         if (productName != null && !productName.trim().isEmpty()) {
             List<Long> orderIds = findOrderIdsByProduct(productName.trim());
+            // 命中订单过多直接拒绝：orderIds 会作为主表分页查询的 IN 条件，分页语义决定无法拆批；
+            // PostgreSQL 的 PreparedStatement 参数上限是 65535，超限会抛 PSQLException
+            cn.aiedge.common.utils.BatchIds.requireInLimit(orderIds.size());
             wrapper.in(ErpSaleOrderMall::getId, orderIds.isEmpty() ? List.of(-1L) : orderIds);
         }
 

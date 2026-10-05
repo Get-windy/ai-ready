@@ -216,6 +216,9 @@ public class ReceiptServiceImpl extends ServiceImpl<ReceiptMapper, Receipt> impl
             if (matchedReceiptIds.isEmpty()) {
                 return new Page<>(pageNum, pageSize, 0);
             }
+            // 命中单据过多直接拒绝：下方按 matchedReceiptIds 一次性 IN 再交给数据库分页，分页语义决定无法拆批；
+            // PostgreSQL 的 PreparedStatement 参数上限是 65535，超限会抛 PSQLException
+            cn.aiedge.common.utils.BatchIds.requireInLimit(matchedReceiptIds.size());
         }
         LambdaQueryWrapper<ReceiptItem> iw = new LambdaQueryWrapper<>();
         iw.eq(ReceiptItem::getDeleted, 0);

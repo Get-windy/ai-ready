@@ -1027,8 +1027,11 @@ public class SaleOrderServiceImpl extends ServiceImpl<SaleOrderMapper, SaleOrder
         // 批量查询物流信息获取配送线路
         final Map<Long, String> routeMap;
         if (!orderIds.isEmpty()) {
-            List<SaleOrderLogistics> logisticsList = logisticsMapper.selectList(
-                    new LambdaQueryWrapper<SaleOrderLogistics>().in(SaleOrderLogistics::getOrderId, orderIds));
+            List<SaleOrderLogistics> logisticsList = new ArrayList<>();
+            // 分批 IN：PostgreSQL PreparedStatement 参数上限 65535，订单数过万时一次性 IN 会直接抛错
+            cn.aiedge.common.utils.BatchIds.forEachBatch(orderIds, ids -> logisticsList.addAll(
+                    logisticsMapper.selectList(new LambdaQueryWrapper<SaleOrderLogistics>()
+                            .in(SaleOrderLogistics::getOrderId, ids))));
             routeMap = logisticsList.stream().collect(Collectors.toMap(
                     SaleOrderLogistics::getOrderId,
                     l -> l.getDeliveryRoute() != null ? l.getDeliveryRoute() : "无线路",
@@ -2736,8 +2739,11 @@ public class SaleOrderServiceImpl extends ServiceImpl<SaleOrderMapper, SaleOrder
         Set<Long> orderIds = orders.stream().map(SaleOrder::getId).collect(Collectors.toSet());
 
         // 按商品维度聚合明细
-        List<SaleOrderItem> allItems = itemMapper.selectList(
-                new LambdaQueryWrapper<SaleOrderItem>().in(SaleOrderItem::getOrderId, orderIds));
+        List<SaleOrderItem> allItems = new ArrayList<>();
+        // 分批 IN：PostgreSQL PreparedStatement 参数上限 65535，订单数过万时一次性 IN 会直接抛错
+        cn.aiedge.common.utils.BatchIds.forEachBatch(orderIds, ids -> allItems.addAll(
+                itemMapper.selectList(new LambdaQueryWrapper<SaleOrderItem>()
+                        .in(SaleOrderItem::getOrderId, ids))));
 
         // 按商品分组汇总
         Map<Long, List<SaleOrderItem>> groupedByProduct = allItems.stream()

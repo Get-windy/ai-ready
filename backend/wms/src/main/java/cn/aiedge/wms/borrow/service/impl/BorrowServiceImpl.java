@@ -392,6 +392,9 @@ public class BorrowServiceImpl implements BorrowService {
         if (docIds.isEmpty()) {
             return new Page<>(query.getPageNum(), query.getPageSize(), 0);
         }
+        // 命中单据过多直接拒绝：下方按 docIds 一次性 IN 再交给数据库分页，分页语义决定无法拆批；
+        // PostgreSQL 的 PreparedStatement 参数上限是 65535，超限会抛 PSQLException
+        cn.aiedge.common.utils.BatchIds.requireInLimit(docIds.size());
 
         // 2. 明细过滤
         LambdaQueryWrapper<WmsBorrowOrderItem> itemWrapper = new LambdaQueryWrapper<WmsBorrowOrderItem>()

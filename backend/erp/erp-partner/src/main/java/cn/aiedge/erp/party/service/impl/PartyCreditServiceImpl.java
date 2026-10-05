@@ -211,7 +211,11 @@ public class PartyCreditServiceImpl implements PartyCreditService {
         if (ids == null || ids.isEmpty()) {
             return List.of();
         }
-        return partyMapper.selectBatchIds(ids);
+        // 分批 IN：PostgreSQL PreparedStatement 参数上限 65535，往来单位过万时 selectBatchIds 一次性 IN 会抛错；
+        // 逐批取回后合并，调用方只做全量遍历，顺序无影响
+        List<Party> parties = new java.util.ArrayList<>();
+        cn.aiedge.common.utils.BatchIds.forEachBatch(ids, batch -> parties.addAll(partyMapper.selectBatchIds(batch)));
+        return parties;
     }
 
     private BigDecimal usageRateOf(Party party) {
