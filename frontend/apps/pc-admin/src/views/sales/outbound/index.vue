@@ -175,6 +175,16 @@
                           </a-select-option>
                         </a-select>
                       </div>
+                      <!-- 布尔型条件（如「仅显示异常记账单据」）必须走 checkbox：落到下面的 a-input
+                           会把 boolean 绑给期望 String|Number 的 prop，Vue 报
+                           "Invalid prop: type check failed for prop value"（2026-10-05 修） -->
+                      <a-checkbox
+                        v-else-if="typeof searchParams[f.key] === 'boolean'"
+                        v-model:checked="searchParams[f.key]"
+                        @change="handleSearch"
+                      >
+                        {{ f.label }}
+                      </a-checkbox>
                       <a-input-number
                         v-else-if="f.type === 'number'"
                         v-model:value="searchParams[f.key]"
@@ -261,6 +271,16 @@
                           </a-select-option>
                         </a-select>
                       </div>
+                      <!-- 布尔型条件（如「仅显示异常记账单据」）必须走 checkbox：落到下面的 a-input
+                           会把 boolean 绑给期望 String|Number 的 prop，Vue 报
+                           "Invalid prop: type check failed for prop value"（2026-10-05 修） -->
+                      <a-checkbox
+                        v-else-if="typeof searchParams[f.key] === 'boolean'"
+                        v-model:checked="searchParams[f.key]"
+                        @change="handleSearch"
+                      >
+                        {{ f.label }}
+                      </a-checkbox>
                       <a-input-number
                         v-else-if="f.type === 'number'"
                         v-model:value="searchParams[f.key]"

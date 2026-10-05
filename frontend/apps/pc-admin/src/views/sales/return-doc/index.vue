@@ -154,6 +154,16 @@
                     </a-select-option>
                   </a-select>
                 </div>
+                <!-- 布尔型条件（如「仅显示异常记账单据」）必须走 checkbox：
+                     落到下面的 a-input 会把 boolean 绑给期望 String|Number 的 prop，
+                     Vue 报 "Invalid prop: type check failed for prop value"（2026-10-05 修） -->
+                <a-checkbox
+                  v-else-if="typeof (searchParams as any)[f.key] === 'boolean'"
+                  v-model:checked="(searchParams as any)[f.key]"
+                  @change="handleSearch"
+                >
+                  {{ f.label }}
+                </a-checkbox>
                 <a-input-number
                   v-else-if="fieldMeta[f.key]?.type === 'number'"
                   v-model:value="(searchParams as any)[f.key]"
