@@ -503,7 +503,8 @@ const tableData = ref<ShopUser[]>([])
 //     gradeId（客户级别ID，后端解析为级别名称匹配 customer_level）、showDisabled（false=只看启用）
 const searchForm = reactive({
   keyword: '' as string,
-  dateRange: undefined as [string, string] | undefined,
+  // 默认近 7 天：不带日期会全表扫
+  dateRange: [dayjs().subtract(7, 'day').format('YYYY-MM-DD'), dayjs().format('YYYY-MM-DD')] as [string, string] | undefined,
   gradeId: undefined as number | undefined,
   showDisabled: true,
 })

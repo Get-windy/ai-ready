@@ -217,6 +217,7 @@
 
 <script setup lang="ts">
 import { ref, reactive, computed, onMounted, onUnmounted, nextTick } from 'vue'
+import dayjs from 'dayjs'
 import { message } from 'ant-design-vue'
 import BillTableList from '@/components/BillTableList/BillTableList.vue'
 import * as echarts from 'echarts'
@@ -246,7 +247,8 @@ const chartRef = ref<HTMLElement>()
 let chart: echarts.ECharts | null = null
 
 const queryParams = reactive({
-  dateRange: [] as any,
+  // 默认近 7 天：不带日期会全表扫
+  dateRange: [dayjs().subtract(7, 'day').format('YYYY-MM-DD'), dayjs().format('YYYY-MM-DD')] as any,
   customerType: undefined as string | undefined,
   rankLimit: 10
 })
@@ -318,7 +320,8 @@ const handleQuery = async () => {
 }
 
 const handleReset = () => {
-  queryParams.dateRange = []
+  // 重置后也恢复默认近 7 天：不带日期会全表扫
+  queryParams.dateRange = [dayjs().subtract(7, 'day').format('YYYY-MM-DD'), dayjs().format('YYYY-MM-DD')]
   queryParams.customerType = undefined
   queryParams.rankLimit = 10
   handleQuery()

@@ -1176,6 +1176,12 @@ const handleError = (e: Error) => {
 onMounted(() => {
   loadSchemes()
   loadSavedPageConfig()
+  // 默认近 7 天：不带日期会全表扫
+  const sourceOrderStart = dayjs().subtract(7, 'day')
+  const sourceOrderEnd = dayjs()
+  sourceOrderDateRange.value = [sourceOrderStart, sourceOrderEnd]
+  searchParams.sourceOrderStartDate = sourceOrderStart.format('YYYY-MM-DD')
+  searchParams.sourceOrderEndDate = sourceOrderEnd.format('YYYY-MM-DD')
   // 初始化默认快捷日期（本周）
   setQuickDate('thisWeek')
 })

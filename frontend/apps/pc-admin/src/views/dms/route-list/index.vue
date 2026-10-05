@@ -379,6 +379,7 @@
 <script setup lang="ts">
 import { ref, reactive, h, onMounted, onBeforeUnmount } from 'vue'
 import { message, Modal } from 'ant-design-vue'
+import dayjs from 'dayjs'
 import {
   PlusOutlined,
   ReloadOutlined,
@@ -427,8 +428,10 @@ const searchForm = reactive({
   deliveryPersonId: undefined as string | undefined,
   vehicleId: undefined as number | undefined,
   status: [] as string[],
-  planDate: null as any,
-  createTime: null as any,
+  // 默认近 7 天：不带日期会全表扫
+  planDate: [dayjs().subtract(7, 'day').format('YYYY-MM-DD'), dayjs().format('YYYY-MM-DD')],
+  // 默认近 7 天：不带日期会全表扫（与控件 value-format 对齐，含时分秒）
+  createTime: [dayjs().subtract(7, 'day').format('YYYY-MM-DD HH:mm:ss'), dayjs().format('YYYY-MM-DD HH:mm:ss')],
   showCancelled: false,
 })
 

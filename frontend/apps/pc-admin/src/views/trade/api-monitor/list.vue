@@ -814,6 +814,7 @@
 <script setup lang="ts">
 import { ref, reactive, computed, onMounted, onBeforeUnmount } from 'vue'
 import { message } from 'ant-design-vue'
+import dayjs from 'dayjs'
 import {
   ReloadOutlined, DownloadOutlined, SettingOutlined, InfoCircleOutlined
 } from '@ant-design/icons-vue'
@@ -896,8 +897,10 @@ const pagination = reactive({ current: 1, pageSize: 20, total: 0 })
 
 const callQuery = reactive<{ channelCode?: string; apiPath?: string; direction?: string; status?: string; keyword?: string }>({})
 const syncQuery = reactive<{ channelCode?: string; skuCode?: string; syncType?: string; syncStatus?: number; errorCategory?: string }>({})
-const callTimeRange = ref<[string, string] | undefined>()
-const syncTimeRange = ref<[string, string] | undefined>()
+// 默认近 7 天：不带日期会全表扫
+const callTimeRange = ref<[string, string] | undefined>([dayjs().subtract(7, 'day').startOf('day').format('YYYY-MM-DD HH:mm:ss'), dayjs().endOf('day').format('YYYY-MM-DD HH:mm:ss')])
+// 默认近 7 天：不带日期会全表扫
+const syncTimeRange = ref<[string, string] | undefined>([dayjs().subtract(7, 'day').startOf('day').format('YYYY-MM-DD HH:mm:ss'), dayjs().endOf('day').format('YYYY-MM-DD HH:mm:ss')])
 
 // 联调面板
 const sandboxCollapsed = ref(false)
@@ -1296,14 +1299,16 @@ function handleReset() {
     callQuery.direction = undefined
     callQuery.status = undefined
     callQuery.keyword = undefined
-    callTimeRange.value = undefined
+    // 默认近 7 天：不带日期会全表扫
+    callTimeRange.value = [dayjs().subtract(7, 'day').startOf('day').format('YYYY-MM-DD HH:mm:ss'), dayjs().endOf('day').format('YYYY-MM-DD HH:mm:ss')]
   } else if (activeTab.value === 'sync') {
     syncQuery.channelCode = undefined
     syncQuery.skuCode = undefined
     syncQuery.syncType = undefined
     syncQuery.syncStatus = undefined
     syncQuery.errorCategory = undefined
-    syncTimeRange.value = undefined
+    // 默认近 7 天：不带日期会全表扫
+    syncTimeRange.value = [dayjs().subtract(7, 'day').startOf('day').format('YYYY-MM-DD HH:mm:ss'), dayjs().endOf('day').format('YYYY-MM-DD HH:mm:ss')]
   }
   pagination.current = 1
   loadTable()

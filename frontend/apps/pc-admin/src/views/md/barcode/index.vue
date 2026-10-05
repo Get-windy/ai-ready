@@ -400,7 +400,8 @@ const searchForm = reactive({
   shelfStatus: -1 as number,
   status: 'ENABLED' as string,
   createTimeOp: '>=' as string,
-  createTimeStart: null as any,
+  // 默认近 7 天：不带日期会全表扫
+  createTimeStart: dayjs().subtract(7, 'day') as any,
   purchaseDateOp: '>=' as string,
   purchaseDateStart: null as any,
 })

@@ -1024,7 +1024,8 @@ const recruitmentQuery = reactive({
   positionName: '',
   channel: undefined as string | undefined,
   status: undefined as number | undefined,
-  publishDateRange: undefined as [string, string] | undefined,
+  // 默认近 7 天：不带日期会全表扫
+  publishDateRange: [dayjs().subtract(7, 'day').format('YYYY-MM-DD'), dayjs().format('YYYY-MM-DD')] as [string, string] | undefined,
 })
 
 const candidateQuery = reactive({
@@ -1257,7 +1258,8 @@ function handleReset() {
     recruitmentQuery.positionName = ''
     recruitmentQuery.channel = undefined
     recruitmentQuery.status = undefined
-    recruitmentQuery.publishDateRange = undefined
+    // 默认近 7 天：不带日期会全表扫
+    recruitmentQuery.publishDateRange = [dayjs().subtract(7, 'day').format('YYYY-MM-DD'), dayjs().format('YYYY-MM-DD')]
   } else {
     candidateQuery.name = ''
     candidateQuery.recruitmentId = undefined

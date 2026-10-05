@@ -427,7 +427,8 @@ const { span: detailActionSpan } = useAutoGridSpan(detailActionRef, detailGridRe
 
 // ═══ 日期范围 ═══
 const dateRange = ref<[Dayjs, Dayjs] | null>([dayjs().subtract(7, 'day'), dayjs()])
-const returnDateRange = ref<[Dayjs, Dayjs] | null>(null)
+// 默认近 7 天：不带日期会全表扫
+const returnDateRange = ref<[Dayjs, Dayjs] | null>([dayjs().subtract(7, 'day'), dayjs()])
 
 // ═══ 搜索参数 ═══
 const searchParams = reactive({
@@ -445,8 +446,9 @@ const searchParams = reactive({
   showRed: false,
   startDate: dayjs().subtract(7, 'day').format('YYYY-MM-DD'),
   endDate: dayjs().format('YYYY-MM-DD'),
-  returnDateStart: '',
-  returnDateEnd: '',
+  // 默认近 7 天：不带日期会全表扫
+  returnDateStart: dayjs().subtract(7, 'day').format('YYYY-MM-DD'),
+  returnDateEnd: dayjs().format('YYYY-MM-DD'),
 })
 
 // ═══ 分页 ═══

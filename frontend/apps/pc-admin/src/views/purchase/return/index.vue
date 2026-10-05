@@ -230,6 +230,26 @@ const pagination = reactive({ current: 1, pageSize: 20, total: 0 })
 const loading = ref(false)
 const tableData = ref<any[]>([])
 
+// ═══ 查询参数（列表与导出共用，保证「页面能筛、导出同口径」）═══
+const buildFilterParams = (): Record<string, any> => {
+  const params: Record<string, any> = {}
+  // 文本类查询条件合并为 keyword，核心字段精确映射
+  const keywordParts: string[] = []
+  const pushKeyword = (v: any) => { if (v !== undefined && v !== null && v !== '') keywordParts.push(String(v)) }
+  ;['returnNo', 'supplierName', 'supplierNo', 'purchaserName', 'departmentName', 'createByName',
+    'posterName', 'warehouseName', 'remark', 'extText1', 'extText2', 'extText3'].forEach(k => pushKeyword(searchForm[k]))
+  if (keywordParts.length) params.keyword = keywordParts.join(' ')
+  if (searchForm.status !== undefined && searchForm.status !== null && searchForm.status !== '') params.status = searchForm.status
+  if (searchForm.settleStatus !== undefined && searchForm.settleStatus !== null && searchForm.settleStatus !== '') params.settleStatus = searchForm.settleStatus
+  // 本月的 dateRange 写进请求：不带日期后端会退化为全表扫描（参数名按采购单据统一 DTO：dateStart/dateEnd）
+  if (dateRange.value?.length === 2) {
+    params.dateStart = dateRange.value[0].format('YYYY-MM-DD')
+    params.dateEnd = dateRange.value[1].format('YYYY-MM-DD')
+  }
+  Object.keys(params).forEach(k => { if (params[k] === undefined || params[k] === null || params[k] === '') delete params[k] })
+  return params
+}
+
 // ═══ 数据加载 ═══
 const fetchData = async () => {
   loading.value = true
@@ -237,21 +257,8 @@ const fetchData = async () => {
     const params: Record<string, any> = {
       pageNum: pagination.current,
       pageSize: pagination.pageSize,
+      ...buildFilterParams(),
     }
-    // 文本类查询条件合并为 keyword，核心字段精确映射
-    const keywordParts: string[] = []
-    const pushKeyword = (v: any) => { if (v !== undefined && v !== null && v !== '') keywordParts.push(String(v)) }
-    ;['returnNo', 'supplierName', 'supplierNo', 'purchaserName', 'departmentName', 'createByName',
-      'posterName', 'warehouseName', 'remark', 'extText1', 'extText2', 'extText3'].forEach(k => pushKeyword(searchForm[k]))
-    if (keywordParts.length) params.keyword = keywordParts.join(' ')
-    if (searchForm.status !== undefined && searchForm.status !== null && searchForm.status !== '') params.status = searchForm.status
-    if (searchForm.settleStatus !== undefined && searchForm.settleStatus !== null && searchForm.settleStatus !== '') params.settleStatus = searchForm.settleStatus
-    // 把默认的本月 dateRange 写进请求：不带日期后端会退化为全表扫描（参数名按采购单据统一 DTO：dateStart/dateEnd）
-    if (dateRange.value?.length === 2) {
-      params.dateStart = dateRange.value[0].format('YYYY-MM-DD')
-      params.dateEnd = dateRange.value[1].format('YYYY-MM-DD')
-    }
-    Object.keys(params).forEach(k => { if (params[k] === undefined || params[k] === null || params[k] === '') delete params[k] })
 
     const res: any = await request.get('/erp/purchase/return/page', { params })
     const data = res?.data || res
@@ -387,7 +394,8 @@ async function handlePrintSuccess() {
 
 async function handleExport() {
   try {
-    const res: any = await request.get('/erp/purchase/return/export', { params: {} })
+    // 导出带上与列表相同的筛选条件（原先 params:{} 等于无视所有筛选）
+    const res: any = await request.get('/erp/purchase/return/export', { params: buildFilterParams() })
     const list: any[] = res?.data || res || []
     if (!list.length) { message.warning('没有可导出的数据'); return }
     // 原实现只弹提示、不产出文件（点了没有任何下载）；现在按当前列配置真实导出 CSV

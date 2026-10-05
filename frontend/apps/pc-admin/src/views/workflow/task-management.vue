@@ -646,6 +646,7 @@
 
 <script setup lang="ts">
 import { ref, reactive, computed, onMounted, onUnmounted, watch } from 'vue'
+import dayjs from 'dayjs'
 import { useRoute } from 'vue-router'
 import { message } from 'ant-design-vue'
 import {
@@ -726,13 +727,15 @@ const todoQuery = reactive({
   processName: '',
   priority: undefined as string | undefined,
   // a-range-picker 的 v-model 类型是二元组（value-format 下为 [string,string]），空值用 undefined 表达
-  dateRange: undefined as [string, string] | undefined
+  // 默认近 7 天：不带日期会全表扫
+  dateRange: [dayjs().subtract(7, 'day').format('YYYY-MM-DD'), dayjs().format('YYYY-MM-DD')] as [string, string] | undefined
 })
 const doneQuery = reactive({
   taskName: '',
   processName: '',
   priority: undefined as string | undefined,
-  dateRange: undefined as [string, string] | undefined
+  // 默认近 7 天：不带日期会全表扫（已办 Tab 独立一套日期条件）
+  dateRange: [dayjs().subtract(7, 'day').format('YYYY-MM-DD'), dayjs().format('YYYY-MM-DD')] as [string, string] | undefined
 })
 
 const activeQuery = computed(() => (activeTab.value === 'todo' ? todoQuery : doneQuery))
@@ -955,7 +958,8 @@ function handleReset() {
   q.taskName = ''
   q.processName = ''
   q.priority = undefined
-  q.dateRange = undefined
+  // 默认近 7 天：不带日期会全表扫（重置后同样恢复默认，不能清空）
+  q.dateRange = [dayjs().subtract(7, 'day').format('YYYY-MM-DD'), dayjs().format('YYYY-MM-DD')]
   handleQuery()
 }
 

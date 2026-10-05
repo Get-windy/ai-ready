@@ -254,7 +254,8 @@ const PAGE_CONFIG_STORAGE_KEY = 'quality-certificate-page-config'
 
 // ── 查询/分页 ──
 const searchParams = reactive<any>({ productName: '', batchNo: '', result: '' })
-const dateRange = ref<[Dayjs, Dayjs] | null>(null)
+// 默认近 7 天：不带日期会全表扫
+const dateRange = ref<[Dayjs, Dayjs] | null>([dayjs().subtract(7, 'day'), dayjs()])
 const pagination = reactive({ current: 1, pageSize: 20, total: 0 })
 const billPagination = computed(() => ({ current: pagination.current, pageSize: pagination.pageSize, total: pagination.total }))
 const tableData = ref<any[]>([])
@@ -288,7 +289,8 @@ async function fetchData() {
 function handleSearch() { pagination.current = 1; fetchData() }
 function handleReset() {
   searchParams.productName = ''; searchParams.batchNo = ''; searchParams.result = ''
-  dateRange.value = null
+  // 重置恢复默认近 7 天：不带日期会全表扫
+  dateRange.value = [dayjs().subtract(7, 'day'), dayjs()]
   handleSearch()
 }
 function handleDateChange(dates: [Dayjs, Dayjs] | null) { dateRange.value = dates }

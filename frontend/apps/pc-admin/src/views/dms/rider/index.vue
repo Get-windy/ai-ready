@@ -654,6 +654,7 @@
 import { ref, reactive, computed, onMounted, nextTick } from 'vue'
 import { useRouter } from 'vue-router'
 import { message, Modal } from 'ant-design-vue'
+import dayjs from 'dayjs'
 import {
   PlusOutlined, ReloadOutlined, DownloadOutlined, UploadOutlined,
   SettingOutlined, ApiOutlined,
@@ -710,7 +711,8 @@ const searchForm = reactive<Record<string, any>>({
   verifyStatus: undefined,
   onlineStatus: undefined,
   qualifyExpireAlert: false,
-  createTimeRange: undefined,
+  // 默认近 7 天：不带日期会全表扫（控件无 value-format，用 Dayjs 对象）
+  createTimeRange: [dayjs().subtract(7, 'day'), dayjs()],
 })
 
 const verifyOptions = Object.entries(RIDER_VERIFY_MAP).map(([value, item]) => ({
@@ -883,7 +885,8 @@ function handleReset() {
     verifyStatus: undefined,
     onlineStatus: undefined,
     qualifyExpireAlert: false,
-    createTimeRange: undefined,
+    // 默认近 7 天：不带日期会全表扫（控件无 value-format，用 Dayjs 对象）
+    createTimeRange: [dayjs().subtract(7, 'day'), dayjs()],
   })
   handleSearch()
 }

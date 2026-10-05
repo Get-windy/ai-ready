@@ -393,7 +393,10 @@ const searchForm = reactive<{
   refundNo?: string
   dateRange?: [string, string]
   channel?: string
-}>({})
+}>({
+  // 默认近 7 天：不带日期会全表扫
+  dateRange: [dayjs().subtract(7, 'day').startOf('day').format('YYYY-MM-DD HH:mm:ss'), dayjs().endOf('day').format('YYYY-MM-DD HH:mm:ss')]
+})
 
 // ── Tab1 列（8 列 + 行号 + 勾选 + 操作） ──
 const requestColumns: DetailColumnConfig[] = [
@@ -546,7 +549,8 @@ function handleSearch() {
 }
 
 function handleReset() {
-  Object.assign(searchForm, { status: undefined, refundNo: undefined, dateRange: undefined, channel: undefined })
+  // 默认近 7 天：不带日期会全表扫（重置恢复默认，而非清空）
+  Object.assign(searchForm, { status: undefined, refundNo: undefined, dateRange: [dayjs().subtract(7, 'day').startOf('day').format('YYYY-MM-DD HH:mm:ss'), dayjs().endOf('day').format('YYYY-MM-DD HH:mm:ss')], channel: undefined })
   pagination.current = 1
   refreshAll()
 }

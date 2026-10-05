@@ -534,6 +534,7 @@
 <script setup lang="ts">
 import { ref, reactive, computed, onMounted } from 'vue'
 import { message, Modal } from 'ant-design-vue'
+import dayjs from 'dayjs'
 import {
   ReloadOutlined, SettingOutlined, SaveOutlined, UndoOutlined,
   ImportOutlined, ExportOutlined, UploadOutlined,
@@ -590,7 +591,8 @@ const searchForm = reactive({
   scope: undefined as string | undefined,
   editable: undefined as string | undefined,
   effect: undefined as string | undefined,
-  updateRange: undefined as [string, string] | undefined,
+  // 默认近 7 天：不带日期会全表扫
+  updateRange: [dayjs().subtract(7, 'day').format('YYYY-MM-DD'), dayjs().format('YYYY-MM-DD')] as [string, string] | undefined,
   configuredOnly: false,
 })
 
@@ -678,7 +680,8 @@ function handleReset() {
   searchForm.scope = undefined
   searchForm.editable = undefined
   searchForm.effect = undefined
-  searchForm.updateRange = undefined
+  // 默认近 7 天：不带日期会全表扫
+  searchForm.updateRange = [dayjs().subtract(7, 'day').format('YYYY-MM-DD'), dayjs().format('YYYY-MM-DD')]
   searchForm.configuredOnly = false
   selectedGroup.value = ''
   pagination.current = 1

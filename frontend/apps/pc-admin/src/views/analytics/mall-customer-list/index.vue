@@ -230,7 +230,8 @@ defineOptions({ name: 'AnalyticsMallCustomerList' })
 // 「显示停用」对标口径为**默认不勾选**（停用客户默认不入列，勾选后才纳入）
 const query = reactive({
   keyword: '',
-  dateRange: undefined as [string, string] | undefined,
+  // 默认近 7 天：不带日期会全表扫
+  dateRange: [dayjs().subtract(7, 'day').format('YYYY-MM-DD'), dayjs().format('YYYY-MM-DD')] as [string, string] | undefined,
   gradeId: undefined as number | undefined,
   showDisabled: false
 })
@@ -291,7 +292,13 @@ function handleSearch() {
 }
 
 function handleReset() {
-  Object.assign(query, { keyword: '', dateRange: undefined, gradeId: undefined, showDisabled: false })
+  // 重置后也恢复默认近 7 天：不带日期会全表扫
+  Object.assign(query, {
+    keyword: '',
+    dateRange: [dayjs().subtract(7, 'day').format('YYYY-MM-DD'), dayjs().format('YYYY-MM-DD')],
+    gradeId: undefined,
+    showDisabled: false
+  })
   handleSearch()
 }
 

@@ -150,7 +150,8 @@ const loading = ref(false)
 const exporting = ref(false)
 const tableData = ref<any[]>([])
 const searchForm = reactive({ shareType: undefined as string | undefined, sharer: '' })
-const dateRange = ref<any>(undefined)
+// 默认近 7 天：不带日期会全表扫
+const dateRange = ref<any>([dayjs().subtract(7, 'day').format('YYYY-MM-DD'), dayjs().format('YYYY-MM-DD')])
 const pagination = reactive({ current: 1, pageSize: 20, total: 0 })
 
 // 对标 10 列（全部默认可见）

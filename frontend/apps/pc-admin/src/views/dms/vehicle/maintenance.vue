@@ -839,7 +839,8 @@ const searchForm = reactive({
   vehicleId: undefined as number | undefined,
   maintTypes: [] as number[],
   // a-range-picker 的 v-model 是二元组（value-format 下为 [string,string]），空值用 undefined
-  dateRange: undefined as [string, string] | undefined,
+  // 默认近 7 天：不带日期会全表扫
+  dateRange: [dayjs().subtract(7, 'day').format('YYYY-MM-DD'), dayjs().format('YYYY-MM-DD')] as [string, string] | undefined,
   costMin: undefined as number | undefined,
   costMax: undefined as number | undefined,
   vendor: '',

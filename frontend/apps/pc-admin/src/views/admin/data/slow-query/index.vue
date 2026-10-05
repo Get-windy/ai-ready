@@ -287,7 +287,8 @@ const pagination = reactive({ current: 1, pageSize: 20, total: 0 })
 const searchForm = reactive({
   keyword: '' as string,
   threshold: 1000 as number,
-  timeRange: undefined as any,
+  // 默认近 7 天：不带日期会全表扫（本页 picker 无 value-format，值为 dayjs 对象）
+  timeRange: [dayjs().subtract(7, 'day'), dayjs()] as any,
   dataSourceId: undefined as number | undefined,
 })
 
@@ -426,7 +427,8 @@ function handleSearch() {
 function handleReset() {
   searchForm.keyword = ''
   searchForm.threshold = 1000
-  searchForm.timeRange = undefined
+  // 默认近 7 天：不带日期会全表扫（重置后同样恢复默认，不能清空）
+  searchForm.timeRange = [dayjs().subtract(7, 'day'), dayjs()]
   searchForm.dataSourceId = undefined
   pagination.current = 1
   fetchList()

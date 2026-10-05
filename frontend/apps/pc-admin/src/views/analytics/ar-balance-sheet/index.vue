@@ -210,8 +210,9 @@ import { useListPrint } from '@/composables/useListPrint'
 
 defineOptions({ name: 'AnalyticsArBalanceSheet' })
 
-const quickDate = ref('week')
-const dateRange = ref<[string, string]>(quickDateRange('week') as [string, string])
+// 默认近 7 天：不带日期会全表扫（滚动窗口，避免周初 startOf('week') 窗口过小）
+const quickDate = ref('last7')
+const dateRange = ref<[string, string]>(quickDateRange('last7') as [string, string])
 const query = reactive({
   partnerName: '',
   onlyBoth: false,
@@ -347,8 +348,8 @@ function handleReset() {
   query.onlyBoth = false
   query.showDisabled = false
   query.showZero = false
-  quickDate.value = 'week'
-  dateRange.value = quickDateRange('week') as [string, string]
+  quickDate.value = 'last7'
+  dateRange.value = quickDateRange('last7') as [string, string]
   handleSearch()
 }
 function setQuickDate(key: string) {

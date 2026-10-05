@@ -573,6 +573,7 @@
 import { ref, reactive, computed, onMounted, onActivated, onBeforeUnmount } from 'vue'
 import { message, Modal } from 'ant-design-vue'
 import { useRouter } from 'vue-router'
+import dayjs from 'dayjs'
 import {
   PlusOutlined, ReloadOutlined, PrinterOutlined, DownloadOutlined, SettingOutlined,
   BellOutlined, DownOutlined, TeamOutlined, DisconnectOutlined, HistoryOutlined, ToolOutlined,
@@ -649,7 +650,8 @@ const searchForm = reactive({
   department: '',
 })
 
-const registerDateRange = ref<[string, string] | undefined>()
+// 默认近 7 天：不带日期会全表扫
+const registerDateRange = ref<[string, string] | undefined>([dayjs().subtract(7, 'day').format('YYYY-MM-DD'), dayjs().format('YYYY-MM-DD')])
 
 const pagination = reactive({ current: 1, pageSize: 20, total: 0 })
 const sortState = reactive<{ field?: string; order?: string }>({ field: undefined, order: undefined })
@@ -763,7 +765,8 @@ function handleReset() {
   searchForm.expiringDays = undefined
   searchForm.currentRiderName = ''
   searchForm.department = ''
-  registerDateRange.value = undefined
+  // 默认近 7 天：不带日期会全表扫
+  registerDateRange.value = [dayjs().subtract(7, 'day').format('YYYY-MM-DD'), dayjs().format('YYYY-MM-DD')]
   sortState.field = undefined
   sortState.order = undefined
   pagination.current = 1

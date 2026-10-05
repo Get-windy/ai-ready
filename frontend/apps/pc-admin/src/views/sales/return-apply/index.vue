@@ -499,7 +499,7 @@ const quickDates = [
   { key: 'last3Month', label: '近三月' },
   { key: 'year', label: '本年' },
 ]
-const quickDate = ref('week')
+const quickDate = ref('lastWeek') // 默认近 7 天：不带日期会全表扫
 
 // ═══ 查询方案 ═══
 const queryScheme = ref('')
@@ -1237,7 +1237,7 @@ function loadPageConfigFromStorage() {
 
 onMounted(() => {
   loadPageConfigFromStorage()
-  setQuickDate('week')
+  setQuickDate('lastWeek')
   fetchData()
   loadCategoryTree()
 })

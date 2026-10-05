@@ -370,6 +370,7 @@
 <script setup lang="ts">
 import { ref, reactive, computed, onMounted, onBeforeUnmount } from 'vue'
 import { message } from 'ant-design-vue'
+import dayjs from 'dayjs'
 import {
   ReloadOutlined, DownloadOutlined, SettingOutlined, EnvironmentOutlined,
 } from '@ant-design/icons-vue'
@@ -411,7 +412,11 @@ const searchForm = reactive({
   minSpeed: undefined as number | undefined,
   onlyWithTask: false,
 })
-const timeRange = ref<[string, string] | undefined>()
+// 默认近 7 天：不带日期会全表扫（与控件 value-format 对齐，含时分秒）
+const timeRange = ref<[string, string] | undefined>([
+  dayjs().subtract(7, 'day').format('YYYY-MM-DD HH:mm:ss'),
+  dayjs().format('YYYY-MM-DD HH:mm:ss'),
+])
 
 /** 左侧配送员快速过滤面板（§3.1） */
 type PanelKey = 'ALL' | 'ONLINE' | 'OFFLINE' | 'TODAY'
@@ -543,7 +548,11 @@ function handleReset() {
   searchForm.sources = []
   searchForm.minSpeed = undefined
   searchForm.onlyWithTask = false
-  timeRange.value = undefined
+  // 默认近 7 天：不带日期会全表扫（与控件 value-format 对齐，含时分秒）
+  timeRange.value = [
+    dayjs().subtract(7, 'day').format('YYYY-MM-DD HH:mm:ss'),
+    dayjs().format('YYYY-MM-DD HH:mm:ss'),
+  ]
   panelKey.value = 'ALL'
   sortState.field = undefined
   sortState.order = undefined

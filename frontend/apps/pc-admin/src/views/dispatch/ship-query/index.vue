@@ -382,6 +382,7 @@
 <script setup lang="ts">
 import { ref, reactive, computed, nextTick, onMounted, onBeforeUnmount } from 'vue'
 import { message } from 'ant-design-vue'
+import dayjs from 'dayjs'
 import {
   PrinterOutlined,
   BarChartOutlined,
@@ -443,7 +444,8 @@ const pagination = reactive({ current: 1, pageSize: 20, total: 0 })
 const searchForm = reactive<Record<string, any>>({
   deliveryStatus: undefined,
   routeId: undefined,
-  dateRange: [],
+  // 默认近 7 天：不带日期会全表扫
+  dateRange: [dayjs().subtract(7, 'day').format('YYYY-MM-DD'), dayjs().format('YYYY-MM-DD')],
 })
 for (const f of [
   'outboundNo', 'customerName', 'salesPersonName', 'departmentName', 'creatorName', 'auditorName',
@@ -754,7 +756,8 @@ function handleSearch() {
 function handleReset() {
   searchForm.deliveryStatus = undefined
   searchForm.routeId = undefined
-  searchForm.dateRange = []
+  // 重置恢复默认近 7 天：不带日期会全表扫
+  searchForm.dateRange = [dayjs().subtract(7, 'day').format('YYYY-MM-DD'), dayjs().format('YYYY-MM-DD')]
   for (const key of Object.keys(QUERY_FIELD_DEFS)) searchForm[key] = undefined
   searchForm.showRed = false
   handleSearch()

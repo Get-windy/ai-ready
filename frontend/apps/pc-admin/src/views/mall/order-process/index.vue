@@ -1090,6 +1090,7 @@
 <script setup lang="ts">
 import { ref, reactive, computed, onMounted, onBeforeUnmount } from 'vue'
 import { message } from 'ant-design-vue'
+import dayjs from 'dayjs'
 import {
   ReloadOutlined, DownloadOutlined, PrinterOutlined, SettingOutlined
 } from '@ant-design/icons-vue'
@@ -1300,8 +1301,10 @@ const pagination = reactive({ current: 1, pageSize: 20, total: 0 })
 
 const docQuery = reactive<Record<string, any>>({})
 const detailQuery = reactive<Record<string, any>>({})
-const docDateRange = ref<[string, string] | undefined>()
-const detailDateRange = ref<[string, string] | undefined>()
+// 默认近 7 天：不带日期会全表扫
+const docDateRange = ref<[string, string] | undefined>([dayjs().subtract(7, 'day').format('YYYY-MM-DD'), dayjs().format('YYYY-MM-DD')])
+// 默认近 7 天：不带日期会全表扫
+const detailDateRange = ref<[string, string] | undefined>([dayjs().subtract(7, 'day').format('YYYY-MM-DD'), dayjs().format('YYYY-MM-DD')])
 const docShipDateStart = ref<string | undefined>()
 const docShipDateEnd = ref<string | undefined>()
 const docAuditTime = ref<string | undefined>()
@@ -1810,13 +1813,15 @@ function handleSearch() {
 function handleReset() {
   if (activeTab.value === 'doc') {
     Object.keys(docQuery).forEach(k => delete docQuery[k])
-    docDateRange.value = undefined
+    // 默认近 7 天：不带日期会全表扫
+    docDateRange.value = [dayjs().subtract(7, 'day').format('YYYY-MM-DD'), dayjs().format('YYYY-MM-DD')]
     docShipDateStart.value = undefined
     docShipDateEnd.value = undefined
     docAuditTime.value = undefined
   } else {
     Object.keys(detailQuery).forEach(k => delete detailQuery[k])
-    detailDateRange.value = undefined
+    // 默认近 7 天：不带日期会全表扫
+    detailDateRange.value = [dayjs().subtract(7, 'day').format('YYYY-MM-DD'), dayjs().format('YYYY-MM-DD')]
     detailAuditTime.value = undefined
   }
   pagination.current = 1

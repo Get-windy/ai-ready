@@ -406,7 +406,8 @@ const pagination = reactive({ current: 1, pageSize: 20, total: 0 })
 const searchForm = reactive({
   auditType: undefined as string | undefined,
   module: undefined as string | undefined,
-  timeRange: undefined as any,
+  // 默认近 7 天：不带日期会全表扫（本页 picker 无 value-format，值为 dayjs 对象）
+  timeRange: [dayjs().subtract(7, 'day'), dayjs()] as any,
 })
 
 /** 统计卡（真实键：total / successCount / failureCount；后端数值序列化为字符串，取用时 Number 归一） */
@@ -595,7 +596,8 @@ function handleSearch() {
 function handleReset() {
   searchForm.auditType = undefined
   searchForm.module = undefined
-  searchForm.timeRange = undefined
+  // 默认近 7 天：不带日期会全表扫（重置后同样恢复默认，不能清空）
+  searchForm.timeRange = [dayjs().subtract(7, 'day'), dayjs()]
   pagination.current = 1
   fetchData()
 }

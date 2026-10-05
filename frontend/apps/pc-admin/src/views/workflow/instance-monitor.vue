@@ -484,6 +484,7 @@
 
 <script setup lang="ts">
 import { ref, reactive, computed, onMounted, onUnmounted, nextTick } from 'vue'
+import dayjs from 'dayjs'
 import { message } from 'ant-design-vue'
 import {
   DownOutlined, BranchesOutlined, LoadingOutlined, CheckCircleOutlined,
@@ -603,7 +604,8 @@ const pagination = reactive({ current: 1, pageSize: 20, total: 0 })
 const searchForm = reactive({
   processName: '',
   status: undefined as string | undefined,
-  dateRange: [] as any,
+  // 默认近 7 天：不带日期会全表扫（保持本页 [] as any 写法，填 2 元素字符串数组）
+  dateRange: [dayjs().subtract(7, 'day').format('YYYY-MM-DD'), dayjs().format('YYYY-MM-DD')] as any,
 })
 
 // ═══ 横向查询网格（动作组自动跨列） ═══
@@ -757,7 +759,8 @@ function handleSearch() {
 function handleReset() {
   searchForm.processName = ''
   searchForm.status = undefined
-  searchForm.dateRange = []
+  // 默认近 7 天：不带日期会全表扫（重置后同样恢复默认，不能清空）
+  searchForm.dateRange = [dayjs().subtract(7, 'day').format('YYYY-MM-DD'), dayjs().format('YYYY-MM-DD')]
   pagination.current = 1
   refreshAll()
 }

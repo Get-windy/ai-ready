@@ -324,7 +324,7 @@ const quickDates = [
   { key: 'last3Month', label: '近三月' },
   { key: 'year', label: '本年' },
 ]
-const quickDate = ref('week')
+const quickDate = ref('lastWeek') // 默认近 7 天：不带日期会全表扫
 
 // ═══ 查询方案 ═══
 const SCHEME_STORAGE_KEY = 'sale-exchange-query-schemes'
@@ -710,7 +710,7 @@ function handleResetSearch() {
     remark: '', extNum1: undefined, extNum2: undefined,
     extText1: '', extText2: '', extText3: '', showRedFlush: false,
   })
-  setQuickDate('week')
+  setQuickDate('lastWeek')
 }
 
 function handlePageChange(page: number, pageSize: number) {
@@ -872,7 +872,7 @@ function handleKeydown(e: KeyboardEvent) {
 onMounted(() => {
   loadPageConfig()
   loadSchemes()
-  setQuickDate('week')
+  setQuickDate('lastWeek')
   document.addEventListener('keydown', handleKeydown)
 })
 

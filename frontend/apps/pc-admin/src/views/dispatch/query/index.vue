@@ -1163,6 +1163,12 @@ onMounted(() => {
   loadFilterOptions()
   // 默认「近一周」（对标默认快捷段）
   setQuickDate('lastWeek', false)
+  // 默认近 7 天：不带日期会全表扫
+  const createStart = dayjs().subtract(7, 'day')
+  const createEnd = dayjs()
+  createTimeRange.value = [createStart, createEnd]
+  searchParams.createTimeStart = createStart.format('YYYY-MM-DD')
+  searchParams.createTimeEnd = createEnd.format('YYYY-MM-DD')
   // 下钻带入的状态/日期条件覆盖默认范围
   applyRouteQuery()
   fetchData()

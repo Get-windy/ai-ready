@@ -1384,8 +1384,10 @@ const gradeOptions = ref<Array<{ label: string; value: string }>>([])
 const allQuery = reactive({
   keyword: '',
   address: '',
-  createTimeStart: undefined as any,
-  createTimeEnd: undefined as any,
+  // 默认近 7 天：不带日期会全表扫
+  createTimeStart: dayjs().subtract(7, 'day').format('YYYY-MM-DD') as any,
+  // 默认近 7 天：不带日期会全表扫
+  createTimeEnd: dayjs().format('YYYY-MM-DD') as any,
   lastTradeStart: undefined as any,
   lastTradeEnd: undefined as any,
   settleType: '' as string | undefined,

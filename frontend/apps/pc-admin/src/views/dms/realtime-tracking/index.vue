@@ -444,6 +444,7 @@
 <script setup lang="ts">
 import { ref, reactive, computed, onMounted, onBeforeUnmount } from 'vue'
 import { message } from 'ant-design-vue'
+import dayjs from 'dayjs'
 import {
   ReloadOutlined, DownloadOutlined, SettingOutlined, AlertOutlined, FullscreenOutlined,
 } from '@ant-design/icons-vue'
@@ -484,7 +485,11 @@ const searchForm = reactive({
   status: undefined as number | undefined,
   onlineOnly: false,
 })
-const replayRange = ref<[string, string] | undefined>()
+// 默认近 7 天：不带日期会全表扫（与控件 value-format 对齐，含时分秒）
+const replayRange = ref<[string, string] | undefined>([
+  dayjs().subtract(7, 'day').format('YYYY-MM-DD HH:mm:ss'),
+  dayjs().format('YYYY-MM-DD HH:mm:ss'),
+])
 
 /** 左面板：在线状态分组 */
 type PanelKey = 'ALL' | 'ONLINE' | 'OFFLINE'
@@ -605,6 +610,11 @@ function handleReset() {
   searchForm.keyword = ''
   searchForm.status = undefined
   searchForm.onlineOnly = false
+  // 默认近 7 天：不带日期会全表扫（与控件 value-format 对齐，含时分秒）
+  replayRange.value = [
+    dayjs().subtract(7, 'day').format('YYYY-MM-DD HH:mm:ss'),
+    dayjs().format('YYYY-MM-DD HH:mm:ss'),
+  ]
   panelKey.value = 'ALL'
   pagination.current = 1
   refreshAll()

@@ -532,7 +532,8 @@ const { span: actionSpan } = useAutoGridSpan(searchActionRef, searchGridRef)
 
 // ═══ 日期范围 ═══
 const dateRange = ref<[Dayjs, Dayjs] | null>([dayjs().subtract(7, 'day'), dayjs()])
-const createTimeRange = ref<[Dayjs, Dayjs] | null>(null)
+// 默认近 7 天：不带日期会全表扫
+const createTimeRange = ref<[Dayjs, Dayjs] | null>([dayjs().subtract(7, 'day'), dayjs()])
 
 // ═══ 查询参数（对齐后端 DmsTaskQuery） ═══
 const searchParams = reactive({
@@ -551,8 +552,9 @@ const searchParams = reactive({
   showRed: false,
   deliveryDateStart: dayjs().subtract(7, 'day').format('YYYY-MM-DD'),
   deliveryDateEnd: dayjs().format('YYYY-MM-DD'),
-  createTimeStart: '',
-  createTimeEnd: '',
+  // 默认近 7 天：不带日期会全表扫
+  createTimeStart: dayjs().subtract(7, 'day').format('YYYY-MM-DD'),
+  createTimeEnd: dayjs().format('YYYY-MM-DD'),
 })
 
 // ═══ 选择器候选数据（复用 DMS 配送查询下拉接口 + 线路主数据） ═══

@@ -720,6 +720,7 @@
 import { ref, reactive, computed, onMounted, onUnmounted, nextTick } from 'vue'
 import { useRouter } from 'vue-router'
 import { message, Modal } from 'ant-design-vue'
+import dayjs from 'dayjs'
 import {
   PlusOutlined,
   ReloadOutlined,
@@ -807,8 +808,9 @@ const activeColumns = computed<DetailColumnConfig[]>(() => {
 const searchForm = reactive({
   keyword: '',
   brand: '',
-  createTimeStart: null as any,
-  createTimeEnd: null as any,
+  // 默认近 7 天：不带日期会全表扫
+  createTimeStart: dayjs().subtract(7, 'day').format('YYYY-MM-DD'),
+  createTimeEnd: dayjs().format('YYYY-MM-DD'),
   // 对标默认「已启用」
   status: 'ENABLED' as string,
   useCoupon: '' as any,

@@ -177,6 +177,7 @@
 <script setup lang="ts">
 import { ref, reactive, onMounted } from 'vue'
 import { message, Modal } from 'ant-design-vue'
+import dayjs from 'dayjs'
 import PageContainer from '@/components/PageContainer/PageContainer.vue'
 import { saleLogisticsApi } from '@/api/erp'
 import { partnerApi } from '@/api/erp/partner'
@@ -267,7 +268,8 @@ function removeRule(record: any) {
 // ── ② 对账 ──
 const rec = ref<Record<string, any>>({})
 const recCarrierId = ref<number | string | undefined>()
-const recRange = ref<any>(null)
+// 默认近 7 天：不带日期会全表扫
+const recRange = ref<any>([dayjs().subtract(7, 'day').format('YYYY-MM-DD'), dayjs().format('YYYY-MM-DD')])
 const selectedPkgIds = ref<any[]>([])
 const recColumns = [
   { title: '订单编号', dataIndex: 'orderNo', key: 'orderNo', width: 160 },

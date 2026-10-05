@@ -578,6 +578,7 @@
 <script setup lang="ts">
 import { ref, reactive, computed, onMounted } from 'vue'
 import { message, Empty } from 'ant-design-vue'
+import dayjs from 'dayjs'
 import {
   ReloadOutlined, DownloadOutlined, SettingOutlined, DownOutlined,
   AuditOutlined, CheckCircleOutlined, CloseCircleOutlined,
@@ -647,7 +648,11 @@ const hasPhotoModel = computed<string | undefined>({
   get: () => (searchForm.hasPhoto === undefined ? undefined : String(searchForm.hasPhoto)),
   set: (v) => { searchForm.hasPhoto = v === undefined ? undefined : v === 'true' },
 })
-const signTimeRange = ref<[string, string] | undefined>()
+// 默认近 7 天：不带日期会全表扫
+const signTimeRange = ref<[string, string] | undefined>([
+  dayjs().subtract(7, 'day').format('YYYY-MM-DD'),
+  dayjs().format('YYYY-MM-DD'),
+])
 
 // ═══ 列（★=默认显示；其余 defaultHidden） ═══
 const columns: any[] = [
@@ -764,7 +769,11 @@ function handleReset() {
   searchForm.onlyWarning = false
   searchForm.hasSignature = undefined
   searchForm.hasPhoto = undefined
-  signTimeRange.value = undefined
+  // 默认近 7 天：不带日期会全表扫
+  signTimeRange.value = [
+    dayjs().subtract(7, 'day').format('YYYY-MM-DD'),
+    dayjs().format('YYYY-MM-DD'),
+  ]
   sortState.field = undefined
   sortState.order = undefined
   pagination.current = 1

@@ -214,7 +214,7 @@ const quickDates = [
   { key: 'lastWeek', label: '近一周' }, { key: 'month', label: '本月' }, { key: 'lastMonth', label: '上月' },
   { key: 'last3Month', label: '近三月' }, { key: 'year', label: '本年' },
 ]
-const quickDate = ref('week')
+const quickDate = ref('lastWeek') // 默认近 7 天：不带日期会全表扫
 const queryScheme = ref('')
 
 const loading = ref(false)
@@ -477,7 +477,7 @@ async function handleExport() {
 
 const handleError = (error: Error) => { console.error('[发货单] 页面错误', error); message.error(`页面错误: ${error.message}`) }
 
-onMounted(() => { setQuickDate('week'); fetchData(); loadPageConfig() })
+onMounted(() => { setQuickDate('lastWeek'); fetchData(); loadPageConfig() })
 </script>
 
 <style scoped>

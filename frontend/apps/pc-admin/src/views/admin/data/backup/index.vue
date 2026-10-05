@@ -470,7 +470,8 @@ const searchForm = reactive({
   backupName: '' as string,
   dataSourceId: undefined as number | undefined,
   status: undefined as string | undefined,
-  timeRange: undefined as [Dayjs, Dayjs] | undefined,
+  // 默认近 7 天：不带日期会全表扫（本页 picker 无 value-format，值为 dayjs 对象）
+  timeRange: [dayjs().subtract(7, 'day'), dayjs()] as [Dayjs, Dayjs] | undefined,
 })
 
 const dataSourceOptions = computed(() => dataSources.value.map(ds => ({ label: ds.name, value: ds.id })))
@@ -614,7 +615,8 @@ function handleReset() {
   searchForm.backupName = ''
   searchForm.dataSourceId = undefined
   searchForm.status = undefined
-  searchForm.timeRange = undefined
+  // 默认近 7 天：不带日期会全表扫（重置后同样恢复默认，不能清空）
+  searchForm.timeRange = [dayjs().subtract(7, 'day'), dayjs()]
   pagination.current = 1
   fetchList()
 }

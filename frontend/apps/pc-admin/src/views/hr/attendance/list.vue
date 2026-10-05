@@ -506,7 +506,8 @@ const searchForm = reactive({
   employeeId: undefined as number | string | undefined,
   deptId: undefined as number | string | undefined,
   status: undefined as string | undefined,
-  dateRange: undefined as [string, string] | undefined,
+  // 默认近 7 天：不带日期会全表扫
+  dateRange: [dayjs().subtract(7, 'day').format('YYYY-MM-DD'), dayjs().format('YYYY-MM-DD')] as [string, string] | undefined,
 })
 
 // ═══ 部门下拉（数据源 sys_department，HR 只读引用） ═══
@@ -587,7 +588,8 @@ function handleReset() {
   searchForm.employeeId = undefined
   searchForm.deptId = undefined
   searchForm.status = undefined
-  searchForm.dateRange = undefined
+  // 重置恢复默认近 7 天：不带日期会全表扫
+  searchForm.dateRange = [dayjs().subtract(7, 'day').format('YYYY-MM-DD'), dayjs().format('YYYY-MM-DD')]
   handleSearch()
 }
 

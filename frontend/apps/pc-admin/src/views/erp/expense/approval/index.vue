@@ -266,6 +266,7 @@ defineOptions({ name: 'ExpenseApprovalCenter' })
 import { ref, computed, reactive, onMounted, onUnmounted } from 'vue'
 import { useRouter } from 'vue-router'
 import { message, Modal } from 'ant-design-vue'
+import dayjs, { type Dayjs } from 'dayjs'
 import { ReloadOutlined, ExportOutlined, SyncOutlined } from '@ant-design/icons-vue'
 import PageContainer from '@/components/PageContainer/PageContainer.vue'
 import SearchBar from '@/components/SearchBar/SearchBar.vue'
@@ -301,7 +302,7 @@ interface ApproveFormData {
 
 interface SearchParams {
   keyword: string
-  dateRange: string[] | null
+  dateRange: [Dayjs, Dayjs] | null
 }
 
 type ApprovalRecord = (FeeApplication | FeeReimbursement) & {
@@ -341,7 +342,8 @@ const pagination = reactive({
 
 const searchForm = reactive<SearchParams>({
   keyword: '',
-  dateRange: null
+  // 默认近 7 天：不带日期会全表扫
+  dateRange: [dayjs().subtract(7, 'day'), dayjs()]
 })
 
 const searchFields: any = [
@@ -400,8 +402,9 @@ async function fetchData(): Promise<void> {
     }
     if (searchForm.keyword) params.keyword = searchForm.keyword
     if (searchForm.dateRange && searchForm.dateRange.length === 2) {
-      params.dateStart = searchForm.dateRange[0]
-      params.dateEnd = searchForm.dateRange[1]
+      // SearchBar 的 dateRange 是 dayjs 数组，后端要 yyyy-MM-dd 字符串，须格式化
+      params.dateStart = dayjs(searchForm.dateRange[0]).format('YYYY-MM-DD')
+      params.dateEnd = dayjs(searchForm.dateRange[1]).format('YYYY-MM-DD')
     }
 
     if (activeTab.value === 'application') {
@@ -464,14 +467,20 @@ function onPageChange(page: number, pageSize: number): void {
 // ── 搜索交互 ─────────────────────────────────────────────
 
 function handleSearch(formData: SearchParams): void {
-  Object.assign(searchForm, formData)
+  const next = { ...formData }
+  // SearchBar 重置后表单日期为空，这里再兜一次；默认近 7 天：不带日期会全表扫
+  if (!next.dateRange || next.dateRange.length !== 2) {
+    next.dateRange = [dayjs().subtract(7, 'day'), dayjs()]
+  }
+  Object.assign(searchForm, next)
   pagination.current = 1
   fetchData()
 }
 
 function handleReset(): void {
   searchForm.keyword = ''
-  searchForm.dateRange = null
+  // 默认近 7 天：不带日期会全表扫
+  searchForm.dateRange = [dayjs().subtract(7, 'day'), dayjs()]
   pagination.current = 1
   fetchData()
 }

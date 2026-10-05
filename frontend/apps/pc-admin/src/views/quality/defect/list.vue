@@ -206,6 +206,7 @@
 
 <script setup lang="ts">
 import { ref, reactive, computed, onMounted } from 'vue'
+import dayjs from 'dayjs'
 import type { Dayjs } from 'dayjs'
 import { message } from 'ant-design-vue'
 import { ReloadOutlined, ExportOutlined, SettingOutlined } from '@ant-design/icons-vue'
@@ -223,8 +224,14 @@ const showPageConfig = ref(false)
 const PAGE_CONFIG_STORAGE_KEY = 'quality-defect-page-config'
 
 // ── 查询/表格状态 ──
-const searchParams = reactive<any>({ bizNo: '', inspectionId: '', defectType: '', defectLevel: '', status: '', handlerName: '' })
-const createDateRange = ref<[Dayjs, Dayjs] | null>(null)
+const searchParams = reactive<any>({
+  bizNo: '', inspectionId: '', defectType: '', defectLevel: '', status: '', handlerName: '',
+  // 默认近 7 天：不带日期会全表扫（fetchData 读的是这两个字符串，必须与默认区间同步，否则首屏仍不带日期）
+  createTimeStart: dayjs().subtract(7, 'day').format('YYYY-MM-DD'),
+  createTimeEnd: dayjs().format('YYYY-MM-DD'),
+})
+// 默认近 7 天：不带日期会全表扫
+const createDateRange = ref<[Dayjs, Dayjs] | null>([dayjs().subtract(7, 'day'), dayjs()])
 const pagination = reactive({ current: 1, pageSize: 20, total: 0 })
 const billPagination = computed(() => ({ current: pagination.current, pageSize: pagination.pageSize, total: pagination.total }))
 const tableData = ref<any[]>([])
@@ -264,8 +271,10 @@ async function fetchData() {
 function handleSearch() { pagination.current = 1; fetchData() }
 function handleReset() {
   searchParams.bizNo = ''; searchParams.inspectionId = ''; searchParams.defectType = ''; searchParams.defectLevel = ''; searchParams.status = ''; searchParams.handlerName = ''
-  searchParams.createTimeStart = ''; searchParams.createTimeEnd = ''
-  createDateRange.value = null
+  // 重置恢复默认近 7 天：不带日期会全表扫
+  searchParams.createTimeStart = dayjs().subtract(7, 'day').format('YYYY-MM-DD')
+  searchParams.createTimeEnd = dayjs().format('YYYY-MM-DD')
+  createDateRange.value = [dayjs().subtract(7, 'day'), dayjs()]
   handleSearch()
 }
 function handlePageChange(p: any) { pagination.current = p.current; pagination.pageSize = p.pageSize; fetchData() }

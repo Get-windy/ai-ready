@@ -815,11 +815,13 @@ const search = reactive<{
   channelType: null,
   linkStatus: null,
   status: null,
-  startDate: undefined,
-  endDate: undefined,
+  // 默认近 7 天：不带日期会全表扫
+  startDate: dayjs().subtract(7, 'day').format('YYYY-MM-DD'),
+  endDate: dayjs().format('YYYY-MM-DD'),
 })
 
-const createTimeRange = ref<[Dayjs, Dayjs] | null>(null)
+// 默认近 7 天：不带日期会全表扫
+const createTimeRange = ref<[Dayjs, Dayjs] | null>([dayjs().subtract(7, 'day'), dayjs()])
 
 function handleDateChange(dates: [Dayjs, Dayjs] | null) {
   if (dates?.length === 2) {
@@ -903,9 +905,10 @@ function handleReset() {
   search.channelType = null
   search.linkStatus = null
   search.status = null
-  search.startDate = undefined
-  search.endDate = undefined
-  createTimeRange.value = null
+  // 默认近 7 天：不带日期会全表扫
+  search.startDate = dayjs().subtract(7, 'day').format('YYYY-MM-DD')
+  search.endDate = dayjs().format('YYYY-MM-DD')
+  createTimeRange.value = [dayjs().subtract(7, 'day'), dayjs()]
   handleSearch()
 }
 

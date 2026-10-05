@@ -493,8 +493,10 @@ const searchForm = reactive({
   customerId: undefined as number | undefined,
   followUpType: undefined as number | undefined,
   followUpResult: undefined as number | undefined,
-  followUpDateRange: undefined as [string, string] | undefined,
-  nextFollowUpDateRange: undefined as [string, string] | undefined,
+  // 默认近 7 天：不带日期会全表扫
+  followUpDateRange: [dayjs().subtract(7, 'day').format('YYYY-MM-DD'), dayjs().format('YYYY-MM-DD')] as [string, string] | undefined,
+  // 默认近 7 天：不带日期会全表扫
+  nextFollowUpDateRange: [dayjs().subtract(7, 'day').format('YYYY-MM-DD'), dayjs().format('YYYY-MM-DD')] as [string, string] | undefined,
 })
 
 const pagination = reactive({ current: 1, pageSize: 20, total: 0 })
@@ -561,8 +563,9 @@ function handleReset() {
   searchForm.customerId = undefined
   searchForm.followUpType = undefined
   searchForm.followUpResult = undefined
-  searchForm.followUpDateRange = undefined
-  searchForm.nextFollowUpDateRange = undefined
+  // 默认近 7 天：不带日期会全表扫
+  searchForm.followUpDateRange = [dayjs().subtract(7, 'day').format('YYYY-MM-DD'), dayjs().format('YYYY-MM-DD')]
+  searchForm.nextFollowUpDateRange = [dayjs().subtract(7, 'day').format('YYYY-MM-DD'), dayjs().format('YYYY-MM-DD')]
   pagination.current = 1
   fetchList()
 }

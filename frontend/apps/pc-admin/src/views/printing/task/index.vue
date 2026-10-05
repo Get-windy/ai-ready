@@ -479,6 +479,7 @@ import { ref, reactive, computed, nextTick, onMounted, onUnmounted } from 'vue'
 import { onBeforeRouteLeave } from 'vue-router'
 import { message, Modal } from 'ant-design-vue'
 import type { FormInstance } from 'ant-design-vue'
+import dayjs from 'dayjs'
 import {
   SyncOutlined,
   ReloadOutlined,
@@ -582,7 +583,8 @@ const filterForm = reactive({
   pageCode: undefined as string | undefined,
   documentType: undefined as string | undefined,
   documentNo: undefined as string | undefined,
-  submitTimeRange: undefined as [string, string] | undefined
+  // 默认近 7 天：不带日期会全表扫
+  submitTimeRange: [dayjs().subtract(7, 'day').format('YYYY-MM-DD'), dayjs().format('YYYY-MM-DD')] as [string, string] | undefined
 })
 
 // 表格列
@@ -683,7 +685,8 @@ const handleFilterChange = (filters: Record<string, any>) => {
     filterForm.pageCode = undefined
     filterForm.documentType = undefined
     filterForm.documentNo = undefined
-    filterForm.submitTimeRange = undefined
+    // 默认近 7 天：不带日期会全表扫
+    filterForm.submitTimeRange = [dayjs().subtract(7, 'day').format('YYYY-MM-DD'), dayjs().format('YYYY-MM-DD')]
   } else {
     if (filters.pageCode !== undefined) filterForm.pageCode = filters.pageCode || undefined
     if (filters.documentType !== undefined) filterForm.documentType = filters.documentType || undefined

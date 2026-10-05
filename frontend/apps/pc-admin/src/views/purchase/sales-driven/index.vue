@@ -478,7 +478,7 @@ const { span: actionSpan } = useAutoGridSpan(actionRef, gridRef)
 const queryScheme = ref('')
 
 // ═══ 快捷日期 ═══
-const quickDate = ref('thisWeek')
+const quickDate = ref('lastWeek') // 默认近 7 天：不带日期会全表扫
 const quickDates = [
   { key: 'yesterday', label: '昨日' },
   { key: 'today', label: '今日' },
@@ -901,7 +901,7 @@ const handleError = (e: Error) => {
 
 onMounted(() => {
   restoreSavedPageConfig()
-  setQuickDate('thisWeek')
+  setQuickDate('lastWeek')
 })
 </script>
 

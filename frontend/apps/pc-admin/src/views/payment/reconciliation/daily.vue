@@ -375,7 +375,10 @@ const searchForm = reactive<{
   channel?: string
   status?: number
   dateRange?: [string, string]
-}>({})
+}>({
+  // 默认近 7 天：不带日期会全表扫
+  dateRange: [dayjs().subtract(7, 'day').format('YYYY-MM-DD'), dayjs().format('YYYY-MM-DD')]
+})
 
 // 序号列承载表头「列配置」齿轮；操作列为固定列（10 列 + 行号 + 操作）
 const columns: DetailColumnConfig[] = [
@@ -509,7 +512,8 @@ function handleSearch() {
 }
 
 function handleReset() {
-  Object.assign(searchForm, { channel: undefined, status: undefined, dateRange: undefined })
+  // 默认近 7 天：不带日期会全表扫（重置恢复默认，而非清空）
+  Object.assign(searchForm, { channel: undefined, status: undefined, dateRange: [dayjs().subtract(7, 'day').format('YYYY-MM-DD'), dayjs().format('YYYY-MM-DD')] })
   pagination.current = 1
   refreshAll()
 }

@@ -239,6 +239,7 @@
 
 <script setup lang="ts">
 import { ref, reactive, computed, onMounted, onUnmounted, nextTick } from 'vue'
+import dayjs from 'dayjs'
 import { message } from 'ant-design-vue'
 import BillTableList from '@/components/BillTableList/BillTableList.vue'
 import * as echarts from 'echarts'
@@ -271,7 +272,8 @@ const filterExpanded = ref<string[]>([])
 const chartType = ref<'bar' | 'line'>('bar')
 
 const queryParams = reactive({
-  dateRange: [] as any,
+  // 默认近 7 天：不带日期会全表扫
+  dateRange: [dayjs().subtract(7, 'day').format('YYYY-MM-DD'), dayjs().format('YYYY-MM-DD')] as any,
   salespersonId: undefined as number | undefined,
   warehouseId: undefined as number | undefined
 })
@@ -400,7 +402,8 @@ const handleQuery = async () => {
 }
 
 const handleReset = () => {
-  queryParams.dateRange = []
+  // 重置后也恢复默认近 7 天：不带日期会全表扫
+  queryParams.dateRange = [dayjs().subtract(7, 'day').format('YYYY-MM-DD'), dayjs().format('YYYY-MM-DD')]
   queryParams.salespersonId = undefined
   queryParams.warehouseId = undefined
   handleQuery()

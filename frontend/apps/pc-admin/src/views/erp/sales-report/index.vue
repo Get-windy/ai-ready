@@ -652,6 +652,7 @@
 
 <script setup lang="ts">
 import { ref, computed, onMounted, onUnmounted, watch, reactive } from 'vue'
+import dayjs from 'dayjs'
 import {
   ReloadOutlined,
   SyncOutlined,
@@ -851,7 +852,10 @@ const searchFields: any = [
 
 // ── 响应式状态 ────────────────────────────────────────────
 
-const searchParams = ref<SalesReportQuery>({})
+// 默认近 7 天：不带日期会全表扫
+const searchParams = ref<SalesReportQuery>({
+  dateRange: [dayjs().subtract(7, 'day').format('YYYY-MM-DD'), dayjs().format('YYYY-MM-DD')]
+})
 
 const activeTab = ref('statistics')
 const loading = ref(false)
@@ -898,7 +902,11 @@ const sectionErrors = reactive<SectionErrors>({
 /** 导出相关 */
 const showExportModal = ref(false)
 const exportFormat = ref<ExportFileFormat>('xlsx')
-const exportDateRange = ref<any>([])
+// 默认近 7 天：不带日期会全表扫
+const exportDateRange = ref<any>([
+  dayjs().subtract(7, 'day').format('YYYY-MM-DD'),
+  dayjs().format('YYYY-MM-DD')
+])
 const exportScope = ref<'current' | 'all'>('current')
 const exportIncludeDetail = ref(false)
 const exportLoading = ref(false)
@@ -1100,14 +1108,22 @@ const handlePrint = () => {
 // ── 搜索处理 ──────────────────────────────────────────────
 
 const handleSearch = (formData: SalesReportQuery) => {
-  searchParams.value = formData
+  const next: SalesReportQuery = { ...formData }
+  // 默认近 7 天：不带日期会全表扫（SearchBar 未绑定 modelValue，空表单会把默认值覆盖成空）
+  if (!next.dateRange || next.dateRange.length !== 2) {
+    next.dateRange = [dayjs().subtract(7, 'day').format('YYYY-MM-DD'), dayjs().format('YYYY-MM-DD')]
+  }
+  searchParams.value = next
   loadData()
   // 同时刷新所有子组件，携带卡片筛选信息
   refreshSubComponents(activeCardFilter.value ? { cardFilter: activeCardFilter.value } : undefined)
 }
 
 const handleResetFilter = () => {
-  searchParams.value = {}
+  // 重置后也恢复默认近 7 天：不带日期会全表扫
+  searchParams.value = {
+    dateRange: [dayjs().subtract(7, 'day').format('YYYY-MM-DD'), dayjs().format('YYYY-MM-DD')]
+  }
   activeCardFilter.value = null
   loadData()
   refreshSubComponents()

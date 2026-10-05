@@ -317,7 +317,8 @@ const counts = ref({ pending: 0, approved: 0, rejected: 0 })
 // ═══ 查询条件（日期范围为对标固定项；后端 /user/page 尚无 createTimeStart/End 参数） ═══
 const searchForm = reactive({
   keyword: '' as string,
-  dateRange: undefined as [string, string] | undefined,
+  // 默认近 7 天：不带日期会全表扫
+  dateRange: [dayjs().subtract(7, 'day').format('YYYY-MM-DD'), dayjs().format('YYYY-MM-DD')] as [string, string] | undefined,
   auditStatus: undefined as number | undefined,
 })
 

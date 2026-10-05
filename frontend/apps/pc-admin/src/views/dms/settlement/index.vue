@@ -1010,7 +1010,8 @@ const loading = ref(false)
 const tableData = ref<DmsSettlement[]>([])
 const selectedRowKeys = ref<any[]>([])
 const pagination = reactive({ current: 1, pageSize: 20, total: 0 })
-const periodRange = ref<[Dayjs, Dayjs] | null>(null)
+// 默认近 7 天：不带日期会全表扫
+const periodRange = ref<[Dayjs, Dayjs] | null>([dayjs().subtract(7, 'day'), dayjs()])
 const query = reactive<Record<string, any>>({ settlementNo: '', targetType: undefined, status: undefined })
 
 const pageTotalAmount = computed(() => tableData.value.reduce((a, r) => a + (Number(r.totalAmount) || 0), 0))
@@ -1055,7 +1056,8 @@ function handleReset() {
   query.settlementNo = ''
   query.targetType = undefined
   query.status = undefined
-  periodRange.value = null
+  // 默认近 7 天：不带日期会全表扫
+  periodRange.value = [dayjs().subtract(7, 'day'), dayjs()]
   handleSearch()
 }
 function handlePageChange(page: number, size: number) {

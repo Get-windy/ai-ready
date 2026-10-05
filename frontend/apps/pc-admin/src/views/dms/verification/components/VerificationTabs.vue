@@ -1347,9 +1347,12 @@ const searchParams = reactive<Record<string, any>>({
   keyword: undefined, abnormalOnly: undefined,
   certType: undefined,
   cardType: undefined, onlyBlocked: undefined,
-  startDate: undefined, endDate: undefined,
+  // 默认近 7 天：不带日期会全表扫
+  startDate: dayjs().subtract(7, 'day').format('YYYY-MM-DD'),
+  endDate: dayjs().format('YYYY-MM-DD'),
 })
-const dateRange = ref<[Dayjs, Dayjs] | null>(null)
+// 默认近 7 天：不带日期会全表扫（控件无 value-format，用 Dayjs 对象）
+const dateRange = ref<[Dayjs, Dayjs] | null>([dayjs().subtract(7, 'day'), dayjs()])
 
 function handleDateChange(dates: [Dayjs, Dayjs] | null) {
   if (dates && dates.length === 2) {
@@ -1429,7 +1432,10 @@ function resetSearchParams() {
   Object.keys(searchParams).forEach(k => {
     searchParams[k] = typeof searchParams[k] === 'boolean' ? false : undefined
   })
-  dateRange.value = null
+  // 默认近 7 天：不带日期会全表扫
+  searchParams.startDate = dayjs().subtract(7, 'day').format('YYYY-MM-DD')
+  searchParams.endDate = dayjs().format('YYYY-MM-DD')
+  dateRange.value = [dayjs().subtract(7, 'day'), dayjs()]
 }
 
 function handleTabChange(key: string) {

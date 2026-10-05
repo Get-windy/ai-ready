@@ -517,7 +517,10 @@ function handlePageConfigChange(config: any) {
 }
 
 // ═══ 查询表单 ═══
-const searchForm = reactive<Record<string, any>>({ dateRange: [] })
+const searchForm = reactive<Record<string, any>>({
+  // 默认近 7 天：不带日期会全表扫（两个 Tab 共用此区间）
+  dateRange: [dayjs().subtract(7, 'day').format('YYYY-MM-DD'), dayjs().format('YYYY-MM-DD')],
+})
 for (const key of new Set([...Object.keys(DOC_QUERY_DEFS), ...Object.keys(DETAIL_QUERY_DEFS)])) {
   searchForm[key] = undefined
   searchForm[`${key}Min`] = undefined
@@ -685,7 +688,8 @@ function handleSearch() {
 }
 
 function handleReset() {
-  searchForm.dateRange = []
+  // 重置恢复默认近 7 天：不带日期会全表扫
+  searchForm.dateRange = [dayjs().subtract(7, 'day').format('YYYY-MM-DD'), dayjs().format('YYYY-MM-DD')]
   for (const key of Object.keys(activeDefs.value)) {
     searchForm[key] = undefined
     searchForm[`${key}Min`] = undefined

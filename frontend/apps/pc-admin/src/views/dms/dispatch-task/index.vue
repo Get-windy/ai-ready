@@ -918,6 +918,7 @@
 <script setup lang="ts">
 import { ref, reactive, computed, onMounted, onActivated, onBeforeUnmount, nextTick, h } from 'vue'
 import { message, Modal } from 'ant-design-vue'
+import dayjs from 'dayjs'
 import { useRoute, useRouter } from 'vue-router'
 import {
   ThunderboltOutlined, ReloadOutlined, PrinterOutlined, DownloadOutlined, SettingOutlined,
@@ -1070,7 +1071,11 @@ const abnormalModel = computed<string | undefined>({
   set: (v) => { searchForm.abnormal = v === undefined ? undefined : v === 'true' },
 })
 
-const deliveryDateRange = ref<[string, string] | undefined>()
+// 默认近 7 天：不带日期会全表扫
+const deliveryDateRange = ref<[string, string] | undefined>([
+  dayjs().subtract(7, 'day').format('YYYY-MM-DD'),
+  dayjs().format('YYYY-MM-DD'),
+])
 const pagination = reactive({ current: 1, pageSize: 20, total: 0 })
 const sortState = reactive<{ field?: string; order?: string }>({ field: undefined, order: undefined })
 
@@ -1256,7 +1261,11 @@ function handleReset() {
   searchForm.routeArea = ''
   searchForm.unassigned = undefined
   searchForm.abnormal = undefined
-  deliveryDateRange.value = undefined
+  // 默认近 7 天：不带日期会全表扫
+  deliveryDateRange.value = [
+    dayjs().subtract(7, 'day').format('YYYY-MM-DD'),
+    dayjs().format('YYYY-MM-DD'),
+  ]
   sortState.field = undefined
   sortState.order = undefined
   pagination.current = 1

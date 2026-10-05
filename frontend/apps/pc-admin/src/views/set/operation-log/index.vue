@@ -549,8 +549,9 @@ const { span: actionSpan } = useAutoGridSpan(actionRef, gridRef)
 
 /** 系统日志查询条件（日期入参后端兼容 yyyy-MM-dd 与 yyyy-MM-dd HH:mm:ss） */
 const operForm = reactive({
-  startDate: undefined as string | undefined,
-  endDate: undefined as string | undefined,
+  // 默认近 7 天：不带日期会全表扫
+  startDate: dayjs().subtract(7, 'day').format('YYYY-MM-DD') as string | undefined,
+  endDate: dayjs().format('YYYY-MM-DD') as string | undefined,
   module: undefined as string | undefined,
   operationType: undefined as string | undefined,
   operatorName: '' as string,
@@ -874,8 +875,9 @@ function handleLoginDateChange() {
 function handleReset() {
   if (activeTab.value === 'oper') {
     Object.assign(operForm, {
-      startDate: undefined,
-      endDate: undefined,
+      // 默认近 7 天：不带日期会全表扫（重置后同样恢复默认，不能清空）
+      startDate: dayjs().subtract(7, 'day').format('YYYY-MM-DD'),
+      endDate: dayjs().format('YYYY-MM-DD'),
       module: undefined,
       operationType: undefined,
       operatorName: '',

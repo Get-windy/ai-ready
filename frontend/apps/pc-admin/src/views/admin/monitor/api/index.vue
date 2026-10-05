@@ -534,6 +534,7 @@
 
 <script setup lang="ts">
 import { ref, reactive, computed, onMounted, onBeforeUnmount } from 'vue'
+import dayjs from 'dayjs'
 import { message } from 'ant-design-vue'
 import {
   ReloadOutlined,
@@ -643,7 +644,8 @@ const searchForm = reactive({
   status: undefined as string | undefined,
   keyword: '' as string,
 })
-const timeRange = ref<[string, string] | undefined>()
+// 默认近 7 天：不带日期会全表扫
+const timeRange = ref<[string, string] | undefined>([dayjs().subtract(7, 'day').startOf('day').format('YYYY-MM-DD HH:mm:ss'), dayjs().endOf('day').format('YYYY-MM-DD HH:mm:ss')])
 
 // 自动刷新（默认关闭）
 const autoRefreshOn = ref(false)
@@ -931,7 +933,8 @@ function handleReset() {
   searchForm.direction = undefined
   searchForm.status = undefined
   searchForm.keyword = ''
-  timeRange.value = undefined
+  // 默认近 7 天：不带日期会全表扫（重置后同样恢复默认，不能清空）
+  timeRange.value = [dayjs().subtract(7, 'day').startOf('day').format('YYYY-MM-DD HH:mm:ss'), dayjs().endOf('day').format('YYYY-MM-DD HH:mm:ss')]
   pagination.current = 1
   loadTable()
 }

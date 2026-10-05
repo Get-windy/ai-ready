@@ -361,7 +361,8 @@ const statusOptions = Object.entries(PAYMENT_STATUS_MAP).map(([value, v]) => ({ 
 const loading = ref(false)
 const tableData = ref<any[]>([])
 const pagination = reactive({ current: 1, pageSize: 20, total: 0 })
-const timeRange = ref<[string, string] | undefined>()
+// 默认近 7 天：不带日期会全表扫
+const timeRange = ref<[string, string] | undefined>([dayjs().subtract(7, 'day').startOf('day').format('YYYY-MM-DD HH:mm:ss'), dayjs().endOf('day').format('YYYY-MM-DD HH:mm:ss')])
 const stats = reactive<Record<string, any>>({})
 
 const searchForm = reactive<{
@@ -507,7 +508,8 @@ function handleSearch() {
 
 function handleReset() {
   Object.assign(searchForm, { bizType: undefined, bizNo: undefined, channel: undefined, status: undefined, payerName: undefined })
-  timeRange.value = undefined
+  // 默认近 7 天：不带日期会全表扫（重置恢复默认，而非清空）
+  timeRange.value = [dayjs().subtract(7, 'day').startOf('day').format('YYYY-MM-DD HH:mm:ss'), dayjs().endOf('day').format('YYYY-MM-DD HH:mm:ss')]
   pagination.current = 1
   refreshAll()
 }
