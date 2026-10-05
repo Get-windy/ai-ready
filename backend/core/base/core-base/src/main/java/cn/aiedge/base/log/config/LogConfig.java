@@ -21,15 +21,17 @@ public class LogConfig {
 
     /**
      * 配置操作日志切面
-     * 
-     * @param systemLogService 系统日志服务
-     * @param objectMapper JSON对象映射器
+     *
+     * @param sysOperLogService  操作日志服务
+     * @param objectMapper       JSON对象映射器
+     * @param operationLogProperties 自动留痕配置（排除清单 / 敏感字段）
      * @return 操作日志切面实例
      */
     @Bean
     @ConditionalOnMissingBean(OperationLogAspect.class)
-    public OperationLogAspect operationLogAspect(SysOperLogService sysOperLogService, ObjectMapper objectMapper) {
-        return new OperationLogAspect(sysOperLogService, objectMapper);
+    public OperationLogAspect operationLogAspect(SysOperLogService sysOperLogService, ObjectMapper objectMapper,
+                                                 OperationLogProperties operationLogProperties) {
+        return new OperationLogAspect(sysOperLogService, objectMapper, operationLogProperties);
     }
 
     /**
