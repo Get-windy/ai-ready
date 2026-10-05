@@ -994,7 +994,12 @@ function loadStoredSettings(storageKey: string, target: ColumnSetting[]) {
       if (Array.isArray(raw)) {
         parsed = raw
       } else {
-        console.warn(`列配置格式异常（期望数组，实际为 ${raw === null ? 'null' : typeof raw}），已忽略并使用默认列设置。key=${storageKey}`)
+        // 非数组只可能是历史版本或手工改出来的残留：全仓排查过写入方
+        // （useColumnConfig 的 4 个调用点、ColumnConfigTable、各页面 localStorage.setItem）
+        // 都不碰这类 key，所以直接清掉是安全的 —— 否则每次打开页面都会刷一条告警。
+        // 保留告警本身，是为了留下「这里曾经有过坏值」的痕迹。
+        console.warn(`列配置格式异常（期望数组，实际为 ${raw === null ? 'null' : typeof raw}），已清除该存档并回退默认列设置。key=${storageKey}`)
+        localStorage.removeItem(storageKey)
       }
     }
   } catch (error) {
