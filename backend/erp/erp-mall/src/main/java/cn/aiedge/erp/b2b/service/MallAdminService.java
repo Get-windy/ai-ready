@@ -247,7 +247,8 @@ public interface MallAdminService {
      *       {@code pickupAddress} 提货地址（LIKE pickup_address）、{@code customerRemark} 客户备注（LIKE customer_remark）、
      *       {@code departmentName} 部门（LIKE dept_name）、{@code extNum1}/{@code extNum2} 表头数字自定义（= ext_num1/2）、
      *       {@code extText3/4/5} 表头文本自定义（= ext_text3/4/5）、
-     *       {@code auditTime} 审核时间（按 audit_time 当日 00:00 ~ 次日 00:00，业务日期列非 create_time）</li>
+     *       {@code auditTime} 审核时间（按 audit_time 当日 00:00 ~ 次日 00:00，业务日期列非 create_time）、
+     *       {@code promotionOrder} 优惠订单（yes/1/true=单据任一优惠金额 &gt; 0；no/false/空=不过滤）</li>
      * </ul>
      */
     Page<ErpSaleOrderMall> pageOrders(Integer pageNum, Integer pageSize, String keyword, String orderStatus,
@@ -257,7 +258,8 @@ public interface MallAdminService {
                                       Integer paymentStatus, String warehouseName, String deliveryMethod,
                                       String sellerRemark, String pickupAddress, String customerRemark,
                                       String departmentName, String extNum1, String extNum2,
-                                      String extText3, String extText4, String extText5, String auditTime);
+                                      String extText3, String extText4, String extText5, String auditTime,
+                                      String promotionOrder);
 
     /**
      * 获取订单详情（数据源 erp_sale_order）

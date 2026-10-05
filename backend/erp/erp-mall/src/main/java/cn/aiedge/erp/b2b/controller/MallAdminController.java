@@ -332,12 +332,16 @@ public class MallAdminController {
             @Parameter(description = "表头自定义字段3(文本，等值 ext_text3)") @RequestParam(required = false) String extText3,
             @Parameter(description = "表头自定义字段4(文本，等值 ext_text4)") @RequestParam(required = false) String extText4,
             @Parameter(description = "表头自定义字段5(文本，等值 ext_text5)") @RequestParam(required = false) String extText5,
-            @Parameter(description = "审核时间（按 audit_time 当日范围，业务日期列）") @RequestParam(required = false) String auditTime) {
+            @Parameter(description = "审核时间（按 audit_time 当日范围，业务日期列）") @RequestParam(required = false) String auditTime,
+            // 优惠订单口径：单据任一优惠金额 > 0。前端 PROMOTION_ORDER_OPTIONS 提交 yes/no，
+            // 故此处用 String 宽松接收（声明为 Boolean 时 "yes" 会被静默转成 false，导致筛选失效）；
+            // yes/1/true=仅优惠订单，no/false/空=不加条件（保持默认列表语义）
+            @Parameter(description = "优惠订单（yes/1/true=仅优惠订单；no/false/空=不过滤）") @RequestParam(required = false) String promotionOrder) {
         return Result.ok(mallAdminService.pageOrders(pageNum, pageSize, keyword, orderStatus, status,
                 orderNo, startDate, endDate, consignee, paymentMethod, orderSource, productName,
                 promoterName, handlerName, paymentStatus, warehouseName, deliveryMethod, sellerRemark,
                 pickupAddress, customerRemark, departmentName, extNum1, extNum2, extText3, extText4, extText5,
-                auditTime));
+                auditTime, promotionOrder));
     }
 
     @SaCheckPermission("mall:order:detail")

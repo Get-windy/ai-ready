@@ -882,7 +882,8 @@ public class MallAdminServiceImpl implements MallAdminService {
                                              Integer paymentStatus, String warehouseName, String deliveryMethod,
                                              String sellerRemark, String pickupAddress, String customerRemark,
                                              String departmentName, String extNum1, String extNum2,
-                                             String extText3, String extText4, String extText5, String auditTime) {
+                                             String extText3, String extText4, String extText5, String auditTime,
+                                             String promotionOrder) {
         Long tenantId = getCurrentTenantId();
         LambdaQueryWrapper<ErpSaleOrderMall> wrapper = new LambdaQueryWrapper<>();
         wrapper.eq(ErpSaleOrderMall::getTenantId, tenantId);
@@ -973,6 +974,17 @@ public class MallAdminServiceImpl implements MallAdminService {
         LocalDateTime auditEnd = orderDateTo(auditTime);
         wrapper.ge(auditStart != null, ErpSaleOrderMall::getAuditTime, auditStart);
         wrapper.lt(auditEnd != null, ErpSaleOrderMall::getAuditTime, auditEnd);
+        // 优惠订单（order-process/index.vue「优惠订单」筛选项，前端提交 yes/no）：
+        // 口径 = 单据任一优惠金额 > 0，即 促销 promo_discount + 优惠券 coupon_amount +
+        // 直接优惠 direct_discount + 折扣 discount_amount + 会员折扣 member_discount 之和 > 0。
+        // 各列用 COALESCE(...,0) 兜 NULL，避免任一列为 NULL 使整个求和为 NULL 而漏单；
+        // 仅显式选"是"（yes/1/true）时追加，未选/否/无法识别均不加条件，保持默认列表语义不变。
+        Integer promotionFlag = parseYesNo(promotionOrder);
+        if (promotionFlag != null && promotionFlag == 1) {
+            wrapper.apply("(COALESCE(promo_discount,0)+COALESCE(coupon_amount,0)"
+                    + "+COALESCE(direct_discount,0)+COALESCE(discount_amount,0)"
+                    + "+COALESCE(member_discount,0)) > 0");
+        }
 
         if (keyword != null && !keyword.isEmpty()) {
             wrapper.and(w -> w.like(ErpSaleOrderMall::getOrderNo, keyword)
