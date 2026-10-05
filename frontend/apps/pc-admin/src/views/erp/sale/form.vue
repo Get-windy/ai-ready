@@ -821,7 +821,12 @@ const {
     salesmanName: fd.salespersonName,
     shippingAddress: fd.receiverAddress,
     // 明细行
-    items: fd.products.filter((p: any) => p.productId != null).map((p: any) => ({
+    // lineNo 必须回传：促销引擎落库（erp_sale_order_promo_detail.line_no）取的是 DTO 的行号，
+    // 而后端插明细时是 item.setLineNo(lineNo++) 自行生成的、两者互不相干 —— 不带它侧表行号恒为
+    // NULL，导致「活动商品」只能按整单关联、精确不到行（2026-10-06 修）。
+    // 序号按 filter 之后的顺序给，与后端遍历 dto.getItems() 的顺序一致。
+    items: fd.products.filter((p: any) => p.productId != null).map((p: any, i: number) => ({
+      lineNo: i + 1,
       productId: p.productId,
       productCode: p.itemCode || p.productCode,
       productName: p.productName,
