@@ -95,8 +95,13 @@ public class MetricsServiceImpl implements MetricsService {
 
     @Override
     public DashboardMetricsDTO getDashboardMetrics() {
+        return getDashboardMetrics(null, null);
+    }
+
+    @Override
+    public DashboardMetricsDTO getDashboardMetrics(LocalDate startDate, LocalDate endDate) {
         long tenantId = currentTenantId();
-        log.info("Getting dashboard metrics for tenant {}", tenantId);
+        log.info("Getting dashboard metrics for tenant {}, dateRange={}~{}", tenantId, startDate, endDate);
 
         DashboardMetricsDTO dashboard = new DashboardMetricsDTO();
         dashboard.setUpdateTime(LocalDateTime.now());
@@ -114,8 +119,8 @@ public class MetricsServiceImpl implements MetricsService {
         dashboard.setCards(cards);
 
         List<DashboardMetricsDTO.MetricChartDTO> charts = new ArrayList<>();
-        charts.add(createOrderTrendChart(tenantId));
-        charts.add(createSalesDistributionChart(tenantId));
+        charts.add(createOrderTrendChart(tenantId, startDate, endDate));
+        charts.add(createSalesDistributionChart(tenantId, startDate, endDate));
         dashboard.setCharts(charts);
 
         return dashboard;
@@ -155,23 +160,35 @@ public class MetricsServiceImpl implements MetricsService {
         return card;
     }
 
-    private DashboardMetricsDTO.MetricChartDTO createOrderTrendChart(long tenantId) {
+    private DashboardMetricsDTO.MetricChartDTO createOrderTrendChart(long tenantId, LocalDate startDate, LocalDate endDate) {
         DashboardMetricsDTO.MetricChartDTO chart = new DashboardMetricsDTO.MetricChartDTO();
         chart.setChartType("line");
-        chart.setTitle("订单趋势（近7天）");
 
         // 真实数据：erp_sale_order 按 order_date（单据日期）逐日统计（deleted=0，本租户）
         // ⚠️ 不能用 create_time：外链同步批量导入时它等于导入时刻，趋势会全堆到导入那一天（2026-10-05 修）
-        LocalDate today = LocalDate.now();
-        LocalDate from = today.minusDays(6);
+        // 日期区间由销售报表透传；未传时回落近 7 天
+        LocalDate to = endDate != null ? endDate : LocalDate.now();
+        LocalDate from = startDate != null ? startDate : to.minusDays(6);
+        if (from.isAfter(to)) {
+            LocalDate tmp = from;
+            from = to;
+            to = tmp;
+        }
+        // 区间过大时逐日补点会生成过多 label，收敛为最近一年
+        if (java.time.temporal.ChronoUnit.DAYS.between(from, to) >= 366) {
+            from = to.minusDays(365);
+        }
+        chart.setTitle("订单趋势");
+
         Map<LocalDate, Long> byDay = new HashMap<>();
         try {
             String sql = "SELECT CAST(order_date AS date) AS d, COUNT(*) AS c "
-                    + "FROM erp_sale_order WHERE deleted = 0 AND tenant_id = ? AND order_date >= ? "
+                    + "FROM erp_sale_order WHERE deleted = 0 AND tenant_id = ? "
+                    + "AND order_date >= ? AND order_date <= ? "
                     + "GROUP BY CAST(order_date AS date)";
             jdbcTemplate.query(sql, rs -> {
                 byDay.put(rs.getDate("d").toLocalDate(), rs.getLong("c"));
-            }, tenantId, from);
+            }, tenantId, from, to);
         } catch (Exception e) {
             log.warn("查询订单趋势失败，返回空序列: {}", e.getMessage());
         }
@@ -179,8 +196,7 @@ public class MetricsServiceImpl implements MetricsService {
         List<String> labels = new ArrayList<>();
         List<BigDecimal> data = new ArrayList<>();
         DateTimeFormatter fmt = DateTimeFormatter.ofPattern("MM-dd");
-        for (int i = 0; i < 7; i++) {
-            LocalDate d = from.plusDays(i);
+        for (LocalDate d = from; !d.isAfter(to); d = d.plusDays(1)) {
             labels.add(d.format(fmt));
             data.add(BigDecimal.valueOf(byDay.getOrDefault(d, 0L)));
         }
@@ -194,12 +210,21 @@ public class MetricsServiceImpl implements MetricsService {
         return chart;
     }
 
-    private DashboardMetricsDTO.MetricChartDTO createSalesDistributionChart(long tenantId) {
+    private DashboardMetricsDTO.MetricChartDTO createSalesDistributionChart(long tenantId, LocalDate startDate, LocalDate endDate) {
         DashboardMetricsDTO.MetricChartDTO chart = new DashboardMetricsDTO.MetricChartDTO();
         chart.setChartType("pie");
-        chart.setTitle("销售分布（近30天，按商品类目）");
 
         // 真实数据：erp_sale_order_item 关联 erp_product 按类目汇总销售额（仅交易完成订单）
+        // 日期用 order_date（业务单据日期），不用 create_time（外链导入时它是导入时刻）
+        LocalDate to = endDate != null ? endDate : LocalDate.now();
+        LocalDate from = startDate != null ? startDate : to.minusDays(30);
+        if (from.isAfter(to)) {
+            LocalDate tmp = from;
+            from = to;
+            to = tmp;
+        }
+        chart.setTitle("销售分布（按商品类目）");
+
         List<String> labels = new ArrayList<>();
         List<BigDecimal> data = new ArrayList<>();
         try {
@@ -208,12 +233,12 @@ public class MetricsServiceImpl implements MetricsService {
                     + "JOIN erp_sale_order o ON o.id = i.order_id "
                     + "LEFT JOIN erp_product p ON p.id = i.product_id "
                     + "WHERE o.deleted = 0 AND o.tenant_id = ? AND o.status = 5 "
-                    + "AND o.order_date >= ? "
+                    + "AND o.order_date >= ? AND o.order_date <= ? "
                     + "GROUP BY COALESCE(NULLIF(p.category, ''), '未分类') ORDER BY amt DESC NULLS LAST LIMIT 10";
             jdbcTemplate.query(sql, rs -> {
                 labels.add(rs.getString("cat"));
                 data.add(rs.getBigDecimal("amt") != null ? rs.getBigDecimal("amt") : BigDecimal.ZERO);
-            }, tenantId, LocalDate.now().minusDays(30));
+            }, tenantId, from, to);
         } catch (Exception e) {
             log.warn("查询销售分布失败，返回空序列: {}", e.getMessage());
         }
@@ -230,16 +255,35 @@ public class MetricsServiceImpl implements MetricsService {
 
     @Override
     public List<MetricValueDTO> getMetricsByType(MetricType type) {
+        return getMetricsByType(type, null, null);
+    }
+
+    @Override
+    public List<MetricValueDTO> getMetricsByType(MetricType type, LocalDate startDate, LocalDate endDate) {
         long tenantId = currentTenantId();
-        log.info("Getting metrics by type: {} for tenant {}", type, tenantId);
+        log.info("Getting metrics by type: {}, dateRange={}~{} for tenant {}", type, startDate, endDate, tenantId);
 
         // 以**实际有值的指标**为准（定义表 erp_metric_def 目前为空，不能作为驱动集）
-        String sql = "SELECT DISTINCT ON (metric_code) metric_code, metric_name, metric_value, unit, period, stat_time "
-                + "FROM " + METRIC_TABLE + " WHERE tenant_id = ? AND metric_type = ? AND deleted = 0 "
-                + "ORDER BY metric_code, stat_time DESC";
+        // 日期按业务列 stat_time（指标统计时间）过滤，不用 create_time（外链导入时它是导入时刻）
+        StringBuilder sql = new StringBuilder(
+                "SELECT DISTINCT ON (metric_code) metric_code, metric_name, metric_value, unit, period, stat_time "
+                + "FROM " + METRIC_TABLE + " WHERE tenant_id = ? AND metric_type = ? AND deleted = 0 ");
+        List<Object> args = new ArrayList<>();
+        args.add(tenantId);
+        args.add(type.getCode());
+        if (startDate != null) {
+            sql.append("AND stat_time >= ? ");
+            args.add(startDate.atStartOfDay());
+        }
+        if (endDate != null) {
+            sql.append("AND stat_time <= ? ");
+            args.add(endDate.atTime(java.time.LocalTime.MAX));
+        }
+        sql.append("ORDER BY metric_code, stat_time DESC");
+
         List<MetricValueDTO> result = new ArrayList<>();
         try {
-            jdbcTemplate.query(sql, rs -> {
+            jdbcTemplate.query(sql.toString(), rs -> {
                 MetricValueDTO dto = new MetricValueDTO();
                 dto.setMetricCode(rs.getString("metric_code"));
                 dto.setMetricName(rs.getString("metric_name"));
@@ -250,7 +294,7 @@ public class MetricsServiceImpl implements MetricsService {
                     dto.setTimestamp(rs.getTimestamp("stat_time").toLocalDateTime());
                 }
                 result.add(dto);
-            }, tenantId, type.getCode());
+            }, args.toArray());
         } catch (Exception e) {
             log.warn("按类型查询指标失败: type={}, error={}", type, e.getMessage());
         }

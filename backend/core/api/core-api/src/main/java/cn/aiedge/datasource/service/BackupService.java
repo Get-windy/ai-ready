@@ -2,6 +2,7 @@ package cn.aiedge.datasource.service;
 
 import cn.aiedge.datasource.model.BackupRecord;
 
+import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Map;
 
@@ -16,8 +17,13 @@ import java.util.Map;
  */
 public interface BackupService {
 
-    /** 备份台账列表（dataSourceId 下推、tenantId 显式过滤） */
-    List<BackupRecord> list(Long dataSourceId, Long tenantId);
+    /**
+     * 备份台账列表（dataSourceId 下推、tenantId 显式过滤）。
+     *
+     * @param startTime 备份开始时间起（含）；按业务列 start_time 过滤，非 create_time
+     * @param endTime   备份开始时间止（含）
+     */
+    List<BackupRecord> list(Long dataSourceId, Long tenantId, LocalDateTime startTime, LocalDateTime endTime);
 
     /**
      * 创建备份（**异步**执行 pg_dump）

@@ -7,9 +7,13 @@ import cn.dev33.satoken.annotation.SaCheckPermission;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import lombok.RequiredArgsConstructor;
+import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
+import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.time.LocalTime;
 import java.util.List;
 import java.util.Map;
 
@@ -38,11 +42,17 @@ public class BackupController {
     @Operation(summary = "获取备份记录列表")
     public ResponseEntity<Map<String, Object>> list(
             @RequestParam(required = false) Long dataSourceId,
+            @RequestParam(required = false)
+            @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate dateStart,
+            @RequestParam(required = false)
+            @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate dateEnd,
             @RequestParam(defaultValue = "1") int page,
             @RequestParam(defaultValue = "20") int pageSize,
             @RequestHeader(value = "X-Tenant-Id", required = false) Long tenantId) {
 
-        List<BackupRecord> allRecords = backupService.list(dataSourceId, tenantId);
+        // 时间范围按业务列 start_time 下推 SQL，过滤在分页之前完成
+        List<BackupRecord> allRecords = backupService.list(
+                dataSourceId, tenantId, dayStart(dateStart), dayEnd(dateEnd));
         int total = allRecords.size();
         int fromIndex = (page - 1) * pageSize;
         int toIndex = Math.min(fromIndex + pageSize, total);
@@ -55,6 +65,16 @@ public class BackupController {
                 "size", pageSize,
                 "pages", (total + pageSize - 1) / pageSize
         ));
+    }
+
+    /** 日期起 → 当天 00:00:00（含首日） */
+    private LocalDateTime dayStart(LocalDate date) {
+        return date == null ? null : date.atStartOfDay();
+    }
+
+    /** 日期止 → 当天 23:59:59.999999999（含尾日） */
+    private LocalDateTime dayEnd(LocalDate date) {
+        return date == null ? null : date.atTime(LocalTime.MAX);
     }
 
     @PostMapping("/create")

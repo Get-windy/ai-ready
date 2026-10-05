@@ -355,43 +355,73 @@ public class ExpenseServiceImpl implements ExpenseService {
     }
 
     @Override
-    public List<ExpenseApplicationDTO> getExpenseList(String applicantId, String departmentId, 
-                                                       ExpenseStatus status, LocalDate startDate, 
+    public List<ExpenseApplicationDTO> getExpenseList(String applicantId, String departmentId,
+                                                       ExpenseStatus status, LocalDate startDate,
                                                        LocalDate endDate, int page, int size) {
-        Specification<ExpenseApplication> spec = (root, query, cb) -> {
-            List<jakarta.persistence.criteria.Predicate> predicates = new ArrayList<>();
-            
-            predicates.add(cb.equal(root.get("deleted"), false));
-            
-            if (applicantId != null && !applicantId.isEmpty()) {
-                predicates.add(cb.equal(root.get("applicantId"), applicantId));
-            }
-            
-            if (departmentId != null && !departmentId.isEmpty()) {
-                predicates.add(cb.equal(root.get("departmentId"), departmentId));
-            }
-            
-            if (status != null) {
-                predicates.add(cb.equal(root.get("status"), status));
-            }
-            
-            if (startDate != null) {
-                predicates.add(cb.greaterThanOrEqualTo(root.get("applyDate"), startDate));
-            }
-            
-            if (endDate != null) {
-                predicates.add(cb.lessThanOrEqualTo(root.get("applyDate"), endDate));
-            }
-            
-            return cb.and(predicates.toArray(new jakarta.persistence.criteria.Predicate[0]));
-        };
-        
         PageRequest pageRequest = PageRequest.of(page, size, Sort.by(Sort.Direction.DESC, "createdAt"));
-        Page<ExpenseApplication> pageResult = expenseApplicationRepository.findAll(spec, pageRequest);
-        
+        Page<ExpenseApplication> pageResult = expenseApplicationRepository.findAll(
+                buildExpenseSpec(applicantId, departmentId, status, startDate, endDate), pageRequest);
+
         return pageResult.getContent().stream()
                 .map(this::convertToDTO)
                 .collect(Collectors.toList());
+    }
+
+    @Override
+    public Map<String, Object> getExpensePage(String applicantId, String departmentId,
+                                              ExpenseStatus status, LocalDate startDate,
+                                              LocalDate endDate, int page, int size) {
+        PageRequest pageRequest = PageRequest.of(page, size, Sort.by(Sort.Direction.DESC, "createdAt"));
+        Page<ExpenseApplication> pageResult = expenseApplicationRepository.findAll(
+                buildExpenseSpec(applicantId, departmentId, status, startDate, endDate), pageRequest);
+
+        Map<String, Object> result = new HashMap<>();
+        result.put("records", pageResult.getContent().stream()
+                .map(this::convertToDTO)
+                .collect(Collectors.toList()));
+        result.put("total", pageResult.getTotalElements());
+        result.put("page", page);
+        result.put("size", size);
+        result.put("pages", pageResult.getTotalPages());
+        return result;
+    }
+
+    /**
+     * 费用申请分页查询条件（列表与分页共用同一口径）。
+     *
+     * <p>日期过滤一律用业务日期列 {@code applyDate}（申请日期），
+     * <b>不能用 create_time</b>：外链同步批量导入时 create_time 是导入时刻，会把历史单据全堆到导入当天。</p>
+     */
+    private Specification<ExpenseApplication> buildExpenseSpec(String applicantId, String departmentId,
+                                                               ExpenseStatus status,
+                                                               LocalDate startDate, LocalDate endDate) {
+        return (root, query, cb) -> {
+            List<jakarta.persistence.criteria.Predicate> predicates = new ArrayList<>();
+
+            predicates.add(cb.equal(root.get("deleted"), false));
+
+            if (applicantId != null && !applicantId.isEmpty()) {
+                predicates.add(cb.equal(root.get("applicantId"), applicantId));
+            }
+
+            if (departmentId != null && !departmentId.isEmpty()) {
+                predicates.add(cb.equal(root.get("departmentId"), departmentId));
+            }
+
+            if (status != null) {
+                predicates.add(cb.equal(root.get("status"), status));
+            }
+
+            if (startDate != null) {
+                predicates.add(cb.greaterThanOrEqualTo(root.get("applyDate"), startDate));
+            }
+
+            if (endDate != null) {
+                predicates.add(cb.lessThanOrEqualTo(root.get("applyDate"), endDate));
+            }
+
+            return cb.and(predicates.toArray(new jakarta.persistence.criteria.Predicate[0]));
+        };
     }
 
     @Override

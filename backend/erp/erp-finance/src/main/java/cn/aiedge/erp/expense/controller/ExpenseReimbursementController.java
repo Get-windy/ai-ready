@@ -10,6 +10,7 @@ import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Sort;
@@ -41,10 +42,26 @@ public class ExpenseReimbursementController {
             @Parameter(description = "申请人ID") @RequestParam(required = false) String applicantId,
             @Parameter(description = "部门ID") @RequestParam(required = false) String departmentId,
             @Parameter(description = "状态") @RequestParam(required = false) ExpenseStatus status,
-            @Parameter(description = "开始日期") @RequestParam(required = false) LocalDate startDate,
-            @Parameter(description = "结束日期") @RequestParam(required = false) LocalDate endDate,
-            @Parameter(description = "页码") @RequestParam(defaultValue = "1") int page,
-            @Parameter(description = "每页大小") @RequestParam(defaultValue = "20") int size) {
+            // 参数口径：前端列表页（含审批中心）统一发 dateStart/dateEnd + pageNum/pageSize；
+            // 同时保留 startDate/endDate + page/size 兼容旧调用方。
+            // 日期过滤用业务日期列 apply_date，不能用 create_time（外链同步导入时它是导入时刻）。
+            @Parameter(description = "开始日期") @RequestParam(required = false)
+            @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate dateStart,
+            @Parameter(description = "结束日期") @RequestParam(required = false)
+            @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate dateEnd,
+            @Parameter(hidden = true) @RequestParam(required = false)
+            @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate startDate,
+            @Parameter(hidden = true) @RequestParam(required = false)
+            @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate endDate,
+            @Parameter(description = "页码") @RequestParam(required = false) Integer pageNum,
+            @Parameter(description = "每页大小") @RequestParam(required = false) Integer pageSize,
+            @Parameter(hidden = true) @RequestParam(defaultValue = "1") int page,
+            @Parameter(hidden = true) @RequestParam(defaultValue = "20") int size) {
+
+        LocalDate from = dateStart != null ? dateStart : startDate;
+        LocalDate to = dateEnd != null ? dateEnd : endDate;
+        int effectivePage = pageNum != null ? pageNum : page;
+        int effectiveSize = pageSize != null ? pageSize : size;
 
         Specification<ExpenseReimbursement> spec = (root, query, cb) -> {
             List<Predicate> predicates = new ArrayList<>();
@@ -59,23 +76,23 @@ public class ExpenseReimbursementController {
             if (status != null) {
                 predicates.add(cb.equal(root.get("status"), status));
             }
-            if (startDate != null) {
-                predicates.add(cb.greaterThanOrEqualTo(root.get("applyDate"), startDate));
+            if (from != null) {
+                predicates.add(cb.greaterThanOrEqualTo(root.get("applyDate"), from));
             }
-            if (endDate != null) {
-                predicates.add(cb.lessThanOrEqualTo(root.get("applyDate"), endDate));
+            if (to != null) {
+                predicates.add(cb.lessThanOrEqualTo(root.get("applyDate"), to));
             }
             return cb.and(predicates.toArray(new Predicate[0]));
         };
 
-        PageRequest pageRequest = PageRequest.of(page - 1, size, Sort.by(Sort.Direction.DESC, "createdAt"));
+        PageRequest pageRequest = PageRequest.of(effectivePage - 1, effectiveSize, Sort.by(Sort.Direction.DESC, "createdAt"));
         Page<ExpenseReimbursement> pageResult = reimbursementRepository.findAll(spec, pageRequest);
 
         Map<String, Object> result = new HashMap<>();
         result.put("records", pageResult.getContent());
         result.put("total", pageResult.getTotalElements());
-        result.put("page", page);
-        result.put("size", size);
+        result.put("page", effectivePage);
+        result.put("size", effectiveSize);
         result.put("pages", pageResult.getTotalPages());
         return ApiResponse.success(result);
     }

@@ -7,9 +7,11 @@ import cn.aiedge.erp.metrics.service.MetricsService;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
+import java.time.LocalDate;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -32,22 +34,32 @@ public class MetricsController {
      */
     @SaCheckPermission("metrics:metric:view")
     @GetMapping("/dashboard")
-    public ResponseEntity<DashboardMetricsDTO> getDashboardMetrics() {
-        log.info("Getting dashboard metrics");
-        DashboardMetricsDTO dashboard = metricsService.getDashboardMetrics();
+    public ResponseEntity<DashboardMetricsDTO> getDashboardMetrics(
+            // 销售报表页透传用户选择的日期区间；过滤用业务列 order_date/stat_time，不用 create_time
+            @RequestParam(required = false)
+            @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate dateStart,
+            @RequestParam(required = false)
+            @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate dateEnd) {
+        log.info("Getting dashboard metrics, dateRange={}~{}", dateStart, dateEnd);
+        DashboardMetricsDTO dashboard = metricsService.getDashboardMetrics(dateStart, dateEnd);
         return ResponseEntity.ok(dashboard);
     }
-    
+
     /**
      * 按类型获取指标
      */
     @SaCheckPermission("metrics:metric:list")
     @GetMapping("/type/{type}")
-    public ResponseEntity<List<MetricValueDTO>> getMetricsByType(@PathVariable String type) {
-        log.info("Getting metrics by type: {}", type);
+    public ResponseEntity<List<MetricValueDTO>> getMetricsByType(
+            @PathVariable String type,
+            @RequestParam(required = false)
+            @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate dateStart,
+            @RequestParam(required = false)
+            @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate dateEnd) {
+        log.info("Getting metrics by type: {}, dateRange={}~{}", type, dateStart, dateEnd);
         try {
             MetricType metricType = MetricType.fromCode(type);
-            List<MetricValueDTO> metrics = metricsService.getMetricsByType(metricType);
+            List<MetricValueDTO> metrics = metricsService.getMetricsByType(metricType, dateStart, dateEnd);
             return ResponseEntity.ok(metrics);
         } catch (IllegalArgumentException e) {
             return ResponseEntity.badRequest().build();

@@ -62,10 +62,14 @@ public class BackupServiceImpl implements BackupService {
     private final BackupTaskRunner backupTaskRunner;
 
     @Override
-    public List<BackupRecord> list(Long dataSourceId, Long tenantId) {
+    public List<BackupRecord> list(Long dataSourceId, Long tenantId,
+                                   LocalDateTime startTime, LocalDateTime endTime) {
         LambdaQueryWrapper<BackupRecord> wrapper = new LambdaQueryWrapper<BackupRecord>()
                 .eq(dataSourceId != null, BackupRecord::getDataSourceId, dataSourceId)
                 .eq(tenantId != null, BackupRecord::getTenantId, tenantId)
+                // 时间范围按业务列 start_time（备份实际开始时刻）过滤，不用 create_time（台账创建时刻）
+                .ge(startTime != null, BackupRecord::getStartTime, startTime)
+                .le(endTime != null, BackupRecord::getStartTime, endTime)
                 .orderByDesc(BackupRecord::getCreateTime);
         return backupRecordMapper.selectList(wrapper);
     }

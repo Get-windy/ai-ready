@@ -33,19 +33,34 @@ public class ExpenseController {
     @Operation(summary = "费用申请分页列表", description = "获取费用申请分页列表")
     @SaCheckPermission("erp:expense:application:list")
     @GetMapping("/application/page")
-    public ApiResponse<List<ExpenseApplicationDTO>> getApplicationPage(
+    public ApiResponse<Map<String, Object>> getApplicationPage(
             @Parameter(description = "申请人ID") @RequestParam(required = false) String applicantId,
             @Parameter(description = "部门ID") @RequestParam(required = false) String departmentId,
             @Parameter(description = "状态") @RequestParam(required = false) ExpenseStatus status,
+            // 参数口径：前端列表页（含审批中心）统一发 dateStart/dateEnd + pageNum/pageSize，
+            // 与本仓 100+ 个列表接口一致；同时保留 startDate/endDate + page/size 兼容旧调用方。
+            // 日期过滤用业务日期列 apply_date，不能用 create_time（外链同步批量导入时它是导入时刻）。
             @Parameter(description = "开始日期") @RequestParam(required = false)
-            @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate startDate,
+            @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate dateStart,
             @Parameter(description = "结束日期") @RequestParam(required = false)
+            @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate dateEnd,
+            @Parameter(hidden = true) @RequestParam(required = false)
+            @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate startDate,
+            @Parameter(hidden = true) @RequestParam(required = false)
             @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate endDate,
-            @Parameter(description = "页码") @RequestParam(defaultValue = "1") int page,
-            @Parameter(description = "每页大小") @RequestParam(defaultValue = "20") int size) {
-        List<ExpenseApplicationDTO> list = expenseService.getExpenseList(
-                applicantId, departmentId, status, startDate, endDate, page - 1, size);
-        return ApiResponse.success(list);
+            @Parameter(description = "页码") @RequestParam(required = false) Integer pageNum,
+            @Parameter(description = "每页大小") @RequestParam(required = false) Integer pageSize,
+            @Parameter(hidden = true) @RequestParam(defaultValue = "1") int page,
+            @Parameter(hidden = true) @RequestParam(defaultValue = "20") int size) {
+
+        LocalDate from = dateStart != null ? dateStart : startDate;
+        LocalDate to = dateEnd != null ? dateEnd : endDate;
+        int effectivePage = pageNum != null ? pageNum : page;
+        int effectiveSize = pageSize != null ? pageSize : size;
+
+        Map<String, Object> result = expenseService.getExpensePage(
+                applicantId, departmentId, status, from, to, effectivePage - 1, effectiveSize);
+        return ApiResponse.success(result);
     }
 
     @Operation(summary = "获取费用申请详情", description = "根据ID获取费用申请详细信息")

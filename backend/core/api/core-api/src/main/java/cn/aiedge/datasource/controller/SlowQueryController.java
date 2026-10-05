@@ -6,9 +6,13 @@ import cn.dev33.satoken.annotation.SaCheckPermission;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import lombok.RequiredArgsConstructor;
+import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
+import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.time.LocalTime;
 import java.util.List;
 import java.util.Map;
 
@@ -28,11 +32,19 @@ public class SlowQueryController {
     @Operation(summary = "获取慢查询列表")
     public ResponseEntity<Map<String, Object>> list(
             @RequestParam(required = false) Long dataSourceId,
+            @RequestParam(required = false) String keyword,
+            @RequestParam(required = false) Long threshold,
+            @RequestParam(required = false)
+            @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate dateStart,
+            @RequestParam(required = false)
+            @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate dateEnd,
             @RequestParam(defaultValue = "1") int page,
             @RequestParam(defaultValue = "20") int pageSize,
             @RequestHeader(value = "X-Tenant-Id", required = false) Long tenantId) {
 
-        List<SlowQuery> allQueries = slowQueryService.list(dataSourceId, tenantId);
+        // 关键字/耗时/执行时间全部下推 SQL：过滤在分页之前完成，total 与返回行数不再错位
+        List<SlowQuery> allQueries = slowQueryService.list(
+                dataSourceId, tenantId, keyword, threshold, dayStart(dateStart), dayEnd(dateEnd));
         int total = allQueries.size();
         int fromIndex = (page - 1) * pageSize;
         int toIndex = Math.min(fromIndex + pageSize, total);
@@ -52,13 +64,30 @@ public class SlowQueryController {
     @Operation(summary = "导出慢查询")
     public ResponseEntity<Map<String, Object>> export(
             @RequestParam(required = false) Long dataSourceId,
+            @RequestParam(required = false) String keyword,
+            @RequestParam(required = false) Long threshold,
+            @RequestParam(required = false)
+            @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate dateStart,
+            @RequestParam(required = false)
+            @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate dateEnd,
             @RequestHeader(value = "X-Tenant-Id", required = false) Long tenantId) {
 
-        List<SlowQuery> allQueries = slowQueryService.export(dataSourceId, tenantId);
+        List<SlowQuery> allQueries = slowQueryService.export(
+                dataSourceId, tenantId, keyword, threshold, dayStart(dateStart), dayEnd(dateEnd));
         return ResponseEntity.ok(Map.of(
                 "success", true,
                 "records", allQueries,
                 "total", allQueries.size()
         ));
+    }
+
+    /** 日期起 → 当天 00:00:00（含首日） */
+    private LocalDateTime dayStart(LocalDate date) {
+        return date == null ? null : date.atStartOfDay();
+    }
+
+    /** 日期止 → 当天 23:59:59.999999999（含尾日） */
+    private LocalDateTime dayEnd(LocalDate date) {
+        return date == null ? null : date.atTime(LocalTime.MAX);
     }
 }
