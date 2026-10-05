@@ -385,6 +385,10 @@ public class SaleOutboundServiceImpl extends ServiceImpl<SaleOutboundMapper, Sal
             SaleOutbound outbound = outboundMap.get(item.getOutboundId());
             if (outbound != null) {
                 // 单据信息
+                // 主表 id：列表页「单据编号」链接点击后要跳 /sales/outbound/form/{id} 打开主单详情。
+                // 缺它时前端会拼出 /form/undefined 并请求 /api/erp/sale/outbound/undefined 报 400
+                //（2026-10-05 实测：任何记录在「按明细」Tab 点单据编号都会中，与数据来源无关）。
+                map.put("id", outbound.getId());
                 map.put("outboundDate", outbound.getOutboundDate());
                 map.put("outboundNo", outbound.getOutboundNo());
                 map.put("orderNo", outbound.getOrderNo());

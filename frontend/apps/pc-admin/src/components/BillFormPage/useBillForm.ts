@@ -137,8 +137,13 @@ export function useBillForm(options: UseBillFormOptions) {
    */
   function routeIdParam(): string | undefined {
     const raw = route.params.id || route.query.id
-    if (Array.isArray(raw)) return raw[0]
-    return raw ?? undefined
+    const id = Array.isArray(raw) ? raw[0] : raw
+    // 过滤路由里被拼进来的哨兵值：/form/undefined、/form/null —— 路由参数永远是**字符串**，
+    // 不拦的话 "undefined" 是 truthy，会被当成有效 id 去请求 /xxx/undefined 并拿 400
+    //（列表页用 `record.id` 拼 URL、而该行没有 id 时就会产生这种链接）。
+    // 过滤掉之后按「新增」模式渲染，比发一个必定失败的请求更合理。
+    if (id == null || id === '' || id === 'undefined' || id === 'null') return undefined
+    return String(id)
   }
 
   // ── 模式推断 ──

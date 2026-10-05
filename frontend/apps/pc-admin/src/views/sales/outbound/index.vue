@@ -1233,10 +1233,20 @@ function handleAdd() {
 }
 
 function handleView(record: any) {
+  // 防御：row 上没有 id 时不要拼出 /form/undefined 去发无意义请求（后端 pageDetail 曾漏返回 id）
+  if (!record?.id) {
+    message.warning('该行缺少单据 ID，无法打开详情')
+    return
+  }
   router.push(`/sales/outbound/form/${record.id}`)
 }
 
 function handleEdit(record: any) {
+  // 同 handleView：无 id 时不跳转（否则会打 /form/undefined）
+  if (!record?.id) {
+    message.warning('该行缺少单据 ID，无法打开编辑')
+    return
+  }
   router.push(`/sales/outbound/form/${record.id}`)
 }
 
