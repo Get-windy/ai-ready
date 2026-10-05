@@ -109,10 +109,10 @@
                 AND p.last_trade_time IS NULL
             </if>
             <if test="q.createTimeStart != null">
-                AND p.create_time &gt;= #{q.createTimeStart}
+                AND COALESCE(p.establish_time, p.create_time) &gt;= #{q.createTimeStart}
             </if>
             <if test="q.createTimeEnd != null">
-                AND p.create_time &lt;= #{q.createTimeEnd}
+                AND COALESCE(p.establish_time, p.create_time) &lt;= #{q.createTimeEnd}
             </if>
             <if test="q.lastTradeStart != null">
                 AND p.last_trade_time &gt;= #{q.lastTradeStart}
@@ -127,8 +127,10 @@
             <when test="q.sortField == 'partyCode'">ORDER BY p.party_code ASC</when>
             <when test="q.sortField == 'partyName' and q.sortOrder == 'desc'">ORDER BY p.party_name DESC</when>
             <when test="q.sortField == 'partyName'">ORDER BY p.party_name ASC</when>
-            <when test="q.sortField == 'createTime' and q.sortOrder == 'desc'">ORDER BY p.create_time DESC</when>
-            <when test="q.sortField == 'createTime'">ORDER BY p.create_time ASC</when>
+            <!-- 「新增时间」排序按建档时间：同步进来的客户 create_time 是导入时刻，
+                 用它会排出"导入批次"顺序而非建档顺序（2026-10-05 修） -->
+            <when test="q.sortField == 'createTime' and q.sortOrder == 'desc'">ORDER BY COALESCE(p.establish_time, p.create_time) DESC</when>
+            <when test="q.sortField == 'createTime'">ORDER BY COALESCE(p.establish_time, p.create_time) ASC</when>
             <otherwise>ORDER BY p.party_code ASC</otherwise>
         </choose>
     </select>

@@ -147,6 +147,10 @@ TARGETS: Dict[str, Tuple[str, str, List[Tuple[str, str]]]] = {
         #    （同一个坑在详情 header 的 `bfullname` 上踩过一次，这次是第二回。）
         ("defaultcfullname", "default_handler_name"),
         ("lasttradedate", "last_trade_time"),
+        # ★ 源系统的 createtime = 客户**真实建档日期**（实测 1000/1000 非空，如 2022-11-05 20:45:13）。
+        #   本表原有的 create_time 是「这行数据写进我们库的时间」——外链同步批量导入时它等于导入时刻，
+        #   与建档日期无关，按它筛「新增日期」筛到的是导入批次。故补此映射（配迁移 V11.611.0 加列）。
+        ("createtime", "establish_time"),
     ]),
     "supplier": ("biz_party", "party_code", [
         ("fullname", "party_name"), ("code", "party_code"),
