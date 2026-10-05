@@ -75,6 +75,9 @@ jobs:
           fetch-depth: 1
       - name: 运行产物与超大文件检查
         run: bash tools/check-repo-hygiene.sh
+      # 负向不变量（待办 #37）：nginx 一旦转发 /actuator，监控端点即无鉴权暴露到公网。
+      - name: nginx 不得转发 /actuator
+        run: bash tools/check-nginx-no-actuator-proxy.sh
 
   # ============================================
   # 阶段1: 变更检测（快速跳过不必要的构建）
