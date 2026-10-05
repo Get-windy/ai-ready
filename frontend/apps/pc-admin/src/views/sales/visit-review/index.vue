@@ -375,7 +375,8 @@ function handlePageConfigChange(config: any) {
 // ═══ 查询条件（后端 review/page 仅接 result + 日期区间） ═══
 const searchForm = reactive({
   result: undefined as number | undefined,
-  visitDateRange: undefined as [string, string] | undefined,
+  // 默认近 7 天：不带日期后端会全表扫
+  visitDateRange: [dayjs().subtract(7, 'day').format('YYYY-MM-DD'), dayjs().format('YYYY-MM-DD')] as [string, string] | undefined,
 })
 
 const pagination = reactive({ current: 1, pageSize: 20, total: 0 })

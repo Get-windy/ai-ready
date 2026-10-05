@@ -447,8 +447,9 @@ let countdownTimer: ReturnType<typeof setInterval> | null = null
 // ── 客户定金搜索 ──────────────────────────────────────
 const customerSearchForm = reactive({
   customerName: '',
-  startDate: '',
-  endDate: ''
+  // 默认近 7 天：不带日期后端会全表扫
+  startDate: dayjs().subtract(7, 'day').format('YYYY-MM-DD'),
+  endDate: dayjs().format('YYYY-MM-DD')
 })
 
 const customerFilterFields = [
@@ -459,8 +460,9 @@ const customerFilterFields = [
 // ── 供应商押金搜索 ────────────────────────────────────
 const supplierSearchForm = reactive({
   supplierName: '',
-  startDate: '',
-  endDate: ''
+  // 默认近 7 天：不带日期后端会全表扫
+  startDate: dayjs().subtract(7, 'day').format('YYYY-MM-DD'),
+  endDate: dayjs().format('YYYY-MM-DD')
 })
 
 const supplierFilterFields = [

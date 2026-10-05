@@ -899,7 +899,8 @@ const searchForm = reactive({
   invoiceNumber: '',
   partnerName: '',
   issuedByName: '',
-  invoiceDateRange: undefined as [string, string] | undefined,
+  // 默认近 7 天：不带日期后端会全表扫
+  invoiceDateRange: [dayjs().subtract(7, 'day').format('YYYY-MM-DD'), dayjs().format('YYYY-MM-DD')] as [string, string] | undefined,
 })
 
 const partnerLabel = computed(() => {

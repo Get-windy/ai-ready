@@ -1236,6 +1236,7 @@
 
 <script setup lang="ts">
 import { ref, reactive, computed, onMounted, onBeforeUnmount } from 'vue'
+import dayjs from 'dayjs'
 import { message } from 'ant-design-vue'
 import {
   ReloadOutlined, DownloadOutlined, PrinterOutlined, SettingOutlined
@@ -1446,8 +1447,9 @@ const pagination = reactive({ current: 1, pageSize: 20, total: 0 })
 
 const docQuery = reactive<Record<string, any>>({})
 const detailQuery = reactive<Record<string, any>>({})
-const docDateRange = ref<[string, string] | undefined>()
-const detailDateRange = ref<[string, string] | undefined>()
+// 两个 Tab 均默认近 7 天：不带日期后端会全表扫
+const docDateRange = ref<[string, string] | undefined>([dayjs().subtract(7, 'day').format('YYYY-MM-DD'), dayjs().format('YYYY-MM-DD')])
+const detailDateRange = ref<[string, string] | undefined>([dayjs().subtract(7, 'day').format('YYYY-MM-DD'), dayjs().format('YYYY-MM-DD')])
 const docShipDateStart = ref<string | undefined>()
 const docShipDateEnd = ref<string | undefined>()
 const docAuditTime = ref<string | undefined>()

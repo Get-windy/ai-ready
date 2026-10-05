@@ -489,8 +489,9 @@ let countdownTimer: ReturnType<typeof setInterval> | null = null
 // ── 收款核销搜索 ──────────────────────────────────────
 const receiptSearchForm = reactive({
   customerName: '',
-  startDate: '',
-  endDate: ''
+  // 默认近 7 天：不带日期后端会全表扫
+  startDate: dayjs().subtract(7, 'day').format('YYYY-MM-DD'),
+  endDate: dayjs().format('YYYY-MM-DD')
 })
 
 const receiptFilterFields = [
@@ -501,8 +502,9 @@ const receiptFilterFields = [
 // ── 付款核销搜索 ────────────────────────────────────
 const paymentSearchForm = reactive({
   supplierName: '',
-  startDate: '',
-  endDate: ''
+  // 默认近 7 天：不带日期后端会全表扫
+  startDate: dayjs().subtract(7, 'day').format('YYYY-MM-DD'),
+  endDate: dayjs().format('YYYY-MM-DD')
 })
 
 const paymentFilterFields = [

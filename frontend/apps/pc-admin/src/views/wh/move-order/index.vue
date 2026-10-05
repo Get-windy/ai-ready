@@ -240,9 +240,12 @@ function detailStatusColor(s: number) { return DETAIL_STATUS_MAP[s]?.color || 'd
 // ═══ 查询参数 ═══
 const searchParams = reactive<Record<string, any>>({
   keyword: '', status: undefined, sourceNo: '', moveType: undefined,
-  assigneeName: '', productName: '', itemRemark: '', dateStart: '', dateEnd: '',
+  assigneeName: '', productName: '', itemRemark: '',
+  // 默认近 7 天：不带日期后端会全表扫
+  dateStart: dayjs().subtract(7, 'day').format('YYYY-MM-DD'),
+  dateEnd: dayjs().format('YYYY-MM-DD'),
 })
-const dateRange = ref<[any, any] | null>(null)
+const dateRange = ref<[any, any] | null>([dayjs().subtract(7, 'day'), dayjs()])
 
 // ═══ 分页（后端 pageNum/pageSize） ═══
 const pagination = reactive({ current: 1, pageSize: 20, total: 0 })

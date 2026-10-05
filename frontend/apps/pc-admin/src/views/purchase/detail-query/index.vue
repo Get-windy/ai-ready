@@ -205,7 +205,7 @@
 
 <script setup lang="ts">
 import { ref, reactive, computed, watch, onMounted } from 'vue'
-import type { Dayjs } from 'dayjs'
+import dayjs, { type Dayjs } from 'dayjs'
 import {
   ReloadOutlined, SearchOutlined, ClearOutlined,
   DownOutlined, UpOutlined, SettingOutlined,
@@ -245,7 +245,9 @@ const { span: actionSpan } = useAutoGridSpan(actionRef, gridRef)
 
 // ═══ 搜索参数 ═══
 const searchParams = reactive({
-  startDate: '', endDate: '',
+  // 默认近 7 天：不带日期后端会全表扫
+  startDate: dayjs().subtract(7, 'day').format('YYYY-MM-DD'),
+  endDate: dayjs().format('YYYY-MM-DD'),
   orderNo: '',
   sourceBillNo: '',
   productName: '',
@@ -272,7 +274,8 @@ const searchParams = reactive({
   hasSourceOrder: false,
 })
 
-const dateRange = ref<[Dayjs, Dayjs] | null>(null)
+// 默认近 7 天：与 searchParams 初始值保持一致，首屏即带日期
+const dateRange = ref<[Dayjs, Dayjs] | null>([dayjs().subtract(7, 'day'), dayjs()])
 const pagination = reactive({ current: 1, pageSize: 20, total: 0 })
 const billPagination = computed(() => ({
   current: pagination.current, pageSize: pagination.pageSize, total: pagination.total

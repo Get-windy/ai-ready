@@ -211,8 +211,8 @@ const paymentMethodOptions = Object.entries(PAYMENT_METHOD_MAP).map(([value, lab
 // ═══ 状态 ═══
 const loading = ref(false)
 const tableData = ref<any[]>([])
-// a-range-picker 的 v-model 是二元组，空值用 undefined
-const dateRange = ref<[string, string] | undefined>(undefined)
+// a-range-picker 的 v-model 是二元组，空值用 undefined；默认近 7 天（不带日期后端会全表扫）
+const dateRange = ref<[any, any] | undefined>([dayjs().subtract(7, 'day'), dayjs()])
 
 // ═══ 搜索参数 ═══
 const searchParams = reactive<Record<string, any>>({
@@ -223,8 +223,9 @@ const searchParams = reactive<Record<string, any>>({
   paymentMethod: undefined,
   reconcileFlag: undefined,
 })
-let startDate: string | undefined
-let endDate: string | undefined
+// 默认近 7 天：与 dateRange 初始值保持一致，首屏即带日期
+let startDate: string | undefined = dayjs().subtract(7, 'day').format('YYYY-MM-DD')
+let endDate: string | undefined = dayjs().format('YYYY-MM-DD')
 
 // ═══ 分页 ═══
 const pagination = reactive({ current: 1, pageSize: 20, total: 0 })

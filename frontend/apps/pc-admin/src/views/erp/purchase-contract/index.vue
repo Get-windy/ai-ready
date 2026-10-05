@@ -356,6 +356,7 @@ import {
   FileTextOutlined, ClockCircleOutlined, CheckCircleOutlined,
   DollarOutlined, WarningOutlined, EditOutlined, AuditOutlined,
 } from '@ant-design/icons-vue'
+import dayjs from 'dayjs'
 import PageContainer from '@/components/PageContainer/PageContainer.vue'
 import SearchBar from '@/components/SearchBar/SearchBar.vue'
 import EmptyState from '@/components/EmptyState/EmptyState.vue'
@@ -450,8 +451,9 @@ const queryParams = reactive({
   supplierName: '',
   contractTitle: '',
   contractStatus: undefined as ContractStatus | undefined,
-  dateStart: '',
-  dateEnd: '',
+  // 默认近 7 天：不带日期后端会全表扫
+  dateStart: dayjs().subtract(7, 'day').format('YYYY-MM-DD'),
+  dateEnd: dayjs().format('YYYY-MM-DD'),
 })
 
 const pagination = reactive({
@@ -533,8 +535,9 @@ const handleSearch = (values?: Record<string, any>) => {
       supplierName: values.supplierName || '',
       contractTitle: values.contractTitle || '',
       contractStatus: values.contractStatus,
-      dateStart: values.dateRange?.[0] || '',
-      dateEnd: values.dateRange?.[1] || '',
+      // SearchBar 的 dateRange 是 dayjs 数组，后端 DTO 要 yyyy-MM-dd 字符串，须格式化
+      dateStart: values.dateRange?.[0] ? dayjs(values.dateRange[0]).format('YYYY-MM-DD') : '',
+      dateEnd: values.dateRange?.[1] ? dayjs(values.dateRange[1]).format('YYYY-MM-DD') : '',
     })
   }
   pagination.current = 1

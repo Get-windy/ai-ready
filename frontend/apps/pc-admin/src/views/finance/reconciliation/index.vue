@@ -331,8 +331,11 @@ const searchParams = reactive<Record<string, any>>({
   targetName: '',
   status: undefined,
   reconciliationType: '',
+  // 默认近 7 天：不带日期后端会全表扫（仅对账单 Tab 有该筛选）
+  startDateStart: dayjs().subtract(7, 'day').format('YYYY-MM-DD'),
+  startDateEnd: dayjs().format('YYYY-MM-DD'),
 })
-const rangeValue = reactive<Record<string, [Dayjs, Dayjs] | null>>({ period: null })
+const rangeValue = reactive<Record<string, [Dayjs, Dayjs] | null>>({ period: [dayjs().subtract(7, 'day'), dayjs()] })
 
 const currentSearchFields = computed(() => (activeTab.value === 'difference' ? DIFF_SEARCH_FIELDS : DOC_SEARCH_FIELDS))
 const visibleSearchFields = computed(() => {
@@ -468,8 +471,11 @@ async function fetchData() {
       params.status = 2 // 差异记录
       if (searchParams.reconciliationType) params.reconciliationType = searchParams.reconciliationType
     }
-    if (searchParams.startDateStart) params.startDateStart = searchParams.startDateStart
-    if (searchParams.startDateEnd) params.startDateEnd = searchParams.startDateEnd
+    // 日期筛选仅作用于对账单 Tab；差异 Tab 保持原有「不带日期」语义，避免误筛
+    if (activeTab.value !== 'difference') {
+      if (searchParams.startDateStart) params.startDateStart = searchParams.startDateStart
+      if (searchParams.startDateEnd) params.startDateEnd = searchParams.startDateEnd
+    }
 
     const res: any = await reconciliationApi.page(params)
     tableData.value = (res?.records || []) as any[]

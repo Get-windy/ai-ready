@@ -612,7 +612,8 @@ const searchGridRef = ref<HTMLElement | null>(null)
 const searchActionRef = ref<HTMLElement | null>(null)
 const { span: actionSpan } = useAutoGridSpan(searchActionRef, searchGridRef)
 
-const publishRange = ref<[Dayjs, Dayjs] | null>(null)
+// 默认近 7 天：不带日期后端会全表扫
+const publishRange = ref<[Dayjs, Dayjs] | null>([dayjs().subtract(7, 'day'), dayjs()])
 const searchParams = reactive({
   taskNo: '',
   orderNo: '',
@@ -622,8 +623,9 @@ const searchParams = reactive({
   bidEnabled: undefined as number | undefined,
   routeId: undefined as number | undefined,
   riderId: undefined as number | undefined,
-  publishTimeStart: '',
-  publishTimeEnd: '',
+  // 默认近 7 天：与 publishRange 初始值保持一致，首屏即带日期
+  publishTimeStart: dayjs().subtract(7, 'day').format('YYYY-MM-DD'),
+  publishTimeEnd: dayjs().format('YYYY-MM-DD'),
   feeMin: undefined as number | undefined,
   feeMax: undefined as number | undefined,
 })

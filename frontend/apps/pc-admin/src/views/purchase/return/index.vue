@@ -246,6 +246,11 @@ const fetchData = async () => {
     if (keywordParts.length) params.keyword = keywordParts.join(' ')
     if (searchForm.status !== undefined && searchForm.status !== null && searchForm.status !== '') params.status = searchForm.status
     if (searchForm.settleStatus !== undefined && searchForm.settleStatus !== null && searchForm.settleStatus !== '') params.settleStatus = searchForm.settleStatus
+    // 把默认的本月 dateRange 写进请求：不带日期后端会退化为全表扫描（参数名按采购单据统一 DTO：dateStart/dateEnd）
+    if (dateRange.value?.length === 2) {
+      params.dateStart = dateRange.value[0].format('YYYY-MM-DD')
+      params.dateEnd = dateRange.value[1].format('YYYY-MM-DD')
+    }
     Object.keys(params).forEach(k => { if (params[k] === undefined || params[k] === null || params[k] === '') delete params[k] })
 
     const res: any = await request.get('/erp/purchase/return/page', { params })

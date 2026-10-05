@@ -74,6 +74,13 @@
               class="filter-count"
             >{{ dateCountMap.month }}</small>
           </a-radio-button>
+          <a-radio-button value="last7">
+            近7天
+            <small
+              v-if="dateCountMap.last7 > 0"
+              class="filter-count"
+            >{{ dateCountMap.last7 }}</small>
+          </a-radio-button>
           <a-radio-button value="all">
             全部
             <small
@@ -758,7 +765,7 @@ const batchExporting = ref(false)
 
 const filterTab = ref<string | undefined>('all')
 const filterStatus = ref<number | undefined>(undefined)
-const quickDateFilter = ref<string>('all')
+const quickDateFilter = ref<string>('last7') // 默认近 7 天：不带日期后端会全表扫
 
 const pagination = reactive({
   current: 1,
@@ -808,6 +815,11 @@ const createTypeModalVisible = ref(false)
     return [start, end]
   }
 
+  // 近 7 天（滚动窗口，避免 startOf('week') 在周初窗口过小）
+  function getLast7Range(): [string, string] {
+    return [dayjs().subtract(7, 'day').format('YYYY-MM-DD'), dayjs().format('YYYY-MM-DD')]
+  }
+
   function formatTimestamp(date: Date): string {
     return dayjs(date).format('YYYY-MM-DD HH:mm:ss')
   }
@@ -817,6 +829,7 @@ const createTypeModalVisible = ref(false)
       case 'today': return getTodayRange()
       case 'week':  return getWeekRange()
       case 'month': return getMonthRange()
+      case 'last7': return getLast7Range()
       default:      return null
     }
   })
@@ -844,6 +857,16 @@ const createTypeModalVisible = ref(false)
     const now = new Date()
     return d.getFullYear() === now.getFullYear()
       && d.getMonth() === now.getMonth()
+  }
+
+  // 近 7 天（与 getLast7Range 同一口径）
+  function isLast7(dateStr: string): boolean {
+    const d = new Date(dateStr)
+    const now = new Date()
+    const start = new Date(now)
+    start.setDate(now.getDate() - 7)
+    start.setHours(0, 0, 0, 0)
+    return d >= start && d <= now
   }
 
 
@@ -924,7 +947,8 @@ const dateCountMap = computed(() => {
   return {
     today: base.filter(o => isToday(o.createTime)).length,
     week: base.filter(o => isThisWeek(o.createTime)).length,
-    month: base.filter(o => isThisMonth(o.createTime)).length
+    month: base.filter(o => isThisMonth(o.createTime)).length,
+    last7: base.filter(o => isLast7(o.createTime)).length
   }
 })
 
@@ -936,6 +960,7 @@ const dateFiltered = computed(() => {
       case 'today': return isToday(o.createTime)
       case 'week':  return isThisWeek(o.createTime)
       case 'month': return isThisMonth(o.createTime)
+      case 'last7': return isLast7(o.createTime)
       default:      return true
     }
   })

@@ -272,8 +272,9 @@ const searchParams = reactive<any>({
   status: undefined,
   remark: '',
   showRed: false,
-  startDate: dayjs().subtract(7, 'day').format('YYYY-MM-DD'),
-  endDate: dayjs().format('YYYY-MM-DD'),
+  // 默认近 7 天：不带日期后端会全表扫；字段名须与 fetchData 读取的 dateStart/dateEnd 一致
+  dateStart: dayjs().subtract(7, 'day').format('YYYY-MM-DD'),
+  dateEnd: dayjs().format('YYYY-MM-DD'),
 })
 
 const pagination = reactive({ current: 1, pageSize: 20, total: 0 })
@@ -438,18 +439,20 @@ function setQuickDate(key: string) {
     default: start = now.subtract(7, 'day'); end = now
   }
   dateRange.value = [start, end]
-  searchParams.startDate = start.format('YYYY-MM-DD')
-  searchParams.endDate = end.format('YYYY-MM-DD')
+  // 与 fetchData 读取的字段名保持一致（dateStart/dateEnd），否则日期永远传不到后端
+  searchParams.dateStart = start.format('YYYY-MM-DD')
+  searchParams.dateEnd = end.format('YYYY-MM-DD')
   handleSearch()
 }
 
 function handleDateChange(dates: any) {
+  // 统一写入 fetchData 读取的 dateStart/dateEnd（原写成 startDate/endDate 导致日期失效）
   if (dates && dates.length === 2) {
-    searchParams.startDate = dates[0]?.format('YYYY-MM-DD') || ''
-    searchParams.endDate = dates[1]?.format('YYYY-MM-DD') || ''
+    searchParams.dateStart = dates[0]?.format('YYYY-MM-DD') || ''
+    searchParams.dateEnd = dates[1]?.format('YYYY-MM-DD') || ''
   } else {
-    searchParams.startDate = ''
-    searchParams.endDate = ''
+    searchParams.dateStart = ''
+    searchParams.dateEnd = ''
   }
 }
 
