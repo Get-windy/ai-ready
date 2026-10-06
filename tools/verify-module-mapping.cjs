@@ -38,6 +38,8 @@ const EXPECTED_MODULES = {
   'analytics': '分析',
   'settings': '设置',
   'system': '系统',
+  'wms': '仓储作业',        // 2026-09-21 V11.600.0 从 warehouse 拆出（E-01 wms 批次）
+  'sync': '外链同步',       // 2026-10-03 V11.606.0 拆出独立模块（默认关闭，租户自助开启）
 }
 
 let pass = 0, fail = 0
@@ -60,10 +62,11 @@ const N = (stmt) => Number(one(stmt))
 
 ;(async () => {
   try {
-    section('① 模块目录 = 14 条，改名/收窄已生效')
+    section('① 模块目录 = 16 条，改名/收窄已生效')
     const mods = rowsOf(`SELECT module_code, module_name FROM sys_module WHERE deleted = 0 ORDER BY sort_order`)
     const got = Object.fromEntries(mods)
-    ok(`模块目录共 14 条`, mods.length === 14, `实际 ${mods.length} 条`)
+    // 14 → 16：V11.600.0 拆出 wms（仓储作业）、V11.606.0 拆出 sync（外链同步）
+    ok(`模块目录共 16 条`, mods.length === 16, `实际 ${mods.length} 条`)
     for (const [code, name] of Object.entries(EXPECTED_MODULES)) {
       ok(`模块 ${code} = 「${name}」`, got[code] === name, `实际「${got[code] || '缺失'}」`)
     }
@@ -78,47 +81,59 @@ const N = (stmt) => Number(one(stmt))
       .map(r => r[0])
     ok('无指向不存在模块码的映射行', orphans.length === 0, `孤儿=${JSON.stringify(orphans)}`)
 
-    section('③ 覆盖率：在役权限码必须 100% 被某个前缀接住')
+    section('③ 覆盖率：在役权限码必须 100% 可归属（module_code 列优先、前缀兜底）')
+    // 运行时 ModuleEntitlementResolver 的口径是「sys_permission.module_code 列优先、sys_module_permission 前缀兜底」，
+    // 且 audit-module-ownership.py 已强制每条在役码都有 module_code。只查前缀会把"列里有值、缺前缀规则"的码
+    // 误判为未归属（2026-10-06 实测：erp:partner:toggle-status→master-data、order:center:batchexport→sale）。
     const total = N(`SELECT count(*) FROM sys_permission WHERE deleted = 0 AND permission_type <> 1`)
     const unmapped = rowsOf(`SELECT permission_code FROM sys_permission c
       WHERE c.deleted = 0 AND c.permission_type <> 1
+        AND (c.module_code IS NULL OR c.module_code = '')
         AND NOT EXISTS (SELECT 1 FROM sys_module_permission p
                         WHERE p.deleted = 0 AND c.permission_code LIKE p.permission_prefix || '%')`)
       .map(r => r[0])
     ok(`全部 ${total} 条在役码都能归属到某个模块`, unmapped.length === 0,
       unmapped.length ? `未归属 ${unmapped.length} 条：${JSON.stringify(unmapped.slice(0, 8))}` : `已归属 ${total}/${total}`)
 
-    section('④ 归属判定必须确定（最长前缀优先下不得有并列歧义）')
-    const ambiguous = rowsOf(`SELECT c.permission_code, count(DISTINCT p.module_code) AS n
+    section('④ 前缀表必须自洽：同长前缀不得指向不同模块（对"要靠前缀兜底"的码断言）')
+    // 只在"列里没值、必须靠前缀兜底"的码上断言：有列值的码运行时列优先，前缀歧义不影响它。
+    const ambiguousSql = (fallbackOnly) => `SELECT c.permission_code, count(DISTINCT p.module_code) AS n
       FROM sys_permission c
       JOIN sys_module_permission p ON p.deleted = 0 AND c.permission_code LIKE p.permission_prefix || '%'
       WHERE c.deleted = 0 AND c.permission_type <> 1
+        ${fallbackOnly ? "AND (c.module_code IS NULL OR c.module_code = '')" : ''}
       GROUP BY c.permission_code
       HAVING count(DISTINCT p.module_code) > 1
          AND (SELECT count(*) FROM sys_module_permission p2
               WHERE p2.deleted = 0 AND c.permission_code LIKE p2.permission_prefix || '%'
                 AND length(p2.permission_prefix) = (
                     SELECT max(length(p3.permission_prefix)) FROM sys_module_permission p3
-                    WHERE p3.deleted = 0 AND c.permission_code LIKE p3.permission_prefix || '%')) > 1`)
-    ok('无「同长前缀指向不同模块」的歧义码', ambiguous.length === 0,
-      ambiguous.length ? `歧义 ${ambiguous.length} 条：${JSON.stringify(ambiguous.slice(0, 5))}` : '0 条歧义')
+                    WHERE p3.deleted = 0 AND c.permission_code LIKE p3.permission_prefix || '%')) > 1`
+    const ambiguousAll = rowsOf(ambiguousSql(false))
+    const ambiguous = rowsOf(ambiguousSql(true))
+    if (ambiguousAll.length) {
+      console.log(`  ℹ️ 前缀表整体有 ${ambiguousAll.length} 条同长歧义码（其 module_code 列有值，运行时列优先不受影响，` +
+        `但前缀表本身不自洽，属 V11.606.0 拆模块时的残留）：`)
+      console.log(`     ${JSON.stringify(ambiguousAll.slice(0, 6))}`)
+    }
+    ok('要靠前缀兜底的码里无「同长前缀指向不同模块」', ambiguous.length === 0,
+      ambiguous.length ? `歧义 ${ambiguous.length} 条：${JSON.stringify(ambiguous.slice(0, 5))}` : '0 条（兜底路径确定）')
 
-    section('⑤ 各模块码数（analytics 必须是 0 —— 已知缺口，不许被"顺手"填上假码）')
-    const dist = rowsOf(`
-      WITH codes AS (SELECT permission_code FROM sys_permission WHERE deleted = 0 AND permission_type <> 1),
-      best AS (SELECT c.permission_code,
-                 (SELECT p.module_code FROM sys_module_permission p
-                  WHERE p.deleted = 0 AND c.permission_code LIKE p.permission_prefix || '%'
-                  ORDER BY length(p.permission_prefix) DESC, p.sort LIMIT 1) AS module_code
-               FROM codes c)
-      SELECT module_code, count(*) FROM best GROUP BY 1 ORDER BY 2 DESC`)
+    section('⑤ 各模块码数（按 module_code 列统计 —— 与运行时"列优先"口径一致）')
+    const dist = rowsOf(`SELECT module_code, count(*) FROM sys_permission
+      WHERE deleted = 0 AND permission_type <> 1 GROUP BY 1 ORDER BY 2 DESC`)
     const byMod = Object.fromEntries(dist.map(r => [r[0], Number(r[1])]))
     for (const code of Object.keys(EXPECTED_MODULES)) {
       if (code === 'analytics') continue
       ok(`模块 ${code} 至少认领 1 个码`, (byMod[code] || 0) > 0, `${byMod[code] || 0} 个`)
     }
-    ok('analytics 当前映射到 0 个码（已知缺口，补码族后本行会红，届时更新脚本）',
-      !byMod['analytics'] || byMod['analytics'] === 0, `实际 ${byMod['analytics'] || 0} 个`)
+    // 2026-10-06：analytics 码族已补。原断言是「必须是 0」（其注释即写明"补码族后本行会红，届时更新脚本"）。
+    // 保持"逐个写死"的风格：断言精确的 2 条码，而不是放宽成 ≥1 —— 多出/少掉任何一条都要有人来看一眼。
+    const analyticsCodes = rowsOf(`SELECT permission_code FROM sys_permission
+      WHERE deleted = 0 AND permission_type <> 1 AND module_code = 'analytics' ORDER BY permission_code`).map(r => r[0])
+    ok('analytics 码族 = 2 条（metrics:metric:list / view）',
+      JSON.stringify(analyticsCodes) === JSON.stringify(['metrics:metric:list', 'metrics:metric:view']),
+      `实际 ${JSON.stringify(analyticsCodes)}`)
     const sum = Object.values(byMod).reduce((a, b) => a + b, 0)
     ok(`各模块码数之和 = 在役码总数（${sum} = ${total}）`, sum === total, `${sum} vs ${total}`)
 
@@ -129,15 +144,20 @@ const N = (stmt) => Number(one(stmt))
     ok('「系统」模块只开给系统租户(1)', JSON.stringify(sysTenants) === JSON.stringify(['1']),
       `实际开通租户 = ${JSON.stringify(sysTenants)}`)
 
-    const t1 = N(`SELECT count(*) FROM sys_tenant_module WHERE tenant_id = 1 AND deleted = 0`)
-    ok('系统租户(1) 拥有全部 14 个模块', t1 === 14, `实际 ${t1} 条`)
+    // 业务租户用的是雪花 id，不是 2（本仓约定：0=系统级定义、1=平台自己、≥2 的客户租户是雪花 id）。
+    // 2026-10-06 修正：原断言写死 tenant_id = 2，而库中并无该租户 ⇒ 恒取到 0 条，属长期假红。
+    const BUSINESS_TENANT = '2104228493089542145'
 
-    const t2 = N(`SELECT count(*) FROM sys_tenant_module WHERE tenant_id = 2 AND deleted = 0`)
-    ok('业务租户(2) 拥有 13 个模块（14 减去平台级「系统」）', t2 === 13, `实际 ${t2} 条`)
+    const t1 = N(`SELECT count(*) FROM sys_tenant_module WHERE tenant_id = 1 AND deleted = 0`)
+    ok('系统租户(1) 拥有 15 个模块（16 减去租户级「外链同步」——sync 按裁定不默认开给平台租户）',
+      t1 === 15, `实际 ${t1} 条`)
+
+    const t2 = N(`SELECT count(*) FROM sys_tenant_module WHERE tenant_id = ${BUSINESS_TENANT} AND deleted = 0`)
+    ok('业务租户拥有 15 个模块（16 减去平台级「系统」）', t2 === 15, `实际 ${t2} 条`)
 
     const t2Settings = N(`SELECT count(*) FROM sys_tenant_module
-      WHERE tenant_id = 2 AND module_code = 'settings' AND deleted = 0`)
-    ok('业务租户(2) 拥有租户级「设置」模块（它是租户自己的管理设置入口）', t2Settings === 1,
+      WHERE tenant_id = ${BUSINESS_TENANT} AND module_code = 'settings' AND deleted = 0`)
+    ok('业务租户拥有租户级「设置」模块（它是租户自己的管理设置入口）', t2Settings === 1,
       `实际 ${t2Settings} 条`)
 
     const crmName = one(`SELECT DISTINCT module_name FROM sys_tenant_module WHERE module_code='crm' AND deleted=0`)
