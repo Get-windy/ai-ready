@@ -88,17 +88,26 @@ public class PartyController {
     @SaCheckPermission("party:list")
     @GetMapping("/page")
     public ResponseEntity<ApiResponse<PageResult<Party>>> page(
-            @RequestParam(defaultValue = "1") Long current,
-            @RequestParam(defaultValue = "10") Long size,
+            @RequestParam(defaultValue = "1") Long pageNum,
+            @RequestParam(defaultValue = "10") Long pageSize,
             @RequestParam(required = false) Integer partyType,
-            @RequestParam(required = false) Integer status) {
-        Page<Party> page = new Page<>(current, size);
+            @RequestParam(required = false) Integer status,
+            @RequestParam(required = false) String keyword) {
+        Page<Party> page = new Page<>(pageNum, pageSize);
         LambdaQueryWrapper<Party> wrapper = new LambdaQueryWrapper<>();
         if (partyType != null) {
             wrapper.eq(Party::getPartyType, partyType);
         }
         if (status != null) {
             wrapper.eq(Party::getStatus, status);
+        }
+        // 关键字模糊匹配，口径与 /search 保持一致（名称/手机/会员卡号）
+        if (keyword != null && !keyword.isBlank()) {
+            wrapper.and(w -> w
+                    .like(Party::getPartyName, keyword)
+                    .or().like(Party::getPhone, keyword)
+                    .or().like(Party::getMemberCardNo, keyword)
+            );
         }
         wrapper.eq(Party::getDeleted, 0);
         wrapper.orderByDesc(Party::getCreateTime);

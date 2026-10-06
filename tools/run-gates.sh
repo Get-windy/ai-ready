@@ -53,6 +53,7 @@ else
 fi
 step "erp_stock 写入口（必经通知清单）" "$PY" tools/audit-erp-stock-write-paths.py --check
 step "erp_stock 旁路直写" "$PY" tools/audit-stock-write-bypass.py --check
+step "分页请求参数口径（棘轮）" "$PY" tools/audit-pagination-params.py --check
 
 # ── DB 依赖段：无库自动跳过并告警（CI 有 postgres 时由 smoke-test job 跑） ──
 if [ "$STATIC_ONLY" = "1" ]; then

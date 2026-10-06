@@ -299,3 +299,28 @@ Get-CimInstance Win32_Process -Filter "name='node.exe'" |
    > 铁律来历：曾有 90 个注解引用了库中不存在的权限码，导致**所有非超管用户全 403**。
 4. 平台专属能力（如租户菜单授权）不能只靠权限码，**必须加身份硬校验**
    （`MyBatisPlusConfig.isTenantScopeExempt()`），因为权限码可被授予租户角色。
+
+---
+
+## 十、接口请求参数口径（2026-10-06 新增）
+
+### 10.1 分页入参统一为 `pageNum` / `pageSize`
+
+| 位置 | 规范写法 |
+|---|---|
+| 后端 | `@RequestParam(defaultValue = "1") Long pageNum, @RequestParam(defaultValue = "10") Long pageSize` |
+| Query/DTO | 字段名 `pageNum` / `pageSize` |
+| 前端 | 请求参数 `{ pageNum, pageSize }` |
+
+**禁止**新写 `current` / `page` / `size` / `limit` 形态的分页请求参数（存量由棘轮门禁看守）。
+
+**为什么**：前端按一套字段名发、后端按另一套字段名收时，入参会**静默落到默认值** ——
+翻页永远返回第 1 页、每页固定 10 条，而 `total` 却是对的，极难发现。
+实例：会员档案页（`member/profile`）发 `pageNum/pageSize`，而 `/erp/party/page`
+当时只收 `current/size`，翻页与关键字搜索双双失效（2026-10-06 已修）。
+
+**注意**：MyBatis-Plus `new Page(current, size)` 的 `current/size` 只是**构造参数**，
+与 HTTP 入参命名无关——收到 `pageNum/pageSize` 后自行传入即可，不构成例外。
+
+存量不一致由 `tools/audit-pagination-params.py --check` 看守（已接入 `tools/run-gates.sh`）；
+基线 `tools/pagination-params-baseline.txt` **只许缩不许涨**，清理一处就删一行。
