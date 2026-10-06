@@ -468,15 +468,17 @@ public class MyBatisPlusConfig {
         //
         // maxLimit 是"单页兜底上限"：不设它时，前端传 size=999999 会被翻译成 LIMIT 999999、等同于放行全表。
         //
-        // ⚠️ 取值为什么是 10000 而不是更小的 500（2026-10-06）：
-        //   全站前端仍有不少页面按 999/1000/2000/5000/9999/10000 调 page 接口（导出、全选、
-        //   voucher / hr / stock 等）。maxLimit 的裁剪是**静默**的 —— 取 500 会让这些调用只拿到
-        //   前 500 行、**悄悄丢数据**，比"一次查得多"更危险。故先取 10000（覆盖现有最大用法）
-        //   把"无限放大"这道口子堵上；后续应把那些依赖大 pageSize 的页面改成翻页循环
-        //   （参照 views/admin/data/sync/index.vue 的做法）或走专门的非分页导出接口，
-        //   等它们都改完，再把这里收紧到 500 之类的合理值。
+        // ⚠️ 取值收紧到 500 的前提（2026-10-06 已完成）：
+        //   收紧前先扫过全站前端，把 65 处按 999/1000/2000/5000/9999/10000 调 page 接口的地方
+        //   改成了「单页 ≤500 + 翻页循环」（参照 views/admin/data/sync/index.vue 的写法）
+        //   或走专门的非分页导出接口 —— 否则 maxLimit 的**静默**裁剪会让这些页面悄悄丢数据。
+        //   若将来新增页面需要一次取更多行，**用翻页循环**，不要指望在这里放宽上限。
+        //
+        // 注：本上限只作用于走分页插件的 selectPage；少数返回裸 List 的接口
+        //   （如 StockTake /unchecked-products、account /subject/list）不受它约束，
+        //   那些接口需要在各自实现里自行限流（已知待办）。
         PaginationInnerInterceptor paginationInterceptor = new PaginationInnerInterceptor(DbType.POSTGRE_SQL);
-        paginationInterceptor.setMaxLimit(10000L);
+        paginationInterceptor.setMaxLimit(500L);
         interceptor.addInnerInterceptor(paginationInterceptor);
 
         // 乐观锁插件（支持 @Version 注解）
