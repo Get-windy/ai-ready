@@ -37,7 +37,16 @@ public class MyBatisPlusConfig {
         "sys_tenant_menu",
         "sys_project_config",     // 项目配置可能跨租户
         "sys_menu",               // 菜单定义系统级共享
-        "sys_role_menu",          // 角色菜单分配系统级
+        // ⚠️ `sys_role_menu` **已于 2026-10-06 从本清单移出**（原注释：「角色菜单分配系统级」）。
+        //    依据：该表**有** tenant_id 列，且全库 3 行的 tenant_id 全为 1、只属超管 role_id=1
+        //    ⇒ 它是**租户内**的「角色-菜单」边，不是平台级参考数据（与 sys_menu / sys_permission 不同，
+        //       那两张靠 tenant_id=0 的行承载"系统级定义"，本表**没有** 0 行）。
+        //    移出后：本租户会话按自己的 role 读得到、其它租户会话读不到（隔离更强）；超管经
+        //    `isTenantScopeExempt()` 仍全局可视。已核读路径：
+        //      · `SysMenuMapper.selectMenuIdsByRoleIds` / `selectMenusByIds` 本就有 @InterceptorIgnore（不受影响）；
+        //      · `selectMenusByUserId`、两处 `selectMenuIdsByRoleId`（SysMenuMapper/SysRoleMapper）无注解，
+        //        但它们都按"会话租户自己的 role/user"读，加上 tenant 条件正是期望行为；
+        //      · `PermissionAuditAspect` / `DatabaseInitializer` 走原生 JDBC，不经拦截器。
         "sys_permission",         // 权限定义系统级
         "sys_role_permission",    // 角色权限分配系统级
         "sys_permission_template", // 权限模板系统级
