@@ -490,21 +490,38 @@ const formDirty = computed(() => {
 const detailVisible = ref(false)
 const detailData = ref<any>(null)
 
+/**
+ * 翻页累积预收/预付全量行。
+ * 原 pageSize=999 在 maxLimit 收紧后会静默截断，而对方选项去重、余额汇总都依赖全量；
+ * 用 500/页 + MAX_PAGES 上限兜底，翻页顺序与原来单次拉取一致，去重/汇总语义不变。
+ */
+const fetchAllPreRows = async (api: { getPage: (p: any) => Promise<any> }, extra: Record<string, any> = {}): Promise<any[]> => {
+  const PAGE_SIZE = 500
+  const MAX_PAGES = 20
+  const rows: any[] = []
+  for (let page = 1; page <= MAX_PAGES; page++) {
+    const res: any = await api.getPage({ ...extra, pageNum: page, pageSize: PAGE_SIZE })
+    const records: any[] = res?.data?.records || (res?.data as any)?.list || res?.records || (res as any)?.list || []
+    rows.push(...records)
+    const total = Number(res?.total ?? res?.data?.total) || 0
+    if (records.length < PAGE_SIZE || (total > 0 && rows.length >= total)) break
+  }
+  return rows
+}
+
 const fetchPartyOptions = async () => {
   partyLoading.value = true
   try {
     // 根据对方类型加载可选项
     if (createForm.partyType === 'customer') {
       // 从应收账款获取客户列表作为选项
-      const res = await preReceiptApi.getPage({ pageNum: 1, pageSize: 999 })
-      const list = res.data?.records || (res.data as any)?.list || []
+      const list = await fetchAllPreRows(preReceiptApi)
       const seen = new Set<number>()
       partyOptions.value = list
         .filter((item: any) => { const dup = seen.has(item.customerId); seen.add(item.customerId); return !dup })
         .map((item: any) => ({ label: item.customerName, value: item.customerId }))
     } else {
-      const res = await prePaymentApi.getPage({ pageNum: 1, pageSize: 999 })
-      const list = res.data?.records || (res.data as any)?.list || []
+      const list = await fetchAllPreRows(prePaymentApi)
       const seen = new Set<number>()
       partyOptions.value = list
         .filter((item: any) => { const dup = seen.has(item.supplierId); seen.add(item.supplierId); return !dup })
@@ -528,13 +545,11 @@ const handlePartyChange = (val: number) => {
 const fetchPartyDetail = async (partyId: number) => {
   try {
     if (createForm.partyType === 'customer') {
-      const res = await preReceiptApi.getPage({ customerId: partyId, pageNum: 1, pageSize: 999 })
-      const list = res.data?.records || (res.data as any)?.list || []
+      const list = await fetchAllPreRows(preReceiptApi, { customerId: partyId })
       const receivableAmount = list.reduce((sum: number, item: any) => sum + (item.remainingAmount || 0), 0)
       partyInfo.value = { receivableAmount, payableAmount: 0 }
     } else {
-      const res = await prePaymentApi.getPage({ supplierId: partyId, pageNum: 1, pageSize: 999 })
-      const list = res.data?.records || (res.data as any)?.list || []
+      const list = await fetchAllPreRows(prePaymentApi, { supplierId: partyId })
       const payableAmount = list.reduce((sum: number, item: any) => sum + (item.remainingAmount || 0), 0)
       partyInfo.value = { receivableAmount: 0, payableAmount }
     }

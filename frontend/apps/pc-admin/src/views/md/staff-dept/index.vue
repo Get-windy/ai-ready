@@ -922,8 +922,17 @@ async function handleExport() {
     const params = buildParams()
     delete params.pageNum
     delete params.pageSize
-    const res: any = await departmentApi.getPage({ ...params, pageNum: 1, pageSize: 10000 })
-    const records = res?.records || res?.data?.records || []
+    // 后端单次 pageSize 上限将收紧到 500，改为翻页循环累积导出；页面已有的 /department/export 忽略 parentId（部门范围）故不能替用
+    const PAGE_SIZE = 500
+    const MAX_PAGES = 20
+    const records: any[] = []
+    for (let page = 1; page <= MAX_PAGES; page++) {
+      const res: any = await departmentApi.getPage({ ...params, pageNum: page, pageSize: PAGE_SIZE })
+      const pageRecords: any[] = res?.records || res?.data?.records || []
+      records.push(...pageRecords)
+      const total = Number(res?.total ?? res?.data?.total) || 0
+      if (pageRecords.length < PAGE_SIZE || records.length >= total) break
+    }
     if (!records.length) {
       message.warning('没有可导出的数据')
       return

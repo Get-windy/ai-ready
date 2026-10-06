@@ -681,14 +681,28 @@ function handlePrintF8() {
   }
   router.push(`/finance/expense-doc/form?id=${selectedRowKeys.value[0]}`)
 }
+/** 翻页取全量导出数据：原 pageSize=9999 在 maxLimit 收紧后会静默截断，导出须与页面筛选条件一致 */
+async function fetchAllExportRows(fetcher: (p: any) => Promise<any>, baseParams: any): Promise<any[]> {
+  const PAGE_SIZE = 500
+  const MAX_PAGES = 20
+  const rows: any[] = []
+  for (let page = 1; page <= MAX_PAGES; page++) {
+    const res: any = await fetcher({ ...baseParams, pageNum: page, pageSize: PAGE_SIZE })
+    const records: any[] = Array.isArray(res) ? res : (res?.records || [])
+    rows.push(...records)
+    const total = Number(res?.total) || 0
+    if (records.length < PAGE_SIZE || (total > 0 && rows.length >= total)) break
+  }
+  return rows
+}
 async function handleExport() {
   try {
-    const params: any = { pageNum: 1, pageSize: 9999 }
+    // 原 pageSize=9999 在 maxLimit 收紧后会静默截断，改为翻页循环取全量（此处只保留筛选条件，页码在循环内拼接）
+    const params: any = {}
     if (activeTab.value === 'doc') {
       if (docSearch.docNo) params.docNo = docSearch.docNo
       if (docSearch.partnerName) params.partnerName = docSearch.partnerName
-      const res: any = await expenseDocApi.getPage(params)
-      const data = Array.isArray(res) ? res : (res?.records || [])
+      const data = await fetchAllExportRows(p => expenseDocApi.getPage(p), params)
       if (data.length === 0) { message.warning('没有可导出的数据'); return }
       const headers = ['单据编号', '单据日期', '单据状态', '往来单位', '金额', '经手人', '付款账户1', '付款金额1']
       const rows = data.map((r: any) => [
@@ -698,8 +712,7 @@ async function handleExport() {
       downloadCsv(csv, `费用单_${dayjs().format('YYYYMMDD_HHmmss')}.csv`)
     } else {
       paramFillDetail(params)
-      const res: any = await expenseDocApi.getPageDetail(params)
-      const data = Array.isArray(res) ? res : (res?.records || [])
+      const data = await fetchAllExportRows(p => expenseDocApi.getPageDetail(p), params)
       if (data.length === 0) { message.warning('没有可导出的数据'); return }
       const headers = ['单据编号', '单据日期', '单据状态', '往来单位', '费用名称', '金额']
       const rows = data.map((r: any) => [

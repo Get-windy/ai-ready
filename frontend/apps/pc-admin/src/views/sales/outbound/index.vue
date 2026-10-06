@@ -1328,14 +1328,19 @@ async function handleBatchPrint() {
   fetchData()
 }
 
-function handleProductSummary() {
+async function handleProductSummary() {
   // 商品汇总：按当前查询条件取「按明细」数据按商品维度聚合（真实明细行，非单据行）
+  // 原 pageSize=9999 在 maxLimit 收紧后会静默截断，改为翻页循环取全量后再聚合
   const params = buildQueryParams()
-  params.pageNum = 1
-  params.pageSize = 9999
-
-  outboundApi.pageDetail(params).then((res: any) => {
-    const records = res?.records || []
+  try {
+    const records: any[] = []
+    for (let pageNum = 1; pageNum <= 20; pageNum++) {
+      const res: any = await outboundApi.pageDetail({ ...params, pageNum, pageSize: 500 })
+      const pageRecords: any[] = res?.records || []
+      records.push(...pageRecords)
+      const total = Number(res?.total) || 0
+      if (pageRecords.length < 500 || (total > 0 && records.length >= total)) break
+    }
     if (records.length === 0) {
       message.info('当前查询条件下无数据')
       return
@@ -1357,9 +1362,9 @@ function handleProductSummary() {
       content: h('pre', { style: 'max-height:400px;overflow:auto;font-size:13px;line-height:1.8' }, summaryLines || '无汇总数据'),
       width: 500,
     })
-  }).catch(() => {
+  } catch {
     message.error('获取商品汇总失败')
-  })
+  }
 }
 
 function handleBatchImport() {

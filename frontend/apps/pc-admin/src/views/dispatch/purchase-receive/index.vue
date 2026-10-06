@@ -894,11 +894,18 @@ async function handlePrintSuccess() {
 async function handleExport() {
   exporting.value = true
   try {
-    const params = { ...buildQueryParams(), current: 1, size: 10000 }
-    const res: any = activeTab.value === 'doc'
-      ? await purchaseDocQueryApi.docPage(params)
-      : await purchaseDocQueryApi.detailPage(params)
-    const records: any[] = res?.records || []
+    // 原 size=10000 在 maxLimit 收紧后会静默截断，改为翻页循环取全量导出（筛选条件与页面一致）
+    const params = buildQueryParams()
+    const records: any[] = []
+    for (let current = 1; current <= 20; current++) {
+      const res: any = activeTab.value === 'doc'
+        ? await purchaseDocQueryApi.docPage({ ...params, current, size: 500 })
+        : await purchaseDocQueryApi.detailPage({ ...params, current, size: 500 })
+      const pageRecords: any[] = res?.records || []
+      records.push(...pageRecords)
+      const total = Number(res?.total) || 0
+      if (pageRecords.length < 500 || (total > 0 && records.length >= total)) break
+    }
     if (!records.length) {
       message.warning('没有可导出的数据')
       return

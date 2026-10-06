@@ -503,13 +503,21 @@ const fetchData = async () => {
 
 const fetchTemplateOptions = async () => {
   try {
-    const res = await printingApi.getTemplates({ page: 1, size: 9999 })
-    if (res.data) {
-      templateOptions.value = res.records.map((t: PrintTemplateVO) => ({
-        label: t.templateName,
-        value: t.templateId,
-      }))
+    // 模板下拉须全量：单次 size=9999 在 maxLimit 收紧后会被静默截断，故翻页拉取（单页 ≤500）
+    const PAGE_SIZE = 200
+    const MAX_PAGES = 25
+    const rows: PrintTemplateVO[] = []
+    for (let page = 1; page <= MAX_PAGES; page++) {
+      const res: any = await printingApi.getTemplates({ page, size: PAGE_SIZE })
+      const records: PrintTemplateVO[] = res?.records || res?.data?.records || []
+      rows.push(...records)
+      const total = Number(res?.total ?? res?.data?.total) || 0
+      if (records.length < PAGE_SIZE || rows.length >= total) break
     }
+    templateOptions.value = rows.map((t: PrintTemplateVO) => ({
+      label: t.templateName,
+      value: t.templateId,
+    }))
   } catch {
     console.warn('[打印链] 加载模板列表失败')
   }
@@ -517,13 +525,21 @@ const fetchTemplateOptions = async () => {
 
 const fetchClientOptions = async () => {
   try {
-    const res = await printingApi.getClients({ page: 1, size: 9999 })
-    if (res.data) {
-      clientOptions.value = res.records.map((c: PrintClientVO) => ({
-        label: c.clientName,
-        value: c.clientId,
-      }))
+    // 客户端下拉须全量：单次 size=9999 在 maxLimit 收紧后会被静默截断，故翻页拉取（单页 ≤500）
+    const PAGE_SIZE = 200
+    const MAX_PAGES = 25
+    const rows: PrintClientVO[] = []
+    for (let page = 1; page <= MAX_PAGES; page++) {
+      const res: any = await printingApi.getClients({ page, size: PAGE_SIZE })
+      const records: PrintClientVO[] = res?.records || res?.data?.records || []
+      rows.push(...records)
+      const total = Number(res?.total ?? res?.data?.total) || 0
+      if (records.length < PAGE_SIZE || rows.length >= total) break
     }
+    clientOptions.value = rows.map((c: PrintClientVO) => ({
+      label: c.clientName,
+      value: c.clientId,
+    }))
   } catch {
     console.warn('[打印链] 加载客户端列表失败')
   }

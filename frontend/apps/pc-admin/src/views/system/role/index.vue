@@ -1123,9 +1123,22 @@ async function loadPermissionOptions() {
     if (roleTenantId !== null && roleTenantId !== undefined && String(roleTenantId) !== '0') {
       tenantIds.push(roleTenantId)
     }
-    const results = await Promise.allSettled(tenantIds.map(tenantId =>
-      permissionApi.getPage({ tenantId, current: 1, size: 1000 })
-    ))
+    // 权限名称映射要覆盖所有权限：单次 size=1000 在 maxLimit 收紧后会被静默截断成前 500 条，
+    // 故逐页拉取后合并（单页 ≤500，MAX_PAGES 兜底防死循环）
+    const PAGE_SIZE = 200
+    const MAX_PAGES = 25
+    const fetchAllPermissions = async (tenantId: number) => {
+      const rows: any[] = []
+      for (let page = 1; page <= MAX_PAGES; page++) {
+        const res: any = await permissionApi.getPage({ tenantId, current: page, size: PAGE_SIZE })
+        const records: any[] = res?.records || []
+        rows.push(...records)
+        const total = Number(res?.total) || 0
+        if (records.length < PAGE_SIZE || rows.length >= total) break
+      }
+      return rows
+    }
+    const results = await Promise.allSettled(tenantIds.map(tenantId => fetchAllPermissions(tenantId)))
     const map = new Map<string, { name: string; code: string }>()
     let failed = false
     for (const result of results) {
@@ -1135,10 +1148,7 @@ async function loadPermissionOptions() {
         console.warn('[角色管理] 解析权限名称失败', result.reason)
         continue
       }
-      const page = result.value as unknown as {
-        records?: Array<{ id?: string | number; permissionName?: string; permissionCode?: string }>
-      }
-      const records = Array.isArray(page?.records) ? page.records : []
+      const records = Array.isArray(result.value) ? result.value : []
       for (const p of records) {
         if (p?.id === undefined || p?.id === null) continue
         map.set(String(p.id), { name: p.permissionName || '', code: p.permissionCode || '' })

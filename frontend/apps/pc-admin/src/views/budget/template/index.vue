@@ -779,15 +779,28 @@ function handleActionMenuClick(key: string, record: BudgetTemplate) {
 // ── 导出 ────────────────────────────────────────────────
 async function handleExport() {
   try {
-    const res = await budgetTemplateApi.page({
-      keyword: searchFilters.keyword || undefined,
-      fiscalYear: searchFilters.fiscalYear || undefined,
-      status: searchFilters.status || undefined,
-      pageNum: 0,
-      pageSize: 9999,
-    })
-    if (res.success && res.data?.records?.length) {
-      const data = res.records
+    // 导出需覆盖当前筛选下的全部模板：单次 pageSize=9999 在 maxLimit 收紧后会被静默截断，
+    // 故逐页拉取后合并（单页 ≤500，MAX_PAGES 兜底防死循环）
+    const PAGE_SIZE = 500
+    const MAX_PAGES = 20
+    const data: BudgetTemplate[] = []
+    // 后端该接口读取的是 page/size（0 基），原调用传的 pageNum/pageSize 会被忽略、恒取第一页 20 条；
+    // 故按真实参数名 0 基翻页（单页 ≤500，MAX_PAGES 兜底防死循环）
+    for (let page = 0; page < MAX_PAGES; page++) {
+      const res: any = await budgetTemplateApi.page({
+        keyword: searchFilters.keyword || undefined,
+        fiscalYear: searchFilters.fiscalYear || undefined,
+        status: searchFilters.status || undefined,
+        page,
+        size: PAGE_SIZE,
+      })
+      // 兼容拦截器拆包后的两种形态：裸分页对象 { records,total } 或仍带 data 包装
+      const records: BudgetTemplate[] = res?.records || res?.data?.records || []
+      data.push(...records)
+      const total = Number(res?.total ?? res?.data?.total) || 0
+      if (records.length < PAGE_SIZE || data.length >= total) break
+    }
+    if (data.length) {
       const csv = data.map((r: any) => `${r.templateCode},${r.templateName},${r.fiscalYear},${r.totalAmount},${r.status}`).join('\n')
       const blob = new Blob(['\ufeff' + csv], { type: 'text/csv;charset=utf-8' })
       const url = URL.createObjectURL(blob)

@@ -237,10 +237,17 @@ async function handleStart(record: any) { try { await putawayApi.startPutaway(re
 async function handleConfirm(record: any) { try { await putawayApi.confirmPutaway(record.id, currentUserId.value, currentUserName.value); message.success('上架已确认'); fetchData() } catch (e: any) { message.error(e?.message || '操作失败') } }
 async function handleDelete(record: any) { try { await putawayApi.remove(record.id); message.success('删除成功'); fetchData() } catch (e: any) { message.error(e?.message || '删除失败') } }
 async function handleExport() {
-  const res: any = activeTab.value === 'detail'
-    ? await putawayApi.pageDetail({ pageNum: 1, pageSize: 9999 })
-    : await putawayApi.page({ current: 1, size: 9999 })
-  const rows = res?.records || []
+  // 原 pageSize/size=9999 在 maxLimit 收紧后会静默截断，改为翻页循环取全量导出
+  const rows: any[] = []
+  for (let page = 1; page <= 20; page++) {
+    const res: any = activeTab.value === 'detail'
+      ? await putawayApi.pageDetail({ pageNum: page, pageSize: 500 })
+      : await putawayApi.page({ current: page, size: 500 })
+    const records: any[] = res?.records || []
+    rows.push(...records)
+    const total = Number(res?.total) || 0
+    if (records.length < 500 || (total > 0 && rows.length >= total)) break
+  }
   const cols = activeTab.value === 'detail' ? detailColumns : docColumns
   const headers = cols.filter(c => c.key && c.key !== 'rowNo' && c.key !== 'action').map(c => c.title)
   const lines = rows.map((r: any) => cols.filter(c => c.key && c.key !== 'rowNo' && c.key !== 'action').map(c => r[c.key] ?? '').join(','))

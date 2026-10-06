@@ -495,9 +495,15 @@ function getExportValue(record: any, key: string) {
 }
 async function handleExport() {
   try {
-    // 导出复用列表同一套筛选条件（分页取全量上限），避免导出为全量、与页面所见不一致
-    const res: any = await qualityCertificateApi.page({ pageNum: 1, pageSize: 9999, ...buildFilterParams() })
-    const rows = res?.records || []
+    // 导出复用列表同一套筛选条件；原 pageSize=9999 在 maxLimit 收紧后会静默截断，改为翻页循环取全量
+    const rows: any[] = []
+    for (let pageNum = 1; pageNum <= 20; pageNum++) {
+      const res: any = await qualityCertificateApi.page({ pageNum, pageSize: 500, ...buildFilterParams() })
+      const pageRows: any[] = res?.records || []
+      rows.push(...pageRows)
+      const total = Number(res?.total) || 0
+      if (pageRows.length < 500 || (total > 0 && rows.length >= total)) break
+    }
     const exportCols = columns.filter(c => c.key && c.key !== 'action')
     const headers = exportCols.map(c => c.title)
     const lines = rows.map((r: any) => exportCols.map(c => getExportValue(r, c.key)).join(','))

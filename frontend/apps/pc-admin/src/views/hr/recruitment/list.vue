@@ -1758,7 +1758,7 @@ function handleF8Key(e: KeyboardEvent) {
   }
 }
 
-/** 导出（CSV，按当前筛选全量）：职位走 /list 全量端点，候选人走分页端点放大页长 */
+/** 导出（CSV，按当前筛选全量）：职位走 /list 全量端点，候选人走分页端点翻页累积 */
 async function handleExport() {
   exporting.value = true
   try {
@@ -1771,8 +1771,16 @@ async function handleExport() {
       const res: any = await hrRecruitmentApi.list(params)
       rows = Array.isArray(res) ? res : res?.records || []
     } else {
-      const res: any = await hrCandidateApi.page({ ...buildCandidateParams(), pageNum: 1, pageSize: 10000 })
-      rows = res?.records || []
+      // 后端单次 pageSize 上限将收紧到 500，候选人导出改为翻页循环累积（500×20 与原 10000 上限等价）
+      const PAGE_SIZE = 500
+      const MAX_PAGES = 20
+      for (let page = 1; page <= MAX_PAGES; page++) {
+        const res: any = await hrCandidateApi.page({ ...buildCandidateParams(), pageNum: page, pageSize: PAGE_SIZE })
+        const records: any[] = res?.records || []
+        rows.push(...records)
+        const total = Number(res?.total) || 0
+        if (records.length < PAGE_SIZE || rows.length >= total) break
+      }
     }
     if (!rows.length) {
       message.warning('没有可导出的数据')

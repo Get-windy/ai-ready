@@ -293,7 +293,8 @@ function handleSearchProducts() {
     keyword: searchKeyword.value || undefined,
     categoryId: categoryFilter.value,
     current: 1,
-    size: 1000
+    // 单次请求收敛到 ≤500：后端 maxLimit 收紧后 1000 会被静默截断；此处只要首屏候选，不翻页（避免全量卡顿）
+    size: 500
   }).then(res => {
     productList.value = res.data?.records || []
   }).catch(err => {

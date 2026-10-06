@@ -1218,9 +1218,24 @@ const fetchKanbanData = async () => {
   if (kanbanData.value.length > 0 || kanbanLoading) return
   kanbanLoading = true
   try {
-    const res: any = await customerApi.getPage({ pageNum: 1, pageSize: 9999 })
-    const pageData = res?.data ?? res
-    kanbanData.value = pageData?.records || []
+    // 看板按客户等级分组须全量：单次 pageSize=9999 在 maxLimit 收紧后会被静默截断，
+    // 故逐页拉取后合并（单页 ≤500，MAX_PAGES 兜底防死循环）
+    const PAGE_SIZE = 500
+    const MAX_PAGES = 20
+    const rows: any[] = []
+    let capped = false
+    for (let page = 1; page <= MAX_PAGES; page++) {
+      const res: any = await customerApi.getPage({ pageNum: page, pageSize: PAGE_SIZE })
+      const pageData = res?.data ?? res
+      const records: any[] = pageData?.records || []
+      rows.push(...records)
+      const total = Number(pageData?.total) || 0
+      if (records.length < PAGE_SIZE || rows.length >= total) break
+      // 取满 MAX_PAGES 仍有下一页 → 说明被上限截断，显式提示而不是静默丢弃
+      if (page === MAX_PAGES) capped = true
+    }
+    kanbanData.value = rows
+    if (capped) message.warning(`客户数据量过大，看板仅展示前 ${PAGE_SIZE * MAX_PAGES} 条`)
   } catch (err) {
     console.warn('[CRM客户] 加载看板数据失败', err)
     kanbanData.value = []

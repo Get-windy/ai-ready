@@ -283,9 +283,10 @@ async function loadData() {
     ] = await Promise.allSettled([
       request.get('/erp/product/list', { pageSize: 1 }),
       request.get('/erp/md/customer/list', { pageSize: 1 }),
-      request.get('/erp/purchase/inbound/page', { pageSize: 999, status: 0 }),
-      request.get('/erp/sale/outbound/page', { pageSize: 999, status: 0 }),
-      request.get('/erp/stock/check/page', { pageSize: 999, status: 0 }),
+      // 这三处只用于取 total 与最近 5 条待办，pageSize 无需全量；999 在 maxLimit 收紧后会被静默截断，收敛为 50
+      request.get('/erp/purchase/inbound/page', { pageSize: 50, status: 0 }),
+      request.get('/erp/sale/outbound/page', { pageSize: 50, status: 0 }),
+      request.get('/erp/stock/check/page', { pageSize: 50, status: 0 }),
     ])
 
     // 更新 KPI

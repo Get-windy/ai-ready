@@ -893,12 +893,19 @@ async function handleProductSummary() {
   summaryRows.value = []
   try {
     const outboundNos = await resolveOutboundNos()
-    const res: any = await outboundApi.pageDetail({
-      ...buildQueryParams(outboundNos),
-      pageNum: 1,
-      pageSize: 9999,
-    })
-    const records: any[] = res?.records || []
+    // 原 pageSize=9999 在 maxLimit 收紧后会静默截断，改为翻页循环取全量后再聚合
+    const records: any[] = []
+    for (let pageNum = 1; pageNum <= 20; pageNum++) {
+      const res: any = await outboundApi.pageDetail({
+        ...buildQueryParams(outboundNos),
+        pageNum,
+        pageSize: 500,
+      })
+      const pageRecords: any[] = res?.records || []
+      records.push(...pageRecords)
+      const total = Number(res?.total) || 0
+      if (pageRecords.length < 500 || (total > 0 && records.length >= total)) break
+    }
     if (!records.length) {
       message.info('当前查询条件下无数据')
       return

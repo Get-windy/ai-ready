@@ -1271,13 +1271,25 @@ async function loadPermissionMatrixData() {
     if (roleTenantId !== null && roleTenantId !== undefined && String(roleTenantId) !== '0') tenantIds.push(Number(roleTenantId))
     const pool: Array<{ id: string; code: string; name: string; moduleCode: string }> = []
     const seen = new Set<string>()
-    const results = await Promise.allSettled(
-      tenantIds.map(tenantId => permissionApi.getPage({ tenantId, current: 1, size: 1000 }))
-    )
+    // 权限池要全量（矩阵按它渲染）：单次 size=1000 在 maxLimit 收紧后会被静默截断成前 500 条，
+    // 故逐页拉取后合并（单页 ≤500，MAX_PAGES 兜底防死循环）
+    const PAGE_SIZE = 200
+    const MAX_PAGES = 25
+    const fetchAllPermissions = async (tenantId: number) => {
+      const rows: any[] = []
+      for (let page = 1; page <= MAX_PAGES; page++) {
+        const res: any = await permissionApi.getPage({ tenantId, current: page, size: PAGE_SIZE })
+        const records: any[] = res?.records || []
+        rows.push(...records)
+        const total = Number(res?.total) || 0
+        if (records.length < PAGE_SIZE || rows.length >= total) break
+      }
+      return rows
+    }
+    const results = await Promise.allSettled(tenantIds.map(tenantId => fetchAllPermissions(tenantId)))
     for (const r of results) {
       if (r.status !== 'fulfilled') continue
-      const page = r.value as unknown as { records?: any[] }
-      for (const p of (page?.records || [])) {
+      for (const p of (r.value || [])) {
         if (p?.id === undefined || p?.id === null) continue
         const id = String(p.id)
         if (seen.has(id)) continue

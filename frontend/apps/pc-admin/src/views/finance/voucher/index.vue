@@ -564,9 +564,18 @@ function handleBatchPrint() {
 
 async function handleExport() {
   try {
-    const res: any = await voucherApi.getPage({ pageNum: 1, pageSize: 9999 })
-    const body = (res as any)?.data ?? res
-    const data = body?.records || []
+    // 原 pageSize=9999 在 maxLimit 收紧后会静默截断，改为翻页循环取全量导出
+    const PAGE_SIZE = 500
+    const MAX_PAGES = 20
+    const data: any[] = []
+    for (let page = 1; page <= MAX_PAGES; page++) {
+      const res: any = await voucherApi.getPage({ pageNum: page, pageSize: PAGE_SIZE })
+      const body = (res as any)?.data ?? res
+      const records: any[] = body?.records || []
+      data.push(...records)
+      const total = Number(body?.total) || 0
+      if (records.length < PAGE_SIZE || (total > 0 && data.length >= total)) break
+    }
     if (data.length === 0) {
       message.warning('没有可导出的数据')
       return

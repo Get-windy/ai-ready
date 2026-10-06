@@ -1317,16 +1317,29 @@ async function handleSave() {
 // ═══════════════════════════════════════════════
 // 导出（真实 xlsx，按当前查询条件全量拉取）
 // ═══════════════════════════════════════════════
-const EXPORT_PAGE_SIZE = 5000
+// 单次请求 pageSize ≤500：后端 maxLimit 收紧后 5000 会被静默截断，故改为翻页累积
+const EXPORT_PAGE_SIZE = 500
+// 导出总量上限，沿用原先「最多 5000 条」的语义（原实现靠单次 pageSize=5000 隐式封顶）
+const EXPORT_MAX_ROWS = 5000
 
 async function handleExport() {
   loading.value = true
   try {
-    const page = await channelApi.page({ ...buildParams(), pageNum: 1, pageSize: EXPORT_PAGE_SIZE })
-    const list = page?.records || []
+    const list: any[] = []
+    const MAX_PAGES = Math.ceil(EXPORT_MAX_ROWS / EXPORT_PAGE_SIZE)
+    for (let pageNum = 1; pageNum <= MAX_PAGES; pageNum++) {
+      const page = await channelApi.page({ ...buildParams(), pageNum, pageSize: EXPORT_PAGE_SIZE })
+      const records = page?.records || []
+      list.push(...records)
+      // 不足一页说明已取完；达到总量上限则停止
+      if (records.length < EXPORT_PAGE_SIZE || list.length >= EXPORT_MAX_ROWS) break
+    }
     if (!list.length) {
       message.warning('没有可导出的数据')
       return
+    }
+    if (list.length >= EXPORT_MAX_ROWS) {
+      message.warning(`导出达到上限 ${EXPORT_MAX_ROWS} 条，请缩小查询范围`)
     }
     const rows = list.map(r => ({
       渠道编码: r.channelCode,

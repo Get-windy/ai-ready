@@ -383,8 +383,16 @@ async function handleAddDefault(key: string) {
       const res = await request.get('/erp/stock/warehouses')
       selectorOptions.value = res || []
     } else if (key === 'salesPersonId') {
-      const res = await request.get('/user/list', { status: 1, pageSize: 1000 })
-      selectorOptions.value = res || []
+      // /user/list 内部固定第一页、忽略页码，maxLimit 收紧到 500 后会静默截断；改走 /user/page 翻页取全量（同权限）
+      const userRows: any[] = []
+      for (let page = 1; page <= 25; page++) {
+        const res: any = await request.get('/user/page', { status: 1, pageNum: page, pageSize: 200 })
+        const records = res?.records || []
+        userRows.push(...records)
+        const total = Number(res?.total) || 0
+        if (records.length < 200 || userRows.length >= total) break
+      }
+      selectorOptions.value = userRows
     } else if (key === 'logisticsCompany') {
       const res = await request.get('/erp/md/customer/list', { partnerType: 'LOGISTICS', status: 'ENABLED', pageSize: 500 })
       selectorOptions.value = res || []

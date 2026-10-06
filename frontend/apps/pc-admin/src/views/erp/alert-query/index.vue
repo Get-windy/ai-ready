@@ -317,18 +317,31 @@ const { printDialogRef, printData, handlePrint: handlePrintF8 } = useListPrint({
   emptyTip: '没有可打印的数据',
 })
 
+// 后端分页 maxLimit 收紧后 9999 会被静默截断，导出需全量：改为翻页循环累积（单页 500、最多 20 页兜底）
+async function fetchAllAlertForExport(params: any): Promise<any[]> {
+  const PAGE_SIZE = 500
+  const MAX_PAGES = 20
+  const rows: any[] = []
+  for (let page = 1; page <= MAX_PAGES; page++) {
+    const res: any = await stockAlertQueryApi.page({ ...params, pageNum: page, pageSize: PAGE_SIZE })
+    const body = res?.data ?? res
+    const records = body?.records || []
+    rows.push(...records)
+    const total = Number(body?.total) || 0
+    if (records.length < PAGE_SIZE || rows.length >= total) break
+  }
+  return rows
+}
 async function handleExport() {
   try {
-    const params: any = { pageNum: 1, pageSize: 9999 }
+    const params: any = {}
     if (warehouseMode.value === 'specific' && searchParams.warehouseId) params.warehouseId = searchParams.warehouseId
     if (searchParams.productKeyword) params.productKeyword = searchParams.productKeyword
     if (searchParams.brand) params.brand = searchParams.brand
     if (searchParams.alertType) params.alertType = searchParams.alertType
     if (selectedCategoryId.value !== '0') params.categoryId = selectedCategoryId.value
 
-    const res: any = await stockAlertQueryApi.page(params)
-    const body = res?.data ?? res
-    const data = body?.records || []
+    const data = await fetchAllAlertForExport(params)
     if (data.length === 0) {
       message.warning('没有可导出的数据')
       return

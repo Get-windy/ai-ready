@@ -888,16 +888,22 @@ async function handleBatchApprove() {
 /** 商品汇总：按当前查询条件聚合明细数量/金额，数据来源 /page-detail（真实聚合） */
 async function handleProductSummary() {
   try {
-    const res: any = await saleReturnDocApi.pageDetail({
-      pageNum: 1,
-      pageSize: 999,
+    // 原 pageSize=999 在 maxLimit 收紧后会静默截断，改为翻页循环取全量后再聚合
+    const baseParams: any = {
       startDate: searchParams.startDate,
       endDate: searchParams.endDate,
       customerName: searchParams.customerName || undefined,
       warehouseName: searchParams.warehouseName || undefined,
       status: searchParams.status,
-    } as any)
-    const records: any[] = res?.records || []
+    }
+    const records: any[] = []
+    for (let pageNum = 1; pageNum <= 20; pageNum++) {
+      const res: any = await saleReturnDocApi.pageDetail({ ...baseParams, pageNum, pageSize: 500 } as any)
+      const pageRecords: any[] = res?.records || []
+      records.push(...pageRecords)
+      const total = Number(res?.total) || 0
+      if (pageRecords.length < 500 || (total > 0 && records.length >= total)) break
+    }
     if (records.length === 0) {
       message.info('当前查询条件下无数据')
       return

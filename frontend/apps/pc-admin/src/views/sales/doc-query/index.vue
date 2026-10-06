@@ -1008,7 +1008,10 @@ const handleSelectionChange = (_rows: any[], ids: any[]) => {
 }
 
 // ═══ 导出（真实 Excel：xlsx 生成 .xlsx；按当前查询条件全量拉取，而非仅当前页） ═══
-const EXPORT_PAGE_SIZE = 5000
+// 单次请求 pageSize ≤500：后端 maxLimit 收紧后 5000 会被静默截断，故改为翻页累积
+const EXPORT_PAGE_SIZE = 500
+// 导出总量上限，沿用原先「最多 5000 条、超过则提示缩小范围」的语义
+const EXPORT_MAX_ROWS = 5000
 
 function buildExportRows(list: any[]) {
   const cols = columns.filter((c: any) => c.key !== 'rowNo' && c.key !== 'action' && c.type !== 'checkbox')
@@ -1026,17 +1029,24 @@ function buildExportRows(list: any[]) {
 async function handleExportMenu({ key }: { key: string | number }) {
   loading.value = true
   try {
-    const res: any = await request.get('/sales/doc-query/page', {
-      params: buildQueryParams(1, EXPORT_PAGE_SIZE)
-    })
-    const data = res?.data || res
-    const list = data.records || data.content || data.list || []
+    const list: any[] = []
+    const MAX_PAGES = Math.ceil(EXPORT_MAX_ROWS / EXPORT_PAGE_SIZE)
+    for (let page = 1; page <= MAX_PAGES; page++) {
+      const res: any = await request.get('/sales/doc-query/page', {
+        params: buildQueryParams(page, EXPORT_PAGE_SIZE)
+      })
+      const data = res?.data || res
+      const records = data.records || data.content || data.list || []
+      list.push(...records)
+      // 不足一页说明已取完；达到总量上限则停止
+      if (records.length < EXPORT_PAGE_SIZE || list.length >= EXPORT_MAX_ROWS) break
+    }
     if (!list.length) {
       message.warning('没有可导出的数据')
       return
     }
-    if (list.length >= EXPORT_PAGE_SIZE) {
-      message.warning(`导出达到上限 ${EXPORT_PAGE_SIZE} 条，请缩小查询范围`)
+    if (list.length >= EXPORT_MAX_ROWS) {
+      message.warning(`导出达到上限 ${EXPORT_MAX_ROWS} 条，请缩小查询范围`)
     }
 
     const rows = buildExportRows(list)

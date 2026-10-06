@@ -424,6 +424,21 @@ function handleError(err: any) {
 // ── 数据请求 ──
 const searchParams = reactive({ serialNo: '', productCode: '', batchNo: '', status: '' })
 
+// 后端 /serials 返回纯数组（无 total），此处需全量做客户端分页与统计：
+// 改为翻页循环累积，单页 500、最多 20 页兜底；返回不足一页即说明已取完
+async function fetchAllSerials(params: Record<string, unknown>): Promise<SerialNumber[]> {
+  const PAGE_SIZE = 500
+  const MAX_PAGES = 20
+  const rows: SerialNumber[] = []
+  for (let page = 1; page <= MAX_PAGES; page++) {
+    const records = await serialApi.page({ ...params, pageNum: page, pageSize: PAGE_SIZE })
+    const list = records || []
+    rows.push(...list)
+    if (list.length < PAGE_SIZE) break
+  }
+  return rows
+}
+
 async function fetchData() {
   loading.value = true
   try {
@@ -433,8 +448,7 @@ async function fetchData() {
     if (searchParams.batchNo) params.batchNo = searchParams.batchNo
     if (searchParams.status) params.status = searchParams.status
 
-    const result = await serialApi.page({ ...params, pageNum: 1, pageSize: 9999 })
-    allData.value = result || []
+    allData.value = await fetchAllSerials(params)
     pagination.total = allData.value.length
     pagination.current = 1
 

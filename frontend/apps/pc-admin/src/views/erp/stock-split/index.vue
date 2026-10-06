@@ -547,14 +547,27 @@ function handlePrintF8() {
   router.push(`/erp/stock-split/form/${selectedRowKeys.value[0]}`)
 }
 
+// 后端分页 maxLimit 收紧后 9999 会被静默截断，导出需全量：改为翻页循环累积（单页 500、最多 20 页兜底）
+async function fetchAllSplitForExport(params: any): Promise<any[]> {
+  const PAGE_SIZE = 500
+  const MAX_PAGES = 20
+  const rows: any[] = []
+  for (let page = 1; page <= MAX_PAGES; page++) {
+    const res: any = await stockSplitApi.page({ ...params, pageNum: page, pageSize: PAGE_SIZE })
+    const body = (res as any)?.data ?? res
+    const records = body?.records || []
+    rows.push(...records)
+    const total = Number(body?.total) || 0
+    if (records.length < PAGE_SIZE || rows.length >= total) break
+  }
+  return rows
+}
 async function handleExport() {
   try {
-    const params: any = { pageNum: 1, pageSize: 9999 }
+    const params: any = {}
     if (searchParams.status !== undefined && searchParams.status !== '') params.status = searchParams.status
     if (searchParams.splitNo) params.splitNo = searchParams.splitNo
-    const res: any = await stockSplitApi.page(params)
-    const body = (res as any)?.data ?? res
-    const data = body?.records || []
+    const data = await fetchAllSplitForExport(params)
     if (data.length === 0) {
       message.warning('没有可导出的数据')
       return

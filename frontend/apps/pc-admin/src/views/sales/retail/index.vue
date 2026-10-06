@@ -864,7 +864,19 @@ async function handlePrintSuccess() {
 // ═══ 导出：按当前 Tab 口径导出列表数据（真实查询结果，非桩）═══
 async function handleExport() {
   try {
-    const params: any = { pageNum: 1, pageSize: 9999 }
+    const params: any = {}
+    // 原 pageSize=9999 在 maxLimit 收紧后会静默截断，改为翻页循环取全量导出（与页面筛选条件一致）
+    const fetchAll = async (fetcher: (pageNum: number) => Promise<any>) => {
+      const out: any[] = []
+      for (let pageNum = 1; pageNum <= 20; pageNum++) {
+        const res: any = await fetcher(pageNum)
+        const pageRecords: any[] = res?.records || []
+        out.push(...pageRecords)
+        const total = Number(res?.total) || 0
+        if (pageRecords.length < 500 || (total > 0 && out.length >= total)) break
+      }
+      return out
+    }
     if (searchParams.startDate) params.dateStart = searchParams.startDate
     if (searchParams.endDate) params.dateEnd = searchParams.endDate
     if (searchParams.retailNo) params.retailNo = searchParams.retailNo
@@ -881,8 +893,7 @@ async function handleExport() {
     if (activeTab.value === 'detail') {
       if (searchParams.productName) params.productName = searchParams.productName
       if (searchParams.itemRemark) params.remark = searchParams.itemRemark
-      const res: any = await retailOrderApi.pageByDetail(params)
-      const data = res?.records || []
+      const data = await fetchAll(pageNum => retailOrderApi.pageByDetail({ ...params, pageNum, pageSize: 500 }))
       if (!data.length) { message.warning('没有可导出的数据'); return }
       headers = ['单据日期', '单据编号', '单据状态', '仓库', '客户编号', '客户', '经手人', '部门',
         '商品名称', '货号', '条码', '规格', '型号', '产地', '品牌', '单位', '销售数量',
@@ -894,8 +905,7 @@ async function handleExport() {
         r.discountRate, r.discountedPrice, r.discountedAmount, r.favorableDiscountRate, r.favorableUnitPrice, r.favorableAmount,
         r.itemRemark, r.remark, r.bookkeeperName, r.creatorName, r.createTime, r.printCount])
     } else {
-      const res: any = await retailOrderApi.pageByDoc(params)
-      const data = res?.records || []
+      const data = await fetchAll(pageNum => retailOrderApi.pageByDoc({ ...params, pageNum, pageSize: 500 }))
       if (!data.length) { message.warning('没有可导出的数据'); return }
       headers = ['单据日期', '单据编号', '单据状态', '仓库', '客户编号', '客户', '经手人', '部门',
         '销售数量', '金额', '折后金额', '优惠后金额', '本单金额', '促销优惠', '优惠券', '直接优惠', '优惠金额',

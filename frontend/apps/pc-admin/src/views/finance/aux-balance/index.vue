@@ -413,12 +413,12 @@ function moneyFormatter(val: any): string {
   return Number(val).toLocaleString('zh-CN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
 }
 
-// ═══ 数据加载（报表无分页：单次取全量 + 表尾合计） ═══
+// ═══ 数据加载（报表无分页：翻页取全量 + 表尾合计） ═══
 const loading = ref(false)
 const tableData = ref<any[]>([])
 const summary = ref<any>(null)
 
-function buildParams() {
+function buildParams(pageNum = 1, pageSize = 500) {
   return {
     startMonth: startMonth.value || undefined,
     endMonth: endMonth.value || undefined,
@@ -426,8 +426,8 @@ function buildParams() {
     auxType: auxType.value,
     hideNoPeriodAmount: hideNoPeriodAmount.value,
     hideZeroBalance: hideZeroBalance.value,
-    pageNum: 1,
-    pageSize: 9999,
+    pageNum,
+    pageSize,
   }
 }
 
@@ -438,9 +438,22 @@ async function fetchData() {
   }
   loading.value = true
   try {
-    const res: any = await auxiliaryBalanceApi.getPage(buildParams())
-    tableData.value = res?.records || []
-    summary.value = res?.summary || null
+    // 原 pageSize=9999 在 maxLimit 收紧后会静默截断，改为翻页循环取全量（报表无分页，全量用于表尾合计与明细穿透）
+    const PAGE_SIZE = 500
+    const MAX_PAGES = 20
+    const rows: any[] = []
+    let summaryData: any = null
+    for (let page = 1; page <= MAX_PAGES; page++) {
+      const res: any = await auxiliaryBalanceApi.getPage(buildParams(page, PAGE_SIZE))
+      const records: any[] = res?.records || []
+      rows.push(...records)
+      // 表尾合计是后端按全量口径算的，与页码无关，取首页即可
+      if (page === 1) summaryData = res?.summary || null
+      const total = Number(res?.total) || 0
+      if (records.length < PAGE_SIZE || (total > 0 && rows.length >= total)) break
+    }
+    tableData.value = rows
+    summary.value = summaryData
   } catch (err: any) {
     console.warn('[辅助核算余额表] 加载失败', err)
     message.error(err?.response?.data?.message || '查询辅助核算余额表失败')

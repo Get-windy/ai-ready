@@ -314,8 +314,15 @@ function getExportValue(record: any, key: string) {
 }
 async function handleExport() {
   try {
-    const res: any = await qualityStandardApi.page({ pageNum: 1, pageSize: 9999 })
-    const rows = res?.records || []
+    // 原 pageSize=9999 在 maxLimit 收紧后会静默截断，改为翻页循环取全量导出
+    const rows: any[] = []
+    for (let pageNum = 1; pageNum <= 20; pageNum++) {
+      const res: any = await qualityStandardApi.page({ pageNum, pageSize: 500 })
+      const pageRows: any[] = res?.records || []
+      rows.push(...pageRows)
+      const total = Number(res?.total) || 0
+      if (pageRows.length < 500 || (total > 0 && rows.length >= total)) break
+    }
     const exportCols = columns.filter(c => c.key && c.key !== 'action')
     const headers = exportCols.map(c => c.title)
     const lines = rows.map((r: any) => exportCols.map(c => getExportValue(r, c.key)).join(','))

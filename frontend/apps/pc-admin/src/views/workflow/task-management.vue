@@ -1112,10 +1112,19 @@ async function fetchUserList() {
   if (userListLoaded) return
   userLoading.value = true
   try {
-    const res: any = await userApi.getList({ pageSize: 1000 })
-    // 拦截器拆包后可能是裸数组，也可能被包成 { records } —— 两种都兼容
-    const rows = Array.isArray(res) ? res : (res?.records || res?.data || [])
-    userList.value = (rows || []).map((u: any) => ({ id: String(u.id), username: u.username, nickname: u.nickname }))
+    // 转办要能选到任意用户：/user/list 内部同样走分页（固定第 1 页，默认 pageSize=1000），
+    // maxLimit 收紧后单次请求会被静默截断；改用 /user/page 翻页取全量（单页 ≤500，MAX_PAGES 兜底防死循环）
+    const PAGE_SIZE = 200
+    const MAX_PAGES = 25
+    const rows: any[] = []
+    for (let page = 1; page <= MAX_PAGES; page++) {
+      const res: any = await userApi.getPage({ pageNum: page, pageSize: PAGE_SIZE })
+      const records: any[] = res?.records || []
+      rows.push(...records)
+      const total = Number(res?.total) || 0
+      if (records.length < PAGE_SIZE || rows.length >= total) break
+    }
+    userList.value = rows.map((u: any) => ({ id: String(u.id), username: u.username, nickname: u.nickname }))
     userListLoaded = true
   } catch (err) {
     userList.value = []

@@ -1087,11 +1087,25 @@ async function load() {
     if (tab.kind === 'subject') {
       // ── 科目 Tab：以「末级科目」为骨架，左连接已录期初 ──
       // 骨架全量返回（科目数量有限），故此处不走后端分页，直接整体铺开。
-      const [subjects, recordedRes] = await Promise.all([
+      // 已录期初需与末级科目骨架全量左连接：单次 pageSize=2000 在 maxLimit 收紧后会被静默截断，
+      // 故逐页拉取后合并（单页 ≤500，MAX_PAGES 兜底防死循环）
+      const PAGE_SIZE = 500
+      const MAX_PAGES = 20
+      const fetchAllRecorded = async () => {
+        const rows: any[] = []
+        for (let page = 1; page <= MAX_PAGES; page++) {
+          const res: any = await initialFinanceApi.subjectPage({ ...buildQueryParams(), pageNum: page, pageSize: PAGE_SIZE })
+          const records: any[] = res?.records || []
+          rows.push(...records)
+          const total = Number(res?.total) || 0
+          if (records.length < PAGE_SIZE || rows.length >= total) break
+        }
+        return rows
+      }
+      const [subjects, recordedList] = await Promise.all([
         loadLeafSubjects(),
-        initialFinanceApi.subjectPage({ ...buildQueryParams(), pageNum: 1, pageSize: 2000 }),
+        fetchAllRecorded(),
       ])
-      const recordedList: any[] = (recordedRes as any)?.records || []
       // 同租户+同类型+同年度+同科目唯一（后端有防重录校验），故按 subjectId 建索引即可
       const bySubject = new Map<string, any>()
       recordedList.forEach((r: any) => {

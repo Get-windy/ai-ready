@@ -1247,22 +1247,27 @@ const handleBatchShip = () => {
 /** 导出：按当前查询条件导出真实数据为 CSV（复用通用导出工具） */
 const handleExport = async () => {
   try {
-    const params: Record<string, any> = {
+    const baseParams: Record<string, any> = {
       ...searchForm,
-      pageNum: 1,
-      pageSize: 5000,
       tenantId: tenantId.value,
     }
     if (dateRange.value) {
-      params.startDate = dateRange.value[0].format('YYYY-MM-DD')
-      params.endDate = dateRange.value[1].format('YYYY-MM-DD')
+      baseParams.startDate = dateRange.value[0].format('YYYY-MM-DD')
+      baseParams.endDate = dateRange.value[1].format('YYYY-MM-DD')
     }
-    Object.keys(params).forEach(k => {
-      if (params[k] === undefined || params[k] === null || params[k] === '') delete params[k]
+    Object.keys(baseParams).forEach(k => {
+      if (baseParams[k] === undefined || baseParams[k] === null || baseParams[k] === '') delete baseParams[k]
     })
-    const res: any = await saleOrderApi.getCenterPageByDoc(params)
-    const data = res?.data || res || {}
-    const records: any[] = data?.records || data?.list || []
+    // 原 pageSize=5000 在 maxLimit 收紧后会静默截断，改为翻页循环取全量导出
+    const records: any[] = []
+    for (let pageNum = 1; pageNum <= 20; pageNum++) {
+      const res: any = await saleOrderApi.getCenterPageByDoc({ ...baseParams, pageNum, pageSize: 500 })
+      const data = res?.data || res || {}
+      const pageRecords: any[] = data?.records || data?.list || []
+      records.push(...pageRecords)
+      const total = Number(data?.total) || 0
+      if (pageRecords.length < 500 || (total > 0 && records.length >= total)) break
+    }
     if (!records.length) { message.warning('当前查询条件下没有可导出的数据'); return }
     const headers = [
       '单据日期', '单据编号', '单据状态', '仓库', '客户', '经手人', '部门',

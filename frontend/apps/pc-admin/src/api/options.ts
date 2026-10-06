@@ -92,7 +92,8 @@ function mapProductOption(p: any): OptionItem {
  * 明细单元格显示的是记录自带的 `productName`，选商品走「商品选择」弹窗（服务端分页搜索），
  * 所以这里不需要把 3000+ 商品全量拉进池。
  */
-function fetchProducts(pageSize = 1000): Promise<OptionItem[]> {
+// pageSize 收敛到 500：后端 maxLimit 收紧后 1000 会被静默截断；这里只要首屏候选，不翻页（全量 11MB 会卡顿）
+function fetchProducts(pageSize = 500): Promise<OptionItem[]> {
   return request.get('/erp/product/page', { params: { pageNum: 1, pageSize } })
     .then((res: any) => (res?.records || res?.data?.records || []).map(mapProductOption))
 }

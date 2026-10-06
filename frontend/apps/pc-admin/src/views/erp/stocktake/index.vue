@@ -720,14 +720,32 @@ function handlePrintF8() {
   }
 }
 
+// 历史 Tab 走后端分页接口，maxLimit 收紧后 9999 会被静默截断，导出需全量：改为翻页循环累积（单页 500、最多 20 页兜底）
+async function fetchAllHistoryForExport(): Promise<any[]> {
+  const PAGE_SIZE = 500
+  const MAX_PAGES = 20
+  const rows: any[] = []
+  for (let page = 1; page <= MAX_PAGES; page++) {
+    const res: any = await stockTakeApi.getPage({ pageNum: page, pageSize: PAGE_SIZE })
+    const body = (res as any)?.data ?? res
+    const records = body?.records || []
+    rows.push(...records)
+    const total = Number(body?.total) || 0
+    if (records.length < PAGE_SIZE || rows.length >= total) break
+  }
+  return rows
+}
 async function handleExport() {
   try {
-    const params: any = { pageNum: 1, pageSize: 9999 }
-    const res: any = activeTab.value === 'history'
-      ? await stockTakeApi.getPage(params)
-      : await stockTakeApi.uncheckedProducts(params)
-    const body = (res as any)?.data ?? res
-    const data = activeTab.value === 'history' ? (body?.records || []) : (Array.isArray(body) ? body : [])
+    let data: any[] = []
+    if (activeTab.value === 'history') {
+      data = await fetchAllHistoryForExport()
+    } else {
+      // 未盘商品走 /unchecked-products：后端返回完整 List、不参与分页插件（pageSize 无效），保持原样
+      const res: any = await stockTakeApi.uncheckedProducts({ pageNum: 1, pageSize: 9999 })
+      const body = (res as any)?.data ?? res
+      data = Array.isArray(body) ? body : []
+    }
     if (data.length === 0) {
       message.warning('没有可导出的数据')
       return

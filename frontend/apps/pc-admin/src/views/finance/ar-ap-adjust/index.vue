@@ -535,15 +535,24 @@ function handlePrintF8() {
 }
 async function handleExport() {
   try {
-    const params: any = { pageNum: 1, pageSize: 9999 }
+    const params: any = {}
     if (searchParams.status !== undefined && searchParams.status !== '') params.status = searchParams.status
     if (searchParams.docNo) params.docNo = searchParams.docNo
     if (searchParams.partnerName) params.partnerName = searchParams.partnerName
     if (searchParams.startDate) params.dateStart = searchParams.startDate
     if (searchParams.endDate) params.dateEnd = searchParams.endDate
-    const res: any = await arApAdjustApi.docQuery(params)
-    const body = (res as any)?.data ?? res
-    const data = body?.records || []
+    // 原 pageSize=9999 在 maxLimit 收紧后会静默截断，改为翻页循环取全量导出（导出必须与页面筛选条件一致）
+    const PAGE_SIZE = 500
+    const MAX_PAGES = 20
+    const data: any[] = []
+    for (let page = 1; page <= MAX_PAGES; page++) {
+      const res: any = await arApAdjustApi.docQuery({ ...params, pageNum: page, pageSize: PAGE_SIZE })
+      const body = (res as any)?.data ?? res
+      const records: any[] = body?.records || []
+      data.push(...records)
+      const total = Number(body?.total) || 0
+      if (records.length < PAGE_SIZE || (total > 0 && data.length >= total)) break
+    }
     if (data.length === 0) {
       message.warning('没有可导出的数据')
       return

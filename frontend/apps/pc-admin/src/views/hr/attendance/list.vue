@@ -843,8 +843,17 @@ async function handleExport() {
     const params = buildParams()
     delete params.pageNum
     delete params.pageSize
-    const res: any = await hrAttendanceApi.page({ ...params, pageNum: 1, pageSize: 10000 })
-    const rows: HrAttendance[] = res?.records || []
+    // 后端单次 pageSize 上限将收紧到 500，改为翻页循环累积导出（500×20 与原 10000 上限等价）
+    const PAGE_SIZE = 500
+    const MAX_PAGES = 20
+    const rows: HrAttendance[] = []
+    for (let page = 1; page <= MAX_PAGES; page++) {
+      const res: any = await hrAttendanceApi.page({ ...params, pageNum: page, pageSize: PAGE_SIZE })
+      const records: HrAttendance[] = res?.records || []
+      rows.push(...records)
+      const total = Number(res?.total) || 0
+      if (records.length < PAGE_SIZE || rows.length >= total) break
+    }
     if (!rows.length) {
       message.warning('没有可导出的数据')
       return

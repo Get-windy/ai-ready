@@ -804,10 +804,18 @@ const handleRetryScreenshot = (record: PrintTaskVO) => {
 const fetchChains = async () => {
   chainLoading.value = true
   try {
-    const res = await printingApi.getChains({ page: 1, size: 999 })
-    if (res.data) {
-      chainOptions.value = res.records
+    // 打印链下拉须全量：单次 size=999 在 maxLimit 收紧后会被静默截断，故翻页拉取（单页 ≤500）
+    const PAGE_SIZE = 200
+    const MAX_PAGES = 25
+    const rows: PrintChainVO[] = []
+    for (let page = 1; page <= MAX_PAGES; page++) {
+      const res: any = await printingApi.getChains({ page, size: PAGE_SIZE })
+      const records: PrintChainVO[] = res?.records || res?.data?.records || []
+      rows.push(...records)
+      const total = Number(res?.total ?? res?.data?.total) || 0
+      if (records.length < PAGE_SIZE || rows.length >= total) break
     }
+    chainOptions.value = rows
   } catch (err) {
     console.warn('[打印任务] 加载打印链列表失败', err)
     message.error('加载打印链列表失败')

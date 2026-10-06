@@ -693,14 +693,20 @@ async function handleImportFileChange(e: Event) {
 /**
  * 商品名 → 商品 的本次导入索引。
  * 原实现是「Excel 每行调一次 /erp/product/page」，导入 N 行就是 N 次请求；
- * 改为导入开始时**一次**拉取商品（pageSize 足以覆盖全量）后在内存匹配。
- * 拉取失败或商品数超过 pageSize 时，lookupProduct 会退回单条搜索兜底，行为不变。
+ * 改为导入开始时翻页取全量商品后在内存匹配（原 pageSize=5000 在 maxLimit 收紧后会被静默截断）。
+ * 拉取失败时抛错，lookupProduct 会退回单条搜索兜底，行为不变。
  */
 let productIndex: Map<string, any> | null = null
 async function ensureProductIndex(): Promise<Map<string, any>> {
   if (productIndex) return productIndex
-  const res: any = await request.get('/erp/product/page', { params: { pageNum: 1, pageSize: 5000 } })
-  const records = res?.data?.records || res?.records || []
+  const records: any[] = []
+  for (let pageNum = 1; pageNum <= 20; pageNum++) {
+    const res: any = await request.get('/erp/product/page', { params: { pageNum, pageSize: 500 } })
+    const pageRecords: any[] = res?.data?.records || res?.records || []
+    records.push(...pageRecords)
+    const total = Number(res?.data?.total ?? res?.total) || 0
+    if (pageRecords.length < 500 || (total > 0 && records.length >= total)) break
+  }
   const map = new Map<string, any>()
   for (const r of records) {
     if (r?.productName) map.set(r.productName, r)

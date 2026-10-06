@@ -1369,12 +1369,26 @@ async function handleExport() {
   try {
     const cols = printableColumns.value
     let rows: any[] = []
+    const PAGE_SIZE = 500
+    const MAX_PAGES = 20
     if (activeTab.value === 'payment') {
-      const res: any = await hrSalaryApi.pagePayments({ ...buildPaymentParams(), pageNum: 1, pageSize: 10000 })
-      rows = res?.records || []
+      // 后端单次 pageSize 上限将收紧到 500，工资表导出改为翻页循环累积（500×20 与原 10000 上限等价）
+      for (let page = 1; page <= MAX_PAGES; page++) {
+        const res: any = await hrSalaryApi.pagePayments({ ...buildPaymentParams(), pageNum: page, pageSize: PAGE_SIZE })
+        const records: any[] = res?.records || []
+        rows.push(...records)
+        const total = Number(res?.total) || 0
+        if (records.length < PAGE_SIZE || rows.length >= total) break
+      }
     } else {
-      const res: any = await hrSalaryApi.pageStructures({ ...buildStructureParams(), pageNum: 1, pageSize: 10000 })
-      rows = res?.records || []
+      // 后端单次 pageSize 上限将收紧到 500，薪资结构导出改为翻页循环累积（500×20 与原 10000 上限等价）
+      for (let page = 1; page <= MAX_PAGES; page++) {
+        const res: any = await hrSalaryApi.pageStructures({ ...buildStructureParams(), pageNum: page, pageSize: PAGE_SIZE })
+        const records: any[] = res?.records || []
+        rows.push(...records)
+        const total = Number(res?.total) || 0
+        if (records.length < PAGE_SIZE || rows.length >= total) break
+      }
     }
     if (!rows.length) {
       message.warning('没有可导出的数据')

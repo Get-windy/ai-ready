@@ -417,11 +417,18 @@ function handlePrintF8() {
 }
 async function handleExport() {
   try {
-    const params: any = { current: 1, size: 9999 }
+    const params: any = {}
     if (activeTab.value === 'detail') {
       if (searchParams.keyword) params.keyword = searchParams.keyword
-      const res: any = await receiptApi.pageDetail(params)
-      const rows = res?.records || []
+      // 原 size=9999 在 maxLimit 收紧后会静默截断，改为翻页循环取全量导出
+      const rows: any[] = []
+      for (let current = 1; current <= 20; current++) {
+        const res: any = await receiptApi.pageDetail({ ...params, current, size: 500 })
+        const pageRows: any[] = res?.records || []
+        rows.push(...pageRows)
+        const total = Number(res?.total) || 0
+        if (pageRows.length < 500 || (total > 0 && rows.length >= total)) break
+      }
       const headers = ['单号', '仓库', '商品名称', '货号', '规格', '单位', '应收数量', '实收数量', '已上架', '货位', '批次号', '状态']
       const lines = rows.map((r: any) => [r.taskNo, r.warehouseName, r.productName, r.productCode, r.productSpec, r.productUnit, r.expectedQuantity, r.receivedQuantity, r.putawayQuantity, r.locationCode, r.batchNo, statusText(r.status)].join(','))
       const csv = '\ufeff' + [headers.join(','), ...lines].join('\n')
@@ -430,8 +437,15 @@ async function handleExport() {
       return
     }
     if (searchParams.keyword) params.keyword = searchParams.keyword
-    const res: any = await receiptApi.page(params)
-    const rows = res?.records || []
+    // 原 size=9999 在 maxLimit 收紧后会静默截断，改为翻页循环取全量导出
+    const rows: any[] = []
+    for (let current = 1; current <= 20; current++) {
+      const res: any = await receiptApi.page({ ...params, current, size: 500 })
+      const pageRows: any[] = res?.records || []
+      rows.push(...pageRows)
+      const total = Number(res?.total) || 0
+      if (pageRows.length < 500 || (total > 0 && rows.length >= total)) break
+    }
     const headers = docColumns.filter(c => c.key && c.key !== 'rowNo' && c.key !== 'action').map(c => c.title)
     const lines = rows.map((r: any) => docColumns.filter(c => c.key && c.key !== 'rowNo' && c.key !== 'action').map(c => r[c.field ?? c.key] ?? '').join(','))
     const csv = '\ufeff' + [headers.join(','), ...lines].join('\n')

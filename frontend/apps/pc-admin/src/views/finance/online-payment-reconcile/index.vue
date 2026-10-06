@@ -351,7 +351,8 @@ onBeforeUnmount(() => window.removeEventListener('keydown', handleF8Key))
 // ═══ 导出 ═══
 async function handleExport() {
   try {
-    const params: Record<string, any> = { pageNum: 1, pageSize: 9999 }
+    // 原 pageSize=9999 在 maxLimit 收紧后会静默截断，改为翻页循环取全量导出（此处只保留筛选条件，页码在循环内拼接）
+    const params: Record<string, any> = {}
     if (searchParams.keyword) params.keyword = searchParams.keyword
     if (searchParams.customerName) params.customerName = searchParams.customerName
     if (searchParams.paymentType) params.paymentType = searchParams.paymentType
@@ -361,9 +362,19 @@ async function handleExport() {
     if (startDate) params.startDate = startDate
     if (endDate) params.endDate = endDate
 
-    const res: any = await capitalFlowApi.getReconcilePage(params)
-    const body = res?.data ?? res
-    const data = body?.records || []
+    // 注：/erp/capital-flow/export 仅支持 flowType/direction/partyType/partyId/日期，
+    // 与对账页筛选口径不一致，故仍走 reconcile/page 翻页累积，保证导出与页面筛选一致
+    const PAGE_SIZE = 500
+    const MAX_PAGES = 20
+    const data: any[] = []
+    for (let page = 1; page <= MAX_PAGES; page++) {
+      const res: any = await capitalFlowApi.getReconcilePage({ ...params, pageNum: page, pageSize: PAGE_SIZE })
+      const body = res?.data ?? res
+      const records: any[] = body?.records || []
+      data.push(...records)
+      const total = Number(body?.total) || 0
+      if (records.length < PAGE_SIZE || (total > 0 && data.length >= total)) break
+    }
     if (data.length === 0) {
       message.warning('没有可导出的数据')
       return

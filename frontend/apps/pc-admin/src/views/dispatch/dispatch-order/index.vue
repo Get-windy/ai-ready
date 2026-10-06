@@ -1012,7 +1012,10 @@ function handleBatchPrint() {
 // ═══ 导出（真实 xlsx） ═══
 async function handleExport() {
   try {
-    const params = { ...buildParams(), current: 1, size: 10000 }
+    // /dms/task/export 为不分页的导出接口（只用筛选条件），原先的 size=10000 无意义且会误导；去掉分页参数
+    const params = { ...buildParams() }
+    delete params.current
+    delete params.size
     const blob: any = await taskApi.exportExcel(params)
     if (!blob || blob.size === 0) {
       message.warning('没有可导出的数据')

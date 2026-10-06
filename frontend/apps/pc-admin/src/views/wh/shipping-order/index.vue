@@ -450,11 +450,18 @@ async function handleExport() {
     if (searchParams.status !== undefined) params.status = searchParams.status
     if (searchParams.startDate) params.startDate = searchParams.startDate
     if (searchParams.endDate) params.endDate = searchParams.endDate
-    const res: any = activeTab.value === 'detail'
-      ? await shipApi.pageDetail({ ...params, productName: searchParams.productName, productCode: searchParams.productCode, pageNum: 1, pageSize: 9999 })
-      : await shipApi.queryPage({ ...params, pageNum: 1, pageSize: 9999 })
-    const body = (res as any)?.data ?? res
-    const data = body?.records || []
+    // 原 pageSize=9999 在 maxLimit 收紧后会静默截断，改为翻页循环取全量导出（筛选条件与页面一致）
+    const data: any[] = []
+    for (let page = 1; page <= 20; page++) {
+      const res: any = activeTab.value === 'detail'
+        ? await shipApi.pageDetail({ ...params, productName: searchParams.productName, productCode: searchParams.productCode, pageNum: page, pageSize: 500 })
+        : await shipApi.queryPage({ ...params, pageNum: page, pageSize: 500 })
+      const body = (res as any)?.data ?? res
+      const records: any[] = body?.records || []
+      data.push(...records)
+      const total = Number(body?.total) || 0
+      if (records.length < 500 || (total > 0 && data.length >= total)) break
+    }
     if (data.length === 0) { message.warning('没有可导出的数据'); return }
     const headers = activeTab.value === 'detail'
       ? ['单据编号', '仓库', '客户', '商品名称', '货号', '规格', '单位', '应发数量', '已扫描', '已确认', '批次号', '序列号']

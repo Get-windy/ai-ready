@@ -884,12 +884,19 @@ function handleImport() {
 }
 async function handleExport() {
   try {
-    const params: any = { direction: DIRECTION_OUT, pageNum: 1, pageSize: 9999 }
+    const params: any = { direction: DIRECTION_OUT }
     if (searchParams.status !== undefined && searchParams.status !== '') params.status = searchParams.status
     if (searchParams.orderNo) params.orderNo = searchParams.orderNo
-    const res: any = await borrowApi.docQuery(params)
-    const body = (res as any)?.data ?? res
-    const data = body?.records || []
+    // 原 pageSize=9999 在 maxLimit 收紧后会静默截断，改为翻页循环取全量导出
+    const data: any[] = []
+    for (let pageNum = 1; pageNum <= 20; pageNum++) {
+      const res: any = await borrowApi.docQuery({ ...params, pageNum, pageSize: 500 })
+      const body = (res as any)?.data ?? res
+      const records: any[] = body?.records || []
+      data.push(...records)
+      const total = Number(body?.total) || 0
+      if (records.length < 500 || (total > 0 && data.length >= total)) break
+    }
     if (data.length === 0) {
       message.warning('没有可导出的数据')
       return
