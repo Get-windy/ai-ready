@@ -102,29 +102,6 @@ export function canOperate(buttonCode: string): boolean {
 }
 
 /**
- * 根据权限过滤菜单
- * @param menus 菜单列表
- * @returns 过滤后的菜单列表
- */
-export function filterMenusByPermission<T extends { permissions?: string[] }>(
-  menus: T[]
-): T[] {
-  const userStore = useUserStore()
-  const userPermissions = userStore.permissions
-
-  if (userPermissions.includes('*')) {
-    return menus
-  }
-
-  return menus.filter(menu => {
-    if (!menu.permissions || menu.permissions.length === 0) {
-      return true
-    }
-    return menu.permissions.some(perm => userPermissions.includes(perm))
-  })
-}
-
-/**
  * 权限装饰器（用于类方法）
  * @param permission 权限标识
  */
@@ -212,7 +189,6 @@ export default {
   getCurrentPermissions,
   getCurrentRoles,
   canOperate,
-  filterMenusByPermission,
   RequirePermission,
   RequireRole,
   permissionFilter

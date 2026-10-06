@@ -160,33 +160,6 @@ describe('权限工具函数测试', () => {
       expect(PermissionUtils.permissionFilter('user:create', [])).toBe(false)
     })
   })
-
-  describe('filterMenusByPermission', () => {
-    it('应该过滤菜单列表', () => {
-      mockStore.permissions = ['menu:user']
-      const menus = [
-        { name: '用户管理', permissions: ['menu:user'] },
-        { name: '订单管理', permissions: ['menu:order'] },
-        { name: '公共菜单' }
-      ]
-      
-      const filtered = PermissionUtils.filterMenusByPermission(menus)
-      expect(filtered.length).toBe(2)
-      expect(filtered[0].name).toBe('用户管理')
-      expect(filtered[1].name).toBe('公共菜单')
-    })
-
-    it('应该保留所有菜单当有通配符权限', () => {
-      mockStore.permissions = ['*']
-      const menus = [
-        { name: '用户管理', permissions: ['menu:admin'] },
-        { name: '订单管理', permissions: ['menu:order'] }
-      ]
-      
-      const filtered = PermissionUtils.filterMenusByPermission(menus)
-      expect(filtered.length).toBe(2)
-    })
-  })
 })
 
 describe('usePermission 组合式函数测试', () => {
