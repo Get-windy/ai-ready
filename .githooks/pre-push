@@ -1,0 +1,56 @@
+#!/usr/bin/env bash
+#
+# pre-push 钩子 —— 本地最后一道自检。
+#
+# 启用：`git config core.hooksPath .githooks`
+#   （本机已设。注意 core.hooksPath 是**本地配置、不随仓库分发**，新克隆/别的同事需各自执行一次。）
+#
+# ## 为什么需要它
+# 本仓 CI 触发在 GitHub，而仓库只推 gitee ⇒ ci-optimized.yml 实际**从不执行**，
+# 那些检查在本地开发循环里一次都不跑。钩子补的正是这个缺口。
+#
+# ## 准入标准（三条都满足才配进来）
+#   ① 纯静态：不需要 DB / Redis / 已构建产物，否则本地没起服务就红，人必然 --no-verify；
+#   ② 秒级：太慢的钩子会被绕过；
+#   ③ 零假阳性：假阳性会让大家习惯性忽略输出，等于钩子失效。
+# 因此**不进**钩子（留在 CI）：checkstyle（慢）、单测（慢）、schema drift（要 DB）、
+# 前端 typecheck（pnpm vue-tsc 慢，且本仓 pc-admin 会 OOM）。
+#
+# ⚠️ 已知成本：本条实测约 55 秒（repo-hygiene ≈2s，nginx ≈26s，run-gates --static ≈26s）。
+#    若觉得每次 push 太慢，可只保留第一条，或改成"按改动路径决定跑哪几条"（需另行设计）。
+#
+# ## 纪律
+# 钩子是自检，**不是门禁的替代**。保留 `git push --no-verify` 这条路 ——
+# 否则钩子自身的 bug 会把所有人堵死。但只有在**确认失败与本提交无关**时才用，
+# 并在 PR 说明里注明用了它。
+#
+set -uo pipefail
+
+# 消费 git 通过 stdin 传入的 ref 行（不读会让 git 收到 SIGPIPE 而报错刷屏）
+cat > /dev/null || true
+
+cd "$(dirname "$0")/.."
+
+fail=0
+run() {
+  echo "== [pre-push] $1"
+  if bash "$2" "${@:3}"; then
+    echo "   PASS"
+  else
+    echo "   FAIL"
+    fail=1
+  fi
+}
+
+run "仓库卫生（运行产物 / 超大文件）"        tools/check-repo-hygiene.sh
+run "nginx 不得转发 /actuator"              tools/check-nginx-no-actuator-proxy.sh
+run "静态门禁（run-gates.sh --static）"      tools/run-gates.sh --static
+
+if [ "$fail" != "0" ]; then
+  echo
+  echo "pre-push 有检查未通过 —— 修好再推。"
+  echo "确与本提交无关时才用：git push --no-verify（并在 PR 说明里注明）。"
+  exit 1
+fi
+echo
+echo "pre-push 全部通过。"
