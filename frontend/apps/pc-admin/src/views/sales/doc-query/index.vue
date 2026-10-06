@@ -495,7 +495,7 @@ function removeScheme(name: string) {
 }
 
 // ═══ 快捷日期 ═══
-const quickDate = ref('thisWeek')
+const quickDate = ref('lastWeek') // 默认最近一周：不带日期会全表扫（档位与自定义仍可选）
 const quickDates = [
   { key: 'yesterday', label: '昨日' },
   { key: 'today', label: '今日' },
@@ -507,8 +507,8 @@ const quickDates = [
   { key: 'thisYear', label: '本年' },
 ]
 
-const documentDateRange = ref<[Dayjs, Dayjs] | null>(null)
-const sourceOrderDateRange = ref<[Dayjs, Dayjs] | null>(null)
+const documentDateRange = ref<[Dayjs, Dayjs] | null>([dayjs().subtract(6, 'day'), dayjs()]) // 默认最近一周：不带日期会全表扫（档位与自定义仍可选）
+const sourceOrderDateRange = ref<[Dayjs, Dayjs] | null>([dayjs().subtract(6, 'day'), dayjs()]) // 默认最近一周：不带日期会全表扫（档位与自定义仍可选）
 
 function setQuickDate(key: string) {
   quickDate.value = key
@@ -528,7 +528,7 @@ function setQuickDate(key: string) {
       end = today
       break
     case 'lastWeek':
-      start = today.subtract(7, 'day')
+      start = today.subtract(6, 'day')
       end = today
       break
     case 'thisMonth':
@@ -560,10 +560,9 @@ function setQuickDate(key: string) {
 // ═══ 搜索参数 ═══
 const DEFAULT_SEARCH_PARAMS: Record<string, any> = {
   dateType: 'documentDate',
-  documentNo: '',
-  documentType: '',
-  startDate: '',
-  endDate: '',
+  // 默认最近一周：不带日期会全表扫（档位与自定义仍可选）
+  startDate: dayjs().subtract(6, 'day').format('YYYY-MM-DD'),
+  endDate: dayjs().format('YYYY-MM-DD'),
   customerName: '',
   receiverName: '',
   receiverPhone: '',
@@ -1183,8 +1182,8 @@ onMounted(() => {
   sourceOrderDateRange.value = [sourceOrderStart, sourceOrderEnd]
   searchParams.sourceOrderStartDate = sourceOrderStart.format('YYYY-MM-DD')
   searchParams.sourceOrderEndDate = sourceOrderEnd.format('YYYY-MM-DD')
-  // 初始化默认快捷日期（本周）
-  setQuickDate('thisWeek')
+  // 初始化默认快捷日期（近一周）
+  setQuickDate('lastWeek')
 })
 </script>
 

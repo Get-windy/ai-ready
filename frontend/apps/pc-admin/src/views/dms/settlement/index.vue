@@ -1431,7 +1431,7 @@ function handleRuleDelete(record: DmsSettlementRule) {
 // ═══ 对账 ═══
 const reconcileLoading = ref(false)
 const reconcile = ref<SettlementReconcile>({})
-const reconcileRange = ref<[Dayjs, Dayjs] | null>([dayjs().startOf('month'), dayjs()])
+const reconcileRange = ref<[Dayjs, Dayjs] | null>([dayjs().subtract(6, 'day'), dayjs()]) // 默认最近一周：不带日期会全表扫（档位与自定义仍可选）
 const reconcileQuery = reactive<{ targetType?: number; onlyDiff: boolean }>({ targetType: undefined, onlyDiff: false })
 
 const reconcileColumns = [
@@ -1480,7 +1480,7 @@ async function fetchReconcile() {
 // ═══ 周期报表 ═══
 const reportLoading = ref(false)
 const report = ref<Record<string, any>>({})
-const reportRange = ref<[Dayjs, Dayjs] | null>([dayjs().startOf('month'), dayjs()])
+const reportRange = ref<[Dayjs, Dayjs] | null>([dayjs().subtract(6, 'day'), dayjs()]) // 默认最近一周：不带日期会全表扫（档位与自定义仍可选）
 const reportRiderColumns = [
   { title: '配送员', dataIndex: 'riderName', key: 'riderName' },
   { title: '单量', dataIndex: 'taskCount', key: 'taskCount', width: 100 },

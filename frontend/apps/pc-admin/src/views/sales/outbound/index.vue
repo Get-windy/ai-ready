@@ -472,7 +472,7 @@ const quickDates = [
   { key: 'last3Month', label: '近三月' },
   { key: 'year', label: '本年' },
 ]
-const quickDate = ref('week')
+const quickDate = ref('lastWeek') // 默认最近一周：不带日期会全表扫（档位与自定义仍可选）
 
 // ═══ 查询方案 ═══
 const queryScheme = ref('')
@@ -1192,7 +1192,7 @@ function setQuickDate(key: string) {
     case 'week':
       start = now.startOf('week'); end = now; break
     case 'lastWeek':
-      start = now.subtract(7, 'day'); end = now; break
+      start = now.subtract(6, 'day'); end = now; break
     case 'month':
       start = now.startOf('month'); end = now; break
     case 'lastMonth':
@@ -1202,7 +1202,7 @@ function setQuickDate(key: string) {
     case 'year':
       start = now.startOf('year'); end = now; break
     default:
-      start = now.subtract(7, 'day'); end = now
+      start = now.subtract(6, 'day'); end = now
   }
   dateRange.value = [start, end]
   searchParams.startDate = start.format('YYYY-MM-DD')

@@ -203,8 +203,8 @@ const TABS = [
   { key: 'staff', label: '按职员' }
 ]
 const activeTab = ref('time')
-const quickDate = ref('month')
-const dateRange = ref<[string, string]>(quickDateRange('month') as [string, string])
+const quickDate = ref('last7') // 默认最近一周：不带日期会全表扫（档位与自定义仍可选）
+const dateRange = ref<[string, string]>(quickDateRange('last7') as [string, string])
 
 const query = reactive({
   scheme: '',
@@ -278,7 +278,7 @@ function handlePageChange(page: number, size: number) {
 
 function handleReset() {
   Object.assign(query, { scheme: '', customerName: '', salesmanName: '', region: '', hideDisabledStaff: false, deptName: undefined })
-  dateRange.value = quickDateRange('month') as [string, string]
+  dateRange.value = quickDateRange('last7') as [string, string]
   quickDate.value = 'month'
   selectedCategoryId.value = '0'
   currentPath.value = '全部'

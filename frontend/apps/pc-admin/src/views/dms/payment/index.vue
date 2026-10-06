@@ -1467,7 +1467,7 @@ function isPromiseOverdue(record: DmsPayment) {
 
 // ═══ 交款稽核 ═══
 const handover = ref<Record<string, any>>({})
-const handoverRange = ref<[Dayjs, Dayjs] | null>([dayjs().startOf('month'), dayjs()])
+const handoverRange = ref<[Dayjs, Dayjs] | null>([dayjs().subtract(6, 'day'), dayjs()]) // 默认最近一周：不带日期会全表扫（档位与自定义仍可选）
 
 async function fetchHandover() {
   loading.value = true

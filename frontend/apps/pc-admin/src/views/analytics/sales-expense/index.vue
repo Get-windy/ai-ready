@@ -166,8 +166,8 @@ const TABS = [
 ]
 const activeTab = ref('byPartner')
 
-const quickDate = ref('month')
-const dateRange = ref<[string, string] | null>(quickDateRange('month'))
+const quickDate = ref('last7') // 默认最近一周：不带日期会全表扫（档位与自定义仍可选）
+const dateRange = ref<[string, string] | null>(quickDateRange('last7'))
 
 /** 逐 Tab 独立查询条件（对标：两 Tab 的维度过滤项随 Tab 切换） */
 const queries = reactive<Record<string, any>>({
@@ -304,7 +304,7 @@ function handleRefresh() {
 
 function handleReset() {
   quickDate.value = 'month'
-  dateRange.value = quickDateRange('month')
+  dateRange.value = quickDateRange('last7')
   Object.assign(queries[activeTab.value], { primaryName: '', secondaryName: '', deptName: '' })
   return handleSearch()
 }

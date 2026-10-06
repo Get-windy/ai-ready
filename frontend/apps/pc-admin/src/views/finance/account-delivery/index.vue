@@ -238,7 +238,7 @@ const quickDates = [
   { key: 'month', label: '本月' },
   { key: 'prevMonth', label: '上月' },
 ]
-const quickDate = ref('today')
+const quickDate = ref('lastWeek') // 默认最近一周：不带日期会全表扫（档位与自定义仍可选）
 const queryScheme = ref('')
 
 // ═══ 状态 ═══
@@ -250,7 +250,7 @@ const summary = ref<Record<string, any>>({})
 const showPageConfig = ref(false)
 
 // ═══ 日期范围（默认今日） ═══
-const dateRange = ref<[Dayjs, Dayjs] | null>([dayjs(), dayjs()])
+const dateRange = ref<[Dayjs, Dayjs] | null>([dayjs().subtract(6, 'day'), dayjs()]) // 默认最近一周：不带日期会全表扫（档位与自定义仍可选）
 
 // ═══ 搜索参数 ═══
 const searchValues = reactive<Record<string, any>>({
@@ -678,7 +678,7 @@ function setQuickDate(key: string) {
     case 'yesterday': start = now.subtract(1, 'day'); end = now.subtract(1, 'day'); break
     case 'today': start = now; end = now; break
     case 'twoDays': start = now.subtract(1, 'day'); end = now; break
-    case 'lastWeek': start = now.subtract(7, 'day'); end = now; break
+    case 'lastWeek': start = now.subtract(6, 'day'); end = now; break
     case 'lastMonth': start = now.subtract(1, 'month'); end = now; break
     case 'week': start = now.startOf('week'); end = now; break
     case 'prevWeek': start = now.subtract(1, 'week').startOf('week'); end = now.subtract(1, 'week').endOf('week'); break
@@ -763,7 +763,7 @@ function handleError(error: Error) {
 // ═══ 初始化 ═══
 onMounted(() => {
   loadPageConfig()
-  setQuickDate('today')
+  setQuickDate('lastWeek')
 })
 </script>
 

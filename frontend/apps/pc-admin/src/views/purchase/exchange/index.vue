@@ -97,8 +97,8 @@ const router = useRouter()
 
 const mainTab = ref('all')
 const subTab = ref('list')
-const dateShortcut = ref('month')
-const dateRange = ref<[Dayjs, Dayjs] | null>([dayjs().startOf('month'), dayjs()])
+const dateShortcut = ref('thisWeek2') // 默认最近一周：不带日期会全表扫（档位与自定义仍可选）
+const dateRange = ref<[Dayjs, Dayjs] | null>([dayjs().subtract(6, 'day'), dayjs()])
 
 const mainTabs = [{ key: 'all', label: '全部' }]
 const subTabs = [{ key: 'list', label: '换货单' }]

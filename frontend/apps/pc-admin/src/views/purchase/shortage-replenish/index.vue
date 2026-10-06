@@ -299,7 +299,7 @@ const expandedKeysTree = ref<(string | number)[]>([])
 const selectedCategoryId = ref<string | number>('__all__')
 
 // ═══ 快捷日期 ═══
-const quickDate = ref('thisWeek')
+const quickDate = ref('lastWeek') // 默认最近一周：不带日期会全表扫（档位与自定义仍可选）
 const quickDates = [
   { key: 'yesterday', label: '昨日' },
   { key: 'today', label: '今日' },
@@ -310,7 +310,7 @@ const quickDates = [
   { key: 'last3Months', label: '近三月' },
   { key: 'thisYear', label: '本年' },
 ]
-const dateRange = ref<[Dayjs, Dayjs] | null>(null)
+const dateRange = ref<[Dayjs, Dayjs] | null>([dayjs().subtract(6, 'day'), dayjs()]) // 默认最近一周：不带日期会全表扫（档位与自定义仍可选）
 
 // ═══ 搜索参数 ═══
 const searchParams = reactive({
@@ -321,8 +321,9 @@ const searchParams = reactive({
   salesmanId: undefined as number | undefined,
   orderStatus: '' as number | '',
   orderSource: '' as number | '',
-  startDate: '',
-  endDate: '',
+  // 默认最近一周：不带日期会全表扫（档位与自定义仍可选）
+  startDate: dayjs().subtract(6, 'day').format('YYYY-MM-DD'),
+  endDate: dayjs().format('YYYY-MM-DD'),
 })
 const shortageMode = ref(1)
 const onlyShortage = ref(false)
@@ -450,7 +451,7 @@ function setQuickDate(key: string) {
     case 'yesterday': start = end = today.subtract(1, 'day'); break
     case 'today': start = end = today; break
     case 'thisWeek': start = today.startOf('week'); end = today; break
-    case 'lastWeek': start = today.subtract(7, 'day'); end = today; break
+    case 'lastWeek': start = today.subtract(6, 'day'); end = today; break
     case 'thisMonth': start = today.startOf('month'); end = today; break
     case 'lastMonth': start = today.subtract(1, 'month').startOf('month'); end = today.subtract(1, 'month').endOf('month'); break
     case 'last3Months': start = today.subtract(3, 'month'); end = today; break
@@ -625,7 +626,7 @@ onMounted(() => {
   restoreSavedPageConfig()
   loadCategoryTree()
   loadOptions()
-  setQuickDate('thisWeek')
+  setQuickDate('lastWeek')
 })
 </script>
 

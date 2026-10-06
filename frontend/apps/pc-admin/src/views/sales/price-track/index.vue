@@ -285,8 +285,8 @@ const dateShortcuts = [
   { key: 'last3Month', label: '近三月' },
   { key: 'thisYear', label: '本年' },
 ]
-const activeShortcut = ref('thisMonth')
-const dateRange = ref<[string, string] | null>(null)
+const activeShortcut = ref('recentWeek') // 默认最近一周：不带日期会全表扫（档位与自定义仍可选）
+const dateRange = ref<[string, string] | null>([dayjs().subtract(6, 'day').format('YYYY-MM-DD'), dayjs().format('YYYY-MM-DD')])
 
 function calcRange(key: string): [string, string] {
   const now = dayjs()
@@ -299,7 +299,7 @@ function calcRange(key: string): [string, string] {
     case 'lastMonth': return [now.subtract(1, 'month').startOf('month').format('YYYY-MM-DD'), now.subtract(1, 'month').endOf('month').format('YYYY-MM-DD')]
     case 'last3Month': return [now.subtract(2, 'month').startOf('month').format('YYYY-MM-DD'), now.format('YYYY-MM-DD')]
     case 'thisYear': return [now.startOf('year').format('YYYY-MM-DD'), now.format('YYYY-MM-DD')]
-    default: return [now.startOf('month').format('YYYY-MM-DD'), now.format('YYYY-MM-DD')]
+    default: return [now.subtract(6, 'day').format('YYYY-MM-DD'), now.format('YYYY-MM-DD')]
   }
 }
 function pickShortcut(key: string) {
@@ -822,7 +822,7 @@ function onKeydown(e: KeyboardEvent) {
 }
 
 onMounted(() => {
-  dateRange.value = calcRange('thisMonth')
+  dateRange.value = calcRange('recentWeek')
   loadCategoryTree()
   fetchData()
   window.addEventListener('keydown', onKeydown)

@@ -1728,7 +1728,7 @@ onMounted(() => {
   // 默认选中近一周
   dateShortcut.value = 'thisWeek2'
   const now = dayjs()
-  dateRange.value = [now.subtract(7, 'day'), now]
+  dateRange.value = [now.subtract(6, 'day'), now]
   fetchData()
   window.addEventListener('resize', handleResize)
   window.addEventListener('keydown', handleKeydown)

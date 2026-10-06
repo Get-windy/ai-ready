@@ -202,8 +202,8 @@ defineOptions({ name: 'AnalyticsStockDetail' })
 const router = useRouter()
 const route = useRoute()
 
-const quickDate = ref('month')
-const dateRange = ref<[string, string]>(quickDateRange('month') as [string, string])
+const quickDate = ref('last7') // 默认最近一周：不带日期会全表扫（档位与自定义仍可选）
+const dateRange = ref<[string, string]>(quickDateRange('last7') as [string, string])
 
 /** 查询态（逐项对应对标查询条件：日期类型 / 日期范围 / 仓库 / 商品 / 商品属性 / 显示红冲） */
 const query = reactive({

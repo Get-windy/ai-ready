@@ -377,7 +377,7 @@ const queries = reactive<Record<string, any>>({
     minPlanQty: undefined as number | undefined
   },
   salesDriven: {
-    dateRange: quickDateRange('month') as [string, string] | null,
+    dateRange: quickDateRange('last7') as [string, string] | null,
     orderNo: '',
     saleType: undefined as number | undefined,
     customerName: '',
@@ -389,7 +389,7 @@ const queries = reactive<Record<string, any>>({
     onlySelected: false
   }
 })
-const drivenQuickDate = ref('month')
+const drivenQuickDate = ref('last7') // 默认最近一周：不带日期会全表扫（档位与自定义仍可选）
 
 /** 当前 Tab 的查询态（对象本身是 reactive 的，模板 v-model 直接改其属性） */
 const q = computed<any>(() => queries[activeTab.value])
@@ -717,9 +717,9 @@ function handleReset() {
       warehouseId: undefined, supplierName: '', minPlanQty: undefined
     })
   } else {
-    drivenQuickDate.value = 'month'
+    drivenQuickDate.value = 'last7'
     Object.assign(queries.salesDriven, {
-      dateRange: quickDateRange('month'), orderNo: '', saleType: undefined, customerName: '',
+      dateRange: quickDateRange('last7'), orderNo: '', saleType: undefined, customerName: '',
       salesmanName: '', warehouseName: undefined, bookkeepingStatus: undefined, status: undefined,
       showCancelled: false, onlySelected: false
     })

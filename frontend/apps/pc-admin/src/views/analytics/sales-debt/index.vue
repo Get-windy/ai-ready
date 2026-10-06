@@ -160,8 +160,8 @@ const TABS = [
   { key: 'region', label: '按区域' }
 ]
 const activeTab = ref('staff')
-const quickDate = ref('month')
-const dateRange = ref<[string, string]>(quickDateRange('month') as [string, string])
+const quickDate = ref('last7') // 默认最近一周：不带日期会全表扫（档位与自定义仍可选）
+const dateRange = ref<[string, string]>(quickDateRange('last7') as [string, string])
 
 /** 日期类型（对标实测默认「单据日期」；可选值对标未抓全，本系统仅提供可得口径） */
 const DATE_TYPE_OPTIONS = [
@@ -231,7 +231,7 @@ function handlePageChange(page: number, size: number) {
 
 function handleReset() {
   Object.assign(query, { scheme: '', customerName: '', dateType: 'bizDate', showHierarchy: false, categoryName: '', categoryIds: '' })
-  dateRange.value = quickDateRange('month') as [string, string]
+  dateRange.value = quickDateRange('last7') as [string, string]
   quickDate.value = 'month'
   selectedCategoryId.value = '0'
   currentPath.value = categoryRootPath.value

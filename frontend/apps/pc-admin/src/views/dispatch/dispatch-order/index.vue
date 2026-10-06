@@ -806,7 +806,7 @@ function setQuickDate(key: string) {
     case 'last2':
       start = now.subtract(1, 'day'); break
     case 'lastWeek':
-      start = now.subtract(7, 'day'); break
+      start = now.subtract(6, 'day'); break
     case 'lastMonth':
       start = now.subtract(1, 'month'); break
     case 'week':
@@ -818,7 +818,7 @@ function setQuickDate(key: string) {
     case 'prevMonth':
       start = now.startOf('month').subtract(1, 'month'); end = now.startOf('month').subtract(1, 'day'); break
     default:
-      start = now.subtract(7, 'day')
+      start = now.subtract(6, 'day')
   }
   dateRange.value = [start, end]
   searchParams.deliveryDateStart = start.format('YYYY-MM-DD')

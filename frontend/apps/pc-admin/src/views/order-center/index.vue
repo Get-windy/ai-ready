@@ -817,7 +817,7 @@ const createTypeModalVisible = ref(false)
 
   // 近 7 天（滚动窗口，避免 startOf('week') 在周初窗口过小）
   function getLast7Range(): [string, string] {
-    return [dayjs().subtract(7, 'day').format('YYYY-MM-DD'), dayjs().format('YYYY-MM-DD')]
+    return [dayjs().subtract(6, 'day').format('YYYY-MM-DD'), dayjs().format('YYYY-MM-DD')]
   }
 
   function formatTimestamp(date: Date): string {
@@ -864,7 +864,7 @@ const createTypeModalVisible = ref(false)
     const d = new Date(dateStr)
     const now = new Date()
     const start = new Date(now)
-    start.setDate(now.getDate() - 7)
+    start.setDate(now.getDate() - 6)
     start.setHours(0, 0, 0, 0)
     return d >= start && d <= now
   }

@@ -45,6 +45,9 @@
               <a-radio-button value="all">
                 全部
               </a-radio-button>
+              <a-radio-button value="week">
+                近一周
+              </a-radio-button>
               <a-radio-button value="month">
                 本月
               </a-radio-button>
@@ -168,14 +171,17 @@ const LEVEL_COLORS = ['#faad14', '#fa8c16', '#1677ff', '#8c8c8c']
 const SOURCE_TEXT: Record<number, string> = { 1: '自主开发', 2: '转介绍', 3: '网络推广', 4: '展会', 5: '其他' }
 
 // ═══ 时段筛选（客户只有 createdAt 一个创建时间维度） ═══
-type QuickRange = 'all' | 'month' | 'quarter' | 'year' | 'custom'
+type QuickRange = 'all' | 'week' | 'month' | 'quarter' | 'year' | 'custom'
 
-const quickRange = ref<QuickRange>('all')
+const quickRange = ref<QuickRange>('week') // 默认最近一周：不带日期会全表扫（档位与自定义仍可选）
 const customRange = ref<[Dayjs, Dayjs] | null>(null)
 
 /** 快捷时段 → 具体区间；'all' 返回 null 表示不过滤 */
 const quickDateRange = computed<[Dayjs, Dayjs] | null>(() => {
   const now = dayjs()
+  if (quickRange.value === 'week') {
+    return [now.subtract(6, 'day').startOf('day'), now.endOf('day')]
+  }
   if (quickRange.value === 'month') {
     return [now.startOf('month'), now.endOf('month')]
   }

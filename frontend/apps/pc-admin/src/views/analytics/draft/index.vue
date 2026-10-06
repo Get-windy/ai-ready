@@ -203,7 +203,7 @@ defineOptions({ name: 'AnalyticsDraft' })
 
 const router = useRouter()
 
-const quickDate = ref('month')
+const quickDate = ref('last7') // 默认最近一周：不带日期会全表扫（档位与自定义仍可选）
 
 /** 查询态（逐项对应对标 11 项查询条件） */
 const query = reactive({
@@ -216,8 +216,8 @@ const query = reactive({
   creatorName: '',
   remark: '',
   sourceOrderNo: '',
-  startDate: quickDateRange('month')[0],
-  endDate: quickDateRange('month')[1]
+  startDate: quickDateRange('last7')[0],
+  endDate: quickDateRange('last7')[1]
 })
 
 const sortState = reactive({ field: 'bizDate', order: 'desc' })

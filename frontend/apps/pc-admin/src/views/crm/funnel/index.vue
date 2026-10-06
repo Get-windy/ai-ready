@@ -46,6 +46,9 @@
               <a-radio-button value="all">
                 全部
               </a-radio-button>
+              <a-radio-button value="week">
+                近一周
+              </a-radio-button>
               <a-radio-button value="month">
                 本月
               </a-radio-button>
@@ -193,7 +196,7 @@ const STAGES = [
 ]
 
 // ═══ 时段筛选 ═══
-type QuickRange = 'all' | 'month' | 'quarter' | 'year' | 'custom'
+type QuickRange = 'all' | 'week' | 'month' | 'quarter' | 'year' | 'custom'
 type DateField = 'createdAt' | 'expectedCloseDate' | 'actualCloseDate'
 
 const DATE_FIELD_OPTIONS = [
@@ -202,13 +205,16 @@ const DATE_FIELD_OPTIONS = [
   { label: '实际关闭日', value: 'actualCloseDate' }
 ]
 
-const quickRange = ref<QuickRange>('all')
+const quickRange = ref<QuickRange>('week') // 默认最近一周：不带日期会全表扫（档位与自定义仍可选）
 const customRange = ref<[Dayjs, Dayjs] | null>(null)
 const dateField = ref<DateField>('createdAt')
 
 /** 快捷时段 → 具体区间；'all' 返回 null 表示不过滤 */
 const quickDateRange = computed<[Dayjs, Dayjs] | null>(() => {
   const now = dayjs()
+  if (quickRange.value === 'week') {
+    return [now.subtract(6, 'day').startOf('day'), now.endOf('day')]
+  }
   if (quickRange.value === 'month') {
     return [now.startOf('month'), now.endOf('month')]
   }

@@ -320,7 +320,7 @@ const hasError = ref(false)
 const tableData = ref<any[]>([])
 
 // ═══ 日期范围 ═══
-const dateRange = ref<[Dayjs, Dayjs] | null>([dayjs(), dayjs()])
+const dateRange = ref<[Dayjs, Dayjs] | null>([dayjs().subtract(6, 'day'), dayjs()]) // 默认最近一周：不带日期会全表扫（档位与自定义仍可选）
 
 // ═══ 搜索参数 ══
 const searchParams = reactive({
@@ -623,12 +623,12 @@ function setQuickDate(key: string) {
     case 'yesterday': start = now.subtract(1, 'day'); end = now.subtract(1, 'day'); break
     case 'today': start = now; end = now; break
     case 'week': start = now.startOf('week'); end = now; break
-    case 'lastWeek': start = now.subtract(7, 'day'); end = now; break
+    case 'lastWeek': start = now.subtract(6, 'day'); end = now; break
     case 'month': start = now.startOf('month'); end = now; break
     case 'lastMonth': start = now.subtract(1, 'month').startOf('month'); end = now.subtract(1, 'month').endOf('month'); break
     case 'last3Month': start = now.subtract(3, 'month'); end = now; break
     case 'year': start = now.startOf('year'); end = now; break
-    default: start = now.subtract(7, 'day'); end = now
+    default: start = now.subtract(6, 'day'); end = now
   }
   dateRange.value = [start, end]
   searchParams.startDate = start.format('YYYY-MM-DD')

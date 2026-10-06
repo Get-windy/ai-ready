@@ -215,14 +215,15 @@ const TABS = [
   { key: 'customer', label: '按客户' }
 ]
 const activeTab = ref('doc')
-/** 默认选中「本月」（对标截图高亮为「本周」；本页数据量小，默认本月可避免首屏空表） */
-const quickDate = ref('month')
+/** 默认选中「近一周」：不带日期会全表扫（档位与自定义仍可选） */
+const quickDate = ref('last7')
 
-/** 本页时间快捷段集合与其它分析页不同：无「近一周/近三月/本年」，含「近90天」（对标实测） */
+/** 本页时间快捷段集合：全站统一补「近一周」，另含本页专属「近90天」，不含「近三月/本年」 */
 const QUICK_DATES_FULFILLMENT = [
   { key: 'yesterday', label: '昨日' },
   { key: 'today', label: '今日' },
   { key: 'week', label: '本周' },
+  { key: 'last7', label: '近一周' },
   { key: 'month', label: '本月' },
   { key: 'lastMonth', label: '上月' },
   { key: 'last90', label: '近90天' }
@@ -249,7 +250,7 @@ function quickRange(key: string): [string, string] {
   return [fmt(start), fmt(end)]
 }
 
-const dateRange = ref<[string, string]>(quickDateRange('month') as [string, string])
+const dateRange = ref<[string, string]>(quickDateRange('last7') as [string, string])
 const query = reactive({
   scheme: '',
   customerName: '',
@@ -330,7 +331,7 @@ function handleReset() {
     scheme: '', customerName: '', salesmanName: '', deptName: '', warehouseName: '',
     source: '', region: '', docStatus: [], categoryIds: ''
   })
-  dateRange.value = quickDateRange('month') as [string, string]
+  dateRange.value = quickDateRange('last7') as [string, string]
   quickDate.value = 'month'
   selectedCategoryId.value = '0'
   currentPath.value = '全部客户'

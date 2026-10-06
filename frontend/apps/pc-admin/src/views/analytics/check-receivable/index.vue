@@ -350,7 +350,7 @@ const DIMENSION_LABEL = computed(() => (activeTab.value === 'receivable' ? '结�
 /** 应收账款科目（辅助核算余额按此科目取数） */
 const AR_SUBJECT_CODE = '1122'
 
-const quickDate = ref('month')
+const quickDate = ref('last7') // 默认最近一周：不带日期会全表扫（档位与自定义仍可选）
 
 const DATE_TYPE_OPTIONS = [
   { label: '单据日期', value: 'bizDate' },
@@ -363,7 +363,7 @@ const SETTLE_METHOD_OPTIONS = [
 
 /** 查询态（逐 Tab 共用日期部分，维度条件各自独立） */
 const query = reactive({
-  dateRange: quickDateRange('month') as [string, string],
+  dateRange: quickDateRange('last7') as [string, string],
   dateType: 'bizDate',
   partnerName: '',
   settleMethod: undefined as string | undefined,
@@ -646,7 +646,7 @@ function handleRefresh() {
 
 function handleReset() {
   Object.assign(query, {
-    dateRange: quickDateRange('month'),
+    dateRange: quickDateRange('last7'),
     dateType: 'bizDate',
     partnerName: '',
     settleMethod: undefined,

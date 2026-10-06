@@ -265,7 +265,7 @@ const TABS = [
 ]
 const activeTab = ref('time')
 const chartView = ref(false)
-const quickDate = ref('month')
+const quickDate = ref('last7') // 默认最近一周：不带日期会全表扫（档位与自定义仍可选）
 
 const SALE_TYPE_OPTIONS = [
   { label: '销售', value: 1 },
@@ -273,7 +273,7 @@ const SALE_TYPE_OPTIONS = [
   { label: '换货', value: 3 }
 ]
 
-const dateRange = ref<[string, string]>(quickDateRange('month') as [string, string])
+const dateRange = ref<[string, string]>(quickDateRange('last7') as [string, string])
 const query = reactive({
   scheme: '',
   keyword: '',
@@ -367,7 +367,7 @@ function handleReset() {
     onlyPositiveQty: false,
     granularity: 'day'
   })
-  dateRange.value = quickDateRange('month') as [string, string]
+  dateRange.value = quickDateRange('last7') as [string, string]
   quickDate.value = 'month'
   handleSearch()
 }

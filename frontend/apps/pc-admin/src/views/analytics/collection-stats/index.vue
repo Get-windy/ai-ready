@@ -209,8 +209,8 @@ const TABS = [
   { key: 'dept', label: '按部门' }
 ]
 const activeTab = ref('staff')
-const quickDate = ref('month')
-const dateRange = ref<[string, string]>(quickDateRange('month') as [string, string])
+const quickDate = ref('last7') // 默认最近一周：不带日期会全表扫（档位与自定义仍可选）
+const dateRange = ref<[string, string]>(quickDateRange('last7') as [string, string])
 const dimName = ref('')
 const query = reactive({ dateType: 'bizDate', docType: 'ALL' })
 
@@ -393,7 +393,7 @@ function handleReset() {
   query.dateType = 'bizDate'
   query.docType = 'ALL'
   quickDate.value = 'month'
-  dateRange.value = quickDateRange('month') as [string, string]
+  dateRange.value = quickDateRange('last7') as [string, string]
   handleSearch()
 }
 function setQuickDate(key: string) {

@@ -201,12 +201,12 @@ import { useListPrint } from '@/composables/useListPrint'
 
 defineOptions({ name: 'AnalyticsBusinessAnalysis' })
 
-const quickDate = ref('month')
+const quickDate = ref('last7') // 默认最近一周：不带日期会全表扫（档位与自定义仍可选）
 /** 粒度（对标 按天/按周/按月；后端当前仅支持会计月） */
 const granularity = ref<'day' | 'week' | 'month'>('month')
 
 const query = reactive({
-  dateRange: quickDateRange('month') as [string, string],
+  dateRange: quickDateRange('last7') as [string, string],
   departmentName: '',
   handlerName: '',
   includeManualVoucher: false
@@ -419,7 +419,7 @@ function handleRefresh() {
 
 function handleReset() {
   Object.assign(query, {
-    dateRange: quickDateRange('month'),
+    dateRange: quickDateRange('last7'),
     departmentName: '',
     handlerName: '',
     includeManualVoucher: false

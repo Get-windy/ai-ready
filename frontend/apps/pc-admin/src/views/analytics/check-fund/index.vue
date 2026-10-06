@@ -276,7 +276,7 @@ const TABS = [
 ]
 const activeTab = ref('balance')
 
-const quickDate = ref('month')
+const quickDate = ref('last7') // 默认最近一周：不带日期会全表扫（档位与自定义仍可选）
 
 const DATE_TYPE_OPTIONS = [
   { label: '单据日期', value: 'bizDate' },
@@ -300,7 +300,7 @@ const FLOW_TYPE_MAP: Record<string, string> = {
 const FLOW_TYPE_OPTIONS = Object.entries(FLOW_TYPE_MAP).map(([value, label]) => ({ label, value }))
 
 const query = reactive({
-  dateRange: quickDateRange('month') as [string, string],
+  dateRange: quickDateRange('last7') as [string, string],
   dateType: 'bizDate',
   docType: undefined as string | undefined,
   account: '',
@@ -737,7 +737,7 @@ function handleRefresh() {
 
 function handleReset() {
   Object.assign(query, {
-    dateRange: quickDateRange('month'),
+    dateRange: quickDateRange('last7'),
     dateType: 'bizDate',
     docType: undefined,
     account: '',

@@ -159,8 +159,8 @@ import QuerySchemeBar from '../shared/QuerySchemeBar.vue'
 
 defineOptions({ name: 'AnalyticsTradeAnalysis' })
 
-const quickDate = ref('month')
-const dateRange = ref<[string, string] | undefined>(quickDateRange('month'))
+const quickDate = ref('last7') // 默认最近一周：不带日期会全表扫（档位与自定义仍可选）
+const dateRange = ref<[string, string] | undefined>(quickDateRange('last7'))
 
 // ═══ 粒度切换（对标表格上方三段按钮：按天 / 按周 / 按月；后端只出按日明细，周/月为真实明细的区间聚合） ═══
 const GRANULARITY_OPTIONS = [
@@ -284,7 +284,7 @@ function handleSearch() {
 
 function handleReset() {
   quickDate.value = 'month'
-  dateRange.value = quickDateRange('month')
+  dateRange.value = quickDateRange('last7')
   granularity.value = 'day'
   handleSearch()
 }

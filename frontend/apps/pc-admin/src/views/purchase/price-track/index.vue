@@ -271,8 +271,8 @@ const dateShortcuts = [
   { key: 'last3Month', label: '近三月' },
   { key: 'thisYear', label: '本年' },
 ]
-const activeShortcut = ref('thisMonth')
-const dateRange = ref<[string, string] | null>(null)
+const activeShortcut = ref('recentWeek') // 默认最近一周：不带日期会全表扫（档位与自定义仍可选）
+const dateRange = ref<[string, string] | null>([dayjs().subtract(6, 'day').format('YYYY-MM-DD'), dayjs().format('YYYY-MM-DD')])
 
 function calcRange(key: string): [string, string] {
   const now = dayjs()
@@ -766,7 +766,7 @@ const { printDialogRef, printData, handlePrint } = useListPrint({
 
 onMounted(() => {
   loadCategoryTree()
-  const range = calcRange('thisMonth')
+  const range = calcRange('recentWeek')
   dateRange.value = range
   fetchData()
 })

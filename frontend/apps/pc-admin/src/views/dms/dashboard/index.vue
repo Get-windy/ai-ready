@@ -452,7 +452,7 @@ const query = reactive<{
   channelId?: string | null
   orderType?: number | null
 }>({
-  range: 'today',
+  range: 'last7', // 默认最近一周：不带日期会全表扫（档位与自定义仍可选）
   channelId: null,
   orderType: null,
 })

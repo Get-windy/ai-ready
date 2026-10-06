@@ -554,7 +554,7 @@ function selectDateShortcut(key: string) {
     yesterday: [now.subtract(1, 'day'), now.subtract(1, 'day')],
     today: [now, now],
     thisWeek: [now.startOf('week'), now],
-    thisWeek2: [now.subtract(7, 'day'), now],
+    thisWeek2: [now.subtract(6, 'day'), now],
     thisMonth: [now.startOf('month'), now],
     lastMonth: [now.subtract(1, 'month').startOf('month'), now.subtract(1, 'month').endOf('month')],
     last3Month: [now.subtract(3, 'month'), now],

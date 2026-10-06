@@ -551,8 +551,9 @@ const handleReset = () => {
     supplierName: '',
     contractTitle: '',
     contractStatus: undefined,
-    dateStart: '',
-    dateEnd: '',
+    // 默认最近一周：不带日期会全表扫（档位与自定义仍可选）
+    dateStart: dayjs().subtract(6, 'day').format('YYYY-MM-DD'),
+    dateEnd: dayjs().format('YYYY-MM-DD'),
   })
   pagination.current = 1
   fetchData()

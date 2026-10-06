@@ -308,7 +308,7 @@ const mainTab = ref(mainTabFromQuery())
 // 薄壳入口（物流发货）挂载后再补 query，这里同步一次，保证直达落在正确阶段
 watch(() => route.query.tab, () => { mainTab.value = mainTabFromQuery() })
 const subTab = ref('byDoc')
-const dateShortcut = ref('thisWeek')
+const dateShortcut = ref('thisWeek2') // 默认最近一周：不带日期会全表扫（档位与自定义仍可选）
 // 日期默认口径统一：subtract(7) → subtract(6)（含今日共 7 天）
 const dateRange = ref<[Dayjs, Dayjs] | null>([dayjs().subtract(6, 'day'), dayjs()])
 

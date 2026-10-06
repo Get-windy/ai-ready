@@ -295,7 +295,7 @@ const searchParams = reactive<Record<string, any>>({
   hasSourceOrder: false,
 })
 
-const documentDateRange = ref<[Dayjs, Dayjs] | null>(null)
+const documentDateRange = ref<[Dayjs, Dayjs] | null>([dayjs().subtract(6, 'day'), dayjs()]) // 默认最近一周：不带日期会全表扫（档位与自定义仍可选）
 const settlementDateRange = ref<[Dayjs, Dayjs] | null>(null)
 const pagination = reactive({ current: 1, pageSize: 20, total: 0 })
 const billPagination = computed(() => ({
@@ -749,7 +749,7 @@ const handleSearch = () => {
 const handleReset = () => {
   Object.assign(searchParams, {
     dateType: 'documentDate',
-    startDate: '', endDate: '',
+    startDate: dayjs().subtract(6, 'day').format('YYYY-MM-DD'), endDate: dayjs().format('YYYY-MM-DD'),
     documentNo: '', documentType: '', warehouseName: '', customerName: '',
     receiverName: '', receiverPhone: '', shippingAddress: '',
     handlerName: '', defaultHandlerName: '', departmentName: '',
@@ -770,7 +770,7 @@ const handleReset = () => {
     itemExtPartner: undefined, itemExtStaff: undefined, itemExtDept: undefined,
     showRed: false, onlyVehicleWarehouse: false, hasSourceOrder: false,
   })
-  documentDateRange.value = null
+  documentDateRange.value = [dayjs().subtract(6, 'day'), dayjs()] // 默认最近一周：不带日期会全表扫（档位与自定义仍可选）
   settlementDateRange.value = null
   pagination.current = 1
   fetchData()
@@ -840,7 +840,7 @@ function handleCategorySelect(keys: any[]) {
 const SCHEME_PREFIX = 'sales-detail-query-scheme-'
 const queryScheme = ref('')
 const savedSchemes = ref<string[]>([])
-const quickDate = ref('')
+const quickDate = ref('lastWeek') // 默认最近一周：不带日期会全表扫（档位与自定义仍可选）
 
 /** 载入已保存的查询方案名称（与保存共用同一存储前缀） */
 function loadSavedSchemes() {
@@ -927,12 +927,12 @@ function setQuickDate(key: string) {
     case 'yesterday': start = now.subtract(1, 'day'); end = now.subtract(1, 'day'); break
     case 'today': start = now; end = now; break
     case 'week': start = now.startOf('week'); end = now; break
-    case 'lastWeek': start = now.subtract(7, 'day'); end = now; break
+    case 'lastWeek': start = now.subtract(6, 'day'); end = now; break
     case 'month': start = now.startOf('month'); end = now; break
     case 'lastMonth': start = now.subtract(1, 'month').startOf('month'); end = now.subtract(1, 'month').endOf('month'); break
     case 'last3Month': start = now.subtract(3, 'month'); end = now; break
     case 'year': start = now.startOf('year'); end = now; break
-    default: start = now.subtract(7, 'day'); end = now
+    default: start = now.subtract(6, 'day'); end = now
   }
   documentDateRange.value = [start, end]
   searchParams.startDate = start.format('YYYY-MM-DD')

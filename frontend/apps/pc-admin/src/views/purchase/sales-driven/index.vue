@@ -490,7 +490,7 @@ const quickDates = [
   { key: 'thisYear', label: '本年' },
 ]
 
-const documentDateRange = ref<[Dayjs, Dayjs] | null>(null)
+const documentDateRange = ref<[Dayjs, Dayjs] | null>([dayjs().subtract(6, 'day'), dayjs()]) // 默认最近一周：不带日期会全表扫（档位与自定义仍可选）
 const shipDateRange = ref<[Dayjs, Dayjs] | null>(null)
 
 function setQuickDate(key: string) {
@@ -502,7 +502,7 @@ function setQuickDate(key: string) {
     case 'yesterday': start = end = today.subtract(1, 'day'); break
     case 'today': start = end = today; break
     case 'thisWeek': start = today.startOf('week'); end = today; break
-    case 'lastWeek': start = today.subtract(7, 'day'); end = today; break
+    case 'lastWeek': start = today.subtract(6, 'day'); end = today; break
     case 'thisMonth': start = today.startOf('month'); end = today; break
     case 'lastMonth': start = today.subtract(1, 'month').startOf('month'); end = today.subtract(1, 'month').endOf('month'); break
     case 'last3Months': start = today.subtract(3, 'month'); end = today; break
@@ -517,8 +517,9 @@ function setQuickDate(key: string) {
 
 // ═══ 搜索参数 ═══
 const searchParams = reactive({
-  dateStart: '',
-  dateEnd: '',
+  // 默认最近一周：不带日期会全表扫（档位与自定义仍可选）
+  dateStart: dayjs().subtract(6, 'day').format('YYYY-MM-DD'),
+  dateEnd: dayjs().format('YYYY-MM-DD'),
   orderNo: '',
   saleType: undefined as number | undefined,
   generationMethod: '',

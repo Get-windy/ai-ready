@@ -369,7 +369,7 @@ const quickDates = [
   { key: 'last3Month', label: '近三月' },
   { key: 'year', label: '本年' },
 ]
-const quickDate = ref('last3Month')
+const quickDate = ref('lastWeek') // 默认最近一周：不带日期会全表扫（档位与自定义仍可选）
 const queryScheme = ref('')
 
 // ═══ 状态 ═══
@@ -384,7 +384,7 @@ const searchActionRef = ref<HTMLElement | null>(null)
 const { span: actionSpan } = useAutoGridSpan(searchActionRef, searchGridRef)
 
 // ═══ 搜索条件（三视图共用过滤口径） ═══
-const dateRange = ref<[Dayjs, Dayjs] | null>([dayjs().subtract(3, 'month'), dayjs()])
+const dateRange = ref<[Dayjs, Dayjs] | null>([dayjs().subtract(6, 'day'), dayjs()]) // 默认最近一周：不带日期会全表扫（档位与自定义仍可选）
 const search = reactive({
   docNo: '',
   partnerName: '',
@@ -829,12 +829,12 @@ function setQuickDateRange(key: string) {
     case 'yesterday': start = now.subtract(1, 'day'); end = now.subtract(1, 'day'); break
     case 'today': start = now; end = now; break
     case 'week': start = now.startOf('week'); end = now; break
-    case 'lastWeek': start = now.subtract(7, 'day'); end = now; break
+    case 'lastWeek': start = now.subtract(6, 'day'); end = now; break
     case 'month': start = now.startOf('month'); end = now; break
     case 'lastMonth': start = now.subtract(1, 'month').startOf('month'); end = now.subtract(1, 'month').endOf('month'); break
     case 'last3Month': start = now.subtract(3, 'month'); end = now; break
     case 'year': start = now.startOf('year'); end = now; break
-    default: start = now.subtract(3, 'month'); end = now
+    default: start = now.subtract(6, 'day'); end = now
   }
   dateRange.value = [start, end]
 }

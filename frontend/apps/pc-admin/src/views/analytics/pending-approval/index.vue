@@ -260,7 +260,7 @@ defineOptions({ name: 'AnalyticsPendingApproval' })
 
 const router = useRouter()
 
-const quickDate = ref('month')
+const quickDate = ref('last7') // 默认最近一周：不带日期会全表扫（档位与自定义仍可选）
 
 /** 查询态（逐项对应对标 12 项查询条件） */
 const query = reactive({
@@ -274,8 +274,8 @@ const query = reactive({
   accountPeriodDays: undefined as number | undefined,
   warehouseName: '',
   region: '',
-  startDate: quickDateRange('month')[0],
-  endDate: quickDateRange('month')[1]
+  startDate: quickDateRange('last7')[0],
+  endDate: quickDateRange('last7')[1]
 })
 
 /** 金额排序态（对标「金额」列可排序） */

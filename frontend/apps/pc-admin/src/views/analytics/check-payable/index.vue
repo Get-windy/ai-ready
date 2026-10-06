@@ -278,7 +278,7 @@ defineOptions({ name: 'AnalyticsCheckPayable' })
 
 const router = useRouter()
 
-const quickDate = ref('month')
+const quickDate = ref('last7') // 默认最近一周：不带日期会全表扫（档位与自定义仍可选）
 
 /** 日期类型下拉（对标实测默认「单据日期」） */
 const DATE_TYPE_OPTIONS = [
@@ -288,7 +288,7 @@ const DATE_TYPE_OPTIONS = [
 
 /** 查询态（对标：日期范围 + 日期类型 + 结算单位 + 部门 + 经手人 + 3 个勾选项） */
 const query = reactive({
-  dateRange: quickDateRange('month') as [string, string],
+  dateRange: quickDateRange('last7') as [string, string],
   dateType: 'bizDate',
   partnerName: '',
   departmentName: '',
@@ -489,7 +489,7 @@ function handleRefresh() {
 
 function handleReset() {
   Object.assign(query, {
-    dateRange: quickDateRange('month'),
+    dateRange: quickDateRange('last7'),
     dateType: 'bizDate',
     partnerName: '',
     departmentName: '',

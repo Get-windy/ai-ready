@@ -200,7 +200,7 @@ defineOptions({ name: 'AnalyticsBusinessHistory' })
 
 const router = useRouter()
 
-const quickDate = ref('month')
+const quickDate = ref('last7') // 默认最近一周：不带日期会全表扫（档位与自定义仍可选）
 
 /** 查询态（逐项对应对标 9 项查询条件 + 「显示红冲」勾选） */
 const query = reactive({
@@ -211,8 +211,8 @@ const query = reactive({
   handlerName: '',
   departmentName: '',
   includeReversed: false,
-  startDate: quickDateRange('month')[0],
-  endDate: quickDateRange('month')[1]
+  startDate: quickDateRange('last7')[0],
+  endDate: quickDateRange('last7')[1]
 })
 
 const sortState = reactive({ field: 'bizDate', order: 'desc' })

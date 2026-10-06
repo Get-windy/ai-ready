@@ -169,11 +169,12 @@ import { useListPrint } from '@/composables/useListPrint'
 
 defineOptions({ name: 'AnalyticsStaffCommission' })
 
-/** 时间快捷段（对标实测 7 段：昨日/今日/本周/上周/本月/上月/近三月，**不含**近一周、本年） */
+/** 时间快捷段（对标实测 7 段 + 全站统一的「近一周」：昨日/今日/本周/近一周/上周/本月/上月/近三月，不含本年） */
 const QUICK_DATES_7 = [
   { key: 'yesterday', label: '昨日' },
   { key: 'today', label: '今日' },
   { key: 'week', label: '本周' },
+  { key: 'last7', label: '近一周' },
   { key: 'lastWeek', label: '上周' },
   { key: 'month', label: '本月' },
   { key: 'lastMonth', label: '上月' },
@@ -203,6 +204,9 @@ function quickRange(key: string): [string, string] {
       const day = now.getDay() === 0 ? 7 : now.getDay()
       return [fmt(new Date(y, m, now.getDate() - day + 1)), fmt(now)]
     }
+    case 'last7':
+      // 默认最近一周：不带日期会全表扫（档位与自定义仍可选）
+      return [fmt(new Date(y, m, now.getDate() - 6)), fmt(now)]
     case 'lastWeek': {
       const day = now.getDay() === 0 ? 7 : now.getDay()
       const thisMonday = new Date(y, m, now.getDate() - day + 1)
@@ -220,8 +224,8 @@ function quickRange(key: string): [string, string] {
   }
 }
 
-const quickDate = ref('month')
-const dateRange = ref<[string, string] | null>(quickRange('month'))
+const quickDate = ref('last7') // 默认最近一周：不带日期会全表扫（档位与自定义仍可选）
+const dateRange = ref<[string, string] | null>(quickRange('last7'))
 const query = reactive({ keyword: '' })
 
 const loading = ref(false)
@@ -289,7 +293,7 @@ function handleRefresh() {
 
 function handleReset() {
   quickDate.value = 'month'
-  dateRange.value = quickRange('month')
+  dateRange.value = quickRange('last7')
   query.keyword = ''
   return handleSearch()
 }

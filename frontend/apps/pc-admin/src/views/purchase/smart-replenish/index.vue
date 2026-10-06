@@ -225,15 +225,16 @@ const selectedCategoryId = ref<string | number>('__all__')
 
 // ═══ 搜索参数 ═══
 const minPlanOp = ref('>=')
-const dateRange = ref<[Dayjs, Dayjs] | null>(null)
+const dateRange = ref<[Dayjs, Dayjs] | null>([dayjs().subtract(6, 'day'), dayjs()]) // 默认最近一周：不带日期会全表扫（档位与自定义仍可选）
 const searchParams = reactive({
   stockDays: 0,
   productKeyword: '',
   warehouseId: undefined as number | undefined,
   supplierName: '',
   minPlanQty: undefined as number | undefined,
-  startDate: '',
-  endDate: '',
+  // 默认最近一周：不带日期会全表扫（档位与自定义仍可选）
+  startDate: dayjs().subtract(6, 'day').format('YYYY-MM-DD'),
+  endDate: dayjs().format('YYYY-MM-DD'),
 })
 const warehouseOptions = ref<{ label: string; value: number }[]>([])
 
