@@ -212,6 +212,13 @@ public class Party {
     /** 初始积分 */
     private Integer memberInitialPoints;
 
+    /**
+     * 真实建档日期（外链同步自源系统的 createtime，见 V11.611.0 加列）。
+     * ⚠️ 别用 createTime 代替它：createTime 是"这行写进我们库的时刻"，外链同步批量导入时
+     * 同一批会挤在同一个时间戳上（实测单值最多 2223 行），按它筛"新增日期"筛到的是导入批次。
+     */
+    private LocalDateTime establishTime;
+
     @TableField(fill = FieldFill.INSERT)
     private Long createBy;
 

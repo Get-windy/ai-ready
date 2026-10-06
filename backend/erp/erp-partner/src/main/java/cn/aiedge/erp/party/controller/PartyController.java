@@ -110,7 +110,13 @@ public class PartyController {
             );
         }
         wrapper.eq(Party::getDeleted, 0);
-        wrapper.orderByDesc(Party::getCreateTime);
+        // 排序按「真实建档日期」而非 create_time：
+        //   · create_time 是**入库时刻**——外链同步批量导入时同一批挤在同一个时间戳上
+        //     （该租户实测 5146 行只落在 941 个时间戳上、单值最多 2223 行），按它排既是"按导入批次"、
+        //     又因大量并列而**不稳定**（翻页会重复/漏行）；
+        //   · establish_time 是源系统真实建档日期（未同步到该列的行回落 create_time）；
+        //   · 末尾再挂 id 做确定性次级键，保证同值行也有稳定次序。
+        wrapper.last("ORDER BY COALESCE(establish_time, create_time) DESC, id DESC");
         
         Page<Party> result = partyService.page(page, wrapper);
         PageResult<Party> pageResult = new PageResult<>();

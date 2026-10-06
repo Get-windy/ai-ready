@@ -27,6 +27,9 @@
       <template v-else-if="column.dataIndex === 'active'">
         <a-switch :checked="record.active === 1" checked-children="启用" un-checked-children="停用" size="small" @change="(checked: boolean) => toggleActive(record, checked)" />
       </template>
+      <template v-else-if="column.dataIndex === 'establishTime'">
+        {{ regTime(record) }}
+      </template>
       <template v-else-if="column.key === 'action'">
         <a-space>
           <a @click="openView(record)">查看</a>
@@ -83,7 +86,7 @@
           <a-descriptions-item label="积分">{{ detailData.points ?? 0 }}</a-descriptions-item>
           <a-descriptions-item label="累计消费">¥{{ formatMoney(detailData.totalSpent) }}</a-descriptions-item>
           <a-descriptions-item label="累计积分">{{ detailData.totalPoints ?? 0 }}</a-descriptions-item>
-          <a-descriptions-item label="注册时间">{{ detailData.createTime }}</a-descriptions-item>
+          <a-descriptions-item label="注册时间">{{ regTime(detailData) }}</a-descriptions-item>
           <a-descriptions-item label="状态">
             <a-tag :color="detailData.active === 1 ? 'green' : 'default'">{{ detailData.active === 1 ? '启用' : '停用' }}</a-tag>
           </a-descriptions-item>
@@ -152,7 +155,8 @@ const columns: any[] = [
   { title: '累计积分', dataIndex: 'totalPoints', key: 'totalPoints', width: 100, align: 'right' },
   { title: '生日', dataIndex: 'birthday', key: 'birthday', width: 110 },
   { title: '状态', dataIndex: 'active', key: 'active', width: 80 },
-  { title: '注册时间', dataIndex: 'createTime', key: 'createTime', width: 150 },
+  // 注册时间取「真实建档日期」establishTime；外链同步批量导入的行 createTime 是入库时刻，不代表注册时间
+  { title: '注册时间', dataIndex: 'establishTime', key: 'establishTime', width: 150 },
   { title: '操作', key: 'action', width: 140, fixed: 'right' }
 ]
 
@@ -169,6 +173,12 @@ function genderText(val: number | undefined): string {
 
 function formatMoney(val: number | null | undefined): string {
   return (val ?? 0).toLocaleString('zh-CN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
+}
+
+/** 注册时间＝真实建档日期 establishTime；外链同步的行 createTime 只是入库时刻，故回落顺序不可颠倒 */
+function regTime(row: any): string {
+  const v = row?.establishTime || row?.createTime
+  return v ? dayjs(v).format('YYYY-MM-DD HH:mm') : '-'
 }
 
 function fetcher(params: Record<string, any>) {

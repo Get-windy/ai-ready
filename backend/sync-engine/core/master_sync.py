@@ -159,6 +159,9 @@ TARGETS: Dict[str, Tuple[str, str, List[Tuple[str, str]]]] = {
         ("accountno", "bank_account"), ("fax", "fax"),
         ("legalperson", "legal_person"), ("memo", "remark"),
         ("email", "email"), ("website", "website"),
+        # 与「客户」同源字段、同处置：源系统 createtime = 真实建档日期
+        # （我方 create_time 只是入库时刻，批量导入会挤在同一个时间戳上）
+        ("createtime", "establish_time"),
     ]),
     # 物流公司：与客户/供应商同落 biz_party，身份换成 LOGISTICS
     "logistics": ("biz_party", "party_code", [
@@ -167,6 +170,8 @@ TARGETS: Dict[str, Tuple[str, str, List[Tuple[str, str]]]] = {
         ("taxno", "tax_number"), ("bankname", "bank_name"),
         ("accountno", "bank_account"), ("fax", "fax"),
         ("memo", "remark"), ("email", "email"),
+        # 同上：真实建档日期（源 createtime）→ establish_time
+        ("createtime", "establish_time"),
     ]),
     # 商品品牌
     "brand": ("erp_product_brand", "brand_name", [
