@@ -478,3 +478,43 @@ NODE_PATH="i:/AI-Ready/frontend/node_modules" node tools/ql361-sale-outbound-loc
 1. **表层**：全站 30+ 处按钮没有按状态门控、10+ 处删除接口服务端零校验、多处删除不级联 → 已过账数据可被改/删（部分已产生孤儿数据）。
 2. **结构层**：按钮可用性没有单一来源——ql361 用**服务端 `can*` 能力集**统一驱动，本系统把它复制成了 300+ 个页面里的 `status === x` 判断。补 `v-if` 只能治标。
 
+
+---
+
+## 十一、2026-10-06 复测（本报告多数条目已过时，以本节为准）
+
+用同一扫描器（`tools/audit-bill-button-gating.py`）在**当前树**重跑，结果与本报告正文差异很大，
+说明正文的现状列已过时（上一次复测见 `docs/audit-20260930/16-修复进度.md`）：
+
+| 指标 | 报告正文 | 2026-10-06 实测 |
+|---|---|---|
+| actionCell 内按钮总数 | 728 | **725** |
+| 完整条件链为空 | 132 | **128** |
+| ① 流程类无条件 | 5 页 | **2 页** |
+
+### 11.1 流程类：已收敛到 2 页，且都是"可接受"
+
+- `admin/data/sync/index.vue`「执行」——数据同步任务，无单据状态机；
+- `set/accounting-period/index.vue`——按钮文案随 `status` 反转的双态切换。
+
+报告正文点名的 `sales/outbound`（P0「审核」）、`sales/order-center`「发货」、`analytics/pending-approval`「审核」
+**已不再是无条件按钮**。其中 `sales/outbound` 已改为：文案"查看"与行为一致 + 修改/删除由服务端
+`GET /status-machine` 能力集驱动（`canDo()`），即**该页已是"单一来源"的正例样板**。
+
+### 11.2 CRUD 类：18 页 / 33 按钮，但绝大多数**不该改**
+
+其中档案/主数据页（`system/dict|position`、`dms/channel|rider|route`、`md/*`、`agreement/term-option`、
+`admin/data/backup|sync`、`quality/standard`、`purchase/price-track` 等）无"已过账"语义，
+删除/修改随时可用属业界常态（约束应由后端"被引用保护"承担）。`md/product-price` 页面**没有 status 字段**。
+
+### 11.3 真正待判定的只剩 4 页（均需产品/状态机确认，**不要猜着补 v-if**）
+
+| 页面 | 无条件按钮 | 待确认的问题 |
+|---|---|---|
+| `views/dispatch/dispatch-order/index.vue` | 删除 | 同页「取消」限 `status∈[0,1]`，删除是否也该限？已派单/已签收可否删？ |
+| `views/workflow/designer/index.vue` | 删除 | 已发布/有在途实例的流程定义可否删？ |
+| `views/set/initial-finance/index.vue` | 删除、编辑 | 目标年度关账后，期初记录是否还允许改删？ |
+| `views/md/product-price/index.vue` | 修改、删除 | 价格有"生效/审批"语义，但页面无 status 字段——语义落在哪里？ |
+
+> 提醒：本仓 **`status` 语义逐表不同**（甚至同名字段"0=启用"vs"1=启用"相反）。补门控前必须先确认
+> 该表 status 的取值含义，否则会做出"给客户档案加过账门控"式的错判。

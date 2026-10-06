@@ -324,3 +324,12 @@ Get-CimInstance Win32_Process -Filter "name='node.exe'" |
 
 存量不一致由 `tools/audit-pagination-params.py --check` 看守（已接入 `tools/run-gates.sh`）；
 基线 `tools/pagination-params-baseline.txt` **只许缩不许涨**，清理一处就删一行。
+
+---
+
+## 十一、文档地图（2026-10-06 起）
+
+- **审计/方案报告一律放 `docs/reports/`**，不要再堆到仓库根目录；索引入口
+  [`docs/REPORTS-INDEX.md`](docs/REPORTS-INDEX.md)（分「主文档 / 未完项 / 历史归档」三档），
+  新增或归档一份就在这里挂一行。
+- 工具脚本清单与「一次性脚本/快照候选」见 `tools/MANIFEST.md`（由 `tools/gen-tools-manifest.py` 生成）。
