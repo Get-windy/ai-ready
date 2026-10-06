@@ -804,7 +804,8 @@ const createTypeModalVisible = ref(false)
   }
 
   function getWeekRange(): [string, string] {
-    const start = dayjs().startOf('week').add(1, 'day').format('YYYY-MM-DD')
+    // 修正：全局 dayjs 为 zh-cn（周一起始），原 +1 天把起点算成周二，与下方 isThisWeek（按周一）自相矛盾
+    const start = dayjs().startOf('week').format('YYYY-MM-DD')
     const end = dayjs().format('YYYY-MM-DD')
     return [start, end]
   }

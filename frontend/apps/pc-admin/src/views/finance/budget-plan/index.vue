@@ -643,7 +643,8 @@ function setQuickDate(key: string) {
     case 'yesterday': start = now.subtract(1, 'day'); end = now.subtract(1, 'day'); break
     case 'today': start = now; end = now; break
     case 'week': start = now.startOf('week'); end = now; break
-    case 'lastWeek': start = now.subtract(7, 'day'); end = now; break
+    // 修正：原为 subtract(7,'day')（8 天窗口），与「近一周」文案不符；改为 7 天（含今日）
+    case 'lastWeek': start = now.subtract(6, 'day'); end = now; break
     case 'month': start = now.startOf('month'); end = now; break
     case 'lastMonth': start = now.subtract(1, 'month').startOf('month'); end = now.subtract(1, 'month').endOf('month'); break
     case 'last3Month': start = now.subtract(3, 'month'); end = now; break

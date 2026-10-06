@@ -232,7 +232,8 @@ function handlePageChange(page: number, size: number) {
 function handleReset() {
   Object.assign(query, { scheme: '', customerName: '', dateType: 'bizDate', showHierarchy: false, categoryName: '', categoryIds: '' })
   dateRange.value = quickDateRange('last7') as [string, string]
-  quickDate.value = 'month'
+  // 修正：重置后按钮高亮「本月」但区间是近一周，默认档位为 last7，二者应对齐
+  quickDate.value = 'last7'
   selectedCategoryId.value = '0'
   currentPath.value = categoryRootPath.value
   handleSearch()

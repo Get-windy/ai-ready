@@ -293,7 +293,8 @@ function calcRange(key: string): [string, string] {
   switch (key) {
     case 'yesterday': return [now.subtract(1, 'day').format('YYYY-MM-DD'), now.subtract(1, 'day').format('YYYY-MM-DD')]
     case 'today': return [now.format('YYYY-MM-DD'), now.format('YYYY-MM-DD')]
-    case 'thisWeek': return [now.startOf('week').add(1, 'day').format('YYYY-MM-DD'), now.format('YYYY-MM-DD')]
+    // 修正：全局 dayjs 为 zh-cn（周一起始），再 +1 天起点落到周二、漏掉周一
+    case 'thisWeek': return [now.startOf('week').format('YYYY-MM-DD'), now.format('YYYY-MM-DD')]
     case 'recentWeek': return [now.subtract(6, 'day').format('YYYY-MM-DD'), now.format('YYYY-MM-DD')]
     case 'thisMonth': return [now.startOf('month').format('YYYY-MM-DD'), now.format('YYYY-MM-DD')]
     case 'lastMonth': return [now.subtract(1, 'month').startOf('month').format('YYYY-MM-DD'), now.subtract(1, 'month').endOf('month').format('YYYY-MM-DD')]
