@@ -518,3 +518,12 @@ NODE_PATH="i:/AI-Ready/frontend/node_modules" node tools/ql361-sale-outbound-loc
 
 > 提醒：本仓 **`status` 语义逐表不同**（甚至同名字段"0=启用"vs"1=启用"相反）。补门控前必须先确认
 > 该表 status 的取值含义，否则会做出"给客户档案加过账门控"式的错判。
+
+### 11.4 2026-10-06 续：4 页已全部定性（2 修 / 2 无需改）
+
+按对标文档逐页核对（详见 `docs/reports/module-map-and-tenant-ignore-audit-20261006.md` §三）：
+
+- `dispatch-order` 删除：文档《配送单开发文档》§5.2-7「仅 0/1/7 可删」⇒ **已修**（前端补 `v-if`；后端本有枚举守卫）；
+- `initial-finance` 编辑/删除：文档《财务期初开发文档》「该年度存在任一开启期间即可编辑」⇒ **已修**（`:disabled="!yearEditable"` + tooltip）；
+- `product-price`：文档 4 子标签全文**无 status/审批/生效**（"审批"是另一页）⇒ **无需改**；
+- `workflow/designer`：删除的权威守卫是「有实例引用→400」（后端 `WorkflowController.java:168` 已实现），**非状态门控** ⇒ **无需改**。

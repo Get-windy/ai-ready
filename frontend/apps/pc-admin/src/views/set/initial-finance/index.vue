@@ -289,22 +289,35 @@
 
               <!-- 行操作：编辑（弹窗，走 PUT /update）/ 删除（逻辑删除） -->
               <template #actionCell="{ record }">
+                <!-- 关账保护：生效年度已全部关账时禁改/删。口径见对标文档《财务期初开发文档》
+                     （该年度存在任一开启期间即可编辑，全部关闭即禁止），后端 assertPeriodEditable
+                     对增/改/删均硬校验；此处不挡会变成「点了被 400 拒」 -->
                 <a-space :size="0">
-                  <a-button
-                    type="link"
-                    size="small"
-                    @click="openEdit(record)"
-                  >
-                    编辑
-                  </a-button>
-                  <a-button
-                    type="link"
-                    size="small"
-                    danger
-                    @click="handleDelete(record)"
-                  >
-                    删除
-                  </a-button>
+                  <a-tooltip :title="yearEditable ? null : yearBlockReason" placement="bottom">
+                    <span>
+                      <a-button
+                        type="link"
+                        size="small"
+                        :disabled="!yearEditable"
+                        @click="openEdit(record)"
+                      >
+                        编辑
+                      </a-button>
+                    </span>
+                  </a-tooltip>
+                  <a-tooltip :title="yearEditable ? null : yearBlockReason" placement="bottom">
+                    <span>
+                      <a-button
+                        type="link"
+                        size="small"
+                        danger
+                        :disabled="!yearEditable"
+                        @click="handleDelete(record)"
+                      >
+                        删除
+                      </a-button>
+                    </span>
+                  </a-tooltip>
                 </a-space>
               </template>
             </BillDetailTable>

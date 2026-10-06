@@ -20,6 +20,7 @@
 | `CLEANUP_RECHECK_20260930.md` | 上一轮清理的复检 | 结论已由 EXECUTION 承接 |
 | `FINANCE_PERMISSION_PLAN_20260927.md` | 财务权限归层方案 | 计划 |
 | `CI-SMOKE-TRIAGE-20261006.md` | 可 CI 的冒烟/回归集分诊（139 个 e2e 脚本为何进不了 CI） | 结论：需先做可移植化 + CI 测试账号 |
+| `module-map-and-tenant-ignore-audit-20261006.md` | 模块映射 7 项红定性 + 忽略清单 10 张表三分类 + 4 页状态按钮处置 | 含待批准的修数 SQL（前缀表脏行） |
 
 ## 三、历史归档（结论多已落地或已被取代）
 

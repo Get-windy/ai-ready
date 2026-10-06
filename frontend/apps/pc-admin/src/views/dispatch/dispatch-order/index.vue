@@ -418,7 +418,11 @@
                   >
                     取消
                   </a-button>
+                  <!-- 删除：仅 待分配(0)/已分配(1)/已取消(7) 可删。
+                       口径来自对标文档《配送单开发文档》§5.2-7「仅 0/1/7 可删，已进入配送执行返回 400」，
+                       后端 TaskService.delete 已用 TaskStatusEnum 硬校验；此处不挡会变成「点了被 400 拒」 -->
                   <a-button
+                    v-if="[0, 1, 7].includes(record.status)"
                     type="link"
                     size="small"
                     danger
