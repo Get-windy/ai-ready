@@ -91,8 +91,11 @@ public class SalesDetailQueryController {
         if (queryDTO.getCurrent() == null || queryDTO.getCurrent() <= 0) {
             queryDTO.setCurrent(1L);
         }
+        // size 兜底：为空补默认 20；超过 500 收敛到 500，防止前端传超大 size 一次拉爆
         if (queryDTO.getSize() == null || queryDTO.getSize() <= 0) {
             queryDTO.setSize(20L);
+        } else if (queryDTO.getSize() > 500L) {
+            queryDTO.setSize(500L);
         }
         return salesDetailQueryService.pageDetail(queryDTO);
     }

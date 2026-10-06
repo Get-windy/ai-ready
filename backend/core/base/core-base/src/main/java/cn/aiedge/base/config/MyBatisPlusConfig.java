@@ -465,7 +465,19 @@ public class MyBatisPlusConfig {
         }));
 
         // 分页插件（放在租户插件之后：count 语句同时带租户条件，total 与 records 口径一致）
-        interceptor.addInnerInterceptor(new PaginationInnerInterceptor(DbType.POSTGRE_SQL));
+        //
+        // maxLimit 是"单页兜底上限"：不设它时，前端传 size=999999 会被翻译成 LIMIT 999999、等同于放行全表。
+        //
+        // ⚠️ 取值为什么是 10000 而不是更小的 500（2026-10-06）：
+        //   全站前端仍有不少页面按 999/1000/2000/5000/9999/10000 调 page 接口（导出、全选、
+        //   voucher / hr / stock 等）。maxLimit 的裁剪是**静默**的 —— 取 500 会让这些调用只拿到
+        //   前 500 行、**悄悄丢数据**，比"一次查得多"更危险。故先取 10000（覆盖现有最大用法）
+        //   把"无限放大"这道口子堵上；后续应把那些依赖大 pageSize 的页面改成翻页循环
+        //   （参照 views/admin/data/sync/index.vue 的做法）或走专门的非分页导出接口，
+        //   等它们都改完，再把这里收紧到 500 之类的合理值。
+        PaginationInnerInterceptor paginationInterceptor = new PaginationInnerInterceptor(DbType.POSTGRE_SQL);
+        paginationInterceptor.setMaxLimit(10000L);
+        interceptor.addInnerInterceptor(paginationInterceptor);
 
         // 乐观锁插件（支持 @Version 注解）
         interceptor.addInnerInterceptor(new OptimisticLockerInnerInterceptor());

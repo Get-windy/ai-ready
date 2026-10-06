@@ -44,6 +44,10 @@ public class AccountDeliveryServiceImpl implements AccountDeliveryService {
 
         long current = query.getCurrent() != null ? query.getCurrent() : 1;
         long size = query.getSize() != null ? query.getSize() : 20;
+        // size 兜底上限 500，防止前端传超大 size 一次拉爆（本方法为内存分页，仅能限制单次返回量）
+        if (size > 500) {
+            size = 500;
+        }
         long total = all.size();
         int from = (int) Math.min(total, (current - 1) * size);
         int to = (int) Math.min(total, from + size);
