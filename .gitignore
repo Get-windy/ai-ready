@@ -29,8 +29,6 @@ Thumbs.db
 # Logs
 logs/
 *.log
-logs
-logs/
 
 # Database
 *.db
@@ -113,6 +111,9 @@ backend/cn/
 tool-results/
 # 后端运行时日志（含真实手机号/外部账号，不入库）
 runtime-logs/
+# 运行期临时残留（非源码）：实时运行目录、vite 配置时间戳临时文件
+.realtime-run/
+*.timestamp-*.mjs
 # 统一日志根 app.log.root（dev 默认 backend/log；见 logback-spring.xml 与 base/log/LogDirectoryInitializer）
 # ⚠️ 必须**锚定**为 /backend/log/：用裸的 `log/` 会连源码目录一起忽略
 #    （如 frontend/apps/pc-admin/src/views/admin/monitor/log/ 与各 views/*/log/）。
