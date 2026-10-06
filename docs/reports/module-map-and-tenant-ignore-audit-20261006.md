@@ -15,15 +15,16 @@
 
 **修脚本后**：`PASS=49 FAIL=0`。
 
-**建议修数（待批准，属 `sys_*` 配置数据）**：
+**修数（已执行，2026-10-06）**：走正式迁移 `V11.612.0__Cleanup_Stale_Sync_Prefix_Row.sql`（幂等），
+并对当前 devdb 执行了同一条语句（updated 1 行）：
 
 ```sql
--- V11.606.0 拆 sync 模块时漏清的旧前缀行；留着会让"前缀兜底"对 system:dataimport:* 指向 settings
-UPDATE sys_module_permission SET deleted = 1
+UPDATE sys_module_permission SET deleted = 1, update_time = NOW()
  WHERE module_code = 'settings' AND permission_prefix = 'system:dataimport:' AND tenant_id = 0 AND deleted = 0;
 ```
 
-> 修完 `system:dataimport:` 只剩 `sync` 一条，前缀表恢复自洽。
+> 执行后 `system:dataimport:` 只剩 `sync` 一条（deleted=0），前缀表恢复自洽；
+> `verify-module-mapping.cjs` 的 ℹ️ 歧义提示随之消失。
 
 ## 二、忽略清单里被点名的 10 张表：机械三分类
 
@@ -58,6 +59,22 @@ UPDATE sys_module_permission SET deleted = 1
 
 > 结论：把 10 张一并称为"跨租户可见风险面"是**估算、不是证据**。准确说法是：
 > 6 张属"共享层设计 + 个别租户行"（需按读路径判定），4 张属"纯租户数据却登记忽略"（候选移出，需先核读路径）。
+
+### 2.1 4 张"无 0 行"表的读路径核查结果与处置（2026-10-06）
+
+| 表 | 核查结论 | 处置 |
+|---|---|---|
+| `sys_role_menu` | 全库 3 行 `tenant_id` 全为 1、只属超管 `role_id=1` ⇒ 是**租户内**的「角色-菜单」边，不是平台级参考数据（本表**没有** 0 行） | ✅ **已移出**忽略清单 → 门禁风险面由 10 张降为 **9 张** |
+| `sys_permission_template` | 平台侧按**显式传入的 tenantId** 查（`/page` 必填 tenantId）；`getSystemTemplates()` 不带租户条件读系统模板 | ❌ 保留（移出必坏） |
+| `sys_project_config` | 存在对 `tenant_id=0`（平台默认行）的**回落读**，以及按任意 tenantId 的显式读 | ❌ 保留 |
+| `sys_user_tenant` | 「用户↔企业」关系表，登录/切换租户要跨租户读（`selectTenantsByUserId`） | ❌ 保留（关系表本性跨租户） |
+
+> 移出 `sys_role_menu` 前已逐条核对读路径：`SysMenuMapper.selectMenuIdsByRoleIds` / `selectMenusByIds` 本就有
+> `@InterceptorIgnore`（不受影响）；`selectMenusByUserId`、两处 `selectMenuIdsByRoleId`（SysMenuMapper/SysRoleMapper）
+> 无注解，但它们都按"会话租户自己的 role/user"读，加上 tenant 条件正是期望行为；
+> `PermissionAuditAspect` / `DatabaseInitializer` 走原生 JDBC，不经拦截器。
+> 影响面：本租户会话照常读到自己的边；其它租户会话读不到超管的 3 行（此前可读，属跨租户可见）；超管经
+> `isTenantScopeExempt()` 仍全局可视。
 
 ## 三、状态按钮 4 页的处置（有文档依据，不再靠猜）
 
