@@ -29,9 +29,9 @@ public class BudgetExecutionQuery {
     /** 是否仅看预警（执行进度 >= 90%） */
     private Boolean warningOnly;
 
-    /** 页码，从 0 开始 */
-    private int page = 0;
+    /** 页码，1 基（与全仓其它分页接口口径一致） */
+    private int pageNum = 1;
 
     /** 每页大小 */
-    private int size = 20;
+    private int pageSize = 20;
 }

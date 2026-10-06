@@ -689,7 +689,8 @@ async function loadExtraOptions() {
     departmentOptions.value = []
   }
   try {
-    const res: any = await accountSubjectApi.getList({ pageSize: 999 })
+    // /subject/list 是全量接口（不分页），pageSize 本来就会被忽略，故不传
+    const res: any = await accountSubjectApi.getList()
     const body = res?.data ?? res
     const list = Array.isArray(body) ? body : (body?.records || [])
     subjectOptions.value = list.map((s: any) => ({

@@ -594,13 +594,12 @@ const loadData = async () => {
       keyword: searchFilters.keyword || undefined,
       fiscalYear: searchFilters.fiscalYear || undefined,
       status: searchFilters.status || undefined,
-      pageNum: pagination.value.current - 1,
+      pageNum: pagination.value.current,
       pageSize: pagination.value.pageSize,
     })
-    if (res.code === 200) {
-      tableData.value = res.records || []
-      pagination.value.total = res.total || 0
-    }
+    // 响应拦截器已解包：此处拿到的是后端 data（分页对象），不能再判 code/success
+    tableData.value = (res as any)?.records || []
+    pagination.value.total = Number((res as any)?.total) || 0
   } catch {
     hasError.value = true
     console.warn('[预算模板] 加载数据失败')
@@ -658,9 +657,10 @@ const handleAdd = () => {
 
 const handleEdit = async (record: BudgetTemplate) => {
   try {
-    const res = await budgetTemplateApi.getById(record.id)
-    if (res.code === 200) {
-      const d = res.data
+    // 响应拦截器已解包：res 即详情对象，不能再判 code / 取 .data
+    const res: any = await budgetTemplateApi.getById(record.id)
+    const d = res
+    if (d) {
       formData.id = d.id
       formData.templateCode = d.templateCode
       formData.templateName = d.templateName
@@ -784,15 +784,14 @@ async function handleExport() {
     const PAGE_SIZE = 500
     const MAX_PAGES = 20
     const data: BudgetTemplate[] = []
-    // 后端该接口读取的是 page/size（0 基），原调用传的 pageNum/pageSize 会被忽略、恒取第一页 20 条；
-    // 故按真实参数名 0 基翻页（单页 ≤500，MAX_PAGES 兜底防死循环）
-    for (let page = 0; page < MAX_PAGES; page++) {
+    // 分页参数为 1 基 pageNum/pageSize（与全仓口径一致），逐页拉取到取满或取尽
+    for (let pageNum = 1; pageNum <= MAX_PAGES; pageNum++) {
       const res: any = await budgetTemplateApi.page({
         keyword: searchFilters.keyword || undefined,
         fiscalYear: searchFilters.fiscalYear || undefined,
         status: searchFilters.status || undefined,
-        page,
-        size: PAGE_SIZE,
+        pageNum,
+        pageSize: PAGE_SIZE,
       })
       // 兼容拦截器拆包后的两种形态：裸分页对象 { records,total } 或仍带 data 包装
       const records: BudgetTemplate[] = res?.records || res?.data?.records || []

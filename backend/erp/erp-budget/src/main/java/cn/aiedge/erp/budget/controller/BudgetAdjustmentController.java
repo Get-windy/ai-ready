@@ -55,9 +55,9 @@ public class BudgetAdjustmentController {
             @Parameter(description = "预算ID") @RequestParam(required = false) Long budgetId,
             @Parameter(description = "状态") @RequestParam(required = false) String status,
             @Parameter(description = "调整类型") @RequestParam(required = false) String adjustmentType,
-            @Parameter(description = "页码") @RequestParam(defaultValue = "0") int page,
-            @Parameter(description = "每页大小") @RequestParam(defaultValue = "20") int size) {
-        Map<String, Object> result = budgetAdjustmentService.page(budgetId, status, adjustmentType, page, size);
+            @Parameter(description = "页码（1 基）") @RequestParam(defaultValue = "1") int pageNum,
+            @Parameter(description = "每页大小") @RequestParam(defaultValue = "20") int pageSize) {
+        Map<String, Object> result = budgetAdjustmentService.page(budgetId, status, adjustmentType, pageNum, pageSize);
         return ApiResponse.success(result);
     }
 

@@ -80,12 +80,15 @@ public class BudgetAdjustmentServiceImpl implements BudgetAdjustmentService {
     }
 
     @Override
-    public Map<String, Object> page(Long budgetId, String status, String adjustmentType, int page, int size) {
+    public Map<String, Object> page(Long budgetId, String status, String adjustmentType, int pageNum, int pageSize) {
         List<BudgetAdjustment> allList = budgetAdjustmentRepository.search(budgetId, status, adjustmentType);
 
+        // pageNum 1 基（与全仓口径一致）：pageNum=1 即第一页
+        int safePage = pageNum < 1 ? 1 : pageNum;
+        int safeSize = pageSize < 1 ? 20 : pageSize;
         int total = allList.size();
-        int fromIndex = Math.min(page * size, total);
-        int toIndex = Math.min(fromIndex + size, total);
+        int fromIndex = Math.min((safePage - 1) * safeSize, total);
+        int toIndex = Math.min(fromIndex + safeSize, total);
         List<BudgetAdjustment> pageList = allList.subList(fromIndex, toIndex);
 
         List<BudgetAdjustmentDTO> dtoList = pageList.stream().map(entity -> {
@@ -97,8 +100,8 @@ public class BudgetAdjustmentServiceImpl implements BudgetAdjustmentService {
         Map<String, Object> result = new HashMap<>();
         result.put("records", dtoList);
         result.put("total", (long) total);
-        result.put("page", page);
-        result.put("size", size);
+        result.put("pageNum", safePage);
+        result.put("pageSize", safeSize);
         return result;
     }
 

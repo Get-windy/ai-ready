@@ -204,13 +204,21 @@ public class SysUserController {
     }
 
     /**
-     * 获取用户列表（无分页，供下拉选择器等场景使用）
+     * 获取用户列表（返回单页记录，供下拉选择器等场景使用）
+     *
+     * <p>注意：本接口**不是全量接口**。默认取第 1 页；单页上限 500
+     * （= 分页插件 maxLimit，传更大也会被静默截断）。
+     * 需要翻页请至少传 pageNum，或改用 {@code /page}（能拿到 total）。</p>
      */
     @Operation(summary = "获取用户列表")
     @GetMapping("/list")
     @SaCheckPermission("tenant-admin:user:list")
     public Result<List<SysUser>> listUsers(UserDTO.Query query) {
-        Page<SysUser> page = new Page<>(1, query.pageSize() != null ? query.pageSize() : 1000);
+        // 原实现固定 Page(1, 默认1000)：既忽略 pageNum（调用方以为在翻页），
+        // 又依赖 >maxLimit 的 size（被截断）。这里改为尊重 pageNum 并把默认页大小收到上限内。
+        int pageNum = query.pageNum() != null && query.pageNum() > 0 ? query.pageNum() : 1;
+        int pageSize = query.pageSize() != null && query.pageSize() > 0 ? query.pageSize() : 500;
+        Page<SysUser> page = new Page<>(pageNum, pageSize);
         Page<SysUser> result = userService.pageUsers(page, query.tenantId(),
                 query.username(), query.status(), query.deptId());
         return Result.ok(result.getRecords());

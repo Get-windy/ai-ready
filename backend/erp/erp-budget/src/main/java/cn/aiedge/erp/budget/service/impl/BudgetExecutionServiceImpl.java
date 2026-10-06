@@ -315,16 +315,17 @@ public class BudgetExecutionServiceImpl implements BudgetExecutionService {
                 .collect(Collectors.toList());
 
         int total = filtered.size();
-        int safeSize = query.getSize() > 0 ? query.getSize() : 20;
-        int safePage = Math.max(query.getPage(), 0);
-        int from = Math.min(safePage * safeSize, total);
+        int safeSize = query.getPageSize() > 0 ? query.getPageSize() : 20;
+        // pageNum 1 基：pageNum=1 即第一页（偏移 0）
+        int safePage = query.getPageNum() > 0 ? query.getPageNum() : 1;
+        int from = Math.min((safePage - 1) * safeSize, total);
         int to = Math.min(from + safeSize, total);
 
         Map<String, Object> result = new LinkedHashMap<>();
         result.put("records", new ArrayList<>(filtered.subList(from, to)));
         result.put("total", (long) total);
-        result.put("page", safePage);
-        result.put("size", safeSize);
+        result.put("pageNum", safePage);
+        result.put("pageSize", safeSize);
         return result;
     }
 

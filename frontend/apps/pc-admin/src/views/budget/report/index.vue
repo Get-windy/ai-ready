@@ -320,8 +320,9 @@ const loadAllData = async () => {
   hasError.value = false
   // Summary
   try {
-    const res = await budgetReportApi.executionSummary(fiscalYear.value)
-    if (res.code === 200) summary.value = res.data
+    // 响应拦截器已解包：res 即 BudgetStatisticsDTO 本身
+    const res: any = await budgetReportApi.executionSummary(fiscalYear.value)
+    summary.value = res ?? {}
   } catch {
     hasError.value = true
     console.warn('[预算报表] 加载汇总数据失败')
@@ -330,11 +331,13 @@ const loadAllData = async () => {
 
   // Department chart
   try {
-    const res = await budgetReportApi.departmentSummary(fiscalYear.value)
-    if (res.success && res.data) {
-      const depts = res.map((d: any) => d.departmentName || d.departmentId)
-      const budgets = res.map((d: any) => d.totalBudget || 0)
-      const used = res.map((d: any) => d.totalUsed || 0)
+    // 响应拦截器已解包：数组类接口 res 即数组
+    const res: any = await budgetReportApi.departmentSummary(fiscalYear.value)
+    const list: any[] = Array.isArray(res) ? res : (res?.data ?? [])
+    if (list.length) {
+      const depts = list.map((d: any) => d.departmentName || d.departmentId)
+      const budgets = list.map((d: any) => d.totalBudget || 0)
+      const used = list.map((d: any) => d.totalUsed || 0)
       deptChart?.setOption({
         xAxis: { data: depts },
         series: [{ name: '预算总额', type: 'bar', data: budgets }, { name: '已使用', type: 'bar', data: used }],
@@ -346,9 +349,10 @@ const loadAllData = async () => {
 
   // Subject chart
   try {
-    const res = await budgetReportApi.subjectSummary(fiscalYear.value)
-    if (res.success && res.data) {
-      const topSubjects = res.slice(0, 10)
+    const res: any = await budgetReportApi.subjectSummary(fiscalYear.value)
+    const list: any[] = Array.isArray(res) ? res : (res?.data ?? [])
+    if (list.length) {
+      const topSubjects = list.slice(0, 10)
       subjectChart?.setOption({
         series: [{
           name: '科目预算',
@@ -364,9 +368,10 @@ const loadAllData = async () => {
 
   // Trend
   try {
-    const res = await budgetReportApi.trend(fiscalYear.value)
-    if (res.success && res.data) {
-      const amounts = res.map((d: any) => d.amount)
+    const res: any = await budgetReportApi.trend(fiscalYear.value)
+    const list: any[] = Array.isArray(res) ? res : (res?.data ?? [])
+    if (list.length) {
+      const amounts = list.map((d: any) => d.amount)
       trendChart?.setOption({ series: [{ data: amounts }] })
     }
   } catch {
@@ -376,8 +381,8 @@ const loadAllData = async () => {
   // Variance
   varianceLoading.value = true
   try {
-    const res = await budgetReportApi.varianceAnalysis(fiscalYear.value)
-    if (res.code === 200) varianceData.value = res.data || []
+    const res: any = await budgetReportApi.varianceAnalysis(fiscalYear.value)
+    varianceData.value = (Array.isArray(res) ? res : (res?.data ?? [])) || []
   } catch {
     console.warn('[预算报表] 加载差异分析失败')
     varianceData.value = []

@@ -597,8 +597,8 @@ function rateClass(v: any): string {
 function buildParams(): Record<string, any> {
   const params: Record<string, any> = {
     fiscalYear: searchValues.fiscalYear,
-    page: pagination.current - 1,
-    size: pagination.pageSize,
+    pageNum: pagination.current,
+    pageSize: pagination.pageSize,
   }
   if (searchValues.departmentId) params.departmentId = String(searchValues.departmentId)
   if (searchValues.status) params.status = searchValues.status

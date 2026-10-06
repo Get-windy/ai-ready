@@ -97,12 +97,15 @@ public class BudgetTemplateServiceImpl implements BudgetTemplateService {
     }
 
     @Override
-    public Map<String, Object> page(String keyword, Integer fiscalYear, String status, int page, int size) {
+    public Map<String, Object> page(String keyword, Integer fiscalYear, String status, int pageNum, int pageSize) {
         List<BudgetTemplate> allList = budgetTemplateRepository.search(keyword, fiscalYear, status);
 
+        // pageNum 1 基（与全仓口径一致）：pageNum=1 即第一页
+        int safePage = pageNum < 1 ? 1 : pageNum;
+        int safeSize = pageSize < 1 ? 20 : pageSize;
         int total = allList.size();
-        int fromIndex = Math.min(page * size, total);
-        int toIndex = Math.min(fromIndex + size, total);
+        int fromIndex = Math.min((safePage - 1) * safeSize, total);
+        int toIndex = Math.min(fromIndex + safeSize, total);
         List<BudgetTemplate> pageList = allList.subList(fromIndex, toIndex);
 
         List<BudgetTemplateDTO> dtoList = pageList.stream().map(entity -> {
@@ -114,8 +117,8 @@ public class BudgetTemplateServiceImpl implements BudgetTemplateService {
         Map<String, Object> result = new HashMap<>();
         result.put("records", dtoList);
         result.put("total", (long) total);
-        result.put("page", page);
-        result.put("size", size);
+        result.put("pageNum", safePage);
+        result.put("pageSize", safeSize);
         return result;
     }
 

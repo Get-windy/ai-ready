@@ -324,9 +324,9 @@ export interface BudgetExecutionQuery {
   overBudgetOnly?: boolean
   /** 仅看预警（执行进度 ≥ 90%） */
   warningOnly?: boolean
-  /** 页码，从 0 开始（后端口径） */
-  page?: number
-  size?: number
+  /** 页码，1 基（后端口径，与全仓一致） */
+  pageNum?: number
+  pageSize?: number
 }
 
 export interface BudgetExecutionLog {

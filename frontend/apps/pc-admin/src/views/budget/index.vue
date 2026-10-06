@@ -345,35 +345,37 @@ const loadData = async () => {
   lastUpdateTime.value = ''
 
   try {
-    const summaryRes = await budgetReportApi.executionSummary()
-    if (summaryRes.success) {
-      statistics.value = summaryRes.data
+    // 响应拦截器已解包：summaryRes 即 BudgetStatisticsDTO 本身，不能再判 success / 取 .data
+    const summaryRes: any = await budgetReportApi.executionSummary()
+    if (summaryRes) {
+      statistics.value = summaryRes
       statusChart?.setOption({
         series: [{ data: [
-          { value: summaryRes.data.executingCount || 0, name: '执行中' },
-          { value: summaryRes.data.closedCount || 0, name: '已关闭' },
-          { value: summaryRes.data.draftCount || 0, name: '草稿' },
-          { value: Math.max(0, (summaryRes.data.totalBudgetCount || 0) - (summaryRes.data.executingCount || 0) - (summaryRes.data.closedCount || 0) - (summaryRes.data.draftCount || 0)), name: '其他' },
+          { value: summaryRes.executingCount || 0, name: '执行中' },
+          { value: summaryRes.closedCount || 0, name: '已关闭' },
+          { value: summaryRes.draftCount || 0, name: '草稿' },
+          { value: Math.max(0, (summaryRes.totalBudgetCount || 0) - (summaryRes.executingCount || 0) - (summaryRes.closedCount || 0) - (summaryRes.draftCount || 0)), name: '其他' },
         ]}],
       })
     }
   } catch { console.warn('[预算管理] 加载汇总数据失败') }
 
   try {
-    const trendRes = await budgetReportApi.trend()
-    if (trendRes.success && trendRes.data) {
-      const months = trendRes.data.map((d: any) => d.month + '月')
-      const amounts = trendRes.data.map((d: any) => d.amount)
+    // 响应拦截器已解包：trendRes 即数组
+    const trendRes: any = await budgetReportApi.trend()
+    const trendData: any[] = Array.isArray(trendRes) ? trendRes : (trendRes?.data ?? [])
+    if (trendData.length) {
+      const months = trendData.map((d: any) => d.month + '月')
+      const amounts = trendData.map((d: any) => d.amount)
       trendChart?.setOption({ xAxis: { data: months }, series: [{ data: amounts }] })
     }
   } catch { console.warn('[预算管理] 加载趋势数据失败') }
 
   adjustmentLoading.value = true
   try {
-    const adjRes = await budgetAdjustmentApi.page({ pageNum: 0, pageSize: 10 })
-    if (adjRes.success) {
-      recentAdjustments.value = adjRes.data.records || []
-    }
+    // 响应拦截器已解包：adjRes 即后端 data（分页对象），不能再判 success / 取 .data
+    const adjRes: any = await budgetAdjustmentApi.page({ pageNum: 1, pageSize: 10 })
+    recentAdjustments.value = adjRes?.records || []
   } catch {
     console.warn('[预算管理] 加载调整记录失败')
     recentAdjustments.value = []

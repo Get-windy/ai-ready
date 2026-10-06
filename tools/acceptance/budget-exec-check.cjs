@@ -156,7 +156,7 @@ async function main() {
 
   // ═══ 3. 按预算科目明细核对（P0 恒等式） ═══
   console.log('\n[3] 预算科目明细口径（剩余 = 预算 − 已执行 − 冻结）')
-  const cfoItems = await get('/erp/budget/execution/items', { fiscalYear: FISCAL_YEAR, departmentId: DEPT_CFO, size: 50 })
+  const cfoItems = await get('/erp/budget/execution/items', { fiscalYear: FISCAL_YEAR, departmentId: DEPT_CFO, pageSize: 50 })
   const byCode = Object.fromEntries((cfoItems.records || []).map(r => [r.subjectCode, r]))
   check('财务部预算科目 2 行', (cfoItems.records || []).length === 2, `rows=${(cfoItems.records || []).length}`)
 
@@ -182,7 +182,7 @@ async function main() {
 
   // ═══ 4. 按预算单维度汇总 ═══
   console.log('\n[4] 按预算单维度（汇总口径与明细一致）')
-  const rows = await get('/erp/budget/execution/rows', { fiscalYear: FISCAL_YEAR, size: 50 })
+  const rows = await get('/erp/budget/execution/rows', { fiscalYear: FISCAL_YEAR, pageSize: 50 })
   const cfoRow = (rows.records || []).find(r => r.departmentId === DEPT_CFO)
   check('财务部预算单 预算 120000 / 已执行 125000 / 剩余 -5000',
     num(cfoRow?.totalAmount) === 120000 && num(cfoRow?.usedAmount) === 125000 && num(cfoRow?.remainingAmount) === -5000,
@@ -232,11 +232,11 @@ async function main() {
 
   // ═══ 8. 冻结占用（冻结 = 占用待复核） ═══
   console.log('\n[8] 冻结/释放闭环')
-  const mktItems = await get('/erp/budget/execution/items', { fiscalYear: FISCAL_YEAR, departmentId: DEPT_MKT, size: 50 })
+  const mktItems = await get('/erp/budget/execution/items', { fiscalYear: FISCAL_YEAR, departmentId: DEPT_MKT, pageSize: 50 })
   const mktItemId = mktItems.records[0].id
   await post('/erp/budget/control/freeze', null,
     { budgetId: budgetMkt.id, budgetItemId: mktItemId, amount: 5000, sourceType: 'manual', sourceNo: 'FREEZE-TEST', sourceId: 1 })
-  const afterFreeze = await get('/erp/budget/execution/items', { fiscalYear: FISCAL_YEAR, departmentId: DEPT_MKT, size: 50 })
+  const afterFreeze = await get('/erp/budget/execution/items', { fiscalYear: FISCAL_YEAR, departmentId: DEPT_MKT, pageSize: 50 })
   const mktItem = afterFreeze.records[0]
   check('冻结 5000 后：冻结=5000 / 剩余=15000',
     num(mktItem.frozenAmount) === 5000 && num(mktItem.remainingAmount) === 15000,
@@ -250,7 +250,7 @@ async function main() {
 
   await post('/erp/budget/control/release', null,
     { budgetId: budgetMkt.id, budgetItemId: mktItem.id, amount: 5000, sourceType: 'manual', sourceNo: 'FREEZE-TEST', sourceId: 1 })
-  const afterRelease = await get('/erp/budget/execution/items', { fiscalYear: FISCAL_YEAR, departmentId: DEPT_MKT, size: 50 })
+  const afterRelease = await get('/erp/budget/execution/items', { fiscalYear: FISCAL_YEAR, departmentId: DEPT_MKT, pageSize: 50 })
   check('释放后冻结归零 / 剩余恢复 20000',
     num(afterRelease.records[0].frozenAmount) === 0 && num(afterRelease.records[0].remainingAmount) === 20000,
     `frozen=${money(afterRelease.records[0].frozenAmount)} remaining=${money(afterRelease.records[0].remainingAmount)}`)

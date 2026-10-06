@@ -46,7 +46,12 @@ public class AccountSubjectController {
 
     private final AccountSubjectService accountSubjectService;
 
-    @Operation(summary = "查询会计科目列表（支持 科目名称/编号/助记码、科目分类、显示停用）")
+    /**
+     * 全量返回（**不参与分页**）：科目档案是下拉/选择器数据源（凭证分录、预算编制、财务期初等），
+     * 必须一次拿全。会计科目本身是有界档案（科目表），不构成"无上限 list"风险；
+     * 分页需求请走 {@link #getTree} 所在的科目管理页（前台左树右表，逐级加载）。
+     */
+    @Operation(summary = "查询会计科目列表（全量，供下拉/选择器使用；不分页）")
     @GetMapping("/list")
     @SaCheckPermission("finance:subject:view")
     @OperationLog(module = "会计科目管理", type = "QUERY", desc = "查询会计科目列表")

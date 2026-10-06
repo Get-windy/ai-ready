@@ -63,9 +63,9 @@ public class BudgetTemplateController {
             @Parameter(description = "关键词") @RequestParam(required = false) String keyword,
             @Parameter(description = "财政年度") @RequestParam(required = false) Integer fiscalYear,
             @Parameter(description = "状态") @RequestParam(required = false) String status,
-            @Parameter(description = "页码") @RequestParam(defaultValue = "0") int page,
-            @Parameter(description = "每页大小") @RequestParam(defaultValue = "20") int size) {
-        Map<String, Object> result = budgetTemplateService.page(keyword, fiscalYear, status, page, size);
+            @Parameter(description = "页码（1 基）") @RequestParam(defaultValue = "1") int pageNum,
+            @Parameter(description = "每页大小") @RequestParam(defaultValue = "20") int pageSize) {
+        Map<String, Object> result = budgetTemplateService.page(keyword, fiscalYear, status, pageNum, pageSize);
         return ApiResponse.success(result);
     }
 

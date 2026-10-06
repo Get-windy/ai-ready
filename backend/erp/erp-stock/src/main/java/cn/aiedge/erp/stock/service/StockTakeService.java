@@ -31,7 +31,8 @@ public interface StockTakeService extends IService<StockTake> {
     StockTake process(Long id);
 
     /**
-     * 未盘商品查询：按仓库列出库存商品，排除已进入盘点单明细的商品
+     * 未盘商品查询：按仓库列出库存商品，排除已进入盘点单明细的商品。
+     * 分页返回（pageNum 1 基），避免单个仓库的未盘商品一次性全量返回。
      */
-    List<StockTakeUncheckedVO> uncheckedProducts(StockTakeQuery query);
+    Page<StockTakeUncheckedVO> uncheckedProducts(StockTakeQuery query);
 }

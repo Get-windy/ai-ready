@@ -590,13 +590,12 @@ const loadData = async () => {
       budgetId: searchFilters.budgetId || undefined,
       status: searchFilters.status || undefined,
       adjustmentType: searchFilters.adjustmentType || undefined,
-      pageNum: pagination.current - 1,
+      pageNum: pagination.current,
       pageSize: pagination.pageSize,
     })
-    if (res.success) {
-      tableData.value = res.records || []
-      pagination.total = res.total || 0
-    }
+    // 响应拦截器已解包：此处拿到的是后端 data（分页对象），不能再判 success
+    tableData.value = (res as any)?.records || []
+    pagination.total = Number((res as any)?.total) || 0
   } catch {
     hasError.value = true
     console.warn('[预算调整] 加载数据失败')
@@ -653,9 +652,10 @@ const handleAdd = () => {
 
 const handleEdit = async (record: BudgetAdjustment) => {
   try {
-    const res = await budgetAdjustmentApi.getById(record.id)
-    if (res.success) {
-      const d = res.data
+    // 响应拦截器已解包：res 即详情对象，不能再判 success / 取 .data
+    const res: any = await budgetAdjustmentApi.getById(record.id)
+    const d = res
+    if (d) {
       formData.id = d.id
       formData.adjustmentNo = d.adjustmentNo
       formData.budgetId = d.budgetId
@@ -735,13 +735,15 @@ function handleActionMenuClick(key: string, record: BudgetAdjustment) {
 // ── 导出 ────────────────────────────────────────────────
 async function handleExport() {
   try {
-    const res = await budgetAdjustmentApi.export({
+    // 响应拦截器已解包：导出接口 res 即数组
+    const res: any = await budgetAdjustmentApi.export({
       budgetId: searchFilters.budgetId || undefined,
       status: searchFilters.status || undefined,
       adjustmentType: searchFilters.adjustmentType || undefined,
     })
-    if (res.success && res.data?.length) {
-      const csv = res.map((r: any) => `${r.adjustmentNo},${r.adjustmentType},${r.amount},${r.status},${r.reason}`).join('\n')
+    const rows: any[] = Array.isArray(res) ? res : (res?.data ?? [])
+    if (rows.length) {
+      const csv = rows.map((r: any) => `${r.adjustmentNo},${r.adjustmentType},${r.amount},${r.status},${r.reason}`).join('\n')
       const blob = new Blob(['\ufeff' + csv], { type: 'text/csv;charset=utf-8' })
       const url = URL.createObjectURL(blob)
       const a = document.createElement('a')
@@ -848,13 +850,12 @@ async function handleFormSubmit(keepOpen?: boolean) {
 // ── 加载预算下拉选项 ────────────────────────────────────
 async function loadBudgetOptions() {
   try {
-    const res = await annualBudgetApi.page({ pageNum: 0, pageSize: 200 })
-    if (res.success) {
-      budgetOptions.value = (res?.records || []).map((b: any) => ({
-        id: b.id, budgetNo: b.budgetNo || `#${b.id}`,
-        departmentName: b.departmentName || `预算${b.id}`
-      }))
-    }
+    // 响应拦截器已解包：res 即后端 data（分页对象），不能再判 success
+    const res: any = await annualBudgetApi.page({ pageNum: 1, pageSize: 200 })
+    budgetOptions.value = (res?.records || []).map((b: any) => ({
+      id: b.id, budgetNo: b.budgetNo || `#${b.id}`,
+      departmentName: b.departmentName || `预算${b.id}`
+    }))
   } catch {
     console.warn('[预算调整] 加载预算列表失败')
     budgetOptions.value = []

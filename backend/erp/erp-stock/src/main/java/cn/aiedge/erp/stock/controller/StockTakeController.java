@@ -50,8 +50,8 @@ public class StockTakeController {
 
     @SaCheckPermission("stock:take:view")
     @GetMapping("/unchecked-products")
-    @Operation(summary = "未盘商品查询(按仓库列出库存商品，排除已盘))")
-    public Result<List<StockTakeUncheckedVO>> uncheckedProducts(@ModelAttribute StockTakeQuery query) {
+    @Operation(summary = "分页查询未盘商品(按仓库列出库存商品，排除已盘)")
+    public Result<Page<StockTakeUncheckedVO>> uncheckedProducts(@ModelAttribute StockTakeQuery query) {
         return Result.ok(stockTakeService.uncheckedProducts(query));
     }
 

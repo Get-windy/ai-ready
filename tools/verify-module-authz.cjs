@@ -37,9 +37,9 @@ const OUTSIDER = { u: 'e2e_hr_t2', p: 'admin123', t: 'E2E验收租户2' }
 // 证明注解是按方法粒度插的，而不是只落在某一个上。
 const PROBES = {
   budget: [
-    { m: 'GET', p: '/erp/budget/annual/page?current=1&size=1', code: 'budget:annual:list' },
-    { m: 'GET', p: '/erp/budget/adjustment/page?current=1&size=1', code: 'budget:adjustment:list' },
-    { m: 'GET', p: '/erp/budget/template/page?current=1&size=1', code: 'budget:template:list' },
+    { m: 'GET', p: '/erp/budget/annual/page?pageNum=1&pageSize=1', code: 'budget:annual:list' },
+    { m: 'GET', p: '/erp/budget/adjustment/page?pageNum=1&pageSize=1', code: 'budget:adjustment:list' },
+    { m: 'GET', p: '/erp/budget/template/page?pageNum=1&pageSize=1', code: 'budget:template:list' },
     { m: 'GET', p: '/erp/budget/execution/rows', code: 'budget:execution:list' },
     { m: 'GET', p: '/erp/budget/report/trend', code: 'budget:report:view' },
     { m: 'GET', p: '/erp/budget/item/list-by-budget/1', code: 'budget:item:list' },

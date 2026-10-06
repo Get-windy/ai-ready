@@ -113,9 +113,9 @@ export const optionsApi = {
     return fetchProducts()
   },
 
-  /** 获取用户下拉列表（采购员/销售员等） */
-  getUsers(role?: string): Promise<OptionItem[]> {
-    return request.get('/user/list', { role })
+  /** 获取用户下拉列表（采购员/销售员等）。后端 /user/list 不支持按角色过滤，故无参数、取全量 */
+  getUsers(): Promise<OptionItem[]> {
+    return request.get('/user/list')
   },
 
   /**

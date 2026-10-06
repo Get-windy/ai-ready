@@ -76,7 +76,7 @@ async function openPage(page, attempts = 6) {
 async function ensureAuth(page, { force = false, reload = false } = {}) {
   let need = force
   if (!need) {
-    const probe = await fetch(`${API}/api/erp/budget/execution/rows?fiscalYear=2027&size=1`, {
+    const probe = await fetch(`${API}/api/erp/budget/execution/rows?fiscalYear=2027&pageSize=1`, {
       headers: { Authorization: `Bearer ${token}` },
     })
     need = probe.status === 401

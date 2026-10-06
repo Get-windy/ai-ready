@@ -15,7 +15,8 @@ public interface BudgetTemplateService {
 
     BudgetTemplateDTO getById(Long id);
 
-    Map<String, Object> page(String keyword, Integer fiscalYear, String status, int page, int size);
+    /** 分页查询（pageNum/pageSize 均为 1 基，与本仓其它分页接口口径一致） */
+    Map<String, Object> page(String keyword, Integer fiscalYear, String status, int pageNum, int pageSize);
 
     BudgetTemplateDTO publish(Long id);
 

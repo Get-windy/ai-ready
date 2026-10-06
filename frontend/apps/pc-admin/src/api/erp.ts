@@ -742,7 +742,8 @@ export const stockTakeApi = {
   nextNo(): Promise<string> {
     return request.get('/erp/stock/take/next-no')
   },
-  uncheckedProducts(params: PageQuery): Promise<any[]> {
+  /** 未盘商品查询（分页返回，pageNum 1 基） */
+  uncheckedProducts(params: PageQuery): Promise<PageResult<any>> {
     return request.get('/erp/stock/take/unchecked-products', params)
   },
   getById(id: number) { return request.get(`/erp/stock/take/${id}`) },

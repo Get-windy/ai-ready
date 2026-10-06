@@ -6,6 +6,7 @@ import cn.aiedge.erp.stock.dto.StockTakeItemVO;
 import cn.aiedge.erp.stock.dto.StockTakeQuery;
 import cn.aiedge.erp.stock.dto.StockTakeUncheckedVO;
 import cn.aiedge.erp.stock.entity.*;
+import cn.aiedge.erp.stock.mapper.ProductLocationMapper;
 import cn.aiedge.erp.stock.mapper.StockTakeItemMapper;
 import cn.aiedge.erp.stock.mapper.StockTakeMapper;
 import cn.aiedge.erp.stock.service.StockDamageService;
@@ -41,6 +42,7 @@ public class StockTakeServiceImpl extends ServiceImpl<StockTakeMapper, StockTake
     private final StockDamageService damageService;
     private final StockService stockService;
     private final cn.aiedge.erp.stock.mapper.ProductMapper productMapper;
+    private final ProductLocationMapper productLocationMapper;
     private final ApplicationEventPublisher applicationEventPublisher;
 
     private static final String BIZ_TYPE = "PDD";
@@ -418,35 +420,78 @@ public class StockTakeServiceImpl extends ServiceImpl<StockTakeMapper, StockTake
     }
 
     @Override
-    public List<StockTakeUncheckedVO> uncheckedProducts(StockTakeQuery query) {
+    public Page<StockTakeUncheckedVO> uncheckedProducts(StockTakeQuery query) {
+        // pageNum 1 基（全仓口径）；内存分页不经过分页插件，故这里自行收口单页上限（= 插件 maxLimit）
+        int pageNum = query.getPageNum() > 0 ? query.getPageNum() : 1;
+        int pageSize = query.getPageSize() > 0 ? query.getPageSize() : 20;
+        if (pageSize > 500) pageSize = 500;
+
         Long warehouseId = query.getCheckWarehouseId() != null ? query.getCheckWarehouseId() : query.getWarehouseId();
-        if (warehouseId == null) return Collections.emptyList();
+        if (warehouseId == null) return new Page<>(pageNum, pageSize, 0);
         List<cn.aiedge.erp.stock.entity.Stock> stocks = stockService.list(
                 new LambdaQueryWrapper<cn.aiedge.erp.stock.entity.Stock>()
                         .eq(cn.aiedge.erp.stock.entity.Stock::getWarehouseId, warehouseId)
                         .orderByDesc(cn.aiedge.erp.stock.entity.Stock::getCreateTime));
-        if (stocks.isEmpty()) return Collections.emptyList();
+        if (stocks.isEmpty()) return new Page<>(pageNum, pageSize, 0);
 
-        // 排除已进入盘点单明细的商品
-        Set<Long> countedProductIds = Collections.emptySet();
+        // 「本轮已盘」= 所选仓库中【尚未做盘点处理 status≠2】的盘点单明细里的商品。
+        // 口径（2026-10-06 用户裁定）：
+        //   ① includeHandled：进了未处理盘点单的商品默认隐藏，勾选后才显示（避免对处理中的单重复盘点）；
+        //   ② 已盘/未盘的判定范围=所选仓库，且只算「当前未处理盘点单」那一轮 —— 已处理完的历史盘点单不再算已盘。
+        //   excludeStockTakeId 保留原意：显式指定某一单作为「本轮」。
+        Set<Long> openProductIds = Collections.emptySet();
         if (query.getExcludeStockTakeId() != null) {
-            countedProductIds = stockTakeItemMapper.selectList(
-                            new LambdaQueryWrapper<StockTakeItem>().eq(StockTakeItem::getStockTakeId, query.getExcludeStockTakeId()))
-                    .stream().map(StockTakeItem::getProductId).collect(Collectors.toSet());
+            openProductIds = stockTakeItemMapper.selectList(
+                            new LambdaQueryWrapper<StockTakeItem>()
+                                    .eq(StockTakeItem::getStockTakeId, query.getExcludeStockTakeId()))
+                    .stream().map(StockTakeItem::getProductId)
+                    .filter(Objects::nonNull).collect(Collectors.toSet());
+        } else {
+            List<Long> openTakeIds = this.list(new LambdaQueryWrapper<StockTake>()
+                            .eq(StockTake::getWarehouseId, warehouseId)
+                            .ne(StockTake::getStatus, 2))
+                    .stream().map(StockTake::getId).collect(Collectors.toList());
+            if (!openTakeIds.isEmpty()) {
+                openProductIds = stockTakeItemMapper.selectList(
+                                new LambdaQueryWrapper<StockTakeItem>()
+                                        .in(StockTakeItem::getStockTakeId, openTakeIds))
+                        .stream().map(StockTakeItem::getProductId)
+                        .filter(Objects::nonNull).collect(Collectors.toSet());
+            }
         }
-        if (countedProductIds == null) countedProductIds = Collections.emptySet();
-        final Set<Long> excluded = countedProductIds;
 
-        List<Long> productIds = stocks.stream().map(cn.aiedge.erp.stock.entity.Stock::getProductId)
-                .filter(pid -> pid != null && !excluded.contains(pid)).collect(Collectors.toList());
-        if (productIds.isEmpty()) return Collections.emptyList();
+        String filterCondition = query.getFilterCondition() == null ? "" : query.getFilterCondition();
+        boolean includeHandled = Boolean.TRUE.equals(query.getIncludeHandled());
+
+        List<Long> productIds = stocks.stream().map(Stock::getProductId)
+                .filter(Objects::nonNull).distinct().collect(Collectors.toList());
+        if (productIds.isEmpty()) return new Page<>(pageNum, pageSize, 0);
         Map<Long, Product> productMap = productMapper.selectBatchIds(productIds).stream()
                 .collect(Collectors.toMap(Product::getId, Function.identity()));
+        // 货位来自「商品×仓库」推荐货位绑定（erp_product_location.location_code），erp_stock 本身没有货位列
+        Map<Long, String> locationMap = productLocationMapper.selectList(
+                        new LambdaQueryWrapper<ProductLocation>()
+                                .eq(ProductLocation::getWarehouseId, warehouseId)
+                                .in(ProductLocation::getProductId, productIds))
+                .stream().filter(pl -> pl.getLocationCode() != null)
+                .collect(Collectors.toMap(ProductLocation::getProductId, ProductLocation::getLocationCode, (a, b) -> a));
 
         List<StockTakeUncheckedVO> list = new ArrayList<>();
         for (cn.aiedge.erp.stock.entity.Stock s : stocks) {
-            if (countedProductIds.contains(s.getProductId())) continue;
-            Product p = productMap.get(s.getProductId());
+            Long pid = s.getProductId();
+            if (pid == null) continue;
+
+            // 筛选条件：全部 / 未盘 / 已盘（已盘=在本轮未处理盘点单内）
+            boolean isOpen = openProductIds.contains(pid);
+            if ("checked".equals(filterCondition)) {
+                if (!isOpen) continue;
+            } else if ("unchecked".equals(filterCondition)) {
+                if (isOpen) continue;
+            } else if (isOpen && !includeHandled) {
+                continue;
+            }
+
+            Product p = productMap.get(pid);
             if (p == null) continue;
             // 关键字过滤：商品编码/名称
             if (StringUtils.hasText(query.getProductKeyword())) {
@@ -461,6 +506,11 @@ public class StockTakeServiceImpl extends ServiceImpl<StockTakeMapper, StockTake
             // 可用库存/账面库存下限过滤
             if (query.getAvailableStockMin() != null && (s.getAvailableQuantity() == null || s.getAvailableQuantity().compareTo(query.getAvailableStockMin()) < 0)) continue;
             if (query.getBookStockMin() != null && (s.getQuantity() == null || s.getQuantity().compareTo(query.getBookStockMin()) < 0)) continue;
+
+            String locationCode = locationMap.get(pid);
+            // 货位过滤：按商品在本仓库的推荐货位模糊匹配（无绑定的商品在带货位筛选时被排除）
+            if (StringUtils.hasText(query.getLocation())
+                    && (locationCode == null || !locationCode.contains(query.getLocation()))) continue;
 
             StockTakeUncheckedVO vo = new StockTakeUncheckedVO();
             vo.setProductId(p.getId());
@@ -478,11 +528,20 @@ public class StockTakeServiceImpl extends ServiceImpl<StockTakeMapper, StockTake
             vo.setAvailableStock(s.getAvailableQuantity());
             vo.setWarehouseId(s.getWarehouseId());
             vo.setWarehouseName(s.getWarehouseName());
-            vo.setLocation(query.getLocation());
+            // 修复：原实现把「筛选值」原样回显成货位，改为商品在本仓库的真实推荐货位
+            vo.setLocation(locationCode);
+            // 仓库区域在本模块无数据源（erp_stock / erp_warehouse / erp_product_location 均无该列），保持为空
             vo.setRegion(null);
             list.add(vo);
         }
-        return list;
+
+        // 内存分页：过滤后可返回的总数才是真实 total（不能拿 stocks.size() 充数）
+        int total = list.size();
+        int from = Math.min((pageNum - 1) * pageSize, total);
+        int to = Math.min(from + pageSize, total);
+        Page<StockTakeUncheckedVO> page = new Page<>(pageNum, pageSize, total);
+        page.setRecords(new ArrayList<>(list.subList(from, to)));
+        return page;
     }
 
     private StockTake getAndCheck(Long id, String msg) {

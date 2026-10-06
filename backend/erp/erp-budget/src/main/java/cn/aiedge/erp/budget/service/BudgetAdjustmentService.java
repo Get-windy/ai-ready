@@ -13,7 +13,8 @@ public interface BudgetAdjustmentService {
 
     BudgetAdjustmentDTO getById(Long id);
 
-    Map<String, Object> page(Long budgetId, String status, String adjustmentType, int page, int size);
+    /** 分页查询（pageNum/pageSize 均为 1 基，与本仓其它分页接口口径一致） */
+    Map<String, Object> page(Long budgetId, String status, String adjustmentType, int pageNum, int pageSize);
 
     BudgetAdjustmentDTO submit(Long id);
 

@@ -520,20 +520,11 @@ async function fetchData() {
       tableData.value = body?.records || []
       pagination.total = Number(body?.total) || 0
     } else {
-      const params: any = { pageSize: 9999 }
-      if (searchParams.checkWarehouseId !== undefined) params.checkWarehouseId = searchParams.checkWarehouseId
-      if (searchParams.location) params.location = searchParams.location
-      if (searchParams.productKeyword) params.productKeyword = searchParams.productKeyword
-      if (searchParams.filterCondition) params.filterCondition = searchParams.filterCondition
-      if (searchParams.showStatus) params.showStatus = searchParams.showStatus
-      if (searchParams.availableStockMin !== undefined && searchParams.availableStockMin !== null) params.availableStockMin = searchParams.availableStockMin
-      if (searchParams.bookStockMin !== undefined && searchParams.bookStockMin !== null) params.bookStockMin = searchParams.bookStockMin
-      if (searchParams.includeHandled) params.includeHandled = true
-      const res: any = await stockTakeApi.uncheckedProducts(params)
+      // 未盘商品已改为服务端分页：按当前页请求，total 以后端为准
+      const res: any = await stockTakeApi.uncheckedProducts(buildUncheckedParams(pagination.current, pagination.pageSize))
       const body = (res as any)?.data ?? res
-      const list = Array.isArray(body) ? body : []
-      tableData.value = list
-      pagination.total = list.length
+      tableData.value = body?.records || []
+      pagination.total = Number(body?.total) || 0
     }
   } catch (error: any) {
     console.warn('[盘点单] 获取列表失败', error)
@@ -637,8 +628,12 @@ function handleDelete(record: any) {
 }
 
 // ── 未盘商品：创建盘点单并跳转 ──
-function buildItemsFromUnchecked() {
-  const rows = activeTab.value === 'unchecked' ? tableData.value : selectedRows.value
+// 未盘 Tab 的「全部/批量盘点」原先依赖全量 tableData；列表已改服务端分页，
+// 故这里翻页取全量，避免只对当前页商品建单（静默漏盘）。
+async function buildItemsFromUnchecked(): Promise<any[]> {
+  const rows = activeTab.value === 'unchecked'
+    ? await fetchAllUncheckedForExport()
+    : selectedRows.value
   return rows.map((p: any) => ({
     productId: p.productId,
     productCode: p.productCode || '',
@@ -664,7 +659,7 @@ async function handleAllCheck() {
     message.warning('请先选择仓库')
     return
   }
-  const items = buildItemsFromUnchecked()
+  const items = await buildItemsFromUnchecked()
   if (items.length === 0) {
     message.warning('当前仓库没有未盘商品')
     return
@@ -677,7 +672,7 @@ async function handleBatchCheck() {
     message.warning('请先勾选要盘点的商品')
     return
   }
-  const items = buildItemsFromUnchecked()
+  const items = await buildItemsFromUnchecked()
   if (items.length === 0) {
     message.warning('没有可盘点的商品')
     return
@@ -720,6 +715,20 @@ function handlePrintF8() {
   }
 }
 
+/** 未盘商品查询参数（列表与导出共用同一套筛选条件，避免两处口径漂移） */
+function buildUncheckedParams(pageNum: number, pageSize: number): Record<string, any> {
+  const params: any = { pageNum, pageSize }
+  if (searchParams.checkWarehouseId !== undefined) params.checkWarehouseId = searchParams.checkWarehouseId
+  if (searchParams.location) params.location = searchParams.location
+  if (searchParams.productKeyword) params.productKeyword = searchParams.productKeyword
+  if (searchParams.filterCondition) params.filterCondition = searchParams.filterCondition
+  if (searchParams.showStatus) params.showStatus = searchParams.showStatus
+  if (searchParams.availableStockMin !== undefined && searchParams.availableStockMin !== null) params.availableStockMin = searchParams.availableStockMin
+  if (searchParams.bookStockMin !== undefined && searchParams.bookStockMin !== null) params.bookStockMin = searchParams.bookStockMin
+  if (searchParams.includeHandled) params.includeHandled = true
+  return params
+}
+
 // 历史 Tab 走后端分页接口，maxLimit 收紧后 9999 会被静默截断，导出需全量：改为翻页循环累积（单页 500、最多 20 页兜底）
 async function fetchAllHistoryForExport(): Promise<any[]> {
   const PAGE_SIZE = 500
@@ -735,16 +744,28 @@ async function fetchAllHistoryForExport(): Promise<any[]> {
   }
   return rows
 }
+/** 未盘商品导出：服务端分页后需翻页取全量（单页 500、最多 20 页兜底） */
+async function fetchAllUncheckedForExport(): Promise<any[]> {
+  const PAGE_SIZE = 500
+  const MAX_PAGES = 20
+  const rows: any[] = []
+  for (let page = 1; page <= MAX_PAGES; page++) {
+    const res: any = await stockTakeApi.uncheckedProducts(buildUncheckedParams(page, PAGE_SIZE))
+    const body = (res as any)?.data ?? res
+    const records = body?.records || []
+    rows.push(...records)
+    const total = Number(body?.total) || 0
+    if (records.length < PAGE_SIZE || rows.length >= total) break
+  }
+  return rows
+}
 async function handleExport() {
   try {
     let data: any[] = []
     if (activeTab.value === 'history') {
       data = await fetchAllHistoryForExport()
     } else {
-      // 未盘商品走 /unchecked-products：后端返回完整 List、不参与分页插件（pageSize 无效），保持原样
-      const res: any = await stockTakeApi.uncheckedProducts({ pageNum: 1, pageSize: 9999 })
-      const body = (res as any)?.data ?? res
-      data = Array.isArray(body) ? body : []
+      data = await fetchAllUncheckedForExport()
     }
     if (data.length === 0) {
       message.warning('没有可导出的数据')
