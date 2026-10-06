@@ -78,6 +78,11 @@ jobs:
       # 负向不变量（待办 #37）：nginx 一旦转发 /actuator，监控端点即无鉴权暴露到公网。
       - name: nginx 不得转发 /actuator
         run: bash tools/check-nginx-no-actuator-proxy.sh
+      # 静态门禁（防新增债）：erp_stock 写入口唯一性/必经通知清单、ECJ 残类（有 jar 才跑）。
+      # 入口脚本 tools/run-gates.sh 同时供本地 pre-push 使用，清单只在一处维护。
+      # DB 依赖门禁（权限码对账/模块归属/tenant 忽略清单）在 smoke-test job 跑（那里有 postgres）。
+      - name: 静态门禁（tools/run-gates.sh --static）
+        run: bash tools/run-gates.sh --static
 
   # ============================================
   # 阶段1: 变更检测（快速跳过不必要的构建）
@@ -541,6 +546,15 @@ jobs:
           echo "后端启动失败，最近日志："
           tail -100 /tmp/backend.log
           exit 1
+
+      # 门禁全量（含 DB 依赖）：此时 postgres 服务已由 Flyway 建好库，可在真库上校验
+      # 权限码对账 / 权限与菜单模块归属 / 无 tenant_id 表的忽略清单（棘轮）。
+      # tools/dbq.py 的 DSN 与服务库一致（localhost:5432/devdb/devuser），故只需 psycopg2。
+      - name: 安装门禁 DB 客户端
+        run: python3 -m pip install --quiet psycopg2-binary
+
+      - name: 门禁（静态 + DB，tools/run-gates.sh）
+        run: bash tools/run-gates.sh
 
       - name: Run Smoke Test
         run: bash backend/scripts/smoke-test.sh http://localhost:5655
