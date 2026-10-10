@@ -63,4 +63,12 @@ public class LedgerDetailQuery {
 
     /** 显示红冲（true=包含已冲销凭证） */
     private Boolean showRed = false;
+
+    /**
+     * 所属法人 id（sys_org.id，B7-3）。
+     *
+     * <p>页内筛选：仅看该法人的明细账；为空不筛选（与改造前一致）。逐笔与期初同口径过滤，
+     * 保证期初余额不会跨法人串味。</p>
+     */
+    private Long legalEntityId;
 }

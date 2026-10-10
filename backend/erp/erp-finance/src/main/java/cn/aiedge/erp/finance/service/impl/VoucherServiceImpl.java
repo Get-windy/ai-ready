@@ -1,5 +1,6 @@
 package cn.aiedge.erp.finance.service.impl;
 
+import cn.aiedge.base.org.LegalEntityProvider;
 import cn.aiedge.common.exception.BusinessException;
 import cn.aiedge.erp.finance.dto.VoucherDTO;
 import cn.aiedge.erp.finance.dto.VoucherItemDTO;
@@ -19,6 +20,7 @@ import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.StringUtils;
@@ -62,6 +64,14 @@ public class VoucherServiceImpl implements VoucherService {
     private final AccountSubjectMapper accountSubjectMapper;
     private final LedgerService ledgerService;
 
+    /**
+     * 法人解析（B7-3）。契约 {@link LegalEntityProvider} 在 core-base、实现在 core-api
+     * （委托 B7-1 的 {@code SysOrgService#resolveLegalEntityId}）—— erp-finance 无法反向依赖
+     * core-api，故经契约解耦。用 {@link ObjectProvider} 可选注入：实现不存在时两列留 NULL，
+     * 记账行为与改造前逐字一致（对齐 {@code TradeCreditTermProvider} 的既有范式）。
+     */
+    private final ObjectProvider<LegalEntityProvider> legalEntityProvider;
+
     @Override
     @Transactional(rollbackFor = Exception.class)
     public VoucherDTO create(VoucherDTO dto) {
@@ -98,6 +108,9 @@ public class VoucherServiceImpl implements VoucherService {
         entity.setHandlerName(dto.getHandlerName());
         entity.setDeptName(dto.getDeptName());
         entity.setSourceNo(dto.getSourceNo());
+        // B7-3：凭证落「发生组织」+ 冗余「所属法人」。org 为空 ⇒ 两列留 NULL，不瞎造。
+        entity.setOrgId(dto.getOrgId());
+        entity.setLegalEntityId(resolveLegalEntityId(dto.getOrgId()));
         entity.setAttachments(dto.getAttachments() != null ? dto.getAttachments() : 0);
         entity.setPrintCount(dto.getPrintCount() != null ? dto.getPrintCount() : 0);
         entity.setPrepBy(dto.getPrepBy());
@@ -173,6 +186,11 @@ public class VoucherServiceImpl implements VoucherService {
         voucher.setHandlerName(dto.getHandlerName());
         voucher.setDeptName(dto.getDeptName());
         voucher.setSourceNo(dto.getSourceNo());
+        // B7-3：仅当入参显式带了发生组织才改写（连同冗余法人一起重算），否则保留原归属。
+        if (dto.getOrgId() != null) {
+            voucher.setOrgId(dto.getOrgId());
+            voucher.setLegalEntityId(resolveLegalEntityId(dto.getOrgId()));
+        }
         voucher.setAttachments(dto.getAttachments() != null ? dto.getAttachments() : voucher.getAttachments());
         voucher.setPrintCount(dto.getPrintCount() != null ? dto.getPrintCount() : voucher.getPrintCount());
         voucher.setTotalDebit(totalDebit);
@@ -311,6 +329,9 @@ public class VoucherServiceImpl implements VoucherService {
         reverseVoucher.setVoucherType("system");
         reverseVoucher.setSummary("冲销凭证: " + reason);
         reverseVoucher.setSourceNo(original.getVoucherNo());
+        // B7-3：冲销凭证与原凭证同属一个发生组织 / 法人，直接继承，不重解析。
+        reverseVoucher.setOrgId(original.getOrgId());
+        reverseVoucher.setLegalEntityId(original.getLegalEntityId());
         reverseVoucher.setAttachments(0);
         reverseVoucher.setPrintCount(0);
         reverseVoucher.setPrepBy(operator);
@@ -400,6 +421,28 @@ public class VoucherServiceImpl implements VoucherService {
 
     // ======== 私有方法 ========
 
+    /**
+     * 解析发生组织的所属法人（B7-3）。
+     *
+     * <p>红线：org 为空 ⇒ 直接返回 null（两列留空，不瞎造）；解析链路任何异常
+     * （实现不存在 / 组织不存在）都降级为 null，**绝不阻断记账**。</p>
+     */
+    private Long resolveLegalEntityId(Long orgId) {
+        if (orgId == null) {
+            return null;
+        }
+        LegalEntityProvider provider = legalEntityProvider.getIfAvailable();
+        if (provider == null) {
+            return null;
+        }
+        try {
+            return provider.resolveLegalEntityId(orgId);
+        } catch (Exception e) {
+            log.warn("解析凭证发生组织的法人失败，按未归属处理: orgId={}, 原因={}", orgId, e.getMessage());
+            return null;
+        }
+    }
+
     private VoucherItem buildItem(Long voucherId, VoucherItemDTO dto) {
         VoucherItem item = new VoucherItem();
         item.setVoucherId(voucherId);
@@ -444,6 +487,8 @@ public class VoucherServiceImpl implements VoucherService {
                     .or().like(Voucher::getPostBy, query.getVerifyBy()));
         }
         if (StringUtils.hasText(query.getStatus())) wrapper.eq(Voucher::getStatus, query.getStatus());
+        // B7-3 分法人筛选（页内）：只收窄到该法人的凭证；为空不注入，行为与改造前一致。
+        if (query.getLegalEntityId() != null) wrapper.eq(Voucher::getLegalEntityId, query.getLegalEntityId());
         if (StringUtils.hasText(query.getStartDate())) {
             wrapper.ge(Voucher::getVoucherDate, LocalDate.parse(query.getStartDate()));
         }
@@ -484,6 +529,8 @@ public class VoucherServiceImpl implements VoucherService {
         dto.setHandlerName(entity.getHandlerName());
         dto.setDeptName(entity.getDeptName());
         dto.setSourceNo(entity.getSourceNo());
+        dto.setOrgId(entity.getOrgId());
+        dto.setLegalEntityId(entity.getLegalEntityId());
         dto.setAttachments(entity.getAttachments());
         dto.setPrintCount(entity.getPrintCount());
         dto.setPrepBy(entity.getPrepBy());

@@ -59,6 +59,14 @@
         </div>
       </template>
 
+      <a-tabs
+        v-model:active-key="pageTab"
+        class="dept-page-tabs"
+      >
+        <a-tab-pane
+          key="org"
+          tab="组织架构"
+        >
       <a-alert
         type="info"
         show-icon
@@ -292,6 +300,197 @@
           </a-spin>
         </div>
       </div>
+        </a-tab-pane>
+
+        <!-- 账套管理（B7-3）：法人 ↔ 账套；单人单法人阶段通常仅 1 行 -->
+        <a-tab-pane
+          key="book"
+          tab="账套管理"
+        >
+          <a-alert
+            type="info"
+            show-icon
+            class="dept-hint"
+          >
+            <template #message>
+              账套 = 法人级核算主体（一个法人至多一本账）
+            </template>
+            <template #description>
+              账套必须绑在「公司(法人)」组织上。当前阶段一个租户只允许启用 1 个账套；其余先建结构、置为未启用，留给以后的多法人。
+            </template>
+          </a-alert>
+
+          <div class="book-toolbar">
+            <a-space :size="8">
+              <a-button
+                v-permission="'tenant-admin:accounting-book:create'"
+                @click="openBookCreate"
+              >
+                <template #icon>
+                  <PlusOutlined />
+                </template>
+                新增账套
+              </a-button>
+              <a-button
+                :loading="bookLoading"
+                @click="loadBooks"
+              >
+                <template #icon>
+                  <ReloadOutlined />
+                </template>
+                刷新
+              </a-button>
+            </a-space>
+          </div>
+
+          <a-table
+            :columns="bookColumns"
+            :data-source="books"
+            :loading="bookLoading"
+            :pagination="false"
+            row-key="id"
+            size="middle"
+          >
+            <template #bodyCell="{ column, record }">
+              <template v-if="column.key === 'orgName'">
+                {{ record.orgName || '—' }}
+              </template>
+              <template v-else-if="column.key === 'status'">
+                <a-tag :color="record.status === 1 ? 'green' : 'default'">
+                  {{ record.status === 1 ? '启用' : '未启用' }}
+                </a-tag>
+              </template>
+              <template v-else-if="column.key === 'action'">
+                <a-space :size="8">
+                  <a
+                    v-permission="'tenant-admin:accounting-book:edit'"
+                    @click="openBookEdit(asBook(record))"
+                  >编辑</a>
+                  <a
+                    v-permission="'tenant-admin:accounting-book:toggle'"
+                    @click="onToggleBook(asBook(record))"
+                  >{{ record.status === 1 ? '停用' : '启用' }}</a>
+                  <a-popconfirm
+                    title="确定删除该账套吗？"
+                    ok-text="删除"
+                    cancel-text="取消"
+                    @confirm="onDeleteBook(asBook(record))"
+                  >
+                    <a
+                      v-permission="'tenant-admin:accounting-book:delete'"
+                      class="dept-danger"
+                    >删除</a>
+                  </a-popconfirm>
+                </a-space>
+              </template>
+            </template>
+          </a-table>
+
+          <!-- 账套新建 / 编辑 -->
+          <a-modal
+            v-model:open="bookFormVisible"
+            :title="bookEditingId ? '编辑账套' : '新增账套'"
+            :confirm-loading="bookSaving"
+            :width="560"
+            @ok="onSubmitBook"
+          >
+            <a-form
+              ref="bookFormRef"
+              :model="bookForm"
+              :rules="bookRules"
+              :label-col="{ span: 6 }"
+              :wrapper-col="{ span: 16 }"
+            >
+              <a-form-item
+                label="所属法人"
+                name="orgId"
+              >
+                <a-tree-select
+                  v-model:value="bookForm.orgId"
+                  :tree-data="legalOrgOptions"
+                  :dropdown-style="{ maxHeight: '320px', overflow: 'auto' }"
+                  placeholder="选择「公司(法人)」组织"
+                  allow-clear
+                  tree-default-expand-all
+                />
+              </a-form-item>
+              <a-form-item
+                label="账套编码"
+                name="code"
+              >
+                <a-input
+                  v-model:value="bookForm.code"
+                  placeholder="同租户内唯一，如 BOOK-001"
+                  :maxlength="64"
+                />
+              </a-form-item>
+              <a-form-item
+                label="账套名称"
+                name="name"
+              >
+                <a-input
+                  v-model:value="bookForm.name"
+                  placeholder="如：主账套"
+                  :maxlength="100"
+                />
+              </a-form-item>
+              <a-form-item
+                label="科目表"
+                name="chartOfAccounts"
+              >
+                <a-input
+                  v-model:value="bookForm.chartOfAccounts"
+                  placeholder="如：企业会计准则"
+                  :maxlength="64"
+                />
+              </a-form-item>
+              <a-form-item
+                label="会计年度起始"
+                name="fiscalYearStart"
+              >
+                <a-input
+                  v-model:value="bookForm.fiscalYearStart"
+                  placeholder="MM-DD，如 01-01"
+                  :maxlength="5"
+                />
+              </a-form-item>
+              <a-form-item
+                label="记账本位币"
+                name="currency"
+              >
+                <a-input
+                  v-model:value="bookForm.currency"
+                  placeholder="如 CNY"
+                  :maxlength="16"
+                />
+              </a-form-item>
+              <a-form-item
+                label="状态"
+                name="status"
+              >
+                <a-radio-group v-model:value="bookForm.status">
+                  <a-radio :value="1">
+                    启用
+                  </a-radio>
+                  <a-radio :value="0">
+                    未启用
+                  </a-radio>
+                </a-radio-group>
+              </a-form-item>
+              <a-form-item
+                label="备注"
+                name="remark"
+              >
+                <a-textarea
+                  v-model:value="bookForm.remark"
+                  :rows="2"
+                  :maxlength="500"
+                />
+              </a-form-item>
+            </a-form>
+          </a-modal>
+        </a-tab-pane>
+      </a-tabs>
 
       <!-- 组织新建 / 编辑 -->
       <a-modal
@@ -630,6 +829,7 @@ import ErrorBoundary from '@/components/ErrorBoundary/ErrorBoundary.vue'
 import PageContainer from '@/components/PageContainer/PageContainer.vue'
 import departmentApi, { type DepartmentInfo } from '@/api/department'
 import orgApi, { ORG_TYPE_OPTIONS, type OrgInfo, type OrgTreeNode } from '@/api/org'
+import accountingBookApi, { type AccountingBook } from '@/api/accountingBook'
 import { userApi } from '@/api/user'
 
 /* ── 合并树 ── */
@@ -700,6 +900,11 @@ function customRow(record: OrgTreeNode) {
 /** 表格 slot 的 record 由 antdv 推断为 Record<string, any>，此处收窄回 OrgTreeNode（运行时即同一对象）。 */
 function asNode(record: Record<string, any>): OrgTreeNode {
   return record as OrgTreeNode
+}
+
+/** 账套表格 slot 的 record 同样收窄回 AccountingBook（运行时即同一对象）。 */
+function asBook(record: Record<string, any>): AccountingBook {
+  return record as AccountingBook
 }
 
 function isDisabled(record: Partial<OrgTreeNode>) {
@@ -1128,7 +1333,159 @@ async function onSubmitAuth() {
   }
 }
 
-onMounted(load)
+/* ── 账套管理（B7-3） ── */
+const pageTab = ref('org')
+const bookLoading = ref(false)
+const books = ref<AccountingBook[]>([])
+
+const bookColumns = [
+  { title: '所属法人', key: 'orgName', width: 200 },
+  { title: '账套编码', dataIndex: 'code', key: 'code', width: 160 },
+  { title: '账套名称', dataIndex: 'name', key: 'name', width: 180 },
+  { title: '科目表', dataIndex: 'chartOfAccounts', key: 'chartOfAccounts', width: 160 },
+  { title: '会计年度起始', dataIndex: 'fiscalYearStart', key: 'fiscalYearStart', width: 130 },
+  { title: '本位币', dataIndex: 'currency', key: 'currency', width: 100 },
+  { title: '状态', key: 'status', width: 100 },
+  { title: '操作', key: 'action', width: 200, fixed: 'right' as const },
+]
+
+/** 可选法人（仅 COMPANY 节点，账套必须绑法人）。 */
+function legalOrgNodes(list: OrgInfo[]): any[] {
+  return list
+    .filter(node => node.orgType === 'COMPANY')
+    .map(node => ({
+      label: node.name,
+      value: node.id,
+      children: node.children?.length ? legalOrgNodes(node.children) : undefined,
+    }))
+}
+
+const legalOrgOptions = computed(() => legalOrgNodes(orgTree.value))
+
+async function loadBooks() {
+  bookLoading.value = true
+  try {
+    books.value = unwrapList<AccountingBook>(await accountingBookApi.list())
+  } catch (err) {
+    console.warn('[账套管理] 加载失败', err)
+    message.error('账套加载失败')
+    books.value = []
+  } finally {
+    bookLoading.value = false
+  }
+}
+
+const bookFormVisible = ref(false)
+const bookSaving = ref(false)
+const bookEditingId = ref<number | null>(null)
+const bookFormRef = ref<FormInstance>()
+const bookForm = reactive({
+  orgId: undefined as number | undefined,
+  code: '',
+  name: '',
+  chartOfAccounts: '',
+  fiscalYearStart: '01-01',
+  currency: 'CNY',
+  status: 1,
+  remark: '',
+})
+
+const bookRules: Record<string, RuleObject | RuleObject[]> = {
+  orgId: [{ required: true, message: '请选择所属法人', trigger: 'change' }],
+  code: [{ required: true, message: '请填写账套编码', trigger: 'blur' }],
+  name: [{ required: true, message: '请填写账套名称', trigger: 'blur' }],
+}
+
+function resetBookForm() {
+  bookForm.orgId = undefined
+  bookForm.code = ''
+  bookForm.name = ''
+  bookForm.chartOfAccounts = ''
+  bookForm.fiscalYearStart = '01-01'
+  bookForm.currency = 'CNY'
+  bookForm.status = 1
+  bookForm.remark = ''
+}
+
+function openBookCreate() {
+  if (!orgTree.value.length) {
+    message.warning('请先在「组织架构」页签维护组织（法人）')
+    return
+  }
+  bookEditingId.value = null
+  resetBookForm()
+  bookFormVisible.value = true
+}
+
+async function openBookEdit(record: AccountingBook) {
+  bookEditingId.value = record.id
+  resetBookForm()
+  try {
+    const detail = await accountingBookApi.getById(record.id)
+    bookForm.orgId = detail.orgId
+    bookForm.code = detail.code
+    bookForm.name = detail.name
+    bookForm.chartOfAccounts = detail.chartOfAccounts || ''
+    bookForm.fiscalYearStart = detail.fiscalYearStart || '01-01'
+    bookForm.currency = detail.currency || 'CNY'
+    bookForm.status = detail.status ?? 0
+    bookForm.remark = detail.remark || ''
+    bookFormVisible.value = true
+  } catch (err) {
+    message.error((err as Error)?.message || '账套详情加载失败')
+  }
+}
+
+async function onSubmitBook() {
+  try {
+    await bookFormRef.value?.validate()
+  } catch {
+    return
+  }
+  bookSaving.value = true
+  try {
+    const payload = { ...bookForm }
+    if (bookEditingId.value) {
+      await accountingBookApi.update(bookEditingId.value, payload)
+      message.success('账套已更新')
+    } else {
+      await accountingBookApi.create(payload)
+      message.success('账套已创建')
+    }
+    bookFormVisible.value = false
+    await loadBooks()
+  } catch (err) {
+    message.error((err as Error)?.message || '保存失败')
+  } finally {
+    bookSaving.value = false
+  }
+}
+
+async function onToggleBook(record: AccountingBook) {
+  const next = record.status === 1 ? 0 : 1
+  try {
+    await accountingBookApi.updateStatus(record.id, next)
+    message.success(next === 1 ? '账套已启用' : '账套已停用')
+    await loadBooks()
+  } catch (err) {
+    message.error((err as Error)?.message || '操作失败')
+  }
+}
+
+async function onDeleteBook(record: AccountingBook) {
+  try {
+    await accountingBookApi.delete(record.id)
+    message.success('账套已删除')
+    await loadBooks()
+  } catch (err) {
+    message.error((err as Error)?.message || '删除失败')
+  }
+}
+
+onMounted(() => {
+  load()
+  loadBooks()
+})
 </script>
 
 <style scoped>
@@ -1191,5 +1548,15 @@ onMounted(load)
   margin-bottom: 12px;
   color: #8c8c8c;
   font-size: 12px;
+}
+
+.dept-page-tabs {
+  margin-top: -4px;
+}
+
+.book-toolbar {
+  margin-bottom: 12px;
+  display: flex;
+  justify-content: flex-end;
 }
 </style>

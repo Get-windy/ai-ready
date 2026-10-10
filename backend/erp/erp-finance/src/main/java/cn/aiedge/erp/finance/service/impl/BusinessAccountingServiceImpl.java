@@ -135,6 +135,8 @@ public class BusinessAccountingServiceImpl implements BusinessAccountingService 
         // 此前只 setRemark 导致 finance_voucher.summary/source_no 全空，凭证无法反查业务单据（2026-09-20 修复）
         voucherDTO.setSummary(request.getSummary());
         voucherDTO.setSourceNo(request.getSourceNo());
+        // B7-3：把来源单据的「发生组织」透传给凭证写路径（据此解析冗余法人）；未带则留空。
+        voucherDTO.setOrgId(request.getOrgId());
         voucherDTO.setRemark(request.getSummary());
         voucherDTO.setAttachments(0);
         voucherDTO.setItems(items);

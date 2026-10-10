@@ -26,6 +26,10 @@ public class VoucherDTO {
     private String handlerName;
     private String deptName;
     private String sourceNo;
+    /** 发生组织 id（sys_org.id，B7-3）：单据头传入，未选为 null。 */
+    private Long orgId;
+    /** 所属法人 id（发生组织的法人，B7-3）：写路径由 orgId 解析后落库。 */
+    private Long legalEntityId;
     private Integer attachments;
     private Integer printCount;
     private String prepBy;

@@ -1,6 +1,7 @@
 package cn.aiedge.org.service.impl;
 
 import cn.aiedge.common.exception.BusinessException;
+import cn.aiedge.org.dto.MyOrgOptionVO;
 import cn.aiedge.org.dto.UserOrgAuthVO;
 import cn.aiedge.org.entity.SysOrg;
 import cn.aiedge.org.entity.SysUserOrg;
@@ -61,6 +62,47 @@ public class SysUserOrgServiceImpl extends ServiceImpl<SysUserOrgMapper, SysUser
         vo.setOrgIds(orgIds);
         vo.setDefaultOrgId(defaultOrgId);
         vo.setItems(items);
+        return vo;
+    }
+
+    @Override
+    public List<MyOrgOptionVO> listMyOrgs(Long userId) {
+        List<MyOrgOptionVO> result = new ArrayList<>();
+        if (userId != null) {
+            List<SysUserOrg> rows = this.list(new LambdaQueryWrapper<SysUserOrg>()
+                    .eq(SysUserOrg::getUserId, userId)
+                    .orderByDesc(SysUserOrg::getIsDefault)
+                    .orderByAsc(SysUserOrg::getId));
+            for (SysUserOrg row : rows) {
+                SysOrg org = sysOrgService.getById(row.getOrgId());
+                if (org != null) {
+                    result.add(toOption(org, Integer.valueOf(1).equals(row.getIsDefault())));
+                }
+            }
+        }
+        if (!result.isEmpty()) {
+            return result;
+        }
+        // 无授权（平台超管 / 尚未配置授权的租户）：回退到本租户全部启用组织，避免选择器为空。
+        // 注意：查询由租户拦截器自动带上 tenant_id，绝不跨租户。
+        List<SysOrg> enabled = sysOrgService.list(new LambdaQueryWrapper<SysOrg>()
+                .eq(SysOrg::getStatus, 1)
+                .orderByAsc(SysOrg::getSortNo)
+                .orderByAsc(SysOrg::getId));
+        for (SysOrg org : enabled) {
+            result.add(toOption(org, false));
+        }
+        return result;
+    }
+
+    /** 组装「我的组织」下拉项。 */
+    private MyOrgOptionVO toOption(SysOrg org, boolean isDefault) {
+        MyOrgOptionVO vo = new MyOrgOptionVO();
+        vo.setId(org.getId());
+        vo.setName(org.getName());
+        vo.setCode(org.getCode());
+        vo.setOrgType(org.getOrgType());
+        vo.setIsDefault(isDefault);
         return vo;
     }
 

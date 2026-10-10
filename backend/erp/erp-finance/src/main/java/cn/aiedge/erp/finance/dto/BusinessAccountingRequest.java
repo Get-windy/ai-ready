@@ -33,6 +33,16 @@ public class BusinessAccountingRequest {
     private String sourceNo;
 
     /**
+     * 发生组织 id（{@code sys_org.id}，B7-3）。
+     *
+     * <p>由业务单据（销售出库 / 采购入库 / 费用单等）把来源单据上的组织带过来；
+     * 记账时据此写 {@code finance_voucher.org_id} 并解析冗余法人
+     * {@code finance_voucher.legal_entity_id}。<b>为空表示来源未带组织</b> ⇒ 两列留 NULL，
+     * 不瞎造归属（历史调用方尚未全部接线，属 B7-3 地基范围）。</p>
+     */
+    private Long orgId;
+
+    /**
      * 金额
      */
     private BigDecimal amount;

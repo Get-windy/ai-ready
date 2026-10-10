@@ -70,6 +70,21 @@ public class Voucher extends BaseEntity {
     private String deptName;
 
     /**
+     * 发生组织 id（sys_org.id，B7-3）。记账时取单据头传入的组织；null=未归属。
+     */
+    @TableField("org_id")
+    private Long orgId;
+
+    /**
+     * 所属法人 id（sys_org.id，COMPANY 节点）的冗余，= 发生组织的法人；null=未归属。
+     *
+     * <p>冗余是为了「按法人出报表」时不必每次 JOIN 找祖先；写入时由
+     * {@code LegalEntityProvider} 从发生组织解析（见 VoucherServiceImpl）。</p>
+     */
+    @TableField("legal_entity_id")
+    private Long legalEntityId;
+
+    /**
      * 来源单据编号
      */
     @TableField("source_no")

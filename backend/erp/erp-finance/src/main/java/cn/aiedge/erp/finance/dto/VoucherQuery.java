@@ -48,4 +48,11 @@ public class VoucherQuery {
 
     /** 显示红冲 (true=包含红字/冲销凭证) */
     private Boolean showRed;
+
+    /**
+     * 所属法人 id（sys_org.id，B7-3）。
+     *
+     * <p>页内筛选：仅按该法人过滤凭证，不做全局法人切换器。为空 = 不筛选（与改造前一致）。</p>
+     */
+    private Long legalEntityId;
 }
