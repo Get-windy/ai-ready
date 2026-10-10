@@ -2,12 +2,23 @@ package cn.aiedge.erp.sale.retail.service.impl;
 
 import cn.aiedge.base.security.SecurityContext;
 import cn.aiedge.common.exception.BusinessException;
+import cn.aiedge.erp.marketing.entity.CouponTemplate;
+import cn.aiedge.erp.marketing.entity.LoyaltyCoupon;
+import cn.aiedge.erp.marketing.entity.PromoActivity;
+import cn.aiedge.erp.marketing.mapper.PromoActivityMapper;
 import cn.aiedge.erp.marketing.promotion.CartLine;
 import cn.aiedge.erp.marketing.promotion.PromotionAllocation;
 import cn.aiedge.erp.marketing.promotion.PromotionEngine;
 import cn.aiedge.erp.marketing.promotion.PromotionRequest;
 import cn.aiedge.erp.marketing.promotion.PromotionResult;
+import cn.aiedge.erp.marketing.service.CouponTemplateService;
+import cn.aiedge.erp.marketing.service.LoyaltyCouponService;
+import cn.aiedge.erp.pricing.dto.PricingResult;
+import cn.aiedge.erp.pricing.service.PricingService;
+import cn.aiedge.erp.sale.retail.dto.RetailAvailableCoupon;
+import cn.aiedge.erp.sale.retail.dto.RetailAvailablePromotion;
 import cn.aiedge.erp.sale.retail.dto.RetailDiscountDetail;
+import cn.aiedge.erp.sale.retail.dto.RetailPromoAvailability;
 import cn.aiedge.erp.sale.retail.dto.RetailPromoLine;
 import cn.aiedge.erp.sale.retail.dto.RetailPromotionContext;
 import cn.aiedge.erp.sale.retail.dto.RetailPromotionResult;
@@ -21,8 +32,11 @@ import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.LocalDate;
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Map;
+import java.util.Objects;
 
 /**
  * {@link RetailPromotionService} 实现：撮合营销促销引擎 + 手动折扣策略，产出服务端唯一口径。
@@ -52,6 +66,14 @@ public class RetailPromotionServiceImpl implements RetailPromotionService {
     private final RetailDiscountPolicy policy;
     /** 权限判定走可注入组件（便于单测替换，不硬编码静态调用） */
     private final SecurityContext securityContext;
+    /** 服务端唯一取价入口（可用优惠查询须与结算用同一权威价，否则门槛判定会漂移） */
+    private final PricingService pricingService;
+    /** 客户名下券候选池（只读查询，可用性判定仍由促销引擎完成） */
+    private final LoyaltyCouponService loyaltyCouponService;
+    /** 券模板（展示券名/类型/门槛文案；门槛是否满足由促销引擎判定） */
+    private final CouponTemplateService couponTemplateService;
+    /** 活动配置（回显活动名称/模式/门槛；不参与判定） */
+    private final PromoActivityMapper promoActivityMapper;
 
     @Override
     public RetailPromotionResult apply(RetailPromotionContext ctx) {
@@ -117,6 +139,226 @@ public class RetailPromotionServiceImpl implements RetailPromotionService {
             throw BusinessException.badRequest("优惠合计 " + total + " 超过商品金额 " + orderAmount + "，请调整优惠后重试");
         }
         return result;
+    }
+
+    // ═══════════ 可用优惠查询（只读，与结算同源） ═══════════
+
+    @Override
+    public RetailPromoAvailability queryAvailable(RetailPromotionContext ctx) {
+        RetailPromoAvailability out = new RetailPromoAvailability()
+                .setMaxCouponsPerOrder(policy.getMaxCouponsPerOrder());
+        if (ctx == null || ctx.getLines() == null || ctx.getLines().isEmpty()) {
+            out.setSummary("请先录入商品明细，再查询可用优惠");
+            return out;
+        }
+
+        // 与结算同口径：先用定价服务解析权威单价，再交给同一个促销引擎试算
+        RetailPromotionContext priced = withServerPrices(ctx);
+
+        // ── 1. 促销活动：不带券试算一次，取引擎在当前明细下自动命中的活动 ──
+        PromotionResult base;
+        try {
+            base = promotionEngine.preview(toEngineRequest(priced, List.of()));
+        } catch (RuntimeException e) {
+            // 查询失败必须显式报错，绝不返回「无优惠」误导收银员按原价收银
+            throw BusinessException.badRequest("可用优惠查询失败：" + e.getMessage());
+        }
+        out.getNotes().addAll(base.getNotes());
+        out.getSkipped().addAll(base.getSkipped());
+        out.setPromotions(toAvailablePromotions(base));
+
+        // ── 2. 券：候选 = 客户名下 UNUSED 券 ∪ 本次已选券 ──
+        //    已选券即使已用/过期也纳入，以便给出明确原因而不是静默消失
+        List<Long> selected = distinct(ctx.getCouponIds());
+        Map<Long, LoyaltyCoupon> candidates = new LinkedHashMap<>();
+        if (ctx.getCustomerId() != null) {
+            for (LoyaltyCoupon c : safeCoupons(loyaltyCouponService.listAvailable(ctx.getCustomerId()))) {
+                if (c != null && c.getId() != null) {
+                    candidates.putIfAbsent(c.getId(), c);
+                }
+            }
+        }
+        for (Long id : selected) {
+            if (id == null || candidates.containsKey(id)) {
+                continue;
+            }
+            LoyaltyCoupon c = loyaltyCouponService.getById(id);
+            if (c != null) {
+                candidates.putIfAbsent(id, c);
+            }
+        }
+        if (selected.size() > policy.getMaxCouponsPerOrder()) {
+            out.getSkipped().add("同一零售单最多使用 " + policy.getMaxCouponsPerOrder()
+                    + " 张优惠券（券互斥），本次已选 " + selected.size() + " 张");
+        }
+
+        Map<Long, CouponTemplate> templateCache = new LinkedHashMap<>();
+        for (LoyaltyCoupon c : candidates.values()) {
+            out.getCoupons().add(evaluateCoupon(priced, c, templateCache));
+        }
+
+        long usableCount = out.getCoupons().stream().filter(RetailAvailableCoupon::isUsable).count();
+        if (out.getPromotions().isEmpty() && usableCount == 0) {
+            out.setSummary("当前明细暂无可用优惠");
+        } else {
+            out.setSummary("命中活动 " + out.getPromotions().size() + " 项、可用券 " + usableCount
+                    + " 张（金额为试算值，以结算重算为准）");
+        }
+        return out;
+    }
+
+    /**
+     * 逐张券单独试算：把该券作为唯一意向交给**同一个**促销引擎，回读引擎结论。
+     *
+     * <p>与默认「一单一张券」的结算路径完全一致（结算也是对同一张券 + 同一批明细调一次引擎），
+     * 故可用性/金额必然同源。若策略将来放宽 {@code maxCouponsPerOrder}，多张券的叠加仍以结算为准。</p>
+     */
+    private RetailAvailableCoupon evaluateCoupon(RetailPromotionContext ctx, LoyaltyCoupon coupon,
+                                                 Map<Long, CouponTemplate> templateCache) {
+        RetailAvailableCoupon out = new RetailAvailableCoupon()
+                .setCouponId(coupon.getId())
+                .setCouponCode(coupon.getCode())
+                .setExpirationDate(coupon.getExpirationDate())
+                .setDiscountAmount(BigDecimal.ZERO);
+
+        CouponTemplate tpl = null;
+        if (coupon.getTemplateId() != null) {
+            tpl = templateCache.computeIfAbsent(coupon.getTemplateId(), couponTemplateService::getById);
+        }
+        if (tpl != null) {
+            out.setCouponName(tpl.getCouponName()).setCouponType(tpl.getCouponType())
+                    .setThresholdAmount(displayThreshold(tpl.getUseRule()));
+        } else {
+            out.setThresholdAmount(BigDecimal.ZERO);
+        }
+
+        try {
+            PromotionResult single = promotionEngine.preview(toEngineRequest(ctx, List.of(coupon.getId())));
+            boolean applied = single.getAppliedCouponIds().contains(coupon.getId());
+            out.setUsable(applied);
+            if (applied) {
+                BigDecimal amount = single.getAllocations().stream()
+                        .filter(a -> Objects.equals(a.getCouponId(), coupon.getId()))
+                        .map(a -> nz(a.getDiscountAmount()))
+                        .reduce(BigDecimal.ZERO, BigDecimal::add);
+                if (amount.signum() <= 0) {
+                    amount = nz(single.getCouponDiscount());
+                }
+                out.setDiscountAmount(scale(amount));
+                out.setReason(out.getThresholdAmount().signum() > 0
+                        ? "满 " + out.getThresholdAmount().stripTrailingZeros().toPlainString() + " 元可用"
+                        : "无门槛可用");
+            } else {
+                out.setReason(couponRejectReason(single, coupon));
+            }
+        } catch (RuntimeException e) {
+            // 引擎异常 = 无法确认该券可用：按不可用返回并给出明确原因，绝不静默当作可用
+            out.setUsable(false).setReason("校验失败：" + e.getMessage());
+        }
+        return out;
+    }
+
+    /** 从引擎跳过原因中原样取回与本次券相关的一条（前端不得改写引擎口径） */
+    private String couponRejectReason(PromotionResult engine, LoyaltyCoupon coupon) {
+        if (engine.getSkipped().isEmpty()) {
+            return "券不可用于本单";
+        }
+        String code = coupon.getCode();
+        return engine.getSkipped().stream()
+                .filter(s -> code != null && s.contains(code))
+                .findFirst()
+                .orElse(engine.getSkipped().get(0));
+    }
+
+    /** 活动回显：按引擎已命中的活动 id 聚合分摊额，并补充名称/模式/门槛（不参与判定） */
+    private List<RetailAvailablePromotion> toAvailablePromotions(PromotionResult engine) {
+        List<Long> ids = engine.getAppliedPromotionIds();
+        List<RetailAvailablePromotion> out = new ArrayList<>();
+        for (int i = 0; i < ids.size(); i++) {
+            Long id = ids.get(i);
+            BigDecimal amount = engine.getAllocations().stream()
+                    .filter(a -> Objects.equals(a.getPromotionId(), id))
+                    .map(a -> nz(a.getDiscountAmount()))
+                    .reduce(BigDecimal.ZERO, BigDecimal::add);
+            RetailAvailablePromotion p = new RetailAvailablePromotion()
+                    .setPromotionId(id)
+                    .setThresholdAmount(BigDecimal.ZERO)
+                    .setDiscountAmount(scale(amount));
+            engine.getAllocations().stream()
+                    .filter(a -> Objects.equals(a.getPromotionId(), id))
+                    .findFirst()
+                    .ifPresent(a -> p.setPromotionName(a.getPromotionName()).setPromoMode(a.getPromoMode()));
+            PromoActivity act = promoActivityMapper.selectById(id);
+            if (act != null) {
+                if (p.getPromotionName() == null) p.setPromotionName(act.getName());
+                if (p.getPromoMode() == null) p.setPromoMode(act.getPromoMode());
+                p.setThresholdAmount(scale(nz(act.getMinAmount())));
+            }
+            if (i < engine.getNotes().size()) {
+                p.setSourceText(engine.getNotes().get(i));
+            }
+            out.add(p);
+        }
+        return out;
+    }
+
+    /** 重建上下文：逐行用定价服务解析权威单价（解析不到则保留原值，与结算同一回退口径） */
+    private RetailPromotionContext withServerPrices(RetailPromotionContext ctx) {
+        RetailPromotionContext priced = new RetailPromotionContext();
+        priced.setTenantId(ctx.getTenantId());
+        priced.setOrderId(ctx.getOrderId());
+        priced.setCustomerId(ctx.getCustomerId());
+        priced.setWarehouseId(ctx.getWarehouseId());
+        priced.setRegion(ctx.getRegion());
+        priced.setOrderDate(ctx.getOrderDate());
+        priced.setChannel(ctx.getChannel());
+        priced.setCouponIds(ctx.getCouponIds());
+        priced.setIntendedPromotionIds(ctx.getIntendedPromotionIds());
+        priced.setDirectDiscountIntent(ctx.getDirectDiscountIntent());
+
+        List<RetailPromoLine> lines = new ArrayList<>();
+        int fallbackNo = 1;
+        for (RetailPromoLine l : ctx.getLines()) {
+            BigDecimal price = l.getUnitPrice();
+            if (l.getProductId() != null) {
+                try {
+                    PricingResult pr = pricingService.resolve(l.getProductId(), ctx.getCustomerId(),
+                            "RETAIL", l.getQuantity(), null);
+                    if (pr != null && pr.resolved()) {
+                        price = pr.price();
+                    }
+                } catch (Exception e) {
+                    log.warn("可用优惠查询取价失败，保留前端单价: productId={}, error={}",
+                            l.getProductId(), e.getMessage());
+                }
+            }
+            lines.add(new RetailPromoLine()
+                    .setLineNo(l.getLineNo() != null ? l.getLineNo() : fallbackNo)
+                    .setProductId(l.getProductId())
+                    .setProductName(l.getProductName())
+                    .setQuantity(l.getQuantity())
+                    .setUnitPrice(price));
+            fallbackNo++;
+        }
+        priced.setLines(lines);
+        return priced;
+    }
+
+    /** 使用规则 → 门槛金额（**仅用于展示**；门槛是否满足一律由促销引擎判定） */
+    private static BigDecimal displayThreshold(String useRule) {
+        if (useRule == null || useRule.isBlank() || "UNLIMITED".equals(useRule)) {
+            return BigDecimal.ZERO;
+        }
+        String num = useRule.startsWith("FULL_") ? useRule.substring(5) : useRule;
+        try {
+            return new BigDecimal(num).setScale(2, RoundingMode.HALF_UP);
+        } catch (NumberFormatException e) {
+            return BigDecimal.ZERO;
+        }
+    }
+
+    private static List<LoyaltyCoupon> safeCoupons(List<LoyaltyCoupon> v) {
+        return v == null ? List.of() : v;
     }
 
     // ═══════════ 手动折扣 ═══════════

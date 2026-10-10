@@ -19,6 +19,12 @@ import java.math.BigDecimal;
  *   <li>{@code erp.retail.manual-discount.max-rate} 默认 1.00：手动折扣率硬上限，超过直接拒绝。</li>
  *   <li>{@code erp.retail.coupon.max-per-order} 默认 1：同一单允许使用的券张数上限（券互斥）。</li>
  * </ul>
+ *
+ * <p><b>本轮（D2 前端收口）刻意不动以上默认值</b>：现在把 {@code require-permission} 翻开，
+ * 会立刻打断手上还没有 {@code sale:discount:edit} 的收银员。故改为**只在前端按权限码收敛
+ * 手动折扣入口**（{@code v-permission="'sale:discount:edit'"}），服务端仍只把该金额当意向并重算。
+ * 待权限码批量授予收银角色后，把 {@code require-permission} 这一行翻成 true 即可完成硬收口
+ * （配置项本身已是「一行翻转」，无需改代码）。</p>
  */
 @Getter
 @Component

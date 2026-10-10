@@ -1,5 +1,6 @@
 package cn.aiedge.erp.sale.retail.service;
 
+import cn.aiedge.erp.sale.retail.dto.RetailPromoAvailability;
 import cn.aiedge.erp.sale.retail.dto.RetailPromotionContext;
 import cn.aiedge.erp.sale.retail.dto.RetailPromotionResult;
 
@@ -28,4 +29,17 @@ public interface RetailPromotionService {
      * @throws cn.aiedge.common.exception.BusinessException 券未生效 / 券互斥 / 手动折扣超上限等
      */
     RetailPromotionResult apply(RetailPromotionContext context);
+
+    /**
+     * 查询当前明细「可用」的促销活动与优惠券（只读试算，不落库、不核销、不累加活动次数）。
+     *
+     * <p><b>判据与 {@link #apply} 完全同源</b>：活动与券的有效期、归属、门槛、通道、互斥判定
+     * 一律交给同一个营销促销引擎（{@code PromotionEngine.preview}），本方法不另写一套判断——
+     * 否则查询侧与结算侧口径会分裂。因此同一张过期/已用/未达门槛的券，两侧结论必然一致。</p>
+     *
+     * @param context 查询上下文（客户 + 明细 + 门店/日期；明细单价会被服务端权威价覆盖）
+     * @return 可用活动与券列表（各带 id/名称/门槛/可减金额/来源说明）
+     * @throws cn.aiedge.common.exception.BusinessException 促销引擎试算失败（不返回「无优惠」误导收银）
+     */
+    RetailPromoAvailability queryAvailable(RetailPromotionContext context);
 }

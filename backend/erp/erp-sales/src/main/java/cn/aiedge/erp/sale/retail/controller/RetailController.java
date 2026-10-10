@@ -1,5 +1,7 @@
 package cn.aiedge.erp.sale.retail.controller;
 
+import cn.aiedge.erp.sale.retail.dto.RetailPromoAvailability;
+import cn.aiedge.erp.sale.retail.dto.RetailPromotionContext;
 import cn.aiedge.erp.sale.retail.entity.RetailOrder;
 import cn.aiedge.erp.sale.retail.entity.RetailOrderItem;
 import cn.aiedge.erp.sale.retail.entity.RetailOrderPayment;
@@ -7,6 +9,7 @@ import cn.aiedge.erp.sale.retail.service.IRetailOrderService;
 import cn.aiedge.erp.sale.retail.service.IRetailOrderService.RetailOrderDetailVO;
 import cn.aiedge.erp.sale.retail.service.IRetailOrderService.RetailQueryDTO;
 import cn.aiedge.erp.sale.retail.service.IRetailOrderService.RetailDetailQueryDTO;
+import cn.aiedge.erp.sale.retail.service.RetailPromotionService;
 import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import io.swagger.v3.oas.annotations.Operation;
@@ -28,6 +31,7 @@ import cn.dev33.satoken.annotation.SaCheckPermission;
 public class RetailController {
 
     private final IRetailOrderService retailOrderService;
+    private final RetailPromotionService retailPromotionService;
 
     // ═══ 1. 按单据分页查询 ═══
     @SaCheckPermission("sale:retail:list")
@@ -262,6 +266,16 @@ public class RetailController {
     @Operation(summary = "查询零售单明细行")
     public List<RetailOrderItem> listItems(@PathVariable Long id) {
         return retailOrderService.listItemsByOrderId(id);
+    }
+
+    // ═══ 15.2 可用优惠查询（只读试算：当前明细可享的促销活动 + 客户可用的券） ═══
+    //   判据与结算同源（同一个促销引擎）；不落库、不核销、不累加活动次数。
+    //   单列读权限码 sale:retail:promo:query：查询属读操作，不复用写码（sale:retail:create/update）。
+    @SaCheckPermission("sale:retail:promo:query")
+    @PostMapping("/promo/available")
+    @Operation(summary = "查询当前明细可用的促销活动与优惠券（只读试算）")
+    public RetailPromoAvailability availablePromotions(@RequestBody RetailPromotionContext context) {
+        return retailPromotionService.queryAvailable(context);
     }
 
     // ═══ 16. 删除零售单 ═══

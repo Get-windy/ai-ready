@@ -1979,6 +1979,10 @@ export const retailOrderApi = {
   copy(id: number | string): Promise<any> {
     return request.post(`/sales/retail/${id}/copy`)
   },
+  // 可用优惠查询（只读试算：当前明细可享的促销活动 + 客户可用的券；判据与结算同源）
+  availablePromotions(data: any): Promise<any> {
+    return request.post('/sales/retail/promo/available', data)
+  },
   // 结算
   settle(id: number | string, payments: any[]): Promise<any> {
     return request.post(`/sales/retail/${id}/settle`, { payments })

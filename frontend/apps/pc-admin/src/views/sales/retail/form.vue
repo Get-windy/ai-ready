@@ -115,11 +115,35 @@
           <template v-else>
             <!-- 左侧：优惠 + 扩展信息 + 备注 + 单据信息 -->
             <div class="retail-bottom-left">
-              <!-- 优惠行 -->
+              <!-- 优惠行：金额一律只读展示服务端试算结果；券/活动的选择走「选优惠」入口 -->
               <div v-if="showDiscountRow" class="discount-row">
+                <!-- 促销优惠：引擎按当前明细自动匹配，收银员不可手输 -->
+                <div v-if="isVisible('promoDiscount')" class="discount-field">
+                  <span class="discount-label">促销优惠</span>
+                  <span class="discount-value">{{ serverPromoDiscount.toFixed(2) }}</span>
+                </div>
+                <!-- 优惠券：金额来自服务端试算，具体选哪张券在「选优惠」里操作 -->
+                <div v-if="isVisible('couponDiscount')" class="discount-field">
+                  <span class="discount-label">优惠券</span>
+                  <span class="discount-value">{{ serverCouponDiscount.toFixed(2) }}</span>
+                  <a-button
+                    type="link"
+                    size="small"
+                    class="discount-pick-btn"
+                    :disabled="isLocked"
+                    :loading="promoQueryLoading"
+                    @click="openPromoPicker"
+                  >
+                    选优惠<template v-if="selectedCouponIds.length">（{{ selectedCouponIds.length }}）</template>
+                  </a-button>
+                </div>
+                <!-- 手动折扣：入口按权限码收敛，未授权只能看服务端结果、不能手输 -->
                 <div v-if="isVisible('directDiscount')" class="discount-field">
-                  <span class="discount-label">直接优惠</span>
+                  <span class="discount-label">
+                    手动折扣<em class="discount-perm-hint">（需店长授权）</em>
+                  </span>
                   <a-input-number
+                    v-permission="'sale:discount:edit'"
                     v-model:value="directDiscount"
                     :min="0"
                     :precision="2"
@@ -129,32 +153,7 @@
                     :disabled="isLocked"
                     @change="updateChangeAmount"
                   />
-                </div>
-                <div v-if="isVisible('couponDiscount')" class="discount-field">
-                  <span class="discount-label">优惠券</span>
-                  <a-input-number
-                    v-model:value="formData.couponDiscount"
-                    :min="0"
-                    :precision="2"
-                    size="small"
-                    style="width: 120px"
-                    placeholder="0"
-                    :disabled="isLocked"
-                    @change="updateChangeAmount"
-                  />
-                </div>
-                <div v-if="isVisible('promoDiscount')" class="discount-field">
-                  <span class="discount-label">促销优惠</span>
-                  <a-input-number
-                    v-model:value="promoDiscount"
-                    :min="0"
-                    :precision="2"
-                    size="small"
-                    style="width: 110px"
-                    placeholder="0"
-                    :disabled="isLocked"
-                    @change="updateChangeAmount"
-                  />
+                  <span v-if="!canManualDiscount" class="discount-value">{{ directDiscount.toFixed(2) }}</span>
                 </div>
                 <div v-if="isVisible('prevPoints')" class="discount-field">
                   <span class="discount-label">此前积分</span>
@@ -164,6 +163,38 @@
                   <span class="discount-label">本次产生积分</span>
                   <span class="discount-value">{{ memberGeneratedPoints }}</span>
                 </div>
+              </div>
+
+              <!-- 已命中的活动 / 已选的券（服务端口径，只读；异常态在下方告警里明确提示） -->
+              <div
+                v-if="!simpleMode && showDiscountRow && (selectedCoupons.length || availablePromotions.length)"
+                class="promo-tag-row"
+              >
+                <a-tag
+                  v-for="p in availablePromotions"
+                  :key="'ap-' + p.promotionId"
+                  color="blue"
+                >
+                  {{ p.promotionName || '促销活动' }} -{{ Number(p.discountAmount || 0).toFixed(2) }}
+                </a-tag>
+                <a-tag
+                  v-for="c in selectedCoupons"
+                  :key="'sc-' + c.couponId"
+                  :color="c.usable ? 'green' : 'red'"
+                  :closable="!isLocked"
+                  @close="removeCoupon(c.couponId)"
+                >
+                  {{ c.couponName || c.couponCode }}{{ c.usable ? ' -' + Number(c.discountAmount || 0).toFixed(2) : ' 不可用' }}
+                </a-tag>
+              </div>
+
+              <!-- 券不可用 / 券互斥等异常态：明确提示，绝不静默扣减 -->
+              <div v-if="!simpleMode && showDiscountRow && promoIssueText" class="promo-issue-row">
+                <a-alert
+                  type="warning"
+                  show-icon
+                  :message="promoIssueText"
+                />
               </div>
 
               <!-- 扩展信息（客户快照 + 自定义字段） -->
@@ -485,6 +516,77 @@
       </div>
     </a-modal>
 
+    <!-- ═══ 选择优惠弹窗（服务端试算结果 + 券意向勾选） ═══ -->
+    <a-modal
+      v-model:open="showPromoPicker"
+      title="选择优惠"
+      width="640px"
+      :footer="null"
+    >
+      <div v-if="promoQueryLoading" style="text-align:center;padding:24px">
+        <a-spin /> 正在按服务端口径试算…
+      </div>
+      <template v-else>
+        <div class="promo-picker-section">
+          促销活动（服务端按当前明细自动匹配，无需选择）
+        </div>
+        <a-empty v-if="!availablePromotions.length" description="当前明细暂无匹配的促销活动" />
+        <div
+          v-for="p in availablePromotions"
+          :key="'pp-' + p.promotionId"
+          class="promo-picker-item"
+        >
+          <div class="promo-picker-main">
+            <span class="promo-picker-name">{{ p.promotionName || '促销活动' }}</span>
+            <a-tag color="blue">{{ p.promoMode || '促销' }}</a-tag>
+            <span class="promo-picker-amount">-{{ Number(p.discountAmount || 0).toFixed(2) }}</span>
+          </div>
+          <div class="promo-picker-source">
+            {{ p.sourceText || (Number(p.thresholdAmount) > 0 ? `满 ${p.thresholdAmount} 元可用` : '') }}
+          </div>
+        </div>
+
+        <div class="promo-picker-section">
+          优惠券（单击选择/取消，同一单最多 {{ maxCouponsPerOrder }} 张）
+        </div>
+        <a-empty v-if="!availableCoupons.length" description="该客户名下暂无可用券" />
+        <div
+          v-for="c in availableCoupons"
+          :key="'cc-' + c.couponId"
+          class="promo-picker-item"
+          :class="{
+            'promo-picker-item--disabled': !c.usable,
+            'promo-picker-item--selected': selectedCouponIds.includes(c.couponId),
+          }"
+          @click="toggleCoupon(c)"
+        >
+          <div class="promo-picker-main">
+            <span class="promo-picker-name">{{ c.couponName || c.couponCode || '优惠券' }}</span>
+            <a-tag v-if="c.couponType">{{ c.couponType }}</a-tag>
+            <span v-if="c.usable" class="promo-picker-amount">-{{ Number(c.discountAmount || 0).toFixed(2) }}</span>
+            <a-tag v-else color="red">
+              不可用
+            </a-tag>
+          </div>
+          <div class="promo-picker-source">
+            {{ c.reason || (Number(c.thresholdAmount) > 0 ? `满 ${c.thresholdAmount} 元可用` : '无门槛') }}
+          </div>
+        </div>
+
+        <a-alert
+          v-if="promoQueryNotes.length"
+          type="warning"
+          show-icon
+          style="margin-top:12px"
+          message="优惠提示"
+          :description="promoQueryNotes.join('；')"
+        />
+        <div style="margin-top:12px;text-align:right">
+          <a-button type="primary" @click="showPromoPicker = false">完成</a-button>
+        </div>
+      </template>
+    </a-modal>
+
     <!-- ═══ POS收银模式全屏覆盖层 ═══ -->
     <Teleport to="body">
       <div
@@ -602,7 +704,7 @@
                     :value="row.quantity || 0"
                     min="0"
                     step="1"
-                    @change="(e: any) => { row.quantity = Number(e.target.value); updateChangeAmount() }"
+                    @change="(e: any) => { row.quantity = Number(e.target.value); updateChangeAmount(); scheduleRefreshPromotions() }"
                   >
                   <span
                     v-else
@@ -823,6 +925,7 @@ import { useBillForm } from '@/components/BillFormPage/useBillForm'
 import { retailOrderApi, memberApi, userPageConfigApi } from '@/api/erp'
 import optionsApi from '@/api/options'
 import { PRODUCT_RETAIL_DEFAULTS } from '@/utils/productDefaults'
+import { hasPermission } from '@/utils/permission'
 import { useUserStore } from '@/stores/user'
 import PrintDialog from '@/components/PrintDialog/index.vue'
 
@@ -905,8 +1008,18 @@ const combinedPayment = ref(false)
 const enabledPayMethods = computed(() => PAY_METHODS.filter(m => enabledMethods.value.includes(m.value)))
 
 // ══ 优惠 ═══
-const directDiscount = ref(0)
-const promoDiscount = ref(0)
+// 服务端唯一真源：promo/coupon 金额一律来自「可用优惠查询」试算，前端不再手输；
+// directDiscount 仅作**意向**（需店长授权），服务端仍会按策略重算。
+const directDiscount = ref(0)          // 手动折扣意向（让价金额，元）
+const serverPromoDiscount = ref(0)     // 服务端试算的促销优惠
+const serverCouponDiscount = ref(0)    // 服务端试算的券优惠
+const availableCoupons = ref<any[]>([])     // 客户名下券（含不可用及原因）
+const availablePromotions = ref<any[]>([])  // 当前明细自动命中的活动
+const selectedCouponIds = ref<number[]>([]) // 券意向（提交时带 couponIds）
+const maxCouponsPerOrder = ref(1)           // 券互斥上限（服务端策略回传）
+const promoQueryLoading = ref(false)
+const promoQueryNotes = ref<string[]>([])   // 引擎说明/跳过原因（异常态可见）
+const showPromoPicker = ref(false)
 const prevPoints = ref(0)
 const memberGeneratedPoints = ref(0)
 const memberUsedPoints = ref(0)
@@ -984,6 +1097,8 @@ const {
     prevPoints.value = order.prevPoints || 0
     if (order.memberGeneratedPoints != null) memberGeneratedPoints.value = Number(order.memberGeneratedPoints)
     if (order.memberUsedPoints != null) memberUsedPoints.value = Number(order.memberUsedPoints)
+    // 已落库单据的券意向未持久化（couponIds 为瞬时字段），改单时按当前明细重新试算可用券供再选
+    scheduleRefreshPromotions()
   },
   transformPayload: (fd, status) => ({
     ...fd,
@@ -1003,8 +1118,12 @@ const {
     memberCardNo: fd.memberCardNo || '',
     memberName: fd.memberName || '',
     directDiscount: directDiscount.value,
-    couponDiscount: fd.couponDiscount || 0,
-    promoDiscount: promoDiscount.value,
+    // promo/coupon 金额为服务端试算值（仅展示口径，落库由服务端重算覆盖）
+    couponDiscount: serverCouponDiscount.value,
+    promoDiscount: serverPromoDiscount.value,
+    // 优惠意向（后端契约）：券与活动都由服务端按真实校验决定是否采纳
+    couponIds: [...selectedCouponIds.value],
+    intendedPromotionIds: [...selectedPromotionIds.value],
     prevPoints: prevPoints.value,
     payableAmount: payableAmount.value,
     cashAmount: methodAmounts.CASH,
@@ -1120,8 +1239,31 @@ if (!('customerId' in formData)) {Object.assign(formData, {
 const totalBigPack = computed(() => formData.products.reduce((s: number, p: any) => s + (p.bigPack || 0), 0))
 const totalMidPack = computed(() => formData.products.reduce((s: number, p: any) => s + (p.midPack || 0), 0))
 const totalSmallPack = computed(() => formData.products.reduce((s: number, p: any) => s + (p.smallPack || 0), 0))
-const totalDiscount = computed(() => directDiscount.value + promoDiscount.value)
+// 优惠合计 = 手动折扣意向 + 服务端试算的促销/券（服务端结算时会再重算一次覆盖）
+const totalDiscount = computed(() => directDiscount.value + serverPromoDiscount.value + serverCouponDiscount.value)
 const payableAmount = computed(() => Math.max(0, totalAmount.value - totalDiscount.value))
+
+/** 是否有手动折扣权限（入口由 v-permission 收敛；无权限则只读展示服务端结果） */
+const canManualDiscount = computed(() => hasPermission('sale:discount:edit'))
+/** 已选的券（含不可用：不静默消失，红标 + 原因可见） */
+const selectedCoupons = computed(() =>
+  availableCoupons.value.filter((c: any) => selectedCouponIds.value.includes(c.couponId))
+)
+/** 活动意向：引擎按优先级自动匹配，此处把当前命中项登记给后端 */
+const selectedPromotionIds = computed(() =>
+  availablePromotions.value.map((p: any) => p.promotionId).filter((id: any) => id != null)
+)
+/** 异常态提示：券不可用 / 超券互斥上限（绝不静默扣减） */
+const promoIssueText = computed(() => {
+  const parts: string[] = []
+  selectedCoupons.value.filter((c: any) => !c.usable).forEach((c: any) => {
+    parts.push(`${c.couponName || c.couponCode || '优惠券'}：${c.reason || '当前不可用'}`)
+  })
+  if (selectedCouponIds.value.length > maxCouponsPerOrder.value) {
+    parts.push(`同一单最多使用 ${maxCouponsPerOrder.value} 张券（券互斥），请取消多余选择`)
+  }
+  return parts.join('；')
+})
 /** 实收合计（仅统计启用中的收款方式） */
 const totalPaid = computed(() => enabledMethods.value.reduce((s: number, m: string) => s + (Number(methodAmounts[m]) || 0), 0))
 const prepaidBalanceDisplay = computed(() => (formData.prepaidBalance || 0).toFixed(2))
@@ -1492,11 +1634,132 @@ function handleInsertProduct(index: number) {
 function handleFieldChange(fieldKey: string, val: any) {
   baseFieldChange(fieldKey, val)
   updateChangeAmount()
+  // 客户/门店/日期变化会影响活动与券的可用性：自动重算
+  scheduleRefreshPromotions()
 }
 
 function updateChangeAmount() {
   const change = totalPaid.value - payableAmount.value
   changeAmount.value = change > 0 ? Number(change.toFixed(2)) : 0
+}
+
+// ═══════════════════════════════════════
+// 可用优惠：前端只提交意向、只展示服务端结果（服务端唯一真源）
+// ═══════════════════════════════════════
+
+const round2 = (v: any) => Math.round((Number(v) || 0) * 100) / 100
+
+/** 组装可用优惠查询入参：与结算同一批明细（商品/数量/单价）+ 客户/门店/日期 + 已选意向 */
+function buildPromoQuery() {
+  return {
+    customerId: formData.customerId ?? null,
+    warehouseId: formData.warehouseId ?? null,
+    orderDate: formData.orderDate || null,
+    channel: 'OFFLINE',
+    orderId: formData.id ?? null,
+    couponIds: [...selectedCouponIds.value],
+    intendedPromotionIds: [...selectedPromotionIds.value],
+    lines: (formData.products || [])
+      .filter((p: any) => p.productId != null || p.productName)
+      .map((p: any, i: number) => ({
+        lineNo: i + 1,
+        productId: p.productId,
+        productName: p.productName,
+        quantity: p.quantity,
+        unitPrice: p.unitPrice,
+      })),
+  }
+}
+
+let promoRefreshTimer: any = null
+
+/** 明细/客户/门店变化后自动重算（防抖）：重调可用优惠 + 重新提交券意向 */
+function scheduleRefreshPromotions() {
+  if (isLocked.value) return
+  if (promoRefreshTimer) clearTimeout(promoRefreshTimer)
+  promoRefreshTimer = setTimeout(() => { refreshAvailablePromotions({ silent: true }) }, 350)
+}
+
+/** 拉取可用优惠（服务端试算）。失败不静默改金额：保留上次结果并明确提示。 */
+async function refreshAvailablePromotions(opts: { silent?: boolean } = {}) {
+  if (isLocked.value) return
+  const req = buildPromoQuery()
+  if (!req.lines.length) {
+    availablePromotions.value = []
+    availableCoupons.value = []
+    promoQueryNotes.value = []
+    serverPromoDiscount.value = 0
+    serverCouponDiscount.value = 0
+    updateChangeAmount()
+    return
+  }
+  promoQueryLoading.value = true
+  try {
+    const res: any = await retailOrderApi.availablePromotions(req)
+    applyAvailability(res, !!opts.silent)
+  } catch (e: any) {
+    if (!opts.silent) message.error(e?.message || '可用优惠查询失败')
+  } finally {
+    promoQueryLoading.value = false
+  }
+}
+
+/** 应用服务端试算结果：金额、可用性、互斥上限一律以服务端返回为准 */
+function applyAvailability(res: any, silent: boolean) {
+  availablePromotions.value = res?.promotions || []
+  availableCoupons.value = res?.coupons || []
+  maxCouponsPerOrder.value = Number(res?.maxCouponsPerOrder ?? 1)
+  promoQueryNotes.value = [...(res?.notes || []), ...(res?.skipped || [])]
+  serverPromoDiscount.value = round2(
+    availablePromotions.value.reduce((s: number, p: any) => s + Number(p.discountAmount || 0), 0)
+  )
+  serverCouponDiscount.value = round2(
+    selectedCoupons.value.filter((c: any) => c.usable).reduce((s: number, c: any) => s + Number(c.discountAmount || 0), 0)
+  )
+  // 已选但不可用的券：明确提示，但不偷偷改券金额（保持红标可见）
+  const bad = selectedCoupons.value.filter((c: any) => !c.usable)
+  if (bad.length && !silent) {
+    message.warning(bad.map((c: any) => `${c.couponName || c.couponCode || '优惠券'}：${c.reason || '当前不可用'}`).join('；'))
+  }
+  updateChangeAmount()
+}
+
+async function openPromoPicker() {
+  if (isLocked.value) return
+  if (!buildPromoQuery().lines.length) {
+    message.warning('请先添加商品明细，再选择优惠')
+    return
+  }
+  showPromoPicker.value = true
+  await refreshAvailablePromotions()
+}
+
+/** 勾选/取消一张券（不直接改金额，改完由服务端重新试算） */
+function toggleCoupon(coupon: any) {
+  if (!coupon?.usable) {
+    message.warning(coupon?.reason || '该券当前不可用')
+    return
+  }
+  const id = coupon.couponId
+  const idx = selectedCouponIds.value.indexOf(id)
+  if (idx >= 0) {
+    selectedCouponIds.value.splice(idx, 1)
+  } else {
+    if (selectedCouponIds.value.length >= maxCouponsPerOrder.value) {
+      message.warning(`同一单最多使用 ${maxCouponsPerOrder.value} 张券（券互斥），请先取消已选券`)
+      return
+    }
+    selectedCouponIds.value.push(id)
+  }
+  refreshAvailablePromotions({ silent: true })
+}
+
+function removeCoupon(id: number) {
+  const idx = selectedCouponIds.value.indexOf(id)
+  if (idx >= 0) {
+    selectedCouponIds.value.splice(idx, 1)
+    refreshAvailablePromotions({ silent: true })
+  }
 }
 
 // 应收变化时同步找零与产生积分。
@@ -1540,6 +1803,8 @@ function handleCellChange(record: any, fieldKey: string, value: any) {
     record.amount = (record.quantity || 0) * (record.unitPrice || 0)
     updateChangeAmount()
   }
+  // 明细变化会改变门槛/可减金额：自动重算可用优惠
+  scheduleRefreshPromotions()
 }
 
 /**
@@ -1613,6 +1878,8 @@ function applyProductToRow(row: any, product: any) {
   if (!row.quantity) row.quantity = 1
   row.amount = (row.quantity || 0) * (row.unitPrice || 0)
   updateChangeAmount()
+  // 换商品/改单价后门槛与优惠都会变：自动重算
+  scheduleRefreshPromotions()
 }
 
 function handleSearchBtn(fieldKey: string, _btnText: string) {
@@ -1661,6 +1928,9 @@ function confirmMemberSelect() {
     customerLevel.value = ''
   }
   showMemberSearch.value = false
+  // 换客户会改变券归属与活动「促销客户」范围：自动重算
+  selectedCouponIds.value = []
+  scheduleRefreshPromotions()
 }
 
 // ═══ 产品选择弹窗 ═══
@@ -1684,6 +1954,7 @@ function handleProductSelectConfirm(products: any[]) {
   })
   showProductSelect.value = false
   updateChangeAmount()
+  scheduleRefreshPromotions()
   message.success(`已选择 ${products.length} 个商品`)
 }
 
@@ -1777,6 +2048,15 @@ async function persistOrder(status = 0): Promise<any> {
   formData.id = id
   formData.orderNo = order?.retailNo || payload.retailNo || formData.orderNo
   formData.retailNo = formData.orderNo
+  // 服务端返回的优惠为最终口径：与本地试算不一致时以服务端为准，并让收银员看见
+  const sPromo = Number(order?.promoDiscount ?? 0)
+  const sCoupon = Number(order?.couponDiscount ?? 0)
+  if (sPromo !== serverPromoDiscount.value || sCoupon !== serverCouponDiscount.value) {
+    serverPromoDiscount.value = sPromo
+    serverCouponDiscount.value = sCoupon
+    promoQueryNotes.value = [...promoQueryNotes.value, '优惠金额以服务端重算结果为准']
+    message.warning('优惠金额已按服务端重算，请核对')
+  }
   return id
 }
 
@@ -2057,12 +2337,15 @@ onMounted(async () => {
   if (formData.products.length === 0) {
     for (let i = 0; i < 12; i++) handleAddProduct()
   }
+  // 初次拉取可用优惠（改单时也刷新，供收银员重新选择券）
+  scheduleRefreshPromotions()
   // 键盘快捷键监听
   window.addEventListener('keydown', handleKeyDown)
 })
 
 onUnmounted(() => {
   window.removeEventListener('keydown', handleKeyDown)
+  if (promoRefreshTimer) clearTimeout(promoRefreshTimer)
 })
 </script>
 
@@ -2161,6 +2444,72 @@ onUnmounted(() => {
   font-size: 13px;
   color: #262626;
   min-width: 40px;
+}
+.discount-perm-hint {
+  font-style: normal;
+  color: #fa8c16;
+}
+.discount-pick-btn {
+  padding: 0;
+  font-size: 12px;
+}
+
+/* ═══ 已选优惠标签 / 异常态 ═══ */
+.promo-tag-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 6px;
+}
+.promo-issue-row {
+  margin-bottom: 8px;
+}
+
+/* ═══ 选择优惠弹窗 ═══ */
+.promo-picker-section {
+  font-size: 13px;
+  font-weight: 500;
+  color: #595959;
+  margin: 12px 0 8px;
+}
+.promo-picker-item {
+  border: 1px solid #f0f0f0;
+  border-radius: 6px;
+  padding: 8px 10px;
+  margin-bottom: 8px;
+  cursor: pointer;
+  transition: border-color 0.2s, background 0.2s;
+}
+.promo-picker-item:hover {
+  border-color: #91caff;
+}
+.promo-picker-item--selected {
+  border-color: #52c41a;
+  background: #f6ffed;
+}
+.promo-picker-item--disabled {
+  cursor: not-allowed;
+  background: #fafafa;
+  opacity: 0.75;
+}
+.promo-picker-main {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.promo-picker-name {
+  font-size: 13px;
+  color: #262626;
+}
+.promo-picker-amount {
+  color: #cf1322;
+  font-weight: 500;
+  margin-left: auto;
+}
+.promo-picker-source {
+  font-size: 12px;
+  color: #8c8c8c;
+  margin-top: 4px;
 }
 
 /* ═══ 备注 ═══ */
