@@ -4,11 +4,10 @@ import cn.aiedge.base.config.TestConfig;
 import cn.aiedge.base.entity.*;
 import cn.aiedge.base.service.*;
 import cn.aiedge.base.util.PermissionUtils;
-import org.junit.jupiter.api.Tag;
+import cn.aiedge.test.support.BaseIntegrationTest;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.test.context.TestPropertySource;
 
 import java.util.Arrays;
 import java.util.List;
@@ -18,20 +17,17 @@ import static org.junit.jupiter.api.Assertions.*;
 /**
  * 权限管理模块测试类
  * 测试权限管理模块的核心功能
- * 
+ *
+ * <p>2026-10-10 审计 C5：改继承 {@link BaseIntegrationTest}，跑在 Testcontainers 起的**真
+ * PostgreSQL + Flyway 迁移**上，不再是 H2 {@code MODE=PostgreSQL}。原来的 H2 近似下
+ * 本类连上下文都起不来（H2 里没有 Flyway 建的表），因此挂在 known-red-tests 清单里；
+ * 数据源/建表现在全部由基类负责，本类只声明自己的最小上下文。</p>
+ *
  * @author AI-Ready Team
  * @since 1.0.0
  */
 @SpringBootTest(classes = TestConfig.class)
-@Tag("integration")
-@TestPropertySource(properties = {
-    "spring.profiles.active=test",
-    "spring.datasource.url=jdbc:h2:mem:testdb",
-    "spring.datasource.driver-class-name=org.h2.Driver",
-    "spring.datasource.username=sa",
-    "spring.datasource.password="
-})
-class PermissionManagementTest {
+class PermissionManagementTest extends BaseIntegrationTest {
 
     @Autowired
     private SysRoleService roleService;

@@ -1,0 +1,41 @@
+# core-base 集成测试配置（profile: integration-test）
+#
+# 谁激活它：cn.aiedge.test.support.BaseIntegrationTest 上的 @ActiveProfiles("integration-test")，
+# 与 CI 集成作业的 SPRING_PROFILES_ACTIVE=integration-test 同名（同一套口径）。
+#
+# ⚠️ 这里**刻意不再配 datasource，也不再有 H2**（2026-10-10 审计 C5 迁 Testcontainers）：
+#   · 数据源由 BaseIntegrationTest 的 @DynamicPropertySource 指向 Testcontainers 起的真 PostgreSQL；
+#   · 建表由 Flyway 负责（locations=classpath:db/migration，迁移脚本随 core-test-support 的
+#     test-jar 分发），测试与生产的建表路径因此完全一致。
+#   此前这里是 `jdbc:h2:mem:testdb;MODE=PostgreSQL` —— H2 对 PG 只是"近似"（部分唯一索引 /
+#   ON CONFLICT / JSONB 等语义不同），且 H2 里根本没有 MyBatis 侧的表，4 个集成类连上下文
+#   都起不来、长期挂在 backend/ci/known-red-tests.txt 里。补 H2 驱动只能把"起不来上下文"
+#   变成"起来也没有表"，不是修复。
+spring:
+  jpa:
+    hibernate:
+      # 与生产（core-api application.yml / docker-test）同口径：库结构的唯一来源是 Flyway，
+      # 禁止 Hibernate 帮忙建表 —— 否则"Flyway 建不出表"的缺陷会被 Hibernate 补上而测不出来。
+      # （BaseIntegrationTest 也通过 @DynamicPropertySource 强制 none，这里是本地自读时的显式口径。）
+      ddl-auto: none
+    show-sql: true
+
+# MyBatis-Plus 配置
+mybatis-plus:
+  configuration:
+    log-impl: org.apache.ibatis.logging.stdout.StdOutImpl
+  global-config:
+    db-config:
+      logic-delete-field: deleted
+      logic-delete-value: 1
+      logic-not-delete-value: 0
+
+# Sa-Token 配置（测试环境）
+sa-token:
+  token-name: Authorization
+  timeout: 7200
+  active-timeout: 7200
+  is-concurrent: true
+  is-share: true
+  token-style: uuid
+  is-log: false

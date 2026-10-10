@@ -20,6 +20,9 @@
 
     <modules>
         <module>base/core-base</module>
+        <!-- 测试底座（test-jar）：真 PG/Redis/RabbitMQ 容器 + 真 Flyway 迁移，供各模块集成测试继承。
+             放在 core-base 旁边而不是 core-api 下：它只是测试资产，不属于运行时装配链。 -->
+        <module>base/core-test-support</module>
         <module>api/core-api</module>
         <module>agent/core-agent</module>
         <module>platform/core-platform</module>

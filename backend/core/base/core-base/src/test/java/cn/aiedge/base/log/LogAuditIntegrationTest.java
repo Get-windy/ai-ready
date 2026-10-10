@@ -5,7 +5,7 @@ import cn.aiedge.base.log.annotation.OperationLog;
 import cn.aiedge.base.log.entity.SystemLog;
 import cn.aiedge.base.log.service.SystemLogService;
 import cn.aiedge.base.vo.Result;
-import org.junit.jupiter.api.Tag;
+import cn.aiedge.test.support.BaseIntegrationTest;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -14,13 +14,15 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 
 /**
  * 日志审计模块集成测试
- * 
+ *
+ * <p>2026-10-10 审计 C5：改继承 {@link BaseIntegrationTest}，跑在 Testcontainers 起的真
+ * PostgreSQL + Flyway 迁移上（此前无 datasource、无建表器，属已知红）。</p>
+ *
  * @author AI-Ready Team
  * @since 1.0.0
  */
 @SpringBootTest(classes = TestConfig.class)
-@Tag("integration")
-public class LogAuditIntegrationTest {
+public class LogAuditIntegrationTest extends BaseIntegrationTest {
 
     @Autowired
     private SystemLogService systemLogService;

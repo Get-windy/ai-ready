@@ -172,8 +172,13 @@ jobs:
           #   · 这些测试是 *Test 命名、由 Surefire 执行。
           # ⚠️ 空值保护：`-Dtest=` 传空串会让 Surefire **跑全量**（包括 unit 作业里那些
           # 需要容器的），所以上面加了 if 判空。
+          # ⚠️ `-Dsurefire.excludedGroups=none`（2026-10-10 审计 C5 必加）：
+          #   根 pom 默认 `<excludedGroups>${surefire.excludedGroups}</excludedGroups>` = integration，
+          #   即所有 @Tag("integration") 的类**默认不跑**。本作业恰恰就是来跑它们的 ⇒ 必须清掉该排除项，
+          #   否则 `-Dtest=` 选中的集成类会被 tag 过滤掉、作业"跑了但一个都没跑"（静默空跑）。
           ./mvnw test -B \
             -Dtest="${{ steps.partition.outputs.integration_includes }}" \
+            -Dsurefire.excludedGroups=none \
             -Dmaven.test.failure.ignore=false
 
       - name: 发布测试报告

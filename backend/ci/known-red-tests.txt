@@ -47,21 +47,18 @@ unit|cn.aiedge.payment.callback.UnionPayCallbackVerifierTest|2026-10-02 全量�
 #   ⚠️ 这些在本地（无库、无 services）必红；**接进 integration 作业后需复验**：
 #      若在带 PG/Redis 的 CI 里能起来，应从本表移除（别把"本地没库"当成永久红）。
 #
-#   【2026-10-02 第三批 重新归因】下面 4 个 core-base 类的失败**不再是"缺 datasource"**：
-#     · 已补 `com.h2database:h2`（test scope）⇒ 驱动能加载；
-#     · 已给 `cn.aiedge.base.config.TestConfig` 补 `@MapperScan("cn.aiedge.base.**.mapper")`
-#       ⇒ Mapper Bean 能注册（此前报 `No qualifying bean of type ...Mapper`）。
-#     现在卡在**最后一道**：H2 里没有 MyBatis 侧的表（`sys_module_permission` 等）——
-#     本仓的表结构来源是 Flyway 迁移，而迁移都在 **core-api** 的 resources 里，
-#     core-base 的测试 classpath 根本看不到；`@SpringBootTest` 用的最小上下文也没有建表器。
-#   ⇒ 结论：这 4 个类**不该留在库模块**跑。待办（需单独立项，不在本批）：
-#       ① 移到 core-api 测试模块（那里有完整 schema + @MapperScan），或
-#       ② 给它们一个**独立的** PG 库并跑 Flyway（**禁止**指向共享 devdb —— 它们会写
-#          sys_permission/sys_role/日志表）。
-integration|cn.aiedge.base.log.LogAuditIntegrationTest|2026-10-02 CI 分区审计|@SpringBootTest 上下文：已修驱动与 MapperScan，现卡「H2 无 sys_module_permission 等 MyBatis 表」（迁移只在 core-api）|按上文 ①/② 处置；处置前不解登记
-integration|cn.aiedge.base.log.service.SystemLogServiceTest|2026-10-02 CI 分区审计|同上（ApplicationContext failure threshold exceeded）|同上
-integration|cn.aiedge.base.permission.PermissionManagementTest|2026-10-02 CI 分区审计|同上（ApplicationContext failure threshold exceeded）|同上
-integration|cn.aiedge.base.permission.PermissionManagementConcurrentTest|2026-10-02 CI 分区审计|同上（ApplicationContext failure threshold exceeded）|同上
+#   ✅ 原「4 个 core-base 集成类」红单已于 2026-10-10（审计 C5）**处置完毕，已从本表与棘轮各删 4 行**：
+#     · 根因：它们跑在 H2 `MODE=PostgreSQL` 上，而 H2 里没有 MyBatis 侧的表 ——
+#       本仓表结构的唯一来源是 Flyway 迁移（在 core-api 的 resources 里），core-base 的
+#       测试 classpath 看不到，最小上下文也没有建表器；H2 对 PG 又只是"近似"（部分唯一索引 /
+#       ON CONFLICT / JSONB 等语义不同）。
+#     · 处置（不是"修测试断言"，是换测试底座）：新增 `core/base/core-test-support`（test-jar），
+#       提供 `cn.aiedge.test.support.BaseIntegrationTest` = Testcontainers 真 PG + 真 Flyway
+#       迁移（迁移脚本随 test-jar 分发），这 4 个类改为继承它；
+#       `@Testcontainers(disabledWithoutDocker = true)` ⇒ 无 Docker 环境整类优雅跳过（显示 skipped），
+#       **不是伪通过**。H2 依赖已从 core-base 移除（本模块再无使用者）。
+#     · 待办：**需在有 Docker（或 CI integration 作业）的环境复验转绿**；本机无 Docker 只验证到
+#       "编译通过 + 容器测试 skipped"。若复验仍红，应按新的失败模式重新登记（同样要动棘轮）。
 #   下面 3 个 erp-stock 类的**根因已修**：原来报 `Unable to find a @SpringBootConfiguration`
 #   （库模块里没有 @SpringBootApplication），现已在测试源码里补
 #   `cn.aiedge.erp.stock.TestApplication`，实测上下文已能加载
@@ -70,9 +67,14 @@ integration|cn.aiedge.base.permission.PermissionManagementConcurrentTest|2026-10
 #   driver class` —— 这正是 integration 作业带 PG/Redis 要覆盖的场景，**必须在 CI 复验**；
 #   若 CI 里转绿就从本表与棘轮删掉这 3 行（别让已修的东西继续挂着）。
 #   【2026-10-02 第三批 T3 补充】这 3 个类已打 `@Tag("integration")`，并给根 pom 的 surefire
-#   配了 `<excludedGroups>integration</excludedGroups>` ⇒ 本地 `mvn test` 也不会再跑它们
-#   （实测 erp-stock `mvn clean test` = 126/0/0 全绿，WMS = 5/0/0）。带库环境要跑：
-#   `-DexcludedGroups= -Dgroups=integration`。
+#   配了 `<excludedGroups>${surefire.excludedGroups}</excludedGroups>`（默认 integration）
+#   ⇒ 本地 `mvn test` 也不会再跑它们（实测 erp-stock `mvn clean test` = 126/0/0 全绿，WMS = 5/0/0）。
+#   带库/带 Docker 的环境要真跑它们：
+#       `-Dsurefire.excludedGroups=none`（取一个不匹配任何 tag 的名字；可再加 `-Dgroups=integration`）
+#   ⚠️ 【2026-10-10 C5 更正】此前写的 `-DexcludedGroups= -Dgroups=integration` **不生效**：
+#      POM 里的插件配置优先级高于该参数的用户属性，排除项始终是 integration ⇒ 这些集成类
+#      在任何用 `mvn test` 的环境里都跑不到（包括 CI integration 作业）。
+#      故根 pom 已改成走属性插值，`-Dsurefire.excludedGroups=` 才能覆盖。
 integration|cn.aiedge.erp.stock.StockControllerTest|2026-10-02 CI 分区审计|根因已修（补 TestApplication）；本地仍失败于无 datasource/驱动；已 @Tag("integration") 显式排除|CI 带库复验，绿了删本行
 integration|cn.aiedge.erp.stock.StockServiceTest|2026-10-02 CI 分区审计|同上|同上
 integration|cn.aiedge.erp.stock.service.StockServiceIntegrationTest|2026-10-02 CI 分区审计|同上|同上

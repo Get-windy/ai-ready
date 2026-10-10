@@ -4,11 +4,10 @@ import cn.aiedge.base.config.TestConfig;
 import cn.aiedge.base.entity.*;
 import cn.aiedge.base.service.*;
 import cn.aiedge.base.util.PermissionUtils;
-import org.junit.jupiter.api.Tag;
+import cn.aiedge.test.support.BaseIntegrationTest;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.test.context.TestPropertySource;
 
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -21,20 +20,15 @@ import static org.junit.jupiter.api.Assertions.*;
 /**
  * 权限管理并发测试类
  * 测试权限管理模块的并发场景
- * 
+ *
+ * <p>2026-10-10 审计 C5：改继承 {@link BaseIntegrationTest}，跑在真 PostgreSQL + Flyway 迁移上。
+ * 并发语义（唯一约束冲突、事务隔离）在 H2 与 PG 上并不等价，H2 下这些用例本就不具备证明力。</p>
+ *
  * @author AI-Ready QA Team
  * @since 1.0.0
  */
 @SpringBootTest(classes = TestConfig.class)
-@Tag("integration")
-@TestPropertySource(properties = {
-    "spring.profiles.active=test",
-    "spring.datasource.url=jdbc:h2:mem:testdb",
-    "spring.datasource.driver-class-name=org.h2.Driver",
-    "spring.datasource.username=sa",
-    "spring.datasource.password="
-})
-class PermissionManagementConcurrentTest {
+class PermissionManagementConcurrentTest extends BaseIntegrationTest {
 
     @Autowired
     private SysRoleService roleService;

@@ -202,17 +202,45 @@
             <artifactId>jakarta.servlet-api</artifactId>
             <version>5.0.0</version>
         </dependency>
-        <!--
-          H2：src/test/resources/application-test.yml 把数据源配成 jdbc:h2:mem:testdb / org.h2.Driver，
-          但本模块一直没有 H2 依赖 ⇒ 4 个 @SpringBootTest 类在 context 加载期就报
-          「Cannot load driver class: org.h2.Driver」而整类报错（2026-10-02 T3 定位）。
-          版本由 spring-boot-dependencies 统一管理，与 core-api / tests 模块同款。
-        -->
+
+        <!-- 共享测试底座（test-jar）：BaseIntegrationTest = 真 PG 容器 + 真 Flyway 迁移。
+             ⚠️ 必须是 <type>test-jar</type>：底座类在 core-test-support 的 src/test/java，
+             主 jar 为空（刻意的，避免被组件扫描命中）。放在仓库里（同 reactor）时，
+             Maven 会把本依赖解析到该模块的 target/classes/test-classes，`mvn test` 即可用，
+             不需要先 package/install。
+             它同时传递来 Testcontainers、Flyway-PG 方言与迁移脚本（见该模块 pom 的 testResources）。 -->
         <dependency>
-            <groupId>com.h2database</groupId>
-            <artifactId>h2</artifactId>
+            <groupId>cn.aiedge</groupId>
+            <artifactId>core-test-support</artifactId>
+            <version>${project.version}</version>
+            <type>test-jar</type>
             <scope>test</scope>
         </dependency>
+
+        <!-- Testcontainers：设计书 §C5 要求库模块**显式**声明（版本与 erp-purchase 的 1.19.3
+             一致，不另引一套；基类编译期已由 core-test-support 传递提供，这里显式声明是为了
+             单独看本模块 pom 就能看出"这些集成测试要跑容器"）。 -->
+        <dependency>
+            <groupId>org.testcontainers</groupId>
+            <artifactId>junit-jupiter</artifactId>
+            <version>1.19.3</version>
+            <scope>test</scope>
+        </dependency>
+        <dependency>
+            <groupId>org.testcontainers</groupId>
+            <artifactId>postgresql</artifactId>
+            <version>1.19.3</version>
+            <scope>test</scope>
+        </dependency>
+
+        <!--
+          H2 已移除（2026-10-10 审计 C5）：
+          原先它只为让 src/test/resources/application-test.yml 里的 jdbc:h2:mem:testdb 能加载驱动
+          （4 个 @SpringBootTest 类因此不再在 context 加载期报「Cannot load driver class」）。
+          但这 4 个类真正的问题是「H2 里没有 Flyway 建的表」—— 补驱动只是把它们从"起不来上下文"
+          变成"起来也没有表"。现在它们改继承 BaseIntegrationTest 跑在真 PG 容器上，
+          H2 在本模块已无任何使用者；留着它只会诱使后来者再把测试退回 H2 近似。
+        -->
     </dependencies>
 
     <build>

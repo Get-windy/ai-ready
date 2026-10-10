@@ -1,0 +1,117 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0
+         http://maven.apache.org/xsd/maven-4.0.0.xsd">
+    <modelVersion>4.0.0</modelVersion>
+
+    <parent>
+        <groupId>cn.aiedge</groupId>
+        <artifactId>ai-ready-backend</artifactId>
+        <version>${revision}</version>
+        <relativePath>../../../pom.xml</relativePath>
+    </parent>
+
+    <artifactId>core-test-support</artifactId>
+    <packaging>jar</packaging>
+
+    <name>测试底座（Testcontainers）</name>
+    <description>全仓共享的集成测试底座：真 PostgreSQL/Redis/RabbitMQ 容器 + 真 Flyway 迁移，产出 test-jar 供各模块测试继承</description>
+
+    <!--
+      设计书 §C5 / §C1 的共享测试底座。三条口径必须写清楚，否则后来者会改错：
+
+      ① **main 源集刻意留空**：本模块没有任何 src/main/java —— 所有内容都在 src/test/java，
+         由 maven-jar-plugin 的 test-jar goal 打成 `core-test-support-${revision}-tests.jar`。
+         这样主 jar 为空，**不可能**被 core-api 的 `scanBasePackages=cn.aiedge` 组件扫描命中，
+         也就不会以任何形式进入应用容器（C5 硬要求）。
+         如需新增底座类（TenantTestSupport / FixtureFactory 等），同样放 src/test/java。
+
+      ② **依赖一律 compile scope**（不是 test）：消费方是以 `<type>test-jar</type><scope>test</scope>`
+         声明本模块的，Maven 会把这里的 compile 依赖降级为消费方的 test 依赖 ⇒ 只在测试
+         classpath 生效，不污染生产。若这里写成 test scope，依赖**不会**经 test-jar 传递，
+         每个消费模块都得自己再抄一遍 Testcontainers 声明。
+
+      ③ **Testcontainers 版本与 erp-purchase/pom.xml 保持一致（1.19.3），不另引一套**：
+         两处若漂移，会出现同一 JVM 里两套 docker-java/传输层，排查成本远大于收益。
+         1.19.3 是本机 .m2 已有版本，离线构建也可解析。
+
+      ④ **Flyway 迁移脚本随 test-jar 发布**（见 <testResources>）：本仓表结构的唯一来源是
+         `core/api/core-api/src/main/resources/db/migration`（592 个脚本）。而 core-api
+         依赖 core-base ⇒ core-base 的测试**不可能**用 Maven 依赖把迁移拿过来（Maven 3
+         连 test scope 的环都拒绝，实测 `ProjectCycleException`；详见 BaseIntegrationTest
+         类注释）。这里用「构建期把迁移目录作为额外 testResource 复制进来」的方式解决：
+         不产生 Maven 依赖边（不成环），且脚本仍只有一份、随 test-jar 一处分发。
+         ⚠️ 若将来迁移目录搬家，**必须同步改本文件的 testResources 路径**。
+    -->
+
+    <dependencies>
+        <!-- 消费方写测试用得到的全量测试栈（JUnit5 / Mockito / AssertJ / spring-test…） -->
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-test</artifactId>
+        </dependency>
+
+        <!-- Testcontainers：junit-jupiter（生命周期扩展）+ postgresql（PG 容器与 JDBC 等待策略）
+             + rabbitmq（按需的 MQ 容器）。版本与 erp-purchase 一致，**三件都要显式写 1.19.3**：
+             spring-boot-dependencies 3.2.5 把 Testcontainers 管到 1.19.7，不写版本的会有
+             1.19.3 / 1.19.7 混用（同一 JVM 两套 docker-java 传输层），离线环境也解析不到。 -->
+        <dependency>
+            <groupId>org.testcontainers</groupId>
+            <artifactId>junit-jupiter</artifactId>
+            <version>1.19.3</version>
+        </dependency>
+        <dependency>
+            <groupId>org.testcontainers</groupId>
+            <artifactId>postgresql</artifactId>
+            <version>1.19.3</version>
+        </dependency>
+        <dependency>
+            <groupId>org.testcontainers</groupId>
+            <artifactId>rabbitmq</artifactId>
+            <version>1.19.3</version>
+        </dependency>
+
+        <!-- Flyway：PG 12+ 起 PG 方言被拆到独立模块，只有 flyway-core 时 Flyway 10 会报
+             “Unsupported Database: PostgreSQL”。版本由根 pom 的 dependencyManagement 统一
+             （${flyway.version} = 10.20.1），此处**不写版本**，避免出现第二套版本口径。 -->
+        <dependency>
+            <groupId>org.flywaydb</groupId>
+            <artifactId>flyway-core</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>org.flywaydb</groupId>
+            <artifactId>flyway-database-postgresql</artifactId>
+        </dependency>
+    </dependencies>
+
+    <build>
+        <!-- 额外 testResource：把 core-api 的迁移脚本复制进本模块的 target/test-classes/db/migration，
+             从而进入 test-jar ⇒ 任何依赖本 test-jar 的模块都能用 classpath:db/migration 跑真迁移。
+             默认的 src/test/resources 必须显式保留（一旦声明 <testResources> 就覆盖了默认值）。 -->
+        <testResources>
+            <testResource>
+                <directory>src/test/resources</directory>
+            </testResource>
+            <testResource>
+                <directory>${maven.multiModuleProjectDirectory}/core/api/core-api/src/main/resources/db/migration</directory>
+                <targetPath>db/migration</targetPath>
+                <filtering>false</filtering>
+            </testResource>
+        </testResources>
+        <plugins>
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-jar-plugin</artifactId>
+                <executions>
+                    <execution>
+                        <id>test-jar</id>
+                        <goals>
+                            <goal>test-jar</goal>
+                        </goals>
+                    </execution>
+                </executions>
+            </plugin>
+        </plugins>
+    </build>
+</project>

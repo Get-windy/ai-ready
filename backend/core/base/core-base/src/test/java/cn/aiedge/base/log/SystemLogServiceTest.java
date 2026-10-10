@@ -2,7 +2,7 @@ package cn.aiedge.base.log.service;
 
 import cn.aiedge.base.config.TestConfig;
 import cn.aiedge.base.log.entity.SystemLog;
-import org.junit.jupiter.api.Tag;
+import cn.aiedge.test.support.BaseIntegrationTest;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -14,13 +14,16 @@ import static org.junit.jupiter.api.Assertions.*;
 
 /**
  * 系统日志服务测试类
- * 
+ *
+ * <p>2026-10-10 审计 C5：改继承 {@link BaseIntegrationTest}，跑在 Testcontainers 起的真
+ * PostgreSQL + Flyway 迁移上。此前本类**连 profile 都没激活**（没有 @ActiveProfiles、
+ * 也没有 @TestPropertySource），既无 datasource 也无建表器，属"注定起不来"的已知红。</p>
+ *
  * @author AI-Ready Team
  * @since 1.0.0
  */
 @SpringBootTest(classes = TestConfig.class)
-@Tag("integration")
-public class SystemLogServiceTest {
+public class SystemLogServiceTest extends BaseIntegrationTest {
 
     @Autowired
     private SystemLogService systemLogService;

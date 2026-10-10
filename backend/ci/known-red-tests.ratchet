@@ -12,6 +12,12 @@
 #          2026-10-02 审计 C1：7 个 erp-stock 单测修复转绿，-7 ⇒ 12 条（unit 5 / integration 7）
 #          2026-10-02 第三批 T3：core-base 的 SysRoleServiceTest / SysUserServiceTest 修复转绿，
 #          -2 ⇒ **10 条（unit 3 / integration 7）**
+#          2026-10-10 审计 C5：4 个 core-base 集成类改跑 Testcontainers 真 PG + Flyway
+#          （底座 core-test-support/BaseIntegrationTest），从登记清单与棘轮各删 4 行，
+#          -4 ⇒ **6 条（unit 3 / integration 3）**。
+#          ⚠️ 删行的依据是"根因（H2 无表 + 无 datasource）已消除"，但**本机无 Docker，
+#          只验证到"编译通过 + 容器测试 skipped"**；真正的转绿需 CI integration 作业复验。
+#          若复验仍红，按新失败模式重新登记（并同时改本文件）。
 #
 # 单元（unit）
 cn.aiedge.erp.purchase.service.PurchaseContractServiceTest
@@ -19,10 +25,6 @@ cn.aiedge.erp.purchase.service.PurchaseIntegrationTest
 cn.aiedge.payment.callback.UnionPayCallbackVerifierTest
 #
 # 集成（integration）
-cn.aiedge.base.log.LogAuditIntegrationTest
-cn.aiedge.base.log.service.SystemLogServiceTest
-cn.aiedge.base.permission.PermissionManagementTest
-cn.aiedge.base.permission.PermissionManagementConcurrentTest
 cn.aiedge.erp.stock.StockControllerTest
 cn.aiedge.erp.stock.StockServiceTest
 cn.aiedge.erp.stock.service.StockServiceIntegrationTest
