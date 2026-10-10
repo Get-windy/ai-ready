@@ -1,0 +1,134 @@
+package cn.aiedge.org.service.impl;
+
+import cn.aiedge.common.exception.BusinessException;
+import cn.aiedge.org.dto.UserOrgAuthVO;
+import cn.aiedge.org.entity.SysOrg;
+import cn.aiedge.org.entity.SysUserOrg;
+import cn.aiedge.org.mapper.SysUserOrgMapper;
+import cn.aiedge.org.service.SysOrgService;
+import cn.aiedge.org.service.SysUserOrgService;
+import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
+import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
+import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.util.ArrayList;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Objects;
+
+/**
+ * 用户组织授权服务实现（B7-1）。
+ *
+ * <p>授权是「全量覆盖」语义：先逻辑删除该用户原有绑定，再按入参重建。
+ * 校验三道：① 默认组织必须包含在授权列表内；② 每个组织必须存在（同租户，租户拦截器兜底）；
+ * ③ 每用户至多一个默认组织（Java 层 + 部分唯一索引 uk_sys_user_org_default 双保险）。</p>
+ */
+@Slf4j
+@Service
+@RequiredArgsConstructor
+public class SysUserOrgServiceImpl extends ServiceImpl<SysUserOrgMapper, SysUserOrg>
+        implements SysUserOrgService {
+
+    private final SysOrgService sysOrgService;
+
+    @Override
+    public UserOrgAuthVO getUserOrgs(Long userId) {
+        List<SysUserOrg> rows = listBindings(userId);
+        List<UserOrgAuthVO.Item> items = new ArrayList<>();
+        List<Long> orgIds = new ArrayList<>();
+        Long defaultOrgId = null;
+        for (SysUserOrg row : rows) {
+            UserOrgAuthVO.Item item = new UserOrgAuthVO.Item();
+            item.setOrgId(row.getOrgId());
+            item.setIsDefault(Integer.valueOf(1).equals(row.getIsDefault()));
+            SysOrg org = sysOrgService.getById(row.getOrgId());
+            if (org != null) {
+                item.setOrgName(org.getName());
+                item.setOrgCode(org.getCode());
+                item.setOrgType(org.getOrgType());
+            }
+            items.add(item);
+            orgIds.add(row.getOrgId());
+            if (item.getIsDefault()) {
+                defaultOrgId = row.getOrgId();
+            }
+        }
+        UserOrgAuthVO vo = new UserOrgAuthVO();
+        vo.setUserId(userId);
+        vo.setOrgIds(orgIds);
+        vo.setDefaultOrgId(defaultOrgId);
+        vo.setItems(items);
+        return vo;
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public void assignUserOrgs(Long userId, List<Long> orgIds, Long defaultOrgId) {
+        if (userId == null) {
+            throw BusinessException.badRequest("用户ID不能为空");
+        }
+        List<Long> normalized = normalizeOrgIds(orgIds);
+
+        Long effectiveDefault = defaultOrgId;
+        if (normalized.isEmpty()) {
+            if (effectiveDefault != null) {
+                throw BusinessException.badRequest("未选择任何组织时不能指定默认组织");
+            }
+        } else {
+            if (effectiveDefault == null) {
+                // 未指定默认 ⇒ 取第一个；保证「有授权就有默认」，与单据默认值口径一致
+                effectiveDefault = normalized.get(0);
+            } else if (!normalized.contains(effectiveDefault)) {
+                throw BusinessException.badRequest("默认组织必须包含在已授权组织内");
+            }
+        }
+
+        // 组织必须存在（不存在即拒绝，避免绑定到脏 id）
+        for (Long orgId : normalized) {
+            if (sysOrgService.getById(orgId) == null) {
+                throw BusinessException.badRequest("组织不存在：" + orgId);
+            }
+        }
+
+        // 全量覆盖：先逻辑删除旧绑定
+        this.remove(new LambdaQueryWrapper<SysUserOrg>().eq(SysUserOrg::getUserId, userId));
+
+        // 再重建（is_default 至多一个）
+        for (Long orgId : normalized) {
+            SysUserOrg binding = new SysUserOrg();
+            binding.setUserId(userId);
+            binding.setOrgId(orgId);
+            binding.setIsDefault(Objects.equals(orgId, effectiveDefault) ? 1 : 0);
+            this.save(binding);
+        }
+        log.info("用户组织授权已更新: userId={}, orgCount={}, defaultOrgId={}",
+                userId, normalized.size(), effectiveDefault);
+    }
+
+    private List<SysUserOrg> listBindings(Long userId) {
+        if (userId == null) {
+            throw BusinessException.badRequest("用户ID不能为空");
+        }
+        return this.list(new LambdaQueryWrapper<SysUserOrg>()
+                .eq(SysUserOrg::getUserId, userId)
+                .orderByDesc(SysUserOrg::getIsDefault)
+                .orderByAsc(SysUserOrg::getId));
+    }
+
+    /** 去重（保序）+ 剔除 null/重复。 */
+    private List<Long> normalizeOrgIds(List<Long> orgIds) {
+        if (orgIds == null || orgIds.isEmpty()) {
+            return new ArrayList<>();
+        }
+        LinkedHashSet<Long> set = new LinkedHashSet<>();
+        for (Long id : orgIds) {
+            if (id != null) {
+                set.add(id);
+            }
+        }
+        return new ArrayList<>(set);
+    }
+}

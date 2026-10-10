@@ -61,6 +61,10 @@ import io.swagger.v3.oas.annotations.info.License;
     // 包名不以 `erp/<域>` 的既有白名单项覆盖，**必须显式登记**，否则 Controller/Service
     // 不在容器里（表能建、点不动）—— ComponentScanCoverageTest 会拦这种漏配。
     "cn.aiedge.erp.basedata",
+    // 多组织（B7-1：组织主数据 sys_org / 用户组织授权 sys_user_org，并入现有
+    // 「设置 → 系统配置 → 组织架构」菜单 80627，不新增平行菜单）：
+    // 同 basedata —— 包名不被既有白名单前缀覆盖，**必须显式登记**，否则表能建、点不动。
+    "cn.aiedge.org",
     "cn.aiedge.erp.product.kit",
     "cn.aiedge.erp.payment",
     "cn.aiedge.erp.pricing",

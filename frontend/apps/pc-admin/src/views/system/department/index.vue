@@ -18,6 +18,12 @@
           </div>
           <div class="dept-page-header-right">
             <a-space :size="8">
+              <a-button
+                v-permission="'tenant-admin:org:auth'"
+                @click="openAuth"
+              >
+                组织授权
+              </a-button>
               <a-button @click="toggleExpandAll">
                 {{ expandAll ? '全部折叠' : '全部展开' }}
               </a-button>
@@ -31,9 +37,17 @@
                 刷新
               </a-button>
               <a-button
-                v-if="canCreate"
-                type="primary"
-                @click="openCreate(null)"
+                v-permission="'tenant-admin:org:create'"
+                @click="openOrgCreate(null)"
+              >
+                <template #icon>
+                  <PlusOutlined />
+                </template>
+                新增组织
+              </a-button>
+              <a-button
+                v-permission="'tenant-admin:department:create'"
+                @click="openDeptCreate(null)"
               >
                 <template #icon>
                   <PlusOutlined />
@@ -51,85 +65,425 @@
         class="dept-hint"
       >
         <template #message>
-          部门层级是「数据可见范围」判定的基础
+          组织 = 业务 / 账务归属（法人 COMPANY → 分公司 / 门店 / 仓库）；部门 = 数据可见范围
         </template>
         <template #description>
-          角色的数据范围设为「本部门 / 本部门及以下」时，系统按这里的父子关系与祖级路径过滤数据；
-          改了上级部门，该角色的数据范围随之变化。新租户开通时会自动复制一套标准组织架构。
+          两棵树合并展示：组织子树挂在虚拟根下（来自 `sys_org`），部门子树沿用既有部门层级（来自 `sys_department`，语义未改动）。
+          法人信息只在「公司(法人)」节点可填；每个组织只读显示「所属法人」，其口径由后端一条查询给出、不靠遍历祖先猜。
         </template>
       </a-alert>
 
-      <a-table
-        v-model:expanded-row-keys="expandedKeys"
-        :columns="columns"
-        :data-source="tree"
-        :loading="loading"
-        :pagination="false"
-        :scroll="{ x: 1100 }"
-        row-key="id"
-        size="middle"
-      >
-        <template #bodyCell="{ column, record }">
-          <template v-if="column.key === 'departmentName'">
-            <span class="dept-name">{{ record.departmentName }}</span>
-            <a-tag
-              v-if="record.status === 1"
-              color="red"
-              class="dept-tag"
-            >
-              停用
-            </a-tag>
-          </template>
+      <div class="org-layout">
+        <div class="org-tree-pane">
+          <a-table
+            v-model:expanded-row-keys="expandedKeys"
+            :columns="columns"
+            :data-source="treeData"
+            :loading="loading"
+            :pagination="false"
+            :scroll="{ x: 900, y: 'calc(100vh - 360px)' }"
+            row-key="key"
+            size="middle"
+            :custom-row="customRow"
+          >
+            <template #bodyCell="{ column, record }">
+              <template v-if="column.key === 'name'">
+                <span class="dept-name">{{ record.name }}</span>
+                <a-tag
+                  v-if="record.nodeType === 'ORG'"
+                  :color="record.isLegalEntity ? 'gold' : 'blue'"
+                  class="dept-tag"
+                >
+                  {{ record.orgTypeLabel || record.orgType }}
+                </a-tag>
+                <a-tag
+                  v-else-if="record.nodeType === 'DEPT'"
+                  color="green"
+                  class="dept-tag"
+                >
+                  部门
+                </a-tag>
+                <a-tag
+                  v-if="isDisabled(record)"
+                  color="red"
+                  class="dept-tag"
+                >
+                  停用
+                </a-tag>
+              </template>
 
-          <template v-else-if="column.key === 'departmentCode'">
-            <span class="dept-code">{{ record.departmentCode || '—' }}</span>
-          </template>
+              <template v-else-if="column.key === 'code'">
+                <span class="dept-code">{{ record.code || '—' }}</span>
+              </template>
 
-          <template v-else-if="column.key === 'status'">
-            <a-switch
-              :checked="record.status === 0"
-              :disabled="!canEdit"
-              checked-children="启用"
-              un-checked-children="停用"
-              @change="(v: any) => onToggleStatus(asDept(record), v)"
-            />
-          </template>
+              <template v-else-if="column.key === 'legalEntity'">
+                <span>{{ record.nodeType === 'ORG' ? (record.legalEntityName || '—') : '—' }}</span>
+              </template>
 
-          <template v-else-if="column.key === 'action'">
-            <a-space :size="8">
-              <a
-                v-if="canCreate"
-                @click="openCreate(asDept(record))"
-              >新增下级</a>
-              <a
-                v-if="canEdit"
-                @click="openEdit(asDept(record))"
-              >编辑</a>
-              <a-popconfirm
-                v-if="canDelete"
-                title="确定删除该部门吗？（有下级部门或已挂员工时会被拒绝）"
-                ok-text="删除"
-                cancel-text="取消"
-                @confirm="onDelete(asDept(record))"
+              <template v-else-if="column.key === 'action'">
+                <a-space :size="8">
+                  <template v-if="record.nodeType === 'ORG'">
+                    <a
+                      v-permission="'tenant-admin:org:create'"
+                      @click="openOrgCreate(asNode(record))"
+                    >新增下级</a>
+                    <a
+                      v-permission="'tenant-admin:org:edit'"
+                      @click="openOrgEdit(asNode(record))"
+                    >编辑</a>
+                    <a
+                      v-permission="'tenant-admin:org:edit'"
+                      @click="onToggleOrgStatus(asNode(record))"
+                    >{{ isDisabled(record) ? '启用' : '停用' }}</a>
+                    <a-popconfirm
+                      title="确定删除该组织吗？（有子组织或已绑定用户时会被拒绝，请改用停用）"
+                      ok-text="删除"
+                      cancel-text="取消"
+                      @confirm="onDeleteOrg(asNode(record))"
+                    >
+                      <a
+                        v-permission="'tenant-admin:org:delete'"
+                        class="dept-danger"
+                      >删除</a>
+                    </a-popconfirm>
+                  </template>
+                  <template v-else-if="record.nodeType === 'DEPT'">
+                    <a
+                      v-permission="'tenant-admin:department:create'"
+                      @click="openDeptCreate(asNode(record))"
+                    >新增下级</a>
+                    <a
+                      v-permission="'tenant-admin:department:edit'"
+                      @click="openDeptEdit(asNode(record))"
+                    >编辑</a>
+                    <a-popconfirm
+                      title="确定删除该部门吗？（有下级部门或已挂员工时会被拒绝）"
+                      ok-text="删除"
+                      cancel-text="取消"
+                      @confirm="onDeleteDept(asNode(record))"
+                    >
+                      <a
+                        v-permission="'tenant-admin:department:delete'"
+                        class="dept-danger"
+                      >删除</a>
+                    </a-popconfirm>
+                  </template>
+                </a-space>
+              </template>
+            </template>
+          </a-table>
+        </div>
+
+        <div class="org-detail-pane">
+          <a-empty
+            v-if="!selectedNode || selectedNode.nodeType === 'ROOT'"
+            description="在左侧选择组织或部门查看详情"
+          />
+          <a-spin
+            v-else
+            :spinning="detailLoading"
+          >
+            <a-tabs v-model:active-key="activeTab">
+              <a-tab-pane
+                v-if="selectedNode.nodeType === 'ORG'"
+                key="org"
+                tab="组织信息"
               >
-                <a class="dept-danger">删除</a>
-              </a-popconfirm>
-            </a-space>
-          </template>
-        </template>
-      </a-table>
+                <a-descriptions
+                  :column="1"
+                  bordered
+                  size="small"
+                >
+                  <a-descriptions-item label="组织名称">
+                    {{ orgDetail?.name || '—' }}
+                  </a-descriptions-item>
+                  <a-descriptions-item label="组织编码">
+                    {{ orgDetail?.code || '—' }}
+                  </a-descriptions-item>
+                  <a-descriptions-item label="组织类型">
+                    {{ orgDetail?.orgTypeLabel || orgDetail?.orgType || '—' }}
+                  </a-descriptions-item>
+                  <a-descriptions-item label="上级组织">
+                    {{ orgDetail?.parentName || '顶级' }}
+                  </a-descriptions-item>
+                  <a-descriptions-item label="所属法人">
+                    <span class="dept-readonly-legal">{{ orgDetail?.legalEntityName || '—' }}</span>
+                  </a-descriptions-item>
+                  <a-descriptions-item label="状态">
+                    {{ orgDetail?.status === 1 ? '启用' : '停用' }}
+                  </a-descriptions-item>
+                  <a-descriptions-item label="排序号">
+                    {{ orgDetail?.sortNo ?? 0 }}
+                  </a-descriptions-item>
+                  <a-descriptions-item label="备注">
+                    {{ orgDetail?.remark || '—' }}
+                  </a-descriptions-item>
+                </a-descriptions>
+              </a-tab-pane>
 
+              <a-tab-pane
+                v-if="selectedNode.nodeType === 'ORG'"
+                key="legal"
+                tab="法人信息"
+              >
+                <template v-if="orgDetail?.isLegalEntity">
+                  <a-descriptions
+                    :column="1"
+                    bordered
+                    size="small"
+                  >
+                    <a-descriptions-item label="法人代表">
+                      {{ orgDetail?.legalPerson || '—' }}
+                    </a-descriptions-item>
+                    <a-descriptions-item label="统一社会信用代码">
+                      {{ orgDetail?.taxNo || '—' }}
+                    </a-descriptions-item>
+                    <a-descriptions-item label="注册地址">
+                      {{ orgDetail?.regAddress || '—' }}
+                    </a-descriptions-item>
+                    <a-descriptions-item label="开票抬头">
+                      {{ orgDetail?.invoiceTitle || '—' }}
+                    </a-descriptions-item>
+                    <a-descriptions-item label="开户行">
+                      {{ orgDetail?.bankName || '—' }}
+                    </a-descriptions-item>
+                    <a-descriptions-item label="银行账号">
+                      {{ orgDetail?.bankAccount || '—' }}
+                    </a-descriptions-item>
+                  </a-descriptions>
+                </template>
+                <a-alert
+                  v-else
+                  type="info"
+                  show-icon
+                  message="该节点不是法人"
+                  description="只有「公司(法人)」类型的组织才可维护法人信息；它的所属法人见「组织信息」页签。"
+                />
+              </a-tab-pane>
+
+              <a-tab-pane
+                v-if="selectedNode.nodeType === 'DEPT'"
+                key="dept"
+                tab="部门信息"
+              >
+                <a-descriptions
+                  :column="1"
+                  bordered
+                  size="small"
+                >
+                  <a-descriptions-item label="部门名称">
+                    {{ deptDetail?.departmentName || selectedNode.name }}
+                  </a-descriptions-item>
+                  <a-descriptions-item label="部门编码">
+                    {{ deptDetail?.departmentCode || '—' }}
+                  </a-descriptions-item>
+                  <a-descriptions-item label="上级部门">
+                    {{ deptDetail?.parentName || '顶级' }}
+                  </a-descriptions-item>
+                  <a-descriptions-item label="负责人">
+                    {{ deptDetail?.leaderName || '—' }}
+                  </a-descriptions-item>
+                  <a-descriptions-item label="祖级路径">
+                    {{ deptDetail?.path || '—' }}
+                  </a-descriptions-item>
+                </a-descriptions>
+              </a-tab-pane>
+            </a-tabs>
+          </a-spin>
+        </div>
+      </div>
+
+      <!-- 组织新建 / 编辑 -->
       <a-modal
-        v-model:open="formVisible"
-        :title="editingId ? '编辑部门' : '新增部门'"
-        :confirm-loading="saving"
-        :width="620"
-        @ok="onSubmit"
+        v-model:open="orgFormVisible"
+        :title="orgEditingId ? '编辑组织' : '新增组织'"
+        :confirm-loading="orgSaving"
+        :width="680"
+        @ok="onSubmitOrg"
       >
         <a-form
-          ref="formRef"
-          :model="form"
-          :rules="rules"
+          ref="orgFormRef"
+          :model="orgForm"
+          :rules="orgRules"
+          :label-col="{ span: 6 }"
+          :wrapper-col="{ span: 17 }"
+        >
+          <a-tabs v-model:active-key="orgFormTab">
+            <a-tab-pane
+              key="base"
+              tab="组织信息"
+            >
+              <a-form-item
+                label="上级组织"
+                name="parentId"
+              >
+                <a-tree-select
+                  v-model:value="orgForm.parentId"
+                  :tree-data="parentOptions"
+                  :dropdown-style="{ maxHeight: '320px', overflow: 'auto' }"
+                  placeholder="不选则为顶级组织"
+                  allow-clear
+                  tree-default-expand-all
+                />
+              </a-form-item>
+              <a-form-item
+                label="组织名称"
+                name="name"
+              >
+                <a-input
+                  v-model:value="orgForm.name"
+                  placeholder="如：华东分公司"
+                  :maxlength="100"
+                />
+              </a-form-item>
+              <a-form-item
+                label="组织编码"
+                name="code"
+              >
+                <a-input
+                  v-model:value="orgForm.code"
+                  placeholder="同租户内唯一，如 C001"
+                  :maxlength="64"
+                />
+              </a-form-item>
+              <a-form-item
+                label="组织类型"
+                name="orgType"
+              >
+                <a-select
+                  v-model:value="orgForm.orgType"
+                  :options="ORG_TYPE_OPTIONS"
+                  placeholder="请选择组织类型"
+                  @change="onOrgTypeChange"
+                />
+              </a-form-item>
+              <a-form-item
+                label="状态"
+                name="status"
+              >
+                <a-radio-group v-model:value="orgForm.status">
+                  <a-radio :value="1">
+                    启用
+                  </a-radio>
+                  <a-radio :value="0">
+                    停用
+                  </a-radio>
+                </a-radio-group>
+              </a-form-item>
+              <a-form-item
+                label="排序号"
+                name="sortNo"
+              >
+                <a-input-number
+                  v-model:value="orgForm.sortNo"
+                  :min="0"
+                  :max="9999"
+                  style="width: 160px"
+                />
+              </a-form-item>
+              <a-form-item
+                label="备注"
+                name="remark"
+              >
+                <a-textarea
+                  v-model:value="orgForm.remark"
+                  :rows="2"
+                  :maxlength="500"
+                />
+              </a-form-item>
+            </a-tab-pane>
+
+            <a-tab-pane
+              key="legal"
+              tab="法人信息"
+            >
+              <a-alert
+                v-if="orgForm.orgType !== 'COMPANY'"
+                type="info"
+                show-icon
+                class="org-form-hint"
+                message="仅「公司(法人)」类型可维护法人信息"
+                description="其他类型的组织会归属到树上最近的「公司(法人)」节点。"
+              />
+              <template v-else>
+                <a-form-item
+                  label="法人代表"
+                  name="legalPerson"
+                >
+                  <a-input
+                    v-model:value="orgForm.legalPerson"
+                    :maxlength="64"
+                  />
+                </a-form-item>
+                <a-form-item
+                  label="统一社会信用代码"
+                  name="taxNo"
+                >
+                  <a-input
+                    v-model:value="orgForm.taxNo"
+                    :maxlength="64"
+                  />
+                </a-form-item>
+                <a-form-item
+                  label="注册地址"
+                  name="regAddress"
+                >
+                  <a-input
+                    v-model:value="orgForm.regAddress"
+                    :maxlength="255"
+                  />
+                </a-form-item>
+                <a-form-item
+                  label="开票抬头"
+                  name="invoiceTitle"
+                >
+                  <a-input
+                    v-model:value="orgForm.invoiceTitle"
+                    :maxlength="200"
+                  />
+                </a-form-item>
+                <a-form-item
+                  label="开户行"
+                  name="bankName"
+                >
+                  <a-input
+                    v-model:value="orgForm.bankName"
+                    :maxlength="128"
+                  />
+                </a-form-item>
+                <a-form-item
+                  label="银行账号"
+                  name="bankAccount"
+                >
+                  <a-input
+                    v-model:value="orgForm.bankAccount"
+                    :maxlength="64"
+                  />
+                </a-form-item>
+                <a-form-item
+                  v-if="orgEditingId"
+                  label="所属法人"
+                >
+                  <span class="dept-readonly-legal">{{ orgForm.legalEntityName || '（自身）' }}</span>
+                </a-form-item>
+              </template>
+            </a-tab-pane>
+          </a-tabs>
+        </a-form>
+      </a-modal>
+
+      <!-- 部门新建 / 编辑 -->
+      <a-modal
+        v-model:open="deptFormVisible"
+        :title="deptEditingId ? '编辑部门' : '新增部门'"
+        :confirm-loading="deptSaving"
+        :width="620"
+        @ok="onSubmitDept"
+      >
+        <a-form
+          ref="deptFormRef"
+          :model="deptForm"
+          :rules="deptRules"
           :label-col="{ span: 5 }"
           :wrapper-col="{ span: 18 }"
         >
@@ -138,8 +492,8 @@
             name="parentId"
           >
             <a-tree-select
-              v-model:value="form.parentId"
-              :tree-data="parentOptions"
+              v-model:value="deptForm.parentId"
+              :tree-data="deptParentOptions"
               :dropdown-style="{ maxHeight: '320px', overflow: 'auto' }"
               placeholder="不选则为顶级部门"
               allow-clear
@@ -151,7 +505,7 @@
             name="departmentName"
           >
             <a-input
-              v-model:value="form.departmentName"
+              v-model:value="deptForm.departmentName"
               placeholder="如：财务部"
               :maxlength="50"
             />
@@ -161,67 +515,37 @@
             name="departmentCode"
           >
             <a-input
-              v-model:value="form.departmentCode"
+              v-model:value="deptForm.departmentCode"
               placeholder="分级编码，如 10（一级）、1001（二级）"
               :maxlength="30"
             />
-            <span class="dept-form-hint">对齐用友/金蝶的分级编码惯例；留空亦可，但填了便于与外部系统对账</span>
           </a-form-item>
           <a-form-item
             label="负责人"
             name="leaderName"
           >
             <a-input
-              v-model:value="form.leaderName"
+              v-model:value="deptForm.leaderName"
               placeholder="选填"
               :maxlength="50"
             />
           </a-form-item>
-          <a-row :gutter="12">
-            <a-col :span="12">
-              <a-form-item
-                label="联系电话"
-                name="phone"
-                :label-col="{ span: 10 }"
-                :wrapper-col="{ span: 13 }"
-              >
-                <a-input
-                  v-model:value="form.phone"
-                  :maxlength="20"
-                />
-              </a-form-item>
-            </a-col>
-            <a-col :span="12">
-              <a-form-item
-                label="邮箱"
-                name="email"
-                :label-col="{ span: 6 }"
-                :wrapper-col="{ span: 17 }"
-              >
-                <a-input
-                  v-model:value="form.email"
-                  :maxlength="64"
-                />
-              </a-form-item>
-            </a-col>
-          </a-row>
           <a-form-item
             label="排序号"
             name="sort"
           >
             <a-input-number
-              v-model:value="form.sort"
+              v-model:value="deptForm.sort"
               :min="0"
               :max="9999"
               style="width: 160px"
             />
-            <span class="dept-form-hint">同级内从小到大</span>
           </a-form-item>
           <a-form-item
             label="状态"
             name="status"
           >
-            <a-radio-group v-model:value="form.status">
+            <a-radio-group v-model:value="deptForm.status">
               <a-radio :value="0">
                 启用
               </a-radio>
@@ -235,10 +559,61 @@
             name="description"
           >
             <a-textarea
-              v-model:value="form.description"
+              v-model:value="deptForm.description"
               :rows="2"
               :maxlength="200"
             />
+          </a-form-item>
+        </a-form>
+      </a-modal>
+
+      <!-- 组织授权：用户 ↔ 组织多选 + 默认组织单选 -->
+      <a-modal
+        v-model:open="authVisible"
+        title="组织授权"
+        :confirm-loading="authSaving"
+        :width="560"
+        @ok="onSubmitAuth"
+      >
+        <a-form :label-col="{ span: 5 }" :wrapper-col="{ span: 18 }">
+          <a-form-item label="用户">
+            <a-select
+              v-model:value="authForm.userId"
+              show-search
+              option-filter-prop="label"
+              :options="userOptions"
+              placeholder="请选择用户"
+              :loading="userLoading"
+              @change="loadUserAuth"
+            />
+          </a-form-item>
+          <a-form-item label="授权组织">
+            <a-tree
+              v-if="orgTreeForAuth.length"
+              v-model:checked-keys="authForm.checkedKeys"
+              checkable
+              :tree-data="orgTreeForAuth"
+              :field-names="authFieldNames"
+              :default-expand-all="true"
+            />
+            <a-empty
+              v-else
+              description="暂无组织，请先新增组织"
+            />
+          </a-form-item>
+          <a-form-item label="默认组织">
+            <a-radio-group v-model:value="authForm.defaultOrgId">
+              <a-radio
+                v-for="oid in authForm.checkedKeys"
+                :key="oid"
+                :value="oid"
+              >
+                {{ orgNameOf(oid) }}
+              </a-radio>
+            </a-radio-group>
+            <div class="org-form-hint">
+              默认组织决定新建单据时的默认归属。
+            </div>
           </a-form-item>
         </a-form>
       </a-modal>
@@ -254,44 +629,35 @@ import { PlusOutlined, ReloadOutlined } from '@ant-design/icons-vue'
 import ErrorBoundary from '@/components/ErrorBoundary/ErrorBoundary.vue'
 import PageContainer from '@/components/PageContainer/PageContainer.vue'
 import departmentApi, { type DepartmentInfo } from '@/api/department'
-import { useUserStore } from '@/stores/user'
+import orgApi, { ORG_TYPE_OPTIONS, type OrgInfo, type OrgTreeNode } from '@/api/org'
+import { userApi } from '@/api/user'
 
-const userStore = useUserStore()
-const canCreate = computed(() => userStore.hasPermission('tenant-admin:department:create'))
-const canEdit = computed(() => userStore.hasPermission('tenant-admin:department:edit'))
-const canDelete = computed(() => userStore.hasPermission('tenant-admin:department:delete'))
-
+/* ── 合并树 ── */
 const loading = ref(false)
-const saving = ref(false)
-const tree = ref<DepartmentInfo[]>([])
+const treeData = ref<OrgTreeNode[]>([])
 const expandedKeys = ref<Array<string | number>>([])
 const expandAll = ref(true)
+const orgTree = ref<OrgInfo[]>([])
 
 const columns = [
-  { title: '部门名称', key: 'departmentName', dataIndex: 'departmentName', width: 260 },
-  { title: '部门编码', key: 'departmentCode', dataIndex: 'departmentCode', width: 120 },
-  { title: '负责人', key: 'leaderName', dataIndex: 'leaderName', width: 110 },
-  { title: '联系电话', key: 'phone', dataIndex: 'phone', width: 140 },
-  { title: '排序', key: 'sort', dataIndex: 'sort', width: 80 },
-  { title: '状态', key: 'status', width: 110 },
-  { title: '操作', key: 'action', width: 200, fixed: 'right' as const },
+  { title: '名称', key: 'name', dataIndex: 'name', width: 300 },
+  { title: '编码', key: 'code', dataIndex: 'code', width: 140 },
+  { title: '所属法人', key: 'legalEntity', width: 180 },
+  { title: '操作', key: 'action', width: 240, fixed: 'right' as const },
 ]
 
-/**
- * 后端统一响应经拦截器拆包后可能直接是数组，也可能是 `{ data: [...] }`。
- * 两种都兼容，避免「字段名对不上就静默空白」这类难排查的故障。
- */
-function unwrapList(res: unknown): DepartmentInfo[] {
-  if (Array.isArray(res)) return res as DepartmentInfo[]
+/** 后端统一响应经拦截器拆包后可能直接是数组，也可能是 `{ data: [...] }`。两种都兼容。 */
+function unwrapList<T>(res: unknown): T[] {
+  if (Array.isArray(res)) return res as T[]
   const anyRes = res as Record<string, unknown> | null
-  if (anyRes && Array.isArray(anyRes.data)) return anyRes.data as DepartmentInfo[]
+  if (anyRes && Array.isArray(anyRes.data)) return anyRes.data as T[]
   return []
 }
 
-function collectIds(list: DepartmentInfo[], out: Array<string | number> = []) {
+function collectKeys(list: OrgTreeNode[], out: Array<string | number> = []) {
   for (const node of list) {
-    out.push(node.id)
-    if (node.children?.length) collectIds(node.children, out)
+    out.push(node.key)
+    if (node.children?.length) collectKeys(node.children, out)
   }
   return out
 }
@@ -299,15 +665,17 @@ function collectIds(list: DepartmentInfo[], out: Array<string | number> = []) {
 async function load() {
   loading.value = true
   try {
-    const res = await departmentApi.getTree()
-    tree.value = unwrapList(res)
+    const merged = unwrapList<OrgTreeNode>(await orgApi.getMergedTree())
+    treeData.value = merged
+    const orgOnly = unwrapList<OrgInfo>(await orgApi.getTree())
+    orgTree.value = orgOnly
     if (expandAll.value) {
-      expandedKeys.value = collectIds(tree.value)
+      expandedKeys.value = collectKeys(treeData.value)
     }
   } catch (err) {
     console.warn('[组织架构] 加载失败', err)
     message.error('组织架构加载失败')
-    tree.value = []
+    treeData.value = []
   } finally {
     loading.value = false
   }
@@ -315,139 +683,448 @@ async function load() {
 
 function toggleExpandAll() {
   expandAll.value = !expandAll.value
-  expandedKeys.value = expandAll.value ? collectIds(tree.value) : []
+  expandedKeys.value = expandAll.value ? collectKeys(treeData.value) : []
 }
 
-/* ── 表单 ── */
-const formVisible = ref(false)
-const editingId = ref<string | number | null>(null)
-const formRef = ref<FormInstance>()
-const form = reactive({
+/* ── 选中与详情 ── */
+const selectedNode = ref<OrgTreeNode | null>(null)
+const activeTab = ref('org')
+const detailLoading = ref(false)
+const orgDetail = ref<OrgInfo | null>(null)
+const deptDetail = ref<DepartmentInfo | null>(null)
+
+function customRow(record: OrgTreeNode) {
+  return { onClick: () => selectNode(record) }
+}
+
+/** 表格 slot 的 record 由 antdv 推断为 Record<string, any>，此处收窄回 OrgTreeNode（运行时即同一对象）。 */
+function asNode(record: Record<string, any>): OrgTreeNode {
+  return record as OrgTreeNode
+}
+
+function isDisabled(record: Partial<OrgTreeNode>) {
+  if (record.nodeType === 'DEPT') return record.status === 1
+  return record.status === 0
+}
+
+async function selectNode(node: OrgTreeNode) {
+  selectedNode.value = node
+  orgDetail.value = null
+  deptDetail.value = null
+  if (node.nodeType === 'ORG') {
+    activeTab.value = 'org'
+    detailLoading.value = true
+    try {
+      orgDetail.value = (await orgApi.getById(node.id)) as unknown as OrgInfo
+    } catch (err) {
+      message.error((err as Error)?.message || '组织详情加载失败')
+    } finally {
+      detailLoading.value = false
+    }
+  } else if (node.nodeType === 'DEPT') {
+    activeTab.value = 'dept'
+    detailLoading.value = true
+    try {
+      deptDetail.value = (await departmentApi.getById(node.id)) as unknown as DepartmentInfo
+    } catch (err) {
+      message.error((err as Error)?.message || '部门详情加载失败')
+    } finally {
+      detailLoading.value = false
+    }
+  }
+}
+
+/* ── 组织表单 ── */
+const orgFormVisible = ref(false)
+const orgFormTab = ref('base')
+const orgEditingId = ref<number | null>(null)
+const orgSaving = ref(false)
+const orgFormRef = ref<FormInstance>()
+const orgForm = reactive({
+  parentId: undefined as number | undefined,
+  name: '',
+  code: '',
+  orgType: 'DEPT' as OrgInfo['orgType'],
+  status: 1,
+  sortNo: 0,
+  remark: '',
+  legalEntityName: '',
+  legalPerson: '',
+  taxNo: '',
+  regAddress: '',
+  invoiceTitle: '',
+  bankName: '',
+  bankAccount: '',
+})
+
+const orgRules: Record<string, RuleObject | RuleObject[]> = {
+  name: [{ required: true, message: '请填写组织名称', trigger: 'blur' }],
+  code: [{ required: true, message: '请填写组织编码', trigger: 'blur' }],
+  orgType: [{ required: true, message: '请选择组织类型', trigger: 'change' }],
+}
+
+/** 合并树里的组织节点（供上级组织树选择用）。 */
+function orgTreeNodes(list: OrgTreeNode[], excludeId: number | null): any[] {
+  return list
+    .filter(node => node.nodeType === 'ORG' && node.id !== excludeId)
+    .map(node => ({
+      label: node.name,
+      value: node.id,
+      children: node.children?.length ? orgTreeNodes(node.children, excludeId) : undefined,
+    }))
+}
+
+const parentOptions = computed(() => orgTreeNodes(treeData.value, orgEditingId.value))
+
+function resetOrgForm() {
+  orgForm.parentId = undefined
+  orgForm.name = ''
+  orgForm.code = ''
+  orgForm.orgType = 'DEPT'
+  orgForm.status = 1
+  orgForm.sortNo = 0
+  orgForm.remark = ''
+  orgForm.legalEntityName = ''
+  orgForm.legalPerson = ''
+  orgForm.taxNo = ''
+  orgForm.regAddress = ''
+  orgForm.invoiceTitle = ''
+  orgForm.bankName = ''
+  orgForm.bankAccount = ''
+}
+
+function onOrgTypeChange() {
+  orgFormTab.value = 'base'
+}
+
+function openOrgCreate(parent: OrgTreeNode | null) {
+  orgEditingId.value = null
+  resetOrgForm()
+  if (parent) orgForm.parentId = parent.id
+  orgFormTab.value = 'base'
+  orgFormVisible.value = true
+}
+
+async function openOrgEdit(record: OrgTreeNode) {
+  orgEditingId.value = record.id
+  resetOrgForm()
+  orgFormTab.value = 'base'
+  orgFormVisible.value = true
+  try {
+    const detail = (await orgApi.getById(record.id)) as unknown as OrgInfo
+    orgDetail.value = detail
+    orgForm.parentId = detail.parentId && detail.parentId !== 0 ? detail.parentId : undefined
+    orgForm.name = detail.name || ''
+    orgForm.code = detail.code || ''
+    orgForm.orgType = detail.orgType || 'DEPT'
+    orgForm.status = detail.status ?? 1
+    orgForm.sortNo = detail.sortNo ?? 0
+    orgForm.remark = detail.remark || ''
+    orgForm.legalEntityName = detail.legalEntityName || ''
+    orgForm.legalPerson = detail.legalPerson || ''
+    orgForm.taxNo = detail.taxNo || ''
+    orgForm.regAddress = detail.regAddress || ''
+    orgForm.invoiceTitle = detail.invoiceTitle || ''
+    orgForm.bankName = detail.bankName || ''
+    orgForm.bankAccount = detail.bankAccount || ''
+  } catch (err) {
+    message.error((err as Error)?.message || '组织详情加载失败')
+  }
+}
+
+async function onSubmitOrg() {
+  try {
+    await orgFormRef.value?.validate()
+  } catch {
+    return
+  }
+  orgSaving.value = true
+  try {
+    const isCompany = orgForm.orgType === 'COMPANY'
+    const payload: Partial<OrgInfo> = {
+      parentId: orgForm.parentId ?? 0,
+      name: orgForm.name.trim(),
+      code: orgForm.code.trim(),
+      orgType: orgForm.orgType,
+      status: orgForm.status,
+      sortNo: orgForm.sortNo,
+      remark: orgForm.remark.trim() || undefined,
+      legalPerson: isCompany ? (orgForm.legalPerson.trim() || undefined) : undefined,
+      taxNo: isCompany ? (orgForm.taxNo.trim() || undefined) : undefined,
+      regAddress: isCompany ? (orgForm.regAddress.trim() || undefined) : undefined,
+      invoiceTitle: isCompany ? (orgForm.invoiceTitle.trim() || undefined) : undefined,
+      bankName: isCompany ? (orgForm.bankName.trim() || undefined) : undefined,
+      bankAccount: isCompany ? (orgForm.bankAccount.trim() || undefined) : undefined,
+    }
+    if (orgEditingId.value !== null) {
+      await orgApi.update(orgEditingId.value, payload)
+      message.success('组织已更新')
+    } else {
+      await orgApi.create(payload)
+      message.success('组织已创建')
+    }
+    orgFormVisible.value = false
+    await load()
+    if (orgEditingId.value !== null) await refreshSelected()
+  } catch (err) {
+    message.error((err as Error)?.message || '保存失败')
+  } finally {
+    orgSaving.value = false
+  }
+}
+
+async function onToggleOrgStatus(record: OrgTreeNode) {
+  const next = isDisabled(record) ? 1 : 0
+  try {
+    await orgApi.updateStatus(record.id, next)
+    message.success(next === 1 ? '组织已启用' : '组织已停用')
+    await load()
+    await refreshSelected()
+  } catch (err) {
+    message.error((err as Error)?.message || '状态更新失败')
+  }
+}
+
+async function onDeleteOrg(record: OrgTreeNode) {
+  try {
+    await orgApi.delete(record.id)
+    message.success('组织已删除')
+    if (selectedNode.value?.key === record.key) selectedNode.value = null
+    await load()
+  } catch (err) {
+    // 有子组织 / 已绑定用户时后端会拒绝，把它的话原样给用户（比「删除失败」有用）
+    message.error((err as Error)?.message || '删除失败')
+  }
+}
+
+/* ── 部门表单（沿用既有 departmentApi，语义未改动） ── */
+const deptFormVisible = ref(false)
+const deptEditingId = ref<number | null>(null)
+const deptSaving = ref(false)
+const deptFormRef = ref<FormInstance>()
+const deptForm = reactive({
   parentId: undefined as number | undefined,
   departmentName: '',
   departmentCode: '',
   leaderName: '',
-  phone: '',
-  email: '',
   sort: 0,
   status: 0,
   description: '',
 })
 
-// 显式标注为 antd 规则表类型：否则 `trigger: 'blur'` 会被推断成 string，与 RuleObject 的字面量联合不兼容
-const rules: Record<string, RuleObject | RuleObject[]> = {
+const deptRules: Record<string, RuleObject | RuleObject[]> = {
   departmentName: [{ required: true, message: '请填写部门名称', trigger: 'blur' }],
 }
 
-/**
- * 上级部门候选。编辑时排除自身 —— 把自己设成自己的上级会形成环，
- * 而部门环会让「本部门及以下」的祖先链计算无限展开。
- */
-const parentOptions = computed(() => toSelectNodes(tree.value, editingId.value))
-
-function toSelectNodes(list: DepartmentInfo[], excludeId: string | number | null): any[] {
+function deptTreeNodes(list: OrgTreeNode[], excludeId: number | null): any[] {
   return list
-    .filter(node => node.id !== excludeId)
+    .filter(node => node.nodeType === 'DEPT' && node.id !== excludeId)
     .map(node => ({
-      label: node.departmentName,
+      label: node.name,
       value: node.id,
-      children: node.children?.length ? toSelectNodes(node.children, excludeId) : undefined,
+      children: node.children?.length ? deptTreeNodes(node.children, excludeId) : undefined,
     }))
 }
 
-function resetForm() {
-  form.parentId = undefined
-  form.departmentName = ''
-  form.departmentCode = ''
-  form.leaderName = ''
-  form.phone = ''
-  form.email = ''
-  form.sort = 0
-  form.status = 0
-  form.description = ''
+const deptParentOptions = computed(() => deptTreeNodes(treeData.value, deptEditingId.value))
+
+function resetDeptForm() {
+  deptForm.parentId = undefined
+  deptForm.departmentName = ''
+  deptForm.departmentCode = ''
+  deptForm.leaderName = ''
+  deptForm.sort = 0
+  deptForm.status = 0
+  deptForm.description = ''
 }
 
-/** 表格 slot 的 record 由 antdv 推断为 Record<string, any>，此处收窄回 DepartmentInfo（运行时即同一对象） */
-function asDept(record: Record<string, any>): DepartmentInfo {
-  return record as DepartmentInfo
+function openDeptCreate(parent: OrgTreeNode | null) {
+  deptEditingId.value = null
+  resetDeptForm()
+  if (parent && parent.nodeType === 'DEPT') deptForm.parentId = parent.id
+  deptFormVisible.value = true
 }
 
-function openCreate(parent: DepartmentInfo | null) {
-  editingId.value = null
-  resetForm()
-  if (parent) form.parentId = parent.id
-  formVisible.value = true
-}
-
-function openEdit(record: DepartmentInfo) {
-  editingId.value = record.id
-  resetForm()
-  form.parentId = record.parentId && record.parentId !== 0 ? record.parentId : undefined
-  form.departmentName = record.departmentName || ''
-  form.departmentCode = record.departmentCode || ''
-  form.leaderName = record.leaderName || ''
-  form.phone = record.phone || ''
-  form.email = record.email || ''
-  form.sort = record.sort ?? 0
-  form.status = record.status ?? 0
-  form.description = record.description || ''
-  formVisible.value = true
-}
-
-async function onSubmit() {
+async function openDeptEdit(record: OrgTreeNode) {
+  deptEditingId.value = record.id
+  resetDeptForm()
+  deptFormVisible.value = true
   try {
-    await formRef.value?.validate()
+    const detail = (await departmentApi.getById(record.id)) as unknown as DepartmentInfo
+    deptDetail.value = detail
+    deptForm.parentId = detail.parentId && detail.parentId !== 0 ? detail.parentId : undefined
+    deptForm.departmentName = detail.departmentName || ''
+    deptForm.departmentCode = detail.departmentCode || ''
+    deptForm.leaderName = detail.leaderName || ''
+    deptForm.sort = detail.sort ?? 0
+    deptForm.status = detail.status ?? 0
+    deptForm.description = detail.description || ''
+  } catch (err) {
+    message.error((err as Error)?.message || '部门详情加载失败')
+  }
+}
+
+async function onSubmitDept() {
+  try {
+    await deptFormRef.value?.validate()
   } catch {
     return
   }
-  saving.value = true
+  deptSaving.value = true
   try {
     const payload = {
-      parentId: form.parentId ?? 0,
-      departmentName: form.departmentName.trim(),
-      departmentCode: form.departmentCode.trim() || undefined,
-      leaderName: form.leaderName.trim() || undefined,
-      phone: form.phone.trim() || undefined,
-      email: form.email.trim() || undefined,
-      sort: form.sort,
-      status: form.status,
-      description: form.description.trim() || undefined,
+      parentId: deptForm.parentId ?? 0,
+      departmentName: deptForm.departmentName.trim(),
+      departmentCode: deptForm.departmentCode.trim() || undefined,
+      leaderName: deptForm.leaderName.trim() || undefined,
+      sort: deptForm.sort,
+      status: deptForm.status,
+      description: deptForm.description.trim() || undefined,
     }
-    if (editingId.value !== null) {
-      await departmentApi.update(editingId.value as number, payload)
+    if (deptEditingId.value !== null) {
+      await departmentApi.update(deptEditingId.value, payload)
       message.success('部门已更新')
     } else {
       await departmentApi.create(payload)
       message.success('部门已创建')
     }
-    formVisible.value = false
+    deptFormVisible.value = false
     await load()
+    await refreshSelected()
   } catch (err) {
     message.error((err as Error)?.message || '保存失败')
   } finally {
-    saving.value = false
+    deptSaving.value = false
   }
 }
 
-async function onDelete(record: DepartmentInfo) {
+async function onDeleteDept(record: OrgTreeNode) {
   try {
     await departmentApi.delete(record.id)
     message.success('部门已删除')
+    if (selectedNode.value?.key === record.key) selectedNode.value = null
     await load()
   } catch (err) {
-    // 有下级 / 有员工时后端会拒绝，这里把它的话原样给用户（比「删除失败」有用）
     message.error((err as Error)?.message || '删除失败')
   }
 }
 
-async function onToggleStatus(record: DepartmentInfo, checked: boolean) {
-  const next = checked ? 0 : 1
+/** 刷新右侧详情（树重载后，选中项仍是同一 key）。 */
+async function refreshSelected() {
+  const key = selectedNode.value?.key
+  if (!key) return
+  const found = findByKey(treeData.value, key)
+  if (found) await selectNode(found)
+  else selectedNode.value = null
+}
+
+function findByKey(list: OrgTreeNode[], key: string): OrgTreeNode | null {
+  for (const node of list) {
+    if (node.key === key) return node
+    if (node.children?.length) {
+      const hit = findByKey(node.children, key)
+      if (hit) return hit
+    }
+  }
+  return null
+}
+
+/* ── 组织授权 ── */
+const authVisible = ref(false)
+const authSaving = ref(false)
+const userLoading = ref(false)
+const userOptions = ref<Array<{ label: string, value: number }>>([])
+const orgTreeForAuth = ref<any[]>([])
+const authFieldNames = { children: 'children', title: 'name', key: 'id' }
+const authForm = reactive({
+  userId: undefined as number | undefined,
+  checkedKeys: [] as number[],
+  defaultOrgId: undefined as number | undefined,
+})
+
+async function openAuth() {
+  authForm.userId = undefined
+  authForm.checkedKeys = []
+  authForm.defaultOrgId = undefined
+  authVisible.value = true
+  await loadUsers()
+  await loadAuthOrgTree()
+}
+
+async function loadUsers() {
+  if (userOptions.value.length) return
+  userLoading.value = true
   try {
-    await departmentApi.updateStatus(record.id, next)
-    record.status = next
-    message.success(next === 0 ? '部门已启用' : '部门已停用')
+    const list = unwrapList<any>(await userApi.getList())
+    userOptions.value = list.map(u => ({
+      label: u.realName || u.nickname || u.username || String(u.id),
+      value: u.id,
+    }))
   } catch (err) {
-    message.error((err as Error)?.message || '状态更新失败')
+    console.warn('[组织授权] 用户列表加载失败', err)
+  } finally {
+    userLoading.value = false
+  }
+}
+
+async function loadAuthOrgTree() {
+  try {
+    orgTreeForAuth.value = unwrapList<OrgInfo>(await orgApi.getTree())
+  } catch (err) {
+    console.warn('[组织授权] 组织树加载失败', err)
+    orgTreeForAuth.value = []
+  }
+}
+
+async function loadUserAuth(userId: number) {
+  authForm.checkedKeys = []
+  authForm.defaultOrgId = undefined
+  try {
+    const auth = (await orgApi.getUserOrgs(userId)) as unknown as {
+      orgIds?: number[]
+      defaultOrgId?: number
+    }
+    authForm.checkedKeys = auth?.orgIds ?? []
+    authForm.defaultOrgId = auth?.defaultOrgId ?? undefined
+  } catch (err) {
+    message.error((err as Error)?.message || '授权信息加载失败')
+  }
+}
+
+function orgNameMap(list: any[], out: Record<number, string> = {}) {
+  for (const node of list) {
+    out[node.id] = node.name
+    if (node.children?.length) orgNameMap(node.children, out)
+  }
+  return out
+}
+
+const authOrgNames = computed<Record<number, string>>(() => orgNameMap(orgTreeForAuth.value))
+
+function orgNameOf(orgId: number) {
+  return authOrgNames.value[orgId] || String(orgId)
+}
+
+async function onSubmitAuth() {
+  if (!authForm.userId) {
+    message.warning('请先选择用户')
+    return
+  }
+  const orgIds = [...authForm.checkedKeys]
+  let defaultOrgId = authForm.defaultOrgId
+  if (orgIds.length && (!defaultOrgId || !orgIds.includes(defaultOrgId))) {
+    defaultOrgId = orgIds[0]
+  }
+  if (!orgIds.length) defaultOrgId = undefined
+  authSaving.value = true
+  try {
+    await orgApi.assignUserOrgs(authForm.userId, { orgIds, defaultOrgId })
+    message.success('组织授权已保存')
+    authVisible.value = false
+  } catch (err) {
+    message.error((err as Error)?.message || '保存失败')
+  } finally {
+    authSaving.value = false
   }
 }
 
@@ -471,6 +1148,23 @@ onMounted(load)
   margin-bottom: 12px;
 }
 
+.org-layout {
+  display: flex;
+  gap: 16px;
+  align-items: stretch;
+}
+
+.org-tree-pane {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.org-detail-pane {
+  flex: 0 0 380px;
+  border-left: 1px solid #f0f0f0;
+  padding-left: 16px;
+}
+
 .dept-name {
   font-weight: 500;
 }
@@ -484,12 +1178,17 @@ onMounted(load)
   color: #595959;
 }
 
+.dept-readonly-legal {
+  color: #1677ff;
+  font-weight: 500;
+}
+
 .dept-danger {
   color: #ff4d4f;
 }
 
-.dept-form-hint {
-  margin-left: 8px;
+.org-form-hint {
+  margin-bottom: 12px;
   color: #8c8c8c;
   font-size: 12px;
 }
