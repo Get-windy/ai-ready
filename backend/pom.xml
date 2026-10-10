@@ -47,7 +47,7 @@
     
     <properties>
         <!-- 项目版本号，统一管理，所有子模块通过 ${revision} 引用 -->
-        <revision>0.3.52</revision>
+        <revision>0.3.53</revision>
 
         <java.version>17</java.version>
         <maven.compiler.source>17</maven.compiler.source>
@@ -88,6 +88,22 @@
         <!-- Flyway (10.x+ supports PostgreSQL 16+) -->
         <flyway.version>10.20.1</flyway.version>
 
+        <!-- Testcontainers：本仓实际声明的是 1.19.3（erp-purchase / tests 模块），
+             但 spring-boot-dependencies 3.2.5 会把 Testcontainers 管到 1.19.7 ——
+             dependencyManagement 对**传递依赖**生效，于是 test-jar 传下来的
+             testcontainers-* 会被静默升到 1.19.7，与显式声明的 1.19.3 混用（同一 JVM
+             两套 docker-java 传输层，且 1.19.7 的部分 artifact 本地仓库没有、离线构建直接失败）。
+             这里用 BOM 显式钉在 1.19.3，让显式声明与传递解析口径一致（2026-10-10 审计 C5）。 -->
+        <testcontainers.version>1.19.3</testcontainers.version>
+
+        <!-- surefire 的排除组默认值：`@Tag("integration")` 的测试默认不跑（本地无库/无容器，
+             跑了必红）。**做成属性而不是写死在 pluginManagement 里**，是为了让"要真跑"的环境
+             能覆盖它：`-Dsurefire.excludedGroups=none`（取一个不匹配任何 tag 的名字）。
+             实测：直接写 &#60;excludedGroups&#62;integration&#60;/excludedGroups&#62; 时，
+             `-DexcludedGroups=...` **不生效** —— POM 里的插件配置优先级高于参数的用户属性，
+             只有走属性插值（${surefire.excludedGroups}）才能被 -D 覆盖（2026-10-10 C5 实测）。 -->
+        <surefire.excludedGroups>integration</surefire.excludedGroups>
+
         <!-- API Documentation -->
         <springdoc.version>2.5.0</springdoc.version>
         <swagger2markup.version>1.3.3</swagger2markup.version>
@@ -100,6 +116,19 @@
     
     <dependencyManagement>
         <dependencies>
+            <!--
+              Testcontainers BOM：钉住 1.19.3（本仓 erp-purchase / tests 模块的既有声明）。
+              必须放在本工程的 dependencyManagement 里 —— 本工程自己的 dependencyManagement
+              优先级高于父 POM（spring-boot-dependencies 的 testcontainers-bom 1.19.7），
+              这样才能拦住"传递依赖被静默升到 1.19.7"。见 properties 里 testcontainers.version 的注释。
+            -->
+            <dependency>
+                <groupId>org.testcontainers</groupId>
+                <artifactId>testcontainers-bom</artifactId>
+                <version>${testcontainers.version}</version>
+                <type>pom</type>
+                <scope>import</scope>
+            </dependency>
             <!--
               Apache POI 5.2.5 要求 commons-compress >= 1.25.0（1.25 才引入
               ZipArchiveOutputStream#putArchiveEntry(ZipArchiveEntry)）。
@@ -442,9 +471,14 @@
                              "门禁恒红 = 门禁失效"。
                              这些类的 CI 归属仍由 backend/ci/known-red-tests.txt 与
                              tools/ci-test-partition.py 决定（unit 作业本就排除它们）；
-                             该 tag 只是给**本地/任意环境**一个一致的显式排除口径；
-                             要在带库环境里跑它们：`-DexcludedGroups=`（清空）+ `-Dgroups=integration`。 -->
-                        <excludedGroups>integration</excludedGroups>
+                             该 tag 只是给**本地/任意环境**一个一致的显式排除口径。
+                             要在带库/带 Docker 的环境里真跑它们：
+                                 `-Dsurefire.excludedGroups=none`（取一个不匹配任何 tag 的名字）
+                                 （可选再加 `-Dgroups=integration` 只跑集成类）。
+                             ⚠️ 不要再用 `-DexcludedGroups=`：2026-10-10 C5 实测该写法**不生效**
+                             —— POM 里的插件配置优先于该参数的用户属性，排除项始终是 integration，
+                             于是集成类永远跑不到。故此处改走 ${surefire.excludedGroups} 属性插值。 -->
+                        <excludedGroups>${surefire.excludedGroups}</excludedGroups>
                     </configuration>
                 </plugin>
                 <!-- Checkstyle：规则集在 backend/config/checkstyle/checkstyle.xml。
