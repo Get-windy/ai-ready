@@ -15,7 +15,7 @@ import java.util.Map;
  * @param customerId 客户 ID（POS 散客可为 null）
  * @param bizType    业务类型：SALE / RETAIL / PURCHASE
  * @param price      权威单价（scale=2；resolved=false 时为 null）
- * @param source     命中来源编码：PRICE_MEMORY / CUSTOMER / GRADE_PRICE / GRADE_DISCOUNT / STANDARD_PRICE / RETAIL_PRICE / PURCHASE_PRICE / COST_PRICE
+ * @param source     命中来源编码：PRICE_MEMORY / CUSTOMER / GRADE_PRICE / GRADE_DISCOUNT / PRICING_RULE / STANDARD_PRICE / RETAIL_PRICE / PURCHASE_PRICE / COST_PRICE
  * @param sourceText 命中来源中文文案（展示用）
  * @param resolved   是否解析到可用价格
  * @param priceChain 完整价格链（按优先级排列，首条即最终取值来源）

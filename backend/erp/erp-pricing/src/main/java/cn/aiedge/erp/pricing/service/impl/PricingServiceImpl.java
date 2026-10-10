@@ -1,6 +1,12 @@
 package cn.aiedge.erp.pricing.service.impl;
 
+import cn.aiedge.base.config.MyBatisPlusConfig;
+import cn.aiedge.erp.pricing.config.PricingRuleProperties;
 import cn.aiedge.erp.pricing.dto.PricingResult;
+import cn.aiedge.erp.pricing.engine.PricingRuleContext;
+import cn.aiedge.erp.pricing.engine.PricingRuleContextFactory;
+import cn.aiedge.erp.pricing.engine.PricingRuleEngine;
+import cn.aiedge.erp.pricing.engine.PricingRuleHit;
 import cn.aiedge.erp.pricing.entity.PriceMemory;
 import cn.aiedge.erp.pricing.mapper.PriceMemoryMapper;
 import cn.aiedge.erp.pricing.service.PricingService;
@@ -14,17 +20,29 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;
+import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 
 /**
  * 服务端唯一取价入口实现（审计 D1）。
  *
- * <p>把原先散落在 {@code PricingController#resolve}（只读 UI 接口）与
- * {@code PriceEngineServiceImpl}（规则引擎从未装载、无规则数据）里的取价逻辑收口到此处，
- * 业务流统一调用本服务。</p>
+ * <p>取价链路（自高到低）：</p>
+ * <ol>
+ *   <li>最近交易价（价格记忆，仅 SALE）</li>
+ *   <li>客户指定价 / 级别指定价 / 级别折扣（{@code ProductPriceService.resolvePrice}，仅 SALE）</li>
+ *   <li><b>结构化定价规则引擎（B-1，可开关）</b>：成熟顺序「手工/合同价 &gt; 规则引擎 &gt; 默认价 &gt; 成本兜底」</li>
+ *   <li>业务类型默认商品价（SALE 标准售价 / RETAIL 零售价 / PURCHASE 预设进价）</li>
+ *   <li>成本价兜底</li>
+ * </ol>
+ *
+ * <p><b>规则引擎开关</b>（{@code erp.pricing.rule-engine.enabled}，默认 ON）：关闭时第 3 段整体跳过，
+ * 链路与引入引擎前<b>逐字一致</b>；开启但规则表为空时同样对现价零影响（无命中即回落默认价）。
+ * 规则动作的相对基准价 = 第 4 段的「业务默认商品价」，口径与 {@link #archivePriceOf} 一致。</p>
  */
 @Slf4j
 @Service
@@ -42,12 +60,19 @@ public class PricingServiceImpl implements PricingService {
     private final ProductMapper productMapper;
     /** 真实规则数据口径：客户指定价 → 级别指定价 → 级别折扣 → 商品单位价 */
     private final ProductPriceService productPriceService;
+    /** 结构化定价规则引擎（B-1） */
+    private final PricingRuleEngine pricingRuleEngine;
+    /** 规则求值上下文装配 */
+    private final PricingRuleContextFactory pricingRuleContextFactory;
+    /** 规则引擎开关与取值策略 */
+    private final PricingRuleProperties pricingRuleProperties;
 
     @Override
     @Transactional(readOnly = true, rollbackFor = Exception.class)
     public PricingResult resolve(Long productId, Long customerId, String bizType, BigDecimal quantity, Long unitId) {
         String biz = normalizeBizType(bizType);
         List<Map<String, Object>> chain = new ArrayList<>();
+        Product product = null;
 
         if (productId == null) {
             // 无商品无从取价：返回未解析，调用方保留原值（宁缺勿猜）
@@ -83,10 +108,34 @@ public class PricingServiceImpl implements PricingService {
             }
         }
 
-        // ── 3) 业务类型默认商品价 ──
-        Product product = null;
+        // ── 3) 结构化定价规则引擎（B-1）：仅在未命中更高优先级来源且开关开启时求值。
+        //       规则的动作基准价 = 第 4 段的业务默认商品价（见 archivePriceOf）。 ──
+        if (chain.isEmpty() && pricingRuleProperties.isEnabled()) {
+            try {
+                Long tenantId = MyBatisPlusConfig.getCurrentTenantIdValue();
+                if (pricingRuleEngine.hasRules(tenantId, biz)) {
+                    product = productMapper.selectById(productId);
+                    if (product != null) {
+                        BigDecimal basePrice = archivePriceOf(product, biz);
+                        LocalDate bizDate = LocalDate.now();
+                        PricingRuleContext ctx = pricingRuleContextFactory.build(
+                                tenantId, product, customerId, biz, quantity, basePrice, bizDate);
+                        Optional<PricingRuleHit> hit = pricingRuleEngine.evaluate(ctx, basePrice, LocalDateTime.now());
+                        if (hit.isPresent() && isPositive(hit.get().price())) {
+                            addEntry(chain, "PRICING_RULE", hit.get().sourceText(), hit.get().price());
+                        }
+                    }
+                }
+            } catch (Exception e) {
+                log.warn("取价-定价规则引擎失败, 回退默认商品价: productId={}, customerId={}", productId, customerId, e);
+            }
+        }
+
+        // ── 4) 业务类型默认商品价 ──
         if (chain.isEmpty()) {
-            product = productMapper.selectById(productId);
+            if (product == null) {
+                product = productMapper.selectById(productId);
+            }
             if (product == null) {
                 log.warn("取价跳过：商品不存在, productId={}", productId);
                 return PricingResult.unresolved(productId, customerId, biz, chain);
@@ -97,7 +146,7 @@ public class PricingServiceImpl implements PricingService {
             }
         }
 
-        // ── 4) 成本价兜底 ──
+        // ── 5) 成本价兜底 ──
         if (chain.isEmpty()) {
             if (product == null) {
                 product = productMapper.selectById(productId);
@@ -141,7 +190,7 @@ public class PricingServiceImpl implements PricingService {
         return "CUSTOMER".equals(source) || "GRADE_PRICE".equals(source) || "GRADE_DISCOUNT".equals(source);
     }
 
-    /** 业务类型默认商品价：销售→标准售价；零售→零售价；采购→预设进价 */
+    /** 业务类型默认商品价：销售→标准售价；零售→零售价；采购→预设进价（也是规则动作的基准价） */
     private BigDecimal archivePriceOf(Product product, String biz) {
         return switch (biz) {
             case BIZ_RETAIL -> product.getRetailPrice();

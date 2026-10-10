@@ -16,6 +16,8 @@ import java.math.BigDecimal;
  *   <li>最近交易价（erp_price_memory）</li>
  *   <li>客户指定价 / 客户级别指定价 / 客户级别折扣（真实规则数据，复用
  *       {@code ProductPriceService.resolvePrice}）</li>
+ *   <li>结构化定价规则引擎（B-1，成熟顺序「手工/合同价 &gt; 规则引擎 &gt; 默认价 &gt; 成本兜底」；
+ *       受 {@code erp.pricing.rule-engine.enabled} 开关控制，默认 ON；规则表为空时无影响）</li>
  *   <li>业务类型默认商品价：SALE→标准售价、RETAIL→零售价、PURCHASE→预设进价</li>
  *   <li>成本价兜底</li>
  * </ol>
