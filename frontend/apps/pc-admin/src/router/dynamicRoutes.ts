@@ -549,6 +549,9 @@ const componentMap: Record<string, () => Promise<any>> = {
   'md/barcode/index': () => import('@/views/md/barcode/index.vue'),
   'md/product-price': () => import('@/views/md/product-price/index.vue'),
   'md/product-price/index': () => import('@/views/md/product-price/index.vue'),
+  // 价格规则（D1-B1 结构化定价规则引擎，菜单 81310 / component=views/md/pricing-rule/index.vue）
+  'md/pricing-rule': () => import('@/views/md/pricing-rule/index.vue'),
+  'md/pricing-rule/index': () => import('@/views/md/pricing-rule/index.vue'),
   // 商品辅助资料：历史桩目录 views/md/product-aux 已删除，统一收敛到 product-supplement
   'md/product-aux': () => import('@/views/md/product-supplement/index.vue'),
   'md/product-aux/index': () => import('@/views/md/product-supplement/index.vue'),

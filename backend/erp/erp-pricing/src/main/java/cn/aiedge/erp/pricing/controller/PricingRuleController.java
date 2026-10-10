@@ -2,8 +2,12 @@ package cn.aiedge.erp.pricing.controller;
 
 import cn.aiedge.base.config.MyBatisPlusConfig;
 import cn.aiedge.base.vo.Result;
+import cn.aiedge.erp.pricing.dto.PricingRulePreviewRequest;
 import cn.aiedge.erp.pricing.dto.PricingRuleSaveRequest;
+import cn.aiedge.erp.pricing.dto.PricingRuleView;
+import cn.aiedge.erp.pricing.engine.PricingRulePreview;
 import cn.aiedge.erp.pricing.entity.PricingRule;
+import cn.aiedge.erp.pricing.service.PricingRulePreviewService;
 import cn.aiedge.erp.pricing.service.PricingRuleService;
 import cn.dev33.satoken.annotation.SaCheckPermission;
 import com.baomidou.mybatisplus.core.metadata.IPage;
@@ -26,6 +30,8 @@ import java.util.List;
 public class PricingRuleController {
 
     private final PricingRuleService pricingRuleService;
+
+    private final PricingRulePreviewService pricingRulePreviewService;
 
     @Operation(summary = "分页查询定价规则")
     @SaCheckPermission("pricing:rule:list")
@@ -69,6 +75,24 @@ public class PricingRuleController {
     @PostMapping("/conflict-check")
     public Result<List<String>> conflictCheck(@RequestBody PricingRuleSaveRequest request) {
         return Result.ok(pricingRuleService.checkConflict(tenantId(), request));
+    }
+
+    @Operation(summary = "批量查询规则完整视图（含适用范围/条件）")
+    @SaCheckPermission("pricing:rule:list")
+    @PostMapping("/details")
+    public Result<List<PricingRuleView>> details(@RequestBody(required = false) List<Long> ids) {
+        return Result.ok(pricingRuleService.details(tenantId(), ids));
+    }
+
+    @Operation(summary = "取价预览（命中链）")
+    @SaCheckPermission("pricing:rule:list")
+    @PostMapping("/preview")
+    public Result<PricingRulePreview> preview(@RequestBody(required = false) PricingRulePreviewRequest request) {
+        if (request == null) {
+            return Result.ok(pricingRulePreviewService.preview(tenantId(), null, null, null, null));
+        }
+        return Result.ok(pricingRulePreviewService.preview(tenantId(),
+                request.getProductId(), request.getCustomerId(), request.getBizType(), request.getQuantity()));
     }
 
     private Long tenantId() {

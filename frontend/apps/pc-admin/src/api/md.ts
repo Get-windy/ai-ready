@@ -904,6 +904,180 @@ export const mdReasonCodeApi = {
   }
 }
 
+// ── 价格规则（md/pricing-rule，资料 → 商品管理 → 价格规则，D1-B1 结构化定价规则引擎） ──
+//
+// 后端：erp-pricing 的 PricingRuleController（/api/erp/pricing/rules/*）。
+// 前端请求路径不带 /api 前缀（与仓内既有封装一致）。
+// 分页入参固定 pageNum / pageSize（tools/audit-pagination-params.py 口径）。
+// 权限码与 V11.618.0 逐字一致：pricing:rule:list / create / update / delete / check。
+
+/** 定价规则主表（与 PricingRule 实体字段一致） */
+export interface MdPricingRuleInfo {
+  id: number
+  tenantId?: number
+  /** 规则编码（租户内唯一） */
+  code: string
+  /** 规则名称 */
+  name: string
+  /** 业务类型：SALE 销售 / RETAIL 零售 / PURCHASE 采购 */
+  bizType?: string
+  /** 同级优先级，越大越优先 */
+  priority?: number
+  /** 生效起始时间（含） */
+  effectiveFrom?: string | null
+  /** 生效截止时间（含） */
+  effectiveTo?: string | null
+  /** 命中即短路：1 命中后不再看其它规则 */
+  stopOnMatch?: number
+  /** 动作类型：FIXED_PRICE / DISCOUNT_RATE / DISCOUNT_AMOUNT / MARKUP / ROUND */
+  actionType?: string
+  /** 动作参数（固定价金额 / 折扣率百分数 / 直减额 / 加价率百分数 / 取整步长） */
+  actionValue?: number | null
+  /** 状态：1 启用 / 0 停用 */
+  status?: number
+  /** 并列兜底排序号，越小越优先 */
+  sortNo?: number
+  remark?: string
+  createTime?: string
+  updateTime?: string
+}
+
+/** 适用范围（同一规则多行 OR 语义；无行 = 通用） */
+export interface MdPricingRuleTarget {
+  id?: number
+  ruleId?: number
+  /** CUSTOMER / CUSTOMER_GRADE / CUSTOMER_GROUP / PRODUCT / PRODUCT_CATEGORY / BRAND / CHANNEL / REGION */
+  targetType: string
+  /** 范围取值（id 或名称，按类型解释） */
+  targetValue: string
+}
+
+/** 结构化条件行（同一规则多行 AND 语义；无行 = 无条件） */
+export interface MdPricingRuleCondition {
+  id?: number
+  ruleId?: number
+  /** QTY 数量 / AMOUNT 金额 / DATE 业务日期 / WEEKDAY 星期(1=周一) */
+  field: string
+  /** >= / <= / > / < / = / IN / BETWEEN */
+  operator: string
+  /** 比较值（IN 为逗号分隔；BETWEEN 为区间下界） */
+  value?: string
+  /** BETWEEN 区间上界，其它运算符为空 */
+  value2?: string
+}
+
+/** 规则完整视图（规则头 + 适用范围 + 条件行） */
+export interface MdPricingRuleView {
+  rule: MdPricingRuleInfo
+  targets: MdPricingRuleTarget[]
+  conditions: MdPricingRuleCondition[]
+}
+
+/** 规则查询参数（与 PricingRuleController#page 一致） */
+export interface MdPricingRuleQuery {
+  /** 编码/名称模糊匹配 */
+  keyword?: string
+  bizType?: string
+  status?: number
+  pageNum?: number
+  pageSize?: number
+}
+
+/** 规则保存请求体（与 PricingRuleSaveRequest 一致） */
+export interface MdPricingRuleSavePayload {
+  rule: Partial<MdPricingRuleInfo>
+  targets: MdPricingRuleTarget[]
+  conditions: MdPricingRuleCondition[]
+}
+
+/** 取价预览入参（与 PricingRulePreviewRequest 一致） */
+export interface MdPricingRulePreviewQuery {
+  productId: number
+  customerId?: number
+  bizType?: string
+  quantity?: number
+}
+
+/** 命中链单条（与 PricingRulePreview.Entry 一致） */
+export interface MdPricingRulePreviewEntry {
+  ruleId?: number
+  ruleCode?: string
+  ruleName?: string
+  actionType?: string
+  actionValue?: number | null
+  /** 具体度（越大越优先） */
+  specificity: number
+  priority?: number
+  stopOnMatch?: number
+  /** 是否在生效期窗口内 */
+  windowActive: boolean
+  /** 适用范围是否匹配 */
+  targetMatched: boolean
+  /** 条件是否全部满足 */
+  conditionMatched: boolean
+  /** 是否构成有效命中 */
+  matched: boolean
+  price?: number | null
+  /** 是否为最终胜出规则 */
+  chosen: boolean
+  /** 说明文案（为何命中 / 为何被压过） */
+  note?: string
+}
+
+/** 取价预览结果（命中链，与 PricingRulePreview 一致） */
+export interface MdPricingRulePreview {
+  bizType?: string
+  productId?: number
+  customerId?: number
+  quantity?: number
+  basePrice?: number | null
+  finalPrice?: number | null
+  chosenRuleId?: number | null
+  chosenRuleCode?: string | null
+  chosenRuleName?: string | null
+  pickStrategy?: string
+  note?: string
+  entries: MdPricingRulePreviewEntry[]
+}
+
+/** 价格规则 API（/api/erp/pricing/rules，erp-pricing PricingRuleController） */
+export const pricingRuleApi = {
+  /** 分页查询（keyword / bizType / status） */
+  page(params: MdPricingRuleQuery): Promise<ApiResponse<PageResponse<MdPricingRuleInfo>>> {
+    return request.get('/erp/pricing/rules/page', params)
+  },
+
+  /** 批量查询完整视图（列表展示适用范围/条件、编辑回显，一次 IN 取回子表） */
+  details(ids: number[]): Promise<ApiResponse<MdPricingRuleView[]>> {
+    return request.post('/erp/pricing/rules/details', ids)
+  },
+
+  /** 新增 */
+  create(data: MdPricingRuleSavePayload): Promise<ApiResponse<number>> {
+    return request.post('/erp/pricing/rules', data)
+  },
+
+  /** 修改 */
+  update(id: number, data: MdPricingRuleSavePayload): Promise<ApiResponse<number>> {
+    return request.put(`/erp/pricing/rules/${id}`, data)
+  },
+
+  /** 删除 */
+  remove(id: number): Promise<ApiResponse<boolean>> {
+    return request.delete(`/erp/pricing/rules/${id}`)
+  },
+
+  /** 冲突/重叠预检（警告不阻断；返回警告文案列表） */
+  conflictCheck(data: MdPricingRuleSavePayload): Promise<ApiResponse<string[]>> {
+    return request.post('/erp/pricing/rules/conflict-check', data)
+  },
+
+  /** 取价预览（命中链） */
+  preview(data: MdPricingRulePreviewQuery): Promise<ApiResponse<MdPricingRulePreview>> {
+    return request.post('/erp/pricing/rules/preview', data)
+  }
+}
+
 export default {
   mdPositionApi,
   financeAccountApi,
@@ -915,5 +1089,6 @@ export default {
   mdExchangeRateApi,
   mdTaxCodeApi,
   mdCostCenterApi,
-  mdReasonCodeApi
+  mdReasonCodeApi,
+  pricingRuleApi
 }

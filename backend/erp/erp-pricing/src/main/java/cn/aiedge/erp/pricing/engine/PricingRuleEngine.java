@@ -24,4 +24,16 @@ public interface PricingRuleEngine {
      * @param now       判定有效期窗口的当前时间
      */
     Optional<PricingRuleHit> evaluate(PricingRuleContext ctx, BigDecimal basePrice, LocalDateTime now);
+
+    /**
+     * 取价预览：返回完整命中链（含未命中原因与落败原因），仅用于规则调试/运维排查。
+     *
+     * <p>与 {@link #evaluate} 使用<b>同一套</b>匹配与排序口径，保证预览结果与真实取价一致；
+     * 差别只在于它把全部候选都返回、并附带解释文案。不写命中审计。</p>
+     *
+     * @param ctx       求值上下文
+     * @param basePrice 基准价（业务默认商品价），可为 null
+     * @param now       判定有效期窗口的当前时间
+     */
+    PricingRulePreview preview(PricingRuleContext ctx, BigDecimal basePrice, LocalDateTime now);
 }

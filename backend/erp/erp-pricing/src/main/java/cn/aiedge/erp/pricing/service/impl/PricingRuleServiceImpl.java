@@ -2,6 +2,7 @@ package cn.aiedge.erp.pricing.service.impl;
 
 import cn.aiedge.common.exception.BusinessException;
 import cn.aiedge.erp.pricing.dto.PricingRuleSaveRequest;
+import cn.aiedge.erp.pricing.dto.PricingRuleView;
 import cn.aiedge.erp.pricing.engine.PricingActionType;
 import cn.aiedge.erp.pricing.engine.PricingRuleCache;
 import cn.aiedge.erp.pricing.entity.PricingRule;
@@ -60,6 +61,36 @@ public class PricingRuleServiceImpl implements PricingRuleService {
         }
         query.orderByDesc("priority").orderByAsc("sort_no").orderByDesc("id");
         return ruleMapper.selectPage(new Page<>(pageNum, pageSize), query);
+    }
+
+    @Override
+    public List<PricingRuleView> details(Long tenantId, List<Long> ids) {
+        if (ids == null || ids.isEmpty()) {
+            return List.of();
+        }
+        List<PricingRule> rules = ruleMapper.selectList(new QueryWrapper<PricingRule>()
+                .eq("tenant_id", tenantId)
+                .in("id", ids)
+                .orderByDesc("priority").orderByAsc("sort_no").orderByDesc("id"));
+        if (rules == null || rules.isEmpty()) {
+            return List.of();
+        }
+        List<Long> ruleIds = new ArrayList<>(rules.size());
+        for (PricingRule rule : rules) {
+            ruleIds.add(rule.getId());
+        }
+        // 一次 IN 取回全部子表，按规则分组后组装，避免逐行查询（N+1）
+        Map<Long, List<PricingRuleTarget>> targetsByRule = groupTargets(ruleIds);
+        Map<Long, List<PricingRuleCondition>> conditionsByRule = groupConditions(ruleIds);
+        List<PricingRuleView> views = new ArrayList<>(rules.size());
+        for (PricingRule rule : rules) {
+            PricingRuleView view = new PricingRuleView();
+            view.setRule(rule);
+            view.setTargets(targetsByRule.getOrDefault(rule.getId(), List.of()));
+            view.setConditions(conditionsByRule.getOrDefault(rule.getId(), List.of()));
+            views.add(view);
+        }
+        return views;
     }
 
     @Override
