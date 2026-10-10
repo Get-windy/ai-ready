@@ -41,6 +41,11 @@ class RetailOrderServiceImplPricingTest {
     private BizNumberGeneratorService bizNumberGeneratorService;
     @Mock
     private PricingService pricingService;
+    /** D2：优惠由服务端 RetailPromotionService 计算；本测试只关心取价，故返回「无优惠」 */
+    @Mock
+    private cn.aiedge.erp.sale.retail.service.RetailPromotionService retailPromotionService;
+    @Mock
+    private cn.aiedge.erp.sale.retail.mapper.RetailOrderPromoDetailMapper retailOrderPromoDetailMapper;
 
     @InjectMocks
     private RetailOrderServiceImpl retailOrderService;
@@ -63,6 +68,14 @@ class RetailOrderServiceImplPricingTest {
             }
         }
         throw new IllegalStateException("未找到 baseMapper 字段");
+    }
+
+    /** 无优惠意向：服务端优惠结果为空，且快照清理正常返回 */
+    @org.junit.jupiter.api.BeforeEach
+    void stubNoPromotion() {
+        when(retailPromotionService.apply(any()))
+                .thenReturn(new cn.aiedge.erp.sale.retail.dto.RetailPromotionResult());
+        when(retailOrderPromoDetailMapper.delete(any())).thenReturn(0);
     }
 
     @Test

@@ -2,13 +2,19 @@ package cn.aiedge.erp.sale.retail.service.impl;
 
 import cn.aiedge.erp.party.entity.Party;
 import cn.aiedge.erp.party.mapper.PartyMapper;
+import cn.aiedge.erp.sale.retail.dto.RetailPromoLine;
+import cn.aiedge.erp.sale.retail.dto.RetailPromotionContext;
+import cn.aiedge.erp.sale.retail.dto.RetailPromotionResult;
 import cn.aiedge.erp.sale.retail.entity.RetailOrder;
 import cn.aiedge.erp.sale.retail.entity.RetailOrderItem;
 import cn.aiedge.erp.sale.retail.entity.RetailOrderPayment;
+import cn.aiedge.erp.sale.retail.entity.RetailOrderPromoDetail;
 import cn.aiedge.erp.sale.retail.mapper.RetailOrderItemMapper;
 import cn.aiedge.erp.sale.retail.mapper.RetailOrderMapper;
 import cn.aiedge.erp.sale.retail.mapper.RetailOrderPaymentMapper;
+import cn.aiedge.erp.sale.retail.mapper.RetailOrderPromoDetailMapper;
 import cn.aiedge.erp.sale.retail.service.IRetailOrderService;
+import cn.aiedge.erp.sale.retail.service.RetailPromotionService;
 import cn.aiedge.erp.stock.entity.Product;
 import cn.aiedge.erp.stock.entity.Stock;
 import cn.aiedge.erp.stock.mapper.ProductMapper;
@@ -56,6 +62,12 @@ public class RetailOrderServiceImpl extends ServiceImpl<RetailOrderMapper, Retai
     private final ApplicationEventPublisher eventPublisher;
     /** 审计 D1/D2：服务端唯一取价入口；零售单价与应付金额不再信前端 */
     private final cn.aiedge.erp.pricing.service.PricingService pricingService;
+    /** 审计 D2：零售优惠的服务端唯一真源（促销/券/手动折扣的命中与金额均由它判定） */
+    private final RetailPromotionService retailPromotionService;
+    /** 优惠券核销（与零售单同事务，保证「券没生效就不落单」） */
+    private final cn.aiedge.erp.marketing.promotion.CouponRedemptionService couponRedemptionService;
+    /** 优惠快照落库（erp_retail_order_promo_detail） */
+    private final RetailOrderPromoDetailMapper retailOrderPromoDetailMapper;
 
     @Override
     public IPage<RetailOrder> pageByDoc(Page<RetailOrder> page, RetailQueryDTO query) {
@@ -239,8 +251,8 @@ public class RetailOrderServiceImpl extends ServiceImpl<RetailOrderMapper, Retai
         }
         // 填充快照字段
         buildSnapshots(order, items);
-        // 计算商品总金额
-        calculateAmounts(order, items);
+        // 计算商品总金额 + 服务端优惠（返回服务端优惠结果，供快照与券核销使用）
+        RetailPromotionResult promo = calculateAmounts(order, items);
         // 设置制单人
         if (!StringUtils.hasText(order.getCreatorName())) {
             order.setCreatorName("系统");
@@ -258,6 +270,9 @@ public class RetailOrderServiceImpl extends ServiceImpl<RetailOrderMapper, Retai
                 retailOrderItemMapper.insert(item);
             }
         }
+        // 优惠快照 + 券核销（同事务：券核销失败则整单回滚，不留「已存单据但券没生效」）
+        savePromotionDetails(order, promo);
+        redeemCoupons(order, promo);
         return order;
     }
 
@@ -284,8 +299,13 @@ public class RetailOrderServiceImpl extends ServiceImpl<RetailOrderMapper, Retai
                     "只有草稿或挂单状态的零售单可以修改，当前状态: " + existing.getStatus()
                             + "（" + (existing.getStatus() == 1 ? "已完成" : "已作废") + "）");
         }
-        // 重新计算金额
-        calculateAmounts(order, items);
+        // 改单先回滚本单已核销的券：使券回到「未使用」，供本次重算重新判定与核销
+        // （否则券已是 USED 状态，促销引擎会判为不可用而误拒；回滚在本事务内，失败整体回滚）
+        if (order.getId() != null) {
+            couponRedemptionService.rollbackByOrder(order.getId());
+        }
+        // 重新计算金额 + 服务端优惠
+        RetailPromotionResult promo = calculateAmounts(order, items);
         order.setUpdateTime(LocalDateTime.now());
         updateById(order);
         // 软删除旧明细
@@ -305,6 +325,9 @@ public class RetailOrderServiceImpl extends ServiceImpl<RetailOrderMapper, Retai
                 retailOrderItemMapper.insert(item);
             }
         }
+        // 优惠快照 + 券核销
+        savePromotionDetails(order, promo);
+        redeemCoupons(order, promo);
         return order;
     }
 
@@ -339,6 +362,10 @@ public class RetailOrderServiceImpl extends ServiceImpl<RetailOrderMapper, Retai
         Integer currentStatus = order.getStatus();
         if (currentStatus != null && currentStatus == 1) throw BusinessException.badRequest("零售单已完成结算");
         if (currentStatus != null && currentStatus == 3) throw BusinessException.badRequest("零售单已作废");
+        // 手动折扣超过免审批上限 → 待审；审批前不得结算（避免先收款再补审）
+        if ("PENDING".equals(order.getDiscountApprovalStatus())) {
+            throw BusinessException.badRequest("本单手动折扣待审批，请审批通过后再结算");
+        }
 
         BigDecimal payable = order.getPayableAmount() != null ? order.getPayableAmount() : BigDecimal.ZERO;
 
@@ -468,6 +495,28 @@ public class RetailOrderServiceImpl extends ServiceImpl<RetailOrderMapper, Retai
             order.setInternalNote((order.getInternalNote() != null ? order.getInternalNote() + "; " : "") + "作废原因: " + reason);
         }
         updateById(order);
+        // 作废回滚本单已核销的券（券退回「未使用」），避免券被白扣
+        int rolledBack = couponRedemptionService.rollbackByOrder(orderId);
+        if (rolledBack > 0) {
+            log.info("零售单 {} 作废，已回滚 {} 张券", orderId, rolledBack);
+        }
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public void approveDiscount(Long orderId) {
+        RetailOrder order = getById(orderId);
+        if (order == null) throw BusinessException.notFound("零售单不存在");
+        if (!"PENDING".equals(order.getDiscountApprovalStatus())) {
+            throw BusinessException.badRequest("本单无待审批的手动折扣");
+        }
+        order.setDiscountApprovalStatus("APPROVED");
+        order.setApprovedBy(cn.aiedge.base.utils.SecurityUtils.getCurrentUserId());
+        order.setApprovedTime(LocalDateTime.now());
+        order.setAuditorName(cn.aiedge.base.utils.SecurityUtils.getCurrentUsername());
+        order.setUpdateTime(LocalDateTime.now());
+        updateById(order);
+        log.info("零售单 {} 手动折扣审批通过", orderId);
     }
 
     @Override
@@ -478,7 +527,10 @@ public class RetailOrderServiceImpl extends ServiceImpl<RetailOrderMapper, Retai
 
         // 复制主表
         RetailOrder newOrder = new RetailOrder();
-        org.springframework.beans.BeanUtils.copyProperties(source, newOrder, "id", "retailNo", "status", "createTime", "updateTime", "createBy", "updateBy", "deleted", "versionNo", "printCount", "holdOrderFlag");
+        // 复制时清掉券意向与审批状态：新单从「无优惠意向、免审批」重新走服务端判定
+        org.springframework.beans.BeanUtils.copyProperties(source, newOrder, "id", "retailNo", "status", "createTime", "updateTime",
+                "createBy", "updateBy", "deleted", "versionNo", "printCount", "holdOrderFlag",
+                "couponIds", "intendedPromotionIds", "discountApprovalStatus", "approvedBy", "approvedTime", "auditorName");
         newOrder.setStatus(0); // 草稿
         newOrder.setGenerationMethod("复制");
         newOrder.setSourceBillNo(source.getRetailNo());
@@ -556,6 +608,8 @@ public class RetailOrderServiceImpl extends ServiceImpl<RetailOrderMapper, Retai
         RetailOrder order = getById(id);
         if (order == null) throw BusinessException.notFound("零售单不存在");
         if (order.getStatus() != 0) throw BusinessException.badRequest("只有草稿状态才能删除");
+        // 删除草稿同样回滚已核销的券（避免券被白扣）
+        couponRedemptionService.rollbackByOrder(id);
         // 软删除主表
         order.setDeleted(1);
         updateById(order);
@@ -821,15 +875,16 @@ public class RetailOrderServiceImpl extends ServiceImpl<RetailOrderMapper, Retai
      * <p>单价：逐行用 {@code PricingService}（RETAIL 口径：客户/级别规则价 → 商品零售价 → 成本价）
      * 覆盖前端传入的 unitPrice；前端单价仅作参考。解析不到时不猜价，保留原值并告警。</p>
      *
-     * <p>应付金额：**一律服务端重算**（商品总额 − 优惠 + 其他费用 − 抹零），
-     * 不再采信前端传入的 payableAmount。选择「服务端为准」而非「直接拒绝」的理由：
-     * 前端 payableAmount 与本服务端算法（含抹零/费用项四舍五入）本就会存在分位差异，
-     * 直接拒绝会让正常收银被误伤；应收必须是唯一真源，故以服务端结果覆盖并记录差异。</p>
+     * <p>优惠：**一律以 {@link RetailPromotionService} 的结果为准**。前端传来的
+     * directDiscount/couponDiscount/promoDiscount 只当「意向」——promo/coupon 金额完全由促销引擎
+     * 重算；directDiscount 作为让价意向走权限/上限/审批。三者不一致时以服务端结果覆盖并记录差异。</p>
      *
-     * <p>已知剩余缺口：优惠项（directDiscount/couponDiscount/promoDiscount）仍来自前端，
-     * 零售侧尚未接入营销促销引擎，本次不动其语义（见审计汇报）。</p>
+     * <p>应付金额：**一律服务端重算**（商品总额 − 优惠 + 其他费用 − 抹零），
+     * 不再采信前端传入的 payableAmount。</p>
+     *
+     * @return 服务端优惠结果（供落库快照与券核销使用）
      */
-    private void calculateAmounts(RetailOrder order, List<RetailOrderItem> items) {
+    private RetailPromotionResult calculateAmounts(RetailOrder order, List<RetailOrderItem> items) {
         // 计算商品总金额：逐行按服务端权威价
         BigDecimal totalAmount = BigDecimal.ZERO;
         for (RetailOrderItem i : items) {
@@ -854,15 +909,36 @@ public class RetailOrderServiceImpl extends ServiceImpl<RetailOrderMapper, Retai
                 .reduce(BigDecimal.ZERO, BigDecimal::add));
         order.setBoxCount(items.size());
 
-        // 计算应付金额（服务端权威）
-        BigDecimal discount = (order.getDirectDiscount() != null ? order.getDirectDiscount() : BigDecimal.ZERO)
-                .add(order.getCouponDiscount() != null ? order.getCouponDiscount() : BigDecimal.ZERO)
-                .add(order.getPromoDiscount() != null ? order.getPromoDiscount() : BigDecimal.ZERO);
+        // ── 优惠：服务端唯一真源 ──
+        // 前端三项金额仅作意向：promo/coupon 一律重算；directDiscount 作为让价意向走策略判定。
+        BigDecimal frontendDirect = nz(order.getDirectDiscount());
+        BigDecimal frontendCoupon = nz(order.getCouponDiscount());
+        BigDecimal frontendPromo = nz(order.getPromoDiscount());
+
+        RetailPromotionResult promo = retailPromotionService.apply(buildPromotionContext(order, items));
+
+        order.setPromoDiscount(promo.getPromoDiscount());
+        order.setCouponDiscount(promo.getCouponDiscount());
+        order.setDirectDiscount(promo.getDirectDiscount());
+        // 待审批标记：超过免审批上限的手动折扣
+        order.setDiscountApprovalStatus(
+                promo.isManualDiscountRequiresApproval() ? "PENDING"
+                        : (promo.getDirectDiscount().signum() > 0 ? "APPROVED" : null));
+
+        if (frontendPromo.compareTo(promo.getPromoDiscount()) != 0
+                || frontendCoupon.compareTo(promo.getCouponDiscount()) != 0
+                || frontendDirect.compareTo(promo.getDirectDiscount()) != 0) {
+            log.warn("零售单优惠与前端传值不一致，以服务端为准: retailNo={}, 前端(促销/券/让价)={}/{}/{}, 服务端={}/{}/{}",
+                    order.getRetailNo(), frontendPromo, frontendCoupon, frontendDirect,
+                    promo.getPromoDiscount(), promo.getCouponDiscount(), promo.getDirectDiscount());
+        }
+
+        BigDecimal discount = promo.totalDiscount();
         if (discount.compareTo(totalAmount) > 0) {
             throw BusinessException.badRequest("优惠合计 " + discount + " 超过商品金额 " + totalAmount + "，请调整优惠后重试");
         }
-        BigDecimal otherFee = order.getOtherFee() != null ? order.getOtherFee() : BigDecimal.ZERO;
-        BigDecimal roundingAmount = order.getRoundingAmount() != null ? order.getRoundingAmount() : BigDecimal.ZERO;
+        BigDecimal otherFee = nz(order.getOtherFee());
+        BigDecimal roundingAmount = nz(order.getRoundingAmount());
         BigDecimal payableAmount = totalAmount.subtract(discount).add(otherFee).subtract(roundingAmount)
                 .setScale(2, java.math.RoundingMode.HALF_UP);
 
@@ -872,5 +948,84 @@ public class RetailOrderServiceImpl extends ServiceImpl<RetailOrderMapper, Retai
                     order.getRetailNo(), frontendPayable, payableAmount);
         }
         order.setPayableAmount(payableAmount);
+        return promo;
+    }
+
+    /** 组装零售优惠计算上下文（单价取服务端已覆盖后的权威价） */
+    private RetailPromotionContext buildPromotionContext(RetailOrder order, List<RetailOrderItem> items) {
+        RetailPromotionContext ctx = new RetailPromotionContext();
+        ctx.setTenantId(order.getTenantId());
+        ctx.setOrderId(order.getId());
+        ctx.setCustomerId(order.getCustomerId());
+        ctx.setWarehouseId(order.getWarehouseId());
+        ctx.setRegion(order.getRegion());
+        ctx.setOrderDate(order.getOrderDate());
+        ctx.setChannel("OFFLINE");
+        ctx.setCouponIds(order.getCouponIds());
+        ctx.setIntendedPromotionIds(order.getIntendedPromotionIds());
+        ctx.setDirectDiscountIntent(order.getDirectDiscount());
+        List<RetailPromoLine> lines = new ArrayList<>();
+        int lineNo = 1;
+        for (RetailOrderItem i : items) {
+            lines.add(new RetailPromoLine()
+                    .setLineNo(i.getLineNo() != null ? i.getLineNo() : lineNo)
+                    .setProductId(i.getProductId())
+                    .setProductName(i.getProductName())
+                    .setQuantity(i.getQuantity())
+                    .setUnitPrice(i.getUnitPrice()));
+            lineNo++;
+        }
+        ctx.setLines(lines);
+        return ctx;
+    }
+
+    /** 落库优惠快照（先清后插，保证改单幂等） */
+    private void savePromotionDetails(RetailOrder order, RetailPromotionResult promo) {
+        try {
+            retailOrderPromoDetailMapper.delete(new LambdaQueryWrapper<RetailOrderPromoDetail>()
+                    .eq(RetailOrderPromoDetail::getOrderId, order.getId()));
+            if (promo == null || promo.getDetails().isEmpty()) {
+                return;
+            }
+            LocalDateTime now = LocalDateTime.now();
+            for (cn.aiedge.erp.sale.retail.dto.RetailDiscountDetail d : promo.getDetails()) {
+                retailOrderPromoDetailMapper.insert(new RetailOrderPromoDetail()
+                        .setTenantId(order.getTenantId())
+                        .setOrderId(order.getId())
+                        .setOrderNo(order.getRetailNo())
+                        .setRuleType(d.getRuleType())
+                        .setRuleId(d.getRuleId())
+                        .setRuleName(d.getRuleName())
+                        .setPromoMode(d.getPromoMode())
+                        .setScopeType(d.getScopeType())
+                        .setLineNo(d.getLineNo())
+                        .setProductId(d.getProductId())
+                        .setDiscountAmount(d.getAmount())
+                        .setCouponId(d.getCouponId())
+                        .setCouponCode(d.getCouponCode())
+                        .setSourceText(d.getSourceText())
+                        .setRemark(d.getRemark())
+                        .setDeleted(0)
+                        .setCreateTime(now));
+            }
+        } catch (Exception e) {
+            // 快照落库失败不得吞掉：订单已落库但缺快照会造成对账缺口，必须随事务回滚
+            log.error("零售单优惠快照落库失败: retailNo={}", order.getRetailNo(), e);
+            throw BusinessException.badRequest("优惠快照保存失败，本单未保存：" + e.getMessage());
+        }
+    }
+
+    /** 核销本次实际采纳的券（与订单同事务；券未生效已在计算阶段抛错） */
+    private void redeemCoupons(RetailOrder order, RetailPromotionResult promo) {
+        if (promo == null || promo.getAppliedCouponIds().isEmpty()) {
+            return;
+        }
+        for (Long couponId : promo.getAppliedCouponIds()) {
+            couponRedemptionService.redeem(couponId, order.getId(), order.getRetailNo());
+        }
+    }
+
+    private static BigDecimal nz(BigDecimal v) {
+        return v == null ? BigDecimal.ZERO : v;
     }
 }

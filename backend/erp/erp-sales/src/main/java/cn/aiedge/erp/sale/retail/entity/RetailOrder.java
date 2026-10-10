@@ -148,6 +148,8 @@ public class RetailOrder {
     private LocalDateTime approvedTime;        // 审核时间
     private Long completedBy;                  // 完成人ID
     private LocalDateTime completedTime;       // 完成时间
+    /** 手动折扣审批状态：null=无手动折扣 / APPROVED=免审批直接生效 / PENDING=待审批（结算被拦） */
+    private String discountApprovalStatus;
 
     // ═══ 附件 ═══
     private String attachment;                 // 附件URL或JSON数组
@@ -161,6 +163,12 @@ public class RetailOrder {
 
     @TableField(exist = false)
     private BigDecimal totalDiscount;          // 优惠金额总计
+
+    // ═══ 优惠意向（前端只表达意向，金额由服务端计算；不持久化） ═══
+    @TableField(exist = false)
+    private java.util.List<Long> couponIds;            // 前端券意向：想用的券 id
+    @TableField(exist = false)
+    private java.util.List<Long> intendedPromotionIds; // 前端活动意向：仅登记，实际由服务端自动匹配
 
     // ═══ 备注 ═══
     private String remark;                     // 单据备注

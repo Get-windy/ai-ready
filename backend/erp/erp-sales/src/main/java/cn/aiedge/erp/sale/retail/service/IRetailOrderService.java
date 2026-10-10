@@ -63,6 +63,12 @@ public interface IRetailOrderService extends IService<RetailOrder> {
     void voidOrder(Long orderId, String reason);
 
     /**
+     * 审批通过手动折扣（仅对 discount_approval_status = PENDING 的单据生效）。
+     * 权限码在 Controller 侧校验（sale:order:approve），与「做折扣」的 sale:discount:edit 分开，避免自批。
+     */
+    void approveDiscount(Long orderId);
+
+    /**
      * 复制单据
      */
     RetailOrder copyOrder(Long orderId);

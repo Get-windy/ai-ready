@@ -221,6 +221,15 @@ public class RetailController {
         retailOrderService.voidOrder(id, reason);
     }
 
+    // ═══ 11.1 审批手动折扣（超过免审批上限的单据，审批前不可结算） ═══
+    //   用「销售订单审批」码而非「销售折扣修改」码：做折扣与批折扣分离，避免自己批自己。
+    @SaCheckPermission("sale:order:approve")
+    @PostMapping("/{id}/discount-approve")
+    @Operation(summary = "审批零售单手动折扣")
+    public void approveDiscount(@PathVariable Long id) {
+        retailOrderService.approveDiscount(id);
+    }
+
     // ═══ 12. 打印数据 ═══
     @SaCheckPermission("sale:retail:view")
     @GetMapping("/{id}/print-data")
