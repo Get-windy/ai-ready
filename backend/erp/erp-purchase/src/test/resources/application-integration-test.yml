@@ -124,7 +124,9 @@ test:
       after-test: true
     postgres:
       image: postgres:14-alpine
-      init-script-path: classpath:init-test-db.sql
+      # 建表唯一来源是 Flyway 迁移（随 core-test-support test-jar 以 classpath:db/migration
+      # 分发，由共享底座 BaseIntegrationTest 的 @DynamicPropertySource 打开）。
+      # 此前的 init-script-path: classpath:init-test-db.sql 指向全仓不存在的资源，已删除。
     redis:
       image: redis:7-alpine
     rabbitmq:

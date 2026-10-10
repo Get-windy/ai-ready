@@ -78,3 +78,18 @@ unit|cn.aiedge.payment.callback.UnionPayCallbackVerifierTest|2026-10-02 全量�
 integration|cn.aiedge.erp.stock.StockControllerTest|2026-10-02 CI 分区审计|根因已修（补 TestApplication）；本地仍失败于无 datasource/驱动；已 @Tag("integration") 显式排除|CI 带库复验，绿了删本行
 integration|cn.aiedge.erp.stock.StockServiceTest|2026-10-02 CI 分区审计|同上|同上
 integration|cn.aiedge.erp.stock.service.StockServiceIntegrationTest|2026-10-02 CI 分区审计|同上|同上
+
+# ── 三、erp-purchase 集成测试的现状说明（2026-10-10 处置，**不登记为已知红**）──
+#   erp-purchase 的两个集成类 `CrossModuleIntegrationTest` / `PurchaseWorkflowEndToEndTest`
+#   此前带 `@Disabled("...当前环境无法运行")`，其基类 `integration.BaseIntegrationTest` 是自建
+#   Testcontainers 底座：无 @Tag("integration")、无 disabledWithoutDocker，且从未接 Flyway —
+#   @BeforeEach 的种子数据依赖 `purchase_suppliers` / `purchase_products` 等表，而全仓迁移里
+#   根本没有这些表（所谓"已工作"是假前提）。
+#   本次处置：基类改为继承共享底座 `cn.aiedge.test.support.BaseIntegrationTest`
+#   （真 PG + 真 Flyway 迁移 + @Tag("integration") + disabledWithoutDocker），并删除对不存在
+#   资源 `classpath:init-test-db.sql` 的引用。⇒ 无 Docker 时整类显示 **skipped**（非 Error）。
+#   ⚠️ 两个具体用例**仍保留 @Disabled**：它们的辅助方法是 println 空壳、断言引用不存在/未实现的
+#   端点与"库存/预算不足"文案，即便有 Docker 也会红。解除 @Disabled 的正确前置是补齐这些端点
+#   与断言（不是把红塞进本表）：补齐后应删除 @Disabled，并按其真实分类（integration）决定是否登记。
+#   由于当前是 JUnit skip（不是 failure/error），故**不占**已知红行位；`--check-registry` 只按真实
+#   分类校验，二者不冲突。

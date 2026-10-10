@@ -35,7 +35,10 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @AutoConfigureMockMvc
 @Transactional
 @DisplayName("采购工作流端到端集成测试")
-@Disabled("历史遗留集成测试：依赖 Testcontainers(Docker) 启动 PostgreSQL/RabbitMQ/Redis 及完整 Spring 上下文，当前环境无法运行")
+@Disabled("历史遗留用例：基类已改为共享测试底座（无 Docker 时整类优雅跳过），但本类的辅助方法"
+        + "（expireQuote / getQuoteComparisonViaApi 等）只是 println 空壳或断言了未实现的端点行为"
+        + "（如报价过期后决策返回 400、合同 approve/activate/complete 的状态流转）。"
+        + "在这些端点/断言补齐前解除会引入必然的假红，故暂留；补齐后应删除本行（见 ci/known-red-tests.txt 第三节）")
 class PurchaseWorkflowEndToEndTest extends BaseIntegrationTest {
 
     @Autowired

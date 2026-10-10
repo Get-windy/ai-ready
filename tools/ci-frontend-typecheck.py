@@ -5,10 +5,12 @@
 【为什么需要它】
 frontend/apps/pc-admin 的 `vue-tsc --noEmit`（package.json 的 `typecheck` 脚本）是前端唯一的
 类型门禁，但历史上**从未被任何 workflow 调用** ⇒ 类型错误一路累积到 411 个仍不可见。
-而"必须 0 错误"在当前状态下会立刻恒红（没人看 = 等于没有门禁），所以走棘轮：
-  · 把**当前实测错误数**记进 frontend/typecheck-baseline.txt（初值 27，来历见该文件头）；
+而"必须 0 错误"在当时的存量状态下会立刻恒红（没人看 = 等于没有门禁），所以走棘轮：
+  · 把**当前实测错误数**记进 frontend/typecheck-baseline.txt；
   · `error TS` 行数 > 基线 ⇒ exit 1（拦住新增类型错误）；
   · < 基线 ⇒ 通过，并提示"可以下调基线"（棘轮只减不增）。
+2026-10-11：历史 29 条已全部修净，基线下调至 0 —— 现在是**零容忍**：
+任何一条新增 `error TS` 都会让本门禁变红，拦截能力不降反升。
 
 【为什么不能把崩溃当 0 错误】
 vue-tsc 在默认堆下会 OOM（退出码 134 / `JavaScript heap out of memory`），
@@ -101,7 +103,7 @@ def count_errors(output):
 
 def is_crash(output, returncode):
     """判定"跑不起来"。⚠️ 只用退出码不够：本仓实测 vue-tsc 2.x **发现类型错误时退出码是 2**
-    （`EXIT=2` + 27 条 error TS），而 OOM 是 134 —— 所以退出码 2 不能当崩溃。
+    （`EXIT=2` + 历史 29 条 error TS），而 OOM 是 134 —— 所以退出码 2 不能当崩溃。
     真正的判据是"有非零退出、却拿不到任何诊断"以及内存/栈溢出标记。"""
     if returncode in (-999, -998):
         return True, '进程超时/无法启动'

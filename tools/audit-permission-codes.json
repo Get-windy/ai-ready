@@ -753,6 +753,14 @@
   "marketing:stored-card:detail",
   "marketing:stored-card:list",
   "marketing:stored-card:view",
+  "md:cost-center:create",
+  "md:cost-center:delete",
+  "md:cost-center:list",
+  "md:cost-center:update",
+  "md:currency:create",
+  "md:currency:delete",
+  "md:currency:list",
+  "md:currency:update",
   "md:customer:create",
   "md:customer:delete",
   "md:customer:detail",
@@ -761,6 +769,10 @@
   "md:customer:list",
   "md:customer:update",
   "md:customer:view",
+  "md:exchange-rate:create",
+  "md:exchange-rate:delete",
+  "md:exchange-rate:list",
+  "md:exchange-rate:update",
   "md:expense-type:create",
   "md:expense-type:delete",
   "md:expense-type:detail",
@@ -798,6 +810,10 @@
   "md:payment-method:list",
   "md:payment-method:status",
   "md:payment-method:update",
+  "md:reason-code:create",
+  "md:reason-code:delete",
+  "md:reason-code:list",
+  "md:reason-code:update",
   "md:route-master:create",
   "md:route-master:delete",
   "md:route-master:detail",
@@ -807,6 +823,10 @@
   "md:route-master:status",
   "md:route-master:update",
   "md:route-master:view",
+  "md:tax-code:create",
+  "md:tax-code:delete",
+  "md:tax-code:list",
+  "md:tax-code:update",
   "metrics:metric:detail",
   "metrics:metric:execute",
   "metrics:metric:list",
@@ -925,14 +945,16 @@
   "pricing:approval:list",
   "pricing:approval:reject",
   "pricing:approval:view",
-  "pricing:engine:execute",
-  "pricing:engine:list",
-  "pricing:engine:view",
   "pricing:price:create",
   "pricing:price:detail",
   "pricing:price:list",
   "pricing:price:update",
   "pricing:price:view",
+  "pricing:rule:check",
+  "pricing:rule:create",
+  "pricing:rule:delete",
+  "pricing:rule:list",
+  "pricing:rule:update",
   "pricing:strategy:check",
   "pricing:strategy:view",
   "pricing:tier:create",
@@ -1224,6 +1246,7 @@
   "sale:retail:detail",
   "sale:retail:list",
   "sale:retail:print",
+  "sale:retail:promo:query",
   "sale:retail:update",
   "sale:retail:view",
   "sale:return-doc:approve",
@@ -1327,6 +1350,7 @@
   "stock:inventory-mode:update",
   "stock:inventory-mode:view",
   "stock:list",
+  "stock:log:list",
   "stock:out:approve",
   "stock:out:create",
   "stock:out:delete",
@@ -1551,6 +1575,12 @@
   "tenant-admin:field-permission:assign",
   "tenant-admin:field-permission:delete",
   "tenant-admin:field-permission:list",
+  "tenant-admin:org:auth",
+  "tenant-admin:org:create",
+  "tenant-admin:org:delete",
+  "tenant-admin:org:edit",
+  "tenant-admin:org:list",
+  "tenant-admin:org:query",
   "tenant-admin:permission-template:apply",
   "tenant-admin:permission-template:create",
   "tenant-admin:permission-template:delete",
@@ -3162,6 +3192,7 @@
   "stock:inventory-mode:update",
   "stock:inventory-mode:view",
   "stock:list",
+  "stock:log:list",
   "stock:manage",
   "stock:out:approve",
   "stock:out:create",
@@ -3602,7 +3633,40 @@
   "workflow:task:transfer",
   "workflow:task:view"
  ],
- "missing_in_db": [],
+ "missing_in_db": [
+  "md:cost-center:create",
+  "md:cost-center:delete",
+  "md:cost-center:list",
+  "md:cost-center:update",
+  "md:currency:create",
+  "md:currency:delete",
+  "md:currency:list",
+  "md:currency:update",
+  "md:exchange-rate:create",
+  "md:exchange-rate:delete",
+  "md:exchange-rate:list",
+  "md:exchange-rate:update",
+  "md:reason-code:create",
+  "md:reason-code:delete",
+  "md:reason-code:list",
+  "md:reason-code:update",
+  "md:tax-code:create",
+  "md:tax-code:delete",
+  "md:tax-code:list",
+  "md:tax-code:update",
+  "pricing:rule:check",
+  "pricing:rule:create",
+  "pricing:rule:delete",
+  "pricing:rule:list",
+  "pricing:rule:update",
+  "sale:retail:promo:query",
+  "tenant-admin:org:auth",
+  "tenant-admin:org:create",
+  "tenant-admin:org:delete",
+  "tenant-admin:org:edit",
+  "tenant-admin:org:list",
+  "tenant-admin:org:query"
+ ],
  "unused_in_code": [
   "crm:contract:detailrefresh",
   "crm:customer:addtolevel",
@@ -3649,6 +3713,9 @@
   "party:merge",
   "payment:account:select",
   "permission:manage",
+  "pricing:engine:execute",
+  "pricing:engine:list",
+  "pricing:engine:view",
   "print:draft",
   "print:log:export",
   "print:log:list",
@@ -3874,9 +3941,9 @@
    "backend/core/api/core-api/src/main/java/cn/aiedge/audit/controller/AuditLogController.java:110"
   ],
   "log:oper:list": [
-   "backend/core/api/core-api/src/main/java/cn/aiedge/audit/controller/SysLogStubController.java:106",
-   "backend/core/api/core-api/src/main/java/cn/aiedge/audit/controller/SysLogStubController.java:143",
-   "backend/core/api/core-api/src/main/java/cn/aiedge/audit/controller/SysLogStubController.java:161",
+   "backend/core/api/core-api/src/main/java/cn/aiedge/audit/controller/SysLogStubController.java:110",
+   "backend/core/api/core-api/src/main/java/cn/aiedge/audit/controller/SysLogStubController.java:147",
+   "backend/core/api/core-api/src/main/java/cn/aiedge/audit/controller/SysLogStubController.java:165",
    "backend/core/base/core-base/src/main/java/cn/aiedge/base/controller/LogManageController.java:51",
    "backend/core/base/core-base/src/main/java/cn/aiedge/base/controller/LogManageController.java:74",
    "backend/core/base/core-base/src/main/java/cn/aiedge/base/log/AdvancedLogController.java:42",
@@ -3889,20 +3956,18 @@
    "backend/core/base/core-base/src/main/java/cn/aiedge/base/log/controller/SystemLogController.java:77"
   ],
   "log:oper:detail": [
-   "backend/core/api/core-api/src/main/java/cn/aiedge/audit/controller/SysLogStubController.java:125",
+   "backend/core/api/core-api/src/main/java/cn/aiedge/audit/controller/SysLogStubController.java:129",
    "backend/core/base/core-base/src/main/java/cn/aiedge/base/controller/LogManageController.java:67",
    "backend/core/base/core-base/src/main/java/cn/aiedge/base/log/controller/SystemLogController.java:67"
   ],
   "log:oper:delete": [
-   "backend/core/api/core-api/src/main/java/cn/aiedge/audit/controller/SysLogStubController.java:179",
-   "backend/core/api/core-api/src/main/java/cn/aiedge/audit/controller/SysLogStubController.java:200",
+   "backend/core/api/core-api/src/main/java/cn/aiedge/audit/controller/SysLogStubController.java:183",
+   "backend/core/api/core-api/src/main/java/cn/aiedge/audit/controller/SysLogStubController.java:204",
    "backend/core/base/core-base/src/main/java/cn/aiedge/base/controller/LogManageController.java:142",
-   "backend/core/base/core-base/src/main/java/cn/aiedge/base/log/controller/SystemLogController.java:172",
-   "backend/core/base/core-base/src/main/java/cn/aiedge/base/log/controller/SystemLogController.java:182",
-   "backend/core/base/core-base/src/main/java/cn/aiedge/base/log/controller/SystemLogController.java:193"
+   "backend/core/base/core-base/src/main/java/cn/aiedge/base/log/controller/SystemLogController.java:172"
   ],
   "log:oper:export": [
-   "backend/core/api/core-api/src/main/java/cn/aiedge/audit/controller/SysLogStubController.java:212",
+   "backend/core/api/core-api/src/main/java/cn/aiedge/audit/controller/SysLogStubController.java:216",
    "backend/core/base/core-base/src/main/java/cn/aiedge/base/controller/LogManageController.java:100",
    "backend/core/base/core-base/src/main/java/cn/aiedge/base/log/AdvancedLogController.java:133",
    "backend/core/base/core-base/src/main/java/cn/aiedge/base/log/AdvancedLogController.java:158",
@@ -3910,12 +3975,12 @@
    "backend/core/base/core-base/src/main/java/cn/aiedge/base/log/controller/SystemLogController.java:124"
   ],
   "log:login:list": [
-   "backend/core/api/core-api/src/main/java/cn/aiedge/audit/controller/SysLogStubController.java:253",
+   "backend/core/api/core-api/src/main/java/cn/aiedge/audit/controller/SysLogStubController.java:257",
    "backend/core/base/core-base/src/main/java/cn/aiedge/base/controller/LogManageController.java:151",
    "backend/core/base/core-base/src/main/java/cn/aiedge/base/controller/LogManageController.java:173"
   ],
   "log:login:export": [
-   "backend/core/api/core-api/src/main/java/cn/aiedge/audit/controller/SysLogStubController.java:271",
+   "backend/core/api/core-api/src/main/java/cn/aiedge/audit/controller/SysLogStubController.java:275",
    "backend/core/base/core-base/src/main/java/cn/aiedge/base/controller/LogManageController.java:198"
   ],
   "system:cache:view": [
@@ -3962,16 +4027,16 @@
    "backend/core/api/core-api/src/main/java/cn/aiedge/config/controller/SystemConfigController.java:435"
   ],
   "datasource:backup:list": [
-   "backend/core/api/core-api/src/main/java/cn/aiedge/datasource/controller/BackupController.java:37"
+   "backend/core/api/core-api/src/main/java/cn/aiedge/datasource/controller/BackupController.java:41"
   ],
   "datasource:backup:create": [
-   "backend/core/api/core-api/src/main/java/cn/aiedge/datasource/controller/BackupController.java:61"
+   "backend/core/api/core-api/src/main/java/cn/aiedge/datasource/controller/BackupController.java:81"
   ],
   "datasource:backup:restore": [
-   "backend/core/api/core-api/src/main/java/cn/aiedge/datasource/controller/BackupController.java:92"
+   "backend/core/api/core-api/src/main/java/cn/aiedge/datasource/controller/BackupController.java:112"
   ],
   "datasource:backup:delete": [
-   "backend/core/api/core-api/src/main/java/cn/aiedge/datasource/controller/BackupController.java:108"
+   "backend/core/api/core-api/src/main/java/cn/aiedge/datasource/controller/BackupController.java:128"
   ],
   "datasource:cleanup:list": [
    "backend/core/api/core-api/src/main/java/cn/aiedge/datasource/controller/CleanupRuleController.java:37",
@@ -3987,7 +4052,8 @@
    "backend/core/api/core-api/src/main/java/cn/aiedge/datasource/controller/CleanupRuleController.java:97"
   ],
   "datasource:cleanup:execute": [
-   "backend/core/api/core-api/src/main/java/cn/aiedge/datasource/controller/CleanupRuleController.java:106"
+   "backend/core/api/core-api/src/main/java/cn/aiedge/datasource/controller/CleanupRuleController.java:106",
+   "backend/core/api/core-api/src/main/java/cn/aiedge/integration/controller/SyncConfigController.java:163"
   ],
   "system:datasource:list": [
    "backend/core/api/core-api/src/main/java/cn/aiedge/datasource/controller/DataSourceController.java:40",
@@ -4007,10 +4073,10 @@
    "backend/core/api/core-api/src/main/java/cn/aiedge/datasource/controller/DataSourceController.java:109"
   ],
   "datasource:slowquery:list": [
-   "backend/core/api/core-api/src/main/java/cn/aiedge/datasource/controller/SlowQueryController.java:27"
+   "backend/core/api/core-api/src/main/java/cn/aiedge/datasource/controller/SlowQueryController.java:31"
   ],
   "datasource:slowquery:export": [
-   "backend/core/api/core-api/src/main/java/cn/aiedge/datasource/controller/SlowQueryController.java:51"
+   "backend/core/api/core-api/src/main/java/cn/aiedge/datasource/controller/SlowQueryController.java:63"
   ],
   "datasource:sync:list": [
    "backend/core/api/core-api/src/main/java/cn/aiedge/datasource/controller/SyncTaskController.java:37"
@@ -4228,8 +4294,8 @@
   ],
   "system:dataimport:list": [
    "backend/core/api/core-api/src/main/java/cn/aiedge/integration/controller/SyncConfigController.java:42",
-   "backend/core/api/core-api/src/main/java/cn/aiedge/integration/controller/SyncConfigController.java:77",
-   "backend/core/api/core-api/src/main/java/cn/aiedge/integration/controller/SyncConfigController.java:88",
+   "backend/core/api/core-api/src/main/java/cn/aiedge/integration/controller/SyncConfigController.java:81",
+   "backend/core/api/core-api/src/main/java/cn/aiedge/integration/controller/SyncConfigController.java:92",
    "backend/core/api/core-api/src/main/java/cn/aiedge/integration/controller/SyncFieldMappingController.java:36",
    "backend/core/api/core-api/src/main/java/cn/aiedge/integration/controller/SyncFieldMappingController.java:51",
    "backend/core/api/core-api/src/main/java/cn/aiedge/integration/controller/SyncHistoryController.java:32",
@@ -4242,19 +4308,19 @@
    "backend/core/api/core-api/src/main/java/cn/aiedge/integration/controller/SyncFieldMappingController.java:162"
   ],
   "system:dataimport:update": [
-   "backend/core/api/core-api/src/main/java/cn/aiedge/integration/controller/SyncConfigController.java:59",
-   "backend/core/api/core-api/src/main/java/cn/aiedge/integration/controller/SyncConfigController.java:116",
+   "backend/core/api/core-api/src/main/java/cn/aiedge/integration/controller/SyncConfigController.java:62",
+   "backend/core/api/core-api/src/main/java/cn/aiedge/integration/controller/SyncConfigController.java:120",
    "backend/core/api/core-api/src/main/java/cn/aiedge/integration/controller/SyncFieldMappingController.java:110"
   ],
   "system:dataimport:delete": [
-   "backend/core/api/core-api/src/main/java/cn/aiedge/integration/controller/SyncConfigController.java:69",
+   "backend/core/api/core-api/src/main/java/cn/aiedge/integration/controller/SyncConfigController.java:73",
    "backend/core/api/core-api/src/main/java/cn/aiedge/integration/controller/SyncFieldMappingController.java:126"
   ],
   "system:dataimport:test": [
-   "backend/core/api/core-api/src/main/java/cn/aiedge/integration/controller/SyncConfigController.java:131"
+   "backend/core/api/core-api/src/main/java/cn/aiedge/integration/controller/SyncConfigController.java:135"
   ],
   "system:dataimport:sync": [
-   "backend/core/api/core-api/src/main/java/cn/aiedge/integration/controller/SyncConfigController.java:138"
+   "backend/core/api/core-api/src/main/java/cn/aiedge/integration/controller/SyncConfigController.java:142"
   ],
   "system:knowledge:create": [
    "backend/core/api/core-api/src/main/java/cn/aiedge/knowledge/controller/KnowledgeController.java:32",
@@ -4395,6 +4461,44 @@
    "backend/core/api/core-api/src/main/java/cn/aiedge/mq/controller/MessageQueueController.java:114",
    "backend/core/api/core-api/src/main/java/cn/aiedge/mq/controller/MessageQueueController.java:134",
    "backend/core/api/core-api/src/main/java/cn/aiedge/mq/controller/MessageQueueController.java:155"
+  ],
+  "tenant-admin:org:list": [
+   "backend/core/api/core-api/src/main/java/cn/aiedge/org/controller/SysOrgController.java:43",
+   "backend/core/api/core-api/src/main/java/cn/aiedge/org/controller/SysOrgController.java:44",
+   "backend/core/api/core-api/src/main/java/cn/aiedge/org/controller/SysOrgController.java:51",
+   "backend/core/api/core-api/src/main/java/cn/aiedge/org/controller/SysOrgController.java:52",
+   "backend/core/api/core-api/src/main/java/cn/aiedge/org/controller/SysOrgController.java:59",
+   "backend/core/api/core-api/src/main/java/cn/aiedge/org/controller/SysOrgController.java:60"
+  ],
+  "tenant-admin:org:query": [
+   "backend/core/api/core-api/src/main/java/cn/aiedge/org/controller/SysOrgController.java:67",
+   "backend/core/api/core-api/src/main/java/cn/aiedge/org/controller/SysOrgController.java:68",
+   "backend/core/api/core-api/src/main/java/cn/aiedge/org/controller/SysOrgController.java:75",
+   "backend/core/api/core-api/src/main/java/cn/aiedge/org/controller/SysOrgController.java:76"
+  ],
+  "tenant-admin:org:create": [
+   "backend/core/api/core-api/src/main/java/cn/aiedge/org/controller/SysOrgController.java:83",
+   "backend/core/api/core-api/src/main/java/cn/aiedge/org/controller/SysOrgController.java:84"
+  ],
+  "tenant-admin:org:edit": [
+   "backend/core/api/core-api/src/main/java/cn/aiedge/org/controller/SysOrgController.java:91",
+   "backend/core/api/core-api/src/main/java/cn/aiedge/org/controller/SysOrgController.java:92",
+   "backend/core/api/core-api/src/main/java/cn/aiedge/org/controller/SysOrgController.java:109",
+   "backend/core/api/core-api/src/main/java/cn/aiedge/org/controller/SysOrgController.java:110",
+   "backend/core/api/core-api/src/main/java/cn/aiedge/org/controller/SysOrgController.java:118",
+   "backend/core/api/core-api/src/main/java/cn/aiedge/org/controller/SysOrgController.java:119",
+   "backend/core/api/core-api/src/main/java/cn/aiedge/org/controller/SysOrgController.java:127",
+   "backend/core/api/core-api/src/main/java/cn/aiedge/org/controller/SysOrgController.java:128"
+  ],
+  "tenant-admin:org:delete": [
+   "backend/core/api/core-api/src/main/java/cn/aiedge/org/controller/SysOrgController.java:100",
+   "backend/core/api/core-api/src/main/java/cn/aiedge/org/controller/SysOrgController.java:101"
+  ],
+  "tenant-admin:org:auth": [
+   "backend/core/api/core-api/src/main/java/cn/aiedge/org/controller/SysOrgController.java:136",
+   "backend/core/api/core-api/src/main/java/cn/aiedge/org/controller/SysOrgController.java:137",
+   "backend/core/api/core-api/src/main/java/cn/aiedge/org/controller/SysOrgController.java:144",
+   "backend/core/api/core-api/src/main/java/cn/aiedge/org/controller/SysOrgController.java:145"
   ],
   "tenant-admin:permission:view": [
    "backend/core/api/core-api/src/main/java/cn/aiedge/permission/controller/PermissionController.java:65",
@@ -4649,9 +4753,10 @@
    "backend/core/api/core-api/src/main/java/cn/aiedge/storage/controller/FileStorageController.java:74"
   ],
   "set:app-center:view": [
-   "backend/core/api/core-api/src/main/java/cn/aiedge/tenant/controller/SetAppCenterController.java:106",
-   "backend/core/api/core-api/src/main/java/cn/aiedge/tenant/controller/SetAppCenterController.java:257",
-   "backend/core/api/core-api/src/main/java/cn/aiedge/tenant/controller/SetAppCenterController.java:303"
+   "backend/core/api/core-api/src/main/java/cn/aiedge/tenant/controller/SetAppCenterController.java:129",
+   "backend/core/api/core-api/src/main/java/cn/aiedge/tenant/controller/SetAppCenterController.java:280",
+   "backend/core/api/core-api/src/main/java/cn/aiedge/tenant/controller/SetAppCenterController.java:325",
+   "backend/core/api/core-api/src/main/java/cn/aiedge/tenant/controller/SetAppCenterController.java:428"
   ],
   "set:rebuild:execute": [
    "backend/core/api/core-api/src/main/java/cn/aiedge/tenant/controller/SetRebuildController.java:88",
@@ -4722,11 +4827,11 @@
   "tenant-admin:user:list": [
    "backend/core/api/core-api/src/main/java/cn/aiedge/user/controller/UserController.java:29",
    "backend/core/base/core-base/src/main/java/cn/aiedge/base/controller/SysUserController.java:196",
-   "backend/core/base/core-base/src/main/java/cn/aiedge/base/controller/SysUserController.java:211"
+   "backend/core/base/core-base/src/main/java/cn/aiedge/base/controller/SysUserController.java:215"
   ],
   "tenant-admin:user:detail": [
    "backend/core/api/core-api/src/main/java/cn/aiedge/user/controller/UserController.java:36",
-   "backend/core/base/core-base/src/main/java/cn/aiedge/base/controller/SysUserController.java:224"
+   "backend/core/base/core-base/src/main/java/cn/aiedge/base/controller/SysUserController.java:232"
   ],
   "tenant-admin:user:create": [
    "backend/core/api/core-api/src/main/java/cn/aiedge/user/controller/UserController.java:44",
@@ -5020,14 +5125,14 @@
    "backend/core/base/core-base/src/main/java/cn/aiedge/base/controller/SysTenantMenuController.java:94"
   ],
   "tenant-admin:user:reset-password": [
-   "backend/core/base/core-base/src/main/java/cn/aiedge/base/controller/SysUserController.java:236"
+   "backend/core/base/core-base/src/main/java/cn/aiedge/base/controller/SysUserController.java:244"
   ],
   "tenant-admin:user:assign-role": [
-   "backend/core/base/core-base/src/main/java/cn/aiedge/base/controller/SysUserController.java:267",
-   "backend/core/base/core-base/src/main/java/cn/aiedge/base/controller/SysUserController.java:283"
+   "backend/core/base/core-base/src/main/java/cn/aiedge/base/controller/SysUserController.java:275",
+   "backend/core/base/core-base/src/main/java/cn/aiedge/base/controller/SysUserController.java:291"
   ],
   "tenant-admin:user:update-status": [
-   "backend/core/base/core-base/src/main/java/cn/aiedge/base/controller/SysUserController.java:309"
+   "backend/core/base/core-base/src/main/java/cn/aiedge/base/controller/SysUserController.java:317"
   ],
   "tenant-admin:data-scope:view": [
    "backend/core/base/core-base/src/main/java/cn/aiedge/base/controller/UserDataScopeController.java:48",
@@ -5038,18 +5143,18 @@
    "backend/core/base/core-base/src/main/java/cn/aiedge/base/controller/UserDataScopeController.java:74"
   ],
   "log:error-report:list": [
-   "backend/core/base/core-base/src/main/java/cn/aiedge/base/log/ErrorReportController.java:91",
-   "backend/core/base/core-base/src/main/java/cn/aiedge/base/log/ErrorReportController.java:99"
+   "backend/core/base/core-base/src/main/java/cn/aiedge/base/log/ErrorReportController.java:96",
+   "backend/core/base/core-base/src/main/java/cn/aiedge/base/log/ErrorReportController.java:113"
   ],
   "log:error-report:stats": [
-   "backend/core/base/core-base/src/main/java/cn/aiedge/base/log/ErrorReportController.java:111"
+   "backend/core/base/core-base/src/main/java/cn/aiedge/base/log/ErrorReportController.java:138"
   ],
   "log:structured:list": [
-   "backend/core/base/core-base/src/main/java/cn/aiedge/base/log/StructuredLogController.java:52",
-   "backend/core/base/core-base/src/main/java/cn/aiedge/base/log/StructuredLogController.java:185"
+   "backend/core/base/core-base/src/main/java/cn/aiedge/base/log/StructuredLogController.java:55",
+   "backend/core/base/core-base/src/main/java/cn/aiedge/base/log/StructuredLogController.java:188"
   ],
   "log:structured:stats": [
-   "backend/core/base/core-base/src/main/java/cn/aiedge/base/log/StructuredLogController.java:134"
+   "backend/core/base/core-base/src/main/java/cn/aiedge/base/log/StructuredLogController.java:137"
   ],
   "quality:certificate:create": [
    "backend/core/base/core-base/src/main/java/cn/aiedge/quality/controller/QualityCertificateController.java:25"
@@ -6469,16 +6574,16 @@
    "backend/erp/erp-finance/src/main/java/cn/aiedge/erp/expense/analytics/controller/ExpenseAnalyticsController.java:43",
    "backend/erp/erp-finance/src/main/java/cn/aiedge/erp/expense/analytics/controller/ExpenseAnalyticsController.java:52",
    "backend/erp/erp-finance/src/main/java/cn/aiedge/erp/expense/analytics/controller/ExpenseAnalyticsController.java:60",
-   "backend/erp/erp-finance/src/main/java/cn/aiedge/erp/expense/controller/ExpenseController.java:109",
-   "backend/erp/erp-finance/src/main/java/cn/aiedge/erp/expense/controller/ExpenseController.java:128",
+   "backend/erp/erp-finance/src/main/java/cn/aiedge/erp/expense/controller/ExpenseController.java:124",
    "backend/erp/erp-finance/src/main/java/cn/aiedge/erp/expense/controller/ExpenseController.java:143",
-   "backend/erp/erp-finance/src/main/java/cn/aiedge/erp/expense/controller/ExpenseController.java:160",
-   "backend/erp/erp-finance/src/main/java/cn/aiedge/erp/expense/controller/ExpenseController.java:254"
+   "backend/erp/erp-finance/src/main/java/cn/aiedge/erp/expense/controller/ExpenseController.java:158",
+   "backend/erp/erp-finance/src/main/java/cn/aiedge/erp/expense/controller/ExpenseController.java:175",
+   "backend/erp/erp-finance/src/main/java/cn/aiedge/erp/expense/controller/ExpenseController.java:269"
   ],
   "erp:expense:approval:process": [
    "backend/erp/erp-finance/src/main/java/cn/aiedge/erp/expense/controller/ExpenseApprovalController.java:45",
-   "backend/erp/erp-finance/src/main/java/cn/aiedge/erp/expense/controller/ExpenseController.java:216",
-   "backend/erp/erp-finance/src/main/java/cn/aiedge/erp/expense/controller/ExpenseController.java:226"
+   "backend/erp/erp-finance/src/main/java/cn/aiedge/erp/expense/controller/ExpenseController.java:231",
+   "backend/erp/erp-finance/src/main/java/cn/aiedge/erp/expense/controller/ExpenseController.java:241"
   ],
   "erp:expense:approval:list": [
    "backend/erp/erp-finance/src/main/java/cn/aiedge/erp/expense/controller/ExpenseApprovalController.java:110",
@@ -6486,27 +6591,27 @@
   ],
   "erp:expense:application:list": [
    "backend/erp/erp-finance/src/main/java/cn/aiedge/erp/expense/controller/ExpenseController.java:34",
-   "backend/erp/erp-finance/src/main/java/cn/aiedge/erp/expense/controller/ExpenseController.java:236"
+   "backend/erp/erp-finance/src/main/java/cn/aiedge/erp/expense/controller/ExpenseController.java:251"
   ],
   "erp:expense:application:query": [
-   "backend/erp/erp-finance/src/main/java/cn/aiedge/erp/expense/controller/ExpenseController.java:52",
-   "backend/erp/erp-finance/src/main/java/cn/aiedge/erp/expense/controller/ExpenseController.java:188"
+   "backend/erp/erp-finance/src/main/java/cn/aiedge/erp/expense/controller/ExpenseController.java:67",
+   "backend/erp/erp-finance/src/main/java/cn/aiedge/erp/expense/controller/ExpenseController.java:203"
   ],
   "erp:expense:application:create": [
-   "backend/erp/erp-finance/src/main/java/cn/aiedge/erp/expense/controller/ExpenseController.java:61",
-   "backend/erp/erp-finance/src/main/java/cn/aiedge/erp/expense/controller/ExpenseController.java:179"
+   "backend/erp/erp-finance/src/main/java/cn/aiedge/erp/expense/controller/ExpenseController.java:76",
+   "backend/erp/erp-finance/src/main/java/cn/aiedge/erp/expense/controller/ExpenseController.java:194"
   ],
   "erp:expense:application:edit": [
-   "backend/erp/erp-finance/src/main/java/cn/aiedge/erp/expense/controller/ExpenseController.java:70",
-   "backend/erp/erp-finance/src/main/java/cn/aiedge/erp/expense/controller/ExpenseController.java:98",
-   "backend/erp/erp-finance/src/main/java/cn/aiedge/erp/expense/controller/ExpenseController.java:197"
+   "backend/erp/erp-finance/src/main/java/cn/aiedge/erp/expense/controller/ExpenseController.java:85",
+   "backend/erp/erp-finance/src/main/java/cn/aiedge/erp/expense/controller/ExpenseController.java:113",
+   "backend/erp/erp-finance/src/main/java/cn/aiedge/erp/expense/controller/ExpenseController.java:212"
   ],
   "erp:expense:application:delete": [
-   "backend/erp/erp-finance/src/main/java/cn/aiedge/erp/expense/controller/ExpenseController.java:80",
-   "backend/erp/erp-finance/src/main/java/cn/aiedge/erp/expense/controller/ExpenseController.java:207"
+   "backend/erp/erp-finance/src/main/java/cn/aiedge/erp/expense/controller/ExpenseController.java:95",
+   "backend/erp/erp-finance/src/main/java/cn/aiedge/erp/expense/controller/ExpenseController.java:222"
   ],
   "erp:expense:application:submit": [
-   "backend/erp/erp-finance/src/main/java/cn/aiedge/erp/expense/controller/ExpenseController.java:89"
+   "backend/erp/erp-finance/src/main/java/cn/aiedge/erp/expense/controller/ExpenseController.java:104"
   ],
   "erp:expense:payment:list": [
    "backend/erp/erp-finance/src/main/java/cn/aiedge/erp/expense/controller/ExpensePaymentController.java:40"
@@ -6524,23 +6629,23 @@
    "backend/erp/erp-finance/src/main/java/cn/aiedge/erp/expense/controller/ExpensePaymentController.java:156"
   ],
   "erp:expense:reimbursement:list": [
-   "backend/erp/erp-finance/src/main/java/cn/aiedge/erp/expense/controller/ExpenseReimbursementController.java:38"
+   "backend/erp/erp-finance/src/main/java/cn/aiedge/erp/expense/controller/ExpenseReimbursementController.java:39"
   ],
   "erp:expense:reimbursement:query": [
-   "backend/erp/erp-finance/src/main/java/cn/aiedge/erp/expense/controller/ExpenseReimbursementController.java:84"
+   "backend/erp/erp-finance/src/main/java/cn/aiedge/erp/expense/controller/ExpenseReimbursementController.java:101"
   ],
   "erp:expense:reimbursement:create": [
-   "backend/erp/erp-finance/src/main/java/cn/aiedge/erp/expense/controller/ExpenseReimbursementController.java:97",
-   "backend/erp/erp-finance/src/main/java/cn/aiedge/erp/expense/controller/ExpenseReimbursementController.java:175"
+   "backend/erp/erp-finance/src/main/java/cn/aiedge/erp/expense/controller/ExpenseReimbursementController.java:114",
+   "backend/erp/erp-finance/src/main/java/cn/aiedge/erp/expense/controller/ExpenseReimbursementController.java:192"
   ],
   "erp:expense:reimbursement:edit": [
-   "backend/erp/erp-finance/src/main/java/cn/aiedge/erp/expense/controller/ExpenseReimbursementController.java:110"
+   "backend/erp/erp-finance/src/main/java/cn/aiedge/erp/expense/controller/ExpenseReimbursementController.java:127"
   ],
   "erp:expense:reimbursement:delete": [
-   "backend/erp/erp-finance/src/main/java/cn/aiedge/erp/expense/controller/ExpenseReimbursementController.java:140"
+   "backend/erp/erp-finance/src/main/java/cn/aiedge/erp/expense/controller/ExpenseReimbursementController.java:157"
   ],
   "erp:expense:reimbursement:submit": [
-   "backend/erp/erp-finance/src/main/java/cn/aiedge/erp/expense/controller/ExpenseReimbursementController.java:153"
+   "backend/erp/erp-finance/src/main/java/cn/aiedge/erp/expense/controller/ExpenseReimbursementController.java:170"
   ],
   "erp:expense:type:list": [
    "backend/erp/erp-finance/src/main/java/cn/aiedge/erp/expense/controller/ExpenseTypeController.java:30"
@@ -6652,23 +6757,23 @@
    "backend/erp/erp-finance/src/main/java/cn/aiedge/erp/finance/controller/AccountingPeriodController.java:73"
   ],
   "finance:subject:view": [
-   "backend/erp/erp-finance/src/main/java/cn/aiedge/erp/finance/controller/AccountSubjectController.java:51",
-   "backend/erp/erp-finance/src/main/java/cn/aiedge/erp/finance/controller/AccountSubjectController.java:59",
-   "backend/erp/erp-finance/src/main/java/cn/aiedge/erp/finance/controller/AccountSubjectController.java:67",
-   "backend/erp/erp-finance/src/main/java/cn/aiedge/erp/finance/controller/AccountSubjectController.java:75",
-   "backend/erp/erp-finance/src/main/java/cn/aiedge/erp/finance/controller/AccountSubjectController.java:82",
-   "backend/erp/erp-finance/src/main/java/cn/aiedge/erp/finance/controller/AccountSubjectController.java:140"
+   "backend/erp/erp-finance/src/main/java/cn/aiedge/erp/finance/controller/AccountSubjectController.java:56",
+   "backend/erp/erp-finance/src/main/java/cn/aiedge/erp/finance/controller/AccountSubjectController.java:64",
+   "backend/erp/erp-finance/src/main/java/cn/aiedge/erp/finance/controller/AccountSubjectController.java:72",
+   "backend/erp/erp-finance/src/main/java/cn/aiedge/erp/finance/controller/AccountSubjectController.java:80",
+   "backend/erp/erp-finance/src/main/java/cn/aiedge/erp/finance/controller/AccountSubjectController.java:87",
+   "backend/erp/erp-finance/src/main/java/cn/aiedge/erp/finance/controller/AccountSubjectController.java:145"
   ],
   "finance:subject:create": [
-   "backend/erp/erp-finance/src/main/java/cn/aiedge/erp/finance/controller/AccountSubjectController.java:91"
+   "backend/erp/erp-finance/src/main/java/cn/aiedge/erp/finance/controller/AccountSubjectController.java:96"
   ],
   "finance:subject:edit": [
-   "backend/erp/erp-finance/src/main/java/cn/aiedge/erp/finance/controller/AccountSubjectController.java:100",
-   "backend/erp/erp-finance/src/main/java/cn/aiedge/erp/finance/controller/AccountSubjectController.java:120"
+   "backend/erp/erp-finance/src/main/java/cn/aiedge/erp/finance/controller/AccountSubjectController.java:105",
+   "backend/erp/erp-finance/src/main/java/cn/aiedge/erp/finance/controller/AccountSubjectController.java:125"
   ],
   "finance:subject:delete": [
-   "backend/erp/erp-finance/src/main/java/cn/aiedge/erp/finance/controller/AccountSubjectController.java:111",
-   "backend/erp/erp-finance/src/main/java/cn/aiedge/erp/finance/controller/AccountSubjectController.java:131"
+   "backend/erp/erp-finance/src/main/java/cn/aiedge/erp/finance/controller/AccountSubjectController.java:116",
+   "backend/erp/erp-finance/src/main/java/cn/aiedge/erp/finance/controller/AccountSubjectController.java:136"
   ],
   "finance:integration:create": [
    "backend/erp/erp-finance/src/main/java/cn/aiedge/erp/finance/controller/BusinessAccountingController.java:32",
@@ -7528,32 +7633,32 @@
   ],
   "mall:order:list": [
    "backend/erp/erp-mall/src/main/java/cn/aiedge/erp/b2b/controller/MallAdminController.java:301",
-   "backend/erp/erp-mall/src/main/java/cn/aiedge/erp/b2b/controller/MallAdminController.java:356"
+   "backend/erp/erp-mall/src/main/java/cn/aiedge/erp/b2b/controller/MallAdminController.java:379"
   ],
   "mall:order:detail": [
-   "backend/erp/erp-mall/src/main/java/cn/aiedge/erp/b2b/controller/MallAdminController.java:324"
+   "backend/erp/erp-mall/src/main/java/cn/aiedge/erp/b2b/controller/MallAdminController.java:347"
   ],
   "mall:order:approve": [
-   "backend/erp/erp-mall/src/main/java/cn/aiedge/erp/b2b/controller/MallAdminController.java:331",
-   "backend/erp/erp-mall/src/main/java/cn/aiedge/erp/b2b/controller/MallAdminController.java:339",
-   "backend/erp/erp-mall/src/main/java/cn/aiedge/erp/b2b/controller/MallAdminController.java:424"
+   "backend/erp/erp-mall/src/main/java/cn/aiedge/erp/b2b/controller/MallAdminController.java:354",
+   "backend/erp/erp-mall/src/main/java/cn/aiedge/erp/b2b/controller/MallAdminController.java:362",
+   "backend/erp/erp-mall/src/main/java/cn/aiedge/erp/b2b/controller/MallAdminController.java:471"
   ],
   "mall:order:view": [
-   "backend/erp/erp-mall/src/main/java/cn/aiedge/erp/b2b/controller/MallAdminController.java:349"
+   "backend/erp/erp-mall/src/main/java/cn/aiedge/erp/b2b/controller/MallAdminController.java:372"
   ],
   "mall:order:payment": [
-   "backend/erp/erp-mall/src/main/java/cn/aiedge/erp/b2b/controller/MallAdminController.java:378",
-   "backend/erp/erp-mall/src/main/java/cn/aiedge/erp/b2b/controller/MallAdminController.java:386"
+   "backend/erp/erp-mall/src/main/java/cn/aiedge/erp/b2b/controller/MallAdminController.java:425",
+   "backend/erp/erp-mall/src/main/java/cn/aiedge/erp/b2b/controller/MallAdminController.java:433"
   ],
   "mall:order:ship": [
-   "backend/erp/erp-mall/src/main/java/cn/aiedge/erp/b2b/controller/MallAdminController.java:394",
-   "backend/erp/erp-mall/src/main/java/cn/aiedge/erp/b2b/controller/MallAdminController.java:431"
+   "backend/erp/erp-mall/src/main/java/cn/aiedge/erp/b2b/controller/MallAdminController.java:441",
+   "backend/erp/erp-mall/src/main/java/cn/aiedge/erp/b2b/controller/MallAdminController.java:478"
   ],
   "mall:order:refund": [
-   "backend/erp/erp-mall/src/main/java/cn/aiedge/erp/b2b/controller/MallAdminController.java:404"
+   "backend/erp/erp-mall/src/main/java/cn/aiedge/erp/b2b/controller/MallAdminController.java:451"
   ],
   "mall:order:cancel": [
-   "backend/erp/erp-mall/src/main/java/cn/aiedge/erp/b2b/controller/MallAdminController.java:414"
+   "backend/erp/erp-mall/src/main/java/cn/aiedge/erp/b2b/controller/MallAdminController.java:461"
   ],
   "mall:keyword:list": [
    "backend/erp/erp-mall/src/main/java/cn/aiedge/erp/b2b/controller/MallAdminKeywordController.java:25"
@@ -7961,22 +8066,22 @@
    "backend/erp/erp-marketing/src/main/java/cn/aiedge/erp/marketing/controller/StoredCardController.java:111"
   ],
   "metrics:metric:view": [
-   "backend/erp/erp-observability/src/main/java/cn/aiedge/erp/metrics/controller/MetricsController.java:33",
-   "backend/erp/erp-observability/src/main/java/cn/aiedge/erp/metrics/controller/MetricsController.java:139",
-   "backend/erp/erp-observability/src/main/java/cn/aiedge/erp/metrics/controller/MetricsController.java:153"
+   "backend/erp/erp-observability/src/main/java/cn/aiedge/erp/metrics/controller/MetricsController.java:35",
+   "backend/erp/erp-observability/src/main/java/cn/aiedge/erp/metrics/controller/MetricsController.java:151",
+   "backend/erp/erp-observability/src/main/java/cn/aiedge/erp/metrics/controller/MetricsController.java:165"
   ],
   "metrics:metric:list": [
-   "backend/erp/erp-observability/src/main/java/cn/aiedge/erp/metrics/controller/MetricsController.java:44",
-   "backend/erp/erp-observability/src/main/java/cn/aiedge/erp/metrics/controller/MetricsController.java:75",
-   "backend/erp/erp-observability/src/main/java/cn/aiedge/erp/metrics/controller/MetricsController.java:86",
-   "backend/erp/erp-observability/src/main/java/cn/aiedge/erp/metrics/controller/MetricsController.java:101",
-   "backend/erp/erp-observability/src/main/java/cn/aiedge/erp/metrics/controller/MetricsController.java:114"
+   "backend/erp/erp-observability/src/main/java/cn/aiedge/erp/metrics/controller/MetricsController.java:51",
+   "backend/erp/erp-observability/src/main/java/cn/aiedge/erp/metrics/controller/MetricsController.java:87",
+   "backend/erp/erp-observability/src/main/java/cn/aiedge/erp/metrics/controller/MetricsController.java:98",
+   "backend/erp/erp-observability/src/main/java/cn/aiedge/erp/metrics/controller/MetricsController.java:113",
+   "backend/erp/erp-observability/src/main/java/cn/aiedge/erp/metrics/controller/MetricsController.java:126"
   ],
   "metrics:metric:detail": [
-   "backend/erp/erp-observability/src/main/java/cn/aiedge/erp/metrics/controller/MetricsController.java:60"
+   "backend/erp/erp-observability/src/main/java/cn/aiedge/erp/metrics/controller/MetricsController.java:72"
   ],
   "metrics:metric:execute": [
-   "backend/erp/erp-observability/src/main/java/cn/aiedge/erp/metrics/controller/MetricsController.java:125"
+   "backend/erp/erp-observability/src/main/java/cn/aiedge/erp/metrics/controller/MetricsController.java:137"
   ],
   "monitor:business-metric:view": [
    "backend/erp/erp-observability/src/main/java/cn/aiedge/erp/monitor/controller/BusinessMetricController.java:41",
@@ -8001,6 +8106,76 @@
   ],
   "monitor:business-metric:execute": [
    "backend/erp/erp-observability/src/main/java/cn/aiedge/erp/monitor/controller/BusinessMetricController.java:170"
+  ],
+  "md:cost-center:list": [
+   "backend/erp/erp-partner/src/main/java/cn/aiedge/erp/basedata/controller/CostCenterController.java:33",
+   "backend/erp/erp-partner/src/main/java/cn/aiedge/erp/basedata/controller/CostCenterController.java:41",
+   "backend/erp/erp-partner/src/main/java/cn/aiedge/erp/basedata/controller/CostCenterController.java:62"
+  ],
+  "md:cost-center:create": [
+   "backend/erp/erp-partner/src/main/java/cn/aiedge/erp/basedata/controller/CostCenterController.java:69"
+  ],
+  "md:cost-center:update": [
+   "backend/erp/erp-partner/src/main/java/cn/aiedge/erp/basedata/controller/CostCenterController.java:86"
+  ],
+  "md:cost-center:delete": [
+   "backend/erp/erp-partner/src/main/java/cn/aiedge/erp/basedata/controller/CostCenterController.java:101"
+  ],
+  "md:currency:list": [
+   "backend/erp/erp-partner/src/main/java/cn/aiedge/erp/basedata/controller/CurrencyController.java:34",
+   "backend/erp/erp-partner/src/main/java/cn/aiedge/erp/basedata/controller/CurrencyController.java:41",
+   "backend/erp/erp-partner/src/main/java/cn/aiedge/erp/basedata/controller/CurrencyController.java:62"
+  ],
+  "md:currency:create": [
+   "backend/erp/erp-partner/src/main/java/cn/aiedge/erp/basedata/controller/CurrencyController.java:69"
+  ],
+  "md:currency:update": [
+   "backend/erp/erp-partner/src/main/java/cn/aiedge/erp/basedata/controller/CurrencyController.java:86"
+  ],
+  "md:currency:delete": [
+   "backend/erp/erp-partner/src/main/java/cn/aiedge/erp/basedata/controller/CurrencyController.java:98"
+  ],
+  "md:exchange-rate:list": [
+   "backend/erp/erp-partner/src/main/java/cn/aiedge/erp/basedata/controller/ExchangeRateController.java:35",
+   "backend/erp/erp-partner/src/main/java/cn/aiedge/erp/basedata/controller/ExchangeRateController.java:66",
+   "backend/erp/erp-partner/src/main/java/cn/aiedge/erp/basedata/controller/ExchangeRateController.java:78"
+  ],
+  "md:exchange-rate:create": [
+   "backend/erp/erp-partner/src/main/java/cn/aiedge/erp/basedata/controller/ExchangeRateController.java:85"
+  ],
+  "md:exchange-rate:update": [
+   "backend/erp/erp-partner/src/main/java/cn/aiedge/erp/basedata/controller/ExchangeRateController.java:102"
+  ],
+  "md:exchange-rate:delete": [
+   "backend/erp/erp-partner/src/main/java/cn/aiedge/erp/basedata/controller/ExchangeRateController.java:114"
+  ],
+  "md:reason-code:list": [
+   "backend/erp/erp-partner/src/main/java/cn/aiedge/erp/basedata/controller/ReasonCodeController.java:34",
+   "backend/erp/erp-partner/src/main/java/cn/aiedge/erp/basedata/controller/ReasonCodeController.java:48",
+   "backend/erp/erp-partner/src/main/java/cn/aiedge/erp/basedata/controller/ReasonCodeController.java:73"
+  ],
+  "md:reason-code:create": [
+   "backend/erp/erp-partner/src/main/java/cn/aiedge/erp/basedata/controller/ReasonCodeController.java:80"
+  ],
+  "md:reason-code:update": [
+   "backend/erp/erp-partner/src/main/java/cn/aiedge/erp/basedata/controller/ReasonCodeController.java:100"
+  ],
+  "md:reason-code:delete": [
+   "backend/erp/erp-partner/src/main/java/cn/aiedge/erp/basedata/controller/ReasonCodeController.java:112"
+  ],
+  "md:tax-code:list": [
+   "backend/erp/erp-partner/src/main/java/cn/aiedge/erp/basedata/controller/TaxCodeController.java:35",
+   "backend/erp/erp-partner/src/main/java/cn/aiedge/erp/basedata/controller/TaxCodeController.java:46",
+   "backend/erp/erp-partner/src/main/java/cn/aiedge/erp/basedata/controller/TaxCodeController.java:71"
+  ],
+  "md:tax-code:create": [
+   "backend/erp/erp-partner/src/main/java/cn/aiedge/erp/basedata/controller/TaxCodeController.java:78"
+  ],
+  "md:tax-code:update": [
+   "backend/erp/erp-partner/src/main/java/cn/aiedge/erp/basedata/controller/TaxCodeController.java:99"
+  ],
+  "md:tax-code:delete": [
+   "backend/erp/erp-partner/src/main/java/cn/aiedge/erp/basedata/controller/TaxCodeController.java:112"
   ],
   "party:contact:list": [
    "backend/erp/erp-partner/src/main/java/cn/aiedge/erp/party/controller/ContactController.java:42",
@@ -8201,7 +8376,7 @@
   ],
   "party:view": [
    "backend/erp/erp-partner/src/main/java/cn/aiedge/erp/party/controller/PartyController.java:27",
-   "backend/erp/erp-partner/src/main/java/cn/aiedge/erp/party/controller/PartyController.java:154"
+   "backend/erp/erp-partner/src/main/java/cn/aiedge/erp/party/controller/PartyController.java:169"
   ],
   "party:detail": [
    "backend/erp/erp-partner/src/main/java/cn/aiedge/erp/party/controller/PartyController.java:48",
@@ -8214,14 +8389,14 @@
    "backend/erp/erp-partner/src/main/java/cn/aiedge/erp/party/controller/PartyController.java:88"
   ],
   "party:create": [
-   "backend/erp/erp-partner/src/main/java/cn/aiedge/erp/party/controller/PartyController.java:117"
+   "backend/erp/erp-partner/src/main/java/cn/aiedge/erp/party/controller/PartyController.java:132"
   ],
   "party:update": [
-   "backend/erp/erp-partner/src/main/java/cn/aiedge/erp/party/controller/PartyController.java:125",
-   "backend/erp/erp-partner/src/main/java/cn/aiedge/erp/party/controller/PartyController.java:134"
+   "backend/erp/erp-partner/src/main/java/cn/aiedge/erp/party/controller/PartyController.java:140",
+   "backend/erp/erp-partner/src/main/java/cn/aiedge/erp/party/controller/PartyController.java:149"
   ],
   "party:delete": [
-   "backend/erp/erp-partner/src/main/java/cn/aiedge/erp/party/controller/PartyController.java:145"
+   "backend/erp/erp-partner/src/main/java/cn/aiedge/erp/party/controller/PartyController.java:160"
   ],
   "party:roles:list": [
    "backend/erp/erp-partner/src/main/java/cn/aiedge/erp/party/controller/PartyRoleController.java:31",
@@ -8239,22 +8414,6 @@
   ],
   "party:roles:delete": [
    "backend/erp/erp-partner/src/main/java/cn/aiedge/erp/party/controller/PartyRoleController.java:127"
-  ],
-  "pricing:engine:view": [
-   "backend/erp/erp-pricing/src/main/java/cn/aiedge/erp/pricing/api/PriceEngineController.java:26",
-   "backend/erp/erp-pricing/src/main/java/cn/aiedge/erp/pricing/api/PriceEngineController.java:40",
-   "backend/erp/erp-pricing/src/main/java/cn/aiedge/erp/pricing/api/PriceEngineController.java:54",
-   "backend/erp/erp-pricing/src/main/java/cn/aiedge/erp/pricing/api/PriceEngineController.java:70",
-   "backend/erp/erp-pricing/src/main/java/cn/aiedge/erp/pricing/api/PriceEngineController.java:102",
-   "backend/erp/erp-pricing/src/main/java/cn/aiedge/erp/pricing/api/PriceEngineController.java:116",
-   "backend/erp/erp-pricing/src/main/java/cn/aiedge/erp/pricing/api/PriceEngineController.java:130",
-   "backend/erp/erp-pricing/src/main/java/cn/aiedge/erp/pricing/api/PriceEngineController.java:156"
-  ],
-  "pricing:engine:list": [
-   "backend/erp/erp-pricing/src/main/java/cn/aiedge/erp/pricing/api/PriceEngineController.java:84"
-  ],
-  "pricing:engine:execute": [
-   "backend/erp/erp-pricing/src/main/java/cn/aiedge/erp/pricing/api/PriceEngineController.java:144"
   ],
   "pricing:strategy:view": [
    "backend/erp/erp-pricing/src/main/java/cn/aiedge/erp/pricing/api/PriceStrategyConfigController.java:36",
@@ -8326,6 +8485,23 @@
   ],
   "pricing:price:detail": [
    "backend/erp/erp-pricing/src/main/java/cn/aiedge/erp/pricing/controller/PricingController.java:107"
+  ],
+  "pricing:rule:list": [
+   "backend/erp/erp-pricing/src/main/java/cn/aiedge/erp/pricing/controller/PricingRuleController.java:37",
+   "backend/erp/erp-pricing/src/main/java/cn/aiedge/erp/pricing/controller/PricingRuleController.java:81",
+   "backend/erp/erp-pricing/src/main/java/cn/aiedge/erp/pricing/controller/PricingRuleController.java:88"
+  ],
+  "pricing:rule:create": [
+   "backend/erp/erp-pricing/src/main/java/cn/aiedge/erp/pricing/controller/PricingRuleController.java:49"
+  ],
+  "pricing:rule:update": [
+   "backend/erp/erp-pricing/src/main/java/cn/aiedge/erp/pricing/controller/PricingRuleController.java:56"
+  ],
+  "pricing:rule:delete": [
+   "backend/erp/erp-pricing/src/main/java/cn/aiedge/erp/pricing/controller/PricingRuleController.java:66"
+  ],
+  "pricing:rule:check": [
+   "backend/erp/erp-pricing/src/main/java/cn/aiedge/erp/pricing/controller/PricingRuleController.java:74"
   ],
   "product:grade-price:list": [
    "backend/erp/erp-pricing/src/main/java/cn/aiedge/erp/pricing/controller/ProductGradePriceController.java:28"
@@ -8756,48 +8932,48 @@
   ],
   "purchase:return:list": [
    "backend/erp/erp-purchase/src/main/java/cn/aiedge/erp/purchase/purchasereturn/controller/PurchaseReturnController.java:40",
-   "backend/erp/erp-purchase/src/main/java/cn/aiedge/erp/purchase/purchasereturn/controller/PurchaseReturnController.java:58",
-   "backend/erp/erp-purchase/src/main/java/cn/aiedge/erp/purchase/purchasereturn/controller/PurchaseReturnController.java:78"
+   "backend/erp/erp-purchase/src/main/java/cn/aiedge/erp/purchase/purchasereturn/controller/PurchaseReturnController.java:62",
+   "backend/erp/erp-purchase/src/main/java/cn/aiedge/erp/purchase/purchasereturn/controller/PurchaseReturnController.java:82"
   ],
   "purchase:return:detail": [
-   "backend/erp/erp-purchase/src/main/java/cn/aiedge/erp/purchase/purchasereturn/controller/PurchaseReturnController.java:65",
-   "backend/erp/erp-purchase/src/main/java/cn/aiedge/erp/purchase/purchasereturn/controller/PurchaseReturnController.java:85",
-   "backend/erp/erp-purchase/src/main/java/cn/aiedge/erp/purchase/purchasereturn/controller/PurchaseReturnController.java:93"
+   "backend/erp/erp-purchase/src/main/java/cn/aiedge/erp/purchase/purchasereturn/controller/PurchaseReturnController.java:69",
+   "backend/erp/erp-purchase/src/main/java/cn/aiedge/erp/purchase/purchasereturn/controller/PurchaseReturnController.java:89",
+   "backend/erp/erp-purchase/src/main/java/cn/aiedge/erp/purchase/purchasereturn/controller/PurchaseReturnController.java:97"
   ],
   "purchase:return:create": [
-   "backend/erp/erp-purchase/src/main/java/cn/aiedge/erp/purchase/purchasereturn/controller/PurchaseReturnController.java:101",
-   "backend/erp/erp-purchase/src/main/java/cn/aiedge/erp/purchase/purchasereturn/controller/PurchaseReturnController.java:122"
+   "backend/erp/erp-purchase/src/main/java/cn/aiedge/erp/purchase/purchasereturn/controller/PurchaseReturnController.java:105",
+   "backend/erp/erp-purchase/src/main/java/cn/aiedge/erp/purchase/purchasereturn/controller/PurchaseReturnController.java:126"
   ],
   "purchase:return:update": [
-   "backend/erp/erp-purchase/src/main/java/cn/aiedge/erp/purchase/purchasereturn/controller/PurchaseReturnController.java:130",
-   "backend/erp/erp-purchase/src/main/java/cn/aiedge/erp/purchase/purchasereturn/controller/PurchaseReturnController.java:222",
-   "backend/erp/erp-purchase/src/main/java/cn/aiedge/erp/purchase/purchasereturn/controller/PurchaseReturnController.java:231"
+   "backend/erp/erp-purchase/src/main/java/cn/aiedge/erp/purchase/purchasereturn/controller/PurchaseReturnController.java:134",
+   "backend/erp/erp-purchase/src/main/java/cn/aiedge/erp/purchase/purchasereturn/controller/PurchaseReturnController.java:230",
+   "backend/erp/erp-purchase/src/main/java/cn/aiedge/erp/purchase/purchasereturn/controller/PurchaseReturnController.java:239"
   ],
   "purchase:return:submit": [
-   "backend/erp/erp-purchase/src/main/java/cn/aiedge/erp/purchase/purchasereturn/controller/PurchaseReturnController.java:148"
+   "backend/erp/erp-purchase/src/main/java/cn/aiedge/erp/purchase/purchasereturn/controller/PurchaseReturnController.java:152"
   ],
   "purchase:return:approve": [
-   "backend/erp/erp-purchase/src/main/java/cn/aiedge/erp/purchase/purchasereturn/controller/PurchaseReturnController.java:156",
-   "backend/erp/erp-purchase/src/main/java/cn/aiedge/erp/purchase/purchasereturn/controller/PurchaseReturnController.java:165"
+   "backend/erp/erp-purchase/src/main/java/cn/aiedge/erp/purchase/purchasereturn/controller/PurchaseReturnController.java:160",
+   "backend/erp/erp-purchase/src/main/java/cn/aiedge/erp/purchase/purchasereturn/controller/PurchaseReturnController.java:169"
   ],
   "purchase:return:complete": [
-   "backend/erp/erp-purchase/src/main/java/cn/aiedge/erp/purchase/purchasereturn/controller/PurchaseReturnController.java:173"
+   "backend/erp/erp-purchase/src/main/java/cn/aiedge/erp/purchase/purchasereturn/controller/PurchaseReturnController.java:177"
   ],
   "purchase:return:cancel": [
-   "backend/erp/erp-purchase/src/main/java/cn/aiedge/erp/purchase/purchasereturn/controller/PurchaseReturnController.java:181"
+   "backend/erp/erp-purchase/src/main/java/cn/aiedge/erp/purchase/purchasereturn/controller/PurchaseReturnController.java:185"
   ],
   "purchase:return:delete": [
-   "backend/erp/erp-purchase/src/main/java/cn/aiedge/erp/purchase/purchasereturn/controller/PurchaseReturnController.java:189",
-   "backend/erp/erp-purchase/src/main/java/cn/aiedge/erp/purchase/purchasereturn/controller/PurchaseReturnController.java:240"
+   "backend/erp/erp-purchase/src/main/java/cn/aiedge/erp/purchase/purchasereturn/controller/PurchaseReturnController.java:193",
+   "backend/erp/erp-purchase/src/main/java/cn/aiedge/erp/purchase/purchasereturn/controller/PurchaseReturnController.java:248"
   ],
   "purchase:return:export": [
-   "backend/erp/erp-purchase/src/main/java/cn/aiedge/erp/purchase/purchasereturn/controller/PurchaseReturnController.java:197"
+   "backend/erp/erp-purchase/src/main/java/cn/aiedge/erp/purchase/purchasereturn/controller/PurchaseReturnController.java:201"
   ],
   "purchase:return:print": [
-   "backend/erp/erp-purchase/src/main/java/cn/aiedge/erp/purchase/purchasereturn/controller/PurchaseReturnController.java:210"
+   "backend/erp/erp-purchase/src/main/java/cn/aiedge/erp/purchase/purchasereturn/controller/PurchaseReturnController.java:218"
   ],
   "purchase:return:view": [
-   "backend/erp/erp-purchase/src/main/java/cn/aiedge/erp/purchase/purchasereturn/controller/PurchaseReturnController.java:247"
+   "backend/erp/erp-purchase/src/main/java/cn/aiedge/erp/purchase/purchasereturn/controller/PurchaseReturnController.java:255"
   ],
   "purchase:sales-driven:list": [
    "backend/erp/erp-purchase/src/main/java/cn/aiedge/erp/purchase/saledriven/controller/SalesDrivenController.java:39"
@@ -8949,7 +9125,8 @@
   "sale:order:approve": [
    "backend/erp/erp-sales/src/main/java/cn/aiedge/erp/sale/controller/SaleOrderController.java:127",
    "backend/erp/erp-sales/src/main/java/cn/aiedge/erp/sale/controller/SaleOrderController.java:136",
-   "backend/erp/erp-sales/src/main/java/cn/aiedge/erp/sale/controller/SaleOrderController.java:193"
+   "backend/erp/erp-sales/src/main/java/cn/aiedge/erp/sale/controller/SaleOrderController.java:193",
+   "backend/erp/erp-sales/src/main/java/cn/aiedge/erp/sale/retail/controller/RetailController.java:230"
   ],
   "sale:order:cancel": [
    "backend/erp/erp-sales/src/main/java/cn/aiedge/erp/sale/controller/SaleOrderController.java:145"
@@ -8967,7 +9144,7 @@
    "backend/erp/erp-sales/src/main/java/cn/aiedge/erp/sale/controller/SalesDetailQueryController.java:87"
   ],
   "sale:detail-query:export": [
-   "backend/erp/erp-sales/src/main/java/cn/aiedge/erp/sale/controller/SalesDetailQueryController.java:100"
+   "backend/erp/erp-sales/src/main/java/cn/aiedge/erp/sale/controller/SalesDetailQueryController.java:103"
   ],
   "sale:doc-query:list": [
    "backend/erp/erp-sales/src/main/java/cn/aiedge/erp/sale/controller/SalesDocQueryController.java:53"
@@ -9086,35 +9263,38 @@
    "backend/erp/erp-sales/src/main/java/cn/aiedge/erp/sale/preorder/controller/SalePreOrderController.java:429"
   ],
   "sale:retail:list": [
-   "backend/erp/erp-sales/src/main/java/cn/aiedge/erp/sale/retail/controller/RetailController.java:33",
-   "backend/erp/erp-sales/src/main/java/cn/aiedge/erp/sale/retail/controller/RetailController.java:96",
-   "backend/erp/erp-sales/src/main/java/cn/aiedge/erp/sale/retail/controller/RetailController.java:139",
-   "backend/erp/erp-sales/src/main/java/cn/aiedge/erp/sale/retail/controller/RetailController.java:251"
+   "backend/erp/erp-sales/src/main/java/cn/aiedge/erp/sale/retail/controller/RetailController.java:37",
+   "backend/erp/erp-sales/src/main/java/cn/aiedge/erp/sale/retail/controller/RetailController.java:100",
+   "backend/erp/erp-sales/src/main/java/cn/aiedge/erp/sale/retail/controller/RetailController.java:143",
+   "backend/erp/erp-sales/src/main/java/cn/aiedge/erp/sale/retail/controller/RetailController.java:264"
   ],
   "sale:retail:detail": [
-   "backend/erp/erp-sales/src/main/java/cn/aiedge/erp/sale/retail/controller/RetailController.java:147"
+   "backend/erp/erp-sales/src/main/java/cn/aiedge/erp/sale/retail/controller/RetailController.java:151"
   ],
   "sale:retail:view": [
-   "backend/erp/erp-sales/src/main/java/cn/aiedge/erp/sale/retail/controller/RetailController.java:155",
-   "backend/erp/erp-sales/src/main/java/cn/aiedge/erp/sale/retail/controller/RetailController.java:225",
-   "backend/erp/erp-sales/src/main/java/cn/aiedge/erp/sale/retail/controller/RetailController.java:241"
+   "backend/erp/erp-sales/src/main/java/cn/aiedge/erp/sale/retail/controller/RetailController.java:159",
+   "backend/erp/erp-sales/src/main/java/cn/aiedge/erp/sale/retail/controller/RetailController.java:238",
+   "backend/erp/erp-sales/src/main/java/cn/aiedge/erp/sale/retail/controller/RetailController.java:254"
   ],
   "sale:retail:create": [
-   "backend/erp/erp-sales/src/main/java/cn/aiedge/erp/sale/retail/controller/RetailController.java:164",
-   "backend/erp/erp-sales/src/main/java/cn/aiedge/erp/sale/retail/controller/RetailController.java:185"
+   "backend/erp/erp-sales/src/main/java/cn/aiedge/erp/sale/retail/controller/RetailController.java:168",
+   "backend/erp/erp-sales/src/main/java/cn/aiedge/erp/sale/retail/controller/RetailController.java:189"
   ],
   "sale:retail:update": [
-   "backend/erp/erp-sales/src/main/java/cn/aiedge/erp/sale/retail/controller/RetailController.java:174",
-   "backend/erp/erp-sales/src/main/java/cn/aiedge/erp/sale/retail/controller/RetailController.java:193",
-   "backend/erp/erp-sales/src/main/java/cn/aiedge/erp/sale/retail/controller/RetailController.java:201",
-   "backend/erp/erp-sales/src/main/java/cn/aiedge/erp/sale/retail/controller/RetailController.java:209",
-   "backend/erp/erp-sales/src/main/java/cn/aiedge/erp/sale/retail/controller/RetailController.java:217"
+   "backend/erp/erp-sales/src/main/java/cn/aiedge/erp/sale/retail/controller/RetailController.java:178",
+   "backend/erp/erp-sales/src/main/java/cn/aiedge/erp/sale/retail/controller/RetailController.java:197",
+   "backend/erp/erp-sales/src/main/java/cn/aiedge/erp/sale/retail/controller/RetailController.java:205",
+   "backend/erp/erp-sales/src/main/java/cn/aiedge/erp/sale/retail/controller/RetailController.java:213",
+   "backend/erp/erp-sales/src/main/java/cn/aiedge/erp/sale/retail/controller/RetailController.java:221"
   ],
   "sale:retail:print": [
-   "backend/erp/erp-sales/src/main/java/cn/aiedge/erp/sale/retail/controller/RetailController.java:233"
+   "backend/erp/erp-sales/src/main/java/cn/aiedge/erp/sale/retail/controller/RetailController.java:246"
+  ],
+  "sale:retail:promo:query": [
+   "backend/erp/erp-sales/src/main/java/cn/aiedge/erp/sale/retail/controller/RetailController.java:274"
   ],
   "sale:retail:delete": [
-   "backend/erp/erp-sales/src/main/java/cn/aiedge/erp/sale/retail/controller/RetailController.java:259"
+   "backend/erp/erp-sales/src/main/java/cn/aiedge/erp/sale/retail/controller/RetailController.java:282"
   ],
   "sale:retail-shift:create": [
    "backend/erp/erp-sales/src/main/java/cn/aiedge/erp/sale/retail/controller/RetailShiftController.java:28"
@@ -9723,25 +9903,23 @@
    "backend/erp/erp-stock/src/main/java/cn/aiedge/erp/stock/controller/StockBomController.java:117"
   ],
   "stock:view": [
-   "backend/erp/erp-stock/src/main/java/cn/aiedge/erp/stock/controller/StockController.java:41",
-   "backend/erp/erp-stock/src/main/java/cn/aiedge/erp/stock/controller/StockController.java:150",
+   "backend/erp/erp-stock/src/main/java/cn/aiedge/erp/stock/controller/StockController.java:47",
+   "backend/erp/erp-stock/src/main/java/cn/aiedge/erp/stock/controller/StockController.java:135",
    "backend/erp/erp-stock/src/main/java/cn/aiedge/erp/stock/controller/StockReportController.java:77"
   ],
   "stock:detail": [
-   "backend/erp/erp-stock/src/main/java/cn/aiedge/erp/stock/controller/StockController.java:48",
-   "backend/erp/erp-stock/src/main/java/cn/aiedge/erp/stock/controller/StockController.java:139",
-   "backend/erp/erp-stock/src/main/java/cn/aiedge/erp/stock/controller/StockController.java:157"
+   "backend/erp/erp-stock/src/main/java/cn/aiedge/erp/stock/controller/StockController.java:54",
+   "backend/erp/erp-stock/src/main/java/cn/aiedge/erp/stock/controller/StockController.java:124",
+   "backend/erp/erp-stock/src/main/java/cn/aiedge/erp/stock/controller/StockController.java:142"
   ],
   "stock:freeze": [
-   "backend/erp/erp-stock/src/main/java/cn/aiedge/erp/stock/controller/StockController.java:61"
+   "backend/erp/erp-stock/src/main/java/cn/aiedge/erp/stock/controller/StockController.java:67"
   ],
   "stock:create": [
-   "backend/erp/erp-stock/src/main/java/cn/aiedge/erp/stock/controller/StockController.java:75",
-   "backend/erp/erp-stock/src/main/java/cn/aiedge/erp/stock/controller/StockController.java:89",
-   "backend/erp/erp-stock/src/main/java/cn/aiedge/erp/stock/controller/StockController.java:106"
+   "backend/erp/erp-stock/src/main/java/cn/aiedge/erp/stock/controller/StockController.java:81"
   ],
   "stock:list": [
-   "backend/erp/erp-stock/src/main/java/cn/aiedge/erp/stock/controller/StockController.java:120",
+   "backend/erp/erp-stock/src/main/java/cn/aiedge/erp/stock/controller/StockController.java:105",
    "backend/erp/erp-stock/src/main/java/cn/aiedge/erp/stock/controller/StockReportController.java:50",
    "backend/erp/erp-stock/src/main/java/cn/aiedge/erp/stock/controller/StockReportController.java:63",
    "backend/erp/erp-stock/src/main/java/cn/aiedge/erp/stock/controller/StockReportController.java:85",
@@ -9749,7 +9927,10 @@
    "backend/erp/erp-stock/src/main/java/cn/aiedge/erp/stock/controller/StockReportController.java:125"
   ],
   "stock:export": [
-   "backend/erp/erp-stock/src/main/java/cn/aiedge/erp/stock/controller/StockController.java:169"
+   "backend/erp/erp-stock/src/main/java/cn/aiedge/erp/stock/controller/StockController.java:154"
+  ],
+  "stock:log:list": [
+   "backend/erp/erp-stock/src/main/java/cn/aiedge/erp/stock/controller/StockController.java:172"
   ],
   "stock:cost-adjust:list": [
    "backend/erp/erp-stock/src/main/java/cn/aiedge/erp/stock/controller/StockCostAdjustController.java:29",
