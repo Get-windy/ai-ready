@@ -565,4 +565,355 @@ export const mdExpenseTypeApi = {
   }
 }
 
-export default { mdPositionApi, financeAccountApi, bankAccountApi, mdRouteApi, mdOtherIncomeApi, mdExpenseTypeApi }
+// ── 基础档案：币种 / 汇率 / 税码 / 成本中心 / 原因码 ─────────────
+//
+// 后端：erp-partner 的 cn.aiedge.erp.basedata.controller（/api/erp/basedata/*），
+// 前端请求路径不带 /api 前缀（与仓内既有封装一致）。
+// 返回体统一 ResponseEntity<ApiResponse<T>>，由 request 拦截器解包为 data。
+// 分页入参固定 pageNum / pageSize（见 tools/audit-pagination-params.py 口径）。
+
+/** 币种档案（与 BasCurrency 实体字段一致） */
+export interface MdCurrencyInfo {
+  id: number
+  /** ISO 4217 币种编码（如 CNY） */
+  code: string
+  /** 币种名称（如 人民币） */
+  name: string
+  /** 货币符号（如 ¥） */
+  symbol?: string
+  /** 小数位数（金额精度，默认 2） */
+  decimalPlaces?: number
+  sortOrder?: number
+  /** 状态 0-停用 1-启用 */
+  status?: number
+  remark?: string
+  createTime?: string
+  updateTime?: string
+}
+
+/** 币种查询参数（与 CurrencyController#page 一致） */
+export interface MdCurrencyQuery {
+  /** 编码/名称模糊匹配 */
+  keyword?: string
+  status?: number
+  pageNum?: number
+  pageSize?: number
+}
+
+/** 币种 API（/api/erp/basedata/currencies，CurrencyController） */
+export const mdCurrencyApi = {
+  /** 启用中的币种列表（不分页） */
+  list(): Promise<ApiResponse<MdCurrencyInfo[]>> {
+    return request.get('/erp/basedata/currencies')
+  },
+
+  /** 分页查询（含停用） */
+  page(params: MdCurrencyQuery): Promise<ApiResponse<PageResponse<MdCurrencyInfo>>> {
+    return request.get('/erp/basedata/currencies/page', params)
+  },
+
+  /** 详情 */
+  detail(id: number): Promise<ApiResponse<MdCurrencyInfo>> {
+    return request.get(`/erp/basedata/currencies/${id}`)
+  },
+
+  /** 新增 */
+  create(data: Partial<MdCurrencyInfo>): Promise<ApiResponse<boolean>> {
+    return request.post('/erp/basedata/currencies', data)
+  },
+
+  /** 修改 */
+  update(id: number, data: Partial<MdCurrencyInfo>): Promise<ApiResponse<boolean>> {
+    return request.put(`/erp/basedata/currencies/${id}`, data)
+  },
+
+  /** 删除（被汇率引用时后端拒绝，提示改用停用） */
+  remove(id: number): Promise<ApiResponse<boolean>> {
+    return request.delete(`/erp/basedata/currencies/${id}`)
+  },
+
+  /** 启用/停用（后端无独立状态端点，走局部 PUT：仅提交 status，MyBatis-Plus 只更新非空字段） */
+  updateStatus(id: number, status: number): Promise<ApiResponse<boolean>> {
+    return request.put(`/erp/basedata/currencies/${id}`, { status })
+  }
+}
+
+/** 汇率档案（与 BasExchangeRate 实体字段一致；自然键：源币种×目标币种×类型×生效日期） */
+export interface MdExchangeRateInfo {
+  id: number
+  /** 源币种编码 */
+  fromCode: string
+  /** 目标币种编码 */
+  toCode: string
+  /** 汇率类型 SPOT-即期 BUY-买入 SELL-卖出 */
+  rateType: string
+  /** 生效日期 */
+  effectiveDate?: string
+  /** 汇率值（1 单位源币种 = rate 单位目标币种） */
+  rate: number
+  remark?: string
+  createTime?: string
+  updateTime?: string
+}
+
+/** 汇率查询参数（与 ExchangeRateController#page 一致） */
+export interface MdExchangeRateQuery {
+  fromCode?: string
+  toCode?: string
+  rateType?: string
+  /** 生效日期起（含） */
+  startDate?: string
+  /** 生效日期止（含） */
+  endDate?: string
+  pageNum?: number
+  pageSize?: number
+}
+
+/** 汇率 API（/api/erp/basedata/exchange-rates，ExchangeRateController） */
+export const mdExchangeRateApi = {
+  /** 分页查询 */
+  page(params: MdExchangeRateQuery): Promise<ApiResponse<PageResponse<MdExchangeRateInfo>>> {
+    return request.get('/erp/basedata/exchange-rates/page', params)
+  },
+
+  /** 按日期取汇率（effective_date <= date 的最近一条；date 不传取当天） */
+  latest(params: {
+    fromCode: string
+    toCode: string
+    rateType?: string
+    date?: string
+  }): Promise<ApiResponse<MdExchangeRateInfo>> {
+    return request.get('/erp/basedata/exchange-rates/latest', params)
+  },
+
+  /** 详情 */
+  detail(id: number): Promise<ApiResponse<MdExchangeRateInfo>> {
+    return request.get(`/erp/basedata/exchange-rates/${id}`)
+  },
+
+  /** 新增 */
+  create(data: Partial<MdExchangeRateInfo>): Promise<ApiResponse<boolean>> {
+    return request.post('/erp/basedata/exchange-rates', data)
+  },
+
+  /** 修改 */
+  update(id: number, data: Partial<MdExchangeRateInfo>): Promise<ApiResponse<boolean>> {
+    return request.put(`/erp/basedata/exchange-rates/${id}`, data)
+  },
+
+  /** 删除 */
+  remove(id: number): Promise<ApiResponse<boolean>> {
+    return request.delete(`/erp/basedata/exchange-rates/${id}`)
+  }
+}
+
+/** 税码档案（与 BasTaxCode 实体字段一致；rate 为百分数 0~100） */
+export interface MdTaxCodeInfo {
+  id: number
+  code: string
+  name: string
+  /** 税率（百分数 0~100，如 13 表示 13%） */
+  rate?: number
+  /** 税种 VAT-增值税 CONSUMPTION-消费税 */
+  taxType?: string
+  /** 方向 INPUT-进项 OUTPUT-销项 */
+  direction?: string
+  sortOrder?: number
+  /** 状态 0-停用 1-启用 */
+  status?: number
+  remark?: string
+  createTime?: string
+  updateTime?: string
+}
+
+/** 税码查询参数（与 TaxCodeController#page 一致） */
+export interface MdTaxCodeQuery {
+  keyword?: string
+  taxType?: string
+  status?: number
+  pageNum?: number
+  pageSize?: number
+}
+
+/** 税码 API（/api/erp/basedata/tax-codes，TaxCodeController） */
+export const mdTaxCodeApi = {
+  /** 启用中的税码列表（不分页） */
+  list(): Promise<ApiResponse<MdTaxCodeInfo[]>> {
+    return request.get('/erp/basedata/tax-codes')
+  },
+
+  /** 分页查询（含停用） */
+  page(params: MdTaxCodeQuery): Promise<ApiResponse<PageResponse<MdTaxCodeInfo>>> {
+    return request.get('/erp/basedata/tax-codes/page', params)
+  },
+
+  /** 详情 */
+  detail(id: number): Promise<ApiResponse<MdTaxCodeInfo>> {
+    return request.get(`/erp/basedata/tax-codes/${id}`)
+  },
+
+  /** 新增 */
+  create(data: Partial<MdTaxCodeInfo>): Promise<ApiResponse<boolean>> {
+    return request.post('/erp/basedata/tax-codes', data)
+  },
+
+  /** 修改 */
+  update(id: number, data: Partial<MdTaxCodeInfo>): Promise<ApiResponse<boolean>> {
+    return request.put(`/erp/basedata/tax-codes/${id}`, data)
+  },
+
+  /** 删除 */
+  remove(id: number): Promise<ApiResponse<boolean>> {
+    return request.delete(`/erp/basedata/tax-codes/${id}`)
+  },
+
+  /** 启用/停用（走局部 PUT） */
+  updateStatus(id: number, status: number): Promise<ApiResponse<boolean>> {
+    return request.put(`/erp/basedata/tax-codes/${id}`, { status })
+  }
+}
+
+/** 成本中心档案（与 BasCostCenter 实体字段一致；树形，parentId 顶层为 0） */
+export interface MdCostCenterInfo {
+  id: number
+  code: string
+  name: string
+  /** 父节点 id，顶层为 0 */
+  parentId?: number | null
+  /** 成本中心类型（如 PRODUCTION 生产 / SALES 销售 / ADMIN 管理） */
+  centerType?: string
+  /** 负责人 */
+  manager?: string
+  sortOrder?: number
+  /** 状态 0-停用 1-启用 */
+  status?: number
+  remark?: string
+  createTime?: string
+  updateTime?: string
+  /** 树形列表用：子节点 */
+  children?: MdCostCenterInfo[]
+}
+
+/** 成本中心查询参数（与 CostCenterController#page 一致） */
+export interface MdCostCenterQuery {
+  keyword?: string
+  status?: number
+  pageNum?: number
+  pageSize?: number
+}
+
+/** 成本中心 API（/api/erp/basedata/cost-centers，CostCenterController） */
+export const mdCostCenterApi = {
+  /** 树形列表（status 不传返回全部） */
+  tree(params?: { status?: number }): Promise<ApiResponse<MdCostCenterInfo[]>> {
+    return request.get('/erp/basedata/cost-centers/tree', params)
+  },
+
+  /** 分页查询（平铺） */
+  page(params: MdCostCenterQuery): Promise<ApiResponse<PageResponse<MdCostCenterInfo>>> {
+    return request.get('/erp/basedata/cost-centers/page', params)
+  },
+
+  /** 详情 */
+  detail(id: number): Promise<ApiResponse<MdCostCenterInfo>> {
+    return request.get(`/erp/basedata/cost-centers/${id}`)
+  },
+
+  /** 新增 */
+  create(data: Partial<MdCostCenterInfo>): Promise<ApiResponse<boolean>> {
+    return request.post('/erp/basedata/cost-centers', data)
+  },
+
+  /** 修改 */
+  update(id: number, data: Partial<MdCostCenterInfo>): Promise<ApiResponse<boolean>> {
+    return request.put(`/erp/basedata/cost-centers/${id}`, data)
+  },
+
+  /** 删除（有子节点时后端拒绝） */
+  remove(id: number): Promise<ApiResponse<boolean>> {
+    return request.delete(`/erp/basedata/cost-centers/${id}`)
+  },
+
+  /** 启用/停用（走局部 PUT） */
+  updateStatus(id: number, status: number): Promise<ApiResponse<boolean>> {
+    return request.put(`/erp/basedata/cost-centers/${id}`, { status })
+  }
+}
+
+/** 原因码档案（与 BasReasonCode 实体字段一致） */
+export interface MdReasonCodeInfo {
+  id: number
+  code: string
+  name: string
+  /** 分类 ADJUST-调整 TAKEOVER-盘盈亏 RETURN-退货 VARIANCE-差异 */
+  category?: string
+  /** 是否必填说明 0-否 1-是 */
+  needRemark?: number
+  sortOrder?: number
+  /** 状态 0-停用 1-启用 */
+  status?: number
+  remark?: string
+  createTime?: string
+  updateTime?: string
+}
+
+/** 原因码查询参数（与 ReasonCodeController#page 一致） */
+export interface MdReasonCodeQuery {
+  keyword?: string
+  category?: string
+  status?: number
+  pageNum?: number
+  pageSize?: number
+}
+
+/** 原因码 API（/api/erp/basedata/reason-codes，ReasonCodeController） */
+export const mdReasonCodeApi = {
+  /** 启用中的原因码列表（可按分类过滤） */
+  list(params?: { category?: string }): Promise<ApiResponse<MdReasonCodeInfo[]>> {
+    return request.get('/erp/basedata/reason-codes', params)
+  },
+
+  /** 分页查询（含停用） */
+  page(params: MdReasonCodeQuery): Promise<ApiResponse<PageResponse<MdReasonCodeInfo>>> {
+    return request.get('/erp/basedata/reason-codes/page', params)
+  },
+
+  /** 详情 */
+  detail(id: number): Promise<ApiResponse<MdReasonCodeInfo>> {
+    return request.get(`/erp/basedata/reason-codes/${id}`)
+  },
+
+  /** 新增 */
+  create(data: Partial<MdReasonCodeInfo>): Promise<ApiResponse<boolean>> {
+    return request.post('/erp/basedata/reason-codes', data)
+  },
+
+  /** 修改 */
+  update(id: number, data: Partial<MdReasonCodeInfo>): Promise<ApiResponse<boolean>> {
+    return request.put(`/erp/basedata/reason-codes/${id}`, data)
+  },
+
+  /** 删除 */
+  remove(id: number): Promise<ApiResponse<boolean>> {
+    return request.delete(`/erp/basedata/reason-codes/${id}`)
+  },
+
+  /** 启用/停用（走局部 PUT） */
+  updateStatus(id: number, status: number): Promise<ApiResponse<boolean>> {
+    return request.put(`/erp/basedata/reason-codes/${id}`, { status })
+  }
+}
+
+export default {
+  mdPositionApi,
+  financeAccountApi,
+  bankAccountApi,
+  mdRouteApi,
+  mdOtherIncomeApi,
+  mdExpenseTypeApi,
+  mdCurrencyApi,
+  mdExchangeRateApi,
+  mdTaxCodeApi,
+  mdCostCenterApi,
+  mdReasonCodeApi
+}

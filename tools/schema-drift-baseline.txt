@@ -18,14 +18,13 @@
 #   · NOT_NULL_BLOCKER  → INSERT 省略了 NOT NULL 无默认列 ⇒ 写入必失败。
 # 负责人/待办：模块 owner 待指派（登记时各模块无在册 owner），随各模块下一轮审计认领。
 
-# ── §1 erp-pricing 定价引擎：**实体误标 @TableName 的死代码/内存对象**（另案清理）──
-# 依据：tools/tenant-ignore-list-baseline.txt 已判定这组实体只被 PriceEngineServiceImpl
-# 当内存对象用、无 Mapper 注入点 ⇒ 运行期不经过 MyBatis，列名对不上不会真的报错。
-# 待办：连同实体上的 @TableName 一起清理（另一案），清理后删掉本组基线行。
-COLUMN_MISSING|erp_pricing_rule|deleted|§1
-COLUMN_MISSING|erp_pricing_rule|priority|§1
-COLUMN_MISSING|erp_pricing_rule|status|§1
-COLUMN_MISSING|erp_pricing_strategy|condition_expression|§1
+# ── §1 erp-pricing 定价引擎：**实体误标 @TableName 的死代码/内存对象**（D1 清旧取价引擎）──
+# 2026-10-10 D1：erp_pricing_rule / erp_pricing_strategy 两组随旧引擎实体
+#   （PriceRule / PricingStrategy）删除，仓内再无 @TableName 引用 ⇒ 已从基线删除。
+# ⚠️ erp_price_calculation_request 一组**必须保留**：其实体 PriceCalculationRequest 仍被
+#   `PriceTierController`（活端点 /api/v1/price-engine/tiers）当 DTO 使用、@TableName 保留，
+#   待后续该实体彻底去实体化（或补列迁移）后再清。它们无 Mapper 注入点，运行期不经过 MyBatis，
+#   列名对不上不会真的报错。
 COLUMN_MISSING|erp_price_calculation_request|calculation_mode|§1
 COLUMN_MISSING|erp_price_calculation_request|customer_credit_level|§1
 COLUMN_MISSING|erp_price_calculation_request|customer_purchase_count|§1

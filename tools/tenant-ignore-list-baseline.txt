@@ -20,13 +20,13 @@
 #   · 余下 5 张定价引擎相关（见下）**另案清理**。
 # 判定完一张就删一行；**门禁对新增行会直接判违规**（CI/评审里拦下来）。
 #
-# ⚠️ 下面 5 张**是定价引擎的死代码 / 内存对象，另案清理**：它们只被 `PriceEngineServiceImpl`
-#    当**内存对象**用、**无 Mapper 注入点**，属"实体误标 `@TableName`"（表在库里，但运行期
-#    不经过 MyBatis 拦截器）⇒ "无 tenant_id 列"不会真的报错。
-#    ⚠️ 因此**不要**图省事把它们一律按 (A) 判成"共享/系统级"登记进忽略清单 ——
-#    正确处置是连同实体上的 `@TableName` 一起清理（另一案），本轮只保留基线行 + 本条说明。
-erp_discount_rule
+# 定价引擎死代码清理（2026-10-10，D1 清旧取价引擎）：原先 5 张里已有 4 张随旧引擎实体删除 ——
+#    erp_discount_rule / erp_pricing_rule / erp_pricing_strategy / erp_price_calculation_result
+#    对应的实体（DiscountRule / PriceRule / PricingStrategy / PriceCalculationResult）已随
+#    `PriceEngineServiceImpl`、`PriceEngineController` 一并清理，仓内再无 @TableName / SQL 引用
+#    ⇒ 按棘轮规则从基线删除这 4 行。
+# ⚠️ 仅剩 erp_price_calculation_request：其实体 PriceCalculationRequest 仍被
+#    `PriceTierController`（活端点 /api/v1/price-engine/tiers）当 DTO 使用，`@TableName` 保留，
+#    故本行继续保留待后续处理（该实体无 Mapper 注入点、运行期不经过 MyBatis 拦截器，
+#    "无 tenant_id 列"不会真的报错）。
 erp_price_calculation_request
-erp_price_calculation_result
-erp_pricing_rule
-erp_pricing_strategy

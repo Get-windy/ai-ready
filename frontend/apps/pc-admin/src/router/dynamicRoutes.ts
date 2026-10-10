@@ -532,6 +532,19 @@ const componentMap: Record<string, () => Promise<any>> = {
   'payment/reconciliation/daily': () => import('@/views/payment/reconciliation/daily.vue'),
 
   // ── 资料管理 ──
+  // 基础档案（E5，2026-10-10）：菜单 component=views/md/basedata/<x>/index.vue。
+  // componentMap 是**手工登记表**（无 import.meta.glob），不登记则归一化后的路径落进
+  // getComponent 的兜底分支，被拼成 `.../<x>/index/index.vue` → 页面渲染「页面组件未找到」。
+  'md/basedata/currency': () => import('@/views/md/basedata/currency/index.vue'),
+  'md/basedata/currency/index': () => import('@/views/md/basedata/currency/index.vue'),
+  'md/basedata/exchange-rate': () => import('@/views/md/basedata/exchange-rate/index.vue'),
+  'md/basedata/exchange-rate/index': () => import('@/views/md/basedata/exchange-rate/index.vue'),
+  'md/basedata/tax-code': () => import('@/views/md/basedata/tax-code/index.vue'),
+  'md/basedata/tax-code/index': () => import('@/views/md/basedata/tax-code/index.vue'),
+  'md/basedata/cost-center': () => import('@/views/md/basedata/cost-center/index.vue'),
+  'md/basedata/cost-center/index': () => import('@/views/md/basedata/cost-center/index.vue'),
+  'md/basedata/reason-code': () => import('@/views/md/basedata/reason-code/index.vue'),
+  'md/basedata/reason-code/index': () => import('@/views/md/basedata/reason-code/index.vue'),
   'md/barcode': () => import('@/views/md/barcode/index.vue'),
   'md/barcode/index': () => import('@/views/md/barcode/index.vue'),
   'md/product-price': () => import('@/views/md/product-price/index.vue'),

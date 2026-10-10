@@ -1050,11 +1050,13 @@ MODULES = {
         'slot': 17,
         'domain': 'pricing',
         'dirs': ['backend/erp/erp-pricing/src/main/java/cn/aiedge'],
-        # ── 类级路径没有资源段的三个控制器（`/api/v1/price-engine` 家族、策略配置）──
-        # 不指定资源名会退化成 `price-engine:calculate:*`、`pricing:health:*` 这类碎片码，
+        # ── 类级路径没有资源段、需要 override 的控制器（价层 /api/v1/price-engine/tiers、策略配置）──
+        # 不指定资源名会退化成 `price-engine:tiers:*` 这类碎片码，
         # 且首段 `price-engine` / `price-strategy` 会被推成**新的一级域**（与 `pricing` 分家）。
+        # 注：2026-10-10 D1 清旧取价引擎，`/api/v1/price-engine`（PriceEngineController，resource=engine）
+        #     的 base_overrides 条目已随控制器删除；`/api/v1/price-engine/tiers` 是**保留的**
+        #     PriceTierController，其 override 保留。
         'base_overrides': {
-            '/api/v1/price-engine':          {'domain': 'pricing', 'resource': 'engine'},
             '/api/v1/price-engine/tiers':    {'domain': 'pricing', 'resource': 'tier'},
             '/api/v1/price-strategy/config': {'domain': 'pricing', 'resource': 'strategy'},
             # `/api/erp/pricing` 是"取价配置 + 价格解析 + 价格记忆"三合一的控制器
@@ -1068,14 +1070,8 @@ MODULES = {
             #    域与资源仍走「路径推导」（见 code_of 的注释），会**绕过 base_overrides**
             #    ⇒ 产出 `price-engine:calculate:view` 这种一级域碎片码。踩过，记此备注。
             #
-            # 价格引擎是**纯计算 API**（不落库）：所有 POST 都是"用引擎算价"⇒ view；
-            # 只有刷缓存是执行。
-            '/api/v1/price-engine': [
-                ('POST', r'/cache/refresh$', 'pricing:engine:execute'),
-                ('POST', r'.+',              'pricing:engine:view'),
-                ('GET',  r'/history/\{[^/}]+\}$', 'pricing:engine:list'),
-                ('GET',  r'.+',              'pricing:engine:view'),
-            ],
+            # 2026-10-10 D1：`/api/v1/price-engine`（PriceEngineController，纯计算 API）的
+            # code_rules 已随控制器删除；其 `pricing:engine:*` 码由迁移 V11.614.0 回收。
             # 策略配置：解析/格式化是读，校验类归 check。这些 POST 的语义与 RULES 的
             # `create` 兜底完全不符（"能新建的人才能校验配置"说不通）。
             '/api/v1/price-strategy/config': [

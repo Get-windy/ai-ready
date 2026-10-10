@@ -57,6 +57,10 @@ import io.swagger.v3.oas.annotations.info.License;
     "cn.aiedge.erp.delivery",
     "cn.aiedge.erp.customer",
     "cn.aiedge.erp.party",
+    // 基础档案（E5：币种/汇率/税码/成本中心/原因码，菜单 61108）：
+    // 包名不以 `erp/<域>` 的既有白名单项覆盖，**必须显式登记**，否则 Controller/Service
+    // 不在容器里（表能建、点不动）—— ComponentScanCoverageTest 会拦这种漏配。
+    "cn.aiedge.erp.basedata",
     "cn.aiedge.erp.product.kit",
     "cn.aiedge.erp.payment",
     "cn.aiedge.erp.pricing",

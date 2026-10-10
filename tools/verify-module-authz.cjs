@@ -251,9 +251,11 @@ const PROBES = {
   // ⚠️ PriceApprovalController（8 端点）**不在本批**：生成器把 Javadoc 里的
   //    `{@code @SaCheckPermission}` 字样误判成类级真注解而跳过（详见迁移 V11.466.0 头部），
   //    故它没有探针，基线也保留了该行。
+  // 2026-10-10 D1 清旧取价引擎：PriceEngineController（`/api/v1/price-engine` 家族的
+  //    calculate/simulate/optimize/history/statistics/strategies/validate/cache/health）
+  //    已随旧引擎删除，`pricing:engine:*` 三条探针一并移除；`/api/v1/price-engine/tiers`
+  //    属**保留的** PriceTierController，其探针保留。
   erppricing: [
-    { m: 'GET', p: '/v1/price-engine/history/1', code: 'pricing:engine:list' },
-    { m: 'GET', p: '/v1/price-engine/statistics/1', code: 'pricing:engine:view' },
     { m: 'GET', p: '/v1/price-engine/tiers/tiers', code: 'pricing:tier:list' },
     { m: 'GET', p: '/v1/price-strategy/config/supported-formats', code: 'pricing:strategy:view' },
     { m: 'GET', p: '/erp/pricing/configs', code: 'pricing:price:view' },
