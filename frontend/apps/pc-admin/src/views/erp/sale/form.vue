@@ -348,6 +348,7 @@ import type { DetailColumnConfig } from '@/components/BillFormPage/BillDetailTab
 import type { BillHeaderConfig, BasicInfoField, BillTabConfig, TabField, SummaryRow, BillFooterConfig } from '@/components/BillFormPage/types'
 import { useBillForm } from '@/components/BillFormPage/useBillForm'
 import { saleOrderApi, userPageConfigApi } from '@/api/erp'
+import { orgApi } from '@/api/org'
 import { printingApi } from '@/api/printing'
 import optionsApi from '@/api/options'
 import { useUserStore } from '@/stores/user'
@@ -381,6 +382,23 @@ const DELIVERY_METHOD_OPTIONS = [
   { label: '物流配送', value: '物流配送' }, { label: '快递', value: '快递' },
 ]
 
+// ═══ 组织选项（B7-2，单据头）═══
+// 只含当前用户被授权的组织；新建单据时默认取用户默认组织（后端也会兜底，见 OrgAttributionResolver）。
+const orgOptions = ref<Array<{ label: string, value: any }>>([])
+const defaultOrgId = ref<number | undefined>(undefined)
+
+async function loadOrgOptions() {
+  try {
+    const res: any = await orgApi.getMyOrgs()
+    const list: any[] = Array.isArray(res) ? res : (res?.data || [])
+    orgOptions.value = list.map((o: any) => ({ label: o.name, value: o.id }))
+    const def = list.find((o: any) => o.isDefault === true)
+    defaultOrgId.value = def?.id
+  } catch {
+    // 加载失败不影响录单：组织字段留空，后端保存时回退用户默认组织
+  }
+}
+
 /**
  * 表单页可配置字段清单（68 项，对齐开发文档「页面配置字段列表」）
  * group = 该字段在页面上的实际渲染区域，配置弹窗据此展示，避免把底部字段误标成头部字段
@@ -391,6 +409,7 @@ const ALL_FORM_CONFIG_FIELDS: Array<{ key: string; label: string; group: string 
   { key: 'customerId', label: '客户', group: '头部基本信息' },
   { key: 'customerCode', label: '客户编号', group: '头部基本信息' },
   { key: 'warehouseId', label: '发货仓库', group: '头部基本信息' },
+  { key: 'orgId', label: '组织', group: '头部基本信息' },
   { key: 'salespersonId', label: '经手人', group: '头部基本信息' },
   { key: 'deptName', label: '部门', group: '头部基本信息' },
   { key: 'orderDate', label: '单据日期', group: '头部基本信息' },
@@ -590,6 +609,12 @@ async function loadFormConfig() {
 /** 应用录单默认值（新增单据且用户尚未填写时） */
 function applyEntryDefaults() {
   if (effectiveMode.value === 'edit') return
+  // 组织（B7-2）：默认 = 用户默认组织；用户已选则不覆盖（后端亦按同一口径兜底）
+  if (!formData.orgId && defaultOrgId.value) {
+    formData.orgId = defaultOrgId.value
+    const org = orgOptions.value.find((x: any) => x.value === defaultOrgId.value)
+    formData.orgName = org?.label || ''
+  }
   if (!formData.warehouseId && formData.defaultWarehouseId) {
     formData.warehouseId = formData.defaultWarehouseId
     const w = optionRefs.warehouses.find((x: any) => x.id === formData.defaultWarehouseId)
@@ -926,6 +951,8 @@ if (!('customerId' in formData)) {Object.assign(formData, {
   bankName: '', bankAccount: '', taxNo: '',
   // 仓库/经手人
   warehouseId: undefined, warehouseName: '',
+  // 组织（B7-2）：单据头组织，默认取用户默认组织
+  orgId: undefined, orgName: '',
   salespersonId: undefined, salespersonName: '',
   deptId: undefined, deptName: '',
   // 日期/类型
@@ -1048,6 +1075,8 @@ const allBasicInfoFields = computed<BasicInfoField[]>(() => [
   { key: 'customerId', label: '客户', type: 'master', nameKey: 'customerName', picker: 'customer', required: true, inlineLabel: true, width: 435, searchBtn: '+Q', loading: loadingOptions.value },
   { key: 'customerCode', label: '客户编号', type: 'input', inlineLabel: true, width: 160 },
   { key: 'warehouseId', label: '发货仓库', type: 'select', required: true, inlineLabel: true, width: 210, options: optionRefs.warehouses.map((w: any) => ({ label: w.name, value: w.id })), searchBtn: '+Q', loading: loadingOptions.value },
+  // 组织（B7-2，页内）：单据落库的 org_id 取自这里；默认 = 用户默认组织（后端兜底同口径）
+  { key: 'orgId', label: '组织', type: 'select', inlineLabel: true, width: 210, options: orgOptions.value, loading: loadingOptions.value },
   { key: 'salespersonId', label: '经手人', type: 'select', required: true, inlineLabel: true, width: 210, options: optionRefs.users.map((u: any) => ({ label: u.name, value: u.id })), searchBtn: '+Q', loading: loadingOptions.value },
   { key: 'orderDate', label: '单据日期', type: 'date', required: true, inlineLabel: true, width: 210 },
   { key: 'saleType', label: '销售类型', type: 'select', required: true, inlineLabel: true, width: 210, options: [{ label: '正常销售', value: 1 }, { label: '样品销售', value: 2 }, { label: '促销销售', value: 3 }, { label: '退货物料', value: 4 }] },
@@ -1750,6 +1779,8 @@ function handleFormKeydown(e: KeyboardEvent) {
 onMounted(async () => {
   await loadFormConfig()
   await loadPrintTemplates()
+  // 组织下拉（B7-2）：供单据头选组织 + 计算新增单的默认组织
+  await loadOrgOptions()
   // 订金账户下拉：取真实财务账户列表
   try {
     accountOptions.value = await optionsApi.getAccounts()

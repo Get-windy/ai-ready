@@ -76,6 +76,10 @@
             <template #orderNoCell="{ record }">
               <a-button type="link" size="small" @click="goEdit(record.id)">{{ record.orderNo }}</a-button>
             </template>
+            <!-- 组织列（B7-2）：按已加载的「我的组织」映射显示名称 -->
+            <template #orgCell="{ record }">
+              {{ orgNameOf(record.orgId) }}
+            </template>
             <!-- 状态列 -->
             <template #statusCell="{ record }">
               <template v-if="mainTab === 'all' && subTab === 'byDoc'">
@@ -229,6 +233,7 @@ import type {
   ChartConfig,
 } from '@/components/DocCenterLayout'
 import { saleOrderApi } from '@/api/erp'
+import { orgApi } from '@/api/org'
 import { useUserStore } from '@/stores/user'
 import PrintDialog from '@/components/PrintDialog/index.vue'
 import { printDocuments } from '@/utils/printDocuments'
@@ -247,10 +252,34 @@ const dateRange = ref<[Dayjs, Dayjs] | null>([dayjs().subtract(6, 'day'), dayjs(
 const timeChartMode = ref('day')
 
 // ═══ 搜索表单 ═══
+// 组织筛选选项（B7-2，页内）：进入页面时按启用组织加载一次；organization 为空时只显示「全部」
+const orgOptions = reactive<Array<{ label: string, value: any }>>([{ label: '全部', value: '' }])
+
+async function loadOrgOptions() {
+  try {
+    // 用「我的组织」（只需登录）：销售操作员没有组织管理权限，不能调 /tree
+    const res: any = await orgApi.getMyOrgs()
+    const list: any[] = Array.isArray(res) ? res : (res?.data || [])
+    const flat = list.map((o: any) => ({ label: o.name, value: o.id }))
+    // 保留「全部」，替换其余选项（splice 保持 searchConfig 持有的同一数组引用）
+    orgOptions.splice(1, orgOptions.length - 1, ...flat)
+  } catch {
+    // 加载失败不影响列表（此时下拉只有「全部」，即不按组织筛选）
+  }
+}
+
+/** 组织列显示名：按已加载的组织下拉映射；无归属或映射不到时显示 '-' / 原值。 */
+function orgNameOf(orgId: any) {
+  if (orgId === null || orgId === undefined || orgId === '') return '-'
+  const hit = orgOptions.find(o => o.value === orgId)
+  return hit?.label || String(orgId)
+}
+
 const searchForm = reactive({
   orderNo: '', customerName: '', salesmanName: '', deliveryRoute: '',
   supplementType: '', productName: '', status: '' as any, settlementMethod: '',
   warehouseName: '', region: '', promoterName: '', deptName: '',
+  orgId: '' as any,
   // 高级搜索字段（byDoc/pendingReview/fillfillment 使用）
   brand: '', industryCategory: '', generationMethod: '', orderRemark: '',
   detailRemark: '', isGift: '' as any,
@@ -281,7 +310,7 @@ const SEARCH_FIELD_MAP: Record<string, string> = {
   deliveryRoute: 'deliveryRoute', supplementType: 'supplementType',
   productName: 'productName', status: 'status', settlementMethod: 'settlementMethod',
   warehouseName: 'warehouseName', region: 'region', promoterName: 'promoterName',
-  deptName: 'deptName', brand: 'productBrand', industryCategory: 'industryCategory',
+  deptName: 'deptName', orgId: 'orgId', brand: 'productBrand', industryCategory: 'industryCategory',
   generationMethod: 'generationMethod', orderRemark: 'orderRemark',
   detailRemark: 'detailRemark', isGift: 'isGift',
   creatorName: 'creatorName', auditorName: 'auditorName', submitterName: 'submitterName',
@@ -305,7 +334,7 @@ const SEARCH_FIELD_MAP: Record<string, string> = {
 }
 
 // 需要转为数字的字段
-const NUMERIC_SEARCH_FIELDS = new Set(['status', 'extNum1', 'extNum2', 'printCount', 'minAmount', 'maxAmount', 'saleType'])
+const NUMERIC_SEARCH_FIELDS = new Set(['status', 'extNum1', 'extNum2', 'printCount', 'minAmount', 'maxAmount', 'saleType', 'orgId'])
 
 /**
  * 从 searchForm 构建 API 请求参数
@@ -435,6 +464,8 @@ const searchConfig: SearchConfigMap = {
     // ── 基础搜索字段（第一排，始终显示） ──
     { key: 'orderDate', label: '单据日期', type: 'input', span: 3 },
     { key: 'orderNo', label: '单据编号', type: 'input', span: 3, suffix: 'search' },
+    // 组织筛选（B7-2，页内：只作用于本列表，不是全局切换器）
+    { key: 'orgId', label: '组织', type: 'select', span: 3, options: orgOptions },
     { key: 'deliveryRoute', label: '配送线路', type: 'input', span: 3, suffix: 'search' },
     { key: 'customerName', label: '客户', type: 'input', span: 3, suffix: 'search' },
     { key: 'salesmanName', label: '经手人', type: 'input', span: 3, suffix: 'search' },
@@ -869,6 +900,8 @@ const byDocColumns: DetailColumnConfig[] = [
   { key: 'orderNo', title: '单据编号', width: 150, type: 'slot', slotName: 'orderNoCell', sortable: true },
   { key: 'status', title: '单据状态', width: 90, type: 'slot', slotName: 'statusCell' },
   { key: 'warehouseName', title: '仓库', width: 100 },
+  // 组织列（B7-2）：列表「同页面管理」时一眼可见每单归属，不做默认过滤
+  { key: 'orgId', title: '组织', width: 110, type: 'slot', slotName: 'orgCell' },
   { key: 'customerName', title: '客户', width: 150 },
   { key: 'settlementMethod', title: '结款方式', width: 80 },
   { key: 'customerCode', title: '客户编号', width: 120 },
@@ -1729,6 +1762,8 @@ onMounted(() => {
   dateShortcut.value = 'thisWeek2'
   const now = dayjs()
   dateRange.value = [now.subtract(6, 'day'), now]
+  // 组织筛选下拉（B7-2）：并行加载，不阻塞列表首屏
+  loadOrgOptions()
   fetchData()
   window.addEventListener('resize', handleResize)
   window.addEventListener('keydown', handleKeydown)

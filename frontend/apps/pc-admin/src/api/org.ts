@@ -68,6 +68,15 @@ export interface OrgTreeNode {
   children?: OrgTreeNode[]
 }
 
+/** 「我的组织」下拉选项（B7-2）。 */
+export interface MyOrgOption {
+  id: number
+  name: string
+  code?: string
+  orgType?: OrgTypeCode
+  isDefault?: boolean
+}
+
 /** 组织查询参数（分页固定 pageNum/pageSize）。 */
 export interface OrgQuery {
   code?: string
@@ -102,6 +111,16 @@ export const orgApi = {
   /** 组织树（仅组织） */
   getTree(params?: { status?: number }): Promise<OrgInfo[]> {
     return request.get('/system/org/tree', params)
+  },
+
+  /**
+   * 我的组织（当前用户可选的业务组织，B7-2）。
+   *
+   * <p>与 getTree 不同：只需登录，不要求「组织管理」权限 —— 业务操作员（如销售）
+   * 在单据头选组织 / 列表按组织筛选时使用；可见范围 = 该用户被授权的组织。</p>
+   */
+  getMyOrgs(): Promise<MyOrgOption[]> {
+    return request.get('/system/org/my-orgs')
   },
 
   /** 组织 + 部门合并树 */

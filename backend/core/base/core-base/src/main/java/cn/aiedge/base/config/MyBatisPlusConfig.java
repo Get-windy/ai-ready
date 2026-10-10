@@ -1,5 +1,6 @@
 package cn.aiedge.base.config;
 
+import cn.aiedge.base.org.OrgContextHolder;
 import cn.dev33.satoken.stp.StpUtil;
 import com.baomidou.mybatisplus.annotation.DbType;
 import com.baomidou.mybatisplus.core.handlers.MetaObjectHandler;
@@ -278,6 +279,67 @@ public class MyBatisPlusConfig {
         return IGNORE_TENANT_TABLES.contains(tableName) || !tableName.contains("_");
     }
 
+    /**
+     * 「需要组织维度」的表（B7-2 批 1：销售 + 库存 + 零售三类**头表**）。
+     *
+     * <p>口径（设计书 §1.3 ②）：<b>只落业务单据头与库存余额，明细表不落</b>。清单外的表，
+     * {@code OrgLineInnerInterceptor} 一概不注入 —— 与 {@link #isTenantIgnoredTable} 相反的极性：
+     * 租户是「默认隔离、黑名单豁免」，组织是「默认不隔离、白名单启用」。</p>
+     *
+     * <p><b>为什么是白名单而不是黑名单</b>：组织维度只对少数单据头有意义；若反过来默认注入，
+     * 一张没有 {@code org_id} 列的表会被注入不存在字段而整事务中止（这正是租户拦截器历史上踩过的坑）。
+     * 白名单下「清单外的表不注入」是天然行为。</p>
+     *
+     * <p>⚠️ 与 {@link #isOrgDimensionTable(String)} 必须保持**同一份判据**：生产拦截器与单测
+     * 都查它，改清单只需改这一处，不会出现「改了清单忘改判据」的双份维护。</p>
+     */
+    private static final Set<String> ORG_DIMENSION_TABLES = new HashSet<>(Arrays.asList(
+        // ── 销售类头表 ──
+        "erp_sale_order",          // 销售订单
+        "erp_sale_outbound",       // 销售出库单
+        "erp_sale_return",         // 销售退货申请单
+        "erp_sale_return_doc",     // 销售退货单
+        // ── 库存类头表（含库存余额） ──
+        "erp_stock",               // 库存余额（非单据，但按组织归属）
+        "erp_stock_in",            // 入库单
+        "erp_stock_out",           // 出库单
+        "erp_stock_transfer",      // 调拨单
+        "erp_stock_take",          // 盘点单
+        "erp_stock_adjustment",    // 库存调整单
+        "erp_stock_assemble",      // 组装单
+        "erp_stock_split",         // 拆分单
+        "erp_stock_damage",        // 报损单
+        "erp_stock_overflow",      // 报溢单
+        "erp_stock_cost_adjust",   // 成本调整单
+        "erp_stock_replenishment", // 补货单
+        // ── 零售类头表 ──
+        "erp_retail_order"         // 零售单
+    ));
+
+    /**
+     * 该表是否**需要**组织维度自动注入（{@code OrgLineInnerInterceptor} 的唯一判据）。
+     *
+     * <p>表名会先归一化（小写、去引号、去 schema 前缀），因为 JSqlParser 交来的表名可能是
+     * {@code public.erp_sale_order} 或带引号形态。未登记的（含 null）一律返回 false ⇒ 不注入。</p>
+     *
+     * <p>抽成 public static 而不是内联在 Handler 里：这是「哪张表参与组织隔离」的唯一来源，
+     * 生产拦截器与单测必须查同一份清单（与 {@link #isTenantIgnoredTable} 同一教训）。</p>
+     *
+     * @param tableName SQL 中的表名
+     * @return true = 需要组织维度（上下文非空时注入 org_id）
+     */
+    public static boolean isOrgDimensionTable(String tableName) {
+        if (tableName == null || tableName.isBlank()) {
+            return false;
+        }
+        String normalized = tableName.replace("\"", "").trim().toLowerCase();
+        int dot = normalized.lastIndexOf('.');
+        if (dot >= 0) {
+            normalized = normalized.substring(dot + 1);
+        }
+        return ORG_DIMENSION_TABLES.contains(normalized);
+    }
+
     /** 临时租户ID（ThreadLocal）- 用于登录等未认证场景 */
     private static final ThreadLocal<Long> TEMP_TENANT_ID = new ThreadLocal<>();
 
@@ -432,17 +494,13 @@ public class MyBatisPlusConfig {
     }
 
     /**
-     * 分页插件 + 租户隔离插件 + 数据权限插件
+     * 租户条件处理器（本库**唯一**的租户注入口径）。
+     *
+     * <p>抽成 static 工厂：{@link #mybatisPlusInterceptor()} 与单测都构造它，保证测的是生产那份判据，
+     * 而不是测试里另写一套（后者在清单改错时照样绿 —— 等于没测）。</p>
      */
-    @Bean
-    public MybatisPlusInterceptor mybatisPlusInterceptor() {
-        MybatisPlusInterceptor interceptor = new MybatisPlusInterceptor();
-
-        // 全局租户隔离插件 — 自动为 SELECT/INSERT/UPDATE/DELETE 注入 tenant_id 过滤
-        // 使用增强版：租户不可解析（无会话线程）时跳过处理，不再注入字面量 tenant_id=null
-        // 注意：必须放在分页插件之前（MyBatis-Plus 官方要求的多插件顺序），
-        //      否则分页 count 语句不会注入 tenant_id，出现「total 含其它租户、records 只有本租户」的口径不一致
-        interceptor.addInnerInterceptor(new AiReadyTenantLineInnerInterceptor(new TenantLineHandler() {
+    static TenantLineHandler tenantLineHandler() {
+        return new TenantLineHandler() {
             @Override
             public Expression getTenantId() {
                 Long tenantId = getCurrentTenantIdValue();
@@ -471,9 +529,60 @@ public class MyBatisPlusConfig {
                 return columns != null && columns.stream()
                     .anyMatch(col -> tenantIdColumn.equalsIgnoreCase(col.getColumnName()));
             }
-        }));
+        };
+    }
 
-        // 分页插件（放在租户插件之后：count 语句同时带租户条件，total 与 records 口径一致）
+    /**
+     * 组织维度条件处理器（B7-2）。
+     *
+     * <p>把「组织」当作第二维租户交给 {@link OrgLineInnerInterceptor}：列名 {@code org_id}，
+     * 取值来自 {@link OrgContextHolder}（页内 / 请求级），表清单来自
+     * {@link #isOrgDimensionTable(String)}（单一判据）。上下文为空时 getTenantId() 返回 null，
+     * 叠加拦截器的 shouldSkip ⇒ 不注入任何条件。</p>
+     *
+     * <p>同样抽成 static 工厂，供单测复用生产判据（避免自证式测试）。</p>
+     */
+    static TenantLineHandler orgLineHandler() {
+        return new TenantLineHandler() {
+            @Override
+            public Expression getTenantId() {
+                Long orgId = OrgContextHolder.get();
+                return orgId == null ? null : new LongValue(orgId);
+            }
+
+            @Override
+            public String getTenantIdColumn() {
+                return "org_id";
+            }
+
+            @Override
+            public boolean ignoreTable(String tableName) {
+                // 白名单外一律不注入：组织维度只对少数单据头有意义
+                return !isOrgDimensionTable(tableName);
+            }
+        };
+    }
+
+    /**
+     * 分页插件 + 租户隔离插件 + 组织维度插件 + 数据权限插件
+     */
+    @Bean
+    public MybatisPlusInterceptor mybatisPlusInterceptor() {
+        MybatisPlusInterceptor interceptor = new MybatisPlusInterceptor();
+
+        // 全局租户隔离插件 — 自动为 SELECT/INSERT/UPDATE/DELETE 注入 tenant_id 过滤
+        // 使用增强版：租户不可解析（无会话线程）时跳过处理，不再注入字面量 tenant_id=null
+        // 注意：必须放在分页插件之前（MyBatis-Plus 官方要求的多插件顺序），
+        //      否则分页 count 语句不会注入 tenant_id，出现「total 含其它租户、records 只有本租户」的口径不一致
+        interceptor.addInnerInterceptor(new AiReadyTenantLineInnerInterceptor(tenantLineHandler()));
+
+        // 组织维度隔离插件（B7-2）— **紧随租户插件之后**：先租户、后组织，
+        // 组织条件只是在租户条件之上再收窄，绝不会放大可见范围。
+        // ⚠️ 只对 ORG_DIMENSION_TABLES 白名单内的表生效；上下文为空时不注入（旧行为不变）。
+        // 写路径（INSERT）刻意不注入，org_id 取自单据头 —— 见 OrgLineInnerInterceptor 类注释。
+        interceptor.addInnerInterceptor(new OrgLineInnerInterceptor(orgLineHandler()));
+
+        // 分页插件（放在租户/组织插件之后：count 语句同时带租户与组织条件，total 与 records 口径一致）
         //
         // maxLimit 是"单页兜底上限"：不设它时，前端传 size=999999 会被翻译成 LIMIT 999999、等同于放行全表。
         //

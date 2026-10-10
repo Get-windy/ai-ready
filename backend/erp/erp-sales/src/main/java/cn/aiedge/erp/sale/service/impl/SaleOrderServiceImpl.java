@@ -2,6 +2,7 @@ package cn.aiedge.erp.sale.service.impl;
 
 import cn.aiedge.base.audit.FieldChangeAuditRecorder;
 import cn.aiedge.base.audit.FieldChangeDiff;
+import cn.aiedge.base.org.OrgContextHolder;
 import cn.aiedge.base.sales.SaleOrderProvider.SaleOrderPickBrief;
 import cn.aiedge.base.workflow.facade.ApprovalFacade;
 import cn.aiedge.common.event.SaleOrderReadyForPickEvent;
@@ -155,7 +156,8 @@ public class SaleOrderServiceImpl extends ServiceImpl<SaleOrderMapper, SaleOrder
 
     @Override
     public Page<SaleOrderListDTO> pageOrders(Page<SaleOrder> page, Long tenantId, String orderNo,
-                                              Long customerId, Integer status, String startDate, String endDate) {
+                                              Long customerId, Integer status, String startDate, String endDate,
+                                              Long orgId) {
         // ⚠️ 这里**不能**用 `Map.of(...)`：`Map.of` 对 null 值直接抛 NPE，
         // 而 customerId / status 是可选筛选条件（不传就是 null）⇒
         // **不带这两个参数查订单列表必然 500**（2026-09-22 实机踩到：
@@ -170,7 +172,14 @@ public class SaleOrderServiceImpl extends ServiceImpl<SaleOrderMapper, SaleOrder
         LambdaQueryWrapper<SaleOrder> wrapper = buildQueryWrapper(tenantId, filters);
         wrapper.orderByDesc(SaleOrder::getCreateTime).orderByDesc(SaleOrder::getId);
 
-        Page<SaleOrder> result = page(page, wrapper);
+        // 组织维度筛选（B7-2，页内）：**只在本次分页查询期间**设置组织上下文，
+        // 由 OrgLineInnerInterceptor 给 erp_sale_order 注入 org_id = ?；
+        // orgId 为 null ⇒ OrgContextHolder.with(null) 是空操作 ⇒ 不注入任何组织条件（旧行为）。
+        // 上下文用 try-with-resources 自动还原，不落会话、不渗到同线程的后续请求。
+        Page<SaleOrder> result;
+        try (OrgContextHolder.Scope ignored = OrgContextHolder.with(orgId)) {
+            result = page(page, wrapper);
+        }
 
         // 批量查询往来单位名称
         Set<Long> customerIds = result.getRecords().stream()
@@ -254,6 +263,9 @@ public class SaleOrderServiceImpl extends ServiceImpl<SaleOrderMapper, SaleOrder
         order.setWarehouseId(dto.getWarehouseId());
         order.setSalesmanId(dto.getSalesmanId());
         order.setDeptId(dto.getDeptId());
+        // 组织维度（B7-2）：**只取自单据头字段**（控制器已按用户默认组织兜底，见 SaleOrderController#create）。
+        // 这里绝不读 OrgContextHolder —— 写路径的 org_id 不能被只读筛选上下文改写。
+        order.setOrgId(dto.getOrgId());
         order.setProductAmount(dto.getProductAmount());
         order.setDiscountAmount(dto.getDiscountAmount());
         // 促销引擎算出的两项优惠必须落库（否则 billAmount 里减了、列里却是 0，对账与毛利分析失真）
@@ -418,6 +430,10 @@ public class SaleOrderServiceImpl extends ServiceImpl<SaleOrderMapper, SaleOrder
         order.setWarehouseId(dto.getWarehouseId());
         order.setSalesmanId(dto.getSalesmanId());
         order.setDeptId(dto.getDeptId());
+        // 组织维度（B7-2）：仅在单据头显式带值时更新，避免未带该字段的局部更新把已有归属抹掉。
+        if (dto.getOrgId() != null) {
+            order.setOrgId(dto.getOrgId());
+        }
         order.setProductAmount(dto.getProductAmount());
         order.setDiscountAmount(dto.getDiscountAmount());
         // 促销引擎算出的两项优惠必须落库（否则 billAmount 里减了、列里却是 0，对账与毛利分析失真）
@@ -974,12 +990,36 @@ public class SaleOrderServiceImpl extends ServiceImpl<SaleOrderMapper, SaleOrder
     // 订单处理中心 - 多tab查询
     // ═══════════════════════════════════════════
 
+    /** 从 filters 取组织筛选（B7-2）；缺失/非数字时返回 null（= 不注入组织条件）。 */
+    private static Long orgIdOf(Map<String, Object> filters) {
+        if (filters == null) {
+            return null;
+        }
+        Object raw = filters.get("orgId");
+        if (raw instanceof Number number) {
+            return number.longValue();
+        }
+        if (raw instanceof String text && !text.isBlank()) {
+            try {
+                return Long.parseLong(text.trim());
+            } catch (NumberFormatException ignored) {
+                return null;
+            }
+        }
+        return null;
+    }
+
     @Override
     public Page<SaleOrderListDTO> orderCenterPageByDoc(Page<SaleOrder> page, Long tenantId, Map<String, Object> filters) {
         LambdaQueryWrapper<SaleOrder> wrapper = buildOrderCenterWrapper(tenantId, filters);
         wrapper.orderByDesc(SaleOrder::getOrderDate).orderByDesc(SaleOrder::getCreateTime).orderByDesc(SaleOrder::getId);
 
-        Page<SaleOrder> result = page(page, wrapper);
+        // 组织维度筛选（B7-2，页内）：与 pageOrders 同口径 —— 仅本次分页查询期间设置组织上下文，
+        // null 时不注入（旧行为）。上下文自动还原，不落会话。
+        Page<SaleOrder> result;
+        try (OrgContextHolder.Scope ignored = OrgContextHolder.with(orgIdOf(filters))) {
+            result = page(page, wrapper);
+        }
         Set<Long> customerIds = result.getRecords().stream().map(SaleOrder::getCustomerId).filter(Objects::nonNull).collect(Collectors.toSet());
         Map<Long, String> nameMap = batchGetCustomerNames(customerIds);
 
@@ -2278,6 +2318,8 @@ public class SaleOrderServiceImpl extends ServiceImpl<SaleOrderMapper, SaleOrder
         // 仓库
         dto.setWarehouseId(order.getWarehouseId());
         dto.setWarehouseName(order.getWarehouseName());
+        // 组织（B7-2）：列表「组织」列按 id 显示（名称由前端用已加载的组织下拉映射）
+        dto.setOrgId(order.getOrgId());
         // 收货信息
         dto.setReceiverName(order.getReceiverName());
         dto.setReceiverPhone(order.getReceiverPhone());

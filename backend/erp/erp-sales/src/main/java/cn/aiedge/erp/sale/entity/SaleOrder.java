@@ -39,6 +39,15 @@ public class SaleOrder {
     /** 租户ID */
     private Long tenantId;
 
+    /**
+     * 组织ID（sys_org.id，B7-2）。
+     *
+     * <p>业务发生单位 —— 在**单据头**上选（默认取用户 {@code sys_user_org.is_default} 的组织）。
+     * 可空：组织上下文为空时不参与过滤，行为与改造前一致。写入值由 {@code OrgAttributionResolver}
+     * 从单据头字段确定，**绝不**由组织上下文（只读筛选）盖章。</p>
+     */
+    private Long orgId;
+
     /** 单据编号 */
     private String orderNo;
 

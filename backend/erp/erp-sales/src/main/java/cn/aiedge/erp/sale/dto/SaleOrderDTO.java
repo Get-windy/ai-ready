@@ -32,6 +32,8 @@ public class SaleOrderDTO {
     private Long warehouseId;
     private Long salesmanId;
     private Long deptId;
+    /** 组织ID（单据头，B7-2）：用户在单据上选；未传时后端回退到用户默认组织 */
+    private Long orgId;
 
     // ═══ 金额 ═══
     private BigDecimal productAmount;

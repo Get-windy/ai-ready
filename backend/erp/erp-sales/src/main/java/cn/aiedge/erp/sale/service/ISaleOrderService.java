@@ -22,9 +22,14 @@ import org.springframework.web.multipart.MultipartFile;
  */
 public interface ISaleOrderService extends IService<SaleOrder> {
 
-    /** 分页查询订单（列表） */
+    /**
+     * 分页查询订单（列表）。
+     *
+     * @param orgId 组织筛选（B7-2，页内）：非空时仅返回该组织的订单；null 表示「全部组织」（旧行为）
+     */
     Page<SaleOrderListDTO> pageOrders(Page<SaleOrder> page, Long tenantId, String orderNo,
-                                       Long customerId, Integer status, String startDate, String endDate);
+                                       Long customerId, Integer status, String startDate, String endDate,
+                                       Long orgId);
 
     /** 获取订单详情（含子表数据） */
     SaleOrderDetailDTO getOrderDetail(Long id);

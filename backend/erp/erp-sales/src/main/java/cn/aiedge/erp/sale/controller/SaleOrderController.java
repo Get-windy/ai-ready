@@ -1,6 +1,7 @@
 package cn.aiedge.erp.sale.controller;
 
 import cn.aiedge.base.log.annotation.OperationLog;
+import cn.aiedge.base.org.OrgAttributionResolver;
 import cn.aiedge.common.result.ApiResponse;
 import cn.aiedge.erp.sale.dto.SaleLogisticsRemarkDTO;
 import cn.aiedge.erp.sale.dto.SaleOrderDTO;
@@ -36,6 +37,9 @@ public class SaleOrderController {
 
     private final ISaleOrderService saleOrderService;
 
+    /** 单据组织归属解析（B7-2）：单据头优先，未选时回退用户默认组织。 */
+    private final OrgAttributionResolver orgAttributionResolver;
+
     // ═══════════════════════════════════════════
     // 基础 CRUD
     // ═══════════════════════════════════════════
@@ -52,9 +56,10 @@ public class SaleOrderController {
             @RequestParam(required = false) Long customerId,
             @RequestParam(required = false) Integer status,
             @RequestParam(required = false) String startDate,
-            @RequestParam(required = false) String endDate) {
+            @RequestParam(required = false) String endDate,
+            @RequestParam(required = false) Long orgId) {
         Page<SaleOrder> page = new Page<>(pageNum, pageSize);
-        Page<SaleOrderListDTO> result = saleOrderService.pageOrders(page, tenantId, orderNo, customerId, status, startDate, endDate);
+        Page<SaleOrderListDTO> result = saleOrderService.pageOrders(page, tenantId, orderNo, customerId, status, startDate, endDate, orgId);
         return ApiResponse.ok(result);
     }
 
@@ -87,7 +92,19 @@ public class SaleOrderController {
     @SaCheckPermission("sale:order:create")
     @OperationLog(module = "销售订单管理", type = "CREATE", desc = "创建订单")
     public ApiResponse<Long> create(@RequestBody SaleOrderDTO dto) {
+        // 组织维度（B7-2）：单据头**显式选的组织优先**，未选时才回退到用户默认组织；
+        // 组织上下文（列表筛选）绝不参与 —— 见 OrgAttributionResolver。
+        dto.setOrgId(orgAttributionResolver.resolveBillOrg(dto.getOrgId(), currentUserId()));
         return ApiResponse.ok("创建成功", saleOrderService.createOrder(dto));
+    }
+
+    /** 当前登录用户 id；无会话（极少见）时返回 null，不影响单据创建。 */
+    private Long currentUserId() {
+        try {
+            return StpUtil.getLoginIdAsLong();
+        } catch (Exception ignored) {
+            return null;
+        }
     }
 
     @Operation(summary = "更新订单")
@@ -307,7 +324,8 @@ public class SaleOrderController {
             @RequestParam(required = false) String auditTimeEnd,
             @RequestParam(required = false) Integer printCount,
             @RequestParam(required = false) String isGift,
-            @RequestParam(required = false) String source) {
+            @RequestParam(required = false) String source,
+            @RequestParam(required = false) Long orgId) {
         Page<SaleOrder> page = new Page<>(pageNum, pageSize);
         Map<String, Object> filters = buildFilters(startDate, endDate, status, orderNo, customerId, salesmanId);
         if (orderDate != null) filters.put("orderDate", orderDate);
@@ -360,6 +378,9 @@ public class SaleOrderController {
         if (printCount != null) filters.put("printCount", printCount);
         if (isGift != null) filters.put("isGift", isGift);
         if (source != null) filters.put("orderSource", source);
+        // 组织维度（B7-2，页内筛选）：非空时由 Service 在本次查询期间设置组织上下文，
+        // 经 OrgLineInnerInterceptor 注入 org_id；为空则完全不注入（旧行为）。
+        if (orgId != null) filters.put("orgId", orgId);
         return ApiResponse.ok(saleOrderService.orderCenterPageByDoc(page, tenantId, filters));
     }
 

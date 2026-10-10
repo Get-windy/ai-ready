@@ -34,6 +34,11 @@ public class SaleOrderListDTO {
     private String salesmanName;
     private String deptName;
 
+    // 组织（B7-2：单据头组织；列表面板据此显示「组织」列）
+    private Long orgId;
+    /** 组织名称：由前端按已加载的组织树映射，后端不冗余查询 */
+    private String orgName;
+
     // 仓库(通过冗余字段获取)
     private Long warehouseId;
     private String warehouseName;

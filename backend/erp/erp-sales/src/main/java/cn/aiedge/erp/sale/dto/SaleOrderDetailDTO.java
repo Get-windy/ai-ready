@@ -26,6 +26,8 @@ public class SaleOrderDetailDTO {
     private Long warehouseId;
     private Long salesmanId;
     private Long deptId;
+    /** 组织ID（单据头，B7-2） */
+    private Long orgId;
 
     private BigDecimal productAmount;
     private BigDecimal discountAmount;
