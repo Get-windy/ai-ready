@@ -345,8 +345,10 @@ function handlePageConfigVisibleChange(key: string, v: boolean) { pageConfig[key
 function handlePageConfigEnterJumpChange(key: string, v: boolean) { pageConfig[key].enterJump = v; saveFormConfig() }
 async function loadFormConfig() {
   try {
-    const res: any = await userPageConfigApi.get(FORM_CONFIG_MODULE, 'form')
-    const cfg = res?.data || res
+    const raw = await userPageConfigApi.get(FORM_CONFIG_MODULE, 'form')
+    if (!raw) return
+    // 接口返回的是 JSON 字符串（与页面配置 save 端 JSON.stringify 对齐）
+    const cfg = typeof raw === 'string' ? JSON.parse(raw) : raw
     if (cfg?.fields) for (const k of Object.keys(cfg.fields)) { if (pageConfig[k]) pageConfig[k] = { ...pageConfig[k], ...cfg.fields[k] } }
     if (cfg?.defaults) {
       if (cfg.defaults.warehouseId !== undefined) formData.defaultWarehouseId = cfg.defaults.warehouseId
@@ -356,7 +358,7 @@ async function loadFormConfig() {
 }
 async function saveFormConfig() {
   const payload = { fields: Object.fromEntries(Object.entries(pageConfig).map(([k, v]) => [k, v])), defaults: { warehouseId: formData.defaultWarehouseId, sourceType: formData.defaultSourceType } }
-  try { await userPageConfigApi.save(FORM_CONFIG_MODULE, 'form', payload) } catch (e) { /* 忽略 */ }
+  try { await userPageConfigApi.save(FORM_CONFIG_MODULE, 'form', JSON.stringify(payload)) } catch (e) { /* 忽略 */ }
 }
 
 // ═══ 明细 ═══

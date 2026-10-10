@@ -39,7 +39,7 @@ export interface UseBillFormOptions {
   /** 显式模式（不指定则从路由推断） */
   mode?: 'create' | 'edit' | 'view'
   /** 需要加载的下拉选项类型（不指定则全部加载） */
-  optionTypes?: ('customers' | 'suppliers' | 'warehouses' | 'users' | 'products')[]
+  optionTypes?: ('customers' | 'suppliers' | 'warehouses' | 'users' | 'products' | 'partners')[]
   /** 明细行默认字段模板 */
   productDefaults?: Record<string, any>
   /** 基本信息字段变更回调 */
@@ -175,6 +175,8 @@ export function useBillForm(options: UseBillFormOptions) {
         warehouses: () => optionsApi.getWarehouses().catch(() => []),
         users: () => optionsApi.getUsers().catch(() => []),
         products: () => optionsApi.getProducts().catch(() => []),
+        // 通用「往来单位」（不区分客户/供应商），供「其他出库单」等页面
+        partners: () => optionsApi.getPartners?.().catch(() => []),
       }
       const results = await Promise.all(types.map(t => loaders[t]?.() ?? Promise.resolve([])))
       // 注意：这里是**整体替换**选项池。loadDetail 与 loadOptions 并发，

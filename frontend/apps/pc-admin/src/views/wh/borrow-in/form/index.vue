@@ -265,7 +265,7 @@ async function createWithStatus(data: any) {
 
 async function updateWithStatus(id: number, data: any) {
   const { status, ...payload } = data
-  const res: any = await borrowApi.update(id, { ...payload, status: 0 })
+  const res: any = await borrowApi.update({ ...payload, id, status: 0 })
   if (status >= 1) {
     const u = currentOperator()
     await borrowApi.post(id, u.id, u.name)

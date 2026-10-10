@@ -30,13 +30,6 @@
             >
               <ReloadOutlined /> 刷新
             </a-button>
-            <a-button
-              v-permission="'wms:event:execute'"
-              size="small"
-              @click="handleProcessPending"
-            >
-              <CaretRightOutlined /> 处理待发事件
-            </a-button>
             <span class="shortcut-hints">
               <span class="shortcut-hint"><kbd>F5</kbd> 刷新</span>
             </span>
@@ -262,7 +255,7 @@ import ErrorBoundary from '@/components/ErrorBoundary/ErrorBoundary.vue'
 import { eventApi, type WmsEventOutbox } from '@/api/wms/event'
 import { useWmsTable } from '@/composables/useWmsTable'
 import {
-  ReloadOutlined, SyncOutlined, EyeOutlined, CaretRightOutlined,
+  ReloadOutlined, SyncOutlined, EyeOutlined,
   WarningOutlined, InboxOutlined,
 } from '@ant-design/icons-vue'
 
@@ -345,17 +338,6 @@ async function handleRetry(record: WmsEventOutbox) {
     wms.fetchData()
   } catch (err: any) {
     message.error(err?.message || '重试失败')
-  }
-}
-
-// ── 处理待发事件 ──
-async function handleProcessPending() {
-  try {
-    await eventApi.processPending()
-    message.success('待发事件已开始处理')
-    wms.fetchData()
-  } catch (err: any) {
-    message.error(err?.message || '处理失败')
   }
 }
 

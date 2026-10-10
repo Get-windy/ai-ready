@@ -976,7 +976,7 @@ async function loadRiders() {
   if (riderOptions.value.length) return
   riderLoading.value = true
   try {
-    const res: any = await riderApi.list({ size: 500 })
+    const res: any = await riderApi.list({ pageSize: 500 })
     const list = res?.data?.data ?? res?.data ?? res ?? []
     riderOptions.value = (Array.isArray(list) ? list : list.records || []).map((r: any) => ({
       label: r.riderName || r.name || String(r.id),

@@ -372,6 +372,8 @@ const historyFunctionButtonConfig = ref<FunctionButtonSetting[]>(DEFAULT_HISTORY
 const uncheckedFunctionButtonConfig = ref<FunctionButtonSetting[]>(DEFAULT_UNCHECKED_FUNCTION_BUTTONS.map(f => ({ ...f })))
 
 const activeQueryFields = computed(() => activeTab.value === 'history' ? historyQueryConfig.value : uncheckedQueryConfig.value)
+/** 当前页签的功能按钮配置（传给 PageConfigPanel 的 functionButtonsConfig） */
+const functionButtonConfig = computed(() => activeTab.value === 'history' ? historyFunctionButtonConfig.value : uncheckedFunctionButtonConfig.value)
 const activePageConfigStorageKey = computed(() => `${PAGE_CONFIG_STORAGE_KEY}-${activeTab.value}`)
 
 function loadPageConfig() {

@@ -27,7 +27,7 @@
                   <a-button type="link" size="small" class="action-add-btn" @click="handleInsertItem(index)">
                     <PlusCircleOutlined />
                   </a-button>
-                  <a-button type="link" size="small" class="action-del-btn" @click="handleRemoveItem(index)">
+                  <a-button type="link" size="small" class="action-del-btn" @click="handleRemoveProduct(index)">
                     <MinusCircleOutlined />
                   </a-button>
                 </a-space>

@@ -508,7 +508,6 @@ function querySnapshot(): Record<string, any> {
 
 function applyQuerySnapshot(v: Record<string, any>) {
   Object.assign(query, v)
-  if (typeof quickDate !== 'undefined') quickDate.value = ''
   handleSearch()
 }
 

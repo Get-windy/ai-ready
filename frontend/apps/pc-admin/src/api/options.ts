@@ -62,6 +62,16 @@ function fetchParties(partnerType: 'customer' | 'supplier', pageSize = 500): Pro
     .then((res: any) => (res?.records || res?.data?.records || []).map(mapPartyOption))
 }
 
+/**
+ * 往来单位下拉候选（**不区分客户/供应商**，全部类型）。
+ * 供「其他出库单」等只需要一个通用「往来单位」选择的页面使用；
+ * 不传 partnerType 时后端按创建时间倒序返回各类型往来单位。
+ */
+function fetchAllParties(pageSize = 500): Promise<OptionItem[]> {
+  return request.get('/erp/md/customer/page', { params: { status: 'ENABLED', pageNum: 1, pageSize } })
+    .then((res: any) => (res?.records || res?.data?.records || []).map(mapPartyOption))
+}
+
 /** 商品 VO → 下拉项（商品编码/名称 + 成本/品牌/产地/型号/图片/重量/体积/保质期等） */
 function mapProductOption(p: any): OptionItem {
   return {
@@ -125,6 +135,11 @@ export const optionsApi = {
    */
   getCustomers(): Promise<OptionItem[]> {
     return fetchParties('customer')
+  },
+
+  /** 获取往来单位下拉列表（不区分客户/供应商，供「其他出库单」等通用往来单位场景） */
+  getPartners(): Promise<OptionItem[]> {
+    return fetchAllParties()
   },
 
   /** 获取字典选项（如付款方式、币种等） */

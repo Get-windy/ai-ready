@@ -554,7 +554,7 @@ async function openVersions(record: ModuleItem) {
   versionsVisible.value = true
   versionsLoading.value = true
   try {
-    const res: any = await moduleApi.versions(record.id)
+    const res: any = await moduleApi.versions({ moduleId: record.id })
     versions.value = res?.records || []
   } catch (e: any) {
     console.error('[模块列表] 加载版本记录失败', e)

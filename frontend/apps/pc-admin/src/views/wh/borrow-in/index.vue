@@ -107,7 +107,7 @@
                       v-model:value="returnDateRange"
                       size="small"
                       style="width: 100%"
-                      placeholder="预计还出时间"
+                      :placeholder="['预计还出时间', '预计还出时间']"
                       @change="handleReturnDateChange"
                     />
                   </div>

@@ -57,14 +57,14 @@
                     />
                     <a-input
                       v-else-if="qf.type === 'input'"
-                      v-model:value="search[key]"
+                      v-model:value="search[qf.key]"
                       :placeholder="qf.placeholder || qf.label"
                       allow-clear
                       size="small"
                     />
                     <a-select
                       v-else-if="qf.type === 'select'"
-                      v-model:value="search[key]"
+                      v-model:value="search[qf.key]"
                       size="small"
                       allow-clear
                       placeholder="全部"
@@ -75,7 +75,7 @@
                     </a-select>
                     <a-tree-select
                       v-else-if="qf.type === 'subject'"
-                      v-model:value="search[key]"
+                      v-model:value="search[qf.key]"
                       :tree-data="subjectTree"
                       :field-names="{ label: 'title', value: 'value', children: 'children' }"
                       show-search

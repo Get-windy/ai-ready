@@ -506,12 +506,14 @@ function cellText(c: DetailColumnConfig, r: any): string {
 const printView = computed(() => {
   const cols = printableColumns.value
   const columns = cols.map((c, i) => ({ key: `c${i}`, title: c.title, align: c.align }))
-  const rows = rows.value.map(r => {
+  // 注意：这里的 rows 是 useListPrint 返回的行数据 ref（见下方解构），
+  // 局部变量若也叫 rows 会在初始化时自引用（TDZ 报错），故改名 flatRows。
+  const flatRows = rows.value.map(r => {
     const out: Record<string, any> = {}
     cols.forEach((c, i) => { out[`c${i}`] = cellText(c, r) })
     return out
   })
-  return { columns, rows }
+  return { columns, rows: flatRows }
 })
 
 // ═══ 打印（结果集打印） ═══

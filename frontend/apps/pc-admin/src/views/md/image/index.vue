@@ -976,12 +976,12 @@ function handleSpaceDelete() {
 async function handleAutoMatch() {
   try {
     const res: any = await productImageApi.autoMatch(spaceQuery.matchType)
-    matchResult.value = {
+    Object.assign(matchResult, {
       total: res?.total || 0,
       matched: res?.matched || 0,
       ambiguous: res?.ambiguous || 0,
       unmatched: res?.unmatched || 0,
-    }
+    })
     matchResultOpen.value = true
     loadSpaceMaterials()
   } catch {

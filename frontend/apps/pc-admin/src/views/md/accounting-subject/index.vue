@@ -395,7 +395,7 @@ function handleSearch() {
   fetchList()
 }
 
-function handlePageChange(page: number, pageSize: number) {
+function handlePageChange({ page, pageSize }: { page: number; pageSize: number }) {
   pagination.current = page
   pagination.pageSize = pageSize
   syncPagedRows()

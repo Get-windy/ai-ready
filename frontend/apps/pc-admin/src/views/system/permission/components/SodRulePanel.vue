@@ -220,7 +220,7 @@ function roleName(roleId: number): string {
 async function loadRoles() {
   if (roleOptions.value.length) return
   try {
-    const res: any = await roleApi.getPage({ tenantId: userStore.tenantId, current: 1, size: 200 })
+    const res: any = await roleApi.getPage({ tenantId: userStore.tenantId, pageNum: 1, pageSize: 200 })
     const records = res?.records || []
     roleOptions.value = records.map((r: any) => ({ label: r.roleName, value: Number(r.id) }))
     roleNameMap.value = records.reduce((acc: Record<number, string>, r: any) => {

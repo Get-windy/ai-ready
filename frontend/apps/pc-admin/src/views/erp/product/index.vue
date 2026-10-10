@@ -377,7 +377,8 @@
           :width="36"
           :height="36"
           style="border-radius: 4px; object-fit: cover;"
-          :preview="{ mask: false }"
+          :preview="true"
+          :preview-mask="false"
           :fallback="BLANK_PX"
         />
         <span

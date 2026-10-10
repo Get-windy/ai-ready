@@ -675,7 +675,7 @@ async function loadAlerts() {
 
 async function loadChannels() {
   try {
-    const page: any = await channelApi.page({ current: 1, size: 100 })
+    const page: any = await channelApi.page({ pageNum: 1, pageSize: 100 })
     const records = page?.records || page?.data?.records || []
     channelOptions.value = records.map((c: any) => ({
       label: c.channelName,

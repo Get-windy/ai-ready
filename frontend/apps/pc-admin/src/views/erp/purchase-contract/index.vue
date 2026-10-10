@@ -559,9 +559,9 @@ const handleReset = () => {
   fetchData()
 }
 
-const handlePageChange = (page: { current: number; pageSize: number }) => {
-  pagination.current = page.current
-  pagination.pageSize = page.pageSize
+const handlePageChange = (page: number, pageSize: number) => {
+  pagination.current = page
+  pagination.pageSize = pageSize
   fetchData()
 }
 
