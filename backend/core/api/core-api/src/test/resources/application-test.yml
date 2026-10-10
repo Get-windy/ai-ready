@@ -17,7 +17,10 @@ spring:
   jpa:
     database-platform: org.hibernate.dialect.H2Dialect
     hibernate:
-      ddl-auto: create-drop
+      # 2026-10-10 审计复核（C4）：原为 create-drop。测试不应让 Hibernate 从实体反推建表 ——
+      # 那会掩盖真实 schema 的漂移（测试全绿但迁移是坏的）。本模块测试均为 Mockito 单测，
+      # 不依赖 Hibernate DDL，收为 none（与 application-dev/local/docker-test 同口径）。
+      ddl-auto: none
     show-sql: true
     properties:
       hibernate:

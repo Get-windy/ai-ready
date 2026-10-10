@@ -11,4 +11,13 @@ import org.springframework.stereotype.Service;
  */
 @Service
 public class MemberLevelServiceImpl extends ServiceImpl<MemberLevelMapper, MemberLevel> implements IMemberLevelService {
+
+    @Override
+    public long countUsedByLevelName(String levelName) {
+        if (levelName == null || levelName.isBlank()) {
+            return 0L;
+        }
+        Long used = baseMapper.countUsedByLevelName(levelName);
+        return used == null ? 0L : used;
+    }
 }

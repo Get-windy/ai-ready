@@ -2470,12 +2470,16 @@ public class SaleOrderServiceImpl extends ServiceImpl<SaleOrderMapper, SaleOrder
         }
 
         // 查询当前可用库存，填充到明细行（供前端查看）
+        BigDecimal stockUnitPrice = null;
         if (item.getProductId() != null && warehouseId != null) {
             try {
                 Stock stock = stockService.getStockDetail(item.getProductId(), warehouseId);
                 if (stock != null) {
                     item.setAvailableStock(stock.getAvailableQuantity());
                     item.setBookStock(stock.getQuantity());
+                    if (stock.getUnitPrice() != null && stock.getUnitPrice().signum() > 0) {
+                        stockUnitPrice = stock.getUnitPrice();
+                    }
                 }
             } catch (Exception e) {
                 log.warn("查询库存可用量失败: productId={}, warehouseId={}", item.getProductId(), warehouseId, e);
@@ -2500,7 +2504,13 @@ public class SaleOrderServiceImpl extends ServiceImpl<SaleOrderMapper, SaleOrder
             item.setPriceGradeCode("PG_" + (getCustomerGradeCode(customerId) != null ? getCustomerGradeCode(customerId) : "DEFAULT"));
         }
 
-        if (product != null) {
+        // 成本口径（审计 A3）：与出库侧 SaleOutboundServiceImpl.refreshStockSnapshotAndCost 统一 ——
+        // 优先取「该商品在该仓库的库存移动加权单价」(erp_stock.unit_price，上面已随库存一并查出)，
+        // 取不到（无库存行 / 单价为空或 0）再退回商品档案参考价。原先无条件取档案价，
+        // 导致订单级毛利与出库结转的实际成本是两套口径。取不到时保留原参考价、不置 0（0 会让毛利虚高）。
+        if (stockUnitPrice != null) {
+            item.setCostPrice(stockUnitPrice);
+        } else if (product != null) {
             item.setCostPrice(product.getCostPrice());
         }
         if (item.getQuantity() != null && item.getUnitPrice() != null) {

@@ -114,18 +114,4 @@ public interface SystemLogService extends IService<SystemLog> {
      * @return 删除记录数
      */
     Integer cleanLogs(int days);
-
-    /**
-     * 删除指定日志
-     * 
-     * @param id 日志ID
-     */
-    void deleteLog(Long id);
-
-    /**
-     * 批量删除日志
-     * 
-     * @param ids 日志ID列表
-     */
-    void batchDeleteLogs(List<Long> ids);
 }

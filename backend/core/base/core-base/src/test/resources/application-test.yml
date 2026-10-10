@@ -7,7 +7,9 @@ spring:
     password: test
   jpa:
     hibernate:
-      ddl-auto: create-drop
+      # 2026-10-10 审计复核（C4）：create-drop → none。本模块主代码无 @Entity，测试走 MyBatis，
+      # 该配置本就不产生任何建表；收为 none 与 dev/local/docker-test 同口径，避免误导。
+      ddl-auto: none
     show-sql: true
   h2:
     console:

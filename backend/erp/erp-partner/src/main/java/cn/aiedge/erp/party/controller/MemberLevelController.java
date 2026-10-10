@@ -64,6 +64,16 @@ public class MemberLevelController {
     @SaCheckPermission("party:member-level:delete")
     @DeleteMapping("/{id}")
     public Result<Boolean> delete(@PathVariable Long id) {
+        MemberLevel exist = memberLevelService.getById(id);
+        if (exist == null) {
+            return Result.fail("会员级别不存在");
+        }
+        // 引用保护（E3）：会员卡按级别名称关联（biz_party.member_level），被使用中不允许删除，
+        // 否则往来单位会指向一个已不存在的级别（悬空引用）。与客户等级删除同一范式。
+        long used = memberLevelService.countUsedByLevelName(exist.getLevelName());
+        if (used > 0) {
+            return Result.fail("该级别已被 " + used + " 个会员使用，请改用「停用」");
+        }
         return Result.ok(memberLevelService.removeById(id));
     }
 }

@@ -5,7 +5,8 @@ spring:
   datasource:
     url: jdbc:postgresql://localhost:5432/devdb?currentSchema=dms
     username: devuser
-    password: devuser123
+    # 与 dms-application.yml 同约定：口令不入库，由环境变量注入（本文件在 src/main 下会随包发布）
+    password: ${DB_PASSWORD}
   jpa:
     show-sql: true
 

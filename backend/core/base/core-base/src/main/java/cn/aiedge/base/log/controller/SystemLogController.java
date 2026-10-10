@@ -176,27 +176,11 @@ public class SystemLogController {
         return Result.ok(systemLogService.cleanLogs(days));
     }
 
-    /**
-     * 删除系统日志
-     */
-    @SaCheckPermission("log:oper:delete")
-    @DeleteMapping("/system/{id}")
-    @Operation(summary = "删除系统日志")
-    public Result<Void> deleteSystemLog(@PathVariable Long id) {
-        systemLogService.deleteLog(id);
-        return Result.ok();
-    }
-
-    /**
-     * 批量删除系统日志
-     */
-    @SaCheckPermission("log:oper:delete")
-    @DeleteMapping("/system/batch")
-    @Operation(summary = "批量删除系统日志")
-    public Result<Void> batchDeleteSystemLogs(@RequestBody List<Long> ids) {
-        systemLogService.batchDeleteLogs(ids);
-        return Result.ok();
-    }
+    // ⚠️ 2026-10-10 审计复核（B6）：原 `/system/{id}`（按 ID 删除单条）与 `/system/batch`（批量删除）
+    //    两个端点不接受保留天数、也不做任何下限校验 —— 可以删掉任意一条（含当天的）日志，
+    //    是日志侧唯一仍然「无约束可删」的入口（sys_oper_log 已在 service 层拦死任意删除，
+    //    其余清理端点均带保留天数下限）。日志属审计材料，删除只应发生在按保留期的受控清理中，
+    //    故移除这两个按 ID/批量删除的端点，清理只保留下面的 `/system/clean`（带下限）。
 
     // 辅助方法
     private String encodeFilename(String filename) throws IOException {

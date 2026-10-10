@@ -130,16 +130,4 @@ public class SystemLogServiceImpl extends ServiceImpl<SystemLogMapper, SystemLog
         log.info("清理历史日志完成，删除了{}条记录，保留{}天", deletedCount, days);
         return deletedCount;
     }
-
-    @Override
-    public void deleteLog(Long id) {
-        removeById(id);
-        log.info("删除日志记录: id={}", id);
-    }
-
-    @Override
-    public void batchDeleteLogs(List<Long> ids) {
-        removeBatchByIds(ids);
-        log.info("批量删除日志记录: count={}", ids.size());
-    }
 }
