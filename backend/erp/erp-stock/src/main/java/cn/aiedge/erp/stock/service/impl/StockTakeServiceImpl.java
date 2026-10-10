@@ -79,7 +79,7 @@ public class StockTakeServiceImpl extends ServiceImpl<StockTakeMapper, StockTake
                 .eq(q.getHandlerId() != null, StockTake::getHandlerId, q.getHandlerId())
                 .eq(q.getDeptId() != null, StockTake::getDeptId, q.getDeptId())
                 .orderByDesc(StockTake::getStockTakeDate)
-                .orderByDesc(StockTake::getCreateTime);
+                .orderByDesc(StockTake::getCreateTime).orderByDesc(StockTake::getId);
         if (StringUtils.hasText(q.getDateStart())) {
             wrapper.ge(StockTake::getStockTakeDate, LocalDate.parse(q.getDateStart()));
         }
@@ -112,7 +112,7 @@ public class StockTakeServiceImpl extends ServiceImpl<StockTakeMapper, StockTake
                 .like(StringUtils.hasText(query.getProductName()), StockTakeItem::getProductName, query.getProductName())
                 .like(StringUtils.hasText(query.getItemRemark()), StockTakeItem::getRemark, query.getItemRemark())
                 .eq(StringUtils.hasText(query.getLocation()), StockTakeItem::getLocation, query.getLocation())
-                .orderByDesc(StockTakeItem::getCreateTime);
+                .orderByDesc(StockTakeItem::getCreateTime).orderByDesc(StockTakeItem::getId);
         Page<StockTakeItem> itemPage = stockTakeItemMapper.selectPage(
                 new Page<>(query.getPageNum(), query.getPageSize()), itemWrapper);
 
@@ -167,7 +167,7 @@ public class StockTakeServiceImpl extends ServiceImpl<StockTakeMapper, StockTake
     public List<StockTakeItem> getItems(Long stockTakeId) {
         return stockTakeItemMapper.selectList(
                 new LambdaQueryWrapper<StockTakeItem>().eq(StockTakeItem::getStockTakeId, stockTakeId)
-                        .orderByAsc(StockTakeItem::getCreateTime));
+                        .orderByAsc(StockTakeItem::getCreateTime).orderByAsc(StockTakeItem::getId));
     }
 
     @Override

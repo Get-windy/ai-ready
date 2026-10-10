@@ -61,7 +61,7 @@ public class StockOverflowServiceImpl extends ServiceImpl<StockOverflowMapper, S
                 .eq(q.getStatus() != null, StockOverflow::getStatus, q.getStatus())
                 .eq(StringUtils.hasText(q.getSourceType()), StockOverflow::getSourceType, q.getSourceType())
                 .orderByDesc(StockOverflow::getOverflowDate)
-                .orderByDesc(StockOverflow::getCreateTime);
+                .orderByDesc(StockOverflow::getCreateTime).orderByDesc(StockOverflow::getId);
         if (StringUtils.hasText(q.getDateStart())) {
             wrapper.ge(StockOverflow::getOverflowDate, LocalDate.parse(q.getDateStart()));
         }
@@ -95,7 +95,7 @@ public class StockOverflowServiceImpl extends ServiceImpl<StockOverflowMapper, S
                 .in(StockOverflowItem::getOverflowId, docIds)
                 .like(StringUtils.hasText(query.getProductName()), StockOverflowItem::getProductName, query.getProductName())
                 .like(StringUtils.hasText(query.getItemRemark()), StockOverflowItem::getRemark, query.getItemRemark())
-                .orderByDesc(StockOverflowItem::getCreateTime);
+                .orderByDesc(StockOverflowItem::getCreateTime).orderByDesc(StockOverflowItem::getId);
         Page<StockOverflowItem> itemPage = overflowItemMapper.selectPage(
                 new Page<>(query.getPageNum(), query.getPageSize()), itemWrapper);
 
@@ -146,7 +146,7 @@ public class StockOverflowServiceImpl extends ServiceImpl<StockOverflowMapper, S
     public List<StockOverflowItem> getItems(Long overflowId) {
         return overflowItemMapper.selectList(
                 new LambdaQueryWrapper<StockOverflowItem>().eq(StockOverflowItem::getOverflowId, overflowId)
-                        .orderByAsc(StockOverflowItem::getCreateTime));
+                        .orderByAsc(StockOverflowItem::getCreateTime).orderByAsc(StockOverflowItem::getId));
     }
 
     @Override

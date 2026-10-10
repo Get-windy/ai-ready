@@ -45,7 +45,7 @@ public class StockReplenishmentServiceImpl extends ServiceImpl<StockReplenishmen
         wrapper.eq(priority != null, StockReplenishment::getPriority, priority)
                 .eq(status != null, StockReplenishment::getStatus, status)
                 .orderByAsc(StockReplenishment::getPriority)
-                .orderByDesc(StockReplenishment::getCreateTime);
+                .orderByDesc(StockReplenishment::getCreateTime).orderByDesc(StockReplenishment::getId);
         return this.page(new Page<>(pageNum, pageSize), wrapper);
     }
 

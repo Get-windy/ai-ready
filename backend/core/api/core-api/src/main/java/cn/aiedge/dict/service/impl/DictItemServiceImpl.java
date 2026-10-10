@@ -264,7 +264,7 @@ public class DictItemServiceImpl implements DictItemService {
             .like(StringUtils.hasText(itemText), DictItem::getItemText, itemText)
             .eq(StringUtils.hasText(status), DictItem::getStatus, status)
             .orderByAsc(DictItem::getSortOrder)
-            .orderByDesc(DictItem::getCreateTime);
+            .orderByDesc(DictItem::getCreateTime).orderByDesc(DictItem::getId);
 
         IPage<DictItem> pageResult = dictItemMapper.selectPage(new Page<>(page, pageSize), wrapper);
 

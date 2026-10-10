@@ -1112,7 +1112,7 @@ public class SupplierServiceImpl implements SupplierService {
             }
             w.last("ORDER BY " + field + ("asc".equalsIgnoreCase(q.getOrderDirection()) ? " ASC" : " DESC"));
         } else {
-            w.orderByDesc(Party::getCreateTime);
+            w.orderByDesc(Party::getCreateTime).orderByDesc(Party::getId);
         }
         return w;
     }

@@ -62,7 +62,7 @@ public class MarketingCampaignServiceImpl extends ServiceImpl<MarketingCampaignM
         if (departmentId != null) {
             wrapper.eq(MarketingCampaign::getDepartmentId, departmentId);
         }
-        wrapper.orderByDesc(MarketingCampaign::getCreateTime);
+        wrapper.orderByDesc(MarketingCampaign::getCreateTime).orderByDesc(MarketingCampaign::getId);
         return page(new Page<>(pageNum, pageSize), wrapper);
     }
 

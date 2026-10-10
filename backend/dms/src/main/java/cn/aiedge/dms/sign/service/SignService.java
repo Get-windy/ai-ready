@@ -210,7 +210,7 @@ public class SignService {
     public SignVO getByTaskId(Long taskId) {
         DmsSign sign = signMapper.selectOne(new LambdaQueryWrapper<DmsSign>()
                 .eq(DmsSign::getTaskId, taskId)
-                .orderByDesc(DmsSign::getCreateTime)
+                .orderByDesc(DmsSign::getCreateTime).orderByDesc(DmsSign::getId)
                 .last("LIMIT 1"));
         return sign == null ? null : toVOList(List.of(sign)).get(0);
     }

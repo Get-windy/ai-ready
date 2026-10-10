@@ -70,7 +70,7 @@
             </if>
             AND sr.deleted = 0
         </where>
-        ORDER BY sr.sort ASC, sr.create_time DESC
+        ORDER BY sr.sort ASC, sr.create_time DESC, sr.id DESC
     </select>
 
     <!-- 检查角色编码是否存在 -->

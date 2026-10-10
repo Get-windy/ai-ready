@@ -71,7 +71,7 @@ public class NotificationController {
         LambdaQueryWrapper<SysMessage> wrapper = new LambdaQueryWrapper<>();
         wrapper.eq(SysMessage::getReceiverId, userId)
                .eq(SysMessage::getMsgType, 2)
-               .orderByDesc(SysMessage::getCreateTime);
+               .orderByDesc(SysMessage::getCreateTime).orderByDesc(SysMessage::getId);
 
         // 通知类型 → businessType 过滤
         if (query.getType() != null) {

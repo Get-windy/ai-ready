@@ -48,14 +48,14 @@ public class QuotationServiceImpl extends ServiceImpl<QuotationMapper, Quotation
     @Override
     public Page<Quotation> pageList(String keyword, Long customerId, Long opportunityId, Integer status, Long salesPersonId, int pageNum, int pageSize) {
         LambdaQueryWrapper<Quotation> wrapper = buildQueryWrapper(keyword, customerId, opportunityId, status, salesPersonId);
-        wrapper.orderByDesc(Quotation::getCreateTime);
+        wrapper.orderByDesc(Quotation::getCreateTime).orderByDesc(Quotation::getId);
         return page(new Page<>(pageNum, pageSize), wrapper);
     }
 
     @Override
     public List<Quotation> exportList(String keyword, Long customerId, Long opportunityId, Integer status, Long salesPersonId) {
         LambdaQueryWrapper<Quotation> wrapper = buildQueryWrapper(keyword, customerId, opportunityId, status, salesPersonId);
-        wrapper.orderByDesc(Quotation::getCreateTime);
+        wrapper.orderByDesc(Quotation::getCreateTime).orderByDesc(Quotation::getId);
         return baseMapper.selectList(wrapper);
     }
 

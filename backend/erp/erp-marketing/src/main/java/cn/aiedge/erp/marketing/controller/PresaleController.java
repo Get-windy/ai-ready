@@ -45,7 +45,7 @@ public class PresaleController {
         if (status != null) {
             wrapper.eq(Presale::getStatus, status);
         }
-        wrapper.orderByAsc(Presale::getSort).orderByDesc(Presale::getCreateTime);
+        wrapper.orderByAsc(Presale::getSort).orderByDesc(Presale::getCreateTime).orderByDesc(Presale::getId);
         return Result.ok(presaleService.page(page, wrapper));
     }
 

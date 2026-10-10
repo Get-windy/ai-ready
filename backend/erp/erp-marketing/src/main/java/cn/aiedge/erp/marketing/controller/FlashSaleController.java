@@ -42,7 +42,7 @@ public class FlashSaleController {
         if (status != null) {
             wrapper.eq(FlashSale::getStatus, status);
         }
-        wrapper.orderByAsc(FlashSale::getSort).orderByDesc(FlashSale::getCreateTime);
+        wrapper.orderByAsc(FlashSale::getSort).orderByDesc(FlashSale::getCreateTime).orderByDesc(FlashSale::getId);
         return Result.ok(flashSaleService.page(page, wrapper));
     }
 

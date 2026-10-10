@@ -41,7 +41,7 @@ public class AddonRuleController {
         if (status != null) {
             wrapper.eq(AddonRule::getStatus, status);
         }
-        wrapper.orderByAsc(AddonRule::getSort).orderByDesc(AddonRule::getCreateTime);
+        wrapper.orderByAsc(AddonRule::getSort).orderByDesc(AddonRule::getCreateTime).orderByDesc(AddonRule::getId);
         return Result.ok(addonRuleService.page(page, wrapper));
     }
 

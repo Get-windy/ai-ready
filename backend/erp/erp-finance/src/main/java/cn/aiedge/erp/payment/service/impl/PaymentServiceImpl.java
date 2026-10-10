@@ -134,7 +134,7 @@ public class PaymentServiceImpl extends ServiceImpl<PaymentMapper, Payment> impl
                     .or().like(Payment::getPaymentAccount3, paymentAccount2)
                     .or().like(Payment::getPaymentAccount4, paymentAccount2));
         }
-        wrapper.orderByDesc(Payment::getCreateTime);
+        wrapper.orderByDesc(Payment::getCreateTime).orderByDesc(Payment::getId);
         return page(new Page<>(pageNum, pageSize), wrapper);
     }
 
@@ -180,7 +180,7 @@ public class PaymentServiceImpl extends ServiceImpl<PaymentMapper, Payment> impl
         if (settlementNo != null && !settlementNo.isEmpty()) {
             iw.eq(PaymentItem::getSettlementNo, settlementNo);
         }
-        iw.orderByDesc(PaymentItem::getCreateTime);
+        iw.orderByDesc(PaymentItem::getCreateTime).orderByDesc(PaymentItem::getId);
         Page<PaymentItem> itemPage = paymentItemMapper.selectPage(new Page<>(pageNum, pageSize), iw);
         List<Long> ids = itemPage.getRecords().stream()
                 .map(PaymentItem::getPaymentId)
@@ -268,7 +268,7 @@ public class PaymentServiceImpl extends ServiceImpl<PaymentMapper, Payment> impl
         if (status != null) {
             wrapper.eq(Payment::getStatus, status);
         }
-        wrapper.orderByDesc(Payment::getCreateTime);
+        wrapper.orderByDesc(Payment::getCreateTime).orderByDesc(Payment::getId);
         return baseMapper.selectList(wrapper);
     }
 

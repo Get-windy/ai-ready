@@ -64,7 +64,7 @@ public class UserServiceImpl extends ServiceImpl<UserMapper, SysUser> implements
                .eq(request.getStatus() != null, SysUser::getStatus, request.getStatus())
                .eq(request.getDeptId() != null, SysUser::getDeptId, request.getDeptId())
                .eq(request.getGender() != null, SysUser::getGender, request.getGender())
-               .orderByDesc(SysUser::getCreateTime);
+               .orderByDesc(SysUser::getCreateTime).orderByDesc(SysUser::getId);
 
         Page<SysUser> page = new Page<>(request.getPageNum(), request.getPageSize());
         Page<SysUser> result = page(page, wrapper);

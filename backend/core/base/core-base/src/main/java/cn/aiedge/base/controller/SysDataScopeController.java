@@ -41,7 +41,7 @@ public class SysDataScopeController {
         Page<SysDataScope> result = sysDataScopeService.page(page,
                 new com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper<SysDataScope>()
                         .eq(SysDataScope::getRoleId, roleId)
-                        .orderByDesc(SysDataScope::getCreateTime));
+                        .orderByDesc(SysDataScope::getCreateTime).orderByDesc(SysDataScope::getId));
         return Result.ok(result);
     }
 

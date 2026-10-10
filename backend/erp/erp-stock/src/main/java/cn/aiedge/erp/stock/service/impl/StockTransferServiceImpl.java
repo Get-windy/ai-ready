@@ -79,7 +79,7 @@ public class StockTransferServiceImpl extends ServiceImpl<StockTransferMapper, S
         wrapper.eq(q.getToWarehouseId() != null, StockTransfer::getToWarehouseId, q.getToWarehouseId());
         wrapper.ge(q.getStartDate() != null, StockTransfer::getBillDate, q.getStartDate());
         wrapper.le(q.getEndDate() != null, StockTransfer::getBillDate, q.getEndDate());
-        wrapper.orderByDesc(StockTransfer::getCreateTime);
+        wrapper.orderByDesc(StockTransfer::getCreateTime).orderByDesc(StockTransfer::getId);
         return this.page(new Page<>(q.getPageNum(), q.getPageSize()), wrapper);
     }
 
@@ -123,7 +123,7 @@ public class StockTransferServiceImpl extends ServiceImpl<StockTransferMapper, S
                 .in(StockTransferItem::getTransferId, docIds)
                 .like(hasText(q.getProductName()), StockTransferItem::getProductName, q.getProductName())
                 .like(hasText(q.getItemRemark()), StockTransferItem::getRemark, q.getItemRemark())
-                .orderByDesc(StockTransferItem::getCreateTime);
+                .orderByDesc(StockTransferItem::getCreateTime).orderByDesc(StockTransferItem::getId);
         Page<StockTransferItem> itemPage = stockTransferItemMapper.selectPage(
                 new Page<>(q.getPageNum(), q.getPageSize()), itemWrapper);
 
@@ -210,7 +210,7 @@ public class StockTransferServiceImpl extends ServiceImpl<StockTransferMapper, S
         wrapper.eq(q.getToWarehouseId() != null, StockTransfer::getToWarehouseId, q.getToWarehouseId());
         wrapper.ge(q.getStartDate() != null, StockTransfer::getBillDate, q.getStartDate());
         wrapper.le(q.getEndDate() != null, StockTransfer::getBillDate, q.getEndDate());
-        wrapper.orderByDesc(StockTransfer::getCreateTime);
+        wrapper.orderByDesc(StockTransfer::getCreateTime).orderByDesc(StockTransfer::getId);
         return this.baseMapper.selectList(wrapper);
     }
 
@@ -218,7 +218,7 @@ public class StockTransferServiceImpl extends ServiceImpl<StockTransferMapper, S
     public List<StockTransfer> listByFromWarehouseId(Long warehouseId) {
         return this.lambdaQuery()
                 .eq(StockTransfer::getFromWarehouseId, warehouseId)
-                .orderByDesc(StockTransfer::getCreateTime)
+                .orderByDesc(StockTransfer::getCreateTime).orderByDesc(StockTransfer::getId)
                 .list();
     }
 
@@ -226,7 +226,7 @@ public class StockTransferServiceImpl extends ServiceImpl<StockTransferMapper, S
     public List<StockTransfer> listByToWarehouseId(Long warehouseId) {
         return this.lambdaQuery()
                 .eq(StockTransfer::getToWarehouseId, warehouseId)
-                .orderByDesc(StockTransfer::getCreateTime)
+                .orderByDesc(StockTransfer::getCreateTime).orderByDesc(StockTransfer::getId)
                 .list();
     }
 

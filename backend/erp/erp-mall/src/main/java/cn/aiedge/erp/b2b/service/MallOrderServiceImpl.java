@@ -367,7 +367,7 @@ public class MallOrderServiceImpl implements MallOrderService {
         if (orderStatus != null && !orderStatus.isEmpty()) {
             wrapper.eq(ErpSaleOrderMall::getStatus, toErpStatus(orderStatus));
         }
-        wrapper.orderByDesc(ErpSaleOrderMall::getCreateTime);
+        wrapper.orderByDesc(ErpSaleOrderMall::getCreateTime).orderByDesc(ErpSaleOrderMall::getId);
 
         IPage<ErpSaleOrderMall> orderPage = erpSaleOrderMapper.selectPage(new Page<>(page, size), wrapper);
 

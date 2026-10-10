@@ -128,9 +128,11 @@
             <when test="q.sortField == 'partyName' and q.sortOrder == 'desc'">ORDER BY p.party_name DESC</when>
             <when test="q.sortField == 'partyName'">ORDER BY p.party_name ASC</when>
             <!-- 「新增时间」排序按建档时间：同步进来的客户 create_time 是导入时刻，
-                 用它会排出"导入批次"顺序而非建档顺序（2026-10-05 修） -->
-            <when test="q.sortField == 'createTime' and q.sortOrder == 'desc'">ORDER BY COALESCE(p.establish_time, p.create_time) DESC</when>
-            <when test="q.sortField == 'createTime'">ORDER BY COALESCE(p.establish_time, p.create_time) ASC</when>
+                 用它会排出"导入批次"顺序而非建档顺序（2026-10-05 修）
+                 次级键 id 兜底：establish_time 是天粒度，同一天必然大量并列，
+                 只按它分页会翻页重复/漏行（2026-10-06 修） -->
+            <when test="q.sortField == 'createTime' and q.sortOrder == 'desc'">ORDER BY COALESCE(p.establish_time, p.create_time) DESC, p.id DESC</when>
+            <when test="q.sortField == 'createTime'">ORDER BY COALESCE(p.establish_time, p.create_time) ASC, p.id ASC</when>
             <otherwise>ORDER BY p.party_code ASC</otherwise>
         </choose>
     </select>

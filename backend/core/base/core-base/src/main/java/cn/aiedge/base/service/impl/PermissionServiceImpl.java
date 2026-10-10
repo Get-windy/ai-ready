@@ -48,7 +48,7 @@ public class PermissionServiceImpl extends ServiceImpl<PermissionMapper, SysPerm
                .eq(request.getStatus() != null, SysPermission::getStatus, request.getStatus())
                .eq(request.getParentId() != null, SysPermission::getParentId, request.getParentId())
                .orderByAsc(SysPermission::getSort)
-               .orderByDesc(SysPermission::getCreateTime);
+               .orderByDesc(SysPermission::getCreateTime).orderByDesc(SysPermission::getId);
 
         Page<SysPermission> page = new Page<>(request.getPageNum(), request.getPageSize());
         Page<SysPermission> result = page(page, wrapper);

@@ -228,7 +228,7 @@ public class SyncConfigServiceImpl implements SyncConfigService {
         Long tenantId = getCurrentTenantId();
         LambdaQueryWrapper<SyncDataSourceConfig> wrapper = Wrappers.lambdaQuery();
         wrapper.eq(SyncDataSourceConfig::getTenantId, tenantId);
-        wrapper.orderByDesc(SyncDataSourceConfig::getCreateTime);
+        wrapper.orderByDesc(SyncDataSourceConfig::getCreateTime).orderByDesc(SyncDataSourceConfig::getId);
         return configMapper.selectList(wrapper);
     }
 

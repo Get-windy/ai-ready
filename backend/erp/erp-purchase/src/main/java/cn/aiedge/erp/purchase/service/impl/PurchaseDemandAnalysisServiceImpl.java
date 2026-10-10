@@ -278,7 +278,7 @@ public class PurchaseDemandAnalysisServiceImpl
             queryWrapper.eq(PurchaseDemand::getPriority, priority);
         }
         
-        queryWrapper.orderByDesc(PurchaseDemand::getCreateTime);
+        queryWrapper.orderByDesc(PurchaseDemand::getCreateTime).orderByDesc(PurchaseDemand::getId);
         
         return this.page(page, queryWrapper);
     }
@@ -954,7 +954,7 @@ public class PurchaseDemandAnalysisServiceImpl
             );
         }
         
-        queryWrapper.orderByDesc(PurchaseDemand::getCreateTime);
+        queryWrapper.orderByDesc(PurchaseDemand::getCreateTime).orderByDesc(PurchaseDemand::getId);
         
         return this.list(queryWrapper);
     }

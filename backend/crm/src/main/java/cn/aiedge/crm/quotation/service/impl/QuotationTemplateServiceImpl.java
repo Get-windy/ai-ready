@@ -48,7 +48,7 @@ public class QuotationTemplateServiceImpl extends ServiceImpl<QuotationTemplateM
         if (customerId != null) {
             wrapper.eq(QuotationTemplate::getCustomerId, customerId);
         }
-        wrapper.orderByDesc(QuotationTemplate::getCreateTime);
+        wrapper.orderByDesc(QuotationTemplate::getCreateTime).orderByDesc(QuotationTemplate::getId);
         return page(new Page<>(pageNum, pageSize), wrapper);
     }
 

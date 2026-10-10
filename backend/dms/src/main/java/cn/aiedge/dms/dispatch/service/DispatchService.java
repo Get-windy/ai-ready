@@ -653,7 +653,7 @@ public class DispatchService {
 
         List<DmsTask> pendingTasks = taskMapper.selectList(new LambdaQueryWrapper<DmsTask>()
                 .eq(DmsTask::getStatus, DmsConstants.TASK_PENDING)
-                .orderByAsc(DmsTask::getCreateTime)
+                .orderByAsc(DmsTask::getCreateTime).orderByAsc(DmsTask::getId)
                 .last("LIMIT " + maxTasks));
         result.setTaskCount(pendingTasks.size());
 

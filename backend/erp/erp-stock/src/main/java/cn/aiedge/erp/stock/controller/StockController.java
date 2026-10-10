@@ -116,7 +116,7 @@ public class StockController {
         if (StringUtils.hasText(keyword)) {
             wrapper.and(w -> w.like("product_code", keyword).or().like("product_name", keyword));
         }
-        wrapper.orderByDesc("create_time");
+        wrapper.orderByDesc("create_time").orderByDesc("id");
         return Result.ok(stockService.page(new Page<>(pageNum, pageSize), wrapper));
     }
 

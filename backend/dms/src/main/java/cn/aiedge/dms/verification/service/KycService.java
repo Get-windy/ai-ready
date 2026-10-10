@@ -83,7 +83,7 @@ public class KycService {
                         q.getStartDate() != null ? q.getStartDate().atStartOfDay() : null)
                 .le(q.getEndDate() != null, DmsRiderVerification::getCreateTime,
                         q.getEndDate() != null ? LocalDateTime.of(q.getEndDate(), LocalTime.MAX) : null)
-                .orderByDesc(DmsRiderVerification::getCreateTime);
+                .orderByDesc(DmsRiderVerification::getCreateTime).orderByDesc(DmsRiderVerification::getId);
 
         // 手机号需回查 dms_rider（台账只存姓名快照）
         if (hasText(q.getRiderPhone())) {

@@ -72,7 +72,7 @@ public class StockAssembleServiceImpl extends ServiceImpl<StockAssembleMapper, S
         if (StrUtil.isNotBlank(query.getDateEnd())) {
             wrapper.le(StockAssemble::getAssembleDate, LocalDate.parse(query.getDateEnd()).atTime(LocalTime.MAX));
         }
-        wrapper.orderByDesc(StockAssemble::getCreateTime);
+        wrapper.orderByDesc(StockAssemble::getCreateTime).orderByDesc(StockAssemble::getId);
         return this.page(new Page<>(query.getPageNum(), query.getPageSize()), wrapper);
     }
 

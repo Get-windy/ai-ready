@@ -60,7 +60,7 @@ public class StockAlertConfigServiceImpl extends ServiceImpl<StockAlertConfigMap
         if (active != null) {
             wrapper.eq(StockAlertConfig::getActive, active);
         }
-        wrapper.orderByDesc(StockAlertConfig::getCreateTime);
+        wrapper.orderByDesc(StockAlertConfig::getCreateTime).orderByDesc(StockAlertConfig::getId);
         return page(new Page<>(pageNum, pageSize), wrapper);
     }
 

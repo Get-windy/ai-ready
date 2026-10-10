@@ -132,7 +132,7 @@ public class QualityDefectHandleServiceImpl implements QualityDefectHandleServic
         if (createTimeEnd != null && !createTimeEnd.isEmpty()) {
             wrapper.le(QualityDefectHandle::getCreateTime, LocalDateTime.parse(createTimeEnd + "T23:59:59"));
         }
-        wrapper.orderByDesc(QualityDefectHandle::getCreateTime);
+        wrapper.orderByDesc(QualityDefectHandle::getCreateTime).orderByDesc(QualityDefectHandle::getId);
 
         Page<QualityDefectHandle> page = mapper.selectPage(new Page<>(pageNum, pageSize), wrapper);
         return PageResult.of(page.getRecords(), page.getTotal(), pageNum, pageSize);

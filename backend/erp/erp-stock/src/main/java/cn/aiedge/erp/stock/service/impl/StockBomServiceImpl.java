@@ -51,7 +51,7 @@ public class StockBomServiceImpl extends ServiceImpl<StockBomMapper, StockBom> i
                 .like(productName != null && !productName.trim().isEmpty(), StockBom::getProductName, productName)
                 .eq(bomType != null, StockBom::getBomType, bomType)
                 .eq(status != null, StockBom::getStatus, status)
-                .orderByDesc(StockBom::getCreateTime);
+                .orderByDesc(StockBom::getCreateTime).orderByDesc(StockBom::getId);
         return this.page(new Page<>(pageNum, pageSize), wrapper);
     }
 

@@ -117,7 +117,7 @@ public class AgentServiceImpl extends ServiceImpl<AgentMapper, Agent>
         wrapper.eq(Agent::getTenantId, tenantId)
                 .like(agentName != null, Agent::getAgentName, agentName)
                 .eq(status != null, Agent::getStatus, status)
-                .orderByDesc(Agent::getCreateTime);
+                .orderByDesc(Agent::getCreateTime).orderByDesc(Agent::getId);
         return page(page, wrapper);
     }
 

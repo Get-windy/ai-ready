@@ -412,7 +412,7 @@ public class VerificationService {
         List<DmsPositionVerification> recentRecords = positionVerificationMapper.selectList(
                 new LambdaQueryWrapper<DmsPositionVerification>()
                         .eq(DmsPositionVerification::getBindingId, bindingId)
-                        .orderByDesc(DmsPositionVerification::getCreateTime)
+                        .orderByDesc(DmsPositionVerification::getCreateTime).orderByDesc(DmsPositionVerification::getId)
                         .last("LIMIT " + Math.max(1, consecutiveThreshold))
         );
 
@@ -586,7 +586,7 @@ public class VerificationService {
         List<DmsVerificationAlert> alerts = alertMapper.selectList(
                 new LambdaQueryWrapper<DmsVerificationAlert>()
                         .eq(DmsVerificationAlert::getBindingId, id)
-                        .orderByDesc(DmsVerificationAlert::getCreateTime)
+                        .orderByDesc(DmsVerificationAlert::getCreateTime).orderByDesc(DmsVerificationAlert::getId)
         );
 
         BindingDetailVO vo = new BindingDetailVO();
@@ -614,7 +614,7 @@ public class VerificationService {
                                 q.getStartDate() != null ? q.getStartDate().atStartOfDay() : null)
                         .le(q.getEndDate() != null, DmsVerificationAlert::getCreateTime,
                                 q.getEndDate() != null ? LocalDateTime.of(q.getEndDate(), LocalTime.MAX) : null)
-                        .orderByDesc(DmsVerificationAlert::getCreateTime)
+                        .orderByDesc(DmsVerificationAlert::getCreateTime).orderByDesc(DmsVerificationAlert::getId)
         );
     }
 
@@ -657,7 +657,7 @@ public class VerificationService {
         return positionVerificationMapper.selectPage(pageParam,
                 new LambdaQueryWrapper<DmsPositionVerification>()
                         .eq(bindingId != null, DmsPositionVerification::getBindingId, bindingId)
-                        .orderByDesc(DmsPositionVerification::getCreateTime)
+                        .orderByDesc(DmsPositionVerification::getCreateTime).orderByDesc(DmsPositionVerification::getId)
         );
     }
 

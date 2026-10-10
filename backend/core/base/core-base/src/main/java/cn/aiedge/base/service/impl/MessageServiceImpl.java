@@ -300,7 +300,7 @@ public class MessageServiceImpl extends ServiceImpl<SysMessageMapper, SysMessage
         // wrapper.eq(SysMessage::getTenantId, StpKit.getTenantId())
         // 暂时使用固定租户ID
         wrapper.eq(SysMessage::getTenantId, 1L)
-               .orderByDesc(SysMessage::getCreateTime);
+               .orderByDesc(SysMessage::getCreateTime).orderByDesc(SysMessage::getId);
 
         return messageMapper.selectPage(page, wrapper);
     }

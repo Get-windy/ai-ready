@@ -52,14 +52,14 @@ public class ContractServiceImpl extends ServiceImpl<ContractMapper, Contract> i
     @Override
     public Page<Contract> pageList(String keyword, Long customerId, Long opportunityId, Integer status, Integer contractType, Long salesPersonId, int pageNum, int pageSize) {
         LambdaQueryWrapper<Contract> wrapper = buildQueryWrapper(keyword, customerId, opportunityId, status, contractType, salesPersonId);
-        wrapper.orderByDesc(Contract::getCreateTime);
+        wrapper.orderByDesc(Contract::getCreateTime).orderByDesc(Contract::getId);
         return page(new Page<>(pageNum, pageSize), wrapper);
     }
 
     @Override
     public List<Contract> exportList(String keyword, Long customerId, Long opportunityId, Integer status, Integer contractType, Long salesPersonId) {
         LambdaQueryWrapper<Contract> wrapper = buildQueryWrapper(keyword, customerId, opportunityId, status, contractType, salesPersonId);
-        wrapper.orderByDesc(Contract::getCreateTime);
+        wrapper.orderByDesc(Contract::getCreateTime).orderByDesc(Contract::getId);
         return baseMapper.selectList(wrapper);
     }
 

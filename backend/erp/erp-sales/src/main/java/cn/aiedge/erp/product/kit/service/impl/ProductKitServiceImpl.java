@@ -50,7 +50,7 @@ public class ProductKitServiceImpl extends ServiceImpl<ProductKitMapper, Product
         if (status != null) {
             wrapper.eq(ProductKit::getStatus, status);
         }
-        wrapper.orderByDesc(ProductKit::getCreateTime);
+        wrapper.orderByDesc(ProductKit::getCreateTime).orderByDesc(ProductKit::getId);
         return page(new Page<>(pageNum, pageSize), wrapper);
     }
 

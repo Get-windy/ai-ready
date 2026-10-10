@@ -65,7 +65,7 @@ public class PrePaymentServiceImpl extends ServiceImpl<PrePaymentMapper, PrePaym
         if (status != null && !status.isEmpty()) {
             wrapper.eq(PrePayment::getStatus, status);
         }
-        wrapper.orderByDesc(PrePayment::getCreateTime);
+        wrapper.orderByDesc(PrePayment::getCreateTime).orderByDesc(PrePayment::getId);
         return page(new Page<>(pageNum, pageSize), wrapper);
     }
 
@@ -100,7 +100,7 @@ public class PrePaymentServiceImpl extends ServiceImpl<PrePaymentMapper, PrePaym
         if (query.getDateEnd() != null) {
             wrapper.le(PrePayment::getPaymentDate, query.getDateEnd());
         }
-        wrapper.orderByDesc(PrePayment::getPaymentDate).orderByDesc(PrePayment::getCreateTime);
+        wrapper.orderByDesc(PrePayment::getPaymentDate).orderByDesc(PrePayment::getCreateTime).orderByDesc(PrePayment::getId);
         return page(new Page<>(pageNum, pageSize), wrapper);
     }
 

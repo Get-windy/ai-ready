@@ -315,7 +315,7 @@ public class SysRoleServiceImpl extends ServiceImpl<SysRoleMapper, SysRole>
         wrapper.eq(SysRole::getTenantId, tenantId)
                 .like(roleName != null, SysRole::getRoleName, roleName)
                 .eq(status != null, SysRole::getStatus, status)
-                .orderByDesc(SysRole::getCreateTime);
+                .orderByDesc(SysRole::getCreateTime).orderByDesc(SysRole::getId);
         return page(page, wrapper);
     }
 

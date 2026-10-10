@@ -84,7 +84,7 @@ public class PricingController {
         QueryWrapper<PriceMemory> wrapper = new QueryWrapper<PriceMemory>().eq("deleted", 0);
         if (productId != null) wrapper.eq("product_id", productId);
         if (customerId != null) wrapper.eq("customer_id", customerId);
-        wrapper.orderByDesc("create_time");
+        wrapper.orderByDesc("create_time").orderByDesc("id");
         return Result.ok(priceMemoryMapper.selectPage(new Page<>(pageNum, pageSize), wrapper));
     }
 

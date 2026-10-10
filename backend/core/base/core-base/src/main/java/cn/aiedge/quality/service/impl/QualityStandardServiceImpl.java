@@ -51,7 +51,7 @@ public class QualityStandardServiceImpl implements QualityStandardService {
         wrapper.like(hasText(standardName), QualityStandard::getStandardName, standardName);
         wrapper.eq(inspectionType != null && !inspectionType.isEmpty(), QualityStandard::getInspectionType, inspectionType);
         wrapper.eq(status != null, QualityStandard::getStatus, status);
-        wrapper.orderByDesc(QualityStandard::getCreateTime);
+        wrapper.orderByDesc(QualityStandard::getCreateTime).orderByDesc(QualityStandard::getId);
 
         Page<QualityStandard> page = mapper.selectPage(new Page<>(pageNum, pageSize), wrapper);
         return PageResult.of(page.getRecords(), page.getTotal(), pageNum, pageSize);

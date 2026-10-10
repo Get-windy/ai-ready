@@ -82,7 +82,7 @@ public class PayableServiceImpl implements PayableService {
         if (StringUtils.hasText(status)) {
             wrapper.eq(Payable::getStatus, status);
         }
-        wrapper.orderByDesc(Payable::getCreateTime);
+        wrapper.orderByDesc(Payable::getCreateTime).orderByDesc(Payable::getId);
 
         Page<Payable> entityPage = payableMapper.selectPage(new Page<>(page.getCurrent(), page.getSize()), wrapper);
         Page<PayableDTO> dtoPage = new Page<>(entityPage.getCurrent(), entityPage.getSize(), entityPage.getTotal());
@@ -186,7 +186,7 @@ public class PayableServiceImpl implements PayableService {
         if (StringUtils.hasText(status)) {
             wrapper.eq(Payable::getStatus, status);
         }
-        wrapper.orderByDesc(Payable::getCreateTime);
+        wrapper.orderByDesc(Payable::getCreateTime).orderByDesc(Payable::getId);
 
         List<Payable> entities = payableMapper.selectList(wrapper);
         return entities.stream().map(this::toDTO).collect(Collectors.toList());

@@ -277,7 +277,7 @@ public class MallAdminServiceImpl implements MallAdminService {
             wrapper.eq(ShopUser::getCustomerLevel, gradeName);
         }
 
-        wrapper.orderByDesc(ShopUser::getCreateTime);
+        wrapper.orderByDesc(ShopUser::getCreateTime).orderByDesc(ShopUser::getId);
         Page<ShopUser> page = shopUserMapper.selectPage(new Page<>(pageNum, pageSize), wrapper);
 
         // 回填「**本店**视角"的两个状态：
@@ -659,7 +659,7 @@ public class MallAdminServiceImpl implements MallAdminService {
         if (isNotBlank(visibleStatus)) {
             wrapper.eq(ErpProductMall::getVisibleStatus, visibleStatus.trim());
         }
-        wrapper.orderByDesc(ErpProductMall::getCreateTime);
+        wrapper.orderByDesc(ErpProductMall::getCreateTime).orderByDesc(ErpProductMall::getId);
         return erpProductMallMapper.selectPage(new Page<>(pageNum, pageSize), wrapper);
     }
 
@@ -991,7 +991,7 @@ public class MallAdminServiceImpl implements MallAdminService {
                     .or().like(ErpSaleOrderMall::getCustomerName, keyword)
                     .or().like(ErpSaleOrderMall::getConsignee, keyword));
         }
-        wrapper.orderByDesc(ErpSaleOrderMall::getCreateTime);
+        wrapper.orderByDesc(ErpSaleOrderMall::getCreateTime).orderByDesc(ErpSaleOrderMall::getId);
         return erpSaleOrderMapper.selectPage(new Page<>(pageNum, pageSize), wrapper);
     }
 

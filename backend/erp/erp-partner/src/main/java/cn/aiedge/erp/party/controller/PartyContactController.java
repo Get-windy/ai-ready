@@ -48,7 +48,7 @@ public class PartyContactController {
         wrapper.eq(partyId != null, "party_id", partyId)
                .like(contactName != null && !contactName.isEmpty(), "contact_name", contactName)
                .eq("deleted", 0)
-               .orderByDesc("create_time");
+               .orderByDesc("create_time").orderByDesc("id");
 
         IPage<PartyContact> result = partyContactService.page(page, wrapper);
 
@@ -71,7 +71,7 @@ public class PartyContactController {
                 new QueryWrapper<PartyContact>()
                         .eq("party_id", partyId)
                         .eq("deleted", 0)
-                        .orderByAsc("is_primary").orderByDesc("create_time"));
+                        .orderByAsc("is_primary").orderByDesc("create_time").orderByDesc("id"));
         return Result.ok(convertWithPerson(contacts));
     }
 

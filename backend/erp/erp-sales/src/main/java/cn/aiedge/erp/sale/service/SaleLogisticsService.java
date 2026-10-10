@@ -492,7 +492,7 @@ public class SaleLogisticsService {
         return notifyMapper.selectPage(new Page<>(current, size), new LambdaQueryWrapper<ShipmentNotify>()
                 .eq(status != null, ShipmentNotify::getStatus, status)
                 .like(StringUtils.hasText(orderNo), ShipmentNotify::getOrderNo, orderNo)
-                .orderByDesc(ShipmentNotify::getCreateTime));
+                .orderByDesc(ShipmentNotify::getCreateTime).orderByDesc(ShipmentNotify::getId));
     }
 
     /**

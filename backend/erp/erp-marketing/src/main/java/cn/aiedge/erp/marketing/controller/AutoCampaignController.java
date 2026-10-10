@@ -182,7 +182,7 @@ public class AutoCampaignController {
         if (result != null && !result.isEmpty()) w.eq(AutoCampaignLog::getResult, result);
         if (memberName != null && !memberName.isEmpty()) w.like(AutoCampaignLog::getMemberName, memberName);
         if (triggerType != null && !triggerType.isEmpty()) w.eq(AutoCampaignLog::getTriggerType, triggerType);
-        w.orderByDesc(AutoCampaignLog::getCreateTime);
+        w.orderByDesc(AutoCampaignLog::getCreateTime).orderByDesc(AutoCampaignLog::getId);
         IPage<AutoCampaignLog> page = logMapper.selectPage(new Page<>(pageNum, pageSize), w);
         for (AutoCampaignLog row : page.getRecords()) {
             row.setMobile(DesensitizeUtils.mobile(row.getMobile()));

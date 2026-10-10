@@ -104,7 +104,7 @@ public class SalePreOrderServiceImpl extends ServiceImpl<SalePreOrderMapper, Sal
                     + "AND i.product_attribute = {0}", productAttribute);
         }
 
-        wrapper.orderByDesc(SalePreOrder::getCreateTime);
+        wrapper.orderByDesc(SalePreOrder::getCreateTime).orderByDesc(SalePreOrder::getId);
         return page(new Page<>(pageNum, pageSize), wrapper);
     }
 

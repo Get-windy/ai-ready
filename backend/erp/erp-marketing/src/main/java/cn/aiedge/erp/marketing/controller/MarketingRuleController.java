@@ -35,7 +35,7 @@ public class MarketingRuleController {
                 .eq("deleted", 0);
         if (ruleType != null) wrapper.eq("rule_type", ruleType);
         if (status != null) wrapper.eq("status", status);
-        wrapper.orderByDesc("create_time");
+        wrapper.orderByDesc("create_time").orderByDesc("id");
         return Result.ok(ruleService.page(page, wrapper));
     }
 

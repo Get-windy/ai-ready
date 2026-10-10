@@ -39,7 +39,7 @@ public class GroupBuyController {
             @RequestParam(defaultValue = "1") Integer pageNum,
             @RequestParam(defaultValue = "20") Integer pageSize) {
         return Result.ok(activityService.page(new Page<>(pageNum, pageSize),
-                new QueryWrapper<GroupBuyActivity>().eq("deleted", 0).orderByDesc("create_time")));
+                new QueryWrapper<GroupBuyActivity>().eq("deleted", 0).orderByDesc("create_time").orderByDesc("id")));
     }
 
     @Operation(summary = "商城拼团 →「拼团活动」Tab（9 列，含开团/成功团个数）")

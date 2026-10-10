@@ -84,7 +84,7 @@ public class PurchaseInboundServiceImpl extends ServiceImpl<PurchaseInboundMappe
         if (status != null) {
             wrapper.eq(PurchaseInbound::getStatus, status);
         }
-        wrapper.orderByDesc(PurchaseInbound::getCreateTime);
+        wrapper.orderByDesc(PurchaseInbound::getCreateTime).orderByDesc(PurchaseInbound::getId);
         return page(new Page<>(pageNum, pageSize), wrapper);
     }
 
@@ -120,7 +120,7 @@ public class PurchaseInboundServiceImpl extends ServiceImpl<PurchaseInboundMappe
         wrapper.eq(q.getWarehouseId() != null, PurchaseInbound::getWarehouseId, q.getWarehouseId());
         wrapper.ge(q.getStartDate() != null, PurchaseInbound::getInboundDate, q.getStartDate());
         wrapper.le(q.getEndDate() != null, PurchaseInbound::getInboundDate, q.getEndDate());
-        wrapper.orderByDesc(PurchaseInbound::getCreateTime);
+        wrapper.orderByDesc(PurchaseInbound::getCreateTime).orderByDesc(PurchaseInbound::getId);
         return page(new Page<>(q.getPageNum(), q.getPageSize()), wrapper);
     }
 
@@ -149,7 +149,7 @@ public class PurchaseInboundServiceImpl extends ServiceImpl<PurchaseInboundMappe
         if (status != null) {
             wrapper.eq(PurchaseInbound::getStatus, status);
         }
-        wrapper.orderByDesc(PurchaseInbound::getCreateTime);
+        wrapper.orderByDesc(PurchaseInbound::getCreateTime).orderByDesc(PurchaseInbound::getId);
         return baseMapper.selectList(wrapper);
     }
 

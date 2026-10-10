@@ -70,7 +70,7 @@ public class SysFieldPermissionController {
                 new LambdaQueryWrapper<SysFieldPermission>()
                         .eq(roleId != null, SysFieldPermission::getRoleId, roleId)
                         .eq(targetTable != null && !targetTable.isEmpty(), SysFieldPermission::getTargetTable, targetTable)
-                        .orderByDesc(SysFieldPermission::getCreateTime));
+                        .orderByDesc(SysFieldPermission::getCreateTime).orderByDesc(SysFieldPermission::getId));
         return Result.ok(result);
     }
 

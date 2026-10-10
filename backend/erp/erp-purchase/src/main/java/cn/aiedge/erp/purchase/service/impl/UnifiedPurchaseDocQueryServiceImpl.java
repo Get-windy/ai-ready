@@ -106,7 +106,7 @@ public class UnifiedPurchaseDocQueryServiceImpl implements UnifiedPurchaseDocQue
                 long take = Math.min(pageSize - pageRecords.size(), inboundCount - skip);
                 if (take > 0) {
                     QueryWrapper<PurchaseInbound> iw = buildInboundWrapper(query);
-                    iw.orderByDesc("create_time");
+                    iw.orderByDesc("create_time").orderByDesc("id");
                     Page<PurchaseInbound> typePage = purchaseInboundService.page(
                             new Page<>(skip / pageSize + 1, pageSize), iw);
                     List<UnifiedPurchaseDocumentDTO> converted =
@@ -130,7 +130,7 @@ public class UnifiedPurchaseDocQueryServiceImpl implements UnifiedPurchaseDocQue
                 long take = Math.min(pageSize - pageRecords.size(), returnCount - skip);
                 if (take > 0) {
                     QueryWrapper<PurchaseReturn> rw = buildReturnWrapper(query);
-                    rw.orderByDesc("create_time");
+                    rw.orderByDesc("create_time").orderByDesc("id");
                     Page<PurchaseReturn> typePage = purchaseReturnService.page(
                             new Page<>(skip / pageSize + 1, pageSize), rw);
                     List<UnifiedPurchaseDocumentDTO> converted =
@@ -154,7 +154,7 @@ public class UnifiedPurchaseDocQueryServiceImpl implements UnifiedPurchaseDocQue
                 long take = Math.min(pageSize - pageRecords.size(), exchangeCount - skip);
                 if (take > 0) {
                     QueryWrapper<PurchaseExchange> ew = buildExchangeWrapper(query);
-                    ew.orderByDesc("create_time");
+                    ew.orderByDesc("create_time").orderByDesc("id");
                     Page<PurchaseExchange> typePage = purchaseExchangeService.page(
                             new Page<>(skip / pageSize + 1, pageSize), ew);
                     List<UnifiedPurchaseDocumentDTO> converted =

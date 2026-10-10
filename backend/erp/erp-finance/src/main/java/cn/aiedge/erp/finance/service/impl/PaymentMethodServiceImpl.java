@@ -109,7 +109,7 @@ public class PaymentMethodServiceImpl extends ServiceImpl<PaymentMethodMapper, P
         } else if (q.getShowDisabled() == null || q.getShowDisabled() != 1) {
             wrapper.eq(PaymentMethod::getStatus, 1);
         }
-        wrapper.orderByAsc(PaymentMethod::getSort).orderByDesc(PaymentMethod::getCreateTime);
+        wrapper.orderByAsc(PaymentMethod::getSort).orderByDesc(PaymentMethod::getCreateTime).orderByDesc(PaymentMethod::getId);
         return wrapper;
     }
 

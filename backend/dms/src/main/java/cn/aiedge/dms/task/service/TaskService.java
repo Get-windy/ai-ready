@@ -207,7 +207,7 @@ public class TaskService {
     public List<DmsTask> exportList(DmsTaskQuery query) {
         return taskMapper.selectList(buildWrapper(query)
                 .orderByDesc(DmsTask::getDeliveryDate)
-                .orderByDesc(DmsTask::getCreateTime));
+                .orderByDesc(DmsTask::getCreateTime).orderByDesc(DmsTask::getId));
     }
 
     private LambdaQueryWrapper<DmsTask> buildWrapper(DmsTaskQuery query) {
@@ -304,7 +304,7 @@ public class TaskService {
                 default -> { /* 非白名单列：走默认排序 */ }
             }
         }
-        wrapper.orderByDesc(DmsTask::getDeliveryDate).orderByDesc(DmsTask::getCreateTime);
+        wrapper.orderByDesc(DmsTask::getDeliveryDate).orderByDesc(DmsTask::getCreateTime).orderByDesc(DmsTask::getId);
     }
 
     // ═══════════════════════════════════════════════
@@ -837,7 +837,7 @@ public class TaskService {
         if (status != null) {
             wrapper.eq(DmsTask::getStatus, status);
         }
-        wrapper.orderByDesc(DmsTask::getCreateTime);
+        wrapper.orderByDesc(DmsTask::getCreateTime).orderByDesc(DmsTask::getId);
         return taskMapper.selectList(wrapper);
     }
 

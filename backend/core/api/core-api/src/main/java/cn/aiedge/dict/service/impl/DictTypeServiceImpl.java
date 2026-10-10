@@ -218,7 +218,7 @@ public class DictTypeServiceImpl implements DictTypeService {
             .like(StringUtils.hasText(dictName), DictType::getDictName, dictName)
             .eq(StringUtils.hasText(status), DictType::getStatus, status)
             .orderByAsc(DictType::getSortOrder)
-            .orderByDesc(DictType::getCreateTime);
+            .orderByDesc(DictType::getCreateTime).orderByDesc(DictType::getId);
 
         IPage<DictType> pageResult = dictTypeMapper.selectPage(new Page<>(page, pageSize), wrapper);
 

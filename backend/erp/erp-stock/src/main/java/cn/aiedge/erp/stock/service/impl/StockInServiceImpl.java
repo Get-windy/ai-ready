@@ -61,7 +61,7 @@ public class StockInServiceImpl extends ServiceImpl<StockInMapper, StockIn> impl
                 .eq(q.getWarehouseId() != null, StockIn::getWarehouseId, q.getWarehouseId())
                 .eq(q.getStatus() != null, StockIn::getStatus, q.getStatus())
                 .orderByDesc(StockIn::getStockInDate)
-                .orderByDesc(StockIn::getCreateTime);
+                .orderByDesc(StockIn::getCreateTime).orderByDesc(StockIn::getId);
         if (StringUtils.hasText(q.getDateStart())) {
             wrapper.ge(StockIn::getStockInDate, LocalDate.parse(q.getDateStart()));
         }
@@ -95,7 +95,7 @@ public class StockInServiceImpl extends ServiceImpl<StockInMapper, StockIn> impl
                 .in(StockInItem::getStockInId, docIds)
                 .like(StringUtils.hasText(query.getProductName()), StockInItem::getProductName, query.getProductName())
                 .like(StringUtils.hasText(query.getItemRemark()), StockInItem::getRemark, query.getItemRemark())
-                .orderByDesc(StockInItem::getCreateTime);
+                .orderByDesc(StockInItem::getCreateTime).orderByDesc(StockInItem::getId);
         Page<StockInItem> itemPage = stockInItemMapper.selectPage(
                 new Page<>(query.getPageNum(), query.getPageSize()), itemWrapper);
 
@@ -148,7 +148,7 @@ public class StockInServiceImpl extends ServiceImpl<StockInMapper, StockIn> impl
     public List<StockInItem> getItems(Long stockInId) {
         return stockInItemMapper.selectList(
                 new LambdaQueryWrapper<StockInItem>().eq(StockInItem::getStockInId, stockInId)
-                        .orderByAsc(StockInItem::getCreateTime));
+                        .orderByAsc(StockInItem::getCreateTime).orderByAsc(StockInItem::getId));
     }
 
     @Override

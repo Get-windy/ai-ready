@@ -117,7 +117,7 @@ public class ReceivableServiceImpl implements ReceivableService {
         if (StringUtils.hasText(status)) {
             wrapper.eq(Receivable::getStatus, status);
         }
-        wrapper.orderByDesc(Receivable::getCreateTime);
+        wrapper.orderByDesc(Receivable::getCreateTime).orderByDesc(Receivable::getId);
 
         Page<Receivable> entityPage = receivableMapper.selectPage(new Page<>(page.getCurrent(), page.getSize()), wrapper);
         Page<ReceivableDTO> dtoPage = new Page<>(entityPage.getCurrent(), entityPage.getSize(), entityPage.getTotal());
@@ -241,7 +241,7 @@ public class ReceivableServiceImpl implements ReceivableService {
         if (StringUtils.hasText(status)) {
             wrapper.eq(Receivable::getStatus, status);
         }
-        wrapper.orderByDesc(Receivable::getCreateTime);
+        wrapper.orderByDesc(Receivable::getCreateTime).orderByDesc(Receivable::getId);
 
         List<Receivable> entities = receivableMapper.selectList(wrapper);
         return entities.stream().map(this::toDTO).collect(Collectors.toList());

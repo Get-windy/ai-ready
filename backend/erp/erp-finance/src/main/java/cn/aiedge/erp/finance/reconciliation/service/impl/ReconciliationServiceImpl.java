@@ -146,7 +146,7 @@ public class ReconciliationServiceImpl extends ServiceImpl<ReconciliationMapper,
                 .ge(request.getEndDateStart() != null, Reconciliation::getEndDate, request.getEndDateStart())
                 .le(request.getEndDateEnd() != null, Reconciliation::getEndDate, request.getEndDateEnd())
                 .eq(Reconciliation::getTenantId, getCurrentTenantId())
-                .orderByDesc(Reconciliation::getCreateTime);
+                .orderByDesc(Reconciliation::getCreateTime).orderByDesc(Reconciliation::getId);
 
         Page<Reconciliation> page = new Page<>(request.getPageNum(), request.getPageSize());
         Page<Reconciliation> resultPage = reconciliationMapper.selectPage(page, wrapper);
@@ -354,7 +354,7 @@ public class ReconciliationServiceImpl extends ServiceImpl<ReconciliationMapper,
         // 获取对账明细项
         LambdaQueryWrapper<ReconciliationItem> itemWrapper = Wrappers.lambdaQuery(ReconciliationItem.class)
                 .eq(ReconciliationItem::getReconciliationId, reconciliation.getId())
-                .orderByAsc(ReconciliationItem::getCreateTime);
+                .orderByAsc(ReconciliationItem::getCreateTime).orderByAsc(ReconciliationItem::getId);
         
         List<ReconciliationItem> items = reconciliationItemMapper.selectList(itemWrapper);
         List<ReconciliationItemVO> itemVOs = items.stream()

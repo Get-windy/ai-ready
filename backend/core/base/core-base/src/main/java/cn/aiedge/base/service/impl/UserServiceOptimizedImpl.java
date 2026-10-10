@@ -138,7 +138,7 @@ public class UserServiceOptimizedImpl extends ServiceImpl<UserMapper, SysUser> i
         }
 
         // 优化：使用索引排序
-        wrapper.orderByDesc(SysUser::getCreateTime);
+        wrapper.orderByDesc(SysUser::getCreateTime).orderByDesc(SysUser::getId);
 
         Page<SysUser> page = new Page<>(request.getPageNum(), request.getPageSize());
         Page<SysUser> result = page(page, wrapper);

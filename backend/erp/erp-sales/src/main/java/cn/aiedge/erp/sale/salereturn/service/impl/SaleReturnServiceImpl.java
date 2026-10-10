@@ -135,7 +135,7 @@ public class SaleReturnServiceImpl extends ServiceImpl<SaleReturnMapper, SaleRet
                 .ge(auditDateTime != null, SaleReturn::getAuditTime, auditDateTime)
                 .le(auditDateTimeEnd != null, SaleReturn::getAuditTime, auditDateTimeEnd)
                 .eq(salesType != null, SaleReturn::getSalesType, salesType)
-                .orderByDesc(SaleReturn::getCreateTime);
+                .orderByDesc(SaleReturn::getCreateTime).orderByDesc(SaleReturn::getId);
         // 明细维度条件（商品/明细备注/商品分类）：按明细表 EXISTS 下推，避免空转参数
         if (productName != null && !productName.isEmpty()) {
             wrapper.apply("EXISTS (SELECT 1 FROM erp_sale_return_item i "
@@ -217,7 +217,7 @@ public class SaleReturnServiceImpl extends ServiceImpl<SaleReturnMapper, SaleRet
         wrapper.like(keyword != null, SaleReturn::getReturnNo, keyword)
                 .like(customerName != null, SaleReturn::getCustomerName, customerName)
                 .eq(status != null, SaleReturn::getStatus, status)
-                .orderByDesc(SaleReturn::getCreateTime);
+                .orderByDesc(SaleReturn::getCreateTime).orderByDesc(SaleReturn::getId);
         return this.baseMapper.selectList(wrapper);
     }
 
@@ -240,7 +240,7 @@ public class SaleReturnServiceImpl extends ServiceImpl<SaleReturnMapper, SaleRet
     public List<SaleReturn> listByCustomerId(Long customerId) {
         return this.lambdaQuery()
                 .eq(SaleReturn::getCustomerId, customerId)
-                .orderByDesc(SaleReturn::getCreateTime)
+                .orderByDesc(SaleReturn::getCreateTime).orderByDesc(SaleReturn::getId)
                 .list();
     }
 

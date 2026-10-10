@@ -49,7 +49,7 @@ public class MallAdminPopupAdController {
         if (status != null) {
             wrapper.eq(MallPopupAd::getStatus, status);
         }
-        wrapper.orderByAsc(MallPopupAd::getSort).orderByDesc(MallPopupAd::getCreateTime);
+        wrapper.orderByAsc(MallPopupAd::getSort).orderByDesc(MallPopupAd::getCreateTime).orderByDesc(MallPopupAd::getId);
         return Result.ok(mallPopupAdService.page(page, wrapper));
     }
 

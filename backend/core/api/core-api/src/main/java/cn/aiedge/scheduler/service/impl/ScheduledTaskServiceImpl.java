@@ -240,7 +240,7 @@ public class ScheduledTaskServiceImpl extends ServiceImpl<ScheduledTaskMapper, S
         LambdaQueryWrapper<ScheduledTask> wrapper = new LambdaQueryWrapper<>();
         wrapper.like(taskName != null, ScheduledTask::getTaskName, taskName)
                .eq(status != null, ScheduledTask::getStatus, status)
-               .orderByDesc(ScheduledTask::getCreateTime);
+               .orderByDesc(ScheduledTask::getCreateTime).orderByDesc(ScheduledTask::getId);
         return taskMapper.selectPage(page, wrapper);
     }
 

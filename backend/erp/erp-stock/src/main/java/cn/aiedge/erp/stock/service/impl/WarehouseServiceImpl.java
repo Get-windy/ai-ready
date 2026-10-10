@@ -45,7 +45,7 @@ public class WarehouseServiceImpl extends ServiceImpl<WarehouseMapper, Warehouse
     public List<Warehouse> getWarehouseList() {
         QueryWrapper<Warehouse> queryWrapper = new QueryWrapper<>();
         queryWrapper.eq("deleted", 0)
-                .orderByDesc("create_time");
+                .orderByDesc("create_time").orderByDesc("id");
         return this.list(queryWrapper);
     }
 

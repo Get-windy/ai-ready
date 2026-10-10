@@ -316,7 +316,7 @@ public class TenantRegistrationService {
                         .eq(SysTenant::getStatus, 0)
                         .eq(SysTenant::getDeleted, 0)
                         .isNotNull(SysTenant::getAdminUserId)
-                        .orderByDesc(SysTenant::getCreateTime)
+                        .orderByDesc(SysTenant::getCreateTime).orderByDesc(SysTenant::getId)
         );
     }
 

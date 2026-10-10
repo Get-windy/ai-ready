@@ -64,7 +64,7 @@ public class PointsLedgerController {
             w.eq(PointsJournal::getMemberCardNo, memberCardNo);
         }
         if (changeType != null && !changeType.isEmpty()) w.eq(PointsJournal::getChangeType, changeType);
-        w.orderByDesc(PointsJournal::getCreateTime);
+        w.orderByDesc(PointsJournal::getCreateTime).orderByDesc(PointsJournal::getId);
         return Result.ok(pointsJournalMapper.selectPage(new Page<>(pageNum, pageSize), w));
     }
 

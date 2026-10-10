@@ -123,7 +123,7 @@ public class SaleReturnDocServiceImpl extends ServiceImpl<SaleReturnDocMapper, S
                 .like(logisticsCompany != null, SaleReturnDoc::getLogisticsCompany, logisticsCompany)
                 .like(waybillNo != null, SaleReturnDoc::getWaybillNo, waybillNo)
                 .eq(region != null, SaleReturnDoc::getRegion, region)
-                .orderByDesc(SaleReturnDoc::getCreateTime);
+                .orderByDesc(SaleReturnDoc::getCreateTime).orderByDesc(SaleReturnDoc::getId);
         // 明细维度条件（商品/明细备注/商品分类）：按明细表 EXISTS 下推，避免参数空转
         if (productName != null && !productName.isEmpty()) {
             wrapper.apply("EXISTS (SELECT 1 FROM erp_sale_return_doc_item i "
@@ -149,7 +149,7 @@ public class SaleReturnDocServiceImpl extends ServiceImpl<SaleReturnDocMapper, S
         wrapper.like(keyword != null, SaleReturnDoc::getReturnDocNo, keyword)
                 .like(customerName != null, SaleReturnDoc::getCustomerName, customerName)
                 .eq(status != null, SaleReturnDoc::getStatus, status)
-                .orderByDesc(SaleReturnDoc::getCreateTime);
+                .orderByDesc(SaleReturnDoc::getCreateTime).orderByDesc(SaleReturnDoc::getId);
         return this.baseMapper.selectList(wrapper);
     }
 
@@ -172,7 +172,7 @@ public class SaleReturnDocServiceImpl extends ServiceImpl<SaleReturnDocMapper, S
     public List<SaleReturnDoc> listByCustomerId(Long customerId) {
         return this.lambdaQuery()
                 .eq(SaleReturnDoc::getCustomerId, customerId)
-                .orderByDesc(SaleReturnDoc::getCreateTime)
+                .orderByDesc(SaleReturnDoc::getCreateTime).orderByDesc(SaleReturnDoc::getId)
                 .list();
     }
 

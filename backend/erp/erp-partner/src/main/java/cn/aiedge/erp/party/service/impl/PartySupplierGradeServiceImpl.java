@@ -29,7 +29,7 @@ public class PartySupplierGradeServiceImpl
                 .eq(PartySupplierGrade::getPartyId, partyId)
                 .eq(PartySupplierGrade::getStatus, 1)
                 .eq(PartySupplierGrade::getDeleted, 0)
-                .orderByDesc(PartySupplierGrade::getCreateTime)
+                .orderByDesc(PartySupplierGrade::getCreateTime).orderByDesc(PartySupplierGrade::getId)
                 .last("LIMIT 1")
         );
     }
@@ -40,7 +40,7 @@ public class PartySupplierGradeServiceImpl
             new LambdaQueryWrapper<PartySupplierGrade>()
                 .eq(PartySupplierGrade::getPartyId, partyId)
                 .eq(PartySupplierGrade::getDeleted, 0)
-                .orderByDesc(PartySupplierGrade::getCreateTime)
+                .orderByDesc(PartySupplierGrade::getCreateTime).orderByDesc(PartySupplierGrade::getId)
         );
     }
 

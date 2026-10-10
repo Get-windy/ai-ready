@@ -55,7 +55,7 @@ public class OffsetServiceImpl extends ServiceImpl<OffsetMapper, Offset> impleme
         if (status != null && !status.isEmpty()) {
             wrapper.eq(Offset::getStatus, status);
         }
-        wrapper.orderByDesc(Offset::getCreateTime);
+        wrapper.orderByDesc(Offset::getCreateTime).orderByDesc(Offset::getId);
         return page(new Page<>(pageNum, pageSize), wrapper);
     }
 

@@ -69,7 +69,7 @@ public class StockSplitServiceImpl extends ServiceImpl<StockSplitMapper, StockSp
         if (StrUtil.isNotBlank(query.getDateEnd())) {
             wrapper.le(StockSplit::getSplitDate, LocalDate.parse(query.getDateEnd()).atTime(LocalTime.MAX));
         }
-        wrapper.orderByDesc(StockSplit::getCreateTime);
+        wrapper.orderByDesc(StockSplit::getCreateTime).orderByDesc(StockSplit::getId);
         return this.page(new Page<>(query.getPageNum(), query.getPageSize()), wrapper);
     }
 

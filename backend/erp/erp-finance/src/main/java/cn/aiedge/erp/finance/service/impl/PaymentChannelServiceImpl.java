@@ -130,10 +130,10 @@ public class PaymentChannelServiceImpl extends ServiceImpl<PaymentChannelMapper,
                 default -> wrapper.orderByAsc(PaymentChannel::getSort);
             }
             // 次级排序稳定分页
-            wrapper.orderByDesc(PaymentChannel::getCreateTime);
+            wrapper.orderByDesc(PaymentChannel::getCreateTime).orderByDesc(PaymentChannel::getId);
             return;
         }
-        wrapper.orderByAsc(PaymentChannel::getSort).orderByDesc(PaymentChannel::getCreateTime);
+        wrapper.orderByAsc(PaymentChannel::getSort).orderByDesc(PaymentChannel::getCreateTime).orderByDesc(PaymentChannel::getId);
     }
 
     // ==================== 写操作 ====================

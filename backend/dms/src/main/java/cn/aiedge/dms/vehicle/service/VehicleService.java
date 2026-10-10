@@ -233,7 +233,7 @@ public class VehicleService {
             case "currentMileage" -> wrapper.orderBy(true, asc, DmsVehicle::getCurrentMileage);
             case "status" -> wrapper.orderBy(true, asc, DmsVehicle::getStatus);
             case "createTime" -> wrapper.orderBy(true, asc, DmsVehicle::getCreateTime);
-            default -> wrapper.orderByDesc(DmsVehicle::getCreateTime);
+            default -> wrapper.orderByDesc(DmsVehicle::getCreateTime).orderByDesc(DmsVehicle::getId);
         }
     }
 

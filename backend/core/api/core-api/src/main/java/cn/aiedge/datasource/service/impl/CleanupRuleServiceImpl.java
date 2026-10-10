@@ -53,7 +53,7 @@ public class CleanupRuleServiceImpl implements CleanupRuleService {
         LambdaQueryWrapper<CleanupRule> wrapper = new LambdaQueryWrapper<CleanupRule>()
                 .eq(CleanupRule::getDeleted, 0)
                 .eq(tenantId != null, CleanupRule::getTenantId, tenantId)
-                .orderByDesc(CleanupRule::getCreateTime);
+                .orderByDesc(CleanupRule::getCreateTime).orderByDesc(CleanupRule::getId);
         return cleanupRuleMapper.selectList(wrapper);
     }
 

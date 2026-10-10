@@ -75,7 +75,7 @@ public class CostSharingServiceImpl extends ServiceImpl<CostSharingMapper, CostS
             wrapper.le(CostSharing::getSharingDate, LocalDate.parse(endDate));
         }
 
-        wrapper.orderByDesc(CostSharing::getCreateTime);
+        wrapper.orderByDesc(CostSharing::getCreateTime).orderByDesc(CostSharing::getId);
 
         Page<CostSharing> entityPage = page(new Page<>(pageNum, pageSize), wrapper);
 

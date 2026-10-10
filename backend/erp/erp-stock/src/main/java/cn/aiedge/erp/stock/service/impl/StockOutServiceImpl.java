@@ -61,7 +61,7 @@ public class StockOutServiceImpl extends ServiceImpl<StockOutMapper, StockOut> i
                 .eq(q.getWarehouseId() != null, StockOut::getWarehouseId, q.getWarehouseId())
                 .eq(q.getStatus() != null, StockOut::getStatus, q.getStatus())
                 .orderByDesc(StockOut::getStockOutDate)
-                .orderByDesc(StockOut::getCreateTime);
+                .orderByDesc(StockOut::getCreateTime).orderByDesc(StockOut::getId);
         if (StringUtils.hasText(q.getDateStart())) {
             wrapper.ge(StockOut::getStockOutDate, LocalDate.parse(q.getDateStart()));
         }
@@ -95,7 +95,7 @@ public class StockOutServiceImpl extends ServiceImpl<StockOutMapper, StockOut> i
                 .in(StockOutItem::getStockOutId, docIds)
                 .like(StringUtils.hasText(query.getProductName()), StockOutItem::getProductName, query.getProductName())
                 .like(StringUtils.hasText(query.getItemRemark()), StockOutItem::getRemark, query.getItemRemark())
-                .orderByDesc(StockOutItem::getCreateTime);
+                .orderByDesc(StockOutItem::getCreateTime).orderByDesc(StockOutItem::getId);
         Page<StockOutItem> itemPage = stockOutItemMapper.selectPage(
                 new Page<>(query.getPageNum(), query.getPageSize()), itemWrapper);
 
@@ -148,7 +148,7 @@ public class StockOutServiceImpl extends ServiceImpl<StockOutMapper, StockOut> i
     public List<StockOutItem> getItems(Long stockOutId) {
         return stockOutItemMapper.selectList(
                 new LambdaQueryWrapper<StockOutItem>().eq(StockOutItem::getStockOutId, stockOutId)
-                        .orderByAsc(StockOutItem::getCreateTime));
+                        .orderByAsc(StockOutItem::getCreateTime).orderByAsc(StockOutItem::getId));
     }
 
     @Override

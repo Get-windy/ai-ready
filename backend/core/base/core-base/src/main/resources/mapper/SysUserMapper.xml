@@ -146,7 +146,7 @@
         <if test="deptId != null">
             AND dept_id = #{deptId}
         </if>
-        ORDER BY create_time DESC
+        ORDER BY create_time DESC, id DESC
     </select>
 
     <!-- 更新最后登录信息 -->

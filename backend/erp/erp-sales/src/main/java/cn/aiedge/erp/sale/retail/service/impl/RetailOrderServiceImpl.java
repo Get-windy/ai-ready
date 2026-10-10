@@ -68,7 +68,7 @@ public class RetailOrderServiceImpl extends ServiceImpl<RetailOrderMapper, Retai
             query.setMatchedOrderIds(orderIds);
         }
         LambdaQueryWrapper<RetailOrder> wrapper = buildDocWrapper(query)
-                .orderByDesc(RetailOrder::getCreateTime);
+                .orderByDesc(RetailOrder::getCreateTime).orderByDesc(RetailOrder::getId);
         IPage<RetailOrder> result = page(page, wrapper);
         // 计算非持久化字段：折后金额、优惠后金额、优惠金额总计
         for (RetailOrder o : result.getRecords()) {
@@ -105,7 +105,7 @@ public class RetailOrderServiceImpl extends ServiceImpl<RetailOrderMapper, Retai
                 .like(StringUtils.hasText(query.getProductName()), RetailOrderItem::getProductName, query.getProductName())
                 .like(StringUtils.hasText(query.getBarcode()), RetailOrderItem::getBarcode, query.getBarcode())
                 .like(StringUtils.hasText(query.getRemark()), RetailOrderItem::getRemark, query.getRemark())
-                .orderByDesc(RetailOrderItem::getCreateTime);
+                .orderByDesc(RetailOrderItem::getCreateTime).orderByDesc(RetailOrderItem::getId);
 
         IPage<RetailOrderItem> itemPage = new Page<>(page.getCurrent(), page.getSize());
         itemPage = retailOrderItemMapper.selectPage(itemPage, itemWrapper);
@@ -502,7 +502,7 @@ public class RetailOrderServiceImpl extends ServiceImpl<RetailOrderMapper, Retai
                 .eq(RetailOrder::getStatus, 2)
                 .eq(RetailOrder::getHoldOrderFlag, true)
                 .eq(warehouseId != null, RetailOrder::getWarehouseId, warehouseId)
-                .orderByDesc(RetailOrder::getCreateTime);
+                .orderByDesc(RetailOrder::getCreateTime).orderByDesc(RetailOrder::getId);
         return list(wrapper);
     }
 

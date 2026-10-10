@@ -93,7 +93,7 @@ public class QualityCertificateServiceImpl implements QualityCertificateService 
             wrapper.le(QualityCertificate::getInspectionDate, LocalDate.parse(endDate));
         }
 
-        wrapper.orderByDesc(QualityCertificate::getCreateTime);
+        wrapper.orderByDesc(QualityCertificate::getCreateTime).orderByDesc(QualityCertificate::getId);
 
         Page<QualityCertificate> page = mapper.selectPage(new Page<>(pageNum, pageSize), wrapper);
         return PageResult.of(page.getRecords(), page.getTotal(), pageNum, pageSize);

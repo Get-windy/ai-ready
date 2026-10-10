@@ -51,7 +51,7 @@ public class WriteOffServiceImpl extends ServiceImpl<WriteOffMapper, WriteOff> i
         if (endDate != null && !endDate.isEmpty()) {
             wrapper.le(WriteOff::getWriteOffDate, endDate);
         }
-        wrapper.orderByDesc(WriteOff::getCreateTime);
+        wrapper.orderByDesc(WriteOff::getCreateTime).orderByDesc(WriteOff::getId);
         return page(new Page<>(pageNum, pageSize), wrapper);
     }
 
@@ -109,7 +109,7 @@ public class WriteOffServiceImpl extends ServiceImpl<WriteOffMapper, WriteOff> i
     public List<WriteOff> getByReceiptId(Long receiptId) {
         return lambdaQuery()
                 .eq(WriteOff::getReceiptId, receiptId)
-                .orderByDesc(WriteOff::getCreateTime)
+                .orderByDesc(WriteOff::getCreateTime).orderByDesc(WriteOff::getId)
                 .list();
     }
 
@@ -117,7 +117,7 @@ public class WriteOffServiceImpl extends ServiceImpl<WriteOffMapper, WriteOff> i
     public List<WriteOff> getByPaymentId(Long paymentId) {
         return lambdaQuery()
                 .eq(WriteOff::getPaymentId, paymentId)
-                .orderByDesc(WriteOff::getCreateTime)
+                .orderByDesc(WriteOff::getCreateTime).orderByDesc(WriteOff::getId)
                 .list();
     }
 

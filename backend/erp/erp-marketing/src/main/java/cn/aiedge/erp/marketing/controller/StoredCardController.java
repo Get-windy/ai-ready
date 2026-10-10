@@ -161,7 +161,7 @@ public class StoredCardController {
         if (cardId != null) w.eq(StoredCardFlow::getCardId, cardId);
         if (cardNo != null && !cardNo.isEmpty()) w.like(StoredCardFlow::getCardNo, cardNo);
         if (flowType != null && !flowType.isEmpty()) w.eq(StoredCardFlow::getFlowType, flowType);
-        w.orderByDesc(StoredCardFlow::getCreateTime);
+        w.orderByDesc(StoredCardFlow::getCreateTime).orderByDesc(StoredCardFlow::getId);
         return Result.ok(flowMapper.selectPage(new Page<>(pageNum, pageSize), w));
     }
 

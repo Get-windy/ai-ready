@@ -333,7 +333,7 @@ public class PaymentService {
         return paymentMapper.selectOne(
                 new LambdaQueryWrapper<DmsPayment>()
                         .eq(DmsPayment::getTaskId, taskId)
-                        .orderByDesc(DmsPayment::getCreateTime)
+                        .orderByDesc(DmsPayment::getCreateTime).orderByDesc(DmsPayment::getId)
                         .last("LIMIT 1"));
     }
 
@@ -342,7 +342,7 @@ public class PaymentService {
         return paymentMapper.selectOne(new LambdaQueryWrapper<DmsPayment>()
                 .eq(DmsPayment::getTaskId, taskId)
                 .eq(DmsPayment::getStatus, 0)
-                .orderByDesc(DmsPayment::getCreateTime)
+                .orderByDesc(DmsPayment::getCreateTime).orderByDesc(DmsPayment::getId)
                 .last("LIMIT 1"));
     }
 

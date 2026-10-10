@@ -61,7 +61,7 @@ public class StockCostAdjustServiceImpl extends ServiceImpl<StockCostAdjustMappe
                 .eq(q.getWarehouseId() != null, StockCostAdjust::getWarehouseId, q.getWarehouseId())
                 .eq(q.getStatus() != null, StockCostAdjust::getStatus, q.getStatus())
                 .orderByDesc(StockCostAdjust::getAdjustDate)
-                .orderByDesc(StockCostAdjust::getCreateTime);
+                .orderByDesc(StockCostAdjust::getCreateTime).orderByDesc(StockCostAdjust::getId);
         if (StringUtils.hasText(q.getDateStart())) {
             wrapper.ge(StockCostAdjust::getAdjustDate, LocalDate.parse(q.getDateStart()));
         }
@@ -95,7 +95,7 @@ public class StockCostAdjustServiceImpl extends ServiceImpl<StockCostAdjustMappe
                 .in(StockCostAdjustItem::getAdjustId, docIds)
                 .like(StringUtils.hasText(query.getProductName()), StockCostAdjustItem::getProductName, query.getProductName())
                 .like(StringUtils.hasText(query.getItemRemark()), StockCostAdjustItem::getRemark, query.getItemRemark())
-                .orderByDesc(StockCostAdjustItem::getCreateTime);
+                .orderByDesc(StockCostAdjustItem::getCreateTime).orderByDesc(StockCostAdjustItem::getId);
         Page<StockCostAdjustItem> itemPage = adjustItemMapper.selectPage(
                 new Page<>(query.getPageNum(), query.getPageSize()), itemWrapper);
 
@@ -146,7 +146,7 @@ public class StockCostAdjustServiceImpl extends ServiceImpl<StockCostAdjustMappe
     public List<StockCostAdjustItem> getItems(Long adjustId) {
         return adjustItemMapper.selectList(
                 new LambdaQueryWrapper<StockCostAdjustItem>().eq(StockCostAdjustItem::getAdjustId, adjustId)
-                        .orderByAsc(StockCostAdjustItem::getCreateTime));
+                        .orderByAsc(StockCostAdjustItem::getCreateTime).orderByAsc(StockCostAdjustItem::getId));
     }
 
     @Override

@@ -83,7 +83,7 @@ public class ReportScheduleServiceImpl implements ReportScheduleService {
         LambdaQueryWrapper<ReportSchedule> wrapper = new LambdaQueryWrapper<ReportSchedule>()
                 .eq(reportId != null && !reportId.isEmpty(), ReportSchedule::getReportId, reportId)
                 .eq(tenantId != null, ReportSchedule::getTenantId, tenantId)
-                .orderByDesc(ReportSchedule::getCreateTime);
+                .orderByDesc(ReportSchedule::getCreateTime).orderByDesc(ReportSchedule::getId);
 
         List<ReportSchedule> schedules = reportScheduleMapper.selectList(wrapper);
 

@@ -191,7 +191,7 @@ public class QualityInspectionServiceImpl implements QualityInspectionService {
         int pageNum = query.getPageNum() == null ? 1 : query.getPageNum();
         int pageSize = query.getPageSize() == null ? 20 : query.getPageSize();
         LambdaQueryWrapper<QualityInspection> wrapper = buildWrapper(query);
-        wrapper.orderByDesc(QualityInspection::getCreateTime);
+        wrapper.orderByDesc(QualityInspection::getCreateTime).orderByDesc(QualityInspection::getId);
 
         Page<QualityInspection> page = mapper.selectPage(new Page<>(pageNum, pageSize), wrapper);
         return PageResult.of(page.getRecords(), page.getTotal(), pageNum, pageSize);

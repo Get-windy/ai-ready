@@ -103,7 +103,7 @@ public class WebhookServiceImpl implements WebhookService {
         if (triggerEvent != null && !triggerEvent.isEmpty()) {
             wrapper.eq(Webhook::getTriggerEvent, triggerEvent);
         }
-        wrapper.orderByDesc(Webhook::getCreateTime);
+        wrapper.orderByDesc(Webhook::getCreateTime).orderByDesc(Webhook::getId);
         return webhookMapper.selectPage(pageObj, wrapper);
     }
 

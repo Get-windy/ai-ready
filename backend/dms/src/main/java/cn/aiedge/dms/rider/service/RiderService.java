@@ -95,7 +95,7 @@ public class RiderService {
     private LambdaQueryWrapper<DmsRider> buildWrapper(RiderQuery query) {
         LambdaQueryWrapper<DmsRider> wrapper = new LambdaQueryWrapper<>();
         if (query == null) {
-            return wrapper.orderByDesc(DmsRider::getCreateTime);
+            return wrapper.orderByDesc(DmsRider::getCreateTime).orderByDesc(DmsRider::getId);
         }
 
         String keyword = trim(query.getKeyword());
@@ -155,7 +155,7 @@ public class RiderService {
         boolean asc = !"desc".equalsIgnoreCase(query.getSortOrder());
         String field = query.getSortField();
         if (field == null || field.isEmpty()) {
-            wrapper.orderByDesc(DmsRider::getCreateTime);
+            wrapper.orderByDesc(DmsRider::getCreateTime).orderByDesc(DmsRider::getId);
             return;
         }
         switch (field) {
@@ -165,7 +165,7 @@ public class RiderService {
             case "ratingScore" -> wrapper.orderBy(true, asc, DmsRider::getRatingScore);
             case "totalOrders" -> wrapper.orderBy(true, asc, DmsRider::getTotalOrders);
             case "punctualRate" -> wrapper.orderBy(true, asc, DmsRider::getPunctualRate);
-            default -> wrapper.orderByDesc(DmsRider::getCreateTime);
+            default -> wrapper.orderByDesc(DmsRider::getCreateTime).orderByDesc(DmsRider::getId);
         }
     }
 

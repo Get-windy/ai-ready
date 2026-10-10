@@ -76,7 +76,7 @@ public class TenantController {
                 .like(tenantName != null && !tenantName.isEmpty(), SysTenant::getTenantName, tenantName)
                 .like(tenantCode != null && !tenantCode.isEmpty(), SysTenant::getTenantCode, tenantCode)
                 .eq(status != null, SysTenant::getStatus, status)
-                .orderByDesc(SysTenant::getCreateTime);
+                .orderByDesc(SysTenant::getCreateTime).orderByDesc(SysTenant::getId);
 
         Page<SysTenant> result = tenantMapper.selectPage(page, wrapper);
 

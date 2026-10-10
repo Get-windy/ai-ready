@@ -67,7 +67,7 @@ public class MallNoticeServiceImpl implements MallNoticeService {
         if (status != null) {
             wrapper.eq(MallNotice::getStatus, status);
         }
-        wrapper.orderByAsc(MallNotice::getSort).orderByDesc(MallNotice::getCreateTime);
+        wrapper.orderByAsc(MallNotice::getSort).orderByDesc(MallNotice::getCreateTime).orderByDesc(MallNotice::getId);
         return mallNoticeMapper.selectPage(new Page<>(pageNum, pageSize), wrapper);
     }
 

@@ -61,7 +61,7 @@ public class StockDamageServiceImpl extends ServiceImpl<StockDamageMapper, Stock
                 .eq(q.getStatus() != null, StockDamage::getStatus, q.getStatus())
                 .eq(q.getDamageCause() != null, StockDamage::getDamageCause, q.getDamageCause())
                 .orderByDesc(StockDamage::getDamageDate)
-                .orderByDesc(StockDamage::getCreateTime);
+                .orderByDesc(StockDamage::getCreateTime).orderByDesc(StockDamage::getId);
         if (StringUtils.hasText(q.getDateStart())) {
             wrapper.ge(StockDamage::getDamageDate, LocalDate.parse(q.getDateStart()));
         }
@@ -95,7 +95,7 @@ public class StockDamageServiceImpl extends ServiceImpl<StockDamageMapper, Stock
                 .in(StockDamageItem::getDamageId, docIds)
                 .like(StringUtils.hasText(query.getProductName()), StockDamageItem::getProductName, query.getProductName())
                 .like(StringUtils.hasText(query.getItemRemark()), StockDamageItem::getRemark, query.getItemRemark())
-                .orderByDesc(StockDamageItem::getCreateTime);
+                .orderByDesc(StockDamageItem::getCreateTime).orderByDesc(StockDamageItem::getId);
         Page<StockDamageItem> itemPage = damageItemMapper.selectPage(
                 new Page<>(query.getPageNum(), query.getPageSize()), itemWrapper);
 
@@ -146,7 +146,7 @@ public class StockDamageServiceImpl extends ServiceImpl<StockDamageMapper, Stock
     public List<StockDamageItem> getItems(Long damageId) {
         return damageItemMapper.selectList(
                 new LambdaQueryWrapper<StockDamageItem>().eq(StockDamageItem::getDamageId, damageId)
-                        .orderByAsc(StockDamageItem::getCreateTime));
+                        .orderByAsc(StockDamageItem::getCreateTime).orderByAsc(StockDamageItem::getId));
     }
 
     @Override

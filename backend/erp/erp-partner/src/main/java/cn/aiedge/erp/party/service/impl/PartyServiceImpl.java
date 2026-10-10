@@ -199,7 +199,7 @@ public class PartyServiceImpl extends ServiceImpl<PartyMapper, Party> implements
         LambdaQueryWrapper<Party> wrapper = new LambdaQueryWrapper<>();
         wrapper.eq(Party::getPartyType, partyType);
         wrapper.eq(Party::getDeleted, 0);
-        wrapper.orderByAsc(Party::getCreateTime);
+        wrapper.orderByAsc(Party::getCreateTime).orderByAsc(Party::getId);
         return this.baseMapper.selectList(wrapper);
     }
 
@@ -208,7 +208,7 @@ public class PartyServiceImpl extends ServiceImpl<PartyMapper, Party> implements
         LambdaQueryWrapper<Party> wrapper = new LambdaQueryWrapper<>();
         wrapper.eq(Party::getDeleted, 0);
         applyCategoryFilter(wrapper, categoryId);
-        wrapper.orderByAsc(Party::getCreateTime);
+        wrapper.orderByAsc(Party::getCreateTime).orderByAsc(Party::getId);
         return this.baseMapper.selectList(wrapper);
     }
 
@@ -244,7 +244,7 @@ public class PartyServiceImpl extends ServiceImpl<PartyMapper, Party> implements
         LambdaQueryWrapper<Party> wrapper = new LambdaQueryWrapper<>();
         wrapper.eq(Party::getPartyLevel, partyLevel);
         wrapper.eq(Party::getDeleted, 0);
-        wrapper.orderByAsc(Party::getCreateTime);
+        wrapper.orderByAsc(Party::getCreateTime).orderByAsc(Party::getId);
         return this.baseMapper.selectList(wrapper);
     }
 
@@ -253,7 +253,7 @@ public class PartyServiceImpl extends ServiceImpl<PartyMapper, Party> implements
         LambdaQueryWrapper<Party> wrapper = new LambdaQueryWrapper<>();
         wrapper.eq(Party::getStatus, status);
         wrapper.eq(Party::getDeleted, 0);
-        wrapper.orderByAsc(Party::getCreateTime);
+        wrapper.orderByAsc(Party::getCreateTime).orderByAsc(Party::getId);
         return this.baseMapper.selectList(wrapper);
     }
 
@@ -408,7 +408,7 @@ public class PartyServiceImpl extends ServiceImpl<PartyMapper, Party> implements
             wrapper.le(Party::getCreateTime, createTimeEnd.plusDays(1).atStartOfDay());
         }
 
-        wrapper.orderByDesc(Party::getCreateTime);
+        wrapper.orderByDesc(Party::getCreateTime).orderByDesc(Party::getId);
         return this.page(new Page<>(pageNum != null ? pageNum : 1, pageSize != null ? pageSize : 20), wrapper);
     }
 
@@ -498,7 +498,7 @@ public class PartyServiceImpl extends ServiceImpl<PartyMapper, Party> implements
                     .or().like(Party::getShortName, keyword)
                     .or().like(Party::getPhone, keyword));
         }
-        wrapper.orderByDesc(Party::getCreateTime);
+        wrapper.orderByDesc(Party::getCreateTime).orderByDesc(Party::getId);
         wrapper.last("LIMIT 50");
         return this.baseMapper.selectList(wrapper);
     }
@@ -515,7 +515,7 @@ public class PartyServiceImpl extends ServiceImpl<PartyMapper, Party> implements
         } else {
             wrapper.eq(Party::getStatus, 1);
         }
-        wrapper.orderByDesc(Party::getCreateTime);
+        wrapper.orderByDesc(Party::getCreateTime).orderByDesc(Party::getId);
         if (pageSize != null && pageSize > 0) {
             wrapper.last("LIMIT " + pageSize);
         }

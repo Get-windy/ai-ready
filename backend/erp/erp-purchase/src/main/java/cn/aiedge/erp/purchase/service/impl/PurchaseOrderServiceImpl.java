@@ -373,7 +373,7 @@ public class PurchaseOrderServiceImpl extends ServiceImpl<PurchaseOrderMapper, P
                .like(orderNo != null, PurchaseOrder::getOrderNo, orderNo)
                .eq(supplierId != null, PurchaseOrder::getSupplierId, supplierId)
                .eq(status != null, PurchaseOrder::getStatus, status)
-               .orderByDesc(PurchaseOrder::getCreateTime);
+               .orderByDesc(PurchaseOrder::getCreateTime).orderByDesc(PurchaseOrder::getId);
         return list(wrapper);
     }
 

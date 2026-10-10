@@ -100,7 +100,7 @@ public class ReceiptServiceImpl extends ServiceImpl<ReceiptMapper, Receipt> impl
         if (remark != null && !remark.isEmpty()) {
             wrapper.like(Receipt::getRemark, remark);
         }
-        wrapper.orderByDesc(Receipt::getCreateTime);
+        wrapper.orderByDesc(Receipt::getCreateTime).orderByDesc(Receipt::getId);
         return page(new Page<>(pageNum, pageSize), wrapper);
     }
 
@@ -193,7 +193,7 @@ public class ReceiptServiceImpl extends ServiceImpl<ReceiptMapper, Receipt> impl
                     .or().like(Receipt::getReceiptAccount3, receiptAccount2)
                     .or().like(Receipt::getReceiptAccount4, receiptAccount2));
         }
-        wrapper.orderByDesc(Receipt::getCreateTime);
+        wrapper.orderByDesc(Receipt::getCreateTime).orderByDesc(Receipt::getId);
         return page(new Page<>(pageNum, pageSize), wrapper);
     }
 
@@ -239,7 +239,7 @@ public class ReceiptServiceImpl extends ServiceImpl<ReceiptMapper, Receipt> impl
         if (settlementNo != null && !settlementNo.isEmpty()) {
             iw.eq(ReceiptItem::getSettlementNo, settlementNo);
         }
-        iw.orderByDesc(ReceiptItem::getCreateTime);
+        iw.orderByDesc(ReceiptItem::getCreateTime).orderByDesc(ReceiptItem::getId);
         Page<ReceiptItem> itemPage = receiptItemMapper.selectPage(new Page<>(pageNum, pageSize), iw);
         List<Long> ids = itemPage.getRecords().stream()
                 .map(ReceiptItem::getReceiptId)

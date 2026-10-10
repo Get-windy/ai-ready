@@ -556,7 +556,7 @@ public class StockServiceImpl extends ServiceImpl<StockMapper, Stock> implements
         QueryWrapper<Stock> queryWrapper = new QueryWrapper<>();
         queryWrapper.eq("product_id", productId)
                 .eq("deleted", 0)
-                .orderByDesc("create_time")
+                .orderByDesc("create_time").orderByDesc("id")
                 .last("LIMIT 1");
         return this.getOne(queryWrapper);
     }

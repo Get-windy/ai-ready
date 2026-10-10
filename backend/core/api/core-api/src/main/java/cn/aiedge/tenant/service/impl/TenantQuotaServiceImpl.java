@@ -21,7 +21,7 @@ public class TenantQuotaServiceImpl implements TenantQuotaService {
     @Override
     public List<SysTenantQuota> getList() {
         LambdaQueryWrapper<SysTenantQuota> wrapper = new LambdaQueryWrapper<SysTenantQuota>()
-                .orderByDesc(SysTenantQuota::getCreateTime);
+                .orderByDesc(SysTenantQuota::getCreateTime).orderByDesc(SysTenantQuota::getId);
         return sysTenantQuotaMapper.selectList(wrapper);
     }
 

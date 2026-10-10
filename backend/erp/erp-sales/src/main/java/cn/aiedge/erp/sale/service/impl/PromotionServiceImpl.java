@@ -120,7 +120,7 @@ public class PromotionServiceImpl extends ServiceImpl<PromotionActivityMapper, P
                 .like(StringUtils.hasText(name), PromotionActivity::getName, name)
                 .eq(StringUtils.hasText(status), PromotionActivity::getStatus, status)
                 .eq(StringUtils.hasText(type), PromotionActivity::getType, type)
-                .orderByDesc(PromotionActivity::getCreateTime);
+                .orderByDesc(PromotionActivity::getCreateTime).orderByDesc(PromotionActivity::getId);
 
         Page<PromotionActivity> entityPage = new Page<>(page.getCurrent(), page.getSize());
         Page<PromotionActivity> resultPage = promotionMapper.selectPage(entityPage, wrapper);

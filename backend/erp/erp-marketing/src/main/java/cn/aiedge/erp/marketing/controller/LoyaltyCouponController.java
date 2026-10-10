@@ -40,7 +40,7 @@ public class LoyaltyCouponController {
         if (status != null && !status.isEmpty()) {
             wrapper.eq(LoyaltyCoupon::getStatus, status);
         }
-        wrapper.orderByDesc(LoyaltyCoupon::getCreateTime);
+        wrapper.orderByDesc(LoyaltyCoupon::getCreateTime).orderByDesc(LoyaltyCoupon::getId);
         return Result.ok(loyaltyCouponService.page(page, wrapper));
     }
 

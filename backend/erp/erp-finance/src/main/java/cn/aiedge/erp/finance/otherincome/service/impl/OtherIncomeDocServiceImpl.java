@@ -112,7 +112,7 @@ public class OtherIncomeDocServiceImpl extends ServiceImpl<OtherIncomeDocMapper,
         if (endDate != null) {
             wrapper.le(OtherIncomeDoc::getIncomeDate, endDate);
         }
-        wrapper.orderByDesc(OtherIncomeDoc::getCreateTime);
+        wrapper.orderByDesc(OtherIncomeDoc::getCreateTime).orderByDesc(OtherIncomeDoc::getId);
         Page<OtherIncomeDoc> page = page(new Page<>(pageNum, pageSize), wrapper);
 
         Page<OtherIncomeVO> voPage = new Page<>(pageNum, pageSize, page.getTotal());
@@ -167,7 +167,7 @@ public class OtherIncomeDocServiceImpl extends ServiceImpl<OtherIncomeDocMapper,
         if (incomeSubject != null && !incomeSubject.isEmpty()) {
             iw.like(OtherIncomeDocItem::getSubjectCode, incomeSubject);
         }
-        iw.orderByDesc(OtherIncomeDocItem::getCreateTime);
+        iw.orderByDesc(OtherIncomeDocItem::getCreateTime).orderByDesc(OtherIncomeDocItem::getId);
         Page<OtherIncomeDocItem> itemPage = otherIncomeDocItemMapper.selectPage(new Page<>(pageNum, pageSize), iw);
         List<Long> ids = itemPage.getRecords().stream().map(OtherIncomeDocItem::getDocId)
                 .filter(Objects::nonNull).distinct().collect(Collectors.toList());

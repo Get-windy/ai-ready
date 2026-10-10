@@ -127,7 +127,7 @@ public class RecordRuleServiceImpl implements RecordRuleService {
         if (groupId != null) {
             wrapper.eq(RecordRule::getGroupId, groupId);
         }
-        wrapper.orderByDesc(RecordRule::getCreateTime);
+        wrapper.orderByDesc(RecordRule::getCreateTime).orderByDesc(RecordRule::getId);
         return ruleMapper.selectPage(pageObj, wrapper);
     }
 

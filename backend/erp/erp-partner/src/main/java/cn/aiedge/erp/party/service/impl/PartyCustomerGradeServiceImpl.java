@@ -43,7 +43,7 @@ public class PartyCustomerGradeServiceImpl
                 .eq(PartyCustomerGrade::getPartyId, partyId)
                 .eq(PartyCustomerGrade::getStatus, 1)
                 .eq(PartyCustomerGrade::getDeleted, 0)
-                .orderByDesc(PartyCustomerGrade::getCreateTime)
+                .orderByDesc(PartyCustomerGrade::getCreateTime).orderByDesc(PartyCustomerGrade::getId)
                 .last("LIMIT 1")
         );
     }
@@ -54,7 +54,7 @@ public class PartyCustomerGradeServiceImpl
             new LambdaQueryWrapper<PartyCustomerGrade>()
                 .eq(PartyCustomerGrade::getPartyId, partyId)
                 .eq(PartyCustomerGrade::getDeleted, 0)
-                .orderByDesc(PartyCustomerGrade::getCreateTime)
+                .orderByDesc(PartyCustomerGrade::getCreateTime).orderByDesc(PartyCustomerGrade::getId)
         );
     }
 

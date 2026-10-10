@@ -66,7 +66,7 @@ public class SystemLogServiceImpl extends ServiceImpl<SystemLogMapper, SystemLog
                .eq(status != null, SystemLog::getStatus, status)
                .ge(startTime != null, SystemLog::getCreateTime, startTime)
                .le(endTime != null, SystemLog::getCreateTime, endTime)
-               .orderByDesc(SystemLog::getCreateTime);
+               .orderByDesc(SystemLog::getCreateTime).orderByDesc(SystemLog::getId);
 
         return page(page, wrapper);
     }
@@ -80,7 +80,7 @@ public class SystemLogServiceImpl extends ServiceImpl<SystemLogMapper, SystemLog
     public List<SystemLog> getRecentLogsByUser(Long userId, int limit) {
         LambdaQueryWrapper<SystemLog> wrapper = new LambdaQueryWrapper<>();
         wrapper.eq(SystemLog::getUserId, userId)
-               .orderByDesc(SystemLog::getCreateTime)
+               .orderByDesc(SystemLog::getCreateTime).orderByDesc(SystemLog::getId)
                .last("LIMIT " + limit);
 
         return list(wrapper);
@@ -109,7 +109,7 @@ public class SystemLogServiceImpl extends ServiceImpl<SystemLogMapper, SystemLog
                .like(moduleName != null && !moduleName.isEmpty(), SystemLog::getModuleName, moduleName)
                .ge(startTime != null, SystemLog::getCreateTime, startTime)
                .le(endTime != null, SystemLog::getCreateTime, endTime)
-               .orderByDesc(SystemLog::getCreateTime);
+               .orderByDesc(SystemLog::getCreateTime).orderByDesc(SystemLog::getId);
 
         return list(wrapper);
     }

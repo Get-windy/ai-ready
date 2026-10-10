@@ -36,7 +36,7 @@ public class DataSourceServiceImpl implements DataSourceService {
                         .like(DataSource::getDbType, keyword)
                         .or()
                         .like(DataSource::getDatabaseName, keyword))
-                .orderByDesc(DataSource::getCreateTime);
+                .orderByDesc(DataSource::getCreateTime).orderByDesc(DataSource::getId);
         return dataSourceMapper.selectList(wrapper);
     }
 

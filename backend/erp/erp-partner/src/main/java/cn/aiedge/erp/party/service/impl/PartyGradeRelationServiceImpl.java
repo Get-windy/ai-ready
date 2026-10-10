@@ -31,7 +31,7 @@ public class PartyGradeRelationServiceImpl
                 .eq(PartyGradeRelation::getPartyRole, partyRole)
                 .eq(PartyGradeRelation::getStatus, 1)
                 .eq(PartyGradeRelation::getDeleted, 0)
-                .orderByDesc(PartyGradeRelation::getCreateTime)
+                .orderByDesc(PartyGradeRelation::getCreateTime).orderByDesc(PartyGradeRelation::getId)
                 .last("LIMIT 1")
         );
     }
@@ -43,7 +43,7 @@ public class PartyGradeRelationServiceImpl
                 .eq(PartyGradeRelation::getPartyId, partyId)
                 .eq(PartyGradeRelation::getPartyRole, partyRole)
                 .eq(PartyGradeRelation::getDeleted, 0)
-                .orderByDesc(PartyGradeRelation::getCreateTime)
+                .orderByDesc(PartyGradeRelation::getCreateTime).orderByDesc(PartyGradeRelation::getId)
         );
     }
 

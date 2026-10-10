@@ -51,7 +51,7 @@ public class EventServiceImpl implements EventService {
         if (query.getEventType() != null) wrapper.eq(WmsEventOutbox::getEventType, query.getEventType());
         if (query.getStatus() != null) wrapper.eq(WmsEventOutbox::getStatus, query.getStatus());
         if (query.getTraceId() != null) wrapper.eq(WmsEventOutbox::getTraceId, query.getTraceId());
-        wrapper.orderByDesc(WmsEventOutbox::getCreateTime);
+        wrapper.orderByDesc(WmsEventOutbox::getCreateTime).orderByDesc(WmsEventOutbox::getId);
         return eventOutboxMapper.selectPage(page, wrapper);
     }
 

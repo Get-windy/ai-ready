@@ -224,7 +224,7 @@ public class MallPartyLinkServiceImpl implements MallPartyLinkService {
                         .eq(ShopUserPartyLink::getShopUserId, userId)
                         .ne(ShopUserPartyLink::getStatus, ShopUserPartyLink.STATUS_REVOKED)
                         .orderByDesc(ShopUserPartyLink::getStatus)
-                        .orderByDesc(ShopUserPartyLink::getCreateTime)
+                        .orderByDesc(ShopUserPartyLink::getCreateTime).orderByDesc(ShopUserPartyLink::getId)
         );
 
         List<IdentityLinkDTO> result = new ArrayList<>();
@@ -243,7 +243,7 @@ public class MallPartyLinkServiceImpl implements MallPartyLinkService {
         if (status != null) {
             wrapper.eq(ShopUserPartyLink::getStatus, status);
         }
-        wrapper.orderByDesc(ShopUserPartyLink::getCreateTime);
+        wrapper.orderByDesc(ShopUserPartyLink::getCreateTime).orderByDesc(ShopUserPartyLink::getId);
 
         List<ShopUserPartyLink> links = linkMapper.selectList(wrapper);
         List<IdentityLinkDTO> result = new ArrayList<>();

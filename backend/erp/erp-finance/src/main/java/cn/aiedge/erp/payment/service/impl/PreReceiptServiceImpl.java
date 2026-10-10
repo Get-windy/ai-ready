@@ -64,7 +64,7 @@ public class PreReceiptServiceImpl extends ServiceImpl<PreReceiptMapper, PreRece
         if (status != null && !status.isEmpty()) {
             wrapper.eq(PreReceipt::getStatus, status);
         }
-        wrapper.orderByDesc(PreReceipt::getCreateTime);
+        wrapper.orderByDesc(PreReceipt::getCreateTime).orderByDesc(PreReceipt::getId);
         return page(new Page<>(pageNum, pageSize), wrapper);
     }
 
@@ -99,7 +99,7 @@ public class PreReceiptServiceImpl extends ServiceImpl<PreReceiptMapper, PreRece
         if (query.getDateEnd() != null) {
             wrapper.le(PreReceipt::getReceiptDate, query.getDateEnd());
         }
-        wrapper.orderByDesc(PreReceipt::getReceiptDate).orderByDesc(PreReceipt::getCreateTime);
+        wrapper.orderByDesc(PreReceipt::getReceiptDate).orderByDesc(PreReceipt::getCreateTime).orderByDesc(PreReceipt::getId);
         return page(new Page<>(pageNum, pageSize), wrapper);
     }
 

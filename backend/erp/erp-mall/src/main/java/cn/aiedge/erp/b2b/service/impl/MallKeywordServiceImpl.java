@@ -49,7 +49,7 @@ public class MallKeywordServiceImpl implements MallKeywordService {
         if (remark != null && !remark.isEmpty()) {
             wrapper.like(MallKeyword::getRemark, remark);
         }
-        wrapper.orderByAsc(MallKeyword::getSort).orderByDesc(MallKeyword::getCreateTime);
+        wrapper.orderByAsc(MallKeyword::getSort).orderByDesc(MallKeyword::getCreateTime).orderByDesc(MallKeyword::getId);
         return mallKeywordMapper.selectPage(new Page<>(pageNum, pageSize), wrapper);
     }
 

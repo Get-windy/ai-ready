@@ -70,7 +70,7 @@ public class BackupServiceImpl implements BackupService {
                 // 时间范围按业务列 start_time（备份实际开始时刻）过滤，不用 create_time（台账创建时刻）
                 .ge(startTime != null, BackupRecord::getStartTime, startTime)
                 .le(endTime != null, BackupRecord::getStartTime, endTime)
-                .orderByDesc(BackupRecord::getCreateTime);
+                .orderByDesc(BackupRecord::getCreateTime).orderByDesc(BackupRecord::getId);
         return backupRecordMapper.selectList(wrapper);
     }
 
@@ -144,7 +144,7 @@ public class BackupServiceImpl implements BackupService {
                 .in(BackupRecord::getStatus, IN_FLIGHT_STATUS)
                 .eq(dataSourceId != null, BackupRecord::getDataSourceId, dataSourceId)
                 .eq(tenantId != null, BackupRecord::getTenantId, tenantId)
-                .orderByDesc(BackupRecord::getCreateTime)
+                .orderByDesc(BackupRecord::getCreateTime).orderByDesc(BackupRecord::getId)
                 .last("limit 1");
         BackupRecord record = backupRecordMapper.selectOne(wrapper);
         return record == null ? null : record.getId();

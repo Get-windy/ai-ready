@@ -37,7 +37,7 @@ public class SysSodRuleController {
             @RequestParam(defaultValue = "10") int pageSize) {
         Page<SysSodRule> page = new Page<>(pageNum, pageSize);
         Page<SysSodRule> result = sysSodRuleService.page(page,
-                new LambdaQueryWrapper<SysSodRule>().orderByDesc(SysSodRule::getCreateTime));
+                new LambdaQueryWrapper<SysSodRule>().orderByDesc(SysSodRule::getCreateTime).orderByDesc(SysSodRule::getId));
         return Result.ok(result);
     }
 

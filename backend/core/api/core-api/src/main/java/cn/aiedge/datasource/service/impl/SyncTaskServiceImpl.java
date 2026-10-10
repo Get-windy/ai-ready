@@ -66,7 +66,7 @@ public class SyncTaskServiceImpl implements SyncTaskService {
         LambdaQueryWrapper<SyncTask> wrapper = new LambdaQueryWrapper<SyncTask>()
                 .eq(SyncTask::getDeleted, 0)
                 .eq(tenantId != null, SyncTask::getTenantId, tenantId)
-                .orderByDesc(SyncTask::getCreateTime);
+                .orderByDesc(SyncTask::getCreateTime).orderByDesc(SyncTask::getId);
         return syncTaskMapper.selectList(wrapper);
     }
 

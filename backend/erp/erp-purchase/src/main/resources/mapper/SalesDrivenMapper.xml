@@ -109,7 +109,7 @@
         WHERE product_id = #{productId}
           AND COALESCE(active, FALSE) = TRUE
           AND deleted = 0
-        ORDER BY create_time DESC
+        ORDER BY create_time DESC, id DESC
         LIMIT 1
     </select>
 

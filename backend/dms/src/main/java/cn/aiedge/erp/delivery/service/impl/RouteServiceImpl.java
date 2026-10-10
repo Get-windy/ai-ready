@@ -142,7 +142,7 @@ public class RouteServiceImpl implements RouteService {
         boolean asc = !"desc".equalsIgnoreCase(q.getSortOrder());
         String field = q.getSortField();
         if (field == null) {
-            w.orderByDesc(DeliveryRoute::getCreateTime);
+            w.orderByDesc(DeliveryRoute::getCreateTime).orderByDesc(DeliveryRoute::getId);
             return;
         }
         switch (field) {
@@ -155,7 +155,7 @@ public class RouteServiceImpl implements RouteService {
             case "createTime" -> w.orderBy(true, asc, DeliveryRoute::getCreateTime);
             case "startTime" -> w.orderBy(true, asc, DeliveryRoute::getStartTime);
             case "completeTime" -> w.orderBy(true, asc, DeliveryRoute::getCompleteTime);
-            default -> w.orderByDesc(DeliveryRoute::getCreateTime);
+            default -> w.orderByDesc(DeliveryRoute::getCreateTime).orderByDesc(DeliveryRoute::getId);
         }
         w.orderByDesc(DeliveryRoute::getId);
     }

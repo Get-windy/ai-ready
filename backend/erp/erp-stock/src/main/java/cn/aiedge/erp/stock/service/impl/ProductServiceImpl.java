@@ -58,7 +58,7 @@ public class ProductServiceImpl extends ServiceImpl<ProductMapper, Product> impl
     public List<Product> getProductList() {
         QueryWrapper<Product> wrapper = new QueryWrapper<Product>()
                 .eq("deleted", 0)
-                .orderByDesc("create_time");
+                .orderByDesc("create_time").orderByDesc("id");
         return this.list(wrapper);
     }
 
@@ -688,7 +688,7 @@ public class ProductServiceImpl extends ServiceImpl<ProductMapper, Product> impl
             wrapper.eq("is_standard_product", isStandardProduct);
         }
 
-        wrapper.orderByDesc("create_time");
+        wrapper.orderByDesc("create_time").orderByDesc("id");
         List<Product> rows = this.list(wrapper);
         fillProductImage(rows);
         return rows;

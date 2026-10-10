@@ -100,7 +100,7 @@ public class PermissionTemplateServiceImpl extends ServiceImpl<PermissionTemplat
                .like(templateName != null && !templateName.isEmpty(), PermissionTemplate::getTemplateName, templateName)
                .eq(templateType != null, PermissionTemplate::getTemplateType, templateType)
                .eq(status != null, PermissionTemplate::getStatus, status)
-               .orderByDesc(PermissionTemplate::getCreateTime);
+               .orderByDesc(PermissionTemplate::getCreateTime).orderByDesc(PermissionTemplate::getId);
         return page(page, wrapper);
     }
 

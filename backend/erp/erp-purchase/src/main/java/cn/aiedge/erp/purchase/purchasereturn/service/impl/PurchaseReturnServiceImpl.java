@@ -97,7 +97,7 @@ public class PurchaseReturnServiceImpl extends ServiceImpl<PurchaseReturnMapper,
         LocalDate end = parseDate(dateEnd);
         wrapper.ge(start != null, PurchaseReturn::getReturnDate, start)
                 .le(end != null, PurchaseReturn::getReturnDate, end);
-        wrapper.orderByDesc(PurchaseReturn::getCreateTime);
+        wrapper.orderByDesc(PurchaseReturn::getCreateTime).orderByDesc(PurchaseReturn::getId);
         return page(new Page<>(pageNum, pageSize), wrapper);
     }
 
@@ -142,7 +142,7 @@ public class PurchaseReturnServiceImpl extends ServiceImpl<PurchaseReturnMapper,
         LocalDate end = parseDate(dateEnd);
         wrapper.ge(start != null, PurchaseReturn::getReturnDate, start)
                 .le(end != null, PurchaseReturn::getReturnDate, end);
-        wrapper.orderByDesc(PurchaseReturn::getCreateTime);
+        wrapper.orderByDesc(PurchaseReturn::getCreateTime).orderByDesc(PurchaseReturn::getId);
         return baseMapper.selectList(wrapper);
     }
 

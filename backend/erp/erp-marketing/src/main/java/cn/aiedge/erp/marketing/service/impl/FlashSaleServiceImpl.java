@@ -82,7 +82,7 @@ public class FlashSaleServiceImpl extends ServiceImpl<FlashSaleMapper, FlashSale
         Page<FlashSaleOrder> page = new Page<>(pageNum, pageSize);
         return flashSaleOrderMapper.selectPage(page, new LambdaQueryWrapper<FlashSaleOrder>()
                 .eq(FlashSaleOrder::getSessionId, sessionId)
-                .orderByDesc(FlashSaleOrder::getCreateTime));
+                .orderByDesc(FlashSaleOrder::getCreateTime).orderByDesc(FlashSaleOrder::getId));
     }
 
     @Override

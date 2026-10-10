@@ -98,7 +98,7 @@ public class SaleOutboundServiceImpl extends ServiceImpl<SaleOutboundMapper, Sal
     @Override
     public Page<SaleOutbound> pageList(SaleOutboundQueryDTO query) {
         LambdaQueryWrapper<SaleOutbound> wrapper = buildDocWrapper(query);
-        wrapper.orderByDesc(SaleOutbound::getCreateTime);
+        wrapper.orderByDesc(SaleOutbound::getCreateTime).orderByDesc(SaleOutbound::getId);
         return page(new Page<>(query.getPageNum(), query.getPageSize()), wrapper);
     }
 
@@ -542,7 +542,7 @@ public class SaleOutboundServiceImpl extends ServiceImpl<SaleOutboundMapper, Sal
     @Override
     public List<SaleOutbound> exportList(SaleOutboundQueryDTO query) {
         LambdaQueryWrapper<SaleOutbound> wrapper = buildDocWrapper(query);
-        wrapper.orderByDesc(SaleOutbound::getCreateTime);
+        wrapper.orderByDesc(SaleOutbound::getCreateTime).orderByDesc(SaleOutbound::getId);
         return list(wrapper);
     }
 

@@ -168,7 +168,7 @@ public class SaleOrderServiceImpl extends ServiceImpl<SaleOrderMapper, SaleOrder
         filters.put("startDate", startDate != null ? startDate : "");
         filters.put("endDate", endDate != null ? endDate : "");
         LambdaQueryWrapper<SaleOrder> wrapper = buildQueryWrapper(tenantId, filters);
-        wrapper.orderByDesc(SaleOrder::getCreateTime);
+        wrapper.orderByDesc(SaleOrder::getCreateTime).orderByDesc(SaleOrder::getId);
 
         Page<SaleOrder> result = page(page, wrapper);
 
@@ -977,7 +977,7 @@ public class SaleOrderServiceImpl extends ServiceImpl<SaleOrderMapper, SaleOrder
     @Override
     public Page<SaleOrderListDTO> orderCenterPageByDoc(Page<SaleOrder> page, Long tenantId, Map<String, Object> filters) {
         LambdaQueryWrapper<SaleOrder> wrapper = buildOrderCenterWrapper(tenantId, filters);
-        wrapper.orderByDesc(SaleOrder::getOrderDate).orderByDesc(SaleOrder::getCreateTime);
+        wrapper.orderByDesc(SaleOrder::getOrderDate).orderByDesc(SaleOrder::getCreateTime).orderByDesc(SaleOrder::getId);
 
         Page<SaleOrder> result = page(page, wrapper);
         Set<Long> customerIds = result.getRecords().stream().map(SaleOrder::getCustomerId).filter(Objects::nonNull).collect(Collectors.toSet());
@@ -1171,7 +1171,7 @@ public class SaleOrderServiceImpl extends ServiceImpl<SaleOrderMapper, SaleOrder
     public Page<SaleOrderListDTO> pendingReviewPage(Page<SaleOrder> page, Long tenantId, Map<String, Object> filters) {
         LambdaQueryWrapper<SaleOrder> wrapper = buildOrderCenterWrapper(tenantId, filters);
         wrapper.eq(SaleOrder::getStatus, 1);
-        wrapper.orderByDesc(SaleOrder::getCreateTime);
+        wrapper.orderByDesc(SaleOrder::getCreateTime).orderByDesc(SaleOrder::getId);
 
         Page<SaleOrder> result = page(page, wrapper);
         Set<Long> customerIds = result.getRecords().stream().map(SaleOrder::getCustomerId).filter(Objects::nonNull).collect(Collectors.toSet());
@@ -1291,7 +1291,7 @@ public class SaleOrderServiceImpl extends ServiceImpl<SaleOrderMapper, SaleOrder
         wrapper.like(keyword != null && !keyword.isEmpty(), SaleOrder::getOrderNo, keyword)
                .eq(customerId != null, SaleOrder::getCustomerId, customerId)
                .eq(status != null, SaleOrder::getStatus, status)
-               .orderByDesc(SaleOrder::getCreateTime)
+               .orderByDesc(SaleOrder::getCreateTime).orderByDesc(SaleOrder::getId)
                // 多取一行用于判断是否被截断（省一次 count 查询）
                .last("LIMIT " + (MAX_EXPORT_ROWS + 1));
         List<SaleOrder> orders = list(wrapper);

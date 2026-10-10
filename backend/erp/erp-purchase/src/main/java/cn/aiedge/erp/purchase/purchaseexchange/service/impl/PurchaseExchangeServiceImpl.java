@@ -49,7 +49,7 @@ public class PurchaseExchangeServiceImpl extends ServiceImpl<PurchaseExchangeMap
                                            String startDate, String endDate, int pageNum, int pageSize) {
         LambdaQueryWrapper<PurchaseExchange> wrapper = new LambdaQueryWrapper<>();
         applyBaseFilters(wrapper, keyword, supplierId, status, exchangeType, startDate, endDate);
-        wrapper.orderByDesc(PurchaseExchange::getCreateTime);
+        wrapper.orderByDesc(PurchaseExchange::getCreateTime).orderByDesc(PurchaseExchange::getId);
         return this.page(new Page<>(pageNum, pageSize), wrapper);
     }
 
@@ -102,7 +102,7 @@ public class PurchaseExchangeServiceImpl extends ServiceImpl<PurchaseExchangeMap
                 .eq(exchangeType != null, PurchaseExchange::getExchangeType, exchangeType);
 
         applyDateRange(wrapper, startDate, endDate);
-        wrapper.orderByDesc(PurchaseExchange::getCreateTime);
+        wrapper.orderByDesc(PurchaseExchange::getCreateTime).orderByDesc(PurchaseExchange::getId);
         return this.page(new Page<>(pageNum, pageSize), wrapper);
     }
 
@@ -153,7 +153,7 @@ public class PurchaseExchangeServiceImpl extends ServiceImpl<PurchaseExchangeMap
                                              String startDate, String endDate) {
         LambdaQueryWrapper<PurchaseExchange> wrapper = new LambdaQueryWrapper<>();
         applyBaseFilters(wrapper, keyword, supplierId, status, exchangeType, startDate, endDate);
-        wrapper.orderByDesc(PurchaseExchange::getCreateTime);
+        wrapper.orderByDesc(PurchaseExchange::getCreateTime).orderByDesc(PurchaseExchange::getId);
         return this.baseMapper.selectList(wrapper);
     }
 

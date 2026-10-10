@@ -99,10 +99,10 @@ public class HrEmployeeServiceImpl extends ServiceImpl<HrEmployeeMapper, HrEmplo
                 case "hireDate" -> wrapper.orderBy(true, asc, HrEmployee::getHireDate);
                 case "status" -> wrapper.orderBy(true, asc, HrEmployee::getStatus);
                 case "createTime" -> wrapper.orderBy(true, asc, HrEmployee::getCreateTime);
-                default -> wrapper.orderByDesc(HrEmployee::getCreateTime);
+                default -> wrapper.orderByDesc(HrEmployee::getCreateTime).orderByDesc(HrEmployee::getId);
             }
         } else {
-            wrapper.orderByDesc(HrEmployee::getCreateTime);
+            wrapper.orderByDesc(HrEmployee::getCreateTime).orderByDesc(HrEmployee::getId);
         }
         wrapper.orderByDesc(HrEmployee::getId);
     }

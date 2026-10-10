@@ -32,7 +32,7 @@
           AND tenant_id = #{tenantId}
           AND send_status = 2
           AND deleted = 0
-        ORDER BY create_time DESC
+        ORDER BY create_time DESC, id DESC
     </select>
 
     <!-- 标记消息为已读 -->
@@ -57,7 +57,7 @@
         WHERE send_status = 0
           AND deleted = 0
           AND retry_count &lt; 3
-        ORDER BY create_time ASC
+        ORDER BY create_time ASC, id ASC
         LIMIT #{limit}
     </select>
 
