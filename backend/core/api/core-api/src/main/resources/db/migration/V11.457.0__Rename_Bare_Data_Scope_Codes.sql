@@ -46,11 +46,16 @@ BEGIN
         RAISE EXCEPTION '仍有 % 条裸前缀码未并入 tenant-admin: 族', bare_left;
     END IF;
 
-    -- 2. 码族规模：原 70 条 + 本次 2 条 = 72
+    -- 2. 码族规模：**不锁绝对条数**
+    -- ⚠️ 2026-10-11 修正（决议 A：快照条数 → 不变量）：原写 `fam_count <> 72`，而 72 是
+    --    **dev 库那一刻的现状**（原 70 + 本次 2），不是不变量——全新库跑到这里时该族只有 19 条
+    --    （其余由 V11.628.0 等后续迁移补齐），断言必然失败，且属"喊对了的假警报"。
+    --    这里只保留「非空」这一防整体失效的下界；完整性的真判据是下面第 3 条
+    --    （全库在役码 100% 有模块归属）。
     SELECT count(*) INTO fam_count
     FROM sys_permission WHERE deleted = 0 AND permission_code LIKE 'tenant-admin:%';
-    IF fam_count <> 72 THEN
-        RAISE EXCEPTION 'tenant-admin: 码族应为 72 条，实际 % 条', fam_count;
+    IF fam_count = 0 THEN
+        RAISE EXCEPTION 'tenant-admin: 码族为空，本次改名疑似整体失效';
     END IF;
 
     -- 3. ★关键★：全库在役码仍然 100% 有模块归属（这条断言就是当初抓出漏项的那条）

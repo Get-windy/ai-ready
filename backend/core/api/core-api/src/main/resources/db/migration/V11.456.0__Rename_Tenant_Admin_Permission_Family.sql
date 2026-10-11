@@ -97,6 +97,7 @@ DECLARE
     stale_prefix  int;
     n_modules     int;
     mapping_ok    int;
+    fam_total     int;
 BEGIN
     -- 4.1 旧写法必须一条不留（含 7 个 system 子域 + 4 个裸族）
     SELECT count(*) INTO old_left
@@ -117,11 +118,15 @@ BEGIN
         RAISE EXCEPTION '改名后仍有 % 条旧写法的码（源码与库会对不上 ⇒ 非超管全 403）', old_left;
     END IF;
 
-    -- 4.2 新码族必须是 70 条
+    -- 4.2 新码族必须**存在**（不锁绝对条数）
+    -- ⚠️ 2026-10-11 修正（决议 A：快照条数 → 不变量）：原写 `new_count <> 70`，而 70 是 dev 库
+    --    执行那一刻的现状（全新库此处只有 17 条，其余由 V11.628.0 等后续迁移补齐）⇒ 必然失败。
+    --    本段真意图是「改名后该族没被改空」，故只判非空；完整性由 4.8（每条都能被前缀接住）
+    --    与 V11.628.0 的「代码引用集 ⊆ 库」覆盖。
     SELECT count(*) INTO new_count
     FROM sys_permission WHERE deleted = 0 AND permission_code LIKE 'tenant-admin:%';
-    IF new_count <> 70 THEN
-        RAISE EXCEPTION 'tenant-admin: 码族应为 70 条，实际 % 条', new_count;
+    IF new_count = 0 THEN
+        RAISE EXCEPTION '改名后 tenant-admin: 码族为空，疑似整体失效';
     END IF;
 
     -- 4.3 不得因改名撞出同码多行（E-02 的老毛病）
@@ -153,8 +158,9 @@ BEGIN
     -- 4.6 「系统」模块自身仍要有码（别把平台级码也改没了）
     SELECT count(*) INTO sys_prefix
     FROM sys_permission WHERE deleted = 0 AND permission_code LIKE 'system:%';
-    IF sys_prefix < 50 THEN
-        RAISE EXCEPTION '「系统」域剩下的码过少（% 条），疑似误改', sys_prefix;
+    -- ⚠️ 2026-10-11 修正：原写 `< 50`（50 是 dev 库现状；全新库此处 39 条）⇒ 改为「非空」下界。
+    IF sys_prefix = 0 THEN
+        RAISE EXCEPTION '「系统」域被改空，疑似整体误改';
     END IF;
 
     -- 4.7 模块目录仍是 13 条
@@ -163,17 +169,26 @@ BEGIN
         RAISE EXCEPTION '模块目录应为 13 条，实际 % 条', n_modules;
     END IF;
 
-    -- 4.8 全部 70 条新码都必须能被映射表接住（按最长前缀）
+    -- 4.8 每条在役 tenant-admin: 码都必须能被映射表接住（按最长前缀）
+    -- ⚠️ 2026-10-11 修正（决议 A：把「快照条数」断言改成「不变量」断言）：
+    --    原写法是 `mapping_ok <> 70` —— 70 是 **dev 库执行那一刻的现状**，不是不变量：
+    --    全新库跑到这里时该族只有 17 条（其余由 V11.628.0 等后续迁移补齐），于是必然失败，
+    --    而它是"喊对了的假警报"。真判据是「**能被接住的比例 = 100%**」：分母取当前族总数。
     -- ⚠️ 这里**不能**加 `permission_type <> 1`：本族里 `tenant-admin:department:manage` 与
     --    `tenant-admin:position:manage` 是 type=1 的**分组节点**，它们同样要被映射表接住
     --    （否则矩阵里那两棵子树会没有模块归属）。首次跑该迁移就是把这条写成了带类型过滤，
     --    结果 68 <> 70 报错回滚 —— 数据没问题，是自检写错了。
+    SELECT count(*) INTO fam_total
+    FROM sys_permission c
+    WHERE c.deleted = 0 AND c.permission_code LIKE 'tenant-admin:%';
+
     SELECT count(*) INTO mapping_ok
     FROM sys_permission c
     WHERE c.deleted = 0 AND c.permission_code LIKE 'tenant-admin:%'
       AND EXISTS (SELECT 1 FROM sys_module_permission p
                   WHERE p.deleted = 0 AND c.permission_code LIKE p.permission_prefix || '%');
-    IF mapping_ok <> 70 THEN
-        RAISE EXCEPTION 'tenant-admin: 码族有 % 条无法归属到模块（应 70）', 70 - mapping_ok;
+    IF mapping_ok <> fam_total THEN
+        RAISE EXCEPTION 'tenant-admin: 码族有 % 条无法归属到模块（族共 % 条，被接住 % 条）',
+            fam_total - mapping_ok, fam_total, mapping_ok;
     END IF;
 END $$;

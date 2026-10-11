@@ -284,8 +284,15 @@ FROM flyway_schema_history
 WHERE NOT EXISTS (SELECT 1 FROM flyway_schema_history WHERE version = '6.21.0');
 
 -- 同时补齐中间缺失的 flyway 记录
+-- ⚠️ 2026-10-11 修复（本语句自身缺陷，非探针环境问题）：原来的 `COALESCE(MAX(installed_rank),0)+1`
+--    写在 `FROM (VALUES ...) AS v` 之上，而 v 里没有 installed_rank 列 ⇒ PostgreSQL 报
+--    `column "installed_rank" does not exist`（列无法解析）。改为标量子查询取当前最大 rank。
 INSERT INTO flyway_schema_history (installed_rank, version, description, type, script, checksum, installed_by, installed_on, execution_time, success)
-SELECT COALESCE(MAX(installed_rank), 0) + 1, v.ver, v.descr, 'SQL', v.script, NULL, 'manual', CURRENT_TIMESTAMP, 0, true
+--    （另外必须带 row_number()：VALUES 有多行，若只用「最大 rank + 1」会算出同一个 rank，
+--      多行撞 flyway_schema_history 主键。）
+SELECT (SELECT COALESCE(MAX(installed_rank), 0) FROM flyway_schema_history)
+         + row_number() OVER (ORDER BY v.ver),
+       v.ver, v.descr, 'SQL', v.script, NULL, 'manual', CURRENT_TIMESTAMP, 0, true
 FROM (VALUES
   ('6.11.0', 'Fix Business Metric Id And Print Chain Item', 'V6.11.0__Fix_Business_Metric_Id_And_Print_Chain_Item.sql'),
   ('6.12.0', 'Mega Menu Schema Extension', 'V6.12.0__Mega_Menu_Schema_Extension.sql'),

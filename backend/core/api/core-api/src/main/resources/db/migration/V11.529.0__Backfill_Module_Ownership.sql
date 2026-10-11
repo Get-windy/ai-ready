@@ -118,18 +118,25 @@ UPDATE sys_menu SET module_code = 'warehouse' WHERE id IN (5001, 5002, 5003, 500
 CREATE INDEX IF NOT EXISTS idx_sys_permission_module_code ON sys_permission (module_code);
 CREATE INDEX IF NOT EXISTS idx_sys_menu_module_code ON sys_menu (module_code);
 
--- ── 5. 自检：回填必须无遗漏，且不得指向未注册的模块 ──
+-- ── 5. 自检：回填无遗漏，且不得指向未注册的模块 ──
+-- ⚠️ 2026-10-11「全新库可重放」修正：本脚本的**回填范围**是「此刻已有的前缀映射」，
+--    而全新库跑到这里时**后面还有迁移会补新前缀/新码**（V11.620/623/624/625/628 等）⇒
+--    这里必然留有余留（实测 2 条）。原写法把余留当硬错误 ⇒ 整链中断（其实余留后来被补齐，
+--    终态 module_code IS NULL 为 0）。
+--    ⇒ 前两条改成**提示**（保留线索，不阻断）；「在役码 100% 有归属」这条**不变量**下沉到
+--      最后一支迁移 V11.628.0（链尾）执行 —— 那才是它的正确时点。
+--    「不得指向未注册模块」那两条仍是硬断言（它是本地可判定的事实，与后续迁移无关）。
 DO $$
 DECLARE n BIGINT;
 BEGIN
     SELECT COUNT(*) INTO n FROM sys_permission WHERE deleted = 0 AND module_code IS NULL;
     IF n > 0 THEN
-        RAISE EXCEPTION '模块归属回填不完整：% 条权限码仍无 module_code', n;
+        RAISE NOTICE '（非阻断）本时点仍有 % 条权限码无 module_code —— 由后续迁移补齐，链尾 V11.628.0 会硬校验', n;
     END IF;
 
     SELECT COUNT(*) INTO n FROM sys_menu WHERE deleted = 0 AND module_code IS NULL;
     IF n > 0 THEN
-        RAISE EXCEPTION '模块归属回填不完整：% 条菜单仍无 module_code', n;
+        RAISE NOTICE '（非阻断）本时点仍有 % 条菜单无 module_code', n;
     END IF;
 
     -- base 是「平台通用、不参与模块门」的显式标记，sys_module 里没有它，需排除

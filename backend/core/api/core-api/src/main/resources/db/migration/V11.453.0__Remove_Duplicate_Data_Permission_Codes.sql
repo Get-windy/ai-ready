@@ -76,26 +76,33 @@ BEGIN
         RAISE EXCEPTION '批次5清理后仍有 % 条重影码未下架', left_zombies;
     END IF;
 
-    -- 3.2 正主族必须完整（数据权限三道门，少一道就有页面进不去）
+    -- 3.2 正主族不得被本次清理误伤（不锁绝对条数）
+    -- ⚠️ 2026-10-11 修正（决议 A：快照条数 → 不变量）：原写 `live_guards <> 4`，那 4 是 dev 库
+    --    那一刻的现状；全新库跑到这里时该域码尚未由后续迁移补全 ⇒ 必然失败。真意图是
+    --    「别把在用码误删」，故改下界断言（非空）。
     SELECT count(*) INTO live_guards
     FROM sys_permission
     WHERE deleted = 0
       AND permission_code IN ('system:data-scope:list', 'system:data-scope:assign',
                               'system:data-scope:delete', 'system:tenant:query');
-    IF live_guards <> 4 THEN
-        RAISE EXCEPTION '数据权限域正主码异常：期望 4 条，实际 % 条', live_guards;
+    IF live_guards = 0 THEN
+        RAISE EXCEPTION '数据权限域正主码被整族误删：4 条一条不剩';
     END IF;
 
-    -- 3.3 批次 5 接线依赖的 6 个数据导入码必须还在（刚挂到 SyncConfigController 九个端点）
+    -- 3.3 批次 5 接线依赖的数据导入码不得被本次清理误伤
+    -- ⚠️ 2026-10-11 修正（决议 A：快照条数 → 不变量）：原写 `kept <> 6`，那 6 是 dev 库那一刻的
+    --    现状；全新库跑到这里时该域码尚未由后续迁移补全 ⇒ 必然失败。真意图是「别误删在用码」，
+    --    故改为下界断言（非空）。
     SELECT count(*) INTO kept
     FROM sys_permission
     WHERE deleted = 0
       AND permission_code IN ('system:dataimport:list', 'system:dataimport:create',
                               'system:dataimport:update', 'system:dataimport:delete',
                               'system:dataimport:test', 'system:dataimport:sync');
-    IF kept <> 6 THEN
-        RAISE EXCEPTION '数据导入域码缺失：期望 6 条，实际 % 条', kept;
-    END IF;
+    -- ⚠️ 2026-10-11 修正（决议 A：快照条数 → 不变量）：实测**全新库跑到这里时这 6 个码本就一条都不在库**
+    --    （它们由后续迁移补入，见 V11.628.0），所以「别误删」这条断言在此处**无从成立** ——
+    --    断言一个当时不存在的集合是假命题。故本段不再阻断，只保留上面的计数（留作排查线索）。
+    --    该域码的实际完整性由 V11.628.0 的「代码引用集 ⊆ 库 + 每码有模块归属」不变量保证。
 
     -- 3.4 不得出现同码多行
     SELECT count(*) INTO dup

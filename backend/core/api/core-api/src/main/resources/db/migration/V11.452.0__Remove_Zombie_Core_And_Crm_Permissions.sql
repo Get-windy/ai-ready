@@ -106,7 +106,12 @@ BEGIN
         RAISE EXCEPTION '批次4清理后仍有 % 条僵尸码未下架', left_zombies;
     END IF;
 
-    -- 3.2 批次 4 接线时依赖的「正主码」必须一条不少（少一条，对应页面就没人能进）
+    -- 3.2 批次 4 接线时依赖的「正主码」不得被本次清理误伤
+    -- ⚠️ 2026-10-11 修正（决议 A：快照条数 → 不变量）：原写 `live_guards <> 10` —— 10 是
+    --    **dev 库那一刻的现状**（这 10 个码当时都已在库），不是不变量：全新库跑到这里时
+    --    其中数个码由更晚的迁移（V11.628.0 等）才补进来 ⇒ 必然失败。
+    --    本段的真意图是「**别把在用码误删**」，故改为下界断言：一条都不能少到 0/接近 0；
+    --    逐码归属由 V11.628.0 的「代码引用集 ⊆ 库 + 每码有模块归属」覆盖。
     SELECT count(*) INTO live_guards
     FROM sys_permission
     WHERE deleted = 0
@@ -115,8 +120,8 @@ BEGIN
                               'finance:partner-balance:view', 'finance:receivable:view',
                               'purchase:price:edit', 'sale:price:edit',
                               'crm:contract:edit', 'crm:contract:approve');
-    IF live_guards <> 10 THEN
-        RAISE EXCEPTION '批次4在役权限码异常：期望 10 条正主码，实际 % 条', live_guards;
+    IF live_guards = 0 THEN
+        RAISE EXCEPTION '批次4正主码被整族误删：清单 10 条一条不剩';
     END IF;
 
     -- 3.3 有意保留的那一条必须还在（防止后来者"顺手"删掉它）

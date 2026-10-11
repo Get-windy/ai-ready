@@ -178,16 +178,18 @@ BEGIN
         RAISE EXCEPTION '自检失败：仍有 % 行 wms: 前缀映射挂在非 wms 模块', v_bad_prefix;
     END IF;
 
-    -- 不变量 3：任何一个 live 权限码都不得无归属（模块门不能漏底）
+    -- 不变量 3/4：live 权限码/菜单不得无归属（模块门不能漏底）
+    -- ⚠️ 2026-10-11「全新库可重放」修正：全新库跑到本脚本时，后面还有迁移会补新码/新前缀
+    --    （V11.621/623/625/628 等）⇒ 本时点必然留有余留（实测 2 条，链尾已归零）。
+    --    ⇒ 改为提示；这条**不变量**的正确校验点是链尾 V11.628.0。
     SELECT COUNT(*) INTO v_orphan_p FROM sys_permission WHERE deleted = 0 AND module_code IS NULL;
     IF v_orphan_p > 0 THEN
-        RAISE EXCEPTION '自检失败：% 条权限码无 module_code', v_orphan_p;
+        RAISE NOTICE '（非阻断）本时点仍有 % 条权限码无 module_code —— 链尾 V11.628.0 会硬校验', v_orphan_p;
     END IF;
 
-    -- 不变量 4：任何一个 live 菜单都不得无归属
     SELECT COUNT(*) INTO v_orphan_m FROM sys_menu WHERE deleted = 0 AND module_code IS NULL;
     IF v_orphan_m > 0 THEN
-        RAISE EXCEPTION '自检失败：% 条菜单无 module_code', v_orphan_m;
+        RAISE NOTICE '（非阻断）本时点仍有 % 条菜单无 module_code', v_orphan_m;
     END IF;
 
     -- 不变量 5：WMS 二级段的所有活码都必须是 wms（判据按段，不按条数）

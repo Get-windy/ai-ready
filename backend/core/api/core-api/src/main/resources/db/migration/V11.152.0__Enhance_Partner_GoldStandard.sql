@@ -22,6 +22,12 @@
 -- ------------------------------------------------------------
 -- 1. 预置其他往来单位分类（每个启用租户一套，可由用户维护）
 -- ------------------------------------------------------------
+-- ⚠️ 2026-10-11「全新库可重放」修复：`biz_party_category.id` 是 BIGSERIAL，但**更早的迁移用显式
+--    id 往该表插过行**（分类合并类脚本），序列没跟着走 ⇒ 全新库这里 `nextval` 从小值开始，
+--    撞上已有行 ⇒ `duplicate key ... biz_party_category_pkey`。先把序列推到当前最大值。
+SELECT setval('biz_party_category_id_seq',
+              (SELECT COALESCE(MAX(id), 0) FROM biz_party_category), true);
+
 INSERT INTO biz_party_category (tenant_id, category_code, category_name, party_type, parent_id, level, sort_order, status)
 SELECT t.id, v.category_code, v.category_name, 4, 0, 1, v.sort_order, 1
 FROM sys_tenant t
