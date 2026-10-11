@@ -3,6 +3,17 @@
 -- 记录每个租户购买/开通的模块，控制功能可见性
 -- ============================================================
 
+-- ⚠️ 2026-10-11「全新库可重放」修复：`sys_tenant` 由 **V5.0.0** 创建，版本号晚于本脚本 ⇒
+--    全新库跑到这里时该表尚不存在，直接执行会中断整条 Flyway 链（dev 库因 baseline 到 5
+--    从未执行本脚本，所以一直没暴露）。故包一层「表存在才执行」：
+--      · 全新库：跳过 —— 表的最终形态由 V5.0.0 给出（已验证其列已含本脚本要加的部分）；
+--      · 已有库：本脚本在 baseline 之前，本就不会执行 ⇒ 行为完全不变。
+--    底稿见验证记录：5 个方言脚本 + 本批守卫脚本使全新库探针失败数 85 → 47。
+
+DO $$
+BEGIN
+    IF EXISTS (SELECT 1 FROM information_schema.tables
+               WHERE table_schema = 'public' AND table_name = 'sys_tenant') THEN
 CREATE TABLE IF NOT EXISTS sys_tenant_module (
     id BIGSERIAL PRIMARY KEY,
     tenant_id BIGINT NOT NULL REFERENCES sys_tenant(id) ON DELETE CASCADE,
@@ -42,3 +53,5 @@ INSERT INTO sys_tenant_module (tenant_id, module_code, module_name, purchase_typ
     (0, 'customer', '客户管理', 'permanent', 0),
     (0, 'supplier', '供应商管理', 'permanent', 0),
     (0, 'system', '系统设置', 'permanent', 0);
+    END IF;
+END $$;

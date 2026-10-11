@@ -6,26 +6,38 @@
 CREATE TABLE IF NOT EXISTS erp_price_memory (
     id              BIGSERIAL PRIMARY KEY,
     tenant_id       BIGINT NOT NULL DEFAULT 0,
-    biz_type        VARCHAR(20) NOT NULL COMMENT '业务类型 SALE销售/PURCHASE采购',
+    biz_type        VARCHAR(20) NOT NULL,
     product_id      BIGINT NOT NULL REFERENCES erp_product(id),
-    partner_id      BIGINT NOT NULL REFERENCES erp_partner(id) COMMENT '往来单位(客户或供应商)',
-    unit_price      DECIMAL(20,6) NOT NULL COMMENT '单价(含税)',
-    unit_price_ex_tax DECIMAL(20,6) COMMENT '单价(不含税)',
-    quantity        DECIMAL(20,6) DEFAULT 0 COMMENT '数量',
-    total_amount    DECIMAL(20,2) DEFAULT 0 COMMENT '总金额',
-    tax_rate        DECIMAL(5,2) DEFAULT 13.00 COMMENT '税率',
-    currency        VARCHAR(10) DEFAULT 'CNY' COMMENT '币种',
-    order_id        BIGINT COMMENT '关联订单ID',
-    order_no        VARCHAR(100) COMMENT '关联订单号',
-    order_date      DATE COMMENT '订单日期',
-    price_source    VARCHAR(30) DEFAULT 'MANUAL'
-                    COMMENT '价格来源 MANUAL手工/GRADE等级价/CUSTOMER客户价/RULE规则价',
-    is_latest       INTEGER NOT NULL DEFAULT 1 COMMENT '是否最新价格',
+    partner_id      BIGINT NOT NULL REFERENCES erp_partner(id),
+    unit_price      DECIMAL(20,6) NOT NULL,
+    unit_price_ex_tax DECIMAL(20,6),
+    quantity        DECIMAL(20,6) DEFAULT 0,
+    total_amount    DECIMAL(20,2) DEFAULT 0,
+    tax_rate        DECIMAL(5,2) DEFAULT 13.00,
+    currency        VARCHAR(10) DEFAULT 'CNY',
+    order_id        BIGINT,
+    order_no        VARCHAR(100),
+    order_date      DATE,
+    price_source    VARCHAR(30) DEFAULT 'MANUAL',
+    is_latest       INTEGER NOT NULL DEFAULT 1,
     deleted         INTEGER NOT NULL DEFAULT 0,
     create_by       BIGINT,
     create_time     TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
     update_time     TIMESTAMP DEFAULT CURRENT_TIMESTAMP
 );
+COMMENT ON COLUMN erp_price_memory.biz_type IS '业务类型 SALE销售/PURCHASE采购';
+COMMENT ON COLUMN erp_price_memory.partner_id IS '往来单位(客户或供应商)';
+COMMENT ON COLUMN erp_price_memory.unit_price IS '单价(含税)';
+COMMENT ON COLUMN erp_price_memory.unit_price_ex_tax IS '单价(不含税)';
+COMMENT ON COLUMN erp_price_memory.quantity IS '数量';
+COMMENT ON COLUMN erp_price_memory.total_amount IS '总金额';
+COMMENT ON COLUMN erp_price_memory.tax_rate IS '税率';
+COMMENT ON COLUMN erp_price_memory.currency IS '币种';
+COMMENT ON COLUMN erp_price_memory.order_id IS '关联订单ID';
+COMMENT ON COLUMN erp_price_memory.order_no IS '关联订单号';
+COMMENT ON COLUMN erp_price_memory.order_date IS '订单日期';
+COMMENT ON COLUMN erp_price_memory.price_source IS '价格来源 MANUAL手工/GRADE等级价/CUSTOMER客户价/RULE规则价';
+COMMENT ON COLUMN erp_price_memory.is_latest IS '是否最新价格';
 COMMENT ON TABLE erp_price_memory IS '交易价格记忆表(取价参考)';
 CREATE INDEX IF NOT EXISTS idx_pm_tenant ON erp_price_memory(tenant_id);
 CREATE INDEX IF NOT EXISTS idx_pm_product ON erp_price_memory(product_id);
@@ -37,11 +49,10 @@ CREATE INDEX IF NOT EXISTS idx_pm_latest ON erp_price_memory(product_id, partner
 CREATE TABLE IF NOT EXISTS erp_pricing_rule_config (
     id              BIGSERIAL PRIMARY KEY,
     tenant_id       BIGINT NOT NULL DEFAULT 0,
-    config_name     VARCHAR(100) NOT NULL COMMENT '配置名称',
-    biz_type        VARCHAR(20) NOT NULL COMMENT '业务类型 SALE/PURCHASE',
-    priority_chain  TEXT NOT NULL COMMENT '取价优先级链(JSON数组)',
-    default_price_type VARCHAR(30) NOT NULL DEFAULT 'STANDARD'
-                    COMMENT '默认价格类型 STANDARD/WHOLESALE/COST/PURCHASE',
+    config_name     VARCHAR(100) NOT NULL,
+    biz_type        VARCHAR(20) NOT NULL,
+    priority_chain  TEXT NOT NULL,
+    default_price_type VARCHAR(30) NOT NULL DEFAULT 'STANDARD',
     is_active       INTEGER NOT NULL DEFAULT 1,
     remark          VARCHAR(500),
     deleted         INTEGER NOT NULL DEFAULT 0,
@@ -50,6 +61,10 @@ CREATE TABLE IF NOT EXISTS erp_pricing_rule_config (
     update_by       BIGINT,
     update_time     TIMESTAMP DEFAULT CURRENT_TIMESTAMP
 );
+COMMENT ON COLUMN erp_pricing_rule_config.config_name IS '配置名称';
+COMMENT ON COLUMN erp_pricing_rule_config.biz_type IS '业务类型 SALE/PURCHASE';
+COMMENT ON COLUMN erp_pricing_rule_config.priority_chain IS '取价优先级链(JSON数组)';
+COMMENT ON COLUMN erp_pricing_rule_config.default_price_type IS '默认价格类型 STANDARD/WHOLESALE/COST/PURCHASE';
 COMMENT ON TABLE erp_pricing_rule_config IS '取价规则配置表';
 COMMENT ON COLUMN erp_pricing_rule_config.priority_chain IS '格式: [{"source":"CUSTOMER_PRICE","priority":1},{"source":"GRADE_PRICE","priority":2},{"source":"STANDARD_PRICE","priority":3}]';
 
@@ -68,9 +83,9 @@ ON CONFLICT DO NOTHING;
 CREATE TABLE IF NOT EXISTS erp_partner_grade_product_price (
     id                  BIGSERIAL PRIMARY KEY,
     tenant_id           BIGINT NOT NULL DEFAULT 0,
-    partner_grade_id    BIGINT NOT NULL REFERENCES erp_partner_grade(id) COMMENT '客户等级ID',
-    product_grade_price_id BIGINT NOT NULL REFERENCES erp_product_grade_price(id) COMMENT '产品等级价格ID',
-    price               DECIMAL(20,2) NOT NULL DEFAULT 0 COMMENT '最终售价',
+    partner_grade_id    BIGINT NOT NULL REFERENCES erp_partner_grade(id),
+    product_grade_price_id BIGINT NOT NULL REFERENCES erp_product_grade_price(id),
+    price               DECIMAL(20,2) NOT NULL DEFAULT 0,
     is_active           INTEGER NOT NULL DEFAULT 1,
     deleted             INTEGER NOT NULL DEFAULT 0,
     create_by           BIGINT,
@@ -78,6 +93,9 @@ CREATE TABLE IF NOT EXISTS erp_partner_grade_product_price (
     update_by           BIGINT,
     update_time         TIMESTAMP DEFAULT CURRENT_TIMESTAMP
 );
+COMMENT ON COLUMN erp_partner_grade_product_price.partner_grade_id IS '客户等级ID';
+COMMENT ON COLUMN erp_partner_grade_product_price.product_grade_price_id IS '产品等级价格ID';
+COMMENT ON COLUMN erp_partner_grade_product_price.price IS '最终售价';
 COMMENT ON TABLE erp_partner_grade_product_price IS '客户等级-产品等级价格关联表';
 CREATE INDEX IF NOT EXISTS idx_pgpp_grade ON erp_partner_grade_product_price(partner_grade_id);
 CREATE INDEX IF NOT EXISTS idx_pgpp_price ON erp_partner_grade_product_price(product_grade_price_id);

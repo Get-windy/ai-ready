@@ -53,10 +53,13 @@ public class SalesAccountingService {
      * <p>⚠️ 本方法被调用方包在 try/catch 里（"记账失败不阻断单据"），
      * 因此<b>不能</b>用它来实施"拒单"。协议账期缺项的拒单走
      * {@link #assertSettlementResolvable}，且必须放在那段 try/catch 之外。</p>
+     *
+     * @param orgId 来源出库单的发生组织（{@code sys_org.id}，B7-3）。为空则凭证的
+     *              {@code org_id}/{@code legal_entity_id} 留 NULL（与改造前一致）
      */
     public void createReceivableOnShipment(Long shipmentId, String shipmentNo, String customerId,
                                            String customerName, BigDecimal amount, BigDecimal costAmount,
-                                           LocalDate businessDate) {
+                                           LocalDate businessDate, Long orgId) {
         // 防重复记账：同一发货单已产生应收则整体跳过（应收与凭证一并跳过）
         if (receivableService.existsBySource("SALE_SHIPMENT", shipmentId)) {
             log.warn("发货单已存在应收记录，跳过重复记账: shipmentId={}, shipmentNo={}", shipmentId, shipmentNo);
@@ -91,6 +94,8 @@ public class SalesAccountingService {
         voucherRequest.setAmount(amount);
         voucherRequest.setSummary("销售出库凭证 - " + shipmentNo);
         voucherRequest.setVoucherDate(LocalDate.now());
+        // B7-3：来源出库单的发生组织随凭证下传，据此落 org_id + 冗余法人
+        voucherRequest.setOrgId(orgId);
 
         // Accounting entries: Dr. AR / Cr. Revenue（+ 成本段）
         // 往来科目行挂客户名作辅助核算项，供辅助核算余额表按客户归集（与退货侧同口径）。
@@ -143,7 +148,8 @@ public class SalesAccountingService {
      * @return 凭证编号；未生成时返回空串
      */
     public String createSaleOutboundReverseVoucher(Long outboundId, String outboundNo, String customerId,
-                                                   String customerName, BigDecimal amount, BigDecimal costAmount) {
+                                                   String customerName, BigDecimal amount, BigDecimal costAmount,
+                                                   Long orgId) {
         if (amount == null || amount.signum() <= 0) {
             log.warn("销售出库单金额为0，跳过红冲: outboundNo={}", outboundNo);
             return "";
@@ -160,6 +166,8 @@ public class SalesAccountingService {
         voucherRequest.setAmount(amount);
         voucherRequest.setSummary("取消出库红冲 - " + outboundNo);
         voucherRequest.setVoucherDate(LocalDate.now());
+        // B7-3：红冲凭证继承原出库单的组织归属
+        voucherRequest.setOrgId(orgId);
 
         List<BusinessAccountingRequest.AccountingRequestItem> entries = new java.util.ArrayList<>();
         entries.add(buildEntry("取消出库冲减收入", "6001", amount, BigDecimal.ZERO, null));
@@ -272,8 +280,8 @@ public class SalesAccountingService {
      * @return 凭证编号；未生成时返回空串
      */
     public String createSaleReturnVoucher(Long returnId, String returnNo, Long customerId, String customerName,
-                                          BigDecimal amount, BigDecimal costAmount) {
-        return postSaleReturnVoucher(returnId, returnNo, customerId, customerName, amount, costAmount, false);
+                                          BigDecimal amount, BigDecimal costAmount, Long orgId) {
+        return postSaleReturnVoucher(returnId, returnNo, customerId, customerName, amount, costAmount, false, orgId);
     }
 
     /**
@@ -284,8 +292,8 @@ public class SalesAccountingService {
      * @return 凭证编号；未生成时返回空串
      */
     public String createSaleReturnReverseVoucher(Long returnId, String returnNo, Long customerId, String customerName,
-                                                 BigDecimal amount, BigDecimal costAmount) {
-        return postSaleReturnVoucher(returnId, returnNo, customerId, customerName, amount, costAmount, true);
+                                                 BigDecimal amount, BigDecimal costAmount, Long orgId) {
+        return postSaleReturnVoucher(returnId, returnNo, customerId, customerName, amount, costAmount, true, orgId);
     }
 
     /**
@@ -298,8 +306,8 @@ public class SalesAccountingService {
      * @return 凭证编号；未生成时返回空串
      */
     public String createSaleReturnDocVoucher(Long returnDocId, String returnDocNo, Long customerId, String customerName,
-                                             BigDecimal amount, BigDecimal costAmount) {
-        return postReturnDocVoucher(returnDocId, returnDocNo, customerId, customerName, amount, costAmount, false);
+                                             BigDecimal amount, BigDecimal costAmount, Long orgId) {
+        return postReturnDocVoucher(returnDocId, returnDocNo, customerId, customerName, amount, costAmount, false, orgId);
     }
 
     /**
@@ -308,12 +316,13 @@ public class SalesAccountingService {
      * @return 凭证编号；未生成时返回空串
      */
     public String createSaleReturnDocReverseVoucher(Long returnDocId, String returnDocNo, Long customerId,
-                                                    String customerName, BigDecimal amount, BigDecimal costAmount) {
-        return postReturnDocVoucher(returnDocId, returnDocNo, customerId, customerName, amount, costAmount, true);
+                                                    String customerName, BigDecimal amount, BigDecimal costAmount,
+                                                    Long orgId) {
+        return postReturnDocVoucher(returnDocId, returnDocNo, customerId, customerName, amount, costAmount, true, orgId);
     }
 
     private String postReturnDocVoucher(Long returnDocId, String returnDocNo, Long customerId, String customerName,
-                                        BigDecimal amount, BigDecimal costAmount, boolean reversed) {
+                                        BigDecimal amount, BigDecimal costAmount, boolean reversed, Long orgId) {
         if (amount == null || amount.signum() <= 0) {
             log.warn("销售退货单金额为0，跳过记账: returnDocNo={}", returnDocNo);
             return "";
@@ -332,6 +341,8 @@ public class SalesAccountingService {
         voucherRequest.setAmount(amount);
         voucherRequest.setSummary(prefix + " - " + returnDocNo);
         voucherRequest.setVoucherDate(LocalDate.now());
+        // B7-3：来源退货单的发生组织随凭证下传，据此落 org_id + 冗余法人
+        voucherRequest.setOrgId(orgId);
 
         List<BusinessAccountingRequest.AccountingRequestItem> entries = new java.util.ArrayList<>();
         entries.add(buildEntry(reversed ? "销售退货单取消回补收入" : "销售退货单冲减收入", "6001",
@@ -355,7 +366,7 @@ public class SalesAccountingService {
     }
 
     private String postSaleReturnVoucher(Long returnId, String returnNo, Long customerId, String customerName,
-                                         BigDecimal amount, BigDecimal costAmount, boolean reversed) {
+                                         BigDecimal amount, BigDecimal costAmount, boolean reversed, Long orgId) {
         if (amount == null || amount.signum() <= 0) {
             log.warn("退货申请单金额为0，跳过记账: returnNo={}", returnNo);
             return "";
@@ -374,6 +385,8 @@ public class SalesAccountingService {
         voucherRequest.setAmount(amount);
         voucherRequest.setSummary(prefix + " - " + returnNo);
         voucherRequest.setVoucherDate(LocalDate.now());
+        // B7-3：来源退货申请单的发生组织随凭证下传，据此落 org_id + 冗余法人
+        voucherRequest.setOrgId(orgId);
 
         List<BusinessAccountingRequest.AccountingRequestItem> entries = new java.util.ArrayList<>();
 

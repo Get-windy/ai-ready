@@ -33,6 +33,18 @@ public class Party {
 
     private Integer partyType;
 
+    /**
+     * 是否「内部往来单位」（B7-3 法人间内部交易）：1 是 / 0 否。
+     *
+     * <p>法人 A 调货给法人 B = A 视同销售、B 视同采购，两边各需一个客户/供应商主体 ——
+     * 这个主体就是**对方法人**，用本标记的虚拟往来单位承载（系统按法人自动生成，
+     * 一个法人至多一条；复用 {@code roles} 的「既是客户又是供应商」多重身份）。</p>
+     */
+    private Integer isInternal;
+
+    /** 该内部单位代表哪个法人（{@code sys_org.id}）；仅 {@code isInternal=1} 时有值。 */
+    private Long internalOrgId;
+
     private Long categoryId;
 
     private String partyLevel;

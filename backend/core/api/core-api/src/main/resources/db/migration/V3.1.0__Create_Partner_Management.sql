@@ -9,8 +9,7 @@ CREATE TABLE IF NOT EXISTS erp_partner_category (
     tenant_id       BIGINT NOT NULL DEFAULT 0,
     category_code   VARCHAR(50) NOT NULL,
     category_name   VARCHAR(200) NOT NULL,
-    category_type   VARCHAR(20) NOT NULL DEFAULT 'CUSTOMER'
-                    COMMENT '适用类型 CUSTOMER/SUPPLIER/BOTH/OTHER',
+    category_type   VARCHAR(20) NOT NULL DEFAULT 'CUSTOMER',
     parent_id       BIGINT NOT NULL DEFAULT 0,
     category_level  INTEGER NOT NULL DEFAULT 1,
     sort_order      INTEGER NOT NULL DEFAULT 0,
@@ -23,6 +22,7 @@ CREATE TABLE IF NOT EXISTS erp_partner_category (
     update_by       BIGINT,
     update_time     TIMESTAMP DEFAULT CURRENT_TIMESTAMP
 );
+COMMENT ON COLUMN erp_partner_category.category_type IS '适用类型 CUSTOMER/SUPPLIER/BOTH/OTHER';
 COMMENT ON TABLE erp_partner_category IS '往来单位分类表';
 CREATE INDEX IF NOT EXISTS idx_partcat_tenant ON erp_partner_category(tenant_id);
 CREATE INDEX IF NOT EXISTS idx_partcat_parent ON erp_partner_category(parent_id);
@@ -34,9 +34,8 @@ CREATE TABLE IF NOT EXISTS erp_partner_grade (
     tenant_id       BIGINT NOT NULL DEFAULT 0,
     grade_code      VARCHAR(50) NOT NULL,
     grade_name      VARCHAR(100) NOT NULL,
-    grade_type      VARCHAR(20) NOT NULL DEFAULT 'CUSTOMER'
-                    COMMENT '等级类型 CUSTOMER/SUPPLIER',
-    grade_level     INTEGER NOT NULL DEFAULT 0 COMMENT '等级数值(越大越高)',
+    grade_type      VARCHAR(20) NOT NULL DEFAULT 'CUSTOMER',
+    grade_level     INTEGER NOT NULL DEFAULT 0,
     sort_order      INTEGER DEFAULT 0,
     status          INTEGER NOT NULL DEFAULT 1,
     description     VARCHAR(500),
@@ -46,6 +45,8 @@ CREATE TABLE IF NOT EXISTS erp_partner_grade (
     update_by       BIGINT,
     update_time     TIMESTAMP DEFAULT CURRENT_TIMESTAMP
 );
+COMMENT ON COLUMN erp_partner_grade.grade_type IS '等级类型 CUSTOMER/SUPPLIER';
+COMMENT ON COLUMN erp_partner_grade.grade_level IS '等级数值(越大越高)';
 COMMENT ON TABLE erp_partner_grade IS '往来单位等级表';
 CREATE UNIQUE INDEX IF NOT EXISTS idx_partgrade_code ON erp_partner_grade(tenant_id, grade_type, grade_code);
 
@@ -53,23 +54,22 @@ CREATE UNIQUE INDEX IF NOT EXISTS idx_partgrade_code ON erp_partner_grade(tenant
 CREATE TABLE IF NOT EXISTS erp_partner (
     id                  BIGSERIAL PRIMARY KEY,
     tenant_id           BIGINT NOT NULL DEFAULT 0,
-    partner_code        VARCHAR(50) NOT NULL COMMENT '往来单位编码',
-    partner_name        VARCHAR(200) NOT NULL COMMENT '单位名称',
-    partner_short_name  VARCHAR(100) COMMENT '简称',
-    partner_type        VARCHAR(30) NOT NULL DEFAULT 'CUSTOMER'
-                        COMMENT '类型 CUSTOMER客户/SUPPLIER供应商/BOTH购销/OTHER其他',
-    partner_category_id BIGINT REFERENCES erp_partner_category(id) COMMENT '分类',
-    partner_grade_id    BIGINT REFERENCES erp_partner_grade(id) COMMENT '等级',
+    partner_code        VARCHAR(50) NOT NULL,
+    partner_name        VARCHAR(200) NOT NULL,
+    partner_short_name  VARCHAR(100),
+    partner_type        VARCHAR(30) NOT NULL DEFAULT 'CUSTOMER',
+    partner_category_id BIGINT REFERENCES erp_partner_category(id),
+    partner_grade_id    BIGINT REFERENCES erp_partner_grade(id),
 
     -- 工商信息
-    unified_social_code VARCHAR(50) COMMENT '统一社会信用代码',
-    tax_id              VARCHAR(50) COMMENT '税务登记号',
-    legal_person        VARCHAR(100) COMMENT '法定代表人',
-    registered_capital  DECIMAL(20,2) DEFAULT 0 COMMENT '注册资本',
-    company_phone       VARCHAR(50) COMMENT '公司电话',
-    company_email       VARCHAR(200) COMMENT '公司邮箱',
-    company_website     VARCHAR(200) COMMENT '公司网址',
-    industry            VARCHAR(100) COMMENT '所属行业',
+    unified_social_code VARCHAR(50),
+    tax_id              VARCHAR(50),
+    legal_person        VARCHAR(100),
+    registered_capital  DECIMAL(20,2) DEFAULT 0,
+    company_phone       VARCHAR(50),
+    company_email       VARCHAR(200),
+    company_website     VARCHAR(200),
+    industry            VARCHAR(100),
 
     -- 默认地址信息
     country             VARCHAR(50) DEFAULT '中国',
@@ -79,31 +79,30 @@ CREATE TABLE IF NOT EXISTS erp_partner (
     detail_address      VARCHAR(500),
 
     -- 默认联系人
-    contact_person      VARCHAR(100) COMMENT '默认联系人',
-    contact_phone       VARCHAR(50) COMMENT '联系电话',
-    contact_email       VARCHAR(200) COMMENT '联系邮箱',
+    contact_person      VARCHAR(100),
+    contact_phone       VARCHAR(50),
+    contact_email       VARCHAR(200),
 
     -- 财务/结算
-    payment_terms       VARCHAR(100) COMMENT '付款条件',
-    credit_limit        DECIMAL(20,2) DEFAULT 0 COMMENT '信用额度',
-    credit_days         INTEGER DEFAULT 0 COMMENT '账期天数',
-    tax_rate            DECIMAL(5,2) DEFAULT 13.00 COMMENT '税率%',
-    settle_type         VARCHAR(30) DEFAULT 'MONTHLY'
-                        COMMENT '结算方式 MONTHLY月结/WEEKLY周结/CASH现结/ADVANCE预付',
-    opening_balance     DECIMAL(20,2) DEFAULT 0 COMMENT '期初欠款',
-    current_balance     DECIMAL(20,2) DEFAULT 0 COMMENT '当前欠款',
+    payment_terms       VARCHAR(100),
+    credit_limit        DECIMAL(20,2) DEFAULT 0,
+    credit_days         INTEGER DEFAULT 0,
+    tax_rate            DECIMAL(5,2) DEFAULT 13.00,
+    settle_type         VARCHAR(30) DEFAULT 'MONTHLY',
+    opening_balance     DECIMAL(20,2) DEFAULT 0,
+    current_balance     DECIMAL(20,2) DEFAULT 0,
 
     -- 默认仓库/地址引用
-    default_warehouse_id    BIGINT COMMENT '默认发货仓库',
-    default_delivery_addr_id BIGINT COMMENT '默认收货地址ID',
+    default_warehouse_id    BIGINT,
+    default_delivery_addr_id BIGINT,
 
     -- 来源渠道
-    source_channel      VARCHAR(50) COMMENT '来源渠道',
-    source_partner_id   BIGINT COMMENT '来源客户(转介绍)',
-    first_order_time    TIMESTAMP COMMENT '首次下单时间',
-    last_order_time     TIMESTAMP COMMENT '最后下单时间',
-    total_order_count   INTEGER DEFAULT 0 COMMENT '累计订单数',
-    total_order_amount  DECIMAL(20,2) DEFAULT 0 COMMENT '累计订单金额',
+    source_channel      VARCHAR(50),
+    source_partner_id   BIGINT,
+    first_order_time    TIMESTAMP,
+    last_order_time     TIMESTAMP,
+    total_order_count   INTEGER DEFAULT 0,
+    total_order_amount  DECIMAL(20,2) DEFAULT 0,
 
     -- 状态
     remark              VARCHAR(500),
@@ -114,6 +113,38 @@ CREATE TABLE IF NOT EXISTS erp_partner (
     update_by           BIGINT,
     update_time         TIMESTAMP DEFAULT CURRENT_TIMESTAMP
 );
+COMMENT ON COLUMN erp_partner.partner_code IS '往来单位编码';
+COMMENT ON COLUMN erp_partner.partner_name IS '单位名称';
+COMMENT ON COLUMN erp_partner.partner_short_name IS '简称';
+COMMENT ON COLUMN erp_partner.partner_type IS '类型 CUSTOMER客户/SUPPLIER供应商/BOTH购销/OTHER其他';
+COMMENT ON COLUMN erp_partner.partner_category_id IS '分类';
+COMMENT ON COLUMN erp_partner.partner_grade_id IS '等级';
+COMMENT ON COLUMN erp_partner.unified_social_code IS '统一社会信用代码';
+COMMENT ON COLUMN erp_partner.tax_id IS '税务登记号';
+COMMENT ON COLUMN erp_partner.legal_person IS '法定代表人';
+COMMENT ON COLUMN erp_partner.registered_capital IS '注册资本';
+COMMENT ON COLUMN erp_partner.company_phone IS '公司电话';
+COMMENT ON COLUMN erp_partner.company_email IS '公司邮箱';
+COMMENT ON COLUMN erp_partner.company_website IS '公司网址';
+COMMENT ON COLUMN erp_partner.industry IS '所属行业';
+COMMENT ON COLUMN erp_partner.contact_person IS '默认联系人';
+COMMENT ON COLUMN erp_partner.contact_phone IS '联系电话';
+COMMENT ON COLUMN erp_partner.contact_email IS '联系邮箱';
+COMMENT ON COLUMN erp_partner.payment_terms IS '付款条件';
+COMMENT ON COLUMN erp_partner.credit_limit IS '信用额度';
+COMMENT ON COLUMN erp_partner.credit_days IS '账期天数';
+COMMENT ON COLUMN erp_partner.tax_rate IS '税率%';
+COMMENT ON COLUMN erp_partner.settle_type IS '结算方式 MONTHLY月结/WEEKLY周结/CASH现结/ADVANCE预付';
+COMMENT ON COLUMN erp_partner.opening_balance IS '期初欠款';
+COMMENT ON COLUMN erp_partner.current_balance IS '当前欠款';
+COMMENT ON COLUMN erp_partner.default_warehouse_id IS '默认发货仓库';
+COMMENT ON COLUMN erp_partner.default_delivery_addr_id IS '默认收货地址ID';
+COMMENT ON COLUMN erp_partner.source_channel IS '来源渠道';
+COMMENT ON COLUMN erp_partner.source_partner_id IS '来源客户(转介绍)';
+COMMENT ON COLUMN erp_partner.first_order_time IS '首次下单时间';
+COMMENT ON COLUMN erp_partner.last_order_time IS '最后下单时间';
+COMMENT ON COLUMN erp_partner.total_order_count IS '累计订单数';
+COMMENT ON COLUMN erp_partner.total_order_amount IS '累计订单金额';
 COMMENT ON TABLE erp_partner IS '往来单位主表(统一管理客户/供应商)';
 CREATE INDEX IF NOT EXISTS idx_partner_tenant ON erp_partner(tenant_id);
 CREATE INDEX IF NOT EXISTS idx_partner_type ON erp_partner(partner_type);
@@ -127,12 +158,12 @@ CREATE TABLE IF NOT EXISTS erp_partner_contact (
     id              BIGSERIAL PRIMARY KEY,
     tenant_id       BIGINT NOT NULL DEFAULT 0,
     partner_id      BIGINT NOT NULL REFERENCES erp_partner(id),
-    contact_name    VARCHAR(100) NOT NULL COMMENT '联系人姓名',
-    contact_phone   VARCHAR(50) COMMENT '联系电话',
-    contact_email   VARCHAR(200) COMMENT '邮箱',
-    position        VARCHAR(100) COMMENT '职位',
-    department      VARCHAR(100) COMMENT '部门',
-    is_default      INTEGER NOT NULL DEFAULT 0 COMMENT '是否默认联系人',
+    contact_name    VARCHAR(100) NOT NULL,
+    contact_phone   VARCHAR(50),
+    contact_email   VARCHAR(200),
+    position        VARCHAR(100),
+    department      VARCHAR(100),
+    is_default      INTEGER NOT NULL DEFAULT 0,
     remark          VARCHAR(500),
     deleted         INTEGER NOT NULL DEFAULT 0,
     create_by       BIGINT,
@@ -140,6 +171,12 @@ CREATE TABLE IF NOT EXISTS erp_partner_contact (
     update_by       BIGINT,
     update_time     TIMESTAMP DEFAULT CURRENT_TIMESTAMP
 );
+COMMENT ON COLUMN erp_partner_contact.contact_name IS '联系人姓名';
+COMMENT ON COLUMN erp_partner_contact.contact_phone IS '联系电话';
+COMMENT ON COLUMN erp_partner_contact.contact_email IS '邮箱';
+COMMENT ON COLUMN erp_partner_contact.position IS '职位';
+COMMENT ON COLUMN erp_partner_contact.department IS '部门';
+COMMENT ON COLUMN erp_partner_contact.is_default IS '是否默认联系人';
 COMMENT ON TABLE erp_partner_contact IS '往来单位联系人表';
 CREATE INDEX IF NOT EXISTS idx_pcontact_partner ON erp_partner_contact(partner_id);
 
@@ -148,17 +185,16 @@ CREATE TABLE IF NOT EXISTS erp_partner_address (
     id              BIGSERIAL PRIMARY KEY,
     tenant_id       BIGINT NOT NULL DEFAULT 0,
     partner_id      BIGINT NOT NULL REFERENCES erp_partner(id),
-    address_type    VARCHAR(20) NOT NULL DEFAULT 'DELIVERY'
-                    COMMENT '地址类型 DELIVERY发货/BILLING开票/RECEIVING收货/RETURN退货',
+    address_type    VARCHAR(20) NOT NULL DEFAULT 'DELIVERY',
     country         VARCHAR(50) DEFAULT '中国',
     province        VARCHAR(50),
     city            VARCHAR(50),
     district        VARCHAR(50),
     detail_address  VARCHAR(500) NOT NULL,
     zip_code        VARCHAR(20),
-    contact_name    VARCHAR(100) COMMENT '收货人',
-    contact_phone   VARCHAR(50) COMMENT '收货电话',
-    is_default      INTEGER NOT NULL DEFAULT 0 COMMENT '是否默认地址',
+    contact_name    VARCHAR(100),
+    contact_phone   VARCHAR(50),
+    is_default      INTEGER NOT NULL DEFAULT 0,
     remark          VARCHAR(500),
     deleted         INTEGER NOT NULL DEFAULT 0,
     create_by       BIGINT,
@@ -166,6 +202,10 @@ CREATE TABLE IF NOT EXISTS erp_partner_address (
     update_by       BIGINT,
     update_time     TIMESTAMP DEFAULT CURRENT_TIMESTAMP
 );
+COMMENT ON COLUMN erp_partner_address.address_type IS '地址类型 DELIVERY发货/BILLING开票/RECEIVING收货/RETURN退货';
+COMMENT ON COLUMN erp_partner_address.contact_name IS '收货人';
+COMMENT ON COLUMN erp_partner_address.contact_phone IS '收货电话';
+COMMENT ON COLUMN erp_partner_address.is_default IS '是否默认地址';
 COMMENT ON TABLE erp_partner_address IS '往来单位地址表';
 CREATE INDEX IF NOT EXISTS idx_paddr_partner ON erp_partner_address(partner_id);
 
@@ -174,12 +214,12 @@ CREATE TABLE IF NOT EXISTS erp_partner_bank_account (
     id              BIGSERIAL PRIMARY KEY,
     tenant_id       BIGINT NOT NULL DEFAULT 0,
     partner_id      BIGINT NOT NULL REFERENCES erp_partner(id),
-    account_name    VARCHAR(200) NOT NULL COMMENT '开户名称',
-    bank_name       VARCHAR(200) NOT NULL COMMENT '开户银行',
-    bank_branch     VARCHAR(200) COMMENT '支行名称',
-    account_no      VARCHAR(100) NOT NULL COMMENT '银行账号',
-    currency        VARCHAR(10) DEFAULT 'CNY' COMMENT '币种',
-    is_default      INTEGER NOT NULL DEFAULT 0 COMMENT '是否默认账户',
+    account_name    VARCHAR(200) NOT NULL,
+    bank_name       VARCHAR(200) NOT NULL,
+    bank_branch     VARCHAR(200),
+    account_no      VARCHAR(100) NOT NULL,
+    currency        VARCHAR(10) DEFAULT 'CNY',
+    is_default      INTEGER NOT NULL DEFAULT 0,
     remark          VARCHAR(500),
     deleted         INTEGER NOT NULL DEFAULT 0,
     create_by       BIGINT,
@@ -187,6 +227,12 @@ CREATE TABLE IF NOT EXISTS erp_partner_bank_account (
     update_by       BIGINT,
     update_time     TIMESTAMP DEFAULT CURRENT_TIMESTAMP
 );
+COMMENT ON COLUMN erp_partner_bank_account.account_name IS '开户名称';
+COMMENT ON COLUMN erp_partner_bank_account.bank_name IS '开户银行';
+COMMENT ON COLUMN erp_partner_bank_account.bank_branch IS '支行名称';
+COMMENT ON COLUMN erp_partner_bank_account.account_no IS '银行账号';
+COMMENT ON COLUMN erp_partner_bank_account.currency IS '币种';
+COMMENT ON COLUMN erp_partner_bank_account.is_default IS '是否默认账户';
 COMMENT ON TABLE erp_partner_bank_account IS '往来单位银行账户表';
 CREATE INDEX IF NOT EXISTS idx_pbank_partner ON erp_partner_bank_account(partner_id);
 
@@ -194,10 +240,9 @@ CREATE INDEX IF NOT EXISTS idx_pbank_partner ON erp_partner_bank_account(partner
 CREATE TABLE IF NOT EXISTS erp_partner_tag (
     id              BIGSERIAL PRIMARY KEY,
     tenant_id       BIGINT NOT NULL DEFAULT 0,
-    tag_name        VARCHAR(50) NOT NULL COMMENT '标签名称',
-    tag_color       VARCHAR(20) COMMENT '标签颜色',
-    tag_type        VARCHAR(20) DEFAULT 'CUSTOMER'
-                    COMMENT '标签类型 CUSTOMER/SUPPLIER/ALL',
+    tag_name        VARCHAR(50) NOT NULL,
+    tag_color       VARCHAR(20),
+    tag_type        VARCHAR(20) DEFAULT 'CUSTOMER',
     sort_order      INTEGER DEFAULT 0,
     status          INTEGER NOT NULL DEFAULT 1,
     deleted         INTEGER NOT NULL DEFAULT 0,
@@ -206,6 +251,9 @@ CREATE TABLE IF NOT EXISTS erp_partner_tag (
     update_by       BIGINT,
     update_time     TIMESTAMP DEFAULT CURRENT_TIMESTAMP
 );
+COMMENT ON COLUMN erp_partner_tag.tag_name IS '标签名称';
+COMMENT ON COLUMN erp_partner_tag.tag_color IS '标签颜色';
+COMMENT ON COLUMN erp_partner_tag.tag_type IS '标签类型 CUSTOMER/SUPPLIER/ALL';
 COMMENT ON TABLE erp_partner_tag IS '往来单位标签表';
 
 -- 8. 往来单位-标签关联表

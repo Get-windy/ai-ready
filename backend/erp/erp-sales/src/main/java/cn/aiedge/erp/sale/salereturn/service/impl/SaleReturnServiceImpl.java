@@ -540,7 +540,8 @@ public class SaleReturnServiceImpl extends ServiceImpl<SaleReturnMapper, SaleRet
             applyStockDecrease(returnOrder);
             salesAccountingService.createSaleReturnReverseVoucher(
                     returnOrder.getId(), returnOrder.getReturnNo(), returnOrder.getCustomerId(),
-                    returnOrder.getCustomerName(), returnOrder.getTotalAmount(), calcCostAmount(returnOrder.getId()));
+                    returnOrder.getCustomerName(), returnOrder.getTotalAmount(), calcCostAmount(returnOrder.getId()),
+                    returnOrder.getOrgId());
         }
 
         returnOrder.setStatus(4);

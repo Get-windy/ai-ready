@@ -8,10 +8,19 @@ COMMENT ON COLUMN erp_product.sku IS 'SKU(库存单位编码)';
 CREATE INDEX IF NOT EXISTS idx_product_sku ON erp_product(tenant_id, sku);
 
 -- 2. erp_stock表缺少serial_no和sku字段
-ALTER TABLE erp_stock ADD COLUMN IF NOT EXISTS serial_no VARCHAR(100);
-ALTER TABLE erp_stock ADD COLUMN IF NOT EXISTS sku VARCHAR(100);
-COMMENT ON COLUMN erp_stock.serial_no IS '序列号';
-COMMENT ON COLUMN erp_stock.sku IS 'SKU';
+-- ⚠️ 2026-10-11「全新库可重放」修复：`erp_stock` 由 **V9.34.0** 创建，版本号晚于本脚本 ⇒
+--    全新库跑到这里时该表尚不存在。包一层「表存在才执行」；已有库因 baseline 到 5 从未执行
+--    本脚本，行为完全不变。（本段不守卫会让整个脚本中断，连带 erp_pre_receipt 建不出来。）
+DO $$
+BEGIN
+    IF EXISTS (SELECT 1 FROM information_schema.tables
+               WHERE table_schema = 'public' AND table_name = 'erp_stock') THEN
+        ALTER TABLE erp_stock ADD COLUMN IF NOT EXISTS serial_no VARCHAR(100);
+        ALTER TABLE erp_stock ADD COLUMN IF NOT EXISTS sku VARCHAR(100);
+        COMMENT ON COLUMN erp_stock.serial_no IS '序列号';
+        COMMENT ON COLUMN erp_stock.sku IS 'SKU';
+    END IF;
+END $$;
 
 -- 3. sys_print_chain_item表
 CREATE TABLE IF NOT EXISTS sys_print_chain_item (
@@ -29,6 +38,10 @@ CREATE TABLE IF NOT EXISTS sys_print_chain_item (
     update_by VARCHAR(100),
     deleted INT NOT NULL DEFAULT 0
 );
+-- ⚠️ 2026-10-11「全新库可重放」修复：`sys_print_chain_item` 若已被更早脚本建出（上面的
+--    CREATE TABLE IF NOT EXISTS 会被整段跳过），其定义可能不含 tenant_id ⇒ 建索引前补齐。
+ALTER TABLE sys_print_chain_item ADD COLUMN IF NOT EXISTS tenant_id BIGINT NOT NULL DEFAULT 1;
+
 CREATE INDEX IF NOT EXISTS idx_print_chain_item_chain ON sys_print_chain_item(tenant_id, chain_id);
 
 -- 4. erp_receipt收款单表

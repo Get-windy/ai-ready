@@ -294,6 +294,10 @@ CREATE TABLE IF NOT EXISTS erp_sale_return (
     update_by           BIGINT,
     update_time         TIMESTAMP    DEFAULT CURRENT_TIMESTAMP
 );
+-- ⚠️ 2026-10-11「全新库可重放」修复：`erp_sale_return` 由 **V8.99.9** 先建（无 sale_order_id
+--    列），上面的 CREATE TABLE IF NOT EXISTS 会被整段跳过 ⇒ 建索引前必须显式补齐该列。
+ALTER TABLE erp_sale_return ADD COLUMN IF NOT EXISTS sale_order_id BIGINT;
+
 CREATE UNIQUE INDEX IF NOT EXISTS uk_erp_sale_return_no ON erp_sale_return(return_no);
 CREATE INDEX IF NOT EXISTS idx_erp_sale_return_order ON erp_sale_return(sale_order_id);
 

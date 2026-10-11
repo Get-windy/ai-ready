@@ -57,6 +57,9 @@ class SalesAccountingServiceTest {
     /** 出库日期刻意是「过去」且与「今天」不同，用来说明回退基准不是今天。 */
     private static final LocalDate OUTBOUND_DATE = LocalDate.of(2026, 1, 31);
 
+    /** 出库单的发生组织（B7-3）：用来钉死「组织随凭证下传」。 */
+    private static final Long ORG_ID = 77L;
+
     @Mock
     private BusinessAccountingService businessAccountingService;
     @Mock
@@ -91,7 +94,7 @@ class SalesAccountingServiceTest {
     @DisplayName("回退到期日 = 出库日期本身（现款现结、当天结清），不再是「出库日期 + 30」")
     void fallbackDueDateIsCashOnSpotNotThirtyDays() {
         service.createReceivableOnShipment(9001L, "XSCK-9001", CUSTOMER_ID, "客户甲",
-                new BigDecimal("100.00"), null, OUTBOUND_DATE);
+                new BigDecimal("100.00"), null, OUTBOUND_DATE, ORG_ID);
 
         BusinessAccountingRequest request = capturedRequest();
 
@@ -109,7 +112,7 @@ class SalesAccountingServiceTest {
         LocalDate today = LocalDate.now();
 
         service.createReceivableOnShipment(9001L, "XSCK-9001", CUSTOMER_ID, "客户甲",
-                new BigDecimal("100.00"), null, null);
+                new BigDecimal("100.00"), null, null, ORG_ID);
 
         BusinessAccountingRequest request = capturedRequest();
 
@@ -127,7 +130,7 @@ class SalesAccountingServiceTest {
                 .thenThrow(new IllegalStateException("模拟主数据取数异常"));
 
         assertDoesNotThrow(() -> service.createReceivableOnShipment(9001L, "XSCK-9001", CUSTOMER_ID,
-                "客户甲", new BigDecimal("100.00"), null, OUTBOUND_DATE));
+                "客户甲", new BigDecimal("100.00"), null, OUTBOUND_DATE, ORG_ID));
 
         BusinessAccountingRequest request = capturedRequest();
         assertNull(request.getCounterpartyTenantId(),
@@ -139,7 +142,7 @@ class SalesAccountingServiceTest {
     @DisplayName("客户 ID 不是数字（只有名字快照）⇒ 不查租户、不阻断")
     void nonNumericCustomerIdIsTreatedAsMissingIdentity() {
         assertDoesNotThrow(() -> service.createReceivableOnShipment(9001L, "XSCK-9001", "客户甲",
-                "客户甲", new BigDecimal("100.00"), null, OUTBOUND_DATE));
+                "客户甲", new BigDecimal("100.00"), null, OUTBOUND_DATE, ORG_ID));
 
         assertNull(capturedRequest().getCounterpartyTenantId(),
                 "非数字 ID 无法定位 biz_party 主体，不许用名字去猜");
@@ -156,7 +159,7 @@ class SalesAccountingServiceTest {
         when(businessAccountingService.createReceivableFromBusiness(any())).thenReturn(noDueDate);
 
         assertDoesNotThrow(() -> service.createReceivableOnShipment(9001L, "XSCK-9001", CUSTOMER_ID,
-                "客户甲", new BigDecimal("100.00"), null, OUTBOUND_DATE),
+                "客户甲", new BigDecimal("100.00"), null, OUTBOUND_DATE, ORG_ID),
                 "「本笔无账期」是正常业务结论、「无适用协议」走现款现结 —— 两种都不许阻断开单");
 
         verify(businessAccountingService, times(1)).createVoucherFromBusiness(any());
@@ -200,6 +203,37 @@ class SalesAccountingServiceTest {
         assertEquals(OUTBOUND_DATE, captor.getValue().getBusinessDate());
         assertEquals(CUSTOMER_TENANT, captor.getValue().getCounterpartyTenantId());
         assertEquals(CUSTOMER_ID, captor.getValue().getCustomerId());
+    }
+
+    // ══════════════════════ ⑤ B7-3：发生组织随凭证下传 ══════════════════════
+
+    @Test
+    @DisplayName("B7-3：出库单的发生组织随记账请求下传凭证（据此落 finance_voucher.org_id + 冗余法人）")
+    void shipmentOrgIsCarriedToVoucherRequest() {
+        service.createReceivableOnShipment(9001L, "XSCK-9001", CUSTOMER_ID, "客户甲",
+                new BigDecimal("100.00"), null, OUTBOUND_DATE, ORG_ID);
+
+        ArgumentCaptor<BusinessAccountingRequest> captor =
+                ArgumentCaptor.forClass(BusinessAccountingRequest.class);
+        verify(businessAccountingService, times(1)).createVoucherFromBusiness(captor.capture());
+        assertEquals(ORG_ID, captor.getValue().getOrgId(),
+                "出库单的发生组织必须随凭证请求透传 —— 否则 finance_voucher.org_id/legal_entity_id 恒为 NULL");
+
+        assertNull(capturedRequest().getOrgId(),
+                "应收请求不带 orgId：Receivable 表无 org 列，B7-3 的组织落点只在凭证");
+    }
+
+    @Test
+    @DisplayName("B7-3：出库单未带组织 ⇒ 凭证请求 orgId 留空（不得凭空造归属）")
+    void missingOrgStaysNullOnVoucherRequest() {
+        service.createReceivableOnShipment(9001L, "XSCK-9001", CUSTOMER_ID, "客户甲",
+                new BigDecimal("100.00"), null, OUTBOUND_DATE, null);
+
+        ArgumentCaptor<BusinessAccountingRequest> captor =
+                ArgumentCaptor.forClass(BusinessAccountingRequest.class);
+        verify(businessAccountingService, times(1)).createVoucherFromBusiness(captor.capture());
+        assertNull(captor.getValue().getOrgId(),
+                "来源未带组织时如实留空 —— 写路径绝不看只读的组织筛选上下文，也不猜一个组织");
     }
 
     // ══════════════════════ 辅助 ══════════════════════

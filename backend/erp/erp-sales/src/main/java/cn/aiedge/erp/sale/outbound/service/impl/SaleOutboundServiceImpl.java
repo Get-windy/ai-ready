@@ -842,6 +842,8 @@ public class SaleOutboundServiceImpl extends ServiceImpl<SaleOutboundMapper, Sal
         outbound.setGenerationMethod("订单生成");
         outbound.setSource("PC");    // 订单生成出库由电脑端触发
         outbound.setSummary(order.getSummary());
+        // B7-3：出库单继承来源销售订单的组织归属（账随业务走；订单未选组织时为 null，行为与改造前一致）
+        outbound.setOrgId(order.getOrgId());
 
         // 客户快照
         outbound.setCustomerId(order.getCustomerId());
@@ -1406,7 +1408,8 @@ public class SaleOutboundServiceImpl extends ServiceImpl<SaleOutboundMapper, Sal
                 salesAccountingService.createReceivableOnShipment(
                         outbound.getId(), outbound.getOutboundNo(),
                         String.valueOf(outbound.getCustomerId()), outbound.getCustomerName(),
-                        totalAmount, sumCostAmount(outboundId), outbound.getOutboundDate());
+                        totalAmount, sumCostAmount(outboundId), outbound.getOutboundDate(),
+                        outbound.getOrgId());
                 accounted = true;
             } catch (Exception e) {
                 log.error("销售发货自动记账失败，出库单ID={}, 原因={}", outboundId, e.getMessage(), e);
@@ -1517,7 +1520,7 @@ public class SaleOutboundServiceImpl extends ServiceImpl<SaleOutboundMapper, Sal
                             outbound.getId(), outbound.getOutboundNo(),
                             String.valueOf(outbound.getCustomerId()), outbound.getCustomerName(),
                             outbound.getTotalAmount() != null ? outbound.getTotalAmount() : BigDecimal.ZERO,
-                            sumCostAmount(outboundId));
+                            sumCostAmount(outboundId), outbound.getOrgId());
                     log.info("红字冲销凭证生成成功，凭证号={}", reverseVoucherNo);
                 } catch (Exception e) {
                     log.warn("取消完成状态出库单时生成红冲凭证失败，出库单ID={}: {}", outboundId, e.getMessage());

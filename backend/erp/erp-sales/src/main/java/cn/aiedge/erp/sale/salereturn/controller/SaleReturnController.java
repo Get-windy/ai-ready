@@ -1,11 +1,13 @@
 package cn.aiedge.erp.sale.salereturn.controller;
 
+import cn.aiedge.base.org.OrgAttributionResolver;
 import cn.aiedge.erp.sale.salereturn.dto.SaleReturnItemPageDTO;
 import cn.aiedge.erp.sale.salereturn.entity.SaleReturn;
 import cn.aiedge.erp.sale.salereturn.entity.SaleReturnItem;
 import cn.aiedge.erp.sale.salereturn.service.SaleReturnService;
 import cn.aiedge.common.result.ApiResponse;
 import cn.dev33.satoken.annotation.SaCheckLogin;
+import cn.dev33.satoken.stp.StpUtil;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
@@ -27,6 +29,7 @@ import cn.dev33.satoken.annotation.SaCheckPermission;
 public class SaleReturnController {
 
     private final SaleReturnService saleReturnService;
+    private final OrgAttributionResolver orgAttributionResolver;
 
     @SaCheckPermission("sale:return:list")
     @GetMapping("/page")
@@ -105,6 +108,8 @@ public class SaleReturnController {
     @Operation(summary = "创建退货申请单")
     @SaCheckLogin
     public ApiResponse<SaleReturn> create(@RequestBody SaleReturn returnOrder) {
+        // B7-3：单据头组织优先，未选则回退用户默认组织（写路径唯一入口，绝不读组织筛选上下文）
+        returnOrder.setOrgId(orgAttributionResolver.resolveBillOrg(returnOrder.getOrgId(), StpUtil.getLoginIdAsLong()));
         SaleReturn result = saleReturnService.createReturn(returnOrder);
         return ApiResponse.ok(result);
     }

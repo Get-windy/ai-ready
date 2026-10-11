@@ -7,6 +7,7 @@ import cn.aiedge.org.entity.SysOrg;
 import cn.aiedge.org.entity.SysUserOrg;
 import cn.aiedge.org.mapper.SysUserOrgMapper;
 import cn.aiedge.org.service.SysOrgService;
+import cn.aiedge.org.service.SysRoleOrgService;
 import cn.aiedge.org.service.SysUserOrgService;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
@@ -19,6 +20,7 @@ import java.util.ArrayList;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Objects;
+import java.util.Set;
 
 /**
  * 用户组织授权服务实现（B7-1）。
@@ -34,6 +36,8 @@ public class SysUserOrgServiceImpl extends ServiceImpl<SysUserOrgMapper, SysUser
         implements SysUserOrgService {
 
     private final SysOrgService sysOrgService;
+    /** B7-3：有效组织集合 = 角色授权并集 ∪ 用户直授；本服务只提供「直授」那半边，并集由它算。 */
+    private final SysRoleOrgService sysRoleOrgService;
 
     @Override
     public UserOrgAuthVO getUserOrgs(Long userId) {
@@ -69,16 +73,26 @@ public class SysUserOrgServiceImpl extends ServiceImpl<SysUserOrgMapper, SysUser
     public List<MyOrgOptionVO> listMyOrgs(Long userId) {
         List<MyOrgOptionVO> result = new ArrayList<>();
         if (userId != null) {
-            List<SysUserOrg> rows = this.list(new LambdaQueryWrapper<SysUserOrg>()
-                    .eq(SysUserOrg::getUserId, userId)
-                    .orderByDesc(SysUserOrg::getIsDefault)
-                    .orderByAsc(SysUserOrg::getId));
-            for (SysUserOrg row : rows) {
-                SysOrg org = sysOrgService.getById(row.getOrgId());
-                if (org != null) {
-                    result.add(toOption(org, Integer.valueOf(1).equals(row.getIsDefault())));
+            // B7-3：有效组织 = 角色授权并集（sys_role_org）∪ 用户直授（sys_user_org）。
+            // 缺任一半都会让单据头的组织选择器漏掉组织，故这里必须走合并口径（设计书〇.5）。
+            Set<Long> effective = sysRoleOrgService.resolveEffectiveOrgIds(userId);
+            // 默认组织只有「直授」才有概念（角色授权不区分默认），故从直授里取
+            Long defaultOrgId = null;
+            for (SysUserOrg direct : this.list(new LambdaQueryWrapper<SysUserOrg>()
+                    .eq(SysUserOrg::getUserId, userId))) {
+                if (Integer.valueOf(1).equals(direct.getIsDefault())) {
+                    defaultOrgId = direct.getOrgId();
                 }
             }
+            for (Long orgId : effective) {
+                SysOrg org = sysOrgService.getById(orgId);
+                if (org != null) {
+                    result.add(toOption(org, Objects.equals(orgId, defaultOrgId)));
+                }
+            }
+            // 默认组织排最前（与既有「默认优先」口径一致），其余保持集合顺序
+            result.sort((a, b) -> Boolean.compare(Boolean.TRUE.equals(b.getIsDefault()),
+                    Boolean.TRUE.equals(a.getIsDefault())));
         }
         if (!result.isEmpty()) {
             return result;

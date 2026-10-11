@@ -23,6 +23,16 @@ public class SaleOutbound {
 
     private Long tenantId;
 
+    /**
+     * 组织ID（sys_org.id，B7-3）。
+     *
+     * <p>业务发生单位 —— 在**单据头**上选，或由来源销售订单继承（{@code createFromOrder}）。
+     * 可空：为空时不计入组织过滤、记账时 {@code finance_voucher.org_id} 留 NULL，
+     * 行为与改造前一致。写入值由 {@code OrgAttributionResolver} 从单据头字段确定，
+     * **绝不**由只读的组织上下文盖章。</p>
+     */
+    private Long orgId;
+
     // ═══ 单据基本信息 ═══
     private String outboundNo;       // 出库单号（XSCKD-YYYYMMDD-NNNN）
     private Long orderId;            // 来源订单ID

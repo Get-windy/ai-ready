@@ -4,6 +4,7 @@ import com.baomidou.mybatisplus.annotation.*;
 import lombok.Data;
 import lombok.EqualsAndHashCode;
 
+import java.math.BigDecimal;
 import java.time.LocalDateTime;
 
 /**
@@ -72,6 +73,18 @@ public class SysOrg {
 
     /** 银行账号（仅 COMPANY 填写） */
     private String bankAccount;
+
+    /**
+     * 法人间内部交易的结算价策略（B7-3，仅 COMPANY 节点有意义）：
+     * {@code COST} 成本价（默认）/ {@code COST_PLUS} 成本加成 / {@code MARKET} 市场价 / {@code MANUAL} 手工指定。
+     *
+     * <p>由**调出法人**（销方）的策略定价 —— 它直接影响两边税负，故留给业务配置，
+     * 不由代码替客户定死。</p>
+     */
+    private String internalPriceMode;
+
+    /** 成本加成率（{@code internalPriceMode = COST_PLUS} 时生效，0.1 表示加价 10%）。 */
+    private BigDecimal internalMarkupRate;
 
     /** 状态：1 启用 / 0 停用 */
     private Integer status;

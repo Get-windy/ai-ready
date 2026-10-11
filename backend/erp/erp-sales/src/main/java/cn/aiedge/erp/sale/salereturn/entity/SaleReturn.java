@@ -47,6 +47,11 @@ public class SaleReturn {
 
     private Long tenantId;
 
+    /**
+     * 组织ID（sys_org.id，B7-3）。业务发生单位，见 {@code SaleOutbound#orgId} 同口径。
+     */
+    private Long orgId;
+
     private String returnNo;
 
     private Long customerId;

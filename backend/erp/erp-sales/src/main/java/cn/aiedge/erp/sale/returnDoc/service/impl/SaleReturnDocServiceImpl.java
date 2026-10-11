@@ -359,7 +359,8 @@ public class SaleReturnDocServiceImpl extends ServiceImpl<SaleReturnDocMapper, S
             applyStockIncrease(returnDoc);
             String voucherNo = salesAccountingService.createSaleReturnDocVoucher(
                     returnDoc.getId(), returnDoc.getReturnDocNo(), returnDoc.getCustomerId(),
-                    returnDoc.getCustomerName(), calcCostedAmount(returnDoc), calcCostAmount(returnDoc.getId()));
+                    returnDoc.getCustomerName(), calcCostedAmount(returnDoc), calcCostAmount(returnDoc.getId()),
+                    returnDoc.getOrgId());
             if (voucherNo != null && !voucherNo.isEmpty()) {
                 returnDoc.setBookkeepingTime(LocalDateTime.now());
                 returnDoc.setBookkeeperName(operator);
@@ -505,7 +506,8 @@ public class SaleReturnDocServiceImpl extends ServiceImpl<SaleReturnDocMapper, S
             applyStockDecrease(returnDoc);
             salesAccountingService.createSaleReturnDocReverseVoucher(
                     returnDoc.getId(), returnDoc.getReturnDocNo(), returnDoc.getCustomerId(),
-                    returnDoc.getCustomerName(), calcCostedAmount(returnDoc), calcCostAmount(returnDoc.getId()));
+                    returnDoc.getCustomerName(), calcCostedAmount(returnDoc), calcCostAmount(returnDoc.getId()),
+                    returnDoc.getOrgId());
         }
 
         returnDoc.setStatus(4);

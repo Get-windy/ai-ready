@@ -550,6 +550,28 @@
                 :readonly="readonlyRecordRule"
               />
             </a-card>
+
+            <a-card
+              size="small"
+              class="group-card"
+            >
+              <template #title>
+                <span class="group-card__title">③ 组织 / 法人作业范围</span>
+                <span class="group-card__subtitle">这个岗位能在哪些组织/法人下开单</span>
+              </template>
+              <a-alert
+                v-if="readonlyRoleOrg"
+                type="warning"
+                show-icon
+                style="margin-bottom: 12px"
+                message="当前账号没有配置组织/法人授权的权限，以下内容仅供查看"
+              />
+              <RoleOrgTab
+                ref="roleOrgTabRef"
+                :role-id="permMatrixRoleId"
+                :readonly="readonlyRoleOrg"
+              />
+            </a-card>
           </section>
 
           <!-- ══════════════ 高级：字段级保护 + 复合角色（按需展开） ══════════════ -->
@@ -694,6 +716,7 @@ import { useUserStore } from '@/stores/user'
 // 三个细粒度分组（字段级保护 / 数据范围 / 记录规则）：后端与表齐全，此前零前端入口，本页承接
 import RoleFieldPermissionTab from './components/RoleFieldPermissionTab.vue'
 import RoleDataScopeTab from './components/RoleDataScopeTab.vue'
+import RoleOrgTab from './components/RoleOrgTab.vue'
 import RoleRecordRuleTab from './components/RoleRecordRuleTab.vue'
 // 价格与敏感信息：把散在各业务域里的敏感开关按业务名聚到一处（只读展示层，写的是同一批权限码）
 import PriceSensitivePanel from './components/PriceSensitivePanel.vue'
@@ -823,6 +846,7 @@ const permMatrixDomainKeyword = ref('')
  */
 const readonlyFieldPerm = computed(() => !userStore.hasPermission('tenant-admin:field-permission:assign'))
 const readonlyDataScope = computed(() => !userStore.hasPermission('tenant-admin:data-scope:assign'))
+const readonlyRoleOrg = computed(() => !userStore.hasPermission('tenant-admin:role-org:assign'))
 // 记录规则后端已补齐 system:record-rule:* 权限码（此前该 Controller 无任何权限校验）
 const readonlyRecordRule = computed(() => !userStore.hasPermission('tenant-admin:record-rule:update'))
 const readonlyInheritance = computed(() => !userStore.hasPermission('tenant-admin:role-inheritance:manage'))
@@ -838,6 +862,7 @@ const readonlyInheritance = computed(() => !userStore.hasPermission('tenant-admi
  */
 const fieldPermTabRef = ref<{ load?: () => Promise<void>; save: () => Promise<boolean>; hasChanges: boolean } | null>(null)
 const dataScopeTabRef = ref<{ load?: () => Promise<void>; save: () => Promise<boolean>; hasChanges: boolean } | null>(null)
+const roleOrgTabRef = ref<{ load?: () => Promise<void>; save: () => Promise<boolean>; hasChanges: boolean } | null>(null)
 
 /**
  * 「精细数据规则」的自重载钥匙。
@@ -847,9 +872,10 @@ const dataScopeTabRef = ref<{ load?: () => Promise<void>; save: () => Promise<bo
  */
 const recordRuleKey = ref(0)
 
-/** 两个全量覆盖型分组是否有未保存改动（离开页面时据此拦截） */
+/** 全量覆盖型分组是否有未保存改动（离开页面时据此拦截） */
 const hasUnsavedFineGrained = computed(() =>
   !!fieldPermTabRef.value?.hasChanges || !!dataScopeTabRef.value?.hasChanges
+    || !!roleOrgTabRef.value?.hasChanges
 )
 
 /**
@@ -1467,6 +1493,7 @@ async function loadAll() {
       // 精细数据规则没有暴露 load，用 :key 重建代替
       Promise.resolve(fieldPermTabRef.value?.load?.()),
       Promise.resolve(dataScopeTabRef.value?.load?.()),
+      Promise.resolve(roleOrgTabRef.value?.load?.()),
     ])
     recordRuleKey.value += 1
   } finally {
@@ -1642,12 +1669,13 @@ async function handleSave() {
       failedDimensions.push('单据类型权限')
       console.warn('[系统管理] 分配单据类型权限失败', err)
     }
-    // ④ 敏感信息保护 / ⑤ 数据可见范围：全量覆盖型，由子组件自己校验后回报成败。
-    //    这两个分组以前只能靠各自分组内的保存按钮，点页面级「保存」不会提交它们，
+    // ④ 敏感信息保护 / ⑤ 数据可见范围 / ⑥ 组织·法人作业范围：全量覆盖型，由子组件自己校验后回报成败。
+    //    这些分组以前只能靠各自分组内的保存按钮，点页面级「保存」不会提交它们，
     //    用户以为存了其实丢了 —— 这里统一纳入。
     for (const [name, tabRef] of [
       ['敏感信息保护', fieldPermTabRef],
       ['数据可见范围', dataScopeTabRef],
+      ['组织/法人作业范围', roleOrgTabRef],
     ] as const) {
       try {
         const ok = await tabRef.value?.save()

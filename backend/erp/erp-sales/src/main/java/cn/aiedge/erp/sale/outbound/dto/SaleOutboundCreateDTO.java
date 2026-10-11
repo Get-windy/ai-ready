@@ -15,6 +15,11 @@ import java.util.List;
 public class SaleOutboundCreateDTO {
 
     // ═══ 基本信息 ═══
+    /**
+     * 组织ID（sys_org.id，B7-3）：单据头选定的业务发生组织。为空时服务端按用户默认组织兜底
+     * （见 {@code SaleOutboundController#create}）；仍为空则凭证的 {@code org_id} 留 NULL。
+     */
+    private Long orgId;
     /** 出库单号：来自后端号段（GET /next-no）；同号已存在时服务端会重新分配 */
     private String outboundNo;
     private Long orderId;

@@ -1,5 +1,6 @@
 package cn.aiedge.erp.sale.outbound.controller;
 
+import cn.aiedge.base.org.OrgAttributionResolver;
 import cn.aiedge.erp.sale.outbound.dto.SaleOutboundCreateDTO;
 import cn.aiedge.erp.sale.outbound.dto.SaleOutboundItemDTO;
 import cn.aiedge.erp.sale.outbound.dto.SaleOutboundQueryDTO;
@@ -35,6 +36,7 @@ public class SaleOutboundController {
 
     private final SaleOutboundService saleOutboundService;
     private final SaleOutboundMapper saleOutboundMapper;
+    private final OrgAttributionResolver orgAttributionResolver;
 
     @SaCheckPermission("sale:outbound:list")
     @GetMapping("/page")
@@ -140,6 +142,8 @@ public class SaleOutboundController {
         }
         outbound.setTenantId(1L);
         outbound.setCreateBy(StpUtil.getLoginIdAsLong());
+        // B7-3：单据头组织优先，未选则回退用户默认组织（写路径唯一入口，绝不读组织筛选上下文）
+        outbound.setOrgId(orgAttributionResolver.resolveBillOrg(dto.getOrgId(), StpUtil.getLoginIdAsLong()));
         List<SaleOutboundItem> items = mapItemsFromDTO(dto.getItems());
         SaleOutbound created = saleOutboundService.createOutbound(outbound, items);
         return convertToVO(created);

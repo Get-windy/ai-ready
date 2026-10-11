@@ -45,6 +45,11 @@ public class SaleReturnDoc {
 
     private Long tenantId;
 
+    /**
+     * 组织ID（sys_org.id，B7-3）。业务发生单位，见 {@code SaleOutbound#orgId} 同口径。
+     */
+    private Long orgId;
+
     // 单据基本信息
     private String returnDocNo;
     private LocalDateTime orderDate;

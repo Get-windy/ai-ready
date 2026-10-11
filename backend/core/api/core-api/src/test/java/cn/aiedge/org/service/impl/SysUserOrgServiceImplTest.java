@@ -6,6 +6,7 @@ import cn.aiedge.org.entity.SysOrg;
 import cn.aiedge.org.entity.SysUserOrg;
 import cn.aiedge.org.mapper.SysUserOrgMapper;
 import cn.aiedge.org.service.SysOrgService;
+import cn.aiedge.org.service.SysRoleOrgService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -31,12 +32,14 @@ class SysUserOrgServiceImplTest {
     private SysUserOrgMapper bindingMapper;
     @Mock
     private SysOrgService sysOrgService;
+    @Mock
+    private SysRoleOrgService sysRoleOrgService;
 
     private SysUserOrgServiceImpl service;
 
     @BeforeEach
     void setUp() {
-        service = new SysUserOrgServiceImpl(sysOrgService);
+        service = new SysUserOrgServiceImpl(sysOrgService, sysRoleOrgService);
         ReflectionTestUtils.setField(service, "baseMapper", bindingMapper);
     }
 
