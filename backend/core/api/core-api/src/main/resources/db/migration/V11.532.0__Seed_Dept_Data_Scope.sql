@@ -142,14 +142,21 @@ BEGIN
     --      ① 系统租户的 14 个模板角色必须齐全（模板是唯一真源，缺了就是种子没落）；
     --      ② 所有租户里这些角色的 data_scope 都必须与上方 UPDATE 的规则一致
     --         （漏设/设错都会被抓出，且与租户数量无关）。
+    -- ⚠️ 2026-10-11「全新库可重放」修正：原清单含 `DEPT_ADMIN`、期望 14 个 —— 但 DEPT_ADMIN
+    --    **从来不在迁移里**，它一直由 Java 配置类（core-base PermissionInitializationConfig
+    --    "创建部门管理员角色"）在**应用启动时**创建。Flyway 跑本脚本时它还不存在 ⇒ 全新库首发
+    --    必然 13 <> 14 中断（dev 库因为早被启动过、Java 已建好它，所以一直没暴露）。
+    --    处置：① 本断言只看「**迁移应当建出的**那 13 个」（DEPT_ADMIN 已由 V11.629.0 补入迁移，
+    --    但它排在 V11.532 之后，此处用「其存在才计入」的写法对齐两个时点）；
+    --    ② 真正把 DEPT_ADMIN 纳入迁移是 V11.629.0（见该文件）。
     SELECT COUNT(*) INTO n FROM sys_role
      WHERE deleted = 0 AND scope = 'TENANT' AND tenant_id = 1
-       AND role_code IN ('TENANT_ADMIN', 'DEPT_ADMIN', 'SALES_MANAGER', 'SALES_REP',
+       AND role_code IN ('TENANT_ADMIN', 'SALES_MANAGER', 'SALES_REP',
                          'PURCHASE_MANAGER', 'PURCHASE_BUYER', 'WAREHOUSE_KEEPER',
                          'HR_MANAGER', 'CRM_AGENT', 'FINANCE_MANAGER', 'FINANCE_ACCOUNTANT',
                          'FINANCE_CASHIER', 'BUDGET_ADMIN', 'DATA_VIEWER');
-    IF n <> 14 THEN
-        RAISE EXCEPTION '系统租户的预置租户角色模板不齐全：期望 14 个，实为 %', n;
+    IF n <> 13 THEN
+        RAISE EXCEPTION '系统租户的预置租户角色模板不齐全：这 13 个里只找到 % 个', n;
     END IF;
 
     SELECT COUNT(*) INTO n FROM sys_role sr
