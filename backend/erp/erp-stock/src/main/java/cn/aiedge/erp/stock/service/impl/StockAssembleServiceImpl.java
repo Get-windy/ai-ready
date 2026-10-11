@@ -1,5 +1,6 @@
 package cn.aiedge.erp.stock.service.impl;
 
+import cn.aiedge.common.event.InventoryChangeEvent;
 import cn.aiedge.common.exception.BusinessException;
 import cn.aiedge.erp.stock.dto.StockAssembleQuery;
 import cn.aiedge.erp.stock.entity.Stock;
@@ -16,10 +17,12 @@ import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.LocalTime;
@@ -32,8 +35,13 @@ public class StockAssembleServiceImpl extends ServiceImpl<StockAssembleMapper, S
     @Autowired
     private StockAssembleItemMapper stockAssembleItemMapper;
 
+    /** 库存行只读访问（取子件移动加权单价 + 子件出库前数量校验）；写一律走事件通道。 */
     @Autowired
     private StockMapper stockMapper;
+
+    /** 库存变动唯一通道：发布 {@link InventoryChangeEvent}，由 wms 侧监听器过账（含 wms 库位账跟随）。 */
+    @Autowired
+    private ApplicationEventPublisher applicationEventPublisher;
 
     private String generateAssembleNo() {
         return generateNo();
@@ -192,6 +200,20 @@ public class StockAssembleServiceImpl extends ServiceImpl<StockAssembleMapper, S
         }
     }
 
+    /**
+     * 取库存行**当时的移动加权单价**；无库存行 / 单价为空 / ≤0 一律返回 null。
+     *
+     * <p>返回 null 而不是 0：0 是"明确按 0 成本入账"的有效输入，会被 StockService 拿去
+     * 参与移动加权，把已算对的均价拉低 —— "拿不到成本"与"成本就是 0"是两回事
+     * （语义见 {@link cn.aiedge.common.event.InventoryChangeEvent#unitPrice}）。</p>
+     */
+    private static BigDecimal movingUnitPrice(Stock stock) {
+        if (stock == null || stock.getUnitPrice() == null || stock.getUnitPrice().signum() <= 0) {
+            return null;
+        }
+        return stock.getUnitPrice();
+    }
+
     @Override
     public StockAssemble getItems(Long assembleId) {
         StockAssemble assemble = this.getById(assembleId);
@@ -284,8 +306,11 @@ public class StockAssembleServiceImpl extends ServiceImpl<StockAssembleMapper, S
                 ? assemble.getInWarehouseId()
                 : assemble.getWarehouseId();
 
-        // Decrease stock for each sub-item from 原料仓库
+        // 子件出库（原料仓库）：逐条发布 DECREASE 事件，同时累计成品入库成本。
+        // 出库不带成本（DECREASE 传 null，出库不重算单价）。
         List<StockAssembleItem> items = getItemList(id);
+        BigDecimal componentCostTotal = BigDecimal.ZERO;
+        boolean componentCostKnown = items != null && !items.isEmpty();
         for (StockAssembleItem item : items) {
             Stock stock = stockMapper.selectOne(
                     new LambdaQueryWrapper<Stock>()
@@ -300,52 +325,43 @@ public class StockAssembleServiceImpl extends ServiceImpl<StockAssembleMapper, S
                 throw BusinessException.badRequest("子件产品「" + item.getProductName() + "」库存不足，需要" +
                         neededQuantity + "，当前库存" + stock.getQuantity());
             }
-            stock.setQuantity(stock.getQuantity().subtract(neededQuantity));
-            stock.setAvailableQuantity(stock.getAvailableQuantity().subtract(neededQuantity));
-            stock.setUpdateTime(LocalDateTime.now());
-            stock.setUpdateBy(userId);
-            // @Version 下返回 0 行 = 版本冲突，静默继续会让「单据走完、库存没动」（审计 R3）
-            if (stockMapper.updateById(stock) == 0) {
-                throw BusinessException.badRequest("库存已被并发修改，请重试（商品ID " + item.getProductId() + "）");
+            applicationEventPublisher.publishEvent(new InventoryChangeEvent(
+                    InventoryChangeEvent.ChangeType.DECREASE, item.getProductId(), materialWarehouseId, null,
+                    null, neededQuantity, "STOCK_ASSEMBLE", id, assemble.getAssembleNo(), userId, null, null));
+
+            // 成品成本累计：Σ(子件数量 × 子件当时移动加权单价)。
+            // 任一子件取不到可用单价（无库存行 / 单价为空或 ≤0）⇒ 合计不可确定，
+            // 成品成本整体传 null（绝不按 0 参与移动加权，那会把成品均价稀释成错数）。
+            BigDecimal subUnitPrice = movingUnitPrice(stock);
+            if (subUnitPrice == null) {
+                componentCostKnown = false;
+            } else {
+                componentCostTotal = componentCostTotal.add(neededQuantity.multiply(subUnitPrice));
             }
         }
 
-        // Increase stock for the assembled product in 成品仓库
-        Stock productStock = stockMapper.selectOne(
-                new LambdaQueryWrapper<Stock>()
-                        .eq(Stock::getWarehouseId, productWarehouseId)
-                        .eq(Stock::getProductId, assemble.getProductId())
-        );
+        // 成品入库（成品仓库）
         BigDecimal outputQty = assemble.getOutputQuantity() != null
                 ? assemble.getOutputQuantity()
                 : assemble.getAssembleQuantity();
         if (outputQty == null) {
             outputQty = BigDecimal.ONE;
         }
-        if (productStock == null) {
-            productStock = new Stock();
-            productStock.setTenantId(assemble.getTenantId());
-            productStock.setWarehouseId(productWarehouseId);
-            productStock.setWarehouseName(assemble.getInWarehouseName() != null
-                    ? assemble.getInWarehouseName() : assemble.getWarehouseName());
-            productStock.setProductId(assemble.getProductId());
-            productStock.setProductCode(assemble.getProductCode());
-            productStock.setProductName(assemble.getProductName());
-            productStock.setQuantity(outputQty);
-            productStock.setAvailableQuantity(outputQty);
-            productStock.setFrozenQuantity(BigDecimal.ZERO);
-            productStock.setCreateTime(LocalDateTime.now());
-            productStock.setCreateBy(userId);
-            stockMapper.insert(productStock);
-        } else {
-            productStock.setQuantity(productStock.getQuantity().add(outputQty));
-            productStock.setAvailableQuantity(productStock.getAvailableQuantity().add(outputQty));
-            productStock.setUpdateTime(LocalDateTime.now());
-            productStock.setUpdateBy(userId);
-            if (stockMapper.updateById(productStock) == 0) {
-                throw BusinessException.badRequest("成品库存已被并发修改，请重试");
+        // 成本口径（审计 A2）：简单组装不增值，这是标准移动加权口径 ——
+        // 成品入库单价 = Σ(子件数量 × 子件当时移动加权单价) ÷ 成品数量（子件成本按库存账
+        // 的移动加权单价计，不用单据上的子件单价；组装费不摊进存货成本）。
+        // 仅当「成品数量 > 0」且「每个子件都取到可用单价」时才成立，否则传 null：
+        // 成品数量为 0 无法做除法，任一子件单价缺失则合计不可确定，合计为 0 同属不可确定。
+        BigDecimal productUnitPrice = null;
+        if (componentCostKnown && outputQty.signum() > 0) {
+            productUnitPrice = componentCostTotal.divide(outputQty, 4, RoundingMode.HALF_UP);
+            if (productUnitPrice.signum() <= 0) {
+                productUnitPrice = null;
             }
         }
+        applicationEventPublisher.publishEvent(new InventoryChangeEvent(
+                InventoryChangeEvent.ChangeType.INCREASE, assemble.getProductId(), productWarehouseId, null,
+                null, outputQty, "STOCK_ASSEMBLE", id, assemble.getAssembleNo(), userId, null, productUnitPrice));
 
         // 记账信息
         assemble.setStatus(3);

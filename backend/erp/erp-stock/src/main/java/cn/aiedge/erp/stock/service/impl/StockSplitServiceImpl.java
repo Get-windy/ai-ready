@@ -1,5 +1,6 @@
 package cn.aiedge.erp.stock.service.impl;
 
+import cn.aiedge.common.event.InventoryChangeEvent;
 import cn.aiedge.common.exception.BusinessException;
 import cn.aiedge.erp.stock.dto.StockSplitQuery;
 import cn.aiedge.erp.stock.entity.Stock;
@@ -16,6 +17,7 @@ import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -33,8 +35,13 @@ public class StockSplitServiceImpl extends ServiceImpl<StockSplitMapper, StockSp
     @Autowired
     private StockSplitItemMapper stockSplitItemMapper;
 
+    /** 库存行只读访问（原品出库前数量校验）；写一律走事件通道。 */
     @Autowired
     private StockMapper stockMapper;
+
+    /** 库存变动唯一通道：发布 {@link InventoryChangeEvent}，由 wms 侧监听器过账（含 wms 库位账跟随）。 */
+    @Autowired
+    private ApplicationEventPublisher applicationEventPublisher;
 
     @Override
     public String generateNo() {
@@ -306,7 +313,7 @@ public class StockSplitServiceImpl extends ServiceImpl<StockSplitMapper, StockSp
                 ? split.getInWarehouseId()
                 : split.getWarehouseId();
 
-        // Decrease stock for the original product from 成品仓库
+        // 原品出库（成品仓库）：只发布 DECREASE 事件，不带成本（出库不重算单价）
         Stock originalStock = stockMapper.selectOne(
                 new LambdaQueryWrapper<Stock>()
                         .eq(Stock::getWarehouseId, productWarehouseId)
@@ -320,15 +327,13 @@ public class StockSplitServiceImpl extends ServiceImpl<StockSplitMapper, StockSp
             throw BusinessException.badRequest("产品「" + split.getProductName() + "」库存不足，需要" +
                     neededQuantity + "，当前库存" + originalStock.getQuantity());
         }
-        originalStock.setQuantity(originalStock.getQuantity().subtract(neededQuantity));
-        originalStock.setAvailableQuantity(originalStock.getAvailableQuantity().subtract(neededQuantity));
-        originalStock.setUpdateTime(LocalDateTime.now());
-        originalStock.setUpdateBy(userId);
-        if (stockMapper.updateById(originalStock) == 0) {
-            throw BusinessException.badRequest("原品库存已被并发修改，请重试");
-        }
+        applicationEventPublisher.publishEvent(new InventoryChangeEvent(
+                InventoryChangeEvent.ChangeType.DECREASE, split.getProductId(), productWarehouseId, null,
+                null, neededQuantity, "STOCK_SPLIT", id, split.getSplitNo(), userId, null, null));
 
-        // Increase stock for each sub-item in 原料仓库 with cost allocation
+        // 各子件入库（原料仓库）：INCREASE 的入库单价 = 「该子件分摊到的成本 ÷ 入库数量」。
+        // 分摊口径**沿用本服务既有逻辑**（有 allocationRatio 按比例，否则按数量占比），不另发明一套；
+        // 分摊额不可用（总成本或总数量为 0）或分摊额为 0 时传 null，绝不按 0 参与移动加权。
         List<StockSplitItem> items = getItemList(id);
         BigDecimal totalCost = split.getOutputTotalCost() != null ? split.getOutputTotalCost() : BigDecimal.ZERO;
         BigDecimal totalQuantity = items.stream()
@@ -336,42 +341,11 @@ public class StockSplitServiceImpl extends ServiceImpl<StockSplitMapper, StockSp
                 .reduce(BigDecimal.ZERO, BigDecimal::add);
 
         for (StockSplitItem item : items) {
-            Stock subStock = stockMapper.selectOne(
-                    new LambdaQueryWrapper<Stock>()
-                            .eq(Stock::getWarehouseId, materialWarehouseId)
-                            .eq(Stock::getProductId, item.getProductId())
-            );
-
             BigDecimal addQuantity = item.getQuantity().multiply(neededQuantity);
 
-            if (subStock == null) {
-                subStock = new Stock();
-                subStock.setTenantId(split.getTenantId());
-                subStock.setWarehouseId(materialWarehouseId);
-                subStock.setWarehouseName(split.getInWarehouseName() != null
-                        ? split.getInWarehouseName() : split.getWarehouseName());
-                subStock.setProductId(item.getProductId());
-                subStock.setProductCode(item.getProductCode());
-                subStock.setProductName(item.getProductName());
-                subStock.setQuantity(addQuantity);
-                subStock.setAvailableQuantity(addQuantity);
-                subStock.setFrozenQuantity(BigDecimal.ZERO);
-                subStock.setCreateTime(LocalDateTime.now());
-                subStock.setCreateBy(userId);
-                stockMapper.insert(subStock);
-            } else {
-                subStock.setQuantity(subStock.getQuantity().add(addQuantity));
-                subStock.setAvailableQuantity(subStock.getAvailableQuantity().add(addQuantity));
-                subStock.setUpdateTime(LocalDateTime.now());
-                subStock.setUpdateBy(userId);
-                if (stockMapper.updateById(subStock) == 0) {
-                    throw BusinessException.badRequest("子件库存已被并发修改，请重试");
-                }
-            }
-
-            // Allocate cost based on allocation ratio or proportionally
+            // 该子件分摊到的成本（口径与改造前逐字一致，含回填 allocationRatio/cost 的落库副作用）
+            BigDecimal allocatedCost = null;
             if (totalCost.compareTo(BigDecimal.ZERO) > 0 && totalQuantity.compareTo(BigDecimal.ZERO) > 0) {
-                BigDecimal allocatedCost;
                 if (item.getAllocationRatio() != null && item.getAllocationRatio().compareTo(BigDecimal.ZERO) > 0) {
                     allocatedCost = totalCost.multiply(item.getAllocationRatio());
                 } else {
@@ -382,6 +356,15 @@ public class StockSplitServiceImpl extends ServiceImpl<StockSplitMapper, StockSp
                 item.setCost(allocatedCost);
                 stockSplitItemMapper.updateById(item);
             }
+
+            // 入库单价 = 分摊到的成本 ÷ 入库数量；入库数量非正或成本不可用（null / ≤0）时传 null
+            BigDecimal unitPrice = null;
+            if (allocatedCost != null && allocatedCost.signum() > 0 && addQuantity.signum() > 0) {
+                unitPrice = allocatedCost.divide(addQuantity, 4, RoundingMode.HALF_UP);
+            }
+            applicationEventPublisher.publishEvent(new InventoryChangeEvent(
+                    InventoryChangeEvent.ChangeType.INCREASE, item.getProductId(), materialWarehouseId, null,
+                    null, addQuantity, "STOCK_SPLIT", id, split.getSplitNo(), userId, null, unitPrice));
         }
 
         split.setStatus(3);

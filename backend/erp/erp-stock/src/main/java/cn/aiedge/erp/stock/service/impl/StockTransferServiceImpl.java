@@ -1,5 +1,6 @@
 package cn.aiedge.erp.stock.service.impl;
 
+import cn.aiedge.common.event.InventoryChangeEvent;
 import cn.aiedge.common.exception.BusinessException;
 import cn.aiedge.erp.stock.dto.StockTransferCreateDTO;
 import cn.aiedge.erp.stock.dto.StockTransferItemDTO;
@@ -19,6 +20,7 @@ import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
 import org.springframework.beans.BeanUtils;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -41,8 +43,13 @@ public class StockTransferServiceImpl extends ServiceImpl<StockTransferMapper, S
     @Autowired
     private StockTransferItemMapper stockTransferItemMapper;
 
+    /** 库存行只读访问（取调出仓移动加权单价 + 调出前数量校验）；写一律走事件通道。 */
     @Autowired
     private StockMapper stockMapper;
+
+    /** 库存变动唯一通道：发布 {@link InventoryChangeEvent}，由 wms 侧监听器过账（含 wms 库位账跟随）。 */
+    @Autowired
+    private ApplicationEventPublisher applicationEventPublisher;
 
     private static boolean hasText(String s) {
         return s != null && !s.trim().isEmpty();
@@ -418,42 +425,31 @@ public class StockTransferServiceImpl extends ServiceImpl<StockTransferMapper, S
         for (StockTransferItem item : items) {
             Stock fromStock = stockIndex.get(stockKey(transfer.getFromWarehouseId(), item.getProductId()));
 
+            // 调出前的账面数量校验保持不变（错误语义与改造前逐字一致）
             if (fromStock == null || fromStock.getQuantity().compareTo(item.getQuantity()) < 0) {
                 throw BusinessException.badRequest("源仓库库存不足: " + item.getProductName());
             }
 
+            // 成本口径（审计 A2）：调拨不改变存货价值 —— 调入仓的入库成本取
+            // **调出仓该商品当时的移动加权单价**（erp_stock.unit_price）。必须在事件发布前读，
+            // 取不到（无库存行 / 单价为空或 ≤0）传 null，交由 StockService 保持原单价，
+            // 绝不按 0 参与移动加权（会把已算对的均价稀释成错数，见 InventoryChangeEvent#unitPrice）。
+            BigDecimal inboundCost = movingUnitPrice(fromStock);
+
+            // 调出仓 DECREASE：只减数量、不带成本（出库不重算单价）
+            applicationEventPublisher.publishEvent(new InventoryChangeEvent(
+                    InventoryChangeEvent.ChangeType.DECREASE, item.getProductId(),
+                    transfer.getFromWarehouseId(), null, null, item.getQuantity(),
+                    "STOCK_TRANSFER", transfer.getId(), transfer.getTransferNo(), userId, null, null));
+            // 调入仓 INCREASE：带调出仓移动加权单价 —— 新建的调入行不再出现 unit_price 为空
+            applicationEventPublisher.publishEvent(new InventoryChangeEvent(
+                    InventoryChangeEvent.ChangeType.INCREASE, item.getProductId(),
+                    transfer.getToWarehouseId(), null, null, item.getQuantity(),
+                    "STOCK_TRANSFER", transfer.getId(), transfer.getTransferNo(), userId, null, inboundCost));
+
+            // 本地索引同步减账：同一商品在本单里可有多行明细，后续行必须看到前面行已扣掉的量，
+            // 才能与改造前"逐行写库后再查"的可见性一致（事件同步，DB 已减，这里只同步内存视图）。
             fromStock.setQuantity(fromStock.getQuantity().subtract(item.getQuantity()));
-            fromStock.setUpdateTime(LocalDateTime.now());
-            fromStock.setUpdateBy(userId);
-            if (stockMapper.updateById(fromStock) == 0) {
-                throw BusinessException.badRequest("调出仓库存已被并发修改，请重试: " + item.getProductName());
-            }
-
-            Stock toStock = stockIndex.get(stockKey(transfer.getToWarehouseId(), item.getProductId()));
-
-            if (toStock == null) {
-                toStock = new Stock();
-                toStock.setTenantId(transfer.getTenantId());
-                toStock.setWarehouseId(transfer.getToWarehouseId());
-                toStock.setProductId(item.getProductId());
-                toStock.setProductName(item.getProductName());
-                toStock.setProductCode(item.getProductCode());
-                toStock.setQuantity(item.getQuantity());
-                toStock.setCreateTime(LocalDateTime.now());
-                toStock.setCreateBy(userId);
-                stockMapper.insert(toStock);
-                // 放回索引：同一商品在本单里可能有多行明细，后续行必须命中刚建成的这条，
-                // 否则会重复 insert 出两条库存记录。
-                // （原实现在同一事务内 selectOne 能看到刚插入的行，换成内存索引后要显式补上。）
-                stockIndex.put(stockKey(transfer.getToWarehouseId(), item.getProductId()), toStock);
-            } else {
-                toStock.setQuantity(toStock.getQuantity().add(item.getQuantity()));
-                toStock.setUpdateTime(LocalDateTime.now());
-                toStock.setUpdateBy(userId);
-                if (stockMapper.updateById(toStock) == 0) {
-                    throw BusinessException.badRequest("调入仓库存已被并发修改，请重试: " + item.getProductName());
-                }
-            }
 
             item.setStatus(1);
             item.setUpdateTime(LocalDateTime.now());
@@ -496,6 +492,20 @@ public class StockTransferServiceImpl extends ServiceImpl<StockTransferMapper, S
             index.put(stockKey(s.getWarehouseId(), s.getProductId()), s);
         }
         return index;
+    }
+
+    /**
+     * 取库存行**当时的移动加权单价**；无库存行 / 单价为空 / ≤0 一律返回 null。
+     *
+     * <p>返回 null 而不是 0：0 是"明确按 0 成本入账"的有效输入，会被 StockService 拿去
+     * 参与移动加权，把已算对的均价拉低 —— "拿不到成本"与"成本就是 0"是两回事
+     * （语义见 {@link cn.aiedge.common.event.InventoryChangeEvent#unitPrice}）。</p>
+     */
+    private static BigDecimal movingUnitPrice(Stock stock) {
+        if (stock == null || stock.getUnitPrice() == null || stock.getUnitPrice().signum() <= 0) {
+            return null;
+        }
+        return stock.getUnitPrice();
     }
 
     @Override

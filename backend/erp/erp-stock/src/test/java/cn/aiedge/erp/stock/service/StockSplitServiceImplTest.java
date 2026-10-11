@@ -1,5 +1,6 @@
 package cn.aiedge.erp.stock.service;
 
+import cn.aiedge.common.event.InventoryChangeEvent;
 import cn.aiedge.common.exception.BusinessException;
 import cn.aiedge.erp.stock.dto.StockSplitQuery;
 import cn.aiedge.erp.stock.entity.Stock;
@@ -18,6 +19,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.*;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.test.util.ReflectionTestUtils;
 
 import java.math.BigDecimal;
@@ -39,8 +41,12 @@ class StockSplitServiceImplTest {
     @Mock
     private StockSplitItemMapper splitItemMapper;
 
+    /** execute() 只读原品库存行做数量校验；写一律走事件。 */
     @Mock
     private StockMapper stockMapper;
+
+    @Mock
+    private ApplicationEventPublisher applicationEventPublisher;
 
     @InjectMocks
     private StockSplitServiceImpl splitService;
@@ -138,7 +144,7 @@ class StockSplitServiceImplTest {
     }
 
     @Test
-    @DisplayName("执行拆分")
+    @DisplayName("执行拆分：原品 DECREASE（不带成本）")
     void testExecute() {
         testSplit.setStatus(2);
         when(splitMapper.selectById(1L)).thenReturn(testSplit);
@@ -146,15 +152,23 @@ class StockSplitServiceImplTest {
         originalStock.setQuantity(new BigDecimal("10"));
         originalStock.setAvailableQuantity(new BigDecimal("10"));
         when(stockMapper.selectOne(any(LambdaQueryWrapper.class))).thenReturn(originalStock);
-        // 扣减走 @Version 更新，返回 0 会被当成并发冲突抛业务异常，这里必须回 1 表示更新成功
-        when(stockMapper.updateById(any(Stock.class))).thenReturn(1);
         try (MockedStatic<StpUtil> stpUtil = mockStatic(StpUtil.class)) {
             stpUtil.when(StpUtil::getLoginIdAsLong).thenReturn(100L);
 
             StockSplit result = splitService.execute(1L);
 
             assertEquals(3, result.getStatus());
-            assertEquals(originalStock.getQuantity(), new BigDecimal("5"));
+            // 原品出库不再直写库存表，改为发 DECREASE 事件（数量语义 = 单据的 splitQuantity）
+            ArgumentCaptor<InventoryChangeEvent> captor = ArgumentCaptor.forClass(InventoryChangeEvent.class);
+            verify(applicationEventPublisher).publishEvent(captor.capture());
+            InventoryChangeEvent out = captor.getValue();
+            assertEquals(InventoryChangeEvent.ChangeType.DECREASE, out.getType());
+            assertBigEquals("5", out.getQuantity());
+            assertNull(out.getUnitPrice(), "原品出库不重算单价，成本必须传 null");
+
+            // 不得再直写 erp_stock（双写回归会在此变红）
+            verify(stockMapper, never()).insert(any(Stock.class));
+            verify(stockMapper, never()).updateById(any(Stock.class));
         }
     }
 
@@ -227,5 +241,152 @@ class StockSplitServiceImplTest {
         assertEquals(10L, testSplit.getWarehouseId());
         assertEquals(new BigDecimal("5"), testSplit.getSplitQuantity());
         assertEquals(0, testSplit.getStatus());
+    }
+
+    // ── A2：拆分走事件通道 + 子件入库单价 = 分摊成本 ÷ 入库数量 ───────────────────
+
+    @Test
+    @DisplayName("执行拆分：子件 INCREASE 单价 = 分摊成本 ÷ 入库数量（沿用既有分摊口径）")
+    void testExecuteAllocatesUnitCost() {
+        testSplit.setStatus(2);
+        testSplit.setOutWarehouseId(10L);  // 原品出库仓
+        testSplit.setInWarehouseId(20L);   // 子件入库仓
+        testSplit.setProductId(4001L);
+        testSplit.setSplitQuantity(new BigDecimal("5"));
+        testSplit.setOutputTotalCost(new BigDecimal("300"));
+        when(splitMapper.selectById(1L)).thenReturn(testSplit);
+        when(stockMapper.selectOne(any(LambdaQueryWrapper.class)))
+                .thenReturn(stock(10L, 4001L, "100", (String) null));
+
+        StockSplitItem byRatio = new StockSplitItem();
+        byRatio.setProductId(5001L);
+        byRatio.setProductName("子件甲");
+        byRatio.setQuantity(new BigDecimal("6"));
+        byRatio.setAllocationRatio(new BigDecimal("0.75")); // 300×0.75=225；入库 6×5=30 → 单价 7.5
+        StockSplitItem byQuantity = new StockSplitItem();
+        byQuantity.setProductId(5002L);
+        byQuantity.setProductName("子件乙");
+        byQuantity.setQuantity(new BigDecimal("4"));        // 300×4/10=120；入库 4×5=20 → 单价 6
+        when(splitItemMapper.selectList(any(LambdaQueryWrapper.class)))
+                .thenReturn(List.of(byRatio, byQuantity));
+
+        try (MockedStatic<StpUtil> stpUtil = mockStatic(StpUtil.class)) {
+            stpUtil.when(StpUtil::getLoginIdAsLong).thenReturn(100L);
+            splitService.execute(1L);
+
+            ArgumentCaptor<InventoryChangeEvent> captor = ArgumentCaptor.forClass(InventoryChangeEvent.class);
+            verify(applicationEventPublisher, times(3)).publishEvent(captor.capture());
+            List<InventoryChangeEvent> events = captor.getAllValues();
+
+            InventoryChangeEvent out = events.get(0);
+            assertEquals(InventoryChangeEvent.ChangeType.DECREASE, out.getType());
+            assertEquals(4001L, out.getProductId());
+            assertEquals(10L, out.getWarehouseId());
+            assertBigEquals("5", out.getQuantity());
+            assertNull(out.getUnitPrice());
+
+            InventoryChangeEvent in1 = events.get(1);
+            assertEquals(InventoryChangeEvent.ChangeType.INCREASE, in1.getType());
+            assertEquals(5001L, in1.getProductId());
+            assertEquals(20L, in1.getWarehouseId());
+            assertBigEquals("30", in1.getQuantity());
+            assertBigEquals("7.5", in1.getUnitPrice());
+
+            InventoryChangeEvent in2 = events.get(2);
+            assertEquals(5002L, in2.getProductId());
+            assertBigEquals("20", in2.getQuantity());
+            assertBigEquals("6", in2.getUnitPrice());
+
+            // 分摊额仍按既有口径回写明细（复用而非另立一套）
+            assertBigEquals("225", byRatio.getCost());
+            assertBigEquals("120", byQuantity.getCost());
+
+            verify(stockMapper, never()).insert(any(Stock.class));
+            verify(stockMapper, never()).updateById(any(Stock.class));
+        }
+    }
+
+    @Test
+    @DisplayName("执行拆分：总成本为 0（分摊不可用）时子件入库成本传 null")
+    void testExecutePassesNullCostWhenAllocationUnavailable() {
+        testSplit.setStatus(2);
+        testSplit.setProductId(4002L);
+        testSplit.setOutputTotalCost(BigDecimal.ZERO);
+        when(splitMapper.selectById(1L)).thenReturn(testSplit);
+        when(stockMapper.selectOne(any(LambdaQueryWrapper.class)))
+                .thenReturn(stock(10L, 4002L, "100", (String) null));
+
+        StockSplitItem item = new StockSplitItem();
+        item.setProductId(5003L);
+        item.setProductName("子件丙");
+        item.setQuantity(new BigDecimal("6"));
+        when(splitItemMapper.selectList(any(LambdaQueryWrapper.class))).thenReturn(List.of(item));
+
+        try (MockedStatic<StpUtil> stpUtil = mockStatic(StpUtil.class)) {
+            stpUtil.when(StpUtil::getLoginIdAsLong).thenReturn(100L);
+            splitService.execute(1L);
+
+            ArgumentCaptor<InventoryChangeEvent> captor = ArgumentCaptor.forClass(InventoryChangeEvent.class);
+            verify(applicationEventPublisher, times(2)).publishEvent(captor.capture());
+            InventoryChangeEvent in = captor.getAllValues().get(1);
+            assertBigEquals("30", in.getQuantity());
+            assertNull(in.getUnitPrice(), "分摊不可用时必须传 null，绝不能按 0 参与移动加权");
+        }
+    }
+
+    @Test
+    @DisplayName("执行拆分：原品账面数量不足时拒单，且不发任何事件")
+    void testExecuteRejectsInsufficientOriginal() {
+        testSplit.setStatus(2);
+        testSplit.setProductId(4003L);
+        when(splitMapper.selectById(1L)).thenReturn(testSplit);
+        when(stockMapper.selectOne(any(LambdaQueryWrapper.class)))
+                .thenReturn(stock(10L, 4003L, "3", (String) null)); // 账面 3 < 需要 5
+
+        try (MockedStatic<StpUtil> stpUtil = mockStatic(StpUtil.class)) {
+            stpUtil.when(StpUtil::getLoginIdAsLong).thenReturn(100L);
+            assertThrows(BusinessException.class, () -> splitService.execute(1L));
+            verify(applicationEventPublisher, never()).publishEvent(any());
+        }
+    }
+
+    @Test
+    @DisplayName("执行拆分：监听器（同步过账）报冲突时异常必须上抛，单据不得推进")
+    void testExecutePropagatesListenerConflict() {
+        testSplit.setStatus(2);
+        testSplit.setProductId(4004L);
+        when(splitMapper.selectById(1L)).thenReturn(testSplit);
+        when(stockMapper.selectOne(any(LambdaQueryWrapper.class)))
+                .thenReturn(stock(10L, 4004L, "100", (String) null));
+        // 模拟 wms 侧 InventoryChangeEventListener：StockService 返回 false（并发冲突/可用量不足）时抛异常
+        doThrow(new IllegalStateException("库存已被并发修改，请重试"))
+                .when(applicationEventPublisher).publishEvent(any(InventoryChangeEvent.class));
+
+        try (MockedStatic<StpUtil> stpUtil = mockStatic(StpUtil.class)) {
+            stpUtil.when(StpUtil::getLoginIdAsLong).thenReturn(100L);
+            assertThrows(IllegalStateException.class, () -> splitService.execute(1L));
+            verify(splitMapper, never()).updateById(any(StockSplit.class));
+        }
+    }
+
+    private static Stock stock(Long warehouseId, Long productId, String qty, String unitPrice) {
+        return stock(warehouseId, productId, qty,
+                unitPrice != null ? new BigDecimal(unitPrice) : null);
+    }
+
+    private static Stock stock(Long warehouseId, Long productId, String qty, BigDecimal unitPrice) {
+        Stock s = new Stock();
+        s.setWarehouseId(warehouseId);
+        s.setProductId(productId);
+        s.setQuantity(new BigDecimal(qty));
+        s.setAvailableQuantity(new BigDecimal(qty));
+        s.setUnitPrice(unitPrice);
+        return s;
+    }
+
+    private static void assertBigEquals(String expected, BigDecimal actual) {
+        assertNotNull(actual, "期望 " + expected + "，实际为 null");
+        assertEquals(0, new BigDecimal(expected).compareTo(actual),
+                "期望 " + expected + "，实际 " + actual);
     }
 }
