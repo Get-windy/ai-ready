@@ -50,6 +50,11 @@ public class PaymentAccountingService {
      * Dr. Accounts Payable (应付账款)
      * Cr. Bank Deposit (银行存款)
      *
+     * <p>本方法把「建凭证」与「核销一张应付」耦合在一起，只适用于<b>一张单据对应一张应付</b>的场景。
+     * 往来对冲是「一张对冲单、两张凭证（应收/应付方向各一张）、按明细核销多张」，
+     * 不能走这里（否则每核销一条就重复建一张凭证），应改用
+     * {@link #createPaymentVoucher} + {@link #writeOffPayable} 的组合，详见 OffsetServiceImpl。</p>
+     *
      * @param paymentId     付款单ID
      * @param paymentNo     付款单编号
      * @param supplierId    供应商ID
@@ -59,9 +64,26 @@ public class PaymentAccountingService {
      */
     public void postPaymentVoucher(Long paymentId, String paymentNo, String supplierId,
                                    String supplierName, BigDecimal amount, Long payableId) {
+        createPaymentVoucher(paymentId, paymentNo, supplierId, supplierName, amount);
+        // 核销该应付（独立事务）
+        if (payableId != null) {
+            writeOffPayable(payableId, amount);
+        }
+    }
+
+    /**
+     * 仅创建付款凭证（不核销应付）。
+     * Dr. 应付账款 (2202) / Cr. 银行存款 (1002)
+     *
+     * <p>与 {@link #postPaymentVoucher} 拆开的原因见该方法注释：往来对冲需要
+     * 「一张对冲单只建一张凭证 + 按明细逐条核销多张应付」，二者不能同进同出。</p>
+     *
+     * @return 已创建的凭证
+     */
+    public VoucherDTO createPaymentVoucher(Long paymentId, String paymentNo, String supplierId,
+                                           String supplierName, BigDecimal amount) {
         log.info("创建付款凭证: paymentNo={}, amount={}", paymentNo, amount);
 
-        // 1. Create payment voucher
         BusinessAccountingRequest voucherRequest = new BusinessAccountingRequest();
         voucherRequest.setSourceType("PAYMENT");
         voucherRequest.setSourceId(paymentId);
@@ -90,18 +112,25 @@ public class PaymentAccountingService {
 
         VoucherDTO voucherResult = businessAccountingService.createVoucherFromBusiness(voucherRequest);
         log.info("付款凭证创建成功: voucherNo={}", voucherResult.getVoucherNo());
+        return voucherResult;
+    }
 
-        // 2. Write off the AP (独立事务)
-        if (payableId != null) {
-            writeOffTxTemplate.executeWithoutResult(tx -> payableService.writeOff(payableId, amount));
-            log.info("应付核销成功: payableId={}", payableId);
-        }
+    /**
+     * 核销单张应付账款（独立事务）。
+     * 供往来对冲按明细逐条核销使用。
+     */
+    public void writeOffPayable(Long payableId, BigDecimal amount) {
+        writeOffTxTemplate.executeWithoutResult(tx -> payableService.writeOff(payableId, amount));
+        log.info("应付核销成功: payableId={}, amount={}", payableId, amount);
     }
 
     /**
      * 收款时创建收款凭证并核销应收账款
      * Dr. Bank Deposit (银行存款)
      * Cr. Accounts Receivable (应收账款)
+     *
+     * <p>同 {@link #postPaymentVoucher}：与核销耦合，仅适用于一单对一张应收。
+     * 往来对冲请用 {@link #createReceiptVoucher} + {@link #writeOffReceivable}。</p>
      *
      * @param receiptId     收款单ID
      * @param receiptNo     收款单编号
@@ -112,9 +141,26 @@ public class PaymentAccountingService {
      */
     public void postReceiptVoucher(Long receiptId, String receiptNo, String customerId,
                                    String customerName, BigDecimal amount, Long receivableId) {
+        createReceiptVoucher(receiptId, receiptNo, customerId, customerName, amount);
+        // 核销该应收（独立事务）
+        if (receivableId != null) {
+            writeOffReceivable(receivableId, amount);
+        }
+    }
+
+    /**
+     * 仅创建收款凭证（不核销应收）。
+     * Dr. 银行存款 (1002) / Cr. 应收账款 (1122)
+     *
+     * <p>与 {@link #postReceiptVoucher} 拆开的原因见其注释：往来对冲需要
+     * 「一张对冲单只建一张凭证 + 按明细逐条核销多张应收」，二者不能同进同出。</p>
+     *
+     * @return 已创建的凭证
+     */
+    public VoucherDTO createReceiptVoucher(Long receiptId, String receiptNo, String customerId,
+                                           String customerName, BigDecimal amount) {
         log.info("创建收款凭证: receiptNo={}, amount={}", receiptNo, amount);
 
-        // 1. Create receipt voucher
         BusinessAccountingRequest voucherRequest = new BusinessAccountingRequest();
         voucherRequest.setSourceType("RECEIPT");
         voucherRequest.setSourceId(receiptId);
@@ -143,12 +189,16 @@ public class PaymentAccountingService {
 
         VoucherDTO voucherResult = businessAccountingService.createVoucherFromBusiness(voucherRequest);
         log.info("收款凭证创建成功: voucherNo={}", voucherResult.getVoucherNo());
+        return voucherResult;
+    }
 
-        // 2. Write off the AR (独立事务)
-        if (receivableId != null) {
-            writeOffTxTemplate.executeWithoutResult(tx -> receivableService.writeOff(receivableId, amount));
-            log.info("应收核销成功: receivableId={}", receivableId);
-        }
+    /**
+     * 核销单张应收账款（独立事务）。
+     * 供往来对冲按明细逐条核销使用。
+     */
+    public void writeOffReceivable(Long receivableId, BigDecimal amount) {
+        writeOffTxTemplate.executeWithoutResult(tx -> receivableService.writeOff(receivableId, amount));
+        log.info("应收核销成功: receivableId={}, amount={}", receivableId, amount);
     }
 
     /**

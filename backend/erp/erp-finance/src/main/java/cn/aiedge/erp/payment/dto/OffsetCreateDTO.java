@@ -25,7 +25,17 @@ public class OffsetCreateDTO {
     @Schema(description = "对方名称")
     private String partyName;
 
-    @Schema(description = "对冲金额")
+    @Schema(description = "应收方向金额（须等于明细中 direction=receivable 的金额合计）")
+    @NotNull(message = "应收方向金额不能为空")
+    @Positive(message = "应收方向金额必须大于0")
+    private BigDecimal receivableAmount;
+
+    @Schema(description = "应付方向金额（须等于明细中 direction=payable 的金额合计）")
+    @NotNull(message = "应付方向金额不能为空")
+    @Positive(message = "应付方向金额必须大于0")
+    private BigDecimal payableAmount;
+
+    @Schema(description = "对冲金额（须等于 receivableAmount 与 payableAmount 的较小值，即实际对冲净额）")
     @NotNull(message = "对冲金额不能为空")
     @Positive(message = "对冲金额必须大于0")
     private BigDecimal offsetAmount;

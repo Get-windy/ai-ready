@@ -250,7 +250,10 @@
               label="对方类型"
               required
             >
-              <a-radio-group v-model:value="createForm.partyType">
+              <a-radio-group
+                v-model:value="createForm.partyType"
+                @change="handlePartyTypeChange"
+              >
                 <a-radio value="customer">
                   客户
                 </a-radio>
@@ -275,31 +278,116 @@
             </a-form-item>
             <a-descriptions
               v-if="partyInfo"
-              :column="1"
+              :column="2"
               bordered
               size="small"
             >
-              <a-descriptions-item label="应收金额">
+              <a-descriptions-item label="未结应收合计">
                 ¥{{ formatAmount(partyInfo.receivableAmount) }}
               </a-descriptions-item>
-              <a-descriptions-item label="应付金额">
+              <a-descriptions-item label="未结应付合计">
                 ¥{{ formatAmount(partyInfo.payableAmount) }}
               </a-descriptions-item>
             </a-descriptions>
+
+            <!-- 未结应收明细：勾选参与对冲的单据并填写本次金额 -->
             <a-form-item
-              label="对冲金额"
-              required
+              v-if="createForm.partyId"
+              label="未结应收（勾选参与对冲的单据，填写本次对冲金额）"
               style="margin-top: 16px"
             >
-              <a-input-number
-                v-model:value="createForm.offsetAmount"
-                :min="0.01"
-                :precision="2"
+              <a-table
+                :columns="docColumns"
+                :data-source="arDocs"
+                :loading="docsLoading"
+                :pagination="false"
+                :row-key="'id'"
                 size="small"
-                style="width: 100%"
-                placeholder="请输入对冲金额"
-              />
+                :scroll="{ y: 200 }"
+              >
+                <template #bodyCell="{ column, record }">
+                  <template v-if="column.key === 'selected'">
+                    <a-checkbox
+                      v-model:checked="record.selected"
+                      @change="recalcItems"
+                    />
+                  </template>
+                  <template v-else-if="column.key === 'remainingAmount'">
+                    ¥{{ formatAmount(record.remainingAmount) }}
+                  </template>
+                  <template v-else-if="column.key === 'amount'">
+                    <a-input-number
+                      v-model:value="record.offsetAmount"
+                      :min="0"
+                      :max="Number(record.remainingAmount) || 0"
+                      :precision="2"
+                      size="small"
+                      :disabled="!record.selected"
+                      style="width: 130px"
+                      @change="recalcItems"
+                    />
+                  </template>
+                </template>
+              </a-table>
             </a-form-item>
+
+            <!-- 未结应付明细 -->
+            <a-form-item
+              v-if="createForm.partyId"
+              label="未结应付（勾选参与对冲的单据，填写本次对冲金额）"
+            >
+              <a-table
+                :columns="docColumns"
+                :data-source="apDocs"
+                :loading="docsLoading"
+                :pagination="false"
+                :row-key="'id'"
+                size="small"
+                :scroll="{ y: 200 }"
+              >
+                <template #bodyCell="{ column, record }">
+                  <template v-if="column.key === 'selected'">
+                    <a-checkbox
+                      v-model:checked="record.selected"
+                      @change="recalcItems"
+                    />
+                  </template>
+                  <template v-else-if="column.key === 'remainingAmount'">
+                    ¥{{ formatAmount(record.remainingAmount) }}
+                  </template>
+                  <template v-else-if="column.key === 'amount'">
+                    <a-input-number
+                      v-model:value="record.offsetAmount"
+                      :min="0"
+                      :max="Number(record.remainingAmount) || 0"
+                      :precision="2"
+                      size="small"
+                      :disabled="!record.selected"
+                      style="width: 130px"
+                      @change="recalcItems"
+                    />
+                  </template>
+                </template>
+              </a-table>
+            </a-form-item>
+
+            <a-descriptions
+              v-if="createForm.partyId"
+              :column="3"
+              bordered
+              size="small"
+              style="margin-top: 8px"
+            >
+              <a-descriptions-item label="应收方向合计（按明细自动汇总）">
+                ¥{{ formatAmount(createForm.receivableAmount) }}
+              </a-descriptions-item>
+              <a-descriptions-item label="应付方向合计（按明细自动汇总）">
+                ¥{{ formatAmount(createForm.payableAmount) }}
+              </a-descriptions-item>
+              <a-descriptions-item label="对冲金额（应收与应付的较小值）">
+                ¥{{ formatAmount(createForm.offsetAmount) }}
+              </a-descriptions-item>
+            </a-descriptions>
             <a-form-item label="对冲日期">
               <a-date-picker
                 v-model:value="createForm.offsetDate"
@@ -386,7 +474,7 @@ import { useRowDblclick } from '@/composables/useRowDblclick'
 import PrintButton from '@/components/business/print-button/PrintButton.vue'
 import PageContainer from '@/components/PageContainer/PageContainer.vue'
 import FullScreenDetail from '@/components/FullScreenDetail/FullScreenDetail.vue'
-import { offsetApi, preReceiptApi, prePaymentApi } from '@/api/finance'
+import { offsetApi, receivableApi, payableApi } from '@/api/finance'
 
 const debounceMap = new Map<string, number>()
 function debounceClick(key: string, fn: () => void, delay = 300) {
@@ -471,7 +559,9 @@ const createVisible = ref(false)
 const createLoading = ref(false)
 const createForm = reactive({
   partyType: 'customer' as string,
-  partyId: undefined as number | undefined,
+  partyId: undefined as any, // 往来单位ID（后端为 Long，列表里的 customerId/supplierId 可能是数字或数字串）
+  receivableAmount: undefined as number | undefined,
+  payableAmount: undefined as number | undefined,
   offsetAmount: undefined as number | undefined,
   offsetDate: undefined as string | undefined,
   remark: ''
@@ -480,10 +570,23 @@ const partyLoading = ref(false)
 const partyOptions = ref<any[]>([])
 const partyInfo = ref<any>(null)
 
+// 明细录入：未结应收 / 未结应付单据行（勾选 + 本次对冲金额）
+const docsLoading = ref(false)
+const arDocs = ref<any[]>([])
+const apDocs = ref<any[]>([])
+const docColumns = [
+  { title: '', key: 'selected', width: 44 },
+  { title: '单据编号', dataIndex: 'sourceNo', key: 'sourceNo', width: 170 },
+  { title: '单据日期', dataIndex: 'invoiceDate', key: 'invoiceDate', width: 120 },
+  { title: '未结余额', dataIndex: 'remainingAmount', key: 'remainingAmount', width: 130, align: 'right' as const },
+  { title: '本次对冲金额', key: 'amount', width: 150 }
+]
+
 const initialFormSnapshot = ref('')
 const formDirty = computed(() => {
   if (!createVisible.value) return false
-  return JSON.stringify({ ...createForm }) !== initialFormSnapshot.value
+  const dirtyDocs = [...arDocs.value, ...apDocs.value].some(d => d.selected)
+  return dirtyDocs || JSON.stringify({ ...createForm }) !== initialFormSnapshot.value
 })
 
 // 查看详情
@@ -491,16 +594,16 @@ const detailVisible = ref(false)
 const detailData = ref<any>(null)
 
 /**
- * 翻页累积预收/预付全量行。
- * 原 pageSize=999 在 maxLimit 收紧后会静默截断，而对方选项去重、余额汇总都依赖全量；
- * 用 500/页 + MAX_PAGES 上限兜底，翻页顺序与原来单次拉取一致，去重/汇总语义不变。
+ * 翻页累积全量单据行（应收/应付列表）。
+ * 复用的既有端点分页入参是 page/size（ReceivableController、PayableController），
+ * 这里按 200/页 + MAX_PAGES 上限翻页，避免单页 maxLimit 收紧后静默截断。
  */
-const fetchAllPreRows = async (api: { getPage: (p: any) => Promise<any> }, extra: Record<string, any> = {}): Promise<any[]> => {
-  const PAGE_SIZE = 500
+const fetchAllDocs = async (api: { getPage: (p: any) => Promise<any> }, extra: Record<string, any> = {}): Promise<any[]> => {
+  const PAGE_SIZE = 200
   const MAX_PAGES = 20
   const rows: any[] = []
   for (let page = 1; page <= MAX_PAGES; page++) {
-    const res: any = await api.getPage({ ...extra, pageNum: page, pageSize: PAGE_SIZE })
+    const res: any = await api.getPage({ ...extra, page, size: PAGE_SIZE })
     const records: any[] = res?.data?.records || (res?.data as any)?.list || res?.records || (res as any)?.list || []
     rows.push(...records)
     const total = Number(res?.total ?? res?.data?.total) || 0
@@ -509,23 +612,26 @@ const fetchAllPreRows = async (api: { getPage: (p: any) => Promise<any> }, extra
   return rows
 }
 
+const isUnsettled = (doc: any) => Number(doc?.remainingAmount || 0) > 0
+
 const fetchPartyOptions = async () => {
   partyLoading.value = true
   try {
-    // 根据对方类型加载可选项
+    // 根据对方类型加载可选项：客户取自未结应收，供应商取自未结应付
     if (createForm.partyType === 'customer') {
-      // 从应收账款获取客户列表作为选项
-      const list = await fetchAllPreRows(preReceiptApi)
-      const seen = new Set<number>()
+      const list = (await fetchAllDocs(receivableApi)).filter(isUnsettled)
+      const seen = new Set<any>()
       partyOptions.value = list
+        .filter((item: any) => item.customerId !== undefined && item.customerId !== null)
         .filter((item: any) => { const dup = seen.has(item.customerId); seen.add(item.customerId); return !dup })
-        .map((item: any) => ({ label: item.customerName, value: item.customerId }))
+        .map((item: any) => ({ label: item.customerName || String(item.customerId), value: item.customerId }))
     } else {
-      const list = await fetchAllPreRows(prePaymentApi)
-      const seen = new Set<number>()
+      const list = (await fetchAllDocs(payableApi)).filter(isUnsettled)
+      const seen = new Set<any>()
       partyOptions.value = list
+        .filter((item: any) => item.supplierId !== undefined && item.supplierId !== null)
         .filter((item: any) => { const dup = seen.has(item.supplierId); seen.add(item.supplierId); return !dup })
-        .map((item: any) => ({ label: item.supplierName, value: item.supplierId }))
+        .map((item: any) => ({ label: item.supplierName || String(item.supplierId), value: item.supplierId }))
     }
   } catch (err) {
     console.warn('[往来对冲] 获取对方选项失败', err)
@@ -535,28 +641,66 @@ const fetchPartyOptions = async () => {
   }
 }
 
-const handlePartyChange = (val: number) => {
-  // 根据选择的对方加载应收/应付金额
-  partyInfo.value = null
-  // 模拟或查询实际数据
-  fetchPartyDetail(val)
+/** 选中对方后加载该对方的未结应收 / 未结应付，供勾选对冲明细 */
+const loadPartyDocs = async (partyId: any) => {
+  docsLoading.value = true
+  arDocs.value = []
+  apDocs.value = []
+  try {
+    const [arList, apList] = await Promise.all([
+      fetchAllDocs(receivableApi, { customerId: String(partyId) }),
+      fetchAllDocs(payableApi, { supplierId: String(partyId) })
+    ])
+    arDocs.value = arList.filter(isUnsettled)
+      .map((doc: any) => ({ ...doc, selected: false, offsetAmount: Number(doc.remainingAmount || 0) }))
+    apDocs.value = apList.filter(isUnsettled)
+      .map((doc: any) => ({ ...doc, selected: false, offsetAmount: Number(doc.remainingAmount || 0) }))
+  } catch (err) {
+    console.warn('[往来对冲] 获取未结单据失败', err)
+    message.error('加载未结应收/应付失败')
+  } finally {
+    docsLoading.value = false
+    recalcItems()
+  }
 }
 
-const fetchPartyDetail = async (partyId: number) => {
-  try {
-    if (createForm.partyType === 'customer') {
-      const list = await fetchAllPreRows(preReceiptApi, { customerId: partyId })
-      const receivableAmount = list.reduce((sum: number, item: any) => sum + (item.remainingAmount || 0), 0)
-      partyInfo.value = { receivableAmount, payableAmount: 0 }
-    } else {
-      const list = await fetchAllPreRows(prePaymentApi, { supplierId: partyId })
-      const payableAmount = list.reduce((sum: number, item: any) => sum + (item.remainingAmount || 0), 0)
-      partyInfo.value = { receivableAmount: 0, payableAmount }
-    }
-  } catch (err) {
-    console.warn('[往来对冲] 获取对方明细失败', err)
-    partyInfo.value = null
-  }
+const handlePartyChange = (val: any) => {
+  partyInfo.value = null
+  loadPartyDocs(val)
+}
+
+/** 切换对方类型：清空已选对方与明细，重新加载选项 */
+const handlePartyTypeChange = () => {
+  createForm.partyId = undefined
+  arDocs.value = []
+  apDocs.value = []
+  partyInfo.value = null
+  recalcItems()
+  fetchPartyOptions()
+}
+
+/** 由明细汇总表头：应收方向合计、应付方向合计、对冲金额=两者较小值 */
+const recalcItems = () => {
+  const selectedAr = arDocs.value.filter(d => d.selected)
+  const selectedAp = apDocs.value.filter(d => d.selected)
+  const receivableAmount = selectedAr.reduce((sum, d) => sum + Number(d.offsetAmount || 0), 0)
+  const payableAmount = selectedAp.reduce((sum, d) => sum + Number(d.offsetAmount || 0), 0)
+  createForm.receivableAmount = Number(receivableAmount.toFixed(2))
+  createForm.payableAmount = Number(payableAmount.toFixed(2))
+  createForm.offsetAmount = Number(Math.min(receivableAmount, payableAmount).toFixed(2))
+  partyInfo.value = { receivableAmount, payableAmount }
+}
+
+/** 由勾选的明细构造提交载荷 */
+const buildItems = () => {
+  const items: any[] = []
+  arDocs.value.filter(d => d.selected).forEach(d => items.push({
+    direction: 'receivable', refType: 'receivable', refId: d.id, refNo: d.sourceNo, amount: Number(d.offsetAmount || 0)
+  }))
+  apDocs.value.filter(d => d.selected).forEach(d => items.push({
+    direction: 'payable', refType: 'payable', refId: d.id, refNo: d.sourceNo, amount: Number(d.offsetAmount || 0)
+  }))
+  return items
 }
 
 const fetchData = async () => {
@@ -645,12 +789,16 @@ const handleFilterChange = (filters: Record<string, any>) => {
 const handleAdd = () => {
   createForm.partyType = 'customer'
   createForm.partyId = undefined
+  createForm.receivableAmount = undefined
+  createForm.payableAmount = undefined
   createForm.offsetAmount = undefined
   createForm.offsetDate = undefined
   createForm.remark = ''
   initialFormSnapshot.value = JSON.stringify({ ...createForm })
   partyInfo.value = null
   partyOptions.value = []
+  arDocs.value = []
+  apDocs.value = []
   createVisible.value = true
   fetchPartyOptions()
 }
@@ -660,8 +808,27 @@ const handleCreateConfirm = async () => {
     message.warning('请选择对方名称')
     return
   }
-  if (!createForm.offsetAmount || createForm.offsetAmount <= 0) {
-    message.warning('请输入有效的对冲金额')
+  const selectedAr = arDocs.value.filter(d => d.selected)
+  const selectedAp = apDocs.value.filter(d => d.selected)
+  if (selectedAr.length === 0 || selectedAp.length === 0) {
+    message.warning('应收、应付两个方向都至少需要勾选一条未结单据')
+    return
+  }
+  for (const doc of [...selectedAr, ...selectedAp]) {
+    const amount = Number(doc.offsetAmount || 0)
+    if (amount <= 0) {
+      message.warning(`单据 ${doc.sourceNo || doc.id} 的本次对冲金额必须大于 0`)
+      return
+    }
+    if (amount > Number(doc.remainingAmount || 0)) {
+      message.warning(`单据 ${doc.sourceNo || doc.id} 的对冲金额不能超过未结余额 ¥${formatAmount(doc.remainingAmount)}`)
+      return
+    }
+  }
+  // 表头金额由明细汇总，提交前再校对一次，避免 UI 状态与明细不一致
+  recalcItems()
+  if (!createForm.receivableAmount || !createForm.payableAmount) {
+    message.warning('应收/应付方向合计必须大于 0')
     return
   }
   createLoading.value = true
@@ -669,7 +836,10 @@ const handleCreateConfirm = async () => {
     const payload: any = {
       partyType: createForm.partyType,
       partyId: createForm.partyId,
-      offsetAmount: createForm.offsetAmount
+      receivableAmount: createForm.receivableAmount,
+      payableAmount: createForm.payableAmount,
+      offsetAmount: createForm.offsetAmount,
+      items: buildItems()
     }
     if (createForm.offsetDate) payload.offsetDate = createForm.offsetDate
     if (createForm.remark) payload.remark = createForm.remark
