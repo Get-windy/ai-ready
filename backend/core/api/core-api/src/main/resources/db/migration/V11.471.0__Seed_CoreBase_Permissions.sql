@@ -116,7 +116,10 @@ FROM (VALUES
 WHERE NOT EXISTS (SELECT 1 FROM sys_permission p WHERE p.permission_code = v.code);
 
 INSERT INTO sys_role_permission (id, role_id, permission_id, tenant_id, create_time)
-SELECT 9710000 + row_number() OVER (ORDER BY p.id), 1, p.id, 1, now()
+-- ⚠️ 2026-10-11「全新库可重放」修复：原用 9710000+row_number()，与 **V11.469.0**（它占
+--    9710001~9710007 给 permission_id 120000~120006）撞 `sys_role_permission_pkey`。
+--    改用实测空闲段 9751000+（9751000~9751999 在探针库为空）。
+SELECT 9751000 + row_number() OVER (ORDER BY p.id), 1, p.id, 1, now()
 FROM sys_permission p
 WHERE p.id BETWEEN 121000 AND 121056
   AND NOT EXISTS (SELECT 1 FROM sys_role_permission rp

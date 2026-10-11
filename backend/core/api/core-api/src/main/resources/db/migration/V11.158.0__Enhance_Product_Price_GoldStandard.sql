@@ -91,6 +91,10 @@ ALTER TABLE erp_customer_product_price ADD COLUMN IF NOT EXISTS base_price_type 
 ALTER TABLE erp_customer_product_price ADD COLUMN IF NOT EXISTS calc_operator   VARCHAR(4);
 ALTER TABLE erp_customer_product_price ADD COLUMN IF NOT EXISTS calc_value      NUMERIC(18, 4);
 ALTER TABLE erp_customer_product_price ADD COLUMN IF NOT EXISTS price_rule      VARCHAR(120);
+-- ⚠️ 2026-10-11「全新库可重放」修复：`erp_customer_product_price` 若已被更早脚本以不含
+--    customer_id 的定义建出（CREATE TABLE IF NOT EXISTS 被跳过）⇒ 建索引前补齐该列。
+ALTER TABLE erp_customer_product_price ADD COLUMN IF NOT EXISTS customer_id BIGINT;
+
 CREATE INDEX IF NOT EXISTS idx_erp_customer_product_price_customer
     ON erp_customer_product_price (tenant_id, customer_id, deleted);
 

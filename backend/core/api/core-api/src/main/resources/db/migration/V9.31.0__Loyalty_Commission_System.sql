@@ -290,4 +290,8 @@ CREATE INDEX IF NOT EXISTS idx_marketing_threshold_rule ON erp_marketing_thresho
 CREATE INDEX IF NOT EXISTS idx_marketing_gift_rule ON erp_marketing_gift(rule_id);
 CREATE INDEX IF NOT EXISTS idx_marketing_freight_rule ON erp_marketing_freight(rule_id);
 CREATE INDEX IF NOT EXISTS idx_marketing_rule_product_rule ON erp_marketing_rule_product(rule_id);
+-- ⚠️ 2026-10-11「全新库可重放」修复：`erp_marketing_rule` 若已被更早脚本以不含 program_id 的
+--    定义建出 ⇒ 建索引前先补齐该列（此处不加 NOT NULL：老表可能已有数据）。
+ALTER TABLE erp_marketing_rule ADD COLUMN IF NOT EXISTS program_id BIGINT;
+
 CREATE INDEX IF NOT EXISTS idx_marketing_rule_program ON erp_marketing_rule(program_id);

@@ -139,7 +139,10 @@ ON CONFLICT (id) DO NOTHING;
 -- ⚠️ 命名对齐同域既有码的约定 `purchase:<资源>:<动作>`（用 detail/update，不是 view/edit），
 --    见 `purchase:order:*` / `purchase:cost-sharing:*`，避免自造第三种风格。
 INSERT INTO sys_role_permission (id, role_id, permission_id, tenant_id, create_time)
-SELECT 9400000 + (p.sort - 1100), 1, p.id, 1, now()
+-- ⚠️ 2026-10-11「全新库可重放」修复：原用 9400000+(sort-1100) = 9400001~9400007，但
+--    **V11.438.0 已占用 9400000/9400001**（它算的是 9400000+(sort-1090)）⇒ 全新库撞
+--    `sys_role_permission_pkey`。改用实测空闲段 9420000+（9420000~9430000 在探针库为空）。
+SELECT 9420000 + (p.sort - 1100), 1, p.id, 1, now()
 FROM sys_permission p
 WHERE p.permission_code LIKE 'purchase:contract:%'
   AND p.id BETWEEN 90068 AND 90074

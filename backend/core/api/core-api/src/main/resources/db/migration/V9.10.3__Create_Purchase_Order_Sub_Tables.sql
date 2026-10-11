@@ -124,7 +124,9 @@ COMMENT ON TABLE erp_purchase_order_ext_info IS '采购订单扩展信息(1:1)';
 -- ============================================================
 -- 主表瘦身：添加新字段（为 PurchaseOrder 实体缩减做准备）
 -- ============================================================
-ALTER TABLE erp_purchase_order ADD COLUMN IF NOT EXISTS product_amount DECIMAL(18,2) DEFAULT 0;
-ALTER TABLE erp_purchase_order ADD COLUMN IF NOT EXISTS bill_amount DECIMAL(18,2) DEFAULT 0;
-ALTER TABLE erp_purchase_order ADD COLUMN IF NOT EXISTS submitter_id BIGINT;
-ALTER TABLE erp_purchase_order ADD COLUMN IF NOT EXISTS submit_time TIMESTAMP;
+-- ⚠️ 2026-10-11「全新库可重放」修复：`erp_purchase_order` 由 V9.12.0 创建，版本号晚于本脚本
+--    ⇒ 改用 ALTER TABLE IF EXISTS（表不存在即跳过）；已有库早已执行过，不受影响。
+ALTER TABLE IF EXISTS erp_purchase_order ADD COLUMN IF NOT EXISTS product_amount DECIMAL(18,2) DEFAULT 0;
+ALTER TABLE IF EXISTS erp_purchase_order ADD COLUMN IF NOT EXISTS bill_amount DECIMAL(18,2) DEFAULT 0;
+ALTER TABLE IF EXISTS erp_purchase_order ADD COLUMN IF NOT EXISTS submitter_id BIGINT;
+ALTER TABLE IF EXISTS erp_purchase_order ADD COLUMN IF NOT EXISTS submit_time TIMESTAMP;

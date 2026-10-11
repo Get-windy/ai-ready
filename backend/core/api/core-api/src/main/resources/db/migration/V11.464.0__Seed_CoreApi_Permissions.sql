@@ -199,7 +199,11 @@ FROM (VALUES
 WHERE NOT EXISTS (SELECT 1 FROM sys_permission p WHERE p.permission_code = v.code);
 
 INSERT INTO sys_role_permission (id, role_id, permission_id, tenant_id, create_time)
-SELECT 9610000 + row_number() OVER (ORDER BY p.id), 1, p.id, 1, now()
+-- ⚠️ 2026-10-11「全新库可重放」修复：原用 9610000+row_number()，而 `WHERE p.id BETWEEN 111000
+--    AND 111118` 在**权限码齐全的全新库**上会插入 119 行 ⇒ 实际占 9610001~9610119，撞上
+--    V11.485.0（9610100/9610101）与 V11.487.0（9610102~9610111）⇒ `sys_role_permission_pkey`
+--    （dev 库因码不全、只插了几行，一直没暴露）。改用实测空闲段 9750000+。
+SELECT 9750000 + row_number() OVER (ORDER BY p.id), 1, p.id, 1, now()
 FROM sys_permission p
 WHERE p.id BETWEEN 111000 AND 111118
   AND NOT EXISTS (SELECT 1 FROM sys_role_permission rp

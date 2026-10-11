@@ -3416,6 +3416,11 @@ CREATE TABLE IF NOT EXISTS sys_webhook_log (
 
 -- 来源: /erp/erp-mall/src/main/java/cn/aiedge/erp/b2b/dao/ErpProductMall.java
 -- v_mall_product 是视图，不是表
+-- ⚠️ 2026-10-11「全新库可重放」修复：本视图在 V9.0.0 已建（其 product_id 为 varchar(50)），
+--    而 PG 的 CREATE OR REPLACE VIEW **不允许改列类型** ⇒ 先 DROP 再建。Flyway 每个迁移一个
+--    事务，中途失败会整体回滚，不会留下「视图已消失」的中间态。
+DROP VIEW IF EXISTS v_mall_product;
+
 CREATE OR REPLACE VIEW v_mall_product AS
 SELECT
     p.id,

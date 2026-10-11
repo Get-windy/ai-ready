@@ -20,6 +20,14 @@ CREATE INDEX IF NOT EXISTS idx_stock_serial ON erp_stock(tenant_id, serial_no);
 CREATE INDEX IF NOT EXISTS idx_stock_sku ON erp_stock(tenant_id, sku);
 
 -- 3. 库存管理模式配置（默认BATCH）
-INSERT INTO sys_project_config (tenant_id, config_key, config_value, config_type, config_group, description, status)
-VALUES (0, 'inventory.mode', 'BATCH', 'string', 'inventory', '库存管理模式: BATCH-批次管理 SERIAL-序列号管理 SKU-SKU管理', 1)
-ON CONFLICT DO NOTHING;
+-- ⚠️ 2026-10-11「全新库可重放」修复：`sys_project_config` 由 V5.0.0 创建，版本号晚于本脚本
+--    ⇒ 全新库跑到这里时表还不存在。包一层「表存在才执行」；已有库在 baseline 之前，不执行。
+DO $$
+BEGIN
+    IF EXISTS (SELECT 1 FROM information_schema.tables
+               WHERE table_schema = 'public' AND table_name = 'sys_project_config') THEN
+        INSERT INTO sys_project_config (tenant_id, config_key, config_value, config_type, config_group, description, status)
+        VALUES (0, 'inventory.mode', 'BATCH', 'string', 'inventory', '库存管理模式: BATCH-批次管理 SERIAL-序列号管理 SKU-SKU管理', 1)
+        ON CONFLICT DO NOTHING;
+    END IF;
+END $$;

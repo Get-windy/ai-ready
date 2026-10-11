@@ -71,7 +71,11 @@ VALUES
   (20023, 0, -1, 'TABLE', 'hr_position',           'dept_id', NULL, NULL, '部门隔离：岗位',         1, 0, 0, now(), now()),
   (20024, 0, -1, 'TABLE', 'hr_recruitment',        'dept_id', NULL, NULL, '部门隔离：招聘需求',     1, 0, 0, now(), now()),
   (20025, 0, -1, 'TABLE', 'sys_user',              'dept_id', NULL, NULL, '部门隔离：用户（部门管理员只看本部门）', 1, 0, 0, now(), now())
-ON CONFLICT (id) DO NOTHING;
+-- ⚠️ 2026-10-11「全新库可重放」修复：sys_data_scope 在本库**没有 id 上的唯一约束**
+--    （不是主键表），带目标的 ON CONFLICT (id) 会被 PG 拒绝
+--    （`there is no unique or exclusion constraint matching the ON CONFLICT specification`）
+--    ⇒ 改为不指定冲突目标的 ON CONFLICT DO NOTHING（捕获任意唯一冲突，语义更宽松且安全）。
+ON CONFLICT DO NOTHING;
 
 -- ── 2. 给角色设数据范围 ──
 -- 取值：0 全部 / 1 本部门 / 2 本部门及以下 / 3 仅本人 / 4 自定义（读 sys_data_scope 的逐表规则）

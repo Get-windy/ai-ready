@@ -17,14 +17,14 @@
 --   连带结论：**平台合规抽查读**（用户 2026-09-22 明确要求的能力）不必新造机制，
 --   靠码的归属天然只有平台侧拿得到（§13.9）。
 --
--- 【id 号段 —— 实测而非猜】权限码 **111131~111140**、角色关联 **9610112~9610121**：
+-- 【id 号段 —— 实测而非猜】权限码 **111131~111140**、角色关联 **9610300~9610309**：
 --   · 该域（core-api）槽位是 slot=11（权限码 111000 起，见 V11.464.0）；
 --   · V11.487.0 已占 111121~111130 与 9610102~9610111（协议地基的 10 条码）⇒ **从 111131 起**，
 --     与那批错开，不依赖"谁先谁后"，也不会撞车。
 --   · 实测（本机 devdb，2026-09-22）：
 --       SELECT id FROM sys_permission      WHERE id BETWEEN 111121 AND 111200 → 0 行
 --       SELECT id FROM sys_role_permission WHERE id BETWEEN 9610100 AND 9610200 → 0 行
---     ⇒ 取 111131~111140 / 9610112~9610121：紧邻同域既有码（111120 = system:tenant-module:remove）、
+--     ⇒ 取 111131~111140 / 9610300~9610309：紧邻同域既有码（111120 = system:tenant-module:remove）、
 --       不与任何已用 id 相撞。文件开头的 DO $$ 会**先**再断言一次空闲，撞了就整体回滚。
 --   · sys_permission.id **无序列默认值**、permission_code **无唯一约束**
 --     ⇒ 必须显式给 id，幂等靠 WHERE NOT EXISTS（不能靠数据库约束）。
@@ -56,7 +56,7 @@ BEGIN
 
     SELECT string_agg(rp.id || '=role' || rp.role_id || '/perm' || rp.permission_id, ', ') INTO v_rp
       FROM sys_role_permission rp
-     WHERE rp.id BETWEEN 9610112 AND 9610121
+     WHERE rp.id BETWEEN 9610300 AND 9610309
        AND (rp.role_id <> 1 OR rp.permission_id NOT IN (
                SELECT p.id FROM sys_permission p WHERE p.permission_code IN (
                    'agreement:content:view', 'agreement:content:edit', 'agreement:setting-def:list',
@@ -64,7 +64,7 @@ BEGIN
                    'agreement:template:delete', 'agreement:template:apply',
                    'agreement:platform:template:manage', 'agreement:platform:template:read')));
     IF v_rp IS NOT NULL THEN
-        RAISE EXCEPTION '角色关联 id 号段 9610112~9610121 已被别的关联占用（%），请改用实测空闲号段', v_rp;
+        RAISE EXCEPTION '角色关联 id 号段 9610300~9610309 已被别的关联占用（%），请改用实测空闲号段', v_rp;
     END IF;
 END $$;
 
@@ -108,16 +108,16 @@ WHERE NOT EXISTS (SELECT 1 FROM sys_permission p WHERE p.permission_code = v.cod
 INSERT INTO sys_role_permission (id, role_id, permission_id, tenant_id, create_time)
 SELECT v.rp_id, 1, p.id, 1, now()
 FROM (VALUES
- (9610112, 'agreement:content:view'),
- (9610113, 'agreement:content:edit'),
- (9610114, 'agreement:setting-def:list'),
- (9610115, 'agreement:template:list'),
- (9610116, 'agreement:template:create'),
- (9610117, 'agreement:template:update'),
- (9610118, 'agreement:template:delete'),
- (9610119, 'agreement:template:apply'),
- (9610120, 'agreement:platform:template:manage'),
- (9610121, 'agreement:platform:template:read')
+ (9610300, 'agreement:content:view'),
+ (9610301, 'agreement:content:edit'),
+ (9610302, 'agreement:setting-def:list'),
+ (9610303, 'agreement:template:list'),
+ (9610304, 'agreement:template:create'),
+ (9610305, 'agreement:template:update'),
+ (9610306, 'agreement:template:delete'),
+ (9610307, 'agreement:template:apply'),
+ (9610308, 'agreement:platform:template:manage'),
+ (9610309, 'agreement:platform:template:read')
 ) AS v(rp_id, code)
 JOIN (SELECT permission_code, MIN(id) AS id FROM sys_permission GROUP BY permission_code) p
   ON p.permission_code = v.code

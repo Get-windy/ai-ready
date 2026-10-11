@@ -18,6 +18,10 @@
 --   视图定义与 V9.32.0__Create_All_Missing_Tables.sql 保持一致，仅末尾追加两列。
 -- ============================================================================
 
+-- ⚠️ 2026-10-11「全新库可重放」修复：PG 的 CREATE OR REPLACE VIEW 不允许改列类型，而本视图
+--    由更早的脚本（product_id varchar(50)）建成 ⇒ 先 DROP 再建（同迁移事务内，失败整体回滚）。
+DROP VIEW IF EXISTS v_mall_product;
+
 CREATE OR REPLACE VIEW v_mall_product AS
 SELECT
     p.id,

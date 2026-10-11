@@ -4,7 +4,9 @@
 -- ============================================================
 
 -- 1. 为 erp_sale_outbound 补充缺失字段
-ALTER TABLE erp_sale_outbound
+-- ⚠️ 2026-10-11「全新库可重放」修复：`erp_sale_outbound` 由 V9.34.0 创建，版本号晚于本脚本
+--    ⇒ 改用 ALTER TABLE IF EXISTS（表不存在即整条语句跳过）；已有库早已执行过，不受影响。
+ALTER TABLE IF EXISTS erp_sale_outbound
     ADD COLUMN IF NOT EXISTS customer_code VARCHAR(100),
     ADD COLUMN IF NOT EXISTS customer_level VARCHAR(100),
     ADD COLUMN IF NOT EXISTS customer_remark VARCHAR(500),
@@ -255,8 +257,16 @@ CREATE TABLE IF NOT EXISTS erp_sale_outbound_item (
 -- 3. 创建外键索引
 CREATE INDEX IF NOT EXISTS idx_outbound_item_outbound_id ON erp_sale_outbound_item(outbound_id);
 CREATE INDEX IF NOT EXISTS idx_outbound_item_product_id ON erp_sale_outbound_item(product_id);
-CREATE INDEX IF NOT EXISTS idx_outbound_outbound_no ON erp_sale_outbound(outbound_no);
-CREATE INDEX IF NOT EXISTS idx_outbound_order_id ON erp_sale_outbound(order_id);
-CREATE INDEX IF NOT EXISTS idx_outbound_customer_id ON erp_sale_outbound(customer_id);
-CREATE INDEX IF NOT EXISTS idx_outbound_status ON erp_sale_outbound(status);
-CREATE INDEX IF NOT EXISTS idx_outbound_date ON erp_sale_outbound(outbound_date);
+-- ⚠️ 2026-10-11「全新库可重放」修复：`erp_sale_outbound` 由 V9.34.0 创建，版本号晚于本脚本
+--    ⇒ 这三个索引包一层「表存在才建」（上面的 erp_sale_outbound_item 由本脚本自建，不受影响）。
+DO $$
+BEGIN
+    IF EXISTS (SELECT 1 FROM information_schema.tables
+               WHERE table_schema = 'public' AND table_name = 'erp_sale_outbound') THEN
+        CREATE INDEX IF NOT EXISTS idx_outbound_outbound_no ON erp_sale_outbound(outbound_no);
+        CREATE INDEX IF NOT EXISTS idx_outbound_order_id ON erp_sale_outbound(order_id);
+        CREATE INDEX IF NOT EXISTS idx_outbound_customer_id ON erp_sale_outbound(customer_id);
+        CREATE INDEX IF NOT EXISTS idx_outbound_status ON erp_sale_outbound(status);
+        CREATE INDEX IF NOT EXISTS idx_outbound_date ON erp_sale_outbound(outbound_date);
+    END IF;
+END $$;

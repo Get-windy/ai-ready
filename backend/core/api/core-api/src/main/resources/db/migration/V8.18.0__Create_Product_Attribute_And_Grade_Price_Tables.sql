@@ -88,6 +88,23 @@ CREATE TABLE IF NOT EXISTS erp_product_grade_price (
 );
 
 COMMENT ON TABLE erp_product_grade_price IS '产品等级价格表';
+-- ⚠️ 2026-10-11「全新库可重放」修复：`erp_product_grade_price` 若已被更早脚本以不含 grade_code
+--    的定义建出（上面的 CREATE TABLE IF NOT EXISTS 会被整段跳过）⇒ 写列注释前先补齐该列。
+-- ⚠️ 2026-10-11「全新库可重放」修复：`erp_product_grade_price` 若已被更早脚本以**不含下列列**
+--    的定义建出（上面的 CREATE TABLE IF NOT EXISTS 会被整段跳过）⇒ 写列注释前逐列补齐。
+ALTER TABLE erp_product_grade_price ADD COLUMN IF NOT EXISTS grade_code      VARCHAR(50);
+ALTER TABLE erp_product_grade_price ADD COLUMN IF NOT EXISTS grade_name      VARCHAR(100);
+ALTER TABLE erp_product_grade_price ADD COLUMN IF NOT EXISTS price_type      VARCHAR(20) DEFAULT 'fixed';
+ALTER TABLE erp_product_grade_price ADD COLUMN IF NOT EXISTS base_price      DECIMAL(18,4);
+ALTER TABLE erp_product_grade_price ADD COLUMN IF NOT EXISTS grade_price     DECIMAL(18,4);
+ALTER TABLE erp_product_grade_price ADD COLUMN IF NOT EXISTS discount_rate   DECIMAL(10,4);
+ALTER TABLE erp_product_grade_price ADD COLUMN IF NOT EXISTS discount_amount DECIMAL(18,4);
+ALTER TABLE erp_product_grade_price ADD COLUMN IF NOT EXISTS min_order_qty   INTEGER;
+ALTER TABLE erp_product_grade_price ADD COLUMN IF NOT EXISTS max_order_qty   INTEGER;
+ALTER TABLE erp_product_grade_price ADD COLUMN IF NOT EXISTS effective_date  TIMESTAMP;
+ALTER TABLE erp_product_grade_price ADD COLUMN IF NOT EXISTS expire_date     TIMESTAMP;
+ALTER TABLE erp_product_grade_price ADD COLUMN IF NOT EXISTS is_active       INTEGER DEFAULT 1;
+
 COMMENT ON COLUMN erp_product_grade_price.product_id IS '产品ID';
 COMMENT ON COLUMN erp_product_grade_price.grade_code IS '等级代码';
 COMMENT ON COLUMN erp_product_grade_price.grade_name IS '等级名称';
