@@ -17,21 +17,14 @@
             </h2>
           </div>
           <div class="role-page-header-right">
-            <span
-              v-if="lastUpdateTime"
-              class="update-time"
-            >更新于 {{ lastUpdateTime }}</span>
-            <span
-              v-if="autoRefreshCountdown > 0"
-              class="auto-refresh-badge"
-            >
-              <SyncOutlined /> {{ autoRefreshCountdown }}s
-            </span>
-            <span class="shortcut-hints">
-              <span class="shortcut-hint"><kbd>F5</kbd> 刷新</span>
-              <span class="shortcut-hint"><kbd>Ctrl</kbd> + <kbd>N</kbd> 新增</span>
-              <span class="shortcut-hint">双击行查看详情</span>
-            </span>
+            <!--
+              2026-10-12 清开发痕迹：这里原本有「更新于 <时间>」、自动刷新倒计时角标（30s）、
+              以及 <kbd>F5</kbd> / <kbd>Ctrl</kbd>+<kbd>N</kbd> 快捷键提示 —— 那是开发期调试设施，
+              生产界面不该有（同批删掉的还有驱动它们的两个 setInterval 与 keydown 监听）。
+              「双击行查看详情」保留：它是**真实行为**（本页下方 useRowDblclick 委托到 handleView），
+              且不是键盘快捷键提示。
+            -->
+            <span class="row-hint">双击行查看详情</span>
             <!-- 入口用 role:detail 而不是 role:list：该页三个接口分别要 role:detail /
                  permission:view / role:view，用页面本身的权限码做入口门，避免
                  「导航里看得见、点进去全是 403」 -->
@@ -713,13 +706,13 @@
 </template>
 
 <script setup lang="ts">
-import { ref, reactive, computed, nextTick, watch, onMounted, onUnmounted } from 'vue'
+import { ref, reactive, computed, nextTick, watch, onMounted } from 'vue'
 import ErrorBoundary from '@/components/ErrorBoundary/ErrorBoundary.vue'
 import { useRowDblclick } from '@/composables/useRowDblclick'
 import { useRoute, useRouter, onBeforeRouteLeave } from 'vue-router'
 import { message, Modal } from 'ant-design-vue'
 import type { FormInstance } from 'ant-design-vue'
-import { SafetyOutlined, CheckCircleOutlined, StopOutlined, ReloadOutlined, SyncOutlined, CloseOutlined } from '@ant-design/icons-vue'
+import { SafetyOutlined, CheckCircleOutlined, StopOutlined, ReloadOutlined, CloseOutlined } from '@ant-design/icons-vue'
 import { roleApi, type RoleInfo, type RoleMember } from '@/api/role'
 import { roleBillTypeApi } from '@/api/roleBillType'
 import menuApi from '@/api/menu'
@@ -738,12 +731,8 @@ import { isWriteFailed } from '@/utils/writeResult'
 const route = useRoute()
 const router = useRouter()
 const userStore = useUserStore()
-const lastUpdateTime = ref('')
-const autoRefreshCountdown = ref(0)
 const refreshLoading = ref(false)
 const hasError = ref(false)
-let refreshTimer: ReturnType<typeof setInterval> | null = null
-let countdownTimer: ReturnType<typeof setInterval> | null = null
 const searchForm = reactive({ roleName: '', roleCode: '', status: undefined as number | undefined })
 
 const tableData = ref<RoleInfo[]>([])
@@ -812,14 +801,6 @@ function debounceClick(key: string, fn: () => void) {
   try { fn() } finally { setTimeout(() => clickLocks.set(key, false), 300) }
 }
 
-// ── Keyboard shortcuts ─────────────────────────────────────
-function handleKeydown(e: KeyboardEvent) {
-  const tag = (e.target as HTMLElement)?.tagName
-  if (['INPUT', 'TEXTAREA', 'SELECT'].includes(tag)) return
-  if (e.key === 'F5' || (e.ctrlKey && e.key === 'r')) { e.preventDefault(); debounceClick('refresh', fetchData) }
-  if ((e.ctrlKey || e.metaKey) && e.key === 'n') { e.preventDefault(); handleAdd() }
-}
-
 // ── Form dirty tracking ────────────────────────────────────
 const initialFormSnapshot = ref('')
 const watchReady = ref(false)
@@ -853,7 +834,6 @@ const fetchData = async () => {
     pagination.total = 0
   } finally {
     loading.value = false
-    lastUpdateTime.value = new Date().toLocaleTimeString('zh-CN')
     refreshLoading.value = false
   }
 }
@@ -995,21 +975,6 @@ const getRoleTypeName = (type: number | string) => {
 onMounted(() => {
   fetchData()
   loadRoleTypeOptions()
-  autoRefreshCountdown.value = 30
-  refreshTimer = setInterval(() => {
-    fetchData()
-    autoRefreshCountdown.value = 30
-  }, 30000)
-  countdownTimer = setInterval(() => {
-    if (autoRefreshCountdown.value > 0) autoRefreshCountdown.value--
-  }, 1000)
-  document.addEventListener('keydown', handleKeydown)
-})
-
-onUnmounted(() => {
-  if (refreshTimer) clearInterval(refreshTimer)
-  if (countdownTimer) clearInterval(countdownTimer)
-  document.removeEventListener('keydown', handleKeydown)
 })
 
 defineExpose({ handleQuery: fetchData })
@@ -1440,19 +1405,10 @@ watch(tableData, () => {
   align-items: center;
   gap: 12px;
 }
-.update-time {
+/* 「双击行查看详情」提示（保留：这是本页真实交互，见 useRowDblclick → handleView） */
+.row-hint {
   font-size: 12px;
   color: #999;
-}
-.auto-refresh-badge {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  font-size: 12px;
-  color: #909399;
-  padding: 2px 8px;
-  border-radius: 4px;
-  background: #f5f7fa;
   user-select: none;
 }
 
@@ -1729,40 +1685,6 @@ watch(tableData, () => {
 /* 选中行高亮：vxe 渲染的 tr 不带本组件 scoped 属性，故用 :deep + 运行时打类（见 markSelectedRow） */
 .role-management :deep(tr.role-row--active) > td {
   background: #e6f4ff !important;
-}
-
-/* ── 快捷键提示 ──────────────────────── */
-.shortcut-hints {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  font-size: 12px;
-  color: #909399;
-  user-select: none;
-}
-.shortcut-hint {
-  display: inline-flex;
-  align-items: center;
-  gap: 2px;
-  padding: 1px 4px;
-  border-radius: 3px;
-  background: #f5f7fa;
-}
-.shortcut-hint kbd {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  min-width: 18px;
-  height: 18px;
-  padding: 0 3px;
-  font-family: 'SFMono-Regular', Consolas, 'Liberation Mono', Menlo, monospace;
-  font-size: 11px;
-  color: #606266;
-  background: #fff;
-  border: 1px solid #d0d5dd;
-  border-radius: 3px;
-  box-shadow: 0 1px 0 #d0d5dd;
-  line-height: 18px;
 }
 
 </style>

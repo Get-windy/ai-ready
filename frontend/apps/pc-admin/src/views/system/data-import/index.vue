@@ -624,6 +624,128 @@
             </div>
           </div>
         </a-tab-pane>
+
+        <!--
+          异常单据（同步死信）：表 2026-09-30 就建好了（V11.571.0），建表动机原文是
+          「原先失败只在日志留一行……无法回答『哪些单据一直没同步成功』」。
+          但载体有了之后 Java 侧 0 引用、前端 0 引用 —— 这个 tab 补上「能看见」那另一半。
+          它是**跨平台**的（左树选平台只对『同步历史』有意义），故单据类型名按行所属平台解析。
+        -->
+        <a-tab-pane key="deadletter">
+          <template #tab>
+            <span>异常单据</span>
+            <a-badge
+              v-if="deadLetterUnresolvedCount > 0"
+              :count="deadLetterUnresolvedCount"
+              :number-style="{ backgroundColor: '#f5222d' }"
+              class="dead-letter-tab-badge"
+            />
+          </template>
+          <div class="dead-letter-panel">
+            <div class="detail-header">
+              <div>
+                <h3>异常单据</h3>
+                <p class="panel-desc">
+                  同步失败、需要人工处理的单据。由同步引擎写入，按「租户+平台+单据类型+单号」去重
+                  —— 同一条失败只累加次数，不会刷屏。
+                </p>
+              </div>
+              <a-space>
+                <a-select
+                  v-model:value="deadLetterStatusFilter"
+                  :options="deadLetterStatusOptions"
+                  style="width: 140px"
+                />
+                <a-button
+                  size="small"
+                  :loading="deadLetterLoading"
+                  @click="loadDeadLetters"
+                >
+                  <template #icon>
+                    <ReloadOutlined />
+                  </template>
+                  刷新
+                </a-button>
+              </a-space>
+            </div>
+
+            <a-alert
+              class="dead-letter-tip"
+              type="info"
+              show-icon
+              message="「重投」= 把这条失败重新入队，并立即把该平台的增量同步投递给同步引擎。引擎是异步执行数据的搬运，这里只能说「已投递」—— 结果稍后点「刷新」看。"
+            />
+
+            <div class="table-scroll-area">
+              <a-table
+                :columns="deadLetterColumns"
+                :data-source="filteredDeadLetterRows"
+                :pagination="deadLetterPagination"
+                :scroll="{ x: 1320 }"
+                size="small"
+                row-key="id"
+                :loading="deadLetterLoading"
+              >
+                <template #bodyCell="{ column, record }">
+                  <template v-if="column.key === 'status'">
+                    <a-tag :color="deadLetterStatusColor(record.status)">
+                      {{ deadLetterStatusLabel(record.status) }}
+                    </a-tag>
+                  </template>
+                  <template v-if="column.key === 'configName'">
+                    {{ configDisplayName(record.configId) }}
+                  </template>
+                  <template v-if="column.key === 'billType'">
+                    {{ deadLetterBillTypeLabel(record) }}
+                  </template>
+                  <template v-if="column.key === 'billId'">
+                    {{ record.billId || '-' }}
+                  </template>
+                  <template v-if="column.key === 'attempts'">
+                    {{ record.attempts }} / {{ DEAD_LETTER_MAX_ATTEMPTS }}
+                  </template>
+                  <template v-if="column.key === 'lastAttemptAt'">
+                    {{ fmtDeadLetterTime(record.lastAttemptAt || record.createdAt) }}
+                  </template>
+                  <template v-if="column.key === 'nextRetryAt'">
+                    <span v-if="record.status === 'resolved'">-</span>
+                    <span v-else-if="!record.nextRetryAt">可立即重投</span>
+                    <span v-else>{{ fmtDeadLetterTime(record.nextRetryAt) }}</span>
+                  </template>
+                  <template v-if="column.key === 'errorMessage'">
+                    <a-tooltip
+                      v-if="record.errorMessage"
+                      :title="record.errorMessage"
+                    >
+                      <span class="error-text">{{ record.errorMessage }}</span>
+                    </a-tooltip>
+                    <span v-else>-</span>
+                  </template>
+                  <template v-if="column.key === 'action'">
+                    <a-space :size="4">
+                      <a-button
+                        type="link"
+                        size="small"
+                        @click="showDeadLetterDetail(record)"
+                      >
+                        详情
+                      </a-button>
+                      <a-button
+                        type="link"
+                        size="small"
+                        :disabled="record.status === 'resolved'"
+                        :loading="retryingDeadLetterId === record.id"
+                        @click="retryDeadLetter(record)"
+                      >
+                        重投
+                      </a-button>
+                    </a-space>
+                  </template>
+                </template>
+              </a-table>
+            </div>
+          </div>
+        </a-tab-pane>
       </a-tabs>
 
       <!-- 新建/编辑配置抽屉 -->
@@ -816,12 +938,72 @@
           </a-space>
         </template>
       </a-drawer>
+
+      <!-- 死信详情：列表里只放错误摘要，明细（最多 50 条引擎错误）在这里看 -->
+      <a-modal
+        :open="deadLetterDetailVisible"
+        title="同步失败详情"
+        width="760px"
+        :footer="null"
+        @cancel="deadLetterDetailVisible = false"
+      >
+        <a-descriptions
+          :column="2"
+          size="small"
+          bordered
+        >
+          <a-descriptions-item label="状态">
+            {{ deadLetterStatusLabel(deadLetterDetail?.status) }}
+          </a-descriptions-item>
+          <a-descriptions-item label="同步平台">
+            {{ configDisplayName(deadLetterDetail?.configId) }}
+          </a-descriptions-item>
+          <a-descriptions-item label="数据类别">
+            {{ deadLetterDetail ? deadLetterBillTypeLabel(deadLetterDetail) : '-' }}
+          </a-descriptions-item>
+          <a-descriptions-item label="单据号">
+            {{ deadLetterDetail?.billId || '-' }}
+          </a-descriptions-item>
+          <a-descriptions-item label="失败次数">
+            {{ deadLetterDetail ? `${deadLetterDetail.attempts} / ${DEAD_LETTER_MAX_ATTEMPTS}` : '-' }}
+          </a-descriptions-item>
+          <a-descriptions-item label="页码">
+            {{ deadLetterDetail?.pageNo ?? '-' }}
+          </a-descriptions-item>
+          <a-descriptions-item label="首次失败">
+            {{ fmtDeadLetterTime(deadLetterDetail?.createdAt) }}
+          </a-descriptions-item>
+          <a-descriptions-item label="最后尝试">
+            {{ fmtDeadLetterTime(deadLetterDetail?.lastAttemptAt) }}
+          </a-descriptions-item>
+          <a-descriptions-item
+            label="指纹"
+            :span="2"
+          >
+            <span class="dead-letter-fingerprint">{{ deadLetterDetail?.fingerprint || '-' }}</span>
+          </a-descriptions-item>
+        </a-descriptions>
+
+        <div class="dead-letter-detail-block">
+          <div class="dead-letter-detail-title">
+            错误摘要
+          </div>
+          <pre class="dead-letter-pre">{{ deadLetterDetail?.errorMessage || '-' }}</pre>
+        </div>
+        <div class="dead-letter-detail-block">
+          <div class="dead-letter-detail-title">
+            错误明细
+          </div>
+          <pre class="dead-letter-pre">{{ deadLetterDetail?.errorDetail || '（引擎未提供明细）' }}</pre>
+        </div>
+      </a-modal>
     </PageContainer>
   </ErrorBoundary>
 </template>
 
 <script setup lang="ts">
 import { ref, reactive, onMounted, computed } from 'vue'
+import { useRoute } from 'vue-router'
 import ErrorBoundary from '@/components/ErrorBoundary/ErrorBoundary.vue'
 import { message } from 'ant-design-vue'
 import {
@@ -832,7 +1014,17 @@ import {
 import request from '@/utils/request'
 
 // ── 主Tab ──
-const mainTab = ref('config')
+/**
+ * 支持 `?tab=history|deadletter` 深链：平台「同步任务」页只到「已投递」为止，
+ * 它链到本页看同步结果/异常单据（见 admin/data/sync/index.vue 顶部提示条）。
+ */
+const MAIN_TAB_KEYS = ['config', 'mapping', 'history', 'deadletter']
+const route = useRoute()
+const mainTab = ref(
+  typeof route.query.tab === 'string' && MAIN_TAB_KEYS.includes(route.query.tab)
+    ? route.query.tab
+    : 'config',
+)
 
 // ── 平台列表 ──
 const configs = ref<any[]>([])
@@ -1362,7 +1554,7 @@ function gotoFieldMapping() {
 
 function handleRefresh() {
   refreshLoading.value = true
-  loadConfigs().finally(() => { refreshLoading.value = false })
+  Promise.all([loadConfigs(), loadDeadLetters()]).finally(() => { refreshLoading.value = false })
 }
 
 function onConfigMenuClick({ key }: any) {
@@ -1718,10 +1910,139 @@ function historyStatusColor(status: string): string {
   return status === 'success' ? 'green' : status === 'failed' ? 'red' : status === 'partial' ? 'orange' : 'blue'
 }
 
+// ── 异常单据（同步死信）──
+
+/**
+ * 引擎的失败上限：`backend/sync-engine/config/__init__.py` 的 DEAD_LETTER_MAX_ATTEMPTS（默认 5），
+ * 达到即从 pending 转 dead（不再自动重投）。这里只用于把「失败 3 次」显示成「3 / 5」，
+ * 让「还差几次就放弃」一眼可见；真值仍以引擎为准。
+ */
+const DEAD_LETTER_MAX_ATTEMPTS = 5
+
+const DEAD_LETTER_STATUS_LABEL: Record<string, string> = {
+  pending: '待重投', retrying: '重投中', dead: '已放弃', resolved: '已恢复',
+}
+const DEAD_LETTER_STATUS_COLOR: Record<string, string> = {
+  pending: 'orange', retrying: 'blue', dead: 'red', resolved: 'green',
+}
+
+const deadLetterRows = ref<any[]>([])
+const deadLetterLoading = ref(false)
+/** '' = 全部状态；其余为死信状态值（前端筛，避免为筛选多跑一次接口） */
+const deadLetterStatusFilter = ref<string>('')
+const retryingDeadLetterId = ref<number | null>(null)
+const deadLetterDetailVisible = ref(false)
+const deadLetterDetail = ref<any>(null)
+
+const deadLetterStatusOptions = [
+  { label: '全部状态', value: '' },
+  { label: '待重投', value: 'pending' },
+  { label: '重投中', value: 'retrying' },
+  { label: '已放弃', value: 'dead' },
+  { label: '已恢复', value: 'resolved' },
+]
+
+const deadLetterColumns = [
+  { title: '状态', key: 'status', width: 90, align: 'center' as const },
+  { title: '同步平台', key: 'configName', width: 160, ellipsis: true },
+  { title: '数据类别', key: 'billType', width: 110 },
+  { title: '单据号', key: 'billId', width: 150, ellipsis: true },
+  { title: '失败次数', key: 'attempts', width: 90, align: 'center' as const },
+  { title: '最后失败', key: 'lastAttemptAt', width: 160 },
+  { title: '下次重试', key: 'nextRetryAt', width: 140 },
+  { title: '错误信息', key: 'errorMessage', ellipsis: true },
+  { title: '操作', key: 'action', width: 130, align: 'center' as const, fixed: 'right' as const },
+]
+
+const deadLetterPagination = {
+  pageSize: 20,
+  showSizeChanger: true,
+  pageSizeOptions: ['20', '50', '100'],
+  showTotal: (total: number) => `共 ${total} 条`,
+}
+
+const filteredDeadLetterRows = computed(() => {
+  if (!deadLetterStatusFilter.value) return deadLetterRows.value
+  return deadLetterRows.value.filter(r => r.status === deadLetterStatusFilter.value)
+})
+
+/** 未恢复（待重投 + 已放弃）的条数 —— 这是 tab 角标，也是「有没有东西要处理」的信号 */
+const deadLetterUnresolvedCount = computed(() =>
+  deadLetterRows.value.filter(r => r.status !== 'resolved').length,
+)
+
+async function loadDeadLetters() {
+  deadLetterLoading.value = true
+  try {
+    const res = await request.get('/v1/sync-dead-letter', { limit: 500 })
+    deadLetterRows.value = Array.isArray(res) ? res : []
+  } catch (e) {
+    deadLetterRows.value = []
+  } finally {
+    deadLetterLoading.value = false
+  }
+}
+
+function deadLetterStatusLabel(status?: string | null): string {
+  if (!status) return '-'
+  return DEAD_LETTER_STATUS_LABEL[status] || status
+}
+
+function deadLetterStatusColor(status?: string | null): string {
+  return (status && DEAD_LETTER_STATUS_COLOR[status]) || 'default'
+}
+
+/** 死信表是**跨平台**的，单据类型名必须按「该行所属平台」的注册表解析（不能复用 getBillTypeLabel，它取的是当前选中平台） */
+function deadLetterBillTypeLabel(record: any): string {
+  if (!record?.billType) return '-'
+  const cfg = configs.value.find(c => c.id === record.configId)
+  return cfg ? billTypeName(cfg.sourceType, record.billType) : record.billType
+}
+
+/** 配置 id → 平台显示名（找不到时退回 #id，而不是显示空白） */
+function configDisplayName(configId?: number | null): string {
+  if (!configId) return '-'
+  const cfg = configs.value.find(c => c.id === configId)
+  return cfg ? (cfg.displayName || getSystemName(cfg.sourceType)) : `#${configId}`
+}
+
+function fmtDeadLetterTime(v?: string | null): string {
+  if (!v) return '-'
+  return String(v).replace('T', ' ').slice(0, 19)
+}
+
+function showDeadLetterDetail(record: any) {
+  deadLetterDetail.value = record
+  deadLetterDetailVisible.value = true
+}
+
+async function retryDeadLetter(record: any) {
+  retryingDeadLetterId.value = record.id
+  try {
+    const res: any = await request.post(`/v1/sync-dead-letter/${record.id}/retry`)
+    // 后端如实回执：requeued=已重新入队；dispatched=是否已立即投递给引擎。
+    // 投递 ≠ 同步 —— 引擎异步搬数据，所以这里只报「已投递」。
+    if (res?.requeued) {
+      if (res.dispatched) message.success(res.message || '已重新入队并投递给同步引擎')
+      else message.warning(res.message || '已重新入队；引擎会在下个调度周期自动重试')
+    } else {
+      message.error(res?.message || '重投失败')
+    }
+    await loadDeadLetters()
+  } catch (e: any) {
+    message.error(e?.message || '重投失败')
+  } finally {
+    retryingDeadLetterId.value = null
+  }
+}
+
 onMounted(async () => {
   // 来源清单必须先加载：单据类型与数据集合分组都从它派生
   await loadSources()
   await loadConfigs()
+  // 死信也要在挂载时取一次：它是「异常单据」tab 的**角标**，
+  // 不取的话用户在别的 tab 上就看不到「有东西失败着」。
+  await loadDeadLetters()
 })
 </script>
 
@@ -1841,4 +2162,52 @@ onMounted(async () => {
   margin-bottom: 16px;
 }
 .history-detail .detail-header h3 { margin: 0; font-size: 18px; }
+
+/* ── 异常单据（同步死信）── */
+.dead-letter-panel .detail-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 16px;
+  margin-bottom: 12px;
+}
+.dead-letter-panel .detail-header h3 { margin: 0 0 4px; font-size: 18px; }
+.panel-desc {
+  margin: 0;
+  max-width: 720px;
+  font-size: 12px;
+  line-height: 1.6;
+  color: #8c8c8c;
+}
+.dead-letter-tip { margin-bottom: 12px; }
+/* 角标要贴着文字，而不是被 tab 的 padding 推远 */
+.dead-letter-tab-badge { margin-left: 6px; }
+
+.dead-letter-detail-block { margin-top: 16px; }
+.dead-letter-detail-title {
+  margin-bottom: 6px;
+  font-size: 13px;
+  font-weight: 600;
+  color: #333;
+}
+.dead-letter-pre {
+  max-height: 220px;
+  margin: 0;
+  padding: 8px 12px;
+  overflow: auto;
+  font-size: 12px;
+  line-height: 1.6;
+  color: #595959;
+  white-space: pre-wrap;
+  word-break: break-all;
+  background: #fafafa;
+  border: 1px solid #f0f0f0;
+  border-radius: 4px;
+}
+.dead-letter-fingerprint {
+  font-family: Consolas, Menlo, monospace;
+  font-size: 12px;
+  color: #8c8c8c;
+  word-break: break-all;
+}
 </style>

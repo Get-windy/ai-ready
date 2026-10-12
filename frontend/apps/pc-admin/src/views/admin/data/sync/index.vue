@@ -154,7 +154,22 @@
                     <b>状态</b>：「运行中 / 已暂停」是启停开关，由本页「启用 / 暂停」维护；「执行」不再改它。
                   </li>
                   <li>
-                    <b>仍未接线</b>：Cron 表达式无调度消费方（填了不会自动执行）、「下次执行」无写入点。
+                    <b>结果去哪看（本页看不到终态）</b>：本页只到「已投递」为止 ——
+                    <b>数据到底有没有同步成功</b>，要看租户侧的
+                    <router-link :to="{ path: '/system/data-import', query: { tab: 'history' } }">
+                      「外链同步 → 同步历史」
+                    </router-link>；
+                    反复失败、需要人工处理的单据在
+                    <router-link :to="{ path: '/system/data-import', query: { tab: 'deadletter' } }">
+                      「异常单据」
+                    </router-link>
+                    里（可重投）。⚠️ 那两页按<b>会话租户</b>取数，平台账号需先切到目标租户。
+                  </li>
+                  <li>
+                    <b>⚠️ 两套 Cron 别混淆</b>：本页的「Cron 表达式」<b>没有任何调度消费方</b>
+                    （填了不会自动跑，只剩台账意义），「下次执行」也无写入点；
+                    <b>真正生效的定时在租户侧</b>「外链同步 → 同步配置」的每条配置上
+                    （引擎按 <code>sync_data_source.cron</code> 逐条调度）。
                   </li>
                   <li>
                     本页所有操作按钮都在调用后<b>回读列表核验</b>：核验不到可验证变化时，一律按「未发生」提示。
@@ -196,11 +211,19 @@
                 </a-tooltip>
               </template>
 
-              <!-- Cron 表达式（无消费方） -->
+              <!-- Cron 表达式（无消费方）：光靠 tooltip 会「看着像能用」，故把「不生效」标在明面上 -->
               <template #cronExpressionCell="{ record }">
-                <a-tooltip :title="record.cronExpression ? '后端无任何调度消费方，该表达式不会被执行' : ''">
+                <a-tooltip :title="record.cronExpression ? '后端无任何调度消费方，该表达式不会被执行；真正生效的定时在租户侧同步配置上' : ''">
                   <span v-if="!record.cronExpression" class="cell-empty">-</span>
-                  <span v-else>{{ record.cronExpression }}</span>
+                  <span v-else>
+                    {{ record.cronExpression }}
+                    <a-tag
+                      color="default"
+                      style="margin-left:4px"
+                    >
+                      不生效
+                    </a-tag>
+                  </span>
                 </a-tooltip>
               </template>
 
@@ -383,14 +406,25 @@
               :options="SYNC_TYPE_SELECT_OPTIONS"
             />
           </a-form-item>
+          <!--
+            这一格刻意**置灰**：平台侧没有调度消费方（引擎按租户侧 sync_data_source.cron 逐条调度），
+            留一个可编辑的输入框会让人以为「填在这就能定时跑」。置灰 + 明面提示，别留着误导。
+          -->
           <a-form-item
             label="Cron表达式"
             name="cronExpression"
           >
             <a-input
               v-model:value="modalForm.cronExpression"
-              placeholder="如: 0 0 2 * * ?（后端不调度，仅存台账）"
+              placeholder="本页不生效"
+              disabled
             />
+            <template #extra>
+              <span class="form-extra-warn">
+                本页不生效：平台侧没有调度消费方，填了不会自动跑。真正生效的定时在租户侧
+                「外链同步 → 同步配置」的每条配置上。
+              </span>
+            </template>
           </a-form-item>
           <a-form-item
             label="描述"
@@ -558,10 +592,10 @@ const columns: DetailColumnConfig[] = [
   { key: 'sourceId', title: '源数据源', type: 'slot', slotName: 'sourceIdCell', width: 150 },
   { key: 'targetId', title: '目标数据源', type: 'slot', slotName: 'targetIdCell', width: 150 },
   { key: 'syncType', title: '同步方式', type: 'slot', slotName: 'syncTypeCell', width: 120 },
-  { key: 'cronExpression', title: 'Cron表达式', type: 'slot', slotName: 'cronExpressionCell', width: 140 },
+  { key: 'cronExpression', title: 'Cron表达式（本页不生效）', type: 'slot', slotName: 'cronExpressionCell', width: 200 },
   { key: 'status', title: '状态', type: 'slot', slotName: 'statusCell', width: 100 },
   { key: 'lastSyncTime', title: '上次执行', type: 'slot', slotName: 'lastSyncTimeCell', width: 160 },
-  { key: 'nextSyncTime', title: '下次执行', type: 'slot', slotName: 'nextSyncTimeCell', width: 160 },
+  { key: 'nextSyncTime', title: '下次执行（本页不生效）', type: 'slot', slotName: 'nextSyncTimeCell', width: 200 },
   { key: 'description', title: '描述', type: 'input', width: 200 },
   { key: 'createTime', title: '创建时间', type: 'slot', slotName: 'createTimeCell', width: 160 },
 ]
@@ -972,6 +1006,9 @@ onMounted(() => {
 /* 诚实性提示条：常驻表格上方，不参与滚动 */
 .honesty-alert { flex-shrink: 0; margin-bottom: 8px; }
 .honesty-list { margin: 0; padding-left: 18px; font-size: 12px; line-height: 20px; }
+.honesty-list code { padding: 0 4px; font-size: 11px; background: #f5f5f5; border-radius: 2px; }
+/* 置灰字段旁的「本页不生效」说明：跟着表单项走，不与 label 抢层级 */
+.form-extra-warn { font-size: 12px; line-height: 18px; color: #d46b08; }
 .cell-empty { color: #999; }
 .btn-add { background: #fa8c16; border-color: #fa8c16; }
 

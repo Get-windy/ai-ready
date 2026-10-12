@@ -31,7 +31,6 @@ public class PermissionInitializationConfig implements ApplicationRunner {
 
     private final SysRoleService roleService;
     private final SysPermissionService permissionService;
-    private final PermissionTemplateService templateService;
     private final SysUserService userService;
     private final SysRolePermissionMapper rolePermissionMapper;
     private final SysPermissionMapper permissionMapper;
@@ -52,8 +51,12 @@ public class PermissionInitializationConfig implements ApplicationRunner {
             // 初始化系统权限
             initSystemPermissions();
 
-            // 初始化权限模板
-            initPermissionTemplates();
+            // 权限模板**不在这里初始化**（2026-10-12 移除 initPermissionTemplates）：
+            // 原实现每次启动都 saveOrUpdate 写死 permissionConfig = [1..15] / [1,2,3]，
+            // 而那批 id 在 sys_permission 里根本不存在 ⇒ ①两个模板套用等于空；
+            // ②更糟的是**每次重启都会把库里修好的 permission_config 覆盖回去**，
+            // 光改数据库没用。模板现在只有一处事实来源：迁移
+            // V11.630.0__Seed_Position_Permission_Templates.sql（6 个岗位模板，按码解析）。
 
             // 为超级管理员分配所有权限
             assignAllPermissionsToSuperAdmin();
@@ -501,59 +504,6 @@ public class PermissionInitializationConfig implements ApplicationRunner {
             } catch (Exception e) {
                 log.warn("创建权限失败: code={}, error={}", code, e.getMessage());
             }
-        }
-    }
-
-    /**
-     * 初始化权限模板
-     */
-    private void initPermissionTemplates() {
-        log.info("初始化权限模板...");
-        
-        try {
-            // 创建管理员权限模板（使用 saveOrUpdate 避免重复）
-            PermissionTemplate adminTemplate = new PermissionTemplate();
-            adminTemplate.setTemplateName("管理员权限模板");
-            adminTemplate.setTemplateCode("ADMIN_TEMPLATE");
-            adminTemplate.setDescription("包含系统管理权限的模板");
-            adminTemplate.setTemplateType(1);
-            adminTemplate.setStatus(0);
-            adminTemplate.setTenantId(1L);
-            adminTemplate.setPermissionConfig(Arrays.asList(1L, 2L, 3L, 4L, 5L, 6L, 7L, 8L, 9L, 10L, 11L, 12L, 13L, 14L, 15L));
-            adminTemplate.setCreateTime(LocalDateTime.now());
-            adminTemplate.setUpdateTime(LocalDateTime.now());
-            
-            PermissionTemplate existingAdmin = templateService.getOne(
-                new com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper<PermissionTemplate>()
-                    .eq(PermissionTemplate::getTemplateCode, "ADMIN_TEMPLATE"));
-            if (existingAdmin != null) {
-                adminTemplate.setId(existingAdmin.getId());
-            }
-            templateService.saveOrUpdate(adminTemplate);
-
-            // 创建普通用户权限模板（使用 saveOrUpdate 避免重复）
-            PermissionTemplate userTemplate = new PermissionTemplate();
-            userTemplate.setTemplateName("普通用户权限模板");
-            userTemplate.setTemplateCode("USER_TEMPLATE");
-            userTemplate.setDescription("包含基本用户权限的模板");
-            userTemplate.setTemplateType(1);
-            userTemplate.setStatus(0);
-            userTemplate.setTenantId(1L);
-            userTemplate.setPermissionConfig(Arrays.asList(1L, 2L, 3L));
-            userTemplate.setCreateTime(LocalDateTime.now());
-            userTemplate.setUpdateTime(LocalDateTime.now());
-            
-            PermissionTemplate existingUser = templateService.getOne(
-                new com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper<PermissionTemplate>()
-                    .eq(PermissionTemplate::getTemplateCode, "USER_TEMPLATE"));
-            if (existingUser != null) {
-                userTemplate.setId(existingUser.getId());
-            }
-            templateService.saveOrUpdate(userTemplate);
-
-            log.info("权限模板初始化完成");
-        } catch (Exception e) {
-            log.error("初始化权限模板失败: {}", e.getMessage(), e);
         }
     }
 

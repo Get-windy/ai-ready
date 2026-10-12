@@ -430,7 +430,7 @@
 <script setup lang="ts">
 import { computed, onMounted, reactive, ref } from 'vue'
 import { useRouter } from 'vue-router'
-import { message, Empty } from 'ant-design-vue'
+import { message, Modal, Empty } from 'ant-design-vue'
 import {
   AppstoreOutlined,
   ProfileOutlined,
@@ -706,10 +706,17 @@ async function enableModule(mod: AppCenterModule) {
   enablingCode.value = mod.moduleCode
   try {
     await appCenterApi.enableModule(mod.moduleCode)
-    message.success(`已开启「${mod.moduleName || mod.moduleCode}」，正在刷新菜单…`)
     clearMenuCache()
-    // 让菜单/权限/路由都以最新开通集重建（不 reload 的话，本地缓存与内存态都还是旧的）
-    window.location.reload()
+    // 用 confirm 而不是 message：接下来要整页 reload，message 会一闪而过、用户根本读不到。
+    // 而且必须把「刷新可能还不够、要重登」讲出来 —— 菜单/权限/路由都按「开通集」在页面加载时重建，
+    // 会话里的那份态也要重建（2026-10-03 实测过「平台刚给租户开了模块，重登后侧栏仍是旧菜单」）。
+    Modal.confirm({
+      title: `已开启「${mod.moduleName || mod.moduleCode}」`,
+      content: '侧栏入口需要刷新页面后才会出现。如果刷新后仍然看不到，请退出重新登录一次。',
+      okText: '立即刷新',
+      cancelText: '稍后手动刷新',
+      onOk: () => { window.location.reload() },
+    })
     return
   } catch (e: any) {
     // 后端会因"非白名单 / 非租户管理员 / 租户解析不到"返回可读原因，原样带出来

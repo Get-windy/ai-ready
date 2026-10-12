@@ -9,13 +9,19 @@ import java.time.LocalDateTime;
 /**
  * 权限模板实体
  * 用于快速分配预设权限组合
- * 
+ *
+ * <p><b>⚠️ `autoResultMap = true` 不是可选项（2026-10-12 补）</b>：
+ * {@code permissionConfig} 上的 {@code JacksonTypeHandler} <b>只在自动构建的 resultMap 里才会被使用</b>。
+ * 不写这一项时，{@code getById()/list()} 读回来的 {@code permission_config} 是**原始 String** 而不是 List
+ * —— 于是 {@code applyTemplateToRole} 里那句 {@code instanceof List} 恒为 false，
+ * 「套用模板」**什么都不做却照样打日志说成功**（静默的假成功）。</p>
+ *
  * @author AI-Ready Team
  * @since 1.0.0
  */
 @Data
 @Accessors(chain = true)
-@TableName("sys_permission_template")
+@TableName(value = "sys_permission_template", autoResultMap = true)
 public class PermissionTemplate {
 
     /**

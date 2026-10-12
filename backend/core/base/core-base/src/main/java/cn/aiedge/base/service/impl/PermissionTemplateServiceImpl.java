@@ -2,11 +2,9 @@ package cn.aiedge.base.service.impl;
 
 import cn.aiedge.base.entity.PermissionTemplate;
 import cn.aiedge.base.entity.SysRole;
-import cn.aiedge.base.entity.SysUser;
 import cn.aiedge.base.mapper.PermissionTemplateMapper;
 import cn.aiedge.base.service.PermissionTemplateService;
 import cn.aiedge.base.service.SysRoleService;
-import cn.aiedge.base.service.SysUserService;
 import cn.dev33.satoken.stp.StpUtil;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
@@ -34,7 +32,6 @@ public class PermissionTemplateServiceImpl extends ServiceImpl<PermissionTemplat
         implements PermissionTemplateService {
 
     private final SysRoleService roleService;
-    private final SysUserService userService;
 
     @Override
     @Transactional(rollbackFor = Exception.class)
@@ -48,7 +45,9 @@ public class PermissionTemplateServiceImpl extends ServiceImpl<PermissionTemplat
             throw new RuntimeException("权限模板编码已存在");
         }
 
-        template.setStatus(1); // 默认启用状态
+        // 0 = 启用。本表 status 的语义是 0/1，而 getSystemTemplates() 只认 status = 0
+        // —— 原先这里写 1 是个静默 bug：经本接口创建的模板**永远不会**出现在「系统模板」列表里。
+        template.setStatus(0);
         template.setCreateTime(LocalDateTime.now());
         template.setUpdateTime(LocalDateTime.now());
         template.setCreateBy(StpUtil.getLoginIdAsLong());
@@ -136,28 +135,20 @@ public class PermissionTemplateServiceImpl extends ServiceImpl<PermissionTemplat
     @Override
     @Transactional(rollbackFor = Exception.class)
     public void applyTemplateToUser(Long templateId, Long userId) {
-        PermissionTemplate template = getById(templateId);
-        if (template == null) {
-            throw new RuntimeException("权限模板不存在");
-        }
-
-        SysUser user = userService.getUserDetail(userId);
-        if (user == null) {
-            throw new RuntimeException("用户不存在");
-        }
-
-        // 从模板中获取权限配置并应用到用户
-        // 这里可以通过给用户分配角色的方式来应用权限
-        if (template.getPermissionConfig() instanceof List) {
-            @SuppressWarnings("unchecked")
-            List<Long> permissionIds = (List<Long>) template.getPermissionConfig();
-            
-            // 可以通过给用户分配预设角色或直接分配权限来实现
-            // 暂时使用分配角色的方式，需要根据实际情况调整
-            log.info("应用权限模板到用户: templateId={}, userId={}", templateId, userId);
-        }
-
-        log.info("应用权限模板到用户成功: templateId={}, userId={}", templateId, userId);
+        // ⚠️ 本方法**不支持**，一律明确拒绝（2026-10-12 由「假成功」改为「如实报错」）。
+        //
+        // 原因：本系统的权限只挂在**角色**上 —— 授权路径是
+        // `sys_user_role`（用户↔角色）+ `sys_role_permission`（角色↔权限），
+        // 库里**没有** `sys_user_permission` 这类用户级授权表。
+        // 因此「把模板直接套到用户」在当前模型里无法实现。
+        //
+        // 原实现只打两行 log 就正常返回 ⇒ 接口回 200「成功」，调用方以为授了权，
+        // 实际一条授权都没写。这是典型的假成功，比不支持更危险（不支持的调用方会来问，
+        // 假成功的调用方会以为已经生效）。改成抛错后，前端/调用方能立刻拿到可读原因。
+        // 若确实需要「按用户套模板」，应先把模板套到角色、再给用户分配该角色。
+        throw cn.aiedge.common.exception.BusinessException.badRequest(
+                "本系统不支持把权限模板直接套到用户：权限只挂在角色上。"
+                        + "请先用 apply-to-role 把模板套到某个角色，再把该角色分配给用户。");
     }
 
     @Override

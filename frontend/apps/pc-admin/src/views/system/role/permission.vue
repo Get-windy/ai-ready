@@ -27,6 +27,16 @@
               class="update-time"
             >保存于 {{ savedAt }}</span>
             <a-button
+              v-if="canApplyTemplate"
+              size="small"
+              @click="openTemplateModal"
+            >
+              <template #icon>
+                <AppstoreOutlined />
+              </template>
+              套用岗位模板
+            </a-button>
+            <a-button
               size="small"
               :loading="loading"
               @click="loadAll"
@@ -54,6 +64,23 @@
         :side-width="180"
       >
         <a-spin :spinning="loading">
+          <!--
+            ⚠️ 数据范围风险常驻提示（2026-10-12，重要）：
+            「简化可以简化『看』，不能简化『控』」—— 凡「漏配会导致权限范围变化」的维度，
+            即便处在收起状态，也必须在页面上显式给状态。
+            这里放的是两条最要命的：data_scope 默认值就是 0（最宽）、data_scope=4 但明细为空（恒假）。
+            放在分组之外 ⇒ 无论在哪个分组、无论 ②③ 是否收起，都躲不过去。
+          -->
+          <a-alert
+            v-for="risk in dataScopeRisks"
+            :key="risk.key"
+            show-icon
+            :type="risk.level"
+            :message="risk.message"
+            :description="risk.description"
+            class="data-scope-risk"
+          />
+
           <!-- ══════════════ 概要：只读总览，先回答「这个角色到底能做什么」 ══════════════ -->
           <section v-show="activeSection === 'overview'">
             <a-alert
@@ -515,7 +542,26 @@
               />
             </a-card>
 
+            <!--
+              渐进披露（2026-10-12）：进这一组常规只动「① 数据可见范围」；
+              ②③ 是少数场景才碰的设置，默认收起。
+              ⚠️ 必须用 v-show（不能用 v-if / a-collapse 的懒渲染）：
+              这两块的子组件挂着 ref，而页面「保存」走 tabRef.value?.save() ——
+              组件一旦被卸载，save() 会返回 undefined，而 handleSave 只在
+              `ok === false` 时计入失败 ⇒ 会**静默漏存**这两个维度。
+            -->
+            <a-button
+              type="link"
+              size="small"
+              class="more-toggle"
+              @click="showMoreDataPerm = !showMoreDataPerm"
+            >
+              {{ showMoreDataPerm ? '收起' : '展开' }}
+              「② 精细数据规则」「③ 组织 / 法人作业范围」（一般不用改）
+            </a-button>
+
             <a-card
+              v-show="showMoreDataPerm"
               size="small"
               class="group-card"
             >
@@ -552,6 +598,7 @@
             </a-card>
 
             <a-card
+              v-show="showMoreDataPerm"
               size="small"
               class="group-card"
             >
@@ -676,6 +723,75 @@
           </section>
         </a-spin>
       </SettingsLayout>
+
+      <!--
+        套用岗位模板（2026-10-12）：后端 PermissionTemplateController 早就齐了，
+        但前端此前零接入 —— 普通用户只能从零勾上百条，没有「先套模板再微调」这条路。
+        模板由迁移 V11.630.0 落库：店长（管理员）/ 业务员 / 仓管 / 采购 / 财务 / 客服。
+      -->
+      <a-modal
+        :open="templateModalVisible"
+        title="套用岗位模板"
+        width="720px"
+        :footer="null"
+        @cancel="templateModalVisible = false"
+      >
+        <a-alert
+          type="warning"
+          show-icon
+          class="template-warn"
+        >
+          <template #message>
+            <b>套用是「覆盖」，不是「追加」</b>
+          </template>
+          <template #description>
+            套用后，该角色的<b>功能权限</b>会被模板<b>整体替换</b>（侧栏菜单可见性由功能权限派生，
+            所以菜单也会随之变化）。<b>数据可见范围、字段级保护、继承角色、记录规则不受影响</b>，
+            仍要另行配置 —— 尤其数据范围，未配时等于「全部数据」。
+          </template>
+        </a-alert>
+
+        <a-spin :spinning="templateLoading">
+          <a-radio-group
+            v-model:value="selectedTemplateId"
+            class="template-list"
+          >
+            <div
+              v-for="t in templates"
+              :key="t.id"
+              class="template-item"
+            >
+              <a-radio :value="String(t.id)">
+                <span class="template-item__name">{{ t.templateName }}</span>
+                <a-tag class="template-item__count">
+                  权限 {{ templateCodeCount(t) }} 项
+                </a-tag>
+              </a-radio>
+              <div class="template-item__desc">
+                {{ t.description || '（无说明）' }}
+              </div>
+            </div>
+          </a-radio-group>
+          <a-empty
+            v-if="!templateLoading && templates.length === 0"
+            description="没有可用的系统岗位模板"
+          />
+        </a-spin>
+
+        <div class="template-footer">
+          <a-button @click="templateModalVisible = false">
+            取消
+          </a-button>
+          <a-button
+            type="primary"
+            :loading="applyingTemplate"
+            :disabled="!selectedTemplateId"
+            @click="applySelectedTemplate"
+          >
+            套用到本角色
+          </a-button>
+        </div>
+      </a-modal>
     </PageContainer>
   </ErrorBoundary>
 </template>
@@ -700,7 +816,7 @@
 import { ref, computed, onMounted, h } from 'vue'
 import { useRoute, useRouter, onBeforeRouteLeave } from 'vue-router'
 import { message, Modal } from 'ant-design-vue'
-import { ArrowLeftOutlined, ReloadOutlined } from '@ant-design/icons-vue'
+import { ArrowLeftOutlined, ReloadOutlined, AppstoreOutlined } from '@ant-design/icons-vue'
 import ErrorBoundary from '@/components/ErrorBoundary/ErrorBoundary.vue'
 import PageContainer from '@/components/PageContainer/PageContainer.vue'
 import SettingsLayout from '@/components/SettingsLayout/SettingsLayout.vue'
@@ -709,6 +825,7 @@ import { roleInheritanceApi } from '@/api/roleInheritance'
 import menuApi from '@/api/menu'
 import { roleBillTypeApi, type BillTypeDetail } from '@/api/roleBillType'
 import { permissionApi } from '@/api/permission'
+import { permissionTemplateApi, type PermissionTemplateItem } from '@/api/permissionTemplate'
 import { recordRuleApi } from '@/api/recordRule'
 import { fieldPermissionApi } from '@/api/fieldPermission'
 import { dataScopeApi } from '@/api/dataScope'
@@ -745,13 +862,17 @@ const NAV_ITEMS = [
 ]
 /**
  * 当前分组。支持用 `?section=` 深链进来（如「字段可见性矩阵」点某个格子跳到
- * `?section=advanced` 去改该角色的敏感字段规则）；非法的值一律退回「概要」，
+ * `?section=advanced` 去改该角色的敏感字段规则）；非法的值一律退回默认分组，
  * 不因为一个脏 query 把页面搞成空白。
+ *
+ * 默认分组 = 「能做什么」（功能矩阵）：这个页面 95% 的使用场景就是「给岗位勾权限」，
+ * 一进来就该落在矩阵上，而不是先看一屏只读的「概要」（概要仍在，一次点击可达）。
+ * 2026-10-12 按「渐进披露」调整，见 docs/权限配置页-生产级差距与简化建议-20261012.md §8.3。
  */
 const activeSection = ref(
   typeof route.query.section === 'string' && NAV_ITEMS.some(i => i.key === route.query.section)
     ? (route.query.section as string)
-    : 'overview',
+    : 'capability',
 )
 
 const loading = ref(false)
@@ -850,6 +971,71 @@ const readonlyRoleOrg = computed(() => !userStore.hasPermission('tenant-admin:ro
 // 记录规则后端已补齐 system:record-rule:* 权限码（此前该 Controller 无任何权限校验）
 const readonlyRecordRule = computed(() => !userStore.hasPermission('tenant-admin:record-rule:update'))
 const readonlyInheritance = computed(() => !userStore.hasPermission('tenant-admin:role-inheritance:manage'))
+
+/* ══════════════ 套用岗位模板（2026-10-12 接上后端已有能力）══════════════ */
+
+const templateModalVisible = ref(false)
+const templateLoading = ref(false)
+const templates = ref<PermissionTemplateItem[]>([])
+/** 单选值是字符串（雪花 id 不能过 Number） */
+const selectedTemplateId = ref<string>('')
+const applyingTemplate = ref(false)
+const canApplyTemplate = computed(() => userStore.hasPermission('tenant-admin:permission-template:apply'))
+
+/** 模板里权限项的条数（后端正常给数组；容错字符串形态） */
+function templateCodeCount(t: PermissionTemplateItem): number {
+  const cfg = t.permissionConfig
+  if (Array.isArray(cfg)) return cfg.length
+  if (typeof cfg === 'string') {
+    try {
+      const parsed = JSON.parse(cfg)
+      return Array.isArray(parsed) ? parsed.length : 0
+    } catch { return 0 }
+  }
+  return 0
+}
+
+async function openTemplateModal() {
+  templateModalVisible.value = true
+  selectedTemplateId.value = ''
+  templateLoading.value = true
+  try {
+    // 与页内其它接口同口径：响应拦截器已把 Result 拆成 data，这里仍用 unwrap 兼容未拆包的形态
+    const res = await permissionTemplateApi.systemTemplates()
+    const list = unwrap<PermissionTemplateItem[]>(res)
+    templates.value = Array.isArray(list) ? list : []
+  } catch (e) {
+    templates.value = []
+    message.error('加载岗位模板失败')
+  } finally {
+    templateLoading.value = false
+  }
+}
+
+async function applySelectedTemplate() {
+  const tpl = templates.value.find(t => String(t.id) === selectedTemplateId.value)
+  if (!tpl) {
+    message.warning('请先选择一个岗位模板')
+    return
+  }
+  // 套用会 reload 整页数据（loadAll 会清空未保存的勾选）⇒ 有未保存改动时先拦下来，
+  // 否则用户会以为"套用之后我刚才的勾选还在"，其实被丢了。
+  if (hasUnsavedChanges.value) {
+    message.warning('本页有未保存的改动：请先点「保存」，或刷新页面放弃改动后再套用模板')
+    return
+  }
+  applyingTemplate.value = true
+  try {
+    await permissionTemplateApi.applyToRole(tpl.id, roleId.value)
+    templateModalVisible.value = false
+    message.success(`已套用「${tpl.templateName}」，正在重新加载本角色的权限…`)
+    await loadAll()
+  } catch (e: any) {
+    message.error(e?.message || '套用模板失败')
+  } finally {
+    applyingTemplate.value = false
+  }
+}
 
 /**
  * 「敏感信息保护」「数据可见范围」两个分组的子组件引用。
@@ -1777,6 +1963,47 @@ const fieldProtectionHint = computed(() =>
 const dataScopeRuleCountHint = computed(() =>
   dataScopeRuleCount.value === null ? '未取到' : `${dataScopeRuleCount.value} 条`)
 
+/** 「能看哪些数据」里 ②③ 的展开态（默认收起；必须 v-show，见模板注释） */
+const showMoreDataPerm = ref(false)
+
+/**
+ * 数据范围风险：**常驻**，不受分组/收起影响（见模板顶部说明）。
+ *
+ * 两条都来自实证，不是假想：
+ * ① `sys_role.data_scope` 的 DDL 默认值就是 0（全部数据）—— 所以「忘了配」的后果是
+ *    权限开到**最大**，而不是最小；
+ * ② `data_scope=4`（自定义）但 `sys_data_scope` 明细为空时，`DataPermissionInterceptor`
+ *    会注入**恒假条件** ⇒ 该角色**什么都看不到**（另一个极端，同样静默）。
+ */
+const dataScopeRisks = computed(() => {
+  const risks: Array<{ key: string; level: 'warning' | 'error'; message: string; description: string }> = []
+  // 角色还没加载出来时**不报警**：否则每次进页面都会闪一条假的「未配置」
+  // （role 为 null 时 dataScope 取不到，`?? 0` 会把它误判成「全部数据」）。
+  if (!role.value) return risks
+  const scope = role.value.dataScope ?? 0
+  if (scope === 0) {
+    risks.push({
+      key: 'scope-default',
+      level: 'warning',
+      message: '数据范围未配置 = 当前为「全部数据」，请确认',
+      description:
+        '数据范围的库默认值就是「全部数据」，所以「忘了配」的后果是权限开到最大、而不是最小：'
+        + '这个岗位目前能操作全公司（不受部门 / 本人限制）的数据。要收窄，去「能看哪些数据 → ① 数据可见范围」。',
+    })
+  }
+  if (scope === 4 && dataScopeRuleCount.value === 0) {
+    risks.push({
+      key: 'scope-custom-empty',
+      level: 'error',
+      message: '自定义数据范围但明细为空 ⇒ 该角色将看不到任何数据',
+      description:
+        '范围选了「自定义」却没有配逐对象明细时，行级过滤器会注入恒假条件 —— '
+        + '结果是这个岗位什么都看不到，而不是「看到全部」。请补明细，或把它改回具体范围。',
+    })
+  }
+  return risks
+})
+
 /** 单据类型已授权数量（0-无权限的不计） */
 const billTypeGrantedCount = computed(() => billTypeData.value.filter(d => d.permissionLevel > 0).length)
 
@@ -1905,6 +2132,42 @@ onMounted(() => {
 /* ── 分组内的白话引导 ─────────────────────────────── */
 .section-intro {
   margin-bottom: 12px;
+}
+/* 数据范围风险提示：常驻在分组之外，位置在所有分组之前 */
+.data-scope-risk {
+  margin-bottom: 12px;
+}
+/* 「展开 ②③」的渐进披露开关：低调，不抢矩阵的视线 */
+.more-toggle {
+  height: auto;
+  padding: 0;
+  margin-bottom: 12px;
+  font-size: 12px;
+}
+/* ── 套用岗位模板弹窗 ── */
+.template-warn { margin-bottom: 12px; }
+.template-list { display: block; width: 100%; }
+.template-item {
+  padding: 8px 10px;
+  margin-bottom: 6px;
+  border: 1px solid #f0f0f0;
+  border-radius: 6px;
+}
+.template-item:hover { background: #fafafa; border-color: #d9d9d9; }
+.template-item__name { font-weight: 600; }
+.template-item__count { margin-left: 8px; }
+.template-item__desc {
+  padding-left: 24px;
+  margin-top: 2px;
+  font-size: 12px;
+  line-height: 1.6;
+  color: #8c8c8c;
+}
+.template-footer {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 16px;
 }
 .section-intro__title {
   font-weight: 600;

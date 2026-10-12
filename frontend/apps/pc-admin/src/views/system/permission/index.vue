@@ -17,20 +17,11 @@
             </h2>
           </div>
           <div class="permission-page-header-right">
-            <span
-              v-if="lastUpdateTime"
-              class="update-time"
-            >更新于 {{ lastUpdateTime }}</span>
-            <span
-              v-if="autoRefreshCountdown > 0"
-              class="auto-refresh-badge"
-            >
-              <SyncOutlined /> {{ autoRefreshCountdown }}s
-            </span>
-            <span class="shortcut-hints">
-              <span class="shortcut-hint"><kbd>Ctrl+N</kbd> 新增</span>
-              <span class="shortcut-hint"><kbd>F5</kbd> 刷新</span>
-            </span>
+            <!--
+              2026-10-12 清开发痕迹：原本有「更新于 <时间>」、自动刷新倒计时角标（30s）、
+              <kbd>Ctrl+N</kbd>/<kbd>F5</kbd> 快捷键提示 —— 开发期调试设施，生产界面不该有
+              （同批删掉的还有驱动它们的两个 setInterval 与 keydown 监听）。
+            -->
             <a-button
               size="small"
               :loading="refreshLoading"
@@ -520,14 +511,14 @@
 </template>
 
 <script setup lang="ts">
-import { ref, computed, onMounted, onUnmounted } from 'vue'
+import { ref, computed, onMounted } from 'vue'
 import ErrorBoundary from '@/components/ErrorBoundary/ErrorBoundary.vue'
 import { message, Modal } from 'ant-design-vue'
 import type { FormInstance } from 'ant-design-vue'
 import {
   PlusOutlined, ExpandOutlined, SafetyOutlined,
   MenuOutlined, ControlOutlined, ApiOutlined, SettingOutlined,
-  SyncOutlined, ReloadOutlined,
+  ReloadOutlined,
   UserOutlined, DashboardOutlined, FileTextOutlined
 } from '@ant-design/icons-vue'
 import BillTableList, { type FilterField } from '@/components/BillTableList/BillTableList.vue'
@@ -540,11 +531,7 @@ import { isWriteFailed } from '@/utils/writeResult'
 
 // ==================== 通用 ====================
 const userStore = useUserStore()
-const lastUpdateTime = ref('')
-const autoRefreshCountdown = ref(0)
 const refreshLoading = ref(false)
-let refreshTimer: ReturnType<typeof setInterval> | null = null
-let countdownTimer: ReturnType<typeof setInterval> | null = null
 
 // ── 防抖工具 ────────────────────────────────────────────
 const clickLocks = new Map<string, boolean>()
@@ -635,7 +622,6 @@ const fetchDefData = async () => {
     message.error('加载权限数据失败')
   } finally {
     defLoading.value = false
-    lastUpdateTime.value = new Date().toLocaleTimeString('zh-CN')
     refreshLoading.value = false
   }
 }
@@ -826,37 +812,10 @@ const permissionTableColumns = [
   { title: '状态', dataIndex: 'status', width: 80, slots: { customRender: 'statusCell' } },
 ]
 
-// ── 键盘快捷键 ──────────────────────────────────────────
-function handleKeydown(e: KeyboardEvent) {
-  if (e.key === 'F5' || (e.ctrlKey && e.key === 'r')) {
-    e.preventDefault()
-    debounceClick('refresh', fetchDefData)()
-  }
-  if ((e.ctrlKey || e.metaKey) && e.key === 'n') {
-    e.preventDefault()
-    handleAddPermission()
-  }
-}
-
 onMounted(() => {
   fetchDefData()
   // 生效性清单只随构建变化，加载一次即可（失败静默降级，不标注）
   void loadEffectivity()
-  document.addEventListener('keydown', handleKeydown)
-  autoRefreshCountdown.value = 30
-  refreshTimer = setInterval(() => {
-    fetchDefData()
-    autoRefreshCountdown.value = 30
-  }, 30000)
-  countdownTimer = setInterval(() => {
-    if (autoRefreshCountdown.value > 0) autoRefreshCountdown.value--
-  }, 1000)
-})
-
-onUnmounted(() => {
-  document.removeEventListener('keydown', handleKeydown)
-  if (refreshTimer) clearInterval(refreshTimer)
-  if (countdownTimer) clearInterval(countdownTimer)
 })
 
 function handleError(err: any) { console.warn('[ErrorBoundary]', err) }
@@ -867,19 +826,6 @@ function handleError(err: any) { console.warn('[ErrorBoundary]', err) }
 .permission-page-header-left { display: flex; align-items: center; gap: 12px; }
 .permission-page-header-title { font-size: 18px; font-weight: 600; color: #303133; margin: 0; }
 .permission-page-header-right { display: flex; align-items: center; gap: 12px; }
-.update-time { font-size: 12px; color: #999; }
-.auto-refresh-badge {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  font-size: 12px;
-  color: #909399;
-  padding: 2px 8px;
-  border-radius: 4px;
-  background: #f5f7fa;
-  user-select: none;
-}
-
 /* 统计卡片（抽屉内） */
 .stat-cards { display: flex; gap: 12px; padding: 12px 16px; }
 .stat-card { flex: 1; display: flex; justify-content: space-between; align-items: center; padding: 12px 16px; border-radius: 8px; }
@@ -909,40 +855,6 @@ function handleError(err: any) { console.warn('[ErrorBoundary]', err) }
 @media (max-width: 768px) {
   .stat-cards { flex-wrap: wrap; }
   .stat-card { flex: 1 1 45%; min-width: 120px; }
-}
-
-/* ── 快捷键提示 ──────────────────────── */
-.shortcut-hints {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  font-size: 12px;
-  color: #909399;
-  user-select: none;
-}
-.shortcut-hint {
-  display: inline-flex;
-  align-items: center;
-  gap: 2px;
-  padding: 1px 4px;
-  border-radius: 3px;
-  background: #f5f7fa;
-}
-.shortcut-hint kbd {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  min-width: 18px;
-  height: 18px;
-  padding: 0 3px;
-  font-family: 'SFMono-Regular', Consolas, 'Liberation Mono', Menlo, monospace;
-  font-size: 11px;
-  color: #606266;
-  background: #fff;
-  border: 1px solid #d0d5dd;
-  border-radius: 3px;
-  box-shadow: 0 1px 0 #d0d5dd;
-  line-height: 18px;
 }
 
 /* ── 紧凑尺寸覆盖：28px 输入框 ──────────────────────── */
