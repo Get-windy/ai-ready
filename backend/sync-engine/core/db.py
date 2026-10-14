@@ -12,6 +12,7 @@ from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
 
 from config import settings
+from core.crypto import decrypt
 
 _engine = None
 _session_factory = None
@@ -51,8 +52,26 @@ _CONFIG_COLUMNS = """
     id, tenant_id, source_type, display_name,
     source_username, source_password,
     base_url, sync_mode, sync_cron,
-    heartbeat_interval, bill_types, sync_direction, status, verify_limit
+    heartbeat_interval, bill_types, sync_direction, status, verify_limit, phase
 """
+
+# 「系统切换阶段」取值域 —— 与迁移 V11.631.0 的 CHECK 约束、Java 侧 SyncConfigServiceImpl
+# 的校验是**同一份口径**，改一处必须改三处。
+#   external_primary 阶段一：外链为准（旧系统还在用，单据与基础资料都按源覆盖）
+#   dual             阶段二：双系统并行（单据继续同步；库存/资金/往来余额**以本系统为准**，
+#                              禁止被源的绝对量覆盖 —— 见 master_sync 的权威方闸门）
+#   internal_only    阶段三：只用本系统（停止一切同步）
+PHASE_EXTERNAL_PRIMARY = "external_primary"
+PHASE_DUAL = "dual"
+PHASE_INTERNAL_ONLY = "internal_only"
+
+PHASES = (PHASE_EXTERNAL_PRIMARY, PHASE_DUAL, PHASE_INTERNAL_ONLY)
+
+# 基础资料（库存/资金/往来余额）是否允许以**源系统**为准写入。
+# 这是阶段二的硬约束：并行期两边都在动库存资金，旧系统的这些绝对量已经不准，
+# 用它去覆盖本系统等于把并行期发生过的出入库/收付款抹掉。
+# 阶段一允许（旧系统是唯一事实源）；阶段三同步整体停止，这一项已无意义。
+PHASES_ALLOWING_MASTER_ABSOLUTE_WRITE = (PHASE_EXTERNAL_PRIMARY,)
 
 
 def _row_to_config(row) -> dict:
@@ -65,13 +84,22 @@ def _row_to_config(row) -> dict:
         except (json.JSONDecodeError, TypeError):
             bill_types = []
 
+    # 取值域兜底：CHECK 约束已经挡住非法值，这里防的是「列里被手工塞了怪值」。
+    # NULL 也回落 external_primary —— 与迁移默认值一致，即行为与改造前相同。
+    # 注：如果 V11.631.0 还没跑，是上面的 SELECT 先报「列不存在」，不靠这里兜。
+    phase = row.phase or PHASE_EXTERNAL_PRIMARY
+    if phase not in PHASES:
+        phase = PHASE_EXTERNAL_PRIMARY
+
     return {
         "id": row.id,
         "tenant_id": row.tenant_id,
         "source_type": row.source_type,
         "display_name": row.display_name,
         "source_username": row.source_username,
-        "source_password": row.source_password,
+        # 库里可能存的是密文（Java 写侧加密，见 core/crypto.py）—— 引擎拿这个口令去登录源系统，
+        # 所以在这里解密成明文；无 enc:v1: 前缀的存量明文原样通过。
+        "source_password": decrypt(row.source_password),
         "base_url": row.base_url or "",
         # 同步方向固定为 inbound（用户裁定：外部平台只读，绝不回写）
         "sync_direction": "inbound",
@@ -83,6 +111,11 @@ def _row_to_config(row) -> dict:
         "bill_types": bill_types,
         # 验证同步：每类单据最多同步的条数（0=不限）。见 pipeline.SyncPipeline.verify_limit
         "verify_limit": int(row.verify_limit or 0),
+        # 系统切换阶段（见上方 PHASES 注释）
+        "phase": phase,
+        # 阶段派生的行为开关，供 master_sync 的权威方闸门直接消费，
+        # 免得下游各自再判一次 phase（判两遍就会有不一致的可能）
+        "master_absolute_write_allowed": phase in PHASES_ALLOWING_MASTER_ABSOLUTE_WRITE,
     }
 
 
@@ -110,6 +143,9 @@ async def get_tenant_configs() -> list[dict]:
                 SELECT {_CONFIG_COLUMNS}
                 FROM sync_data_source
                 WHERE status = 1 AND deleted = 0
+                  -- 阶段三（internal_only）= 停止一切同步。在 SQL 层就排掉，
+                  -- 免得定时调度还去为它跑一轮空转 / 误同步
+                  AND COALESCE(phase, '{PHASE_EXTERNAL_PRIMARY}') <> '{PHASE_INTERNAL_ONLY}'
                 ORDER BY tenant_id
             """)
         )
@@ -118,8 +154,29 @@ async def get_tenant_configs() -> list[dict]:
     return [_row_to_config(row) for row in rows]
 
 
+def phase_allows_sync(phase: str | None) -> bool:
+    """
+    该阶段是否还允许从外链同步。
+
+    阶段三 internal_only 的语义就是「停止一切同步」（旧系统已弃用，本系统是唯一事实源），
+    所以定时调度与手动触发都必须拒绝 —— 否则租户以为切完了，旧系统的数据还在往里灌。
+    """
+    return (phase or PHASE_EXTERNAL_PRIMARY) != PHASE_INTERNAL_ONLY
+
+
+def phase_allows_master_absolute_write(phase: str | None) -> bool:
+    """
+    该阶段是否允许基础资料（库存/资金/往来余额）以**源系统**为准做绝对量写入。
+
+    只有阶段一允许。阶段二的理由是硬事实：并行期两边都在动库存资金，
+    旧系统的绝对量已经不准，拿它覆盖本系统等于把并行期发生过的出入库/收付款抹掉
+    （库存这条尤其快 —— Java 侧 30 秒就会把镜像草稿过账，见 StockAdjustmentServiceImpl）。
+    """
+    return (phase or PHASE_EXTERNAL_PRIMARY) in PHASES_ALLOWING_MASTER_ABSOLUTE_WRITE
+
+
 async def get_config_by_id(config_id: int) -> dict | None:
-    """按 id 读取单条同步配置（忽略启用状态，供手动触发使用）"""
+    """按 id 读取单条同步配置（忽略启用状态，供手动触发使用；阶段守卫由调用方做）"""
     async with get_session_factory()() as session:
         result = await session.execute(
             text(f"""

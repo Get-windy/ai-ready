@@ -71,6 +71,13 @@
                   <div class="menu-item-content">
                     <CloudOutlined />
                     <span class="menu-item-text">{{ cfg.displayName || getSystemName(cfg.sourceType) }}</span>
+                    <!-- 阶段是这条配置最要紧的属性（决定哪边数据算准），列表里直接带出来 -->
+                    <a-tag
+                      :color="phaseColor(cfg.phase)"
+                      size="small"
+                    >
+                      {{ phaseLabel(cfg.phase) }}
+                    </a-tag>
                     <a-badge :status="cfg.status === 1 ? 'success' : 'default'" />
                   </div>
                 </a-menu-item>
@@ -184,6 +191,11 @@
                   <a-descriptions-item label="同步方式">
                     <a-tag :color="selectedConfig.syncMode === 'incremental' ? 'blue' : 'orange'">
                       {{ selectedConfig.syncMode === 'incremental' ? '增量同步' : '全量同步' }}
+                    </a-tag>
+                  </a-descriptions-item>
+                  <a-descriptions-item label="切换阶段">
+                    <a-tag :color="phaseColor(selectedConfig.phase)">
+                      {{ phaseLabel(selectedConfig.phase) }}
                     </a-tag>
                   </a-descriptions-item>
                   <a-descriptions-item label="同步频率">
@@ -881,6 +893,28 @@
               </a-form-item>
             </a-col>
           </a-row>
+          <a-form-item label="切换阶段">
+            <!--
+              阶段回答的是「哪边的数据算准」：阶段一旧系统还在用，单据与基础资料都按旧系统覆盖；
+              阶段二两边都在录单，单据继续同步、但库存/资金以本系统为准；阶段三停掉一切同步。
+              三个词本身说明不了这件事，所以把含义写进选项文案，让租户选之前就知道后果。
+            -->
+            <a-select
+              v-model:value="configForm.phase"
+              style="width: 100%"
+            >
+              <a-select-option value="external_primary">
+                外链为准 —— 阶段一：旧系统仍在使用，单据与基础资料都按旧系统覆盖
+              </a-select-option>
+              <a-select-option value="dual">
+                双系统并行 —— 阶段二：两边都在录单，单据继续同步；库存/资金以本系统为准
+              </a-select-option>
+              <a-select-option value="internal_only">
+                只用本系统 —— 阶段三：停止一切同步，全部切换到本系统
+              </a-select-option>
+            </a-select>
+            <span class="form-tip">阶段决定「哪边的数据算准」，不改同步方向（始终只读外部平台）</span>
+          </a-form-item>
           <a-form-item label="同步频率(Cron)">
             <a-input
               v-model:value="configForm.syncCron"
@@ -1069,6 +1103,29 @@ const sourceOptions = ref<any[]>([])
 const sourceDetails = ref<any[]>([])
 const selectedBillTypes = ref<string[]>(['601', '604', '504', '801'])
 
+/**
+ * 系统切换阶段（后端 `phase`）：决定「哪边的数据算准」。
+ * 取值域与后端一致，只有这三个；界面上一律翻成中文，不把英文枚举摊给租户。
+ */
+type SyncPhase = 'external_primary' | 'dual' | 'internal_only'
+const PHASE_LABELS: Record<SyncPhase, string> = {
+  external_primary: '外链为准',
+  dual: '双系统并行',
+  internal_only: '只用本系统',
+}
+const PHASE_COLORS: Record<SyncPhase, string> = {
+  external_primary: 'orange',
+  dual: 'blue',
+  internal_only: 'green',
+}
+/** 字段上线前建的配置没有 phase，未知值按默认阶段显示，避免界面出现空白 */
+function phaseLabel(phase?: string): string {
+  return PHASE_LABELS[phase as SyncPhase] || PHASE_LABELS.external_primary
+}
+function phaseColor(phase?: string): string {
+  return PHASE_COLORS[phase as SyncPhase] || 'default'
+}
+
 const defaultConfigForm = {
   sourceType: '',
   displayName: '',
@@ -1080,6 +1137,8 @@ const defaultConfigForm = {
   baseUrl: '',
   syncMode: 'incremental',
   syncCron: '*/30 * * * *',
+  /** 系统切换阶段，默认「外链为准」（阶段一），与后端默认值一致 */
+  phase: 'external_primary' as SyncPhase,
   heartbeatInterval: 300,
   syncDirection: 'inbound',
   remark: '',
@@ -1599,6 +1658,8 @@ function editConfig(cfg: any) {
   configForm.baseUrl = cfg.baseUrl
   configForm.syncMode = cfg.syncMode
   configForm.syncCron = cfg.syncCron
+  // 字段上线前建的配置没有 phase，按默认阶段回填，避免下拉显示空白
+  configForm.phase = cfg.phase || 'external_primary'
   configForm.heartbeatInterval = cfg.heartbeatInterval
   configForm.syncDirection = cfg.syncDirection || 'inbound'
   configForm.remark = cfg.remark

@@ -52,6 +52,12 @@ class Settings(BaseSettings):
             f"@{self.DB_HOST}:{self.DB_PORT}/{self.DB_NAME}"
         )
 
+    # ── 外链同步口令加密（与 Java 侧 cn.aiedge.integration.crypto.SyncCredCipher 共用）──
+    # base64 编码的 32 字节 AES-256 密钥。**未配置 = 不加密**（与 Java 写侧口径一致）：
+    # sync_data_source.source_password 的解密方就是本引擎，而加密方是 Java，
+    # 两侧必须同时配置同一把密钥；只配一侧会让引擎把密文当口令去登录、同步全挂。
+    SYNC_CRED_KEY: str = ""
+
     # ── 同步引擎通用配置 ──
     PAGE_SIZE: int = 100
     PAGE_DELAY: float = 0.5  # 翻页间隔（秒）

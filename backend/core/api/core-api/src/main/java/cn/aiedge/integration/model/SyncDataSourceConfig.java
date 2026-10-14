@@ -82,7 +82,35 @@ public class SyncDataSourceConfig {
      */
     private Integer verifyLimit;
 
-    /** 同步方向: inbound=外部→系统, outbound=系统→外部, bidirectional=双向 */
+    /**
+     * 系统切换阶段 —— 换系统的三阶段路线（2026-10-14 引入，见迁移 `V11.631.0__Add_Sync_Phase.sql`）。
+     *
+     * <p>租户的目的不是"一次性把数据搬过来"，而是**安全地换掉旧系统**：</p>
+     * <ul>
+     *   <li>{@code external_primary} 阶段一·外链为准：旧系统还在用，单据与基础资料都按源覆盖；</li>
+     *   <li>{@code dual} 阶段二·双系统并行：两边都在录单。单据继续同步，但
+     *       <b>库存 / 资金 / 往来余额必须以本系统为准</b> —— 并行期旧系统的这些绝对量已不准，
+     *       拿它覆盖等于把并行期发生过的出入库、收付款抹掉（库存这条尤其快，Java 侧
+     *       30 秒就会把镜像草稿过账）；</li>
+     *   <li>{@code internal_only} 阶段三·只用本系统：停止一切同步。</li>
+     * </ul>
+     *
+     * <p>取值域由 DB 的 CHECK 约束、引擎 {@code core/db.py} 的 PHASES、与本字段共用同一份口径。</p>
+     */
+    private String phase;
+
+    /**
+     * 同步方向 —— <b>恒为 {@code inbound}（外部 → 系统），平台固定，不是可配项</b>。
+     *
+     * <p>为什么留这一列：迁移期本系统只是外部平台的**只读消费者**，绝不写回外部平台
+     * （用户 2026-09-27 裁定）。写入口径见 {@code SyncConfigServiceImpl.createConfig/updateConfig}
+     * —— 两处都**忽略请求体里的值**、强制写 {@code inbound}；引擎 {@code core/db.py} 同样
+     * 读出来就丢弃、写死 inbound。</p>
+     *
+     * <p>⚠️ 别照迁移 {@code V9.25.0} 的初始注释以为还有 {@code outbound} / {@code bidirectional}
+     * 两种取值：那两种**从未有实现**，是全仓零消费的死定义（2026-10-14 核实）。前端已改成
+     * 固定标签「外部→系统（只读）」，不会再诱导用户以为可以改。</p>
+     */
     private String syncDirection;
 
     /** 状态: 0=禁用, 1=启用 */

@@ -14,7 +14,8 @@ from typing import Any, Dict, List, Optional
 
 from loguru import logger
 
-from core.db import get_config_by_id, get_tenant_configs, touch_last_sync_time
+from core.db import (get_config_by_id, get_tenant_configs, phase_allows_sync,
+                     touch_last_sync_time)
 from core.pipeline import SyncPipeline, SyncResult
 
 # 每条配置一把锁：手动触发与定时任务可能同时打到同一配置上，
@@ -105,6 +106,18 @@ class TenantSyncOrchestrator:
                 "results": {},
             }
 
+        # 阶段三（internal_only）＝ 已弃用旧系统 ⇒ 拒绝一切同步，含手动触发。
+        # 与 db.get_tenant_configs 的 SQL 过滤同一口径：那边让定时调度看不到它，
+        # 这里拦住手动触发，两条入口都堵上。
+        if not phase_allows_sync(config.get("phase")):
+            return {
+                "configId": config_id,
+                "success": False,
+                "message": "当前处于「只用本系统」阶段，同步已停止；"
+                           "如需再次同步，请先把切换阶段调整为「外链为准」或「双系统并行」",
+                "results": {},
+            }
+
         lock = _config_locks.setdefault(config_id, asyncio.Lock())
         if lock.locked():
             return {
@@ -142,6 +155,14 @@ class TenantSyncOrchestrator:
         客户 15），而真实档案是商品 3283 / 客户 3357 —— 没被单据用到的资料一条也进不来。
         用户要的「配好账号密码就能完整同步」必须单独跑这一步。
 
+        ⚠️ **本步骤不受 `bill_types` 控制**，两者是不同的东西：`bill_types` 管的是
+        "同步哪些**单据**类型"，而这里是"同步哪些**基础资料**"（商品/客户/库存/账户…），
+        由 `kinds` 参数或 `MASTER_ORDER` 决定。别以为改了 bill_types 就能关掉它。
+
+        ⚠️ **但其中三项受 `phase`（系统切换阶段）控制**：`MASTER_ABSOLUTE_KINDS`
+        （partybalance / acctbalance / stock）会拿旧系统的**绝对量**覆盖本系统，阶段二起
+        一律跳过 —— 理由见 core/db.py 的 phase_allows_master_absolute_write。
+
         Returns:
             {"configId":..., "tenantId":..., "success":bool, "results": {kind: 描述}}
         """
@@ -151,6 +172,10 @@ class TenantSyncOrchestrator:
         if int(config.get("status") or 0) != 1:
             return {"configId": config_id, "success": False,
                     "message": "该同步已停用", "results": {}}
+        # 阶段三拒绝一切同步（与 sync_config 同一口径）
+        if not phase_allows_sync(config.get("phase")):
+            return {"configId": config_id, "success": False,
+                    "message": "当前处于「只用本系统」阶段，同步已停止", "results": {}}
 
         from adapters.sources import create_source
         from config import settings
@@ -170,7 +195,10 @@ class TenantSyncOrchestrator:
             if client is None:
                 return {"configId": config_id, "success": False,
                         "message": "该数据源未实现基础资料同步", "results": {}}
-            results = await run_master_sync(client, settings.db_url_sync, tenant_id, kinds)
+            # phase 决定 MASTER_ABSOLUTE_KINDS（库存/资金/往来余额）放不放行 ——
+            # 阶段二起它们会被跳过，见 run_master_sync 的说明与 core/db.py 的权威方口径。
+            results = await run_master_sync(client, settings.db_url_sync, tenant_id, kinds,
+                                            phase=config.get("phase"))
             failed = [k for k, v in results.items() if str(v).startswith("失败")]
             logger.info("基础资料同步完成: {} 项，失败 {}", len(results), len(failed))
             return {

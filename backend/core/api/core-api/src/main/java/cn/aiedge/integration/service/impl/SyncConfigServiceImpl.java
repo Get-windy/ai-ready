@@ -1,6 +1,7 @@
 package cn.aiedge.integration.service.impl;
 
 import cn.aiedge.common.exception.BusinessException;
+import cn.aiedge.integration.crypto.SyncCredCipher;
 import cn.aiedge.integration.mapper.SyncDataSourceConfigMapper;
 import cn.aiedge.integration.model.SyncDataSourceConfig;
 import cn.aiedge.integration.service.SyncConfigService;
@@ -128,6 +129,29 @@ public class SyncConfigServiceImpl implements SyncConfigService {
 
     // ==================== CRUD ====================
 
+    /**
+     * 系统切换阶段的取值域 —— 与迁移 `V11.631.0__Add_Sync_Phase.sql` 的 CHECK 约束、
+     * 引擎 `core/db.py` 的 `PHASES` 是**同一份口径**，改一处必须改三处。
+     */
+    private static final java.util.Set<String> PHASES =
+            java.util.Set.of("external_primary", "dual", "internal_only");
+
+    /** 阶段默认值：保持改造前的同步行为（阶段推进必须是租户的显式动作，不能靠默认值猜）。 */
+    private static final String DEFAULT_PHASE = "external_primary";
+
+    /**
+     * 校验切换阶段取值。
+     *
+     * <p>为什么 Java 侧也校验一遍：DB 的 CHECK 约束确实能挡住非法值，但报出来是
+     * 一个没有业务语意的 PSQLException；这里先拦一次，前端能拿到人话。</p>
+     */
+    private static void validatePhase(String phase) {
+        if (phase != null && !PHASES.contains(phase)) {
+            throw new BusinessException("切换阶段取值非法：" + phase
+                    + "（可选 external_primary=外链为准 / dual=双系统并行 / internal_only=只用本系统）");
+        }
+    }
+
     @Override
     public SyncDataSourceConfig createConfig(SyncDataSourceConfig config) {
         Long tenantId = getCurrentTenantId();
@@ -158,12 +182,18 @@ public class SyncConfigServiceImpl implements SyncConfigService {
         // 验证同步条数：默认 0 = 不限（正式同步）；填 >0 时每类单据只同步这么多条
         if (config.getVerifyLimit() == null) config.setVerifyLimit(0);
         if (config.getStatus() == null) config.setStatus(1);
+        // 切换阶段：默认「外链为准」= 行为与改造前一致；非法值在这里拦成人话（别留给 DB 的 CHECK）
+        if (config.getPhase() == null) config.setPhase(DEFAULT_PHASE);
+        validatePhase(config.getPhase());
         // 同步方向**恒定**为入站（外部平台 → 本系统）：迁移期我们只是外部平台的只读消费者，
         // 绝不写回外部平台（用户 2026-09-27 裁定）。忽略请求体里的 syncDirection。
         config.setSyncDirection("inbound");
         if (config.getDisplayName() == null) {
             config.setDisplayName(getSourceDisplayName(config.getSourceType()));
         }
+
+        // 口令落库前加密（缺 SYNC_CRED_KEY 时原样返回明文 —— 见 SyncCredCipher 的取舍说明）
+        config.setSourcePassword(SyncCredCipher.encrypt(config.getSourcePassword()));
 
         config.setCreateBy(getCurrentUserId());
         config.setCreateTime(LocalDateTime.now());
@@ -183,7 +213,11 @@ public class SyncConfigServiceImpl implements SyncConfigService {
 
         // 仅更新允许修改的字段
         if (config.getSourceUsername() != null) existing.setSourceUsername(config.getSourceUsername());
-        if (config.getSourcePassword() != null) existing.setSourcePassword(config.getSourcePassword());
+        // 口令：只有提交了**非空**新口令才加密覆盖。前端「留空 = 不修改」是**不提交该字段**（null），
+        // 这里保留 null 即沿用旧值；同时挡掉空串，免得把密文写成一个空口令。
+        if (config.getSourcePassword() != null && !config.getSourcePassword().isBlank()) {
+            existing.setSourcePassword(SyncCredCipher.encrypt(config.getSourcePassword()));
+        }
         if (config.getBaseUrl() != null) existing.setBaseUrl(config.getBaseUrl());
         if (config.getDisplayName() != null) existing.setDisplayName(config.getDisplayName());
         if (config.getSyncMode() != null) existing.setSyncMode(config.getSyncMode());
@@ -196,6 +230,10 @@ public class SyncConfigServiceImpl implements SyncConfigService {
         // 所以判空的是请求字段本身、不是它的值。
         if (config.getVerifyLimit() != null) existing.setVerifyLimit(config.getVerifyLimit());
         if (config.getRemark() != null) existing.setRemark(config.getRemark());
+        // 切换阶段：**显式推进才改**（传 null 不动），语义见 SyncDataSourceConfig#phase。
+        // 这是租户"换系统"的核心开关，也是阶段二禁用基础资料绝对量覆盖的依据。
+        validatePhase(config.getPhase());
+        if (config.getPhase() != null) existing.setPhase(config.getPhase());
         // syncDirection 不可改：恒定 inbound（单向只读）
         existing.setSyncDirection("inbound");
 
@@ -260,7 +298,9 @@ public class SyncConfigServiceImpl implements SyncConfigService {
             Map<String, Object> body = new HashMap<>();
             body.put("source_type", config.getSourceType());
             body.put("username", config.getSourceUsername());
-            body.put("password", config.getSourcePassword());
+            // 引擎的 /test-connection 要的是明文口令去登录源系统，所以这里先解密；
+            // config 是直接查库出来的实体（未经 Controller 脱敏），带的是库里的密文。
+            body.put("password", SyncCredCipher.decrypt(config.getSourcePassword()));
             body.put("base_url", config.getBaseUrl());
 
             String json = objectMapper.writeValueAsString(body);

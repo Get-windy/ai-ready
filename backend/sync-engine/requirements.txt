@@ -5,6 +5,8 @@ asyncpg>=0.29,<1.0
 psycopg2-binary>=2.9,<3.0     # 同步连接（建表等）
 pydantic>=2.0,<3.0
 pydantic-settings>=2.0,<3.0
+# 口令解密（AES-256-GCM）—— 此前是未声明的传递依赖，不能靠运气
+cryptography>=46.0,<47.0
 
 # 调度
 APScheduler>=3.10,<4.0

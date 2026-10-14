@@ -198,6 +198,17 @@ public class StockAdjustmentServiceImpl extends ServiceImpl<StockAdjustmentMappe
      *
      * <p>必须逐租户设置上下文并 **finally 清理**：`erp_stock` 与调整单都受租户拦截器约束，
      * 不设上下文读/写不到行；不清理会把上一个租户的上下文留给下一次调度（串租户）。</p>
+     *
+     * <p><b>为什么这里不按「外链同步的切换阶段（phase）」过滤待过账单 —— 2026-10-14 决议。</b>
+     * 阶段二（双系统并行）要求"库存以本系统为准"，看上去该在这里拦掉外链同步造的那批
+     * {@code ABSOLUTE_MIRROR} 草稿（{@code source='QL361_SYNC'}）。但那条通道**不是同步专用**：
+     * 手工调整与盘点也走同一个 {@code adjustToAbsolute}（其注释写明"外部镜像 / 手工调整 / 盘点实存"
+     * 是同一件事的三个入口），而阶段二恰恰是本地照常出入库、照常盘点的时期 ——
+     * 在这里按 phase 拦，等于把本系统自己的库存调整一起拦死。</p>
+     *
+     * <p>真正的闸门在**写入端**：{@code sync-engine/core/master_sync.py} 的
+     * {@code MASTER_ABSOLUTE_KINDS} 在阶段二根本不会生成这批镜像草稿。没有草稿，这里自然无事可做。
+     * 这也是本仓"一件事只有一个实现"的取舍 —— 两头各判一次 phase，迟早判得不一致。</p>
      */
     @Scheduled(fixedDelay = 30000, initialDelay = 60000)
     public void scheduledPostPending() {

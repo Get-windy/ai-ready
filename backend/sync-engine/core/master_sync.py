@@ -248,6 +248,21 @@ MASTER_ORDER = [
     "acctperiod",     # 会计期间（空参数即可）
 ]
 
+# 会以【源系统的绝对量】覆盖本系统基础资料的 kind —— 阶段二起必须跳过它们。
+#
+# 为什么单列出来（2026-10-14）：
+#   这三项与"档案类"同步有本质区别 —— 档案是"有则更新、无则新增"，而这三项是拿旧系统的
+#   **当前存量数字**去**覆盖**本系统的对应数字：
+#     · stock        → 建 erp_stock_adjustment(ABSOLUTE_MIRROR/DRAFT)，Java 侧 30 秒自动过账，
+#                      StockServiceImpl.adjustToAbsolute 把库存**置为源值**；
+#     · acctbalance  → UPDATE finance_account SET balance = 源值；
+#     · partybalance → 先把本租户 biz_party 的余额列**清零**，再按源报表整表重写。
+#   双系统并行期（阶段二）两边都在动库存资金，旧系统的这些绝对量**已经不准**，
+#   拿它覆盖本系统 = 把并行期真实发生过的出入库、收付款抹掉，且不报错、只体现为数字变错。
+#   ⇒ 由 run_master_sync 的 phase 参数决定是否执行（见 core/db.py 的
+#     phase_allows_master_absolute_write）。
+MASTER_ABSOLUTE_KINDS = ("partybalance", "acctbalance", "stock")
+
 
 def _parse_default_price(s: str) -> Tuple[str, float]:
     """ql361 的价格规则字符串 → (价格方案名, 系数)。例：'餐饮店*1.22' → ('餐饮店', 1.22)"""
@@ -1909,7 +1924,8 @@ async def _sync_accounting_period(client, cur, conn, tenant_id: int) -> str:
 # ══════════════════════════════════════════════════════════════════
 
 async def run_master_sync(client, db_dsn: str, tenant_id: int,
-                          kinds: Optional[List[str]] = None) -> Dict[str, str]:
+                          kinds: Optional[List[str]] = None,
+                          phase: Optional[str] = None) -> Dict[str, str]:
     """
     执行基础资料同步。
 
@@ -1918,12 +1934,18 @@ async def run_master_sync(client, db_dsn: str, tenant_id: int,
         db_dsn:    psycopg2 连接串（档案表结构简单，直接用 SQL 写）
         tenant_id: 目标租户
         kinds:     要同步的资料；缺省按 MASTER_ORDER 全跑（顺序有依赖）
+        phase:     系统切换阶段（见 core/db.py 的 PHASES）。**决定 MASTER_ABSOLUTE_KINDS
+                   那三项放不放行** —— 阶段二/三下它们会拿旧系统的不准数字覆盖本系统的
+                   准数字，必须跳过。缺省（None）按阶段一处理，即行为与改造前一致。
 
     Returns:
         {kind: 结果描述}
     """
     import psycopg2
 
+    from core.db import phase_allows_master_absolute_write
+
+    absolute_write_allowed = phase_allows_master_absolute_write(phase)
     kinds = kinds or MASTER_ORDER
     results: Dict[str, str] = {}
     conn = psycopg2.connect(db_dsn)
@@ -1931,6 +1953,15 @@ async def run_master_sync(client, db_dsn: str, tenant_id: int,
     try:
         for kind in kinds:
             if kind not in SOURCES:
+                continue
+            # 权威方闸门：不是"某类档案要不要同步"，而是"本系统的存量数字要不要被源覆盖"。
+            # 跳过时必须**如实报出来**（写进 results 并打 WARN），否则租户会以为库存资金也同步过了。
+            if kind in MASTER_ABSOLUTE_KINDS and not absolute_write_allowed:
+                results[kind] = (
+                    f"跳过：当前阶段（{phase}）库存/资金/往来余额以本系统为准，"
+                    "不允许用旧系统的绝对量覆盖"
+                )
+                logger.warning("基础资料同步跳过 {}：阶段={} 不允许绝对量覆盖", kind, phase)
                 continue
             try:
                 if kind == "category":

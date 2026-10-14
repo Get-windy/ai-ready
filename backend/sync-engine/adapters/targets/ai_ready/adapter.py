@@ -540,17 +540,26 @@ class AiReadyTargetAdapter(TargetAdapter):
 
         unique_key = MAIN_UNIQUE_KEYS.get(table)
         existing_id: Optional[int] = None
+        # 既有行的「来源标记」快照。
+        # 同步写入时会往 ext_info 里打 {"_source":{system,billType,label}}（见 _attach_ext_info），
+        # 这是**目前唯一**能区分"这行是同步建的"与"这行是本系统自己录的"的东西。
+        # 取不到（目标表没有 ext_info 列，或行上没这个标记）⇒ None = 不知道来源。
+        existing_source: Optional[str] = None
 
         # 幂等键 = (tenant_id, 业务单号)：先查后写，不依赖目标表上是否建了唯一索引
         # （直接 ON CONFLICT 会因缺少对应唯一约束而整条失败，本仓业务表的唯一索引并不统一）
         if unique_key and unique_key in filtered and filtered[unique_key]:
+            has_ext = "ext_info" in existing_cols
             row = await session.execute(
-                text(f"SELECT id FROM {table} WHERE {unique_key} = :uk AND tenant_id = :tid LIMIT 1"),
+                text(f"SELECT {'id, ext_info' if has_ext else 'id'} FROM {table} "
+                     f"WHERE {unique_key} = :uk AND tenant_id = :tid LIMIT 1"),
                 {"uk": filtered[unique_key], "tid": tenant_id},
             )
-            found = row.scalar_one_or_none()
+            found = row.first()
             if found is not None:
-                existing_id = int(found)
+                existing_id = int(found[0])
+                if has_ext and found[1]:
+                    existing_source = str(found[1])
 
         cols = list(filtered.keys())
         param_dict = {f"c{i}": filtered[c] for i, c in enumerate(cols)}
@@ -571,6 +580,8 @@ class AiReadyTargetAdapter(TargetAdapter):
                 )
             logger.debug("[upsert-main] UPDATE {} {} -> id={}",
                          table, filtered.get(unique_key), existing_id)
+            _warn_if_overwriting_local_row(table, unique_key, filtered.get(unique_key),
+                                           existing_id, existing_source, has_ext=has_ext)
             return existing_id
 
         placeholders = [f":c{i}" for i in range(len(cols))]
@@ -837,6 +848,54 @@ def _attach_ext_info(
         logger.warning("ext_info 序列化失败 [{}]: {}", bill_type, _brief_error(e))
 
 
+# 已就「该表没有 ext_info 列 ⇒ 判不了既有行的来源」告警过的表。
+# 为什么必须去重：那是**结构性**缺口（表压根没这列），不是"每行一次"的事件 ——
+# 不去重的话，那些没 ext_info 的表会让**每一条 UPDATE** 都刷一行告警，
+# 把真正有价值的同号撞击告警淹掉（本仓为同类噪音做过专门治理）。
+_NO_EXT_INFO_TABLES_WARNED: set = set()
+
+
+def _warn_if_overwriting_local_row(table: str, unique_key: str, doc_no: Any,
+                                   existing_id: int, existing_source: Optional[str],
+                                   has_ext: bool) -> None:
+    """
+    同步的「同号即原地覆盖」撞上一行**没有同步来源标记**的既有行时，把它变成可见。
+
+    <b>只报不改</b>：谁该赢（外链 or 本系统）是产品策略。用户口径是"双系统并行期
+    单据仍然同步外链的"，所以这里维持"源赢"的既有行为，只把"可能抹掉了本系统录的单"
+    这件事暴露出来 —— 静默覆盖等于无声丢数据，而本仓对"静默"的取向一贯是变成可观测。
+
+    为什么拿 `ext_info._source` 当判据：这是本仓同步写入时**唯一**的来源标记
+    （见 `_attach_ext_info`），落在有 ext_info 列的那批表上。没这列的表无从判定。
+    """
+    if not has_ext:
+        if table not in _NO_EXT_INFO_TABLES_WARNED:
+            _NO_EXT_INFO_TABLES_WARNED.add(table)
+            logger.warning(
+                "[来源冲突] 表 {} 没有 ext_info 列 ⇒ 同步的「同号即覆盖」无法判定既有行"
+                "是否为本系统所录；本表内若发生同号撞击会静默覆盖本地单据", table)
+        return
+
+    if existing_source is None or '"_source"' not in existing_source:
+        logger.warning(
+            "[来源冲突] 同步覆盖了一条没有同步来源标记的既有行：table={} {}={} id={} "
+            "—— 它可能是本系统自己录的单被旧系统同号单撞掉（覆盖结果不改，仅告警）",
+            table, unique_key, doc_no, existing_id)
+
+
+# ── 已知缺口：源系统删单，本系统不会跟着删（2026-10-14 明确留档，非遗漏）──
+# 同步是**拉取式**的（逐页 list 源单据），它只能看到"源里有什么"，看不到"源里少了什么"；
+# 主表也没有任何删除路径（`_write_details` 里的删除只用于**明细重写**，且限定在该单之下）。
+# ⇒ 源侧删掉一张单后，本系统会**永久保留**它，且没有任何信号。
+#
+# 影响与边界：
+#   · 阶段一（外链为准）下问题不大 —— 旧系统还是唯一事实源，删单少见；
+#   · 阶段二/三（并行/切换后）会累积"源已不存在、本系统还显示"的单据，
+#     报表与库存口径可能对不上；
+#   · 要真正处理它需要一次**对账式**的巡检（按 (tenant, bill_type, 单号) 全量比对两侧），
+#     属于独立功能，不是本 adapter 能顺手补上的 —— 别在这里加"看到就删"的猜测逻辑：
+#     分页拉到一半失败时会误判成"源里没有"，那就变成删数据。
+#
 # 各业务表里存图片地址的列（不同表列名不同，统一处理）
 IMAGE_COLUMNS: Tuple[str, ...] = ("image", "image_url", "product_image", "photo")
 
