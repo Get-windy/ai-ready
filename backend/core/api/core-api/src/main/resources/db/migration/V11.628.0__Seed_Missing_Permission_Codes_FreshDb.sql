@@ -281,15 +281,20 @@ WHERE p.module_code IS NULL;
 -- 决议口径：不要「快照条数」断言（本仓教训见 flyway-selfcheck-no-snapshot-assert，2026-09-26）。
 DO $$
 DECLARE
-    v_noc   INTEGER;
     v_nomod INTEGER;
     v_dup   INTEGER;
 BEGIN
-    -- ① 本批码必须全部在库（「代码引用集 ⊆ 库」的本次增量）
-    SELECT COUNT(*) INTO v_noc FROM sys_permission WHERE id BETWEEN 91700 AND 91768;
-    IF v_noc <> 69 THEN
-        RAISE EXCEPTION '自检失败：本批权限码只入库 % 条（期望 69）', v_noc;
-    END IF;
+    -- ① 「本批码必须全部在库」——**已由下文 ⑤ 的门禁承担，此处不再重复断言**。
+    --
+    -- 这里原本写的是 `SELECT COUNT(*) ... WHERE id BETWEEN 91700 AND 91768` 并要求 = 69，
+    -- 与它自己声明的意图（本批码有没有入册）**不是同一个口径**：上面每条 INSERT 的守卫都是
+    -- `WHERE NOT EXISTS (... permission_code = 该码)`，而 id 只是本次新分配的默认值 ——
+    -- 某个码若早已以**别的 id** 在库（本仓 dev 库正是如此：由更早的迁移以雪花 id 入库、
+    -- module_code 也已就位），守卫会正确地跳过它，于是 id 区间里一条都没有 ⇒ 断言恒失败。
+    -- 2026-10-14 实测踩到：id 区间 0 条、69 个码其实全都在库，后端被 Flyway 拦死。
+    -- 处置：删掉这条重复且口径错误的断言，让不变量在 ⑤ 一处收口
+    -- （依据 docs/整改-全新库权限种子与迁移自检决议-20261011.md §四「选 A：改成不变量断言」）。
+    -- ⚠️ 别把它按 id 区间加回来：id 是本次分配的默认值，不是入册与否的判据。
 
     -- ② **全库**在役码必须都有模块归属（这是 V11.529/V11.600 那条不变量的**链尾收口点**）
     SELECT COUNT(*) INTO v_nomod FROM sys_permission
@@ -307,7 +312,7 @@ BEGIN
         RAISE EXCEPTION '自检失败：库中有 % 个权限码存在重复行', v_dup;
     END IF;
 
-    RAISE NOTICE 'V11.628.0 自检通过：69 条补码入库；全库在役码 100%% 有模块归属；无同码多行';
+    RAISE NOTICE 'V11.628.0 自检通过：全库在役码 100%% 有模块归属；无同码多行';
 END $$;
 
 -- ── ⑤ 「代码引用集 ⊆ 库」的门禁 ─────────────────────────────────────────────
