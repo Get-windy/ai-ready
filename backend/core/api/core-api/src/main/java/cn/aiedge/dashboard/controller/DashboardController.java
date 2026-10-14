@@ -80,19 +80,29 @@ public class DashboardController {
         LocalDateTime yesterdayStart = today.minusDays(1).atStartOfDay();
         LocalDateTime monthStart = today.withDayOfMonth(1).atStartOfDay();
 
+        // ── 销售 / 采购 / 毛利：各 1 次扫描取回「今日 / 昨日 / 本月」──
+        // 此前是 5 次（销售 3 + 毛利 2）+ 3 次（采购）共 8 次独立往返，而这 8 条的谓词逐字相同、
+        // 只有聚合列和区间不同 —— 同一张出库明细被反复 JOIN。合并后 8 次 → 2 次（见 Mapper 注释）。
+        // 外层下界必须取两者更早的：每月 1 号昨日落在上月，直接用 monthStart 会把「昨日」滤成 0。
+        LocalDateTime rangeStart = monthStart.isBefore(yesterdayStart) ? monthStart : yesterdayStart;
+        Map<String, Object> sales = safeMap(() -> dashboardMapper.sumSalesSnapshot(
+                tenantId, rangeStart, todayStart, yesterdayStart, tomorrowStart, monthStart));
+        Map<String, Object> purchase = safeMap(() -> dashboardMapper.sumPurchaseSnapshot(
+                tenantId, rangeStart, todayStart, yesterdayStart, tomorrowStart, monthStart));
+
         // ── 销售（发货口径：erp_sale_outbound + 明细 line_amount）──
-        BigDecimal todaySales = safe(() -> dashboardMapper.sumSalesAmount(tenantId, todayStart, tomorrowStart));
-        BigDecimal yesterdaySales = safe(() -> dashboardMapper.sumSalesAmount(tenantId, yesterdayStart, todayStart));
-        BigDecimal monthSales = safe(() -> dashboardMapper.sumSalesAmount(tenantId, monthStart, tomorrowStart));
+        BigDecimal todaySales = decimal(sales, "todaySales");
+        BigDecimal yesterdaySales = decimal(sales, "yesterdaySales");
+        BigDecimal monthSales = decimal(sales, "monthSales");
 
         // ── 采购（订单口径：erp_purchase_order.total_amount，与采购分析页一致）──
-        BigDecimal todayPurchase = safe(() -> dashboardMapper.sumPurchaseAmount(tenantId, todayStart, tomorrowStart));
-        BigDecimal yesterdayPurchase = safe(() -> dashboardMapper.sumPurchaseAmount(tenantId, yesterdayStart, todayStart));
-        BigDecimal monthPurchase = safe(() -> dashboardMapper.sumPurchaseAmount(tenantId, monthStart, tomorrowStart));
+        BigDecimal todayPurchase = decimal(purchase, "todayPurchase");
+        BigDecimal yesterdayPurchase = decimal(purchase, "yesterdayPurchase");
+        BigDecimal monthPurchase = decimal(purchase, "monthPurchase");
 
         // ── 毛利（出库明细 gross_profit 合计；收入与毛利同源才可比）──
-        BigDecimal todayProfit = safe(() -> dashboardMapper.sumSalesGrossProfit(tenantId, todayStart, tomorrowStart));
-        BigDecimal monthProfit = safe(() -> dashboardMapper.sumSalesGrossProfit(tenantId, monthStart, tomorrowStart));
+        BigDecimal todayProfit = decimal(sales, "todayProfit");
+        BigDecimal monthProfit = decimal(sales, "monthProfit");
 
         stats.put("todaySales", metric(todaySales, trendPct(todaySales, yesterdaySales)));
         stats.put("yesterdaySales", metric(yesterdaySales, NO_TREND));
@@ -132,7 +142,7 @@ public class DashboardController {
         }
 
         try {
-            int alertCount = stockService.checkStockAlert().size();
+            int alertCount = (int) stockService.countStockAlerts();
             stats.put("stockAlerts", Map.of(
                     "value", alertCount,
                     "trend", 0,
@@ -173,9 +183,13 @@ public class DashboardController {
             categories.add(from.plusDays(i).format(fmt));
         }
 
-        List<BigDecimal> sales = fillDaily(categories, from, safeList(() -> dashboardMapper.selectDailySales(tenantId, start, end)), fmt);
+        // 销售额与毛利同源同谓词 ⇒ 1 次查询返回两列（此前是两次独立扫描）；
+        // 采购额是另一张表，仍需单独一次。合计 3 次 → 2 次。
+        List<Map<String, Object>> salesAndProfit =
+                safeList(() -> dashboardMapper.selectDailySalesAndProfit(tenantId, start, end));
+        List<BigDecimal> sales = fillDaily(categories, from, salesAndProfit, fmt, "amount");
+        List<BigDecimal> profit = fillDaily(categories, from, salesAndProfit, fmt, "profit");
         List<BigDecimal> purchase = fillDaily(categories, from, safeList(() -> dashboardMapper.selectDailyPurchase(tenantId, start, end)), fmt);
-        List<BigDecimal> profit = fillDaily(categories, from, safeList(() -> dashboardMapper.selectDailyGrossProfit(tenantId, start, end)), fmt);
 
         Map<String, Object> result = new LinkedHashMap<>();
         result.put("days", span);
@@ -334,6 +348,38 @@ public class DashboardController {
         }
     }
 
+    /**
+     * 条件聚合快照（多值一次的查询）——失败按空 Map 计，由 {@link #decimal} 逐项回落 0，
+     * 保证工作台不会因为一个聚合失败就整体 500。
+     */
+    private Map<String, Object> safeMap(java.util.function.Supplier<Map<String, Object>> query) {
+        try {
+            Map<String, Object> v = query.get();
+            return v == null ? Map.of() : v;
+        } catch (Exception e) {
+            log.warn("工作台聚合快照查询失败，本组指标按 0 计", e);
+            return Map.of();
+        }
+    }
+
+    /**
+     * 从条件聚合快照里取一项，做类型兜底。
+     *
+     * <p>注意 {@code COALESCE(..., 0)} 在 PG 里返回 numeric，JDBC 会给 {@code BigDecimal}；
+     * 但仍兼容其它 Number 实现，避免换驱动/改 SQL 时在这里 ClassCastException ——
+     * 工作台指标不值得为此 500。</p>
+     */
+    private BigDecimal decimal(Map<String, Object> snapshot, String key) {
+        Object v = snapshot.get(key);
+        if (v instanceof BigDecimal bd) {
+            return bd;
+        }
+        if (v instanceof Number n) {
+            return BigDecimal.valueOf(n.doubleValue());
+        }
+        return BigDecimal.ZERO;
+    }
+
     private long count(Long tenantId, java.util.function.ToLongFunction<Long> query) {
         try {
             return query.applyAsLong(tenantId);
@@ -356,6 +402,16 @@ public class DashboardController {
     /** 把「按日聚合」的结果铺成与 categories 等长的序列，缺失日补 0。 */
     private List<BigDecimal> fillDaily(List<String> categories, LocalDate from,
                                        List<Map<String, Object>> rows, DateTimeFormatter fmt) {
+        return fillDaily(categories, from, rows, fmt, "amount");
+    }
+
+    /**
+     * 同 {@link #fillDaily(List, LocalDate, List, DateTimeFormatter)}，但取指定列。
+     *
+     * <p>合并趋势查询后一行里同时带 {@code amount} 与 {@code profit} 两列，需要各取各的。</p>
+     */
+    private List<BigDecimal> fillDaily(List<String> categories, LocalDate from,
+                                       List<Map<String, Object>> rows, DateTimeFormatter fmt, String valueKey) {
         List<BigDecimal> data = new ArrayList<>(Collections.nCopies(categories.size(), BigDecimal.ZERO));
         for (Map<String, Object> row : rows) {
             Object day = row.get("day");
@@ -368,8 +424,9 @@ public class DashboardController {
             }
             long idx = d.toEpochDay() - from.toEpochDay();
             if (idx >= 0 && idx < categories.size()) {
-                Object amount = row.get("amount");
-                data.set((int) idx, amount == null ? BigDecimal.ZERO : (BigDecimal) amount);
+                // 用 decimal() 而不是直接 (BigDecimal) 强转：JDBC 给回来的可能是别的 Number 实现，
+                // 强转一旦失配就是 ClassCastException ⇒ 整个趋势接口 500
+                data.set((int) idx, decimal(row, valueKey));
             }
             // 落在窗口外的行直接忽略（SQL 已限定区间，这里只是双保险）
         }

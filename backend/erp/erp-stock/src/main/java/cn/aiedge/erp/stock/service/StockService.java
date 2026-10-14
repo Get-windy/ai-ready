@@ -193,6 +193,17 @@ public interface StockService extends IService<Stock> {
     List<Stock> checkStockAlert();
 
     /**
+     * 库存预警**条数**（口径与 {@link #checkStockAlert()} 完全一致）。
+     *
+     * <p><b>为什么要单独开一个方法，而不是让调用方 size()</b>：{@code checkStockAlert()} 把命中行
+     * **连全部列**拉回 JVM 且**没有 LIMIT**（`QueryWrapper.lt(available_quantity, 阈值).eq(deleted,0)`），
+     * 而工作台只要一个数字 —— {@code DashboardController} 里那句 {@code checkStockAlert().size()}
+     * 在 2026-10-05 的日志里是 {@code /api/dashboard/stats} 占比可观的纯浪费。
+     * 计数交给 {@code COUNT(*)}，不要在应用层数行。</p>
+     */
+    long countStockAlerts();
+
+    /**
      * 根据产品ID查询库存汇总
      *
      * @param productId 产品ID

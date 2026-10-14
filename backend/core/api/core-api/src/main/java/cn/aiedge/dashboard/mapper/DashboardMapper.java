@@ -45,33 +45,58 @@ public interface DashboardMapper {
 
     // ══════════════════ 汇总 ══════════════════
 
-    /** 区间内销售出库额（发货口径，收入）。 */
-    @Select("SELECT COALESCE(SUM(i.line_amount), 0) "
+    /**
+     * 一次扫描算出「今日 / 昨日 / 本月」的销售额与毛利（5 个值）。
+     *
+     * <p><b>为什么合并</b>：此前由「查 3 次区间销售 + 查 2 次区间毛利」共 5 次独立往返完成，
+     * 而这 5 条 SQL 的 FROM / JOIN / WHERE 谓词**逐字相同**，只有聚合列与区间不同 ——
+     * 等于把同一张出库明细（dev 库 34.6 万行）反复 JOIN 了 5 遍。工作台首屏
+     * {@code /api/dashboard/stats} 因此在 2026-10-05 的日志里稳定 2.8~5.5s。
+     * 合并后是 1 次扫描 + 条件聚合，其余口径不变。</p>
+     *
+     * <p><b>为什么外层 WHERE 的下界要取 monthStart 与 yesterdayStart 的更早者</b>：
+     * 三个区间有 3 个不同下界，外层只能用一个下界兜住。若图省事直接写 {@code monthStart}，
+     * 那么每月 1 号（昨日落在上月）的「昨日销售额」会先被外层条件滤掉、恒为 0 ——
+     * 这正是合并这类条件聚合时最容易踩的错。故由调用方传入 {@code rangeStart = min(monthStart, yesterdayStart)}，
+     * 该跨月边界已用真实库逐值对账验证（2026-10-14）。</p>
+     *
+     * <p>用 {@code SUM(...) FILTER (WHERE ...)} 而非 {@code SUM(CASE WHEN ...)}：不匹配的行不进聚合、
+     * 结果为 NULL，语义更直白，也省掉 {@code ELSE 0}。</p>
+     */
+    @Select("SELECT "
+            + " COALESCE(SUM(i.line_amount)  FILTER (WHERE o.outbound_date >= #{todayStart}     AND o.outbound_date < #{tomorrowStart}), 0) AS \"todaySales\", "
+            + " COALESCE(SUM(i.line_amount)  FILTER (WHERE o.outbound_date >= #{yesterdayStart} AND o.outbound_date < #{todayStart}),     0) AS \"yesterdaySales\", "
+            + " COALESCE(SUM(i.line_amount)  FILTER (WHERE o.outbound_date >= #{monthStart}     AND o.outbound_date < #{tomorrowStart}), 0) AS \"monthSales\", "
+            + " COALESCE(SUM(i.gross_profit) FILTER (WHERE o.outbound_date >= #{todayStart}     AND o.outbound_date < #{tomorrowStart}), 0) AS \"todayProfit\", "
+            + " COALESCE(SUM(i.gross_profit) FILTER (WHERE o.outbound_date >= #{monthStart}     AND o.outbound_date < #{tomorrowStart}), 0) AS \"monthProfit\" "
             + "FROM erp_sale_outbound o "
             + "JOIN erp_sale_outbound_item i ON i.outbound_id = o.id AND i.deleted = 0 "
             + "WHERE o.tenant_id = #{tenantId} AND o.deleted = 0 AND o.status <> 12 "
-            + "  AND o.outbound_date >= #{start} AND o.outbound_date < #{end}")
-    BigDecimal sumSalesAmount(@Param("tenantId") Long tenantId,
-                              @Param("start") LocalDateTime start,
-                              @Param("end") LocalDateTime end);
+            + "  AND o.outbound_date >= #{rangeStart} AND o.outbound_date < #{tomorrowStart}")
+    Map<String, Object> sumSalesSnapshot(@Param("tenantId") Long tenantId,
+                                         @Param("rangeStart") LocalDateTime rangeStart,
+                                         @Param("todayStart") LocalDateTime todayStart,
+                                         @Param("yesterdayStart") LocalDateTime yesterdayStart,
+                                         @Param("tomorrowStart") LocalDateTime tomorrowStart,
+                                         @Param("monthStart") LocalDateTime monthStart);
 
-    /** 区间内销售毛利润（明细 gross_profit 合计；无成本的明细按 0 计）。 */
-    @Select("SELECT COALESCE(SUM(i.gross_profit), 0) "
-            + "FROM erp_sale_outbound o "
-            + "JOIN erp_sale_outbound_item i ON i.outbound_id = o.id AND i.deleted = 0 "
-            + "WHERE o.tenant_id = #{tenantId} AND o.deleted = 0 AND o.status <> 12 "
-            + "  AND o.outbound_date >= #{start} AND o.outbound_date < #{end}")
-    BigDecimal sumSalesGrossProfit(@Param("tenantId") Long tenantId,
-                                   @Param("start") LocalDateTime start,
-                                   @Param("end") LocalDateTime end);
-
-    /** 区间内采购订单额（口径同采购分析页：total_amount + 业务日期）。 */
-    @Select("SELECT COALESCE(SUM(o.total_amount), 0) FROM erp_purchase_order o "
+    /**
+     * 一次扫描算出「今日 / 昨日 / 本月」的采购订单额（口径同采购分析页：total_amount + 业务日期，
+     * 不额外过滤状态）。合并理由与 {@link #sumSalesSnapshot} 相同 —— 此前是 3 次独立往返。
+     */
+    @Select("SELECT "
+            + " COALESCE(SUM(o.total_amount) FILTER (WHERE o.order_date >= #{todayStart}     AND o.order_date < #{tomorrowStart}), 0) AS \"todayPurchase\", "
+            + " COALESCE(SUM(o.total_amount) FILTER (WHERE o.order_date >= #{yesterdayStart} AND o.order_date < #{todayStart}),     0) AS \"yesterdayPurchase\", "
+            + " COALESCE(SUM(o.total_amount) FILTER (WHERE o.order_date >= #{monthStart}     AND o.order_date < #{tomorrowStart}), 0) AS \"monthPurchase\" "
+            + "FROM erp_purchase_order o "
             + "WHERE o.tenant_id = #{tenantId} AND o.deleted = 0 "
-            + "  AND o.order_date >= #{start} AND o.order_date < #{end}")
-    BigDecimal sumPurchaseAmount(@Param("tenantId") Long tenantId,
-                                 @Param("start") LocalDateTime start,
-                                 @Param("end") LocalDateTime end);
+            + "  AND o.order_date >= #{rangeStart} AND o.order_date < #{tomorrowStart}")
+    Map<String, Object> sumPurchaseSnapshot(@Param("tenantId") Long tenantId,
+                                            @Param("rangeStart") LocalDateTime rangeStart,
+                                            @Param("todayStart") LocalDateTime todayStart,
+                                            @Param("yesterdayStart") LocalDateTime yesterdayStart,
+                                            @Param("tomorrowStart") LocalDateTime tomorrowStart,
+                                            @Param("monthStart") LocalDateTime monthStart);
 
     /** 区间内销售订单额（下单口径，用于「实订金额」指标；与"实销"是两回事）。 */
     @Select("SELECT COALESCE(SUM(o.total_amount), 0) FROM erp_sale_order o "
@@ -120,27 +145,24 @@ public interface DashboardMapper {
 
     // ══════════════════ 每日趋势 ══════════════════
 
-    /** 每日销售额；返回 [{day: LocalDate, amount: BigDecimal}]。 */
-    @Select("SELECT DATE(o.outbound_date) AS day, COALESCE(SUM(i.line_amount), 0) AS amount "
+    /**
+     * 每日销售额 + 毛利；返回 [{day: LocalDate, amount: BigDecimal, profit: BigDecimal}]。
+     *
+     * <p>合并理由：销售额与毛利的 FROM / JOIN / WHERE / GROUP BY / ORDER BY **逐字相同**，
+     * 只有聚合列不同 —— 此前是两次独立往返，把同一段出库明细扫两遍
+     * （{@code /api/dashboard/trend} 在 2026-10-05 的日志里 1.6s）。</p>
+     */
+    @Select("SELECT DATE(o.outbound_date) AS day, "
+            + "       COALESCE(SUM(i.line_amount), 0)  AS amount, "
+            + "       COALESCE(SUM(i.gross_profit), 0) AS profit "
             + "FROM erp_sale_outbound o "
             + "JOIN erp_sale_outbound_item i ON i.outbound_id = o.id AND i.deleted = 0 "
             + "WHERE o.tenant_id = #{tenantId} AND o.deleted = 0 AND o.status <> 12 "
             + "  AND o.outbound_date >= #{start} AND o.outbound_date < #{end} "
             + "GROUP BY DATE(o.outbound_date) ORDER BY day")
-    List<Map<String, Object>> selectDailySales(@Param("tenantId") Long tenantId,
-                                               @Param("start") LocalDateTime start,
-                                               @Param("end") LocalDateTime end);
-
-    /** 每日毛利；返回 [{day, amount}]。 */
-    @Select("SELECT o.outbound_date AS day, COALESCE(SUM(i.gross_profit), 0) AS amount "
-            + "FROM erp_sale_outbound o "
-            + "JOIN erp_sale_outbound_item i ON i.outbound_id = o.id AND i.deleted = 0 "
-            + "WHERE o.tenant_id = #{tenantId} AND o.deleted = 0 AND o.status <> 12 "
-            + "  AND o.outbound_date >= #{start} AND o.outbound_date < #{end} "
-            + "GROUP BY DATE(o.outbound_date) ORDER BY day")
-    List<Map<String, Object>> selectDailyGrossProfit(@Param("tenantId") Long tenantId,
-                                                     @Param("start") LocalDateTime start,
-                                                     @Param("end") LocalDateTime end);
+    List<Map<String, Object>> selectDailySalesAndProfit(@Param("tenantId") Long tenantId,
+                                                        @Param("start") LocalDateTime start,
+                                                        @Param("end") LocalDateTime end);
 
     /** 每日采购额；返回 [{day, amount}]。 */
     @Select("SELECT DATE(o.order_date) AS day, COALESCE(SUM(o.total_amount), 0) AS amount "

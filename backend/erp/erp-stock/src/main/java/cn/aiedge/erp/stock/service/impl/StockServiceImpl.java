@@ -552,6 +552,16 @@ public class StockServiceImpl extends ServiceImpl<StockMapper, Stock> implements
     }
 
     @Override
+    public long countStockAlerts() {
+        // 与 checkStockAlert() 同一谓词，只是不在应用层把整表命中行拉回来数数（见接口注释）。
+        // 不带 orderByAsc：计数用不上排序，带上反而可能诱使优化器多走一次排序。
+        QueryWrapper<Stock> queryWrapper = new QueryWrapper<>();
+        queryWrapper.lt("available_quantity", defaultLowStockThreshold)
+                .eq("deleted", 0);
+        return this.count(queryWrapper);
+    }
+
+    @Override
     public Stock getStockByProductId(Long productId) {
         QueryWrapper<Stock> queryWrapper = new QueryWrapper<>();
         queryWrapper.eq("product_id", productId)
