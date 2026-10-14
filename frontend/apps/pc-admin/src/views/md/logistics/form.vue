@@ -338,10 +338,12 @@ const routeId = computed(() => {
   return id ? String(id) : ''
 })
 const isEdit = computed(() => !!routeId.value)
-/** 证件组件绑定的往来单位 id（编辑态取路由 id；新增态保存后回填） */
-const certPartnerId = ref<number | undefined>(undefined)
+/** 证件组件绑定的往来单位 id（编辑态取路由 id；新增态保存后回填）。
+ *  雪花 ID 超过 JS 安全整数（2^53），这里必须原样透传字符串：Number(v) 会丢精度（...5408 → ...5400），
+ *  证件就会挂到不存在的往来单位上。（该组件 partnerId 的形参已是 number | string） */
+const certPartnerId = ref<number | string | undefined>(undefined)
 const certRef = ref<any>(null)
-watch(routeId, (v) => { certPartnerId.value = v ? Number(v) : undefined }, { immediate: true })
+watch(routeId, (v) => { certPartnerId.value = v || undefined }, { immediate: true })
 
 function createBranch(data?: Partial<BranchRow>): BranchRow {
   branchKeySeed += 1
@@ -371,7 +373,8 @@ async function generateCode() {
 // ═══ 编辑回填 ═══
 async function loadDetail(id: string) {
   try {
-    const detail: any = await partnerApi.getById(Number(id))
+    // 直接用路由给的字符串 id：Number() 会丢精度导致后端查不到
+    const detail: any = await partnerApi.getById(id)
     if (!detail) {
       message.error('物流公司不存在')
       return
@@ -388,7 +391,7 @@ async function loadDetail(id: string) {
     form.bankAddress = detail.bankAddress || ''
     form.bankAccount = detail.bankAccount || ''
 
-    const contacts: any = await partnerContactApi.getByPartner(Number(id))
+    const contacts: any = await partnerContactApi.getByPartner(id)
     const list: any[] = Array.isArray(contacts) ? contacts : []
     // 网点 = biz_party_contact 中该往来单位的记录（物流公司场景下联系人即网点）
     branches.value = list.length
@@ -406,7 +409,7 @@ async function loadDetail(id: string) {
 }
 
 // ═══ 保存 ═══
-async function saveBranches(partyId: number, previousIds: number[]) {
+async function saveBranches(partyId: number | string, previousIds: number[]) {
   const validBranches = branches.value.filter(b =>
     (b.contactName || '').trim() || (b.linkman || '').trim() || (b.phone || '').trim() || (b.detailAddress || '').trim(),
   )
@@ -467,16 +470,18 @@ async function handleSave() {
     }
 
     let previousIds: number[] = []
-    let partyId: number
+    let partyId: number | string
 
     if (isEdit.value) {
-      partyId = Number(routeId.value)
+      // 编辑态用路由里的字符串 id，不要 Number()（雪花 ID 超 2^53 会丢精度，更新会打到不存在的记录上）
+      partyId = routeId.value
       const contacts: any = await partnerContactApi.getByPartner(partyId).catch(() => [])
       previousIds = (Array.isArray(contacts) ? contacts : []).map((c: any) => c.id).filter(Boolean)
       await partnerApi.update(partyId, payload)
     } else {
       const created: any = await partnerApi.create(payload)
-      partyId = Number(created?.id || 0)
+      // 同 supplier/form.vue：id 全程保持字符串，Number() 会丢雪花 ID 精度
+      partyId = String(created?.id ?? '')
       if (!partyId) {
         message.error('保存失败：未获取到新建记录 ID')
         return

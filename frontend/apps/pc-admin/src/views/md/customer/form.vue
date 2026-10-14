@@ -788,8 +788,12 @@ const router = useRouter()
 const formRef = ref<FormInstance>()
 
 /** 编辑模式：?id= 命中时为编辑，否则为新增（对标双入口：列表/新增同页） */
-const editingId = computed<number>(() => Number(route.query.id || (route.params as any).id || 0))
-const isEdit = computed(() => editingId.value > 0)
+// 客户 id 是雪花 ID，后端 Long 全局序列化成 JSON 字符串；一旦 Number() 就会超出 JS 安全整数（2^53）
+// 丢精度（...5408 → ...5400），导致后端按 id 查不到记录、详情返回 null、表单全空，
+// 故 id 从路由取出起就保持字符串，一路透传给接口（只做类型判断，不做数值转换）。
+const editingId = computed<string>(() => String(route.query.id || (route.params as any).id || ''))
+// 等价于原来的 editingId > 0：非空且不是字面量 '0'
+const isEdit = computed(() => !!editingId.value && editingId.value !== '0')
 const saving = ref(false)
 const statusChecked = ref(true)
 const enablePriceTrack = ref(true)
@@ -810,9 +814,10 @@ const grades = ref<PartnerGrade[]>([])
 const users = ref<UserInfo[]>([])
 const warehouses = ref<WmsWarehouse[]>([])
 const contacts = ref<ContactRowData[]>([])
-const savedPartnerId = ref<number>()
+// 并存雪花 ID 的字符串原值，禁止 Number()，否则附件/证件会挂到丢精度的 id 上
+const savedPartnerId = ref<number | string>()
 /** 编辑模式已加载的客户 id（附件组件依赖） */
-const loadedPartnerId = ref<number>()
+const loadedPartnerId = ref<number | string>()
 const avatarUrl = ref('')
 const avatarFileInput = ref<HTMLInputElement>()
 const memberCardNo = ref('')
@@ -969,7 +974,8 @@ function buildPayload(): Record<string, any> {
   }
 }
 
-async function doSubmit(): Promise<number | null> {
+// 返回值保留字符串 id（雪花 ID 不能转数值），调用方按原样透传给接口
+async function doSubmit(): Promise<number | string | null> {
   try { await formRef.value?.validate() } catch { return null }
   try {
     if (isEdit.value) {
@@ -982,7 +988,7 @@ async function doSubmit(): Promise<number | null> {
 }
 
 /** 编辑模式：回填客户档案 */
-async function loadDetail(id: number) {
+async function loadDetail(id: number | string) {
   try {
     const d: any = await partnerApi.getById(id)
     if (!d) { message.warning('客户不存在'); return }
@@ -1077,7 +1083,7 @@ async function loadDetail(id: number) {
 
 /** 编辑模式：联系人增量同步（更新已有 / 新增 / 删除被移除的） */
 /** 联系人分区 → 独立联系人(人) + 关联(单位)：统一走 /erp/contact/link（按手机/姓名归并同一个人，幂等） */
-function contactLinkPayload(partnerId: number, c: any, isPrimary: number) {
+function contactLinkPayload(partnerId: number | string, c: any, isPrimary: number) {
   return {
     partyId: partnerId,
     contactId: c.contactId || undefined,
@@ -1097,7 +1103,7 @@ function contactLinkPayload(partnerId: number, c: any, isPrimary: number) {
   }
 }
 
-async function submitContacts(partnerId: number) {
+async function submitContacts(partnerId: number | string) {
   const ordered = [...contacts.value].sort((a, b) => (b.isDefault || 0) - (a.isDefault || 0))
   for (const c of ordered) {
     if (!c.contactName && !(c.contactPhone || c.mobile)) continue
@@ -1106,7 +1112,7 @@ async function submitContacts(partnerId: number) {
 }
 
 /** 编辑模式：先 upsert 全部（link 幂等），再解除被移除联系人与本单位的关联 */
-async function syncContactsOnEdit(partnerId: number) {
+async function syncContactsOnEdit(partnerId: number | string) {
   await submitContacts(partnerId)
   const existing: any = await partnerContactApi.getByPartner(partnerId).catch(() => [])
   const keep = new Set(contacts.value.filter(c => c.contactId || c.id).map(c => String(c.contactId || c.id)))
@@ -1118,14 +1124,14 @@ async function syncContactsOnEdit(partnerId: number) {
   }
 }
 
-async function submitRoles(partnerId: number) {
+async function submitRoles(partnerId: number | string) {
   const allRoles = ['CUSTOMER', ...otherRoleOptions.value.filter(o => o.checked).map(o => o.value)]
   for (const roleType of allRoles) {
     try { await partnerRoleApi.addRole(partnerId, roleType, roleType === 'CUSTOMER') } catch {}
   }
 }
 
-async function submitBankAccount(partnerId: number) {
+async function submitBankAccount(partnerId: number | string) {
   if (!bankName.value && !bankAccount.value) return
   try { await partnerBankAccountApi.create({ partnerId, accountName: form.partnerName, bankName: bankName.value, accountNo: bankAccount.value, isDefault: 1 }) } catch {}
 }

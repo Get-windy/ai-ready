@@ -404,7 +404,10 @@ export const partnerApi = {
   contactPage(params: Record<string, any>): Promise<PageResult<PartyContactRow>> {
     return request.get('/erp/md/customer/contact/page', params)
   },
-  getById(id: number): Promise<Partner> {
+  // 往来单位 id 是雪花 ID（后端 Long 已全局序列化为 JSON 字符串），
+  // 一旦经过 Number() 就会超出 JS 安全整数（2^53）丢精度，故签名一律放宽为 number | string，
+  // 由路由/接口拿到的原始字符串直接插值进 URL 路径。
+  getById(id: number | string): Promise<Partner> {
     return request.get(`/erp/md/customer/${id}`)
   },
   search(keyword: string, partnerType?: string): Promise<Partner[]> {
@@ -417,20 +420,20 @@ export const partnerApi = {
   create(data: Record<string, any>): Promise<Partner> {
     return request.post('/erp/md/customer', data)
   },
-  update(id: number, data: Record<string, any>): Promise<boolean> {
+  update(id: number | string, data: Record<string, any>): Promise<boolean> {
     return request.put(`/erp/md/customer/${id}`, data)
   },
-  updateStatus(id: number, status: string): Promise<boolean> {
+  updateStatus(id: number | string, status: string): Promise<boolean> {
     return request.put(`/erp/md/customer/${id}/status`, null, { params: { status } })
   },
-  delete(id: number): Promise<boolean> {
+  delete(id: number | string): Promise<boolean> {
     return request.delete(`/erp/md/customer/${id}`)
   },
   getNextSeq(prefix: string): Promise<{ seq: number }> {
     return request.get('/erp/md/customer/next-seq', { params: { prefix } })
   },
   /** 保存主联系人（表单「联系人」分区：联系人 / 联系电话 / 联系地址） */
-  savePrimaryContact(id: number, data: { contactPerson?: string; contactPhone?: string; address?: string }): Promise<boolean> {
+  savePrimaryContact(id: number | string, data: { contactPerson?: string; contactPhone?: string; address?: string }): Promise<boolean> {
     return request.put(`/erp/md/customer/${id}/primary-contact`, data)
   },
   /** 导出 Excel（真实 xlsx 流，与分页查询同口径） */
@@ -499,19 +502,20 @@ export interface PartyContact {
 }
 
 export const partnerContactApi = {
-  getByPartner(partyId: number): Promise<PartyContact[]> {
+  // 往来单位 id / 联系人 id 同为雪花 ID，签名放宽为 number | string（理由同 partnerApi.getById）
+  getByPartner(partyId: number | string): Promise<PartyContact[]> {
     return request.get(`/erp/partner/contacts/by-party/${partyId}`)
   },
   create(data: Partial<PartyContact>): Promise<boolean> {
     return request.post('/erp/partner/contacts', data)
   },
-  update(id: number, data: Partial<PartyContact>): Promise<boolean> {
+  update(id: number | string, data: Partial<PartyContact>): Promise<boolean> {
     return request.put(`/erp/partner/contacts/${id}`, data)
   },
-  delete(id: number): Promise<boolean> {
+  delete(id: number | string): Promise<boolean> {
     return request.delete(`/erp/partner/contacts/${id}`)
   },
-  setPrimary(id: number, partyId: number): Promise<boolean> {
+  setPrimary(id: number | string, partyId: number | string): Promise<boolean> {
     return request.put(`/erp/partner/contacts/${id}/primary`, null, { params: { partyId } })
   }
 }
@@ -542,7 +546,7 @@ export const partnerRoleApi = {
   delete(id: number): Promise<boolean> {
     return request.delete(`/erp/partner/roles/${id}`)
   },
-  addRole(partyId: number, roleType: string, isDefault?: boolean): Promise<boolean> {
+  addRole(partyId: number | string, roleType: string, isDefault?: boolean): Promise<boolean> {
     return request.post(`/erp/partner/roles/${partyId}/add`, { roleType, isDefault })
   },
   removeRole(partyId: number, roleId: number): Promise<boolean> {
@@ -586,7 +590,8 @@ export const partnerAddressApi = {
 // ── 银行账户 ──
 export interface PartnerBankAccount {
   id: number
-  partnerId: number
+  /** 往来单位 id：雪花 ID，可能是字符串（见 partnerApi.getById 注释） */
+  partnerId: number | string
   accountName: string
   bankName: string
   bankBranch: string
@@ -638,7 +643,8 @@ export const partnerTagApi = {
 // ── 附件 ──
 export interface PartnerAttachment {
   id: number
-  partnerId: number
+  /** 往来单位 id：雪花 ID，可能是字符串（见 partnerApi.getById 注释） */
+  partnerId: number | string
   fileName: string
   fileUrl: string
   fileSize: number
@@ -649,7 +655,7 @@ export interface PartnerAttachment {
 }
 
 export const partnerAttachmentApi = {
-  getByPartner(partnerId: number): Promise<PartnerAttachment[]> {
+  getByPartner(partnerId: number | string): Promise<PartnerAttachment[]> {
     return request.get(`/erp/partner/attachments/by-partner/${partnerId}`)
   },
   create(data: Partial<PartnerAttachment>): Promise<boolean> {

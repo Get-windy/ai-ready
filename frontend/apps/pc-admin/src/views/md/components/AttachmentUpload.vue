@@ -139,7 +139,9 @@ import { partnerAttachmentApi, type PartnerAttachment } from '@/api/erp/partner'
 import request from '@/utils/request'
 
 const props = defineProps<{
-  partnerId?: number
+  // 往来单位 id 是雪花 ID（后端 Long 序列化为字符串），只能原样透传给接口，不能 Number() 丢精度；
+  // 故与 CertUploadList 保持同一口径：number | string
+  partnerId?: number | string
   accept?: string
 }>()
 

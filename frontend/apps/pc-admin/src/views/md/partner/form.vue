@@ -374,8 +374,8 @@ const router = useRouter()
 const formRef = ref<FormInstance>()
 const attachmentRef = ref<any>(null)
 
-/** 编辑态主键：有值=编辑，无值=新增 */
-const partyId = ref<number | undefined>(undefined)
+/** 编辑态主键：有值=编辑，无值=新增。雪花 ID 用 string 承载，避免 Number() 丢精度（超 2^53） */
+const partyId = ref<number | string | undefined>(undefined)
 const certRef = ref<any>(null)
 const saving = ref(false)
 const statusChecked = ref(true)
@@ -494,7 +494,7 @@ function filterUser(input: string, option: any) {
 }
 
 // ═══ 编辑回填 ═══
-async function loadDetail(id: number) {
+async function loadDetail(id: number | string) {
   const data: any = await partnerApi.getById(id)
   if (!data) {
     message.error('其他往来单位不存在或已删除')
@@ -578,7 +578,8 @@ async function handleSave(andNew: boolean) {
       await partnerApi.update(id, payload as any)
     } else {
       const created: any = await partnerApi.create(payload as any)
-      id = Number(created?.id || 0)
+      // 同 supplier/form.vue：id 全程保持字符串，Number() 会丢雪花 ID 精度
+      id = String(created?.id ?? '')
       if (!id) {
         message.error('保存失败：未获取到新建单位 ID')
         return
@@ -649,8 +650,9 @@ function handleKeydown(e: KeyboardEvent) {
 onMounted(async () => {
   await loadCategories()
   await loadUsers()
-  const id = Number(route.query.id || route.params.id || 0)
-  if (id) {
+  // 雪花 ID 不能过 Number()：超出 2^53 会丢精度（...5408 → ...5400），详情接口就查不到记录
+  const id = String(route.query.id || route.params.id || '')
+  if (id && id !== '0') {
     await loadDetail(id)
   } else {
     form.partnerCode = await generatePartnerCodeAsync('partner')

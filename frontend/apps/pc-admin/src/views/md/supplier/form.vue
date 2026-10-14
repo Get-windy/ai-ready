@@ -438,7 +438,8 @@ const router = useRouter()
 const formRef = ref<FormInstance>()
 const attachmentRef = ref<any>(null)
 
-const partyId = ref<number | undefined>(undefined)
+// 主键是雪花 ID，后端 Long 序列化为字符串；用 string 承载以免 Number() 丢精度（超 2^53）
+const partyId = ref<number | string | undefined>(undefined)
 const certRef = ref<any>(null)
 const saving = ref(false)
 
@@ -592,7 +593,7 @@ async function checkDuplicateName(): Promise<boolean> {
 }
 
 // ═══ 编辑回填 ═══
-async function loadDetail(id: number) {
+async function loadDetail(id: number | string) {
   const data: any = await partnerApi.getById(id)
   if (!data) {
     message.error('供应商不存在或已删除')
@@ -675,7 +676,9 @@ async function handleSave() {
       await partnerApi.update(id, payload)
     } else {
       const created: any = await partnerApi.create(payload)
-      id = Number(created?.id || 0)
+      // 保持字符串：后端把 Long 序列化成字符串，Number() 会在超过 2^53 时丢精度
+      //（实测 ...5408 → ...5400），后续联系人/证件/角色就会挂到一个不存在的 id 上。
+      id = String(created?.id ?? '')
       if (!id) {
         message.error('保存失败：未获取到新建供应商 ID')
         return
@@ -714,8 +717,9 @@ function handleKeydown(e: KeyboardEvent) {
 onMounted(async () => {
   await loadCategories()
   await loadDupConfig()
-  const id = Number(route.query.id || route.params.id || 0)
-  if (id) {
+  // 雪花 ID 不能过 Number()：超出 2^53 会丢精度（...5408 → ...5400），详情接口就查不到记录
+  const id = String(route.query.id || route.params.id || '')
+  if (id && id !== '0') {
     await loadDetail(id)
   } else {
     form.partnerCode = await generatePartnerCodeAsync('supplier')
