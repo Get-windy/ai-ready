@@ -20,9 +20,11 @@
           ③ 字段收敛到后端 ContractCreateDTO 真实存在的列：去掉 signPerson/terms/contractNo
              等「填了也存不下来」的字段；已收/待收/状态为只读回显（后端维护）。
           ④ 客户由自由文本改 CRM 客户下拉（crmCustomerApi.dropdown，回写 customerId + customerName）。
-          ⑤ 保存/提交不再复用 useBasicForm（它在 update 时做 Number(editId)，而雪花 ID 超
+          ⑤ 保存/提交不再复用 useBasicForm（当时它在 update 时做 Number(editId)，而雪花 ID 超
              2^53 会精度失真；且注入的 status:1 会被 DTO 静默丢弃）——改为本页按字符串 ID
              直调 contractApi，且「提交」= 保存 + 调 /{id}/submit 真实进入待审批。
+             注：useBasicForm 的 Number(editId) 已修掉（id 全程按字符串透传），本页仍保持自持模式，
+             不复用 helper —— 因为 status:1 注入与 submit 语义差异依然存在。
       -->
       <BillFormPage
         :model-value="formData"

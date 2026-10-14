@@ -13,8 +13,12 @@ import type { BasicInfoField } from './types'
 
 export interface BasicFormApi {
   create: (data: any) => Promise<any>
-  update?: (id: number, data: any) => Promise<any>
-  getById?: (id: number) => Promise<any>
+  // id 必须允许 string：后端把 Java Long 全局序列化成 JSON 字符串，雪花 ID 有 19 位、
+  // 超出 JS 安全整数 2^53，一旦 Number() 立即丢精度（尾数被四舍五入），
+  // 请求会打到库里不存在的 id —— 表现为「保存成功」但实际 0 行更新、详情也查不到。
+  // 路由参数本身就是字符串，原样透传即可。
+  update?: (id: number | string, data: any) => Promise<any>
+  getById?: (id: number | string) => Promise<any>
 }
 
 export interface UseBasicFormOptions {
@@ -62,7 +66,8 @@ export function useBasicForm(options: UseBasicFormOptions) {
   })
 
   // ── 编辑模式：加载详情 ──
-  async function loadDetail(id: number) {
+  // id 用 string：雪花 ID 序列化为字符串，Number() 会丢精度导致查无此记录
+  async function loadDetail(id: number | string) {
     if (!api.getById) return
     try {
       const data = await api.getById(id)
@@ -92,8 +97,10 @@ export function useBasicForm(options: UseBasicFormOptions) {
     saving.value = true
     try {
       const editId = route.params.id || route.query.id
+      // 不做 Number(editId)：雪花 ID 是 19 位字符串，超 2^53 会丢精度打到不存在的 id。
+      // `as string` 仅为收窄 vue-router 对 params 的 `string | string[]` 声明，不做数值转换。
       if (effectiveMode.value === 'edit' && editId && api.update) {
-        await api.update(Number(editId), { ...formData })
+        await api.update(editId as string, { ...formData })
       } else {
         await api.create({ ...formData })
       }
@@ -113,8 +120,9 @@ export function useBasicForm(options: UseBasicFormOptions) {
     try {
       const payload = { ...formData, status: 1 }
       const editId = route.params.id || route.query.id
+      // 同上：id 保持字符串，Number() 会因超出 2^53 而丢精度
       if (effectiveMode.value === 'edit' && editId && api.update) {
-        await api.update(Number(editId), payload)
+        await api.update(editId as string, payload)
       } else {
         await api.create(payload)
       }
@@ -138,7 +146,8 @@ export function useBasicForm(options: UseBasicFormOptions) {
     document.addEventListener('keydown', handleKeydown)
     const editId = route.params.id || route.query.id
     if (editId && effectiveMode.value === 'edit') {
-      loadDetail(Number(editId))
+      // 传字符串 id：Number() 会丢精度，导致详情接口查不到该雪花 ID
+      loadDetail(editId as string)
     }
   })
 

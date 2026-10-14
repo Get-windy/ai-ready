@@ -95,7 +95,8 @@ export const customerApi = {
   /**
    * 获取客户详情
    */
-  getById(id: number): Promise<ApiResponse<CustomerInfo>> {
+  // id 允许 string：雪花 ID 序列化为字符串，Number() 会丢精度
+  getById(id: number | string): Promise<ApiResponse<CustomerInfo>> {
     return request.get(`/crm/customer/${id}`)
   },
 
@@ -109,7 +110,8 @@ export const customerApi = {
   /**
    * 更新客户
    */
-  update(id: number, data: Partial<CustomerInfo>): Promise<ApiResponse<boolean>> {
+  // id 允许 string：雪花 ID 序列化为字符串，Number() 会丢精度
+  update(id: number | string, data: Partial<CustomerInfo>): Promise<ApiResponse<boolean>> {
     return request.put(`/crm/customer/${id}`, data)
   },
 

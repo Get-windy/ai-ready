@@ -52,13 +52,15 @@ export const leadApi = {
   page(params: LeadQuery): Promise<PageResponse<Lead>> {
     return request.get('/crm/lead/page', params)
   },
-  getById(id: number): Promise<ApiResponse<Lead>> {
+  // id 允许 string：后端 Long 序列化为 JSON 字符串，雪花 ID 19 位超 2^53，
+  // Number() 会丢精度（详见 components/BillFormPage/useBasicForm.ts 注释）
+  getById(id: number | string): Promise<ApiResponse<Lead>> {
     return request.get(`/crm/lead/${id}`)
   },
   create(data: Partial<Lead>): Promise<ApiResponse<Lead>> {
     return request.post('/crm/lead', data)
   },
-  update(id: number, data: Partial<Lead>): Promise<ApiResponse<Lead>> {
+  update(id: number | string, data: Partial<Lead>): Promise<ApiResponse<Lead>> {
     return request.put(`/crm/lead/${id}`, data)
   },
   delete(id: number): Promise<ApiResponse<boolean>> {
@@ -109,13 +111,14 @@ export const opportunityApi = {
   page(params: OpportunityQuery): Promise<PageResponse<Opportunity>> {
     return request.get('/crm/opportunity/page', params)
   },
-  getById(id: number): Promise<ApiResponse<Opportunity>> {
+  // id 允许 string：雪花 ID 序列化为字符串，Number() 会丢精度
+  getById(id: number | string): Promise<ApiResponse<Opportunity>> {
     return request.get(`/crm/opportunity/${id}`)
   },
   create(data: Partial<Opportunity>): Promise<ApiResponse<Opportunity>> {
     return request.post('/crm/opportunity', data)
   },
-  update(id: number, data: Partial<Opportunity>): Promise<ApiResponse<Opportunity>> {
+  update(id: number | string, data: Partial<Opportunity>): Promise<ApiResponse<Opportunity>> {
     return request.put(`/crm/opportunity/${id}`, data)
   },
   updateStage(id: number, stage: number | string): Promise<ApiResponse<Opportunity>> {
@@ -161,13 +164,14 @@ export const contractApi = {
   page(params: ContractQuery): Promise<PageResponse<ContractItem>> {
     return request.get('/crm/contract/page', params)
   },
-  getById(id: number): Promise<ApiResponse<ContractItem>> {
+  // id 允许 string：雪花 ID 序列化为字符串，Number() 会丢精度（合同表单已按字符串直传）
+  getById(id: number | string): Promise<ApiResponse<ContractItem>> {
     return request.get(`/crm/contract/${id}`)
   },
   create(data: Partial<ContractItem>): Promise<ApiResponse<ContractItem>> {
     return request.post('/crm/contract', data)
   },
-  update(id: number, data: Partial<ContractItem>): Promise<ApiResponse<ContractItem>> {
+  update(id: number | string, data: Partial<ContractItem>): Promise<ApiResponse<ContractItem>> {
     return request.put(`/crm/contract/${id}`, data)
   },
   submitForApproval(id: number): Promise<ApiResponse<ContractItem>> {
