@@ -25,6 +25,7 @@ import org.springframework.util.StringUtils;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashMap;
@@ -101,7 +102,10 @@ public class ProductServiceImpl extends ServiceImpl<ProductMapper, Product> impl
 
         // 状态筛选
         if (StringUtils.hasText(status)) {
-            wrapper.eq("p.status", status);
+            // 前端口径是 ENABLED/DISABLED，而 erp_product.status 存的是 '1'/'0' —— 必须翻译。
+            // 不翻译的表现是**静默查不到**：列表传 status=ENABLED 时命中 0 行，
+            // 而库里 enabled 的行有 2199 条（2026-10-14 实测），界面上就是"筛选一下列表就空了"。
+            wrapper.eq("p.status", productStatusOf(status));
         }
 
         // 品牌筛选
@@ -634,7 +638,10 @@ public class ProductServiceImpl extends ServiceImpl<ProductMapper, Product> impl
     public boolean updateProductStatus(Long id, String status) {
         Product product = new Product();
         product.setId(id);
-        product.setStatus(status);
+        // 落库前归一成 '1'/'0'：否则前端传 ENABLED 就会写进一个非规范值，
+        // 与库里的 '1' 并存 —— 之后按 ENABLED 筛选（读侧已翻译成 '1'）就找不到它。
+        // 认不出来的值仍原样落库，不改写既有调用方的语义。
+        product.setStatus(productStatusOf(status));
         return updateById(product);
     }
 
@@ -662,7 +669,7 @@ public class ProductServiceImpl extends ServiceImpl<ProductMapper, Product> impl
         }
 
         if (StringUtils.hasText(status)) {
-            wrapper.eq("status", status);
+            wrapper.eq("status", productStatusOf(status));
         }
 
         if (StringUtils.hasText(brand)) {
@@ -709,7 +716,8 @@ public class ProductServiceImpl extends ServiceImpl<ProductMapper, Product> impl
         List<Product> batch = ids.stream().map(id -> {
             Product p = new Product();
             p.setId(id);
-            p.setStatus(status);
+            // 同 updateProductStatus：归一成 '1'/'0'，别把 ENABLED 这种前端口径写进库里
+            p.setStatus(productStatusOf(status));
             return p;
         }).collect(Collectors.toList());
         return updateBatchById(batch);
@@ -724,6 +732,29 @@ public class ProductServiceImpl extends ServiceImpl<ProductMapper, Product> impl
             case "ON_SHELF", "ON_SALE", "SHELF_ON", "上架" -> 1;
             case "OFF_SHELF", "OFF_SALE", "SHELF_OFF", "下架" -> 0;
             default -> null;
+        };
+    }
+
+    /**
+     * 前端状态口径（ENABLED / DISABLED）→ {@code erp_product.status} 的存储值（'1' / '0'）。
+     *
+     * <p>为什么需要翻译：前端一律用 ENABLED/DISABLED 表达启用停用，**这是全站约定**
+     * —— 客户模块专门做了一层转换（{@code MdCustomerController:1394}
+     * "status Integer → String (兼容前端 ENABLED/DISABLED)"，查询侧见同文件 :114 的
+     * {@code "ENABLED".equalsIgnoreCase(status) → 1}）。商品模块此前把 status 原样塞进
+     * {@code wrapper.eq}，于是 ENABLED 永远匹配不上库里存的 '1'。</p>
+     *
+     * <p>认不出来的一律原样传下去：直接传 '1'/'0' 的老调用方（以及将来可能出现的其它
+     * 状态码）行为不变，不做静默改写。</p>
+     */
+    private static String productStatusOf(String status) {
+        if (status == null) {
+            return null;
+        }
+        return switch (status.trim().toUpperCase()) {
+            case "ENABLED", "ENABLE", "ON", "1" -> "1";
+            case "DISABLED", "DISABLE", "OFF", "0" -> "0";
+            default -> status;
         };
     }
 
@@ -1478,23 +1509,45 @@ public class ProductServiceImpl extends ServiceImpl<ProductMapper, Product> impl
         return new ArrayList<>(distinct);
     }
 
-    private String parseLocalDateToStartOfDay(String dateString) {
+    /**
+     * 把 {@code yyyy-MM-dd} 解析成当日起点。
+     *
+     * <p><b>为什么必须返回 {@link LocalDateTime} 而不是 String</b>（2026-10-14 实测）：
+     * 原实现返回 {@code LocalDate.parse(s).atStartOfDay().toString()}，即字符串
+     * {@code "2026-10-08T00:00"}。它被塞进 {@code wrapper.ge("p.create_time", ...)} 后，
+     * MyBatis 按 **varchar** 绑定，而 {@code erp_product.create_time} 是 timestamp ——
+     * PostgreSQL 是强类型的，直接拒绝隐式转换：</p>
+     * <pre>
+     * PSQLException: 操作符不存在: timestamp without time zone &gt;= character varying
+     *     SQL: ... WHERE p.create_time &gt;= ? AND p.create_time &lt;= ?
+     * </pre>
+     * <p>表现是商品列表一带「创建时间」筛选就 **500**（不带该筛选时正常，所以静态读码很难发现）。
+     * 返回时间类型后 JDBC 绑的是 Timestamp，比较自然成立。</p>
+     */
+    private LocalDateTime parseLocalDateToStartOfDay(String dateString) {
         if (dateString == null || dateString.isEmpty()) {
             return null;
         }
         try {
-            return LocalDate.parse(dateString).atStartOfDay().toString();
+            return LocalDate.parse(dateString).atStartOfDay();
         } catch (Exception e) {
             throw new IllegalArgumentException("Invalid date format: " + dateString + ". Expected format: yyyy-MM-dd");
         }
     }
 
-    private String parseLocalDateToEndOfDay(String dateString) {
+    /**
+     * 把 {@code yyyy-MM-dd} 解析成当日终点（23:59:59）。
+     *
+     * <p>⚠️ 与 {@code create_time} 比较时用 {@code <=} 会漏掉 23:59:59.xxx 这类带小数秒的行
+     * （{@code create_time} 是带微秒的 timestamp）。本次只修类型、未改这个边界口径 ——
+     * 改成「{@code < 次日零点}」属于改查询语义，需单独确认后再动。</p>
+     */
+    private LocalDateTime parseLocalDateToEndOfDay(String dateString) {
         if (dateString == null || dateString.isEmpty()) {
             return null;
         }
         try {
-            return LocalDate.parse(dateString).atTime(23, 59, 59).toString();
+            return LocalDate.parse(dateString).atTime(23, 59, 59);
         } catch (Exception e) {
             throw new IllegalArgumentException("Invalid date format: " + dateString + ". Expected format: yyyy-MM-dd");
         }
