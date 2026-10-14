@@ -112,7 +112,13 @@
                 AND COALESCE(p.establish_time, p.create_time) &gt;= #{q.createTimeStart}
             </if>
             <if test="q.createTimeEnd != null">
-                AND COALESCE(p.establish_time, p.create_time) &lt;= #{q.createTimeEnd}
+                <!-- 结束日期按"含当天"理解 ⇒ 用 &lt; 次日零点，而不是 &lt;= 当日。
+                     q.createTimeEnd 是 LocalDate，MyBatis 会绑成**当天 00:00** ⇒ 直接
+                     `&lt;= #{...}` 会把整个结束日排除掉：前端默认的「最近 7 天」实际只看得到
+                     6 天，当天新建的一条都看不见（2026-10-14 实测：客户列表因此只显示 8 条）。
+                     同一功能的另一条路径 PartyServiceImpl:408 早就用了 plusDays(1)，这条漏了。 -->
+                AND COALESCE(p.establish_time, p.create_time)
+                    &lt; (#{q.createTimeEnd}::date + INTERVAL '1 day')
             </if>
             <if test="q.lastTradeStart != null">
                 AND p.last_trade_time &gt;= #{q.lastTradeStart}
