@@ -1581,6 +1581,18 @@ function getCellDisplayValue(col: DetailColumnConfig, record: any): string {
     return col.formatter(raw, record)
   }
 
+  // 记录自带的名称字段（显式 labelField，或按 `xxxId → xxxName` 推断）优先 ——
+  // 与**编辑态**的 getCellText 同一口径。
+  // ⚠️ 查看模式此前漏了这一步：主数据列（商品/客户/科目…）的 key 是 `xxxId`，
+  // 只做下面的 select 反查 ⇒ 单据一旦进只读，单元格就**直接渲染雪花 ID**。
+  // 这正是"商品名称是一串数字"的成因，而同一张单在草稿态（可编辑）显示却正常 ——
+  // 因为编辑态走的是带 labelField 兜底的 getCellText。
+  const ownLabelField = resolveLabelField(col, record)
+  if (ownLabelField) {
+    const ownName = record?.[ownLabelField]
+    if (ownName !== null && ownName !== undefined && String(ownName) !== '') return String(ownName)
+  }
+
   if (col.type === 'select' && (col.options || col.optionsField)) {
     const opt = resolveColumnOptions(col, record).find(o => String(o.value) === String(raw))
     return opt?.label || String(raw)
