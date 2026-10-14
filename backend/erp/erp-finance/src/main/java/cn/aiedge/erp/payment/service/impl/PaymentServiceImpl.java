@@ -268,6 +268,9 @@ public class PaymentServiceImpl extends ServiceImpl<PaymentMapper, Payment> impl
         if (status != null) {
             wrapper.eq(Payment::getStatus, status);
         }
+        // 无范围条件时全表导出：先 count 拦住超限，避免整表读进内存（阈值 50000，与全站 export 口径一致）
+        long exportCount = count(wrapper);
+        cn.aiedge.common.utils.BatchIds.requireInLimit(exportCount > Integer.MAX_VALUE ? Integer.MAX_VALUE : (int) exportCount);
         wrapper.orderByDesc(Payment::getCreateTime).orderByDesc(Payment::getId);
         return baseMapper.selectList(wrapper);
     }

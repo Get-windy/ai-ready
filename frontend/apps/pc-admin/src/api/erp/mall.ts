@@ -150,7 +150,7 @@ export interface ShopConfig {
   /** ① 允许注册账号 1=是 0=否（对标 EnableJoinApply / name=enable_join_apply） */
   enableJoinApply?: number
   /** ② 买家注册默认级别（必填，关联 `/erp/partner/grades` 的 `PartnerGrade.id`） */
-  regDefaultGradeId?: number
+  regDefaultGradeId?: number | string
   /** ③ 买家注册默认分类（必填；⚠️ 对标选项字典未实测，暂存原值字符串） */
   regDefaultCategory?: string
   /** ④ 买家账号注册审核 1=是 0=否（必填，对标取值 否(0)/是(1)） */
@@ -394,7 +394,7 @@ export interface ShopUserPageParams extends PageQuery {
   /** 注册时间(止) yyyy-MM-dd，含当日 23:59:59 */
   createTimeEnd?: string
   /** 归属分类ID（分类树选中项；根节点「全部客户」不传） */
-  categoryId?: number
+  categoryId?: number | string
   /** 客户级别ID（后端解析为级别名称后匹配 shop_user.customer_level） */
   gradeId?: number
   /** 是否显示停用：true/缺省=不过滤；false=只看启用 */
@@ -406,7 +406,7 @@ export interface ShopUserPageParams extends PageQuery {
  *
  * 部分更新语义：不提交的字段（undefined）不修改；String 传 '' 表示清空。
  * 「默认经手人 / 所属仓库 / 所属部门」为 id+name 成对提交：name 传 '' 时同时清空 id（取消归属）；
- * categoryId 为数值，仅支持改选、不支持清空（传 null/undefined 均视为不修改）。
+ * categoryId 为 id（后端 Long 序列化为字符串），仅支持改选、不支持清空（传 null/undefined 均视为不修改）。
  */
 export interface ShopUserUpdatePayload {
   nickname?: string
@@ -419,12 +419,13 @@ export interface ShopUserUpdatePayload {
   address?: string
   remark?: string
   customerLevel?: string
-  categoryId?: number
-  defaultHandlerId?: number | null
+  /** id 是后端 Long 的字符串形态，故用 number | string */
+  categoryId?: number | string
+  defaultHandlerId?: number | string | null
   defaultHandlerName?: string | null
-  warehouseId?: number | null
+  warehouseId?: number | string | null
   warehouseName?: string | null
-  deptId?: number | null
+  deptId?: number | string | null
   deptName?: string | null
 }
 
@@ -446,7 +447,7 @@ export const shopUserApi = {
     return request.put(`/erp/mall/admin/user/${id}/status`, null, { params: { status } })
   },
   /** 编辑买家账号（部分更新，返回更新后对象） */
-  update(id: number, data: ShopUserUpdatePayload): Promise<ApiResponse<ShopUser>> {
+  update(id: number | string, data: ShopUserUpdatePayload): Promise<ApiResponse<ShopUser>> {
     return request.put(`/erp/mall/admin/user/${id}`, data)
   },
   /** 删除买家账号（后端逻辑删除 deleted=1，非物理删除） */
@@ -925,11 +926,11 @@ export const mallOrderApi = {
     return request.post(`/erp/mall/admin/order/${id}/terminate`, { reason })
   },
   /** 批量审核 */
-  batchApprove(ids: number[]): Promise<ApiResponse<void>> {
+  batchApprove(ids: (number | string)[]): Promise<ApiResponse<void>> {
     return request.put('/erp/mall/admin/order/batch-approve', ids)
   },
   /** 批量发货 */
-  batchShip(ids: number[]): Promise<ApiResponse<void>> {
+  batchShip(ids: (number | string)[]): Promise<ApiResponse<void>> {
     return request.put('/erp/mall/admin/order/batch-ship', ids)
   },
   /** 统计卡（总订单数/GMV/客单价/退款率，真实聚合口径） */

@@ -239,7 +239,7 @@ const router = useRouter()
 const userStore = useUserStore()
 const currentUserName = computed(() => userStore?.userInfo?.nickname || userStore?.userInfo?.username || '')
 const currentUserId = computed(() => userStore?.userInfo?.id)
-const savedId = ref<number | undefined>(undefined)
+const savedId = ref<number | string | undefined>(undefined)
 
 // ═══ 盘点方式/盘点类型字典 ═══
 const CHECK_METHOD_MAP: Record<number, string> = { 1: '手工录入', 2: '扫码盘点', 3: '快速盘点' }
@@ -580,7 +580,7 @@ async function doProcess() {
   })
 }
 
-async function reloadDetail(id: number) {
+async function reloadDetail(id: number | string) {
   try {
     const res: any = await stockTakeApi.getById(id)
     const data = (res as any)?.data ?? res
@@ -903,8 +903,9 @@ onMounted(async () => {
   const id = route.query.id || route.params.id
   await loadOptions()
   if (id) {
-    savedId.value = Number(id)
-    const res: any = await stockTakeApi.getById(Number(id))
+    // 盘点单主键是后端 Long 的字符串形态（雪花ID 19 位），Number() 会丢精度导致后端查不到，原样透传
+    savedId.value = String(id)
+    const res: any = await stockTakeApi.getById(String(id))
     const data = (res as any)?.data ?? res
     if (data) {
       formData.id = data.id

@@ -1064,7 +1064,8 @@ function handleExport() {
 // ── 执行调拨 ──
 // 审批（仅待审批可用）：补上「记帐」串联失败后的续接入口
 function handleApprove() {
-  const id = Number(formData.id)
+  // 单据主键是后端 Long 的字符串形态（雪花ID 19 位），Number() 会丢精度导致后端查不到，原样透传
+  const id = formData.id
   if (!id) return
   Modal.confirm({
     title: '审批确认',
@@ -1084,7 +1085,7 @@ function handleApprove() {
 }
 
 function handleExecute() {
-  const id = Number(formData.id)
+  const id = formData.id
   if (!id) return
   Modal.confirm({
     title: '执行调拨',

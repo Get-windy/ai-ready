@@ -1791,7 +1791,8 @@ const batchApproving = ref(false)
 const batchShipping = ref(false)
 
 async function handleBatchApprove() {
-  const ids = checkedRecords.value.map(r => Number(r.id)).filter(id => !isNaN(id))
+  // 订单 id 为雪花 ID（19 位），Number() 会丢精度导致批量操作静默命中 0 行，故保持后端返回的字符串原样透传
+  const ids = checkedRecords.value.map(r => r.id)
   if (!ids.length) {
     message.warning('请先勾选要审核的订单')
     return
@@ -1811,7 +1812,7 @@ async function handleBatchApprove() {
 }
 
 async function handleBatchShip() {
-  const ids = checkedRecords.value.map(r => Number(r.id)).filter(id => !isNaN(id))
+  const ids = checkedRecords.value.map(r => r.id)
   if (!ids.length) {
     message.warning('请先勾选要发货的订单')
     return

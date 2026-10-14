@@ -417,7 +417,8 @@ async function createWithStatus(data: any) {
 
 async function updateWithStatus(id: number | string, data: any) {
   const { status, ...payload } = data
-  const saved: any = await taskApi.save({ ...payload, id: Number(id) })
+  // 主键 id 是雪花值，后端以字符串下发；Number() 会超出 JS 安全整数丢精度，原样透传
+  const saved: any = await taskApi.save({ ...payload, id })
   if (status >= 1 && Number(saved?.status) === 0 && saved?.id) {
     await taskApi.audit(saved.id)
   }
@@ -443,7 +444,7 @@ const {
     create: createWithStatus,
     update: updateWithStatus,
     getById: async (id: number | string) => {
-      const data: any = await taskApi.detail(Number(id))
+      const data: any = await taskApi.detail(id)
       return data || {}
     },
   },

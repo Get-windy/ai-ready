@@ -429,8 +429,9 @@ const pointsVxeColumns = [
 const loadSupplierDetail = async () => {
   loading.value = true; error.value = null
   try {
-    const id = Number(route.params.id)
-    if (isNaN(id)) { error.value = '无效的供应商ID'; return }
+    // 雪花 id 超出 JS 安全整数，Number() 会丢精度；保持字符串原样透传
+    const id = route.params.id as string
+    if (!id) { error.value = '无效的供应商ID'; return }
     supplier.value = await supplierApi.getById(id)
   } catch (err: any) {
     console.warn('[供应商] 获取详情失败', err)
@@ -442,24 +443,24 @@ const loadSupplierDetail = async () => {
 
 const loadPerformances = async () => {
   try {
-    const id = Number(route.params.id)
-    if (isNaN(id)) return
+    const id = route.params.id as string
+    if (!id) return
     performances.value = (await supplierApi.getPerformanceHistory(id)) || []
   } catch (err) { console.warn('[供应商] 加载绩效记录失败', err); performances.value = [] }
 }
 
 const loadInquiries = async () => {
   try {
-    const id = Number(route.params.id)
-    if (isNaN(id)) return
+    const id = route.params.id as string
+    if (!id) return
     inquiries.value = (await supplierApi.getInquiries(id)) || []
   } catch (err) { console.warn('[供应商] 加载询价记录失败', err); inquiries.value = [] }
 }
 
 const loadPointsRecords = async () => {
   try {
-    const id = Number(route.params.id)
-    if (isNaN(id)) return
+    const id = route.params.id as string
+    if (!id) return
     pointsRecords.value = (await supplierApi.getPointsRecords(id)) || []
   } catch (err) { console.warn('[供应商] 加载积分记录失败', err); pointsRecords.value = [] }
 }

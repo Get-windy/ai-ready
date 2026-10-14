@@ -798,7 +798,8 @@ async function handleCategoryOk() {
     const catPayload: Partial<PartnerCategory> = {
       categoryName: categoryForm.categoryName,
       categoryCode: categoryForm.categoryCode,
-      parentId: categoryForm.parentId ? Number(categoryForm.parentId) : undefined,
+      // 雪花 ID 超出 JS 安全整数（2^53），parentId 按字符串透传（分类适配器/接口均按字符串处理）
+      parentId: categoryForm.parentId ? categoryForm.parentId : undefined,
       sortOrder: categoryForm.sortOrder,
       categoryType: props.apiPartnerType,
     }

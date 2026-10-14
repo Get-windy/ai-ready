@@ -318,8 +318,8 @@ export const productApi = {
   batchUpdatePrices(items: { id: number; costPrice?: number; standardPrice?: number; wholesalePrice?: number }[]): Promise<boolean> {
     return request.put('/erp/product/batch-prices', { items })
   },
-  /** 批量更新商品状态 */
-  batchUpdateStatus(ids: number[], status: string): Promise<boolean> {
+  /** 批量更新商品状态（ids 是后端 Long 的字符串形态，故用 number | string） */
+  batchUpdateStatus(ids: (number | string)[], status: string): Promise<boolean> {
     return request.put('/erp/product/batch-status', { ids, status })
   },
   /** 批量删除商品 */

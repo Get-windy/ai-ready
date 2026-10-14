@@ -138,7 +138,8 @@ export const riderApi = {
   },
 
   /** 详情 */
-  getById(id: number): Promise<ApiResponse<DmsRider>> {
+  /** id 是后端 Long 的字符串形态，故用 number | string */
+  getById(id: number | string): Promise<ApiResponse<DmsRider>> {
     return request.get(`/dms/rider/${id}`)
   },
 
@@ -148,12 +149,12 @@ export const riderApi = {
   },
 
   /** 修改 */
-  update(id: number, data: Partial<DmsRider>): Promise<ApiResponse<DmsRider>> {
+  update(id: number | string, data: Partial<DmsRider>): Promise<ApiResponse<DmsRider>> {
     return request.put(`/dms/rider/${id}`, data)
   },
 
   /** 状态更新（PUT + body，后端做状态机与资质门控校验） */
-  updateStatus(id: number, status: number): Promise<ApiResponse<void>> {
+  updateStatus(id: number | string, status: number): Promise<ApiResponse<void>> {
     return request.put(`/dms/rider/${id}/status`, { status })
   },
 
@@ -163,7 +164,7 @@ export const riderApi = {
   },
 
   /** 审核（通过/拒绝 + 备注） */
-  approve(id: number, data: { verifyStatus: number; remark?: string }): Promise<ApiResponse<void>> {
+  approve(id: number | string, data: { verifyStatus: number; remark?: string }): Promise<ApiResponse<void>> {
     return request.post(`/dms/rider/${id}/approve`, data)
   },
 
@@ -173,7 +174,7 @@ export const riderApi = {
   },
 
   /** 删除（真实删除，替换原「假删除」） */
-  remove(id: number): Promise<ApiResponse<void>> {
+  remove(id: number | string): Promise<ApiResponse<void>> {
     return request.delete(`/dms/rider/${id}`)
   },
 

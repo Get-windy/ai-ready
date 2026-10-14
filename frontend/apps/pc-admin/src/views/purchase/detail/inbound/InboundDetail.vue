@@ -148,7 +148,8 @@ const getStatusType = (s?: number): any => ({ 0: 'default', 1: 'warning', 2: 'su
 
 const fetchDetail = async () => {
   loading.value = true; error.value = null
-  try { data.value = await inboundApi.getById(Number(route.params.id)) as any }
+  // 雪花 id 超出 JS 安全整数，Number() 会丢精度；原样字符串透传
+  try { data.value = await inboundApi.getById(route.params.id as string) as any }
   catch (err: any) { console.warn('[入库详情] 获取失败', err); error.value = err?.message || '获取详情失败' }
   finally { loading.value = false }
 }

@@ -981,7 +981,8 @@ function handleExport() {
 
 // ── 审批 ──
 function handleApprove() {
-  const id = Number(formData.id)
+  // 单据主键是后端 Long 的字符串形态（雪花ID 19 位），Number() 会丢精度导致后端查不到，原样透传
+  const id = formData.id
   if (!id) return
   Modal.confirm({
     title: '确认审核',
@@ -1002,7 +1003,7 @@ function handleApprove() {
 
 // ── 驳回 ──
 function handleReject() {
-  const id = Number(formData.id)
+  const id = formData.id
   if (!id) return
   let reason = ''
   Modal.confirm({
@@ -1025,7 +1026,7 @@ function handleReject() {
 
 // ── 记账 ──
 function handleComplete() {
-  const id = Number(formData.id)
+  const id = formData.id
   if (!id) return
   Modal.confirm({
     title: '记账确认',

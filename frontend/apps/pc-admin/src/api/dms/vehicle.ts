@@ -144,20 +144,21 @@ export const vehicleApi = {
     return request.get('/dms/vehicle/export', { params, responseType: 'blob' })
   },
 
-  getById(id: number) { return request.get(`/dms/vehicle/${id}`) },
+  /** id 是后端 Long 的字符串形态，故用 number | string */
+  getById(id: number | string) { return request.get(`/dms/vehicle/${id}`) },
 
   create(data: Partial<DmsVehicle>) { return request.post('/dms/vehicle', data) },
 
-  update(id: number, data: Partial<DmsVehicle>) { return request.put(`/dms/vehicle/${id}`, data) },
+  update(id: number | string, data: Partial<DmsVehicle>) { return request.put(`/dms/vehicle/${id}`, data) },
 
-  remove(id: number) { return request.delete(`/dms/vehicle/${id}`) },
+  remove(id: number | string) { return request.delete(`/dms/vehicle/${id}`) },
 
   /** 批量删除（原实现把 "1,2" 拼进 DELETE /{id}，类型转换必失败） */
   batchDelete(ids: (number | string)[]) { return request.post('/dms/vehicle/batch-delete', { ids }) },
 
   // ── 状态 / 人车绑定 ──
   /** 状态变更（状态机校验由后端执行） */
-  updateStatus(id: number, status: number) { return request.put(`/dms/vehicle/${id}/status`, { status }) },
+  updateStatus(id: number | string, status: number) { return request.put(`/dms/vehicle/${id}/status`, { status }) },
 
   /** 批量状态变更（批量启停 / 批量报废） */
   batchStatus(ids: (number | string)[], status: number) {
@@ -165,12 +166,12 @@ export const vehicleApi = {
   },
 
   /** 绑定配送员（人车一对一；body 携带 riderId，路径统一 /{id}/bind-rider） */
-  bindRider(id: number, data: { riderId: number; mileage?: number; remark?: string }) {
+  bindRider(id: number | string, data: { riderId: number; mileage?: number; remark?: string }) {
     return request.post(`/dms/vehicle/${id}/bind-rider`, data)
   },
 
   /** 解绑配送员（写交车里程） */
-  unbindRider(id: number, mileage?: number) {
+  unbindRider(id: number | string, mileage?: number) {
     return request.post(`/dms/vehicle/${id}/unbind-rider`, { mileage })
   },
 
@@ -178,7 +179,7 @@ export const vehicleApi = {
   bindingHistory(vehicleId: number) { return request.get(`/dms/vehicle/${vehicleId}/binding-history`) },
 
   /** 更新当前里程 */
-  updateMileage(id: number, mileage: number) { return request.put(`/dms/vehicle/${id}/mileage`, { mileage }) },
+  updateMileage(id: number | string, mileage: number) { return request.put(`/dms/vehicle/${id}/mileage`, { mileage }) },
 
   /** 待保养/证件到期提醒列表 */
   maintenanceDue(params: { pageNum?: number; pageSize?: number; warnKm?: number }) {
@@ -190,7 +191,7 @@ export const vehicleApi = {
 
   createMaintenance(data: Partial<DmsMaintenanceRecord>) { return request.post('/dms/vehicle/maintenance', data) },
 
-  deleteMaintenance(id: number) { return request.delete(`/dms/vehicle/maintenance/${id}`) },
+  deleteMaintenance(id: number | string) { return request.delete(`/dms/vehicle/maintenance/${id}`) },
 }
 
 // ── 车辆补能（加油/充电/加气/换电）─────────────────────────

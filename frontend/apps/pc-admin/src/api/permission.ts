@@ -24,7 +24,8 @@ export interface PermissionInfo {
 
 // 权限查询参数
 export interface PermissionQuery {
-  tenantId: number
+  /** tenantId 是后端 Long 的字符串形态，故用 number | string */
+  tenantId: number | string
   permissionName?: string
   permissionType?: number
   status?: number
@@ -65,7 +66,7 @@ export const permissionApi = {
   },
 
   // 获取权限详情
-  getById(id: number): Promise<ApiResponse<PermissionInfo>> {
+  getById(id: number | string): Promise<ApiResponse<PermissionInfo>> {
     return request.get(`/permission/${id}`)
   },
 
@@ -75,12 +76,12 @@ export const permissionApi = {
   },
 
   // 更新权限
-  update(id: number, data: Partial<PermissionInfo>): Promise<ApiResponse<void>> {
+  update(id: number | string, data: Partial<PermissionInfo>): Promise<ApiResponse<void>> {
     return request.put(`/permission/${id}`, data)
   },
 
   // 删除权限
-  delete(id: number): Promise<ApiResponse<void>> {
+  delete(id: number | string): Promise<ApiResponse<void>> {
     return request.delete(`/permission/${id}`)
   },
 
@@ -90,7 +91,7 @@ export const permissionApi = {
   },
 
   // 更新权限状态
-  updateStatus(id: number, status: number): Promise<ApiResponse<void>> {
+  updateStatus(id: number | string, status: number): Promise<ApiResponse<void>> {
     return request.put(`/permission/${id}/status`, null, { params: { status } })
   },
 

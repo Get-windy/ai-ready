@@ -42,30 +42,33 @@ public interface WmsBorrowOrderItemMapper extends BaseMapper<WmsBorrowOrderItem>
                 NULL                       AS "one_bill",
                 c.remark                   AS "customer_remark",
                 -- 台账统计（本期发生 = 单据日期落在 [dateStart, dateEnd]；库存结余 = 截至 dateEnd 的累计未还量）
-                COALESCE(SUM(CASE WHEN #{dateStart} IS NULL OR #{dateEnd} IS NULL
+                -- 日期参数一律 CAST：裸日期参数写在 IS NULL 里时 PG 推断不出类型（曾 500「无法确定参数 $1 的数据类型」）
+                -- ⚠️ 这条注释里**不能**出现 MyBatis 的占位符写法（即使写在 SQL 注释里也不行）：
+                --    MyBatis 是在原始字符串上扫占位符的，不认 SQL 注释，会当成真参数报 Parameter not found。
+                COALESCE(SUM(CASE WHEN CAST(#{dateStart} AS DATE) IS NULL OR CAST(#{dateEnd} AS DATE) IS NULL
                                     OR o.borrow_date BETWEEN CAST(#{dateStart} AS DATE) AND CAST(#{dateEnd} AS DATE)
                                   THEN oi.quantity ELSE 0 END), 0) AS "borrow_query_qty",
-                COALESCE(SUM(CASE WHEN #{dateStart} IS NULL OR #{dateEnd} IS NULL
+                COALESCE(SUM(CASE WHEN CAST(#{dateStart} AS DATE) IS NULL OR CAST(#{dateEnd} AS DATE) IS NULL
                                     OR o.borrow_date BETWEEN CAST(#{dateStart} AS DATE) AND CAST(#{dateEnd} AS DATE)
                                   THEN COALESCE(oi.amount,0) ELSE 0 END), 0) AS "borrow_query_amount",
-                COALESCE(SUM(CASE WHEN #{dateEnd} IS NULL OR o.borrow_date &lt;= CAST(#{dateEnd} AS DATE)
+                COALESCE(SUM(CASE WHEN CAST(#{dateEnd} AS DATE) IS NULL OR o.borrow_date &lt;= CAST(#{dateEnd} AS DATE)
                                   THEN (oi.quantity - COALESCE(oi.returned_quantity,0)) ELSE 0 END), 0) AS "borrow_stock_qty",
-                COALESCE(SUM(CASE WHEN #{dateEnd} IS NULL OR o.borrow_date &lt;= CAST(#{dateEnd} AS DATE)
+                COALESCE(SUM(CASE WHEN CAST(#{dateEnd} AS DATE) IS NULL OR o.borrow_date &lt;= CAST(#{dateEnd} AS DATE)
                                   THEN (oi.quantity - COALESCE(oi.returned_quantity,0)) * COALESCE(oi.price,0) ELSE 0 END), 0) AS "borrow_stock_amount",
                 COALESCE(SUM(CASE WHEN oi.quantity &gt; 0
-                                  AND ( #{dateEnd} IS NULL OR o.borrow_date &lt;= CAST(#{dateEnd} AS DATE) )
+                                  AND ( CAST(#{dateEnd} AS DATE) IS NULL OR o.borrow_date &lt;= CAST(#{dateEnd} AS DATE) )
                                   THEN COALESCE(oi.conversion_result,0) * (oi.quantity - COALESCE(oi.returned_quantity,0)) / oi.quantity ELSE 0 END), 0) AS "borrow_stock_conversion",
                 0 AS "borrow_stock_float",
-                COALESCE(SUM(CASE WHEN #{dateStart} IS NULL OR #{dateEnd} IS NULL
+                COALESCE(SUM(CASE WHEN CAST(#{dateStart} AS DATE) IS NULL OR CAST(#{dateEnd} AS DATE) IS NULL
                                     OR o.borrow_date BETWEEN CAST(#{dateStart} AS DATE) AND CAST(#{dateEnd} AS DATE)
                                   THEN COALESCE(oi.returned_quantity,0) ELSE 0 END), 0) AS "return_qty",
-                COALESCE(SUM(CASE WHEN #{dateStart} IS NULL OR #{dateEnd} IS NULL
+                COALESCE(SUM(CASE WHEN CAST(#{dateStart} AS DATE) IS NULL OR CAST(#{dateEnd} AS DATE) IS NULL
                                     OR o.borrow_date BETWEEN CAST(#{dateStart} AS DATE) AND CAST(#{dateEnd} AS DATE)
                                   THEN COALESCE(oi.returned_quantity,0) * COALESCE(oi.price,0) ELSE 0 END), 0) AS "return_amount",
-                COALESCE(SUM(CASE WHEN #{dateStart} IS NULL OR #{dateEnd} IS NULL
+                COALESCE(SUM(CASE WHEN CAST(#{dateStart} AS DATE) IS NULL OR CAST(#{dateEnd} AS DATE) IS NULL
                                     OR o.borrow_date BETWEEN CAST(#{dateStart} AS DATE) AND CAST(#{dateEnd} AS DATE)
                                   THEN COALESCE(oi.processed_purchase_quantity,0) ELSE 0 END), 0) AS "convert_qty",
-                COALESCE(SUM(CASE WHEN #{dateStart} IS NULL OR #{dateEnd} IS NULL
+                COALESCE(SUM(CASE WHEN CAST(#{dateStart} AS DATE) IS NULL OR CAST(#{dateEnd} AS DATE) IS NULL
                                     OR o.borrow_date BETWEEN CAST(#{dateStart} AS DATE) AND CAST(#{dateEnd} AS DATE)
                                   THEN COALESCE(oi.processed_purchase_quantity,0) * COALESCE(oi.price,0) ELSE 0 END), 0) AS "convert_amount"
             FROM wms_borrow_order o

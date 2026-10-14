@@ -271,10 +271,10 @@ async function doSync(pid: number | string) {
       const rc = remote.find(r => r.id === it.id)
       if (rc && (rc.fileName !== name || rc.fileUrl !== it.url)) {
         await partnerAttachmentApi.delete(it.id)
-        await partnerAttachmentApi.create({ partnerId: Number(pid), fileName: name, fileUrl: it.url, fileType: it.fileType, fileSize: it.fileSize, category: 'CERT' } as any)
+        await partnerAttachmentApi.create({ partnerId: pid, fileName: name, fileUrl: it.url, fileType: it.fileType, fileSize: it.fileSize, category: 'CERT' } as any)
       }
     } else {
-      await partnerAttachmentApi.create({ partnerId: Number(pid), fileName: name || '证件', fileUrl: it.url, fileType: it.fileType, fileSize: it.fileSize, category: 'CERT' } as any)
+      await partnerAttachmentApi.create({ partnerId: pid, fileName: name || '证件', fileUrl: it.url, fileType: it.fileType, fileSize: it.fileSize, category: 'CERT' } as any)
     }
   }
   pendingDeleteIds.value = []

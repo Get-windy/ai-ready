@@ -268,7 +268,8 @@ export const purchaseExchangeApi = {
   page(params: PurchaseExchangeQuery): Promise<ApiResponse<PageResponse<PurchaseExchange>>> {
     return request.get('/erp/purchase/exchange/page', params)
   },
-  getById(id: number): Promise<ApiResponse<PurchaseExchange>> {
+  // id 是后端 Long 的字符串形态，故用 number | string
+  getById(id: number | string): Promise<ApiResponse<PurchaseExchange>> {
     return request.get(`/erp/purchase/exchange/${id}`)
   },
   getItems(exchangeId: number): Promise<ApiResponse<PurchaseExchangeItem[]>> {
@@ -277,13 +278,13 @@ export const purchaseExchangeApi = {
   create(data: PurchaseExchangePayload): Promise<ApiResponse<PurchaseExchange>> {
     return request.post('/erp/purchase/exchange', data)
   },
-  update(id: number, data: PurchaseExchangePayload): Promise<ApiResponse<PurchaseExchange>> {
+  update(id: number | string, data: PurchaseExchangePayload): Promise<ApiResponse<PurchaseExchange>> {
     return request.put(`/erp/purchase/exchange/${id}`, data)
   },
   delete(id: number): Promise<ApiResponse<void>> {
     return request.delete(`/erp/purchase/exchange/${id}`)
   },
-  submit(id: number): Promise<ApiResponse<PurchaseExchange>> {
+  submit(id: number | string): Promise<ApiResponse<PurchaseExchange>> {
     return request.post(`/erp/purchase/exchange/${id}/submit`)
   },
   approve(id: number, remark?: string | { remark?: string; approved?: boolean }): Promise<ApiResponse<PurchaseExchange>> {

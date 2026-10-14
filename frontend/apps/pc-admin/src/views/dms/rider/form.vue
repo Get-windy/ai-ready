@@ -474,7 +474,8 @@ const router = useRouter()
 
 const editId = computed(() => {
   const id = route.params.id || route.query.id
-  return id ? Number(id) : null
+  // 骑手 id 是雪花值，后端以字符串下发；Number() 会丢精度，原样透传
+  return id ? String(id) : null
 })
 const isEdit = computed(() => editId.value != null)
 

@@ -96,6 +96,14 @@ public class SalesDetailQueryServiceImpl implements SalesDetailQueryService {
         LambdaQueryWrapper<SaleOutbound> headerWrapper = new LambdaQueryWrapper<>();
         headerWrapper.eq(SaleOutbound::getDeleted, 0);
         applyHeaderFilters(headerWrapper, dto);
+        // 先 count 再取表头：无日期条件时表头是全表扫描（dev 库 11.3 万行），
+        // 原先直接 selectList 会把整表实体读进内存、27 秒后才走到下面的上限判断 ——
+        // 这里把超限拦在取数之前，既快又不占内存
+        Long candidateDocs = outboundMapper.selectCount(headerWrapper);
+        if (candidateDocs != null && candidateDocs > MAX_CANDIDATE_DOCS) {
+            throw cn.aiedge.common.exception.BusinessException.badRequest("命中单据过多（" + candidateDocs
+                    + " 张，上限 " + MAX_CANDIDATE_DOCS + "），请先选择日期区间或补充筛选条件后再查询");
+        }
         List<SaleOutbound> headers = outboundMapper.selectList(headerWrapper);
         if (headers.isEmpty()) {
             return List.of();

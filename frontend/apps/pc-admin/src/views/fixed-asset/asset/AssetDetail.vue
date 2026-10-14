@@ -289,7 +289,8 @@ function formatAmount(v: any): string {
   return v != null ? '¥' + Number(v).toLocaleString('zh-CN', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : '¥0.00'
 }
 
-const assetId = ref(Number(route.params.id) || 0)
+// 资产 id 是雪花值，后端以字符串下发；Number() 会丢精度，原样透传
+const assetId = ref(String(route.params.id || ''))
 const assetData = ref<FixedAsset | null>(null)
 const loading = ref(false)
 const hasError = ref(false)

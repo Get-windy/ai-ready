@@ -102,7 +102,8 @@ const route = useRoute()
 const router = useRouter()
 const userStore = useUserStore()
 const currentUserName = computed(() => userStore.userInfo?.nickname || userStore.userInfo?.username || '系统')
-const idParam = Number(route.query.id || 0)
+// 单据 id 是雪花值，后端以字符串下发；Number() 会丢精度，原样透传
+const idParam = String(route.query.id || '')
 const editing = computed(() => !!idParam)
 
 const sourceTypeOptions = [
@@ -245,7 +246,7 @@ function handleCellChange(record: any, fieldKey: string, value: any) {
   }
 }
 
-async function loadDetails(taskId: number) { try { const list: any = await putawayApi.getDetails(taskId); formData.details = (Array.isArray(list) ? list : []).map((d: any) => ({ ...d, _key: `s${d.id}` })) } catch (e) { formData.details = [] } }
+async function loadDetails(taskId: number | string) { try { const list: any = await putawayApi.getDetails(taskId); formData.details = (Array.isArray(list) ? list : []).map((d: any) => ({ ...d, _key: `s${d.id}` })) } catch (e) { formData.details = [] } }
 async function saveDetails() {
   if (!formData.id) { message.warning('请先保存单据'); return }
   if (formData.details.some((r: any) => !r.productId)) { message.warning('明细行请选择商品'); return }

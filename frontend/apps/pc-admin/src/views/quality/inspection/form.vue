@@ -120,7 +120,8 @@ import { userPageConfigApi } from '@/api/erp'
 
 const router = useRouter()
 const route = useRoute()
-const editId = computed(() => route.query.id ? Number(route.query.id) : (route.params.id ? Number(route.params.id) : 0))
+// 雪花 id 超出 JS 安全整数，Number() 会丢精度；保持字符串原样透传（缺失时用空串表示新增）
+const editId = computed(() => route.query.id ? String(route.query.id) : (route.params.id ? String(route.params.id) : ''))
 const effectiveMode = computed(() => (editId.value ? 'edit' : 'create'))
 const saving = ref(false)
 const showFormConfig = ref(false)
@@ -426,11 +427,11 @@ onMounted(async () => {
   } else {
     // 从来源单据跳转（采购入库/收货/上架）时预填来源信息，打通质检孤岛
     if (route.query.bizType) formData.bizType = String(route.query.bizType)
-    if (route.query.bizId) formData.bizId = Number(route.query.bizId)
+    if (route.query.bizId) formData.bizId = route.query.bizId
     if (route.query.bizNo) formData.bizNo = String(route.query.bizNo)
-    if (route.query.productId) formData.productId = Number(route.query.productId)
+    if (route.query.productId) formData.productId = route.query.productId
     if (route.query.productName) formData.productName = String(route.query.productName)
-    if (route.query.warehouseId) formData.warehouseId = Number(route.query.warehouseId)
+    if (route.query.warehouseId) formData.warehouseId = route.query.warehouseId
     if (route.query.batchNo) formData.batchNo = String(route.query.batchNo)
     if (route.query.quantity) formData.quantity = Number(route.query.quantity)
     // 新建：预置一行空检验项目明细

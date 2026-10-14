@@ -671,7 +671,8 @@ async function handleCategorySave() {
     const payload: Partial<PartnerCategory> = {
       categoryName: categoryForm.categoryName,
       categoryCode: categoryForm.categoryCode,
-      parentId: categoryForm.parentId ? Number(categoryForm.parentId) : undefined,
+      // 雪花 ID 超出 JS 安全整数（2^53），parentId/categoryId 等外键一律按字符串透传，禁止 Number()
+      parentId: categoryForm.parentId ? categoryForm.parentId : undefined,
       sortOrder: categoryForm.sortOrder,
       categoryType: 'SUPPLIER',
     } as any
@@ -743,7 +744,7 @@ async function fetchList() {
     }
     if (String(selectedCategoryId.value) !== ROOT_CATEGORY_ID) {
       // 分类筛选：层次结构视图按父分类下钻，普通视图按所属分类过滤
-      params.categoryId = Number(selectedCategoryId.value)
+      params.categoryId = selectedCategoryId.value
     }
     const res: any = await partnerApi.page(params as any)
     tableData.value = res?.records || []
@@ -1001,7 +1002,7 @@ async function handleExport() {
       showAsCustomer: query.showAsCustomer || undefined,
     }
     if (String(selectedCategoryId.value) !== ROOT_CATEGORY_ID) {
-      params.categoryId = Number(selectedCategoryId.value)
+      params.categoryId = selectedCategoryId.value
     }
     const blob: any = await partnerApi.export(params)
     const url = window.URL.createObjectURL(new Blob([blob]))

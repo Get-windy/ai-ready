@@ -842,7 +842,8 @@ function handleFormSubmit() {
   // 清理空行
   cleanEmptyRows()
   // 信用额度校验（对标SAP/金蝶：超出信用额度时警告）
-  const editId = route.params.id ? Number(route.params.id) : undefined
+  // 雪花 id 超出 JS 安全整数，Number() 会丢精度；保持字符串原样透传
+  const editId = route.params.id ? String(route.params.id) : undefined
   const totalAmt = totalAmount.value
   const availCredit = formData.availableCredit || 0
   if (availCredit > 0 && totalAmt > availCredit) {
@@ -1056,7 +1057,7 @@ function handleProductSelectConfirm(products: any[]) {
 }
 
 async function handleAction(actionKey: string, _parentKey?: string) {
-  const editId = route.params.id ? Number(route.params.id) : undefined
+  const editId = route.params.id ? String(route.params.id) : undefined
   switch (actionKey) {
     case 'history':
       router.push('/sales/return-apply')

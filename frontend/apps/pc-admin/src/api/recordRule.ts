@@ -25,8 +25,8 @@ export interface RecordRule {
   active: boolean
   /** 是否全局规则（全局取交集，非全局按组取并集） */
   global: boolean
-  /** 适用组（角色）ID */
-  groupId?: number
+  /** 适用组（角色）ID（id 是后端 Long 的字符串形态，故用 number | string） */
+  groupId?: number | string
   groupName?: string
   /** 适用用户 ID */
   userId?: number
@@ -57,22 +57,22 @@ export const recordRuleApi = {
   },
 
   /** 更新规则 */
-  update(id: number, rule: Partial<RecordRule>): Promise<ApiResponse<RecordRule>> {
+  update(id: number | string, rule: Partial<RecordRule>): Promise<ApiResponse<RecordRule>> {
     return request.put(`/permission/record/${id}`, rule)
   },
 
   /** 删除规则 */
-  remove(id: number): Promise<ApiResponse<void>> {
+  remove(id: number | string): Promise<ApiResponse<void>> {
     return request.delete(`/permission/record/${id}`)
   },
 
   /** 启用规则 */
-  activate(id: number): Promise<ApiResponse<void>> {
+  activate(id: number | string): Promise<ApiResponse<void>> {
     return request.post(`/permission/record/${id}/activate`)
   },
 
   /** 停用规则 */
-  deactivate(id: number): Promise<ApiResponse<void>> {
+  deactivate(id: number | string): Promise<ApiResponse<void>> {
     return request.post(`/permission/record/${id}/deactivate`)
   }
 }

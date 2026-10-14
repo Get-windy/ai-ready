@@ -15,7 +15,8 @@ import type { PageResult } from '@/api/common'
 export interface HrPosition {
   id: number | string
   tenantId: number
-  deptId: number
+  /** deptId 是后端 Long 的字符串形态，故用 number | string */
+  deptId: number | string
   deptName?: string
   positionCode: string
   positionName: string

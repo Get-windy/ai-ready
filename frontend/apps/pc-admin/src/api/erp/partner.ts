@@ -3,11 +3,12 @@ import type { PageQuery, PageResult } from '@/api/erp'
 
 // ── 往来单位分类 ──
 export interface PartnerCategory {
-  id: number
+  /** id 是后端 Long 的字符串形态，故用 number | string */
+  id: number | string
   categoryCode: string
   categoryName: string
   categoryType: string
-  parentId: number
+  parentId: number | string
   categoryLevel: number
   sortOrder: number
   status: number
@@ -21,10 +22,10 @@ export const partnerCategoryApi = {
   create(data: Partial<PartnerCategory>): Promise<boolean> {
     return request.post('/erp/partner/categories', data)
   },
-  update(id: number, data: Partial<PartnerCategory>): Promise<boolean> {
+  update(id: number | string, data: Partial<PartnerCategory>): Promise<boolean> {
     return request.put(`/erp/partner/categories/${id}`, data)
   },
-  delete(id: number): Promise<boolean> {
+  delete(id: number | string): Promise<boolean> {
     return request.delete(`/erp/partner/categories/${id}`)
   }
 }
@@ -199,7 +200,7 @@ export const otherGradeApi = {
 
 // ── 往来单位主表 ──
 export interface Partner {
-  id: number
+  id: number | string
   partnerCode: string
   partnerName: string
   partnerShortName?: string
@@ -360,10 +361,10 @@ export interface PartyContactRow {
 
 /** 客户区域（区域管理子标签） */
 export interface CustomerRegion {
-  id: number
+  id: number | string
   regionCode: string
   regionName: string
-  parentId?: number
+  parentId?: number | string
   regionLevel?: number
   sortOrder?: number
   status?: number
@@ -393,7 +394,7 @@ export const customerRegionApi = {
 }
 
 export const partnerApi = {
-  page(params: PageQuery & { partnerType?: string; categoryId?: number; keyword?: string; showHierarchy?: boolean }): Promise<PageResult<Partner>> {
+  page(params: PageQuery & { partnerType?: string; categoryId?: number | string; keyword?: string; showHierarchy?: boolean }): Promise<PageResult<Partner>> {
     return request.get('/erp/md/customer/page', params)
   },
   /** 会员管理子标签分页（客户页 → 会员管理） */
@@ -475,7 +476,7 @@ export const partnerApi = {
 // ── 联系人 ──
 export interface PartyContact {
   id: number
-  partyId: number
+  partyId: number | string
   /** 联系人主数据 ID（关联表 contact_id；按往来单位查关联时由后端带出，客户表单据此解除关联） */
   contactId?: number | string
   /** 名称：客户/供应商场景=联系人姓名；网点场景=网点名称 */
@@ -557,7 +558,7 @@ export const partnerRoleApi = {
 // ── 地址 ──
 export interface PartnerAddress {
   id: number
-  partnerId: number
+  partnerId: number | string
   addressType: string
   province: string
   city: string
@@ -570,7 +571,7 @@ export interface PartnerAddress {
 }
 
 export const partnerAddressApi = {
-  getByPartner(partnerId: number): Promise<PartnerAddress[]> {
+  getByPartner(partnerId: number | string): Promise<PartnerAddress[]> {
     return request.get(`/erp/partner/addresses/by-partner/${partnerId}`)
   },
   create(data: Partial<PartnerAddress>): Promise<boolean> {
@@ -582,7 +583,7 @@ export const partnerAddressApi = {
   delete(id: number): Promise<boolean> {
     return request.delete(`/erp/partner/addresses/${id}`)
   },
-  setDefault(id: number, partnerId: number): Promise<boolean> {
+  setDefault(id: number | string, partnerId: number | string): Promise<boolean> {
     return request.put(`/erp/partner/addresses/${id}/default`, null, { params: { partnerId } })
   }
 }
@@ -601,7 +602,7 @@ export interface PartnerBankAccount {
 }
 
 export const partnerBankAccountApi = {
-  getByPartner(partnerId: number): Promise<PartnerBankAccount[]> {
+  getByPartner(partnerId: number | string): Promise<PartnerBankAccount[]> {
     return request.get(`/erp/partner/bank-accounts/by-partner/${partnerId}`)
   },
   create(data: Partial<PartnerBankAccount>): Promise<boolean> {
@@ -630,10 +631,11 @@ export const partnerTagApi = {
   list(): Promise<PartnerTag[]> {
     return request.get('/erp/partner/tags/list')
   },
-  getTagIds(partnerId: number): Promise<number[]> {
+  // 往来单位/标签 id 同为雪花 ID，签名放宽为 number | string
+  getTagIds(partnerId: number | string): Promise<number[]> {
     return request.get(`/erp/partner/tags/${partnerId}/ids`)
   },
-  attachTags(partnerId: number, tagIds: number[]): Promise<boolean> {
+  attachTags(partnerId: number | string, tagIds: (number | string)[]): Promise<boolean> {
     return request.post(`/erp/partner/tags/${partnerId}/attach`, tagIds, {
       headers: { 'Content-Type': 'application/json' }
     })

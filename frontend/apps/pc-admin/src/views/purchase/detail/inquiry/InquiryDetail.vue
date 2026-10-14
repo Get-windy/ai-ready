@@ -258,7 +258,8 @@ const isDraft = (v: any) => toStatusKey(v?.status) === 'DRAFT'
 
 const fetchDetail = async () => {
   loading.value = true; error.value = null
-  try { inquiry.value = await inquiryApi.getById(Number(route.params.id)) as any }
+  // 雪花 id 超出 JS 安全整数，Number() 会丢精度；原样字符串透传
+  try { inquiry.value = await inquiryApi.getById(route.params.id as string) as any }
   catch (err: any) { console.warn('[询价详情] 获取失败', err); error.value = err?.message || '获取详情失败' }
   finally { loading.value = false }
 }

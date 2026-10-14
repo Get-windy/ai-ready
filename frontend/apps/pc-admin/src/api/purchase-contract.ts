@@ -106,8 +106,8 @@ export const purchaseContractApi = {
     return request.get('/erp/purchase/contract/page', params)
   },
 
-  // 获取合同详情
-  get(id: number): Promise<ApiResponse<PurchaseContract>> {
+  // 获取合同详情（id 是后端 Long 的字符串形态，故用 number | string）
+  get(id: number | string): Promise<ApiResponse<PurchaseContract>> {
     return request.get(`/erp/purchase/contract/${id}`)
   },
 
@@ -127,39 +127,39 @@ export const purchaseContractApi = {
   },
 
   // 更新合同
-  update(id: number, data: Partial<PurchaseContract>): Promise<ApiResponse<void>> {
+  update(id: number | string, data: Partial<PurchaseContract>): Promise<ApiResponse<void>> {
     return request.put(`/erp/purchase/contract/${id}`, data)
   },
 
   // 删除合同
-  delete(id: number): Promise<ApiResponse<void>> {
+  delete(id: number | string): Promise<ApiResponse<void>> {
     return request.delete(`/erp/purchase/contract/${id}`)
   },
 
   // 提交审批
-  submit(id: number, reason: string): Promise<ApiResponse<PurchaseContract>> {
+  submit(id: number | string, reason: string): Promise<ApiResponse<PurchaseContract>> {
     return request.post(`/erp/purchase/contract/${id}/submit`, null, { params: { reason } })
   },
 
   // 审批合同
-  approve(id: number, approverId: number, comment: string, approved: boolean): Promise<ApiResponse<PurchaseContract>> {
+  approve(id: number | string, approverId: number | string, comment: string, approved: boolean): Promise<ApiResponse<PurchaseContract>> {
     return request.post(`/erp/purchase/contract/${id}/approve`, null, {
       params: { approverId, comment, approved }
     })
   },
 
   // 激活合同
-  activate(id: number): Promise<ApiResponse<PurchaseContract>> {
+  activate(id: number | string): Promise<ApiResponse<PurchaseContract>> {
     return request.post(`/erp/purchase/contract/${id}/activate`)
   },
 
   // 终止合同
-  terminate(id: number, reason: string): Promise<ApiResponse<PurchaseContract>> {
+  terminate(id: number | string, reason: string): Promise<ApiResponse<PurchaseContract>> {
     return request.post(`/erp/purchase/contract/${id}/terminate`, null, { params: { reason } })
   },
 
   // 归档合同
-  archive(id: number, archiveNo: string, reason: string): Promise<ApiResponse<PurchaseContract>> {
+  archive(id: number | string, archiveNo: string, reason: string): Promise<ApiResponse<PurchaseContract>> {
     return request.post(`/erp/purchase/contract/${id}/archive`, null, { params: { archiveNo, reason } })
   },
 

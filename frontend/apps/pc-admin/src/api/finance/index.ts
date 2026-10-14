@@ -47,14 +47,15 @@ export const accountSubjectApi = {
  */
 export const voucherApi = {
   getPage: (params: any) => request.get('/erp/finance/voucher/list', params),
-  getById: (id: number) => request.get(`/erp/finance/voucher/${id}`),
+  // id 是后端 Long 的字符串形态，故用 number | string
+  getById: (id: number | string) => request.get(`/erp/finance/voucher/${id}`),
   getByVoucherNo: (no: string) => request.get(`/erp/finance/voucher/no/${no}`),
   nextNo: () => request.get('/erp/finance/voucher/next-no'),
   create: (data: any) => request.post('/erp/finance/voucher', data),
-  update: (id: number, data: any) => request.put(`/erp/finance/voucher/${id}`, data),
-  audit: (id: number) => request.put(`/erp/finance/voucher/${id}/audit`),
-  post: (id: number) => request.put(`/erp/finance/voucher/${id}/post`),
-  reverse: (id: number, reason: string) => request.post(`/erp/finance/voucher/${id}/reverse`, { reason }),
+  update: (id: number | string, data: any) => request.put(`/erp/finance/voucher/${id}`, data),
+  audit: (id: number | string) => request.put(`/erp/finance/voucher/${id}/audit`),
+  post: (id: number | string) => request.put(`/erp/finance/voucher/${id}/post`),
+  reverse: (id: number | string, reason: string) => request.post(`/erp/finance/voucher/${id}/reverse`, { reason }),
   batchDelete: (ids: number[]) => request.delete('/erp/finance/voucher/batch', { data: ids })
 }
 
@@ -515,40 +516,40 @@ export const receiptApi = {
   getPage(params: any): Promise<ApiResponse<PageResponse<any>>> {
     return request.get('/erp/receipt/page', { params })
   },
-  getById(id: number): Promise<ApiResponse<any>> {
+  getById(id: number | string): Promise<ApiResponse<any>> {
     return request.get(`/erp/receipt/${id}`)
   },
   create(data: any): Promise<ApiResponse<any>> {
     return request.post('/erp/receipt', data)
   },
-  update(id: number, data: any): Promise<ApiResponse<any>> {
+  update(id: number | string, data: any): Promise<ApiResponse<any>> {
     return request.put(`/erp/receipt/${id}`, data)
   },
-  submit(id: number): Promise<ApiResponse<any>> {
+  submit(id: number | string): Promise<ApiResponse<any>> {
     return request.post(`/erp/receipt/${id}/submit`)
   },
-  approve(id: number, note?: string): Promise<ApiResponse<any>> {
+  approve(id: number | string, note?: string): Promise<ApiResponse<any>> {
     return request.post(`/erp/receipt/${id}/approve`, null, { params: { note } })
   },
-  reject(id: number, reason: string): Promise<ApiResponse<any>> {
+  reject(id: number | string, reason: string): Promise<ApiResponse<any>> {
     return request.post(`/erp/receipt/${id}/reject`, null, { params: { reason } })
   },
-  complete(id: number): Promise<ApiResponse<any>> {
+  complete(id: number | string): Promise<ApiResponse<any>> {
     return request.post(`/erp/receipt/${id}/complete`)
   },
-  cancel(id: number, reason: string): Promise<ApiResponse<any>> {
+  cancel(id: number | string, reason: string): Promise<ApiResponse<any>> {
     return request.post(`/erp/receipt/${id}/cancel`, null, { params: { reason } })
   },
   /**
    * 核销
    */
-  writeOff(id: number, amount: number): Promise<ApiResponse<any>> {
+  writeOff(id: number | string, amount: number): Promise<ApiResponse<any>> {
     return request.post(`/erp/receipt/${id}/write-off`, { amount })
   },
   /**
    * 完成核销（收款确认）
    */
-  completeVerify(id: number): Promise<ApiResponse<any>> {
+  completeVerify(id: number | string): Promise<ApiResponse<any>> {
     return request.post(`/erp/receipt/${id}/complete-verify`)
   },
   /**
@@ -587,40 +588,40 @@ export const paymentApi = {
   getPage(params: any): Promise<ApiResponse<PageResponse<any>>> {
     return request.get('/erp/payment/page', { params })
   },
-  getById(id: number): Promise<ApiResponse<any>> {
+  getById(id: number | string): Promise<ApiResponse<any>> {
     return request.get(`/erp/payment/${id}`)
   },
   create(data: any): Promise<ApiResponse<any>> {
     return request.post('/erp/payment', data)
   },
-  update(id: number, data: any): Promise<ApiResponse<any>> {
+  update(id: number | string, data: any): Promise<ApiResponse<any>> {
     return request.put(`/erp/payment/${id}`, data)
   },
-  submit(id: number): Promise<ApiResponse<any>> {
+  submit(id: number | string): Promise<ApiResponse<any>> {
     return request.post(`/erp/payment/${id}/submit`)
   },
-  approve(id: number, note?: string): Promise<ApiResponse<any>> {
+  approve(id: number | string, note?: string): Promise<ApiResponse<any>> {
     return request.post(`/erp/payment/${id}/approve`, null, { params: { note } })
   },
-  reject(id: number, reason: string): Promise<ApiResponse<any>> {
+  reject(id: number | string, reason: string): Promise<ApiResponse<any>> {
     return request.post(`/erp/payment/${id}/reject`, null, { params: { reason } })
   },
-  complete(id: number): Promise<ApiResponse<any>> {
+  complete(id: number | string): Promise<ApiResponse<any>> {
     return request.post(`/erp/payment/${id}/complete`)
   },
-  cancel(id: number, reason: string): Promise<ApiResponse<any>> {
+  cancel(id: number | string, reason: string): Promise<ApiResponse<any>> {
     return request.post(`/erp/payment/${id}/cancel`, null, { params: { reason } })
   },
   /**
    * 核销
    */
-  writeOff(id: number, amount: number): Promise<ApiResponse<any>> {
+  writeOff(id: number | string, amount: number): Promise<ApiResponse<any>> {
     return request.post(`/erp/payment/${id}/write-off`, { amount })
   },
   /**
    * 完成核销（付款确认）
    */
-  completeVerify(id: number): Promise<ApiResponse<any>> {
+  completeVerify(id: number | string): Promise<ApiResponse<any>> {
     return request.post(`/erp/payment/${id}/complete-verify`)
   },
   getStatistics(): Promise<ApiResponse<any>> {
@@ -1166,7 +1167,7 @@ export const otherIncomeApi = {
   getPageDetail(params: any): Promise<ApiResponse<PageResponse<any>>> {
     return request.get('/erp/finance/other-income-doc/page-detail', { params })
   },
-  getById(id: number): Promise<ApiResponse<any>> {
+  getById(id: number | string): Promise<ApiResponse<any>> {
     return request.get(`/erp/finance/other-income-doc/${id}`)
   },
   nextNo(): Promise<ApiResponse<string>> {
@@ -1175,13 +1176,13 @@ export const otherIncomeApi = {
   saveDraft(data: any): Promise<ApiResponse<any>> {
     return request.post('/erp/finance/other-income-doc/save-draft', data)
   },
-  update(id: number, data: any): Promise<ApiResponse<any>> {
+  update(id: number | string, data: any): Promise<ApiResponse<any>> {
     return request.put(`/erp/finance/other-income-doc/${id}`, data)
   },
-  confirm(id: number): Promise<ApiResponse<any>> {
+  confirm(id: number | string): Promise<ApiResponse<any>> {
     return request.post(`/erp/finance/other-income-doc/${id}/confirm`)
   },
-  remove(id: number): Promise<ApiResponse<any>> {
+  remove(id: number | string): Promise<ApiResponse<any>> {
     return request.delete(`/erp/finance/other-income-doc/${id}`)
   },
 }

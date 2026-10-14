@@ -397,6 +397,10 @@ public class VoucherServiceImpl implements VoucherService {
     public List<VoucherDTO> exportList(VoucherQuery query) {
         VoucherQuery q = query != null ? query : new VoucherQuery();
         LambdaQueryWrapper<Voucher> wrapper = buildWrapper(q);
+        // 不传日期等范围条件时是全表导出（dev 库 finance_voucher 20.8 万行），且每行还要再查一次
+        // 分录取数 = N+1：实测 30 秒不返回。先 count，把超限拦在逐条 toDTOWithItems 之前。
+        long total = voucherMapper.selectCount(wrapper);
+        cn.aiedge.common.utils.BatchIds.requireInLimit(total > Integer.MAX_VALUE ? Integer.MAX_VALUE : (int) total);
         wrapper.orderByDesc(Voucher::getVoucherDate).orderByDesc(Voucher::getId);
 
         List<Voucher> entities = voucherMapper.selectList(wrapper);

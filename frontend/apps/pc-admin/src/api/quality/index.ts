@@ -142,10 +142,11 @@ export const qualityInspectionApi = {
   create: (inspection: Partial<QualityInspection>) =>
     request.post<Result<QualityInspection>>('/quality/inspection', inspection),
 
-  update: (id: number, inspection: Partial<QualityInspection>) =>
+  // id 是后端 Long 的字符串形态，故用 number | string
+  update: (id: number | string, inspection: Partial<QualityInspection>) =>
     request.put<Result<QualityInspection>>(`/quality/inspection/${id}`, inspection),
 
-  complete: (id: number, params: { result: string; passQuantity: number; failQuantity: number; remark?: string }) =>
+  complete: (id: number | string, params: { result: string; passQuantity: number; failQuantity: number; remark?: string }) =>
     request.post<Result<void>>(`/quality/inspection/${id}/complete`, params),
 
   cancel: (id: number) =>
@@ -163,7 +164,7 @@ export const qualityInspectionApi = {
   page: (params: { pageNum: number; pageSize: number; bizType?: string; result?: string; excludeResult?: string; bizNo?: string; qualityNo?: string; productName?: string; inspectorName?: string; inspectionType?: string; status?: number; dateStart?: string; dateEnd?: string; keyword?: string }) =>
     request.get<Result<PageResult<QualityInspection>>>('/quality/inspection/page', { params }),
 
-  get: (id: number) =>
+  get: (id: number | string) =>
     request.get<Result<QualityInspection>>(`/quality/inspection/${id}`),
 
   listPending: (bizType?: string) =>

@@ -595,7 +595,7 @@ function handleStockDisplayHelp() {
  */
 const register = reactive({
   enableJoinApply: false,
-  regDefaultGradeId: undefined as number | undefined,
+  regDefaultGradeId: undefined as number | string | undefined,
   regDefaultCategory: '',
   /** 否(0)/是(1)，对标实测默认「是(1)」 */
   regAuditRequired: 1,
@@ -607,7 +607,8 @@ const REG_AUDIT_OPTIONS = [
   { label: '是', value: 1 },
 ]
 /** ② 买家注册默认级别选项：来自本系统**客户级别字典**（与「买家账号」「客户资料」同源） */
-const gradeOptions = ref<Array<{ label: string; value: number }>>([])
+// value 为级别 id（雪花 ID 为字符串），故放宽为 number | string
+const gradeOptions = ref<Array<{ label: string; value: number | string }>>([])
 const gradeLoading = ref(false)
 
 async function loadGradeOptions() {
@@ -617,7 +618,7 @@ async function loadGradeOptions() {
     const rows: any[] = Array.isArray(list) ? list : (list?.data ?? [])
     gradeOptions.value = (Array.isArray(rows) ? rows : [])
       .filter(g => g && g.id !== undefined && g.id !== null)
-      .map(g => ({ label: String(g.gradeName ?? g.gradeCode ?? g.id), value: Number(g.id) }))
+      .map(g => ({ label: String(g.gradeName ?? g.gradeCode ?? g.id), value: g.id }))
   } catch (e) {
     // 字典不可用时不阻断页面：置空 + 页面提示，保存时按必填校验拦截
     console.warn('[店铺设置] 客户级别字典获取失败（/erp/partner/grades）', e)
@@ -716,10 +717,11 @@ async function loadConfig() {
     //    历史自造列 enable_register / enable_auto_audit / register_agreement 不再参与本子项）──
     // ① 允许注册账号（库内 0/1 → boolean；新列无值时默认不勾选）
     register.enableJoinApply = bitToBool(cfg?.enableJoinApply, false)
-    // ② 买家注册默认级别（BIGINT → number；无值留空，由必填校验拦截）
+    // ② 买家注册默认级别（BIGINT → 原样字符串；无值留空，由必填校验拦截）
+    // 级别 id 为 bigint（雪花 ID）：原样透传后端字符串，Number() 会丢精度导致默认级别错乱
     register.regDefaultGradeId = (cfg?.regDefaultGradeId === null || cfg?.regDefaultGradeId === undefined)
       ? undefined
-      : Number(cfg.regDefaultGradeId)
+      : cfg.regDefaultGradeId
     // ③ 买家注册默认分类（⚠️ 对标选项字典未实测，存原值字符串）
     register.regDefaultCategory = cfg?.regDefaultCategory || ''
     // ④ 买家账号注册审核（库内 0/1，对标实测默认 是(1)）

@@ -316,7 +316,8 @@ function debounceClick(key: string, fn: (...args: any[]) => any) {
 
 const router = useRouter()
 const route = useRoute()
-const supplierId = (() => { const n = Number(route.params.id); return isNaN(n) ? null : n })()
+// 雪花 id 超出 JS 安全整数，Number() 会丢精度；保持字符串原样透传
+const supplierId = (route.params.id as string) || null
 
 interface SupplierForm {
   supplierCode: string

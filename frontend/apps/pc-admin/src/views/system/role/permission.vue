@@ -1478,16 +1478,18 @@ const permDiff = computed(() => {
  */
 async function loadPermissionMatrixData() {
   try {
-    const tenantIds: number[] = [0]
+    // tenantId 是后端 Long 序列化的字符串（雪花 ID 超 2^53），Number() 会丢精度，故保持原值；
+    // 0 是「平台级」的哨兵小整数，作为初始值保留
+    const tenantIds: Array<number | string> = [0]
     const roleTenantId = role.value?.tenantId
-    if (roleTenantId !== null && roleTenantId !== undefined && String(roleTenantId) !== '0') tenantIds.push(Number(roleTenantId))
+    if (roleTenantId !== null && roleTenantId !== undefined && String(roleTenantId) !== '0') tenantIds.push(roleTenantId)
     const pool: Array<{ id: string; code: string; name: string; moduleCode: string }> = []
     const seen = new Set<string>()
     // 权限池要全量（矩阵按它渲染）：单次 size=1000 在 maxLimit 收紧后会被静默截断成前 500 条，
     // 故逐页拉取后合并（单页 ≤500，MAX_PAGES 兜底防死循环）
     const PAGE_SIZE = 200
     const MAX_PAGES = 25
-    const fetchAllPermissions = async (tenantId: number) => {
+    const fetchAllPermissions = async (tenantId: number | string) => {
       const rows: any[] = []
       for (let page = 1; page <= MAX_PAGES; page++) {
         const res: any = await permissionApi.getPage({ tenantId, current: page, size: PAGE_SIZE })

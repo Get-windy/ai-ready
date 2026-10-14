@@ -186,6 +186,9 @@ public class PayableServiceImpl implements PayableService {
         if (StringUtils.hasText(status)) {
             wrapper.eq(Payable::getStatus, status);
         }
+        // 无范围条件时全表导出：先 count 拦住超限，避免整表读进内存（阈值 50000，与全站 export 口径一致）
+        long exportCount = payableMapper.selectCount(wrapper);
+        cn.aiedge.common.utils.BatchIds.requireInLimit(exportCount > Integer.MAX_VALUE ? Integer.MAX_VALUE : (int) exportCount);
         wrapper.orderByDesc(Payable::getCreateTime).orderByDesc(Payable::getId);
 
         List<Payable> entities = payableMapper.selectList(wrapper);

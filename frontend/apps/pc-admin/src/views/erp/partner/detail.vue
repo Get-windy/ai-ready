@@ -367,7 +367,8 @@ import PartnerTagsPanel from './components/PartnerTagsPanel.vue'
 const route = useRoute()
 const router = useRouter()
 
-const partnerId = computed(() => route.params.id ? Number(route.params.id) : 0)
+// 往来单位主键是后端 Long 的字符串形态（雪花ID 19 位），Number() 会丢精度导致详情加载不到，原样透传
+const partnerId = computed(() => (route.params.id ? String(route.params.id) : ''))
 const isNew = computed(() => !partnerId.value || route.path.includes('/create'))
 
 const loading = ref(false)

@@ -56,7 +56,8 @@ export const budgetTemplateApi = {
   delete(id: number): Promise<ApiResponse<void>> {
     return request.delete(`/erp/budget/template/${id}`)
   },
-  getById(id: number): Promise<ApiResponse<BudgetTemplate>> {
+  // id 是后端 Long 的字符串形态，故用 number | string
+  getById(id: number | string): Promise<ApiResponse<BudgetTemplate>> {
     return request.get(`/erp/budget/template/${id}`)
   },
   page(params: PageQuery): Promise<ApiResponse<PageResult<BudgetTemplate>>> {
@@ -159,23 +160,23 @@ export const annualBudgetApi = {
     return request.post('/erp/budget/annual/save', data)
   },
   /** 金标准：批量提交审批 */
-  batchSubmit(ids: number[]): Promise<ApiResponse<number>> {
+  batchSubmit(ids: (number | string)[]): Promise<ApiResponse<number>> {
     return request.post('/erp/budget/annual/batch-submit', { ids })
   },
   /** 金标准：批量审批通过 */
-  batchApprove(ids: number[], auditor?: { auditorId?: number | string; auditorName?: string; auditRemark?: string }): Promise<ApiResponse<number>> {
+  batchApprove(ids: (number | string)[], auditor?: { auditorId?: number | string; auditorName?: string; auditRemark?: string }): Promise<ApiResponse<number>> {
     return request.post('/erp/budget/annual/batch-approve', { ids, ...(auditor || {}) })
   },
   /** 金标准：批量驳回 */
-  batchReject(ids: number[], auditor?: { auditorId?: number | string; auditorName?: string; auditRemark?: string }): Promise<ApiResponse<number>> {
+  batchReject(ids: (number | string)[], auditor?: { auditorId?: number | string; auditorName?: string; auditRemark?: string }): Promise<ApiResponse<number>> {
     return request.post('/erp/budget/annual/batch-reject', { ids, ...(auditor || {}) })
   },
   /** 金标准：批量删除 */
-  batchDelete(ids: number[]): Promise<ApiResponse<number>> {
+  batchDelete(ids: (number | string)[]): Promise<ApiResponse<number>> {
     return request.post('/erp/budget/annual/batch-delete', { ids })
   },
   /** 金标准：记录打印次数 */
-  printDoc(id: number): Promise<ApiResponse<void>> {
+  printDoc(id: number | string): Promise<ApiResponse<void>> {
     return request.post(`/erp/budget/annual/${id}/print`)
   },
   submit(id: number): Promise<ApiResponse<AnnualBudget>> {

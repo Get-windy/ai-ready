@@ -1276,7 +1276,8 @@ async function handleBatchPrint() {
     message.warning('请先选择要打印的订单')
     return
   }
-  const ids = selectedRows.value.map(r => Number(r.id))
+  // 单据主键是后端 Long 序列化出的字符串（雪花ID 19 位），Number() 会丢精度导致 id 对不上，必须原样透传
+  const ids = selectedRows.value.map(r => r.id)
   const done = await printDocuments('sale', ids, '销售订单')
   if (!done) return
   try {
@@ -1294,7 +1295,7 @@ async function handlePrintSuccess() {
   printingIds.value = []
   if (ids.length) {
     try {
-      await saleOrderApi.batchPrint(ids.map(Number))
+      await saleOrderApi.batchPrint(ids)
     } catch (e) {
       console.warn('[销售订单] 打印次数回写失败', e)
     }
@@ -1347,7 +1348,7 @@ function handleBatchAuditPass() {
     content: `确定要审核通过 ${pendingRows.length} 条订单吗？`,
     onOk: async () => {
       try {
-        await saleOrderApi.batchApprove(pendingRows.map(r => Number(r.id)))
+        await saleOrderApi.batchApprove(pendingRows.map(r => r.id))
         message.success(`已审核通过 ${pendingRows.length} 条订单`)
         fetchData()
       } catch (e: any) {
@@ -1375,7 +1376,7 @@ function handleBatchPickComplete() {
         }
         const shipRows = selectedRows.value.filter((r: any) => !!r.warehouseId)
         for (const row of shipRows) {
-          await saleOrderApi.ship(Number(row.id), Number(row.warehouseId))
+          await saleOrderApi.ship(row.id, row.warehouseId)
         }
         message.success(`已完成 ${shipRows.length} 条订单发货`)
         fetchData()
@@ -1407,7 +1408,7 @@ async function confirmLogisticsRemark() {
     // 逐条订单添加物流备注
     const remark = logisticsRemarkText.value.trim()
     for (const row of selectedRows.value) {
-      await saleOrderApi.update(Number(row.id), { orderRemark: remark } as any)
+      await saleOrderApi.update(row.id, { orderRemark: remark } as any)
     }
     message.success(`已为 ${selectedRows.value.length} 条订单添加物流备注`)
     showLogisticsRemarkModal.value = false
@@ -1583,7 +1584,7 @@ async function confirmPayment() {
     return
   }
   try {
-    await saleOrderApi.payment(Number(paymentRecordId.value), paymentAmount.value)
+    await saleOrderApi.payment(paymentRecordId.value, paymentAmount.value)
     message.success('收款成功')
     paymentRecordVisible.value = false
     fetchData()

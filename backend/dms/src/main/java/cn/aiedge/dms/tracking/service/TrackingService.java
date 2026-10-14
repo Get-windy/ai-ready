@@ -1,6 +1,7 @@
 package cn.aiedge.dms.tracking.service;
 
 import cn.aiedge.base.config.MyBatisPlusConfig;
+import cn.aiedge.common.exception.BusinessException;
 import cn.aiedge.dms.common.enums.RiderTypeEnum;
 import cn.aiedge.dms.common.enums.TaskStatusEnum;
 import cn.aiedge.dms.common.enums.TrackingSourceEnum;
@@ -228,7 +229,9 @@ public class TrackingService {
     /** 按配送员取轨迹（含抽稀），供地图绘制/回放 */
     public List<TrackingVO> trackVO(Long riderId, String startTime, String endTime, Integer maxPoints) {
         if (riderId == null) {
-            throw new DmsBusinessException("配送员ID不能为空");
+            // 缺参属业务校验失败：DmsBusinessException(String) 默认 code=500，会被前端当作"系统异常"，
+            // 这里显式用 400，让 /api/dms/tracking/replay 缺 riderId 时返回可读的参数错误
+            throw BusinessException.badRequest("配送员ID不能为空");
         }
         LocalDateTime start = parseTime(startTime, true);
         LocalDateTime end = parseTime(endTime, false);

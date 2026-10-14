@@ -1225,7 +1225,8 @@ async function handleAction(actionKey: string) {
 
 // ── 审核 ──
 function handleApprove() {
-  const id = Number(formData.id)
+  // 数据库主键为雪花 id（19 位），超出 JS 安全整数，Number() 会丢精度导致动作打不中单据；全程字符串透传
+  const id = formData.id
   if (!id) return
   Modal.confirm({
     title: '确认审核',
@@ -1253,7 +1254,7 @@ function handleApprove() {
 
 // ── 驳回 ──
 function handleReject() {
-  const id = Number(formData.id)
+  const id = formData.id
   if (!id) return
   let reason = ''
   Modal.confirm({
@@ -1283,7 +1284,7 @@ function handleReject() {
 
 // ── 收货确认 ──
 function handleReceive() {
-  const id = Number(formData.id)
+  const id = formData.id
   if (!id) return
   Modal.confirm({
     title: '确认收货',
@@ -1309,7 +1310,7 @@ async function confirmQC() {
     message.warning('请选择质检结果')
     return
   }
-  const id = Number(formData.id)
+  const id = formData.id
   if (!id) return
   qcLoading.value = true
   try {
@@ -1327,7 +1328,7 @@ async function confirmQC() {
 
 // ── 入库确认 ──
 function handleConfirmWarehouse() {
-  const id = Number(formData.id)
+  const id = formData.id
   if (!id) return
   Modal.confirm({
     title: '入库确认',
@@ -1349,7 +1350,7 @@ function handleConfirmWarehouse() {
 
 // ── 完成 ──
 function handleComplete() {
-  const id = Number(formData.id)
+  const id = formData.id
   if (!id) return
   Modal.confirm({
     title: '完成入库单',
@@ -1374,7 +1375,7 @@ async function confirmReverse() {
     message.warning('请输入红冲原因')
     return
   }
-  const id = Number(formData.id)
+  const id = formData.id
   if (!id) return
   reverseLoading.value = true
   try {

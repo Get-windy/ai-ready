@@ -721,7 +721,8 @@ function goBack() { router.push('/purchase/cost-sharing') }
 // ═══ 初始化 ═══
 onMounted(async () => {
   await loadOptions()
-  const editId = route.query.id ? Number(route.query.id) : undefined
+  // 雪花 id 超出 JS 安全整数，Number() 会丢精度；原样字符串透传
+  const editId = route.query.id ? String(route.query.id) : undefined
   if (editId) {
     try {
       const res: any = await costSharingApi.getDetail(editId)

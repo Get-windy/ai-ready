@@ -91,7 +91,8 @@ export const orderPoolApi = {
   /** 台账分页（多条件） */
   page(params: OrderPoolQuery) { return request.get('/dms/order-pool/page', { params }) },
 
-  getById(id: number) { return request.get(`/dms/order-pool/${id}`) },
+  /** id 是后端 Long 的字符串形态，故用 number | string */
+  getById(id: number | string) { return request.get(`/dms/order-pool/${id}`) },
 
   /** 发布任务到池（批量；可同时开启竞价） */
   publish(data: { taskIds: number[]; deliveryFee?: number; bidStartPrice?: number; durationMinutes?: number }) {
@@ -99,23 +100,23 @@ export const orderPoolApi = {
   },
 
   /** 下架 */
-  offline(id: number, reason?: string) {
+  offline(id: number | string, reason?: string) {
     return request.post(`/dms/order-pool/${id}/offline`, null, { params: { reason } })
   },
 
   /** 开启竞价（待抢单 → 竞价中） */
-  enableBid(id: number, startPrice: number, durationMinutes: number) {
+  enableBid(id: number | string, startPrice: number, durationMinutes: number) {
     return request.post(`/dms/order-pool/${id}/enable-bid`, null, { params: { startPrice, durationMinutes } })
   },
 
   /** 关闭竞价（竞价中 → 待抢单；作废本次全部报价），返回作废条数 */
-  disableBid(id: number) { return request.post(`/dms/order-pool/${id}/disable-bid`) },
+  disableBid(id: number | string) { return request.post(`/dms/order-pool/${id}/disable-bid`) },
 
   /** 结算竞价（价低优先，同事务指派任务） */
-  settle(id: number) { return request.post(`/dms/order-pool/${id}/settle`) },
+  settle(id: number | string) { return request.post(`/dms/order-pool/${id}/settle`) },
 
   /** 强制分配（定向指派） */
-  forceAssign(id: number, data: { riderId: number; riderName?: string }) {
+  forceAssign(id: number | string, data: { riderId: number; riderName?: string }) {
     return request.post(`/dms/order-pool/${id}/force-assign`, data)
   },
 
@@ -123,20 +124,20 @@ export const orderPoolApi = {
   expireScan() { return request.post('/dms/order-pool/expire-scan') },
 
   /** 抢单 */
-  grab(id: number, data: { riderId: number; riderName?: string }) {
+  grab(id: number | string, data: { riderId: number; riderName?: string }) {
     return request.post(`/dms/order-pool/${id}/grab`, data)
   },
 
   /** 出价 */
-  bid(id: number, data: { riderId: number; riderName?: string; price: number }) {
+  bid(id: number | string, data: { riderId: number; riderName?: string; price: number }) {
     return request.post(`/dms/order-pool/${id}/bid`, data)
   },
 
   /** 竞价记录（价低优先） */
-  bidList(id: number): Promise<DmsBid[]> { return request.get(`/dms/order-pool/${id}/bid-list`) },
+  bidList(id: number | string): Promise<DmsBid[]> { return request.get(`/dms/order-pool/${id}/bid-list`) },
 
   /** 取消出价 */
-  cancelBid(id: number, data: { bidId: number; riderId: number }) {
+  cancelBid(id: number | string, data: { bidId: number; riderId: number }) {
     return request.post(`/dms/order-pool/${id}/cancel-bid`, data)
   },
 

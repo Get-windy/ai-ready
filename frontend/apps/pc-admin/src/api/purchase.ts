@@ -59,8 +59,8 @@ export const purchaseOrderApi = {
     return request.put(`/erp/purchase/order/${id}`, data)
   },
 
-  // 删除
-  delete(id: number): Promise<ApiResponse<void>> {
+  // 删除（id 是后端 Long 的字符串形态，故用 number | string）
+  delete(id: number | string): Promise<ApiResponse<void>> {
     return request.delete(`/erp/purchase/order/${id}`)
   },
 

@@ -1920,7 +1920,8 @@ async function handlePushFinanceOne(record: DmsPayment) {
   }
 }
 async function handlePushFinance() {
-  const ids = selectedRows.value.filter(r => r.status === 1).map(r => Number(r.id))
+  // 收款记录 id 是雪花值，后端以字符串下发；Number() 会丢精度，原样透传
+  const ids = selectedRows.value.filter(r => r.status === 1).map(r => r.id)
   if (!ids.length) {
     message.warning('请勾选「已支付」的收款记录')
     return

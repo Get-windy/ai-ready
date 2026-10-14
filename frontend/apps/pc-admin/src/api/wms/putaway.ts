@@ -49,10 +49,10 @@ export interface WmsPutawayDetail {
 export const putawayApi = {
   save(data: Partial<WmsPutawayTask>) { return request.post('/wms/putaway/save', data) },
   update(data: Partial<WmsPutawayTask>) { return request.post('/wms/putaway/update', data) },
-  getById(id: number) { return request.get(`/wms/putaway/${id}`) },
+  getById(id: number | string) { return request.get(`/wms/putaway/${id}`) },
   page(params: any) { return request.get('/wms/putaway/page', { params }) },
   pageDetail(params: any) { return request.get('/wms/putaway/page-detail', { params }) },
-  remove(id: number) { return request.delete(`/wms/putaway/${id}`) },
+  remove(id: number | string) { return request.delete(`/wms/putaway/${id}`) },
   /** 开始上架：POST /wms/putaway/start?taskId&userId&userName */
   startPutaway(taskId: number, userId?: number, userName?: string) {
     return request.post('/wms/putaway/start', null, { params: { taskId, userId, userName } })
@@ -62,7 +62,8 @@ export const putawayApi = {
     return request.post('/wms/putaway/confirm', null, { params: { taskId, userId, userName } })
   },
   /** 上架明细：GET /wms/putaway/details/{taskId} */
-  getDetails(taskId: number) { return request.get(`/wms/putaway/details/${taskId}`) },
+  /** taskId 是后端 Long 的字符串形态，故用 number | string */
+  getDetails(taskId: number | string) { return request.get(`/wms/putaway/details/${taskId}`) },
   /** 明细批量保存（仅待处理，先删后插）：POST /wms/putaway/detail/save，body {taskId, details} */
   saveDetails(taskId: number, details: Partial<WmsPutawayDetail>[]) {
     return request.post('/wms/putaway/detail/save', { taskId, details })

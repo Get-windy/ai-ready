@@ -115,12 +115,13 @@ async function fetchData() {
   try {
     // 池状态（决定「取消出价」是否可用）
     try {
-      const poolRes: any = await orderPoolApi.getById(Number(poolId))
+      const poolRes: any = await orderPoolApi.getById(poolId)
       const pool = poolRes?.data ?? poolRes
       poolStatus.value = pool?.poolStatus
     } catch { /* 池信息拿不到时不阻断竞价列表 */ }
     // 后端 /bid-list（价低优先返回），修复历史 /bids 路径不一致
-    const res: any = await orderPoolApi.bidList(Number(poolId))
+    // 订单池 id 是雪花值，后端以字符串下发；Number() 会丢精度，原样透传
+    const res: any = await orderPoolApi.bidList(poolId)
     const list: any[] = res?.data ?? res ?? []
     list.forEach((b, i) => { b.__rank = i + 1 })
     dataSource.value = list
@@ -134,7 +135,7 @@ async function fetchData() {
 
 async function handleCancelBid(record: any) {
   try {
-    await orderPoolApi.cancelBid(Number(poolId), { bidId: record.id, riderId: record.riderId })
+    await orderPoolApi.cancelBid(poolId, { bidId: record.id, riderId: record.riderId })
     message.success('已取消出价')
     fetchData()
   } catch (e: any) {

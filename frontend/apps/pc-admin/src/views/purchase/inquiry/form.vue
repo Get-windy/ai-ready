@@ -302,7 +302,8 @@ async function handleSave() {
   saving.value = true
   try {
     if (isEdit.value) {
-      await inquiryApi.update(Number(editId.value), buildPayload())
+      // 雪花 id 超出 JS 安全整数，Number() 会丢精度；editId 本就是字符串，原样透传
+      await inquiryApi.update(editId.value, buildPayload())
       message.success('保存成功')
     } else {
       await inquiryApi.create(buildPayload())

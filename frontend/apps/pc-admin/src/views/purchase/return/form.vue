@@ -923,7 +923,8 @@ async function handleAction(actionKey: string) {
 }
 
 function handleApprove() {
-  const id = Number(formData.id)
+  // 数据库主键为雪花 id（19 位），超出 JS 安全整数，Number() 会丢精度导致动作打不中单据；全程字符串透传
+  const id = formData.id
   if (!id) return
   Modal.confirm({
     title: '确认审核',
@@ -953,7 +954,7 @@ async function confirmReject() {
     message.warning('请输入驳回原因')
     return
   }
-  const id = Number(formData.id)
+  const id = formData.id
   if (!id) return
   rejectLoading.value = true
   try {
@@ -969,7 +970,7 @@ async function confirmReject() {
 }
 
 async function confirmComplete() {
-  const id = Number(formData.id)
+  const id = formData.id
   if (!id) return
   completeLoading.value = true
   try {

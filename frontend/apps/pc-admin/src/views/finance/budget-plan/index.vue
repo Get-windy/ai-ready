@@ -792,7 +792,8 @@ function handleClose(record: any) {
 
 // a-menu 的 @click 回调参数为 MenuInfo，其 key 类型是 Key（string | number）
 async function handleBatchAction({ key }: { key: string | number }) {
-  const ids = selectedRowKeys.value.map(k => Number(k))
+  // 单据 id 为雪花 ID（19 位），保持字符串透传，Number() 会丢精度导致批量操作静默 0 行
+  const ids = selectedRowKeys.value.map(k => k)
   if (ids.length === 0) {
     message.warning('请先选择单据')
     return

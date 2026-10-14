@@ -597,7 +597,8 @@ function buildPayload() {
     domain,
     global: form.global,
     description: form.description,
-    groupId: Number(props.roleId),
+    // roleId 是后端 Long 序列化出的字符串（雪花 ID 超 2^53），Number() 会丢精度，原样透传
+    groupId: props.roleId,
     active: true,
     permRead: form.perms.includes('read') ? 1 : 0,
     permWrite: form.perms.includes('write') ? 1 : 0,

@@ -622,7 +622,7 @@ async function handleExport() {
 }
 
 // ═══ 详情加载 ═══
-async function loadDetail(id: number) {
+async function loadDetail(id: number | string) {
   try {
     const res: any = await voucherApi.getById(id)
     if (!res) return
@@ -677,7 +677,7 @@ function handleError(error: Error) {
 }
 
 // 复制凭证：加载源凭证分录，重置为新建草稿（新单号）
-async function loadCopyOf(id: number) {
+async function loadCopyOf(id: number | string) {
   try {
     const res: any = await voucherApi.getById(id)
     if (!res) return
@@ -716,11 +716,12 @@ async function loadCopyOf(id: number) {
 onMounted(async () => {
   await Promise.all([loadOptions(), loadSubjects()])
   loadFormConfig()
-  const copyOfId = route.query.copyOf ? Number(route.query.copyOf) : undefined
-  const editId = route.query.id ? Number(route.query.id) : undefined
-  if (editId && editId > 0) {
+  // 单据 id 为雪花 ID（19 位）：保持路由上的原始字符串，Number() 会丢精度导致详情/复制打不开
+  const copyOfId = route.query.copyOf ? String(route.query.copyOf) : undefined
+  const editId = route.query.id ? String(route.query.id) : undefined
+  if (editId) {
     await loadDetail(editId)
-  } else if (copyOfId && copyOfId > 0) {
+  } else if (copyOfId) {
     await loadCopyOf(copyOfId)
   } else {
     // 新凭证：取下一单号 + 默认经手人/部门

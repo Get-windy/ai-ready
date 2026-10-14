@@ -361,7 +361,8 @@ export interface DeliveryRoutePoint {
 export interface DeliveryRoute {
   id: number
   routeCode: string
-  routeId?: number
+  /** 线路档案 ID（id 是后端 Long 的字符串形态，故用 number | string） */
+  routeId?: number | string
   routeName?: string
   routeType?: string
   routeTypeText?: string

@@ -54,13 +54,13 @@ export interface WmsReceiptDetail {
 export const receiptApi = {
   save(data: Partial<WmsReceiptTask>) { return request.post('/wms/receipt/save', data) },
   update(data: Partial<WmsReceiptTask>) { return request.post('/wms/receipt/update', data) },
-  getById(id: number) { return request.get(`/wms/receipt/${id}`) },
+  getById(id: number | string) { return request.get(`/wms/receipt/${id}`) },
   page(params: any) { return request.get('/wms/receipt/page', { params }) },
   /** 按明细分页查询：GET /wms/receipt/page-detail */
   pageDetail(params: any) { return request.get('/wms/receipt/page-detail', { params }) },
   /** 生成下一收货单号：GET /wms/receipt/next-no */
   nextNo() { return request.get('/wms/receipt/next-no') },
-  remove(id: number) { return request.delete(`/wms/receipt/${id}`) },
+  remove(id: number | string) { return request.delete(`/wms/receipt/${id}`) },
   /** 开始收货：POST /wms/receipt/start?taskId&userId&userName */
   startReceipt(taskId: number, userId?: number, userName?: string) {
     return request.post('/wms/receipt/start', null, { params: { taskId, userId, userName } })
@@ -74,7 +74,8 @@ export const receiptApi = {
     return request.post('/wms/receipt/cancel', null, { params: { taskId, reason: reason || 'PC端取消' } })
   },
   /** 收货明细：GET /wms/receipt/details/{taskId} */
-  getDetails(taskId: number) { return request.get(`/wms/receipt/details/${taskId}`) },
+  /** taskId 是后端 Long 的字符串形态，故用 number | string */
+  getDetails(taskId: number | string) { return request.get(`/wms/receipt/details/${taskId}`) },
   /** 明细批量保存（仅待处理，先删后插）：POST /wms/receipt/detail/save，body {taskId, details} */
   saveDetails(taskId: number, details: Partial<WmsReceiptDetail>[]) {
     return request.post('/wms/receipt/detail/save', { taskId, details })

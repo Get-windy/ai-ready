@@ -694,7 +694,8 @@ async function loadLocations() {
   if (!targetWarehouseId.value) return
   locationLoading.value = true
   try {
-    const list: any[] = await locationApi.listByWarehouse(Number(targetWarehouseId.value))
+    // 仓库 id 是雪花值，后端以字符串下发；Number() 会丢精度，原样透传
+    const list: any[] = await locationApi.listByWarehouse(targetWarehouseId.value)
     locationList.value = Array.isArray(list) ? list : []
   } catch (e) {
     console.error('[商品货位设置] 加载货位失败', e)

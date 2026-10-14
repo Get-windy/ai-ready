@@ -68,11 +68,12 @@ export const inquiryApi = {
   page(params: PageQuery): Promise<PageResult<PurchaseInquiry>> {
     return request.get('/erp/purchase/inquiry/page', params)
   },
-  getById(id: number) { return request.get(`/erp/purchase/inquiry/${id}`) },
+  // 后端主键/外键为 Java Long，JSON 中以字符串返回；故本次涉及的 id / 外键 id 形参统一放宽为 number | string，避免雪花 ID 精度丢失
+  getById(id: number | string) { return request.get(`/erp/purchase/inquiry/${id}`) },
   create(data: any) { return request.post('/erp/purchase/inquiry', data) },
-  update(id: number, data: any) { return request.put(`/erp/purchase/inquiry/${id}`, data) },
-  delete(id: number) { return request.delete(`/erp/purchase/inquiry/${id}`) },
-  send(id: number) { return request.post(`/erp/purchase/inquiry/${id}/send`) },
+  update(id: number | string, data: any) { return request.put(`/erp/purchase/inquiry/${id}`, data) },
+  delete(id: number | string) { return request.delete(`/erp/purchase/inquiry/${id}`) },
+  send(id: number | string) { return request.post(`/erp/purchase/inquiry/${id}/send`) },
 }
 
 // ── 采购入库 ──────────────────────────────────────────
@@ -112,22 +113,22 @@ export const inboundApi = {
   page(params: PageQuery): Promise<PageResult<PurchaseInbound>> {
     return request.get('/erp/purchase/inbound/page', params)
   },
-  getById(id: number) { return request.get(`/erp/purchase/inbound/${id}`) },
-  getItems(id: number): Promise<PurchaseInboundItem[]> { return request.get(`/erp/purchase/inbound/${id}/items`) },
-  listByOrder(orderId: number) { return request.get(`/erp/purchase/inbound/order/${orderId}`) },
+  getById(id: number | string) { return request.get(`/erp/purchase/inbound/${id}`) },
+  getItems(id: number | string): Promise<PurchaseInboundItem[]> { return request.get(`/erp/purchase/inbound/${id}/items`) },
+  listByOrder(orderId: number | string) { return request.get(`/erp/purchase/inbound/order/${orderId}`) },
   create(data: PurchaseInboundPayload) { return request.post('/erp/purchase/inbound', data) },
   /** 由采购订单生成入库单（雪花ID，按字符串透传避免精度丢失） */
   createFromOrder(orderId: number | string) { return request.post(`/erp/purchase/inbound/from-order/${orderId}`) },
-  update(id: number, data: PurchaseInboundPayload) { return request.put(`/erp/purchase/inbound/${id}`, data) },
-  delete(id: number) { return request.delete(`/erp/purchase/inbound/${id}`) },
-  submit(id: number) { return request.post(`/erp/purchase/inbound/${id}/submit`) },
-  approve(id: number, note?: string) { return request.post(`/erp/purchase/inbound/${id}/approve`, null, { params: { note } }) },
-  reject(id: number, reason: string) { return request.post(`/erp/purchase/inbound/${id}/reject`, null, { params: { reason } }) },
-  receive(id: number) { return request.post(`/erp/purchase/inbound/${id}/receive`) },
-  qualityCheck(id: number, result: string) { return request.post(`/erp/purchase/inbound/${id}/quality-check`, null, { params: { result } }) },
-  confirmWarehouse(id: number) { return request.post(`/erp/purchase/inbound/${id}/warehouse-confirm`) },
-  complete(id: number) { return request.post(`/erp/purchase/inbound/${id}/complete`) },
-  cancel(id: number, reason: string) { return request.post(`/erp/purchase/inbound/${id}/cancel`, null, { params: { reason } }) },
+  update(id: number | string, data: PurchaseInboundPayload) { return request.put(`/erp/purchase/inbound/${id}`, data) },
+  delete(id: number | string) { return request.delete(`/erp/purchase/inbound/${id}`) },
+  submit(id: number | string) { return request.post(`/erp/purchase/inbound/${id}/submit`) },
+  approve(id: number | string, note?: string) { return request.post(`/erp/purchase/inbound/${id}/approve`, null, { params: { note } }) },
+  reject(id: number | string, reason: string) { return request.post(`/erp/purchase/inbound/${id}/reject`, null, { params: { reason } }) },
+  receive(id: number | string) { return request.post(`/erp/purchase/inbound/${id}/receive`) },
+  qualityCheck(id: number | string, result: string) { return request.post(`/erp/purchase/inbound/${id}/quality-check`, null, { params: { result } }) },
+  confirmWarehouse(id: number | string) { return request.post(`/erp/purchase/inbound/${id}/warehouse-confirm`) },
+  complete(id: number | string) { return request.post(`/erp/purchase/inbound/${id}/complete`) },
+  cancel(id: number | string, reason: string) { return request.post(`/erp/purchase/inbound/${id}/cancel`, null, { params: { reason } }) },
   statistics() { return request.get('/erp/purchase/inbound/statistics') },
   /**
    * 状态机全表（状态 × 允许操作）—— 按钮显隐的**唯一来源**（与销售出库单同款样板）。
@@ -135,7 +136,7 @@ export const inboundApi = {
    */
   statusMachine() { return request.get('/erp/purchase/inbound/status-machine') },
   /** 单张单据的能力（详情/表单页用） */
-  capabilities(id: number) { return request.get(`/erp/purchase/inbound/${id}/capabilities`) },
+  capabilities(id: number | string) { return request.get(`/erp/purchase/inbound/${id}/capabilities`) },
 }
 
 // ── 采购费用分摊 ────────────────────────────────────────
@@ -184,12 +185,12 @@ export const costSharingApi = {
     return request.get('/erp/purchase/cost-sharing/page', params)
   },
   nextNo(): Promise<string> { return request.get('/erp/purchase/cost-sharing/next-no') },
-  getDetail(id: number): Promise<CostSharingDetail> {
+  getDetail(id: number | string): Promise<CostSharingDetail> {
     return request.get(`/erp/purchase/cost-sharing/${id}`)
   },
   create(data: CostSharingPayload) { return request.post('/erp/purchase/cost-sharing', data) },
-  complete(id: number) { return request.post(`/erp/purchase/cost-sharing/${id}/complete`) },
-  cancel(id: number) { return request.post(`/erp/purchase/cost-sharing/${id}/cancel`) },
+  complete(id: number | string) { return request.post(`/erp/purchase/cost-sharing/${id}/complete`) },
+  cancel(id: number | string) { return request.post(`/erp/purchase/cost-sharing/${id}/cancel`) },
 }
 
 // ── 采购退货 ──────────────────────────────────────────
@@ -239,20 +240,20 @@ export const purchaseReturnApi = {
     return request.get('/erp/purchase/return/page', params)
   },
   nextNo() { return request.get('/erp/purchase/return/next-no') },
-  getById(id: number) { return request.get(`/erp/purchase/return/${id}`) },
-  getItems(id: number): Promise<PurchaseReturnItem[]> { return request.get(`/erp/purchase/return/${id}/items`) },
-  listByOrder(orderId: number) { return request.get(`/erp/purchase/return/order/${orderId}`) },
+  getById(id: number | string) { return request.get(`/erp/purchase/return/${id}`) },
+  getItems(id: number | string): Promise<PurchaseReturnItem[]> { return request.get(`/erp/purchase/return/${id}/items`) },
+  listByOrder(orderId: number | string) { return request.get(`/erp/purchase/return/order/${orderId}`) },
   create(data: any) { return request.post('/erp/purchase/return', data) },
-  createFromOrder(orderId: number) { return request.post(`/erp/purchase/return/from-order/${orderId}`) },
-  update(id: number, data: any) { return request.put(`/erp/purchase/return/${id}`, data) },
-  delete(id: number) { return request.delete(`/erp/purchase/return/${id}`) },
-  submit(id: number) { return request.post(`/erp/purchase/return/${id}/submit`) },
-  approve(id: number, note?: string) { return request.post(`/erp/purchase/return/${id}/approve`, null, { params: { note } }) },
-  reject(id: number, reason: string) { return request.post(`/erp/purchase/return/${id}/reject`, null, { params: { reason } }) },
-  complete(id: number) { return request.post(`/erp/purchase/return/${id}/complete`) },
-  cancel(id: number, reason: string) { return request.post(`/erp/purchase/return/${id}/cancel`, null, { params: { reason } }) },
+  createFromOrder(orderId: number | string) { return request.post(`/erp/purchase/return/from-order/${orderId}`) },
+  update(id: number | string, data: any) { return request.put(`/erp/purchase/return/${id}`, data) },
+  delete(id: number | string) { return request.delete(`/erp/purchase/return/${id}`) },
+  submit(id: number | string) { return request.post(`/erp/purchase/return/${id}/submit`) },
+  approve(id: number | string, note?: string) { return request.post(`/erp/purchase/return/${id}/approve`, null, { params: { note } }) },
+  reject(id: number | string, reason: string) { return request.post(`/erp/purchase/return/${id}/reject`, null, { params: { reason } }) },
+  complete(id: number | string) { return request.post(`/erp/purchase/return/${id}/complete`) },
+  cancel(id: number | string, reason: string) { return request.post(`/erp/purchase/return/${id}/cancel`, null, { params: { reason } }) },
   statistics() { return request.get('/erp/purchase/return/statistics') },
-  batchPrint(params: { ids: number[]; template?: string }) { return request.post('/erp/purchase/return/batch-print', params) },
+  batchPrint(params: { ids: (number | string)[]; template?: string }) { return request.post('/erp/purchase/return/batch-print', params) },
   export(params: any) { return request.get('/erp/purchase/return/export', { params }) },
 }
 
@@ -504,17 +505,17 @@ export const saleReturnApi = {
   pageDetail(params: any): Promise<PageResult<SaleReturn>> {
     return request.get('/erp/sale/return/page-detail', params)
   },
-  getById(id: number) { return request.get(`/erp/sale/return/${id}`) },
+  getById(id: number | string) { return request.get(`/erp/sale/return/${id}`) },
   create(data: any) { return request.post('/erp/sale/return', data) },
-  update(id: number, data: any) { return request.put(`/erp/sale/return/${id}`, data) },
-  delete(id: number) { return request.delete(`/erp/sale/return/${id}`) },
-  submit(id: number) { return request.post(`/erp/sale/return/${id}/submit`) },
-  approve(id: number, note?: string) { return request.post(`/erp/sale/return/${id}/approve`, null, { params: { note } }) },
-  reject(id: number, reason: string) { return request.post(`/erp/sale/return/${id}/reject`, null, { params: { reason } }) },
-  complete(id: number) { return request.post(`/erp/sale/return/${id}/complete`) },
-  cancel(id: number, reason?: string) { return request.post(`/erp/sale/return/${id}/cancel`, null, { params: { reason } }) },
-  batchApprove(ids: number[], note?: string) { return request.post('/erp/sale/return/batch-approve', ids, { params: { note } }) },
-  getItems(id: number) { return request.get(`/erp/sale/return/${id}/items`) },
+  update(id: number | string, data: any) { return request.put(`/erp/sale/return/${id}`, data) },
+  delete(id: number | string) { return request.delete(`/erp/sale/return/${id}`) },
+  submit(id: number | string) { return request.post(`/erp/sale/return/${id}/submit`) },
+  approve(id: number | string, note?: string) { return request.post(`/erp/sale/return/${id}/approve`, null, { params: { note } }) },
+  reject(id: number | string, reason: string) { return request.post(`/erp/sale/return/${id}/reject`, null, { params: { reason } }) },
+  complete(id: number | string) { return request.post(`/erp/sale/return/${id}/complete`) },
+  cancel(id: number | string, reason?: string) { return request.post(`/erp/sale/return/${id}/cancel`, null, { params: { reason } }) },
+  batchApprove(ids: (number | string)[], note?: string) { return request.post('/erp/sale/return/batch-approve', ids, { params: { note } }) },
+  getItems(id: number | string) { return request.get(`/erp/sale/return/${id}/items`) },
   nextNo() { return request.get('/erp/sale/return/next-no') },
   export(params: any) { return request.get('/erp/sale/return/export', params) },
 }
@@ -746,12 +747,12 @@ export const stockTakeApi = {
   uncheckedProducts(params: PageQuery): Promise<PageResult<any>> {
     return request.get('/erp/stock/take/unchecked-products', params)
   },
-  getById(id: number) { return request.get(`/erp/stock/take/${id}`) },
-  getItems(id: number) { return request.get(`/erp/stock/take/${id}/items`) },
+  getById(id: number | string) { return request.get(`/erp/stock/take/${id}`) },
+  getItems(id: number | string) { return request.get(`/erp/stock/take/${id}/items`) },
   create(data: any) { return request.post('/erp/stock/take', data) },
-  update(id: number, data: any) { return request.put(`/erp/stock/take/${id}`, data) },
-  delete(id: number) { return request.delete(`/erp/stock/take/${id}`) },
-  process(id: number) { return request.post(`/erp/stock/take/${id}/process`) },
+  update(id: number | string, data: any) { return request.put(`/erp/stock/take/${id}`, data) },
+  delete(id: number | string) { return request.delete(`/erp/stock/take/${id}`) },
+  process(id: number | string) { return request.post(`/erp/stock/take/${id}/process`) },
 }
 
 // ── 库存调拨 ──────────────────────────────────────────
@@ -769,17 +770,17 @@ export const stockTransferApi = {
   nextNo(): Promise<string> {
     return request.get('/erp/stock/transfer/next-no')
   },
-  getById(id: number) { return request.get(`/erp/stock/transfer/${id}`) },
-  getItems(id: number) { return request.get(`/erp/stock/transfer/${id}/items`) },
+  getById(id: number | string) { return request.get(`/erp/stock/transfer/${id}`) },
+  getItems(id: number | string) { return request.get(`/erp/stock/transfer/${id}/items`) },
   create(data: any) { return request.post('/erp/stock/transfer', data) },
-  update(id: number, data: any) { return request.put(`/erp/stock/transfer/${id}`, data) },
-  delete(id: number) { return request.delete(`/erp/stock/transfer/${id}`) },
-  submit(id: number) { return request.post(`/erp/stock/transfer/${id}/submit`) },
-  approve(id: number, note?: string) { return request.post(`/erp/stock/transfer/${id}/approve`, null, { params: { note } }) },
-  reject(id: number, reason: string) { return request.post(`/erp/stock/transfer/${id}/reject`, null, { params: { reason } }) },
-  execute(id: number) { return request.post(`/erp/stock/transfer/${id}/execute`) },
-  cancel(id: number, reason?: string) { return request.post(`/erp/stock/transfer/${id}/cancel`, null, { params: { reason } }) },
-  batchDelete(ids: number[]) { return request.delete('/erp/stock/transfer/batch', { data: ids }) },
+  update(id: number | string, data: any) { return request.put(`/erp/stock/transfer/${id}`, data) },
+  delete(id: number | string) { return request.delete(`/erp/stock/transfer/${id}`) },
+  submit(id: number | string) { return request.post(`/erp/stock/transfer/${id}/submit`) },
+  approve(id: number | string, note?: string) { return request.post(`/erp/stock/transfer/${id}/approve`, null, { params: { note } }) },
+  reject(id: number | string, reason: string) { return request.post(`/erp/stock/transfer/${id}/reject`, null, { params: { reason } }) },
+  execute(id: number | string) { return request.post(`/erp/stock/transfer/${id}/execute`) },
+  cancel(id: number | string, reason?: string) { return request.post(`/erp/stock/transfer/${id}/cancel`, null, { params: { reason } }) },
+  batchDelete(ids: (number | string)[]) { return request.delete('/erp/stock/transfer/batch', { data: ids }) },
 }
 
 // ── 批次管理 ──────────────────────────────────────────
@@ -1174,37 +1175,37 @@ export const stockOverflowApi = {
   nextNo(): Promise<string> {
     return request.get('/erp/stock/overflow/next-no')
   },
-  getById(id: number): Promise<ApiResponse<StockOverflow>> {
+  getById(id: number | string): Promise<ApiResponse<StockOverflow>> {
     return request.get(`/erp/stock/overflow/${id}`)
   },
   create(data: StockOverflow): Promise<ApiResponse<StockOverflow>> {
     return request.post('/erp/stock/overflow', data)
   },
-  update(id: number, data: StockOverflow): Promise<ApiResponse<StockOverflow>> {
+  update(id: number | string, data: StockOverflow): Promise<ApiResponse<StockOverflow>> {
     return request.put(`/erp/stock/overflow/${id}`, data)
   },
-  delete(id: number): Promise<ApiResponse<void>> {
+  delete(id: number | string): Promise<ApiResponse<void>> {
     return request.delete(`/erp/stock/overflow/${id}`)
   },
-  submit(id: number): Promise<ApiResponse<void>> {
+  submit(id: number | string): Promise<ApiResponse<void>> {
     return request.post(`/erp/stock/overflow/${id}/submit`)
   },
-  approve(id: number, note?: string): Promise<ApiResponse<void>> {
+  approve(id: number | string, note?: string): Promise<ApiResponse<void>> {
     return request.post(`/erp/stock/overflow/${id}/approve`, null, { params: { note } })
   },
-  reject(id: number, reason: string): Promise<ApiResponse<void>> {
+  reject(id: number | string, reason: string): Promise<ApiResponse<void>> {
     return request.post(`/erp/stock/overflow/${id}/reject`, null, { params: { reason } })
   },
-  complete(id: number): Promise<ApiResponse<void>> {
+  complete(id: number | string): Promise<ApiResponse<void>> {
     return request.post(`/erp/stock/overflow/${id}/complete`)
   },
-  execute(id: number): Promise<ApiResponse<void>> {
+  execute(id: number | string): Promise<ApiResponse<void>> {
     return request.post(`/erp/stock/overflow/${id}/execute`)
   },
-  cancel(id: number, reason?: string): Promise<ApiResponse<void>> {
+  cancel(id: number | string, reason?: string): Promise<ApiResponse<void>> {
     return request.post(`/erp/stock/overflow/${id}/cancel`, null, { params: { reason } })
   },
-  getItems(id: number): Promise<ApiResponse<StockOverflowItem[]>> {
+  getItems(id: number | string): Promise<ApiResponse<StockOverflowItem[]>> {
     return request.get(`/erp/stock/overflow/${id}/items`)
   }
 }
@@ -1287,34 +1288,34 @@ export const stockCostAdjustApi = {
   nextNo(): Promise<string> {
     return request.get('/erp/stock/cost-adjust/next-no')
   },
-  getById(id: number): Promise<ApiResponse<StockCostAdjust>> {
+  getById(id: number | string): Promise<ApiResponse<StockCostAdjust>> {
     return request.get(`/erp/stock/cost-adjust/${id}`)
   },
   create(data: StockCostAdjust): Promise<ApiResponse<StockCostAdjust>> {
     return request.post('/erp/stock/cost-adjust', data)
   },
-  update(id: number, data: StockCostAdjust): Promise<ApiResponse<StockCostAdjust>> {
+  update(id: number | string, data: StockCostAdjust): Promise<ApiResponse<StockCostAdjust>> {
     return request.put(`/erp/stock/cost-adjust/${id}`, data)
   },
-  delete(id: number): Promise<ApiResponse<void>> {
+  delete(id: number | string): Promise<ApiResponse<void>> {
     return request.delete(`/erp/stock/cost-adjust/${id}`)
   },
-  submit(id: number): Promise<ApiResponse<void>> {
+  submit(id: number | string): Promise<ApiResponse<void>> {
     return request.post(`/erp/stock/cost-adjust/${id}/submit`)
   },
-  approve(id: number, note?: string): Promise<ApiResponse<void>> {
+  approve(id: number | string, note?: string): Promise<ApiResponse<void>> {
     return request.post(`/erp/stock/cost-adjust/${id}/approve`, null, { params: { note } })
   },
-  reject(id: number, reason: string): Promise<ApiResponse<void>> {
+  reject(id: number | string, reason: string): Promise<ApiResponse<void>> {
     return request.post(`/erp/stock/cost-adjust/${id}/reject`, null, { params: { reason } })
   },
-  execute(id: number): Promise<ApiResponse<void>> {
+  execute(id: number | string): Promise<ApiResponse<void>> {
     return request.post(`/erp/stock/cost-adjust/${id}/execute`)
   },
-  cancel(id: number, reason: string): Promise<ApiResponse<void>> {
+  cancel(id: number | string, reason: string): Promise<ApiResponse<void>> {
     return request.post(`/erp/stock/cost-adjust/${id}/cancel`, null, { params: { reason } })
   },
-  batchDelete(ids: number[]): Promise<ApiResponse<void>> {
+  batchDelete(ids: (number | string)[]): Promise<ApiResponse<void>> {
     return request.delete('/erp/stock/cost-adjust/batch', { data: ids })
   }
 }
@@ -1431,16 +1432,16 @@ export const stockOutApi = {
   nextNo(): Promise<string> {
     return request.get('/erp/stock/out/next-no')
   },
-  getById(id: number) { return request.get(`/erp/stock/out/${id}`) },
+  getById(id: number | string) { return request.get(`/erp/stock/out/${id}`) },
   create(data: any) { return request.post('/erp/stock/out', data) },
-  update(id: number, data: any) { return request.put(`/erp/stock/out/${id}`, data) },
-  delete(id: number) { return request.delete(`/erp/stock/out/${id}`) },
-  submit(id: number) { return request.post(`/erp/stock/out/${id}/submit`) },
-  approve(id: number, note?: string) { return request.post(`/erp/stock/out/${id}/approve`, null, { params: { note } }) },
-  reject(id: number, reason: string) { return request.post(`/erp/stock/out/${id}/reject`, null, { params: { reason } }) },
-  complete(id: number) { return request.post(`/erp/stock/out/${id}/complete`) },
-  cancel(id: number, reason?: string) { return request.post(`/erp/stock/out/${id}/cancel`, null, { params: { reason } }) },
-  getItems(id: number) { return request.get(`/erp/stock/out/${id}/items`) },
+  update(id: number | string, data: any) { return request.put(`/erp/stock/out/${id}`, data) },
+  delete(id: number | string) { return request.delete(`/erp/stock/out/${id}`) },
+  submit(id: number | string) { return request.post(`/erp/stock/out/${id}/submit`) },
+  approve(id: number | string, note?: string) { return request.post(`/erp/stock/out/${id}/approve`, null, { params: { note } }) },
+  reject(id: number | string, reason: string) { return request.post(`/erp/stock/out/${id}/reject`, null, { params: { reason } }) },
+  complete(id: number | string) { return request.post(`/erp/stock/out/${id}/complete`) },
+  cancel(id: number | string, reason?: string) { return request.post(`/erp/stock/out/${id}/cancel`, null, { params: { reason } }) },
+  getItems(id: number | string) { return request.get(`/erp/stock/out/${id}/items`) },
 }
 
 // ── 其他入库单（与其他出库单对称，单号前缀 QTRKD-） ──
@@ -1454,16 +1455,16 @@ export const stockInApi = {
   nextNo(): Promise<string> {
     return request.get('/erp/stock/in/next-no')
   },
-  getById(id: number) { return request.get(`/erp/stock/in/${id}`) },
+  getById(id: number | string) { return request.get(`/erp/stock/in/${id}`) },
   create(data: any) { return request.post('/erp/stock/in', data) },
-  update(id: number, data: any) { return request.put(`/erp/stock/in/${id}`, data) },
-  delete(id: number) { return request.delete(`/erp/stock/in/${id}`) },
-  submit(id: number) { return request.post(`/erp/stock/in/${id}/submit`) },
-  approve(id: number, note?: string) { return request.post(`/erp/stock/in/${id}/approve`, null, { params: { note } }) },
-  reject(id: number, reason: string) { return request.post(`/erp/stock/in/${id}/reject`, null, { params: { reason } }) },
-  complete(id: number) { return request.post(`/erp/stock/in/${id}/complete`) },
-  cancel(id: number, reason?: string) { return request.post(`/erp/stock/in/${id}/cancel`, null, { params: { reason } }) },
-  getItems(id: number) { return request.get(`/erp/stock/in/${id}/items`) },
+  update(id: number | string, data: any) { return request.put(`/erp/stock/in/${id}`, data) },
+  delete(id: number | string) { return request.delete(`/erp/stock/in/${id}`) },
+  submit(id: number | string) { return request.post(`/erp/stock/in/${id}/submit`) },
+  approve(id: number | string, note?: string) { return request.post(`/erp/stock/in/${id}/approve`, null, { params: { note } }) },
+  reject(id: number | string, reason: string) { return request.post(`/erp/stock/in/${id}/reject`, null, { params: { reason } }) },
+  complete(id: number | string) { return request.post(`/erp/stock/in/${id}/complete`) },
+  cancel(id: number | string, reason?: string) { return request.post(`/erp/stock/in/${id}/cancel`, null, { params: { reason } }) },
+  getItems(id: number | string) { return request.get(`/erp/stock/in/${id}/items`) },
 }
 
 // ── 销售订单 ──────────────────────────────────────────
@@ -1627,18 +1628,18 @@ export const saleOrderApi = {
   },
   getById(id: number | string) { return request.get(`/erp/sale/order/${id}`) },
   create(data: any) { return request.post('/erp/sale/order', data) },
-  update(id: number, data: any) { return request.put(`/erp/sale/order/${id}`, data) },
-  delete(id: number) { return request.delete(`/erp/sale/order/${id}`) },
-  batchDelete(ids: number[]) { return request.delete('/erp/sale/order/batch', { data: ids }) },
-  submit(id: number) { return request.post(`/erp/sale/order/${id}/submit`) },
-  approve(id: number) { return request.post(`/erp/sale/order/${id}/approve`) },
-  reject(id: number, reason: string) { return request.post(`/erp/sale/order/${id}/reject`, null, { params: { reason } }) },
-  cancel(id: number, reason?: string) { return request.post(`/erp/sale/order/${id}/cancel`, null, { params: { reason } }) },
-  ship(id: number, warehouseId: number) { return request.post(`/erp/sale/order/${id}/ship`, null, { params: { warehouseId } }) },
-  payment(id: number, amount: number) { return request.post(`/erp/sale/order/${id}/payment`, null, { params: { amount } }) },
-  batchApprove(ids: number[]) { return request.post('/erp/sale/order/batch-approve', ids) },
+  update(id: number | string, data: any) { return request.put(`/erp/sale/order/${id}`, data) },
+  delete(id: number | string) { return request.delete(`/erp/sale/order/${id}`) },
+  batchDelete(ids: (number | string)[]) { return request.delete('/erp/sale/order/batch', { data: ids }) },
+  submit(id: number | string) { return request.post(`/erp/sale/order/${id}/submit`) },
+  approve(id: number | string) { return request.post(`/erp/sale/order/${id}/approve`) },
+  reject(id: number | string, reason: string) { return request.post(`/erp/sale/order/${id}/reject`, null, { params: { reason } }) },
+  cancel(id: number | string, reason?: string) { return request.post(`/erp/sale/order/${id}/cancel`, null, { params: { reason } }) },
+  ship(id: number | string, warehouseId: number | string) { return request.post(`/erp/sale/order/${id}/ship`, null, { params: { warehouseId } }) },
+  payment(id: number | string, amount: number) { return request.post(`/erp/sale/order/${id}/payment`, null, { params: { amount } }) },
+  batchApprove(ids: (number | string)[]) { return request.post('/erp/sale/order/batch-approve', ids) },
   // 单张打印无后端端点（后端只有 batch-print）：页面走 PrintDialog 渲染模板 + batchPrint 回写次数
-  batchPrint(ids: number[]) { return request.post('/erp/sale/order/batch-print', ids) },
+  batchPrint(ids: (number | string)[]) { return request.post('/erp/sale/order/batch-print', ids) },
   export(params: any) { return request.get('/erp/sale/order/export', params) },
   getStats(params: any) { return request.get('/erp/sale/order/stats', params) },
   getPending(tenantId: number) { return request.get('/erp/sale/order/pending', { tenantId }) },
@@ -1674,11 +1675,11 @@ export const saleOrderApi = {
     return request.post('/erp/sale/order/import', formData, { headers: { 'Content-Type': 'multipart/form-data' } })
   },
   /** 客户信用额度 */
-  getCustomerCredit(customerId: number) { return request.get(`/erp/sale/order/customer-credit/${customerId}`) },
+  getCustomerCredit(customerId: number | string) { return request.get(`/erp/sale/order/customer-credit/${customerId}`) },
   /** 客户订金余额 */
-  getCustomerDeposits(customerId: number) { return request.get(`/erp/sale/order/customer-deposits/${customerId}`) },
+  getCustomerDeposits(customerId: number | string) { return request.get(`/erp/sale/order/customer-deposits/${customerId}`) },
   /** 库存查询 */
-  getStockDetail(productId: number, warehouseId: number) { return request.get(`/erp/stock/${productId}/${warehouseId}`) },
+  getStockDetail(productId: number | string, warehouseId: number | string) { return request.get(`/erp/stock/${productId}/${warehouseId}`) },
   /** 商品汇总 */
   productSummary(params: any) { return request.get('/erp/sale/order/product-summary', params) },
   /**

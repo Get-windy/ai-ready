@@ -1140,7 +1140,7 @@ async function handleToggleShelf(record: ShelfRow, checked: boolean) {
   togglingId.value = record.id
   const target = checked ? 'ON_SHELF' : 'OFF_SHELF'
   try {
-    await productApi.batchUpdateStatus([Number(record.id)], target)
+    await productApi.batchUpdateStatus([record.id], target)
     message.success(checked ? `「${record.productName}」已上架` : `「${record.productName}」已下架`)
     loadTable()
   } catch (error) {
@@ -1157,10 +1157,11 @@ async function handleToggleShelf(record: ShelfRow, checked: boolean) {
  * （与既有 `/erp/product/batch-shelf` 同口径，后端落 erp_product.mall_shelf_status）
  */
 async function handleBatchShelf(target: 'ON_SHELF' | 'OFF_SHELF') {
+  // 商品 id 为雪花 ID（19 位），Number() 会丢精度导致批量上下架静默 0 行，故保持字符串透传
   const ids = checkedRecords.value
     .filter(r => !r.__ghost && r.id != null)
-    .map(r => Number(r.id))
-    .filter(id => !Number.isNaN(id))
+    .map(r => r.id)
+    .filter((id): id is number => id != null)
   if (!ids.length) {
     message.warning('请先勾选商品')
     return

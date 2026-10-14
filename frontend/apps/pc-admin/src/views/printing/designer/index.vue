@@ -1195,7 +1195,7 @@ const componentTypes = [
 // ── 状态 ────────────────────────────────────────────────
 
 const isEdit = ref(false)
-const templateId = ref<number | null>(null)
+const templateId = ref<number | string | null>(null)
 const templateName = ref('')
 const pageCode = ref('')
 
@@ -1450,8 +1450,9 @@ onMounted(async () => {
   const id = route.params.id
   if (id && id !== 'new') {
     isEdit.value = true
-    templateId.value = Number(id)
-    await loadTemplate(Number(id))
+    // 模板 id 是雪花值，后端以字符串下发；Number() 会丢精度，原样透传
+    templateId.value = String(id)
+    await loadTemplate(String(id))
   }
   document.addEventListener('keydown', handleKeydown)
   document.addEventListener('click', handleGlobalClick)
@@ -1462,7 +1463,7 @@ onUnmounted(() => {
   document.removeEventListener('click', handleGlobalClick)
 })
 
-async function loadTemplate(id: number) {
+async function loadTemplate(id: number | string) {
   try {
     const res = await printingApi.getTemplate(id)
     if (res.data) {

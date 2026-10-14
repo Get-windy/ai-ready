@@ -1041,21 +1041,22 @@ const emptyContextText = computed(() =>
 //   · 表格传 `row-key-field="_rowKey"`，让它按行键上报；
 //   · 下面所有消费 selectedRowKeys 的地方都按 `_rowKey` 解析单据类型与 id。
 
-/** `purchase_123` → { type: 'purchase', id: 123 } */
-function parseRowKey(key: string | number): { type: string; id: number } | null {
+/** `purchase_123` → { type: 'purchase', id: '123' } */
+function parseRowKey(key: string | number): { type: string; id: string } | null {
   const raw = String(key)
   const idx = raw.indexOf('_')
   if (idx <= 0) return null
-  return { type: raw.slice(0, idx), id: Number(raw.slice(idx + 1)) }
+  // 行键尾巴是雪花 ID（19 位），保持字符串透传，Number() 会丢精度导致批量删除/导出打到不存在的 id
+  return { type: raw.slice(0, idx), id: raw.slice(idx + 1) }
 }
 
 /** 把选中的 `_rowKey` 按单据来源拆成两组 id（批量删除/导出共用） */
-function splitSelectedKeys(): { purchaseIds: number[]; salesIds: number[] } {
-  const purchaseIds: number[] = []
-  const salesIds: number[] = []
+function splitSelectedKeys(): { purchaseIds: string[]; salesIds: string[] } {
+  const purchaseIds: string[] = []
+  const salesIds: string[] = []
   selectedRowKeys.value.forEach(key => {
     const parsed = parseRowKey(key)
-    if (!parsed || !Number.isFinite(parsed.id)) return
+    if (!parsed || !parsed.id) return
     if (parsed.type === 'purchase') purchaseIds.push(parsed.id)
     else if (parsed.type === 'sales') salesIds.push(parsed.id)
   })

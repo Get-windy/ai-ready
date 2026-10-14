@@ -177,9 +177,9 @@ export const salesOrderApi = {
   },
 
   /**
-   * 批量删除销售订单
+   * 批量删除销售订单（ids 是后端 Long 的字符串形态，故用 (number | string)[]）
    */
-  batchDelete(ids: number[]): Promise<ApiResponse<boolean>> {
+  batchDelete(ids: (number | string)[]): Promise<ApiResponse<boolean>> {
     return request.delete('/erp/sale/order/batch', { data: ids })
   },
 

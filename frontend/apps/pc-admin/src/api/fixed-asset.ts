@@ -3,12 +3,13 @@ import request from '@/utils/request'
 export const fixedAssetApi = {
   // 资产
   getPage: (params: any) => request.get('/erp/fixed-asset/asset/page', params),
-  getById: (id: number) => request.get(`/erp/fixed-asset/asset/${id}`),
+  // id 是后端 Long 的字符串形态，故用 number | string
+  getById: (id: number | string) => request.get(`/erp/fixed-asset/asset/${id}`),
   create: (data: any) => request.post('/erp/fixed-asset/asset', data),
   update: (id: number, data: any) => request.put(`/erp/fixed-asset/asset/${id}`, data),
   delete: (id: number) => request.delete(`/erp/fixed-asset/asset/${id}`),
   getStatistics: () => request.get('/erp/fixed-asset/asset/statistics'),
-  depreciate: (id: number) => request.post(`/erp/fixed-asset/asset/${id}/depreciate`),
+  depreciate: (id: number | string) => request.post(`/erp/fixed-asset/asset/${id}/depreciate`),
   exportData: (params: any) => request.get('/erp/fixed-asset/asset/export', params, { responseType: 'blob' })
 }
 

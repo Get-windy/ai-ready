@@ -698,7 +698,8 @@ async function handleDelete(record: ShopUser) {
 }
 
 // ═══ 编辑弹窗（PUT /erp/mall/admin/user/{id}；字段与后端 ShopUserUpdateRequest 对齐） ═══
-interface NamedOption { label: string; value: number }
+// value 容纳主数据 id（雪花 ID 为字符串），故放宽为 number | string
+interface NamedOption { label: string; value: number | string }
 interface LabelOption { label: string; value: string }
 
 const editOpen = ref(false)
@@ -716,10 +717,10 @@ const editForm = reactive({
   address: '',
   remark: '',
   customerLevel: undefined as string | undefined,
-  categoryId: undefined as number | undefined,
-  defaultHandlerId: null as number | null,
-  warehouseId: null as number | null,
-  deptId: null as number | null,
+  categoryId: undefined as number | string | undefined,
+  defaultHandlerId: null as number | string | null,
+  warehouseId: null as number | string | null,
+  deptId: null as number | string | null,
 })
 
 /** 下拉主数据（默认经手人/所属仓库/所属部门；接口失败只降级为空选项，不阻断其余字段编辑） */
@@ -752,8 +753,8 @@ const categoryOptions = computed<NamedOption[]>(() => {
   const out: NamedOption[] = []
   const walk = (nodes: any[], prefix: string) => {
     for (const n of nodes || []) {
-      const id = Number(n?.id)
-      if (Number.isFinite(id) && String(n?.id) !== ROOT_CATEGORY_ID) {
+      const id = n?.id
+      if (id != null && String(id) !== ROOT_CATEGORY_ID) {
         const label = prefix ? `${prefix} / ${n.categoryName}` : String(n?.categoryName || id)
         out.push({ label, value: id })
         if (n?.children?.length) walk(n.children, label)
@@ -776,11 +777,11 @@ function pickList(raw: any): any[] {
 function toNamedOptions(raw: any, nameKeys: string[]): NamedOption[] {
   return pickList(raw)
     .map((it: any) => {
-      const id = Number(it?.id ?? it?.userId ?? it?.warehouseId ?? it?.deptId)
+      const id = it?.id ?? it?.userId ?? it?.warehouseId ?? it?.deptId
       const name = nameKeys.map(k => it?.[k]).find((v: any) => typeof v === 'string' && v.trim())
       return { label: name ? String(name) : `#${id}`, value: id }
     })
-    .filter(o => Number.isFinite(o.value) && o.value > 0)
+    .filter(o => o.value != null && String(o.value) !== '')
 }
 
 /** 加载编辑弹窗下拉主数据
@@ -801,19 +802,18 @@ async function loadEditOptions() {
 }
 
 /** 下拉补齐当前值：主数据缺失该 id 时按记录上的名称补一项 */
-function withCurrent(options: NamedOption[], id?: number | null, name?: string | null): NamedOption[] {
+function withCurrent(options: NamedOption[], id?: number | string | null, name?: string | null): NamedOption[] {
   const list = [...options]
-  const numId = id != null ? Number(id) : NaN
-  if (Number.isFinite(numId) && numId > 0 && !list.some(o => o.value === numId)) {
-    list.unshift({ label: name || `#${numId}`, value: numId })
+  if (id != null && id !== '' && !list.some(o => o.value === id)) {
+    list.unshift({ label: name || `#${id}`, value: id })
   }
   return list
 }
 
 /** 由下拉选项反查名称（id 为空返回 ''，后端据此同时清空 id → 取消归属） */
-function labelOf(options: NamedOption[], id: number | null | undefined): string {
+function labelOf(options: NamedOption[], id: number | string | null | undefined): string {
   if (id == null) return ''
-  return options.find(o => o.value === Number(id))?.label || ''
+  return options.find(o => o.value === id)?.label || ''
 }
 
 function handleEdit(record: ShopUser) {
@@ -829,10 +829,11 @@ function handleEdit(record: ShopUser) {
     address: record.address ?? '',
     remark: record.remark ?? '',
     customerLevel: record.customerLevel || undefined,
-    categoryId: record.categoryId != null ? Number(record.categoryId) : undefined,
-    defaultHandlerId: record.defaultHandlerId != null ? Number(record.defaultHandlerId) : null,
-    warehouseId: record.warehouseId != null ? Number(record.warehouseId) : null,
-    deptId: record.deptId != null ? Number(record.deptId) : null,
+    // 归属 id 均为 bigint（雪花 ID）：原样透传后端字符串，Number() 会丢精度导致归属错乱
+    categoryId: record.categoryId != null ? record.categoryId : undefined,
+    defaultHandlerId: record.defaultHandlerId != null ? record.defaultHandlerId : null,
+    warehouseId: record.warehouseId != null ? record.warehouseId : null,
+    deptId: record.deptId != null ? record.deptId : null,
   })
   editHandlerOptions.value = withCurrent(handlerOptions.value, editForm.defaultHandlerId, record.defaultHandlerName)
   editWarehouseOptions.value = withCurrent(warehouseOptions.value, editForm.warehouseId, record.warehouseName)
@@ -864,9 +865,9 @@ async function handleEditSubmit() {
       deptId: editForm.deptId,
       deptName: labelOf(editDeptOptions.value, editForm.deptId),
     }
-    // 归属分类为数值型：仅支持改选（null = 不修改，故仅在选中时提交）
+    // 归属分类：仅支持改选（null = 不修改，故仅在选中时提交）
     if (editForm.categoryId != null) {
-      payload.categoryId = Number(editForm.categoryId)
+      payload.categoryId = editForm.categoryId
     }
     await shopUserApi.update(record.id, payload)
     message.success('买家账号已更新')

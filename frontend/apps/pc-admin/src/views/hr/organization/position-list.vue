@@ -616,7 +616,8 @@ const emptyForm = () => ({
   id: null as number | string | null,
   positionCode: '',
   positionName: '',
-  deptId: undefined as number | undefined,
+  // deptId 是后端 Long 序列化的字符串（雪花 ID 超 2^53），放宽为 string 以免 Number() 丢精度
+  deptId: undefined as number | string | undefined,
   positionLevel: 3 as number,
   quotaCount: 1 as number,
   currentCount: 0 as number,
@@ -638,7 +639,7 @@ function resetForm() {
 async function handleAdd() {
   resetForm()
   // 列表左树已选部门时作为默认所属部门
-  if (String(selectedDeptId.value) !== ROOT_DEPT_ID) formState.deptId = Number(selectedDeptId.value)
+  if (String(selectedDeptId.value) !== ROOT_DEPT_ID) formState.deptId = selectedDeptId.value
   formOpen.value = true
   // 编码留空由后端生成，这里预取号段做提示（失败不阻塞）
   try {

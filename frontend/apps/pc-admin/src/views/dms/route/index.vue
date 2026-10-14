@@ -2516,7 +2516,8 @@ async function handleGenerateRoute() {
     await deliveryRouteApi.create({
       deliveryPersonId: generateForm.deliveryPersonId,
       deliveryPersonName: riderOptions.value.find((r) => String(r.id) === generateForm.deliveryPersonId)?.realName,
-      routeId: generateForm.routeId ? Number(generateForm.routeId) : undefined,
+      // 路线 id 是雪花值，后端以字符串下发；Number() 会丢精度，原样透传
+      routeId: generateForm.routeId || undefined,
       planDate: generateForm.planDate,
       startPoint: generateForm.startPoint,
       startLatitude: planForm.origin.lat != null ? String(planForm.origin.lat) : undefined,

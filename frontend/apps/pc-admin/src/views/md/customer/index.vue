@@ -1910,7 +1910,8 @@ const categoryFormRef = ref<any>(null)
 const categoryForm = reactive({
   categoryName: '',
   categoryCode: '',
-  parentId: undefined as number | undefined,
+  // 雪花 ID 超出 JS 安全整数（2^53），parentId/regionId/categoryId 等外键一律按字符串透传，禁止 Number()
+  parentId: undefined as string | number | undefined,
   sortOrder: 0,
 })
 const categoryRules = { categoryName: [{ required: true, message: '请输入分类名称' }] }
@@ -1928,7 +1929,7 @@ function openCategoryModal(node: any) {
     Object.assign(categoryForm, {
       categoryName: '',
       categoryCode: '',
-      parentId: String(selectedCategoryId.value) !== ROOT_CATEGORY_ID ? Number(selectedCategoryId.value) : undefined,
+      parentId: String(selectedCategoryId.value) !== ROOT_CATEGORY_ID ? selectedCategoryId.value : undefined,
       sortOrder: 0,
     })
   }
@@ -2031,7 +2032,7 @@ async function loadData() {
         partnerType: 'customer',
       }
       if (String(selectedCategoryId.value) !== ROOT_CATEGORY_ID) {
-        params.categoryId = Number(selectedCategoryId.value)
+        params.categoryId = selectedCategoryId.value
       }
       const res: any = await partnerApi.page(params)
       tableData.value = res?.records || []
@@ -2089,7 +2090,7 @@ async function loadData() {
         keyword: regionQuery.keyword || undefined,
         showHierarchy: regionQuery.showHierarchy || undefined,
         // 左侧「地区分类」树选中节点 → 只显示该区域及其子区域
-        regionId: String(selectedCategoryId.value) !== ROOT_CATEGORY_ID ? Number(selectedCategoryId.value) : undefined,
+        regionId: String(selectedCategoryId.value) !== ROOT_CATEGORY_ID ? selectedCategoryId.value : undefined,
       })
       tableData.value = res?.records || []
       pagination.total = Number(res?.total || 0)

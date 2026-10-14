@@ -818,11 +818,12 @@ async function doSubmit(status: number) {
   saving.value = true
   try {
     const payload = buildPayload(status)
-    const editId = route.params.id || route.query.id
-    let createdId: number | undefined
+    const editId = (route.params.id || route.query.id) as string
+    let createdId: number | string | undefined
     if (editId && effectiveMode.value === 'edit') {
-      const res: any = await purchaseExchangeApi.update(Number(editId), payload)
-      createdId = res?.data?.id ?? res?.id ?? Number(editId)
+      // 雪花 id 超出 JS 安全整数，Number() 会丢精度；原样字符串透传给接口
+      const res: any = await purchaseExchangeApi.update(editId, payload)
+      createdId = res?.data?.id ?? res?.id ?? editId
     } else {
       const res: any = await purchaseExchangeApi.create(payload)
       createdId = res?.data?.id ?? res?.id

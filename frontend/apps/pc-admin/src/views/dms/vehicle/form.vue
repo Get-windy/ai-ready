@@ -544,7 +544,8 @@ function handleKeydown(e: KeyboardEvent) {
 
 async function loadDetail(id: number | string) {
   try {
-    const detail: any = await vehicleApi.getById(Number(id))
+    // 车辆 id 是雪花值，后端以字符串下发；Number() 会丢精度，原样透传
+    const detail: any = await vehicleApi.getById(id)
     if (!detail) {
       message.error('车辆不存在')
       return

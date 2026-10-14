@@ -52,7 +52,8 @@ import { ref, onMounted, computed } from 'vue'
 import { message } from 'ant-design-vue'
 import { partnerTagApi, type PartnerTag } from '@/api/erp/partner'
 
-const props = defineProps<{ partnerId: number }>()
+// partnerId 是后端 Long 的字符串形态，故用 number | string
+const props = defineProps<{ partnerId: number | string }>()
 const allTags = ref<PartnerTag[]>([])
 const selectedIds = ref<number[]>([])
 

@@ -447,7 +447,8 @@ const publishRules: Record<string, RuleObject | RuleObject[]> = {
 }
 
 function openPublish(record: ModuleVersionItem | null) {
-  publishForm.moduleId = record ? Number(record.moduleId) : undefined
+  // 模块 id 是雪花值，后端以字符串下发；Number() 会丢精度，原样透传（类型声明待 api 侧放宽）
+  publishForm.moduleId = record ? record.moduleId : undefined
   publishForm.version = ''
   publishForm.changelog = ''
   publishVisible.value = true
@@ -477,7 +478,7 @@ async function handlePublish() {
 
 async function handleRollback(record: ModuleVersionItem) {
   try {
-    await moduleApi.rollback(Number(record.moduleId), record.version)
+    await moduleApi.rollback(record.moduleId, record.version)
     message.success(`已回滚到 ${record.version}`)
     fetchList()
   } catch (e: any) {

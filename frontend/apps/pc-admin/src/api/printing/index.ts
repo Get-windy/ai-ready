@@ -413,14 +413,15 @@ export const printingApi = {
   /**
    * 更新打印模板
    */
-  updateTemplate(id: number, data: PrintTemplateCreateRequest): Promise<ApiResponse<PrintTemplateVO>> {
+  // id 是后端 Long 的字符串形态，故用 number | string
+  updateTemplate(id: number | string, data: PrintTemplateCreateRequest): Promise<ApiResponse<PrintTemplateVO>> {
     return request.put(`${PREFIX}/templates/${id}`, data)
   },
 
   /**
    * 获取模板详情
    */
-  getTemplate(id: number): Promise<ApiResponse<PrintTemplateVO>> {
+  getTemplate(id: number | string): Promise<ApiResponse<PrintTemplateVO>> {
     return request.get(`${PREFIX}/templates/${id}`)
   },
 
@@ -448,7 +449,7 @@ export const printingApi = {
   /**
    * 发布打印模板
    */
-  publishTemplate(id: number): Promise<ApiResponse<void>> {
+  publishTemplate(id: number | string): Promise<ApiResponse<void>> {
     return request.put(`${PREFIX}/templates/${id}/publish`)
   },
 

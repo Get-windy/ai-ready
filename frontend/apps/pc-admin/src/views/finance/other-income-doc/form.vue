@@ -661,7 +661,7 @@ async function handleExport() {
 }
 
 // ═══ 详情加载 ═══
-async function loadDetail(id: number) {
+async function loadDetail(id: number | string) {
   try {
     const res: any = await otherIncomeApi.getById(id)
     if (!res) return
@@ -721,8 +721,9 @@ const handleError = (error: Error) => {
 onMounted(async () => {
   await loadOptions()
   loadFormConfig()
-  const editId = route.query.id ? Number(route.query.id) : undefined
-  if (editId && editId > 0) {
+  // 单据 id 为雪花 ID（19 位）：保持路由上的原始字符串，Number() 会丢精度导致详情打不开
+  const editId = route.query.id ? String(route.query.id) : undefined
+  if (editId) {
     await loadDetail(editId)
   } else {
     generateDocNo()

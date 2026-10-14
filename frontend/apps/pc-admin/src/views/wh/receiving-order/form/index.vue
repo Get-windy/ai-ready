@@ -138,7 +138,8 @@ const router = useRouter()
 const userStore = useUserStore()
 
 const currentUserName = computed(() => userStore.userInfo?.nickname || userStore.userInfo?.username || '系统')
-const idParam = Number(route.query.id || route.query.idParam || 0)
+// 单据 id 是雪花值，后端以字符串下发；Number() 会丢精度，原样透传
+const idParam = String(route.query.id || route.query.idParam || '')
 const effectiveMode = computed<'create' | 'edit'>(() => (idParam ? 'edit' : 'create'))
 const editing = computed(() => effectiveMode.value === 'edit')
 
@@ -419,7 +420,7 @@ function handleCellChange(record: any, fieldKey: string, value: any) {
 }
 
 // ═══ 明细加载/保存（与主表分离） ═══
-async function loadDetails(taskId: number) {
+async function loadDetails(taskId: number | string) {
   try {
     const list: any = await receiptApi.getDetails(taskId)
     formData.details = (Array.isArray(list) ? list : []).map((d: any) => ({ ...d, _key: `s${d.id}` }))

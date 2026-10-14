@@ -453,7 +453,8 @@ defineExpose({ handleQuery: loadInquiries })
 async function loadSupplier() {
   if (!supplierId) return
   try {
-    const res = await supplierApi.getById(Number(supplierId))
+    // 雪花 id 超出 JS 安全整数，Number() 会丢精度；原样字符串透传
+    const res = await supplierApi.getById(supplierId)
     supplier.value = res as any
   } catch (err) {
     console.warn('[供应商] 加载供应商信息失败', err)
@@ -465,7 +466,7 @@ async function loadInquiries() {
   loading.value = true
   hasError.value = false
   try {
-    const res = await supplierApi.getInquiries(Number(supplierId))
+    const res = await supplierApi.getInquiries(supplierId)
     inquiries.value = (res as any)?.data || (res as any) || []
   } catch (err: any) {
     hasError.value = true
@@ -499,7 +500,7 @@ const submitInquiry = async () => {
     await formRef.value?.validate()
     submitLoading.value = true
     await request.post('/v1/supplier-portal/inquiries', {
-      supplierId: Number(supplierId || 0),
+      supplierId,
       inquiryTitle: createForm.value.inquiryTitle,
       deadline: createForm.value.deadline?.format('YYYY-MM-DD'),
       remark: createForm.value.remark

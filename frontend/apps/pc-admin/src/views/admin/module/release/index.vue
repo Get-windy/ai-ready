@@ -469,7 +469,8 @@ async function handleCreate() {
 
 async function handleRollback(record: ModuleVersionItem) {
   try {
-    await moduleApi.rollback(Number(record.moduleId), record.version)
+    // 模块 id 是雪花值，后端以字符串下发；Number() 会丢精度，原样透传
+    await moduleApi.rollback(record.moduleId, record.version)
     message.success(`已回滚到 ${record.version}`)
     fetchList()
   } catch (e: any) {

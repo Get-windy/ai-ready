@@ -85,6 +85,9 @@ public class SaleExchangeServiceImpl extends ServiceImpl<SaleExchangeMapper, Sal
     public List<SaleExchange> exportList(SaleExchangeQuery query) {
         LambdaQueryWrapper<SaleExchange> wrapper = new LambdaQueryWrapper<>();
         applyQuery(wrapper, query);
+        // 无范围条件时全表导出：先 count 拦住超限，避免整表读进内存（阈值 50000，与全站 export 口径一致）
+        long exportCount = count(wrapper);
+        cn.aiedge.common.utils.BatchIds.requireInLimit(exportCount > Integer.MAX_VALUE ? Integer.MAX_VALUE : (int) exportCount);
         wrapper.orderByDesc(SaleExchange::getExchangeDate).orderByDesc(SaleExchange::getId);
         return this.baseMapper.selectList(wrapper);
     }

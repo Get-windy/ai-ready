@@ -591,7 +591,7 @@ const loadProducts = async () => {
   }
 }
 
-const loadContract = async (id: number) => {
+const loadContract = async (id: number | string) => {
   try {
     const res = await purchaseContractApi.get(id)
     const data = (res as any).data || res
@@ -783,7 +783,8 @@ onMounted(async () => {
   await Promise.all([loadOptions(), loadProducts()])
   const id = route.query.id
   if (id) {
-    await loadContract(Number(id))
+    // 合同主键是后端 Long 的字符串形态（雪花ID 19 位），Number() 会丢精度导致后端查不到，原样透传
+    await loadContract(String(id))
   }
 })
 </script>

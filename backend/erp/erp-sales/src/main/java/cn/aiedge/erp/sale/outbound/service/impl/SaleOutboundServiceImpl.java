@@ -542,6 +542,10 @@ public class SaleOutboundServiceImpl extends ServiceImpl<SaleOutboundMapper, Sal
     @Override
     public List<SaleOutbound> exportList(SaleOutboundQueryDTO query) {
         LambdaQueryWrapper<SaleOutbound> wrapper = buildDocWrapper(query);
+        // 不传日期等范围条件时是全表导出（dev 库 11.3 万单）：实测 30 秒不返回，
+        // 且会把整表实体读进内存再拼 Excel。先 count 再取数，超限在取数前就拒绝。
+        long total = count(wrapper);
+        cn.aiedge.common.utils.BatchIds.requireInLimit(total > Integer.MAX_VALUE ? Integer.MAX_VALUE : (int) total);
         wrapper.orderByDesc(SaleOutbound::getCreateTime).orderByDesc(SaleOutbound::getId);
         return list(wrapper);
     }

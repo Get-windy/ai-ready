@@ -132,7 +132,8 @@ import { message } from 'ant-design-vue'
 import { PlusOutlined } from '@ant-design/icons-vue'
 import { partnerContactApi, type PartyContact } from '@/api/erp/partner'
 
-const props = defineProps<{ partnerId: number }>()
+// partnerId 是后端 Long 的字符串形态，故用 number | string
+const props = defineProps<{ partnerId: number | string }>()
 const list = ref<PartyContact[]>([])
 const modalVisible = ref(false)
 const editingId = ref<number | null>(null)
