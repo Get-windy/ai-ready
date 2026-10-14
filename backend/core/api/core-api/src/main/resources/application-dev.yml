@@ -20,10 +20,18 @@ spring:
   datasource:
     url: jdbc:postgresql://localhost:5432/devdb
     username: devuser
-    # 口令不再写死在仓库里（本文件在 src/main 下，会随 jar 打包）：改由环境变量注入，
-    # 与 application-gateway.yml / application-prod.yml / dms-application.yml 同一约定。
-    # 本地开发先 `export DB_PASSWORD=...`（或写入 IDE 运行配置的环境变量）再启动。
-    password: ${DB_PASSWORD}
+    # 口令优先取环境变量 DB_PASSWORD，取不到时回落到**开发库默认值**。
+    # 为什么 dev 档敢留默认、而 prod/gateway/dms 不留：
+    #   ① devdb 是本机 localhost 上的开发库，不是生产资产；
+    #   ② 这个口令本来就已经硬编码在 tools/ 下几十个验证脚本里，只堵这一处没有
+    #      任何安全收益，代价却是"clone 下来起不来"，而报错还是 PG 的 28P01
+    #      （`password authentication failed`），完全看不出是漏设了环境变量
+    #      —— 2026-10-14 实际踩到一次。
+    # 生产侧口径不变：application-prod.yml / application-gateway.yml / dms-application.yml
+    # 仍是**不带默认值**的 ${DB_PASSWORD}，缺失即 fail-fast（docker-compose.yml 的
+    # ${DB_PASSWORD:?} 同此意）。生产换库、换口令走环境变量或 jar 同级 config/ 外部配置，
+    # 不入库、不入制品。
+    password: ${DB_PASSWORD:devuser123}
     # ⚠️ 必须显式配 Hikari：不配就取默认，而 **Hikari 的 minimumIdle 默认等于 maximumPoolSize(=10)**
     #   ⇒ 每个实例**常驻占住 10 条空闲连接**。本机同时跑 4~5 个 java 实例（5655 共享实例 +
     #   各会话的临时实例）就占掉 40~50 条，而 PG `max_connections` 只有 100
