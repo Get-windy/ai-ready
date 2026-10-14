@@ -41,21 +41,21 @@ import java.util.stream.Collectors;
  * 基于 MyBatis-Plus InnerInterceptor 实现数据权限过滤
  * 使用 JSQLParser Expression 对象构建 WHERE 条件，避免 SQL 注入
  *
- * <h3>已知取舍：多表 JOIN / FROM 子查询会放弃注入（2026-10-02 审计确认）</h3>
- * <p>表级自动模式下，本拦截器必须先解析出 SQL 的**唯一主表**才能决定「这条 SQL 归不归数据权限管」，
- * 也才能生成不带歧义的裸列名条件（如 {@code dept_id = 1}）。因此 {@link #extractMainTable(String)}
- * 遇到多表 JOIN、逗号隐式连接、或 FROM 是子查询时**固定返回 null**，调用方随即放弃注入。</p>
+ * <h3>多表 JOIN 的支持边界（2026-10-14 收窄）</h3>
+ * <p>表级自动模式下必须先解析出 SQL 的**唯一主表**：既用于判定「这条 SQL 归不归数据权限管」，
+ * 也用于查 {@code sys_data_scope} 的按表规则。因此**仍只认 FROM 的第一张表** ——
+ * {@code FROM} 是子查询、或主表本身不是登记表时，一律放弃注入（{@link #warnJoinSkip} 留信号）。</p>
  *
- * <p><b>为什么不做「主表 + JOIN」的注入</b>：把条件限定到主表别名（{@code t.dept_id}）在语法上可行，
- * 但语义风险高 —— ①CUSTOM 规则里的 {@code targetField} 可能是**被 JOIN 表**的列，限定主表会过滤错对象；
- * ②同一张登记表与不同表 JOIN 时，到底该按主表还是按业务语义上的「归属表」过滤，SQL 本身无法告知；
- * ③把「静默少过滤」换成「过滤错表 / SQL 报错」是更坏的形态。故此处刻意保守：宁可不过滤。</p>
- *
- * <p><b>代价（本类新增的可见性补丁）</b>：这确实是一条真实的越权面 —— 一张登记在册的隔离表
+ * <p><b>2026-10-14 之前：只要出现 JOIN 就放弃。</b>这留下一条真实的越权面 —— 登记在册的隔离表
  * （{@code sys_data_scope.status=1} 的 target_table）只要被写成 JOIN 查询，行级过滤就**静默失效**。
- * 因此放弃注入时必须留下可观测信号：{@link #warnJoinSkip} 会按「mapperId + 命中的登记表」去重后打 WARN。
- * 后续若要真正支持 JOIN，应做成「按表逐个注入限定别名」的能力，并补上覆盖 JOIN 的单测，而不是在
- * 这里放开对裸列名的判定。</p>
+ * 2026-10-05 的日志里实测到两处：{@code SaleReturnMapper.selectPageDetail} 与
+ * {@code SaleReturnDocMapper.selectPageDetail}（{@code erp_sale_return} / {@code erp_sale_return_doc}）。</p>
+ *
+ * <p><b>现在的规则</b>：主表本身登记在册时，**即使带 JOIN 也注入**，只是把列名限定到主表别名
+ * （{@code o.dept_id}）以消除歧义；单表查询仍走裸列名，生成的 SQL 与历史逐字一致。
+ * 这条边界是刻意划窄的：限定主表别名只在「过滤对象就是主表」时才成立 —— 若登记表只是被 JOIN 进来、
+ * 主表另有其人，规则里的 {@code targetField} 可能属于别的表，限定主表会**过滤错对象**
+ * （比少过滤更坏），故此类仍放弃并告警。</p>
  *
  * @author AI-Ready Team
  * @since 1.0.0
@@ -64,7 +64,7 @@ import java.util.stream.Collectors;
 @RequiredArgsConstructor
 public class DataPermissionInterceptor extends JsqlParserSupport implements InnerInterceptor {
 
-    /** 数据权限自身的元数据表：永不参与过滤（防递归，见 resolveDataScopeTable） */
+    /** 数据权限自身的元数据表：永不参与过滤（防递归，见 resolveScopeTarget） */
     private static final String SELF_METADATA_TABLE = "sys_data_scope";
 
     /**
@@ -102,6 +102,21 @@ public class DataPermissionInterceptor extends JsqlParserSupport implements Inne
     /** 告警去重集合的上限（超过即整体清空重来，宁可偶尔多打一行，也不让集合无界增长） */
     private static final int WARNED_JOIN_SKIP_MAX = 512;
 
+    /**
+     * 数据权限的过滤目标：主表名 + 生成条件时该不该给列名加前缀。
+     *
+     * @param table     主表名，用于判定是否登记在册、以及查按表的自定义规则
+     * @param qualifier 列名限定前缀（表别名，无别名时是表名）。**单表查询为 {@code null}** —— 此时
+     *                  生成的还是裸列名 {@code dept_id}，与改造前逐字一致，避免波及 99% 的既有 SQL
+     */
+    record ScopeTarget(String table, String qualifier) {
+
+        /** 是否需要限定列名（只有带 JOIN 的查询才需要，见类注释的边界说明） */
+        boolean needsQualifier() {
+            return qualifier != null;
+        }
+    }
+
     @Override
     public void beforeQuery(Executor executor, MappedStatement ms, Object parameter,
                            RowBounds rowBounds, ResultHandler resultHandler, BoundSql boundSql)
@@ -113,14 +128,16 @@ public class DataPermissionInterceptor extends JsqlParserSupport implements Inne
         // 表级自动模式（对标用友「数据权限控制设置」）：
         // 没有注解时，看管理员是否在「角色 → 数据范围」里为**本表**配置过规则。
         // 未配置任何表时 enabled 集合为空 → 立即返回，这是绝大多数查询的路径，零额外开销。
-        String mainTable;
+        ScopeTarget target;
         if (dataPermission == null) {
-            mainTable = resolveDataScopeTable(sql, ms.getId());
-            if (mainTable == null) {
+            target = resolveScopeTarget(sql, ms.getId());
+            if (target == null) {
                 return;
             }
         } else {
-            mainTable = extractMainTable(sql);
+            // 注解模式：过滤字段由注解显式给出，主表只用于 CUSTOM 规则的按表查找。
+            // 限定前缀恒为 null ⇒ 仍生成裸列名，与改造前一致（注解里写的就是字段名，语义已明确）。
+            target = new ScopeTarget(extractMainTable(sql), null);
         }
 
         // 获取当前用户ID（放在廉价判断之后，避免每条 SQL 都做会话/角色查询）
@@ -155,7 +172,7 @@ public class DataPermissionInterceptor extends JsqlParserSupport implements Inne
         }
 
         // 使用 JSQLParser Expression 对象构建过滤条件（安全，无 SQL 注入）
-        Expression whereExpression = buildWhereExpression(field, scopeType, userId, mainTable);
+        Expression whereExpression = buildWhereExpression(field, scopeType, userId, target);
         if (whereExpression != null) {
             PluginUtils.MPBoundSql mpBs = PluginUtils.mpBoundSql(boundSql);
             mpBs.sql(parserSingle(mpBs.sql(), whereExpression));
@@ -201,7 +218,10 @@ public class DataPermissionInterceptor extends JsqlParserSupport implements Inne
         }
 
         DataPermission.DataScopeType scopeType = getDataScopeFromUserRole();
-        Expression whereExpression = buildWhereExpression("dept_id", scopeType, userId, mainTable);
+        // 写语句只支持单表（resolveWriteTable 已挡掉 JOIN），故限定前缀恒为 null = 裸列名。
+        // 不能拿表名限定 UPDATE/DELETE 的目标表：PG 里 `UPDATE t SET .. WHERE t.col = ..` 会被拒。
+        Expression whereExpression = buildWhereExpression("dept_id", scopeType, userId,
+                new ScopeTarget(mainTable, null));
         if (whereExpression != null) {
             PluginUtils.MPBoundSql mpBs = PluginUtils.mpBoundSql(boundSql);
             mpBs.sql(parserSingle(mpBs.sql(), whereExpression));
@@ -251,7 +271,7 @@ public class DataPermissionInterceptor extends JsqlParserSupport implements Inne
      * @param mapperId 当前 Mapper 方法 id（仅用于告警定位）
      * @return 命中时返回主表名，否则 null
      */
-    private String resolveDataScopeTable(String sql, String mapperId) {
+    private ScopeTarget resolveScopeTarget(String sql, String mapperId) {
         java.util.Set<String> enabled = permissionService.getEnabledDataScopeTables();
         if (enabled.isEmpty()) {
             return null;
@@ -261,18 +281,26 @@ public class DataPermissionInterceptor extends JsqlParserSupport implements Inne
         if (matched.isEmpty()) {
             return null;
         }
-        String mainTable = extractMainTable(sql);
-        if (mainTable == null) {
-            // 命中登记表但主表解析不出（JOIN / 子查询 / 解析失败）→ 放弃注入，但必须可见
-            warnJoinSkip(mapperId, matched);
+        ScopeTarget target = extractScopeTarget(sql);
+        if (target == null) {
+            // 命中登记表但主表解析不出（FROM 子查询 / UNION / 解析失败）→ 放弃注入，但必须可见
+            warnJoinSkip(mapperId, matched, "但主表解析不出（FROM 是子查询 / UNION / 解析失败）");
             return null;
         }
         // 数据权限自身的元数据表永不参与过滤：拦截器读它时若再注入条件会形成递归调用
         // （sys_data_scope 被误配进「数据范围」就会触发，属配置错误但必须兜住）
-        if (SELF_METADATA_TABLE.equalsIgnoreCase(mainTable)) {
+        if (SELF_METADATA_TABLE.equalsIgnoreCase(target.table())) {
             return null;
         }
-        return enabled.contains(mainTable.toLowerCase()) ? mainTable : null;
+        if (!enabled.contains(target.table().toLowerCase())) {
+            // 登记表只是被 JOIN 进来、主表另有其人：过滤对象无法从 SQL 判断（见类注释的边界说明），
+            // 维持「放弃」。但这也是一条越权面 —— 2026-10-14 之前这条路径是**无声**返回 null 的，
+            // 现在同样打告警，否则「主表不是登记表」型绕过永远不会浮出来。
+            warnJoinSkip(mapperId, matched,
+                    "但主表 [" + target.table() + "] 不是登记表：登记表只出现在 JOIN / 子查询里，过滤对象无法判定");
+            return null;
+        }
+        return target;
     }
 
     /**
@@ -322,13 +350,13 @@ public class DataPermissionInterceptor extends JsqlParserSupport implements Inne
      * key 里带 mapperId，便于直接定位是哪条 Mapper 方法需要改造（把 JOIN 拆成主表查询 + 关联查询，
      * 或改用带明确归属表的数据权限注解）。</p>
      */
-    private void warnJoinSkip(String mapperId, String clue) {
+    private void warnJoinSkip(String mapperId, String clue, String reason) {
         if (warnedJoinSkips.size() >= WARNED_JOIN_SKIP_MAX) {
             warnedJoinSkips.clear();
         }
         if (warnedJoinSkips.add(mapperId + "|" + clue)) {
-            log.warn("[行级数据权限] SQL 含登记在册的数据权限表 [{}]，但主表不可解析（多表 JOIN / FROM 子查询 / 解析失败），"
-                    + "已放弃注入行级过滤 —— 该查询可能绕过数据隔离。mapper={}", clue, mapperId);
+            log.warn("[行级数据权限] SQL 含登记在册的数据权限表 [{}]，{}，"
+                    + "已放弃注入行级过滤 —— 该查询可能绕过数据隔离。mapper={}", clue, reason, mapperId);
         }
     }
 
@@ -358,6 +386,45 @@ public class DataPermissionInterceptor extends JsqlParserSupport implements Inne
             if (plainSelect.getFromItem() instanceof net.sf.jsqlparser.schema.Table table) {
                 return table.getName();
             }
+        } catch (Exception e) {
+            log.debug("解析 SQL 主表失败: {}", e.getMessage());
+        }
+        return null;
+    }
+
+    /**
+     * 解析「主表 + 列名限定前缀」，供**表级自动模式**使用（{@link #extractMainTable} 的放宽版）。
+     *
+     * <p>与 {@link #extractMainTable} 的差别只有一处：带 JOIN 时不再直接放弃，而是照常返回主表，
+     * 并附上该主表的别名作为列名限定前缀 —— 这就是「按表逐个注入限定别名」的落地方式。</p>
+     *
+     * <p>限定前缀**只在确实有 JOIN 时才给**：单表查询返回 {@code null} 前缀、生成裸列名，
+     * 保证既有 SQL 的重写结果逐字不变（也避开 {@code UPDATE/DELETE} 里目标表不能拿自身表名限定的方言坑）。</p>
+     *
+     * <p>下列情况仍返回 {@code null}，由调用方按「放弃注入 + 告警」处理：语句不是 SELECT、
+     * select body 不是 {@code PlainSelect}（UNION 等）、FROM 是子查询或表函数、SQL 解析失败。</p>
+     */
+    // 包私有 static：与 extractMainTable 同理，这段解析必须能被单测直接断言。
+    static ScopeTarget extractScopeTarget(String sql) {
+        try {
+            net.sf.jsqlparser.statement.Statement statement =
+                    net.sf.jsqlparser.parser.CCJSqlParserUtil.parse(sql);
+            if (!(statement instanceof net.sf.jsqlparser.statement.select.Select select)) {
+                return null;
+            }
+            if (!(select.getSelectBody() instanceof PlainSelect plainSelect)) {
+                return null;
+            }
+            if (!(plainSelect.getFromItem() instanceof net.sf.jsqlparser.schema.Table table)) {
+                return null;
+            }
+            boolean hasJoin = plainSelect.getJoins() != null && !plainSelect.getJoins().isEmpty();
+            if (!hasJoin) {
+                return new ScopeTarget(table.getName(), null);
+            }
+            // 逗号隐式连接也走这里：同样带来列名歧义，同样需要限定
+            String alias = table.getAlias() == null ? null : table.getAlias().getName();
+            return new ScopeTarget(table.getName(), alias == null ? table.getName() : alias);
         } catch (Exception e) {
             log.debug("解析 SQL 主表失败: {}", e.getMessage());
         }
@@ -484,6 +551,20 @@ public class DataPermissionInterceptor extends JsqlParserSupport implements Inne
     }
 
     /**
+     * 生成条件里的列引用。
+     *
+     * <p>带 JOIN 的查询必须限定到主表别名：{@code dept_id} 这类列名在多表下可能歧义 ——
+     * 轻则被解析到错误的表（过滤错对象），重则直接 SQL 报错。单表查询保持裸列名，
+     * 与改造前逐字一致。{@code target} 为 null（注解模式下主表没解析出来）时也走裸列名。</p>
+     */
+    private static Column column(String field, ScopeTarget target) {
+        if (target == null || !target.needsQualifier()) {
+            return new Column(field);
+        }
+        return new Column(new net.sf.jsqlparser.schema.Table(target.qualifier()), field);
+    }
+
+    /**
      * 构建 WHERE 条件表达式
      *
      * 使用 JSQLParser Expression 对象构建，而非字符串拼接，杜绝 SQL 注入。
@@ -491,18 +572,20 @@ public class DataPermissionInterceptor extends JsqlParserSupport implements Inne
      * @param field     数据权限字段名（如 "create_by" 或 "dept_id"）
      * @param scopeType 数据权限范围
      * @param userId    当前用户ID
-     * @param tableName 当前 SQL 的主表名（CUSTOM 规则按表配置，必须用它去查，不能用字段名）
+     * @param target    过滤目标：主表名（CUSTOM 规则按表配置，必须用它去查，不能用字段名）
+     *                  + 列名限定前缀（带 JOIN 时必须限定，见 {@link ScopeTarget}）
      * @return JSQLParser Expression，或 null（表示不添加过滤）
      */
     private Expression buildWhereExpression(String field, DataPermission.DataScopeType scopeType, Long userId,
-                                           String tableName) {
+                                           ScopeTarget target) {
+        String tableName = target == null ? null : target.table();
         return switch (scopeType) {
             case SELF -> {
                 // 「仅本人」= 我创建的数据。字段**固定 create_by**：
                 // 此前用传入的 field（表级模式默认 "dept_id"）去比 userId，生成
                 // `dept_id = <userId>` —— 恒不成立，等于该用户一条数据都看不到。
                 EqualsTo eq = new EqualsTo();
-                eq.setLeftExpression(new Column(SELF_FIELD));
+                eq.setLeftExpression(column(SELF_FIELD, target));
                 eq.setRightExpression(new LongValue(userId));
                 yield eq;
             }
@@ -511,7 +594,7 @@ public class DataPermissionInterceptor extends JsqlParserSupport implements Inne
                 // 无部门 ≠ 可见全部：注入恒假条件（见 noDataExpression 注释）
                 if (deptId == null) yield noDataExpression();
                 EqualsTo eq = new EqualsTo();
-                eq.setLeftExpression(new Column(field));
+                eq.setLeftExpression(column(field, target));
                 eq.setRightExpression(new LongValue(deptId));
                 yield eq;
             }
@@ -519,7 +602,7 @@ public class DataPermissionInterceptor extends JsqlParserSupport implements Inne
                 Set<Long> deptIds = permissionService.getCurrentUserDeptAndChildIds();
                 if (deptIds == null || deptIds.isEmpty()) yield noDataExpression();
                 InExpression in = new InExpression();
-                in.setLeftExpression(new Column(field));
+                in.setLeftExpression(column(field, target));
                 in.setRightExpression(new ParenthesedExpressionList<>(
                     deptIds.stream().map(LongValue::new).collect(Collectors.toList())
                 ));
@@ -554,7 +637,7 @@ public class DataPermissionInterceptor extends JsqlParserSupport implements Inne
                         explicitlyGrantedAll = true;   // ruleType=ALL 的语义就是"该表全量可见"
                         continue;
                     }
-                    Expression customExpr = buildCustomExpression(scope, userId);
+                    Expression customExpr = buildCustomExpression(scope, userId, target);
                     if (customExpr != null) {
                         if (combined == null) {
                             combined = customExpr;
@@ -580,7 +663,8 @@ public class DataPermissionInterceptor extends JsqlParserSupport implements Inne
     /**
      * 根据自定义数据权限规则构建表达式
      */
-    private Expression buildCustomExpression(cn.aiedge.base.entity.SysDataScope scope, Long userId) {
+    private Expression buildCustomExpression(cn.aiedge.base.entity.SysDataScope scope, Long userId,
+                                            ScopeTarget target) {
         if (scope == null) return null;
         String ruleType = scope.getRuleType();
         if (ruleType == null) return null;
@@ -589,7 +673,8 @@ public class DataPermissionInterceptor extends JsqlParserSupport implements Inne
             case "ALL" -> null;
             case "SELF" -> {
                 EqualsTo eq = new EqualsTo();
-                eq.setLeftExpression(new Column(scope.getTargetField() != null ? scope.getTargetField() : "create_by"));
+                eq.setLeftExpression(column(scope.getTargetField() != null ? scope.getTargetField() : "create_by",
+                        target));
                 eq.setRightExpression(new LongValue(userId));
                 yield eq;
             }
@@ -602,12 +687,12 @@ public class DataPermissionInterceptor extends JsqlParserSupport implements Inne
                     String field = scope.getTargetField() != null ? scope.getTargetField() : "dept_id";
                     if (ids.size() == 1) {
                         EqualsTo eq = new EqualsTo();
-                        eq.setLeftExpression(new Column(field));
+                        eq.setLeftExpression(column(field, target));
                         eq.setRightExpression(new LongValue(Long.valueOf(ids.get(0).toString())));
                         yield eq;
                     } else {
                         InExpression in = new InExpression();
-                        in.setLeftExpression(new Column(field));
+                        in.setLeftExpression(column(field, target));
                         in.setRightExpression(new net.sf.jsqlparser.expression.operators.relational.ParenthesedExpressionList<>(
                             ids.stream().map(id -> new LongValue(Long.valueOf(id.toString()))).collect(java.util.stream.Collectors.toList())
                         ));
@@ -629,12 +714,12 @@ public class DataPermissionInterceptor extends JsqlParserSupport implements Inne
                     String field = scope.getTargetField() != null ? scope.getTargetField() : "dept_id";
                     if (ids.size() == 1) {
                         EqualsTo eq = new EqualsTo();
-                        eq.setLeftExpression(new Column(field));
+                        eq.setLeftExpression(column(field, target));
                         eq.setRightExpression(new LongValue(Long.valueOf(ids.get(0).toString())));
                         yield eq;
                     } else {
                         InExpression in = new InExpression();
-                        in.setLeftExpression(new Column(field));
+                        in.setLeftExpression(column(field, target));
                         in.setRightExpression(new net.sf.jsqlparser.expression.operators.relational.ParenthesedExpressionList<>(
                             ids.stream().map(id -> new LongValue(Long.valueOf(id.toString()))).collect(java.util.stream.Collectors.toList())
                         ));

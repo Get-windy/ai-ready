@@ -160,10 +160,14 @@ class DataPermissionSqlRewriteTest {
     }
 
     @Test
-    @DisplayName("登记表被 JOIN 查询：放弃注入，但记录告警去重键（可观测）")
-    void joinOverEnabledTableIsWarnedAndSkipped() throws Exception {
+    @DisplayName("登记表带 JOIN：不再放弃，注入限定到主表别名的条件（2026-10-14 收窄后）")
+    void joinOverEnabledTableIsNowFiltered() throws Exception {
         PermissionService permissionService = mock(PermissionService.class);
         when(permissionService.getEnabledDataScopeTables()).thenReturn(Set.of("erp_sale_order"));
+        when(permissionService.getCurrentUserId()).thenReturn(1L);
+        when(permissionService.isSuperAdmin()).thenReturn(false);
+        when(permissionService.getCurrentUserDataScope()).thenReturn(1);   // 1 = 本部门
+        when(permissionService.getCurrentUserDeptId()).thenReturn(7L);
 
         DataPermissionInterceptor interceptor = new DataPermissionInterceptor(permissionService);
         BoundSql boundSql = new BoundSql(new Configuration(),
@@ -174,10 +178,88 @@ class DataPermissionSqlRewriteTest {
 
         interceptor.beforeQuery(null, ms, null, null, null, boundSql);
 
+        assertThat(boundSql.getSql())
+                .as("JOIN 查询必须把列名限定到主表别名，裸列名 dept_id 在多表下有歧义")
+                .containsIgnoringCase("o.dept_id = 7");
+        assertThat(boundSql.getSql())
+                .as("绝不能限定到被 JOIN 的表上")
+                .doesNotContainIgnoringCase("c.dept_id");
         assertThat(interceptor.warnedJoinSkipsSnapshot())
-                .as("放弃注入时必须有告警去重键，否则越权面不可见")
-                .contains("cn.aiedge.erp.mapper.SaleOrderMapper.selectJoinPage|erp_sale_order");
+                .as("已经注入成功，就不该再有「放弃注入」的告警")
+                .isEmpty();
+    }
+
+    @Test
+    @DisplayName("登记表只是被 JOIN 进来、主表另有其人：仍放弃注入，但必须记录告警（可观测）")
+    void registeredTableOnJoinSideIsStillSkipped() throws Exception {
+        PermissionService permissionService = mock(PermissionService.class);
+        when(permissionService.getEnabledDataScopeTables()).thenReturn(Set.of("erp_sale_order"));
+
+        DataPermissionInterceptor interceptor = new DataPermissionInterceptor(permissionService);
+        BoundSql boundSql = new BoundSql(new Configuration(),
+                "SELECT c.id FROM erp_customer c LEFT JOIN erp_sale_order o ON o.customer_id = c.id",
+                List.of(), null);
+        MappedStatement ms = mock(MappedStatement.class);
+        when(ms.getId()).thenReturn("cn.aiedge.erp.mapper.CustomerMapper.selectWithOrders");
+
+        interceptor.beforeQuery(null, ms, null, null, null, boundSql);
+
+        assertThat(interceptor.warnedJoinSkipsSnapshot())
+                .as("主表不是登记表时过滤对象无法判定（限定主表会过滤错对象），"
+                        + "只能放弃 —— 但放弃必须有告警，否则越权面不可见")
+                .contains("cn.aiedge.erp.mapper.CustomerMapper.selectWithOrders|erp_sale_order");
         verify(permissionService, never()).getCurrentUserId();
+    }
+
+    @Test
+    @DisplayName("extractScopeTarget：单表给 null 前缀（继续用裸列名，产物与历史逐字一致）")
+    void scopeTargetSingleTableHasNoQualifier() {
+        DataPermissionInterceptor.ScopeTarget single =
+                DataPermissionInterceptor.extractScopeTarget("SELECT id FROM erp_sale_order WHERE status = 1");
+
+        assertThat(single.table()).isEqualTo("erp_sale_order");
+        assertThat(single.needsQualifier()).isFalse();
+    }
+
+    @Test
+    @DisplayName("extractScopeTarget：带 JOIN 时用别名限定；无别名时退回表名")
+    void scopeTargetJoinUsesAlias() {
+        DataPermissionInterceptor.ScopeTarget aliased = DataPermissionInterceptor.extractScopeTarget(
+                "SELECT o.id FROM erp_sale_order o LEFT JOIN erp_customer c ON c.id = o.customer_id");
+        assertThat(aliased.table()).isEqualTo("erp_sale_order");
+        assertThat(aliased.qualifier()).isEqualTo("o");
+
+        DataPermissionInterceptor.ScopeTarget implicit = DataPermissionInterceptor.extractScopeTarget(
+                "SELECT o.id FROM erp_sale_order o, erp_customer c WHERE c.id = o.customer_id");
+        assertThat(implicit.qualifier())
+                .as("逗号隐式连接同样带来列名歧义，同样要限定")
+                .isEqualTo("o");
+
+        DataPermissionInterceptor.ScopeTarget noAlias = DataPermissionInterceptor.extractScopeTarget(
+                "SELECT id FROM erp_sale_order LEFT JOIN erp_customer "
+                        + "ON erp_customer.id = erp_sale_order.customer_id");
+        assertThat(noAlias.qualifier())
+                .as("没有别名就只能用表名限定")
+                .isEqualTo("erp_sale_order");
+    }
+
+    @Test
+    @DisplayName("extractScopeTarget：FROM 子查询 / UNION / 非 SELECT 仍解析不出（不误注入）")
+    void scopeTargetGivesUpOnUnresolvable() {
+        assertThat(DataPermissionInterceptor.extractScopeTarget(
+                "SELECT t.id FROM (SELECT id FROM erp_sale_order) t"))
+                .as("FROM 是子查询：拿不到主表，不能猜")
+                .isNull();
+
+        assertThat(DataPermissionInterceptor.extractScopeTarget(
+                "SELECT id FROM erp_sale_order UNION SELECT id FROM erp_other"))
+                .as("UNION：每个分支的主表可能不同，不处理")
+                .isNull();
+
+        assertThat(DataPermissionInterceptor.extractScopeTarget(
+                "UPDATE erp_sale_order SET status = 2"))
+                .as("非 SELECT 语句")
+                .isNull();
     }
 
     @Test
