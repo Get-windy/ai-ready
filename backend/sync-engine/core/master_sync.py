@@ -248,6 +248,40 @@ MASTER_ORDER = [
     "acctperiod",     # 会计期间（空参数即可）
 ]
 
+# kind → 该类资料会**写入或更新**的目标表。
+# 用途：同步收尾时按"本次真的写过的表"执行 ANALYZE（见 core/db.analyze_tables）——
+# 基础资料也是批量写入，统计陈旧时规划器会选错计划。
+# 与上面的 SOURCES / TARGETS 是同一份事实的手工清单：改同步逻辑时要同步更这里，
+# 别去猜表名（例如 stock 已不再直写 erp_stock，落的是两张调整单表）。
+MASTER_SYNC_TABLES: Dict[str, Tuple[str, ...]] = {
+    "grade": ("biz_customer_grade",),
+    "pricegrade": ("erp_product_grade",),
+    "gradeprice": ("erp_customer_grade_price",),
+    "goods": ("erp_product",),
+    "category": ("erp_product_category", "erp_product"),   # 分类建表 + 回填商品的 category_id
+    "customer": ("biz_party",),
+    "supplier": ("biz_party",),
+    "logistics": ("biz_party",),
+    "partygrade": ("biz_party_grade_relation",),
+    "contact": ("biz_party_contact",),
+    "partycategory": ("biz_party_category", "biz_party"),   # 建分类 + 把叶子挂到 biz_party
+    "store": ("erp_warehouse",),
+    "account": ("finance_account",),
+    "tag": ("erp_mall_tag",),
+    "brand": ("erp_product_brand",),
+    "unit": ("erp_product_unit_dict",),
+    "region": ("erp_customer_region",),
+    "barcode": ("erp_product_barcode",),
+    "productprice": ("erp_product_grade_price",),
+    "subject": ("finance_account_subject",),
+    "partybalance": ("finance_assets_treebyaxuiliaryaccount", "biz_party"),
+    "acctbalance": ("finance_account", "finance_detail"),
+    "stock": ("erp_stock_adjustment", "erp_stock_adjustment_item"),
+    "productunit": ("erp_product_unit",),
+    "pricerule": ("erp_customer_grade_price", "erp_customer_product_price"),
+    "acctperiod": ("fin_accounting_period",),
+}
+
 # 会以【源系统的绝对量】覆盖本系统基础资料的 kind —— 阶段二起必须跳过它们。
 #
 # 为什么单列出来（2026-10-14）：

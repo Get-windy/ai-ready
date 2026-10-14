@@ -14,8 +14,9 @@ from typing import Any, Dict, List, Optional
 
 from loguru import logger
 
-from core.db import (get_config_by_id, get_tenant_configs, phase_allows_sync,
-                     touch_last_sync_time)
+from adapters.mapping import BILL_TYPE_TABLE_MAPPING
+from core.db import (analyze_tables, get_config_by_id, get_tenant_configs,
+                     phase_allows_sync, touch_last_sync_time)
 from core.pipeline import SyncPipeline, SyncResult
 
 # 每条配置一把锁：手动触发与定时任务可能同时打到同一配置上，
@@ -179,7 +180,7 @@ class TenantSyncOrchestrator:
 
         from adapters.sources import create_source
         from config import settings
-        from core.master_sync import run_master_sync
+        from core.master_sync import MASTER_SYNC_TABLES, run_master_sync
 
         tenant_id = int(config["tenant_id"])
         source = create_source(
@@ -199,6 +200,14 @@ class TenantSyncOrchestrator:
             # 阶段二起它们会被跳过，见 run_master_sync 的说明与 core/db.py 的权威方口径。
             results = await run_master_sync(client, settings.db_url_sync, tenant_id, kinds,
                                             phase=config.get("phase"))
+            # 基础资料也是批量写入（run_master_sync 内部多次 commit），统计会陈旧；
+            # 按本次**真的写过**的表刷新一次（跳过"跳过"=被权威方闸门拦下、没写）。
+            master_tables: set = set()
+            for k, v in results.items():
+                if str(v).startswith("跳过"):
+                    continue
+                master_tables.update(MASTER_SYNC_TABLES.get(k, ()))
+            await analyze_tables(master_tables)
             failed = [k for k, v in results.items() if str(v).startswith("失败")]
             logger.info("基础资料同步完成: {} 项，失败 {}", len(results), len(failed))
             return {
@@ -235,6 +244,8 @@ class TenantSyncOrchestrator:
             return {}
 
         all_results: Dict[str, Any] = {}
+        # 本轮所有租户实际写过的目标表（去重、跨租户合并），收尾 ANALYZE 用
+        sync_tables: set = set()
 
         for config in configs:
             tenant_id = config["tenant_id"]
@@ -249,9 +260,16 @@ class TenantSyncOrchestrator:
                 all_results[f"tenant_{tenant_id}_{source_type}"] = {
                     bt: r.to_dict() for bt, r in results.items()
                 }
+                # 本次真正同步过的单据类型 → 主表 + 明细表（BILL_TYPE_TABLE_MAPPING[bill_type]）
+                for bt in results:
+                    sync_tables.update(BILL_TYPE_TABLE_MAPPING.get(bt) or ())
             except Exception as e:
                 logger.error("租户 {} 同步失败: {}", tenant_id, e)
                 all_results[f"tenant_{tenant_id}_{source_type}"] = {"error": str(e)}
+
+        # 单据是批量大写入，autovacuum 的统计刷新会滞后 ⇒ 收尾时按本次写过的表主动 ANALYZE 一次，
+        # 否则规划器拿陈旧统计选错计划（实测同一 SQL 420ms vs 302ms）。
+        await analyze_tables(sync_tables)
 
         logger.info("多租户{}同步完成: {} 个配置", sync_type, len(configs))
         return all_results

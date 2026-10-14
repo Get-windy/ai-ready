@@ -6,8 +6,10 @@
 """
 from __future__ import annotations
 
-from typing import AsyncGenerator
+import re
+from typing import AsyncGenerator, Iterable
 
+from loguru import logger
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
 
@@ -207,3 +209,59 @@ async def close_engine() -> None:
     if _engine:
         await _engine.dispose()
         _engine = None
+
+
+# 表名白名单：ANALYZE 后面是直接拼表名的（PG 不接受把表名当参数占位符），
+# 所以必须自己挡注入。表名本来都来自代码里的映射常量，这里再兜一道，
+# 不合规就跳过并告警。
+_ANALYZE_TABLE_RE = re.compile(r"^[a-z_][a-z0-9_]*$")
+
+
+async def analyze_tables(tables: Iterable[str]) -> int:
+    """
+    对给定的表各执行一次 ANALYZE，刷新 PostgreSQL 统计信息。
+
+    为什么需要它：同步是**批量大写入**（实测出库明细 34.6 万行 / 会计凭证 20.8 万行），
+    而 autovacuum 的 analyze 会滞后好几轮；统计陈旧时规划器会选错计划
+    （实测同一条排行 SQL：陈旧 420ms 走 Parallel Seq Scan，ANALYZE 后 302ms 走索引）。
+    同步收尾时主动刷一次，让计划不再靠"赌 autovacuum 及时"。
+
+    - 去重，每张表只 ANALYZE 一次（绝不按行/按页）；
+    - 表名做白名单校验，非法则跳过并告警（`logger.warning`）；
+    - **任何异常都被吞掉**：ANALYZE 只是优化，失败绝不能让同步结果变失败。
+
+    Returns:
+        实际成功 ANALYZE 的表数量。
+    """
+    names: list[str] = []
+    for t in tables:
+        if not t or not isinstance(t, str):
+            continue
+        if not _ANALYZE_TABLE_RE.match(t):
+            logger.warning("跳过 ANALYZE：表名不合法 {}", t)
+            continue
+        if t not in names:                     # 去重：同一表只刷一次
+            names.append(t)
+    if not names:
+        return 0
+
+    names.sort()
+    done = 0
+    try:
+        engine = get_engine()
+        for name in names:
+            try:
+                # 每张表单独一个事务（ANALYZE 允许在事务内执行）：
+                # 某张表失败不会连累其余表，也不会污染同一个事务。
+                async with engine.begin() as conn:
+                    await conn.execute(text(f"ANALYZE {name}"))
+                done += 1
+            except Exception as e:             # noqa: BLE001
+                logger.warning("ANALYZE {} 失败（不影响同步）: {}", name, e)
+    except Exception as e:                     # noqa: BLE001
+        logger.warning("刷新统计信息失败（不影响同步）: {}", e)
+        return done
+
+    if done:
+        logger.info("统计信息已刷新：{} 张表", done)
+    return done
