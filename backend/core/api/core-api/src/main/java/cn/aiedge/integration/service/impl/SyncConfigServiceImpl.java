@@ -644,6 +644,15 @@ public class SyncConfigServiceImpl implements SyncConfigService {
             payload.put("bill_types", billTypes);
         }
 
+        // 引擎按需启停（用完就停，见 SyncEngineLauncher）：清库也得像同步那样"不在就热启动"，
+        // 否则租户在引擎已经停掉时点清空，看到的是「同步引擎不可达」而不是"清完了"。
+        // 租户视角这是一个动作，不该要求他先知道引擎在不在。
+        if (!engineLauncher.ensureRunning()) {
+            return Map.of("success", false,
+                    "message", "同步引擎不可用（已尝试自动启动但未就绪），暂时无法清空；"
+                            + "请稍后重试，或查看 backend/sync-engine/logs/ 下的日志");
+        }
+
         try {
             String json = objectMapper.writeValueAsString(payload);
             HttpRequest request = HttpRequest.newBuilder()

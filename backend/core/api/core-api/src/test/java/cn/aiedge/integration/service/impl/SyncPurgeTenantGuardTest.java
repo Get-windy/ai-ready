@@ -24,12 +24,14 @@ import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.function.Supplier;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.Mockito.mockStatic;
+import static org.mockito.Mockito.when;
 
 /**
  * 「清空同步数据」的两条硬约束（2026-10-15 用户裁定：租户可以清自己的同步数据）：
@@ -82,6 +84,9 @@ class SyncPurgeTenantGuardTest {
         });
         fakeEngine.start();
 
+        // 引擎按需启停：清库前会 ensureRunning，本测试默认引擎可用（不可用那条路另一个用例覆盖）
+        when(engineLauncher.ensureRunning()).thenReturn(true);
+
         service = new SyncConfigServiceImpl(configMapper, engineLauncher);
         ReflectionTestUtils.setField(service, "syncEngineApiUrl",
                 "http://127.0.0.1:" + fakeEngine.getAddress().getPort());
@@ -93,11 +98,11 @@ class SyncPurgeTenantGuardTest {
     }
 
     /** 以「某租户 + 是否平台超管」的身份跑一段代码 */
-    private void as(long tenantId, boolean exempt, Runnable body) {
+    private <T> T as(long tenantId, boolean exempt, Supplier<T> body) {
         try (MockedStatic<MyBatisPlusConfig> mocked = mockStatic(MyBatisPlusConfig.class)) {
             mocked.when(MyBatisPlusConfig::getCurrentTenantIdValue).thenReturn(tenantId);
             mocked.when(MyBatisPlusConfig::isTenantScopeExempt).thenReturn(exempt);
-            body.run();
+            return body.get();
         }
     }
 
@@ -118,6 +123,7 @@ class SyncPurgeTenantGuardTest {
             BusinessException ex = assertThrows(BusinessException.class,
                     () -> service.purgeSyncData(Map.of("tenantIds", List.of(OTHER_TENANT))));
             assertTrue(ex.getMessage().contains("只能清空本租户"), ex.getMessage());
+            return null;
         });
         assertEquals(0, received.size(), "越权请求不该到达引擎");
     }
@@ -163,6 +169,29 @@ class SyncPurgeTenantGuardTest {
     void malformedTenantIdIsRejected() {
         as(SESSION_TENANT, false, () -> assertThrows(BusinessException.class,
                 () -> service.purgeSyncData(Map.of("tenantIds", List.of("not-a-number")))));
+        assertEquals(0, received.size());
+    }
+
+    @Test
+    @DisplayName("引擎不在：如实返回不可用（并已尝试热启动），不假装成功")
+    void unavailableEngineFailsLoudly() {
+        when(engineLauncher.ensureRunning()).thenReturn(false);
+
+        Map<String, Object> res = as(SESSION_TENANT, false,
+                () -> service.purgeSyncData(Map.of("scope", "all")));
+
+        assertEquals(Boolean.FALSE, res.get("success"));
+        assertTrue(String.valueOf(res.get("message")).contains("不可用"), res.toString());
+        assertEquals(0, received.size());
+    }
+
+    @Test
+    @DisplayName("越权检查先于引擎启动：引擎不在时也不能借「反正也清不了」绕过租户校验")
+    void tenantGuardRunsBeforeEngineStart() {
+        when(engineLauncher.ensureRunning()).thenReturn(false);
+
+        as(SESSION_TENANT, false, () -> assertThrows(BusinessException.class,
+                () -> service.purgeSyncData(Map.of("tenantIds", List.of(OTHER_TENANT)))));
         assertEquals(0, received.size());
     }
 }
