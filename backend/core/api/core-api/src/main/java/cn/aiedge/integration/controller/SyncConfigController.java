@@ -115,6 +115,14 @@ public class SyncConfigController {
         return config;
     }
 
+    @PostMapping("/{id}/clear-credentials")
+    @Operation(summary = "清除该配置的同步账号与口令（配置与同步历史保留）")
+    @SaCheckPermission("system:dataimport:update")
+    public ResponseEntity<ApiResponse<Map<String, Object>>> clearCredentials(@PathVariable Long id) {
+        boolean success = syncConfigService.clearCredentials(id);
+        return ResponseEntity.ok(ApiResponse.success(Map.of("success", success)));
+    }
+
     @PostMapping("/{id}/toggle")
     @Operation(summary = "启用/禁用同步配置")
     @SaCheckPermission("system:dataimport:update")

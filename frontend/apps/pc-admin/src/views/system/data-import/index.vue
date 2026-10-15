@@ -123,7 +123,8 @@
                       size="small"
                       type="primary"
                       :loading="syncingId === selectedConfig.id"
-                      :disabled="selectedConfig.status !== 1"
+                      :disabled="selectedConfig.status !== 1 || !hasCredentials(selectedConfig)"
+                      :title="hasCredentials(selectedConfig) ? '' : '尚未配置同步账号与口令，填好之后才能同步'"
                       @click="syncNow(selectedConfig)"
                     >
                       <template #icon>
@@ -812,17 +813,46 @@
             name="sourceUsername"
             required
           >
-            <a-input v-model:value="configForm.sourceUsername" />
+            <!--
+              ⚠️ autocomplete/name 是**必须的**：这一块（「账号绑定」分隔线 + 登录账号 + 登录密码）
+              长得就是个登录表单，浏览器的密码管理器会**自动填充**，把租户在本站的登录账号
+              填进来 —— 用户会以为"账号被硬编码预填了"，实际是浏览器干的。
+              name 用非登录语义 + autocomplete=off，双管齐下降自动填充。
+            -->
+            <a-input
+              v-model:value="configForm.sourceUsername"
+              name="sync-source-username"
+              autocomplete="off"
+            />
           </a-form-item>
           <a-form-item
             label="登录密码"
             name="sourcePassword"
             required
           >
+            <!--
+              autocomplete=new-password 是**必须的**：见上面账号框的说明。密码框这里更要紧 ——
+              编辑态它本来放的是掩码 `********`（保存时不提交 = 沿用原密码），
+              一旦被自动填充覆盖，保存就会提交一个并非用户本意的密码，**把外链密码改坏**。
+              @input 另用于判断"用户是否主动改过密码"（autofill 不触发 input）。
+            -->
             <a-input-password
               v-model:value="configForm.sourcePassword"
+              name="sync-source-password"
+              autocomplete="new-password"
               :placeholder="editingConfigId ? '留空表示不修改密码' : '请输入同步平台的登录密码'"
+              @input="onPasswordInput"
             />
+            <!-- 跑完同步后"收口"：清掉凭据这条配置就谁都跑不动了，配置与同步历史都留着 -->
+            <a-button
+              v-if="editingConfigId"
+              danger
+              size="small"
+              style="margin-top: 8px"
+              @click="onClearCredentials"
+            >
+              清除账号密码
+            </a-button>
             <!--
               编辑时密码**刻意不回显**（后端只存不回传，避免明文外泄）。
               但不给提示的话，用户会以为"这个配置只有账号、没地方填密码"，所以显式说明。
@@ -1201,6 +1231,22 @@ const configForm = reactive({ ...defaultConfigForm })
  * 用户不动它 → 保存时**不提交该字段**（=沿用原密码）；改写了 → 提交新值。
  */
 const PASSWORD_MASK = '********'
+
+/**
+ * 用户**是否主动改过密码**（打开抽屉时重置）。
+ *
+ * <p>为什么不能只靠"值是否等于掩码"判断：浏览器的密码管理器会把这个抽屉当成登录表单
+ * （label 就叫「登录账号 / 登录密码」）**自动填充**，把掩码覆盖掉 —— 那样保存时就会提交
+ * 一个并非用户本意的密码，**把外链平台的密码改坏**。</p>
+ *
+ * <p>而 autofill **不会触发 input 事件**（Chrome 的已知行为），所以用事件而不是值来判断。</p>
+ */
+const passwordTouched = ref(false)
+
+/** 密码框被**人工输入**过（autofill 不触发该事件，见 passwordTouched 的注释） */
+function onPasswordInput() {
+  passwordTouched.value = true
+}
 
 /** 可选方案清单（从映射表里已有的 profile 去重得到；至少含 default） */
 const mappingProfiles = ref<string[]>(['default'])
@@ -1678,6 +1724,7 @@ function onMappingConfigMenuClick({ key }: any) {
 function showCreateConfig() {
   editingConfigId.value = null
   Object.assign(configForm, defaultConfigForm)
+  passwordTouched.value = false
   // 默认选中第一个可用来源，并**全选**其支持的单据类型（理由见 onSourceChange）
   const first = sourceDetails.value[0]
   configForm.sourceType = first?.systemCode || ''
@@ -1698,6 +1745,7 @@ function editConfig(cfg: any) {
   // 已有密码就填占位掩码，让用户看得出"这里有密码"；保存时若仍是掩码则**不提交该字段**，
   // 等同于"不修改密码"（见 saveConfig 的处理）。
   configForm.sourcePassword = cfg.hasPassword ? PASSWORD_MASK : ''
+  passwordTouched.value = false     // 见 passwordTouched 的注释：判"改没改密码"用事件不用值
   configForm.baseUrl = cfg.baseUrl
   configForm.syncMode = cfg.syncMode
   configForm.syncCron = cfg.syncCron
@@ -1721,6 +1769,14 @@ function editConfig(cfg: any) {
 function closeConfigDrawer() {
   configDrawerVisible.value = false
   configFormRef.value?.resetFields()
+  // ⚠️ resetFields() 只清**校验状态**，不会把 configForm 恢复成空 ——
+  // 不显式重置的话，关掉抽屉再打开，上一次编辑的账号/地址/备注会残留在输入框里，
+  // 用户会以为"系统预填了上次的配置"甚至"硬编码进去了"（2026-10-15 实际反馈）。
+  // 口径：**用户没配置的时候，输入框就该是空的**。
+  Object.assign(configForm, defaultConfigForm)
+  selectedBillTypes.value = []
+  passwordTouched.value = false
+  editingConfigId.value = null
 }
 
 function onSourceChange(value: string) {
@@ -1738,6 +1794,32 @@ function onSourceChange(value: string) {
   if (!configForm.baseUrl && src?.defaultBaseUrl) {
     configForm.baseUrl = src.defaultBaseUrl
   }
+}
+
+/**
+ * 清除该配置的同步账号与口令（配置本身与同步历史保留）。
+ *
+ * 用途：跑完同步后"收口" —— 凭据清掉，这条配置就**谁都跑不动**了（引擎没账号可登），
+ * 从根上避免误触发（用户口径 2026-10-15）。
+ */
+function onClearCredentials() {
+  Modal.confirm({
+    title: '清除账号密码',
+    content: '清除后这条配置将**无法再同步**（没有凭据可登录），但配置本身与同步历史都会保留。确认清除吗？',
+    okText: '确认清除',
+    okType: 'danger',
+    cancelText: '取消',
+    onOk: async () => {
+      try {
+        await request.post(`/v1/sync-config/${editingConfigId.value}/clear-credentials`)
+        message.success('已清除账号密码')
+        closeConfigDrawer()
+        await loadConfigs()
+      } catch (e: any) {
+        message.error(e?.message || '清除失败')
+      }
+    },
+  })
 }
 
 /**
@@ -1773,9 +1855,11 @@ async function saveConfig() {
     // 密码框里还是掩码 ⇒ 用户没改密码 ⇒ **不提交该字段**（后端据此保留原密码）。
     // 直接提交 '********' 会把真密码改成这串星号。
     const payload: Record<string, any> = { ...configForm, billTypes: JSON.stringify(selectedBillTypes.value) }
-    if (payload.sourcePassword === PASSWORD_MASK) {
-      // 后端 updateConfig 是 `if (sourcePassword != null) 才覆盖`，所以不提交即"沿用原密码"。
-      // 不要传任何自定义标志位（DTO 里没这个字段，Jackson 会因未知属性报错）。
+    // 编辑态：用户**没主动改过密码**就不提交该字段（后端 updateConfig 是
+    // `if (sourcePassword != null) 才覆盖`，不提交即"沿用原密码"）。
+    // 判据用 passwordTouched（input 事件）而不是"值等于掩码" —— 见它的注释：
+    // 浏览器 autofill 会覆盖掩码且不触发 input，用掩码判断会把外链密码改坏。
+    if (editingConfigId.value && !passwordTouched.value) {
       delete payload.sourcePassword
     }
     if (editingConfigId.value) {
@@ -1815,7 +1899,27 @@ async function testConnection(id: number) {
  * 引擎是异步执行的：接口返回值只代表"任务已受理"，真正的结果要看「同步历史」。
  * 首次迁移建议用全量把历史单据拉齐，之后交给 Cron 走增量。
  */
+/**
+ * 这条配置有没有**可用的同步凭据**（账号 + 口令都得有）。
+ *
+ * <p>用户口径（2026-10-15）：「租户默认是没有同步账号和口令的，没有账号和口令是不能同步的」——
+ * 没有凭据时「立即同步」按钮**置灰**，后台也会拦（引擎拿空账号去登只会失败，
+ * 而"登录失败"会盖住真正的原因"你还没配账号"）。</p>
+ *
+ * <p>判据用后端的 {@code hasPassword}（派生字段：口令非空）而不是前端能不能看到口令 ——
+ * 后端读接口**从不回传口令**，前端本地无从不口令判断。</p>
+ */
+function hasCredentials(cfg: any): boolean {
+  const username = cfg?.sourceUsername
+  return !!username && String(username).trim() !== '' && cfg?.hasPassword === true
+}
+
 async function syncNow(cfg: any) {
+  // 双保险：按钮已置灰，这里再挡一次（例如列表数据还没刷新）
+  if (!hasCredentials(cfg)) {
+    message.warning('尚未配置同步账号与口令，请先在「同步配置」里填写并保存')
+    return
+  }
   syncingId.value = cfg.id
   try {
     const res = await request.post(`/v1/sync-config/${cfg.id}/sync?syncType=full`)

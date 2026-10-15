@@ -308,6 +308,26 @@ public class SyncConfigServiceImpl implements SyncConfigService {
         return true;
     }
 
+    @Override
+    public boolean clearCredentials(Long id) {
+        SyncDataSourceConfig config = configMapper.selectById(id);
+        if (config == null) {
+            return false;
+        }
+        // ⚠️ 必须用 UpdateWrapper 显式把两列写成 NULL：
+        //    MyBatis-Plus 的 `updateById` 默认**忽略 null 字段**，
+        //    按普通写法 setSourceUsername(null) 再 updateById，**一个字节都写不进去**。
+        configMapper.update(null, Wrappers.<SyncDataSourceConfig>update()
+                .eq("id", id)
+                .set("source_username", null)
+                .set("source_password", null)
+                // 没凭据了就别再自动跑（否则引擎每轮都拿空账号去登、刷失败日志）
+                .set("auto_sync_enabled", 0)
+                .set("update_time", LocalDateTime.now()));
+        log.warn("已清除同步配置的账号口令: id={}", id);
+        return true;
+    }
+
     /**
      * 开启「自动同步」前的**配置完整性校验**。
      *
@@ -421,6 +441,17 @@ public class SyncConfigServiceImpl implements SyncConfigService {
         SyncDataSourceConfig config = configMapper.selectById(configId);
         if (config == null) {
             return Map.of("success", false, "message", "配置不存在");
+        }
+        // 没有账号/口令就**不许同步**。用户口径（2026-10-15）：「租户默认是没有同步账号和口令的，
+        // 没有账号和口令是不能同步的」「同步结束或不想同步以后可以清除配置的同步账号和口令，
+        // 也就不能同步了」。
+        // 拦在这里、而不是放它去跑失败：引擎拿空账号登录，报出来的是"登录失败"，
+        // 会把真正的原因（你还没配 / 凭据已被清除）整个盖住。
+        if (config.getSourceUsername() == null || config.getSourceUsername().isBlank()
+                || config.getSourcePassword() == null || config.getSourcePassword().isBlank()) {
+            return Map.of("success", false,
+                    "message", "尚未配置同步账号与口令，无法同步。请在「同步配置」里填写并保存后再试"
+                            + "（若已清除凭据，重新填写即可恢复同步）");
         }
 
         try {

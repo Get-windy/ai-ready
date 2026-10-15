@@ -42,6 +42,19 @@ public interface SyncConfigService {
      */
     boolean toggleStatus(Long id, boolean enabled);
 
+    /**
+     * **清除该配置的同步账号与口令**（保留配置本身与同步历史）。
+     *
+     * <p>用途（用户口径 2026-10-15）：「同步完成以后清除账号密码…避免误触发」——
+     * 跑完一次同步后把凭据抹掉，这条配置就**谁都跑不动**（引擎没账号可登），
+     * 而"这是怎么配的、跑过什么"（平台 / 单据类型 / 同步历史）全都留着。</p>
+     *
+     * <p>同时把 {@code auto_sync_enabled} 清零：没凭据的自动同步只会每轮拿空账号去登、刷失败日志。</p>
+     *
+     * @return 是否清除成功
+     */
+    boolean clearCredentials(Long id);
+
     // ==================== 操作 ====================
 
     /**
