@@ -31,6 +31,40 @@
               </template>
               刷新
             </a-button>
+            <!--
+              外链同步的**服务级**启停（用户口径 2026-10-15）：
+              「租户点击启动同步就启动外链同步，点击停止同步就结束外链同步功能」。
+              停止只停"服务"，**同步配置与同步历史全部保留** —— 下次启动接着用。
+            -->
+            <a-divider type="vertical" />
+            <a-tag :color="syncServiceRunning ? 'green' : 'default'">
+              {{ syncServiceRunning ? '外链同步：运行中' : '外链同步：已停止' }}
+            </a-tag>
+            <a-button
+              v-if="!syncServiceRunning"
+              size="small"
+              type="primary"
+              ghost
+              :loading="engineBusy"
+              @click="startEngine"
+            >
+              启动同步
+            </a-button>
+            <a-popconfirm
+              v-else
+              title="停止外链同步服务？正在跑的同步会被中断（已落库的数据不会丢）；同步配置与同步历史都会保留。"
+              ok-text="停止"
+              cancel-text="取消"
+              @confirm="stopEngine"
+            >
+              <a-button
+                size="small"
+                danger
+                :loading="engineBusy"
+              >
+                停止同步
+              </a-button>
+            </a-popconfirm>
           </div>
         </div>
       </template>
@@ -48,7 +82,7 @@
             <!-- 左侧平台列表 -->
             <div class="sidebar">
               <div class="sidebar-header">
-                <span class="sidebar-title">已配置平台</span>
+                <span class="sidebar-title">可同步平台</span>
                 <a-button
                   type="primary"
                   size="small"
@@ -58,6 +92,33 @@
                     <PlusOutlined />
                   </template>
                 </a-button>
+              </div>
+              <!--
+                **平台构建的可同步平台**（真源 = 同步引擎的适配器注册表，见 getSupportedSources）：
+                先让租户看得见"有哪些外部平台的数据能同步"，再从中点选、配置自己的账号与口令。
+                未配置的点一下直接进配置抽屉并预选该平台；已配置的点一下看它的详情。
+              -->
+              <div style="padding: 6px 12px 2px">
+                <a-tag
+                  v-for="s in sourceDetails"
+                  :key="s.systemCode"
+                  :color="isPlatformConfigured(s.systemCode) ? 'blue' : 'default'"
+                  style="cursor: pointer; margin: 0 4px 6px 0"
+                  @click="onPickPlatform(s)"
+                >
+                  {{ s.systemName || s.systemCode }}
+                  <template v-if="!isPlatformConfigured(s.systemCode)">
+                    （未配置）
+                  </template>
+                </a-tag>
+                <a-empty
+                  v-if="sourceDetails.length === 0"
+                  description="暂无可同步平台"
+                />
+              </div>
+
+              <div class="sidebar-header">
+                <span class="sidebar-title">已配置平台</span>
               </div>
               <a-menu
                 v-model:selected-keys="selectedConfigKeys"
@@ -132,6 +193,7 @@
                       </template>
                       立即同步
                     </a-button>
+                    <!-- 服务级启停在上方工具条（外链同步按需使用，用完即停） -->
                     <a-popconfirm
                       :title="selectedConfig.status === 1
                         ? '停用后将不再定时同步（迁移完成后可用）。确定停用？'
@@ -1569,6 +1631,8 @@ async function loadConfigs() {
   try {
     const res = await request.get('/v1/sync-config')
     configs.value = Array.isArray(res) ? res : []
+    // 顺带刷一下服务状态：页面加载与点「刷新」都走这里，省一个单独的 onMounted
+    loadEngineStatus()
     if (configs.value.length > 0 && !selectedConfig.value) {
       selectedConfigKeys.value = [configs.value[0].id]
       selectedConfig.value = configs.value[0]
@@ -1914,12 +1978,109 @@ function hasCredentials(cfg: any): boolean {
   return !!username && String(username).trim() !== '' && cfg?.hasPassword === true
 }
 
+// ═══ 外链同步的**服务级**启停（不是某条配置的）═══
+
+/** 外链同步服务是否在跑（引擎在 = 在跑） */
+const syncServiceRunning = ref(false)
+/** 启停请求进行中（按钮 loading，避免连点） */
+const engineBusy = ref(false)
+
+/** 查引擎状态。**不弹错** —— 引擎没起是正常状态（"已停止"），不该报错吓人 */
+async function loadEngineStatus() {
+  try {
+    const res: any = await request.get('/v1/sync-config/engine/status')
+    syncServiceRunning.value = res?.running === true
+  } catch {
+    syncServiceRunning.value = false
+  }
+}
+
+/** 启动外链同步服务（引擎不在就拉起；已在跑则幂等返回） */
+async function startEngine() {
+  engineBusy.value = true
+  try {
+    const res: any = await request.post('/v1/sync-config/engine/start')
+    syncServiceRunning.value = res?.running === true
+    message.success(res?.message || '同步引擎已就绪')
+  } catch (e: any) {
+    message.error(e?.message || '启动失败')
+  } finally {
+    engineBusy.value = false
+  }
+}
+
+/** 该平台是否已经配置过（"可同步平台"清单里用来标"未配置"） */
+function isPlatformConfigured(systemCode: string): boolean {
+  return configs.value.some(c => c.sourceType === systemCode)
+}
+
+/** 点选"可同步平台"：已配置 → 选中看详情；未配置 → 进配置抽屉并预选该平台 */
+function onPickPlatform(s: any) {
+  const cfg = configs.value.find(c => c.sourceType === s.systemCode)
+  if (cfg) {
+    selectedConfigKeys.value = [cfg.id]
+    selectedConfig.value = cfg
+    return
+  }
+  showCreateConfig()
+  configForm.sourceType = s.systemCode
+  // 与手动切换来源同一口径（显示名 + 单据类型默认全选）
+  onSourceChange(s.systemCode)
+}
+
+/**
+ * 停止同步引擎 —— 按需使用的"下车"动作。
+ *
+ * 引擎不在跑时后端直接返回成功（幂等），所以这里不用先查状态。
+ * 停止走的是引擎的**优雅退出**（关调度器、断连接池），不是 kill。
+ */
+async function stopEngine() {
+  engineBusy.value = true
+  try {
+    const res: any = await request.post('/v1/sync-config/engine/stop')
+    // 引擎是"延迟 0.5s 再退"的，稍等再回读状态 —— 否则立刻查会显示成"还在跑"
+    await new Promise(r => setTimeout(r, 800))
+    await loadEngineStatus()
+    message.success(res?.message || '同步引擎正在停止')
+  } catch (e: any) {
+    message.error(e?.message || '停止失败')
+    await loadEngineStatus()
+  } finally {
+    engineBusy.value = false
+  }
+}
+
 async function syncNow(cfg: any) {
   // 双保险：按钮已置灰，这里再挡一次（例如列表数据还没刷新）
   if (!hasCredentials(cfg)) {
     message.warning('尚未配置同步账号与口令，请先在「同步配置」里填写并保存')
     return
   }
+  // 同一时段多个租户跑**同一个外链平台**时，提示后起的那个（用户口径 2026-10-15）：
+  // 各租户账号不同、本可并行，但都从**同一个出口 IP** 出去 —— 平台按 IP 限流时会被前面那个拖。
+  try {
+    const active: any = await request.get('/v1/sync-config/engine/active')
+    const others = (Array.isArray(active) ? active : []).filter(
+      (a: any) => a.sourceType === cfg.sourceType && String(a.configId) !== String(cfg.id),
+    )
+    if (others.length > 0) {
+      const goOn = await new Promise<boolean>((resolve) => {
+        Modal.confirm({
+          title: '该平台当前有其它租户正在同步',
+          content: `检测到还有 ${others.length} 个租户正在同步「${cfg.sourceType}」平台。`
+            + '你们从同一个出口 IP 访问该平台，若平台按 IP 限流，本次同步可能变慢甚至失败。仍要继续吗？',
+          okText: '仍然继续',
+          cancelText: '稍后再试',
+          onOk: () => resolve(true),
+          onCancel: () => resolve(false),
+        })
+      })
+      if (!goOn) return
+    }
+  } catch {
+    // 查询失败**不阻断**：这只是个提示，不该因为它挡住用户开同步
+  }
+
   syncingId.value = cfg.id
   try {
     const res = await request.post(`/v1/sync-config/${cfg.id}/sync?syncType=full`)

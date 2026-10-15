@@ -5,6 +5,7 @@ import cn.aiedge.integration.crypto.SyncCredCipher;
 import cn.aiedge.integration.mapper.SyncDataSourceConfigMapper;
 import cn.aiedge.integration.model.SyncDataSourceConfig;
 import cn.aiedge.integration.service.SyncConfigService;
+import cn.aiedge.integration.service.SyncEngineLauncher;
 import cn.dev33.satoken.stp.StpUtil;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
@@ -32,6 +33,9 @@ import java.util.*;
 public class SyncConfigServiceImpl implements SyncConfigService {
 
     private final SyncDataSourceConfigMapper configMapper;
+
+    /** 引擎不在就热启动它（见 SyncEngineLauncher 的类注释） */
+    private final SyncEngineLauncher engineLauncher;
 
     @Value("${sync-engine.api-url:http://127.0.0.1:9800}")
     private String syncEngineApiUrl;
@@ -184,6 +188,19 @@ public class SyncConfigServiceImpl implements SyncConfigService {
         if (config.getStatus() == null) config.setStatus(1);
         // 自动同步开关：**默认关**（R6 —— 显式停止后不会自己重启；新建时也不会悄悄打开）。
         // 请求里若显式要开启，落库前必须过配置完整性校验（R5），见本方法末尾。
+        // **每个租户只能有一条同步配置**（用户口径 2026-10-15：「同租户配了多条同平台配置，
+        // 或者同时多个不同同步平台配置，应该不能允许，这会出现数据错误」）。
+        // 多条会各自跑一轮：同平台同账号时 ql361「后登录踢前登录」⇒ 互相踢；
+        // 不同平台之间也会争同一个出口 IP 的配额 ⇒ 谁覆盖谁不确定。
+        // DB 侧另有部分唯一索引 uk_sync_ds_tenant_alive 兜底（防绕过服务层）。
+        Long owner = getCurrentTenantId();
+        Long aliveCount = configMapper.selectCount(Wrappers.<SyncDataSourceConfig>lambdaQuery()
+                .eq(SyncDataSourceConfig::getTenantId, owner));
+        if (aliveCount != null && aliveCount > 0) {
+            throw new BusinessException("每个租户只能配置一个外链同步平台。"
+                    + "如需更换平台，请先删除现有配置（或先清除它的账号口令）");
+        }
+
         if (config.getAutoSyncEnabled() == null) config.setAutoSyncEnabled(0);
         // 切换阶段：默认「外链为准」= 行为与改造前一致；非法值在这里拦成人话（别留给 DB 的 CHECK）
         if (config.getPhase() == null) config.setPhase(DEFAULT_PHASE);
@@ -309,6 +326,29 @@ public class SyncConfigServiceImpl implements SyncConfigService {
     }
 
     @Override
+    @SuppressWarnings("unchecked")
+    public List<Map<String, Object>> getActiveSyncs() {
+        try {
+            HttpRequest request = HttpRequest.newBuilder()
+                    .uri(URI.create(syncEngineApiUrl + "/api/sync/active"))
+                    .timeout(java.time.Duration.ofSeconds(5))
+                    .GET()
+                    .build();
+            HttpResponse<String> response = httpClient.send(request, HttpResponse.BodyHandlers.ofString());
+            if (response.statusCode() != 200) {
+                return List.of();
+            }
+            Map<String, Object> body = objectMapper.readValue(response.body(), Map.class);
+            Object active = body.get("active");
+            return active instanceof List ? (List<Map<String, Object>>) active : List.of();
+        } catch (Exception e) {
+            // 查不到就当"没有别人在跑"：这只是个提示，不该因为它失败而挡住用户开同步
+            log.debug("查询引擎活跃同步失败（按无处理）: {}", e.getMessage());
+            return List.of();
+        }
+    }
+
+    @Override
     public boolean clearCredentials(Long id) {
         SyncDataSourceConfig config = configMapper.selectById(id);
         if (config == null) {
@@ -385,8 +425,18 @@ public class SyncConfigServiceImpl implements SyncConfigService {
         if (config == null) {
             return Map.of("connected", false, "message", "配置不存在");
         }
-
+        // 测试连接同样要**先有凭据**（否则测的是空账号，报"登录失败"误导人）
+        if (config.getSourceUsername() == null || config.getSourceUsername().isBlank()
+                || config.getSourcePassword() == null || config.getSourcePassword().isBlank()) {
+            return Map.of("connected", false, "message", "尚未配置同步账号与口令，无法测试连接");
+        }
         long start = System.currentTimeMillis();
+        // 引擎不在就热启动（与 triggerSync 同一口径）
+        if (!engineLauncher.ensureRunning()) {
+            return Map.of("connected", false,
+                    "message", "同步引擎不可用（已尝试自动启动但未就绪）",
+                    "latency", System.currentTimeMillis() - start);
+        }
         try {
             Map<String, Object> body = new HashMap<>();
             body.put("source_type", config.getSourceType());
@@ -452,6 +502,13 @@ public class SyncConfigServiceImpl implements SyncConfigService {
             return Map.of("success", false,
                     "message", "尚未配置同步账号与口令，无法同步。请在「同步配置」里填写并保存后再试"
                             + "（若已清除凭据，重新填写即可恢复同步）");
+        }
+        // 引擎不在就**热启动**它 —— 用户口径：「以后出现这个问题就要重启系统吗？不能热启动吗」。
+        // 这一步会阻塞到引擎就绪（上限见 sync-engine.start-timeout-seconds），首次可能等十几秒。
+        if (!engineLauncher.ensureRunning()) {
+            return Map.of("success", false,
+                    "message", "同步引擎不可用（已尝试自动启动但未就绪）；"
+                            + "请查看 backend/sync-engine/logs/ 下的日志确认启动失败原因");
         }
 
         try {

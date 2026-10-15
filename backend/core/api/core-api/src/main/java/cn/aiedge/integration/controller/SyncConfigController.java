@@ -3,6 +3,7 @@ package cn.aiedge.integration.controller;
 import cn.aiedge.common.result.ApiResponse;
 import cn.aiedge.integration.model.SyncDataSourceConfig;
 import cn.aiedge.integration.service.SyncConfigService;
+import cn.aiedge.integration.service.SyncEngineLauncher;
 import cn.dev33.satoken.annotation.SaCheckLogin;
 import cn.dev33.satoken.annotation.SaCheckPermission;
 import io.swagger.v3.oas.annotations.Operation;
@@ -34,6 +35,9 @@ import java.util.Map;
 public class SyncConfigController {
 
     private final SyncConfigService syncConfigService;
+
+    /** 同步引擎的启停与状态（"按需启动、用完可停"，见 SyncEngineLauncher 的类注释） */
+    private final SyncEngineLauncher syncEngineLauncher;
 
     // ==================== 获取来源系统列表（下拉选择） ====================
 
@@ -113,6 +117,43 @@ public class SyncConfigController {
         config.setHasPassword(config.getSourcePassword() != null && !config.getSourcePassword().isBlank());
         config.setSourcePassword(null);
         return config;
+    }
+
+    // ==================== 同步引擎启停 ====================
+    // 外链同步是**按需使用**的：使用时启动、用完了停，不该 7×24 常驻（用户口径 2026-10-15）。
+
+    @GetMapping("/engine/status")
+    @Operation(summary = "同步引擎运行状态")
+    @SaCheckPermission("system:dataimport:list")
+    public ResponseEntity<ApiResponse<Map<String, Object>>> engineStatus() {
+        return ResponseEntity.ok(ApiResponse.success(Map.of("running", syncEngineLauncher.isHealthy())));
+    }
+
+    @GetMapping("/engine/active")
+    @Operation(summary = "当前正在同步的配置（用于「同平台有别人在跑」的提示）")
+    @SaCheckPermission("system:dataimport:list")
+    public ResponseEntity<ApiResponse<List<Map<String, Object>>>> engineActive() {
+        return ResponseEntity.ok(ApiResponse.success(syncConfigService.getActiveSyncs()));
+    }
+
+    @PostMapping("/engine/start")
+    @Operation(summary = "启动同步引擎（不在运行则拉起，已运行则直接返回）")
+    @SaCheckPermission("system:dataimport:sync")
+    public ResponseEntity<ApiResponse<Map<String, Object>>> engineStart() {
+        boolean running = syncEngineLauncher.ensureRunning();
+        return ResponseEntity.ok(ApiResponse.success(Map.of(
+                "running", running,
+                "message", running ? "同步引擎已就绪" : "同步引擎启动失败，请查看 backend/sync-engine/logs/ 日志")));
+    }
+
+    @PostMapping("/engine/stop")
+    @Operation(summary = "停止同步引擎（优雅退出；不影响已完成同步的结果）")
+    @SaCheckPermission("system:dataimport:sync")
+    public ResponseEntity<ApiResponse<Map<String, Object>>> engineStop() {
+        boolean ok = syncEngineLauncher.shutdown();
+        return ResponseEntity.ok(ApiResponse.success(Map.of(
+                "stopped", ok,
+                "message", ok ? "同步引擎正在停止" : "停止请求未成功，请查看日志")));
     }
 
     @PostMapping("/{id}/clear-credentials")

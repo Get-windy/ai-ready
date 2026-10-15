@@ -24,6 +24,17 @@ from core.pipeline import SyncPipeline, SyncResult
 _config_locks: Dict[int, asyncio.Lock] = {}
 
 
+def active_config_ids() -> List[int]:
+    """
+    当前**正在同步**的配置 id（锁被持有的那些）。
+
+    <p>供「同一时段多个租户跑同一个外链平台」的提示用（见 api_server.list_active）：
+    各租户账号不同、本可并行，但都从**同一个出口 IP** 出去 ——
+    平台一旦按 IP 限流，后起的那个会被前面那个拖慢甚至打挂。</p>
+    """
+    return [cid for cid, lock in _config_locks.items() if lock.locked()]
+
+
 class TenantSyncOrchestrator:
     """
     多租户同步编排器
@@ -119,7 +130,7 @@ class TenantSyncOrchestrator:
                 "results": {},
             }
 
-        lock = _config_locks.setdefault(config_id, asyncio.Lock())
+        lock = _config_locks.setdefault(config_id, asyncio.Lock())  # noqa: E501
         if lock.locked():
             return {
                 "configId": config_id,

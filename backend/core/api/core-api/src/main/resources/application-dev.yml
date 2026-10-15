@@ -153,3 +153,14 @@ app:
       # 2026-10-01 审计 B6：由 1 提到 180，堵住「批量清理工具绕过业务侧 180 天下限」的口子。
       min-retention-days: 180
       require-temporal-column: true
+
+# ── 同步引擎（sync-engine）──
+# 引擎不在时后端会**热启动**它（用户口径 2026-10-15：「以后出现这个问题就要重启系统吗？
+# 不能热启动吗」）。home 留空或 auto-start=false 时只探活、不拉起。
+sync-engine:
+  api-url: ${SYNC_ENGINE_API_URL:http://127.0.0.1:9800}
+  home: ${SYNC_ENGINE_HOME:I:/AI-Ready/backend/sync-engine}
+  python: ${SYNC_ENGINE_PYTHON:python}
+  auto-start: ${SYNC_ENGINE_AUTO_START:true}
+  # 拉起后等就绪的上限（秒）：引擎要连库、注册调度器，首次启动给足
+  start-timeout-seconds: 60

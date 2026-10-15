@@ -45,6 +45,32 @@ def _purgeable_tables(bill_types: list) -> list:
 _JOBS: "OrderedDict[str, Dict[str, Any]]" = OrderedDict()
 _MAX_JOBS = 200
 
+# 远程停止回调（由 main.py 启动时注入）—— 本模块**不反向 import main**，避免循环依赖。
+# 用户口径（2026-10-15）：「外链同步不是大部分时间都使用，使用的时候要能启动、
+# 使用结束要能停止」⇒ 引擎必须能被后端**优雅停掉**，而不是只能 kill 或 7×24 常驻。
+_SHUTDOWN_HOOK = None
+
+
+def set_shutdown_hook(fn) -> None:
+    """注册「优雅停止」回调（main.py 调用）"""
+    global _SHUTDOWN_HOOK
+    _SHUTDOWN_HOOK = fn
+
+
+async def shutdown(request: web.Request) -> web.Response:
+    """
+    优雅停止本引擎（`POST /api/sync/shutdown`）。
+
+    <p>延迟 0.5 秒再回调：让这个 HTTP 响应先发出去 —— 立刻触发停止的话，
+    调用方拿到的是"连接被重置"，而不是"引擎正在停止"。</p>
+    """
+    if _SHUTDOWN_HOOK is None:
+        return web.json_response(
+            {"success": False, "message": "当前运行模式不支持远程停止（未注册停止回调）"}, status=400)
+    logger.warning("收到远程停止请求，引擎将在 0.5s 后开始优雅退出")
+    asyncio.get_running_loop().call_later(0.5, _SHUTDOWN_HOOK)
+    return web.json_response({"success": True, "message": "引擎正在停止"})
+
 
 async def health_check(request: web.Request) -> web.Response:
     """健康检查"""
@@ -392,6 +418,34 @@ async def get_report_names(request: web.Request) -> web.Response:
         return web.json_response({"success": False, "message": f"探测失败: {e}"})
 
 
+async def list_active(request: web.Request) -> web.Response:
+    """
+    当前**正在同步**的配置（`GET /api/sync/active`）。
+
+    <p>用途：多个租户可能选**同一个外链平台**。各租户账号不同、本身可以并行，
+    但它们**从同一个出口 IP 出去** —— 平台一旦按 IP 限流，后起的那个就会被前面那个
+    拖慢甚至打挂。所以后起的租户在开跑前该被告知"这个平台现在有别人在跑"
+    （用户口径 2026-10-15：「同一时段多个租户跑同一个外链平台要给后起的租户提示」）。</p>
+
+    <p>只报"正在跑"的，不报历史 —— 它是给"要不要现在开跑"这个决策用的。</p>
+    """
+    from core.db import get_tenant_configs
+    from core.orchestrator import active_config_ids
+
+    running = set(active_config_ids())
+    configs = await get_tenant_configs()
+    active = [
+        {
+            "configId": c["id"],
+            "tenantId": c["tenant_id"],
+            "sourceType": c["source_type"],
+        }
+        for c in configs
+        if c["id"] in running
+    ]
+    return web.json_response({"success": True, "active": active})
+
+
 def create_app() -> web.Application:
     """创建 aiohttp 应用"""
     app = web.Application()
@@ -404,6 +458,8 @@ def create_app() -> web.Application:
     app.router.add_post("/api/sync/test-connection", test_connection)
     app.router.add_post("/api/sync/report-names", get_report_names)
     app.router.add_post("/api/sync/purge", purge_business_data)
+    app.router.add_post("/api/sync/shutdown", shutdown)
+    app.router.add_get("/api/sync/active", list_active)
     return app
 
 

@@ -6,6 +6,7 @@
 """
 from __future__ import annotations
 
+import os
 import re
 from typing import AsyncGenerator, Iterable
 
@@ -27,8 +28,11 @@ def get_engine():
         _engine = create_async_engine(
             settings.db_url,
             echo=False,
-            pool_size=5,
-            max_overflow=10,
+            # 连接池是**全进程共享**的：所有租户共用这一个池。
+            # 原来是 5+10=15 —— 多租户并发同步时会互相排队（不是写错数据，是变慢）。
+            # 用户口径（2026-10-15）：同意按此调整。可用环境变量覆盖，便于按租户规模调。
+            pool_size=int(os.environ.get("SYNC_DB_POOL_SIZE", "10")),
+            max_overflow=int(os.environ.get("SYNC_DB_MAX_OVERFLOW", "20")),
         )
     return _engine
 

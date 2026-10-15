@@ -136,7 +136,11 @@ async def run_daemon() -> None:
             loop.add_signal_handler(sig, _handle_stop)
 
     # 启动 HTTP API 服务器
-    from api_server import run_api_server
+    from api_server import run_api_server, set_shutdown_hook
+
+    # 让后端能**优雅停掉**引擎（用户口径：外链同步按需使用，用完要能停）。
+    # 不注册这个回调的话，停止只能靠 kill —— 那会留下"跑了一半的作业 + 半截状态"。
+    set_shutdown_hook(_handle_stop)
     api_task = asyncio.create_task(run_api_server())
 
     try:
