@@ -23,7 +23,15 @@ public class SyncDataSourceConfig {
     @JsonSerialize(using = ToStringSerializer.class)
     private Long id;
 
-    /** 租户ID（多租户隔离） */
+    /**
+     * 租户ID（多租户隔离）。
+     *
+     * <p>必须按**字符串**序列化：租户 id 是 61 位雪花号，走 JSON number 到前端会被
+     * JS 的 double 截断（{@code 2104228493089542145} → {@code …100}）。前端「清空同步数据」
+     * 要把它回传给后端按租户清库 —— 截断后的 id 匹配不到任何行，表现为
+     * 「提示清空成功、实际一行没删」（同 {@link #id} 那处的口径）。</p>
+     */
+    @JsonSerialize(using = ToStringSerializer.class)
     private Long tenantId;
 
     /** 外部系统类型: ql361=来肯云商 */

@@ -1447,6 +1447,7 @@
   "system:dataimport:create",
   "system:dataimport:delete",
   "system:dataimport:list",
+  "system:dataimport:purge",
   "system:dataimport:sync",
   "system:dataimport:test",
   "system:dataimport:update",
@@ -3330,6 +3331,7 @@
   "system:dataimport:delete",
   "system:dataimport:list",
   "system:dataimport:manage",
+  "system:dataimport:purge",
   "system:dataimport:sync",
   "system:dataimport:test",
   "system:dataimport:update",
@@ -4065,8 +4067,7 @@
    "backend/core/api/core-api/src/main/java/cn/aiedge/datasource/controller/CleanupRuleController.java:97"
   ],
   "datasource:cleanup:execute": [
-   "backend/core/api/core-api/src/main/java/cn/aiedge/datasource/controller/CleanupRuleController.java:106",
-   "backend/core/api/core-api/src/main/java/cn/aiedge/integration/controller/SyncConfigController.java:246"
+   "backend/core/api/core-api/src/main/java/cn/aiedge/datasource/controller/CleanupRuleController.java:106"
   ],
   "system:datasource:list": [
    "backend/core/api/core-api/src/main/java/cn/aiedge/datasource/controller/DataSourceController.java:40",
@@ -4345,6 +4346,9 @@
   ],
   "system:dataimport:test": [
    "backend/core/api/core-api/src/main/java/cn/aiedge/integration/controller/SyncConfigController.java:215"
+  ],
+  "system:dataimport:purge": [
+   "backend/core/api/core-api/src/main/java/cn/aiedge/integration/controller/SyncConfigController.java:252"
   ],
   "system:knowledge:create": [
    "backend/core/api/core-api/src/main/java/cn/aiedge/knowledge/controller/KnowledgeController.java:32",

@@ -230,20 +230,26 @@ public class SyncConfigController {
     }
 
     /**
-     * 回滚清空：删除**外链同步导入的业务数据**（2026-10-03 用户要求「给平台用户外链同步加回滚清空按钮，
-     * 方便平台开发过程中回滚测试脏数据」）。
+     * 回滚清空：删除外链同步导入的业务数据 —— **租户可以清自己的，平台可以清任意租户的**。
      *
-     * <p><b>为什么权限码用 {@code datasource:cleanup:execute}</b>：那是本仓既有的"数据清理执行"码，
-     * 归 {@code system} 模块 ⇒ 只有平台角色持有。这里刻意**不复用** {@code system:dataimport:*} ——
-     * 那些码已随 V11.606.0 划给可自助开通的 {@code sync} 模块，租户拿到模块后就会持有，
-     * 而"清空同步数据"是平台开发工具，不能让租户拿到。</p>
+     * <p><b>权限码为什么是 {@code system:dataimport:purge}</b>：它是本页（外链同步）同族的码，
+     * 归可自助开通的 {@code sync} 模块，与「看列表 / 触发同步 / 核对总数」同一批授权对象。
+     * 用户口径（2026-10-15）：「<i>租户在外链同步页面同步的数据如果出错，租户可以自己点击清空
+     * 同步数据</i>」—— 所以它必须租户可达。</p>
+     *
+     * <p>⚠️ 曾经用的是 {@code datasource:cleanup:execute}（"数据清理执行"，归 {@code system} 模块、
+     * 只授给平台超管），出发点是不让租户碰清库。但那个码既不属于本功能，又把"平台专属"实现成了
+     * "只有超管"：租户点按钮必然 403（按钮在页面上可见、码却不可得 —— 本仓反复出现的那类双桶缺陷）。
+     * <b>不要改回去</b>：租户隔离不靠"把整个动作挡在权限码外"，而是靠
+     * {@link cn.aiedge.integration.service.impl.SyncConfigServiceImpl#purgeSyncData}
+     * 里的服务端租户收敛（非平台超管只能用会话租户，传别人的租户号直接 403）。</p>
      *
      * <p>两段式：默认 {@code {"dry_run": true}} 只返回"每表将删多少行"；确认后带
      * {@code {"dry_run": false, "confirm": "PURGE"}} 才真正删除。表名由引擎的映射常量决定。</p>
      */
     @PostMapping("/purge")
-    @Operation(summary = "回滚清空同步导入的业务数据（平台专用，两段式）")
-    @SaCheckPermission("datasource:cleanup:execute")
+    @Operation(summary = "清空同步导入的业务数据（租户可清自己的；平台可指定租户）")
+    @SaCheckPermission("system:dataimport:purge")
     public ResponseEntity<ApiResponse<Map<String, Object>>> purge(
             @RequestBody(required = false) Map<String, Object> body) {
         return ResponseEntity.ok(ApiResponse.success(syncConfigService.purgeSyncData(body)));

@@ -1,5 +1,6 @@
 package cn.aiedge.integration.service.impl;
 
+import cn.aiedge.base.config.MyBatisPlusConfig;
 import cn.aiedge.common.exception.BusinessException;
 import cn.aiedge.integration.crypto.SyncCredCipher;
 import cn.aiedge.integration.mapper.SyncDataSourceConfigMapper;
@@ -599,17 +600,51 @@ public class SyncConfigServiceImpl implements SyncConfigService {
     // ==================== 回滚清空 ====================
 
     /**
-     * 回滚清空：透传给同步引擎 {@code POST /api/sync/purge}（2026-10-03 用户要求）。
+     * 回滚清空：清掉**本租户**外链同步导入的数据，转发给同步引擎 {@code POST /api/sync/purge}。
      *
      * <p>删数逻辑**不在 Java 侧**：引擎持有「单据 → 主表 + 明细表」映射，表名只来自它的常量，
-     * 调用方传不了表名（避免"传个表名就把库清了"）。这里只做三件事：转发、兜底"引擎不可达"、
-     * 记日志（清空是高危动作，必须留痕）。</p>
+     * 调用方传不了表名（避免"传个表名就把库清了"）。</p>
+     *
+     * <p><b>口径（2026-10-15 用户裁定）</b>：<b>租户可以自己清空自己的同步数据</b> ——
+     * 同步出错、想从零重跑时不用等平台方。所以本接口对租户开放（权限码见 Controller），
+     * 但**租户只能清自己那一份**。</p>
+     *
+     * <h3>为什么租户必须在服务端「钉死」而不能信前端</h3>
+     * <p>引擎只认请求体里的 {@code tenant_ids}，它**不知道调用者是谁** —— 前端"永远带当前租户"
+     * 挡不住改包的请求：一个租户传别人的租户号，就能抹掉对方全部业务数据（不可逆）。
+     * 因此把收敛放在服务端：非平台超管时**忽略传入值、强制用会话租户**，
+     * 传了别人的租户号则直接拒绝（越权尝试要是响的，不能静默改掉）。</p>
+     *
+     * <h3>为什么在这里把键名归一成下划线</h3>
+     * <p>引擎（Python）读的是 {@code dry_run} / {@code tenant_ids} / {@code bill_types}，
+     * 而前端发的是驼峰。原先这里把请求体**原样透传** ⇒ {@code tenant_ids} 永远是空的 ⇒
+     * 引擎按「租户必填」直接 400。仓库里其它调引擎的地方（{@code triggerSync} / 测试连接）
+     * 都是在 Java 侧显式拼下划线载荷，本方法之前是唯一的例外，现已对齐。</p>
      */
     @Override
     public Map<String, Object> purgeSyncData(Map<String, Object> body) {
+        Map<String, Object> in = body == null ? Map.of() : body;
+
+        // 安全边界：定出本次能清的租户（非平台超管只能用会话租户）
+        List<Long> tenantIds = resolvePurgeTenants(in);
+
+        Map<String, Object> payload = new LinkedHashMap<>();
+        payload.put("tenant_ids", tenantIds);
+        payload.put("dry_run", boolValue(in, "dry_run", "dryRun", true));
+        String confirm = text(in, "confirm");
+        if (confirm != null && !confirm.isBlank()) {
+            payload.put("confirm", confirm);
+        }
+        String scope = text(in, "scope");
+        if (scope != null && !scope.isBlank()) {
+            payload.put("scope", scope);
+        }
+        List<String> billTypes = textList(in, "bill_types", "billTypes");
+        if (!billTypes.isEmpty()) {
+            payload.put("bill_types", billTypes);
+        }
+
         try {
-            Map<String, Object> payload = (body == null || body.isEmpty())
-                    ? Map.of("dry_run", true) : body;
             String json = objectMapper.writeValueAsString(payload);
             HttpRequest request = HttpRequest.newBuilder()
                     .uri(URI.create(syncEngineApiUrl + "/api/sync/purge"))
@@ -628,6 +663,100 @@ public class SyncConfigServiceImpl implements SyncConfigService {
                     "message", "同步引擎不可达，无法执行回滚清空（引擎是独立服务，见 backend/sync-engine）: "
                             + e.getMessage());
         }
+    }
+
+    /**
+     * 定出本次清空的租户 —— 本接口唯一的**安全边界**。
+     *
+     * <ul>
+     *   <li>平台超管：按传入的租户执行（平台开发期要能替任意租户回滚），不传则报错而不是"清全部"；</li>
+     *   <li>其余人（含租户管理员）：**只能用会话租户**，传了别人的租户号直接 403。</li>
+     * </ul>
+     */
+    private List<Long> resolvePurgeTenants(Map<String, Object> in) {
+        List<Long> requested = parseTenantIds(in);
+        if (MyBatisPlusConfig.isTenantScopeExempt()) {
+            if (requested.isEmpty()) {
+                throw BusinessException.badRequest("请指定要清空的租户（平台侧可跨租户清空）");
+            }
+            return requested;
+        }
+        Long sessionTenant = MyBatisPlusConfig.getCurrentTenantIdValue();
+        if (sessionTenant == null) {
+            throw BusinessException.forbidden("无租户上下文，不能清空同步数据");
+        }
+        if (!requested.isEmpty() && !requested.equals(List.of(sessionTenant))) {
+            log.warn("越权尝试：非平台超管请求清空其它租户的数据 sessionTenant={}, requested={}",
+                    sessionTenant, requested);
+            throw BusinessException.forbidden("只能清空本租户的同步数据");
+        }
+        return List.of(sessionTenant);
+    }
+
+    /** 解析请求里的租户号（兼容驼峰/下划线两种写法；按字符串解析，避免雪花号精度丢失） */
+    private List<Long> parseTenantIds(Map<String, Object> in) {
+        List<Long> ids = new ArrayList<>();
+        for (String raw : textList(in, "tenant_ids", "tenantIds")) {
+            try {
+                ids.add(Long.valueOf(raw.trim()));
+            } catch (NumberFormatException e) {
+                throw BusinessException.badRequest("租户号格式不正确: " + raw);
+            }
+        }
+        return ids;
+    }
+
+    /** 取字符串值：多个候选键名按顺序取第一个非 null 的（兼容驼峰/下划线） */
+    private String text(Map<String, Object> in, String... keys) {
+        for (String key : keys) {
+            Object v = in.get(key);
+            if (v != null) {
+                return String.valueOf(v);
+            }
+        }
+        return null;
+    }
+
+    private boolean boolValue(Map<String, Object> in, String keyA, String keyB, boolean fallback) {
+        for (String key : List.of(keyA, keyB)) {
+            Object v = in.get(key);
+            if (v instanceof Boolean b) {
+                return b;
+            }
+            if (v != null) {
+                return Boolean.parseBoolean(String.valueOf(v));
+            }
+        }
+        return fallback;
+    }
+
+    /** 取字符串列表（兼容数组写法与逗号分隔单串写法） */
+    private List<String> textList(Map<String, Object> in, String... keys) {
+        for (String key : keys) {
+            Object v = in.get(key);
+            if (v == null) {
+                continue;
+            }
+            if (v instanceof Collection<?> c) {
+                List<String> out = new ArrayList<>();
+                for (Object item : c) {
+                    if (item != null) {
+                        out.add(String.valueOf(item));
+                    }
+                }
+                return out;
+            }
+            if (v instanceof String s && !s.isBlank()) {
+                List<String> out = new ArrayList<>();
+                for (String part : s.split(",")) {
+                    if (!part.isBlank()) {
+                        out.add(part.trim());
+                    }
+                }
+                return out;
+            }
+        }
+        return List.of();
     }
 
     // ==================== 辅助方法 ====================
