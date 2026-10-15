@@ -487,7 +487,8 @@ public class SyncConfigServiceImpl implements SyncConfigService {
 
     @Override
     @SuppressWarnings("unchecked")
-    public Map<String, Object> triggerSync(Long configId, String syncType) {
+    public Map<String, Object> triggerSync(Long configId, String syncType, List<String> billTypes,
+                                           boolean force) {
         SyncDataSourceConfig config = configMapper.selectById(configId);
         if (config == null) {
             return Map.of("success", false, "message", "配置不存在");
@@ -515,6 +516,19 @@ public class SyncConfigServiceImpl implements SyncConfigService {
             Map<String, Object> body = new HashMap<>();
             body.put("config_id", configId);
             body.put("sync_type", syncType);
+            // 「只重跑某一条」：同步历史里点某行的「重跑」时带上单据类型，
+            // 免得为了一条失败记录把整批 28 类全部重跑一遍（用户口径 2026-10-15）
+            if (billTypes != null && !billTypes.isEmpty()) {
+                body.put("bill_types", billTypes);
+            }
+            // 「重跑这条」= **强制重拉**：引擎默认会跳过"上次已完整同步过"的类型
+            // （否则用户遇到的「重启后又把已同步的整批重跑一遍」会一直复发）。
+            // 只有用户**显式**要重拉这一条时才置 true。用户口径 2026-10-15：
+            // 「这种情况当条没有成功，不能点击重启当条同步吗？表格里面应该有重启当条同步
+            //   和核对总数等操作按钮」。
+            if (force) {
+                body.put("force", true);
+            }
 
             String json = objectMapper.writeValueAsString(body);
             HttpRequest request = HttpRequest.newBuilder()

@@ -269,35 +269,48 @@ class AiReadyTargetAdapter(TargetAdapter):
             await session.commit()
             return int(log_id)
 
-    async def get_resume_point(
+    async def get_last_full_progress(
         self,
         *,
         tenant_id: int,
         config_id: int,
         bill_type: str,
-    ) -> tuple[int, int]:
+    ) -> tuple[Optional[str], int, int, Optional[int]]:
         """
-        查本配置 + 本单据类型的**断点**：上次没跑完（`failed`）那批已拉到第几页、已同步多少条。
+        查本配置 + 本单据类型**最近一次全量同步的下场**，供"这一趟该怎么跑"决策。
 
-        <p>用户口径（2026-10-15）：「同步要有记录，前面批次同步过的不能再重复同步！
-        因为大数据量的同步是一个缓慢的过程。」</p>
+        <p>返回 `(status, pages_fetched, records_synced, source_total)`；
+        没有任何全量记录时 `status=None`。</p>
 
-        改造前：中途失败 ⇒ 水位不推进（`get_last_sync_time` 只认 success/partial）
-        ⇒ 下次**从第 0 页整批重来** —— 全量拉几万条时，前面拉到的全部白拉一遍。
+        <p><b>为什么要看"最近一次"而不是"最近一次失败"</b>（用户 2026-10-15 报障）：</p>
+        <p>原实现（`get_resume_point`）只查 `status IN ('failed','paused')`，症状是
+        **已经成功全量同步过的类型**下次再点「立即同步」时查不到断点，于是**从第 0 页整批重拉**。
+        用户的实证：销售退货单 18:25 成功 3021 条 / 31 页，20:07 又「同步中 0 / 3021」从头来过。
+        这正是用户口径里要消灭的那句「前面批次同步过的不能再重复同步 —— 大数据量的同步是一个缓慢的过程」。</p>
 
-        返回 `(从第几页开始, 已同步条数)`；没有断点返回 `(0, 0)`。
+        <p>三种下场对应三种跑法（见 pipeline._sync_one）：</p>
+        <ul>
+          <li>`success` ⇒ **上次已完整拉完**，本次跳过（调用方显式 `force` 时才重拉）；</li>
+          <li>`failed` / `paused` ⇒ 有有效断点（`failed` = 异常中断，`paused` = 用户主动暂停），
+              **从断点续传** —— 用户口径「点击暂停以后要记录暂停点信息…保证重启以后续传」；</li>
+          <li>`partial` / 无记录 ⇒ 从头跑（`partial` 是"已拉到底但有失败行"，续传没有意义）。</li>
+        </ul>
+
+        <p>{@code status='skipped'} 的行是"本次跳过了"的留痕，**不参与本判定** ——
+        否则第二次点同步时会把"上次也是跳过"错当成"上次已同步"，链式误判下去。</p>
         """
         async with self._get_session() as session:
             result = await session.execute(
                 text("""
-                    SELECT pages_fetched, records_synced
+                    SELECT status, pages_fetched, records_synced, source_total
                       FROM sync_history
                      WHERE tenant_id = :tenant_id
                        AND config_id = :config_id
                        AND bill_type = :bill_type
-                       AND status = 'failed'
-                       AND pages_fetched IS NOT NULL
-                       AND pages_fetched > 0
+                       -- 只看**全量**的历史：增量只拉水位之后的新数据，它的断点与本趟无关
+                       -- （增量同步时 last_sync 已由 get_last_sync_time 单独取，不走这里）。
+                       AND sync_type = 'full'
+                       AND status <> 'skipped'
                      ORDER BY start_time DESC
                      LIMIT 1
                 """),
@@ -305,8 +318,55 @@ class AiReadyTargetAdapter(TargetAdapter):
             )
             row = result.fetchone()
         if row is None:
-            return 0, 0
-        return int(row.pages_fetched or 0), int(row.records_synced or 0)
+            return None, 0, 0, None
+        return (
+            str(row.status),
+            int(row.pages_fetched or 0),
+            int(row.records_synced or 0),
+            int(row.source_total) if row.source_total is not None else None,
+        )
+
+    async def count_synced_records(
+        self,
+        *,
+        tenant_id: int,
+        config_id: int,
+        bill_type: str,
+    ) -> Optional[int]:
+        """
+        **已经从源侧拉下来并落库**的单据条数（`sync_records`，按租户 + 配置 + 类型隔离）。
+
+        <p>与源侧报的总数对账用 —— 用户口径（2026-10-15）：
+        「以前同步过的应该是**先核对这个类型的单据总数对不对**，对了就跳过，不对就增量更新」。</p>
+
+        <p><b>为什么数 `sync_records` 而不是业务主表</b>（2026-10-15 实测的教训）：
+        拿业务主表 `COUNT(*)` 去对源侧总数，**永远对不上**，而且对不上是正常的 ——
+        业务主表按**单号**做 UPSERT，而 ql361 的**红冲单与原单共用单据号**
+        （见 `_fetch_details` 里同一个 billcode 对应两个 billid 的说明），
+        两张单在业务表里合法地合并成一行。实测差得最狠的是 602 销售退货单：
+        源报 3021、业务主表只有 2339 行，看着像丢了 682 条，其实一条没丢。</p>
+
+        <p>而 `sync_records` 按 `(tenant_id, source_name, source_id)` 幂等落库，
+        `source_id` 取的是 **billid**（红冲单与原单各不相同），所以它的条数
+        **一比一对应源侧单据数**。实测 16 个类型里 15 个与源报总数完全相同，
+        唯一的例外正是"还没拉完"的那个（801 收款单，中断在 169 页）。</p>
+
+        <p>查询失败返回 None（无从对账，调用方回落"按历史状态判定"）——
+        核对是"要不要省一次整批重拉"的优化，**不该成为同步的失败原因**。</p>
+        """
+        try:
+            async with self._get_session() as session:
+                cnt = (await session.execute(
+                    text("""
+                        SELECT COUNT(*) FROM sync_records
+                         WHERE tenant_id = :tid AND config_id = :cid AND bill_type = :bt
+                    """),
+                    {"tid": tenant_id, "cid": config_id, "bt": bill_type},
+                )).scalar()
+            return int(cnt or 0)
+        except Exception as e:  # noqa: BLE001 - 核对失败不中断同步
+            logger.warning("统计已落库条数失败 [{}]: {}", bill_type, e)
+            return None
 
     async def touch_sync_activity(
         self,
@@ -314,20 +374,29 @@ class AiReadyTargetAdapter(TargetAdapter):
         *,
         pages_fetched: Optional[int] = None,
         source_total: Optional[int] = None,
+        records_synced: Optional[int] = None,
     ) -> None:
         """
         盖一次「还有数据在动」的时间戳，**顺带把进度写下去**（每拉完一页调用一次）。
 
-        一次调用回填三件事，都服务于同一组问题：
+        一次调用回填四件事，都服务于同一组问题：
 
         * `last_activity_at` —— 判断"卡住"**不能只看跑了多久**（全量拉 20 万条本来就要跑
           几小时，按时间判会把正常同步误报成卡住；2026-10-15 的实际教训）。唯一判据是
           **还有没有数据在动**，所以这里每次盖新时间戳。
-        * `pages_fetched` —— 拉到第几页了。
+        * `pages_fetched` —— 拉到第几页了（**绝对页号**，见 pipeline 里的说明）。
         * `source_total` —— 源系统报告的总条数（第一页即可取得）。
+        * `records_synced` —— 本趟到此刻已同步多少条。
 
         后两者合起来回答用户口径里的「**是全量同步了，还是同步了一部分**」：
         进度 (`pages_fetched` / `records_synced`) 对 `source_total`，才谈得上"接着上次继续"。
+
+        <p><b>`records_synced` 为什么必须每页写</b>（2026-10-15 实测的误导）：
+        原先只有"同步正常结束"那条路径（`complete_sync_log`）会写它，**中途被打断的记录
+        就永远停在 0** —— 收款单那条 169 页、源报 43910 条的记录，界面上显示"成功 0 条"，
+        看着像一条都没同步，其实已经拉了 169 页。它还会连带毁掉续传：
+        续传要把"上次已同步的条数"计入总数（否则最终 `records_synced` 永远小于 `source_total`，
+        进度判定卡在"部分同步"），而那个数就是从这一列读的。</p>
         """
         sets = ["last_activity_at = NOW()"]
         params: Dict[str, Any] = {"log_id": log_id}
@@ -337,6 +406,9 @@ class AiReadyTargetAdapter(TargetAdapter):
         if source_total is not None:
             sets.append("source_total = :total")
             params["total"] = int(source_total)
+        if records_synced is not None:
+            sets.append("records_synced = :synced")
+            params["synced"] = int(records_synced)
         async with self._get_session() as session:
             await session.execute(
                 text("UPDATE sync_history SET " + ", ".join(sets) + " WHERE id = :log_id"),
@@ -570,6 +642,12 @@ class AiReadyTargetAdapter(TargetAdapter):
                         if main_id is None:
                             raise RuntimeError(f"无有效字段可写入 {main_table}")
 
+                        # 红冲关联：ql361 的红冲单与原单**共用单据号**，靠 source_id 才各占一行；
+                        # 但"两张同号单"本身不说明关系 —— 这里把「谁冲销了谁」补上。
+                        await self._link_reversal(
+                            session, main_table, main_cols, mapped["data"], tenant_id, main_id,
+                        )
+
                         # 明细表：同租户同单号先删后插（幂等重写）
                         for detail_table, detail_cols in zip(detail_tables, detail_cols_list):
                             await self._write_details(
@@ -656,28 +734,51 @@ class AiReadyTargetAdapter(TargetAdapter):
         if not filtered:
             return None
 
-        unique_key = MAIN_UNIQUE_KEYS.get(table)
+        unique_cols = MAIN_UNIQUE_KEYS.get(table)
         existing_id: Optional[int] = None
         # 既有行的「来源标记」快照。
         # 同步写入时会往 ext_info 里打 {"_source":{system,billType,label}}（见 _attach_ext_info），
         # 这是**目前唯一**能区分"这行是同步建的"与"这行是本系统自己录的"的东西。
         # 取不到（目标表没有 ext_info 列，或行上没这个标记）⇒ None = 不知道来源。
         existing_source: Optional[str] = None
+        key_cols: list = []
 
-        # 幂等键 = (tenant_id, 业务单号)：先查后写，不依赖目标表上是否建了唯一索引
-        # （直接 ON CONFLICT 会因缺少对应唯一约束而整条失败，本仓业务表的唯一索引并不统一）
-        if unique_key and unique_key in filtered and filtered[unique_key]:
-            has_ext = "ext_info" in existing_cols
-            row = await session.execute(
-                text(f"SELECT {'id, ext_info' if has_ext else 'id'} FROM {table} "
-                     f"WHERE {unique_key} = :uk AND tenant_id = :tid LIMIT 1"),
-                {"uk": filtered[unique_key], "tid": tenant_id},
-            )
-            found = row.first()
-            if found is not None:
-                existing_id = int(found[0])
-                if has_ext and found[1]:
-                    existing_source = str(found[1])
+        # 幂等键 = (tenant_id, 业务单号, source_id)：先查后写，不依赖目标表上是否建了唯一索引
+        # （直接 ON CONFLICT 会因缺少对应唯一约束而整条失败，本仓业务表的唯一索引并不统一）。
+        #
+        # ⚠️ **第二个键 `source_id`（源侧 billid）不能省**：ql361 的红冲单与原单
+        # **共用单据号**，只按单据号匹配会让后写的覆盖先写的 —— 实测 602 的
+        # XSTHD-20230130-001 原单 +12 被红冲单 -12 顶掉后，业务表仍以 +12 的样子留着，
+        # 一笔已冲销的退货照旧计入金额。带上 billid 后两张单各占一行，重跑仍幂等。
+        #
+        # 向后兼容：目标表若还没有 `source_id` 列（迁移未跑），`key_cols` 自然只剩业务号一列，
+        # 行为退回改造前 —— 不会因为少一列就写不进去。
+        if unique_cols:
+            key_cols = [c for c in unique_cols if c in filtered]
+            # 业务号列（键的第一列）必须有值，否则不匹配 → 直接 INSERT
+            if key_cols and filtered.get(key_cols[0]):
+                conds: list = []
+                uk_params: Dict[str, Any] = {"tid": tenant_id}
+                for i, c in enumerate(key_cols):
+                    v = filtered.get(c)
+                    if v is None:
+                        # source_id 可能为空（源侧没给 billid）⇒ 按 IS NULL 匹配，
+                        # 与 PostgreSQL 唯一索引「不把 NULL 当重复」的语义保持一致。
+                        conds.append(f"{c} IS NULL")
+                    else:
+                        conds.append(f"{c} = :uk{i}")
+                        uk_params[f"uk{i}"] = v
+                has_ext = "ext_info" in existing_cols
+                row = await session.execute(
+                    text(f"SELECT {'id, ext_info' if has_ext else 'id'} FROM {table} "
+                         f"WHERE {' AND '.join(conds)} AND tenant_id = :tid LIMIT 1"),
+                    uk_params,
+                )
+                found = row.first()
+                if found is not None:
+                    existing_id = int(found[0])
+                    if has_ext and found[1]:
+                        existing_source = str(found[1])
 
         cols = list(filtered.keys())
         param_dict = {f"c{i}": filtered[c] for i, c in enumerate(cols)}
@@ -687,9 +788,11 @@ class AiReadyTargetAdapter(TargetAdapter):
             #    （那是给 INSERT 用的），若一并 UPDATE，就会**把已有行的主键改掉**，
             #    而本方法返回的仍是改之前的 `existing_id` ⇒ 主表 id 变了、明细却记着旧 id，
             #    外键永久对不上（2026-09-28 实测：明细 order_id 全悬空、每次重跑 id 都变）。
+            # 键列本身也排除（它们正是"匹配上的依据"，改了会把行挪到别的键下）。
+            key_set = set(key_cols)
             update_set = ", ".join(
                 f"{c} = :c{i}" for i, c in enumerate(cols)
-                if c != unique_key and c != "id"
+                if c not in key_set and c != "id"
             )
             if update_set:
                 await session.execute(
@@ -697,9 +800,10 @@ class AiReadyTargetAdapter(TargetAdapter):
                     {**param_dict, "__id": existing_id},
                 )
             logger.debug("[upsert-main] UPDATE {} {} -> id={}",
-                         table, filtered.get(unique_key), existing_id)
-            _warn_if_overwriting_local_row(table, unique_key, filtered.get(unique_key),
-                                           existing_id, existing_source, has_ext=has_ext)
+                         table, filtered.get(key_cols[0]) if key_cols else None, existing_id)
+            if key_cols:
+                _warn_if_overwriting_local_row(table, key_cols[0], filtered.get(key_cols[0]),
+                                               existing_id, existing_source, has_ext=has_ext)
             return existing_id
 
         placeholders = [f":c{i}" for i in range(len(cols))]
@@ -711,6 +815,76 @@ class AiReadyTargetAdapter(TargetAdapter):
         logger.debug("[upsert-main] INSERT {} {} -> id={}",
                      table, filtered.get(unique_key), new_id)
         return int(new_id) if new_id is not None else 0
+
+    @staticmethod
+    async def _link_reversal(
+        session: AsyncSession,
+        table: str,
+        cols: Dict[str, str],
+        data: Dict[str, Any],
+        tenant_id: int,
+        main_id: int,
+    ) -> None:
+        """
+        建立红冲单与原单的**双向关联**（对齐 SAP 的 `BKPF-STBLG`/`STJAH` 互链、
+        ERPNext 的「追加写、绝不覆盖原记录」）。
+
+        ql361 的红冲单与原单**共用单据号**（实测 602 的 `XSTHD-20230130-001`：
+        原单 `ifred=1` 金额 +12，红冲单 `ifred=2` 金额 -12）。幂等键带上 `source_id`
+        之后两张单各占一行 —— 但"两张同号单"本身不说明它们的关系：报表看到一正一负
+        会当成**两笔独立业务**，而不是「一笔已被冲销」。这一步把关系补上：
+
+        * 自己是红冲单（`source_red=2`）⇒ 把同号的**原单**标记为已冲销；
+        * 自己是原单（`source_red=1`）⇒ 若同号**已有**红冲单，把**自己**标记为已冲销。
+
+        两条都写、且都幂等，是为了**不依赖到达顺序** —— ql361 按单据日期分页，
+        同一天里原单与红冲单谁先落库并不确定。
+
+        表里没有这几列（迁移未跑）时直接返回，不报错也不阻断该单的写入。
+        """
+        need = {"source_id", "source_red", "is_reversed", "reversed_by_id"}
+        if not need <= set(cols):
+            return
+        key_cols = MAIN_UNIQUE_KEYS.get(table) or ()
+        no_col = key_cols[0] if key_cols else None
+        if not no_col or no_col not in data:
+            return
+        sid = data.get("source_id")
+        red = data.get("source_red")
+        bill_no = data.get(no_col)
+        if sid is None or red is None or not bill_no:
+            return
+        params = {"tid": tenant_id, "no": bill_no, "sid": sid, "mid": main_id}
+        if int(red) == 2:
+            # 我是红冲单 ⇒ 冲销同号的原单
+            await session.execute(
+                text(f"""
+                    UPDATE {table} SET is_reversed = 1, reversed_by_id = :mid
+                     WHERE tenant_id = :tid AND {no_col} = :no
+                       AND source_id IS DISTINCT FROM :sid
+                       AND COALESCE(source_red, 0) = 1
+                """),
+                params,
+            )
+        elif int(red) == 1:
+            # 我是原单 ⇒ 同号若已有红冲单，把自己标记为已冲销
+            # （覆盖"红冲单先落库、原单后到"的顺序）
+            await session.execute(
+                text(f"""
+                    UPDATE {table} SET is_reversed = 1, reversed_by_id = (
+                              SELECT r.id FROM {table} r
+                               WHERE r.tenant_id = :tid AND r.{no_col} = :no
+                                 AND COALESCE(r.source_red, 0) = 2
+                               ORDER BY r.id DESC LIMIT 1)
+                     WHERE tenant_id = :tid AND {no_col} = :no
+                       AND source_id IS NOT DISTINCT FROM :sid
+                       AND COALESCE(source_red, 0) = 1
+                       AND EXISTS (SELECT 1 FROM {table} r2
+                                    WHERE r2.tenant_id = :tid AND r2.{no_col} = :no
+                                      AND COALESCE(r2.source_red, 0) = 2)
+                """),
+                params,
+            )
 
     async def _write_details(
         self,
@@ -843,38 +1017,37 @@ class AiReadyTargetAdapter(TargetAdapter):
 # 主表业务唯一键（用于 UPSERT 与回查主键）；键 = 目标表名
 # ⚠️ **每张三标都必须在这里登记**：没有唯一键时 `_upsert_main` 无法查重，
 #    只能无条件 INSERT —— 重跑一轮就多一批重复单据（幂等性直接失效）。
-MAIN_UNIQUE_KEYS: Dict[str, str] = {
-    "erp_sale_outbound": "outbound_no",
-    "erp_sale_order": "order_no",
-    "erp_purchase_inbound": "inbound_no",
-    "erp_purchase_order": "order_no",
-    "erp_purchase_return": "return_no",
-    "erp_receipt": "receipt_no",
-    "erp_payment": "payment_no",
-    "erp_stock_transfer": "transfer_no",
-    "erp_sale_return": "return_no",                  # 605 销售退货申请单
-    "erp_sale_return_doc": "return_doc_no",          # 602 销售退货单（漏登记 = 重跑重复插单）
-    "erp_sale_exchange": "exchange_no",              # 603 销售换货单
-    # 2026-09-28 补齐：原先这些类型要么被映射到错误的表、要么根本不在清单里
-    "erp_retail_order": "retail_no",                 # 607 零售单
-    "erp_sale_pre_order": "order_no",                # 612 预订货单
-    "erp_stock_damage": "damage_no",                 # 705 报损单
-    "erp_stock_overflow": "overflow_no",             # 706 报溢单
-    "erp_stock_cost_adjust": "adjust_no",            # 707 成本调价单
-    "erp_stock_take": "stock_take_no",               # 709 抽盘
-    "erp_stock_out": "stock_out_no",                 # 711 其他出库单
-    "wms_borrow_order": "order_no",                  # 715 借出单
-    "erp_stock_assemble": "assemble_no",             # 733 组装单（漏登记 = 重跑重复插单）
-    "erp_pre_receipt": "pre_receipt_no",             # 807/809 预收款单
-    "erp_pre_payment": "pre_payment_no",             # 808 预付款单
-    "erp_cash_transfer": "doc_no",                   # 901 提现存现转款单
-    "erp_expense_doc": "doc_no",                     # 903 费用单
-    "fin_other_income_doc": "doc_no",                # 904 其他收入单
-    # 803/804 应收增减、805/806 应付增减：幂等键必须用 **source_id(=ql361 的 billid)**，
-    # 不能用 source_no —— 红冲单与原单**共用单据号**，用单据号做键会互相覆盖。
-    "finance_receivable": "source_id",
-    "finance_payable": "source_id",
-    "finance_voucher": "voucher_no",                 # 905 会计凭证
+MAIN_UNIQUE_KEYS: Dict[str, tuple] = {
+    "erp_sale_outbound": ("outbound_no", "source_id"),
+    "erp_sale_order": ("order_no", "source_id"),
+    "erp_purchase_inbound": ("inbound_no", "source_id"),
+    "erp_purchase_order": ("order_no", "source_id"),
+    "erp_purchase_return": ("return_no", "source_id"),
+    "erp_receipt": ("receipt_no", "source_id"),
+    "erp_payment": ("payment_no", "source_id"),
+    "erp_stock_transfer": ("transfer_no", "source_id"),
+    "erp_sale_return": ("return_no", "source_id"),               # 605 销售退货申请单
+    "erp_sale_return_doc": ("return_doc_no", "source_id"),       # 602 销售退货单
+    "erp_sale_exchange": ("exchange_no", "source_id"),           # 603 销售换货单
+    "erp_retail_order": ("retail_no", "source_id"),              # 607 零售单
+    "erp_sale_pre_order": ("order_no", "source_id"),             # 612 预订货单
+    "erp_stock_damage": ("damage_no", "source_id"),              # 705 报损单
+    "erp_stock_overflow": ("overflow_no", "source_id"),          # 706 报溢单
+    "erp_stock_cost_adjust": ("adjust_no", "source_id"),         # 707 成本调价单
+    "erp_stock_take": ("stock_take_no", "source_id"),            # 709 抽盘
+    "erp_stock_out": ("stock_out_no", "source_id"),              # 711 其他出库单
+    "wms_borrow_order": ("order_no", "source_id"),               # 715 借出单
+    "erp_stock_assemble": ("assemble_no", "source_id"),          # 733 组装单
+    "erp_cost_sharing": ("sharing_no", "source_id"),             # 508 采购费用分摊单
+    "erp_pre_receipt": ("pre_receipt_no", "source_id"),          # 807/809 预收款单
+    "erp_pre_payment": ("pre_payment_no", "source_id"),          # 808 预付款单
+    "erp_cash_transfer": ("doc_no", "source_id"),                # 901 提现存现转款单
+    "erp_expense_doc": ("doc_no", "source_id"),                  # 903 费用单
+    "fin_other_income_doc": ("doc_no", "source_id"),             # 904 其他收入单
+    # 往来台账本来就没有独立单据号列，源单号落在 source_no 上；键直接用 source_id。
+    "finance_receivable": ("source_id",),                        # 803/804 应收增减
+    "finance_payable": ("source_id",),                           # 805/806 应付增减
+    "finance_voucher": ("voucher_no", "source_id"),              # 905 会计凭证
 }
 
 # 自动维护、不允许同步写入的列

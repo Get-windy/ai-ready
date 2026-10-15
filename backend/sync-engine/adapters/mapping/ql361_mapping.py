@@ -195,6 +195,10 @@ BILL_TYPE_TABLE_MAPPING: Dict[str, List[str]] = {
     #    一次性消耗性质不同）。混在一起会让借出单看起来像永久出库、也无法跟踪归还。
     "715": ["wms_borrow_order", "wms_borrow_order_item"],            # 借出单
     "733": ["erp_stock_assemble", "erp_stock_assemble_item"],        # 组装单
+    # 508 采购费用分摊单：**只有单据头**（源侧 19 个字段，没有商品明细），
+    # 故只登记主表。目标表 `erp_cost_sharing` 早就建好了（sharing_no/supplier_name/
+    # account_time/department_name…），2026-10-15 之前只是漏了在引擎侧登记它。
+    "508": ["erp_cost_sharing"],                                     # 采购费用分摊单
     # ── 资金 / 往来 ──
     "801": ["erp_receipt"],                                          # 收款单
     "802": ["erp_payment"],                                          # 付款单
@@ -202,6 +206,13 @@ BILL_TYPE_TABLE_MAPPING: Dict[str, List[str]] = {
     "804": ["finance_receivable"],                                   # 应收减少单
     "805": ["finance_payable"],                                      # 应付增加单
     "806": ["finance_payable"],                                      # 应付减少单
+    # 821/822 **不是核销记录，是期初应付/应收单**（实测 billname='期初应付单'，
+    # 单号前缀 QCYFKD-/QCYSKD-）。它们没有独立单据接口（`billbllmanager` 直接报
+    # 「对不起，您没有此操作的权限」），只能走报表口径取数；字段与往来台账同构
+    #（billmoney=总额、jremain=未结、cfullname=往来单位）⇒ 直接进既有台账，
+    # 靠 `source_bill_type` 与 803/804 的往来调整区分开。
+    "821": ["finance_payable"],                                      # 期初应付单
+    "822": ["finance_receivable"],                                   # 期初应收单
     # 807/809 是**两张单据共用一个主表**（预收款单 / 预订货收款单），明细表也同一张；
     # 明细按 (tenant_id, pre_receipt_id) 先删后插，两张单的主表行不同 ⇒ 互不干扰。
     "807": ["erp_pre_receipt",      "erp_pre_receipt_item"],         # 预收款单
@@ -230,6 +241,7 @@ BILL_TYPE_SOURCE_LABEL: Dict[str, str] = {
     "807": "ql361预收款", "808": "ql361预付款", "809": "ql361预订货收款",
     "901": "ql361提现转款", "903": "ql361费用", "904": "ql361其他收入",
     "905": "ql361会计凭证",
+    "508": "ql361采购费用分摊", "821": "ql361期初应付", "822": "ql361期初应收",
 }
 
 
@@ -281,6 +293,17 @@ COMMON_HEADER_FIELDS: List[HeaderRule] = [
     ("weight",              ["total_weight", "weight"], "to_float"),
     ("volume",              ["total_volume", "volume"], "to_float"),
     ("print_count",         ["print_count"], "to_int"),
+
+    # ── 红冲关联（2026-10-15）──
+    # ql361 的**红冲单与原单共用单据号**，只按单据号落库会互相覆盖 ——
+    # 实测 602 的 XSTHD-20230130-001：原单 ifred=1 金额 +12，红冲单 ifred=2 金额 -12，
+    # 业务表只剩原单 ⇒ 一笔已被冲销的退货照旧计入金额/数量（虚高且无提示）。
+    # 落法对齐业界标准（SAP 用 BKPF-STBLG/STJAH 互链、ERPNext 一律追加不覆盖）：
+    # **两张都留 + 双向关联**。`source_id`(=billid) 是同号两张单的区分钥匙，
+    # 也进幂等键（见 adapter.py 的 MAIN_UNIQUE_KEYS）；`source_red` 原样留 ifred 做留痕。
+    # 写入后由 adapter 回填 `is_reversed` / `reversed_by_id` 建立双向关联。
+    ("billid",              ["source_id"], "to_int"),
+    ("ifred",               ["source_red"], "to_int"),
 
     # ── 仓库（出库仓 → warehouse_name/from_warehouse_name；入库仓 → to_warehouse_name）──
     # 仓库：出库仓 → warehouse_name / from_warehouse_name；入库仓 → to_warehouse_name。
@@ -550,6 +573,46 @@ BILL_TYPE_HEADER_OVERRIDES: Dict[str, List[HeaderRule]] = {
     "806": [
         ("billcode", ["source_no"], "to_str"),
         ("billid", ["source_id"], "to_int"),
+    ],
+    # ── 508 采购费用分摊单 ──
+    # 目标表 erp_cost_sharing 是既有表，列名与其它单据表不同（sharing_no / account_time /
+    # department_name / create_by_name / supplier_*），这里逐列对上。
+    "508": [
+        ("billcode",         ["sharing_no"],       "to_str"),
+        ("billdate",         ["sharing_date"],     "to_date"),
+        # 源侧记账时间列叫 postdate；目标表里叫 account_time（不是 bookkeeping_time）
+        ("postdate",         ["account_time"],     "to_datetime"),
+        ("totalmoney",       ["total_amount"],     "to_float"),
+        ("cid",              ["supplier_id"],      "to_int"),
+        ("cfullname",        ["supplier_name"],    "to_str"),
+        ("bfullname",        ["department_name"],  "to_str"),
+        ("creatorfullname",  ["create_by_name"],   "to_str"),
+        ("postorfullname",   ["bookkeeper_name"],  "to_str"),
+        ("comment",          ["summary"],          "to_str"),
+    ],
+    # ── 821/822 期初应付/应收单 ──
+    # 与 803~806 的往来调整共用同一本台账（finance_payable / finance_receivable），
+    # 因此**沿用同一套落法**：源单号落 source_no、billid 落 source_id（幂等键），
+    # 并额外把来源类型码写进 source_bill_type，便于报表区分"期初"与"往来调整"。
+    "821": [
+        ("billcode",   ["source_no"],         "to_str"),
+        ("billid",     ["source_id"],         "to_int"),
+        ("billtype",   ["source_bill_type"],  "to_str"),
+        ("billmoney",  ["total_amount"],      "to_float"),
+        ("jremain",    ["remaining_amount"],  "to_float"),
+        ("cfullname",  ["customer_name"],     "to_str"),
+        ("billdate",   ["due_date"],          "to_date"),
+        ("remark",     ["remark"],            "to_str"),
+    ],
+    "822": [
+        ("billcode",   ["source_no"],         "to_str"),
+        ("billid",     ["source_id"],         "to_int"),
+        ("billtype",   ["source_bill_type"],  "to_str"),
+        ("billmoney",  ["total_amount"],      "to_float"),
+        ("jremain",    ["remaining_amount"],  "to_float"),
+        ("cfullname",  ["customer_name"],     "to_str"),
+        ("billdate",   ["due_date"],          "to_date"),
+        ("remark",     ["remark"],            "to_str"),
     ],
 }
 

@@ -35,6 +35,35 @@ from .target import TargetAdapter
 from .mapper import DataMapper
 
 
+# ── 暂停开关（模块级）──
+#
+# 用户口径（2026-10-15）：「能不能有暂停同步功能！比如当前新开发的功能不重启应用不上，
+# 重启会不会丢失或者损坏当前的同步节奏」。
+#
+# 暂停的语义（用户 2026-10-15，两句话合起来才是完整的）：
+#   ①「把当前正在同步的单据**完整同步并走完所有流程**，但**剩下的记录以后就不再同步**」
+#      ⇒ 停点必须在**页边界**：一页里所有单据（含明细、图片、业务表写入）全部处理完
+#        才检查暂停，绝不半路撂下一个处理到一半的单据；本次到此为止，不再往下拉。
+#   ②「点击暂停以后要**记录暂停点信息**…**保证重启以后续传**」
+#      ⇒ 进度（pages_fetched）要落库，下次同步**从暂停点接着跑**（见 get_last_full_progress）。
+#   合起来：暂停 = 优雅停车 + 记断点。重启应用安全（不留假"执行中"），
+#   重启后点「立即同步」自动从暂停点续传。
+#
+#   注：暂停标志是**进程内存**，重启引擎自然清零 —— 所以重启后点同步不会被它挡住。
+# 放在本模块（而不是 api_server）是为了避开循环 import：api_server 要 import 这里。
+_PAUSE_FLAG = False
+
+
+def set_paused(paused: bool) -> None:
+    """暂停/继续对外同步（见 api_server 的 pause / resume 端点）"""
+    global _PAUSE_FLAG
+    _PAUSE_FLAG = bool(paused)
+
+
+def is_paused() -> bool:
+    return _PAUSE_FLAG
+
+
 @dataclass
 class SyncResult:
     """单次同步结果"""
@@ -85,6 +114,8 @@ class SyncPipeline:
         page_delay: 翻页间隔秒数（用于控制请求频率）
         max_retries: 每页最大重试次数
         retry_delay: 重试间隔秒数
+        verify_limit: 验证同步条数（>0 时每类只跑第一页 N 条，且不推进增量水位）
+        force: 强制重拉（True 时全量同步不跳过"上次已完整同步"的类型；见 self.force）
     """
 
     def __init__(
@@ -103,6 +134,7 @@ class SyncPipeline:
         max_retries: int = 3,
         retry_delay: float = 2.0,
         verify_limit: int = 0,
+        force: bool = False,
     ):
         if tenant_id is None or int(tenant_id) <= 0:
             raise ValueError(
@@ -130,6 +162,11 @@ class SyncPipeline:
         self.verify_limit = max(0, int(verify_limit or 0))
         if self.verify_limit > 0:
             self.page_size = max(1, min(self.page_size, self.verify_limit))
+        # **强制重拉**：默认 False = 已完整同步过的单据类型在下次全量时**跳过**，
+        # 避免"重启系统后重新同步把前次同步的又跑了一遍"（用户 2026-10-15 报障）。
+        # 只有用户显式点「重跑这条」（同步历史行内按钮）时才置 True —— 那时他要的是
+        # "这一条重新从头拉一遍"，而不是"再同步一轮"。见 _sync_one 的三种跑法判定。
+        self.force = bool(force)
 
     async def run_full_sync(
         self,
@@ -170,6 +207,12 @@ class SyncPipeline:
             logger.info("正在同步 [{}] {} ({})", bill_type, bill_type_name, sync_type)
             result = await self._sync_one(bill_type, bill_type_name, incremental)
             results[bill_type] = result
+
+            # 暂停了就**不再往下一个单据类型走**：本次到此为止，
+            # 下次同步会从各自类型的断点（pages_fetched）接着跑
+            if is_paused():
+                logger.warning("已暂停，其余单据类型本次不再同步（断点已记录，下次续传）")
+                break
 
             await asyncio.sleep(self.page_delay)
 
@@ -278,7 +321,95 @@ class SyncPipeline:
         sync_id: Optional[int] = None
 
         try:
-            # 增量模式：取本租户 + 本配置 + 本单据类型的上次成功时间
+            # ── 第 1 步：决定本次这一类**跑不跑、怎么跑** ──
+            #
+            # 这一步必须排在 create_sync_log **之前**：核对结果可能把本次从"全量"改成"增量"，
+            # 而 sync_type 和抓取时间窗（sync_from）都是写进那条日志的内容。
+            #
+            # 用户口径（2026-10-15）：「以前同步过的应该是**先核对这个类型的单据总数对不对**，
+            # 对了就跳过，不对就增量更新。」
+            #
+            # ⚠️ 这是对"只看 sync_history 里 status='success' 就跳过"的修正 ——
+            # 那种判据只说得清"上次拉完了"，说不清"源系统没有新数据"：
+            # 昨天 51 条、今天源侧变 60 条，光看状态就会把新增的 9 条静默漏掉。
+            # 所以跳过之前**先向源系统问一次总数**，与**已落库条数**（`sync_records`）对账。
+            # 代价是每个类型 1 次请求（page_size=1，只取返回里的 total）；
+            # 相比省掉整批重拉（几千次请求），这是最划算的一笔开销。
+            #
+            # 对账为什么数 `sync_records` 而不是业务主表：业务表按**单号** UPSERT，
+            # 而 ql361 红冲单与原单**共用单据号**，两张单在业务表里合法地合成一行
+            # ⇒ 拿业务表对账永远对不上，且对不上是正常的（602 源报 3021、业务表 2339）。
+            # `sync_records` 按 billid 幂等落库，一比一对应源侧单据数。
+            #
+            # ⚠️ 本核对的**局限**（别把它当万能）：它对的是"源系统自己报的 total"，
+            # 源侧少报（实测 604 销售订单只报 51 条、第二页就空）时这里查不出来。
+            # 要证伪源侧的 total，只能靠**按年切片累加**（同步历史行内的「核对总数」按钮，
+            # 见 api_server.verify_counts）—— 那个动作每个类型要打十来年，太贵，
+            # 不能塞进每次同步的常规路径。
+            #
+            # 另：为什么原先会"把已同步的整批重跑一遍" —— 旧判据只查
+            # `status IN ('failed','paused')`，**成功同步过的类型查不到断点**，
+            # 于是落到"从第 0 页整批重来"的默认分支。用户报障原文：
+            # 「停止同步重启系统以后重新同步把前次同步的又跑了一遍」，
+            # 实证：销售退货单 18:25 成功 3021 条 / 31 页，20:07 又「同步中 0 / 3021」。
+            resume_page, already_synced = 0, 0
+            skip_reason: Optional[str] = None
+            recon_note: Optional[str] = None
+
+            if not incremental and self.verify_limit <= 0:
+                last_status, last_pages, last_synced, last_total = \
+                    await self.target.get_last_full_progress(
+                        tenant_id=self.tenant_id,
+                        config_id=self.config_id,
+                        bill_type=bill_type,
+                    )
+
+                if last_status in ("failed", "paused") and last_pages > 0:
+                    # 有有效断点 ⇒ 从断点接着跑（这里**不必**再核对总数：
+                    # 这趟本来就没跑完，接着跑就是最优解）。
+                    #
+                    # ⚠️ "已同步多少条"取**真实落库数**（`sync_records`），不取 history 里那列
+                    # `records_synced`：中断留下的那列可能是 0（旧版本只在"正常结束"时才写它，
+                    # 见 touch_sync_activity 的说明），拿 0 当基数会让最终结果少算一大截 ——
+                    # 收款单中断在 169 页、实际已落库 17000 条，显示成"成功 0 + 本次"就错了。
+                    already_synced = await self.target.count_synced_records(
+                        tenant_id=self.tenant_id, config_id=self.config_id, bill_type=bill_type)
+                    if already_synced is None:
+                        already_synced = last_synced
+                    resume_page = last_pages
+                    logger.info(
+                        "从断点继续 [{}]：第 {} 页起（前 {} 条已落库，不重拉）",
+                        bill_type, resume_page + 1, already_synced,
+                    )
+                elif last_status == "success" and last_pages > 0 and not self.force:
+                    # **先核对**：源系统说这类有多少条 vs 我们已经拉下来多少条
+                    src_total = await self._count_source_bills(bill_type)
+                    synced_rows = await self.target.count_synced_records(
+                        tenant_id=self.tenant_id, config_id=self.config_id, bill_type=bill_type)
+
+                    if src_total is not None and synced_rows is not None and src_total == synced_rows:
+                        skip_reason = f"源报告 {src_total} 条、已落库 {synced_rows} 条，一致"
+                    elif src_total is None or synced_rows is None:
+                        # 核对取不到数（源侧异常 / 本地查询失败）⇒ **不能**因为
+                        # "取不到"就去重拉几万条，退回原先的判据（上次已完整同步过 ⇒ 跳过）。
+                        skip_reason = (f"上次已完整同步 {last_synced} 条"
+                                       f"（本次核对取不到数：源 {src_total} / 已落库 {synced_rows}）")
+                    else:
+                        # **不一致 ⇒ 不跳过，改走增量**：差异绝大多数来自源侧新增的单据，
+                        # 增量（水位之后）正好覆盖它们，比整批重拉省几个数量级。
+                        # 若增量补不齐（例如上次本身漏抓了老数据），用户可在「同步历史」
+                        # 点该行的「重跑」强制全量 —— 那时 force=true，不再走这条判定。
+                        incremental = True
+                        recon_note = (f"核对不一致：源报告 {src_total} 条、已落库 {synced_rows} 条"
+                                      f" ⇒ 本次改为增量拉取")
+                        logger.warning("[{}] {}", bill_type, recon_note)
+
+            # 核对可能把本次从"全量"改成"增量"，日志的 sync_type 要跟着改
+            # （verify 模式单列，不动）
+            if result.sync_type != "verify":
+                result.sync_type = "incremental" if incremental else "full"
+
+            # 增量（含"核对不一致后改走增量"）：取本租户 + 本配置 + 本单据类型的上次成功时间。
             # 验证模式刻意**不看水位**：目的就是"从第 1 页拿 N 条样本看看对不对"，
             # 带上水位会变成"只拉我上次之后的新数据"，样本随水位漂移、验证不直观。
             last_sync: Optional[datetime] = None
@@ -313,22 +444,24 @@ class SyncPipeline:
 
             result.status = "running"
 
-            # 断点续传（**只对全量**）：上次同一批没跑完就从断点继续，不再从头重拉 ——
-            # 用户口径「前面批次同步过的不能再重复同步，因为大数据量的同步是一个缓慢的过程」。
-            # 为什么只对全量做：增量本来就只拉"水位之后的新数据"，重来代价小；
-            # 而全量拉几万条时从第 0 页重来，等于把前面拉过的整批白拉一遍。
-            resume_page, already_synced = 0, 0
-            if not incremental and self.verify_limit <= 0:
-                resume_page, already_synced = await self.target.get_resume_point(
-                    tenant_id=self.tenant_id,
-                    config_id=self.config_id,
-                    bill_type=bill_type,
+            if skip_reason is not None:
+                # **跳过也要留痕**（写一条 status='skipped'）：用户点过这次同步，
+                # 就该看得到"这一类为什么没跑" —— 否则界面会像卡住了。
+                result.status = "skipped"
+                result.total_records = last_total or last_synced
+                result.success_count = last_synced
+                result.duration_seconds = time.monotonic() - start_time
+                await self.target.complete_sync_log(
+                    log_id=sync_id,
+                    status="skipped",
+                    total=result.total_records,
+                    success=last_synced,
+                    error=f"本次跳过：{skip_reason}；"
+                          "如需重新拉一遍，请在「同步历史」点该行的「重跑」",
                 )
-                if resume_page > 0:
-                    logger.info(
-                        "从断点继续 [{}]：第 {} 页起（前 {} 条已同步过，不重拉）",
-                        bill_type, resume_page + 1, already_synced,
-                    )
+                logger.info("跳过 [{}]：{}", bill_type, skip_reason)
+                return result
+
             # 续传时把"上次已同步的条数"计入本次结果，否则 records_synced 会小于 source_total，
             # 进度判定会永远停在"部分同步"（见 sync_history.source_total 的多指标核实口径）。
             result.success_count = already_synced
@@ -341,6 +474,28 @@ class SyncPipeline:
             total_reported: Optional[int] = None
 
             while has_more:
+                # 暂停检查（**页边界**）：收到暂停就先收尾这一批，而不是被硬中断 ——
+                # 页内断会留下对不上的进度，而 `pages_fetched` 正是续传要用的断点。
+                if is_paused():
+                    # 走到这里说明**整页已处理完**（列表落库 + 明细 + 图片 + 业务表都做完了），
+                    # 停在页边界 = 满足"当前单据完整走完所有流程"。
+                    logger.warning(
+                        "收到暂停请求：[{}] 第 {} 页已完整处理，就此停下"
+                        "（本次成功 {} 条；已记录断点，重启后点「立即同步」从这里续传）",
+                        bill_type, result.page_count, result.success_count,
+                    )
+                    result.status = "paused"
+                    await self.target.complete_sync_log(
+                        log_id=sync_id,
+                        status="paused",
+                        total=result.total_records,
+                        success=result.success_count,
+                        failed=result.failed_count,
+                        error_detail="用户暂停：当前页已完整处理完；断点已记录，"
+                                     "下次同步从该页续传",
+                    )
+                    return result
+
                 logger.debug("拉取第 {} 页 [{}]", page + 1, bill_type)
 
                 page_data = await self._fetch_page_with_retry(bill_type, page, last_sync)
@@ -393,11 +548,18 @@ class SyncPipeline:
                 # 盖"还有数据在动"的时间戳 + 写进度（每页一次）。
                 # 时间戳用于区分"还在同步"与"卡住了"（判据是有没有活动，不是跑了多久）；
                 # pages_fetched / source_total 用于回答"是全量了还是只同步了一部分"。
+                #
+                # ⚠️ 写进去的必须是**绝对页号**（`resume_page + 本次翻的页数`），不能是本次的相对页数：
+                # 续传时 `result.page_count` 是**从 0 重新计**的，直接写会把上次的断点
+                # （比如 20 页）覆盖成小值（比如 3 页）⇒ 下次又退回第 3 页重拉，
+                # 断点越跑越靠前，表现就是用户报的「重新同步把前次同步的又跑了一遍」。
                 if sync_id is not None:
                     await self.target.touch_sync_activity(
                         sync_id,
-                        pages_fetched=result.page_count,
+                        pages_fetched=resume_page + result.page_count,
                         source_total=total_reported,
+                        # 同理写**绝对条数**（断点前的 + 本次的），否则续传时这一列也偏小
+                        records_synced=already_synced + result.success_count,
                     )
 
                 if errors:
@@ -435,13 +597,19 @@ class SyncPipeline:
                 result.total_records = total_reported if total_reported is not None else result.success_count
 
             result.status = "success" if result.failed_count == 0 else "partial"
+            # 把"这趟为什么是按增量跑的"记进可追溯的明细里。
+            # **不写 error_message** —— 核对不一致后改走增量是**正常处置**，不是错误，
+            # 挂到错误列会让人以为出了故障。
+            detail_lines = list(result.error_messages[:50])
+            if recon_note:
+                detail_lines.insert(0, recon_note)
             await self.target.complete_sync_log(
                 log_id=sync_id,
                 status=result.status,
                 total=result.total_records,
                 success=result.success_count,
                 failed=result.failed_count,
-                error_detail="\n".join(result.error_messages[:50]),
+                error_detail="\n".join(detail_lines),
             )
 
         except Exception as e:
@@ -477,6 +645,33 @@ class SyncPipeline:
             result.duration_seconds = time.monotonic() - start_time
 
         return result
+
+    async def _count_source_bills(self, bill_type: str) -> Optional[int]:
+        """
+        向源系统问一次「这个类型总共多少条」—— 只取 1 条/页的返回里的 `total`。
+
+        <p>用途 = 用户口径（2026-10-15）里"跳过之前先核对"的那个核对：
+        「以前同步过的应该是**先核对这个类型的单据总数对不对**，对了就跳过，不对就增量更新」。</p>
+
+        <p>**取不到就返回 None，绝不抛**：核对是"要不要省一次整批重拉"的优化，
+        不能因为核对本身失败就把本该同步的数据挡住（调用方会把 None 当作
+        "核对取不到数"，退回按历史状态判定）。</p>
+
+        <p>⚠️ 注意它拿到的 total 是**源系统自己报的**（`fetch_page` 第一页返回里的 total），
+        不是事实 —— 源侧少报时（实测 604 销售订单只报 51 条）这里照样"对得上"。
+        要证伪源侧的 total 得靠按年切片累加（`api_server.verify_counts`）。</p>
+
+        <p>时间窗传 None = 不限窗口，拿到的才是"这类单据的**总数**"，而不是"某段时间内的条数"。</p>
+        """
+        try:
+            page_data = await self.source.fetch_page(
+                bill_type=bill_type, page=0, page_size=1, last_sync=None,
+            )
+            total = page_data.get("total")
+            return int(total) if total is not None else None
+        except Exception as e:  # noqa: BLE001 - 核对失败不该中断同步
+            logger.warning("核对源系统总数失败 [{}]（退回按历史状态判定）: {}", bill_type, e)
+            return None
 
     async def _fetch_details(
         self,

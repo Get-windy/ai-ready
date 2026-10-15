@@ -98,9 +98,32 @@
             <a-button
               size="small"
               :loading="verifyBusy"
-              @click="verifyCounts"
+              @click="verifyCountsToolbar()"
             >
               核对总数
+            </a-button>
+            <!--
+              「暂停/继续」：**页边界平滑停车**（当前页跑完才停，批次标 paused、断点保留）。
+              用途是"重启前把车停稳"——重启应用加载新代码不会留下假的"执行中"，
+              也不用重拉已拉过的部分；继续后从断点续传。
+            -->
+            <a-button
+              v-if="!syncPaused"
+              size="small"
+              :loading="pauseBusy"
+              @click="togglePause(true)"
+            >
+              暂停同步
+            </a-button>
+            <a-button
+              v-else
+              size="small"
+              type="primary"
+              ghost
+              :loading="pauseBusy"
+              @click="togglePause(false)"
+            >
+              继续同步
             </a-button>
           </div>
         </div>
@@ -718,6 +741,16 @@
                         {{ record.recordsSynced || 0 }}<span style="color: #8c8c8c"> / {{ record.sourceTotal || '?' }}</span>
                         <span v-if="record.pagesFetched" style="color: #8c8c8c">（已 {{ record.pagesFetched }} 页）</span>
                       </span>
+                      <!--
+                        已跳过 = 跳过之前**核对过总数**（源报告 N 条 vs 已落库 M 条，一致），
+                        所以本趟一条都没拉。这里必须说清楚"是没拉，不是拉了 0 条" ——
+                        否则下面那行"共 N 条，成功 N"会让人以为这次又跑了一遍。
+                      -->
+                      <span v-else-if="record.status === 'skipped'">
+                        <a-tag color="default">
+                          本次未拉取 —— 核对通过（源报告 {{ record.sourceTotal || '?' }} 条、已落库 {{ record.recordsSynced || 0 }} 条）
+                        </a-tag>
+                      </span>
                       <span v-else>
                         共{{ record.recordsTotal || 0 }}条，
                         成功<span style="color: #52c41a">{{ record.recordsSynced || 0 }}</span>，
@@ -739,13 +772,51 @@
                       </span>
                     </template>
                     <template v-if="column.key === 'errorMessage'">
+                      <!--
+                        跳过是**正常处置**（核对过、数据一致），不是错误 —— 别用错误色吓人。
+                        但核对的说明仍然要看得见，所以照常显示文案，只换颜色。
+                      -->
+                      <span
+                        v-if="record.status === 'skipped' && record.errorMessage"
+                        style="color: #8c8c8c"
+                      >{{ record.errorMessage }}</span>
                       <a-tooltip
-                        v-if="record.errorMessage"
+                        v-else-if="record.errorMessage"
                         :title="record.errorMessage"
                       >
                         <span class="error-text">{{ record.errorMessage }}</span>
                       </a-tooltip>
                       <span v-else>-</span>
+                    </template>
+                    <!--
+                      行级操作（用户口径 2026-10-15）：「这种情况当条没有成功，不能点击重启
+                      当条同步吗？表格里面应该有重启当条同步和核对总数等操作按钮」。
+                      只对**已结束**的行给按钮：正在跑的那条点了也没用（引擎按配置加锁，
+                      同一配置并发触发会被直接拒绝）。
+                    -->
+                    <template v-if="column.key === 'action'">
+                      <a-space v-if="record.status !== 'running'">
+                        <a-button
+                          type="link"
+                          size="small"
+                          :loading="historyBusyId === record.id"
+                          @click="retryHistoryRow(record)"
+                        >
+                          {{ retryRowLabel(record) }}
+                        </a-button>
+                        <a-button
+                          type="link"
+                          size="small"
+                          :loading="verifyRowId === record.id"
+                          @click="verifyHistoryRow(record)"
+                        >
+                          核对总数
+                        </a-button>
+                      </a-space>
+                      <span
+                        v-else
+                        style="color: #8c8c8c"
+                      >-</span>
                     </template>
                   </template>
                 </a-table>
@@ -2062,30 +2133,34 @@ async function startEngine() {
  *
  * ⚠️ 它会逐类型 × 逐年打源系统（比一次同步还多），所以是**手动触发**、不是每次同步都跑。
  */
-async function verifyCounts() {
-  const cfg = selectedConfig.value
+async function verifyCounts(cfg: any = selectedConfig.value, billTypes?: string[]): Promise<void> {
   if (!cfg) {
     message.warning('请先选择一条配置')
     return
   }
+  // 行内「核对总数」只核**点的那一条**（billTypes 非空时）—— 否则点一行会把 28 类
+  // 逐类 × 逐年全打一遍源系统。这个动作**比一次同步还重**（用户口径 2026-10-15）。
+  const qs = billTypes?.length ? `?billTypes=${encodeURIComponent(billTypes.join(','))}` : ''
+  const res: any = await request.post(`/v1/sync-config/${cfg.id}/verify-counts${qs}`)
+  if (!res?.success) throw new Error(res?.message || '核对失败')
+  const rows = Array.isArray(res.results) ? res.results : []
+  const lines = rows.map((r: any) =>
+    `${r.billType} ${r.table}\n`
+    + `   源全量总数: ${r.sourceTotal ?? '-'}   按年累加: ${r.segmentedTotal ?? '-'}   本地行数: ${r.localRows ?? '-'}\n`
+    + `   结论: ${r.verdict || '-'}`,
+  )
+  Modal.info({
+    title: `核对结果（共 ${res.requestsMade} 次请求）`,
+    width: 720,
+    content: h('pre', { style: 'white-space: pre-wrap; font-size: 12px' }, lines.join('\n\n')),
+  })
+}
+
+/** 工具栏「核对总数」按钮：整批核（按配置里勾选的全部单据类型） */
+async function verifyCountsToolbar() {
   verifyBusy.value = true
   try {
-    const res: any = await request.post(`/v1/sync-config/${cfg.id}/verify-counts`)
-    if (!res?.success) {
-      message.error(res?.message || '核对失败')
-      return
-    }
-    const rows = Array.isArray(res.results) ? res.results : []
-    const lines = rows.map((r: any) =>
-      `${r.billType} ${r.table}\n`
-      + `   源全量总数: ${r.sourceTotal ?? '-'}   按年累加: ${r.segmentedTotal ?? '-'}   本地行数: ${r.localRows ?? '-'}\n`
-      + `   结论: ${r.verdict || '-'}`,
-    )
-    Modal.info({
-      title: `核对结果（共 ${res.requestsMade} 次请求）`,
-      width: 720,
-      content: h('pre', { style: 'white-space: pre-wrap; font-size: 12px' }, lines.join('\n\n')),
-    })
+    await verifyCounts()
   } catch (e: any) {
     message.error(e?.message || '核对失败')
   } finally {
@@ -2094,6 +2169,40 @@ async function verifyCounts() {
 }
 
 const verifyBusy = ref(false)
+
+/**
+ * **暂停 / 继续**同步。
+ *
+ * 用户口径（2026-10-15）：「能不能有暂停同步功能！比如当前新开发的功能不重启应用不上，
+ * 重启会不会丢失或者损坏当前的同步节奏」。
+ *
+ * 语义（用户 2026-10-15，两句话合起来才完整）：
+ *   ①「把当前正在同步的单据**完整同步并走完所有流程**，但**剩下的记录以后就不再同步**」
+ *      ⇒ 停点在**页边界**：一页里所有单据（含明细、图片、业务表）都处理完才停，
+ *        不会撂下一个处理到一半的单据；本次到此为止。
+ *   ②「要**记录暂停点信息**…**保证重启以后续传**」
+ *      ⇒ 进度落库，**重启后点「立即同步」从暂停点接着跑**。
+ * 合起来：暂停 = 优雅停车 + 记断点。所以"重启应用加载新代码"是安全的。
+ */
+async function togglePause(pause: boolean) {
+  pauseBusy.value = true
+  try {
+    const res: any = await request.post(`/v1/sync-config/engine/${pause ? 'pause' : 'resume'}`)
+    if (res?.success) {
+      syncPaused.value = pause
+      message.success(res?.message || (pause ? '已请求暂停' : '已继续'))
+    } else {
+      message.error(res?.message || '操作失败')
+    }
+  } catch (e: any) {
+    message.error(e?.message || '操作失败')
+  } finally {
+    pauseBusy.value = false
+  }
+}
+
+const syncPaused = ref(false)
+const pauseBusy = ref(false)
 
 /** 当前速率（请求/秒）。默认与引擎侧 `QL361_MAX_RPS` 一致 */
 const syncRps = ref(5)
@@ -2200,11 +2309,15 @@ async function syncNow(cfg: any) {
 
   syncingId.value = cfg.id
   try {
+    // force 不传 = false：**上次已完整同步过的类型会被跳过**，不会重复拉一遍
+    //（用户口径 2026-10-15：「前面批次同步过的不能再重复同步」）。要重拉某一类，
+    // 到「同步历史」点该行的「重跑」。
     const res = await request.post(`/v1/sync-config/${cfg.id}/sync?syncType=full`)
     if (res?.success) {
       message.success(cfg.verifyLimit > 0
         ? `验证同步已启动（每类单据最多 ${cfg.verifyLimit} 条），请稍后在「同步历史」查看结果`
-        : '同步任务已启动，请稍后在「同步历史」查看结果')
+        : '同步任务已启动；「同步历史」里标「已跳过（上次已同步）」的类型表示本次没有重复拉，'
+          + '如需重拉请点该行的「重跑」')
       setTimeout(() => loadConfigs(), 3000)
     } else {
       message.error(res?.message || '触发同步失败')
@@ -2396,6 +2509,7 @@ const historyColumns = [
   { title: '耗时', key: 'duration', width: 80, align: 'center' as const },
   { title: '同步结果', key: 'records', width: 200 },
   { title: '错误信息', key: 'errorMessage', width: 200, ellipsis: true },
+  { title: '操作', key: 'action', width: 140, align: 'center' as const },
 ]
 
 function onHistoryConfigMenuClick({ key }: any) {
@@ -2414,6 +2528,72 @@ async function loadSyncHistory() {
     historyRows.value = []
   } finally {
     historyLoading.value = false
+  }
+}
+
+// ── 同步历史的**行级操作**（用户口径 2026-10-15：「表格里面应该有重启当条同步和
+//    核对总数等操作按钮」；报障背景：「这种情况当条没有成功，不能点击重启当条同步吗」）──
+
+/** 行内按钮的 loading 状态（按行 id 记，而不是一个全局布尔，避免两行互相闪） */
+const historyBusyId = ref<any>(null)
+const verifyRowId = ref<any>(null)
+
+/**
+ * 行内主按钮的文案：**没跑完的「续传」、跑完了的「重跑」**。
+ *
+ * <p>两种语义对应引擎侧两条**不同**的路径，混用会让用户以为在重拉、实际在跳过：</p>
+ * <ul>
+ *   <li>`failed`（异常中断）/ `paused`（用户主动暂停）⇒ **有断点**，点「续传」**不带 force**，
+ *       引擎从 `pages_fetched` 那一页接着往下跑，前面拉过的不重拉；</li>
+ *   <li>其余（`success` 已完成 / `partial` 拉到底但有失败行 / `skipped` 上次被跳过）
+ *       ⇒ 点「重跑」**带 force=true**，这一类从头重新拉一遍。</li>
+ * </ul>
+ */
+function retryRowLabel(record: any): string {
+  return record?.status === 'failed' || record?.status === 'paused' ? '续传' : '重跑'
+}
+
+/**
+ * 重跑 / 续传**这一条**单据类型。
+ *
+ * <p>为什么必须限定单据类型：整批 28 类跑一遍要几小时，而用户要解决的往往只是
+ * 「收款单那一条失败了」——「要能只重跑那一类，而不是把整批全跑一遍」（用户口径 2026-10-15）。</p>
+ */
+async function retryHistoryRow(record: any) {
+  const cfg = selectedHistoryConfig.value
+  if (!cfg) return
+  const label = retryRowLabel(record)
+  const force = label === '重跑'
+  historyBusyId.value = record.id
+  try {
+    const res = await request.post(
+      `/v1/sync-config/${cfg.id}/sync?syncType=full`
+      + `&billTypes=${encodeURIComponent(record.billType)}&force=${force}`,
+    )
+    if (res?.success) {
+      message.success(`已启动「${getBillTypeLabel(record.billType)}」的${label}，稍后刷新查看结果`)
+      setTimeout(() => loadSyncHistory(), 3000)
+    } else {
+      message.error(res?.message || '触发失败')
+    }
+  } catch (e: any) {
+    message.error(e?.message || '触发失败')
+  } finally {
+    historyBusyId.value = null
+  }
+}
+
+/** 只核**本行这一类**的「核对总数」（比工具栏整批核轻得多，见 verifyCounts 的说明） */
+async function verifyHistoryRow(record: any) {
+  const cfg = selectedHistoryConfig.value
+  if (!cfg) return
+  verifyRowId.value = record.id
+  try {
+    await verifyCounts(cfg, [String(record.billType)])
+  } catch (e: any) {
+    message.error(e?.message || '核对失败')
+  } finally {
+    verifyRowId.value = null
   }
 }
 
@@ -2441,6 +2621,10 @@ function historyStatusLabel(status: string, record?: any): string {
   if (status === 'success') return '成功'
   if (status === 'failed') return '失败'
   if (status === 'partial') return '部分成功'
+  // **已跳过** = 这一类上次已完整同步过，本次全量不再重复拉（引擎 side 的口径：
+  // 「前面批次同步过的不能再重复同步」）。不留这条痕的话，界面看起来就像该类型没跑。
+  // 要重新拉一遍，点该行的「重跑」。
+  if (status === 'skipped') return '已跳过（上次已同步）'
   const idle = idleMinutes(record)
   if (idle >= SYNC_STALL_MINUTES) return `疑似卡住（已 ${idle} 分钟无数据活动）`
   return idle > 0 ? `同步中（${idle} 分钟前还有数据）` : '同步中'
@@ -2481,6 +2665,7 @@ function historyStatusColor(status: string, record?: any): string {
   if (status === 'success') return 'green'
   if (status === 'failed') return 'red'
   if (status === 'partial') return 'orange'
+  if (status === 'skipped') return 'default'
   return idleMinutes(record) >= SYNC_STALL_MINUTES ? 'red' : 'blue'
 }
 

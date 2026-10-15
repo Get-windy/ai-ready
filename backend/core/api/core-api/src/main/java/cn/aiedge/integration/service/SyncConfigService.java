@@ -79,11 +79,30 @@ public interface SyncConfigService {
     /**
      * 手动触发同步
      *
-     * @param configId 配置ID
-     * @param syncType full 或 incremental
+     * @param configId  配置ID
+     * @param syncType  full 或 incremental
+     * @param billTypes 本次只跑这些单据类型（null = 按配置的清单整批跑）
+     * @param force     **强制重拉**（默认 false）。false 时全量同步会跳过"上次已完整同步过"
+     *                  的单据类型 —— 用户口径「前面批次同步过的不能再重复同步」，
+     *                  报障原文「停止同步重启系统以后重新同步把前次同步的又跑了一遍」。
+     *                  只有同步历史里点「重跑这条」才传 true。增量同步不受影响。
      * @return 同步结果
      */
-    Map<String, Object> triggerSync(Long configId, String syncType);
+    Map<String, Object> triggerSync(Long configId, String syncType, List<String> billTypes, boolean force);
+
+    /**
+     * 手动触发同步（整批、不强制重拉）。
+     */
+    default Map<String, Object> triggerSync(Long configId, String syncType) {
+        return triggerSync(configId, syncType, null, false);
+    }
+
+    /**
+     * 手动触发同步（按类型，不强制重拉）。
+     */
+    default Map<String, Object> triggerSync(Long configId, String syncType, List<String> billTypes) {
+        return triggerSync(configId, syncType, billTypes, false);
+    }
 
     /**
      * 获取支持的导入系统列表（供下拉选择）

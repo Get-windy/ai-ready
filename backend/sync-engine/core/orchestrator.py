@@ -84,11 +84,22 @@ class TenantSyncOrchestrator:
         config_id: int,
         sync_type: str = "incremental",
         trigger_type: str = "manual",
+        bill_types: Optional[List[str]] = None,
+        force: bool = False,
     ) -> Dict[str, Any]:
         """
         执行**单条配置**的同步（手动触发走这里）
 
         与定时任务的差别只在 trigger_type 与是否被调度器并发门控。
+
+        Args:
+            bill_types: **本次只跑这些单据类型**（None = 按配置的 bill_types）。
+                用途（用户口径 2026-10-15）：同步历史里某一条（如"收款单"）失败了，
+                要能**只重跑那一类**，而不是把整批 28 类全跑一遍。
+            force: **强制重拉**（默认 False）。False 时，全量同步会跳过
+                "上次已完整同步过"的单据类型 —— 用户口径「前面批次同步过的不能再重复同步」；
+                只有用户显式点「重跑这条」才置 True（那时他要的就是从头再拉一遍）。
+                增量同步不受此参数影响（它本来就只拉水位之后的新数据）。
 
         Returns:
             {
@@ -145,7 +156,9 @@ class TenantSyncOrchestrator:
                 config_id, config["tenant_id"], config["source_type"], sync_type, trigger_type,
             )
             results = await self._sync_tenant(config, incremental=(sync_type != "full"),
-                                              trigger_type=trigger_type)
+                                              trigger_type=trigger_type,
+                                              bill_types=bill_types,
+                                              force=force)
         return {
             "configId": config_id,
             "tenantId": config["tenant_id"],
@@ -290,6 +303,8 @@ class TenantSyncOrchestrator:
         config: dict,
         incremental: bool,
         trigger_type: str = "cron",
+        bill_types: Optional[List[str]] = None,
+        force: bool = False,
     ) -> Dict[str, SyncResult]:
         """执行单条配置的同步（数据源由注册表按 source_type 创建）"""
         from adapters.sources import create_source
@@ -329,16 +344,20 @@ class TenantSyncOrchestrator:
             retry_delay=self.retry_delay,
             # 验证模式：配置里填了 >0 时，每类单据最多同步这么多条（见 SyncPipeline.verify_limit）
             verify_limit=config.get("verify_limit") or 0,
+            # 强制重拉（见 SyncPipeline.force）：只有"重跑这条"才为 True，
+            # 其余一律 False ⇒ 已完整同步过的类型不再重复拉。
+            force=force,
         )
 
         try:
             await source.authenticate()
 
-            bill_types = config.get("bill_types") or None
+            # 本次要跑的类型：**入参优先**（"只重跑这一类"），否则按配置里的 bill_types
+            effective_bill_types = bill_types or config.get("bill_types") or None
             if incremental:
-                results = await pipeline.run_incremental_sync(bill_types)
+                results = await pipeline.run_incremental_sync(effective_bill_types)
             else:
-                results = await pipeline.run_full_sync(bill_types)
+                results = await pipeline.run_full_sync(effective_bill_types)
 
             await touch_last_sync_time(config_id)
             return results

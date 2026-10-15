@@ -39,6 +39,28 @@ BILL_TYPE_CODES: Dict[int, str] = {
     801: "收款单",
 }
 
+# 少数单据类型的列表**必须**走报表接口，否则拿到的只是子集。
+#
+# 背景（2026-10-15 实测，用户报障「销售订单只有 51 条」）：
+# `billbllmanager.getdatalist` 传 `billtype=604` 只返回 **51** 条，而同一天同一时段
+# 界面上是 **3511** 条、全量 **16426** 条。原因是——
+# **微信商城下的销售订单（16375 条）不在 ERP 单据主表里**，那个接口查的是主表
+# ⇒ 商城单一张都拿不到（我们那 51 条的 `fromsys` 全是 0 = 自建）。
+# 报表接口是 UNION 口径，两边都能看到：
+#     sale_order_track_all  = 16426（商城 16375 + 自建 51）
+#     sale_order_track_mall = 16375（商城）
+#
+# 值 = 报表接口的 `pageid`**服务端预定义的 SQL 键名**，猜不出来、只能实测确定：
+#   · 名字对但 SQL 没配 ⇒ 报「SQL语句不存在:erp.xxx」
+#   · 名字根本不存在   ⇒ 报「报表名称」错误
+#
+# ⚠️ 其他单据类型**暂不改**：`buy_order_track`（采购订单）与 `billbllmanager` 的
+# 504 结果一致（都是 10 条），说明这个坑目前只出在销售订单上。日后哪个类型再发现
+# 同样的量级异常，照这里的格式加一行即可。
+REPORT_PAGEID_BY_BILLTYPE: Dict[str, str] = {
+    "604": "sale_order_track_all",
+}
+
 
 class QL361SourceAdapter(SourceAdapter):
     """
@@ -127,6 +149,11 @@ class QL361SourceAdapter(SourceAdapter):
         if not self._authenticated:
             await self.authenticate()
 
+        # 少数类型必须走**报表接口**才拿得到全量（见 REPORT_PAGEID_BY_BILLTYPE）
+        report_pageid = REPORT_PAGEID_BY_BILLTYPE.get(str(bill_type))
+        if report_pageid:
+            return await self._fetch_report_page(report_pageid, page, page_size, last_sync)
+
         try:
             billtype_code = int(bill_type)
         except ValueError:
@@ -151,6 +178,64 @@ class QL361SourceAdapter(SourceAdapter):
         )
 
         return result
+
+    async def _fetch_report_page(
+        self,
+        pageid: str,
+        page: int,
+        page_size: int,
+        last_sync: Optional[datetime],
+    ) -> Dict[str, Any]:
+        """
+        用**报表接口**拉一页（见 `REPORT_PAGEID_BY_BILLTYPE` 的说明）。
+
+        与 `billbllmanager.getdatalist` 的差别只有入参：这里传 `conditionparam.pageid`
+        （报表名）而不是 `billtype`。返回体结构一样（`data.datasource` + `data.rowcount`），
+        所以这里拼成与 `get_bill_list` **完全相同**的 `{"records","total","has_more"}`，
+        上游管道（分页、断点续传、字段映射）完全无感。
+        """
+        condition: Dict[str, Any] = {"pageid": pageid}
+        if last_sync:
+            # 增量：报表接口同样认 begindate/enddate
+            #（实测 `sale_order_track_all` 带 2026-01-01~2026-10-15 得 3511 条）
+            condition["begindate"] = last_sync.strftime("%Y-%m-%d %H:%M:%S")
+            condition["enddate"] = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+
+        result = await self._api_client.call(
+            "cc.erp.bll.report.reportmanager.getdatalist",
+            {
+                "reportparam": {"pagerow": page_size, "pagenumber": page},
+                "conditionparam": condition,
+            },
+        )
+        data = result.get("data", {}) or {}
+        records = [self._normalize_report_row(r) for r in (data.get("datasource") or [])]
+        rowcount = int(data.get("rowcount") or 0)
+        logger.debug("报表 {} 第 {} 页：{} 行 / 共 {}", pageid, page, len(records), rowcount)
+        return {
+            "records": records,
+            "total": rowcount,
+            "has_more": (page + 1) * page_size < rowcount,
+        }
+
+    @staticmethod
+    def _normalize_report_row(record: Dict[str, Any]) -> Dict[str, Any]:
+        """
+        把报表行的字段补齐成"列表接口那一套"（两套接口的字段并不完全一致）。
+
+        实测 `sale_order_track_all` 有 183 个字段、列表接口 97 个，**报表缺 37 个**。
+        其中详情 header（434 字段）能补回 14 个，剩下 23 个两边都没有 —— 最要紧的是
+        `qty`（单据总数量），它对着映射规则 `("qty", ["total_quantity"])`，
+        缺了会让 `erp_sale_order.total_quantity` 整列为空。
+
+        报表里同义的是 **`saleqty`（销售数量）**，这里别名补一份。
+        其余 22 个（`paymoney`/`premoney`/`ifred`/`cancopy` 等金额与标记细分）**暂不补**：
+        补它们得逐个核语义，而"漏掉 16375 条微信商城订单"这个问题的严重性远高于此。
+        真需要时，照这里的写法逐个 `record["新名"] = record["源名"]` 即可。
+        """
+        if "qty" not in record and "saleqty" in record:
+            record["qty"] = record["saleqty"]
+        return record
 
     def get_supported_bill_types(self) -> Dict[str, str]:
         """

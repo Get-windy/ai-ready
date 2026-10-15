@@ -132,8 +132,24 @@ public class SyncConfigController {
     @PostMapping("/{id}/verify-counts")
     @Operation(summary = "核对总数（全量总数 vs 按年切片累加 vs 本地实际行数）")
     @SaCheckPermission("system:dataimport:list")
-    public ResponseEntity<ApiResponse<Map<String, Object>>> verifyCounts(@PathVariable Long id) {
-        return ResponseEntity.ok(ApiResponse.success(syncEngineLauncher.verifyCounts(id)));
+    public ResponseEntity<ApiResponse<Map<String, Object>>> verifyCounts(
+            @PathVariable Long id,
+            @RequestParam(required = false) List<String> billTypes) {
+        return ResponseEntity.ok(ApiResponse.success(syncEngineLauncher.verifyCounts(id, billTypes)));
+    }
+
+    @PostMapping("/engine/pause")
+    @Operation(summary = "暂停同步（页边界平滑停车，保留断点；用于重启应用前先停稳）")
+    @SaCheckPermission("system:dataimport:sync")
+    public ResponseEntity<ApiResponse<Map<String, Object>>> enginePause() {
+        return ResponseEntity.ok(ApiResponse.success(syncEngineLauncher.setPaused(true)));
+    }
+
+    @PostMapping("/engine/resume")
+    @Operation(summary = "继续同步（清除暂停标志，下次同步从断点续传）")
+    @SaCheckPermission("system:dataimport:sync")
+    public ResponseEntity<ApiResponse<Map<String, Object>>> engineResume() {
+        return ResponseEntity.ok(ApiResponse.success(syncEngineLauncher.setPaused(false)));
     }
 
     @PostMapping("/engine/rate")
@@ -202,12 +218,15 @@ public class SyncConfigController {
     }
 
     @PostMapping("/{id}/sync")
-    @Operation(summary = "手动触发同步")
+    @Operation(summary = "手动触发同步（可按类型、可选择强制重拉）")
     @SaCheckPermission("system:dataimport:sync")
     public ResponseEntity<ApiResponse<Map<String, Object>>> triggerSync(
             @PathVariable Long id,
-            @RequestParam(defaultValue = "incremental") String syncType) {
-        return ResponseEntity.ok(ApiResponse.success(syncConfigService.triggerSync(id, syncType)));
+            @RequestParam(required = false) List<String> billTypes,
+            @RequestParam(defaultValue = "incremental") String syncType,
+            @RequestParam(defaultValue = "false") boolean force) {
+        return ResponseEntity.ok(ApiResponse.success(
+                syncConfigService.triggerSync(id, syncType, billTypes, force)));
     }
 
     /**

@@ -139,6 +139,13 @@ async def trigger_sync(request: web.Request) -> web.Response:
     config_id = body.get("config_id")
     sync_type = body.get("sync_type") or "incremental"
     wait = bool(body.get("wait"))
+    # 可选：**只跑这些单据类型**（同步历史里"重跑这一条"用它，避免整批 28 类全重跑）
+    bill_types = body.get("bill_types") or None
+    # 可选：**强制重拉**。默认 False ⇒ 全量同步跳过"上次已完整同步过"的类型
+    # （用户口径 2026-10-15：「前面批次同步过的不能再重复同步」；
+    #   报障原文：「停止同步重启系统以后重新同步把前次同步的又跑了一遍」）。
+    # 只有同步历史里点「重跑这条」才传 True —— 那时用户要的就是从头再拉一遍。
+    force = bool(body.get("force"))
 
     if not config_id:
         return web.json_response({"success": False, "message": "缺少 config_id"}, status=400)
@@ -161,6 +168,8 @@ async def trigger_sync(request: web.Request) -> web.Response:
         "tenantId": config["tenant_id"],
         "sourceType": config["source_type"],
         "syncType": sync_type,
+        "billTypes": bill_types,
+        "force": force,
         "status": "running",
         "startedAt": datetime.now().isoformat(timespec="seconds"),
         "finishedAt": None,
@@ -170,7 +179,7 @@ async def trigger_sync(request: web.Request) -> web.Response:
     _JOBS[job_id] = job
     _prune_jobs()
 
-    task = asyncio.create_task(_run_job(job, sync_type))
+    task = asyncio.create_task(_run_job(job, sync_type, bill_types, force))
     logger.info("HTTP 触发同步: configId={}, type={}, jobId={}", config_id, sync_type, job_id)
 
     if wait:
@@ -227,7 +236,9 @@ async def trigger_master_sync(request: web.Request) -> web.Response:
     return web.json_response(result)
 
 
-async def _run_job(job: Dict[str, Any], sync_type: str) -> None:
+async def _run_job(job: Dict[str, Any], sync_type: str,
+                   bill_types: list | None = None,
+                   force: bool = False) -> None:
     """后台执行一次同步"""
     from core.orchestrator import TenantSyncOrchestrator
 
@@ -242,6 +253,8 @@ async def _run_job(job: Dict[str, Any], sync_type: str) -> None:
             config_id=job["configId"],
             sync_type=sync_type,
             trigger_type="manual",
+            bill_types=bill_types,
+            force=force,
         )
         job["result"] = result
         if result.get("success"):
@@ -473,6 +486,41 @@ async def list_active(request: web.Request) -> web.Response:
     return web.json_response({"success": True, "active": active})
 
 
+async def pause_sync(request: web.Request) -> web.Response:
+    """
+    **暂停**同步（`POST /api/sync/pause`）—— 在**页边界**平滑停车，不打断进程。
+
+    <p>用户口径（2026-10-15）：「能不能有暂停同步功能！比如当前新开发的功能不重启应用不上，
+    重启会不会丢失或者损坏当前的同步节奏」。</p>
+
+    <p><b>语义（用户 2026-10-15，两句话合起来才完整）</b>：</p>
+    <ol>
+      <li>「把当前正在同步的单据**完整同步并走完所有流程**，但**剩下的记录以后就不再同步**」
+          ⇒ 停点在**页边界**：一页里所有单据（含明细、图片、业务表写入）都处理完才停，
+          不会撂下一个处理到一半的单据；本次到此为止。</li>
+      <li>「要**记录暂停点信息**…**保证重启以后续传**」
+          ⇒ 进度（pages_fetched）落库，<b>重启后点「立即同步」从暂停点接着跑</b>。</li>
+    </ol>
+    <p>合起来：暂停 = **优雅停车 + 记断点**。所以"重启应用加载新代码"是安全的 ——
+    不留假的"执行中"，重启后一条「立即同步」就接着来。</p>
+    """
+    from core.pipeline import set_paused
+
+    set_paused(True)
+    logger.warning("收到暂停请求：当前页完整处理完后停下（断点已记，重启后点同步续传）")
+    return web.json_response({"success": True, "paused": True,
+                              "message": "已请求暂停；当前页完整处理完后停下，断点会保留"})
+
+
+async def resume_sync(request: web.Request) -> web.Response:
+    """**继续**（`POST /api/sync/resume`）：清掉暂停标志，后续同步照常进行。"""
+    from core.pipeline import set_paused
+
+    set_paused(False)
+    logger.warning("收到继续请求：暂停标志已清除")
+    return web.json_response({"success": True, "paused": False, "message": "已继续"})
+
+
 async def verify_counts(request: web.Request) -> web.Response:
     """
     **核对总数**（`POST /api/sync/verify`，body `{"config_id": N, "bill_types": [...可选]}`）。
@@ -657,6 +705,8 @@ def create_app() -> web.Application:
     app.router.add_post("/api/sync/heartbeat", backend_heartbeat)
     app.router.add_post("/api/sync/rate", set_rate)
     app.router.add_post("/api/sync/verify", verify_counts)
+    app.router.add_post("/api/sync/pause", pause_sync)
+    app.router.add_post("/api/sync/resume", resume_sync)
     return app
 
 

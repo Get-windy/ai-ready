@@ -11,6 +11,8 @@ import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.time.Duration;
+import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.concurrent.atomic.AtomicBoolean;
 
@@ -220,11 +222,19 @@ public class SyncEngineLauncher {
      * 「本地实际落库行数」，三者互相对账（用户口径 2026-10-15：爬虫核实完整性的基本功）。
      *
      * <p>⚠️ 这个动作会逐类型 × 逐年打源系统，**比一次同步还多请求**，所以超时给足。</p>
+     *
+     * @param billTypes **只核这些单据类型**（同步历史行内「核对总数」用它 —— 只核用户点的那一条，
+     *                  而不是把 28 类逐类 × 逐年全打一遍；null/空 = 按配置的清单核）。
      */
     @SuppressWarnings("unchecked")
-    public Map<String, Object> verifyCounts(Long configId) {
+    public Map<String, Object> verifyCounts(Long configId, List<String> billTypes) {
         try {
-            String json = "{\"config_id\": " + configId + "}";
+            Map<String, Object> body = new LinkedHashMap<>();
+            body.put("config_id", configId);
+            if (billTypes != null && !billTypes.isEmpty()) {
+                body.put("bill_types", billTypes);
+            }
+            String json = objectMapper.writeValueAsString(body);
             HttpRequest request = HttpRequest.newBuilder()
                     .uri(URI.create(apiUrl + "/api/sync/verify"))
                     .header("Content-Type", "application/json")
@@ -236,6 +246,37 @@ public class SyncEngineLauncher {
         } catch (Exception e) {
             log.warn("核对总数失败: {}", e.getMessage());
             return Map.of("success", false, "message", "同步引擎不可达或核对超时：" + e.getMessage());
+        }
+    }
+
+    /**
+     * **暂停 / 继续**同步（`paused=true` 暂停）。
+     *
+     * <p>用户口径（2026-10-15，两句话合起来才完整）：</p>
+     * <ol>
+     *   <li>「把当前正在同步的单据**完整同步并走完所有流程**，但**剩下的记录以后就不再同步**」
+     *       ⇒ 停点在<b>页边界</b>，一页里所有单据（含明细、图片、业务表写入）都处理完才停，
+     *       不会撂下半个单据；本次到此为止。</li>
+     *   <li>「要**记录暂停点信息**…**保证重启以后续传**」
+     *       ⇒ 进度落库，<b>重启后点「立即同步」从暂停点接着跑</b>。</li>
+     * </ol>
+     * <p>合起来：暂停 = 优雅停车 + 记断点 —— 这正是"重启应用加载新代码"的正确姿势：
+     * 不留假的"执行中"，重启后一条「立即同步」就接着来。</p>
+     */
+    @SuppressWarnings("unchecked")
+    public Map<String, Object> setPaused(boolean paused) {
+        String path = paused ? "/api/sync/pause" : "/api/sync/resume";
+        try {
+            HttpRequest request = HttpRequest.newBuilder()
+                    .uri(URI.create(apiUrl + path))
+                    .timeout(Duration.ofSeconds(10))
+                    .POST(HttpRequest.BodyPublishers.noBody())
+                    .build();
+            HttpResponse<String> response = httpClient.send(request, HttpResponse.BodyHandlers.ofString());
+            return objectMapper.readValue(response.body(), Map.class);
+        } catch (Exception e) {
+            log.warn("{}同步失败: {}", paused ? "暂停" : "继续", e.getMessage());
+            return Map.of("success", false, "message", "同步引擎不可达：" + e.getMessage());
         }
     }
 
