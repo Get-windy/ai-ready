@@ -10,6 +10,7 @@ Java 后端通过此端口通信。
 from __future__ import annotations
 
 import asyncio
+import time
 import uuid
 from collections import OrderedDict
 from datetime import datetime
@@ -55,6 +56,32 @@ def set_shutdown_hook(fn) -> None:
     """注册「优雅停止」回调（main.py 调用）"""
     global _SHUTDOWN_HOOK
     _SHUTDOWN_HOOK = fn
+
+
+# 最后一次收到**后端心跳**的时刻（0 = 从未收到）。
+# 用户口径（2026-10-15）：「外链同步如果系统平台停止了，这个外链同步也停止」——
+# 所以后端要定期声明"我还在"，引擎的看门狗据此判断该不该活着。
+_LAST_BACKEND_HEARTBEAT: float = 0.0
+
+
+async def backend_heartbeat(request: web.Request) -> web.Response:
+    """后端心跳（`POST /api/sync/heartbeat`）：系统平台还活着。"""
+    global _LAST_BACKEND_HEARTBEAT
+    _LAST_BACKEND_HEARTBEAT = time.time()
+    return web.json_response({"success": True})
+
+
+def backend_silent_seconds() -> float:
+    """
+    后端已经沉默多少秒。
+
+    **从未收到过心跳时返回 -1** —— 表示"手动模式、不受管"。
+    这个区分是刻意的：手动 `python main.py` 起的引擎没人发心跳，
+    若也按超时杀，调试时最需要它活着的时候反而起不住（见 main.py 的看门狗说明）。
+    """
+    if _LAST_BACKEND_HEARTBEAT <= 0:
+        return -1.0
+    return time.time() - _LAST_BACKEND_HEARTBEAT
 
 
 async def shutdown(request: web.Request) -> web.Response:
@@ -460,6 +487,7 @@ def create_app() -> web.Application:
     app.router.add_post("/api/sync/purge", purge_business_data)
     app.router.add_post("/api/sync/shutdown", shutdown)
     app.router.add_get("/api/sync/active", list_active)
+    app.router.add_post("/api/sync/heartbeat", backend_heartbeat)
     return app
 
 

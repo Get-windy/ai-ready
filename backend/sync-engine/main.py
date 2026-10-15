@@ -143,6 +143,37 @@ async def run_daemon() -> None:
     set_shutdown_hook(_handle_stop)
     api_task = asyncio.create_task(run_api_server())
 
+    async def backend_watchdog() -> None:
+        """
+        看门狗：**系统平台（后端）停了，引擎也跟着停**。
+
+        用户口径（2026-10-15）：「外链同步如果系统平台停止了，这个外链同步也停止」——
+        同步能力是系统的一部分，平台都没了、引擎还在后台连外部平台拉数据，是不可接受的。
+
+        ⚠️ **只对"受管模式"生效**：只有**收到过后端心跳**才受管。
+        手动 `python main.py` 起引擎时没人发心跳（`backend_silent_seconds()` 返回 -1），
+        看门狗不管它 —— 否则调试时最需要它活着，它反而自己退了。
+        """
+        from api_server import backend_silent_seconds
+
+        timeout = int(os.environ.get("SYNC_BACKEND_TIMEOUT_SECONDS", "90"))
+        while not stop_event.is_set():
+            try:
+                await asyncio.wait_for(stop_event.wait(), timeout=30)
+                return                      # 收到停止信号，正常退出
+            except asyncio.TimeoutError:
+                pass
+            silent = backend_silent_seconds()
+            if silent < 0:
+                continue                    # 从未收到心跳 = 手动模式，不受管
+            if silent > timeout:
+                logger.warning("系统平台已停止（静默 {:.0f}s > {}s），同步引擎随之退出",
+                               silent, timeout)
+                _handle_stop()
+                return
+
+    watchdog_task = asyncio.create_task(backend_watchdog())
+
     try:
         # 先把上一轮进程遗留的「进行中」日志标成失败 —— 否则同步历史会一直显示"执行中"，
         # 用户既看不出那次同步其实早就断了，也看不出它究竟跑了多久

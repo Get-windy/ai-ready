@@ -28,9 +28,11 @@ import java.util.concurrent.atomic.AtomicBoolean;
  *
  * <h3>三个刻意的取舍</h3>
  * <ul>
- *   <li><b>拉起来就不管它的生死</b>：引擎是独立常驻进程，后端重启**不该**把它带走 ——
- *       否则"后端重启 ⇒ 引擎被杀 ⇒ 再拉起"会变成每次重启都抖一下，而且把引擎和业务后端的
- *       生命周期绑死会引出"谁先谁后"的一堆问题。</li>
+ *   <li><b>引擎的生命周期跟随系统平台</b>：后端定期给引擎发**心跳**；后端一停，心跳就断，
+ *       引擎自己的看门狗会据此**自行退出**（用户口径 2026-10-15：「外链同步如果系统平台停止了，
+ *       这个外链同步也停止，不能让外链同步成为孤儿黑灯进程」）。
+ *       —— 本类最初写的是"拉起来就不管它的生死"，那会留下**孤儿进程**（平台都没了，
+ *       它还在后台连外部平台拉数据），已按此口径改掉。</li>
  *   <li><b>单飞 + 冷却</b>：并发请求只有一个人真正去拉；拉起失败后 {@value #RETRY_COOLDOWN_MS}ms
  *       内不再重试 —— 否则每次点同步都 spawn 一个必然失败的进程，把日志刷爆。</li>
  *   <li><b>拉不起来不抛异常</b>：返回 false，由调用方给业务提示。热启动是**尽力而为**的便利，
@@ -67,6 +69,49 @@ public class SyncEngineLauncher {
     /** 单飞：并发请求只由一个人负责拉起 */
     private final AtomicBoolean launching = new AtomicBoolean(false);
 
+    /** 心跳线程是否已启动（单飞） */
+    private final AtomicBoolean heartbeatStarted = new AtomicBoolean(false);
+
+    /**
+     * 确保**心跳线程在跑**：定期向**引擎**声明「平台还活着」。
+     *
+     * <p>引擎侧有个看门狗（`main.py` 的 `backend_watchdog`）：一旦收到过心跳，
+     * 就进入"受管模式"，心跳断超过阈值（默认 90s）它**自行退出** ——
+     * 这正是用户要的"系统平台停了，外链同步也停，不留孤儿黑灯进程"。</p>
+     *
+     * <p>反之，**手动** `python main.py` 起的引擎从没收到过心跳，看门狗不管它（调试需要它活着）。</p>
+     */
+    private void ensureHeartbeat() {
+        if (!heartbeatStarted.compareAndSet(false, true)) {
+            return;
+        }
+        Thread thread = new Thread(this::heartbeatLoop, "sync-engine-heartbeat");
+        thread.setDaemon(true);
+        thread.start();
+    }
+
+    /** 心跳循环：每 30 秒一次。发不出去（引擎不在/网络抖动）都正常，下一轮再试 */
+    private void heartbeatLoop() {
+        while (true) {
+            try {
+                HttpRequest request = HttpRequest.newBuilder()
+                        .uri(URI.create(apiUrl + "/api/sync/heartbeat"))
+                        .timeout(Duration.ofSeconds(5))
+                        .POST(HttpRequest.BodyPublishers.noBody())
+                        .build();
+                httpClient.send(request, HttpResponse.BodyHandlers.ofString());
+            } catch (Exception e) {
+                // 引擎不在或网络抖动：忽略，下一轮再试
+            }
+            try {
+                Thread.sleep(30_000L);
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+                return;
+            }
+        }
+    }
+
     /** 上次拉起尝试的时间（配合冷却窗口） */
     private volatile long lastAttemptAt = 0L;
 
@@ -76,6 +121,8 @@ public class SyncEngineLauncher {
      * @return 引擎就绪返回 true；探活不通且（未配置热启动 / 拉起失败 / 超时）返回 false
      */
     public boolean ensureRunning() {
+        // 不管引擎在不在，先确保**心跳在发** —— 这是"平台停了、引擎也停"的前提（用户口径 2026-10-15）
+        ensureHeartbeat();
         if (isHealthy()) {
             return true;
         }
