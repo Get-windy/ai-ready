@@ -783,9 +783,16 @@ async def purge_business_data(request: web.Request) -> web.Response:
     errors = []
     async with get_session_factory()() as session:
         for t in tables:
+            # ⚠️ **每张表一个 SAVEPOINT**（`begin_nested`）：PG 里一条语句报错会让**整个事务**
+            # 进入 aborted 状态，后续每条语句都只报「当前事务被终止…查询被忽略」—— except 能吞掉
+            # 异常，吞不掉事务状态。这正是 2026-10-16 用户实报「点了清空、共删 0 行」的直接原因：
+            # 清单里混进一张不存在的表（源端 pageid，已修，见 core/master_sync.py），它一报错，
+            # **后面每张表的 COUNT 与 DELETE 全部连坐失败**，而这些失败只进了 skipped、界面不显示
+            # ⇒ 看起来像「执行了，但没数据可删」。有保存点后，坏表只影响它自己。
             try:
-                cnt = (await session.execute(
-                    text("SELECT COUNT(*) FROM %s WHERE 1=1%s" % (t, tenant_clause)), params)).scalar() or 0
+                async with session.begin_nested():
+                    cnt = (await session.execute(
+                        text("SELECT COUNT(*) FROM %s WHERE 1=1%s" % (t, tenant_clause)), params)).scalar() or 0
                 plan.append({"table": t, "rows": int(cnt)})
             except Exception as e:
                 errors.append({"table": t, "error": str(e)[:200]})
@@ -807,8 +814,10 @@ async def purge_business_data(request: web.Request) -> web.Response:
         for p in plan:
             t = p["table"]
             try:
-                res = await session.execute(text("DELETE FROM %s WHERE 1=1%s" % (t, tenant_clause)), params)
-                deleted.append({"table": t, "deleted": int(res.rowcount or 0)})
+                async with session.begin_nested():
+                    res = await session.execute(text("DELETE FROM %s WHERE 1=1%s" % (t, tenant_clause)), params)
+                    rowcount = int(res.rowcount or 0)
+                deleted.append({"table": t, "deleted": rowcount})
             except Exception as e:
                 errors.append({"table": t, "error": str(e)[:200]})
         await session.commit()
@@ -832,14 +841,23 @@ async def purge_business_data(request: web.Request) -> web.Response:
                 errors.append({"table": "product-image-files", "error": str(e)[:200]})
 
     total = sum(d["deleted"] for d in deleted)
+    # 有表失败就**不许报成功**：清库是"要么清干净、要么说清哪里没清"，不能出现
+    # 「提示清空完成、实际还有表没动」这种形态（2026-10-16 的 0 行事故就是被 skipped 藏住的）。
+    failed = len(errors)
     logger.warning("回滚清空已执行: scope={} billTypes={} tenants={} 共删 {} 行（{} 表）+ {} 个图片文件，跳过 {} 项",
-                   scope, wanted, tenant_ids, total, len(deleted), img_files, len(errors))
-    return web.json_response({
-        "success": True, "dryRun": False, "scope": scope, "billTypes": wanted,
+                   scope, wanted, tenant_ids, total, len(deleted), img_files, failed)
+    body = {
+        "success": failed == 0, "dryRun": False, "scope": scope, "billTypes": wanted,
         "tenants": tenant_ids,
         "deleted": deleted, "totalDeleted": total, "imagesDeleted": img_files,
         "skipped": errors,
-    })
+        # 部分成功：有表清了、也有表没清 —— 界面要能分别说清，别只说"失败"
+        "partial": failed > 0 and total > 0,
+    }
+    if failed:
+        body["message"] = ("有 %d 张表未能清理（已清理 %d 行）；逐表原因见 skipped"
+                           % (failed, total))
+    return web.json_response(body)
 
 
 async def run_api_server(

@@ -2226,6 +2226,16 @@ async function purgeAll() {
     const rows = (Array.isArray(plan.tables) ? plan.tables : [])
       .filter((r: any) => (r.rows || 0) > 0)
     const detail = rows.map((r: any) => `${r.table}\t${r.rows}`).join('\n')
+    // 有表统计不了必须说出来：这些表清不到，且原因往往只有一行字（表不存在/权限/锁）。
+    // 早先这里把 skipped 整个丢掉，界面上只剩一个"将删除 N 行"，出事时无从判断（2026-10-16）。
+    const skipped = Array.isArray(plan.skipped) ? plan.skipped : []
+    if (skipped.length) {
+      const why = skipped.slice(0, 3)
+        .map((s: any) => `${s.table}：${String(s.error || '').split('\n')[0]}`)
+        .join('；')
+      message.warning(`有 ${skipped.length} 张表无法统计（不会被清理）：${why}`
+        + (skipped.length > 3 ? ' …' : ''), 8)
+    }
 
     // ② 确认
     const ok = await new Promise<boolean>((resolve) => {
@@ -2253,13 +2263,21 @@ async function purgeAll() {
     const res: any = await request.post('/v1/sync-config/purge', {
       scope: 'all', dryRun: false, confirm: 'PURGE', tenantIds: [tid],
     })
+    // 有表没清干净时引擎会返回 success=false（见 api_server 的 purge_business_data）——
+    // 不能再说"可以重新开始同步了"，那会让用户带着没清掉的脏数据重跑。
     if (res?.success) {
       message.success(`已清空 ${res.totalDeleted || 0} 行 + ${res.imagesDeleted || 0} 个图片文件`
         + '，可以重新开始同步了')
       await loadSyncHistory()
       await loadConfigs()
     } else {
-      message.error(res?.message || '清空失败')
+      const bad = Array.isArray(res?.skipped) ? res.skipped : []
+      const why = bad.slice(0, 3)
+        .map((s: any) => `${s.table}：${String(s.error || '').split('\n')[0]}`)
+        .join('；')
+      message.error((res?.message || '清空失败')
+        + (res?.partial ? `（已清理 ${res.totalDeleted || 0} 行，属部分成功）` : '')
+        + (why ? `｜${why}${bad.length > 3 ? ' …' : ''}` : ''), 10)
     }
   } catch (e: any) {
     message.error(e?.message || '清空失败')

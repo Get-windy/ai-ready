@@ -354,8 +354,16 @@ MASTER_SYNC_TABLES: Dict[str, Tuple[str, ...]] = {
     "subject": ("finance_account_subject",),
     "partyopenrecv": ("finance_receivable",),
     "partyopenpay": ("finance_payable",),
-    "partybalance": ("finance_assets_treebyaxuiliaryaccount", "biz_party"),
-    "acctbalance": ("finance_account", "finance_detail"),
+    # ⚠️ 这里只能放**本系统的目标表名**。原先这两项各混进了一个**源端 pageid**
+    # （`finance_assets_treebyaxuiliaryaccount` / `finance_detail` —— 都是 ql361 的报表名），
+    # 而消费方（清库 `_purgeable_tables`、同步后的 `analyze_tables`）把它们当本地表用：
+    #     清库时 `SELECT COUNT(*) FROM finance_assets_treebyaxuiliaryaccount`
+    #     → PG 报「关系不存在」→ **整个事务被 abort** → 后面每一张表的 COUNT/DELETE 全部连坐失败
+    #     → 用户点清库看到「共删 0 行（0 表）」，而数据一行没动（2026-10-16 实报）。
+    # 源端 pageid 属于「怎么取数」，该写在各自的同步实现里（见 `_sync_party_balance`
+    # 里的 `pageid` 常量），不属于「落到哪张表」。
+    "partybalance": ("biz_party",),
+    "acctbalance": ("finance_account",),
     "stock": ("erp_stock_adjustment", "erp_stock_adjustment_item"),
     "productunit": ("erp_product_unit",),
     "pricerule": ("erp_customer_grade_price", "erp_customer_product_price"),
