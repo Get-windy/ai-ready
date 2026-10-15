@@ -476,6 +476,8 @@ public class PurchaseInboundServiceImpl extends ServiceImpl<PurchaseInboundMappe
         if (inbound == null) {
             throw new RuntimeException("入库单不存在");
         }
+        // 外链同步来的是**只读镜像**：审批在源平台完成，本系统不得再走一遍
+        assertNotFromSync(inbound);
         if (inbound.getStatus() != InboundStatus.DRAFT.getCode()) {
             throw new RuntimeException("只有草稿状态的入库单可以提交审批");
         }
@@ -491,6 +493,9 @@ public class PurchaseInboundServiceImpl extends ServiceImpl<PurchaseInboundMappe
         if (inbound == null) {
             throw new RuntimeException("入库单不存在");
         }
+        // ⚠️ 审批动作也必须堵：源端「审核中」的入库单同步进来**正是 status=1（待审批）**，
+        // 只在「提交审批」处拦截的话，它照样能从待审批列表被点掉。
+        assertNotFromSync(inbound);
         if (inbound.getStatus() != InboundStatus.PENDING_APPROVAL.getCode()) {
             throw new RuntimeException("只有待审批状态的入库单可以审批");
         }
@@ -509,6 +514,8 @@ public class PurchaseInboundServiceImpl extends ServiceImpl<PurchaseInboundMappe
         if (inbound == null) {
             throw new RuntimeException("入库单不存在");
         }
+        // 同 approve：拒绝也是审批动作，同步单不得在本系统被判（会盖掉源平台的结论）
+        assertNotFromSync(inbound);
         if (inbound.getStatus() != InboundStatus.PENDING_APPROVAL.getCode()) {
             throw new RuntimeException("只有待审批状态的入库单可以拒绝");
         }
@@ -516,6 +523,30 @@ public class PurchaseInboundServiceImpl extends ServiceImpl<PurchaseInboundMappe
         inbound.setRemark(reason);
         updateById(inbound);
         return inbound;
+    }
+
+    /**
+     * 外链同步来的单据是**只读镜像**：审批在源平台完成，本系统不得再走一遍。
+     *
+     * <p>用户口径（2026-10-15）：「**谁录的单谁审**」—— 源平台的单据由源平台审，本系统只做镜像；
+     * 本系统自己录的单才在本系统审。该规则与切换阶段无关。</p>
+     *
+     * <p><b>为什么采购入库必须堵在这里</b>：同步引擎把 ql361 的「草稿(10) / 审核中(11)」翻成我们的
+     * {@code 0 草稿 / 1 待审批}（见 {@code ql361_mapping.STATUS_SEMANTIC_BY_TABLE}），这类单据是真实
+     * 存在的（t4db 实测有外链来源、status=0 的入库单）。放行它一路走到 {@code confirmWarehouse}
+     * 就会调 {@code PurchaseAccountingService} 再记一笔「应付 + 凭证」，而 ql361 那张凭证也已随同步
+     * 进来 ⇒ **同一笔业务两条凭证、应付翻倍**。</p>
+     *
+     * <p>判定看 {@code ext_info._source}（同步引擎写入；本系统录的单为 NULL），
+     * 见 {@link cn.aiedge.base.utils.SyncOriginMarker}。取不到该标记时一律放行 ——
+     * 宁可漏拦，不可误拦本系统自己录的单。</p>
+     */
+    private void assertNotFromSync(PurchaseInbound inbound) {
+        if (cn.aiedge.base.utils.SyncOriginMarker.isFromSync(inbound.getExtInfo())) {
+            throw BusinessException.badRequest(
+                    "该入库单来自外链同步（" + cn.aiedge.base.utils.SyncOriginMarker.sourceLabel(inbound.getExtInfo())
+                            + "），审批在源平台完成，本系统不支持重复审批");
+        }
     }
 
     @Override
