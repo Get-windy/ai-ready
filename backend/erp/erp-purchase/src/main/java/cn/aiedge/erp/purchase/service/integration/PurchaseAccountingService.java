@@ -5,6 +5,8 @@ import cn.aiedge.erp.finance.dto.PayableDTO;
 import cn.aiedge.erp.finance.dto.VoucherDTO;
 import cn.aiedge.erp.finance.service.BusinessAccountingService;
 import cn.aiedge.erp.finance.service.PayableService;
+import cn.aiedge.erp.finance.subjectmap.AccountingSubjectRole;
+import cn.aiedge.erp.finance.subjectmap.service.AccountingSubjectMapService;
 import cn.aiedge.erp.purchase.mapper.CounterpartyTenantMapper;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -28,6 +30,12 @@ public class PurchaseAccountingService {
 
     /** 取「供应商所属租户」（协议账期需要两端租户；单据上只有供应商 {@code biz_party.id}）。 */
     private final CounterpartyTenantMapper counterpartyTenantMapper;
+
+    /**
+     * 记账角色 → 会计科目码的解析（租户可在「记账科目设置」里改）。
+     * 取不到配置时回落到改造前写死在代码里的那个码 —— 见 {@link AccountingSubjectRole}。
+     */
+    private final AccountingSubjectMapService subjectMapService;
 
     /**
      * 收货时创建应付和库存凭证
@@ -85,13 +93,13 @@ public class PurchaseAccountingService {
         // Accounting entries: Dr. Inventory, Cr. AP
         BusinessAccountingRequest.AccountingRequestItem debitEntry = new BusinessAccountingRequest.AccountingRequestItem();
         debitEntry.setSummary("采购入库");
-        debitEntry.setSubjectCode("1403");  // 原材料
+        debitEntry.setSubjectCode(subjectMapService.codeOf(AccountingSubjectRole.INVENTORY_PURCHASE));
         debitEntry.setDebitAmount(amount);
         debitEntry.setCreditAmount(BigDecimal.ZERO);
 
         BusinessAccountingRequest.AccountingRequestItem creditEntry = new BusinessAccountingRequest.AccountingRequestItem();
         creditEntry.setSummary("采购入库");
-        creditEntry.setSubjectCode("2202");  // 应付账款
+        creditEntry.setSubjectCode(subjectMapService.codeOf(AccountingSubjectRole.ACCOUNTS_PAYABLE));
         creditEntry.setDebitAmount(BigDecimal.ZERO);
         creditEntry.setCreditAmount(amount);
 
@@ -164,13 +172,13 @@ public class PurchaseAccountingService {
 
         BusinessAccountingRequest.AccountingRequestItem debitEntry = new BusinessAccountingRequest.AccountingRequestItem();
         debitEntry.setSummary("采购退货冲减应付");
-        debitEntry.setSubjectCode("2202");  // 应付账款
+        debitEntry.setSubjectCode(subjectMapService.codeOf(AccountingSubjectRole.ACCOUNTS_PAYABLE));
         debitEntry.setDebitAmount(negative.abs());
         debitEntry.setCreditAmount(BigDecimal.ZERO);
 
         BusinessAccountingRequest.AccountingRequestItem creditEntry = new BusinessAccountingRequest.AccountingRequestItem();
         creditEntry.setSummary("采购退货冲减存货");
-        creditEntry.setSubjectCode("1403");  // 原材料
+        creditEntry.setSubjectCode(subjectMapService.codeOf(AccountingSubjectRole.INVENTORY_PURCHASE));
         creditEntry.setDebitAmount(BigDecimal.ZERO);
         creditEntry.setCreditAmount(negative.abs());
 

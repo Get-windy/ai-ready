@@ -5,6 +5,8 @@ import cn.aiedge.erp.finance.dto.VoucherDTO;
 import cn.aiedge.erp.finance.service.BusinessAccountingService;
 import cn.aiedge.erp.finance.service.PayableService;
 import cn.aiedge.erp.finance.service.ReceivableService;
+import cn.aiedge.erp.finance.subjectmap.AccountingSubjectRole;
+import cn.aiedge.erp.finance.subjectmap.service.AccountingSubjectMapService;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.PlatformTransactionManager;
@@ -32,15 +34,19 @@ public class PaymentAccountingService {
     private final BusinessAccountingService businessAccountingService;
     private final ReceivableService receivableService;
     private final PayableService payableService;
+    /** 记账角色 → 会计科目码的解析（租户可在「记账科目设置」里改），见 {@link AccountingSubjectRole} */
+    private final AccountingSubjectMapService subjectMapService;
     private final TransactionTemplate writeOffTxTemplate;
 
     public PaymentAccountingService(BusinessAccountingService businessAccountingService,
                                     ReceivableService receivableService,
                                     PayableService payableService,
+                                    AccountingSubjectMapService subjectMapService,
                                     PlatformTransactionManager transactionManager) {
         this.businessAccountingService = businessAccountingService;
         this.receivableService = receivableService;
         this.payableService = payableService;
+        this.subjectMapService = subjectMapService;
         this.writeOffTxTemplate = new TransactionTemplate(transactionManager);
         this.writeOffTxTemplate.setPropagationBehavior(PROPAGATION_REQUIRES_NEW);
     }
@@ -97,14 +103,14 @@ public class PaymentAccountingService {
         // Accounting entries: Dr. AP, Cr. Bank Deposit
         BusinessAccountingRequest.AccountingRequestItem debitEntry = new BusinessAccountingRequest.AccountingRequestItem();
         debitEntry.setSummary("支付应付账款");
-        debitEntry.setSubjectCode("2202");  // 应付账款
+        debitEntry.setSubjectCode(subjectMapService.codeOf(AccountingSubjectRole.ACCOUNTS_PAYABLE));  // 应付账款
         debitEntry.setDebitAmount(amount);
         debitEntry.setCreditAmount(BigDecimal.ZERO);
         debitEntry.setAuxUnit(supplierName);  // 核算项-供应商（辅助核算余额表按往来单位归集）
 
         BusinessAccountingRequest.AccountingRequestItem creditEntry = new BusinessAccountingRequest.AccountingRequestItem();
         creditEntry.setSummary("银行存款");
-        creditEntry.setSubjectCode("1002");  // 银行存款
+        creditEntry.setSubjectCode(subjectMapService.codeOf(AccountingSubjectRole.BANK_DEPOSIT));  // 银行存款
         creditEntry.setDebitAmount(BigDecimal.ZERO);
         creditEntry.setCreditAmount(amount);
 
@@ -174,13 +180,13 @@ public class PaymentAccountingService {
         // Accounting entries: Dr. Bank Deposit, Cr. AR
         BusinessAccountingRequest.AccountingRequestItem debitEntry = new BusinessAccountingRequest.AccountingRequestItem();
         debitEntry.setSummary("银行存款");
-        debitEntry.setSubjectCode("1002");  // 银行存款
+        debitEntry.setSubjectCode(subjectMapService.codeOf(AccountingSubjectRole.BANK_DEPOSIT));  // 银行存款
         debitEntry.setDebitAmount(amount);
         debitEntry.setCreditAmount(BigDecimal.ZERO);
 
         BusinessAccountingRequest.AccountingRequestItem creditEntry = new BusinessAccountingRequest.AccountingRequestItem();
         creditEntry.setSummary("收回账款");
-        creditEntry.setSubjectCode("1122");  // 应收账款
+        creditEntry.setSubjectCode(subjectMapService.codeOf(AccountingSubjectRole.ACCOUNTS_RECEIVABLE));  // 应收账款
         creditEntry.setDebitAmount(BigDecimal.ZERO);
         creditEntry.setCreditAmount(amount);
         creditEntry.setAuxUnit(customerName);  // 核算项-客户（辅助核算余额表按往来单位归集）
@@ -236,13 +242,13 @@ public class PaymentAccountingService {
         // Accounting entries: Dr. Bank Deposit, Cr. Prepayment Received (预收账款)
         BusinessAccountingRequest.AccountingRequestItem debitEntry = new BusinessAccountingRequest.AccountingRequestItem();
         debitEntry.setSummary("银行存款");
-        debitEntry.setSubjectCode("1002");  // 银行存款
+        debitEntry.setSubjectCode(subjectMapService.codeOf(AccountingSubjectRole.BANK_DEPOSIT));  // 银行存款
         debitEntry.setDebitAmount(amount);
         debitEntry.setCreditAmount(BigDecimal.ZERO);
 
         BusinessAccountingRequest.AccountingRequestItem creditEntry = new BusinessAccountingRequest.AccountingRequestItem();
         creditEntry.setSummary("预收账款");
-        creditEntry.setSubjectCode("2203");  // 预收账款（负债，非应收账款）
+        creditEntry.setSubjectCode(subjectMapService.codeOf(AccountingSubjectRole.ADVANCE_RECEIPT));  // 预收账款（负债，非应收账款）
         creditEntry.setDebitAmount(BigDecimal.ZERO);
         creditEntry.setCreditAmount(amount);
         creditEntry.setAuxUnit(customerName);  // 核算项-客户（辅助核算余额表按往来单位归集）
@@ -282,14 +288,14 @@ public class PaymentAccountingService {
         // Accounting entries: Dr. Prepayment, Cr. Bank Deposit
         BusinessAccountingRequest.AccountingRequestItem debitEntry = new BusinessAccountingRequest.AccountingRequestItem();
         debitEntry.setSummary("预付账款");
-        debitEntry.setSubjectCode("1123");  // 预付账款
+        debitEntry.setSubjectCode(subjectMapService.codeOf(AccountingSubjectRole.PREPAYMENT));  // 预付账款
         debitEntry.setDebitAmount(amount);
         debitEntry.setCreditAmount(BigDecimal.ZERO);
         debitEntry.setAuxUnit(supplierName);  // 核算项-供应商（辅助核算余额表按往来单位归集）
 
         BusinessAccountingRequest.AccountingRequestItem creditEntry = new BusinessAccountingRequest.AccountingRequestItem();
         creditEntry.setSummary("银行存款");
-        creditEntry.setSubjectCode("1002");  // 银行存款
+        creditEntry.setSubjectCode(subjectMapService.codeOf(AccountingSubjectRole.BANK_DEPOSIT));  // 银行存款
         creditEntry.setDebitAmount(BigDecimal.ZERO);
         creditEntry.setCreditAmount(amount);
 

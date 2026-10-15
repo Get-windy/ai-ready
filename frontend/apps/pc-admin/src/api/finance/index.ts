@@ -43,6 +43,21 @@ export const accountSubjectApi = {
 }
 
 /**
+ * 记账科目设置：业财集成的「业务角色 → 会计科目」映射
+ *
+ * 每个记账位置（应收/收入/成本/应付/预收/银行/折旧…）原先都写死了科目码，
+ * 这里放出来按租户配置；没配的角色按默认值走（与改造前一致）。
+ */
+export const accountingSubjectMapApi = {
+  /** 全部记账角色 + 当前生效科目码（含默认值、科目名、是否已被本租户覆盖） */
+  list: () => request.get('/erp/finance/accounting-subject-map/list'),
+  /** 保存（只提交改动过的角色；后端会校验科目编码在本租户科目档案里存在） */
+  save: (items: any[]) => request.put('/erp/finance/accounting-subject-map', items),
+  /** 恢复默认（删掉本租户该角色的覆盖配置） */
+  reset: (roleKey: string) => request.put(`/erp/finance/accounting-subject-map/${roleKey}/reset`)
+}
+
+/**
  * 凭证API
  */
 export const voucherApi = {
@@ -1201,6 +1216,7 @@ export default {
   writeOffApi,
   depositConditionApi,
   accountSubjectApi,
+  accountingSubjectMapApi,
   voucherApi,
   ledgerApi,
   reportApi,

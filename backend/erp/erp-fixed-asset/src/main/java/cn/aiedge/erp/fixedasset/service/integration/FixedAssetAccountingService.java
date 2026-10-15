@@ -3,6 +3,8 @@ package cn.aiedge.erp.fixedasset.service.integration;
 import cn.aiedge.erp.finance.dto.BusinessAccountingRequest;
 import cn.aiedge.erp.finance.dto.VoucherDTO;
 import cn.aiedge.erp.finance.service.BusinessAccountingService;
+import cn.aiedge.erp.finance.subjectmap.AccountingSubjectRole;
+import cn.aiedge.erp.finance.subjectmap.service.AccountingSubjectMapService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
@@ -21,6 +23,9 @@ import java.util.List;
 public class FixedAssetAccountingService {
 
     private final BusinessAccountingService businessAccountingService;
+
+    /** 记账角色 → 会计科目码的解析（租户可在「记账科目设置」里改），见 {@link AccountingSubjectRole} */
+    private final AccountingSubjectMapService subjectMapService;
 
     /**
      * 计提折旧时创建凭证
@@ -51,13 +56,13 @@ public class FixedAssetAccountingService {
         // Accounting entries: Dr. Expense (折旧费), Cr. Accumulated Depreciation
         BusinessAccountingRequest.AccountingRequestItem debitEntry = new BusinessAccountingRequest.AccountingRequestItem();
         debitEntry.setSummary("计提折旧费用");
-        debitEntry.setSubjectCode("6604");  // 折旧费
+        debitEntry.setSubjectCode(subjectMapService.codeOf(AccountingSubjectRole.DEPRECIATION_EXPENSE));
         debitEntry.setDebitAmount(amount);
         debitEntry.setCreditAmount(BigDecimal.ZERO);
 
         BusinessAccountingRequest.AccountingRequestItem creditEntry = new BusinessAccountingRequest.AccountingRequestItem();
         creditEntry.setSummary("累计折旧");
-        creditEntry.setSubjectCode("1602");  // 累计折旧
+        creditEntry.setSubjectCode(subjectMapService.codeOf(AccountingSubjectRole.ACCUMULATED_DEPRECIATION));
         creditEntry.setDebitAmount(BigDecimal.ZERO);
         creditEntry.setCreditAmount(amount);
 

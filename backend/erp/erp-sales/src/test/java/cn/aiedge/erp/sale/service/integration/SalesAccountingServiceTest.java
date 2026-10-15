@@ -6,6 +6,8 @@ import cn.aiedge.erp.finance.dto.ReceivableDTO;
 import cn.aiedge.erp.finance.dto.VoucherDTO;
 import cn.aiedge.erp.finance.service.BusinessAccountingService;
 import cn.aiedge.erp.finance.service.ReceivableService;
+import cn.aiedge.erp.finance.subjectmap.AccountingSubjectRole;
+import cn.aiedge.erp.finance.subjectmap.service.AccountingSubjectMapService;
 import cn.aiedge.erp.sale.mapper.CounterpartyTenantMapper;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -66,13 +68,19 @@ class SalesAccountingServiceTest {
     private ReceivableService receivableService;
     @Mock
     private CounterpartyTenantMapper counterpartyTenantMapper;
+    /** 科目映射：这里按真实的「默认口径」打桩（与改造前写死的码一致） */
+    @Mock
+    private AccountingSubjectMapService subjectMapService;
 
     private SalesAccountingService service;
 
     @BeforeEach
     void setUp() {
         service = new SalesAccountingService(businessAccountingService, receivableService,
-                counterpartyTenantMapper);
+                counterpartyTenantMapper, subjectMapService);
+        // 科目码改由「记账科目设置」解析；本测试只关心到期日/身份字段/凭证结构，按默认值打桩
+        when(subjectMapService.codeOf(any(AccountingSubjectRole.class)))
+                .thenAnswer(inv -> ((AccountingSubjectRole) inv.getArgument(0)).getDefaultCode());
 
         // 未记账过（否则整个方法会被防重复记账提前返回）
         when(receivableService.existsBySource("SALE_SHIPMENT", 9001L)).thenReturn(false);

@@ -5,6 +5,8 @@ import cn.aiedge.erp.finance.dto.ReceivableDTO;
 import cn.aiedge.erp.finance.dto.VoucherDTO;
 import cn.aiedge.erp.finance.service.BusinessAccountingService;
 import cn.aiedge.erp.finance.service.ReceivableService;
+import cn.aiedge.erp.finance.subjectmap.AccountingSubjectRole;
+import cn.aiedge.erp.finance.subjectmap.service.AccountingSubjectMapService;
 import cn.aiedge.erp.sale.mapper.CounterpartyTenantMapper;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -28,6 +30,12 @@ public class SalesAccountingService {
 
     /** 取「客户所属租户」（协议账期需要两端租户；单据上只有客户 {@code biz_party.id}）。 */
     private final CounterpartyTenantMapper counterpartyTenantMapper;
+
+    /**
+     * 记账角色 → 会计科目码的解析（租户可在「记账科目设置」里改）。
+     * 取不到配置时回落到改造前写死在代码里的那个码 —— 见 {@link AccountingSubjectRole}。
+     */
+    private final AccountingSubjectMapService subjectMapService;
 
     /**
      * 发货时创建应收和收入凭证
@@ -100,13 +108,13 @@ public class SalesAccountingService {
         // Accounting entries: Dr. AR / Cr. Revenue（+ 成本段）
         // 往来科目行挂客户名作辅助核算项，供辅助核算余额表按客户归集（与退货侧同口径）。
         List<BusinessAccountingRequest.AccountingRequestItem> entries = new java.util.ArrayList<>();
-        entries.add(buildEntry("销售出库", "1122", amount, BigDecimal.ZERO, customerName));      // 借 应收账款
-        entries.add(buildEntry("确认收入", "6001", BigDecimal.ZERO, amount, null));              // 贷 主营业务收入
+        entries.add(buildEntry("销售出库", subjectMapService.codeOf(AccountingSubjectRole.ACCOUNTS_RECEIVABLE), amount, BigDecimal.ZERO, customerName));      // 借 应收账款
+        entries.add(buildEntry("确认收入", subjectMapService.codeOf(AccountingSubjectRole.MAIN_REVENUE), BigDecimal.ZERO, amount, null));              // 贷 主营业务收入
 
         BigDecimal cost = costAmount != null ? costAmount : BigDecimal.ZERO;
         if (cost.signum() > 0) {
-            entries.add(buildEntry("结转销售成本", "6401", cost, BigDecimal.ZERO, null));       // 借 主营业务成本
-            entries.add(buildEntry("结转销售成本", "1405", BigDecimal.ZERO, cost, null));       // 贷 库存商品
+            entries.add(buildEntry("结转销售成本", subjectMapService.codeOf(AccountingSubjectRole.COST_OF_SALES), cost, BigDecimal.ZERO, null));       // 借 主营业务成本
+            entries.add(buildEntry("结转销售成本", subjectMapService.codeOf(AccountingSubjectRole.INVENTORY_SALES), BigDecimal.ZERO, cost, null));       // 贷 库存商品
         }
         voucherRequest.setItems(entries);
 
@@ -170,13 +178,13 @@ public class SalesAccountingService {
         voucherRequest.setOrgId(orgId);
 
         List<BusinessAccountingRequest.AccountingRequestItem> entries = new java.util.ArrayList<>();
-        entries.add(buildEntry("取消出库冲减收入", "6001", amount, BigDecimal.ZERO, null));
-        entries.add(buildEntry("取消出库冲减应收", "1122", BigDecimal.ZERO, amount, customerName));
+        entries.add(buildEntry("取消出库冲减收入", subjectMapService.codeOf(AccountingSubjectRole.MAIN_REVENUE), amount, BigDecimal.ZERO, null));
+        entries.add(buildEntry("取消出库冲减应收", subjectMapService.codeOf(AccountingSubjectRole.ACCOUNTS_RECEIVABLE), BigDecimal.ZERO, amount, customerName));
 
         BigDecimal cost = costAmount != null ? costAmount : BigDecimal.ZERO;
         if (cost.signum() > 0) {
-            entries.add(buildEntry("取消出库转回库存", "1405", cost, BigDecimal.ZERO, null));
-            entries.add(buildEntry("取消出库转回成本", "6401", BigDecimal.ZERO, cost, null));
+            entries.add(buildEntry("取消出库转回库存", subjectMapService.codeOf(AccountingSubjectRole.INVENTORY_SALES), cost, BigDecimal.ZERO, null));
+            entries.add(buildEntry("取消出库转回成本", subjectMapService.codeOf(AccountingSubjectRole.COST_OF_SALES), BigDecimal.ZERO, cost, null));
         }
         voucherRequest.setItems(entries);
 
@@ -345,16 +353,16 @@ public class SalesAccountingService {
         voucherRequest.setOrgId(orgId);
 
         List<BusinessAccountingRequest.AccountingRequestItem> entries = new java.util.ArrayList<>();
-        entries.add(buildEntry(reversed ? "销售退货单取消回补收入" : "销售退货单冲减收入", "6001",
+        entries.add(buildEntry(reversed ? "销售退货单取消回补收入" : "销售退货单冲减收入", subjectMapService.codeOf(AccountingSubjectRole.MAIN_REVENUE),
                 reversed ? BigDecimal.ZERO : amount, reversed ? amount : BigDecimal.ZERO, null));
-        entries.add(buildEntry(reversed ? "销售退货单取消回补应收" : "销售退货单冲减应收", "1122",
+        entries.add(buildEntry(reversed ? "销售退货单取消回补应收" : "销售退货单冲减应收", subjectMapService.codeOf(AccountingSubjectRole.ACCOUNTS_RECEIVABLE),
                 reversed ? amount : BigDecimal.ZERO, reversed ? BigDecimal.ZERO : amount, customerName));
 
         BigDecimal cost = costAmount != null ? costAmount : BigDecimal.ZERO;
         if (cost.signum() > 0) {
-            entries.add(buildEntry(reversed ? "销售退货单取消转回成本" : "退货入库", "1405",
+            entries.add(buildEntry(reversed ? "销售退货单取消转回成本" : "退货入库", subjectMapService.codeOf(AccountingSubjectRole.INVENTORY_SALES),
                     reversed ? BigDecimal.ZERO : cost, reversed ? cost : BigDecimal.ZERO, null));
-            entries.add(buildEntry(reversed ? "销售退货单取消转回库存" : "冲回主营业务成本", "6401",
+            entries.add(buildEntry(reversed ? "销售退货单取消转回库存" : "冲回主营业务成本", subjectMapService.codeOf(AccountingSubjectRole.COST_OF_SALES),
                     reversed ? cost : BigDecimal.ZERO, reversed ? BigDecimal.ZERO : cost, null));
         }
         voucherRequest.setItems(entries);
@@ -391,17 +399,17 @@ public class SalesAccountingService {
         List<BusinessAccountingRequest.AccountingRequestItem> entries = new java.util.ArrayList<>();
 
         // 收入段：正向冲减收入与应收；反向回补（往来科目行挂客户核算项，供辅助核算余额表归集）
-        entries.add(buildEntry(reversed ? "销售退货取消回补收入" : "销售退货冲减收入", "6001",
+        entries.add(buildEntry(reversed ? "销售退货取消回补收入" : "销售退货冲减收入", subjectMapService.codeOf(AccountingSubjectRole.MAIN_REVENUE),
                 reversed ? BigDecimal.ZERO : amount, reversed ? amount : BigDecimal.ZERO, null));
-        entries.add(buildEntry(reversed ? "销售退货取消回补应收" : "销售退货冲减应收", "1122",
+        entries.add(buildEntry(reversed ? "销售退货取消回补应收" : "销售退货冲减应收", subjectMapService.codeOf(AccountingSubjectRole.ACCOUNTS_RECEIVABLE),
                 reversed ? amount : BigDecimal.ZERO, reversed ? BigDecimal.ZERO : amount, customerName));
 
         // 成本段：正向退货入库冲回已结转成本；反向退回出库恢复成本
         BigDecimal cost = costAmount != null ? costAmount : BigDecimal.ZERO;
         if (cost.signum() > 0) {
-            entries.add(buildEntry(reversed ? "销售退货取消转回成本" : "退货入库", "1405",
+            entries.add(buildEntry(reversed ? "销售退货取消转回成本" : "退货入库", subjectMapService.codeOf(AccountingSubjectRole.INVENTORY_SALES),
                     reversed ? BigDecimal.ZERO : cost, reversed ? cost : BigDecimal.ZERO, null));
-            entries.add(buildEntry(reversed ? "销售退货取消转回库存" : "冲回主营业务成本", "6401",
+            entries.add(buildEntry(reversed ? "销售退货取消转回库存" : "冲回主营业务成本", subjectMapService.codeOf(AccountingSubjectRole.COST_OF_SALES),
                     reversed ? cost : BigDecimal.ZERO, reversed ? BigDecimal.ZERO : cost, null));
         }
 

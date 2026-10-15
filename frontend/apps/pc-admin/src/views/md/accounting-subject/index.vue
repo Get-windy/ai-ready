@@ -11,6 +11,14 @@
           >
             <PlusOutlined /> 新增会计科目
           </a-button>
+          <!-- 记账科目设置：业财集成的「业务角色 → 会计科目」映射。
+               挂在这里而不是新开菜单 —— 它配的就是本页这张科目档案，改完即生效。 -->
+          <a-button
+            class="btn-subject-map"
+            @click="subjectMapOpen = true"
+          >
+            <SettingOutlined /> 记账科目设置
+          </a-button>
         </div>
         <div class="toolbar-right">
           <a-button
@@ -227,6 +235,8 @@
         @saved="fetchList"
       />
     </div>
+    <!-- 记账科目设置（业务角色 → 会计科目），入口在左上角工具栏 -->
+    <AccountingSubjectMapDrawer v-model:open="subjectMapOpen" />
     <!-- 打印：结果集打印 -->
     <PrintDialog
       ref="printDialogRef"
@@ -241,7 +251,7 @@ import { ref, reactive, computed, onMounted, onUnmounted } from 'vue'
 import { message, Modal } from 'ant-design-vue'
 import dayjs from 'dayjs'
 import {
-  PlusOutlined, ReloadOutlined, DownloadOutlined, PrinterOutlined,
+  PlusOutlined, ReloadOutlined, DownloadOutlined, PrinterOutlined, SettingOutlined,
   FolderOutlined, FolderOpenOutlined, DoubleLeftOutlined, DoubleRightOutlined,
   CaretDownOutlined, CaretRightOutlined,
 } from '@ant-design/icons-vue'
@@ -252,6 +262,7 @@ import SubjectEditorModal from '@/components/business/SubjectEditorModal/index.v
 import { accountSubjectApi } from '@/api/finance'
 import PrintDialog from '@/components/PrintDialog/index.vue'
 import { useListPrint } from '@/composables/useListPrint'
+import AccountingSubjectMapDrawer from './AccountingSubjectMapDrawer.vue'
 
 defineOptions({ name: 'MdAccountingSubject' })
 
@@ -274,6 +285,9 @@ const searchForm = reactive({
   includeDisabled: false,
   hierarchical: true,
 })
+
+// ── 记账科目设置（抽屉）──
+const subjectMapOpen = ref(false)
 
 // ── 科目分类面板 ──
 const activeCategory = ref<number | null>(null)

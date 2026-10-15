@@ -6,6 +6,8 @@ import cn.aiedge.erp.finance.dto.PayableDTO;
 import cn.aiedge.erp.finance.dto.VoucherDTO;
 import cn.aiedge.erp.finance.service.BusinessAccountingService;
 import cn.aiedge.erp.finance.service.PayableService;
+import cn.aiedge.erp.finance.subjectmap.AccountingSubjectRole;
+import cn.aiedge.erp.finance.subjectmap.service.AccountingSubjectMapService;
 import cn.aiedge.erp.purchase.mapper.CounterpartyTenantMapper;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -61,13 +63,19 @@ class PurchaseAccountingServiceTest {
     private PayableService payableService;
     @Mock
     private CounterpartyTenantMapper counterpartyTenantMapper;
+    /** 科目映射：这里按真实的「默认口径」打桩（与改造前写死的码一致） */
+    @Mock
+    private AccountingSubjectMapService subjectMapService;
 
     private PurchaseAccountingService service;
 
     @BeforeEach
     void setUp() {
         service = new PurchaseAccountingService(businessAccountingService, payableService,
-                counterpartyTenantMapper);
+                counterpartyTenantMapper, subjectMapService);
+        // 科目码改由「记账科目设置」解析；本测试只关心到期日/身份字段，按默认值打桩
+        when(subjectMapService.codeOf(any(AccountingSubjectRole.class)))
+                .thenAnswer(inv -> ((AccountingSubjectRole) inv.getArgument(0)).getDefaultCode());
 
         when(payableService.existsBySource("PURCHASE_RECEIPT", 9001L)).thenReturn(false);
         when(counterpartyTenantMapper.selectTenantIdByPartyId(3L)).thenReturn(SUPPLIER_TENANT);
