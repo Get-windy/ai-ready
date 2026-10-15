@@ -111,6 +111,20 @@ public class PurchaseOrder {
     /** 提交时间 */
     private LocalDateTime submitTime;
 
+    // ═══ 外链同步来源 ═══
+
+    /**
+     * 外链同步写入的来源扩展信息；**本系统自己录的单为 NULL**。
+     *
+     * <p>形如 {@code {"_source": {"system": "ql361", "billType": "504", "label": "ql361采购订单"}}}
+     * （由同步引擎的 `_attach_ext_info` 写入）。判断"这单是不是同步来的"用
+     * {@link cn.aiedge.base.utils.SyncOriginMarker}。</p>
+     *
+     * <p><b>为什么要判</b>：源平台「审核中」的单据同步进来是**只读镜像** —— 审批在源平台完成，
+     * 本系统不得再走一遍审批（用户口径 2026-10-15）。</p>
+     */
+    private String extInfo;
+
     // ═══ 系统字段 ═══
     @TableLogic
     private Integer deleted;

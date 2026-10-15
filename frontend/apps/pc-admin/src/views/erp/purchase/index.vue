@@ -676,6 +676,12 @@ const goDetail = (record: any) => { router.push(`/erp/purchase/form?id=${record.
 const goEdit = (record: any) => { router.push(`/erp/purchase/form?id=${record.orderId || record.id}`) }
 
 const handleSubmit = (record: any) => {
+  // 外链同步来的订单是**只读镜像**：审批在源平台完成，本系统不重复审。
+  // 后端也会拦（见 SyncOriginMarker），这里前置提示只是少发一次注定被拒的请求。
+  if (record?.extInfo && String(record.extInfo).includes('"_source"')) {
+    message.warning('该采购单来自外链同步，审批在源平台完成，本系统不支持重复审批')
+    return
+  }
   Modal.confirm({
     title: '提交审批', content: `确认提交采购单 ${record.orderNo} 进行审批吗？`,
     okText: '确认提交', cancelText: '取消',
@@ -683,7 +689,11 @@ const handleSubmit = (record: any) => {
       try {
         await request.post(`/erp/purchase/order/${record.orderId || record.id}/submit`)
         message.success('已提交审批'); fetchData()
-      } catch { message.error('提交失败') }
+      } catch (e: any) {
+        // 必须透出后端的人话（如"该订单来自外链同步，审批在源平台完成"）——
+        // 原先吞成"提交失败"，用户永远看不到真正的原因
+        message.error(e?.message || '提交失败')
+      }
     },
   })
 }

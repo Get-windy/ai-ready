@@ -1324,9 +1324,11 @@ function handleQuickSubmit(record: any) {
         }
         message.success(`订单 ${record.orderNo} 已提交审批`)
         fetchData()
-      } catch (err) {
+      } catch (err: any) {
         console.warn('[订单中心] 提交审批失败', err)
-        message.error('提交失败')
+        // 透出后端的人话（如"该订单来自外链同步，审批在源平台完成"）——
+        // 原先固定文案把真正的原因盖掉了，用户只看到"提交失败"
+        message.error(err?.message || '提交失败')
       }
     }
   })

@@ -221,6 +221,9 @@ public class PurchaseOrderServiceImpl extends ServiceImpl<PurchaseOrderMapper, P
         if (order == null) {
             throw BusinessException.notFound("订单不存在");
         }
+        // 外链同步来的订单是**只读镜像**：审批在源平台完成，本系统不得再走一遍 ——
+        // 否则同一张单两边各审一次、结论还可能相反。下次同步会把源端的最终状态拉回来。
+        assertNotFromSync(order);
         if (order.getStatus() != 0) {
             throw BusinessException.badRequest("只有草稿状态的订单才能提交审批");
         }
@@ -253,6 +256,9 @@ public class PurchaseOrderServiceImpl extends ServiceImpl<PurchaseOrderMapper, P
         if (order == null) {
             throw BusinessException.notFound("订单不存在");
         }
+        // ⚠️ 审批动作也必须堵：源端「审核中」的订单同步进来**正是 status=1（待审批）**，
+        // 只在「提交审批」处拦截的话，它照样能从待审批列表被点掉。
+        assertNotFromSync(order);
         if (order.getStatus() != 1) {
             throw BusinessException.badRequest("订单不在待审批状态");
         }
@@ -285,6 +291,7 @@ public class PurchaseOrderServiceImpl extends ServiceImpl<PurchaseOrderMapper, P
         if (order.getStatus() != 1) {
             throw BusinessException.badRequest("订单不在待审批状态");
         }
+        assertNotFromSync(order);
 
         // 第三期（影子转正式）：存在在途引擎实例时由引擎驱动驳回（终态由回调回写）
         if (tryDriveEngineApproval(orderId, "reject", reason)) {
@@ -325,6 +332,11 @@ public class PurchaseOrderServiceImpl extends ServiceImpl<PurchaseOrderMapper, P
             PurchaseOrder order = getById(orderId);
             if (order == null) {
                 logger.warn("批量审批跳过不存在的订单: orderId={}", orderId);
+                continue;
+            }
+            // 同步来的订单是只读镜像，批量审批同样要跳过（否则它是绕过单条护栏的后门）
+            if (cn.aiedge.base.utils.SyncOriginMarker.isFromSync(order.getExtInfo())) {
+                logger.warn("批量审批跳过外链同步订单: orderId={}", orderId);
                 continue;
             }
             if (order.getStatus() != 1) {
@@ -609,6 +621,24 @@ public class PurchaseOrderServiceImpl extends ServiceImpl<PurchaseOrderMapper, P
      * 影子模式发起工作流实例：引擎实例并行可见于工作流待办页，不回写单据 status。
      * instanceId 追加在审核流水 comment 中（不新增列）。无引擎实现或发起失败时不阻断业务。
      */
+    /**
+     * 外链同步来的单据是**只读镜像**：审批在源平台完成，本系统不得再走一遍。
+     *
+     * <p>用户口径（2026-10-15）：「**谁录的单谁审**」—— 源平台的单据由源平台审，本系统只做镜像；
+     * 本系统自己录的单才在本系统审。这个规则**与切换阶段无关**（阶段一只是"没人录单"而已）。</p>
+     *
+     * <p>判定看 {@code ext_info._source}（同步引擎写入；本系统录的单为 NULL），
+     * 见 {@link cn.aiedge.base.utils.SyncOriginMarker}。取不到该标记时一律放行 ——
+     * 宁可漏拦，不可误拦本系统自己录的单。</p>
+     */
+    private void assertNotFromSync(PurchaseOrder order) {
+        if (cn.aiedge.base.utils.SyncOriginMarker.isFromSync(order.getExtInfo())) {
+            throw BusinessException.badRequest(
+                    "该订单来自外链同步（" + cn.aiedge.base.utils.SyncOriginMarker.sourceLabel(order.getExtInfo())
+                            + "），审批在源平台完成，本系统不支持重复审批");
+        }
+    }
+
     private void startShadowApproval(PurchaseOrder order) {
         try {
             // Spring 环境必然注入 ObjectProvider；判空仅为兼容手工构造的单元测试

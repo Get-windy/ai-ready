@@ -488,6 +488,21 @@ public class SaleOrder {
     /** 排序值（拣货顺序二级权重） */
     private Integer sortValue;
 
+    // ═══ 外链同步来源 ═══
+
+    /**
+     * 外链同步写入的来源扩展信息；**本系统自己录的单为 NULL**。
+     *
+     * <p>形如 {@code {"_source": {"system": "ql361", "billType": "604", "label": "ql361销售订单"}}}
+     * （由同步引擎的 `_attach_ext_info` 写入）。判断"这单是不是同步来的"用
+     * {@link cn.aiedge.base.utils.SyncOriginMarker}。</p>
+     *
+     * <p><b>为什么要判</b>：源平台「审核中」的单据同步进来是**只读镜像** —— 审批在源平台完成，
+     * 本系统不得再走一遍审批（用户口径 2026-10-15：「源单审核中的单据只读，下次同步继续拉取
+     * 状态，源单审批过账以后我们再落库」）。</p>
+     */
+    private String extInfo;
+
     // ═══ 系统字段 ═══
 
     /** 是否删除 */
