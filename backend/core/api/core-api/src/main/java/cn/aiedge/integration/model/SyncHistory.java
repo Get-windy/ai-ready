@@ -42,10 +42,31 @@ public class SyncHistory {
 
     private LocalDateTime startTime;
 
+    /**
+     * 本次同步**最后一次有数据活动**的时刻（引擎每拉完一页盖一次）。
+     *
+     * <p>判断"卡住"只能用它，不能看跑了多久 —— 全量拉几十万条本来就要跑几小时，
+     * 按时间判会误报（2026-10-15 的教训：一次同步跑了 20 小时，但它每分钟都在落数据，
+     * 是慢不是卡）。与 {@link #startTime} 一起给前端算"多久没动了"。</p>
+     */
+    private LocalDateTime lastActivityAt;
+
     private LocalDateTime endTime;
 
     /** 耗时毫秒 */
     private Long durationMs;
+
+    /**
+     * 源系统报告的**总条数**（第一页即取得，边同步边写）。
+     *
+     * <p>回答用户口径里的「是全量同步了，还是只同步了一部分」。⚠️ **必须与
+     * {@link #recordsSynced}、{@link #pagesFetched} 交叉核实** —— 单看它会误判
+     * （源侧总数可能把明细行也算进来，与本地落库口径不完全同源）。</p>
+     */
+    private Integer sourceTotal;
+
+    /** 已拉取页数（每页 +1）。与 {@link #lastActivityAt} 一起反映"拉到哪了" */
+    private Integer pagesFetched;
 
     private Integer recordsTotal;
 

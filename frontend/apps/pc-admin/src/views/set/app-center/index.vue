@@ -612,7 +612,8 @@ function packagePurchaseTypeText(type: string | null | undefined): string {
 function licenseStatusTag(mod: AppCenterModule): { label: string; color: string } {
   if (!mod.licensed) return { label: '未开通', color: 'default' }
   if (mod.licenseStatus !== 0) return { label: '已停用', color: 'default' }
-  if (mod.expireDate && new Date(`${mod.expireDate}T23:59:59`).getTime() < Date.now()) {
+  // 到期日当天仍有效 ⇒ 半开：次日零点已到才算过期（见 AI_DEVELOPER_RULES.md §12.2）
+  if (mod.expireDate && new Date(`${mod.expireDate}T00:00:00`).getTime() + 86400000 <= Date.now()) {
     return { label: '已过期', color: 'error' }
   }
   return { label: '有效', color: 'success' }

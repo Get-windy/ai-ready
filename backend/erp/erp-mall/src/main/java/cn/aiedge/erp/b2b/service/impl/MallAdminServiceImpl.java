@@ -257,14 +257,14 @@ public class MallAdminServiceImpl implements MallAdminService {
                     .or().like(ShopUser::getPhone, keyword)
                     .or().like(ShopUser::getCompanyName, keyword));
         }
-        // 注册时间范围（shop_user.create_time；起始含当日 00:00:00，截止含当日 23:59:59）
+        // 注册时间范围（shop_user.create_time；起始含当日 00:00:00，上界取次日零点 + lt，半开区间见 AI_DEVELOPER_RULES.md §12.2）
         LocalDateTime start = parseRangeStart(createTimeStart);
         if (start != null) {
             wrapper.ge(ShopUser::getCreateTime, start);
         }
         LocalDateTime end = parseRangeEnd(createTimeEnd);
         if (end != null) {
-            wrapper.le(ShopUser::getCreateTime, end);
+            wrapper.lt(ShopUser::getCreateTime, end);
         }
         // 归属分类（shop_user.category_id，分类树选中后回传）
         if (categoryId != null) {
@@ -334,7 +334,8 @@ public class MallAdminServiceImpl implements MallAdminService {
         }
     }
 
-    /** 查询时间(止)：yyyy-MM-dd → 当日 23:59:59（截止日含当天整天）；亦兼容 ISO 日期时间串 */
+    /** 查询时间(止)：yyyy-MM-dd → **次日零点**（"截止日含当天整天"的半开区间上界，
+     *  调用方用 {@code lt}，见 AI_DEVELOPER_RULES.md §12.2）；亦兼容 ISO 日期时间串 */
     private static LocalDateTime parseRangeEnd(String value) {
         if (!isNotBlank(value)) {
             return null;
@@ -342,7 +343,7 @@ public class MallAdminServiceImpl implements MallAdminService {
         String v = value.trim();
         try {
             if (v.length() <= 10) {
-                return LocalDate.parse(v).atTime(23, 59, 59);
+                return LocalDate.parse(v).plusDays(1).atStartOfDay();
             }
             return LocalDateTime.parse(v.replace(' ', 'T'));
         } catch (Exception e) {

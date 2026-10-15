@@ -109,7 +109,7 @@ public class SaleOrderServiceImpl extends ServiceImpl<SaleOrderMapper, SaleOrder
      */
     private final cn.aiedge.erp.stock.mapper.WarehouseMapper warehouseMapper;
     private final cn.aiedge.base.mapper.SysUserMapper sysUserMapper;
-    private final cn.aiedge.base.mapper.SysDeptMapper sysDeptMapper;
+    private final cn.aiedge.base.mapper.DepartmentMapper departmentMapper;
 
     /** 销售物流域服务（包裹/运费/取号/发货通知） */
     private final SaleLogisticsService saleLogisticsService;
@@ -1555,9 +1555,9 @@ public class SaleOrderServiceImpl extends ServiceImpl<SaleOrderMapper, SaleOrder
         String deptName = firstNonBlank(getString(rowData, "deptName", "部门"),
                 getString(rowData, "departmentName", "部门"));
         if (deptName != null) {
-            cn.aiedge.base.entity.SysDept dept = sysDeptMapper.selectOne(
-                    new LambdaQueryWrapper<cn.aiedge.base.entity.SysDept>()
-                            .eq(cn.aiedge.base.entity.SysDept::getDeptName, deptName)
+            cn.aiedge.base.entity.Department dept = departmentMapper.selectOne(
+                    new LambdaQueryWrapper<cn.aiedge.base.entity.Department>()
+                            .eq(cn.aiedge.base.entity.Department::getDeptName, deptName)
                             .last("LIMIT 1"));
             if (dept != null) {
                 order.setDeptId(dept.getId());
@@ -2184,7 +2184,7 @@ public class SaleOrderServiceImpl extends ServiceImpl<SaleOrderMapper, SaleOrder
             try { wrapper.ge(SaleOrder::getSubmitTime, LocalDateTime.parse(submitTimeStart + "T00:00:00")); } catch (Exception ignored) {}
         }
         if (submitTimeEnd != null && !submitTimeEnd.isEmpty()) {
-            try { wrapper.le(SaleOrder::getSubmitTime, LocalDateTime.parse(submitTimeEnd + "T23:59:59")); } catch (Exception ignored) {}
+            try { wrapper.lt(SaleOrder::getSubmitTime, LocalDateTime.parse(submitTimeEnd + "T00:00:00").plusDays(1)); } catch (Exception ignored) {}
         }
 
         // 审核时间范围
@@ -2197,7 +2197,7 @@ public class SaleOrderServiceImpl extends ServiceImpl<SaleOrderMapper, SaleOrder
             try { wrapper.ge(SaleOrder::getAuditTime, LocalDateTime.parse(auditTimeStart + "T00:00:00")); } catch (Exception ignored) {}
         }
         if (auditTimeEnd != null && !auditTimeEnd.isEmpty()) {
-            try { wrapper.le(SaleOrder::getAuditTime, LocalDateTime.parse(auditTimeEnd + "T23:59:59")); } catch (Exception ignored) {}
+            try { wrapper.lt(SaleOrder::getAuditTime, LocalDateTime.parse(auditTimeEnd + "T00:00:00").plusDays(1)); } catch (Exception ignored) {}
         }
 
         // 第三方单号

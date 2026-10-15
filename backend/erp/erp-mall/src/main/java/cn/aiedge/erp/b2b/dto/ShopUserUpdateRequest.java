@@ -85,7 +85,7 @@ public class ShopUserUpdateRequest {
     @Schema(description = "所属仓库名称")
     private String warehouseName;
 
-    /** 所属部门ID（sys_dept.id） */
+    /** 所属部门ID（sys_department.id） */
     @Schema(description = "所属部门ID")
     private Long deptId;
 

@@ -54,7 +54,8 @@ _CONFIG_COLUMNS = """
     id, tenant_id, source_type, display_name,
     source_username, source_password,
     base_url, sync_mode, sync_cron,
-    heartbeat_interval, bill_types, sync_direction, status, verify_limit, phase
+    heartbeat_interval, bill_types, sync_direction, status, verify_limit, phase,
+    auto_sync_enabled
 """
 
 # 「系统切换阶段」取值域 —— 与迁移 V11.631.0 的 CHECK 约束、Java 侧 SyncConfigServiceImpl
@@ -107,6 +108,9 @@ def _row_to_config(row) -> dict:
         "sync_direction": "inbound",
         # 0=停用 1=启用（迁移完成后由租户自行停用，见 orchestrator.sync_config 的校验）
         "status": row.status,
+        # 是否允许**后台定时自动同步**：0 否（默认）/ 1 是。与 status 是两件事（见 V11.634.0）。
+        # 只有它为 1，调度器才会为该配置注册 cron 作业 —— 这是"不能跑租户不知情的同步"的落点。
+        "auto_sync_enabled": int(row.auto_sync_enabled or 0),
         "sync_mode": row.sync_mode or "incremental",
         "sync_cron": row.sync_cron or "",
         "heartbeat_interval": row.heartbeat_interval or 300,
@@ -147,6 +151,39 @@ async def get_tenant_configs() -> list[dict]:
                 WHERE status = 1 AND deleted = 0
                   -- 阶段三（internal_only）= 停止一切同步。在 SQL 层就排掉，
                   -- 免得定时调度还去为它跑一轮空转 / 误同步
+                  AND COALESCE(phase, '{PHASE_EXTERNAL_PRIMARY}') <> '{PHASE_INTERNAL_ONLY}'
+                ORDER BY tenant_id
+            """)
+        )
+        rows = result.fetchall()
+
+    return [_row_to_config(row) for row in rows]
+
+
+async def get_auto_sync_configs() -> list[dict]:
+    """
+    **定时调度器专用**：只返回「租户已显式开启自动同步」的配置。
+
+    与 `get_tenant_configs()` 的唯一差别是多一个 `AND auto_sync_enabled = 1`。
+
+    为什么要拆成两个函数（而不是给原函数加个参数）：
+      · **手动触发**（前端「立即同步」、死信重投的显式重跑）要用**全部启用**的配置 ——
+        租户点一次就该跑一次，不该被"自动同步关着"挡住；
+      · **定时调度**只能用**显式开启自动同步**的配置 —— 这是 2026-10-15 的用户口径：
+        「外链同步必须由租户从自己的管理前端启动，不能自动运行租户不知情的同步」。
+      两个用途的过滤条件不同，混在一处必然有一边出错。
+
+    默认返回空列表：升级到 V11.634.0 后没有任何配置开启自动同步
+    ⇒ 引擎常驻但**不自动做任何事**，直到租户在前端显式打开开关。
+    """
+    async with get_session_factory()() as session:
+        result = await session.execute(
+            text(f"""
+                SELECT {_CONFIG_COLUMNS}
+                FROM sync_data_source
+                WHERE status = 1 AND deleted = 0
+                  AND auto_sync_enabled = 1
+                  -- 阶段三（internal_only）= 停止一切同步，定时调度同样要排除
                   AND COALESCE(phase, '{PHASE_EXTERNAL_PRIMARY}') <> '{PHASE_INTERNAL_ONLY}'
                 ORDER BY tenant_id
             """)

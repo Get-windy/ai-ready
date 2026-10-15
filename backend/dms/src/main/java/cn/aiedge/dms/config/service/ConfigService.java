@@ -738,7 +738,7 @@ public class ConfigService {
         return true;
     }
 
-    /** 更新时间区间过滤（起止均可空；止为纯日期时含当天 23:59:59） */
+    /** 更新时间区间过滤（起止均可空；止为纯日期时取**次日零点**作半开区间上界，见 AI_DEVELOPER_RULES.md §12.2） */
     private boolean inTimeRange(LocalDateTime updateTime, String start, String end) {
         if (!StringUtils.hasText(start) && !StringUtils.hasText(end)) {
             return true;
@@ -751,20 +751,24 @@ public class ConfigService {
         if (from != null && updateTime.isBefore(from)) {
             return false;
         }
-        return to == null || !updateTime.isAfter(to);
+        // to 是次日零点（半开区间上界）⇒ 用 isBefore，不用 !isAfter
+        return to == null || updateTime.isBefore(to);
     }
 
-    private LocalDateTime parseBound(String text, boolean endOfDay) {
+    private LocalDateTime parseBound(String text, boolean endExclusive) {
         if (!StringUtils.hasText(text)) {
             return null;
         }
         String v = text.trim().replace('T', ' ');
         try {
             if (v.length() == 10) {
-                return LocalDateTime.parse(v + (endOfDay ? "T23:59:59" : "T00:00:00"));
+                // 纯日期：起点取当日零点，上界取**次日零点**（半开区间，见 AI_DEVELOPER_RULES.md §12.2）
+                LocalDateTime midnight = LocalDateTime.parse(v + "T00:00:00");
+                return endExclusive ? midnight.plusDays(1) : midnight;
             }
             if (v.length() == 16) {
-                return LocalDateTime.parse(v.replace(' ', 'T') + (endOfDay ? ":59" : ":00"));
+                // 精确到分：仍按「含该分钟」补秒（不属"含当天"口径，本次不改）
+                return LocalDateTime.parse(v.replace(' ', 'T') + (endExclusive ? ":59" : ":00"));
             }
             return LocalDateTime.parse(v.replace(' ', 'T'));
         } catch (Exception e) {

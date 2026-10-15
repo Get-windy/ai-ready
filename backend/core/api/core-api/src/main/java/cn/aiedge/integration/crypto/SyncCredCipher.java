@@ -3,7 +3,13 @@ package cn.aiedge.integration.crypto;
 import javax.crypto.Cipher;
 import javax.crypto.spec.GCMParameterSpec;
 import javax.crypto.spec.SecretKeySpec;
+import java.io.IOException;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.FileAlreadyExistsException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.Paths;
+import java.nio.file.StandardOpenOption;
 import java.security.GeneralSecurityException;
 import java.security.SecureRandom;
 import java.util.Arrays;
@@ -19,10 +25,12 @@ import java.util.Base64;
  * 与同步引擎的 {@code core/crypto.py} 是同一份口径。写密文的是 Java（保存配置），
  * 解密文的是 Python（引擎拿口令登录旧系统）—— 任一侧改格式都会让引擎登录失败。</p>
  *
- * <p><b>为什么密钥缺失时保持明文</b>：{@code SYNC_CRED_KEY} 未配置就不加密、落库仍为明文，
- * 与改造前行为完全一致（零回归）。这是刻意的 opt-in —— 加密方（Java 写）与解密方
- * （Python 读）必须同时持有同一把密钥，只在一侧配置的后果是引擎把密文当口令去登录、
- * 整个同步全挂；宁可「没配就明文」，也不做只开一半的加密。</p>
+ * <p><b>密钥从哪来（2026-10-15 起不再"没配就明文"）</b>：依次尝试
+ * ① 环境变量 {@code SYNC_CRED_KEY}；② 密钥文件（{@code SYNC_CRED_KEY_FILE} 指定路径，
+ * 默认 {@code ~/.ai-ready/sync-cred.key}）；③ <b>都没有就自动生成一把并写入该文件</b>。
+ * 自动生成是刻意的：改造前"没配密钥 = 明文落库"是个静默的安全缺口 ——
+ * 租户交给我们的是旧系统的账号口令，明文存库是真实合规风险（2026-10-15 实测 dev 库即明文）。
+ * Java 与 Python 读**同一个文件**，所以两端密钥天然一致，不会出现"只开一半的加密"。</p>
  *
  * <p><b>但密钥配错不放过</b>：密钥存在却不是合法 base64 / 不是 32 字节时直接抛错，
  * 不回落明文 —— 那会让运维以为"已经加密了"而实际是明文，比报错危险得多（fail closed）。</p>
@@ -34,8 +42,14 @@ public final class SyncCredCipher {
     /** 密文前缀（带版本号，便于日后换算法）；判定是否已加密只看它 */
     public static final String PREFIX = "enc:v1:";
 
-    /** 密钥来源：环境变量，内容是 base64 编码的 32 字节 */
+    /** 密钥来源①：环境变量，内容是 base64 编码的 32 字节 */
     private static final String ENV_KEY = "SYNC_CRED_KEY";
+
+    /** 密钥来源②的文件路径（可覆盖）；不配则用 {@link #DEFAULT_KEY_FILE} */
+    private static final String ENV_KEY_FILE = "SYNC_CRED_KEY_FILE";
+
+    /** 密钥文件默认位置：{@code ~/.ai-ready/sync-cred.key}（Java 与 Python 两侧同路径，逐字一致） */
+    private static final String DEFAULT_KEY_FILE = ".ai-ready/sync-cred.key";
 
     private static final String TRANSFORMATION = "AES/GCM/NoPadding";
     private static final int IV_BYTES = 12;
@@ -129,20 +143,79 @@ public final class SyncCredCipher {
         return cachedKey;
     }
 
+    /**
+     * 解析密钥：环境变量 → 密钥文件 → 自动生成并写入文件。
+     *
+     * <p>三条路径的取舍见类注释。这里只强调一点：<b>自动生成时只创建、不覆盖</b>
+     * （{@code CREATE_NEW}）—— 两个实例同时首次启动时，后到的那个必须读到先写入的那把，
+     * 而不是各生成一把把对方的口令解废。</p>
+     */
     private static SecretKeySpec loadKey() {
         String raw = System.getenv(ENV_KEY);
-        if (raw == null || raw.isBlank()) {
-            return null;
+        if (raw != null && !raw.isBlank()) {
+            return parseKey(raw.trim(), ENV_KEY);
         }
+        Path file = keyFilePath();
+        String fromFile = readKeyFile(file);
+        if (fromFile != null) {
+            return parseKey(fromFile, file.toString());
+        }
+        return parseKey(generateAndPersist(file), file.toString());
+    }
+
+    private static Path keyFilePath() {
+        String override = System.getenv(ENV_KEY_FILE);
+        if (override != null && !override.isBlank()) {
+            return Paths.get(override.trim());
+        }
+        return Paths.get(System.getProperty("user.home"), DEFAULT_KEY_FILE);
+    }
+
+    private static String readKeyFile(Path file) {
+        try {
+            if (!Files.exists(file)) {
+                return null;
+            }
+            String content = Files.readString(file, StandardCharsets.UTF_8).trim();
+            return content.isEmpty() ? null : content;
+        } catch (IOException e) {
+            throw new IllegalStateException("读取外链同步口令密钥文件失败: " + file, e);
+        }
+    }
+
+    private static String generateAndPersist(Path file) {
+        byte[] key = new byte[KEY_BYTES];
+        RANDOM.nextBytes(key);
+        String encoded = Base64.getEncoder().encodeToString(key);
+        try {
+            if (file.getParent() != null) {
+                Files.createDirectories(file.getParent());
+            }
+            Files.writeString(file, encoded, StandardCharsets.UTF_8,
+                    StandardOpenOption.CREATE_NEW, StandardOpenOption.WRITE);
+        } catch (FileAlreadyExistsException e) {
+            // 并发/重复启动：以先写入的那把为准（否则会把对方已加密的口令解不开）
+            String existing = readKeyFile(file);
+            if (existing != null) {
+                return existing;
+            }
+            throw new IllegalStateException("密钥文件已存在但读不出内容: " + file, e);
+        } catch (IOException e) {
+            throw new IllegalStateException("写入外链同步口令密钥文件失败: " + file, e);
+        }
+        return encoded;
+    }
+
+    private static SecretKeySpec parseKey(String raw, String source) {
         byte[] bytes;
         try {
-            bytes = Base64.getDecoder().decode(raw.trim());
+            bytes = Base64.getDecoder().decode(raw);
         } catch (IllegalArgumentException e) {
-            throw new IllegalStateException(ENV_KEY + " 不是合法的 base64", e);
+            throw new IllegalStateException(source + " 不是合法的 base64", e);
         }
         if (bytes.length != KEY_BYTES) {
             throw new IllegalStateException(
-                    ENV_KEY + " 必须是 base64 编码的 " + KEY_BYTES + " 字节（AES-256），实际 " + bytes.length + " 字节");
+                    source + " 必须是 base64 编码的 " + KEY_BYTES + " 字节（AES-256），实际 " + bytes.length + " 字节");
         }
         return new SecretKeySpec(bytes, "AES");
     }

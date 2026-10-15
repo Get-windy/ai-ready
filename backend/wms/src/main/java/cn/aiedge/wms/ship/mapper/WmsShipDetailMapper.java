@@ -61,7 +61,9 @@ public interface WmsShipDetailMapper extends BaseMapper<WmsShipDetail> {
             + "  AND t.ship_time &gt;= CAST(#{q.startDate} AS timestamp)"
             + "</if>"
             + "<if test='q.endDate != null and q.endDate != \"\"'>"
-            + "  AND t.ship_time &lt;= CAST(CONCAT(#{q.endDate}, ' 23:59:59') AS timestamp)"
+            // 「含当天」= 半开区间上界取次日零点（见 AI_DEVELOPER_RULES.md §12.2）：
+            //   原写法 &lt;= 当日 23:59:59 会漏掉当天 23:59:59.000001 ~ .999999 的行
+            + "  AND t.ship_time &lt; (CAST(#{q.endDate} AS date) + INTERVAL '1 day')"
             + "</if>"
             + "</where>"
             + " ORDER BY d.id DESC"

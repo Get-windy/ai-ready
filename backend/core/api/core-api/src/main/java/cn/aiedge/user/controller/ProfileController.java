@@ -1,7 +1,9 @@
 package cn.aiedge.user.controller;
 
+import cn.aiedge.base.entity.Department;
 import cn.aiedge.base.entity.SysTenant;
 import cn.aiedge.base.entity.SysUser;
+import cn.aiedge.base.mapper.DepartmentMapper;
 import cn.aiedge.base.mapper.TenantMapper;
 import cn.aiedge.base.service.SysUserService;
 import cn.aiedge.common.result.ApiResponse;
@@ -32,6 +34,8 @@ public class ProfileController {
     private final ObjectMapper objectMapper;
     /** 取所属单位（租户/公司名）——`sys_tenant` 在租户忽略清单里，只读安全。 */
     private final TenantMapper tenantMapper;
+    /** 部门名走**活表** `sys_department`（2026-10-15 拍板：部门主数据唯一归它） */
+    private final DepartmentMapper departmentMapper;
 
     @Operation(summary = "获取个人信息")
     @GetMapping
@@ -55,16 +59,33 @@ public class ProfileController {
         profile.put("phone", user.getPhone() != null ? user.getPhone() : "");
         profile.put("gender", user.getGender() != null ? user.getGender() : 0);
         profile.put("roleNames", roleCodes != null ? roleCodes : Collections.emptyList());
-        // 部门：原先这里**写死空串**（前端只能显示"未分配"）。本仓有两张部门表
-        // （sys_dept 是实体表、另有 sys_department 属历史遗留），未在本方法里贸然解析；
-        // 该用户 deptId 为空时前端显示"未分配"，与现状一致。要补齐见待办。
-        profile.put("deptName", "");
+        // 部门名：走**活表** `sys_department`（2026-10-15 拍板：部门主数据唯一归它）。
+        // ⚠️ 原注释把两张表**说反了** —— 说是"sys_dept 是实体表、sys_department 属历史遗留"，
+        // 实际 `sys_dept` 才是 0 行、无写入、无维护入口的死表（已随 V11.637.0 DROP）。
+        // 取不到（未挂部门 / 部门已删）回空串，前端显示"未分配"。
+        profile.put("deptName", resolveDeptName(user.getDeptId()));
         // 所属单位（租户/公司名）：2026-10-03 补 —— 用户反馈「个人中心没有显示个人所属单位(租户等)」。
         // sys_tenant 在租户忽略清单里，按 user.tenantId 读只读安全。
         profile.put("tenantId", user.getTenantId());
         profile.put("tenantName", resolveTenantName(user.getTenantId()));
 
         return ApiResponse.ok(profile);
+    }
+
+    /**
+     * 部门名。查不到/异常一律回空串 —— 个人中心少显示一个部门，不该让整个资料接口失败。
+     */
+    private String resolveDeptName(Long deptId) {
+        if (deptId == null) {
+            return "";
+        }
+        try {
+            Department dept = departmentMapper.selectById(deptId);
+            return dept == null || dept.getDeptName() == null ? "" : dept.getDeptName();
+        } catch (Exception e) {
+            log.warn("解析部门名失败: deptId={}, {}", deptId, e.getMessage());
+            return "";
+        }
     }
 
     /**

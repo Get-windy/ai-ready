@@ -18,7 +18,7 @@ from apscheduler.triggers.cron import CronTrigger
 from loguru import logger
 
 from config import settings
-from core.db import get_tenant_configs
+from core.db import get_auto_sync_configs
 from core.dead_letter import (
     alert_dead_letters,
     due_dead_letters,
@@ -106,7 +106,11 @@ class SyncScheduler:
             await asyncio.sleep(interval)
 
     async def _reload_jobs(self) -> None:
-        configs = await get_tenant_configs()
+        # 只调度「租户已显式开启自动同步」的配置（见 V11.634.0 与 core/db.get_auto_sync_configs）。
+        # ⚠️ 不要改回 get_tenant_configs()：那个会把"只配了 cron、但没开启自动同步"的配置
+        #    也注册成定时作业，等于绕过租户的显式开关 —— 正是 2026-10-15 要根治的问题
+        #    （当时一次手动触发的全量同步无人值守跑了 20 小时，反复挤掉租户的同步账号）。
+        configs = await get_auto_sync_configs()
         active_config_ids = set()
 
         for config in configs:

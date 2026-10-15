@@ -130,7 +130,8 @@ public class QualityDefectHandleServiceImpl implements QualityDefectHandleServic
             wrapper.ge(QualityDefectHandle::getCreateTime, LocalDateTime.parse(createTimeStart + "T00:00:00"));
         }
         if (createTimeEnd != null && !createTimeEnd.isEmpty()) {
-            wrapper.le(QualityDefectHandle::getCreateTime, LocalDateTime.parse(createTimeEnd + "T23:59:59"));
+            // 「含当天」= 半开区间上界取次日零点（见 AI_DEVELOPER_RULES.md §12.2）
+            wrapper.lt(QualityDefectHandle::getCreateTime, LocalDateTime.parse(createTimeEnd + "T00:00:00").plusDays(1));
         }
         wrapper.orderByDesc(QualityDefectHandle::getCreateTime).orderByDesc(QualityDefectHandle::getId);
 

@@ -122,7 +122,7 @@ public class ShopUser {
     @TableField("warehouse_name")
     private String warehouseName;
 
-    /** 所属部门ID（sys_dept.id） */
+    /** 所属部门ID（sys_department.id） */
     @TableField("dept_id")
     private Long deptId;
 

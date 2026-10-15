@@ -310,10 +310,30 @@ class SyncPipeline:
 
             result.status = "running"
 
+            # 断点续传（**只对全量**）：上次同一批没跑完就从断点继续，不再从头重拉 ——
+            # 用户口径「前面批次同步过的不能再重复同步，因为大数据量的同步是一个缓慢的过程」。
+            # 为什么只对全量做：增量本来就只拉"水位之后的新数据"，重来代价小；
+            # 而全量拉几万条时从第 0 页重来，等于把前面拉过的整批白拉一遍。
+            resume_page, already_synced = 0, 0
+            if not incremental and self.verify_limit <= 0:
+                resume_page, already_synced = await self.target.get_resume_point(
+                    tenant_id=self.tenant_id,
+                    config_id=self.config_id,
+                    bill_type=bill_type,
+                )
+                if resume_page > 0:
+                    logger.info(
+                        "从断点继续 [{}]：第 {} 页起（前 {} 条已同步过，不重拉）",
+                        bill_type, resume_page + 1, already_synced,
+                    )
+            # 续传时把"上次已同步的条数"计入本次结果，否则 records_synced 会小于 source_total，
+            # 进度判定会永远停在"部分同步"（见 sync_history.source_total 的多指标核实口径）。
+            result.success_count = already_synced
+
             # ⚠️ 源系统的页码是 **0-based**（ql361 的 reportparam.pagenumber 从 0 开始）。
             #    这里必须从 0 起步，否则会跳过第一页 —— 症状是「total 有值但一条没同步」
             #    （单据数少于 page_size 时，第 1 页恒为空，同步静默成功）。
-            page = 0
+            page = resume_page
             has_more = True
             total_reported: Optional[int] = None
 
@@ -366,6 +386,16 @@ class SyncPipeline:
                 result.success_count += success
                 result.failed_count += failed
                 result.page_count += 1
+
+                # 盖"还有数据在动"的时间戳 + 写进度（每页一次）。
+                # 时间戳用于区分"还在同步"与"卡住了"（判据是有没有活动，不是跑了多久）；
+                # pages_fetched / source_total 用于回答"是全量了还是只同步了一部分"。
+                if sync_id is not None:
+                    await self.target.touch_sync_activity(
+                        sync_id,
+                        pages_fetched=result.page_count,
+                        source_total=total_reported,
+                    )
 
                 if errors:
                     result.error_messages.extend(errors[:10])

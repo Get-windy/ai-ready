@@ -593,8 +593,8 @@
                 >
                   <template #bodyCell="{ column, record }">
                     <template v-if="column.key === 'status'">
-                      <a-tag :color="historyStatusColor(record.status)">
-                        {{ historyStatusLabel(record.status) }}
+                      <a-tag :color="historyStatusColor(record.status, record)">
+                        {{ historyStatusLabel(record.status, record) }}
                       </a-tag>
                     </template>
                     <template v-if="column.key === 'syncType'">
@@ -613,11 +613,23 @@
                       {{ record.durationMs ? (record.durationMs / 1000).toFixed(1) + 's' : '-' }}
                     </template>
                     <template v-if="column.key === 'records'">
-                      <span v-if="record.status === 'running'">执行中...</span>
+                      <!-- 执行中：给"已同步 X / 源系统共 Y"的实时进度，而不是干等一个"执行中" -->
+                      <span v-if="record.status === 'running'">
+                        {{ record.recordsSynced || 0 }}<span style="color: #8c8c8c"> / {{ record.sourceTotal || '?' }}</span>
+                        <span v-if="record.pagesFetched" style="color: #8c8c8c">（已 {{ record.pagesFetched }} 页）</span>
+                      </span>
                       <span v-else>
                         共{{ record.recordsTotal || 0 }}条，
                         成功<span style="color: #52c41a">{{ record.recordsSynced || 0 }}</span>，
                         失败<span style="color: #f5222d">{{ record.recordsFailed || 0 }}</span>
+                        <!-- 「是否已全量」是多指标核实后的结论，直接给结论，别让用户自己拼 -->
+                        <a-tag
+                          v-if="record.sourceTotal"
+                          :color="isFullySynced(record) ? 'green' : 'orange'"
+                          style="margin-left: 6px"
+                        >
+                          {{ isFullySynced(record) ? '已全量' : '部分' }}
+                        </a-tag>
                       </span>
                     </template>
                     <template v-if="column.key === 'errorMessage'">
@@ -915,11 +927,31 @@
             </a-select>
             <span class="form-tip">阶段决定「哪边的数据算准」，不改同步方向（始终只读外部平台）</span>
           </a-form-item>
+          <a-form-item label="自动同步">
+            <!--
+              这是「能不能无人触发地跑」的唯一开关（见迁移 V11.634.0）。
+              默认关；关闭即"显式停止"，此后不会自己重启，要恢复必须在这里重新打开。
+            -->
+            <a-switch
+              :checked="configForm.autoSyncEnabled === 1"
+              checked-children="开"
+              un-checked-children="关"
+              @change="onAutoSyncToggle"
+            />
+            <span class="form-tip">
+              默认<b>关</b>。开启后系统才会按下面的频率<b>自动</b>同步；
+              <b>关闭即「显式停止」</b>，此后不会自行重启，要恢复必须在这里重新打开。
+            </span>
+          </a-form-item>
           <a-form-item label="同步频率(Cron)">
             <a-input
               v-model:value="configForm.syncCron"
-              placeholder="*/30 * * * *"
+              placeholder="0 2 * * *"
+              :disabled="configForm.autoSyncEnabled !== 1"
             />
+            <span class="form-tip">
+              仅在「自动同步」开启时可编辑：<code>0 2 * * *</code> = 每天 02:00，<code>*/30 * * * *</code> = 每 30 分钟。
+            </span>
           </a-form-item>
           <a-form-item label="心跳间隔(秒)">
             <a-input-number
@@ -1039,7 +1071,7 @@
 import { ref, reactive, onMounted, computed } from 'vue'
 import { useRoute } from 'vue-router'
 import ErrorBoundary from '@/components/ErrorBoundary/ErrorBoundary.vue'
-import { message } from 'ant-design-vue'
+import { message, Modal } from 'ant-design-vue'
 import {
   PlusOutlined, EditOutlined, DeleteOutlined, ReloadOutlined,
   ApiOutlined, CloudOutlined, ThunderboltOutlined, SaveOutlined,
@@ -1136,7 +1168,18 @@ const defaultConfigForm = {
   sourcePassword: '',
   baseUrl: '',
   syncMode: 'incremental',
-  syncCron: '*/30 * * * *',
+  // 执行频率：默认**每天 02:00**（低频、可控）。
+  // ⚠️ 它只是"打算多久跑一次"的**表单值**，不代表已经在自动跑 ——
+  //    真正决定要不要自动跑的是下面的 autoSyncEnabled（默认关）。
+  syncCron: '0 2 * * *',
+  /**
+   * 是否允许**后台定时自动同步** —— 0 否（默认）/ 1 是。
+   *
+   * 用户口径（2026-10-15）：外链同步必须由租户从自己的管理前端显式启动，
+   * 不能自动运行租户不知情的同步；显式停止后，没有显式重启也不能自动重启。
+   * 后端默认 0、引擎只调度本字段为 1 的配置，所以这里默认关是**端到端一致**的。
+   */
+  autoSyncEnabled: 0,
   /** 系统切换阶段，默认「外链为准」（阶段一），与后端默认值一致 */
   phase: 'external_primary' as SyncPhase,
   heartbeatInterval: 300,
@@ -1658,6 +1701,9 @@ function editConfig(cfg: any) {
   configForm.baseUrl = cfg.baseUrl
   configForm.syncMode = cfg.syncMode
   configForm.syncCron = cfg.syncCron
+  // 自动同步开关：**只在后端明确返回 1 时才显示为开**
+  // （老配置没有这个字段 → ?? 0 → 显示"关"，与"升级后一律关闭"的迁移语义一致）
+  configForm.autoSyncEnabled = cfg.autoSyncEnabled ?? 0
   // 字段上线前建的配置没有 phase，按默认阶段回填，避免下拉显示空白
   configForm.phase = cfg.phase || 'external_primary'
   configForm.heartbeatInterval = cfg.heartbeatInterval
@@ -1692,6 +1738,32 @@ function onSourceChange(value: string) {
   if (!configForm.baseUrl && src?.defaultBaseUrl) {
     configForm.baseUrl = src.defaultBaseUrl
   }
+}
+
+/**
+ * 「自动同步」开关的切换处理。
+ *
+ * 刻意**不用 v-model**：开启是个有后果的动作（系统会开始无人触发地跑），
+ * 所以要走一次确认，把"即将按什么配置自动跑"摊给用户看 —— 用户口径是
+ * 「启用同步的时候要先设置同步的有关配置，不能默认使用上次的配置」（2026-10-15）。
+ *
+ * 关闭不弹确认（这是"显式停止"，正是要鼓励的方向），只提示后果。
+ */
+function onAutoSyncToggle(checked: boolean) {
+  if (!checked) {
+    configForm.autoSyncEnabled = 0
+    message.info('已关闭自动同步：保存后生效，此后不会自行重启')
+    return
+  }
+  const srcName = getSystemName(configForm.sourceType) || '（未选择）'
+  Modal.confirm({
+    title: '确认开启自动同步',
+    content: `开启后，本系统会按「${configForm.syncCron || '（未填写频率）'}」自动从「${srcName}」拉取数据，`
+      + '无需你再次操作。请确认这就是你本次要用的配置 —— 保存时若账号 / 口令 / 单据类型没配齐，会被拒绝。',
+    okText: '确认开启',
+    cancelText: '取消',
+    onOk: () => { configForm.autoSyncEnabled = 1 },
+  })
 }
 
 async function saveConfig() {
@@ -1963,12 +2035,57 @@ async function loadSyncHistory() {
   }
 }
 
-function historyStatusLabel(status: string): string {
-  return status === 'success' ? '成功' : status === 'failed' ? '失败' : status === 'partial' ? '部分成功' : '执行中'
+/**
+ * 「多久没有数据活动」的分钟数 —— 判断同步是否卡住的**唯一依据**。
+ *
+ * <p>⚠️ 刻意**不看跑了多久**：全量拉 20 万条本来就要跑几小时，按时长判会把正常同步
+ * 误报成卡住（2026-10-15 的教训：一次同步跑了 20 小时，但它每分钟都在落数据，
+ * 是慢不是卡）。只有"一段时间没有任何数据活动"才是真卡住。</p>
+ *
+ * <p>数据来自引擎每拉完一页盖的 `lastActivityAt`；老记录没有该值时回退 `startTime`。</p>
+ */
+function idleMinutes(record: any): number {
+  const raw = record?.lastActivityAt || record?.startTime
+  if (!raw) return 0
+  const t = new Date(raw).getTime()
+  if (Number.isNaN(t)) return 0
+  return Math.max(0, Math.floor((Date.now() - t) / 60000))
 }
 
-function historyStatusColor(status: string): string {
-  return status === 'success' ? 'green' : status === 'failed' ? 'red' : status === 'partial' ? 'orange' : 'blue'
+/** 多久没有任何数据活动就认定卡住。引擎正常翻页间隔是秒级，10 分钟留足余量 */
+const SYNC_STALL_MINUTES = 10
+
+function historyStatusLabel(status: string, record?: any): string {
+  if (status === 'success') return '成功'
+  if (status === 'failed') return '失败'
+  if (status === 'partial') return '部分成功'
+  const idle = idleMinutes(record)
+  if (idle >= SYNC_STALL_MINUTES) return `疑似卡住（已 ${idle} 分钟无数据活动）`
+  return idle > 0 ? `同步中（${idle} 分钟前还有数据）` : '同步中'
+}
+
+/**
+ * 「是否已全量」的**多指标核实**（用户口径：是否全量要多指标核实，不能只看一个数）。
+ *
+ * 三个指标**同时成立**才算全量：
+ *   ① 源系统报告了总数（`sourceTotal` 有值）—— 没有分母就谈不上"全量"；
+ *   ② 本次同步成功数 ≥ 该总数；
+ *   ③ 状态是 `success`（不是 partial / failed / running）。
+ *
+ * 缺任一 ⇒ 只到「部分同步」，也就是"还可以接着同步"——这正是断点续传的入口条件。
+ */
+function isFullySynced(record: any): boolean {
+  const total = Number(record?.sourceTotal)
+  if (!total || Number.isNaN(total)) return false
+  const synced = Number(record?.recordsSynced ?? 0)
+  return record?.status === 'success' && synced >= total
+}
+
+function historyStatusColor(status: string, record?: any): string {
+  if (status === 'success') return 'green'
+  if (status === 'failed') return 'red'
+  if (status === 'partial') return 'orange'
+  return idleMinutes(record) >= SYNC_STALL_MINUTES ? 'red' : 'blue'
 }
 
 // ── 异常单据（同步死信）──

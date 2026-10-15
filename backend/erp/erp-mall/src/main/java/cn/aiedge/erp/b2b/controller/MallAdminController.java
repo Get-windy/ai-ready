@@ -63,7 +63,7 @@ public class MallAdminController {
             @Parameter(description = "审核状态 0待审 1通过 2驳回") @RequestParam(required = false) Integer auditStatus,
             @Parameter(description = "状态 1正常 0禁用") @RequestParam(required = false) Integer status,
             @Parameter(description = "注册时间(起) yyyy-MM-dd，含当日 00:00:00") @RequestParam(required = false) String createTimeStart,
-            @Parameter(description = "注册时间(止) yyyy-MM-dd，含当日 23:59:59") @RequestParam(required = false) String createTimeEnd,
+            @Parameter(description = "注册时间(止) yyyy-MM-dd，含当日（半开区间取次日零点）") @RequestParam(required = false) String createTimeEnd,
             @Parameter(description = "归属分类ID(biz_party_category.id)") @RequestParam(required = false) Long categoryId,
             @Parameter(description = "客户级别ID(biz_customer_grade.id)：解析为级别名称后匹配 customer_level") @RequestParam(required = false) Long gradeId,
             @Parameter(description = "是否显示停用：false=只看启用(强制 status=1)；true/缺省=不过滤") @RequestParam(required = false) Boolean showDisabled) {
@@ -312,7 +312,7 @@ public class MallAdminController {
             @Parameter(description = "erp_sale_order.status 数字，单值或逗号分隔多值（与 orderStatus 取并集）") @RequestParam(required = false) String status,
             @Parameter(description = "单据编号（模糊）") @RequestParam(required = false) String orderNo,
             @Parameter(description = "单据日期(起) yyyy-MM-dd[ HH:mm:ss]") @RequestParam(required = false) String startDate,
-            @Parameter(description = "单据日期(止) yyyy-MM-dd[ HH:mm:ss]，只传日期时含当日 23:59:59") @RequestParam(required = false) String endDate,
+            @Parameter(description = "单据日期(止) yyyy-MM-dd[ HH:mm:ss]，只传日期时含当日（半开区间取次日零点）") @RequestParam(required = false) String endDate,
             @Parameter(description = "收货人（模糊）") @RequestParam(required = false) String consignee,
             @Parameter(description = "支付方式（等值 ALIPAY/WECHAT/UNIONPAY/BANK/CASH）") @RequestParam(required = false) String paymentMethod,
             @Parameter(description = "订单来源（等值 2=企业客户商城 3=个人会员商城）") @RequestParam(required = false) Integer orderSource,

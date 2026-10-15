@@ -65,7 +65,8 @@ public interface PurchaseContractMapper {
             + "  <if test='supplierId != null'> AND supplier_id = #{supplierId}</if>"
             + "  <if test='contractStatus != null and contractStatus != \"\"'> AND contract_status = #{contractStatus}</if>"
             + "  <if test='dateStart != null and dateStart != \"\"'> AND created_at &gt;= CAST(#{dateStart} AS TIMESTAMP)</if>"
-            + "  <if test='dateEnd != null and dateEnd != \"\"'> AND created_at &lt;= CAST(#{dateEnd} AS TIMESTAMP) + INTERVAL '1 day'</if>"
+            // 半开区间：&lt; 次日零点（&lt;= 会把恰好次日零点的行也算进来，见 AI_DEVELOPER_RULES.md §12.2）
+            + "  <if test='dateEnd != null and dateEnd != \"\"'> AND created_at &lt; CAST(#{dateEnd} AS TIMESTAMP) + INTERVAL '1 day'</if>"
             + "</where>"
             + " ORDER BY created_at DESC"
             + "</script>")
@@ -89,7 +90,8 @@ public interface PurchaseContractMapper {
             + "  <if test='supplierId != null'> AND supplier_id = #{supplierId}</if>"
             + "  <if test='contractStatus != null and contractStatus != \"\"'> AND contract_status = #{contractStatus}</if>"
             + "  <if test='dateStart != null and dateStart != \"\"'> AND created_at &gt;= CAST(#{dateStart} AS TIMESTAMP)</if>"
-            + "  <if test='dateEnd != null and dateEnd != \"\"'> AND created_at &lt;= CAST(#{dateEnd} AS TIMESTAMP) + INTERVAL '1 day'</if>"
+            // 半开区间：&lt; 次日零点（&lt;= 会把恰好次日零点的行也算进来，见 AI_DEVELOPER_RULES.md §12.2）
+            + "  <if test='dateEnd != null and dateEnd != \"\"'> AND created_at &lt; CAST(#{dateEnd} AS TIMESTAMP) + INTERVAL '1 day'</if>"
             + "</where>"
             + "</script>")
     long countPageList(@Param("contractNo") String contractNo,

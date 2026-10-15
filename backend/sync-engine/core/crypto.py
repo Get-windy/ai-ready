@@ -7,10 +7,10 @@
 
 密文格式：``enc:v1:`` + base64(iv(12 字节) || 密文 || tag(16 字节))
 
-密钥：``SYNC_CRED_KEY``（base64 编码的 32 字节，见 config.Settings）。
-**未配置即视为未启用加密**，原样返回 —— 这是刻意的 opt-in：加密方与解密方必须同时
-拿到同一把密钥，只在一侧配置的后果是引擎把密文当口令去登录、整个同步全挂，
-所以宁可「没配就明文」，也不做只开一半的加密。
+密钥：优先 ``SYNC_CRED_KEY`` 环境变量；没有就用密钥文件（``SYNC_CRED_KEY_FILE``，
+默认 ``~/.ai-ready/sync-cred.key``），文件不存在就**自动生成并写盘** ——
+必须与 Java 侧 ``SyncCredCipher`` 读到同一把。
+（改造前这里是"未配置 = 明文"的 opt-in，2026-10-15 收口为必然加密，见 ``load_key``。）
 
 存量明文（无 ``enc:v1:`` 前缀）一律原样通过，因此不需要数据迁移。
 """
@@ -19,6 +19,7 @@ from __future__ import annotations
 import base64
 import binascii
 import os
+from pathlib import Path
 
 from cryptography.hazmat.primitives.ciphers.aead import AESGCM
 
@@ -34,9 +35,43 @@ def is_encrypted(value: str | None) -> bool:
     return isinstance(value, str) and value.startswith(PREFIX)
 
 
+def _key_file() -> Path:
+    """
+    密钥文件路径：``SYNC_CRED_KEY_FILE`` 可覆盖，默认 ``~/.ai-ready/sync-cred.key``。
+
+    **必须与 Java 侧 ``SyncCredCipher.keyFilePath()`` 逐字一致** —— 写密文的是 Java、
+    解密文的是本引擎，两边读的不是同一把密钥就会登录失败，而报出来的原因会指向账号密码。
+    """
+    override = (os.environ.get("SYNC_CRED_KEY_FILE") or "").strip()
+    if override:
+        return Path(override)
+    return Path.home() / ".ai-ready" / "sync-cred.key"
+
+
+def _read_or_create_key_file() -> str:
+    """读密钥文件；不存在就生成一把并写盘（**只创建、不覆盖**，避免并发各生成一把）。"""
+    path = _key_file()
+    if path.exists():
+        return path.read_text(encoding="utf-8").strip()
+    key = base64.b64encode(os.urandom(_KEY_BYTES)).decode("ascii")
+    path.parent.mkdir(parents=True, exist_ok=True)
+    try:
+        # 'x' 模式 = 只创建不覆盖：并发时后到的会抛 FileExistsError，改读先写入的那把
+        with open(path, "x", encoding="utf-8") as fh:
+            fh.write(key)
+        return key
+    except FileExistsError:
+        return path.read_text(encoding="utf-8").strip()
+
+
 def load_key() -> bytes | None:
     """
-    从 ``SYNC_CRED_KEY`` 解析密钥；未配置返回 None（= 未启用加密）。
+    解析口令加密密钥：① 环境变量 ``SYNC_CRED_KEY`` → ② 密钥文件
+    （``SYNC_CRED_KEY_FILE``，默认 ``~/.ai-ready/sync-cred.key``）→ ③ **自动生成并写盘**。
+
+    改造前这里是"未配置返回 None = 明文"，那是个静默的安全缺口 —— 租户交给我们的是
+    旧系统的账号口令，明文落库是真实合规风险（2026-10-15 实测 dev 库就是明文）。
+    现在三条路径必然能拿到密钥，**不再有"没配就明文"这一档**。
 
     每次读取都重新取（不缓存）：本函数只在读配置这条低频路径上调用，
     而缓存会让"改完 .env 重启前"的行为难以推断，不值得。
@@ -45,16 +80,14 @@ def load_key() -> bytes | None:
     """
     from config import settings
 
-    raw = (settings.SYNC_CRED_KEY or "").strip()
-    if not raw:
-        return None
+    raw = (settings.SYNC_CRED_KEY or "").strip() or _read_or_create_key_file()
     try:
         key = base64.b64decode(raw, validate=True)
     except (binascii.Error, ValueError) as e:
-        raise RuntimeError(f"SYNC_CRED_KEY 不是合法的 base64：{e}") from e
+        raise RuntimeError(f"口令加密密钥不是合法的 base64：{e}") from e
     if len(key) != _KEY_BYTES:
         raise RuntimeError(
-            f"SYNC_CRED_KEY 必须是 base64 编码的 {_KEY_BYTES} 字节（AES-256），实际 {len(key)} 字节"
+            f"口令加密密钥必须是 base64 编码的 {_KEY_BYTES} 字节（AES-256），实际 {len(key)} 字节"
         )
     return key
 

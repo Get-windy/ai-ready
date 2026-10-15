@@ -16,7 +16,7 @@ import java.util.List;
  *   <li>客户快照（来源: erp_customer）：customerId, customerName, customerCode, customerLevel,
  *       contactName, contactPhone, contactAddress, bankName, bankAccount, taxNo</li>
  *   <li>仓库快照（来源: erp_warehouse）：inWarehouseId, inWarehouseName, outWarehouseId, outWarehouseName</li>
- *   <li>职员/部门快照（来源: sys_user/sys_dept）：handlerId, handlerName, deptId, deptName,
+ *   <li>职员/部门快照（来源: sys_user/sys_department）：handlerId, handlerName, deptId, deptName,
  *       bookkeeperName, bookkeepingTime, creatorId, creatorName</li>
  *   <li>收款/信用：paymentAccount, receivedAmount, prevAdvance, useAdvance, availableAdvance,
  *       advanceBalance, receivableIncrease, creditLimit, availableCredit, prevDebt, currentDebt,

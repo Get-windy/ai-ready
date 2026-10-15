@@ -615,7 +615,7 @@ async function fetchList() {
       keyword: searchForm.keyword || undefined,
       // 显示停用：默认勾选 → 不传（后端不过滤，含停用账号）；取消勾选 → showDisabled=false（后端强制只看启用）
       showDisabled: searchForm.showDisabled ? undefined : false,
-      // 注册时间起止（后端按 create_time 过滤，截止日含当天 23:59:59）
+      // 注册时间起止（后端按 create_time 过滤，截止日含当天 —— 半开区间取次日零点）
       createTimeStart: searchForm.dateRange?.[0] || undefined,
       createTimeEnd: searchForm.dateRange?.[1] || undefined,
       // 归属分类：分类树根节点「全部客户」= 不过滤

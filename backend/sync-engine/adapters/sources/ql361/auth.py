@@ -62,6 +62,8 @@ class QLAuthManager:
         self._last_login: float = 0.0
         # 重登单飞锁（惰性创建，避免在没有事件循环时构造 asyncio 原语）
         self._login_lock: Optional["asyncio.Lock"] = None
+        # 登录时间戳滑动窗口 —— 用于"防锁"熔断（见 login 里的说明）
+        self._login_times: list[float] = []
 
     @property
     def client(self) -> httpx.AsyncClient:
@@ -113,6 +115,21 @@ class QLAuthManager:
                 return
 
             logger.info("开始登录 [{}]", self.username)
+
+            # ── 防锁熔断 ────────────────────────────────────────────────
+            # 短窗口内反复登录，在平台侧看就是"异常登录"，轻则限流、重则锁号；
+            # 而且 ql361 是**后登录踢前登录**，每多登一次就多一次把租户自己在网页端的
+            # 操作顶下线的机会（2026-10-15：租户反馈"我自己拉客户/供应商卡得拉不下来"）。
+            # 所以宁可让本轮同步失败并告警，也不无限重登把账号刷坏。
+            now = time.time()
+            self._login_times = [t for t in self._login_times if now - t < 300.0]
+            if len(self._login_times) >= 5:
+                raise QLAuthError(
+                    "5 分钟内已登录 %d 次，暂停登录以防账号被平台锁定"
+                    "（若同时有人在网页端用同一个账号，请换成一个专用的同步账号）"
+                    % len(self._login_times)
+                )
+            self._login_times.append(now)
 
             try:
                 # Step 1: 账号密码登录获取 token/sign
@@ -237,16 +254,17 @@ class QLAuthManager:
 
     async def ensure_logged_in(self) -> None:
         """
-        确保会话有效，必要时重新登录
+        确保会话有效，必要时重新登录。
 
-        API 认证通过 URL 参数传递，无需频繁重新登录。
-        仅在 tok 或 sign 缺失时重新获取。
+        ⚠️ **只在真的没有会话时才登录，不再做"定时强制重登"**（2026-10-15 改）。
+
+        改造前这里还有一条 `超过 30 分钟就 force 重登` 的分支 —— 那是**纯粹多余的登录**：
+        API 认证走 URL 参数（`tok` / `s`），只要它们还有效就不需要新会话；而 ql361 是
+        **后登录踢前登录**，每多登一次就多一次把别人（尤其是租户自己在网页端的操作）
+        顶下线的机会。实测日志里"同一秒 8 次认证错误 + 3 次登录成功"就是这么来的。
         """
         if not self._tok or not self._s:
             logger.info("认证信息缺失，重新登录")
-            await self.login(force=True)
-        elif time.time() - self._last_login > 1800:
-            logger.info("会话可能已过期（超过 30 分钟），重新登录")
             await self.login(force=True)
 
     async def close(self) -> None:

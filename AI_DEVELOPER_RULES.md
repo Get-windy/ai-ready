@@ -333,3 +333,38 @@ Get-CimInstance Win32_Process -Filter "name='node.exe'" |
   [`docs/REPORTS-INDEX.md`](docs/REPORTS-INDEX.md)（分「主文档 / 未完项 / 历史归档」三档），
   新增或归档一份就在这里挂一行。
 - 工具脚本清单与「一次性脚本/快照候选」见 `tools/MANIFEST.md`（由 `tools/gen-tools-manifest.py` 生成）。
+
+---
+
+## 十二、主键与日期区间口径（2026-10-15 新增）
+
+### 12.1 前端一律把 id 当字符串：禁止 `Number(id)`
+
+后端 `JacksonConfig` 把 `Long` 全局序列化为**字符串**（JS 的 `Number` 超过 2^53 就丢精度，
+19 位雪花 ID 会被改掉末几位）。因此**前端凡是 id：原样透传、只做字符串比较、不做 `Number()`**。
+
+判据（2026-10-15 对 dev 库实测）：`information_schema.columns` 里 `data_type='bigint'` 且
+`column_default IS NULL` 的表共 **266 张** = 主键由应用生成（雪花）；其余带 `nextval(...)` 的才是
+数据库自增（如 `sys_notification_record` / `erp_retail_order` / `annual_budget` /
+`budget_template` / `erp_route` / `biz_party`）。
+**两种情况统一按字符串传都是对的**，所以不要按"这张表是不是雪花"去分情况写代码。
+
+**为什么**：一张单据"查看/编辑/删除/打印"打空，只在传了雪花 ID 的地方发生（末位被截断 ⇒ 后端查不到
+⇒ 静默空结果或 404），而列表页照常显示，极难察觉。2026-10-14 批量修了 121 处，
+残留散点仍在冒（如 `CertUploadList` 的 `getByPartner(Number(pid))`，2026-10-15 已修）。
+
+**落地**：api 层签名统一写 `number | string`（后端返回的本来就是字符串），
+新增页面照 `AttachmentUpload.vue` 的写法（原样传 `props.partnerId`）。
+
+### 12.2 「含当天」的日期区间用半开区间，禁止 `<= 23:59:59`
+
+统一写法：**起始 `>= 当日 00:00:00`、结束 `< 次日 00:00:00`**（半开区间）。
+
+**禁止**用 `<= 当日 23:59:59` 表达"含当天"。
+
+**为什么**：`create_time` 这类列是**带微秒**的 `timestamp`，`<= 23:59:59` 会**漏掉当天
+23:59:59.000001 ~ 23:59:59.999999 的行** —— 金额级影响很小，但口径不统一会持续冒新 bug
+（同一天的单据在 A 报表里有、B 报表里没有）。2026-10-15 全仓仍有两套写法并存。
+
+**改法**：Java 侧把 `le(x, 当日23:59:59)` 换成 `lt(x, 次日零点)`；
+SQL 侧把 `<= CONCAT(#{end}, ' 23:59:59')` 换成 `< (CAST(#{end} AS DATE) + INTERVAL '1 day')`。

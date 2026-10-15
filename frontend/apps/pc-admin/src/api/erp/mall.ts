@@ -391,7 +391,7 @@ export interface ShopUserPageParams extends PageQuery {
   status?: number
   /** 注册时间(起) yyyy-MM-dd，含当日 00:00:00 */
   createTimeStart?: string
-  /** 注册时间(止) yyyy-MM-dd，含当日 23:59:59 */
+  /** 注册时间(止) yyyy-MM-dd，含当日（后端按半开区间取次日零点） */
   createTimeEnd?: string
   /** 归属分类ID（分类树选中项；根节点「全部客户」不传） */
   categoryId?: number | string

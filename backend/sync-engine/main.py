@@ -21,6 +21,7 @@ import asyncio
 import os
 import signal
 import sys
+from datetime import datetime
 from typing import List, Optional
 
 from loguru import logger
@@ -139,6 +140,19 @@ async def run_daemon() -> None:
     api_task = asyncio.create_task(run_api_server())
 
     try:
+        # 先把上一轮进程遗留的「进行中」日志标成失败 —— 否则同步历史会一直显示"执行中"，
+        # 用户既看不出那次同步其实早就断了，也看不出它究竟跑了多久
+        # （2026-10-15：一次同步在 905 上转了 20 小时，历史上一直挂着"执行中"）。
+        try:
+            from adapters.targets.ai_ready import AiReadyTargetAdapter
+            _target = AiReadyTargetAdapter(db_url=settings.db_url)
+            n = await _target.mark_interrupted_running_logs(datetime.now())
+            if n:
+                logger.warning("清理遗留的『执行中』同步日志：{} 条已标记为「中断」", n)
+            await _target.close()
+        except Exception as e:                            # noqa: BLE001
+            logger.warning("清理遗留同步日志失败（不阻断引擎启动）: {}", e)
+
         scheduler.start()
         logger.info("同步引擎已启动（守护进程模式）")
 

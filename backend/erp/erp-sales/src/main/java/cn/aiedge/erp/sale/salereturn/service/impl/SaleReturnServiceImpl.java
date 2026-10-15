@@ -88,14 +88,14 @@ public class SaleReturnServiceImpl extends ServiceImpl<SaleReturnMapper, SaleRet
             startDateTime = parseLocalDateToStartOfDay(startDate);
         }
         if (endDate != null && !endDate.isEmpty()) {
-            endDateTime = parseLocalDateToEndOfDay(endDate);
+            endDateTime = parseLocalDateToNextDayStart(endDate);
         }
         // 审核时间：单日筛选 → 当日区间（原实现仅 ge 起点，单日语义不成立）
         LocalDateTime auditDateTime = null;
         LocalDateTime auditDateTimeEnd = null;
         if (auditTime != null && !auditTime.isEmpty()) {
             auditDateTime = parseLocalDateToStartOfDay(auditTime);
-            auditDateTimeEnd = parseLocalDateToEndOfDay(auditTime);
+            auditDateTimeEnd = parseLocalDateToNextDayStart(auditTime);
         }
 
         LambdaQueryWrapper<SaleReturn> wrapper = new LambdaQueryWrapper<>();
@@ -114,7 +114,7 @@ public class SaleReturnServiceImpl extends ServiceImpl<SaleReturnMapper, SaleRet
                 .eq(settleStatus != null, SaleReturn::getSettleStatus, settleStatus)
                 .ge(printCount != null, SaleReturn::getPrintCount, printCount)
                 .ge(startDateTime != null, SaleReturn::getOrderDate, startDateTime)
-                .le(endDateTime != null, SaleReturn::getOrderDate, endDateTime)
+                .lt(endDateTime != null, SaleReturn::getOrderDate, endDateTime)
                 .like(creatorName != null, SaleReturn::getCreatorName, creatorName)
                 .like(auditorName != null, SaleReturn::getAuditorName, auditorName)
                 .eq(submitBy != null, SaleReturn::getSubmitBy, submitBy)
@@ -133,7 +133,7 @@ public class SaleReturnServiceImpl extends ServiceImpl<SaleReturnMapper, SaleRet
                 .like(contactPhone != null, SaleReturn::getContactPhone, contactPhone)
                 .like(contactAddress != null, SaleReturn::getContactAddress, contactAddress)
                 .ge(auditDateTime != null, SaleReturn::getAuditTime, auditDateTime)
-                .le(auditDateTimeEnd != null, SaleReturn::getAuditTime, auditDateTimeEnd)
+                .lt(auditDateTimeEnd != null, SaleReturn::getAuditTime, auditDateTimeEnd)
                 .eq(salesType != null, SaleReturn::getSalesType, salesType)
                 .orderByDesc(SaleReturn::getCreateTime).orderByDesc(SaleReturn::getId);
         // 明细维度条件（商品/明细备注/商品分类）：按明细表 EXISTS 下推，避免空转参数
@@ -701,14 +701,14 @@ public class SaleReturnServiceImpl extends ServiceImpl<SaleReturnMapper, SaleRet
             startDateTime = parseLocalDateToStartOfDay(startDate);
         }
         if (endDate != null && !endDate.isEmpty()) {
-            endDateTime = parseLocalDateToEndOfDay(endDate);
+            endDateTime = parseLocalDateToNextDayStart(endDate);
         }
         // 审核时间：单日筛选 → 当日区间（与 pageList 口径一致）
         LocalDateTime auditDateTime = null;
         LocalDateTime auditDateTimeEnd = null;
         if (auditTime != null && !auditTime.isEmpty()) {
             auditDateTime = parseLocalDateToStartOfDay(auditTime);
-            auditDateTimeEnd = parseLocalDateToEndOfDay(auditTime);
+            auditDateTimeEnd = parseLocalDateToNextDayStart(auditTime);
         }
 
         // 主表条件
@@ -761,7 +761,7 @@ public class SaleReturnServiceImpl extends ServiceImpl<SaleReturnMapper, SaleRet
             wrapper.ge("r.order_date", startDateTime);
         }
         if (endDateTime != null) {
-            wrapper.le("r.order_date", endDateTime);
+            wrapper.lt("r.order_date", endDateTime);
         }
         if (creatorName != null && !creatorName.isEmpty()) {
             wrapper.like("r.creator_name", creatorName);
@@ -776,7 +776,7 @@ public class SaleReturnServiceImpl extends ServiceImpl<SaleReturnMapper, SaleRet
             wrapper.ge("r.audit_time", auditDateTime);
         }
         if (auditDateTimeEnd != null) {
-            wrapper.le("r.audit_time", auditDateTimeEnd);
+            wrapper.lt("r.audit_time", auditDateTimeEnd);
         }
         // 表头自定义字段（单头 r.ext_num1/ext_num2/ext_text3~5，对应本页按明细列 headerExt*）
         if (extNum1 != null) {
@@ -891,12 +891,16 @@ public class SaleReturnServiceImpl extends ServiceImpl<SaleReturnMapper, SaleRet
         }
     }
 
-    private LocalDateTime parseLocalDateToEndOfDay(String dateString) {
+    /**
+     * 把 {@code yyyy-MM-dd} 解析成**次日零点**，作为「含当天」的半开区间上界
+     * （调用方一律用 {@code lt} 比较，见 AI_DEVELOPER_RULES.md §12.2）。
+     */
+    private LocalDateTime parseLocalDateToNextDayStart(String dateString) {
         if (dateString == null || dateString.isEmpty()) {
             return null;
         }
         try {
-            return LocalDate.parse(dateString).atTime(23, 59, 59);
+            return LocalDate.parse(dateString).plusDays(1).atStartOfDay();
         } catch (Exception e) {
             throw new IllegalArgumentException("Invalid date format: " + dateString + ". Expected format: yyyy-MM-dd");
         }

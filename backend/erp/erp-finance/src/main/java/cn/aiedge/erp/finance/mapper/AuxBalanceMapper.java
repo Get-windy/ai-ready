@@ -68,7 +68,7 @@ public interface AuxBalanceMapper {
 
     /** 核算项编码：按核算项类型回主数据（标量子查询，避免一码多名导致的行膨胀） */
     String AUX_CODE = "CASE CAST(#{q.auxType} AS varchar)"
-            + " WHEN 'DEPT' THEN (SELECT d.dept_code FROM sys_dept d"
+            + " WHEN 'DEPT' THEN (SELECT d.dept_code FROM sys_department d"
             + "   WHERE d.deleted = 0 AND d.dept_name = t.aux_value LIMIT 1)"
             + " WHEN 'EMPLOYEE' THEN (SELECT u.username FROM sys_user u"
             + "   WHERE u.deleted = 0 AND (u.real_name = t.aux_value OR u.nickname = t.aux_value) LIMIT 1)"

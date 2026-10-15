@@ -13,7 +13,6 @@ import org.springframework.web.bind.annotation.*;
 
 import java.time.LocalDate;
 import java.time.LocalDateTime;
-import java.time.LocalTime;
 import java.util.List;
 import java.util.Map;
 
@@ -72,9 +71,9 @@ public class BackupController {
         return date == null ? null : date.atStartOfDay();
     }
 
-    /** 日期止 → 当天 23:59:59.999999999（含尾日） */
+    /** 日期止 → **次日零点**（"含尾日"的半开区间上界，调用方用 {@code lt}，见 AI_DEVELOPER_RULES.md §12.2） */
     private LocalDateTime dayEnd(LocalDate date) {
-        return date == null ? null : date.atTime(LocalTime.MAX);
+        return date == null ? null : date.plusDays(1).atStartOfDay();
     }
 
     @PostMapping("/create")

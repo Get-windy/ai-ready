@@ -30,7 +30,8 @@ public class SlowQueryServiceImpl implements SlowQueryService {
                 .gt(thresholdMs != null && thresholdMs > 0, SlowQuery::getQueryTimeMs, thresholdMs)
                 // 执行时间按业务列 query_time 过滤，不能用 create_time（后者是采集落库时刻，不是 SQL 真正执行时刻）
                 .ge(startTime != null, SlowQuery::getQueryTime, startTime)
-                .le(endTime != null, SlowQuery::getQueryTime, endTime)
+                // endTime 是「次日零点」（半开区间上界）⇒ 用 lt，见 AI_DEVELOPER_RULES.md §12.2
+                .lt(endTime != null, SlowQuery::getQueryTime, endTime)
                 .orderByDesc(SlowQuery::getQueryTime);
         return slowQueryMapper.selectList(wrapper);
     }

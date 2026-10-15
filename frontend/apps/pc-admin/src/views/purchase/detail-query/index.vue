@@ -419,6 +419,17 @@ const handlePageConfigChange = () => {
 
 function togglePageConfig() { showPageConfig.value = true }
 
+/**
+ * 「含当天」的半开区间上界：把 `yyyy-MM-dd` 转成**次日零点**的 `yyyy-MM-ddT00:00:00`
+ * （见 AI_DEVELOPER_RULES.md §12.2）。传 `T23:59:59` 会漏掉当天最后 1 秒内带微秒的行。
+ */
+function dayEndExclusive(dateStr: string): string {
+  const d = new Date(`${dateStr}T00:00:00`)
+  d.setDate(d.getDate() + 1)
+  const pad = (n: number) => String(n).padStart(2, '0')
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T00:00:00`
+}
+
 // ═══ 数据获取 ═══
 const fetchData = async () => {
   loading.value = true
@@ -428,7 +439,8 @@ const fetchData = async () => {
       current: pagination.current,
       size: pagination.pageSize,
       dateStart: searchParams.startDate ? `${searchParams.startDate}T00:00:00` : undefined,
-      dateEnd: searchParams.endDate ? `${searchParams.endDate}T23:59:59` : undefined,
+      // 上界取**次日零点**（半开区间，含当天整天，见 AI_DEVELOPER_RULES.md §12.2）
+      dateEnd: searchParams.endDate ? dayEndExclusive(searchParams.endDate) : undefined,
       orderNo: searchParams.orderNo,
       sourceBillNo: searchParams.sourceBillNo,
       productName: searchParams.productName,

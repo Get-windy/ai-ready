@@ -204,7 +204,9 @@ const pendingDeleteIds = ref<number[]>([])
 
 // ── 加载 / 同步 ──
 async function fetchRemoteCerts(pid: number | string) {
-  const list: any = await partnerAttachmentApi.getByPartner(Number(pid))
+  // 往来单位 id 一律**原样透传**（后端 Long 全局序列化为字符串，Number() 会毁雪花 ID 精度）。
+  // 同文件 create/delete 与本组件其它调用点都是原样传，仅此处曾漏改。
+  const list: any = await partnerAttachmentApi.getByPartner(pid)
   return ((list || []) as any[]).filter(a => a.category === 'CERT')
 }
 

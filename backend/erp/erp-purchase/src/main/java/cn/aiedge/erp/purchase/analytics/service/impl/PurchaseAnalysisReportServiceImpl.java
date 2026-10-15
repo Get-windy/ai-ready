@@ -210,7 +210,7 @@ public class PurchaseAnalysisReportServiceImpl implements PurchaseAnalysisReport
             w.addParams(tenantId(), "%" + q.getWarehouseName().trim() + "%");
         }
         if (StringUtils.hasText(q.getDeptName())) {
-            w.raw("po.dept_id IN (SELECT d.id FROM sys_dept d WHERE d.deleted = 0 AND d.tenant_id = ? AND d.dept_name LIKE ?)");
+            w.raw("po.dept_id IN (SELECT d.id FROM sys_department d WHERE d.deleted = 0 AND d.tenant_id = ? AND d.dept_name LIKE ?)");
             w.addParams(tenantId(), "%" + q.getDeptName().trim() + "%");
         }
         w.like("COALESCE(NULLIF(poi.brand,''), p.brand)", q.getBrand());

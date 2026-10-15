@@ -1,9 +1,9 @@
 package cn.aiedge.dms.rider.service;
 
 import cn.aiedge.base.config.MyBatisPlusConfig;
-import cn.aiedge.base.entity.SysDept;
+import cn.aiedge.base.entity.Department;
 import cn.aiedge.base.entity.SysUser;
-import cn.aiedge.base.mapper.SysDeptMapper;
+import cn.aiedge.base.mapper.DepartmentMapper;
 import cn.aiedge.base.mapper.SysUserMapper;
 import cn.aiedge.common.exception.BusinessException;
 import cn.aiedge.dms.channel.entity.DmsChannel;
@@ -57,7 +57,7 @@ public class RiderService {
     private final DmsChannelMapper channelMapper;
     private final DmsRiderVehicleBindingMapper bindingMapper;
     private final SysUserMapper sysUserMapper;
-    private final SysDeptMapper sysDeptMapper;
+    private final DepartmentMapper departmentMapper;
 
     // ═══════════════════════════ 查询 ═══════════════════════════
 
@@ -511,8 +511,8 @@ public class RiderService {
                             u -> trim(u.getRealName()) == null ? nullSafe(u.getUsername()) : u.getRealName(),
                             (a, b) -> a));
         Map<Long, String> deptNames = deptIds.isEmpty() ? Collections.emptyMap()
-                : sysDeptMapper.selectBatchIds(deptIds).stream()
-                    .collect(Collectors.toMap(SysDept::getId, d -> nullSafe(d.getDeptName()), (a, b) -> a));
+                : departmentMapper.selectBatchIds(deptIds).stream()
+                    .collect(Collectors.toMap(Department::getId, d -> nullSafe(d.getDeptName()), (a, b) -> a));
         Map<Long, String> vehiclePlates = riderIds.isEmpty() ? Collections.emptyMap()
                 : bindingMapper.selectList(new LambdaQueryWrapper<DmsRiderVehicleBinding>()
                         .in(DmsRiderVehicleBinding::getRiderId, riderIds)
@@ -839,12 +839,13 @@ public class RiderService {
         return channels.get(0).getId();
     }
 
+    /** 按部门名解析部门 id。读**活表** `sys_department`（`sys_dept` 是 0 行死表，2026-10-15 已删） */
     private Long resolveDeptId(String deptName) {
         if (!hasText(deptName)) {
             return null;
         }
-        List<SysDept> depts = sysDeptMapper.selectList(new LambdaQueryWrapper<SysDept>()
-                .eq(SysDept::getDeptName, deptName.trim())
+        List<Department> depts = departmentMapper.selectList(new LambdaQueryWrapper<Department>()
+                .eq(Department::getDeptName, deptName.trim())
                 .last("LIMIT 1"));
         return depts.isEmpty() ? null : depts.get(0).getId();
     }

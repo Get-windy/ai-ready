@@ -620,7 +620,7 @@ public class UnifiedSalesDocQueryServiceImpl implements UnifiedSalesDocQueryServ
         }
     }
 
-    /** 日期区间条件（起止均含当天；结束日期补到 23:59:59） */
+    /** 日期区间条件（起止均含当天；结束日期取次日零点 + {@code lt}，半开区间，见 AI_DEVELOPER_RULES.md §12.2） */
     private void addDateRange(QueryWrapper<?> wrapper, String column, String startDate, String endDate) {
         if (column == null) {
             return;
@@ -634,7 +634,7 @@ public class UnifiedSalesDocQueryServiceImpl implements UnifiedSalesDocQueryServ
         if (hasText(endDate)) {
             java.sql.Timestamp endTs = toTimestampEnd(endDate);
             if (endTs != null) {
-                wrapper.le(column, endTs);
+                wrapper.lt(column, endTs);
             }
         }
     }
@@ -783,7 +783,8 @@ public class UnifiedSalesDocQueryServiceImpl implements UnifiedSalesDocQueryServ
     }
 
     /**
-     * 将日期字符串（结束日期）转为当天 23:59:59 的 Timestamp，保证区间包含当天。
+     * 将日期字符串（结束日期）转为**次日零点**的 Timestamp，作为「含当天」的半开区间上界
+     * （调用方用 {@code lt} 比较，见 AI_DEVELOPER_RULES.md §12.2）。
      */
     private java.sql.Timestamp toTimestampEnd(String dateString) {
         if (dateString == null || dateString.isEmpty()) {
@@ -792,7 +793,7 @@ public class UnifiedSalesDocQueryServiceImpl implements UnifiedSalesDocQueryServ
         String s = dateString.trim();
         try {
             if (s.length() <= 10) {
-                return java.sql.Timestamp.valueOf(LocalDate.parse(s).atTime(23, 59, 59));
+                return java.sql.Timestamp.valueOf(LocalDate.parse(s).plusDays(1).atStartOfDay());
             }
             return toTimestamp(s);
         } catch (Exception e) {

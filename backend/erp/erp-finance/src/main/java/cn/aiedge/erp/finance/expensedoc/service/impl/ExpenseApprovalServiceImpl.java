@@ -1,9 +1,9 @@
 package cn.aiedge.erp.finance.expensedoc.service.impl;
 
 import cn.aiedge.common.exception.BusinessException;
-import cn.aiedge.base.entity.SysDept;
+import cn.aiedge.base.entity.Department;
 import cn.aiedge.base.entity.SysUser;
-import cn.aiedge.base.mapper.SysDeptMapper;
+import cn.aiedge.base.mapper.DepartmentMapper;
 import cn.aiedge.base.service.SysConfigService;
 import cn.aiedge.base.service.SysUserService;
 import cn.aiedge.erp.finance.expensedoc.dto.ApprovalProcessDTO;
@@ -73,7 +73,7 @@ public class ExpenseApprovalServiceImpl extends ServiceImpl<ExpenseApprovalMappe
     private final ExpenseDocService expenseDocService;
     private final SysConfigService sysConfigService;
     private final SysUserService sysUserService;
-    private final SysDeptMapper sysDeptMapper;
+    private final DepartmentMapper departmentMapper;
 
     @Override
     public Page<ExpenseDoc> pagePending(ExpenseApprovalQuery query, Long loginUserId) {
@@ -286,7 +286,7 @@ public class ExpenseApprovalServiceImpl extends ServiceImpl<ExpenseApprovalMappe
 
     /**
      * 解析某级别的建议审批人：
-     * 第一级 → 费用单所属部门的负责人（sys_dept.leader，按姓名匹配用户）；无部门/负责人时回退审批人配置。
+     * 第一级 → 费用单所属部门的负责人（sys_department：leader_id 优先、leader_name 兜底）；无部门/负责人时回退审批人配置。
      * 第二/三级 → 审批人配置。
      */
     private ExpenseApproverSuggestionVO resolveApprover(int level, ExpenseDoc doc) {
@@ -350,14 +350,28 @@ public class ExpenseApprovalServiceImpl extends ServiceImpl<ExpenseApprovalMappe
         }
     }
 
-    /** 部门负责人（sys_dept.leader 姓名 → 用户ID），取不到返回 null */
+    /**
+     * 部门负责人：优先取 {@code sys_department.leader_id}（直连用户，最准），
+     * 没有才按 {@code leader_name} 解析成用户 ID；都取不到返回 null。
+     *
+     * <p>⚠️ 读的是**活表** {@code sys_department}。改造前读的是 {@code sys_dept}（0 行死表），
+     * 所以这里**一直静默返回 null** —— 费用单审批第一级"部门负责人"从来没生效过。
+     * 两表列名不同：死表是 {@code leader}（文字），活表是 {@code leader_id} + {@code leader_name}。</p>
+     */
     private Long findDeptLeaderId(Long deptId) {
         try {
-            SysDept dept = sysDeptMapper.selectById(deptId);
-            if (dept == null || dept.getLeader() == null || dept.getLeader().isBlank()) {
+            Department dept = departmentMapper.selectById(deptId);
+            if (dept == null) {
                 return null;
             }
-            String leaderName = dept.getLeader().trim();
+            // leader_id 是直连用户的，比按姓名去猜可靠得多（同名/改名都不会错）
+            if (dept.getLeaderId() != null) {
+                return dept.getLeaderId();
+            }
+            if (dept.getLeaderName() == null || dept.getLeaderName().isBlank()) {
+                return null;
+            }
+            String leaderName = dept.getLeaderName().trim();
             List<SysUser> users = sysUserService.list(new LambdaQueryWrapper<SysUser>()
                     .and(w -> w.eq(SysUser::getNickname, leaderName)
                             .or().eq(SysUser::getRealName, leaderName)

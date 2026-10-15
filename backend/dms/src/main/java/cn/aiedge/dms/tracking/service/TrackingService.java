@@ -204,7 +204,7 @@ public class TrackingService {
         LocalDateTime start = parseTime(q.getStartTime(), true);
         LocalDateTime end = parseTime(q.getEndTime(), false);
         wrapper.ge(start != null, DmsTracking::getReportTime, start);
-        wrapper.le(end != null, DmsTracking::getReportTime, end);
+        wrapper.lt(end != null, DmsTracking::getReportTime, end);
         wrapper.in(q.getSources() != null && !q.getSources().isEmpty(), DmsTracking::getSource, q.getSources());
         wrapper.ge(q.getMinSpeed() != null, DmsTracking::getSpeed, q.getMinSpeed());
         if (Boolean.TRUE.equals(q.getOnlyWithTask())) {
@@ -238,7 +238,7 @@ public class TrackingService {
         LambdaQueryWrapper<DmsTracking> wrapper = new LambdaQueryWrapper<DmsTracking>()
                 .eq(DmsTracking::getRiderId, riderId)
                 .ge(start != null, DmsTracking::getReportTime, start)
-                .le(end != null, DmsTracking::getReportTime, end)
+                .lt(end != null, DmsTracking::getReportTime, end)
                 .orderByAsc(DmsTracking::getReportTime);
         return toVOList(decimate(trackingMapper.selectList(wrapper), maxPoints), true);
     }
@@ -666,7 +666,10 @@ public class TrackingService {
         return names[(int) Math.round(deg / 45) % 8];
     }
 
-    /** 时间解析：支持 `yyyy-MM-dd`（起始补 00:00:00，结束补 23:59:59）与 `yyyy-MM-dd HH:mm:ss` */
+    /**
+     * 时间解析：支持 {@code yyyy-MM-dd}（起点补 00:00:00；上界补**次日零点**，调用方用 {@code lt}
+     * 作半开区间，见 AI_DEVELOPER_RULES.md §12.2）与 {@code yyyy-MM-dd HH:mm:ss}
+     */
     private LocalDateTime parseTime(String text, boolean startOfDay) {
         if (!StringUtils.hasText(text)) {
             return null;
@@ -675,7 +678,7 @@ public class TrackingService {
         try {
             if (value.length() <= 10) {
                 LocalDate date = LocalDate.parse(value);
-                return startOfDay ? date.atStartOfDay() : date.atTime(LocalTime.MAX);
+                return startOfDay ? date.atStartOfDay() : date.plusDays(1).atStartOfDay();
             }
             return LocalDateTime.parse(value, DATE_TIME_FMT);
         } catch (Exception e) {

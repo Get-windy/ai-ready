@@ -2,10 +2,10 @@ package cn.aiedge.workflow.service.impl;
 
 import cn.aiedge.base.config.MyBatisPlusConfig;
 import cn.aiedge.base.entity.SysRole;
-import cn.aiedge.base.entity.SysDept;
+import cn.aiedge.base.entity.Department;
 import cn.aiedge.base.entity.SysUser;
 import cn.aiedge.base.entity.SysUserRole;
-import cn.aiedge.base.mapper.SysDeptMapper;
+import cn.aiedge.base.mapper.DepartmentMapper;
 import cn.aiedge.base.mapper.SysRoleMapper;
 import cn.aiedge.base.mapper.SysUserMapper;
 import cn.aiedge.base.mapper.SysUserRoleMapper;
@@ -51,7 +51,7 @@ import java.util.function.Consumer;
  * 审批人解析：user 直取用户ID；role 经 sys_role.role_code → sys_user_role；
  * leader 取流程发起者所在部门的负责人，dept_leader 取节点配置部门的负责人；
  * dept 取节点配置部门（approverIds 逐项为部门ID）的全体正常成员（sys_user.status=1 启用，仅本部门不递归）。
- * sys_dept.leader（字符串）按 用户ID(纯数字) → username → real_name 顺序解析 sys_user；
+ * 部门负责人取值：读 sys_department，leader_id 优先（直连用户），没有才按 leader_name 走 用户ID(纯数字) → username → real_name 匹配 sys_user；
  * 部门 leader 为空或解析失败时沿 parent 链向上找，全链无果则落占位任务（assignee_id 为空）。
  *
  * <h3>租户口径：四表「按表分治」（审计 B1 / 决策 D-2，2026-10-02）</h3>
@@ -116,7 +116,7 @@ public class WorkflowServiceImpl implements WorkflowService {
     private final SysUserMapper sysUserMapper;
     private final SysRoleMapper sysRoleMapper;
     private final SysUserRoleMapper sysUserRoleMapper;
-    private final SysDeptMapper sysDeptMapper;
+    private final DepartmentMapper departmentMapper;
     private final ApplicationEventPublisher eventPublisher;
 
     private static final DateTimeFormatter DATETIME_FMT = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss");
@@ -1972,17 +1972,20 @@ public class WorkflowServiceImpl implements WorkflowService {
     }
 
     /**
-     * 解析部门负责人：sys_dept.leader（字符串）按 用户ID(纯数字) → username → real_name
-     * 顺序匹配 sys_user；当前部门 leader 为空或解析不到用户时沿 parent 链向上找，
-     * 全链无果返回 null（由调用方落占位任务）。
+     * 解析部门负责人：读**活表** {@code sys_department}，优先 {@code leader_id}（直连用户），
+     * 没有才按 {@code leader_name} 走 用户ID(纯数字) → username → real_name 匹配 sys_user；
+     * 当前部门取不到人时沿 parent 链向上找，全链无果返回 null（由调用方落占位任务）。
+     *
+     * <p>改造前读的是 {@code sys_dept}（0 行死表），所以这里**一直静默返回 null** ——
+     * 工作流的"部门负责人"节点从来没解析出过人。</p>
      */
     private Long resolveDeptLeader(Long deptId, Long tenantId) {
         Set<Long> visited = new HashSet<>();
         Long currentDeptId = deptId;
         while (currentDeptId != null && visited.add(currentDeptId)) {
-            SysDept dept;
+            Department dept;
             try {
-                dept = sysDeptMapper.selectById(currentDeptId);
+                dept = departmentMapper.selectById(currentDeptId);
             } catch (Exception e) {
                 log.warn("部门查询失败: deptId={}, {}", currentDeptId, e.getMessage());
                 return null;
@@ -1990,7 +1993,10 @@ public class WorkflowServiceImpl implements WorkflowService {
             if (dept == null) {
                 return null;
             }
-            Long leaderId = resolveLeaderUser(dept.getLeader(), tenantId);
+            // leader_id 直连用户，优先；没有才按 leader_name 解析
+            Long leaderId = dept.getLeaderId() != null
+                    ? resolveLeaderUser(String.valueOf(dept.getLeaderId()), tenantId)
+                    : resolveLeaderUser(dept.getLeaderName(), tenantId);
             if (leaderId != null) {
                 return leaderId;
             }
@@ -2000,7 +2006,7 @@ public class WorkflowServiceImpl implements WorkflowService {
     }
 
     /**
-     * 将 sys_dept.leader 字符串解析为 sys_user 用户ID：
+     * 将部门负责人标识解析为 sys_user 用户ID（leader_id 走"纯数字即用户ID"这支）：
      * 纯数字优先按用户ID解析，否则按 username 再按 real_name 匹配；均无果返回 null。
      */
     private Long resolveLeaderUser(String leader, Long tenantId) {

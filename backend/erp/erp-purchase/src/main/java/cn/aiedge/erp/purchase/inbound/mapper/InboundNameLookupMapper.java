@@ -11,7 +11,7 @@ import org.apache.ibatis.annotations.Select;
  * 取值口径与《采购单据查询》一致：</p>
  * <ul>
  *   <li>供应商名称 → 订单伙伴快照表 {@code erp_purchase_order_partner_snapshot}（单据口径，非供应商主数据）；</li>
- *   <li>仓库 → {@code erp_warehouse}；经手人 → {@code sys_user.nickname}；部门 → {@code sys_dept}。</li>
+ *   <li>仓库 → {@code erp_warehouse}；经手人 → {@code sys_user.nickname}；部门 → {@code sys_department}。</li>
  * </ul>
  *
  * @author AI-Ready Team
@@ -29,6 +29,6 @@ public interface InboundNameLookupMapper {
     @Select("SELECT nickname FROM sys_user WHERE id = #{id} AND deleted = 0")
     String findUserName(@Param("id") Long id);
 
-    @Select("SELECT dept_name FROM sys_dept WHERE id = #{id} AND deleted = 0")
+    @Select("SELECT dept_name FROM sys_department WHERE id = #{id} AND deleted = 0")
     String findDeptName(@Param("id") Long id);
 }

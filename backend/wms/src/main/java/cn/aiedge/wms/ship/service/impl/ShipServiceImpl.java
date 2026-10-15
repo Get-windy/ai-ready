@@ -402,7 +402,7 @@ public class ShipServiceImpl implements ShipService {
                 wrapper.ge(WmsShipTask::getShipTime, parseQueryDateTime(query.getStartDate(), false));
             }
             if (StringUtils.hasText(query.getEndDate())) {
-                wrapper.le(WmsShipTask::getShipTime, parseQueryDateTime(query.getEndDate(), true));
+                wrapper.lt(WmsShipTask::getShipTime, parseQueryDateTime(query.getEndDate(), true));
             }
         }
         wrapper.orderByDesc(WmsShipTask::getId);
@@ -417,16 +417,17 @@ public class ShipServiceImpl implements ShipService {
      * ⇒ 发货单列表（`/wms/ship/task/query`）一点就 500。
      * 其它模块的查询 DTO 用的是 {@code LocalDate} 再 `atStartOfDay()`，这里补上同样的类型转换。</p>
      *
-     * @param endOfDay true=按当天 23:59:59 收口（"止"日期的语义是含当天）
+     * @param endExclusive true=取**次日零点**（"止"日期的语义是含当天；调用方用 {@code lt} 作半开区间上界，
+     *                     见 AI_DEVELOPER_RULES.md §12.2 —— 用 {@code <= 当日 23:59:59} 会漏掉带微秒的行）
      */
-    private static LocalDateTime parseQueryDateTime(String raw, boolean endOfDay) {
+    private static LocalDateTime parseQueryDateTime(String raw, boolean endExclusive) {
         String t = raw == null ? "" : raw.trim();
         if (t.isEmpty()) {
             return null;
         }
         if (t.length() <= 10) {
             LocalDate d = LocalDate.parse(t, DateTimeFormatter.ofPattern("yyyy-MM-dd"));
-            return endOfDay ? d.atTime(23, 59, 59) : d.atStartOfDay();
+            return endExclusive ? d.plusDays(1).atStartOfDay() : d.atStartOfDay();
         }
         return LocalDateTime.parse(t.replace(' ', 'T'));
     }

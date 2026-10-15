@@ -48,8 +48,8 @@ cn.aiedge.workflow
 | leader | 流程发起者所在部门的负责人 |
 | dept_leader | 节点配置部门的负责人（approverIds 填部门ID） |
 
-leader/dept_leader 的负责人取值：sys_dept.leader（字符串）按 用户ID(纯数字) → username → real_name
-顺序解析 sys_user；部门 leader 为空或解析失败时沿 parent 链向上找，全链无果落占位任务。
+leader/dept_leader 的负责人取值：读 `sys_department`，**`leader_id` 优先**（直连用户），没有才按 `leader_name` 走
+用户ID(纯数字) → username → real_name 匹配 `sys_user`；部门 leader 为空或解析失败时沿 parent 链向上找，全链无果落占位任务。
 
 ## 审批方式
 

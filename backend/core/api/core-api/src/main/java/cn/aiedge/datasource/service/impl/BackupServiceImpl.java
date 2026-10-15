@@ -69,7 +69,8 @@ public class BackupServiceImpl implements BackupService {
                 .eq(tenantId != null, BackupRecord::getTenantId, tenantId)
                 // 时间范围按业务列 start_time（备份实际开始时刻）过滤，不用 create_time（台账创建时刻）
                 .ge(startTime != null, BackupRecord::getStartTime, startTime)
-                .le(endTime != null, BackupRecord::getStartTime, endTime)
+                // endTime 是「次日零点」（半开区间上界）⇒ 用 lt，见 AI_DEVELOPER_RULES.md §12.2
+                .lt(endTime != null, BackupRecord::getStartTime, endTime)
                 .orderByDesc(BackupRecord::getCreateTime).orderByDesc(BackupRecord::getId);
         return backupRecordMapper.selectList(wrapper);
     }

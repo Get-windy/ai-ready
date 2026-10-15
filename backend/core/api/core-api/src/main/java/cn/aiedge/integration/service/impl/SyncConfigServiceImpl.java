@@ -182,6 +182,9 @@ public class SyncConfigServiceImpl implements SyncConfigService {
         // 验证同步条数：默认 0 = 不限（正式同步）；填 >0 时每类单据只同步这么多条
         if (config.getVerifyLimit() == null) config.setVerifyLimit(0);
         if (config.getStatus() == null) config.setStatus(1);
+        // 自动同步开关：**默认关**（R6 —— 显式停止后不会自己重启；新建时也不会悄悄打开）。
+        // 请求里若显式要开启，落库前必须过配置完整性校验（R5），见本方法末尾。
+        if (config.getAutoSyncEnabled() == null) config.setAutoSyncEnabled(0);
         // 切换阶段：默认「外链为准」= 行为与改造前一致；非法值在这里拦成人话（别留给 DB 的 CHECK）
         if (config.getPhase() == null) config.setPhase(DEFAULT_PHASE);
         validatePhase(config.getPhase());
@@ -194,6 +197,11 @@ public class SyncConfigServiceImpl implements SyncConfigService {
 
         // 口令落库前加密（缺 SYNC_CRED_KEY 时原样返回明文 —— 见 SyncCredCipher 的取舍说明）
         config.setSourcePassword(SyncCredCipher.encrypt(config.getSourcePassword()));
+
+        // 请求里直接要开启自动同步的话，先过完整性校验（R5：启用同步必须先设置好配置）
+        if (config.getAutoSyncEnabled() == 1) {
+            validateAutoSyncReady(config);
+        }
 
         config.setCreateBy(getCurrentUserId());
         config.setCreateTime(LocalDateTime.now());
@@ -234,6 +242,16 @@ public class SyncConfigServiceImpl implements SyncConfigService {
         // 这是租户"换系统"的核心开关，也是阶段二禁用基础资料绝对量覆盖的依据。
         validatePhase(config.getPhase());
         if (config.getPhase() != null) existing.setPhase(config.getPhase());
+        // 自动同步开关（R5/R6）：传 null 则**保持原值**（不是"关"，避免前端漏传字段把它误关）。
+        // · 关 → 随时可以，这就是"显式停止"，此后只有再显式开启才会恢复定时；
+        // · 开 → 必须过完整性校验。校验放在所有字段应用**之后**做，
+        //   这样"同一次请求里补全配置并开启"不会被误拒。
+        if (config.getAutoSyncEnabled() != null) {
+            if (config.getAutoSyncEnabled() == 1) {
+                validateAutoSyncReady(existing);
+            }
+            existing.setAutoSyncEnabled(config.getAutoSyncEnabled());
+        }
         // syncDirection 不可改：恒定 inbound（单向只读）
         existing.setSyncDirection("inbound");
 
@@ -277,10 +295,65 @@ public class SyncConfigServiceImpl implements SyncConfigService {
             return false;
         }
         config.setStatus(enabled ? 1 : 0);
+        // 停用配置 = 租户的**显式停止**：同时把自动同步关掉，此后只有他再次显式开启才会恢复
+        // （R6：显式停止的同步，没有用户的显式重启不能自动重启）。
+        // 不这么做的话，"停用 → 再启用"会把沉睡的定时任务一起唤醒，等于绕过租户的显式意图。
+        if (!enabled) {
+            config.setAutoSyncEnabled(0);
+        }
         config.setUpdateTime(LocalDateTime.now());
         configMapper.updateById(config);
-        log.info("{} 同步配置: id={}", enabled ? "启用" : "禁用", id);
+        log.info("{} 同步配置: id={}（自动同步={}）", enabled ? "启用" : "禁用", id,
+                config.getAutoSyncEnabled() != null && config.getAutoSyncEnabled() == 1 ? "开" : "关");
         return true;
+    }
+
+    /**
+     * 开启「自动同步」前的**配置完整性校验**。
+     *
+     * <p>用户口径（2026-10-15）：「租户启用同步的时候要先设置同步的有关配置，不能默认使用上次的
+     * 配置，导致莫名其妙的同步」。这里挡的就是"配置还没配齐就打开定时开关" —— 否则引擎会拿着
+     * 不完整/遗留的配置自动跑，租户在不知情的情况下被同步。</p>
+     *
+     * <p>注意：<b>不校验</b> {@code verifyLimit}（验证条数，0 是有意义的正式值）；
+     * 口令只判"有没有配过"，不回显、不比对明文。</p>
+     */
+    private void validateAutoSyncReady(SyncDataSourceConfig c) {
+        List<String> missing = new ArrayList<>();
+        if (c.getSourceUsername() == null || c.getSourceUsername().isBlank()) {
+            missing.add("同步账号");
+        }
+        if (c.getSourcePassword() == null || c.getSourcePassword().isBlank()) {
+            missing.add("同步口令");
+        }
+        if (c.getBillTypes() == null || c.getBillTypes().isBlank() || "[]".equals(c.getBillTypes().trim())) {
+            missing.add("要同步的单据类型");
+        }
+        if (c.getStatus() == null || c.getStatus() != 1) {
+            missing.add("先把这条配置本身设为启用");
+        }
+        if (!missing.isEmpty()) {
+            throw new BusinessException("开启自动同步前请先补全配置：" + String.join("、", missing));
+        }
+        validateCron(c.getSyncCron());
+    }
+
+    /**
+     * 校验 cron 表达式（引擎用 APScheduler 的 5 段格式，与 Spring 的 {@code CronExpression} 同形）。
+     *
+     * <p>不校验的话，一个手滑写错的 cron 会被原样存库：引擎侧只记一条 warning 后**静默跳过**
+     * （见 {@code scheduler._reload_jobs}），租户以为定时同步开着，其实一次都不会跑。</p>
+     */
+    private void validateCron(String cron) {
+        if (cron == null || cron.isBlank()) {
+            throw new BusinessException("开启自动同步必须填写执行频率（Cron），例如 `0 2 * * *` 表示每天 02:00");
+        }
+        try {
+            org.springframework.scheduling.support.CronExpression.parse(cron.trim());
+        } catch (IllegalArgumentException e) {
+            throw new BusinessException("执行频率（Cron）格式不合法：" + cron
+                    + "；示例：`0 2 * * *` = 每天 02:00，`*/30 * * * *` = 每 30 分钟");
+        }
     }
 
     // ==================== 操作 ====================

@@ -337,7 +337,7 @@ public class SysLogStubController {
             wrapper.ge(SysOperLog::getOperTime, start);
         }
         if (end != null) {
-            wrapper.le(SysOperLog::getOperTime, end);
+            wrapper.lt(SysOperLog::getOperTime, end);
         }
         wrapper.orderByDesc(SysOperLog::getOperTime);
         return wrapper;
@@ -371,7 +371,7 @@ public class SysLogStubController {
             wrapper.ge(SysLoginLog::getLoginTime, start);
         }
         if (end != null) {
-            wrapper.le(SysLoginLog::getLoginTime, end);
+            wrapper.lt(SysLoginLog::getLoginTime, end);
         }
         wrapper.orderByDesc(SysLoginLog::getLoginTime);
         return wrapper;
@@ -506,13 +506,15 @@ public class SysLogStubController {
 
     /**
      * 宽松解析日期入参：同时兼容 {@code yyyy-MM-dd} 与 {@code yyyy-MM-dd HH:mm:ss}。
-     * 起始日只给日期时按当天 00:00:00，截止日只给日期时按当天 23:59:59
+     * 起始日只给日期时按当天 00:00:00；截止日只给日期时取**次日零点**（半开区间上界，
+     * 调用方一律用 {@code lt} 比较，见 AI_DEVELOPER_RULES.md §12.2 —— 用
+     * {@code <= 当日 23:59:59} 会漏掉当天最后 1 秒内带微秒的行）。
      * （原实现用 {@code @DateTimeFormat(pattern="yyyy-MM-dd HH:mm:ss")} 接收仅日期串会直接 400，
      * 而前端一直是发 {@code YYYY-MM-DD}，即日期筛选此前实际不可用；此处一并修掉）。
      *
-     * @param endOfDay 仅日期时是否取当天末尾
+     * @param endExclusive 仅日期时是否取次日零点（供 {@code lt} 作半开区间上界）
      */
-    private static LocalDateTime parseDateTime(String value, boolean endOfDay) {
+    private static LocalDateTime parseDateTime(String value, boolean endExclusive) {
         if (!hasText(value)) {
             return null;
         }
@@ -520,7 +522,7 @@ public class SysLogStubController {
         try {
             if (v.length() <= 10) {
                 LocalDate date = LocalDate.parse(v, DATE_ONLY_FMT);
-                return endOfDay ? date.atTime(23, 59, 59) : date.atStartOfDay();
+                return endExclusive ? date.plusDays(1).atStartOfDay() : date.atStartOfDay();
             }
             return LocalDateTime.parse(v.replace('T', ' '), DATE_TIME_FMT);
         } catch (Exception e) {

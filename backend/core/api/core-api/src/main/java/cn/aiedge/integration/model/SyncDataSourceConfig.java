@@ -116,6 +116,23 @@ public class SyncDataSourceConfig {
     /** 状态: 0=禁用, 1=启用 */
     private Integer status;
 
+    /**
+     * 是否允许**后台定时自动同步** —— 0 否（默认）/ 1 是（2026-10-15 引入，见迁移
+     * {@code V11.634.0__Add_Sync_Auto_Enabled.sql}）。
+     *
+     * <p>与 {@link #status} 是**两件事**，不可混用：</p>
+     * <ul>
+     *   <li>{@code status} = 这条配置是否可用；停用后<b>手动同步也不给跑</b>；</li>
+     *   <li>{@code autoSyncEnabled} = 是否允许<b>无人触发的定时运行</b>。前端「立即同步」按钮
+     *       不受它限制（租户点一次跑一次）；只有它为 1，同步引擎的调度器才会注册 cron 作业。</li>
+     * </ul>
+     *
+     * <p><b>默认 0 是刻意的</b>（用户口径：不能自动运行租户不知情的同步）：引擎侧
+     * {@code core/db.get_auto_sync_configs()} 只取本列为 1 的配置，所以"只配了 cron 但没显式开启"
+     * 不会自动跑；租户显式停止后也不会自己重启（{@code toggleStatus(id, false)} 会把它清零）。</p>
+     */
+    private Integer autoSyncEnabled;
+
     /** 最后同步时间 */
     private LocalDateTime lastSyncTime;
 

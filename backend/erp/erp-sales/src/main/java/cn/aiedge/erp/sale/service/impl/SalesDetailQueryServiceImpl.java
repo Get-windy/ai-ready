@@ -565,7 +565,7 @@ public class SalesDetailQueryServiceImpl implements SalesDetailQueryService {
             w.ge(SaleOutbound::getCompletedTime, parseLocalDateToStartOfDay(dto.getSettlementTimeStart()));
         }
         if (hasText(dto.getSettlementTimeEnd())) {
-            w.le(SaleOutbound::getCompletedTime, parseLocalDateToEndOfDay(dto.getSettlementTimeEnd()));
+            w.lt(SaleOutbound::getCompletedTime, parseLocalDateToNextDayStart(dto.getSettlementTimeEnd()));
         }
         // 显示红冲（默认不显示，取消/红冲状态的单据）
         if (!Boolean.TRUE.equals(dto.getShowRed())) {
@@ -837,12 +837,16 @@ public class SalesDetailQueryServiceImpl implements SalesDetailQueryService {
         }
     }
 
-    private LocalDateTime parseLocalDateToEndOfDay(String dateString) {
+    /**
+     * 把 {@code yyyy-MM-dd} 解析成**次日零点**，作为「含当天」的半开区间上界
+     * （调用方一律用 {@code lt} 比较，见 AI_DEVELOPER_RULES.md §12.2）。
+     */
+    private LocalDateTime parseLocalDateToNextDayStart(String dateString) {
         if (dateString == null || dateString.isEmpty()) {
             return null;
         }
         try {
-            return LocalDate.parse(dateString).atTime(23, 59, 59);
+            return LocalDate.parse(dateString).plusDays(1).atStartOfDay();
         } catch (Exception e) {
             log.warn("无效的日期格式: {}, 将跳过日期过滤", dateString, e);
             return null;

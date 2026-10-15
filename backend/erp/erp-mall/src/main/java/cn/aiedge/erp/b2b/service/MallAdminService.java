@@ -45,7 +45,7 @@ public interface MallAdminService {
      *   <li>{@code auditStatus}：审核状态 0待审 1通过 2驳回</li>
      *   <li>{@code status}：启用状态 1正常 0禁用</li>
      *   <li>{@code createTimeStart}/{@code createTimeEnd}：注册时间范围（按 shop_user.create_time；
-     *       起始含当日 00:00:00，截止含当日 23:59:59，支持 yyyy-MM-dd 或 ISO 日期时间串）</li>
+     *       起始含当日 00:00:00，截止含当日（半开区间取次日零点），支持 yyyy-MM-dd 或 ISO 日期时间串）</li>
      *   <li>{@code categoryId}：归属分类（shop_user.category_id）</li>
      *   <li>{@code gradeId}：客户级别（biz_customer_grade.id）→ 解析为级别名称后匹配
      *       shop_user.customer_level（该表无 grade_id 列，级别以名称存于 customer_level）</li>

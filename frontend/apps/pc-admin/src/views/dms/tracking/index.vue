@@ -578,19 +578,22 @@ function handleSelectionChange(rows: TrackingVO[]) {
   selectedRows.value = (rows || []).filter(r => !(r as any).__ghost)
 }
 
-/** 快捷时间：今日 / 昨日 / 近 7 日 */
+/** 快捷时间：今日 / 昨日 / 近 7 日
+ *  上界取**次日零点**（半开区间，含当天整天，见 AI_DEVELOPER_RULES.md §12.2）——
+ *  用 `23:59:59` 会漏掉当天最后 1 秒内带微秒的行。 */
 function applyQuickRange(kind: 'today' | 'yesterday' | 'last7') {
   const pad = (n: number) => String(n).padStart(2, '0')
   const fmt = (d: Date) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`
+  const nextDayStart = (d: Date) => `${fmt(new Date(d.getTime() + 86400000))} 00:00:00`
   const today = new Date()
   if (kind === 'today') {
-    timeRange.value = [`${fmt(today)} 00:00:00`, `${fmt(today)} 23:59:59`]
+    timeRange.value = [`${fmt(today)} 00:00:00`, nextDayStart(today)]
   } else if (kind === 'yesterday') {
     const y = new Date(today.getTime() - 86400000)
-    timeRange.value = [`${fmt(y)} 00:00:00`, `${fmt(y)} 23:59:59`]
+    timeRange.value = [`${fmt(y)} 00:00:00`, nextDayStart(y)]
   } else {
     const from = new Date(today.getTime() - 6 * 86400000)
-    timeRange.value = [`${fmt(from)} 00:00:00`, `${fmt(today)} 23:59:59`]
+    timeRange.value = [`${fmt(from)} 00:00:00`, nextDayStart(today)]
   }
   handleSearch()
 }

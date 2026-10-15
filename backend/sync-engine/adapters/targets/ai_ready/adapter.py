@@ -186,6 +186,37 @@ class AiReadyTargetAdapter(TargetAdapter):
                 return row.isoformat()
             return str(row)
 
+    async def mark_interrupted_running_logs(self, engine_started_at: datetime) -> int:
+        """
+        把上次进程遗留的「进行中」同步日志标记为失败 —— 诚实留痕，别让它一直谎报"执行中"。
+
+        场景（2026-10-15 实际发生）：一次同步卡在 905 上翻了 20 小时没结束，`sync_history`
+        里那条 `status='running'` 就一直显示"执行中"；用户在前端既看不出它跑了多久，
+        也看不出它其实早就不正常了 —— 进程重启后那条记录还会一直挂着。
+
+        判据用 `start_time < engine_started_at`（本进程启动时刻）：本进程刚起来，
+        不可能有"它正在跑"的记录，所以早于这个时刻的 running 一定是上一轮遗留的。
+
+        Returns: 被标记的行数
+        """
+        async with self._get_session() as session:
+            result = await session.execute(
+                text("""
+                    UPDATE sync_history
+                       SET status = 'failed',
+                           end_time = COALESCE(end_time, NOW()),
+                           error_message = COALESCE(NULLIF(error_message, ''),
+                                                    '同步引擎重启，本次同步被中断（未正常结束）')
+                     WHERE status = 'running'
+                       AND start_time < :engine_started_at
+                    RETURNING id
+                """),
+                {"engine_started_at": engine_started_at},
+            )
+            ids = result.fetchall()
+            await session.commit()
+            return len(ids)
+
     async def create_sync_log(
         self,
         *,
@@ -205,10 +236,12 @@ class AiReadyTargetAdapter(TargetAdapter):
                 text("""
                     INSERT INTO sync_history
                         (tenant_id, config_id, config_name, source_type, sync_direction,
-                         sync_type, bill_type, status, start_time, trigger_type, create_time)
+                         sync_type, bill_type, status, start_time, last_activity_at,
+                         trigger_type, create_time)
                     VALUES
                         (:tenant_id, :config_id, :config_name, :source_type, :sync_direction,
-                         :sync_type, :bill_type, 'running', NOW(), :trigger_type, NOW())
+                         :sync_type, :bill_type, 'running', NOW(), NOW(),
+                         :trigger_type, NOW())
                     RETURNING id
                 """),
                 {
@@ -225,6 +258,81 @@ class AiReadyTargetAdapter(TargetAdapter):
             log_id = result.scalar_one()
             await session.commit()
             return int(log_id)
+
+    async def get_resume_point(
+        self,
+        *,
+        tenant_id: int,
+        config_id: int,
+        bill_type: str,
+    ) -> tuple[int, int]:
+        """
+        查本配置 + 本单据类型的**断点**：上次没跑完（`failed`）那批已拉到第几页、已同步多少条。
+
+        <p>用户口径（2026-10-15）：「同步要有记录，前面批次同步过的不能再重复同步！
+        因为大数据量的同步是一个缓慢的过程。」</p>
+
+        改造前：中途失败 ⇒ 水位不推进（`get_last_sync_time` 只认 success/partial）
+        ⇒ 下次**从第 0 页整批重来** —— 全量拉几万条时，前面拉到的全部白拉一遍。
+
+        返回 `(从第几页开始, 已同步条数)`；没有断点返回 `(0, 0)`。
+        """
+        async with self._get_session() as session:
+            result = await session.execute(
+                text("""
+                    SELECT pages_fetched, records_synced
+                      FROM sync_history
+                     WHERE tenant_id = :tenant_id
+                       AND config_id = :config_id
+                       AND bill_type = :bill_type
+                       AND status = 'failed'
+                       AND pages_fetched IS NOT NULL
+                       AND pages_fetched > 0
+                     ORDER BY start_time DESC
+                     LIMIT 1
+                """),
+                {"tenant_id": tenant_id, "config_id": config_id, "bill_type": bill_type},
+            )
+            row = result.fetchone()
+        if row is None:
+            return 0, 0
+        return int(row.pages_fetched or 0), int(row.records_synced or 0)
+
+    async def touch_sync_activity(
+        self,
+        log_id: int,
+        *,
+        pages_fetched: Optional[int] = None,
+        source_total: Optional[int] = None,
+    ) -> None:
+        """
+        盖一次「还有数据在动」的时间戳，**顺带把进度写下去**（每拉完一页调用一次）。
+
+        一次调用回填三件事，都服务于同一组问题：
+
+        * `last_activity_at` —— 判断"卡住"**不能只看跑了多久**（全量拉 20 万条本来就要跑
+          几小时，按时间判会把正常同步误报成卡住；2026-10-15 的实际教训）。唯一判据是
+          **还有没有数据在动**，所以这里每次盖新时间戳。
+        * `pages_fetched` —— 拉到第几页了。
+        * `source_total` —— 源系统报告的总条数（第一页即可取得）。
+
+        后两者合起来回答用户口径里的「**是全量同步了，还是同步了一部分**」：
+        进度 (`pages_fetched` / `records_synced`) 对 `source_total`，才谈得上"接着上次继续"。
+        """
+        sets = ["last_activity_at = NOW()"]
+        params: Dict[str, Any] = {"log_id": log_id}
+        if pages_fetched is not None:
+            sets.append("pages_fetched = :pages")
+            params["pages"] = int(pages_fetched)
+        if source_total is not None:
+            sets.append("source_total = :total")
+            params["total"] = int(source_total)
+        async with self._get_session() as session:
+            await session.execute(
+                text("UPDATE sync_history SET " + ", ".join(sets) + " WHERE id = :log_id"),
+                params,
+            )
+            await session.commit()
 
     async def complete_sync_log(
         self,

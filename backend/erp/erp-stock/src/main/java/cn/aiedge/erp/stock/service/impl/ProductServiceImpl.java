@@ -123,7 +123,7 @@ public class ProductServiceImpl extends ServiceImpl<ProductMapper, Product> impl
             wrapper.ge("p.create_time", parseLocalDateToStartOfDay(createTimeStart));
         }
         if (StringUtils.hasText(createTimeEnd)) {
-            wrapper.le("p.create_time", parseLocalDateToEndOfDay(createTimeEnd));
+            wrapper.lt("p.create_time", parseLocalDateToNextDayStart(createTimeEnd));
         }
 
         // 使用优惠券筛选
@@ -684,7 +684,7 @@ public class ProductServiceImpl extends ServiceImpl<ProductMapper, Product> impl
             wrapper.ge("create_time", parseLocalDateToStartOfDay(createTimeStart));
         }
         if (StringUtils.hasText(createTimeEnd)) {
-            wrapper.le("create_time", parseLocalDateToEndOfDay(createTimeEnd));
+            wrapper.lt("create_time", parseLocalDateToNextDayStart(createTimeEnd));
         }
 
         if (useCoupon != null) {
@@ -1536,18 +1536,18 @@ public class ProductServiceImpl extends ServiceImpl<ProductMapper, Product> impl
     }
 
     /**
-     * 把 {@code yyyy-MM-dd} 解析成当日终点（23:59:59）。
+     * 把 {@code yyyy-MM-dd} 解析成**次日零点**，作为「含当天」的半开区间上界
+     * （调用方一律用 {@code lt} 比较，见 AI_DEVELOPER_RULES.md §12.2）。
      *
-     * <p>⚠️ 与 {@code create_time} 比较时用 {@code <=} 会漏掉 23:59:59.xxx 这类带小数秒的行
-     * （{@code create_time} 是带微秒的 timestamp）。本次只修类型、未改这个边界口径 ——
-     * 改成「{@code < 次日零点}」属于改查询语义，需单独确认后再动。</p>
+     * <p>为什么不用 {@code <= 当日 23:59:59}：{@code create_time} 是带微秒的 timestamp，
+     * {@code <= 23:59:59} 会漏掉当天 23:59:59.000001 ~ .999999 的行。</p>
      */
-    private LocalDateTime parseLocalDateToEndOfDay(String dateString) {
+    private LocalDateTime parseLocalDateToNextDayStart(String dateString) {
         if (dateString == null || dateString.isEmpty()) {
             return null;
         }
         try {
-            return LocalDate.parse(dateString).atTime(23, 59, 59);
+            return LocalDate.parse(dateString).plusDays(1).atStartOfDay();
         } catch (Exception e) {
             throw new IllegalArgumentException("Invalid date format: " + dateString + ". Expected format: yyyy-MM-dd");
         }
