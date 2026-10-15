@@ -155,6 +155,30 @@ class TenantSyncOrchestrator:
                 "触发同步: configId={}, tenantId={}, source={}, type={}, trigger={}",
                 config_id, config["tenant_id"], config["source_type"], sync_type, trigger_type,
             )
+            # ── ① 先跑**基础资料**（只在整批同步时）──
+            #
+            # 用户口径（2026-10-15）：「一定要先同步基础数据，再同步，这样业务数据才有落点！」
+            #
+            # 为什么必须排在最前：业务单据的 `customer_id` / `product_id` / `supplier_id` /
+            # `warehouse_id` / `salesman_id` / `handler_id` 全部指向**资料表**。资料不在库里时，
+            # `resolve_record_fks` 只能把它们解析成 0 —— 页面表现为"客户、商品是空的"，
+            # 而且**不报错**（清库前实测：库里只有 1981 条商品、1595 条往来单位，
+            # 业务单据却写了 5 万多行，外键大面积为 0）。
+            #
+            # 只在 **bill_types 为空**（整批同步）时跑：用户点某一条的「重跑」时，
+            # 不该顺带把几万条资料再拉一遍。
+            master_result: Optional[Dict[str, Any]] = None
+            if bill_types is None:
+                try:
+                    master_result = await self.sync_master(config_id)
+                    logger.info("基础资料先行同步完成: {}", master_result.get("results"))
+                except Exception as e:      # noqa: BLE001
+                    # 资料失败**不阻断**单据同步：能落的先落，资料下次再补。
+                    # 但要在返回值里留痕，绝不静默吞掉。
+                    logger.error("基础资料同步失败（不阻断后续单据同步）: {}", e)
+                    master_result = {"success": False, "message": str(e), "results": {}}
+
+            # ── ② 再跑业务单据 ──
             results = await self._sync_tenant(config, incremental=(sync_type != "full"),
                                               trigger_type=trigger_type,
                                               bill_types=bill_types,
@@ -166,6 +190,8 @@ class TenantSyncOrchestrator:
             "syncType": sync_type,
             "success": all(r.status != "failed" for r in results.values()) if results else False,
             "results": {bt: r.to_dict() for bt, r in results.items()},
+            # 基础资料的同步结果一并回传（前端可据此告知"资料先同步了多少"）
+            "master": master_result,
         }
 
     async def sync_master(

@@ -28,13 +28,32 @@ from core.db import get_session_factory
 PURGE_CONFIRM_WORD = "PURGE"
 
 
-def _purgeable_tables(bill_types: list) -> list:
-    """回滚清空**允许删的表** = 该批单据类型在引擎映射里登记过的主表 + 明细表。
+def _purgeable_tables(bill_types: list, scope: str = "biz") -> list:
+    """回滚清空**允许删的表**。
 
-    安全边界：表名全部来自 BILL_TYPE_TABLE_MAPPING 这个常量，**不接受调用方传表名**；
-    配置表 / sys_* / 号段 / 同步台账（sync_history、sync_records）一律不在其中。
+    <p>`scope` 决定范围（2026-10-15 加，用户要求「开发阶段能一键清掉当前租户同步的数据」）：</p>
+    <ul>
+      <li>`biz`（默认）= 该批单据类型在引擎映射里登记过的主表 + 明细表 —— 与原行为一致；</li>
+      <li>`all` = 业务表 **加上** 基础资料表（`MASTER_SYNC_TABLES` 里登记的商品/客户/
+          供应商/仓库/账户/科目…）。</li>
+    </ul>
+
+    <p>为什么要能清资料：资料不干净时重跑会继承上一轮的脏数据（比如上一轮把某个商品
+    的编码/分类写错了，重跑只是"更新"它，错误一直在）。开发阶段要的是"从零开始"。</p>
+
+    安全边界不变：表名全部来自常量（`BILL_TYPE_TABLE_MAPPING` / `MASTER_SYNC_TABLES`），
+    **不接受调用方传表名**；配置表 / `sys_*` / 号段一律不在其中。
+    台账（`sync_history`/`sync_records`/`sync_dead_letter`）也不在这里，由调用方单独处理。
     """
     tables: list = []
+    if scope == "all":
+        # 函数内 import：core.master_sync 依赖较重，放在模块顶层会在引擎启动时
+        # 与 adapters 形成循环 import 的风险（api_server 已被 main 反向依赖）。
+        from core.master_sync import MASTER_SYNC_TABLES
+        for group in MASTER_SYNC_TABLES.values():
+            for t in group:
+                if t not in tables:
+                    tables.append(t)
     for b in bill_types:
         for t in BILL_TYPE_TABLE_MAPPING.get(b, []):
             if t not in tables:
@@ -737,9 +756,26 @@ async def purge_business_data(request: web.Request) -> web.Response:
 
     dry_run = bool(body.get("dry_run", True))
     confirm = str(body.get("confirm") or "")
+    # `scope=all` 时连**基础资料表**一起清（开发阶段"从零重跑"要用），见 _purgeable_tables
+    scope = str(body.get("scope") or "biz").lower()
     tenant_ids = [int(x) for x in (body.get("tenant_ids") or [])]
 
-    tables = _purgeable_tables(wanted)
+    # ⚠️ **租户必填**（2026-10-15 改）：原先不传就"清全部租户"，而这是一次不可逆的删除 ——
+    # 多租户环境下一次误点会把别人的数据一起抹掉。前端「清空同步数据」永远带当前租户，
+    # "能清别的租户"不该是个功能。
+    if not tenant_ids:
+        return web.json_response(
+            {"success": False,
+             "message": "必须指定 tenant_ids（清库按租户隔离，避免误清其它租户的数据）"},
+            status=400)
+
+    tables = _purgeable_tables(wanted, scope)
+    if scope == "all":
+        # 台账与图片记录一起清：不清的话重跑后 sync_records 与业务表对不上，
+        # 进度/断点/核对全部失真（这几张表不在 _purgeable_tables 的白名单里，故在此追加）
+        for t in ("sync_records", "sync_history", "sync_dead_letter", "erp_product_image"):
+            if t not in tables:
+                tables.append(t)
     tenant_clause = " AND tenant_id = ANY(:tids)" if tenant_ids else ""
     params: Dict[str, Any] = {"tids": tenant_ids} if tenant_ids else {}
 
@@ -777,12 +813,32 @@ async def purge_business_data(request: web.Request) -> web.Response:
                 errors.append({"table": t, "error": str(e)[:200]})
         await session.commit()
 
+    # scope=all：把**磁盘上的图片文件**也删掉（表里的记录上面已删）。
+    # 不删文件的话重跑会重新下一遍、1.6G 白占盘，而且新旧文件混在一起分不出哪些是这轮的。
+    # 按租户目录删 —— 别的租户的文件一个都不能碰。
+    img_files = 0
+    if scope == "all":
+        import pathlib
+        import shutil
+        base = pathlib.Path(settings.STORAGE_LOCAL_BASE_PATH) / "product-image"
+        for tid in tenant_ids:
+            d = base / str(tid)
+            if not d.exists():
+                continue
+            try:
+                img_files += sum(1 for _ in d.rglob("*") if _.is_file())
+                shutil.rmtree(d, ignore_errors=True)
+            except Exception as e:  # noqa: BLE001
+                errors.append({"table": "product-image-files", "error": str(e)[:200]})
+
     total = sum(d["deleted"] for d in deleted)
-    logger.warning("回滚清空已执行: billTypes={} tenants={} 共删 {} 行（{} 表），跳过 {} 表",
-                   wanted, tenant_ids or "全部", total, len(deleted), len(errors))
+    logger.warning("回滚清空已执行: scope={} billTypes={} tenants={} 共删 {} 行（{} 表）+ {} 个图片文件，跳过 {} 项",
+                   scope, wanted, tenant_ids, total, len(deleted), img_files, len(errors))
     return web.json_response({
-        "success": True, "dryRun": False, "billTypes": wanted,
-        "deleted": deleted, "totalDeleted": total, "skipped": errors,
+        "success": True, "dryRun": False, "scope": scope, "billTypes": wanted,
+        "tenants": tenant_ids,
+        "deleted": deleted, "totalDeleted": total, "imagesDeleted": img_files,
+        "skipped": errors,
     })
 
 

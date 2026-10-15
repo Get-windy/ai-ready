@@ -103,6 +103,26 @@
               核对总数
             </a-button>
             <!--
+              「清空同步数据」：**开发阶段专用**。把当前租户从外链同步进来的数据一次性清干净
+              （业务表 + 基础资料 + 同步台账 + 已下载的图片），让下一轮重跑是"从零开始"，
+              而不是在上一轮的脏数据上叠加 —— 「更新」只能改它覆盖得到的列，
+              错的编码、挂错的分类、多余的记录都会留下。
+
+              用户口径（2026-10-15）：「点击以后就可以把当前租户同步的数据一次清库，
+              不影响别的租户的数据，当然这个按钮后期可以隐藏」。
+              按租户隔离是后端强制的（不传 tenantIds 直接拒），前端永远带当前租户。
+              两段式：先预览每表多少行、多少张图，确认后才真删。
+            -->
+            <a-button
+              size="small"
+              danger
+              :loading="purgeBusy"
+              :disabled="!selectedConfig"
+              @click="purgeAll()"
+            >
+              清空同步数据
+            </a-button>
+            <!--
               「暂停/继续」：**页边界平滑停车**（当前页跑完才停，批次标 paused、断点保留）。
               用途是"重启前把车停稳"——重启应用加载新代码不会留下假的"执行中"，
               也不用重拉已拉过的部分；继续后从断点续传。
@@ -2167,6 +2187,87 @@ async function verifyCountsToolbar() {
     verifyBusy.value = false
   }
 }
+
+/**
+ * **清空当前租户的同步数据**（开发阶段用，`scope=all`）。
+ *
+ * <p>为什么需要它：重跑同步时上一轮的脏数据是**叠加**上去的 —— 「更新」只覆盖它
+ * 写得到的列，错的编码、挂错的分类、多余的记录都会原地留下。开发阶段要的是
+ * "从零开始"。用户口径（2026-10-15）：「点击以后就可以把当前租户同步的数据一次清库，
+ * 不影响别的租户的数据」。</p>
+ *
+ * <p>`scope=all` 清四类：业务单据表、基础资料表、同步台账（sync_records/history）、
+ * 以及**已下载的图片文件**。租户隔离由后端强制（不传 tenantIds 直接拒），
+ * 前端永远带当前配置的 tenantId。</p>
+ *
+ * <p>两段式：先 dry_run 看"每张表多少行、多少张图"，确认后才真删 —— 这一步不可撤销。</p>
+ */
+async function purgeAll() {
+  const cfg = selectedConfig.value
+  if (!cfg) {
+    message.warning('请先选择一条配置')
+    return
+  }
+  const tid = (cfg as any).tenantId
+  if (!tid) {
+    message.warning('该配置没有租户信息，无法按租户清空')
+    return
+  }
+  purgeBusy.value = true
+  try {
+    // ① 预览：只报数，不删任何东西
+    const plan: any = await request.post('/v1/sync-config/purge', {
+      scope: 'all', dryRun: true, tenantIds: [tid],
+    })
+    if (!plan?.success) {
+      message.error(plan?.message || '预览失败')
+      return
+    }
+    const rows = (Array.isArray(plan.tables) ? plan.tables : [])
+      .filter((r: any) => (r.rows || 0) > 0)
+    const detail = rows.map((r: any) => `${r.table}\t${r.rows}`).join('\n')
+
+    // ② 确认
+    const ok = await new Promise<boolean>((resolve) => {
+      Modal.confirm({
+        title: '确认清空同步数据？',
+        width: 560,
+        okText: '确认清空',
+        okType: 'danger',
+        cancelText: '取消',
+        content: h('div', [
+          h('p', `租户 ${tid}：将删除 ${plan.totalRows || 0} 行（业务+基础资料+同步台账），`
+            + '以及该租户已下载的全部商品图片文件。'),
+          h('p', { style: 'color: #f5222d' }, '此操作不可撤销；其它租户的数据不受影响。'),
+          h('pre', {
+            style: 'max-height: 260px; overflow: auto; font-size: 12px; margin-top: 8px',
+          }, detail || '（当前没有可清的数据）'),
+        ]),
+        onOk: () => resolve(true),
+        onCancel: () => resolve(false),
+      })
+    })
+    if (!ok) return
+
+    // ③ 执行
+    const res: any = await request.post('/v1/sync-config/purge', {
+      scope: 'all', dryRun: false, confirm: 'PURGE', tenantIds: [tid],
+    })
+    if (res?.success) {
+      message.success(`已清空 ${res.totalDeleted || 0} 行 + ${res.imagesDeleted || 0} 个图片文件`
+        + '，可以重新开始同步了')
+      await loadSyncHistory()
+      await loadConfigs()
+    } else {
+      message.error(res?.message || '清空失败')
+    }
+  } catch (e: any) {
+    message.error(e?.message || '清空失败')
+  } finally {
+    purgeBusy.value = false
+  }
+}
+const purgeBusy = ref(false)
 
 const verifyBusy = ref(false)
 

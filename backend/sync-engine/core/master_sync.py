@@ -49,6 +49,23 @@ def _c(**kw) -> Dict[str, Any]:
 SOURCES: Dict[str, Tuple[str, Dict[str, Any], Dict[str, Any]]] = {
     "goods": ("cc.erp.bll.bas.baseinfomanager.getlist", R_PAGE,
               _c(root="00000", bastype="goods", showtree=False, showstop="2", showline=True)),
+    # ── 期初应收 / 期初应付 ──
+    # **不是业务单据，是账套启用时的基线余额** —— 所以归在基础资料阶段，
+    # 与 `partybalance`（往来余额）/`acctbalance`（资金余额）/`stock`（库存现存量）
+    # 同一类。用户口径（2026-10-15）：「期初应收和期初应付应该都算是基础资料吧！」
+    #
+    # ⚠️ 只能走**报表口径**：ql361 没有这两个类型的单据接口 ——
+    #    `billbllmanager.getdatalist` 对 821/822 直接报「对不起，您没有此操作的权限」。
+    #    报表名 = `ap_no_settlement_hx_list`（应付）/ `ar_no_settlement_hx_list`（应收）。
+    "partyopenpay": ("cc.erp.bll.report.reportmanager.getdatalist", R_PAGE,
+                     _c(pageid="ap_no_settlement_hx_list")),
+    "partyopenrecv": ("cc.erp.bll.report.reportmanager.getdatalist", R_PAGE,
+                      _c(pageid="ar_no_settlement_hx_list")),
+    # 员工/职员档案（ql361 里叫 clerk，实测 15 人）。空条件即可取全量。
+    # ⚠️ 别和 `operator`（系统登录账号，5 个）搞混 —— 那是能登录系统的人，
+    #    而 clerk 是**业务上的人**（经手人/开单人/审核人引用的是它）。
+    #    用户口径（2026-10-15）：「登录账号不要同步，我们到时候自己绑定」。
+    "clerk": ("cc.erp.bll.bas.clerk.getlist", R_PAGE, _c()),
     "customer": ("cc.erp.bll.bas.customer.getlist", R_PAGE,
                  _c(root="00001", bastype="customer", showstop=False, showline=True)),
     "supplier": ("cc.erp.bll.bas.supplier.getlist", R_PAGE,
@@ -121,6 +138,48 @@ TARGETS: Dict[str, Tuple[str, str, List[Tuple[str, str]]]] = {
         ("commonunitbarcode", "barcode"),
         ("recbuyprice", "purchase_price"),
         ("isputon", "mall_shelf_status"),
+    ]),
+    # 期初应收/应付 → 往来台账（finance_receivable / finance_payable）。
+    # 与 803~806 的往来调整**共用同一本台账**，靠 `source_bill_type`（'822'/'821'）
+    # 区分"期初"与"往来调整"。
+    # ⚠️ 幂等键用 `source_id`（=源侧 billid）：台账没有独立单据号列，
+    #    而 ql361 的红冲单与原单共用单据号，用单号做键会互相覆盖。
+    "partyopenrecv": ("finance_receivable", "source_id", [
+        ("billcode",  "source_no"),        # QCYSKD-YYYYMMDD-NNN
+        ("billid",    "source_id"),
+        ("billtype",  "source_bill_type"),
+        ("billmoney", "total_amount"),     # 期初挂账金额
+        ("jremain",   "remaining_amount"), # 未结金额
+        ("cfullname", "customer_name"),
+        ("billdate",  "due_date"),
+        ("remark",    "remark"),
+    ]),
+    "partyopenpay": ("finance_payable", "source_id", [
+        ("billcode",  "source_no"),        # QCYFKD-YYYYMMDD-NNN
+        ("billid",    "source_id"),
+        ("billtype",  "source_bill_type"),
+        ("billmoney", "total_amount"),
+        ("jremain",   "remaining_amount"),
+        ("cfullname", "supplier_name"),    # 应付侧列名是 supplier_name（应收侧才是 customer_name）
+        ("billdate",  "due_date"),
+        ("remark",    "remark"),
+    ]),
+    # 员工/职员档案 → hr_employee。
+    # 只映射**语义一一对应**的列；`position`（源侧是"老板"这类中文名，而目标是 id）
+    # 与 `bid`（ql361 的部门 id，与我们 sys_department 的 id 不是同一套）**刻意不写** ——
+    # 写错比空着更糟（会显示成别人的部门）。这两项的关联留到"按名字解析"再做。
+    # `user_id`（登录账号）也**不写**：用户口径「登录账号不要同步，我们到时候自己绑定」。
+    "clerk": ("hr_employee", "employee_no", [
+        ("code",         "employee_no"),
+        ("fullname",     "employee_name"),
+        ("tel",          "phone"),
+        ("gender",       "gender"),
+        ("idcard",       "id_card"),
+        ("joinworkdate", "hire_date"),
+        ("memo",         "remark"),
+        ("flag",         "status"),
+        ("email",        "email"),
+        ("birthday",     "birth_date"),
     ]),
     # ★ 客户与供应商都是 **biz_party**（ERP 往来单位），用 `roles` 区分身份。
     #   ⚠️ 不是 crm_customer（那是 CRM 模块的客户），也不是 erp_supplier
@@ -230,6 +289,13 @@ SOURCES["partycategory"] = SOURCES["customer"]
 #   · 等级价格关联依赖 grade 与 pricegrade
 #   · 商品分类会回填商品的 category_id ⇒ category 排在 goods 之后
 MASTER_ORDER = [
+    # ★ 员工/职员**排在最前**（2026-10-15，用户口径）：
+    #   「先同步员工，再同步其他基础资料，因为基础资料尤其是客户、供应商、物流、
+    #     其他往来单位可能都有经手人字段要管理」。
+    #   两处依赖它，顺序错了就落不上：
+    #     · 往来单位档案的 `defaultcfullname`（默认经手人）→ biz_party.default_handler_id
+    #     · 业务单据的经手人/开单人/审核人 → salesman_id / creator_id / auditor_id
+    "clerk",
     "grade", "pricegrade", "gradeprice",     # 等级 + 价格等级 + 两者关联
     "goods", "category",                     # 商品 → 分类（分类会回填商品）
     "customer", "partygrade", "contact",     # 往来单位（客户/供应商/物流同表）→ 等级关联 → 主联系人
@@ -240,9 +306,20 @@ MASTER_ORDER = [
     "barcode",        # 依赖商品已同步（按 product_code 关联）
     "productprice",   # 商品各价格等级的价格（来自商品档案的 presaleprice1~8）
     "subject",        # 会计科目（树，逐层展开）
-    "partybalance",   # 往来应收应付余额（含期初，由报表拿）
-    "acctbalance",    # 资金账户级余额（明细账，pagerow 要够大）
-    "stock",          # 库存现存量（pageid=stock_status + 按仓库 sid）
+    "partyopenrecv",  # 期初应收单（账套启用基线，报表口径）
+    "partyopenpay",   # 期初应付单（同上）
+    # ⚠️ **partybalance / acctbalance / stock 默认不跑**（2026-10-15，用户口径）：
+    #    「库存应该是**核对为准**，只要是采购和销售正确，库存和资金肯定就基本自然对的，
+    #      如果哪里有问题再补充！」
+    #    这三项不是"档案"（有则更新、无则新增），而是拿旧系统的**当前存量数字**去
+    #    **覆盖**本系统的对应数字 —— 而本系统的库存/资金是**由采购-销售单据算出来的**，
+    #    覆盖等于把算出来的正确结果抹掉。
+    #    kind 定义与实现都保留着（在 MASTER_ABSOLUTE_KINDS 里，也不属于档案同步），
+    #    将来要做成"**核对**（对比源侧存量 vs 本地算出来的量，不一致就报差异）"
+    #    时直接启用即可 —— 比"覆盖"正确得多。
+    # "partybalance",  # 往来应收应付余额（含期初，由报表拿）—— 改为核对，见上
+    # "acctbalance",   # 资金账户级余额（明细账，pagerow 要够大）—— 改为核对，见上
+    # "stock",         # 库存现存量（pageid=stock_status + 按仓库 sid）—— 改为核对，见上
     "productunit",    # 商品多单位 + 每单位价格（GetGoodsPriceModifyDataSource）
     "pricerule",      # 客户/级别指定价（PriceManager.GetPriceRules，type 区分）
     "acctperiod",     # 会计期间（空参数即可）
@@ -260,6 +337,7 @@ MASTER_SYNC_TABLES: Dict[str, Tuple[str, ...]] = {
     "goods": ("erp_product",),
     "category": ("erp_product_category", "erp_product"),   # 分类建表 + 回填商品的 category_id
     "customer": ("biz_party",),
+    "clerk": ("hr_employee",),
     "supplier": ("biz_party",),
     "logistics": ("biz_party",),
     "partygrade": ("biz_party_grade_relation",),
@@ -274,6 +352,8 @@ MASTER_SYNC_TABLES: Dict[str, Tuple[str, ...]] = {
     "barcode": ("erp_product_barcode",),
     "productprice": ("erp_product_grade_price",),
     "subject": ("finance_account_subject",),
+    "partyopenrecv": ("finance_receivable",),
+    "partyopenpay": ("finance_payable",),
     "partybalance": ("finance_assets_treebyaxuiliaryaccount", "biz_party"),
     "acctbalance": ("finance_account", "finance_detail"),
     "stock": ("erp_stock_adjustment", "erp_stock_adjustment_item"),
@@ -353,6 +433,31 @@ def _coltypes(cur, table: str) -> Dict[str, str]:
     cur.execute("SELECT column_name, data_type FROM information_schema.columns "
                 "WHERE table_schema='public' AND table_name=%s", (table,))
     return {r[0]: r[1] for r in cur.fetchall()}
+
+
+def _resolve_employee_id(cur, tenant_id: int, name: Any) -> int:
+    """
+    按**名字**查员工 id（`hr_employee`）；查不到返回 0。
+
+    <p>**只查、不建**：员工是"人"，凭一个名字凭空建档会污染员工名册与权限分配
+    （与 `resolver.py` 里 `employee` 实体的 `auto_create=False` 同口径）。</p>
+
+    <p>所以 `clerk`（员工档案）必须**先同步**，这里才查得到 —— 这正是
+    `MASTER_ORDER` 把 `clerk` 排在所有往来单位之前的原因。</p>
+    """
+    nm = str(name or "").strip()
+    if not nm:
+        return 0
+    try:
+        cur.execute(
+            "SELECT id FROM hr_employee WHERE tenant_id = %s AND employee_name = %s "
+            "AND deleted = 0 LIMIT 1",
+            (tenant_id, nm),
+        )
+        row = cur.fetchone()
+        return int(row[0]) if row else 0
+    except Exception:  # noqa: BLE001 - 解析失败不该中断整批资料的写入
+        return 0
 
 
 def _upsert(cur, table: str, cols: set, data: Dict[str, Any], keycol: str,
@@ -525,6 +630,15 @@ async def _sync_simple(client, cur, conn, kind: str, tenant_id: int) -> str:
                 data["status"] = 1
         if kind == "tag" and "status" in cols:
             data["status"] = int(row.get("status") or 1)
+        # 往来单位的「默认经手人」：源侧给的是**名字**（`defaultcfullname`，已映射到
+        # `default_handler_name`），而 `default_handler_id` 要指到 hr_employee。
+        # 用户口径（2026-10-15）：「先同步员工，再同步其他基础资料，因为基础资料尤其是
+        # 客户、供应商、物流、其他往来单位可能都有经手人字段要管理」。
+        # **只查不建** —— 查不到就让 id 留空，名字仍在 `default_handler_name` 里看得见。
+        if kind in ("customer", "supplier", "logistics") and "default_handler_id" in cols:
+            hid = _resolve_employee_id(cur, tenant_id, data.get("default_handler_name"))
+            if hid:
+                data["default_handler_id"] = hid
         try:
             # 客户/供应商同表 → 查重必须带 roles，否则同码的供应商会覆盖客户
             extra_w, extra_p = "", ()
