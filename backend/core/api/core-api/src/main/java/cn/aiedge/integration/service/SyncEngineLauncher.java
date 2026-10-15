@@ -1,5 +1,6 @@
 package cn.aiedge.integration.service;
 
+import com.fasterxml.jackson.databind.ObjectMapper;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
@@ -10,6 +11,7 @@ import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.time.Duration;
+import java.util.Map;
 import java.util.concurrent.atomic.AtomicBoolean;
 
 /**
@@ -65,6 +67,9 @@ public class SyncEngineLauncher {
     private final HttpClient httpClient = HttpClient.newBuilder()
             .connectTimeout(Duration.ofSeconds(2))
             .build();
+
+    /** 解析引擎返回的 JSON（目前只有 setRate 用得上） */
+    private final ObjectMapper objectMapper = new ObjectMapper();
 
     /** 单飞：并发请求只由一个人负责拉起 */
     private final AtomicBoolean launching = new AtomicBoolean(false);
@@ -181,6 +186,56 @@ public class SyncEngineLauncher {
         } catch (Exception e) {
             log.error("请求停止同步引擎失败: {}", e.getMessage());
             return false;
+        }
+    }
+
+    /**
+     * **运行时**调整引擎的对外请求速率（请求/秒）。
+     *
+     * <p>用户口径（2026-10-15）：「可以动态么！」—— 速率是看对方脸色调的，
+     * 而这条反馈只能来自跑的过程中；要重启引擎才生效，等于逼人为了调速中断同步。</p>
+     *
+     * @return 引擎返回的原始结果；引擎不可达或参数被拒时返回 {@code success=false}
+     */
+    @SuppressWarnings("unchecked")
+    public Map<String, Object> setRate(double rps) {
+        try {
+            String json = "{\"rps\": " + rps + "}";
+            HttpRequest request = HttpRequest.newBuilder()
+                    .uri(URI.create(apiUrl + "/api/sync/rate"))
+                    .header("Content-Type", "application/json")
+                    .timeout(Duration.ofSeconds(10))
+                    .POST(HttpRequest.BodyPublishers.ofString(json))
+                    .build();
+            HttpResponse<String> response = httpClient.send(request, HttpResponse.BodyHandlers.ofString());
+            return objectMapper.readValue(response.body(), Map.class);
+        } catch (Exception e) {
+            log.warn("调整同步速率失败: {}", e.getMessage());
+            return Map.of("success", false, "message", "同步引擎不可达：" + e.getMessage());
+        }
+    }
+
+    /**
+     * **核对总数**：让引擎对每个单据类型同时报「一次全量的源总数」「按年切片累加的总数」
+     * 「本地实际落库行数」，三者互相对账（用户口径 2026-10-15：爬虫核实完整性的基本功）。
+     *
+     * <p>⚠️ 这个动作会逐类型 × 逐年打源系统，**比一次同步还多请求**，所以超时给足。</p>
+     */
+    @SuppressWarnings("unchecked")
+    public Map<String, Object> verifyCounts(Long configId) {
+        try {
+            String json = "{\"config_id\": " + configId + "}";
+            HttpRequest request = HttpRequest.newBuilder()
+                    .uri(URI.create(apiUrl + "/api/sync/verify"))
+                    .header("Content-Type", "application/json")
+                    .timeout(Duration.ofMinutes(10))
+                    .POST(HttpRequest.BodyPublishers.ofString(json))
+                    .build();
+            HttpResponse<String> response = httpClient.send(request, HttpResponse.BodyHandlers.ofString());
+            return objectMapper.readValue(response.body(), Map.class);
+        } catch (Exception e) {
+            log.warn("核对总数失败: {}", e.getMessage());
+            return Map.of("success", false, "message", "同步引擎不可达或核对超时：" + e.getMessage());
         }
     }
 

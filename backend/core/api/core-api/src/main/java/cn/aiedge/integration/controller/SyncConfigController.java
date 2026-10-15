@@ -129,6 +129,21 @@ public class SyncConfigController {
         return ResponseEntity.ok(ApiResponse.success(Map.of("running", syncEngineLauncher.isHealthy())));
     }
 
+    @PostMapping("/{id}/verify-counts")
+    @Operation(summary = "核对总数（全量总数 vs 按年切片累加 vs 本地实际行数）")
+    @SaCheckPermission("system:dataimport:list")
+    public ResponseEntity<ApiResponse<Map<String, Object>>> verifyCounts(@PathVariable Long id) {
+        return ResponseEntity.ok(ApiResponse.success(syncEngineLauncher.verifyCounts(id)));
+    }
+
+    @PostMapping("/engine/rate")
+    @Operation(summary = "运行时调整同步速率（请求/秒，立即生效、不中断同步）")
+    @SaCheckPermission("system:dataimport:sync")
+    public ResponseEntity<ApiResponse<Map<String, Object>>> engineRate(
+            @RequestParam double rps) {
+        return ResponseEntity.ok(ApiResponse.success(syncEngineLauncher.setRate(rps)));
+    }
+
     @GetMapping("/engine/active")
     @Operation(summary = "当前正在同步的配置（用于「同平台有别人在跑」的提示）")
     @SaCheckPermission("system:dataimport:list")

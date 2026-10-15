@@ -16,6 +16,7 @@
 """
 from __future__ import annotations
 
+import asyncio
 import hashlib
 import uuid
 from datetime import datetime
@@ -110,6 +111,15 @@ class ImageLocalizer:
                 self._stats["reused"] += 1
             return cached
 
+        # 图片也是一次对外请求，而且**不走 QLAPIClient 的令牌桶** —— 它是 CDN 域
+        # （img1.ql361.com）、用另一个 aiohttp 会话，所以那边降速管不到它。
+        # 这里单独给它一个节流：每次**真下载**之间喘口气（缓存命中不会走到这）。
+        #
+        # 用户口径（2026-10-15）：「不要把外链系统搞崩溃了，把我们封锁了就麻烦了…
+        # 慢慢来，适应人家的节奏」—— 一次同步动辄上百张图（实测 604 一次 127 张），
+        # 不节流就是对着对方 CDN 连打；慢几十秒换对方不被压垮，这笔账很划算。
+        await asyncio.sleep(0.1)
+
         try:
             result = await self._do_localize(src, product_id)
         except Exception as e:  # noqa: BLE001 - 图片失败不该影响单据落库
@@ -139,8 +149,9 @@ class ImageLocalizer:
             logger.debug("跳过非图片外链: {}", src[:90])
             return None
 
-        # 1) 跨批次去重：同名图已在本租户图片空间里 → 直接复用，不重复下载
-        existing = await self._find_existing(file_name)
+        # 1) 跨批次去重：**这个源 URL** 已经下过 → 直接复用，不重复下载
+        #    （键必须是 URL 不是文件名，否则撞名会张冠李戴 —— 见 _find_existing）
+        existing = await self._find_existing(src)
         if existing:
             self._stats["reused"] += 1
             return VIEW_PREFIX + str(existing)
@@ -163,6 +174,7 @@ class ImageLocalizer:
         image_id = await self._insert_image(
             product_id=product_id,
             image_name=file_name,
+            src_url=src,
             rel_path=rel_path,
             size=len(content),
             mime=_EXT_MIME.get(ext, "image/jpeg"),
@@ -180,13 +192,24 @@ class ImageLocalizer:
         name = Path(urlparse(url).path).name
         return name or hashlib.md5(url.encode()).hexdigest()[:16] + ".jpg"
 
-    async def _find_existing(self, file_name: str) -> Optional[int]:
+    async def _find_existing(self, src_url: str) -> Optional[int]:
+        """
+        按**源 URL** 找已下载过的图。
+
+        <p>⚠️ 这里**必须用源 URL，不能用文件名**（2026-10-15 修）：
+        ql361 的图片 URL 形如 `img1.ql361.com/a/b/1.jpg` —— **不同商品、不同图，
+        文件名撞车是常态**（`1.jpg` / `2.jpg`…）。原来按 `image_name` 去重，
+        一旦撞名就会"命中别人的那张图"⇒ **图片张冠李戴**；
+        一个商品多张图时撞得更多。</p>
+
+        <p>URL 是唯一的，拿它当键才对。它同时让"同一张图重复同步"能正确复用。</p>
+        """
         row = await self._session.execute(
             text(
-                f"SELECT id FROM erp_product_image "
-                f"WHERE tenant_id = :tid AND image_name = :name AND deleted = 0 LIMIT 1"
+                "SELECT id FROM erp_product_image "
+                "WHERE tenant_id = :tid AND image_url = :url AND deleted = 0 LIMIT 1"
             ),
-            {"tid": self._tenant_id, "name": file_name},
+            {"tid": self._tenant_id, "url": src_url},
         )
         found = row.scalar_one_or_none()
         return int(found) if found is not None else None
@@ -223,6 +246,7 @@ class ImageLocalizer:
         *,
         product_id: Optional[int],
         image_name: str,
+        src_url: str,
         rel_path: str,
         size: int,
         mime: str,
@@ -234,7 +258,7 @@ class ImageLocalizer:
                         "INSERT INTO erp_product_image "
                         "(id, tenant_id, product_id, image_name, image_url, file_path, "
                         " file_size, file_type, is_main, sort_no, source, deleted, create_time) "
-                        "VALUES (:id, :tid, :pid, :name, NULL, :path, :size, :mime, 0, 0, "
+                        "VALUES (:id, :tid, :pid, :name, :url, :path, :size, :mime, 0, 0, "
                         "        'SYNC', 0, NOW()) RETURNING id"
                     ),
                     {
@@ -242,6 +266,9 @@ class ImageLocalizer:
                         "tid": self._tenant_id,
                         "pid": product_id,
                         "name": image_name,
+                        # 源 URL：**必须存**，它是跨批次去重的键（见 _find_existing）。
+                        # 这列以前一直写 NULL，导致去重只能退化成"按文件名"⇒ 撞名即张冠李戴。
+                        "url": src_url,
                         "path": rel_path,
                         "size": size,
                         "mime": mime,

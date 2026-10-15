@@ -65,6 +65,43 @@
                 停止同步
               </a-button>
             </a-popconfirm>
+            <!--
+              速率**动态可调**（用户口径 2026-10-15：「可以动态么！」）：
+              速率是看对方脸色调的 —— 嫌久就快一点、对方吃力就慢一点，
+              而这条反馈只能来自跑的过程中。改完**立即生效**，不中断正在跑的同步。
+
+              ⚠️ 位置刻意放在启停按钮**之后**：它们是 v-if/v-else 成对的，
+              中间插任何东西都会把配对打断（v-else 找不到相邻的 v-if，编译直接报错）。
+            -->
+            <span style="margin-left: 8px; color: #8c8c8c">速率</span>
+            <a-input-number
+              v-model:value="syncRps"
+              :min="0.5"
+              :max="50"
+              :step="1"
+              size="small"
+              style="width: 76px"
+            />
+            <a-button
+              size="small"
+              :loading="rateBusy"
+              @click="applyRate"
+            >
+              应用
+            </a-button>
+            <!--
+              「核对总数」：爬虫核实完整性的基本功（用户口径 2026-10-15）。
+              三个独立来源互相对账（源全量总数 / 按年切片累加 / 本地行数），
+              分片累加一旦大于全量总数，就说明"全量总数"本身不可信、我们在漏抓。
+              手动触发 —— 它逐类型×逐年打源系统，比一次同步还多请求。
+            -->
+            <a-button
+              size="small"
+              :loading="verifyBusy"
+              @click="verifyCounts"
+            >
+              核对总数
+            </a-button>
           </div>
         </div>
       </template>
@@ -685,13 +722,19 @@
                         共{{ record.recordsTotal || 0 }}条，
                         成功<span style="color: #52c41a">{{ record.recordsSynced || 0 }}</span>，
                         失败<span style="color: #f5222d">{{ record.recordsFailed || 0 }}</span>
-                        <!-- 「是否已全量」是多指标核实后的结论，直接给结论，别让用户自己拼 -->
+                        <!--
+                          ⚠️ 这里**刻意不下"已全量"的结论**（2026-10-15 教训）：
+                          源系统的 total 是**它自己报的**，不是事实。"源说 N、本地落 N" 只能证明
+                          这一趟没丢数据，证明不了"源系统就这些" —— 上过一次当：604 源报 51 条、
+                          本地落 51 条，界面显示"已全量"，而实际远不止。
+                          ⇒ 只陈述客观量（源报告数 + 拉了多少页），由人来判断。
+                        -->
                         <a-tag
                           v-if="record.sourceTotal"
-                          :color="isFullySynced(record) ? 'green' : 'orange'"
+                          :color="fetchPages(record) > 1 ? 'default' : 'orange'"
                           style="margin-left: 6px"
                         >
-                          {{ isFullySynced(record) ? '已全量' : '部分' }}
+                          源报告 {{ record.sourceTotal }} 条 · {{ fetchPages(record) }} 页{{ windowSuffix(record) }}
                         </a-tag>
                       </span>
                     </template>
@@ -1160,7 +1203,7 @@
 </template>
 
 <script setup lang="ts">
-import { ref, reactive, onMounted, computed } from 'vue'
+import { ref, reactive, onMounted, computed, h } from 'vue'
 import { useRoute } from 'vue-router'
 import ErrorBoundary from '@/components/ErrorBoundary/ErrorBoundary.vue'
 import { message, Modal } from 'ant-design-vue'
@@ -2009,6 +2052,80 @@ async function startEngine() {
   }
 }
 
+/**
+ * **核对总数** —— 爬虫核实完整性的基本功（用户口径 2026-10-15）。
+ *
+ * 让引擎同时给出三个**独立来源**的数，互相对账：
+ *   ① 一次全量抓时源系统报的总数
+ *   ② **按年切片**分别抓、各段总数**累加**（最强的证伪：一次说 51、按年累加得 5000 ⇒ 51 当场被证伪）
+ *   ③ 本地业务表实际落库行数
+ *
+ * ⚠️ 它会逐类型 × 逐年打源系统（比一次同步还多），所以是**手动触发**、不是每次同步都跑。
+ */
+async function verifyCounts() {
+  const cfg = selectedConfig.value
+  if (!cfg) {
+    message.warning('请先选择一条配置')
+    return
+  }
+  verifyBusy.value = true
+  try {
+    const res: any = await request.post(`/v1/sync-config/${cfg.id}/verify-counts`)
+    if (!res?.success) {
+      message.error(res?.message || '核对失败')
+      return
+    }
+    const rows = Array.isArray(res.results) ? res.results : []
+    const lines = rows.map((r: any) =>
+      `${r.billType} ${r.table}\n`
+      + `   源全量总数: ${r.sourceTotal ?? '-'}   按年累加: ${r.segmentedTotal ?? '-'}   本地行数: ${r.localRows ?? '-'}\n`
+      + `   结论: ${r.verdict || '-'}`,
+    )
+    Modal.info({
+      title: `核对结果（共 ${res.requestsMade} 次请求）`,
+      width: 720,
+      content: h('pre', { style: 'white-space: pre-wrap; font-size: 12px' }, lines.join('\n\n')),
+    })
+  } catch (e: any) {
+    message.error(e?.message || '核对失败')
+  } finally {
+    verifyBusy.value = false
+  }
+}
+
+const verifyBusy = ref(false)
+
+/** 当前速率（请求/秒）。默认与引擎侧 `QL361_MAX_RPS` 一致 */
+const syncRps = ref(5)
+const rateBusy = ref(false)
+
+/**
+ * **运行时**改速率（不中断正在跑的同步）。
+ *
+ * 用户口径（2026-10-15）：「可以动态么！」—— 速率是看对方脸色调的，
+ * 而这条反馈只能来自跑的过程中：嫌久就快一点、对方吃力就慢一点。
+ */
+async function applyRate() {
+  const rps = Number(syncRps.value)
+  if (!rps || rps <= 0) {
+    message.warning('速率要大于 0')
+    return
+  }
+  rateBusy.value = true
+  try {
+    const res: any = await request.post(`/v1/sync-config/engine/rate?rps=${rps}`)
+    if (res?.success) {
+      message.success(`速率已改为 ${res.rps} 请求/秒（作用于 ${res.appliedTo} 个令牌桶，立即生效）`)
+    } else {
+      message.error(res?.message || '调整失败')
+    }
+  } catch (e: any) {
+    message.error(e?.message || '调整失败')
+  } finally {
+    rateBusy.value = false
+  }
+}
+
 /** 该平台是否已经配置过（"可同步平台"清单里用来标"未配置"） */
 function isPlatformConfigured(systemCode: string): boolean {
   return configs.value.some(c => c.sourceType === systemCode)
@@ -2330,20 +2447,34 @@ function historyStatusLabel(status: string, record?: any): string {
 }
 
 /**
- * 「是否已全量」的**多指标核实**（用户口径：是否全量要多指标核实，不能只看一个数）。
+ * 本次同步拉了**几页**。
  *
- * 三个指标**同时成立**才算全量：
- *   ① 源系统报告了总数（`sourceTotal` 有值）—— 没有分母就谈不上"全量"；
- *   ② 本次同步成功数 ≥ 该总数；
- *   ③ 状态是 `success`（不是 partial / failed / running）。
+ * <p>为什么把它显示出来：它是判断"这次到底拉了多少"最诚实的信号。
+ * 只拉 1 页 = 源系统第一页就返回完了（当页数不足一页时，引擎判定"没有下一页"）；
+ * 而"源系统说总数就这么点"是**源系统的一面之词**，不能当作"已全量"。</p>
  *
- * 缺任一 ⇒ 只到「部分同步」，也就是"还可以接着同步"——这正是断点续传的入口条件。
+ * <p>⚠️ 原实现用 `sourceTotal + recordsSynced` 直接下"已全量"结论，2026-10-15 实际误导过：
+ * 604 销售订单源报 51 条、本地落 51 条 ⇒ 界面显示"已全量"，而用户明确说远不止这些。
+ * 教训是：**能不下的结论就别下**，把客观量摆出来让人判断。</p>
  */
-function isFullySynced(record: any): boolean {
-  const total = Number(record?.sourceTotal)
-  if (!total || Number.isNaN(total)) return false
-  const synced = Number(record?.recordsSynced ?? 0)
-  return record?.status === 'success' && synced >= total
+/**
+ * 本次抓取的**时间窗**后缀。
+ *
+ * <p>用户口径（2026-10-15）：「日期间隔是多久」—— 窗口是判断"这次抓得全不全"的第一手信息：
+ * **全量不带窗口**（不限起点，抓的是全部历史），**增量才带**（从上次成功时间起）。
+ * 看到"不限窗口"就该知道这次是奔着全量去的；看到窗口，就能核这段有没有覆盖到。</p>
+ */
+function windowSuffix(record: any): string {
+  const from = record?.syncFrom
+  const to = record?.syncTo
+  if (!from && !to) return ' · 不限窗口（全量）'
+  const fmt = (v: any) => (v ? String(v).replace('T', ' ').slice(0, 10) : '今')
+  return ` · 窗口 ${fmt(from)} ~ ${fmt(to)}`
+}
+
+function fetchPages(record: any): number {
+  const n = Number(record?.pagesFetched)
+  return Number.isFinite(n) && n > 0 ? n : 0
 }
 
 function historyStatusColor(status: string, record?: any): string {

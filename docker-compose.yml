@@ -28,6 +28,9 @@ services:
   postgres:
     image: postgres:15-alpine
     container_name: ai-ready-postgres
+    # 内存上限：不是"限制 PG 发挥"，恰恰相反 —— 是**防止 backend 不限堆地往上吃**，
+    # 把 PG 的页缓存挤掉（那会表现为"数据库变慢但看着像后端慢"）。
+    mem_limit: ${PG_MEM_LIMIT:-4g}
     environment:
       POSTGRES_DB: ai-ready
       POSTGRES_USER: postgres
@@ -50,6 +53,8 @@ services:
       context: ./frontend
       dockerfile: Dockerfile
     container_name: ai-ready-frontend
+    # nginx 只发静态资源 + 反代，128M 绰绰有余
+    mem_limit: ${FRONTEND_MEM_LIMIT:-128m}
     ports:
       - "80:80"
     depends_on:
@@ -63,6 +68,10 @@ services:
       context: .
       dockerfile: Dockerfile
     container_name: ai-ready-backend
+    # 4 核 16G 那档机器的甜点分配：容器 3G / 堆 2G，剩下的留给 PG 和页缓存。
+    # 堆上限必须 <= 容器上限，否则 OOM 时被内核直接杀掉（而不是 JVM 抛 OutOfMemoryError
+    # 留下可读的堆栈）—— 排查成本差一个数量级。
+    mem_limit: ${BACKEND_MEM_LIMIT:-3g}
     # 不对外暴露端口：同网络内由 frontend 的 nginx 反代（http://backend:5655）。
     # 需要直连调试时改成 ports: ["127.0.0.1:5655:5655"]。
     expose:
@@ -77,6 +86,10 @@ services:
       # 缺失时 compose 直接报错，且后端代码在 prod profile 下也会拒绝启动（双保险）。
       WMS_ERP_SHARED_TOKEN: ${WMS_ERP_SHARED_TOKEN:?必须设置 WMS_ERP_SHARED_TOKEN 环境变量}
       SYNC_ENGINE_URL: http://sync-engine:9800
+      # JVM 参数：**必须在这里透传**，否则 Dockerfile 里的 ENV 只是镜像默认值、
+      # 部署方改不动（要么改 Dockerfile 重新构建，要么进容器改，都不是办法）。
+      # 4 核 16G 那档机器给 2g 堆；机器更大也别给太多，要留页缓存给 PostgreSQL。
+      JAVA_OPTS: "${JAVA_OPTS:--Xmx2g -XX:+UseG1GC}"
       STORAGE_LOCAL_BASE_PATH: /app/uploads
       # 统一日志根（与 application-prod.yml 的 app.log.root 默认值一致，也和 storage 同口径）：
       # app/ 应用日志、structured/ 结构化、errors/ 后端自身异常、reports/ 外部上报都在其下。
@@ -98,6 +111,9 @@ services:
       context: ./backend/sync-engine
       dockerfile: Dockerfile
     container_name: ai-ready-sync-engine
+    # 同步是流式按页处理的，常驻占用不大；但大批量同步时会有峰值，
+    # 给 1G 留足余量（它的连接池见 core/db.py 的 pool_size/max_overflow）。
+    mem_limit: ${SYNC_ENGINE_MEM_LIMIT:-1g}
     ports:
       - "127.0.0.1:9800:9800"
     environment:

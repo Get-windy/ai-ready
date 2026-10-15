@@ -473,6 +473,173 @@ async def list_active(request: web.Request) -> web.Response:
     return web.json_response({"success": True, "active": active})
 
 
+async def verify_counts(request: web.Request) -> web.Response:
+    """
+    **核对总数**（`POST /api/sync/verify`，body `{"config_id": N, "bill_types": [...可选]}`）。
+
+    <p>用户口径（2026-10-15）：「肯定可以核查的，比如日期间隔是多久、加载多少页等，
+    你想想你是专家爬取数据这是你的基本功」—— 这就是爬虫核实完整性的标准手法落地。</p>
+
+    <p>对每个单据类型同时给出**三个独立来源的数**，让它们互相对账：</p>
+    <ol>
+      <li>{@code sourceTotal} —— 一次全量抓时源系统报的总数</li>
+      <li>{@code segmentedTotal} —— **按年切片**分别抓、各段总数**累加**（最强的证伪手段：
+          一次说 51、按年累加得 5000 ⇒ 51 当场被证伪）</li>
+      <li>{@code localRows} —— 本地业务表**实际落库行数</b></li>
+    </ol>
+    <p>三者对不上就说明有问题；全部一致也只能说明"这一趟没丢"，不能证明"源就这些"。</p>
+
+    <p>⚠️ 这个动作会**逐类型 × 逐年**打源系统（比一次同步还多），所以：走同一个令牌桶限速、
+    单线程串行、并在返回里给出实际请求次数，让调用方知道"这有多贵"。</p>
+    """
+    try:
+        body = await request.json()
+    except Exception:
+        return web.json_response({"success": False, "message": "请求体必须是 JSON"}, status=400)
+
+    config_id = body.get("config_id")
+    if not config_id:
+        return web.json_response({"success": False, "message": "缺少 config_id"}, status=400)
+
+    from core.db import get_config_by_id
+    from adapters.sources import create_source
+    from adapters.mapping.ql361_mapping import BILL_TYPE_TABLE_MAPPING
+
+    config = await get_config_by_id(int(config_id))
+    if config is None:
+        return web.json_response({"success": False, "message": "同步配置不存在"}, status=404)
+
+    wanted = [str(b) for b in (body.get("bill_types") or config.get("bill_types") or [])]
+    wanted = [b for b in wanted if b in BILL_TYPE_TABLE_MAPPING]
+    if not wanted:
+        return web.json_response({"success": False, "message": "没有可核对的单据类型"}, status=400)
+
+    # 切片范围：留足回溯空间（源系统的历史数据可能很久远），到当下为止
+    current_year = datetime.now().year
+    start_year = int(body.get("start_year") or (current_year - 12))
+
+    source = create_source(
+        config["source_type"],
+        username=config["source_username"],
+        password=config["source_password"],
+        base_url=config["base_url"],
+    )
+    requests_made = 0
+    rows: List[Dict[str, Any]] = []
+    try:
+        await source.authenticate()
+        # 适配器把 QLAPIClient 暴露成 `client` property；用 getattr 兜一层，
+        # 免得日后换适配器实现时这里直接 AttributeError。
+        client = getattr(source, "client", None)
+        if client is None:
+            return web.json_response(
+                {"success": False, "message": "该数据源适配器不支持核对（没有 client）"}, status=400)
+        for bt in wanted:
+            table = BILL_TYPE_TABLE_MAPPING[bt][0]
+            item: Dict[str, Any] = {"billType": bt, "table": table}
+
+            # ① 一次全量口径
+            try:
+                whole = await client.get_bill_list(int(bt), page=0, page_size=1)
+                requests_made += 1
+                item["sourceTotal"] = int(whole.get("total") or 0)
+            except Exception as e:                      # noqa: BLE001
+                item["sourceTotal"] = None
+                item["error"] = f"取全量总数失败: {str(e)[:120]}"
+
+            # ② 按年切片累加 —— 与①对照，不一致就说明①不可信
+            segmented = 0
+            seg_errors = 0
+            for year in range(start_year, current_year + 1):
+                try:
+                    seg = await client.get_bill_list(
+                        int(bt), page=0, page_size=1,
+                        begindate=datetime(year, 1, 1),
+                        enddate=datetime(year, 12, 31, 23, 59, 59),
+                    )
+                    requests_made += 1
+                    segmented += int(seg.get("total") or 0)
+                except Exception:                        # noqa: BLE001
+                    seg_errors += 1
+            item["segmentedTotal"] = segmented
+            item["segmentedYears"] = f"{start_year}~{current_year}"
+            if seg_errors:
+                item["segmentedErrors"] = seg_errors
+
+            # ③ 本地实际落库行数
+            try:
+                async with get_session_factory()() as session:
+                    cnt = (await session.execute(
+                        text(f"SELECT COUNT(*) FROM {table} WHERE tenant_id = :tid"),
+                        {"tid": config["tenant_id"]},
+                    )).scalar()
+                item["localRows"] = int(cnt or 0)
+            except Exception as e:                       # noqa: BLE001
+                item["localRows"] = None
+                item["localError"] = str(e)[:120]
+
+            # 结论：三者是否对得上
+            st, seg, loc = item.get("sourceTotal"), item.get("segmentedTotal"), item.get("localRows")
+            if st is None or loc is None:
+                item["verdict"] = "无法判定（有指标取不到）"
+            elif seg > st:
+                item["verdict"] = f"⚠️ 分片累加({seg}) > 全量总数({st}) ⇒ 全量总数不可信，可能漏抓"
+            elif loc < st:
+                item["verdict"] = f"⚠️ 本地({loc}) < 源总数({st}) ⇒ 有数据没落库"
+            elif loc == st:
+                item["verdict"] = f"一致（{loc}）；注意这只能证明本轮没丢，不能证明源就这些"
+            else:
+                item["verdict"] = f"本地({loc}) > 源总数({st}) ⇒ 本地有源侧已不可见的历史数据（正常）"
+
+            rows.append(item)
+    finally:
+        try:
+            await source.close()
+        except Exception:                                # noqa: BLE001
+            pass
+
+    return web.json_response({
+        "success": True,
+        "tenantId": config["tenant_id"],
+        "billTypes": wanted,
+        "requestsMade": requests_made,
+        "results": rows,
+    })
+
+
+async def set_rate(request: web.Request) -> web.Response:
+    """
+    **运行时**调整对外请求速率（`POST /api/sync/rate`，body `{"rps": 5}`）。
+
+    <p>用户口径（2026-10-15）：「可以动态么！」—— 速率是**看对方脸色**调的：
+    对方吃力就慢一点、嫌久就快一点。而这条反馈只能来自**跑的过程中**，
+    要求重启引擎才生效，等于逼人"为了调速中断同步"。</p>
+
+    <p>立刻作用于**所有活着的令牌桶**（正在跑的同步下一个请求就按新速率走）。</p>
+    """
+    try:
+        body = await request.json()
+    except Exception:
+        return web.json_response({"success": False, "message": "请求体必须是 JSON"}, status=400)
+
+    try:
+        rps = float(body.get("rps", 0))
+    except (TypeError, ValueError):
+        return web.json_response({"success": False, "message": "rps 必须是数字"}, status=400)
+    if rps <= 0:
+        return web.json_response({"success": False, "message": "rps 必须大于 0"}, status=400)
+    if rps > 50:
+        # 上限是**护栏**不是限制：50/秒已经远超"客气"的量级，再往上不是为了同步，
+        # 更像在对人家压测 —— 真要那么快，得先想清楚对方的承受力。
+        return web.json_response({"success": False, "message": "rps 上限 50（再快就不是同步而是压测了）"}, status=400)
+
+    from adapters.sources.ql361.client import set_global_rate
+
+    applied = set_global_rate(rps)
+    logger.warning("运行时调整请求速率: {} 请求/秒（作用于 {} 个令牌桶）", rps, applied)
+    return web.json_response({"success": True, "rps": rps, "appliedTo": applied})
+
+
 def create_app() -> web.Application:
     """创建 aiohttp 应用"""
     app = web.Application()
@@ -488,6 +655,8 @@ def create_app() -> web.Application:
     app.router.add_post("/api/sync/shutdown", shutdown)
     app.router.add_get("/api/sync/active", list_active)
     app.router.add_post("/api/sync/heartbeat", backend_heartbeat)
+    app.router.add_post("/api/sync/rate", set_rate)
+    app.router.add_post("/api/sync/verify", verify_counts)
     return app
 
 

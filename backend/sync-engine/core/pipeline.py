@@ -306,6 +306,9 @@ class SyncPipeline:
                 bill_type=bill_type,
                 bill_type_name=bill_type_name,
                 trigger_type=self.trigger_type,
+                # 本次抓取的**时间窗**：增量=上次成功时间；全量=None（不限起点）。
+                # 记下来才能回答"这次覆盖了哪段"、也才能做分片累加核实（用户口径 2026-10-15）。
+                sync_from=last_sync,
             )
 
             result.status = "running"
@@ -400,7 +403,17 @@ class SyncPipeline:
                 if errors:
                     result.error_messages.extend(errors[:10])
 
-                has_more = page_data.get("has_more", len(records) >= self.page_size)
+                # ⚠️ **不信源系统的 has_more / total，一律继续翻，翻到空页才算到底**
+                #    （抓取的基本功：完整性只能由"自己翻完"证明，不能由被抓方一句话证明）。
+                #
+                # 2026-10-15 的实例：604 销售订单第一页返回 51 条（< page_size 100），
+                # 源系统据此报 total=51 且 has_more=false，我们照着停了、还把它显示成"已全量"——
+                # 而用户明确说"肯定不止这些"。**真相只能靠继续翻下一页去证伪。**
+                #
+                # 代价：每类单据多一次"空页"请求（很小）；收益：不再把"源系统说没了"
+                # 当成"确实没了"。真正的结束由下面的 `if not records: has_more = False` 负责 ——
+                # 也就是说，**只有真取到空页才停**。
+                has_more = True
                 if self.verify_limit > 0:
                     # 验证模式：只跑第一页（页大小已在 __init__ 里压到 <= verify_limit）
                     has_more = False

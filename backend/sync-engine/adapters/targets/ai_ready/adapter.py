@@ -229,19 +229,27 @@ class AiReadyTargetAdapter(TargetAdapter):
         bill_type: str,
         bill_type_name: str,
         trigger_type: str,
+        sync_from: Optional[datetime] = None,
+        sync_to: Optional[datetime] = None,
     ) -> int:
-        """创建同步日志（写入 Java 端读的 sync_history 表），返回日志 ID"""
+        """
+        创建同步日志（写入 Java 端读的 sync_history 表），返回日志 ID。
+
+        `sync_from` / `sync_to` = 本次**抓取的时间窗**（用户口径 2026-10-15：
+        「日期间隔是多久」）。全量时为 None = 不限窗口；增量时 from = 上次成功时间。
+        记下它才能回答"这次到底覆盖了哪段"，也才能做分片累加核实。
+        """
         async with self._get_session() as session:
             result = await session.execute(
                 text("""
                     INSERT INTO sync_history
                         (tenant_id, config_id, config_name, source_type, sync_direction,
                          sync_type, bill_type, status, start_time, last_activity_at,
-                         trigger_type, create_time)
+                         trigger_type, create_time, sync_from, sync_to)
                     VALUES
                         (:tenant_id, :config_id, :config_name, :source_type, :sync_direction,
                          :sync_type, :bill_type, 'running', NOW(), NOW(),
-                         :trigger_type, NOW())
+                         :trigger_type, NOW(), :sync_from, :sync_to)
                     RETURNING id
                 """),
                 {
@@ -253,6 +261,8 @@ class AiReadyTargetAdapter(TargetAdapter):
                     "sync_type": sync_type,
                     "bill_type": bill_type,
                     "trigger_type": trigger_type,
+                    "sync_from": sync_from,
+                    "sync_to": sync_to,
                 },
             )
             log_id = result.scalar_one()

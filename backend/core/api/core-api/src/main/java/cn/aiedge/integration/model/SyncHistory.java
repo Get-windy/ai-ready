@@ -89,6 +89,17 @@ public class SyncHistory {
     /** 触发方式: manual/cron */
     private String triggerType;
 
+    /**
+     * 本次抓取的**起点**（增量 = 上次成功时间；全量 = null「不限起点」）。
+     *
+     * <p>用户口径（2026-10-15）：「日期间隔是多久」—— 记下窗口才能回答"这次到底覆盖了哪段"，
+     * 也才能做爬虫的分片累加核实（切段分别抓、累加，与一次全量的总数对照）。</p>
+     */
+    private LocalDateTime syncFrom;
+
+    /** 本次抓取的**终点**（通常 null = 抓到当下） */
+    private LocalDateTime syncTo;
+
     @TableField(fill = FieldFill.INSERT)
     private Long createBy;
 

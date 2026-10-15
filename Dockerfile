@@ -61,4 +61,13 @@ USER app
 EXPOSE 5655
 HEALTHCHECK --interval=30s --timeout=5s --retries=3 \
   CMD wget -qO- http://localhost:5655/actuator/health || exit 1
-ENTRYPOINT ["java", "-Xmx512m", "-jar", "app.jar"]
+# JVM 参数**必须可调** —— 原先写死 `-Xmx512m`：对一个 3708 个 Java 文件、522 张表的
+# Spring Boot 应用太紧（光启动加载 bean 就吃紧，遇到大查询直接 OOM）。
+#
+# 默认给 2g（而不是更大），理由不是"够用了"，而是**同机还有 PostgreSQL**：
+# 堆吃多了会把 PG 的页缓存挤掉，症状是"数据库变慢，但看起来像后端慢" —— 极难定位。
+# 部署方按机器规格用 JAVA_OPTS 覆盖即可（compose 里已透传同名环境变量）。
+ENV JAVA_OPTS="-Xmx2g -XX:+UseG1GC"
+# 用 exec 让 java 成为 PID 1：容器 stop 时 SIGTERM 能直接送达 JVM，
+# 走正常关闭（Spring 的优雅停机、连接池释放），而不是等到宽限期被 SIGKILL。
+ENTRYPOINT ["sh", "-c", "exec java $JAVA_OPTS -jar app.jar"]
