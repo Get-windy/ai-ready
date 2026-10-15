@@ -170,7 +170,7 @@ class TenantSyncOrchestrator:
             master_result: Optional[Dict[str, Any]] = None
             if bill_types is None:
                 try:
-                    master_result = await self.sync_master(config_id)
+                    master_result = await self.sync_master(config_id, trigger_type=trigger_type)
                     logger.info("基础资料先行同步完成: {}", master_result.get("results"))
                 except Exception as e:      # noqa: BLE001
                     # 资料失败**不阻断**单据同步：能落的先落，资料下次再补。
@@ -198,6 +198,7 @@ class TenantSyncOrchestrator:
         self,
         config_id: int,
         kinds: Optional[List[str]] = None,
+        trigger_type: str = "manual",
     ) -> Dict[str, Any]:
         """
         执行**基础资料**同步（商品/客户/供应商/仓库/银行账户/分类/标签/等级/价格关联）
@@ -242,14 +243,26 @@ class TenantSyncOrchestrator:
         )
         try:
             await source.authenticate()
-            client = getattr(source, "_api_client", None)
+            client = getattr(source, "client", None)
             if client is None:
                 return {"configId": config_id, "success": False,
                         "message": "该数据源未实现基础资料同步", "results": {}}
             # phase 决定 MASTER_ABSOLUTE_KINDS（库存/资金/往来余额）放不放行 ——
             # 阶段二起它们会被跳过，见 run_master_sync 的说明与 core/db.py 的权威方口径。
+            # 台账上下文：基础资料阶段也要能被「同步历史」看见 —— 原先**一条都不记**，
+            # 用户点完「立即同步」去翻历史是空的，分不清"没启动"还是"正在跑"（2026-10-16）。
+            master_history_ctx = {
+                "tenant_id": tenant_id,
+                "config_id": config_id,
+                "config_name": config.get("display_name") or config.get("source_type"),
+                "source_type": config.get("source_type"),
+                "trigger_type": trigger_type,
+                # 基础资料每次都整档拉取，没有增量口径
+                "sync_type": "full",
+            }
             results = await run_master_sync(client, settings.db_url_sync, tenant_id, kinds,
-                                            phase=config.get("phase"))
+                                            phase=config.get("phase"),
+                                            history_ctx=master_history_ctx)
             # 基础资料也是批量写入（run_master_sync 内部多次 commit），统计会陈旧；
             # 按本次**真的写过**的表刷新一次（跳过"跳过"=被权威方闸门拦下、没写）。
             master_tables: set = set()

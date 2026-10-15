@@ -2079,9 +2079,83 @@ async def _sync_accounting_period(client, cur, conn, tenant_id: int) -> str:
 # 入口
 # ══════════════════════════════════════════════════════════════════
 
+# ==================== 基础资料阶段的同步台账 ====================
+#
+# 为什么基础资料也要落台账（2026-10-16 用户要求）：
+#   一次全量同步**先跑基础资料**（商品/客户/供应商/科目/等级价…，实测要好几分钟），
+#   而这一段原先**一条台账都不写** —— 台账只在按单据类型拉取时才落行。于是用户点完
+#   「立即同步」去翻「同步历史」是空的，分不清"没启动"还是"正在跑"。
+#
+# 粒度：**每个 kind 一行**，`bill_type = master:<kind>` —— 与「字段映射」页里的
+#   `master:<kind>` 分组同名同粒度（见 adapters/sources/__init__.py 的「资料数据」组），
+#   所以"哪一类资料出问题"能直接对着映射页看。
+#
+# 计数列从各 kind 的结果描述里取。⚠️ 这是**best-effort**：各 _sync_* 只回一句中文描述，
+#   没有结构化计数可拿；取不到就留空（NULL），绝不因为解析不出来而报错 —— 台账是旁路观测，
+#   不该反过来影响同步本身。
+_MASTER_COUNT_PATTERNS = (
+    ("source_total", re.compile(r"源\s*(\d+)")),
+    ("records_synced", re.compile(r"写入\s*(\d+)")),
+    ("records_skipped", re.compile(r"跳过\s*(\d+)")),
+    ("records_failed", re.compile(r"失败\s*(\d+)")),
+)
+
+
+def _master_row_status(msg: str) -> str:
+    """结果描述 → 台账状态。前缀判据与 orchestrator 的 failed 统计同一口径。"""
+    text = (msg or "").strip()
+    if text.startswith("失败"):
+        return "failed"
+    if text.startswith("跳过"):
+        # 权威方闸门拦下（库存/资金/往来余额在阶段二起不允许被旧系统覆盖）—— 是"没做"，不是"做坏了"
+        return "skipped"
+    m = _MASTER_COUNT_PATTERNS[3][1].search(text)
+    if m and int(m.group(1)) > 0:
+        return "partial"
+    return "success"
+
+
+def _history_start(cur, conn, ctx: Dict[str, Any], kind: str) -> Optional[int]:
+    """给某个 kind 开一条 running 台账；ctx 为空（独立跑脚本）时返回 None 不记账。"""
+    if not ctx:
+        return None
+    cur.execute(
+        "INSERT INTO sync_history (tenant_id, config_id, config_name, source_type, sync_direction, "
+        "sync_type, bill_type, status, start_time, last_activity_at, trigger_type, create_time) "
+        "VALUES (%s, %s, %s, %s, 'inbound', %s, %s, 'running', NOW(), NOW(), %s, NOW()) RETURNING id",
+        (ctx.get("tenant_id"), ctx.get("config_id"), ctx.get("config_name"), ctx.get("source_type"),
+         ctx.get("sync_type") or "full", "master:%s" % kind, ctx.get("trigger_type") or "manual"))
+    log_id = cur.fetchone()[0]
+    # ⚠️ 必须**立刻提交**：紧接着的 _sync_* 出错时会 conn.rollback()，
+    # 不提交的话这条 running 行会跟着一起消失，"跑失败了却查不到任何记录"。
+    conn.commit()
+    return log_id
+
+
+def _history_finish(cur, conn, log_id: Optional[int], msg: str) -> None:
+    """收尾某条台账：状态 + 计数 + （失败/跳过时的）原因。"""
+    if log_id is None:
+        return
+    counts: Dict[str, Optional[int]] = {}
+    for col, pattern in _MASTER_COUNT_PATTERNS:
+        m = pattern.search(msg or "")
+        counts[col] = int(m.group(1)) if m else None
+    status = _master_row_status(msg)
+    cur.execute(
+        "UPDATE sync_history SET status = %s, end_time = NOW(), "
+        "duration_ms = EXTRACT(EPOCH FROM (NOW() - start_time))::bigint, "
+        "source_total = %s, records_synced = %s, records_skipped = %s, records_failed = %s, "
+        "error_message = %s, last_activity_at = NOW() WHERE id = %s",
+        (status, counts["source_total"], counts["records_synced"], counts["records_skipped"],
+         counts["records_failed"],
+         ((msg or "")[:400] if status in ("failed", "skipped") else None), log_id))
+    conn.commit()
+
+
 async def run_master_sync(client, db_dsn: str, tenant_id: int,
                           kinds: Optional[List[str]] = None,
-                          phase: Optional[str] = None) -> Dict[str, str]:
+                          phase: Optional[str] = None,
+                          history_ctx: Optional[Dict[str, Any]] = None) -> Dict[str, str]:
     """
     执行基础资料同步。
 
@@ -2093,6 +2167,9 @@ async def run_master_sync(client, db_dsn: str, tenant_id: int,
         phase:     系统切换阶段（见 core/db.py 的 PHASES）。**决定 MASTER_ABSOLUTE_KINDS
                    那三项放不放行** —— 阶段二/三下它们会拿旧系统的不准数字覆盖本系统的
                    准数字，必须跳过。缺省（None）按阶段一处理，即行为与改造前一致。
+        history_ctx: 写同步台账要的上下文（config_id / config_name / source_type /
+                   trigger_type / sync_type）。**不传就不记账** —— 便于单跑脚本、
+                   测试等场景不污染台账。
 
     Returns:
         {kind: 结果描述}
@@ -2106,10 +2183,14 @@ async def run_master_sync(client, db_dsn: str, tenant_id: int,
     results: Dict[str, str] = {}
     conn = psycopg2.connect(db_dsn)
     cur = conn.cursor()
+    ctx: Dict[str, Any] = dict(history_ctx) if history_ctx else {}
+    if ctx:
+        ctx.setdefault("tenant_id", tenant_id)
     try:
         for kind in kinds:
             if kind not in SOURCES:
                 continue
+            log_id = _history_start(cur, conn, ctx, kind)
             # 权威方闸门：不是"某类档案要不要同步"，而是"本系统的存量数字要不要被源覆盖"。
             # 跳过时必须**如实报出来**（写进 results 并打 WARN），否则租户会以为库存资金也同步过了。
             if kind in MASTER_ABSOLUTE_KINDS and not absolute_write_allowed:
@@ -2118,6 +2199,7 @@ async def run_master_sync(client, db_dsn: str, tenant_id: int,
                     "不允许用旧系统的绝对量覆盖"
                 )
                 logger.warning("基础资料同步跳过 {}：阶段={} 不允许绝对量覆盖", kind, phase)
+                _history_finish(cur, conn, log_id, results[kind])
                 continue
             try:
                 if kind == "category":
@@ -2158,6 +2240,7 @@ async def run_master_sync(client, db_dsn: str, tenant_id: int,
                 conn.rollback()
                 results[kind] = f"失败: {str(e).splitlines()[0][:150]}"
                 logger.warning("资料同步 {} 失败: {}", kind, str(e).splitlines()[0][:150])
+            _history_finish(cur, conn, log_id, results[kind])
     finally:
         cur.close()
         conn.close()

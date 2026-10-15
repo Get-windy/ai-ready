@@ -341,7 +341,29 @@ public class SyncConfigServiceImpl implements SyncConfigService {
             }
             Map<String, Object> body = objectMapper.readValue(response.body(), Map.class);
             Object active = body.get("active");
-            return active instanceof List ? (List<Map<String, Object>>) active : List.of();
+            if (!(active instanceof List<?> list)) {
+                return List.of();
+            }
+            List<Map<String, Object>> out = new ArrayList<>();
+            for (Object row : list) {
+                if (!(row instanceof Map<?, ?> m)) {
+                    continue;
+                }
+                Map<String, Object> item = new LinkedHashMap<>((Map<String, Object>) m);
+                // ⚠️ `configId` / `tenantId` 必须转成**字符串**再下发：引擎回的是 JSON number，
+                // 而它们是 61 位雪花号 —— 前端按 number 收会被 double 截断
+                // （2110643315765403650 → …400），于是 `String(a.configId) !== String(cfg.id)`
+                // 这类比较**永远不相等**：既认不出"正在跑的是我自己这条配置"，
+                // 又会把"我自己在跑"误报成"别的租户在跑"（同 SyncDataSourceConfig#tenantId 那处的坑）。
+                for (String key : List.of("configId", "tenantId")) {
+                    Object v = item.get(key);
+                    if (v != null) {
+                        item.put(key, String.valueOf(v));
+                    }
+                }
+                out.add(item);
+            }
+            return out;
         } catch (Exception e) {
             // 查不到就当"没有别人在跑"：这只是个提示，不该因为它失败而挡住用户开同步
             log.debug("查询引擎活跃同步失败（按无处理）: {}", e.getMessage());

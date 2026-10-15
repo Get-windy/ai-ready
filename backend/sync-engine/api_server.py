@@ -247,7 +247,8 @@ async def trigger_master_sync(request: web.Request) -> web.Response:
 
     orchestrator = TenantSyncOrchestrator()
     try:
-        result = await orchestrator.sync_master(int(config_id), body.get("kinds"))
+        result = await orchestrator.sync_master(int(config_id), body.get("kinds"),
+                                                trigger_type="manual")
     except Exception as e:                            # noqa: BLE001
         logger.exception("基础资料同步失败")
         return web.json_response({"success": False, "message": str(e)}, status=500)

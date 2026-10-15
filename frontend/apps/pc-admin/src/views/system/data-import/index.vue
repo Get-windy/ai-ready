@@ -816,22 +816,32 @@
                     -->
                     <template v-if="column.key === 'action'">
                       <a-space v-if="record.status !== 'running'">
-                        <a-button
-                          type="link"
-                          size="small"
-                          :loading="historyBusyId === record.id"
-                          @click="retryHistoryRow(record)"
-                        >
-                          {{ retryRowLabel(record) }}
-                        </a-button>
-                        <a-button
-                          type="link"
-                          size="small"
-                          :loading="verifyRowId === record.id"
-                          @click="verifyHistoryRow(record)"
-                        >
-                          核对总数
-                        </a-button>
+                        <!-- 基础资料行（bill_type = master:<kind>）不给这两个按钮：
+                             它们走的是**按单据类型**的通道（`billTypes=<code>`），拿
+                             `master:goods` 去触发只会被判成未知单据类型；「核对总数」更是
+                             只有单据适配器支持。整档资料重跑请用上方的「立即同步」（基础资料先行）。 -->
+                        <template v-if="!isMasterHistoryRow(record)">
+                          <a-button
+                            type="link"
+                            size="small"
+                            :loading="historyBusyId === record.id"
+                            @click="retryHistoryRow(record)"
+                          >
+                            {{ retryRowLabel(record) }}
+                          </a-button>
+                          <a-button
+                            type="link"
+                            size="small"
+                            :loading="verifyRowId === record.id"
+                            @click="verifyHistoryRow(record)"
+                          >
+                            核对总数
+                          </a-button>
+                        </template>
+                        <span
+                          v-else
+                          style="color: #8c8c8c"
+                        >基础资料整档同步，随「立即同步」重跑</span>
                       </a-space>
                       <span
                         v-else
@@ -1604,7 +1614,17 @@ const localFieldOptions = computed(() => {
       { value: 'remark', label: '备注' },
     ]
   }
-  return []
+  // 基础资料（bill_type = `master:<kind>`，如 master:goods）**没有**可选的本地下拉 ——
+  // 上面的硬编码分支只覆盖单据类型，走到这里恒为 []，而单元格是 a-select（不能自由输入）
+  // ⇒ 「本地字段」根本选不了，表现为"字段映射页维护不了基础资料"（2026-10-16 用户实报）。
+  // 这里改成**从该类型已登记的映射行派生**：那些 targetField 就是这张目标表真实接收的列
+  // （真源在 sync_field_mapping），不硬编码 25 类资料的字段清单。
+  const known = new Map<string, string>()
+  for (const row of mappingRows.value) {
+    const f = (row as any).targetField
+    if (f && !known.has(f)) known.set(f, (row as any).targetLabel || f)
+  }
+  return Array.from(known, ([value, label]) => ({ value, label }))
 })
 
 // 外链字段选项（示例，实际应从API获取）
@@ -1832,6 +1852,16 @@ const MASTER_TYPE_LABELS: Record<string, string> = {
   'master:tag': '商品标签',
   'master:partygrade': '往来等级关联',
   'master:contact': '联系人',
+  // 与引擎 MASTER_ORDER 对齐：下面这几个原先漏了，台账里会显示成 `master:clerk` 这种代号
+  'master:clerk': '职员',
+  'master:partycategory': '往来单位分类',
+  'master:partyopenrecv': '期初应收',
+  'master:partyopenpay': '期初应付',
+}
+
+/** 这一行是不是「基础资料阶段」记的台账（bill_type = master:<kind>） */
+function isMasterHistoryRow(record: any): boolean {
+  return String(record?.billType || '').startsWith('master:')
 }
 
 function billTypeName(sourceType: string, code: string): string {

@@ -113,7 +113,14 @@ class QL361SourceAdapter(SourceAdapter):
         return self._auth
 
     @property
-    def _api_client(self) -> QLAPIClient:
+    def client(self) -> QLAPIClient:
+        """对外暴露的 QLAPIClient（**公开**属性）。
+
+        ⚠️ 名字必须与调用方一致：核对总数（api_server 的 verify_counts）按 `client` 取，
+        而这里原先只有私有的 `_api_client` ⇒ `getattr(source, "client", None)` 恒为 None
+        ⇒ 任何单据点「核对总数」都报「该数据源适配器不支持核对（没有 client）」
+        （2026-10-16 用户实报，采购订单 504）。统一成一个公开名字，别再拆成两个。
+        """
         if self._client is None:
             self._client = QLAPIClient(self._auth_manager)
         return self._client
@@ -169,7 +176,7 @@ class QL361SourceAdapter(SourceAdapter):
             bill_type, page, page_size, last_sync,
         )
 
-        result = await self._api_client.get_bill_list(
+        result = await self.client.get_bill_list(
             billtype=billtype_code,
             page=page,
             page_size=page_size,
@@ -201,7 +208,7 @@ class QL361SourceAdapter(SourceAdapter):
             condition["begindate"] = last_sync.strftime("%Y-%m-%d %H:%M:%S")
             condition["enddate"] = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
 
-        result = await self._api_client.call(
+        result = await self.client.call(
             "cc.erp.bll.report.reportmanager.getdatalist",
             {
                 "reportparam": {"pagerow": page_size, "pagenumber": page},
@@ -287,7 +294,7 @@ class QL361SourceAdapter(SourceAdapter):
             logger.warning("无效的参数: bill_type={}, bill_id={}", bill_type, bill_id)
             return None
 
-        return await self._api_client.get_bill_detail(bt, bid)
+        return await self.client.get_bill_detail(bt, bid)
 
     async def close(self) -> None:
         """释放资源"""
