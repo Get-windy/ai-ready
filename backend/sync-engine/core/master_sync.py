@@ -2253,6 +2253,80 @@ async def run_master_sync(client, db_dsn: str, tenant_id: int,
                 logger.warning("资料同步 {} 失败: {}", kind, str(e).splitlines()[0][:150])
             _history_finish(cur, conn, log_id, results[kind])
     finally:
+        if "goods" in results:
+            await _localize_master_images(tenant_id)
         cur.close()
         conn.close()
     return results
+
+
+
+async def _localize_master_images(tenant_id: int) -> None:
+    """
+    把**商品主档里还是外链**的图片下载到本地并关联（用户口径 2026-10-16：
+    「外链同步的图片应该同步的时候下载到本地再关联」）。
+
+    为什么必须单独做一次：图片本地化原先只接在**单据**的导入路径上
+    （`adapters/targets/ai_ready/adapter.py` 的 insert_batch → `_localize_image_columns`），
+    而商品这类基础资料走的是本文件的**裸 SQL upsert** ⇒ 商品图一直是 `img1.ql361.com`
+    的外链。后端的 `ProductServiceImpl.fillProductImage` 只认内部图片地址，遇到外链
+    解析不出图片记录 ⇒ 一律置空 ⇒ **商品页一张图都看不到**（2026-10-16 用户实报）。
+
+    幂等：只取 `image_url LIKE 'http%'` 的行，已本地化的不会被重复下载。
+    """
+    try:
+        import psycopg2                                  # noqa: F401
+        from adapters.targets.ai_ready.adapter import _localize_image_columns
+        from config import settings
+        from core.db import get_session_factory
+        from core.image_localizer import ImageLocalizer
+    except Exception as e:                               # noqa: BLE001
+        logger.warning("图片本地化组件不可用，本次跳过: {}", str(e)[:120])
+        return
+
+    # 待处理清单（只取外链；本地地址 / 空值跳过）
+    try:
+        conn = psycopg2.connect(settings.db_url_sync)
+        cur = conn.cursor()
+        cur.execute(
+            "SELECT id, image_url FROM erp_product "
+            "WHERE tenant_id = %s AND image_url LIKE 'http%%'", (tenant_id,))
+        pending = [(int(r[0]), str(r[1])) for r in cur.fetchall() if r[1]]
+        cur.close()
+        conn.close()
+    except Exception as e:                               # noqa: BLE001
+        logger.warning("取商品外链图片清单失败，本次跳过本地化: {}", str(e)[:120])
+        return
+
+    if not pending:
+        logger.info("商品图片本地化: 没有待处理的外链图")
+        return
+
+    fail = 0
+    async with get_session_factory()() as session:
+        localizer = ImageLocalizer(
+            session,
+            tenant_id=tenant_id,
+            base_path=settings.STORAGE_LOCAL_BASE_PATH,
+            enabled=settings.LOCALIZE_IMAGES,
+            timeout=settings.IMAGE_DOWNLOAD_TIMEOUT,
+            max_bytes=settings.IMAGE_MAX_BYTES,
+        )
+        try:
+            for product_id, url in pending:
+                try:
+                    await _localize_image_columns(
+                        session, {"image_url": url, "product_id": product_id},
+                        localizer, tenant_id, None)
+                except Exception as e:                   # noqa: BLE001
+                    fail += 1
+                    if fail <= 3:
+                        logger.warning("商品图片本地化失败 [{}]: {}", product_id, str(e)[:120])
+            await session.commit()
+            st = localizer.stats or {}
+            logger.info(
+                "商品图片本地化: 待处理 {} 张 / 新下载 {} / 复用 {} / 失败 {} / 跳过 {}",
+                len(pending), st.get("downloaded"), st.get("reused"),
+                st.get("failed"), st.get("skipped"))
+        finally:
+            await localizer.close()
