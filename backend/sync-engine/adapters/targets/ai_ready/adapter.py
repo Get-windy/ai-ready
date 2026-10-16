@@ -812,8 +812,15 @@ class AiReadyTargetAdapter(TargetAdapter):
             param_dict,
         )
         new_id = result.scalar_one_or_none()
+        # ⚠️ 这里原先写的是 `filtered.get(unique_key)` —— 而本方法里根本没有 `unique_key`
+        #    这个变量（键列叫 `key_cols`）⇒ 每次 INSERT 都抛
+        #    `NameError: name 'unique_key' is not defined`。
+        #    更要命的是它发生在 **INSERT 之后**：行已经插进去了、异常却把整行判成失败，
+        #    调用方按失败回滚 ⇒ **所有单据一行都入库不了**；而流水线的汇总统计数的是
+        #    "拉取到的条数"，于是台账显示「601 销售出库单 114239 条成功」，
+        #    实际 erp_sale_outbound 是 0 行（2026-10-16 用户实报「同步了十几万条却看不到」）。
         logger.debug("[upsert-main] INSERT {} {} -> id={}",
-                     table, filtered.get(unique_key), new_id)
+                     table, filtered.get(key_cols[0]) if key_cols else None, new_id)
         return int(new_id) if new_id is not None else 0
 
     @staticmethod
