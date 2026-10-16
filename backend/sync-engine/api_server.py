@@ -63,6 +63,14 @@ def _purgeable_tables(bill_types: list, scope: str = "biz") -> list:
 
 # 最近任务的内存登记表（进程内，重启即清空；持久记录请查 sync_history 表）
 _JOBS: "OrderedDict[str, Dict[str, Any]]" = OrderedDict()
+
+# 本进程内**最后一次作业结束**的时刻（time.monotonic），供空闲自动停机判定；
+# 一次都没跑过时为 None —— 刚被后端拉起来的引擎不能被误停。
+_LAST_JOB_FINISHED_AT: float | None = None
+
+# 「引擎正忙」计数：所有长任务（单据同步 / 基础资料同步 / …）进出都要 ±1，
+# 见 task_begin / task_end。
+_RUNNING_TASKS = 0
 _MAX_JOBS = 200
 
 # 远程停止回调（由 main.py 启动时注入）—— 本模块**不反向 import main**，避免循环依赖。
@@ -246,12 +254,17 @@ async def trigger_master_sync(request: web.Request) -> web.Response:
     from core.orchestrator import TenantSyncOrchestrator
 
     orchestrator = TenantSyncOrchestrator()
+    # 基础资料同步也走 task_begin/end：它不登记在 _JOBS 里，不标记的话
+    # 空闲自动停机会把正在跑的它当成"引擎闲着"掐掉。
+    task_begin()
     try:
         result = await orchestrator.sync_master(int(config_id), body.get("kinds"),
                                                 trigger_type="manual")
     except Exception as e:                            # noqa: BLE001
         logger.exception("基础资料同步失败")
         return web.json_response({"success": False, "message": str(e)}, status=500)
+    finally:
+        task_end()
 
     return web.json_response(result)
 
@@ -268,6 +281,7 @@ async def _run_job(job: Dict[str, Any], sync_type: str,
         max_retries=settings.MAX_RETRIES,
         retry_delay=settings.RETRY_DELAY,
     )
+    task_begin()
     try:
         result = await orchestrator.sync_config(
             config_id=job["configId"],
@@ -290,6 +304,37 @@ async def _run_job(job: Dict[str, Any], sync_type: str,
         job["error"] = str(e)
     finally:
         job["finishedAt"] = datetime.now().isoformat(timespec="seconds")
+        # 清忙标记 + 刷新"最后一次结束时刻"（空闲自动停机据此计时，见 main.idle_autostop）。
+        # 用 time.monotonic 而不是 wall clock：系统时间被调整时不该让"空闲多久"算错。
+        task_end()
+
+
+def task_begin() -> None:
+    """标记一段"引擎正忙"的长任务开始。**所有**长任务都必须包它 —— 只认 `_JOBS` 的话，
+    基础资料这种不走任务表的同步会在跑的过程中被空闲自动停机掐掉。"""
+    global _RUNNING_TASKS
+    _RUNNING_TASKS += 1
+
+
+def task_end() -> None:
+    """长任务结束：清忙标记 + 刷新"最后一次结束时刻"（空闲自动停机据此计时）"""
+    global _RUNNING_TASKS, _LAST_JOB_FINISHED_AT
+    _RUNNING_TASKS = max(0, _RUNNING_TASKS - 1)
+    _LAST_JOB_FINISHED_AT = time.monotonic()
+
+
+def has_running_jobs() -> bool:
+    """当前是否有正在跑的同步（空闲自动停机的闸门之一）"""
+    if _RUNNING_TASKS > 0:
+        return True
+    return any(j.get("status") == "running" for j in _JOBS.values())
+
+
+def seconds_since_last_job() -> float | None:
+    """距上一次任务结束过了多少秒；**本进程一次都没跑过**时返回 None"""
+    if _LAST_JOB_FINISHED_AT is None:
+        return None
+    return time.monotonic() - _LAST_JOB_FINISHED_AT
 
 
 async def get_job(request: web.Request) -> web.Response:

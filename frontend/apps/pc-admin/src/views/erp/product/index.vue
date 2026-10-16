@@ -336,7 +336,7 @@
               size="small"
               @click="handleToggleStatus(record)"
             >
-              {{ record.status === 'ENABLED' ? '停用' : '启用' }}
+              {{ isProductEnabled(record) ? '停用' : '启用' }}
             </a-button>
             <a-dropdown>
               <a-button
@@ -1010,8 +1010,23 @@ function handleCopy(record: any) {
 }
 
 // ── 状态 / 删除 ──
+
+/**
+ * 商品是否启用。
+ *
+ * ⚠️ `erp_product.status` 的**存储口径是 '1'/'0'**（读侧 ProductServiceImpl 就是这么拼
+ * `p.status = '1'` 的，其注释亦明确「存的是 '1'/'0'」）；ENABLED/DISABLED 是**接口口径**
+ * —— 筛选与改状态时发给后端的值仍是它，由后端翻译。
+ * 这里原先只认 'ENABLED'，于是任何存 '1' 的行（本系统自己新增的、以及 2026-10-16 归一后
+ * 的全部行）都会把按钮文案判反。两种写法都认，避免新旧数据混存时显示错。
+ */
+function isProductEnabled(record: any): boolean {
+  const s = String(record?.status ?? '')
+  return s === '1' || s.toUpperCase() === 'ENABLED'
+}
+
 function handleToggleStatus(record: any) {
-  const target = record.status === 'ENABLED' ? 'DISABLED' : 'ENABLED'
+  const target = isProductEnabled(record) ? 'DISABLED' : 'ENABLED'
   Modal.confirm({
     title: '确认',
     content: `确定要${target === 'ENABLED' ? '启用' : '停用'}商品「${record.productName}」吗？`,

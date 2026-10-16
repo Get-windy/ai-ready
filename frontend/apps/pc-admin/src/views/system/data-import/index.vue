@@ -1956,9 +1956,7 @@ function showCreateConfig() {
   // 默认选中第一个可用来源，并**全选**其支持的单据类型（理由见 onSourceChange）
   const first = sourceDetails.value[0]
   configForm.sourceType = first?.systemCode || ''
-  selectedBillTypes.value = ((first?.billTypes as any[]) || [])
-    .map((b: any) => String(b.code))
-    .filter((c: string) => c !== '905')
+  selectedBillTypes.value = ((first?.billTypes as any[]) || []).map((b: any) => String(b.code))
   configDrawerVisible.value = true
   loadMappedBillTypeCount()
   loadMappingProfiles()
@@ -2009,14 +2007,14 @@ function closeConfigDrawer() {
 
 function onSourceChange(value: string) {
   if (!configForm.displayName) configForm.displayName = getSystemName(value)
-  // 默认**全选**：产品口径是「配置好同步账号密码就能完整同步」，让用户再去逐个补勾
-  // 是反的。905 计工凭证除外 —— 它在引擎里是占位映射（写进 erp_purchase_order），
-  // 勾上只会往采购订单灌脏数据。
+  // 默认**全选**：产品口径是「配置好同步账号密码就能完整同步」，让用户再去逐个补勾是反的。
+  // ⚠️ 曾经把 905（会计凭证）从这里排除，理由写的是"它在引擎里是占位映射（写进
+  // erp_purchase_order）" —— 那个理由**已经过期**：905 早已接到真实表 `finance_voucher`
+  // /`finance_voucher_item`（见 ql361_mapping 的 BILL_TYPE_TABLE_MAPPING 与 Java 侧注释）。
+  // 后果很隐蔽：用户勾上 905 保存后，**下一次一选平台就被这里悄悄去掉**，
+  // 表现为「勾了会计凭证却不同步」（2026-10-16 用户实报）。
   const src = sourceDetails.value.find((s: any) => s.systemCode === value)
-  const codes = ((src?.billTypes as any[]) || [])
-    .map((b: any) => String(b.code))
-    .filter((c: string) => c !== '905')
-  selectedBillTypes.value = codes
+  selectedBillTypes.value = ((src?.billTypes as any[]) || []).map((b: any) => String(b.code))
   // 连接地址：给出**该来源的建议值**（来自引擎注册表），但不覆盖租户已经填过的内容。
   // 用户口径是"由租户自己配置"，所以这里只做"帮一个忙"，不做"替你决定"。
   if (!configForm.baseUrl && src?.defaultBaseUrl) {

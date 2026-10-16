@@ -172,7 +172,44 @@ async def run_daemon() -> None:
                 _handle_stop()
                 return
 
+    async def idle_autostop() -> None:
+        """
+        **同步跑完就停引擎** —— 外链同步按需使用、用完就停（用户口径 2026-10-16）。
+
+        为什么要有：原先只有「手动点停止」与「平台停了连带停」两条停机路径，同步跑完引擎
+        会一直挂着 ⇒ 用户看到「同步完成了它不自动停止」。引擎常驻没有意义：它是被后端
+        按需拉起来的，下一次同步时后端会再热启动它（SyncEngineLauncher#ensureRunning）。
+
+        三道闸，缺一不可，否则会误停：
+          ① 本进程**至少跑完过一次作业**（刚被拉起、触发请求还在路上的不能停）；
+          ② 当前没有正在跑的作业，且距上次结束已超过宽限期
+             （`SYNC_IDLE_TIMEOUT_SECONDS`，默认 120s —— 给"用户马上又点一次"留余量）；
+          ③ **没有任何配置开着定时同步** —— 调度器注册了 cron 作业时不能停，
+             否则等于把租户的定时同步静默关掉（`_registered` 非空即有此情况）。
+        """
+        from api_server import has_running_jobs, seconds_since_last_job
+
+        grace = int(os.environ.get("SYNC_IDLE_TIMEOUT_SECONDS", "120"))
+        while not stop_event.is_set():
+            try:
+                await asyncio.wait_for(stop_event.wait(), timeout=15)
+                return                      # 收到停止信号，正常退出
+            except asyncio.TimeoutError:
+                pass
+            if scheduler._registered:        # 有定时作业 ⇒ 引擎必须活着
+                continue
+            if has_running_jobs():
+                continue
+            idle = seconds_since_last_job()
+            if idle is None or idle < grace:
+                continue                     # 还没跑过作业，或刚跑完还在宽限期内
+            logger.info("同步已空闲 {:.0f}s（>{}s）且无定时作业，引擎自动退出（按需使用）",
+                        idle, grace)
+            _handle_stop()
+            return
+
     watchdog_task = asyncio.create_task(backend_watchdog())
+    autostop_task = asyncio.create_task(idle_autostop())
 
     try:
         # 先把上一轮进程遗留的「进行中」日志标成失败 —— 否则同步历史会一直显示"执行中"，

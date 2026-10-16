@@ -638,6 +638,13 @@ async def _sync_simple(client, cur, conn, kind: str, tenant_id: int) -> str:
                 data["status"] = 1
         if kind == "tag" and "status" in cols:
             data["status"] = int(row.get("status") or 1)
+        # 商品：**必须显式写 status**。`erp_product.status` 的列默认是 `'ENABLED'`，
+        # 而读侧（ProductServiceImpl 的查询）按 `status = '1'` 过滤 —— 不写就落成 'ENABLED'，
+        # 于是「商品列表默认只查已启用」把它全部滤掉：**商品页一行都看不到**，
+        # 而商品价格页没有 status 谓词、照常显示（2026-10-16 用户实报）。
+        # 全站口径是 '1'/'0'（同文件 :605 的 customer/supplier/logistics 也是写 1）。
+        if kind == "goods" and "status" in cols:
+            data["status"] = 1
         # 往来单位的「默认经手人」：源侧给的是**名字**（`defaultcfullname`，已映射到
         # `default_handler_name`），而 `default_handler_id` 要指到 hr_employee。
         # 用户口径（2026-10-15）：「先同步员工，再同步其他基础资料，因为基础资料尤其是

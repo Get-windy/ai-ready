@@ -114,9 +114,12 @@ public interface ProductLocationMapper extends BaseMapper<ProductLocation> {
         + "      OR (CAST(#{hasBarcodeStatus} AS INTEGER) = 1 AND COALESCE(p.barcode, '') = '')"
         + "      OR (CAST(#{hasBarcodeStatus} AS INTEGER) = 2 AND COALESCE(p.barcode, '') != ''))"
         + " AND (CAST(#{shelfStatus} AS INTEGER) IS NULL OR p.mall_shelf_status = CAST(#{shelfStatus} AS INTEGER))"
+        // ⚠️ `erp_product.status` 的存储口径是 **'1'/'0'**，不是 ENABLED/DISABLED ——
+        // 这里原先拿 'ENABLED' 去比，只有"同步进来、落成列默认值 ENABLED"的行能命中，
+        // 本系统自己新增的商品（存 '1'）反而永远筛不到（2026-10-16 随商品页口径归一时订正）。
         + " AND (CAST(#{showStop} AS INTEGER) IS NULL"
-        + "      OR (CAST(#{showStop} AS INTEGER) = 2 AND p.status = 'ENABLED')"
-        + "      OR (CAST(#{showStop} AS INTEGER) = 1 AND p.status = 'DISABLED'))"
+        + "      OR (CAST(#{showStop} AS INTEGER) = 2 AND p.status = '1')"
+        + "      OR (CAST(#{showStop} AS INTEGER) = 1 AND p.status = '0'))"
         + " AND (CAST(#{onlyUnsettedGoods} AS BOOLEAN) IS NOT TRUE OR po.bind_id IS NULL)"
         + " AND (CAST(#{onlyStockGoods} AS BOOLEAN) IS NOT TRUE OR COALESCE(st.qty, 0) > 0)";
 
