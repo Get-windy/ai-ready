@@ -400,9 +400,11 @@ const searchForm = reactive({
   shelfStatus: -1 as number,
   status: 'ENABLED' as string,
   createTimeOp: '>=' as string,
-  // 默认近 7 天：不带日期会全表扫
-  // 日期默认口径统一：subtract(7) → subtract(6)（含今日共 7 天）
-  createTimeStart: dayjs().subtract(6, 'day') as any,
+  // ⚠️ 资料类列表**默认看全部**，不预填日期（用户口径 2026-10-16）：
+  // 「商品/客户/供应商这类资料列表默认只显示一周内新增的不合逻辑，默认应当是全部；
+  //   要查某个时段由用户自己选时间段」。原先预填近 7 天的理由是"不带日期会全表扫"，
+  // 那是拿「默认看不见数据」换「性能」—— 资料的 create_time 是导入时刻。
+  createTimeStart: undefined as any,
   purchaseDateOp: '>=' as string,
   purchaseDateStart: null as any,
 })

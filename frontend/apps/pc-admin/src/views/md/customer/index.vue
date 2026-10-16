@@ -1384,11 +1384,14 @@ const gradeOptions = ref<Array<{ label: string; value: string }>>([])
 const allQuery = reactive({
   keyword: '',
   address: '',
-  // 默认近 7 天：不带日期会全表扫
-  // 日期默认口径统一：subtract(7) → subtract(6)（含今日共 7 天）
-  createTimeStart: dayjs().subtract(6, 'day').format('YYYY-MM-DD') as any,
-  // 默认近 7 天：不带日期会全表扫
-  createTimeEnd: dayjs().format('YYYY-MM-DD') as any,
+  // ⚠️ 资料类列表**默认看全部**，不预填日期（用户口径 2026-10-16）：
+  // 「商品/客户/供应商这类资料列表默认只显示一周内新增的不合逻辑，默认应当是全部；
+  //   要查某个时段由用户自己选时间段」。
+  // 原先预填近 7 天的理由是"不带日期会全表扫" —— 那是拿「默认看不见数据」换「性能」：
+  // 资料的 create_time 是**导入时刻**，上周建的客户今天一开页面就"没了"。
+  // 资料表是几千行量级、查询已分页，去掉默认区间没有实际压力。
+  createTimeStart: undefined as any,
+  createTimeEnd: undefined as any,
   lastTradeStart: undefined as any,
   lastTradeEnd: undefined as any,
   settleType: '' as string | undefined,
