@@ -1,8 +1,11 @@
 package cn.aiedge.erp.stock.service.impl;
 
+import cn.aiedge.base.service.SysConfigService;
 import cn.aiedge.common.exception.BusinessException;
+import cn.aiedge.erp.batchsn.service.ProductFeatureValidator;
 import cn.aiedge.erp.stock.dto.BatchPriceUpdateDTO;
 import cn.aiedge.erp.stock.entity.Product;
+import cn.aiedge.erp.stock.enums.InventoryModeDefaults;
 import cn.aiedge.erp.stock.entity.ProductCategory;
 import cn.aiedge.erp.stock.entity.ProductGradePrice;
 import cn.aiedge.erp.stock.entity.ProductUnit;
@@ -54,6 +57,10 @@ public class ProductServiceImpl extends ServiceImpl<ProductMapper, Product> impl
     private final cn.aiedge.erp.stock.service.ProductImageStorageService productImageStorageService;
     /** 审计 E3：删除前的引用检查需要按 information_schema 动态拼查引用表，走原生 SQL */
     private final org.springframework.jdbc.core.JdbcTemplate jdbcTemplate;
+    /** 租户配置：inventory.mode 作为「新建商品」的默认特性来源（不回溯存量商品） */
+    private final SysConfigService sysConfigService;
+    /** 商品特性守卫：关闭批次/序列号特性前检查是否还有存量库存 */
+    private final ProductFeatureValidator productFeatureValidator;
 
     @Override
     public List<Product> getProductList() {
@@ -575,6 +582,11 @@ public class ProductServiceImpl extends ServiceImpl<ProductMapper, Product> impl
         if (product.getProductType() == null) {
             product.setProductType("SINGLE");
         }
+        // 租户「库存管理模式」只作为**新建商品**的默认特性来源：
+        // 仅在三个开关为 null 时填充，显式传值（含显式 0）一律尊重；
+        // update 路径不调用本方法，因此绝不回溯修改存量商品。
+        // 非法/空配置由 InventoryModeDefaults 退化为 SKU 并记录 warning。
+        InventoryModeDefaults.apply(product, sysConfigService.getValue("inventory.mode", "SKU"));
         // 货号为空时按对标规则自动生成 SP + 时间戳36进制大写
         if (!StringUtils.hasText(product.getProductCodeAlias())) {
             product.setProductCodeAlias("SP" + Long.toString(System.currentTimeMillis(), 36).toUpperCase());
@@ -630,6 +642,14 @@ public class ProductServiceImpl extends ServiceImpl<ProductMapper, Product> impl
     @Override
     @Transactional(rollbackFor = Exception.class)
     public boolean updateProduct(Product product) {
+        // 中途关闭特性守卫（2026-10-16）：
+        // 旧记录仍开着批次/序列号管理、本次明确传 0 时，若还有批次可用量或活跃序列号，
+        // 拒绝关闭，避免"特性已关、批次账/序列号仍在"的孤儿数据。
+        // 只比较非 null 的新值（未传 = 不修改）；旧 0 → 新 1 一律允许，不回溯。
+        if (product != null && product.getId() != null) {
+            Product before = getById(product.getId());
+            productFeatureValidator.assertCanDisableFeatures(before, product);
+        }
         return updateById(product);
     }
 

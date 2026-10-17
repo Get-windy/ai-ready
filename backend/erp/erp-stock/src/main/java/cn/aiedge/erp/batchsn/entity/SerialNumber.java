@@ -146,7 +146,28 @@ public class SerialNumber {
      */
     @TableField("sale_order_no")
     private String saleOrderNo;
-    
+
+    /**
+     * 来源类型：PURCHASE_INBOUND-采购入库, SALE_OUTBOUND-销售出库（V11.648.0）
+     */
+    @TableField("source_type")
+    private String sourceType;
+
+    /**
+     * 来源单据 ID（入库单 / 出库单主键，V11.648.0）
+     */
+    @TableField("source_id")
+    private Long sourceId;
+
+    /**
+     * 来源明细行 ID（erp_*_item 主键，V11.648.0）
+     *
+     * <p>入库幂等键：(source_type, source_id, source_item_id, serial_no)；
+     * 出库时该字段会更新为销售出库明细行，作为「这一件是哪一行卖出去的」的追溯口径。</p>
+     */
+    @TableField("source_item_id")
+    private Long sourceItemId;
+
     /**
      * 质量状态: NORMAL-正常, DEFECTIVE-不合格, UNDER_REPAIR-维修中
      */

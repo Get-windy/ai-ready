@@ -2,6 +2,10 @@ package cn.aiedge.erp.purchase.inbound.service.impl;
 
 import cn.aiedge.base.config.MyBatisPlusConfig;
 import cn.aiedge.common.event.InventoryChangeEvent;
+import cn.aiedge.erp.batchsn.service.ProductFeatureValidator;
+import cn.aiedge.erp.batchsn.service.SerialCaptureCommand;
+import cn.aiedge.erp.batchsn.service.SerialCaptureService;
+import cn.aiedge.erp.stock.entity.Product;
 import cn.aiedge.common.exception.BusinessException;
 import cn.aiedge.erp.purchase.entity.PurchaseOrder;
 import cn.aiedge.erp.purchase.entity.PurchaseOrderItem;
@@ -51,6 +55,16 @@ public class PurchaseInboundServiceImpl extends ServiceImpl<PurchaseInboundMappe
     private final PurchaseOrderMapper purchaseOrderMapper;
     private final PurchaseOrderItemMapper purchaseOrderItemMapper;
     private final InboundNameLookupMapper nameLookupMapper;
+    /** 商品批次/效期特性校验（正向入库；取消回冲不校验）。 */
+    private final ProductFeatureValidator productFeatureValidator;
+
+    /**
+     * 序列号采集（采购入库登记）。
+     *
+     * <p>只在正向确认入库时调用；取消/回冲路径 {@code reverseStock} 刻意不处理序列号
+     * （保持现状），否则历史单据会因序列号状态已变化而取消失败。</p>
+     */
+    private final SerialCaptureService serialCaptureService;
 
     /** Excel 导入：名称 → 主数据主键 的回查 */
     private final cn.aiedge.erp.purchase.mapper.PurchaseImportLookupMapper importLookupMapper;
@@ -608,6 +622,13 @@ public class PurchaseInboundServiceImpl extends ServiceImpl<PurchaseInboundMappe
     @Override
     @Transactional(rollbackFor = Exception.class)
     public PurchaseInbound confirmWarehouse(Long inboundId, Long confirmerId) {
+        return confirmWarehouse(inboundId, confirmerId, null);
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public PurchaseInbound confirmWarehouse(Long inboundId, Long confirmerId,
+                                            List<PurchaseInboundItem> serialPayload) {
         PurchaseInbound inbound = getById(inboundId);
         if (inbound == null) {
             throw new RuntimeException("入库单不存在");
@@ -638,7 +659,8 @@ public class PurchaseInboundServiceImpl extends ServiceImpl<PurchaseInboundMappe
         inbound.setWarehouseConfirmedBy(confirmerId);
         inbound.setWarehouseConfirmedTime(LocalDateTime.now());
         updateById(inbound);
-        updateStock(inboundId);
+        // 库存事件与序列号登记在同一事务：序列号校验失败会连同上面的状态变更、库存事件一起回滚。
+        updateStock(inboundId, serialPayload);
         // 与 updateStock 同源：确认入库即回写源采购订单的已收数量（取消时 reverseStock 对称回冲）
         writeBackOrderReceivedQuantity(inboundId, false);
 
@@ -814,15 +836,30 @@ public class PurchaseInboundServiceImpl extends ServiceImpl<PurchaseInboundMappe
     @Override
     @Transactional(rollbackFor = Exception.class)
     public void updateStock(Long inboundId) {
+        updateStock(inboundId, null);
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public void updateStock(Long inboundId, List<PurchaseInboundItem> serialPayload) {
         List<PurchaseInboundItem> items = getItems(inboundId);
+        // 明细表没有 serial_no 列：把确认入库请求携带的序列号按明细行合并回来。
+        mergeSerialNos(items, serialPayload);
         PurchaseInbound inbound = getById(inboundId);
         Long warehouseId = inbound.getWarehouseId();
         if (warehouseId == null) {
             throw new RuntimeException("入库单未指定仓库，无法回写库存");
         }
+        // 单据内一次预取商品档案，避免逐行 N+1；校验在明细循环内、发事件前完成。
+        Map<Long, Product> products = productFeatureValidator.prefetch(
+                items.stream().map(PurchaseInboundItem::getProductId).toList());
         for (PurchaseInboundItem item : items) {
             BigDecimal qty = item.getInboundQuantity();
             if (qty != null && qty.compareTo(BigDecimal.ZERO) > 0 && item.getProductId() != null) {
+                productFeatureValidator.validateStockMovement(
+                        products.get(item.getProductId()), item.getBatchNo(),
+                        toLocalDate(item.getProductionDate()), toLocalDate(item.getValidityDate()),
+                        "采购入库");
                 // 成本随事件一起入账（审计 A2）：优先取费用分摊后的 unit_cost，未分摊时退回采购单价 unit_price。
                 // 不带成本的话，erp_stock.unit_price 永远进不了采购价 —— 移动加权平均拿不到输入，
                 // 出库成本与毛利整条链跟着错（这是 A 组「钱与货」的第一个缺口）。
@@ -830,11 +867,78 @@ public class PurchaseInboundServiceImpl extends ServiceImpl<PurchaseInboundMappe
                 // 库存收敛：仓库入库改由 WMS InventoryService 统一过账（唯一写入口），不再直写 erp_stock
                 applicationEventPublisher.publishEvent(new InventoryChangeEvent(
                         InventoryChangeEvent.ChangeType.INCREASE, item.getProductId(), warehouseId, null,
-                        null, qty, "PURCHASE_INBOUND", inboundId, inbound.getInboundNo(), null, null, cost));
+                        item.getBatchNo(), qty, "PURCHASE_INBOUND", inboundId, item.getId(),
+                        inbound.getInboundNo(), null, null, cost,
+                        // 批次/效期随事件进入批次台账；明细没有时传 null，由台账按保质期推导
+                        toLocalDate(item.getProductionDate()), toLocalDate(item.getValidityDate())));
                 log.info("采购入库触发库存入账事件: 入库单ID={}, 产品ID={}, 数量={}, 成本单价={}",
                         inboundId, item.getProductId(), qty, cost);
+
+                // 序列号登记：必须在库存事件之后、同一事务内。仅序列号商品会真正处理；
+                // serialNos 为空时由 SerialCaptureService 抛出「序列号必填」，让整单回滚。
+                serialCaptureService.captureInbound(new SerialCaptureCommand()
+                        .setProduct(products.get(item.getProductId()))
+                        .setQuantity(qty)
+                        .setSerialNos(item.getSerialNos())
+                        .setScene("采购入库")
+                        .setSourceType("PURCHASE_INBOUND")
+                        .setSourceId(inboundId)
+                        .setSourceItemId(item.getId())
+                        .setSourceNo(inbound.getInboundNo())
+                        .setWarehouseId(warehouseId)
+                        .setWarehouseName(inbound.getWarehouseName())
+                        .setLocationId(item.getWarehouseLocationId() == null
+                                ? null : item.getWarehouseLocationId().longValue())
+                        .setLocationName(item.getWarehouseLocationCode())
+                        .setBatchNo(item.getBatchNo())
+                        .setPurchaseOrderId(inbound.getOrderId())
+                        .setPurchaseOrderNo(inbound.getOrderNo())
+                        .setOperatorId(inbound.getWarehouseConfirmedBy() != null
+                                ? String.valueOf(inbound.getWarehouseConfirmedBy())
+                                : (inbound.getCreateBy() == null
+                                        ? null : String.valueOf(inbound.getCreateBy())))
+                        .setOperatorName(inbound.getPurchaserName()));
             }
         }
+    }
+
+    /**
+     * 把请求体携带的序列号合并到数据库明细上。
+     *
+     * <p>匹配顺序：明细行 ID → lineNo。两者都没带的行不会被覆盖，从而保留
+     * 「未传 serialNos」的语义（序列号商品会在采集服务里被拦截）。</p>
+     */
+    private void mergeSerialNos(List<PurchaseInboundItem> items,
+                                List<PurchaseInboundItem> serialPayload) {
+        if (items == null || items.isEmpty() || serialPayload == null || serialPayload.isEmpty()) {
+            return;
+        }
+        Map<Long, List<String>> byId = new HashMap<>();
+        Map<Integer, List<String>> byLineNo = new HashMap<>();
+        for (PurchaseInboundItem payload : serialPayload) {
+            if (payload == null) {
+                continue;
+            }
+            if (payload.getId() != null) {
+                byId.put(payload.getId(), payload.getSerialNos());
+            } else if (payload.getLineNo() != null) {
+                byLineNo.put(payload.getLineNo(), payload.getSerialNos());
+            }
+        }
+        for (PurchaseInboundItem item : items) {
+            List<String> serialNos = item.getId() == null ? null : byId.get(item.getId());
+            if (serialNos == null && item.getLineNo() != null) {
+                serialNos = byLineNo.get(item.getLineNo());
+            }
+            if (serialNos != null) {
+                item.setSerialNos(serialNos);
+            }
+        }
+    }
+
+    /** {@link java.time.LocalDateTime} → {@link java.time.LocalDate}（明细日期字段兼容两种类型）。 */
+    private java.time.LocalDate toLocalDate(java.time.LocalDateTime value) {
+        return value == null ? null : value.toLocalDate();
     }
 
     /**
@@ -859,6 +963,9 @@ public class PurchaseInboundServiceImpl extends ServiceImpl<PurchaseInboundMappe
      * 取消已入库单据时的库存回冲（按已入库数量扣减）
      */
     private void reverseStock(Long inboundId) {
+        // 刻意不处理序列号（保持现状）：回冲只减数量，不回滚 serial_number / 流水。
+        // 否则历史单据可能因序列号已被出库核销而无法取消；序列号作废/退回应走后续
+        // 独立的退货或序列号调整流程。
         List<PurchaseInboundItem> items = getItems(inboundId);
         PurchaseInbound inbound = getById(inboundId);
         Long warehouseId = inbound.getWarehouseId();
@@ -870,7 +977,9 @@ public class PurchaseInboundServiceImpl extends ServiceImpl<PurchaseInboundMappe
                 // 回冲只减数量，不参与成本重算（unitPrice 传 null —— 出库不会改变移动平均单价）
                 applicationEventPublisher.publishEvent(new InventoryChangeEvent(
                         InventoryChangeEvent.ChangeType.DECREASE, item.getProductId(), warehouseId, null,
-                        null, qty, "PURCHASE_INBOUND_CANCEL", inboundId, inbound.getInboundNo(), null, null, null));
+                        item.getBatchNo(), qty, "PURCHASE_INBOUND_CANCEL", inboundId, item.getId(),
+                        inbound.getInboundNo(), null, null, null,
+                        toLocalDate(item.getProductionDate()), toLocalDate(item.getValidityDate())));
                 log.info("采购入库取消回冲库存(WMS 过账): 入库单ID={}, 产品ID={}, 仓库ID={}, 数量={}",
                         inboundId, item.getProductId(), warehouseId, qty);
             }

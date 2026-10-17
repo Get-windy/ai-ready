@@ -4,6 +4,7 @@ import com.fasterxml.jackson.annotation.JsonAlias;
 import lombok.Data;
 
 import java.math.BigDecimal;
+import java.util.List;
 
 /**
  * 销售出库明细DTO（前端 → 后端）
@@ -152,6 +153,15 @@ public class SaleOutboundItemDTO {
     private String boxNo;
 
     private String remark;
+
+    /**
+     * 序列号列表（瞬态，不落明细表）。
+     *
+     * <p>BeanUtils.copyProperties 会原样映射到实体同名字段；真正的核销发生在
+     * 发货（{@code ship}）时，因为明细表没有 serial_no 列，发货请求需要再次
+     * 携带本列表（见 SaleOutboundController）。</p>
+     */
+    private List<String> serialNos;
 
     // 表体自定义字段
     private BigDecimal extNum1;

@@ -125,6 +125,13 @@ password:
   policy:
     max-age-days: 90
 
+# 库存效期预警定时任务（erp-stock）
+# cron 默认每天 08:00 执行一次；可被环境变量/启动参数覆盖，
+# 例如 --erp.stock.expiry-alert-cron="0 30 7 * * ?"。
+erp:
+  stock:
+    expiry-alert-cron: "${ERP_STOCK_EXPIRY_ALERT_CRON:0 0 8 * * ?}"
+
 # ── 地图服务配置（全平台单一入口）──
 # 消费方：DMS《路线规划》（dms.map.*：路径规划/地理编码/逆编码/围栏）
 #         配送路线单《优化/重新规划/导航》（amap.key，erp-delivery-route）

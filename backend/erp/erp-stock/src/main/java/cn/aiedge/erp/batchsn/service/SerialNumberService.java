@@ -1,5 +1,6 @@
 package cn.aiedge.erp.batchsn.service;
 
+import cn.aiedge.erp.batchsn.entity.SerialFlowRecord;
 import cn.aiedge.erp.batchsn.entity.SerialNumber;
 import com.baomidou.mybatisplus.extension.service.IService;
 import java.util.List;
@@ -75,14 +76,14 @@ public interface SerialNumberService extends IService<SerialNumber> {
     List<SerialNumber> getWarrantyExpired();
     
     /**
-     * 查询序列号完整流转历史
+     * 查询序列号完整流转历史（返回流转记录，而不是序列号主表行）
      */
-    List<SerialNumber> getFullHistory(Long serialId);
-    
+    List<SerialFlowRecord> getFullHistory(Long serialId);
+
     /**
-     * 查询序列号维修记录
+     * 查询序列号维修记录（返回流转记录，而不是序列号主表行）
      */
-    List<SerialNumber> getMaintenanceHistory(Long serialId);
+    List<SerialFlowRecord> getMaintenanceHistory(Long serialId);
     
     /**
      * 验证序列号是否存在

@@ -218,6 +218,40 @@ public class SyncEngineLauncher {
     }
 
     /**
+     * 回读引擎的**运行期状态**（当前速率 / 是否已暂停）；读不到返回 {@code null}。
+     *
+     * <p>为什么必须有：页面上的「速率」输入框与「暂停/继续」按钮原先都写死初值、
+     * 从不回读（`syncRps = ref(5)` / `syncPaused = ref(false)`），刷新一次就回到默认值。
+     * 用户的观感是「我设的东西没了」（2026-10-16 实报：「修改以后应用，重新加载还是
+     * 原来的硬编码速率」）；暂停那处更糟 —— 按钮文案由它决定，刷新后恒显示「暂停同步」，
+     * <b>用户再也点不到「继续」</b>。</p>
+     *
+     * <p>读不到时返回 {@code null}，让调用方**保持现值/省略字段**；<b>绝不要回一个
+     * 默认值</b> —— 那正好就是用户抱怨的「重新加载还是原来的硬编码速率」。</p>
+     *
+     * <p>超时给得短（2 秒，同 {@link #isHealthy()}）：它挂在「引擎状态」这类
+     * 页面高频调用的接口上，不能因为引擎卡住把接口一起拖垮。</p>
+     */
+    @SuppressWarnings("unchecked")
+    public Map<String, Object> engineState() {
+        try {
+            HttpRequest request = HttpRequest.newBuilder()
+                    .uri(URI.create(apiUrl + "/api/sync/state"))
+                    .timeout(Duration.ofSeconds(2))
+                    .GET()
+                    .build();
+            HttpResponse<String> response = httpClient.send(request, HttpResponse.BodyHandlers.ofString());
+            Map<String, Object> body = objectMapper.readValue(response.body(), Map.class);
+            // 引擎是旧版本（没有这个读接口 → 405）或返回体不合预期：不算错，
+            // 只是这次拿不到，别在日志里刷 warning
+            return Boolean.TRUE.equals(body.get("success")) ? body : null;
+        } catch (Exception e) {
+            log.debug("读取同步引擎状态失败: {}", e.getMessage());
+            return null;
+        }
+    }
+
+    /**
      * **核对总数**：让引擎对每个单据类型同时报「一次全量的源总数」「按年切片累加的总数」
      * 「本地实际落库行数」，三者互相对账（用户口径 2026-10-15：爬虫核实完整性的基本功）。
      *

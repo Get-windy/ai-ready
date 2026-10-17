@@ -64,10 +64,27 @@ public class BatchFlowRecord {
     private String flowNo;
     
     /**
-     * 流转单ID
+     * 流转单ID（来源单据 ID）
      */
     @TableField("flow_id")
     private Long flowId;
+
+    /**
+     * 来源类型（如 PURCHASE_INBOUND / SALE_OUTBOUND）。
+     *
+     * <p>必须落列：不同来源表的单据 ID 可能相同，仅凭 {@code flow_id} 判重会误判。</p>
+     */
+    @TableField("source_type")
+    private String sourceType;
+
+    /**
+     * 来源明细行 ID（可为 null）。
+     *
+     * <p>幂等键首选口径：同一单据的多行明细各有不同的行 ID，
+     * 因此同商品同批次的多行不会被误判为重复事件。</p>
+     */
+    @TableField("source_item_id")
+    private Long sourceItemId;
     
     /**
      * 数量变化量（正数入库/减少预留，负数出库/增加预留）

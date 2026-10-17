@@ -48,6 +48,10 @@ class StockAssembleServiceImplTest {
     @Mock
     private ApplicationEventPublisher applicationEventPublisher;
 
+    /** 商品特性校验：本测试关注组装逻辑，校验器以 mock 放行。 */
+    @Mock
+    private cn.aiedge.erp.batchsn.service.ProductFeatureValidator productFeatureValidator;
+
     @InjectMocks
     private StockAssembleServiceImpl assembleService;
 
@@ -71,6 +75,7 @@ class StockAssembleServiceImplTest {
         // Mockito 的 @InjectMocks 只注入了本类声明的 Mapper 字段，基类字段仍为 null，
         // 故这里手工把 mapper 塞进 baseMapper，被测逻辑才走得到真正的分支。
         ReflectionTestUtils.setField(assembleService, "baseMapper", assembleMapper);
+        lenient().when(productFeatureValidator.prefetch(any())).thenReturn(java.util.Collections.emptyMap());
     }
 
     @Test

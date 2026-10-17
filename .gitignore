@@ -109,6 +109,8 @@ backend/cn/
 # Tool outputs / runtime stderr
 *.err
 tool-results/
+# 同步引擎的运行期状态（速率存档 rate.json 等，随机器而变，不入库）
+/backend/sync-engine/runtime/
 # 后端运行时日志（含真实手机号/外部账号，不入库）
 runtime-logs/
 # 运行期临时残留（非源码）：实时运行目录、vite 配置时间戳临时文件

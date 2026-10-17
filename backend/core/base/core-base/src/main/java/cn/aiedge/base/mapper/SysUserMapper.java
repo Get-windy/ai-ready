@@ -62,6 +62,17 @@ public interface SysUserMapper extends BaseMapper<SysUser> {
     SysUser selectByEmail(@Param("email") String email, @Param("tenantId") Long tenantId);
 
     /**
+     * 按邮箱查询用户列表（登录专用：全局、跨租户、忽略大小写）。
+     *
+     * <p>与 {@link #selectListByPhoneForLogin} 同口径：{@code sys_user.email} **没有唯一约束**，
+     * 同一个邮箱可能命中多个账号，调用方必须显式处理歧义而不是随机取一个
+     * （2026-10-17 管理端新增「邮箱登录」入口时补）。</p>
+     */
+    @InterceptorIgnore(tenantLine = "true")
+    @Select("SELECT * FROM sys_user WHERE lower(email) = lower(#{email}) AND deleted = 0")
+    List<SysUser> selectListByEmailForLogin(@Param("email") String email);
+
+    /**
      * 查询用户的角色列表
      */
     List<String> selectRoleCodesByUserId(@Param("userId") Long userId);

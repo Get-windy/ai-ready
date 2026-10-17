@@ -12,6 +12,7 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
@@ -123,10 +124,30 @@ public class SyncConfigController {
     // 外链同步是**按需使用**的：使用时启动、用完了停，不该 7×24 常驻（用户口径 2026-10-15）。
 
     @GetMapping("/engine/status")
-    @Operation(summary = "同步引擎运行状态")
+    @Operation(summary = "同步引擎运行状态（含当前速率与暂停态）")
     @SaCheckPermission("system:dataimport:list")
     public ResponseEntity<ApiResponse<Map<String, Object>>> engineStatus() {
-        return ResponseEntity.ok(ApiResponse.success(Map.of("running", syncEngineLauncher.isHealthy())));
+        boolean running = syncEngineLauncher.isHealthy();
+        Map<String, Object> body = new LinkedHashMap<>();
+        body.put("running", running);
+        // 顺带回读「引擎现状」：当前速率 + 是否已暂停。它们和"服务在不在跑"是同一类
+        // 信息，一次取全省得前端各刷各的 —— 页面上的速率输入框与暂停/继续按钮原先
+        // 都写死初值、从不回读，刷新后一律回到默认（2026-10-16 实报："修改以后应用，
+        // 重新加载还是原来的硬编码速率"；暂停那处更会让人**点不到「继续」**）。
+        // 引擎不在跑（或引擎还是旧版本、没有这个读接口）时不带这两个字段，
+        // 前端保持现值 —— 见 SyncEngineLauncher#engineState。
+        if (running) {
+            Map<String, Object> state = syncEngineLauncher.engineState();
+            if (state != null) {
+                if (state.get("rps") != null) {
+                    body.put("rps", state.get("rps"));
+                }
+                if (state.get("paused") != null) {
+                    body.put("paused", state.get("paused"));
+                }
+            }
+        }
+        return ResponseEntity.ok(ApiResponse.success(body));
     }
 
     @PostMapping("/{id}/verify-counts")

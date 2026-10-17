@@ -52,6 +52,18 @@ public interface SaleOutboundService extends IService<SaleOutbound> {
 
     SaleOutbound ship(Long outboundId, Long shipperId, String trackingNumber, String logisticsCompany);
 
+    /**
+     * 发货（携带序列号）。
+     *
+     * <p>明细表没有 serial_no 列，序列号列表不会随明细落库；需要在发货时由请求体
+     * 再次携带。实现会按明细行 ID（回退 lineNo）合并到数据库明细上，并在
+     * {@code postOutbound} 同一事务内完成校验/核销。</p>
+     *
+     * @param serialPayload 仅需 {@code id/lineNo + serialNos} 的明细列表，可为 null（未携带）
+     */
+    SaleOutbound ship(Long outboundId, Long shipperId, String trackingNumber,
+                      String logisticsCompany, List<SaleOutboundItem> serialPayload);
+
     SaleOutbound complete(Long outboundId);
 
     SaleOutbound cancel(Long outboundId, String reason);
@@ -80,6 +92,13 @@ public interface SaleOutboundService extends IService<SaleOutbound> {
     boolean deleteOutbounds(List<Long> ids);
 
     void updateStock(Long outboundId);
+
+    /**
+     * 出库过账（携带序列号）。
+     *
+     * @param serialPayload 发货请求携带的序列号列表（可为 null）
+     */
+    void updateStock(Long outboundId, List<SaleOutboundItem> serialPayload);
 
     /**
      * 发货确认回调：从销售订单创建/定位销售出库单，推进为已发货，并交 {@code postOutbound} 过账。

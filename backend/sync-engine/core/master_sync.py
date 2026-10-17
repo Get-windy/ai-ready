@@ -142,6 +142,23 @@ TARGETS: Dict[str, Tuple[str, str, List[Tuple[str, str]]]] = {
         ("commonunitbarcode", "barcode"),
         ("recbuyprice", "purchase_price"),
         ("isputon", "mall_shelf_status"),
+        # ── 商品特性开关（2026-10-17 用户实报「没同步商品开启商品特性」）──
+        # 实测（前 1000 条商品）：
+        #   isbatchno / batchno 都是 990 个 1、10 个 0，且**逐行完全相同**
+        #     ⇒ 源端一个「保质期/批次号」特性同时写这两个字段，不是一个值一个开关。
+        #        目标侧对应两列：
+        #          is_batch_expiry_managed = 商品表单那个「保质期/批次号」勾选框（用户要的就是它）
+        #          is_batch_managed        = 系统配置「批号管理」的统计口径（SysConfigMapper）
+        #        两列都写，否则配置页的统计会与商品上的勾选对不上。
+        #   isserial 全为 0（该租户没有启用序列号的商品）—— 仍然映射：
+        #     它决定「序列号管理」统计与以后新商品的行为，不是"源端没值就不写"。
+        #   skuid 是该接口里**唯一**的 SKU 字段（1000/1000 非空且唯一，如 82813924）。
+        #     目标是 varchar，`_coerce` 会转成字符串 —— int 直接写 varchar 会被
+        #     asyncpg 拒（`expected str, got int`，2026-09-28 踩过）。
+        ("isbatchno", "is_batch_expiry_managed"),
+        ("batchno", "is_batch_managed"),
+        ("isserial", "is_serial_managed"),
+        ("skuid", "sku"),
     ]),
     # 期初应收/应付 → 往来台账（finance_receivable / finance_payable）。
     # 与 803~806 的往来调整**共用同一本台账**，靠 `source_bill_type`（'822'/'821'）

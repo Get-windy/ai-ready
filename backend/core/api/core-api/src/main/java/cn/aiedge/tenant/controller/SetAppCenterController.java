@@ -42,7 +42,6 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
-import cn.dev33.satoken.annotation.SaCheckPermission;
 
 /**
  * 应用中心（设置 → 系统配置 → 应用中心，菜单 80625 / {@code set:app-center}）控制器 —— <b>租户级</b>。

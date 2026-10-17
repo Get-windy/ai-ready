@@ -2,7 +2,9 @@ package cn.aiedge.erp.stock.service.impl;
 
 import cn.aiedge.common.event.InventoryChangeEvent;
 import cn.aiedge.common.exception.BusinessException;
+import cn.aiedge.erp.batchsn.service.ProductFeatureValidator;
 import cn.aiedge.erp.stock.dto.StockSplitQuery;
+import cn.aiedge.erp.stock.entity.Product;
 import cn.aiedge.erp.stock.entity.Stock;
 import cn.aiedge.erp.stock.entity.StockSplit;
 import cn.aiedge.erp.stock.entity.StockSplitItem;
@@ -28,6 +30,7 @@ import java.time.LocalDateTime;
 import java.time.LocalTime;
 import java.time.format.DateTimeFormatter;
 import java.util.List;
+import java.util.Map;
 
 @Service
 public class StockSplitServiceImpl extends ServiceImpl<StockSplitMapper, StockSplit> implements StockSplitService {
@@ -42,6 +45,10 @@ public class StockSplitServiceImpl extends ServiceImpl<StockSplitMapper, StockSp
     /** 库存变动唯一通道：发布 {@link InventoryChangeEvent}，由 wms 侧监听器过账（含 wms 库位账跟随）。 */
     @Autowired
     private ApplicationEventPublisher applicationEventPublisher;
+
+    /** 商品批次/效期特性校验（子件明细有批次字段，出/入库均校验）。 */
+    @Autowired
+    private ProductFeatureValidator productFeatureValidator;
 
     @Override
     public String generateNo() {
@@ -329,12 +336,18 @@ public class StockSplitServiceImpl extends ServiceImpl<StockSplitMapper, StockSp
         }
         applicationEventPublisher.publishEvent(new InventoryChangeEvent(
                 InventoryChangeEvent.ChangeType.DECREASE, split.getProductId(), productWarehouseId, null,
-                null, neededQuantity, "STOCK_SPLIT", id, split.getSplitNo(), userId, null, null));
+                null, neededQuantity, "STOCK_SPLIT", id,
+                // 原品出库是单据级动作，没有独立明细行 → 传 null
+                null, split.getSplitNo(), userId, null, null,
+                null, null)); // 拆分单没有批次/效期列，批次台账自动跳过
 
         // 各子件入库（原料仓库）：INCREASE 的入库单价 = 「该子件分摊到的成本 ÷ 入库数量」。
         // 分摊口径**沿用本服务既有逻辑**（有 allocationRatio 按比例，否则按数量占比），不另发明一套；
         // 分摊额不可用（总成本或总数量为 0）或分摊额为 0 时传 null，绝不按 0 参与移动加权。
         List<StockSplitItem> items = getItemList(id);
+        // 单据内一次预取商品档案，避免逐行 N+1。
+        Map<Long, Product> products = productFeatureValidator.prefetch(
+                items.stream().map(StockSplitItem::getProductId).toList());
         BigDecimal totalCost = split.getOutputTotalCost() != null ? split.getOutputTotalCost() : BigDecimal.ZERO;
         BigDecimal totalQuantity = items.stream()
                 .map(StockSplitItem::getQuantity)
@@ -362,9 +375,16 @@ public class StockSplitServiceImpl extends ServiceImpl<StockSplitMapper, StockSp
             if (allocatedCost != null && allocatedCost.signum() > 0 && addQuantity.signum() > 0) {
                 unitPrice = allocatedCost.divide(addQuantity, 4, RoundingMode.HALF_UP);
             }
+            String batchNo = item.getBatchNo() != null ? item.getBatchNo() : item.getBatchCode();
+            // 子件明细有批次/效期字段：正向拆分入库按商品特性强校验。
+            productFeatureValidator.validateStockMovement(
+                    products.get(item.getProductId()), batchNo,
+                    item.getProductionDate(), item.getExpiryDate(), "拆分入库");
             applicationEventPublisher.publishEvent(new InventoryChangeEvent(
                     InventoryChangeEvent.ChangeType.INCREASE, item.getProductId(), materialWarehouseId, null,
-                    null, addQuantity, "STOCK_SPLIT", id, split.getSplitNo(), userId, null, unitPrice));
+                    batchNo, addQuantity, "STOCK_SPLIT", id, item.getId(),
+                    split.getSplitNo(), userId, null, unitPrice,
+                    item.getProductionDate(), item.getExpiryDate()));
         }
 
         split.setStatus(3);

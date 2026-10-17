@@ -55,6 +55,18 @@ public interface PurchaseInboundService extends IService<PurchaseInbound> {
 
     PurchaseInbound confirmWarehouse(Long inboundId, Long confirmerId);
 
+    /**
+     * 确认入库（携带序列号）。
+     *
+     * <p>明细表没有 serial_no 列，序列号列表不会随明细落库；需要在确认入库时
+     * 由请求体再次携带。实现会把列表按明细行 ID（回退 lineNo）合并到数据库明细上，
+     * 再在同一事务内交给序列号采集服务。</p>
+     *
+     * @param serialPayload 仅需 {@code id/lineNo + serialNos} 的明细列表，可为 null（未携带）
+     */
+    PurchaseInbound confirmWarehouse(Long inboundId, Long confirmerId,
+                                     List<PurchaseInboundItem> serialPayload);
+
     PurchaseInbound complete(Long inboundId);
 
     PurchaseInbound cancel(Long inboundId, String reason);
@@ -78,4 +90,11 @@ public interface PurchaseInboundService extends IService<PurchaseInbound> {
     boolean deleteInbounds(java.util.List<Long> ids);
 
     void updateStock(Long inboundId);
+
+    /**
+     * 库存入账 + 序列号登记（同一事务）。
+     *
+     * @param serialPayload 确认入库请求携带的序列号列表（可为 null）
+     */
+    void updateStock(Long inboundId, List<PurchaseInboundItem> serialPayload);
 }

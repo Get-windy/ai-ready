@@ -2,6 +2,9 @@ package cn.aiedge.erp.sale.outbound.service.impl;
 
 import cn.aiedge.base.utils.SecurityUtils;
 import cn.aiedge.common.event.InventoryChangeEvent;
+import cn.aiedge.erp.batchsn.service.ProductFeatureValidator;
+import cn.aiedge.erp.batchsn.service.SerialCaptureCommand;
+import cn.aiedge.erp.batchsn.service.SerialCaptureService;
 import cn.aiedge.common.event.SaleOutboundReleasedEvent;
 import cn.aiedge.common.exception.BusinessException;
 import cn.aiedge.common.serial.BizNumberGeneratorService;
@@ -86,6 +89,16 @@ public class SaleOutboundServiceImpl extends ServiceImpl<SaleOutboundMapper, Sal
      * 口径见 `InventoryChangeEvent` 与 `InventoryChangeEventListener` 的类注释。
      */
     private final ApplicationEventPublisher applicationEventPublisher;
+    /** 商品批次/效期特性校验（正向出库；取消回冲不校验）。 */
+    private final ProductFeatureValidator productFeatureValidator;
+
+    /**
+     * 序列号采集（销售出库校验/核销）。
+     *
+     * <p>只在正向过账 {@code postOutbound} 时调用；取消/回冲 {@code reverseStock}
+     * 刻意不处理序列号（保持现状），避免因序列号已核销导致历史单据无法取消。</p>
+     */
+    private final SerialCaptureService serialCaptureService;
 
     @Override
     public SaleOutbound getByOutboundNo(String outboundNo) {
@@ -1367,6 +1380,13 @@ public class SaleOutboundServiceImpl extends ServiceImpl<SaleOutboundMapper, Sal
     @Override
     @Transactional(rollbackFor = Exception.class)
     public SaleOutbound ship(Long outboundId, Long shipperId, String trackingNumber, String logisticsCompany) {
+        return ship(outboundId, shipperId, trackingNumber, logisticsCompany, null);
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public SaleOutbound ship(Long outboundId, Long shipperId, String trackingNumber,
+                             String logisticsCompany, List<SaleOutboundItem> serialPayload) {
         SaleOutbound outbound = getById(outboundId);
         if (outbound == null) {
             throw BusinessException.notFound("出库单不存在");
@@ -1381,7 +1401,8 @@ public class SaleOutboundServiceImpl extends ServiceImpl<SaleOutboundMapper, Sal
         outbound.setTrackingNumber(trackingNumber);
         outbound.setLogisticsCompany(logisticsCompany);
         updateById(outbound);
-        updateStock(outboundId);
+        // 序列号核销与库存扣减同一事务：校验失败会连同发货状态一起回滚。
+        updateStock(outboundId, serialPayload);
         return outbound;
     }
 
@@ -1603,6 +1624,9 @@ public class SaleOutboundServiceImpl extends ServiceImpl<SaleOutboundMapper, Sal
      * 反向库存操作（取消出库时回滚，对标Odoo stock return / 金蝶红字出库单）
      */
     private void reverseStock(Long outboundId) {
+        // 刻意不处理序列号（保持现状）：取消出库只回冲数量，不把 serial_number 从
+        // IN_USE 改回 AVAILABLE，也不写反向流水。序列号退回/可用性恢复应走后续
+        // 独立的退货或序列号调整流程，避免与库存回冲口径互相耦合。
         List<SaleOutboundItem> items = getItems(outboundId);
         SaleOutbound outbound = getById(outboundId);
         Long warehouseId = outbound.getWarehouseId();
@@ -1620,11 +1644,13 @@ public class SaleOutboundServiceImpl extends ServiceImpl<SaleOutboundMapper, Sal
                     InventoryChangeEvent.ChangeType.INCREASE, item.getProductId(), warehouseId,
                     item.getWarehouseLocationId() == null ? null : item.getWarehouseLocationId().longValue(),
                     item.getBatchNo(), qty,
-                    "SALE_OUTBOUND_CANCEL", outbound.getId(), outbound.getOutboundNo(),
+                    "SALE_OUTBOUND_CANCEL", outbound.getId(), item.getId(), outbound.getOutboundNo(),
                     outbound.getShippedBy() != null ? outbound.getShippedBy() : outbound.getCreateBy(),
                     outbound.getCreatorName(),
                     // 回冲数量、不动移动平均单价（减/加对称，都是 null，成本口径保持不变）
-                    null));
+                    null,
+                    item.getProductionDate() == null ? null : item.getProductionDate().toLocalDate(),
+                    item.getValidityDate() != null ? item.getValidityDate().toLocalDate() : item.getExpiryDate()));
             log.info("取消出库触发库存回冲: outboundNo={}, productId={}, qty={}",
                     outbound.getOutboundNo(), item.getProductId(), qty);
         }
@@ -1827,7 +1853,13 @@ public class SaleOutboundServiceImpl extends ServiceImpl<SaleOutboundMapper, Sal
     @Override
     @Transactional(rollbackFor = Exception.class)
     public void updateStock(Long outboundId) {
-        postOutbound(outboundId);
+        postOutbound(outboundId, null);
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public void updateStock(Long outboundId, List<SaleOutboundItem> serialPayload) {
+        postOutbound(outboundId, serialPayload);
     }
 
     /**
@@ -1845,6 +1877,17 @@ public class SaleOutboundServiceImpl extends ServiceImpl<SaleOutboundMapper, Sal
      */
     @Transactional(rollbackFor = Exception.class)
     public void postOutbound(Long outboundId) {
+        postOutbound(outboundId, null);
+    }
+
+    /**
+     * 出库过账（携带序列号列表）。
+     *
+     * <p>序列号列表不落明细表，由发货请求传入；这里按明细行 ID（回退 lineNo）
+     * 合并到数据库明细后，在库存事件之后、同一事务内完成核销。</p>
+     */
+    @Transactional(rollbackFor = Exception.class)
+    public void postOutbound(Long outboundId, List<SaleOutboundItem> serialPayload) {
         SaleOutbound outbound = getById(outboundId);
         if (outbound == null) {
             throw BusinessException.notFound("出库单不存在: " + outboundId);
@@ -1859,31 +1902,68 @@ public class SaleOutboundServiceImpl extends ServiceImpl<SaleOutboundMapper, Sal
             throw BusinessException.badRequest("出库单未指定发货仓库，无法过账库存");
         }
         List<SaleOutboundItem> items = getItems(outboundId);
+        // 明细表没有 serial_no 列：把发货请求携带的序列号按明细行合并回来。
+        mergeSerialNos(items, serialPayload);
         if (items.isEmpty()) {
             // 没有明细就不该走到发货：宁可拦住，也不要把"零成本出库"写进库存账
             throw BusinessException.badRequest("出库单 " + outbound.getOutboundNo() + " 没有明细行，无法过账库存，已阻止发货");
         }
         boolean anyPosted = false;
         int skipped = 0;
+        // 单据内一次预取商品档案，避免逐行 N+1；校验在明细循环内、发事件前完成。
+        java.util.Map<Long, cn.aiedge.erp.stock.entity.Product> products =
+                productFeatureValidator.prefetch(items.stream().map(SaleOutboundItem::getProductId).toList());
         for (SaleOutboundItem item : items) {
             BigDecimal qty = item.getOutboundQuantity();
             if (item.getProductId() == null || qty == null || qty.signum() <= 0) {
                 skipped++;
                 continue;
             }
+            productFeatureValidator.validateStockMovement(
+                    products.get(item.getProductId()), item.getBatchNo(),
+                    item.getProductionDate() == null ? null : item.getProductionDate().toLocalDate(),
+                    item.getValidityDate() != null ? item.getValidityDate().toLocalDate() : item.getExpiryDate(),
+                    "销售出库");
             // 库存唯一写入口是 WMS：ERP 侧只发布变动请求，由 InventoryChangeEventListener →
             // InventoryService.decrease 统一过账（双写 wms_inventory + 镜像 erp_stock），严禁 ERP 直写 erp_stock。
             applicationEventPublisher.publishEvent(new InventoryChangeEvent(
                     InventoryChangeEvent.ChangeType.DECREASE, item.getProductId(), warehouseId,
                     item.getWarehouseLocationId() == null ? null : item.getWarehouseLocationId().longValue(),
                     item.getBatchNo(), qty,
-                    "SALE_OUTBOUND", outbound.getId(), outbound.getOutboundNo(),
+                    "SALE_OUTBOUND", outbound.getId(), item.getId(), outbound.getOutboundNo(),
                     outbound.getShippedBy() != null ? outbound.getShippedBy() : outbound.getCreateBy(),
                     outbound.getCreatorName(),
                     // 销售出库：只减数量，不参与移动平均重算
-                    null));
+                    null,
+                    item.getProductionDate() == null ? null : item.getProductionDate().toLocalDate(),
+                    item.getValidityDate() != null ? item.getValidityDate().toLocalDate() : item.getExpiryDate()));
             log.info("销售出库触发库存出账: outboundNo={}, productId={}, qty={}",
                     outbound.getOutboundNo(), item.getProductId(), qty);
+
+            // 序列号核销：必须在库存事件之后、同一事务内。仅序列号商品会真正处理；
+            // serialNos 为空时由 SerialCaptureService 抛出「序列号必填」，整单回滚。
+            serialCaptureService.captureOutbound(new SerialCaptureCommand()
+                    .setProduct(products.get(item.getProductId()))
+                    .setQuantity(qty)
+                    .setSerialNos(item.getSerialNos())
+                    .setScene("销售出库")
+                    .setSourceType("SALE_OUTBOUND")
+                    .setSourceId(outbound.getId())
+                    .setSourceItemId(item.getId())
+                    .setSourceNo(outbound.getOutboundNo())
+                    .setWarehouseId(warehouseId)
+                    .setWarehouseName(outbound.getWarehouseName())
+                    .setLocationId(item.getWarehouseLocationId() == null
+                            ? null : item.getWarehouseLocationId().longValue())
+                    .setLocationName(item.getWarehouseLocationCode())
+                    .setBatchNo(item.getBatchNo())
+                    .setSaleOrderId(outbound.getOrderId())
+                    .setSaleOrderNo(outbound.getOrderNo())
+                    .setOperatorId(outbound.getShippedBy() != null
+                            ? String.valueOf(outbound.getShippedBy())
+                            : (outbound.getCreateBy() == null
+                                    ? null : String.valueOf(outbound.getCreateBy())))
+                    .setOperatorName(outbound.getCreatorName()));
             anyPosted = true;
         }
         if (!anyPosted) {
@@ -1902,6 +1982,40 @@ public class SaleOutboundServiceImpl extends ServiceImpl<SaleOutboundMapper, Sal
         outbound.setStockPostedTime(LocalDateTime.now());
         updateById(outbound);
         refreshStockSnapshotAndCost(warehouseId, items);
+    }
+
+    /**
+     * 把请求体携带的序列号合并到数据库明细上。
+     *
+     * <p>匹配顺序：明细行 ID → lineNo。两者都没带的行不会被覆盖，从而保留
+     * 「未传 serialNos」的语义（序列号商品会在采集服务里被拦截）。</p>
+     */
+    private void mergeSerialNos(List<SaleOutboundItem> items,
+                                List<SaleOutboundItem> serialPayload) {
+        if (items == null || items.isEmpty() || serialPayload == null || serialPayload.isEmpty()) {
+            return;
+        }
+        Map<Long, List<String>> byId = new HashMap<>();
+        Map<Integer, List<String>> byLineNo = new HashMap<>();
+        for (SaleOutboundItem payload : serialPayload) {
+            if (payload == null) {
+                continue;
+            }
+            if (payload.getId() != null) {
+                byId.put(payload.getId(), payload.getSerialNos());
+            } else if (payload.getLineNo() != null) {
+                byLineNo.put(payload.getLineNo(), payload.getSerialNos());
+            }
+        }
+        for (SaleOutboundItem item : items) {
+            List<String> serialNos = item.getId() == null ? null : byId.get(item.getId());
+            if (serialNos == null && item.getLineNo() != null) {
+                serialNos = byLineNo.get(item.getLineNo());
+            }
+            if (serialNos != null) {
+                item.setSerialNos(serialNos);
+            }
+        }
     }
 
     /**

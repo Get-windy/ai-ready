@@ -1,6 +1,7 @@
 package cn.aiedge.common.event;
 
 import java.math.BigDecimal;
+import java.time.LocalDate;
 
 /**
  * 库存变动请求事件（进程内）—— ERP 侧单据表达"库存要变多少"的**唯一通道**。
@@ -41,6 +42,18 @@ public class InventoryChangeEvent {
     private final BigDecimal quantity;
     private final String sourceType;
     private final Long sourceId;
+    /**
+     * 来源明细行 ID（可为 null）。
+     *
+     * <p><b>为什么需要（2026-10-16）</b>：批次台账的幂等键原先只有
+     * {@code (sourceType, sourceId)}，而 {@code sourceId} 是<b>单据 ID</b>。
+     * 同一张入库单里「同商品 + 同批次」出现两行明细时，第二行会被判成重复事件跳过，
+     * 结果批次账增量小于 {@code erp_stock}。带上明细行主键后，幂等键精确到行。</p>
+     *
+     * <p>拿不到明细行主键的发布点传 {@code null}，此时批次台账退化为按
+     * {@code (sourceType, sourceId)} 判重（一张单据对同一批次只入账一次）。</p>
+     */
+    private final Long sourceItemId;
     private final String sourceNo;
     private final Long operatorId;
     private final String operatorName;
@@ -61,9 +74,23 @@ public class InventoryChangeEvent {
      */
     private final BigDecimal unitPrice;
 
+    /**
+     * 批次生产日期（仅批次/效期管理商品有意义；调用方没有该信息时传 {@code null}）。
+     *
+     * <p>批次台账用它在新建批次时落 {@code batch_number.production_date}，并据此
+     * 推导有效期（{@code production_date + erp_product.shelf_life_days}）。</p>
+     */
+    private final LocalDate productionDate;
+
+    /**
+     * 批次有效期（到期日）。明细上显式给了效期时带过来，优先于"生产日期 + 保质期"推导。
+     */
+    private final LocalDate validityDate;
+
     public InventoryChangeEvent(ChangeType type, Long productId, Long warehouseId, Long locationId,
                                 String batchNo, BigDecimal quantity, String sourceType, Long sourceId,
-                                String sourceNo, Long operatorId, String operatorName, BigDecimal unitPrice) {
+                                Long sourceItemId, String sourceNo, Long operatorId, String operatorName,
+                                BigDecimal unitPrice, LocalDate productionDate, LocalDate validityDate) {
         this.type = type;
         this.productId = productId;
         this.warehouseId = warehouseId;
@@ -72,10 +99,13 @@ public class InventoryChangeEvent {
         this.quantity = quantity;
         this.sourceType = sourceType;
         this.sourceId = sourceId;
+        this.sourceItemId = sourceItemId;
         this.sourceNo = sourceNo;
         this.operatorId = operatorId;
         this.operatorName = operatorName;
         this.unitPrice = unitPrice;
+        this.productionDate = productionDate;
+        this.validityDate = validityDate;
     }
 
     public ChangeType getType() { return type; }
@@ -86,8 +116,11 @@ public class InventoryChangeEvent {
     public BigDecimal getQuantity() { return quantity; }
     public String getSourceType() { return sourceType; }
     public Long getSourceId() { return sourceId; }
+    public Long getSourceItemId() { return sourceItemId; }
     public String getSourceNo() { return sourceNo; }
     public Long getOperatorId() { return operatorId; }
     public String getOperatorName() { return operatorName; }
     public BigDecimal getUnitPrice() { return unitPrice; }
+    public LocalDate getProductionDate() { return productionDate; }
+    public LocalDate getValidityDate() { return validityDate; }
 }

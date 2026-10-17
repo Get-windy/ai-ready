@@ -1,6 +1,8 @@
 package cn.aiedge.erp.purchase.purchasereturn.service.impl;
 
 import cn.aiedge.common.event.InventoryChangeEvent;
+import cn.aiedge.erp.batchsn.service.ProductFeatureValidator;
+import cn.aiedge.erp.stock.entity.Product;
 import cn.aiedge.common.exception.BusinessException;
 import cn.aiedge.erp.purchase.entity.PurchaseOrder;
 import cn.aiedge.erp.purchase.entity.PurchaseOrderPartnerSnapshot;
@@ -29,6 +31,7 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.List;
+import java.util.Map;
 
 @Slf4j
 @Service
@@ -46,6 +49,8 @@ public class PurchaseReturnServiceImpl extends ServiceImpl<PurchaseReturnMapper,
 
     /** 退货完成时的应付冲减与红字凭证（与入库记账对称） */
     private final PurchaseAccountingService purchaseAccountingService;
+    /** 商品批次/效期特性校验（正向退货出库）。 */
+    private final ProductFeatureValidator productFeatureValidator;
 
     @Override
     public PurchaseReturn getByReturnNo(String returnNo) {
@@ -542,15 +547,25 @@ public class PurchaseReturnServiceImpl extends ServiceImpl<PurchaseReturnMapper,
             throw new RuntimeException("退货单未指定出库仓库，无法回写库存");
         }
         List<PurchaseReturnItem> items = getItems(returnId);
+        // 单据内一次预取商品档案，避免逐行 N+1；校验在明细循环内、发事件前完成。
+        Map<Long, Product> products = productFeatureValidator.prefetch(
+                items.stream().map(PurchaseReturnItem::getProductId).toList());
         for (PurchaseReturnItem item : items) {
             BigDecimal qty = item.getReturnQuantity();
             if (qty != null && qty.compareTo(BigDecimal.ZERO) > 0 && item.getProductId() != null) {
+                String batchNo = item.getBatchNo() != null ? item.getBatchNo() : item.getBatchCode();
+                productFeatureValidator.validateStockMovement(
+                        products.get(item.getProductId()), batchNo,
+                        item.getProductionDate(), item.getExpiryDate(), "采购退货");
                 // 统一走 WMS 唯一写入口（发事件），不再直写 erp_stock：此前只写 ERP 轨、不动 wms_inventory，
                 // 会造成两轨单向漂移（2026-09-20 修复）。库存不足由 WMS 侧抛异常并回滚本事务。
                 eventPublisher.publishEvent(new InventoryChangeEvent(
                         InventoryChangeEvent.ChangeType.DECREASE, item.getProductId(), warehouseId, null,
-                        null, qty, "PURCHASE_RETURN", returnId, ret.getReturnNo(), null, null,
-                        null)); // 退货出库：只减数量，不动移动平均单价
+                        // 批次号优先 batchNo，历史数据可能只有 batchCode
+                        batchNo, qty,
+                        "PURCHASE_RETURN", returnId, item.getId(), ret.getReturnNo(), null, null,
+                        // 退货出库：只减数量，不动移动平均单价
+                        null, item.getProductionDate(), item.getExpiryDate()));
                 log.info("采购退货回写库存(WMS 过账): 退货单ID={}, 产品ID={}, 仓库ID={}, 数量={}",
                         returnId, item.getProductId(), warehouseId, qty);
             }

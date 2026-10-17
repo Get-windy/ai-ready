@@ -56,6 +56,35 @@ export interface SerialNumber {
   createdAt?: string
 }
 
+/**
+ * 序列号流转记录（`serial_flow_record`）。
+ *
+ * <p>「生命周期追溯」读的是**流水**，不是序列号档案本身：档案只有“当前状态”，
+ * 而每次入库/出库/状态变更各是一条 flow（含变更前后状态、单据号、操作人）。</p>
+ */
+export interface SerialFlowRecord {
+  id: number
+  serialId?: number
+  serialNo?: string
+  productId?: number
+  productCode?: string
+  productName?: string
+  /** IN / OUT / STATUS_CHANGE / MAINTAIN / TRANSFER / SCRAP … */
+  flowType?: string
+  flowNo?: string
+  flowId?: number
+  fromStatus?: string
+  toStatus?: string
+  fromStage?: string
+  toStage?: string
+  fromLocation?: string
+  toLocation?: string
+  operatorId?: string
+  operatorName?: string
+  remark?: string
+  createdAt?: string
+}
+
 /** BatchApiResponse 分页信息 */
 interface BatchPagination {
   page: number
@@ -381,9 +410,9 @@ export const serialApi = {
     return get<SerialNumber[]>('/serials/warranty-warning', { warningDays: warningDays || 30 })
   },
 
-  /** 完整流转历史 */
-  getFullHistory(id: number): Promise<SerialNumber[]> {
-    return get<SerialNumber[]>(`/serials/${id}/full-history`)
+  /** 完整流转历史（后端返回 `serial_flow_record` 流水，不是序列号档案） */
+  getFullHistory(id: number): Promise<SerialFlowRecord[]> {
+    return get<SerialFlowRecord[]>(`/serials/${id}/full-history`)
   },
 
   /** 验证序列号 */

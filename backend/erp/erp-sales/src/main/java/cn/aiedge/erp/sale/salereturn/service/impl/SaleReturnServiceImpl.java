@@ -472,9 +472,12 @@ public class SaleReturnServiceImpl extends ServiceImpl<SaleReturnMapper, SaleRet
             }
             applicationEventPublisher.publishEvent(new InventoryChangeEvent(
                     InventoryChangeEvent.ChangeType.DECREASE, item.getProductId(), returnOrder.getWarehouseId(), null,
-                    null, qty, "SALE_RETURN_APPLY_CANCEL", returnOrder.getId(), returnOrder.getReturnNo(),
+                    // 退货申请明细没有批次/日期列，传 null；批次台账会自动跳过
+                    null, qty, "SALE_RETURN_APPLY_CANCEL", returnOrder.getId(), item.getId(),
+                    returnOrder.getReturnNo(),
                     returnOrder.getHandlerId(), returnOrder.getHandlerName(),
-                    null)); // 取消回冲：只减数量，不动移动平均单价
+                    // 取消回冲：只减数量，不动移动平均单价
+                    null, null, null));
             log.info("销售退货取消触发库存回冲: returnNo=" + returnOrder.getReturnNo()
                     + ", productId=" + item.getProductId() + ", qty=" + qty);
         }

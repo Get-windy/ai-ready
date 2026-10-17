@@ -42,6 +42,10 @@ class StockOverflowServiceImplTest {
     @Mock
     private StockOverflowItemMapper overflowItemMapper;
 
+    /** 商品特性校验：本测试关注报溢逻辑，校验器以 mock 放行。 */
+    @Mock
+    private cn.aiedge.erp.batchsn.service.ProductFeatureValidator productFeatureValidator;
+
     @InjectMocks
     private StockOverflowServiceImpl overflowService;
 
@@ -90,6 +94,7 @@ class StockOverflowServiceImplTest {
         // MP ServiceImpl 的 save/updateById/getById/page/list 走基类 CrudRepository.baseMapper，
         // @InjectMocks 只填本类字段，故手工注入。
         ReflectionTestUtils.setField(overflowService, "baseMapper", overflowMapper);
+        lenient().when(productFeatureValidator.prefetch(any())).thenReturn(java.util.Collections.emptyMap());
         // pageDetail() 的 wrapper.select(StockOverflow::getId) 立即解析列名，需要 TableInfo 缓存，
         // 否则抛 "can not find lambda cache for this entity"；此处预热 MP 元信息缓存。
         TableInfoHelper.initTableInfo(new MapperBuilderAssistant(new MybatisConfiguration(), ""), StockOverflow.class);

@@ -3,12 +3,14 @@ package cn.aiedge.wms.inventory.service;
 import cn.aiedge.base.security.ModuleEntitlementResolver;
 import cn.aiedge.base.security.SecurityContext;
 import cn.aiedge.common.event.InventoryChangeEvent;
+import cn.aiedge.erp.batchsn.service.BatchLedgerService;
 import cn.aiedge.erp.stock.service.StockService;
 import cn.aiedge.erp.stock.service.StockService.StockChangeContext;
 import cn.aiedge.wms.exception.WmsBusinessException;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.ArgumentCaptor;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
@@ -17,6 +19,7 @@ import java.math.BigDecimal;
 import java.util.Set;
 
 import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
@@ -55,18 +58,20 @@ class InventoryChangeEventListenerTest {
     private ModuleEntitlementResolver entitlementResolver;
     @Mock
     private SecurityContext securityContext;
+    @Mock
+    private BatchLedgerService batchLedgerService;
 
     @InjectMocks
     private InventoryChangeEventListener listener;
 
     private static InventoryChangeEvent inbound(BigDecimal qty, BigDecimal unitPrice) {
         return new InventoryChangeEvent(InventoryChangeEvent.ChangeType.INCREASE, 9001L, 77L, null, null,
-                qty, "purchase_inbound", 5001L, "CGRK-001", 3L, "tester", unitPrice);
+                qty, "purchase_inbound", 5001L, 5101L, "CGRK-001", 3L, "tester", unitPrice, null, null);
     }
 
     private static InventoryChangeEvent outbound(BigDecimal qty) {
         return new InventoryChangeEvent(InventoryChangeEvent.ChangeType.DECREASE, 9001L, 77L, null, null,
-                qty, "sale_outbound", 6001L, "XSCK-001", 3L, "tester", null);
+                qty, "sale_outbound", 6001L, 6101L, "XSCK-001", 3L, "tester", null, null, null);
     }
 
     /** 本类用例里 ERP 账（第一步）一律成功；各用例只关心第二步与其失败方向。
@@ -95,6 +100,22 @@ class InventoryChangeEventListenerTest {
         verify(stockService).increaseStock(eq(9001L), eq(77L), eq(new BigDecimal("12")),
                 eq(new BigDecimal("8.5")), any(StockChangeContext.class));
         verifyNoInteractions(inventoryService);
+    }
+
+    @Test
+    @DisplayName("批次台账：明细行 ID 随事件原样传给 Entry（多行同批次不再误判重复）")
+    void forwardsSourceItemIdToBatchLedger() {
+        when(securityContext.getCurrentTenantId()).thenReturn(null);
+        stockOkInbound();
+
+        listener.onInventoryChange(inbound(new BigDecimal("12"), new BigDecimal("8.5")));
+
+        ArgumentCaptor<BatchLedgerService.Entry> captor =
+                ArgumentCaptor.forClass(BatchLedgerService.Entry.class);
+        verify(batchLedgerService).applyInbound(captor.capture());
+        assertEquals(5101L, captor.getValue().sourceItemId());
+        assertEquals("purchase_inbound", captor.getValue().sourceType());
+        assertEquals(5001L, captor.getValue().sourceId());
     }
 
     @Test

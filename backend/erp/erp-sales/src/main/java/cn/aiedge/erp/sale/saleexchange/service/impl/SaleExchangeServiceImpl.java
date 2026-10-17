@@ -2,6 +2,8 @@ package cn.aiedge.erp.sale.saleexchange.service.impl;
 
 import cn.aiedge.base.config.MyBatisPlusConfig;
 import cn.aiedge.common.event.InventoryChangeEvent;
+import cn.aiedge.erp.batchsn.service.ProductFeatureValidator;
+import cn.aiedge.erp.stock.entity.Product;
 import cn.aiedge.erp.sale.saleexchange.dto.SaleExchangeQuery;
 import cn.aiedge.erp.sale.saleexchange.entity.ExchangeApprovalRecord;
 import cn.aiedge.erp.sale.saleexchange.entity.SaleExchange;
@@ -62,6 +64,10 @@ public class SaleExchangeServiceImpl extends ServiceImpl<SaleExchangeMapper, Sal
 
     @Autowired
     private ApplicationEventPublisher eventPublisher;
+
+    /** 商品批次/效期特性校验（仅审核过账；取消回滚不校验）。 */
+    @Autowired
+    private ProductFeatureValidator productFeatureValidator;
 
     @Autowired
     private cn.aiedge.base.mapper.SysUserMapper sysUserMapper;
@@ -362,6 +368,9 @@ public class SaleExchangeServiceImpl extends ServiceImpl<SaleExchangeMapper, Sal
         if (exchange.getInWarehouseId() == null || exchange.getOutWarehouseId() == null) {
             throw new RuntimeException("换货单缺少换入/换出仓库，无法过账");
         }
+        // 单据内一次预取商品档案，避免逐行 N+1；校验在明细循环内、发事件前完成。
+        Map<Long, Product> products = productFeatureValidator.prefetch(
+                items.stream().map(SaleExchangeItem::getProductId).toList());
 
         for (SaleExchangeItem item : items) {
             if (item.getProductId() == null || isZero(item.getQuantity())) {
@@ -370,14 +379,19 @@ public class SaleExchangeServiceImpl extends ServiceImpl<SaleExchangeMapper, Sal
             // 统一走 WMS 唯一写入口（发事件），不再直写 erp_stock：此前只写 ERP 轨、不动 wms_inventory，
             // 会造成两轨单向漂移（2026-09-20 修复）。库存不足由 WMS 侧抛异常并回滚本事务。
             boolean inType = isInType(item);
+            productFeatureValidator.validateStockMovement(
+                    products.get(item.getProductId()), item.getBatchBarcode(),
+                    item.getProductionDate(), item.getExpiryDate(),
+                    inType ? "销售换货换入" : "销售换货换出");
             eventPublisher.publishEvent(new InventoryChangeEvent(
                     inType ? InventoryChangeEvent.ChangeType.INCREASE : InventoryChangeEvent.ChangeType.DECREASE,
                     item.getProductId(),
                     inType ? exchange.getInWarehouseId() : exchange.getOutWarehouseId(),
-                    null, null, item.getQuantity(), "SALE_EXCHANGE",
-                    exchange.getId(), exchange.getExchangeNo(), null, null,
+                    null, item.getBatchBarcode(), item.getQuantity(), "SALE_EXCHANGE",
+                    exchange.getId(), item.getId(), exchange.getExchangeNo(), null, null,
                     // 换入按明细成本价回层；换出只减数量（审计 A2）
-                    inType ? item.getCostPrice() : null));
+                    inType ? item.getCostPrice() : null,
+                    item.getProductionDate(), item.getExpiryDate()));
         }
     }
 
@@ -399,10 +413,11 @@ public class SaleExchangeServiceImpl extends ServiceImpl<SaleExchangeMapper, Sal
                     inType ? InventoryChangeEvent.ChangeType.DECREASE : InventoryChangeEvent.ChangeType.INCREASE,
                     item.getProductId(),
                     inType ? exchange.getInWarehouseId() : exchange.getOutWarehouseId(),
-                    null, null, item.getQuantity(), "SALE_EXCHANGE_ROLLBACK",
-                    exchange.getId(), exchange.getExchangeNo(), null, null,
+                    null, item.getBatchBarcode(), item.getQuantity(), "SALE_EXCHANGE_ROLLBACK",
+                    exchange.getId(), item.getId(), exchange.getExchangeNo(), null, null,
                     // 反向冲销与过账相反：只有变成 INCREASE 的那一侧才带成本
-                    inType ? null : item.getCostPrice()));
+                    inType ? null : item.getCostPrice(),
+                    item.getProductionDate(), item.getExpiryDate()));
         }
     }
 

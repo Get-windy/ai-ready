@@ -2,7 +2,9 @@ package cn.aiedge.erp.stock.service.impl;
 
 import cn.aiedge.common.event.InventoryChangeEvent;
 import cn.aiedge.common.exception.BusinessException;
+import cn.aiedge.erp.batchsn.service.ProductFeatureValidator;
 import cn.aiedge.erp.stock.dto.StockAssembleQuery;
+import cn.aiedge.erp.stock.entity.Product;
 import cn.aiedge.erp.stock.entity.Stock;
 import cn.aiedge.erp.stock.entity.StockAssemble;
 import cn.aiedge.erp.stock.entity.StockAssembleItem;
@@ -28,6 +30,7 @@ import java.time.LocalDateTime;
 import java.time.LocalTime;
 import java.time.format.DateTimeFormatter;
 import java.util.List;
+import java.util.Map;
 
 @Service
 public class StockAssembleServiceImpl extends ServiceImpl<StockAssembleMapper, StockAssemble> implements StockAssembleService {
@@ -42,6 +45,10 @@ public class StockAssembleServiceImpl extends ServiceImpl<StockAssembleMapper, S
     /** 库存变动唯一通道：发布 {@link InventoryChangeEvent}，由 wms 侧监听器过账（含 wms 库位账跟随）。 */
     @Autowired
     private ApplicationEventPublisher applicationEventPublisher;
+
+    /** 商品批次/效期特性校验（子件明细有批次字段，出库前校验）。 */
+    @Autowired
+    private ProductFeatureValidator productFeatureValidator;
 
     private String generateAssembleNo() {
         return generateNo();
@@ -309,6 +316,9 @@ public class StockAssembleServiceImpl extends ServiceImpl<StockAssembleMapper, S
         // 子件出库（原料仓库）：逐条发布 DECREASE 事件，同时累计成品入库成本。
         // 出库不带成本（DECREASE 传 null，出库不重算单价）。
         List<StockAssembleItem> items = getItemList(id);
+        // 单据内一次预取商品档案，避免逐行 N+1。
+        Map<Long, Product> products = productFeatureValidator.prefetch(
+                items.stream().map(StockAssembleItem::getProductId).toList());
         BigDecimal componentCostTotal = BigDecimal.ZERO;
         boolean componentCostKnown = items != null && !items.isEmpty();
         for (StockAssembleItem item : items) {
@@ -325,9 +335,16 @@ public class StockAssembleServiceImpl extends ServiceImpl<StockAssembleMapper, S
                 throw BusinessException.badRequest("子件产品「" + item.getProductName() + "」库存不足，需要" +
                         neededQuantity + "，当前库存" + stock.getQuantity());
             }
+            String batchNo = item.getBatchNo() != null ? item.getBatchNo() : item.getBatchCode();
+            // 子件明细有批次/效期字段：正向组装出库按商品特性强校验。
+            productFeatureValidator.validateStockMovement(
+                    products.get(item.getProductId()), batchNo,
+                    item.getProductionDate(), item.getExpiryDate(), "组装出库");
             applicationEventPublisher.publishEvent(new InventoryChangeEvent(
                     InventoryChangeEvent.ChangeType.DECREASE, item.getProductId(), materialWarehouseId, null,
-                    null, neededQuantity, "STOCK_ASSEMBLE", id, assemble.getAssembleNo(), userId, null, null));
+                    batchNo, neededQuantity, "STOCK_ASSEMBLE", id, item.getId(),
+                    assemble.getAssembleNo(), userId, null, null,
+                    item.getProductionDate(), item.getExpiryDate()));
 
             // 成品成本累计：Σ(子件数量 × 子件当时移动加权单价)。
             // 任一子件取不到可用单价（无库存行 / 单价为空或 ≤0）⇒ 合计不可确定，
@@ -361,7 +378,10 @@ public class StockAssembleServiceImpl extends ServiceImpl<StockAssembleMapper, S
         }
         applicationEventPublisher.publishEvent(new InventoryChangeEvent(
                 InventoryChangeEvent.ChangeType.INCREASE, assemble.getProductId(), productWarehouseId, null,
-                null, outputQty, "STOCK_ASSEMBLE", id, assemble.getAssembleNo(), userId, null, productUnitPrice));
+                null, outputQty, "STOCK_ASSEMBLE", id,
+                // 成品入库是单据级动作（数量取单据 outputQuantity），没有独立明细行 → 传 null
+                null, assemble.getAssembleNo(), userId, null, productUnitPrice,
+                null, null)); // 组装明细没有批次/效期列，批次台账自动跳过
 
         // 记账信息
         assemble.setStatus(3);

@@ -2,9 +2,11 @@ package cn.aiedge.erp.stock.service.impl;
 
 import cn.aiedge.common.event.InventoryChangeEvent;
 import cn.aiedge.common.exception.BusinessException;
+import cn.aiedge.erp.batchsn.service.ProductFeatureValidator;
 import org.springframework.context.ApplicationEventPublisher;
 import cn.aiedge.erp.stock.dto.StockOutItemVO;
 import cn.aiedge.erp.stock.dto.StockOutQuery;
+import cn.aiedge.erp.stock.entity.Product;
 import cn.aiedge.erp.stock.entity.StockOut;
 import cn.aiedge.erp.stock.entity.StockOutItem;
 import cn.aiedge.erp.stock.mapper.StockOutItemMapper;
@@ -37,6 +39,7 @@ public class StockOutServiceImpl extends ServiceImpl<StockOutMapper, StockOut> i
 
     private final StockOutItemMapper stockOutItemMapper;
     private final ApplicationEventPublisher applicationEventPublisher;
+    private final ProductFeatureValidator productFeatureValidator;
 
     private static final String NO_PREFIX = "QTCKD-";
 
@@ -273,12 +276,20 @@ public class StockOutServiceImpl extends ServiceImpl<StockOutMapper, StockOut> i
         // ⚠️ 原注释「由 WMS InventoryService 统一过账（唯一写入口）」是 L0 之前的口径，已不成立。
         List<StockOutItem> items = stockOutItemMapper.selectList(new LambdaQueryWrapper<StockOutItem>().eq(StockOutItem::getStockOutId, id));
         if (items != null && d.getWarehouseId() != null) {
+            // 单据内一次预取商品档案，避免逐行 N+1；校验在明细循环内、发事件前完成。
+            Map<Long, Product> products = productFeatureValidator.prefetch(
+                    items.stream().map(StockOutItem::getProductId).toList());
             for (StockOutItem it : items) {
                 if (it.getProductId() == null || it.getQuantity() == null || it.getQuantity().signum() <= 0) continue;
+                productFeatureValidator.validateStockMovement(
+                        products.get(it.getProductId()), it.getBatchCode(),
+                        it.getProductionDate(), it.getExpiryDate(), "其他出库");
                 applicationEventPublisher.publishEvent(new InventoryChangeEvent(
                         InventoryChangeEvent.ChangeType.DECREASE, it.getProductId(), d.getWarehouseId(), null,
-                        it.getBatchCode(), it.getQuantity(), "STOCK_OUT", id, d.getStockOutNo(), d.getHandlerId(), d.getHandlerName(),
-                        null)); // 其他出库：只减数量，不参与移动平均重算
+                        it.getBatchCode(), it.getQuantity(), "STOCK_OUT", id, it.getId(),
+                        d.getStockOutNo(), d.getHandlerId(), d.getHandlerName(),
+                        // 其他出库：只减数量，不参与移动平均重算
+                        null, it.getProductionDate(), it.getExpiryDate()));
             }
         }
         return d;

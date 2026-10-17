@@ -1,5 +1,6 @@
 package cn.aiedge.erp.batchsn.controller;
 
+import cn.aiedge.erp.batchsn.entity.SerialFlowRecord;
 import cn.aiedge.erp.batchsn.entity.SerialNumber;
 import cn.aiedge.erp.batchsn.service.SerialNumberService;
 import lombok.RequiredArgsConstructor;
@@ -132,8 +133,8 @@ public class SerialNumberController {
      */
     @SaCheckPermission("erp:serial:view")
     @GetMapping("/{id}/full-history")
-    public ResponseEntity<List<SerialNumber>> getFullHistory(@PathVariable Long id) {
-        List<SerialNumber> history = serialNumberService.getFullHistory(id);
+    public ResponseEntity<List<SerialFlowRecord>> getFullHistory(@PathVariable Long id) {
+        List<SerialFlowRecord> history = serialNumberService.getFullHistory(id);
         return ResponseEntity.ok(history);
     }
     

@@ -1140,7 +1140,9 @@ const form = reactive({
   industryCategory: '其他',
   shelfLifeDays: undefined as number | undefined,
   nearExpiryDays: undefined as number | undefined,
-  isBatchExpiryManaged: 0,
+  // 新建时**不预置 0**：未选择则后端按租户「库存模式」补默认值（BATCH→1 / SKU→0）。
+  // 用户一旦点过勾选框就会变成明确的 0/1，后端不再覆盖。
+  isBatchExpiryManaged: undefined as number | undefined,
   isStandardProduct: 1,
   useCoupon: 0,
   defaultSalesUnitId: undefined as number | undefined,
@@ -2078,7 +2080,7 @@ function resetForm() {
     model: '', categoryId: undefined, barcode: '', sku: '', remark: '',
     origin: '', brand: '', industryCategory: '其他',
     shelfLifeDays: undefined, nearExpiryDays: undefined,
-    isBatchExpiryManaged: 0, isStandardProduct: 1, useCoupon: 0,
+    isBatchExpiryManaged: undefined, isStandardProduct: 1, useCoupon: 0,
     defaultSalesUnitId: undefined, defaultPurchaseUnitId: undefined, defaultStockUnitId: undefined,
     mallDisplayTitle: '', mallDescription: '', mallTags: '',
     mallShelfStatus: 0, mallSortType: 'DEFAULT', mallPoints: undefined, keywords: '',

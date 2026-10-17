@@ -31,7 +31,10 @@ BASE = {"pagenumber": 0, "pagerow": 1000, "pageid": ""}
 # 我们目前**已经映射**到 erp_product 的源字段（写死对照，便于看漏了什么）
 MAPPED = {"fullname", "code", "spec", "ufullname", "bufullname", "brandfullname",
           "goodsclassname", "shelflife", "saletaxrate", "remark", "easycode",
-          "isstandard", "urtailprice", "origin", "pattern", "imgurl", "qty"}
+          "isstandard", "urtailprice", "origin", "pattern", "imgurl", "qty",
+          # 商品特性开关与 SKU（2026-10-17 补）：isbatchno/batchno 逐行相同，
+          # 分别落 is_batch_expiry_managed / is_batch_managed；skuid → sku
+          "isbatchno", "batchno", "isserial", "skuid"}
 
 
 def rows_of(r):

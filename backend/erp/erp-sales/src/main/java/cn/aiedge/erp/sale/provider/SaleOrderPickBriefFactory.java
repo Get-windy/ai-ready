@@ -1,6 +1,5 @@
 package cn.aiedge.erp.sale.provider;
 
-import cn.aiedge.base.sales.SaleOrderProvider;
 import cn.aiedge.base.sales.SaleOrderProvider.SaleOrderPickBrief;
 import cn.aiedge.base.sales.SaleOrderProvider.SaleOrderPickLine;
 import cn.aiedge.erp.sale.entity.SaleOrder;

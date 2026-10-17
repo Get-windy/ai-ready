@@ -254,9 +254,13 @@ public class SaleOutboundController {
     public SaleOutboundVO ship(
             @PathVariable Long id,
             @RequestParam(required = false) String trackingNumber,
-            @RequestParam(required = false) String logisticsCompany) {
+            @RequestParam(required = false) String logisticsCompany,
+            @RequestBody(required = false) List<SaleOutboundItem> serialPayload) {
         Long shipperId = StpUtil.getLoginIdAsLong();
-        SaleOutbound outbound = saleOutboundService.ship(id, shipperId, trackingNumber, logisticsCompany);
+        // 明细表没有 serial_no 列：序列号列表由发货请求再次携带（只需 id/lineNo + serialNos）。
+        // 未携带时序列号商品会在 SerialCaptureService 中被「序列号必填」拦截（整单回滚）。
+        SaleOutbound outbound = saleOutboundService.ship(
+                id, shipperId, trackingNumber, logisticsCompany, serialPayload);
         return convertToVO(outbound);
     }
 

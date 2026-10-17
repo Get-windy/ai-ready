@@ -49,6 +49,10 @@ class StockTransferServiceImplTest {
     @Mock
     private ApplicationEventPublisher applicationEventPublisher;
 
+    /** 商品特性校验：本测试关注调拨逻辑，校验器以 mock 放行。 */
+    @Mock
+    private cn.aiedge.erp.batchsn.service.ProductFeatureValidator productFeatureValidator;
+
     @InjectMocks
     private StockTransferServiceImpl transferService;
 
@@ -83,6 +87,7 @@ class StockTransferServiceImplTest {
         // MP ServiceImpl 的 save/updateById/getById/page/getOne 走基类 CrudRepository.baseMapper，
         // @InjectMocks 只填本类字段，故手工注入，避免 "baseMapper can not be null"。
         ReflectionTestUtils.setField(transferService, "baseMapper", transferMapper);
+        lenient().when(productFeatureValidator.prefetch(any())).thenReturn(java.util.Collections.emptyMap());
     }
 
     @Test

@@ -209,20 +209,15 @@ public class SerialNumberServiceImpl extends ServiceImpl<SerialNumberMapper, Ser
     }
 
     @Override
-    public List<SerialNumber> getFullHistory(Long serialId) {
-        LambdaQueryWrapper<SerialFlowRecord> wrapper = new LambdaQueryWrapper<>();
-        wrapper.eq(SerialFlowRecord::getSerialId, serialId);
-        wrapper.orderByDesc(SerialFlowRecord::getCreatedAt);
-        return null;
+    public List<SerialFlowRecord> getFullHistory(Long serialId) {
+        // 原实现只拼了 wrapper 却 return null（接口也错标成 List<SerialNumber>），
+        // 这里改为直接委托 Mapper，返回真正的流转记录。
+        return serialFlowRecordMapper.selectBySerialId(serialId);
     }
 
     @Override
-    public List<SerialNumber> getMaintenanceHistory(Long serialId) {
-        LambdaQueryWrapper<SerialFlowRecord> wrapper = new LambdaQueryWrapper<>();
-        wrapper.eq(SerialFlowRecord::getSerialId, serialId);
-        wrapper.eq(SerialFlowRecord::getFlowType, "MAINTAIN");
-        wrapper.orderByDesc(SerialFlowRecord::getCreatedAt);
-        return null;
+    public List<SerialFlowRecord> getMaintenanceHistory(Long serialId) {
+        return serialFlowRecordMapper.selectMaintenanceRecords(serialId);
     }
 
     @Override

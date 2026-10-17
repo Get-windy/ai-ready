@@ -21,6 +21,7 @@ import cn.aiedge.erp.stock.mapper.ProductMapper;
 import cn.aiedge.erp.stock.mapper.StockMapper;
 import cn.aiedge.erp.stock.service.StockService;
 import cn.aiedge.common.event.InventoryChangeEvent;
+import cn.aiedge.erp.batchsn.service.ProductFeatureValidator;
 import cn.aiedge.common.exception.BusinessException;
 import cn.aiedge.common.serial.BizNumberGeneratorService;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
@@ -68,6 +69,8 @@ public class RetailOrderServiceImpl extends ServiceImpl<RetailOrderMapper, Retai
     private final cn.aiedge.erp.marketing.promotion.CouponRedemptionService couponRedemptionService;
     /** 优惠快照落库（erp_retail_order_promo_detail） */
     private final RetailOrderPromoDetailMapper retailOrderPromoDetailMapper;
+    /** 商品批次/效期特性校验（零售销售/退货均为正向业务动作）。 */
+    private final ProductFeatureValidator productFeatureValidator;
 
     @Override
     public IPage<RetailOrder> pageByDoc(Page<RetailOrder> page, RetailQueryDTO query) {
@@ -438,6 +441,9 @@ public class RetailOrderServiceImpl extends ServiceImpl<RetailOrderMapper, Retai
         if (order.getWarehouseId() != null) {
             boolean isReturn = "RETURN".equals(order.getSaleType());
             List<RetailOrderItem> items = listItemsByOrderId(orderId);
+            // 单据内一次预取商品档案，避免逐行 N+1；校验在明细循环内、发事件前完成。
+            Map<Long, Product> products = productFeatureValidator.prefetch(
+                    items.stream().map(RetailOrderItem::getProductId).toList());
             for (RetailOrderItem item : items) {
                 if (item.getProductId() == null || item.getQuantity() == null
                         || item.getQuantity().compareTo(BigDecimal.ZERO) == 0) {
@@ -449,11 +455,20 @@ public class RetailOrderServiceImpl extends ServiceImpl<RetailOrderMapper, Retai
                 InventoryChangeEvent.ChangeType changeType = isReturn
                         ? InventoryChangeEvent.ChangeType.INCREASE
                         : InventoryChangeEvent.ChangeType.DECREASE;
+                productFeatureValidator.validateStockMovement(
+                        products.get(item.getProductId()),
+                        item.getBatchCode() != null ? item.getBatchCode() : item.getBatchNo(),
+                        item.getProductionDate(), item.getExpiryDate(),
+                        isReturn ? "零售退货" : "零售销售");
                 eventPublisher.publishEvent(new InventoryChangeEvent(
                         changeType, item.getProductId(), order.getWarehouseId(), null,
-                        null, quantity, "RETAIL_ORDER", orderId, order.getRetailNo(), null, null,
+                        // 批次号优先 batchCode，历史数据可能只有 batchNo
+                        item.getBatchCode() != null ? item.getBatchCode() : item.getBatchNo(),
+                        quantity, "RETAIL_ORDER", orderId, item.getId(),
+                        order.getRetailNo(), null, null,
                         // 零售退货入库按明细参考成本价回层；销售出库只减数量（审计 A2）
-                        isReturn ? item.getCostPrice() : null));
+                        isReturn ? item.getCostPrice() : null,
+                        item.getProductionDate(), item.getExpiryDate()));
             }
         } else {
             log.warn("零售单 {} 未指定仓库，跳过库存处理", orderId);

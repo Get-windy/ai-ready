@@ -3,6 +3,7 @@ package cn.aiedge.wms.inventory.service;
 import cn.aiedge.base.security.ModuleEntitlementResolver;
 import cn.aiedge.base.security.SecurityContext;
 import cn.aiedge.common.event.InventoryChangeEvent;
+import cn.aiedge.erp.batchsn.service.BatchLedgerService;
 import cn.aiedge.erp.stock.service.StockService;
 import cn.aiedge.erp.stock.service.StockService.StockChangeContext;
 import cn.aiedge.wms.exception.WmsBusinessException;
@@ -71,15 +72,19 @@ public class InventoryChangeEventListener {
     private final StockService stockService;
     private final ModuleEntitlementResolver entitlementResolver;
     private final SecurityContext securityContext;
+    /** 批次台账（{@code batch_number} / {@code batch_flow_record}）唯一写入口。 */
+    private final BatchLedgerService batchLedgerService;
 
     public InventoryChangeEventListener(InventoryService inventoryService,
                                         StockService stockService,
                                         ModuleEntitlementResolver entitlementResolver,
-                                        SecurityContext securityContext) {
+                                        SecurityContext securityContext,
+                                        BatchLedgerService batchLedgerService) {
         this.inventoryService = inventoryService;
         this.stockService = stockService;
         this.entitlementResolver = entitlementResolver;
         this.securityContext = securityContext;
+        this.batchLedgerService = batchLedgerService;
     }
 
     @EventListener
@@ -90,6 +95,9 @@ public class InventoryChangeEventListener {
         }
         // 第一步：ERP 账（裁决者，必经）
         applyViaErp(e);
+        // 第一步的批次维度：与 erp_stock 同一事务，批次账不能脱离仓库账单独变动。
+        // 未开启批次特性或批次号为空时本方法内部静默跳过（强制必填是单据校验的职责）。
+        applyBatchLedger(e);
         // 第二步：库位账跟随（可选，不阻断）
         if (usesWmsLedger()) {
             followUpWmsLedger(e);
@@ -145,8 +153,10 @@ public class InventoryChangeEventListener {
     /**
      * 第一步：写 {@code erp_stock}（仓库级汇总账）—— **唯一裁决点**。
      *
-     * <p>库位/批次维度在 ERP 轨本就不存在（原镜像逻辑也会丢弃），故此处刻意忽略
-     * {@code locationId} / {@code batchNo} —— 这是有意的降维，不是遗漏。</p>
+     * <p>{@code erp_stock} 是「商品 × 仓库」的单行汇总账，库位/批次维度不在这一层：
+     * {@code locationId} 留给 WMS 库位账；{@code batchNo} / 日期由紧随其后的
+     * {@link #applyBatchLedger(InventoryChangeEvent)} 写入批次台账（{@code batch_number}）。
+     * 这是有意的维度拆分，不是遗漏。</p>
      *
      * <p>返回 false 必须抛出：允许静默失败会让单据显示成功而库存不动（审计 R2/R4 的现场）。</p>
      */
@@ -167,6 +177,26 @@ public class InventoryChangeEventListener {
         }
         if (!ok) {
             throw new WmsBusinessException(erpFailureMessage(action, e));
+        }
+    }
+
+    /**
+     * 批次维度过账：INCREASE → 批次入库，DECREASE → 批次出库。
+     *
+     * <p>与 {@link #applyViaErp} 同事务：批次可用量不足时抛出的业务异常会连同
+     * {@code erp_stock} 的扣减一起回滚，不会出现"仓库账扣了、批次账没扣"的漂移。
+     * 批次不存在（过渡期存量单据）只记 warning 跳过，不阻断业务。</p>
+     */
+    private void applyBatchLedger(InventoryChangeEvent e) {
+        BatchLedgerService.Entry entry = new BatchLedgerService.Entry(
+                e.getProductId(), e.getWarehouseId(), e.getLocationId(), e.getBatchNo(),
+                e.getQuantity(), e.getProductionDate(), e.getValidityDate(),
+                e.getSourceType(), e.getSourceId(), e.getSourceItemId(), e.getSourceNo(),
+                e.getOperatorId(), e.getOperatorName());
+        if (e.getType() == InventoryChangeEvent.ChangeType.INCREASE) {
+            batchLedgerService.applyInbound(entry);
+        } else {
+            batchLedgerService.applyOutbound(entry);
         }
     }
 

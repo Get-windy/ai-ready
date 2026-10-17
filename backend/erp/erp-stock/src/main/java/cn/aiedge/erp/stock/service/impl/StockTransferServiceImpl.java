@@ -2,10 +2,12 @@ package cn.aiedge.erp.stock.service.impl;
 
 import cn.aiedge.common.event.InventoryChangeEvent;
 import cn.aiedge.common.exception.BusinessException;
+import cn.aiedge.erp.batchsn.service.ProductFeatureValidator;
 import cn.aiedge.erp.stock.dto.StockTransferCreateDTO;
 import cn.aiedge.erp.stock.dto.StockTransferItemDTO;
 import cn.aiedge.erp.stock.dto.StockTransferItemVO;
 import cn.aiedge.erp.stock.dto.StockTransferQuery;
+import cn.aiedge.erp.stock.entity.Product;
 import cn.aiedge.erp.stock.entity.Stock;
 import cn.aiedge.erp.stock.entity.StockTransfer;
 import cn.aiedge.erp.stock.entity.StockTransferItem;
@@ -50,6 +52,10 @@ public class StockTransferServiceImpl extends ServiceImpl<StockTransferMapper, S
     /** 库存变动唯一通道：发布 {@link InventoryChangeEvent}，由 wms 侧监听器过账（含 wms 库位账跟随）。 */
     @Autowired
     private ApplicationEventPublisher applicationEventPublisher;
+
+    /** 商品批次/效期特性校验（调出侧完整校验，调入侧只要求批次号非空）。 */
+    @Autowired
+    private ProductFeatureValidator productFeatureValidator;
 
     private static boolean hasText(String s) {
         return s != null && !s.trim().isEmpty();
@@ -421,6 +427,9 @@ public class StockTransferServiceImpl extends ServiceImpl<StockTransferMapper, S
         // N 条明细即 2N 次查询；现在一次批量查询 + 内存索引。
         Map<String, Stock> stockIndex = preloadStocks(
                 items, transfer.getFromWarehouseId(), transfer.getToWarehouseId());
+        // 单据内一次预取商品档案，避免逐行 N+1；校验在明细循环内、发事件前完成。
+        Map<Long, Product> products = productFeatureValidator.prefetch(
+                items.stream().map(StockTransferItem::getProductId).toList());
 
         for (StockTransferItem item : items) {
             Stock fromStock = stockIndex.get(stockKey(transfer.getFromWarehouseId(), item.getProductId()));
@@ -436,16 +445,34 @@ public class StockTransferServiceImpl extends ServiceImpl<StockTransferMapper, S
             // 绝不按 0 参与移动加权（会把已算对的均价稀释成错数，见 InventoryChangeEvent#unitPrice）。
             BigDecimal inboundCost = movingUnitPrice(fromStock);
 
+            String batchNo = item.getBatchNo() != null ? item.getBatchNo() : item.getBatchCode();
+            java.time.LocalDate productionDate = item.getProductionDate() == null
+                    ? null : item.getProductionDate().toLocalDate();
+            java.time.LocalDate validityDate = item.getValidityDate() == null
+                    ? null : item.getValidityDate().toLocalDate();
+            Product product = products.get(item.getProductId());
+            // 调出侧：完整校验批次号 + 效期；调入侧：批次号已确定，只要求批次号非空
+            // （效期由同一批货带过来，允许为空，避免调入侧因日期缺失误拦）。
+            productFeatureValidator.validateStockMovement(
+                    product, batchNo, productionDate, validityDate, "调拨出库");
+            productFeatureValidator.validateBatchNoRequired(product, batchNo, "调拨入库");
+
             // 调出仓 DECREASE：只减数量、不带成本（出库不重算单价）
             applicationEventPublisher.publishEvent(new InventoryChangeEvent(
                     InventoryChangeEvent.ChangeType.DECREASE, item.getProductId(),
-                    transfer.getFromWarehouseId(), null, null, item.getQuantity(),
-                    "STOCK_TRANSFER", transfer.getId(), transfer.getTransferNo(), userId, null, null));
+                    transfer.getFromWarehouseId(), null,
+                    batchNo, item.getQuantity(),
+                    "STOCK_TRANSFER", transfer.getId(), item.getId(),
+                    transfer.getTransferNo(), userId, null, null,
+                    productionDate, validityDate));
             // 调入仓 INCREASE：带调出仓移动加权单价 —— 新建的调入行不再出现 unit_price 为空
             applicationEventPublisher.publishEvent(new InventoryChangeEvent(
                     InventoryChangeEvent.ChangeType.INCREASE, item.getProductId(),
-                    transfer.getToWarehouseId(), null, null, item.getQuantity(),
-                    "STOCK_TRANSFER", transfer.getId(), transfer.getTransferNo(), userId, null, inboundCost));
+                    transfer.getToWarehouseId(), null,
+                    batchNo, item.getQuantity(),
+                    "STOCK_TRANSFER", transfer.getId(), item.getId(),
+                    transfer.getTransferNo(), userId, null, inboundCost,
+                    productionDate, validityDate));
 
             // 本地索引同步减账：同一商品在本单里可有多行明细，后续行必须看到前面行已扣掉的量，
             // 才能与改造前"逐行写库后再查"的可见性一致（事件同步，DB 已减，这里只同步内存视图）。

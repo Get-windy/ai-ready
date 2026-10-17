@@ -1,7 +1,10 @@
 package cn.aiedge.erp.stock.service.impl;
 
 import cn.aiedge.common.exception.BusinessException;
+import cn.aiedge.erp.batchsn.service.BatchLedgerService;
+import cn.aiedge.erp.batchsn.service.ProductFeatureValidator;
 import cn.aiedge.erp.stock.dto.StockOverflowItemVO;
+import cn.aiedge.erp.stock.entity.Product;
 import cn.aiedge.erp.stock.dto.StockOverflowQuery;
 import cn.aiedge.erp.stock.entity.Stock;
 import cn.aiedge.erp.stock.entity.StockOverflow;
@@ -37,6 +40,10 @@ public class StockOverflowServiceImpl extends ServiceImpl<StockOverflowMapper, S
 
     private final StockOverflowItemMapper overflowItemMapper;
     private final StockService stockService;
+    /** 批次台账：报溢走 StockService 直连（不经库存事件），必须在这里单独接上批次维度。 */
+    private final BatchLedgerService batchLedgerService;
+    /** 商品批次/效期特性校验（正向报溢入库）。 */
+    private final ProductFeatureValidator productFeatureValidator;
 
     private static final String NO_PREFIX = "BYD-";
 
@@ -263,6 +270,9 @@ public class StockOverflowServiceImpl extends ServiceImpl<StockOverflowMapper, S
         StockOverflow o = getAndCheck(id, 2, "只有已审核状态的报溢单可以记账入库");
         List<StockOverflowItem> items = getItems(id);
         if (items != null) {
+            // 单据内一次预取商品档案，避免逐行 N+1；校验在明细循环内、写库存前完成。
+            Map<Long, Product> products = productFeatureValidator.prefetch(
+                    items.stream().map(StockOverflowItem::getProductId).toList());
             for (StockOverflowItem item : items) {
                 if (item.getQuantity() == null || item.getQuantity().signum() <= 0) continue;
                 Stock move = new Stock();
@@ -274,7 +284,11 @@ public class StockOverflowServiceImpl extends ServiceImpl<StockOverflowMapper, S
                 move.setUnit(item.getProductUnit());
                 move.setQuantity(item.getQuantity());
                 move.setUnitPrice(item.getUnitCost());
-                move.setBatchNo(item.getBatchCode() != null ? item.getBatchCode() : item.getBatchNo());
+                String batchNo = item.getBatchCode() != null ? item.getBatchCode() : item.getBatchNo();
+                productFeatureValidator.validateStockMovement(
+                        products.get(item.getProductId()), batchNo,
+                        item.getProductionDate(), item.getExpiryDate(), "报溢入库");
+                move.setBatchNo(batchNo);
                 move.setProductionDate(item.getProductionDate() != null ? item.getProductionDate().atStartOfDay() : null);
                 move.setValidityDate(item.getExpiryDate() != null ? item.getExpiryDate().atStartOfDay() : null);
                 // 来源上下文：让 erp_stock_log 的流水能按报溢单号回溯
@@ -282,6 +296,11 @@ public class StockOverflowServiceImpl extends ServiceImpl<StockOverflowMapper, S
                         "STOCK_OVERFLOW", o.getId(), o.getOverflowNo(), null, null, null))) {
                     throw BusinessException.badRequest("报溢入库失败，商品：" + item.getProductName());
                 }
+                // 批次台账：仓库级账已增加，同事务累加批次可用量
+                batchLedgerService.applyInbound(new BatchLedgerService.Entry(
+                        item.getProductId(), o.getWarehouseId(), null, batchNo, item.getQuantity(),
+                        item.getProductionDate(), item.getExpiryDate(),
+                        "STOCK_OVERFLOW", o.getId(), item.getId(), o.getOverflowNo(), null, null));
             }
         }
         o.setStatus(3);

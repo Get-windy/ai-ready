@@ -109,6 +109,19 @@ public class SysUserServiceImpl extends ServiceImpl<SysUserMapper, SysUser>
     public SysUser verifyCredentials(String username, String password) {
         // 用户名全局唯一，据此跨租户定位账号（登录发生在认证之前，见 MyBatisPlusConfig 对 sys_user 的说明）
         SysUser user = baseMapper.selectByUsername(username, null);
+        // 账号密码登录之外还支持**邮箱登录**（用户口径 2026-10-17：管理端登录方式可选）。
+        // 邮箱不是主标识、也没有唯一约束 ⇒ 只有在"用户名查不到、且输入确实像邮箱"时才回退，
+        // 并把歧义显式拒绝（与手机号登录同口径，绝不随机挑一个把人登进别人的账号）。
+        if (user == null && username != null && username.contains("@")) {
+            List<SysUser> byEmail = baseMapper.selectListByEmailForLogin(username.trim());
+            if (byEmail.size() > 1) {
+                log.warn("邮箱命中多个账号，拒绝邮箱登录: email={}, count={}", username, byEmail.size());
+                throw BusinessException.badRequest("该邮箱关联了多个账号，请改用用户名登录");
+            }
+            if (!byEmail.isEmpty()) {
+                user = byEmail.get(0);
+            }
+        }
         if (user == null) {
             throw BusinessException.notFound("用户不存在");
         }

@@ -3,6 +3,8 @@ package cn.aiedge.erp.purchase.purchaseexchange.service.impl;
 import cn.aiedge.base.config.MyBatisPlusConfig;
 import cn.aiedge.common.exception.BusinessException;
 import cn.aiedge.common.event.InventoryChangeEvent;
+import cn.aiedge.erp.batchsn.service.ProductFeatureValidator;
+import cn.aiedge.erp.stock.entity.Product;
 import cn.aiedge.erp.purchase.purchaseexchange.entity.ExchangeApprovalRecord;
 import cn.aiedge.erp.purchase.purchaseexchange.entity.PurchaseExchange;
 import cn.aiedge.erp.purchase.purchaseexchange.entity.PurchaseExchangeItem;
@@ -43,6 +45,10 @@ public class PurchaseExchangeServiceImpl extends ServiceImpl<PurchaseExchangeMap
      */
     @Autowired
     private ApplicationEventPublisher applicationEventPublisher;
+
+    /** 商品批次/效期特性校验（换出/换入均为正向业务动作）。 */
+    @Autowired
+    private ProductFeatureValidator productFeatureValidator;
 
     @Override
     public Page<PurchaseExchange> pageList(String keyword, Long supplierId, Integer status, Integer exchangeType,
@@ -376,6 +382,9 @@ public class PurchaseExchangeServiceImpl extends ServiceImpl<PurchaseExchangeMap
         Long outWarehouseId = exchange.getOutWarehouseId();
         String exchangeNo = exchange.getExchangeNo();
         List<PurchaseExchangeItem> items = getItems(exchange.getId());
+        // 单据内一次预取商品档案，避免逐行 N+1；校验在明细循环内、发事件前完成。
+        Map<Long, Product> products = productFeatureValidator.prefetch(
+                items.stream().map(PurchaseExchangeItem::getProductId).toList());
 
         for (PurchaseExchangeItem item : items) {
             BigDecimal qty = qty(item);
@@ -387,14 +396,19 @@ public class PurchaseExchangeServiceImpl extends ServiceImpl<PurchaseExchangeMap
             if (warehouseId == null) {
                 throw BusinessException.badRequest((isOut ? "换出" : "换入") + "仓库未指定，无法完成换货");
             }
+            productFeatureValidator.validateStockMovement(
+                    products.get(item.getProductId()), item.getBatchBarcode(),
+                    item.getProductionDate(), item.getExpiryDate(),
+                    isOut ? "采购换货换出" : "采购换货换入");
             applicationEventPublisher.publishEvent(new InventoryChangeEvent(
                     isOut ? InventoryChangeEvent.ChangeType.DECREASE : InventoryChangeEvent.ChangeType.INCREASE,
                     item.getProductId(), warehouseId, null,
-                    null, qty,
+                    item.getBatchBarcode(), qty,
                     isOut ? "PURCHASE_EXCHANGE_OUT" : "PURCHASE_EXCHANGE_IN",
-                    exchange.getId(), exchangeNo, null, null,
+                    exchange.getId(), item.getId(), exchangeNo, null, null,
                     // 换入按明细单价入层；换出只减数量、不参与成本重算（审计 A2）
-                    isOut ? null : item.getUnitPrice()));
+                    isOut ? null : item.getUnitPrice(),
+                    item.getProductionDate(), item.getExpiryDate()));
             log.info("采购换货库存过账({}): 换货单={}, 商品ID={}, 仓库ID={}, 数量={}",
                     isOut ? "换出" : "换入", exchangeNo, item.getProductId(), warehouseId, qty);
         }

@@ -224,9 +224,13 @@ public class PurchaseInboundController {
     @SaCheckPermission("purchase:inbound:confirm")
     @PostMapping("/{id}/warehouse-confirm")
     @Operation(summary = "确认入库")
-    public PurchaseInboundVO confirmWarehouse(@PathVariable Long id) {
+    public PurchaseInboundVO confirmWarehouse(
+            @PathVariable Long id,
+            @RequestBody(required = false) List<PurchaseInboundItem> serialPayload) {
         Long confirmerId = StpUtil.getLoginIdAsLong();
-        PurchaseInbound inbound = purchaseInboundService.confirmWarehouse(id, confirmerId);
+        // 明细表没有 serial_no 列：序列号列表由确认入库请求再次携带（只需 id/lineNo + serialNos）。
+        // 未携带时序列号商品会在 SerialCaptureService 中被「序列号必填」拦截（整单回滚）。
+        PurchaseInbound inbound = purchaseInboundService.confirmWarehouse(id, confirmerId, serialPayload);
         return convertToVO(inbound);
     }
 

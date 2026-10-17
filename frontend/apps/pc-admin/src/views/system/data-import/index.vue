@@ -2152,6 +2152,19 @@ async function loadEngineStatus() {
   try {
     const res: any = await request.get('/v1/sync-config/engine/status')
     syncServiceRunning.value = res?.running === true
+    // 顺带回读「引擎现状」：当前速率 + 是否已暂停（后端从引擎读的，
+    // 见 SyncConfigController#engineStatus）。页面加载与点「刷新」都走
+    // loadConfigs → 这里，所以刷新后不会再跳回写死的 5 / 未暂停。
+    //
+    // 引擎没在跑时后端不带这两个字段：那就**保持现值**，别改回默认 ——
+    // 否则每次断连都像是"设置被抹掉了"，而速率那几个数字往往正是用户刚填的。
+    const rps = Number(res?.rps)
+    if (rps > 0) {
+      syncRps.value = rps
+    }
+    if (typeof res?.paused === 'boolean') {
+      syncPaused.value = res.paused
+    }
   } catch {
     syncServiceRunning.value = false
   }
@@ -2336,7 +2349,8 @@ async function togglePause(pause: boolean) {
   try {
     const res: any = await request.post(`/v1/sync-config/engine/${pause ? 'pause' : 'resume'}`)
     if (res?.success) {
-      syncPaused.value = pause
+      // 以引擎回读的值为准（它才是真源），拿不到才用本次意图
+      syncPaused.value = typeof res.paused === 'boolean' ? res.paused : pause
       message.success(res?.message || (pause ? '已请求暂停' : '已继续'))
     } else {
       message.error(res?.message || '操作失败')
@@ -2348,10 +2362,29 @@ async function togglePause(pause: boolean) {
   }
 }
 
+/**
+ * 引擎是否处于暂停态。
+ *
+ * ⚠️ 初值 false 只是"还没问到引擎"，真值由 `loadEngineStatus()` 回读。
+ * 这里原先从不回读，于是**暂停后刷新页面就再也点不到「继续」**：
+ * 按钮文案由本值决定（`v-if="!syncPaused"` → 显示「暂停同步」），
+ * 恒为 false 就等于永远只显示「暂停同步」，点它只会重复暂停。
+ *
+ * 注：暂停标志在引擎侧是**进程内存**（`core/pipeline.py` 明确如此设计：
+ * 重启后点同步不能被旧标志挡住），所以引擎按需起停后它自然会回到 false ——
+ * 那时显示的「暂停同步」是对的，断点在库里，点「立即同步」即续传。
+ */
 const syncPaused = ref(false)
 const pauseBusy = ref(false)
 
-/** 当前速率（请求/秒）。默认与引擎侧 `QL361_MAX_RPS` 一致 */
+/**
+ * 速率输入框的值（请求/秒）。
+ *
+ * ⚠️ 5 只是**引擎没在跑时的兜底显示**，不是"当前速率"——引擎在跑时由
+ * `loadEngineStatus()` 从后端（后端再从引擎）回读真值。原先这里写死 5 且从不回读，
+ * 于是刷新后永远显示 5，用户读到的是「我改的速率没了」
+ * （2026-10-16 实报：「修改以后应用，重新加载还是原来的硬编码速率」）。
+ */
 const syncRps = ref(5)
 const rateBusy = ref(false)
 
@@ -2371,7 +2404,13 @@ async function applyRate() {
   try {
     const res: any = await request.post(`/v1/sync-config/engine/rate?rps=${rps}`)
     if (res?.success) {
-      message.success(`速率已改为 ${res.rps} 请求/秒（作用于 ${res.appliedTo} 个令牌桶，立即生效）`)
+      // appliedTo=0 不是失败：当时没有正在跑的同步，速率已存进引擎，
+      // 下一个令牌桶（= 下一次同步）就按它走。早先这条也提示"作用于 0 个令牌桶"，
+      // 读起来像没干活，用户自然以为没生效。
+      const applied = Number(res.appliedTo) || 0
+      message.success(applied > 0
+        ? `速率已改为 ${res.rps} 请求/秒（作用于 ${applied} 个令牌桶，立即生效）`
+        : `速率已存为 ${res.rps} 请求/秒；当前没有正在跑的同步，下次同步按它走`)
     } else {
       message.error(res?.message || '调整失败')
     }

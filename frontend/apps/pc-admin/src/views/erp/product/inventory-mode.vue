@@ -6,7 +6,7 @@
           <div class="page-header__left">
             <span class="page-header__breadcrumb">系统设置 / 库存管理模式</span>
             <h2 class="page-header__title">
-              库存管理模式配置
+              新建商品默认库存模式
             </h2>
           </div>
           <div class="page-header__right">
@@ -44,13 +44,13 @@
         <a-col :span="16">
           <!-- 当前模式 -->
           <a-card
-            title="当前配置"
+            title="默认模式（仅影响新建商品）"
             class="config-card"
           >
             <a-result
               v-if="!loading"
               :status="modeIcon"
-              :title="`当前模式：${currentModeLabel}`"
+              :title="`新建商品默认模式：${currentModeLabel}`"
             >
               <template #icon>
                 <component
@@ -86,7 +86,7 @@
 
           <!-- 模式说明 -->
           <a-card
-            title="管理模式说明"
+            title="默认模式说明（只决定新建商品的初始特性）"
             class="config-card"
           >
             <a-table
@@ -113,9 +113,9 @@
         </a-col>
 
         <a-col :span="8">
-          <!-- 模式对产品/库存的影响 -->
+          <!-- 默认特性说明：明确不回溯、可叠加 -->
           <a-card
-            title="模式影响范围"
+            title="默认特性说明（不改变存量商品）"
             class="config-card"
           >
             <a-timeline>
@@ -123,7 +123,7 @@
                 <template #dot>
                   <AppstoreOutlined />
                 </template>
-                <b>产品管理</b>
+                <b>新建商品</b>
                 <p class="impact-detail">
                   {{ productImpact }}
                 </p>
@@ -132,7 +132,7 @@
                 <template #dot>
                   <ContainerOutlined />
                 </template>
-                <b>库存管理</b>
+                <b>后续库存记录</b>
                 <p class="impact-detail">
                   {{ stockImpact }}
                 </p>
@@ -141,7 +141,7 @@
                 <template #dot>
                   <ShoppingCartOutlined />
                 </template>
-                <b>采购/销售</b>
+                <b>后续出入库</b>
                 <p class="impact-detail">
                   {{ orderImpact }}
                 </p>
@@ -182,19 +182,20 @@ const loading = ref(false)
 const saving = ref(false)
 const lastUpdateTime = ref('')
 const autoRefreshCountdown = ref(0)
-const currentMode = ref<InventoryMode>('BATCH')
-const selectedMode = ref<InventoryMode>('BATCH')
+// 与后端默认值保持一致：未配置时按 SKU（三项追踪特性全关）
+const currentMode = ref<InventoryMode>('SKU')
+const selectedMode = ref<InventoryMode>('SKU')
 const modeOptions = ref<ModeOption[]>([])
 
 const modeColumns = [
-  { dataIndex: 'icon', key: 'icon', title: '当前', width: 50 },
+  { dataIndex: 'icon', key: 'icon', title: '当前默认', width: 70 },
   { dataIndex: 'value', title: '编码', width: 80 },
   { dataIndex: 'label', title: '模式名称', width: 120 },
   { dataIndex: 'description', title: '说明' }
 ]
 
 const modeLabels: Record<InventoryMode, string> = {
-  BATCH: '批次管理',
+  BATCH: '批次+效期管理',
   SERIAL: '序列号管理',
   SKU: 'SKU管理'
 }
@@ -203,9 +204,9 @@ const currentModeLabel = computed(() => modeLabels[currentMode.value])
 
 const currentModeDescription = computed(() => {
   const desc: Record<InventoryMode, string> = {
-    BATCH: '按批次追踪库存，记录每批产品的生产日期和有效期，适用于食品、医药、化工等行业。',
-    SERIAL: '每件产品有独立序列号，实现一物一码全生命周期追踪，适用于电子设备、高价值资产等。',
-    SKU: '按库存单位编码管理，不追踪批次或序列号，适用于简单场景或低价值商品。'
+    BATCH: '仅作为新建商品的默认值：新建时开启批次与效期管理（序列号关闭）。已有商品不受影响，之后仍可按商品单独开启序列号。',
+    SERIAL: '仅作为新建商品的默认值：新建时开启序列号管理（批次/效期关闭）。已有商品不受影响，之后仍可按商品单独开启批次。',
+    SKU: '仅作为新建商品的默认值：新建时三项追踪特性都关闭。已有商品不受影响，之后可在商品资料中按需开启。'
   }
   return desc[currentMode.value]
 })
@@ -230,27 +231,27 @@ const modeIconComponent = computed(() => {
 
 const productImpact = computed(() => {
   const map: Record<InventoryMode, string> = {
-    BATCH: '产品可以设置SKU。入库时需录入批次号、生产日期、有效期。',
-    SERIAL: '产品可以设置SKU。每个产品实例需分配唯一序列号。',
-    SKU: '产品必须设置SKU编码，库存按SKU汇总管理。'
+    BATCH: '新建商品默认开启批次与效期；显式传入的开关优先，不会被默认值覆盖。',
+    SERIAL: '新建商品默认开启序列号；显式传入的开关优先，不会被默认值覆盖。',
+    SKU: '新建商品默认不开启任何追踪特性；显式传入的开关仍然生效。'
   }
   return map[currentMode.value]
 })
 
 const stockImpact = computed(() => {
   const map: Record<InventoryMode, string> = {
-    BATCH: '库存按产品+批次+仓库维度管理，支持批次追踪和有效期预警。',
-    SERIAL: '库存按每件序列号管理，支持单个产品全生命周期追踪。',
-    SKU: '库存按产品+仓库维度汇总管理，简单数量增减。'
+    BATCH: '仅对新建商品生效；已有库存与台账不会被改写，也不会切换现有商品的追踪方式。',
+    SERIAL: '仅对新建商品生效；已有库存与台账不会被改写。',
+    SKU: '仅对新建商品生效；已有商品的批次/序列号记录保持原样。'
   }
   return map[currentMode.value]
 })
 
 const orderImpact = computed(() => {
   const map: Record<InventoryMode, string> = {
-    BATCH: '出库时需指定批次，支持先进先出(FIFO)和批次拣选。',
-    SERIAL: '出库时需扫描/指定序列号，精确追踪每件产品去向。',
-    SKU: '按SKU数量管理，通知出库数量即可。'
+    BATCH: '新建商品后续入库会要求批次/效期；已有商品的出入库规则不变。',
+    SERIAL: '新建商品后续出入库可录入序列号；已有商品规则不变。',
+    SKU: '新建商品后续按数量出入库；已有商品的批次/序列号记录不受影响。'
   }
   return map[currentMode.value]
 })
@@ -286,7 +287,7 @@ async function handleSave() {
   try {
     await inventoryModeApi.set(selectedMode.value)
     currentMode.value = selectedMode.value
-    message.success(`库存管理模式已切换为「${modeLabels[selectedMode.value]}」`)
+    message.success(`新建商品默认模式已改为「${modeLabels[selectedMode.value]}」（已有商品不受影响）`)
   } catch (e: unknown) {
     console.error('[库存模式] 保存失败', e)
     const msg = e instanceof Error ? e.message : '保存失败'

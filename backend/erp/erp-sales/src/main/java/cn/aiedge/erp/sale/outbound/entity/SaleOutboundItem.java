@@ -7,6 +7,7 @@ import lombok.experimental.Accessors;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.util.List;
 
 /**
  * 销售出库明细实体
@@ -161,6 +162,16 @@ public class SaleOutboundItem {
 
     // ═══ 备注 ═══
     private String remark;
+
+    /**
+     * 本次出库核销的序列号列表（瞬态字段，不落 erp_sale_outbound_item）。
+     *
+     * <p>明细表没有 serial_no 列；序列号由发货请求携带，{@code postOutbound}
+     * 在同一事务内交给 {@code SerialCaptureService} 校验并核销。为空且商品启用了
+     * 序列号管理时会拦截出库（不允许「没有序列号也出库」）。</p>
+     */
+    @TableField(exist = false)
+    private List<String> serialNos;
 
     // ═══ 表体自定义字段（数字 1-7） ═══
     private BigDecimal extNum1;

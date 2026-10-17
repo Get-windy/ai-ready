@@ -753,6 +753,33 @@ async def set_rate(request: web.Request) -> web.Response:
     return web.json_response({"success": True, "rps": rps, "appliedTo": applied})
 
 
+async def get_state(request: web.Request) -> web.Response:
+    """
+    回读引擎的**运行期状态**（`GET /api/sync/state`）：当前速率 + 是否已暂停。
+
+    <p>为什么必须有它：页面上"速率"和"暂停"两处原先都是**前端写死的初值、从不回读**
+    （`syncRps = ref(5)` / `syncPaused = ref(false)`），页面一刷新就显示回默认值。
+    用户的观感是"我设的东西没了"（2026-10-16 实报：「修改以后应用，重新加载还是
+    原来的硬编码速率」）；暂停那处更糟 —— 按钮文案由它决定，刷新后恒显示「暂停同步」，
+    **用户再也点不到「继续」**。引擎里其实一直是对的，只是没人回读。</p>
+
+    <p>一个接口取全、而不是按字段拆两个：它挂在页面高频调用的「引擎状态」上，
+    每多一次往返就多一次拖慢页面的机会。</p>
+
+    <p>速率部分：`appliedTo` 是当前活着的令牌桶数（= 正在跑的同步数），
+    0 表示速率已存档、下次同步按它走 —— 别把它读成"失败"。</p>
+    """
+    from adapters.sources.ql361.client import get_global_rate, live_limiter_count
+    from core.pipeline import is_paused
+
+    return web.json_response({
+        "success": True,
+        "rps": get_global_rate(),
+        "paused": is_paused(),
+        "appliedTo": live_limiter_count(),
+    })
+
+
 def create_app() -> web.Application:
     """创建 aiohttp 应用"""
     app = web.Application()
@@ -769,6 +796,7 @@ def create_app() -> web.Application:
     app.router.add_get("/api/sync/active", list_active)
     app.router.add_post("/api/sync/heartbeat", backend_heartbeat)
     app.router.add_post("/api/sync/rate", set_rate)
+    app.router.add_get("/api/sync/state", get_state)
     app.router.add_post("/api/sync/verify", verify_counts)
     app.router.add_post("/api/sync/pause", pause_sync)
     app.router.add_post("/api/sync/resume", resume_sync)

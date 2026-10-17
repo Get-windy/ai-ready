@@ -207,16 +207,14 @@
 import { ref, computed, watch } from 'vue'
 import { message } from 'ant-design-vue'
 import {
-  CheckCircleOutlined,
   DownloadOutlined,
   UploadOutlined,
   RetweetOutlined,
   ToolOutlined,
-  ExclamationCircleOutlined,
   StopOutlined
 } from '@ant-design/icons-vue'
 import PrintButton from '@/components/business/print-button/PrintButton.vue'
-import { serialApi, type SerialNumber } from '@/api/erp/batch'
+import { serialApi, type SerialNumber, type SerialFlowRecord } from '@/api/erp/batch'
 
 const props = defineProps<{
   open: boolean
@@ -229,7 +227,7 @@ const emit = defineEmits<{
 
 const loading = ref(false)
 const detail = ref<SerialNumber>({} as SerialNumber)
-const history = ref<SerialNumber[]>([])
+const history = ref<SerialFlowRecord[]>([])
 
 // ── 抽屉标题 ──
 const drawerTitle = computed(() => {
@@ -328,150 +326,51 @@ interface TimelineItem {
   icon: object | null
 }
 
-function buildTimeline(records: SerialNumber[]): TimelineItem[] {
-  if (!records || records.length === 0) return []
-
-  // 按时间排序（正序：最早的在最下面，最新的在最上面）
-  const sorted = [...records].sort((a, b) => {
-    const ta = a.createdAt || ''
-    const tb = b.createdAt || ''
-    return ta.localeCompare(tb)
-  })
-
-  const items: TimelineItem[] = []
-  let prevStatus = ''
-  let prevStage = ''
-
-  for (let i = 0; i < sorted.length; i++) {
-    const rec = sorted[i]
-    const event = inferEvent(rec, prevStatus, prevStage, i)
-    items.push(event)
-    prevStatus = rec.snStatus
-    prevStage = rec.snStage
-  }
-
-  // 时间倒序展示（最新的在最上面）
-  return items.reverse()
+/** 流转类型 → 展示文案/颜色/图标（flow_type 取值见 SerialNumberServiceImpl） */
+const FLOW_STYLE: Record<string, { label: string; color: string; icon: object }> = {
+  IN: { label: '入库', color: 'green', icon: DownloadOutlined },
+  INBOUND: { label: '入库', color: 'green', icon: DownloadOutlined },
+  OUT: { label: '出库', color: 'blue', icon: UploadOutlined },
+  OUTBOUND: { label: '出库', color: 'blue', icon: UploadOutlined },
+  STATUS_CHANGE: { label: '状态变更', color: 'blue', icon: RetweetOutlined },
+  MAINTAIN: { label: '维修', color: 'orange', icon: ToolOutlined },
+  SCRAP: { label: '报废', color: 'gray', icon: StopOutlined }
 }
 
-function inferEvent(
-  rec: SerialNumber,
-  prevStatus: string,
-  prevStage: string,
-  index: number
-): TimelineItem {
-  const status = rec.snStatus
-  const stage = rec.snStage
-  const time = rec.createdAt || ''
-  const key = `${index}-${status}-${stage}-${time}`
+/**
+ * 生命周期时间线 —— 直接消费**流转流水**（serial_flow_record）。
+ *
+ * 为什么不再拿 SerialNumber 档案去"猜"事件：档案只有当前状态，同一次变更的
+ * 前后无法区分；流水里每次进出/状态变更都是一条独立记录，还带单据号与操作人。
+ */
+function buildTimeline(records: SerialFlowRecord[]): TimelineItem[] {
+  if (!records || records.length === 0) return []
 
-  // 第一条记录 -> 创建
-  if (index === 0) {
-    return {
-      key,
-      title: '序列号创建',
-      time,
-      description: `序列号 ${rec.serialNo} 被创建`,
-      extra: stageLabel(stage),
-      color: 'blue',
-      tagColor: 'blue',
-      icon: CheckCircleOutlined
-    }
-  }
-
-  // 根据状态变化判断事件类型
-  if (status === 'AVAILABLE' && prevStatus !== 'AVAILABLE') {
-    return {
-      key,
-      title: '入库/可用',
-      time,
-      description: `序列号变为可用状态，入库至 ${rec.warehouseName || '未知仓库'}`,
-      extra: stageLabel(stage),
-      color: 'green',
-      tagColor: 'green',
-      icon: DownloadOutlined
-    }
-  }
-
-  if (status === 'IN_USE' && prevStatus !== 'IN_USE') {
-    return {
-      key,
-      title: '出库/使用中',
-      time,
-      description: rec.saleOrderNo
-        ? `序列号出库，关联销售单 ${rec.saleOrderNo}`
-        : '序列号出库',
-      extra: rec.customerName ? `客户: ${rec.customerName}` : stageLabel(stage),
-      color: 'green',
-      tagColor: 'green',
-      icon: UploadOutlined
-    }
-  }
-
-  if (status === 'INSERVICE') {
-    return {
-      key,
-      title: '售后中',
-      time,
-      description: '序列号进入售后流程',
-      extra: stageLabel(stage),
-      color: 'orange',
-      tagColor: 'orange',
-      icon: ToolOutlined
-    }
-  }
-
-  if (status === 'MAINTAINED') {
-    return {
-      key,
-      title: '维修中',
-      time,
-      description: '序列号正在维修',
-      extra: stageLabel(stage),
-      color: 'red',
-      tagColor: 'red',
-      icon: ExclamationCircleOutlined
-    }
-  }
-
-  if (status === 'SCRAP' || stage === 'SCRAPPED') {
-    return {
-      key,
-      title: '报废',
-      time,
-      description: '序列号已报废处理',
-      extra: stageLabel(stage),
-      color: 'gray',
-      tagColor: 'gray',
-      icon: StopOutlined
-    }
-  }
-
-  // 阶段变化但没有状态变化
-  if (stage !== prevStage && stage !== '') {
-    return {
-      key,
-      title: '阶段变更',
-      time,
-      description: `阶段变更为 ${stageLabel(stage)}`,
-      extra: statusLabel(status),
-      color: 'blue',
-      tagColor: 'blue',
-      icon: RetweetOutlined
-    }
-  }
-
-  // 兜底
-  return {
-    key,
-    title: '状态更新',
-    time,
-    description: `状态: ${statusLabel(status)}，阶段: ${stageLabel(stage)}`,
-    extra: '',
-    color: 'blue',
-    tagColor: 'blue',
-    icon: null
-  }
+  return [...records]
+    .sort((a, b) => (a.createdAt || '').localeCompare(b.createdAt || ''))
+    .map((rec, index) => {
+      const type = (rec.flowType || '').toUpperCase()
+      const style = FLOW_STYLE[type]
+      const transition = [
+        rec.fromStatus && rec.toStatus ? `状态 ${statusLabel(rec.fromStatus)} → ${statusLabel(rec.toStatus)}` : '',
+        rec.fromStage && rec.toStage ? `阶段 ${stageLabel(rec.fromStage)} → ${stageLabel(rec.toStage)}` : ''
+      ].filter(Boolean).join('；')
+      const location = [rec.fromLocation, rec.toLocation].filter(Boolean).join(' → ')
+      return {
+        key: `${rec.id ?? index}-${type}-${rec.createdAt || ''}`,
+        title: style?.label || type || '流转',
+        time: rec.createdAt || '',
+        description: rec.remark || transition || location,
+        extra: [
+          rec.flowNo ? `单据: ${rec.flowNo}` : '',
+          rec.operatorName ? `操作人: ${rec.operatorName}` : ''
+        ].filter(Boolean).join('  '),
+        color: style?.color || 'blue',
+        tagColor: style?.color || 'blue',
+        icon: style?.icon || RetweetOutlined
+      }
+    })
+    .reverse()   // 最新的在最上面
 }
 
 // ── 加载数据 ──

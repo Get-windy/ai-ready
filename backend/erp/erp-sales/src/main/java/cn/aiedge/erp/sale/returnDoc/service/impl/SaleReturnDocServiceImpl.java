@@ -3,6 +3,8 @@ package cn.aiedge.erp.sale.returnDoc.service.impl;
 import cn.aiedge.base.config.MyBatisPlusConfig;
 import cn.aiedge.base.utils.SecurityUtils;
 import cn.aiedge.common.event.InventoryChangeEvent;
+import cn.aiedge.erp.batchsn.service.ProductFeatureValidator;
+import cn.aiedge.erp.stock.entity.Product;
 import cn.aiedge.common.exception.BusinessException;
 import cn.aiedge.erp.sale.returnDoc.entity.SaleReturnDoc;
 import cn.aiedge.erp.sale.returnDoc.entity.SaleReturnDocItem;
@@ -51,6 +53,10 @@ public class SaleReturnDocServiceImpl extends ServiceImpl<SaleReturnDocMapper, S
      */
     @Autowired
     private ApplicationEventPublisher applicationEventPublisher;
+
+    /** 商品批次/效期特性校验（仅正向退货入库；取消回冲不校验）。 */
+    @Autowired
+    private ProductFeatureValidator productFeatureValidator;
 
     /** 业财集成：退货单审核/取消生成冲销与回转凭证 */
     @Autowired
@@ -388,18 +394,29 @@ public class SaleReturnDocServiceImpl extends ServiceImpl<SaleReturnDocMapper, S
         }
         List<SaleReturnDocItem> items = getItems(returnDoc.getId());
         boolean anyApplied = false;
+        // 单据内一次预取商品档案，避免逐行 N+1；校验在明细循环内、发事件前完成。
+        java.util.Map<Long, Product> products = productFeatureValidator.prefetch(
+                items.stream().map(SaleReturnDocItem::getProductId).toList());
         for (SaleReturnDocItem item : items) {
             BigDecimal qty = item.getReturnQuantity();
             if (item.getProductId() == null || qty == null || qty.signum() <= 0) {
                 continue;
             }
+            productFeatureValidator.validateStockMovement(
+                    products.get(item.getProductId()), item.getBatchBarcode(),
+                    item.getProductionDate() == null ? null : item.getProductionDate().toLocalDate(),
+                    item.getExpiryDate() == null ? null : item.getExpiryDate().toLocalDate(),
+                    "销售退货入库");
             applicationEventPublisher.publishEvent(new InventoryChangeEvent(
                     InventoryChangeEvent.ChangeType.INCREASE, item.getProductId(), returnDoc.getWarehouseId(), null,
-                    null, qty, "SALE_RETURN_DOC", returnDoc.getId(), returnDoc.getReturnDocNo(),
+                    item.getBatchBarcode(), qty, "SALE_RETURN_DOC", returnDoc.getId(), item.getId(),
+                    returnDoc.getReturnDocNo(),
                     returnDoc.getHandlerId(), returnDoc.getHandlerName(),
                     // 退货入库按「原出库成本价」回层（明细的 ref_cost_price），
                     // 否则退货会把商品按 0 成本补回库存、稀释移动平均（审计 A2）
-                    item.getRefCostPrice()));
+                    item.getRefCostPrice(),
+                    item.getProductionDate() == null ? null : item.getProductionDate().toLocalDate(),
+                    item.getExpiryDate() == null ? null : item.getExpiryDate().toLocalDate()));
             log.info("销售退货单审核触发库存入账: returnDocNo=" + returnDoc.getReturnDocNo()
                     + ", productId=" + item.getProductId() + ", qty=" + qty);
             anyApplied = true;
@@ -423,9 +440,13 @@ public class SaleReturnDocServiceImpl extends ServiceImpl<SaleReturnDocMapper, S
             }
             applicationEventPublisher.publishEvent(new InventoryChangeEvent(
                     InventoryChangeEvent.ChangeType.DECREASE, item.getProductId(), returnDoc.getWarehouseId(), null,
-                    null, qty, "SALE_RETURN_DOC_CANCEL", returnDoc.getId(), returnDoc.getReturnDocNo(),
+                    item.getBatchBarcode(), qty, "SALE_RETURN_DOC_CANCEL", returnDoc.getId(), item.getId(),
+                    returnDoc.getReturnDocNo(),
                     returnDoc.getHandlerId(), returnDoc.getHandlerName(),
-                    null)); // 取消回冲：只减数量，不动移动平均单价
+                    // 取消回冲：只减数量，不动移动平均单价
+                    null,
+                    item.getProductionDate() == null ? null : item.getProductionDate().toLocalDate(),
+                    item.getExpiryDate() == null ? null : item.getExpiryDate().toLocalDate()));
             log.info("销售退货单取消触发库存回冲: returnDocNo=" + returnDoc.getReturnDocNo()
                     + ", productId=" + item.getProductId() + ", qty=" + qty);
         }

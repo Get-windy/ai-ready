@@ -2,9 +2,11 @@ package cn.aiedge.erp.stock.service.impl;
 
 import cn.aiedge.common.event.InventoryChangeEvent;
 import cn.aiedge.common.exception.BusinessException;
+import cn.aiedge.erp.batchsn.service.ProductFeatureValidator;
 import org.springframework.context.ApplicationEventPublisher;
 import cn.aiedge.erp.stock.dto.StockInItemVO;
 import cn.aiedge.erp.stock.dto.StockInQuery;
+import cn.aiedge.erp.stock.entity.Product;
 import cn.aiedge.erp.stock.entity.StockIn;
 import cn.aiedge.erp.stock.entity.StockInItem;
 import cn.aiedge.erp.stock.mapper.StockInItemMapper;
@@ -37,6 +39,7 @@ public class StockInServiceImpl extends ServiceImpl<StockInMapper, StockIn> impl
 
     private final StockInItemMapper stockInItemMapper;
     private final ApplicationEventPublisher applicationEventPublisher;
+    private final ProductFeatureValidator productFeatureValidator;
 
     private static final String NO_PREFIX = "QTRKD-";
 
@@ -273,13 +276,21 @@ public class StockInServiceImpl extends ServiceImpl<StockInMapper, StockIn> impl
         // ⚠️ 原注释「由 WMS InventoryService 统一过账（唯一写入口）」是 L0 之前的口径，已不成立。
         List<StockInItem> items = stockInItemMapper.selectList(new LambdaQueryWrapper<StockInItem>().eq(StockInItem::getStockInId, id));
         if (items != null && d.getWarehouseId() != null) {
+            // 单据内一次预取商品档案，避免逐行 N+1；校验放在明细循环内、发事件前，
+            // 与单据同一事务：校验失败时状态与库存变动一起回滚。
+            Map<Long, Product> products = productFeatureValidator.prefetch(
+                    items.stream().map(StockInItem::getProductId).toList());
             for (StockInItem it : items) {
                 if (it.getProductId() == null || it.getQuantity() == null || it.getQuantity().signum() <= 0) continue;
+                productFeatureValidator.validateStockMovement(
+                        products.get(it.getProductId()), it.getBatchCode(),
+                        it.getProductionDate(), it.getExpiryDate(), "其他入库");
                 applicationEventPublisher.publishEvent(new InventoryChangeEvent(
                         InventoryChangeEvent.ChangeType.INCREASE, it.getProductId(), d.getWarehouseId(), null,
-                        it.getBatchCode(), it.getQuantity(), "STOCK_IN", id, d.getStockInNo(), d.getHandlerId(), d.getHandlerName(),
+                        it.getBatchCode(), it.getQuantity(), "STOCK_IN", id, it.getId(),
+                        d.getStockInNo(), d.getHandlerId(), d.getHandlerName(),
                         // 其他入库同样带成本入层（明细单价），否则这批货在库存账里是 0 成本（审计 A2）
-                        it.getUnitPrice()));
+                        it.getUnitPrice(), it.getProductionDate(), it.getExpiryDate()));
             }
         }
         return d;

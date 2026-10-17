@@ -1,7 +1,10 @@
 package cn.aiedge.erp.stock.service.impl;
 
 import cn.aiedge.common.exception.BusinessException;
+import cn.aiedge.erp.batchsn.service.BatchLedgerService;
+import cn.aiedge.erp.batchsn.service.ProductFeatureValidator;
 import cn.aiedge.erp.stock.dto.StockDamageItemVO;
+import cn.aiedge.erp.stock.entity.Product;
 import cn.aiedge.erp.stock.dto.StockDamageQuery;
 import cn.aiedge.erp.stock.entity.Stock;
 import cn.aiedge.erp.stock.entity.StockDamage;
@@ -37,6 +40,10 @@ public class StockDamageServiceImpl extends ServiceImpl<StockDamageMapper, Stock
 
     private final StockDamageItemMapper damageItemMapper;
     private final StockService stockService;
+    /** 批次台账：报损走 StockService 直连（不经库存事件），必须在这里单独接上批次维度。 */
+    private final BatchLedgerService batchLedgerService;
+    /** 商品批次/效期特性校验（正向报损出库）。 */
+    private final ProductFeatureValidator productFeatureValidator;
 
     private static final String NO_PREFIX = "BSD-";
 
@@ -229,18 +236,30 @@ public class StockDamageServiceImpl extends ServiceImpl<StockDamageMapper, Stock
         StockDamage d = getAndCheck(id, 0, "只有草稿状态的报损单可以记帐");
         List<StockDamageItem> items = getItems(id);
         if (items != null) {
+            // 单据内一次预取商品档案，避免逐行 N+1；校验在明细循环内、写库存前完成。
+            Map<Long, Product> products = productFeatureValidator.prefetch(
+                    items.stream().map(StockDamageItem::getProductId).toList());
             for (StockDamageItem item : items) {
                 if (item.getQuantity() == null || item.getQuantity().signum() <= 0) continue;
                 Stock move = new Stock();
                 move.setProductId(item.getProductId());
                 move.setWarehouseId(d.getWarehouseId());
                 move.setQuantity(item.getQuantity());
-                move.setBatchNo(item.getBatchCode() != null ? item.getBatchCode() : item.getBatchNo());
+                String batchNo = item.getBatchCode() != null ? item.getBatchCode() : item.getBatchNo();
+                productFeatureValidator.validateStockMovement(
+                        products.get(item.getProductId()), batchNo,
+                        item.getProductionDate(), item.getExpiryDate(), "报损出库");
+                move.setBatchNo(batchNo);
                 // 来源上下文：让 erp_stock_log 的流水能按报损单号回溯
                 if (!stockService.recordStockOut(move, new cn.aiedge.erp.stock.service.StockService.StockChangeContext(
                         "STOCK_DAMAGE", d.getId(), d.getDamageNo(), null, null, null))) {
                     throw BusinessException.badRequest("报损出库失败（库存不足），商品：" + item.getProductName());
                 }
+                // 批次台账：仓库级账已扣减，同事务扣减批次可用量（批次不存在时该方法只记 warning 跳过）
+                batchLedgerService.applyOutbound(new BatchLedgerService.Entry(
+                        item.getProductId(), d.getWarehouseId(), null, batchNo, item.getQuantity(),
+                        item.getProductionDate(), item.getExpiryDate(),
+                        "STOCK_DAMAGE", d.getId(), item.getId(), d.getDamageNo(), null, null));
             }
         }
         d.setStatus(1);

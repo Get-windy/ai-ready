@@ -29,8 +29,31 @@
             </p>
           </div>
         
-          <!-- 登录方式切换：手机号是国内用户的首选，账号密码作为备选 -->
+          <!--
+            登录方式切换：**账号密码是主入口（首次默认）**，其余方式用户自选，
+            且**记住上次选择**（localStorage，见 readPreferredLoginTab）。
+            用户口径（2026-10-17）：「记住用户上次的登录方式作为优先登录方式，不硬编码，
+            登录页可以选手机登录、邮箱登录和第三方登录，还是账号密码登录，默认开始都是账号密码」。
+            第三方入口由后端按平台配置下发（未配置就不渲染 tab，见 socialProviders），
+            不要在前端硬编码按钮。
+          -->
           <div class="login-tabs">
+            <button
+              type="button"
+              class="login-tab"
+              :class="{ 'is-active': loginTab === 'password' }"
+              @click="switchTab('password')"
+            >
+              账号密码
+            </button>
+            <button
+              type="button"
+              class="login-tab"
+              :class="{ 'is-active': loginTab === 'email' }"
+              @click="switchTab('email')"
+            >
+              邮箱登录
+            </button>
             <button
               type="button"
               class="login-tab"
@@ -40,17 +63,18 @@
               手机号登录
             </button>
             <button
+              v-if="socialProviders.length"
               type="button"
               class="login-tab"
-              :class="{ 'is-active': loginTab === 'password' }"
-              @click="switchTab('password')"
+              :class="{ 'is-active': loginTab === 'social' }"
+              @click="switchTab('social')"
             >
-              账号密码
+              第三方登录
             </button>
           </div>
 
           <a-form
-            v-show="loginTab === 'password'"
+            v-show="loginTab === 'password' || loginTab === 'email'"
             ref="formRef"
             :model="formState"
             :rules="rules"
@@ -66,13 +90,20 @@
               <a-input
                 v-model:value="formState.username"
                 size="large"
-                placeholder="请输入用户名"
+                :placeholder="loginTab === 'email' ? '请输入邮箱' : '请输入用户名'"
                 aria-required="true"
                 :aria-describedby="formState.username ? '' : 'form-item-username-error'"
                 @keyup.enter="focusNextInput('password')"
               >
                 <template #prefix>
-                  <UserOutlined aria-hidden="true" />
+                  <MailOutlined
+                    v-if="loginTab === 'email'"
+                    aria-hidden="true"
+                  />
+                  <UserOutlined
+                    v-else
+                    aria-hidden="true"
+                  />
                 </template>
               </a-input>
             </a-form-item>
@@ -246,6 +277,7 @@
           <!-- 三方登录：按后端已配置的平台渲染，未配置则不显示（不做点了没反应的死按钮） -->
           <div
             v-if="socialProviders.length"
+            v-show="loginTab === 'social'"
             class="social-login"
           >
             <div class="social-login-divider">
@@ -328,13 +360,14 @@
 </template>
 
 <script setup lang="ts">
-import { reactive, ref, onMounted, onUnmounted } from 'vue'
+import { computed, reactive, ref, onMounted, onUnmounted } from 'vue'
 import { useRouter, useRoute } from 'vue-router'
 import { message } from 'ant-design-vue'
 import type { FormInstance } from 'ant-design-vue'
 import { useI18n } from 'vue-i18n'
 import {
   UserOutlined,
+  MailOutlined,
   LockOutlined,
   SafetyOutlined,
   LoadingOutlined,
@@ -371,8 +404,44 @@ const lastLoginTenantId = ref<number | undefined>()
 const selectToken = ref('')
 const selecting = ref(false)
 
-// 登录方式：sms = 手机号验证码（默认，国内用户首选）；password = 账号密码
-const loginTab = ref<'sms' | 'password'>('sms')
+// 登录方式：password = 账号密码（**主入口**）；sms = 手机号验证码（可选）
+// 用户口径（2026-10-17）：管理前端以账号密码为主，手机/邮箱/三方登录以后由用户可选；
+// 并且「记住用户上次的登录方式作为优先登录方式，不硬编码」。
+type LoginTab = 'password' | 'sms' | 'email' | 'social'
+
+/** 上次使用的登录方式（按设备记住；与 rememberedUsername 同一种存储方式） */
+const LOGIN_METHOD_KEY = 'lastLoginMethod'
+const LOGIN_TABS: LoginTab[] = ['password', 'sms', 'email', 'social']
+
+/**
+ * 读上次的登录方式。
+ *
+ * **不硬编码**成"永远账号密码"：只要用户选过，下次就按他选的那个进来；
+ * 只有在**从没选过**（或存档值非法/存储不可用）时才回落到主入口账号密码
+ * （用户口径 2026-10-17：「默认开始都是账号密码登录」）。
+ */
+function readPreferredLoginTab(): LoginTab {
+  try {
+    const saved = localStorage.getItem(LOGIN_METHOD_KEY) as LoginTab | null
+    if (saved && LOGIN_TABS.includes(saved)) {
+      return saved
+    }
+  } catch {
+    // 隐私模式/存储被禁用：读不到就用主入口，不影响登录
+  }
+  return 'password'
+}
+
+/** 记住本次选择（切 tab 即记，登录成功不必再记一次） */
+function rememberLoginTab(tab: LoginTab): void {
+  try {
+    localStorage.setItem(LOGIN_METHOD_KEY, tab)
+  } catch {
+    // 存不进去不影响登录本身
+  }
+}
+
+const loginTab = ref<LoginTab>(readPreferredLoginTab())
 const smsFormRef = ref<FormInstance>()
 const smsFormState = reactive({ phone: '', smsCode: '' })
 const sendingCode = ref(false)
@@ -400,12 +469,20 @@ const formState = reactive({
   captcha: ''
 })
 
-// 表单验证规则
-const rules: any = {
-  username: [
-    { required: true, message: '请输入用户名', trigger: 'blur' },
-    { min: 3, max: 20, message: '用户名长度在 3 到 20 个字符', trigger: 'blur' }
-  ],
+/**
+ * 账号密码 / 邮箱登录**共用同一张表单**，只有"标识"的校验不同。
+ * 用 computed 而不是复制两套表单：密码、验证码、记住我这些公共部分只维护一份。
+ */
+const rules = computed<any>(() => ({
+  username: loginTab.value === 'email'
+    ? [
+        { required: true, message: '请输入邮箱', trigger: 'blur' },
+        { type: 'email', message: '请输入有效的邮箱地址', trigger: 'blur' }
+      ]
+    : [
+        { required: true, message: '请输入用户名', trigger: 'blur' },
+        { min: 3, max: 20, message: '用户名长度在 3 到 20 个字符', trigger: 'blur' }
+      ],
   password: [
     { required: true, message: '请输入密码', trigger: 'blur' },
     { min: 6, message: '密码长度不能少于 6 个字符', trigger: 'blur' }
@@ -414,7 +491,7 @@ const rules: any = {
     { required: true, message: '请输入验证码', trigger: 'blur' },
     { len: 4, message: '请输入 4 位验证码', trigger: 'blur' }
   ]
-}
+}))
 
 // 获取验证码
 const fetchCaptcha = async (retryCount = 0) => {
@@ -530,10 +607,13 @@ const finishLogin = () => {
 }
 
 // 切换登录方式（清掉上一种方式的校验残留，避免切换后还挂着红字）
-const switchTab = (tab: 'sms' | 'password') => {
+const switchTab = (tab: LoginTab) => {
   if (loginTab.value === tab) return
   loginTab.value = tab
-  if (tab === 'password') formRef.value?.clearValidate?.()
+  // 记住用户的选择 → 下次进登录页优先用这种登录方式
+  rememberLoginTab(tab)
+  // 账号密码与邮箱共用 formRef，两者的校验规则不同（用户名 vs 邮箱格式）
+  if (tab === 'password' || tab === 'email') formRef.value?.clearValidate?.()
   else smsFormRef.value?.clearValidate?.()
 }
 
@@ -607,6 +687,12 @@ const loadSocialProviders = async () => {
     socialProviders.value = res || []
   } catch {
     socialProviders.value = []
+  }
+  // 上次选的是第三方登录，但当前没有任何已配置的平台（或接口暂时不可用）
+  // ⇒ 回落到账号密码主入口，避免停在一个空 tab 上。
+  // ⚠️ 这里**不改写**已存偏好：平台恢复后，下次进来仍会优先第三方登录。
+  if (loginTab.value === 'social' && socialProviders.value.length === 0) {
+    loginTab.value = 'password'
   }
 }
 
@@ -1001,6 +1087,7 @@ onUnmounted(() => {
 /* ── 登录方式切换（钉钉/企微风格：文字 tab） ─── */
 .login-tabs {
   display: flex;
+  flex-wrap: wrap;   /* 四种登录方式（账号密码/邮箱/手机/第三方）在窄屏可换行 */
   gap: 24px;
   margin-bottom: 20px;
   border-bottom: 1px solid #f0f0f0;

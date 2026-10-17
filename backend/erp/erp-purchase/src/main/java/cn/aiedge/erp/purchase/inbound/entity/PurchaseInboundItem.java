@@ -6,6 +6,7 @@ import lombok.experimental.Accessors;
 
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
+import java.util.List;
 
 @Data
 @Accessors(chain = true)
@@ -66,6 +67,16 @@ public class PurchaseInboundItem {
     private String qualityNote;
 
     private String remark;
+
+    /**
+     * 本次入库登记的序列号列表（瞬态字段，不落 erp_purchase_inbound_item）。
+     *
+     * <p>明细表没有 serial_no 列；序列号由确认入库请求携带，{@code updateStock}
+     * 在同一事务内交给 {@code SerialCaptureService} 写入 serial_number /
+     * serial_flow_record。为空且商品启用了序列号管理时会拦截入库。</p>
+     */
+    @TableField(exist = false)
+    private List<String> serialNos;
 
     @TableLogic
     private Integer deleted;
