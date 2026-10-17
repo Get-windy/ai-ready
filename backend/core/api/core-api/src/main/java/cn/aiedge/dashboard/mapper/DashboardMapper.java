@@ -81,16 +81,23 @@ public interface DashboardMapper {
                                          @Param("monthStart") LocalDateTime monthStart);
 
     /**
-     * 一次扫描算出「今日 / 昨日 / 本月」的采购订单额（口径同采购分析页：total_amount + 业务日期，
-     * 不额外过滤状态）。合并理由与 {@link #sumSalesSnapshot} 相同 —— 此前是 3 次独立往返。
+     * 一次扫描算出「今日 / 昨日 / 本月」的采购额。
+     *
+     * <p><b>口径（2026-10-17 修正）</b>：与**采购分析页**一致，取
+     * {@code erp_purchase_inbound}（采购入库）而非 {@code erp_purchase_order}。</p>
+     *
+     * <p>为什么必须改：本租户源端「采购订单」只有 10 条（504 同步结果 10/10），
+     * 真实采购全部体现为**采购入库单**（5,213 条）；此前工作台按订单口径统计，
+     * 于是「本月采购额 / 每日采购额」恒为 0，与实际严重不符（2026-10-17 用户实报）。
+     * 状态口径沿用采购分析页的 {@code status IN (4,5,6,7,8,9)}（已审批及之后）。</p>
      */
     @Select("SELECT "
-            + " COALESCE(SUM(o.total_amount) FILTER (WHERE o.order_date >= #{todayStart}     AND o.order_date < #{tomorrowStart}), 0) AS \"todayPurchase\", "
-            + " COALESCE(SUM(o.total_amount) FILTER (WHERE o.order_date >= #{yesterdayStart} AND o.order_date < #{todayStart}),     0) AS \"yesterdayPurchase\", "
-            + " COALESCE(SUM(o.total_amount) FILTER (WHERE o.order_date >= #{monthStart}     AND o.order_date < #{tomorrowStart}), 0) AS \"monthPurchase\" "
-            + "FROM erp_purchase_order o "
-            + "WHERE o.tenant_id = #{tenantId} AND o.deleted = 0 "
-            + "  AND o.order_date >= #{rangeStart} AND o.order_date < #{tomorrowStart}")
+            + " COALESCE(SUM(o.total_amount) FILTER (WHERE o.inbound_date >= #{todayStart}     AND o.inbound_date < #{tomorrowStart}), 0) AS \"todayPurchase\", "
+            + " COALESCE(SUM(o.total_amount) FILTER (WHERE o.inbound_date >= #{yesterdayStart} AND o.inbound_date < #{todayStart}),     0) AS \"yesterdayPurchase\", "
+            + " COALESCE(SUM(o.total_amount) FILTER (WHERE o.inbound_date >= #{monthStart}     AND o.inbound_date < #{tomorrowStart}), 0) AS \"monthPurchase\" "
+            + "FROM erp_purchase_inbound o "
+            + "WHERE o.tenant_id = #{tenantId} AND o.deleted = 0 AND o.status IN (4, 5, 6, 7, 8, 9) "
+            + "  AND o.inbound_date >= #{rangeStart} AND o.inbound_date < #{tomorrowStart}")
     Map<String, Object> sumPurchaseSnapshot(@Param("tenantId") Long tenantId,
                                             @Param("rangeStart") LocalDateTime rangeStart,
                                             @Param("todayStart") LocalDateTime todayStart,
@@ -164,12 +171,18 @@ public interface DashboardMapper {
                                                         @Param("start") LocalDateTime start,
                                                         @Param("end") LocalDateTime end);
 
-    /** 每日采购额；返回 [{day, amount}]。 */
-    @Select("SELECT DATE(o.order_date) AS day, COALESCE(SUM(o.total_amount), 0) AS amount "
-            + "FROM erp_purchase_order o "
-            + "WHERE o.tenant_id = #{tenantId} AND o.deleted = 0 "
-            + "  AND o.order_date >= #{start} AND o.order_date < #{end} "
-            + "GROUP BY DATE(o.order_date) ORDER BY day")
+    /**
+     * 每日采购额；返回 [{day, amount}]。
+     *
+     * <p>与 KPI 及采购分析页同源：{@code erp_purchase_inbound} + {@code inbound_date}
+     * + {@code status IN (4,5,6,7,8,9)}。不要改回 {@code erp_purchase_order} ——
+     * 本租户源端的采购订单只有 10 条，会得到一条恒为 0 的曲线。</p>
+     */
+    @Select("SELECT DATE(o.inbound_date) AS day, COALESCE(SUM(o.total_amount), 0) AS amount "
+            + "FROM erp_purchase_inbound o "
+            + "WHERE o.tenant_id = #{tenantId} AND o.deleted = 0 AND o.status IN (4, 5, 6, 7, 8, 9) "
+            + "  AND o.inbound_date >= #{start} AND o.inbound_date < #{end} "
+            + "GROUP BY DATE(o.inbound_date) ORDER BY day")
     List<Map<String, Object>> selectDailyPurchase(@Param("tenantId") Long tenantId,
                                                   @Param("start") LocalDateTime start,
                                                   @Param("end") LocalDateTime end);

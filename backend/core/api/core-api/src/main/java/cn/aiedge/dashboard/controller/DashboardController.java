@@ -95,7 +95,8 @@ public class DashboardController {
         BigDecimal yesterdaySales = decimal(sales, "yesterdaySales");
         BigDecimal monthSales = decimal(sales, "monthSales");
 
-        // ── 采购（订单口径：erp_purchase_order.total_amount，与采购分析页一致）──
+        // ── 采购（**入库口径**：erp_purchase_inbound.total_amount + inbound_date，
+        //    与采购分析页一致。别再改回采购订单：本租户源端订单只有 10 条，会恒为 0）──
         BigDecimal todayPurchase = decimal(purchase, "todayPurchase");
         BigDecimal yesterdayPurchase = decimal(purchase, "yesterdayPurchase");
         BigDecimal monthPurchase = decimal(purchase, "monthPurchase");
