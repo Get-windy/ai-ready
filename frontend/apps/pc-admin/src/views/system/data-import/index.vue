@@ -273,6 +273,23 @@
                       </template>
                       立即同步
                     </a-button>
+                    <!--
+                      页面级「更新全部」：所有已启用单据类型逐类**补本地遗漏 + 增量拉新**，
+                      最后跑基础资料增量。不是全量重拉 —— 全量只能点同步历史里的「重跑」。
+                      用户口径（2026-10-18）：「页面级加个更新按钮，用户手动执行一次全量更新」。
+                    -->
+                    <a-button
+                      size="small"
+                      :loading="updateAllBusy"
+                      :disabled="selectedConfig.status !== 1"
+                      title="更新所有已启用单据类型：补本地遗漏 + 增量拉新；不重灌历史（全量请用「重跑」）"
+                      @click="updateAll(selectedConfig)"
+                    >
+                      <template #icon>
+                        <ReloadOutlined />
+                      </template>
+                      更新全部
+                    </a-button>
                     <!-- 服务级启停在上方工具条（外链同步按需使用，用完即停） -->
                     <a-popconfirm
                       :title="selectedConfig.status === 1
@@ -1150,10 +1167,19 @@
                   <a-radio value="incremental">
                     增量
                   </a-radio>
-                  <a-radio value="full">
+                  <a-radio
+                    value="full"
+                    :disabled="configForm.autoSyncEnabled === 1"
+                  >
                     全量
                   </a-radio>
                 </a-radio-group>
+                <span
+                  v-if="configForm.autoSyncEnabled === 1"
+                  class="form-tip"
+                >
+                  自动同步固定走<b>增量</b>；需要全量重拉请手动点同步历史里的「重跑」
+                </span>
               </a-form-item>
             </a-col>
           </a-row>
@@ -1349,6 +1375,8 @@ const configs = ref<any[]>([])
 const refreshLoading = ref(false)
 /** 正在触发同步的配置 id（用于按钮 loading 态） */
 const syncingId = ref<number | null>(null)
+/** 「更新全部」请求进行中（引擎异步执行，接口很快返回） */
+const updateAllBusy = ref(false)
 const selectedConfigKeys = ref<number[]>([])
 const selectedConfig = ref<any>(null)
 
@@ -2086,7 +2114,12 @@ function onAutoSyncToggle(checked: boolean) {
       + '无需你再次操作。请确认这就是你本次要用的配置 —— 保存时若账号 / 口令 / 单据类型没配齐，会被拒绝。',
     okText: '确认开启',
     cancelText: '取消',
-    onOk: () => { configForm.autoSyncEnabled = 1 },
+    onOk: () => {
+      configForm.autoSyncEnabled = 1
+      // 自动同步固定走增量（用户口径 2026-10-18：「自动同步以后就定时执行自动增量更新」）。
+      // 不允许定时任务整批重灌 —— 全量只能由人手动点「重跑」。
+      configForm.syncMode = 'incremental'
+    },
   })
 }
 
@@ -2478,6 +2511,30 @@ async function stopEngine() {
   }
 }
 
+/**
+ * 页面级「更新全部」——所有已启用单据类型逐类补本地遗漏 + 增量拉新，
+ * 最后再跑基础资料增量（最近 24h 成功过的项会跳过）。
+ *
+ * 引擎异步执行、立即返回 jobId，所以按钮不会等到跑完；稍后刷新同步历史看结果。
+ */
+async function updateAll(cfg: any) {
+  if (!cfg) return
+  updateAllBusy.value = true
+  try {
+    const res: any = await request.post(`/v1/sync-config/${cfg.id}/update-all`)
+    if (res?.success === false) {
+      message.error(res?.message || '更新启动失败')
+      return
+    }
+    message.success(res?.message || '更新已启动：正在补本地遗漏并增量拉取新数据')
+    setTimeout(() => loadConfigs(), 15000)
+  } catch (e: any) {
+    message.error(e?.message || '更新启动失败')
+  } finally {
+    updateAllBusy.value = false
+  }
+}
+
 async function syncNow(cfg: any) {
   // 双保险：按钮已置灰，这里再挡一次（例如列表数据还没刷新）
   if (!hasCredentials(cfg)) {
@@ -2808,11 +2865,12 @@ async function updateBillType(record: any) {
       message.error(res?.message || '更新失败')
       return
     }
-    const info = res?.repair || {}
+    // 接口是**异步**的（本地补齐 20 万行要 1~2 分钟，不能同步返回）：
+    // 立即返回 jobId，后台先补漏再增量拉新。这里只提示"已启动"，稍后刷新历史。
     message.success(
-      `「${getBillTypeLabel(record.billType)}」更新完成：`
-      + `本地补漏 ${info.updated ?? 0} 条（扫描 ${info.scanned ?? 0}）；新数据增量拉取已启动`)
-    setTimeout(() => loadSyncHistory(), 3000)
+      `「${getBillTypeLabel(record.billType)}」更新已启动：`
+      + '正在补本地遗漏，随后增量拉取新数据；稍后刷新查看')
+    setTimeout(() => loadSyncHistory(), 15000)
   } catch (e: any) {
     message.error(e?.message || '更新失败')
   } finally {

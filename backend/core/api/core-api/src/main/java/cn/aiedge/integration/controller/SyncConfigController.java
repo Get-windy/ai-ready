@@ -223,6 +223,29 @@ public class SyncConfigController {
                 syncEngineLauncher.updateBillType(id, billType)));
     }
 
+    /**
+     * **页面级「更新全部」**——所有已启用单据类型逐类补本地遗漏 + 增量拉新。
+     *
+     * <p>不是全量重拉：不 force、不重灌历史。全量只能由人点「重跑」。</p>
+     */
+    @PostMapping("/{id}/update-all")
+    @Operation(summary = "更新全部单据类型（补本地遗漏 + 增量拉新）")
+    @SaCheckPermission("system:dataimport:sync")
+    public ResponseEntity<ApiResponse<Map<String, Object>>> updateAllBillTypes(@PathVariable Long id) {
+        if (syncConfigService.getConfig(id) == null) {
+            return ResponseEntity.ok(ApiResponse.success(Map.of(
+                    "success", false, "message", "同步配置不存在或不属于当前租户")));
+        }
+        if (!syncEngineLauncher.ensureRunning()) {
+            return ResponseEntity.ok(ApiResponse.success(Map.of(
+                    "success", false,
+                    "message", "同步引擎不可用（已尝试自动启动但未就绪）；"
+                            + "请查看 backend/sync-engine/logs/ 下的日志")));
+        }
+        return ResponseEntity.ok(ApiResponse.success(
+                syncEngineLauncher.updateAllBillTypes(id)));
+    }
+
     @PostMapping("/{id}/repair")
     @Operation(summary = "本地补齐同步状态（不重拉源系统）")
     @SaCheckPermission("system:dataimport:sync")

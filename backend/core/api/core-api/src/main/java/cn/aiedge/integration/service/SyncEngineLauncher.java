@@ -318,6 +318,31 @@ public class SyncEngineLauncher {
     }
 
     /**
+     * **「更新全部」**——对该配置下所有已启用单据类型逐类执行
+     * 「补本地遗漏 + 增量拉新」，最后再跑基础资料增量；**不重灌历史**。
+     *
+     * <p>引擎侧异步执行、立即返回 jobId，所以这里超时不用给太长。</p>
+     */
+    @SuppressWarnings("unchecked")
+    public Map<String, Object> updateAllBillTypes(Long configId) {
+        try {
+            Map<String, Object> body = new LinkedHashMap<>();
+            body.put("config_id", configId);
+            HttpRequest request = HttpRequest.newBuilder()
+                    .uri(URI.create(apiUrl + "/api/sync/update-all"))
+                    .header("Content-Type", "application/json")
+                    .timeout(Duration.ofMinutes(2))
+                    .POST(HttpRequest.BodyPublishers.ofString(objectMapper.writeValueAsString(body)))
+                    .build();
+            HttpResponse<String> response = httpClient.send(request, HttpResponse.BodyHandlers.ofString());
+            return objectMapper.readValue(response.body(), Map.class);
+        } catch (Exception e) {
+            log.warn("更新全部失败: {}", e.getMessage());
+            return Map.of("success", false, "message", "同步引擎不可达：" + e.getMessage());
+        }
+    }
+
+    /**
      * 回读引擎的**运行期状态**（当前速率 / 是否已暂停）；读不到返回 {@code null}。
      *
      * <p>为什么必须有：页面上的「速率」输入框与「暂停/继续」按钮原先都写死初值、

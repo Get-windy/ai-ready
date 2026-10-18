@@ -130,7 +130,10 @@ class SyncScheduler:
                 )
                 continue
 
-            sync_type = "full" if (config.get("sync_mode") == "full") else "incremental"
+            # 自动同步**固定走增量**（用户口径 2026-10-18：「自动同步以后就定时执行
+            # 自动增量更新」）。`sync_mode=full` 只影响手动入口的默认值，不再让定时
+            # 任务整批重灌 —— 全量重拉必须由人显式触发（页面「重跑」）。
+            sync_type = "incremental"
             self._scheduler.add_job(
                 self._run_config,
                 trigger,
