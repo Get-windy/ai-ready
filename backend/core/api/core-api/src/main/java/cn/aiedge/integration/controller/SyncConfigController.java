@@ -189,6 +189,62 @@ public class SyncConfigController {
     }
 
     /**
+     * **本地补齐**业务表状态（不重拉源系统）。
+     *
+     * <p>用 `sync_records` 里保存的原始列表行 JSON 重放最新映射，只改不一致的 `status`。
+     * 用于映射修好后的存量回填（如 905 凭证、802 付款单），避免为改一列状态重拉 20 万行。</p>
+     *
+     * <p>先 `getConfig(id)` 做**租户归属校验**：配置查不到（或不属于当前租户）直接拒绝，
+     * 不能拿别的租户的 config_id 去触发引擎。</p>
+     */
+    /**
+     * **「更新」**——先补本地遗漏，再增量拉新数据（不重灌历史）。
+     *
+     * <p>页面「同步历史」里每条单据类型的「更新」按钮走这里。与「重跑」的区别：
+     * 重跑是 `syncType=full&force=true` 整类全量重拉；更新只补本地遗漏 + 拉水位后的新单。</p>
+     */
+    @PostMapping("/{id}/update")
+    @Operation(summary = "更新单据类型（补本地遗漏 + 增量拉新，不重灌历史）")
+    @SaCheckPermission("system:dataimport:sync")
+    public ResponseEntity<ApiResponse<Map<String, Object>>> updateBillType(
+            @PathVariable Long id,
+            @RequestParam String billType) {
+        if (syncConfigService.getConfig(id) == null) {
+            return ResponseEntity.ok(ApiResponse.success(Map.of(
+                    "success", false, "message", "同步配置不存在或不属于当前租户")));
+        }
+        if (!syncEngineLauncher.ensureRunning()) {
+            return ResponseEntity.ok(ApiResponse.success(Map.of(
+                    "success", false,
+                    "message", "同步引擎不可用（已尝试自动启动但未就绪）；"
+                            + "请查看 backend/sync-engine/logs/ 下的日志")));
+        }
+        return ResponseEntity.ok(ApiResponse.success(
+                syncEngineLauncher.updateBillType(id, billType)));
+    }
+
+    @PostMapping("/{id}/repair")
+    @Operation(summary = "本地补齐同步状态（不重拉源系统）")
+    @SaCheckPermission("system:dataimport:sync")
+    public ResponseEntity<ApiResponse<Map<String, Object>>> repairStatus(
+            @PathVariable Long id,
+            @RequestParam(required = false) String billType,
+            @RequestParam(defaultValue = "false") boolean dryRun) {
+        if (syncConfigService.getConfig(id) == null) {
+            return ResponseEntity.ok(ApiResponse.success(Map.of(
+                    "success", false, "message", "同步配置不存在或不属于当前租户")));
+        }
+        if (!syncEngineLauncher.ensureRunning()) {
+            return ResponseEntity.ok(ApiResponse.success(Map.of(
+                    "success", false,
+                    "message", "同步引擎不可用（已尝试自动启动但未就绪）；"
+                            + "请查看 backend/sync-engine/logs/ 下的日志")));
+        }
+        return ResponseEntity.ok(ApiResponse.success(
+                syncEngineLauncher.repairStatus(id, billType, dryRun)));
+    }
+
+    /**
      * 同步基础资料（异步）。
      *
      * <p>同步历史里基础资料行的「同步此项」走这里，只刷那一类；

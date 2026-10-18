@@ -253,6 +253,71 @@ public class SyncEngineLauncher {
     }
 
     /**
+     * **本地补齐**业务表状态（不访问源系统、不重拉）。
+     *
+     * <p>引擎用 `sync_records` 里保存的原始列表行 JSON 重放最新映射，只 UPDATE 不一致的
+     * `status`。用于映射修好后的存量回填 —— 用户口径 2026-10-18：
+     * 「只补上遗漏，避免重复大批量导入」。</p>
+     *
+     * <p>20 万行级别可能要跑几分钟，所以超时给足；调用方（页面按钮）需要 loading。</p>
+     *
+     * @param billType 只补这一种单据（如 "905"）；null/空 = 该配置下所有已登记状态机的类型
+     * @param dryRun   true 只统计、不写库
+     */
+    @SuppressWarnings("unchecked")
+    public Map<String, Object> repairStatus(Long configId, String billType, boolean dryRun) {
+        try {
+            Map<String, Object> body = new LinkedHashMap<>();
+            body.put("config_id", configId);
+            body.put("dry_run", dryRun);
+            if (billType != null && !billType.isBlank()) {
+                body.put("bill_type", billType.trim());
+            }
+            HttpRequest request = HttpRequest.newBuilder()
+                    .uri(URI.create(apiUrl + "/api/sync/repair"))
+                    .header("Content-Type", "application/json")
+                    .timeout(Duration.ofMinutes(15))
+                    .POST(HttpRequest.BodyPublishers.ofString(objectMapper.writeValueAsString(body)))
+                    .build();
+            HttpResponse<String> response = httpClient.send(request, HttpResponse.BodyHandlers.ofString());
+            return objectMapper.readValue(response.body(), Map.class);
+        } catch (Exception e) {
+            log.warn("本地补齐状态失败: {}", e.getMessage());
+            return Map.of("success", false, "message", "同步引擎不可达或补齐超时：" + e.getMessage());
+        }
+    }
+
+    /**
+     * **「更新」**——先补本地遗漏，再增量拉新数据（不是全量重拉）。
+     *
+     * <p>引擎侧两步：① 用 `sync_records` 原始 JSON 重放最新映射，修本地 status 等遗漏；
+     * ② 对同一单据类型跑增量同步，只拉水位之后的新增/变更。用户口径 2026-10-18：
+     * 「更新补本地数据遗漏和新数据」「这种应该叫更新，不是全量同步」。</p>
+     *
+     * <p>本地补齐可能跑几分钟（20 万行），所以超时给足；增量拉取由引擎后台执行，
+     * 这里只拿 jobId。</p>
+     */
+    @SuppressWarnings("unchecked")
+    public Map<String, Object> updateBillType(Long configId, String billType) {
+        try {
+            Map<String, Object> body = new LinkedHashMap<>();
+            body.put("config_id", configId);
+            body.put("bill_type", billType);
+            HttpRequest request = HttpRequest.newBuilder()
+                    .uri(URI.create(apiUrl + "/api/sync/update"))
+                    .header("Content-Type", "application/json")
+                    .timeout(Duration.ofMinutes(15))
+                    .POST(HttpRequest.BodyPublishers.ofString(objectMapper.writeValueAsString(body)))
+                    .build();
+            HttpResponse<String> response = httpClient.send(request, HttpResponse.BodyHandlers.ofString());
+            return objectMapper.readValue(response.body(), Map.class);
+        } catch (Exception e) {
+            log.warn("更新失败: {}", e.getMessage());
+            return Map.of("success", false, "message", "同步引擎不可达或更新超时：" + e.getMessage());
+        }
+    }
+
+    /**
      * 回读引擎的**运行期状态**（当前速率 / 是否已暂停）；读不到返回 {@code null}。
      *
      * <p>为什么必须有：页面上的「速率」输入框与「暂停/继续」按钮原先都写死初值、

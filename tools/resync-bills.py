@@ -11,13 +11,15 @@
 键对不上 ⇒ 明明会跑成「无明细」。
 
 用法：
-    python tools/resync-bills.py 903                # 全量重跑 903
+    python tools/resync-bills.py 903                # 全量重跑 903（force，会重拉）
+    python tools/resync-bills.py 903 --incremental  # **只补增量**：从水位之后拉，不重灌
     python tools/resync-bills.py 903 901 --limit 3  # 只跑前 3 条（小样验证）
     python tools/resync-bills.py --batch            # 体检报告里 14 类全部全量重跑
 """
 from __future__ import annotations
 
 import asyncio
+import os
 import sys
 import time
 from pathlib import Path
@@ -25,7 +27,9 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "backend" / "sync-engine"))
 
-CONFIG_ID = 2104228493900000001
+# ⚠️ 不要写死配置 id：原先硬编码的 2104228493900000001 已被软删（deleted=1），
+#    再跑会直接报"配置不存在"。优先取环境变量，否则自动选当前**启用且未删除**的配置。
+CONFIG_ID = int(os.environ.get("SYNC_CONFIG_ID", "0") or 0)
 
 # 体检报告 §3.3「只登记主表、明细一条都没有」的 14 种单据
 DETAIL_GAP_BILL_TYPES = [
@@ -39,23 +43,44 @@ from config import settings                       # noqa: E402
 from core.db import get_config_by_id              # noqa: E402
 
 
+async def _resolve_active_config_id() -> int | None:
+    """取当前**启用且未删除**的同步配置（旧脚本硬编码的那条已被软删）。"""
+    from sqlalchemy import text
+
+    from core.db import get_session_factory
+
+    async with get_session_factory()() as session:
+        result = await session.execute(text(
+            "SELECT id FROM sync_data_source "
+            "WHERE deleted = 0 AND status = 1 ORDER BY id DESC LIMIT 1"))
+        row = result.fetchone()
+    return int(row[0]) if row else None
+
+
 async def main() -> None:
     argv = sys.argv[1:]
     limit = None
+    incremental = "--incremental" in argv
+    if incremental:
+        argv.remove("--incremental")
     if "--limit" in argv:
         i = argv.index("--limit")
         limit = int(argv[i + 1])
         del argv[i : i + 2]
     types = DETAIL_GAP_BILL_TYPES if (not argv or argv[0] == "--batch") else argv
 
-    config = await get_config_by_id(CONFIG_ID)
+    config_id = CONFIG_ID or await _resolve_active_config_id()
+    if not config_id:
+        print("没有可用的同步配置（deleted=0 AND status=1）")
+        sys.exit(1)
+    config = await get_config_by_id(config_id)
     if config is None:
-        print(f"同步配置 {CONFIG_ID} 不存在")
+        print(f"同步配置 {config_id} 不存在")
         sys.exit(1)
     tenant_id = int(config["tenant_id"])
     mapping_profile = config.get("mapping_profile") or "default"
-    print(f"配置 {CONFIG_ID} → tenantId={tenant_id} / 单据 {len(types)} 类"
-          f"{'（小样前 %d 条）' % limit if limit else '（全量）'}\n")
+    mode = "小样前 %d 条" % limit if limit else ("增量" if incremental else "全量")
+    print(f"配置 {config_id} → tenantId={tenant_id} / 单据 {len(types)} 类（{mode}）\n")
 
     from adapters.sources import create_source
     from adapters.targets.ai_ready import AiReadyTargetAdapter
@@ -82,8 +107,13 @@ async def main() -> None:
                 config_name=config.get("display_name") or "",
                 mapping_profile=mapping_profile,
                 trigger_type="manual",
+                # 「全量重跑」必须 force：否则上次 success 的类型会被跳过，
+                # 表现出来就是"跑完了但状态还是没变"。
+                # 增量模式则不该 force —— 它本来就只拉水位之后的新数据。
+                force=not incremental,
             )
-            results = await pipe.run_full_sync(types)
+            results = (await pipe.run_incremental_sync(types) if incremental
+                       else await pipe.run_full_sync(types))
             print(f"\n{'=' * 70}")
             for bt, r in results.items():
                 errs = " | ".join(r.error_messages[:2])

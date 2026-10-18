@@ -830,6 +830,16 @@
                           >
                             {{ retryRowLabel(record) }}
                           </a-button>
+                          <!-- 「更新」= 先补本地遗漏（status 等），再增量拉新数据；「重跑」才是整类全量重拉 -->
+                          <a-button
+                            type="link"
+                            size="small"
+                            :loading="updateBusyId === record.id"
+                            title="更新 = 先补本地状态遗漏，再增量拉新数据；不重灌历史"
+                            @click="updateBillType(record)"
+                          >
+                            更新
+                          </a-button>
                           <a-button
                             type="link"
                             size="small"
@@ -2730,6 +2740,8 @@ async function loadSyncHistory() {
 /** 行内按钮的 loading 状态（按行 id 记，而不是一个全局布尔，避免两行互相闪） */
 const historyBusyId = ref<any>(null)
 const verifyRowId = ref<any>(null)
+/** 「更新」（补本地遗漏 + 拉新数据）进行中 */
+const updateBusyId = ref<any>(null)
 
 /**
  * 行内主按钮的文案：**没跑完的「续传」、跑完了的「重跑」**。
@@ -2773,6 +2785,38 @@ async function retryHistoryRow(record: any) {
     message.error(e?.message || '触发失败')
   } finally {
     historyBusyId.value = null
+  }
+}
+
+/**
+ * 「更新」—— **两步一次完成**：补本地遗漏 + 拉新数据，**不重灌历史**。
+ *
+ * 1. 引擎先用 `sync_records` 里已下载的原始 JSON 重放最新映射（修 status 等遗漏）；
+ * 2. 再对同一单据类型跑增量同步，只拉水位之后的新增/变更。
+ *
+ * 与「重跑」的区别：重跑 = `syncType=full&force=true`，整类历史全部重拉。
+ * 用户口径（2026-10-18）：「更新补本地数据遗漏和新数据」「这种应该叫更新，不是全量同步」。
+ */
+async function updateBillType(record: any) {
+  const configId = record?.configId || selectedHistoryConfig.value?.id
+  if (!configId) return
+  updateBusyId.value = record.id
+  try {
+    const res: any = await request.post(
+      `/v1/sync-config/${configId}/update?billType=${encodeURIComponent(record.billType)}`)
+    if (res?.success === false) {
+      message.error(res?.message || '更新失败')
+      return
+    }
+    const info = res?.repair || {}
+    message.success(
+      `「${getBillTypeLabel(record.billType)}」更新完成：`
+      + `本地补漏 ${info.updated ?? 0} 条（扫描 ${info.scanned ?? 0}）；新数据增量拉取已启动`)
+    setTimeout(() => loadSyncHistory(), 3000)
+  } catch (e: any) {
+    message.error(e?.message || '更新失败')
+  } finally {
+    updateBusyId.value = null
   }
 }
 

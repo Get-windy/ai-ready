@@ -298,6 +298,123 @@ async def trigger_master_sync(request: web.Request) -> web.Response:
     return web.json_response(result)
 
 
+async def repair_status(request: web.Request) -> web.Response:
+    """
+    本地补齐业务表状态（`POST /api/sync/repair`）—— **不访问源系统、不重拉**。
+
+    <p>用 `sync_records` 里保存的原始列表行 JSON（含 status/statusname）重放最新映射，
+    只 UPDATE 业务表中不一致的 `status`。用于映射修好后的存量回填
+    （用户口径 2026-10-18：「只补上遗漏，避免重复大批量导入」）。</p>
+
+    Body: `{"config_id": N}`，可选 `{"bill_type": "905", "dry_run": true}`。
+    """
+    try:
+        body = await request.json()
+    except Exception:
+        return web.json_response({"success": False, "message": "请求体必须是 JSON"}, status=400)
+
+    config_id = body.get("config_id")
+    if not config_id:
+        return web.json_response({"success": False, "message": "缺少 config_id"}, status=400)
+
+    from core.db import get_config_by_id
+
+    config = await get_config_by_id(int(config_id))
+    if config is None:
+        return web.json_response({"success": False, "message": "同步配置不存在"}, status=404)
+
+    from core.repair import repair_status_from_records
+
+    try:
+        # 20 万行级别的本地更新，放到线程里跑，别阻塞 aiohttp 事件循环
+        result = await asyncio.to_thread(
+            repair_status_from_records,
+            settings.db_url_sync,
+            int(config["tenant_id"]),
+            int(config_id),
+            body.get("bill_type"),
+            bool(body.get("dry_run")),
+        )
+    except Exception as e:                              # noqa: BLE001
+        logger.exception("本地补齐状态失败")
+        return web.json_response({"success": False, "message": str(e)}, status=500)
+
+    return web.json_response({"success": True, **result})
+
+
+async def update_bill_type(request: web.Request) -> web.Response:
+    """
+    **「更新」**（`POST /api/sync/update`）—— 两步一次完成：
+
+    1. **补本地遗漏**：用 `sync_records` 的原始 JSON 重放最新映射（状态等），
+       不访问源系统、不重拉；
+    2. **拉新数据**：对同一单据类型跑**增量**同步，只拉水位之后的新增/变更。
+
+    用户口径（2026-10-18）：「更新补本地数据遗漏和新数据」，且「这种应该叫更新，
+    不是全量同步」。全量重拉仍走 `/api/sync/trigger` 的 `force`，这里是 update。
+
+    Body: `{"config_id": N, "bill_type": "905"}`
+    """
+    try:
+        body = await request.json()
+    except Exception:
+        return web.json_response({"success": False, "message": "请求体必须是 JSON"}, status=400)
+
+    config_id = body.get("config_id")
+    bill_type = body.get("bill_type")
+    if not config_id or not bill_type:
+        return web.json_response({"success": False, "message": "缺少 config_id / bill_type"}, status=400)
+
+    from core.db import get_config_by_id
+
+    config = await get_config_by_id(int(config_id))
+    if config is None:
+        return web.json_response({"success": False, "message": "同步配置不存在"}, status=404)
+
+    # ── ① 本地补齐（不访问源系统）──
+    from core.repair import repair_status_from_records
+
+    try:
+        repair = await asyncio.to_thread(
+            repair_status_from_records,
+            settings.db_url_sync,
+            int(config["tenant_id"]),
+            int(config_id),
+            str(bill_type),
+            False,
+        )
+    except Exception as e:                              # noqa: BLE001
+        logger.exception("更新：本地补齐失败")
+        return web.json_response({"success": False, "message": "本地补齐失败：" + str(e)}, status=500)
+
+    # ── ② 增量拉新（后台跑，不阻塞 HTTP）──
+    job_id = uuid.uuid4().hex[:16]
+    job = {
+        "jobId": job_id,
+        "configId": int(config_id),
+        "tenantId": config["tenant_id"],
+        "sourceType": config["source_type"],
+        "syncType": "incremental",
+        "billTypes": [str(bill_type)],
+        "force": False,
+        "status": "running",
+        "startedAt": datetime.now().isoformat(timespec="seconds"),
+        "finishedAt": None,
+        "result": None,
+        "error": None,
+    }
+    _JOBS[job_id] = job
+    _prune_jobs()
+    asyncio.create_task(_run_job(job, "incremental", [str(bill_type)], False))
+
+    return web.json_response({
+        "success": True,
+        "repair": (repair.get("results") or {}).get(str(bill_type), {}),
+        "jobId": job_id,
+        "message": "本地遗漏已补齐；新数据增量拉取已启动",
+    })
+
+
 async def _run_job(job: Dict[str, Any], sync_type: str,
                    bill_types: list | None = None,
                    force: bool = False) -> None:
@@ -825,6 +942,8 @@ def create_app() -> web.Application:
     app.router.add_get("/api/sync/active", list_active)
     app.router.add_post("/api/sync/heartbeat", backend_heartbeat)
     app.router.add_post("/api/sync/rate", set_rate)
+    app.router.add_post("/api/sync/repair", repair_status)
+    app.router.add_post("/api/sync/update", update_bill_type)
     app.router.add_get("/api/sync/state", get_state)
     app.router.add_post("/api/sync/verify", verify_counts)
     app.router.add_post("/api/sync/pause", pause_sync)
