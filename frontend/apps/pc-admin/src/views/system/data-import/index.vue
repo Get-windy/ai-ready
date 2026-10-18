@@ -816,10 +816,11 @@
                     -->
                     <template v-if="column.key === 'action'">
                       <a-space v-if="record.status !== 'running'">
-                        <!-- 基础资料行（bill_type = master:<kind>）不给这两个按钮：
-                             它们走的是**按单据类型**的通道（`billTypes=<code>`），拿
-                             `master:goods` 去触发只会被判成未知单据类型；「核对总数」更是
-                             只有单据适配器支持。整档资料重跑请用上方的「立即同步」（基础资料先行）。 -->
+                        <!-- 基础资料行（bill_type = master:<kind>）走的是另一条通道：
+                             `billTypes=<code>` 只认单据类型，拿 master:goods 去触发会被判未知；
+                             单项刷新走 `/v1/sync-config/{id}/master?kinds=<kind>`。
+                             「立即同步」现在对基础资料是**增量**（最近已成功的项跳过），
+                             想强制重拉某一类就点这里。 -->
                         <template v-if="!isMasterHistoryRow(record)">
                           <a-button
                             type="link"
@@ -838,10 +839,15 @@
                             核对总数
                           </a-button>
                         </template>
-                        <span
+                        <a-button
                           v-else
-                          style="color: #8c8c8c"
-                        >基础资料整档同步，随「立即同步」重跑</span>
+                          type="link"
+                          size="small"
+                          :loading="historyBusyId === record.id"
+                          @click="syncMasterKind(record)"
+                        >
+                          同步此项
+                        </a-button>
                       </a-space>
                       <span
                         v-else
@@ -2503,7 +2509,8 @@ async function syncNow(cfg: any) {
       message.success(cfg.verifyLimit > 0
         ? `验证同步已启动（每类单据最多 ${cfg.verifyLimit} 条），请稍后在「同步历史」查看结果`
         : '同步任务已启动；「同步历史」里标「已跳过（上次已同步）」的类型表示本次没有重复拉，'
-          + '如需重拉请点该行的「重跑」')
+          + '如需重拉请点该行的「重跑」。基础资料 24 小时内同步过的项也会自动跳过，'
+          + '要强制刷新某一类请点该行「同步此项」')
       setTimeout(() => loadConfigs(), 3000)
     } else {
       message.error(res?.message || '触发同步失败')
@@ -2758,6 +2765,35 @@ async function retryHistoryRow(record: any) {
     )
     if (res?.success) {
       message.success(`已启动「${getBillTypeLabel(record.billType)}」的${label}，稍后刷新查看结果`)
+      setTimeout(() => loadSyncHistory(), 3000)
+    } else {
+      message.error(res?.message || '触发失败')
+    }
+  } catch (e: any) {
+    message.error(e?.message || '触发失败')
+  } finally {
+    historyBusyId.value = null
+  }
+}
+
+/**
+ * 基础资料**单项**同步（同步历史里 `master:<kind>` 行的「同步此项」）。
+ *
+ * `incremental=false` 是刻意的：用户点名要刷这一类，就必须真刷
+ * （引擎只在**整档**调用时才按 TTL 跳过最近已成功的项）。
+ */
+async function syncMasterKind(record: any) {
+  // 历史行自带 configId；没有选中配置时也能从行上取到，避免"点了没反应"
+  const configId = record?.configId || selectedHistoryConfig.value?.id
+  if (!configId) return
+  const kind = String(record?.billType || '').replace(/^master:/, '')
+  if (!kind) return
+  historyBusyId.value = record.id
+  try {
+    const res: any = await request.post(
+      `/v1/sync-config/${configId}/master?kinds=${encodeURIComponent(kind)}&incremental=false`)
+    if (res?.success) {
+      message.success(`已启动「${getBillTypeLabel(record.billType)}」同步，稍后刷新查看结果`)
       setTimeout(() => loadSyncHistory(), 3000)
     } else {
       message.error(res?.message || '触发失败')

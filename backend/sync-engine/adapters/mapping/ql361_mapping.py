@@ -24,7 +24,7 @@ ql361 ERP → AI-Ready 数据字段映射配置
 from __future__ import annotations
 
 import time
-from typing import Any, Dict, List, Optional, Tuple
+from typing import Any, Dict, List, Optional, Tuple, Union
 
 from loguru import logger
 
@@ -266,7 +266,10 @@ COMMON_HEADER_FIELDS: List[HeaderRule] = [
                              "bill_date", "damage_date", "overflow_date", "adjust_date",
                              "stock_take_date", "stock_out_date", "doc_date",
                              "income_date", "voucher_date"], "to_date"),
-    ("status",              ["status"], "to_int"),
+    # ⚠️ status **不做类型转换**：适配器在映射之前已调用 `translate_status()`，
+    #    此处拿到的已是目标表状态码。这里若写 to_int，会把 varchar 状态机
+    #    （pre_payment/pre_receipt 的 confirmed、voucher 的 posted）转成 None 丢掉。
+    ("status",              ["status"], None),
 
     # ── 对方单位（销售单→customer_*，采购单→supplier_*，靠目标表列裁剪自动选）──
     ("dfullname",           ["customer_name", "supplier_name", "partner_name"], "to_str"),
@@ -666,7 +669,11 @@ QL361_STATUS_NAME_SEMANTIC: Dict[str, str] = {
 # ⚠️ **没登记的表不写 status**（见 translate_status）：ql361 的值域是
 #    10草稿/11审核中/20已记账，直接落进去会显示成我们字典里不存在的数字，
 #    比留空更误导。要补哪张表，先去实体注释里抄状态机。
-STATUS_SEMANTIC_BY_TABLE: Dict[str, Dict[str, int]] = {
+#
+# ⚠️ 码值类型必须与目标列一致：绝大多数表的 `status` 是 Integer，
+#    但 `erp_pre_payment` / `erp_pre_receipt` / `finance_voucher` 的 `status` 是
+#    varchar（draft/confirmed/posted…）⇒ 值写字符串，不能写 0/1（PostgreSQL 不会隐式转）。
+STATUS_SEMANTIC_BY_TABLE: Dict[str, Dict[str, Union[int, str]]] = {
     # SaleOutbound：「0草稿→1待审批→2已审批→…→11已完成→12已取消」
     "erp_sale_outbound": {
         "draft": 0, "in_review": 1, "posted": 11, "void": 12,
@@ -720,6 +727,82 @@ STATUS_SEMANTIC_BY_TABLE: Dict[str, Dict[str, int]] = {
     "erp_stock_transfer": {
         "draft": 0, "in_review": 1, "posted": 5, "void": 6,
     },
+
+    # ── 2026-10-16 补齐：此前 16 张目标主表未登记，status 被整列摘掉 ──
+    # 码值逐条取自实体注释 / 枚举 / Service 里的 setStatus 调用（见各行注释）。
+    # 不写没有对应语义的键：translate_status 命中不到会摘掉 status，不会瞎猜。
+
+    # SaleReturnDoc（602 销售退货单）：
+    #   前端 STATUS_MAP：0草稿/1待审核/2已审核/3已完成/4已取消；
+    #   SaleReturnDocServiceImpl.approve() 在 status=2 时落 bookkeeping_time 并回写库存/凭证
+    #   ⇒ ql361「已记账」对应本地「已审核(2)」，不是「已完成(3)」（3 需再调 complete()）。
+    "erp_sale_return_doc": {
+        "draft": 0, "in_review": 1, "posted": 2, "void": 4,
+    },
+    # RetailOrder：实体注释「0=草稿 1=已完成 2=挂单 3=已作废」（无审核环节）
+    "erp_retail_order": {
+        "draft": 0, "posted": 1, "void": 3,
+    },
+    # StockAssemble：Service 状态机 0草稿/1待审批/2已审批/3已执行(记账)/4已拒绝/5已取消
+    "erp_stock_assemble": {
+        "draft": 0, "in_review": 1, "posted": 3, "void": 5,
+    },
+    # StockCostAdjust：0草稿/1待审批/2已审批/3已执行(记账)/4已拒绝/5已取消
+    "erp_stock_cost_adjust": {
+        "draft": 0, "in_review": 1, "posted": 3, "void": 5,
+    },
+    # StockDamage：0草稿 → execute() 直接置 1(已记账) ；2 已作废（无审核环节）
+    "erp_stock_damage": {
+        "draft": 0, "posted": 1, "void": 2,
+    },
+    # StockOut：0草稿/1待审批/2已审批/3已出库(记账)/4已拒绝/5已取消
+    "erp_stock_out": {
+        "draft": 0, "in_review": 1, "posted": 3, "void": 5,
+    },
+    # StockOverflow：0草稿/1待审批/2已审批/3已执行(记账)/4已拒绝/5已取消
+    "erp_stock_overflow": {
+        "draft": 0, "in_review": 1, "posted": 3, "void": 5,
+    },
+    # CostSharing：实体注释「0-草稿 1-已完成 2-已取消」；Service 记账时 status=1 + account_time
+    "erp_cost_sharing": {
+        "draft": 0, "posted": 1, "void": 2,
+    },
+    # OtherIncomeDoc：实体注释「0-草稿 1-已记账/已入账」（无取消态）
+    "fin_other_income_doc": {
+        "draft": 0, "posted": 1,
+    },
+    # Payment（802）：复用 ReceiptStatus
+    #   0草稿/1待审批/2已审批/3已拒绝/4待核销/5核销中/6已核销/7已完成/8已取消。
+    #   ql361「已记账」= 付款单已生效，本地在 approve() 置 2（之后才是核销流程）
+    #   ⇒ posted 保守取 2（已审批），不冒充「已核销(6)/已完成(7)」。
+    "erp_payment": {
+        "draft": 0, "in_review": 1, "posted": 2, "void": 8,
+    },
+    # PrePayment：varchar，Service 常量 draft/confirmed/offset/recovered/refunded；
+    #   create 直接 confirmed、confirm() 也置 confirmed ⇒ posted = "confirmed"。
+    "erp_pre_payment": {
+        "draft": "draft", "posted": "confirmed",
+    },
+    # PreReceipt：varchar，draft/confirmed/received/offset/forfeited/refunded；
+    #   记账节点 confirm() = confirmed（received 是「已收款」入口态，不是记账）
+    "erp_pre_receipt": {
+        "draft": "draft", "posted": "confirmed",
+    },
+    # Voucher：varchar，draft/audited/posted/reversed。
+    #   ql361 的 11「审核中」没有对应态（audited 是已审核，不是审核中）；
+    #   ql361 的 void「作废」也不等于 reversed「已冲销」⇒ 这两个键都不登记。
+    "finance_voucher": {
+        "draft": "draft", "posted": "posted",
+    },
+    # WmsBorrowOrder：0草稿/1待审批/2已审批/3部分归还/4已归还/5已取消；
+    #   记账 post() 置 STATUS_APPROVED(2) ⇒ ql361「已记账」= 2，不是「已归还」。
+    "wms_borrow_order": {
+        "draft": 0, "in_review": 1, "posted": 2, "void": 5,
+    },
+    # ⚠️ finance_payable / finance_receivable **刻意不登记**：
+    #   它们的 status 是 varchar 的往来台账状态 normal/overdue/written_off(/bad_debt)，
+    #   表示「是否逾期/是否已核销」，与单据工作流（草稿/审核/记账）不是同一维度。
+    #   把 ql361 的已记账翻成 normal 会让「逾期」判断失真，宁可不写。
 }
 
 
@@ -728,8 +811,9 @@ def translate_status(table: str, record: Dict[str, Any]) -> None:
     就地翻译单据状态：把 ql361 的 `status` 换成目标业务表的 `status`。
 
     优先用源端返回的 `statusname`（中文名，语义明确），没有再用数字查表。
-    目标表未登记、或源状态没命中映射时**保持原值不动** —— 未知状态宁可留着让人看得见，
-    也不要猜一个值盖上去（猜错会让「已过账」看起来像「草稿」）。
+    目标表未登记、源状态没命中映射、或该表状态机没有对应语义时**摘掉 status**
+    （落库走表默认值）—— ql361 的 10/11/20 与各业务表码表无关，原样落库会显示成
+    字典里不存在的状态码，比留空更误导；源值仍保留在 ext_info 里可追溯。
 
     Args:
         table:  目标主表名（决定用哪套状态机）
@@ -956,7 +1040,15 @@ def map_with_db_rules(record: Dict[str, Any],
         raw = record.get(src_field)
         if raw is None or (isinstance(raw, str) and raw.strip() == ""):
             continue
-        value = transform_value(raw, conv)
+        # status 已由 translate_status() 翻成**目标表自己的码**：
+        #   · 整型状态机（0/1/2…）再走 to_int 无害；
+        #   · 字符串状态机（confirmed/posted/draft）走 to_int 会变成 None，
+        #     表现为“新同步的单据状态整列为空/默认值”。
+        # 因此这里对 status 原样落库，不再套转换函数。
+        if src_field == "status" and tgt_col == "status":
+            value = raw
+        else:
+            value = transform_value(raw, conv)
         if value is None:
             continue
         data[tgt_col] = value

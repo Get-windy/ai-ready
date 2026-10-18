@@ -416,27 +416,117 @@ public class SyncConfigServiceImpl implements SyncConfigService {
             missing.add("先把这条配置本身设为启用");
         }
         if (!missing.isEmpty()) {
-            throw new BusinessException("开启自动同步前请先补全配置：" + String.join("、", missing));
+            throw BusinessException.badRequest("开启自动同步前请先补全配置：" + String.join("、", missing));
         }
         validateCron(c.getSyncCron());
     }
 
+    private static final String[] CRON_MONTH_NAMES =
+            {"JAN", "FEB", "MAR", "APR", "MAY", "JUN", "JUL", "AUG", "SEP", "OCT", "NOV", "DEC"};
+    private static final String[] CRON_DOW_NAMES =
+            {"MON", "TUE", "WED", "THU", "FRI", "SAT", "SUN"};
+
     /**
-     * 校验 cron 表达式（引擎用 APScheduler 的 5 段格式，与 Spring 的 {@code CronExpression} 同形）。
+     * 校验 cron 表达式。
+     *
+     * <p>⚠️ <b>引擎侧是 APScheduler 的 {@code CronTrigger.from_crontab}，吃的是标准 5 段
+     * crontab</b>（分 时 日 月 周）；而 Spring 的 {@code CronExpression} 是 <b>6 段</b>
+     * （秒开头）。原先直接拿 Spring 解析 5 段串，把合法的 {@code 0 2 * * *} 判成非法，
+     * 保存直接 500（2026-10-18 用户实报）。此处按 5 段 crontab 自己校验，与引擎同口径。</p>
+     *
+     * <p>支持：{@code *}、星号步长（{@code *&#47;n}）、{@code a}、{@code a-b}、
+     * {@code a-b/n}、逗号列表；
+     * 月/周额外接受 {@code JAN..DEC} / {@code MON..SUN}（APScheduler 实测支持）。
+     * 不支持 {@code ?}（那是 Quartz 语法，APScheduler 会拒绝）。</p>
      *
      * <p>不校验的话，一个手滑写错的 cron 会被原样存库：引擎侧只记一条 warning 后**静默跳过**
      * （见 {@code scheduler._reload_jobs}），租户以为定时同步开着，其实一次都不会跑。</p>
      */
     private void validateCron(String cron) {
         if (cron == null || cron.isBlank()) {
-            throw new BusinessException("开启自动同步必须填写执行频率（Cron），例如 `0 2 * * *` 表示每天 02:00");
+            throw BusinessException.badRequest(
+                    "开启自动同步必须填写执行频率（Cron），例如 `0 2 * * *` 表示每天 02:00");
         }
-        try {
-            org.springframework.scheduling.support.CronExpression.parse(cron.trim());
-        } catch (IllegalArgumentException e) {
-            throw new BusinessException("执行频率（Cron）格式不合法：" + cron
+        if (!isValidCrontab5(cron)) {
+            throw BusinessException.badRequest("执行频率（Cron）格式不合法：" + cron
                     + "；示例：`0 2 * * *` = 每天 02:00，`*/30 * * * *` = 每 30 分钟");
         }
+    }
+
+    /**
+     * 5 段 crontab 合法性（与引擎 APScheduler 的 {@code from_crontab} 同口径）。
+     * 包级可见是为了单测能直接覆盖，不必启动 Spring 上下文。
+     */
+    static boolean isValidCrontab5(String cron) {
+        if (cron == null) {
+            return false;
+        }
+        String[] parts = cron.trim().split("\\s+");
+        if (parts.length != 5) {
+            return false;
+        }
+        // 分 0-59 / 时 0-23 / 日 1-31 / 月 1-12 / 周 0-6（APScheduler 不接受 7）
+        int[][] ranges = {{0, 59}, {0, 23}, {1, 31}, {1, 12}, {0, 6}};
+        for (int i = 0; i < 5; i++) {
+            String[] names = i == 3 ? CRON_MONTH_NAMES : i == 4 ? CRON_DOW_NAMES : null;
+            if (!isValidCronField(parts[i], ranges[i][0], ranges[i][1], names)) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    private static boolean isValidCronField(String field, int min, int max, String[] names) {
+        for (String item : field.split(",", -1)) {
+            if (item.isEmpty()) {
+                return false;
+            }
+            String base = item;
+            int slash = base.indexOf('/');
+            if (slash >= 0) {
+                String stepStr = base.substring(slash + 1);
+                try {
+                    if (Integer.parseInt(stepStr) <= 0) {
+                        return false;
+                    }
+                } catch (NumberFormatException e) {
+                    return false;
+                }
+                base = base.substring(0, slash);
+            }
+            if ("*".equals(base)) {
+                continue;
+            }
+            int from;
+            int to;
+            try {
+                int dash = base.indexOf('-');
+                if (dash >= 0) {
+                    from = parseCronValue(base.substring(0, dash), names);
+                    to = parseCronValue(base.substring(dash + 1), names);
+                } else {
+                    from = to = parseCronValue(base, names);
+                }
+            } catch (IllegalArgumentException e) {
+                return false;
+            }
+            if (from < min || to > max || from > to) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    private static int parseCronValue(String value, String[] names) {
+        if (names != null) {
+            for (int i = 0; i < names.length; i++) {
+                if (names[i].equalsIgnoreCase(value)) {
+                    // 月份 JAN=1，星期 MON=0（APScheduler 的取值）
+                    return names == CRON_MONTH_NAMES ? i + 1 : i;
+                }
+            }
+        }
+        return Integer.parseInt(value);
     }
 
     // ==================== 操作 ====================

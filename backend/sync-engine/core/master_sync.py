@@ -2180,10 +2180,31 @@ def _history_finish(cur, conn, log_id: Optional[int], msg: str) -> None:
     conn.commit()
 
 
+def _recent_master_kinds(cur, tenant_id: int, config_id: int, ttl_seconds: int) -> set:
+    """
+    最近 TTL 内**已成功**同步过的资料项（台账 `bill_type = master:<kind>`）。
+
+    <p>只认 `success`：`partial`（有失败行）/ `failed` / `skipped`（阶段闸门拦下，根本没做）
+    都不算"已同步"，下次必须重试。</p>
+    """
+    cur.execute(
+        "SELECT DISTINCT bill_type FROM sync_history "
+        "WHERE tenant_id = %s AND config_id = %s AND bill_type LIKE 'master:%%' "
+        "AND status = 'success' AND end_time >= NOW() - make_interval(secs => %s)",
+        (tenant_id, config_id, ttl_seconds),
+    )
+    out = set()
+    for (bill_type,) in cur.fetchall():
+        if bill_type and ":" in bill_type:
+            out.add(bill_type.split(":", 1)[1])
+    return out
+
+
 async def run_master_sync(client, db_dsn: str, tenant_id: int,
                           kinds: Optional[List[str]] = None,
                           phase: Optional[str] = None,
-                          history_ctx: Optional[Dict[str, Any]] = None) -> Dict[str, str]:
+                          history_ctx: Optional[Dict[str, Any]] = None,
+                          incremental: bool = False) -> Dict[str, str]:
     """
     执行基础资料同步。
 
@@ -2191,22 +2212,31 @@ async def run_master_sync(client, db_dsn: str, tenant_id: int,
         client:    已登录的 QLAPIClient
         db_dsn:    psycopg2 连接串（档案表结构简单，直接用 SQL 写）
         tenant_id: 目标租户
-        kinds:     要同步的资料；缺省按 MASTER_ORDER 全跑（顺序有依赖）
+        kinds:     要同步的资料；缺省按 MASTER_ORDER 全跑（顺序有依赖）。
+                   **显式传了 kinds 时就是"用户点名要刷这几项"，incremental 不再跳过。**
         phase:     系统切换阶段（见 core/db.py 的 PHASES）。**决定 MASTER_ABSOLUTE_KINDS
                    那三项放不放行** —— 阶段二/三下它们会拿旧系统的不准数字覆盖本系统的
                    准数字，必须跳过。缺省（None）按阶段一处理，即行为与改造前一致。
         history_ctx: 写同步台账要的上下文（config_id / config_name / source_type /
                    trigger_type / sync_type）。**不传就不记账** —— 便于单跑脚本、
                    测试等场景不污染台账。
+        incremental: **增量模式**（2026-10-18）。只对"整档调用"（kinds 为空）生效：
+                   最近 `MASTER_INCREMENTAL_TTL_SECONDS`（默认 86400 秒 = 24 小时）内
+                   **已经成功同步过**的资料项直接跳过，避免用户每点一次「立即同步」
+                   （以及每 30 分钟一轮的定时同步）都把几万条档案整档重灌。
+                   这不是按源端 modifytime 的行级增量（ql361 各资料接口的过滤参数未验证），
+                   而是"**去重式增量**"：保证不会重复拉刚拉过的东西，失败/部分成功的项仍会重试。
 
     Returns:
         {kind: 结果描述}
     """
+    import os
     import psycopg2
 
     from core.db import phase_allows_master_absolute_write
 
     absolute_write_allowed = phase_allows_master_absolute_write(phase)
+    explicit_kinds = bool(kinds)
     kinds = kinds or MASTER_ORDER
     results: Dict[str, str] = {}
     conn = psycopg2.connect(db_dsn)
@@ -2214,6 +2244,32 @@ async def run_master_sync(client, db_dsn: str, tenant_id: int,
     ctx: Dict[str, Any] = dict(history_ctx) if history_ctx else {}
     if ctx:
         ctx.setdefault("tenant_id", tenant_id)
+
+    # ── 增量：跳过最近已成功的资料项（只对整档调用）──
+    # 为什么需要：`sync_config` 每次整批同步都会先跑基础资料，而"立即同步"默认走全量，
+    # 于是点一次就把商品/客户/供应商等几万条重新拉一遍（2026-10-18 用户实报"冗余同步"）。
+    # 只认 success：partial / failed / skipped 都不算完成，必须重试。
+    if incremental and not explicit_kinds and ctx.get("config_id"):
+        # 默认 24 小时：基础资料变化慢，且单据同步在找不到档案时会自动建档（resolver），
+        # 没必要每 30 分钟一轮的定时同步都把几万条档案重拉一遍。
+        # 需要"立刻刷新某一类"时走同步历史的「同步此项」（显式 kinds，不受 TTL 限制）。
+        #
+        # ⚠️ 这是**优化**不是前置条件：判定失败（环境变量非法/台账查不到）必须退回整档，
+        #    绝不能因为"省一次拉取"把正常同步弄挂。
+        try:
+            ttl = int(os.environ.get("MASTER_INCREMENTAL_TTL_SECONDS", "86400"))
+            window = (f"{ttl // 3600} 小时" if ttl >= 3600 else f"{max(1, ttl // 60)} 分钟")
+            recent = _recent_master_kinds(cur, tenant_id, int(ctx["config_id"]), ttl)
+        except Exception as e:                          # noqa: BLE001
+            logger.warning("基础资料增量判定失败，本次按整档执行: {}", str(e)[:160])
+            recent = set()
+            window = ""
+        if recent:
+            kinds = [k for k in kinds if k not in recent]
+            for k in sorted(recent):
+                results[k] = f"跳过：最近 {window}内已成功同步（增量，不重复拉取）"
+            logger.info("基础资料增量：跳过最近已同步的 {} 项: {}", len(recent), sorted(recent))
+
     try:
         for kind in kinds:
             if kind not in SOURCES:

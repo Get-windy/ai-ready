@@ -218,6 +218,41 @@ public class SyncEngineLauncher {
     }
 
     /**
+     * 触发**基础资料**同步（可只刷指定项；整档时默认增量，跳过最近已成功的项）。
+     *
+     * <p>基础资料整档要几分钟，因此固定走引擎的**异步模式**（{@code async=true}）：
+     * HTTP 只确认"已受理"，进度与结果看「同步历史」里的 {@code master:<kind>} 行。</p>
+     *
+     * @param kinds       只刷这些资料项（如 {@code goods} / {@code customer}）；
+     *                    {@code null}/空 = 按引擎的 {@code MASTER_ORDER} 整档
+     * @param incremental 整档时是否跳过最近已成功同步的项；显式 kinds 时无意义
+     *                    （用户点名要刷，就必须真刷）
+     */
+    @SuppressWarnings("unchecked")
+    public Map<String, Object> triggerMaster(Long configId, List<String> kinds, boolean incremental) {
+        try {
+            Map<String, Object> body = new LinkedHashMap<>();
+            body.put("config_id", configId);
+            body.put("async", true);
+            body.put("incremental", incremental);
+            if (kinds != null && !kinds.isEmpty()) {
+                body.put("kinds", kinds);
+            }
+            HttpRequest request = HttpRequest.newBuilder()
+                    .uri(URI.create(apiUrl + "/api/sync/master"))
+                    .header("Content-Type", "application/json")
+                    .timeout(Duration.ofSeconds(10))
+                    .POST(HttpRequest.BodyPublishers.ofString(objectMapper.writeValueAsString(body)))
+                    .build();
+            HttpResponse<String> response = httpClient.send(request, HttpResponse.BodyHandlers.ofString());
+            return objectMapper.readValue(response.body(), Map.class);
+        } catch (Exception e) {
+            log.warn("触发基础资料同步失败: {}", e.getMessage());
+            return Map.of("success", false, "message", "同步引擎不可达：" + e.getMessage());
+        }
+    }
+
+    /**
      * 回读引擎的**运行期状态**（当前速率 / 是否已暂停）；读不到返回 {@code null}。
      *
      * <p>为什么必须有：页面上的「速率」输入框与「暂停/继续」按钮原先都写死初值、

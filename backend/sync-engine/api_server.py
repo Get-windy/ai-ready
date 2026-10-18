@@ -237,7 +237,10 @@ async def trigger_master_sync(request: web.Request) -> web.Response:
     手动触发**基础资料**同步（商品/客户/供应商/仓库/银行账户/分类/标签/等级/价格关联）
 
     POST /api/sync/master
-    Body: {"config_id": 1}   可选 {"kinds": ["goods","customer"]}
+    Body: {"config_id": 1}   可选 {"kinds": ["goods","customer"], "incremental": true}
+
+    - `kinds`：**只刷指定的资料项**（同步历史里基础资料行的「同步此项」用它）；
+    - `incremental`：整档调用时跳过最近已成功同步过的资料项，避免重复拉取。
 
     与单据同步（/api/sync/trigger）分开：单据只带出"用到的"资料，
     这一步才把源系统的档案全量搬过来。
@@ -254,12 +257,38 @@ async def trigger_master_sync(request: web.Request) -> web.Response:
     from core.orchestrator import TenantSyncOrchestrator
 
     orchestrator = TenantSyncOrchestrator()
-    # 基础资料同步也走 task_begin/end：它不登记在 _JOBS 里，不标记的话
-    # 空闲自动停机会把正在跑的它当成"引擎闲着"掐掉。
+    kinds = body.get("kinds")
+    incremental = bool(body.get("incremental"))
+
+    async def _run_master_job() -> None:
+        # 基础资料同步也走 task_begin/end：它不登记在 _JOBS 里，不标记的话
+        # 空闲自动停机会把正在跑的它当成"引擎闲着"掐掉。
+        task_begin()
+        try:
+            await orchestrator.sync_master(int(config_id), kinds,
+                                           trigger_type="manual",
+                                           incremental=incremental)
+        except Exception:                              # noqa: BLE001
+            logger.exception("基础资料同步失败")
+        finally:
+            task_end()
+
+    # 异步模式（页面用）：基础资料整档要几分钟，不能让 HTTP 一直挂着。
+    # 结果看「同步历史」里 `master:<kind>` 那些行。
+    if bool(body.get("async")):
+        asyncio.create_task(_run_master_job())
+        return web.json_response({
+            "success": True,
+            "async": True,
+            "message": "基础资料同步已启动，可在「同步历史」查看结果",
+        })
+
+    # 同步模式（脚本/工具用）：保留原来的"等它跑完再返回"。
     task_begin()
     try:
-        result = await orchestrator.sync_master(int(config_id), body.get("kinds"),
-                                                trigger_type="manual")
+        result = await orchestrator.sync_master(int(config_id), kinds,
+                                                trigger_type="manual",
+                                                incremental=incremental)
     except Exception as e:                            # noqa: BLE001
         logger.exception("基础资料同步失败")
         return web.json_response({"success": False, "message": str(e)}, status=500)

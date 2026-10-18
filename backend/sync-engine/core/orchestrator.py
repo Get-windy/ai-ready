@@ -170,7 +170,12 @@ class TenantSyncOrchestrator:
             master_result: Optional[Dict[str, Any]] = None
             if bill_types is None:
                 try:
-                    master_result = await self.sync_master(config_id, trigger_type=trigger_type)
+                    # **增量**跑基础资料：刚同步成功过的资料项直接跳过。
+                    # 用户口径（2026-10-18）：重复点「立即同步」不该把整档资料再拉一遍
+                    # （商品/客户/供应商几万条，纯属冗余）。首次同步没有台账 ⇒ 仍会全跑；
+                    # 单项刷新走 /api/sync/master 的显式 kinds（不受 TTL 限制）。
+                    master_result = await self.sync_master(config_id, trigger_type=trigger_type,
+                                                           incremental=True)
                     logger.info("基础资料先行同步完成: {}", master_result.get("results"))
                 except Exception as e:      # noqa: BLE001
                     # 资料失败**不阻断**单据同步：能落的先落，资料下次再补。
@@ -199,6 +204,7 @@ class TenantSyncOrchestrator:
         config_id: int,
         kinds: Optional[List[str]] = None,
         trigger_type: str = "manual",
+        incremental: bool = False,
     ) -> Dict[str, Any]:
         """
         执行**基础资料**同步（商品/客户/供应商/仓库/银行账户/分类/标签/等级/价格关联）
@@ -257,12 +263,13 @@ class TenantSyncOrchestrator:
                 "config_name": config.get("display_name") or config.get("source_type"),
                 "source_type": config.get("source_type"),
                 "trigger_type": trigger_type,
-                # 基础资料每次都整档拉取，没有增量口径
-                "sync_type": "full",
+                # 整批同步走增量（跳过最近已成功的资料项）；显式 kinds 仍是整档刷新
+                "sync_type": "incremental" if incremental else "full",
             }
             results = await run_master_sync(client, settings.db_url_sync, tenant_id, kinds,
                                             phase=config.get("phase"),
-                                            history_ctx=master_history_ctx)
+                                            history_ctx=master_history_ctx,
+                                            incremental=incremental)
             # 基础资料也是批量写入（run_master_sync 内部多次 commit），统计会陈旧；
             # 按本次**真的写过**的表刷新一次（跳过"跳过"=被权威方闸门拦下、没写）。
             master_tables: set = set()

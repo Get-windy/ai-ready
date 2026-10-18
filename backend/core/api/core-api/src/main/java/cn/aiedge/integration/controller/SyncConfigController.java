@@ -188,6 +188,30 @@ public class SyncConfigController {
         return ResponseEntity.ok(ApiResponse.success(syncConfigService.getActiveSyncs()));
     }
 
+    /**
+     * 同步基础资料（异步）。
+     *
+     * <p>同步历史里基础资料行的「同步此项」走这里，只刷那一类；
+     * 不传 {@code kinds} 则是整档，{@code incremental=true} 时跳过最近已成功的项。</p>
+     */
+    @PostMapping("/{id}/master")
+    @Operation(summary = "同步基础资料（可只刷指定项；整档默认增量）")
+    @SaCheckPermission("system:dataimport:sync")
+    public ResponseEntity<ApiResponse<Map<String, Object>>> masterSync(
+            @PathVariable Long id,
+            @RequestParam(required = false) List<String> kinds,
+            @RequestParam(defaultValue = "false") boolean incremental) {
+        // 引擎不在就热启动：与「立即同步」同一口径（用户口径 2026-10-15：不能要求手动重启系统）
+        if (!syncEngineLauncher.ensureRunning()) {
+            return ResponseEntity.ok(ApiResponse.success(Map.of(
+                    "success", false,
+                    "message", "同步引擎不可用（已尝试自动启动但未就绪）；"
+                            + "请查看 backend/sync-engine/logs/ 下的日志")));
+        }
+        return ResponseEntity.ok(ApiResponse.success(
+                syncEngineLauncher.triggerMaster(id, kinds, incremental)));
+    }
+
     @PostMapping("/engine/start")
     @Operation(summary = "启动同步引擎（不在运行则拉起，已运行则直接返回）")
     @SaCheckPermission("system:dataimport:sync")
