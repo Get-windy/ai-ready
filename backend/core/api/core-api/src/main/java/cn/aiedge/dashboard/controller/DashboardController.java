@@ -89,11 +89,19 @@ public class DashboardController {
                 tenantId, rangeStart, todayStart, yesterdayStart, tomorrowStart, monthStart));
         Map<String, Object> purchase = safeMap(() -> dashboardMapper.sumPurchaseSnapshot(
                 tenantId, rangeStart, todayStart, yesterdayStart, tomorrowStart, monthStart));
+        // ── 已审核退货：收入与成本都按净额口径扣减（与 ql361《销售分析》一致）──
+        Map<String, Object> returns = safeMap(() -> dashboardMapper.sumReturnSnapshot(
+                tenantId, rangeStart, todayStart, yesterdayStart, tomorrowStart, monthStart));
+        BigDecimal todayReturnAmount = decimal(returns, "todayReturnAmount");
+        BigDecimal yesterdayReturnAmount = decimal(returns, "yesterdayReturnAmount");
+        BigDecimal monthReturnAmount = decimal(returns, "monthReturnAmount");
+        BigDecimal todayReturnCost = decimal(returns, "todayReturnCost");
+        BigDecimal monthReturnCost = decimal(returns, "monthReturnCost");
 
-        // ── 销售（发货口径：erp_sale_outbound + 明细 line_amount）──
-        BigDecimal todaySales = decimal(sales, "todaySales");
-        BigDecimal yesterdaySales = decimal(sales, "yesterdaySales");
-        BigDecimal monthSales = decimal(sales, "monthSales");
+        // ── 销售（净额口径：已发货/已完成的出库 − 已审核退货）──
+        BigDecimal todaySales = decimal(sales, "todaySales").subtract(todayReturnAmount);
+        BigDecimal yesterdaySales = decimal(sales, "yesterdaySales").subtract(yesterdayReturnAmount);
+        BigDecimal monthSales = decimal(sales, "monthSales").subtract(monthReturnAmount);
 
         // ── 采购（**入库口径**：erp_purchase_inbound.total_amount + inbound_date，
         //    与采购分析页一致。别再改回采购订单：本租户源端订单只有 10 条，会恒为 0）──
@@ -101,9 +109,79 @@ public class DashboardController {
         BigDecimal yesterdayPurchase = decimal(purchase, "yesterdayPurchase");
         BigDecimal monthPurchase = decimal(purchase, "monthPurchase");
 
-        // ── 毛利（出库明细 gross_profit 合计；收入与毛利同源才可比）──
-        BigDecimal todayProfit = decimal(sales, "todayProfit");
-        BigDecimal monthProfit = decimal(sales, "monthProfit");
+        // ── 成本 / 毛利（会计口径：毛利 = 营业收入 − 营业成本）──
+        BigDecimal todayCost = decimal(sales, "todayCost").subtract(todayReturnCost);
+        BigDecimal monthCost = decimal(sales, "monthCost").subtract(monthReturnCost);
+        // 毛利 = (出库收入 − 退货额) − (出库成本 − 退货成本)
+        BigDecimal todayGrossProfit = decimal(sales, "todayGrossProfit")
+                .subtract(todayReturnAmount).add(todayReturnCost);
+        BigDecimal monthGrossProfit = decimal(sales, "monthGrossProfit")
+                .subtract(monthReturnAmount).add(monthReturnCost);
+
+        // ── 费用 / 营业外收支（费用单按科目大类归集 + 其他收入单）──
+        Map<String, Object> expense = safeMap(() -> dashboardMapper.sumExpenseSnapshot(
+                tenantId, rangeStart, todayStart, tomorrowStart, monthStart));
+        Map<String, Object> otherIncome = safeMap(() -> dashboardMapper.sumOtherIncomeSnapshot(
+                tenantId, rangeStart, todayStart, tomorrowStart, monthStart));
+
+        BigDecimal todaySellingExpense = decimal(expense, "todaySellingExpense");
+        BigDecimal todayAdminExpense = decimal(expense, "todayAdminExpense");
+        BigDecimal todayFinanceExpense = decimal(expense, "todayFinanceExpense");
+        BigDecimal todayResearchExpense = decimal(expense, "todayResearchExpense");
+        BigDecimal monthSellingExpense = decimal(expense, "monthSellingExpense");
+        BigDecimal monthAdminExpense = decimal(expense, "monthAdminExpense");
+        BigDecimal monthFinanceExpense = decimal(expense, "monthFinanceExpense");
+        BigDecimal monthResearchExpense = decimal(expense, "monthResearchExpense");
+
+        BigDecimal todayPeriodExpense = todaySellingExpense.add(todayAdminExpense)
+                .add(todayFinanceExpense).add(todayResearchExpense);
+        BigDecimal monthPeriodExpense = monthSellingExpense.add(monthAdminExpense)
+                .add(monthFinanceExpense).add(monthResearchExpense);
+
+        // ── 报损 / 报溢 / 盘点差异（只取已过账单据）──
+        // 企业会计准则：报溢冲减管理费用；报损/盘亏计入管理费用（异常损失才走营业外支出）。
+        // 净调整额 = 报损 − 报溢 − 盘点差异（盘点差异正数盘盈、负数盘亏）。
+        Map<String, Object> inventoryGainLoss = safeMap(() -> dashboardMapper.sumInventoryGainLossSnapshot(
+                tenantId, rangeStart, todayStart, tomorrowStart, monthStart));
+        BigDecimal todayInventoryAdjustment = decimal(inventoryGainLoss, "todayDamage")
+                .subtract(decimal(inventoryGainLoss, "todayOverflow"))
+                .subtract(decimal(inventoryGainLoss, "todayTakeDiff"));
+        BigDecimal monthInventoryAdjustment = decimal(inventoryGainLoss, "monthDamage")
+                .subtract(decimal(inventoryGainLoss, "monthOverflow"))
+                .subtract(decimal(inventoryGainLoss, "monthTakeDiff"));
+        todayPeriodExpense = todayPeriodExpense.add(todayInventoryAdjustment);
+        monthPeriodExpense = monthPeriodExpense.add(monthInventoryAdjustment);
+
+        BigDecimal todayTaxSurcharge = decimal(expense, "todayTaxSurcharge");
+        BigDecimal monthTaxSurcharge = decimal(expense, "monthTaxSurcharge");
+        BigDecimal todayNonOperatingExpense = decimal(expense, "todayNonOperatingExpense");
+        BigDecimal monthNonOperatingExpense = decimal(expense, "monthNonOperatingExpense");
+        BigDecimal todayIncomeTax = decimal(expense, "todayIncomeTax");
+        BigDecimal monthIncomeTax = decimal(expense, "monthIncomeTax");
+        BigDecimal todayNonOperatingIncome = decimal(otherIncome, "todayNonOperatingIncome");
+        BigDecimal monthNonOperatingIncome = decimal(otherIncome, "monthNonOperatingIncome");
+
+        // ── 利润表逐级计算（《企业会计准则》口径）──
+        // 营业利润   = 毛利 − 税金及附加 − 期间费用（销售/管理/研发/财务）
+        // 利润总额   = 营业利润 + 营业外收入 − 营业外支出
+        // 净利润     = 利润总额 − 所得税费用
+        BigDecimal todayOperatingProfit = todayGrossProfit.subtract(todayTaxSurcharge)
+                .subtract(todayPeriodExpense);
+        BigDecimal monthOperatingProfit = monthGrossProfit.subtract(monthTaxSurcharge)
+                .subtract(monthPeriodExpense);
+        BigDecimal todayTotalProfit = todayOperatingProfit.add(todayNonOperatingIncome)
+                .subtract(todayNonOperatingExpense);
+        BigDecimal monthTotalProfit = monthOperatingProfit.add(monthNonOperatingIncome)
+                .subtract(monthNonOperatingExpense);
+        BigDecimal todayNetProfit = todayTotalProfit.subtract(todayIncomeTax);
+        BigDecimal monthNetProfit = monthTotalProfit.subtract(monthIncomeTax);
+
+        // 支出合计（管理口径）= 营业成本 + 期间费用 + 税金及附加 + 营业外支出 + 所得税费用
+        // ⇒ 营业收入 + 营业外收入 − 支出合计 = 净利润，页面上的四个数可逐项勾稽。
+        BigDecimal todayExpenseTotal = todayCost.add(todayPeriodExpense).add(todayTaxSurcharge)
+                .add(todayNonOperatingExpense).add(todayIncomeTax);
+        BigDecimal monthExpenseTotal = monthCost.add(monthPeriodExpense).add(monthTaxSurcharge)
+                .add(monthNonOperatingExpense).add(monthIncomeTax);
 
         stats.put("todaySales", metric(todaySales, trendPct(todaySales, yesterdaySales)));
         stats.put("yesterdaySales", metric(yesterdaySales, NO_TREND));
@@ -115,10 +193,34 @@ public class DashboardController {
         // ── pc-admin「实时数据」卡片 + KPI 指标条消费的扁平字段 ──
         stats.put("todayIncome", num(todaySales));
         stats.put("monthlyIncome", num(monthSales));
-        stats.put("todayExpense", num(todayPurchase));
-        stats.put("monthlyExpense", num(monthPurchase));
-        stats.put("todayProfit", num(todayProfit));
-        stats.put("monthlyProfit", num(monthProfit));
+        stats.put("todayExpense", num(todayExpenseTotal));
+        stats.put("monthlyExpense", num(monthExpenseTotal));
+        // 兼容旧字段：todayProfit/monthlyProfit 自 2026-10-18 起语义为**毛利**
+        //（此前直接取 gross_profit 列，页面却标成"营业利润"）。
+        stats.put("todayProfit", num(todayGrossProfit));
+        stats.put("monthlyProfit", num(monthGrossProfit));
+
+        // 会计口径明细（前端卡片与后续报表按需取用）
+        stats.put("todayCost", num(todayCost));
+        stats.put("monthlyCost", num(monthCost));
+        stats.put("todayGrossProfit", num(todayGrossProfit));
+        stats.put("monthlyGrossProfit", num(monthGrossProfit));
+        stats.put("todayPeriodExpense", num(todayPeriodExpense));
+        stats.put("monthlyPeriodExpense", num(monthPeriodExpense));
+        stats.put("todayTaxSurcharge", num(todayTaxSurcharge));
+        stats.put("monthlyTaxSurcharge", num(monthTaxSurcharge));
+        stats.put("todayNonOperatingIncome", num(todayNonOperatingIncome));
+        stats.put("monthlyNonOperatingIncome", num(monthNonOperatingIncome));
+        stats.put("todayNonOperatingExpense", num(todayNonOperatingExpense));
+        stats.put("monthlyNonOperatingExpense", num(monthNonOperatingExpense));
+        stats.put("todayOperatingProfit", num(todayOperatingProfit));
+        stats.put("monthlyOperatingProfit", num(monthOperatingProfit));
+        stats.put("todayTotalProfit", num(todayTotalProfit));
+        stats.put("monthlyTotalProfit", num(monthTotalProfit));
+        stats.put("todayIncomeTax", num(todayIncomeTax));
+        stats.put("monthlyIncomeTax", num(monthIncomeTax));
+        stats.put("todayNetProfit", num(todayNetProfit));
+        stats.put("monthlyNetProfit", num(monthNetProfit));
 
         // ── 其余 KPI 指标条字段（pc-admin 的 dashboardIndicators.apiField 逐个对得上）──
         stats.put("salesAmount", num(todaySales));          // 实销金额

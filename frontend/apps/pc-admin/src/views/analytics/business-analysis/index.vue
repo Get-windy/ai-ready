@@ -223,6 +223,20 @@ function num(v: any): number {
   const n = Number(v)
   return Number.isFinite(n) ? n : 0
 }
+
+/** 金额按「分」累加，避免 JS 浮点尾差把合计显示成 xx.xx0000000001。 */
+function sumMoney(values: any[]): number {
+  const cents = values.reduce((acc, v) => {
+    const n = Number(v)
+    return acc + (Number.isFinite(n) ? Math.round(n * 100) : 0)
+  }, 0)
+  return cents / 100
+}
+
+function roundMoney(v: any): number {
+  const n = Number(v)
+  return Number.isFinite(n) ? Math.round(n * 100) / 100 : 0
+}
 const pad = (n: number) => String(n).padStart(2, '0')
 
 // ═══ 列定义（对标 16 列 / 默认 10；收入、支出为分组表头，仅一层） ═══
@@ -261,7 +275,7 @@ const columns: DetailColumnConfig[] = [
 
 /** 合计行（对标：逐列求和，含隐藏列，含负利润） */
 const summaryColumns = computed(() => {
-  const sum = (key: string) => allRows.value.reduce((a, r) => a + num(r[key]), 0)
+  const sum = (key: string) => sumMoney(allRows.value.map(r => r[key]))
   return [
     { key: 'saleRevenue', value: sum('saleRevenue') },
     { key: 'otherBizRevenue', value: sum('otherBizRevenue') },
@@ -325,11 +339,12 @@ function monthsInRange(): { year: number; month: number }[] {
 function buildRow(m: { year: number; month: number }, res: any) {
   const rows: any[] = res?.rows || []
   // 三费按一级科目精确匹配（subjectLevel=1 时不存在父子重复累加）
-  const sumBy = (code: string) => rows
-    .filter(r => !r?.summaryRow && String(r?.subjectCode || '').startsWith(code))
-    .reduce((a, r) => a + num(r.currentAmount), 0)
-  const revenueTotal = num(res?.revenueTotal) + num(res?.otherIncomeTotal) + num(res?.nonOperatingIncomeTotal)
-  const expenseTotal = num(res?.costTotal) + num(res?.expenseTotal) + num(res?.nonOperatingExpenseTotal)
+  const sumBy = (code: string) => sumMoney(
+    rows.filter(r => !r?.summaryRow && String(r?.subjectCode || '').startsWith(code))
+      .map(r => r.currentAmount)
+  )
+  const revenueTotal = roundMoney(num(res?.revenueTotal) + num(res?.otherIncomeTotal) + num(res?.nonOperatingIncomeTotal))
+  const expenseTotal = roundMoney(num(res?.costTotal) + num(res?.expenseTotal) + num(res?.nonOperatingExpenseTotal))
   return {
     rowKey: `${m.year}-${pad(m.month)}`,
     date: `${m.year}-${pad(m.month)}`,
@@ -389,7 +404,7 @@ function querySnapshot(): Record<string, any> {
 
 function applyQuerySnapshot(v: Record<string, any>) {
   Object.assign(query, v)
-  if (typeof quickDate !== 'undefined') quickDate.value = ''
+  quickDate.value = ''
   handleSearch()
 }
 

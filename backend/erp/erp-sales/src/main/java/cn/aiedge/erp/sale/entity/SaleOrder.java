@@ -60,6 +60,15 @@ public class SaleOrder {
     /** 单据状态（0-草稿 1-待审核 2-待发货 3-部分发货 4-发货完成 5-交易完成 6-已取消） */
     private Integer status;
 
+    /**
+     * 是否已预占（冻结）可用库存：0-否 1-是。
+     *
+     * <p>由配置项 {@code stock.reserve.sale-order}（NONE / DRAFT / SUBMITTED / APPROVED）
+     * 决定在哪个状态开始冻结；标记用于保证多次流转不重复冻结、取消/驳回只解冻一次。</p>
+     */
+    @TableField("stock_reserved")
+    private Integer stockReserved;
+
     /** 强制终止（0-否 1-是）；商城订单处理页「强制终止」列 */
     @TableField("force_stop")
     private Integer forceStop;

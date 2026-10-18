@@ -545,6 +545,9 @@ public class ReceiptServiceImpl extends ServiceImpl<ReceiptMapper, Receipt> impl
         if (receipt == null) {
             throw BusinessException.notFound("收款单不存在");
         }
+        if (cn.aiedge.base.utils.SyncOriginMarker.isFromSync(receipt.getExtInfo())) {
+            throw BusinessException.badRequest("该收款单来自外链同步，只读；取消请在源平台操作");
+        }
         if (receipt.getStatus() == ReceiptStatus.COMPLETED.getCode()) {
             throw BusinessException.badRequest("已完成的收款单不能取消");
         }

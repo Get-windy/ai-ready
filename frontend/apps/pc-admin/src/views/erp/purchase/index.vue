@@ -61,7 +61,7 @@
                 <a-button type="link" size="small" @click="goDetail(record)">查看</a-button>
                 <a-button v-if="record.status === 0" type="link" size="small" @click="goEdit(record)">编辑</a-button>
                 <a-button v-if="record.status === 0" type="link" size="small" @click="handleSubmit(record)">提交</a-button>
-                <a-button v-if="record.status === 1" type="link" size="small" @click="handleApprove(record)">审批</a-button>
+                <a-button v-if="record.status === 1" v-permission="'purchase:order:approve'" type="link" size="small" @click="handleApprove(record)">审批</a-button>
               </a-space>
             </template>
             <template #orderNoCell="{ record }">

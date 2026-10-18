@@ -130,8 +130,8 @@
                   <a-button type="link" size="small" @click="handleView(record)">查看</a-button>
                   <a-button v-if="record.status === 0" type="link" size="small" @click="handleView(record)">修改</a-button>
                   <a-button v-if="record.status === 0" type="link" size="small" @click="handleSubmit(record)">提交</a-button>
-                  <a-button v-if="record.status === 1" type="link" size="small" @click="handleApprove(record)">审核</a-button>
-                  <a-button v-if="record.status === 1" type="link" size="small" @click="handleReject(record)">驳回</a-button>
+                  <a-button v-if="record.status === 1" v-permission="'stock:cost-adjust:approve'" type="link" size="small" @click="handleApprove(record)">审核</a-button>
+                  <a-button v-if="record.status === 1" v-permission="'stock:cost-adjust:approve'" type="link" size="small" @click="handleReject(record)">驳回</a-button>
                   <a-button v-if="record.status === 2" type="link" size="small" @click="handleExecute(record)">记账</a-button>
                   <a-button v-if="record.status === 0" type="link" size="small" danger @click="handleDelete(record)">删除</a-button>
                 </a-space>

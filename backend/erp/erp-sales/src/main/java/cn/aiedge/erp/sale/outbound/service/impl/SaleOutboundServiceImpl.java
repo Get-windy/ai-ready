@@ -14,6 +14,7 @@ import cn.aiedge.erp.pricing.service.PricingService;
 import cn.aiedge.erp.sale.entity.SaleOrder;
 import cn.aiedge.erp.sale.entity.SaleOrderItem;
 import cn.aiedge.erp.sale.mapper.SaleOrderItemMapper;
+import cn.aiedge.erp.sale.mapper.SaleOrderMapper;
 import cn.aiedge.erp.sale.outbound.dto.SaleOutboundQueryDTO;
 import cn.aiedge.erp.sale.outbound.entity.SaleOutbound;
 import cn.aiedge.erp.sale.outbound.entity.SaleOutboundItem;
@@ -69,6 +70,7 @@ public class SaleOutboundServiceImpl extends ServiceImpl<SaleOutboundMapper, Sal
     private final SaleOutboundItemMapper outboundItemMapper;
     private final ISaleOrderService saleOrderService;
     private final SaleOrderItemMapper saleOrderItemMapper;
+    private final SaleOrderMapper saleOrderMapper;
     private final StockService stockService;
     /** 审计 D1：服务端唯一取价入口（替代从未装载规则的 PriceEngineService） */
     private final PricingService pricingService;
@@ -846,9 +848,17 @@ public class SaleOutboundServiceImpl extends ServiceImpl<SaleOutboundMapper, Sal
         if (order == null) {
             throw BusinessException.notFound("销售订单不存在: " + orderId);
         }
+        // 状态门禁（对标 SAP：只有已审批的销售订单能建交货单；草稿/待审批/已取消不行）
+        Integer orderStatus = order.getStatus();
+        if (orderStatus == null || orderStatus < 2 || orderStatus == 6) {
+            throw BusinessException.badRequest("只有已审批且未取消的销售订单可以生成出库单，当前状态: " + orderStatus);
+        }
 
         // 2. 查询订单明细
         List<SaleOrderItem> orderItems = saleOrderItemMapper.selectByOrderId(orderId);
+        if (orderItems == null || orderItems.isEmpty()) {
+            throw BusinessException.badRequest("销售订单没有明细，无法生成出库单: " + order.getOrderNo());
+        }
 
         // 3. 复制表头数据
         SaleOutbound outbound = new SaleOutbound();
@@ -933,14 +943,20 @@ public class SaleOutboundServiceImpl extends ServiceImpl<SaleOutboundMapper, Sal
         if (outbound.getTotalAmount() == null) outbound.setTotalAmount(BigDecimal.ZERO);
         save(outbound);
 
-        // 5. 复制明细
+        // 5. 复制明细：只带“未清数量 = 订货量 − 全部未取消出库单已占用”，
+        //    防止同一订单重复点击生成两张全量出库单（对标 SAP 交货单的 open quantity）。
         List<SaleOutboundItem> items = new ArrayList<>();
-        if (orderItems != null && !orderItems.isEmpty()) {
-            for (int i = 0; i < orderItems.size(); i++) {
-                SaleOrderItem oi = orderItems.get(i);
+        {
+            for (SaleOrderItem oi : orderItems) {
+                BigDecimal ordered = oi.getQuantity() != null ? oi.getQuantity() : BigDecimal.ZERO;
+                BigDecimal allocated = outboundItemMapper.sumAllocatedByOrderItemId(oi.getId());
+                BigDecimal pending = ordered.subtract(allocated != null ? allocated : BigDecimal.ZERO);
+                if (pending.signum() <= 0) {
+                    continue; // 已全部出库/已被其他出库单占用
+                }
                 SaleOutboundItem item = new SaleOutboundItem();
                 item.setOutboundId(outbound.getId());
-                item.setLineNo(i + 1);
+                item.setLineNo(items.size() + 1);
                 item.setTenantId(outbound.getTenantId());
 
                 // 产品快照
@@ -958,12 +974,12 @@ public class SaleOutboundServiceImpl extends ServiceImpl<SaleOutboundMapper, Sal
                 item.setProductUnit(oi.getUnit());
                 item.setProductAttribute(oi.getLineAttribute());
 
-                // 数量
-                item.setOrderQuantity(oi.getQuantity());
-                item.setQuantity(oi.getQuantity());
-                item.setOutboundQuantity(oi.getQuantity());
-                item.setPendingQuantity(oi.getQuantity());
-                item.setPieceQuantity(oi.getQuantity() != null ? oi.getQuantity() : BigDecimal.ZERO);
+                // 数量：订单量保留全量快照，本次出库量取未清数量
+                item.setOrderQuantity(ordered);
+                item.setQuantity(pending);
+                item.setOutboundQuantity(pending);
+                item.setPendingQuantity(pending);
+                item.setPieceQuantity(pending);
                 item.setBigPack(oi.getBigPack());
                 item.setMidPack(oi.getMidPack());
                 item.setSmallPack(oi.getSmallPack());
@@ -1021,6 +1037,10 @@ public class SaleOutboundServiceImpl extends ServiceImpl<SaleOutboundMapper, Sal
                 items.add(item);
             }
         }
+        if (items.isEmpty()) {
+            throw BusinessException.badRequest("该销售订单没有待出库明细（已发完或已被其他出库单占用）: "
+                    + order.getOrderNo());
+        }
 
         // 6. 更新合计
         calculateTotals(outbound.getId());
@@ -1052,6 +1072,23 @@ public class SaleOutboundServiceImpl extends ServiceImpl<SaleOutboundMapper, Sal
             }
             for (int i = 0; i < items.size(); i++) {
                 SaleOutboundItem item = items.get(i);
+                // 超量门禁：本行数量 + 其他未取消出库单已占用量 不得超过订单行订货量
+                if (item.getOrderItemId() != null) {
+                    SaleOrderItem oi = saleOrderItemMapper.selectById(item.getOrderItemId());
+                    BigDecimal thisQty = item.getQuantity() != null ? item.getQuantity() : item.getOrderQuantity();
+                    if (oi != null && thisQty != null) {
+                        BigDecimal ordered = oi.getQuantity() != null ? oi.getQuantity() : BigDecimal.ZERO;
+                        BigDecimal allocatedOthers = outboundItemMapper
+                                .sumAllocatedByOrderItemIdExcluding(item.getOrderItemId(), outboundId);
+                        if ((allocatedOthers != null ? allocatedOthers : BigDecimal.ZERO)
+                                .add(thisQty).compareTo(ordered) > 0) {
+                            throw BusinessException.badRequest(String.format(
+                                    "商品「%s」出库数量 %.2f 超过订单余量（订货 %.2f，其他出库单已占用 %.2f）",
+                                    item.getProductName(), thisQty, ordered,
+                                    allocatedOthers != null ? allocatedOthers : BigDecimal.ZERO));
+                        }
+                    }
+                }
                 item.setOutboundId(outboundId);
                 item.setLineNo(i + 1);
                 item.setTenantId(existing.getTenantId());
@@ -1352,9 +1389,11 @@ public class SaleOutboundServiceImpl extends ServiceImpl<SaleOutboundMapper, Sal
     @Override
     @Transactional(rollbackFor = Exception.class)
     public SaleOutbound confirmFromWms(Long saleOrderId) {
-        // 幂等：该订单已有出库单则复用，避免 WMS 重复回调建出第二张（createFromOrder 本身不去重）
+        // 幂等：该订单已有**未取消**出库单则复用，避免 WMS 重复回调建出第二张。
+        // 已取消(12)必须排除 —— 否则会把取消单重新置为已发货并再次过账（2026-10-19 修正）。
         SaleOutbound outbound = getOne(new LambdaQueryWrapper<SaleOutbound>()
                 .eq(SaleOutbound::getOrderId, saleOrderId)
+                .ne(SaleOutbound::getStatus, OutboundStatus.CANCELLED.getCode())
                 .orderByDesc(SaleOutbound::getId)
                 .last("limit 1"), false);
         if (outbound == null) {
@@ -1497,8 +1536,14 @@ public class SaleOutboundServiceImpl extends ServiceImpl<SaleOutboundMapper, Sal
     /**
      * 回写源单（销售订单）履约数量（对标 Odoo sale.order.line.qty_delivered）。
      *
-     * <p><b>口径：绝对值</b> —— 每条订单明细的 {@code shipped_quantity} = 该明细在**全部未取消出库单**
-     * 上的 {@code outbound_quantity} 合计（{@link SaleOutboundItemMapper#sumDeliveredByOrderItemId}）。</p>
+     * <p><b>口径：绝对值</b> —— 每条订单明细的 {@code shipped_quantity} = 该明细在**已过账出库单**
+     * （status=11）上的 {@code outbound_quantity} 合计（{@link SaleOutboundItemMapper#sumDeliveredByOrderItemId}）。
+     * 草稿/审核中不计入已发；取消出库后重算自然回退。</p>
+     *
+     * <p><b>订单头与状态同步回写</b>（2026-10-19，对标 SAP 交货状态 / Odoo qty_delivered）：
+     * 订单头 {@code shipped_quantity}/{@code unshipped_quantity} 按明细绝对值汇总；
+     * 状态按「已发 0 → 2 待发货，部分 → 3 部分发货，全部 → 4 发货完成」落库。
+     * 草稿/待审批/交易完成/已取消订单的状态保持不变（由 SQL 的 CASE 保证）。</p>
      *
      * <p><b>为什么不做增量（待办 #26）</b>：原先这里是「按本次出库量 +/−」，而订单级
      * {@code SaleOrderServiceImpl.confirmShipment} 对同一字段做的是绝对值写 ⇒ 同一字段两个语义不同的
@@ -1508,11 +1553,33 @@ public class SaleOutboundServiceImpl extends ServiceImpl<SaleOutboundMapper, Sal
      */
     private void updateSourceOrderFulfillment(Long orderId) {
         try {
+            // 外链同步的订单以源端履约数量为准：本地按“已关联出库单”重算会覆盖源端更完整的
+            // 已发数量（实测源端订单 55,073 行有发货量，而能按单号关联上的出库明细只有 52,581 行）。
+            SaleOrder sourceOrder = saleOrderService.getById(orderId);
+            if (sourceOrder == null
+                    || cn.aiedge.base.utils.SyncOriginMarker.isFromSync(sourceOrder.getExtInfo())) {
+                return;
+            }
+            BigDecimal orderedTotal = BigDecimal.ZERO;
+            BigDecimal shippedTotal = BigDecimal.ZERO;
             for (SaleOrderItem orderItem : saleOrderItemMapper.selectByOrderId(orderId)) {
                 BigDecimal delivered = outboundItemMapper.sumDeliveredByOrderItemId(orderItem.getId());
-                saleOrderItemMapper.updateShippedQuantity(orderItem.getId(),
-                        delivered != null ? delivered : BigDecimal.ZERO);
+                BigDecimal deliveredSafe = delivered != null ? delivered : BigDecimal.ZERO;
+                saleOrderItemMapper.updateShippedQuantity(orderItem.getId(), deliveredSafe);
+                orderedTotal = orderedTotal.add(orderItem.getQuantity() != null
+                        ? orderItem.getQuantity() : BigDecimal.ZERO);
+                shippedTotal = shippedTotal.add(deliveredSafe);
             }
+            BigDecimal unshipped = orderedTotal.subtract(shippedTotal).max(BigDecimal.ZERO);
+            int status;
+            if (shippedTotal.signum() <= 0) {
+                status = 2; // 待发货
+            } else if (shippedTotal.compareTo(orderedTotal) < 0) {
+                status = 3; // 部分发货
+            } else {
+                status = 4; // 发货完成
+            }
+            saleOrderMapper.updateFulfillment(orderId, shippedTotal, unshipped, status);
         } catch (Exception e) {
             log.warn("更新源单履约状态失败，订单ID={}: {}", orderId, e.getMessage());
         }
@@ -1537,6 +1604,16 @@ public class SaleOutboundServiceImpl extends ServiceImpl<SaleOutboundMapper, Sal
         SaleOutbound outbound = getById(outboundId);
         if (outbound == null) {
             throw BusinessException.notFound("出库单不存在");
+        }
+        // 同步来的出库单是源平台的只读镜像：本地取消会生成源端不知道的红字凭证/库存回滚，
+        // 下次同步也无法还原，必须回源平台操作。
+        if (cn.aiedge.base.utils.SyncOriginMarker.isFromSync(outbound.getExtInfo())) {
+            throw BusinessException.badRequest("该出库单来自外链同步，只读；取消请在源平台操作");
+        }
+        // 已完成(11) = 已发货并记账。取消它等于红冲收入/成本，风险极高；
+        // 统一走销售退货/红字出库流程，不在列表上提供「取消」。
+        if (OutboundStatus.COMPLETED.getCode().equals(outbound.getStatus())) {
+            throw BusinessException.badRequest("已完成的出库单不能取消，请走销售退货/红冲流程");
         }
         // 已取消的单据不可重复取消：否则会再次回退源单履约数量、再次回滚库存/生成红冲凭证。
         if (OutboundStatus.CANCELLED.getCode().equals(outbound.getStatus())) {

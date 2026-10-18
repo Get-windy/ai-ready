@@ -369,6 +369,19 @@ public class CashTransferServiceImpl extends ServiceImpl<CashTransferMapper, Cas
     }
 
     /**
+     * 批量补记入口：为已记账（status=posted）但缺凭证的提存转账单补生成凭证。
+     *
+     * <p>凭证日期取单据的 {@code doc_date}（见 {@link #createVoucher}），不会漂到补记当天。</p>
+     */
+    public void repostVoucher(Long id) {
+        CashTransfer transfer = getById(id);
+        if (transfer == null) {
+            throw BusinessException.notFound("提存单不存在: " + id);
+        }
+        createVoucher(transfer);
+    }
+
+    /**
      * 记账生成凭证（KJPZ-）：
      *  Dr 转入账户科目(各明细金额) / Dr 手续费(6602=手续费) / Cr 转出账户科目(转出金额)
      *  借贷平衡：Cr = Σ转入 + 手续费 = 转出金额。

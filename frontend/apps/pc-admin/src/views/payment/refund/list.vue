@@ -211,6 +211,7 @@
                     <a-button type="link" size="small" @click="handleView(record)">详情</a-button>
                     <a-button
                       v-if="record.status === 0 && isButtonEnabled('approve')"
+                      v-permission="'payment:refund:approve'"
                       type="link"
                       size="small"
                       @click="handleApprove(record, true)"
@@ -219,6 +220,7 @@
                     </a-button>
                     <a-button
                       v-if="record.status === 0 && isButtonEnabled('reject')"
+                      v-permission="'payment:refund:approve'"
                       type="link"
                       size="small"
                       danger

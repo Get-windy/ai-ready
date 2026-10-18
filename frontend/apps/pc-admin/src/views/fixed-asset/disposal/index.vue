@@ -481,6 +481,7 @@
           <div class="detail-modal-footer">
             <a-button
               v-if="currentRecord?.status === 'draft'"
+              v-permission="'fixed-asset:disposal:approve'"
               type="primary"
               @click="handleApprove(currentRecord)"
             >
@@ -488,6 +489,7 @@
             </a-button>
             <a-button
               v-if="currentRecord?.status === 'draft'"
+              v-permission="'fixed-asset:disposal:approve'"
               @click="handleReject(currentRecord)"
             >
               审批拒绝

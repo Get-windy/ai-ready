@@ -53,7 +53,9 @@
               <template v-if="mainTab === 'all' && subTab === 'byDoc'">
                 <a-space :size="4">
                   <a-button v-if="record.status >= 4" type="link" size="small" @click="handlePayment(record)">收款</a-button>
-                  <a-button type="link" size="small" @click="handleCancel(record)">取消</a-button>
+                  <!-- 取消：仅未完成的订单（<4）。发货完成(4)/交易完成(5)/已取消(6) 一律不显示，
+                       与后端 cancelOrder 的 status >= 4 拒绝口径一致。 -->
+                  <a-button v-if="record.status != null && record.status < 4" type="link" size="small" @click="handleCancel(record)">取消</a-button>
                   <!-- 修改：仅草稿 —— 与 form.vue 的 lockWhen(status !== 0) 及后端 updateOrder(仅 status=0 可改) 同口径。
                        非草稿单仍可从「更多 → 详情」进入只读页。 -->
                   <a-button v-if="record.status === 0" type="link" size="small" @click="goEdit(record.id)">修改</a-button>
@@ -108,15 +110,15 @@
             <!-- 待审核操作列 -->
             <template #pendingReviewActionCell="{ record }">
               <a-space :size="4">
-                <a-button v-if="record.status === 1" type="link" size="small" @click="handleApprove(record)">审核</a-button>
-                <a-button v-if="record.status === 1" type="link" size="small" danger @click="handleReject(record)">拒绝</a-button>
+                <a-button v-if="record.status === 1" v-permission="'sale:order:approve'" type="link" size="small" @click="handleApprove(record)">审核</a-button>
+                <a-button v-if="record.status === 1" v-permission="'sale:order:approve'" type="link" size="small" danger @click="handleReject(record)">拒绝</a-button>
                 <a-button type="link" size="small" @click="goEdit(record.id)">详情</a-button>
               </a-space>
             </template>
             <!-- 拣货/发货操作列 -->
             <template #pickingShippingActionCell="{ record }">
               <a-space :size="4">
-                <a-button type="link" size="small" @click="handleCancel(record)">取消</a-button>
+                <a-button v-if="record.status != null && record.status < 4" type="link" size="small" @click="handleCancel(record)">取消</a-button>
                 <a-button type="link" size="small" @click="handlePickShip(record)">拣完发货</a-button>
                 <a-dropdown>
                   <a-button type="link" size="small">更多<DownOutlined /></a-button>

@@ -296,6 +296,7 @@
                 </a-button>
                 <a-button
                   v-if="record.contractStatus === ContractStatus.PENDING_APPROVAL"
+                  v-permission="'purchase:contract:approve'"
                   type="link"
                   size="small"
                   @click="handleApprove(record)"

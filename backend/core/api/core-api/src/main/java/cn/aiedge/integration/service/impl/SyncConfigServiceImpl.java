@@ -97,14 +97,15 @@ public class SyncConfigServiceImpl implements SyncConfigService {
                             // 财务
                             Map.of("code", "901", "name", "提现存现转款单"),
                             Map.of("code", "903", "name", "费用单"),
-                            Map.of("code", "904", "name", "其他收入单"),
-                            Map.of("code", "905", "name", "会计凭证"))),
+                            Map.of("code", "904", "name", "其他收入单"))),
                     Map.entry("billGroups", List.of(
                             Map.of("key", "销售数据", "label", "销售数据", "billTypes", List.of("601", "602", "603", "604", "605", "607", "612")),
                             Map.of("key", "采购数据", "label", "采购数据", "billTypes", List.of("501", "502", "504")),
                             Map.of("key", "库存数据", "label", "库存数据", "billTypes", List.of("702", "705", "706", "707", "709", "711")),
                             Map.of("key", "资金往来", "label", "资金往来", "billTypes", List.of("801", "802", "803", "804", "805", "806", "807", "808", "809")),
-                            Map.of("key", "财务凭证", "label", "财务凭证", "billTypes", List.of("901", "903", "904", "905"))))
+                            // 905（对方会计凭证）已停用（2026-10-18）：本系统总账由业务单据自算，
+                            // 不再同步对方凭证，也不在可选清单里暴露，避免被重新勾选。
+                            Map.of("key", "财务单据", "label", "财务单据", "billTypes", List.of("901", "903", "904"))))
             )
     );
 
@@ -949,6 +950,6 @@ public class SyncConfigServiceImpl implements SyncConfigService {
                 + "\"501\",\"502\",\"504\","
                 + "\"702\",\"705\",\"706\",\"707\",\"709\",\"711\","
                 + "\"801\",\"802\",\"803\",\"804\",\"805\",\"806\",\"807\",\"808\",\"809\","
-                + "\"901\",\"903\",\"904\",\"905\"]";
+                + "\"901\",\"903\",\"904\"]";
     }
 }

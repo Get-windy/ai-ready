@@ -229,6 +229,7 @@
                 >
                   <template v-if="Number(record.status) === 0">
                     <a-button
+                      v-permission="'hr:leave:approve'"
                       type="link"
                       size="small"
                       @click="handleApproveClick(record)"
@@ -236,6 +237,7 @@
                       批准
                     </a-button>
                     <a-button
+                      v-permission="'hr:leave:approve'"
                       type="link"
                       size="small"
                       danger

@@ -97,12 +97,15 @@ public final class OutboundCapability {
             m.putIfAbsent(s.getCode(), new LinkedHashSet<>(base));
         }
 
-        // 取消：「已取消(12)」以外的所有状态都受理（与 Service cancel() 的前置一一对应）——
+        // 取消：「已取消(12)」与「已完成(11)」以外的状态受理。
         //   草稿/待审批/已审批 直接置取消；拣货~已打包 段库存尚未扣减，无需回滚；
-        //   已发货回滚库存；已完成走红冲（反向库存 + 红字凭证）。
-        // 「已取消」必须无此动作：重复取消会重复回退源单履约数量、重复生成红冲凭证。
+        //   已发货回滚库存。
+        //   · 已完成(11) 不能取消：它已发货并记账，取消等于红冲收入/成本，必须走退货/红字流程
+        //     （2026-10-19 用户实报：已完成单据仍可点取消）。
+        //   · 已取消(12) 必须无此动作：重复取消会重复回退源单履约数量、重复生成红冲凭证。
         for (Map.Entry<Integer, Set<String>> e : m.entrySet()) {
-            if (!OutboundStatus.CANCELLED.getCode().equals(e.getKey())) {
+            if (!OutboundStatus.CANCELLED.getCode().equals(e.getKey())
+                    && !OutboundStatus.COMPLETED.getCode().equals(e.getKey())) {
                 e.getValue().add(CANCEL);
             }
         }

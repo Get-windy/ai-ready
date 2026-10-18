@@ -152,10 +152,12 @@
         WHERE id = #{id}
     </update>
 
-    <!-- 设置已出库数量（全量） -->
+    <!-- 设置已出库数量（全量）。未出库数量一并按绝对值重算，避免出现“已发完但未发数还是原值” -->
     <update id="updateShippedQuantity">
         UPDATE erp_sale_order_item
-        SET shipped_quantity = #{quantity}
+        SET shipped_quantity = #{quantity},
+            unshipped_quantity = GREATEST(COALESCE(quantity, 0) - #{quantity}, 0),
+            update_time = NOW()
         WHERE id = #{id}
     </update>
 

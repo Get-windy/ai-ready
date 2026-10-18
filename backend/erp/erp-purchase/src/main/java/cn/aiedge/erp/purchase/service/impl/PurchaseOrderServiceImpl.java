@@ -204,6 +204,9 @@ public class PurchaseOrderServiceImpl extends ServiceImpl<PurchaseOrderMapper, P
         if (existing == null) {
             throw BusinessException.notFound("订单不存在");
         }
+        if (cn.aiedge.base.utils.SyncOriginMarker.isFromSync(existing.getExtInfo())) {
+            throw BusinessException.badRequest("该采购订单来自外链同步，只读；删除请在源平台操作");
+        }
         if (existing.getStatus() > 1) {
             throw BusinessException.badRequest("订单已审批，无法删除");
         }
@@ -312,6 +315,9 @@ public class PurchaseOrderServiceImpl extends ServiceImpl<PurchaseOrderMapper, P
         PurchaseOrder order = getById(orderId);
         if (order == null) {
             throw BusinessException.notFound("订单不存在");
+        }
+        if (cn.aiedge.base.utils.SyncOriginMarker.isFromSync(order.getExtInfo())) {
+            throw BusinessException.badRequest("该采购订单来自外链同步，只读；取消请在源平台操作");
         }
         if (order.getStatus() >= 3) {
             throw BusinessException.badRequest("订单已开始履行，无法取消");

@@ -37,7 +37,7 @@
             :snapshot="querySnapshot"
             @apply="applyQuerySnapshot"
           />
-          <a-space :size="4" class="quick-dates">
+          <a-space v-if="activeTab !== 'balance'" :size="4" class="quick-dates">
             <a-button
               v-for="d in QUICK_DATES"
               :key="d.key"
@@ -72,7 +72,16 @@
         <template #search-fields>
           <div class="search-area">
             <div class="search-grid">
-              <div v-if="isQueryVisible(`${activeTab}.dateRange`)" class="search-item">
+              <!--
+                资金余额是**时点**数据：直接取 finance_account 的当前余额，
+                后端没有“历史某日账户余额”的快照，因此不提供日期区间/截止日期/快捷段，
+                避免用户以为改日期能改变余额。
+              -->
+              <div v-if="activeTab === 'balance'" class="search-item">
+                <span class="search-label">取数口径</span>
+                <span class="balance-hint">时点余额（当前账户余额，不按日期筛选）</span>
+              </div>
+              <div v-else-if="activeTab !== 'balance' && isQueryVisible(`${activeTab}.dateRange`)" class="search-item">
                 <span class="search-label">日期</span>
                 <a-range-picker
                   v-model:value="query.dateRange"
@@ -257,6 +266,7 @@ import StandardPagination from '@/components/Pagination/Pagination.vue'
 import PageConfigPanel from '@/components/PageConfigPanel/index.vue'
 import type { DetailColumnConfig } from '@/components/BillFormPage/BillDetailTable/types'
 import { capitalFlowApi, reportApi } from '@/api/analytics'
+import { financeAccountApi } from '@/api/md'
 import { useExport } from '@/composables/useExport'
 import { QUICK_DATES, quickDateRange } from '../shared/docTypes'
 import { formatMoney } from '../shared/docActions'
@@ -299,8 +309,16 @@ const FLOW_TYPE_MAP: Record<string, string> = {
 }
 const FLOW_TYPE_OPTIONS = Object.entries(FLOW_TYPE_MAP).map(([value, label]) => ({ label, value }))
 
+/** 本地今天的 YYYY-MM-DD（不用 UTC，避免时区偏移一天） */
+function todayStr(): string {
+  const d = new Date()
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
+}
+
 const query = reactive({
   dateRange: quickDateRange('last7') as [string, string],
+  /** 「资金余额」Tab 的截止日期（时点余额，不用区间） */
+  asOfDate: todayStr(),
   dateType: 'bizDate',
   docType: undefined as string | undefined,
   account: '',
@@ -319,6 +337,26 @@ const summaryMap = ref<Record<string, number>>({})
 function num(v: any): number {
   const n = Number(v)
   return Number.isFinite(n) ? n : 0
+}
+
+/**
+ * 金额求和：先按「分」取整累加，再除回 100。
+ *
+ * 直接用 `reduce((a, r) => a + r.amount)` 会把 JS 浮点尾差带进合计
+ * （实测期末汇总显示 -111998.79000000001，而行都是两位小数）。
+ */
+function sumMoney(values: any[]): number {
+  const cents = values.reduce((acc, v) => {
+    const n = Number(v)
+    return acc + (Number.isFinite(n) ? Math.round(n * 100) : 0)
+  }, 0)
+  return cents / 100
+}
+
+/** 金额加减后统一保留两位（分），避免中间结果带浮点尾差。 */
+function roundMoney(v: any): number {
+  const n = Number(v)
+  return Number.isFinite(n) ? Math.round(n * 100) / 100 : 0
 }
 
 // ═══ Tab1「资金余额」列定义：6 列 / 默认 6（发生额为分组表头，下辖借方/贷方） ═══
@@ -430,8 +468,7 @@ const PRINT_ITEMS = [
 
 const QUERY_FIELDS_BY_TAB: Record<string, QueryFieldSetting[]> = {
   balance: [
-    { key: 'balance.dateRange', label: '日期', visible: true },
-    { key: 'balance.dateType', label: '日期类型', visible: true },
+    // 时点余额没有日期条件；保留账户过滤
     { key: 'balance.account', label: '账户', visible: true }
   ],
   statement: [
@@ -479,8 +516,20 @@ function isButtonEnabled(key: string): boolean {
   return activeCfg.value.isButtonEnabled(key)
 }
 
-/** 日期范围 → 会计年 / 会计月（资金余额按会计期间取数） */
+/**
+ * 取数期间：
+ * · 资金余额 → 截止日期所在月份（时点余额；期初=月初，期末=该月月末/今天）
+ * · 收支汇总 / 资金流水 → 日期区间
+ */
 function periodRange() {
+  if (activeTab.value === 'balance') {
+    const asOf = new Date(String(query.asOfDate).replace(/-/g, '/'))
+    return {
+      fiscalYear: asOf.getFullYear(),
+      startPeriod: asOf.getMonth() + 1,
+      endPeriod: asOf.getMonth() + 1
+    }
+  }
   const [start, end] = query.dateRange
   const endDate = new Date(String(end).replace(/-/g, '/'))
   const startDate = new Date(String(start).replace(/-/g, '/'))
@@ -490,10 +539,23 @@ function periodRange() {
   return { fiscalYear, startPeriod, endPeriod }
 }
 
-/** 资金余额：库存现金（1001）与银行存款（1002）两级科目行（含下级科目），合并去重 */
+/**
+ * 资金余额：**按资金账户**展示（`finance_account` 的账户级余额）。
+ *
+ * <p>为什么不再只从科目余额表取：科目余额表的「银行存款 1002」是一个汇总数，
+ * 不展开到 34 个具体账户，用户看不到「农业银行一 / 微信账户 / 现金」各自的余额。
+ * 源系统按账户给了 `initial_balance`（年初「此前余额」）与 `balance`（当前余额），
+ * 这两个值由基础资料同步的 `acctbalance` 写入 `finance_account`。</p>
+ *
+ * <p>发生额仍取本期已过账凭证（按账户对应的科目匹配）；历史期间尚未补记时，
+ * 「期初 + 发生额」不会等于「当前余额」—— 列口径以账户余额为准，发生额仅供查看。</p>
+ */
 async function fetchBalance() {
   const { fiscalYear, startPeriod, endPeriod } = periodRange()
-  const seen = new Map<string, any>()
+  // 1) 账户级余额（源系统同步值）
+  const accounts: any = await financeAccountApi.getList({ status: 1 })
+  // 2) 本期凭证发生额（按科目编码索引）
+  const trialByCode = new Map<string, any>()
   for (const keyword of ['1001', '1002']) {
     const res: any = await reportApi.getTrialBalancePage({
       fiscalYear,
@@ -503,30 +565,31 @@ async function fetchBalance() {
       subjectKeyword: keyword
     })
     for (const r of res?.records || []) {
-      if (r?.subjectCode && !seen.has(r.subjectCode)) seen.set(r.subjectCode, r)
+      if (r?.subjectCode) trialByCode.set(String(r.subjectCode), r)
     }
   }
-  const all = [...seen.values()].map((r, idx) => ({
-    rowKey: r.subjectCode || String(idx),
-    subjectName: r.subjectName,
-    subjectCode: r.subjectCode,
-    openingBalance: num(r.openingBalance),
-    periodDebit: num(r.periodDebit),
-    periodCredit: num(r.periodCredit),
-    closingBalance: num(r.closingBalance),
-    level: r.level
-  }))
-  // 合计只累加一级科目，避免父子重复累加（后端 summary 亦按此口径）
-  const top = all.filter(r => Number(r.level) === 1)
+  const list = (Array.isArray(accounts) ? accounts : []).map((a: any, idx: number) => {
+    const trial = a.subjectCode ? trialByCode.get(String(a.subjectCode)) : null
+    return {
+      rowKey: a.subjectCode || String(a.id ?? idx),
+      subjectName: a.accountName,
+      subjectCode: a.subjectCode || '',
+      openingBalance: num(a.initialBalance),
+      periodDebit: num(trial?.periodDebit),
+      periodCredit: num(trial?.periodCredit),
+      closingBalance: num(a.balance),
+      level: 2
+    }
+  })
   summaryMap.value = {
-    openingBalance: top.reduce((a, r) => a + r.openingBalance, 0),
-    periodDebit: top.reduce((a, r) => a + r.periodDebit, 0),
-    periodCredit: top.reduce((a, r) => a + r.periodCredit, 0),
-    closingBalance: top.reduce((a, r) => a + r.closingBalance, 0)
+    openingBalance: sumMoney(list.map(r => r.openingBalance)),
+    periodDebit: sumMoney(list.map(r => r.periodDebit)),
+    periodCredit: sumMoney(list.map(r => r.periodCredit)),
+    closingBalance: sumMoney(list.map(r => r.closingBalance))
   }
-  balanceAll.value = all
-  pagination.total = all.length
-  applyClientPage(all)
+  balanceAll.value = list
+  pagination.total = list.length
+  applyClientPage(list)
 }
 
 /**
@@ -574,19 +637,19 @@ async function fetchStatement() {
     const acct = f.bankAccount || f.bankName
     if (acct && STATEMENT_ACCOUNTS.includes(String(acct))) {
       const k = `acct_${acct}_${isIn ? 'in' : 'out'}`
-      row[k] = num(row[k]) + amt
+      row[k] = roundMoney(num(row[k]) + amt)
     }
   }
   const all = [...byDate.values()]
-    .map(r => ({ ...r, netTotal: r.incomeTotal - r.expenseTotal }))
+    .map(r => ({ ...r, netTotal: roundMoney(r.incomeTotal - r.expenseTotal) }))
     .sort((a, b) => String(a.date).localeCompare(String(b.date)))
   pagination.total = all.length
   applyClientPage(all)
   summaryMap.value = {
-    incomeTotal: all.reduce((a, r) => a + r.incomeTotal, 0),
-    expenseTotal: all.reduce((a, r) => a + r.expenseTotal, 0),
-    netTotal: all.reduce((a, r) => a + r.netTotal, 0),
-    preReceiptUsed: all.reduce((a, r) => a + r.preReceiptUsed, 0)
+    incomeTotal: sumMoney(all.map(r => r.incomeTotal)),
+    expenseTotal: sumMoney(all.map(r => r.expenseTotal)),
+    netTotal: sumMoney(all.map(r => r.netTotal)),
+    preReceiptUsed: sumMoney(all.map(r => r.preReceiptUsed))
   }
   statementAll.value = all
 }
@@ -639,8 +702,8 @@ async function fetchFlows() {
   dataSource.value = rows
   pagination.total = flowDrill.value ? rows.length : Number(res?.total) || 0
   summaryMap.value = {
-    income: rows.reduce((a, r) => a + num(r.income), 0),
-    expense: rows.reduce((a, r) => a + num(r.expense), 0)
+    income: sumMoney(rows.map(r => r.income)),
+    expense: sumMoney(rows.map(r => r.expense))
   }
 }
 
@@ -705,7 +768,7 @@ function querySnapshot(): Record<string, any> {
 
 function applyQuerySnapshot(v: Record<string, any>) {
   Object.assign(query, v)
-  if (typeof quickDate !== 'undefined') quickDate.value = ''
+  quickDate.value = ''
   handleSearch()
 }
 
@@ -738,6 +801,7 @@ function handleRefresh() {
 function handleReset() {
   Object.assign(query, {
     dateRange: quickDateRange('last7'),
+    asOfDate: todayStr(),
     dateType: 'bizDate',
     docType: undefined,
     account: '',
@@ -767,7 +831,11 @@ const printColumns = computed(() => leafColumns(activeColumns.value))
 // 打印列随 Tab 变（余额/收支汇总/资金流水，均 computed）→ 冻结不进模板，明确按数据列打。
 const { printDialogRef, printData, handlePrint } = useListPrint({
   pageCode: 'analytics-check-fund',
-  title: () => `${TABS.find(t => t.key === activeTab.value)?.label || '查资金'}（${query.dateRange[0]} ~ ${query.dateRange[1]}）`,
+  title: () => `${TABS.find(t => t.key === activeTab.value)?.label || '查资金'}（${
+    activeTab.value === 'balance'
+      ? `截至 ${query.asOfDate}`
+      : `${query.dateRange[0]} ~ ${query.dateRange[1]}`
+  }）`,
   useDataColumns: true,
   columns: () => printColumns.value,
   rows: () => dataSource.value,
@@ -853,6 +921,7 @@ onBeforeUnmount(() => {
 .search-grid { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; }
 .search-item { display: flex; align-items: center; gap: 6px; }
 .search-label { color: #666; font-size: 13px; white-space: nowrap; }
+.balance-hint { color: #999; font-size: 13px; }
 .search-actions { margin-left: auto; }
 .quick-dates { margin-left: 8px; }
 

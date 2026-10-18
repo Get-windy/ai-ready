@@ -396,6 +396,7 @@
                   </a-button>
                   <a-button
                     v-if="record.status === 0"
+                    v-permission="'dms:task:update'"
                     type="link"
                     size="small"
                     @click="handleAudit(record)"
@@ -404,6 +405,7 @@
                   </a-button>
                   <a-button
                     v-if="record.status === 1 && !record.riderId"
+                    v-permission="'dms:task:update'"
                     type="link"
                     size="small"
                     @click="handleUnaudit(record)"

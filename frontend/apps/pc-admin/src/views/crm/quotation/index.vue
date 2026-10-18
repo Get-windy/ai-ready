@@ -367,6 +367,7 @@
                   </a-button>
                   <a-button
                     v-if="record.status === 1"
+                    v-permission="'crm:quotation:approve'"
                     type="link"
                     size="small"
                     @click="handleApprove(record)"
@@ -635,6 +636,7 @@
                 </a-button>
                 <a-button
                   v-if="detailData.status === 1"
+                  v-permission="'crm:quotation:approve'"
                   type="primary"
                   @click="handleApprove(detailData)"
                 >

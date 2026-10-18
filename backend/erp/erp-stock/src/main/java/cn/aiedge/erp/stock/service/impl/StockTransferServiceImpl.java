@@ -378,6 +378,9 @@ public class StockTransferServiceImpl extends ServiceImpl<StockTransferMapper, S
         if (transfer == null) {
             throw BusinessException.notFound("调拨单不存在");
         }
+        if (cn.aiedge.base.utils.SyncOriginMarker.isFromSync(transfer.getExtInfo())) {
+            throw BusinessException.badRequest("该调拨单来自外链同步，只读；请在源平台操作");
+        }
         if (transfer.getStatus() != StockTransferStatus.PENDING_APPROVAL.getCode()) {
             throw BusinessException.badRequest("只有待审批状态的调拨单可以审批");
         }
@@ -398,6 +401,9 @@ public class StockTransferServiceImpl extends ServiceImpl<StockTransferMapper, S
         if (transfer == null) {
             throw BusinessException.notFound("调拨单不存在");
         }
+        if (cn.aiedge.base.utils.SyncOriginMarker.isFromSync(transfer.getExtInfo())) {
+            throw BusinessException.badRequest("该调拨单来自外链同步，只读；请在源平台操作");
+        }
         if (transfer.getStatus() != StockTransferStatus.PENDING_APPROVAL.getCode()) {
             throw BusinessException.badRequest("只有待审批状态的调拨单可以拒绝");
         }
@@ -415,6 +421,9 @@ public class StockTransferServiceImpl extends ServiceImpl<StockTransferMapper, S
         StockTransfer transfer = this.getById(transferId);
         if (transfer == null) {
             throw BusinessException.notFound("调拨单不存在");
+        }
+        if (cn.aiedge.base.utils.SyncOriginMarker.isFromSync(transfer.getExtInfo())) {
+            throw BusinessException.badRequest("该调拨单来自外链同步，只读；请在源平台操作");
         }
         if (transfer.getStatus() != StockTransferStatus.APPROVED.getCode()) {
             throw BusinessException.badRequest("只有已审批状态的调拨单可以执行");
@@ -541,6 +550,9 @@ public class StockTransferServiceImpl extends ServiceImpl<StockTransferMapper, S
         StockTransfer transfer = this.getById(transferId);
         if (transfer == null) {
             throw BusinessException.notFound("调拨单不存在");
+        }
+        if (cn.aiedge.base.utils.SyncOriginMarker.isFromSync(transfer.getExtInfo())) {
+            throw BusinessException.badRequest("该调拨单来自外链同步，只读；请在源平台操作");
         }
         if (transfer.getStatus() == StockTransferStatus.COMPLETED.getCode()) {
             throw BusinessException.badRequest("已完成的调拨单不能取消");

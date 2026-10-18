@@ -328,6 +328,10 @@ public class SaleExchangeServiceImpl extends ServiceImpl<SaleExchangeMapper, Sal
         if (exchange.getStatus() != null && exchange.getStatus() == 6) {
             throw new RuntimeException("换货单已取消");
         }
+        // 4=已完成 / 5=已拒绝 都是终态：已完成再取消会回滚库存与凭证，必须走退货/红冲。
+        if (exchange.getStatus() != null && exchange.getStatus() >= 4) {
+            throw new RuntimeException("已完成/已拒绝的换货单不能取消");
+        }
 
         // 已过账单据取消前必须回滚库存（换入 −、换出 +）
         rollbackIfPosted(exchange);

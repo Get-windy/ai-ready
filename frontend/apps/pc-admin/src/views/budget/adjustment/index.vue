@@ -242,12 +242,14 @@
                         </a-menu-item>
                         <a-menu-item
                           v-if="record.status === 'submitted'"
+                          v-permission="'budget:adjustment:approve'"
                           key="approve"
                         >
                           <AuditOutlined /> 通过
                         </a-menu-item>
                         <a-menu-item
                           v-if="record.status === 'submitted'"
+                          v-permission="'budget:adjustment:approve'"
                           key="reject"
                         >
                           <CloseCircleOutlined /> 拒绝

@@ -37,8 +37,12 @@ import java.util.Map;
  *   <li><b>采购额口径与采购分析页保持一致</b>：{@code total_amount} 列、{@code deleted=0} + 业务日期区间。</li>
  * </ol>
  *
- * <p>状态过滤：销售出库排除 {@code status = 12}（已取消，见 {@code OutboundStatus}）。
- * 采购订单不额外过滤状态 —— 与采购统计页口径一致。</p>
+ * <p><b>状态过滤（2026-10-19 修正）</b>：销售出库只算**已发货(10) / 已完成(11)**；
+ * 源端 ql361 的「已记账」经同步映射到 11，本地 WMS 流程在 10 时已扣库存并记账。
+ * 此前只排除 {@code status = 12}，于是 0=草稿、1=审核中 的单据也被算进收入/成本/毛利，
+ * 导致工作台纯利虚高（2026-10 实测：草稿 33 张 14,345.50、审核中 10 张 4,441.50，
+ * 毛利虚增 3,217.33）。</p>
+ * <p>采购订单不额外过滤状态 —— 与采购统计页口径一致。</p>
  */
 @Mapper
 public interface DashboardMapper {
@@ -68,10 +72,18 @@ public interface DashboardMapper {
             + " COALESCE(SUM(i.line_amount)  FILTER (WHERE o.outbound_date >= #{yesterdayStart} AND o.outbound_date < #{todayStart}),     0) AS \"yesterdaySales\", "
             + " COALESCE(SUM(i.line_amount)  FILTER (WHERE o.outbound_date >= #{monthStart}     AND o.outbound_date < #{tomorrowStart}), 0) AS \"monthSales\", "
             + " COALESCE(SUM(i.gross_profit) FILTER (WHERE o.outbound_date >= #{todayStart}     AND o.outbound_date < #{tomorrowStart}), 0) AS \"todayProfit\", "
-            + " COALESCE(SUM(i.gross_profit) FILTER (WHERE o.outbound_date >= #{monthStart}     AND o.outbound_date < #{tomorrowStart}), 0) AS \"monthProfit\" "
+            + " COALESCE(SUM(i.gross_profit) FILTER (WHERE o.outbound_date >= #{monthStart}     AND o.outbound_date < #{tomorrowStart}), 0) AS \"monthProfit\", "
+            // 营业成本与毛利（会计口径）：毛利 = 收入 − 成本，逐行相减后汇总，
+            // 保证「收入 − 支出 = 纯利」这条恒等式在页面上严格成立。
+            // 不用 SUM(gross_profit) 是因为该列按单价四舍五入落库（本月 83 行与
+            // line_amount−cost_amount 差几分钱，合计差 92.22），用它做毛利会让卡片对不上账。
+            + " COALESCE(SUM(i.cost_amount) FILTER (WHERE o.outbound_date >= #{todayStart}     AND o.outbound_date < #{tomorrowStart}), 0) AS \"todayCost\", "
+            + " COALESCE(SUM(i.cost_amount) FILTER (WHERE o.outbound_date >= #{monthStart}     AND o.outbound_date < #{tomorrowStart}), 0) AS \"monthCost\", "
+            + " COALESCE(SUM(i.line_amount - COALESCE(i.cost_amount, 0)) FILTER (WHERE o.outbound_date >= #{todayStart}     AND o.outbound_date < #{tomorrowStart}), 0) AS \"todayGrossProfit\", "
+            + " COALESCE(SUM(i.line_amount - COALESCE(i.cost_amount, 0)) FILTER (WHERE o.outbound_date >= #{monthStart}     AND o.outbound_date < #{tomorrowStart}), 0) AS \"monthGrossProfit\" "
             + "FROM erp_sale_outbound o "
             + "JOIN erp_sale_outbound_item i ON i.outbound_id = o.id AND i.deleted = 0 "
-            + "WHERE o.tenant_id = #{tenantId} AND o.deleted = 0 AND o.status <> 12 "
+            + "WHERE o.tenant_id = #{tenantId} AND o.deleted = 0 AND o.status IN (10, 11) "
             + "  AND o.outbound_date >= #{rangeStart} AND o.outbound_date < #{tomorrowStart}")
     Map<String, Object> sumSalesSnapshot(@Param("tenantId") Long tenantId,
                                          @Param("rangeStart") LocalDateTime rangeStart,
@@ -105,9 +117,169 @@ public interface DashboardMapper {
                                             @Param("tomorrowStart") LocalDateTime tomorrowStart,
                                             @Param("monthStart") LocalDateTime monthStart);
 
-    /** 区间内销售订单额（下单口径，用于「实订金额」指标；与"实销"是两回事）。 */
+    /**
+     * 费用单（{@code erp_expense_doc} + 明细）按**会计科目大类**归集今日/本月金额。
+     *
+     * <h3>为什么按明细的科目代码分类，而不是只看单据头</h3>
+     * <p>利润表要区分「期间费用」「税金及附加」「营业外支出」「所得税费用」——
+     * 这些是四行不同的报表项目，不能合成一个"费用"。费用单的明细行带着
+     * {@code expense_code}（科目代码，如 6602 管理费用、6601 销售费用、6711 营业外支出），
+     * 按前缀归集就能直接映射到利润表。{@code expense_code} 为空时按管理费用兜底，
+     * 与 {@code ExpenseDocServiceImpl} 记账时的兜底科目（6602）保持一致。</p>
+     *
+     * <p><b>状态口径</b>：只算 {@code status = 1}（已记账）——草稿和已取消不进利润表。
+     * 这与费用统计页「排除已取消」的默认口径一致，且已记账才是总账的来源。</p>
+     *
+     * <p><b>明细与单头金额已核对</b>（2026-10-18，dev 库本月）：明细合计 58,657.34 = 单头
+     * {@code total_amount} 合计 58,657.34，用明细不会漏也不会重。</p>
+     */
+    @Select("SELECT "
+            // 期间费用 = 销售费用 6601 + 管理费用 6602 + 财务费用 6603 + 研发费用 6604
+            + " COALESCE(SUM(i.amount) FILTER (WHERE COALESCE(NULLIF(i.expense_code, ''), '6602') LIKE '6601%' "
+            + "   AND h.doc_date >= #{todayStart} AND h.doc_date < #{tomorrowStart}), 0) AS \"todaySellingExpense\", "
+            + " COALESCE(SUM(i.amount) FILTER (WHERE COALESCE(NULLIF(i.expense_code, ''), '6602') LIKE '6602%' "
+            + "   AND h.doc_date >= #{todayStart} AND h.doc_date < #{tomorrowStart}), 0) AS \"todayAdminExpense\", "
+            + " COALESCE(SUM(i.amount) FILTER (WHERE COALESCE(NULLIF(i.expense_code, ''), '6602') LIKE '6603%' "
+            + "   AND h.doc_date >= #{todayStart} AND h.doc_date < #{tomorrowStart}), 0) AS \"todayFinanceExpense\", "
+            + " COALESCE(SUM(i.amount) FILTER (WHERE COALESCE(NULLIF(i.expense_code, ''), '6602') LIKE '6604%' "
+            + "   AND h.doc_date >= #{todayStart} AND h.doc_date < #{tomorrowStart}), 0) AS \"todayResearchExpense\", "
+            + " COALESCE(SUM(i.amount) FILTER (WHERE COALESCE(NULLIF(i.expense_code, ''), '6602') LIKE '6601%' "
+            + "   AND h.doc_date >= #{monthStart} AND h.doc_date < #{tomorrowStart}), 0) AS \"monthSellingExpense\", "
+            + " COALESCE(SUM(i.amount) FILTER (WHERE COALESCE(NULLIF(i.expense_code, ''), '6602') LIKE '6602%' "
+            + "   AND h.doc_date >= #{monthStart} AND h.doc_date < #{tomorrowStart}), 0) AS \"monthAdminExpense\", "
+            + " COALESCE(SUM(i.amount) FILTER (WHERE COALESCE(NULLIF(i.expense_code, ''), '6602') LIKE '6603%' "
+            + "   AND h.doc_date >= #{monthStart} AND h.doc_date < #{tomorrowStart}), 0) AS \"monthFinanceExpense\", "
+            + " COALESCE(SUM(i.amount) FILTER (WHERE COALESCE(NULLIF(i.expense_code, ''), '6602') LIKE '6604%' "
+            + "   AND h.doc_date >= #{monthStart} AND h.doc_date < #{tomorrowStart}), 0) AS \"monthResearchExpense\", "
+            // 税金及附加 6403 / 营业外支出 6711 / 所得税费用 6801
+            + " COALESCE(SUM(i.amount) FILTER (WHERE COALESCE(NULLIF(i.expense_code, ''), '6602') LIKE '6403%' "
+            + "   AND h.doc_date >= #{todayStart} AND h.doc_date < #{tomorrowStart}), 0) AS \"todayTaxSurcharge\", "
+            + " COALESCE(SUM(i.amount) FILTER (WHERE COALESCE(NULLIF(i.expense_code, ''), '6602') LIKE '6403%' "
+            + "   AND h.doc_date >= #{monthStart} AND h.doc_date < #{tomorrowStart}), 0) AS \"monthTaxSurcharge\", "
+            + " COALESCE(SUM(i.amount) FILTER (WHERE COALESCE(NULLIF(i.expense_code, ''), '6602') LIKE '6711%' "
+            + "   AND h.doc_date >= #{todayStart} AND h.doc_date < #{tomorrowStart}), 0) AS \"todayNonOperatingExpense\", "
+            + " COALESCE(SUM(i.amount) FILTER (WHERE COALESCE(NULLIF(i.expense_code, ''), '6602') LIKE '6711%' "
+            + "   AND h.doc_date >= #{monthStart} AND h.doc_date < #{tomorrowStart}), 0) AS \"monthNonOperatingExpense\", "
+            + " COALESCE(SUM(i.amount) FILTER (WHERE COALESCE(NULLIF(i.expense_code, ''), '6602') LIKE '6801%' "
+            + "   AND h.doc_date >= #{todayStart} AND h.doc_date < #{tomorrowStart}), 0) AS \"todayIncomeTax\", "
+            + " COALESCE(SUM(i.amount) FILTER (WHERE COALESCE(NULLIF(i.expense_code, ''), '6602') LIKE '6801%' "
+            + "   AND h.doc_date >= #{monthStart} AND h.doc_date < #{tomorrowStart}), 0) AS \"monthIncomeTax\" "
+            + "FROM erp_expense_item i "
+            + "JOIN erp_expense_doc h ON h.id = i.expense_doc_id AND h.deleted = 0 "
+            + "WHERE i.tenant_id = #{tenantId} AND i.deleted = 0 AND h.status = 1 "
+            + "  AND h.doc_date >= #{rangeStart} AND h.doc_date < #{tomorrowStart}")
+    Map<String, Object> sumExpenseSnapshot(@Param("tenantId") Long tenantId,
+                                           @Param("rangeStart") LocalDateTime rangeStart,
+                                           @Param("todayStart") LocalDateTime todayStart,
+                                           @Param("tomorrowStart") LocalDateTime tomorrowStart,
+                                           @Param("monthStart") LocalDateTime monthStart);
+
+    /**
+     * 其他收入单（{@code fin_other_income_doc}）—— 利润表的「营业外收入」。
+     *
+     * <p>按 904 其他收入单的记账口径（贷 6301 营业外收入），它是营业外收入而非营业收入，
+     * 因此不能并入「本月收入」，只能加在营业利润之后。</p>
+     *
+     * <p>状态口径：{@code status = 1}（已审批/已记账），排除已删除与红冲。</p>
+     */
+    @Select("SELECT "
+            + " COALESCE(SUM(o.amount) FILTER (WHERE o.income_date >= #{todayStart} AND o.income_date < #{tomorrowStart}), 0) AS \"todayNonOperatingIncome\", "
+            + " COALESCE(SUM(o.amount) FILTER (WHERE o.income_date >= #{monthStart} AND o.income_date < #{tomorrowStart}), 0) AS \"monthNonOperatingIncome\" "
+            + "FROM fin_other_income_doc o "
+            + "WHERE o.tenant_id = #{tenantId} AND o.deleted = 0 AND o.status = 1 "
+            + "  AND COALESCE(o.is_reversed, 0) = 0 "
+            + "  AND o.income_date >= #{rangeStart} AND o.income_date < #{tomorrowStart}")
+    Map<String, Object> sumOtherIncomeSnapshot(@Param("tenantId") Long tenantId,
+                                               @Param("rangeStart") LocalDateTime rangeStart,
+                                               @Param("todayStart") LocalDateTime todayStart,
+                                               @Param("tomorrowStart") LocalDateTime tomorrowStart,
+                                               @Param("monthStart") LocalDateTime monthStart);
+
+    /**
+     * 销售退货（已审核 status=2）的今日/本月金额与成本，用于把收入/成本还原成**净额**。
+     *
+     * <p>ql361 的「销售收入」是净销售口径（销售额 − 退货额，见《销售分析开发文档》），
+     * 工作台此前只看出库，退货既没减收入也没冲成本，纯利因此偏高
+     * （2026-10 实测：本月退货 22 张 4,973.99，成本 4,076.20）。</p>
+     *
+     * <p>按明细取数而不是 {@code total_amount}：明细行也带 {@code ref_cost_amount}，
+     * 一次往返就能同时拿到净收入与净成本，且不会因头/明细行数不同而重复计数。</p>
+     */
+    @Select("SELECT "
+            + " COALESCE(SUM(i.line_amount) FILTER (WHERE d.order_date >= #{todayStart}     AND d.order_date < #{tomorrowStart}), 0) AS \"todayReturnAmount\", "
+            + " COALESCE(SUM(i.line_amount) FILTER (WHERE d.order_date >= #{yesterdayStart} AND d.order_date < #{todayStart}), 0) AS \"yesterdayReturnAmount\", "
+            + " COALESCE(SUM(i.line_amount) FILTER (WHERE d.order_date >= #{monthStart}     AND d.order_date < #{tomorrowStart}), 0) AS \"monthReturnAmount\", "
+            + " COALESCE(SUM(COALESCE(i.ref_cost_amount, 0)) FILTER (WHERE d.order_date >= #{todayStart}     AND d.order_date < #{tomorrowStart}), 0) AS \"todayReturnCost\", "
+            + " COALESCE(SUM(COALESCE(i.ref_cost_amount, 0)) FILTER (WHERE d.order_date >= #{monthStart}     AND d.order_date < #{tomorrowStart}), 0) AS \"monthReturnCost\" "
+            + "FROM erp_sale_return_doc d "
+            + "JOIN erp_sale_return_doc_item i ON i.return_doc_id = d.id AND i.deleted = 0 "
+            + "WHERE d.tenant_id = #{tenantId} AND d.deleted = 0 AND d.status = 2 "
+            + "  AND COALESCE(d.is_reversed, 0) = 0 "
+            + "  AND d.order_date >= #{rangeStart} AND d.order_date < #{tomorrowStart}")
+    Map<String, Object> sumReturnSnapshot(@Param("tenantId") Long tenantId,
+                                          @Param("rangeStart") LocalDateTime rangeStart,
+                                          @Param("todayStart") LocalDateTime todayStart,
+                                          @Param("yesterdayStart") LocalDateTime yesterdayStart,
+                                          @Param("tomorrowStart") LocalDateTime tomorrowStart,
+                                          @Param("monthStart") LocalDateTime monthStart);
+
+    /**
+     * 存货报损 / 报溢 / 盘点的今日与本月金额（只取已过账单据）。
+     *
+     * <h3>会计口径（《企业会计准则第 1 号——存货》）</h3>
+     * <ul>
+     *   <li><b>报溢（盘盈）</b>：按重置成本入账，批准后<b>冲减管理费用</b>；</li>
+     *   <li><b>报损（盘亏）</b>：定额内损耗 / 计量差错 / 管理不善计入<b>管理费用</b>，
+     *       自然灾害等非常损失计入<b>营业外支出</b>（本表 {@code damage_cause} 当前为空，
+     *       无法区分，暂按一般损失计入管理费用）；</li>
+     *   <li><b>盘点差异</b>：正数盘盈、负数盘亏，同样按上述规则处理。</li>
+     * </ul>
+     *
+     * <p>状态口径：报损 {@code status = 1}（已记账）、报溢 {@code status = 3}（已执行）、
+     * 盘点 {@code status = 2}（已盘点）。草稿一律不计 —— 它们只是暂存，不产生损益。</p>
+     *
+     * <p>返回的 {@code *TakeDiff} 是<b>带符号</b>的：正数盘盈、负数盘亏。</p>
+     */
+    @Select("SELECT "
+            + " COALESCE(SUM(amount) FILTER (WHERE kind = 'damage'   AND d >= #{todayStart} AND d < #{tomorrowStart}), 0) AS \"todayDamage\", "
+            + " COALESCE(SUM(amount) FILTER (WHERE kind = 'damage'   AND d >= #{monthStart} AND d < #{tomorrowStart}), 0) AS \"monthDamage\", "
+            + " COALESCE(SUM(amount) FILTER (WHERE kind = 'overflow' AND d >= #{todayStart} AND d < #{tomorrowStart}), 0) AS \"todayOverflow\", "
+            + " COALESCE(SUM(amount) FILTER (WHERE kind = 'overflow' AND d >= #{monthStart} AND d < #{tomorrowStart}), 0) AS \"monthOverflow\", "
+            + " COALESCE(SUM(amount) FILTER (WHERE kind = 'take'     AND d >= #{todayStart} AND d < #{tomorrowStart}), 0) AS \"todayTakeDiff\", "
+            + " COALESCE(SUM(amount) FILTER (WHERE kind = 'take'     AND d >= #{monthStart} AND d < #{tomorrowStart}), 0) AS \"monthTakeDiff\" "
+            + "FROM ("
+            + "  SELECT 'damage' AS kind, damage_date AS d, total_amount AS amount"
+            + "    FROM erp_stock_damage"
+            + "   WHERE tenant_id = #{tenantId} AND deleted = 0 AND status = 1"
+            + "     AND COALESCE(is_reversed, 0) = 0"
+            + "     AND damage_date >= #{rangeStart} AND damage_date < #{tomorrowStart}"
+            + "  UNION ALL"
+            + "  SELECT 'overflow', overflow_date, total_amount"
+            + "    FROM erp_stock_overflow"
+            + "   WHERE tenant_id = #{tenantId} AND deleted = 0 AND status = 3"
+            + "     AND COALESCE(is_reversed, 0) = 0"
+            + "     AND overflow_date >= #{rangeStart} AND overflow_date < #{tomorrowStart}"
+            + "  UNION ALL"
+            + "  SELECT 'take', stock_take_date, total_diff_amount"
+            + "    FROM erp_stock_take"
+            + "   WHERE tenant_id = #{tenantId} AND deleted = 0 AND status = 2"
+            + "     AND COALESCE(is_reversed, 0) = 0"
+            + "     AND stock_take_date >= #{rangeStart} AND stock_take_date < #{tomorrowStart}"
+            + ") t")
+    Map<String, Object> sumInventoryGainLossSnapshot(@Param("tenantId") Long tenantId,
+                                                     @Param("rangeStart") LocalDateTime rangeStart,
+                                                     @Param("todayStart") LocalDateTime todayStart,
+                                                     @Param("tomorrowStart") LocalDateTime tomorrowStart,
+                                                     @Param("monthStart") LocalDateTime monthStart);
+
+    /**
+     * 区间内销售订单额（下单口径，用于「实订金额」指标；与"实销"是两回事）。
+     *
+     * <p>草稿(0)与审核中(1)只是暂存，不构成"已订"；已取消(6)同样剔除。</p>
+     */
     @Select("SELECT COALESCE(SUM(o.total_amount), 0) FROM erp_sale_order o "
             + "WHERE o.tenant_id = #{tenantId} AND o.deleted = 0 "
+            + "  AND o.status >= 2 AND o.status <> 6 "
             + "  AND o.order_date >= #{start} AND o.order_date < #{end}")
     BigDecimal sumSaleOrderAmount(@Param("tenantId") Long tenantId,
                                   @Param("start") LocalDateTime start,
@@ -121,9 +293,15 @@ public interface DashboardMapper {
                                @Param("start") LocalDateTime start,
                                @Param("end") LocalDateTime end);
 
-    /** 区间内回款额（收款单金额）。 */
+    /**
+     * 区间内回款额（收款单金额）。
+     *
+     * <p>只算已审批及之后（{@code status >= 2}），剔除已拒绝(3)与已取消(8)；
+     * 草稿(0)/待审批(1)是暂存，不能计入回款。</p>
+     */
     @Select("SELECT COALESCE(SUM(o.receipt_amount), 0) FROM erp_receipt o "
             + "WHERE o.tenant_id = #{tenantId} AND o.deleted = 0 "
+            + "  AND o.status >= 2 AND o.status <> 3 AND o.status <> 8 "
             + "  AND o.receipt_date >= #{start} AND o.receipt_date < #{end}")
     BigDecimal sumReceiptAmount(@Param("tenantId") Long tenantId,
                                 @Param("start") LocalDateTime start,
@@ -144,9 +322,10 @@ public interface DashboardMapper {
             + "WHERE o.tenant_id = #{tenantId} AND o.deleted = 0 AND o.status BETWEEN 3 AND 9")
     long countPendingShip(@Param("tenantId") Long tenantId);
 
-    /** 待收货单数（采购订单未收满）。 */
+    /** 待收货单数（采购订单未收满；草稿/待审批/已取消不算）。 */
     @Select("SELECT COUNT(*) FROM erp_purchase_order o "
             + "WHERE o.tenant_id = #{tenantId} AND o.deleted = 0 "
+            + "  AND o.status >= 2 AND o.status <> 4 "
             + "  AND COALESCE(o.received_quantity, 0) < COALESCE(o.total_quantity, 0)")
     long countPendingReceive(@Param("tenantId") Long tenantId);
 
@@ -164,7 +343,7 @@ public interface DashboardMapper {
             + "       COALESCE(SUM(i.gross_profit), 0) AS profit "
             + "FROM erp_sale_outbound o "
             + "JOIN erp_sale_outbound_item i ON i.outbound_id = o.id AND i.deleted = 0 "
-            + "WHERE o.tenant_id = #{tenantId} AND o.deleted = 0 AND o.status <> 12 "
+            + "WHERE o.tenant_id = #{tenantId} AND o.deleted = 0 AND o.status IN (10, 11) "
             + "  AND o.outbound_date >= #{start} AND o.outbound_date < #{end} "
             + "GROUP BY DATE(o.outbound_date) ORDER BY day")
     List<Map<String, Object>> selectDailySalesAndProfit(@Param("tenantId") Long tenantId,
@@ -196,7 +375,7 @@ public interface DashboardMapper {
             + "       COALESCE(SUM(i.outbound_quantity), 0) AS quantity "
             + "FROM erp_sale_outbound o "
             + "JOIN erp_sale_outbound_item i ON i.outbound_id = o.id AND i.deleted = 0 "
-            + "WHERE o.tenant_id = #{tenantId} AND o.deleted = 0 AND o.status <> 12 "
+            + "WHERE o.tenant_id = #{tenantId} AND o.deleted = 0 AND o.status IN (10, 11) "
             + "  AND o.outbound_date >= #{start} AND o.outbound_date < #{end} "
             + "GROUP BY i.product_id, i.product_code, i.product_name "
             + "ORDER BY amount DESC LIMIT #{limit}")
@@ -211,7 +390,7 @@ public interface DashboardMapper {
             + "       COUNT(DISTINCT o.id) AS orders "
             + "FROM erp_sale_outbound o "
             + "JOIN erp_sale_outbound_item i ON i.outbound_id = o.id AND i.deleted = 0 "
-            + "WHERE o.tenant_id = #{tenantId} AND o.deleted = 0 AND o.status <> 12 "
+            + "WHERE o.tenant_id = #{tenantId} AND o.deleted = 0 AND o.status IN (10, 11) "
             + "  AND o.outbound_date >= #{start} AND o.outbound_date < #{end} "
             + "  AND o.customer_id IS NOT NULL "
             + "GROUP BY o.customer_id, o.customer_name "
@@ -232,7 +411,7 @@ public interface DashboardMapper {
             + "       COUNT(DISTINCT o.id) AS orders "
             + "FROM erp_sale_outbound o "
             + "JOIN erp_sale_outbound_item i ON i.outbound_id = o.id AND i.deleted = 0 "
-            + "WHERE o.tenant_id = #{tenantId} AND o.deleted = 0 AND o.status <> 12 "
+            + "WHERE o.tenant_id = #{tenantId} AND o.deleted = 0 AND o.status IN (10, 11) "
             + "  AND o.outbound_date >= #{start} AND o.outbound_date < #{end} "
             + "  AND o.sales_person_id IS NOT NULL "
             + "GROUP BY o.sales_person_id, o.sales_person_name "

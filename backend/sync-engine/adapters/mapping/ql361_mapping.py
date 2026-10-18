@@ -224,7 +224,10 @@ BILL_TYPE_TABLE_MAPPING: Dict[str, List[str]] = {
     "901": ["erp_cash_transfer",    "erp_cash_transfer_item"],       # 提现存现转款单
     "903": ["erp_expense_doc",      "erp_expense_item"],             # 费用单
     "904": ["fin_other_income_doc", "fin_other_income_doc_item"],    # 其他收入单
-    "905": ["finance_voucher", "finance_voucher_item"],              # 会计凭证
+    # ⚠️ 905（对方会计凭证）**刻意不登记**（2026-10-18）：
+    #    本系统的总账由业务单据自算生成，同步对方的凭证既重复又污染总账。
+    #    历史上它曾灌入 20 万张空壳凭证 / 68 万条无科目无金额明细 —— 已清理。
+    #    这里删掉映射，即便配置里误加回 "905"，同步引擎也会因无目标表而跳过。
 }
 
 # 单据类型 → 目标表上「本次同步来源」的标注值（写进 source_type / source_order 等）
@@ -403,12 +406,7 @@ BILL_TYPE_HEADER_OVERRIDES: Dict[str, List[HeaderRule]] = {
         #    这里覆盖了通用候选里的 `retail_no`，属于"专属声明写反"的典型。
         ("billcode", ["retail_no"], "to_str"),
     ],
-    # 会计凭证：落 finance_voucher
-    # ⚠️ 原先写 `order_no`，但该表没有这列、只有 `voucher_no`（可空，所以不报错、
-    #    但单据号会整片为空 —— 比报错更隐蔽）。覆盖了通用候选里的 `voucher_no`。
-    "905": [
-        ("billcode", ["voucher_no"], "to_str"),
-    ],
+    # ⚠️ 905（对方会计凭证）已停用（2026-10-18）：不再生成映射，见 BILL_TYPE_TABLE_MAPPING。
     # 销售退货单（602）：货退**回**仓库（sinfullname），出库仓不适用
     "602": [
         # ⚠️ 必须显式声明：`billcode` 的通用候选里**没有 `return_doc_no`**，
@@ -504,9 +502,17 @@ BILL_TYPE_HEADER_OVERRIDES: Dict[str, List[HeaderRule]] = {
     # ⇒ **同步日志显示成功、页面一条看不到**（2026-09-30 费用单/预收款单即此症状）。
     "807": [
         ("billdate", ["receipt_date"], "to_date"),
+        # 资金账户：ql361 用 afullname1（账户名）+ money1（本次预收金额）表达。
+        # 目标表 erp_pre_receipt 的账户列叫 bank_account（没有 bank_name），
+        # 金额列叫 pre_receipt_amount —— 通用规则指向 bank_name / 无金额，会整列丢失。
+        ("afullname1", ["bank_account"], "to_str"),
+        ("money1",     ["pre_receipt_amount"], "to_float"),
     ],
     "808": [
         ("billdate", ["payment_date"], "to_date"),
+        # 同 807：afullname1 → bank_account，money1 → pre_payment_amount
+        ("afullname1", ["bank_account"], "to_str"),
+        ("money1",     ["pre_payment_amount"], "to_float"),
     ],
     "809": [
         ("billdate", ["receipt_date"], "to_date"),   # 与 807 同落 erp_pre_receipt
@@ -543,6 +549,17 @@ BILL_TYPE_HEADER_OVERRIDES: Dict[str, List[HeaderRule]] = {
         ("paytype",     ["payment_method"], "to_str"),
         ("paytypename", ["payment_method"], "to_str"),
         ("orderbillcode", ["order_no"], "to_str"),
+        # 收款资金账户拆分：ql361 用 afullnameN + moneyN，目标表是 receipt_accountN +
+        # receipt_amountN。通用规则把 afullname1 指向 bank_name（该表没有这一列），
+        # 会静默裁掉 ⇒ 账户名与拆分金额全空，各资金账户无法记账（2026-10-18 实报）。
+        ("afullname1", ["receipt_account1"], "to_str"),
+        ("money1",     ["receipt_amount1"],  "to_float"),
+        ("afullname2", ["receipt_account2"], "to_str"),
+        ("money2",     ["receipt_amount2"],  "to_float"),
+        ("afullname3", ["receipt_account3"], "to_str"),
+        ("money3",     ["receipt_amount3"],  "to_float"),
+        ("afullname4", ["receipt_account4"], "to_str"),
+        ("money4",     ["receipt_amount4"],  "to_float"),
     ],
     # 付款单：对方是供应商，日期列 payment_date
     "802": [
@@ -550,6 +567,15 @@ BILL_TYPE_HEADER_OVERRIDES: Dict[str, List[HeaderRule]] = {
         ("paytype",     ["payment_method"], "to_str"),
         ("paytypename", ["payment_method"], "to_str"),
         ("orderbillcode", ["order_no"], "to_str"),
+        # 付款资金账户拆分（与 801 对称）：payment_accountN + payment_amountN
+        ("afullname1", ["payment_account1"], "to_str"),
+        ("money1",     ["payment_amount1"],  "to_float"),
+        ("afullname2", ["payment_account2"], "to_str"),
+        ("money2",     ["payment_amount2"],  "to_float"),
+        ("afullname3", ["payment_account3"], "to_str"),
+        ("money3",     ["payment_amount3"],  "to_float"),
+        ("afullname4", ["payment_account4"], "to_str"),
+        ("money4",     ["payment_amount4"],  "to_float"),
     ],
     # ── 2026-09-28 新增/纠正的类型 ──
     # 612 预订货单：erp_sale_pre_order 的单号列叫 order_no（不在通用候选里）

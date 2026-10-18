@@ -55,6 +55,19 @@ public class PurchaseAccountingService {
      */
     public void createPayableOnReceipt(Long receiptId, String receiptNo, String supplierId,
                                        String supplierName, BigDecimal amount, LocalDate businessDate) {
+        createPayableOnReceipt(receiptId, receiptNo, supplierId, supplierName, amount, businessDate, null);
+    }
+
+    /**
+     * 同 {@link #createPayableOnReceipt}，但显式指定<b>凭证日期</b>。
+     *
+     * <p>批量补记历史单据时必须用单据业务日期，否则历史凭证会全部落到补记当天。</p>
+     *
+     * @param voucherDate 凭证日期；{@code null} = 沿用旧行为（今天）
+     */
+    public void createPayableOnReceipt(Long receiptId, String receiptNo, String supplierId,
+                                       String supplierName, BigDecimal amount, LocalDate businessDate,
+                                       LocalDate voucherDate) {
         // 防重复记账：同一收货单已产生应付则整体跳过（应付与凭证一并跳过）
         if (payableService.existsBySource("PURCHASE_RECEIPT", receiptId)) {
             log.warn("收货单已存在应付记录，跳过重复记账: receiptId={}, receiptNo={}", receiptId, receiptNo);
@@ -88,7 +101,7 @@ public class PurchaseAccountingService {
         voucherRequest.setSupplierName(supplierName);
         voucherRequest.setAmount(amount);
         voucherRequest.setSummary("采购入库凭证 - " + receiptNo);
-        voucherRequest.setVoucherDate(LocalDate.now());
+        voucherRequest.setVoucherDate(voucherDate != null ? voucherDate : LocalDate.now());
 
         // Accounting entries: Dr. Inventory, Cr. AP
         BusinessAccountingRequest.AccountingRequestItem debitEntry = new BusinessAccountingRequest.AccountingRequestItem();

@@ -46,7 +46,8 @@ export const ALL_INDICATORS: KpiIndicator[] = [
   // ── 财务指标 ──
   { id: 'monthly_income', label: '本月收入', icon: DollarOutlined, color: '#52c41a', apiField: 'monthlyIncome', prefix: '¥' },
   { id: 'monthly_expense', label: '本月支出', icon: DollarOutlined, color: '#ff4d4f', apiField: 'monthlyExpense', prefix: '¥' },
-  { id: 'monthly_profit', label: '本月利润', icon: BarChartOutlined, color: '#1890ff', apiField: 'monthlyProfit', prefix: '¥' },
+  { id: 'monthly_profit', label: '本月毛利', icon: BarChartOutlined, color: '#1890ff', apiField: 'monthlyGrossProfit', prefix: '¥' },
+  { id: 'monthly_net_profit', label: '本月纯利', icon: BarChartOutlined, color: '#52c41a', apiField: 'monthlyNetProfit', prefix: '¥' },
 
   // ── 系统指标 ──
   { id: 'tenant_count', label: '租户数量', icon: CloudServerOutlined, color: '#1890ff', apiField: 'tenantCount' },
@@ -59,7 +60,7 @@ export const ALL_INDICATORS: KpiIndicator[] = [
 export const ROLE_DEFAULT_INDICATORS: Record<UserRole, string[]> = {
   system_admin: ['tenant_count', 'user_count', 'api_calls', 'system_health', 'monthly_income', 'monthly_expense'],
   system_staff: ['api_calls', 'system_health', 'pending_approval'],
-  tenant_admin: ['monthly_income', 'monthly_expense', 'monthly_profit', 'customer_count', 'sales_amount', 'order_amount', 'stock_alert', 'pending_approval'],
+  tenant_admin: ['monthly_income', 'monthly_expense', 'monthly_profit', 'monthly_net_profit', 'customer_count', 'sales_amount', 'order_amount', 'stock_alert', 'pending_approval'],
   tenant_staff: ['visit_count', 'new_customer', 'order_amount', 'sales_amount', 'return_amount', 'payment_amount']
 }
 

@@ -504,7 +504,14 @@ public class RetailOrderServiceImpl extends ServiceImpl<RetailOrderMapper, Retai
     public void voidOrder(Long orderId, String reason) {
         RetailOrder order = getById(orderId);
         if (order == null) throw BusinessException.notFound("零售单不存在");
-        if (order.getStatus() == 3) throw BusinessException.badRequest("零售单已作废");
+        if (order.getStatus() != null && order.getStatus() == 3) {
+            throw BusinessException.badRequest("零售单已作废");
+        }
+        // 已完成(1) = 已结算，直接作废会同时回滚券和库存，属于事故高发点；
+        // 必须走销售退货/红冲流程，不能走「作废」。
+        if (order.getStatus() != null && order.getStatus() == 1) {
+            throw BusinessException.badRequest("已完成的零售单不能作废，请走销售退货/红冲流程");
+        }
         order.setStatus(3); // 已作废
         if (StringUtils.hasText(reason)) {
             order.setInternalNote((order.getInternalNote() != null ? order.getInternalNote() + "; " : "") + "作废原因: " + reason);

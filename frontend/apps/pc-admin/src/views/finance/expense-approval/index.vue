@@ -313,6 +313,7 @@
                 <a-space :size="4">
                   <template v-if="isPending(record)">
                     <a-button
+                      v-permission="'finance:expense-approval:create'"
                       type="link"
                       size="small"
                       @click="openApproveModal(record, 'APPROVE')"
@@ -320,6 +321,7 @@
                       通过
                     </a-button>
                     <a-button
+                      v-permission="'finance:expense-approval:create'"
                       type="link"
                       size="small"
                       danger

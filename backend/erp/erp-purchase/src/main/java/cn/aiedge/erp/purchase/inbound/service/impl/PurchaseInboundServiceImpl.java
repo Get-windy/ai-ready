@@ -278,9 +278,10 @@ public class PurchaseInboundServiceImpl extends ServiceImpl<PurchaseInboundMappe
         List<PurchaseInboundItem> items = new ArrayList<>();
         for (PurchaseOrderItem oi : orderItems) {
             BigDecimal ordered = oi.getQuantity() == null ? BigDecimal.ZERO : oi.getQuantity();
-            // 已收口径取 received_quantity（《采购明细查询》同口径；received_quantity_detail 为历史死列，全项目无写入方）
-            BigDecimal received = oi.getReceivedQuantity() == null ? BigDecimal.ZERO : oi.getReceivedQuantity();
-            BigDecimal pending = ordered.subtract(received);
+            // 未清口径 = 订货量 − **全部未取消入库单已占用**（含草稿/待审批）。
+            // 不能只看 received_quantity：草稿入库单尚未回写已收量，连续点两次会生成两张全量入库单。
+            BigDecimal allocated = inboundItemMapper.sumAllocatedByOrderItemId(oi.getId());
+            BigDecimal pending = ordered.subtract(allocated != null ? allocated : BigDecimal.ZERO);
             if (pending.signum() <= 0) {
                 continue;
             }
@@ -655,6 +656,9 @@ public class PurchaseInboundServiceImpl extends ServiceImpl<PurchaseInboundMappe
                     String.valueOf(inbound.getSupplierId()), inbound.getInboundDate());
         }
 
+        // 超收门禁：本单收货后累计收货量不得超过订单行订货量（对标 SAP 的 over-delivery tolerance，
+        // 本项目先按 0 容差处理；需要容差时再加配置）。
+        assertNotOverReceived(inboundId);
         inbound.setStatus(InboundStatus.WAREHOUSE_CONFIRMED.getCode());
         inbound.setWarehouseConfirmedBy(confirmerId);
         inbound.setWarehouseConfirmedTime(LocalDateTime.now());
@@ -703,6 +707,14 @@ public class PurchaseInboundServiceImpl extends ServiceImpl<PurchaseInboundMappe
         PurchaseInbound inbound = getById(inboundId);
         if (inbound == null) {
             throw new RuntimeException("入库单不存在");
+        }
+        // 同步镜像单只读；已取消不可重复取消（否则会重复回冲库存/已收数量）。
+        if (cn.aiedge.base.utils.SyncOriginMarker.isFromSync(inbound.getExtInfo())) {
+            throw cn.aiedge.common.exception.BusinessException.badRequest(
+                    "该入库单来自外链同步，只读；取消请在源平台操作");
+        }
+        if (inbound.getStatus() == InboundStatus.CANCELLED.getCode()) {
+            throw cn.aiedge.common.exception.BusinessException.badRequest("入库单已取消，不能重复取消");
         }
         if (inbound.getStatus() == InboundStatus.COMPLETED.getCode()) {
             throw new RuntimeException("已完成的入库单不能取消");
@@ -1004,29 +1016,66 @@ public class PurchaseInboundServiceImpl extends ServiceImpl<PurchaseInboundMappe
         if (inbound == null || inbound.getOrderId() == null) {
             return; // 无源订单（直接录入的入库单）无需回写
         }
+        // 外链同步的采购订单以源端已收数量为准，本地重算会覆盖源端更完整的数据。
+        PurchaseOrder sourceOrder = purchaseOrderMapper.selectById(inbound.getOrderId());
+        if (sourceOrder == null
+                || cn.aiedge.base.utils.SyncOriginMarker.isFromSync(sourceOrder.getExtInfo())) {
+            return;
+        }
+        BigDecimal orderedTotal = BigDecimal.ZERO;
+        BigDecimal receivedTotal = BigDecimal.ZERO;
+        for (PurchaseOrderItem oi : purchaseOrderItemMapper.selectByOrderId(inbound.getOrderId())) {
+            BigDecimal received = inboundItemMapper.sumReceivedByOrderItemId(oi.getId());
+            BigDecimal receivedSafe = received != null ? received : BigDecimal.ZERO;
+            purchaseOrderItemMapper.setReceivedQuantity(oi.getId(), receivedSafe);
+            orderedTotal = orderedTotal.add(oi.getQuantity() != null ? oi.getQuantity() : BigDecimal.ZERO);
+            receivedTotal = receivedTotal.add(receivedSafe);
+        }
+        int status;
+        if (receivedTotal.signum() <= 0) {
+            status = 2; // 已审批/待收货
+        } else if (receivedTotal.compareTo(orderedTotal) < 0) {
+            status = 5; // 履行中（部分收货）
+        } else {
+            status = 6; // 已完成
+        }
+        purchaseOrderMapper.updateReceiptFulfillment(
+                inbound.getOrderId(), receivedTotal, status, LocalDateTime.now());
+        log.info("采购入库{}源订单已收数量(绝对值): 入库单ID={}, 订单ID={}, 已收 {} / 订货 {}",
+                reverse ? "重算" : "回写", inboundId, inbound.getOrderId(), receivedTotal, orderedTotal);
+    }
+
+    /**
+     * 超收校验：本单尚未置为“已入库”，因此该单数量还没计入 {@code sumReceivedByOrderItemId}。
+     * 累计收货 = 其他入库单已收 + 本单数量，超过订单行订货量即拒绝。
+     */
+    private void assertNotOverReceived(Long inboundId) {
+        PurchaseInbound inbound = getById(inboundId);
+        if (inbound == null || inbound.getOrderId() == null) {
+            return;
+        }
+        Map<Long, BigDecimal> thisQtyByOrderItem = new java.util.HashMap<>();
         for (PurchaseInboundItem item : getItems(inboundId)) {
-            BigDecimal qty = item.getInboundQuantity();
-            if (qty == null || qty.compareTo(BigDecimal.ZERO) <= 0) {
+            if (item.getOrderItemId() == null) {
                 continue;
             }
-            BigDecimal delta = reverse ? qty.negate() : qty;
-            if (item.getOrderItemId() != null) {
-                purchaseOrderItemMapper.addReceivedQuantity(item.getOrderItemId(), delta);
+            BigDecimal qty = item.getInboundQuantity() != null ? item.getInboundQuantity() : BigDecimal.ZERO;
+            thisQtyByOrderItem.merge(item.getOrderItemId(), qty, BigDecimal::add);
+        }
+        for (Map.Entry<Long, BigDecimal> entry : thisQtyByOrderItem.entrySet()) {
+            PurchaseOrderItem oi = purchaseOrderItemMapper.selectById(entry.getKey());
+            if (oi == null) {
                 continue;
             }
-            if (item.getProductId() == null) {
-                continue;
-            }
-            List<PurchaseOrderItem> matched = purchaseOrderItemMapper.selectList(
-                    new LambdaQueryWrapper<PurchaseOrderItem>()
-                            .eq(PurchaseOrderItem::getOrderId, inbound.getOrderId())
-                            .eq(PurchaseOrderItem::getProductId, item.getProductId()));
-            for (PurchaseOrderItem poItem : matched) {
-                purchaseOrderItemMapper.addReceivedQuantity(poItem.getId(), delta);
+            BigDecimal ordered = oi.getQuantity() != null ? oi.getQuantity() : BigDecimal.ZERO;
+            BigDecimal already = inboundItemMapper.sumReceivedByOrderItemId(entry.getKey());
+            BigDecimal total = (already != null ? already : BigDecimal.ZERO).add(entry.getValue());
+            if (total.compareTo(ordered) > 0) {
+                throw cn.aiedge.common.exception.BusinessException.badRequest(String.format(
+                        "商品「%s」累计收货 %.2f 超过订单订货量 %.2f",
+                        oi.getProductName(), total, ordered));
             }
         }
-        log.info("采购入库{}源订单已收数量: 入库单ID={}, 订单ID={}",
-                reverse ? "回冲" : "回写", inboundId, inbound.getOrderId());
     }
 
     private void calculateItemAmounts(PurchaseInboundItem item) {

@@ -700,7 +700,63 @@ class AiReadyTargetAdapter(TargetAdapter):
         else:
             logger.debug("业务表导入完成 [{}]: {} 条", bill_type, success)
 
+        # 订单 ↔ 出入库的关联回填（2026-10-19）。
+        # 源端 601/501 只给 order_no（甚至只给源单号），不给本地自增 id；不补这一步，
+        # order_id/order_item_id 永远是 0 关联，履约回写/部分发货/取消回退全部失效。
+        # 601 在 MASTER_ORDER 里排在 604 之前，第一轮可能找不到订单 —— 下一轮会再补，
+        # 因为这里更新的是**所有仍为 NULL 的行**，不只本次新写的行。
+        if bill_type in ("601", "501"):
+            try:
+                await self._link_order_refs(session, bill_type, tenant_id)
+                await session.commit()
+            except Exception as e:  # noqa: BLE001
+                await session.rollback()
+                logger.warning("订单关联回填失败 [{}]: {}", bill_type, _brief_error(e))
+
         return success, failed, error_messages
+
+    async def _link_order_refs(self, session: AsyncSession, bill_type: str, tenant_id: int) -> None:
+        """把已同步的出库/入库单按单号补上 order_id，再按商品+行号补 order_item_id。"""
+        if bill_type == "601":
+            header_sql = (
+                "UPDATE erp_sale_outbound o SET order_id = so.id "
+                "FROM erp_sale_order so "
+                "WHERE o.tenant_id = :tid AND so.tenant_id = :tid "
+                "  AND o.deleted = 0 AND so.deleted = 0 "
+                "  AND o.order_id IS NULL AND o.order_no IS NOT NULL AND o.order_no = so.order_no"
+            )
+            item_sql = (
+                "UPDATE erp_sale_outbound_item oi SET order_item_id = soi.id "
+                "FROM erp_sale_outbound o "
+                "JOIN erp_sale_order so ON so.tenant_id = o.tenant_id "
+                "  AND so.order_no = o.order_no AND so.deleted = 0 "
+                "JOIN erp_sale_order_item soi ON soi.order_id = so.id "
+                "  AND soi.product_id = oi.product_id AND soi.line_no = oi.line_no "
+                "WHERE oi.tenant_id = :tid AND oi.deleted = 0 AND oi.order_item_id IS NULL "
+                "  AND oi.outbound_id = o.id AND o.deleted = 0"
+            )
+        else:  # 501
+            header_sql = (
+                "UPDATE erp_purchase_inbound p SET order_id = po.id "
+                "FROM erp_purchase_order po "
+                "WHERE p.tenant_id = :tid AND po.tenant_id = :tid "
+                "  AND p.deleted = 0 AND po.deleted = 0 "
+                "  AND p.order_id IS NULL AND p.order_no IS NOT NULL AND p.order_no = po.order_no"
+            )
+            item_sql = (
+                "UPDATE erp_purchase_inbound_item pi SET order_item_id = poi.id "
+                "FROM erp_purchase_inbound p "
+                "JOIN erp_purchase_order po ON po.tenant_id = p.tenant_id "
+                "  AND po.order_no = p.order_no AND po.deleted = 0 "
+                "JOIN erp_purchase_order_item poi ON poi.order_id = po.id "
+                "  AND poi.product_id = pi.product_id AND poi.line_no = pi.line_no "
+                "WHERE pi.tenant_id = :tid AND pi.deleted = 0 AND pi.order_item_id IS NULL "
+                "  AND pi.inbound_id = p.id AND p.deleted = 0"
+            )
+        h = await session.execute(text(header_sql), {"tid": tenant_id})
+        i = await session.execute(text(item_sql), {"tid": tenant_id})
+        if (h.rowcount or 0) + (i.rowcount or 0) > 0:
+            logger.info("订单关联回填 [{}]: 表头 {} 行, 明细 {} 行", bill_type, h.rowcount, i.rowcount)
 
     async def _upsert_main(
         self,

@@ -332,6 +332,31 @@ public class OtherIncomeDocServiceImpl extends ServiceImpl<OtherIncomeDocMapper,
         return getDetail(id);
     }
 
+    /**
+     * 批量补记入口：为已记账（status=1）但缺凭证的其他收入单补生成凭证。
+     *
+     * <p>不能复用 {@link #confirm(Long)}：它只接受草稿（status=0），而补记对象都是已记账单据。
+     * 凭证日期取单据的 {@code income_date}，不会漂到补记当天。</p>
+     */
+    public void repostVoucher(Long docId) {
+        OtherIncomeDoc doc = getById(docId);
+        if (doc == null) {
+            throw BusinessException.notFound("其他收入单不存在: " + docId);
+        }
+        List<OtherIncomeDocItem> items = otherIncomeDocItemMapper.selectList(
+                new LambdaQueryWrapper<OtherIncomeDocItem>().eq(OtherIncomeDocItem::getDocId, docId)
+                        .eq(OtherIncomeDocItem::getDeleted, 0));
+        if (items.isEmpty()) {
+            throw BusinessException.badRequest("其他收入单没有收入项明细: " + docId);
+        }
+        BigDecimal total = items.stream().map(OtherIncomeDocItem::getAmount).map(this::nvl)
+                .reduce(ZERO, BigDecimal::add);
+        if (total.compareTo(ZERO) <= 0) {
+            throw BusinessException.badRequest("其他收入单收入项金额为 0: " + docId);
+        }
+        createVoucher(doc, items, total);
+    }
+
     private VoucherDTO createVoucher(OtherIncomeDoc doc, List<OtherIncomeDocItem> items, BigDecimal total) {
         BusinessAccountingRequest request = new BusinessAccountingRequest();
         request.setSourceType("OTHER_INCOME");

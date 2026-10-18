@@ -245,8 +245,8 @@
                 <a-button type="link" size="small">更多</a-button>
                 <template #overlay>
                   <a-menu>
-                    <a-menu-item v-if="record.status === 1" @click="handleApprove(record)">审核通过</a-menu-item>
-                    <a-menu-item v-if="record.status === 1" @click="handleReject(record)">审核拒绝</a-menu-item>
+                    <a-menu-item v-if="record.status === 1" v-permission="'sale:return-doc:approve'" @click="handleApprove(record)">审核通过</a-menu-item>
+                    <a-menu-item v-if="record.status === 1" v-permission="'sale:return-doc:approve'" @click="handleReject(record)">审核拒绝</a-menu-item>
                     <a-menu-item v-if="record.status === 2" @click="handleComplete(record)">完成</a-menu-item>
                     <a-menu-item v-if="record.status !== 3 && record.status !== 4" @click="handleCancel(record)">取消</a-menu-item>
                   </a-menu>

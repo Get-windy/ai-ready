@@ -2,11 +2,14 @@ package cn.aiedge.erp.payment.service.integration;
 
 import cn.aiedge.erp.finance.dto.BusinessAccountingRequest;
 import cn.aiedge.erp.finance.dto.VoucherDTO;
+import cn.aiedge.erp.finance.mapper.AccountSubjectMapper;
+import cn.aiedge.erp.finance.model.entity.AccountSubject;
 import cn.aiedge.erp.finance.service.BusinessAccountingService;
 import cn.aiedge.erp.finance.service.PayableService;
 import cn.aiedge.erp.finance.service.ReceivableService;
 import cn.aiedge.erp.finance.subjectmap.AccountingSubjectRole;
 import cn.aiedge.erp.finance.subjectmap.service.AccountingSubjectMapService;
+import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.PlatformTransactionManager;
@@ -14,6 +17,7 @@ import org.springframework.transaction.support.TransactionTemplate;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
+import java.util.ArrayList;
 import java.util.List;
 
 import static org.springframework.transaction.TransactionDefinition.PROPAGATION_REQUIRES_NEW;
@@ -36,19 +40,217 @@ public class PaymentAccountingService {
     private final PayableService payableService;
     /** 记账角色 → 会计科目码的解析（租户可在「记账科目设置」里改），见 {@link AccountingSubjectRole} */
     private final AccountingSubjectMapService subjectMapService;
+    /** 资金账户名 → 会计科目（按科目名称精确匹配，找不到回退 1002）。 */
+    private final AccountSubjectMapper accountSubjectMapper;
     private final TransactionTemplate writeOffTxTemplate;
 
     public PaymentAccountingService(BusinessAccountingService businessAccountingService,
                                     ReceivableService receivableService,
                                     PayableService payableService,
                                     AccountingSubjectMapService subjectMapService,
+                                    AccountSubjectMapper accountSubjectMapper,
                                     PlatformTransactionManager transactionManager) {
         this.businessAccountingService = businessAccountingService;
         this.receivableService = receivableService;
         this.payableService = payableService;
         this.subjectMapService = subjectMapService;
+        this.accountSubjectMapper = accountSubjectMapper;
         this.writeOffTxTemplate = new TransactionTemplate(transactionManager);
         this.writeOffTxTemplate.setPropagationBehavior(PROPAGATION_REQUIRES_NEW);
+    }
+
+    // ══════════════════════ 批量补记（按业务日期 + 资金账户拆分） ══════════════════════
+
+    /** 一条「资金账户 + 金额」拆分项（来自单据上的 account1..4 / amount1..4）。 */
+    public record AccountLine(String accountName, BigDecimal amount) {
+    }
+
+    /**
+     * 补记收款单（801）：Dr 各收款账户 / Cr 应收账款。
+     *
+     * <p>凭证日期取单据业务日期。账户名按科目名称匹配（如「农业银行一」→ 100201）；
+     * 匹配不到或单据未带账户明细时，差额记入默认 1002 银行存款，保证借贷平衡。</p>
+     */
+    public VoucherDTO repostReceiptVoucher(Long receiptId, String receiptNo, String customerId,
+                                           String customerName, BigDecimal amount, LocalDate voucherDate,
+                                           List<AccountLine> accounts) {
+        BusinessAccountingRequest req = buildRequest("RECEIPT", receiptId, receiptNo,
+                "收款 - " + receiptNo, amount, voucherDate);
+        req.setCustomerId(customerId);
+        req.setCustomerName(customerName);
+
+        List<BusinessAccountingRequest.AccountingRequestItem> items = new ArrayList<>();
+        BigDecimal allocated = addAccountDebits(items, accounts, amount);
+        BigDecimal diff = amount.subtract(allocated);
+        if (diff.signum() > 0) {
+            items.add(entry("银行存款", subjectMapService.codeOf(AccountingSubjectRole.BANK_DEPOSIT),
+                    diff, BigDecimal.ZERO, null));
+        }
+        items.add(entry("收回账款", subjectMapService.codeOf(AccountingSubjectRole.ACCOUNTS_RECEIVABLE),
+                BigDecimal.ZERO, amount, customerName));
+        req.setItems(items);
+        return businessAccountingService.createVoucherFromBusiness(req);
+    }
+
+    /**
+     * 补记付款单（802）：Dr 应付账款 / Cr 各付款账户。
+     */
+    public VoucherDTO repostPaymentVoucher(Long paymentId, String paymentNo, String supplierId,
+                                           String supplierName, BigDecimal amount, LocalDate voucherDate,
+                                           List<AccountLine> accounts) {
+        BusinessAccountingRequest req = buildRequest("PAYMENT", paymentId, paymentNo,
+                "付款 - " + paymentNo, amount, voucherDate);
+        req.setSupplierId(supplierId);
+        req.setSupplierName(supplierName);
+
+        List<BusinessAccountingRequest.AccountingRequestItem> items = new ArrayList<>();
+        items.add(entry("支付应付账款", subjectMapService.codeOf(AccountingSubjectRole.ACCOUNTS_PAYABLE),
+                amount, BigDecimal.ZERO, supplierName));
+        BigDecimal allocated = addAccountCredits(items, accounts, amount);
+        BigDecimal diff = amount.subtract(allocated);
+        if (diff.signum() > 0) {
+            items.add(entry("银行存款", subjectMapService.codeOf(AccountingSubjectRole.BANK_DEPOSIT),
+                    BigDecimal.ZERO, diff, null));
+        }
+        req.setItems(items);
+        return businessAccountingService.createVoucherFromBusiness(req);
+    }
+
+    /**
+     * 补记预收款单（807）：Dr 各收款账户 / Cr 预收账款（2203）。
+     */
+    public VoucherDTO repostPreReceiptVoucher(Long receiptId, String receiptNo, String customerId,
+                                              String customerName, BigDecimal amount, LocalDate voucherDate,
+                                              List<AccountLine> accounts) {
+        BusinessAccountingRequest req = buildRequest("PRE_RECEIPT", receiptId, receiptNo,
+                "预收款 - " + receiptNo, amount, voucherDate);
+        req.setCustomerId(customerId);
+        req.setCustomerName(customerName);
+
+        List<BusinessAccountingRequest.AccountingRequestItem> items = new ArrayList<>();
+        BigDecimal allocated = addAccountDebits(items, accounts, amount);
+        BigDecimal diff = amount.subtract(allocated);
+        if (diff.signum() > 0) {
+            items.add(entry("银行存款", subjectMapService.codeOf(AccountingSubjectRole.BANK_DEPOSIT),
+                    diff, BigDecimal.ZERO, null));
+        }
+        items.add(entry("预收账款", subjectMapService.codeOf(AccountingSubjectRole.ADVANCE_RECEIPT),
+                BigDecimal.ZERO, amount, customerName));
+        req.setItems(items);
+        return businessAccountingService.createVoucherFromBusiness(req);
+    }
+
+    /**
+     * 补记预付款单（808）：Dr 预付账款（1123） / Cr 各付款账户。
+     */
+    public VoucherDTO repostPrePaymentVoucher(Long paymentId, String paymentNo, String supplierId,
+                                              String supplierName, BigDecimal amount, LocalDate voucherDate,
+                                              List<AccountLine> accounts) {
+        BusinessAccountingRequest req = buildRequest("PRE_PAYMENT", paymentId, paymentNo,
+                "预付款 - " + paymentNo, amount, voucherDate);
+        req.setSupplierId(supplierId);
+        req.setSupplierName(supplierName);
+
+        List<BusinessAccountingRequest.AccountingRequestItem> items = new ArrayList<>();
+        items.add(entry("预付账款", subjectMapService.codeOf(AccountingSubjectRole.PREPAYMENT),
+                amount, BigDecimal.ZERO, supplierName));
+        BigDecimal allocated = addAccountCredits(items, accounts, amount);
+        BigDecimal diff = amount.subtract(allocated);
+        if (diff.signum() > 0) {
+            items.add(entry("银行存款", subjectMapService.codeOf(AccountingSubjectRole.BANK_DEPOSIT),
+                    BigDecimal.ZERO, diff, null));
+        }
+        req.setItems(items);
+        return businessAccountingService.createVoucherFromBusiness(req);
+    }
+
+    private BusinessAccountingRequest buildRequest(String sourceType, Long sourceId, String sourceNo,
+                                                   String summary, BigDecimal amount, LocalDate voucherDate) {
+        BusinessAccountingRequest req = new BusinessAccountingRequest();
+        req.setSourceType(sourceType);
+        req.setSourceId(sourceId);
+        req.setSourceNo(sourceNo);
+        req.setAmount(amount);
+        req.setSummary(summary);
+        // 补记历史单据必须用业务日期，不能用今天
+        req.setVoucherDate(voucherDate != null ? voucherDate : LocalDate.now());
+        return req;
+    }
+
+    /** 借方按资金账户拆分；返回已分配金额。 */
+    private BigDecimal addAccountDebits(List<BusinessAccountingRequest.AccountingRequestItem> items,
+                                        List<AccountLine> accounts, BigDecimal amount) {
+        BigDecimal allocated = BigDecimal.ZERO;
+        if (accounts == null) {
+            return allocated;
+        }
+        for (AccountLine line : accounts) {
+            BigDecimal amt = line.amount() != null ? line.amount() : BigDecimal.ZERO;
+            if (amt.signum() <= 0) {
+                continue;
+            }
+            // 账户明细合计大于单据金额 ⇒ 说明源数据异常，不能凭空多记
+            if (allocated.add(amt).compareTo(amount) > 0) {
+                throw new IllegalArgumentException("资金账户明细合计(" + allocated.add(amt)
+                        + ")超过单据金额(" + amount + ")，请先核对源数据");
+            }
+            items.add(entry(line.accountName() != null ? line.accountName() : "资金账户",
+                    resolveAccountSubject(line.accountName()), amt, BigDecimal.ZERO, null));
+            allocated = allocated.add(amt);
+        }
+        return allocated;
+    }
+
+    /** 贷方按资金账户拆分；返回已分配金额。 */
+    private BigDecimal addAccountCredits(List<BusinessAccountingRequest.AccountingRequestItem> items,
+                                         List<AccountLine> accounts, BigDecimal amount) {
+        BigDecimal allocated = BigDecimal.ZERO;
+        if (accounts == null) {
+            return allocated;
+        }
+        for (AccountLine line : accounts) {
+            BigDecimal amt = line.amount() != null ? line.amount() : BigDecimal.ZERO;
+            if (amt.signum() <= 0) {
+                continue;
+            }
+            if (allocated.add(amt).compareTo(amount) > 0) {
+                throw new IllegalArgumentException("资金账户明细合计(" + allocated.add(amt)
+                        + ")超过单据金额(" + amount + ")，请先核对源数据");
+            }
+            items.add(entry(line.accountName() != null ? line.accountName() : "资金账户",
+                    resolveAccountSubject(line.accountName()), BigDecimal.ZERO, amt, null));
+            allocated = allocated.add(amt);
+        }
+        return allocated;
+    }
+
+    /** 账户名 → 科目代码：按科目名称精确匹配；匹配不到回退默认银行存款科目。 */
+    private String resolveAccountSubject(String accountName) {
+        if (accountName != null && !accountName.isBlank()) {
+            List<AccountSubject> subjects = accountSubjectMapper.selectList(
+                    new LambdaQueryWrapper<AccountSubject>()
+                            .eq(AccountSubject::getSubjectName, accountName.trim())
+                            .eq(AccountSubject::getDeletedFlag, 0)
+                            .last("LIMIT 1"));
+            if (!subjects.isEmpty()) {
+                log.debug("资金账户 {} → 科目 {}", accountName, subjects.get(0).getSubjectCode());
+                return subjects.get(0).getSubjectCode();
+            }
+            log.warn("资金账户「{}」没有同名会计科目，回退默认银行存款科目", accountName);
+        }
+        return subjectMapService.codeOf(AccountingSubjectRole.BANK_DEPOSIT);
+    }
+
+    private BusinessAccountingRequest.AccountingRequestItem entry(String summary, String subjectCode,
+                                                                 BigDecimal debit, BigDecimal credit,
+                                                                 String auxUnit) {
+        BusinessAccountingRequest.AccountingRequestItem item = new BusinessAccountingRequest.AccountingRequestItem();
+        item.setSummary(summary);
+        item.setSubjectCode(subjectCode);
+        item.setDebitAmount(debit);
+        item.setCreditAmount(credit);
+        item.setAuxUnit(auxUnit);
+        return item;
     }
 
     /**

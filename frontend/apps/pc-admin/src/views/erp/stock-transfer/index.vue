@@ -286,7 +286,7 @@
                   <a-button v-if="record.status === 0" type="link" size="small" @click="handleEdit(record)">修改</a-button>
                   <a-button v-if="record.status === 0" type="link" size="small" @click="handleSubmit(record)">记帐</a-button>
                   <!-- 待审批(1) 原先无任何入口：记帐串联中途失败后单据永远卡在 1 -->
-                  <a-button v-if="record.status === 1" type="link" size="small" @click="handleApprove(record)">审批</a-button>
+                  <a-button v-if="record.status === 1" v-permission="'stock:transfer:approve'" type="link" size="small" @click="handleApprove(record)">审批</a-button>
                   <a-button v-if="record.status === 2" type="link" size="small" @click="handleExecute(record)">执行</a-button>
                   <a-button
                     v-if="record.status === 0"

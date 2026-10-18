@@ -501,6 +501,9 @@ public class PaymentServiceImpl extends ServiceImpl<PaymentMapper, Payment> impl
         if (payment == null) {
             throw BusinessException.notFound("付款单不存在");
         }
+        if (cn.aiedge.base.utils.SyncOriginMarker.isFromSync(payment.getExtInfo())) {
+            throw BusinessException.badRequest("该付款单来自外链同步，只读；取消请在源平台操作");
+        }
         if (payment.getStatus() == ReceiptStatus.COMPLETED.getCode()) {
             throw BusinessException.badRequest("已完成的付款单不能取消");
         }

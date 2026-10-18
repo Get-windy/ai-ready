@@ -551,6 +551,7 @@
             </a-button>
             <a-button
               v-if="currentRecord?.status === 'pending'"
+              v-permission="'fixed-asset:purchase:approve'"
               type="primary"
               @click="handleApprove(currentRecord)"
             >
@@ -558,6 +559,7 @@
             </a-button>
             <a-button
               v-if="currentRecord?.status === 'pending'"
+              v-permission="'fixed-asset:purchase:approve'"
               @click="handleReject(currentRecord)"
             >
               审批拒绝

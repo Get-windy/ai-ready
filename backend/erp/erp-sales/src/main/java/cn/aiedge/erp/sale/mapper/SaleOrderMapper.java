@@ -72,4 +72,21 @@ public interface SaleOrderMapper extends BaseMapper<SaleOrder> {
     /** 更新已出库数量 */
     @Update("UPDATE erp_sale_order_item SET shipped_quantity_detail = COALESCE(shipped_quantity_detail, 0) + #{quantity}, unshipped_quantity = COALESCE(unshipped_quantity, 0) - #{quantity}, update_time = NOW() WHERE id = #{id}")
     int updateShippedQuantity(@Param("id") Long id, @Param("quantity") java.math.BigDecimal quantity);
+
+    /**
+     * 按「出库明细绝对值合计」回写订单头履约量与状态（对标 SAP 交货状态、Odoo qty_delivered）。
+     *
+     * <p>状态只对已审批及之后的订单生效：草稿(0)/待审批(1)/交易完成(5)/已取消(6) 保持原状，
+     * 避免出库动作把未审批或已关闭的订单改回 2/3/4。</p>
+     */
+    @Update("UPDATE erp_sale_order SET "
+            + "  shipped_quantity = #{shippedQuantity}, "
+            + "  unshipped_quantity = #{unshippedQuantity}, "
+            + "  status = CASE WHEN status IN (0, 1, 5, 6) THEN status ELSE #{status} END, "
+            + "  update_time = NOW() "
+            + "WHERE id = #{id} AND deleted = 0")
+    int updateFulfillment(@Param("id") Long id,
+                          @Param("shippedQuantity") java.math.BigDecimal shippedQuantity,
+                          @Param("unshippedQuantity") java.math.BigDecimal unshippedQuantity,
+                          @Param("status") Integer status);
 }

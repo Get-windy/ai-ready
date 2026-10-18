@@ -16,6 +16,7 @@
               <template v-if="effectiveMode === 'edit'">
                 <a-button
                   v-if="currentStatus === 1"
+                  v-permission="'stock:out:approve'"
                   type="primary"
                   size="small"
                   @click="handleApprove"

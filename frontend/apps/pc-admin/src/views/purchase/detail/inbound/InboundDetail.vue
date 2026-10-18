@@ -26,6 +26,7 @@
     <template #actions>
       <a-button
         v-if="data?.status === 0"
+        v-permission="'purchase:inbound:approve'"
         type="primary"
         @click="handleApprove"
       >

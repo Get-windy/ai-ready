@@ -91,6 +91,11 @@ export interface FinanceAccountInfo {
   bankName?: string
   bankAccount?: string
   balance?: number
+  /** 期初余额（源系统明细账「此前余额」，账套启用年初） */
+  initialBalance?: number
+  initialPeriodYear?: number
+  /** 对应会计科目编码（如 100201 农业银行一） */
+  subjectCode?: string
   /** 状态 0-停用 1-启用 */
   status: number
   currency?: string

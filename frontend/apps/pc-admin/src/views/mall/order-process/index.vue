@@ -60,6 +60,7 @@
               </a-button>
             </a-tooltip>
             <a-button
+              v-permission="'mall:order:approve'"
               size="small"
               :disabled="checkedRecords.length === 0"
               :loading="batchApproving"
@@ -905,6 +906,7 @@
                   :size="0"
                 >
                   <a-button
+                    v-permission="'mall:order:approve'"
                     type="link"
                     size="small"
                     :disabled="!canApprove(record)"
@@ -954,6 +956,7 @@
                         </a-menu-item>
                         <a-menu-item
                           key="reject"
+                          v-permission="'mall:order:approve'"
                           :disabled="!canReject(record)"
                           @click="openReject(record)"
                         >

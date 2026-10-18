@@ -4,6 +4,7 @@ import cn.aiedge.base.audit.FieldChangeAuditRecorder;
 import cn.aiedge.base.audit.FieldChangeDiff;
 import cn.aiedge.base.org.OrgContextHolder;
 import cn.aiedge.base.sales.SaleOrderProvider.SaleOrderPickBrief;
+import cn.aiedge.base.service.SysConfigService;
 import cn.aiedge.base.workflow.facade.ApprovalFacade;
 import cn.aiedge.common.event.SaleOrderReadyForPickEvent;
 import cn.aiedge.common.exception.BusinessException;
@@ -65,6 +66,8 @@ public class SaleOrderServiceImpl extends ServiceImpl<SaleOrderMapper, SaleOrder
     private final SaleOrderMapper orderMapper;
     private final SaleOrderItemMapper itemMapper;
     private final StockService stockService;
+    /** 租户级配置：销售订单在哪个状态开始预占可用库存（stock.reserve.sale-order） */
+    private final SysConfigService sysConfigService;
     /** 审计 D1：服务端唯一取价入口（替代从未装载规则的 PriceEngineService） */
     private final PricingService pricingService;
     private final CustomerGradeService customerGradeService;
@@ -369,6 +372,11 @@ public class SaleOrderServiceImpl extends ServiceImpl<SaleOrderMapper, SaleOrder
             couponRedemptionService.redeem(couponId, order.getId(), order.getOrderNo());
         }
 
+        // 按租户配置决定草稿是否占用可用库存（默认只在审批通过后占用）
+        if (shouldReserveAt(0)) {
+            reserveStockForOrder(order);
+        }
+
         log.info("创建销售订单: orderId={}, orderNo={}", order.getId(), order.getOrderNo());
         return order.getId();
     }
@@ -400,6 +408,11 @@ public class SaleOrderServiceImpl extends ServiceImpl<SaleOrderMapper, SaleOrder
         // 合法解锁回路：审批人驳回 → 回草稿(0) → 改 → 重提。前端列表与表单已按 status !== 0 锁死，此处单边跟上。
         if (order.getStatus() != 0) {
             throw BusinessException.badRequest("只有草稿状态的订单可以修改，待审批/已审批订单请先驳回再改");
+        }
+
+        // 草稿策略下改单会改数量：先解冻旧数量，改完按新数量重新冻结（失败则整单回滚）。
+        if (order.getStockReserved() != null && order.getStockReserved() == 1) {
+            releaseStockForOrder(order);
         }
 
         // 审计 B5：order 之后会被原地修改，必须先抓取旧值
@@ -488,6 +501,9 @@ public class SaleOrderServiceImpl extends ServiceImpl<SaleOrderMapper, SaleOrder
 
         // 优惠分摊明细重算落库（先清后插，改单幂等）
         savePromotionDetails(order, dto);
+        if (shouldReserveAt(0)) {
+            reserveStockForOrder(order);
+        }
         log.info("更新销售订单: orderId={}", order.getId());
     }
 
@@ -496,7 +512,13 @@ public class SaleOrderServiceImpl extends ServiceImpl<SaleOrderMapper, SaleOrder
     public void deleteOrder(Long id) {
         SaleOrder order = getById(id);
         if (order == null) throw BusinessException.notFound("订单不存在");
+        assertNotFromSync(order);
         if (order.getStatus() > 1) throw BusinessException.badRequest("只有草稿和待审批状态的订单可以删除");
+
+        // 删除前释放预占库存，避免冻结量永久泄漏
+        if (order.getStockReserved() != null && order.getStockReserved() == 1) {
+            releaseStockForOrder(order);
+        }
 
         deleteSubTables(id);
         List<SaleOrderItem> items = itemMapper.selectByOrderId(id);
@@ -534,6 +556,11 @@ public class SaleOrderServiceImpl extends ServiceImpl<SaleOrderMapper, SaleOrder
         // 审计 B5：状态变更留痕
         recordFieldChange(id, beforeSnapshot, order, "提交审批");
 
+        // 按配置：提交（待审批）即占用可用库存
+        if (shouldReserveAt(1)) {
+            reserveStockForOrder(order);
+        }
+
         // 记录审核流水
         saveAuditTrail(id, "SUBMIT", StpUtil.getLoginIdAsLong(), getCurrentUserName(), null);
 
@@ -568,9 +595,11 @@ public class SaleOrderServiceImpl extends ServiceImpl<SaleOrderMapper, SaleOrder
         // 冻结由回调里的 approve 完成），校验失败则不发起引擎审批。
         ApprovalFacade.InFlightInstance inFlight = findInFlightApproval(id);
         if (inFlight != null) {
-            List<String> shortages = checkStockAvailability(order);
-            if (!shortages.isEmpty()) {
-                throw BusinessException.badRequest("库存不足，无法审批通过：\n" + String.join("\n", shortages));
+            if (reserveMode() != ReserveMode.NONE) {
+                List<String> shortages = checkStockAvailability(order);
+                if (!shortages.isEmpty()) {
+                    throw BusinessException.badRequest("库存不足，无法审批通过：\n" + String.join("\n", shortages));
+                }
             }
             if (driveEngineApproval(inFlight, "approve", auditorId, null)) {
                 log.info("销售订单审批经引擎驱动(终态由回调回写): orderId={}, instanceId={}", id, inFlight.getInstanceId());
@@ -579,10 +608,17 @@ public class SaleOrderServiceImpl extends ServiceImpl<SaleOrderMapper, SaleOrder
             log.warn("引擎驱动审批失败，回退直接审批: orderId={}, instanceId={}", id, inFlight.getInstanceId());
         }
 
-        // 审批通过前校验库存可用性并冻结
-        List<String> stockShortages = checkAndFreezeStock(order);
-        if (!stockShortages.isEmpty()) {
-            throw BusinessException.badRequest("库存不足，无法审批通过：\n" + String.join("\n", stockShortages));
+        // 审批通过前按配置占用库存：
+        //   · 草稿/提交阶段已冻结的（stock_reserved=1）直接复用，不重复冻结；
+        //   · APPROVED 策略或 NONE 之外的未冻结订单，在此校验并冻结；
+        //   · NONE 策略不校验、不冻结（只在出库过账时扣减）。
+        if (reserveMode() != ReserveMode.NONE
+                && (order.getStockReserved() == null || order.getStockReserved() != 1)) {
+            List<String> stockShortages = checkAndFreezeStock(order);
+            if (!stockShortages.isEmpty()) {
+                throw BusinessException.badRequest("库存不足，无法审批通过：\n" + String.join("\n", stockShortages));
+            }
+            order.setStockReserved(1);
         }
 
         // 审计 B5：写库前抓旧值（状态 1→2）
@@ -668,6 +704,12 @@ public class SaleOrderServiceImpl extends ServiceImpl<SaleOrderMapper, SaleOrder
             return;
         }
 
+        // 驳回回草稿：若策略是“提交即占用”，草稿不占用 ⇒ 先解冻；DRAFT 策略则保留占用。
+        if (order.getStockReserved() != null && order.getStockReserved() == 1
+                && reserveMode() != ReserveMode.DRAFT) {
+            releaseStockForOrder(order);
+        }
+
         // 拒绝回退到草稿
         order.setStatus(0);
         order.setAuditorId(auditorId);
@@ -684,10 +726,18 @@ public class SaleOrderServiceImpl extends ServiceImpl<SaleOrderMapper, SaleOrder
     public void cancelOrder(Long id, String reason) {
         SaleOrder order = getById(id);
         if (order == null) throw BusinessException.notFound("订单不存在");
-        if (order.getStatus() >= 4) throw BusinessException.badRequest("已完成的订单不能取消");
+        // 与提交/审批/驳回同口径：同步来的订单是只读镜像，取消必须在源平台完成，
+        // 否则本地取消会在下次同步时被源端状态覆盖，且库存/欠款回退只退了一半。
+        assertNotFromSync(order);
+        if (order.getStatus() == null || order.getStatus() >= 4) {
+            throw BusinessException.badRequest("发货完成/交易完成/已取消的订单不能取消");
+        }
 
-        // 如果已审核通过（status >= 2），取消时需要解冻库存
-        if (order.getStatus() != null && order.getStatus() >= 2) {
+        // 取消时释放已预占库存：以 stock_reserved 标记为准（覆盖草稿/提交/审批各策略）；
+        // 老数据没有该标记但状态 >=2 的，保留原解冻逻辑兜底。
+        if (order.getStockReserved() != null && order.getStockReserved() == 1) {
+            releaseStockForOrder(order);
+        } else if (order.getStatus() != null && order.getStatus() >= 2) {
             unfreezeOrderStock(order);
         }
 
@@ -2672,6 +2722,70 @@ public class SaleOrderServiceImpl extends ServiceImpl<SaleOrderMapper, SaleOrder
      * 校验订单的库存可用性（仅校验不冻结）
      * @return 库存不足的商品说明列表（空列表表示全部充足）
      */
+    /** 配置键：销售订单在哪个状态开始预占可用库存。 */
+    private static final String STOCK_RESERVE_KEY = "stock.reserve.sale-order";
+
+    /** 预占阈值（与 /api/erp/stock/reserve-config 的枚举保持一致）。 */
+    private enum ReserveMode {
+        NONE, DRAFT, SUBMITTED, APPROVED;
+
+        static ReserveMode from(String value) {
+            if (value == null || value.isBlank()) {
+                return APPROVED;
+            }
+            try {
+                return valueOf(value.trim().toUpperCase());
+            } catch (IllegalArgumentException e) {
+                return APPROVED;
+            }
+        }
+    }
+
+    private ReserveMode reserveMode() {
+        return ReserveMode.from(sysConfigService.getValue(STOCK_RESERVE_KEY, ReserveMode.APPROVED.name()));
+    }
+
+    /** 该状态是否已经达到“开始冻结”的阈值。 */
+    private boolean shouldReserveAt(int status) {
+        return switch (reserveMode()) {
+            case NONE -> false;
+            case DRAFT -> true;
+            case SUBMITTED -> status >= 1;
+            case APPROVED -> status >= 2;
+        };
+    }
+
+    /**
+     * 按当前配置冻结订单占用的可用库存（幂等：已冻结则直接返回）。
+     *
+     * <p>冻结失败（可用库存不足）直接抛业务异常 —— 与审批时的既有行为一致：
+     * 让调用方的事务整体回滚，不会留下“订单已提交/已审批但库存没占上”的半状态。</p>
+     */
+    private void reserveStockForOrder(SaleOrder order) {
+        if (order.getStockReserved() != null && order.getStockReserved() == 1) {
+            return;
+        }
+        if (order.getWarehouseId() == null) {
+            return; // 无仓库无法冻结，保持既有“跳过库存校验”的行为
+        }
+        List<String> shortages = checkAndFreezeStock(order);
+        if (!shortages.isEmpty()) {
+            throw BusinessException.badRequest("库存不足，无法占用可用库存：\n" + String.join("\n", shortages));
+        }
+        order.setStockReserved(1);
+        updateById(order);
+    }
+
+    /** 释放订单已冻结的库存（幂等：未冻结则直接返回）。 */
+    private void releaseStockForOrder(SaleOrder order) {
+        if (order.getStockReserved() == null || order.getStockReserved() != 1) {
+            return;
+        }
+        unfreezeOrderStock(order);
+        order.setStockReserved(0);
+        updateById(order);
+    }
+
     private List<String> checkStockAvailability(SaleOrder order) {
         List<String> insufficientItems = new ArrayList<>();
         Long warehouseId = order.getWarehouseId();

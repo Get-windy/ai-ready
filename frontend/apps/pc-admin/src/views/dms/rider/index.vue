@@ -314,6 +314,7 @@
                   </a-button>
                   <a-button
                     v-if="record.verifyStatus === 0"
+                    v-permission="'dms:rider:approve'"
                     type="link"
                     size="small"
                     @click="handleApprove(record)"

@@ -196,7 +196,7 @@
                 </a-button>
                 <a-button
                   v-if="record.quotationStatus === 1 && record.inquiryStatus === 1"
-                  v-permission="'supplier:inquiry:acceptquotation'"
+                  v-permission="'supplier:quotation:approve'"
                   size="small"
                   type="primary"
                   @click="handleAcceptQuotation(record)"
@@ -205,7 +205,7 @@
                 </a-button>
                 <a-button
                   v-if="record.quotationStatus === 1 && record.inquiryStatus === 1"
-                  v-permission="'supplier:inquiry:rejectquotation'"
+                  v-permission="'supplier:quotation:approve'"
                   size="small"
                   danger
                   @click="handleRejectQuotation(record)"

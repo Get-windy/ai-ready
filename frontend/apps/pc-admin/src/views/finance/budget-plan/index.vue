@@ -326,6 +326,7 @@
                   </a-button>
                   <template v-if="record.status === 'submitted'">
                     <a-button
+                      v-permission="'budget:annual:approve'"
                       type="link"
                       size="small"
                       @click="handleApprove(record)"
@@ -333,6 +334,7 @@
                       通过
                     </a-button>
                     <a-button
+                      v-permission="'budget:annual:approve'"
                       type="link"
                       size="small"
                       danger

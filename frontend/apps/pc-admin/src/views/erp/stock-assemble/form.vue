@@ -211,8 +211,8 @@
             </a-button>
           </template>
           <template v-if="!isNew && formData.status === 1">
-            <a-button type="primary" :loading="approving" size="large" @click="handleApprove">审批通过</a-button>
-            <a-button danger :loading="rejecting" size="large" @click="handleReject">拒绝</a-button>
+            <a-button v-permission="'stock:assemble:approve'" type="primary" :loading="approving" size="large" @click="handleApprove">审批通过</a-button>
+            <a-button v-permission="'stock:assemble:approve'" danger :loading="rejecting" size="large" @click="handleReject">拒绝</a-button>
           </template>
           <a-button v-if="!isNew && formData.status === 2" type="primary" :loading="executing" size="large" @click="handleExecute">执行组装</a-button>
           <a-button size="large" @click="handleBack">返回</a-button>

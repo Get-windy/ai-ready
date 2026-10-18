@@ -50,6 +50,17 @@ public class FinanceAccount extends BaseEntity {
     private BigDecimal balance = BigDecimal.ZERO;
 
     /**
+     * 期初余额（源系统明细账「此前余额」，即账套启用年初的余额）。
+     * 由基础资料同步的 acctbalance 写入；资金余额页的「期初金额」列取它。
+     */
+    @TableField("initial_balance")
+    private BigDecimal initialBalance;
+
+    /** 期初余额所属年度（与 initial_balance 配套）。 */
+    @TableField("initial_period_year")
+    private Integer initialPeriodYear;
+
+    /**
      * 账户状态
      * 0-停用 1-启用
      */

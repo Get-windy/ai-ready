@@ -9,13 +9,13 @@
             <h2 class="section-title">
               <span class="title-bar" /> 实时数据
             </h2>
-            <span class="section-hint">统计截止当前时间</span>
+            <span class="section-hint">收入＝已完成出库－已审核退货（净额）；支出＝营业成本（净额）＋费用（含营业外支出）；毛利＝收入－成本；纯利＝毛利－费用＋营业外收入</span>
           </div>
           <a-row
             :gutter="24"
             class="realtime-cards"
           >
-            <a-col :span="8">
+            <a-col :span="6">
               <div class="realtime-card">
                 <div class="rt-label">
                   本月收入
@@ -28,7 +28,7 @@
                 </div>
               </div>
             </a-col>
-            <a-col :span="8">
+            <a-col :span="6">
               <div class="realtime-card">
                 <div class="rt-label">
                   本月支出
@@ -39,21 +39,46 @@
                 <div class="rt-today">
                   今日{{ formatMoneyOrDash(realtime.todayExpense) }}
                 </div>
+                <div class="rt-sub">
+                  成本{{ formatMoneyOrDash(realtime.monthlyCost) }} · 费用{{ formatMoneyOrDash(realtime.monthlyFee) }}
+                </div>
               </div>
             </a-col>
-            <a-col :span="8">
+            <a-col :span="6">
               <div class="realtime-card">
                 <div class="rt-label">
-                  本月营业利润
+                  本月毛利
                 </div>
                 <div
                   class="rt-value"
-                  :class="(realtime.monthlyProfit ?? 0) >= 0 ? 'rt-income' : 'rt-expense'"
+                  :class="(realtime.monthlyGrossProfit ?? 0) >= 0 ? 'rt-income' : 'rt-expense'"
                 >
-                  {{ formatMoneyOrDash(realtime.monthlyProfit) }}
+                  {{ formatMoneyOrDash(realtime.monthlyGrossProfit) }}
                 </div>
                 <div class="rt-today">
-                  今日{{ formatMoneyOrDash(realtime.todayProfit) }}
+                  今日{{ formatMoneyOrDash(realtime.todayGrossProfit) }}
+                </div>
+                <div class="rt-sub">
+                  收入－成本
+                </div>
+              </div>
+            </a-col>
+            <a-col :span="6">
+              <div class="realtime-card">
+                <div class="rt-label">
+                  本月纯利
+                </div>
+                <div
+                  class="rt-value"
+                  :class="(realtime.monthlyNetProfit ?? 0) >= 0 ? 'rt-income' : 'rt-expense'"
+                >
+                  {{ formatMoneyOrDash(realtime.monthlyNetProfit) }}
+                </div>
+                <div class="rt-today">
+                  今日{{ formatMoneyOrDash(realtime.todayNetProfit) }}
+                </div>
+                <div class="rt-sub">
+                  毛利－费用＋营业外收支
                 </div>
               </div>
             </a-col>
@@ -425,15 +450,23 @@ const realtime = ref<{
   todayIncome: number | null
   monthlyExpense: number | null
   todayExpense: number | null
-  monthlyProfit: number | null
-  todayProfit: number | null
+  monthlyCost: number | null
+  monthlyFee: number | null
+  monthlyGrossProfit: number | null
+  todayGrossProfit: number | null
+  monthlyNetProfit: number | null
+  todayNetProfit: number | null
 }>({
   monthlyIncome: null,
   todayIncome: null,
   monthlyExpense: null,
   todayExpense: null,
-  monthlyProfit: null,
-  todayProfit: null
+  monthlyCost: null,
+  monthlyFee: null,
+  monthlyGrossProfit: null,
+  todayGrossProfit: null,
+  monthlyNetProfit: null,
+  todayNetProfit: null
 })
 
 /**
@@ -528,8 +561,13 @@ async function loadDashboardData() {
       todayIncome: pickNum(stats?.todayIncome),
       monthlyExpense: pickNum(stats?.monthlyExpense),
       todayExpense: pickNum(stats?.todayExpense),
-      monthlyProfit: pickNum(stats?.monthlyProfit),
-      todayProfit: pickNum(stats?.todayProfit)
+      monthlyCost: pickNum(stats?.monthlyCost),
+      // 费用 = 支出合计 − 营业成本（含期间费用、税金及附加、营业外支出、所得税）
+      monthlyFee: numOrNull(stats?.monthlyExpense, stats?.monthlyCost),
+      monthlyGrossProfit: pickNum(stats?.monthlyGrossProfit),
+      todayGrossProfit: pickNum(stats?.todayGrossProfit),
+      monthlyNetProfit: pickNum(stats?.monthlyNetProfit),
+      todayNetProfit: pickNum(stats?.todayNetProfit)
     }
   } catch (e) {
     console.warn('[工作台] KPI 加载失败：卡片显示 `—`（不回填假数据、也不冒充 0）', e)
@@ -539,8 +577,12 @@ async function loadDashboardData() {
       todayIncome: null,
       monthlyExpense: null,
       todayExpense: null,
-      monthlyProfit: null,
-      todayProfit: null
+      monthlyCost: null,
+      monthlyFee: null,
+      monthlyGrossProfit: null,
+      todayGrossProfit: null,
+      monthlyNetProfit: null,
+      todayNetProfit: null
     }
   }
 
@@ -550,6 +592,13 @@ async function loadDashboardData() {
 /** 后端缺该字段 = 本系统没有这个口径 ⇒ null（展示为 `—`），不是 0。 */
 function pickNum(v: unknown): number | null {
   return typeof v === 'number' && Number.isFinite(v) ? v : null
+}
+
+/** 两个数都存在时相减，任一缺失即视为"没有该口径" ⇒ null。 */
+function numOrNull(a: unknown, b: unknown): number | null {
+  const x = pickNum(a)
+  const y = pickNum(b)
+  return x === null || y === null ? null : x - y
 }
 
 /** 「本月 / 本周 / 本季度」→ 天数（后端 /dashboard/trend?days=N）。 */
@@ -785,6 +834,12 @@ onBeforeUnmount(() => {
 .rt-today {
   font-size: 12px;
   color: #999;
+  margin-top: 2px;
+}
+
+.rt-sub {
+  font-size: 12px;
+  color: #bbb;
   margin-top: 2px;
 }
 

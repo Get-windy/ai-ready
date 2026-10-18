@@ -27,8 +27,31 @@ export interface DashboardStats {
   monthlyIncome?: number
   todayExpense?: number
   monthlyExpense?: number
+  /** 毛利（2026-10-18 起语义明确为「收入 − 营业成本」；旧字段名保留兼容） */
   todayProfit?: number
   monthlyProfit?: number
+  // ── 会计口径明细（利润表逐级）──
+  todayCost?: number
+  monthlyCost?: number
+  todayGrossProfit?: number
+  monthlyGrossProfit?: number
+  /** 期间费用 = 销售 + 管理 + 研发 + 财务费用 */
+  todayPeriodExpense?: number
+  monthlyPeriodExpense?: number
+  todayTaxSurcharge?: number
+  monthlyTaxSurcharge?: number
+  todayNonOperatingIncome?: number
+  monthlyNonOperatingIncome?: number
+  todayNonOperatingExpense?: number
+  monthlyNonOperatingExpense?: number
+  todayOperatingProfit?: number
+  monthlyOperatingProfit?: number
+  todayTotalProfit?: number
+  monthlyTotalProfit?: number
+  todayIncomeTax?: number
+  monthlyIncomeTax?: number
+  todayNetProfit?: number
+  monthlyNetProfit?: number
   salesAmount?: number
   orderAmount?: number
   returnAmount?: number

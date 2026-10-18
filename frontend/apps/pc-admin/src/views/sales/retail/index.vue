@@ -254,7 +254,8 @@
                         <a-menu-item @click="handleCopy(record)">
                           复制
                         </a-menu-item>
-                        <a-menu-item v-if="record.status !== 3" @click="handleVoid(record)">
+                        <!-- 作废：仅草稿(0)/挂单(2)。已完成(1)属于已结算，必须走退货/红冲，不能直接作废。 -->
+                        <a-menu-item v-if="record.status === 0 || record.status === 2" @click="handleVoid(record)">
                           作废
                         </a-menu-item>
                       </a-menu>

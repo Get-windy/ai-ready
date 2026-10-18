@@ -251,6 +251,7 @@
                   <a-button v-if="record.status === 0" type="link" size="small" @click="handleEdit(record)">修改</a-button>
                   <a-button
                     v-if="record.status === 1"
+                    v-permission="'stock:overflow:approve'"
                     type="link"
                     size="small"
                     @click="handleApprove(record)"

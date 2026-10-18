@@ -496,6 +496,22 @@ public class ExpenseDocServiceImpl extends ServiceImpl<ExpenseDocMapper, Expense
      *  Dr 各费用项科目(费用明细金额, 兜底6602) / Cr 各付款账户科目(付款金额, 兜底1002)
      *  借贷平衡：Σ借 = Σ贷 = 本单金额。
      */
+    /**
+     * 批量补记入口：为已记账（status=1）但缺凭证的费用单补生成凭证。
+     *
+     * <p>凭证日期取单据的 {@code doc_date}（见 {@link #createVoucher}），
+     * 不会把历史费用挤到补记当天。</p>
+     *
+     * <p>幂等由调用方（会计补记编排）按 {@code finance_voucher_item.source_type/source_id} 判断。</p>
+     */
+    public void repostVoucher(Long docId) {
+        ExpenseDoc doc = getById(docId);
+        if (doc == null) {
+            throw cn.aiedge.common.exception.BusinessException.notFound("费用单不存在: " + docId);
+        }
+        createVoucher(doc);
+    }
+
     private void createVoucher(ExpenseDoc doc) {
         BusinessAccountingRequest request = new BusinessAccountingRequest();
         request.setSourceType("EXPENSE_DOC");

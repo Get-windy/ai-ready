@@ -30,6 +30,9 @@ import io.swagger.v3.oas.annotations.info.License;
     "cn.aiedge.user.repository",
     "cn.aiedge.user.service",
     "cn.aiedge.dashboard",
+    // 会计补记（外链同步后的凭证补跑入口）：包名不在既有白名单前缀下，必须显式登记，
+    // 否则 Controller 不进容器 —— 表能建、接口 404。
+    "cn.aiedge.accounting",
     "cn.aiedge.tenant",
     "cn.aiedge.position",
     "cn.aiedge.department",

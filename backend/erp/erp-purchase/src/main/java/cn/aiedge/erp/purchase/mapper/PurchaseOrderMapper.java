@@ -29,6 +29,23 @@ public interface PurchaseOrderMapper extends BaseMapper<PurchaseOrder> {
     int updateReceivedAmount(@Param("id") Long id, @Param("receivedAmount") BigDecimal receivedAmount, @Param("updateTime") LocalDateTime updateTime);
 
     /**
+     * 按「已收货入库明细绝对值合计」回写采购订单头收货量与状态（对标 SAP 采购订单的
+     * delivered quantity / delivery status）。
+     *
+     * <p>状态只对已审批/履行中/已完成生效：草稿(0)、待审批(1)、已取消(4) 保持原状，
+     * 避免入库动作把未审批或已取消的订单改回 5/6。</p>
+     */
+    @Update("UPDATE erp_purchase_order SET "
+            + "  received_quantity = #{receivedQuantity}, "
+            + "  status = CASE WHEN status IN (0, 1, 4) THEN status ELSE #{status} END, "
+            + "  update_time = #{updateTime} "
+            + "WHERE id = #{id} AND deleted = 0")
+    int updateReceiptFulfillment(@Param("id") Long id,
+                                 @Param("receivedQuantity") BigDecimal receivedQuantity,
+                                 @Param("status") Integer status,
+                                 @Param("updateTime") LocalDateTime updateTime);
+
+    /**
      * 按单据Tab查询：JOIN多表解析名称+聚合计算值
      * 通过自定义SQL一次性返回39列+名称解析+聚合值
      *

@@ -394,6 +394,7 @@ import type { FunctionButtonSetting, QueryFieldSetting } from '@/components/Page
 import { preOrderApi } from '@/api/erp'
 import { productCategoryApi } from '@/api/erp/product'
 import { printDocuments } from '@/utils/printDocuments'
+import { hasPermission } from '@/utils/permission'
 import { useRouter } from 'vue-router'
 
 defineOptions({ name: 'PreOrderList' })
@@ -968,7 +969,7 @@ function rowWorkflowActions(record: any): { key: string; label: string; danger?:
     actions.push({ key: 'submit', label: '提交', run: handleSubmitOne })
     actions.push({ key: 'delete', label: '删除', danger: true, run: handleDelete })
   }
-  if (status === 1) {
+  if (status === 1 && hasPermission('sale:pre-order:approve')) {
     actions.push({ key: 'approve', label: '审核', run: handleApproveOne })
   }
   if (status === 2 || status === 3) {

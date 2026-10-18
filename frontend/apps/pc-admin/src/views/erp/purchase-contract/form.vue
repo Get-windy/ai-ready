@@ -45,6 +45,7 @@
         </a-button>
         <a-button
           v-if="formData.contractStatus === ContractStatus.PENDING_APPROVAL"
+          v-permission="'purchase:contract:approve'"
           size="small"
           type="primary"
           :loading="saving"

@@ -1631,13 +1631,22 @@ async def _sync_account_balance(client, cur, conn, tenant_id: int) -> str:
 
     成本：每个账户一次请求（实测 34 个），可接受；账户数再多要考虑并发。
     """
-    # 1) 拿账户（叶子节点）
-    acc_cond = _c(pnode="0000100002", root="00000", bastype="bank", pagetype="bank")
-    acc_cond["showtree"] = False
-    r = await client.call("cc.erp.bll.bas.account.getlist",
-                          {"reportparam": {**R_PAGE, "pagetype": "bank", "displaytype": "list"},
-                           "conditionparam": acc_cond})
-    accounts = ((r.get("data") or {}).get("datasource") or [])
+    # 1) 拿账户（叶子节点）—— 现金与银行存款是**两棵不同的树**：
+    #    0000100001 = 现金（100101 现金 / 100102 店面备用金 / 100103 敦煌店面备用金）
+    #    0000100002 = 银行存款（100201~100234）
+    #    原实现只查 0000100002，导致 3 个现金账户余额永远是 0（2026-10-19 用户实报）。
+    accounts = []
+    for pnode in ("0000100001", "0000100002"):
+        acc_cond = _c(pnode=pnode, root="00000", bastype="bank", pagetype="bank")
+        acc_cond["showtree"] = False
+        r = await client.call("cc.erp.bll.bas.account.getlist",
+                              {"reportparam": {**R_PAGE, "pagetype": "bank", "displaytype": "list"},
+                               "conditionparam": acc_cond})
+        accounts.extend(((r.get("data") or {}).get("datasource") or []))
+    # 去重（两棵树理论上不重叠，防御性处理）
+    _seen_aid = set()
+    accounts = [a for a in accounts
+                if a.get("aid") and not (a.get("aid") in _seen_aid or _seen_aid.add(a.get("aid")))]
 
     cols = _coltypes(cur, "finance_account")
     has_balance = "balance" in cols
@@ -1656,11 +1665,16 @@ async def _sync_account_balance(client, cur, conn, tenant_id: int) -> str:
         try:
             # ⚠️ pagerow 必须够大：账户全年流水可达上千行，用小分页会截断，
             #    拿到的"末行"不是期末 —— 症状是**同一批账户每次跑出不同合计**（踩过）。
+            # 2026-10-19：100210 皇朝银行对公账户全年 11,664 行，原 10,000 行上限会把末行截断
+            # ⇒ 勾稽校验不符被跳过、余额永远 0。单页提到 50,000（实测接口支持），并保留下限告警。
             rr = await client.call("cc.erp.bll.report.reportmanager.getdatalist",
-                                   {"reportparam": {**R_PAGE, "pagerow": 10000},
+                                   {"reportparam": {**R_PAGE, "pagerow": 50000},
                                     "conditionparam": cpt})
             d = rr.get("data") or {}
             rows = d.get("datasource") or []
+            if len(rows) >= 50000:
+                logger.warning("账户 {} 流水达到单页上限 50000，余额可能被截断，已跳过", name[:16])
+                continue
         except Exception as e:                       # noqa: BLE001
             logger.warning("取账户余额失败 [{}]: {}", name[:16], str(e)[:90])
             continue
@@ -1681,10 +1695,13 @@ async def _sync_account_balance(client, cur, conn, tenant_id: int) -> str:
                            name[:16], bal, calc)
             continue
         try:
-            # 按账户名匹配（ql361 的账户名 = 我们同步时的 account_name）
-            cur.execute("UPDATE finance_account SET balance = %s "
+            # 按账户名匹配（ql361 的账户名 = 我们同步时的 account_name）。
+            # ★ 同时写**期初余额**（首行「此前余额」）：资金余额页需要的正是
+            #   「期初 + 本期借贷 = 期末」三列；只写当前余额的话，凭证流水与余额无法勾稽。
+            cur.execute("UPDATE finance_account SET balance = %s, initial_balance = %s, "
+                        "initial_period_year = %s "
                         "WHERE tenant_id = %s AND account_name = %s",
-                        (bal, tenant_id, name))
+                        (bal, begin, datetime.date.today().year, tenant_id, name))
             if cur.rowcount:
                 ok += 1
         except Exception as e:                       # noqa: BLE001
