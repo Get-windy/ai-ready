@@ -114,6 +114,15 @@ public class Receipt {
 
     private LocalDateTime completedTime;
 
+    /** 摘要 */
+    private String summary;
+
+    /** 附件 */
+    private String attachment;
+
+    /** 打印次数 */
+    private Integer printCount;
+
     private String remark;
 
     private String internalNote;

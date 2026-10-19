@@ -53,6 +53,14 @@
         <result column="amount" property="amount"/>
         <result column="small_unit_price" property="smallUnitPrice"/>
 
+        <result column="tax_rate" property="taxRate"/>
+        <result column="tax_amount" property="taxAmount"/>
+        <result column="unit_price_with_tax" property="unitPriceWithTax"/>
+        <result column="amount_with_tax" property="amountWithTax"/>
+
+        <result column="float_unit" property="floatUnit"/>
+        <result column="float_quantity" property="floatQuantity"/>
+
         <result column="discount_rate" property="discountRate"/>
         <result column="discounted_price" property="discountedPrice"/>
         <result column="discounted_amount" property="discountedAmount"/>
@@ -136,6 +144,8 @@
             item.terminate_quantity, item.terminate_amount,
             item.last_sale_date, item.retail_price, item.wholesale_price, item.min_sale_price,
             item.unit_price, item.amount, item.small_unit_price,
+            item.tax_rate, item.tax_amount, item.unit_price_with_tax, item.amount_with_tax,
+            item.float_unit, item.float_quantity,
             item.discount_rate, item.discounted_price, item.discounted_amount,
             item.cost_price, item.cost_amount, item.gross_profit,
             item.volume, item.weight,

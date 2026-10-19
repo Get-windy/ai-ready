@@ -57,6 +57,12 @@ public class WorkflowTaskEntity {
     private String assigneeName;
 
     /**
+     * 审批人来源：DEPT_LEADER-部门负责人 CONFIG-节点配置 FALLBACK-租户兜底人
+     * TENANT_ADMIN-租户管理员 APPLICANT_SELF-申请人本人；操作记录/抄送可为空。
+     */
+    private String assigneeSource;
+
+    /**
      * 任务状态（0-待处理 1-已处理 2-已转交）
      */
     private Integer status;

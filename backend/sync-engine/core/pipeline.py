@@ -596,7 +596,13 @@ class SyncPipeline:
             else:
                 result.total_records = total_reported if total_reported is not None else result.success_count
 
-            result.status = "success" if result.failed_count == 0 else "partial"
+            # ⚠️ 业务表写入失败也算失败：原先只看 failed_count（原始记录落 sync_records 的失败），
+            # 于是「业务表导入完成 [903]: 0 成功, 1 失败」在同步历史里仍然显示
+            # 「共 1 条，成功 1，失败 0 / success」—— 用户以为同步成功了，实际业务表一条都没落
+            # （2026-10-19 日志实据）。这里把 biz_failed 并入失败数，并同步扣减成功数。
+            overall_failed = result.failed_count + result.biz_failed
+            overall_success = max(result.success_count - result.biz_failed, 0)
+            result.status = "success" if overall_failed == 0 else "partial"
             # 把"这趟为什么是按增量跑的"记进可追溯的明细里。
             # **不写 error_message** —— 核对不一致后改走增量是**正常处置**，不是错误，
             # 挂到错误列会让人以为出了故障。
@@ -607,8 +613,8 @@ class SyncPipeline:
                 log_id=sync_id,
                 status=result.status,
                 total=result.total_records,
-                success=result.success_count,
-                failed=result.failed_count,
+                success=overall_success,
+                failed=overall_failed,
                 error_detail="\n".join(detail_lines),
             )
 

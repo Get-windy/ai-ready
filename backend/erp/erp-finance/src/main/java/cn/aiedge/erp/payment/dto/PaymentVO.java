@@ -132,6 +132,9 @@ public class PaymentVO {
 
     private String internalNote;
 
+    /** 附件 */
+    private String attachment;
+
     private LocalDateTime createTime;
 
     private LocalDateTime updateTime;

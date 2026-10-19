@@ -197,9 +197,11 @@
               key="expiry"
               :header="`临期预警（${expiringBatches.length} 个批次将在 30 天内过期）`"
             >
-              <a-table
+              <ColumnConfigTable
                 :data-source="expiringBatches"
-                :columns="expiryColumns"
+                :column-defs="expiryColumns"
+                storage-key="erp-batch-expiry-columns"
+                :min-rows="0"
                 :pagination="false as any"
                 size="small"
                 :loading="expiryLoading"
@@ -221,7 +223,7 @@
                     />
                   </template>
                 </template>
-              </a-table>
+              </ColumnConfigTable>
             </a-collapse-panel>
           </a-collapse>
 
@@ -1043,9 +1045,11 @@
       style="margin-bottom: 12px"
       @search="handleProductSearch"
     />
-    <a-table
+    <ColumnConfigTable
       :data-source="productOptions"
-      :columns="productColumns"
+      :column-defs="productColumns"
+      storage-key="erp-batch-product-picker-columns"
+      :min-rows="0"
       :pagination="{ pageSize: 5, showSizeChanger: false }"
       :loading="productLoading"
       size="small"
@@ -1062,7 +1066,7 @@
           </a-button>
         </template>
       </template>
-    </a-table>
+    </ColumnConfigTable>
   </a-modal>
 </template>
 
@@ -1082,6 +1086,7 @@ import {
   DownloadOutlined
 } from '@ant-design/icons-vue'
 import PageContainer from '@/components/PageContainer/PageContainer.vue'
+import ColumnConfigTable from '@/components/ColumnConfigTable/index.vue'
 import SearchBar from '@/components/SearchBar/SearchBar.vue'
 import EmptyState from '@/components/EmptyState/EmptyState.vue'
 import ErrorBoundary from '@/components/ErrorBoundary/ErrorBoundary.vue'

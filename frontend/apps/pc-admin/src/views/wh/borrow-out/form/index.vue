@@ -725,7 +725,7 @@ const detailColumns = computed<DetailColumnConfig[]>(() => [
   { key: 'wholesalePrice', title: '批发价', type: 'number', width: 90, precision: 2, defaultHidden: true },
   { key: 'minPrice', title: '最低售价', type: 'number', width: 90, precision: 2, defaultHidden: true },
   { key: 'price', title: '借出单价', type: 'number', width: 100, precision: 2 },
-  { key: 'amount', title: '借出金额', type: 'number', width: 110, precision: 2, readonly: true, defaultHidden: true },
+  { key: 'amount', title: '借出金额', type: 'number', width: 110, precision: 2, readonly: true },
   { key: 'smallUnit', title: '小单位', type: 'input', width: 70, defaultHidden: true },
   { key: 'smallUnitPrice', title: '小单位单价', type: 'number', width: 90, precision: 2, defaultHidden: true },
   { key: 'smallUnitQuantity', title: '小单位数量', type: 'number', width: 100, precision: 2, defaultHidden: true },

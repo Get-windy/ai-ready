@@ -34,11 +34,16 @@ public class StockCostAdjustItem {
 
     private String batchNo;
 
+    /** 批次条码 */
+    private String batchCode;
+
     private String barcode;
 
     private String location;
 
     private String shelfLife;
+
+    private LocalDate productionDate;
 
     private LocalDate validityDate;
 
@@ -49,6 +54,12 @@ public class StockCostAdjustItem {
     private String origin;
 
     private String brand;
+
+    /** 区域 */
+    private String region;
+
+    /** 图片 */
+    private String image;
 
     private String conversionRelation;
 
@@ -71,6 +82,14 @@ public class StockCostAdjustItem {
     private BigDecimal newAmount;
 
     private BigDecimal diffAmount;
+
+    /** 单据自定义1~3(数字字段) */
+    private BigDecimal itemExtNum1;
+    private BigDecimal itemExtNum2;
+    private BigDecimal itemExtNum3;
+    /** 单据自定义4~5(文本字段) */
+    private String itemExtText1;
+    private String itemExtText2;
 
     private String remark;
 

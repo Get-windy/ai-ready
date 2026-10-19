@@ -35,6 +35,11 @@ public class StockTransferItemDTO {
     private BigDecimal smallUnitPrice;
     private BigDecimal smallUnitQuantity;
 
+    /** 浮动单位 */
+    private String floatUnit;
+    /** 浮动数量 */
+    private BigDecimal floatQuantity;
+
     private BigDecimal availableStock;
     private BigDecimal availableStockConverted;
     private BigDecimal bookStock;

@@ -990,7 +990,7 @@ export const expenseApprovalApi = {
   /** 审批详情（费用单 + 费用项明细 + 审批记录） */
   getDetail: (docId: number): Promise<ApiResponse<any>> =>
     request.get(`/erp/finance/expense-approval/detail/${docId}`),
-  /** 审批人配置查询（按级别默认审批人） */
+  /** 审批人配置查询（按级别默认审批人 + 租户最终兜底人） */
   getApproverConfig: (): Promise<ApiResponse<any>> =>
     request.get('/erp/finance/expense-approval/approver-config'),
   /** 审批人配置保存（null 表示清除该级别） */
@@ -998,9 +998,10 @@ export const expenseApprovalApi = {
     level1ApproverId?: number | null
     level2ApproverId?: number | null
     level3ApproverId?: number | null
+    fallbackApproverId?: number | null
   }): Promise<ApiResponse<string>> =>
     request.post('/erp/finance/expense-approval/approver-config', data),
-  /** 审批人自动指派建议（一级取部门负责人，未设置回退配置；二/三级取配置） */
+  /** 审批人自动指派建议（部门负责人 → 审批人配置 → 兜底人 → 租户管理员） */
   getSuggest: (docId?: number | string, totalLevel?: number): Promise<ApiResponse<any[]>> =>
     request.get('/erp/finance/expense-approval/suggest', { docId, totalLevel })
 }

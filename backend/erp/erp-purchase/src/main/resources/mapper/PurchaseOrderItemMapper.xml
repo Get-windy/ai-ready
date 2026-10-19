@@ -2,10 +2,25 @@
 <!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
 <mapper namespace="cn.aiedge.erp.purchase.mapper.PurchaseOrderItemMapper">
 
+    <!-- ql361 主数据列按行联表展示，不落明细快照：
+         口味 ← erp_product.taste；实物库存 ← erp_stock.quantity；仓库名 ← erp_warehouse。 -->
     <select id="selectByOrderId" resultType="cn.aiedge.erp.purchase.entity.PurchaseOrderItem">
-        SELECT * FROM erp_purchase_order_item
-        WHERE order_id = #{orderId}
-        ORDER BY line_no ASC
+        SELECT i.*,
+               p.taste            AS flavor,
+               s.quantity         AS actual_stock,
+               w.warehouse_name   AS warehouse_name
+        FROM erp_purchase_order_item i
+        LEFT JOIN erp_product p
+               ON p.id = i.product_id AND p.deleted = 0
+        LEFT JOIN erp_stock s
+               ON s.product_id = i.product_id
+              AND s.warehouse_id = i.warehouse_id
+              AND s.tenant_id = i.tenant_id
+              AND s.deleted = 0
+        LEFT JOIN erp_warehouse w
+               ON w.id = i.warehouse_id AND w.deleted = 0
+        WHERE i.order_id = #{orderId}
+        ORDER BY i.line_no ASC
     </select>
 
     <!-- 已收数量增减（quantity 可为负，用于取消入库时回冲）。

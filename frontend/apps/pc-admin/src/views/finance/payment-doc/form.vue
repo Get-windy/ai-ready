@@ -272,6 +272,7 @@ const formData = reactive<any>({
   discountAmount: 0,
   overpayAmount: 0,
   summary: '',
+  attachment: '',
   auditor: undefined,
   auditorName: '',
   showAllUnsettled: 0,
@@ -574,7 +575,7 @@ const detailColumns: DetailColumnConfig[] = [
   { key: 'currentSettle', title: '本次结算', type: 'number', width: 110, precision: 2 },
   { key: 'sourceOrder', title: '来源订单', type: 'input', width: 140, defaultHidden: true },
   { key: 'handlerName', title: '经手人', type: 'input', width: 100 },
-  { key: 'attachment', title: '附件', type: 'input', width: 80, defaultHidden: true },
+  { key: 'attachment', title: '附件', type: 'input', width: 80 },
   { key: 'remark', title: '单据备注', type: 'input', width: 150 },
 ]
 
@@ -698,6 +699,7 @@ function buildPayload(): any {
       settleUnit: r.settleUnit || undefined,
       tradeUnit: r.tradeUnit || undefined,
       settlementNo: r.billNo || undefined,
+      paymentTerm: r.paymentTerm || undefined,
       currentSettle: Number(r.currentSettle || 0),
       currentDiscount: Number(r.currentDiscount || 0),
       billAmount: Number(r.billAmount || 0),
@@ -724,6 +726,8 @@ function buildPayload(): any {
     purchaserName: formData.handlerName,
     departmentName: formData.departmentName,
     sourceNo: formData.sourceNo || undefined,
+    summary: formData.summary || undefined,
+    attachment: formData.attachment || undefined,
     remark: formData.remark || undefined,
     items: items.length > 0 ? items : undefined,
   }
@@ -833,6 +837,7 @@ async function loadDetail(id: number | string) {
       departmentName: res.departmentName || '',
       sourceNo: res.sourceNo || '',
       summary: res.summary || '',
+      attachment: res.attachment || '',
       remark: res.remark || '',
       creatorName: res.creatorName || '',
       createTime: res.createTime || '',

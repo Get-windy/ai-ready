@@ -35,6 +35,9 @@ public class ReceiptItemDTO {
     /** 结算单据编号 */
     private String settlementNo;
 
+    /** 收款期限 */
+    private String receiptTerm;
+
     /** 商品金额 */
     private BigDecimal productAmount;
 

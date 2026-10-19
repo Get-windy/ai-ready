@@ -1013,8 +1013,9 @@ public class SaleOutboundServiceImpl extends ServiceImpl<SaleOutboundMapper, Sal
                 item.setAvailableStock(oi.getAvailableStock());
                 item.setBookStock(oi.getBookStock());
 
-                // 批次/有效期
+                // 批次/有效期（batchNo 历史口径 = 批次条码；batchNumber = 批号）
                 item.setBatchNo(oi.getBatchCode());
+                item.setBatchNumber(oi.getBatchNumber());
                 item.setProductionDate(oi.getProductionDate() != null ? oi.getProductionDate().atStartOfDay() : null);
                 item.setExpiryDate(oi.getExpiryDate());
                 item.setShelfLife(oi.getShelfLife());
@@ -1023,8 +1024,12 @@ public class SaleOutboundServiceImpl extends ServiceImpl<SaleOutboundMapper, Sal
                 item.setVolume(oi.getVolume());
                 item.setWeight(oi.getWeight());
 
-                // 赠品
+                // 赠品/浮动单位/费用商品
                 item.setGift(oi.getGift());
+                item.setFloatUnit(oi.getFloatUnit());
+                item.setFloatQuantity(oi.getFloatQuantity());
+                item.setIsContractGoods(oi.getIsContractGoods());
+                item.setContractGoodsAmount(oi.getContractGoodsAmount());
 
                 // 调用完整金额计算链（含折扣、成本、毛利）
                 calculateItemAmounts(item);

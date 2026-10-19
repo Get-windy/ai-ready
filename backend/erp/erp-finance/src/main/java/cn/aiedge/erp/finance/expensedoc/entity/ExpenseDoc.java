@@ -127,6 +127,9 @@ public class ExpenseDoc {
     /** 当前审批人 */
     private String currentApproverName;
 
+    /** 当前审批人来源：DEPT_LEADER / CONFIG / FALLBACK / TENANT_ADMIN / MANUAL */
+    private String currentApproverSource;
+
     /** 提交审批时间 */
     private LocalDateTime submitTime;
 
@@ -135,6 +138,9 @@ public class ExpenseDoc {
 
     /** 打印次数 */
     private Integer printCount;
+
+    /** 附件 */
+    private String attachment;
 
     /** 红冲标记 */
     private Integer redFlag;

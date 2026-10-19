@@ -7,10 +7,13 @@ import org.springframework.context.ApplicationEventPublisher;
 import cn.aiedge.erp.stock.dto.StockInItemVO;
 import cn.aiedge.erp.stock.dto.StockInQuery;
 import cn.aiedge.erp.stock.entity.Product;
+import cn.aiedge.erp.stock.entity.Stock;
 import cn.aiedge.erp.stock.entity.StockIn;
 import cn.aiedge.erp.stock.entity.StockInItem;
+import cn.aiedge.erp.stock.mapper.ProductMapper;
 import cn.aiedge.erp.stock.mapper.StockInItemMapper;
 import cn.aiedge.erp.stock.mapper.StockInMapper;
+import cn.aiedge.erp.stock.mapper.StockMapper;
 import cn.aiedge.erp.stock.service.StockInService;
 import cn.dev33.satoken.stp.StpUtil;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
@@ -27,6 +30,7 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -38,6 +42,9 @@ import java.util.stream.Collectors;
 public class StockInServiceImpl extends ServiceImpl<StockInMapper, StockIn> implements StockInService {
 
     private final StockInItemMapper stockInItemMapper;
+    private final ProductMapper productMapper;
+    /** 只读联表：可用库存/账面库存按商品×仓库实时展示，不落明细快照。 */
+    private final StockMapper stockMapper;
     private final ApplicationEventPublisher applicationEventPublisher;
     private final ProductFeatureValidator productFeatureValidator;
 
@@ -101,12 +108,16 @@ public class StockInServiceImpl extends ServiceImpl<StockInMapper, StockIn> impl
                 .orderByDesc(StockInItem::getCreateTime).orderByDesc(StockInItem::getId);
         Page<StockInItem> itemPage = stockInItemMapper.selectPage(
                 new Page<>(query.getPageNum(), query.getPageSize()), itemWrapper);
+        // 口味来自商品主数据，不落明细快照
+        fillTaste(itemPage.getRecords());
 
         // 3. 批量补齐单据级字段
         List<Long> pageDocIds = itemPage.getRecords().stream()
                 .map(StockInItem::getStockInId).distinct().collect(Collectors.toList());
         Map<Long, StockIn> docMap = pageDocIds.isEmpty() ? Map.of() :
                 this.listByIds(pageDocIds).stream().collect(Collectors.toMap(StockIn::getId, Function.identity()));
+        // 可用库存/账面库存：erp_stock 联表实时展示
+        fillStock(itemPage.getRecords(), docMap);
 
         List<StockInItemVO> voList = new ArrayList<>();
         for (StockInItem item : itemPage.getRecords()) {
@@ -149,9 +160,55 @@ public class StockInServiceImpl extends ServiceImpl<StockInMapper, StockIn> impl
 
     @Override
     public List<StockInItem> getItems(Long stockInId) {
-        return stockInItemMapper.selectList(
+        List<StockInItem> items = stockInItemMapper.selectList(
                 new LambdaQueryWrapper<StockInItem>().eq(StockInItem::getStockInId, stockInId)
                         .orderByAsc(StockInItem::getCreateTime).orderByAsc(StockInItem::getId));
+        fillTaste(items);
+        StockIn doc = this.getById(stockInId);
+        if (doc != null && doc.getWarehouseId() != null) {
+            fillStock(items, Map.of(stockInId, doc));
+        }
+        return items;
+    }
+
+    /** 可用库存/账面库存：按商品×仓库读取 erp_stock，明细表不重复落快照。 */
+    private void fillStock(List<StockInItem> items, Map<Long, StockIn> docMap) {
+        if (items == null || items.isEmpty() || docMap == null || docMap.isEmpty()) return;
+        List<Long> productIds = items.stream().map(StockInItem::getProductId)
+                .filter(java.util.Objects::nonNull).distinct().collect(Collectors.toList());
+        List<Long> warehouseIds = docMap.values().stream().map(StockIn::getWarehouseId)
+                .filter(java.util.Objects::nonNull).distinct().collect(Collectors.toList());
+        if (productIds.isEmpty() || warehouseIds.isEmpty()) return;
+        Map<String, BigDecimal> stockMap = new HashMap<>();
+        for (Stock s : stockMapper.selectList(new LambdaQueryWrapper<Stock>()
+                .in(Stock::getProductId, productIds)
+                .in(Stock::getWarehouseId, warehouseIds))) {
+            String key = s.getProductId() + "_" + s.getWarehouseId();
+            BigDecimal qty = s.getQuantity() != null ? s.getQuantity() : BigDecimal.ZERO;
+            stockMap.merge(key, qty, BigDecimal::add);
+        }
+        for (StockInItem it : items) {
+            StockIn doc = docMap.get(it.getStockInId());
+            if (doc == null || doc.getWarehouseId() == null) continue;
+            BigDecimal qty = stockMap.get(it.getProductId() + "_" + doc.getWarehouseId());
+            if (qty != null) {
+                it.setAvailableStock(qty);
+                it.setAvailableStockConverted(qty);
+                it.setBookStock(qty);
+            }
+        }
+    }
+
+    /** 口味来自 erp_product.taste，联表补齐到瞬态字段，避免明细表重复落快照。 */
+    private void fillTaste(List<StockInItem> items) {
+        if (items == null || items.isEmpty()) return;
+        List<Long> ids = items.stream().map(StockInItem::getProductId)
+                .filter(java.util.Objects::nonNull).distinct().collect(Collectors.toList());
+        if (ids.isEmpty()) return;
+        Map<Long, String> tasteMap = productMapper.selectByIds(ids).stream()
+                .filter(p -> p.getId() != null && p.getTaste() != null)
+                .collect(Collectors.toMap(Product::getId, Product::getTaste, (a, b) -> a));
+        items.forEach(it -> it.setTaste(tasteMap.get(it.getProductId())));
     }
 
     @Override

@@ -26,12 +26,29 @@ public class StockCostAdjustItemVO {
     private String model;
     private String origin;
     private String brand;
+    private String region;
+    private String batchNo;
+    private String batchCode;
+    private LocalDate productionDate;
+    private String shelfLife;
+    private LocalDate validityDate;
+    private String image;
+    private String conversionRelation;
+    private String conversionResult;
+    private BigDecimal pieceQuantity;
+    private BigDecimal wholesalePrice;
+    private BigDecimal retailPrice;
     private BigDecimal currentQuantity;
     private BigDecimal oldCost;
     private BigDecimal oldAmount;
     private BigDecimal newCost;
     private BigDecimal newAmount;
     private BigDecimal diffAmount;
+    private BigDecimal itemExtNum1;
+    private BigDecimal itemExtNum2;
+    private BigDecimal itemExtNum3;
+    private String itemExtText1;
+    private String itemExtText2;
     private String remark;
 
     // ── 单据级字段 ──

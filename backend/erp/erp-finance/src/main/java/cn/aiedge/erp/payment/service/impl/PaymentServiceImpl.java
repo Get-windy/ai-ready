@@ -205,7 +205,7 @@ public class PaymentServiceImpl extends ServiceImpl<PaymentMapper, Payment> impl
                 vo.setBookkeeperName(p.getVerifiedBy() == null ? null : String.valueOf(p.getVerifiedBy()));
                 vo.setAuditorName(p.getApprovedBy() == null ? null : String.valueOf(p.getApprovedBy()));
                 vo.setDocRemark(p.getRemark());
-                vo.setPrintCount(0);
+                vo.setPrintCount(p.getPrintCount() == null ? 0 : p.getPrintCount());
                 vo.setBookkeepingTime(p.getVerifiedTime() == null ? null : p.getVerifiedTime().toString());
             }
             return vo;

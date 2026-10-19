@@ -15,6 +15,15 @@
 
 配置默认取「deleted=0 AND status=1」的那条；也可用 `--config-id` 指定。
 
+## ⚠️ 上线后不许随便跑
+
+脚本只回写「同步后本地没改过」的行（判定依据是 `sync_records.mapped_status`）。
+本地审核/审批/作废改过 status 的行会被跳过，计入 `保护`。
+
+老数据没有 `mapped_status` 基线，默认一律跳过（`无基线跳过`）。
+只有明确知道「上线前本地没人动过」时，才用 `--allow-unverified` 做一次性存量补齐；
+**上线后不要加这个参数**。详见 `docs/DEPLOYMENT_AND_ROLLBACK.md` §9。
+
 ## 它补不了什么
 
 源端**从来没拉下来过**的单据（`sync_records` 里没有）不在这里补 ——
@@ -59,6 +68,10 @@ def main() -> None:
     ap.add_argument("bill_types", nargs="*", help="单据类型，如 905 802；不传=所有类型")
     ap.add_argument("--config-id", type=int, default=0, help="同步配置 id（默认取当前启用配置）")
     ap.add_argument("--dry-run", action="store_true", help="只统计，不写库")
+    ap.add_argument(
+        "--allow-unverified", action="store_true",
+        help="对没有 mapped_status 基线的老数据也回写。仅限上线前本地没人动过时使用",
+    )
     args = ap.parse_args()
 
     config_id = args.config_id
@@ -83,12 +96,15 @@ def main() -> None:
 
     print(f"配置 {config_id} / 租户 {tenant_id} / "
           f"{'DRY-RUN（不写库）' if args.dry_run else '实际写入'}")
+    if args.allow_unverified:
+        print("⚠️  已开启 --allow-unverified：没有基线的老数据也会被回写；上线后禁止使用")
 
     types = args.bill_types or [None]
     for bt in types:
         result = repair_status_from_records(
             settings.db_url_sync, tenant_id, config_id,
             bill_type=bt, dry_run=args.dry_run,
+            allow_unverified=args.allow_unverified,
         )
         for bill_type, info in (result.get("results") or {}).items():
             if "skipped" in info:
@@ -97,7 +113,10 @@ def main() -> None:
             line = (f"  {bill_type:5} {info.get('table', ''):24} "
                     f"键={info.get('matchKey', '-'):16} "
                     f"扫描 {info.get('scanned', 0):7} / 可映射 {info.get('mapped', 0):7} / "
-                    f"更新 {info.get('updated', 0):7}")
+                    f"{'将更新' if args.dry_run else '更新'} "
+                    f"{info.get('wouldUpdate' if args.dry_run else 'updated', 0):7} / "
+                    f"保护本地改动 {info.get('protectedLocalChanges', 0):7} / "
+                    f"无基线跳过 {info.get('skippedUnverified', 0):7}")
             if info.get("missingBusinessRows") is not None:
                 line += f" / 本地缺失 {info['missingBusinessRows']}"
             if info.get("error"):

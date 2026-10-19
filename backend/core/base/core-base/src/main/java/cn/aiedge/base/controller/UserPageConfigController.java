@@ -3,6 +3,7 @@ package cn.aiedge.base.controller;
 import cn.aiedge.base.config.MyBatisPlusConfig;
 import cn.aiedge.base.entity.SysProjectConfig;
 import cn.aiedge.base.mapper.SysProjectConfigMapper;
+import cn.aiedge.base.service.AdminRoleGuard;
 import cn.aiedge.base.vo.Result;
 import cn.dev33.satoken.annotation.SaCheckLogin;
 import cn.dev33.satoken.stp.StpUtil;
@@ -45,6 +46,7 @@ public class UserPageConfigController {
     private static final Long PLATFORM_TENANT_ID = 0L;
 
     private final SysProjectConfigMapper configMapper;
+    private final AdminRoleGuard adminRoleGuard;
 
     @GetMapping("/{module}/{page}")
     @SaCheckLogin
@@ -74,47 +76,95 @@ public class UserPageConfigController {
         if (value == null) {
             return Result.fail("value 不能为空");
         }
+        upsert(buildKey(module, page, userId), value);
+        return Result.ok();
+    }
 
-        String key = buildKey(module, page, userId);
+    // ═══ 租户级全局配置（列配置的「全局配置」Tab） ═══
+
+    /**
+     * 读取租户级全局配置。所有登录用户可读 —— 全局配置就是全租户的默认值。
+     */
+    @GetMapping("/global/{module}/{page}")
+    @SaCheckLogin
+    @Operation(summary = "获取租户级全局页面配置")
+    public Result<String> getGlobalPageConfig(@PathVariable String module, @PathVariable String page) {
+        SysProjectConfig config = configMapper.selectOne(
+                new LambdaQueryWrapper<SysProjectConfig>()
+                        .eq(SysProjectConfig::getTenantId, scopedTenantId())
+                        .eq(SysProjectConfig::getConfigKey, buildGlobalKey(module, page))
+                        .eq(SysProjectConfig::getDeleted, 0)
+                        .last("LIMIT 1")
+        );
+        return Result.ok(config != null ? config.getConfigValue() : "");
+    }
+
+    /**
+     * 保存租户级全局配置：仅租户管理员（或平台超管）可写。
+     *
+     * <p>用角色判据而不是新增权限码：列配置弹窗是全站通用能力，
+     * 逐页面补权限码既容易漏，也会让「有页面配置权限但没该权限码」的管理员被误挡。</p>
+     */
+    @PostMapping("/global/{module}/{page}")
+    @SaCheckLogin
+    @Operation(summary = "保存租户级全局页面配置（仅管理员）")
+    public Result<Void> saveGlobalPageConfig(
+            @PathVariable String module,
+            @PathVariable String page,
+            @RequestBody Map<String, String> body) {
+        long userId = StpUtil.getLoginIdAsLong();
+        if (!adminRoleGuard.isTenantAdmin(userId) && !adminRoleGuard.isPlatformSuperAdmin(userId)) {
+            return Result.fail("仅租户管理员可保存全局配置");
+        }
+        String value = body.get("value");
+        if (value == null) {
+            return Result.fail("value 不能为空");
+        }
+        upsert(buildGlobalKey(module, page), value);
+        return Result.ok();
+    }
+
+    /** 按「租户 + key」更新或插入；并发产生重复行时先清理，避免 selectOne 抛 TooManyResults。 */
+    private void upsert(String key, String value) {
         LambdaQueryWrapper<SysProjectConfig> wrapper = new LambdaQueryWrapper<SysProjectConfig>()
                 .eq(SysProjectConfig::getTenantId, scopedTenantId())
                 .eq(SysProjectConfig::getConfigKey, key)
                 .eq(SysProjectConfig::getDeleted, 0)
                 .orderByAsc(SysProjectConfig::getId);
         List<SysProjectConfig> list = configMapper.selectList(wrapper);
-        // 并发写入可能产生重复记录，此处清理多余记录避免 selectOne 抛 TooManyResultsException
         if (list.size() > 1) {
             for (int i = 1; i < list.size(); i++) {
                 configMapper.deleteById(list.get(i).getId());
             }
         }
 
-        SysProjectConfig config;
         if (!list.isEmpty()) {
-            config = list.get(0);
+            SysProjectConfig config = list.get(0);
             config.setConfigValue(value);
             config.setUpdateTime(LocalDateTime.now());
             configMapper.updateById(config);
         } else {
-            config = new SysProjectConfig();
+            SysProjectConfig config = new SysProjectConfig();
             // 会话租户（**不是**常量 1）；MetaObjectHandler 只在 tenantId 为 null 时兜底，
             // 这里显式写死来源，避免"看起来是自动填的、实际是别人填的"
             config.setTenantId(scopedTenantId());
             config.setConfigKey(key);
             config.setConfigValue(value);
             config.setConfigType("json");
-            config.setConfigGroup("user_page_config");
+            config.setConfigGroup(key.startsWith("page_config_global:") ? "global_page_config" : "user_page_config");
             config.setStatus(0);
             config.setCreateTime(LocalDateTime.now());
             config.setUpdateTime(LocalDateTime.now());
             configMapper.insert(config);
         }
-
-        return Result.ok();
     }
 
     private static String buildKey(String module, String page, long userId) {
         return "user_page_config:" + module + ":" + page + ":" + userId;
+    }
+
+    private static String buildGlobalKey(String module, String page) {
+        return "page_config_global:" + module + ":" + page;
     }
 
     /**

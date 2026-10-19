@@ -193,7 +193,9 @@ class TenantSyncOrchestrator:
             "tenantId": config["tenant_id"],
             "sourceType": config["source_type"],
             "syncType": sync_type,
-            "success": all(r.status != "failed" for r in results.values()) if results else False,
+            # `partial` 不能算成功：它表示有失败行（含业务表写入失败）。
+            # 原先只排除 `failed`，导致「业务表 0 成功 1 失败」的批次在任务状态里仍是 success。
+            "success": all(r.status == "success" for r in results.values()) if results else False,
             "results": {bt: r.to_dict() for bt, r in results.items()},
             # 基础资料的同步结果一并回传（前端可据此告知"资料先同步了多少"）
             "master": master_result,

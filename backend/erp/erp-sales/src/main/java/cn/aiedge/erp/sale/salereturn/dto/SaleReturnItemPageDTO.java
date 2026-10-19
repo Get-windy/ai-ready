@@ -271,6 +271,30 @@ public class SaleReturnItemPageDTO {
     /** 小单位单价 */
     private BigDecimal smallUnitPrice;
 
+    /** 退货货位库存（ql361 returnstockqty） */
+    private BigDecimal returnStockQuantity;
+
+    /** 实物库存（ql361 real_qty，来源 Stock 主数据） */
+    private BigDecimal physicalStock;
+
+    /** 税率(%) */
+    private BigDecimal taxRate;
+
+    /** 税额 */
+    private BigDecimal taxAmount;
+
+    /** 税后单价 */
+    private BigDecimal unitPriceWithTax;
+
+    /** 价税合计 */
+    private BigDecimal amountWithTax;
+
+    /** 浮动单位 */
+    private String floatUnit;
+
+    /** 浮动数量 */
+    private BigDecimal floatQuantity;
+
     /** 折扣率 */
     private BigDecimal discountRate;
 
@@ -306,6 +330,18 @@ public class SaleReturnItemPageDTO {
 
     /** 兑换积分 */
     private BigDecimal exchangePoints;
+
+    /** 产生积分（ql361 score） */
+    private BigDecimal memberGeneratedPoints;
+
+    /** 使用积分（ql361 usedscore） */
+    private BigDecimal memberUsedPoints;
+
+    /** 口味（ql361 deal1name，来源商品主数据） */
+    private String deal1Name;
+
+    /** 型号/第二属性（ql361 deal2name，来源商品主数据） */
+    private String deal2Name;
 
     // ── 价格等级（8 个标准产品价格等级） ──
     private BigDecimal priceLevel1;

@@ -27,7 +27,7 @@
           </a-space>
           <span class="hint">匹配优先级：承运商+区域 &gt; 承运商 &gt; 区域 &gt; 通用；同级按优先级降序</span>
         </div>
-        <a-table :data-source="rules" :columns="ruleColumns" :pagination="false" row-key="id" size="small" bordered>
+        <ColumnConfigTable :data-source="rules" :column-defs="ruleColumns" storage-key="dispatch-freight-rule-columns" :min-rows="0" :pagination="false" row-key="id" size="small" bordered>
           <template #bodyCell="{ column, record }">
             <template v-if="column.key === 'carrier'">{{ record.carrierName || '通用' }}</template>
             <template v-else-if="column.key === 'range'">
@@ -43,7 +43,7 @@
               </a-space>
             </template>
           </template>
-        </a-table>
+        </ColumnConfigTable>
       </a-tab-pane>
 
       <!-- ═══ ② 运费对账 ═══ -->
@@ -79,9 +79,11 @@
             </a-card>
           </a-col>
         </a-row>
-        <a-table
+        <ColumnConfigTable
           :data-source="rec.details || []"
-          :columns="recColumns"
+          :column-defs="recColumns"
+          storage-key="dispatch-freight-detail-columns"
+          :min-rows="0"
           :pagination="{ pageSize: 20 }"
           row-key="packageId"
           size="small"
@@ -112,7 +114,7 @@
               </a-tag>
             </template>
           </template>
-        </a-table>
+        </ColumnConfigTable>
       </a-tab-pane>
 
       <!-- ═══ ③ 发货通知（ASN）═══ -->
@@ -128,7 +130,7 @@
             {{ notifyConfigured ? '已配置回调地址（erp.shipment.asn.callback-url）' : '未配置回调地址：通知只落台账，配置后点「发送」即可推送' }}
           </span>
         </div>
-        <a-table :data-source="notifies" :columns="notifyColumns" :pagination="{ pageSize: 20 }" row-key="id" size="small" bordered>
+        <ColumnConfigTable :data-source="notifies" :column-defs="notifyColumns" storage-key="dispatch-freight-notify-columns" :min-rows="0" :pagination="{ pageSize: 20 }" row-key="id" size="small" bordered>
           <template #bodyCell="{ column, record }">
             <template v-if="column.key === 'status'">
               <a-tag :color="NOTIFY_STATUS[record.status]?.color">{{ NOTIFY_STATUS[record.status]?.label || '-' }}</a-tag>
@@ -137,7 +139,7 @@
               <a-button type="link" size="small" :disabled="record.status === 1" @click="sendOne(record)">发送</a-button>
             </template>
           </template>
-        </a-table>
+        </ColumnConfigTable>
       </a-tab-pane>
     </a-tabs>
 
@@ -179,6 +181,7 @@ import { ref, reactive, onMounted } from 'vue'
 import { message, Modal } from 'ant-design-vue'
 import dayjs from 'dayjs'
 import PageContainer from '@/components/PageContainer/PageContainer.vue'
+import ColumnConfigTable from '@/components/ColumnConfigTable/index.vue'
 import { saleLogisticsApi } from '@/api/erp'
 import { partnerApi } from '@/api/erp/partner'
 

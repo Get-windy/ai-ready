@@ -402,6 +402,7 @@ const {
       deptName: fd.deptName || undefined,
       creatorName: currentUserName.value || fd.creatorName || undefined,
       summary: fd.summary || undefined,
+      attachment: fd.attachment || undefined,
       remark: fd.remark || undefined,
       totalAmount,
       items,
@@ -413,7 +414,7 @@ const {
 if (!formData.date) formData.date = new Date().toISOString().slice(0, 10)
 for (const key of [
   'docNo', 'directionName', 'partnerType', 'partnerName', 'partnerCode', 'handlerName', 'deptName',
-  'summary', 'remark', 'createTime', 'creatorName', 'bookkeepingTime', 'printCount',
+  'summary', 'attachment', 'remark', 'createTime', 'creatorName', 'bookkeepingTime', 'printCount',
   'defaultHandlerId', 'printTemplate', 'printPaperSize',
 ]) {
   if (formData[key] === undefined) formData[key] = ''

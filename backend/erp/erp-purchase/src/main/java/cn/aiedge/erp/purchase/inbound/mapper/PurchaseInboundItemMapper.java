@@ -12,7 +12,25 @@ import java.util.List;
 @Mapper
 public interface PurchaseInboundItemMapper extends BaseMapper<PurchaseInboundItem> {
 
-    @Select("SELECT * FROM erp_purchase_inbound_item WHERE inbound_id = #{inboundId} AND deleted = 0 ORDER BY line_no ASC")
+    /**
+     * ql361 主数据列按行联表展示，不落明细快照：
+     * 口味 ← erp_product.taste；实物/可用/账面库存 ← erp_stock；仓库名 ← 表头仓库。
+     */
+    @Select("SELECT i.*, "
+            + "       p.taste AS flavor, "
+            + "       s.quantity AS actual_stock, "
+            + "       s.available_quantity AS available_stock, "
+            + "       s.available_quantity AS available_stock_converted, "
+            + "       s.quantity AS book_stock, "
+            + "       h.warehouse_name AS warehouse_name "
+            + "FROM erp_purchase_inbound_item i "
+            + "LEFT JOIN erp_purchase_inbound h ON h.id = i.inbound_id AND h.deleted = 0 "
+            + "LEFT JOIN erp_product p ON p.id = i.product_id AND p.deleted = 0 "
+            + "LEFT JOIN erp_stock s ON s.product_id = i.product_id "
+            + "     AND s.warehouse_id = h.warehouse_id "
+            + "     AND s.tenant_id = i.tenant_id AND s.deleted = 0 "
+            + "WHERE i.inbound_id = #{inboundId} AND i.deleted = 0 "
+            + "ORDER BY i.line_no ASC")
     List<PurchaseInboundItem> selectByInboundId(@Param("inboundId") Long inboundId);
 
     @Select("SELECT SUM(inbound_quantity) FROM erp_purchase_inbound_item WHERE inbound_id = #{inboundId} AND deleted = 0")

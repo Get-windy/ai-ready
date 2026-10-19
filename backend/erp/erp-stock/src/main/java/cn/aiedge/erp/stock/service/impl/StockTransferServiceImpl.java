@@ -12,6 +12,7 @@ import cn.aiedge.erp.stock.entity.Stock;
 import cn.aiedge.erp.stock.entity.StockTransfer;
 import cn.aiedge.erp.stock.entity.StockTransferItem;
 import cn.aiedge.erp.stock.enums.StockTransferStatus;
+import cn.aiedge.erp.stock.mapper.ProductMapper;
 import cn.aiedge.erp.stock.mapper.StockMapper;
 import cn.aiedge.erp.stock.mapper.StockTransferItemMapper;
 import cn.aiedge.erp.stock.mapper.StockTransferMapper;
@@ -44,6 +45,9 @@ public class StockTransferServiceImpl extends ServiceImpl<StockTransferMapper, S
 
     @Autowired
     private StockTransferItemMapper stockTransferItemMapper;
+
+    @Autowired
+    private ProductMapper productMapper;
 
     /** 库存行只读访问（取调出仓移动加权单价 + 调出前数量校验）；写一律走事件通道。 */
     @Autowired
@@ -139,6 +143,8 @@ public class StockTransferServiceImpl extends ServiceImpl<StockTransferMapper, S
                 .orderByDesc(StockTransferItem::getCreateTime).orderByDesc(StockTransferItem::getId);
         Page<StockTransferItem> itemPage = stockTransferItemMapper.selectPage(
                 new Page<>(q.getPageNum(), q.getPageSize()), itemWrapper);
+        // 口味来自商品主数据，不落明细快照
+        fillTaste(itemPage.getRecords());
 
         // 3. 批量补齐单据级字段
         List<Long> pageDocIds = itemPage.getRecords().stream()
@@ -567,11 +573,25 @@ public class StockTransferServiceImpl extends ServiceImpl<StockTransferMapper, S
 
     @Override
     public List<StockTransferItem> getItems(Long transferId) {
-        return stockTransferItemMapper.selectList(
+        List<StockTransferItem> items = stockTransferItemMapper.selectList(
                 new LambdaQueryWrapper<StockTransferItem>()
                         .eq(StockTransferItem::getTransferId, transferId)
                         .orderByAsc(StockTransferItem::getLineNo)
         );
+        fillTaste(items);
+        return items;
+    }
+
+    /** 口味来自 erp_product.taste，联表补齐到瞬态字段，避免明细表重复落快照。 */
+    private void fillTaste(List<StockTransferItem> items) {
+        if (items == null || items.isEmpty()) return;
+        List<Long> ids = items.stream().map(StockTransferItem::getProductId)
+                .filter(Objects::nonNull).distinct().collect(Collectors.toList());
+        if (ids.isEmpty()) return;
+        Map<Long, String> tasteMap = productMapper.selectByIds(ids).stream()
+                .filter(p -> p.getId() != null && p.getTaste() != null)
+                .collect(Collectors.toMap(Product::getId, Product::getTaste, (a, b) -> a));
+        items.forEach(it -> it.setTaste(tasteMap.get(it.getProductId())));
     }
 
     @Override

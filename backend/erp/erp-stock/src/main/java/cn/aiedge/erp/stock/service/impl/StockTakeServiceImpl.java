@@ -115,6 +115,8 @@ public class StockTakeServiceImpl extends ServiceImpl<StockTakeMapper, StockTake
                 .orderByDesc(StockTakeItem::getCreateTime).orderByDesc(StockTakeItem::getId);
         Page<StockTakeItem> itemPage = stockTakeItemMapper.selectPage(
                 new Page<>(query.getPageNum(), query.getPageSize()), itemWrapper);
+        // 口味来自商品主数据，不落明细快照
+        fillTaste(itemPage.getRecords());
 
         List<Long> pageDocIds = itemPage.getRecords().stream()
                 .map(StockTakeItem::getStockTakeId).distinct().collect(Collectors.toList());
@@ -165,9 +167,23 @@ public class StockTakeServiceImpl extends ServiceImpl<StockTakeMapper, StockTake
 
     @Override
     public List<StockTakeItem> getItems(Long stockTakeId) {
-        return stockTakeItemMapper.selectList(
+        List<StockTakeItem> items = stockTakeItemMapper.selectList(
                 new LambdaQueryWrapper<StockTakeItem>().eq(StockTakeItem::getStockTakeId, stockTakeId)
                         .orderByAsc(StockTakeItem::getCreateTime).orderByAsc(StockTakeItem::getId));
+        fillTaste(items);
+        return items;
+    }
+
+    /** 口味来自 erp_product.taste，联表补齐到瞬态字段，避免明细表重复落快照。 */
+    private void fillTaste(List<StockTakeItem> items) {
+        if (items == null || items.isEmpty()) return;
+        List<Long> ids = items.stream().map(StockTakeItem::getProductId)
+                .filter(java.util.Objects::nonNull).distinct().collect(Collectors.toList());
+        if (ids.isEmpty()) return;
+        java.util.Map<Long, String> tasteMap = productMapper.selectByIds(ids).stream()
+                .filter(p -> p.getId() != null && p.getTaste() != null)
+                .collect(Collectors.toMap(Product::getId, Product::getTaste, (a, b) -> a));
+        items.forEach(it -> it.setTaste(tasteMap.get(it.getProductId())));
     }
 
     @Override

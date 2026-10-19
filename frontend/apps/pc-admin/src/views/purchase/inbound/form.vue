@@ -622,11 +622,15 @@ const {
           costPrice: d.costPrice || d.unitCost || 0,
           costAmount: ((d.orderQuantity ?? d.quantity ?? 0) || 0) * (d.costPrice || d.unitCost || 0),
           batchNo: d.batchNo || '',
+          batchCode: d.batchCode || '',
           productionDate: d.productionDate || '',
           expiryDate: d.validityDate || d.expiryDate || '',
           shelfLife: d.shelfLife || '',
-          location: d.location || '',
+          location: d.location || d.warehouseLocationCode || '',
           orderItemId: d.orderItemId || undefined,
+          // 后端字段 → 表单列口径
+          favorableUnitPrice: d.discountedUnitPrice ?? d.favorableUnitPrice ?? 0,
+          favorableAmount: d.discountedAmount ?? d.favorableAmount ?? 0,
         })),
       }
     },
@@ -711,20 +715,67 @@ const {
       productName: p.productName,
       productSpec: p.specification,
       productUnit: p.unit,
+      image: p.image || p.imageUrl || undefined,
+      barcode: p.barcode || undefined,
+      model: p.model || undefined,
+      origin: p.origin || undefined,
+      brand: p.brand || undefined,
       orderItemId: p.orderItemId || undefined,
       orderQuantity: p.quantity,
       inboundQuantity: p.inboundQuantity ?? p.quantity,
+      conversionRelation: p.conversionRelation || undefined,
+      pieceQuantity: p.pieceQuantity ?? undefined,
+      bigPack: p.bigPack ?? undefined,
+      midPack: p.midPack ?? undefined,
+      smallPack: p.smallPack ?? undefined,
+      latestPurchaseDate: p.latestPurchaseDate || undefined,
+      retailPrice: p.retailPrice ?? undefined,
+      wholesalePrice: p.wholesalePrice ?? undefined,
       unitPrice: p.unitPrice,
-      unitCost: p.costPrice,
+      unitCost: p.costPrice ?? p.unitCost,
       taxRate: p.taxRate,
+      batchCode: p.batchCode || undefined,
       batchNo: p.batchNo || undefined,
       productionDate: p.productionDate || undefined,
       validityDate: p.expiryDate || undefined,
       shelfLife: p.shelfLife || undefined,
-      location: p.location || undefined,
-      weight: p.weight || 0,
+      // 复用既有 warehouse_location_code 列，避免货位列在明细表重复落一份
+      warehouseLocationCode: p.location || undefined,
+      // ql361 小单位 / 浮动单位 / 成本与折扣
+      smallUnit: p.smallUnit || undefined,
+      smallUnitPrice: p.smallUnitPrice ?? undefined,
+      smallUnitQuantity: p.smallUnitQuantity ?? undefined,
+      costAmount: p.costAmount ?? undefined,
+      floatUnit: p.floatUnit || undefined,
+      floatQuantity: p.floatQuantity ?? undefined,
+      discountPercent: p.discountPercent ?? undefined,
+      discountUnitPrice: p.discountUnitPrice ?? undefined,
+      discountLineAmount: p.discountLineAmount ?? undefined,
+      discountRate: p.discountRate ?? undefined,
+      discountedUnitPrice: p.favorableUnitPrice ?? p.discountedUnitPrice ?? undefined,
+      discountedAmount: p.favorableAmount ?? p.discountedAmount ?? undefined,
       volume: p.volume || 0,
+      weight: p.weight || 0,
       gift: p.gift || false,
+      // ql361 价格等级与单据自定义字段
+      restaurant: p.restaurant || false,
+      canteen: p.canteen || false,
+      outRestaurant: p.outRestaurant || false,
+      vipSelf: p.vipSelf || false,
+      largeGroup: p.largeGroup || false,
+      vipLevel1: p.vipLevel1 || false,
+      vipLevel2: p.vipLevel2 || false,
+      specialCustomer: p.specialCustomer || false,
+      customField1: p.customField1 ?? undefined,
+      customField2: p.customField2 ?? undefined,
+      customField3: p.customField3 ?? undefined,
+      customField4: p.customField4 || undefined,
+      customField5: p.customField5 || undefined,
+      customField6: p.customField6 ?? undefined,
+      customField7: p.customField7 ?? undefined,
+      customField8: p.customField8 ?? undefined,
+      customField9: p.customField9 ?? undefined,
+      customField10: p.customField10 ?? undefined,
       remark: p.remark || undefined,
     })),
   }),
@@ -1030,68 +1081,99 @@ const footerConfig = computed<BillFooterConfig>(() => ({
 const detailColumns = computed<DetailColumnConfig[]>(() => [
   // ── 固定列 ──
   { key: 'rowNo', title: '', type: 'rowNo', width: 40, fixed: 'left' },
-  { key: 'action', title: '操作', type: 'action', slotName: 'actionCell', width: 60, fixed: 'left' },
+  { key: 'action', title: '操作', type: 'action', slotName: 'actionCell', width: 68, fixed: 'left' },
+  // ql361 sfullname：仓库按行展示（取表头仓库）
+  { key: 'warehouseName', title: '仓库', type: 'input', width: 80, readonly: true },
 
   // ── 商品信息 ──
   { key: 'image', title: '图片', type: 'slot', slotName: 'imageCell', width: 60, align: 'center', defaultHidden: true },
-  { key: 'productId', title: '商品名称', type: 'select', width: 220, options: optionRefs.products.map((p: any) => ({ value: p.id, label: p.name })) },
-  { key: 'itemCode', title: '货号', type: 'input', width: 100 },
-  { key: 'barcode', title: '条码', type: 'input', width: 120 },
-  { key: 'specification', title: '规格', type: 'input', width: 100 },
-  { key: 'model', title: '型号', type: 'input', width: 100, defaultHidden: true },
-  { key: 'origin', title: '产地', type: 'input', width: 100, defaultHidden: true },
-  { key: 'brand', title: '品牌', type: 'input', width: 100, defaultHidden: true },
+  { key: 'productId', title: '商品名称', type: 'select', width: 200, options: optionRefs.products.map((p: any) => ({ value: p.id, label: p.name })) },
+  { key: 'itemCode', title: '货号', type: 'input', width: 120 },
+  // ql361 deal1name：口味取商品主数据 erp_product.taste（不落明细快照）
+  { key: 'flavor', title: '口味', type: 'input', width: 50, readonly: true },
+  // 型号排在条码之前，对齐 ql361 的列顺序（deal2name 在 barcode 之前）
+  { key: 'model', title: '型号', type: 'input', width: 50 },
+  { key: 'barcode', title: '条码', type: 'input', width: 130 },
+  { key: 'specification', title: '规格', type: 'input', width: 50, defaultHidden: true },
+  { key: 'origin', title: '产地', type: 'input', width: 50, defaultHidden: true },
+  { key: 'brand', title: '品牌', type: 'input', width: 50, defaultHidden: true },
 
-  // ── 单位 ──
-  { key: 'unit', title: '计价单位', type: 'input', width: 80 },
-  { key: 'smallUnit', title: '小单位', type: 'input', width: 70, defaultHidden: true },
-  { key: 'smallUnitPrice', title: '小单位单价', type: 'number', width: 100, precision: 2, defaultHidden: true },
-  { key: 'smallUnitQuantity', title: '小单位数量', type: 'number', width: 100, precision: 2, defaultHidden: true },
-
-  // ── 批次/生产日期/保质期（入库时必须） ──
-  { key: 'batchNo', title: '批次号', type: 'input', width: 120, placeholder: '请输入批次号' },
-  { key: 'batchCode', title: '批次条码', type: 'input', width: 120, defaultHidden: true },
-  { key: 'productionDate', title: '生产日期', type: 'date', width: 110 },
-  { key: 'expiryDate', title: '到期日期', type: 'date', width: 110 },
-  { key: 'shelfLife', title: '保质期(天)', type: 'input', width: 100 },
-
-  // ── 货位 ──
+  // ── 货位（ql361 gpcode 位于计价单位之前） ──
   { key: 'location', title: '货位', type: 'input', width: 100, placeholder: '如A-01-01' },
 
+  // ── 单位 ──
+  { key: 'unit', title: '计价单位', type: 'input', width: 60 },
+  // 小单位三列按 ql361 顺序后移到金额之后
+
   // ── 库存 ──
-  { key: 'availableStock', title: '可用库存', type: 'number', width: 100, precision: 2, readonly: true },
-  { key: 'availableStockConverted', title: '可用库存换算结果', type: 'number', width: 140, precision: 2, readonly: true, defaultHidden: true },
-  { key: 'bookStock', title: '账面库存', type: 'number', width: 100, precision: 2, readonly: true, defaultHidden: true },
+  { key: 'availableStock', title: '可用库存', type: 'number', width: 90, precision: 2, readonly: true },
+  { key: 'availableStockConverted', title: '可用库存换算结果', type: 'number', width: 150, precision: 2, readonly: true, defaultHidden: true },
+  // ql361 real_qty：实物库存取 erp_stock.quantity（不落明细快照）
+  { key: 'actualStock', title: '实物库存', type: 'number', width: 80, precision: 2, readonly: true, defaultHidden: true },
+  { key: 'bookStock', title: '账面库存', type: 'number', width: 90, precision: 2, readonly: true, defaultHidden: true },
+
+  // ── 批次/生产日期/保质期（入库时必须） ──
+  // 批次条码在批次号之前，对齐 ql361（batchbarcode → batchno）；
+  // 本系统「批次号」是实际录入列，保持可见可编辑，不套用 ql361 batchnoview 的 hidden
+  { key: 'batchCode', title: '批次条码', type: 'input', width: 80 },
+  { key: 'batchNo', title: '批次号', type: 'input', width: 65, placeholder: '请输入批次号' },
+  { key: 'productionDate', title: '生产日期', type: 'date', width: 100 },
+  { key: 'shelfLife', title: '保质期(天)', type: 'input', width: 65 },
+  { key: 'expiryDate', title: '到期日期', type: 'date', width: 100 },
 
   // ── 数量/包装 ──
-  { key: 'quantity', title: '入库数量', type: 'number', width: 100, precision: 2 },
-  { key: 'conversionRelation', title: '换算关系', type: 'input', width: 100 },
-  { key: 'pieceQuantity', title: '件散数量', type: 'number', width: 90, precision: 2 },
-  { key: 'bigPack', title: '大包装', type: 'number', width: 80 },
-  { key: 'midPack', title: '中包装', type: 'number', width: 80 },
-  { key: 'smallPack', title: '小包装', type: 'number', width: 80 },
+  { key: 'quantity', title: '入库数量', type: 'number', width: 60, precision: 2 },
+  { key: 'conversionRelation', title: '换算关系', type: 'input', width: 130 },
+  { key: 'pieceQuantity', title: '件散数量', type: 'number', width: 115, precision: 2 },
+  { key: 'bigPack', title: '大包装', type: 'number', width: 75 },
+  { key: 'midPack', title: '中包装', type: 'number', width: 75 },
+  { key: 'smallPack', title: '小包装', type: 'number', width: 75 },
 
   // ── 价格 ──
-  { key: 'unitPrice', title: '单价', type: 'number', width: 100, precision: 2 },
-  { key: 'amount', title: '金额', type: 'number', width: 110, precision: 2, readonly: true },
-  { key: 'discountPercent', title: '优惠折扣(%)', type: 'number', width: 110, precision: 2, defaultHidden: true },
-  { key: 'favorableUnitPrice', title: '惠后单价', type: 'number', width: 100, precision: 2, defaultHidden: true },
-  { key: 'favorableAmount', title: '优惠后金额', type: 'number', width: 110, precision: 2, readonly: true, defaultHidden: true },
-  { key: 'taxRate', title: '税率%', type: 'number', width: 80, precision: 1, min: 0, max: 100 },
-  { key: 'costPrice', title: '成本单价', type: 'number', width: 100, precision: 2 },
-  { key: 'costAmount', title: '成本金额', type: 'number', width: 100, precision: 2, readonly: true },
   { key: 'latestPurchaseDate', title: '最近采购日期', type: 'date', width: 120, readonly: true, defaultHidden: true },
-  { key: 'retailPrice', title: '零售价', type: 'number', width: 90, precision: 2, defaultHidden: true },
-  { key: 'wholesalePrice', title: '批发价', type: 'number', width: 90, precision: 2, defaultHidden: true },
+  { key: 'retailPrice', title: '零售价', type: 'number', width: 80, precision: 2, defaultHidden: true },
+  { key: 'wholesalePrice', title: '批发价', type: 'number', width: 80, precision: 2, defaultHidden: true },
+  { key: 'unitPrice', title: '单价', type: 'number', width: 80, precision: 2 },
+  { key: 'amount', title: '金额', type: 'number', width: 80, precision: 2, readonly: true },
+  // 小单位三列按 ql361 顺序位于金额之后，默认隐藏
+  { key: 'smallUnit', title: '小单位', type: 'input', width: 65, defaultHidden: true },
+  { key: 'smallUnitPrice', title: '小单位单价', type: 'number', width: 105, precision: 2, defaultHidden: true },
+  { key: 'smallUnitQuantity', title: '小单位数量', type: 'number', width: 105, precision: 2, defaultHidden: true },
+  // ql361 floatufullname / floatqty：浮动单位与浮动数量按行快照
+  { key: 'floatUnit', title: '浮动单位', type: 'input', width: 70, defaultHidden: true },
+  { key: 'floatQuantity', title: '浮动数量', type: 'number', width: 80, precision: 2, defaultHidden: true },
+  { key: 'costPrice', title: '成本单价', type: 'number', width: 100, precision: 2, defaultHidden: true },
+  { key: 'costAmount', title: '成本金额', type: 'number', width: 100, precision: 2, readonly: true, defaultHidden: true },
+  // ql361 discount / mdiscountprice1 / discountmoney1：折扣与折后价
+  { key: 'discountPercent', title: '折扣(%)', type: 'number', width: 70, precision: 2, defaultHidden: true },
+  { key: 'discountUnitPrice', title: '折后单价', type: 'number', width: 80, precision: 2, defaultHidden: true },
+  { key: 'discountLineAmount', title: '折后金额', type: 'number', width: 80, precision: 2, readonly: true, defaultHidden: true },
+  // ql361 discountcut / mdiscountprice / discountmoney：优惠折扣与惠后价
+  { key: 'discountRate', title: '优惠折扣(%)', type: 'number', width: 100, precision: 2, defaultHidden: true },
+  { key: 'favorableUnitPrice', title: '惠后单价', type: 'number', width: 90, precision: 2, defaultHidden: true },
+  { key: 'favorableAmount', title: '优惠后金额', type: 'number', width: 105, precision: 2, readonly: true, defaultHidden: true },
+  { key: 'taxRate', title: '税率%', type: 'number', width: 70, precision: 1, min: 0, max: 100, defaultHidden: true },
+  { key: 'unitPriceWithTax', title: '税后单价', type: 'number', width: 80, precision: 2, readonly: true, defaultHidden: true },
+  { key: 'taxAmount', title: '税额', type: 'number', width: 50, precision: 2, readonly: true, defaultHidden: true },
+  { key: 'lineTotal', title: '价税合计', type: 'number', width: 80, precision: 2, readonly: true, defaultHidden: true },
 
   // ── 物理属性 ──
-  { key: 'weight', title: '重量(kg)', type: 'number', width: 90, precision: 4, defaultHidden: true },
   { key: 'volume', title: '体积(m³)', type: 'number', width: 90, precision: 4, defaultHidden: true },
-  { key: 'gift', title: '赠品', type: 'checkbox', width: 60 },
+  { key: 'weight', title: '重量(kg)', type: 'number', width: 90, precision: 4, defaultHidden: true },
+  { key: 'gift', title: '赠品', type: 'checkbox', width: 50 },
 
-  // ── 质检（显示用） ──
-  { key: 'qualityStatus', title: '质检状态', type: 'input', width: 80, readonly: true, defaultHidden: true },
-  { key: 'qualityNote', title: '质检说明', type: 'input', width: 120, readonly: true, defaultHidden: true },
+  // ── 备注 ──
+  { key: 'remark', title: '备注', type: 'input', width: 130 },
+
+  // ── 价格等级（标准化产品价格等级，默认隐藏） ──
+  { key: 'restaurant', title: '餐饮店', type: 'checkbox', width: 82, defaultHidden: true },
+  { key: 'canteen', title: '食堂团餐', type: 'checkbox', width: 82, defaultHidden: true },
+  { key: 'outRestaurant', title: '外围餐饮店', type: 'checkbox', width: 82, defaultHidden: true },
+  { key: 'vipSelf', title: '自助vip', type: 'checkbox', width: 82, defaultHidden: true },
+  { key: 'largeGroup', title: '大团餐', type: 'checkbox', width: 82, defaultHidden: true },
+  { key: 'vipLevel1', title: '重点|vip01', type: 'checkbox', width: 82, defaultHidden: true },
+  { key: 'vipLevel2', title: '连锁|vip', type: 'checkbox', width: 82, defaultHidden: true },
+  { key: 'specialCustomer', title: '特价客户', type: 'checkbox', width: 82, defaultHidden: true },
 
   // ── 单据自定义字段 ──
   { key: 'customField1', title: '单据自定义1(数字)', type: 'number', width: 140, precision: 2, defaultHidden: true },
@@ -1105,18 +1187,9 @@ const detailColumns = computed<DetailColumnConfig[]>(() => [
   { key: 'customField9', title: '单据自定义9(职员)', type: 'input', width: 140, defaultHidden: true },
   { key: 'customField10', title: '单据自定义10(部门)', type: 'input', width: 140, defaultHidden: true },
 
-  // ── 价格等级（标准化产品价格等级，默认隐藏） ──
-  { key: 'restaurant', title: '餐饮店', type: 'checkbox', width: 70, defaultHidden: true },
-  { key: 'canteen', title: '食堂团餐', type: 'checkbox', width: 80, defaultHidden: true },
-  { key: 'outRestaurant', title: '外围餐饮店', type: 'checkbox', width: 90, defaultHidden: true },
-  { key: 'vipSelf', title: '自助vip', type: 'checkbox', width: 80, defaultHidden: true },
-  { key: 'largeGroup', title: '大团餐', type: 'checkbox', width: 80, defaultHidden: true },
-  { key: 'vipLevel1', title: '重点|vip01', type: 'checkbox', width: 90, defaultHidden: true },
-  { key: 'vipLevel2', title: '连锁|vip', type: 'checkbox', width: 80, defaultHidden: true },
-  { key: 'specialCustomer', title: '特价客户', type: 'checkbox', width: 90, defaultHidden: true },
-
-  // ── 备注 ──
-  { key: 'remark', title: '备注', type: 'input', width: 150 },
+  // ── 质检（本系统额外字段，置于末尾） ──
+  { key: 'qualityStatus', title: '质检状态', type: 'input', width: 80, readonly: true, defaultHidden: true },
+  { key: 'qualityNote', title: '质检说明', type: 'input', width: 120, readonly: true, defaultHidden: true },
 ])
 
 const tableSummaryColumns = computed(() => [
@@ -1149,6 +1222,7 @@ function handleCellChange(record: any, fieldKey: string, value: any) {
       record.smallUnit = p.smallUnit || ''
       record.brand = p.brand || ''
       record.origin = p.origin || ''
+      record.flavor = p.taste || p.flavor || ''
       record.unitPrice = p.purchasePrice || p.price || 0
       record.costPrice = p.costPrice || 0
       record.amount = (record.quantity || 0) * (record.unitPrice || 0)
@@ -1161,6 +1235,12 @@ function handleCellChange(record: any, fieldKey: string, value: any) {
   }
   if (['quantity', 'costPrice'].includes(fieldKey)) {
     record.costAmount = (record.quantity || 0) * (record.costPrice || 0)
+  }
+  if (fieldKey === 'discountPercent' && record.unitPrice) {
+    // ql361 折扣(%)：折后单价 / 折后金额
+    const rate = record.discountPercent || 0
+    record.discountUnitPrice = record.unitPrice * (1 - rate / 100)
+    record.discountLineAmount = (record.quantity || 0) * (record.discountUnitPrice || 0)
   }
 }
 

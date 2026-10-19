@@ -24,6 +24,7 @@ public class StockTakeItemVO {
     private String origin;
     private String brand;
     private String region;
+    private String taste;
     private String location;
     private String image;
     private BigDecimal stockQuantity;
@@ -37,6 +38,7 @@ public class StockTakeItemVO {
     private String shelfLife;
     private LocalDate expiryDate;
     private String batchCode;
+    private String batchNo;
     private BigDecimal bigPack;
     private BigDecimal midPack;
     private BigDecimal smallPack;
@@ -44,6 +46,10 @@ public class StockTakeItemVO {
     private BigDecimal costPrice;
     private BigDecimal diffConversionResult;
     private BigDecimal diffAmount;
+    private BigDecimal floatBookQuantity;
+    private String floatUnit;
+    private BigDecimal floatQuantity;
+    private BigDecimal floatDiffQuantity;
     private BigDecimal itemExtNum1;
     private BigDecimal itemExtNum2;
     private BigDecimal itemExtNum3;

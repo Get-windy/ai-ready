@@ -74,6 +74,12 @@ class AiReadyTargetAdapter(TargetAdapter):
         """创建同步引擎自有的表（sync_history 由 Java Flyway 建表，此处只建 sync_records）"""
         async with self._engine.begin() as conn:
             await conn.run_sync(SyncBase.metadata.create_all)
+            # create_all 不会给**已存在**的表补列：老库在这里补 mapped_status。
+            # 它是 repair 的安全基线（见 core/repair.py），缺列时 repair 无法判断
+            # 本地状态是否已被审核改过，只能按“未验证”跳过。
+            await conn.execute(text(
+                "ALTER TABLE sync_records ADD COLUMN IF NOT EXISTS mapped_status INTEGER"
+            ))
         logger.info("同步存储初始化完成")
 
     def _get_session(self) -> AsyncSession:
@@ -103,6 +109,13 @@ class AiReadyTargetAdapter(TargetAdapter):
         failed = 0
         error_messages: List[str] = []
 
+        # 记下“本次同步会把 status 映射成什么”。repair 之后拿它做安全基线：
+        # 业务表 status 仍等于这个值 ⇒ 同步后没人动过，可以回写；
+        # 已被本地审核改过 ⇒ 不等，repair 跳过（见 core/repair.py）。
+        from adapters.mapping.ql361_mapping import BILL_TYPE_TABLE_MAPPING, translate_status
+        mapped_tables = BILL_TYPE_TABLE_MAPPING.get(bill_type)
+        main_table = mapped_tables[0] if mapped_tables else None
+
         async with self._get_session() as session:
             for record in records:
                 source_id = self._extract_source_id(record)
@@ -111,16 +124,27 @@ class AiReadyTargetAdapter(TargetAdapter):
                     error_messages.append(f"记录缺少标识字段（id/billid/...）: {_short(record)}")
                     continue
 
+                mapped_status: Optional[int] = None
+                if main_table:
+                    probe = dict(record)   # translate_status 会就地改写，别污染原始行
+                    translate_status(main_table, probe)
+                    value = probe.get("status")
+                    if isinstance(value, int) and not isinstance(value, bool):
+                        mapped_status = value
+
                 try:
                     await session.execute(
                         text("""
                             INSERT INTO sync_records
-                                (tenant_id, config_id, source_name, source_id, bill_type, sync_id, data, created_at, updated_at)
+                                (tenant_id, config_id, source_name, source_id, bill_type, sync_id,
+                                 data, mapped_status, created_at, updated_at)
                             VALUES
-                                (:tenant_id, :config_id, :source_name, :source_id, :bill_type, :sync_id, :data, NOW(), NOW())
+                                (:tenant_id, :config_id, :source_name, :source_id, :bill_type, :sync_id,
+                                 :data, :mapped_status, NOW(), NOW())
                             ON CONFLICT (tenant_id, source_name, source_id)
                             DO UPDATE SET
                                 data = EXCLUDED.data,
+                                mapped_status = EXCLUDED.mapped_status,
                                 bill_type = EXCLUDED.bill_type,
                                 config_id = EXCLUDED.config_id,
                                 sync_id = EXCLUDED.sync_id,
@@ -134,6 +158,7 @@ class AiReadyTargetAdapter(TargetAdapter):
                             "bill_type": bill_type,
                             "sync_id": sync_id,
                             "data": json.dumps(self._to_json(record), ensure_ascii=False),
+                            "mapped_status": mapped_status,
                         },
                     )
                     success += 1
@@ -798,6 +823,10 @@ class AiReadyTargetAdapter(TargetAdapter):
         # 取不到（目标表没有 ext_info 列，或行上没这个标记）⇒ None = 不知道来源。
         existing_source: Optional[str] = None
         key_cols: list = []
+        # 本次是靠"业务号 + 次级键为空"回退匹配到历史行的。这类行只写了业务号
+        # （source_id 还是 NULL，改造前同步的数据），UPDATE 时必须把次级键补回去，
+        # 否则下一次同步仍然匹配不上、又一次退化成 INSERT。
+        legacy_key_missing = False
 
         # 幂等键 = (tenant_id, 业务单号, source_id)：先查后写，不依赖目标表上是否建了唯一索引
         # （直接 ON CONFLICT 会因缺少对应唯一约束而整条失败，本仓业务表的唯一索引并不统一）。
@@ -835,6 +864,25 @@ class AiReadyTargetAdapter(TargetAdapter):
                     existing_id = int(found[0])
                     if has_ext and found[1]:
                         existing_source = str(found[1])
+                elif len(key_cols) > 1 and all(filtered.get(c) is not None for c in key_cols):
+                    # 兼容「历史行只写了业务号」：精确匹配（业务号 + source_id）落空，
+                    # 但同租户同业务号下有一行 source_id 为空 —— 它就是这张单的老行。
+                    # 不兼容的表现（2026-10-19 日志）：903 费用单 / 901 提现转款单
+                    # INSERT 撞上 uk_*_docno 唯一约束 ⇒ 业务表导入失败；而汇总只按
+                    # 「拉取条数」记成功，用户在同步历史里看不到这条丢单。
+                    secondary_null = " AND ".join(f"{c} IS NULL" for c in key_cols[1:])
+                    row = await session.execute(
+                        text(f"SELECT {'id, ext_info' if has_ext else 'id'} FROM {table} "
+                             f"WHERE {key_cols[0]} = :uk0 AND {secondary_null} "
+                             f"AND tenant_id = :tid LIMIT 1"),
+                        {"uk0": filtered.get(key_cols[0]), "tid": tenant_id},
+                    )
+                    found = row.first()
+                    if found is not None:
+                        existing_id = int(found[0])
+                        legacy_key_missing = True
+                        if has_ext and found[1]:
+                            existing_source = str(found[1])
 
         cols = list(filtered.keys())
         param_dict = {f"c{i}": filtered[c] for i, c in enumerate(cols)}
@@ -846,6 +894,10 @@ class AiReadyTargetAdapter(TargetAdapter):
             #    外键永久对不上（2026-09-28 实测：明细 order_id 全悬空、每次重跑 id 都变）。
             # 键列本身也排除（它们正是"匹配上的依据"，改了会把行挪到别的键下）。
             key_set = set(key_cols)
+            if legacy_key_missing:
+                # 历史行缺的次级键（source_id）正是本次要补的值，必须允许写回；
+                # 业务号（第一键）仍排除，避免把行挪到别的单号下。
+                key_set -= set(key_cols[1:])
             update_set = ", ".join(
                 f"{c} = :c{i}" for i, c in enumerate(cols)
                 if c not in key_set and c != "id"

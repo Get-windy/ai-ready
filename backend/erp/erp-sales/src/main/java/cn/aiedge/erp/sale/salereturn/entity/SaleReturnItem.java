@@ -55,6 +55,40 @@ public class SaleReturnItem {
 
     private BigDecimal taxRate;
 
+    // 税额/税后单价/价税合计（ql361 taxmoney/mtaxedprice/taxedmoney）
+    private BigDecimal taxAmount;
+
+    private BigDecimal unitPriceWithTax;
+
+    private BigDecimal amountWithTax;
+
+    /** 退货货位库存（ql361 returnstockqty） */
+    private BigDecimal returnStockQuantity;
+
+    /** 浮动单位（ql361 floatufullname） */
+    private String floatUnit;
+
+    /** 浮动数量（ql361 floatqty） */
+    private BigDecimal floatQuantity;
+
+    /** 产生积分（ql361 score，落 member_generated_points） */
+    private BigDecimal memberGeneratedPoints;
+
+    /** 使用积分（ql361 usedscore，落 member_used_points） */
+    private BigDecimal memberUsedPoints;
+
+    /** 实物库存（ql361 real_qty，来源 Stock 主数据，不落明细快照） */
+    @TableField(exist = false)
+    private BigDecimal physicalStock;
+
+    /** 口味（ql361 deal1name，来源商品主数据） */
+    @TableField(exist = false)
+    private String deal1Name;
+
+    /** 型号/第二属性（ql361 deal2name，来源商品主数据） */
+    @TableField(exist = false)
+    private String deal2Name;
+
     private String exchangeGift;
 
     private BigDecimal exchangePoints;

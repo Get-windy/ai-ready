@@ -40,6 +40,8 @@ public class SaleOrderItemDTO {
     private LocalDate productionDate;
     private LocalDate expiryDate;
     private String batchCode;
+    /** 批号（ql361 batchno，区别于批次条码） */
+    private String batchNumber;
 
     // ═══ 包装/数量 ═══
     private BigDecimal quantity;
@@ -139,4 +141,38 @@ public class SaleOrderItemDTO {
     private BigDecimal discountAmount;
     private BigDecimal taxRate;
     private BigDecimal shippedQuantity;
+
+    // ═══ ql361 补充字段（行快照） ═══
+    /** 已拣货数量 */
+    private BigDecimal pickedQuantity;
+    /** 已签收数量（ql361 finishedreceiveqty） */
+    private BigDecimal receivedQuantity;
+    /** 拒收数量（ql361 bizrejectmqty） */
+    private BigDecimal rejectedQuantity;
+    /** 箱号（ql361 boxno） */
+    private String boxNo;
+    /** 浮动单位（ql361 floatufullname） */
+    private String floatUnit;
+    /** 浮动数量（ql361 floatqty） */
+    private BigDecimal floatQuantity;
+    /** 费用商品（ql361 iscontractgoods） */
+    private Boolean isContractGoods;
+    /** 兑付金额（ql361 contractgoodsmoney） */
+    private BigDecimal contractGoodsAmount;
+
+    // ═══ 商品主数据透出字段（不落明细快照） ═══
+    /** 口味（ql361 deal1name，来源商品主数据） */
+    private String deal1Name;
+    /** 型号/第二属性（ql361 deal2name，来源商品主数据） */
+    private String deal2Name;
+    /** 商品自定义字段1（ql361 uf1，来源商品主数据） */
+    private String uf1;
+    /** 商品自定义字段2（ql361 uf2，来源商品主数据） */
+    private String uf2;
+    /** 商品自定义字段3（ql361 uf3，来源商品主数据） */
+    private String uf3;
+    /** 商品自定义字段4（ql361 uf4，来源商品主数据） */
+    private String uf4;
+    /** 商品自定义字段5（ql361 uf5，来源商品主数据） */
+    private String uf5;
 }

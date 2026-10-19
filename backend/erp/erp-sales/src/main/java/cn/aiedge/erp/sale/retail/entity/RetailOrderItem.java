@@ -74,6 +74,9 @@ public class RetailOrderItem {
     private BigDecimal originalPrice;          // 折单原价
     private BigDecimal smallUnitPrice;         // 小单位单价
     private BigDecimal taxRate;                // 税率
+    private BigDecimal taxAmount;              // 税额（ql361 taxmoney）
+    private BigDecimal unitPriceWithTax;       // 税后单价（ql361 mtaxedprice）
+    private BigDecimal amountWithTax;          // 价税合计（ql361 taxedmoney）
 
     // ═══ 折扣 ═══
     private BigDecimal discountRate;           // 折扣(%)
@@ -113,6 +116,7 @@ public class RetailOrderItem {
     // ═══ 批次/保质期 ═══
     private String batchCode;                  // 批次编码
     private String batchNo;                    // 批次条码
+    private String batchNumber;                // 批号（ql361 batchno）
     private LocalDate productionDate;          // 生产日期
     private String shelfLife;                  // 保质期
     private LocalDate expiryDate;              // 到期日期
@@ -127,6 +131,24 @@ public class RetailOrderItem {
     private BigDecimal exchangePoints;         // 兑换积分
     private BigDecimal usedPoints;             // 使用积分
     private BigDecimal generatedPoints;        // 产生积分
+
+    // ═══ 浮动单位（ql361 floatufullname/floatqty） ═══
+    private String floatUnit;
+    private BigDecimal floatQuantity;
+
+    // ═══ 主数据/流水透出字段（不落明细快照） ═══
+    /** 实物库存（ql361 real_qty，来源 Stock 主数据） */
+    @TableField(exist = false)
+    private BigDecimal physicalStock;
+    /** 口味（ql361 deal1name，来源商品主数据） */
+    @TableField(exist = false)
+    private String deal1Name;
+    /** 型号/第二属性（ql361 deal2name，来源商品主数据） */
+    @TableField(exist = false)
+    private String deal2Name;
+    /** 序列号（ql361 serialsinput，来源序列号台账） */
+    @TableField(exist = false)
+    private java.util.List<String> serialNos;
 
     // ═══ 箱号 ═══
     private String boxNo;                      // 箱号

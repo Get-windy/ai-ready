@@ -47,12 +47,19 @@ public class StockOverflowItem {
     private BigDecimal smallPack;
     private String smallUnit;
     private BigDecimal smallUnitQuantity;
+    /** 浮动单位 */
+    private String floatUnit;
+    /** 浮动数量 */
+    private BigDecimal floatQuantity;
     private BigDecimal unitCost;
     private BigDecimal smallUnitPrice;
     private BigDecimal amount;
     private BigDecimal weight;
     private BigDecimal volume;
     private String image;
+    /** 口味：来自商品主数据联表展示，不落快照列 */
+    @TableField(exist = false)
+    private String taste;
     private String remark;
     @TableLogic
     private Integer deleted;

@@ -93,7 +93,7 @@ public class ExpenseApprovalController {
     }
 
     @Operation(summary = "审批人自动指派建议",
-            description = "按级别返回建议审批人：一级优先取费用单部门负责人，未设置时取审批人配置；二/三级取审批人配置")
+            description = "按级别返回建议审批人：部门负责人（一级）→ 审批人配置 → 租户兜底人 → 租户管理员")
     @SaCheckPermission("finance:expense-approval:view")
     @GetMapping("/suggest")
     public Result<List<ExpenseApproverSuggestionVO>> suggest(

@@ -9,6 +9,7 @@ import { permission, role } from './directives/permission'
 import { initSentry, setSentryUser, clearSentryUser, captureException } from '@/utils/sentry'
 import { trackPageLoad, setupRouteTracking } from '@/utils/performanceMonitor'
 import { useUserStore } from '@/stores/user'
+import { resetLegacyColumnConfigOnce } from '@/utils/columnConfigReset'
 import '@/utils/antdDefaults'
 import dayjs from 'dayjs'
 import 'dayjs/locale/zh-cn'
@@ -31,6 +32,9 @@ import './styles/accessibility.css'
 import './styles/table-grid-overrides.css'
 
 dayjs.locale('zh-cn')
+
+// 一次性清掉旧版列配置缓存（旧全局配置被误存成个人配置、默认列全显）
+resetLegacyColumnConfigOnce()
 
 // 创建 Pinia 实例
 const pinia = createPinia()

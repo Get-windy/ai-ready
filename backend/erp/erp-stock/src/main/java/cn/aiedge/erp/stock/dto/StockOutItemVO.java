@@ -24,12 +24,15 @@ public class StockOutItemVO {
     private String origin;
     private String brand;
     private String location;
+    private String image;
+    private String region;
     private BigDecimal itemExtNum1;
     private BigDecimal itemExtNum2;
     private BigDecimal itemExtNum3;
     private String itemExtText1;
     private String itemExtText2;
     private String batchCode;
+    private String batchNo;
     private LocalDate productionDate;
     private String shelfLife;
     private LocalDate expiryDate;
@@ -42,6 +45,8 @@ public class StockOutItemVO {
     private BigDecimal smallPack;
     private String smallUnit;
     private BigDecimal smallUnitQuantity;
+    private String floatUnit;
+    private BigDecimal floatQuantity;
     private BigDecimal smallUnitPrice;
     private BigDecimal unitPrice;
     private BigDecimal amount;
@@ -58,6 +63,10 @@ public class StockOutItemVO {
     private BigDecimal weight;
     private BigDecimal volume;
     private BigDecimal availableStock;
+    private BigDecimal availableStockConverted;
+    private BigDecimal bookStock;
+    /** 口味：联表商品主数据 */
+    private String taste;
     private String remark;
 
     // ── 单据级字段 ──

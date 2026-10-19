@@ -580,6 +580,12 @@ public class PurchaseReturnServiceImpl extends ServiceImpl<PurchaseReturnMapper,
         BigDecimal taxRate = item.getTaxRate() != null ? item.getTaxRate() : BigDecimal.ZERO;
         BigDecimal taxAmount = lineAmount.multiply(taxRate).divide(BigDecimal.valueOf(100), 2, RoundingMode.HALF_UP);
         item.setTaxAmount(taxAmount);
+        // ql361 mtaxedprice 税后单价 = 含税单价；税率按百分数存储
+        item.setUnitPriceWithTax(unitPrice.multiply(
+                BigDecimal.ONE.add(taxRate.divide(BigDecimal.valueOf(100), 6, RoundingMode.HALF_UP)))
+                .setScale(4, RoundingMode.HALF_UP));
+        BigDecimal unitCost = item.getUnitCost() != null ? item.getUnitCost() : BigDecimal.ZERO;
+        item.setCostAmount(quantity.multiply(unitCost).setScale(2, RoundingMode.HALF_UP));
         BigDecimal lineTotal = lineAmount.add(taxAmount);
         item.setLineTotal(lineTotal);
     }

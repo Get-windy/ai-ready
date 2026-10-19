@@ -374,12 +374,12 @@ const detailColumns = computed<DetailColumnConfig[]>(() => [
   { key: 'locationId', type: 'input', title: '货位', width: 160, searchable: true,
     options: (locationOptions.value || []).map((l: any) => ({ label: l.label || String(l.value), value: l.value })) },
   { key: 'batchNo', type: 'input', title: '批次号', width: 120 },
-  { key: 'productionDate', type: 'date', title: '生产日期', width: 150 },
-  { key: 'validityDate', type: 'date', title: '有效期', width: 150 },
-  { key: 'receivedQuantity', type: 'number', title: '实收数量', width: 110, precision: 2 },
+  { key: 'productionDate', type: 'date', title: '生产日期', width: 150, defaultHidden: true },
+  { key: 'validityDate', type: 'date', title: '有效期', width: 150, defaultHidden: true },
+  { key: 'receivedQuantity', type: 'number', title: '实收数量', width: 110, precision: 2, defaultHidden: true },
   { key: 'brokenQuantity', type: 'number', title: '破损数量', width: 100, precision: 2, defaultHidden: true },
   // 差异=实收−应收，只读展示（保留 slot 自定义样式；如需原生可改 number readonly）
-  { key: 'diffQuantity', type: 'slot', title: '差异', slotName: 'diffQuantityCell', width: 90, readonly: true },
+  { key: 'diffQuantity', type: 'slot', title: '差异', slotName: 'diffQuantityCell', width: 90, readonly: true, defaultHidden: true },
   { key: 'putawayQuantity', type: 'input', title: '已上架', width: 90, readonly: true, defaultHidden: true },
 ])
 const tableSummaryColumns = computed(() => [

@@ -1267,17 +1267,17 @@ const itemColumns: DetailColumnConfig[] = [
   // key 固定为 action：组件的 LOCKED_COLUMNS 只认 rowNo/checkbox/action，否则操作列会误进列配置面板
   { key: 'action', title: '操作', type: 'action', slotName: 'itemActionCell', width: 70, fixed: 'left' },
   { key: 'productName', title: '商品', type: 'slot', slotName: 'productCell', width: 230 },
-  { key: 'productCode', title: '商品编码', type: 'input', width: 130, readonly: true },
+  { key: 'productCode', title: '商品编码', type: 'input', width: 130, readonly: true, defaultHidden: true },
   { key: 'productSpec', title: '规格型号', type: 'slot', slotName: 'productSpecCell', width: 130 },
   { key: 'quantity', title: '数量', type: 'slot', slotName: 'quantityCell', width: 100, align: 'right' },
   { key: 'productUnit', title: '单位', type: 'slot', slotName: 'productUnitCell', width: 90, align: 'center' },
   { key: 'unitPrice', title: '单价', type: 'slot', slotName: 'unitPriceCell', width: 110, align: 'right' },
   { key: 'discountRate', title: '折扣%', type: 'slot', slotName: 'discountRateCell', width: 90, align: 'right' },
-  { key: 'taxRate', title: '税率%', type: 'slot', slotName: 'taxRateCell', width: 90, align: 'right' },
-  { key: 'lineAmount', title: '行金额', type: 'slot', slotName: 'lineAmountCell', width: 110, align: 'right' },
+  { key: 'taxRate', title: '税率%', type: 'slot', slotName: 'taxRateCell', width: 90, align: 'right', defaultHidden: true },
+  { key: 'lineAmount', title: '行金额', type: 'slot', slotName: 'lineAmountCell', width: 110, align: 'right', defaultHidden: true },
   { key: 'lineTotal', title: '行小计', type: 'slot', slotName: 'lineTotalCell', width: 110, align: 'right' },
-  { key: 'deliveryDays', title: '交期(天)', type: 'slot', slotName: 'deliveryDaysCell', width: 100, align: 'right' },
-  { key: 'description', title: '行说明', type: 'slot', slotName: 'descriptionCell', width: 160 },
+  { key: 'deliveryDays', title: '交期(天)', type: 'slot', slotName: 'deliveryDaysCell', width: 100, align: 'right', defaultHidden: true },
+  { key: 'description', title: '行说明', type: 'slot', slotName: 'descriptionCell', width: 160, defaultHidden: true },
 ]
 
 const itemSummaryColumns = computed(() => {

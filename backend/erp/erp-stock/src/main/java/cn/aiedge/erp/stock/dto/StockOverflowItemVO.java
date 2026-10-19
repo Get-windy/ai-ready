@@ -24,6 +24,7 @@ public class StockOverflowItemVO {
     private String origin;
     private String brand;
     private String region;
+    private String taste;
     private String location;
     private BigDecimal itemExtNum1;
     private BigDecimal itemExtNum2;
@@ -44,6 +45,8 @@ public class StockOverflowItemVO {
     private BigDecimal smallPack;
     private String smallUnit;
     private BigDecimal smallUnitQuantity;
+    private String floatUnit;
+    private BigDecimal floatQuantity;
     private BigDecimal unitCost;
     private BigDecimal smallUnitPrice;
     private BigDecimal amount;

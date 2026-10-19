@@ -562,6 +562,12 @@
                   {{ actionText(record.approvalAction) }}
                 </a-tag>
               </template>
+              <template v-if="column.key === 'approverSource'">
+                <a-tag v-if="record.approverSource" :color="sourceColor(record.approverSource)">
+                  {{ sourceText(record.approverSource) }}
+                </a-tag>
+                <span v-else>-</span>
+              </template>
               <template v-if="column.key === 'approvalTime'">
                 {{ formatDateTime(record.approvalTime) }}
               </template>
@@ -798,6 +804,20 @@ function actionColor(action: string): string {
   if (action === 'REJECT') return 'red'
   return 'default'
 }
+function sourceText(source: string): string {
+  if (source === 'DEPT_LEADER') return '部门负责人'
+  if (source === 'CONFIG') return '审批人配置'
+  if (source === 'FALLBACK') return '兜底人'
+  if (source === 'TENANT_ADMIN') return '租户管理员'
+  if (source === 'MANUAL') return '人工指定'
+  return source || '-'
+}
+function sourceColor(source: string): string {
+  if (source === 'FALLBACK') return 'orange'
+  if (source === 'TENANT_ADMIN') return 'red'
+  if (source === 'MANUAL') return 'default'
+  return 'blue'
+}
 function isPending(record: any): boolean {
   return String(record?.approvalStatus ?? '0') === '1'
 }
@@ -1013,6 +1033,7 @@ const itemColumns: ColumnsType<any> = [
 const recordColumns = [
   { title: '审批级别', key: 'approvalLevel', dataIndex: 'approvalLevel', width: 100 },
   { title: '审批人', key: 'approverName', dataIndex: 'approverName', width: 120 },
+  { title: '来源', key: 'approverSource', dataIndex: 'approverSource', width: 100 },
   { title: '动作', key: 'approvalAction', dataIndex: 'approvalAction', width: 90 },
   { title: '审批意见', key: 'approvalComment', dataIndex: 'approvalComment' },
   { title: '审批时间', key: 'approvalTime', dataIndex: 'approvalTime', width: 170 },

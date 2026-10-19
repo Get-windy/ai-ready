@@ -98,6 +98,15 @@ function formatAmount(amount: any): string {
   return Number(amount).toLocaleString('zh-CN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
 }
 
+function sourceText(source: string): string {
+  if (source === 'DEPT_LEADER') return '部门负责人'
+  if (source === 'CONFIG') return '审批人配置'
+  if (source === 'FALLBACK') return '兜底人'
+  if (source === 'TENANT_ADMIN') return '租户管理员'
+  if (source === 'MANUAL') return '人工指定'
+  return '审批人配置'
+}
+
 async function loadApprovers() {
   loadingApprovers.value = true
   try {
@@ -129,7 +138,7 @@ async function loadSuggest() {
     const first = list.find((s: any) => Number(s.level) === 1)
     if (first?.approverId) {
       suggestApproverId.value = first.approverId
-      suggestSourceText.value = first.source === 'DEPT_LEADER' ? '部门负责人' : '审批人配置'
+      suggestSourceText.value = sourceText(first.source)
       approverId.value = first.approverId
       autoAssigned.value = true
     }

@@ -59,6 +59,9 @@ public class PrePaymentSaveDTO {
     @Schema(description = "摘要")
     private String summary;
 
+    @Schema(description = "附件")
+    private String attachment;
+
     @Schema(description = "备注")
     private String remark;
 

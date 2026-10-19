@@ -149,12 +149,12 @@
       :open="showFormColumnConfig"
       :settings-columns="formSettingsColumns"
       :global-config-key="'sale-pre-order-form-detail-columns'"
+      :personal-config-key="'sale-pre-order-form-columns'"
       :is-locked-column="isLockedColumn"
       @update:open="showFormColumnConfig = $event"
       @change="handleFormColumnConfigChange"
       @reset="handleFormColumnConfigReset"
       @drag-end="handleFormColumnConfigChange"
-      @global-config-change="handleGlobalColumnConfigChange"
     />
 
     <!-- ═══ 快速搜索弹窗（+Q按钮） ═══ -->
@@ -474,6 +474,10 @@ const {
       smallPack: p.smallPack || 0,
       unitPrice: p.unitPrice,
       amount: (p.quantity || 0) * (p.unitPrice || 0),
+      taxRate: p.taxRate || 0,
+      taxAmount: p.taxAmount || 0,
+      unitPriceWithTax: p.unitPriceWithTax || 0,
+      amountWithTax: p.amountWithTax || 0,
       discountRate: p.discountRate || 0,
       discountedPrice: p.discountedPrice || 0,
       discountedAmount: p.discountedAmount || 0,
@@ -492,6 +496,8 @@ const {
       bookStock: p.bookStock || 0,
       volume: p.volume || 0,
       weight: p.weight || 0,
+      floatUnit: p.floatUnit || '',
+      floatQuantity: p.floatQuantity || 0,
       region: p.region || '',
       location: p.location || '',
       productAttribute: p.productAttribute || '',
@@ -657,73 +663,86 @@ const footerConfig = computed<BillFooterConfig>(() => ({
 
 const detailColumns = computed<DetailColumnConfig[]>(() => [
   { key: 'rowNo', title: '', type: 'rowNo', width: 40, fixed: 'left' },
-  { key: 'action', title: '操作', type: 'action', slotName: 'actionCell', width: 50, fixed: 'left' },
+  { key: 'action', title: '操作', type: 'action', slotName: 'actionCell', width: 68, fixed: 'left' },
   // 图片列必须是 slot：写成 type:'input' 会被当文本框渲染，页面上显示的是
   // `/api/erp/md/image/view/xxx` 这串**路径文本**而不是图片（同步侧数据本身是对的）。
-  { key: 'imageUrl', title: '图片', type: 'slot', slotName: 'imageCell', width: 80, align: 'center' },
+  { key: 'imageUrl', title: '图片', type: 'slot', slotName: 'imageCell', width: 60, align: 'center' , defaultHidden: true },
   { key: 'productId', title: '商品名称', type: 'input', searchable: true,
     options: optionRefs.products.map((p: any) => ({ label: p.name, value: p.id, searchText: `${p.name} ${p.code || ''} ${p.barcode || ''}` })),
-    width: 200, showScanToggle: true },
-  { key: 'itemCode', title: '货号', type: 'input', width: 100 },
-  { key: 'barcode', title: '条码', type: 'input', width: 120 },
-  { key: 'region', title: '区域', type: 'input', width: 80 },
-  { key: 'location', title: '货位', type: 'input', width: 80 },
-  { key: 'specification', title: '规格', type: 'input', width: 100 },
-  { key: 'model', title: '型号', type: 'input', width: 100 },
-  { key: 'origin', title: '产地', type: 'input', width: 80 },
-  { key: 'brand', title: '品牌', type: 'input', width: 80 },
+    width: 180, showScanToggle: true },
+  { key: 'itemCode', title: '货号', type: 'input', width: 120 },
+  { key: 'deal1Name', title: '口味', type: 'input', width: 50 },
+  { key: 'model', title: '型号', type: 'input', width: 50  },
+  { key: 'barcode', title: '条码', type: 'input', width: 130 },
+  { key: 'region', title: '区域', type: 'input', width: 80 , defaultHidden: true },
+  { key: 'location', title: '货位', type: 'input', width: 80 , defaultHidden: true },
+  { key: 'specification', title: '规格', type: 'input', width: 80 , defaultHidden: true },
+  { key: 'origin', title: '产地', type: 'input', width: 80 , defaultHidden: true },
+  { key: 'brand', title: '品牌', type: 'input', width: 80 , defaultHidden: true },
+  { key: 'uf1', title: '商品自定义字段1', type: 'input', width: 100, defaultHidden: true },
+  { key: 'uf2', title: '商品自定义字段2', type: 'input', width: 100, defaultHidden: true },
+  { key: 'uf3', title: '商品自定义字段3', type: 'input', width: 100, defaultHidden: true },
+  { key: 'uf4', title: '商品自定义字段4', type: 'input', width: 100, defaultHidden: true },
+  { key: 'uf5', title: '商品自定义字段5', type: 'input', width: 100, defaultHidden: true },
   { key: 'pricingUnit', title: '计价单位', type: 'input', width: 80 },
   { key: 'availableStock', title: '可用库存', type: 'number', width: 90, precision: 2 },
-  { key: 'availableStockConversion', title: '可用库存换算结果', type: 'number', width: 120, precision: 2 },
-  { key: 'bookStock', title: '账面库存', type: 'number', width: 90, precision: 2 },
-  { key: 'quantity', title: '数量', type: 'number', width: 80, precision: 2 },
-  { key: 'conversionRelation', title: '换算关系', type: 'input', width: 90 },
-  { key: 'pieceQuantity', title: '件散数量', type: 'number', width: 90, precision: 2 },
+  { key: 'availableStockConversion', title: '可用库存换算结果', type: 'number', width: 140, precision: 2 , defaultHidden: true },
+  { key: 'physicalStock', title: '实物库存', type: 'number', width: 90, precision: 2, readonly: true, defaultHidden: true },
+  { key: 'bookStock', title: '账面库存', type: 'number', width: 90, precision: 2 , defaultHidden: true },
+  { key: 'quantity', title: '数量', type: 'number', width: 70, precision: 2 },
+  { key: 'conversionRelation', title: '换算关系', type: 'input', width: 130 , defaultHidden: true },
+  { key: 'pieceQuantity', title: '件散数量', type: 'number', width: 115, precision: 2 },
   { key: 'bigPack', title: '大包装', type: 'number', width: 80, precision: 0 },
   { key: 'midPack', title: '中包装', type: 'number', width: 80, precision: 0 },
   { key: 'smallPack', title: '小包装', type: 'number', width: 80, precision: 0 },
-  { key: 'lastSaleDate', title: '最近销售日期', type: 'date', width: 110 },
-  { key: 'retailPrice', title: '零售价', type: 'number', width: 80, precision: 2 },
-  { key: 'wholesalePrice', title: '批发价', type: 'number', width: 80, precision: 2 },
-  { key: 'minSalePrice', title: '最低售价', type: 'number', width: 80, precision: 2 },
+  { key: 'lastSaleDate', title: '最近销售日期', type: 'date', width: 120 , defaultHidden: true },
+  { key: 'retailPrice', title: '零售价', type: 'number', width: 80, precision: 2 , defaultHidden: true },
+  { key: 'wholesalePrice', title: '批发价', type: 'number', width: 80, precision: 2 , defaultHidden: true },
+  { key: 'minSalePrice', title: '最低售价', type: 'number', width: 80, precision: 2 , defaultHidden: true },
   { key: 'unitPrice', title: '单价', type: 'number', width: 80, precision: 2 },
-  { key: 'amount', title: '金额', type: 'number', width: 90, precision: 2 },
-  { key: 'smallUnit', title: '小单位', type: 'input', width: 70 },
-  { key: 'smallUnitPrice', title: '小单位单价', type: 'number', width: 90, precision: 2 },
-  { key: 'smallUnitQuantity', title: '小单位数量', type: 'number', width: 90, precision: 2 },
-  { key: 'orderedQuantity', title: '已订数量', type: 'number', width: 80, precision: 2, readonly: true },
-  { key: 'shippedQuantity', title: '已发数量', type: 'number', width: 80, precision: 2, readonly: true },
-  { key: 'costPrice', title: '参考成本单价', type: 'number', width: 100, precision: 2 },
-  { key: 'costAmount', title: '参考成本金额', type: 'number', width: 100, precision: 2 },
-  { key: 'grossProfit', title: '参考毛利', type: 'number', width: 80, precision: 2 },
-  { key: 'discountRate', title: '折扣(%)', type: 'number', width: 80, precision: 1 },
-  { key: 'discountedPrice', title: '折后单价', type: 'number', width: 80, precision: 2 },
-  { key: 'discountedAmount', title: '折后金额', type: 'number', width: 90, precision: 2 },
-  { key: 'volume', title: '体积（m³）', type: 'number', width: 90, precision: 4 },
-  { key: 'weight', title: '重量（kg）', type: 'number', width: 90, precision: 2 },
+  { key: 'amount', title: '金额', type: 'number', width: 80, precision: 2 },
+  { key: 'smallUnit', title: '小单位', type: 'input', width: 65 , defaultHidden: true },
+  { key: 'smallUnitPrice', title: '小单位单价', type: 'number', width: 110, precision: 2 , defaultHidden: true },
+  { key: 'smallUnitQuantity', title: '小单位数量', type: 'number', width: 110, precision: 2 , defaultHidden: true },
+  { key: 'orderedQuantity', title: '已订数量', type: 'number', width: 90, precision: 2, readonly: true , defaultHidden: true },
+  { key: 'shippedQuantity', title: '已发数量', type: 'number', width: 90, precision: 2, readonly: true , defaultHidden: true },
+  { key: 'costPrice', title: '参考成本单价', type: 'number', width: 120, precision: 2 , defaultHidden: true },
+  { key: 'costAmount', title: '参考成本金额', type: 'number', width: 120, precision: 2 , defaultHidden: true },
+  { key: 'grossProfit', title: '参考毛利', type: 'number', width: 90, precision: 2 , defaultHidden: true },
+  { key: 'discountRate', title: '折扣(%)', type: 'number', width: 80, precision: 1 , defaultHidden: true },
+  { key: 'discountedPrice', title: '折后单价', type: 'number', width: 90, precision: 2 , defaultHidden: true },
+  { key: 'discountedAmount', title: '折后金额', type: 'number', width: 90, precision: 2 , defaultHidden: true },
+  { key: 'taxRate', title: '税率(%)', type: 'number', width: 75, precision: 2, defaultHidden: true },
+  { key: 'unitPriceWithTax', title: '税后单价', type: 'number', width: 90, precision: 2, defaultHidden: true },
+  { key: 'taxAmount', title: '税额', type: 'number', width: 60, precision: 2, readonly: true, defaultHidden: true },
+  { key: 'amountWithTax', title: '价税合计', type: 'number', width: 90, precision: 2, readonly: true, defaultHidden: true },
+  { key: 'volume', title: '体积（m³）', type: 'number', width: 60, precision: 4 , defaultHidden: true },
+  { key: 'weight', title: '重量（kg）', type: 'number', width: 60, precision: 2 , defaultHidden: true },
+  { key: 'floatUnit', title: '浮动单位', type: 'input', width: 80, defaultHidden: true },
+  { key: 'floatQuantity', title: '浮动数量', type: 'number', width: 80, precision: 2, defaultHidden: true },
   { key: 'productAttribute', title: '商品行属性', type: 'input', width: 100 },
-  { key: 'gift', title: '赠品', type: 'select', width: 70, options: [{ label: '是', value: 1 }, { label: '否', value: 0 }] },
-  { key: 'remark', title: '备注', type: 'input', width: 150 },
+  { key: 'gift', title: '赠品', type: 'select', width: 60, options: [{ label: '是', value: 1 }, { label: '否', value: 0 }] },
+  { key: 'remark', title: '备注', type: 'input', width: 100 },
   // 8个价格等级（标准化产品价格等级）
-  { key: 'priceLevel1', title: '餐饮店', type: 'number', width: 90, precision: 2 },
-  { key: 'priceLevel2', title: '食堂团餐', type: 'number', width: 90, precision: 2 },
-  { key: 'priceLevel3', title: '外围餐饮店', type: 'number', width: 90, precision: 2 },
-  { key: 'priceLevel4', title: '自助vip', type: 'number', width: 90, precision: 2 },
-  { key: 'priceLevel5', title: '大团餐', type: 'number', width: 90, precision: 2 },
-  { key: 'priceLevel6', title: '重点|vip01', type: 'number', width: 90, precision: 2 },
-  { key: 'priceLevel7', title: '连锁|vip', type: 'number', width: 90, precision: 2 },
-  { key: 'priceLevel8', title: '特价客户', type: 'number', width: 90, precision: 2 },
+  { key: 'priceLevel1', title: '餐饮店', type: 'number', width: 100, precision: 2 , defaultHidden: true },
+  { key: 'priceLevel2', title: '食堂团餐', type: 'number', width: 100, precision: 2 , defaultHidden: true },
+  { key: 'priceLevel3', title: '外围餐饮店', type: 'number', width: 100, precision: 2 , defaultHidden: true },
+  { key: 'priceLevel4', title: '自助vip', type: 'number', width: 100, precision: 2 , defaultHidden: true },
+  { key: 'priceLevel5', title: '大团餐', type: 'number', width: 100, precision: 2 , defaultHidden: true },
+  { key: 'priceLevel6', title: '重点|vip01', type: 'number', width: 100, precision: 2 , defaultHidden: true },
+  { key: 'priceLevel7', title: '连锁|vip', type: 'number', width: 100, precision: 2 , defaultHidden: true },
+  { key: 'priceLevel8', title: '特价客户', type: 'number', width: 100, precision: 2 , defaultHidden: true },
   // 10个自定义字段
-  { key: 'extNum1', title: '单据自定义1(数字)', type: 'number', width: 120, precision: 2 },
-  { key: 'extNum2', title: '单据自定义2(数字)', type: 'number', width: 120, precision: 2 },
-  { key: 'extNum3', title: '单据自定义3(数字)', type: 'number', width: 120, precision: 2 },
-  { key: 'extText1', title: '单据自定义4(文本)', type: 'input', width: 120 },
-  { key: 'extText2', title: '单据自定义5(文本)', type: 'input', width: 120 },
-  { key: 'extNum4', title: '单据自定义6(数字)', type: 'number', width: 120, precision: 2 },
-  { key: 'extNum5', title: '单据自定义7(数字)', type: 'number', width: 120, precision: 2 },
-  { key: 'extPartner', title: '单据自定义8(往来单位)', type: 'input', width: 130 },
-  { key: 'extStaff', title: '单据自定义9(职员)', type: 'input', width: 120 },
-  { key: 'extDept', title: '单据自定义10(部门)', type: 'input', width: 120 },
+  { key: 'extNum1', title: '单据自定义1(数字)', type: 'number', width: 140, precision: 2 , defaultHidden: true },
+  { key: 'extNum2', title: '单据自定义2(数字)', type: 'number', width: 140, precision: 2 , defaultHidden: true },
+  { key: 'extNum3', title: '单据自定义3(数字)', type: 'number', width: 140, precision: 2 , defaultHidden: true },
+  { key: 'extText1', title: '单据自定义4(文本)', type: 'input', width: 140 , defaultHidden: true },
+  { key: 'extText2', title: '单据自定义5(文本)', type: 'input', width: 140 , defaultHidden: true },
+  { key: 'extNum4', title: '单据自定义6(数字)', type: 'number', width: 140, precision: 2 , defaultHidden: true },
+  { key: 'extNum5', title: '单据自定义7(数字)', type: 'number', width: 140, precision: 2 , defaultHidden: true },
+  { key: 'extPartner', title: '单据自定义8(往来单位)', type: 'input', width: 140 , defaultHidden: true },
+  { key: 'extStaff', title: '单据自定义9(职员)', type: 'input', width: 140 , defaultHidden: true },
+  { key: 'extDept', title: '单据自定义10(部门)', type: 'input', width: 140 , defaultHidden: true },
 ])
 
 // ═══ 数据表格列配置 ═══
@@ -731,7 +750,8 @@ const formColumnDefs = computed(() => detailColumns.value.map(col => ({
   title: col.title || col.key,
   field: col.key,
   key: col.key,
-  width: col.width || 100,
+  width: col.width,
+  defaultHidden: col.defaultHidden,
 })))
 const {
   visibleColumns: formVisibleColumns,
@@ -739,7 +759,7 @@ const {
   onSettingChange: onFormColumnSettingChange,
   resetSettings: resetFormColumnSettings,
   settingsColumns: formSettingsColumns,
-} = useColumnConfig(formColumnDefs.value, 'sale-pre-order-form-columns')
+} = useColumnConfig(formColumnDefs.value, 'sale-pre-order-form-columns', undefined, 'sale-pre-order-form-detail-columns')
 
 const visibleDetailColumns = computed<DetailColumnConfig[]>(() => {
   const visibleKeys = new Set(formVisibleColumns.value.map((c: any) => c.key))
@@ -1033,15 +1053,6 @@ function handleAction(actionKey: string, _parentKey?: string) {
     case 'download-import-template':
       downloadImportTemplate()
       break
-  }
-}
-
-/** 全局列配置落后端（跨浏览器/终端生效） */
-async function handleGlobalColumnConfigChange(settings: any[]) {
-  try {
-    await userPageConfigApi.save('col-config', 'sale-pre-order-form-detail-columns', JSON.stringify(settings))
-  } catch (err: any) {
-    message.warning(`全局列配置保存失败：${err?.message || ''}`)
   }
 }
 

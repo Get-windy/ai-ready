@@ -16,6 +16,7 @@
         <result column="unit" property="unit"/>
         <result column="line_attribute" property="lineAttribute"/>
         <result column="batch_code" property="batchCode"/>
+        <result column="batch_number" property="batchNumber"/>
         <result column="production_date" property="productionDate"/>
         <result column="shelf_life" property="shelfLife"/>
         <result column="expiry_date" property="expiryDate"/>
@@ -25,6 +26,8 @@
         <result column="quantity" property="quantity"/>
         <result column="shipped_quantity" property="shippedQuantity"/>
         <result column="picked_quantity" property="pickedQuantity"/>
+        <result column="received_quantity" property="receivedQuantity"/>
+        <result column="rejected_quantity" property="rejectedQuantity"/>
         <result column="unit_price" property="unitPrice"/>
         <result column="tax_rate" property="taxRate"/>
         <result column="unit_price_with_tax" property="unitPriceWithTax"/>
@@ -104,13 +107,20 @@
         <result column="out_restaurant" property="outRestaurant"/>
         <result column="vip_level1" property="vipLevel1"/>
         <result column="vip_level2" property="vipLevel2"/>
+        <!-- ql361 补充列 -->
+        <result column="box_no" property="boxNo"/>
+        <result column="float_unit" property="floatUnit"/>
+        <result column="float_quantity" property="floatQuantity"/>
+        <result column="is_contract_goods" property="isContractGoods"/>
+        <result column="contract_goods_amount" property="contractGoodsAmount"/>
     </resultMap>
 
     <!-- 基础查询列 -->
     <sql id="Base_Column_List">
         id, order_id, line_no, product_id, product_code, product_name, barcode, specification,
-        location, unit, line_attribute, batch_code, production_date, shelf_life, expiry_date,
-        big_pack, mid_pack, small_pack, quantity, shipped_quantity, picked_quantity, unit_price, tax_rate,
+        location, unit, line_attribute, batch_code, batch_number, production_date, shelf_life, expiry_date,
+        big_pack, mid_pack, small_pack, quantity, shipped_quantity, picked_quantity,
+        received_quantity, rejected_quantity, unit_price, tax_rate,
         unit_price_with_tax, amount, tax_amount, amount_with_tax, discount_rate, discount_amount,
         warehouse_id, remark, create_time, update_time
     </sql>
@@ -127,7 +137,8 @@
         unshipped_quantity, shipped_quantity_detail, cost_price, cost_amount, gross_profit,
         discount_percent, discounted_unit_price, original_price, discounted_amount,
         favorable_unit_price, favorable_amount, gift_item, exchange_points, used_points,
-        volume, weight, gift, out_restaurant, vip_level1, vip_level2
+        volume, weight, gift, out_restaurant, vip_level1, vip_level2,
+        box_no, float_unit, float_quantity, is_contract_goods, contract_goods_amount
     </sql>
 
     <!-- 查询所有列 -->

@@ -503,7 +503,7 @@ const detailColumns = computed<DetailColumnConfig[]>(() => [
   { key: 'productId', title: '商品名称', type: 'input', searchable: true,
     options: (optionRefs.products || []).map((p: any) => ({ label: p.name, value: p.id, searchText: `${p.name} ${p.code || ''} ${p.barcode || ''}` })),
     width: 220 },
-  { key: 'productCode', title: '货号', type: 'input', width: 100 },
+  { key: 'productCode', title: '货号', type: 'input', width: 100, defaultHidden: true },
   { key: 'productSpec', title: '规格', type: 'input', width: 100 },
   { key: 'productUnit', title: '单位', type: 'input', width: 70 },
   { key: 'quantity', title: '移库数量', type: 'number', width: 110, precision: 2 },
@@ -514,8 +514,8 @@ const detailColumns = computed<DetailColumnConfig[]>(() => [
     options: (locationOptions.value || []).map((l: any) => ({ label: l.label || String(l.value), value: l.value })),
     width: 150 },
   { key: 'batchNo', title: '批次号', type: 'input', width: 110 },
-  { key: 'serialNo', title: '序列号', type: 'input', width: 110 },
-  { key: 'remark', title: '备注', type: 'input', width: 150 },
+  { key: 'serialNo', title: '序列号', type: 'input', width: 110, defaultHidden: true },
+  { key: 'remark', title: '备注', type: 'input', width: 150, defaultHidden: true },
 ])
 
 const tableSummaryColumns = computed(() => [

@@ -88,6 +88,9 @@ public class ExpenseDocVO {
 
     private Integer printCount;
 
+    /** 附件 */
+    private String attachment;
+
     private Integer redFlag;
 
     /** 审批状态 0-未提交 1-审批中 2-审批通过 3-审批驳回 */

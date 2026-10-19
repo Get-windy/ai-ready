@@ -54,6 +54,8 @@ public class StockTakeItem {
     private String shelfLife;
     private LocalDate expiryDate;
     private String batchCode;
+    /** 批号 */
+    private String batchNo;
     private BigDecimal bigPack;
     private BigDecimal midPack;
     private BigDecimal smallPack;
@@ -65,6 +67,17 @@ public class StockTakeItem {
     private BigDecimal diffConversionResult;
     /** 盈亏金额 */
     private BigDecimal diffAmount;
+    /** 浮动库存数量（账面） */
+    private BigDecimal floatBookQuantity;
+    /** 浮动单位 */
+    private String floatUnit;
+    /** 浮动盘点数量 */
+    private BigDecimal floatQuantity;
+    /** 浮动盈亏数量 */
+    private BigDecimal floatDiffQuantity;
+    /** 口味：来自商品主数据联表展示，不落快照列 */
+    @TableField(exist = false)
+    private String taste;
     /** 单据自定义1~3(数字) */
     private BigDecimal itemExtNum1;
     private BigDecimal itemExtNum2;

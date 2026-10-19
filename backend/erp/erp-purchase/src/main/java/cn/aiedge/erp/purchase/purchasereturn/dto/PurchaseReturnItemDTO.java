@@ -4,6 +4,7 @@ import lombok.Data;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
+import java.util.List;
 
 @Data
 public class PurchaseReturnItemDTO {
@@ -67,10 +68,19 @@ public class PurchaseReturnItemDTO {
     private BigDecimal smallUnitPrice;
     private BigDecimal smallUnitQuantity;
 
+    private String floatUnit;
+    private BigDecimal floatQuantity;
+
     private BigDecimal unitCost;
+    private BigDecimal costAmount;
+
+    private BigDecimal discountPercent;
+    private BigDecimal discountUnitPrice;
+    private BigDecimal discountLineAmount;
 
     private BigDecimal taxRate;
     private BigDecimal taxAmount;
+    private BigDecimal unitPriceWithTax;
     private BigDecimal lineTotal;
 
     private BigDecimal volume;
@@ -101,4 +111,7 @@ public class PurchaseReturnItemDTO {
     private String reason;
 
     private String remark;
+
+    /** 序列号列表（瞬态，不落明细表） */
+    private List<String> serialNos;
 }

@@ -325,6 +325,7 @@ const {
         paySubjectCode4: data.paySubjectCode4 || '',
         payAmount4: data.payAmount4 ?? 0,
         summary: data.summary || '',
+        attachment: data.attachment || '',
         remark: data.remark || '',
         creatorName: data.creatorName || '',
         createTime: data.createTime || '',
@@ -421,6 +422,7 @@ const {
     paySubjectCode4: fd.paySubjectCode4 || undefined,
     payAmount4: Number(fd.payAmount4) || 0,
     summary: fd.summary || undefined,
+    attachment: fd.attachment || undefined,
     remark: fd.remark || undefined,
     creatorName: fd.creatorName || undefined,
     items: (fd.products || [])
@@ -441,7 +443,7 @@ const {
 // 初始化默认值
 if (!formData.date) formData.date = new Date().toISOString().slice(0, 10)
 if (formData.expenseType === undefined) formData.expenseType = 0
-for (const key of ['partnerName', 'partnerCode', 'handlerName', 'deptName', 'summary', 'remark', 'sourceNo', 'creatorName', 'createTime', 'payAccountName']) {
+for (const key of ['partnerName', 'partnerCode', 'handlerName', 'deptName', 'summary', 'attachment', 'remark', 'sourceNo', 'creatorName', 'createTime', 'payAccountName']) {
   if (formData[key] === undefined) formData[key] = ''
 }
 for (const key of ['payAmount', 'payAmount2', 'payAmount3', 'payAmount4', 'printCount']) {
@@ -789,15 +791,15 @@ const footerConfig = computed<BillFooterConfig>(() => ({
 // （列定义不会跟着 ref 更新）。
 const detailColumns = computed<DetailColumnConfig[]>(() => [
   { key: 'rowNo', title: '', type: 'rowNo', width: 40, fixed: 'left' },
-  { key: 'action', title: '操作', type: 'action', slotName: 'actionCell', width: 70, fixed: 'left' },
+  { key: 'action', title: '操作', type: 'action', slotName: 'actionCell', width: 80, fixed: 'left' },
   // 用 slot 自己渲染「点击单元格 → 弹「会计科目选择」对话框」，而不是 select 内联下拉：
   //   · ql361 就是点击单元格弹对话框（editOn:"click" + accountlistEditor）；
   //   · BillDetailTable 内置的 modalPicker 走的是**商品选择器**（openProductPicker），
   //     只在 key='productId' 时有意义，科目列用不了。
-  { key: 'expenseCode', title: '费用编号', type: 'slot', slotName: 'expenseSubjectCell', width: 200 },
-  { key: 'expenseName', title: '费用名称', type: 'input', width: 200, readonly: true },
-  { key: 'amount', title: '金额', type: 'number', width: 140, precision: 2 },
-  { key: 'remark', title: '备注', type: 'input', width: 180 },
+  { key: 'expenseCode', title: '费用编号', type: 'slot', slotName: 'expenseSubjectCell', width: 100 },
+  { key: 'expenseName', title: '费用名称', type: 'input', width: 160, readonly: true },
+  { key: 'amount', title: '金额', type: 'number', width: 100, precision: 2 },
+  { key: 'remark', title: '备注', type: 'input', width: 200 },
 ])
 
 const tableSummaryColumns = computed(() => [

@@ -96,6 +96,9 @@ public class PreReceipt {
     /** 打印次数 */
     private Integer printCount;
 
+    /** 附件 */
+    private String attachment;
+
     private Integer paymentMethod;
 
     private String bankAccount;

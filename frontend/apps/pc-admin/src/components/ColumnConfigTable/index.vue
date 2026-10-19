@@ -7,8 +7,8 @@
       :data-source="paddedDataSource"
     >
       <template #headerCell="{ column }">
-        <!-- rowNo 列：齿轮触发列配置 -->
-        <template v-if="column.key === 'rowNo'">
+        <!-- 首列表头（优先 rowNo，没有 rowNo 时取第一列）：齿轮触发列配置 -->
+        <template v-if="isConfigAnchor(column)">
           <span
             class="cc-table-gear"
             title="列配置"
@@ -49,6 +49,8 @@
     <ColumnConfigPanel
       :open="showPanel"
       :settings-columns="settingsColumns"
+      :global-config-key="globalConfigKey || storageKey"
+      :personal-config-key="storageKey"
       :is-locked-column="isLockedColumn"
       @update:open="showPanel = $event"
       @change="onSettingChange"
@@ -83,6 +85,8 @@ const props = withDefaults(defineProps<{
   columnDefs: any[]
   /** localStorage 存储键 */
   storageKey: string
+  /** 租户级全局配置键；不传时复用 storageKey */
+  globalConfigKey?: string
   /** 是否启用填充列 */
   fillMode?: boolean
   /** 最小显示行数（数据不足时填充空行，0=禁用） */
@@ -152,7 +156,13 @@ const {
   onSettingChange,
   resetSettings,
   handleColumnDrag,
-} = useColumnConfig(props.columnDefs, props.storageKey, props.fillMode)
+} = useColumnConfig(props.columnDefs, props.storageKey, props.fillMode, props.globalConfigKey || props.storageKey)
+
+/** 配置入口：优先 rowNo 列；没有 rowNo 时落在第一列 */
+function isConfigAnchor(column: any): boolean {
+  const first = visibleColumns.value?.[0]
+  return column?.key === 'rowNo' || (!!first && column?.key === first.key)
+}
 
 // 分页相关状态
 const currentPage = ref(props.current)

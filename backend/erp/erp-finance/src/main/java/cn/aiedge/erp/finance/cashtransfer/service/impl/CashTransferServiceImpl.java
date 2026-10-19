@@ -282,6 +282,7 @@ public class CashTransferServiceImpl extends ServiceImpl<CashTransferMapper, Cas
         transfer.setDeptName(dto.getDeptName());
         transfer.setCreatorName(dto.getCreatorName());
         transfer.setSummary(dto.getSummary());
+        transfer.setAttachment(dto.getAttachment());
         transfer.setRemark(dto.getRemark());
     }
 

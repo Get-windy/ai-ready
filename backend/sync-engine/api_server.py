@@ -306,7 +306,13 @@ async def repair_status(request: web.Request) -> web.Response:
     只 UPDATE 业务表中不一致的 `status`。用于映射修好后的存量回填
     （用户口径 2026-10-18：「只补上遗漏，避免重复大批量导入」）。</p>
 
-    Body: `{"config_id": N}`，可选 `{"bill_type": "905", "dry_run": true}`。
+    <p><b>安全闸门（2026-10-19）</b>：只回写「同步后本地没改过」的行 ——
+    判定依据是 `sync_records.mapped_status` 与业务表当前 status 是否仍然相等。
+    本地审核/审批/作废改过的行一律跳过。老数据没有基线，默认跳过；
+    只有上线前的一次性存量补齐才允许传 `"allow_unverified": true`。</p>
+
+    Body: `{"config_id": N}`，可选
+    `{"bill_type": "905", "dry_run": true, "allow_unverified": false}`。
     """
     try:
         body = await request.json()
@@ -334,6 +340,7 @@ async def repair_status(request: web.Request) -> web.Response:
             int(config_id),
             body.get("bill_type"),
             bool(body.get("dry_run")),
+            allow_unverified=bool(body.get("allow_unverified")),
         )
     except Exception as e:                              # noqa: BLE001
         logger.exception("本地补齐状态失败")
@@ -536,7 +543,8 @@ async def _run_update_job(job: Dict[str, Any], config: Dict[str, Any],
 
     task_begin()
     try:
-        # ① 本地补齐：不改源系统，只 UPDATE 不一致的 status
+        # ① 本地补齐：不改源系统，只 UPDATE 不一致的 status；
+        #    走安全闸门，本地审核/审批改过的行不会被回退（见 core/repair.py）
         repair = await asyncio.to_thread(
             repair_status_from_records,
             settings.db_url_sync,

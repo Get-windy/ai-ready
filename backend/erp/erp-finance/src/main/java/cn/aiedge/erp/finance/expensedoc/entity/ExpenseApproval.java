@@ -36,6 +36,9 @@ public class ExpenseApproval {
     /** 审批人 */
     private String approverName;
 
+    /** 审批人来源：DEPT_LEADER / CONFIG / FALLBACK / TENANT_ADMIN / MANUAL */
+    private String approverSource;
+
     /** 审批动作 SUBMIT-提交 APPROVE-通过 REJECT-驳回 */
     private String approvalAction;
 

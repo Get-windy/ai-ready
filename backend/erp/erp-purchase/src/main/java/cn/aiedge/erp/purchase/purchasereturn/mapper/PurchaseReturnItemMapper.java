@@ -11,7 +11,22 @@ import java.util.List;
 @Mapper
 public interface PurchaseReturnItemMapper extends BaseMapper<PurchaseReturnItem> {
 
-    @Select("SELECT * FROM erp_purchase_return_item WHERE return_id = #{returnId} AND deleted = 0 ORDER BY line_no ASC")
+    /**
+     * ql361 主数据列按行联表展示，不落明细快照：
+     * 口味 ← erp_product.taste；实物库存 ← erp_stock.quantity；仓库名 ← 表头仓库。
+     */
+    @Select("SELECT i.*, "
+            + "       p.taste AS flavor, "
+            + "       s.quantity AS actual_stock, "
+            + "       h.warehouse_name AS warehouse_name "
+            + "FROM erp_purchase_return_item i "
+            + "LEFT JOIN erp_purchase_return h ON h.id = i.return_id AND h.deleted = 0 "
+            + "LEFT JOIN erp_product p ON p.id = i.product_id AND p.deleted = 0 "
+            + "LEFT JOIN erp_stock s ON s.product_id = i.product_id "
+            + "     AND s.warehouse_id = h.warehouse_id "
+            + "     AND s.tenant_id = i.tenant_id AND s.deleted = 0 "
+            + "WHERE i.return_id = #{returnId} AND i.deleted = 0 "
+            + "ORDER BY i.line_no ASC")
     List<PurchaseReturnItem> selectByReturnId(@Param("returnId") Long returnId);
 
     @Select("SELECT SUM(return_quantity) FROM erp_purchase_return_item WHERE return_id = #{returnId} AND deleted = 0")

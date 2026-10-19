@@ -425,7 +425,7 @@
       <a-tabs v-model:active-key="colConfigTab" class="col-config-tabs">
         <!-- ── 个人配置 Tab ── -->
         <a-tab-pane key="personal" tab="个人配置">
-          <div class="col-tab-tip">只对当前操作员有效，在全局配置内配置字段显示、排序</div>
+          <div class="col-tab-tip">只对当前操作员有效：在租户全局配置的基础上调整显隐、宽度、顺序；保存后个人配置优先。</div>
           <div class="col-settings-panel-modal">
             <div class="col-panel-body">
               <div
@@ -469,7 +469,11 @@
 
         <!-- ── 全局配置 Tab ── -->
         <a-tab-pane key="global" tab="全局配置">
-          <div class="col-tab-tip">系统级配置，无单据配置权限的操作员只能在已配置范围内进行操作</div>
+          <div class="col-tab-tip">
+            {{ canEditGlobal
+              ? '租户级默认配置：保存后本租户所有用户默认使用（个人配置优先于全局）。'
+              : '租户级默认配置：仅租户管理员可修改，当前为只读。' }}
+          </div>
           <div class="col-settings-panel-modal">
             <div class="col-panel-body">
               <div
@@ -481,7 +485,7 @@
                 <span class="col-seq">{{ si + 1 }}</span>
                 <a-checkbox
                   v-model:checked="setting.visible"
-                  :disabled="isLockedColumn(setting.key)"
+                  :disabled="isLockedColumn(setting.key) || !canEditGlobal"
                   @change="onGlobalSettingChange"
                 />
                 <span
@@ -499,6 +503,7 @@
                   class="col-display-name-input"
                   size="small"
                   :placeholder="setting.title"
+                  :disabled="!canEditGlobal"
                   @change="onGlobalSettingChange"
                 />
                 <a-input-number
@@ -507,12 +512,13 @@
                   :min="40"
                   :max="500"
                   size="small"
+                  :disabled="!canEditGlobal"
                   @change="onGlobalSettingChange"
                 />
               </div>
             </div>
             <div class="col-panel-footer">
-              <a-button size="middle" @click="resetColumnSettings">恢复默认</a-button>
+              <a-button size="middle" :disabled="!canEditGlobal" @click="resetColumnSettings">恢复默认</a-button>
             </div>
           </div>
         </a-tab-pane>
@@ -544,8 +550,10 @@
 
 <script setup lang="ts">
 import { ref, computed, watch, reactive, nextTick, onMounted, onBeforeUnmount, useSlots, getCurrentInstance, inject } from 'vue'
+import { useRoute } from 'vue-router'
 import { SettingOutlined, FullscreenOutlined, CaretUpOutlined, CaretDownOutlined, QuestionCircleOutlined } from '@ant-design/icons-vue'
 import { Modal, Button, Checkbox, Select, InputNumber, Input, Tabs } from 'ant-design-vue'
+import { useUserStore } from '@/stores/user'
 import type { DetailColumnConfig, ColumnSetting, DetailColumnOption } from './types'
 import SearchSelect from '@/components/SearchSelect/index.vue'
 import StandardPagination from '@/components/Pagination/Pagination.vue'
@@ -619,7 +627,7 @@ const props = withDefaults(defineProps<{
   minRows: 20,
   emptyText: '暂无数据',
   defaultExpanded: false,
-  storageKey: 'product-unit-columns-config',
+  storageKey: '',
   // ⚠️ 组件级解决操作列超宽（勿改回 false）：默认启用 __filler__ 空列占满剩余宽度，
   //    使操作列(唯一 auto 列)不被剩余空间撑宽；列多的场景 __filler__ 会被压缩到 0，无副作用。
   //    页面无需再传 fill-mode。个别页面确需无填充时可显式 :fill-mode="false"。
@@ -954,24 +962,59 @@ function configTitle(col: DetailColumnConfig): string {
 }
 
 // ═══ 列设置（运行时） ═══
+/**
+ * 字段默认宽度：页面没写 width 时不再一律 100。
+ * 宽度问题大多来自「列很多 + 全部按 100 渲染」；这里按类型/字段语义给一个合理起点，
+ * 用户仍可在列配置里改并保存（个人配置优先于全局配置）。
+ */
+function defaultColumnWidth(col: DetailColumnConfig): number {
+  const explicit = Number(col.width)
+  if (explicit > 0) return explicit
+  switch (col.type) {
+    case 'rowNo': return 40
+    case 'checkbox': return 48
+    case 'action': return 70
+    case 'boolean': return 70
+    case 'date': return 110
+    case 'number': return 110
+    case 'select': return 180
+    case 'slot': return 120
+    default: break
+  }
+  const key = String(col.key || '')
+  if (/name|product|partner|customer|supplier|goods/i.test(key)) return 180
+  if (/remark|note|comment|memo|description/i.test(key)) return 160
+  if (/code|barcode|batch|no$/i.test(key)) return 130
+  if (/amount|price|money|cost|total|qty|quantity/i.test(key)) return 110
+  if (/date|time/i.test(key)) return 110
+  if (/status|type|unit|weight|volume/i.test(key)) return 90
+  return 120
+}
+
 const defaultSettings = computed<ColumnSetting[]>(() =>
   leafColumns.value.map(col => ({
     key: col.key,
     title: configTitle(col),
     displayName: configTitle(col),
     visible: !col.defaultHidden,
-    width: col.width || 100,
+    width: defaultColumnWidth(col),
     fixed: col.fixed || '',
   }))
 )
 
-const columnSettings = reactive<ColumnSetting[]>([...defaultSettings.value])
+/** 生效配置（表格实际使用）：全局默认 → 个人覆盖 */
+const columnSettings = reactive<ColumnSetting[]>([])
+/** 租户全局配置（全租户默认；无个人配置时直接生效） */
+const globalSettings = reactive<ColumnSetting[]>([])
+/** 个人配置原文；null = 未配置，跟随全局 */
+const personalSettings = ref<ColumnSetting[] | null>(null)
 
 // 列配置面板活动标签：个人配置 / 全局配置
 const colConfigTab = ref<'personal' | 'global'>('personal')
 
-// 全局配置（独立存储，显示名可编辑）
-const globalSettings = reactive<ColumnSetting[]>([...defaultSettings.value])
+const userStore = useUserStore()
+/** 只有租户管理员/平台超管能改「全局配置」；其他人只读 */
+const canEditGlobal = computed(() => userStore.hasRole('TENANT_ADMIN') || userStore.hasRole('SUPER_ADMIN'))
 
 /**
  * 列配置弹窗展示项：剔除系统列（LOCKED_COLUMNS：序号 / 操作）。
@@ -993,65 +1036,170 @@ function panelToRealIndex(panelIdx: number, tab: 'personal' | 'global'): number 
   return real < 0 ? panelIdx : real
 }
 
-// 从本地存储加载列配置
-const STORAGE_KEY = computed(() => props.storageKey || 'product-unit-columns-config')
-const GLOBAL_STORAGE_KEY = computed(() => (props.storageKey || 'product-unit-columns-config') + '-global')
-
-/**
- * 按当前视图的列定义重建列设置：
- * - 该视图有存储配置 → 用存储值（用户自定义优先）；未记录的列回落到该视图默认显隐
- * - 该视图无存储配置 → 全部用该视图默认显隐（!defaultHidden）
- *
- * 必须**无条件重建**：多视图（Tab）页面切换 storage-key 时，若不重建，
- * watch(leafColumns) 会因同名列（如按单据的「已收数量」与按明细的「已收货数量」）键相同而保留
- * 上一个视图的 visible，导致目标视图的默认可见列被上一个视图的隐藏状态覆盖。
- */
-function loadStoredSettings(storageKey: string, target: ColumnSetting[]) {
-  let parsed: any[] | null = null
-  try {
-    const stored = localStorage.getItem(storageKey)
-    if (stored) {
-      const raw = JSON.parse(stored)
-      // 必须是数组：localStorage 里的值可能是历史格式、被别的用途覆盖过、或被手工改过。
-      // 非数组时直接 .find 会在 setup 阶段抛 "parsed?.find is not a function"，
-      // 整个表格（乃至所在页面）都会渲染失败 —— 2026-10-05 在销售退货单表单页实测。
-      if (Array.isArray(raw)) {
-        parsed = raw
-      } else {
-        // 非数组只可能是历史版本或手工改出来的残留：全仓排查过写入方
-        // （useColumnConfig 的 4 个调用点、ColumnConfigTable、各页面 localStorage.setItem）
-        // 都不碰这类 key，所以直接清掉是安全的 —— 否则每次打开页面都会刷一条告警。
-        // 保留告警本身，是为了留下「这里曾经有过坏值」的痕迹。
-        console.warn(`列配置格式异常（期望数组，实际为 ${raw === null ? 'null' : typeof raw}），已清除该存档并回退默认列设置。key=${storageKey}`)
-        localStorage.removeItem(storageKey)
-      }
-    }
-  } catch (error) {
-    console.warn('加载列配置失败:', error)
-  }
-  const mergedConfig = leafColumns.value.map(col => {
-    const storedCol = parsed?.find((sc: any) => sc.key === col.key)
-    const title = configTitle(col)
-    return storedCol
-      ? { key: col.key, title, displayName: storedCol.displayName || title, visible: storedCol.visible ?? !col.defaultHidden, width: storedCol.width || col.width || 100, fixed: storedCol.fixed || col.fixed || '' }
-      : { key: col.key, title, displayName: title, visible: !col.defaultHidden, width: col.width || 100, fixed: col.fixed || '' }
-  })
-  target.splice(0, target.length, ...mergedConfig)
+// ═══ 存储键 ═══
+// 页面没传 storage-key 时按路由生成唯一键：旧实现回落到固定字符串，
+// 会让所有未显式传 key 的明细表共用同一份配置（改一张表，全站跟着变）。
+/** 稳定短哈希：同一组列 key 每次生成同一个存储键 */
+function stableHash(input: string): string {
+  let h = 5381
+  for (let i = 0; i < input.length; i++) h = ((h << 5) + h + input.charCodeAt(i)) >>> 0
+  return h.toString(36)
 }
 
-function saveStoredSettings(storageKey: string, settings: ColumnSetting[]) {
+const route = useRoute()
+const routeStorageKey = computed(() => {
+  // 用路由**模式**（如 /purchase/inbound/form/:id），不能用实际 path（里面带单据 ID，
+  // 会让同一张表每个单据各存一份配置）。
+  // 同一路由可能有多张表（采购换货换入/换出、盘点多视图等）：再拼上列 key 的稳定哈希，
+  // 保证多表各用各的配置，同时页面不传 storage-key 也不会串。
+  const pattern = route.matched?.[route.matched.length - 1]?.path || String(route.name || route.path || 'unknown')
+  const signature = leafColumns.value.map(c => c.key).join(',')
+  return 'bill-detail:' + pattern.replace(/[^a-zA-Z0-9_-]+/g, '-')
+    + (signature ? ':' + stableHash(signature) : '')
+})
+const STORAGE_KEY = computed(() => props.storageKey || routeStorageKey.value)
+const GLOBAL_KEY = computed(() => props.globalConfigKey || STORAGE_KEY.value)
+const GLOBAL_STORAGE_KEY = computed(() => GLOBAL_KEY.value + '-global')
+
+/** 解析存下来的列配置；非数组/坏值一律当"未配置"，避免 setup 阶段整页渲染失败 */
+function parseStoredSettings(raw: string | null | undefined): ColumnSetting[] | null {
+  if (!raw) return null
   try {
-    localStorage.setItem(storageKey, JSON.stringify(settings))
+    const parsed = JSON.parse(raw)
+    // 必须是数组：localStorage 里的值可能是历史格式、被别的用途覆盖过、或被手工改过。
+    // 非数组时直接 .find 会在 setup 阶段抛 "parsed?.find is not a function"，
+    // 整个表格（乃至所在页面）都会渲染失败 —— 2026-10-05 在销售退货单表单页实测。
+    if (!Array.isArray(parsed)) return null
+    const list = parsed.filter((s: any) => s && typeof s.key === 'string' && s.key)
+    return list.length ? list : null
+  } catch {
+    return null
+  }
+}
+
+/**
+ * 合并列配置：
+ * - base：下层配置（代码默认 / 租户全局）
+ * - source：上层配置（租户全局 / 个人）；按 source 的顺序排列，缺失的列追加在后
+ * - source 中没写的字段沿用 base，避免旧版本存档把新字段/新宽度覆盖回 100
+ */
+function mergeSettings(base: ColumnSetting[], source: ColumnSetting[] | null): ColumnSetting[] {
+  if (!source || source.length === 0) return base.map(s => ({ ...s }))
+  const baseMap = new Map(base.map(s => [s.key, s]))
+  const used = new Set<string>()
+  const out: ColumnSetting[] = []
+  for (const item of source) {
+    const def = baseMap.get(item.key)
+    if (!def) continue
+    const width = Number((item as any).width)
+    out.push({
+      ...def,
+      key: item.key,
+      title: def.title,
+      displayName: (item as any).displayName ?? def.displayName,
+      visible: typeof (item as any).visible === 'boolean' ? (item as any).visible : def.visible,
+      width: width > 0 ? width : def.width,
+      fixed: ((item as any).fixed ?? def.fixed) as ColumnSetting['fixed'],
+    })
+    used.add(item.key)
+  }
+  for (const def of base) {
+    if (!used.has(def.key)) out.push({ ...def })
+  }
+  return out
+}
+
+/** 重建表格实际使用的配置：代码默认 → 租户全局 → 个人 */
+function rebuildEffectiveSettings() {
+  const base = globalSettings.length ? globalSettings : defaultSettings.value
+  const effective = personalSettings.value ? mergeSettings(base, personalSettings.value) : base
+  columnSettings.splice(0, columnSettings.length, ...effective.map(s => ({ ...s })))
+}
+
+function loadLocalSettings(key: string): ColumnSetting[] | null {
+  try {
+    return parseStoredSettings(localStorage.getItem(key))
+  } catch {
+    return null
+  }
+}
+
+function saveLocalSettings(key: string, settings: ColumnSetting[]) {
+  try {
+    localStorage.setItem(key, JSON.stringify(settings))
   } catch (error) {
     console.warn('保存列配置失败:', error)
   }
 }
 
-// 加载个人配置和全局配置
-loadStoredSettings(STORAGE_KEY.value, columnSettings)
-loadStoredSettings(GLOBAL_STORAGE_KEY.value, globalSettings)
-// 全局配置：页面显式传入 global-config-key 时以后端为准（跨浏览器/终端）
-loadGlobalSettingsFromServer()
+// 先吃本地缓存（首屏不闪），再异步以后端为准
+globalSettings.splice(0, globalSettings.length,
+  ...mergeSettings(defaultSettings.value, loadLocalSettings(GLOBAL_STORAGE_KEY.value)))
+personalSettings.value = loadLocalSettings(STORAGE_KEY.value)
+rebuildEffectiveSettings()
+
+/** 读取租户全局配置（所有用户可读；无配置时沿用代码默认） */
+async function loadGlobalSettingsFromServer() {
+  try {
+    const { userPageConfigApi } = await import('@/api/erp')
+    const raw = await userPageConfigApi.getGlobal('col-config', GLOBAL_KEY.value)
+    const parsed = parseStoredSettings(raw)
+    if (!parsed) return
+    globalSettings.splice(0, globalSettings.length,
+      ...mergeSettings(defaultSettings.value, parsed))
+    saveLocalSettings(GLOBAL_STORAGE_KEY.value, globalSettings)
+    rebuildEffectiveSettings()
+  } catch (e) {
+    console.warn('全局列配置加载失败，使用本地配置:', e)
+  }
+}
+
+/** 读取个人配置（跨浏览器/终端；无配置时跟随全局） */
+async function loadPersonalSettingsFromServer() {
+  try {
+    const { userPageConfigApi } = await import('@/api/erp')
+    const raw = await userPageConfigApi.get('col-config', STORAGE_KEY.value)
+    const parsed = parseStoredSettings(raw)
+    if (!parsed) return
+    const base = globalSettings.length ? globalSettings : defaultSettings.value
+    personalSettings.value = mergeSettings(base, parsed)
+    saveLocalSettings(STORAGE_KEY.value, personalSettings.value)
+    rebuildEffectiveSettings()
+  } catch (e) {
+    console.warn('个人列配置加载失败，使用本地配置:', e)
+  }
+}
+
+let personalSaveTimer: ReturnType<typeof setTimeout> | undefined
+/** 保存个人配置：本地立即写，后端防抖 300ms（宽度/显隐连续调整时不必每次打接口） */
+function savePersonalSettings() {
+  const payload = personalSettings.value || columnSettings
+  saveLocalSettings(STORAGE_KEY.value, payload)
+  if (personalSaveTimer) clearTimeout(personalSaveTimer)
+  personalSaveTimer = setTimeout(async () => {
+    try {
+      const { userPageConfigApi } = await import('@/api/erp')
+      await userPageConfigApi.save('col-config', STORAGE_KEY.value, JSON.stringify(payload))
+    } catch (e) {
+      console.warn('个人列配置保存失败:', e)
+    }
+  }, 300)
+}
+
+/** 保存租户全局配置（非管理员只写本地缓存，后端会拒绝） */
+async function saveGlobalSettings() {
+  saveLocalSettings(GLOBAL_STORAGE_KEY.value, globalSettings)
+  if (!canEditGlobal.value) return
+  try {
+    const { userPageConfigApi } = await import('@/api/erp')
+    await userPageConfigApi.saveGlobal('col-config', GLOBAL_KEY.value, JSON.stringify([...globalSettings]))
+  } catch (e) {
+    console.warn('全局列配置保存失败:', e)
+  }
+}
+
+// 首屏：本地缓存 → 后端全局 → 后端个人（顺序不能反：个人要叠在全局之上）
+void loadGlobalSettingsFromServer().then(loadPersonalSettingsFromServer)
 
 /**
  * 多视图（Tab）页面会按视图动态切换 storage-key（如 `xxx-table-columns-doc/-detail`），
@@ -1059,54 +1207,21 @@ loadGlobalSettingsFromServer()
  * flush:'post' 确保在 leafColumns 同步（上面的 watch）之后执行，用当前视图的列定义合并存储值。
  */
 watch(STORAGE_KEY, () => {
-  loadStoredSettings(STORAGE_KEY.value, columnSettings)
-  loadStoredSettings(GLOBAL_STORAGE_KEY.value, globalSettings)
-  loadGlobalSettingsFromServer()
+  globalSettings.splice(0, globalSettings.length,
+    ...mergeSettings(defaultSettings.value, loadLocalSettings(GLOBAL_STORAGE_KEY.value)))
+  personalSettings.value = loadLocalSettings(STORAGE_KEY.value)
+  rebuildEffectiveSettings()
+  void loadGlobalSettingsFromServer().then(loadPersonalSettingsFromServer)
 }, { flush: 'post' })
 
-/**
- * 是否保留了用户自定义显示名：
- * 默认 displayName 恒等于 title，仅当用户改过名才会出现 displayName !== title。
- * 多视图（Tab）复用同一列 key 时，未自定义的列名必须跟随当前视图的列定义，
- * 否则切换视图会出现「表头名与列不符」（如按部门的「部门」串到按类型的「费用名称」）。
- */
-function isRenamed(existing?: ColumnSetting): boolean {
-  return !!existing && !!existing.displayName && existing.displayName !== existing.title
-}
-
-// 同步 columns 变化（分组列以叶子列为准）
-watch(leafColumns, (newCols) => {
-  // 同步个人配置
-  const existingMap = new Map(columnSettings.map(s => [s.key, s]))
-  const newSettings = newCols.map(col => {
-    const existing = existingMap.get(col.key)
-    const title = configTitle(col)
-    return {
-      key: col.key,
-      title,
-      displayName: isRenamed(existing) ? existing!.displayName! : title,
-      visible: existing ? existing.visible : !col.defaultHidden,
-      width: existing ? existing.width : (col.width || 100),
-      fixed: existing ? existing.fixed : (col.fixed || ''),
-    }
-  })
-  columnSettings.splice(0, columnSettings.length, ...newSettings)
-
-  // 同步全局配置
-  const globalMap = new Map(globalSettings.map(s => [s.key, s]))
-  const newGlobalSettings = newCols.map(col => {
-    const existing = globalMap.get(col.key)
-    const title = configTitle(col)
-    return {
-      key: col.key,
-      title,
-      displayName: isRenamed(existing) ? existing!.displayName! : title,
-      visible: existing ? existing.visible : !col.defaultHidden,
-      width: existing ? existing.width : (col.width || 100),
-      fixed: existing ? existing.fixed : (col.fixed || ''),
-    }
-  })
-  globalSettings.splice(0, globalSettings.length, ...newGlobalSettings)
+// 同步 columns 变化（分组列以叶子列为准）：保留已存配置，只补新增列/新默认宽度
+watch(leafColumns, () => {
+  globalSettings.splice(0, globalSettings.length,
+    ...mergeSettings(defaultSettings.value, globalSettings))
+  if (personalSettings.value) {
+    personalSettings.value = mergeSettings(defaultSettings.value, personalSettings.value)
+  }
+  rebuildEffectiveSettings()
 }, { deep: true })
 
 /** 可见列（过滤隐藏 + 按设置顺序 + 应用冻结 + 可选填充列） */
@@ -1765,61 +1880,39 @@ function isLockedColumn(key: string): boolean {
 }
 
 // ═══ 列设置 ═══
+/** 个人配置 = 当前生效值整体快照（显隐/宽度/顺序），个人优先于全局 */
+function snapshotPersonalSettings() {
+  personalSettings.value = columnSettings.map(s => ({ ...s }))
+}
+
 function onColSettingChange() {
-  columnSettings.splice(0, 0) // force reactivity
-  saveStoredSettings(STORAGE_KEY.value, columnSettings)
+  snapshotPersonalSettings()
+  savePersonalSettings()
 }
 
 function onGlobalSettingChange() {
-  globalSettings.splice(0, 0) // force reactivity
-  saveStoredSettings(GLOBAL_STORAGE_KEY.value, globalSettings)
-  saveGlobalSettingsToServer()
-}
-
-/** 全局列配置落后端（仅在页面显式传入 global-config-key 时启用，跨浏览器/终端生效） */
-async function saveGlobalSettingsToServer() {
-  if (!props.globalConfigKey || globalSettings.length === 0) return
-  try {
-    const { userPageConfigApi } = await import('@/api/erp')
-    await userPageConfigApi.save('col-config', props.globalConfigKey, JSON.stringify([...globalSettings]))
-  } catch (e) {
-    console.warn('全局列配置保存失败:', e)
-  }
-}
-
-/** 从后端加载全局列配置（失败降级 localStorage） */
-async function loadGlobalSettingsFromServer() {
-  if (!props.globalConfigKey) return
-  try {
-    const { userPageConfigApi } = await import('@/api/erp')
-    const raw: any = await userPageConfigApi.get('col-config', props.globalConfigKey)
-    if (raw && typeof raw === 'string') {
-      const parsed = JSON.parse(raw)
-      if (Array.isArray(parsed) && parsed.length > 0) {
-        const storedMap = new Map(parsed.map((s: any) => [s.key, s]))
-        const merged = leafColumns.value.map(col => {
-          const storedCol: any = storedMap.get(col.key)
-          const title = configTitle(col)
-          return storedCol
-            ? { key: col.key, title, displayName: storedCol.displayName || title, visible: storedCol.visible ?? !col.defaultHidden, width: storedCol.width || col.width || 100, fixed: storedCol.fixed || col.fixed || '' }
-            : { key: col.key, title, displayName: title, visible: !col.defaultHidden, width: col.width || 100, fixed: col.fixed || '' }
-        })
-        globalSettings.splice(0, globalSettings.length, ...merged)
-      }
-    }
-  } catch (e) {
-    console.warn('全局列配置加载失败，使用本地配置:', e)
-  }
+  if (!canEditGlobal.value) return
+  void saveGlobalSettings()
+  // 个人配置优先；没有个人配置时全局立即生效
+  rebuildEffectiveSettings()
 }
 
 function resetColumnSettings() {
   if (colConfigTab.value === 'personal') {
-    columnSettings.splice(0, columnSettings.length, ...defaultSettings.value)
-    saveStoredSettings(STORAGE_KEY.value, columnSettings)
+    // 清除个人覆盖 → 回到租户全局（没有全局时就是代码默认）
+    personalSettings.value = null
+    try {
+      localStorage.removeItem(STORAGE_KEY.value)
+    } catch { /* ignore */ }
+    rebuildEffectiveSettings()
+    void import('@/api/erp')
+      .then(({ userPageConfigApi }) => userPageConfigApi.save('col-config', STORAGE_KEY.value, ''))
+      .catch(e => console.warn('个人列配置清除失败:', e))
   } else {
-    globalSettings.splice(0, globalSettings.length, ...defaultSettings.value)
-    saveStoredSettings(GLOBAL_STORAGE_KEY.value, globalSettings)
-    saveGlobalSettingsToServer()
+    if (!canEditGlobal.value) return
+    globalSettings.splice(0, globalSettings.length, ...defaultSettings.value.map(s => ({ ...s })))
+    void saveGlobalSettings()
+    rebuildEffectiveSettings()
   }
 }
 
@@ -1827,10 +1920,12 @@ function resetColumnSettings() {
 let dragIndex = -1
 
 function onDragStart(index: number) {
+  if (colConfigTab.value === 'global' && !canEditGlobal.value) return
   dragIndex = index
 }
 
 function onDragOver(index: number) {
+  if (colConfigTab.value === 'global' && !canEditGlobal.value) return
   if (dragIndex === -1 || dragIndex === index) return
   const target = colConfigTab.value === 'personal' ? columnSettings : globalSettings
   const item = target.splice(dragIndex, 1)[0]
@@ -1840,12 +1935,10 @@ function onDragOver(index: number) {
 
 function onDrop(_index: number) {
   dragIndex = -1
-  // 保存拖拽后的顺序
   if (colConfigTab.value === 'personal') {
-    saveStoredSettings(STORAGE_KEY.value, columnSettings)
+    onColSettingChange()
   } else {
-    saveStoredSettings(GLOBAL_STORAGE_KEY.value, globalSettings)
-    saveGlobalSettingsToServer()
+    onGlobalSettingChange()
   }
 }
 </script>

@@ -60,6 +60,11 @@ public class SaleReturnDocItem {
     private String originPlace;
     private String brand;
 
+    // 退货处理方案/最终仓库货位（ql361 returnplanname/finalsfullname/finalgpcode）
+    private String returnPlanName;
+    private String finalWarehouseName;
+    private String finalLocation;
+
     // 库存信息
     private BigDecimal availableStock;
     private BigDecimal availableStockConverted;
@@ -67,12 +72,14 @@ public class SaleReturnDocItem {
 
     // 批次信息
     private String batchBarcode;
+    private String batchNumber;              // 批号（ql361 batchno）
     private LocalDateTime productionDate;
     private String shelfLife;
     private LocalDateTime expiryDate;
 
     // 包装/数量
     private BigDecimal returnQuantity;
+    private BigDecimal deliveryQuantity;     // 交货数量（ql361 deliverymqty）
     private String conversionRelation;
     private BigDecimal pieceQuantity;
     private BigDecimal bigPack;
@@ -102,6 +109,16 @@ public class SaleReturnDocItem {
     private BigDecimal discountRate;
     private BigDecimal discountedPrice;
     private BigDecimal discountedAmount;
+
+    // 税（ql361 tax/mtaxedprice/taxmoney/taxedmoney）
+    private BigDecimal taxRate;
+    private BigDecimal taxAmount;
+    private BigDecimal unitPriceWithTax;
+    private BigDecimal amountWithTax;
+
+    // 浮动单位（ql361 floatufullname/floatqty）
+    private String floatUnit;
+    private BigDecimal floatQuantity;
 
     // 积分/礼品
     private String exchangeGift;
@@ -153,6 +170,35 @@ public class SaleReturnDocItem {
     private Long extPartner;
     private Long extStaff;
     private Long extDept;
+
+    // 主数据/流水透出字段（不落明细快照）
+    /** 实物库存（ql361 real_qty，来源 Stock 主数据） */
+    @TableField(exist = false)
+    private BigDecimal physicalStock;
+    /** 口味（ql361 deal1name，来源商品主数据） */
+    @TableField(exist = false)
+    private String deal1Name;
+    /** 型号/第二属性（ql361 deal2name，来源商品主数据） */
+    @TableField(exist = false)
+    private String deal2Name;
+    /** 序列号（ql361 serialsinput，来源序列号台账） */
+    @TableField(exist = false)
+    private java.util.List<String> serialNos;
+    /** 商品自定义字段1（ql361 uf1，来源商品主数据） */
+    @TableField(exist = false)
+    private String uf1;
+    /** 商品自定义字段2（ql361 uf2，来源商品主数据） */
+    @TableField(exist = false)
+    private String uf2;
+    /** 商品自定义字段3（ql361 uf3，来源商品主数据） */
+    @TableField(exist = false)
+    private String uf3;
+    /** 商品自定义字段4（ql361 uf4，来源商品主数据） */
+    @TableField(exist = false)
+    private String uf4;
+    /** 商品自定义字段5（ql361 uf5，来源商品主数据） */
+    @TableField(exist = false)
+    private String uf5;
 
     private Integer sort;
 

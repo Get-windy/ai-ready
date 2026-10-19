@@ -219,8 +219,8 @@ const detailColumns = computed<DetailColumnConfig[]>(() => [
   { key: 'toLocationId', type: 'input', title: '目标货位', width: 160, searchable: true,
     options: (locationOptions.value || []).map((l: any) => ({ label: l.label || String(l.value), value: l.value })) },
   { key: 'batchNo', type: 'input', title: '批次号', width: 120 },
-  { key: 'productionDate', type: 'date', title: '生产日期', width: 130 },
-  { key: 'validityDate', type: 'date', title: '有效期至', width: 130 },
+  { key: 'productionDate', type: 'date', title: '生产日期', width: 130, defaultHidden: true },
+  { key: 'validityDate', type: 'date', title: '有效期至', width: 130, defaultHidden: true },
 ])
 const tableSummaryColumns = computed(() => [{ key: 'quantity', value: Number(totalQty.value.toFixed(2)), highlight: true }])
 const totalQty = computed(() => (formData.details || []).reduce((s: number, d: any) => s + (Number(d.quantity) || 0), 0))

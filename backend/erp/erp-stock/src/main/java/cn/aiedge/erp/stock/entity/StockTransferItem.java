@@ -96,6 +96,16 @@ public class StockTransferItem {
 
     private BigDecimal smallUnitQuantity;
 
+    /** 浮动单位 */
+    private String floatUnit;
+
+    /** 浮动数量 */
+    private BigDecimal floatQuantity;
+
+    /** 口味：来自商品主数据联表展示，不落快照列 */
+    @TableField(exist = false)
+    private String taste;
+
     /** 可用库存 */
     private BigDecimal availableStock;
 

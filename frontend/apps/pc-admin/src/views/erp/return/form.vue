@@ -232,7 +232,7 @@ const detailColumns = computed<DetailColumnConfig[]>(() => [
   { key: 'itemCode', title: '货号', type: 'input', width: 100 },
   { key: 'location', title: '货位', type: 'input', width: 80 },
   { key: 'barcode', title: '条码', type: 'input', width: 120 },
-  { key: 'specification', title: '规格', type: 'input', width: 100 },
+  { key: 'specification', title: '规格', type: 'input', width: 100, defaultHidden: true },
   { key: 'unit', title: '计价单位', type: 'input', width: 80 },
   { key: 'availableStock', title: '可用库存', type: 'number', width: 90, precision: 2 },
   { key: 'batchCode', title: '批次条码', type: 'input', width: 120 },
@@ -248,7 +248,7 @@ const detailColumns = computed<DetailColumnConfig[]>(() => [
   { key: 'amount', title: '金额', type: 'number', width: 100, precision: 2, readonly: true },
   { key: 'productAttribute', title: '商品行属性', type: 'input', width: 90 },
   { key: 'gift', title: '赠品', type: 'boolean', width: 60 },
-  { key: 'reason', title: '退货原因', type: 'input', width: 150 },
+  { key: 'reason', title: '退货原因', type: 'input', width: 150, defaultHidden: true },
   { key: 'remark', title: '备注', type: 'input', width: 150 },
 ])
 

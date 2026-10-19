@@ -83,9 +83,11 @@
 
       <div class="org-layout">
         <div class="org-tree-pane">
-          <a-table
+          <ColumnConfigTable
             v-model:expanded-row-keys="expandedKeys"
-            :columns="columns"
+            :column-defs="columns"
+            storage-key="system-department-tree-columns"
+            :min-rows="0"
             :data-source="treeData"
             :loading="loading"
             :pagination="false"
@@ -179,7 +181,7 @@
                 </a-space>
               </template>
             </template>
-          </a-table>
+          </ColumnConfigTable>
         </div>
 
         <div class="org-detail-pane">
@@ -827,6 +829,7 @@ import type { RuleObject } from 'ant-design-vue/es/form'
 import { PlusOutlined, ReloadOutlined } from '@ant-design/icons-vue'
 import ErrorBoundary from '@/components/ErrorBoundary/ErrorBoundary.vue'
 import PageContainer from '@/components/PageContainer/PageContainer.vue'
+import ColumnConfigTable from '@/components/ColumnConfigTable/index.vue'
 import departmentApi, { type DepartmentInfo } from '@/api/department'
 import orgApi, { ORG_TYPE_OPTIONS, type OrgInfo, type OrgTreeNode } from '@/api/org'
 import accountingBookApi, { type AccountingBook } from '@/api/accountingBook'

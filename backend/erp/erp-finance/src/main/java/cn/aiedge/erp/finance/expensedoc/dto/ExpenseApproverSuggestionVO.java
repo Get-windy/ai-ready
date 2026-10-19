@@ -17,6 +17,6 @@ public class ExpenseApproverSuggestionVO {
     /** 建议审批人 */
     private String approverName;
 
-    /** 来源 DEPT_LEADER-部门负责人 CONFIG-审批人配置 NONE-未配置 */
+    /** 来源 DEPT_LEADER-部门负责人 CONFIG-审批人配置 FALLBACK-租户兜底人 TENANT_ADMIN-租户管理员 */
     private String source;
 }

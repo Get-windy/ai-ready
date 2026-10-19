@@ -84,6 +84,7 @@ function mapProductOption(p: any): OptionItem {
     model: p.model || '',
     origin: p.origin || '',
     brand: p.brand || '',
+    taste: p.taste || '',
     image: p.imageUrl || '',
     costPrice: p.costPrice ?? p.purchasePrice ?? 0,
     purchasePrice: p.costPrice || p.purchasePrice || 0,

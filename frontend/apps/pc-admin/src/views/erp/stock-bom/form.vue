@@ -100,6 +100,7 @@
       :settings-columns="settingsColumns"
       :is-locked-column="isLockedColumn"
       global-config-key="stock-bom-detail"
+      personal-config-key="stock-bom-detail-columns"
       @update:open="columnConfigOpen = $event"
       @change="onSettingChange"
       @reset="resetSettings"
@@ -396,7 +397,7 @@ const {
   onSettingChange,
   resetSettings,
   handleColumnDrag,
-} = useColumnConfig(detailColumnDefs.value, 'stock-bom-detail-columns')
+} = useColumnConfig(detailColumnDefs.value, 'stock-bom-detail-columns', undefined, 'stock-bom-detail')
 
 const tableSummaryColumns = computed(() => [
   { key: 'quantity', value: totalQuantity.value, highlight: true },

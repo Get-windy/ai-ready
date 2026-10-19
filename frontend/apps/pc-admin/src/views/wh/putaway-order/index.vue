@@ -197,7 +197,7 @@ const docColumns: any[] = [
   { title: '单号', field: 'taskNo', key: 'taskNo', width: 180, type: 'slot', slotName: 'taskNoCell', sortable: true },
   { title: '仓库', field: 'warehouseName', key: 'warehouseName', width: 120 },
   { title: '来源类型', field: 'sourceType', key: 'sourceType', width: 100, type: 'slot', slotName: 'sourceTypeCell' },
-  { title: '来源单号', field: 'sourceOrderNo', key: 'sourceOrderNo', width: 150 },
+  { title: '来源单号', field: 'sourceOrderNo', key: 'sourceOrderNo', width: 150, defaultHidden: true },
   { title: '总数量', field: 'totalQuantity', key: 'totalQuantity', width: 100, align: 'right', type: 'slot', slotName: 'totalQuantityCell' },
   { title: '已上架', field: 'putawayQuantity', key: 'putawayQuantity', width: 90, align: 'right', type: 'slot', slotName: 'putawayQuantityCell' },
   { title: '执行人', field: 'assigneeName', key: 'assigneeName', width: 110 },

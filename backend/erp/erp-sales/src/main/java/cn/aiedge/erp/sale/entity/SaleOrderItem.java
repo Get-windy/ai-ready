@@ -71,6 +71,8 @@ public class SaleOrderItem {
     // ═══ 批次信息 ═══
     /** 批次条码 */
     private String batchCode;
+    /** 批号（ql361 batchno，区别于批次条码） */
+    private String batchNumber;
     /** 生产日期 */
     private LocalDate productionDate;
     /** 到期日期 */
@@ -263,6 +265,24 @@ public class SaleOrderItem {
 
     /** 已拣货数量（拣货作业回写，与已发货数量是两个口径） */
     private BigDecimal pickedQuantity;
+
+    /** 已签收数量（ql361 finishedreceiveqty） */
+    private BigDecimal receivedQuantity;
+
+    /** 拒收数量（ql361 bizrejectmqty） */
+    private BigDecimal rejectedQuantity;
+
+    // ═══ ql361 补充字段 ═══
+    /** 箱号（ql361 boxno） */
+    private String boxNo;
+    /** 浮动单位（ql361 floatufullname） */
+    private String floatUnit;
+    /** 浮动数量（ql361 floatqty） */
+    private BigDecimal floatQuantity;
+    /** 费用商品（ql361 iscontractgoods） */
+    private Boolean isContractGoods;
+    /** 兑付金额（ql361 contractgoodsmoney） */
+    private BigDecimal contractGoodsAmount;
 
     // ═══ 系统字段 ══
     /** 创建时间 */

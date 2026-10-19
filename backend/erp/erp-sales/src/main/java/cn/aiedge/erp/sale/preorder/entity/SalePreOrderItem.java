@@ -110,6 +110,16 @@ public class SalePreOrderItem {
     /** 小单位单价 */
     private BigDecimal smallUnitPrice;
 
+    // ─── 税（ql361 tax/mtaxedprice/taxmoney/taxedmoney） ───
+    /** 税率(%) */
+    private BigDecimal taxRate;
+    /** 税额 */
+    private BigDecimal taxAmount;
+    /** 税后单价 */
+    private BigDecimal unitPriceWithTax;
+    /** 价税合计 */
+    private BigDecimal amountWithTax;
+
     // ─── 折扣 ───
     /** 折扣(%) */
     private BigDecimal discountRate;
@@ -131,6 +141,38 @@ public class SalePreOrderItem {
     private BigDecimal volume;
     /** 重量(kg) */
     private BigDecimal weight;
+
+    // ─── 浮动单位（ql361 floatufullname/floatqty） ───
+    /** 浮动单位 */
+    private String floatUnit;
+    /** 浮动数量 */
+    private BigDecimal floatQuantity;
+
+    // ─── 主数据透出字段（不落明细快照） ───
+    /** 实物库存（ql361 real_qty，来源 Stock 主数据） */
+    @TableField(exist = false)
+    private BigDecimal physicalStock;
+    /** 口味（ql361 deal1name，来源商品主数据） */
+    @TableField(exist = false)
+    private String deal1Name;
+    /** 型号/第二属性（ql361 deal2name，来源商品主数据） */
+    @TableField(exist = false)
+    private String deal2Name;
+    /** 商品自定义字段1（ql361 uf1，来源商品主数据） */
+    @TableField(exist = false)
+    private String uf1;
+    /** 商品自定义字段2（ql361 uf2，来源商品主数据） */
+    @TableField(exist = false)
+    private String uf2;
+    /** 商品自定义字段3（ql361 uf3，来源商品主数据） */
+    @TableField(exist = false)
+    private String uf3;
+    /** 商品自定义字段4（ql361 uf4，来源商品主数据） */
+    @TableField(exist = false)
+    private String uf4;
+    /** 商品自定义字段5（ql361 uf5，来源商品主数据） */
+    @TableField(exist = false)
+    private String uf5;
 
     // ─── 属性 ───
     /** 商品行属性 */

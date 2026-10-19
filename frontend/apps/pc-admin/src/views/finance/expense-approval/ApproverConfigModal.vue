@@ -16,7 +16,7 @@
       style="margin-bottom:12px"
     >
       <template #message>
-        配置后「提交审批 / 审批通过」将自动指派各级审批人，无需每次手选；第一级优先取费用单所属部门的负责人，部门未设负责人时使用下面的配置。
+        配置后「提交审批 / 审批通过」将自动指派各级审批人，无需每次手选。指派顺序：部门负责人 → 各级审批人配置 → 最终兜底人 → 租户管理员（兜底只在前几级都无人可用时生效）。
       </template>
     </a-alert>
     <a-form layout="vertical">
@@ -53,6 +53,21 @@
           style="width:100%"
         />
       </a-form-item>
+      <a-divider style="margin: 4px 0 16px" />
+      <a-form-item label="最终兜底人">
+        <a-select
+          v-model:value="fallbackApproverId"
+          show-search
+          allow-clear
+          :options="approverOptions"
+          :loading="loadingApprovers"
+          placeholder="未配置（自动落租户管理员）"
+          style="width:100%"
+        />
+        <div class="fallback-hint">
+          仅在部门负责人、各级审批人配置都取不到可用人时使用；仍未取到则自动落租户管理员。工作流审批共用此兜底人。
+        </div>
+      </a-form-item>
     </a-form>
   </a-modal>
 </template>
@@ -78,6 +93,7 @@ const approverOptions = ref<any[]>([])
 const level1ApproverId = ref<number | undefined>(undefined)
 const level2ApproverId = ref<number | undefined>(undefined)
 const level3ApproverId = ref<number | undefined>(undefined)
+const fallbackApproverId = ref<number | undefined>(undefined)
 
 async function loadApprovers() {
   loadingApprovers.value = true
@@ -101,6 +117,7 @@ async function loadConfig() {
     level1ApproverId.value = cfg.level1ApproverId ?? undefined
     level2ApproverId.value = cfg.level2ApproverId ?? undefined
     level3ApproverId.value = cfg.level3ApproverId ?? undefined
+    fallbackApproverId.value = cfg.fallbackApproverId ?? undefined
   } catch (error: any) {
     message.error(error?.response?.data?.message || '读取审批人配置失败')
   }
@@ -111,6 +128,7 @@ watch(() => props.open, (val) => {
   level1ApproverId.value = undefined
   level2ApproverId.value = undefined
   level3ApproverId.value = undefined
+  fallbackApproverId.value = undefined
   loadApprovers()
   loadConfig()
 })
@@ -122,6 +140,7 @@ async function handleOk() {
       level1ApproverId: level1ApproverId.value ?? null,
       level2ApproverId: level2ApproverId.value ?? null,
       level3ApproverId: level3ApproverId.value ?? null,
+      fallbackApproverId: fallbackApproverId.value ?? null,
     })
     message.success('审批人配置已保存')
     emit('update:open', false)
@@ -137,3 +156,12 @@ function handleCancel() {
   emit('update:open', false)
 }
 </script>
+
+<style scoped>
+.fallback-hint {
+  margin-top: 6px;
+  color: rgba(0, 0, 0, 0.45);
+  font-size: 12px;
+  line-height: 1.5;
+}
+</style>

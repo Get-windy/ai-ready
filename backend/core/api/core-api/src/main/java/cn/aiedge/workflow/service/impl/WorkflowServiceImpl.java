@@ -1,6 +1,7 @@
 package cn.aiedge.workflow.service.impl;
 
 import cn.aiedge.base.config.MyBatisPlusConfig;
+import cn.aiedge.base.config.TenantAdminConfig;
 import cn.aiedge.base.entity.SysRole;
 import cn.aiedge.base.entity.Department;
 import cn.aiedge.base.entity.SysUser;
@@ -9,6 +10,7 @@ import cn.aiedge.base.mapper.DepartmentMapper;
 import cn.aiedge.base.mapper.SysRoleMapper;
 import cn.aiedge.base.mapper.SysUserMapper;
 import cn.aiedge.base.mapper.SysUserRoleMapper;
+import cn.aiedge.base.service.SysConfigService;
 import cn.aiedge.workflow.engine.ExecutionContext;
 import cn.aiedge.workflow.engine.StateTransitionManager;
 import cn.aiedge.workflow.engine.WorkflowEngine;
@@ -52,7 +54,10 @@ import java.util.function.Consumer;
  * leader 取流程发起者所在部门的负责人，dept_leader 取节点配置部门的负责人；
  * dept 取节点配置部门（approverIds 逐项为部门ID）的全体正常成员（sys_user.status=1 启用，仅本部门不递归）。
  * 部门负责人取值：读 sys_department，leader_id 优先（直连用户），没有才按 leader_name 走 用户ID(纯数字) → username → real_name 匹配 sys_user；
- * 部门 leader 为空或解析失败时沿 parent 链向上找，全链无果则落占位任务（assignee_id 为空）。
+ * 部门 leader 为空/停用或解析失败时沿 parent 链向上找。四级兜底：
+ * 部门负责人/节点配置 → 租户最终兜底人（sys_config）→ 租户管理员（TENANT_ADMIN）；
+ * 四级全落空（如申请人本人是唯一管理员）才落占位任务（assignee_id 为空）。
+ * 每一格都回避申请人本人，并在 workflow_task.assignee_source 留痕。
  *
  * <h3>租户口径：四表「按表分治」（审计 B1 / 决策 D-2，2026-10-02）</h3>
  *
@@ -118,8 +123,19 @@ public class WorkflowServiceImpl implements WorkflowService {
     private final SysUserRoleMapper sysUserRoleMapper;
     private final DepartmentMapper departmentMapper;
     private final ApplicationEventPublisher eventPublisher;
+    private final SysConfigService sysConfigService;
+    private final TenantAdminConfig tenantAdminConfig;
 
     private static final DateTimeFormatter DATETIME_FMT = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss");
+
+    /** 审批人来源（四级兜底：部门负责人 → 节点配置 → 租户兜底人 → 租户管理员） */
+    private static final String SOURCE_DEPT_LEADER = "DEPT_LEADER";
+    private static final String SOURCE_CONFIG = "CONFIG";
+    private static final String SOURCE_FALLBACK = "FALLBACK";
+    private static final String SOURCE_TENANT_ADMIN = "TENANT_ADMIN";
+    private static final String SOURCE_APPLICANT_SELF = "APPLICANT_SELF";
+    /** 与费用审批共用的租户兜底人配置（sys_config 单列 key） */
+    private static final String CFG_FALLBACK = "expense.approval.fallback.approverId";
 
     // ==================== 流程定义管理 ====================
 
@@ -1798,15 +1814,41 @@ public class WorkflowServiceImpl implements WorkflowService {
     }
 
     /**
+     * 本实例已出现过的审批人（待办 + 操作记录）。
+     * 用于「同一人不得在同一单重复出现」——兜底人如果前面已经审过，后一级不再兜给他。
+     */
+    private Set<Long> usedAssigneeIds(Long instanceId) {
+        Set<Long> ids = new HashSet<>();
+        if (instanceId == null) {
+            return ids;
+        }
+        try {
+            List<WorkflowTaskEntity> tasks = taskMapper.selectList(new LambdaQueryWrapper<WorkflowTaskEntity>()
+                    .eq(WorkflowTaskEntity::getInstanceId, instanceId)
+                    .in(WorkflowTaskEntity::getTaskType,
+                            WorkflowConverter.TASK_TYPE_APPROVAL, WorkflowConverter.TASK_TYPE_RECORD)
+                    .isNotNull(WorkflowTaskEntity::getAssigneeId));
+            for (WorkflowTaskEntity task : tasks) {
+                ids.add(task.getAssigneeId());
+            }
+        } catch (Exception e) {
+            log.warn("读取本实例已审批人失败: instanceId={}, {}", instanceId, e.getMessage());
+        }
+        return ids;
+    }
+
+    /**
      * 为审批节点创建待办任务（含审批人解析）
      */
     private void createPendingTasks(WorkflowInstanceEntity instance, WorkflowNode node) {
-        List<Long> assigneeIds = resolveAssignees(node, instance.getApplicantId(), instance.getTenantId());
+        AssigneeResolution resolution = resolveAssignees(node, instance.getApplicantId(), instance.getTenantId(),
+                usedAssigneeIds(instance.getId()));
+        List<Long> assigneeIds = resolution.userIds();
         WorkflowNodeEntity nodeRow = findNodeRow(instance.getDefinitionId(), node.getNodeId());
         Long nodeRowId = nodeRow != null ? nodeRow.getId() : null;
 
         if (assigneeIds.isEmpty()) {
-            // 角色/负责人未能解析出具体用户时的占位任务（见类注释 TODO）
+            // 四级兜底后仍无人可用（例如申请人本人是唯一管理员）时的占位任务（见类注释 TODO）
             WorkflowTaskEntity task = new WorkflowTaskEntity();
             task.setInstanceId(instance.getId());
             task.setNodeId(nodeRowId);
@@ -1829,6 +1871,7 @@ public class WorkflowServiceImpl implements WorkflowService {
             task.setTaskType(WorkflowConverter.TASK_TYPE_APPROVAL);
             task.setAssigneeId(assigneeId);
             task.setAssigneeName(resolveUserName(assigneeId));
+            task.setAssigneeSource(resolution.source());
             task.setStatus(WorkflowConverter.TASK_STATUS_PENDING);
             task.setTenantId(instance.getTenantId());
             taskMapper.insert(task);
@@ -1851,12 +1894,16 @@ public class WorkflowServiceImpl implements WorkflowService {
      * applicant_self: 申请人本人；leader: 发起者所在部门的负责人；
      * dept_leader: 节点配置部门（approverIds 为部门ID）的负责人；
      * dept: 节点配置部门（approverIds 逐项为部门ID）的全体正常成员
-     * （sys_user.status=1 启用且未删除，仅本部门不递归子部门）；部门无成员或不存在时返回空，由调用方落占位任务。
+     * （sys_user.status=1 启用且未删除，仅本部门不递归子部门）。
+     * 本级取不到可用人时依次落租户兜底人、租户管理员；四级全空才返回空（由调用方落占位任务）。
+     * 除 applicant_self 外一律回避申请人本人，并返回来源用于留痕。
      */
-    private List<Long> resolveAssignees(WorkflowNode node, Long applicantId, Long tenantId) {
+    private AssigneeResolution resolveAssignees(WorkflowNode node, Long applicantId, Long tenantId,
+                                                Set<Long> usedAssigneeIds) {
         String approverType = node.getApproverType() != null ? node.getApproverType() : "user";
         List<String> configured = node.getApproverIds() != null ? node.getApproverIds() : List.of();
         Set<Long> userIds = new LinkedHashSet<>();
+        String source = null;
 
         switch (approverType) {
             case "user" -> {
@@ -1866,6 +1913,7 @@ public class WorkflowServiceImpl implements WorkflowService {
                         userIds.add(uid);
                     }
                 }
+                source = SOURCE_CONFIG;
             }
             case "role" -> {
                 Set<Long> roleIds = new LinkedHashSet<>();
@@ -1891,6 +1939,7 @@ public class WorkflowServiceImpl implements WorkflowService {
                         userIds.add(ur.getUserId());
                     }
                 }
+                source = SOURCE_CONFIG;
                 if (userIds.isEmpty()) {
                     log.warn("角色审批人未解析到用户: roles={}", configured);
                 }
@@ -1898,6 +1947,7 @@ public class WorkflowServiceImpl implements WorkflowService {
             case "applicant_self" -> {
                 if (applicantId != null) {
                     userIds.add(applicantId);
+                    source = SOURCE_APPLICANT_SELF;
                 }
             }
             case "leader" -> {
@@ -1912,6 +1962,7 @@ public class WorkflowServiceImpl implements WorkflowService {
                 Long leaderId = resolveDeptLeader(deptId, tenantId);
                 if (leaderId != null) {
                     userIds.add(leaderId);
+                    source = SOURCE_DEPT_LEADER;
                 } else {
                     log.warn("部门负责人未解析到用户: approverType=leader, applicantId={}, deptId={}", applicantId, deptId);
                 }
@@ -1929,6 +1980,7 @@ public class WorkflowServiceImpl implements WorkflowService {
                         userIds.add(leaderId);
                     }
                 }
+                source = SOURCE_DEPT_LEADER;
                 if (userIds.isEmpty()) {
                     log.warn("部门负责人未解析到用户: approverType=dept_leader, depts={}", configured);
                 }
@@ -1962,13 +2014,108 @@ public class WorkflowServiceImpl implements WorkflowService {
                         userIds.add(member.getId());
                     }
                 }
+                source = SOURCE_CONFIG;
                 if (userIds.isEmpty()) {
                     log.warn("部门成员未解析到用户: approverType=dept, depts={}", configured);
                 }
             }
             default -> log.warn("TODO: 审批人类型暂未实现解析: {}", approverType);
         }
-        return new ArrayList<>(userIds);
+
+        // 回避本人（applicant_self 是显式配置"自己审"，不回避）+ 在岗有效校验
+        if (!"applicant_self".equals(approverType)) {
+            userIds.removeIf(id -> Objects.equals(id, applicantId) || !isActiveUser(id, tenantId));
+        }
+
+        // 本级（部门负责人 / 节点配置）取不到可用人：③ 租户兜底人 → ④ 租户管理员
+        if (userIds.isEmpty() && !"applicant_self".equals(approverType)) {
+            // 「同一人不得在同一单重复出现」：兜底时排除本实例已出现过的人；
+            // 显式节点配置与部门负责人不在此列（那是租户/组织的明确意志）
+            Long fallbackId = resolveFallbackApprover(tenantId, applicantId, usedAssigneeIds);
+            if (fallbackId != null) {
+                userIds.add(fallbackId);
+                source = SOURCE_FALLBACK;
+            } else {
+                Long adminId = firstTenantAdminId(tenantId, applicantId, usedAssigneeIds);
+                if (adminId != null) {
+                    userIds.add(adminId);
+                    source = SOURCE_TENANT_ADMIN;
+                }
+            }
+        }
+        return new AssigneeResolution(new ArrayList<>(userIds), userIds.isEmpty() ? null : source);
+    }
+
+    /** 审批人解析结果：具体用户 + 这些用户对应的来源（用于 workflow_task.assignee_source 留痕） */
+    private record AssigneeResolution(List<Long> userIds, String source) {}
+
+    /** 用户是否有效在岗（status=1 且属于该租户） */
+    private boolean isActiveUser(Long userId, Long tenantId) {
+        if (userId == null) {
+            return false;
+        }
+        try {
+            SysUser user = sysUserMapper.selectById(userId);
+            if (user == null || !Integer.valueOf(1).equals(user.getStatus())) {
+                return false;
+            }
+            return tenantId == null || user.getTenantId() == null || tenantId.equals(user.getTenantId());
+        } catch (Exception e) {
+            log.warn("校验审批人有效性失败: userId={}, {}", userId, e.getMessage());
+            return false;
+        }
+    }
+
+    /** 租户配置的最终兜底人（sys_config 单列 key）；未配置/停用/等于申请人/本单已出现过时返回 null */
+    private Long resolveFallbackApprover(Long tenantId, Long applicantId, Set<Long> usedAssigneeIds) {
+        if (sysConfigService == null) {
+            return null;
+        }
+        try {
+            String raw = sysConfigService.getValue(CFG_FALLBACK, null);
+            if (raw == null || raw.isBlank()) {
+                return null;
+            }
+            Long userId = parseLongOrNull(raw.trim());
+            if (userId == null || userId.equals(applicantId) || !isActiveUser(userId, tenantId)
+                    || (usedAssigneeIds != null && usedAssigneeIds.contains(userId))) {
+                return null;
+            }
+            return userId;
+        } catch (Exception e) {
+            log.warn("读取审批兜底人失败: {}", e.getMessage());
+            return null;
+        }
+    }
+
+    /** 租户管理员：按 TenantAdminConfig 的角色码取第一个有效在岗、且不是申请人/本单已出现过的用户 */
+    private Long firstTenantAdminId(Long tenantId, Long applicantId, Set<Long> usedAssigneeIds) {
+        if (tenantId == null || tenantAdminConfig == null) {
+            return null;
+        }
+        for (String roleCode : tenantAdminConfig.getRoleCodes()) {
+            try {
+                SysRole role = sysRoleMapper.selectByRoleCode(roleCode, tenantId);
+                // sys_role.status：0 = 启用（与 sys_user.status 语义相反）
+                if (role == null || (role.getStatus() != null && role.getStatus() != 0)) {
+                    continue;
+                }
+                List<Long> userIds = sysUserRoleMapper.selectUserIdsByRoleId(role.getId());
+                if (userIds == null || userIds.isEmpty()) {
+                    continue;
+                }
+                for (Long userId : userIds.stream().sorted().toList()) {
+                    if (!userId.equals(applicantId)
+                            && (usedAssigneeIds == null || !usedAssigneeIds.contains(userId))
+                            && isActiveUser(userId, tenantId)) {
+                        return userId;
+                    }
+                }
+            } catch (Exception e) {
+                log.warn("解析租户管理员失败: roleCode={}, tenantId={}, {}", roleCode, tenantId, e.getMessage());
+            }
+        }
+        return null;
     }
 
     /**
@@ -1997,7 +2144,8 @@ public class WorkflowServiceImpl implements WorkflowService {
             Long leaderId = dept.getLeaderId() != null
                     ? resolveLeaderUser(String.valueOf(dept.getLeaderId()), tenantId)
                     : resolveLeaderUser(dept.getLeaderName(), tenantId);
-            if (leaderId != null) {
+            // 负责人停用/离职时不能卡在本级：继续沿 parent 链向上找
+            if (leaderId != null && isActiveUser(leaderId, tenantId)) {
                 return leaderId;
             }
             currentDeptId = dept.getParentId();
@@ -2018,7 +2166,8 @@ public class WorkflowServiceImpl implements WorkflowService {
             Long uid = parseLongOrNull(key);
             if (uid != null) {
                 SysUser user = sysUserMapper.selectById(uid);
-                if (user != null) {
+                if (user != null
+                        && (tenantId == null || user.getTenantId() == null || tenantId.equals(user.getTenantId()))) {
                     return user.getId();
                 }
             }

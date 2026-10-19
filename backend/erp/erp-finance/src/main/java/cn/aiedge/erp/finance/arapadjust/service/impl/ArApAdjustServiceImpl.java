@@ -271,6 +271,7 @@ public class ArApAdjustServiceImpl extends ServiceImpl<ArApAdjustMapper, ArApAdj
         adjust.setDeptName(dto.getDeptName());
         adjust.setCreatorName(dto.getCreatorName());
         adjust.setSummary(dto.getSummary());
+        adjust.setAttachment(dto.getAttachment());
         adjust.setRemark(dto.getRemark());
     }
 

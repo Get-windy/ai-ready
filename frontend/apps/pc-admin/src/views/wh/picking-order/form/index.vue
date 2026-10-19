@@ -359,7 +359,7 @@ const detailColumns = computed<DetailColumnConfig[]>(() => [
   { key: 'productId', title: '商品', type: 'input', searchable: true,
     options: (optionRefs.products || []).map((p: any) => ({ label: p.name, value: p.id, searchText: `${p.name} ${p.code || ''} ${p.barcode || ''}` })),
     width: 230 },
-  { key: 'productCode', title: '商品编码', type: 'input', width: 110 },
+  { key: 'productCode', title: '商品编码', type: 'input', width: 110, defaultHidden: true },
   { key: 'productSpec', title: '规格', type: 'input', width: 100 },
   { key: 'productUnit', title: '单位', type: 'input', width: 70 },
   { key: 'locationCode', title: '拣货货位', type: 'input', width: 120 },

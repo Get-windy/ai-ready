@@ -26,6 +26,7 @@ import org.springframework.web.HttpMediaTypeNotSupportedException;
 import org.springframework.web.HttpRequestMethodNotSupportedException;
 import org.springframework.web.servlet.resource.NoResourceFoundException;
 import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.web.context.request.async.AsyncRequestNotUsableException;
 import org.springframework.web.context.request.async.AsyncRequestTimeoutException;
 
 import java.util.HashMap;
@@ -242,6 +243,18 @@ public class GlobalExceptionHandler {
         }
         return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE)
                 .body(Result.fail(503, "请求超时"));
+    }
+
+    /**
+     * 处理客户端中途断开导致的响应写入失败（下载/长列表/SSE 时关页面、弱网断开）。
+     *
+     * <p>这不是服务端故障：连接已经没了，写不出去是必然结果。之前落到
+     * {@link #handleException} 会记一条 ERROR + 写进错误日志文件，日志里表现为
+     * 「系统异常: 你的主机中的软件中止了一个已建立的连接」的假 500（2026-10-18 实据）。</p>
+     */
+    @ExceptionHandler(AsyncRequestNotUsableException.class)
+    public void handleAsyncRequestNotUsableException(AsyncRequestNotUsableException e) {
+        log.debug("客户端已断开，响应写入中止: {}", e.getMessage());
     }
 
     /**

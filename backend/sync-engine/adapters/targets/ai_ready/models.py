@@ -94,6 +94,12 @@ class SyncRecord(SyncBase):
     bill_type: Mapped[str] = mapped_column(String(50), nullable=False, comment="单据类型代码")
     sync_id: Mapped[int] = mapped_column(BigInteger, nullable=False, comment="同步日志 ID")
     data: Mapped[Dict[str, Any]] = mapped_column(JSONB, nullable=False, comment="原始数据（JSON）")
+    # 最近一次同步按映射写入业务表的 status。
+    # repair 的安全基线：只有业务表当前 status 仍等于它（同步后没人改过），才允许回写；
+    # 本地审核/审批改过 status 后，两者不再相等，repair 会跳过而不是覆盖。
+    mapped_status: Mapped[Optional[int]] = mapped_column(
+        Integer, nullable=True, comment="同步时按映射写入业务表的 status（repair 安全基线）"
+    )
     created_at: Mapped[datetime] = mapped_column(
         DateTime, server_default=func.now(), comment="创建时间"
     )

@@ -264,7 +264,7 @@ public class ReceiptServiceImpl extends ServiceImpl<ReceiptMapper, Receipt> impl
                 vo.setBookkeeperName(r.getVerifiedBy() == null ? null : String.valueOf(r.getVerifiedBy()));
                 vo.setAuditorName(r.getApprovedBy() == null ? null : String.valueOf(r.getApprovedBy()));
                 vo.setDocRemark(r.getRemark());
-                vo.setPrintCount(0);
+                vo.setPrintCount(r.getPrintCount() == null ? 0 : r.getPrintCount());
                 vo.setBookkeepingTime(r.getVerifiedTime() == null ? null : r.getVerifiedTime().toString());
             }
             return vo;

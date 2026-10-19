@@ -87,6 +87,12 @@ public class SaleOutboundItemDTO {
 
     private BigDecimal taxRate;
 
+    private BigDecimal taxAmount;
+
+    private BigDecimal unitPriceWithTax;
+
+    private BigDecimal amountWithTax;
+
     private BigDecimal discountRate;
 
     private BigDecimal discountedAmount;
@@ -132,6 +138,9 @@ public class SaleOutboundItemDTO {
 
     private String batchNo;
 
+    /** 批号（ql361 batchno） */
+    private String batchNumber;
+
     private String productionDate;
 
     private String expiryDate;
@@ -150,9 +159,31 @@ public class SaleOutboundItemDTO {
 
     private BigDecimal generatedPoints;
 
+    // 签收/收货（ql361 canreceivemqty/receivemqty/rejectmqty/wmsinqty）
+    private BigDecimal pendingReceiveQuantity;
+    private BigDecimal receivedQuantity;
+    private BigDecimal rejectedQuantity;
+    private BigDecimal wmsInQuantity;
+
+    // 浮动单位/费用商品（ql361 floatufullname/floatqty/iscontractgoods/contractgoodsmoney）
+    private String floatUnit;
+    private BigDecimal floatQuantity;
+    private Boolean isContractGoods;
+    private BigDecimal contractGoodsAmount;
+
     private String boxNo;
 
     private String remark;
+
+    // 主数据透出字段（不落明细快照）
+    private BigDecimal physicalStock;
+    private String deal1Name;
+    private String deal2Name;
+    private String uf1;
+    private String uf2;
+    private String uf3;
+    private String uf4;
+    private String uf5;
 
     /**
      * 序列号列表（瞬态，不落明细表）。

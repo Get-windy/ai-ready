@@ -79,6 +79,8 @@ public class PurchaseOrderItem {
     // ═══ 包装/数量 ═══
     /** 件散数量 */
     private BigDecimal quantity;
+    /** 件散数量（ql361 fconvert，按「换算关系」折出的件/散数量） */
+    private BigDecimal pieceQuantity;
     /** 大包装 */
     private BigDecimal bigPack;
     /** 中包装 */
@@ -87,6 +89,10 @@ public class PurchaseOrderItem {
     private BigDecimal smallPack;
     /** 小单位数量 */
     private BigDecimal smallUnitQuantity;
+    /** 浮动单位（ql361 floatufullname，按行快照） */
+    private String floatUnit;
+    /** 浮动数量（ql361 floatqty，按行快照） */
+    private BigDecimal floatQuantity;
     /** 换算关系（展示文本，换算出错时的旧口径回退来源） */
     private String conversionRelation;
     /**
@@ -134,11 +140,17 @@ public class PurchaseOrderItem {
     private BigDecimal costAmount;
 
     // ═══ 折扣 ═══
-    /** 优惠折扣(%) */
+    /** 折扣(%)（ql361 discount） */
+    private BigDecimal discountPercent;
+    /** 折后单价（ql361 mdiscountprice1） */
+    private BigDecimal discountUnitPrice;
+    /** 折后金额（ql361 discountmoney1） */
+    private BigDecimal discountLineAmount;
+    /** 优惠折扣(%)（ql361 discountcut） */
     private BigDecimal discountRate;
-    /** 惠后单价 */
+    /** 惠后单价（ql361 mdiscountprice） */
     private BigDecimal discountedUnitPrice;
-    /** 惠后金额 */
+    /** 惠后金额（ql361 discountmoney） */
     private BigDecimal discountedAmount;
     /** 折单原价 */
     private BigDecimal originalPrice;
@@ -208,6 +220,35 @@ public class PurchaseOrderItem {
     private BigDecimal discountAmount;
     /** 已收货数量(冗余) */
     private BigDecimal receivedQuantity;
+
+    // ═══ 价格等级（ql361 presaleprice1~8 的标准化布尔口径） ═══
+    /** 餐饮店 */
+    private Boolean restaurant;
+    /** 食堂团餐 */
+    private Boolean canteen;
+    /** 外围餐饮店 */
+    private Boolean outRestaurant;
+    /** 自助vip */
+    private Boolean vipSelf;
+    /** 大团餐 */
+    private Boolean largeGroup;
+    /** 重点|vip01 */
+    private Boolean vipLevel1;
+    /** 连锁|vip */
+    private Boolean vipLevel2;
+    /** 特价客户 */
+    private Boolean specialCustomer;
+
+    // ═══ 主数据联表字段（不落明细表快照） ═══
+    /** 口味（erp_product.taste） */
+    @TableField(exist = false)
+    private String flavor;
+    /** 实物库存（erp_stock.quantity） */
+    @TableField(exist = false)
+    private BigDecimal actualStock;
+    /** 仓库名称（erp_warehouse.warehouse_name） */
+    @TableField(exist = false)
+    private String warehouseName;
 
     // ═══ 系统字段 ═══
     @TableField(fill = FieldFill.INSERT)

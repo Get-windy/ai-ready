@@ -45,9 +45,11 @@
                 allow-clear
               />
             </div>
-            <a-table
+            <ColumnConfigTable
               :data-source="filteredTypes"
-              :columns="typeColumns"
+              :column-defs="typeColumns"
+              storage-key="finance-auxiliary-type-columns"
+              :min-rows="0"
               :pagination="{ pageSize: 20, showSizeChanger: true, showTotal: (t: number) => `共 ${t} 条` }"
               :loading="typeLoading"
               size="small"
@@ -77,7 +79,7 @@
                   </a-space>
                 </template>
               </template>
-            </a-table>
+            </ColumnConfigTable>
           </a-tab-pane>
 
           <!-- Tab 2: 辅助核算项目 -->
@@ -118,9 +120,11 @@
                 allow-clear
               />
             </div>
-            <a-table
+            <ColumnConfigTable
               :data-source="filteredItems"
-              :columns="itemColumns"
+              :column-defs="itemColumns"
+              storage-key="finance-auxiliary-item-columns"
+              :min-rows="0"
               :pagination="{ pageSize: 20, showSizeChanger: true, showTotal: (t: number) => `共 ${t} 条` }"
               :loading="itemLoading"
               size="small"
@@ -153,7 +157,7 @@
                   </a-space>
                 </template>
               </template>
-            </a-table>
+            </ColumnConfigTable>
           </a-tab-pane>
         </a-tabs>
 
@@ -262,6 +266,7 @@ import type { FormInstance } from 'ant-design-vue'
 import { PlusOutlined, ReloadOutlined } from '@ant-design/icons-vue'
 import ErrorBoundary from '@/components/ErrorBoundary/ErrorBoundary.vue'
 import PageContainer from '@/components/PageContainer/PageContainer.vue'
+import ColumnConfigTable from '@/components/ColumnConfigTable/index.vue'
 import { auxiliaryTypeApi, auxiliaryItemApi } from '@/api/finance/auxiliary'
 
 // ── 通用状态 ──

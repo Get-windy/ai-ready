@@ -7,6 +7,7 @@ import lombok.experimental.Accessors;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.util.List;
 
 @Data
 @Accessors(chain = true)
@@ -122,17 +123,35 @@ public class PurchaseReturnItem {
     /** 小单位数量 */
     private BigDecimal smallUnitQuantity;
 
+    /** 浮动单位 */
+    private String floatUnit;
+
+    /** 浮动数量 */
+    private BigDecimal floatQuantity;
+
     /** 成本单价 */
     private BigDecimal unitCost;
 
     /** 成本金额 */
     private BigDecimal costAmount;
 
+    /** 折扣(%) */
+    private BigDecimal discountPercent;
+
+    /** 折后单价 */
+    private BigDecimal discountUnitPrice;
+
+    /** 折后金额 */
+    private BigDecimal discountLineAmount;
+
     /** 税率(%) */
     private BigDecimal taxRate;
 
     /** 税额 */
     private BigDecimal taxAmount;
+
+    /** 税后单价 */
+    private BigDecimal unitPriceWithTax;
 
     /** 价税合计 */
     private BigDecimal lineTotal;
@@ -172,6 +191,24 @@ public class PurchaseReturnItem {
     private String reason;
 
     private String remark;
+
+    /**
+     * 本次退货登记的序列号列表（瞬态字段，不落 erp_purchase_return_item）。
+     * 明细表没有 serial_no 列；序列号由序列号主数据/流水承载。
+     */
+    @TableField(exist = false)
+    private List<String> serialNos;
+
+    // ═══ 主数据联表字段（不落明细表快照） ═══
+    /** 口味（erp_product.taste） */
+    @TableField(exist = false)
+    private String flavor;
+    /** 实物库存（erp_stock.quantity） */
+    @TableField(exist = false)
+    private BigDecimal actualStock;
+    /** 仓库名称（表头仓库） */
+    @TableField(exist = false)
+    private String warehouseName;
 
     @TableLogic
     private Integer deleted;

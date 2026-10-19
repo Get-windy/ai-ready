@@ -9,6 +9,7 @@ import cn.aiedge.erp.stock.dto.StockDamageQuery;
 import cn.aiedge.erp.stock.entity.Stock;
 import cn.aiedge.erp.stock.entity.StockDamage;
 import cn.aiedge.erp.stock.entity.StockDamageItem;
+import cn.aiedge.erp.stock.mapper.ProductMapper;
 import cn.aiedge.erp.stock.mapper.StockDamageItemMapper;
 import cn.aiedge.erp.stock.mapper.StockDamageMapper;
 import cn.aiedge.erp.stock.service.StockDamageService;
@@ -39,6 +40,7 @@ import java.util.stream.Collectors;
 public class StockDamageServiceImpl extends ServiceImpl<StockDamageMapper, StockDamage> implements StockDamageService {
 
     private final StockDamageItemMapper damageItemMapper;
+    private final ProductMapper productMapper;
     private final StockService stockService;
     /** 批次台账：报损走 StockService 直连（不经库存事件），必须在这里单独接上批次维度。 */
     private final BatchLedgerService batchLedgerService;
@@ -105,6 +107,8 @@ public class StockDamageServiceImpl extends ServiceImpl<StockDamageMapper, Stock
                 .orderByDesc(StockDamageItem::getCreateTime).orderByDesc(StockDamageItem::getId);
         Page<StockDamageItem> itemPage = damageItemMapper.selectPage(
                 new Page<>(query.getPageNum(), query.getPageSize()), itemWrapper);
+        // 口味来自商品主数据，不落明细快照
+        fillTaste(itemPage.getRecords());
 
         // 3. 批量补齐单据级字段
         List<Long> pageDocIds = itemPage.getRecords().stream()
@@ -151,9 +155,23 @@ public class StockDamageServiceImpl extends ServiceImpl<StockDamageMapper, Stock
 
     @Override
     public List<StockDamageItem> getItems(Long damageId) {
-        return damageItemMapper.selectList(
+        List<StockDamageItem> items = damageItemMapper.selectList(
                 new LambdaQueryWrapper<StockDamageItem>().eq(StockDamageItem::getDamageId, damageId)
                         .orderByAsc(StockDamageItem::getCreateTime).orderByAsc(StockDamageItem::getId));
+        fillTaste(items);
+        return items;
+    }
+
+    /** 口味来自 erp_product.taste，联表补齐到瞬态字段，避免明细表重复落快照。 */
+    private void fillTaste(List<StockDamageItem> items) {
+        if (items == null || items.isEmpty()) return;
+        List<Long> ids = items.stream().map(StockDamageItem::getProductId)
+                .filter(java.util.Objects::nonNull).distinct().collect(Collectors.toList());
+        if (ids.isEmpty()) return;
+        Map<Long, String> tasteMap = productMapper.selectByIds(ids).stream()
+                .filter(p -> p.getId() != null && p.getTaste() != null)
+                .collect(Collectors.toMap(Product::getId, Product::getTaste, (a, b) -> a));
+        items.forEach(it -> it.setTaste(tasteMap.get(it.getProductId())));
     }
 
     @Override

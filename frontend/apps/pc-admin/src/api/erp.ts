@@ -2258,4 +2258,14 @@ export const userPageConfigApi = {
   save(module: string, page: string, value: string): Promise<void> {
     return request.post(`/system/user-config/${module}/${page}`, { value })
   },
+  /** 获取租户级全局页面配置（所有登录用户可读） */
+  getGlobal(module: string, page: string): Promise<string> {
+    return request.get(`/system/user-config/global/${module}/${page}`).then((res: any) => {
+      return res?.data || res || ''
+    })
+  },
+  /** 保存租户级全局页面配置（仅租户管理员/平台超管） */
+  saveGlobal(module: string, page: string, value: string): Promise<void> {
+    return request.post(`/system/user-config/global/${module}/${page}`, { value })
+  },
 }

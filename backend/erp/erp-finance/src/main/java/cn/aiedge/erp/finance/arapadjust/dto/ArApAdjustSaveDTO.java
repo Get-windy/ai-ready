@@ -46,6 +46,9 @@ public class ArApAdjustSaveDTO {
 
     private String summary;
 
+    /** 附件 */
+    private String attachment;
+
     private String remark;
 
     /** 本单金额 = Σ明细金额（保存时后端重算） */

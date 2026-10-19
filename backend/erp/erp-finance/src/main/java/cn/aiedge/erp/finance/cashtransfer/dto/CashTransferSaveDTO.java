@@ -49,6 +49,9 @@ public class CashTransferSaveDTO {
 
     private String summary;
 
+    /** 附件 */
+    private String attachment;
+
     private String remark;
 
     /** 转入账户明细 */

@@ -109,6 +109,9 @@ public class PreReceiptDTO {
     @Schema(description = "打印次数")
     private Integer printCount;
 
+    @Schema(description = "附件")
+    private String attachment;
+
     @Schema(description = "支付方式")
     private Integer paymentMethod;
 

@@ -149,3 +149,82 @@ SELECT count(*) FROM pg_class WHERE relname = 'idx_xxx';
 - **`tools/patch-jar-resource.py` 打的补丁包只能用于排障，不得作为验收证据** ——
   它是把工作区资源塞进已构建 jar 的快捷方式，无法证明"当前源码的干净构建"能跑起来；
 - 归档目录建议 `tools/logs/`（已有 `run-*.log` 的先例），与 `tools/backups/` 的库备份一并留存。
+
+## 9. 外链同步「本地补齐（repair）」使用纪律（2026-10-19 定）
+
+### 9.1 它做什么、危险点在哪
+
+`repair` 用 `sync_records` 里保存的源端原始 JSON + **当前最新映射**重算状态，
+把业务表 `status` 改成「源端状态对应的值」。**加闸门前**的判定条件只有一条：
+
+```sql
+UPDATE ... SET status = v.status
+ WHERE ... AND t.status IS DISTINCT FROM v.status
+```
+
+即：**只要本地 status 与源端映射值不同就改，不判断本地是否已经审核/审批/作废，
+也不判断这个差异是不是业务人员有意改的。** 这正是危险点（闸门见 §9.2）。
+
+因此：
+
+- **上线前**：本地状态本来就是源端的镜像，没人动过 ⇒ 零风险，可以跑。
+- **上线后**：凭证等单据开始本地审核、驳回、作废、异常处理后，本地 status 已经
+  承载业务结果；此时再跑 repair，**会把本地审核结果改回源系统状态**，且不报错、
+  不留业务痕迹。这是不可接受的。
+
+### 9.2 代码闸门（2026-10-19 已落地）
+
+`sync_records` 新增 `mapped_status`：每次同步时记录「按映射写入业务表的 status」。
+repair 现在按下面的规则判断：
+
+| 业务表当前 status | repair 行为 |
+|---|---|
+| 等于 `mapped_status` | 允许回写（同步后没人动过） |
+| 不等于 `mapped_status` | **跳过**，计入 `protectedLocalChanges`（本地审核/审批改过） |
+| 老数据 `mapped_status IS NULL` | 默认**跳过**，计入 `skippedUnverified` |
+
+只有上线前的一次性存量补齐，才允许显式开启 `allow_unverified`：
+
+```bash
+python tools/repair-sync-status.py --dry-run --allow-unverified 905
+python tools/repair-sync-status.py --allow-unverified 905
+```
+
+接口对应 `{"allow_unverified": true}`。**上线后不要使用该参数**。
+前端「更新」/「更新全部」自动调用的 repair **始终使用安全模式**（不开启该参数）。
+
+注意：升级前已存在的 `sync_records` 没有基线，因此「更新/更新全部」**不会**回写这批
+老数据（安全模式直接跳过）。上线前如确实需要补存量，先跑一次带
+`--allow-unverified` 的 CLI；上线后禁止再用。
+
+边界：本闸门只保护 repair。正常同步的 UPSERT 仍会按源端值更新 status
+（增量只拉变更行；`force` 全量会覆盖全部）——上线后跑全量同步同样要谨慎。
+
+### 9.3 纪律（硬规则）
+
+1. **上线后，repair 不许随便跑。** 包括：
+   - 命令行 `python tools/repair-sync-status.py`；
+   - 接口 `POST /api/sync/repair`；
+   - **前端「更新」/「更新全部」**——这两个按钮会**先自动跑 repair**，再增量拉新
+     （`backend/sync-engine/api_server.py:489-497`、`531-547`）。它们走安全模式，
+     闸门会跳过本地改过的行，但**仍属于 repair 操作**；老数据/边界情况仍需
+     按本节管理，不能因为“有闸门”就随手点。
+2. 上线后如需 repair，必须同时满足：
+   - 有**书面申请**，写明租户、配置、单据类型、预计影响行数、业务原因；
+   - 已确认该单据类型**没有被本地审核/审批结果覆盖**，或已获得业务负责人确认可覆盖；
+   - 执行前完成 `pg_dump` 备份（至少包含受影响业务表）；
+   - **必须 `--dry-run` 先看影响面**，并与业务方核对 `updated` 行数；
+   - **必须指定单据类型**（如 `905`），禁止不带参数跑全部类型；
+   - 在业务低峰执行，执行后抽样核对状态。
+3. 只要本地已有审核数据，**默认不做 repair**。修映射应该向前生效（新同步的数据
+   用新映射），历史数据如需纠正，应走单独的、可审计的数据修复流程，而不是全量回写。
+4. 上线前最后一次 repair 的**执行时间、单据类型、`updated` 行数**要记入发布记录；
+   上线后以此为界，后续任何 repair 都按第 2 条审批。
+
+### 9.4 误跑后的处置
+
+1. 立即停止后续「更新/更新全部」操作。
+2. 用备份恢复受影响业务表的 `status`；没有备份时，按审核记录/操作日志逐单核对恢复。
+3. 记录受影响的租户、单据类型和建议的业务复核范围。
+4. 复盘确认 `protectedLocalChanges` 是否符合预期；若仍有人用 `allow_unverified`
+   绕过闸门，按事故处理并收回操作权限。

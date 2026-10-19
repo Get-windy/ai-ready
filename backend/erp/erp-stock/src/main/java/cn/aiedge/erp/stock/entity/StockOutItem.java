@@ -28,12 +28,18 @@ public class StockOutItem {
     private String origin;
     private String brand;
     private String location;
+    /** 图片 */
+    private String image;
+    /** 区域 */
+    private String region;
     private BigDecimal itemExtNum1;
     private BigDecimal itemExtNum2;
     private BigDecimal itemExtNum3;
     private String itemExtText1;
     private String itemExtText2;
     private String batchCode;
+    /** 批号 */
+    private String batchNo;
     private LocalDate productionDate;
     private String shelfLife;
     private LocalDate expiryDate;
@@ -46,6 +52,10 @@ public class StockOutItem {
     private BigDecimal smallPack;
     private String smallUnit;
     private BigDecimal smallUnitQuantity;
+    /** 浮动单位 */
+    private String floatUnit;
+    /** 浮动数量 */
+    private BigDecimal floatQuantity;
     private BigDecimal smallUnitPrice;
     private BigDecimal unitPrice;
     private BigDecimal amount;
@@ -62,6 +72,15 @@ public class StockOutItem {
     private BigDecimal weight;
     private BigDecimal volume;
     private BigDecimal availableStock;
+    /** 可用库存换算结果：联表 erp_stock 展示，不落快照列 */
+    @TableField(exist = false)
+    private BigDecimal availableStockConverted;
+    /** 账面库存：联表 erp_stock 展示，不落快照列 */
+    @TableField(exist = false)
+    private BigDecimal bookStock;
+    /** 口味：来自商品主数据联表展示，不落快照列 */
+    @TableField(exist = false)
+    private String taste;
     private String remark;
     @TableLogic
     private Integer deleted;

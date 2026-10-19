@@ -111,6 +111,12 @@ public class ReceiptVO {
 
     private String internalNote;
 
+    /** 附件 */
+    private String attachment;
+
+    /** 打印次数 */
+    private Integer printCount;
+
     private LocalDateTime createTime;
 
     private LocalDateTime updateTime;

@@ -114,6 +114,9 @@ public class Product {
 
     private String brand;
 
+    /** 口味（V11.62.0 商品主数据列） */
+    private String taste;
+
     private java.math.BigDecimal taxRate;
 
     private java.math.BigDecimal purchasePrice;

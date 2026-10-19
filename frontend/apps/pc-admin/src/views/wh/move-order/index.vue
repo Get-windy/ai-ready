@@ -257,20 +257,20 @@ const loading = ref(false)
 const showPageConfig = ref(false)
 
 // ═══ 列定义（按单据 / 按明细） ═══
-interface ColDef { title: string; key: string; field?: string; type?: string; slotName?: string; width?: number; fixed?: string; align?: string; ellipsis?: boolean }
+interface ColDef { title: string; key: string; field?: string; type?: string; slotName?: string; width?: number; fixed?: string; align?: string; ellipsis?: boolean; defaultHidden?: boolean }
 
 const docColumnDefs: ColDef[] = [
   { title: '', key: 'rowNo', type: 'rowNo', width: 44, fixed: 'left' },
   { title: '单号', key: 'taskNo', field: 'taskNo', width: 170 },
   { title: '仓库', key: 'warehouseName', field: 'warehouseName', width: 110 },
   { title: '货位路径', key: 'route', field: 'route', width: 190, type: 'slot', slotName: 'routeCell' },
-  { title: '来源单号', key: 'sourceNo', field: 'sourceNo', width: 130, type: 'slot', slotName: 'sourceNoCell' },
-  { title: '总数量', key: 'totalQuantity', field: 'totalQuantity', width: 100, align: 'right', type: 'slot', slotName: 'totalQuantityCell' },
-  { title: '已移库', key: 'movedQuantity', field: 'movedQuantity', width: 90, align: 'right', type: 'slot', slotName: 'movedQuantityCell' },
+  { title: '来源单号', key: 'sourceNo', field: 'sourceNo', width: 130, type: 'slot', slotName: 'sourceNoCell', defaultHidden: true },
+  { title: '总数量', key: 'totalQuantity', field: 'totalQuantity', width: 100, align: 'right', type: 'slot', slotName: 'totalQuantityCell', defaultHidden: true },
+  { title: '已移库', key: 'movedQuantity', field: 'movedQuantity', width: 90, align: 'right', type: 'slot', slotName: 'movedQuantityCell', defaultHidden: true },
   { title: '移库类型', key: 'moveType', field: 'moveType', width: 100, type: 'slot', slotName: 'moveTypeCell' },
-  { title: '执行人', key: 'assigneeName', field: 'assigneeName', width: 100 },
+  { title: '执行人', key: 'assigneeName', field: 'assigneeName', width: 100, defaultHidden: true },
   { title: '状态', key: 'status', field: 'status', width: 90, type: 'slot', slotName: 'statusCell' },
-  { title: '备注', key: 'remark', field: 'remark', width: 140 },
+  { title: '备注', key: 'remark', field: 'remark', width: 140, defaultHidden: true },
   { title: '创建时间', key: 'createTime', field: 'createTime', width: 130, type: 'slot', slotName: 'createTimeCell' },
   { title: '操作', key: 'action', field: 'action', width: 150, fixed: 'right', type: 'slot', slotName: 'actionCell' },
 ]

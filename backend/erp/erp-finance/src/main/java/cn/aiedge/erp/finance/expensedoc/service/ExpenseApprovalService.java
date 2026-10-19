@@ -40,8 +40,8 @@ public interface ExpenseApprovalService {
     void saveApproverConfig(ExpenseApproverConfigDTO dto);
 
     /**
-     * 自动指派建议：按级别返回建议审批人
-     * 第一级优先取费用单所属部门的负责人，未设置时回退审批人配置；第二/三级取审批人配置。
+     * 自动指派建议：按级别返回建议审批人。
+     * 四级兜底：部门负责人（仅第一级）→ 审批人配置 → 租户最终兜底人 → 租户管理员。
      */
     List<ExpenseApproverSuggestionVO> suggestApprovers(Long docId, Integer totalLevel);
 }

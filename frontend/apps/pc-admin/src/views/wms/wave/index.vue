@@ -61,9 +61,11 @@
             active
             :loading="loading && dataList.length === 0"
           >
-            <a-table
+            <ColumnConfigTable
               :data-source="dataList"
-              :columns="columns"
+              :column-defs="columns"
+              storage-key="wms-wave-table-columns"
+              :min-rows="0"
               :loading="loading"
               :pagination="pagination"
               row-key="id"
@@ -171,7 +173,7 @@
                   </a-space>
                 </template>
               </template>
-            </a-table>
+            </ColumnConfigTable>
           </a-skeleton>
         </div>
       </template>
@@ -281,6 +283,7 @@ import { ref, reactive, computed, watch, onUnmounted } from 'vue'
 import { message, Modal } from 'ant-design-vue'
 import type { FormInstance } from 'ant-design-vue'
 import PageContainer from '@/components/PageContainer/PageContainer.vue'
+import ColumnConfigTable from '@/components/ColumnConfigTable/index.vue'
 import SearchBar from '@/components/SearchBar/SearchBar.vue'
 import type { SearchField } from '@/components/SearchBar/SearchBar.vue'
 import ErrorBoundary from '@/components/ErrorBoundary/ErrorBoundary.vue'

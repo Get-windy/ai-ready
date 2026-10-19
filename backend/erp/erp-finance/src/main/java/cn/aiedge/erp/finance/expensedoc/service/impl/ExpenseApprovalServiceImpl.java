@@ -1,9 +1,13 @@
 package cn.aiedge.erp.finance.expensedoc.service.impl;
 
 import cn.aiedge.common.exception.BusinessException;
+import cn.aiedge.base.config.TenantAdminConfig;
 import cn.aiedge.base.entity.Department;
+import cn.aiedge.base.entity.SysRole;
 import cn.aiedge.base.entity.SysUser;
 import cn.aiedge.base.mapper.DepartmentMapper;
+import cn.aiedge.base.mapper.SysRoleMapper;
+import cn.aiedge.base.mapper.SysUserRoleMapper;
 import cn.aiedge.base.service.SysConfigService;
 import cn.aiedge.base.service.SysUserService;
 import cn.aiedge.erp.finance.expensedoc.dto.ApprovalProcessDTO;
@@ -27,7 +31,9 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDateTime;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 
 /**
  * 费用审批 Service实现
@@ -59,21 +65,28 @@ public class ExpenseApprovalServiceImpl extends ServiceImpl<ExpenseApprovalMappe
     public static final String ACTION_APPROVE = "APPROVE";
     public static final String ACTION_REJECT = "REJECT";
 
-    /** 审批人自动指派来源 */
+    /** 审批人自动指派来源（四级兜底：部门负责人 → 审批人配置 → 兜底人 → 租户管理员） */
     private static final String SOURCE_DEPT_LEADER = "DEPT_LEADER";
     private static final String SOURCE_CONFIG = "CONFIG";
-    private static final String SOURCE_NONE = "NONE";
+    private static final String SOURCE_FALLBACK = "FALLBACK";
+    private static final String SOURCE_TENANT_ADMIN = "TENANT_ADMIN";
+    private static final String SOURCE_MANUAL = "MANUAL";
 
     /** 审批人配置键（存系统参数 sys_config，group=expense_approval） */
     private static final String CFG_GROUP = "expense_approval";
     private static final String CFG_LEVEL1 = "expense.approval.level1.approverId";
     private static final String CFG_LEVEL2 = "expense.approval.level2.approverId";
     private static final String CFG_LEVEL3 = "expense.approval.level3.approverId";
+    /** 租户最终兜底人：单列 key，不并入按级配置；费用审批与工作流共用 */
+    private static final String CFG_FALLBACK = "expense.approval.fallback.approverId";
 
     private final ExpenseDocService expenseDocService;
     private final SysConfigService sysConfigService;
     private final SysUserService sysUserService;
     private final DepartmentMapper departmentMapper;
+    private final SysRoleMapper sysRoleMapper;
+    private final SysUserRoleMapper sysUserRoleMapper;
+    private final TenantAdminConfig tenantAdminConfig;
 
     @Override
     public Page<ExpenseDoc> pagePending(ExpenseApprovalQuery query, Long loginUserId) {
@@ -139,16 +152,22 @@ public class ExpenseApprovalServiceImpl extends ServiceImpl<ExpenseApprovalMappe
         }
         int totalLevel = dto.getTotalLevel() != null && dto.getTotalLevel() > 0
                 ? Math.min(dto.getTotalLevel(), MAX_TOTAL_LEVEL) : DEFAULT_TOTAL_LEVEL;
-        // 自动指派：未指定第一级审批人时按「部门负责人 → 审批人配置」解析
+        // 自动指派：未指定第一级审批人时按四级链解析
+        // ① 部门负责人 → ② 审批人配置 → ③ 租户兜底人 → ④ 租户管理员
         Long firstApproverId = dto.getApproverId();
         String firstApproverName = dto.getApproverName();
+        String firstApproverSource = SOURCE_MANUAL;
         if (firstApproverId == null) {
-            ExpenseApproverSuggestionVO suggestion = resolveApprover(1, doc);
+            ExpenseApproverSuggestionVO suggestion = resolveApprover(1, doc, operatorId, Set.of());
             firstApproverId = suggestion.getApproverId();
             firstApproverName = suggestion.getApproverName();
+            firstApproverSource = suggestion.getSource();
         }
         if (firstApproverId == null) {
-            throw new BusinessException("请选择第一级审批人（可在「审批人配置」中预设各级默认审批人，实现自动指派）");
+            throw new BusinessException("未找到可用的第一级审批人（部门负责人、审批人配置、兜底人、租户管理员均不可用），请手动选择");
+        }
+        if (firstApproverId.equals(operatorId)) {
+            throw new BusinessException("不能指定提交人本人为审批人");
         }
 
         String previousStatus = stateText(doc);
@@ -157,11 +176,12 @@ public class ExpenseApprovalServiceImpl extends ServiceImpl<ExpenseApprovalMappe
         doc.setTotalApprovalLevel(totalLevel);
         doc.setCurrentApproverId(firstApproverId);
         doc.setCurrentApproverName(firstApproverName);
+        doc.setCurrentApproverSource(firstApproverSource);
         doc.setSubmitTime(LocalDateTime.now());
         doc.setRejectReason(null);
         expenseDocService.updateById(doc);
 
-        writeRecord(doc, 1, operatorId, operatorName, ACTION_SUBMIT, "提交审批", previousStatus, stateText(doc));
+        writeRecord(doc, 1, operatorId, operatorName, null, ACTION_SUBMIT, "提交审批", previousStatus, stateText(doc));
         log.info("费用单提交审批: docNo={}, totalLevel={}, 一级审批人={}", doc.getDocNo(), totalLevel, firstApproverName);
         return doc;
     }
@@ -187,6 +207,8 @@ public class ExpenseApprovalServiceImpl extends ServiceImpl<ExpenseApprovalMappe
         int level = nvl(doc.getApprovalLevel()) > 0 ? doc.getApprovalLevel() : 1;
         int totalLevel = nvl(doc.getTotalApprovalLevel()) > 0 ? doc.getTotalApprovalLevel() : DEFAULT_TOTAL_LEVEL;
         String previousStatus = stateText(doc);
+        // 本次动作的审批人是哪一格兜来的：必须在下面改写 currentApprover* 之前取
+        String approverSource = doc.getCurrentApproverSource();
         String comment = dto.getComment() != null ? dto.getComment().trim() : null;
 
         if (ACTION_APPROVE.equals(action)) {
@@ -195,23 +217,35 @@ public class ExpenseApprovalServiceImpl extends ServiceImpl<ExpenseApprovalMappe
                 doc.setApprovalStatus(AS_APPROVED);
                 doc.setCurrentApproverId(null);
                 doc.setCurrentApproverName(null);
+                doc.setCurrentApproverSource(null);
                 doc.setRejectReason(null);
             } else {
-                // 自动指派：未指定下一级审批人时按审批人配置解析（部门负责人仅用于第一级）
+                // 自动指派：未指定下一级审批人时按四级链解析
+                // ② 审批人配置 → ③ 租户兜底人 → ④ 租户管理员（部门负责人仅用于第一级）
                 Long nextApproverId = dto.getNextApproverId();
                 String nextApproverName = dto.getNextApproverName();
+                String nextApproverSource = SOURCE_MANUAL;
                 if (nextApproverId == null) {
-                    ExpenseApproverSuggestionVO suggestion = resolveApprover(level + 1, doc);
+                    // 同一人不得在同一单重复出现：排除提交人、本级操作人及此前已审批的人
+                    Set<Long> excluded = usedApproverIds(doc.getId());
+                    excluded.add(operatorId);
+                    Long applicantId = doc.getCreateBy() != null ? doc.getCreateBy() : operatorId;
+                    ExpenseApproverSuggestionVO suggestion = resolveApprover(level + 1, doc, applicantId, excluded);
                     nextApproverId = suggestion.getApproverId();
                     nextApproverName = suggestion.getApproverName();
+                    nextApproverSource = suggestion.getSource();
                 }
                 if (nextApproverId == null) {
-                    throw new BusinessException("请选择下一级（" + levelName(level + 1)
-                            + "）审批人（可在「审批人配置」中预设各级默认审批人，实现自动指派）");
+                    throw new BusinessException("未找到可用的下一级（" + levelName(level + 1)
+                            + "）审批人（审批人配置、兜底人、租户管理员均不可用），请手动选择");
+                }
+                if (nextApproverId.equals(operatorId)) {
+                    throw new BusinessException("同一审批人不得在同一单据中重复审批");
                 }
                 doc.setApprovalLevel(level + 1);
                 doc.setCurrentApproverId(nextApproverId);
                 doc.setCurrentApproverName(nextApproverName);
+                doc.setCurrentApproverSource(nextApproverSource);
             }
         } else if (ACTION_REJECT.equals(action)) {
             if (comment == null || comment.isEmpty()) {
@@ -221,12 +255,14 @@ public class ExpenseApprovalServiceImpl extends ServiceImpl<ExpenseApprovalMappe
             doc.setRejectReason(comment);
             doc.setCurrentApproverId(null);
             doc.setCurrentApproverName(null);
+            doc.setCurrentApproverSource(null);
         } else {
             throw new BusinessException("不支持的审批动作: " + dto.getAction());
         }
 
         expenseDocService.updateById(doc);
-        writeRecord(doc, level, operatorId, operatorName, action, comment, previousStatus, stateText(doc));
+        writeRecord(doc, level, operatorId, operatorName, approverSource,
+                action, comment, previousStatus, stateText(doc));
         log.info("费用单审批处理: docNo={}, level={}, action={}, 结果={}",
                 doc.getDocNo(), level, action, stateText(doc));
         return doc;
@@ -257,6 +293,7 @@ public class ExpenseApprovalServiceImpl extends ServiceImpl<ExpenseApprovalMappe
         dto.setLevel1ApproverId(configApproverId(1));
         dto.setLevel2ApproverId(configApproverId(2));
         dto.setLevel3ApproverId(configApproverId(3));
+        dto.setFallbackApproverId(fallbackApproverId());
         return dto;
     }
 
@@ -266,10 +303,12 @@ public class ExpenseApprovalServiceImpl extends ServiceImpl<ExpenseApprovalMappe
         saveConfigApprover(1, dto != null ? dto.getLevel1ApproverId() : null);
         saveConfigApprover(2, dto != null ? dto.getLevel2ApproverId() : null);
         saveConfigApprover(3, dto != null ? dto.getLevel3ApproverId() : null);
-        log.info("费用审批人配置已保存: level1={}, level2={}, level3={}",
+        saveFallbackApprover(dto != null ? dto.getFallbackApproverId() : null);
+        log.info("费用审批人配置已保存: level1={}, level2={}, level3={}, fallback={}",
                 dto != null ? dto.getLevel1ApproverId() : null,
                 dto != null ? dto.getLevel2ApproverId() : null,
-                dto != null ? dto.getLevel3ApproverId() : null);
+                dto != null ? dto.getLevel3ApproverId() : null,
+                dto != null ? dto.getFallbackApproverId() : null);
     }
 
     @Override
@@ -278,38 +317,131 @@ public class ExpenseApprovalServiceImpl extends ServiceImpl<ExpenseApprovalMappe
         int total = totalLevel != null && totalLevel > 0
                 ? Math.min(totalLevel, MAX_TOTAL_LEVEL) : DEFAULT_TOTAL_LEVEL;
         List<ExpenseApproverSuggestionVO> list = new ArrayList<>();
+        // 建议列表按「逐级执行」模拟：前一级推荐的人，后一级不再重复推荐
+        Set<Long> excluded = usedApproverIds(docId);
+        Long applicantId = doc != null ? doc.getCreateBy() : null;
         for (int level = 1; level <= total; level++) {
-            list.add(resolveApprover(level, doc));
+            ExpenseApproverSuggestionVO suggestion = resolveApprover(level, doc, applicantId, excluded);
+            if (suggestion.getApproverId() != null) {
+                excluded.add(suggestion.getApproverId());
+            }
+            list.add(suggestion);
         }
         return list;
     }
 
     /**
-     * 解析某级别的建议审批人：
-     * 第一级 → 费用单所属部门的负责人（sys_department：leader_id 优先、leader_name 兜底）；无部门/负责人时回退审批人配置。
-     * 第二/三级 → 审批人配置。
+     * 解析某级别的建议审批人（四级兜底，顺序不许倒）：
+     * <ol>
+     *   <li>第一级：费用单所属部门负责人（sys_department：leader_id 优先、leader_name 兜底）；</li>
+     *   <li>审批人配置（租户特意配置的，兜底永不跳过本格）；</li>
+     *   <li>租户最终兜底人（sys_config 单列 key）；</li>
+     *   <li>租户管理员（TENANT_ADMIN 角色）。</li>
+     * </ol>
+     * 每一格都要求「有效在岗、不是提交人本人、未在本单出现过」；不满足就跳下一格。
      */
-    private ExpenseApproverSuggestionVO resolveApprover(int level, ExpenseDoc doc) {
+    private ExpenseApproverSuggestionVO resolveApprover(int level, ExpenseDoc doc,
+                                                        Long applicantId, Set<Long> excluded) {
         ExpenseApproverSuggestionVO vo = new ExpenseApproverSuggestionVO();
         vo.setLevel(level);
         if (level == 1 && doc != null && doc.getDeptId() != null) {
             Long leaderId = findDeptLeaderId(doc.getDeptId());
-            if (leaderId != null) {
-                vo.setApproverId(leaderId);
-                vo.setApproverName(userName(leaderId));
-                vo.setSource(SOURCE_DEPT_LEADER);
-                return vo;
+            if (isEligibleApprover(leaderId, doc, applicantId, excluded)) {
+                return fillSuggestion(vo, leaderId, SOURCE_DEPT_LEADER);
             }
         }
         Long configId = configApproverId(level);
-        if (configId != null) {
-            vo.setApproverId(configId);
-            vo.setApproverName(userName(configId));
-            vo.setSource(SOURCE_CONFIG);
-            return vo;
+        if (isEligibleApprover(configId, doc, applicantId, excluded)) {
+            return fillSuggestion(vo, configId, SOURCE_CONFIG);
         }
-        vo.setSource(SOURCE_NONE);
+        Long fallbackId = fallbackApproverId();
+        if (isEligibleApprover(fallbackId, doc, applicantId, excluded)) {
+            return fillSuggestion(vo, fallbackId, SOURCE_FALLBACK);
+        }
+        Long tenantAdminId = firstTenantAdminId(doc, applicantId, excluded);
+        if (tenantAdminId != null) {
+            return fillSuggestion(vo, tenantAdminId, SOURCE_TENANT_ADMIN);
+        }
+        // 四级全落空（例如提交人本人就是唯一管理员）：返回空，由提交/通过入口要求人工选择
+        log.warn("审批人四级兜底均未命中: docId={}, level={}, applicantId={}",
+                doc != null ? doc.getId() : null, level, applicantId);
         return vo;
+    }
+
+    private ExpenseApproverSuggestionVO fillSuggestion(ExpenseApproverSuggestionVO vo, Long userId, String source) {
+        vo.setApproverId(userId);
+        vo.setApproverName(userName(userId));
+        vo.setSource(source);
+        return vo;
+    }
+
+    /** 有效在岗 + 非提交人本人 + 本单未出现过 */
+    private boolean isEligibleApprover(Long userId, ExpenseDoc doc, Long applicantId, Set<Long> excluded) {
+        if (userId == null) {
+            return false;
+        }
+        if (userId.equals(applicantId) || (excluded != null && excluded.contains(userId))) {
+            return false;
+        }
+        try {
+            SysUser user = sysUserService.getById(userId);
+            if (user == null || !Integer.valueOf(1).equals(user.getStatus())) {
+                return false;
+            }
+            // 显式再核一次租户，避免平台超管会话/跨租户配置把外租户用户兜进来
+            return doc == null || doc.getTenantId() == null || user.getTenantId() == null
+                    || doc.getTenantId().equals(user.getTenantId());
+        } catch (Exception e) {
+            log.warn("校验审批人有效性失败: userId={}, error={}", userId, e.getMessage());
+            return false;
+        }
+    }
+
+    /** 本单已出现过的审批人（含提交人）：用于「同一人不得在同一单重复出现」 */
+    private Set<Long> usedApproverIds(Long docId) {
+        Set<Long> ids = new HashSet<>();
+        if (docId == null) {
+            return ids;
+        }
+        try {
+            for (ExpenseApproval record : records(docId)) {
+                if (record.getApproverId() != null) {
+                    ids.add(record.getApproverId());
+                }
+            }
+        } catch (Exception e) {
+            log.warn("读取本单已审批人失败: docId={}, error={}", docId, e.getMessage());
+        }
+        return ids;
+    }
+
+    /** 租户管理员：按 TenantAdminConfig 的角色码（默认 TENANT_ADMIN）取第一个有效在岗用户 */
+    private Long firstTenantAdminId(ExpenseDoc doc, Long applicantId, Set<Long> excluded) {
+        if (doc == null || doc.getTenantId() == null || tenantAdminConfig == null) {
+            return null;
+        }
+        for (String roleCode : tenantAdminConfig.getRoleCodes()) {
+            try {
+                SysRole role = sysRoleMapper.selectByRoleCode(roleCode, doc.getTenantId());
+                // sys_role.status：0 = 启用（与 sys_user.status 语义相反）
+                if (role == null || (role.getStatus() != null && role.getStatus() != 0)) {
+                    continue;
+                }
+                List<Long> userIds = sysUserRoleMapper.selectUserIdsByRoleId(role.getId());
+                if (userIds == null || userIds.isEmpty()) {
+                    continue;
+                }
+                for (Long userId : userIds.stream().sorted().toList()) {
+                    if (isEligibleApprover(userId, doc, applicantId, excluded)) {
+                        return userId;
+                    }
+                }
+            } catch (Exception e) {
+                log.warn("解析租户管理员失败: roleCode={}, tenantId={}, error={}",
+                        roleCode, doc.getTenantId(), e.getMessage());
+            }
+        }
+        return null;
     }
 
     /** 读取某级别配置的默认审批人ID */
@@ -335,6 +467,29 @@ public class ExpenseApprovalServiceImpl extends ServiceImpl<ExpenseApprovalMappe
         }
         sysConfigService.setValue(key, String.valueOf(approverId), "number", CFG_GROUP,
                 "费用审批 " + levelName(level) + "审批默认审批人ID");
+    }
+
+    /** 租户最终兜底人：sys_config 单列 key，费用审批与工作流共用 */
+    private Long fallbackApproverId() {
+        try {
+            String raw = sysConfigService.getValue(CFG_FALLBACK, null);
+            if (raw == null || raw.isBlank()) {
+                return null;
+            }
+            return Long.valueOf(raw.trim());
+        } catch (Exception e) {
+            log.warn("读取审批兜底人配置失败: error={}", e.getMessage());
+            return null;
+        }
+    }
+
+    private void saveFallbackApprover(Long approverId) {
+        if (approverId == null) {
+            sysConfigService.setValue(CFG_FALLBACK, "");
+            return;
+        }
+        sysConfigService.setValue(CFG_FALLBACK, String.valueOf(approverId), "number", CFG_GROUP,
+                "审批最终兜底人ID（费用审批与工作流共用；未配置时落租户管理员）");
     }
 
     private String configKey(int level) {
@@ -423,13 +578,15 @@ public class ExpenseApprovalServiceImpl extends ServiceImpl<ExpenseApprovalMappe
     }
 
     private void writeRecord(ExpenseDoc doc, int level, Long operatorId, String operatorName,
-                             String action, String comment, String previousStatus, String currentStatus) {
+                             String approverSource, String action, String comment,
+                             String previousStatus, String currentStatus) {
         ExpenseApproval record = new ExpenseApproval();
         record.setExpenseDocId(doc.getId());
         record.setDocNo(doc.getDocNo());
         record.setApprovalLevel(level);
         record.setApproverId(operatorId);
         record.setApproverName(operatorName != null ? operatorName : "系统");
+        record.setApproverSource(approverSource);
         record.setApprovalAction(action);
         record.setApprovalComment(comment);
         record.setApprovalTime(LocalDateTime.now());

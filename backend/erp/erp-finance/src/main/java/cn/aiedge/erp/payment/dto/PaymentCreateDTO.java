@@ -83,6 +83,12 @@ public class PaymentCreateDTO {
 
     private String departmentName;
 
+    /** 摘要 */
+    private String summary;
+
+    /** 附件 */
+    private String attachment;
+
     private String remark;
 
     private String internalNote;

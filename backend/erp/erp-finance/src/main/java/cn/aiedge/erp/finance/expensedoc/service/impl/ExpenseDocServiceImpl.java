@@ -375,6 +375,7 @@ public class ExpenseDocServiceImpl extends ServiceImpl<ExpenseDocMapper, Expense
         doc.setPayAmount4(nvl(dto.getPayAmount4()));
         doc.setCreatorName(dto.getCreatorName());
         doc.setSummary(dto.getSummary());
+        doc.setAttachment(dto.getAttachment());
         doc.setRemark(dto.getRemark());
     }
 

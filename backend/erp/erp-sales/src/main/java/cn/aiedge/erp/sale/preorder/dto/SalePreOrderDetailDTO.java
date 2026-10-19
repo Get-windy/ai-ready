@@ -68,6 +68,12 @@ public class SalePreOrderDetailDTO {
     private BigDecimal amount;
     private BigDecimal smallUnitPrice;
 
+    // 税（ql361 tax/mtaxedprice/taxmoney/taxedmoney）
+    private BigDecimal taxRate;
+    private BigDecimal taxAmount;
+    private BigDecimal unitPriceWithTax;
+    private BigDecimal amountWithTax;
+
     // 折扣
     private BigDecimal discountRate;
     private BigDecimal discountedPrice;
@@ -81,6 +87,20 @@ public class SalePreOrderDetailDTO {
     // 体积重量
     private BigDecimal volume;
     private BigDecimal weight;
+
+    // 浮动单位（ql361 floatufullname/floatqty）
+    private String floatUnit;
+    private BigDecimal floatQuantity;
+
+    // 主数据透出字段（不落明细快照）
+    private BigDecimal physicalStock;
+    private String deal1Name;
+    private String deal2Name;
+    private String uf1;
+    private String uf2;
+    private String uf3;
+    private String uf4;
+    private String uf5;
 
     // 属性
     private String productAttribute;

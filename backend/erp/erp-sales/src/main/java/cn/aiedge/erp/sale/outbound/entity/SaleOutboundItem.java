@@ -45,8 +45,7 @@ public class SaleOutboundItem {
 
     // ═══ 货位/区域 ═══
     private String location;          // 货位
-    @TableField(exist = false)
-    private String region;            // 区域
+    private String region;            // 区域（库中已有 region 列，前端可展示）
     private Integer warehouseLocationId;
     private String warehouseLocationCode;
 
@@ -90,6 +89,9 @@ public class SaleOutboundItem {
     private BigDecimal originalPrice;        // 折单原价
     private BigDecimal smallUnitPrice;       // 小单位单价
     private BigDecimal taxRate;              // 税率
+    private BigDecimal taxAmount;            // 税额（ql361 taxmoney）
+    private BigDecimal unitPriceWithTax;     // 税后单价（ql361 mtaxedprice）
+    private BigDecimal amountWithTax;        // 价税合计（ql361 taxedmoney）
 
     // ═══ 折扣 ═══
     private BigDecimal discountRate;         // 折扣(%)
@@ -132,7 +134,8 @@ public class SaleOutboundItem {
 
     // ═══ 批次/保质期 ═══
     private String shelfLife;                // 保质期
-    private String batchNo;                  // 批次条码
+    private String batchNo;                  // 批次条码（历史字段名，实际存批次条码）
+    private String batchNumber;              // 批号（ql361 batchno）
     private LocalDateTime productionDate;    // 生产日期
     private LocalDateTime validityDate;      // 到期日期（兼容性）
     private LocalDate expiryDate;            // 到期日期
@@ -147,6 +150,18 @@ public class SaleOutboundItem {
     private BigDecimal exchangePoints;       // 兑换积分
     private BigDecimal usedPoints;           // 使用积分
     private BigDecimal generatedPoints;      // 产生积分
+
+    // ═══ 签收/收货（ql361 canreceivemqty/receivemqty/rejectmqty/wmsinqty） ═══
+    private BigDecimal pendingReceiveQuantity; // 待签数量
+    private BigDecimal receivedQuantity;       // 签收数量
+    private BigDecimal rejectedQuantity;       // 拒收数量
+    private BigDecimal wmsInQuantity;          // 收货小单位数量
+
+    // ═══ 浮动单位/费用商品（ql361 floatufullname/floatqty/iscontractgoods/contractgoodsmoney） ═══
+    private String floatUnit;                  // 浮动单位
+    private BigDecimal floatQuantity;          // 浮动数量
+    private Boolean isContractGoods;           // 费用商品
+    private BigDecimal contractGoodsAmount;    // 兑付金额
 
     // ═══ 箱号 ═══
     private String boxNo;
@@ -172,6 +187,32 @@ public class SaleOutboundItem {
      */
     @TableField(exist = false)
     private List<String> serialNos;
+
+    // ═══ 主数据透出字段（不落明细快照） ═══
+    /** 实物库存（ql361 real_qty，来源 Stock 主数据） */
+    @TableField(exist = false)
+    private BigDecimal physicalStock;
+    /** 口味（ql361 deal1name，来源商品主数据） */
+    @TableField(exist = false)
+    private String deal1Name;
+    /** 型号/第二属性（ql361 deal2name，来源商品主数据） */
+    @TableField(exist = false)
+    private String deal2Name;
+    /** 商品自定义字段1（ql361 uf1，来源商品主数据） */
+    @TableField(exist = false)
+    private String uf1;
+    /** 商品自定义字段2（ql361 uf2，来源商品主数据） */
+    @TableField(exist = false)
+    private String uf2;
+    /** 商品自定义字段3（ql361 uf3，来源商品主数据） */
+    @TableField(exist = false)
+    private String uf3;
+    /** 商品自定义字段4（ql361 uf4，来源商品主数据） */
+    @TableField(exist = false)
+    private String uf4;
+    /** 商品自定义字段5（ql361 uf5，来源商品主数据） */
+    @TableField(exist = false)
+    private String uf5;
 
     // ═══ 表体自定义字段（数字 1-7） ═══
     private BigDecimal extNum1;

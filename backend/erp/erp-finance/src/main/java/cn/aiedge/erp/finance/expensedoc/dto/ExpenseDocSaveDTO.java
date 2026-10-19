@@ -87,6 +87,9 @@ public class ExpenseDocSaveDTO {
 
     private String summary;
 
+    /** 附件 */
+    private String attachment;
+
     private String remark;
 
     /** 费用项明细 */

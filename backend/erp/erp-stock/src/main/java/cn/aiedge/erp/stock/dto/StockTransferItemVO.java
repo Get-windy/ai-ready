@@ -25,6 +25,7 @@ public class StockTransferItemVO {
     private String origin;
     private String brand;
     private String region;
+    private String taste;
     private String locationOut;
     private String locationIn;
     private String barcode;
@@ -38,7 +39,10 @@ public class StockTransferItemVO {
     private String smallUnit;
     private BigDecimal smallUnitPrice;
     private BigDecimal smallUnitQuantity;
+    private String floatUnit;
+    private BigDecimal floatQuantity;
     private BigDecimal availableStock;
+    private BigDecimal availableStockConverted;
     private BigDecimal bookStock;
     private BigDecimal quantity;
     private BigDecimal unitCost;
