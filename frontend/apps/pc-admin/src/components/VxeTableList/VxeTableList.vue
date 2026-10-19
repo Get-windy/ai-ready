@@ -241,10 +241,20 @@
             <span v-else>{{ row[col.field] ?? '' }}</span>
           </slot>
         </template>
+        <!-- 赠品列：只读复选框（不同页面 key 可能是 gift/isGift/is_gift） -->
+        <template
+          v-else-if="isGiftColumnDef(col)"
+          #default="{ row }"
+        >
+          <a-checkbox
+            :checked="isTruthyFlag(row[col.field])"
+            disabled
+          />
+        </template>
         <!-- 数值列右对齐 + 等宽数字（排除seq、checkbox和action） -->
         <template
           v-else-if="col.type !== 'seq' && col.type !== 'checkbox' && col.type !== 'action' && col.align === 'right'"
-          #default="{ row, column }"
+          #default="{ row }"
         >
           <!-- 空行显示空白 -->
           <span
@@ -466,7 +476,7 @@ interface VxeColumnDef {
   /** vxe-table 的 showOverflow 支持 boolean（关/开）或字符串模式（'ellipsis'/'title'/'tooltip'） */
   showOverflow?: boolean | string
   slots?: Record<string, string>
-  formatter?: Function
+  formatter?: (...args: any[]) => any
   treeNode?: boolean
   [key: string]: any
 }
@@ -555,6 +565,19 @@ const customSlotColumns = computed(() => {
   // 去重
   return [...new Set(slots)]
 })
+
+/** 赠品列识别（field/title 双口径，兼容 gift / isGift / is_gift）。 */
+function isGiftColumnDef(col: any): boolean {
+  const field = String(col?.field ?? '')
+  const title = String(col?.title ?? '').trim()
+  return /^(is_?)?gift(_?flag)?$/i.test(field) || title === '赠品' || title === '是否赠品'
+}
+
+/** 兼容 true/1/'1'/'true'/'Y' 等布尔写法。 */
+function isTruthyFlag(value: any): boolean {
+  return value === true || value === 1 || value === '1'
+    || value === 'true' || value === 'Y' || value === 'y'
+}
 
 // ========== 数据处理 ==========
 let _fillerSeq = 0

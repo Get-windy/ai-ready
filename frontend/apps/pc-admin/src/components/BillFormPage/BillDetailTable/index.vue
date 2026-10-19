@@ -55,7 +55,7 @@
                 </span>
               </template>
               <!-- ═══ checkbox 列：全选复选框 ═══ -->
-              <template v-else-if="cell.col && cell.col.type === 'checkbox'">
+              <template v-else-if="cell.col && cell.col.type === 'checkbox' && !isGiftColumn(cell.col)">
                 <input
                   type="checkbox"
                   class="ss-checkbox ss-checkbox-header"
@@ -148,7 +148,19 @@
               <template v-else-if="col.type === 'rowNo'">
                 <span class="ss-row-no">{{ rowIndex + 1 }}</span>
               </template>
-              <!-- 复选框列 -->
+              <!-- 赠品列：复选框（查看模式只读，编辑模式可勾选；勾选时单价同步清零） -->
+              <template v-else-if="isGiftColumn(col)">
+                <label class="ss-bool-cell">
+                  <input
+                    type="checkbox"
+                    class="ss-bool-checkbox"
+                    :checked="isTruthyFlag(record[col.key])"
+                    :disabled="isViewMode"
+                    @change="(e) => handleGiftChange(record, col, (e.target as HTMLInputElement).checked)"
+                  >
+                </label>
+              </template>
+              <!-- 复选框列（行选择） -->
               <template v-else-if="col.type === 'checkbox'">
                 <input
                   type="checkbox"
@@ -1318,9 +1330,39 @@ function updateCell(record: any, fieldKey: string, value: any) {
 
 // ═══ 点击编辑：单实例编辑框 ═══
 
+/**
+ * 赠品列识别：不同页面的列 key 有 `gift` / `isGift` / `is_gift` 等写法，
+ * 且有的标成 type:'input'、有的标成 type:'checkbox'（后者与"行选择"冲突）。
+ * 统一按 key 识别，保证所有明细页都渲染成复选框而不是 `false` 文本。
+ */
+function isGiftColumn(col: any): boolean {
+  const key = String(col?.key ?? '')
+  const title = String(col?.title ?? '').trim()
+  return /^(is_?)?gift(_?flag)?$/i.test(key) || title === '赠品' || title === '是否赠品'
+}
+
+/** 赠品/布尔值兼容 true/1/'1'/'true'/'Y' 等写法。 */
+function isTruthyFlag(value: any): boolean {
+  return value === true || value === 1 || value === '1'
+    || value === 'true' || value === 'Y' || value === 'y'
+}
+
+/** 勾选赠品：同步把单价类字段清零（赠品单价必须为 0）。 */
+function handleGiftChange(record: any, col: DetailColumnConfig, checked: boolean) {
+  updateCell(record, col.key, checked)
+  if (!checked) return
+  for (const key of ['unitPrice', 'price', 'taxPrice', 'smallUnitPrice',
+    'discountedPrice', 'favorableUnitPrice']) {
+    if (record[key] !== undefined && record[key] !== null && Number(record[key]) !== 0) {
+      updateCell(record, key, 0)
+    }
+  }
+}
+
 /** 该列是否可"点击编辑"为文本（排除 boolean/操作/按钮/复选框/slot/行号/填充列，及只读/锁定） */
 function isEditableText(col: DetailColumnConfig, record?: any): boolean {
   if (isViewMode.value) return false
+  if (isGiftColumn(col)) return false
   if (col.type === 'boolean' || col.type === 'action' || col.type === 'button' || col.type === 'checkbox' || col.type === 'slot' || col.type === 'rowNo' || col.key === '__filler__') return false
   if (col.readonly || col.locked) return false
   if (record && record._isEmptyRow) return false
@@ -1599,6 +1641,10 @@ function getCellDisplayValue(col: DetailColumnConfig, record: any): string {
   }
   if (col.type === 'number') {
     return typeof raw === 'number' ? raw.toFixed(col.precision ?? 2) : String(raw)
+  }
+  // 布尔值不要显示成代码语言的 true/false
+  if (typeof raw === 'boolean') {
+    return raw ? '是' : '否'
   }
   return String(raw)
 }
