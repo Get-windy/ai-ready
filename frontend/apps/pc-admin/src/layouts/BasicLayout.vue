@@ -1113,7 +1113,8 @@ const clearAllFavorites = () => {
 }
 
 .layout-header {
-  background: var(--color-bg-layout);
+  background: var(--surface, #fff);
+  border-bottom: 1px solid var(--border-default, #e2e8f0);
   padding: 0 10px;
   display: flex;
   justify-content: space-between;

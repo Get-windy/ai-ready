@@ -60,6 +60,8 @@
   --surface: #ffffff;
   --surface-raised: #ffffff;
   --surface-sunken: #f5f7fb;
+  /* 页面底：必须比白色卡片明显深一档，否则导航/内容/卡片糊成一片 */
+  --surface-page: #eef2f7;
   --surface-hover: #f4f7fd;
   --surface-active: #eef3ff;
   --text-1: var(--ink-900);
@@ -190,7 +192,7 @@
   --color-border-lighter: var(--surface-sunken);
 
   --color-bg-base: var(--surface);
-  --color-bg-layout: var(--surface-sunken);
+  --color-bg-layout: var(--surface-page);
   --color-bg-container: var(--surface);
   --color-bg-elevated: var(--surface-raised);
   --color-bg-spotlight: var(--ink-900);
@@ -223,6 +225,7 @@
     --surface: #0f172a;
     --surface-raised: #141f36;
     --surface-sunken: #0b1220;
+    --surface-page: #0b1220;
     --surface-hover: #1a2742;
     --surface-active: #1c2f55;
 
@@ -269,6 +272,7 @@
   --surface: #0f172a;
   --surface-raised: #141f36;
   --surface-sunken: #0b1220;
+  --surface-page: #0b1220;
   --surface-hover: #1a2742;
   --surface-active: #1c2f55;
 

@@ -228,9 +228,9 @@ function navigateToList(item: MenuInfo) {
 .mega-menu-panel {
   position: fixed;
   background: var(--surface, #fff);
-  border: 1px solid #d0d0d0;
+  border: 1px solid var(--border-strong, #cbd5e1);
   border-radius: 4px;
-  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.15),
+  box-shadow: var(--shadow-popover, 0 12px 32px rgba(15, 23, 42, 0.12)),
               0 1px 6px rgba(0, 0, 0, 0.10);
   z-index: 999;
   overflow-y: auto;
@@ -251,7 +251,7 @@ function navigateToList(item: MenuInfo) {
   min-width: 140px;
   max-width: 180px;
   padding: 0 10px;
-  border-right: 1px solid var(--border-subtle, #eef2f7);
+  border-right: 1px solid var(--border-default, #e2e8f0);
 }
 
 .mega-menu-column:last-child {
@@ -264,7 +264,7 @@ function navigateToList(item: MenuInfo) {
   color: #262626;
   padding: 0 0 8px 0;
   margin-bottom: 6px;
-  border-bottom: 1px solid var(--border-subtle, #eef2f7);
+  border-bottom: 1px solid var(--border-default, #e2e8f0);
   display: flex;
   align-items: center;
   gap: 6px;
