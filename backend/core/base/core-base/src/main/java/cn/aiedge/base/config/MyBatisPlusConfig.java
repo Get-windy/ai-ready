@@ -99,6 +99,12 @@ public class MyBatisPlusConfig {
         // 触发执行报参数非法」（2026-09-14 实踩）
         "scheduled_task",
         "scheduled_task_log",
+        // 模块注册表与版本记录（系统 → 模块管理）：**平台资产**，实测所有行 tenant_id=0。
+        // 不忽略时：超管/租户会话访问 /api/module/list 会被注入 `tenant_id = <会话租户>`
+        // → 列表恒空（表现为"模块名称一列都没有"），按 id 编辑/停用同样查不到行。
+        // 与 sys_module_permission 同性质、同处置；租户是否开通某模块仍由 sys_tenant_module 单独判定。
+        "sys_module",
+        "sys_module_version",
         // ================== 工作流四表「按表分治」（审计 B1 / 决策 D-2，2026-10-02） ==================
         // 这四张表**不是一类**，此前整批登记在本清单里（一律靠 Service 手写条件）是错的口径。
         //
