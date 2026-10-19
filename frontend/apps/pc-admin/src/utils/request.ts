@@ -101,13 +101,25 @@ const service: AxiosInstance = axios.create({
 
 const R = '[DEBUG:req]'
 
+/**
+ * 请求级调试日志默认关闭 —— 监控页轮询一次就是 5 个请求，开着会把控制台刷满。
+ * 需要时在控制台执行 `localStorage.setItem('debug:requests', '1')` 后刷新；
+ * 关闭：`localStorage.removeItem('debug:requests')`。
+ */
+const shouldLogRequest = (): boolean =>
+  import.meta.env.DEV &&
+  typeof localStorage !== 'undefined' &&
+  localStorage.getItem('debug:requests') === '1'
+
 service.interceptors.request.use(
   (config: InternalAxiosRequestConfig) => {
     const token = getToken()
     const url = `${config.baseURL || ''}${config.url || ''}`
     const skipRefresh = !!(config as ExtendedAxiosRequestConfig)._skipAuthRefresh
 
-    console.warn(`${R} ➡️ ${config.method?.toUpperCase() || 'GET'} ${url}`, { hasToken: !!token, skipRefresh })
+    if (shouldLogRequest()) {
+      console.warn(`${R} ➡️ ${config.method?.toUpperCase() || 'GET'} ${url}`, { hasToken: !!token, skipRefresh })
+    }
 
     // 检查 Token 是否即将过期，若是则尝试刷新
     if (token && isTokenExpired(token) && !skipRefresh) {
@@ -192,7 +204,9 @@ function extractServerMessage(data: any): string {
 service.interceptors.response.use(
   (response: AxiosResponse<ApiResponse>) => {
     const url = `${response.config.baseURL || ''}${response.config.url || ''}`
-    console.warn(`${R} ⬅️ ${response.config.method?.toUpperCase() || 'GET'} ${url} → ${response.status}`)
+    if (shouldLogRequest()) {
+      console.warn(`${R} ⬅️ ${response.config.method?.toUpperCase() || 'GET'} ${url} → ${response.status}`)
+    }
 
     // 请求完成：结束进度条
     NProgress.done()

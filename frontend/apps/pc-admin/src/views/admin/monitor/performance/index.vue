@@ -756,10 +756,24 @@ function handleError(error: Error) {
 }
 
 // ═══ 定时器（纯前端轮询周期）═══
-function restartTimer() {
+// 页面不可见时暂停轮询：监控页一轮就是 5 个请求，后台标签页没必要持续打后端。
+function stopTimer() {
   if (timer) { clearInterval(timer); timer = null }
-  if (refreshInterval.value > 0) {
+}
+
+function restartTimer() {
+  stopTimer()
+  if (refreshInterval.value > 0 && !document.hidden) {
     timer = setInterval(refreshAll, refreshInterval.value)
+  }
+}
+
+function handleVisibilityChange() {
+  if (document.hidden) {
+    stopTimer()
+  } else {
+    void refreshAll()
+    restartTimer()
   }
 }
 
@@ -779,11 +793,12 @@ watch(metricType, () => {
 onMounted(() => {
   refreshAll()
   restartTimer()
+  document.addEventListener('visibilitychange', handleVisibilityChange)
 })
 
 onUnmounted(() => {
-  if (timer) clearInterval(timer)
-  timer = null
+  document.removeEventListener('visibilitychange', handleVisibilityChange)
+  stopTimer()
 })
 </script>
 
