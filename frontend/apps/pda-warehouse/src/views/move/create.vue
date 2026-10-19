@@ -186,12 +186,12 @@ const onTargetConfirm = ({ selectedOptions }: any) => {
 <style lang="scss" scoped>
 .move-create-page {
   min-height: 100vh;
-  background: #f7f8fa;
+  background: var(--surface-sunken, #f5f7fb);
 }
 
 .form-container {
   padding: 16px;
-  background: #fff;
+  background: var(--surface, #fff);
   margin: 12px;
   border-radius: 8px;
 

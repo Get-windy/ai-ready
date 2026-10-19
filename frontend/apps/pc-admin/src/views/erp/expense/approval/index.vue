@@ -636,12 +636,12 @@ onUnmounted(() => {
 }
 .page-header__breadcrumb {
   font-size: 12px;
-  color: #999;
+  color: var(--text-3, #64748b);
 }
 .page-header__title {
   font-size: 18px;
   font-weight: 600;
-  color: #303133;
+  color: var(--text-1, #0f172a);
   margin: 0;
 }
 .page-header__right {
@@ -651,12 +651,12 @@ onUnmounted(() => {
 }
 .page-header__update-time {
   font-size: 12px;
-  color: #999;
+  color: var(--text-3, #64748b);
   white-space: nowrap;
 }
 .page-header__countdown {
   font-size: 12px;
-  color: #999;
+  color: var(--text-3, #64748b);
   white-space: nowrap;
 }
 
@@ -666,7 +666,7 @@ onUnmounted(() => {
   align-items: center;
   gap: 4px;
   font-size: 12px;
-  color: #909399;
+  color: var(--text-3, #64748b);
   user-select: none;
 }
 .shortcut-hint {
@@ -675,7 +675,7 @@ onUnmounted(() => {
   gap: 2px;
   padding: 1px 4px;
   border-radius: 3px;
-  background: #f5f7fa;
+  background: var(--surface-sunken, #f5f7fb);
 }
 .shortcut-hint kbd {
   display: inline-flex;
@@ -687,7 +687,7 @@ onUnmounted(() => {
   font-family: 'SFMono-Regular', Consolas, 'Liberation Mono', Menlo, monospace;
   font-size: 11px;
   color: #606266;
-  background: #fff;
+  background: var(--surface, #fff);
   border: 1px solid #d0d5dd;
   border-radius: 3px;
   box-shadow: 0 1px 0 #d0d5dd;
@@ -716,16 +716,16 @@ onUnmounted(() => {
   align-items: center;
   gap: 4px;
   font-size: 12px;
-  color: #52c41a;
+  color: var(--success-500, #16a34a);
   white-space: nowrap;
 }
 
 /* ── vxe-table 表头 2px 边框 ──────────────────── */
 :deep(.vxe-header--row) {
-  border-top: 2px solid #e8e8e8;
+  border-top: 2px solid var(--border-subtle, #eef2f7);
 }
 :deep(.vxe-header--column) {
-  border-bottom: 2px solid #e8e8e8 !important;
+  border-bottom: 2px solid var(--border-subtle, #eef2f7) !important;
 }
 
 /* ── 空状态包装样式 ────────────────────────────── */
@@ -740,6 +740,6 @@ onUnmounted(() => {
 /* ── 更新时间 ─────────────────────────────────── */
 .update-time {
   font-size: 12px;
-  color: #999;
+  color: var(--text-3, #64748b);
   white-space: nowrap;
 }</style>

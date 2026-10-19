@@ -2114,7 +2114,7 @@ onMounted(() => {
 .perm-page-header__title {
   font-size: 18px;
   font-weight: 600;
-  color: #303133;
+  color: var(--text-1, #0f172a);
   margin: 0;
 }
 .perm-page-header__name {
@@ -2128,7 +2128,7 @@ onMounted(() => {
 }
 .update-time {
   font-size: 12px;
-  color: #999;
+  color: var(--text-3, #64748b);
 }
 
 /* ── 分组内的白话引导 ─────────────────────────────── */
@@ -2152,10 +2152,10 @@ onMounted(() => {
 .template-item {
   padding: 8px 10px;
   margin-bottom: 6px;
-  border: 1px solid #f0f0f0;
+  border: 1px solid var(--border-subtle, #eef2f7);
   border-radius: 6px;
 }
-.template-item:hover { background: #fafafa; border-color: #d9d9d9; }
+.template-item:hover { background: var(--surface-sunken, #f5f7fb); border-color: var(--border-default, #e2e8f0); }
 .template-item__name { font-weight: 600; }
 .template-item__count { margin-left: 8px; }
 .template-item__desc {
@@ -2163,7 +2163,7 @@ onMounted(() => {
   margin-top: 2px;
   font-size: 12px;
   line-height: 1.6;
-  color: #8c8c8c;
+  color: var(--text-3, #64748b);
 }
 .template-footer {
   display: flex;
@@ -2191,14 +2191,14 @@ onMounted(() => {
   margin-left: 8px;
   font-size: 12px;
   font-weight: 400;
-  color: #909399;
+  color: var(--text-3, #64748b);
 }
 
 .form-hint {
   display: block;
   margin-top: 4px;
   font-size: 12px;
-  color: #909399;
+  color: var(--text-3, #64748b);
 }
 
 /* ── 概要：只读总览 ───────────────────────────────── */
@@ -2213,14 +2213,14 @@ onMounted(() => {
 }
 .overview-card {
   padding: 12px;
-  border: 1px solid #f0f0f0;
+  border: 1px solid var(--border-subtle, #eef2f7);
   border-radius: 8px;
-  background: #fafafa;
+  background: var(--surface-sunken, #f5f7fb);
 }
 .overview-card__value {
   font-size: 20px;
   font-weight: 600;
-  color: #303133;
+  color: var(--text-1, #0f172a);
   line-height: 1.3;
 }
 .overview-card__label {
@@ -2239,7 +2239,7 @@ onMounted(() => {
 .overview-block__hint {
   margin-top: 8px;
   font-size: 12px;
-  color: #909399;
+  color: var(--text-3, #64748b);
 }
 .overview-domain-list {
   display: flex;
@@ -2255,7 +2255,7 @@ onMounted(() => {
   width: 96px;
   flex-shrink: 0;
   font-size: 13px;
-  color: #303133;
+  color: var(--text-1, #0f172a);
 }
 .overview-domain__bar {
   flex: 1;
@@ -2267,12 +2267,12 @@ onMounted(() => {
   flex-shrink: 0;
   text-align: right;
   font-size: 12px;
-  color: #909399;
+  color: var(--text-3, #64748b);
 }
 .overview-inline-hint {
   margin-left: 8px;
   font-size: 12px;
-  color: #909399;
+  color: var(--text-3, #64748b);
 }
 
 /* ═══ 功能权限矩阵（对标 ql361「角色权限设置」面板） ═══ */
@@ -2284,7 +2284,7 @@ onMounted(() => {
 .perm-matrix__side {
   width: 190px;
   flex-shrink: 0;
-  border: 1px solid #e8e8e8;
+  border: 1px solid var(--border-subtle, #eef2f7);
   border-radius: 4px;
   padding: 8px;
   display: flex;
@@ -2294,7 +2294,7 @@ onMounted(() => {
 .perm-matrix__side-title {
   font-size: 13px;
   font-weight: 600;
-  color: #303133;
+  color: var(--text-1, #0f172a);
   margin-bottom: 8px;
 }
 .perm-matrix__domains {
@@ -2316,12 +2316,12 @@ onMounted(() => {
   padding: 6px 8px;
   font-size: 13px;
   font-weight: 600;
-  color: #303133;
+  color: var(--text-1, #0f172a);
   border-radius: 4px;
   cursor: pointer;
 }
 .perm-matrix__domain-head:hover {
-  background: #f5f7fa;
+  background: var(--surface-sunken, #f5f7fb);
 }
 .perm-matrix__modules {
   list-style: none;
@@ -2334,12 +2334,12 @@ onMounted(() => {
   justify-content: space-between;
   padding: 5px 8px;
   font-size: 13px;
-  color: #303133;
+  color: var(--text-1, #0f172a);
   border-radius: 4px;
   cursor: pointer;
 }
 .perm-matrix__modules li:hover {
-  background: #f5f7fa;
+  background: var(--surface-sunken, #f5f7fb);
 }
 .perm-matrix__modules li.active {
   background: #e6f4ff;
@@ -2348,15 +2348,15 @@ onMounted(() => {
 }
 .perm-matrix__modules .cnt {
   font-size: 12px;
-  color: #909399;
+  color: var(--text-3, #64748b);
 }
 .perm-matrix__domain-count {
   font-size: 12px;
-  color: #909399;
+  color: var(--text-3, #64748b);
 }
 .perm-matrix__domain-empty {
   justify-content: center;
-  color: #909399;
+  color: var(--text-3, #64748b);
   cursor: default;
 }
 .perm-matrix__main {
@@ -2382,7 +2382,7 @@ onMounted(() => {
 .perm-matrix__table-wrap {
   flex: 1;
   overflow: auto;
-  border: 1px solid #e8e8e8;
+  border: 1px solid var(--border-subtle, #eef2f7);
   border-radius: 4px;
   max-height: 420px;
 }
@@ -2393,16 +2393,16 @@ onMounted(() => {
 }
 .perm-matrix__table th,
 .perm-matrix__table td {
-  border-bottom: 1px solid #f0f0f0;
-  border-right: 1px solid #f0f0f0;
+  border-bottom: 1px solid var(--border-subtle, #eef2f7);
+  border-right: 1px solid var(--border-subtle, #eef2f7);
   padding: 6px 8px;
   text-align: center;
-  color: #303133;
+  color: var(--text-1, #0f172a);
 }
 .perm-matrix__table thead th {
   position: sticky;
   top: 0;
-  background: #fafafa;
+  background: var(--surface-sunken, #f5f7fb);
   font-weight: 600;
   z-index: 1;
 }
@@ -2432,7 +2432,7 @@ onMounted(() => {
 }
 .perm-matrix__cnt {
   font-size: 11px;
-  color: #909399;
+  color: var(--text-3, #64748b);
   line-height: 1;
 }
 /* ── 未生效权限码标注 ───────────────────────────────────────────
@@ -2446,13 +2446,13 @@ onMounted(() => {
   padding: 0 4px;
   font-size: 11px;
   line-height: 18px;
-  color: #8c8c8c;
-  background: #fafafa;
-  border-color: #d9d9d9;
+  color: var(--text-3, #64748b);
+  background: var(--surface-sunken, #f5f7fb);
+  border-color: var(--border-default, #e2e8f0);
   cursor: help;
 }
 .perm-matrix__table .col-feature--stale {
-  color: #8c8c8c;
+  color: var(--text-3, #64748b);
 }
 .perm-matrix__stale-hint {
   margin-left: 12px;
@@ -2461,7 +2461,7 @@ onMounted(() => {
   cursor: help;
 }
 .perm-matrix__empty {
-  color: #909399;
+  color: var(--text-3, #64748b);
   padding: 32px 0;
 }
 </style>

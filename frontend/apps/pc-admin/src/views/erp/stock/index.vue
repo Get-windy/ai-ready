@@ -985,7 +985,7 @@ onUnmounted(() => {
 
 .search-area { margin-bottom: 16px; }
 .action-area { margin-bottom: 16px; }
-.low-stock { color: #ff4d4f; font-weight: bold; }
+.low-stock { color: var(--danger-500, #e5484d); font-weight: bold; }
 .over-stock { color: #fa8c16; font-weight: bold; }
 
 .stock-page-header {
@@ -1004,7 +1004,7 @@ onUnmounted(() => {
 .stock-page-title {
   font-size: 18px;
   font-weight: 600;
-  color: #303133;
+  color: var(--text-1, #0f172a);
   margin: 0;
 }
 
@@ -1019,16 +1019,16 @@ onUnmounted(() => {
   align-items: center;
   gap: 4px;
   font-size: 12px;
-  color: #909399;
+  color: var(--text-3, #64748b);
   padding: 2px 8px;
   border-radius: 4px;
-  background: #f5f7fa;
+  background: var(--surface-sunken, #f5f7fb);
   user-select: none;
 }
 
 .update-time {
   font-size: 12px;
-  color: #999;
+  color: var(--text-3, #64748b);
   white-space: nowrap;
 }
 
@@ -1037,7 +1037,7 @@ onUnmounted(() => {
   display: flex;
   align-items: center;
   padding: 16px;
-  background: #fff;
+  background: var(--surface, #fff);
   border-radius: 8px;
   box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08);
   transition: all 0.3s;
@@ -1071,20 +1071,20 @@ onUnmounted(() => {
 
 .summary-title {
   font-size: 14px;
-  color: #666;
+  color: var(--text-2, #475569);
   margin-bottom: 4px;
 }
 
 .summary-value {
   font-size: 24px;
   font-weight: 600;
-  color: #303133;
+  color: var(--text-1, #0f172a);
   font-family: 'SFMono-Regular', Consolas, 'Liberation Mono', Menlo, 'Courier New', monospace;
   font-variant-numeric: tabular-nums;
 }
 
 .summary-value.warning {
-  color: #f5222d;
+  color: var(--danger-500, #e5484d);
 }
 
 /* 表格容器自动撑满 */
@@ -1107,7 +1107,7 @@ onUnmounted(() => {
 }
 
 .table-empty-text {
-  color: #999;
+  color: var(--text-3, #64748b);
   margin-bottom: 16px;
 }
 
@@ -1117,7 +1117,7 @@ onUnmounted(() => {
   align-items: center;
   gap: 4px;
   font-size: 12px;
-  color: #909399;
+  color: var(--text-3, #64748b);
   user-select: none;
 }
 .shortcut-hint {
@@ -1126,7 +1126,7 @@ onUnmounted(() => {
   gap: 2px;
   padding: 1px 4px;
   border-radius: 3px;
-  background: #f5f7fa;
+  background: var(--surface-sunken, #f5f7fb);
 }
 .shortcut-hint kbd {
   display: inline-flex;
@@ -1138,7 +1138,7 @@ onUnmounted(() => {
   font-family: 'SFMono-Regular', Consolas, 'Liberation Mono', Menlo, monospace;
   font-size: 11px;
   color: #606266;
-  background: #fff;
+  background: var(--surface, #fff);
   border: 1px solid #d0d5dd;
   border-radius: 3px;
   box-shadow: 0 1px 0 #d0d5dd;

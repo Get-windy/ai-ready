@@ -471,8 +471,8 @@ onMounted(async () => {
 <style scoped>
 .search-area {
   padding: 8px 16px;
-  background: #fff;
-  border-bottom: 1px solid #e8e8e8;
+  background: var(--surface, #fff);
+  border-bottom: 1px solid var(--border-subtle, #eef2f7);
   flex-shrink: 0;
 }
 .search-row {
@@ -492,12 +492,12 @@ onMounted(async () => {
 }
 .search-item :deep(.ant-checkbox-wrapper) {
   font-size: 13px;
-  color: #333;
+  color: var(--text-1, #0f172a);
   white-space: nowrap;
 }
 .search-label {
   font-size: 13px;
-  color: #666;
+  color: var(--text-2, #475569);
   white-space: nowrap;
 }
 .table-area {

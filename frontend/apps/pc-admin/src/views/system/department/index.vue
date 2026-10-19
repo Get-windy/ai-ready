@@ -1521,7 +1521,7 @@ onMounted(() => {
 
 .org-detail-pane {
   flex: 0 0 380px;
-  border-left: 1px solid #f0f0f0;
+  border-left: 1px solid var(--border-subtle, #eef2f7);
   padding-left: 16px;
 }
 
@@ -1535,7 +1535,7 @@ onMounted(() => {
 
 .dept-code {
   font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-  color: #595959;
+  color: var(--text-2, #475569);
 }
 
 .dept-readonly-legal {
@@ -1544,12 +1544,12 @@ onMounted(() => {
 }
 
 .dept-danger {
-  color: #ff4d4f;
+  color: var(--danger-500, #e5484d);
 }
 
 .org-form-hint {
   margin-bottom: 12px;
-  color: #8c8c8c;
+  color: var(--text-3, #64748b);
   font-size: 12px;
 }
 

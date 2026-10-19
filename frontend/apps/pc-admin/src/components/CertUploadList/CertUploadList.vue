@@ -316,7 +316,7 @@ defineExpose({ sync, load, getRows: () => rows.value })
   color: #262626;
   margin-bottom: 16px;
   padding-bottom: 10px;
-  border-bottom: 1px solid #f0f0f0;
+  border-bottom: 1px solid var(--border-subtle, #eef2f7);
 }
 .cert-upload {
   display: flex;
@@ -328,23 +328,23 @@ defineExpose({ sync, load, getRows: () => rows.value })
 .cert-placeholder {
   width: 120px;
   height: 90px;
-  border: 1px dashed #d9d9d9;
+  border: 1px dashed var(--border-default, #e2e8f0);
   border-radius: 4px;
   display: flex;
   align-items: center;
   justify-content: center;
   cursor: pointer;
   overflow: hidden;
-  background: #fafafa;
+  background: var(--surface-sunken, #f5f7fb);
 }
-.cert-placeholder:hover { border-color: #1890ff; }
+.cert-placeholder:hover { border-color: var(--brand-500, #2f6bff); }
 .cert-preview { width: 100%; height: 100%; object-fit: cover; }
 .cert-empty {
   display: flex;
   flex-direction: column;
   align-items: center;
   gap: 4px;
-  color: #bfbfbf;
+  color: var(--text-4, #94a3b8);
   font-size: 12px;
 }
 .cert-label { font-size: 13px; color: #262626; }

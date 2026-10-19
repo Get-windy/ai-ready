@@ -1123,7 +1123,7 @@ onUnmounted(() => window.removeEventListener('keydown', onKeyDown))
 .query-scheme-wrap { display: flex; align-items: center; gap: 2px; }
 .quick-dates :deep(.ant-btn) { font-size: 13px; padding: 2px 8px; }
 .quick-dates :deep(.ant-btn-primary) { color: #fff; background: #ff7a45; border-color: #ff7a45; }
-.search-area { padding: 8px 16px; background: #fff; border-bottom: 1px solid #e8e8e8; flex-shrink: 0; }
+.search-area { padding: 8px 16px; background: var(--surface, #fff); border-bottom: 1px solid var(--border-subtle, #eef2f7); flex-shrink: 0; }
 .search-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 12px; align-items: center; }
 /* 默认显示 2 排，超出自动折叠；点击「更多条件」展开 */
 .search-grid-collapsed { max-height: 68px; overflow: hidden; }
@@ -1133,12 +1133,12 @@ onUnmounted(() => window.removeEventListener('keydown', onKeyDown))
 .search-field-item :deep(.ant-select) { width: 100%; }
 .search-field-item :deep(.ant-select .ant-select-selector) { font-size: 13px; }
 .search-field-item :deep(.ant-picker) { width: 100%; }
-.search-select-wrap { display: flex; align-items: center; width: 100%; border: 1px solid #d9d9d9; border-radius: 4px; background: #fff; }
+.search-select-wrap { display: flex; align-items: center; width: 100%; border: 1px solid var(--border-default, #e2e8f0); border-radius: 4px; background: var(--surface, #fff); }
 .search-select-wrap:hover { border-color: #4096ff; }
 .search-select-label { font-size: 13px; color: rgba(0,0,0,0.65); white-space: nowrap; flex-shrink: 0; padding-left: 8px; }
 .search-select-wrap :deep(.ant-select) { flex: 1; min-width: 0; }
 .search-select-wrap :deep(.ant-select .ant-select-selector) { border: none !important; border-radius: 0 !important; box-shadow: none !important; padding-top: 0 !important; padding-bottom: 0 !important; display: flex; align-items: center; }
-.search-action-bar { display: flex; align-items: center; gap: 12px; margin-top: 8px; padding-top: 6px; border-top: 1px dashed #f0f0f0; }
+.search-action-bar { display: flex; align-items: center; gap: 12px; margin-top: 8px; padding-top: 6px; border-top: 1px dashed var(--border-subtle, #eef2f7); }
 .table-area { flex: 1; min-height: 0; overflow: hidden; }
 .currency-value { font-family: 'SFMono-Regular', Consolas, 'Liberation Mono', Menlo, monospace; font-variant-numeric: tabular-nums; }
 :deep(.ant-input-sm), :deep(.ant-input-number-sm), :deep(.ant-select-single.ant-select-sm .ant-select-selector), :deep(.ant-picker-small), :deep(.ant-btn-sm) { height: 28px; line-height: 28px; }

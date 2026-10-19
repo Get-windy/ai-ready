@@ -131,7 +131,7 @@ onBeforeUnmount(() => {
 
 <style scoped>
 .ar-report-chart {
-  background: #fff;
+  background: var(--surface, #fff);
   border-radius: 8px;
   padding: 16px;
   box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08);

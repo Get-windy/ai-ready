@@ -89,8 +89,8 @@ function handleAdd() {
   display: flex;
   flex-direction: column;
   height: 100%;
-  background: #fff;
-  border-right: 1px solid #f0f0f0;
+  background: var(--surface, #fff);
+  border-right: 1px solid var(--border-subtle, #eef2f7);
   width: 160px;
   min-width: 160px;
 }
@@ -109,19 +109,19 @@ function handleAdd() {
   cursor: pointer;
   transition: all 0.2s;
   font-size: 13px;
-  color: #595959;
+  color: var(--text-2, #475569);
   border-left: 3px solid transparent;
 }
 
 .sidebar-menu-item:hover {
-  background: #f5f5f5;
+  background: var(--surface-sunken, #f5f7fb);
   color: #262626;
 }
 
 .sidebar-menu-item.active {
-  background: #e6f7ff;
-  color: #1890ff;
-  border-left-color: #1890ff;
+  background: var(--brand-50, #eef3ff);
+  color: var(--brand-500, #2f6bff);
+  border-left-color: var(--brand-500, #2f6bff);
   font-weight: 500;
 }
 
@@ -135,6 +135,6 @@ function handleAdd() {
 
 .sidebar-footer {
   padding: 8px 12px;
-  border-top: 1px solid #f0f0f0;
+  border-top: 1px solid var(--border-subtle, #eef2f7);
 }
 </style>

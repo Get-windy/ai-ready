@@ -1534,13 +1534,13 @@ onMounted(() => {
 
 <style scoped>
 .action-add-btn {
-  color: #1890ff;
+  color: var(--brand-500, #2f6bff);
   padding: 0;
   font-size: 14px;
 }
 
 .action-del-btn {
-  color: #ff4d4f;
+  color: var(--danger-500, #e5484d);
   padding: 0;
   font-size: 14px;
 }
@@ -1558,7 +1558,7 @@ onMounted(() => {
 
 .remark-label {
   font-size: 12px;
-  color: #595959;
+  color: var(--text-2, #475569);
   white-space: nowrap;
   min-width: 60px;
 }
@@ -1573,8 +1573,8 @@ onMounted(() => {
   gap: 16px;
   padding: 6px 0;
   font-size: 12px;
-  color: #8c8c8c;
-  border-top: 1px solid #f0f0f0;
+  color: var(--text-3, #64748b);
+  border-top: 1px solid var(--border-subtle, #eef2f7);
   flex-wrap: wrap;
 }
 
@@ -1604,7 +1604,7 @@ onMounted(() => {
   align-items: center;
   gap: 4px;
   font-size: 12px;
-  color: #595959;
+  color: var(--text-2, #475569);
   white-space: nowrap;
 }
 
@@ -1614,7 +1614,7 @@ onMounted(() => {
 
 .config-hint {
   font-size: 12px;
-  color: #8c8c8c;
+  color: var(--text-3, #64748b);
   margin-bottom: 8px;
 }
 </style>

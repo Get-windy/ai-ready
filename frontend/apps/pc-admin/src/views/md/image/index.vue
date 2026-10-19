@@ -1038,7 +1038,7 @@ onMounted(() => {
 }
 .search-label {
   font-size: 13px;
-  color: #666;
+  color: var(--text-2, #475569);
   white-space: nowrap;
 }
 .btn-search {
@@ -1078,9 +1078,9 @@ onMounted(() => {
   width: 100px;
   height: 100px;
   object-fit: cover;
-  border: 1px solid #f0f0f0;
+  border: 1px solid var(--border-subtle, #eef2f7);
   border-radius: 4px;
-  background: #fafafa;
+  background: var(--surface-sunken, #f5f7fb);
 }
 .image-cell-actions {
   display: flex;
@@ -1090,7 +1090,7 @@ onMounted(() => {
   margin-top: 4px;
 }
 .image-del {
-  color: #ff4d4f;
+  color: var(--danger-500, #e5484d);
   cursor: pointer;
   font-size: 14px;
 }
@@ -1100,22 +1100,22 @@ onMounted(() => {
   align-items: center;
   gap: 3px;
   font-size: 12px;
-  color: #1890ff;
+  color: var(--brand-500, #2f6bff);
   cursor: pointer;
   user-select: none;
 }
 .image-main-tag .main-dot {
   width: 10px;
   height: 10px;
-  border: 1px solid #1890ff;
+  border: 1px solid var(--brand-500, #2f6bff);
   border-radius: 50%;
   box-sizing: border-box;
 }
 .image-main-tag.is-main .main-dot {
-  background: #1890ff;
+  background: var(--brand-500, #2f6bff);
 }
 .image-empty {
-  color: #bbb;
+  color: var(--text-4, #94a3b8);
 }
 
 /* ── 图片空间 ── */
@@ -1131,13 +1131,13 @@ onMounted(() => {
   align-items: center;
   gap: 12px;
   padding: 8px 12px;
-  border-bottom: 1px solid #f0f0f0;
+  border-bottom: 1px solid var(--border-subtle, #eef2f7);
   flex-shrink: 0;
 }
 .space-title {
   font-size: 13px;
   font-weight: 500;
-  color: #333;
+  color: var(--text-1, #0f172a);
 }
 .space-tip {
   flex: 1;
@@ -1185,7 +1185,7 @@ onMounted(() => {
   display: flex;
   align-items: center;
   justify-content: center;
-  background: #fafafa;
+  background: var(--surface-sunken, #f5f7fb);
   border-radius: 4px;
   overflow: hidden;
 }
@@ -1199,7 +1199,7 @@ onMounted(() => {
   top: 4px;
   right: 4px;
   font-size: 16px;
-  background: #fff;
+  background: var(--surface, #fff);
   border-radius: 50%;
   line-height: 1;
 }
@@ -1207,14 +1207,14 @@ onMounted(() => {
   display: inline-block;
   width: 14px;
   height: 14px;
-  border: 1px solid #d9d9d9;
+  border: 1px solid var(--border-default, #e2e8f0);
   border-radius: 50%;
-  background: #fff;
+  background: var(--surface, #fff);
 }
 .image-grid-name {
   margin-top: 4px;
   font-size: 12px;
-  color: #666;
+  color: var(--text-2, #475569);
   text-align: center;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -1230,11 +1230,11 @@ onMounted(() => {
 }
 .pick-product-tip {
   font-size: 13px;
-  color: #333;
+  color: var(--text-1, #0f172a);
   margin-bottom: 10px;
 }
 .tip-muted {
-  color: #999;
+  color: var(--text-3, #64748b);
   font-size: 12px;
 }
 .pick-grid {

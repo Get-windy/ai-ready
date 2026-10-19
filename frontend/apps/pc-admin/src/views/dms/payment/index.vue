@@ -2145,14 +2145,14 @@ onMounted(() => {
 </script>
 
 <style scoped>
-.rule-hint { font-size: 12px; color: #8c8c8c; }
-.search-area { padding: 8px 16px; background: #fff; border-bottom: 1px solid #e8e8e8; flex-shrink: 0; }
+.rule-hint { font-size: 12px; color: var(--text-3, #64748b); }
+.search-area { padding: 8px 16px; background: var(--surface, #fff); border-bottom: 1px solid var(--border-subtle, #eef2f7); flex-shrink: 0; }
 .search-grid { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
 .search-grid :deep(.ant-input),
 .search-grid :deep(.ant-select) { font-size: 13px; }
 .table-footer {
-  display: flex; align-items: center; padding: 6px 12px; background: #fafafa;
-  border: 1px solid #f0f0f0; border-top: none; font-size: 12px; color: #333;
+  display: flex; align-items: center; padding: 6px 12px; background: var(--surface-sunken, #f5f7fb);
+  border: 1px solid var(--border-subtle, #eef2f7); border-top: none; font-size: 12px; color: var(--text-1, #0f172a);
 }
 .footer-label { font-weight: 600; min-width: 210px; }
 .footer-values { flex: 1; display: flex; gap: 16px; flex-wrap: wrap; }
@@ -2162,8 +2162,8 @@ onMounted(() => {
 .danger-text { color: #cf1322; }
 .qrcode-box { text-align: center; }
 .qrcode-img { max-width: 240px; }
-.qrcode-link { font-size: 12px; color: #8c8c8c; word-break: break-all; margin-top: 8px; }
-.modal-tip { font-size: 12px; color: #8c8c8c; margin-top: 8px; }
+.qrcode-link { font-size: 12px; color: var(--text-3, #64748b); word-break: break-all; margin-top: 8px; }
+.modal-tip { font-size: 12px; color: var(--text-3, #64748b); margin-top: 8px; }
 .result-tip { margin-top: 10px; }
 .flow-table { margin-top: 16px; }
 </style>

@@ -1180,15 +1180,15 @@ onMounted(() => {
   height: 100%;
   overflow-y: auto;
   padding: 12px 16px 72px;
-  background: #f0f2f5;
+  background: var(--surface-sunken, #f5f7fb);
 }
 .group-card {
   margin-bottom: 12px;
-  border: 1px solid #e8e8e8;
+  border: 1px solid var(--border-subtle, #eef2f7);
 }
 .sub-block {
   padding: 4px 0 8px;
-  border-bottom: 1px dashed #f0f0f0;
+  border-bottom: 1px dashed var(--border-subtle, #eef2f7);
 }
 .sub-block:last-child {
   border-bottom: none;
@@ -1202,7 +1202,7 @@ onMounted(() => {
 .sub-block__title {
   font-weight: 600;
   font-size: 13px;
-  color: #303133;
+  color: var(--text-1, #0f172a);
 }
 .field-help {
   margin-left: 4px;
@@ -1216,7 +1216,7 @@ onMounted(() => {
 }
 .suffix-text {
   font-size: 13px;
-  color: #666;
+  color: var(--text-2, #475569);
 }
 .signin-row {
   display: flex;
@@ -1228,7 +1228,7 @@ onMounted(() => {
 }
 .signin-calendar {
   width: 240px;
-  border: 1px solid #e8e8e8;
+  border: 1px solid var(--border-subtle, #eef2f7);
   border-radius: 4px;
   overflow: hidden;
 }
@@ -1248,9 +1248,9 @@ onMounted(() => {
 }
 .signin-calendar__cell {
   padding: 4px 0;
-  border-top: 1px solid #f0f0f0;
-  border-right: 1px solid #f0f0f0;
-  color: #333;
+  border-top: 1px solid var(--border-subtle, #eef2f7);
+  border-right: 1px solid var(--border-subtle, #eef2f7);
+  color: var(--text-1, #0f172a);
 }
 .page-footer {
   display: flex;
@@ -1276,12 +1276,12 @@ onMounted(() => {
 .detail-tip {
   margin-top: 8px;
   font-size: 12px;
-  color: #999;
+  color: var(--text-3, #64748b);
 }
 .eval-summary {
   margin: 10px 0;
   font-size: 13px;
-  color: #333;
+  color: var(--text-1, #0f172a);
 }
 .btn-add {
   background: #ff6b35 !important;

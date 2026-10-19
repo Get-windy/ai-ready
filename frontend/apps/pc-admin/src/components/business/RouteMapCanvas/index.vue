@@ -706,9 +706,9 @@ defineExpose({ undoPoint, clearPoints, setDrawPoints })
 .route-map {
   display: flex;
   flex-direction: column;
-  border: 1px solid #e8e8e8;
+  border: 1px solid var(--border-subtle, #eef2f7);
   border-radius: 4px;
-  background: #fff;
+  background: var(--surface, #fff);
   overflow: hidden;
 }
 .map-toolbar {
@@ -716,28 +716,28 @@ defineExpose({ undoPoint, clearPoints, setDrawPoints })
   align-items: center;
   gap: 12px;
   padding: 6px 10px;
-  border-bottom: 1px solid #f0f0f0;
-  background: #fafafa;
+  border-bottom: 1px solid var(--border-subtle, #eef2f7);
+  background: var(--surface-sunken, #f5f7fb);
   flex-shrink: 0;
   flex-wrap: wrap;
 }
-.map-title { font-size: 13px; font-weight: 600; color: #303133; }
+.map-title { font-size: 13px; font-weight: 600; color: var(--text-1, #0f172a); }
 .legend { display: inline-flex; align-items: center; gap: 10px; flex: 1; flex-wrap: wrap; }
-.legend-item { display: inline-flex; align-items: center; gap: 4px; font-size: 12px; color: #666; }
+.legend-item { display: inline-flex; align-items: center; gap: 4px; font-size: 12px; color: var(--text-2, #475569); }
 .legend-dot { width: 8px; height: 8px; border-radius: 50%; display: inline-block; }
 .map-actions { display: inline-flex; gap: 6px; }
 
 .map-body { position: relative; flex: 1; min-height: 0; background: #f7fbff; }
 .amap-layer { position: absolute; inset: 0; }
-.basemap-tag { font-size: 12px; color: #909399; white-space: nowrap; }
-.basemap-tag.is-ready { color: #52c41a; }
+.basemap-tag { font-size: 12px; color: var(--text-3, #64748b); white-space: nowrap; }
+.basemap-tag.is-ready { color: var(--success-500, #16a34a); }
 .basemap-tag.is-failed { color: #d46b08; }
 .map-svg { display: block; }
 .map-svg.is-pickable { cursor: crosshair; }
 
 .map-grid line { stroke: #e6f0fa; stroke-width: 1; }
 
-.route-line { fill: none; stroke: #1890ff; stroke-width: 3; stroke-linejoin: round; stroke-linecap: round; }
+.route-line { fill: none; stroke: var(--brand-500, #2f6bff); stroke-width: 3; stroke-linejoin: round; stroke-linecap: round; }
 .fence-circle { fill: rgba(250, 140, 22, 0.12); stroke: #fa8c16; stroke-width: 2; stroke-dasharray: 6 4; }
 .fence-center { fill: #fa8c16; }
 .fence-polygon { fill: rgba(235, 47, 150, 0.12); stroke: #eb2f96; stroke-width: 2; }
@@ -747,7 +747,7 @@ defineExpose({ undoPoint, clearPoints, setDrawPoints })
 
 .marker circle { cursor: pointer; }
 .marker.is-draggable circle { cursor: grab; }
-.marker.is-dragging circle { cursor: grabbing; stroke: #faad14; stroke-width: 3; }
+.marker.is-dragging circle { cursor: grabbing; stroke: var(--warning-500, #f59e0b); stroke-width: 3; }
 .marker-label { font-size: 11px; fill: #303133; paint-order: stroke; stroke: #fff; stroke-width: 3px; }
 
 .scale-bar {
@@ -758,7 +758,7 @@ defineExpose({ undoPoint, clearPoints, setDrawPoints })
   align-items: center;
   gap: 6px;
   font-size: 11px;
-  color: #666;
+  color: var(--text-2, #475569);
 }
 .scale-line { height: 8px; border: 1px solid #909399; border-top: none; display: inline-block; }
 .scale-text { white-space: nowrap; }
@@ -768,7 +768,7 @@ defineExpose({ undoPoint, clearPoints, setDrawPoints })
   right: 10px;
   bottom: 10px;
   font-size: 11px;
-  color: #909399;
+  color: var(--text-3, #64748b);
   font-family: 'SFMono-Regular', Consolas, monospace;
 }
 .map-empty {

@@ -1302,10 +1302,10 @@ onBeforeUnmount(() => window.removeEventListener('keydown', handleF8Key))
 .search-area { padding: 8px 0; }
 .search-row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
 .search-row.second-row { margin-top: 8px; }
-.search-label { font-size: 13px; color: #666; white-space: nowrap; }
+.search-label { font-size: 13px; color: var(--text-2, #475569); white-space: nowrap; }
 /* ⚠️ 必须是 flex 纵向容器：BillDetailTable 根元素为 flex:1，父级非 flex 时表格高度会塌陷为 0 */
 .table-area { flex: 1; min-height: 0; overflow: hidden; display: flex; flex-direction: column; }
-.cell-link { color: #1890ff; cursor: pointer; }
+.cell-link { color: var(--brand-500, #2f6bff); cursor: pointer; }
 .cell-link:hover { text-decoration: underline; }
 .btn-add {
   background: #ff6b35 !important;
@@ -1315,15 +1315,15 @@ onBeforeUnmount(() => window.removeEventListener('keydown', handleF8Key))
   background: #e55a2b !important;
   border-color: #e55a2b !important;
 }
-.modal-footer-tip { margin-top: 8px; font-size: 12px; color: #999; }
+.modal-footer-tip { margin-top: 8px; font-size: 12px; color: var(--text-3, #64748b); }
 .sms-preview {
   min-height: 48px;
   padding: 8px 10px;
-  border: 1px solid #e8e8e8;
+  border: 1px solid var(--border-subtle, #eef2f7);
   border-radius: 4px;
-  background: #fafafa;
+  background: var(--surface-sunken, #f5f7fb);
   font-size: 13px;
-  color: #333;
+  color: var(--text-1, #0f172a);
   word-break: break-all;
 }
 :deep(.ant-input-sm),

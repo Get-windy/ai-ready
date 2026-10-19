@@ -451,7 +451,7 @@ defineExpose({ reload })
 .section-intro__body {
   font-size: 12px;
   line-height: 1.7;
-  color: #595959;
+  color: var(--text-2, #475569);
 }
 
 .eff-toolbar {
@@ -464,7 +464,7 @@ defineExpose({ reload })
 
 .eff-toolbar__hint {
   font-size: 12px;
-  color: #8c8c8c;
+  color: var(--text-3, #64748b);
 }
 
 .eff-desc {
@@ -481,8 +481,8 @@ defineExpose({ reload })
 
 .eff-card {
   padding: 12px 14px;
-  background: #fff;
-  border: 1px solid #f0f0f0;
+  background: var(--surface, #fff);
+  border: 1px solid var(--border-subtle, #eef2f7);
   border-radius: 8px;
 }
 
@@ -494,13 +494,13 @@ defineExpose({ reload })
 
 .eff-card__label {
   font-size: 13px;
-  color: #333;
+  color: var(--text-1, #0f172a);
 }
 
 .eff-card__hint {
   margin-top: 2px;
   font-size: 12px;
-  color: #8c8c8c;
+  color: var(--text-3, #64748b);
   line-height: 1.5;
 }
 
@@ -509,6 +509,6 @@ defineExpose({ reload })
 }
 
 .eff-muted {
-  color: #bfbfbf;
+  color: var(--text-4, #94a3b8);
 }
 </style>

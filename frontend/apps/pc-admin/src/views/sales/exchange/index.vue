@@ -884,9 +884,9 @@ onUnmounted(() => {
 
 <style scoped>
 .page-header {
-  background: #fff;
+  background: var(--surface, #fff);
   padding: 12px 16px;
-  border-bottom: 1px solid #f0f0f0;
+  border-bottom: 1px solid var(--border-subtle, #eef2f7);
 }
 
 .toolbar {
@@ -926,7 +926,7 @@ onUnmounted(() => {
 }
 
 /* ═══ 搜索区域 ═══ */
-.search-area { padding: 8px 16px; background: #fff; border-bottom: 1px solid #e8e8e8; flex-shrink: 0; margin-top: 0; }
+.search-area { padding: 8px 16px; background: var(--surface, #fff); border-bottom: 1px solid var(--border-subtle, #eef2f7); flex-shrink: 0; margin-top: 0; }
 .search-container:not(:has([data-expanded])) > .search-grid { max-height: 80px; overflow: hidden; }
 .search-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 12px; align-items: center; }
 .search-field-item { display: flex; min-width: 0; }
@@ -935,7 +935,7 @@ onUnmounted(() => {
 .search-field-item :deep(.ant-select) { width: 100%; }
 .search-field-item :deep(.ant-select .ant-select-selector) { font-size: 13px; }
 .search-field-item :deep(.ant-picker) { width: 100%; }
-.search-select-wrap { display: flex; align-items: center; width: 100%; border: 1px solid #d9d9d9; border-radius: 4px; background: #fff; }
+.search-select-wrap { display: flex; align-items: center; width: 100%; border: 1px solid var(--border-default, #e2e8f0); border-radius: 4px; background: var(--surface, #fff); }
 .search-select-wrap:hover { border-color: #4096ff; }
 .search-select-label { font-size: 13px; color: rgba(0,0,0,0.65); white-space: nowrap; flex-shrink: 0; padding-left: 8px; }
 .search-select-wrap :deep(.ant-select) { flex: 1; min-width: 0; }
@@ -977,7 +977,7 @@ onUnmounted(() => {
   flex: 1;
   min-height: 0;
   overflow: hidden;
-  background: #fff;
+  background: var(--surface, #fff);
   padding: 12px 16px;
 }
 

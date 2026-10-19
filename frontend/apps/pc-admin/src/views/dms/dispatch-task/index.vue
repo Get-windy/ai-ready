@@ -1976,15 +1976,15 @@ onBeforeUnmount(() => window.removeEventListener('keydown', handleF8Key))
 </script>
 
 <style scoped>
-.search-area { padding: 8px 16px; background: #fff; border-bottom: 1px solid #e8e8e8; flex-shrink: 0; }
+.search-area { padding: 8px 16px; background: var(--surface, #fff); border-bottom: 1px solid var(--border-subtle, #eef2f7); flex-shrink: 0; }
 .search-row { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
 .search-item { display: flex; align-items: center; gap: 6px; }
-.search-label { font-size: 13px; color: #666; white-space: nowrap; }
+.search-label { font-size: 13px; color: var(--text-2, #475569); white-space: nowrap; }
 .table-area { flex: 1; min-height: 0; overflow: hidden; display: flex; flex-direction: column; }
-.cell-link { color: #1890ff; cursor: pointer; }
+.cell-link { color: var(--brand-500, #2f6bff); cursor: pointer; }
 .cell-link:hover { text-decoration: underline; }
 
-.assign-task-info { margin-bottom: 10px; color: #595959; font-size: 13px; }
+.assign-task-info { margin-bottom: 10px; color: var(--text-2, #475569); font-size: 13px; }
 .assign-toolbar { margin-bottom: 10px; }
 .assign-footer-tip { margin-top: 10px; font-size: 12px; color: #fa8c16; line-height: 1.6; }
 .assign-reason { margin-top: 10px; display: flex; align-items: center; gap: 8px; }
@@ -1995,12 +1995,12 @@ onBeforeUnmount(() => window.removeEventListener('keydown', handleF8Key))
 
 .map-toolbar-line { display: flex; align-items: center; gap: 8px; margin-bottom: 10px; }
 .map-candidate-list { margin-top: 10px; }
-.map-candidate-title { font-size: 13px; color: #666; margin-bottom: 6px; }
+.map-candidate-title { font-size: 13px; color: var(--text-2, #475569); margin-bottom: 6px; }
 
 .batch-print-body { display: flex; flex-direction: column; gap: 10px; }
 .bp-row { display: flex; align-items: center; gap: 10px; font-size: 13px; }
-.bp-label { color: #666; width: 70px; text-align: right; }
-.bp-muted { color: #999; font-size: 12px; }
+.bp-label { color: var(--text-2, #475569); width: 70px; text-align: right; }
+.bp-muted { color: var(--text-3, #64748b); font-size: 12px; }
 
 /* 橙色主按钮（配送模块统一新增/主操作色） */
 .btn-add {

@@ -775,24 +775,24 @@ onMounted(() => {
 </script>
 
 <style scoped>
-.search-area { padding: 8px 16px; background: #fff; border-bottom: 1px solid #e8e8e8; flex-shrink: 0; }
+.search-area { padding: 8px 16px; background: var(--surface, #fff); border-bottom: 1px solid var(--border-subtle, #eef2f7); flex-shrink: 0; }
 .search-row { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
-.search-label { font-size: 13px; color: #666; white-space: nowrap; }
+.search-label { font-size: 13px; color: var(--text-2, #475569); white-space: nowrap; }
 
 /* ─ 模块开通/停用区：固定在表格区顶部（flex-shrink:0），把剩余高度让给下方的菜单授权区 ─ */
-.module-area { flex-shrink: 0; background: #fff; border-bottom: 1px solid #e8e8e8; }
+.module-area { flex-shrink: 0; background: var(--surface, #fff); border-bottom: 1px solid var(--border-subtle, #eef2f7); }
 .module-bar {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 12px;
   padding: 8px 16px;
-  background: #fafafa;
-  border-bottom: 1px solid #f0f0f0;
+  background: var(--surface-sunken, #f5f7fb);
+  border-bottom: 1px solid var(--border-subtle, #eef2f7);
 }
-.module-stat { font-size: 13px; color: #666; }
-.module-stat b { color: #1890ff; }
-.module-hint { color: #999; font-size: 12px; }
+.module-stat { font-size: 13px; color: var(--text-2, #475569); }
+.module-stat b { color: var(--brand-500, #2f6bff); }
+.module-hint { color: var(--text-3, #64748b); font-size: 12px; }
 /* 13 个模块也可能更长：给一个最大高度，内部滚动，避免把菜单授权区压到看不见 */
 .module-grid-wrap { max-height: 220px; overflow: auto; padding: 10px 16px; }
 .module-grid {
@@ -805,7 +805,7 @@ onMounted(() => {
   align-items: center;
   gap: 6px;
   padding: 6px 10px;
-  border: 1px solid #f0f0f0;
+  border: 1px solid var(--border-subtle, #eef2f7);
   border-radius: 4px;
   line-height: 20px;
   overflow: hidden;
@@ -822,12 +822,12 @@ onMounted(() => {
   justify-content: space-between;
   gap: 12px;
   padding: 8px 16px;
-  border-bottom: 1px solid #f0f0f0;
-  background: #fafafa;
+  border-bottom: 1px solid var(--border-subtle, #eef2f7);
+  background: var(--surface-sunken, #f5f7fb);
   flex-shrink: 0;
 }
-.auth-stat { font-size: 13px; color: #666; }
-.auth-stat b { color: #1890ff; }
+.auth-stat { font-size: 13px; color: var(--text-2, #475569); }
+.auth-stat b { color: var(--brand-500, #2f6bff); }
 .auth-scroll { flex: 1; min-height: 0; overflow: auto; padding: 12px 16px; }
 
 /* 菜单勾选网格：自适应列宽 */
@@ -842,18 +842,18 @@ onMounted(() => {
   align-items: center;
   gap: 6px;
   padding: 6px 10px;
-  border: 1px solid #f0f0f0;
+  border: 1px solid var(--border-subtle, #eef2f7);
   border-radius: 4px;
   line-height: 20px;
   overflow: hidden;
 }
 .menu-item:hover { border-color: #91d5ff; background: #f5faff; }
-:deep(.menu-item.ant-checkbox-wrapper-checked) { border-color: #1890ff; background: #e6f7ff; }
+:deep(.menu-item.ant-checkbox-wrapper-checked) { border-color: var(--brand-500, #2f6bff); background: var(--brand-50, #eef3ff); }
 .menu-name { font-weight: 500; font-size: 13px; }
 .menu-type { flex-shrink: 0; margin-inline-end: 0; font-size: 11px; line-height: 16px; }
 .menu-code {
   font-size: 12px;
-  color: #999;
+  color: var(--text-3, #64748b);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;

@@ -567,7 +567,7 @@ onMounted(() => {
   flex-direction: column;
   flex: 1;
   min-height: 0;
-  background: #f5f5f5;
+  background: var(--surface-sunken, #f5f7fb);
 }
 
 .form-scroll-area {
@@ -598,21 +598,21 @@ onMounted(() => {
 
 .alert-list code {
   padding: 0 4px;
-  background: #f5f5f5;
+  background: var(--surface-sunken, #f5f7fb);
   border-radius: 3px;
   font-size: 12px;
 }
 
 .field-tip {
   padding: 0 0 16px;
-  color: #8c8c8c;
+  color: var(--text-3, #64748b);
   font-size: 12px;
   line-height: 1.7;
 }
 
 .field-tip code {
   padding: 0 4px;
-  background: #f5f5f5;
+  background: var(--surface-sunken, #f5f7fb);
   border-radius: 3px;
 }
 
@@ -623,18 +623,18 @@ onMounted(() => {
   justify-content: space-between;
   gap: 16px;
   padding: 12px 24px;
-  background: #fff;
-  border-top: 1px solid #f0f0f0;
+  background: var(--surface, #fff);
+  border-top: 1px solid var(--border-subtle, #eef2f7);
 }
 
 .footer-tip {
   font-size: 12px;
-  color: #8c8c8c;
+  color: var(--text-3, #64748b);
   line-height: 1.6;
 }
 
 .footer-tip em {
-  color: #ff4d4f;
+  color: var(--danger-500, #e5484d);
   font-style: normal;
 }
 </style>

@@ -248,7 +248,7 @@ onUnmounted(() => {
 <style scoped lang="scss">
 .dashboard-page {
   min-height: 100vh;
-  background: #f5f5f5;
+  background: var(--surface-sunken, #f5f7fb);
 }
 
 .dashboard-content {
@@ -261,7 +261,7 @@ onUnmounted(() => {
   .summary-card {
     padding: 16px;
     border-radius: 8px;
-    background: #fff;
+    background: var(--surface, #fff);
     text-align: center;
 
     .summary-icon {
@@ -271,12 +271,12 @@ onUnmounted(() => {
     .summary-value {
       font-size: 20px;
       font-weight: 600;
-      color: #333;
+      color: var(--text-1, #0f172a);
     }
 
     .summary-label {
       font-size: 12px;
-      color: #999;
+      color: var(--text-3, #64748b);
       margin-top: 4px;
     }
 
@@ -285,7 +285,7 @@ onUnmounted(() => {
       margin-top: 4px;
 
       &.up {
-        color: #07c160;
+        color: var(--success-500, #16a34a);
       }
 
       &.down {
@@ -294,15 +294,15 @@ onUnmounted(() => {
     }
 
     &.primary .summary-icon {
-      color: #1989fa;
+      color: var(--brand-500, #2f6bff);
     }
 
     &.success .summary-icon {
-      color: #07c160;
+      color: var(--success-500, #16a34a);
     }
 
     &.warning .summary-icon {
-      color: #ff976a;
+      color: var(--warning-500, #f59e0b);
     }
 
     &.danger .summary-icon {
@@ -312,7 +312,7 @@ onUnmounted(() => {
 }
 
 .chart-section {
-  background: #fff;
+  background: var(--surface, #fff);
   border-radius: 8px;
   padding: 12px;
   margin-bottom: 12px;
@@ -326,7 +326,7 @@ onUnmounted(() => {
     .section-title {
       font-size: 16px;
       font-weight: 500;
-      color: #333;
+      color: var(--text-1, #0f172a);
     }
   }
 
@@ -349,7 +349,7 @@ onUnmounted(() => {
 
   .list-title {
     flex: 1;
-    color: #333;
+    color: var(--text-1, #0f172a);
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
@@ -357,7 +357,7 @@ onUnmounted(() => {
 
   .list-time {
     font-size: 12px;
-    color: #999;
+    color: var(--text-3, #64748b);
   }
 
   /* 排行：名次徽标 + 右对齐金额 */
@@ -369,7 +369,7 @@ onUnmounted(() => {
     text-align: center;
     border-radius: 50%;
     background: #f2f3f5;
-    color: #666;
+    color: var(--text-2, #475569);
     font-size: 12px;
   }
 

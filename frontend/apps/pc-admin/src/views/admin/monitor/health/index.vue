@@ -812,27 +812,27 @@ onUnmounted(() => {
 <style scoped>
 .page-header { display: flex; justify-content: space-between; align-items: center; }
 .page-header-left { display: flex; align-items: center; gap: 12px; }
-.page-header-title { font-size: 18px; font-weight: 600; color: #303133; margin: 0; }
+.page-header-title { font-size: 18px; font-weight: 600; color: var(--text-1, #0f172a); margin: 0; }
 .page-header-right { display: flex; align-items: center; }
-.auto-refresh-hint { font-size: 12px; color: #999; }
+.auto-refresh-hint { font-size: 12px; color: var(--text-3, #64748b); }
 
 /* 仪表盘内容区：PageContainer 的 body 是 overflow:hidden，滚动必须由这一层自己承担 */
-.dashboard-scroll { flex: 1; min-height: 0; overflow-y: auto; padding: 12px 16px 16px; background: #f5f5f5; }
+.dashboard-scroll { flex: 1; min-height: 0; overflow-y: auto; padding: 12px 16px 16px; background: var(--surface-sunken, #f5f7fb); }
 .section-alert { margin-bottom: 12px; }
 .block-row { margin-bottom: 16px; }
-.title-hint { color: #bfbfbf; margin-left: 4px; }
-.muted { color: #999; font-size: 12px; line-height: 1.6; }
-.dep-note { font-size: 12px; color: #999; line-height: 1.5; margin-top: 2px; }
+.title-hint { color: var(--text-4, #94a3b8); margin-left: 4px; }
+.muted { color: var(--text-3, #64748b); font-size: 12px; line-height: 1.6; }
+.dep-note { font-size: 12px; color: var(--text-3, #64748b); line-height: 1.5; margin-top: 2px; }
 .summary-note { display: block; margin-top: 12px; }
 
-.components-block { margin-top: 16px; padding-top: 12px; border-top: 1px dashed #f0f0f0; }
-.components-title { font-size: 13px; color: #666; margin-bottom: 8px; }
+.components-block { margin-top: 16px; padding-top: 12px; border-top: 1px dashed var(--border-subtle, #eef2f7); }
+.components-title { font-size: 13px; color: var(--text-2, #475569); margin-bottom: 8px; }
 .component-item { margin-right: 16px; }
-.component-name { font-size: 12px; color: #666; }
+.component-name { font-size: 12px; color: var(--text-2, #475569); }
 
 /* BillDetailTable 根元素 flex:1，父级必须是有确定高度的 flex 纵向容器 */
 .dash-table { height: 280px; display: flex; flex-direction: column; }
 
-.probe-line { font-size: 12px; color: #666; line-height: 1.8; word-break: break-all; }
-.probe-error { color: #ff4d4f; }
+.probe-line { font-size: 12px; color: var(--text-2, #475569); line-height: 1.8; word-break: break-all; }
+.probe-error { color: var(--danger-500, #e5484d); }
 </style>

@@ -200,11 +200,11 @@ const handleProductClick = (product: any) => {
 <style lang="scss" scoped>
 .search-page {
   min-height: 100vh;
-  background: #f7f8fa;
+  background: var(--surface-sunken, #f5f7fb);
 }
 
 .search-header {
-  background: #fff;
+  background: var(--surface, #fff);
 }
 
 .search-suggest {
@@ -222,12 +222,12 @@ const handleProductClick = (product: any) => {
       .section-title {
         font-size: 14px;
         font-weight: 600;
-        color: #333;
+        color: var(--text-1, #0f172a);
       }
       
       .clear-btn {
         font-size: 12px;
-        color: #969799;
+        color: var(--text-3, #64748b);
       }
     }
     

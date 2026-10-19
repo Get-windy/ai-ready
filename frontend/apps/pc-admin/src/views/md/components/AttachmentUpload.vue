@@ -211,18 +211,18 @@ defineExpose({ load })
 </script>
 
 <style scoped>
-.section-title { font-size: 14px; font-weight: 600; color: #262626; margin-bottom: 12px; padding-bottom: 10px; border-bottom: 1px solid #f0f0f0; }
+.section-title { font-size: 14px; font-weight: 600; color: #262626; margin-bottom: 12px; padding-bottom: 10px; border-bottom: 1px solid var(--border-subtle, #eef2f7); }
 .attach-toolbar { margin-bottom: 12px; }
-.attach-empty { text-align: center; padding: 20px; color: #bfbfbf; background: #fafafa; border-radius: 6px; }
+.attach-empty { text-align: center; padding: 20px; color: var(--text-4, #94a3b8); background: var(--surface-sunken, #f5f7fb); border-radius: 6px; }
 .attach-list { display: flex; flex-direction: column; gap: 6px; }
 .attach-item {
   display: flex; align-items: center; gap: 12px;
-  padding: 8px 12px; background: #fafafa; border-radius: 6px; border: 1px solid #f0f0f0;
+  padding: 8px 12px; background: var(--surface-sunken, #f5f7fb); border-radius: 6px; border: 1px solid var(--border-subtle, #eef2f7);
 }
-.attach-item:hover { background: #f5f5f5; }
+.attach-item:hover { background: var(--surface-sunken, #f5f7fb); }
 .attach-icon { font-size: 20px; flex-shrink: 0; }
 .attach-info { flex: 1; min-width: 0; }
 .attach-name { font-size: 13px; color: #262626; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.attach-meta { font-size: 12px; color: #bfbfbf; }
+.attach-meta { font-size: 12px; color: var(--text-4, #94a3b8); }
 .attach-actions { display: flex; gap: 4px; flex-shrink: 0; }
 </style>

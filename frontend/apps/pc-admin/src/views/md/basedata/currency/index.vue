@@ -451,7 +451,7 @@ onMounted(fetchData)
 }
 .search-label {
   font-size: 13px;
-  color: #666;
+  color: var(--text-2, #475569);
   white-space: nowrap;
 }
 .btn-search {

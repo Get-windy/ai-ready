@@ -243,7 +243,7 @@ import SkeletonCard from './SkeletonCard.vue'
 .skeleton-dashboard__card {
   background: var(--color-bg-container, #fff);
   border-radius: var(--border-radius-lg, 8px);
-  border: 1px solid var(--color-border-light, #f0f0f0);
+  border: 1px solid var(--color-border-light, var(--border-subtle, #eef2f7));
   overflow: hidden;
 }
 
@@ -252,7 +252,7 @@ import SkeletonCard from './SkeletonCard.vue'
   justify-content: space-between;
   align-items: center;
   padding: 16px 24px;
-  border-bottom: 1px solid var(--color-border-light, #f0f0f0);
+  border-bottom: 1px solid var(--color-border-light, var(--border-subtle, #eef2f7));
 }
 
 .skeleton-dashboard__card-body {
@@ -265,7 +265,7 @@ import SkeletonCard from './SkeletonCard.vue'
   align-items: flex-start;
   gap: 12px;
   padding: 10px 0;
-  border-bottom: 1px solid var(--color-border-light, #f0f0f0);
+  border-bottom: 1px solid var(--color-border-light, var(--border-subtle, #eef2f7));
 }
 
 .skeleton-dashboard__todo-item:last-child {
@@ -300,14 +300,14 @@ import SkeletonCard from './SkeletonCard.vue'
   display: flex;
   gap: 12px;
   padding: 10px 0;
-  border-bottom: 1px solid var(--color-border-light, #f0f0f0);
+  border-bottom: 1px solid var(--color-border-light, var(--border-subtle, #eef2f7));
 }
 
 .skeleton-dashboard__alert-row {
   display: flex;
   gap: 12px;
   padding: 10px 0;
-  border-bottom: 1px solid var(--color-border-light, #f0f0f0);
+  border-bottom: 1px solid var(--color-border-light, var(--border-subtle, #eef2f7));
   align-items: center;
 }
 

@@ -1772,21 +1772,21 @@ defineExpose({ handleQuery: fetchData })
   align-items: center;
   gap: 8px;
   font-size: 12px;
-  color: #666;
+  color: var(--text-2, #475569);
 }
 
 .update-time {
-  color: #999;
+  color: var(--text-3, #64748b);
 }
 
 /* ── 查询区（插槽内容样式必须自备，scoped 不作用到布局组件内部） ── */
-.search-area { padding: 8px 16px; background: #fff; border-bottom: 1px solid #e8e8e8; flex-shrink: 0; }
+.search-area { padding: 8px 16px; background: var(--surface, #fff); border-bottom: 1px solid var(--border-subtle, #eef2f7); flex-shrink: 0; }
 .search-grid { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
 .search-item { display: flex; align-items: center; gap: 6px; }
 .search-item :deep(.ant-select) { min-width: 150px; }
 .search-item :deep(.ant-input-affix-wrapper) { width: 180px; }
 .search-actions { margin-left: auto; }
-.search-label { font-size: 13px; color: #666; white-space: nowrap; }
+.search-label { font-size: 13px; color: var(--text-2, #475569); white-space: nowrap; }
 
 /* ⚠️ 必须是 flex 纵向容器：BillTableList / BillDetailTable 根元素为 flex:1，
    父级非 flex 时表格高度会塌陷为 0 */
@@ -1805,7 +1805,7 @@ defineExpose({ handleQuery: fetchData })
   display: flex;
   align-items: center;
   padding: 16px;
-  background: #fff;
+  background: var(--surface, #fff);
   border-radius: 8px;
   box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08);
   transition: all 0.3s;
@@ -1854,20 +1854,20 @@ defineExpose({ handleQuery: fetchData })
 
 .stat-title {
   font-size: 14px;
-  color: #666;
+  color: var(--text-2, #475569);
   margin-bottom: 4px;
 }
 
 .stat-value {
   font-size: 24px;
   font-weight: 600;
-  color: #303133;
+  color: var(--text-1, #0f172a);
   font-family: 'SFMono-Regular', Consolas, 'Liberation Mono', Menlo, 'Courier New', monospace;
 }
 
 .stat-desc {
   font-size: 12px;
-  color: #999;
+  color: var(--text-3, #64748b);
   margin-top: 4px;
 }
 
@@ -1877,7 +1877,7 @@ defineExpose({ handleQuery: fetchData })
 }
 
 .cell-link {
-  color: #1890ff;
+  color: var(--brand-500, #2f6bff);
   cursor: pointer;
 }
 
@@ -1902,7 +1902,7 @@ defineExpose({ handleQuery: fetchData })
 .kanban-column {
   flex: 1;
   min-width: 280px;
-  background-color: #f5f5f5;
+  background-color: var(--surface-sunken, #f5f7fb);
   border-radius: 8px;
   display: flex;
   flex-direction: column;
@@ -1910,8 +1910,8 @@ defineExpose({ handleQuery: fetchData })
 
 .kanban-column-header {
   padding: 12px 16px;
-  background-color: #fff;
-  border-bottom: 1px solid #e8e8e8;
+  background-color: var(--surface, #fff);
+  border-bottom: 1px solid var(--border-subtle, #eef2f7);
   border-radius: 8px 8px 0 0;
   display: flex;
   justify-content: space-between;
@@ -1922,12 +1922,12 @@ defineExpose({ handleQuery: fetchData })
 .kanban-column-title {
   font-size: 14px;
   font-weight: 500;
-  color: #303133;
+  color: var(--text-1, #0f172a);
 }
 
 .kanban-column-count {
   font-size: 12px;
-  color: #909399;
+  color: var(--text-3, #64748b);
   margin-left: auto;
 }
 
@@ -1939,24 +1939,24 @@ defineExpose({ handleQuery: fetchData })
 
 .kanban-empty {
   text-align: center;
-  color: #bbb;
+  color: var(--text-4, #94a3b8);
   font-size: 12px;
   padding: 24px 0;
 }
 
 .kanban-card {
-  background-color: #fff;
+  background-color: var(--surface, #fff);
   border-radius: 6px;
   padding: 12px;
   margin-bottom: 8px;
   cursor: pointer;
   transition: all 0.2s;
-  border: 1px solid #e8e8e8;
+  border: 1px solid var(--border-subtle, #eef2f7);
 }
 
 .kanban-card:hover {
   box-shadow: 0 2px 8px rgba(0, 0, 0, 0.12);
-  border-color: #1890ff;
+  border-color: var(--brand-500, #2f6bff);
 }
 
 .kanban-card-header {
@@ -1969,7 +1969,7 @@ defineExpose({ handleQuery: fetchData })
 .kanban-card-name {
   font-size: 14px;
   font-weight: 500;
-  color: #303133;
+  color: var(--text-1, #0f172a);
 }
 
 .kanban-card-body {
@@ -1986,7 +1986,7 @@ defineExpose({ handleQuery: fetchData })
 }
 
 .kanban-card-label {
-  color: #909399;
+  color: var(--text-3, #64748b);
   display: flex;
   align-items: center;
   gap: 4px;
@@ -2001,7 +2001,7 @@ defineExpose({ handleQuery: fetchData })
   justify-content: flex-end;
   margin-top: 8px;
   padding-top: 8px;
-  border-top: 1px solid #f0f0f0;
+  border-top: 1px solid var(--border-subtle, #eef2f7);
 }
 
 /* ── 橙色新增按钮（CRM 模块统一） ──────────── */
@@ -2036,7 +2036,7 @@ defineExpose({ handleQuery: fetchData })
   align-items: center;
   gap: 4px;
   font-size: 12px;
-  color: #909399;
+  color: var(--text-3, #64748b);
   user-select: none;
 }
 .shortcut-hint {
@@ -2045,7 +2045,7 @@ defineExpose({ handleQuery: fetchData })
   gap: 2px;
   padding: 1px 4px;
   border-radius: 3px;
-  background: #f5f7fa;
+  background: var(--surface-sunken, #f5f7fb);
 }
 .shortcut-hint kbd {
   display: inline-flex;
@@ -2057,7 +2057,7 @@ defineExpose({ handleQuery: fetchData })
   font-family: 'SFMono-Regular', Consolas, 'Liberation Mono', Menlo, monospace;
   font-size: 11px;
   color: #606266;
-  background: #fff;
+  background: var(--surface, #fff);
   border: 1px solid #d0d5dd;
   border-radius: 3px;
   box-shadow: 0 1px 0 #d0d5dd;
@@ -2070,10 +2070,10 @@ defineExpose({ handleQuery: fetchData })
   align-items: center;
   gap: 4px;
   font-size: 12px;
-  color: #909399;
+  color: var(--text-3, #64748b);
   padding: 2px 8px;
   border-radius: 4px;
-  background: #f5f7fa;
+  background: var(--surface-sunken, #f5f7fb);
   user-select: none;
 }
 
@@ -2081,7 +2081,7 @@ defineExpose({ handleQuery: fetchData })
 .skeleton-loading {
   padding: 24px;
   margin: 12px 16px;
-  background: #fff;
+  background: var(--surface, #fff);
   border-radius: 8px;
 }
 </style>

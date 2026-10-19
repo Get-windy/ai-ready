@@ -98,7 +98,7 @@ onUnmounted(() => {
   height: 100%;
   width: 100%;
   overflow: hidden; /* 禁止容器本身滚动，让子区域内部滚动 */
-  background: #fff;
+  background: var(--surface, #fff);
 }
 
 /* 全高模式：填满整个视口高度 */
@@ -118,8 +118,8 @@ onUnmounted(() => {
   align-items: center;
   flex-shrink: 0;
   padding: 12px 16px;
-  background: #fff;
-  border-bottom: 1px solid #f0f0f0;
+  background: var(--surface, #fff);
+  border-bottom: 1px solid var(--border-subtle, #eef2f7);
   min-height: 48px;
 }
 
@@ -132,7 +132,7 @@ onUnmounted(() => {
 .page-container__title {
   font-size: 18px;
   font-weight: 600;
-  color: #303133;
+  color: var(--text-1, #0f172a);
   margin: 0;
   line-height: 1.4;
 }
@@ -148,8 +148,8 @@ onUnmounted(() => {
 .page-container__filter {
   flex-shrink: 0;
   padding: 12px 16px;
-  background: #fff;
-  border-bottom: 1px solid #f0f0f0;
+  background: var(--surface, #fff);
+  border-bottom: 1px solid var(--border-subtle, #eef2f7);
 }
 
 /* ---- 核心内容区 ---- */
@@ -165,7 +165,7 @@ onUnmounted(() => {
 /* ---- 底部栏 ---- */
 .page-container__footer {
   flex-shrink: 0;
-  background: #fff;
-  border-top: 1px solid #f0f0f0;
+  background: var(--surface, #fff);
+  border-top: 1px solid var(--border-subtle, #eef2f7);
 }
 </style>

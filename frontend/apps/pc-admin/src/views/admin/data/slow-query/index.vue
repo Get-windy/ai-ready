@@ -449,14 +449,14 @@ onMounted(() => {
 </script>
 
 <style scoped>
-.search-area { padding: 8px 16px; background: #fff; border-bottom: 1px solid #e8e8e8; flex-shrink: 0; }
+.search-area { padding: 8px 16px; background: var(--surface, #fff); border-bottom: 1px solid var(--border-subtle, #eef2f7); flex-shrink: 0; }
 .search-row { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
-.search-label { font-size: 13px; color: #666; }
+.search-label { font-size: 13px; color: var(--text-2, #475569); }
 /* ⚠️ 必须是 flex 纵向容器：BillDetailTable 根元素为 flex:1，父级非 flex 时表格高度会塌陷为 0 */
 .table-area { flex: 1; min-height: 0; overflow: hidden; display: flex; flex-direction: column; }
 /* 统计卡固定在表格上方，不参与 flex 拉伸 */
 .stat-cards { flex-shrink: 0; margin-bottom: 8px; }
-.toolbar-tip { font-size: 13px; color: #666; }
+.toolbar-tip { font-size: 13px; color: var(--text-2, #475569); }
 /* SQL 语句截断：完整语句走 tooltip 与详情弹窗 */
 .sql-text {
   display: inline-block;
@@ -470,7 +470,7 @@ onMounted(() => {
 .sql-detail {
   max-height: 300px;
   overflow: auto;
-  background: #f5f5f5;
+  background: var(--surface-sunken, #f5f7fb);
   padding: 8px;
   border-radius: 4px;
   font-size: 12px;

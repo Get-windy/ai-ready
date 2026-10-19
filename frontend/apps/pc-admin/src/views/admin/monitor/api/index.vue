@@ -998,24 +998,24 @@ onBeforeUnmount(() => {
 </script>
 
 <style scoped>
-.search-area { padding: 8px 16px; background: #fff; border-bottom: 1px solid #e8e8e8; flex-shrink: 0; }
+.search-area { padding: 8px 16px; background: var(--surface, #fff); border-bottom: 1px solid var(--border-subtle, #eef2f7); flex-shrink: 0; }
 .search-row { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
-.search-label { font-size: 13px; color: #666; white-space: nowrap; }
-.toolbar-tip { font-size: 12px; color: #8c8c8c; }
+.search-label { font-size: 13px; color: var(--text-2, #475569); white-space: nowrap; }
+.toolbar-tip { font-size: 12px; color: var(--text-3, #64748b); }
 /* ⚠️ 必须是 flex 纵向容器：BillDetailTable 根元素为 flex:1，父级非 flex 时表格高度会塌陷为 0 */
 .table-area { flex: 1; min-height: 340px; margin-top: 12px; overflow: hidden; display: flex; flex-direction: column; }
 
 /* 看板主体：卡片与告警区固定高度，台账独占剩余空间；内容超出时整体滚动 */
 .monitor-body { flex: 1; min-height: 0; overflow: auto; display: flex; flex-direction: column; padding: 12px 16px 0; }
-.kpi-card { background: #fafafa; border-radius: 6px; }
-.kpi-detail { margin-top: 6px; font-size: 12px; color: #8c8c8c; }
-.kpi-help { color: #8c8c8c; font-size: 12px; cursor: help; }
+.kpi-card { background: var(--surface-sunken, #f5f7fb); border-radius: 6px; }
+.kpi-detail { margin-top: 6px; font-size: 12px; color: var(--text-3, #64748b); }
+.kpi-help { color: var(--text-3, #64748b); font-size: 12px; cursor: help; }
 /* 指标口径说明（后端缺失的指标如实注明，不编数字） */
-.metric-note { margin-top: 10px; font-size: 12px; color: #8c8c8c; line-height: 1.7; }
+.metric-note { margin-top: 10px; font-size: 12px; color: var(--text-3, #64748b); line-height: 1.7; }
 
-.panel-card { margin-top: 12px; background: #fff; }
-.panel-sub { margin-left: 8px; font-size: 12px; color: #8c8c8c; font-weight: 400; }
-.threshold-tip { margin-bottom: 8px; font-size: 12px; color: #8c8c8c; }
+.panel-card { margin-top: 12px; background: var(--surface, #fff); }
+.panel-sub { margin-left: 8px; font-size: 12px; color: var(--text-3, #64748b); font-weight: 400; }
+.threshold-tip { margin-bottom: 8px; font-size: 12px; color: var(--text-3, #64748b); }
 /* 告警两张小表限高滚动，避免把台账挤出首屏 */
 .alert-table-box { max-height: 200px; overflow: auto; }
 

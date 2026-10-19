@@ -416,14 +416,14 @@ function handleClose() {
   color: #262626;
   margin: 4px 0 12px;
   padding-bottom: 8px;
-  border-bottom: 1px solid #f0f0f0;
+  border-bottom: 1px solid var(--border-subtle, #eef2f7);
   display: flex;
   align-items: center;
   justify-content: space-between;
 }
 .link-row {
   padding: 8px 0 0;
-  border-top: 1px dashed #f0f0f0;
+  border-top: 1px dashed var(--border-subtle, #eef2f7);
 }
 .link-actions { text-align: right; }
 </style>

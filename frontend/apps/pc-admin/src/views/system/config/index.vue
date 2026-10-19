@@ -712,7 +712,7 @@ function handleError(err: any) { console.warn('[ErrorBoundary]', err) }
 .config-page-header-title {
   font-size: 18px;
   font-weight: 600;
-  color: #303133;
+  color: var(--text-1, #0f172a);
   margin: 0;
 }
 .config-page-header-right {
@@ -722,17 +722,17 @@ function handleError(err: any) { console.warn('[ErrorBoundary]', err) }
 }
 .update-time {
   font-size: 12px;
-  color: #999;
+  color: var(--text-3, #64748b);
 }
 .auto-refresh-badge {
   display: inline-flex;
   align-items: center;
   gap: 4px;
   font-size: 12px;
-  color: #909399;
+  color: var(--text-3, #64748b);
   padding: 2px 8px;
   border-radius: 4px;
-  background: #f5f7fa;
+  background: var(--surface-sunken, #f5f7fb);
   user-select: none;
 }
 
@@ -774,12 +774,12 @@ function handleError(err: any) { console.warn('[ErrorBoundary]', err) }
   font-size: 20px;
   font-weight: 600;
   font-family: 'SFMono-Regular', Consolas, 'Liberation Mono', Menlo, monospace;
-  color: #333;
+  color: var(--text-1, #0f172a);
 }
 
 .stat-card-label {
   font-size: 12px;
-  color: #666;
+  color: var(--text-2, #475569);
   margin-top: 4px;
 }
 
@@ -790,7 +790,7 @@ function handleError(err: any) { console.warn('[ErrorBoundary]', err) }
 
 
 .config-value.sensitive {
-  color: #999;
+  color: var(--text-3, #64748b);
   font-style: italic;
 }
 
@@ -814,7 +814,7 @@ function handleError(err: any) { console.warn('[ErrorBoundary]', err) }
   align-items: center;
   gap: 4px;
   font-size: 12px;
-  color: #909399;
+  color: var(--text-3, #64748b);
   user-select: none;
 }
 .shortcut-hint {
@@ -823,7 +823,7 @@ function handleError(err: any) { console.warn('[ErrorBoundary]', err) }
   gap: 2px;
   padding: 1px 4px;
   border-radius: 3px;
-  background: #f5f7fa;
+  background: var(--surface-sunken, #f5f7fb);
 }
 .shortcut-hint kbd {
   display: inline-flex;
@@ -835,7 +835,7 @@ function handleError(err: any) { console.warn('[ErrorBoundary]', err) }
   font-family: 'SFMono-Regular', Consolas, 'Liberation Mono', Menlo, monospace;
   font-size: 11px;
   color: #606266;
-  background: #fff;
+  background: var(--surface, #fff);
   border: 1px solid #d0d5dd;
   border-radius: 3px;
   box-shadow: 0 1px 0 #d0d5dd;

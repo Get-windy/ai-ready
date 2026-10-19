@@ -229,23 +229,23 @@ watch(() => props.open, (v) => {
 }
 .picker-hint {
   font-size: 12px;
-  color: #8c8c8c;
+  color: var(--text-3, #64748b);
   white-space: nowrap;
 }
 .picker-tree {
   height: 380px;
   overflow: auto;
-  border: 1px solid #f0f0f0;
+  border: 1px solid var(--border-subtle, #eef2f7);
   border-radius: 4px;
   padding: 6px 8px;
 }
 .subject-code {
-  color: #8c8c8c;
+  color: var(--text-3, #64748b);
   margin-right: 8px;
   font-family: monospace;
 }
 .is-parent .subject-name {
-  color: #595959;
+  color: var(--text-2, #475569);
 }
 .parent-tag {
   margin-left: 8px;

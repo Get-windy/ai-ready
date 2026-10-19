@@ -1235,7 +1235,7 @@ defineExpose({ handleQuery })
 
 <style scoped>
 /* 查询区：横向自适应网格（禁止纵向单列） */
-.search-area { padding: 8px 16px; background: #fff; border-bottom: 1px solid #e8e8e8; flex-shrink: 0; }
+.search-area { padding: 8px 16px; background: var(--surface, #fff); border-bottom: 1px solid var(--border-subtle, #eef2f7); flex-shrink: 0; }
 .search-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 8px 12px; }
 .search-field-item { min-width: 150px; }
 .search-range { grid-column: span 2; }
@@ -1245,8 +1245,8 @@ defineExpose({ handleQuery })
 .task-body { flex: 1; min-height: 0; display: flex; flex-direction: column; padding: 12px 16px 16px; }
 .table-area { flex: 1; min-height: 0; display: flex; flex-direction: column; overflow: hidden; }
 
-.page-title { font-size: 14px; font-weight: 600; color: #303133; }
-.toolbar-tip { font-size: 12px; color: #909399; }
+.page-title { font-size: 14px; font-weight: 600; color: var(--text-1, #0f172a); }
+.toolbar-tip { font-size: 12px; color: var(--text-3, #64748b); }
 
 /* 统计卡片（数值全部来自 /workflow/task/stat 的服务端真聚合） */
 .stat-cards { display: flex; gap: 12px; margin-bottom: 12px; flex-shrink: 0; }
@@ -1258,27 +1258,27 @@ defineExpose({ handleQuery })
 .stat-todo { background: linear-gradient(135deg, #f6ffed 0%, #d9f7be 100%); }
 .stat-high { background: linear-gradient(135deg, #fff1f0 0%, #ffccc7 100%); }
 .stat-overdue { background: linear-gradient(135deg, #fff7e6 0%, #ffe7ba 100%); }
-.stat-card-value { font-size: 20px; font-weight: 600; font-family: 'SFMono-Regular', Consolas, 'Liberation Mono', Menlo, monospace; color: #333; }
-.stat-card-label { font-size: 12px; color: #666; margin-top: 4px; }
+.stat-card-value { font-size: 20px; font-weight: 600; font-family: 'SFMono-Regular', Consolas, 'Liberation Mono', Menlo, monospace; color: var(--text-1, #0f172a); }
+.stat-card-label { font-size: 12px; color: var(--text-2, #475569); margin-top: 4px; }
 .stat-card-icon { font-size: 26px; color: rgba(0, 0, 0, 0.15); }
 
 /* 列表状态条（加载失败 / 空结果） */
 .table-status {
   display: flex; align-items: center; gap: 6px; flex-shrink: 0;
   margin-bottom: 8px; padding: 6px 10px; border-radius: 4px;
-  font-size: 12px; color: #8c8c8c; background: #fafafa;
+  font-size: 12px; color: var(--text-3, #64748b); background: var(--surface-sunken, #f5f7fb);
 }
 .table-status-error { color: #d46b08; background: #fff7e6; }
-.table-status-action { color: #1890ff; cursor: pointer; }
+.table-status-action { color: var(--brand-500, #2f6bff); cursor: pointer; }
 .table-status-action:hover { text-decoration: underline; }
 
-.cell-link { color: #1890ff; cursor: pointer; }
+.cell-link { color: var(--brand-500, #2f6bff); cursor: pointer; }
 .cell-link:hover { text-decoration: underline; }
 .cell-ellipsis { display: inline-block; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; vertical-align: bottom; }
 
-.modal-tip { color: #8c8c8c; font-size: 12px; line-height: 1.7; padding-left: 8px; }
+.modal-tip { color: var(--text-3, #64748b); font-size: 12px; line-height: 1.7; padding-left: 8px; }
 
-pre { background: #f5f5f5; padding: 10px; border-radius: 4px; font-size: 12px; max-height: 240px; overflow: auto; margin: 0; }
+pre { background: var(--surface-sunken, #f5f7fb); padding: 10px; border-radius: 4px; font-size: 12px; max-height: 240px; overflow: auto; margin: 0; }
 
 /* 响应式 */
 @media (max-width: 768px) {
@@ -1296,5 +1296,5 @@ pre { background: #f5f5f5; padding: 10px; border-radius: 4px; font-size: 12px; m
 :deep(.ant-input-number-sm input) { height: 26px; }
 
 /* ── vxe-table 表头 2px 边框 ── */
-:deep(.vxe-table .vxe-header--row) { border-top: 2px solid #e8e8e8; }
+:deep(.vxe-table .vxe-header--row) { border-top: 2px solid var(--border-subtle, #eef2f7); }
 </style>

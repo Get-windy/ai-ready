@@ -1541,13 +1541,13 @@ onMounted(async () => {
 </script>
 
 <style scoped>
-.search-area { padding: 8px 16px; background: #fff; border-bottom: 1px solid #e8e8e8; flex-shrink: 0; }
+.search-area { padding: 8px 16px; background: var(--surface, #fff); border-bottom: 1px solid var(--border-subtle, #eef2f7); flex-shrink: 0; }
 .search-row { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
 .search-item { display: flex; align-items: center; gap: 6px; }
-.search-label { font-size: 13px; color: #666; white-space: nowrap; }
-.range-sep { color: #999; }
+.search-label { font-size: 13px; color: var(--text-2, #475569); white-space: nowrap; }
+.range-sep { color: var(--text-3, #64748b); }
 .table-area { flex: 1; min-height: 0; overflow: hidden; }
-.cell-link { color: #1890ff; cursor: pointer; }
+.cell-link { color: var(--brand-500, #2f6bff); cursor: pointer; }
 .cell-link:hover { text-decoration: underline; }
 .cell-ellipsis {
   display: inline-block;
@@ -1577,17 +1577,17 @@ onMounted(async () => {
   padding: 0 4px;
   margin-left: 4px;
   border-radius: 8px;
-  background: #ff4d4f;
+  background: var(--danger-500, #e5484d);
   color: #fff;
   font-size: 11px;
   text-align: center;
 }
 
 /* 列表到期着色 */
-.due-overdue { color: #ff4d4f; }
+.due-overdue { color: var(--danger-500, #e5484d); }
 .due-soon { color: #fa8c16; }
 
-.form-tip { font-size: 12px; color: #999; margin-top: 4px; }
+.form-tip { font-size: 12px; color: var(--text-3, #64748b); margin-top: 4px; }
 
 /* 列内「档案」标记（厂商已关联往来单位） */
 .vendor-linked-tag { margin-left: 4px; transform: scale(0.9); }
@@ -1603,13 +1603,13 @@ onMounted(async () => {
 /* 统计卡片 */
 .stat-cards { margin-bottom: 12px; }
 .stat-card {
-  border: 1px solid #f0f0f0;
+  border: 1px solid var(--border-subtle, #eef2f7);
   border-radius: 4px;
   padding: 12px;
-  background: #fafafa;
+  background: var(--surface-sunken, #f5f7fb);
 }
 .stat-label { font-size: 12px; color: #888; }
-.stat-value { font-size: 20px; font-weight: 600; color: #303133; margin-top: 4px; }
+.stat-value { font-size: 20px; font-weight: 600; color: var(--text-1, #0f172a); margin-top: 4px; }
 
 :deep(.ant-input-sm),
 :deep(.ant-input-number-sm),

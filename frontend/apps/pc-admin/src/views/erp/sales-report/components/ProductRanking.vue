@@ -445,7 +445,7 @@ defineExpose({ handleQuery, printData })
 
 .total-info {
   font-size: 12px;
-  color: #666;
+  color: var(--text-2, #475569);
 }
 
 .table-container {
@@ -464,7 +464,7 @@ defineExpose({ handleQuery, printData })
 .amount-cell {
   font-family: 'SFMono-Regular', Consolas, 'Liberation Mono', Menlo, 'Courier New', monospace;
   font-variant-numeric: tabular-nums;
-  color: #f5222d;
+  color: var(--danger-500, #e5484d);
   font-weight: 500;
 }
 
@@ -475,7 +475,7 @@ defineExpose({ handleQuery, printData })
 
 .product-code {
   font-size: 12px;
-  color: #999;
+  color: var(--text-3, #64748b);
   margin-left: 4px;
 }
 

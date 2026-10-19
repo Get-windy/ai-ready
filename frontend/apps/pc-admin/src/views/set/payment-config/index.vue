@@ -1215,21 +1215,21 @@ onMounted(async () => {
 </script>
 
 <style scoped>
-.search-area { padding: 8px 16px; background: #fff; border-bottom: 1px solid #e8e8e8; flex-shrink: 0; }
+.search-area { padding: 8px 16px; background: var(--surface, #fff); border-bottom: 1px solid var(--border-subtle, #eef2f7); flex-shrink: 0; }
 .search-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 8px 12px; }
 .search-field-item { min-width: 150px; }
 .search-action-group { display: flex; align-items: center; justify-content: flex-end; gap: 8px; min-width: 150px; }
 /* ⚠️ 必须是 flex 纵向容器：BillDetailTable 根元素为 flex:1，父级非 flex 时表格高度会塌陷为 0 */
 .table-area { flex: 1; min-height: 0; overflow: hidden; display: flex; flex-direction: column; }
-.toolbar-tip { color: #999; font-size: 12px; }
-.cell-muted { color: #bbb; }
+.toolbar-tip { color: var(--text-3, #64748b); font-size: 12px; }
+.cell-muted { color: var(--text-4, #94a3b8); }
 /* 异步通知 URL 过长时省略（DetailColumnConfig 无 ellipsis 字段，用 className 实现） */
 :deep(.cell-ellipsis) { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .drawer-tip { color: #fa8c16; font-size: 12px; line-height: 1.6; margin-bottom: 12px; }
 
 /* 在线退款的两段说明文案（逐字对标 ql361，后端下发） */
-.refund-notes { flex-shrink: 0; padding: 10px 12px; border-top: 1px solid #f0f0f0; background: #fff; }
-.refund-note { color: #666; font-size: 12px; line-height: 1.8; }
+.refund-notes { flex-shrink: 0; padding: 10px 12px; border-top: 1px solid var(--border-subtle, #eef2f7); background: var(--surface, #fff); }
+.refund-note { color: var(--text-2, #475569); font-size: 12px; line-height: 1.8; }
 
 :deep(.ant-input-sm),
 :deep(.ant-input-number-sm),

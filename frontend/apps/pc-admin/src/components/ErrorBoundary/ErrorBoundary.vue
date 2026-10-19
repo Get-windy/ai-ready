@@ -205,7 +205,7 @@ const handleShowDetails = () => {
   align-items: center;
   min-height: 400px;
   padding: 40px 20px;
-  background: #fff;
+  background: var(--surface, #fff);
   border-radius: 8px;
 }
 
@@ -218,8 +218,8 @@ const handleShowDetails = () => {
 }
 
 .stack-trace {
-  background: #f5f5f5;
-  border: 1px solid #e8e8e8;
+  background: var(--surface-sunken, #f5f7fb);
+  border: 1px solid var(--border-subtle, #eef2f7);
   border-radius: 4px;
   padding: 12px;
   font-size: 12px;

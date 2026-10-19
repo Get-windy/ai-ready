@@ -125,13 +125,13 @@ const getProgress = () => {
 <style lang="scss" scoped>
 .ship-detail-page {
   min-height: 100vh;
-  background: #f7f8fa;
+  background: var(--surface-sunken, #f5f7fb);
   padding-bottom: 20px;
 }
 
 .task-info {
   padding: 16px;
-  background: #fff;
+  background: var(--surface, #fff);
 
   .info-header {
     display: flex;
@@ -148,25 +148,25 @@ const getProgress = () => {
     display: flex;
     justify-content: space-between;
     margin-top: 8px;
-    color: #969799;
+    color: var(--text-3, #64748b);
   }
 }
 
 .item-list {
   margin: 16px;
-  background: #fff;
+  background: var(--surface, #fff);
   border-radius: 8px;
 
   .list-title {
     padding: 12px;
     font-size: 16px;
     font-weight: 600;
-    border-bottom: 1px solid #ebedf0;
+    border-bottom: 1px solid var(--border-subtle, #eef2f7);
   }
 
   .list-item {
     padding: 12px;
-    border-bottom: 1px solid #ebedf0;
+    border-bottom: 1px solid var(--border-subtle, #eef2f7);
 
     .item-main {
       display: flex;
@@ -186,14 +186,14 @@ const getProgress = () => {
 
       .meta-text {
         font-size: 13px;
-        color: #969799;
+        color: var(--text-3, #64748b);
 
         .label {
           margin-right: 4px;
         }
 
         .quantity {
-          color: #333;
+          color: var(--text-1, #0f172a);
           font-weight: 600;
         }
       }

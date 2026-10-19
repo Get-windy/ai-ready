@@ -70,7 +70,7 @@ const handleBannerClick = (url: string) => {
   }
 
   :deep(.van-swipe__indicator--active) {
-    background-color: #fff;
+    background-color: var(--surface, #fff);
   }
 }
 

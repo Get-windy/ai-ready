@@ -172,13 +172,13 @@ const getStepStatus = () => {
 <style lang="scss" scoped>
 .order-detail-page {
   min-height: 100vh;
-  background: #f7f8fa;
+  background: var(--surface-sunken, #f5f7fb);
   padding-bottom: 20px;
 }
 
 .status-section {
   padding: 16px;
-  background: #fff;
+  background: var(--surface, #fff);
 }
 
 .items-list {
@@ -195,31 +195,31 @@ const getStepStatus = () => {
       
       .item-name {
         font-size: 14px;
-        color: #333;
+        color: var(--text-1, #0f172a);
       }
       
       .item-spec {
         font-size: 12px;
-        color: #969799;
+        color: var(--text-3, #64748b);
         margin-top: 2px;
       }
       
       .item-quantity {
         font-size: 12px;
-        color: #969799;
+        color: var(--text-3, #64748b);
         margin-top: 2px;
       }
     }
     
     .item-price {
       font-size: 14px;
-      color: #333;
+      color: var(--text-1, #0f172a);
     }
   }
 }
 
 .amount-value {
-  color: #f44;
+  color: var(--danger-500, #e5484d);
   font-weight: 600;
 }
 

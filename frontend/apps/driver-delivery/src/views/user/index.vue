@@ -156,13 +156,13 @@ const handleMenuClick = (item: any) => {
 <style lang="scss" scoped>
 .user-page {
   min-height: 100vh;
-  background: #f7f8fa;
+  background: var(--surface-sunken, #f5f7fb);
   padding-bottom: 60px;
 }
 
 .user-header {
   padding: 20px 16px;
-  background: linear-gradient(135deg, #ff976a, #ffb6c1);
+  background: linear-gradient(135deg, var(--warning-500, #f59e0b), #ffb6c1);
   color: #fff;
   
   .user-info {
@@ -216,12 +216,12 @@ const handleMenuClick = (item: any) => {
 .stats-card {
   margin: -20px 16px 16px;
   padding: 16px;
-  background: #fff;
+  background: var(--surface, #fff);
   border-radius: 8px;
   
   .stats-header {
     font-size: 14px;
-    color: #969799;
+    color: var(--text-3, #64748b);
     margin-bottom: 12px;
   }
   
@@ -235,16 +235,16 @@ const handleMenuClick = (item: any) => {
       .stat-value {
         font-size: 24px;
         font-weight: 600;
-        color: #333;
+        color: var(--text-1, #0f172a);
         
         &.income {
-          color: #f44;
+          color: var(--danger-500, #e5484d);
         }
       }
       
       .stat-label {
         font-size: 12px;
-        color: #969799;
+        color: var(--text-3, #64748b);
         margin-top: 4px;
       }
     }

@@ -207,7 +207,7 @@ const resolvedGroups = computed(() => PRICE_SENSITIVE_GROUPS.map(g => {
 
 .price-panel__row {
   padding: 8px 0;
-  border-bottom: 1px solid #f0f0f0;
+  border-bottom: 1px solid var(--border-subtle, #eef2f7);
 }
 
 .price-panel__row:last-child {
@@ -226,8 +226,8 @@ const resolvedGroups = computed(() => PRICE_SENSITIVE_GROUPS.map(g => {
 
 .price-panel__stale {
   color: rgba(0, 0, 0, 0.45);
-  background: #fafafa;
-  border-color: #d9d9d9;
+  background: var(--surface-sunken, #f5f7fb);
+  border-color: var(--border-default, #e2e8f0);
 }
 
 .price-panel__row-sub {

@@ -187,12 +187,12 @@ const handleClearItems = () => {
 <style lang="scss" scoped>
 .scan-page {
   min-height: 100vh;
-  background: #f7f8fa;
+  background: var(--surface-sunken, #f5f7fb);
 }
 
 .scan-input {
   padding: 12px;
-  background: #fff;
+  background: var(--surface, #fff);
 }
 
 .scan-result {
@@ -208,19 +208,19 @@ const handleClearItems = () => {
     .header-title {
       font-size: 14px;
       font-weight: 600;
-      color: #333;
+      color: var(--text-1, #0f172a);
     }
 
     .header-count {
       font-size: 14px;
-      color: #969799;
+      color: var(--text-3, #64748b);
     }
   }
 
   .empty-result {
     text-align: center;
     padding: 40px 20px;
-    color: #969799;
+    color: var(--text-3, #64748b);
   }
 }
 
@@ -245,11 +245,11 @@ const handleClearItems = () => {
 
       .label {
         width: 50px;
-        color: #969799;
+        color: var(--text-3, #64748b);
       }
 
       .value {
-        color: #333;
+        color: var(--text-1, #0f172a);
       }
     }
   }
@@ -261,6 +261,6 @@ const handleClearItems = () => {
   bottom: 0;
   left: 0;
   right: 0;
-  background: #fff;
+  background: var(--surface, #fff);
 }
 </style>

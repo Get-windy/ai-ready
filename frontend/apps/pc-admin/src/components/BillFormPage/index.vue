@@ -594,7 +594,7 @@ function getTabFieldDisplayValue(tf: TabField): string {
   display: flex;
   flex-direction: column;
   height: 100%;
-  background: #f0f2f5;
+  background: var(--surface-sunken, #f5f7fb);
   overflow: hidden;
   font-size: 13px;
 }
@@ -605,8 +605,8 @@ function getTabFieldDisplayValue(tf: TabField): string {
   justify-content: space-between;
   align-items: center;
   padding: 10px 16px;
-  background: #fff;
-  border-bottom: 1px solid #e8e8e8;
+  background: var(--surface, #fff);
+  border-bottom: 1px solid var(--border-subtle, #eef2f7);
   flex-shrink: 0;
 }
 
@@ -624,7 +624,7 @@ function getTabFieldDisplayValue(tf: TabField): string {
 }
 
 .attachment-btn {
-  color: #8c8c8c;
+  color: var(--text-3, #64748b);
   font-size: 12px;
 }
 
@@ -648,9 +648,9 @@ function getTabFieldDisplayValue(tf: TabField): string {
 
 /* ═══ Zone 2: 基本信息 ═══ */
 .bill-basic-info {
-  background: #fff;
+  background: var(--surface, #fff);
   padding: 6px 12px;
-  border-bottom: 1px solid #e8e8e8;
+  border-bottom: 1px solid var(--border-subtle, #eef2f7);
   flex-shrink: 0;
 }
 
@@ -670,10 +670,10 @@ function getTabFieldDisplayValue(tf: TabField): string {
   align-items: center;
   justify-content: center;
   padding: 0;
-  border: 1px solid #d9d9d9;
+  border: 1px solid var(--border-default, #e2e8f0);
   border-radius: 3px;
-  background: #fafafa;
-  color: #595959;
+  background: var(--surface-sunken, #f5f7fb);
+  color: var(--text-2, #475569);
   font-size: 10px;
   line-height: 1;
   cursor: pointer;
@@ -681,8 +681,8 @@ function getTabFieldDisplayValue(tf: TabField): string {
 }
 
 .info-flow-toggle:hover {
-  color: #1890ff;
-  border-color: #1890ff;
+  color: var(--brand-500, #2f6bff);
+  border-color: var(--brand-500, #2f6bff);
 }
 
 .info-flow {
@@ -707,8 +707,8 @@ function getTabFieldDisplayValue(tf: TabField): string {
   display: flex;
   flex-direction: column;
   min-height: 0;
-  background: #fff;
-  border-bottom: 1px solid #e8e8e8;
+  background: var(--surface, #fff);
+  border-bottom: 1px solid var(--border-subtle, #eef2f7);
   overflow: auto;
 }
 
@@ -718,8 +718,8 @@ function getTabFieldDisplayValue(tf: TabField): string {
 
 /* ═══ Zone 4: 底部面板 ═══ */
 .bill-bottom-panel {
-  background: #fff;
-  border-bottom: 1px solid #e8e8e8;
+  background: var(--surface, #fff);
+  border-bottom: 1px solid var(--border-subtle, #eef2f7);
   flex-shrink: 0;
 }
 
@@ -763,7 +763,7 @@ function getTabFieldDisplayValue(tf: TabField): string {
 
 .tab-field label {
   font-size: 12px;
-  color: #595959;
+  color: var(--text-2, #475569);
 }
 
 .tab-field-input {
@@ -774,7 +774,7 @@ function getTabFieldDisplayValue(tf: TabField): string {
 
 .btn-clear {
   font-size: 11px;
-  color: #ff4d4f;
+  color: var(--danger-500, #e5484d);
   flex-shrink: 0;
 }
 
@@ -795,7 +795,7 @@ function getTabFieldDisplayValue(tf: TabField): string {
   position: absolute;
   top: -1px;
   right: -1px;
-  background: #ff4d4f;
+  background: var(--danger-500, #e5484d);
   color: #fff;
   font-size: 11px;
   font-weight: 600;
@@ -819,7 +819,7 @@ function getTabFieldDisplayValue(tf: TabField): string {
 }
 
 .sidebar-label {
-  color: #595959;
+  color: var(--text-2, #475569);
 }
 
 .sidebar-value {
@@ -830,7 +830,7 @@ function getTabFieldDisplayValue(tf: TabField): string {
 .sidebar-more {
   padding: 0 2px;
   font-size: 12px;
-  color: #8c8c8c;
+  color: var(--text-3, #64748b);
   line-height: 1;
 }
 
@@ -840,7 +840,7 @@ function getTabFieldDisplayValue(tf: TabField): string {
   justify-content: space-between;
   align-items: center;
   padding: 10px 16px;
-  background: #fff;
+  background: var(--surface, #fff);
   flex-shrink: 0;
 }
 
@@ -852,7 +852,7 @@ function getTabFieldDisplayValue(tf: TabField): string {
 
 .footer-amount-label {
   font-size: 13px;
-  color: #595959;
+  color: var(--text-2, #475569);
 }
 
 .footer-amount-value {
@@ -861,7 +861,7 @@ function getTabFieldDisplayValue(tf: TabField): string {
 }
 
 .amount-red {
-  color: #ff4d4f;
+  color: var(--danger-500, #e5484d);
 }
 
 .footer-right {
@@ -870,8 +870,8 @@ function getTabFieldDisplayValue(tf: TabField): string {
 }
 
 .btn-submit {
-  background: #ff4d4f;
-  border-color: #ff4d4f;
+  background: var(--danger-500, #e5484d);
+  border-color: var(--danger-500, #e5484d);
   color: #fff;
   display: flex;
   flex-direction: column;
@@ -885,8 +885,8 @@ function getTabFieldDisplayValue(tf: TabField): string {
 }
 
 .btn-audit {
-  background: #52c41a;
-  border-color: #52c41a;
+  background: var(--success-500, #16a34a);
+  border-color: var(--success-500, #16a34a);
   color: #fff;
   display: flex;
   flex-direction: column;

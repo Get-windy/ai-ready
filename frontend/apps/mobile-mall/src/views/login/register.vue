@@ -177,7 +177,7 @@ const goBack = () => {
 <style lang="scss" scoped>
 .register-page {
   min-height: 100vh;
-  background: #fff;
+  background: var(--surface, #fff);
   padding: 40px 20px;
 }
 
@@ -188,12 +188,12 @@ const goBack = () => {
   .title {
     font-size: 24px;
     font-weight: 600;
-    color: #333;
+    color: var(--text-1, #0f172a);
   }
 
   .subtitle {
     font-size: 14px;
-    color: #969799;
+    color: var(--text-3, #64748b);
     margin-top: 8px;
   }
 }
@@ -203,7 +203,7 @@ const goBack = () => {
     padding: 16px;
 
     .link {
-      color: #1988fa;
+      color: var(--brand-500, #2f6bff);
     }
   }
 
@@ -218,7 +218,7 @@ const goBack = () => {
     padding: 16px;
 
     .action-link {
-      color: #1988fa;
+      color: var(--brand-500, #2f6bff);
     }
   }
 }

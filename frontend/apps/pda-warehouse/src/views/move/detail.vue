@@ -108,13 +108,13 @@ const handleCompleteTask = async () => {
 <style lang="scss" scoped>
 .move-detail-page {
   min-height: 100vh;
-  background: #f7f8fa;
+  background: var(--surface-sunken, #f5f7fb);
   padding-bottom: 20px;
 }
 
 .task-info {
   padding: 16px;
-  background: #fff;
+  background: var(--surface, #fff);
 
   .info-header {
     display: flex;
@@ -130,7 +130,7 @@ const handleCompleteTask = async () => {
   .task-meta {
     margin-top: 12px;
     padding-top: 12px;
-    border-top: 1px solid #ebedf0;
+    border-top: 1px solid var(--border-subtle, #eef2f7);
 
     .meta-row {
       display: flex;
@@ -138,14 +138,14 @@ const handleCompleteTask = async () => {
 
       .meta-label {
         width: 70px;
-        color: #969799;
+        color: var(--text-3, #64748b);
       }
 
       .meta-value {
-        color: #333;
+        color: var(--text-1, #0f172a);
 
         &.highlight {
-          color: #1988fa;
+          color: var(--brand-500, #2f6bff);
           font-weight: 600;
         }
       }
@@ -155,19 +155,19 @@ const handleCompleteTask = async () => {
 
 .item-list {
   margin: 16px;
-  background: #fff;
+  background: var(--surface, #fff);
   border-radius: 8px;
 
   .list-title {
     padding: 12px;
     font-size: 16px;
     font-weight: 600;
-    border-bottom: 1px solid #ebedf0;
+    border-bottom: 1px solid var(--border-subtle, #eef2f7);
   }
 
   .list-item {
     padding: 12px;
-    border-bottom: 1px solid #ebedf0;
+    border-bottom: 1px solid var(--border-subtle, #eef2f7);
 
     .item-main {
       display: flex;
@@ -187,14 +187,14 @@ const handleCompleteTask = async () => {
 
       .meta-text {
         font-size: 13px;
-        color: #969799;
+        color: var(--text-3, #64748b);
 
         .label {
           margin-right: 4px;
         }
 
         .quantity {
-          color: #333;
+          color: var(--text-1, #0f172a);
           font-weight: 600;
         }
       }

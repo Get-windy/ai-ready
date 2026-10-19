@@ -129,7 +129,7 @@ const goBack = () => {
 <style lang="scss" scoped>
 .profile-page {
   min-height: 100vh;
-  background: #f7f8fa;
+  background: var(--surface-sunken, #f5f7fb);
 }
 
 .profile-content {
@@ -141,12 +141,12 @@ const goBack = () => {
   flex-direction: column;
   align-items: center;
   padding: 20px;
-  background: #fff;
+  background: var(--surface, #fff);
   
   .avatar-tip {
     margin-top: 8px;
     font-size: 12px;
-    color: #969799;
+    color: var(--text-3, #64748b);
   }
 }
 

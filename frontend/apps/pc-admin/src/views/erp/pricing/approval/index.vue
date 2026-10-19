@@ -1021,13 +1021,13 @@ defineExpose({ handleQuery: loadData })
 
 .approval-header__breadcrumb {
   font-size: 12px;
-  color: #999;
+  color: var(--text-3, #64748b);
 }
 
 .approval-header__title {
   font-size: 18px;
   font-weight: 600;
-  color: #303133;
+  color: var(--text-1, #0f172a);
   margin: 0;
 }
 
@@ -1042,7 +1042,7 @@ defineExpose({ handleQuery: loadData })
   align-items: center;
   gap: 4px;
   font-size: 12px;
-  color: #52c41a;
+  color: var(--success-500, #16a34a);
   white-space: nowrap;
 }
 
@@ -1054,7 +1054,7 @@ defineExpose({ handleQuery: loadData })
 
 .update-time {
   font-size: 12px;
-  color: #999;
+  color: var(--text-3, #64748b);
   white-space: nowrap;
 }
 
@@ -1072,7 +1072,7 @@ defineExpose({ handleQuery: loadData })
   display: flex;
   align-items: center;
   padding: 16px;
-  background: #fff;
+  background: var(--surface, #fff);
   border-radius: 8px;
   box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08);
   transition: all 0.3s;
@@ -1106,32 +1106,32 @@ defineExpose({ handleQuery: loadData })
 
 .summary-title {
   font-size: 14px;
-  color: #666;
+  color: var(--text-2, #475569);
   margin-bottom: 4px;
 }
 
 .summary-value {
   font-size: 24px;
   font-weight: 600;
-  color: #303133;
+  color: var(--text-1, #0f172a);
   font-family: 'SFMono-Regular', Consolas, 'Liberation Mono', Menlo, 'Courier New', monospace;
   font-variant-numeric: tabular-nums;
 }
 
 .summary-value.warning {
-  color: #faad14;
+  color: var(--warning-500, #f59e0b);
 }
 
 
 .price-change {
   .old-price {
     font-size: 12px;
-    color: #999;
+    color: var(--text-3, #64748b);
   }
 
   .new-price {
     font-size: 12px;
-    color: #333;
+    color: var(--text-1, #0f172a);
     margin-left: 8px;
   }
 
@@ -1141,7 +1141,7 @@ defineExpose({ handleQuery: loadData })
     margin-left: 8px;
 
     &.increase {
-      color: #f5222d;
+      color: var(--danger-500, #e5484d);
     }
 
     &.decrease {
@@ -1152,11 +1152,11 @@ defineExpose({ handleQuery: loadData })
 
 .current-price {
   font-size: 16px;
-  color: #333;
+  color: var(--text-1, #0f172a);
 }
 
 .increase {
-  color: #f5222d;
+  color: var(--danger-500, #e5484d);
   font-weight: 500;
 }
 
@@ -1185,7 +1185,7 @@ defineExpose({ handleQuery: loadData })
 }
 
 .table-empty-text {
-  color: #999;
+  color: var(--text-3, #64748b);
   margin-bottom: 16px;
 }
 
@@ -1195,7 +1195,7 @@ defineExpose({ handleQuery: loadData })
   align-items: center;
   gap: 4px;
   font-size: 12px;
-  color: #909399;
+  color: var(--text-3, #64748b);
   user-select: none;
 }
 .shortcut-hint {
@@ -1204,7 +1204,7 @@ defineExpose({ handleQuery: loadData })
   gap: 2px;
   padding: 1px 4px;
   border-radius: 3px;
-  background: #f5f7fa;
+  background: var(--surface-sunken, #f5f7fb);
 }
 .shortcut-hint kbd {
   display: inline-flex;
@@ -1216,7 +1216,7 @@ defineExpose({ handleQuery: loadData })
   font-family: 'SFMono-Regular', Consolas, 'Liberation Mono', Menlo, monospace;
   font-size: 11px;
   color: #606266;
-  background: #fff;
+  background: var(--surface, #fff);
   border: 1px solid #d0d5dd;
   border-radius: 3px;
   box-shadow: 0 1px 0 #d0d5dd;

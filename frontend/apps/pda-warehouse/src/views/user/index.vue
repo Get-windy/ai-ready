@@ -204,13 +204,13 @@ const saveProfile = () => {
 <style lang="scss" scoped>
 .user-page {
   min-height: 100vh;
-  background: #f7f8fa;
+  background: var(--surface-sunken, #f5f7fb);
   padding-bottom: 60px;
 }
 
 .user-header {
   padding: 20px 16px;
-  background: linear-gradient(135deg, #07c160, #39b54a);
+  background: linear-gradient(135deg, var(--success-500, #16a34a), #39b54a);
   color: #fff;
 
   .user-info {
@@ -278,12 +278,12 @@ const saveProfile = () => {
 .stats-card {
   margin: -20px 16px 16px;
   padding: 16px;
-  background: #fff;
+  background: var(--surface, #fff);
   border-radius: 8px;
 
   .stats-header {
     font-size: 14px;
-    color: #969799;
+    color: var(--text-3, #64748b);
     margin-bottom: 12px;
   }
 
@@ -297,16 +297,16 @@ const saveProfile = () => {
       .stat-value {
         font-size: 24px;
         font-weight: 600;
-        color: #333;
+        color: var(--text-1, #0f172a);
 
         &.success {
-          color: #07c160;
+          color: var(--success-500, #16a34a);
         }
       }
 
       .stat-label {
         font-size: 12px;
-        color: #969799;
+        color: var(--text-3, #64748b);
         margin-top: 4px;
       }
     }

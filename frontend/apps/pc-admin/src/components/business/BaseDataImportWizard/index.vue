@@ -264,7 +264,7 @@ function handleCancel() {
 <style scoped>
 .import-steps { margin: 4px 0 20px; }
 .step-body { min-height: 240px; display: flex; flex-direction: column; }
-.step-tip { margin: 0 0 8px; font-size: 13px; color: #595959; line-height: 1.6; }
+.step-tip { margin: 0 0 8px; font-size: 13px; color: var(--text-2, #475569); line-height: 1.6; }
 .step-center { flex: 1; display: flex; align-items: center; justify-content: center; }
 .step-actions {
   display: flex;

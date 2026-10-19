@@ -158,7 +158,7 @@ const doSubmit = async (amt: number) => {
 <style lang="scss" scoped>
 .collect-page {
   min-height: 100vh;
-  background: #f7f8fa;
+  background: var(--surface-sunken, #f5f7fb);
 }
 
 .collect-content {
@@ -166,7 +166,7 @@ const doSubmit = async (amt: number) => {
 }
 
 .amount-display {
-  background: linear-gradient(135deg, #ff976a, #ffb88c);
+  background: linear-gradient(135deg, var(--warning-500, #f59e0b), #ffb88c);
   padding: 24px;
   border-radius: 8px;
   text-align: center;
@@ -186,7 +186,7 @@ const doSubmit = async (amt: number) => {
 
 .section-title {
   font-size: 14px;
-  color: #969799;
+  color: var(--text-3, #64748b);
   padding: 12px 4px 8px;
 }
 

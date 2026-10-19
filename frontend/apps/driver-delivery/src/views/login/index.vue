@@ -215,7 +215,7 @@ const handleLogin = async () => {
 <style lang="scss" scoped>
 .login-page {
   min-height: 100vh;
-  background: #fff;
+  background: var(--surface, #fff);
   padding: 40px 20px;
 }
 
@@ -241,7 +241,7 @@ const handleLogin = async () => {
       display: flex;
       align-items: center;
       justify-content: center;
-      background: #ff976a;
+      background: var(--brand-gradient);
       color: #fff;
       font-size: 40px;
       font-weight: 600;
@@ -251,12 +251,12 @@ const handleLogin = async () => {
   .title {
     font-size: 24px;
     font-weight: 600;
-    color: #333;
+    color: var(--text-1, #0f172a);
   }
   
   .subtitle {
     font-size: 14px;
-    color: #969799;
+    color: var(--text-3, #64748b);
     margin-top: 8px;
   }
 }
@@ -266,7 +266,7 @@ const handleLogin = async () => {
     padding: 16px;
     
     .link {
-      color: #1988fa;
+      color: var(--brand-500, #2f6bff);
     }
   }
   
@@ -294,7 +294,7 @@ const handleLogin = async () => {
     span {
       margin-top: 8px;
       font-size: 12px;
-      color: #969799;
+      color: var(--text-3, #64748b);
     }
   }
 }
@@ -305,12 +305,12 @@ const handleLogin = async () => {
   
   .footer-text {
     font-size: 12px;
-    color: #969799;
+    color: var(--text-3, #64748b);
   }
   
   .footer-phone {
     font-size: 14px;
-    color: #1988fa;
+    color: var(--brand-500, #2f6bff);
     margin-top: 8px;
   }
 }
@@ -319,7 +319,7 @@ const handleLogin = async () => {
 .captcha-img {
   width: 96px;
   height: 36px;
-  border: 1px solid #eee;
+  border: 1px solid var(--border-subtle, #eef2f7);
   border-radius: 4px;
   object-fit: cover;
   cursor: pointer;
@@ -330,8 +330,8 @@ const handleLogin = async () => {
   align-items: center;
   justify-content: center;
   font-size: 12px;
-  color: #969799;
-  background: #f7f8fa;
+  color: var(--text-3, #64748b);
+  background: var(--surface-sunken, #f5f7fb);
   cursor: pointer;
 }
 </style>

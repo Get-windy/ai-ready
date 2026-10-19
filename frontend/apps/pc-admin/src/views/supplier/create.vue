@@ -476,11 +476,11 @@ onUnmounted(() => {
   text-align: right;
   margin-top: 24px;
   padding: 16px 0;
-  border-top: 1px solid #f0f0f0;
+  border-top: 1px solid var(--border-subtle, #eef2f7);
 }
 .submit-hint {
   font-size: 12px;
-  color: #bbb;
+  color: var(--text-4, #94a3b8);
   line-height: 32px;
   vertical-align: middle;
   user-select: none;
@@ -503,7 +503,7 @@ onUnmounted(() => {
   align-items: center;
   gap: 4px;
   font-size: 12px;
-  color: #909399;
+  color: var(--text-3, #64748b);
   user-select: none;
 }
 .shortcut-hint {
@@ -512,7 +512,7 @@ onUnmounted(() => {
   gap: 2px;
   padding: 1px 4px;
   border-radius: 3px;
-  background: #f5f7fa;
+  background: var(--surface-sunken, #f5f7fb);
 }
 .shortcut-hint kbd {
   display: inline-flex;
@@ -524,7 +524,7 @@ onUnmounted(() => {
   font-family: 'SFMono-Regular', Consolas, 'Liberation Mono', Menlo, monospace;
   font-size: 11px;
   color: #606266;
-  background: #fff;
+  background: var(--surface, #fff);
   border: 1px solid #d0d5dd;
   border-radius: 3px;
   box-shadow: 0 1px 0 #d0d5dd;

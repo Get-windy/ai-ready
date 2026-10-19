@@ -389,21 +389,21 @@ onMounted(() => { if (props.open) loadConfig() })
 
 <style scoped>
 .config-tabs :deep(.ant-tabs-nav) { padding: 0 16px; margin-bottom: 0; }
-.config-tabs :deep(.ant-tabs-content-holder) { border: 1px solid #d9d9d9; border-top: none; border-radius: 0 0 4px 4px; }
+.config-tabs :deep(.ant-tabs-content-holder) { border: 1px solid var(--border-default, #e2e8f0); border-top: none; border-radius: 0 0 4px 4px; }
 .config-tabs :deep(.ant-tabs-content) { padding: 0 16px 16px; }
 .config-tabs :deep(.ant-tabs-ink-bar) { display: none; }
 .config-tabs :deep(.ant-tabs-nav::before) { border-bottom: none; }
 
 .tab-tip { font-size: 12px; color: #fa8c16; margin-bottom: 12px; }
-.config-table-wrap { max-height: 420px; overflow-y: auto; border: 1px solid #e8e8e8; border-radius: 4px; }
+.config-table-wrap { max-height: 420px; overflow-y: auto; border: 1px solid var(--border-subtle, #eef2f7); border-radius: 4px; }
 .config-table { width: 100%; border-collapse: collapse; font-size: 13px; }
-.config-table thead { position: sticky; top: 0; z-index: 1; background: #fafafa; }
-.config-table th { padding: 8px 12px; text-align: left; font-weight: 600; color: #262626; border-bottom: 1px solid #e8e8e8; }
-.config-table td { padding: 6px 12px; border-bottom: 1px solid #f0f0f0; vertical-align: middle; }
+.config-table thead { position: sticky; top: 0; z-index: 1; background: var(--surface-sunken, #f5f7fb); }
+.config-table th { padding: 8px 12px; text-align: left; font-weight: 600; color: #262626; border-bottom: 1px solid var(--border-subtle, #eef2f7); }
+.config-table td { padding: 6px 12px; border-bottom: 1px solid var(--border-subtle, #eef2f7); vertical-align: middle; }
 .config-table tbody tr { transition: background 0.15s; }
-.config-table tbody tr:hover { background: #e6f7ff; }
+.config-table tbody tr:hover { background: var(--brand-50, #eef3ff); }
 .cell-center { text-align: center; }
-.drag-handle { cursor: grab; color: #bbb; font-size: 14px; letter-spacing: 2px; user-select: none; }
+.drag-handle { cursor: grab; color: var(--text-4, #94a3b8); font-size: 14px; letter-spacing: 2px; user-select: none; }
 .tab-footer { display: flex; justify-content: flex-end; align-items: center; padding: 12px 0 0; gap: 8px; }
 .print-settings { display: flex; flex-direction: column; gap: 16px; padding: 8px 0; }
 </style>

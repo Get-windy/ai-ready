@@ -1069,7 +1069,7 @@ onMounted(fetchData)
 }
 .search-label {
   font-size: 13px;
-  color: #666;
+  color: var(--text-2, #475569);
   white-space: nowrap;
 }
 .btn-search {
@@ -1109,14 +1109,14 @@ onMounted(fetchData)
 }
 .preview-table th,
 .preview-table td {
-  border: 1px solid #f0f0f0;
+  border: 1px solid var(--border-subtle, #eef2f7);
   padding: 6px 8px;
   text-align: left;
   vertical-align: top;
 }
 .preview-table th {
-  background: #fafafa;
-  color: #666;
+  background: var(--surface-sunken, #f5f7fb);
+  color: var(--text-2, #475569);
   font-weight: 500;
   white-space: nowrap;
 }
@@ -1125,6 +1125,6 @@ onMounted(fetchData)
 }
 .preview-none {
   text-align: center;
-  color: #999;
+  color: var(--text-3, #64748b);
 }
 </style>

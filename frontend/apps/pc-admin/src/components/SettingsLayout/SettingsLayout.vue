@@ -118,16 +118,16 @@ function handleSelect(key: string) {
 .settings-layout__side {
   flex-shrink: 0;
   overflow: auto;
-  background: #fff;
+  background: var(--surface, #fff);
   border-radius: 8px;
-  border: 1px solid #f0f0f0;
+  border: 1px solid var(--border-subtle, #eef2f7);
   padding: 8px 0;
 }
 
 .settings-layout__side-title {
   padding: 4px 16px 10px;
   font-size: 13px;
-  color: #8c8c8c;
+  color: var(--text-3, #64748b);
 }
 
 .settings-layout__tab {
@@ -137,7 +137,7 @@ function handleSelect(key: string) {
   gap: 8px;
   padding: 10px 16px;
   font-size: 14px;
-  color: #333;
+  color: var(--text-1, #0f172a);
   cursor: pointer;
   /* 选中态左侧竖条：未选中时也占位，避免选中时文字横向跳动 */
   border-left: 3px solid transparent;
@@ -146,7 +146,7 @@ function handleSelect(key: string) {
 }
 
 .settings-layout__tab:hover {
-  background: #fafafa;
+  background: var(--surface-sunken, #f5f7fb);
 }
 
 .settings-layout__tab.is-active {
@@ -162,7 +162,7 @@ function handleSelect(key: string) {
   padding: 0 6px;
   border-radius: 9px;
   background: #f0f0f0;
-  color: #8c8c8c;
+  color: var(--text-3, #64748b);
   font-size: 12px;
   font-weight: 400;
   line-height: 18px;
@@ -170,7 +170,7 @@ function handleSelect(key: string) {
 }
 
 .settings-layout__tab.is-active .settings-layout__tab-badge {
-  background: #fff;
+  background: var(--surface, #fff);
   color: var(--ant-color-primary, #1677ff);
 }
 

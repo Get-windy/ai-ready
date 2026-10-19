@@ -159,6 +159,6 @@ function formatDateTime(value?: string): string {
   margin: 18px 0 10px;
   font-size: 14px;
   font-weight: 600;
-  color: #303133;
+  color: var(--text-1, #0f172a);
 }
 </style>

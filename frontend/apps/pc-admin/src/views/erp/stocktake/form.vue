@@ -998,23 +998,23 @@ onUnmounted(() => {
 
 <style scoped>
 .stocktake-table-block { display: flex; flex-direction: column; height: 100%; min-height: 0; }
-.quick-entry-row { display: flex; align-items: center; gap: 6px; padding: 8px 12px; background: #fff; border-bottom: 1px solid #e8e8e8; flex-shrink: 0; }
-.quick-entry-label { font-size: 12px; color: #595959; white-space: nowrap; }
+.quick-entry-row { display: flex; align-items: center; gap: 6px; padding: 8px 12px; background: var(--surface, #fff); border-bottom: 1px solid var(--border-subtle, #eef2f7); flex-shrink: 0; }
+.quick-entry-label { font-size: 12px; color: var(--text-2, #475569); white-space: nowrap; }
 .quick-entry-input { flex: 1; }
 .quick-entry-qty { width: 120px; }
-.table-tool-row { display: flex; justify-content: space-between; align-items: center; padding: 6px 12px; background: #fafafa; border-bottom: 1px solid #e8e8e8; flex-shrink: 0; }
+.table-tool-row { display: flex; justify-content: space-between; align-items: center; padding: 6px 12px; background: var(--surface-sunken, #f5f7fb); border-bottom: 1px solid var(--border-subtle, #eef2f7); flex-shrink: 0; }
 .tool-left { display: flex; align-items: center; gap: 16px; }
 .tool-search, .tool-status { display: flex; align-items: center; gap: 6px; }
-.tool-label { font-size: 12px; color: #595959; white-space: nowrap; }
+.tool-label { font-size: 12px; color: var(--text-2, #475569); white-space: nowrap; }
 .active-row { display: flex; align-items: center; gap: 4px; }
-.action-add-btn { color: #1890ff; padding: 0; font-size: 14px; }
-.action-del-btn { color: #ff4d4f; padding: 0; font-size: 14px; }
+.action-add-btn { color: var(--brand-500, #2f6bff); padding: 0; font-size: 14px; }
+.action-del-btn { color: var(--danger-500, #e5484d); padding: 0; font-size: 14px; }
 .positive { color: #3f8600; font-weight: 600; }
-.negative { color: #ff4d4f; font-weight: 600; }
+.negative { color: var(--danger-500, #e5484d); font-weight: 600; }
 .remark-section { padding: 4px 0; }
 .remark-row { display: flex; align-items: center; gap: 8px; margin-bottom: 4px; }
-.remark-label { font-size: 12px; color: #595959; white-space: nowrap; min-width: 60px; }
+.remark-label { font-size: 12px; color: var(--text-2, #475569); white-space: nowrap; min-width: 60px; }
 .remark-input { flex: 1; }
-.doc-info-row { display: flex; align-items: center; gap: 16px; padding: 6px 0; font-size: 12px; color: #8c8c8c; border-top: 1px solid #f0f0f0; flex-wrap: wrap; }
-.config-hint { font-size: 12px; color: #8c8c8c; margin-bottom: 8px; }
+.doc-info-row { display: flex; align-items: center; gap: 16px; padding: 6px 0; font-size: 12px; color: var(--text-3, #64748b); border-top: 1px solid var(--border-subtle, #eef2f7); flex-wrap: wrap; }
+.config-hint { font-size: 12px; color: var(--text-3, #64748b); margin-bottom: 8px; }
 </style>

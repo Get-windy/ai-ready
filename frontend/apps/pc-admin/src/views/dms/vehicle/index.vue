@@ -1186,12 +1186,12 @@ onBeforeUnmount(() => window.removeEventListener('keydown', handleF8Key))
 </script>
 
 <style scoped>
-.search-area { padding: 8px 16px; background: #fff; border-bottom: 1px solid #e8e8e8; flex-shrink: 0; }
+.search-area { padding: 8px 16px; background: var(--surface, #fff); border-bottom: 1px solid var(--border-subtle, #eef2f7); flex-shrink: 0; }
 .search-row { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
 .search-item { display: flex; align-items: center; gap: 6px; }
-.search-label { font-size: 13px; color: #666; white-space: nowrap; }
+.search-label { font-size: 13px; color: var(--text-2, #475569); white-space: nowrap; }
 .table-area { flex: 1; min-height: 0; overflow: hidden; display: flex; flex-direction: column; }
-.cell-link { color: #1890ff; cursor: pointer; }
+.cell-link { color: var(--brand-500, #2f6bff); cursor: pointer; }
 .cell-link:hover { text-decoration: underline; }
 
 /* 证件到期告警色 */
@@ -1200,7 +1200,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', handleF8Key))
 .cert-warning { color: #d46b08; }
 .cert-normal { color: #389e0d; }
 
-.expiring-toolbar { display: flex; align-items: center; gap: 8px; margin-bottom: 10px; font-size: 13px; color: #666; }
+.expiring-toolbar { display: flex; align-items: center; gap: 8px; margin-bottom: 10px; font-size: 13px; color: var(--text-2, #475569); }
 .modal-tip { font-size: 12px; color: #fa8c16; line-height: 1.6; padding-left: 4px; }
 
 /* 橙色新增按钮（资料模块统一） */

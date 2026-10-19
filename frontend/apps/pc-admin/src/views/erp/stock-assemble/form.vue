@@ -1142,7 +1142,7 @@ onBeforeUnmount(() => {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  background: #fff;
+  background: var(--surface, #fff);
   border-radius: 8px;
   padding: 10px 16px;
   margin-bottom: 12px;
@@ -1152,7 +1152,7 @@ onBeforeUnmount(() => {
 .doc-no { font-size: 15px; font-weight: 600; color: #262626; font-family: 'Consolas', 'Monaco', monospace; }
 
 .panel {
-  background: #fff;
+  background: var(--surface, #fff);
   border-radius: 8px;
   padding: 14px 16px;
   margin-bottom: 12px;
@@ -1161,50 +1161,50 @@ onBeforeUnmount(() => {
 .panel-title {
   font-size: 14px;
   font-weight: 600;
-  color: #303133;
+  color: var(--text-1, #0f172a);
   margin-bottom: 10px;
   display: flex;
   align-items: center;
   gap: 8px;
 }
 
-.basic-info { background: #fff; }
+.basic-info { background: var(--surface, #fff); }
 .info-flow { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; }
 .info-field { display: flex; flex-direction: column; gap: 4px; }
-.info-label { font-size: 12px; color: #595959; }
-.info-label.required::before { content: '*'; color: #ff4d4f; margin-right: 2px; }
+.info-label { font-size: 12px; color: var(--text-2, #475569); }
+.info-label.required::before { content: '*'; color: var(--danger-500, #e5484d); margin-right: 2px; }
 
 .table-panel { display: flex; flex-direction: column; height: 380px; }
 .table-panel .panel-title { flex-shrink: 0; }
 .table-panel :deep(.bill-detail-table) { flex: 1; min-height: 0; }
 
-.action-btn { color: #1890ff; padding: 0; font-size: 14px; }
-.action-btn.danger { color: #ff4d4f; }
+.action-btn { color: var(--brand-500, #2f6bff); padding: 0; font-size: 14px; }
+.action-btn.danger { color: var(--danger-500, #e5484d); }
 
 .fee-panel { display: flex; align-items: center; gap: 12px; }
-.fee-label { font-weight: 600; color: #303133; }
-.fee-note { color: #999; font-size: 12px; }
+.fee-label { font-weight: 600; color: var(--text-1, #0f172a); }
+.fee-note { color: var(--text-3, #64748b); font-size: 12px; }
 
 .remark-row { display: flex; align-items: center; gap: 10px; margin-bottom: 6px; }
-.remark-label { font-size: 12px; color: #595959; white-space: nowrap; min-width: 60px; }
+.remark-label { font-size: 12px; color: var(--text-2, #475569); white-space: nowrap; min-width: 60px; }
 .remark-input { flex: 1; }
 
 .doc-info-row { display: flex; gap: 26px; font-size: 13px; color: #606266; flex-wrap: wrap; }
-.doc-info-row b { color: #303133; }
+.doc-info-row b { color: var(--text-1, #0f172a); }
 
 .total-bar {
   display: flex;
   justify-content: flex-end;
   align-items: baseline;
   gap: 10px;
-  background: #fff;
+  background: var(--surface, #fff);
   border-radius: 8px;
   padding: 14px 20px;
   margin-bottom: 12px;
   box-shadow: 0 1px 4px rgba(0, 0, 0, 0.06);
 }
 .total-label { font-size: 14px; color: #606266; }
-.total-value { font-size: 22px; font-weight: 700; color: #1890ff; }
+.total-value { font-size: 22px; font-weight: 700; color: var(--brand-500, #2f6bff); }
 
 .btn-row { margin-top: 8px; }
 .shortcut {
@@ -1215,5 +1215,5 @@ onBeforeUnmount(() => {
   border-radius: 3px;
   padding: 0 4px;
 }
-.config-hint { font-size: 12px; color: #8c8c8c; margin-bottom: 8px; }
+.config-hint { font-size: 12px; color: var(--text-3, #64748b); margin-bottom: 8px; }
 </style>

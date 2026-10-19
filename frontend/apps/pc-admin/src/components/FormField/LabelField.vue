@@ -276,13 +276,13 @@ const displayValue = computed(() => {
 
 .label-field label {
   font-size: 12px;
-  color: #595959;
+  color: var(--text-2, #475569);
   white-space: nowrap;
 }
 
 .label-field--required label::after {
   content: '*';
-  color: #ff4d4f;
+  color: var(--danger-500, #e5484d);
   margin-left: 2px;
 }
 
@@ -295,7 +295,7 @@ const displayValue = computed(() => {
 .label-search-btn {
   padding: 0 4px;
   font-size: 11px;
-  color: #1890ff;
+  color: var(--brand-500, #2f6bff);
   flex-shrink: 0;
 }
 

@@ -1305,7 +1305,7 @@ defineExpose({
   flex-direction: column;
   height: 100%;
   width: 100%;
-  background: #fff;
+  background: var(--surface, #fff);
   overflow: hidden;
 }
 
@@ -1320,7 +1320,7 @@ defineExpose({
   align-items: center;
   flex-shrink: 0;
   padding: 8px 12px;
-  border-bottom: 1px solid #e8e8e8;
+  border-bottom: 1px solid var(--border-subtle, #eef2f7);
   flex-wrap: wrap;
   gap: 8px;
   min-height: 44px;
@@ -1335,9 +1335,9 @@ defineExpose({
 /* ===== 筛选面板 ===== */
 .filter-panel {
   flex-shrink: 0;
-  background: #fafafa;
+  background: var(--surface-sunken, #f5f7fb);
   padding: 12px 16px;
-  border-bottom: 1px solid #e8e8e8;
+  border-bottom: 1px solid var(--border-subtle, #eef2f7);
 }
 
 .filter-actions {
@@ -1353,13 +1353,13 @@ defineExpose({
   align-items: center;
   padding: 6px 12px;
   margin: 0;
-  background: #e6f7ff;
+  background: var(--brand-50, #eef3ff);
   border-bottom: 1px solid #91d5ff;
 }
 
 .batch-info {
   font-size: 13px;
-  color: #1890ff;
+  color: var(--brand-500, #2f6bff);
   font-weight: 500;
 }
 
@@ -1371,7 +1371,7 @@ defineExpose({
 }
 
 :deep(.ant-table-header) {
-  background: #fafafa !important;
+  background: var(--surface-sunken, #f5f7fb) !important;
   overflow-x: auto !important;
   overflow-y: hidden !important;
 }
@@ -1383,11 +1383,11 @@ defineExpose({
 
 /* 表头单元格样式 - 强制设置最小宽度 */
 :deep(.ant-table-thead > tr > th) {
-  background: #fafafa !important;
-  border-top: 1px solid #d9d9d9 !important;
+  background: var(--surface-sunken, #f5f7fb) !important;
+  border-top: 1px solid var(--border-default, #e2e8f0) !important;
   border-bottom: 2px solid #b0b0b0 !important;
-  border-left: 1px solid #d9d9d9 !important;
-  border-right: 1px solid #d9d9d9 !important;
+  border-left: 1px solid var(--border-default, #e2e8f0) !important;
+  border-right: 1px solid var(--border-default, #e2e8f0) !important;
   padding: 10px 12px !important;
   font-weight: 600 !important;
   font-size: 13px !important;
@@ -1396,9 +1396,9 @@ defineExpose({
 
 /* 表体单元格样式 */
 :deep(.ant-table-tbody > tr > td) {
-  border-left: 1px solid #e8e8e8 !important;
-  border-right: 1px solid #e8e8e8 !important;
-  border-bottom: 1px solid #e8e8e8 !important;
+  border-left: 1px solid var(--border-subtle, #eef2f7) !important;
+  border-right: 1px solid var(--border-subtle, #eef2f7) !important;
+  border-bottom: 1px solid var(--border-subtle, #eef2f7) !important;
   padding: 10px 12px !important;
   font-size: 13px !important;
 }
@@ -1413,7 +1413,7 @@ defineExpose({
 
 /* ===== 斑马纹（极浅 #fafafa，永不遮挡边框） ===== */
 :deep(.ant-table-tbody > tr:nth-child(even):not(.production-empty-row) > td) {
-  background-color: #fafafa !important;
+  background-color: var(--surface-sunken, #f5f7fb) !important;
 }
 
 /* ===== 行 hover 反馈（覆盖斑马纹，确保所有行 hover 都可见） ===== */
@@ -1430,8 +1430,8 @@ defineExpose({
 :deep(.production-empty-row > td) {
   border-left: 1px solid #e0e0e0 !important;
   border-right: 1px solid #e0e0e0 !important;
-  border-bottom: 1px solid #e8e8e8 !important;
-  background: #fff !important;
+  border-bottom: 1px solid var(--border-subtle, #eef2f7) !important;
+  background: var(--surface, #fff) !important;
 }
 
 /* ===== 汇总行（sticky 固定在底部） ===== */
@@ -1441,7 +1441,7 @@ defineExpose({
   z-index: 2 !important;
 }
 :deep(.table-summary-row) {
-  background: #f5f5f5 !important;
+  background: var(--surface-sunken, #f5f7fb) !important;
 }
 :deep(.table-summary-row > td) {
   border-top: 2px solid #c0c0c0 !important;
@@ -1450,7 +1450,7 @@ defineExpose({
   font-weight: 600 !important;
   font-size: 13px !important;
   padding: 9px 12px !important;
-  background: #f5f5f5 !important;
+  background: var(--surface-sunken, #f5f7fb) !important;
 }
 :deep(.table-summary-row > td:first-child) {
   border-left: 1px solid #e0e0e0 !important;
@@ -1484,8 +1484,8 @@ defineExpose({
   z-index: 1 !important;
   margin: 0 !important;
   padding: 10px 16px !important;
-  background: #fff !important;
-  border-top: 1px solid #e8e8e8 !important;
+  background: var(--surface, #fff) !important;
+  border-top: 1px solid var(--border-subtle, #eef2f7) !important;
 }
 
 /* ===== 滚动条美化 ===== */
@@ -1494,7 +1494,7 @@ defineExpose({
   height: 8px !important;
 }
 :deep(.ant-table-body::-webkit-scrollbar-track) {
-  background: #f5f5f5 !important;
+  background: var(--surface-sunken, #f5f7fb) !important;
   border-radius: 4px !important;
 }
 :deep(.ant-table-body::-webkit-scrollbar-thumb) {
@@ -1517,7 +1517,7 @@ defineExpose({
   justify-content: space-between;
   align-items: center;
   padding-bottom: 8px;
-  border-bottom: 1px solid #f0f0f0;
+  border-bottom: 1px solid var(--border-subtle, #eef2f7);
   margin-bottom: 8px;
   font-weight: 500;
   font-size: 13px;
@@ -1537,12 +1537,12 @@ defineExpose({
 }
 
 .column-settings-item:hover {
-  color: #1890ff;
+  color: var(--brand-500, #2f6bff);
 }
 
 .column-drag-handle {
   margin-right: 6px;
-  color: #bbb;
+  color: var(--text-4, #94a3b8);
   font-size: 14px;
   letter-spacing: 2px;
 }
@@ -1561,7 +1561,7 @@ defineExpose({
 
 /* ===== 链接 ===== */
 :deep(.cell-link) {
-  color: #1890ff;
+  color: var(--brand-500, #2f6bff);
   cursor: pointer;
 }
 

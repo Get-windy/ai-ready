@@ -405,7 +405,7 @@ defineExpose({ reload, search: handleSearch, buildParams, clearSelection, select
 
 <style scoped>
 .search-area {
-  background: #fff;
+  background: var(--surface, #fff);
   padding: 16px 20px 0;
   border-radius: 8px;
   margin-bottom: 16px;
@@ -417,7 +417,7 @@ defineExpose({ reload, search: handleSearch, buildParams, clearSelection, select
 }
 
 .table-area {
-  background: #fff;
+  background: var(--surface, #fff);
   padding: 16px;
   border-radius: 8px;
   box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08);

@@ -437,10 +437,10 @@ onUnmounted(() => { /* useWmsTable handles cleanup */ })
 <style scoped>
 .page-header { display: flex; justify-content: space-between; align-items: center; width: 100%; }
 .page-header__left { display: flex; align-items: center; gap: 12px; }
-.page-header__left h2 { font-size: 18px; font-weight: 600; color: #303133; margin: 0; }
+.page-header__left h2 { font-size: 18px; font-weight: 600; color: var(--text-1, #0f172a); margin: 0; }
 .page-header__right { display: flex; align-items: center; gap: 12px; }
-.update-time { font-size: 12px; color: #999; }
-.auto-refresh-badge { display: inline-flex; align-items: center; gap: 4px; font-size: 12px; color: #909399; padding: 2px 8px; border-radius: 4px; background: #f5f7fa; user-select: none; }
+.update-time { font-size: 12px; color: var(--text-3, #64748b); }
+.auto-refresh-badge { display: inline-flex; align-items: center; gap: 4px; font-size: 12px; color: var(--text-3, #64748b); padding: 2px 8px; border-radius: 4px; background: var(--surface-sunken, #f5f7fb); user-select: none; }
 .page-body { padding: 0; }
 :deep(.ant-input-sm), :deep(.ant-input-number-sm), :deep(.ant-select-single.ant-select-sm .ant-select-selector), :deep(.ant-picker-small), :deep(.ant-btn-sm) { height: 28px; line-height: 28px; }
 :deep(.ant-select-single.ant-select-sm .ant-select-selector) { line-height: 26px; }
@@ -452,7 +452,7 @@ onUnmounted(() => { /* useWmsTable handles cleanup */ })
   align-items: center;
   gap: 4px;
   font-size: 12px;
-  color: #909399;
+  color: var(--text-3, #64748b);
   user-select: none;
 }
 .shortcut-hint {
@@ -461,7 +461,7 @@ onUnmounted(() => { /* useWmsTable handles cleanup */ })
   gap: 2px;
   padding: 1px 4px;
   border-radius: 3px;
-  background: #f5f7fa;
+  background: var(--surface-sunken, #f5f7fb);
 }
 .shortcut-hint kbd {
   display: inline-flex;
@@ -473,7 +473,7 @@ onUnmounted(() => { /* useWmsTable handles cleanup */ })
   font-family: 'SFMono-Regular', Consolas, 'Liberation Mono', Menlo, monospace;
   font-size: 11px;
   color: #606266;
-  background: #fff;
+  background: var(--surface, #fff);
   border: 1px solid #d0d5dd;
   border-radius: 3px;
   box-shadow: 0 1px 0 #d0d5dd;
@@ -483,9 +483,9 @@ onUnmounted(() => { /* useWmsTable handles cleanup */ })
 /* ── 空状态 ──────────────────────── */
 .empty-state-wrapper { display: flex; flex-direction: column; align-items: center; padding: 48px 0; }
 .empty-state-icon { font-size: 48px; color: #d9d9d9; }
-.empty-state-text { color: #999; margin-top: 12px; }
+.empty-state-text { color: var(--text-3, #64748b); margin-top: 12px; }
 .empty-state-action { margin-top: 12px; }
 
 /* ── vxe-table 表头 2px 边框 ─────── */
-:deep(.vxe-table .vxe-header--row) { border-top: 2px solid #e8e8e8; }
+:deep(.vxe-table .vxe-header--row) { border-top: 2px solid var(--border-subtle, #eef2f7); }
 </style>

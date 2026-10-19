@@ -405,9 +405,9 @@ defineExpose({
 }
 .tab-tip {
   padding: 8px 12px;
-  color: #999;
+  color: var(--text-3, #64748b);
   font-size: 12px;
-  border-bottom: 1px solid #f0f0f0;
+  border-bottom: 1px solid var(--border-subtle, #eef2f7);
 }
 .page-config-table-wrap {
   max-height: 420px;
@@ -421,9 +421,9 @@ defineExpose({
 .page-config-table th {
   position: sticky;
   top: 0;
-  background: #fafafa;
+  background: var(--surface-sunken, #f5f7fb);
   padding: 8px;
-  border-bottom: 1px solid #f0f0f0;
+  border-bottom: 1px solid var(--border-subtle, #eef2f7);
   text-align: left;
   font-weight: 500;
   z-index: 1;
@@ -434,10 +434,10 @@ defineExpose({
 }
 .page-config-table .row-index {
   text-align: center;
-  color: #999;
+  color: var(--text-3, #64748b);
 }
 .page-config-table .field-name {
-  color: #333;
+  color: var(--text-1, #0f172a);
 }
 .page-config-table .cell-center {
   text-align: center;
@@ -447,7 +447,7 @@ defineExpose({
 }
 .tab-footer {
   padding: 12px 0;
-  border-top: 1px solid #f0f0f0;
+  border-top: 1px solid var(--border-subtle, #eef2f7);
   display: flex;
   align-items: center;
 }

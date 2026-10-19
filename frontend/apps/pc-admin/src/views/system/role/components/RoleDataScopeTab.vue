@@ -438,7 +438,7 @@ watch(() => props.roleId, () => {
 
 .tab-toolbar__count {
   font-size: 12px;
-  color: #909399;
+  color: var(--text-3, #64748b);
 }
 
 .tab-toolbar__dirty {
@@ -447,7 +447,7 @@ watch(() => props.roleId, () => {
 
 .rule-value-none {
   font-size: 12px;
-  color: #909399;
+  color: var(--text-3, #64748b);
 }
 
 .basis-text {
@@ -462,6 +462,6 @@ watch(() => props.roleId, () => {
 .tab-footnote {
   margin-top: 8px;
   font-size: 12px;
-  color: #909399;
+  color: var(--text-3, #64748b);
 }
 </style>

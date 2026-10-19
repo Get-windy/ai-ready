@@ -1392,14 +1392,14 @@ onBeforeUnmount(() => window.removeEventListener('keydown', handleF8Key))
 </script>
 
 <style scoped>
-.search-area { padding: 8px 16px; background: #fff; border-bottom: 1px solid #e8e8e8; flex-shrink: 0; }
+.search-area { padding: 8px 16px; background: var(--surface, #fff); border-bottom: 1px solid var(--border-subtle, #eef2f7); flex-shrink: 0; }
 .search-row { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
 .search-row.second-row { margin-top: 8px; }
 .search-item { display: flex; align-items: center; gap: 6px; }
-.search-label { font-size: 13px; color: #666; white-space: nowrap; }
-.cell-link { color: #1890ff; cursor: pointer; }
-.flag-on { color: #52c41a; font-weight: 600; }
-.flag-off { color: #bfbfbf; }
+.search-label { font-size: 13px; color: var(--text-2, #475569); white-space: nowrap; }
+.cell-link { color: var(--brand-500, #2f6bff); cursor: pointer; }
+.flag-on { color: var(--success-500, #16a34a); font-weight: 600; }
+.flag-off { color: var(--text-4, #94a3b8); }
 /* ⚠️ 必须是 flex 纵向容器：BillDetailTable 根元素为 flex:1，父级非 flex 时表格高度会塌陷为 0 */
 .table-area { flex: 1; min-height: 0; overflow: hidden; display: flex; flex-direction: column; }
 </style>

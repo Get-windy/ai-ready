@@ -696,14 +696,14 @@ function openPrintDialog() {
 </script>
 
 <style scoped>
-.action-add-btn { color: #1890ff; padding: 0; font-size: 14px; }
-.action-del-btn { color: #ff4d4f; padding: 0; font-size: 14px; }
+.action-add-btn { color: var(--brand-500, #2f6bff); padding: 0; font-size: 14px; }
+.action-del-btn { color: var(--danger-500, #e5484d); padding: 0; font-size: 14px; }
 .remark-section { display: flex; flex-direction: column; gap: 10px; margin-bottom: 12px; }
 .remark-row { display: flex; align-items: center; gap: 10px; }
-.remark-label { font-size: 13px; color: #666; white-space: nowrap; }
+.remark-label { font-size: 13px; color: var(--text-2, #475569); white-space: nowrap; }
 .doc-info-row { display: flex; flex-wrap: wrap; gap: 8px 20px; font-size: 12px; color: #888; }
 .doc-info-item { display: inline-flex; align-items: center; gap: 4px; }
-.config-hint { color: #999; font-size: 12px; margin-bottom: 12px; }
+.config-hint { color: var(--text-3, #64748b); font-size: 12px; margin-bottom: 12px; }
 .scan-row { display: flex; align-items: center; gap: 8px; margin-bottom: 12px; }
-.scan-hint { font-size: 12px; color: #999; }
+.scan-hint { font-size: 12px; color: var(--text-3, #64748b); }
 </style>

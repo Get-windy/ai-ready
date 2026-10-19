@@ -6,6 +6,10 @@ import { initErrorReporter } from '@ai-ready/utils'
 import 'vant/lib/index.css'
 import './styles/index.scss'
 
+// 统一设计系统（放在 Vant 与业务样式之后，覆盖成同一套品牌 token）
+import '@ai-ready/styles/tokens.css'
+import '@ai-ready/styles/mobile.css'
+
 const app = createApp(App)
 
 app.use(createPinia())

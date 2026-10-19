@@ -464,8 +464,8 @@ onMounted(() => {
 }
 .alert-header-left { display: flex; align-items: center; }
 .alert-title { display: flex; align-items: center; gap: 8px; }
-.alert-title-icon { font-size: 18px; color: #f5222d; }
-.alert-title-text { font-size: 18px; font-weight: 600; color: #303133; }
+.alert-title-icon { font-size: 18px; color: var(--danger-500, #e5484d); }
+.alert-title-text { font-size: 18px; font-weight: 600; color: var(--text-1, #0f172a); }
 .alert-header-right { display: flex; align-items: center; }
 
 .alert-root {
@@ -487,7 +487,7 @@ onMounted(() => {
   color: #7a4d00;
   flex-shrink: 0;
 }
-.hint-link { color: #409eff; margin-left: 8px; cursor: pointer; }
+.hint-link { color: var(--brand-500, #2f6bff); margin-left: 8px; cursor: pointer; }
 .hint-link:hover { text-decoration: underline; }
 
 /* 查询区 */
@@ -496,7 +496,7 @@ onMounted(() => {
   align-items: center;
   gap: 8px;
   flex-wrap: wrap;
-  background: #fff;
+  background: var(--surface, #fff);
   padding: 10px 12px;
   border-radius: 4px;
   margin-bottom: 10px;
@@ -517,8 +517,8 @@ onMounted(() => {
 .category-panel {
   width: 220px;
   min-width: 190px;
-  background: #fff;
-  border-right: 1px solid #f0f0f0;
+  background: var(--surface, #fff);
+  border-right: 1px solid var(--border-subtle, #eef2f7);
   display: flex;
   flex-direction: column;
   overflow: hidden;
@@ -529,20 +529,20 @@ onMounted(() => {
   justify-content: space-between;
   align-items: center;
   padding: 10px 12px;
-  border-bottom: 1px solid #f0f0f0;
+  border-bottom: 1px solid var(--border-subtle, #eef2f7);
   flex-shrink: 0;
-  background: #fafafa;
+  background: var(--surface-sunken, #f5f7fb);
 }
-.category-title { font-weight: 600; font-size: 14px; color: #303133; }
-.collapse-btn { padding: 0; color: #999; }
+.category-title { font-weight: 600; font-size: 14px; color: var(--text-1, #0f172a); }
+.collapse-btn { padding: 0; color: var(--text-3, #64748b); }
 .category-tree { flex: 1; overflow-y: auto; padding: 8px; min-height: 0; }
-.cat-count { font-size: 12px; color: #999; margin-left: 4px; }
-.cat-folder { color: #faad14; }
+.cat-count { font-size: 12px; color: var(--text-3, #64748b); margin-left: 4px; }
+.cat-folder { color: var(--warning-500, #f59e0b); }
 
 .table-panel {
   flex: 1;
   min-width: 0;
-  background: #fff;
+  background: var(--surface, #fff);
   display: flex;
   flex-direction: column;
   overflow: hidden;

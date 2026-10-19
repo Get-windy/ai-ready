@@ -220,7 +220,7 @@ const goBack = () => {
 <style lang="scss" scoped>
 .history-page {
   min-height: 100vh;
-  background: #f7f8fa;
+  background: var(--surface-sunken, #f5f7fb);
 }
 
 .history-list {
@@ -248,23 +248,23 @@ const goBack = () => {
       
       .label {
         width: 50px;
-        color: #969799;
+        color: var(--text-3, #64748b);
       }
       
       .value {
-        color: #333;
+        color: var(--text-1, #0f172a);
         
         &.income {
-          color: #f44;
+          color: var(--danger-500, #e5484d);
           font-weight: 600;
         }
         
         &.rating {
-          color: #ff976a;
+          color: var(--warning-500, #f59e0b);
         }
         
         &.remark {
-          color: #969799;
+          color: var(--text-3, #64748b);
         }
       }
     }

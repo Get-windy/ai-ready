@@ -789,19 +789,19 @@ onMounted(loadAll)
 .app-center { flex: 1; min-height: 0; overflow-y: auto; padding: 12px 16px 24px; display: flex; flex-direction: column; gap: 12px; }
 .section-card { border-radius: 8px; }
 .block-alert { margin-bottom: 12px; }
-.title-count { margin-left: 8px; font-size: 12px; font-weight: 400; color: #8c8c8c; }
-.sub-divider { margin: 16px 0 12px; font-size: 13px; color: #595959; }
-.muted { margin-left: 8px; font-size: 12px; color: #8c8c8c; }
+.title-count { margin-left: 8px; font-size: 12px; font-weight: 400; color: var(--text-3, #64748b); }
+.sub-divider { margin: 16px 0 12px; font-size: 13px; color: var(--text-2, #475569); }
+.muted { margin-left: 8px; font-size: 12px; color: var(--text-3, #64748b); }
 
 /* 配额用量 */
 .quota-item { padding: 4px 0; }
 .quota-head { display: flex; justify-content: space-between; align-items: baseline; font-size: 13px; margin-bottom: 4px; }
-.quota-label { color: #8c8c8c; }
+.quota-label { color: var(--text-3, #64748b); }
 .quota-value { color: #262626; font-weight: 600; }
 
 /* 功能模块卡 */
-.module-card { height: 100%; border: 1px solid #f0f0f0; border-radius: 8px; padding: 12px; background: #fff; }
-.module-card.is-off { background: #fafafa; }
+.module-card { height: 100%; border: 1px solid var(--border-subtle, #eef2f7); border-radius: 8px; padding: 12px; background: var(--surface, #fff); }
+.module-card.is-off { background: var(--surface-sunken, #f5f7fb); }
 .module-head { display: flex; align-items: center; gap: 12px; margin-bottom: 12px; }
 .module-icon { width: 40px; height: 40px; border-radius: 8px; display: flex; align-items: center; justify-content: center; font-size: 18px; font-weight: bold; color: #fff; flex-shrink: 0; }
 .module-title { min-width: 0; flex: 1; }
@@ -809,23 +809,23 @@ onMounted(loadAll)
 .module-code { margin-top: 4px; }
 .module-meta { display: flex; flex-direction: column; gap: 6px; }
 .meta-row { display: flex; align-items: center; gap: 8px; font-size: 13px; }
-.meta-label { color: #8c8c8c; width: 64px; flex-shrink: 0; }
-.module-desc { font-size: 12px; color: #8c8c8c; line-height: 1.5; }
+.meta-label { color: var(--text-3, #64748b); width: 64px; flex-shrink: 0; }
+.module-desc { font-size: 12px; color: var(--text-3, #64748b); line-height: 1.5; }
 
 /* 「短信及其他」能力入口 */
-.cap-card { border: 1px solid #f0f0f0; border-radius: 8px; padding: 16px 12px; text-align: center; cursor: pointer; transition: all .2s; }
-.cap-card:hover { border-color: #1890ff; box-shadow: 0 2px 8px rgba(0, 0, 0, .09); }
-.cap-icon { font-size: 24px; color: #1890ff; }
+.cap-card { border: 1px solid var(--border-subtle, #eef2f7); border-radius: 8px; padding: 16px 12px; text-align: center; cursor: pointer; transition: all .2s; }
+.cap-card:hover { border-color: var(--brand-500, #2f6bff); box-shadow: 0 2px 8px rgba(0, 0, 0, .09); }
+.cap-icon { font-size: 24px; color: var(--brand-500, #2f6bff); }
 .cap-name { margin-top: 8px; font-size: 13px; font-weight: 600; }
-.cap-path { margin-top: 2px; font-size: 12px; color: #bfbfbf; word-break: break-all; }
+.cap-path { margin-top: 2px; font-size: 12px; color: var(--text-4, #94a3b8); word-break: break-all; }
 
 /* 套餐卡（只读） */
-.pkg-card { height: 100%; border: 1px solid #f0f0f0; border-radius: 8px; padding: 12px; }
+.pkg-card { height: 100%; border: 1px solid var(--border-subtle, #eef2f7); border-radius: 8px; padding: 12px; }
 .pkg-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; }
 .pkg-name { font-size: 15px; font-weight: 600; }
-.pkg-meta { display: flex; flex-direction: column; gap: 4px; color: #666; font-size: 13px; }
-.pkg-desc { margin-top: 8px; color: #999; font-size: 12px; }
+.pkg-meta { display: flex; flex-direction: column; gap: 4px; color: var(--text-2, #475569); font-size: 13px; }
+.pkg-desc { margin-top: 8px; color: var(--text-3, #64748b); font-size: 12px; }
 
 /* 未提供能力清单 */
-.gap-list { margin: 0; padding-left: 20px; color: #595959; font-size: 13px; line-height: 1.9; }
+.gap-list { margin: 0; padding-left: 20px; color: var(--text-2, #475569); font-size: 13px; line-height: 1.9; }
 </style>

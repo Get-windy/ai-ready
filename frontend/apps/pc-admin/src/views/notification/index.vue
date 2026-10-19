@@ -610,7 +610,7 @@ defineExpose({ handleQuery: fetchData })
 .notification-page-header-title {
   font-size: 18px;
   font-weight: 600;
-  color: #303133;
+  color: var(--text-1, #0f172a);
   margin: 0;
 }
 .notification-page-header-right {
@@ -620,17 +620,17 @@ defineExpose({ handleQuery: fetchData })
 }
 .update-time {
   font-size: 12px;
-  color: #999;
+  color: var(--text-3, #64748b);
 }
 .auto-refresh-badge {
   display: inline-flex;
   align-items: center;
   gap: 4px;
   font-size: 12px;
-  color: #909399;
+  color: var(--text-3, #64748b);
   padding: 2px 8px;
   border-radius: 4px;
-  background: #f5f7fa;
+  background: var(--surface-sunken, #f5f7fb);
   user-select: none;
 }
 
@@ -677,12 +677,12 @@ defineExpose({ handleQuery: fetchData })
   font-size: 20px;
   font-weight: 600;
   font-family: 'SFMono-Regular', Consolas, 'Liberation Mono', Menlo, monospace;
-  color: #333;
+  color: var(--text-1, #0f172a);
 }
 
 .stat-card-label {
   font-size: 12px;
-  color: #666;
+  color: var(--text-2, #475569);
   margin-top: 4px;
 }
 
@@ -698,17 +698,17 @@ defineExpose({ handleQuery: fetchData })
 }
 
 .notification-title:hover {
-  color: #1890ff;
+  color: var(--brand-500, #2f6bff);
 }
 
 .summary-text {
-  color: #999;
+  color: var(--text-3, #64748b);
   font-size: 13px;
 }
 
 .notification-content {
   padding: 16px;
-  background: #fafafa;
+  background: var(--surface-sunken, #f5f7fb);
   border-radius: 4px;
   font-size: 14px;
   line-height: 1.8;
@@ -731,7 +731,7 @@ defineExpose({ handleQuery: fetchData })
   align-items: center;
   gap: 4px;
   font-size: 12px;
-  color: #909399;
+  color: var(--text-3, #64748b);
   user-select: none;
 }
 .shortcut-hint {
@@ -740,7 +740,7 @@ defineExpose({ handleQuery: fetchData })
   gap: 2px;
   padding: 1px 4px;
   border-radius: 3px;
-  background: #f5f7fa;
+  background: var(--surface-sunken, #f5f7fb);
 }
 .shortcut-hint kbd {
   display: inline-flex;
@@ -752,7 +752,7 @@ defineExpose({ handleQuery: fetchData })
   font-family: 'SFMono-Regular', Consolas, 'Liberation Mono', Menlo, monospace;
   font-size: 11px;
   color: #606266;
-  background: #fff;
+  background: var(--surface, #fff);
   border: 1px solid #d0d5dd;
   border-radius: 3px;
   box-shadow: 0 1px 0 #d0d5dd;
@@ -777,7 +777,7 @@ defineExpose({ handleQuery: fetchData })
 
 /* ── vxe-table 表头边框 ──────────────────────── */
 :deep(.vxe-table--header-border) {
-  border-bottom: 2px solid #e8e8e8 !important;
+  border-bottom: 2px solid var(--border-subtle, #eef2f7) !important;
 }
 
 /* ── 空状态容器 ──────────────────────── */

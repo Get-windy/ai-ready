@@ -152,7 +152,7 @@ const handleScanPutaway = () => {
 <style lang="scss" scoped>
 .putaway-page {
   min-height: 100vh;
-  background: #f7f8fa;
+  background: var(--surface-sunken, #f5f7fb);
   padding-bottom: 60px;
 }
 
@@ -181,11 +181,11 @@ const handleScanPutaway = () => {
 
       .label {
         width: 70px;
-        color: #969799;
+        color: var(--text-3, #64748b);
       }
 
       .value {
-        color: #333;
+        color: var(--text-1, #0f172a);
       }
     }
   }
@@ -199,7 +199,7 @@ const handleScanPutaway = () => {
 
     .progress-fill {
       height: 100%;
-      background: #07c160;
+      background: var(--success-500, #16a34a);
       transition: width 0.3s;
     }
   }

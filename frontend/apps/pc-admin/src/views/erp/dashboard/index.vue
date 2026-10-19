@@ -437,7 +437,7 @@ onUnmounted(() => {
 .erp-dashboard-title {
   font-size: 18px;
   font-weight: 600;
-  color: #303133;
+  color: var(--text-1, #0f172a);
   margin: 0;
 }
 
@@ -455,13 +455,13 @@ onUnmounted(() => {
 
 .update-time {
   font-size: 12px;
-  color: #999;
+  color: var(--text-3, #64748b);
   white-space: nowrap;
 }
 
 /* KPI 卡片 */
 .kpi-card {
-  background: #fff;
+  background: var(--surface, #fff);
   border-radius: 8px;
   padding: 16px;
   box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08);
@@ -484,13 +484,13 @@ onUnmounted(() => {
 
 .kpi-label {
   font-size: 13px;
-  color: #666;
+  color: var(--text-2, #475569);
   margin: 4px 0 8px;
 }
 
 .kpi-link {
   font-size: 12px;
-  color: #1890ff;
+  color: var(--brand-500, #2f6bff);
   opacity: 0;
   transition: opacity 0.2s;
 }
@@ -505,13 +505,13 @@ onUnmounted(() => {
   text-align: left;
   padding: 8px 12px;
   height: auto;
-  border-color: #f0f0f0;
+  border-color: var(--border-subtle, #eef2f7);
   font-size: 13px;
 }
 
 .quick-entry-btn:hover {
-  border-color: #1890ff;
-  color: #1890ff;
+  border-color: var(--brand-500, #2f6bff);
+  color: var(--brand-500, #2f6bff);
 }
 
 /* 区块卡片 */
@@ -520,7 +520,7 @@ onUnmounted(() => {
 }
 
 .section-card :deep(.ant-card-head) {
-  border-bottom: 1px solid #f0f0f0;
+  border-bottom: 1px solid var(--border-subtle, #eef2f7);
   margin-bottom: 0;
   font-weight: 600;
   font-size: 14px;
@@ -532,7 +532,7 @@ onUnmounted(() => {
   align-items: center;
   gap: 4px;
   font-size: 12px;
-  color: #909399;
+  color: var(--text-3, #64748b);
   user-select: none;
 }
 .shortcut-hint {
@@ -541,7 +541,7 @@ onUnmounted(() => {
   gap: 2px;
   padding: 1px 4px;
   border-radius: 3px;
-  background: #f5f7fa;
+  background: var(--surface-sunken, #f5f7fb);
 }
 .shortcut-hint kbd {
   display: inline-flex;
@@ -553,7 +553,7 @@ onUnmounted(() => {
   font-family: 'SFMono-Regular', Consolas, 'Liberation Mono', Menlo, monospace;
   font-size: 11px;
   color: #606266;
-  background: #fff;
+  background: var(--surface, #fff);
   border: 1px solid #d0d5dd;
   border-radius: 3px;
   box-shadow: 0 1px 0 #d0d5dd;

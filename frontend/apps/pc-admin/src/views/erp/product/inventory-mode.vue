@@ -343,12 +343,12 @@ defineExpose({ fetchData: fetchMode })
 }
 .page-header__breadcrumb {
   font-size: 12px;
-  color: #999;
+  color: var(--text-3, #64748b);
 }
 .page-header__title {
   font-size: 18px;
   font-weight: 600;
-  color: #303133;
+  color: var(--text-1, #0f172a);
   margin: 0;
 }
 .page-header__right {
@@ -364,7 +364,7 @@ defineExpose({ fetchData: fetchMode })
 
 .mode-description {
   margin-top: 8px;
-  color: #666;
+  color: var(--text-2, #475569);
   font-size: 14px;
   line-height: 1.8;
 }
@@ -372,7 +372,7 @@ defineExpose({ fetchData: fetchMode })
 .impact-detail {
   margin: 4px 0 0;
   font-size: 13px;
-  color: #666;
+  color: var(--text-2, #475569);
   line-height: 1.6;
 }
 
@@ -386,15 +386,15 @@ defineExpose({ fetchData: fetchMode })
   align-items: center;
   gap: 4px;
   font-size: 12px;
-  color: #909399;
+  color: var(--text-3, #64748b);
   padding: 2px 8px;
   border-radius: 4px;
-  background: #f5f7fa;
+  background: var(--surface-sunken, #f5f7fb);
   user-select: none;
 }
 .update-time {
   font-size: 12px;
-  color: #999;
+  color: var(--text-3, #64748b);
   white-space: nowrap;
 }
 
@@ -404,7 +404,7 @@ defineExpose({ fetchData: fetchMode })
   align-items: center;
   gap: 4px;
   font-size: 12px;
-  color: #909399;
+  color: var(--text-3, #64748b);
   user-select: none;
 }
 .shortcut-hint {
@@ -413,7 +413,7 @@ defineExpose({ fetchData: fetchMode })
   gap: 2px;
   padding: 1px 4px;
   border-radius: 3px;
-  background: #f5f7fa;
+  background: var(--surface-sunken, #f5f7fb);
 }
 .shortcut-hint kbd {
   display: inline-flex;
@@ -425,7 +425,7 @@ defineExpose({ fetchData: fetchMode })
   font-family: 'SFMono-Regular', Consolas, 'Liberation Mono', Menlo, monospace;
   font-size: 11px;
   color: #606266;
-  background: #fff;
+  background: var(--surface, #fff);
   border: 1px solid #d0d5dd;
   border-radius: 3px;
   box-shadow: 0 1px 0 #d0d5dd;

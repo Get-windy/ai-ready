@@ -340,7 +340,7 @@ const formatDate = (date: string): string => {
 <style lang="scss" scoped>
 .quality-check-page {
   padding: 16px;
-  background: #f7f8fa;
+  background: var(--surface-sunken, #f5f7fb);
   min-height: 100vh;
 }
 
@@ -353,7 +353,7 @@ const formatDate = (date: string): string => {
   h1 {
     font-size: 18px;
     font-weight: 600;
-    color: #333;
+    color: var(--text-1, #0f172a);
     flex: 1;
     text-align: center;
   }
@@ -364,7 +364,7 @@ const formatDate = (date: string): string => {
     gap: 4px;
     padding: 8px 12px;
     background: none;
-    color: #333;
+    color: var(--text-1, #0f172a);
     border: none;
     cursor: pointer;
   }
@@ -375,7 +375,7 @@ const formatDate = (date: string): string => {
 }
 
 .batch-summary {
-  background: #fff;
+  background: var(--surface, #fff);
   border-radius: 8px;
   padding: 16px;
   margin-bottom: 16px;
@@ -389,12 +389,12 @@ const formatDate = (date: string): string => {
     .batch-no {
       font-size: 16px;
       font-weight: 600;
-      color: #333;
+      color: var(--text-1, #0f172a);
     }
     
     .product-name {
       font-size: 14px;
-      color: #666;
+      color: var(--text-2, #475569);
     }
   }
   
@@ -402,12 +402,12 @@ const formatDate = (date: string): string => {
     display: flex;
     gap: 16px;
     font-size: 12px;
-    color: #969799;
+    color: var(--text-3, #64748b);
   }
 }
 
 .check-type-section {
-  background: #fff;
+  background: var(--surface, #fff);
   border-radius: 8px;
   padding: 16px;
   margin-bottom: 16px;
@@ -415,7 +415,7 @@ const formatDate = (date: string): string => {
   h3 {
     font-size: 14px;
     font-weight: 600;
-    color: #333;
+    color: var(--text-1, #0f172a);
     margin-bottom: 12px;
   }
   
@@ -434,7 +434,7 @@ const formatDate = (date: string): string => {
       cursor: pointer;
       
       &.active {
-        border-color: #1988fa;
+        border-color: var(--brand-500, #2f6bff);
         background: #e8f4ff;
       }
       
@@ -456,12 +456,12 @@ const formatDate = (date: string): string => {
       .type-content {
         .type-label {
           font-size: 14px;
-          color: #333;
+          color: var(--text-1, #0f172a);
         }
         
         .type-desc {
           font-size: 12px;
-          color: #969799;
+          color: var(--text-3, #64748b);
           margin-left: 8px;
         }
       }
@@ -470,7 +470,7 @@ const formatDate = (date: string): string => {
 }
 
 .check-items-section {
-  background: #fff;
+  background: var(--surface, #fff);
   border-radius: 8px;
   padding: 16px;
   margin-bottom: 16px;
@@ -478,7 +478,7 @@ const formatDate = (date: string): string => {
   h3 {
     font-size: 14px;
     font-weight: 600;
-    color: #333;
+    color: var(--text-1, #0f172a);
     margin-bottom: 12px;
   }
   
@@ -500,22 +500,22 @@ const formatDate = (date: string): string => {
       
       .stat-label {
         font-size: 12px;
-        color: #969799;
+        color: var(--text-3, #64748b);
       }
       
       &.pass {
         background: #e8f7e8;
-        .stat-value { color: #07c160; }
+        .stat-value { color: var(--success-500, #16a34a); }
       }
       
       &.fail {
         background: #ffe8e8;
-        .stat-value { color: #f44; }
+        .stat-value { color: var(--danger-500, #e5484d); }
       }
       
       &.pending {
         background: #e8f4ff;
-        .stat-value { color: #1988fa; }
+        .stat-value { color: var(--brand-500, #2f6bff); }
       }
     }
   }
@@ -523,7 +523,7 @@ const formatDate = (date: string): string => {
   .check-items-list {
     .check-item {
       padding: 12px;
-      border-bottom: 1px solid #ebedf0;
+      border-bottom: 1px solid var(--border-subtle, #eef2f7);
       
       &:last-child {
         border-bottom: none;
@@ -536,12 +536,12 @@ const formatDate = (date: string): string => {
         
         .item-name {
           font-size: 14px;
-          color: #333;
+          color: var(--text-1, #0f172a);
         }
         
         .item-standard {
           font-size: 12px;
-          color: #969799;
+          color: var(--text-3, #64748b);
         }
       }
       
@@ -554,7 +554,7 @@ const formatDate = (date: string): string => {
           padding: 8px;
           border: 1px solid #dcdfe6;
           border-radius: 4px;
-          background: #fff;
+          background: var(--surface, #fff);
           cursor: pointer;
           display: flex;
           align-items: center;
@@ -563,17 +563,17 @@ const formatDate = (date: string): string => {
           
           &.pass {
             &.active {
-              background: #07c160;
+              background: var(--success-500, #16a34a);
               color: #fff;
-              border-color: #07c160;
+              border-color: var(--success-500, #16a34a);
             }
           }
           
           &.fail {
             &.active {
-              background: #f44;
+              background: var(--danger-500, #e5484d);
               color: #fff;
-              border-color: #f44;
+              border-color: var(--danger-500, #e5484d);
             }
           }
         }
@@ -595,7 +595,7 @@ const formatDate = (date: string): string => {
 }
 
 .photo-section {
-  background: #fff;
+  background: var(--surface, #fff);
   border-radius: 8px;
   padding: 16px;
   margin-bottom: 16px;
@@ -603,7 +603,7 @@ const formatDate = (date: string): string => {
   h3 {
     font-size: 14px;
     font-weight: 600;
-    color: #333;
+    color: var(--text-1, #0f172a);
     margin-bottom: 12px;
   }
   
@@ -630,7 +630,7 @@ const formatDate = (date: string): string => {
         right: 4px;
         width: 20px;
         height: 20px;
-        background: #f44;
+        background: var(--danger-500, #e5484d);
         color: #fff;
         border: none;
         border-radius: 50%;
@@ -643,7 +643,7 @@ const formatDate = (date: string): string => {
       height: 80px;
       border: 1px dashed #dcdfe6;
       border-radius: 8px;
-      background: #f7f8fa;
+      background: var(--surface-sunken, #f5f7fb);
       display: flex;
       flex-direction: column;
       align-items: center;
@@ -652,7 +652,7 @@ const formatDate = (date: string): string => {
       
       span {
         font-size: 12px;
-        color: #969799;
+        color: var(--text-3, #64748b);
         margin-top: 4px;
       }
     }
@@ -660,7 +660,7 @@ const formatDate = (date: string): string => {
 }
 
 .remark-section {
-  background: #fff;
+  background: var(--surface, #fff);
   border-radius: 8px;
   padding: 16px;
   margin-bottom: 16px;
@@ -668,7 +668,7 @@ const formatDate = (date: string): string => {
   h3 {
     font-size: 14px;
     font-weight: 600;
-    color: #333;
+    color: var(--text-1, #0f172a);
     margin-bottom: 12px;
   }
   
@@ -683,7 +683,7 @@ const formatDate = (date: string): string => {
 }
 
 .result-summary {
-  background: #fff;
+  background: var(--surface, #fff);
   border-radius: 8px;
   padding: 16px;
   margin-bottom: 16px;
@@ -695,16 +695,16 @@ const formatDate = (date: string): string => {
     
     .result-label {
       font-size: 14px;
-      color: #333;
+      color: var(--text-1, #0f172a);
     }
     
     .result-value {
       font-size: 16px;
       font-weight: 600;
       
-      &.qualified { color: #07c160; }
-      &.rejected { color: #f44; }
-      &.pending { color: #1988fa; }
+      &.qualified { color: var(--success-500, #16a34a); }
+      &.rejected { color: var(--danger-500, #e5484d); }
+      &.pending { color: var(--brand-500, #2f6bff); }
     }
   }
 }
@@ -713,7 +713,7 @@ const formatDate = (date: string): string => {
   .submit-btn {
     width: 100%;
     padding: 14px;
-    background: #1988fa;
+    background: var(--brand-500, #2f6bff);
     color: #fff;
     border: none;
     border-radius: 8px;
@@ -722,7 +722,7 @@ const formatDate = (date: string): string => {
     
     &:disabled {
       background: #dcdfe6;
-      color: #969799;
+      color: var(--text-3, #64748b);
       cursor: not-allowed;
     }
   }
@@ -734,13 +734,13 @@ const formatDate = (date: string): string => {
   align-items: center;
   justify-content: center;
   padding: 60px;
-  color: #969799;
+  color: var(--text-3, #64748b);
   
   .loading-spinner {
     width: 32px;
     height: 32px;
-    border: 3px solid #ebedf0;
-    border-top-color: #1988fa;
+    border: 3px solid var(--border-subtle, #eef2f7);
+    border-top-color: var(--brand-500, #2f6bff);
     border-radius: 50%;
     animation: spin 1s linear infinite;
   }

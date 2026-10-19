@@ -222,7 +222,7 @@ const goLogin = () => router.push({ path: '/login', query: { redirect: '/' } })
 <style lang="scss" scoped>
 .home-page {
   min-height: 100vh;
-  background: #f7f8fa;
+  background: var(--surface-sunken, #f5f7fb);
   padding-bottom: 60px;
 }
 
@@ -262,7 +262,7 @@ const goLogin = () => router.push({ path: '/login', query: { redirect: '/' } })
   gap: 12px 4px;
   margin: 12px;
   padding: 12px 8px;
-  background: #fff;
+  background: var(--surface, #fff);
   border-radius: 8px;
 
   &__item {

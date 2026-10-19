@@ -571,7 +571,7 @@ defineExpose({ handleQuery: handleRefresh })
 }
 
 .table-empty-text {
-  color: #999;
+  color: var(--text-3, #64748b);
   margin-top: 12px;
 }
 
@@ -589,7 +589,7 @@ defineExpose({ handleQuery: handleRefresh })
 .workflow-analysis-page-header-title {
   font-size: 18px;
   font-weight: 600;
-  color: #303133;
+  color: var(--text-1, #0f172a);
   margin: 0;
 }
 .workflow-analysis-page-header-right {
@@ -599,17 +599,17 @@ defineExpose({ handleQuery: handleRefresh })
 }
 .update-time {
   font-size: 12px;
-  color: #999;
+  color: var(--text-3, #64748b);
 }
 .auto-refresh-badge {
   display: inline-flex;
   align-items: center;
   gap: 4px;
   font-size: 12px;
-  color: #909399;
+  color: var(--text-3, #64748b);
   padding: 2px 8px;
   border-radius: 4px;
-  background: #f5f7fa;
+  background: var(--surface-sunken, #f5f7fb);
   user-select: none;
 }
 
@@ -622,16 +622,16 @@ defineExpose({ handleQuery: handleRefresh })
 
 .suffix {
   font-size: 12px;
-  color: #999;
+  color: var(--text-3, #64748b);
 }
 
 /* 图表口径标注（如「全部流程」/ 选中的流程名） */
 .chart-scope {
   font-size: 12px;
-  color: #909399;
+  color: var(--text-3, #64748b);
   padding: 1px 6px;
   border-radius: 3px;
-  background: #f5f7fa;
+  background: var(--surface-sunken, #f5f7fb);
 }
 
 /* ── 紧凑尺寸覆盖：28px 输入框 ──────────────────────── */
@@ -651,7 +651,7 @@ defineExpose({ handleQuery: handleRefresh })
   align-items: center;
   gap: 4px;
   font-size: 12px;
-  color: #909399;
+  color: var(--text-3, #64748b);
   user-select: none;
 }
 .shortcut-hint {
@@ -660,7 +660,7 @@ defineExpose({ handleQuery: handleRefresh })
   gap: 2px;
   padding: 1px 4px;
   border-radius: 3px;
-  background: #f5f7fa;
+  background: var(--surface-sunken, #f5f7fb);
 }
 .shortcut-hint kbd {
   display: inline-flex;
@@ -672,7 +672,7 @@ defineExpose({ handleQuery: handleRefresh })
   font-family: 'SFMono-Regular', Consolas, 'Liberation Mono', Menlo, monospace;
   font-size: 11px;
   color: #606266;
-  background: #fff;
+  background: var(--surface, #fff);
   border: 1px solid #d0d5dd;
   border-radius: 3px;
   box-shadow: 0 1px 0 #d0d5dd;
@@ -680,5 +680,5 @@ defineExpose({ handleQuery: handleRefresh })
 }
 
 /* ── vxe-table 表头 2px 边框 ─────── */
-:deep(.vxe-table .vxe-header--row) { border-top: 2px solid #e8e8e8; }
+:deep(.vxe-table .vxe-header--row) { border-top: 2px solid var(--border-subtle, #eef2f7); }
 </style>

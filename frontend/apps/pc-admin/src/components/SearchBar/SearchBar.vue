@@ -283,9 +283,9 @@ const handleClearAll = () => {
 <style scoped>
 .search-bar-container {
   padding: 10px 12px;
-  background: #fafafa;
+  background: var(--surface-sunken, #f5f7fb);
   border-radius: 4px;
-  border: 1px solid #e8e8e8;
+  border: 1px solid var(--border-subtle, #eef2f7);
 }
 
 .search-bar-container :deep(.ant-form-item) {
@@ -301,11 +301,11 @@ const handleClearAll = () => {
   justify-content: space-between;
   margin-top: 8px;
   padding-top: 8px;
-  border-top: 1px solid #f0f0f0;
+  border-top: 1px solid var(--border-subtle, #eef2f7);
 }
 
 .count-text {
-  color: #666;
+  color: var(--text-2, #475569);
   font-size: 14px;
 }
 </style>

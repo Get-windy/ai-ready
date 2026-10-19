@@ -33,7 +33,7 @@ withDefaults(defineProps<{
   subtitle?: string
 }>(), {
   amount: undefined,
-  color: '#1890ff',
+  color: 'var(--brand-500, #2f6bff)',
   subtitle: ''
 })
 
@@ -47,27 +47,33 @@ function formatAmount(v: number): string {
   width: 100%;
 }
 .stat-card__label {
-  font-size: 13px;
-  color: #666;
-  margin-bottom: 4px;
+  font-size: 12px;
+  font-weight: 500;
+  letter-spacing: 0.01em;
+  color: var(--text-3, #64748b);
+  margin-bottom: 6px;
 }
 .stat-card__body {
   display: flex;
   justify-content: space-between;
   align-items: baseline;
+  gap: 8px;
 }
 .stat-card__value {
-  font-size: 22px;
-  font-weight: 600;
-  color: #303133;
+  font-size: 24px;
+  font-weight: 650;
+  letter-spacing: -0.01em;
+  font-variant-numeric: tabular-nums;
+  color: var(--text-1, #0f172a);
 }
 .stat-card__amount {
-  font-size: 16px;
-  font-weight: 500;
+  font-size: 15px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
 }
 .stat-card__subtitle {
   font-size: 12px;
-  color: #999;
-  margin-top: 4px;
+  color: var(--text-4, #94a3b8);
+  margin-top: 6px;
 }
 </style>

@@ -239,7 +239,7 @@ const goBack = () => {
 <style lang="scss" scoped>
 .statistics-page {
   min-height: 100vh;
-  background: #f7f8fa;
+  background: var(--surface-sunken, #f5f7fb);
 }
 
 .statistics-content {
@@ -248,14 +248,14 @@ const goBack = () => {
 
 .section {
   margin-bottom: 16px;
-  background: #fff;
+  background: var(--surface, #fff);
   border-radius: 8px;
   padding: 12px;
   
   .section-title {
     font-size: 16px;
     font-weight: 600;
-    color: #333;
+    color: var(--text-1, #0f172a);
     margin-bottom: 12px;
   }
   
@@ -265,34 +265,34 @@ const goBack = () => {
     .stat-value {
       font-size: 20px;
       font-weight: 600;
-      color: #333;
+      color: var(--text-1, #0f172a);
       
       &.success {
-        color: #07c160;
+        color: var(--success-500, #16a34a);
       }
       
       &.danger {
-        color: #f44;
+        color: var(--danger-500, #e5484d);
       }
       
       &.income {
-        color: #f44;
+        color: var(--danger-500, #e5484d);
       }
       
       &.rating {
-        color: #ff976a;
+        color: var(--warning-500, #f59e0b);
       }
     }
     
     .stat-label {
       font-size: 12px;
-      color: #969799;
+      color: var(--text-3, #64748b);
       margin-top: 4px;
     }
   }
   
   &.total {
-    background: linear-gradient(135deg, #ff976a, #ffb6c1);
+    background: linear-gradient(135deg, var(--warning-500, #f59e0b), #ffb6c1);
     
     .section-title {
       color: #fff;

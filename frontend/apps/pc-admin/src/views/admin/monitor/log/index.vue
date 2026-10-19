@@ -922,31 +922,31 @@ onMounted(() => {
 
 <style scoped>
 /* ═══ 查询区：横向 flex（禁止纵向单列） ═══ */
-.search-area { padding: 8px 16px; background: #fff; border-bottom: 1px solid #e8e8e8; flex-shrink: 0; }
+.search-area { padding: 8px 16px; background: var(--surface, #fff); border-bottom: 1px solid var(--border-subtle, #eef2f7); flex-shrink: 0; }
 .search-row { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
-.search-label { font-size: 13px; color: #666; white-space: nowrap; }
+.search-label { font-size: 13px; color: var(--text-2, #475569); white-space: nowrap; }
 
 /* ⚠️ 必须是 flex 纵向容器：内容超出时整体滚动，表格区独占剩余空间 */
 .monitor-body { flex: 1; min-height: 0; overflow: auto; display: flex; flex-direction: column; padding: 12px 16px 0; }
 
 /* 统计卡固定高度，不参与表格伸缩；卡片与告警之间留间距 */
 .stat-row { flex-shrink: 0; margin-bottom: 8px; }
-.stat-card { background: #fafafa; }
-.stat-detail { margin-top: 6px; font-size: 12px; color: #8c8c8c; }
+.stat-card { background: var(--surface-sunken, #f5f7fb); }
+.stat-detail { margin-top: 6px; font-size: 12px; color: var(--text-3, #64748b); }
 
 .block-alert { margin-bottom: 8px; flex-shrink: 0; }
-.metric-note { margin: 6px 0 10px; font-size: 12px; color: #8c8c8c; line-height: 1.7; flex-shrink: 0; }
-.note-tail { color: #bfbfbf; }
+.metric-note { margin: 6px 0 10px; font-size: 12px; color: var(--text-3, #64748b); line-height: 1.7; flex-shrink: 0; }
+.note-tail { color: var(--text-4, #94a3b8); }
 
 /* 按天趋势：紧凑 chip 横排，日期 + 当日条数 */
 .trend-chip {
   display: inline-block;
   margin: 0 6px 4px 0;
   padding: 1px 8px;
-  border: 1px solid #e8e8e8;
+  border: 1px solid var(--border-subtle, #eef2f7);
   border-radius: 10px;
-  background: #fafafa;
-  color: #595959;
+  background: var(--surface-sunken, #f5f7fb);
+  color: var(--text-2, #475569);
 }
 .trend-chip b { color: #cf1322; }
 
@@ -958,19 +958,19 @@ onMounted(() => {
 .table-area { flex: 1; min-height: 320px; overflow: hidden; }
 
 .msg-cell { word-break: break-all; }
-.logger-cell { font-size: 12px; color: #555; word-break: break-all; }
+.logger-cell { font-size: 12px; color: var(--text-2, #475569); word-break: break-all; }
 
 /* 展开行（堆栈 / 上下文 / 原始 JSON） */
 .expand-box { padding: 4px 8px; }
-.expand-meta { display: flex; flex-wrap: wrap; gap: 16px; font-size: 12px; color: #666; margin-bottom: 6px; }
-.expand-anon { font-size: 12px; color: #8c8c8c; margin: 4px 0; }
-.expand-label { font-size: 12px; color: #333; font-weight: 600; margin: 6px 0 4px; }
+.expand-meta { display: flex; flex-wrap: wrap; gap: 16px; font-size: 12px; color: var(--text-2, #475569); margin-bottom: 6px; }
+.expand-anon { font-size: 12px; color: var(--text-3, #64748b); margin: 4px 0; }
+.expand-label { font-size: 12px; color: var(--text-1, #0f172a); font-weight: 600; margin: 6px 0 4px; }
 .expand-pre {
   margin: 0;
   max-height: 280px;
   overflow: auto;
-  background: #f5f5f5;
-  border: 1px solid #e8e8e8;
+  background: var(--surface-sunken, #f5f7fb);
+  border: 1px solid var(--border-subtle, #eef2f7);
   border-radius: 4px;
   padding: 10px;
   font-size: 12px;

@@ -1698,7 +1698,7 @@ onUnmounted(() => {
 }
 .search-label {
   font-size: 13px;
-  color: #666;
+  color: var(--text-2, #475569);
   white-space: nowrap;
 }
 .btn-search {
@@ -1720,7 +1720,7 @@ onUnmounted(() => {
   min-height: 0;
 }
 .text-muted {
-  color: #bbb;
+  color: var(--text-4, #94a3b8);
 }
 .batch-item {
   display: flex;
@@ -1734,7 +1734,7 @@ onUnmounted(() => {
   gap: 6px;
 }
 .rule-eq {
-  color: #666;
+  color: var(--text-2, #475569);
 }
 .rule-preview {
   font-size: 13px;

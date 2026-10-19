@@ -76,7 +76,7 @@ function colWidth(index: number): string {
   gap: 12px;
   padding: 14px 16px;
   background: var(--color-bg-layout, #fafafa);
-  border-bottom: 1px solid var(--color-border-light, #f0f0f0);
+  border-bottom: 1px solid var(--color-border-light, var(--border-subtle, #eef2f7));
 }
 
 .skeleton-bar--header {
@@ -92,7 +92,7 @@ function colWidth(index: number): string {
   display: flex;
   gap: 12px;
   padding: 14px 16px;
-  border-bottom: 1px solid var(--color-border-light, #f0f0f0);
+  border-bottom: 1px solid var(--color-border-light, var(--border-subtle, #eef2f7));
   transition: background-color 0.2s;
 }
 
@@ -106,7 +106,7 @@ function colWidth(index: number): string {
   justify-content: space-between;
   align-items: center;
   padding: 12px 16px;
-  border-top: 1px solid var(--color-border-light, #f0f0f0);
+  border-top: 1px solid var(--color-border-light, var(--border-subtle, #eef2f7));
   background: var(--color-bg-layout, #fafafa);
 }
 

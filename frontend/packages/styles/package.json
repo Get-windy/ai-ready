@@ -10,7 +10,11 @@
     ".": {
       "import": "./src/index.ts",
       "types": "./src/index.ts"
-    }
+    },
+    "./tokens.css": "./src/tokens.css",
+    "./pc.css": "./src/pc.css",
+    "./mobile.css": "./src/mobile.css",
+    "./reset.css": "./src/reset.css"
   },
   "files": [
     "src"

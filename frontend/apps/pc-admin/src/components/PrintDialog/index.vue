@@ -662,15 +662,15 @@ defineExpose({ open, appliedBehavior: () => printBehavior.value })
 .option-footer {
   margin-top: auto;
   padding-top: 12px;
-  border-top: 1px solid #f0f0f0;
+  border-top: 1px solid var(--border-subtle, #eef2f7);
 }
 
 .print-preview {
   flex: 1;
   min-width: 0;
-  border: 1px solid #e8e8e8;
+  border: 1px solid var(--border-subtle, #eef2f7);
   border-radius: 4px;
-  background: #fafafa;
+  background: var(--surface-sunken, #f5f7fb);
   overflow: auto;
   max-height: 520px;
 }
@@ -682,7 +682,7 @@ defineExpose({ open, appliedBehavior: () => printBehavior.value })
   justify-content: center;
   height: 100%;
   min-height: 400px;
-  color: #bfbfbf;
+  color: var(--text-4, #94a3b8);
   gap: 12px;
 }
 
@@ -702,7 +702,7 @@ defineExpose({ open, appliedBehavior: () => printBehavior.value })
   height: 60vh;
   min-height: 400px;
   border: 0;
-  background: #fff;
+  background: var(--surface, #fff);
 }
 </style>
 

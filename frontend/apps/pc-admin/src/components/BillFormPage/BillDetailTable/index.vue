@@ -1967,14 +1967,14 @@ function onDrop(_index: number) {
   gap: 8px;
   z-index: 10;
   font-size: 13px;
-  color: #666;
+  color: var(--text-2, #475569);
 }
 
 .loading-spinner {
   width: 20px;
   height: 20px;
   border: 2px solid #f3f3f3;
-  border-top: 2px solid #1890ff;
+  border-top: 2px solid var(--brand-500, #2f6bff);
   border-radius: 50%;
   animation: spin 0.8s linear infinite;
 }
@@ -1990,7 +1990,7 @@ function onDrop(_index: number) {
   align-items: center;
   justify-content: center;
   padding: 40px 0;
-  color: #999;
+  color: var(--text-3, #64748b);
   font-size: 13px;
 }
 
@@ -2012,7 +2012,7 @@ function onDrop(_index: number) {
   height: 0;
   flex-grow: 1;
   overflow: auto;          /* 唯一的滚动容器，sticky th 相对它定位 */
-  border: 1px solid #d9d9d9;
+  border: 1px solid var(--border-default, #e2e8f0);
   border-bottom: none;
 }
 
@@ -2034,7 +2034,7 @@ function onDrop(_index: number) {
 
 /* ─── 表头 ── */
 .ss-grid thead {
-  background: #fafafa;
+  background: var(--surface-sunken, #f5f7fb);
 }
 /* ⚠️ 边框策略：只画 right + bottom，不画 top + left。
  * 原因：separate 模式下相邻单元格边框不折叠，如果四边都画会出现 2px 双线。
@@ -2045,8 +2045,8 @@ function onDrop(_index: number) {
  * 底部由最后一行的 border-bottom 提供。
  */
 .ss-grid th {
-  background: #fafafa;
-  border-right: 1px solid #d9d9d9;
+  background: var(--surface-sunken, #f5f7fb);
+  border-right: 1px solid var(--border-default, #e2e8f0);
   border-bottom: 2px solid #b0b0b0;
   padding: 0 6px;
   text-align: center;
@@ -2064,8 +2064,8 @@ function onDrop(_index: number) {
 }
 
 .ss-grid td {
-  border-right: 1px solid #d9d9d9;
-  border-bottom: 1px solid #d9d9d9;
+  border-right: 1px solid var(--border-default, #e2e8f0);
+  border-bottom: 1px solid var(--border-default, #e2e8f0);
   padding: 0;
   height: 28px;
   vertical-align: middle;
@@ -2078,13 +2078,13 @@ function onDrop(_index: number) {
 }
 /* 组标题与子表头之间用细线分隔（仅 colspan 的组标题格，rowspan 叶子格保持表头整体下边线） */
 .ss-grid thead.ss-grouped tr:nth-child(1) th[colspan] {
-  border-bottom: 1px solid #d9d9d9;
+  border-bottom: 1px solid var(--border-default, #e2e8f0);
 }
 
 /* 分组标题单元格（无对应数据列，仅做列分组） */
 .ss-grid th.ss-header-group {
   color: #262626;
-  background: #f5f5f5;
+  background: var(--surface-sunken, #f5f7fb);
 }
 
 /* 最后一列不画右边线，容器提供右边框 */
@@ -2096,7 +2096,7 @@ function onDrop(_index: number) {
 /* 填充列：th 保留底边框和背景色，仅移除右边框 */
 .ss-grid th.ss-filler-col {
   border-right: none !important;
-  background: #fafafa;
+  background: var(--surface-sunken, #f5f7fb);
 }
 /* 填充列：td 完全无边框 */
 .ss-grid td.ss-filler-col {
@@ -2120,16 +2120,16 @@ function onDrop(_index: number) {
 /* ⚠️ 数据行默认白底：冻结列用 background:inherit 取行底色，
    若行本身透明，横向滚动时滚动列内容会从冻结列下方透出（视觉穿插）。 */
 .ss-row td {
-  background: #fff;
+  background: var(--surface, #fff);
 }
 
 .ss-row:hover td {
-  background: #f5f7fa;
+  background: var(--surface-sunken, #f5f7fb);
 }
 
 /* 空行样式 */
 .ss-empty-row td {
-  background: #fafafa;
+  background: var(--surface-sunken, #f5f7fb);
 }
 
 .ss-empty-cell {
@@ -2140,7 +2140,7 @@ function onDrop(_index: number) {
 .ss-row-no {
   display: block;
   text-align: center;
-  color: #8c8c8c;
+  color: var(--text-3, #64748b);
   font-size: 11px;
   line-height: 28px;
 }
@@ -2156,7 +2156,7 @@ function onDrop(_index: number) {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  color: #ff4d4f;
+  color: var(--danger-500, #e5484d);
   font-size: 15px;
   cursor: pointer;
   padding: 2px 4px;
@@ -2177,7 +2177,7 @@ function onDrop(_index: number) {
 /* ─── 表头帮助图标（对标 ql361 表头 ⓘ） ─── */
 .th-help-icon {
   font-size: 11px;
-  color: #8c8c8c;
+  color: var(--text-3, #64748b);
   margin-left: 2px;
   vertical-align: middle;
   cursor: help;
@@ -2186,7 +2186,7 @@ function onDrop(_index: number) {
 /* ─── 扫描枪标签 + 开关 ─── */
 .th-scan-label {
   font-size: 11px;
-  color: #8c8c8c;
+  color: var(--text-3, #64748b);
   margin-right: 4px;
   font-weight: 400;
 }
@@ -2198,7 +2198,7 @@ function onDrop(_index: number) {
 /* ─── 排序图标 ─── */
 .th-sort-icon {
   font-size: 10px;
-  color: #bfbfbf;
+  color: var(--text-4, #94a3b8);
   cursor: pointer;
   margin-left: 2px;
   position: relative;
@@ -2208,17 +2208,17 @@ function onDrop(_index: number) {
 }
 
 .th-sort-icon:hover {
-  color: #1890ff;
+  color: var(--brand-500, #2f6bff);
 }
 
 
 
 .sort-asc {
-  color: #1890ff;
+  color: var(--brand-500, #2f6bff);
 }
 
 .sort-desc {
-  color: #1890ff;
+  color: var(--brand-500, #2f6bff);
 }
 
 .sort-neutral {
@@ -2226,7 +2226,7 @@ function onDrop(_index: number) {
   flex-direction: column;
   line-height: 0.8;
   font-size: 8px;
-  color: #bfbfbf;
+  color: var(--text-4, #94a3b8);
 }
 .sort-neutral .anticon {
   font-size: 9px;
@@ -2249,14 +2249,14 @@ function onDrop(_index: number) {
   border-radius: 2px;
 }
 .ss-cell-editable:hover {
-  background: #e6f7ff;
+  background: var(--brand-50, #eef3ff);
   outline: 1px solid #91d5ff;
 }
 .ss-cell-editable:focus-visible {
-  outline: 1px solid #1890ff;
+  outline: 1px solid var(--brand-500, #2f6bff);
 }
 .ss-cell-placeholder {
-  color: #bfbfbf;
+  color: var(--text-4, #94a3b8);
 }
 
 /* ═══ 原生输入框样式（无嵌套感） ═══ */
@@ -2275,11 +2275,11 @@ function onDrop(_index: number) {
 }
 
 .ss-native-input:focus {
-  background: #e6f7ff !important;
+  background: var(--brand-50, #eef3ff) !important;
 }
 
 .ss-native-input::placeholder {
-  color: #bfbfbf;
+  color: var(--text-4, #94a3b8);
 }
 
 .ss-native-select {
@@ -2329,12 +2329,12 @@ function onDrop(_index: number) {
 .ss-grid th.ss-fixed-left,
 .ss-grid th.ss-fixed-right {
   z-index: 12;
-  background: #fafafa;
+  background: var(--surface-sunken, #f5f7fb);
 }
 
 .ss-row:hover .ss-fixed-left,
 .ss-row:hover .ss-fixed-right {
-  background: #f5f7fa !important;
+  background: var(--surface-sunken, #f5f7fb) !important;
 }
 
 /* 查看模式文本 */
@@ -2359,12 +2359,12 @@ function onDrop(_index: number) {
   width: 16px;
   height: 16px;
   cursor: pointer;
-  accent-color: #1890ff;
+  accent-color: var(--brand-500, #2f6bff);
 }
 .ss-bool-display {
   text-align: center;
   font-weight: 600;
-  color: #52c41a;
+  color: var(--success-500, #16a34a);
 }
 
 /* ═══ 复选框样式 ═══ */
@@ -2415,9 +2415,9 @@ function onDrop(_index: number) {
 
 /* ═══ 合计行（tfoot） ═══ */
 .ss-summary-tr td {
-  background: #fafafa;
-  border-right: 1px solid #d9d9d9;
-  border-bottom: 1px solid #d9d9d9;
+  background: var(--surface-sunken, #f5f7fb);
+  border-right: 1px solid var(--border-default, #e2e8f0);
+  border-bottom: 1px solid var(--border-default, #e2e8f0);
   padding: 0 6px;
   height: 30px;
   font-weight: 600;
@@ -2433,7 +2433,7 @@ function onDrop(_index: number) {
 }
 
 .summary-highlight {
-  color: #ff4d4f;
+  color: var(--danger-500, #e5484d);
   font-weight: 700;
   text-align: right;
 }
@@ -2442,8 +2442,8 @@ function onDrop(_index: number) {
 .detail-expand {
   text-align: center;
   padding: 4px;
-  background: #fafafa;
-  border: 1px solid #d9d9d9;
+  background: var(--surface-sunken, #f5f7fb);
+  border: 1px solid var(--border-default, #e2e8f0);
   border-top: none;
   flex-shrink: 0;
   position: sticky;
@@ -2452,7 +2452,7 @@ function onDrop(_index: number) {
 }
 
 .detail-expand :deep(.ant-btn-link) {
-  color: #1890ff;
+  color: var(--brand-500, #2f6bff);
   font-size: 12px;
 }
 
@@ -2487,8 +2487,8 @@ function onDrop(_index: number) {
 }
 
 .col-settings-panel {
-  background: #fff;
-  border: 1px solid #d9d9d9;
+  background: var(--surface, #fff);
+  border: 1px solid var(--border-default, #e2e8f0);
   border-radius: 6px;
   box-shadow: 0 4px 20px rgba(0, 0, 0, 0.12);
   width: 360px;
@@ -2503,7 +2503,7 @@ function onDrop(_index: number) {
   justify-content: space-between;
   align-items: center;
   padding: 10px 14px;
-  border-bottom: 1px solid #f0f0f0;
+  border-bottom: 1px solid var(--border-subtle, #eef2f7);
   font-size: 14px;
   font-weight: 600;
   color: #262626;
@@ -2526,7 +2526,7 @@ function onDrop(_index: number) {
 }
 
 .col-setting-row:hover {
-  background: #f5f7fa;
+  background: var(--surface-sunken, #f5f7fb);
 }
 
 .col-setting-ghost {
@@ -2547,7 +2547,7 @@ function onDrop(_index: number) {
 }
 
 .drag-handle {
-  color: #bfbfbf;
+  color: var(--text-4, #94a3b8);
   cursor: grab;
   font-size: 13px;
   user-select: none;
@@ -2557,24 +2557,24 @@ function onDrop(_index: number) {
   width: 80px;
   height: 24px;
   font-size: 11px;
-  border: 1px solid #d9d9d9;
+  border: 1px solid var(--border-default, #e2e8f0);
   border-radius: 3px;
   padding: 0 4px;
-  color: #595959;
-  background: #fff;
+  color: var(--text-2, #475569);
+  background: var(--surface, #fff);
   outline: none;
   flex-shrink: 0;
 }
 
 .col-freeze-select:focus {
-  border-color: #1890ff;
+  border-color: var(--brand-500, #2f6bff);
 }
 
 .col-width-input {
   width: 55px;
   height: 24px;
   font-size: 11px;
-  border: 1px solid #d9d9d9;
+  border: 1px solid var(--border-default, #e2e8f0);
   border-radius: 3px;
   padding: 0 6px;
   text-align: right;
@@ -2583,12 +2583,12 @@ function onDrop(_index: number) {
 }
 
 .col-width-input:focus {
-  border-color: #1890ff;
+  border-color: var(--brand-500, #2f6bff);
 }
 
 .col-panel-footer {
   padding: 8px 14px;
-  border-top: 1px solid #f0f0f0;
+  border-top: 1px solid var(--border-subtle, #eef2f7);
   display: flex;
   justify-content: flex-end;
 }
@@ -2605,7 +2605,7 @@ function onDrop(_index: number) {
   margin-bottom: 0;
 }
 .col-config-tabs :deep(.ant-tabs-content-holder) {
-  border: 1px solid #d9d9d9;
+  border: 1px solid var(--border-default, #e2e8f0);
   border-top: none;
   border-radius: 0 0 4px 4px;
 }
@@ -2617,7 +2617,7 @@ function onDrop(_index: number) {
 .col-seq {
   width: 24px;
   text-align: center;
-  color: #8c8c8c;
+  color: var(--text-3, #64748b);
   font-size: 11px;
   flex-shrink: 0;
 }
@@ -2625,8 +2625,8 @@ function onDrop(_index: number) {
   flex: 0 0 120px;
   padding: 2px 6px;
   font-size: 12px;
-  color: #595959;
-  background: #fafafa;
+  color: var(--text-2, #475569);
+  background: var(--surface-sunken, #f5f7fb);
   border-radius: 3px;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -2644,8 +2644,8 @@ function onDrop(_index: number) {
   justify-content: center;
   align-items: center;
   padding: 12px 0;
-  background: #fff;
-  border-top: 1px solid #d9d9d9;
+  background: var(--surface, #fff);
+  border-top: 1px solid var(--border-default, #e2e8f0);
   margin-top: -1px;
   z-index: 1;
   flex-shrink: 0; /* 防止在 flex 布局中被压缩 */
@@ -2656,7 +2656,7 @@ function onDrop(_index: number) {
 }
 
 .standard-pagination .pagination-info {
-  color: #999;
+  color: var(--text-3, #64748b);
   font-size: 13px;
   margin-left: 16px;
 }

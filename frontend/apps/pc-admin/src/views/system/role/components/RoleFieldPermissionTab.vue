@@ -513,7 +513,7 @@ watch(() => props.roleId, () => { void load() }, { immediate: true })
 
 .tab-toolbar__count {
   font-size: 12px;
-  color: #909399;
+  color: var(--text-3, #64748b);
 }
 
 .tab-toolbar__dirty {
@@ -528,13 +528,13 @@ watch(() => props.roleId, () => { void load() }, { immediate: true })
 }
 
 .preview--hidden {
-  color: #909399;
+  color: var(--text-3, #64748b);
   font-family: inherit;
 }
 
 .preview-none {
   font-size: 12px;
-  color: #909399;
+  color: var(--text-3, #64748b);
 }
 
 .keep-lens {
@@ -542,7 +542,7 @@ watch(() => props.roleId, () => { void load() }, { immediate: true })
   align-items: center;
   gap: 3px;
   font-size: 12px;
-  color: #595959;
+  color: var(--text-2, #475569);
 }
 
 .switch-mode {
@@ -552,6 +552,6 @@ watch(() => props.roleId, () => { void load() }, { immediate: true })
 .tab-footnote {
   margin-top: 8px;
   font-size: 12px;
-  color: #909399;
+  color: var(--text-3, #64748b);
 }
 </style>

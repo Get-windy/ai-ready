@@ -394,42 +394,42 @@ onMounted(loadOptions)
 
 <style scoped>
 /* ⚠️ 插槽内容的样式必须自备（布局组件的 .search-row 等类名不作用于页面注入的内容） */
-.rebuild-head { padding: 8px 16px; background: #fff; border-bottom: 1px solid #e8e8e8; flex-shrink: 0; }
+.rebuild-head { padding: 8px 16px; background: var(--surface, #fff); border-bottom: 1px solid var(--border-subtle, #eef2f7); flex-shrink: 0; }
 .rebuild-alert { margin-bottom: 8px; }
 .rebuild-tip { color: #fa8c16; font-size: 12px; line-height: 1.6; }
 
 .table-area { flex: 1; min-height: 0; overflow: hidden; display: flex; flex-direction: column; }
 
 .option-name { font-weight: 500; }
-.option-flag { margin-left: 6px; font-size: 12px; color: #bfbfbf; }
+.option-flag { margin-left: 6px; font-size: 12px; color: var(--text-4, #94a3b8); }
 .estimate { margin-left: 6px; color: #fa8c16; font-size: 12px; }
 .row-note {
-  margin-left: 6px; font-size: 12px; color: #1890ff;
-  border-bottom: 1px dashed #1890ff; cursor: help;
+  margin-left: 6px; font-size: 12px; color: var(--brand-500, #2f6bff);
+  border-bottom: 1px dashed var(--brand-500, #2f6bff); cursor: help;
 }
 
 .rebuild-footer {
   display: flex; align-items: center; gap: 12px;
-  padding: 8px 16px; background: #fff; border-top: 1px solid #e8e8e8;
+  padding: 8px 16px; background: var(--surface, #fff); border-top: 1px solid var(--border-subtle, #eef2f7);
 }
-.selected-count { font-size: 12px; color: #8c8c8c; }
+.selected-count { font-size: 12px; color: var(--text-3, #64748b); }
 .footer-gap { flex: 1; }
 
 .modal-alert { margin-bottom: 12px; }
 .modal-block { margin-bottom: 12px; }
-.modal-label { font-size: 13px; color: #595959; margin-bottom: 4px; }
+.modal-label { font-size: 13px; color: var(--text-2, #475569); margin-bottom: 4px; }
 .scope-list { max-height: 180px; overflow: auto; margin: 0; padding-left: 18px; font-size: 13px; }
 .scope-list li { line-height: 1.8; }
-.scope-desc { color: #8c8c8c; font-size: 12px; }
-.modal-note { color: #8c8c8c; font-size: 12px; }
+.scope-desc { color: var(--text-3, #64748b); font-size: 12px; }
+.modal-note { color: var(--text-3, #64748b); font-size: 12px; }
 .modal-tip { margin-top: 12px; color: #fa8c16; font-size: 12px; line-height: 1.6; }
 .result-list { max-height: 300px; overflow: auto; }
 .result-row {
   display: flex; align-items: baseline; gap: 8px;
-  padding: 6px 0; border-bottom: 1px dashed #f0f0f0;
+  padding: 6px 0; border-bottom: 1px dashed var(--border-subtle, #eef2f7);
 }
 .result-name { width: 110px; flex-shrink: 0; font-weight: 500; }
 .result-rows { width: 80px; flex-shrink: 0; color: #cf1322; text-align: right; }
-.result-zero { color: #8c8c8c; }
-.result-detail { font-size: 12px; color: #595959; word-break: break-all; }
+.result-zero { color: var(--text-3, #64748b); }
+.result-detail { font-size: 12px; color: var(--text-2, #475569); word-break: break-all; }
 </style>

@@ -366,17 +366,17 @@ onMounted(() => {
 </script>
 
 <style scoped>
-.search-area { padding: 8px 16px; background: #fff; border-bottom: 1px solid #e8e8e8; flex-shrink: 0; }
+.search-area { padding: 8px 16px; background: var(--surface, #fff); border-bottom: 1px solid var(--border-subtle, #eef2f7); flex-shrink: 0; }
 /* 查询区必须横向自适应网格（禁止纵向单列） */
 .search-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 8px 12px; }
 .search-field-item { min-width: 150px; }
 .search-action-group { display: flex; align-items: center; justify-content: flex-end; gap: 8px; min-width: 150px; }
 /* 必须是 flex 纵向容器：BillDetailTable 根元素为 flex:1，父级非 flex 时表格高度会塌陷为 0 */
 .table-area { flex: 1; min-height: 0; overflow: hidden; display: flex; flex-direction: column; }
-.cell-link { color: #1890ff; cursor: pointer; }
+.cell-link { color: var(--brand-500, #2f6bff); cursor: pointer; }
 .cell-link:hover { text-decoration: underline; }
-.cell-disabled { color: #bbb; cursor: not-allowed; }
-.cell-empty { color: #999; }
+.cell-disabled { color: var(--text-4, #94a3b8); cursor: not-allowed; }
+.cell-empty { color: var(--text-3, #64748b); }
 
 :deep(.ant-input-sm),
 :deep(.ant-input-number-sm),

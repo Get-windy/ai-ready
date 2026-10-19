@@ -100,11 +100,11 @@ const handleSearch = async () => {
 <style lang="scss" scoped>
 .inventory-page {
   min-height: 100vh;
-  background: #f7f8fa;
+  background: var(--surface-sunken, #f5f7fb);
 }
 
 .search-bar {
-  background: #fff;
+  background: var(--surface, #fff);
 }
 
 .content {
@@ -120,7 +120,7 @@ const handleSearch = async () => {
     }
 
     .hint-text {
-      color: #969799;
+      color: var(--text-3, #64748b);
       font-size: 14px;
     }
   }
@@ -148,24 +148,24 @@ const handleSearch = async () => {
 
         .label {
           width: 50px;
-          color: #969799;
+          color: var(--text-3, #64748b);
         }
 
         .value {
-          color: #333;
+          color: var(--text-1, #0f172a);
 
           &.highlight {
-            color: #1988fa;
+            color: var(--brand-500, #2f6bff);
             font-weight: 600;
           }
 
           &.quantity {
-            color: #333;
+            color: var(--text-1, #0f172a);
             font-weight: 600;
           }
 
           &.available {
-            color: #07c160;
+            color: var(--success-500, #16a34a);
             font-weight: 600;
           }
         }

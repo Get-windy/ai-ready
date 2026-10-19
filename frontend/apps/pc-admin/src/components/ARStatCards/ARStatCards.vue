@@ -98,7 +98,7 @@ function formatValue(item: StatCardItem): string {
 }
 
 .ar-stat-card {
-  background: #fff;
+  background: var(--surface, #fff);
   border-radius: 8px;
   padding: 16px 20px;
   box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08);
@@ -145,10 +145,10 @@ function formatValue(item: StatCardItem): string {
 }
 
 .ar-stat-card__trend.is-up {
-  color: #f5222d;
+  color: var(--danger-500, #e5484d);
 }
 
 .ar-stat-card__trend.is-down {
-  color: #52c41a;
+  color: var(--success-500, #16a34a);
 }
 </style>

@@ -154,22 +154,25 @@ function handleContextAction({ key }: Record<string, any>) {
 </script>
 
 <style scoped>
+/* 2026 视觉刷新：由「浏览器标签页」改为轻量胶囊页签 */
 .tabs-view {
   display: flex;
   align-items: center;
-  background: #fff;
-  border-bottom: 1px solid #e8e8e8;
-  padding: 0;
-  height: 32px;
+  height: 40px;
+  padding: 0 8px;
+  background: var(--surface);
+  border-bottom: 1px solid var(--border-subtle);
   user-select: none;
 }
 
 .tabs-scroll {
   display: flex;
   align-items: center;
+  gap: 6px;
   overflow-x: auto;
   overflow-y: hidden;
   flex: 1;
+  padding: 6px 0;
   scrollbar-width: none;
 }
 
@@ -178,55 +181,35 @@ function handleContextAction({ key }: Record<string, any>) {
 }
 
 .tabs-tab {
+  position: relative;
   display: flex;
   align-items: center;
-  padding: 0 24px 0 14px;
-  height: 32px;
-  font-size: 13px;
-  color: #555;
-  cursor: pointer;
-  border: 1px solid #bbb;
-  border-bottom: none;
-  white-space: nowrap;
-  transition: all 0.15s;
-  position: relative;
+  gap: 4px;
+  height: 28px;
+  padding: 0 10px 0 12px;
   flex-shrink: 0;
-  background: #fff;
-  margin-left: 4px;
-}
-
-.tabs-tab:first-child {
-  margin-left: 0;
+  font-size: 13px;
+  color: var(--text-2);
+  white-space: nowrap;
+  cursor: pointer;
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: var(--radius-sm);
+  transition: background var(--motion-fast) var(--ease-standard),
+    color var(--motion-fast) var(--ease-standard),
+    border-color var(--motion-fast) var(--ease-standard);
 }
 
 .tabs-tab:hover {
-  color: #333;
+  color: var(--text-1);
+  background: var(--surface-hover);
 }
 
 .tabs-tab.active {
-  color: #333;
-  font-weight: 500;
-  background: #fff;
-  border-top: 2px solid #ff4d4f;
-  z-index: 1;
-}
-
-.tabs-tab.active::before,
-.tabs-tab.active::after {
-  content: '';
-  position: absolute;
-  bottom: 0;
-  width: 9999px;
-  height: 1px;
-  background: #bbb;
-}
-
-.tabs-tab.active::before {
-  right: 100%;
-}
-
-.tabs-tab.active::after {
-  left: 100%;
+  color: var(--brand-600);
+  font-weight: 600;
+  background: var(--brand-50);
+  border-color: var(--brand-100);
 }
 
 .tabs-tab.pinned .tab-title-text::before {
@@ -247,28 +230,32 @@ function handleContextAction({ key }: Record<string, any>) {
 }
 
 .tab-dirty-dot {
-  color: var(--color-warning, #faad14);
+  color: var(--warning-500, #f59e0b);
   font-size: 10px;
 }
 
 .tab-loading {
   font-size: 12px;
-  color: var(--color-primary, #1890ff);
+  color: var(--brand-500, #2f6bff);
   animation: spin 1s linear infinite;
 }
 
 .tab-close {
-  position: absolute;
-  right: 4px;
-  top: 50%;
-  transform: translateY(-50%);
+  position: static;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 16px;
+  height: 16px;
+  margin-left: 2px;
   font-size: 10px;
-  color: #999;
-  padding: 1px 3px;
-  border-radius: 3px;
-  opacity: 0;
-  transition: all 0.15s;
   line-height: 1;
+  color: var(--text-4);
+  border-radius: var(--radius-xs);
+  opacity: 0;
+  transition: opacity var(--motion-fast) var(--ease-standard),
+    background var(--motion-fast) var(--ease-standard),
+    color var(--motion-fast) var(--ease-standard);
 }
 
 .tabs-tab:hover .tab-close,
@@ -277,8 +264,8 @@ function handleContextAction({ key }: Record<string, any>) {
 }
 
 .tab-close:hover {
-  background: #f0f0f0;
-  color: #ff4d4f;
+  color: var(--danger-500, #e5484d);
+  background: color-mix(in srgb, var(--danger-500) 12%, transparent);
 }
 
 @keyframes spin {

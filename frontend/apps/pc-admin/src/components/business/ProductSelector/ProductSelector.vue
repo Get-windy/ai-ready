@@ -356,7 +356,7 @@ defineExpose({
 }
 
 .product-price {
-  color: var(--color-primary, #1890ff);
+  color: var(--color-primary, var(--brand-500, #2f6bff));
   font-weight: 500;
 }
 
@@ -374,7 +374,7 @@ defineExpose({
 
 .selected-products {
   margin-top: 12px;
-  border: 1px solid var(--color-border-secondary, #f0f0f0);
+  border: 1px solid var(--color-border-secondary, var(--border-subtle, #eef2f7));
   border-radius: 6px;
   padding: 8px;
 }
@@ -394,11 +394,11 @@ defineExpose({
   gap: 8px;
   margin-top: 12px;
   padding-top: 12px;
-  border-top: 1px solid var(--color-border-secondary, #f0f0f0);
+  border-top: 1px solid var(--color-border-secondary, var(--border-subtle, #eef2f7));
 }
 
 .stock-warning {
-  color: var(--color-danger, #ff4d4f);
+  color: var(--color-danger, var(--danger-500, #e5484d));
   font-weight: 500;
 }
 </style>

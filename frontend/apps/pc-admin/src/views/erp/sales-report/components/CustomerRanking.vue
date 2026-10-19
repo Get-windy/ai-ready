@@ -458,7 +458,7 @@ defineExpose({ handleQuery, printData })
 
 .total-info {
   font-size: 12px;
-  color: #666;
+  color: var(--text-2, #475569);
 }
 
 .table-container {
@@ -477,7 +477,7 @@ defineExpose({ handleQuery, printData })
 .amount-cell {
   font-family: 'SFMono-Regular', Consolas, 'Liberation Mono', Menlo, 'Courier New', monospace;
   font-variant-numeric: tabular-nums;
-  color: #f5222d;
+  color: var(--danger-500, #e5484d);
   font-weight: 500;
 }
 
@@ -488,11 +488,11 @@ defineExpose({ handleQuery, printData })
 }
 
 .growth-cell.positive {
-  color: #52c41a;
+  color: var(--success-500, #16a34a);
 }
 
 .growth-cell.negative {
-  color: #f5222d;
+  color: var(--danger-500, #e5484d);
 }
 
 /* ── 紧凑尺寸覆盖：28px 输入框 ──────────────────────── */

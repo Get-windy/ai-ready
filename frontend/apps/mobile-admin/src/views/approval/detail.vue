@@ -366,7 +366,7 @@ const onActionSelect = (action: any) => {
 <style scoped lang="scss">
 .approval-detail-page {
   min-height: 100vh;
-  background: #f5f5f5;
+  background: var(--surface-sunken, #f5f7fb);
   padding-bottom: 60px;
 }
 
@@ -379,11 +379,11 @@ const onActionSelect = (action: any) => {
 .status-card {
   padding: 24px;
   text-align: center;
-  background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+  background: linear-gradient(135deg, var(--brand-500, #2f6bff) 0%, var(--brand-600, #1f55e0) 100%);
   color: #fff;
 
   &.approved {
-    background: linear-gradient(135deg, #07c160 0%, #10b981 100%);
+    background: linear-gradient(135deg, var(--success-500, #16a34a) 0%, #10b981 100%);
   }
 
   &.rejected {
@@ -410,36 +410,36 @@ const onActionSelect = (action: any) => {
   padding: 12px 16px;
   font-size: 14px;
   line-height: 1.6;
-  color: #333;
+  color: var(--text-1, #0f172a);
 }
 
 .file-icon {
   margin-right: 8px;
-  color: #1989fa;
+  color: var(--brand-500, #2f6bff);
 }
 
 .step-content {
   .step-title {
     font-size: 14px;
     font-weight: 500;
-    color: #333;
+    color: var(--text-1, #0f172a);
   }
 
   .step-user {
     font-size: 12px;
-    color: #666;
+    color: var(--text-2, #475569);
     margin-top: 4px;
   }
 
   .step-time {
     font-size: 12px;
-    color: #999;
+    color: var(--text-3, #64748b);
     margin-top: 2px;
   }
 
   .step-remark {
     font-size: 12px;
-    color: #1989fa;
+    color: var(--brand-500, #2f6bff);
     margin-top: 4px;
     padding: 4px 8px;
     background: #f0f7ff;

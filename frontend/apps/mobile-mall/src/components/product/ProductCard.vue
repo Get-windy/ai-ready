@@ -155,7 +155,7 @@ const tags = computed(() => (props.product.tagNames || []).slice(0, 2))
 
 <style lang="scss" scoped>
 .product-card {
-  background: #fff;
+  background: var(--surface, #fff);
   border-radius: 8px;
   overflow: hidden;
   cursor: pointer;
@@ -241,7 +241,7 @@ const tags = computed(() => (props.product.tagNames || []).slice(0, 2))
 .product-spec {
   margin-top: 4px;
   font-size: 12px;
-  color: #969799;
+  color: var(--text-3, #64748b);
 }
 
 .product-selling-point {
@@ -271,7 +271,7 @@ const tags = computed(() => (props.product.tagNames || []).slice(0, 2))
 }
 
 .product-price-placeholder {
-  color: #969799;
+  color: var(--text-3, #64748b);
   font-size: 13px;
   background: #f2f3f5;
   padding: 2px 8px;
@@ -279,7 +279,7 @@ const tags = computed(() => (props.product.tagNames || []).slice(0, 2))
 }
 
 .original-price {
-  color: #c8c9cc;
+  color: var(--text-4, #94a3b8);
   font-size: 12px;
   text-decoration: line-through;
 }
@@ -296,15 +296,15 @@ const tags = computed(() => (props.product.tagNames || []).slice(0, 2))
   flex-wrap: wrap;
   gap: 8px;
   font-size: 11px;
-  color: #969799;
+  color: var(--text-3, #64748b);
 
-  .meta-item--sales { color: #ff976a; }
+  .meta-item--sales { color: var(--warning-500, #f59e0b); }
 }
 
 .product-supplier {
   margin-top: 4px;
   font-size: 11px;
-  color: #969799;
+  color: var(--text-3, #64748b);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;

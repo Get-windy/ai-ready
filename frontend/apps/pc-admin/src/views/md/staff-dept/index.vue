@@ -1010,10 +1010,10 @@ onBeforeUnmount(() => window.removeEventListener('keydown', handleF8Key))
 
 <style scoped>
 /* 插槽内容的样式必须自备：布局组件的 scoped 样式不作用于注入的插槽内容 */
-.search-area { padding: 8px 16px; background: #fff; border-bottom: 1px solid #e8e8e8; flex-shrink: 0; }
+.search-area { padding: 8px 16px; background: var(--surface, #fff); border-bottom: 1px solid var(--border-subtle, #eef2f7); flex-shrink: 0; }
 .search-row { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
 .search-item { display: flex; align-items: center; gap: 6px; }
-.search-label { font-size: 13px; color: #666; white-space: nowrap; }
+.search-label { font-size: 13px; color: var(--text-2, #475569); white-space: nowrap; }
 /* 必须是 flex 纵向容器：表格根元素为 flex:1，父级非 flex 时表格高度会塌陷为 0 */
 .table-area { flex: 1; min-height: 0; overflow: hidden; display: flex; flex-direction: column; }
 
@@ -1027,7 +1027,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', handleF8Key))
 .staff-dept-tabs :deep(.ant-tabs-tabpane) { height: 100%; }
 /* 职员信息 Tab：查询区 + 表格 + 经典分页 的弹性纵向布局 */
 .staff-tab { height: 100%; display: flex; flex-direction: column; }
-.cell-link { color: #1890ff; cursor: pointer; }
+.cell-link { color: var(--brand-500, #2f6bff); cursor: pointer; }
 .cell-link:hover { text-decoration: underline; }
 
 /* 橙色新增按钮（资料模块统一） */

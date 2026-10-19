@@ -509,7 +509,7 @@ defineExpose({
 
 <style scoped>
 .enhanced-search {
-  background: #fff;
+  background: var(--surface, #fff);
   padding: 16px;
   border-radius: 4px;
   margin-bottom: 16px;
@@ -517,7 +517,7 @@ defineExpose({
 
 .advanced-search-collapse {
   margin-top: 16px;
-  background: #fafafa;
+  background: var(--surface-sunken, #f5f7fb);
 }
 
 .search-history {
@@ -530,7 +530,7 @@ defineExpose({
 }
 
 .history-tag:hover {
-  background-color: #e6f7ff;
+  background-color: var(--brand-50, #eef3ff);
   transform: translateY(-1px);
 }
 

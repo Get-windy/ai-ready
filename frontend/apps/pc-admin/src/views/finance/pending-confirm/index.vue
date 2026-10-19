@@ -670,7 +670,7 @@ onMounted(() => {
 <style scoped>
 .query-scheme-wrap { display: inline-flex; align-items: center; margin-right: 8px; }
 .quick-dates { flex-wrap: wrap; }
-.search-area { padding: 8px 16px; background: #fff; border-bottom: 1px solid #e8e8e8; flex-shrink: 0; }
+.search-area { padding: 8px 16px; background: var(--surface, #fff); border-bottom: 1px solid var(--border-subtle, #eef2f7); flex-shrink: 0; }
 .search-grid { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .search-field-item { display: flex; align-items: center; }
 .search-field-item :deep(.ant-input),

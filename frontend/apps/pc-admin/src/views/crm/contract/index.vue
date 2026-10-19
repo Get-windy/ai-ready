@@ -1529,8 +1529,8 @@ defineExpose({ handleQuery: fetchData })
 </script>
 
 <style scoped>
-.data-status { display: flex; align-items: center; gap: 8px; font-size: 12px; color: #666; }
-.update-time { color: #999; }
+.data-status { display: flex; align-items: center; gap: 8px; font-size: 12px; color: var(--text-2, #475569); }
+.update-time { color: var(--text-3, #64748b); }
 
 .search-area { padding: 0; }
 .search-grid { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
@@ -1538,7 +1538,7 @@ defineExpose({ handleQuery: fetchData })
 .search-item :deep(.ant-select) { min-width: 140px; }
 .search-item :deep(.ant-input-affix-wrapper) { width: 200px; }
 .search-actions { margin-left: auto; }
-.search-label { font-size: 13px; color: #666; white-space: nowrap; }
+.search-label { font-size: 13px; color: var(--text-2, #475569); white-space: nowrap; }
 
 /* 统计卡：置于表格面板内（CategoryListLayout 的 #table 插槽，flex 纵向堆叠） */
 .stat-strip {
@@ -1553,46 +1553,46 @@ defineExpose({ handleQuery: fetchData })
   flex-direction: column;
   gap: 2px;
   padding: 10px 12px;
-  border: 1px solid #e8e8e8;
+  border: 1px solid var(--border-subtle, #eef2f7);
   border-radius: 6px;
-  background: #fafafa;
+  background: var(--surface-sunken, #f5f7fb);
 }
-.stat-title { font-size: 13px; color: #666; }
-.stat-value { font-size: 20px; font-weight: 600; color: #303133; font-family: 'SFMono-Regular', Consolas, 'Liberation Mono', Menlo, monospace; }
-.stat-desc { font-size: 12px; color: #999; }
+.stat-title { font-size: 13px; color: var(--text-2, #475569); }
+.stat-value { font-size: 20px; font-weight: 600; color: var(--text-1, #0f172a); font-family: 'SFMono-Regular', Consolas, 'Liberation Mono', Menlo, monospace; }
+.stat-desc { font-size: 12px; color: var(--text-3, #64748b); }
 
 /* ⚠️ 必须是 flex 纵向容器：BillDetailTable 根元素为 flex:1，父级非 flex 时表格高度会塌陷为 0 */
 .table-area { flex: 1; min-height: 0; overflow: hidden; display: flex; flex-direction: column; }
 
 .contract-no { font-family: 'SFMono-Regular', Consolas, 'Liberation Mono', Menlo, monospace; font-weight: 500; }
-.amount-cell { font-family: 'SFMono-Regular', Consolas, 'Liberation Mono', Menlo, monospace; font-variant-numeric: tabular-nums; color: #f5222d; font-weight: 500; }
+.amount-cell { font-family: 'SFMono-Regular', Consolas, 'Liberation Mono', Menlo, monospace; font-variant-numeric: tabular-nums; color: var(--danger-500, #e5484d); font-weight: 500; }
 
 .table-empty { display: flex; flex-direction: column; align-items: center; padding: 48px 0; }
 .table-empty-icon { font-size: 48px; color: #d9d9d9; }
-.table-empty-text { color: #999; margin-top: 12px; }
+.table-empty-text { color: var(--text-3, #64748b); margin-top: 12px; }
 
-.detail-note { margin-top: 12px; font-size: 13px; color: #666; }
-.sign-tip { margin: 0; font-size: 12px; color: #999; line-height: 1.6; }
+.detail-note { margin-top: 12px; font-size: 13px; color: var(--text-2, #475569); }
+.sign-tip { margin: 0; font-size: 12px; color: var(--text-3, #64748b); line-height: 1.6; }
 
 /* 橙色新增按钮（CRM 模块统一） */
 .btn-add { background: #ff6b35 !important; border-color: #ff6b35 !important; }
 .btn-add:hover { background: #e55a2b !important; border-color: #e55a2b !important; }
 
 /* ── 快捷键提示 ──────────────────────── */
-.shortcut-hints { display: inline-flex; align-items: center; gap: 4px; font-size: 12px; color: #909399; user-select: none; }
-.shortcut-hint { display: inline-flex; align-items: center; gap: 2px; padding: 1px 4px; border-radius: 3px; background: #f5f7fa; }
+.shortcut-hints { display: inline-flex; align-items: center; gap: 4px; font-size: 12px; color: var(--text-3, #64748b); user-select: none; }
+.shortcut-hint { display: inline-flex; align-items: center; gap: 2px; padding: 1px 4px; border-radius: 3px; background: var(--surface-sunken, #f5f7fb); }
 .shortcut-hint kbd {
   display: inline-flex; align-items: center; justify-content: center;
   min-width: 18px; height: 18px; padding: 0 3px;
   font-family: 'SFMono-Regular', Consolas, 'Liberation Mono', Menlo, monospace;
-  font-size: 11px; color: #606266; background: #fff;
+  font-size: 11px; color: #606266; background: var(--surface, #fff);
   border: 1px solid #d0d5dd; border-radius: 3px; box-shadow: 0 1px 0 #d0d5dd; line-height: 18px;
 }
 
 /* ── 自动刷新倒计时徽章 ──────────────────── */
 .auto-refresh-badge {
   display: inline-flex; align-items: center; gap: 4px; font-size: 12px;
-  color: #909399; padding: 2px 8px; border-radius: 4px; background: #f5f7fa; user-select: none;
+  color: var(--text-3, #64748b); padding: 2px 8px; border-radius: 4px; background: var(--surface-sunken, #f5f7fb); user-select: none;
 }
 
 /* ── 紧凑尺寸覆盖：28px 输入框 ── */

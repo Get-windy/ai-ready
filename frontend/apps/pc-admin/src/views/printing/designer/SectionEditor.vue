@@ -629,7 +629,7 @@ function moveAt(list: any[], idx: number, dir: number) {
 .block-hint {
   margin-left: 8px;
   font-size: 12px;
-  color: #999;
+  color: var(--text-3, #64748b);
 }
 
 .entry-list {
@@ -641,7 +641,7 @@ function moveAt(list: any[], idx: number, dir: number) {
 .entry-list-head,
 .entry-list-foot {
   font-size: 12px;
-  color: #999;
+  color: var(--text-3, #64748b);
 }
 
 .entry-row {
@@ -650,9 +650,9 @@ function moveAt(list: any[], idx: number, dir: number) {
   flex-wrap: wrap;
   gap: 6px;
   padding: 4px 6px;
-  border: 1px solid #f0f0f0;
+  border: 1px solid var(--border-subtle, #eef2f7);
   border-radius: 4px;
-  background: #fafafa;
+  background: var(--surface-sunken, #f5f7fb);
   cursor: pointer;
 }
 
@@ -661,8 +661,8 @@ function moveAt(list: any[], idx: number, dir: number) {
 }
 
 .entry-row.active {
-  border-color: #1890ff;
-  background: #e6f7ff;
+  border-color: var(--brand-500, #2f6bff);
+  background: var(--brand-50, #eef3ff);
 }
 
 .entry-type {

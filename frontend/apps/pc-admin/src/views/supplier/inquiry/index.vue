@@ -613,7 +613,7 @@ const handleBack = () => {
 }
 
 .table-empty-text {
-  color: #999;
+  color: var(--text-3, #64748b);
   margin-top: 12px;
 }
 
@@ -631,7 +631,7 @@ const handleBack = () => {
 }
 
 .inquiry-header__back {
-  color: #303133;
+  color: var(--text-1, #0f172a);
   font-size: 16px;
   padding: 0 4px;
 }
@@ -644,13 +644,13 @@ const handleBack = () => {
 
 .inquiry-header__breadcrumb {
   font-size: 12px;
-  color: #999;
+  color: var(--text-3, #64748b);
 }
 
 .inquiry-header__title {
   font-size: 18px;
   font-weight: 600;
-  color: #303133;
+  color: var(--text-1, #0f172a);
   margin: 0;
 }
 
@@ -665,7 +665,7 @@ const handleBack = () => {
   align-items: center;
   gap: 4px;
   font-size: 12px;
-  color: #52c41a;
+  color: var(--success-500, #16a34a);
   white-space: nowrap;
 }
 
@@ -677,7 +677,7 @@ const handleBack = () => {
 
 .update-time {
   font-size: 12px;
-  color: #999;
+  color: var(--text-3, #64748b);
   white-space: nowrap;
 }
 
@@ -706,12 +706,12 @@ const handleBack = () => {
   font-size: 20px;
   font-weight: 600;
   font-family: 'SFMono-Regular', Consolas, 'Liberation Mono', Menlo, monospace;
-  color: #333;
+  color: var(--text-1, #0f172a);
 }
 
 .stat-card-label {
   font-size: 12px;
-  color: #666;
+  color: var(--text-2, #475569);
   margin-top: 4px;
 }
 
@@ -748,7 +748,7 @@ const handleBack = () => {
   align-items: center;
   gap: 4px;
   font-size: 12px;
-  color: #909399;
+  color: var(--text-3, #64748b);
   user-select: none;
 }
 .shortcut-hint {
@@ -757,7 +757,7 @@ const handleBack = () => {
   gap: 2px;
   padding: 1px 4px;
   border-radius: 3px;
-  background: #f5f7fa;
+  background: var(--surface-sunken, #f5f7fb);
 }
 .shortcut-hint kbd {
   display: inline-flex;
@@ -769,7 +769,7 @@ const handleBack = () => {
   font-family: 'SFMono-Regular', Consolas, 'Liberation Mono', Menlo, monospace;
   font-size: 11px;
   color: #606266;
-  background: #fff;
+  background: var(--surface, #fff);
   border: 1px solid #d0d5dd;
   border-radius: 3px;
   box-shadow: 0 1px 0 #d0d5dd;
@@ -794,7 +794,7 @@ const handleBack = () => {
 
 /* ── vxe-table 表头边框 ──────────────────────── */
 :deep(.vxe-table--header-border) {
-  border-bottom: 2px solid #e8e8e8 !important;
+  border-bottom: 2px solid var(--border-subtle, #eef2f7) !important;
 }
 
 /* ── 空状态容器 ──────────────────────── */

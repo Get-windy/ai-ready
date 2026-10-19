@@ -397,9 +397,9 @@ onMounted(() => {
 }
 
 .column-list {
-  border: 1px solid #e8e8e8;
+  border: 1px solid var(--border-subtle, #eef2f7);
   border-radius: 6px;
-  background: #fff;
+  background: var(--surface, #fff);
   padding: 12px;
 }
 
@@ -407,16 +407,16 @@ onMounted(() => {
   display: flex;
   align-items: center;
   padding: 8px 12px;
-  border: 1px solid #f0f0f0;
+  border: 1px solid var(--border-subtle, #eef2f7);
   border-radius: 4px;
   margin-bottom: 6px;
-  background: #fafafa;
+  background: var(--surface-sunken, #f5f7fb);
   transition: all 0.2s;
 }
 
 .column-item:hover {
-  background: #f5f7fa;
-  border-color: #d9d9d9;
+  background: var(--surface-sunken, #f5f7fb);
+  border-color: var(--border-default, #e2e8f0);
 }
 
 .column-item-content {
@@ -428,20 +428,20 @@ onMounted(() => {
 }
 
 .column-item.locked-column {
-  background: #e6f7ff;
+  background: var(--brand-50, #eef3ff);
   border-color: #91d5ff;
 }
 
 .drag-handle {
   cursor: move;
   padding: 4px;
-  color: #bfbfbf;
+  color: var(--text-4, #94a3b8);
   font-size: 14px;
   user-select: none;
 }
 
 .drag-handle:hover {
-  color: #1890ff;
+  color: var(--brand-500, #2f6bff);
 }
 
 .column-title {
@@ -463,11 +463,11 @@ onMounted(() => {
 
 .control-label {
   font-size: 12px;
-  color: #8c8c8c;
+  color: var(--text-3, #64748b);
 }
 
 .locked-indicator {
-  color: #1890ff;
+  color: var(--brand-500, #2f6bff);
   font-size: 14px;
 }
 
@@ -481,14 +481,14 @@ onMounted(() => {
 }
 
 .drag-chosen {
-  background: #e6f7ff;
+  background: var(--brand-50, #eef3ff);
   border-color: #91d5ff;
 }
 
 .column-management {
-  border: 1px solid #e8e8e8;
+  border: 1px solid var(--border-subtle, #eef2f7);
   border-radius: 6px;
-  background: #fff;
+  background: var(--surface, #fff);
   padding: 16px;
 }
 
@@ -516,15 +516,15 @@ onMounted(() => {
   align-items: center;
   justify-content: space-between;
   padding: 10px 12px;
-  border: 1px solid #e8e8e8;
+  border: 1px solid var(--border-subtle, #eef2f7);
   border-radius: 4px;
   cursor: pointer;
   transition: all 0.2s;
-  background: #fafafa;
+  background: var(--surface-sunken, #f5f7fb);
 }
 
 .available-column-item:hover {
-  background: #e6f7ff;
+  background: var(--brand-50, #eef3ff);
   border-color: #91d5ff;
   transform: translateY(-1px);
 }
@@ -535,14 +535,14 @@ onMounted(() => {
 }
 
 .add-icon {
-  color: #52c41a;
+  color: var(--success-500, #16a34a);
   font-size: 16px;
 }
 
 .no-available-columns {
   text-align: center;
   padding: 20px;
-  color: #8c8c8c;
+  color: var(--text-3, #64748b);
   font-style: italic;
 }
 

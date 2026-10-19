@@ -1730,11 +1730,11 @@ watch(() => filteredItems.value.length, (len) => {
 </script>
 
 <style scoped>
-.search-area { padding: 8px 16px; background: #fff; border-bottom: 1px solid #e8e8e8; flex-shrink: 0; }
+.search-area { padding: 8px 16px; background: var(--surface, #fff); border-bottom: 1px solid var(--border-subtle, #eef2f7); flex-shrink: 0; }
 .search-grid { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
 .search-item { display: flex; align-items: center; gap: 6px; }
 .search-actions { margin-left: auto; }
-.search-label { font-size: 13px; color: #666; white-space: nowrap; }
+.search-label { font-size: 13px; color: var(--text-2, #475569); white-space: nowrap; }
 
 /* ⚠️ 必须是 flex 纵向容器：BillDetailTable 根元素为 flex:1，父级非 flex/无确定高度时表格高度会塌陷为 0 */
 .table-area { flex: 1; min-height: 0; overflow: hidden; display: flex; flex-direction: column; }
@@ -1744,22 +1744,22 @@ watch(() => filteredItems.value.length, (len) => {
 /* 明细区给确定高度：让 BillDetailTable 的 flex:1 有可分配空间（不传 :max-height） */
 .items-wrap { height: 360px; display: flex; flex-direction: column; }
 
-.doc-no { font-size: 13px; color: #303133; }
+.doc-no { font-size: 13px; color: var(--text-1, #0f172a); }
 .mono {
   font-family: 'SFMono-Regular', Consolas, 'Liberation Mono', Menlo, 'Courier New', monospace;
   font-variant-numeric: tabular-nums;
 }
-.amount-red { color: #f5222d; font-weight: 500; }
+.amount-red { color: var(--danger-500, #e5484d); font-weight: 500; }
 
 .summary-item { display: flex; flex-direction: column; align-items: center; gap: 4px; }
-.summary-label { font-size: 13px; color: #666; }
+.summary-label { font-size: 13px; color: var(--text-2, #475569); }
 .summary-value {
   font-size: 18px;
   font-weight: 600;
-  color: #303133;
+  color: var(--text-1, #0f172a);
   font-family: 'SFMono-Regular', Consolas, 'Liberation Mono', Menlo, 'Courier New', monospace;
 }
-.summary-item.total .summary-value { color: #f5222d; }
+.summary-item.total .summary-value { color: var(--danger-500, #e5484d); }
 
 .shortcut-hint {
   display: inline-flex;
@@ -1767,7 +1767,7 @@ watch(() => filteredItems.value.length, (len) => {
   margin-left: 4px;
   padding: 1px 4px;
   border-radius: 3px;
-  background: #f5f7fa;
+  background: var(--surface-sunken, #f5f7fb);
   font-size: 11px;
 }
 

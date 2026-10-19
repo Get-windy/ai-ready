@@ -2018,22 +2018,22 @@ defineExpose({ handleQuery: fetchData })
 
 <style scoped>
 /* 查询区（插槽内容样式必须自备：scoped 不作用于布局组件内的插槽内容） */
-.search-area { padding: 8px 16px; background: #fff; border-bottom: 1px solid #e8e8e8; flex-shrink: 0; }
+.search-area { padding: 8px 16px; background: var(--surface, #fff); border-bottom: 1px solid var(--border-subtle, #eef2f7); flex-shrink: 0; }
 .search-grid { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
 .search-item { display: flex; align-items: center; gap: 6px; }
 .search-item :deep(.ant-select) { min-width: 150px; }
 .search-item :deep(.ant-input-affix-wrapper) { width: 180px; }
 .search-actions { margin-left: auto; }
-.search-label { font-size: 13px; color: #666; white-space: nowrap; }
+.search-label { font-size: 13px; color: var(--text-2, #475569); white-space: nowrap; }
 
 /* ⚠️ 必须是 flex 纵向容器：BillDetailTable 根元素为 flex:1，父级非 flex 时表格高度会塌陷为 0 */
 .table-area { flex: 1; min-height: 0; overflow: hidden; display: flex; flex-direction: column; }
 
-.update-time { font-size: 12px; color: #999; }
+.update-time { font-size: 12px; color: var(--text-3, #64748b); }
 .auto-refresh-badge {
   display: inline-flex; align-items: center; gap: 4px;
-  font-size: 12px; color: #909399; padding: 2px 8px; border-radius: 4px;
-  background: #f5f7fa; user-select: none;
+  font-size: 12px; color: var(--text-3, #64748b); padding: 2px 8px; border-radius: 4px;
+  background: var(--surface-sunken, #f5f7fb); user-select: none;
 }
 
 /* 橙色新增按钮（CRM 模块统一） */
@@ -2041,44 +2041,44 @@ defineExpose({ handleQuery: fetchData })
 .btn-add:hover { background: #e55a2b !important; border-color: #e55a2b !important; }
 
 /* ── 管道看板 ── */
-.pipeline-container { flex: 1; min-height: 0; display: flex; gap: 16px; overflow-x: auto; padding: 16px; background: #f5f5f5; }
+.pipeline-container { flex: 1; min-height: 0; display: flex; gap: 16px; overflow-x: auto; padding: 16px; background: var(--surface-sunken, #f5f7fb); }
 .pipeline-stage {
   min-width: 280px; width: 280px; display: flex; flex-direction: column;
-  background: #fff; border-radius: 8px; padding: 12px; box-shadow: 0 1px 4px rgba(0, 0, 0, 0.08);
+  background: var(--surface, #fff); border-radius: 8px; padding: 12px; box-shadow: 0 1px 4px rgba(0, 0, 0, 0.08);
 }
 .stage-header {
   display: flex; justify-content: space-between; align-items: center;
   padding-bottom: 12px; border-bottom: 2px solid; margin-bottom: 12px; flex-shrink: 0;
 }
-.stage-name { font-size: 14px; font-weight: 600; color: #303133; }
-.stage-amount { font-size: 12px; color: #1890ff; font-weight: 500; }
+.stage-name { font-size: 14px; font-weight: 600; color: var(--text-1, #0f172a); }
+.stage-amount { font-size: 12px; color: var(--brand-500, #2f6bff); font-weight: 500; }
 .stage-cards { flex: 1; min-height: 0; overflow-y: auto; }
 .opportunity-card {
-  background: #fafafa; border-radius: 6px; padding: 12px; margin-bottom: 12px;
-  cursor: pointer; border: 1px solid #e8e8e8; transition: all 0.2s;
+  background: var(--surface-sunken, #f5f7fb); border-radius: 6px; padding: 12px; margin-bottom: 12px;
+  cursor: pointer; border: 1px solid var(--border-subtle, #eef2f7); transition: all 0.2s;
 }
-.opportunity-card:hover { border-color: #1890ff; box-shadow: 0 2px 8px rgba(24, 144, 255, 0.2); background: #fff; }
+.opportunity-card:hover { border-color: var(--brand-500, #2f6bff); box-shadow: 0 2px 8px rgba(24, 144, 255, 0.2); background: var(--surface, #fff); }
 .card-header { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
-.card-title { font-size: 14px; font-weight: 500; color: #303133; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.card-title { font-size: 14px; font-weight: 500; color: var(--text-1, #0f172a); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .card-body { margin-top: 8px; }
 .card-row { display: flex; align-items: center; gap: 4px; margin-top: 6px; font-size: 12px; }
-.card-row .label { color: #909399; display: flex; align-items: center; gap: 4px; }
+.card-row .label { color: var(--text-3, #64748b); display: flex; align-items: center; gap: 4px; }
 .card-row .value { color: #606266; }
-.card-row .amount { color: #f5222d; font-weight: 500; }
+.card-row .amount { color: var(--danger-500, #e5484d); font-weight: 500; }
 .card-footer {
   display: flex; justify-content: space-between; align-items: center;
-  margin-top: 12px; padding-top: 8px; border-top: 1px solid #f0f0f0;
+  margin-top: 12px; padding-top: 8px; border-top: 1px solid var(--border-subtle, #eef2f7);
 }
-.close-date { font-size: 12px; color: #999; }
+.close-date { font-size: 12px; color: var(--text-3, #64748b); }
 .card-actions { display: flex; gap: 8px; }
-.empty-stage { display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 40px 20px; color: #999; font-size: 12px; }
+.empty-stage { display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 40px 20px; color: var(--text-3, #64748b); font-size: 12px; }
 .empty-icon { font-size: 32px; margin-bottom: 8px; }
 
 /* ── 统计视图 ── */
 .statistics-area { flex: 1; min-height: 0; overflow-y: auto; padding: 16px; }
 .stats-cards { margin-bottom: 16px; }
 .stat-card {
-  display: flex; align-items: center; padding: 16px; background: #fff;
+  display: flex; align-items: center; padding: 16px; background: var(--surface, #fff);
   border-radius: 8px; box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08); transition: all 0.3s;
 }
 .stat-card:hover { box-shadow: 0 4px 12px rgba(0, 0, 0, 0.12); transform: translateY(-2px); }
@@ -2091,13 +2091,13 @@ defineExpose({ handleQuery: fetchData })
   justify-content: center; color: #fff; font-size: 24px; margin-right: 16px; flex-shrink: 0;
 }
 .stat-content { flex: 1; min-width: 0; }
-.stat-title { font-size: 14px; color: #666; margin-bottom: 4px; }
+.stat-title { font-size: 14px; color: var(--text-2, #475569); margin-bottom: 4px; }
 .stat-value {
-  font-size: 24px; font-weight: 600; color: #303133;
+  font-size: 24px; font-weight: 600; color: var(--text-1, #0f172a);
   font-family: 'SFMono-Regular', Consolas, 'Liberation Mono', Menlo, 'Courier New', monospace;
 }
-.stat-desc { font-size: 12px; color: #999; margin-top: 4px; }
-.stat-desc.positive { color: #52c41a; }
+.stat-desc { font-size: 12px; color: var(--text-3, #64748b); margin-top: 4px; }
+.stat-desc.positive { color: var(--success-500, #16a34a); }
 .chart-container { height: 300px; }
 /* 定高 flex 容器：卡片内嵌 BillDetailTable 时驱动其 flex 高度链 */
 .stage-stats-wrap { height: 250px; display: flex; flex-direction: column; }
@@ -2106,15 +2106,15 @@ defineExpose({ handleQuery: fetchData })
 .opp-name { font-weight: 500; }
 .amount-cell {
   font-family: 'SFMono-Regular', Consolas, 'Liberation Mono', Menlo, 'Courier New', monospace;
-  font-variant-numeric: tabular-nums; color: #f5222d; font-weight: 500;
+  font-variant-numeric: tabular-nums; color: var(--danger-500, #e5484d); font-weight: 500;
 }
-.timeline-content .timeline-title { font-size: 14px; font-weight: 500; color: #303133; }
+.timeline-content .timeline-title { font-size: 14px; font-weight: 500; color: var(--text-1, #0f172a); }
 .timeline-content .timeline-desc { font-size: 12px; color: #606266; margin-top: 4px; }
-.timeline-content .timeline-time { font-size: 12px; color: #909399; margin-top: 4px; }
+.timeline-content .timeline-time { font-size: 12px; color: var(--text-3, #64748b); margin-top: 4px; }
 
 .table-empty { display: flex; flex-direction: column; align-items: center; padding: 48px 0; }
 .table-empty-icon { font-size: 48px; color: #d9d9d9; }
-.table-empty-text { color: #999; margin-top: 12px; }
+.table-empty-text { color: var(--text-3, #64748b); margin-top: 12px; }
 
 .action-more-btn { padding: 0 4px; }
 

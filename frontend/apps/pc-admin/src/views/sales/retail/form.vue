@@ -2389,14 +2389,14 @@ onUnmounted(() => {
   align-items: center;
   gap: 8px;
   padding: 6px 0;
-  background: #fafafa;
-  border: 1px solid #e8e8e8;
+  background: var(--surface-sunken, #f5f7fb);
+  border: 1px solid var(--border-subtle, #eef2f7);
   border-bottom: none;
   padding-left: 12px;
 }
 .search-label {
   font-size: 13px;
-  color: #595959;
+  color: var(--text-2, #475569);
   white-space: nowrap;
   font-weight: 500;
 }
@@ -2406,12 +2406,12 @@ onUnmounted(() => {
 
 /* ═══ 操作按钮 ═══ */
 .action-add-btn {
-  color: #1890ff;
+  color: var(--brand-500, #2f6bff);
   padding: 0;
   font-size: 14px;
 }
 .action-del-btn {
-  color: #ff4d4f;
+  color: var(--danger-500, #e5484d);
   padding: 0;
   font-size: 14px;
 }
@@ -2434,17 +2434,17 @@ onUnmounted(() => {
   margin-bottom: 6px;
 }
 .ext-field { display: flex; align-items: center; gap: 6px; min-width: 0; }
-.ext-label { font-size: 12px; color: #595959; white-space: nowrap; }
+.ext-label { font-size: 12px; color: var(--text-2, #475569); white-space: nowrap; }
 .ext-field :deep(.ant-input), .ext-field :deep(.ant-input-number) { flex: 1; min-width: 0; }
 
 /* ═══ 配置弹窗 ═══ */
-.config-hint { font-size: 12px; color: #8c8c8c; margin: 0 0 8px; }
+.config-hint { font-size: 12px; color: var(--text-3, #64748b); margin: 0 0 8px; }
 
 .retail-payment-panel {
   width: 320px;
   flex-shrink: 0;
   background: #fafbfc;
-  border: 1px solid #e8e8e8;
+  border: 1px solid var(--border-subtle, #eef2f7);
   border-radius: 6px;
   padding: 12px;
 }
@@ -2464,7 +2464,7 @@ onUnmounted(() => {
 }
 .discount-label {
   font-size: 12px;
-  color: #595959;
+  color: var(--text-2, #475569);
   white-space: nowrap;
 }
 .discount-value {
@@ -2496,11 +2496,11 @@ onUnmounted(() => {
 .promo-picker-section {
   font-size: 13px;
   font-weight: 500;
-  color: #595959;
+  color: var(--text-2, #475569);
   margin: 12px 0 8px;
 }
 .promo-picker-item {
-  border: 1px solid #f0f0f0;
+  border: 1px solid var(--border-subtle, #eef2f7);
   border-radius: 6px;
   padding: 8px 10px;
   margin-bottom: 8px;
@@ -2511,12 +2511,12 @@ onUnmounted(() => {
   border-color: #91caff;
 }
 .promo-picker-item--selected {
-  border-color: #52c41a;
+  border-color: var(--success-500, #16a34a);
   background: #f6ffed;
 }
 .promo-picker-item--disabled {
   cursor: not-allowed;
-  background: #fafafa;
+  background: var(--surface-sunken, #f5f7fb);
   opacity: 0.75;
 }
 .promo-picker-main {
@@ -2535,7 +2535,7 @@ onUnmounted(() => {
 }
 .promo-picker-source {
   font-size: 12px;
-  color: #8c8c8c;
+  color: var(--text-3, #64748b);
   margin-top: 4px;
 }
 
@@ -2548,7 +2548,7 @@ onUnmounted(() => {
 }
 .remark-label {
   font-size: 12px;
-  color: #595959;
+  color: var(--text-2, #475569);
   white-space: nowrap;
   min-width: 60px;
 }
@@ -2563,11 +2563,11 @@ onUnmounted(() => {
   gap: 16px;
   padding: 6px 0;
   font-size: 12px;
-  color: #8c8c8c;
-  border-top: 1px solid #f0f0f0;
+  color: var(--text-3, #64748b);
+  border-top: 1px solid var(--border-subtle, #eef2f7);
 }
 .doc-info-link {
-  color: #1890ff;
+  color: var(--brand-500, #2f6bff);
   font-size: 12px;
 }
 
@@ -2617,26 +2617,26 @@ onUnmounted(() => {
   background: #fa8c16;
 }
 .pay-btn-card {
-  background: #faad14;
+  background: var(--warning-500, #f59e0b);
 }
 .pay-btn-prepaid {
-  background: #1890ff;
+  background: var(--brand-500, #2f6bff);
 }
 .pay-btn-transfer-green {
-  background: #52c41a;
+  background: var(--success-500, #16a34a);
 }
 .pay-btn-alipay {
   background: #1677ff;
 }
 .pay-btn-wechat {
-  background: #07c160;
+  background: var(--success-500, #16a34a);
 }
 .combined-payment-label {
   display: flex;
   align-items: center;
   gap: 4px;
   font-size: 12px;
-  color: #595959;
+  color: var(--text-2, #475569);
   margin-left: 4px;
   cursor: pointer;
 }
@@ -2644,7 +2644,7 @@ onUnmounted(() => {
 /* ══ 收款明细 ═══ */
 .payment-details {
   margin-top: 8px;
-  border-top: 1px solid #e8e8e8;
+  border-top: 1px solid var(--border-subtle, #eef2f7);
   padding-top: 8px;
 }
 .payment-detail-row {
@@ -2655,7 +2655,7 @@ onUnmounted(() => {
   font-size: 12px;
 }
 .payment-detail-label {
-  color: #8c8c8c;
+  color: var(--text-3, #64748b);
   min-width: 60px;
 }
 .payment-detail-value {
@@ -2671,7 +2671,7 @@ onUnmounted(() => {
 }
 .payment-input-label {
   font-size: 11px;
-  color: #8c8c8c;
+  color: var(--text-3, #64748b);
 }
 .payment-input-value {
   font-size: 12px;
@@ -2679,22 +2679,22 @@ onUnmounted(() => {
 }
 .payment-input-unit {
   font-size: 11px;
-  color: #8c8c8c;
+  color: var(--text-3, #64748b);
 }
 
 /* ═══ 辅助样式 ══ */
 .text-red {
-  color: #ff4d4f !important;
+  color: var(--danger-500, #e5484d) !important;
 }
 .member-selected {
-  background: #e6f7ff;
+  background: var(--brand-50, #eef3ff);
 }
 
 /* ══ POS 按钮样式（header 第一个按钮）═══════ */
 :deep(.bill-header .header-right .ant-btn:first-child) {
-  background: #ff4d4f !important;
+  background: var(--danger-500, #e5484d) !important;
   color: #fff !important;
-  border-color: #ff4d4f !important;
+  border-color: var(--danger-500, #e5484d) !important;
   font-weight: 600;
 }
 
@@ -2736,7 +2736,7 @@ onUnmounted(() => {
   display: flex;
   align-items: center;
   gap: 6px;
-  background: #ff4d4f;
+  background: var(--danger-500, #e5484d);
   color: #fff;
   border: none;
   border-radius: 4px;
@@ -2787,7 +2787,7 @@ onUnmounted(() => {
 }
 
 .pos-shortcut-f2 {
-  background: #52c41a;
+  background: var(--success-500, #16a34a);
   color: #fff;
 }
 
@@ -2806,7 +2806,7 @@ onUnmounted(() => {
 
 .pos-table thead th {
   background: #2d2d2d;
-  color: #ccc;
+  color: var(--text-4, #94a3b8);
   font-weight: 600;
   font-size: 13px;
   padding: 8px 6px;
@@ -2890,7 +2890,7 @@ onUnmounted(() => {
   padding: 6px 8px;
   border-bottom: 1px solid #3a3a3a;
   font-size: 13px;
-  color: #ccc;
+  color: var(--text-4, #94a3b8);
 }
 
 .pos-td-action {
@@ -2917,12 +2917,12 @@ onUnmounted(() => {
 }
 
 .pos-action-add {
-  background: #52c41a;
+  background: var(--success-500, #16a34a);
   color: #fff;
 }
 
 .pos-action-del {
-  background: #ff4d4f;
+  background: var(--danger-500, #e5484d);
   color: #fff;
 }
 
@@ -2937,7 +2937,7 @@ onUnmounted(() => {
 }
 
 .pos-empty-cell {
-  color: #666;
+  color: var(--text-2, #475569);
   font-style: italic;
   cursor: pointer;
 }
@@ -3036,7 +3036,7 @@ onUnmounted(() => {
 }
 
 .pos-info-placeholder {
-  color: #666;
+  color: var(--text-2, #475569);
   font-style: italic;
 }
 
@@ -3091,7 +3091,7 @@ onUnmounted(() => {
 }
 
 .pos-btn-hold {
-  background: #faad14;
+  background: var(--warning-500, #f59e0b);
   color: #fff;
 }
 
@@ -3140,7 +3140,7 @@ onUnmounted(() => {
 }
 .simple-amount-label {
   font-size: 14px;
-  color: #595959;
+  color: var(--text-2, #475569);
   font-weight: 500;
 }
 .simple-amount-value {
@@ -3149,7 +3149,7 @@ onUnmounted(() => {
   margin-left: 4px;
 }
 .text-red {
-  color: #ff4d4f;
+  color: var(--danger-500, #e5484d);
 }
 
 /* ═══ POS 快捷键面板 ═══ */
@@ -3163,7 +3163,7 @@ onUnmounted(() => {
   align-items: center;
   gap: 16px;
   padding: 8px 12px;
-  background: #fafafa;
+  background: var(--surface-sunken, #f5f7fb);
   border-radius: 4px;
   transition: background 0.2s;
 }
@@ -3184,7 +3184,7 @@ onUnmounted(() => {
 }
 .pos-shortcut-desc {
   font-size: 14px;
-  color: #595959;
+  color: var(--text-2, #475569);
 }
 :deep(.pos-shortcut-modal .ant-modal-header) {
   background: #2d2d2d;
@@ -3237,7 +3237,7 @@ onUnmounted(() => {
   padding: 8px 12px;
   border-bottom: 1px solid #3a3a3a;
   font-size: 13px;
-  color: #ccc;
+  color: var(--text-4, #94a3b8);
   cursor: pointer;
   transition: background 0.15s;
 }

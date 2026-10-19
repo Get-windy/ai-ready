@@ -769,7 +769,7 @@ onUnmounted(() => {
 .purchase-contract-header__breadcrumb {
   display: block;
   font-size: 12px;
-  color: #8c8c8c;
+  color: var(--text-3, #64748b);
   margin-bottom: 4px;
 }
 .purchase-contract-header__title {
@@ -783,32 +783,32 @@ onUnmounted(() => {
   align-items: center;
   gap: 4px;
   padding: 2px 8px;
-  background: #e6f7ff;
+  background: var(--brand-50, #eef3ff);
   border: 1px solid #91d5ff;
   border-radius: 10px;
   font-size: 12px;
-  color: #1890ff;
+  color: var(--brand-500, #2f6bff);
 }
 .data-status {
   display: inline-flex;
   align-items: center;
   gap: 6px;
   font-size: 12px;
-  color: #595959;
+  color: var(--text-2, #475569);
 }
 .update-time {
-  color: #8c8c8c;
+  color: var(--text-3, #64748b);
 }
 .shortcut-hints {
   display: inline-flex;
   gap: 8px;
   font-size: 12px;
-  color: #8c8c8c;
+  color: var(--text-3, #64748b);
 }
 .shortcut-hint kbd {
   padding: 1px 4px;
-  background: #fafafa;
-  border: 1px solid #d9d9d9;
+  background: var(--surface-sunken, #f5f7fb);
+  border: 1px solid var(--border-default, #e2e8f0);
   border-radius: 3px;
   font-family: monospace;
   font-size: 11px;
@@ -818,7 +818,7 @@ onUnmounted(() => {
   display: flex;
   align-items: center;
   padding: 12px;
-  background: #fafafa;
+  background: var(--surface-sunken, #f5f7fb);
   border-radius: 6px;
   transition: all 0.3s;
 }
@@ -843,7 +843,7 @@ onUnmounted(() => {
 }
 .summary-title {
   font-size: 13px;
-  color: #595959;
+  color: var(--text-2, #475569);
   margin-bottom: 4px;
 }
 .summary-value {
@@ -852,10 +852,10 @@ onUnmounted(() => {
   color: #262626;
 }
 .summary-value.warning {
-  color: #faad14;
+  color: var(--warning-500, #f59e0b);
 }
 .summary-value.success {
-  color: #52c41a;
+  color: var(--success-500, #16a34a);
 }
 
 .table-empty {
@@ -867,11 +867,11 @@ onUnmounted(() => {
 }
 .table-empty-icon {
   font-size: 48px;
-  color: #faad14;
+  color: var(--warning-500, #f59e0b);
   margin-bottom: 12px;
 }
 .table-empty-text {
-  color: #595959;
+  color: var(--text-2, #475569);
   font-size: 14px;
   margin-bottom: 16px;
 }

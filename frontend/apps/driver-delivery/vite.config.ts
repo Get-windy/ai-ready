@@ -16,6 +16,7 @@ export default defineConfig({
       '@': resolve(__dirname, 'src'),
       '@ai-ready/components': resolve(__dirname, '../../packages/components/src'),
       '@ai-ready/utils': resolve(__dirname, '../../packages/utils/src'),
+      '@ai-ready/styles': resolve(__dirname, '../../packages/styles/src'),
     }
   },
   server: {

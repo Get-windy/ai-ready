@@ -977,7 +977,7 @@ defineExpose({ refreshAll })
 
 <style scoped>
 /* ── 查询区：横向自适应网格（禁止纵向单列） ── */
-.search-area { padding: 8px 16px; background: #fff; border-bottom: 1px solid #e8e8e8; flex-shrink: 0; }
+.search-area { padding: 8px 16px; background: var(--surface, #fff); border-bottom: 1px solid var(--border-subtle, #eef2f7); flex-shrink: 0; }
 .search-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 8px 12px; }
 .search-field-item { min-width: 150px; }
 .search-range { grid-column: span 2; }
@@ -1003,9 +1003,9 @@ defineExpose({ refreshAll })
   font-size: 20px;
   font-weight: 600;
   font-family: 'SFMono-Regular', Consolas, 'Liberation Mono', Menlo, monospace;
-  color: #333;
+  color: var(--text-1, #0f172a);
 }
-.stat-card-label { font-size: 12px; color: #666; margin-top: 4px; }
+.stat-card-label { font-size: 12px; color: var(--text-2, #475569); margin-top: 4px; }
 .stat-card-icon { font-size: 28px; color: rgba(0, 0, 0, 0.15); }
 
 /* ⚠️ 必须是 flex 纵向容器：BillTableList 根元素为 flex:1，父级非 flex 时表格高度会塌陷 */
@@ -1017,24 +1017,24 @@ defineExpose({ refreshAll })
   align-items: center;
   gap: 4px;
   font-size: 12px;
-  color: #909399;
+  color: var(--text-3, #64748b);
   padding: 2px 8px;
   border-radius: 4px;
-  background: #f5f7fa;
+  background: var(--surface-sunken, #f5f7fb);
   user-select: none;
 }
-.update-time { font-size: 12px; color: #999; }
+.update-time { font-size: 12px; color: var(--text-3, #64748b); }
 
 /* ── 详情抽屉 ── */
 .detail-block { margin-top: 20px; }
-.detail-block-title { font-size: 14px; font-weight: 600; color: #303133; margin-bottom: 12px; }
+.detail-block-title { font-size: 14px; font-weight: 600; color: var(--text-1, #0f172a); margin-bottom: 12px; }
 .record-line { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
-.record-node { font-weight: 600; color: #303133; }
+.record-node { font-weight: 600; color: var(--text-1, #0f172a); }
 .record-approver { color: #606266; }
-.record-time { color: #999; font-size: 12px; }
+.record-time { color: var(--text-3, #64748b); font-size: 12px; }
 .record-comment { color: #606266; margin-top: 4px; word-break: break-all; }
 .business-data {
-  background: #f5f5f5;
+  background: var(--surface-sunken, #f5f7fb);
   padding: 10px;
   border-radius: 4px;
   font-size: 12px;
@@ -1046,7 +1046,7 @@ defineExpose({ refreshAll })
 .intervene-action { font-weight: 600; color: #fa8c16; }
 
 /* ── 流程图 ── */
-.flow-chart-container { min-height: 200px; display: flex; align-items: center; justify-content: center; background: #f5f5f5; border-radius: 4px; }
+.flow-chart-container { min-height: 200px; display: flex; align-items: center; justify-content: center; background: var(--surface-sunken, #f5f7fb); border-radius: 4px; }
 .flow-chart-image { max-width: 100%; max-height: 520px; }
 
 /* ── 紧凑尺寸覆盖：28px 输入框 ── */

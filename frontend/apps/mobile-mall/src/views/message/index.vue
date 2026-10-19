@@ -125,11 +125,11 @@ function onTransferHuman() {
 <style lang="scss" scoped>
 .message-page {
   min-height: 100vh;
-  background: #f7f8fa;
+  background: var(--surface-sunken, #f5f7fb);
 }
 
 .service-hero {
-  background: linear-gradient(135deg, var(--mall-primary, #1988fa), #4facfe);
+  background: linear-gradient(135deg, var(--mall-primary, var(--brand-500, #2f6bff)), #4facfe);
   padding: 24px 16px;
   display: flex;
   flex-direction: column;
@@ -142,7 +142,7 @@ function onTransferHuman() {
 
 .service-ask {
   margin: -16px 12px 0;
-  background: #fff;
+  background: var(--surface, #fff);
   border-radius: 8px;
   padding: 8px 0 12px;
   box-shadow: 0 2px 8px rgba(0, 0, 0, 0.04);
@@ -152,7 +152,7 @@ function onTransferHuman() {
 
 .section {
   margin-top: 12px;
-  background: #fff;
+  background: var(--surface, #fff);
 
   .section-title {
     padding: 12px 16px 4px;
@@ -162,7 +162,7 @@ function onTransferHuman() {
   }
 }
 
-.cell-icon { margin-right: 8px; color: var(--mall-primary, #1988fa); }
+.cell-icon { margin-right: 8px; color: var(--mall-primary, var(--brand-500, #2f6bff)); }
 
 .tip {
   margin: 12px 16px;
@@ -177,7 +177,7 @@ function onTransferHuman() {
 .empty-tip {
   margin-top: 8px;
   font-size: 12px;
-  color: #969799;
+  color: var(--text-3, #64748b);
   line-height: 1.7;
 }
 </style>

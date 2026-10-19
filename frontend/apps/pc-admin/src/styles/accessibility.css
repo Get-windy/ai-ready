@@ -27,14 +27,14 @@
 /* 高对比度模式 */
 .high-contrast {
   --text-color: #000;
-  --background-color: #fff;
+  --background-color: var(--surface, #fff);
   --primary-color: #000;
   --border-color: #000;
 }
 
 .high-contrast body {
   color: #000 !important;
-  background: #fff !important;
+  background: var(--surface, #fff) !important;
 }
 
 .high-contrast a {
@@ -47,7 +47,7 @@
 .high-contrast select,
 .high-contrast textarea {
   border: 2px solid #000 !important;
-  background: #fff !important;
+  background: var(--surface, #fff) !important;
   color: #000 !important;
 }
 
@@ -99,7 +99,7 @@
 @media (prefers-contrast: high) {
   body {
     color: #000 !important;
-    background: #fff !important;
+    background: var(--surface, #fff) !important;
   }
 
   a {
@@ -112,7 +112,7 @@
   select,
   textarea {
     border: 2px solid #000 !important;
-    background: #fff !important;
+    background: var(--surface, #fff) !important;
     color: #000 !important;
   }
 
@@ -148,14 +148,14 @@
 
 @media (prefers-contrast: low) {
   body {
-    color: #333 !important;
-    background: #fafafa !important;
+    color: var(--text-1, #0f172a) !important;
+    background: var(--surface-sunken, #f5f7fb) !important;
   }
 }
 
 /* 焦点样式 — 鼠标点击不显示 outline，键盘 Tab 才显示 */
 :focus {
-  outline: 2px solid #1890ff;
+  outline: 2px solid var(--brand-500, #2f6bff);
   outline-offset: 2px;
 }
 
@@ -164,7 +164,7 @@
 }
 
 :focus-visible {
-  outline: 2px solid #1890ff;
+  outline: 2px solid var(--brand-500, #2f6bff);
   outline-offset: 2px;
   box-shadow: 0 0 0 2px rgba(24, 144, 255, 0.2);
 }
@@ -176,7 +176,7 @@ input:focus-visible,
 select:focus-visible,
 textarea:focus-visible,
 [tabindex]:focus-visible {
-  outline: 2px solid #1890ff;
+  outline: 2px solid var(--brand-500, #2f6bff);
   outline-offset: 2px;
   border-radius: 2px;
 }
@@ -194,7 +194,7 @@ textarea:focus-visible,
   position: absolute;
   top: -100%;
   left: 16px;
-  background: #1890ff;
+  background: var(--brand-500, #2f6bff);
   color: #fff;
   padding: 12px 20px;
   z-index: 10000;
@@ -217,7 +217,7 @@ textarea:focus-visible,
   position: absolute;
   top: -40px;
   left: 0;
-  background: #1890ff;
+  background: var(--brand-500, #2f6bff);
   color: #fff;
   padding: 8px 16px;
   z-index: 9999;
@@ -233,7 +233,7 @@ textarea:focus-visible,
 [role="button"]:focus,
 [role="link"]:focus,
 [role="menuitem"]:focus {
-  outline: 2px solid #1890ff;
+  outline: 2px solid var(--brand-500, #2f6bff);
   outline-offset: 2px;
 }
 
@@ -267,23 +267,23 @@ textarea:focus-visible,
 
 /* 选中项指示 */
 [aria-selected="true"] {
-  background: #e6f7ff;
+  background: var(--brand-50, #eef3ff);
 }
 
 /* 有效的输入 */
 [aria-invalid="false"] {
-  border-color: #52c41a;
+  border-color: var(--success-500, #16a34a);
 }
 
 /* 无效的输入 */
 [aria-invalid="true"] {
-  border-color: #ff4d4f;
+  border-color: var(--danger-500, #e5484d);
 }
 
 /* 必填项标记 */
 [aria-required="true"]::after {
   content: ' *';
-  color: #ff4d4f;
+  color: var(--danger-500, #e5484d);
 }
 
 /* 加载状态 */
@@ -300,7 +300,7 @@ textarea:focus-visible,
   height: 20px;
   margin: -10px 0 0 -10px;
   border: 2px solid #f3f3f3;
-  border-top: 2px solid #1890ff;
+  border-top: 2px solid var(--brand-500, #2f6bff);
   border-radius: 50%;
   animation: spin 1s linear infinite;
 }
@@ -349,13 +349,13 @@ textarea:focus-visible,
 
 [role="menuitem"]:hover,
 [role="menuitem"]:focus {
-  background: #f5f5f5;
+  background: var(--surface-sunken, #f5f7fb);
 }
 
 /* 标签页无障碍 */
 [role="tablist"] {
   display: flex;
-  border-bottom: 1px solid #e8e8e8;
+  border-bottom: 1px solid var(--border-subtle, #eef2f7);
 }
 
 [role="tab"] {
@@ -366,12 +366,12 @@ textarea:focus-visible,
 
 [role="tab"]:hover,
 [role="tab"]:focus {
-  color: #1890ff;
+  color: var(--brand-500, #2f6bff);
 }
 
 [role="tab"][aria-selected="true"] {
-  color: #1890ff;
-  border-bottom-color: #1890ff;
+  color: var(--brand-500, #2f6bff);
+  border-bottom-color: var(--brand-500, #2f6bff);
 }
 
 /* 对话框无障碍 - 注意：不可覆盖 Ant Design Vue Modal 的 [role="dialog"] 样式
@@ -382,7 +382,7 @@ textarea:focus-visible,
   top: 50%;
   left: 50%;
   transform: translate(-50%, -50%);
-  background: #fff;
+  background: var(--surface, #fff);
   border-radius: 4px;
   box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
   padding: 24px;
@@ -429,6 +429,6 @@ textarea:focus-visible,
 
 [role="progressbar"] > div {
   height: 100%;
-  background: #1890ff;
+  background: var(--brand-500, #2f6bff);
   transition: width 0.3s ease;
 }

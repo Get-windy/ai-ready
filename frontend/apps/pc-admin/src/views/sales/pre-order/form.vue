@@ -1215,12 +1215,12 @@ onUnmounted(() => {
 </script>
 
 <style scoped>
-.action-add-btn { color: #1890ff; padding: 0; font-size: 14px; }
-.action-del-btn { color: #ff4d4f; padding: 0; font-size: 14px; }
+.action-add-btn { color: var(--brand-500, #2f6bff); padding: 0; font-size: 14px; }
+.action-del-btn { color: var(--danger-500, #e5484d); padding: 0; font-size: 14px; }
 .remark-section { padding: 4px 0; }
 .remark-row { display: flex; align-items: center; gap: 8px; margin-bottom: 4px; }
-.remark-label { font-size: 12px; color: #595959; white-space: nowrap; min-width: 60px; }
+.remark-label { font-size: 12px; color: var(--text-2, #475569); white-space: nowrap; min-width: 60px; }
 .remark-input { flex: 1; }
-.doc-info-row { display: flex; align-items: center; gap: 16px; padding: 6px 0; font-size: 12px; color: #8c8c8c; border-top: 1px solid #f0f0f0; }
-.doc-info-link { color: #1890ff; font-size: 12px; }
+.doc-info-row { display: flex; align-items: center; gap: 16px; padding: 6px 0; font-size: 12px; color: var(--text-3, #64748b); border-top: 1px solid var(--border-subtle, #eef2f7); }
+.doc-info-link { color: var(--brand-500, #2f6bff); font-size: 12px; }
 </style>

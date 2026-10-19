@@ -147,8 +147,13 @@ const handleWechatLogin = () => {
 <style scoped lang="scss">
 .login-page {
   min-height: 100vh;
-  background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
-  padding: 60px 20px 20px;
+  min-height: 100dvh;
+  background:
+    radial-gradient(620px 480px at 8% 4%, rgba(47, 107, 255, 0.30), transparent 62%),
+    radial-gradient(560px 420px at 92% 12%, rgba(109, 94, 248, 0.26), transparent 58%),
+    radial-gradient(520px 420px at 78% 98%, rgba(20, 184, 166, 0.20), transparent 62%),
+    linear-gradient(160deg, #0b1220 0%, #101b33 55%, #0b1220 100%);
+  padding: calc(48px + var(--safe-area-top, 0px)) 20px 20px;
 }
 
 .login-header {
@@ -175,10 +180,11 @@ const handleWechatLogin = () => {
 }
 
 .login-form {
-  background: #fff;
-  border-radius: 12px;
-  padding: 20px;
-  box-shadow: 0 4px 20px rgba(0, 0, 0, 0.1);
+  background: var(--surface, #fff);
+  border: 1px solid var(--border-subtle, #eef2f7);
+  border-radius: var(--radius-xl, 18px);
+  padding: 22px 20px;
+  box-shadow: var(--shadow-float, 0 20px 48px rgba(15, 23, 42, 0.16));
 }
 
 .login-options {
@@ -188,7 +194,7 @@ const handleWechatLogin = () => {
   padding: 16px 16px 0;
 
   .forgot-link {
-    color: #1989fa;
+    color: var(--brand-500, #2f6bff);
     font-size: 14px;
   }
 }

@@ -527,8 +527,8 @@ onMounted(async () => {
 .gap-alert { margin-bottom: 16px; }
 .remark-section { display: flex; flex-direction: column; gap: 10px; margin-bottom: 12px; }
 .remark-row { display: flex; align-items: center; gap: 10px; }
-.remark-label { font-size: 13px; color: #666; white-space: nowrap; }
+.remark-label { font-size: 13px; color: var(--text-2, #475569); white-space: nowrap; }
 .doc-info-row { display: flex; flex-wrap: wrap; gap: 8px 20px; font-size: 12px; color: #888; }
 .doc-info-item { display: inline-flex; align-items: center; gap: 4px; }
-.config-hint { color: #999; font-size: 12px; margin-bottom: 12px; }
+.config-hint { color: var(--text-3, #64748b); font-size: 12px; margin-bottom: 12px; }
 </style>

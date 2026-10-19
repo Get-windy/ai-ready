@@ -673,17 +673,17 @@ onMounted(() => {
 </script>
 
 <style scoped>
-.search-area { padding: 8px 16px; background: #fff; border-bottom: 1px solid #e8e8e8; flex-shrink: 0; }
+.search-area { padding: 8px 16px; background: var(--surface, #fff); border-bottom: 1px solid var(--border-subtle, #eef2f7); flex-shrink: 0; }
 .search-row { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
-.search-label { font-size: 13px; color: #666; }
+.search-label { font-size: 13px; color: var(--text-2, #475569); }
 /* ⚠️ 必须是 flex 纵向容器：BillDetailTable 根元素为 flex:1，父级非 flex 时表格高度会塌陷为 0 */
 .table-area { flex: 1; min-height: 0; overflow: hidden; display: flex; flex-direction: column; }
 /* 统计卡固定高度，不参与表格的伸缩 */
 .stat-row { flex-shrink: 0; padding: 12px 16px 0; }
-.stat-card { background: #fafafa; }
+.stat-card { background: var(--surface-sunken, #f5f7fb); }
 .detail-alert { margin-bottom: 8px; }
 .json-block { margin-top: 12px; }
-.json-block__title { font-size: 13px; color: #666; margin-bottom: 4px; }
-.json-block__pre { max-height: 220px; overflow: auto; background: #f5f5f5; padding: 8px; border-radius: 4px; margin: 0; font-size: 12px; }
-.json-block__empty { font-size: 12px; color: #bbb; }
+.json-block__title { font-size: 13px; color: var(--text-2, #475569); margin-bottom: 4px; }
+.json-block__pre { max-height: 220px; overflow: auto; background: var(--surface-sunken, #f5f7fb); padding: 8px; border-radius: 4px; margin: 0; font-size: 12px; }
+.json-block__empty { font-size: 12px; color: var(--text-4, #94a3b8); }
 </style>

@@ -151,7 +151,7 @@ const handleFlashToggle = () => {
     .scan-region {
       width: 250px;
       height: 250px;
-      border: 2px solid #07c160;
+      border: 2px solid var(--success-500, #16a34a);
       border-radius: 8px;
       position: relative;
 
@@ -161,7 +161,7 @@ const handleFlashToggle = () => {
         position: absolute;
         width: 30px;
         height: 30px;
-        border: 3px solid #07c160;
+        border: 3px solid var(--success-500, #16a34a);
       }
 
       &::before {
@@ -199,7 +199,7 @@ const handleFlashToggle = () => {
 
     .result-label {
       font-size: 12px;
-      color: #969799;
+      color: var(--text-3, #64748b);
     }
 
     .result-code {
@@ -212,7 +212,7 @@ const handleFlashToggle = () => {
 
 .action-buttons {
   padding: 16px;
-  background: #fff;
+  background: var(--surface, #fff);
   display: flex;
   flex-direction: column;
   gap: 12px;

@@ -309,7 +309,7 @@ const formatTime = (minutes: number): string => {
 <style lang="scss" scoped>
 .route-page {
   padding: 16px;
-  background: #f7f8fa;
+  background: var(--surface-sunken, #f5f7fb);
   min-height: 100vh;
 }
 
@@ -322,7 +322,7 @@ const formatTime = (minutes: number): string => {
   h1 {
     font-size: 18px;
     font-weight: 600;
-    color: #333;
+    color: var(--text-1, #0f172a);
   }
   
   .refresh-btn {
@@ -330,7 +330,7 @@ const formatTime = (minutes: number): string => {
     align-items: center;
     gap: 4px;
     padding: 8px 12px;
-    background: #fff;
+    background: var(--surface, #fff);
     border: 1px solid #dcdfe6;
     border-radius: 4px;
     cursor: pointer;
@@ -339,7 +339,7 @@ const formatTime = (minutes: number): string => {
 }
 
 .location-info {
-  background: #fff;
+  background: var(--surface, #fff);
   padding: 12px 16px;
   border-radius: 8px;
   margin-bottom: 16px;
@@ -349,16 +349,16 @@ const formatTime = (minutes: number): string => {
     align-items: center;
     gap: 8px;
     font-size: 12px;
-    color: #666;
+    color: var(--text-2, #475569);
     margin-bottom: 8px;
   }
   
   .order-count {
     font-size: 14px;
-    color: #333;
+    color: var(--text-1, #0f172a);
     
     strong {
-      color: #1988fa;
+      color: var(--brand-500, #2f6bff);
       font-size: 18px;
     }
   }
@@ -373,7 +373,7 @@ const formatTime = (minutes: number): string => {
     align-items: center;
     gap: 8px;
     padding: 16px 32px;
-    background: #1988fa;
+    background: var(--brand-500, #2f6bff);
     color: #fff;
     border: none;
     border-radius: 8px;
@@ -397,7 +397,7 @@ const formatTime = (minutes: number): string => {
   
   .tips {
     margin-top: 16px;
-    color: #969799;
+    color: var(--text-3, #64748b);
     font-size: 12px;
   }
 }
@@ -410,20 +410,20 @@ const formatTime = (minutes: number): string => {
     
     .summary-item {
       flex: 1;
-      background: #fff;
+      background: var(--surface, #fff);
       padding: 12px;
       border-radius: 8px;
       text-align: center;
       
       .label {
         font-size: 12px;
-        color: #969799;
+        color: var(--text-3, #64748b);
       }
       
       .value {
         font-size: 16px;
         font-weight: 600;
-        color: #1988fa;
+        color: var(--brand-500, #2f6bff);
         margin-top: 4px;
       }
     }
@@ -431,7 +431,7 @@ const formatTime = (minutes: number): string => {
   
   .route-list {
     .route-point {
-      background: #fff;
+      background: var(--surface, #fff);
       border-radius: 8px;
       margin-bottom: 12px;
       overflow: hidden;
@@ -441,12 +441,12 @@ const formatTime = (minutes: number): string => {
         align-items: center;
         gap: 8px;
         padding: 12px 16px;
-        background: #f7f8fa;
+        background: var(--surface-sunken, #f5f7fb);
         
         .sequence {
           width: 24px;
           height: 24px;
-          background: #1988fa;
+          background: var(--brand-500, #2f6bff);
           color: #fff;
           border-radius: 50%;
           display: flex;
@@ -459,12 +459,12 @@ const formatTime = (minutes: number): string => {
         .order-no {
           font-size: 14px;
           font-weight: 600;
-          color: #333;
+          color: var(--text-1, #0f172a);
         }
         
         .priority {
           padding: 2px 8px;
-          background: #ff976a;
+          background: var(--warning-500, #f59e0b);
           color: #fff;
           font-size: 10px;
           border-radius: 4px;
@@ -480,12 +480,12 @@ const formatTime = (minutes: number): string => {
           .name {
             font-size: 14px;
             font-weight: 600;
-            color: #333;
+            color: var(--text-1, #0f172a);
           }
           
           .phone {
             font-size: 12px;
-            color: #969799;
+            color: var(--text-3, #64748b);
             margin-left: 8px;
           }
         }
@@ -495,13 +495,13 @@ const formatTime = (minutes: number): string => {
           align-items: center;
           gap: 4px;
           font-size: 12px;
-          color: #666;
+          color: var(--text-2, #475569);
           margin-bottom: 8px;
         }
         
         .items-info {
           font-size: 12px;
-          color: #969799;
+          color: var(--text-3, #64748b);
           margin-bottom: 8px;
         }
         
@@ -509,7 +509,7 @@ const formatTime = (minutes: number): string => {
           display: flex;
           gap: 16px;
           font-size: 12px;
-          color: #1988fa;
+          color: var(--brand-500, #2f6bff);
         }
       }
       
@@ -517,7 +517,7 @@ const formatTime = (minutes: number): string => {
         display: flex;
         gap: 8px;
         padding: 12px 16px;
-        border-top: 1px solid #ebedf0;
+        border-top: 1px solid var(--border-subtle, #eef2f7);
         
         .nav-btn, .sign-btn {
           flex: 1;
@@ -533,12 +533,12 @@ const formatTime = (minutes: number): string => {
         }
         
         .nav-btn {
-          background: #1988fa;
+          background: var(--brand-500, #2f6bff);
           color: #fff;
         }
         
         .sign-btn {
-          background: #07c160;
+          background: var(--success-500, #16a34a);
           color: #fff;
         }
       }
@@ -548,11 +548,11 @@ const formatTime = (minutes: number): string => {
   .reoptimize-btn {
     width: 100%;
     padding: 12px;
-    background: #f7f8fa;
+    background: var(--surface-sunken, #f5f7fb);
     border: 1px solid #dcdfe6;
     border-radius: 4px;
     font-size: 14px;
-    color: #666;
+    color: var(--text-2, #475569);
     cursor: pointer;
     margin-top: 16px;
   }
@@ -561,12 +561,12 @@ const formatTime = (minutes: number): string => {
 .order-list {
   h3 {
     font-size: 14px;
-    color: #969799;
+    color: var(--text-3, #64748b);
     margin-bottom: 12px;
   }
   
   .order-card {
-    background: #fff;
+    background: var(--surface, #fff);
     border-radius: 8px;
     padding: 16px;
     margin-bottom: 12px;
@@ -579,12 +579,12 @@ const formatTime = (minutes: number): string => {
       .order-no {
         font-size: 14px;
         font-weight: 600;
-        color: #333;
+        color: var(--text-1, #0f172a);
       }
       
       .priority-badge {
         padding: 2px 8px;
-        background: #ff976a;
+        background: var(--warning-500, #f59e0b);
         color: #fff;
         font-size: 10px;
         border-radius: 4px;
@@ -593,12 +593,12 @@ const formatTime = (minutes: number): string => {
     
     .order-body {
       font-size: 12px;
-      color: #666;
+      color: var(--text-2, #475569);
       
       .customer { margin-bottom: 4px; }
-      .address { margin-bottom: 4px; color: #969799; }
+      .address { margin-bottom: 4px; color: var(--text-3, #64748b); }
       .items { margin-bottom: 4px; }
-      .distance { color: #1988fa; }
+      .distance { color: var(--brand-500, #2f6bff); }
     }
   }
 }
@@ -613,15 +613,15 @@ const formatTime = (minutes: number): string => {
   .spinner {
     width: 32px;
     height: 32px;
-    border: 3px solid #ebedf0;
-    border-top-color: #1988fa;
+    border: 3px solid var(--border-subtle, #eef2f7);
+    border-top-color: var(--brand-500, #2f6bff);
     border-radius: 50%;
     animation: spin 1s linear infinite;
   }
   
   p {
     margin-top: 12px;
-    color: #969799;
+    color: var(--text-3, #64748b);
   }
 }
 

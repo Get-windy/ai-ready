@@ -122,7 +122,7 @@ const goBack = () => {
 <style lang="scss" scoped>
 .category-detail-page {
   min-height: 100vh;
-  background: #f7f8fa;
+  background: var(--surface-sunken, #f5f7fb);
 }
 
 .product-list {

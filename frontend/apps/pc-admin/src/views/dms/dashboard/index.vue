@@ -1071,7 +1071,7 @@ onUnmounted(() => {
   gap: 2px;
 }
 .range-switch :deep(.ant-btn-link) {
-  color: #555;
+  color: var(--text-2, #475569);
   padding: 0 6px;
   height: 24px;
   line-height: 24px;
@@ -1087,8 +1087,8 @@ onUnmounted(() => {
 /* ═══ 查询区（插槽内容需自备样式） ═══ */
 .search-area {
   padding: 8px 16px;
-  background: #fff;
-  border-bottom: 1px solid #e8e8e8;
+  background: var(--surface, #fff);
+  border-bottom: 1px solid var(--border-subtle, #eef2f7);
 }
 .search-row {
   display: flex;
@@ -1103,7 +1103,7 @@ onUnmounted(() => {
 }
 .search-label {
   font-size: 13px;
-  color: #555;
+  color: var(--text-2, #475569);
   white-space: nowrap;
 }
 
@@ -1115,7 +1115,7 @@ onUnmounted(() => {
   gap: 20px;
   padding: 8px 12px;
   margin-bottom: 12px;
-  background: #fff;
+  background: var(--surface, #fff);
   border-radius: 6px;
   border: 1px solid #eef0f3;
   font-size: 12px;
@@ -1127,10 +1127,10 @@ onUnmounted(() => {
   gap: 6px;
 }
 .meta-label {
-  color: #909399;
+  color: var(--text-3, #64748b);
 }
 .meta-value {
-  color: #303133;
+  color: var(--text-1, #0f172a);
   font-weight: 500;
 }
 .meta-tip {
@@ -1144,7 +1144,7 @@ onUnmounted(() => {
 
 /* ═══ 待办 / 绩效区块 ═══ */
 .section-card {
-  background: #fff;
+  background: var(--surface, #fff);
   border-radius: 6px;
   border: 1px solid #eef0f3;
   padding: 12px 14px;
@@ -1161,10 +1161,10 @@ onUnmounted(() => {
   margin: 0;
   font-size: 14px;
   font-weight: 600;
-  color: #303133;
+  color: var(--text-1, #0f172a);
 }
 .section-count {
   font-size: 12px;
-  color: #909399;
+  color: var(--text-3, #64748b);
 }
 </style>

@@ -158,7 +158,7 @@ const handleRegister = async () => {
   justify-content: center;
   align-items: center;
   min-height: 100vh;
-  background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+  background: linear-gradient(135deg, var(--brand-500, #2f6bff) 0%, var(--brand-600, #1f55e0) 100%);
 }
 
 .register-card {
@@ -170,17 +170,17 @@ const handleRegister = async () => {
 .register-title {
   text-align: center;
   margin-bottom: 30px;
-  color: #333;
+  color: var(--text-1, #0f172a);
 }
 
 .register-footer {
   text-align: center;
   margin-top: 16px;
-  color: #666;
+  color: var(--text-2, #475569);
 }
 
 .register-footer a {
-  color: #1890ff;
+  color: var(--brand-500, #2f6bff);
   text-decoration: none;
 }
 
@@ -194,7 +194,7 @@ const handleRegister = async () => {
   align-items: center;
   gap: 4px;
   font-size: 12px;
-  color: #909399;
+  color: var(--text-3, #64748b);
   user-select: none;
 }
 .shortcut-hint {
@@ -203,7 +203,7 @@ const handleRegister = async () => {
   gap: 2px;
   padding: 1px 4px;
   border-radius: 3px;
-  background: #f5f7fa;
+  background: var(--surface-sunken, #f5f7fb);
 }
 .shortcut-hint kbd {
   display: inline-flex;
@@ -215,7 +215,7 @@ const handleRegister = async () => {
   font-family: 'SFMono-Regular', Consolas, 'Liberation Mono', Menlo, monospace;
   font-size: 11px;
   color: #606266;
-  background: #fff;
+  background: var(--surface, #fff);
   border: 1px solid #d0d5dd;
   border-radius: 3px;
   box-shadow: 0 1px 0 #d0d5dd;

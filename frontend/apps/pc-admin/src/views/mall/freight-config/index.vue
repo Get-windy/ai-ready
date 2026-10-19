@@ -965,7 +965,7 @@ onMounted(() => {
 .config-layout__side {
   width: 180px;
   flex-shrink: 0;
-  border-right: 1px solid #f0f0f0;
+  border-right: 1px solid var(--border-subtle, #eef2f7);
   padding-right: 8px;
   overflow: auto;
 }
@@ -982,8 +982,8 @@ onMounted(() => {
   padding-right: 8px;
 }
 .group-card {
-  background: #fff;
-  border: 1px solid #f0f0f0;
+  background: var(--surface, #fff);
+  border: 1px solid var(--border-subtle, #eef2f7);
   border-radius: 6px;
   margin-bottom: 16px;
 }
@@ -1002,13 +1002,13 @@ onMounted(() => {
 }
 .group-tip {
   font-size: 12px;
-  color: #8c8c8c;
+  color: var(--text-3, #64748b);
   line-height: 1.6;
   margin: -4px 0 12px;
 }
 .form-tip {
   font-size: 12px;
-  color: #8c8c8c;
+  color: var(--text-3, #64748b);
   line-height: 1.6;
   margin-top: 2px;
 }
@@ -1020,7 +1020,7 @@ onMounted(() => {
   margin: 0 0 8px 24px;
 }
 .default-freight-row__label {
-  color: #595959;
+  color: var(--text-2, #475569);
   font-size: 13px;
 }
 .default-freight-row__unit {
@@ -1029,7 +1029,7 @@ onMounted(() => {
 }
 .freight-hint {
   margin: -4px 0 12px 24px;
-  color: #ff4d4f;
+  color: var(--danger-500, #e5484d);
   font-size: 12px;
   line-height: 1.6;
 }
@@ -1046,17 +1046,17 @@ onMounted(() => {
   cursor: pointer;
 }
 .row-op--add {
-  color: #1890ff;
+  color: var(--brand-500, #2f6bff);
 }
 .row-op--del {
-  color: #ff4d4f;
+  color: var(--danger-500, #e5484d);
 }
 .table-foot {
   margin-top: 12px;
 }
 .pickup-empty {
   padding: 16px;
-  border: 1px dashed #d9d9d9;
+  border: 1px dashed var(--border-default, #e2e8f0);
   border-radius: 4px;
   color: #fa8c16;
   font-size: 13px;
@@ -1066,7 +1066,7 @@ onMounted(() => {
   position: sticky;
   bottom: 0;
   padding: 12px 0 16px;
-  background: #fff;
-  border-top: 1px solid #f0f0f0;
+  background: var(--surface, #fff);
+  border-top: 1px solid var(--border-subtle, #eef2f7);
 }
 </style>

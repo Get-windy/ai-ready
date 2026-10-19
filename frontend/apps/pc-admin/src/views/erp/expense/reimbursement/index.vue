@@ -474,18 +474,18 @@ onUnmounted(() => { clearInterval(refreshTimer); if (countdownTimer) clearInterv
 
 <style scoped>
 .expense-layout { display: flex; gap: 12px; height: 100%; min-height: 0; }
-.expense-sidebar { width: 160px; min-width: 120px; background: #fff; border-radius: 6px; border: 1px solid #e8e8e8; overflow: hidden; }
+.expense-sidebar { width: 160px; min-width: 120px; background: var(--surface, #fff); border-radius: 6px; border: 1px solid var(--border-subtle, #eef2f7); overflow: hidden; }
 .sidebar-section { padding: 8px 0; }
-.sidebar-title { font-weight: 600; font-size: 13px; color: #303133; padding: 8px 16px; }
+.sidebar-title { font-weight: 600; font-size: 13px; color: var(--text-1, #0f172a); padding: 8px 16px; }
 .expense-main { flex: 1; display: flex; flex-direction: column; min-width: 0; }
 .expense-toolbar { display: flex; justify-content: space-between; align-items: center; padding: 0 0 12px 0; }
 .page-header { display: flex; justify-content: space-between; align-items: center; width: 100%; }
 .page-header__left { display: flex; flex-direction: column; gap: 2px; }
-.page-header__breadcrumb { font-size: 12px; color: #999; }
-.page-header__title { font-size: 18px; font-weight: 600; color: #303133; margin: 0; }
+.page-header__breadcrumb { font-size: 12px; color: var(--text-3, #64748b); }
+.page-header__title { font-size: 18px; font-weight: 600; color: var(--text-1, #0f172a); margin: 0; }
 .page-header__right { display: flex; align-items: center; gap: 12px; }
-.page-header__update-time { font-size: 12px; color: #999; white-space: nowrap; }
-.page-header__countdown { font-size: 12px; color: #999; white-space: nowrap; }
+.page-header__update-time { font-size: 12px; color: var(--text-3, #64748b); white-space: nowrap; }
+.page-header__countdown { font-size: 12px; color: var(--text-3, #64748b); white-space: nowrap; }
 
 /* ── 快捷键提示 ──────────────────────── */
 .shortcut-hints {
@@ -493,7 +493,7 @@ onUnmounted(() => { clearInterval(refreshTimer); if (countdownTimer) clearInterv
   align-items: center;
   gap: 4px;
   font-size: 12px;
-  color: #909399;
+  color: var(--text-3, #64748b);
   user-select: none;
 }
 .shortcut-hint {
@@ -502,7 +502,7 @@ onUnmounted(() => { clearInterval(refreshTimer); if (countdownTimer) clearInterv
   gap: 2px;
   padding: 1px 4px;
   border-radius: 3px;
-  background: #f5f7fa;
+  background: var(--surface-sunken, #f5f7fb);
 }
 .shortcut-hint kbd {
   display: inline-flex;
@@ -514,7 +514,7 @@ onUnmounted(() => { clearInterval(refreshTimer); if (countdownTimer) clearInterv
   font-family: 'SFMono-Regular', Consolas, 'Liberation Mono', Menlo, monospace;
   font-size: 11px;
   color: #606266;
-  background: #fff;
+  background: var(--surface, #fff);
   border: 1px solid #d0d5dd;
   border-radius: 3px;
   box-shadow: 0 1px 0 #d0d5dd;
@@ -543,16 +543,16 @@ onUnmounted(() => { clearInterval(refreshTimer); if (countdownTimer) clearInterv
   align-items: center;
   gap: 4px;
   font-size: 12px;
-  color: #52c41a;
+  color: var(--success-500, #16a34a);
   white-space: nowrap;
 }
 
 /* ── vxe-table 表头 2px 边框 ──────────────────── */
 :deep(.vxe-header--row) {
-  border-top: 2px solid #e8e8e8;
+  border-top: 2px solid var(--border-subtle, #eef2f7);
 }
 :deep(.vxe-header--column) {
-  border-bottom: 2px solid #e8e8e8 !important;
+  border-bottom: 2px solid var(--border-subtle, #eef2f7) !important;
 }
 
 /* ── 空状态包装样式 ────────────────────────────── */

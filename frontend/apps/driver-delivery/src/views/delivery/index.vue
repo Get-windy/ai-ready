@@ -178,7 +178,7 @@ const qty = (v: any) => (v == null || v === '' ? '0' : String(Number(v)))
 <style lang="scss" scoped>
 .delivery-page {
   min-height: 100vh;
-  background: #f7f8fa;
+  background: var(--surface-sunken, #f5f7fb);
   padding-bottom: 60px;
 }
 
@@ -208,11 +208,11 @@ const qty = (v: any) => (v == null || v === '' ? '0' : String(Number(v)))
       .label {
         width: 60px;
         flex: none;
-        color: #969799;
+        color: var(--text-3, #64748b);
       }
 
       .value {
-        color: #333;
+        color: var(--text-1, #0f172a);
 
         &.address {
           flex: 1;
@@ -220,12 +220,12 @@ const qty = (v: any) => (v == null || v === '' ? '0' : String(Number(v)))
         }
 
         &.amount {
-          color: #f44;
+          color: var(--danger-500, #e5484d);
           font-weight: 600;
         }
 
         &.remark {
-          color: #969799;
+          color: var(--text-3, #64748b);
         }
       }
     }

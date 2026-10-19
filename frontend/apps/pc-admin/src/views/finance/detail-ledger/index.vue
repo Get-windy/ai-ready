@@ -774,9 +774,9 @@ onBeforeUnmount(() => {
 
 <style scoped>
 .query-scheme-wrap { display: inline-flex; align-items: center; gap: 8px; margin-right: 8px; }
-.list-title { font-size: 15px; font-weight: 600; color: #303133; }
+.list-title { font-size: 15px; font-weight: 600; color: var(--text-1, #0f172a); }
 .quick-dates { flex-wrap: wrap; }
-.search-area { padding: 8px 16px; background: #fff; border-bottom: 1px solid #e8e8e8; flex-shrink: 0; }
+.search-area { padding: 8px 16px; background: var(--surface, #fff); border-bottom: 1px solid var(--border-subtle, #eef2f7); flex-shrink: 0; }
 .search-grid { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .search-field-item { display: flex; align-items: center; min-width: 0; }
 .search-field-item :deep(.ant-input),
@@ -787,7 +787,7 @@ onBeforeUnmount(() => {
 .search-field-item :deep(.ant-picker) { width: 220px; }
 .search-field-item :deep(.ant-select) { width: 120px; }
 .search-field-item :deep(.ant-tree-select) { width: 170px; }
-.search-select-wrap { display: flex; align-items: center; border: 1px solid #d9d9d9; border-radius: 4px; background: #fff; }
+.search-select-wrap { display: flex; align-items: center; border: 1px solid var(--border-default, #e2e8f0); border-radius: 4px; background: var(--surface, #fff); }
 .search-select-wrap:hover { border-color: #4096ff; }
 .search-select-label { font-size: 13px; color: rgba(0, 0, 0, 0.65); white-space: nowrap; flex-shrink: 0; padding-left: 8px; }
 .search-select-wrap :deep(.ant-select) { flex: 1; min-width: 90px; }
@@ -805,8 +805,8 @@ onBeforeUnmount(() => {
 .num-value { font-family: 'SFMono-Regular', Consolas, 'Liberation Mono', Menlo, monospace; font-variant-numeric: tabular-nums; }
 .opening-row-text { font-weight: 600; color: #1f2d3d; }
 .recon-flag { font-size: 12px; }
-.recon-yes { color: #52c41a; }
-.recon-no { color: #bfbfbf; }
+.recon-yes { color: var(--success-500, #16a34a); }
+.recon-no { color: var(--text-4, #94a3b8); }
 :deep(.ant-input-sm),
 :deep(.ant-input-number-sm),
 :deep(.ant-select-single.ant-select-sm .ant-select-selector),

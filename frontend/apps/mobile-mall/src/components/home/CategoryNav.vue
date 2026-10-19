@@ -83,7 +83,7 @@ const handleCategoryClick = (category: CategoryItem) => {
 .category-nav {
   margin: 0 12px 12px;
   padding: 12px 0;
-  background: #fff;
+  background: var(--surface, #fff);
   border-radius: 8px;
   overflow: hidden;
 
@@ -129,14 +129,14 @@ const handleCategoryClick = (category: CategoryItem) => {
 
   .icon-placeholder {
     font-size: 20px;
-    color: #969799;
+    color: var(--text-3, #64748b);
     font-weight: 600;
   }
 }
 
 .category-name {
   font-size: 12px;
-  color: #333;
+  color: var(--text-1, #0f172a);
   text-align: center;
   line-height: 1.2;
   max-width: 100%;

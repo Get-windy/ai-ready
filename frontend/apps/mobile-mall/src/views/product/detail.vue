@@ -208,7 +208,7 @@ const handleQuantityChange = (val: number) => {
 <style lang="scss" scoped>
 .product-detail-page {
   min-height: 100vh;
-  background: #f7f8fa;
+  background: var(--surface-sunken, #f5f7fb);
   padding-bottom: 60px;
 }
 
@@ -224,17 +224,17 @@ const handleQuantityChange = (val: number) => {
 
 .product-info {
   padding: 16px;
-  background: #fff;
+  background: var(--surface, #fff);
   
   .product-name {
     font-size: 18px;
     font-weight: 600;
-    color: #333;
+    color: var(--text-1, #0f172a);
   }
   
   .product-desc {
     font-size: 14px;
-    color: #969799;
+    color: var(--text-3, #64748b);
     margin-top: 8px;
   }
   
@@ -243,18 +243,18 @@ const handleQuantityChange = (val: number) => {
     
     .price-symbol {
       font-size: 14px;
-      color: #f44;
+      color: var(--danger-500, #e5484d);
     }
     
     .price-value {
       font-size: 24px;
-      color: #f44;
+      color: var(--danger-500, #e5484d);
       font-weight: 600;
     }
     
     .original-price {
       font-size: 14px;
-      color: #969799;
+      color: var(--text-3, #64748b);
       margin-left: 8px;
       text-decoration: line-through;
     }
@@ -271,17 +271,17 @@ const handleQuantityChange = (val: number) => {
       
       &.hot {
         background: #fff1e6;
-        color: #ff976a;
+        color: var(--warning-500, #f59e0b);
       }
       
       &.new {
-        background: #e6f7ff;
-        color: #1988fa;
+        background: var(--brand-50, #eef3ff);
+        color: var(--brand-500, #2f6bff);
       }
       
       &.promotion {
         background: #ffe6e6;
-        color: #f44;
+        color: var(--danger-500, #e5484d);
       }
     }
   }
@@ -304,8 +304,8 @@ const handleQuantityChange = (val: number) => {
   display: flex;
   align-items: center;
   padding: 12px 16px;
-  background: #fff;
-  border-top: 1px solid #ebedf0;
+  background: var(--surface, #fff);
+  border-top: 1px solid var(--border-subtle, #eef2f7);
   
   .quantity-selector {
     display: flex;
@@ -313,7 +313,7 @@ const handleQuantityChange = (val: number) => {
     
     .label {
       font-size: 14px;
-      color: #333;
+      color: var(--text-1, #0f172a);
       margin-right: 12px;
     }
   }
@@ -341,13 +341,13 @@ const handleQuantityChange = (val: number) => {
     
     .sku-price {
       font-size: 20px;
-      color: #f44;
+      color: var(--danger-500, #e5484d);
       font-weight: 600;
     }
     
     .sku-stock {
       font-size: 14px;
-      color: #969799;
+      color: var(--text-3, #64748b);
       margin-top: 4px;
     }
   }

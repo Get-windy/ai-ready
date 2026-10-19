@@ -177,7 +177,7 @@ watch(() => props.roleId, () => {
 }
 .hint-body {
   margin-top: 2px;
-  color: #666;
+  color: var(--text-2, #475569);
 }
 .tab-toolbar {
   display: flex;
@@ -186,14 +186,14 @@ watch(() => props.roleId, () => {
   margin-bottom: 12px;
 }
 .tab-toolbar__count {
-  color: #666;
+  color: var(--text-2, #475569);
 }
 .tab-toolbar__dirty {
   color: #d4380d;
 }
 .tab-footnote {
   margin-top: 12px;
-  color: #999;
+  color: var(--text-3, #64748b);
   font-size: 12px;
   line-height: 1.6;
 }

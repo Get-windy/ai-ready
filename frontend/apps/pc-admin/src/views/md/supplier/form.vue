@@ -737,23 +737,23 @@ onUnmounted(() => {
   flex-direction: column;
   height: 100%;
   overflow: hidden;
-  background: #f5f7fa;
+  background: var(--surface-sunken, #f5f7fb);
 }
 .top-options {
   display: flex;
   align-items: center;
   gap: 24px;
-  background: #fff;
+  background: var(--surface, #fff);
   padding: 12px 20px;
   flex-shrink: 0;
-  border-bottom: 1px solid #f0f0f0;
+  border-bottom: 1px solid var(--border-subtle, #eef2f7);
 }
 .dup-config-link {
   color: #ff6b35;
   font-size: 13px;
 }
 .dup-config-hint {
-  color: #999;
+  color: var(--text-3, #64748b);
   font-size: 12px;
 }
 .form-body {
@@ -773,8 +773,8 @@ onUnmounted(() => {
   gap: 8px;
 }
 .form-footer {
-  background: #fff;
-  border-top: 1px solid #e8e8e8;
+  background: var(--surface, #fff);
+  border-top: 1px solid var(--border-subtle, #eef2f7);
   padding: 12px 24px;
   text-align: right;
   flex-shrink: 0;

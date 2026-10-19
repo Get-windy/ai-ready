@@ -447,7 +447,7 @@ onMounted(async () => {
 
 <style scoped>
 .remark-section { display: flex; padding: 4px 0; }
-.config-hint { color: #999; font-size: 12px; margin-bottom: 12px; }
+.config-hint { color: var(--text-3, #64748b); font-size: 12px; margin-bottom: 12px; }
 .remark-row { display: flex; align-items: center; flex: 1; }
 .remark-label { color: rgba(0,0,0,0.65); font-size: 13px; margin-right: 12px; white-space: nowrap; }
 .remark-input { flex: 1; }

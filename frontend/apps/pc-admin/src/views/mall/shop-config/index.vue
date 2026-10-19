@@ -948,7 +948,7 @@ onMounted(() => {
 .config-layout__side {
   width: 180px;
   flex-shrink: 0;
-  border-right: 1px solid #f0f0f0;
+  border-right: 1px solid var(--border-subtle, #eef2f7);
   padding-right: 8px;
   overflow: auto;
 }
@@ -965,8 +965,8 @@ onMounted(() => {
   padding-right: 8px;
 }
 .group-card {
-  background: #fff;
-  border: 1px solid #f0f0f0;
+  background: var(--surface, #fff);
+  border: 1px solid var(--border-subtle, #eef2f7);
   border-radius: 6px;
   margin-bottom: 16px;
 }
@@ -985,7 +985,7 @@ onMounted(() => {
 }
 .form-tip {
   font-size: 12px;
-  color: #8c8c8c;
+  color: var(--text-3, #64748b);
   line-height: 1.6;
   margin-top: 2px;
 }
@@ -997,7 +997,7 @@ onMounted(() => {
   font-size: 13px;
 }
 .sort-index {
-  color: #8c8c8c;
+  color: var(--text-3, #64748b);
   font-size: 12px;
 }
 .rule-cell {
@@ -1007,11 +1007,11 @@ onMounted(() => {
 }
 .rule-unit {
   font-size: 12px;
-  color: #8c8c8c;
+  color: var(--text-3, #64748b);
 }
 .remark-cell {
   font-size: 12px;
-  color: #8c8c8c;
+  color: var(--text-3, #64748b);
   line-height: 1.6;
   white-space: normal;
 }
@@ -1019,7 +1019,7 @@ onMounted(() => {
   position: sticky;
   bottom: 0;
   padding: 12px 0 16px;
-  background: #fff;
-  border-top: 1px solid #f0f0f0;
+  background: var(--surface, #fff);
+  border-top: 1px solid var(--border-subtle, #eef2f7);
 }
 </style>

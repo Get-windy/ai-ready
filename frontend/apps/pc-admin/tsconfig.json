@@ -21,7 +21,9 @@
       "@ai-ready/components": ["../../packages/components/src"],
       "@ai-ready/components/*": ["../../packages/components/src/*"],
       "@ai-ready/utils": ["../../packages/utils/src"],
-      "@ai-ready/utils/*": ["../../packages/utils/src/*"]
+      "@ai-ready/utils/*": ["../../packages/utils/src/*"],
+      "@ai-ready/styles": ["../../packages/styles/src"],
+      "@ai-ready/styles/*": ["../../packages/styles/src/*"]
     },
     "types": ["vite/client"]
   },

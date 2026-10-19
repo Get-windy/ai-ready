@@ -129,7 +129,7 @@ const goToProduct = (productId: string) => {
 <style lang="scss" scoped>
 .cart-page {
   min-height: 100vh;
-  background: #f7f8fa;
+  background: var(--surface-sunken, #f5f7fb);
 }
 
 .empty-container {
@@ -146,10 +146,10 @@ const goToProduct = (productId: string) => {
   justify-content: space-between;
   align-items: center;
   padding: 12px 16px;
-  background: #fff;
+  background: var(--surface, #fff);
   
   .total-count {
-    color: #969799;
+    color: var(--text-3, #64748b);
     font-size: 14px;
   }
 }
@@ -162,7 +162,7 @@ const goToProduct = (productId: string) => {
   display: flex;
   align-items: center;
   padding: 12px 16px;
-  background: #fff;
+  background: var(--surface, #fff);
   margin-bottom: 8px;
   
   .item-image {
@@ -185,14 +185,14 @@ const goToProduct = (productId: string) => {
     
     .item-name {
       font-size: 14px;
-      color: #333;
+      color: var(--text-1, #0f172a);
       line-height: 1.4;
       margin-bottom: 8px;
     }
     
     .item-price {
       font-size: 16px;
-      color: #f44;
+      color: var(--danger-500, #e5484d);
       font-weight: 600;
       margin-bottom: 8px;
     }
@@ -214,8 +214,8 @@ const goToProduct = (productId: string) => {
   justify-content: space-between;
   align-items: center;
   padding: 12px 16px;
-  background: #fff;
-  border-top: 1px solid #ebedf0;
+  background: var(--surface, #fff);
+  border-top: 1px solid var(--border-subtle, #eef2f7);
   
   .footer-left {
     display: flex;
@@ -223,7 +223,7 @@ const goToProduct = (productId: string) => {
     
     .selected-count {
       margin-left: 12px;
-      color: #969799;
+      color: var(--text-3, #64748b);
       font-size: 14px;
     }
   }
@@ -238,7 +238,7 @@ const goToProduct = (productId: string) => {
       
       .price {
         font-size: 18px;
-        color: #f44;
+        color: var(--danger-500, #e5484d);
         font-weight: 600;
       }
     }

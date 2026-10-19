@@ -160,20 +160,20 @@ const getUsagePercent = (location: Location) => {
 <style lang="scss" scoped>
 .location-page {
   min-height: 100vh;
-  background: #f7f8fa;
+  background: var(--surface-sunken, #f5f7fb);
   padding-bottom: 80px;
 }
 
 .search-bar {
   padding: 12px;
-  background: #fff;
+  background: var(--surface, #fff);
 }
 
 .location-stats {
   display: flex;
   justify-content: space-around;
   padding: 16px;
-  background: #fff;
+  background: var(--surface, #fff);
   margin-top: 8px;
 
   .stat-item {
@@ -182,12 +182,12 @@ const getUsagePercent = (location: Location) => {
     .stat-value {
       font-size: 24px;
       font-weight: 600;
-      color: #333;
+      color: var(--text-1, #0f172a);
     }
 
     .stat-label {
       font-size: 12px;
-      color: #969799;
+      color: var(--text-3, #64748b);
       margin-top: 4px;
     }
   }
@@ -213,7 +213,7 @@ const getUsagePercent = (location: Location) => {
     .location-code {
       font-size: 16px;
       font-weight: 600;
-      color: #1988fa;
+      color: var(--brand-500, #2f6bff);
     }
   }
 
@@ -224,11 +224,11 @@ const getUsagePercent = (location: Location) => {
 
       .label {
         width: 50px;
-        color: #969799;
+        color: var(--text-3, #64748b);
       }
 
       .value {
-        color: #333;
+        color: var(--text-1, #0f172a);
       }
     }
   }
@@ -241,14 +241,14 @@ const getUsagePercent = (location: Location) => {
 
     .usage-fill {
       height: 100%;
-      background: #07c160;
+      background: var(--success-500, #16a34a);
       transition: width 0.3s;
     }
   }
 
   .usage-text {
     font-size: 12px;
-    color: #969799;
+    color: var(--text-3, #64748b);
     margin-top: 4px;
   }
 }
@@ -259,7 +259,7 @@ const getUsagePercent = (location: Location) => {
   left: 0;
   right: 0;
   padding: 12px 16px;
-  background: #fff;
-  border-top: 1px solid #ebedf0;
+  background: var(--surface, #fff);
+  border-top: 1px solid var(--border-subtle, #eef2f7);
 }
 </style>

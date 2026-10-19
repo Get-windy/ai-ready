@@ -578,8 +578,8 @@ onBeforeUnmount(() => document.removeEventListener('keydown', handleKeydown))
 
 <style scoped>
 /* 与资料模块金标准（views/md/logistics/form.vue）一致的表单外壳 */
-.form-page-wrapper { display: flex; flex-direction: column; height: 100%; overflow: hidden; background: #f5f7fa; }
-.page-header { padding: 10px 16px; flex-shrink: 0; background: #fff; border-bottom: 1px solid #e8e8e8; }
+.form-page-wrapper { display: flex; flex-direction: column; height: 100%; overflow: hidden; background: var(--surface-sunken, #f5f7fb); }
+.page-header { padding: 10px 16px; flex-shrink: 0; background: var(--surface, #fff); border-bottom: 1px solid var(--border-subtle, #eef2f7); }
 .page-title { font-size: 15px; font-weight: 600; color: #262626; }
 
 .form-scroll-area { flex: 1; overflow-y: auto; padding: 12px 16px; min-height: 0; }
@@ -591,15 +591,15 @@ onBeforeUnmount(() => document.removeEventListener('keydown', handleKeydown))
 .cert-normal { color: #389e0d; }
 
 .form-footer {
-  background: #fff;
+  background: var(--surface, #fff);
   padding: 12px 24px;
   text-align: right;
   flex-shrink: 0;
-  border-top: 1px solid #e8e8e8;
+  border-top: 1px solid var(--border-subtle, #eef2f7);
 }
 
 :deep(.ant-form-item) { margin-bottom: 12px; }
-:deep(.ant-form-item-label > label) { font-size: 13px; color: #595959; }
+:deep(.ant-form-item-label > label) { font-size: 13px; color: var(--text-2, #475569); }
 :deep(.ant-form-item-required::before) { margin-right: 2px; }
 
 :deep(.ant-input-sm),

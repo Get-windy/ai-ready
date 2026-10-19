@@ -3133,8 +3133,8 @@ onMounted(async () => {
 .page-header { display: flex; justify-content: space-between; align-items: flex-start; }
 .page-header-left { flex: 1; }
 .page-title { margin: 8px 0 4px; font-size: 20px; font-weight: 600; }
-.page-desc { margin: 0; color: #8c8c8c; font-size: 13px; }
-.form-tip { margin-left: 8px; color: #8c8c8c; font-size: 12px; }
+.page-desc { margin: 0; color: var(--text-3, #64748b); font-size: 13px; }
+.form-tip { margin-left: 8px; color: var(--text-3, #64748b); font-size: 12px; }
 
 .main-tabs { margin-top: 16px; }
 
@@ -3146,9 +3146,9 @@ onMounted(async () => {
 
 .sidebar {
   width: 240px;
-  border: 1px solid #f0f0f0;
+  border: 1px solid var(--border-subtle, #eef2f7);
   border-radius: 6px;
-  background: #fafafa;
+  background: var(--surface-sunken, #f5f7fb);
 }
 
 .sidebar-header {
@@ -3156,8 +3156,8 @@ onMounted(async () => {
   justify-content: space-between;
   align-items: center;
   padding: 12px 16px;
-  border-bottom: 1px solid #f0f0f0;
-  background: #fff;
+  border-bottom: 1px solid var(--border-subtle, #eef2f7);
+  background: var(--surface, #fff);
 }
 
 .sidebar-title { font-weight: 600; font-size: 14px; }
@@ -3172,10 +3172,10 @@ onMounted(async () => {
 
 .detail-panel {
   flex: 1;
-  border: 1px solid #f0f0f0;
+  border: 1px solid var(--border-subtle, #eef2f7);
   border-radius: 6px;
   padding: 20px;
-  background: #fff;
+  background: var(--surface, #fff);
 }
 
 .config-detail .detail-header {
@@ -3201,14 +3201,14 @@ onMounted(async () => {
   position: sticky;
   top: 0;
   z-index: 2;
-  background: #fafafa;
+  background: var(--surface-sunken, #f5f7fb);
 }
 
 .mapping-toolbar {
   display: flex;
   justify-content: flex-end;
   padding: 12px 0;
-  border-bottom: 1px solid #f0f0f0;
+  border-bottom: 1px solid var(--border-subtle, #eef2f7);
   margin-bottom: 12px;
 }
 
@@ -3217,19 +3217,19 @@ onMounted(async () => {
   align-items: center;
   gap: 12px;
   padding: 8px 0 12px;
-  border-bottom: 1px solid #f0f0f0;
+  border-bottom: 1px solid var(--border-subtle, #eef2f7);
   margin-bottom: 4px;
 }
 
 .domain-label {
   font-size: 14px;
   font-weight: 500;
-  color: #333;
+  color: var(--text-1, #0f172a);
   white-space: nowrap;
 }
 
 .error-text {
-  color: #f5222d;
+  color: var(--danger-500, #e5484d);
   font-size: 12px;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -3260,7 +3260,7 @@ onMounted(async () => {
   max-width: 720px;
   font-size: 12px;
   line-height: 1.6;
-  color: #8c8c8c;
+  color: var(--text-3, #64748b);
 }
 .dead-letter-tip { margin-bottom: 12px; }
 /* 角标要贴着文字，而不是被 tab 的 padding 推远 */
@@ -3271,7 +3271,7 @@ onMounted(async () => {
   margin-bottom: 6px;
   font-size: 13px;
   font-weight: 600;
-  color: #333;
+  color: var(--text-1, #0f172a);
 }
 .dead-letter-pre {
   max-height: 220px;
@@ -3280,17 +3280,17 @@ onMounted(async () => {
   overflow: auto;
   font-size: 12px;
   line-height: 1.6;
-  color: #595959;
+  color: var(--text-2, #475569);
   white-space: pre-wrap;
   word-break: break-all;
-  background: #fafafa;
-  border: 1px solid #f0f0f0;
+  background: var(--surface-sunken, #f5f7fb);
+  border: 1px solid var(--border-subtle, #eef2f7);
   border-radius: 4px;
 }
 .dead-letter-fingerprint {
   font-family: Consolas, Menlo, monospace;
   font-size: 12px;
-  color: #8c8c8c;
+  color: var(--text-3, #64748b);
   word-break: break-all;
 }
 </style>

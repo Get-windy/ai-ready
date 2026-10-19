@@ -126,6 +126,6 @@ function handleClose() {
   margin-bottom: 8px;
 }
 :deep(.master-select-row-active) > td {
-  background-color: #e6f7ff !important;
+  background-color: var(--brand-50, #eef3ff) !important;
 }
 </style>

@@ -292,7 +292,7 @@ const widthStyle = computed(() => {
 .inline-search-btn {
   padding: 0 4px;
   font-size: 11px;
-  color: #1890ff;
+  color: var(--brand-500, #2f6bff);
   flex-shrink: 0;
 }
 

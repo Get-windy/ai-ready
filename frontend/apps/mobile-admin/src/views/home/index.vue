@@ -341,7 +341,7 @@ onUnmounted(() => {
 <style scoped lang="scss">
 .home-page {
   min-height: 100vh;
-  background: #f5f5f5;
+  background: var(--surface-sunken, #f5f7fb);
 }
 
 .home-content {
@@ -352,7 +352,7 @@ onUnmounted(() => {
   display: flex;
   align-items: center;
   padding: 16px;
-  background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+  background: linear-gradient(135deg, var(--brand-500, #2f6bff) 0%, var(--brand-600, #1f55e0) 100%);
   color: #fff;
 
   .user-detail {
@@ -380,7 +380,7 @@ onUnmounted(() => {
 
 .dashboard-cards {
   margin: 12px;
-  background: #fff;
+  background: var(--surface, #fff);
   border-radius: 8px;
   padding: 12px;
 
@@ -391,12 +391,12 @@ onUnmounted(() => {
     .stat-value {
       font-size: 20px;
       font-weight: 600;
-      color: #333;
+      color: var(--text-1, #0f172a);
     }
 
     .stat-label {
       font-size: 12px;
-      color: #999;
+      color: var(--text-3, #64748b);
       margin-top: 4px;
     }
 
@@ -405,7 +405,7 @@ onUnmounted(() => {
       margin-top: 4px;
 
       &.up {
-        color: #07c160;
+        color: var(--success-500, #16a34a);
       }
 
       &.down {
@@ -418,7 +418,7 @@ onUnmounted(() => {
 .card-title {
   font-size: 16px;
   font-weight: 500;
-  color: #333;
+  color: var(--text-1, #0f172a);
   margin-bottom: 12px;
 }
 
@@ -432,14 +432,14 @@ onUnmounted(() => {
 .pending-section,
 .recent-orders {
   margin: 12px;
-  background: #fff;
+  background: var(--surface, #fff);
   border-radius: 8px;
   padding: 12px;
 }
 
 .chart-section {
   margin: 12px;
-  background: #fff;
+  background: var(--surface, #fff);
   border-radius: 8px;
   padding: 12px;
 

@@ -725,7 +725,7 @@ onMounted(fetchCacheStatus)
 <style scoped>
 .page-header { display: flex; justify-content: space-between; align-items: center; }
 .page-header-left { display: flex; align-items: center; gap: 12px; }
-.page-header-title { font-size: 18px; font-weight: 600; color: #303133; margin: 0; }
+.page-header-title { font-size: 18px; font-weight: 600; color: var(--text-1, #0f172a); margin: 0; }
 .page-header-right { display: flex; align-items: center; gap: 8px; }
 .cache-page {
   flex: 1;
@@ -742,11 +742,11 @@ onMounted(fetchCacheStatus)
   flex-shrink: 0;
   font-size: 12px;
   line-height: 1.7;
-  color: #8c8c8c;
+  color: var(--text-3, #64748b);
 }
 .overview-note code {
   padding: 0 4px;
-  background: #f5f5f5;
+  background: var(--surface-sunken, #f5f7fb);
   border-radius: 3px;
 }
 .region-panel {
@@ -754,7 +754,7 @@ onMounted(fetchCacheStatus)
   min-height: 320px;
   display: flex;
   flex-direction: column;
-  border: 1px solid #f0f0f0;
+  border: 1px solid var(--border-subtle, #eef2f7);
   border-radius: 6px;
   overflow: hidden;
 }
@@ -765,14 +765,14 @@ onMounted(fetchCacheStatus)
   justify-content: space-between;
   gap: 12px;
   padding: 8px 12px;
-  border-bottom: 1px solid #f0f0f0;
+  border-bottom: 1px solid var(--border-subtle, #eef2f7);
 }
-.panel-title { font-size: 14px; font-weight: 600; color: #303133; }
+.panel-title { font-size: 14px; font-weight: 600; color: var(--text-1, #0f172a); }
 .region-toolbar-right { display: flex; align-items: center; gap: 8px; }
 /* ⚠️ 必须是 flex 纵向容器：BillDetailTable 根元素为 flex:1，父级非 flex 时表格高度会塌陷为 0 */
 .table-area { flex: 1; min-height: 0; overflow: hidden; display: flex; flex-direction: column; }
 .key-toolbar { display: flex; align-items: center; gap: 12px; margin-bottom: 8px; }
-.key-count { font-size: 12px; color: #8c8c8c; }
+.key-count { font-size: 12px; color: var(--text-3, #64748b); }
 .key-alert { margin-bottom: 8px; }
 .key-table-area { height: 58vh; min-height: 260px; display: flex; flex-direction: column; overflow: hidden; }
 .key-name { word-break: break-all; }

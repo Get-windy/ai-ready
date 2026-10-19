@@ -1207,7 +1207,7 @@ onMounted(() => {
 
 /* ═══ 快捷日期 ═══ */
 .quick-dates :deep(.ant-btn-link) {
-  color: #555;
+  color: var(--text-2, #475569);
   padding: 0 8px;
   height: 24px;
   line-height: 24px;
@@ -1223,7 +1223,7 @@ onMounted(() => {
 }
 
 /* ═══ 搜索区域 ═══ */
-.search-area { padding: 8px 16px; background: #fff; border-bottom: 1px solid #e8e8e8; flex-shrink: 0; }
+.search-area { padding: 8px 16px; background: var(--surface, #fff); border-bottom: 1px solid var(--border-subtle, #eef2f7); flex-shrink: 0; }
 .search-container:not(:has([data-expanded])) > .search-grid { max-height: 80px; overflow: hidden; }
 .search-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 12px; align-items: center; }
 .search-field-item { display: flex; align-items: center; min-width: 0; }
@@ -1232,7 +1232,7 @@ onMounted(() => {
 .search-field-item :deep(.ant-select) { width: 100%; }
 .search-field-item :deep(.ant-select .ant-select-selector) { font-size: 13px; }
 .search-field-item :deep(.ant-picker) { width: 100%; }
-.search-select-wrap { display: flex; align-items: center; width: 100%; border: 1px solid #d9d9d9; border-radius: 4px; background: #fff; }
+.search-select-wrap { display: flex; align-items: center; width: 100%; border: 1px solid var(--border-default, #e2e8f0); border-radius: 4px; background: var(--surface, #fff); }
 .search-select-wrap:hover { border-color: #4096ff; }
 .search-select-label { font-size: 13px; color: rgba(0,0,0,0.65); white-space: nowrap; flex-shrink: 0; padding-left: 8px; }
 .search-select-wrap :deep(.ant-select) { flex: 1; min-width: 0; }
@@ -1267,11 +1267,11 @@ onMounted(() => {
   display: flex;
   align-items: center;
   padding: 6px 12px;
-  background: #fafafa;
-  border: 1px solid #f0f0f0;
+  background: var(--surface-sunken, #f5f7fb);
+  border: 1px solid var(--border-subtle, #eef2f7);
   border-top: none;
   font-size: 12px;
-  color: #333;
+  color: var(--text-1, #0f172a);
 }
 .footer-label {
   font-weight: 600;
@@ -1292,7 +1292,7 @@ onMounted(() => {
 .scheme-list {
   max-height: 320px;
   overflow-y: auto;
-  border: 1px solid #f0f0f0;
+  border: 1px solid var(--border-subtle, #eef2f7);
   border-radius: 4px;
 }
 .scheme-item {
@@ -1307,12 +1307,12 @@ onMounted(() => {
 }
 .scheme-name {
   font-size: 13px;
-  color: #333;
+  color: var(--text-1, #0f172a);
 }
 .scheme-empty {
   padding: 24px 0;
   text-align: center;
   font-size: 13px;
-  color: #999;
+  color: var(--text-3, #64748b);
 }
 </style>

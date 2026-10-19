@@ -75,7 +75,7 @@ const formatDate = (date: string): string => {
 <style lang="scss" scoped>
 .task-detail-page {
   min-height: 100vh;
-  background: #f7f8fa;
+  background: var(--surface-sunken, #f5f7fb);
 }
 
 .info-card {
@@ -92,6 +92,6 @@ const formatDate = (date: string): string => {
 .empty-state {
   text-align: center;
   padding: 60px 20px;
-  color: #969799;
+  color: var(--text-3, #64748b);
 }
 </style>

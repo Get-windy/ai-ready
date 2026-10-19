@@ -502,7 +502,7 @@ defineExpose({ handleQuery, printData })
   display: flex;
   align-items: center;
   padding: 16px;
-  background: #fff;
+  background: var(--surface, #fff);
   border-radius: 8px;
   box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08);
   transition: all 0.3s;
@@ -536,14 +536,14 @@ defineExpose({ handleQuery, printData })
 
 .stat-title {
   font-size: 14px;
-  color: #666;
+  color: var(--text-2, #475569);
   margin-bottom: 4px;
 }
 
 .stat-value {
   font-size: 24px;
   font-weight: 600;
-  color: #303133;
+  color: var(--text-1, #0f172a);
   font-family: 'SFMono-Regular', Consolas, 'Liberation Mono', Menlo, 'Courier New', monospace;
   font-variant-numeric: tabular-nums;
 }
@@ -554,11 +554,11 @@ defineExpose({ handleQuery, printData })
 }
 
 .stat-change.positive {
-  color: #52c41a;
+  color: var(--success-500, #16a34a);
 }
 
 .stat-change.negative {
-  color: #f5222d;
+  color: var(--danger-500, #e5484d);
 }
 
 .filter-collapse {
@@ -587,7 +587,7 @@ defineExpose({ handleQuery, printData })
 .amount-cell {
   font-family: 'SFMono-Regular', Consolas, 'Liberation Mono', Menlo, 'Courier New', monospace;
   font-variant-numeric: tabular-nums;
-  color: #f5222d;
+  color: var(--danger-500, #e5484d);
   font-weight: 500;
 }
 

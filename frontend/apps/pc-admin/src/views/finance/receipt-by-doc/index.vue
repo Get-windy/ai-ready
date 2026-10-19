@@ -1038,20 +1038,20 @@ onMounted(() => {
   :deep(.ant-radio-button-wrapper) { font-size: 13px; }
 }
 
-.search-area { padding: 8px 16px; background: #fff; border-bottom: 1px solid #e8e8e8; flex-shrink: 0; }
+.search-area { padding: 8px 16px; background: var(--surface, #fff); border-bottom: 1px solid var(--border-subtle, #eef2f7); flex-shrink: 0; }
 .search-grid { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .search-field-item { display: flex; align-items: center; min-width: 0; }
 .search-field-item :deep(.ant-input),
 .search-field-item :deep(.ant-select),
 .search-field-item :deep(.ant-picker) { font-size: 13px; }
 .search-field-item :deep(.ant-input) { width: 160px; }
-.search-select-wrap { display: flex; align-items: center; width: 100%; border: 1px solid #d9d9d9; border-radius: 4px; background: #fff; }
+.search-select-wrap { display: flex; align-items: center; width: 100%; border: 1px solid var(--border-default, #e2e8f0); border-radius: 4px; background: var(--surface, #fff); }
 .search-select-wrap:hover { border-color: #4096ff; }
 .search-select-label { font-size: 13px; color: rgba(0,0,0,0.65); white-space: nowrap; flex-shrink: 0; padding-left: 8px; }
 .search-select-wrap :deep(.ant-select) { flex: 1; min-width: 120px; }
 .search-select-wrap :deep(.ant-select .ant-select-selector) { border: none !important; border-radius: 0 !important; box-shadow: none !important; padding-top: 0 !important; padding-bottom: 0 !important; display: flex; align-items: center; }
 
-.reconcile-yes { color: #52c41a; font-weight: 600; }
+.reconcile-yes { color: var(--success-500, #16a34a); font-weight: 600; }
 
 :deep(.ant-radio-button-wrapper) { padding: 0 12px; }
 :deep(.ant-input-sm),

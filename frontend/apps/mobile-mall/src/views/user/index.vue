@@ -118,13 +118,13 @@ onMounted(() => {
 <style lang="scss" scoped>
 .user-page {
   min-height: 100vh;
-  background: #f7f8fa;
+  background: var(--surface-sunken, #f5f7fb);
   padding-bottom: 60px;
 }
 
 .user-header {
   padding: 20px 16px;
-  background: linear-gradient(135deg, #1988fa, #4facfe);
+  background: linear-gradient(135deg, var(--brand-500, #2f6bff), #4facfe);
   color: #fff;
   
   .user-info {
@@ -179,7 +179,7 @@ onMounted(() => {
   display: flex;
   justify-content: space-around;
   padding: 16px;
-  background: #fff;
+  background: var(--surface, #fff);
   margin: -20px 16px 16px;
   border-radius: 8px;
   
@@ -189,12 +189,12 @@ onMounted(() => {
     .stat-value {
       font-size: 20px;
       font-weight: 600;
-      color: #333;
+      color: var(--text-1, #0f172a);
     }
     
     .stat-label {
       font-size: 12px;
-      color: #969799;
+      color: var(--text-3, #64748b);
       margin-top: 4px;
     }
   }

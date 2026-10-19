@@ -263,13 +263,13 @@ onBeforeUnmount(() => window.removeEventListener('keydown', handleKeydown, true)
 .psm-tabs {
   display: flex;
   gap: 4px;
-  border-bottom: 1px solid #e8e8e8;
+  border-bottom: 1px solid var(--border-subtle, #eef2f7);
   margin-bottom: 10px;
 }
 .psm-tab {
   padding: 6px 20px;
   font-size: 13px;
-  color: #666;
+  color: var(--text-2, #475569);
   cursor: pointer;
   border: 1px solid transparent;
   border-bottom: none;

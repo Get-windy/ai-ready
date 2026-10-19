@@ -390,7 +390,7 @@ onMounted(() => {
 }
 
 .filter-area {
-  background: #fff;
+  background: var(--surface, #fff);
   border-radius: 8px;
   padding: 12px 16px;
   margin-bottom: 16px;
@@ -398,13 +398,13 @@ onMounted(() => {
 }
 
 .filter-label {
-  color: #595959;
+  color: var(--text-2, #475569);
   font-size: 13px;
 }
 
 .filter-summary {
   font-size: 12px;
-  color: #8c8c8c;
+  color: var(--text-3, #64748b);
   margin-bottom: 12px;
 }
 

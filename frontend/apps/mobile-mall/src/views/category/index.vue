@@ -149,7 +149,7 @@ const goProduct = (p: any) => router.push(`/product/${p.id}`)
 <style lang="scss" scoped>
 .category-page {
   min-height: 100vh;
-  background: #f7f8fa;
+  background: var(--surface-sunken, #f5f7fb);
   padding-bottom: 60px;
 }
 
@@ -159,7 +159,7 @@ const goProduct = (p: any) => router.push(`/product/${p.id}`)
   gap: 16px 8px;
   margin: 12px;
   padding: 16px 8px;
-  background: #fff;
+  background: var(--surface, #fff);
   border-radius: 8px;
 
   &__item {

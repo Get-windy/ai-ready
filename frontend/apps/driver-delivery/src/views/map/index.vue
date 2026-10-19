@@ -174,13 +174,13 @@ const priorityMap = {
 <style lang="scss" scoped>
 .map-page {
   min-height: 100vh;
-  background: #f7f8fa;
+  background: var(--surface-sunken, #f5f7fb);
   padding-bottom: 60px;
 }
 
 .map-container {
   height: 200px;
-  background: linear-gradient(135deg, #1988fa, #4facfe);
+  background: linear-gradient(135deg, var(--brand-500, #2f6bff), #4facfe);
   
   .map-placeholder {
     height: 100%;
@@ -237,7 +237,7 @@ const priorityMap = {
     .header-title {
       font-size: 16px;
       font-weight: 600;
-      color: #333;
+      color: var(--text-1, #0f172a);
     }
   }
 }
@@ -263,11 +263,11 @@ const priorityMap = {
       
       .label {
         width: 50px;
-        color: #969799;
+        color: var(--text-3, #64748b);
       }
       
       .value {
-        color: #333;
+        color: var(--text-1, #0f172a);
       }
     }
   }
@@ -281,13 +281,13 @@ const priorityMap = {
       padding: 4px 12px;
       font-size: 12px;
       border-radius: 4px;
-      background: #fff;
-      border: 1px solid #ddd;
-      color: #333;
+      background: var(--surface, #fff);
+      border: 1px solid var(--border-default, #e2e8f0);
+      color: var(--text-1, #0f172a);
       
       &.primary {
-        background: #1988fa;
-        border-color: #1988fa;
+        background: var(--brand-500, #2f6bff);
+        border-color: var(--brand-500, #2f6bff);
         color: #fff;
       }
     }

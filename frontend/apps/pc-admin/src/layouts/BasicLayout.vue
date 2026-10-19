@@ -30,6 +30,7 @@
           v-for="menu in userStore.menus"
           :key="menu.id"
           class="mega-sidebar-item"
+          :class="{ 'is-active': isMenuActive(menu) }"
           :title="sidebarCollapsed ? menu.menuName : undefined"
           @mouseenter="handleSidebarHover(menu, $event.currentTarget as HTMLElement)"
           @click="handleSidebarClick(menu, $event.currentTarget as HTMLElement)"
@@ -571,9 +572,10 @@ const quickMenuItems = computed(() => {
 })
 
 const headerHeight = computed(() => {
-  if (isMobileView.value) return '48px'
-  if (isTabletView.value) return '45px'
-  return '45px'
+  // 2026 视觉刷新：加高顶栏，工具组不再拥挤；移动端略低以保留内容空间
+  if (isMobileView.value) return '52px'
+  if (isTabletView.value) return '52px'
+  return '56px'
 })
 
 const contentPadding = computed(() => {
@@ -585,7 +587,7 @@ const contentPadding = computed(() => {
 const contentMinHeight = computed(() => {
   const header = parseInt(headerHeight.value.replace('px', ''))
   const padding = parseInt(contentPadding.value.replace('px', ''))
-  const tabsHeight = 30
+  const tabsHeight = 40
   return `calc(100vh - ${header + tabsHeight + padding * 2}px)`
 })
 
@@ -972,7 +974,7 @@ const clearAllFavorites = () => {
   height: 100vh;
   display: flex;
   flex-direction: column;
-  background: #001529;
+  background: var(--ink-900, #0f172a);
   overflow: hidden;
   flex-shrink: 0;
   transition: width 0.25s ease;
@@ -1005,7 +1007,7 @@ const clearAllFavorites = () => {
 .mega-sidebar-logo-text {
   font-size: 16px;
   font-weight: 700;
-  color: #1890ff;
+  color: var(--brand-500, #2f6bff);
   margin-left: 6px;
   white-space: nowrap;
   letter-spacing: 1px;
@@ -1100,7 +1102,7 @@ const clearAllFavorites = () => {
   top: 6px;
   bottom: 6px;
   width: 3px;
-  background: #ff4d4f;
+  background: var(--danger-500, #e5484d);
   border-radius: 0 2px 2px 0;
   opacity: 0;
   transition: opacity 0.2s;
@@ -1206,7 +1208,7 @@ const clearAllFavorites = () => {
 
 .username {
   font-size: 13px;
-  color: #ff4d4f;
+  color: var(--danger-500, #e5484d);
   font-weight: 500;
 }
 
@@ -1242,7 +1244,7 @@ const clearAllFavorites = () => {
 .help-phone-item {
   font-weight: 600;
   font-size: 14px;
-  color: #333;
+  color: var(--text-1, #0f172a);
 }
 
 .layout-content {
@@ -1286,7 +1288,7 @@ const clearAllFavorites = () => {
 }
 
 .favorite-star {
-  color: #faad14;
+  color: var(--warning-500, #f59e0b);
   font-size: 14px;
 }
 
@@ -1305,6 +1307,160 @@ const clearAllFavorites = () => {
 .fade-enter-from,
 .fade-leave-to {
   opacity: 0;
+}
+
+/* ══════════════════════════════════════════════════════════════
+ * 2026 视觉刷新：浅色导航 + 品牌胶囊 + 玻璃顶栏
+ * 与 @ai-ready/styles 的 token 同源，暗色模式自动跟随。
+ * ══════════════════════════════════════════════════════════════ */
+.mega-sidebar {
+  width: var(--sidebar-width);
+  background: var(--surface);
+  border-right: 1px solid var(--border-subtle);
+  transition: width var(--motion-base) var(--ease-standard);
+}
+
+.mega-sidebar.mega-sidebar-collapsed {
+  width: var(--sidebar-collapsed-width);
+}
+
+.mega-sidebar-logo {
+  height: var(--header-height);
+  justify-content: flex-start;
+  gap: 10px;
+  padding: 0 16px;
+  border-bottom: 1px solid var(--border-subtle);
+}
+
+.mega-sidebar-collapsed .mega-sidebar-logo {
+  justify-content: center;
+  padding: 0;
+}
+
+.mega-sidebar-logo img {
+  width: 26px;
+  height: 26px;
+  border-radius: var(--radius-sm);
+}
+
+.mega-sidebar-logo-text {
+  margin-left: 0;
+  color: var(--text-1);
+  font-size: 16px;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  background: var(--brand-gradient);
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+}
+
+.mega-sidebar-items {
+  padding: 10px 8px;
+  gap: 4px;
+}
+
+.mega-sidebar-items::-webkit-scrollbar-thumb {
+  background: color-mix(in srgb, var(--text-4) 45%, transparent);
+}
+
+.mega-sidebar-items::-webkit-scrollbar-thumb:hover {
+  background: color-mix(in srgb, var(--text-3) 65%, transparent);
+}
+
+.mega-sidebar-item {
+  height: 42px;
+  gap: 10px;
+  padding: 0 12px;
+  border-radius: var(--radius-md);
+  color: var(--text-2);
+  transition: background var(--motion-fast) var(--ease-standard),
+    color var(--motion-fast) var(--ease-standard);
+}
+
+.mega-sidebar-collapsed .mega-sidebar-item {
+  padding: 0;
+}
+
+.mega-sidebar-item:hover {
+  color: var(--text-1);
+  background: var(--surface-hover);
+}
+
+.mega-sidebar-item.is-active,
+.mega-sidebar-item.active {
+  color: var(--brand-600);
+  background: var(--brand-50);
+  font-weight: 600;
+}
+
+.mega-sidebar-item.is-active .mega-sidebar-icon,
+.mega-sidebar-item.active .mega-sidebar-icon {
+  color: var(--brand-500);
+}
+
+/* 激活态改用胶囊底色，不再叠加红色竖条 */
+.mega-sidebar-hover-bar {
+  display: none;
+}
+
+.mega-sidebar-icon {
+  font-size: 18px;
+}
+
+.mega-sidebar-label {
+  max-width: none;
+  font-size: 14px;
+  font-weight: inherit;
+}
+
+.layout-header {
+  height: var(--header-height);
+  padding: 0 16px;
+  background: color-mix(in srgb, var(--surface) 86%, transparent);
+  -webkit-backdrop-filter: saturate(180%) blur(16px);
+  backdrop-filter: saturate(180%) blur(16px);
+  border-bottom: 1px solid var(--border-subtle);
+  box-shadow: none;
+}
+
+.sidebar-trigger {
+  border-radius: var(--radius-sm);
+  color: var(--text-2);
+}
+
+.sidebar-trigger:hover {
+  background: var(--surface-hover);
+}
+
+.username {
+  color: var(--text-1);
+  font-weight: 600;
+}
+
+.user-info {
+  padding: 4px 8px;
+  border-radius: var(--radius-pill);
+}
+
+.user-info:hover {
+  background: var(--surface-hover);
+}
+
+.help-center-icon {
+  color: var(--text-2);
+}
+
+.help-phone-item {
+  color: var(--text-1);
+}
+
+.layout-content {
+  background: var(--surface-sunken);
+}
+
+.link-icon-indicator {
+  color: var(--text-4);
 }
 
 @media (max-width: 768px) {

@@ -736,15 +736,15 @@ onMounted(async () => {
 <style scoped>
 /* 明细「收入编号」= 收入科目：整格可点，点击弹「会计科目选择」 */
 .subject-cell { display: block; width: 100%; min-height: 22px; line-height: 22px; cursor: pointer; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.subject-cell .subject-cell-code { color: #8c8c8c; margin-right: 6px; font-family: monospace; }
-.subject-cell.is-empty { color: #bfbfbf; }
+.subject-cell .subject-cell-code { color: var(--text-3, #64748b); margin-right: 6px; font-family: monospace; }
+.subject-cell.is-empty { color: var(--text-4, #94a3b8); }
 /* 非草稿（已记账）：科目单元格不可点，去掉可点击的手型光标 */
 .subject-cell.is-locked { cursor: default; }
-.config-hint { color: #999; font-size: 13px; margin-bottom: 8px; }
+.config-hint { color: var(--text-3, #64748b); font-size: 13px; margin-bottom: 8px; }
 .remark-section { display: flex; flex-direction: column; gap: 6px; padding: 6px 0; }
 .remark-row { display: flex; align-items: center; gap: 8px; }
-.remark-label { font-size: 13px; color: #595959; white-space: nowrap; flex-shrink: 0; }
+.remark-label { font-size: 13px; color: var(--text-2, #475569); white-space: nowrap; flex-shrink: 0; }
 .remark-input { flex: 1; max-width: 420px; }
 .doc-info-row { display: flex; flex-wrap: wrap; gap: 12px; padding: 8px 0; }
-.doc-info-item { font-size: 13px; color: #595959; display: inline-flex; align-items: center; gap: 4px; }
+.doc-info-item { font-size: 13px; color: var(--text-2, #475569); display: inline-flex; align-items: center; gap: 4px; }
 </style>

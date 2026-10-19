@@ -166,7 +166,7 @@ const handleStartCheck = async (task: CheckTaskItem) => {
 <style lang="scss" scoped>
 .check-page {
   min-height: 100vh;
-  background: #f7f8fa;
+  background: var(--surface-sunken, #f5f7fb);
   padding-bottom: 60px;
 }
 
@@ -200,11 +200,11 @@ const handleStartCheck = async (task: CheckTaskItem) => {
 
       .label {
         width: 70px;
-        color: #969799;
+        color: var(--text-3, #64748b);
       }
 
       .value {
-        color: #333;
+        color: var(--text-1, #0f172a);
       }
     }
   }

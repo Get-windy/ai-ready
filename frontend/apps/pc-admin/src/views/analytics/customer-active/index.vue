@@ -332,12 +332,12 @@ onBeforeUnmount(() => {
 .search-area { width: 100%; }
 .search-grid { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; }
 .search-item { display: flex; align-items: center; gap: 6px; }
-.search-label { color: #666; font-size: 13px; white-space: nowrap; }
+.search-label { color: var(--text-2, #475569); font-size: 13px; white-space: nowrap; }
 .search-actions { margin-left: auto; }
 
 .table-area { flex: 1; min-height: 0; overflow: hidden; display: flex; flex-direction: column; }
-.cell-empty { color: #bfbfbf; }
-.level-active { color: #52c41a; }
+.cell-empty { color: var(--text-4, #94a3b8); }
+.level-active { color: var(--success-500, #16a34a); }
 .level-normal { color: #fa8c16; }
-.level-silent { color: #8c8c8c; }
+.level-silent { color: var(--text-3, #64748b); }
 </style>

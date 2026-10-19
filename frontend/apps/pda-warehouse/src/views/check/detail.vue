@@ -213,13 +213,13 @@ const getDifference = () => {
 <style lang="scss" scoped>
 .check-detail-page {
   min-height: 100vh;
-  background: #f7f8fa;
+  background: var(--surface-sunken, #f5f7fb);
   padding-bottom: 20px;
 }
 
 .task-info {
   padding: 16px;
-  background: #fff;
+  background: var(--surface, #fff);
 
   .info-header {
     display: flex;
@@ -236,7 +236,7 @@ const getDifference = () => {
     display: flex;
     justify-content: space-between;
     margin-top: 8px;
-    color: #969799;
+    color: var(--text-3, #64748b);
   }
 }
 
@@ -262,19 +262,19 @@ const getDifference = () => {
 
         .label {
           width: 80px;
-          color: #969799;
+          color: var(--text-3, #64748b);
         }
 
         .value {
-          color: #333;
+          color: var(--text-1, #0f172a);
 
           &.highlight {
-            color: #1988fa;
+            color: var(--brand-500, #2f6bff);
             font-weight: 600;
           }
 
           &.system {
-            color: #333;
+            color: var(--text-1, #0f172a);
             font-weight: 600;
           }
         }
@@ -286,7 +286,7 @@ const getDifference = () => {
 .check-form {
   margin-top: 16px;
   padding: 16px;
-  background: #fff;
+  background: var(--surface, #fff);
   border-radius: 8px;
 
   .form-title {
@@ -302,7 +302,7 @@ const getDifference = () => {
 
     .label {
       width: 80px;
-      color: #333;
+      color: var(--text-1, #0f172a);
     }
   }
 
@@ -310,12 +310,12 @@ const getDifference = () => {
     display: flex;
     align-items: center;
     padding: 12px;
-    background: #f7f8fa;
+    background: var(--surface-sunken, #f5f7fb);
     border-radius: 4px;
     margin-top: 12px;
 
     .label {
-      color: #969799;
+      color: var(--text-3, #64748b);
     }
 
     .value {
@@ -324,11 +324,11 @@ const getDifference = () => {
       margin-left: 8px;
 
       &.positive {
-        color: #07c160;
+        color: var(--success-500, #16a34a);
       }
 
       &.negative {
-        color: #f44;
+        color: var(--danger-500, #e5484d);
       }
     }
   }
@@ -343,21 +343,21 @@ const getDifference = () => {
 
 .item-list {
   margin: 16px;
-  background: #fff;
+  background: var(--surface, #fff);
   border-radius: 8px;
 
   .list-title {
     padding: 12px;
     font-size: 16px;
     font-weight: 600;
-    border-bottom: 1px solid #ebedf0;
+    border-bottom: 1px solid var(--border-subtle, #eef2f7);
   }
 
   .list-item {
     display: flex;
     align-items: center;
     padding: 12px;
-    border-bottom: 1px solid #ebedf0;
+    border-bottom: 1px solid var(--border-subtle, #eef2f7);
 
     .item-name {
       flex: 1;
@@ -365,16 +365,16 @@ const getDifference = () => {
     }
 
     .item-location {
-      color: #1988fa;
+      color: var(--brand-500, #2f6bff);
       margin-right: 12px;
     }
 
     .item-quantity {
-      color: #969799;
+      color: var(--text-3, #64748b);
       margin-right: 8px;
 
       .actual {
-        color: #333;
+        color: var(--text-1, #0f172a);
       }
     }
 

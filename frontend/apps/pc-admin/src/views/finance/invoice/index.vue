@@ -1332,30 +1332,30 @@ defineExpose({ handleQuery: fetchList })
 </script>
 
 <style scoped>
-.search-area { padding: 8px 16px; background: #fff; border-bottom: 1px solid #e8e8e8; flex-shrink: 0; }
+.search-area { padding: 8px 16px; background: var(--surface, #fff); border-bottom: 1px solid var(--border-subtle, #eef2f7); flex-shrink: 0; }
 .search-grid { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
 .search-item { display: flex; align-items: center; gap: 6px; }
 .search-actions { margin-left: auto; }
-.search-label { font-size: 13px; color: #666; white-space: nowrap; }
+.search-label { font-size: 13px; color: var(--text-2, #475569); white-space: nowrap; }
 
 /* ⚠️ 必须是 flex 纵向容器：BillDetailTable 根元素为 flex:1，父级非 flex 时表格高度会塌陷为 0 */
 .table-area { flex: 1; min-height: 0; overflow: hidden; display: flex; flex-direction: column; }
 .table-error { flex-shrink: 0; margin: 8px 0; }
 .detail-items { max-height: 360px; overflow: auto; }
-.modal-tip { margin-bottom: 12px; color: #666; }
+.modal-tip { margin-bottom: 12px; color: var(--text-2, #475569); }
 
 .mono {
   font-family: 'SFMono-Regular', Consolas, 'Liberation Mono', Menlo, 'Courier New', monospace;
   font-variant-numeric: tabular-nums;
 }
-.amount-red { color: #f5222d; font-weight: 500; }
+.amount-red { color: var(--danger-500, #e5484d); font-weight: 500; }
 
 .stats-cards { flex-shrink: 0; margin-bottom: 12px; }
 .stat-card {
   display: flex;
   align-items: center;
   padding: 12px 16px;
-  background: #fff;
+  background: var(--surface, #fff);
   border-radius: 8px;
   box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08);
   transition: all 0.3s;
@@ -1377,15 +1377,15 @@ defineExpose({ handleQuery: fetchList })
   margin-right: 12px;
 }
 .stat-content { flex: 1; }
-.stat-title { font-size: 13px; color: #666; }
+.stat-title { font-size: 13px; color: var(--text-2, #475569); }
 .stat-value {
   font-size: 20px;
   font-weight: 600;
-  color: #303133;
+  color: var(--text-1, #0f172a);
   font-family: 'SFMono-Regular', Consolas, 'Liberation Mono', Menlo, 'Courier New', monospace;
 }
-.stat-desc { font-size: 12px; color: #999; }
-.stat-desc.positive { color: #52c41a; }
+.stat-desc { font-size: 12px; color: var(--text-3, #64748b); }
+.stat-desc.positive { color: var(--success-500, #16a34a); }
 
 /* 橙色新增按钮（CRM 模块统一） */
 .btn-add { background: #ff6b35 !important; border-color: #ff6b35 !important; }

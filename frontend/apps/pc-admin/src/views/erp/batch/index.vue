@@ -1907,21 +1907,21 @@ onUnmounted(() => {
   align-items: center;
   gap: 4px;
   font-size: 12px;
-  color: #909399;
+  color: var(--text-3, #64748b);
   padding: 2px 8px;
   border-radius: 4px;
-  background: #f5f7fa;
+  background: var(--surface-sunken, #f5f7fb);
   user-select: none;
 }
 
 .update-time {
   font-size: 12px;
-  color: #999;
+  color: var(--text-3, #64748b);
   white-space: nowrap;
 }
 
 .stat-card {
-  background: #fff;
+  background: var(--surface, #fff);
   border-radius: 8px;
   padding: 14px 16px;
   box-shadow: 0 2px 8px rgba(0,0,0,0.06);
@@ -1936,7 +1936,7 @@ onUnmounted(() => {
 
 .stat-label {
   font-size: 13px;
-  color: #666;
+  color: var(--text-2, #475569);
   margin-top: 4px;
 }
 
@@ -1968,7 +1968,7 @@ onUnmounted(() => {
 
 .action-bar-hint {
   font-size: 13px;
-  color: #909399;
+  color: var(--text-3, #64748b);
 }
 
 /* ── 临期预警折叠面板 ── */
@@ -1990,12 +1990,12 @@ onUnmounted(() => {
 }
 
 .expiry-danger {
-  color: #f5222d;
+  color: var(--danger-500, #e5484d);
   font-weight: 600;
 }
 
 .quantity-zero {
-  color: #f5222d;
+  color: var(--danger-500, #e5484d);
   font-weight: 500;
 }
 
@@ -2005,7 +2005,7 @@ onUnmounted(() => {
   align-items: center;
   gap: 4px;
   font-size: 12px;
-  color: #909399;
+  color: var(--text-3, #64748b);
   user-select: none;
 }
 .shortcut-hint {
@@ -2014,7 +2014,7 @@ onUnmounted(() => {
   gap: 2px;
   padding: 1px 4px;
   border-radius: 3px;
-  background: #f5f7fa;
+  background: var(--surface-sunken, #f5f7fb);
 }
 .shortcut-hint kbd {
   display: inline-flex;
@@ -2026,7 +2026,7 @@ onUnmounted(() => {
   font-family: 'SFMono-Regular', Consolas, 'Liberation Mono', Menlo, monospace;
   font-size: 11px;
   color: #606266;
-  background: #fff;
+  background: var(--surface, #fff);
   border: 1px solid #d0d5dd;
   border-radius: 3px;
   box-shadow: 0 1px 0 #d0d5dd;

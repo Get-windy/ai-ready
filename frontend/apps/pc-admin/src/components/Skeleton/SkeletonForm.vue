@@ -65,7 +65,7 @@ withDefaults(defineProps<Props>(), {
   gap: 12px;
   margin-top: 32px;
   padding-top: 20px;
-  border-top: 1px solid var(--color-border-light, #f0f0f0);
+  border-top: 1px solid var(--color-border-light, var(--border-subtle, #eef2f7));
 }
 
 .skeleton-form__btn {

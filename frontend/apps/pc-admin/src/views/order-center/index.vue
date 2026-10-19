@@ -1581,7 +1581,7 @@ defineExpose({ handleQuery: fetchData })
 .order-page-header-title {
   font-size: 18px;
   font-weight: 600;
-  color: #303133;
+  color: var(--text-1, #0f172a);
   margin: 0;
 }
 .order-page-header-right {
@@ -1591,17 +1591,17 @@ defineExpose({ handleQuery: fetchData })
 }
 .update-time {
   font-size: 12px;
-  color: #999;
+  color: var(--text-3, #64748b);
 }
 .auto-refresh-badge {
   display: inline-flex;
   align-items: center;
   gap: 4px;
   font-size: 12px;
-  color: #909399;
+  color: var(--text-3, #64748b);
   padding: 2px 8px;
   border-radius: 4px;
-  background: #f5f7fa;
+  background: var(--surface-sunken, #f5f7fb);
   user-select: none;
 }
 
@@ -1614,11 +1614,11 @@ defineExpose({ handleQuery: fetchData })
 .order-breadcrumb-title {
   font-size: 16px;
   font-weight: 600;
-  color: #1a1a1a;
+  color: var(--text-1, #0f172a);
 }
 .order-breadcrumb-subtitle {
   font-size: 12px;
-  color: #999;
+  color: var(--text-3, #64748b);
 }
 
 /* ── 顶栏操作区 ─────────────────────────── */
@@ -1629,7 +1629,7 @@ defineExpose({ handleQuery: fetchData })
   display: inline-block;
   margin-left: 3px;
   font-size: 11px;
-  color: #999;
+  color: var(--text-3, #64748b);
   font-weight: 400;
 }
 .column-config-btn {
@@ -1651,7 +1651,7 @@ defineExpose({ handleQuery: fetchData })
   align-items: center;
   gap: 6px;
   font-size: 12px;
-  color: #999;
+  color: var(--text-3, #64748b);
   white-space: nowrap;
 }
 .refresh-btn {
@@ -1660,12 +1660,12 @@ defineExpose({ handleQuery: fetchData })
   transition: color 0.2s;
 }
 .refresh-btn:hover {
-  color: #1890ff;
+  color: var(--brand-500, #2f6bff);
 }
 .refresh-btn.spinning {
   animation: spin 1s linear infinite;
   pointer-events: none;
-  color: #1890ff;
+  color: var(--brand-500, #2f6bff);
 }
 @keyframes spin {
   from { transform: rotate(0deg); }
@@ -1678,18 +1678,18 @@ defineExpose({ handleQuery: fetchData })
 /* ── 批量操作 ───────────────────────────── */
 .selected-count-label {
   font-size: 13px;
-  color: #666;
+  color: var(--text-2, #475569);
 }
 .selected-count-label strong {
-  color: #1890ff;
+  color: var(--brand-500, #2f6bff);
 }
 .selected-total-label {
   font-size: 12px;
-  color: #999;
+  color: var(--text-3, #64748b);
 }
 .selected-total-amount {
   font-family: 'SF Mono', 'Fira Code', 'Monaco', 'Menlo', 'Consolas', monospace;
-  color: #f5222d;
+  color: var(--danger-500, #e5484d);
   font-weight: 600;
 }
 
@@ -1738,13 +1738,13 @@ defineExpose({ handleQuery: fetchData })
 }
 /* 渐变背景主题 */
 .stat-card--primary {
-  background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+  background: linear-gradient(135deg, var(--brand-500, #2f6bff) 0%, var(--brand-600, #1f55e0) 100%);
 }
 .stat-card--blue {
-  background: linear-gradient(135deg, #1890ff 0%, #096dd9 100%);
+  background: linear-gradient(135deg, var(--brand-500, #2f6bff) 0%, #096dd9 100%);
 }
 .stat-card--green {
-  background: linear-gradient(135deg, #52c41a 0%, #389e0d 100%);
+  background: linear-gradient(135deg, var(--success-500, #16a34a) 0%, #389e0d 100%);
 }
 .stat-card--orange {
   background: linear-gradient(135deg, #fa8c16 0%, #d46b08 100%);
@@ -1778,7 +1778,7 @@ defineExpose({ handleQuery: fetchData })
 /* ── 骨架屏（表格）──────────────────────── */
 .skeleton-container {
   padding: 0;
-  background: #fff;
+  background: var(--surface, #fff);
   border-radius: 8px;
   overflow: hidden;
 }
@@ -1789,7 +1789,7 @@ defineExpose({ handleQuery: fetchData })
   display: flex;
   align-items: center;
   padding: 14px 12px;
-  border-bottom: 1px solid #f0f0f0;
+  border-bottom: 1px solid var(--border-subtle, #eef2f7);
   gap: 12px;
 }
 .skeleton-table-row:last-child {
@@ -1809,7 +1809,7 @@ defineExpose({ handleQuery: fetchData })
 
 /* ── 表格容器 ───────────────────────────── */
 .table-container {
-  background: #fff;
+  background: var(--surface, #fff);
   border-radius: 8px;
   overflow: hidden;
   flex: 1;
@@ -1871,7 +1871,7 @@ defineExpose({ handleQuery: fetchData })
 
 /* ── 往来单位 ───────────────────────────── */
 .party-name {
-  color: #555;
+  color: var(--text-2, #475569);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -1890,13 +1890,13 @@ defineExpose({ handleQuery: fetchData })
   height: 24px;
 }
 .action-btn--submit {
-  color: #52c41a;
+  color: var(--success-500, #16a34a);
 }
 .action-btn--submit:hover {
   color: #73d13d !important;
 }
 .action-btn--approve {
-  color: #1890ff;
+  color: var(--brand-500, #2f6bff);
 }
 .action-btn--approve:hover {
   color: #40a9ff !important;
@@ -1917,8 +1917,8 @@ defineExpose({ handleQuery: fetchData })
   display: flex;
   justify-content: flex-end;
   padding: 16px;
-  border-top: 1px solid #f0f0f0;
-  background: #fff;
+  border-top: 1px solid var(--border-subtle, #eef2f7);
+  background: var(--surface, #fff);
 }
 
 /* ── 新建订单类型选择 ───────────────────── */
@@ -1935,7 +1935,7 @@ defineExpose({ handleQuery: fetchData })
   cursor: pointer;
 }
 .create-type-card:hover {
-  border-color: #1890ff;
+  border-color: var(--brand-500, #2f6bff);
 }
 .create-type-card :deep(.ant-card-cover) {
   padding: 24px 0 0;
@@ -1948,10 +1948,10 @@ defineExpose({ handleQuery: fetchData })
   height: 64px;
 }
 .create-type-icon--purchase {
-  color: #1890ff;
+  color: var(--brand-500, #2f6bff);
 }
 .create-type-icon--sales {
-  color: #52c41a;
+  color: var(--success-500, #16a34a);
 }
 
 /* ── 快捷键提示 ──────────────────────── */
@@ -1960,7 +1960,7 @@ defineExpose({ handleQuery: fetchData })
   align-items: center;
   gap: 4px;
   font-size: 12px;
-  color: #909399;
+  color: var(--text-3, #64748b);
   user-select: none;
 }
 .shortcut-hint {
@@ -1969,7 +1969,7 @@ defineExpose({ handleQuery: fetchData })
   gap: 2px;
   padding: 1px 4px;
   border-radius: 3px;
-  background: #f5f7fa;
+  background: var(--surface-sunken, #f5f7fb);
 }
 .shortcut-hint kbd {
   display: inline-flex;
@@ -1981,7 +1981,7 @@ defineExpose({ handleQuery: fetchData })
   font-family: 'SFMono-Regular', Consolas, 'Liberation Mono', Menlo, monospace;
   font-size: 11px;
   color: #606266;
-  background: #fff;
+  background: var(--surface, #fff);
   border: 1px solid #d0d5dd;
   border-radius: 3px;
   box-shadow: 0 1px 0 #d0d5dd;

@@ -82,10 +82,11 @@ function badgeOf(key: string): string | undefined {
   <Tabbar
     :model-value="activeIndex"
     :fixed="true"
-    :border="true"
+    :border="false"
     :safe-area-inset-bottom="true"
-    active-color="var(--mall-primary, #1988fa)"
-    inactive-color="#7d7e80"
+    class="ar-tabbar"
+    active-color="var(--mall-primary, var(--brand-500, #2f6bff))"
+    inactive-color="var(--text-3, #94a3b8)"
     :style="FIXED_STYLE"
     @change="(idx: number) => router.push(props.items[idx].path)"
   >

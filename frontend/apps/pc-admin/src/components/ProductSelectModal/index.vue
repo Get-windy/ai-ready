@@ -342,7 +342,7 @@ watch(visible, (val) => {
 <style scoped>
 .search-filter-area {
   padding: 12px 16px;
-  background: #fafafa;
+  background: var(--surface-sunken, #f5f7fb);
   border-radius: 4px;
   margin-bottom: 12px;
 }
@@ -353,12 +353,12 @@ watch(visible, (val) => {
   gap: 12px;
   padding: 8px 0;
   margin-top: 12px;
-  border-top: 1px solid #f0f0f0;
+  border-top: 1px solid var(--border-subtle, #eef2f7);
 }
 
 .selected-count {
   font-size: 13px;
-  color: #595959;
+  color: var(--text-2, #475569);
 }
 
 .selected-preview {
@@ -370,7 +370,7 @@ watch(visible, (val) => {
 
 .more-count {
   font-size: 12px;
-  color: #8c8c8c;
+  color: var(--text-3, #64748b);
 }
 
 .currency-value {

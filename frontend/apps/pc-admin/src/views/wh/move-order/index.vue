@@ -532,7 +532,7 @@ onMounted(() => {
 </script>
 
 <style scoped>
-.search-row-inner { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; padding: 10px 16px; background: #fff; border-bottom: 1px solid #e8e8e8; }
+.search-row-inner { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; padding: 10px 16px; background: var(--surface, #fff); border-bottom: 1px solid var(--border-subtle, #eef2f7); }
 .search-item { display: flex; align-items: center; gap: 6px; }
 .btn-search-slot { margin-left: 8px; }
 .num-value { font-family: 'SFMono-Regular', Consolas, 'Liberation Mono', Menlo, monospace; font-variant-numeric: tabular-nums; }

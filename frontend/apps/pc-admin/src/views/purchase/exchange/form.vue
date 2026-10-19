@@ -974,9 +974,9 @@ onMounted(async () => {
   flex: 1;
   min-height: 0;
   margin-bottom: 8px;
-  border: 1px solid #e8e8e8;
+  border: 1px solid var(--border-subtle, #eef2f7);
   border-radius: 4px;
-  background: #fff;
+  background: var(--surface, #fff);
 }
 
 .warehouse-title {
@@ -984,8 +984,8 @@ onMounted(async () => {
   align-items: center;
   justify-content: space-between;
   padding: 6px 12px;
-  background: #fafafa;
-  border-bottom: 1px solid #e8e8e8;
+  background: var(--surface-sunken, #f5f7fb);
+  border-bottom: 1px solid var(--border-subtle, #eef2f7);
   font-size: 13px;
   font-weight: 500;
   color: #262626;
@@ -994,17 +994,17 @@ onMounted(async () => {
 .warehouse-count {
   font-size: 12px;
   font-weight: 400;
-  color: #8c8c8c;
+  color: var(--text-3, #64748b);
 }
 
 .action-add-btn {
-  color: #1890ff;
+  color: var(--brand-500, #2f6bff);
   padding: 0;
   font-size: 14px;
 }
 
 .action-del-btn {
-  color: #ff4d4f;
+  color: var(--danger-500, #e5484d);
   padding: 0;
   font-size: 14px;
 }
@@ -1022,7 +1022,7 @@ onMounted(async () => {
 
 .remark-label {
   font-size: 12px;
-  color: #595959;
+  color: var(--text-2, #475569);
   white-space: nowrap;
   min-width: 60px;
 }
@@ -1037,8 +1037,8 @@ onMounted(async () => {
   gap: 16px;
   padding: 6px 0;
   font-size: 12px;
-  color: #8c8c8c;
-  border-top: 1px solid #f0f0f0;
+  color: var(--text-3, #64748b);
+  border-top: 1px solid var(--border-subtle, #eef2f7);
   flex-wrap: wrap;
 }
 
@@ -1047,7 +1047,7 @@ onMounted(async () => {
 }
 
 .doc-info-link {
-  color: #1890ff;
+  color: var(--brand-500, #2f6bff);
   font-size: 12px;
 }
 </style>

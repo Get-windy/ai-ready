@@ -2142,8 +2142,8 @@ onUnmounted(() => {
   justify-content: space-between;
   align-items: center;
   padding: 10px 24px;
-  background: #fff;
-  border-bottom: 1px solid #e8e8e8;
+  background: var(--surface, #fff);
+  border-bottom: 1px solid var(--border-subtle, #eef2f7);
   flex-shrink: 0;
   box-shadow: 0 1px 4px rgba(0,0,0,0.06);
   z-index: 10;
@@ -2158,12 +2158,12 @@ onUnmounted(() => {
 .create-title {
   font-size: 16px;
   font-weight: 600;
-  color: #303133;
+  color: var(--text-1, #0f172a);
 }
 
 .create-code {
   font-size: 13px;
-  color: #999;
+  color: var(--text-3, #64748b);
 }
 
 .create-header__right {
@@ -2193,7 +2193,7 @@ onUnmounted(() => {
   margin: 0 0 4px 0 !important;
   border: none !important;
   border-radius: 0 !important;
-  background: #fafafa;
+  background: var(--surface-sunken, #f5f7fb);
   transition: all 0.2s;
   font-size: 14px;
   position: relative;
@@ -2220,7 +2220,7 @@ onUnmounted(() => {
 
 .create-tabs-left :deep(.ant-tabs-content-holder) {
   padding-left: 16px;
-  border-left: 1px solid #f0f0f0;
+  border-left: 1px solid var(--border-subtle, #eef2f7);
 }
 
 /* ── 内容区 ── */
@@ -2232,13 +2232,13 @@ onUnmounted(() => {
 .create-card {
   margin-bottom: 12px;
   border-radius: 6px;
-  background: #fff;
+  background: var(--surface, #fff);
 }
 
 .create-card :deep(.ant-card-head) {
   padding: 0 16px;
   min-height: 40px;
-  border-bottom: 1px solid #f0f0f0;
+  border-bottom: 1px solid var(--border-subtle, #eef2f7);
 }
 
 .create-card :deep(.ant-card-head-title) {
@@ -2259,12 +2259,12 @@ onUnmounted(() => {
 
 .image-hint {
   font-size: 12px;
-  color: #999;
+  color: var(--text-3, #64748b);
 }
 
 .form-tip {
   font-size: 12px;
-  color: #999;
+  color: var(--text-3, #64748b);
   margin-left: 8px;
 }
 
@@ -2303,7 +2303,7 @@ onUnmounted(() => {
 
 .image-space-item {
   width: 110px;
-  border: 1px solid #f0f0f0;
+  border: 1px solid var(--border-subtle, #eef2f7);
   border-radius: 4px;
   padding: 4px;
   cursor: pointer;
@@ -2324,7 +2324,7 @@ onUnmounted(() => {
 }
 .image-space-name {
   font-size: 12px;
-  color: #666;
+  color: var(--text-2, #475569);
   text-align: center;
   margin-top: 4px;
   overflow: hidden;
@@ -2351,7 +2351,7 @@ onUnmounted(() => {
   height: 120px;
   border-radius: 6px;
   overflow: hidden;
-  border: 1px solid #e8e8e8;
+  border: 1px solid var(--border-subtle, #eef2f7);
   position: relative;
 }
 
@@ -2391,16 +2391,16 @@ onUnmounted(() => {
 .image-upload-trigger {
   width: 120px;
   height: 120px;
-  border: 1px dashed #d9d9d9;
+  border: 1px dashed var(--border-default, #e2e8f0);
   border-radius: 6px;
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
   cursor: pointer;
-  background: #fafafa;
+  background: var(--surface-sunken, #f5f7fb);
   transition: all 0.2s;
-  color: #999;
+  color: var(--text-3, #64748b);
 }
 
 .image-upload-trigger:hover {
@@ -2426,7 +2426,7 @@ onUnmounted(() => {
 }
 
 .video-upload-preview {
-  border: 1px solid #e8e8e8;
+  border: 1px solid var(--border-subtle, #eef2f7);
   border-radius: 6px;
   padding: 8px;
   display: inline-block;
@@ -2435,17 +2435,17 @@ onUnmounted(() => {
 .video-upload-trigger {
   width: 160px;
   height: 100px;
-  border: 1px dashed #d9d9d9;
+  border: 1px dashed var(--border-default, #e2e8f0);
   border-radius: 6px;
   display: flex;
   align-items: center;
   justify-content: center;
-  background: #fafafa;
+  background: var(--surface-sunken, #f5f7fb);
 }
 
 .video-icon-placeholder {
   font-size: 32px;
-  color: #ccc;
+  color: var(--text-4, #94a3b8);
 }
 
 .video-upload-actions {
@@ -2470,9 +2470,9 @@ onUnmounted(() => {
   align-items: center;
   gap: 4px;
   padding: 4px 8px;
-  border: 1px solid #e8e8e8;
+  border: 1px solid var(--border-subtle, #eef2f7);
   border-radius: 4px;
-  background: #fafafa;
+  background: var(--surface-sunken, #f5f7fb);
   transition: all 0.15s;
 }
 
@@ -2487,12 +2487,12 @@ onUnmounted(() => {
 
 .tag-delete-btn {
   font-size: 12px;
-  color: #999;
+  color: var(--text-3, #64748b);
   padding: 0 2px;
 }
 
 .tag-delete-btn:hover {
-  color: #ff4d4f;
+  color: var(--danger-500, #e5484d);
 }
 
 .tag-add-row {
@@ -2500,7 +2500,7 @@ onUnmounted(() => {
   align-items: center;
   gap: 8px;
   padding: 4px 0;
-  border-top: 1px dashed #e8e8e8;
+  border-top: 1px dashed var(--border-subtle, #eef2f7);
   margin-top: 4px;
   padding-top: 8px;
 }
@@ -2520,7 +2520,7 @@ onUnmounted(() => {
   align-items: center;
   gap: 4px;
   font-size: 12px;
-  color: #909399;
+  color: var(--text-3, #64748b);
   user-select: none;
 }
 .shortcut-hint {
@@ -2529,7 +2529,7 @@ onUnmounted(() => {
   gap: 2px;
   padding: 1px 4px;
   border-radius: 3px;
-  background: #f5f7fa;
+  background: var(--surface-sunken, #f5f7fb);
 }
 .shortcut-hint kbd {
   display: inline-flex;
@@ -2541,7 +2541,7 @@ onUnmounted(() => {
   font-family: 'SFMono-Regular', Consolas, 'Liberation Mono', Menlo, monospace;
   font-size: 11px;
   color: #606266;
-  background: #fff;
+  background: var(--surface, #fff);
   border: 1px solid #d0d5dd;
   border-radius: 3px;
   box-shadow: 0 1px 0 #d0d5dd;

@@ -483,8 +483,8 @@ onMounted(async () => {
 <style scoped>
 /* ── 右栏：配置卡片 ── */
 .param-card {
-  background: #fff;
-  border: 1px solid #f0f0f0;
+  background: var(--surface, #fff);
+  border: 1px solid var(--border-subtle, #eef2f7);
   border-radius: 6px;
   margin-bottom: 12px;
 }
@@ -508,7 +508,7 @@ onMounted(async () => {
 }
 
 .param-card__help {
-  color: #8c8c8c;
+  color: var(--text-3, #64748b);
   cursor: help;
   font-size: 13px;
 }
@@ -541,7 +541,7 @@ onMounted(async () => {
   align-items: center;
   gap: 6px;
   font-size: 13px;
-  color: #595959;
+  color: var(--text-2, #475569);
 }
 
 .param-row__control {
@@ -555,14 +555,14 @@ onMounted(async () => {
 }
 
 .param-list__join {
-  color: #8c8c8c;
+  color: var(--text-3, #64748b);
 }
 
 /* 灰色「温馨提示」（ql361 逐字文案） */
 .param-tip {
   padding: 2px 0 4px;
   font-size: 12px;
-  color: #8c8c8c;
+  color: var(--text-3, #64748b);
   line-height: 1.6;
 }
 
@@ -581,6 +581,6 @@ onMounted(async () => {
 
 .param-footer__hint {
   font-size: 12px;
-  color: #faad14;
+  color: var(--warning-500, #f59e0b);
 }
 </style>

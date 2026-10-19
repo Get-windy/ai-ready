@@ -1,0 +1,303 @@
+/**
+ * 移动端统一基础样式（在 tokens.css 之后、Vant 样式之后引入）
+ *
+ * 适用：手机管理端、司机配送端、订货商城、PDA 仓储端。
+ * 目标：四端同一套品牌色、圆角、阴影与交互反馈；同时保持 PDA 的高密度可读性。
+ */
+
+:root {
+  --safe-area-top: env(safe-area-inset-top, 0px);
+  --safe-area-bottom: env(safe-area-inset-bottom, 0px);
+  --safe-area-left: env(safe-area-inset-left, 0px);
+  --safe-area-right: env(safe-area-inset-right, 0px);
+
+  /* ── Vant 主题变量（统一样式的主入口） ── */
+  --van-primary-color: var(--brand-500);
+  --van-success-color: var(--success-500);
+  --van-danger-color: var(--danger-500);
+  --van-warning-color: var(--warning-500);
+
+  --van-text-color: var(--text-1);
+  --van-text-color-2: var(--text-2);
+  --van-text-color-3: var(--text-3);
+  --van-text-color-4: var(--text-4);
+
+  --van-background: var(--surface-sunken);
+  --van-background-2: var(--surface);
+  --van-background-3: var(--surface-raised);
+  --van-border-color: var(--border-subtle);
+  --van-active-color: var(--surface-hover);
+
+  --van-radius-sm: var(--radius-xs);
+  --van-radius-md: var(--radius-md);
+  --van-radius-lg: var(--radius-lg);
+  --van-radius-max: var(--radius-pill);
+
+  --van-cell-font-size: 14px;
+  --van-cell-vertical-padding: 14px;
+  --van-cell-horizontal-padding: 16px;
+  --van-cell-group-inset-radius: var(--radius-lg);
+
+  --van-button-default-height: 44px;
+  --van-button-normal-font-size: 15px;
+  --van-button-primary-background: var(--brand-500);
+  --van-button-primary-border-color: var(--brand-500);
+
+  --van-tabbar-height: 54px;
+  --van-tabbar-item-active-color: var(--brand-500);
+  --van-tabbar-item-text-font-size: 11px;
+  --van-tabbar-background: rgba(255, 255, 255, 0.92);
+
+  --van-nav-bar-height: 48px;
+  --van-nav-bar-background: rgba(255, 255, 255, 0.92);
+  --van-nav-bar-title-font-size: 17px;
+  --van-nav-bar-title-text-color: var(--text-1);
+
+  --van-search-background: transparent;
+  --van-search-content-background: var(--surface-hover);
+  --van-search-padding: 10px 16px;
+
+  --van-list-text-color: var(--text-3);
+  --van-empty-description-color: var(--text-3);
+
+  --van-dialog-radius: var(--radius-xl);
+  --van-popup-round-radius: var(--radius-xl);
+  --van-popup-background: var(--surface);
+  --van-toast-radius: var(--radius-md);
+}
+
+html,
+body {
+  background: var(--surface-sunken);
+  color: var(--text-1);
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  overscroll-behavior-y: none;
+}
+
+#app {
+  min-height: 100vh;
+  min-height: 100dvh;
+}
+
+::selection {
+  background: rgba(47, 107, 255, 0.22);
+  background: color-mix(in srgb, var(--brand-500) 22%, transparent);
+  color: var(--text-1);
+}
+
+/* 移动端点击反馈：统一为轻微缩放 + 去蓝框 */
+a,
+button,
+.van-cell,
+.van-button,
+.van-tabbar-item,
+.van-grid-item {
+  -webkit-tap-highlight-color: transparent;
+}
+
+.van-button:active:not(.van-button--disabled),
+.van-cell:active,
+.ar-tap:active {
+  transform: scale(0.985);
+  transition: transform var(--motion-fast) var(--ease-standard);
+}
+
+/* ── 导航栏：半透明毛玻璃 + 细分割线 ── */
+.van-nav-bar {
+  -webkit-backdrop-filter: saturate(180%) blur(16px);
+  backdrop-filter: saturate(180%) blur(16px);
+  border-bottom: 1px solid var(--border-subtle);
+}
+
+.van-nav-bar--fixed {
+  padding-top: var(--safe-area-top);
+}
+
+.van-nav-bar__title {
+  font-weight: 650;
+  letter-spacing: var(--letter-spacing-tight);
+}
+
+/* ── 底部导航：悬浮玻璃条 + 激活胶囊 ── */
+.van-tabbar {
+  height: calc(var(--van-tabbar-height) + var(--safe-area-bottom));
+  padding-bottom: var(--safe-area-bottom);
+  background: var(--van-tabbar-background);
+  -webkit-backdrop-filter: saturate(180%) blur(18px);
+  backdrop-filter: saturate(180%) blur(18px);
+  border-top: 1px solid var(--border-subtle);
+  box-shadow: 0 -8px 28px rgba(15, 23, 42, 0.06);
+}
+
+.van-tabbar-item__icon {
+  font-size: 21px;
+  transition: transform var(--motion-base) var(--ease-emphasized);
+}
+
+.van-tabbar-item--active .van-tabbar-item__icon {
+  transform: translateY(-1px) scale(1.08);
+}
+
+.van-tabbar-item--active .van-tabbar-item__text {
+  font-weight: 650;
+}
+
+/* ── 列表卡片：圆角、细边、轻阴影（按需套 .ar-card） ── */
+.ar-page {
+  min-height: 100%;
+  padding: var(--space-3) var(--space-4) calc(var(--space-6) + var(--safe-area-bottom));
+  background: var(--surface-sunken);
+}
+
+.ar-section-title {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin: var(--space-4) var(--space-1) var(--space-2);
+  font-size: 15px;
+  font-weight: 650;
+  color: var(--text-1);
+}
+
+.ar-card {
+  background: var(--surface);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-card);
+  overflow: hidden;
+}
+
+.ar-card-pad {
+  padding: var(--space-4);
+}
+
+.ar-list-item {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-4);
+  background: var(--surface);
+  border-bottom: 1px solid var(--border-subtle);
+}
+
+.ar-list-item:last-child {
+  border-bottom: none;
+}
+
+.ar-list-item:active {
+  background: var(--surface-hover);
+}
+
+.ar-muted {
+  color: var(--text-3);
+}
+
+.ar-price {
+  font-variant-numeric: tabular-nums;
+  font-weight: 700;
+  color: var(--text-1);
+}
+
+/* 状态色（与 PC 语义色一致） */
+.ar-status-success { color: var(--success-500); }
+.ar-status-warning { color: var(--warning-500); }
+.ar-status-danger { color: var(--danger-500); }
+.ar-status-info { color: var(--info-500); }
+
+/* ── Vant 细节统一 ── */
+.van-cell-group--inset {
+  margin: 0;
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-card);
+}
+
+.van-cell::after {
+  border-color: var(--border-subtle);
+}
+
+.van-button {
+  border-radius: var(--radius-md);
+  font-weight: 600;
+}
+
+.van-button--large {
+  border-radius: var(--radius-lg);
+}
+
+.van-field__label {
+  color: var(--text-2);
+}
+
+.van-tag {
+  border-radius: var(--radius-pill);
+  font-weight: 500;
+}
+
+.van-tag--success { background: var(--success-50); color: var(--success-600); }
+.van-tag--warning { background: var(--warning-50); color: var(--warning-600); }
+.van-tag--danger { background: var(--danger-50); color: var(--danger-600); }
+.van-tag--primary { background: var(--brand-50); color: var(--brand-600); }
+
+.van-dialog,
+.van-popup--round,
+.van-action-sheet {
+  border-radius: var(--radius-xl);
+}
+
+.van-toast {
+  box-shadow: var(--shadow-popover);
+}
+
+.van-search__content {
+  border-radius: var(--radius-pill);
+}
+
+.van-skeleton__row,
+.van-skeleton__title {
+  border-radius: var(--radius-sm);
+}
+
+/* ── 暗色：跟随系统；如需手动切换，给 :root 加 .dark ── */
+@media (prefers-color-scheme: dark) {
+  :root:not(.light) {
+    --van-background: var(--surface-sunken);
+    --van-background-2: var(--surface);
+    --van-background-3: var(--surface-raised);
+    --van-text-color: var(--text-1);
+    --van-text-color-2: var(--text-2);
+    --van-text-color-3: var(--text-3);
+    --van-text-color-4: var(--text-4);
+    --van-border-color: var(--border-default);
+    --van-active-color: var(--surface-hover);
+    --van-tabbar-background: rgba(15, 23, 42, 0.9);
+    --van-nav-bar-background: rgba(15, 23, 42, 0.9);
+    --van-search-content-background: var(--surface-raised);
+  }
+}
+
+:root.dark {
+  --van-background: var(--surface-sunken);
+  --van-background-2: var(--surface);
+  --van-background-3: var(--surface-raised);
+  --van-text-color: var(--text-1);
+  --van-text-color-2: var(--text-2);
+  --van-text-color-3: var(--text-3);
+  --van-text-color-4: var(--text-4);
+  --van-border-color: var(--border-default);
+  --van-active-color: var(--surface-hover);
+  --van-tabbar-background: rgba(15, 23, 42, 0.9);
+  --van-nav-bar-background: rgba(15, 23, 42, 0.9);
+  --van-search-content-background: var(--surface-raised);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.001ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.001ms !important;
+  }
+}

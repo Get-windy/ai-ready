@@ -290,7 +290,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', handleF8Key))
 <style scoped>
 .search-area { padding: 8px 0; }
 .search-row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
-.search-label { font-size: 13px; color: #666; white-space: nowrap; }
+.search-label { font-size: 13px; color: var(--text-2, #475569); white-space: nowrap; }
 .table-area { flex: 1; min-height: 0; overflow: hidden; display: flex; flex-direction: column; }
 :deep(.ant-input-sm),
 :deep(.ant-input-number-sm),

@@ -188,7 +188,7 @@ function handleSaveAndNew() {
   width: 90vw;
   max-width: 1200px;
   height: 85vh;
-  background: #fff;
+  background: var(--surface, #fff);
   border-radius: 8px;
   box-shadow: 0 8px 32px rgba(0, 0, 0, 0.12);
   display: flex;
@@ -201,7 +201,7 @@ function handleSaveAndNew() {
   justify-content: space-between;
   align-items: center;
   padding: 14px 20px;
-  border-bottom: 1px solid #e8e8e8;
+  border-bottom: 1px solid var(--border-subtle, #eef2f7);
   flex-shrink: 0;
 }
 
@@ -214,7 +214,7 @@ function handleSaveAndNew() {
 .detail-title {
   font-size: 16px;
   font-weight: 600;
-  color: #303133;
+  color: var(--text-1, #0f172a);
 }
 
 .detail-close-btn {
@@ -238,8 +238,8 @@ function handleSaveAndNew() {
   justify-content: flex-end;
   align-items: center;
   padding: 12px 20px;
-  border-top: 1px solid #e8e8e8;
+  border-top: 1px solid var(--border-subtle, #eef2f7);
   flex-shrink: 0;
-  background: #fafafa;
+  background: var(--surface-sunken, #f5f7fb);
 }
 </style>

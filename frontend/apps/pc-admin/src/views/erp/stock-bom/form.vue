@@ -530,14 +530,14 @@ function openPrintDialog() {
 </script>
 
 <style scoped>
-.action-add-btn { color: #1890ff; padding: 0; font-size: 14px; }
-.action-del-btn { color: #ff4d4f; padding: 0; font-size: 14px; }
-.doc-info-row { display: flex; align-items: center; gap: 16px; padding: 6px 0; font-size: 12px; color: #8c8c8c; border-top: 1px solid #f0f0f0; flex-wrap: wrap; }
+.action-add-btn { color: var(--brand-500, #2f6bff); padding: 0; font-size: 14px; }
+.action-del-btn { color: var(--danger-500, #e5484d); padding: 0; font-size: 14px; }
+.doc-info-row { display: flex; align-items: center; gap: 16px; padding: 6px 0; font-size: 12px; color: var(--text-3, #64748b); border-top: 1px solid var(--border-subtle, #eef2f7); flex-wrap: wrap; }
 .page-config-tabs .tab-tip { font-size: 12px; color: #fa8c16; margin-bottom: 12px; }
 .page-config-table { width: 100%; border-collapse: collapse; font-size: 13px; }
-.page-config-table thead th { background: #fafafa; padding: 8px 6px; border-bottom: 1px solid #e8e8e8; text-align: left; font-weight: 500; font-size: 12px; color: #666; }
+.page-config-table thead th { background: var(--surface-sunken, #f5f7fb); padding: 8px 6px; border-bottom: 1px solid var(--border-subtle, #eef2f7); text-align: left; font-weight: 500; font-size: 12px; color: var(--text-2, #475569); }
 .page-config-table tbody td { padding: 6px; border-bottom: 1px solid #f5f5f5; vertical-align: middle; }
-.page-config-table tbody tr:hover { background: #fafafa; }
+.page-config-table tbody tr:hover { background: var(--surface-sunken, #f5f7fb); }
 .cell-center { text-align: center; }
 .config-footer { display: flex; justify-content: flex-end; gap: 8px; padding: 12px 0 0; }
 </style>

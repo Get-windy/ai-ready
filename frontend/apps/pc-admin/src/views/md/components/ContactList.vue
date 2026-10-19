@@ -453,23 +453,23 @@ defineExpose({
 }
 .c-input {
   height: 32px; padding: 4px 10px;
-  border: 1px solid #d9d9d9; border-radius: 4px;
+  border: 1px solid var(--border-default, #e2e8f0); border-radius: 4px;
   font-size: 13px; color: #262626; outline: none;
-  transition: border-color 0.2s; background: #fff;
+  transition: border-color 0.2s; background: var(--surface, #fff);
   min-width: 100px;
 }
 .c-input:focus { border-color: #40a9ff; box-shadow: 0 0 0 2px rgba(24,144,255,0.1); }
-.c-input::placeholder { color: #bfbfbf; }
+.c-input::placeholder { color: var(--text-4, #94a3b8); }
 .c-input-wide { min-width: 160px; flex: 1; }
 .c-select { min-width: 120px; }
 .c-region { min-width: 170px; flex: 0.55; }
 .c-locate-btn { flex-shrink: 0; }
-.c-del-icon { font-size: 18px; color: #ff4d4f; cursor: pointer; flex-shrink: 0; margin-left: 4px; }
+.c-del-icon { font-size: 18px; color: var(--danger-500, #e5484d); cursor: pointer; flex-shrink: 0; margin-left: 4px; }
 .c-del-icon:hover { color: #ff7875; }
 
 .add-contact-btn {
   margin-top: 4px;
-  background: #ff4d4f; color: #fff; border-color: #ff4d4f;
+  background: var(--danger-500, #e5484d); color: #fff; border-color: var(--danger-500, #e5484d);
 }
 .add-contact-btn:hover { background: #ff7875; border-color: #ff7875; color: #fff; }
 </style>

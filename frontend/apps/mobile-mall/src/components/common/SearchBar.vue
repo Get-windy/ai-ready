@@ -68,7 +68,7 @@ const handleSearch = (keyword: string) => {
   }
 
   .search-icon {
-    color: #969799;
+    color: var(--text-3, #64748b);
     font-size: 16px;
   }
 

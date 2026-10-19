@@ -1877,11 +1877,11 @@ watch(() => filteredItems.value.length, (len) => {
 </script>
 
 <style scoped>
-.search-area { padding: 8px 16px; background: #fff; border-bottom: 1px solid #e8e8e8; flex-shrink: 0; }
+.search-area { padding: 8px 16px; background: var(--surface, #fff); border-bottom: 1px solid var(--border-subtle, #eef2f7); flex-shrink: 0; }
 .search-grid { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
 .search-item { display: flex; align-items: center; gap: 6px; }
 .search-actions { margin-left: auto; }
-.search-label { font-size: 13px; color: #666; white-space: nowrap; }
+.search-label { font-size: 13px; color: var(--text-2, #475569); white-space: nowrap; }
 
 /* ⚠️ 必须是 flex 纵向容器：BillDetailTable 根元素为 flex:1，父级非 flex/无确定高度时表格高度会塌陷为 0 */
 .table-area { flex: 1; min-height: 0; overflow: hidden; display: flex; flex-direction: column; }
@@ -1892,27 +1892,27 @@ watch(() => filteredItems.value.length, (len) => {
 .items-wrap { height: 380px; display: flex; flex-direction: column; }
 
 .version-toolbar { display: flex; justify-content: flex-end; margin-bottom: 8px; }
-.doc-no { font-size: 13px; color: #303133; }
+.doc-no { font-size: 13px; color: var(--text-1, #0f172a); }
 .mono {
   font-family: 'SFMono-Regular', Consolas, 'Liberation Mono', Menlo, 'Courier New', monospace;
   font-variant-numeric: tabular-nums;
 }
-.amount-red { color: #f5222d; font-weight: 500; }
+.amount-red { color: var(--danger-500, #e5484d); font-weight: 500; }
 
 .summary-item { display: flex; flex-direction: column; align-items: center; }
-.summary-label { font-size: 13px; color: #666; }
+.summary-label { font-size: 13px; color: var(--text-2, #475569); }
 .summary-value {
   font-size: 18px;
   font-weight: 600;
-  color: #303133;
+  color: var(--text-1, #0f172a);
   font-family: 'SFMono-Regular', Consolas, 'Liberation Mono', Menlo, 'Courier New', monospace;
 }
-.summary-value.discount { color: #faad14; }
-.summary-item.total .summary-value { color: #f5222d; }
+.summary-value.discount { color: var(--warning-500, #f59e0b); }
+.summary-item.total .summary-value { color: var(--danger-500, #e5484d); }
 
-.flow-step-title { font-size: 14px; font-weight: 500; color: #303133; }
+.flow-step-title { font-size: 14px; font-weight: 500; color: var(--text-1, #0f172a); }
 .flow-step-desc { font-size: 12px; color: #606266; margin-top: 4px; }
-.flow-step-time { font-size: 12px; color: #909399; margin-top: 4px; }
+.flow-step-time { font-size: 12px; color: var(--text-3, #64748b); margin-top: 4px; }
 
 :deep(.ant-input-sm),
 :deep(.ant-input-number-sm),

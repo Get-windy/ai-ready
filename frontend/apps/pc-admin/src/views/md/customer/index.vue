@@ -2898,7 +2898,7 @@ onUnmounted(() => {
 }
 .search-label {
   font-size: 13px;
-  color: #666;
+  color: var(--text-2, #475569);
   white-space: nowrap;
 }
 /* 全部客户 / 会员管理：对齐对标「每行 6 列、列宽约 226px」的查询区布局
@@ -2925,7 +2925,7 @@ onUnmounted(() => {
 }
 /* 对标：默认经手人 / 所属区域 输入框右侧带放大镜图标 */
 .search-suffix-icon {
-  color: #bfbfbf;
+  color: var(--text-4, #94a3b8);
   font-size: 12px;
 }
 .query-scheme-wrap {
@@ -2935,14 +2935,14 @@ onUnmounted(() => {
   margin-right: 8px;
 }
 .range-sep {
-  color: #999;
+  color: var(--text-3, #64748b);
   padding: 0 2px;
 }
 .btn-search {
   margin-left: 8px;
 }
 .cell-link {
-  color: #1890ff;
+  color: var(--brand-500, #2f6bff);
   cursor: pointer;
 }
 .cell-link:hover {
@@ -2960,13 +2960,13 @@ onUnmounted(() => {
   align-items: center;
   gap: 8px;
   padding: 6px 0;
-  border-bottom: 1px dashed #f0f0f0;
+  border-bottom: 1px dashed var(--border-subtle, #eef2f7);
 }
 .attach-name {
   flex: 1;
 }
 .attach-size {
-  color: #999;
+  color: var(--text-3, #64748b);
   font-size: 12px;
 }
 </style>

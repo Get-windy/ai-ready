@@ -244,13 +244,13 @@ const handleSelectPayment = (method: string) => {
 <style lang="scss" scoped>
 .order-confirm-page {
   min-height: 100vh;
-  background: #f7f8fa;
+  background: var(--surface-sunken, #f5f7fb);
   padding-bottom: 80px;
 }
 
 .section-title {
   font-size: 14px;
-  color: #969799;
+  color: var(--text-3, #64748b);
   padding: 12px 16px 8px;
 }
 
@@ -259,7 +259,7 @@ const handleSelectPayment = (method: string) => {
 }
 
 .items-list {
-  background: #fff;
+  background: var(--surface, #fff);
   padding: 12px;
   
   .item-card {
@@ -280,32 +280,32 @@ const handleSelectPayment = (method: string) => {
       
       .item-name {
         font-size: 14px;
-        color: #333;
+        color: var(--text-1, #0f172a);
       }
       
       .item-price {
         font-size: 14px;
-        color: #f44;
+        color: var(--danger-500, #e5484d);
         margin-top: 4px;
       }
       
       .item-quantity {
         font-size: 12px;
-        color: #969799;
+        color: var(--text-3, #64748b);
         margin-top: 2px;
       }
     }
     
     .item-total {
       font-size: 14px;
-      color: #333;
+      color: var(--text-1, #0f172a);
       font-weight: 600;
     }
   }
 }
 
 .payment-methods {
-  background: #fff;
+  background: var(--surface, #fff);
 }
 
 .remark-input {
@@ -320,7 +320,7 @@ const handleSelectPayment = (method: string) => {
 }
 
 .order-summary {
-  background: #fff;
+  background: var(--surface, #fff);
   padding: 16px;
   margin-top: 12px;
   
@@ -328,11 +328,11 @@ const handleSelectPayment = (method: string) => {
     display: flex;
     justify-content: space-between;
     font-size: 14px;
-    color: #333;
+    color: var(--text-1, #0f172a);
     margin-bottom: 8px;
     
     .amount {
-      color: #f44;
+      color: var(--danger-500, #e5484d);
     }
     
     &.total {
@@ -340,7 +340,7 @@ const handleSelectPayment = (method: string) => {
       font-weight: 600;
       margin-top: 12px;
       padding-top: 12px;
-      border-top: 1px solid #ebedf0;
+      border-top: 1px solid var(--border-subtle, #eef2f7);
     }
   }
 }
@@ -353,8 +353,8 @@ const handleSelectPayment = (method: string) => {
   display: flex;
   align-items: center;
   padding: 12px 16px;
-  background: #fff;
-  border-top: 1px solid #ebedf0;
+  background: var(--surface, #fff);
+  border-top: 1px solid var(--border-subtle, #eef2f7);
   
   .total-info {
     flex: 1;
@@ -362,7 +362,7 @@ const handleSelectPayment = (method: string) => {
     
     .price {
       font-size: 18px;
-      color: #f44;
+      color: var(--danger-500, #e5484d);
       font-weight: 600;
     }
   }

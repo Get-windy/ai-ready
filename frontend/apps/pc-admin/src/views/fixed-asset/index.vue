@@ -401,11 +401,11 @@ defineExpose({ handleQuery: fetchData })
   align-items: center;
   gap: 8px;
   font-size: 12px;
-  color: #666;
+  color: var(--text-2, #475569);
 }
 
 .update-time {
-  color: #999;
+  color: var(--text-3, #64748b);
 }
 
 .auto-refresh-badge {
@@ -413,10 +413,10 @@ defineExpose({ handleQuery: fetchData })
   align-items: center;
   gap: 4px;
   font-size: 12px;
-  color: #909399;
+  color: var(--text-3, #64748b);
   padding: 2px 8px;
   border-radius: 4px;
-  background: #f5f7fa;
+  background: var(--surface-sunken, #f5f7fb);
   user-select: none;
 }
 
@@ -424,7 +424,7 @@ defineExpose({ handleQuery: fetchData })
   flex: 1;
   display: flex;
   flex-direction: column;
-  background-color: #fff;
+  background-color: var(--surface, #fff);
   border-radius: 8px;
   box-shadow: 0 1px 2px 0 rgba(0, 0, 0, 0.03), 0 1px 6px -1px rgba(0, 0, 0, 0.02), 0 2px 4px 0 rgba(0, 0, 0, 0.02);
   overflow: hidden;
@@ -466,14 +466,14 @@ defineExpose({ handleQuery: fetchData })
 
 .stat-card-title {
   font-size: 12px;
-  color: #666;
+  color: var(--text-2, #475569);
 }
 
 .stat-card-value {
   font-size: 18px;
   font-weight: 600;
   font-family: 'SFMono-Regular', Consolas, 'Liberation Mono', Menlo, monospace;
-  color: #333;
+  color: var(--text-1, #0f172a);
 }
 
 .fixed-asset-tabs {
@@ -483,7 +483,7 @@ defineExpose({ handleQuery: fetchData })
 :deep(.fixed-asset-tabs .ant-tabs-nav) {
   margin-bottom: 0;
   padding: 0 16px;
-  background-color: #fff;
+  background-color: var(--surface, #fff);
 }
 
 :deep(.fixed-asset-tabs.ant-tabs-card > .ant-tabs-nav .ant-tabs-tab) {
@@ -498,7 +498,7 @@ defineExpose({ handleQuery: fetchData })
 }
 
 :deep(.fixed-asset-tabs.ant-tabs-card > .ant-tabs-nav::before) {
-  border-bottom: 1px solid #f0f0f0;
+  border-bottom: 1px solid var(--border-subtle, #eef2f7);
 }
 
 /* Tab 内容区 */
@@ -524,10 +524,10 @@ defineExpose({ handleQuery: fetchData })
   display: flex;
   justify-content: flex-end;
   padding: 8px 16px;
-  background: #fff;
-  border-top: 1px solid #e8e8e8;
+  background: var(--surface, #fff);
+  border-top: 1px solid var(--border-subtle, #eef2f7);
   font-size: 12px;
-  color: #999;
+  color: var(--text-3, #64748b);
 }
 
 .footer-hint kbd {
@@ -536,7 +536,7 @@ defineExpose({ handleQuery: fetchData })
   font-size: 11px;
   font-family: 'SFMono-Regular', Consolas, 'Liberation Mono', Menlo, monospace;
   line-height: 1.4;
-  color: #555;
+  color: var(--text-2, #475569);
   background-color: #f7f7f7;
   border: 1px solid #ccc;
   border-radius: 3px;
@@ -566,7 +566,7 @@ defineExpose({ handleQuery: fetchData })
   align-items: center;
   gap: 4px;
   font-size: 12px;
-  color: #909399;
+  color: var(--text-3, #64748b);
   user-select: none;
 }
 .shortcut-hint {
@@ -575,7 +575,7 @@ defineExpose({ handleQuery: fetchData })
   gap: 2px;
   padding: 1px 4px;
   border-radius: 3px;
-  background: #f5f7fa;
+  background: var(--surface-sunken, #f5f7fb);
 }
 .shortcut-hint kbd {
   display: inline-flex;
@@ -587,7 +587,7 @@ defineExpose({ handleQuery: fetchData })
   font-family: 'SFMono-Regular', Consolas, 'Liberation Mono', Menlo, monospace;
   font-size: 11px;
   color: #606266;
-  background: #fff;
+  background: var(--surface, #fff);
   border: 1px solid #d0d5dd;
   border-radius: 3px;
   box-shadow: 0 1px 0 #d0d5dd;

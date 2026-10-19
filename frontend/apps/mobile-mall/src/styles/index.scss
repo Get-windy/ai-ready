@@ -1,14 +1,15 @@
 // ========== Design Tokens ==========
-$primary-color: #1988fa;
-$danger-color: #f44;
-$warning-color: #ff976a;
-$success-color: #07c160;
-$text-color: #333;
-$text-secondary: #969799;
-$text-muted: #c8c9cc;
-$bg-color: #f7f8fa;
+// 2026 统一视觉：与 @ai-ready/styles/tokens.css 保持同源
+$primary-color: #2f6bff;
+$danger-color: #e5484d;
+$warning-color: #f59e0b;
+$success-color: #16a34a;
+$text-color: #0f172a;
+$text-secondary: #64748b;
+$text-muted: #94a3b8;
+$bg-color: #f5f7fb;
 $bg-white: #fff;
-$border-color: #ebedf0;
+$border-color: #eef2f7;
 $font-size-base: 14px;
 $font-size-sm: 12px;
 $font-size-lg: 16px;
@@ -136,16 +137,16 @@ html {
 
 // ========== Vant Theme Overrides ==========
 :root {
-  --van-primary-color: #1988fa;
-  --van-danger-color: #f44;
-  --van-warning-color: #ff976a;
-  --van-success-color: #07c160;
-  --van-text-color: #333;
-  --van-text-color-2: #969799;
-  --van-text-color-3: #c8c9cc;
-  --van-background: #f7f8fa;
+  --van-primary-color: #2f6bff;
+  --van-danger-color: #e5484d;
+  --van-warning-color: #f59e0b;
+  --van-success-color: #16a34a;
+  --van-text-color: #0f172a;
+  --van-text-color-2: #64748b;
+  --van-text-color-3: #94a3b8;
+  --van-background: #f5f7fb;
   --van-background-2: #fff;
-  --van-border-color: #ebedf0;
+  --van-border-color: var(--border-subtle, #eef2f7);
   --van-font-size-md: 14px;
   --van-font-size-sm: 12px;
   --van-font-size-lg: 16px;
@@ -159,8 +160,8 @@ html {
 
   // NavBar
   --van-nav-bar-height: 46px;
-  --van-nav-bar-background: #fff;
-  --van-nav-bar-title-text-color: #333;
+  --van-nav-bar-background: var(--surface, #fff);
+  --van-nav-bar-title-text-color: var(--text-1, #0f172a);
 }
 
 // ========== Common Mobile Utility Classes ==========

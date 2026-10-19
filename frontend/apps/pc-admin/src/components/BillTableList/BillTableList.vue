@@ -485,7 +485,7 @@ onMounted(() => {
   display: flex;
   flex-direction: column;
   height: 100%;
-  background: #fff;
+  background: var(--surface, #fff);
 }
 
 /* ── 工具栏 ── */
@@ -494,7 +494,7 @@ onMounted(() => {
   justify-content: space-between;
   align-items: center;
   padding: 12px 16px;
-  border-bottom: 1px solid #f0f0f0;
+  border-bottom: 1px solid var(--border-subtle, #eef2f7);
 }
 
 .toolbar-left,
@@ -507,8 +507,8 @@ onMounted(() => {
 /* ── 筛选面板 ── */
 .filter-panel {
   padding: 16px;
-  background: #fafafa;
-  border-bottom: 1px solid #f0f0f0;
+  background: var(--surface-sunken, #f5f7fb);
+  border-bottom: 1px solid var(--border-subtle, #eef2f7);
 }
 
 .filter-actions {
@@ -521,13 +521,13 @@ onMounted(() => {
 /* ── 批量操作栏 ── */
 .batch-bar {
   padding: 8px 16px;
-  background: #e6f7ff;
+  background: var(--brand-50, #eef3ff);
   border-bottom: 1px solid #91d5ff;
 }
 
 .batch-info {
   font-size: 13px;
-  color: #1890ff;
+  color: var(--brand-500, #2f6bff);
   font-weight: 500;
 }
 
@@ -535,8 +535,8 @@ onMounted(() => {
 /* 与「商城订单」等页统一走 StandardPagination 经典分页栏；
    分页栏自带边框与内边距，这里只保留让位与底色，避免出现双层边框。 */
 .table-pagination {
-  border-top: 1px solid #f0f0f0;
-  background: #fafafa;
+  border-top: 1px solid var(--border-subtle, #eef2f7);
+  background: var(--surface-sunken, #f5f7fb);
   flex-shrink: 0;
 }
 .table-pagination :deep(.standard-pagination) {

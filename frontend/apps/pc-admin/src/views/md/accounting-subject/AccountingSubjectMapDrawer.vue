@@ -192,7 +192,7 @@ function handleReset(record: any) {
 }
 
 .role-desc {
-  color: #8c8c8c;
+  color: var(--text-3, #64748b);
   font-size: 12px;
   line-height: 1.4;
 }
@@ -206,7 +206,7 @@ function handleReset(record: any) {
   justify-content: flex-end;
   gap: 8px;
   padding: 10px 16px;
-  background: #fff;
-  border-top: 1px solid #f0f0f0;
+  background: var(--surface, #fff);
+  border-top: 1px solid var(--border-subtle, #eef2f7);
 }
 </style>

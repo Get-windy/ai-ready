@@ -370,5 +370,5 @@ onUnmounted(() => document.removeEventListener('keydown', handleKeydown))
 
 <style scoped>
 .footer-right { display: flex; align-items: center; gap: 8px; }
-.shortcut-hint { margin-left: 6px; font-size: 12px; color: #909399; }
+.shortcut-hint { margin-left: 6px; font-size: 12px; color: var(--text-3, #64748b); }
 </style>

@@ -1676,7 +1676,7 @@ onUnmounted(() => {
 .shipment-page-title {
   font-size: 18px;
   font-weight: 600;
-  color: #303133;
+  color: var(--text-1, #0f172a);
   margin: 0;
 }
 
@@ -1691,10 +1691,10 @@ onUnmounted(() => {
   align-items: center;
   gap: 4px;
   font-size: 12px;
-  color: #909399;
+  color: var(--text-3, #64748b);
   padding: 2px 8px;
   border-radius: 4px;
-  background: #f5f7fa;
+  background: var(--surface-sunken, #f5f7fb);
   user-select: none;
 }
 
@@ -1703,7 +1703,7 @@ onUnmounted(() => {
   display: flex;
   align-items: center;
   padding: 16px;
-  background: #fff;
+  background: var(--surface, #fff);
   border-radius: 8px;
   box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08);
   transition: all 0.3s;
@@ -1737,20 +1737,20 @@ onUnmounted(() => {
 
 .summary-title {
   font-size: 14px;
-  color: #666;
+  color: var(--text-2, #475569);
   margin-bottom: 4px;
 }
 
 .summary-value {
   font-size: 24px;
   font-weight: 600;
-  color: #303133;
+  color: var(--text-1, #0f172a);
   font-family: 'SFMono-Regular', Consolas, 'Liberation Mono', Menlo, 'Courier New', monospace;
   font-variant-numeric: tabular-nums;
 }
 
 .summary-value.warning {
-  color: #faad14;
+  color: var(--warning-500, #f59e0b);
 }
 
 .data-status {
@@ -1758,11 +1758,11 @@ onUnmounted(() => {
   align-items: center;
   gap: 8px;
   font-size: 12px;
-  color: #666;
+  color: var(--text-2, #475569);
 }
 
 .update-time {
-  color: #999;
+  color: var(--text-3, #64748b);
 }
 
 .stats-summary {
@@ -1779,7 +1779,7 @@ onUnmounted(() => {
 }
 
 .stats-label {
-  color: #666;
+  color: var(--text-2, #475569);
 }
 
 .stats-value {
@@ -1788,15 +1788,15 @@ onUnmounted(() => {
 }
 
 .stats-value.pending {
-  color: #faad14;
+  color: var(--warning-500, #f59e0b);
 }
 
 .stats-value.processing {
-  color: #1890ff;
+  color: var(--brand-500, #2f6bff);
 }
 
 .stats-value.completed {
-  color: #52c41a;
+  color: var(--success-500, #16a34a);
 }
 
 .table-empty {
@@ -1812,7 +1812,7 @@ onUnmounted(() => {
 }
 
 .table-empty-text {
-  color: #999;
+  color: var(--text-3, #64748b);
   margin-top: 12px;
 }
 
@@ -1825,7 +1825,7 @@ onUnmounted(() => {
 .amount-cell {
   font-family: 'SFMono-Regular', Consolas, 'Liberation Mono', Menlo, 'Courier New', monospace;
   font-variant-numeric: tabular-nums;
-  color: #f5222d;
+  color: var(--danger-500, #e5484d);
   font-weight: 500;
 }
 
@@ -1839,7 +1839,7 @@ onUnmounted(() => {
 }
 
 .empty-text {
-  color: #999;
+  color: var(--text-3, #64748b);
 }
 
 .detail-items-section {
@@ -1849,7 +1849,7 @@ onUnmounted(() => {
 .section-title {
   font-size: 14px;
   font-weight: 600;
-  color: #303133;
+  color: var(--text-1, #0f172a);
   margin-bottom: 12px;
 }
 
@@ -1861,7 +1861,7 @@ onUnmounted(() => {
 /* 详情弹窗表格 */
 .detail-modal :deep(.ant-descriptions-item-label) {
   font-weight: 500;
-  background: #fafafa;
+  background: var(--surface-sunken, #f5f7fb);
 }
 
 /* 表格容器自动撑满 */
@@ -1877,7 +1877,7 @@ onUnmounted(() => {
   align-items: center;
   gap: 4px;
   font-size: 12px;
-  color: #909399;
+  color: var(--text-3, #64748b);
   user-select: none;
 }
 .shortcut-hint {
@@ -1886,7 +1886,7 @@ onUnmounted(() => {
   gap: 2px;
   padding: 1px 4px;
   border-radius: 3px;
-  background: #f5f7fa;
+  background: var(--surface-sunken, #f5f7fb);
 }
 .shortcut-hint kbd {
   display: inline-flex;
@@ -1898,7 +1898,7 @@ onUnmounted(() => {
   font-family: 'SFMono-Regular', Consolas, 'Liberation Mono', Menlo, monospace;
   font-size: 11px;
   color: #606266;
-  background: #fff;
+  background: var(--surface, #fff);
   border: 1px solid #d0d5dd;
   border-radius: 3px;
   box-shadow: 0 1px 0 #d0d5dd;

@@ -91,6 +91,6 @@ async function handleStop() {
 }
 
 .simulation-banner__reason {
-  color: #8c8c8c;
+  color: var(--text-3, #64748b);
 }
 </style>

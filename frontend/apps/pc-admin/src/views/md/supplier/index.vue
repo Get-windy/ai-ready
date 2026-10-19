@@ -1119,14 +1119,14 @@ onUnmounted(() => {
 }
 .search-label {
   font-size: 13px;
-  color: #666;
+  color: var(--text-2, #475569);
   white-space: nowrap;
 }
 .btn-search {
   margin-left: 4px;
 }
 .cell-link {
-  color: #1890ff;
+  color: var(--brand-500, #2f6bff);
   cursor: pointer;
 }
 .cell-link:hover {
@@ -1147,21 +1147,21 @@ onUnmounted(() => {
 .tree-node-actions {
   display: none;
   gap: 6px;
-  color: #8c8c8c;
+  color: var(--text-3, #64748b);
   font-size: 12px;
 }
 .tree-node:hover .tree-node-actions {
   display: inline-flex;
 }
 .tree-node-actions :deep(.anticon):hover {
-  color: #1890ff;
+  color: var(--brand-500, #2f6bff);
 }
 .attach-row {
   display: flex;
   align-items: center;
   gap: 8px;
   padding: 6px 0;
-  border-bottom: 1px solid #f0f0f0;
+  border-bottom: 1px solid var(--border-subtle, #eef2f7);
 }
 .attach-name {
   flex: 1;
@@ -1170,11 +1170,11 @@ onUnmounted(() => {
   white-space: nowrap;
 }
 .attach-size {
-  color: #999;
+  color: var(--text-3, #64748b);
   font-size: 12px;
 }
 .merge-scope {
-  color: #666;
+  color: var(--text-2, #475569);
   font-size: 13px;
 }
 </style>

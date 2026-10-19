@@ -497,10 +497,10 @@ async function handleSave() {
   align-items: center;
   justify-content: space-between;
   margin: 4px 0 8px;
-  border-top: 1px solid #f0f0f0;
+  border-top: 1px solid var(--border-subtle, #eef2f7);
   padding-top: 8px;
 }
-.points-title { font-size: 13px; font-weight: 600; color: #333; }
+.points-title { font-size: 13px; font-weight: 600; color: var(--text-1, #0f172a); }
 /* 点位较多时在弹窗内滚动，避免弹窗被撑高 */
 .points-wrap { max-height: 300px; overflow: auto; }
 </style>

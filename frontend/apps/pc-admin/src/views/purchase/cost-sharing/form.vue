@@ -783,7 +783,7 @@ onUnmounted(() => {
   padding: 0 16px 8px;
 }
 .table-block {
-  border: 1px solid #e8e8e8;
+  border: 1px solid var(--border-subtle, #eef2f7);
   border-radius: 6px;
   overflow: hidden;
 }
@@ -793,11 +793,11 @@ onUnmounted(() => {
   justify-content: space-between;
   gap: 8px;
   padding: 8px 12px;
-  background: #fafafa;
-  border-bottom: 1px solid #e8e8e8;
+  background: var(--surface-sunken, #f5f7fb);
+  border-bottom: 1px solid var(--border-subtle, #eef2f7);
 }
 .block-title { font-size: 14px; font-weight: 600; }
-.block-subtitle { font-size: 12px; color: #8c8c8c; margin-right: auto; }
+.block-subtitle { font-size: 12px; color: var(--text-3, #64748b); margin-right: auto; }
 .picker-search {
   display: flex; gap: 8px; align-items: center; margin-bottom: 12px;
 }
@@ -806,7 +806,7 @@ onUnmounted(() => {
 }
 .doc-info-row {
   display: flex; flex-wrap: wrap; gap: 16px; align-items: center;
-  padding: 12px 0; font-size: 13px; color: #595959;
+  padding: 12px 0; font-size: 13px; color: var(--text-2, #475569);
 }
 .doc-info-item { display: inline-flex; align-items: center; gap: 6px; }
 </style>

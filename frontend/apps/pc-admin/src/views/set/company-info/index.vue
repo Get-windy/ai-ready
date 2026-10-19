@@ -799,7 +799,7 @@ onMounted(loadProfile)
   flex-direction: column;
   flex: 1;
   min-height: 0;
-  background: #f5f5f5;
+  background: var(--surface-sunken, #f5f7fb);
 }
 
 .form-scroll-area {
@@ -816,7 +816,7 @@ onMounted(loadProfile)
   z-index: 10;
   margin-bottom: 8px;
   padding: 0 12px;
-  background: #fff;
+  background: var(--surface, #fff);
   border-radius: 6px;
 }
 
@@ -826,17 +826,17 @@ onMounted(loadProfile)
   align-items: center;
   justify-content: space-between;
   padding: 12px 24px;
-  background: #fff;
-  border-top: 1px solid #f0f0f0;
+  background: var(--surface, #fff);
+  border-top: 1px solid var(--border-subtle, #eef2f7);
 }
 
 .footer-tip {
   font-size: 12px;
-  color: #8c8c8c;
+  color: var(--text-3, #64748b);
 }
 
 .footer-tip em {
-  color: #ff4d4f;
+  color: var(--danger-500, #e5484d);
   font-style: normal;
 }
 
@@ -851,13 +851,13 @@ onMounted(loadProfile)
   width: 56px;
   height: 56px;
   object-fit: contain;
-  border: 1px solid #f0f0f0;
+  border: 1px solid var(--border-subtle, #eef2f7);
   border-radius: 4px;
-  background: #fafafa;
+  background: var(--surface-sunken, #f5f7fb);
 }
 
 .logo-empty {
   font-size: 12px;
-  color: #bfbfbf;
+  color: var(--text-4, #94a3b8);
 }
 </style>

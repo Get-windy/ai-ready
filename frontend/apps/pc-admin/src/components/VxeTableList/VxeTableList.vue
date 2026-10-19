@@ -871,7 +871,7 @@ watch(() => props.pagination, (p) => {
   display: flex;
   flex-direction: column;
   height: 100%;
-  background: #fff;
+  background: var(--surface, #fff);
   overflow: hidden;
 }
 
@@ -880,7 +880,7 @@ watch(() => props.pagination, (p) => {
   justify-content: space-between;
   align-items: center;
   padding: 12px 16px;
-  border-bottom: 1px solid #d9d9d9;
+  border-bottom: 1px solid var(--border-default, #e2e8f0);
   flex-shrink: 0;
 }
 
@@ -892,8 +892,8 @@ watch(() => props.pagination, (p) => {
 
 .filter-panel {
   padding: 16px;
-  background: #fafafa;
-  border-bottom: 1px solid #d9d9d9;
+  background: var(--surface-sunken, #f5f7fb);
+  border-bottom: 1px solid var(--border-default, #e2e8f0);
   flex-shrink: 0;
 }
 
@@ -907,21 +907,21 @@ watch(() => props.pagination, (p) => {
   display: flex;
   align-items: center;
   padding: 8px 16px;
-  background: #e6f7ff;
+  background: var(--brand-50, #eef3ff);
   border-bottom: 1px solid #91d5ff;
   flex-shrink: 0;
 }
 
 .batch-info {
-  color: #1890ff;
+  color: var(--brand-500, #2f6bff);
   font-weight: 500;
 }
 
 /* 与「商城订单」等页统一走 StandardPagination 经典分页栏；
    分页栏自带边框与内边距，这里只保留让位与底色，避免出现双层边框。 */
 .table-pagination {
-  border-top: 1px solid #d9d9d9;
-  background: #fafafa;
+  border-top: 1px solid var(--border-default, #e2e8f0);
+  background: var(--surface-sunken, #f5f7fb);
   flex-shrink: 0;
 }
 .table-pagination :deep(.standard-pagination) {
@@ -943,7 +943,7 @@ watch(() => props.pagination, (p) => {
 }
 
 .table-empty-text {
-  color: #999;
+  color: var(--text-3, #64748b);
   margin-top: 12px;
 }
 
@@ -955,7 +955,7 @@ watch(() => props.pagination, (p) => {
 :deep(.vxe-table) {
   font-size: 13px;
   line-height: 1.5;
-  color: #333;
+  color: var(--text-1, #0f172a);
 }
 
 /* 禁用文本选中（操作区） */
@@ -977,19 +977,19 @@ watch(() => props.pagination, (p) => {
 }
 
 :deep(.vxe-table--header .vxe-header--column) {
-  background: #fafafa !important;
+  background: var(--surface-sunken, #f5f7fb) !important;
   font-weight: 600 !important;
-  color: #333 !important;
+  color: var(--text-1, #0f172a) !important;
   padding: 5px 10px !important;
   height: 32px !important;
   line-height: 22px !important;
-  border-top: 1px solid #d9d9d9 !important;
-  border-right: 1px solid #d9d9d9 !important;
+  border-top: 1px solid var(--border-default, #e2e8f0) !important;
+  border-right: 1px solid var(--border-default, #e2e8f0) !important;
   border-bottom: 2px solid #b0b0b0 !important;
 }
 
 :deep(.vxe-table--header .vxe-header--column:first-child) {
-  border-left: 1px solid #d9d9d9 !important;
+  border-left: 1px solid var(--border-default, #e2e8f0) !important;
 }
 
 /* 表体单元格：完整网格边框 */
@@ -999,17 +999,17 @@ watch(() => props.pagination, (p) => {
 
 :deep(.vxe-table--body .vxe-body--column) {
   padding: 3px 10px !important;
-  border-right: 1px solid #d9d9d9 !important;
-  border-bottom: 1px solid #d9d9d9 !important;
+  border-right: 1px solid var(--border-default, #e2e8f0) !important;
+  border-bottom: 1px solid var(--border-default, #e2e8f0) !important;
 }
 
 :deep(.vxe-table--body .vxe-body--column:first-child) {
-  border-left: 1px solid #d9d9d9 !important;
+  border-left: 1px solid var(--border-default, #e2e8f0) !important;
 }
 
 /* 末行底部边框 */
 :deep(.vxe-table--body .vxe-body--row:last-child .vxe-body--column) {
-  border-bottom: 1px solid #d9d9d9 !important;
+  border-bottom: 1px solid var(--border-default, #e2e8f0) !important;
 }
 
 /* 固定列分隔线（2px solid #c0c0c0） */
@@ -1045,12 +1045,12 @@ watch(() => props.pagination, (p) => {
 
 /* 斑马纹行 */
 :deep(.vxe-table--body .vxe-body--row--stripe) {
-  background: #fafafa;
+  background: var(--surface-sunken, #f5f7fb);
 }
 
 /* 悬停高亮 */
 :deep(.vxe-table--body .vxe-body--row--hover) {
-  background: #e6f7ff !important;
+  background: var(--brand-50, #eef3ff) !important;
 }
 
 /* 选中行 */
@@ -1060,15 +1060,15 @@ watch(() => props.pagination, (p) => {
 
 /* 汇总行 */
 :deep(.vxe-table--footer .vxe-footer--column) {
-  background: #f5f5f5 !important;
+  background: var(--surface-sunken, #f5f7fb) !important;
   font-weight: 600 !important;
   padding: 5px 10px !important;
   border-top: 2px solid #b0b0b0 !important;
-  border-right: 1px solid #d9d9d9 !important;
+  border-right: 1px solid var(--border-default, #e2e8f0) !important;
 }
 
 :deep(.vxe-table--footer .vxe-footer--column:first-child) {
-  border-left: 1px solid #d9d9d9 !important;
+  border-left: 1px solid var(--border-default, #e2e8f0) !important;
 }
 
 /* 等宽数字（数值列） */

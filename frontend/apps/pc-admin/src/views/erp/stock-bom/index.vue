@@ -282,12 +282,12 @@ onMounted(() => {
 }
 .bom-header__breadcrumb {
   font-size: 12px;
-  color: #999;
+  color: var(--text-3, #64748b);
 }
 .bom-header__title {
   font-size: 18px;
   font-weight: 600;
-  color: #303133;
+  color: var(--text-1, #0f172a);
   margin: 0;
 }
 .bom-header__right {
@@ -300,8 +300,8 @@ onMounted(() => {
   align-items: center;
   gap: 8px;
   padding: 10px 16px;
-  background: #fff;
-  border: 1px solid #f0f0f0;
+  background: var(--surface, #fff);
+  border: 1px solid var(--border-subtle, #eef2f7);
   border-radius: 6px;
   margin-bottom: 12px;
 }

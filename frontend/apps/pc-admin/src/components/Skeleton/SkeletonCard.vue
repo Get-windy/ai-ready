@@ -81,7 +81,7 @@ withDefaults(defineProps<Props>(), {
   padding: 20px 24px;
   background: var(--color-bg-container, #fff);
   border-radius: var(--border-radius-lg, 8px);
-  border: 1px solid var(--color-border-light, #f0f0f0);
+  border: 1px solid var(--color-border-light, var(--border-subtle, #eef2f7));
   transition: box-shadow 0.3s;
 }
 
@@ -129,7 +129,7 @@ withDefaults(defineProps<Props>(), {
 .skeleton-card__chart {
   margin-top: 20px;
   padding-top: 16px;
-  border-top: 1px solid var(--color-border-light, #f0f0f0);
+  border-top: 1px solid var(--color-border-light, var(--border-subtle, #eef2f7));
 }
 
 .skeleton-card__chart-area {

@@ -246,10 +246,10 @@ const handleClose = () => emit('update:open', false)
   margin-bottom: 12px;
 }
 .pkg-hint {
-  color: #8c8c8c;
+  color: var(--text-3, #64748b);
   font-size: 12px;
 }
 .pkg-empty {
-  color: #bfbfbf;
+  color: var(--text-4, #94a3b8);
 }
 </style>

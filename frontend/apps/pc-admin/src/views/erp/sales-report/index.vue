@@ -1560,11 +1560,11 @@ onUnmounted(() => {
   align-items: center;
   gap: 8px;
   font-size: 12px;
-  color: #666;
+  color: var(--text-2, #475569);
 }
 
 .update-time {
-  color: #999;
+  color: var(--text-3, #64748b);
 }
 
 .auto-refresh-badge {
@@ -1572,10 +1572,10 @@ onUnmounted(() => {
   align-items: center;
   gap: 4px;
   font-size: 12px;
-  color: #909399;
+  color: var(--text-3, #64748b);
   padding: 2px 8px;
   border-radius: 4px;
-  background: #f5f7fa;
+  background: var(--surface-sunken, #f5f7fb);
   user-select: none;
 }
 
@@ -1590,7 +1590,7 @@ onUnmounted(() => {
   display: flex;
   align-items: flex-start;
   padding: 16px;
-  background: #fff;
+  background: var(--surface, #fff);
   border-radius: 8px;
   box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08);
   transition: all 0.3s;
@@ -1617,7 +1617,7 @@ onUnmounted(() => {
 }
 
 .summary-card.active {
-  border: 2px solid #1890ff;
+  border: 2px solid var(--brand-500, #2f6bff);
   box-shadow: 0 0 0 3px rgba(24, 144, 255, 0.15);
 }
 
@@ -1627,7 +1627,7 @@ onUnmounted(() => {
 }
 
 .summary-card.highlight.active {
-  border-color: #faad14;
+  border-color: var(--warning-500, #f59e0b);
   box-shadow: 0 0 0 3px rgba(250, 173, 20, 0.2);
 }
 
@@ -1651,14 +1651,14 @@ onUnmounted(() => {
 
 .summary-title {
   font-size: 14px;
-  color: #666;
+  color: var(--text-2, #475569);
   margin-bottom: 4px;
 }
 
 .summary-value {
   font-size: 24px;
   font-weight: 600;
-  color: #303133;
+  color: var(--text-1, #0f172a);
   font-family: 'SFMono-Regular', Consolas, 'Liberation Mono', Menlo, 'Courier New', monospace;
   font-variant-numeric: tabular-nums;
   transition: color 0.3s;
@@ -1666,14 +1666,14 @@ onUnmounted(() => {
 
 .summary-prev {
   font-size: 12px;
-  color: #909399;
+  color: var(--text-3, #64748b);
   margin-top: 2px;
   line-height: 1.4;
 }
 
 .summary-prev-label {
   font-size: 12px;
-  color: #999;
+  color: var(--text-3, #64748b);
   margin-top: 4px;
 }
 
@@ -1686,11 +1686,11 @@ onUnmounted(() => {
 }
 
 .summary-change.positive {
-  color: #52c41a;
+  color: var(--success-500, #16a34a);
 }
 
 .summary-change.negative {
-  color: #f5222d;
+  color: var(--danger-500, #e5484d);
 }
 
 /* ── 迷你趋势图 ──────────────────────────────── */
@@ -1726,7 +1726,7 @@ onUnmounted(() => {
   align-items: center;
   gap: 4px;
   font-size: 12px;
-  color: #909399;
+  color: var(--text-3, #64748b);
   user-select: none;
 }
 .shortcut-hint {
@@ -1735,7 +1735,7 @@ onUnmounted(() => {
   gap: 2px;
   padding: 1px 4px;
   border-radius: 3px;
-  background: #f5f7fa;
+  background: var(--surface-sunken, #f5f7fb);
 }
 .shortcut-hint kbd {
   display: inline-flex;
@@ -1747,7 +1747,7 @@ onUnmounted(() => {
   font-family: 'SFMono-Regular', Consolas, 'Liberation Mono', Menlo, monospace;
   font-size: 11px;
   color: #606266;
-  background: #fff;
+  background: var(--surface, #fff);
   border: 1px solid #d0d5dd;
   border-radius: 3px;
   box-shadow: 0 1px 0 #d0d5dd;
@@ -1772,7 +1772,7 @@ onUnmounted(() => {
 
 /* ── 相对时间和延迟警告 ──────────────────────── */
 .relative-time {
-  color: #909399;
+  color: var(--text-3, #64748b);
   font-size: 11px;
 }
 
@@ -1781,7 +1781,7 @@ onUnmounted(() => {
   align-items: center;
   gap: 4px;
   font-size: 12px;
-  color: #faad14;
+  color: var(--warning-500, #f59e0b);
   padding: 2px 8px;
   border-radius: 4px;
   background: #fff7e6;
@@ -1797,7 +1797,7 @@ onUnmounted(() => {
 .trend-barchart {
   margin: 8px 0 12px;
   padding: 16px;
-  background: #fff;
+  background: var(--surface, #fff);
   border-radius: 8px;
   box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08);
 }
@@ -1812,12 +1812,12 @@ onUnmounted(() => {
 .barchart-title {
   font-size: 14px;
   font-weight: 600;
-  color: #303133;
+  color: var(--text-1, #0f172a);
 }
 
 .barchart-hint {
   font-size: 12px;
-  color: #909399;
+  color: var(--text-3, #64748b);
 }
 
 .barchart-container {
@@ -1841,7 +1841,7 @@ onUnmounted(() => {
   width: 100%;
   max-width: 48px;
   min-height: 24px;
-  background: linear-gradient(180deg, #1890ff 0%, #69c0ff 100%);
+  background: linear-gradient(180deg, var(--brand-500, #2f6bff) 0%, #69c0ff 100%);
   border-radius: 4px 4px 0 0;
   transition: height 0.3s ease;
   position: relative;
@@ -1869,7 +1869,7 @@ onUnmounted(() => {
 
 .barchart-label {
   font-size: 11px;
-  color: #909399;
+  color: var(--text-3, #64748b);
   margin-top: 6px;
   white-space: nowrap;
 }
@@ -1886,12 +1886,12 @@ onUnmounted(() => {
 
 /* ── 文本颜色工具 ────────────────────────────── */
 .text-positive {
-  color: #52c41a;
+  color: var(--success-500, #16a34a);
   font-weight: 500;
 }
 
 .text-negative {
-  color: #f5222d;
+  color: var(--danger-500, #e5484d);
   font-weight: 500;
 }
 </style>

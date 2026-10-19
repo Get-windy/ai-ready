@@ -12,7 +12,7 @@ defineProps<{
 </script>
 
 <template>
-  <van-tabbar route :border="false" active-color="#1988fa" inactive-color="#969799">
+  <van-tabbar route :border="false" class="ar-tabbar">
     <van-tabbar-item
       v-for="item in items"
       :key="item.key"

@@ -200,8 +200,8 @@ function emitRefresh() {
 <style scoped>
 .search-fields-grid {
   padding: 8px 16px;
-  background: #fff;
-  border-bottom: 1px solid #e8e8e8;
+  background: var(--surface, #fff);
+  border-bottom: 1px solid var(--border-subtle, #eef2f7);
   flex-shrink: 0;
 }
 
@@ -241,9 +241,9 @@ function emitRefresh() {
   display: flex;
   align-items: center;
   width: 100%;
-  border: 1px solid #d9d9d9;
+  border: 1px solid var(--border-default, #e2e8f0);
   border-radius: 4px;
-  background: #fff;
+  background: var(--surface, #fff);
 }
 .sfg-select-wrap:hover {
   border-color: #4096ff;

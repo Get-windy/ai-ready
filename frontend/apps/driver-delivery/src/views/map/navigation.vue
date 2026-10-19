@@ -156,28 +156,28 @@ const handleCallCustomer = () => {
 }
 
 .navigation-info {
-  background: #fff;
+  background: var(--surface, #fff);
   padding: 16px;
   
   .info-card {
     padding: 12px;
-    background: #f7f8fa;
+    background: var(--surface-sunken, #f5f7fb);
     border-radius: 8px;
     
     .info-title {
       font-size: 14px;
-      color: #969799;
+      color: var(--text-3, #64748b);
     }
     
     .info-address {
       font-size: 16px;
-      color: #333;
+      color: var(--text-1, #0f172a);
       margin-top: 8px;
     }
     
     .info-customer {
       font-size: 14px;
-      color: #1988fa;
+      color: var(--brand-500, #2f6bff);
       margin-top: 4px;
     }
   }

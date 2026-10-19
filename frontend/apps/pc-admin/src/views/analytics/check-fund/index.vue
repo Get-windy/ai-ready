@@ -920,8 +920,8 @@ onBeforeUnmount(() => {
 .search-area { width: 100%; }
 .search-grid { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; }
 .search-item { display: flex; align-items: center; gap: 6px; }
-.search-label { color: #666; font-size: 13px; white-space: nowrap; }
-.balance-hint { color: #999; font-size: 13px; }
+.search-label { color: var(--text-2, #475569); font-size: 13px; white-space: nowrap; }
+.balance-hint { color: var(--text-3, #64748b); font-size: 13px; }
 .search-actions { margin-left: auto; }
 .quick-dates { margin-left: 8px; }
 

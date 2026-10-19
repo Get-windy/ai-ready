@@ -179,7 +179,7 @@ const callCustomer = () => {
 <style lang="scss" scoped>
 .delivery-detail-page {
   min-height: 100vh;
-  background: #f7f8fa;
+  background: var(--surface-sunken, #f5f7fb);
 }
 
 .detail-content {
@@ -213,13 +213,13 @@ const callCustomer = () => {
   .item-row {
     display: flex;
     padding: 8px 0;
-    border-bottom: 1px solid #eee;
+    border-bottom: 1px solid var(--border-subtle, #eef2f7);
 
     .item-name {
       flex: 1;
 
       .spec {
-        color: #969799;
+        color: var(--text-3, #64748b);
         font-size: 12px;
       }
     }
@@ -232,7 +232,7 @@ const callCustomer = () => {
     .item-price {
       width: 80px;
       text-align: right;
-      color: #f44;
+      color: var(--danger-500, #e5484d);
     }
   }
 }
@@ -244,7 +244,7 @@ const callCustomer = () => {
   font-weight: 600;
 
   .total-amount {
-    color: #f44;
+    color: var(--danger-500, #e5484d);
     margin-left: 8px;
   }
 }
@@ -256,11 +256,11 @@ const callCustomer = () => {
     padding: 8px 0;
 
     .label {
-      color: #969799;
+      color: var(--text-3, #64748b);
     }
 
     .value.collect {
-      color: #f44;
+      color: var(--danger-500, #e5484d);
       font-weight: 600;
       font-size: 18px;
     }

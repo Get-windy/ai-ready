@@ -1172,7 +1172,7 @@ onUnmounted(() => {
   display: flex;
   height: 100%;
   overflow: hidden;
-  background: #f5f7fa;
+  background: var(--surface-sunken, #f5f7fb);
 }
 
 /* ── 右侧主内容区 ── */
@@ -1182,7 +1182,7 @@ onUnmounted(() => {
   flex-direction: column;
   min-width: 0;
   overflow: hidden;
-  background: #fff;
+  background: var(--surface, #fff);
 }
 
 /* ── Tab标签栏 ── */
@@ -1219,8 +1219,8 @@ onUnmounted(() => {
   background: rgba(255, 255, 255, 0.08);
 }
 .tab-item.active {
-  color: #333;
-  background: #fff;
+  color: var(--text-1, #0f172a);
+  background: var(--surface, #fff);
   font-weight: 500;
   border-color: #fff;
   padding-bottom: 8px;
@@ -1235,8 +1235,8 @@ onUnmounted(() => {
   align-items: center;
   padding: 8px 16px;
   height: 40px;
-  background: #fff;
-  border-bottom: 1px solid #e8e8e8;
+  background: var(--surface, #fff);
+  border-bottom: 1px solid var(--border-subtle, #eef2f7);
   flex-shrink: 0;
 }
 .toolbar-left,
@@ -1259,8 +1259,8 @@ onUnmounted(() => {
 /* ─ 搜索栏 ── */
 .search-section {
   padding: 10px 16px;
-  background: #fff;
-  border-bottom: 1px solid #e8e8e8;
+  background: var(--surface, #fff);
+  border-bottom: 1px solid var(--border-subtle, #eef2f7);
   flex-shrink: 0;
 }
 .search-row {
@@ -1279,7 +1279,7 @@ onUnmounted(() => {
 }
 .search-label {
   font-size: 13px;
-  color: #666;
+  color: var(--text-2, #475569);
   white-space: nowrap;
 }
 .btn-search {
@@ -1301,15 +1301,15 @@ onUnmounted(() => {
   flex: 1;
   min-height: 0;
   overflow: hidden;
-  background: #fff;
+  background: var(--surface, #fff);
 }
 
 /* ── 左侧分类面板 ── */
 .category-panel {
   width: 220px;
   min-width: 180px;
-  background: #fff;
-  border-right: 1px solid #e8e8e8;
+  background: var(--surface, #fff);
+  border-right: 1px solid var(--border-subtle, #eef2f7);
   display: flex;
   flex-direction: column;
   overflow: hidden;
@@ -1320,9 +1320,9 @@ onUnmounted(() => {
   justify-content: space-between;
   align-items: center;
   padding: 10px 12px;
-  border-bottom: 1px solid #f0f0f0;
+  border-bottom: 1px solid var(--border-subtle, #eef2f7);
   flex-shrink: 0;
-  background: #fafafa;
+  background: var(--surface-sunken, #f5f7fb);
 }
 .category-header-actions {
   display: flex;
@@ -1331,7 +1331,7 @@ onUnmounted(() => {
 .category-title {
   font-weight: 600;
   font-size: 14px;
-  color: #303133;
+  color: var(--text-1, #0f172a);
 }
 .category-tree-container {
   flex: 1;
@@ -1356,25 +1356,25 @@ onUnmounted(() => {
 }
 .category-empty-text {
   font-size: 13px;
-  color: #999;
+  color: var(--text-3, #64748b);
   margin: 0 0 8px 0;
 }
 .category-breadcrumb {
   padding: 8px 12px;
-  border-top: 1px solid #f0f0f0;
-  background: #fafafa;
+  border-top: 1px solid var(--border-subtle, #eef2f7);
+  background: var(--surface-sunken, #f5f7fb);
   flex-shrink: 0;
   font-size: 12px;
   color: #888;
 }
 .breadcrumb-text { color: #888; }
-.breadcrumb-path { color: #409eff; }
+.breadcrumb-path { color: var(--brand-500, #2f6bff); }
 
 /* ── 分类折叠 ── */
 .category-collapse-bar {
   width: 28px;
-  background: #fff;
-  border-right: 1px solid #e8e8e8;
+  background: var(--surface, #fff);
+  border-right: 1px solid var(--border-subtle, #eef2f7);
   display: flex;
   align-items: flex-start;
   justify-content: center;
@@ -1384,15 +1384,15 @@ onUnmounted(() => {
 .collapse-toggle-btn {
   padding: 2px 4px;
   font-size: 14px;
-  color: #999;
+  color: var(--text-3, #64748b);
 }
-.collapse-toggle-btn:hover { color: #409eff; }
+.collapse-toggle-btn:hover { color: var(--brand-500, #2f6bff); }
 
 /* ── 右侧表格面板 ── */
 .table-panel {
   flex: 1;
   min-width: 0;
-  background: #fff;
+  background: var(--surface, #fff);
   display: flex;
   flex-direction: column;
   overflow: hidden;
@@ -1407,7 +1407,7 @@ onUnmounted(() => {
 
 /* ── 链接样式 ─ */
 .cell-link {
-  color: #1890ff;
+  color: var(--brand-500, #2f6bff);
   cursor: pointer;
 }
 .cell-link:hover {
@@ -1416,12 +1416,12 @@ onUnmounted(() => {
 
 /* ── 表格样式覆盖 ── */
 :deep(.ss-grid th) {
-  background: #fafafa !important;
+  background: var(--surface-sunken, #f5f7fb) !important;
   font-weight: 600 !important;
-  color: #333 !important;
+  color: var(--text-1, #0f172a) !important;
 }
 :deep(.ss-row:hover td) {
-  background: #e6f7ff !important;
+  background: var(--brand-50, #eef3ff) !important;
 }
 
 /* ── 分类树选中高亮 ── */

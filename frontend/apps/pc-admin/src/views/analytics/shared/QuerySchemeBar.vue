@@ -153,5 +153,5 @@ function handleRemove() {
 .scheme-bar { display: inline-flex; align-items: center; gap: 2px; }
 .scheme-select { width: 150px; }
 .scheme-btn { padding: 0 6px; }
-.scheme-tip { margin: 8px 0 0; color: #999; font-size: 12px; }
+.scheme-tip { margin: 8px 0 0; color: var(--text-3, #64748b); font-size: 12px; }
 </style>

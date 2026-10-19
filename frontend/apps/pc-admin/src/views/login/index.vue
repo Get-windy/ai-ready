@@ -827,7 +827,11 @@ onUnmounted(() => {
   left: 0;
   width: 100%;
   height: 100%;
-  background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+  background:
+    radial-gradient(1100px 760px at 10% 6%, rgba(47, 107, 255, 0.26), transparent 62%),
+    radial-gradient(960px 680px at 90% 16%, rgba(109, 94, 248, 0.22), transparent 58%),
+    radial-gradient(900px 720px at 72% 94%, rgba(20, 184, 166, 0.18), transparent 62%),
+    linear-gradient(160deg, #0b1220 0%, #101b33 55%, #0b1220 100%);
   z-index: 0;
 }
 
@@ -894,12 +898,13 @@ onUnmounted(() => {
 }
 
 .login-box {
-  background: rgba(255, 255, 255, 0.95);
-  backdrop-filter: blur(10px);
-  border-radius: 16px;
-  box-shadow: 0 8px 32px rgba(0, 0, 0, 0.1);
-  padding: 48px 40px;
-  animation: slideUp 0.6s ease-out;
+  background: var(--surface);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-2xl);
+  box-shadow: var(--shadow-float);
+  padding: 44px 40px;
+  color: var(--text-1);
+  animation: slideUp 0.45s var(--ease-standard);
 }
 
 @keyframes slideUp {
@@ -923,9 +928,7 @@ onUnmounted(() => {
 }
 
 .logo-icon {
-  font-size: 48px;
-  margin-bottom: 12px;
-  animation: bounce 2s infinite;
+  margin-bottom: 14px;
   display: flex;
   justify-content: center;
 }
@@ -934,14 +937,16 @@ onUnmounted(() => {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 48px;
-  height: 48px;
-  border-radius: 12px;
-  background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+  width: 50px;
+  height: 50px;
+  border-radius: var(--radius-lg);
+  background: var(--brand-gradient);
   color: #fff;
-  font-size: 22px;
+  font-size: 20px;
   font-weight: 700;
-  font-family: 'SFMono-Regular', Consolas, 'Liberation Mono', Menlo, monospace;
+  font-family: var(--font-mono);
+  letter-spacing: 0.02em;
+  box-shadow: 0 10px 24px rgba(47, 107, 255, 0.32);
 }
 
 @keyframes bounce {
@@ -957,18 +962,19 @@ onUnmounted(() => {
 }
 
 .login-header h1 {
-  font-size: 28px;
+  font-size: 26px;
   font-weight: 700;
-  color: #1a1a1a;
+  letter-spacing: var(--letter-spacing-tight);
+  color: var(--text-1);
   margin: 0 0 8px 0;
-  background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+  background: var(--brand-gradient);
   -webkit-background-clip: text;
   -webkit-text-fill-color: transparent;
   background-clip: text;
 }
 
 .login-header p {
-  color: #666;
+  color: var(--text-3);
   font-size: 14px;
   margin: 0;
 }
@@ -987,7 +993,7 @@ onUnmounted(() => {
 .captcha-image {
   width: 120px;
   height: 40px;
-  border: 1px solid #d9d9d9;
+  border: 1px solid var(--border-default);
   border-radius: 6px;
   cursor: pointer;
   overflow: hidden;
@@ -999,7 +1005,7 @@ onUnmounted(() => {
 }
 
 .captcha-image:hover {
-  border-color: #667eea;
+  border-color: var(--brand-500);
   transform: scale(1.02);
 }
 
@@ -1008,11 +1014,11 @@ onUnmounted(() => {
   height: 100%;
   object-fit: cover;
   object-position: center;
-  background: #fff;
+  background: var(--surface);
 }
 
 .captcha-loading {
-  color: #999;
+  color: var(--text-3);
   font-size: 20px;
 }
 
@@ -1025,32 +1031,36 @@ onUnmounted(() => {
 }
 
 .remember-text {
-  color: #666;
+  color: var(--text-2);
 }
 
 .forgot-password {
-  color: #667eea;
+  color: var(--brand-500);
   font-weight: 500;
 }
 
 .forgot-password:hover {
-  color: #764ba2;
+  color: var(--brand-600);
 }
 
 /* 登录按钮 */
 .login-button {
-  height: 44px;
-  font-size: 16px;
+  height: 46px;
+  font-size: 15px;
   font-weight: 600;
-  border-radius: 8px;
-  background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+  border-radius: var(--radius-md);
+  background: var(--brand-500);
   border: none;
-  transition: all 0.3s;
+  box-shadow: 0 10px 24px rgba(47, 107, 255, 0.26);
+  transition: background var(--motion-fast) var(--ease-standard),
+    transform var(--motion-fast) var(--ease-standard),
+    box-shadow var(--motion-fast) var(--ease-standard);
 }
 
 .login-button:hover {
-  transform: translateY(-2px);
-  box-shadow: 0 4px 12px rgba(102, 126, 234, 0.4);
+  background: var(--brand-400);
+  transform: translateY(-1px);
+  box-shadow: 0 12px 28px rgba(47, 107, 255, 0.3);
 }
 
 .login-button:active {
@@ -1064,12 +1074,12 @@ onUnmounted(() => {
 }
 
 .footer-text {
-  color: #999;
+  color: var(--text-3);
   font-size: 14px;
 }
 
 .register-link {
-  color: #667eea;
+  color: var(--brand-500);
   font-weight: 500;
   margin-left: 4px;
   padding: 0;
@@ -1077,51 +1087,61 @@ onUnmounted(() => {
 }
 
 .register-link:hover {
-  color: #764ba2;
+  color: var(--brand-600);
 }
 
 :deep(.register-link.ant-btn-link) {
   padding: 0 0 0 1px;
 }
 
-/* ── 登录方式切换（钉钉/企微风格：文字 tab） ─── */
+/* ── 登录方式切换：分段控件（Segmented Control） ─── */
 .login-tabs {
   display: flex;
-  flex-wrap: wrap;   /* 四种登录方式（账号密码/邮箱/手机/第三方）在窄屏可换行 */
-  gap: 24px;
-  margin-bottom: 20px;
-  border-bottom: 1px solid #f0f0f0;
+  flex-wrap: nowrap;
+  gap: 4px;
+  margin-bottom: 24px;
+  padding: 4px;
+  overflow-x: auto;
+  background: var(--surface-sunken);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-pill);
+  scrollbar-width: none;
+}
+
+.login-tabs::-webkit-scrollbar {
+  display: none;
 }
 
 .login-tab {
   position: relative;
-  padding: 8px 2px 10px;
-  font-size: 15px;
-  color: #8c8c8c;
+  flex: 1 0 auto;
+  padding: 8px 12px;
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--text-3);
+  white-space: nowrap;
   background: none;
   border: none;
+  border-radius: var(--radius-pill);
   cursor: pointer;
-  transition: color 0.2s;
+  transition: color var(--motion-fast) var(--ease-standard),
+    background var(--motion-fast) var(--ease-standard),
+    box-shadow var(--motion-fast) var(--ease-standard);
 }
 
 .login-tab:hover {
-  color: #667eea;
+  color: var(--text-1);
 }
 
 .login-tab.is-active {
-  color: #1a1a1a;
+  color: var(--brand-600);
   font-weight: 600;
+  background: var(--surface);
+  box-shadow: var(--shadow-xs);
 }
 
 .login-tab.is-active::after {
-  content: '';
-  position: absolute;
-  left: 0;
-  right: 0;
-  bottom: -1px;
-  height: 2px;
-  background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
-  border-radius: 1px;
+  display: none;
 }
 
 /* 获取验证码按钮：与验证码输入框同容器排布 */
@@ -1141,7 +1161,7 @@ onUnmounted(() => {
   gap: 12px;
   margin: 16px 0 12px;
   font-size: 12px;
-  color: #bfbfbf;
+  color: var(--text-4);
 }
 
 .social-login-divider::before,
@@ -1149,7 +1169,7 @@ onUnmounted(() => {
   content: '';
   flex: 1;
   height: 1px;
-  background: #f0f0f0;
+  background: var(--border-subtle);
 }
 
 .social-login-list {
@@ -1161,25 +1181,25 @@ onUnmounted(() => {
 .social-login-item {
   padding: 6px 18px;
   font-size: 14px;
-  color: #595959;
-  background: #fff;
-  border: 1px solid #e5e7eb;
+  color: var(--text-2);
+  background: var(--surface);
+  border: 1px solid var(--border-default);
   border-radius: 8px;
   cursor: pointer;
   transition: all 0.2s;
 }
 
 .social-login-item:hover {
-  color: #667eea;
-  border-color: #667eea;
-  background: #f7f8ff;
+  color: var(--brand-500);
+  border-color: var(--brand-500);
+  background: var(--brand-50);
 }
 
 /* ── 选择企业弹窗 ───────────────────── */
 .tenant-picker-tip {
   margin: 0 0 12px;
   font-size: 13px;
-  color: #666;
+  color: var(--text-2);
 }
 
 .tenant-picker-list {
@@ -1197,18 +1217,18 @@ onUnmounted(() => {
   width: 100%;
   padding: 12px 14px;
   font-size: 14px;
-  color: #1a1a1a;
+  color: var(--text-1);
   text-align: left;
-  background: #fff;
-  border: 1px solid #e5e7eb;
+  background: var(--surface);
+  border: 1px solid var(--border-default);
   border-radius: 8px;
   cursor: pointer;
   transition: all 0.2s;
 }
 
 .tenant-picker-item:hover:not(:disabled) {
-  border-color: #667eea;
-  background: #f7f8ff;
+  border-color: var(--brand-500);
+  background: var(--brand-50);
 }
 
 .tenant-picker-item:disabled {
@@ -1227,8 +1247,8 @@ onUnmounted(() => {
   margin-left: 8px;
   padding: 1px 6px;
   font-size: 12px;
-  color: #667eea;
-  background: #eef0ff;
+  color: var(--brand-500);
+  background: var(--brand-50);
   border-radius: 4px;
 }
 
@@ -1266,7 +1286,7 @@ onUnmounted(() => {
 
 :deep(.ant-input-affix-wrapper:focus),
 :deep(.ant-input:focus) {
-  border-color: #667eea;
+  border-color: var(--brand-500);
   box-shadow: 0 0 0 2px rgba(102, 126, 234, 0.1);
 }
 
@@ -1281,7 +1301,7 @@ onUnmounted(() => {
   align-items: center;
   gap: 4px;
   font-size: 12px;
-  color: #909399;
+  color: var(--text-3, #64748b);
   user-select: none;
 }
 .shortcut-hint {
@@ -1290,7 +1310,7 @@ onUnmounted(() => {
   gap: 2px;
   padding: 1px 4px;
   border-radius: 3px;
-  background: #f5f7fa;
+  background: var(--surface-sunken, #f5f7fb);
 }
 .shortcut-hint kbd {
   display: inline-flex;
@@ -1302,7 +1322,7 @@ onUnmounted(() => {
   font-family: 'SFMono-Regular', Consolas, 'Liberation Mono', Menlo, monospace;
   font-size: 11px;
   color: #606266;
-  background: #fff;
+  background: var(--surface);
   border: 1px solid #d0d5dd;
   border-radius: 3px;
   box-shadow: 0 1px 0 #d0d5dd;

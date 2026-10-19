@@ -618,23 +618,23 @@ onMounted(loadPolicy)
 .security-list { margin: 0; padding-left: 18px; }
 .security-list li { margin-bottom: 4px; line-height: 1.6; }
 .security-list code { background: rgba(0, 0, 0, 0.06); padding: 0 4px; border-radius: 2px; }
-.field-hint { margin-left: 8px; font-size: 12px; color: #8c8c8c; font-weight: 400; }
+.field-hint { margin-left: 8px; font-size: 12px; color: var(--text-3, #64748b); font-weight: 400; }
 .header-row { display: flex; align-items: center; gap: 8px; margin-bottom: 6px; }
-.platform-row { background: #fafafa; border: 1px dashed #d9d9d9; border-radius: 4px; padding: 4px 8px; }
-.header-key { width: 170px; font-size: 12px; color: #595959; flex-shrink: 0; }
-.header-value { flex: 1; font-size: 12px; color: #8c8c8c; word-break: break-all; }
+.platform-row { background: var(--surface-sunken, #f5f7fb); border: 1px dashed var(--border-default, #e2e8f0); border-radius: 4px; padding: 4px 8px; }
+.header-key { width: 170px; font-size: 12px; color: var(--text-2, #475569); flex-shrink: 0; }
+.header-value { flex: 1; font-size: 12px; color: var(--text-3, #64748b); word-break: break-all; }
 .header-key-input { width: 170px; flex-shrink: 0; }
 .header-value-input { flex: 1; }
 .header-add { width: 100%; margin-top: 4px; }
 .result-notice { margin-bottom: 12px; }
-.resp-headers { margin-bottom: 12px; border: 1px solid #f0f0f0; border-radius: 4px; padding: 8px 12px; background: #fafafa; }
-.resp-headers-title { font-size: 12px; color: #8c8c8c; margin-bottom: 4px; }
+.resp-headers { margin-bottom: 12px; border: 1px solid var(--border-subtle, #eef2f7); border-radius: 4px; padding: 8px 12px; background: var(--surface-sunken, #f5f7fb); }
+.resp-headers-title { font-size: 12px; color: var(--text-3, #64748b); margin-bottom: 4px; }
 .resp-header-row { display: flex; gap: 8px; font-size: 12px; line-height: 1.6; }
-.resp-header-name { width: 190px; flex-shrink: 0; color: #595959; word-break: break-all; }
-.resp-header-value { flex: 1; color: #8c8c8c; word-break: break-all; }
-.status-ok { color: #52c41a; }
-.status-warn { color: #faad14; }
-.status-error { color: #ff4d4f; }
+.resp-header-name { width: 190px; flex-shrink: 0; color: var(--text-2, #475569); word-break: break-all; }
+.resp-header-value { flex: 1; color: var(--text-3, #64748b); word-break: break-all; }
+.status-ok { color: var(--success-500, #16a34a); }
+.status-warn { color: var(--warning-500, #f59e0b); }
+.status-error { color: var(--danger-500, #e5484d); }
 .response-body {
   background: #1e1e1e;
   color: #d4d4d4;

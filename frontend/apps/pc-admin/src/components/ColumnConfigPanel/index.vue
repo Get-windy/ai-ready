@@ -385,8 +385,8 @@ const localShowPanel = computed({
 }
 .tab-tip {
   padding: 8px 12px;
-  background: #fafafa;
-  border: 1px solid #f0f0f0;
+  background: var(--surface-sunken, #f5f7fb);
+  border: 1px solid var(--border-subtle, #eef2f7);
   border-radius: 4px;
   margin-bottom: 12px;
   font-size: 12px;
@@ -398,13 +398,13 @@ const localShowPanel = computed({
   font-size: 13px;
 }
 .col-config-table thead th {
-  background: #fafafa;
+  background: var(--surface-sunken, #f5f7fb);
   padding: 8px 6px;
-  border-bottom: 1px solid #e8e8e8;
+  border-bottom: 1px solid var(--border-subtle, #eef2f7);
   text-align: left;
   font-weight: 500;
   font-size: 12px;
-  color: #666;
+  color: var(--text-2, #475569);
 }
 .col-config-table tbody td {
   padding: 6px;
@@ -412,7 +412,7 @@ const localShowPanel = computed({
   vertical-align: middle;
 }
 .col-config-table tbody tr:hover {
-  background: #fafafa;
+  background: var(--surface-sunken, #f5f7fb);
 }
 .row-ghost {
   opacity: 0.4;
@@ -421,7 +421,7 @@ const localShowPanel = computed({
   text-align: center;
 }
 .drag-handle {
-  color: #bbb;
+  color: var(--text-4, #94a3b8);
   font-size: 14px;
   letter-spacing: 2px;
   cursor: grab;
@@ -430,10 +430,10 @@ const localShowPanel = computed({
 .display-name-readonly {
   display: block;
   padding: 2px 4px;
-  background: #f5f5f5;
+  background: var(--surface-sunken, #f5f7fb);
   border-radius: 2px;
   font-size: 12px;
-  color: #666;
+  color: var(--text-2, #475569);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -441,7 +441,7 @@ const localShowPanel = computed({
 .formula-readonly {
   display: block;
   font-size: 11px;
-  color: #999;
+  color: var(--text-3, #64748b);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -450,7 +450,7 @@ const localShowPanel = computed({
 .col-panel-footer {
   padding: 12px 4px 0;
   text-align: right;
-  border-top: 1px solid #f0f0f0;
+  border-top: 1px solid var(--border-subtle, #eef2f7);
   margin-top: 8px;
 }
 </style>

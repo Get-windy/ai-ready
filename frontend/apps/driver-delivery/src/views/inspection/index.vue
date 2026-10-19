@@ -301,7 +301,7 @@ onMounted(loadVehicles)
 <style scoped>
 .inspection-page {
   min-height: 100vh;
-  background: #f5f5f5;
+  background: var(--surface-sunken, #f5f7fb);
 }
 
 .inspection-form {

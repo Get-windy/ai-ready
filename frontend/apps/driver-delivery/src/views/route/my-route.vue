@@ -342,21 +342,21 @@ onMounted(loadAll)
 </template>
 
 <style scoped>
-.my-route-page { min-height: 100vh; background: #f7f8fa; padding-bottom: 60px; }
+.my-route-page { min-height: 100vh; background: var(--surface-sunken, #f5f7fb); padding-bottom: 60px; }
 .content { padding: 10px 0; }
 .block { margin: 10px; }
-.card { background: #fff; border-radius: 8px; padding: 10px 0 6px; box-shadow: 0 1px 3px rgba(0, 0, 0, 0.04); }
+.card { background: var(--surface, #fff); border-radius: 8px; padding: 10px 0 6px; box-shadow: 0 1px 3px rgba(0, 0, 0, 0.04); }
 .card-title { font-size: 14px; font-weight: 600; color: #323233; padding: 0 12px 8px; }
 .route-head { display: flex; align-items: center; gap: 8px; }
 .actions { display: flex; gap: 8px; padding: 10px 12px 4px; flex-wrap: wrap; }
-.point-card { border-left: 3px solid #1988fa; }
-.point-done { border-left-color: #07c160; opacity: 0.85; }
+.point-card { border-left: 3px solid var(--brand-500, #2f6bff); }
+.point-done { border-left-color: var(--success-500, #16a34a); opacity: 0.85; }
 .point-head { display: flex; align-items: center; gap: 8px; margin-bottom: 6px; }
-.seq { width: 22px; height: 22px; line-height: 22px; text-align: center; border-radius: 50%; background: #1988fa; color: #fff; font-size: 12px; }
+.seq { width: 22px; height: 22px; line-height: 22px; text-align: center; border-radius: 50%; background: var(--brand-500, #2f6bff); color: #fff; font-size: 12px; }
 .point-body { font-size: 13px; color: #323233; }
 .popup-title { font-size: 16px; font-weight: 600; margin-bottom: 4px; }
-.popup-sub { font-size: 12px; color: #969799; margin-bottom: 10px; }
+.popup-sub { font-size: 12px; color: var(--text-3, #64748b); margin-bottom: 10px; }
 .popup-actions { display: flex; gap: 10px; margin-top: 12px; }
 .row { display: flex; gap: 8px; padding: 2px 0; }
-.label { color: #969799; min-width: 62px; }
+.label { color: var(--text-3, #64748b); min-width: 62px; }
 </style>

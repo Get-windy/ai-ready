@@ -210,7 +210,7 @@ const openMap = () => {
 <style scoped lang="scss">
 .order-detail-page {
   min-height: 100vh;
-  background: #f5f5f5;
+  background: var(--surface-sunken, #f5f7fb);
   padding-bottom: 20px;
 }
 
@@ -219,7 +219,7 @@ const openMap = () => {
   flex-direction: column;
   align-items: center;
   padding: 24px;
-  background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+  background: linear-gradient(135deg, var(--brand-500, #2f6bff) 0%, var(--brand-600, #1f55e0) 100%);
   color: #fff;
 
   .status-text {
@@ -248,12 +248,12 @@ const openMap = () => {
 
       .product-name {
         font-size: 14px;
-        color: #333;
+        color: var(--text-1, #0f172a);
       }
 
       .product-spec {
         font-size: 12px;
-        color: #999;
+        color: var(--text-3, #64748b);
         margin-top: 2px;
       }
 
@@ -266,7 +266,7 @@ const openMap = () => {
         }
 
         .quantity {
-          color: #999;
+          color: var(--text-3, #64748b);
           margin-left: 8px;
         }
       }
@@ -275,7 +275,7 @@ const openMap = () => {
     .product-subtotal {
       font-size: 14px;
       font-weight: 500;
-      color: #333;
+      color: var(--text-1, #0f172a);
     }
   }
 }

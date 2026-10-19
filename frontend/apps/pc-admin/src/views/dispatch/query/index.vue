@@ -1207,7 +1207,7 @@ onUnmounted(() => {
 
 /* ═══ 快捷时间（9 段） ═══ */
 .quick-dates :deep(.ant-btn-link) {
-  color: #555;
+  color: var(--text-2, #475569);
   padding: 0 6px;
   height: 24px;
   line-height: 24px;
@@ -1221,8 +1221,8 @@ onUnmounted(() => {
 /* ═══ 查询区：横向自适应网格（与系统其它单据页统一，不再纵向单列） ═══ */
 .search-area {
   padding: 8px 16px;
-  background: #fff;
-  border-bottom: 1px solid #e8e8e8;
+  background: var(--surface, #fff);
+  border-bottom: 1px solid var(--border-subtle, #eef2f7);
   flex-shrink: 0;
 }
 .search-grid {
@@ -1271,11 +1271,11 @@ onUnmounted(() => {
   display: flex;
   align-items: center;
   padding: 6px 12px;
-  background: #fafafa;
-  border: 1px solid #f0f0f0;
+  background: var(--surface-sunken, #f5f7fb);
+  border: 1px solid var(--border-subtle, #eef2f7);
   border-top: none;
   font-size: 12px;
-  color: #333;
+  color: var(--text-1, #0f172a);
 }
 .footer-label {
   font-weight: 600;
@@ -1300,19 +1300,19 @@ onUnmounted(() => {
 }
 .bp-label {
   font-size: 13px;
-  color: #333;
+  color: var(--text-1, #0f172a);
   flex-shrink: 0;
 }
 .bp-hint {
   font-size: 12px;
-  color: #999;
+  color: var(--text-3, #64748b);
 }
 
 /* ═══ 单据明细抽屉 ═══ */
 .bill-detail-head {
   margin-bottom: 10px;
   font-size: 13px;
-  color: #333;
+  color: var(--text-1, #0f172a);
 }
 
 /* ═══ 查询方案管理 ═══ */
@@ -1324,7 +1324,7 @@ onUnmounted(() => {
 .scheme-list {
   max-height: 320px;
   overflow-y: auto;
-  border: 1px solid #f0f0f0;
+  border: 1px solid var(--border-subtle, #eef2f7);
   border-radius: 4px;
 }
 .scheme-item {
@@ -1339,12 +1339,12 @@ onUnmounted(() => {
 }
 .scheme-name {
   font-size: 13px;
-  color: #333;
+  color: var(--text-1, #0f172a);
 }
 .scheme-empty {
   padding: 24px 0;
   text-align: center;
   font-size: 13px;
-  color: #999;
+  color: var(--text-3, #64748b);
 }
 </style>

@@ -318,8 +318,8 @@ function handleClose() {
   color: #262626;
   margin: 4px 0 12px;
   padding-bottom: 8px;
-  border-bottom: 1px solid #f0f0f0;
+  border-bottom: 1px solid var(--border-subtle, #eef2f7);
 }
-.ro-label { color: #8c8c8c; font-size: 13px; }
+.ro-label { color: var(--text-3, #64748b); font-size: 13px; }
 .ro-val { color: #262626; font-size: 13px; font-weight: 500; }
 </style>

@@ -1149,14 +1149,14 @@ watch(() => route.query.id, (val) => {
 </script>
 
 <style scoped>
-.action-add-btn { color: #1890ff; padding: 0; font-size: 14px; }
-.action-del-btn { color: #ff4d4f; padding: 0; font-size: 14px; }
+.action-add-btn { color: var(--brand-500, #2f6bff); padding: 0; font-size: 14px; }
+.action-del-btn { color: var(--danger-500, #e5484d); padding: 0; font-size: 14px; }
 .remark-section { padding: 4px 0; }
 .remark-row { display: flex; align-items: center; gap: 8px; margin-bottom: 4px; }
-.remark-label { font-size: 12px; color: #595959; white-space: nowrap; min-width: 60px; }
+.remark-label { font-size: 12px; color: var(--text-2, #475569); white-space: nowrap; min-width: 60px; }
 .remark-input { flex: 1; }
-.doc-info-row { display: flex; align-items: center; gap: 16px; padding: 6px 0; font-size: 12px; color: #8c8c8c; border-top: 1px solid #f0f0f0; flex-wrap: wrap; }
-.config-hint { font-size: 12px; color: #8c8c8c; margin-bottom: 8px; }
+.doc-info-row { display: flex; align-items: center; gap: 16px; padding: 6px 0; font-size: 12px; color: var(--text-3, #64748b); border-top: 1px solid var(--border-subtle, #eef2f7); flex-wrap: wrap; }
+.config-hint { font-size: 12px; color: var(--text-3, #64748b); margin-bottom: 8px; }
 
 /* ═══ 来源单据栏（配送单=运输执行单：货值与商品明细归上游销售出库单） ═══ */
 .source-doc-bar {
@@ -1164,14 +1164,14 @@ watch(() => route.query.id, (val) => {
   align-items: center;
   gap: 8px;
   padding: 6px 8px;
-  background: #fafafa;
-  border: 1px solid #f0f0f0;
+  background: var(--surface-sunken, #f5f7fb);
+  border: 1px solid var(--border-subtle, #eef2f7);
   border-bottom: none;
   font-size: 12px;
   flex-wrap: wrap;
 }
-.sd-label { color: #333; font-weight: 600; flex-shrink: 0; }
+.sd-label { color: var(--text-1, #0f172a); font-weight: 600; flex-shrink: 0; }
 .sd-select { min-width: 320px; }
-.sd-hint { color: #999; }
+.sd-hint { color: var(--text-3, #64748b); }
 .sd-hint-warn { color: #d46b08; }
 </style>

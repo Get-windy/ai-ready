@@ -24,7 +24,8 @@ const tabBarItems = [
 <style lang="scss">
 .mobile-admin-app {
   min-height: 100vh;
-  background-color: #f7f8fa;
-  padding-bottom: 50px;
+  min-height: 100dvh;
+  background-color: var(--surface-sunken, #f5f7fb);
+  padding-bottom: calc(var(--van-tabbar-height, 54px) + env(safe-area-inset-bottom, 0px));
 }
 </style>

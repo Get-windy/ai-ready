@@ -662,7 +662,7 @@ function doBarcodePrint() {
                border: 1px dashed #ccc; text-align: center; page-break-inside: avoid; }
       .name { font-size: 12px; margin-bottom: 4px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
       .code { font-size: 12px; letter-spacing: 1px; margin-top: 2px; }
-      .meta { font-size: 11px; color: #666; margin-top: 2px; }
+      .meta { font-size: 11px; color: var(--text-2, #475569); margin-top: 2px; }
       @media print { .label { border: none; } }
     </style></head><body>${labels}</body></html>`)
   win.document.close()
@@ -705,14 +705,14 @@ onUnmounted(() => {
 }
 .search-label {
   font-size: 13px;
-  color: #666;
+  color: var(--text-2, #475569);
   white-space: nowrap;
 }
 .btn-search {
   margin-left: 8px;
 }
 .no-image {
-  color: #bbb;
+  color: var(--text-4, #94a3b8);
 }
 .barcode-print-toolbar {
   display: flex;
@@ -725,12 +725,12 @@ onUnmounted(() => {
   align-items: center;
   gap: 6px;
   font-size: 13px;
-  color: #666;
+  color: var(--text-2, #475569);
 }
 .barcode-preview {
   max-height: 420px;
   overflow-y: auto;
-  border: 1px solid #f0f0f0;
+  border: 1px solid var(--border-subtle, #eef2f7);
   border-radius: 4px;
   padding: 8px;
 }
@@ -739,7 +739,7 @@ onUnmounted(() => {
   width: 220px;
   margin: 6px;
   padding: 8px;
-  border: 1px dashed #d9d9d9;
+  border: 1px dashed var(--border-default, #e2e8f0);
   border-radius: 4px;
   text-align: center;
   vertical-align: top;

@@ -164,7 +164,7 @@ const getStatusType = (status: number): 'success' | 'default' => (status === 1 ?
 <style scoped lang="scss">
 .user-page {
   min-height: 100vh;
-  background: #f5f5f5;
+  background: var(--surface-sunken, #f5f7fb);
 }
 
 .user-title {
@@ -186,13 +186,13 @@ const getStatusType = (status: number): 'success' | 'default' => (status === 1 ?
     align-items: center;
     gap: 4px;
     font-size: 12px;
-    color: #999;
+    color: var(--text-3, #64748b);
     margin-top: 2px;
   }
 }
 
 .user-role {
   font-size: 12px;
-  color: #999;
+  color: var(--text-3, #64748b);
 }
 </style>

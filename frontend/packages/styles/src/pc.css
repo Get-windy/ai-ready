@@ -1,0 +1,236 @@
+/**
+ * PC 端统一基础样式（在 tokens.css 之后引入）
+ *
+ * 目标：不重写业务组件，只统一「质感」——选中态、焦点环、滚动条、
+ * 卡片/表格/弹层的圆角与阴影，以及一套可直接复用的页面骨架类。
+ */
+
+/* 顶部加载进度条跟随品牌色（nprogress 默认是亮蓝） */
+#nprogress .bar {
+  background: var(--brand-500, #2f6bff) !important;
+}
+
+#nprogress .peg {
+  box-shadow: 0 0 10px var(--brand-500, #2f6bff), 0 0 5px var(--brand-500, #2f6bff) !important;
+}
+
+html,
+body {
+  font-family: var(--font-sans);
+  background: var(--surface-sunken);
+  color: var(--text-1);
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  text-rendering: optimizeLegibility;
+}
+
+::selection {
+  /* 旧内核不支持 color-mix 时回落到半透明品牌色 */
+  background: rgba(47, 107, 255, 0.22);
+  background: color-mix(in srgb, var(--brand-500) 22%, transparent);
+  color: var(--text-1);
+}
+
+/* ── 滚动条：细、低对比，悬停才变深 ── */
+* {
+  scrollbar-width: thin;
+  scrollbar-color: var(--border-strong) transparent;
+}
+
+*::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+
+*::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+*::-webkit-scrollbar-thumb {
+  background: color-mix(in srgb, var(--text-4) 45%, transparent);
+  border: 2px solid transparent;
+  border-radius: var(--radius-pill);
+  background-clip: content-box;
+}
+
+*::-webkit-scrollbar-thumb:hover {
+  background: color-mix(in srgb, var(--text-3) 65%, transparent);
+  background-clip: content-box;
+}
+
+/* ── 键盘焦点：只在键盘操作时出现，鼠标点击不打扰 ── */
+:focus-visible {
+  outline: 2px solid rgba(47, 107, 255, 0.65);
+  outline: 2px solid color-mix(in srgb, var(--brand-500) 70%, transparent);
+  outline-offset: 2px;
+  border-radius: var(--radius-xs);
+}
+
+/* ── VXE Table：与 AntDV / 设计 token 对齐（PC 大量列表仍用 VXE） ── */
+:root {
+  --vxe-ui-font-color: var(--text-1);
+  --vxe-ui-font-primary-color: var(--brand-500);
+  --vxe-ui-layout-background-color: var(--surface);
+  --vxe-ui-table-header-background-color: var(--surface-sunken);
+  --vxe-ui-table-row-hover-background-color: var(--surface-hover);
+  --vxe-ui-table-row-striped-background-color: var(--surface-sunken);
+  --vxe-ui-table-row-current-background-color: var(--brand-50);
+  --vxe-ui-table-row-checkbox-checked-background-color: var(--brand-50);
+  --vxe-ui-table-footer-background-color: var(--surface-sunken);
+  --vxe-ui-table-border-color: var(--border-subtle);
+  --vxe-ui-input-border-color: var(--border-default);
+}
+
+.vxe-table {
+  font-family: var(--font-sans);
+}
+
+.vxe-table .vxe-header--column {
+  font-weight: 600;
+  color: var(--text-2);
+}
+
+.vxe-table--render-default .vxe-body--row.row--hover {
+  background: var(--surface-hover);
+}
+
+/* ── 页面骨架工具类（新页面优先使用） ── */
+.ar-page {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  padding: var(--space-4) var(--space-5);
+  min-height: 100%;
+  background: var(--surface-sunken);
+}
+
+.ar-page-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--space-4);
+}
+
+.ar-page-title {
+  margin: 0;
+  font-size: var(--font-size-h3);
+  line-height: var(--line-height-tight);
+  font-weight: 650;
+  letter-spacing: var(--letter-spacing-tight);
+  color: var(--text-1);
+}
+
+.ar-page-subtitle {
+  margin: 6px 0 0;
+  font-size: var(--font-size-caption);
+  color: var(--text-3);
+}
+
+.ar-card {
+  background: var(--surface);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-card);
+}
+
+.ar-card-pad {
+  padding: var(--space-4) var(--space-5);
+}
+
+.ar-toolbar {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  flex-wrap: wrap;
+}
+
+/* ── Ant Design Vue：组件质感统一（token 已管大部分，这里补细节） ── */
+.ant-card {
+  border-color: var(--border-subtle);
+  box-shadow: var(--shadow-card);
+}
+
+.ant-card-head {
+  min-height: 48px;
+  border-bottom-color: var(--border-subtle);
+}
+
+.ant-modal-content,
+.ant-drawer-content,
+.ant-dropdown-menu,
+.ant-select-dropdown,
+.ant-picker-dropdown .ant-picker-panel-container {
+  box-shadow: var(--shadow-popover);
+}
+
+.ant-modal-content {
+  padding: var(--space-5) var(--space-6);
+}
+
+.ant-table-wrapper .ant-table {
+  border-radius: var(--radius-md);
+}
+
+.ant-table-wrapper .ant-table-thead > tr > th {
+  background: var(--surface-sunken);
+  color: var(--text-2);
+  font-weight: 600;
+  border-bottom-color: var(--border-subtle);
+}
+
+.ant-table-wrapper .ant-table-tbody > tr > td {
+  border-bottom-color: var(--border-subtle);
+}
+
+.ant-table-wrapper .ant-table-tbody > tr:hover > td,
+.ant-table-wrapper .ant-table-tbody > tr.ant-table-row-hover > td {
+  background: var(--surface-hover) !important;
+}
+
+.ant-tabs .ant-tabs-tab {
+  font-weight: 500;
+}
+
+.ant-tabs .ant-tabs-tab-active .ant-tabs-tab-btn {
+  font-weight: 600;
+}
+
+.ant-btn {
+  font-weight: 500;
+}
+
+.ant-btn-primary {
+  box-shadow: 0 6px 16px color-mix(in srgb, var(--brand-500) 24%, transparent);
+}
+
+.ant-btn-primary:not(:disabled):hover {
+  box-shadow: 0 8px 20px color-mix(in srgb, var(--brand-500) 30%, transparent);
+}
+
+/* 空状态弱化，避免大片留白显得“坏了” */
+.ant-empty-description {
+  color: var(--text-3);
+}
+
+/* ── 全局轻量过渡：页面、弹层、列表 ── */
+.ar-fade-enter-active,
+.ar-fade-leave-active {
+  transition: opacity var(--motion-base) var(--ease-standard);
+}
+
+.ar-fade-enter-from,
+.ar-fade-leave-to {
+  opacity: 0;
+}
+
+/* 尊重系统「减少动态效果」 */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.001ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.001ms !important;
+    scroll-behavior: auto !important;
+  }
+}

@@ -1378,8 +1378,8 @@ onMounted(() => {
 /* 插槽内容样式需自备（Vue scoped 不作用到布局组件内部的插槽内容） */
 .search-area {
   padding: 8px 16px;
-  background: #fff;
-  border-bottom: 1px solid #e8e8e8;
+  background: var(--surface, #fff);
+  border-bottom: 1px solid var(--border-subtle, #eef2f7);
 }
 .search-row {
   display: flex;
@@ -1394,16 +1394,16 @@ onMounted(() => {
 }
 .search-label {
   font-size: 13px;
-  color: #555;
+  color: var(--text-2, #475569);
   white-space: nowrap;
 }
 .selected-hint {
   font-size: 12px;
-  color: #909399;
+  color: var(--text-3, #64748b);
 }
 .form-tip {
   font-size: 12px;
-  color: #909399;
+  color: var(--text-3, #64748b);
   line-height: 1.6;
   margin-top: 2px;
 }
@@ -1412,8 +1412,8 @@ onMounted(() => {
 }
 .push-result {
   padding: 8px 10px;
-  background: #fafafa;
-  border: 1px solid #f0f0f0;
+  background: var(--surface-sunken, #f5f7fb);
+  border: 1px solid var(--border-subtle, #eef2f7);
   border-radius: 4px;
   font-size: 12px;
   line-height: 1.7;

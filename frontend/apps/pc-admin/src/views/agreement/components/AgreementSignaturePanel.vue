@@ -514,24 +514,24 @@ watch(() => props.versionId, reload)
 <style scoped>
 .asig-alert { margin-bottom: 10px; }
 .asig-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 10px; flex-wrap: wrap; }
-.asig-head-info { font-size: 13px; color: #333; }
+.asig-head-info { font-size: 13px; color: var(--text-1, #0f172a); }
 .asig-tag { margin-left: 6px; }
-.asig-muted { font-size: 12px; color: #999; line-height: 1.6; }
+.asig-muted { font-size: 12px; color: var(--text-3, #64748b); line-height: 1.6; }
 .asig-block {
   font-size: 12px; color: #d46b08; background: #fff7e6; border: 1px solid #ffd591;
   border-radius: 4px; padding: 6px 8px; margin-bottom: 10px; line-height: 1.6;
 }
 .asig-table { margin-bottom: 8px; }
-.asig-empty { font-size: 13px; color: #999; line-height: 1.7; }
+.asig-empty { font-size: 13px; color: var(--text-3, #64748b); line-height: 1.7; }
 .asig-hash { padding: 4px 8px; }
-.asig-hash-label { font-size: 12px; color: #666; margin-bottom: 4px; }
+.asig-hash-label { font-size: 12px; color: var(--text-2, #475569); margin-bottom: 4px; }
 .asig-hash-value {
-  font-family: Consolas, Monaco, monospace; font-size: 12px; color: #333;
-  word-break: break-all; background: #fafafa; border-radius: 4px; padding: 6px 8px;
+  font-family: Consolas, Monaco, monospace; font-size: 12px; color: var(--text-1, #0f172a);
+  word-break: break-all; background: var(--surface-sunken, #f5f7fb); border-radius: 4px; padding: 6px 8px;
 }
 .asig-form :deep(.ant-form-item) { margin-bottom: 12px; }
 .asig-samples { margin-top: 6px; display: flex; flex-wrap: wrap; gap: 6px; }
 .asig-sample { cursor: pointer; }
-.asig-consequence { margin: 0 0 12px; padding-left: 20px; font-size: 13px; color: #333; line-height: 1.9; }
+.asig-consequence { margin: 0 0 12px; padding-left: 20px; font-size: 13px; color: var(--text-1, #0f172a); line-height: 1.9; }
 .asig-desc { margin-bottom: 12px; }
 </style>

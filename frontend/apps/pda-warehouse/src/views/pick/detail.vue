@@ -199,13 +199,13 @@ const getProgress = () => {
 <style lang="scss" scoped>
 .pick-detail-page {
   min-height: 100vh;
-  background: #f7f8fa;
+  background: var(--surface-sunken, #f5f7fb);
   padding-bottom: 20px;
 }
 
 .task-info {
   padding: 16px;
-  background: #fff;
+  background: var(--surface, #fff);
 
   .info-header {
     display: flex;
@@ -222,7 +222,7 @@ const getProgress = () => {
     display: flex;
     justify-content: space-between;
     margin-top: 8px;
-    color: #969799;
+    color: var(--text-3, #64748b);
   }
 }
 
@@ -248,19 +248,19 @@ const getProgress = () => {
 
         .label {
           width: 80px;
-          color: #969799;
+          color: var(--text-3, #64748b);
         }
 
         .value {
-          color: #333;
+          color: var(--text-1, #0f172a);
 
           &.highlight {
-            color: #1988fa;
+            color: var(--brand-500, #2f6bff);
             font-weight: 600;
           }
 
           &.quantity {
-            color: #f44;
+            color: var(--danger-500, #e5484d);
             font-weight: 600;
           }
         }
@@ -278,21 +278,21 @@ const getProgress = () => {
 
 .item-list {
   margin: 16px;
-  background: #fff;
+  background: var(--surface, #fff);
   border-radius: 8px;
 
   .list-title {
     padding: 12px;
     font-size: 16px;
     font-weight: 600;
-    border-bottom: 1px solid #ebedf0;
+    border-bottom: 1px solid var(--border-subtle, #eef2f7);
   }
 
   .list-item {
     display: flex;
     align-items: center;
     padding: 12px;
-    border-bottom: 1px solid #ebedf0;
+    border-bottom: 1px solid var(--border-subtle, #eef2f7);
 
     .item-name {
       flex: 1;
@@ -300,12 +300,12 @@ const getProgress = () => {
     }
 
     .item-location {
-      color: #1988fa;
+      color: var(--brand-500, #2f6bff);
       margin-right: 12px;
     }
 
     .item-quantity {
-      color: #969799;
+      color: var(--text-3, #64748b);
       margin-right: 8px;
     }
 

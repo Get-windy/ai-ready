@@ -156,7 +156,7 @@ function updatePrint<K extends keyof FormPrintConfig>(key: K, value: FormPrintCo
 <style scoped>
 .config-hint {
   margin: 0 0 8px;
-  color: #8c8c8c;
+  color: var(--text-3, #64748b);
   font-size: 12px;
 }
 </style>

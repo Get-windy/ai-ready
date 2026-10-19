@@ -2267,7 +2267,7 @@ async function handlePreview() {
 /** 预览失败时给一张说明页，而不是空白 */
 function previewErrorDoc(text: string): string {
   return `<!DOCTYPE html><html><head><meta charset="utf-8"><style>
-    body { font-family: 'Microsoft YaHei', sans-serif; padding: 40px; color: #333; }
+    body { font-family: 'Microsoft YaHei', sans-serif; padding: 40px; color: var(--text-1, #0f172a); }
     .preview-error { border: 1px solid #ffccc7; background: #fff2f0; border-radius: 4px;
                      padding: 16px 20px; font-size: 14px; line-height: 1.8; }
   </style></head><body><div class="preview-error">${text}</div></body></html>`
@@ -2373,7 +2373,7 @@ function generateLocalPreview(): string {
   align-items: center;
   gap: 4px;
   font-size: 12px;
-  color: #909399;
+  color: var(--text-3, #64748b);
   user-select: none;
 }
 .shortcut-hint {
@@ -2382,7 +2382,7 @@ function generateLocalPreview(): string {
   gap: 2px;
   padding: 1px 4px;
   border-radius: 3px;
-  background: #f5f7fa;
+  background: var(--surface-sunken, #f5f7fb);
 }
 .shortcut-hint kbd {
   display: inline-flex;
@@ -2394,7 +2394,7 @@ function generateLocalPreview(): string {
   font-family: 'SFMono-Regular', Consolas, 'Liberation Mono', Menlo, monospace;
   font-size: 11px;
   color: #606266;
-  background: #fff;
+  background: var(--surface, #fff);
   border: 1px solid #d0d5dd;
   border-radius: 3px;
   box-shadow: 0 1px 0 #d0d5dd;
@@ -2452,7 +2452,7 @@ function h(tag: string, attrs: any, children?: any): any {
   height: calc(100vh - 48px);
   display: flex;
   flex-direction: column;
-  background: #f5f5f5;
+  background: var(--surface-sunken, #f5f7fb);
 }
 
 .designer-toolbar {
@@ -2460,8 +2460,8 @@ function h(tag: string, attrs: any, children?: any): any {
   align-items: center;
   justify-content: space-between;
   padding: 8px 16px;
-  background: #fff;
-  border-bottom: 1px solid #e8e8e8;
+  background: var(--surface, #fff);
+  border-bottom: 1px solid var(--border-subtle, #eef2f7);
   flex-shrink: 0;
 }
 
@@ -2481,10 +2481,10 @@ function h(tag: string, attrs: any, children?: any): any {
 }
 .mode-label {
   font-size: 13px;
-  color: #666;
+  color: var(--text-2, #475569);
 }
 .mode-info {
-  color: #999;
+  color: var(--text-3, #64748b);
   cursor: help;
 }
 
@@ -2496,7 +2496,7 @@ function h(tag: string, attrs: any, children?: any): any {
 
 .section-summary {
   margin-top: 8px;
-  border: 1px solid #f0f0f0;
+  border: 1px solid var(--border-subtle, #eef2f7);
   border-radius: 4px;
 }
 .section-summary-item {
@@ -2511,16 +2511,16 @@ function h(tag: string, attrs: any, children?: any): any {
   border-bottom: none;
 }
 .section-summary-title {
-  color: #333;
+  color: var(--text-1, #0f172a);
 }
 .section-summary-count {
-  color: #999;
+  color: var(--text-3, #64748b);
 }
 
 .preset-row {
   margin: -4px 0 12px;
   font-size: 12px;
-  color: #999;
+  color: var(--text-3, #64748b);
 }
 .preset-label {
   margin-right: 4px;
@@ -2533,16 +2533,16 @@ function h(tag: string, attrs: any, children?: any): any {
 .form-hint {
   margin: -8px 0 12px;
   font-size: 12px;
-  color: #999;
+  color: var(--text-3, #64748b);
   line-height: 1.6;
 }
 
 .preview-tip {
   padding: 8px 12px;
   font-size: 12px;
-  color: #666;
-  background: #fafafa;
-  border-bottom: 1px solid #f0f0f0;
+  color: var(--text-2, #475569);
+  background: var(--surface-sunken, #f5f7fb);
+  border-bottom: 1px solid var(--border-subtle, #eef2f7);
 }
 
 .section-canvas {
@@ -2558,8 +2558,8 @@ function h(tag: string, attrs: any, children?: any): any {
 /* 左侧面板 */
 .component-panel {
   width: 180px;
-  background: #fff;
-  border-right: 1px solid #e8e8e8;
+  background: var(--surface, #fff);
+  border-right: 1px solid var(--border-subtle, #eef2f7);
   overflow-y: auto;
   flex-shrink: 0;
 }
@@ -2568,9 +2568,9 @@ function h(tag: string, attrs: any, children?: any): any {
   padding: 8px 12px;
   font-weight: 600;
   font-size: 13px;
-  color: #333;
-  border-bottom: 1px solid #f0f0f0;
-  background: #fafafa;
+  color: var(--text-1, #0f172a);
+  border-bottom: 1px solid var(--border-subtle, #eef2f7);
+  background: var(--surface-sunken, #f5f7fb);
 }
 
 .panel-body {
@@ -2582,7 +2582,7 @@ function h(tag: string, attrs: any, children?: any): any {
   align-items: center;
   padding: 6px 8px;
   margin-bottom: 4px;
-  border: 1px solid #e8e8e8;
+  border: 1px solid var(--border-subtle, #eef2f7);
   border-radius: 4px;
   cursor: grab;
   transition: all 0.2s;
@@ -2590,8 +2590,8 @@ function h(tag: string, attrs: any, children?: any): any {
 }
 
 .component-item:hover {
-  border-color: #1890ff;
-  background: #e6f7ff;
+  border-color: var(--brand-500, #2f6bff);
+  background: var(--brand-50, #eef3ff);
 }
 
 .component-item:active {
@@ -2601,7 +2601,7 @@ function h(tag: string, attrs: any, children?: any): any {
 .comp-icon {
   margin-right: 8px;
   font-size: 16px;
-  color: #666;
+  color: var(--text-2, #475569);
 }
 
 .comp-label {
@@ -2620,7 +2620,7 @@ function h(tag: string, attrs: any, children?: any): any {
 
 .designer-canvas {
   position: relative;
-  background: #fff;
+  background: var(--surface, #fff);
   box-shadow: 0 2px 8px rgba(0, 0, 0, 0.15);
   flex-shrink: 0;
 }
@@ -2637,7 +2637,7 @@ function h(tag: string, attrs: any, children?: any): any {
   top: -20px;
   left: 0;
   font-size: 11px;
-  color: #999;
+  color: var(--text-3, #64748b);
 }
 
 .empty-canvas-hint {
@@ -2645,7 +2645,7 @@ function h(tag: string, attrs: any, children?: any): any {
   top: 50%;
   left: 50%;
   transform: translate(-50%, -50%);
-  color: #ccc;
+  color: var(--text-4, #94a3b8);
   font-size: 14px;
   text-align: center;
   pointer-events: none;
@@ -2660,15 +2660,15 @@ function h(tag: string, attrs: any, children?: any): any {
 }
 
 .designer-component:hover {
-  border-color: #1890ff;
-  outline: 1px dashed #1890ff;
+  border-color: var(--brand-500, #2f6bff);
+  outline: 1px dashed var(--brand-500, #2f6bff);
   outline-offset: 1px;
 }
 
 .designer-component.selected {
-  border-color: #1890ff;
+  border-color: var(--brand-500, #2f6bff);
   background: rgba(24, 144, 255, 0.04);
-  outline: 2px solid #1890ff;
+  outline: 2px solid var(--brand-500, #2f6bff);
   outline-offset: 1px;
 }
 
@@ -2687,7 +2687,7 @@ function h(tag: string, attrs: any, children?: any): any {
 }
 
 .field-content {
-  color: #666;
+  color: var(--text-2, #475569);
   font-style: italic;
   border-bottom: 1px dashed #ccc;
 }
@@ -2702,7 +2702,7 @@ function h(tag: string, attrs: any, children?: any): any {
 
 .image-content {
   justify-content: center;
-  color: #999;
+  color: var(--text-3, #64748b);
   font-size: 12px;
 }
 
@@ -2712,7 +2712,7 @@ function h(tag: string, attrs: any, children?: any): any {
   right: 0;
   width: 10px;
   height: 10px;
-  background: #1890ff;
+  background: var(--brand-500, #2f6bff);
   cursor: se-resize;
   border: 1px solid #fff;
 }
@@ -2720,8 +2720,8 @@ function h(tag: string, attrs: any, children?: any): any {
 /* 右侧属性面板 */
 .property-panel {
   width: 280px;
-  background: #fff;
-  border-left: 1px solid #e8e8e8;
+  background: var(--surface, #fff);
+  border-left: 1px solid var(--border-subtle, #eef2f7);
   overflow-y: auto;
   flex-shrink: 0;
 }
@@ -2733,7 +2733,7 @@ function h(tag: string, attrs: any, children?: any): any {
 .column-editor {
   margin-top: 8px;
   padding: 8px;
-  background: #fafafa;
+  background: var(--surface-sunken, #f5f7fb);
   border-radius: 4px;
 }
 

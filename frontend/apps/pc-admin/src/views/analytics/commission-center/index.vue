@@ -840,7 +840,7 @@ onBeforeUnmount(() => {
 .search-area { width: 100%; }
 .search-grid { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; }
 .search-item { display: flex; align-items: center; gap: 6px; }
-.search-label { color: #666; font-size: 13px; white-space: nowrap; }
+.search-label { color: var(--text-2, #475569); font-size: 13px; white-space: nowrap; }
 .search-actions { margin-left: auto; }
 .quick-dates { margin-left: 8px; }
 .search-tip {
@@ -848,7 +848,7 @@ onBeforeUnmount(() => {
   background: #fffbe6; border: 1px solid #ffe58f; border-radius: 2px;
   color: #ad6800; font-size: 12px;
 }
-.hint-text { margin-top: 6px; color: #999; font-size: 12px; }
+.hint-text { margin-top: 6px; color: var(--text-3, #64748b); font-size: 12px; }
 
 .table-area { flex: 1; min-height: 0; overflow: hidden; display: flex; flex-direction: column; }
 </style>

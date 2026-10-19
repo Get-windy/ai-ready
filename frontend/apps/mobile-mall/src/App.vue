@@ -60,13 +60,15 @@ onMounted(async () => {
 
 <style lang="scss">
 :root {
-  /* 后台「店铺设置 → 主题色」下发后会被覆盖（见 stores/shop.ts） */
-  --mall-primary: #1988fa;
+  /* 后台「店铺设置 → 主题色」下发后会被覆盖（见 stores/shop.ts）；
+     未配置时回落到统一品牌色 */
+  --mall-primary: var(--brand-500, #2f6bff);
 }
 
 .mall-app {
   min-height: 100vh;
-  background-color: #f7f8fa;
-  padding-bottom: 50px;
+  min-height: 100dvh;
+  background-color: var(--surface-sunken, #f5f7fb);
+  padding-bottom: calc(var(--van-tabbar-height, 54px) + env(safe-area-inset-bottom, 0px));
 }
 </style>

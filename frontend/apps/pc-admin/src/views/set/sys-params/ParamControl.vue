@@ -119,6 +119,6 @@ function onListChange(index: number, v: any) {
 }
 
 .param-list__join {
-  color: #8c8c8c;
+  color: var(--text-3, #64748b);
 }
 </style>

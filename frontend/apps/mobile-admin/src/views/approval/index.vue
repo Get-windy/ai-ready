@@ -446,7 +446,7 @@ const applyFilter = () => {
 <style scoped lang="scss">
 .approval-page {
   min-height: 100vh;
-  background: #f5f5f5;
+  background: var(--surface-sunken, #f5f7fb);
   padding-bottom: 60px;
 }
 
@@ -462,7 +462,7 @@ const applyFilter = () => {
 
   &.type-purchase {
     background: #e8f4ff;
-    color: #1989fa;
+    color: var(--brand-500, #2f6bff);
   }
 
   &.type-sale {
@@ -472,17 +472,17 @@ const applyFilter = () => {
 
   &.type-expense {
     background: #fff7e8;
-    color: #ff976a;
+    color: var(--warning-500, #f59e0b);
   }
 
   &.type-contract {
     background: #e8ffea;
-    color: #07c160;
+    color: var(--success-500, #16a34a);
   }
 
   &.type-leave {
-    background: #f5f5f5;
-    color: #969799;
+    background: var(--surface-sunken, #f5f7fb);
+    color: var(--text-3, #64748b);
   }
 
   &.type-payment {
@@ -508,7 +508,7 @@ const applyFilter = () => {
   .approval-amount {
     font-size: 14px;
     font-weight: 500;
-    color: #333;
+    color: var(--text-1, #0f172a);
     margin-bottom: 4px;
   }
 }
@@ -518,7 +518,7 @@ const applyFilter = () => {
   font-weight: 500;
 
   &.approved {
-    color: #07c160;
+    color: var(--success-500, #16a34a);
   }
 
   &.rejected {
@@ -526,7 +526,7 @@ const applyFilter = () => {
   }
 
   &.withdrawn {
-    color: #969799;
+    color: var(--text-3, #64748b);
   }
 }
 
@@ -540,7 +540,7 @@ const applyFilter = () => {
   .filter-tip {
     margin-top: 8px;
     font-size: 12px;
-    color: #969799;
+    color: var(--text-3, #64748b);
     line-height: 1.5;
   }
 

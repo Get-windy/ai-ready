@@ -386,7 +386,7 @@ onMounted(async () => {
   gap: 8px;
 }
 .hint {
-  color: #8c8c8c;
+  color: var(--text-3, #64748b);
   font-size: 12px;
 }
 .stat-row {
@@ -395,9 +395,9 @@ onMounted(async () => {
 .preview-tip {
   margin-top: 4px;
   padding: 8px 12px;
-  background: #f7f8fa;
+  background: var(--surface-sunken, #f5f7fb);
   border-radius: 4px;
-  color: #8c8c8c;
+  color: var(--text-3, #64748b);
   font-size: 12px;
   line-height: 1.6;
 }

@@ -896,11 +896,11 @@ onMounted(async () => {
 </script>
 
 <style scoped>
-.config-hint { color: #999; font-size: 13px; margin-bottom: 8px; }
+.config-hint { color: var(--text-3, #64748b); font-size: 13px; margin-bottom: 8px; }
 .remark-section { display: flex; flex-direction: column; gap: 6px; padding: 6px 0; }
 .remark-row { display: flex; align-items: center; gap: 8px; }
-.remark-label { font-size: 13px; color: #595959; white-space: nowrap; flex-shrink: 0; }
+.remark-label { font-size: 13px; color: var(--text-2, #475569); white-space: nowrap; flex-shrink: 0; }
 .remark-input { flex: 1; max-width: 420px; }
 .doc-info-row { display: flex; flex-wrap: wrap; gap: 12px; padding: 8px 0; }
-.doc-info-item { font-size: 13px; color: #595959; display: inline-flex; align-items: center; gap: 4px; }
+.doc-info-item { font-size: 13px; color: var(--text-2, #475569); display: inline-flex; align-items: center; gap: 4px; }
 </style>

@@ -176,7 +176,7 @@ onUnmounted(() => {
 }
 
 .check-icon {
-  color: #1890ff;
+  color: var(--brand-500, #2f6bff);
   font-size: 14px;
   margin-left: 8px;
 }

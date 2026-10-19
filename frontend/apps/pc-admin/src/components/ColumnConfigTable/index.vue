@@ -199,7 +199,7 @@ const tableRef = ref()
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  color: #ff4d4f;
+  color: var(--danger-500, #e5484d);
   font-size: 15px;
   cursor: pointer;
   padding: 2px 4px;
@@ -216,8 +216,8 @@ const tableRef = ref()
   justify-content: center;
   align-items: center;
   padding: 12px 0;
-  background: #fff;
-  border-top: 1px solid #e8e8e8;
+  background: var(--surface, #fff);
+  border-top: 1px solid var(--border-subtle, #eef2f7);
   margin-top: -1px;
   z-index: 1;
 }
@@ -227,7 +227,7 @@ const tableRef = ref()
 }
 
 .pagination-info {
-  color: #999;
+  color: var(--text-3, #64748b);
   font-size: 13px;
   margin-left: 16px;
 }

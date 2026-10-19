@@ -443,8 +443,8 @@ async function handleManualAdd() {
 </script>
 
 <style scoped>
-.tip { font-size: 12px; color: #666; margin-bottom: 10px; line-height: 20px; }
+.tip { font-size: 12px; color: var(--text-2, #475569); margin-bottom: 10px; line-height: 20px; }
 .row { margin-bottom: 10px; }
-.geo-block { margin-top: 12px; border-top: 1px dashed #e8e8e8; padding-top: 10px; }
+.geo-block { margin-top: 12px; border-top: 1px dashed var(--border-subtle, #eef2f7); padding-top: 10px; }
 .geo-title { font-size: 12px; color: #d46b08; margin-bottom: 8px; display: flex; align-items: center; gap: 6px; }
 </style>

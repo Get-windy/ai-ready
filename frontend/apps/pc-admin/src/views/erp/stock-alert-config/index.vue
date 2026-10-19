@@ -658,7 +658,7 @@ onUnmounted(() => {
 .comparison-banner:hover {
   background: #fff1cc;
 }
-.comparison-icon { color: #faad14; }
+.comparison-icon { color: var(--warning-500, #f59e0b); }
 .comparison-value { color: #d48806; }
 .comparison-set { color: #1677ff; text-decoration: underline; margin-left: 4px; }
 
@@ -681,7 +681,7 @@ onUnmounted(() => {
 .btn-search { margin-left: 8px; }
 
 .toolbar-total { font-size: 13px; color: #606266; }
-.toolbar-total b { color: #1890ff; }
+.toolbar-total b { color: var(--brand-500, #2f6bff); }
 
 .table-area {
   display: flex;
@@ -695,14 +695,14 @@ onUnmounted(() => {
   align-items: center;
   justify-content: flex-end;
   padding: 8px 16px;
-  background: #e6f7ff;
+  background: var(--brand-50, #eef3ff);
   border-top: 1px solid #91d5ff;
 }
-.save-bar-text { font-size: 13px; color: #1890ff; font-weight: 500; }
+.save-bar-text { font-size: 13px; color: var(--brand-500, #2f6bff); font-weight: 500; }
 
 .modal-tip {
   font-size: 13px;
-  color: #909399;
+  color: var(--text-3, #64748b);
   margin-bottom: 16px;
 }
 

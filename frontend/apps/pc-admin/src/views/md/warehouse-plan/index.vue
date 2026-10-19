@@ -1501,7 +1501,7 @@ onUnmounted(() => {
 }
 .search-label {
   font-size: 13px;
-  color: #666;
+  color: var(--text-2, #475569);
   white-space: nowrap;
 }
 .btn-search {
@@ -1563,7 +1563,7 @@ onUnmounted(() => {
   justify-content: center;
   gap: 10px;
   margin: 6px 0;
-  color: #333;
+  color: var(--text-1, #0f172a);
 }
 .location-tip .fmt-col {
   display: flex;
@@ -1573,7 +1573,7 @@ onUnmounted(() => {
 }
 .location-tip .fmt-label {
   font-size: 12px;
-  color: #8c8c8c;
+  color: var(--text-3, #64748b);
 }
 .location-tip .fmt-arrow {
   color: #d46b08;
@@ -1581,7 +1581,7 @@ onUnmounted(() => {
 .location-tip .fmt-value {
   font-size: 20px;
   font-weight: 600;
-  color: #333;
+  color: var(--text-1, #0f172a);
 }
 .location-tip .fmt-dash {
   font-size: 18px;

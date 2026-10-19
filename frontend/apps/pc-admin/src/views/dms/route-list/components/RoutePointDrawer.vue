@@ -825,13 +825,13 @@ defineExpose({ loadDetail })
   justify-content: space-between;
   margin-bottom: 12px;
 }
-.progress-text { font-size: 13px; color: #666; }
+.progress-text { font-size: 13px; color: var(--text-2, #475569); }
 .route-desc { margin-bottom: 16px; }
 .points-title { font-size: 13px; font-weight: 600; margin-bottom: 8px; }
-.done-text { color: #999; font-size: 12px; }
+.done-text { color: var(--text-3, #64748b); font-size: 12px; }
 .expedited-tag { margin-left: 6px; transform: scale(0.85); }
-.hint { margin-left: 8px; font-size: 12px; color: #999; }
+.hint { margin-left: 8px; font-size: 12px; color: var(--text-3, #64748b); }
 .ledger-tip { margin-bottom: 10px; }
 .ledger-bar { margin-bottom: 10px; }
-.ledger-content { font-size: 12px; color: #555; }
+.ledger-content { font-size: 12px; color: var(--text-2, #475569); }
 </style>

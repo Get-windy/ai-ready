@@ -1798,7 +1798,7 @@ onBeforeUnmount(() => {
   min-height: 150px;
 }
 .text-red {
-  color: #ff4d4f;
+  color: var(--danger-500, #e5484d);
   font-weight: 500;
 }
 :deep(.bill-detail-table) {

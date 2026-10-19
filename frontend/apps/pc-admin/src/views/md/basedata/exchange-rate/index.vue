@@ -544,7 +544,7 @@ onMounted(fetchData)
 }
 .search-label {
   font-size: 13px;
-  color: #666;
+  color: var(--text-2, #475569);
   white-space: nowrap;
 }
 .btn-search {
@@ -561,19 +561,19 @@ onMounted(fetchData)
 }
 .latest-result {
   font-size: 13px;
-  color: #333;
+  color: var(--text-1, #0f172a);
 }
 .latest-result b {
   color: #ff6b35;
 }
 .latest-empty {
   font-size: 13px;
-  color: #999;
+  color: var(--text-3, #64748b);
 }
 .form-tip {
   margin: 0 0 4px 24px;
   font-size: 12px;
-  color: #999;
+  color: var(--text-3, #64748b);
   line-height: 1.6;
 }
 </style>

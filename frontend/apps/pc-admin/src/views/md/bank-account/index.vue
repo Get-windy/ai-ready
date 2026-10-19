@@ -951,7 +951,7 @@ onUnmounted(() => {
 }
 .search-label {
   font-size: 13px;
-  color: #666;
+  color: var(--text-2, #475569);
   white-space: nowrap;
 }
 .btn-search {
@@ -972,7 +972,7 @@ onUnmounted(() => {
   gap: 2px;
 }
 .tree-toggle {
-  color: #666;
+  color: var(--text-2, #475569);
   cursor: pointer;
   font-size: 12px;
   width: 14px;
@@ -983,16 +983,16 @@ onUnmounted(() => {
   font-size: 14px;
 }
 .tree-icon.folder {
-  color: #faad14;
+  color: var(--warning-500, #f59e0b);
 }
 .tree-icon.leaf {
-  color: #bfbfbf;
+  color: var(--text-4, #94a3b8);
 }
 .name-cell {
   display: inline-block;
 }
 .cell-link {
-  color: #1890ff;
+  color: var(--brand-500, #2f6bff);
   cursor: pointer;
 }
 .cell-link:hover {
@@ -1007,20 +1007,20 @@ onUnmounted(() => {
   width: 48px;
   height: 48px;
   object-fit: contain;
-  border: 1px solid #f0f0f0;
+  border: 1px solid var(--border-subtle, #eef2f7);
   border-radius: 4px;
 }
 .path-strip {
   padding: 6px 12px;
   font-size: 12px;
   color: #888;
-  background: #fafafa;
-  border-top: 1px solid #f0f0f0;
+  background: var(--surface-sunken, #f5f7fb);
+  border-top: 1px solid var(--border-subtle, #eef2f7);
 }
 .breadcrumb-text {
   color: #888;
 }
 .breadcrumb-path {
-  color: #409eff;
+  color: var(--brand-500, #2f6bff);
 }
 </style>

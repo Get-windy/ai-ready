@@ -233,11 +233,11 @@ watch(() => props.modelValue, () => {
 }
 
 .ss-native-input:focus {
-  background: #e6f7ff !important;
+  background: var(--brand-50, #eef3ff) !important;
 }
 
 .ss-native-input::placeholder {
-  color: #bfbfbf;
+  color: var(--text-4, #94a3b8);
 }
 </style>
 
@@ -248,8 +248,8 @@ watch(() => props.modelValue, () => {
   z-index: 1050;
   max-height: 220px;
   overflow-y: auto;
-  background: #fff;
-  border: 1px solid #d9d9d9;
+  background: var(--surface, #fff);
+  border: 1px solid var(--border-default, #e2e8f0);
   border-radius: 2px;
   box-shadow: 0 2px 8px rgba(0,0,0,0.12);
   list-style: none;
@@ -269,11 +269,11 @@ watch(() => props.modelValue, () => {
 
 .ss-search-item:hover,
 .ss-search-item.highlighted {
-  background: #e6f7ff;
+  background: var(--brand-50, #eef3ff);
 }
 
 .ss-no-result {
-  color: #999;
+  color: var(--text-3, #64748b);
   cursor: default;
   background: transparent;
 }

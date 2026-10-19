@@ -72,7 +72,7 @@ function toggleCollapsed() {
 
 <style scoped>
 .form-section {
-  background: #fff;
+  background: var(--surface, #fff);
   border-radius: 6px;
   padding: 16px 24px 4px;
   margin-bottom: 12px;
@@ -86,7 +86,7 @@ function toggleCollapsed() {
   gap: 12px;
   margin-bottom: 12px;
   padding-bottom: 8px;
-  border-bottom: 1px solid #f0f0f0;
+  border-bottom: 1px solid var(--border-subtle, #eef2f7);
 }
 
 .form-section__title {
@@ -104,13 +104,13 @@ function toggleCollapsed() {
 
 .form-section__tip {
   font-size: 12px;
-  color: #8c8c8c;
+  color: var(--text-3, #64748b);
 }
 
 .form-section__toggle {
   font-size: 12px;
   font-weight: 400;
-  color: #bfbfbf;
+  color: var(--text-4, #94a3b8);
 }
 
 .form-section__head.is-clickable {

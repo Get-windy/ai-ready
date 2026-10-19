@@ -207,12 +207,12 @@ const onThemeConfirm = ({ selectedOptions }: any) => {
 <style scoped lang="scss">
 .profile-page {
   min-height: 100vh;
-  background: #f5f5f5;
+  background: var(--surface-sunken, #f5f7fb);
 }
 
 .profile-header {
   padding: 32px 16px;
-  background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+  background: linear-gradient(135deg, var(--brand-500, #2f6bff) 0%, var(--brand-600, #1f55e0) 100%);
   text-align: center;
   color: #fff;
 
@@ -238,12 +238,12 @@ const onThemeConfirm = ({ selectedOptions }: any) => {
 .stat-value {
   font-size: 16px;
   font-weight: 600;
-  color: #333;
+  color: var(--text-1, #0f172a);
 }
 
 .stat-label {
   font-size: 12px;
-  color: #999;
+  color: var(--text-3, #64748b);
   margin-top: 4px;
 }
 

@@ -795,7 +795,7 @@ onMounted(async () => {
   display: flex;
   flex-direction: column;
   height: 100%;
-  background: #f5f5f5;
+  background: var(--surface-sunken, #f5f7fb);
 }
 
 .form-header {
@@ -803,8 +803,8 @@ onMounted(async () => {
   justify-content: space-between;
   align-items: center;
   padding: 12px 24px;
-  background: #fff;
-  border-bottom: 1px solid #f0f0f0;
+  background: var(--surface, #fff);
+  border-bottom: 1px solid var(--border-subtle, #eef2f7);
   box-shadow: 0 1px 4px rgba(0, 0, 0, 0.04);
 }
 
@@ -817,7 +817,7 @@ onMounted(async () => {
 .order-no {
   font-size: 14px;
   font-weight: 500;
-  color: #595959;
+  color: var(--text-2, #475569);
   font-family: monospace;
 }
 
@@ -846,7 +846,7 @@ onMounted(async () => {
 }
 
 .form-section {
-  background: #fff;
+  background: var(--surface, #fff);
   border-radius: 6px;
   padding: 16px;
   margin-bottom: 16px;
@@ -859,7 +859,7 @@ onMounted(async () => {
   color: #262626;
   margin: 0 0 16px 0;
   padding-bottom: 8px;
-  border-bottom: 1px solid #f0f0f0;
+  border-bottom: 1px solid var(--border-subtle, #eef2f7);
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -872,14 +872,14 @@ onMounted(async () => {
 .file-url {
   margin-top: 12px;
   padding: 8px 12px;
-  background: #fafafa;
+  background: var(--surface-sunken, #f5f7fb);
   border-radius: 4px;
   font-size: 13px;
-  color: #595959;
+  color: var(--text-2, #475569);
 }
 
 .file-url a {
-  color: #1890ff;
+  color: var(--brand-500, #2f6bff);
   margin-left: 8px;
 }
 </style>

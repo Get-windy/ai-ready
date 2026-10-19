@@ -1589,10 +1589,10 @@ onUnmounted(() => {
   border-color: #e55a2b !important;
 }
 .no-image {
-  color: #ccc;
+  color: var(--text-4, #94a3b8);
 }
 .cell-link {
-  color: #1890ff;
+  color: var(--brand-500, #2f6bff);
   cursor: pointer;
 }
 .cell-link:hover {
@@ -1633,7 +1633,7 @@ onUnmounted(() => {
 }
 .search-label {
   font-size: 13px;
-  color: #666;
+  color: var(--text-2, #475569);
   white-space: nowrap;
 }
 .btn-search {

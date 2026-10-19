@@ -221,7 +221,7 @@ const handleConfirmReceive = async (order: any) => {
 <style lang="scss" scoped>
 .order-list-page {
   min-height: 100vh;
-  background: #f7f8fa;
+  background: var(--surface-sunken, #f5f7fb);
 }
 
 .empty-container {
@@ -243,7 +243,7 @@ const handleConfirmReceive = async (order: any) => {
     
     .order-no {
       font-size: 14px;
-      color: #333;
+      color: var(--text-1, #0f172a);
     }
   }
   
@@ -268,19 +268,19 @@ const handleConfirmReceive = async (order: any) => {
     .more-items {
       width: 60px;
       height: 60px;
-      background: #f7f8fa;
+      background: var(--surface-sunken, #f5f7fb);
       border-radius: 4px;
       display: flex;
       align-items: center;
       justify-content: center;
       font-size: 14px;
-      color: #969799;
+      color: var(--text-3, #64748b);
     }
   }
   
   .order-total {
     font-size: 14px;
-    color: #333;
+    color: var(--text-1, #0f172a);
     margin-top: 12px;
   }
   

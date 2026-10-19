@@ -221,7 +221,7 @@ export default {
 <style scoped lang="scss">
 .order-page {
   min-height: 100vh;
-  background: #f5f5f5;
+  background: var(--surface-sunken, #f5f7fb);
   padding-bottom: 80px;
 }
 
@@ -238,7 +238,7 @@ export default {
   align-items: center;
   justify-content: center;
   margin-right: 12px;
-  color: #1989fa;
+  color: var(--brand-500, #2f6bff);
 }
 
 :deep(.order-title) {
@@ -263,13 +263,13 @@ export default {
 
   .order-customer {
     font-size: 12px;
-    color: #666;
+    color: var(--text-2, #475569);
     margin-top: 4px;
   }
 
   .order-items {
     font-size: 12px;
-    color: #999;
+    color: var(--text-3, #64748b);
     margin-top: 2px;
   }
 }

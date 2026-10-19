@@ -286,7 +286,7 @@ const formatDistance = (distance: number) => {
 <style lang="scss" scoped>
 .order-page {
   min-height: 100vh;
-  background: #f7f8fa;
+  background: var(--surface-sunken, #f5f7fb);
   padding-bottom: 60px;
 }
 
@@ -320,11 +320,11 @@ const formatDistance = (distance: number) => {
       
       .label {
         width: 60px;
-        color: #969799;
+        color: var(--text-3, #64748b);
       }
       
       .value {
-        color: #333;
+        color: var(--text-1, #0f172a);
         
         &.address {
           flex: 1;
@@ -332,7 +332,7 @@ const formatDistance = (distance: number) => {
         }
         
         &.amount {
-          color: #f44;
+          color: var(--danger-500, #e5484d);
           font-weight: 600;
         }
       }

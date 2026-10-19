@@ -2140,18 +2140,18 @@ onUnmounted(() => {
 /* 插槽内容样式需自备（Vue scoped 不作用到布局组件内部的插槽内容） */
 /* ── 能耗报表面板 ── */
 .energy-stats { padding: 12px 16px; overflow-y: auto; height: 100%; }
-.stat-card { background: #fafafa; border: 1px solid #f0f0f0; border-radius: 6px; padding: 12px 14px; margin-bottom: 12px; }
-.stat-label { font-size: 12px; color: #8c8c8c; margin-bottom: 6px; }
+.stat-card { background: var(--surface-sunken, #f5f7fb); border: 1px solid var(--border-subtle, #eef2f7); border-radius: 6px; padding: 12px 14px; margin-bottom: 12px; }
+.stat-label { font-size: 12px; color: var(--text-3, #64748b); margin-bottom: 6px; }
 .stat-main { display: flex; align-items: baseline; gap: 4px; }
-.stat-value { font-size: 22px; font-weight: 600; color: #303133; line-height: 1.2; }
-.stat-suffix { font-size: 12px; color: #8c8c8c; }
-.panel { background: #fff; border: 1px solid #f0f0f0; border-radius: 6px; padding: 12px; margin-bottom: 12px; }
-.panel-title { font-size: 13px; font-weight: 600; color: #303133; margin-bottom: 8px; }
+.stat-value { font-size: 22px; font-weight: 600; color: var(--text-1, #0f172a); line-height: 1.2; }
+.stat-suffix { font-size: 12px; color: var(--text-3, #64748b); }
+.panel { background: var(--surface, #fff); border: 1px solid var(--border-subtle, #eef2f7); border-radius: 6px; padding: 12px; margin-bottom: 12px; }
+.panel-title { font-size: 13px; font-weight: 600; color: var(--text-1, #0f172a); margin-bottom: 8px; }
 .mini-table { width: 100%; border-collapse: collapse; margin-top: 8px; font-size: 12px; }
-.mini-table th, .mini-table td { border: 1px solid #f0f0f0; padding: 4px 8px; text-align: right; }
+.mini-table th, .mini-table td { border: 1px solid var(--border-subtle, #eef2f7); padding: 4px 8px; text-align: right; }
 .mini-table th:first-child, .mini-table td:first-child { text-align: left; }
-.mini-table th { background: #fafafa; color: #595959; font-weight: 500; }
-.muted { color: #8c8c8c; font-size: 12px; margin-left: 6px; }
+.mini-table th { background: var(--surface-sunken, #f5f7fb); color: var(--text-2, #475569); font-weight: 500; }
+.muted { color: var(--text-3, #64748b); font-size: 12px; margin-left: 6px; }
 .search-area {
   padding: 2px 0;
 }
@@ -2168,7 +2168,7 @@ onUnmounted(() => {
 }
 .search-label {
   font-size: 13px;
-  color: #666;
+  color: var(--text-2, #475569);
   white-space: nowrap;
 }
 .btn-search {
@@ -2178,6 +2178,6 @@ onUnmounted(() => {
   margin: 18px 0 10px;
   font-size: 14px;
   font-weight: 600;
-  color: #303133;
+  color: var(--text-1, #0f172a);
 }
 </style>

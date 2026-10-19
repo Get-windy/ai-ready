@@ -1240,12 +1240,12 @@ watch(activeTab, (v) => {
 }
 .tab-hint {
   font-size: 12px;
-  color: #8c8c8c;
+  color: var(--text-3, #64748b);
   margin-right: 8px;
 }
 .group-card {
-  background: #fff;
-  border: 1px solid #f0f0f0;
+  background: var(--surface, #fff);
+  border: 1px solid var(--border-subtle, #eef2f7);
   border-radius: 6px;
   margin-bottom: 16px;
 }
@@ -1264,13 +1264,13 @@ watch(activeTab, (v) => {
 }
 .group-tip {
   font-size: 12px;
-  color: #8c8c8c;
+  color: var(--text-3, #64748b);
   line-height: 1.6;
   margin: -4px 0 12px;
 }
 .form-tip {
   font-size: 12px;
-  color: #8c8c8c;
+  color: var(--text-3, #64748b);
   line-height: 1.6;
   margin-top: 2px;
 }
@@ -1284,17 +1284,17 @@ watch(activeTab, (v) => {
   position: relative;
   width: 110px;
   padding: 10px;
-  border: 2px solid #f0f0f0;
+  border: 2px solid var(--border-subtle, #eef2f7);
   border-radius: 6px;
   cursor: pointer;
   text-align: center;
   transition: border-color 0.2s;
 }
 .theme-item:hover {
-  border-color: #d9d9d9;
+  border-color: var(--border-default, #e2e8f0);
 }
 .theme-item--active {
-  border-color: #1890ff;
+  border-color: var(--brand-500, #2f6bff);
 }
 .theme-swatch {
   display: block;
@@ -1304,23 +1304,23 @@ watch(activeTab, (v) => {
 }
 .theme-label {
   font-size: 13px;
-  color: #333;
+  color: var(--text-1, #0f172a);
 }
 .theme-check {
   position: absolute;
   top: 4px;
   right: 4px;
-  color: #1890ff;
+  color: var(--brand-500, #2f6bff);
   font-size: 16px;
-  background: #fff;
+  background: var(--surface, #fff);
   border-radius: 50%;
 }
 /* ── 装修模板 ── */
 .template-tip {
   font-size: 12px;
-  color: #8c8c8c;
+  color: var(--text-3, #64748b);
   line-height: 1.8;
-  background: #fafafa;
+  background: var(--surface-sunken, #f5f7fb);
   border-radius: 4px;
   padding: 8px 12px;
   margin-bottom: 12px;
@@ -1335,7 +1335,7 @@ watch(activeTab, (v) => {
 }
 .using-template {
   font-size: 13px;
-  color: #595959;
+  color: var(--text-2, #475569);
 }
 .template-grid {
   display: flex;
@@ -1345,23 +1345,23 @@ watch(activeTab, (v) => {
 .template-item {
   width: 180px;
   padding: 8px;
-  border: 2px solid #f0f0f0;
+  border: 2px solid var(--border-subtle, #eef2f7);
   border-radius: 8px;
   cursor: pointer;
   transition: border-color 0.2s;
 }
 .template-item--active {
-  border-color: #1890ff;
+  border-color: var(--brand-500, #2f6bff);
 }
 .template-thumb {
   height: 100px;
   display: flex;
   align-items: center;
   justify-content: center;
-  background: #fafafa;
+  background: var(--surface-sunken, #f5f7fb);
   border-radius: 4px;
   overflow: hidden;
-  color: #909399;
+  color: var(--text-3, #64748b);
 }
 .template-thumb img {
   width: 100%;
@@ -1378,12 +1378,12 @@ watch(activeTab, (v) => {
 }
 .template-desc {
   font-size: 12px;
-  color: #909399;
+  color: var(--text-3, #64748b);
   margin-top: 4px;
 }
 .tab-footer {
   padding: 12px 0 16px;
-  border-top: 1px solid #f0f0f0;
+  border-top: 1px solid var(--border-subtle, #eef2f7);
   margin-top: 4px;
 }
 </style>
