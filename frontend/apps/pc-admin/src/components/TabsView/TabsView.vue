@@ -101,7 +101,12 @@ function switchTab(tab: TabItem) {
 function closeTab(tab: TabItem) {
   if (tab.pinned) return
   const nextPath = tabsStore.closeTab(tab.path)
-  router.push(nextPath)
+  // 关闭的不是当前页签时，activeTabPath 不变，nextPath 就是当前路由。
+  // 重复 push 会被 Vue Router 判为 duplicated，afterEach 中的耗时统计会错记成
+  // 上一次导航的累计值（实测表现为同路由 8~14s 的假耗时）。
+  if (nextPath !== route.path && nextPath !== route.fullPath) {
+    router.push(nextPath)
+  }
 }
 
 function handleMiddleClick(tab: TabItem) {
@@ -143,7 +148,9 @@ function handleContextAction({ key }: Record<string, any>) {
       break
     case 'close-all':
       tabsStore.closeAllTabs()
-      router.push(tabsStore.activeTabPath)
+      if (tabsStore.activeTabPath !== route.path && tabsStore.activeTabPath !== route.fullPath) {
+        router.push(tabsStore.activeTabPath)
+      }
       break
     case 'pin-current':
       tab.pinned = !tab.pinned
@@ -161,7 +168,7 @@ function handleContextAction({ key }: Record<string, any>) {
   height: 40px;
   padding: 0 8px;
   background: var(--surface);
-  border-bottom: 1px solid var(--border-subtle);
+  border-bottom: 1px solid var(--border-default);
   user-select: none;
 }
 
