@@ -241,9 +241,9 @@
             <span v-else>{{ row[col.field] ?? '' }}</span>
           </slot>
         </template>
-        <!-- 赠品列：只读复选框（不同页面 key 可能是 gift/isGift/is_gift） -->
+        <!-- 数据勾选列（非行选择）：只读复选框，避免把 false 直接渲染成文本 -->
         <template
-          v-else-if="isGiftColumnDef(col)"
+          v-else-if="col.dataCheckbox"
           #default="{ row }"
         >
           <a-checkbox
@@ -275,6 +275,17 @@
           <span
             v-else
             v-html="col.formatter({ cellValue: row[col.field], row, $rowIndex, column })"
+          />
+        </template>
+        <!-- 赠品列：只读复选框。放在 slot/数值/formatter 之后 ——
+             销售费用等页面的「赠品」是金额列（slot= moneyCell），不能被误判成勾选框。 -->
+        <template
+          v-else-if="isGiftColumnDef(col)"
+          #default="{ row }"
+        >
+          <a-checkbox
+            :checked="isTruthyFlag(row[col.field])"
+            disabled
           />
         </template>
         <!-- 普通列：空行显示空白（排除seq、checkbox和action） -->
@@ -523,6 +534,12 @@ const vxeColumns = computed<VxeColumnDef[]>(() => {
     // 如果列定义中有 formatter 函数，使用它
     if (col.formatter && typeof col.formatter === 'function') {
       vxeCol.formatter = ({ cellValue, row }: any) => col.formatter({ cellValue, row })
+    }
+
+    // 数据勾选列（type:'checkbox' 且不是行选择列）→ 只读复选框
+    if (col.type === 'checkbox'
+        && !/^(row)?(checkbox|check|select|selection|selected)$/i.test(String(col.key || col.field || ''))) {
+      (vxeCol as any).dataCheckbox = true
     }
 
     // 操作列特殊处理：宽度自适应内容撑开（多按钮不溢出），minWidth 保证最小可容纳

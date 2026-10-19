@@ -55,7 +55,7 @@
                 </span>
               </template>
               <!-- ═══ checkbox 列：全选复选框 ═══ -->
-              <template v-else-if="cell.col && cell.col.type === 'checkbox' && !isGiftColumn(cell.col)">
+              <template v-else-if="cell.col && isSelectionColumn(cell.col)">
                 <input
                   type="checkbox"
                   class="ss-checkbox ss-checkbox-header"
@@ -160,8 +160,20 @@
                   >
                 </label>
               </template>
+              <!-- 数据勾选列（餐饮店/食堂团餐等业务属性）：勾选写回 record[key] -->
+              <template v-else-if="isDataCheckboxColumn(col)">
+                <label class="ss-bool-cell">
+                  <input
+                    type="checkbox"
+                    class="ss-bool-checkbox"
+                    :checked="isTruthyFlag(record[col.key])"
+                    :disabled="isViewMode"
+                    @change="(e) => updateCell(record, col.key, (e.target as HTMLInputElement).checked)"
+                  >
+                </label>
+              </template>
               <!-- 复选框列（行选择） -->
-              <template v-else-if="col.type === 'checkbox'">
+              <template v-else-if="isSelectionColumn(col)">
                 <input
                   type="checkbox"
                   class="ss-checkbox"
@@ -1338,13 +1350,38 @@ function updateCell(record: any, fieldKey: string, value: any) {
 function isGiftColumn(col: any): boolean {
   const key = String(col?.key ?? '')
   const title = String(col?.title ?? '').trim()
-  return /^(is_?)?gift(_?flag)?$/i.test(key) || title === '赠品' || title === '是否赠品'
+  if (/^(is_?)?gift(_?flag)?$/i.test(key) || title === '赠品' || title === '是否赠品') {
+    // 例外：销售费用等页面的「赠品」是**金额列**（type:'slot' 渲染 moneyCell），
+    // 不能当勾选框；数字列同理。
+    if (col?.type === 'slot' || col?.type === 'number') return false
+    return true
+  }
+  return false
 }
 
 /** 赠品/布尔值兼容 true/1/'1'/'true'/'Y' 等写法。 */
 function isTruthyFlag(value: any): boolean {
   return value === true || value === 1 || value === '1'
     || value === 'true' || value === 'Y' || value === 'y'
+}
+
+/**
+ * 行选择列 vs 数据勾选列（两者都写 type:'checkbox'，必须区分）：
+ *   · 行选择列：key 为 checkbox/rowCheckbox/rowCheck/select/selection，或 key 与 title 都为空；
+ *   · 数据勾选列：有真实业务 key（如 restaurant/canteen/gift），勾选写回 record[key]。
+ * 组件原来的实现把所有 type:'checkbox' 都当行选择，导致「餐饮店/食堂团餐」等
+ * 属性列勾选时选中的是整行（2026-10-19 巡检发现）。
+ */
+function isSelectionColumn(col: any): boolean {
+  if (!col || col.type !== 'checkbox') return false
+  const key = String(col.key ?? '')
+  if (/^(row)?(checkbox|check|select|selection|selected)$/i.test(key)) return true
+  return !key && !String(col.title ?? '').trim()
+}
+
+/** 数据勾选列（非行选择、非赠品）：勾选写回 record[key]。 */
+function isDataCheckboxColumn(col: any): boolean {
+  return !!col && col.type === 'checkbox' && !isSelectionColumn(col) && !isGiftColumn(col)
 }
 
 /** 勾选赠品：同步把单价类字段清零（赠品单价必须为 0）。 */
