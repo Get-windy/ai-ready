@@ -12,6 +12,17 @@ public class PrintTemplateCreateRequest {
     @NotBlank(message = "pageCode 不能为空")
     private String pageCode;
 
+    /**
+     * 场景：DOC/BOX/LOGISTICS/BARCODE/COMBO_BARCODE/BATCH_BARCODE/LOCATION_BARCODE。
+     * 缺省 DOC，兼容历史调用方。
+     */
+    private String scene;
+
+    /**
+     * 渲染模式：PAGE/LABEL。缺省按 scene 推断（DOC → PAGE，标签场景 → LABEL）。
+     */
+    private String templateMode;
+
     @NotBlank(message = "模板名称不能为空")
     @Size(max = 200)
     private String templateName;

@@ -60,6 +60,16 @@
                   <DownloadOutlined />
                 </template> 导出
               </a-button>
+              <!-- 标签打印：BATCH_BARCODE 场景，与上面的单据/结果集打印区分 -->
+              <a-button
+                size="small"
+                :disabled="!hasSelected"
+                @click="handleLabelPrint"
+              >
+                <template #icon>
+                  <TagsOutlined />
+                </template> 标签打印
+              </a-button>
               <!-- 快捷键提示 -->
               <span class="shortcut-hints">
                 <span class="shortcut-hint"><kbd>F5</kbd> 刷新</span>
@@ -1068,6 +1078,16 @@
       </template>
     </ColumnConfigTable>
   </a-modal>
+
+  <!-- 标签打印：BATCH_BARCODE 场景（批次条码标签） -->
+  <LabelPrintDialog
+    ref="labelPrintRef"
+    page-code="erp:batch"
+    scene="BATCH_BARCODE"
+    title="批次条码标签"
+    document-type="BATCH"
+    :rows="selectedRows"
+  />
 </template>
 
 <script setup lang="ts">
@@ -1083,7 +1103,8 @@ import {
   ReloadOutlined,
   SwapOutlined,
   SyncOutlined,
-  DownloadOutlined
+  DownloadOutlined,
+  TagsOutlined
 } from '@ant-design/icons-vue'
 import PageContainer from '@/components/PageContainer/PageContainer.vue'
 import ColumnConfigTable from '@/components/ColumnConfigTable/index.vue'
@@ -1097,6 +1118,7 @@ import { batchApi, type BatchNumber } from '@/api/erp/batch'
 import request from '@/utils/request'
 import FullScreenDetail from '@/components/FullScreenDetail/FullScreenDetail.vue'
 import PrintButton from '@/components/business/print-button/PrintButton.vue'
+import LabelPrintDialog from '@/components/LabelPrintDialog/index.vue'
 import { stockApi } from '@/api/erp'
 
 // ════════════════════════════════════════════════════════════════
@@ -1177,6 +1199,8 @@ let refreshTimer: ReturnType<typeof setInterval> | null = null
 
 const statistics = ref({ total: 0, active: 0, quarantined: 0, expired: 0 })
 const selectedIds = ref<number[]>([])
+/** 勾选行数据（标签打印需要整行字段，而不只是 id） */
+const selectedRows = ref<BatchNumber[]>([])
 const activeTab = ref('batch')
 const tableData = ref<BatchNumber[]>([])
 const expiringBatches = ref<BatchNumber[]>([])
@@ -1469,7 +1493,19 @@ function onSelectionChange() {
   if (!$table) return
   const records = $table.getCheckboxRecords() || []
   selectedIds.value = records.map((r: BatchNumber) => r.id)
+  selectedRows.value = records
   hasSelected.value = records.length > 0
+}
+
+// ── 标签打印：BATCH_BARCODE 场景（批次号/商品/数量/生产日期/到期日期） ──
+const labelPrintRef = ref<any>(null)
+
+function handleLabelPrint() {
+  if (!selectedRows.value.length) {
+    message.warning('请先勾选需要打印标签的批次')
+    return
+  }
+  labelPrintRef.value?.open?.(selectedRows.value)
 }
 
 function handleTabChange(key: string) {

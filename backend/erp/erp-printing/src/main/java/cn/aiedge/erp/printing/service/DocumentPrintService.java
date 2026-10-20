@@ -20,8 +20,18 @@ public interface DocumentPrintService {
 
     boolean supports(String pageCode);
 
-    /** 某页面已发布的模板，默认模板排在最前 */
-    List<SysPrintTemplate> listPublished(String pageCode);
+    /** 某页面已发布的模板，默认模板排在最前（仅单据整页场景 DOC） */
+    default List<SysPrintTemplate> listPublished(String pageCode) {
+        return listPublished(pageCode, "DOC");
+    }
+
+    /**
+     * 某页面 + 场景已发布的模板，默认模板排在最前。
+     *
+     * <p>场景隔离是必须的：同一 pageCode 下可能同时存在整页单据模板与标签模板，
+     * 单据打印只应看到 DOC，标签打印只应看到对应标签场景。</p>
+     */
+    List<SysPrintTemplate> listPublished(String pageCode, String scene);
 
     /**
      * 该页面可引用的模板字段清单（设计器做字段选择用），避免用户凭记忆手敲字段名。
@@ -34,7 +44,11 @@ public interface DocumentPrintService {
     /**
      * 按单据渲染打印 HTML。
      *
-     * @param templateId 指定模板；传 null 时用该页面的默认模板（没有默认就取最近发布的）
+     * <p>模板选择：指定 {@code templateId} 时直接使用；否则先用装配后的单据数据评估
+     * 各已发布模板的 {@code routing}，条件命中优先于无条件模板。模板还可以声明
+     * {@code copies}（多联）与 {@code summarize}（明细汇总），详见渲染实现。</p>
+     *
+     * @param templateId 指定模板；传 null 时走条件路由 / 默认模板
      */
     DocumentPrintResult render(String pageCode, Long documentId, Long templateId);
 }

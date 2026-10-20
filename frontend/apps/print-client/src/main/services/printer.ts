@@ -2,7 +2,7 @@ import { app, BrowserWindow, ipcMain } from 'electron'
 import Store from 'electron-store'
 import { renderTemplateToHtml, TemplateJson } from './formatEngine'
 
-interface PrinterInfo {
+export interface PrinterInfo {
   name: string
   displayName: string
   description: string
@@ -45,6 +45,11 @@ class PrinterService {
 
   public setMainWindow(window: BrowserWindow): void {
     this.mainWindow = window
+  }
+
+  /** 供心跳上报使用的别名（语义更贴近「本机可用打印机」） */
+  public async getPrinters(): Promise<PrinterInfo[]> {
+    return this.getPrinterList()
   }
 
   public async getPrinterList(): Promise<PrinterInfo[]> {
@@ -96,8 +101,9 @@ class PrinterService {
   }
 
   public async print(taskId: string, content: string, options?: PrintOptions): Promise<PrintResult> {
-    const printerName = options?.silent
-      ? (this.defaultPrinter || this.getDefaultPrinterName())
+    // 远程任务优先用服务端下发的 printerName；显式指定且本机不存在时回落默认打印机
+    const printerName = (options?.printerName || options?.silent)
+      ? this.resolvePrinterName(options?.printerName)
       : undefined
 
     const startTime = Date.now()
@@ -131,7 +137,7 @@ class PrinterService {
   }
 
   public async printHTML(taskId: string, htmlContent: string, options?: PrintOptions): Promise<PrintResult> {
-    const printerName = this.defaultPrinter || this.getDefaultPrinterName()
+    const printerName = this.resolvePrinterName(options?.printerName)
     const startTime = Date.now()
     this.printingTasks.set(taskId, { startTime, printerName })
 
@@ -146,10 +152,12 @@ class PrinterService {
       await win.webContents.print({
         silent: true,
         printerName,
-        printBackground: true,
+        printBackground: options?.printBackground ?? true,
+        color: options?.color ?? true,
         margins: options?.margins ?? { top: 10, bottom: 10, left: 10, right: 10 },
         pageSize: options?.pageSize ?? 'A4',
-        copies: options?.copies ?? 1
+        copies: options?.copies ?? 1,
+        duplex: options?.duplex ?? false
       })
 
       const duration = Date.now() - startTime
@@ -206,6 +214,28 @@ class PrinterService {
 
   private getDefaultPrinterName(): string {
     return this.getDefaultPrinter()?.name || ''
+  }
+
+  /**
+   * 解析最终使用的打印机名。
+   *
+   * 任务里的 printerName 优先；本机打印机列表已知且不含该名称时，
+   * 回落到客户端默认打印机并记录告警（打印结果里回传真实使用的打印机）。
+   */
+  private resolvePrinterName(requested?: string): string {
+    const fallback = this.defaultPrinter || this.getDefaultPrinterName()
+    const name = (requested || '').trim()
+    if (!name) return fallback
+
+    // 列表尚未拉取时不阻断：直接按服务端下发的名称打印
+    if (this.printerList.length === 0 || this.printerList.some(p => p.name === name)) {
+      return name
+    }
+
+    console.warn(
+      `[PrinterService] 指定打印机 "${name}" 不在本机打印机列表，回落默认打印机 "${fallback || '系统默认'}"`
+    )
+    return fallback
   }
 
   public isPrinting(): boolean {

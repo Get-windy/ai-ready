@@ -1,5 +1,6 @@
 package cn.aiedge.erp.printing.service.impl;
 
+import cn.aiedge.erp.printing.dto.v2.PrintClientPrinterVO;
 import cn.aiedge.erp.printing.dto.v2.PrintClientRegisterRequest;
 import cn.aiedge.erp.printing.dto.v2.PrintClientVO;
 import cn.aiedge.erp.printing.entity.v2.SysPrintClient;
@@ -12,6 +13,8 @@ import cn.hutool.core.util.StrUtil;
 import cn.hutool.crypto.digest.DigestUtil;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
+import com.fasterxml.jackson.core.type.TypeReference;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.amqp.core.AmqpAdmin;
@@ -19,6 +22,10 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDateTime;
+import java.util.ArrayList;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Set;
 
 @Slf4j
 @Service
@@ -27,6 +34,7 @@ public class PrintClientServiceImpl implements PrintClientService {
 
     private final SysPrintClientMapper clientMapper;
     private final AmqpAdmin amqpAdmin;
+    private final ObjectMapper objectMapper;
 
     @Override
     @Transactional(rollbackFor = Exception.class)
@@ -187,7 +195,8 @@ public class PrintClientServiceImpl implements PrintClientService {
     @Override
     @Transactional(rollbackFor = Exception.class)
     public void processHeartbeat(Long clientId, String authKey, String clientVersion,
-                                  String defaultPrinter, String clientIp) {
+                                  String defaultPrinter, List<PrintClientPrinterVO> printers,
+                                  String clientIp) {
         SysPrintClient client = clientMapper.selectById(clientId);
         if (client == null) {
             throw BusinessException.notFound("客户端不存在");
@@ -201,6 +210,19 @@ public class PrintClientServiceImpl implements PrintClientService {
         client.setLastHeartbeat(LocalDateTime.now());
         if (StrUtil.isNotBlank(clientVersion)) {
             client.setClientVersion(clientVersion);
+        }
+        // 打印机列表整表覆盖；空列表视为「这次没取到」，保留上一次结果，
+        // 避免客户端窗口未就绪时把可用打印机清空。
+        if (printers != null && !printers.isEmpty()) {
+            client.setPrintersJson(writePrinters(printers));
+            if (StrUtil.isBlank(defaultPrinter)) {
+                defaultPrinter = printers.stream()
+                        .filter(p -> Boolean.TRUE.equals(p.getIsDefault()))
+                        .map(PrintClientPrinterVO::getName)
+                        .filter(StrUtil::isNotBlank)
+                        .findFirst()
+                        .orElse(null);
+            }
         }
         if (StrUtil.isNotBlank(defaultPrinter)) {
             client.setDefaultPrinter(defaultPrinter);
@@ -238,6 +260,49 @@ public class PrintClientServiceImpl implements PrintClientService {
         }
     }
 
+    /** 打印机列表序列化：去重、补 displayName，单条异常不影响心跳。 */
+    private String writePrinters(List<PrintClientPrinterVO> printers) {
+        List<PrintClientPrinterVO> normalized = new ArrayList<>();
+        Set<String> seen = new LinkedHashSet<>();
+        for (PrintClientPrinterVO printer : printers) {
+            if (printer == null || StrUtil.isBlank(printer.getName())) {
+                continue;
+            }
+            String name = printer.getName().trim();
+            if (!seen.add(name)) {
+                continue;
+            }
+            PrintClientPrinterVO item = new PrintClientPrinterVO();
+            item.setName(name);
+            item.setDisplayName(StrUtil.isBlank(printer.getDisplayName())
+                    ? name : printer.getDisplayName().trim());
+            item.setIsDefault(Boolean.TRUE.equals(printer.getIsDefault()));
+            item.setStatus(StrUtil.isBlank(printer.getStatus()) ? "ready" : printer.getStatus());
+            normalized.add(item);
+        }
+        try {
+            return objectMapper.writeValueAsString(normalized);
+        } catch (Exception e) {
+            log.warn("序列化打印客户端打印机列表失败: {}", e.getMessage());
+            return null;
+        }
+    }
+
+    /** 读取 printers_json；历史数据/脏数据一律按空列表处理。 */
+    private List<PrintClientPrinterVO> readPrinters(String json) {
+        if (StrUtil.isBlank(json)) {
+            return new ArrayList<>();
+        }
+        try {
+            return objectMapper.readValue(json,
+                    new TypeReference<List<PrintClientPrinterVO>>() {
+                    });
+        } catch (Exception e) {
+            log.warn("解析打印客户端打印机列表失败: {}", e.getMessage());
+            return new ArrayList<>();
+        }
+    }
+
     private String generateClientCode() {
         return "PC" + IdUtil.fastSimpleUUID().substring(0, 12).toUpperCase();
     }
@@ -258,6 +323,8 @@ public class PrintClientServiceImpl implements PrintClientService {
         vo.setClientIp(client.getClientIp());
         vo.setClientVersion(client.getClientVersion());
         vo.setDefaultPrinter(client.getDefaultPrinter());
+        vo.setPrinters(readPrinters(client.getPrintersJson()));
+        vo.setMachineId(client.getMachineId());
         vo.setCreatedAt(client.getCreatedAt());
         return vo;
     }

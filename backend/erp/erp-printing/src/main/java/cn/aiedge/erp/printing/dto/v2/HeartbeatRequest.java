@@ -19,5 +19,9 @@ public class HeartbeatRequest {
 
     private String defaultPrinter;
 
+    /** 兼容旧客户端：只上报打印机名称 */
     private List<String> availablePrinters;
+
+    /** 打印机列表（name/displayName/isDefault/status），服务端落库供远程打印选择 */
+    private List<PrintClientPrinterVO> printers;
 }

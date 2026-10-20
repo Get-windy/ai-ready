@@ -37,9 +37,37 @@
               </a-tag>
             </a-select-option>
           </a-select>
-          <!-- 空态说明：此前列表是空的、打印按钮是灰的，用户看不出「为什么不能打印」 -->
-          <div v-if="!loadingTemplates && !templates.length" class="option-hint">
-            该页面还没有已发布的打印模板，请到「设置 → 打印管理 → 打印模板」配置并发布后再打印。
+          <!-- 空态：不只解释原因，还给出「初始化当前页面模板」「打开设计器」两个可执行出口 -->
+          <div
+            v-if="!loadingTemplates && !templates.length"
+            class="option-empty"
+          >
+            <div class="option-hint">
+              该页面还没有已发布的单据打印模板。可先初始化平台内置模板，
+              或直接打开设计器自定义模板；同一租户内的模板在 PC / PDA / 移动端共享。
+            </div>
+            <a-button
+              type="primary"
+              size="small"
+              block
+              :loading="seeding"
+              @click="handleInitTemplates"
+            >
+              <template #icon>
+                <ThunderboltOutlined />
+              </template>
+              初始化当前页面模板
+            </a-button>
+            <a-button
+              size="small"
+              block
+              @click="handleOpenDesigner"
+            >
+              <template #icon>
+                <EditOutlined />
+              </template>
+              打开设计器
+            </a-button>
           </div>
         </div>
 
@@ -68,6 +96,13 @@
             远程打印已在「打印设置」中关闭
           </div>
         </div>
+
+        <!-- 远程目标：链路节点多选 / 无链时在线客户端多选（组件内部读取当前 pageCode 的链） -->
+        <RemoteTargetSelect
+          v-if="printMode === 'remote'"
+          ref="remoteSelectRef"
+          :page-code="pageCode"
+        />
 
         <div class="option-group">
           <label class="option-label">打印份数</label>
@@ -180,17 +215,18 @@ import {
   EyeOutlined,
   EditOutlined,
   FileTextOutlined,
+  ThunderboltOutlined,
 } from '@ant-design/icons-vue'
 import { printingApi, type DocumentTemplatesVO } from '@/api/printing'
 import { useRouter } from 'vue-router'
 import request from '@/utils/request'
 import { useUserStore } from '@/stores/user'
 import type { PrintBehaviorConfig } from '@/api/set/print-config'
+import RemoteTargetSelect from './RemoteTargetSelect.vue'
 import {
   loadPrintBehaviorConfig,
   applyPrintBehavior,
   isDraftDocument,
-  pickActiveChain,
   resolveDocumentNo,
 } from './printBehavior'
 
@@ -245,6 +281,10 @@ const previewHtml = ref('')
 const loadingTemplates = ref(false)
 const rendering = ref(false)
 const printing = ref(false)
+/** 空态里初始化当前页面内置模板 */
+const seeding = ref(false)
+/** 远程打印目标选择（链路节点 / 在线客户端） */
+const remoteSelectRef = ref<InstanceType<typeof RemoteTargetSelect> | null>(null)
 
 /**
  * 打印设置（设置 → 打印管理 → 打印设置）。
@@ -339,7 +379,8 @@ function writeLastTemplateId(id: number | null) {
 async function loadTemplates() {
   loadingTemplates.value = true
   try {
-    const res: any = await printingApi.getDocumentTemplates(props.pageCode)
+    // 单据打印弹窗只取整页单据模板（DOC → PAGE）；标签场景由 LabelPrintDialog 负责
+    const res: any = await printingApi.getDocumentTemplates(props.pageCode, 'DOC')
     const body = res?.data || res || {}
     templates.value = body.templates || []
     backendAssemble.value = body.supported === true
@@ -361,6 +402,31 @@ async function loadTemplates() {
     backendAssemble.value = false
   } finally {
     loadingTemplates.value = false
+  }
+}
+
+/**
+ * 空态「初始化当前页面模板」：调用后端幂等 seed（只补缺失，不覆盖用户自定义内容）。
+ * 完成后重新拉取模板下拉，用户无需关闭弹窗。
+ */
+async function handleInitTemplates() {
+  if (!props.pageCode) {
+    message.warning('当前页面缺少 pageCode，无法初始化模板')
+    return
+  }
+  seeding.value = true
+  try {
+    const res: any = await printingApi.seedTemplates(false, props.pageCode)
+    const report = res?.data || res || {}
+    message.success(
+      `已初始化当前页面模板：新增 ${report.inserted ?? 0} 套、`
+      + `跳过 ${report.skipped ?? 0} 套、失败 ${report.failed ?? 0} 套`,
+    )
+    await loadTemplates()
+  } catch (e: any) {
+    message.error('初始化模板失败：' + (e?.message || '未知错误'))
+  } finally {
+    seeding.value = false
   }
 }
 
@@ -420,39 +486,40 @@ async function handlePreview() {
 }
 
 /**
- * 提交远程打印（复用既有打印链能力，不重复实现打印执行）。
+ * 提交远程打印（复用打印链执行能力，不重复实现打印执行）。
  *
- * 三道前置检查都在**提交前**完成并给出可读原因 —— 宁可当场说清，也不留一个永远不会被执行的
- * pending 任务让人误以为「已经远程打印了」：
- * ① 「打印设置 → 远程打印」关闭 → 不提交；
- * ② 本页没有已启用（ACTIVE）的打印链 → 不提交；
- * ③ 没有已注册的打印客户端（打印助手）→ 不提交（任务会永久 pending）。
+ * 多客户端口径：
+ * ① 前端只负责展示链路节点并让用户勾选，不在前端做「拿第一个客户端探活」这种假前置检查；
+ * ② 后端 by-chain 会为链上的每个节点（clientId + printerName）各建一个任务，
+ *    天然支持一次分发到多个打印客户端；
+ * ③ 后端执行范围只支持 startStep/endStep，所以勾选的节点按**连续步骤**拆成若干区间，
+ *    每个区间提交一次；返回的任务数即本次实际分发的任务数；
+ * ④ 没有可执行打印链时不伪造任务，明确提示先配置打印链，并回显用户已勾选的在线客户端。
  */
 async function submitRemotePrint(): Promise<boolean> {
   if (remoteDisabled.value) {
     message.warning('远程打印已在「打印设置 → 远程打印」中关闭，请改用本地打印')
     return false
   }
+
+  const plan = remoteSelectRef.value?.getDispatchPlan()
+  if (!plan) {
+    message.warning('请先勾选要分发的打印节点或在线客户端')
+    return false
+  }
+
+  if (!plan.chainId) {
+    const names = remoteSelectRef.value?.getSelectedClientNames?.() || []
+    message.warning(
+      `本页（${props.pageCode}）没有已启用的打印链，无法远程分发。`
+      + (names.length ? `已选择在线客户端：${names.join('、')}。` : '')
+      + '请先在「打印管理 → 打印链路」中为该页面配置并启用打印链。',
+    )
+    return false
+  }
+
   printing.value = true
   try {
-    const chainRes: any = await printingApi.getChains({ page: 1, size: 100, pageCode: props.pageCode })
-    const chainRecords = chainRes?.data?.records || chainRes?.records || []
-    const chain = pickActiveChain(chainRecords)
-    if (!chain) {
-      message.warning(`本页（${props.pageCode}）没有已启用的打印链路，请先在「打印链路」中配置并启用`)
-      return false
-    }
-
-    const clientRes: any = await printingApi.getClients({ page: 1, size: 1 })
-    const clientRecords = clientRes?.data?.records || clientRes?.records || []
-    if (!clientRecords.length) {
-      message.warning(
-        '未检测到已注册的打印客户端（打印助手），远程打印无法送达；'
-        + '请在作为远程点的计算机上安装并注册打印助手后重试',
-      )
-      return false
-    }
-
     // 两条取数路径与「预览」一致（见 handlePreview 的说明）：
     //  · 后端装配（只给 documentId）→ dataJson 留空，服务端按 pageCode + documentId 自己取；
     //  · 兼容路径（页面给 printData）→ 前端加工后随请求发出。
@@ -461,22 +528,34 @@ async function submitRemotePrint(): Promise<boolean> {
     const renderData = useBackend
       ? {}
       : applyPrintBehavior(props.printData || {}, printBehavior.value)
-    await request.post(
-      '/v2/print/tasks/by-chain',
-      {
-        chainId: chain.chainId,
-        // dataJson 是**对象**（后端 ChainTaskExecuteRequest.dataJson 为 Map）
-        dataJson: renderData,
-        pageCode: props.pageCode,
-        documentType: props.documentType || props.pageCode,
-        documentId: useBackend ? docId : undefined,
-        // 后端装配模式下 renderData 是空的，单号仍从页面给的 printData 里取（拿不到就留空）
-        documentNo: resolveDocumentNo(useBackend ? (props.printData || {}) : renderData),
-      },
-      // userId 走请求头（打印任务接口要求 tenantId/userId 两个请求头；tenantId 由 request 拦截器统一注入）
-      { headers: { userId: String(userStore.userId || 0) } },
+
+    let createdTasks = 0
+    for (const range of plan.ranges) {
+      const res: any = await request.post(
+        '/v2/print/tasks/by-chain',
+        {
+          chainId: plan.chainId,
+          // dataJson 是**对象**（后端 ChainTaskExecuteRequest.dataJson 为 Map）
+          dataJson: renderData,
+          pageCode: props.pageCode,
+          documentType: props.documentType || props.pageCode,
+          documentId: useBackend ? docId : undefined,
+          // 后端装配模式下 renderData 是空的，单号仍从页面给的 printData 里取（拿不到就留空）
+          documentNo: resolveDocumentNo(useBackend ? (props.printData || {}) : renderData),
+          startStep: range.startStep,
+          endStep: range.endStep,
+        },
+        // userId 走请求头（打印任务接口要求 tenantId/userId 两个请求头；tenantId 由 request 拦截器统一注入）
+        { headers: { userId: String(userStore.userId || 0) } },
+      )
+      const tasks = res?.data ?? res
+      createdTasks += Array.isArray(tasks) ? tasks.length : 0
+    }
+
+    message.success(
+      `已分发到 ${plan.clientCount || createdTasks} 个打印客户端`
+      + `（共 ${createdTasks || plan.stepCount} 个打印任务）`,
     )
-    message.success(`已提交远程打印任务（链路：${chain.chainName || chain.chainId}）`)
     return true
   } catch (e: any) {
     message.error('远程打印提交失败：' + (e?.message || '未知错误'))
@@ -639,6 +718,12 @@ defineExpose({ open, appliedBehavior: () => printBehavior.value })
   border: 1px solid #ffe7ba;
   border-radius: 4px;
   padding: 6px 8px;
+}
+
+.option-empty {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
 }
 
 .option-actions {

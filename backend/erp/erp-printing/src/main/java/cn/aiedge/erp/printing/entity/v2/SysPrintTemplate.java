@@ -19,6 +19,16 @@ public class SysPrintTemplate {
 
     private String pageCode;
 
+    /**
+     * 打印场景：DOC=单据整页，其余为标签场景（见 {@code PrintTemplateScene}）。
+     */
+    private String scene;
+
+    /**
+     * 渲染模式：PAGE=整页单据，LABEL=标签画布。
+     */
+    private String templateMode;
+
     private String templateName;
 
     private String templateJson;

@@ -4,13 +4,21 @@ import cn.aiedge.common.result.ApiResponse;
 import cn.aiedge.erp.printing.dto.v2.DocumentPrintResult;
 import cn.aiedge.erp.printing.entity.v2.SysPrintTemplate;
 import cn.aiedge.erp.printing.service.DocumentPrintService;
+import cn.aiedge.erp.printing.service.PrintAuditService;
+import cn.aiedge.erp.printing.service.PrintPdfService;
+import cn.aiedge.erp.printing.support.PrintTemplateScene;
 import cn.dev33.satoken.annotation.SaCheckPermission;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import lombok.RequiredArgsConstructor;
+import org.springframework.http.ContentDisposition;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
+import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -33,6 +41,8 @@ import java.util.Map;
 public class DocumentPrintController {
 
     private final DocumentPrintService documentPrintService;
+    private final PrintAuditService printAuditService;
+    private final PrintPdfService printPdfService;
 
     @Operation(summary = "已注册数据装配器的页面编码（接入检查用）")
     @SaCheckPermission("print:template:list")
@@ -44,8 +54,12 @@ public class DocumentPrintController {
     @Operation(summary = "页面已发布模板列表（含是否后端可装配数据）")
     @SaCheckPermission("print:template:list")
     @GetMapping("/{pageCode}/templates")
-    public ResponseEntity<ApiResponse<Object>> templates(@PathVariable String pageCode) {
-        List<SysPrintTemplate> published = documentPrintService.listPublished(pageCode);
+    public ResponseEntity<ApiResponse<Object>> templates(
+            @PathVariable String pageCode,
+            @RequestParam(required = false) String scene) {
+        // 缺省 DOC：单据打印弹窗的老调用方（不传 scene）行为不变
+        String resolvedScene = PrintTemplateScene.normalizeScene(scene);
+        List<SysPrintTemplate> published = documentPrintService.listPublished(pageCode, resolvedScene);
         List<Map<String, Object>> templates = new ArrayList<>();
         Long defaultTemplateId = null;
         for (SysPrintTemplate template : published) {
@@ -55,6 +69,8 @@ public class DocumentPrintController {
             Map<String, Object> item = new LinkedHashMap<>();
             item.put("templateId", template.getTemplateId());
             item.put("templateName", template.getTemplateName());
+            item.put("scene", template.getScene());
+            item.put("templateMode", template.getTemplateMode());
             item.put("isDefault", Boolean.TRUE.equals(template.getIsDefault()));
             item.put("paperSize", template.getPaperSize());
             item.put("version", template.getVersion());
@@ -89,7 +105,70 @@ public class DocumentPrintController {
             @PathVariable String pageCode,
             @PathVariable Long documentId,
             @RequestParam(required = false) Long templateId) {
+        // 最小 hook：成功后做次数校验并记审计，失败（含超限）也记一条 FAIL 后原样抛出
+        DocumentPrintResult result = null;
+        try {
+            result = documentPrintService.render(pageCode, documentId, templateId);
+            printAuditService.checkLimitAndRecordSuccess(pageCode, documentId, result, 1, "LOCAL");
+            return ResponseEntity.ok(ApiResponse.ok(result));
+        } catch (RuntimeException e) {
+            printAuditService.recordFailure(pageCode, documentId,
+                    result == null ? templateId : result.getTemplateId(),
+                    result == null ? null : result.getTemplateName(),
+                    result == null ? null : result.getDocumentNo(),
+                    e.getMessage(), 1, "LOCAL");
+            throw e;
+        }
+    }
+
+    @Operation(summary = "重打/补打（复用渲染 + 审计）")
+    @SaCheckPermission("print:format:view")
+    @PostMapping("/{pageCode}/{documentId}/reprint")
+    public ResponseEntity<ApiResponse<Object>> reprint(
+            @PathVariable String pageCode,
+            @PathVariable Long documentId,
+            @RequestParam(required = false) Long templateId,
+            @RequestParam(defaultValue = "1") Integer copies,
+            @RequestParam(defaultValue = "LOCAL") String printMode) {
+        int copyCount = copies == null || copies < 1 ? 1 : copies;
+        String mode = "REMOTE".equalsIgnoreCase(printMode) ? "REMOTE" : "LOCAL";
+        DocumentPrintResult result = null;
+        try {
+            result = documentPrintService.render(pageCode, documentId, templateId);
+            printAuditService.checkLimitAndRecordSuccess(pageCode, documentId, result, copyCount, mode);
+            return ResponseEntity.ok(ApiResponse.ok(result));
+        } catch (RuntimeException e) {
+            printAuditService.recordFailure(pageCode, documentId,
+                    result == null ? templateId : result.getTemplateId(),
+                    result == null ? null : result.getTemplateName(),
+                    result == null ? null : result.getDocumentNo(),
+                    e.getMessage(), copyCount, mode);
+            throw e;
+        }
+    }
+
+    @Operation(summary = "单据打印 PDF（存档/下载）")
+    @SaCheckPermission("print:format:view")
+    @PostMapping("/{pageCode}/{documentId}/pdf")
+    public ResponseEntity<byte[]> pdf(
+            @PathVariable String pageCode,
+            @PathVariable Long documentId,
+            @RequestParam(required = false) Long templateId) {
         DocumentPrintResult result = documentPrintService.render(pageCode, documentId, templateId);
-        return ResponseEntity.ok(ApiResponse.ok(result));
+        byte[] pdf = printPdfService.toPdf(result.getHtml());
+
+        String baseName = result.getDocumentNo() != null && !result.getDocumentNo().isBlank()
+                ? result.getDocumentNo()
+                : pageCode + "-" + documentId;
+        // 文件名里不能出现路径分隔符等非法字符
+        String filename = baseName.replaceAll("[\\\\/:*?\"<>|]", "_") + ".pdf";
+
+        HttpHeaders headers = new HttpHeaders();
+        headers.setContentType(MediaType.APPLICATION_PDF);
+        headers.setContentDisposition(ContentDisposition.attachment()
+                .filename(filename, StandardCharsets.UTF_8)
+                .build());
+        headers.setContentLength(pdf.length);
+        return new ResponseEntity<>(pdf, headers, HttpStatus.OK);
     }
 }

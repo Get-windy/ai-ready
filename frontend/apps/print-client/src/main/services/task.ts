@@ -1,6 +1,7 @@
 import { app, BrowserWindow, ipcMain } from 'electron'
 import Store from 'electron-store'
 import PrinterService from './printer'
+import WebSocketService from './websocket'
 import { renderTemplateToHtml, TemplateJson } from './formatEngine'
 
 interface PrintTask {
@@ -204,8 +205,16 @@ class TaskService {
       const result = await PrinterService.printHTML(
         this.currentTask.id,
         htmlContent,
-        { copies: this.currentTask.copies, silent: true }
+        {
+          copies: this.currentTask.copies,
+          silent: true,
+          // 远程打印指定目标打印机；找不到时 PrinterService 回落默认并回传真实名称
+          printerName: this.currentTask.printerName
+        }
       )
+
+      // 记录实际使用的打印机（可能是回落后的默认打印机）
+      this.currentTask.printerName = result.printerName
 
       if (result.success) {
         this.completeTask(this.currentTask, '打印完成')
@@ -250,8 +259,13 @@ class TaskService {
       const result = await PrinterService.printHTML(
         this.currentTask.id,
         htmlContent,
-        { copies: this.currentTask.copies, silent: true }
+        {
+          copies: this.currentTask.copies,
+          silent: true,
+          printerName: this.currentTask.printerName
+        }
       )
+      this.currentTask.printerName = result.printerName
 
       if (result.success) {
         this.completeTask(this.currentTask, '截图已确认，打印完成')
@@ -280,6 +294,13 @@ class TaskService {
     this.completedTasks.push(task)
     this.sendToRenderer('task-completed', task)
 
+    // 回传服务端：任务成功（含实际使用的打印机）
+    void WebSocketService.reportTaskStatus(
+      task.taskId,
+      'COMPLETED',
+      task.printerName
+    )
+
     if (this.config.notifyOnComplete) {
       this.showNotification('打印完成', `${task.documentNo || task.taskCode} 已成功打印`)
     }
@@ -307,6 +328,14 @@ class TaskService {
       task.completeTime = Date.now()
       this.completedTasks.push(task)
       this.sendToRenderer('task-failed', task)
+
+      // 只在本地重试耗尽后回报失败，避免与服务端自动重试叠加
+      void WebSocketService.reportTaskStatus(
+        task.taskId,
+        'FAILED',
+        task.printerName,
+        error
+      )
 
       if (this.config.notifyOnError) {
         this.showNotification('打印失败', `${task.documentNo || task.taskCode} 打印失败: ${error}`)

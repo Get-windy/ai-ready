@@ -12,6 +12,7 @@ import cn.aiedge.base.mapper.TenantMapper;
 import cn.aiedge.base.security.StpInterfaceImpl;
 import cn.aiedge.base.util.PasswordPolicy;
 import cn.aiedge.common.exception.BusinessException;
+import cn.aiedge.erp.printing.service.PrintTemplateSeedService;
 import cn.aiedge.module.service.ModuleEntitlementService;
 import cn.aiedge.tenant.dto.TenantRegisterDTO;
 import cn.hutool.crypto.digest.BCrypt;
@@ -56,6 +57,8 @@ public class TenantRegistrationService {
      * 注意方向：{@code ModuleEntitlementService → TenantModuleService}，本类在最外层，不存在循环依赖。
      */
     private final ModuleEntitlementService entitlementService;
+    /** 平台内置打印模板种子（租户初始化即预置各业务单据模板）。 */
+    private final PrintTemplateSeedService printTemplateSeedService;
 
     /**
      * 租户审核状态常量
@@ -232,6 +235,22 @@ public class TenantRegistrationService {
         int openedModules = tenantModuleService.assignDefaultModules(tenantId);
         // entitlement 的租户开通集合有 30 秒进程内缓存；本类是"刚开通就要能用"的场景，必须主动失效
         entitlementService.evictTenant(tenantId);
+
+        // 3.6 预置本租户的**打印模板**（用户口径 2026-10-20：租户初始化时平台给各业务单据
+        //     预置模板；同一租户内 PC/PDA/移动端/打印客户端共用这一套租户级模板）。
+        //     · 种子服务自身 REQUIRES_NEW + 幂等，重复审批/补跑不会重复插入；
+        //     · 必须 try-catch：模板只是「开箱可打印」的便利能力，缺失可后补
+        //       （POST /api/v2/print/templates/seed），不能因为它阻断租户开通；
+        //     · 资源缺失/解析失败时种子服务会打 error 日志，这里再兜一层带租户号的日志。
+        try {
+            PrintTemplateSeedService.SeedReport seedReport =
+                    printTemplateSeedService.seedForTenant(tenantId);
+            log.info("租户打印模板初始化完成: tenantId={}, 新增 {} 个, 跳过 {} 个, 覆盖 {} 个",
+                    tenantId, seedReport.inserted(), seedReport.skipped(), seedReport.updated());
+        } catch (Exception e) {
+            log.error("租户打印模板初始化失败（不阻断租户开通，可调用 "
+                    + "POST /api/v2/print/templates/seed 补跑）: tenantId={}", tenantId, e);
+        }
 
         // 4. 取出租户管理员角色（TENANT_ADMIN）挂到审批通过的账号身上。
         //    ⚠️ 必须用 TenantRoleInitializer#findRole（跨租户读）而不是 SysRoleMapper#selectByRoleCode：

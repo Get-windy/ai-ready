@@ -18,4 +18,7 @@ public class TaskStatusReportRequest {
     private String resultLog;
 
     private Long printDuration;
+
+    /** 实际使用的打印机名称（回落默认打印机时也上报真实值） */
+    private String printerName;
 }

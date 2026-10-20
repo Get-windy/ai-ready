@@ -45,6 +45,7 @@ public class ClientApiController {
                 request.getAuthKey(),
                 request.getClientVersion(),
                 request.getDefaultPrinter(),
+                resolvePrinters(request),
                 clientIp
         );
         return ResponseEntity.ok(ApiResponse.ok(Map.of("status", "OK")));
@@ -124,6 +125,10 @@ public class ClientApiController {
         task.setStatus(request.getStatus());
         task.setErrorMessage(request.getErrorMessage());
         task.setResultLog(request.getResultLog());
+        // 记录实际使用的打印机（客户端回落默认打印机时上报真实值，便于排障）
+        if (request.getPrinterName() != null && !request.getPrinterName().isBlank()) {
+            task.setPrinterName(request.getPrinterName());
+        }
 
         if ("COMPLETED".equals(request.getStatus())) {
             task.setCompleteTime(LocalDateTime.now());
@@ -165,5 +170,28 @@ public class ClientApiController {
         }
 
         return ResponseEntity.ok(ApiResponse.ok(Map.of("status", "CONFIRMED")));
+    }
+
+    /**
+     * 兼容两代客户端：优先取结构化 printers，旧版只有 availablePrinters（名称数组）。
+     */
+    private List<PrintClientPrinterVO> resolvePrinters(HeartbeatRequest request) {
+        if (request.getPrinters() != null && !request.getPrinters().isEmpty()) {
+            return request.getPrinters();
+        }
+        if (request.getAvailablePrinters() == null) {
+            return null;
+        }
+        return request.getAvailablePrinters().stream()
+                .filter(name -> name != null && !name.isBlank())
+                .map(name -> {
+                    PrintClientPrinterVO printer = new PrintClientPrinterVO();
+                    printer.setName(name);
+                    printer.setDisplayName(name);
+                    printer.setIsDefault(name.equals(request.getDefaultPrinter()));
+                    printer.setStatus("ready");
+                    return printer;
+                })
+                .toList();
     }
 }

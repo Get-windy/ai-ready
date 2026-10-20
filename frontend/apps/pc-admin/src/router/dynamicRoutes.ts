@@ -136,6 +136,7 @@ const componentMap: Record<string, () => Promise<any>> = {
   'printing/client/index': () => import('@/views/printing/client/index.vue'),
   'printing/task/index': () => import('@/views/printing/task/index.vue'),
   'printing/designer/index': () => import('@/views/printing/designer/index.vue'),
+  'printing/audit/index': () => import('@/views/printing/audit/index.vue'),
 
   // ERP 模块
   'erp/sale/index': () => import('@/views/erp/sale/index.vue'),
@@ -1351,6 +1352,13 @@ function getRequiredRoutes(): RouteRecordRaw[] {
       name: 'AgreementInviteOpen',
       component: () => import('@/views/agreement/invite/index.vue'),
       meta: { title: '打开契约邀请', icon: 'LinkOutlined', keepAlive: false, requiresAuth: true, hidden: true }
+    },
+    // 打印审计：入口在「打印模板」页工具栏（菜单暂未注册，路由常驻可用）
+    {
+      path: 'printing/audit',
+      name: 'PrintAudit',
+      component: () => import('@/views/printing/audit/index.vue'),
+      meta: { title: '打印审计', icon: 'AuditOutlined', keepAlive: false, requiresAuth: true, hidden: true }
     },
     {
       path: 'erp/product/create',

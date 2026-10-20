@@ -703,12 +703,15 @@ const categoryTreeData = computed(() => {
   const withLevel = (nodes: any[], level: number): any[] =>
     (nodes || []).map((n: any) => ({
       ...n,
+      // a-tree 的 DataNode 类型要求 key；field-names 仍按 id 取键，这里只是满足类型契约
+      key: n.id,
       __level: level,
       children: withLevel(n.children, level + 1),
     }))
   if (!categoryTree.value.length) return []
   return [{
     id: '0',
+    key: '0',
     categoryName: rootCategoryLabel.value,
     __level: 0,
     __root: true,

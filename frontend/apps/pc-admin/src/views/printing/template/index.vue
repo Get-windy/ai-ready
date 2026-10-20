@@ -42,21 +42,17 @@
             <span class="shortcut-hint"><kbd>Ctrl+N</kbd> 新增</span>
             <span class="shortcut-hint"><kbd>F5</kbd> 刷新</span>
           </span>
-          <a-popconfirm
-            title="将为本系统所有业务页面生成初始打印模板，是否继续？"
-            @confirm="handleSeedTemplates"
+          <a-button
+            size="small"
+            :loading="seeding"
+            type="primary"
+            @click="openSeedModal"
           >
-            <a-button
-              size="small"
-              :loading="seeding"
-              type="primary"
-            >
-              <template #icon>
-                <PrinterOutlined />
-              </template>
-              初始化模板
-            </a-button>
-          </a-popconfirm>
+            <template #icon>
+              <PrinterOutlined />
+            </template>
+            初始化模板
+          </a-button>
         </div>
       </div>
     </template>
@@ -85,7 +81,7 @@
           @selection-change="setSelectedRowKeys"
         >
           <template #toolbar-actions>
-            <a-tooltip title="当前状态筛选已应用">
+            <a-tooltip title="当前筛选条件已应用">
               <span
                 v-if="hasActiveFilter"
                 class="active-filter-badge"
@@ -93,11 +89,50 @@
                 <FilterOutlined /> 筛选中
               </span>
             </a-tooltip>
+            <a-button
+              size="small"
+              @click="handleExport"
+            >
+              <template #icon>
+                <DownloadOutlined />
+              </template>
+              导出
+            </a-button>
+            <a-button
+              size="small"
+              @click="openImportModal"
+            >
+              <template #icon>
+                <UploadOutlined />
+              </template>
+              导入
+            </a-button>
+            <a-button
+              size="small"
+              @click="goAudit"
+            >
+              <template #icon>
+                <AuditOutlined />
+              </template>
+              打印审计
+            </a-button>
           </template>
 
           <template #pageCodeCell="{ record }">
             <a-tag color="blue">
               {{ record.pageCode }}
+            </a-tag>
+          </template>
+
+          <template #sceneCell="{ record }">
+            <a-tag :color="sceneColorMap[record.scene] || 'default'">
+              {{ sceneLabelMap[record.scene] || record.scene || '单据' }}
+            </a-tag>
+          </template>
+
+          <template #modeCell="{ record }">
+            <a-tag :color="record.templateMode === 'LABEL' ? 'purple' : 'geekblue'">
+              {{ modeLabelMap[record.templateMode] || record.templateMode || '整页' }}
             </a-tag>
           </template>
 
@@ -134,6 +169,14 @@
                 @click="handleCopy(record)"
               >
                 复制
+              </a-button>
+              <a-button
+                v-permission="'print:template:list'"
+                type="link"
+                size="small"
+                @click="openVersionDrawer(record)"
+              >
+                版本
               </a-button>
               <a-button
                 v-permission="'print:template:delete'"
@@ -207,6 +250,29 @@
                 v-model:value="formState.pageCode"
                 placeholder="请输入页面编码，如 order.invoice"
                 :disabled="isEdit"
+              />
+            </a-form-item>
+
+            <a-form-item
+              label="打印场景"
+              name="scene"
+            >
+              <a-select
+                v-model:value="formState.scene"
+                :options="sceneOptions"
+                @change="handleSceneChange"
+              />
+            </a-form-item>
+
+            <a-form-item
+              label="渲染模式"
+              name="templateMode"
+            >
+              <!-- 模式由场景推导：DOC → PAGE；标签场景 → LABEL（后端同一规则） -->
+              <a-select
+                v-model:value="formState.templateMode"
+                :options="templateModeOptions"
+                disabled
               />
             </a-form-item>
 
@@ -381,6 +447,156 @@
             </div>
           </a-form>
         </FullScreenDetail>
+
+        <!-- 初始化内置模板（后端 seed，幂等） -->
+        <a-modal
+          v-model:open="seedModalVisible"
+          title="初始化打印模板"
+          ok-text="开始初始化"
+          cancel-text="取消"
+          :confirm-loading="seeding"
+          @ok="handleSeedTemplates"
+        >
+          <a-alert
+            type="info"
+            show-icon
+            message="平台内置模板按「页面 + 场景 + 模板名」幂等预置；已存在的同名模板默认跳过，不会覆盖租户自定义内容。"
+          />
+          <a-form
+            layout="vertical"
+            style="margin-top: 12px"
+          >
+            <a-form-item label="只初始化指定页面（可选）">
+              <a-input
+                v-model:value="seedPageCode"
+                placeholder="留空表示全部页面，如 sale.outbound"
+                allow-clear
+              />
+            </a-form-item>
+            <a-form-item>
+              <a-checkbox v-model:checked="seedOverwrite">
+                覆盖已存在的同名模板内容（只更新模板正文与纸型，不改发布状态与默认标记）
+              </a-checkbox>
+            </a-form-item>
+          </a-form>
+          <a-alert
+            v-if="seedReport"
+            type="success"
+            show-icon
+            :message="`上次结果：新增 ${seedReport.inserted}、更新 ${seedReport.updated}、跳过 ${seedReport.skipped}、失败 ${seedReport.failed}（共 ${seedReport.total}）`"
+          />
+        </a-modal>
+
+        <!-- 模板版本抽屉：列表 / 查看 / 回滚 / 手动快照 -->
+        <a-drawer
+          v-model:open="versionDrawerVisible"
+          title="模板版本"
+          width="760"
+          :destroy-on-close="true"
+        >
+          <template #extra>
+            <a-button
+              size="small"
+              :loading="versionSnapshotLoading"
+              @click="handleSnapshotVersion"
+            >
+              创建快照
+            </a-button>
+          </template>
+          <div
+            v-if="versionTemplateName"
+            class="version-title"
+          >
+            当前模板：{{ versionTemplateName }}
+          </div>
+          <a-table
+            :columns="versionColumns"
+            :data-source="versions"
+            :loading="versionLoading"
+            :pagination="false"
+            row-key="versionId"
+            size="small"
+          >
+            <template #bodyCell="{ column, record }">
+              <template v-if="column.key === 'action'">
+                <a-space>
+                  <a-button
+                    type="link"
+                    size="small"
+                    @click="viewVersion(record)"
+                  >
+                    查看
+                  </a-button>
+                  <a-button
+                    type="link"
+                    size="small"
+                    danger
+                    @click="rollbackVersion(record)"
+                  >
+                    回滚
+                  </a-button>
+                </a-space>
+              </template>
+            </template>
+          </a-table>
+        </a-drawer>
+
+        <!-- 版本正文查看 -->
+        <a-modal
+          v-model:open="versionDetailVisible"
+          :title="versionDetailTitle"
+          :footer="null"
+          width="820"
+        >
+          <pre class="version-json">{{ versionJsonText }}</pre>
+        </a-modal>
+
+        <!-- 导入模板 -->
+        <a-modal
+          v-model:open="importModalVisible"
+          title="导入打印模板"
+          ok-text="开始导入"
+          cancel-text="取消"
+          :confirm-loading="importing"
+          @ok="handleImport"
+        >
+          <a-form layout="vertical">
+            <a-form-item label="冲突策略">
+              <a-radio-group v-model:value="importStrategy">
+                <a-radio value="skip">
+                  跳过重名
+                </a-radio>
+                <a-radio value="overwrite">
+                  覆盖重名
+                </a-radio>
+                <a-radio value="rename">
+                  重名改名新建
+                </a-radio>
+              </a-radio-group>
+            </a-form-item>
+            <a-form-item label="模板 JSON">
+              <div style="margin-bottom: 8px">
+                <a-button
+                  size="small"
+                  @click="pickImportFile"
+                >
+                  从文件读取
+                </a-button>
+              </div>
+              <a-textarea
+                v-model:value="importJsonText"
+                :rows="12"
+                placeholder='支持单个模板对象或模板数组，如 {"pageCode":"sale.outbound","scene":"DOC","templateName":"销售出库单"}'
+              />
+            </a-form-item>
+          </a-form>
+          <a-alert
+            v-if="importResult"
+            type="success"
+            show-icon
+            :message="`导入完成：共 ${importResult.total} 条，新增 ${importResult.imported}、覆盖 ${importResult.updated}、跳过 ${importResult.skipped}、改名 ${importResult.renamed}`"
+          />
+        </a-modal>
       </div>
     </ErrorBoundary>
   </PageContainer>
@@ -388,7 +604,7 @@
 
 <script setup lang="ts">
 import { ref, reactive, computed, nextTick, onMounted, onUnmounted, h } from 'vue'
-import { onBeforeRouteLeave } from 'vue-router'
+import { onBeforeRouteLeave, useRouter } from 'vue-router'
 import { message, Modal } from 'ant-design-vue'
 import type { FormInstance } from 'ant-design-vue'
 import {
@@ -396,10 +612,22 @@ import {
   ReloadOutlined,
   FilterOutlined,
   PrinterOutlined,
+  DownloadOutlined,
+  UploadOutlined,
+  AuditOutlined,
 } from '@ant-design/icons-vue'
 import BillTableList, { type FilterField } from '@/components/BillTableList/BillTableList.vue'
-import { printingApi, type PrintTemplateVO, type PrintTemplateCreateRequest } from '@/api/printing'
-import { seedAllTemplates } from '@/views/printing/seed-templates'
+import {
+  printingApi,
+  type PrintTemplateVO,
+  type PrintTemplateCreateRequest,
+  type PrintTemplateVersionVO,
+  type PrintTemplateSeedReport,
+  type PrintTemplateImportResult,
+  type PrintTemplateImportStrategy,
+  type PrintScene,
+  type PrintTemplateMode,
+} from '@/api/printing'
 import PageContainer from '@/components/PageContainer/PageContainer.vue'
 import FullScreenDetail from '@/components/FullScreenDetail/FullScreenDetail.vue'
 import ErrorBoundary from '@/components/ErrorBoundary/ErrorBoundary.vue'
@@ -427,6 +655,45 @@ for (const [key, val] of Object.entries(STATUS_MAP)) {
   statusColorMap[key] = val.color
 }
 
+/**
+ * 打印场景：DOC 是单据整页，其余 6 个都是标签场景。
+ * 一个 pageCode 允许存在多行模板（不同场景 / 同一场景多套规格）。
+ */
+const SCENE_MAP: Record<string, { label: string; color: string }> = {
+  DOC: { label: '单据', color: 'blue' },
+  BOX: { label: '装箱标签', color: 'green' },
+  LOGISTICS: { label: '物流标签', color: 'cyan' },
+  BARCODE: { label: '条码标签', color: 'purple' },
+  COMBO_BARCODE: { label: '组合条码', color: 'geekblue' },
+  BATCH_BARCODE: { label: '批次条码', color: 'orange' },
+  LOCATION_BARCODE: { label: '库位条码', color: 'gold' },
+}
+const sceneLabelMap: Record<string, string> = {}
+const sceneColorMap: Record<string, string> = {}
+for (const [key, val] of Object.entries(SCENE_MAP)) {
+  sceneLabelMap[key] = val.label
+  sceneColorMap[key] = val.color
+}
+const sceneOptions = Object.entries(SCENE_MAP).map(([value, val]) => ({
+  label: val.label,
+  value,
+}))
+
+/** 渲染模式：DOC 只能整页，标签场景只能标签画布 */
+const MODE_MAP: Record<string, string> = {
+  PAGE: '整页',
+  LABEL: '标签',
+}
+const modeLabelMap: Record<string, string> = { ...MODE_MAP }
+const templateModeOptions = Object.entries(MODE_MAP).map(([value, label]) => ({
+  label,
+  value,
+}))
+/** 场景 → 模式（与后端 PrintTemplateScene 的推导规则一致） */
+function modeForScene(scene: PrintScene): PrintTemplateMode {
+  return scene === 'DOC' ? 'PAGE' : 'LABEL'
+}
+
 /** 纸张大小选项 */
 const paperSizeOptions = [
   { label: 'A4 (210 x 297mm)', value: 'A4' },
@@ -443,6 +710,20 @@ const statusFilterOptions = computed(() => [
   })),
 ])
 
+/** 场景筛选：DOC + 6 个标签场景 */
+const sceneFilterOptions = [
+  { label: '全部场景', value: undefined },
+  ...sceneOptions,
+]
+
+/** 模式筛选：PAGE / LABEL */
+const modeFilterOptions = [
+  { label: '全部模式', value: undefined },
+  ...templateModeOptions,
+]
+
+const router = useRouter()
+
 /** 默认纸张尺寸 */
 const PAPER_DIMENSIONS: Record<string, { width: number; height: number }> = {
   A4: { width: 210, height: 297 },
@@ -456,6 +737,8 @@ const PAPER_DIMENSIONS: Record<string, { width: number; height: number }> = {
 // 搜索表单
 const searchForm = reactive({
   pageCode: undefined as string | undefined,
+  scene: undefined as PrintScene | undefined,
+  templateMode: undefined as PrintTemplateMode | undefined,
   status: undefined as string | undefined,
 })
 
@@ -502,7 +785,10 @@ const tableDataSource = tableData
 
 // 是否有激活的筛选条件
 const hasActiveFilter = computed(() =>
-  searchForm.pageCode !== undefined || searchForm.status !== undefined
+  searchForm.pageCode !== undefined
+  || searchForm.scene !== undefined
+  || searchForm.templateMode !== undefined
+  || searchForm.status !== undefined
 )
 
 // 分页
@@ -518,12 +804,14 @@ const pagination = reactive({
 // 表格列
 const vxeColumns = computed(() => [
   { field: 'templateName', title: '模板名称', width: 200, showOverflow: 'tooltip' },
-  { field: 'pageCode', title: '页面编码', width: 150, slotName: 'pageCodeCell' },
-  { field: 'paperSize', title: '纸张大小', width: 140 },
-  { field: 'status', title: '状态', width: 100, slotName: 'statusCell' },
-  { field: 'version', title: '版本', width: 80, align: 'center' },
+  { field: 'pageCode', title: '页面编码', width: 140, slotName: 'pageCodeCell' },
+  { field: 'scene', title: '场景', width: 110, slotName: 'sceneCell' },
+  { field: 'templateMode', title: '模式', width: 90, slotName: 'modeCell' },
+  { field: 'paperSize', title: '纸张大小', width: 100 },
+  { field: 'status', title: '状态', width: 90, slotName: 'statusCell' },
+  { field: 'version', title: '版本', width: 70, align: 'center' },
   { field: 'createdAt', title: '创建时间', width: 170 },
-  { type: 'action', title: '操作', width: 260, fixed: 'right' },
+  { type: 'action', title: '操作', width: 320, fixed: 'right' },
 ])
 
 // 筛选字段
@@ -533,6 +821,20 @@ const filterFields = computed<FilterField[]>(() => [
     label: '页面编码',
     type: 'input',
     placeholder: '请输入页面编码',
+  },
+  {
+    key: 'scene',
+    label: '场景',
+    type: 'select',
+    options: sceneFilterOptions,
+    placeholder: '请选择场景',
+  },
+  {
+    key: 'templateMode',
+    label: '模式',
+    type: 'select',
+    options: modeFilterOptions,
+    placeholder: '请选择模式',
   },
   {
     key: 'status',
@@ -555,6 +857,8 @@ const formState = reactive({
   templateId: 0,
   templateName: '',
   pageCode: '',
+  scene: 'DOC' as PrintScene,
+  templateMode: 'PAGE' as PrintTemplateMode,
   templateJson: '',
   paperSize: 'A4',
   paperWidth: 210,
@@ -567,6 +871,38 @@ const formState = reactive({
   offsetX: 0,
   offsetY: 0,
 })
+
+// ── 初始化模板（后端 seed）───────────────────────────
+const seedModalVisible = ref(false)
+const seedOverwrite = ref(false)
+const seedPageCode = ref('')
+const seedReport = ref<PrintTemplateSeedReport | null>(null)
+
+// ── 模板版本 ────────────────────────────────────────
+const versionDrawerVisible = ref(false)
+const versionLoading = ref(false)
+const versionSnapshotLoading = ref(false)
+const versionTemplateId = ref<number | null>(null)
+const versionTemplateName = ref('')
+const versions = ref<PrintTemplateVersionVO[]>([])
+const versionDetailVisible = ref(false)
+const versionDetailTitle = ref('')
+const versionJsonText = ref('')
+const versionColumns = [
+  { key: 'versionNo', dataIndex: 'versionNo', title: '版本', width: 80 },
+  { key: 'status', dataIndex: 'status', title: '状态', width: 100 },
+  { key: 'paperSize', dataIndex: 'paperSize', title: '纸张', width: 90 },
+  { key: 'createdBy', dataIndex: 'createdBy', title: '操作人', width: 90 },
+  { key: 'createdAt', dataIndex: 'createdAt', title: '创建时间', width: 170 },
+  { key: 'action', title: '操作', width: 130 },
+]
+
+// ── 导入模板 ────────────────────────────────────────
+const importModalVisible = ref(false)
+const importing = ref(false)
+const importStrategy = ref<PrintTemplateImportStrategy>('skip')
+const importJsonText = ref('')
+const importResult = ref<PrintTemplateImportResult | null>(null)
 
 // ── 表单脏检测 ──────────────────────────────────────
 const initialFormSnapshot = ref('')
@@ -603,6 +939,8 @@ const validateCustomDimension = (_rule: any, value: number) => {
 const formRules: Record<string, any[]> = {
   templateName: [{ required: true, message: '请输入模板名称', trigger: 'blur' }],
   pageCode: [{ required: true, message: '请输入页面编码', trigger: 'blur' }],
+  scene: [{ required: true, message: '请选择打印场景', trigger: 'change' }],
+  templateMode: [{ required: true, message: '请选择渲染模式', trigger: 'change' }],
   paperSize: [{ required: true, message: '请选择纸张大小', trigger: 'change' }],
   paperWidth: [
     { required: true, message: '请输入纸张宽度', trigger: 'blur' },
@@ -649,17 +987,18 @@ function applyOffset(templateJson: string): string {
 function buildCreateRequest(): PrintTemplateCreateRequest {
   return {
     pageCode: formState.pageCode,
+    scene: formState.scene,
+    templateMode: formState.templateMode,
     templateName: formState.templateName,
     templateJson: applyOffset(formState.templateJson),
     paperSize: formState.paperSize,
     paperWidth: formState.paperWidth,
     paperHeight: formState.paperHeight,
-    margins: {
-      top: formState.marginTop,
-      bottom: formState.marginBottom,
-      left: formState.marginLeft,
-      right: formState.marginRight,
-    },
+    // 后端请求体是四个平铺字段（不是嵌套 margins）
+    marginTop: formState.marginTop,
+    marginBottom: formState.marginBottom,
+    marginLeft: formState.marginLeft,
+    marginRight: formState.marginRight,
   }
 }
 
@@ -672,6 +1011,8 @@ const fetchData = async () => {
       page: pagination.current,
       size: pagination.pageSize,
       pageCode: searchForm.pageCode,
+      scene: searchForm.scene,
+      templateMode: searchForm.templateMode,
       status: searchForm.status,
     })
     if (res) {
@@ -696,7 +1037,12 @@ const fetchData = async () => {
 // 筛选变化
 const handleFilterChange = (filters: Record<string, any>) => {
   if (Object.keys(filters).length === 0) {
-    Object.assign(searchForm, { pageCode: undefined, status: undefined })
+    Object.assign(searchForm, {
+      pageCode: undefined,
+      scene: undefined,
+      templateMode: undefined,
+      status: undefined,
+    })
   } else {
     Object.assign(searchForm, filters)
   }
@@ -711,12 +1057,34 @@ const handlePageChange = (page: number, pageSize: number) => {
   fetchData()
 }
 
-/** 初始化业务打印模板 */
+/** 打开初始化模板弹窗（overwrite 与 pageCode 可选） */
+function openSeedModal() {
+  seedPageCode.value = ''
+  seedOverwrite.value = false
+  seedReport.value = null
+  seedModalVisible.value = true
+}
+
+/**
+ * 初始化内置模板：调用后端 seed 端点（幂等），不再由前端逐条创建。
+ * 返回 created / updated / skipped / failed 统计并原样展示。
+ */
 const handleSeedTemplates = async () => {
   seeding.value = true
   try {
-    const result = await seedAllTemplates()
-    message.success(`模板初始化完成：成功 ${result.success} / 总计 ${result.total}`)
+    const res: any = await printingApi.seedTemplates(
+      seedOverwrite.value,
+      seedPageCode.value.trim() || undefined,
+    )
+    const report: PrintTemplateSeedReport = res?.data || res || {
+      total: 0, inserted: 0, updated: 0, skipped: 0, failed: 0, items: [],
+    }
+    seedReport.value = report
+    // 弹窗保留，直接展示新增/更新/跳过/失败统计
+    message.success(
+      `模板初始化完成：新增 ${report.inserted}、更新 ${report.updated}、`
+      + `跳过 ${report.skipped}、失败 ${report.failed}`
+    )
     fetchData()
   } catch (err: any) {
     console.error('[打印模板] 初始化模板失败', err)
@@ -724,6 +1092,183 @@ const handleSeedTemplates = async () => {
   } finally {
     seeding.value = false
   }
+}
+
+/** 跳转打印审计（独立页面，路由常驻） */
+function goAudit() {
+  router.push('/printing/audit')
+}
+
+/** 导出当前筛选条件命中的模板 */
+async function handleExport() {
+  try {
+    const res: any = await printingApi.exportTemplates(
+      searchForm.pageCode,
+      searchForm.scene,
+    )
+    const payload = res?.data ?? res
+    const items = Array.isArray(payload) ? payload : (payload ? [payload] : [])
+    if (!items.length) {
+      message.warning('当前筛选条件下没有可导出的模板')
+      return
+    }
+    const json = JSON.stringify(payload, null, 2)
+    const blob = new Blob([json], { type: 'application/json;charset=utf-8' })
+    const url = URL.createObjectURL(blob)
+    const link = document.createElement('a')
+    const suffix = searchForm.pageCode || searchForm.scene || 'all'
+    link.href = url
+    link.download = `print-templates-${suffix}-${Date.now()}.json`
+    document.body.appendChild(link)
+    link.click()
+    document.body.removeChild(link)
+    URL.revokeObjectURL(url)
+    message.success(`已导出 ${items.length} 套模板`)
+  } catch (err: any) {
+    message.error('导出失败：' + (err?.message || '未知错误'))
+  }
+}
+
+/** 打开导入弹窗 */
+function openImportModal() {
+  importJsonText.value = ''
+  importStrategy.value = 'skip'
+  importResult.value = null
+  importModalVisible.value = true
+}
+
+/** 从本地文件读取 JSON 到文本框 */
+function pickImportFile() {
+  const input = document.createElement('input')
+  input.type = 'file'
+  input.accept = 'application/json,.json'
+  input.onchange = () => {
+    const file = input.files?.[0]
+    if (!file) return
+    const reader = new FileReader()
+    reader.onload = () => {
+      importJsonText.value = String(reader.result || '')
+    }
+    reader.onerror = () => message.error('读取文件失败')
+    reader.readAsText(file, 'utf-8')
+  }
+  input.click()
+}
+
+/** 提交导入（JSON 对象或数组 + 冲突策略） */
+async function handleImport() {
+  const text = importJsonText.value.trim()
+  if (!text) {
+    message.warning('请粘贴或选择要导入的模板 JSON')
+    return
+  }
+  let payload: unknown
+  try {
+    payload = JSON.parse(text)
+  } catch {
+    message.error('JSON 格式不正确，请检查后再导入')
+    return
+  }
+  importing.value = true
+  try {
+    const res: any = await printingApi.importTemplates(payload, importStrategy.value)
+    const result: PrintTemplateImportResult = res?.data || res
+    importResult.value = result
+    importModalVisible.value = false
+    message.success(
+      `导入完成：共 ${result.total} 条，新增 ${result.imported}、覆盖 ${result.updated}、`
+      + `跳过 ${result.skipped}、改名 ${result.renamed}`,
+    )
+    fetchData()
+  } catch (err: any) {
+    message.error('导入失败：' + (err?.message || '未知错误'))
+  } finally {
+    importing.value = false
+  }
+}
+
+/** 打开版本抽屉 */
+async function openVersionDrawer(record: PrintTemplateVO) {
+  versionTemplateId.value = record.templateId
+  versionTemplateName.value = record.templateName
+  versionDrawerVisible.value = true
+  await loadVersions()
+}
+
+async function loadVersions() {
+  if (!versionTemplateId.value) return
+  versionLoading.value = true
+  try {
+    const res: any = await printingApi.getTemplateVersions(versionTemplateId.value)
+    versions.value = res?.data || res || []
+  } catch (err: any) {
+    versions.value = []
+    message.error('加载模板版本失败：' + (err?.message || '未知错误'))
+  } finally {
+    versionLoading.value = false
+  }
+}
+
+/** 手动创建快照 */
+async function handleSnapshotVersion() {
+  if (!versionTemplateId.value) return
+  versionSnapshotLoading.value = true
+  try {
+    await printingApi.snapshotTemplate(versionTemplateId.value)
+    message.success('快照创建成功')
+    await loadVersions()
+  } catch (err: any) {
+    message.error('快照创建失败：' + (err?.message || '未知错误'))
+  } finally {
+    versionSnapshotLoading.value = false
+  }
+}
+
+/** 查看版本正文（a-table 的 bodyCell 插槽把 record 推断成 Record<string, any>，此处显式收窄） */
+async function viewVersion(record: PrintTemplateVersionVO | Record<string, any>) {
+  if (!versionTemplateId.value) return
+  try {
+    const res: any = await printingApi.getTemplateVersion(
+      versionTemplateId.value,
+      record.versionNo,
+    )
+    const detail: PrintTemplateVersionVO = res?.data || res
+    versionDetailTitle.value = `版本 v${detail.versionNo}`
+    versionJsonText.value = detail.templateJson
+      ? JSON.stringify(detail.templateJson, null, 2)
+      : '该版本没有可解析的模板正文'
+    versionDetailVisible.value = true
+  } catch (err: any) {
+    message.error('加载版本详情失败：' + (err?.message || '未知错误'))
+  }
+}
+
+/** 回滚到指定版本 */
+function rollbackVersion(record: PrintTemplateVersionVO | Record<string, any>) {
+  if (!versionTemplateId.value) return
+  Modal.confirm({
+    title: '确认回滚',
+    content: `确定回滚到版本 v${record.versionNo} 吗？回滚后会以该版本内容覆盖当前模板。`,
+    okText: '回滚',
+    okType: 'danger',
+    cancelText: '取消',
+    centered: true,
+    async onOk() {
+      try {
+        await printingApi.rollbackTemplate(versionTemplateId.value!, record.versionNo)
+        message.success('回滚成功')
+        await loadVersions()
+        fetchData()
+      } catch (err: any) {
+        message.error('回滚失败：' + (err?.message || '未知错误'))
+      }
+    },
+  })
+}
+
+/** 场景切换：模式固定由场景推导，不允许手工改动 */
+function handleSceneChange(scene: PrintScene) {
+  formState.templateMode = modeForScene(scene)
 }
 
 // 新增
@@ -734,6 +1279,8 @@ const handleAdd = () => {
     templateId: 0,
     templateName: '',
     pageCode: '',
+    scene: 'DOC',
+    templateMode: 'PAGE',
     templateJson: '',
     paperSize: 'A4',
     paperWidth: 210,
@@ -761,6 +1308,8 @@ const handleEdit = (record: PrintTemplateVO) => {
     templateId: record.templateId,
     templateName: record.templateName,
     pageCode: record.pageCode,
+    scene: record.scene || 'DOC',
+    templateMode: record.templateMode || modeForScene(record.scene || 'DOC'),
     templateJson: record.templateJson,
     paperSize: record.paperSize,
     paperWidth: record.paperWidth,
@@ -1075,6 +1624,26 @@ defineExpose({ handleQuery: fetchData })
 .template-management > :deep(.vxe-table-list-container) {
   flex: 1;
   min-height: 0;
+}
+
+.version-title {
+  margin-bottom: 12px;
+  font-size: 13px;
+  color: var(--text-2, #475569);
+}
+
+.version-json {
+  max-height: 60vh;
+  overflow: auto;
+  margin: 0;
+  padding: 12px;
+  font-size: 12px;
+  line-height: 1.6;
+  background: var(--surface-sunken, #f8fafc);
+  border: 1px solid var(--border-subtle, #eef2f7);
+  border-radius: 6px;
+  white-space: pre-wrap;
+  word-break: break-all;
 }
 
 /* ── FullScreenDetail 内部紧凑样式 ──────────────── */

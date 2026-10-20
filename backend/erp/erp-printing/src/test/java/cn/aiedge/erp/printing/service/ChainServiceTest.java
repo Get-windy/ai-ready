@@ -74,7 +74,7 @@ class ChainServiceTest {
         formatEngine = new FormatEngineImpl(evaluator, objectMapper);
 
         chainService = new PrintChainServiceImpl(chainMapper, chainItemMapper, templateMapper, clientMapper);
-        clientService = new PrintClientServiceImpl(clientMapper, amqpAdmin);
+        clientService = new PrintClientServiceImpl(clientMapper, amqpAdmin, objectMapper);
         screenshotService = new ScreenshotServiceImpl(
                 screenshotMapper, templateMapper, formatEngine, objectMapper, redisCache
         );

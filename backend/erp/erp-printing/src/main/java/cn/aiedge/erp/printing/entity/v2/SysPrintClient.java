@@ -32,6 +32,12 @@ public class SysPrintClient {
 
     private String defaultPrinter;
 
+    /**
+     * 客户端上报的打印机列表（JSON 数组）。
+     * 结构：[{name,displayName,isDefault,status}]，心跳时整表覆盖。
+     */
+    private String printersJson;
+
     /** 客户端机器标识（首次启动生成，用于识别同一台机器） */
     private String machineId;
 

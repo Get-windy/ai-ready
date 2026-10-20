@@ -16,10 +16,25 @@ export interface MarginConfig {
  * 打印模板。
  * status 是字符串枚举（后端该列是 varchar）：'DRAFT' | 'PUBLISHED' | 'DISABLED'
  */
+/** 打印场景：DOC=单据整页，其余为标签场景 */
+export type PrintScene =
+  | 'DOC'
+  | 'BOX'
+  | 'LOGISTICS'
+  | 'BARCODE'
+  | 'COMBO_BARCODE'
+  | 'BATCH_BARCODE'
+  | 'LOCATION_BARCODE'
+
+/** 渲染模式：PAGE=整页单据，LABEL=标签画布 */
+export type PrintTemplateMode = 'PAGE' | 'LABEL'
+
 export interface PrintTemplateVO {
   templateId: number
   tenantId: number
   pageCode: string
+  scene: PrintScene
+  templateMode: PrintTemplateMode
   templateName: string
   templateJson: string
   paperSize: string
@@ -40,11 +55,26 @@ export interface PrintTemplateVO {
 /** 创建模板请求 */
 export interface PrintTemplateCreateRequest {
   pageCode: string
+  /** 缺省 DOC，兼容旧调用 */
+  scene?: PrintScene
+  /** 缺省按 scene 推断：DOC → PAGE，标签场景 → LABEL */
+  templateMode?: PrintTemplateMode
   templateName: string
   templateJson: string
   paperSize: string
   paperWidth: number
   paperHeight: number
+  /**
+   * 后端 `PrintTemplateCreateRequest` 的页边距是**四个平铺字段**（不是 margins 对象）。
+   * 这里按后端契约声明，避免提交后边距被静默丢弃。
+   */
+  marginTop?: number
+  marginBottom?: number
+  marginLeft?: number
+  marginRight?: number
+  /**
+   * @deprecated 旧调用方使用的嵌套写法，后端不识别；新代码请用上面的平铺字段。
+   */
   margins?: MarginConfig
 }
 
@@ -53,8 +83,131 @@ export interface PrintTemplateQuery {
   page: number
   size: number
   pageCode?: string
+  scene?: PrintScene
+  templateMode?: PrintTemplateMode
   /** 'DRAFT' | 'PUBLISHED' | 'DISABLED' */
   status?: string
+}
+
+/**
+ * 内置模板预置结果（POST /templates/seed）。
+ * 后端幂等口径：同名模板存在时不覆盖，只有 overwrite=true 才更新内容。
+ */
+export interface PrintTemplateSeedItem {
+  pageCode: string
+  templateName: string
+  /** INSERTED / UPDATED / SKIPPED */
+  action: string
+  message?: string | null
+}
+
+export interface PrintTemplateSeedReport {
+  total: number
+  inserted: number
+  updated: number
+  skipped: number
+  failed: number
+  items: PrintTemplateSeedItem[]
+}
+
+/** 内置模板覆盖情况（GET /templates/seed/status） */
+export interface PrintTemplateSeedStatus {
+  pageCode: string
+  expected: number
+  seeded: number
+  missing: number
+  missingTemplates: string[]
+}
+
+/** 导入冲突策略 */
+export type PrintTemplateImportStrategy = 'skip' | 'overwrite' | 'rename'
+
+/**
+ * 模板导入/导出交换对象。
+ * 不含 templateId / tenantId / status：导入方由服务端会话决定租户，新导入模板一律为草稿。
+ */
+export interface PrintTemplateExchangeItem {
+  pageCode: string
+  scene?: PrintScene
+  templateMode?: PrintTemplateMode
+  templateName: string
+  templateJson: Record<string, any> | string | null
+  paperSize: string
+  paperWidth: number | null
+  paperHeight: number | null
+  marginTop: number | null
+  marginBottom: number | null
+  marginLeft: number | null
+  marginRight: number | null
+  isDefault?: boolean
+}
+
+/** 模板导入统计 */
+export interface PrintTemplateImportResult {
+  total: number
+  imported: number
+  updated: number
+  skipped: number
+  renamed: number
+  messages: string[]
+}
+
+/** 模板版本快照（templateJson 由后端解析成对象下发） */
+export interface PrintTemplateVersionVO {
+  versionId: number
+  templateId: number
+  tenantId: number
+  versionNo: number
+  templateJson: Record<string, any> | null
+  paperSize: string
+  paperWidth: number | null
+  paperHeight: number | null
+  marginTop: number | null
+  marginBottom: number | null
+  marginLeft: number | null
+  marginRight: number | null
+  /** 'DRAFT' | 'PUBLISHED' | 'DISABLED' */
+  status: string
+  createdBy: number | null
+  createdAt: string
+}
+
+/** 打印审计记录（GET /audit） */
+export interface PrintAuditLogVO {
+  auditId: number
+  tenantId: number
+  userId: number | null
+  pageCode: string
+  documentType: string
+  documentId: number | null
+  documentNo: string
+  templateId: number | null
+  templateName: string
+  scene: string
+  copies: number
+  /** LOCAL / REMOTE */
+  printMode: string
+  /** SUCCESS / FAIL */
+  result: string
+  errorMessage: string
+  createdAt: string
+}
+
+/** 打印审计查询参数 */
+export interface PrintAuditQuery {
+  page: number
+  size: number
+  pageCode?: string
+  documentType?: string
+  documentId?: number
+  documentNo?: string
+  templateId?: number
+  /** SUCCESS / FAIL */
+  result?: string
+  /** LOCAL / REMOTE */
+  printMode?: string
+  startTime?: string
+  endTime?: string
 }
 
 /** 打印链 */
@@ -253,6 +406,8 @@ export interface DocumentTemplatesVO {
   templates: Array<{
     templateId: number
     templateName: string
+    scene?: PrintScene
+    templateMode?: PrintTemplateMode
     isDefault: boolean
     paperSize: string
     version: number
@@ -460,6 +615,105 @@ export const printingApi = {
     return request.post(`${PREFIX}/templates/${id}/copy`, { newName })
   },
 
+  /**
+   * 预置平台内置模板（幂等）。
+   * 租户开通时平台已自动预置；这里用于存量租户补跑或单页面补跑。
+   *
+   * @param overwrite true = 用内置内容覆盖同名模板（不改发布状态与默认标记）
+   * @param pageCode  只处理指定页面，留空表示全量
+   */
+  seedTemplates(
+    overwrite = false,
+    pageCode?: string,
+  ): Promise<ApiResponse<PrintTemplateSeedReport>> {
+    return request.post(`${PREFIX}/templates/seed`, null, {
+      params: {
+        overwrite,
+        ...(pageCode ? { pageCode } : {}),
+      },
+    })
+  },
+
+  /**
+   * 内置模板覆盖情况（expected / seeded / missing）
+   */
+  seedStatus(): Promise<ApiResponse<PrintTemplateSeedStatus[]>> {
+    return request.get(`${PREFIX}/templates/seed/status`)
+  },
+
+  // ── 模板版本 ──────────────────────────────────────────
+
+  /**
+   * 模板版本列表（新到旧）
+   */
+  getTemplateVersions(id: number | string): Promise<ApiResponse<PrintTemplateVersionVO[]>> {
+    return request.get(`${PREFIX}/templates/${id}/versions`)
+  },
+
+  /**
+   * 模板指定版本详情
+   */
+  getTemplateVersion(
+    id: number | string,
+    versionNo: number,
+  ): Promise<ApiResponse<PrintTemplateVersionVO>> {
+    return request.get(`${PREFIX}/templates/${id}/versions/${versionNo}`)
+  },
+
+  /**
+   * 手动创建模板快照
+   */
+  snapshotTemplate(id: number | string): Promise<ApiResponse<PrintTemplateVersionVO>> {
+    return request.post(`${PREFIX}/templates/${id}/versions/snapshot`)
+  },
+
+  /**
+   * 回滚到指定模板版本
+   */
+  rollbackTemplate(
+    id: number | string,
+    versionNo: number,
+  ): Promise<ApiResponse<PrintTemplateVO>> {
+    return request.post(`${PREFIX}/templates/${id}/versions/${versionNo}/rollback`)
+  },
+
+  // ── 模板导入导出 ──────────────────────────────────────
+
+  /**
+   * 导出模板：单条返回对象，多条返回数组。
+   * 导出条件与列表筛选保持一致（后端仅支持 pageCode / scene）。
+   */
+  exportTemplates(
+    pageCode?: string,
+    scene?: PrintScene,
+  ): Promise<ApiResponse<PrintTemplateExchangeItem | PrintTemplateExchangeItem[]>> {
+    return request.get(`${PREFIX}/templates/export`, {
+      ...(pageCode ? { pageCode } : {}),
+      ...(scene ? { scene } : {}),
+    })
+  },
+
+  /**
+   * 导入模板（JSON 对象或数组）
+   *
+   * @param strategy skip=重名跳过 / overwrite=覆盖 / rename=改名新建
+   */
+  importTemplates(
+    payload: unknown,
+    strategy: PrintTemplateImportStrategy = 'skip',
+  ): Promise<ApiResponse<PrintTemplateImportResult>> {
+    return request.post(`${PREFIX}/templates/import`, payload, { params: { strategy } })
+  },
+
+  // ── 打印审计 ──────────────────────────────────────────
+
+  /**
+   * 打印审计分页查询
+   */
+  getAuditLogs(params: PrintAuditQuery): Promise<ApiResponse<PageResponse<PrintAuditLogVO>>> {
+    return request.get(`${PREFIX}/audit`, params)
+  },
+
   // ── 打印链管理 ────────────────────────────────────────
 
   /**
@@ -638,8 +892,9 @@ export const printingApi = {
   /**
    * 页面已发布模板（「已发布」这个规则由服务端定，前端不再猜 status 取值）
    */
-  getDocumentTemplates(pageCode: string): Promise<ApiResponse<DocumentTemplatesVO>> {
-    return request.get(`${PREFIX}/documents/${encodeURIComponent(pageCode)}/templates`)
+  getDocumentTemplates(pageCode: string, scene?: PrintScene): Promise<ApiResponse<DocumentTemplatesVO>> {
+    return request.get(`${PREFIX}/documents/${encodeURIComponent(pageCode)}/templates`,
+      scene ? { scene } : undefined)
   },
 
   /**
@@ -654,6 +909,46 @@ export const printingApi = {
       `${PREFIX}/documents/${encodeURIComponent(pageCode)}/${documentId}/render`,
       null,
       { params: templateId ? { templateId } : {} },
+    )
+  },
+
+  /**
+   * 重打/补打：复用渲染并写审计（份数与打印方式由参数决定）
+   */
+  reprintDocument(
+    pageCode: string,
+    documentId: number | string,
+    options?: { templateId?: number | null; copies?: number; printMode?: 'LOCAL' | 'REMOTE' },
+  ): Promise<ApiResponse<DocumentPrintResultVO>> {
+    return request.post(
+      `${PREFIX}/documents/${encodeURIComponent(pageCode)}/${documentId}/reprint`,
+      null,
+      {
+        params: {
+          ...(options?.templateId ? { templateId: options.templateId } : {}),
+          copies: options?.copies && options.copies > 0 ? options.copies : 1,
+          printMode: options?.printMode || 'LOCAL',
+        },
+      },
+    )
+  },
+
+  /**
+   * 单据打印 PDF（存档/下载）。
+   * 返回 Blob，调用方自行决定下载或预览。
+   */
+  renderDocumentPdf(
+    pageCode: string,
+    documentId: number | string,
+    templateId?: number | null,
+  ): Promise<Blob> {
+    return request.post<any, Blob>(
+      `${PREFIX}/documents/${encodeURIComponent(pageCode)}/${documentId}/pdf`,
+      null,
+      {
+        params: templateId ? { templateId } : {},
+        responseType: 'blob',
+      },
     )
   },
 

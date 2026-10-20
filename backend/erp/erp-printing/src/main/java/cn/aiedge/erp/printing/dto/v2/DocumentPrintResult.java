@@ -3,6 +3,7 @@ package cn.aiedge.erp.printing.dto.v2;
 import lombok.Data;
 
 import java.math.BigDecimal;
+import java.util.List;
 
 /**
  * 按单据渲染打印内容的结果。
@@ -30,4 +31,10 @@ public class DocumentPrintResult {
 
     /** 单据编号，用于打印留痕 */
     private String documentNo;
+
+    /**
+     * 多联打印的联次名称（按输出顺序）；未配置 copies 时为空列表。
+     * 供前端预览标题/联次切换使用，HTML 里已按联次分页。
+     */
+    private List<String> copies;
 }

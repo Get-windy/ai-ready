@@ -18,30 +18,47 @@
             <a-breadcrumb-item>{{ isEdit ? '编辑模板' : '新建模板' }}</a-breadcrumb-item>
           </a-breadcrumb>
 
-          <!-- 新建时可选类型；已保存的模板按内容识别，不提供互转（避免误操作丢数据） -->
+          <!-- 新建时先选场景：单据场景走整页，标签场景走标签画布且不允许切回整页 -->
           <div class="mode-switch">
             <template v-if="!isEdit">
-              <span class="mode-label">模板类型：</span>
-              <a-radio-group
-                v-model:value="designerMode"
+              <span class="mode-label">场景：</span>
+              <a-select
+                v-model:value="scene"
                 size="small"
-                button-style="solid"
-                @change="onModeChange"
-              >
-                <a-radio-button value="free">
-                  自由布局
-                </a-radio-button>
-                <a-radio-button value="section">
-                  分区模板（自动分页）
-                </a-radio-button>
-              </a-radio-group>
+                style="width: 132px"
+                :options="sceneOptions"
+                @change="onSceneChange"
+              />
+              <template v-if="isLabelMode">
+                <a-tag color="green">
+                  标签画布
+                </a-tag>
+              </template>
+              <template v-else>
+                <span class="mode-label">布局：</span>
+                <a-radio-group
+                  v-model:value="designerMode"
+                  size="small"
+                  button-style="solid"
+                  @change="onModeChange"
+                >
+                  <a-radio-button value="free">
+                    自由布局
+                  </a-radio-button>
+                  <a-radio-button value="section">
+                    分区模板（自动分页）
+                  </a-radio-button>
+                </a-radio-group>
+              </template>
             </template>
             <template v-else>
-              <span class="mode-label">模板类型：</span>
-              <a-tag :color="isSectionMode ? 'blue' : 'default'">
-                {{ isSectionMode ? '分区模板' : '自由布局' }}
+              <span class="mode-label">场景：</span>
+              <a-tag>{{ sceneLabel }}</a-tag>
+              <span class="mode-label">类型：</span>
+              <a-tag :color="isLabelMode ? 'green' : isSectionMode ? 'blue' : 'default'">
+                {{ isLabelMode ? '标签画布' : isSectionMode ? '分区模板' : '自由布局' }}
               </a-tag>
-              <a-tooltip :title="MODE_LOCK_TIP">
+              <a-tooltip :title="isLabelMode ? LABEL_MODE_LOCK_TIP : MODE_LOCK_TIP">
                 <InfoCircleOutlined class="mode-info" />
               </a-tooltip>
             </template>
@@ -69,6 +86,16 @@
                 50%
               </a-button>
             </a-button-group>
+            <template v-if="isLabelMode">
+              <a-divider type="vertical" />
+              <a-select
+                :value="labelPresetValue"
+                size="small"
+                style="width: 130px"
+                :options="labelPresetOptions"
+                @change="applyLabelPreset"
+              />
+            </template>
             <a-divider type="vertical" />
             <a-tooltip title="撤销">
               <a-button
@@ -141,7 +168,7 @@
             </div>
             <div class="panel-body">
               <div
-                v-for="comp in componentTypes"
+                v-for="comp in activeComponentTypes"
                 :key="comp.type"
                 class="component-item"
                 draggable="true"
@@ -180,8 +207,8 @@
                 danger
                 size="small"
                 style="margin-top: 8px; width: 100%"
-                :disabled="activeLayerIndex < 0"
-                @click="deleteComponent(activeLayerIndex)"
+                :disabled="!hasSelection"
+                @click="deleteCurrentSelection"
               >
                 <template #icon>
                   <DeleteOutlined />
@@ -257,6 +284,7 @@
         <div
           ref="canvasAreaRef"
           class="canvas-area"
+          :class="{ 'label-area': isLabelMode }"
         >
           <!-- 分区模板：纸张按真实宽高，内容按区流式排版 -->
           <div
@@ -278,6 +306,26 @@
               @change="onPropChange"
             />
           </div>
+
+          <!-- 标签画布：毫米固定尺寸 + 标尺 + 辅助线 + 多选吸附 -->
+          <LabelCanvas
+            v-else-if="isLabelMode"
+            :components="labelComponents"
+            :paper-width="numOr(templateJson.paperWidth, 100)"
+            :paper-height="numOr(templateJson.paperHeight, 50)"
+            :zoom="zoomLevel"
+            :show-grid="showGrid"
+            :grid-size="labelGridSize"
+            :snap-to-grid="snapToGrid"
+            :guides="labelGuides"
+            :selected="selectedIndices"
+            @snapshot="saveSnapshot"
+            @update:selected="onLabelSelect"
+            @update:guides="onGuidesChange"
+            @update:snap-to-grid="snapToGrid = $event"
+            @update:grid-size="onGridSizeChange"
+            @drop-component="onLabelDrop"
+          />
 
           <!-- 自由布局：绝对坐标画布 -->
           <div
@@ -821,19 +869,52 @@
                 </a-form-item>
               </template>
             </a-form>
+
+            <!-- 水印 / 公章 / 价格隐藏：分区模板同样可用 -->
+            <SecuritySettings
+              :model="templateJson"
+              @change="onPropChange"
+            />
+          </div>
+        </div>
+
+        <!-- 右侧：标签画布属性面板 -->
+        <div
+          v-else-if="isLabelMode"
+          class="property-panel"
+        >
+          <div class="panel-header">
+            标签属性
+          </div>
+          <div class="panel-body">
+            <LabelPropertyPanel
+              :component="labelSelectedComponent"
+              :selected-count="selectedIndices.length"
+              :model="templateJson"
+              :scene="scene"
+              :field-options="labelFieldOptions"
+              @change="onPropChange"
+            />
           </div>
         </div>
 
         <!-- 右侧：自由布局组件属性面板 -->
         <div
-          v-else-if="selectedComponent"
+          v-else
           class="property-panel"
         >
           <div class="panel-header">
             属性
           </div>
           <div class="panel-body">
+            <div
+              v-if="!selectedComponent"
+              class="panel-tip"
+            >
+              未选中组件。可在左侧拖入组件，或在此配置水印、公章与价格隐藏。
+            </div>
             <a-form
+              v-if="selectedComponent"
               :model="selectedComponent"
               :label-col="{ span: 8 }"
               :wrapper-col="{ span: 16 }"
@@ -1047,6 +1128,12 @@
                 </a-form-item>
               </template>
             </a-form>
+
+            <!-- 安全 / 水印：未选中组件时也能配置 -->
+            <SecuritySettings
+              :model="templateJson"
+              @change="onPropChange"
+            />
           </div>
         </div>
       </div>
@@ -1055,18 +1142,28 @@
       <a-modal
         v-model:open="previewVisible"
         title="打印预览"
-        width="800px"
+        :width="previewModalWidth"
         :footer="null"
         :body-style="{ padding: 0 }"
       >
         <div class="preview-tip">
-          预览用示例数据填充（明细造了多行，方便看分页效果）；实际打印时按单据真实数据填充。
+          <template v-if="isLabelMode">
+            标签预览按真实毫米尺寸显示（100% 缩放）；其余空白处是预览容器，不影响打印位置。
+          </template>
+          <template v-else>
+            预览用示例数据填充（明细造了多行，方便看分页效果）；实际打印时按单据真实数据填充。
+          </template>
         </div>
-        <iframe
-          ref="previewFrame"
-          :srcdoc="previewHtml"
-          style="width: 100%; height: 560px; border: none;"
-        />
+        <div
+          class="preview-frame-wrap"
+          :class="{ 'label-preview': isLabelMode }"
+        >
+          <iframe
+            ref="previewFrame"
+            :srcdoc="previewHtml"
+            :style="previewFrameStyle"
+          />
+        </div>
       </a-modal>
 
       <!-- 右键菜单 -->
@@ -1113,10 +1210,13 @@ import {
   QrcodeOutlined,
   FontColorsOutlined,
   InfoCircleOutlined,
+  BorderOutlined,
 } from '@ant-design/icons-vue'
 import { printingApi } from '@/api/printing'
 import type {
   PrintPageField,
+  PrintScene,
+  PrintTemplateMode,
   PrintTemplateSections,
   PrintFlowSection,
   PrintGridSection,
@@ -1125,6 +1225,16 @@ import type {
 } from '@/api/printing'
 import ErrorBoundary from '@/components/ErrorBoundary/ErrorBoundary.vue'
 import SectionEditor from './SectionEditor.vue'
+import LabelCanvas from './LabelCanvas.vue'
+import LabelPropertyPanel from './LabelPropertyPanel.vue'
+import SecuritySettings from './SecuritySettings.vue'
+import {
+  SCENE_DEFAULT_PAPER,
+  LABEL_PRESETS,
+  defaultLabelComponent,
+  emptyGuides,
+} from './labelTypes'
+import type { LabelComponent, LabelGuides } from './labelTypes'
 
 const route = useRoute()
 const router = useRouter()
@@ -1166,6 +1276,17 @@ interface TemplateJson {
   components: DesignerComponent[]
   margin?: { top: number; bottom: number; left: number; right: number }
   sections?: PrintTemplateSections
+  /** 标签画布辅助线（mm） */
+  guides?: LabelGuides
+  /** 标签画布网格吸附步长（mm） */
+  gridSize?: number
+  /** 水印：文字/图片、透明度、角度等 */
+  watermark?: Record<string, any>
+  /** 公章：图片地址与毫米坐标 */
+  stamp?: Record<string, any>
+  /** 隐藏价格；priceVisibility=HIDE 不打印 / MASK 用 *** 遮盖 */
+  hidePrices?: boolean
+  priceVisibility?: 'HIDE' | 'MASK'
   /** 其它顶层键（如针式套打的 offsetX/offsetY）：原样保留，保存时不能丢 */
   [key: string]: any
 }
@@ -1181,16 +1302,44 @@ interface SelectedEntryRef {
 type DesignerMode = 'free' | 'section'
 
 const MODE_LOCK_TIP = '模板类型由已保存的内容决定：带分区配置的按分区模板打印，其余按自由布局打印。为避免误操作丢数据，这里不提供相互转换，需要换类型请新建模板。'
+const LABEL_MODE_LOCK_TIP = '标签模板使用毫米固定画布，不能切回整页模式；如需打印整页单据，请新建 DOC 场景模板。'
+
+/** 标签场景：选择这些场景即进入标签画布 */
+const LABEL_SCENES: PrintScene[] = ['BOX', 'LOGISTICS', 'BARCODE', 'COMBO_BARCODE', 'BATCH_BARCODE', 'LOCATION_BARCODE']
+
+/** 场景下拉：DOC 为整页单据，其余 6 个为标签场景 */
+const sceneOptions: Array<{ label: string; value: PrintScene }> = [
+  { label: '单据整页（DOC）', value: 'DOC' },
+  { label: '箱贴（BOX）', value: 'BOX' },
+  { label: '物流面单（LOGISTICS）', value: 'LOGISTICS' },
+  { label: '商品条码（BARCODE）', value: 'BARCODE' },
+  { label: '组合条码（COMBO_BARCODE）', value: 'COMBO_BARCODE' },
+  { label: '批次条码（BATCH_BARCODE）', value: 'BATCH_BARCODE' },
+  { label: '库位条码（LOCATION_BARCODE）', value: 'LOCATION_BARCODE' },
+]
 
 const componentTypes = [
-  { type: 'label', label: '标签', icon: 'FontColorsOutlined' },
-  { type: 'field', label: '字段', icon: 'FontSizeOutlined' },
-  { type: 'table', label: '表格', icon: 'TableOutlined' },
-  { type: 'barcode', label: '条码', icon: 'BarcodeOutlined' },
-  { type: 'qrcode', label: '二维码', icon: 'QrcodeOutlined' },
-  { type: 'image', label: '图片', icon: 'PictureOutlined' },
-  { type: 'line', label: '分割线', icon: 'MinusOutlined' },
+  { type: 'label', label: '标签', icon: FontColorsOutlined },
+  { type: 'field', label: '字段', icon: FontSizeOutlined },
+  { type: 'table', label: '表格', icon: TableOutlined },
+  { type: 'barcode', label: '条码', icon: BarcodeOutlined },
+  { type: 'qrcode', label: '二维码', icon: QrcodeOutlined },
+  { type: 'image', label: '图片', icon: PictureOutlined },
+  { type: 'line', label: '分割线', icon: MinusOutlined },
 ]
+
+/** 标签画布不支持表格（明细表属于整页单据），改为线条 + 矩形 */
+const labelComponentTypes = [
+  { type: 'label', label: '文本', icon: FontColorsOutlined },
+  { type: 'field', label: '字段', icon: FontSizeOutlined },
+  { type: 'barcode', label: '条码', icon: BarcodeOutlined },
+  { type: 'qrcode', label: '二维码', icon: QrcodeOutlined },
+  { type: 'image', label: '图片', icon: PictureOutlined },
+  { type: 'line', label: '线条', icon: MinusOutlined },
+  { type: 'rect', label: '矩形', icon: BorderOutlined },
+]
+
+const activeComponentTypes = computed(() => (isLabelMode.value ? labelComponentTypes : componentTypes))
 
 // ── 状态 ────────────────────────────────────────────────
 
@@ -1217,6 +1366,15 @@ const canvasAreaRef = ref<HTMLElement | null>(null)
 
 /** 新建模板时的类型选择；已有模板只看内容（isSectionMode） */
 const designerMode = ref<DesignerMode>('free')
+
+/** 打印场景：DOC=整页单据，其余为标签场景 */
+const scene = ref<PrintScene>('DOC')
+/** 渲染模式：由 scene 推断，标签场景固定 LABEL */
+const templateMode = ref<PrintTemplateMode>('PAGE')
+/** 标签画布的多选下标；PAGE 模式仍用 selectedIndex */
+const selectedIndices = ref<number[]>([])
+/** 网格吸附开关（0.5~20mm，默认 2mm） */
+const snapToGrid = ref(true)
 
 /** 分区模式下选中的条目/列，右侧属性面板据此显示条目属性 */
 const selectedEntry = ref<SelectedEntryRef | null>(null)
@@ -1289,8 +1447,83 @@ const formatKindOptions = [
 
 // ── 计算属性 ────────────────────────────────────────────
 
+/** 标签场景固定走标签画布，且不允许再切到分区模板 */
+const isLabelMode = computed(() => templateMode.value === 'LABEL')
+const sceneLabel = computed(() => sceneOptions.find((s) => s.value === scene.value)?.label || scene.value)
+
 /** 有没有分区配置就是分区模板 —— 与服务端分流规则一致 */
-const isSectionMode = computed(() => !!templateJson.sections)
+const isSectionMode = computed(() => !isLabelMode.value && !!templateJson.sections)
+
+/** 标签画布直接复用同一份 components，类型在这里收窄给 LabelCanvas */
+const labelComponents = computed<LabelComponent[]>(
+  () => templateJson.components as unknown as LabelComponent[],
+)
+
+const labelGuides = computed<LabelGuides>(() => {
+  const g = templateJson.guides
+  return {
+    h: Array.isArray(g?.h) ? g.h : [],
+    v: Array.isArray(g?.v) ? g.v : [],
+  }
+})
+
+const labelGridSize = computed(() => numOr(templateJson.gridSize, 2))
+
+const labelSelectedComponent = computed<LabelComponent | null>(() => {
+  if (isLabelMode.value && selectedIndices.value.length === 1) {
+    const comp = templateJson.components[selectedIndices.value[0]]
+    return (comp as unknown as LabelComponent) || null
+  }
+  return null
+})
+
+/** 标签字段选择：头字段 + 明细字段合并，条码/批次标签也能选明细 */
+const labelFieldOptions = computed(() => {
+  const seen = new Set<string>()
+  const out: Array<{ value: string }> = []
+  for (const item of [...headFieldOptions.value, ...itemFieldOptions.value]) {
+    if (!seen.has(item.value)) {
+      seen.add(item.value)
+      out.push(item)
+    }
+  }
+  return out
+})
+
+const hasSelection = computed(() => (
+  isLabelMode.value
+    ? selectedIndices.value.length > 0
+    : selectedIndex.value >= 0
+))
+
+const labelPresetOptions = [
+  ...LABEL_PRESETS.map((p) => ({ label: `${p.label} mm`, value: p.label })),
+  { label: '自定义', value: 'CUSTOM' },
+]
+
+const labelPresetValue = computed(() => {
+  const w = numOr(templateJson.paperWidth, 0)
+  const h = numOr(templateJson.paperHeight, 0)
+  return LABEL_PRESETS.find((p) => p.width === w && p.height === h)?.label || 'CUSTOM'
+})
+
+/** 预览窗口：标签按真实毫米尺寸（96dpi ≈ 3.75px/mm）放大显示 */
+const previewModalWidth = computed(() => {
+  if (!isLabelMode.value) return '800px'
+  const width = numOr(templateJson.paperWidth, 100) * 3.75 + 96
+  return `${Math.min(Math.max(Math.round(width), 360), 1000)}px`
+})
+
+const previewFrameStyle = computed(() => {
+  if (isLabelMode.value) {
+    return {
+      width: `${numOr(templateJson.paperWidth, 100) * 3.75}px`,
+      height: `${numOr(templateJson.paperHeight, 50) * 3.75 + 8}px`,
+      border: 'none',
+    }
+  }
+  return { width: '100%', height: '560px', border: 'none' }
+})
 
 /** 当前纸张的毫米尺寸（不区分模式） */
 function paperMm() {
@@ -1509,11 +1742,55 @@ function applySnapshot(templateJsonText: string, dbRow?: any) {
   }
   resetTemplateJson()
 
-  if (parsed.paperSize) templateJson.paperSize = parsed.paperSize
-  templateJson.paperWidth = numOr(parsed.paperWidth, numOr(dbRow?.paperWidth, 210))
-  templateJson.paperHeight = numOr(parsed.paperHeight, numOr(dbRow?.paperHeight, 297))
+  // 场景与渲染模式：数据库列优先，其次模板正文，最后按场景推断。
+  // 旧模板没有这两个字段时默认 DOC + PAGE，保证原有整页模板行为不变。
+  // 撤销/重做时 dbRow 为空：快照里带了 scene/templateMode，缺省则沿用当前值
+  const nextScene = (dbRow?.scene || parsed.scene || scene.value || 'DOC') as PrintScene
+  scene.value = nextScene
+  const modeFromData = dbRow?.templateMode || parsed.templateMode
+  const labelMode = modeFromData === 'LABEL'
+    || (!modeFromData && templateMode.value === 'LABEL')
+    || LABEL_SCENES.includes(nextScene)
+  templateMode.value = labelMode ? 'LABEL' : 'PAGE'
 
-  if (parsed.sections && typeof parsed.sections === 'object') {
+  const fallbackPaper = labelMode
+    ? (SCENE_DEFAULT_PAPER[nextScene] || { width: 100, height: 50 })
+    : { width: 210, height: 297 }
+
+  templateJson.paperSize = parsed.paperSize || (labelMode ? 'CUSTOM' : 'A4')
+  templateJson.paperWidth = numOr(parsed.paperWidth, numOr(dbRow?.paperWidth, fallbackPaper.width))
+  templateJson.paperHeight = numOr(parsed.paperHeight, numOr(dbRow?.paperHeight, fallbackPaper.height))
+
+  // 设计器不认、但引擎要用的顶层键（套打偏移 offsetX/offsetY、水印、公章、辅助线等）原样保留
+  const knownKeys = new Set([
+    'paperSize', 'paperWidth', 'paperHeight',
+    'marginTop', 'marginBottom', 'marginLeft', 'marginRight',
+    'components', 'sections', 'margin', 'version', 'scene', 'templateMode',
+  ])
+  const copyUnknownKeys = () => {
+    for (const [key, value] of Object.entries(parsed)) {
+      if (!knownKeys.has(key)) templateJson[key] = value
+    }
+  }
+
+  if (templateMode.value === 'LABEL') {
+    templateJson.version = 3
+    templateJson.components = Array.isArray(parsed.components)
+      ? parsed.components.map(normalizeLabelComponent)
+      : []
+    // 标签没有页边距概念，默认 0；保留显式配置以兼容历史数据
+    templateJson.marginTop = numOr(parsed.marginTop, numOr(dbRow?.marginTop, 0))
+    templateJson.marginBottom = numOr(parsed.marginBottom, numOr(dbRow?.marginBottom, 0))
+    templateJson.marginLeft = numOr(parsed.marginLeft, numOr(dbRow?.marginLeft, 0))
+    templateJson.marginRight = numOr(parsed.marginRight, numOr(dbRow?.marginRight, 0))
+    templateJson.guides = {
+      h: Array.isArray(parsed.guides?.h) ? parsed.guides.h.filter((n: any) => Number.isFinite(Number(n))) : [],
+      v: Array.isArray(parsed.guides?.v) ? parsed.guides.v.filter((n: any) => Number.isFinite(Number(n))) : [],
+    }
+    templateJson.gridSize = numOr(parsed.gridSize, 2)
+    copyUnknownKeys()
+    designerMode.value = 'free'
+  } else if (parsed.sections && typeof parsed.sections === 'object') {
     templateJson.version = 2
     templateJson.sections = normalizeSections(parsed.sections)
     templateJson.margin = {
@@ -1522,29 +1799,52 @@ function applySnapshot(templateJsonText: string, dbRow?: any) {
       left: numOr(parsed.margin?.left, numOr(dbRow?.marginLeft, 10)),
       right: numOr(parsed.margin?.right, numOr(dbRow?.marginRight, 10)),
     }
+    copyUnknownKeys()
     designerMode.value = 'section'
     sectionEditKey.value = 'items'
   } else {
+    // 整页自由布局保持原有数据结构，不做标签字段归一化，避免影响历史模板
     templateJson.components = Array.isArray(parsed.components) ? parsed.components : []
     templateJson.marginTop = numOr(parsed.marginTop, numOr(dbRow?.marginTop, 10))
     templateJson.marginBottom = numOr(parsed.marginBottom, numOr(dbRow?.marginBottom, 10))
     templateJson.marginLeft = numOr(parsed.marginLeft, numOr(dbRow?.marginLeft, 10))
     templateJson.marginRight = numOr(parsed.marginRight, numOr(dbRow?.marginRight, 10))
-    // 自由布局里的其它顶层键（针式套打偏移 offsetX/offsetY 等）原样留住，不能因为不认它就丢掉
-    const knownKeys = new Set([
-      'paperSize', 'paperWidth', 'paperHeight',
-      'marginTop', 'marginBottom', 'marginLeft', 'marginRight',
-      'components', 'sections', 'margin', 'version',
-    ])
-    for (const [key, value] of Object.entries(parsed)) {
-      if (!knownKeys.has(key)) templateJson[key] = value
+    templateJson.guides = {
+      h: Array.isArray(parsed.guides?.h) ? parsed.guides.h : [],
+      v: Array.isArray(parsed.guides?.v) ? parsed.guides.v : [],
     }
+    templateJson.gridSize = numOr(parsed.gridSize, 2)
+    copyUnknownKeys()
     designerMode.value = 'free'
   }
 
   selectedIndex.value = -1
   activeLayerIndex.value = -1
+  selectedIndices.value = []
   selectedEntry.value = null
+}
+
+/**
+ * 标签组件归一化：
+ * - 引擎侧矩形没有独立类型，保存时用 label + shape=rect，这里还原成 rect
+ * - 旧数据没写 style 时把顶层字号等补到 style，保证前后端看到的一致
+ */
+function normalizeLabelComponent(raw: any): LabelComponent {
+  const comp = { ...(raw || {}) } as LabelComponent
+  comp.type = (raw?.type === 'label' && raw?.shape === 'rect' ? 'rect' : (raw?.type || 'label')) as LabelComponent['type']
+  comp.x = numOr(comp.x, 0)
+  comp.y = numOr(comp.y, 0)
+  comp.w = numOr(comp.w, 20)
+  comp.h = numOr(comp.h, 5)
+  const style = raw?.style || {}
+  if (style.fontSize && comp.fontSize === undefined) comp.fontSize = Number(style.fontSize) || 10
+  if (style.fontWeight && comp.fontWeight === undefined) comp.fontWeight = style.fontWeight
+  if (style.textAlign && comp.textAlign === undefined) comp.textAlign = style.textAlign
+  if (style.color && comp.color === undefined) comp.color = style.color
+  if (style.fontFamily && comp.fontFamily === undefined) comp.fontFamily = style.fontFamily
+  if (style.backgroundColor && comp.backgroundColor === undefined) comp.backgroundColor = style.backgroundColor
+  if (style.border && comp.border === undefined) comp.border = true
+  return comp
 }
 
 /** 补齐五个区的默认值，保留模板里的未知键（比如数据定列的 columnsFrom） */
@@ -1670,22 +1970,31 @@ function filterFieldOption(input: string, option: { value: string }) {
   return option.value.toLowerCase().includes(input.toLowerCase())
 }
 
+/** 撤销快照：把场景与模式一并存进来，撤销后不会从标签画布掉回整页 */
+function snapshotJson() {
+  return JSON.stringify({
+    ...templateJson,
+    scene: scene.value,
+    templateMode: templateMode.value,
+  })
+}
+
 function saveSnapshot() {
-  undoStack.value.push(JSON.stringify(templateJson))
+  undoStack.value.push(snapshotJson())
   if (undoStack.value.length > 50) undoStack.value.shift()
   redoStack.value = []
 }
 
 function undo() {
   if (undoStack.value.length === 0) return
-  redoStack.value.push(JSON.stringify(templateJson))
+  redoStack.value.push(snapshotJson())
   const prev = undoStack.value.pop()!
   applySnapshot(prev)
 }
 
 function redo() {
   if (redoStack.value.length === 0) return
-  undoStack.value.push(JSON.stringify(templateJson))
+  undoStack.value.push(snapshotJson())
   const next = redoStack.value.pop()!
   applySnapshot(next)
 }
@@ -1706,6 +2015,7 @@ function selectComponent(idx: number, event: MouseEvent) {
 
 function deselectAll() {
   selectedIndex.value = -1
+  if (isLabelMode.value) selectedIndices.value = []
   contextMenuVisible.value = false
 }
 
@@ -1716,8 +2026,8 @@ function onDragStart(event: DragEvent, compType: typeof componentTypes[0]) {
 }
 
 function onDrop(event: DragEvent) {
-  // 分区模板没有坐标概念，内容一律在分区面板里加
-  if (isSectionMode.value) return
+  // 分区模板没有坐标概念，内容一律在分区面板里加；标签画布由 LabelCanvas 自己接收拖放
+  if (isSectionMode.value || isLabelMode.value) return
   const type = event.dataTransfer?.getData('text/plain')
   if (!type) return
 
@@ -1892,6 +2202,8 @@ function handleKeydown(event: KeyboardEvent) {
 
     if (isSectionMode.value) {
       if (selectedEntry.value) deleteSelectedEntry()
+    } else if (isLabelMode.value) {
+      if (selectedIndices.value.length) deleteLabelSelection()
     } else if (selectedIndex.value >= 0) {
       deleteComponent(selectedIndex.value)
     }
@@ -1938,12 +2250,127 @@ function onPropChange() {
 
 function onLayerSelect(idx: number) {
   selectedIndex.value = idx
+  if (isLabelMode.value) selectedIndices.value = idx >= 0 ? [idx] : []
+}
+
+// ── 标签画布 ────────────────────────────────────────────
+
+/** 新建模板切换场景：DOC → PAGE，标签场景 → LABEL，并按场景给默认纸型 */
+function onSceneChange(value: any) {
+  const next = value as PrintScene
+  saveSnapshot()
+  scene.value = next
+  selectedIndex.value = -1
+  selectedIndices.value = []
+
+  if (LABEL_SCENES.includes(next)) {
+    templateMode.value = 'LABEL'
+    designerMode.value = 'free'
+    // 标签模板不使用分区结构，切换时清掉，避免保存出两套配置
+    delete templateJson.sections
+    delete templateJson.margin
+    templateJson.version = 3
+    const preset = SCENE_DEFAULT_PAPER[next] || { width: 100, height: 50 }
+    templateJson.paperSize = 'CUSTOM'
+    templateJson.paperWidth = preset.width
+    templateJson.paperHeight = preset.height
+    templateJson.marginTop = 0
+    templateJson.marginBottom = 0
+    templateJson.marginLeft = 0
+    templateJson.marginRight = 0
+    if (!templateJson.guides) templateJson.guides = emptyGuides()
+    if (!Number.isFinite(Number(templateJson.gridSize))) templateJson.gridSize = 2
+    // 标签画布没有表格组件，切场景时把已存在的表格移除（内容本来也无法在标签里排版）
+    const hasTable = templateJson.components.some((c) => c.type === 'table')
+    if (hasTable) {
+      templateJson.components = templateJson.components.filter((c) => c.type !== 'table')
+      message.info('标签画布不支持表格组件，已移除表格；整页明细请另建 DOC 模板。')
+    }
+  } else {
+    templateMode.value = 'PAGE'
+    templateJson.paperSize = 'A4'
+    templateJson.paperWidth = 210
+    templateJson.paperHeight = 297
+    templateJson.marginTop = 10
+    templateJson.marginBottom = 10
+    templateJson.marginLeft = 10
+    templateJson.marginRight = 10
+    delete templateJson.guides
+    delete templateJson.gridSize
+  }
+}
+
+/** 标签纸预设（工具栏与属性面板共用） */
+function applyLabelPreset(value: any) {
+  const preset = LABEL_PRESETS.find((p) => p.label === value)
+  if (!preset) return
+  saveSnapshot()
+  templateJson.paperSize = 'CUSTOM'
+  templateJson.paperWidth = preset.width
+  templateJson.paperHeight = preset.height
+  templateJson.marginTop = 0
+  templateJson.marginBottom = 0
+  templateJson.marginLeft = 0
+  templateJson.marginRight = 0
+}
+
+function onLabelSelect(list: number[]) {
+  selectedIndices.value = list
+  const last = list.length ? list[list.length - 1] : -1
+  selectedIndex.value = last
+  activeLayerIndex.value = last
+}
+
+function onGuidesChange(guides: LabelGuides) {
+  templateJson.guides = {
+    h: [...(guides.h || [])],
+    v: [...(guides.v || [])],
+  }
+}
+
+function onGridSizeChange(value: number) {
+  templateJson.gridSize = Number(value) || 2
+}
+
+/** 从左侧拖入标签组件：坐标由 LabelCanvas 换算成 mm */
+function onLabelDrop(payload: { type: string; x: number; y: number }) {
+  saveSnapshot()
+  const comp = defaultLabelComponent(payload.type as LabelComponent['type'], payload.x, payload.y)
+  comp.x = Math.max(0, Math.min(comp.x, numOr(templateJson.paperWidth, 100) - comp.w))
+  comp.y = Math.max(0, Math.min(comp.y, numOr(templateJson.paperHeight, 50) - comp.h))
+  templateJson.components.push(comp)
+  const idx = templateJson.components.length - 1
+  selectedIndices.value = [idx]
+  selectedIndex.value = idx
+  activeLayerIndex.value = idx
+}
+
+function deleteLabelSelection() {
+  if (!selectedIndices.value.length) return
+  saveSnapshot()
+  const indices = [...selectedIndices.value].sort((a, b) => b - a)
+  for (const idx of indices) {
+    if (idx >= 0 && idx < templateJson.components.length) templateJson.components.splice(idx, 1)
+  }
+  selectedIndices.value = []
+  selectedIndex.value = -1
+  activeLayerIndex.value = -1
+}
+
+/** 左侧「删除选中组件」按钮：按当前模式走不同分支 */
+function deleteCurrentSelection() {
+  if (isLabelMode.value) {
+    deleteLabelSelection()
+  } else if (selectedIndex.value >= 0) {
+    deleteComponent(selectedIndex.value)
+  }
 }
 
 // ── 分区模板：模式切换与条目操作 ────────────────────────
 
-/** 新建模板时切换「自由布局 / 分区模板」 */
+/** 新建模板时切换「自由布局 / 分区模板」。标签画布不允许切换到分区模板 */
 function onModeChange() {
+  if (isLabelMode.value) return
   saveSnapshot()
   if (designerMode.value === 'section') {
     templateJson.sections = defaultSections()
@@ -2097,16 +2524,99 @@ function buildTemplateJson(): string {
     paperWidth: templateJson.paperWidth,
     paperHeight: templateJson.paperHeight,
   }
+  if (isLabelMode.value) {
+    return JSON.stringify(buildLabelTemplatePayload())
+  }
   if (isSectionMode.value && templateJson.sections) {
     return JSON.stringify({
       version: 2,
       ...paper,
       margin: { ...defaultMargin, ...(templateJson.margin || {}) },
       sections: buildSectionsPayload(templateJson.sections),
+      ...securityPayload(),
     })
   }
   // 自由布局原样序列化：里面可能还有偏移量等设计器不认但引擎要用的键
   return JSON.stringify(templateJson)
+}
+
+/** 安全配置只写启用中的项，避免空对象落库 */
+function securityPayload() {
+  const out: Record<string, any> = {}
+  if (templateJson.watermark) out.watermark = templateJson.watermark
+  if (templateJson.stamp) out.stamp = templateJson.stamp
+  if (templateJson.hidePrices) {
+    out.hidePrices = true
+    out.priceVisibility = templateJson.priceVisibility || 'MASK'
+  }
+  return out
+}
+
+/**
+ * 标签模板正文。
+ * 纸型固定 CUSTOM + 毫米宽高，页边距为 0；组件坐标全部是 mm。
+ * 组件样式补齐到 style 对象，后端引擎按 style 白名单读取。
+ */
+function buildLabelTemplatePayload() {
+  const payload: Record<string, any> = {
+    version: 3,
+    templateMode: 'LABEL',
+    paperSize: 'CUSTOM',
+    paperWidth: numOr(templateJson.paperWidth, 100),
+    paperHeight: numOr(templateJson.paperHeight, 50),
+    marginTop: 0,
+    marginBottom: 0,
+    marginLeft: 0,
+    marginRight: 0,
+    components: (templateJson.components as unknown as LabelComponent[]).map(serializeLabelComponent),
+    guides: {
+      h: [...(templateJson.guides?.h || [])],
+      v: [...(templateJson.guides?.v || [])],
+    },
+    gridSize: numOr(templateJson.gridSize, 2),
+    ...securityPayload(),
+  }
+  // 套打偏移等设计器不认的顶层键原样保留
+  const managed = new Set([
+    'version', 'templateMode', 'paperSize', 'paperWidth', 'paperHeight',
+    'marginTop', 'marginBottom', 'marginLeft', 'marginRight',
+    'components', 'guides', 'gridSize', 'sections', 'margin',
+    'watermark', 'stamp', 'hidePrices', 'priceVisibility',
+  ])
+  for (const [key, value] of Object.entries(templateJson)) {
+    if (!managed.has(key)) payload[key] = value
+  }
+  return payload
+}
+
+/** 标签组件落库前补齐引擎要读的 style；矩形转成 label + shape=rect */
+function serializeLabelComponent(raw: LabelComponent) {
+  const comp: Record<string, any> = JSON.parse(JSON.stringify(raw))
+  const style: Record<string, any> = { ...(comp.style || {}) }
+
+  if (comp.fontSize) style.fontSize = comp.fontSize
+  if (comp.fontWeight) style.fontWeight = comp.fontWeight
+  if (comp.textAlign) style.textAlign = comp.textAlign
+  if (comp.color) style.color = comp.color
+  if (comp.fontFamily) style.fontFamily = comp.fontFamily
+  if (comp.backgroundColor) style.backgroundColor = comp.backgroundColor
+  if (comp.border || comp.type === 'rect') {
+    style.border = `${comp.borderWidth || 1}px solid ${comp.borderColor || '#333333'}`
+    style.padding = `${comp.padding || 1}px`
+  }
+  if (comp.type === 'line') {
+    style.border = 'none'
+    style.padding = '0'
+  }
+  comp.style = style
+
+  if (comp.type === 'rect') {
+    // 后端引擎暂无 rect 类型：用空文本 + 边框样式表达，加载时再还原
+    comp.type = 'label'
+    comp.shape = 'rect'
+    comp.content = ''
+  }
+  return comp
 }
 
 /** 只写有内容的区，省下的空区块不落库；取值与引擎默认一致时省略，JSON 更好读 */
@@ -2191,18 +2701,18 @@ async function handleSaveDraft() {
     const margin = currentMargin.value
     const payload = {
       pageCode: pageCode.value || 'common',
+      scene: scene.value,
+      templateMode: templateMode.value,
       templateName: templateName.value,
       templateJson: buildTemplateJson(),
       paperSize: templateJson.paperSize,
       paperWidth: templateJson.paperWidth,
       paperHeight: templateJson.paperHeight,
-      // 后端模板表列要用，两种模式都传（分区模板取自 margin 对象）
-      margins: {
-        top: margin.top,
-        bottom: margin.bottom,
-        left: margin.left,
-        right: margin.right,
-      },
+      // 后端 PrintTemplateCreateRequest 是四个平铺字段；发嵌套对象会被静默丢弃
+      marginTop: margin.top,
+      marginBottom: margin.bottom,
+      marginLeft: margin.left,
+      marginRight: margin.right,
     }
 
     if (isEdit.value && templateId.value) {
@@ -2330,94 +2840,122 @@ function generateLocalPreview(): string {
   const { width, height } = paperMm()
   const w = width * pxPerMm
   const h = height * pxPerMm
+  const label = isLabelMode.value
+  const margin = label
+    ? { top: 0, right: 0, bottom: 0, left: 0 }
+    : currentMargin.value
+
+  /** 价格字段：隐藏时按 HIDE/MASK 处理，仅用于本地兜底预览 */
+  const pricePattern = /(price|amount|money|cost|金额|单价|价格|总价|价税|税额)/i
+  const fieldText = (field?: string) => {
+    if (!field) return ''
+    if (templateJson.hidePrices && pricePattern.test(field)) {
+      return templateJson.priceVisibility === 'HIDE' ? '' : '***'
+    }
+    return `{{${field}}}`
+  }
 
   let componentsHtml = ''
   for (const comp of templateJson.components) {
-    const style = `position: absolute; left: ${comp.x * pxPerMm}px; top: ${comp.y * pxPerMm}px; width: ${comp.w * pxPerMm}px; height: ${comp.h * pxPerMm}px; font-size: ${(comp.fontSize || 12)}pt; font-weight: ${comp.fontWeight || 'normal'}; text-align: ${comp.textAlign || 'left'};`
+    const border = comp.border || comp.type === 'rect'
+      ? `border:${comp.borderWidth || 1}px solid ${comp.borderColor || '#333'};`
+      : ''
+    const style = `position: absolute; left: ${comp.x * pxPerMm}px; top: ${comp.y * pxPerMm}px; width: ${comp.w * pxPerMm}px; height: ${comp.h * pxPerMm}px; font-size: ${(comp.fontSize || 12)}px; font-weight: ${comp.fontWeight || 'normal'}; text-align: ${comp.textAlign || 'left'}; color:${comp.color || '#333'}; font-family:${comp.fontFamily || 'inherit'}; background:${comp.backgroundColor || 'transparent'}; ${border} box-sizing:border-box; overflow:hidden;`
     if (comp.type === 'label') {
-      componentsHtml += `<div style="${style}">${comp.content || ''}</div>`
+      componentsHtml += `<div style="${style}">${escapeHtml(comp.content || '')}</div>`
     } else if (comp.type === 'field') {
-      componentsHtml += `<div style="${style}border: 1px dashed #ccc; padding: 2px;">{{${comp.field}}}</div>`
+      componentsHtml += `<div style="${style}">${escapeHtml(fieldText(comp.field))}</div>`
     } else if (comp.type === 'table') {
       let tableHtml = '<table style="width:100%;border-collapse:collapse;font-size:10pt;"><thead><tr>'
       for (const col of (comp.columns || [])) {
-        tableHtml += `<th style="border:1px solid #000;padding:4px;">${col.header}</th>`
+        tableHtml += `<th style="border:1px solid #000;padding:4px;">${escapeHtml(col.header)}</th>`
       }
       tableHtml += '</tr></thead><tbody><tr>'
       for (const col of (comp.columns || [])) {
-        tableHtml += `<td style="border:1px solid #000;padding:4px;">{{${col.field}}}</td>`
+        tableHtml += `<td style="border:1px solid #000;padding:4px;">${escapeHtml(fieldText(col.field))}</td>`
       }
       tableHtml += '</tr></tbody></table>'
       componentsHtml += `<div style="${style}">${tableHtml}</div>`
     } else if (comp.type === 'barcode') {
-      componentsHtml += `<div style="${style}border:1px solid #999; display:flex; align-items:center; justify-content:center; font-size:10px;">[条码] ${comp.field || ''}</div>`
+      componentsHtml += `<div style="${style}border:1px solid #999; display:flex; align-items:center; justify-content:center; font-size:10px;">[条码] ${escapeHtml(fieldText(comp.field))}</div>`
     } else if (comp.type === 'qrcode') {
-      componentsHtml += `<div style="${style}border:1px solid #999; display:flex; align-items:center; justify-content:center; font-size:10px;">[二维码] ${comp.field || ''}</div>`
+      componentsHtml += `<div style="${style}border:1px solid #999; display:flex; align-items:center; justify-content:center; font-size:10px;">[二维码] ${escapeHtml(fieldText(comp.field))}</div>`
     } else if (comp.type === 'image') {
-      componentsHtml += `<div style="${style}border:1px dashed #ccc; display:flex; align-items:center; justify-content:center; overflow:hidden;">${comp.src ? `<img src="${comp.src}" style="max-width:100%;max-height:100%;">` : '[图片]'}</div>`
+      componentsHtml += `<div style="${style}display:flex; align-items:center; justify-content:center;">${comp.src ? `<img src="${escapeHtml(comp.src)}" style="max-width:100%;max-height:100%;">` : '[图片]'}</div>`
     } else if (comp.type === 'line') {
-      componentsHtml += `<div style="${style}border-top:1px solid #000;"></div>`
+      componentsHtml += `<div style="position:absolute;left:${comp.x * pxPerMm}px;top:${comp.y * pxPerMm}px;width:${comp.w * pxPerMm}px;border-top:${comp.borderWidth || 1}px solid ${comp.borderColor || '#333'};"></div>`
+    } else if (comp.type === 'rect') {
+      componentsHtml += `<div style="${style}"></div>`
     }
   }
 
-  return `<!DOCTYPE html><html><head><style>
-    @page { margin: 0; }
-    body { margin: 0; font-family: sans-serif; }
-    .page { position: relative; width: ${w}px; min-height: ${h}px;
-            padding: ${templateJson.marginTop * pxPerMm}px ${templateJson.marginRight * pxPerMm}px ${templateJson.marginBottom * pxPerMm}px ${templateJson.marginLeft * pxPerMm}px;
-            box-sizing: border-box; }
-  
-/* ── 快捷键提示 ──────────────────────── */
-.shortcut-hints {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  font-size: 12px;
-  color: var(--text-3, #64748b);
-  user-select: none;
-}
-.shortcut-hint {
-  display: inline-flex;
-  align-items: center;
-  gap: 2px;
-  padding: 1px 4px;
-  border-radius: 3px;
-  background: var(--surface-sunken, #f5f7fb);
-}
-.shortcut-hint kbd {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  min-width: 18px;
-  height: 18px;
-  padding: 0 3px;
-  font-family: 'SFMono-Regular', Consolas, 'Liberation Mono', Menlo, monospace;
-  font-size: 11px;
-  color: #606266;
-  background: var(--surface, #fff);
-  border: 1px solid #d0d5dd;
-  border-radius: 3px;
-  box-shadow: 0 1px 0 #d0d5dd;
-  line-height: 18px;
+  const pageCss = label
+    ? `@page { size: ${width}mm ${height}mm; margin: 0; }
+       body { margin: 0; font-family: sans-serif; }
+       .page { position: relative; width: ${w}px; height: ${h}px; overflow: hidden;
+               box-sizing: border-box; background: #fff; }`
+    : `@page { size: ${templateJson.paperSize === 'CUSTOM' ? `${width}mm ${height}mm` : templateJson.paperSize}; margin: 0; }
+       body { margin: 0; font-family: sans-serif; }
+       .page { position: relative; width: ${w}px; min-height: ${h}px;
+               padding: ${margin.top * pxPerMm}px ${margin.right * pxPerMm}px ${margin.bottom * pxPerMm}px ${margin.left * pxPerMm}px;
+               box-sizing: border-box; }`
+
+  return `<!DOCTYPE html><html><head><meta charset="utf-8"><style>
+    ${pageCss}
+    .wm-layer { position: absolute; inset: 0; overflow: hidden; pointer-events: none; z-index: 20;
+                display: flex; flex-wrap: wrap; align-content: center; justify-content: center;
+                gap: 40px; transform: rotate(var(--wm-angle, -30deg)); }
+    .wm-item { white-space: nowrap; }
+    .wm-single { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%) rotate(var(--wm-angle, -30deg));
+                 pointer-events: none; z-index: 20; white-space: nowrap; }
+    .stamp-layer { position: absolute; z-index: 21; pointer-events: none; }
+    .stamp-layer img { width: 100%; height: 100%; object-fit: contain; }
+  </style></head><body><div class="page">${componentsHtml}${watermarkHtml()}${stampHtml()}</div></body></html>`
 }
 
-/* ── 紧凑尺寸覆盖：28px 输入框 ──────────────────────── */
-:deep(.ant-input-sm),
-:deep(.ant-input-number-sm),
-:deep(.ant-select-single.ant-select-sm .ant-select-selector),
-:deep(.ant-picker-small),
-:deep(.ant-btn-sm) {
-  height: 28px;
-  line-height: 28px;
-}
-:deep(.ant-select-single.ant-select-sm .ant-select-selector) {
-  line-height: 26px;
-}
-:deep(.ant-input-number-sm input) {
-  height: 26px;
+/** 本地预览用的水印（与服务端约定同一份顶层 watermark 配置） */
+function watermarkHtml() {
+  const wm = templateJson.watermark
+  if (!wm) return ''
+  const opacity = numOr(wm.opacity, 0.15)
+  const angle = numOr(wm.angle, -30)
+  if ((wm.type || 'text') === 'image') {
+    if (!wm.imageUrl) return ''
+    return `<div class="wm-single" style="opacity:${opacity};--wm-angle:${angle}deg;">
+      <img src="${escapeHtml(wm.imageUrl)}" style="max-width:120px;max-height:120px;" />
+    </div>`
+  }
+  const text = escapeHtml(wm.text || '内部资料')
+  const fontSize = numOr(wm.fontSize, 48)
+  const color = escapeHtml(wm.color || '#999999')
+  if (wm.tile === false) {
+    return `<div class="wm-single" style="opacity:${opacity};--wm-angle:${angle}deg;font-size:${fontSize}px;color:${color};">${text}</div>`
+  }
+  const items = Array.from({ length: 24 }, () => `<span class="wm-item" style="font-size:${fontSize}px;color:${color};">${text}</span>`).join('')
+  return `<div class="wm-layer" style="opacity:${opacity};--wm-angle:${angle}deg;">${items}</div>`
 }
 
-</style></head><body><div class="page">${componentsHtml}</div></body></html>`
+/** 本地预览用的公章 */
+function stampHtml() {
+  const stamp = templateJson.stamp
+  if (!stamp || !stamp.src) return ''
+  const pxPerMm = 3.75
+  return `<div class="stamp-layer" style="
+    left:${numOr(stamp.x, 0) * pxPerMm}px;top:${numOr(stamp.y, 0) * pxPerMm}px;
+    width:${numOr(stamp.w, 40) * pxPerMm}px;height:${numOr(stamp.h, 40) * pxPerMm}px;
+    opacity:${numOr(stamp.opacity, 0.85)};">
+    <img src="${escapeHtml(stamp.src)}" alt="" />
+  </div>`
+}
+
+/** 预览 HTML 转义，避免字段名/水印文字破坏结构 */
+function escapeHtml(value: any) {
+  return String(value ?? '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;')
 }
 
 async function showNamePrompt(): Promise<string | null> {
@@ -2615,6 +3153,24 @@ function h(tag: string, attrs: any, children?: any): any {
   padding: 24px;
   display: flex;
   justify-content: center;
+  background: #e8e8e8;
+}
+
+.canvas-area.label-area {
+  padding: 8px 12px 12px;
+  overflow: hidden;
+  align-items: stretch;
+  justify-content: stretch;
+}
+
+.preview-frame-wrap {
+  padding: 12px;
+  overflow: auto;
+  max-height: 620px;
+  display: flex;
+  justify-content: center;
+}
+.preview-frame-wrap.label-preview {
   background: #e8e8e8;
 }
 

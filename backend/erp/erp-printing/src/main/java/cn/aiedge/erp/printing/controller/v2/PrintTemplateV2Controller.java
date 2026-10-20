@@ -5,6 +5,8 @@ import cn.aiedge.erp.printing.dto.v2.PrintTemplateCreateRequest;
 import cn.aiedge.erp.printing.dto.v2.PrintTemplateVO;
 import cn.aiedge.erp.printing.entity.v2.SysPrintTemplate;
 import cn.aiedge.erp.printing.mapper.SysPrintTemplateMapper;
+import cn.aiedge.erp.printing.service.PrintTemplateVersionService;
+import cn.aiedge.erp.printing.support.PrintTemplateScene;
 import cn.dev33.satoken.stp.StpUtil;
 import cn.hutool.core.util.StrUtil;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
@@ -32,6 +34,7 @@ public class PrintTemplateV2Controller {
 
     private final SysPrintTemplateMapper templateMapper;
     private final ObjectMapper objectMapper;
+    private final PrintTemplateVersionService versionService;
 
     /**
      * 从 Sa-Token 会话或请求头获取 tenantId
@@ -75,10 +78,19 @@ public class PrintTemplateV2Controller {
             @RequestHeader(required = false) Long userId) {
         Long resolvedTenantId = resolveTenantId(tenantId);
         Long resolvedUserId = resolveUserId(userId);
-        // 校验重名
+        String scene = PrintTemplateScene.normalizeScene(request.getScene());
+        String mode = StrUtil.isBlank(request.getTemplateMode())
+                ? PrintTemplateScene.defaultModeFor(scene)
+                : PrintTemplateScene.normalizeMode(request.getTemplateMode());
+        String invalid = validateSceneAndMode(scene, mode);
+        if (invalid != null) {
+            return ResponseEntity.badRequest().body(ApiResponse.fail(invalid));
+        }
+        // 校验重名（场景内唯一，不同场景允许同名）
         LambdaQueryWrapper<SysPrintTemplate> nameCheck = new LambdaQueryWrapper<>();
         nameCheck.eq(SysPrintTemplate::getTenantId, resolvedTenantId)
                 .eq(SysPrintTemplate::getPageCode, request.getPageCode())
+                .eq(SysPrintTemplate::getScene, scene)
                 .eq(SysPrintTemplate::getTemplateName, request.getTemplateName());
         if (templateMapper.selectCount(nameCheck) > 0) {
             return ResponseEntity.badRequest().body(ApiResponse.fail("模板名称已存在: " + request.getTemplateName()));
@@ -87,6 +99,8 @@ public class PrintTemplateV2Controller {
         SysPrintTemplate entity = new SysPrintTemplate();
         entity.setTenantId(resolvedTenantId);
         entity.setPageCode(request.getPageCode());
+        entity.setScene(scene);
+        entity.setTemplateMode(mode);
         entity.setTemplateName(request.getTemplateName());
         entity.setTemplateJson(request.getTemplateJson() != null ? request.getTemplateJson() : "{}");
         entity.setPaperSize(request.getPaperSize() != null ? request.getPaperSize() : "A4");
@@ -100,6 +114,9 @@ public class PrintTemplateV2Controller {
         entity.setIsDefault(request.getIsDefault() != null ? request.getIsDefault() : false);
         entity.setVersion(1);
         entity.setCreatedBy(resolvedUserId);
+        if (Boolean.TRUE.equals(entity.getIsDefault())) {
+            clearSiblingDefaults(resolvedTenantId, entity.getPageCode(), scene, null);
+        }
         templateMapper.insert(entity);
 
         return ResponseEntity.ok(ApiResponse.ok(toVO(entity)));
@@ -125,17 +142,35 @@ public class PrintTemplateV2Controller {
             return ResponseEntity.badRequest().body(ApiResponse.fail("模板已发布，不能直接修改；请先下线"));
         }
 
-        // 校验重名（排除自身）
+        String scene = StrUtil.isBlank(request.getScene())
+                ? PrintTemplateScene.normalizeScene(entity.getScene())
+                : PrintTemplateScene.normalizeScene(request.getScene());
+        String mode = StrUtil.isBlank(request.getTemplateMode())
+                ? (StrUtil.isBlank(entity.getTemplateMode())
+                    ? PrintTemplateScene.defaultModeFor(scene)
+                    : PrintTemplateScene.normalizeMode(entity.getTemplateMode()))
+                : PrintTemplateScene.normalizeMode(request.getTemplateMode());
+        String invalid = validateSceneAndMode(scene, mode);
+        if (invalid != null) {
+            return ResponseEntity.badRequest().body(ApiResponse.fail(invalid));
+        }
+
+        // 校验重名（排除自身，场景内唯一）
         LambdaQueryWrapper<SysPrintTemplate> nameCheck = new LambdaQueryWrapper<>();
         nameCheck.eq(SysPrintTemplate::getTenantId, resolvedTenantId)
-                .eq(SysPrintTemplate::getPageCode, request.getPageCode())
-                .eq(SysPrintTemplate::getTemplateName, request.getTemplateName())
+                .eq(SysPrintTemplate::getPageCode,
+                        StrUtil.isNotBlank(request.getPageCode()) ? request.getPageCode() : entity.getPageCode())
+                .eq(SysPrintTemplate::getScene, scene)
+                .eq(SysPrintTemplate::getTemplateName,
+                        StrUtil.isNotBlank(request.getTemplateName()) ? request.getTemplateName() : entity.getTemplateName())
                 .ne(SysPrintTemplate::getTemplateId, id);
         if (templateMapper.selectCount(nameCheck) > 0) {
             return ResponseEntity.badRequest().body(ApiResponse.fail("模板名称已存在: " + request.getTemplateName()));
         }
 
         if (StrUtil.isNotBlank(request.getPageCode())) entity.setPageCode(request.getPageCode());
+        entity.setScene(scene);
+        entity.setTemplateMode(mode);
         if (StrUtil.isNotBlank(request.getTemplateName())) entity.setTemplateName(request.getTemplateName());
         if (request.getTemplateJson() != null) entity.setTemplateJson(request.getTemplateJson());
         if (request.getPaperSize() != null) entity.setPaperSize(request.getPaperSize());
@@ -145,8 +180,16 @@ public class PrintTemplateV2Controller {
         entity.setMarginBottom(request.getMarginBottom());
         entity.setMarginLeft(request.getMarginLeft());
         entity.setMarginRight(request.getMarginRight());
+        // 「默认模板」是场景内互斥的：设为默认时先清掉同场景其他模板的默认标记
+        if (request.getIsDefault() != null) {
+            entity.setIsDefault(request.getIsDefault());
+            if (Boolean.TRUE.equals(request.getIsDefault())) {
+                clearSiblingDefaults(resolvedTenantId, entity.getPageCode(), scene, id);
+            }
+        }
         entity.setVersion(entity.getVersion() + 1);
         templateMapper.updateById(entity);
+        versionService.snapshot(entity);
 
         return ResponseEntity.ok(ApiResponse.ok(toVO(templateMapper.selectById(id))));
     }
@@ -170,6 +213,8 @@ public class PrintTemplateV2Controller {
             @RequestParam(defaultValue = "1") Integer page,
             @RequestParam(defaultValue = "20") Integer size,
             @RequestParam(required = false) String pageCode,
+            @RequestParam(required = false) String scene,
+            @RequestParam(required = false) String templateMode,
             @RequestParam(required = false) String status,
             @RequestHeader(required = false) Long tenantId) {
         Long resolvedTenantId = resolveTenantId(tenantId);
@@ -178,6 +223,12 @@ public class PrintTemplateV2Controller {
         wrapper.eq(SysPrintTemplate::getTenantId, resolvedTenantId);
         if (StrUtil.isNotBlank(pageCode)) {
             wrapper.eq(SysPrintTemplate::getPageCode, pageCode);
+        }
+        if (StrUtil.isNotBlank(scene)) {
+            wrapper.eq(SysPrintTemplate::getScene, PrintTemplateScene.normalizeScene(scene));
+        }
+        if (StrUtil.isNotBlank(templateMode)) {
+            wrapper.eq(SysPrintTemplate::getTemplateMode, PrintTemplateScene.normalizeMode(templateMode));
         }
         if (StrUtil.isNotBlank(status)) {
             wrapper.eq(SysPrintTemplate::getStatus, status);
@@ -219,6 +270,7 @@ public class PrintTemplateV2Controller {
         }
         entity.setStatus("PUBLISHED");
         templateMapper.updateById(entity);
+        versionService.snapshot(entity);
         return ResponseEntity.ok(ApiResponse.ok(null));
     }
 
@@ -268,6 +320,10 @@ public class PrintTemplateV2Controller {
         SysPrintTemplate copy = new SysPrintTemplate();
         copy.setTenantId(resolvedTenantId);
         copy.setPageCode(source.getPageCode());
+        copy.setScene(PrintTemplateScene.normalizeScene(source.getScene()));
+        copy.setTemplateMode(StrUtil.isBlank(source.getTemplateMode())
+                ? PrintTemplateScene.defaultModeFor(source.getScene())
+                : PrintTemplateScene.normalizeMode(source.getTemplateMode()));
         copy.setTemplateName(newName);
         copy.setTemplateJson(source.getTemplateJson());
         copy.setPaperSize(source.getPaperSize());
@@ -285,11 +341,60 @@ public class PrintTemplateV2Controller {
         return ResponseEntity.ok(ApiResponse.ok(toVO(copy)));
     }
 
+    /**
+     * 校验场景与模式取值。
+     *
+     * <p>为什么在 controller 里做而不是数据库约束兜底：约束报错是 500 级别的
+     * DataIntegrityViolation，用户只看到「操作失败」；这里返回可读的 400，
+     * 且能在写库前就拦住「标签场景配 PAGE 模式」这类语义错误。</p>
+     *
+     * @return null 表示合法；否则为可读错误信息
+     */
+    private String validateSceneAndMode(String scene, String mode) {
+        if (!PrintTemplateScene.ALL.contains(scene)) {
+            return "不支持的打印场景: " + scene + "，可选值: " + PrintTemplateScene.ALL;
+        }
+        if (!PrintTemplateScene.ALL_MODES.contains(mode)) {
+            return "不支持的模板模式: " + mode + "，可选值: " + PrintTemplateScene.ALL_MODES;
+        }
+        // DOC 只能是 PAGE；标签场景只能是 LABEL。允许反向组合会产出「引擎不认」的模板。
+        if (PrintTemplateScene.DOC.equals(scene) && !PrintTemplateScene.MODE_PAGE.equals(mode)) {
+            return "单据场景（DOC）只能使用 PAGE 模式";
+        }
+        if (PrintTemplateScene.LABEL_SCENES.contains(scene) && !PrintTemplateScene.MODE_LABEL.equals(mode)) {
+            return "标签场景（" + scene + "）只能使用 LABEL 模式";
+        }
+        return null;
+    }
+
+    /**
+     * 清掉同租户 + 同页面 + 同场景下其他模板的「默认」标记。
+     *
+     * @param excludeId 要保留默认标记的模板 id（创建时传 null）
+     */
+    private void clearSiblingDefaults(Long tenantId, String pageCode, String scene, Long excludeId) {
+        LambdaQueryWrapper<SysPrintTemplate> wrapper = new LambdaQueryWrapper<>();
+        wrapper.eq(SysPrintTemplate::getTenantId, tenantId)
+                .eq(SysPrintTemplate::getPageCode, pageCode)
+                .eq(SysPrintTemplate::getScene, scene)
+                .eq(SysPrintTemplate::getIsDefault, true);
+        if (excludeId != null) {
+            wrapper.ne(SysPrintTemplate::getTemplateId, excludeId);
+        }
+        SysPrintTemplate patch = new SysPrintTemplate();
+        patch.setIsDefault(false);
+        templateMapper.update(patch, wrapper);
+    }
+
     private PrintTemplateVO toVO(SysPrintTemplate entity) {
         PrintTemplateVO vo = new PrintTemplateVO();
         vo.setTemplateId(entity.getTemplateId());
         vo.setTenantId(entity.getTenantId());
         vo.setPageCode(entity.getPageCode());
+        vo.setScene(StrUtil.isBlank(entity.getScene())
+                ? PrintTemplateScene.DOC : entity.getScene());
+        vo.setTemplateMode(StrUtil.isBlank(entity.getTemplateMode())
+                ? PrintTemplateScene.defaultModeFor(entity.getScene()) : entity.getTemplateMode());
         vo.setTemplateName(entity.getTemplateName());
         vo.setPaperSize(entity.getPaperSize());
         vo.setPaperWidth(entity.getPaperWidth());

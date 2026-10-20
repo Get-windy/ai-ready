@@ -153,6 +153,26 @@ class PrintBehaviorApplierTest {
         assertFalse(data.containsKey("printContentText"));
     }
 
+    @Test
+    @DisplayName("汇总开关：属性汇总优先于批次汇总，都关为 NONE")
+    void summaryModeFromSwitches() {
+        SetPrintConfig both = config(null, null, null, null);
+        both.setAttrSummaryPrint(1);
+        both.setBatchSummaryPrint(1);
+        assertEquals(PrintSummaryApplier.Mode.PRODUCT_ATTR, PrintBehaviorApplier.summaryMode(both));
+
+        SetPrintConfig batch = config(null, null, null, null);
+        batch.setAttrSummaryPrint(0);
+        batch.setBatchSummaryPrint(1);
+        assertEquals(PrintSummaryApplier.Mode.BATCH_EXPIRY, PrintBehaviorApplier.summaryMode(batch));
+
+        SetPrintConfig none = config(null, null, null, null);
+        none.setAttrSummaryPrint(0);
+        none.setBatchSummaryPrint(0);
+        assertEquals(PrintSummaryApplier.Mode.NONE, PrintBehaviorApplier.summaryMode(none));
+        assertEquals(PrintSummaryApplier.Mode.NONE, PrintBehaviorApplier.summaryMode(null));
+    }
+
     @SuppressWarnings("unchecked")
     private static List<Map<String, Object>> items(Map<String, Object> data) {
         return (List<Map<String, Object>>) data.get("items");

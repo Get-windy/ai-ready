@@ -12,6 +12,10 @@ public class PrintTemplateVO {
     private Long templateId;
     private Long tenantId;
     private String pageCode;
+    /** 打印场景，见 PrintTemplateScene */
+    private String scene;
+    /** 渲染模式：PAGE/LABEL */
+    private String templateMode;
     private String templateName;
 
     /**

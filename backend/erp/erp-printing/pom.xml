@@ -79,6 +79,13 @@
             <version>3.5.3</version>
         </dependency>
 
+        <!-- HTML → PDF（单据 PDF 存档/下载）：纯 Java（PDFBox），无需外部浏览器或进程 -->
+        <dependency>
+            <groupId>com.openhtmltopdf</groupId>
+            <artifactId>openhtmltopdf-pdfbox</artifactId>
+            <version>1.0.10</version>
+        </dependency>
+
         <dependency>
             <groupId>org.projectlombok</groupId>
             <artifactId>lombok</artifactId>

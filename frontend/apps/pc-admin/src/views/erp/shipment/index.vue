@@ -183,6 +183,31 @@
                 <span class="stats-value completed">{{ statusCounts.completed }}</span>
               </span>
             </span>
+            <!-- 标签打印：LOGISTICS 场景（物流面单），与本页单据打印区分 -->
+            <a-button
+              size="small"
+              :disabled="!selectedRows.length"
+              @click="handleLabelPrint"
+            >
+              <template #icon>
+                <TagsOutlined />
+              </template>
+              标签打印
+            </a-button>
+            <!-- 箱号标签：按出库明细 boxNo 汇总；没有独立箱号档案，未维护箱号的明细会跳过 -->
+            <a-tooltip title="按出库明细的箱号（boxNo）汇总打印；未维护箱号的明细会被跳过">
+              <a-button
+                size="small"
+                :disabled="!selectedRows.length"
+                :loading="boxLabelLoading"
+                @click="handleBoxLabelPrint"
+              >
+                <template #icon>
+                  <InboxOutlined />
+                </template>
+                箱号标签
+              </a-button>
+            </a-tooltip>
           </template>
 
           <template #empty>
@@ -866,6 +891,27 @@
       </a-row>
     </a-form>
   </FullScreenDetail>
+
+  <!-- 标签打印：LOGISTICS 场景（物流面单） -->
+  <LabelPrintDialog
+    ref="labelPrintRef"
+    page-code="erp/shipment"
+    scene="LOGISTICS"
+    title="物流面单"
+    document-type="LOGISTICS"
+    :rows="selectedRows"
+    :document-id="selectedRows.length === 1 ? selectedRows[0].id : null"
+  />
+
+  <!-- 箱号标签：BOX 场景（按出库明细 boxNo 汇总） -->
+  <LabelPrintDialog
+    ref="boxLabelPrintRef"
+    page-code="erp/shipment"
+    scene="BOX"
+    title="箱号标签"
+    document-type="BOX"
+    :rows="boxLabelRows"
+  />
 </template>
 
 <script setup lang="ts">
@@ -899,9 +945,11 @@ import {
   SyncOutlined,
   WarningOutlined,
   PlusOutlined,
-  MinusCircleOutlined
+  MinusCircleOutlined,
+  TagsOutlined
 } from '@ant-design/icons-vue'
 import FullScreenDetail from '@/components/FullScreenDetail/FullScreenDetail.vue'
+import LabelPrintDialog from '@/components/LabelPrintDialog/index.vue'
 
 // ── 防抖工具 ──────────────────────────────────────────
 const debounceMap = new Map<string, number>()
@@ -1564,6 +1612,128 @@ const handlePageChange = (page: number, size: number) => {
 const handleSelectionChange = (rows: Shipment[], ids: number[]) => {
   selectedRows.value = rows
   selectedIds.value = ids
+}
+
+// ── 标签打印：LOGISTICS 场景（物流面单） ──
+// 页面选择依据：md/logistics 是「物流公司档案」，没有收件人/地址/物流单号，
+// 真正的物流面单数据落在发货管理（出库单）上，故入口放在本页。
+const labelPrintRef = ref<any>(null)
+
+function handleLabelPrint() {
+  if (!selectedRows.value.length) {
+    message.warning('请先勾选需要打印面单的发货单')
+    return
+  }
+  const missingTracking = selectedRows.value.filter(r => !r.trackingNo).length
+  if (missingTracking > 0) {
+    message.warning(`所选行中 ${missingTracking} 行未填写物流单号，面单对应位置会留空`)
+  }
+  labelPrintRef.value?.open?.(selectedRows.value)
+}
+
+// ── 箱号标签：BOX 场景 ──
+// 数据来源是「出库明细的 boxNo」（后端 SaleOutboundServiceImpl 明细映射里已下发），
+// 系统没有独立的箱号/包装档案表，因此这里按「发货单 + 箱号」分组、汇总商品与数量；
+// 未维护 boxNo 的明细不参与，不伪造箱号。
+interface BoxLabelRow {
+  boxNo: string
+  productName: string
+  productCode: string
+  quantity: number
+  shipmentNo: string
+  orderNo: string
+  customerName: string
+  warehouseName: string
+  itemCount: number
+  itemsText: string
+}
+
+const boxLabelPrintRef = ref<any>(null)
+const boxLabelRows = ref<BoxLabelRow[]>([])
+const boxLabelLoading = ref(false)
+
+async function handleBoxLabelPrint() {
+  if (!selectedRows.value.length) {
+    message.warning('请先勾选需要打印箱号标签的发货单')
+    return
+  }
+  boxLabelLoading.value = true
+  let skippedLines = 0
+  try {
+    const labels: BoxLabelRow[] = []
+    for (const shipment of selectedRows.value) {
+      const res: any = await request.get(`/erp/sale/outbound/${shipment.id}`)
+      const detail = res?.data || res || {}
+      const items: any[] = Array.isArray(detail.items) ? detail.items : []
+
+      // key = 发货单 + 箱号：不同发货单允许出现相同箱号，不能合并
+      const groups = new Map<string, {
+        row: BoxLabelRow
+        names: Set<string>
+        codes: Set<string>
+        lines: string[]
+      }>()
+
+      for (const item of items) {
+        const boxNo = String(item.boxNo ?? item.packageNo ?? '').trim()
+        if (!boxNo) {
+          skippedLines++
+          continue
+        }
+        const key = `${shipment.id}::${boxNo}`
+        let group = groups.get(key)
+        if (!group) {
+          group = {
+            row: {
+              boxNo,
+              productName: '',
+              productCode: '',
+              quantity: 0,
+              shipmentNo: detail.shipmentNo || shipment.shipmentNo || '',
+              orderNo: detail.orderNo || shipment.orderNo || '',
+              customerName: detail.customerName || shipment.customerName || '',
+              warehouseName: detail.warehouseName || shipment.warehouseName || '',
+              itemCount: 0,
+              itemsText: '',
+            },
+            names: new Set<string>(),
+            codes: new Set<string>(),
+            lines: [],
+          }
+          groups.set(key, group)
+        }
+        const qty = Number(item.quantity) || 0
+        group.row.quantity += qty
+        group.row.itemCount += 1
+        if (item.productName) group.names.add(String(item.productName))
+        if (item.productCode) group.codes.add(String(item.productCode))
+        group.lines.push(`${item.productName || item.productCode || '商品'} × ${qty}`)
+      }
+
+      for (const group of groups.values()) {
+        labels.push({
+          ...group.row,
+          productName: Array.from(group.names).join('、'),
+          productCode: Array.from(group.codes).join('、'),
+          itemsText: group.lines.join('；'),
+        })
+      }
+    }
+
+    if (!labels.length) {
+      message.warning('所选发货单的出库明细均未维护箱号（boxNo），无法打印箱号标签')
+      return
+    }
+    if (skippedLines > 0) {
+      message.info(`已跳过 ${skippedLines} 条未维护箱号的出库明细`)
+    }
+    boxLabelRows.value = labels
+    boxLabelPrintRef.value?.open?.(labels)
+  } catch (e: any) {
+    message.error('读取箱号数据失败：' + (e?.message || '未知错误'))
+  } finally {
+    boxLabelLoading.value = false
+  }
 }
 
 const handleKeydown = (e: KeyboardEvent) => {

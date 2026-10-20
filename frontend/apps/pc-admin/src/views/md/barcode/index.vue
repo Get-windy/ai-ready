@@ -34,12 +34,22 @@
             >
               <PrinterOutlined /> 打印(F8)
             </a-button>
+            <!-- 标签打印：走打印模板（BARCODE 场景），支持多端本地打印与远程打印链 -->
             <a-button
               size="small"
-              @click="handleBarcodePrint"
+              @click="handleLabelPrint"
             >
-              <BarcodeOutlined /> 条码打印
+              <TagsOutlined /> 标签打印
             </a-button>
+            <!-- 旧入口：内置 Code128 标签，不走打印模板；按用户要求保留，仅标记为旧版 -->
+            <a-tooltip title="旧版内置条码标签（不走打印模板）；新打印请用「标签打印」">
+              <a-button
+                size="small"
+                @click="handleBarcodePrint"
+              >
+                <BarcodeOutlined /> 条码打印
+              </a-button>
+            </a-tooltip>
             <a-button
               size="small"
               @click="handleExport"
@@ -263,6 +273,16 @@
         </template>
       </a-modal>
 
+      <!-- 标签打印：BARCODE 场景（商品条码标签，模板由「打印模板」维护） -->
+      <LabelPrintDialog
+        ref="labelPrintRef"
+        page-code="md:barcode"
+        scene="BARCODE"
+        title="商品条码标签"
+        document-type="BARCODE_PRODUCT"
+        :rows="selectedRows"
+      />
+
       <!-- 打印(F8)：统一打印弹窗 -->
       <PrintDialog
         ref="printDialogRef"
@@ -282,6 +302,7 @@ import {
   PrinterOutlined,
   DownloadOutlined,
   BarcodeOutlined,
+  TagsOutlined,
 } from '@ant-design/icons-vue'
 import dayjs from 'dayjs'
 import PageContainer from '@/components/PageContainer/PageContainer.vue'
@@ -291,6 +312,7 @@ import BillDetailTable from '@/components/BillFormPage/BillDetailTable/index.vue
 import type { DetailColumnConfig } from '@/components/BillFormPage/BillDetailTable/types'
 import StandardPagination from '@/components/Pagination/Pagination.vue'
 import PrintDialog from '@/components/PrintDialog/index.vue'
+import LabelPrintDialog from '@/components/LabelPrintDialog/index.vue'
 import { productBarcodeApi, productCategoryApi } from '@/api/erp/product'
 import type { ProductBarcodeRow } from '@/api/erp/product'
 import { encodeCode128B } from '@/utils/barcode'
@@ -585,7 +607,30 @@ function handlePrint() {
   printDialogRef.value?.open?.()
 }
 
-// ── 条码打印（标签打印，不走报表模板引擎） ──
+// ── 标签打印（BARCODE 场景，走打印模板/打印链） ──
+// 与下面旧版「条码打印」的区别：这里用模板引擎渲染，支持标签纸尺寸、多行排版、
+// 远程打印链（多客户端），并且模板可在「设置 → 打印管理 → 打印模板」按租户统一维护。
+const labelPrintRef = ref<any>(null)
+
+function handleLabelPrint() {
+  const rows = selectedRows.value.filter(row => !!row.barcode)
+  if (selectedRows.value.length === 0) {
+    message.warning('请先勾选需要打印标签的商品行')
+    return
+  }
+  if (rows.length === 0) {
+    message.warning('所选行均未设置条码，无法打印条码标签')
+    return
+  }
+  if (rows.length < selectedRows.value.length) {
+    message.warning(`已跳过 ${selectedRows.value.length - rows.length} 行未设置条码的商品`)
+  }
+  labelPrintRef.value?.open?.(rows)
+}
+
+// ── 旧版条码打印（内置 Code128 标签，不走报表模板引擎） ──
+// 保留用户仍在用的能力：这条与上面的「打印(F8)」是两种东西——那是结果集报表，
+// 这是内置 Code128 矢量条码标签。新入口「标签打印」由打印模板接管，旧入口仅作兼容保留。
 // 这条与上面的「打印(F8)」是两种东西：那是**结果集报表**（PrintDialog + 模板引擎），
 // 这是**条码标签**——Code128 矢量条码 + 标签纸尺寸 + 每行份数，模板引擎画不了矢量条码，故保留独立实现。
 const barcodePrintVisible = ref(false)

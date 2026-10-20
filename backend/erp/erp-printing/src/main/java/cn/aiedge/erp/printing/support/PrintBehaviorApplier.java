@@ -25,6 +25,9 @@ import java.util.regex.Pattern;
  *       单价列按 {@code priceDecimal} 定长格式化；<b>金额类字段永不格式化</b>（另有一套口径）。</li>
  *   <li><b>打印内容</b> —— 明细行注入 {@code batchEffectiveText}（拼接口径见
  *       {@link PrintContentOptions}），顶层注入 {@code printContentText} 供表头引用。</li>
+ *   <li><b>汇总开关</b> —— 只负责把 {@code attrSummaryPrint}/{@code batchSummaryPrint}
+ *       翻译成汇总模式（见 {@link #summaryMode(SetPrintConfig)}）；真正的分组求和在
+ *       {@link PrintSummaryApplier} 里做。</li>
  * </ul>
  *
  * <p>⚠️ 原地加工传入的对象。调用方传进来的必须是**本次请求新装配**的打印数据
@@ -62,6 +65,25 @@ public final class PrintBehaviorApplier {
             "qty", List.of("qty", "quantity", "billQty", "outQty", "inQty", "数量"));
 
     private PrintBehaviorApplier() {
+    }
+
+    /**
+     * 打印设置里的两个汇总开关 → 汇总模式。
+     *
+     * <p>两项同时开启时按「属性商品汇总」优先（与设置页从上到下的顺序一致）；
+     * 都不开返回 {@link PrintSummaryApplier.Mode#NONE}。</p>
+     */
+    public static PrintSummaryApplier.Mode summaryMode(SetPrintConfig cfg) {
+        if (cfg == null) {
+            return PrintSummaryApplier.Mode.NONE;
+        }
+        if (isOn(cfg.getAttrSummaryPrint())) {
+            return PrintSummaryApplier.Mode.PRODUCT_ATTR;
+        }
+        if (isOn(cfg.getBatchSummaryPrint())) {
+            return PrintSummaryApplier.Mode.BATCH_EXPIRY;
+        }
+        return PrintSummaryApplier.Mode.NONE;
     }
 
     /**

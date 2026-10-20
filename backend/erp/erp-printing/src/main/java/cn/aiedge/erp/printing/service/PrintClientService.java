@@ -1,9 +1,12 @@
 package cn.aiedge.erp.printing.service;
 
+import cn.aiedge.erp.printing.dto.v2.PrintClientPrinterVO;
 import cn.aiedge.erp.printing.dto.v2.PrintClientRegisterRequest;
 import cn.aiedge.erp.printing.dto.v2.PrintClientVO;
 import cn.aiedge.erp.printing.entity.v2.SysPrintClient;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
+
+import java.util.List;
 
 public interface PrintClientService {
 
@@ -23,8 +26,14 @@ public interface PrintClientService {
 
     void updateStatus(Long clientId, String status, Long tenantId);
 
+    /**
+     * 处理心跳：刷新在线状态，并落库客户端上报的打印机列表。
+     *
+     * @param printers 打印机列表，可空（空表示保持原值，避免老客户端把列表清空）
+     */
     void processHeartbeat(Long clientId, String authKey, String clientVersion,
-                          String defaultPrinter, String clientIp);
+                          String defaultPrinter, List<PrintClientPrinterVO> printers,
+                          String clientIp);
 
     /**
      * 根据机器标识查找客户端

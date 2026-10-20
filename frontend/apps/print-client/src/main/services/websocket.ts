@@ -1,6 +1,7 @@
 import { app, BrowserWindow, ipcMain } from 'electron'
 import WebSocket from 'ws'
 import Store from 'electron-store'
+import axios from 'axios'
 
 interface WebSocketConfig {
   serverUrl: string
@@ -68,6 +69,9 @@ class WebSocketService {
           },
           timestamp: Date.now()
         })
+
+        // 连上后立即走 REST 上报一次打印机列表（WS 心跳等 30s 一轮，避免抢跑）
+        void this.reportStartupPrinters()
       })
 
       this.ws.on('message', (data: WebSocket.Data) => {
@@ -135,13 +139,144 @@ class WebSocketService {
   private startHeartbeat(): void {
     this.heartbeatInterval = setInterval(() => {
       if (this.ws && this.isConnected) {
-        this.send({
-          type: 'HEALTH_CHECK',
-          payload: { clientId: this.getClientId() },
-          timestamp: Date.now()
-        })
+        void this.reportHeartbeat()
       }
     }, 30000)
+  }
+
+  /**
+   * 心跳：把本机打印机列表同时上报给 WebSocket 与服务端 REST 心跳接口。
+   *
+   * 服务端没有常驻 WS 服务时（或 WS 只做任务推送），REST 心跳才是落库入口；
+   * 两条通道都带 printers，服务端按同一结构解析。
+   */
+  private async reportHeartbeat(): Promise<void> {
+    const printers = await this.collectPrinters()
+
+    if (this.ws && this.isConnected) {
+      this.send({
+        type: 'HEALTH_CHECK',
+        payload: {
+          clientId: this.getClientId(),
+          defaultPrinter: printers.find(p => p.isDefault)?.name || null,
+          printers
+        },
+        timestamp: Date.now()
+      })
+    }
+
+    await this.postHeartbeat(printers)
+  }
+
+  /** 连接建立时只走 REST 上报，不额外发 WS 心跳。 */
+  private async reportStartupPrinters(): Promise<void> {
+    const printers = await this.collectPrinters()
+    await this.postHeartbeat(printers)
+  }
+
+  /** 读取本机打印机并压成上报结构；失败时返回空数组。 */
+  private async collectPrinters(): Promise<Array<{
+    name: string
+    displayName: string
+    isDefault: boolean
+    status: string
+  }>> {
+    try {
+      // 延迟加载：避免仅使用 WebSocket 时也实例化打印服务（并注册其 IPC）
+      const { default: PrinterService } = await import('./printer')
+      const list = await PrinterService.getPrinters()
+      return list.map(printer => ({
+        name: printer.name,
+        displayName: printer.displayName || printer.name,
+        isDefault: !!printer.isDefault,
+        status: printer.status
+      }))
+    } catch (error: any) {
+      console.warn('[WebSocket] 读取本机打印机失败:', error?.message || error)
+      return []
+    }
+  }
+
+  /** REST 心跳：clientId/authKey 来自登录时保存的客户端凭据。 */
+  private async postHeartbeat(printers: Array<{
+    name: string
+    displayName: string
+    isDefault: boolean
+    status: string
+  }>): Promise<void> {
+    const clientId = this.store.get('auth.clientId') as number | undefined
+    const authKey = this.store.get('auth.authKey') as string | undefined
+    if (!clientId || !authKey) return
+
+    try {
+      await axios.post(`${this.getServerBaseUrl()}/api/v2/print/client/heartbeat`, {
+        clientId,
+        authKey,
+        clientVersion: app.getVersion(),
+        defaultPrinter: printers.find(p => p.isDefault)?.name || null,
+        printers
+      }, { timeout: 10000 })
+    } catch (error: any) {
+      // 心跳失败不打断打印主流程，下一轮再报
+      console.warn('[WebSocket] REST 心跳上报失败:', error?.message || error)
+    }
+  }
+
+  /** ws(s)://host[:port]/ws/print → http(s)://host[:port] */
+  private getServerBaseUrl(): string {
+    const raw = (this.store.get('serverUrl') as string)
+      || (this.store.get('websocket.serverUrl') as string)
+      || 'ws://localhost:5655/ws/print'
+    const httpUrl = raw.replace(/^wss:/i, 'https:').replace(/^ws:/i, 'http:')
+    return httpUrl.replace(/\/ws(\/.*)?$/i, '').replace(/\/+$/, '')
+  }
+
+  /**
+   * 任务终态回报（HTTP）：
+   * COMPLETED / FAILED，附带实际打印机与错误信息，服务端据此更新任务状态。
+   */
+  public async reportTaskStatus(
+    taskId: number | undefined,
+    status: 'COMPLETED' | 'FAILED',
+    printerName?: string,
+    errorMessage?: string
+  ): Promise<void> {
+    if (!taskId) return
+
+    // WS 通道尽力而为（若服务端有 WS 网关可直接收）
+    this.send({
+      type: 'TASK_STATUS_UPDATE',
+      payload: {
+        taskId,
+        status,
+        printerName: printerName || null,
+        errorMessage: errorMessage || null,
+        clientId: this.getClientId()
+      },
+      timestamp: Date.now()
+    })
+
+    const clientId = this.store.get('auth.clientId') as number | undefined
+    const authKey = this.store.get('auth.authKey') as string | undefined
+    if (!clientId || !authKey) return
+
+    try {
+      await axios.put(
+        `${this.getServerBaseUrl()}/api/v2/print/client/tasks/status`,
+        {
+          taskId,
+          status,
+          errorMessage: errorMessage || null,
+          printerName: printerName || null
+        },
+        {
+          params: { clientId, authKey },
+          timeout: 10000
+        }
+      )
+    } catch (error: any) {
+      console.warn('[WebSocket] 任务状态上报失败:', error?.message || error)
+    }
   }
 
   private stopHeartbeat(): void {

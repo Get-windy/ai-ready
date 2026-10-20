@@ -34,12 +34,22 @@
             >
               <PrinterOutlined /> 打印(F8)
             </a-button>
+            <!-- 标签打印：LOCATION_BARCODE 场景（货位码标签，走打印模板/打印链） -->
             <a-button
               size="small"
-              @click="handleBarcodePrint"
+              @click="handleLabelPrint"
             >
-              <BarcodeOutlined /> 条码打印
+              <TagsOutlined /> 标签打印
             </a-button>
+            <!-- 旧入口：内置条码标签，不走打印模板；按用户要求保留 -->
+            <a-tooltip title="旧版内置条码标签（不走打印模板）；新打印请用「标签打印」">
+              <a-button
+                size="small"
+                @click="handleBarcodePrint"
+              >
+                <BarcodeOutlined /> 条码打印
+              </a-button>
+            </a-tooltip>
             <a-button
               size="small"
               @click="handleExport"
@@ -359,6 +369,16 @@
         </template>
       </a-modal>
 
+      <!-- 标签打印：LOCATION_BARCODE 场景（货位码标签） -->
+      <LabelPrintDialog
+        ref="labelPrintRef"
+        page-code="md:location"
+        scene="LOCATION_BARCODE"
+        title="货位码标签"
+        document-type="LOCATION_BARCODE"
+        :rows="selectedRows"
+      />
+
       <!-- 打印(F8)：统一打印弹窗 -->
       <PrintDialog
         ref="printDialogRef"
@@ -378,6 +398,7 @@ import {
   DownloadOutlined,
   BarcodeOutlined,
   DownOutlined,
+  TagsOutlined,
 } from '@ant-design/icons-vue'
 import dayjs from 'dayjs'
 import PageContainer from '@/components/PageContainer/PageContainer.vue'
@@ -387,6 +408,7 @@ import BillDetailTable from '@/components/BillFormPage/BillDetailTable/index.vue
 import type { DetailColumnConfig } from '@/components/BillFormPage/BillDetailTable/types'
 import StandardPagination from '@/components/Pagination/Pagination.vue'
 import PrintDialog from '@/components/PrintDialog/index.vue'
+import LabelPrintDialog from '@/components/LabelPrintDialog/index.vue'
 import { productLocationApi, productCategoryApi } from '@/api/erp/product'
 import type { ProductLocationRow } from '@/api/erp/product'
 import { optionsApi } from '@/api/options'
@@ -871,7 +893,34 @@ function handlePrint() {
   printDialogRef.value?.open?.()
 }
 
-// ── 条码打印（标签打印，不走报表模板引擎） ──
+// ── 标签打印（LOCATION_BARCODE 场景，走打印模板/打印链） ──
+// 本页行是「商品-推荐货位」：同一货位可能被多行引用。这里按货位编码去重，
+// 避免给同一个货位打出一叠重复标签；模板字段取 locationCode/warehouseName（area/zone 有则带出）。
+const labelPrintRef = ref<any>(null)
+
+function handleLabelPrint() {
+  const targets = selectedRows.value.filter(row => !!row.locationCode)
+  if (selectedRows.value.length === 0) {
+    message.warning('请先勾选需要打印货位码的商品行')
+    return
+  }
+  if (targets.length === 0) {
+    message.warning('所选商品均未设置货位，无法打印货位码')
+    return
+  }
+
+  const unique = new Map<string, ProductLocationRow>()
+  for (const row of targets) {
+    const key = `${row.warehouseId || ''}::${row.locationCode}`
+    if (!unique.has(key)) unique.set(key, row)
+  }
+  if (unique.size < targets.length) {
+    message.info(`已按货位去重：${targets.length} 行 → ${unique.size} 个货位`)
+  }
+  labelPrintRef.value?.open?.(Array.from(unique.values()))
+}
+
+// ── 旧版条码打印（内置标签，不走报表模板引擎） ──
 // 这条与上面的「打印(F8)」是两种东西：那是**结果集报表**（PrintDialog + 模板引擎），
 // 这是**条码标签**——Code128 矢量条码 + 标签纸尺寸 + 每行份数，模板引擎画不了矢量条码，故保留独立实现。
 const barcodePrintVisible = ref(false)

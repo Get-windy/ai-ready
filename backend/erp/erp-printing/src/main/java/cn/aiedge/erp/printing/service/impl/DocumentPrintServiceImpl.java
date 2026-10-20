@@ -11,7 +11,11 @@ import cn.aiedge.erp.printing.service.PrintConfigService;
 import cn.aiedge.erp.printing.spi.PrintDataProvider;
 import cn.aiedge.erp.printing.spi.PrintDataProviderRegistry;
 import cn.aiedge.erp.printing.support.PrintBehaviorApplier;
+import cn.aiedge.erp.printing.support.PrintSummaryApplier;
+import cn.aiedge.erp.printing.support.PrintTemplateOptions;
+import cn.aiedge.erp.printing.support.PrintTemplateScene;
 import cn.aiedge.erp.printing.support.PrintTenantSupport;
+import cn.aiedge.erp.printing.support.TemplateRouting;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import lombok.RequiredArgsConstructor;
@@ -19,10 +23,13 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 /**
  * 单据打印实现：装配器取数 → 解析模板 → 渲染 HTML。
@@ -34,6 +41,17 @@ public class DocumentPrintServiceImpl implements DocumentPrintService {
 
     /** 模板只有发布态才对打印可见；草稿是设计器里的半成品 */
     private static final String STATUS_PUBLISHED = "PUBLISHED";
+
+    /** 多联合并时从引擎产出的整页 HTML 里取 head 前缀与 body 内容 */
+    private static final Pattern HTML_DOC = Pattern.compile(
+            "^(.*?<body[^>]*>)(.*)</body>\\s*</html>\\s*$", Pattern.CASE_INSENSITIVE | Pattern.DOTALL);
+
+    /** 「默认 > 最近更新」：库查询已排过一次，这里再排一次，避免调用方换实现后语义漂移 */
+    private static final Comparator<SysPrintTemplate> TEMPLATE_PRIORITY =
+            Comparator.comparing((SysPrintTemplate template) -> Boolean.TRUE.equals(template.getIsDefault()))
+                    .reversed()
+                    .thenComparing(SysPrintTemplate::getUpdatedAt,
+                            Comparator.nullsLast(Comparator.reverseOrder()));
 
     private final PrintDataProviderRegistry providerRegistry;
     private final SysPrintTemplateMapper templateMapper;
@@ -52,10 +70,11 @@ public class DocumentPrintServiceImpl implements DocumentPrintService {
     }
 
     @Override
-    public List<SysPrintTemplate> listPublished(String pageCode) {
+    public List<SysPrintTemplate> listPublished(String pageCode, String scene) {
         LambdaQueryWrapper<SysPrintTemplate> wrapper = new LambdaQueryWrapper<>();
         wrapper.eq(SysPrintTemplate::getTenantId, PrintTenantSupport.currentTenantId())
                 .eq(SysPrintTemplate::getPageCode, pageCode)
+                .eq(SysPrintTemplate::getScene, PrintTemplateScene.normalizeScene(scene))
                 .eq(SysPrintTemplate::getStatus, STATUS_PUBLISHED)
                 .orderByDesc(SysPrintTemplate::getIsDefault)
                 .orderByDesc(SysPrintTemplate::getUpdatedAt);
@@ -137,16 +156,23 @@ public class DocumentPrintServiceImpl implements DocumentPrintService {
             throw BusinessException.notFound("单据不存在或没有可打印内容：" + pageCode + " #" + documentId);
         }
 
-        // 「打印设置」（小数位数 / 打印内容）必须在服务端生效：
-        // 数据是服务端装配的，前端那份 applyPrintBehavior 拿不到它。
         Long tenantId = PrintTenantSupport.currentTenantId();
         SetPrintConfig config = printConfigService.getOrCreate(tenantId, PrintTenantSupport.currentUserId());
+
+        // 条件路由必须用装配后的真实数据求值；指定 templateId 时跳过路由（调用方说了算）
+        List<SysPrintTemplate> published = listPublished(pageCode);
+        ResolvedTemplate resolved = resolveTemplate(published, templateId, pageCode, data);
+        SysPrintTemplate template = resolved.template;
+        PrintTemplateOptions options = resolved.options;
+
+        // 先汇总再套打印设置：设置里的定长小数与批次效期文本要作用在汇总后的行上
+        applySummary(data, options, config);
         PrintBehaviorApplier.apply(data, config);
 
-        List<SysPrintTemplate> published = listPublished(pageCode);
-        SysPrintTemplate template = pickTemplate(published, templateId, pageCode);
-
-        String html = formatEngine.renderToHtml(template.getTemplateJson(), toJson(data));
+        List<PrintTemplateOptions.CopySpec> copies = options.getCopies();
+        String html = copies.isEmpty()
+                ? formatEngine.renderToHtml(template.getTemplateJson(), toJson(data))
+                : renderCopies(template, copies, data);
 
         DocumentPrintResult result = new DocumentPrintResult();
         result.setHtml(html);
@@ -157,15 +183,127 @@ public class DocumentPrintServiceImpl implements DocumentPrintService {
         result.setPaperHeight(template.getPaperHeight());
         result.setDefaultTemplateId(defaultTemplateId(published));
         result.setDocumentNo(provider.documentNo(documentId));
+        if (!copies.isEmpty()) {
+            result.setCopies(copies.stream()
+                    .map(PrintTemplateOptions.CopySpec::displayName)
+                    .toList());
+        }
         return result;
+    }
+
+    /**
+     * 汇总明细：模板的 {@code summarize.mode} 优先于打印设置里的两个开关。
+     *
+     * <p>汇总结果同时写入 {@code summaryItems} 并替换 {@code items}：
+     * 老模板继续用 {@code items} 也能看到汇总行，新模板想同时呈现原始/汇总可引用
+     * {@code summaryItems}。没有汇总需求时不动 {@code items}，保持既有打印结果。</p>
+     */
+    private void applySummary(Map<String, Object> data, PrintTemplateOptions options, SetPrintConfig config) {
+        PrintSummaryApplier.Mode mode = resolveSummaryMode(options, config);
+        if (mode == PrintSummaryApplier.Mode.NONE) {
+            return;
+        }
+        Object raw = data.get("items");
+        if (!(raw instanceof List<?> list)) {
+            log.warn("模板要求汇总打印（{}），但打印数据里没有 items 列表，已跳过", mode);
+            return;
+        }
+        List<Map<String, Object>> items = new ArrayList<>(list.size());
+        for (Object element : list) {
+            if (!(element instanceof Map<?, ?> row)) {
+                log.warn("打印明细里存在非对象行，已跳过汇总");
+                return;
+            }
+            @SuppressWarnings("unchecked")
+            Map<String, Object> typed = (Map<String, Object>) row;
+            items.add(typed);
+        }
+
+        List<Map<String, Object>> summarized = PrintSummaryApplier.summarize(items, mode);
+        data.put("summaryItems", summarized);
+        data.put("items", summarized);
+    }
+
+    private PrintSummaryApplier.Mode resolveSummaryMode(PrintTemplateOptions options, SetPrintConfig config) {
+        String templateMode = options.getSummarizeMode();
+        // 模板显式写了 mode（含 NONE）就以模板为准，不能再被租户开关覆盖
+        if (templateMode != null) {
+            return PrintSummaryApplier.parseMode(templateMode);
+        }
+        return PrintBehaviorApplier.summaryMode(config);
+    }
+
+    /**
+     * 多联渲染：每联使用同一模板，仅注入 {@code copyName}/{@code copyLabel}；
+     * 联间用 {@code page-break-after: always} 分页，最后一联不加。
+     */
+    private String renderCopies(SysPrintTemplate template,
+                                List<PrintTemplateOptions.CopySpec> copies,
+                                Map<String, Object> data) {
+        List<String> documents = new ArrayList<>(copies.size());
+        for (int index = 0; index < copies.size(); index++) {
+            PrintTemplateOptions.CopySpec copy = copies.get(index);
+            Map<String, Object> copyData = new LinkedHashMap<>(data);
+
+            String label = copy.getLabel() != null ? copy.getLabel() : copy.getName();
+            String name = copy.getName() != null ? copy.getName() : label;
+            if (name == null || name.isBlank()) {
+                name = "第" + (index + 1) + "联";
+            }
+            if (label == null || label.isBlank()) {
+                label = name;
+            }
+            copyData.put("copyName", name);
+            copyData.put("copyLabel", label);
+
+            documents.add(formatEngine.renderToHtml(template.getTemplateJson(), toJson(copyData)));
+        }
+        return combineDocuments(documents);
+    }
+
+    /**
+     * 把多份整页 HTML 合并成一份：保留首份的 head/body 标签，其余只取 body 内容。
+     * 引擎每次都会输出完整文档，直接首尾相接会得到嵌套 html，浏览器行为不可靠。
+     */
+    private String combineDocuments(List<String> documents) {
+        if (documents.size() == 1) {
+            return documents.get(0);
+        }
+
+        List<String> bodies = new ArrayList<>(documents.size());
+        String prefix = null;
+        for (String document : documents) {
+            Matcher matcher = HTML_DOC.matcher(document);
+            if (!matcher.matches()) {
+                log.warn("多联打印：渲染结果不是完整 HTML 文档，退化为按顺序拼接");
+                return String.join("<div style=\"page-break-after:always;\"></div>", documents);
+            }
+            if (prefix == null) {
+                prefix = matcher.group(1);
+            }
+            bodies.add(matcher.group(2));
+        }
+
+        StringBuilder html = new StringBuilder(prefix);
+        for (int index = 0; index < bodies.size(); index++) {
+            html.append("<div class=\"print-copy\" style=\"");
+            if (index < bodies.size() - 1) {
+                html.append("page-break-after:always;");
+            }
+            html.append("\">").append(bodies.get(index)).append("</div>");
+        }
+        html.append("</body></html>");
+        return html.toString();
     }
 
     /**
      * 挑模板：
      * ① 调用方指定了 id → 必须命中该页面已发布的模板（防止拿 A 页面的模板打 B 页面的单据）
-     * ② 没指定 → 默认模板（is_default）→ 最近发布的一条
+     * ② 没指定 → 先看条件路由命中（显式命中优先于无条件模板），都未命中才用无条件模板
+     * ③ 没有任何可用模板 → 业务异常
      */
-    private SysPrintTemplate pickTemplate(List<SysPrintTemplate> published, Long templateId, String pageCode) {
+    private ResolvedTemplate resolveTemplate(List<SysPrintTemplate> published, Long templateId,
+                                             String pageCode, Map<String, Object> data) {
         if (published.isEmpty()) {
             throw BusinessException.badRequest("页面「" + pageCode + "」还没有已发布的打印模板，"
                     + "请先在「打印模板」中创建并发布（草稿状态不参与打印）");
@@ -173,13 +311,63 @@ public class DocumentPrintServiceImpl implements DocumentPrintService {
         if (templateId != null) {
             for (SysPrintTemplate candidate : published) {
                 if (templateId.equals(candidate.getTemplateId())) {
-                    return candidate;
+                    return resolved(candidate);
                 }
             }
             throw BusinessException.badRequest("模板 " + templateId + " 不属于页面「" + pageCode
                     + "」或尚未发布");
         }
-        return published.get(0);
+
+        List<ResolvedTemplate> routingHits = new ArrayList<>();
+        List<ResolvedTemplate> unconditional = new ArrayList<>();
+        for (SysPrintTemplate candidate : published) {
+            ResolvedTemplate resolved = resolved(candidate);
+            if (!resolved.options.isRoutingConfigured()) {
+                // 没有 routing 视为无条件命中，但优先级低于显式命中
+                unconditional.add(resolved);
+                continue;
+            }
+            boolean matched;
+            try {
+                matched = TemplateRouting.matches(resolved.options.getRoutingRule(), data);
+            } catch (Exception e) {
+                log.warn("模板 {}（{}）路由求值异常，按不命中处理：{}",
+                        candidate.getTemplateId(), candidate.getTemplateName(), e.getMessage());
+                matched = false;
+            }
+            if (matched) {
+                routingHits.add(resolved);
+            }
+        }
+
+        if (!routingHits.isEmpty()) {
+            routingHits.sort(Comparator.comparing((ResolvedTemplate entry) -> entry.template,
+                    TEMPLATE_PRIORITY));
+            return routingHits.get(0);
+        }
+        if (!unconditional.isEmpty()) {
+            // listPublished 已按「默认 > 最近更新」排序，保持第一条即可
+            return unconditional.get(0);
+        }
+        throw BusinessException.badRequest("页面「" + pageCode + "」的条件模板都不匹配当前单据，"
+                + "请检查模板 routing 条件或补充一个无条件模板");
+    }
+
+    private ResolvedTemplate resolved(SysPrintTemplate template) {
+        return new ResolvedTemplate(template,
+                PrintTemplateOptions.parse(template.getTemplateJson(), objectMapper));
+    }
+
+    /** 模板 + 已解析的顶层选项，避免同一次渲染里重复解析 JSON */
+    private static final class ResolvedTemplate {
+
+        private final SysPrintTemplate template;
+        private final PrintTemplateOptions options;
+
+        private ResolvedTemplate(SysPrintTemplate template, PrintTemplateOptions options) {
+            this.template = template;
+            this.options = options;
+        }
     }
 
     private Long defaultTemplateId(List<SysPrintTemplate> published) {

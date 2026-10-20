@@ -131,12 +131,16 @@ public class FormatEngineImpl implements FormatEngine {
             Map<String, Object> data = objectMapper.readValue(dataJson,
                     new TypeReference<Map<String, Object>>() {});
 
+            // 水印/公章是整页级装饰，价格隐藏只作用于明细单元格 —— 两条渲染路径都要带
+            String overlays = buildOverlays(template);
+            PriceMask priceMask = PriceMask.of(template);
+
             // v1：绝对坐标（freeLayout=true，或模板里只有 components）→ 旧渲染路径
             // v2：分区流式（模板里有 sections）→ 新渲染路径
             if (Boolean.TRUE.equals(template.get("freeLayout")) || !template.containsKey("sections")) {
-                return doRender(template, data);
+                return doRender(template, data, overlays, priceMask);
             }
-            return doRenderSections(template, data);
+            return doRenderSections(template, data, overlays, priceMask);
         } catch (Exception e) {
             log.error("渲染模板 HTML 失败", e);
             return "<html><body><p>渲染错误: " + e.getMessage() + "</p></body></html>";
@@ -144,7 +148,8 @@ public class FormatEngineImpl implements FormatEngine {
     }
 
     @SuppressWarnings("unchecked")
-    private String doRender(Map<String, Object> template, Map<String, Object> data) {
+    private String doRender(Map<String, Object> template, Map<String, Object> data,
+                            String overlays, PriceMask priceMask) {
         // 纸型与边距要在拼样式之前取到：@page 需要纸型
         String paperSize = (String) template.getOrDefault("paperSize", "A4");
         Number paperWidth = (Number) template.get("paperWidth");
@@ -201,15 +206,17 @@ public class FormatEngineImpl implements FormatEngine {
         // 渲染组件
         List<Map<String, Object>> components = (List<Map<String, Object>>) template.getOrDefault("components", new ArrayList<>());
         for (Map<String, Object> comp : components) {
-            html.append(renderComponent(comp, data));
+            html.append(renderComponent(comp, data, priceMask));
         }
 
+        // 水印/公章叠在内容之上；容器本身 position:relative，绝对定位以整张纸为基准
+        html.append(overlays);
         html.append("</div></body></html>");
         return html.toString();
     }
 
     @SuppressWarnings("unchecked")
-    private String renderComponent(Map<String, Object> comp, Map<String, Object> data) {
+    private String renderComponent(Map<String, Object> comp, Map<String, Object> data, PriceMask priceMask) {
         String type = (String) comp.getOrDefault("type", "label");
         Number x = (Number) comp.getOrDefault("x", 0);
         Number y = (Number) comp.getOrDefault("y", 0);
@@ -227,7 +234,7 @@ public class FormatEngineImpl implements FormatEngine {
             case "field":
                 return renderField(comp, field, data, formatConfig, inlineStyle);
             case "table":
-                return renderTable(comp, data, inlineStyle);
+                return renderTable(comp, data, inlineStyle, priceMask);
             case "barcode":
                 return renderBarcode(comp, field, data, inlineStyle);
             case "qrcode":
@@ -265,7 +272,8 @@ public class FormatEngineImpl implements FormatEngine {
     }
 
     @SuppressWarnings("unchecked")
-    private String renderTable(Map<String, Object> comp, Map<String, Object> data, String style) {
+    private String renderTable(Map<String, Object> comp, Map<String, Object> data, String style,
+                               PriceMask priceMask) {
         String field = (String) comp.get("field");
         List<Map<String, Object>> columns = (List<Map<String, Object>>) comp.getOrDefault("columns", new ArrayList<>());
 
@@ -299,6 +307,10 @@ public class FormatEngineImpl implements FormatEngine {
                 String colField = (String) col.get("field");
                 Object cellValue = colField != null ? row.get(colField) : "";
                 String display = cellValue != null ? cellValue.toString() : "";
+                // 价格隐藏只替换明细单元格，列定义/合计逻辑不动（合计仍按原值算）
+                if (priceMask.matches(colField, str(col.get("header"), ""))) {
+                    display = priceMask.replacement();
+                }
                 table.append("<td>").append(escapeHtml(display)).append("</td>");
             }
             table.append("</tr>");
@@ -425,7 +437,8 @@ public class FormatEngineImpl implements FormatEngine {
      *   pageHeader(每页) → docHeader(仅首页) → items(本页明细 + 末页合计) → summary(仅末页) → pageFooter(每页)
      */
     @SuppressWarnings("unchecked")
-    private String doRenderSections(Map<String, Object> template, Map<String, Object> data) {
+    private String doRenderSections(Map<String, Object> template, Map<String, Object> data,
+                                    String overlays, PriceMask priceMask) {
         Map<String, Object> sections = (Map<String, Object>) template.getOrDefault("sections", new HashMap<>());
 
         // ── 纸张与页边距 ──
@@ -517,7 +530,7 @@ public class FormatEngineImpl implements FormatEngine {
             }
             if (renderTable) {
                 html.append(renderItemsTable(itemsCfg, resolveColumns(itemsCfg, data),
-                        pages.get(p), allRows, last));
+                        pages.get(p), allRows, last, priceMask));
             }
             if (summaryCfg != null && !summaryCfg.isEmpty() && last) {
                 html.append(renderFieldGrid(summaryCfg, data));
@@ -525,6 +538,8 @@ public class FormatEngineImpl implements FormatEngine {
             if (footerCfg != null && !footerCfg.isEmpty() && (first || footerRepeat)) {
                 html.append(renderPageFooter(footerCfg, data, p + 1, totalPages));
             }
+            // 水印/公章逐页叠加：每页是独立的固定纸高容器，绝对定位不会跨页漂移
+            html.append(overlays);
             html.append("</div>");
         }
 
@@ -674,7 +689,8 @@ public class FormatEngineImpl implements FormatEngine {
     @SuppressWarnings("unchecked")
     private String renderItemsTable(Map<String, Object> cfg, List<Map<String, Object>> columns,
                                     List<Map<String, Object>> rows,
-                                    List<Map<String, Object>> allRows, boolean showTotal) {
+                                    List<Map<String, Object>> allRows, boolean showTotal,
+                                    PriceMask priceMask) {
         if (columns.isEmpty()) {
             return "";
         }
@@ -715,6 +731,10 @@ public class FormatEngineImpl implements FormatEngine {
             for (Map<String, Object> col : columns) {
                 String field = str(col.get("field"), "");
                 String v = blank ? "" : cellValue(col, row);
+                // 只遮明细单元格；tfoot 合计走 sumOf(allRows) 的原值，不受影响
+                if (!blank && priceMask.matches(field, str(col.get("header"), ""))) {
+                    v = priceMask.replacement();
+                }
                 sb.append("<td style=\"").append(bd).append("padding:3px 5px;text-align:")
                         .append(alignOf(col)).append("\">")
                         .append(v.isEmpty() ? "&nbsp;" : escapeHtml(v)).append("</td>");
@@ -1100,6 +1120,196 @@ public class FormatEngineImpl implements FormatEngine {
     private Map<String, Object> styleOf(Map<String, Object> item) {
         Object st = item.get("style");
         return st instanceof Map ? (Map<String, Object>) st : new HashMap<>();
+    }
+
+    // ══════════════════════════════════════════════════════════════════════
+    // 水印 / 公章 / 价格隐藏
+    //
+    // 三者都是模板顶层的可选配置：
+    //   watermark          {text,image,opacity,angle,fontSize,color,repeat}
+    //   stamp              {src,x,y,w,h,opacity}（x/y/w/h 单位 mm）
+    //   hidePrices / priceVisibility(HIDE|MASK)
+    //
+    // 实现约束：
+    //   · 叠加层一律 pointer-events:none，不能挡住打印弹窗的交互；
+    //   · 位置用 absolute + 百分比/毫米，两种渲染路径（自由布局 / 分区流式）都能用；
+    //   · 价格隐藏只改明细单元格显示值，合计（tfoot 的 agg:sum）仍按原始数据计算。
+    // ══════════════════════════════════════════════════════════════════════
+
+    /** 叠加层 HTML。没有配置时返回空串，输出与改动前完全一致。 */
+    @SuppressWarnings("unchecked")
+    private String buildOverlays(Map<String, Object> template) {
+        StringBuilder sb = new StringBuilder();
+        Object watermark = template.get("watermark");
+        if (watermark instanceof Map) {
+            sb.append(buildWatermark((Map<String, Object>) watermark));
+        }
+        Object stamp = template.get("stamp");
+        if (stamp instanceof Map) {
+            sb.append(buildStamp((Map<String, Object>) stamp));
+        }
+        return sb.toString();
+    }
+
+    /**
+     * 水印层：图片铺底 + 文字平铺。repeat=false 时只放正中一个。
+     *
+     * <p>用重复的绝对定位 span 而不是 CSS background 文字，是因为最终打印环境
+     * （浏览器 / wkhtmltopdf）对 CSS transform、background-clip 的支持参差；
+     * 定位 + rotate 的兼容性最好。</p>
+     */
+    private String buildWatermark(Map<String, Object> cfg) {
+        String text = str(cfg.get("text"), "");
+        String image = sanitizeImageUrl(str(cfg.get("image"), ""));
+        if (text.isEmpty() && image.isEmpty()) {
+            return "";
+        }
+        double opacity = clamp(numOf(cfg.get("opacity"), 0.08), 0, 1);
+        double angle = clamp(numOf(cfg.get("angle"), -30), -180, 180);
+        double fontSize = clamp(numOf(cfg.get("fontSize"), 40), 6, 300);
+        String color = safeColor(str(cfg.get("color"), "#999"));
+        boolean repeat = !Boolean.FALSE.equals(cfg.get("repeat"));
+
+        StringBuilder sb = new StringBuilder();
+        sb.append("<div class=\"print-watermark-layer\" aria-hidden=\"true\" style=\"position:absolute;")
+                .append("left:0;top:0;width:100%;height:100%;pointer-events:none;")
+                .append("overflow:hidden;z-index:9998;\">");
+
+        if (!image.isEmpty()) {
+            sb.append("<div style=\"position:absolute;left:0;top:0;width:100%;height:100%;opacity:")
+                    .append(fmt(opacity)).append(";background-image:url('")
+                    .append(escapeHtml(image)).append("');background-repeat:")
+                    .append(repeat ? "repeat" : "no-repeat")
+                    .append(";background-position:center;background-size:")
+                    .append(repeat ? "auto" : "contain").append(";\"></div>");
+        }
+
+        if (!text.isEmpty()) {
+            int cols = repeat ? 3 : 1;
+            int rows = repeat ? 5 : 1;
+            for (int r = 0; r < rows; r++) {
+                for (int c = 0; c < cols; c++) {
+                    double cx = (c + 0.5) * 100.0 / cols;
+                    double cy = (r + 0.5) * 100.0 / rows;
+                    sb.append("<div class=\"print-watermark-text\" style=\"position:absolute;left:")
+                            .append(fmt(cx)).append("%;top:").append(fmt(cy))
+                            .append("%;transform:translate(-50%,-50%) rotate(")
+                            .append(fmt(angle)).append("deg);font-size:").append(fmt(fontSize))
+                            .append("px;color:").append(color).append(";opacity:").append(fmt(opacity))
+                            .append(";white-space:nowrap;font-family:'SimHei','Microsoft YaHei',sans-serif;")
+                            .append("\">").append(escapeHtml(text)).append("</div>");
+                }
+            }
+        }
+
+        sb.append("</div>");
+        return sb.toString();
+    }
+
+    /** 公章：mm 绝对定位，尺寸与位置由模板给死；地址不合法时整块忽略。 */
+    private String buildStamp(Map<String, Object> cfg) {
+        String src = sanitizeImageUrl(str(cfg.get("src"), ""));
+        if (src.isEmpty()) {
+            return "";
+        }
+        double x = numOf(cfg.get("x"), 0);
+        double y = numOf(cfg.get("y"), 0);
+        double w = clamp(numOf(cfg.get("w"), 40), 1, 500);
+        double h = clamp(numOf(cfg.get("h"), 40), 1, 500);
+        double opacity = clamp(numOf(cfg.get("opacity"), 1), 0, 1);
+        return "<img class=\"print-stamp\" alt=\"\" src=\"" + escapeHtml(src)
+                + "\" style=\"position:absolute;left:" + fmt(x) + "mm;top:" + fmt(y)
+                + "mm;width:" + fmt(w) + "mm;height:" + fmt(h) + "mm;opacity:" + fmt(opacity)
+                + ";pointer-events:none;z-index:9999;\">";
+    }
+
+    /**
+     * 图片地址白名单：http/https、data:image、站内相对路径。
+     * 其余（javascript:/file: 等）直接丢弃并告警，避免模板变成任意资源加载入口。
+     */
+    private String sanitizeImageUrl(String raw) {
+        if (raw == null) {
+            return "";
+        }
+        String url = raw.trim();
+        if (url.isEmpty()) {
+            return "";
+        }
+        String lower = url.toLowerCase(Locale.ROOT);
+        boolean allowed = lower.startsWith("http://") || lower.startsWith("https://")
+                || lower.startsWith("data:image/") || url.startsWith("/");
+        if (!allowed) {
+            log.warn("打印模板中的图片地址不被支持，已忽略: {}", url);
+            return "";
+        }
+        // 去掉会破坏 style/attr 的字符（不会影响正常的 http/data URI）
+        return url.replaceAll("[\"'<>`\\s]", "");
+    }
+
+    /** 颜色白名单：十六进制、rgb(a)、简单英文色名；其它回落到 #999。 */
+    private String safeColor(String raw) {
+        String color = raw == null ? "" : raw.trim();
+        if (color.matches("#[0-9a-fA-F]{3,8}")
+                || color.matches("rgba?\\([0-9.,%\\s]+\\)")
+                || color.matches("[a-zA-Z]{2,20}")) {
+            return color;
+        }
+        return "#999";
+    }
+
+    private double clamp(double v, double min, double max) {
+        return Math.max(min, Math.min(max, v));
+    }
+
+    /**
+     * 明细价格隐藏策略。
+     *
+     * <p>HIDE → 单元格输出空；MASK → 输出 ***。
+     * 只匹配明细列，且只作用于 tbody；合计行（agg:sum）始终使用原始数据。</p>
+     */
+    private static final class PriceMask {
+
+        private static final java.util.regex.Pattern PRICE_PATTERN =
+                java.util.regex.Pattern.compile("(price|amount|money|单价|金额)",
+                        java.util.regex.Pattern.CASE_INSENSITIVE);
+
+        private enum Mode { NONE, HIDE, MASK }
+
+        private final Mode mode;
+
+        private PriceMask(Mode mode) {
+            this.mode = mode;
+        }
+
+        static PriceMask of(Map<String, Object> template) {
+            Object visibility = template.get("priceVisibility");
+            String modeText = visibility == null ? "" : visibility.toString().trim();
+            if ("MASK".equalsIgnoreCase(modeText)) {
+                return new PriceMask(Mode.MASK);
+            }
+            if ("HIDE".equalsIgnoreCase(modeText)) {
+                return new PriceMask(Mode.HIDE);
+            }
+            Object hide = template.get("hidePrices");
+            if (Boolean.TRUE.equals(hide) || "true".equalsIgnoreCase(String.valueOf(hide))) {
+                return new PriceMask(Mode.HIDE);
+            }
+            return new PriceMask(Mode.NONE);
+        }
+
+        boolean matches(String field, String header) {
+            if (mode == Mode.NONE) {
+                return false;
+            }
+            if (field != null && PRICE_PATTERN.matcher(field).find()) {
+                return true;
+            }
+            return header != null && PRICE_PATTERN.matcher(header).find();
+        }
+
+        String replacement() {
+            return mode == Mode.MASK ? "***" : "";
+        }
     }
 
     private String str(Object v, String fallback) {

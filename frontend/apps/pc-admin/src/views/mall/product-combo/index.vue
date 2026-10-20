@@ -81,6 +81,14 @@
             >
               <PrinterOutlined /> 打印(F8)
             </a-button>
+            <!-- 标签打印：COMBO_BARCODE 场景（套餐条码标签），与结果集打印区分 -->
+            <a-button
+              size="small"
+              :disabled="!selectedRows.length"
+              @click="handleLabelPrint"
+            >
+              <TagsOutlined /> 标签打印
+            </a-button>
             <a-button
               size="small"
               @click="handleExport"
@@ -558,6 +566,17 @@
       page-code="mall-product-combo"
       :print-data="printData"
     />
+
+    <!-- 标签打印：COMBO_BARCODE 场景（套餐条码标签） -->
+    <LabelPrintDialog
+      ref="labelPrintRef"
+      page-code="mall-product-combo"
+      scene="COMBO_BARCODE"
+      title="套餐条码标签"
+      document-type="COMBO_BARCODE"
+      :rows="selectedRows"
+      :document-id="selectedRows.length === 1 ? selectedRows[0].id : null"
+    />
   </ErrorBoundary>
 </template>
 
@@ -572,6 +591,7 @@ import {
   PrinterOutlined,
   DownloadOutlined,
   DeleteOutlined,
+  TagsOutlined,
 } from '@ant-design/icons-vue'
 import ErrorBoundary from '@/components/ErrorBoundary/ErrorBoundary.vue'
 import PageContainer from '@/components/PageContainer/PageContainer.vue'
@@ -581,6 +601,7 @@ import type { DetailColumnConfig } from '@/components/BillFormPage/BillDetailTab
 import StandardPagination from '@/components/Pagination/Pagination.vue'
 import { productKitApi, type ProductKit, type ProductKitItem } from '@/api/erp/mall'
 import PrintDialog from '@/components/PrintDialog/index.vue'
+import LabelPrintDialog from '@/components/LabelPrintDialog/index.vue'
 import { useListPrint } from '@/composables/useListPrint'
 
 defineOptions({ name: 'MallProductCombo' })
@@ -1023,6 +1044,28 @@ function handleExport() {
   a.click()
   window.URL.revokeObjectURL(url)
   message.success('导出成功')
+}
+
+// ── 标签打印：COMBO_BARCODE 场景（套餐编码/名称/条码） ──
+// 套餐条码来自后端 ProductKit.barcode（前端 ProductKit 类型暂未声明，这里按 any 读取）；
+// 未维护条码时不阻断打印，由模板决定只显示编码/名称还是留空。
+const labelPrintRef = ref<any>(null)
+
+function handleLabelPrint() {
+  const rows = selectedRows.value.filter((r: any) => r && !r.__ghost)
+  if (!rows.length) {
+    message.warning('请先勾选需要打印标签的套餐')
+    return
+  }
+  const missingBarcode = rows.filter((r: any) => !r.barcode).length
+  if (missingBarcode > 0) {
+    message.warning(
+      missingBarcode === rows.length
+        ? '所选套餐均未维护套餐条码，标签将只显示套餐编码/名称'
+        : `有 ${missingBarcode} 个套餐未维护条码，对应标签的条码位置会留空`,
+    )
+  }
+  labelPrintRef.value?.open?.(rows)
 }
 
 function handleF8Key(e: KeyboardEvent) {
