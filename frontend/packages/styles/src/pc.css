@@ -92,7 +92,7 @@ body {
 }
 /* 箭头占位收窄：默认与行高等宽（24px），对 220px 面板太占地方 */
 .category-panel .ant-tree .ant-tree-switcher {
-  width: 14px;
+  width: 12px;
   line-height: inherit;
   flex: none;
 }
