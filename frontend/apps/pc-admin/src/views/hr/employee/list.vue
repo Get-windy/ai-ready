@@ -975,11 +975,14 @@ async function loadDeptTree() {
   try {
     const res: any = await departmentApi.getTree()
     const list: any[] = Array.isArray(res) ? res : res?.data || []
-    const mapped = list.map((d: any) => ({
+    // 必须递归映射：后端子节点只有 departmentName，而 a-tree 的 title 字段是
+    // categoryName。只映射第一层会让所有下级节点显示为空白（实测「总经理办公室」下全是无名行）。
+    const mapDeptTree = (nodes: any[]): any[] => (nodes || []).map((d: any) => ({
       id: d.id,
       categoryName: d.departmentName,
-      children: d.children,
+      children: mapDeptTree(d.children),
     }))
+    const mapped = mapDeptTree(list)
     categoryTreeData.value = [{ id: ROOT_DEPT_ID, categoryName: '全部部门', children: mapped }]
     const map: Record<string, string> = {}
     flattenDept(mapped, map)

@@ -519,11 +519,13 @@ async function loadDeptTree() {
   try {
     const res: any = await departmentApi.getTree()
     const list: any[] = Array.isArray(res) ? res : res?.data || []
-    const mapped = list.map((d: any) => ({
+    // 递归映射：子节点同样需要 departmentName → categoryName（否则下级全是空白节点）
+    const mapDeptTree = (nodes: any[]): any[] => (nodes || []).map((d: any) => ({
       id: d.id,
       categoryName: d.departmentName,
-      children: d.children,
+      children: mapDeptTree(d.children),
     }))
+    const mapped = mapDeptTree(list)
     deptNodes.value = mapped
     categoryTreeData.value = [{ id: ROOT_DEPT_ID, categoryName: '全部部门', children: mapped }]
     const map: Record<string, string> = {}
