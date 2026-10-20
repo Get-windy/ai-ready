@@ -491,7 +491,11 @@ function handleDrop(info: any) {
     .map((n: any) => n.id ?? n.key)
     .filter((id: any) => String(id) !== String(dragId))
 
-  if (info.dropToGap) {
+  const isRootTarget = targetNode.__root || String(targetId) === '0'
+  if (isRootTarget) {
+    // 落在逻辑根这一行（行内或上下间隙）：排到一级分类首位
+    ids.unshift(dragId)
+  } else if (info.dropToGap) {
     const targetIndex = ids.findIndex((id: any) => String(id) === String(targetId))
     // dropPosition 是目标在扁平列表里的索引，不是 ±1；用鼠标落在目标行的上半/下半判断插前/插后
     const el = (info?.event?.target as HTMLElement | undefined)?.closest?.('.ant-tree-treenode') as HTMLElement | null
@@ -503,9 +507,6 @@ function handleDrop(info: any) {
       ? ids.length
       : (after ? targetIndex + 1 : targetIndex)
     ids.splice(insertAt, 0, dragId)
-  } else if (targetNode.__root || String(targetId) === '0') {
-    // 拖到逻辑根内部：置顶（追加到末尾通常不是用户想要的）
-    ids.unshift(dragId)
   } else {
     ids.push(dragId)
   }

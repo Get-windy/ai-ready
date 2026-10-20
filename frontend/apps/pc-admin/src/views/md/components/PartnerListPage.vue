@@ -767,15 +767,18 @@ async function onCategoryDrop(info: any) {
   const siblings = findChildrenOf(categoryTree.value, parentId)
   const originalIds = siblings.map((n: any) => n.id)
   const ids = originalIds.filter((id: any) => String(id) !== String(dragId))
-  if (info.dropToGap) {
+  const isRootTarget = targetNode.__root || String(targetId) === '0'
+  if (isRootTarget) {
+    // 落在「全部商品」这一行（行内或上下间隙）：排到一级分类首位。
+    // 之前的判断会走 targetIndex<0 → 插到末尾，表现为「拖到根下面却排到最后」。
+    ids.unshift(dragId)
+  } else if (info.dropToGap) {
+    // 越过谁就是第几名：按鼠标落在目标行上半/下半决定插到它前面还是后面
     const targetIndex = ids.findIndex((id: any) => String(id) === String(targetId))
     const insertAt = targetIndex < 0
       ? ids.length
       : (isDropAfter(info) ? targetIndex + 1 : targetIndex)
     ids.splice(insertAt, 0, dragId)
-  } else if (targetNode.__root || String(targetId) === '0') {
-    // 拖到「全部商品」这一行内部：用户意图是置顶，而不是追加到末尾
-    ids.unshift(dragId)
   } else {
     ids.push(dragId)
   }
