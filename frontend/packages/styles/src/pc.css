@@ -73,6 +73,10 @@ body {
 .ant-tree .ant-tree-indent-unit {
   width: 26px !important;
 }
+/* treenode 是 flex 容器，indent 默认可收缩；不锁死会被内容挤成几像素 */
+.ant-tree .ant-tree-indent {
+  flex-shrink: 0;
+}
 
 /* ── VXE Table：与 AntDV / 设计 token 对齐（PC 大量列表仍用 VXE） ── */
 :root {
