@@ -97,20 +97,15 @@ export function trackPageLoad(): void {
           // 开发态诊断：把每次偏移的来源元素打出来，复现一次即可定位抖动节点。
           // 生产构建里 import.meta.env.DEV 为 false，整段会被摇树移除。
           if (import.meta.env.DEV) {
+            // 输出成纯文本：对象形式在控制台只会显示 sources: Array(5)，还得手动展开
+            const detail = (entry.sources || []).map((s: any) => {
+              const rect = (r: any) => r
+                ? `${Math.round(r.x)},${Math.round(r.y)} ${Math.round(r.width)}x${Math.round(r.height)}`
+                : '-'
+              return `${describeShiftSource(s.node)}  ${rect(s.previousRect)} -> ${rect(s.currentRect)}`
+            })
             console.warn(
-              `[WebVitals] layout-shift +${entry.value.toFixed(4)}（累计 ${clsValue.toFixed(4)}）`,
-              {
-                at: Math.round(entry.startTime),
-                sources: (entry.sources || []).map((s: any) => ({
-                  node: describeShiftSource(s.node),
-                  from: s.previousRect
-                    ? `${Math.round(s.previousRect.x)},${Math.round(s.previousRect.y)} ${Math.round(s.previousRect.width)}x${Math.round(s.previousRect.height)}`
-                    : '-',
-                  to: s.currentRect
-                    ? `${Math.round(s.currentRect.x)},${Math.round(s.currentRect.y)} ${Math.round(s.currentRect.width)}x${Math.round(s.currentRect.height)}`
-                    : '-',
-                })),
-              }
+              `[WebVitals] layout-shift +${entry.value.toFixed(4)}（累计 ${clsValue.toFixed(4)}）at=${Math.round(entry.startTime)}ms\n  ${detail.join('\n  ')}`
             )
           }
         }
