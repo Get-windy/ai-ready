@@ -691,6 +691,18 @@ const categoryTreeData = computed(() => {
 
 // ── 分类树拖拽编辑 ──
 const dragMode = ref(false)
+/** 保存中锁：AntDV 的 drop 偶尔会连发（同一拖拽触发两次），两次重排会互相覆盖 */
+let dropSaving = false
+
+/** 拖到间隙时判断落在目标节点的上半区还是下半区（dropPosition 是扁平索引，不能当 ±1 用） */
+function isDropAfter(info: any): boolean {
+  const el = (info?.event?.target as HTMLElement | undefined)?.closest?.('.ant-tree-treenode') as HTMLElement | null
+  const rect = el?.getBoundingClientRect?.()
+  if (rect && typeof info?.event?.clientY === 'number') {
+    return info.event.clientY > rect.top + rect.height / 2
+  }
+  return Number(info?.dropPosition) > 0
+}
 
 function findChildrenOf(nodes: any[], parentId: any): any[] {
   if (String(parentId) === '0') return nodes || []
@@ -704,6 +716,7 @@ function findChildrenOf(nodes: any[], parentId: any): any[] {
 
 /** 拖拽保存：改父级 + 按落点顺序重写同级 sort，然后刷新树 */
 async function onCategoryDrop(info: any) {
+  if (dropSaving) return
   const dragNode = info?.dragNode
   const targetNode = info?.node
   if (!dragNode || !targetNode || dragNode.__root) return
@@ -713,27 +726,37 @@ async function onCategoryDrop(info: any) {
 
   const parentId = info.dropToGap ? (targetNode.parentId ?? 0) : targetId
   const siblings = findChildrenOf(categoryTree.value, parentId)
-  const ids = siblings.map((n: any) => n.id).filter((id: any) => String(id) !== String(dragId))
+  const originalIds = siblings.map((n: any) => n.id)
+  const ids = originalIds.filter((id: any) => String(id) !== String(dragId))
   if (info.dropToGap) {
     const targetIndex = ids.findIndex((id: any) => String(id) === String(targetId))
     const insertAt = targetIndex < 0
       ? ids.length
-      : (info.dropPosition > 0 ? targetIndex + 1 : targetIndex)
+      : (isDropAfter(info) ? targetIndex + 1 : targetIndex)
     ids.splice(insertAt, 0, dragId)
   } else {
     ids.push(dragId)
   }
 
+  // 顺序没变（例如拖回原位）就不写库，避免无意义请求
+  if (ids.length === originalIds.length
+      && ids.every((id: any, i: number) => String(id) === String(originalIds[i]))) {
+    return
+  }
+
+  dropSaving = true
   const sortField = props.categoryAdapter?.sortField || 'sortOrder'
   try {
     await props.categoryAdapter?.update(dragId, { parentId })
-    await Promise.all(ids.map((id: any, index: number) =>
-      props.categoryAdapter?.update(id, { [sortField]: index })
-    ))
+    // 串行写排序：同一批里若两次事件并发，sort 会互相覆盖
+    for (let i = 0; i < ids.length; i++) {
+      await props.categoryAdapter?.update(ids[i], { [sortField]: i })
+    }
     message.success('分类层级已更新')
   } catch (e: any) {
     message.error(e?.response?.data?.message || '保存分类层级失败')
   } finally {
+    dropSaving = false
     await fetchCategoryTree()
   }
 }

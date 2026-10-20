@@ -667,16 +667,22 @@ async function loadDeptTree() {
 
 /** 选中分类节点：根节点看全部，其余节点看该部门的下级部门（后端按 parentId 精确过滤） */
 /** 拖拽保存：先改父级（后端会重算 ancestors），再按落点顺序写 sort */
+let deptDropSaving = false
 async function handleDeptDrop(payload: { dragId: any; parentId: any; siblingIds: any[] }) {
+  // AntDV 的 drop 偶尔连发，两次重排会互相覆盖
+  if (deptDropSaving) return
+  deptDropSaving = true
   try {
     await departmentApi.update(Number(payload.dragId), { parentId: Number(payload.parentId) } as any)
-    await Promise.all(payload.siblingIds.map((id: any, index: number) =>
-      departmentApi.update(Number(id), { sort: index } as any)
-    ))
+    // 串行写排序，避免同一批并发覆盖
+    for (let i = 0; i < payload.siblingIds.length; i++) {
+      await departmentApi.update(Number(payload.siblingIds[i]), { sort: i } as any)
+    }
     message.success('分类层级已更新')
   } catch (error: any) {
     message.error(error?.response?.data?.message || '保存分类层级失败')
   } finally {
+    deptDropSaving = false
     await loadDeptTree()
   }
 }

@@ -1831,18 +1831,22 @@ const currentPath = computed(() => {
 })
 
 /** 拖拽保存：改父级（后端会重算 level/编码），再按落点顺序写 sortOrder */
+let categoryDropSaving = false
 async function handleCategoryDrop(payload: { dragId: any; parentId: any; siblingIds: any[] }) {
-  if (activeTab.value === 'region') return
+  if (activeTab.value === 'region' || categoryDropSaving) return
+  categoryDropSaving = true
   try {
     // id 保持后端下发的原样（雪花 ID 转 Number 会丢精度）
     await partnerCategoryApi.update(payload.dragId, { parentId: payload.parentId } as any)
-    await Promise.all(payload.siblingIds.map((id: any, index: number) =>
-      partnerCategoryApi.update(id, { sortOrder: index } as any)
-    ))
+    // 串行写排序，避免同一批并发覆盖
+    for (let i = 0; i < payload.siblingIds.length; i++) {
+      await partnerCategoryApi.update(payload.siblingIds[i], { sortOrder: i } as any)
+    }
     message.success('分类层级已更新')
   } catch (error: any) {
     message.error(error?.response?.data?.message || '保存分类层级失败')
   } finally {
+    categoryDropSaving = false
     await loadCategoryTree()
   }
 }

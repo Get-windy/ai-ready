@@ -379,12 +379,25 @@ function handleDrop(info: any) {
 
   if (info.dropToGap) {
     const targetIndex = ids.findIndex((id: any) => String(id) === String(targetId))
+    // dropPosition 是目标在扁平列表里的索引，不是 ±1；用鼠标落在目标行的上半/下半判断插前/插后
+    const el = (info?.event?.target as HTMLElement | undefined)?.closest?.('.ant-tree-treenode') as HTMLElement | null
+    const rect = el?.getBoundingClientRect?.()
+    const after = rect && typeof info?.event?.clientY === 'number'
+      ? info.event.clientY > rect.top + rect.height / 2
+      : Number(info.dropPosition) > 0
     const insertAt = targetIndex < 0
       ? ids.length
-      : (info.dropPosition > 0 ? targetIndex + 1 : targetIndex)
+      : (after ? targetIndex + 1 : targetIndex)
     ids.splice(insertAt, 0, dragId)
   } else {
     ids.push(dragId)
+  }
+
+  // 顺序没变（拖回原位）就不抛事件，避免无意义写库
+  const originalIds = siblings.map((n: any) => n.id ?? n.key)
+  if (ids.length === originalIds.length
+      && ids.every((id: any, i: number) => String(id) === String(originalIds[i]))) {
+    return
   }
 
   emit('category-drop', { dragId, parentId, siblingIds: ids })
