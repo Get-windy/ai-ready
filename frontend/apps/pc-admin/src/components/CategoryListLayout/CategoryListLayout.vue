@@ -485,6 +485,10 @@ function onTreeDragOver(info: any) {
     mode = info.dropToGap ? (Number(info.dropPosition) > 0 ? 'after' : 'before') : 'inside'
   }
   const id = String(node.id ?? node.key)
+  // 逻辑根上方没有合法位置（不能与「全部部门/全部客户」同级）
+  if ((node.__root || id === '0') && mode === 'before') {
+    mode = 'inside'
+  }
   if (!dropHint.value || dropHint.value.id !== id || dropHint.value.mode !== mode) {
     dropHint.value = { id, mode }
   }
@@ -990,6 +994,15 @@ function getSearchProps(field: SearchField) {
   bottom: -1px;
 }
 :deep(.ant-tree-treenode.drag-over) > .ant-tree-node-content-wrapper {
+  background: var(--brand-50, #eef3ff);
+  box-shadow: inset 0 0 0 1px var(--brand-500, #2f6bff);
+  border-radius: 3px;
+}
+/* 逻辑根（第一行）上方没有合法放置位置：隐藏上插入线，改为「放入下一级」高亮 */
+:deep(.ant-tree-treenode:first-child.drag-over-gap-top)::before {
+  display: none;
+}
+:deep(.ant-tree-treenode:first-child.drag-over-gap-top) > .ant-tree-node-content-wrapper {
   background: var(--brand-50, #eef3ff);
   box-shadow: inset 0 0 0 1px var(--brand-500, #2f6bff);
   border-radius: 3px;
