@@ -90,6 +90,12 @@ body {
 .category-panel .ant-tree .ant-tree-treenode:has(.ant-tree-indent-unit:nth-child(5)) {
   padding-left: 40px;
 }
+/* 箭头占位收窄：默认与行高等宽（24px），对 220px 面板太占地方 */
+.category-panel .ant-tree .ant-tree-switcher {
+  width: 14px;
+  line-height: inherit;
+  flex: none;
+}
 /* 叶子节点没有三角图标，不保留占位宽度（按需求紧凑排列） */
 .category-panel .ant-tree .ant-tree-switcher-noop {
   display: none !important;
