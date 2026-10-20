@@ -129,8 +129,9 @@
             </template>
             <a-tree
               v-else-if="!categoryLoading"
-              :tree-data="categoryTreeData"
+              :tree-data="treeWithLevel"
               :field-names="{ key: 'id', title: 'categoryName', children: 'children' }"
+              :indent-size="16"
               :selected-keys="[selectedCategoryId]"
               :expanded-keys="categoryExpandedKeys"
               show-icon
@@ -144,7 +145,10 @@
                   name="tree-title"
                   v-bind="node"
                 >
-                  <span>{{ node.categoryName }}</span>
+                  <span
+                    :class="['tree-node-name', `tree-node-lv${node.__level ?? 0}`]"
+                    :title="node.categoryName"
+                  >{{ node.categoryName }}</span>
                   <span
                     v-if="node.productCount !== undefined"
                     class="cat-count"
@@ -291,6 +295,20 @@ defineEmits<{
 
 // ── 折叠状态 ──
 const categoryCollapsed = ref(false)
+
+/**
+ * 给每个节点注入层级（__level），用于「根 / 一级 / 二级」的字重与颜色区分。
+ * a-tree 的 title slot 只能拿到节点数据本身，拿不到 depth，故在这里预先算好。
+ */
+const treeWithLevel = computed(() => {
+  const walk = (nodes: any[], level: number): any[] =>
+    (nodes || []).map((n: any) => ({
+      ...n,
+      __level: level,
+      children: walk(n.children, level + 1),
+    }))
+  return walk(props.categoryTreeData, 0)
+})
 
 /**
  * 表格展开联动：BillDetailTable 点「表格展开显示」时冒泡 table-expand-change，
@@ -624,6 +642,52 @@ function getSearchProps(field: SearchField) {
 :deep(.ant-tree-node-content-wrapper) {
   padding: 2px 4px;
   border-radius: 3px;
+  min-width: 0;
+}
+
+/*
+ * 层级视觉：面板只有 220px，不能靠大缩进（24px × 3 级会把文字挤没）。
+ * 业界做法（VS Code / Odoo / AntD Pro）：缩进压到 16px + 竖向引导线，
+ * 再用字重/颜色区分层级 —— 省宽度，但「根 / 一级 / 二级」一眼可辨。
+ */
+:deep(.ant-tree-indent-unit) {
+  position: relative;
+  /* 面板 220px：缩进压到 16px（AntDV 默认 24），把宽度留给文字 */
+  width: 16px !important;
+}
+:deep(.ant-tree-indent-unit::before) {
+  content: '';
+  position: absolute;
+  top: -1px;
+  bottom: -1px;
+  right: 7px;
+  border-left: 1px solid var(--border-default, #e2e8f0);
+}
+.tree-node-name {
+  display: inline-block;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  vertical-align: bottom;
+}
+/* 根分类 */
+.tree-node-lv0 {
+  font-weight: 600;
+  color: var(--text-1, #0f172a);
+}
+/* 一级分类 */
+.tree-node-lv1 {
+  font-weight: 500;
+  color: var(--text-1, #0f172a);
+}
+/* 二级及更深 */
+.tree-node-lv2,
+.tree-node-lv3,
+.tree-node-lv4,
+.tree-node-lv5 {
+  font-weight: 400;
+  color: var(--text-2, #475569);
 }
 :deep(.ant-tree-node-content-wrapper:hover) {
   background: var(--surface-sunken, #f5f7fb);
