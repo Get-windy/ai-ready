@@ -76,25 +76,23 @@ body {
   display: none !important;
 }
 .category-panel .ant-tree .ant-tree-treenode:has(.ant-tree-indent-unit:nth-child(1)) {
-  padding-left: 16px;
+  padding-left: 8px;
 }
 .category-panel .ant-tree .ant-tree-treenode:has(.ant-tree-indent-unit:nth-child(2)) {
-  padding-left: 32px;
+  padding-left: 16px;
 }
 .category-panel .ant-tree .ant-tree-treenode:has(.ant-tree-indent-unit:nth-child(3)) {
-  padding-left: 48px;
+  padding-left: 24px;
 }
 .category-panel .ant-tree .ant-tree-treenode:has(.ant-tree-indent-unit:nth-child(4)) {
-  padding-left: 64px;
+  padding-left: 32px;
 }
 .category-panel .ant-tree .ant-tree-treenode:has(.ant-tree-indent-unit:nth-child(5)) {
-  padding-left: 80px;
+  padding-left: 40px;
 }
-/* 叶子节点没有展开箭头，但保留同宽占位，避免图标位置错位 */
+/* 叶子节点没有三角图标，不保留占位宽度（按需求紧凑排列） */
 .category-panel .ant-tree .ant-tree-switcher-noop {
-  display: inline-block;
-  width: 24px;
-  flex: none;
+  display: none !important;
 }
 /* 原生缩进已隐藏，竖向引导线改由行 padding 表达，这里不再画 */
 .category-panel .ant-tree .ant-tree-indent-unit::before {
