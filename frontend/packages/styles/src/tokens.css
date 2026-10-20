@@ -59,8 +59,10 @@
   /* ══════════ 表面 / 文本 ══════════ */
   --surface: #ffffff;
   --surface-raised: #ffffff;
-  --surface-sunken: #f5f7fb;
-  /* 页面底：必须比白色卡片明显深一档，否则导航/内容/卡片糊成一片 */
+  /* 浅一层表面：页面底、表头、斑马纹统一用这一档。
+     原值 #f5f7fb 与白卡片几乎无差，导致「页面/表头/卡片」糊成一片；
+     160+ 个页面根容器都在引用它，调这一处即可全站拉开层次。 */
+  --surface-sunken: #eef2f7;
   --surface-page: #eef2f7;
   --surface-hover: #f4f7fd;
   --surface-active: #eef3ff;

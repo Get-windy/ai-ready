@@ -725,7 +725,7 @@ onBeforeUnmount(() => {
   min-height: 0;
   display: flex;
   flex-direction: column;
-  background: var(--surface-sunken, #f5f7fb);
+  background: var(--surface-page, #eef2f7);
 }
 
 .dashboard-main {
@@ -761,7 +761,7 @@ onBeforeUnmount(() => {
   background: var(--surface, #fff);
   border-radius: var(--radius-lg, 14px);
   padding: var(--space-4) var(--space-5);
-  border: 1px solid var(--border-subtle, #eef2f7);
+  border: 1px solid var(--border-default, #e2e8f0);
   box-shadow: var(--shadow-card);
   flex: none;
 }
