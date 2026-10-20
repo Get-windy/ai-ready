@@ -82,24 +82,16 @@
               class="category-title"
               :title="categoryTitle"
             >{{ categoryTitle }}</span>
-            <a-button
-              type="link"
-              size="small"
-              title="收起分类树"
-              @click="toggleCollapse"
-            >
-              <MenuFoldOutlined />
-            </a-button>
           </div>
-          <!-- 第二行：全部展开 / 全部折叠 + 页面操作区（避免 220px 内挤成一团） -->
+          <!-- 第二行：逐级展开/折叠 + 页面操作区（避免 220px 内挤成一团） -->
           <div class="category-header-actions">
-            <a-tooltip title="全部展开">
-              <a-button type="link" size="small" @click="expandAll">
+            <a-tooltip title="展开下一级">
+              <a-button type="link" size="small" @click="expandOneLevel">
                 <ExpandAltOutlined />
               </a-button>
             </a-tooltip>
-            <a-tooltip title="全部折叠">
-              <a-button type="link" size="small" @click="collapseAll">
+            <a-tooltip title="折叠一级">
+              <a-button type="link" size="small" @click="collapseOneLevel">
                 <ShrinkOutlined />
               </a-button>
             </a-tooltip>
@@ -127,6 +119,15 @@
               @click="$emit('category-add')"
             >
               <PlusOutlined />
+            </a-button>
+            <a-button
+              class="header-collapse-btn"
+              type="link"
+              size="small"
+              title="收起分类树"
+              @click="toggleCollapse"
+            >
+              <MenuFoldOutlined />
             </a-button>
           </div>
         </div>
@@ -385,29 +386,57 @@ function handleExpand(keys: (string | number)[]) {
   emit('category-expand', keys)
 }
 
-/** 收集所有「有子节点」的 key（叶子节点不需要出现在 expandedKeys 里） */
-function collectExpandableKeys(nodes: any[]): (string | number)[] {
-  const keys: (string | number)[] = []
-  const walk = (list: any[]) => {
-    for (const n of list || []) {
-      if (n.children?.length) {
-        keys.push(n.id)
-        walk(n.children)
-      }
+/** key → 层级，用于逐级展开/折叠 */
+const levelByKey = computed(() => {
+  const map = new Map<string, number>()
+  const walk = (nodes: any[], level: number) => {
+    for (const n of nodes || []) {
+      map.set(String(n.id), level)
+      walk(n.children, level + 1)
     }
   }
-  walk(nodes)
-  return keys
+  walk(props.categoryTreeData, 0)
+  return map
+})
+
+/** 展开下一级：只展开「父级已展开」的下一层，不影响其它层 */
+function expandOneLevel() {
+  userToggledExpand.value = true
+  const current = new Set((effectiveExpandedKeys.value || []).map((k) => String(k)))
+  let maxLevel = -1
+  for (const key of current) {
+    const lv = levelByKey.value.get(key)
+    if (lv != null && lv > maxLevel) maxLevel = lv
+  }
+  const next = new Set(current)
+  const walk = (nodes: any[], level: number, parentExpanded: boolean) => {
+    for (const n of nodes || []) {
+      const key = String(n.id)
+      const hasChildren = !!n.children?.length
+      if (hasChildren && parentExpanded && level === maxLevel + 1) {
+        next.add(key)
+      }
+      walk(n.children, level + 1, parentExpanded && (next.has(key) || current.has(key)))
+    }
+  }
+  walk(props.categoryTreeData, 0, true)
+  emit('category-expand', [...next])
 }
 
-function expandAll() {
+/** 折叠一级：移除当前展开集合里最深的一层 */
+function collapseOneLevel() {
   userToggledExpand.value = true
-  emit('category-expand', collectExpandableKeys(props.categoryTreeData))
-}
-
-function collapseAll() {
-  userToggledExpand.value = true
-  emit('category-expand', [])
+  const current = new Set((effectiveExpandedKeys.value || []).map((k) => String(k)))
+  let maxLevel = -1
+  for (const key of current) {
+    const lv = levelByKey.value.get(key)
+    if (lv != null && lv > maxLevel) maxLevel = lv
+  }
+  if (maxLevel < 0) return
+  for (const key of [...current]) {
+    if (levelByKey.value.get(key) === maxLevel) current.delete(key)
+  }
+  emit('category-expand', [...current])
 }
 
 // ── 拖拽编辑 ──
@@ -680,8 +709,12 @@ function getSearchProps(field: SearchField) {
 .category-header-actions {
   display: flex;
   align-items: center;
-  justify-content: flex-end;
+  justify-content: flex-start;
   flex-wrap: wrap;
+}
+/* 收起面板靠右，与左侧操作区分开 */
+.header-collapse-btn {
+  margin-left: auto;
 }
 .category-header-actions :deep(.ant-btn) {
   height: 22px;

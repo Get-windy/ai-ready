@@ -181,23 +181,15 @@
                 class="category-title"
                 :title="categoryTitle"
               >{{ categoryTitle }}</span>
-              <a-button
-                type="link"
-                size="small"
-                title="收起树形菜单"
-                @click="categoryCollapsed = true"
-              >
-                <MenuFoldOutlined />
-              </a-button>
             </div>
             <div class="category-header-actions">
-              <a-tooltip title="全部展开">
-                <a-button type="link" size="small" @click="expandAllCategories">
+              <a-tooltip title="展开下一级">
+                <a-button type="link" size="small" @click="expandOneLevel">
                   <ExpandAltOutlined />
                 </a-button>
               </a-tooltip>
-              <a-tooltip title="全部折叠">
-                <a-button type="link" size="small" @click="collapseAllCategories">
+              <a-tooltip title="折叠一级">
+                <a-button type="link" size="small" @click="collapseOneLevel">
                   <ShrinkOutlined />
                 </a-button>
               </a-tooltip>
@@ -238,6 +230,15 @@
                 @click="showCategoryModal(null)"
               >
                 <PlusOutlined />
+              </a-button>
+              <a-button
+                class="header-collapse-btn"
+                type="link"
+                size="small"
+                title="收起树形菜单"
+                @click="categoryCollapsed = true"
+              >
+                <MenuFoldOutlined />
               </a-button>
             </div>
           </div>
@@ -778,27 +779,55 @@ async function onCategoryDrop(info: any) {
   }
 }
 
-/** 收集所有有子节点的 key（叶子无需展开） */
-function collectExpandableKeys(nodes: any[]): string[] {
-  const keys: string[] = []
-  const walk = (list: any[]) => {
-    for (const n of list || []) {
-      if (n.children?.length) {
-        keys.push(String(n.id))
-        walk(n.children)
-      }
+/** key → 层级，用于逐级展开/折叠 */
+const levelByKey = computed(() => {
+  const map = new Map<string, number>()
+  const walk = (nodes: any[], level: number) => {
+    for (const n of nodes || []) {
+      map.set(String(n.id), level)
+      walk(n.children, level + 1)
     }
   }
-  walk(nodes)
-  return keys
+  walk(categoryTreeData.value, 0)
+  return map
+})
+
+/** 展开下一级：只展开「父级已展开」的下一层 */
+function expandOneLevel() {
+  const current = new Set(expandedKeys.value.map((k) => String(k)))
+  let maxLevel = -1
+  for (const key of current) {
+    const lv = levelByKey.value.get(key)
+    if (lv != null && lv > maxLevel) maxLevel = lv
+  }
+  const next = new Set(current)
+  const walk = (nodes: any[], level: number, parentExpanded: boolean) => {
+    for (const n of nodes || []) {
+      const key = String(n.id)
+      const hasChildren = !!n.children?.length
+      if (hasChildren && parentExpanded && level === maxLevel + 1) {
+        next.add(key)
+      }
+      walk(n.children, level + 1, parentExpanded && (next.has(key) || current.has(key)))
+    }
+  }
+  walk(categoryTreeData.value, 0, true)
+  expandedKeys.value = [...next]
 }
 
-function expandAllCategories() {
-  expandedKeys.value = collectExpandableKeys(categoryTreeData.value)
-}
-
-function collapseAllCategories() {
-  expandedKeys.value = []
+/** 折叠一级：移除当前展开集合里最深的一层 */
+function collapseOneLevel() {
+  const current = new Set(expandedKeys.value.map((k) => String(k)))
+  let maxLevel = -1
+  for (const key of current) {
+    const lv = levelByKey.value.get(key)
+    if (lv != null && lv > maxLevel) maxLevel = lv
+  }
+  if (maxLevel < 0) return
+  for (const key of [...current]) {
+    if (levelByKey.value.get(key) === maxLevel) current.delete(key)
+  }
+  expandedKeys.value = [...current]
 }
 
 // 当前分类路径（根节点文案 = 「全部」+ 分类名去掉"分类"二字，如 商品分类 → 全部商品）
@@ -1520,8 +1549,11 @@ onUnmounted(() => {
 .category-header-actions {
   display: flex;
   align-items: center;
-  justify-content: flex-end;
+  justify-content: flex-start;
   flex-wrap: wrap;
+}
+.header-collapse-btn {
+  margin-left: auto;
 }
 .category-header-actions :deep(.ant-btn) {
   height: 22px;
