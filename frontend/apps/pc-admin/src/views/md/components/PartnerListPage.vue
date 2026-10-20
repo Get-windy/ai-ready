@@ -734,13 +734,34 @@ function findChildrenOf(nodes: any[], parentId: any): any[] {
 
 /** 拖拽保存：改父级 + 按落点顺序重写同级 sort，然后刷新树 */
 async function onCategoryDrop(info: any) {
-  if (dropSaving) return
+  if (import.meta.env.DEV) {
+    console.warn('[TreeDrop] event', {
+      drag: info?.dragNode?.categoryName,
+      dragId: info?.dragNode?.id,
+      target: info?.node?.categoryName,
+      targetId: info?.node?.id,
+      targetParentId: info?.node?.parentId,
+      dropToGap: info?.dropToGap,
+      dropPosition: info?.dropPosition,
+      after: isDropAfter(info),
+    })
+  }
+  if (dropSaving) {
+    if (import.meta.env.DEV) console.warn('[TreeDrop] 忽略：上一次保存尚未结束')
+    return
+  }
   const dragNode = info?.dragNode
   const targetNode = info?.node
-  if (!dragNode || !targetNode || dragNode.__root) return
+  if (!dragNode || !targetNode || dragNode.__root) {
+    if (import.meta.env.DEV) console.warn('[TreeDrop] 忽略：dragNode/targetNode 缺失或拖的是逻辑根')
+    return
+  }
   const dragId = dragNode.id
   const targetId = targetNode.id
-  if (String(dragId) === String(targetId)) return
+  if (String(dragId) === String(targetId)) {
+    if (import.meta.env.DEV) console.warn('[TreeDrop] 忽略：拖到自身')
+    return
+  }
 
   const parentId = info.dropToGap ? (targetNode.parentId ?? 0) : targetId
   const siblings = findChildrenOf(categoryTree.value, parentId)
@@ -759,8 +780,12 @@ async function onCategoryDrop(info: any) {
   // 顺序没变（例如拖回原位）就不写库，避免无意义请求
   if (ids.length === originalIds.length
       && ids.every((id: any, i: number) => String(id) === String(originalIds[i]))) {
+    if (import.meta.env.DEV) {
+      console.warn('[TreeDrop] 忽略：计算出的顺序与原顺序一致', { parentId, ids, originalIds })
+    }
     return
   }
+  if (import.meta.env.DEV) console.warn('[TreeDrop] 保存', { parentId, ids })
 
   dropSaving = true
   const sortField = props.categoryAdapter?.sortField || 'sortOrder'

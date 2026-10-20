@@ -461,12 +461,29 @@ function findChildrenOf(nodes: any[], parentId: any): any[] {
  * 业务页只需 update(dragId,{parentId})，再按 siblingIds 顺序写 sort。
  */
 function handleDrop(info: any) {
+  if (import.meta.env.DEV) {
+    console.warn('[TreeDrop] event', {
+      drag: info?.dragNode?.categoryName,
+      dragId: info?.dragNode?.id ?? info?.dragNode?.key,
+      target: info?.node?.categoryName,
+      targetId: info?.node?.id ?? info?.node?.key,
+      targetParentId: info?.node?.parentId,
+      dropToGap: info?.dropToGap,
+      dropPosition: info?.dropPosition,
+    })
+  }
   const dragNode = info?.dragNode
   const targetNode = info?.node
-  if (!dragNode || !targetNode || dragNode.__root) return
+  if (!dragNode || !targetNode || dragNode.__root) {
+    if (import.meta.env.DEV) console.warn('[TreeDrop] 忽略：dragNode/targetNode 缺失或拖的是逻辑根')
+    return
+  }
   const dragId = dragNode.id ?? dragNode.key
   const targetId = targetNode.id ?? targetNode.key
-  if (dragId == null || targetId == null || String(dragId) === String(targetId)) return
+  if (dragId == null || targetId == null || String(dragId) === String(targetId)) {
+    if (import.meta.env.DEV) console.warn('[TreeDrop] 忽略：拖到自身')
+    return
+  }
 
   const parentId = info.dropToGap ? (targetNode.parentId ?? 0) : targetId
   const siblings = findChildrenOf(props.categoryTreeData, parentId)
@@ -494,9 +511,13 @@ function handleDrop(info: any) {
   const originalIds = siblings.map((n: any) => n.id ?? n.key)
   if (ids.length === originalIds.length
       && ids.every((id: any, i: number) => String(id) === String(originalIds[i]))) {
+    if (import.meta.env.DEV) {
+      console.warn('[TreeDrop] 忽略：计算出的顺序与原顺序一致', { parentId, ids, originalIds })
+    }
     return
   }
 
+  if (import.meta.env.DEV) console.warn('[TreeDrop] 抛出 category-drop', { parentId, ids })
   emit('category-drop', { dragId, parentId, siblingIds: ids })
 }
 
