@@ -96,13 +96,15 @@ body {
   line-height: inherit;
   flex: none;
 }
-/* 叶子节点没有三角图标，不保留任何占位（宽度/margin/padding 全部归零） */
+/* 叶子节点没有三角图标，但保留与箭头同宽的 8px 占位，
+   这样同级「有子节点」和「无子节点」的文件夹图标能对齐 */
 :is(.category-panel, .compact-tree) .ant-tree .ant-tree-switcher-noop {
-  display: none !important;
-  width: 0 !important;
-  min-width: 0 !important;
+  display: inline-block !important;
+  width: 8px !important;
+  min-width: 8px !important;
   margin: 0 !important;
   padding: 0 !important;
+  flex: none;
 }
 /* 原生缩进已隐藏，竖向引导线改由行 padding 表达，这里不再画 */
 :is(.category-panel, .compact-tree) .ant-tree .ant-tree-indent-unit::before {
