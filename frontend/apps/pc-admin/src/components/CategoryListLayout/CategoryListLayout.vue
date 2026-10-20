@@ -147,12 +147,12 @@
               :field-names="{ key: 'id', title: 'categoryName', children: 'children' }"
               :indent-size="16"
               :selected-keys="[selectedCategoryId]"
-              :expanded-keys="categoryExpandedKeys"
+              :expanded-keys="effectiveExpandedKeys"
               :draggable="dragMode"
               show-icon
               block-node
               @select="(keys: any[]) => $emit('category-select', keys)"
-              @expand="(keys: any[]) => $emit('category-expand', keys)"
+              @expand="handleExpand"
               @drop="handleDrop"
             >
               <template #title="node">
@@ -341,6 +341,30 @@ const treeWithLevel = computed(() => {
     }))
   return walk(props.categoryTreeData, 0)
 })
+
+/**
+ * 默认展开策略：首次渲染展开「根 + 一级」，让用户直接看到层级；
+ * 用户点过展开/折叠后完全交给业务页的 expandedKeys（这样折叠状态不会被重置）。
+ */
+const userToggledExpand = ref(false)
+const autoExpandedKeys = computed(() => {
+  const keys: (string | number)[] = []
+  const walk = (nodes: any[], level: number) => {
+    for (const n of nodes || []) {
+      if (level <= 1) keys.push(n.id)
+      if (level < 1) walk(n.children, level + 1)
+    }
+  }
+  walk(props.categoryTreeData, 0)
+  return keys
+})
+const effectiveExpandedKeys = computed(() =>
+  userToggledExpand.value ? props.categoryExpandedKeys : autoExpandedKeys.value
+)
+function handleExpand(keys: (string | number)[]) {
+  userToggledExpand.value = true
+  emit('category-expand', keys)
+}
 
 // ── 拖拽编辑 ──
 /** 拖拽模式开关：默认关闭，避免浏览/点击时误拖 */

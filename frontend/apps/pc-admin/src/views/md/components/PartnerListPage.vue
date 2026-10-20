@@ -792,10 +792,12 @@ async function fetchCategoryTree() {
       ? await props.categoryAdapter.load()
       : await partnerCategoryApi.getTree(props.apiPartnerType || 'CUSTOMER')
     categoryTree.value = Array.isArray(data) ? data : []
+    // 默认展开「逻辑根 + 一级分类」：只展开一级节点时根是折叠的，
+    // 用户初始只看到「全部商品」一行，必须手动点开才知道下面有层级。
     const firstLevel = categoryTree.value.map(n => String(n.id))
     if (firstLevel.length > 0) {
       const existingSet = new Set(expandedKeys.value)
-      const merged = new Set([...firstLevel, ...existingSet])
+      const merged = new Set(['0', ...firstLevel, ...existingSet])
       expandedKeys.value = [...merged]
     }
   } catch (e) {
