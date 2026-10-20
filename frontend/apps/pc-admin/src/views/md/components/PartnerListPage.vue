@@ -296,11 +296,7 @@
               >
                 <template #title="node">
                   <span
-                    :class="[
-                      'tree-node-name',
-                      `tree-node-lv${node.__level ?? 0}`,
-                      dropHint && dropHint.id === String(node.id) ? `drop-${dropHint.mode}` : '',
-                    ]"
+                    :class="['tree-node-name', `tree-node-lv${node.__level ?? 0}`]"
                     :title="node.categoryName"
                   >{{ node.categoryName }}</span>
                 </template>
@@ -1617,21 +1613,21 @@ onUnmounted(() => {
   border-left: 1px solid var(--border-default, #e2e8f0);
 }
 .tree-node-name {
-  display: block;
-  width: 100%;
+  display: inline-block;
   max-width: 100%;
-  padding: 0 2px;
-  border-radius: 3px;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  position: relative;
+  vertical-align: bottom;
 }
 
-/* ── 拖拽放置指示 ── */
-/* 同级：在目标行上/下画 2px 插入线（从当前缩进层级开始） */
-.tree-node-name.drop-before::before,
-.tree-node-name.drop-after::after {
+/* ── 拖拽放置指示（用 vc-tree 自带的 drag-over 状态类，避免改动节点布局） ── */
+:deep(.ant-tree-treenode) {
+  position: relative;
+}
+/* 同级：目标行上/下 2px 插入线 */
+:deep(.ant-tree-treenode.drag-over-gap-top)::before,
+:deep(.ant-tree-treenode.drag-over-gap-bottom)::after {
   content: '';
   position: absolute;
   left: 0;
@@ -1640,17 +1636,19 @@ onUnmounted(() => {
   background: var(--brand-500, #2f6bff);
   border-radius: 2px;
   pointer-events: none;
+  z-index: 2;
 }
-.tree-node-name.drop-before::before {
-  top: -2px;
+:deep(.ant-tree-treenode.drag-over-gap-top)::before {
+  top: -1px;
 }
-.tree-node-name.drop-after::after {
-  bottom: -2px;
+:deep(.ant-tree-treenode.drag-over-gap-bottom)::after {
+  bottom: -1px;
 }
-/* 下级：整行浅蓝底 + 品牌色描边，明确「会成为它的子级」 */
-.tree-node-name.drop-inside {
+/* 下级：整行浅蓝底 + 品牌色描边 */
+:deep(.ant-tree-treenode.drag-over) > .ant-tree-node-content-wrapper {
   background: var(--brand-50, #eef3ff);
   box-shadow: inset 0 0 0 1px var(--brand-500, #2f6bff);
+  border-radius: 3px;
 }
 /* 顶部提示条：直接写出当前模式，不靠用户看细微位置 */
 .drag-mode-hint {
