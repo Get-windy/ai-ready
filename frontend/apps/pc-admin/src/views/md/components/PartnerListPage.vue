@@ -281,7 +281,7 @@
                 v-else-if="!categoryLoading"
                 :tree-data="categoryTreeData"
                 :field-names="{ key: 'id', title: 'categoryName', children: 'children' }"
-                :indent-size="16"
+                :indent-size="20"
                 :selected-keys="[selectedCategoryId]"
                 :expanded-keys="expandedKeys"
                 :draggable="dragMode"
@@ -1649,8 +1649,17 @@ onUnmounted(() => {
   position: absolute;
   top: -1px;
   bottom: -1px;
-  right: 7px;
-  border-left: 1px solid var(--border-default, #e2e8f0);
+  right: 9px;
+  border-left: 1px solid var(--border-subtle, #eef2f7);
+}
+/* 根节点整行浅色底 + 加粗：与一级、二级拉开第一层区分 */
+:deep(.ant-tree-treenode:first-child) > .ant-tree-node-content-wrapper {
+  background: #fff8e6;
+  border-radius: 4px;
+  font-weight: 600;
+}
+:deep(.ant-tree-treenode:first-child) > .ant-tree-node-content-wrapper:hover {
+  background: #fff1cc;
 }
 .tree-node-name {
   display: inline-block;
@@ -1715,17 +1724,25 @@ onUnmounted(() => {
 }
 .tree-node-lv0 {
   font-weight: 600;
+  font-size: 14px;
   color: var(--text-1, #0f172a);
+  background: #fff8e6;
+  border-radius: 4px;
+  padding: 0 4px;
 }
+/* 一级：加粗，与根同为深色但无底色 */
 .tree-node-lv1 {
-  font-weight: 500;
+  font-weight: 600;
+  font-size: 14px;
   color: var(--text-1, #0f172a);
 }
+/* 二级及更深：常规字重、略小、次要色 */
 .tree-node-lv2,
 .tree-node-lv3,
 .tree-node-lv4,
 .tree-node-lv5 {
   font-weight: 400;
+  font-size: 13px;
   color: var(--text-2, #475569);
 }
 .category-header-actions {
