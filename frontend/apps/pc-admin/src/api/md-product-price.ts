@@ -78,6 +78,10 @@ export interface CustomerGradeDiscount {
   basePriceType: string
   calcOperator: string
   calcValue: number
+  /** 数量阶梯下限（含），空=不限 */
+  minQty?: number
+  /** 数量阶梯上限（含），空=不限 */
+  maxQty?: number
   previewText?: string
   lastModifierName?: string
   updateTime?: string
@@ -102,6 +106,12 @@ export interface GradePriceRow {
   basePriceType?: string
   calcOperator?: string
   calcValue?: number
+  /** 数量阶梯下限（含），空=不限 */
+  minQty?: number
+  /** 数量阶梯上限（含），空=不限 */
+  maxQty?: number
+  /** 客户指定价的历史下限字段 */
+  minOrderQty?: number
   barcode?: string
   spec?: string
   model?: string

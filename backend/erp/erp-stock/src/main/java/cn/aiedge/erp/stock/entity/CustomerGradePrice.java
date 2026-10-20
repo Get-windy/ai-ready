@@ -52,6 +52,12 @@ public class CustomerGradePrice {
     /** 计算数 */
     private BigDecimal calcValue;
 
+    /** 数量阶梯下限（含），NULL=不限 */
+    private BigDecimal minQty;
+
+    /** 数量阶梯上限（含），NULL=不限 */
+    private BigDecimal maxQty;
+
     /** 价格规则展示文本，如「餐饮店-2」「指定价 3.34」 */
     private String priceRule;
 

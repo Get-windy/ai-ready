@@ -185,8 +185,9 @@ public class ProductPriceController {
     @GetMapping("/resolve")
     public Result<Map<String, Object>> resolve(@RequestParam Long productId,
                                                @RequestParam(required = false) Long customerId,
-                                               @RequestParam(required = false) Long unitId) {
-        return Result.ok(productPriceService.resolvePrice(customerId, productId, unitId));
+                                               @RequestParam(required = false) Long unitId,
+                                               @RequestParam(required = false) BigDecimal quantity) {
+        return Result.ok(productPriceService.resolvePrice(customerId, productId, unitId, quantity));
     }
 
     // ══════════════════════ 子标签 2：客户级别折扣设置 ══════════════════════

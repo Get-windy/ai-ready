@@ -155,31 +155,40 @@ public interface GradePriceQueryMapper {
     @Select("SELECT b.party_level FROM biz_party b WHERE b.id = CAST(#{customerId} AS BIGINT) AND b.deleted = 0")
     String selectCustomerLevel(@Param("tenantId") Long tenantId, @Param("customerId") Long customerId);
 
-    /** 命中优先级 1：客户指定价 */
+    /** 命中优先级 1：客户指定价（按数量阶梯匹配，取 min_qty 最大的一档） */
     @Select("SELECT * FROM erp_customer_product_price WHERE deleted = 0"
         + " AND customer_id = CAST(#{customerId} AS BIGINT) AND product_id = CAST(#{productId} AS BIGINT)"
         + " AND (CAST(#{tenantId} AS BIGINT) IS NULL OR tenant_id = CAST(#{tenantId} AS BIGINT))"
-        + " ORDER BY update_time DESC, id DESC LIMIT 1")
+        + " AND (min_order_qty IS NULL OR min_order_qty <= CAST(#{quantity} AS NUMERIC))"
+        + " AND (max_qty IS NULL OR max_qty >= CAST(#{quantity} AS NUMERIC))"
+        + " ORDER BY COALESCE(min_order_qty, 0) DESC, update_time DESC, id DESC LIMIT 1")
     cn.aiedge.erp.stock.entity.CustomerProductPrice selectCustomerPriceRule(@Param("tenantId") Long tenantId,
                                                                             @Param("customerId") Long customerId,
-                                                                            @Param("productId") Long productId);
+                                                                            @Param("productId") Long productId,
+                                                                            @Param("quantity") java.math.BigDecimal quantity);
 
-    /** 命中优先级 2：客户级别指定价 */
+    /** 命中优先级 2：客户级别指定价（按数量阶梯匹配） */
     @Select("SELECT * FROM erp_customer_grade_price WHERE deleted = 0"
         + " AND grade_name = CAST(#{gradeName} AS VARCHAR) AND product_id = CAST(#{productId} AS BIGINT)"
         + " AND (CAST(#{tenantId} AS BIGINT) IS NULL OR tenant_id = CAST(#{tenantId} AS BIGINT))"
-        + " ORDER BY update_time DESC, id DESC LIMIT 1")
+        + " AND (min_qty IS NULL OR min_qty <= CAST(#{quantity} AS NUMERIC))"
+        + " AND (max_qty IS NULL OR max_qty >= CAST(#{quantity} AS NUMERIC))"
+        + " ORDER BY COALESCE(min_qty, 0) DESC, update_time DESC, id DESC LIMIT 1")
     cn.aiedge.erp.stock.entity.CustomerGradePrice selectGradePriceRule(@Param("tenantId") Long tenantId,
                                                                        @Param("gradeName") String gradeName,
-                                                                       @Param("productId") Long productId);
+                                                                       @Param("productId") Long productId,
+                                                                       @Param("quantity") java.math.BigDecimal quantity);
 
-    /** 命中优先级 3：客户级别折扣（级别默认价） */
+    /** 命中优先级 3：客户级别折扣（级别默认价，按数量阶梯匹配） */
     @Select("SELECT * FROM erp_customer_grade_discount WHERE deleted = 0"
         + " AND grade_name = CAST(#{gradeName} AS VARCHAR)"
         + " AND (CAST(#{tenantId} AS BIGINT) IS NULL OR tenant_id = CAST(#{tenantId} AS BIGINT))"
-        + " ORDER BY update_time DESC, id DESC LIMIT 1")
+        + " AND (min_qty IS NULL OR min_qty <= CAST(#{quantity} AS NUMERIC))"
+        + " AND (max_qty IS NULL OR max_qty >= CAST(#{quantity} AS NUMERIC))"
+        + " ORDER BY COALESCE(min_qty, 0) DESC, update_time DESC, id DESC LIMIT 1")
     cn.aiedge.erp.stock.entity.CustomerGradeDiscount selectGradeDiscountRule(@Param("tenantId") Long tenantId,
-                                                                             @Param("gradeName") String gradeName);
+                                                                             @Param("gradeName") String gradeName,
+                                                                             @Param("quantity") java.math.BigDecimal quantity);
 
     // ───────────────────────── 导入：按名称反查主键 ─────────────────────────
 

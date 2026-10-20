@@ -66,7 +66,7 @@ class PricingServiceImplTest {
     @Test
     @DisplayName("命中客户指定价时，权威价取规则价而不是商品档案价")
     void shouldUseCustomerRulePrice() {
-        when(productPriceService.resolvePrice(any(), eq(1L), any()))
+        when(productPriceService.resolvePrice(any(), eq(1L), any(), any()))
                 .thenReturn(ruleHit("88.00", "CUSTOMER", "客户指定价"));
 
         PricingResult result = pricingService.resolve(1L, 7L, "SALE", BigDecimal.TEN, null);
@@ -79,7 +79,7 @@ class PricingServiceImplTest {
     @Test
     @DisplayName("规则侧只返回商品单位价兜底(PRODUCT)时不采信，回落业务默认价(标准售价)")
     void shouldFallbackToStandardPriceWhenRuleOnlyProductFallback() {
-        when(productPriceService.resolvePrice(any(), eq(1L), any()))
+        when(productPriceService.resolvePrice(any(), eq(1L), any(), any()))
                 .thenReturn(ruleHit("6.00", "PRODUCT", "商品零售价"));
         when(productMapper.selectById(1L)).thenReturn(new Product()
                 .setId(1L)
@@ -111,7 +111,7 @@ class PricingServiceImplTest {
     @Test
     @DisplayName("无任何可用价格时不猜价：resolved=false 且 price 为空")
     void shouldReturnUnresolvedWhenNoPriceAvailable() {
-        when(productPriceService.resolvePrice(any(), eq(1L), any()))
+        when(productPriceService.resolvePrice(any(), eq(1L), any(), any()))
                 .thenThrow(new IllegalArgumentException("未找到商品单位价格行"));
         when(productMapper.selectById(1L)).thenReturn(new Product().setId(1L));
 

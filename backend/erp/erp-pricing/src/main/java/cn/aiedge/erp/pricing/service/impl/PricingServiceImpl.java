@@ -97,7 +97,7 @@ public class PricingServiceImpl implements PricingService {
         //       其商品单位价兜底（source=PRODUCT）不作为权威价，理由见接口 javadoc。 ──
         if (chain.isEmpty() && isSale(biz)) {
             try {
-                Map<String, Object> ruleHit = productPriceService.resolvePrice(customerId, productId, unitId);
+                Map<String, Object> ruleHit = productPriceService.resolvePrice(customerId, productId, unitId, quantity);
                 BigDecimal rulePrice = toDecimal(ruleHit.get("price"));
                 String ruleSource = str(ruleHit.get("source"));
                 if (isPositive(rulePrice) && isRuleSource(ruleSource)) {

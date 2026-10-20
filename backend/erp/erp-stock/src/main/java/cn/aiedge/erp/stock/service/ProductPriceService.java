@@ -49,7 +49,12 @@ public interface ProductPriceService {
      * 刻意不抛：本方法属读路径且带只读事务，抛出会把调用方事务标记为 rollback-only，
      * 让「调用方 catch 后降级」形同虚设（见待办 #29）。</p>
      */
-    Map<String, Object> resolvePrice(Long customerId, Long productId, Long unitId);
+    Map<String, Object> resolvePrice(Long customerId, Long productId, Long unitId, java.math.BigDecimal quantity);
+
+    /** 兼容旧调用：不传数量时按 1 处理（数量阶梯不生效，取最低档） */
+    default Map<String, Object> resolvePrice(Long customerId, Long productId, Long unitId) {
+        return resolvePrice(customerId, productId, unitId, java.math.BigDecimal.ONE);
+    }
 
     // ── 子标签 2：客户级别折扣设置 ──
     IPage<CustomerGradeDiscount> pageGradeDiscounts(String keyword, int pageNum, int pageSize);

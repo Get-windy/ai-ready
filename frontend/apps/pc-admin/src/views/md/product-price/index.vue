@@ -616,6 +616,25 @@
               />
             </div>
           </a-form-item>
+          <a-form-item label="数量区间">
+            <a-space>
+              <a-input-number
+                v-model:value="gradeForm.minQty"
+                size="small"
+                :min="0"
+                placeholder="下限（含）"
+                style="width: 110px"
+              />
+              <span>~</span>
+              <a-input-number
+                v-model:value="gradeForm.maxQty"
+                size="small"
+                :min="0"
+                placeholder="上限（空=不限）"
+                style="width: 150px"
+              />
+            </a-space>
+          </a-form-item>
           <a-form-item label="规则预览">
             <span class="rule-preview">{{ gradeRulePreview }}</span>
           </a-form-item>
@@ -728,6 +747,25 @@
                 :precision="2"
               />
             </div>
+          </a-form-item>
+          <a-form-item label="数量区间">
+            <a-space>
+              <a-input-number
+                v-model:value="ruleForm.minQty"
+                size="small"
+                :min="0"
+                placeholder="下限（含）"
+                style="width: 110px"
+              />
+              <span>~</span>
+              <a-input-number
+                v-model:value="ruleForm.maxQty"
+                size="small"
+                :min="0"
+                placeholder="上限（空=不限）"
+                style="width: 150px"
+              />
+            </a-space>
           </a-form-item>
           <a-form-item label=" ">
             <a-checkbox v-model:checked="ruleForm.autoConvert">
@@ -1427,6 +1465,8 @@ const gradeForm = reactive<CustomerGradeDiscount>({
   basePriceType: '批发价',
   calcOperator: '*',
   calcValue: 1,
+  minQty: undefined,
+  maxQty: undefined,
 })
 
 const gradeRulePreview = computed(() => {
@@ -1502,6 +1542,8 @@ const ruleForm = reactive({
   basePriceType: undefined as string | undefined,
   calcOperator: '+',
   calcValue: 0,
+  minQty: undefined as number | undefined,
+  maxQty: undefined as number | undefined,
   autoConvert: false,
 })
 
@@ -1529,6 +1571,8 @@ function openRuleModal(record?: GradePriceRow) {
       basePriceType: record.basePriceType,
       calcOperator: record.calcOperator || '+',
       calcValue: record.calcValue ?? 0,
+      minQty: record.minQty ?? record.minOrderQty,
+      maxQty: record.maxQty,
       autoConvert: false,
     })
   } else {
@@ -1543,6 +1587,8 @@ function openRuleModal(record?: GradePriceRow) {
       basePriceType: '零售价',
       calcOperator: '+',
       calcValue: 0,
+      minQty: undefined,
+      maxQty: undefined,
       autoConvert: false,
     })
   }
@@ -1586,12 +1632,16 @@ async function submitRule() {
       basePriceType: ruleForm.basePriceType,
       calcOperator: ruleForm.calcOperator,
       calcValue: ruleForm.calcValue,
+      minQty: ruleForm.minQty ?? undefined,
+      maxQty: ruleForm.maxQty ?? undefined,
     }
     if (activeTab.value === 'levelPrice') {
       payload.gradeName = ruleForm.gradeName
       await productPriceApi.saveLevelPrice(payload)
     } else {
       payload.customerId = ruleForm.customerId
+      // 客户指定价的历史字段名是 minOrderQty（同义：数量阶梯下限）
+      payload.minOrderQty = ruleForm.minQty ?? undefined
       await productPriceApi.saveCustomerPrice(payload)
     }
     message.success('保存成功')

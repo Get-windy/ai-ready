@@ -38,6 +38,12 @@ public class CustomerGradeDiscount {
     /** 计算数 */
     private BigDecimal calcValue;
 
+    /** 数量阶梯下限（含），NULL=不限 */
+    private BigDecimal minQty;
+
+    /** 数量阶梯上限（含），NULL=不限 */
+    private BigDecimal maxQty;
+
     /** 规则预览文本，如「客户级别【重点客户01】的订货价格=重点|vip01*1」 */
     private String previewText;
 

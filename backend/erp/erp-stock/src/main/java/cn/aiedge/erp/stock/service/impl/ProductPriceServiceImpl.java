@@ -27,8 +27,12 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.StringUtils;
 
+import cn.aiedge.base.pricing.PricePromotionProvider;
+import org.springframework.beans.factory.ObjectProvider;
+
 import java.math.BigDecimal;
 import java.math.RoundingMode;
+import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -52,6 +56,8 @@ public class ProductPriceServiceImpl extends ServiceImpl<CustomerGradeDiscountMa
     private final CustomerGradePriceMapper customerGradePriceMapper;
     private final CustomerProductPriceMapper customerProductPriceMapper;
     private final ProductGradeService productGradeService;
+    /** 促销价 SPI：营销模块实现；未部署时 getIfAvailable() 为 null，自动跳过 */
+    private final ObjectProvider<PricePromotionProvider> pricePromotionProvider;
 
     // ══════════════════════ 子标签 1：商品价格批量修改 ══════════════════════
 
@@ -266,8 +272,11 @@ public class ProductPriceServiceImpl extends ServiceImpl<CustomerGradeDiscountMa
 
     @Override
     @Transactional(readOnly = true, rollbackFor = Exception.class)
-    public Map<String, Object> resolvePrice(Long customerId, Long productId, Long unitId) {
+    public Map<String, Object> resolvePrice(Long customerId, Long productId, Long unitId,
+                                            BigDecimal quantity) {
         Long tenantId = MyBatisPlusConfig.getCurrentTenantIdValue();
+        BigDecimal qty = quantity == null || quantity.compareTo(BigDecimal.ZERO) <= 0
+                ? BigDecimal.ONE : quantity;
         ProductUnit unit = unitId != null ? productUnitMapper.selectById(unitId) : baseUnitOf(productId);
         if (unit == null) {
             // 「商品档案没维护单位」是**正常业务态**（整个租户可以一行单位价格行都没有），不是异常。
@@ -286,10 +295,11 @@ public class ProductPriceServiceImpl extends ServiceImpl<CustomerGradeDiscountMa
         Map<String, Object> result = new LinkedHashMap<>();
         result.put("unitId", unit.getId());
         result.put("gradeName", gradeName);
+        result.put("quantity", qty);
 
         // 1) 客户指定价（优先级最高）
         CustomerProductPrice customerPrice = customerId == null ? null
-                : gradePriceQueryMapper.selectCustomerPriceRule(tenantId, customerId, productId);
+                : gradePriceQueryMapper.selectCustomerPriceRule(tenantId, customerId, productId, qty);
         if (customerPrice != null) {
             BigDecimal price = rulePrice(unit, customerPrice.getBasePriceType(),
                     customerPrice.getCalcOperator(), customerPrice.getCalcValue(), customerPrice.getPrice());
@@ -298,12 +308,13 @@ public class ProductPriceServiceImpl extends ServiceImpl<CustomerGradeDiscountMa
             result.put("sourceText", "客户指定价");
             result.put("priceRule", customerPrice.getPriceRule());
             result.put("ruleId", customerPrice.getId());
+            applyPromotion(result, customerId, productId, qty);
             return result;
         }
 
         // 2) 客户级别指定价
         CustomerGradePrice gradePrice = gradeName == null ? null
-                : gradePriceQueryMapper.selectGradePriceRule(tenantId, gradeName, productId);
+                : gradePriceQueryMapper.selectGradePriceRule(tenantId, gradeName, productId, qty);
         if (gradePrice != null) {
             BigDecimal price = rulePrice(unit, gradePrice.getBasePriceType(),
                     gradePrice.getCalcOperator(), gradePrice.getCalcValue(), null);
@@ -312,12 +323,13 @@ public class ProductPriceServiceImpl extends ServiceImpl<CustomerGradeDiscountMa
             result.put("sourceText", "级别指定价");
             result.put("priceRule", gradePrice.getPriceRule());
             result.put("ruleId", gradePrice.getId());
+            applyPromotion(result, customerId, productId, qty);
             return result;
         }
 
         // 3) 客户级别折扣（级别默认价）
         CustomerGradeDiscount discount = gradeName == null ? null
-                : gradePriceQueryMapper.selectGradeDiscountRule(tenantId, gradeName);
+                : gradePriceQueryMapper.selectGradeDiscountRule(tenantId, gradeName, qty);
         if (discount != null) {
             BigDecimal price = rulePrice(unit, discount.getBasePriceType(),
                     discount.getCalcOperator(), discount.getCalcValue(), null);
@@ -326,6 +338,7 @@ public class ProductPriceServiceImpl extends ServiceImpl<CustomerGradeDiscountMa
             result.put("sourceText", "客户级别折扣");
             result.put("priceRule", discount.getPreviewText());
             result.put("ruleId", discount.getId());
+            applyPromotion(result, customerId, productId, qty);
             return result;
         }
 
@@ -335,7 +348,34 @@ public class ProductPriceServiceImpl extends ServiceImpl<CustomerGradeDiscountMa
         result.put("price", fallback);
         result.put("source", "PRODUCT");
         result.put("sourceText", "商品零售价");
+        applyPromotion(result, customerId, productId, qty);
         return result;
+    }
+
+    /**
+     * 促销活动价：与当前规则价比较，取更低者（不叠加，避免双重优惠）。
+     * 营销模块未部署时 provider 为空，直接跳过。
+     */
+    private void applyPromotion(Map<String, Object> result, Long customerId, Long productId, BigDecimal qty) {
+        PricePromotionProvider provider = pricePromotionProvider.getIfAvailable();
+        if (provider == null) {
+            return;
+        }
+        Object currentObj = result.get("price");
+        if (!(currentObj instanceof BigDecimal current) || current.signum() <= 0) {
+            return;
+        }
+        try {
+            BigDecimal promo = provider.promoUnitPrice(current, customerId, productId, null, qty, LocalDate.now());
+            if (promo != null && promo.signum() > 0 && promo.compareTo(current) < 0) {
+                result.put("promoBasePrice", current);
+                result.put("price", promo);
+                result.put("source", "PROMOTION");
+                result.put("sourceText", "促销活动价");
+            }
+        } catch (Exception e) {
+            log.warn("促销价应用失败，忽略: productId={}, customerId={}", productId, customerId, e);
+        }
     }
 
     private ProductUnit baseUnitOf(Long productId) {
@@ -474,11 +514,16 @@ public class ProductPriceServiceImpl extends ServiceImpl<CustomerGradeDiscountMa
         if (entity.getCalcValue().compareTo(BigDecimal.ZERO) < 0) {
             throw new IllegalArgumentException("计算数不能为负数");
         }
+        // 同一等级允许多条**不同数量区间**的阶梯；只有区间完全相同才算重复。
         long dup = baseMapper.selectCount(new LambdaQueryWrapper<CustomerGradeDiscount>()
                 .eq(CustomerGradeDiscount::getGradeName, entity.getGradeName())
+                .eq(entity.getMinQty() != null, CustomerGradeDiscount::getMinQty, entity.getMinQty())
+                .isNull(entity.getMinQty() == null, CustomerGradeDiscount::getMinQty)
+                .eq(entity.getMaxQty() != null, CustomerGradeDiscount::getMaxQty, entity.getMaxQty())
+                .isNull(entity.getMaxQty() == null, CustomerGradeDiscount::getMaxQty)
                 .ne(entity.getId() != null, CustomerGradeDiscount::getId, entity.getId()));
         if (dup > 0) {
-            throw new IllegalArgumentException("客户级别「" + entity.getGradeName() + "」已设置级别默认价，请直接修改");
+            throw new IllegalArgumentException("客户级别「" + entity.getGradeName() + "」在该数量区间已设置级别默认价，请直接修改");
         }
         entity.setPreviewText(buildGradePreview(entity));
         if (entity.getStatus() == null) {

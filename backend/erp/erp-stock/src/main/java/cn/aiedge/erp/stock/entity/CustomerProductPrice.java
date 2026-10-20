@@ -35,6 +35,9 @@ public class CustomerProductPrice {
 
     private Integer minOrderQty;
 
+    /** 数量阶梯上限（含），NULL=不限；下限沿用 minOrderQty */
+    private BigDecimal maxQty;
+
     private Integer isActive;
 
     private LocalDateTime effectiveDate;
