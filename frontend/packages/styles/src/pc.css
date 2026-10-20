@@ -96,9 +96,13 @@ body {
   line-height: inherit;
   flex: none;
 }
-/* 叶子节点没有三角图标，不保留占位宽度（按需求紧凑排列） */
+/* 叶子节点没有三角图标，不保留任何占位（宽度/margin/padding 全部归零） */
 :is(.category-panel, .compact-tree) .ant-tree .ant-tree-switcher-noop {
   display: none !important;
+  width: 0 !important;
+  min-width: 0 !important;
+  margin: 0 !important;
+  padding: 0 !important;
 }
 /* 原生缩进已隐藏，竖向引导线改由行 padding 表达，这里不再画 */
 :is(.category-panel, .compact-tree) .ant-tree .ant-tree-indent-unit::before {
