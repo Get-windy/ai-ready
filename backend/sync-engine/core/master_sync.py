@@ -652,7 +652,11 @@ async def _sync_simple(client, cur, conn, kind: str, tenant_id: int) -> str:
         if kind == "grade":
             plan, rate = _parse_default_price(str(row.get("defaultprice") or ""))
             if "discount_rate" in cols:
-                data["discount_rate"] = rate
+                # ⚠️ 目标列 biz_customer_grade.discount_rate 是**百分数**口径
+                # （CustomerGradeServiceImpl.getDiscountRate 无配置时返回 100 = 不打折）；
+                # ql361 的 defaultprice 是**系数**（'餐饮店*1.22' → 1.22）。
+                # 直接写系数会让 1.22 被当成 1.22%（即用户看到的 *0.01），必须 ×100。
+                data["discount_rate"] = round(rate * 100, 4)
             if "description" in cols:
                 data["description"] = f"{row.get('defaultprice')}（价格类型 {row.get('salepricetype')}）"
             if "status" in cols:
