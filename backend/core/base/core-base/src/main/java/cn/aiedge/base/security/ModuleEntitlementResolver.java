@@ -255,6 +255,14 @@ public class ModuleEntitlementResolver {
                     + "tenantId={}, code={}", tenantId, code, e);
             return true;
         }
+        // 过渡口径：该租户在 sys_tenant_module 里**一行都没有**时按「平台尚未配置」放行，
+        // 与菜单层 sys_tenant_menu 的既有口径一致。否则新注册（注册流程不写授权行）的租户
+        // 会整站不可用；一旦平台真的配了行，立刻恢复严格判定。
+        if (valid.isEmpty()) {
+            log.warn("模块 entitlement：租户 {} 没有任何模块授权行，按「平台尚未配置」放行；code={}",
+                    tenantId, code);
+            return true;
+        }
         return isModuleOpen(valid, moduleOpt.get());
     }
 

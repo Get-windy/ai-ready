@@ -145,7 +145,8 @@ class ModuleEntitlementServiceTest {
     @DisplayName("模块名取不到时文案回落到模块码 —— 403 不能给出空文案")
     void fallsBackToModuleCodeWhenNameMissing() {
         resolved("wms:inventory:list", "wms");
-        when(resolver.tenantModuleCodes(TENANT)).thenReturn(Set.of());
+        // 非空集合 = 平台已配置该租户的模块，但没开通 wms
+        when(resolver.tenantModuleCodes(TENANT)).thenReturn(Set.of("sale"));
         lenient().when(resolver.isModuleOpen(any(), any())).thenReturn(false);
         // 注册表读不到名称（含抛异常）时，moduleName() 必须回落成模块编码本身
         when(sysModuleMapper.selectInstalledModules()).thenReturn(List.of());
@@ -154,5 +155,16 @@ class ModuleEntitlementServiceTest {
                 service.firstBlockedModule(TENANT, List.of("wms:inventory:list"), true);
         assertTrue(blocked.isPresent());
         assertEquals("wms", blocked.get().moduleName());
+    }
+
+    @Test
+    @DisplayName("租户没有任何授权行 → 按「平台尚未配置」放行（注册流程不写授权行，不能整站 403）")
+    void failsOpenWhenTenantHasNoModuleGrants() {
+        resolved("wms:inventory:list", "wms");
+        when(resolver.tenantModuleCodes(TENANT)).thenReturn(Set.of());
+
+        Optional<ModuleEntitlementService.BlockedModule> blocked =
+                service.firstBlockedModule(TENANT, List.of("wms:inventory:list"), true);
+        assertTrue(blocked.isEmpty());
     }
 }

@@ -102,6 +102,13 @@ public class ModuleEntitlementService {
             return Optional.empty();
         }
 
+        // 过渡口径：零授权行 = 平台尚未配置（新注册租户即如此），放行，避免整租户 403。
+        // 与菜单层 sys_tenant_menu 的既有口径一致；平台一旦配上授权行即恢复严格判定。
+        if (valid.isEmpty()) {
+            log.warn("模块 entitlement：租户 {} 没有任何模块授权行，按「平台尚未配置」放行", tenantId);
+            return Optional.empty();
+        }
+
         BlockedModule firstBlocked = null;
         boolean anySatisfied = false;
         for (String code : permissionCodes) {
