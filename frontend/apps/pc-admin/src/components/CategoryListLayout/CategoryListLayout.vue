@@ -540,14 +540,29 @@ function onTreeDragLeave() {
   }, 120)
 }
 
-/** 找到某父节点下的直接子级（parentId=0 表示根层） */
-function findChildrenOf(nodes: any[], parentId: any): any[] {
-  if (String(parentId) === '0') return nodes || []
+/** 按 id 递归查找节点 */
+function findNodeById(nodes: any[], id: any): any | null {
   for (const n of nodes || []) {
-    if (String(n.id) === String(parentId)) return n.children || []
-    const found = findChildrenOf(n.children || [], parentId)
-    if (found.length) return found
+    if (String(n.id) === String(id)) return n
+    const found = findNodeById(n.children || [], id)
+    if (found) return found
   }
+  return null
+}
+
+/**
+ * 找到某父节点下的直接子级。
+ *
+ * ⚠️ 不能对 parentId='0' 直接返回 nodes：本组件的树**包含逻辑根**
+ * （[{id:'0', children:[一级...]}]），nodes 本身是「根节点数组」，
+ * 直接返回会只拿到逻辑根一个元素，重排时 ids 只有 1~2 项，
+ * 其余同级节点的 sort_order 不会更新 → 刷新后顺序看起来没变。
+ */
+function findChildrenOf(nodes: any[], parentId: any): any[] {
+  const parent = findNodeById(nodes, parentId)
+  if (parent) return parent.children || []
+  // 兜底：树未包逻辑根时，'0' 表示根层
+  if (String(parentId) === '0') return nodes || []
   return []
 }
 
