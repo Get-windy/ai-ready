@@ -564,6 +564,10 @@ function findChildrenOf(nodes: any[], parentId: any): any[] {
   // 兜底 1：树含逻辑根时，根层的 parentId 无论是什么，都应落到逻辑根的 children
   const root = (nodes || []).find((n: any) => n.__root)
   if (root) return root.children || []
+  // 兜底 1.5：只有一个根节点且它带 children —— 视为逻辑根（手工构造的根可能没有 __root）
+  if ((nodes || []).length === 1 && nodes[0]?.children?.length) {
+    return nodes[0].children
+  }
   // 兜底 2：树未包逻辑根时，'0' 表示根层
   if (String(parentId) === '0') return nodes || []
   return []
