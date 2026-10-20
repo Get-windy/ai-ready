@@ -773,6 +773,9 @@ async function onCategoryDrop(info: any) {
       ? ids.length
       : (isDropAfter(info) ? targetIndex + 1 : targetIndex)
     ids.splice(insertAt, 0, dragId)
+  } else if (targetNode.__root || String(targetId) === '0') {
+    // 拖到「全部商品」这一行内部：用户意图是置顶，而不是追加到末尾
+    ids.unshift(dragId)
   } else {
     ids.push(dragId)
   }

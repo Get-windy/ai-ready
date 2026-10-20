@@ -503,6 +503,9 @@ function handleDrop(info: any) {
       ? ids.length
       : (after ? targetIndex + 1 : targetIndex)
     ids.splice(insertAt, 0, dragId)
+  } else if (targetNode.__root || String(targetId) === '0') {
+    // 拖到逻辑根内部：置顶（追加到末尾通常不是用户想要的）
+    ids.unshift(dragId)
   } else {
     ids.push(dragId)
   }
