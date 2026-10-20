@@ -76,23 +76,23 @@ body {
   display: none !important;
 }
 .category-panel .ant-tree .ant-tree-treenode:has(.ant-tree-indent-unit:nth-child(1)) {
-  padding-left: 8px;
+  padding-left: 6px;
 }
 .category-panel .ant-tree .ant-tree-treenode:has(.ant-tree-indent-unit:nth-child(2)) {
-  padding-left: 16px;
+  padding-left: 12px;
 }
 .category-panel .ant-tree .ant-tree-treenode:has(.ant-tree-indent-unit:nth-child(3)) {
-  padding-left: 24px;
+  padding-left: 18px;
 }
 .category-panel .ant-tree .ant-tree-treenode:has(.ant-tree-indent-unit:nth-child(4)) {
-  padding-left: 32px;
+  padding-left: 24px;
 }
 .category-panel .ant-tree .ant-tree-treenode:has(.ant-tree-indent-unit:nth-child(5)) {
-  padding-left: 40px;
+  padding-left: 30px;
 }
 /* 箭头占位收窄：默认与行高等宽（24px），对 220px 面板太占地方 */
 .category-panel .ant-tree .ant-tree-switcher {
-  width: 8px;
+  width: 6px;
   line-height: inherit;
   flex: none;
 }
