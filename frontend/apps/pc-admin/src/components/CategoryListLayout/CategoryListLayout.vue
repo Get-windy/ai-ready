@@ -340,7 +340,7 @@ function getSearchProps(field: SearchField) {
   flex-direction: column;
   height: 100%;
   min-height: 0;
-  background: var(--surface-sunken, #f5f7fb);
+  background: var(--surface-page, #eef2f7);
   overflow: hidden;
 }
 

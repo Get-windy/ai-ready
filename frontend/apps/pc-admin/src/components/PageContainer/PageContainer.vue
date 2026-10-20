@@ -98,7 +98,8 @@ onUnmounted(() => {
   height: 100%;
   width: 100%;
   overflow: hidden; /* 禁止容器本身滚动，让子区域内部滚动 */
-  background: var(--surface, #fff);
+  /* 页面底统一浅灰：白色卡片/表格/弹层才能与背景分层（Ant Design Pro 口径） */
+  background: var(--surface-page, #eef2f7);
 }
 
 /* 全高模式：填满整个视口高度 */
@@ -117,9 +118,9 @@ onUnmounted(() => {
   justify-content: space-between;
   align-items: center;
   flex-shrink: 0;
-  padding: 12px 16px;
-  background: var(--surface, #fff);
-  border-bottom: 1px solid var(--border-subtle, #eef2f7);
+  padding: 14px 16px 10px;
+  /* 标题直接落在页面灰底上，不再单独铺一层白 */
+  background: transparent;
   min-height: 48px;
 }
 
@@ -149,7 +150,9 @@ onUnmounted(() => {
   flex-shrink: 0;
   padding: 12px 16px;
   background: var(--surface, #fff);
-  border-bottom: 1px solid var(--border-subtle, #eef2f7);
+  border: 1px solid var(--border-default, #e2e8f0);
+  border-radius: var(--radius-md, 8px);
+  margin: 0 16px 10px;
 }
 
 /* ---- 核心内容区 ---- */
@@ -160,6 +163,12 @@ onUnmounted(() => {
   flex-direction: column;
   min-height: 0; /* flex 子项收缩所需 */
   padding-top: 5px; /* 与顶部保持5px间隙，同 CategoryListLayout 一致 */
+}
+
+/* padded 模式已经有外层留白，内部区域不再重复缩进 */
+.page-container--padded .page-container__filter {
+  margin-left: 0;
+  margin-right: 0;
 }
 
 /* ---- 底部栏 ---- */
