@@ -2105,7 +2105,18 @@ async function loadData() {
       })
       const records = (res?.records || res?.data?.records || []).map((r: any) => ({
         ...r,
-        defaultPrice: r.discountRate != null ? `${r.gradeName}*${(Number(r.discountRate) / 100).toFixed(2)}` : '-',
+        // 级别默认价 = 价格方案 × 系数，价格方案名来自同步原文
+        // （description 形如「餐饮店*1.22（价格类型 5）」）。
+        // ⚠️ 不能用 gradeName 拼：等级名本身可能带系数（如「厨师1.22」），
+        //    会显示成「厨师1.22*1.22」，让人误以为存在这个商品等级。
+        defaultPrice: (() => {
+          const desc = String(r.description || '')
+          const m = desc.match(/^([^*（(]+)\*/)
+          const plan = m ? m[1].trim() : '默认价'
+          return r.discountRate != null
+            ? `${plan}*${(Number(r.discountRate) / 100).toFixed(2)}`
+            : '-'
+        })(),
       }))
       tableData.value = records
       pagination.total = Number(res?.total ?? res?.data?.total ?? records.length)
