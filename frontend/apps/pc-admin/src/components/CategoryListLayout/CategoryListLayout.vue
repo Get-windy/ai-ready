@@ -76,8 +76,33 @@
         class="category-panel"
       >
         <div class="category-header">
-          <span class="category-title">{{ categoryTitle }}</span>
+          <!-- 第一行：标题（超长省略，悬停看全名） + 收起面板 -->
+          <div class="category-header-top">
+            <span
+              class="category-title"
+              :title="categoryTitle"
+            >{{ categoryTitle }}</span>
+            <a-button
+              type="link"
+              size="small"
+              title="收起分类树"
+              @click="toggleCollapse"
+            >
+              <MenuFoldOutlined />
+            </a-button>
+          </div>
+          <!-- 第二行：全部展开 / 全部折叠 + 页面操作区（避免 220px 内挤成一团） -->
           <div class="category-header-actions">
+            <a-tooltip title="全部展开">
+              <a-button type="link" size="small" @click="expandAll">
+                <ExpandAltOutlined />
+              </a-button>
+            </a-tooltip>
+            <a-tooltip title="全部折叠">
+              <a-button type="link" size="small" @click="collapseAll">
+                <ShrinkOutlined />
+              </a-button>
+            </a-tooltip>
             <!-- 页面自定义操作（对标：标题栏「修改 / 删除」按钮，作用于当前选中节点） -->
             <slot name="category-header-actions" />
             <!-- 拖拽编辑开关：默认关闭，避免浏览时误拖；开启后可拖动改变层级/排序 -->
@@ -102,14 +127,6 @@
               @click="$emit('category-add')"
             >
               <PlusOutlined />
-            </a-button>
-            <a-button
-              type="link"
-              size="small"
-              title="折叠分类树"
-              @click="toggleCollapse"
-            >
-              <MenuFoldOutlined />
             </a-button>
           </div>
         </div>
@@ -234,6 +251,8 @@ import {
   MenuFoldOutlined,
   MenuUnfoldOutlined,
   DragOutlined,
+  ExpandAltOutlined,
+  ShrinkOutlined,
 } from '@ant-design/icons-vue'
 import { Input, Select, DatePicker, Checkbox } from 'ant-design-vue'
 
@@ -364,6 +383,31 @@ const effectiveExpandedKeys = computed(() =>
 function handleExpand(keys: (string | number)[]) {
   userToggledExpand.value = true
   emit('category-expand', keys)
+}
+
+/** 收集所有「有子节点」的 key（叶子节点不需要出现在 expandedKeys 里） */
+function collectExpandableKeys(nodes: any[]): (string | number)[] {
+  const keys: (string | number)[] = []
+  const walk = (list: any[]) => {
+    for (const n of list || []) {
+      if (n.children?.length) {
+        keys.push(n.id)
+        walk(n.children)
+      }
+    }
+  }
+  walk(nodes)
+  return keys
+}
+
+function expandAll() {
+  userToggledExpand.value = true
+  emit('category-expand', collectExpandableKeys(props.categoryTreeData))
+}
+
+function collapseAll() {
+  userToggledExpand.value = true
+  emit('category-expand', [])
 }
 
 // ── 拖拽编辑 ──
@@ -607,21 +651,41 @@ function getSearchProps(field: SearchField) {
 
 .category-header {
   display: flex;
-  justify-content: space-between;
-  align-items: center;
-  padding: 10px 12px;
+  flex-direction: column;
+  gap: 2px;
+  padding: 6px 8px 4px;
   border-bottom: 1px solid var(--border-subtle, #eef2f7);
   flex-shrink: 0;
   background: var(--surface-sunken, #f5f7fb);
 }
-.category-header-actions {
+/* 第一行：标题 + 收起；标题超长省略，不再挤压按钮 */
+.category-header-top {
   display: flex;
   align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+  min-width: 0;
 }
 .category-title {
+  flex: 1;
+  min-width: 0;
   font-weight: 600;
   font-size: 14px;
   color: var(--text-1, #0f172a);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+/* 第二行：展开/折叠 + 页面操作，图标按钮紧凑排列 */
+.category-header-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+}
+.category-header-actions :deep(.ant-btn) {
+  height: 22px;
+  padding: 0 4px;
 }
 
 .category-tree-container {

@@ -176,8 +176,31 @@
           class="category-panel"
         >
           <div class="category-header">
-            <span class="category-title">{{ categoryTitle }}</span>
+            <div class="category-header-top">
+              <span
+                class="category-title"
+                :title="categoryTitle"
+              >{{ categoryTitle }}</span>
+              <a-button
+                type="link"
+                size="small"
+                title="收起树形菜单"
+                @click="categoryCollapsed = true"
+              >
+                <MenuFoldOutlined />
+              </a-button>
+            </div>
             <div class="category-header-actions">
+              <a-tooltip title="全部展开">
+                <a-button type="link" size="small" @click="expandAllCategories">
+                  <ExpandAltOutlined />
+                </a-button>
+              </a-tooltip>
+              <a-tooltip title="全部折叠">
+                <a-button type="link" size="small" @click="collapseAllCategories">
+                  <ShrinkOutlined />
+                </a-button>
+              </a-tooltip>
               <a-button
                 v-if="treeEditable"
                 type="link"
@@ -215,14 +238,6 @@
                 @click="showCategoryModal(null)"
               >
                 <PlusOutlined />
-              </a-button>
-              <a-button
-                type="link"
-                size="small"
-                title="收起树形菜单"
-                @click="categoryCollapsed = true"
-              >
-                <MenuFoldOutlined />
               </a-button>
             </div>
           </div>
@@ -529,6 +544,8 @@ import {
   EditOutlined,
   CloseOutlined,
   DragOutlined,
+  ExpandAltOutlined,
+  ShrinkOutlined,
 } from '@ant-design/icons-vue'
 import PartnerTypeSidebar from './PartnerTypeSidebar.vue'
 import FullScreenDetail from '@/components/FullScreenDetail/FullScreenDetail.vue'
@@ -759,6 +776,29 @@ async function onCategoryDrop(info: any) {
     dropSaving = false
     await fetchCategoryTree()
   }
+}
+
+/** 收集所有有子节点的 key（叶子无需展开） */
+function collectExpandableKeys(nodes: any[]): string[] {
+  const keys: string[] = []
+  const walk = (list: any[]) => {
+    for (const n of list || []) {
+      if (n.children?.length) {
+        keys.push(String(n.id))
+        walk(n.children)
+      }
+    }
+  }
+  walk(nodes)
+  return keys
+}
+
+function expandAllCategories() {
+  expandedKeys.value = collectExpandableKeys(categoryTreeData.value)
+}
+
+function collapseAllCategories() {
+  expandedKeys.value = []
 }
 
 // 当前分类路径（根节点文案 = 「全部」+ 分类名去掉"分类"二字，如 商品分类 → 全部商品）
@@ -1427,12 +1467,19 @@ onUnmounted(() => {
 }
 .category-header {
   display: flex;
-  justify-content: space-between;
-  align-items: center;
-  padding: 10px 12px;
+  flex-direction: column;
+  gap: 2px;
+  padding: 6px 8px 4px;
   border-bottom: 1px solid var(--border-subtle, #eef2f7);
   flex-shrink: 0;
   background: var(--surface-sunken, #f5f7fb);
+}
+.category-header-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+  min-width: 0;
 }
 /* 分类树层级：面板 220px，16px 缩进 + 竖向引导线 + 字重分级 */
 :deep(.ant-tree-indent-unit) {
@@ -1473,11 +1520,22 @@ onUnmounted(() => {
 .category-header-actions {
   display: flex;
   align-items: center;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+}
+.category-header-actions :deep(.ant-btn) {
+  height: 22px;
+  padding: 0 4px;
 }
 .category-title {
+  flex: 1;
+  min-width: 0;
   font-weight: 600;
   font-size: 14px;
   color: var(--text-1, #0f172a);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 .category-tree-container {
   flex: 1;
