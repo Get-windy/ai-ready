@@ -281,7 +281,6 @@
                 v-else-if="!categoryLoading"
                 :tree-data="categoryTreeData"
                 :field-names="{ key: 'id', title: 'categoryName', children: 'children' }"
-                :indent-size="20"
                 :selected-keys="[selectedCategoryId]"
                 :expanded-keys="expandedKeys"
                 :draggable="dragMode"
@@ -1642,14 +1641,15 @@ onUnmounted(() => {
 /* 分类树层级：面板 220px，16px 缩进 + 竖向引导线 + 字重分级 */
 :deep(.ant-tree-indent-unit) {
   position: relative;
-  width: 16px !important;
+  /* AntDV 4 的 Tree 没有 indentSize 属性，缩进由这里的宽度决定（默认 24px） */
+  width: 26px !important;
 }
 :deep(.ant-tree-indent-unit::before) {
   content: '';
   position: absolute;
   top: -1px;
   bottom: -1px;
-  right: 9px;
+  right: 13px;
   border-left: 1px solid var(--border-subtle, #eef2f7);
 }
 /* 根节点整行浅色底 + 加粗：与一级、二级拉开第一层区分 */

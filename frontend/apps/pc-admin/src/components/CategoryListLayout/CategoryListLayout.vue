@@ -170,7 +170,6 @@
               v-else-if="!categoryLoading"
               :tree-data="treeWithLevel"
               :field-names="{ key: 'id', title: 'categoryName', children: 'children' }"
-              :indent-size="20"
               :selected-keys="[selectedCategoryId]"
               :expanded-keys="effectiveExpandedKeys"
               :draggable="dragMode"
@@ -990,15 +989,16 @@ function getSearchProps(field: SearchField) {
  */
 :deep(.ant-tree-indent-unit) {
   position: relative;
-  /* 面板 220px：缩进压到 16px（AntDV 默认 24），把宽度留给文字 */
-  width: 16px !important;
+  /* AntDV 4 的 Tree 没有 indentSize 属性，缩进由这里的宽度决定（默认 24px）。
+     注意不要往小改：比默认还小会让层级更看不出来。 */
+  width: 26px !important;
 }
 :deep(.ant-tree-indent-unit::before) {
   content: '';
   position: absolute;
   top: -1px;
   bottom: -1px;
-  right: 9px;
+  right: 13px;
   border-left: 1px solid var(--border-subtle, #eef2f7);
 }
 /* 根节点整行浅色底 + 加粗，与一级、二级拉开第一层区分 */
