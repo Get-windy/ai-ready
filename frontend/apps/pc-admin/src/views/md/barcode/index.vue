@@ -308,8 +308,9 @@ const SHELF_STATUS_OPTIONS = [
 ]
 const SHOW_STATUS_OPTIONS = [
   { value: '', label: '全部' },
-  { value: 'ENABLED', label: '已启用' },
-  { value: 'DISABLED', label: '已停用' },
+  // 与全站商品状态口径一致：'1' 启用 / '0' 停用（ENABLED 是历史值，后端仍兼容）
+  { value: '1', label: '已启用' },
+  { value: '0', label: '已停用' },
 ]
 /** 日期比较符（对标下拉：< = > ≠ ≤ ≥，默认 ≥） */
 const COMPARE_OPTIONS = [
@@ -398,7 +399,7 @@ const searchForm = reactive({
   keyword: '',
   barcodeFilter: 'ALL' as string,
   shelfStatus: -1 as number,
-  status: 'ENABLED' as string,
+  status: '1' as string,
   createTimeOp: '>=' as string,
   // ⚠️ 资料类列表**默认看全部**，不预填日期（用户口径 2026-10-16）：
   // 「商品/客户/供应商这类资料列表默认只显示一周内新增的不合逻辑，默认应当是全部；

@@ -99,8 +99,11 @@ public interface ProductBarcodeQueryMapper {
         + "   OR COALESCE(NULLIF(u.barcode, ''), pb.barcode) ILIKE '%' || CAST(#{keyword} AS VARCHAR) || '%'"
         + "   OR u.unit_name ILIKE '%' || CAST(#{keyword} AS VARCHAR) || '%')"
         + " AND (CAST(#{shelfStatus} AS INTEGER) IS NULL OR p.mall_shelf_status = CAST(#{shelfStatus} AS INTEGER))"
+        // 兼容历史值 ENABLED/DISABLED：全站商品状态实际存 '1'/'0'
         + " AND (CAST(#{status} AS VARCHAR) IS NULL OR CAST(#{status} AS VARCHAR) = ''"
-        + "   OR p.status = CAST(#{status} AS VARCHAR))"
+        + "   OR p.status = CASE CAST(#{status} AS VARCHAR)"
+        + "        WHEN 'ENABLED' THEN '1' WHEN 'DISABLED' THEN '0'"
+        + "        ELSE CAST(#{status} AS VARCHAR) END)"
         + " AND (CAST(#{createTimeStart} AS VARCHAR) IS NULL OR CAST(#{createTimeStart} AS VARCHAR) = ''"
         + "   OR (" + CREATE_TIME_OP_BODY + "))"
         + " AND (CAST(#{barcodeFilter} AS VARCHAR) IS NULL OR CAST(#{barcodeFilter} AS VARCHAR) = ''"
