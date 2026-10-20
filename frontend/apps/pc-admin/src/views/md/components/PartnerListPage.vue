@@ -729,13 +729,48 @@ let dropSaving = false
  */
 const dropHint = ref<{ id: string; mode: 'before' | 'after' | 'inside' } | null>(null)
 let dragLeaveTimer: ReturnType<typeof setTimeout> | null = null
+/** 悬停自动展开/折叠定时器（业界 hover-to-expand：约 0.6s） */
+let hoverToggleTimer: ReturnType<typeof setTimeout> | null = null
 
 function clearDropHint() {
   if (dragLeaveTimer) {
     clearTimeout(dragLeaveTimer)
     dragLeaveTimer = null
   }
+  if (hoverToggleTimer) {
+    clearTimeout(hoverToggleTimer)
+    hoverToggleTimer = null
+  }
   dropHint.value = null
+}
+
+/**
+ * 悬停自动展开/折叠：
+ * - 悬停到折叠节点（同级前/后或下级）→ 0.6s 后自动展开，方便拖进子级
+ * - 悬停到已展开节点的「上半区」（同级前）→ 0.7s 后自动折叠，让出同级间隙，
+ *   也便于把子级节点向上提一层
+ */
+function scheduleAutoToggle(node: any, mode: 'before' | 'after' | 'inside') {
+  if (hoverToggleTimer) {
+    clearTimeout(hoverToggleTimer)
+    hoverToggleTimer = null
+  }
+  const id = String(node.id ?? node.key)
+  if (!node.children?.length) return
+  const isExpanded = expandedKeys.value.includes(id)
+  if (!isExpanded && mode !== 'before') {
+    hoverToggleTimer = setTimeout(() => {
+      if (!expandedKeys.value.includes(id)) {
+        expandedKeys.value = [...expandedKeys.value, id]
+      }
+      hoverToggleTimer = null
+    }, 600)
+  } else if (isExpanded && mode === 'before') {
+    hoverToggleTimer = setTimeout(() => {
+      expandedKeys.value = expandedKeys.value.filter((k) => k !== id)
+      hoverToggleTimer = null
+    }, 700)
+  }
 }
 
 function onTreeDragOver(info: any) {
@@ -762,6 +797,7 @@ function onTreeDragOver(info: any) {
   if (!dropHint.value || dropHint.value.id !== id || dropHint.value.mode !== mode) {
     dropHint.value = { id, mode }
   }
+  scheduleAutoToggle(node, mode)
 }
 
 function onTreeDragLeave() {

@@ -459,13 +459,51 @@ const dragMode = ref(false)
  */
 const dropHint = ref<{ id: string; mode: 'before' | 'after' | 'inside' } | null>(null)
 let dragLeaveTimer: ReturnType<typeof setTimeout> | null = null
+/** 悬停自动展开/折叠定时器 */
+let hoverToggleTimer: ReturnType<typeof setTimeout> | null = null
 
 function clearDropHint() {
   if (dragLeaveTimer) {
     clearTimeout(dragLeaveTimer)
     dragLeaveTimer = null
   }
+  if (hoverToggleTimer) {
+    clearTimeout(hoverToggleTimer)
+    hoverToggleTimer = null
+  }
   dropHint.value = null
+}
+
+/**
+ * 悬停自动展开/折叠（同 PartnerListPage）：
+ * 折叠节点停留 0.6s 展开；已展开节点停在上半区 0.7s 折叠。
+ */
+function scheduleAutoToggle(node: any, mode: 'before' | 'after' | 'inside') {
+  if (hoverToggleTimer) {
+    clearTimeout(hoverToggleTimer)
+    hoverToggleTimer = null
+  }
+  const id = String(node.id ?? node.key)
+  if (!node.children?.length) return
+  const current = new Set((effectiveExpandedKeys.value || []).map((k) => String(k)))
+  const isExpanded = current.has(id)
+  if (!isExpanded && mode !== 'before') {
+    hoverToggleTimer = setTimeout(() => {
+      userToggledExpand.value = true
+      const next = new Set((effectiveExpandedKeys.value || []).map((k) => String(k)))
+      next.add(id)
+      emit('category-expand', [...next])
+      hoverToggleTimer = null
+    }, 600)
+  } else if (isExpanded && mode === 'before') {
+    hoverToggleTimer = setTimeout(() => {
+      userToggledExpand.value = true
+      const next = new Set((effectiveExpandedKeys.value || []).map((k) => String(k)))
+      next.delete(id)
+      emit('category-expand', [...next])
+      hoverToggleTimer = null
+    }, 700)
+  }
 }
 
 function onTreeDragOver(info: any) {
@@ -492,6 +530,7 @@ function onTreeDragOver(info: any) {
   if (!dropHint.value || dropHint.value.id !== id || dropHint.value.mode !== mode) {
     dropHint.value = { id, mode }
   }
+  scheduleAutoToggle(node, mode)
 }
 
 function onTreeDragLeave() {
