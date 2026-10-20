@@ -145,7 +145,9 @@
                   v-if="treeData.length > 0"
                   :tree-data="treeData as any"
                   :default-expand-all="true"
+                  :draggable="true"
                   @select="onSelect"
+                  @drop="onCategoryDrop"
                 />
                 <a-empty
                   v-else
@@ -502,6 +504,88 @@ onUnmounted(() => {
 })
 
 defineExpose({ handleQuery: fetchTree })
+
+// ── 拖拽调整层级/排序 ──
+function findNodeById(nodes: any[], id: any): any | null {
+  for (const n of nodes || []) {
+    if (String(n.id) === String(id)) return n
+    const found = findNodeById(n.children || [], id)
+    if (found) return found
+  }
+  return null
+}
+
+function findChildrenOf(nodes: any[], parentId: any): any[] {
+  const parent = findNodeById(nodes, parentId)
+  if (parent) return parent.children || []
+  if (String(parentId) === '0') return nodes || []
+  return []
+}
+
+function isDropAfter(info: any): boolean {
+  const el = (info?.event?.target as HTMLElement | undefined)?.closest?.('.ant-tree-treenode') as HTMLElement | null
+  const rect = el?.getBoundingClientRect?.()
+  if (rect && typeof info?.event?.clientY === 'number') {
+    return info.event.clientY > rect.top + rect.height / 2
+  }
+  return Number(info?.dropPosition) > 0
+}
+
+let categoryDropSaving = false
+async function onCategoryDrop(info: any) {
+  if (categoryDropSaving) return
+  const dragNode = info?.dragNode
+  const targetNode = info?.node
+  if (!dragNode || !targetNode) return
+  const dragId = dragNode.id
+  const targetId = targetNode.id
+  if (String(dragId) === String(targetId)) return
+
+  const parentId = info.dropToGap ? (targetNode.parentId ?? 0) : targetId
+  const siblings = findChildrenOf(treeData.value, parentId)
+  const originalIds = siblings.map((n: any) => n.id)
+  const ids = originalIds.filter((id: any) => String(id) !== String(dragId))
+  if (info.dropToGap) {
+    const targetIndex = ids.findIndex((id: any) => String(id) === String(targetId))
+    const insertAt = targetIndex < 0 ? ids.length : (isDropAfter(info) ? targetIndex + 1 : targetIndex)
+    ids.splice(insertAt, 0, dragId)
+  } else {
+    ids.push(dragId)
+  }
+  if (ids.length === originalIds.length
+      && ids.every((id: any, i: number) => String(id) === String(originalIds[i]))) {
+    return
+  }
+
+  categoryDropSaving = true
+  // ⚠️ 固定资产分类的 update 是**全量覆盖**（updateEntity 会把每个字段都 set），
+  // 只传 parentId/sortOrder 会把分类编码、名称等清空，必须带上原值。
+  const payloadOf = (id: any) => {
+    const n = findNodeById(treeData.value, id) || {}
+    return {
+      categoryCode: n.categoryCode,
+      categoryName: n.categoryName,
+      parentId: n.parentId ?? 0,
+      sortOrder: n.sortOrder ?? 0,
+      defaultDepreciationMethod: n.defaultDepreciationMethod,
+      defaultUsefulLife: n.defaultUsefulLife,
+      description: n.description,
+      remark: n.remark,
+    }
+  }
+  try {
+    await fixedAssetCategoryApi.update(dragId, { ...payloadOf(dragId), parentId })
+    for (let i = 0; i < ids.length; i++) {
+      await fixedAssetCategoryApi.update(ids[i], { ...payloadOf(ids[i]), parentId, sortOrder: i })
+    }
+    message.success('分类层级已更新')
+  } catch (e: any) {
+    message.error(e?.response?.data?.message || '保存分类层级失败')
+  } finally {
+    categoryDropSaving = false
+    await fetchTree()
+  }
+}
 
 async function fetchTree() {
   hasError.value = false

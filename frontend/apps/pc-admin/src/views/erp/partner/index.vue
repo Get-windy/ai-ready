@@ -148,8 +148,10 @@
               :tree-data="categoryTree"
               :selected-keys="selectedCategoryId !== '0' ? [selectedCategoryId] : []"
               :field-names="{ children: 'children', title: 'categoryName', key: 'id' }"
+              :draggable="true"
               block-node
               @select="onCategorySelect"
+              @drop="onCategoryDrop"
             />
             <a-empty
               v-else
@@ -523,6 +525,73 @@ async function fetchPartners() {
     message.error('加载单位数据失败')
   } finally {
     loading.value = false
+  }
+}
+
+// ── 分类树拖拽（改层级/排序）──
+function findNodeById(nodes: any[], id: any): any | null {
+  for (const n of nodes || []) {
+    if (String(n.id) === String(id)) return n
+    const found = findNodeById(n.children || [], id)
+    if (found) return found
+  }
+  return null
+}
+
+function findChildrenOf(nodes: any[], parentId: any): any[] {
+  const parent = findNodeById(nodes, parentId)
+  if (parent) return parent.children || []
+  if (String(parentId) === '0') return nodes || []
+  return []
+}
+
+function isDropAfter(info: any): boolean {
+  const el = (info?.event?.target as HTMLElement | undefined)?.closest?.('.ant-tree-treenode') as HTMLElement | null
+  const rect = el?.getBoundingClientRect?.()
+  if (rect && typeof info?.event?.clientY === 'number') {
+    return info.event.clientY > rect.top + rect.height / 2
+  }
+  return Number(info?.dropPosition) > 0
+}
+
+let categoryDropSaving = false
+async function onCategoryDrop(info: any) {
+  if (categoryDropSaving) return
+  const dragNode = info?.dragNode
+  const targetNode = info?.node
+  if (!dragNode || !targetNode) return
+  const dragId = dragNode.id
+  const targetId = targetNode.id
+  if (String(dragId) === String(targetId)) return
+
+  const parentId = info.dropToGap ? (targetNode.parentId ?? 0) : targetId
+  const siblings = findChildrenOf(categoryTree.value, parentId)
+  const originalIds = siblings.map((n: any) => n.id)
+  const ids = originalIds.filter((id: any) => String(id) !== String(dragId))
+  if (info.dropToGap) {
+    const targetIndex = ids.findIndex((id: any) => String(id) === String(targetId))
+    const insertAt = targetIndex < 0 ? ids.length : (isDropAfter(info) ? targetIndex + 1 : targetIndex)
+    ids.splice(insertAt, 0, dragId)
+  } else {
+    ids.push(dragId)
+  }
+  if (ids.length === originalIds.length
+      && ids.every((id: any, i: number) => String(id) === String(originalIds[i]))) {
+    return
+  }
+
+  categoryDropSaving = true
+  try {
+    await partnerCategoryApi.update(dragId, { parentId } as any)
+    for (let i = 0; i < ids.length; i++) {
+      await partnerCategoryApi.update(ids[i], { sortOrder: i } as any)
+    }
+    message.success('分类层级已更新')
+  } catch (e: any) {
+    message.error(e?.response?.data?.message || '保存分类层级失败')
+  } finally {
+    categoryDropSaving = false
+    await fetchCategories()
   }
 }
 

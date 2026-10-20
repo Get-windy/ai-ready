@@ -13,16 +13,21 @@
         :active-tab="activeTab"
         :show-category-panel="activeTab === 'list'"
         :show-table-footer="activeTab === 'list'"
+        :category-draggable="activeTab === 'list'"
         @tab-change="handleTabChange"
         @category-select="handleCategorySelect"
         @category-expand="(keys: any[]) => (expandedKeys = keys)"
         @category-add="openCategoryModal(null)"
         @category-retry="loadCategoryTree"
+        @category-drop="handleCategoryDrop"
       >
         <!-- 分类节点行内操作（编辑 / 删除分类） -->
         <template #tree-title="node">
           <span class="tree-node">
-            <span class="tree-node-name">{{ node.categoryName }}</span>
+            <span
+              :class="['tree-node-name', `tree-node-lv${node.__level ?? 0}`]"
+              :title="node.categoryName"
+            >{{ node.categoryName }}</span>
             <span
               v-if="node.id !== ROOT_CATEGORY_ID"
               class="tree-node-actions"
@@ -613,6 +618,25 @@ const currentPath = computed(() => {
   walk(categoryList.value, String(selectedCategoryId.value))
   return path.length ? path.join(' / ') : '全部供应商'
 })
+
+/** 拖拽保存：改父级（后端重算 level/编码），再按落点顺序写 sortOrder */
+let categoryDropSaving = false
+async function handleCategoryDrop(payload: { dragId: any; parentId: any; siblingIds: any[] }) {
+  if (categoryDropSaving) return
+  categoryDropSaving = true
+  try {
+    await partnerCategoryApi.update(payload.dragId, { parentId: payload.parentId } as any)
+    for (let i = 0; i < payload.siblingIds.length; i++) {
+      await partnerCategoryApi.update(payload.siblingIds[i], { sortOrder: i } as any)
+    }
+    message.success('分类层级已更新')
+  } catch (error: any) {
+    message.error(error?.response?.data?.message || '保存分类层级失败')
+  } finally {
+    categoryDropSaving = false
+    await loadCategoryTree()
+  }
+}
 
 async function loadCategoryTree() {
   categoryLoading.value = true

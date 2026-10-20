@@ -11,6 +11,7 @@
         category-title="仓库分类"
         :category-editable="activeTab === 'warehouse'"
         :category-tree-data="categoryTreeData"
+        :category-draggable="activeTab === 'warehouse'"
         :category-loading="categoryLoading"
         :selected-category-id="selectedCategoryId"
         :category-expanded-keys="expandedKeys"
@@ -22,6 +23,7 @@
         @category-select="onCategorySelect"
         @category-expand="onCategoryExpand"
         @category-add="openCategoryCreate"
+        @category-drop="handleCategoryDrop"
         @search="handleSearch"
       >
         <!-- ═══ 分类树头部：修改 / 删除（对标：✎ ✕ + 收起） ═══ -->
@@ -838,6 +840,25 @@ function normalizeCategories(nodes: WarehouseCategory[]): any[] {
     if (n.children?.length) node.children = normalizeCategories(n.children)
     return node
   })
+}
+
+/** 拖拽保存：改父级 + 按落点顺序写 sortOrder */
+let categoryDropSaving = false
+async function handleCategoryDrop(payload: { dragId: any; parentId: any; siblingIds: any[] }) {
+  if (categoryDropSaving) return
+  categoryDropSaving = true
+  try {
+    await warehouseCategoryApi.update(payload.dragId, { parentId: payload.parentId } as any)
+    for (let i = 0; i < payload.siblingIds.length; i++) {
+      await warehouseCategoryApi.update(payload.siblingIds[i], { sortOrder: i } as any)
+    }
+    message.success('分类层级已更新')
+  } catch (e: any) {
+    message.error(e?.response?.data?.message || '保存分类层级失败')
+  } finally {
+    categoryDropSaving = false
+    await fetchCategoryTree()
+  }
 }
 
 async function fetchCategoryTree() {
