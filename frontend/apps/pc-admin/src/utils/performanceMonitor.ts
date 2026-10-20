@@ -23,6 +23,22 @@ export interface WebVitalsMetrics {
 // ── Web Vitals ───────────────────────────────────────────
 
 /**
+ * 开发态 CLS 诊断：把 layout-shift 的 source 节点转成可读的选择器片段。
+ * Chrome 对已从文档移除的节点返回 null；文本节点取其父元素。
+ */
+function describeShiftSource(node: Node | null): string {
+  if (!node) return '(节点已移除)'
+  const el = node.nodeType === Node.ELEMENT_NODE ? (node as Element) : node.parentElement
+  if (!el) return node.nodeName
+  const id = el.id ? `#${el.id}` : ''
+  const cls = el.classList && el.classList.length
+    ? `.${Array.from(el.classList).slice(0, 3).join('.')}`
+    : ''
+  const text = (el.textContent || '').trim().replace(/\s+/g, ' ').slice(0, 40)
+  return `<${el.tagName.toLowerCase()}${id}${cls}>${text ? ` "${text}"` : ''}`
+}
+
+/**
  * 启动 Web Vitals 监测 (LCP, FID, CLS, TTFB)。
  * 使用 PerformanceObserver API，不依赖第三方 web-vitals 库。
  *
@@ -78,6 +94,25 @@ export function trackPageLoad(): void {
       for (const entry of list.getEntries() as any[]) {
         if (!entry.hadRecentInput) {
           clsValue += entry.value
+          // 开发态诊断：把每次偏移的来源元素打出来，复现一次即可定位抖动节点。
+          // 生产构建里 import.meta.env.DEV 为 false，整段会被摇树移除。
+          if (import.meta.env.DEV) {
+            console.warn(
+              `[WebVitals] layout-shift +${entry.value.toFixed(4)}（累计 ${clsValue.toFixed(4)}）`,
+              {
+                at: Math.round(entry.startTime),
+                sources: (entry.sources || []).map((s: any) => ({
+                  node: describeShiftSource(s.node),
+                  from: s.previousRect
+                    ? `${Math.round(s.previousRect.x)},${Math.round(s.previousRect.y)} ${Math.round(s.previousRect.width)}x${Math.round(s.previousRect.height)}`
+                    : '-',
+                  to: s.currentRect
+                    ? `${Math.round(s.currentRect.x)},${Math.round(s.currentRect.y)} ${Math.round(s.currentRect.width)}x${Math.round(s.currentRect.height)}`
+                    : '-',
+                })),
+              }
+            )
+          }
         }
       }
     })
