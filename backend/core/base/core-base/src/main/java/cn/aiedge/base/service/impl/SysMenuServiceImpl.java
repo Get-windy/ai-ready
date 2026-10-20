@@ -1,5 +1,6 @@
 package cn.aiedge.base.service.impl;
 
+import cn.aiedge.base.config.MyBatisPlusConfig;
 import cn.aiedge.base.config.SuperAdminConfig;
 import cn.aiedge.base.entity.SysMenu;
 import cn.aiedge.base.mapper.SysMenuMapper;
@@ -154,6 +155,8 @@ public class SysMenuServiceImpl extends ServiceImpl<SysMenuMapper, SysMenu>
                    .eq(SysMenu::getVisible, 1) // visible=1可见
                    .orderByAsc(SysMenu::getSort);
             List<SysMenu> menus = list(wrapper);
+            // 超管免的是用户权限码，不免「平台 → 租户」的模块授权（所有租户同口径）
+            menus = filterByModuleEntitlement(menus);
             log.info("[菜单服务] 查询到的菜单数量: {}", menus.size());
             return buildMenuTree(menus, 0L);
         }
@@ -183,6 +186,7 @@ public class SysMenuServiceImpl extends ServiceImpl<SysMenuMapper, SysMenu>
                .eq(SysMenu::getVisible, 1) // visible=1可见
                .orderByAsc(SysMenu::getSort);
         List<SysMenu> menus = list(wrapper);
+        menus = filterByModuleEntitlement(menus);
         log.info("[菜单服务] 查询到的菜单数量: {}", menus.size());
 
         List<SysMenu> tree = buildMenuTree(menus, 0L);
@@ -262,7 +266,13 @@ public class SysMenuServiceImpl extends ServiceImpl<SysMenuMapper, SysMenu>
             //    开发/默认登录的 admin 正是「系统租户 + 超管」，不过滤的话
             //    本页关掉的菜单在导航里依然可见，开关就成了空操作。
             List<SysMenu> allMenus = getAllMenusForSystemAdmin();
-            return pruneEmptyDirectories(buildMenuTree(excludeTenantHidden(allMenus, tenantId), 0L));
+            // ⚠️ 同时必须过「模块授权」：超管免的是用户权限码，不是「平台 → 租户」的模块权益。
+            //    否则系统租户没开通的模块（如 sync 外链同步）仍出现在导航里，
+            //    表现为「看得见菜单、点进去才 403」，与模块授权的语义相悖。
+            List<SysMenu> entitled = allMenus.stream()
+                    .filter(menu -> moduleEntitlementResolver.isEntitled(tenantId, menu.getMenuCode()))
+                    .collect(Collectors.toList());
+            return pruneEmptyDirectories(buildMenuTree(excludeTenantHidden(entitled, tenantId), 0L));
         }
 
         // ── 候选菜单：一次查询取回，后续三类过滤全在内存完成（无 N+1）──
@@ -404,6 +414,23 @@ public class SysMenuServiceImpl extends ServiceImpl<SysMenuMapper, SysMenu>
     }
 
     // ==================== 私有方法 ====================
+
+    /**
+     * 按「平台 → 租户」的模块授权过滤菜单。
+     *
+     * <p>所有租户一视同仁，**包括平台超管与系统租户**：超管免的是「用户权限码」，
+     * 不是平台上是否给这个租户开通了该模块。租户上下文缺失时放行
+     * （与接口层一致：没有租户就没有权益可判）。</p>
+     */
+    private List<SysMenu> filterByModuleEntitlement(List<SysMenu> menus) {
+        Long tenantId = MyBatisPlusConfig.getCurrentTenantIdValue();
+        if (tenantId == null || menus.isEmpty()) {
+            return menus;
+        }
+        return menus.stream()
+                .filter(menu -> moduleEntitlementResolver.isEntitled(tenantId, menu.getMenuCode()))
+                .collect(Collectors.toList());
+    }
 
     /**
      * 剔除本租户在「设置 → 系统配置 → 菜单配置」中显式隐藏的菜单。

@@ -39,13 +39,15 @@ import java.util.Optional;
  * 两者都是 403、都真实成立，故未为此把这 18 个端点的判定搬进切面 ——
  * 代价是同一类拒绝在这批端点上文案不同，排查时需知悉。</p>
  *
- * <p><b>三种情况一律放行</b>（本类只做加法，不做减法）：
+ * <p><b>两种情况一律放行</b>（本类只做加法，不做减法）：
  * <ol>
  *   <li>非 {@link HandlerMethod}（静态资源、错误页等）；</li>
- *   <li>平台超管（{@code tenantScopeExempt}）—— 超管要能替任何租户排查；</li>
  *   <li>会话里没有租户上下文 —— 此时数据层已被租户拦截器收敛为 fail-closed
  *       （见 `AiReadyTenantLineInnerInterceptor`），本门再补一刀只会让报错更难懂。</li>
  * </ol>
+ * 平台超管<b>不再整体豁免</b>：模块授权是「平台 → 租户」的权益，系统租户自身也要遵守，
+ * 否则未开通的模块仍能调用接口（与菜单层同一口径）。超管切换活动租户后，
+ * 仍按当前活动租户的授权判定 —— 这正是他要排查的租户的真实能力。</p>
  * 另外，接口没有权限标注（{@code @SaCheckPermission} / {@code @RequirePermission}）时也放行 ——
  * 本门是**按已有权限码挂载的**，没有码就没有"归属模块"可判。裸接口的收敛属 E-01/E-08（补码），不属本门。
  * 覆盖口径实测：`@SaCheckPermission` **1438 个端点** + `@RequirePermission` **18 个**。</p>
@@ -68,9 +70,6 @@ public class ModuleEntitlementInterceptor implements HandlerInterceptor {
     @Override
     public boolean preHandle(HttpServletRequest request, HttpServletResponse response, Object handler) {
         if (!(handler instanceof HandlerMethod handlerMethod)) {
-            return true;
-        }
-        if (MyBatisPlusConfig.isTenantScopeExempt()) {
             return true;
         }
         Long tenantId = MyBatisPlusConfig.getCurrentTenantIdValue();
