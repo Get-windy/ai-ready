@@ -5,6 +5,7 @@
         :show-category-panel="showCategoryPanel"
         :category-title="categoryTitle"
         :category-tree-data="categoryTreeData"
+        :category-draggable="activeTab !== 'region'"
         :category-loading="categoryLoading"
         :category-error="categoryError"
         :selected-category-id="selectedCategoryId"
@@ -18,6 +19,7 @@
         @category-expand="(keys: any[]) => (expandedKeys = keys)"
         @category-add="openCategoryModal(null)"
         @category-retry="loadCategoryTree"
+        @category-drop="handleCategoryDrop"
       >
         <!-- 分类树标题栏操作（对标实测：标题右侧为「修改 / 删除 / 新增」，作用于当前选中节点） -->
         <template #category-header-actions>
@@ -1827,6 +1829,23 @@ const currentPath = computed(() => {
   walk(source, String(selectedCategoryId.value))
   return path.length ? path.join(' / ') : rootLabel
 })
+
+/** 拖拽保存：改父级（后端会重算 level/编码），再按落点顺序写 sortOrder */
+async function handleCategoryDrop(payload: { dragId: any; parentId: any; siblingIds: any[] }) {
+  if (activeTab.value === 'region') return
+  try {
+    // id 保持后端下发的原样（雪花 ID 转 Number 会丢精度）
+    await partnerCategoryApi.update(payload.dragId, { parentId: payload.parentId } as any)
+    await Promise.all(payload.siblingIds.map((id: any, index: number) =>
+      partnerCategoryApi.update(id, { sortOrder: index } as any)
+    ))
+    message.success('分类层级已更新')
+  } catch (error: any) {
+    message.error(error?.response?.data?.message || '保存分类层级失败')
+  } finally {
+    await loadCategoryTree()
+  }
+}
 
 async function loadCategoryTree() {
   categoryLoading.value = true

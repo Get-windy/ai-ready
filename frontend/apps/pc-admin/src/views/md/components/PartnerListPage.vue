@@ -196,6 +196,18 @@
               >
                 <CloseOutlined />
               </a-button>
+              <a-tooltip
+                :title="dragMode ? '退出拖拽编辑' : '开启拖拽：拖动分类可改变层级与排序'"
+              >
+                <a-button
+                  type="link"
+                  size="small"
+                  :style="dragMode ? 'color: var(--brand-500)' : ''"
+                  @click="dragMode = !dragMode"
+                >
+                  <DragOutlined />
+                </a-button>
+              </a-tooltip>
               <a-button
                 type="link"
                 size="small"
@@ -246,15 +258,21 @@
                 v-else-if="!categoryLoading"
                 :tree-data="categoryTreeData"
                 :field-names="{ key: 'id', title: 'categoryName', children: 'children' }"
+                :indent-size="16"
                 :selected-keys="[selectedCategoryId]"
                 :expanded-keys="expandedKeys"
+                :draggable="dragMode"
                 show-icon
                 block-node
                 @select="onCategorySelect"
                 @expand="onExpand"
+                @drop="onCategoryDrop"
               >
-                <template #title="{ categoryName }">
-                  <span>{{ categoryName }}</span>
+                <template #title="node">
+                  <span
+                    :class="['tree-node-name', `tree-node-lv${node.__level ?? 0}`]"
+                    :title="node.categoryName"
+                  >{{ node.categoryName }}</span>
                 </template>
                 <template #icon="{ expanded }">
                   <FolderOpenOutlined
@@ -510,6 +528,7 @@ import {
   UploadOutlined,
   EditOutlined,
   CloseOutlined,
+  DragOutlined,
 } from '@ant-design/icons-vue'
 import PartnerTypeSidebar from './PartnerTypeSidebar.vue'
 import FullScreenDetail from '@/components/FullScreenDetail/FullScreenDetail.vue'
@@ -651,7 +670,73 @@ const selectedCategoryId = ref<string>('0')
 const expandedKeys = ref<string[]>([])
 const categoryCollapsed = ref(false)
 
-const categoryTreeData = computed(() => categoryTree.value)
+const categoryTreeData = computed(() => {
+  // 后端只返回真实分类（一级为根），这里补一个「全部商品 / 全部客户」逻辑根，
+  // 否则分类树顶部没有根节点，用户看到的第一层分类就直接顶在最上面。
+  const withLevel = (nodes: any[], level: number): any[] =>
+    (nodes || []).map((n: any) => ({
+      ...n,
+      __level: level,
+      children: withLevel(n.children, level + 1),
+    }))
+  if (!categoryTree.value.length) return []
+  return [{
+    id: '0',
+    categoryName: rootCategoryLabel.value,
+    __level: 0,
+    __root: true,
+    children: withLevel(categoryTree.value, 1),
+  }]
+})
+
+// ── 分类树拖拽编辑 ──
+const dragMode = ref(false)
+
+function findChildrenOf(nodes: any[], parentId: any): any[] {
+  if (String(parentId) === '0') return nodes || []
+  for (const n of nodes || []) {
+    if (String(n.id) === String(parentId)) return n.children || []
+    const found = findChildrenOf(n.children || [], parentId)
+    if (found.length) return found
+  }
+  return []
+}
+
+/** 拖拽保存：改父级 + 按落点顺序重写同级 sort，然后刷新树 */
+async function onCategoryDrop(info: any) {
+  const dragNode = info?.dragNode
+  const targetNode = info?.node
+  if (!dragNode || !targetNode || dragNode.__root) return
+  const dragId = dragNode.id
+  const targetId = targetNode.id
+  if (String(dragId) === String(targetId)) return
+
+  const parentId = info.dropToGap ? (targetNode.parentId ?? 0) : targetId
+  const siblings = findChildrenOf(categoryTree.value, parentId)
+  const ids = siblings.map((n: any) => n.id).filter((id: any) => String(id) !== String(dragId))
+  if (info.dropToGap) {
+    const targetIndex = ids.findIndex((id: any) => String(id) === String(targetId))
+    const insertAt = targetIndex < 0
+      ? ids.length
+      : (info.dropPosition > 0 ? targetIndex + 1 : targetIndex)
+    ids.splice(insertAt, 0, dragId)
+  } else {
+    ids.push(dragId)
+  }
+
+  const sortField = props.categoryAdapter?.sortField || 'sortOrder'
+  try {
+    await props.categoryAdapter?.update(dragId, { parentId })
+    await Promise.all(ids.map((id: any, index: number) =>
+      props.categoryAdapter?.update(id, { [sortField]: index })
+    ))
+    message.success('分类层级已更新')
+  } catch (e: any) {
+    message.error(e?.response?.data?.message || '保存分类层级失败')
+  } finally {
+    await fetchCategoryTree()
+  }
+}
 
 // 当前分类路径（根节点文案 = 「全部」+ 分类名去掉"分类"二字，如 商品分类 → 全部商品）
 const rootCategoryLabel = computed(() => {
@@ -1323,6 +1408,42 @@ onUnmounted(() => {
   border-bottom: 1px solid var(--border-subtle, #eef2f7);
   flex-shrink: 0;
   background: var(--surface-sunken, #f5f7fb);
+}
+/* 分类树层级：面板 220px，16px 缩进 + 竖向引导线 + 字重分级 */
+:deep(.ant-tree-indent-unit) {
+  position: relative;
+  width: 16px !important;
+}
+:deep(.ant-tree-indent-unit::before) {
+  content: '';
+  position: absolute;
+  top: -1px;
+  bottom: -1px;
+  right: 7px;
+  border-left: 1px solid var(--border-default, #e2e8f0);
+}
+.tree-node-name {
+  display: inline-block;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  vertical-align: bottom;
+}
+.tree-node-lv0 {
+  font-weight: 600;
+  color: var(--text-1, #0f172a);
+}
+.tree-node-lv1 {
+  font-weight: 500;
+  color: var(--text-1, #0f172a);
+}
+.tree-node-lv2,
+.tree-node-lv3,
+.tree-node-lv4,
+.tree-node-lv5 {
+  font-weight: 400;
+  color: var(--text-2, #475569);
 }
 .category-header-actions {
   display: flex;

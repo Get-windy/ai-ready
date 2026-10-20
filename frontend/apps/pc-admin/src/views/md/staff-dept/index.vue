@@ -93,6 +93,7 @@
         category-title="部门"
         :category-editable="false"
         :category-tree-data="categoryTreeData"
+        category-draggable
         :category-loading="categoryLoading"
         :selected-category-id="selectedDeptId"
         :category-expanded-keys="expandedKeys"
@@ -100,6 +101,7 @@
         :show-table-footer="true"
         @category-select="handleDeptSelect"
         @category-expand="handleDeptExpand"
+        @category-drop="handleDeptDrop"
       >
         <!-- ═══ 工具栏左侧：新增部门 ═══ -->
         <template #toolbar-left>
@@ -664,6 +666,21 @@ async function loadDeptTree() {
 }
 
 /** 选中分类节点：根节点看全部，其余节点看该部门的下级部门（后端按 parentId 精确过滤） */
+/** 拖拽保存：先改父级（后端会重算 ancestors），再按落点顺序写 sort */
+async function handleDeptDrop(payload: { dragId: any; parentId: any; siblingIds: any[] }) {
+  try {
+    await departmentApi.update(Number(payload.dragId), { parentId: Number(payload.parentId) } as any)
+    await Promise.all(payload.siblingIds.map((id: any, index: number) =>
+      departmentApi.update(Number(id), { sort: index } as any)
+    ))
+    message.success('分类层级已更新')
+  } catch (error: any) {
+    message.error(error?.response?.data?.message || '保存分类层级失败')
+  } finally {
+    await loadDeptTree()
+  }
+}
+
 function handleDeptSelect(keys: any[]) {
   const key = keys?.[0]
   selectedDeptId.value = key === undefined || key === null ? ROOT_DEPT_ID : key

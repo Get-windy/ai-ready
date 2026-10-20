@@ -20,4 +20,6 @@ export interface MdCategoryAdapter {
   create: (payload: any) => Promise<any>
   update: (id: any, payload: any) => Promise<any>
   remove?: (id: any) => Promise<any>
+  /** 排序字段名：商品/往来分类为 sortOrder，部门为 sort（默认 sortOrder） */
+  sortField?: 'sort' | 'sortOrder'
 }

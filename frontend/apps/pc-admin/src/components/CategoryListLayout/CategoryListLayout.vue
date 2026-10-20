@@ -80,6 +80,20 @@
           <div class="category-header-actions">
             <!-- 页面自定义操作（对标：标题栏「修改 / 删除」按钮，作用于当前选中节点） -->
             <slot name="category-header-actions" />
+            <!-- 拖拽编辑开关：默认关闭，避免浏览时误拖；开启后可拖动改变层级/排序 -->
+            <a-tooltip
+              v-if="categoryDraggable"
+              :title="dragMode ? '退出拖拽编辑' : '开启拖拽：拖动分类可改变层级与排序'"
+            >
+              <a-button
+                type="link"
+                size="small"
+                :style="dragMode ? 'color: var(--brand-500)' : ''"
+                @click="dragMode = !dragMode"
+              >
+                <DragOutlined />
+              </a-button>
+            </a-tooltip>
             <a-button
               v-if="categoryEditable"
               type="link"
@@ -134,10 +148,12 @@
               :indent-size="16"
               :selected-keys="[selectedCategoryId]"
               :expanded-keys="categoryExpandedKeys"
+              :draggable="dragMode"
               show-icon
               block-node
               @select="(keys: any[]) => $emit('category-select', keys)"
               @expand="(keys: any[]) => $emit('category-expand', keys)"
+              @drop="handleDrop"
             >
               <template #title="node">
                 <!-- 默认标题；分类可维护的页面（如资料模块）可覆盖 #tree-title 追加行内操作 -->
@@ -217,6 +233,7 @@ import {
   InboxOutlined,
   MenuFoldOutlined,
   MenuUnfoldOutlined,
+  DragOutlined,
 } from '@ant-design/icons-vue'
 import { Input, Select, DatePicker, Checkbox } from 'ant-design-vue'
 
@@ -247,6 +264,8 @@ const props = withDefaults(defineProps<{
   categoryError?: boolean
   selectedCategoryId?: string | number
   categoryExpandedKeys?: (string | number)[]
+  /** 是否允许拖拽调整层级/排序（开启后面板出现拖拽开关，默认关闭防误拖） */
+  categoryDraggable?: boolean
 
   // Tab
   tabs?: TabItem[]
@@ -271,6 +290,7 @@ const props = withDefaults(defineProps<{
   categoryError: false,
   selectedCategoryId: '0',
   categoryExpandedKeys: () => [],
+  categoryDraggable: false,
   tabs: () => [],
   activeTab: '',
   searchFields: () => [],
@@ -281,11 +301,21 @@ const props = withDefaults(defineProps<{
 })
 
 // ── Emits ──
-defineEmits<{
+const emit = defineEmits<{
   'category-add': []
   'category-retry': []
   'category-select': [keys: (string | number)[]]
   'category-expand': [keys: (string | number)[]]
+  /**
+   * 拖拽落点：业务页负责调后端保存。
+   * parentId = 拖拽节点的新父级（0 表示根层）；
+   * siblingIds = 落点所在层级的完整同级顺序（已含被拖节点），按数组下标记 sort 即可。
+   */
+  'category-drop': [payload: {
+    dragId: string | number
+    parentId: string | number
+    siblingIds: (string | number)[]
+  }]
 
   'tab-change': [key: string]
 
@@ -305,10 +335,60 @@ const treeWithLevel = computed(() => {
     (nodes || []).map((n: any) => ({
       ...n,
       __level: level,
+      // 逻辑根（全部XX）不可被拖动，也不是真实的分类记录
+      __root: level === 0,
       children: walk(n.children, level + 1),
     }))
   return walk(props.categoryTreeData, 0)
 })
+
+// ── 拖拽编辑 ──
+/** 拖拽模式开关：默认关闭，避免浏览/点击时误拖 */
+const dragMode = ref(false)
+
+/** 找到某父节点下的直接子级（parentId=0 表示根层） */
+function findChildrenOf(nodes: any[], parentId: any): any[] {
+  if (String(parentId) === '0') return nodes || []
+  for (const n of nodes || []) {
+    if (String(n.id) === String(parentId)) return n.children || []
+    const found = findChildrenOf(n.children || [], parentId)
+    if (found.length) return found
+  }
+  return []
+}
+
+/**
+ * 拖拽落点换算成「新父级 + 同级顺序」后抛给业务页。
+ * - 拖到节点内部：成为该节点的子级，排在最后
+ * - 拖到节点上/下间隙：与目标同级，按 dropPosition 插到前/后
+ * 业务页只需 update(dragId,{parentId})，再按 siblingIds 顺序写 sort。
+ */
+function handleDrop(info: any) {
+  const dragNode = info?.dragNode
+  const targetNode = info?.node
+  if (!dragNode || !targetNode || dragNode.__root) return
+  const dragId = dragNode.id ?? dragNode.key
+  const targetId = targetNode.id ?? targetNode.key
+  if (dragId == null || targetId == null || String(dragId) === String(targetId)) return
+
+  const parentId = info.dropToGap ? (targetNode.parentId ?? 0) : targetId
+  const siblings = findChildrenOf(props.categoryTreeData, parentId)
+  const ids = siblings
+    .map((n: any) => n.id ?? n.key)
+    .filter((id: any) => String(id) !== String(dragId))
+
+  if (info.dropToGap) {
+    const targetIndex = ids.findIndex((id: any) => String(id) === String(targetId))
+    const insertAt = targetIndex < 0
+      ? ids.length
+      : (info.dropPosition > 0 ? targetIndex + 1 : targetIndex)
+    ids.splice(insertAt, 0, dragId)
+  } else {
+    ids.push(dragId)
+  }
+
+  emit('category-drop', { dragId, parentId, siblingIds: ids })
+}
 
 /**
  * 表格展开联动：BillDetailTable 点「表格展开显示」时冒泡 table-expand-change，
