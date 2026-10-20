@@ -243,6 +243,13 @@
             </div>
           </div>
           <div class="category-tree-container">
+            <!-- 拖拽放置提示：明确当前是「同级排序」还是「放入下一级」 -->
+            <div
+              v-if="dropHint"
+              class="drag-mode-hint"
+            >
+              {{ dropHint.mode === 'inside' ? '放入下一级' : (dropHint.mode === 'before' ? '同级 · 放到前面' : '同级 · 放到后面') }}
+            </div>
             <a-spin :spinning="categoryLoading">
               <template v-if="categoryError">
                 <div class="category-error">
@@ -282,11 +289,18 @@
                 block-node
                 @select="onCategorySelect"
                 @expand="onExpand"
+                @dragover="onTreeDragOver"
+                @dragleave="onTreeDragLeave"
+                @dragend="clearDropHint"
                 @drop="onCategoryDrop"
               >
                 <template #title="node">
                   <span
-                    :class="['tree-node-name', `tree-node-lv${node.__level ?? 0}`]"
+                    :class="[
+                      'tree-node-name',
+                      `tree-node-lv${node.__level ?? 0}`,
+                      dropHint && dropHint.id === String(node.id) ? `drop-${dropHint.mode}` : '',
+                    ]"
                     :title="node.categoryName"
                   >{{ node.categoryName }}</span>
                 </template>
@@ -712,6 +726,53 @@ const dragMode = ref(false)
 /** 保存中锁：AntDV 的 drop 偶尔会连发（同一拖拽触发两次），两次重排会互相覆盖 */
 let dropSaving = false
 
+/**
+ * 拖拽放置指示：dragover 时按鼠标在目标行的位置分三段
+ * 上 25% = 同级放前面，下 25% = 同级放后面，中间 = 放入下一级。
+ * 视觉上用插入线 / 整行高亮 + 顶部文案，避免「放哪儿、平级还是下级」靠猜。
+ */
+const dropHint = ref<{ id: string; mode: 'before' | 'after' | 'inside' } | null>(null)
+let dragLeaveTimer: ReturnType<typeof setTimeout> | null = null
+
+function clearDropHint() {
+  if (dragLeaveTimer) {
+    clearTimeout(dragLeaveTimer)
+    dragLeaveTimer = null
+  }
+  dropHint.value = null
+}
+
+function onTreeDragOver(info: any) {
+  if (dragLeaveTimer) {
+    clearTimeout(dragLeaveTimer)
+    dragLeaveTimer = null
+  }
+  const node = info?.node
+  if (!node) return
+  const el = (info?.event?.target as HTMLElement | undefined)?.closest?.('.ant-tree-treenode') as HTMLElement | null
+  const rect = el?.getBoundingClientRect?.()
+  let mode: 'before' | 'after' | 'inside' = 'inside'
+  if (rect && typeof info?.event?.clientY === 'number') {
+    const ratio = (info.event.clientY - rect.top) / rect.height
+    mode = ratio < 0.25 ? 'before' : ratio > 0.75 ? 'after' : 'inside'
+  } else {
+    mode = info.dropToGap ? (Number(info.dropPosition) > 0 ? 'after' : 'before') : 'inside'
+  }
+  const id = String(node.id ?? node.key)
+  if (!dropHint.value || dropHint.value.id !== id || dropHint.value.mode !== mode) {
+    dropHint.value = { id, mode }
+  }
+}
+
+function onTreeDragLeave() {
+  // 经过子元素时 dragleave 也会触发，延时清除避免提示闪烁
+  if (dragLeaveTimer) clearTimeout(dragLeaveTimer)
+  dragLeaveTimer = setTimeout(() => {
+    dropHint.value = null
+    dragLeaveTimer = null
+  }, 120)
+}
+
 /** 拖到间隙时判断落在目标节点的上半区还是下半区（dropPosition 是扁平索引，不能当 ±1 用） */
 function isDropAfter(info: any): boolean {
   const el = (info?.event?.target as HTMLElement | undefined)?.closest?.('.ant-tree-treenode') as HTMLElement | null
@@ -734,6 +795,7 @@ function findChildrenOf(nodes: any[], parentId: any): any[] {
 
 /** 拖拽保存：改父级 + 按落点顺序重写同级 sort，然后刷新树 */
 async function onCategoryDrop(info: any) {
+  clearDropHint()
   if (import.meta.env.DEV) {
     console.warn('[TreeDrop] event', {
       drag: info?.dragNode?.categoryName,
@@ -1555,12 +1617,54 @@ onUnmounted(() => {
   border-left: 1px solid var(--border-default, #e2e8f0);
 }
 .tree-node-name {
-  display: inline-block;
+  display: block;
+  width: 100%;
   max-width: 100%;
+  padding: 0 2px;
+  border-radius: 3px;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  vertical-align: bottom;
+  position: relative;
+}
+
+/* ── 拖拽放置指示 ── */
+/* 同级：在目标行上/下画 2px 插入线（从当前缩进层级开始） */
+.tree-node-name.drop-before::before,
+.tree-node-name.drop-after::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: 2px;
+  background: var(--brand-500, #2f6bff);
+  border-radius: 2px;
+  pointer-events: none;
+}
+.tree-node-name.drop-before::before {
+  top: -2px;
+}
+.tree-node-name.drop-after::after {
+  bottom: -2px;
+}
+/* 下级：整行浅蓝底 + 品牌色描边，明确「会成为它的子级」 */
+.tree-node-name.drop-inside {
+  background: var(--brand-50, #eef3ff);
+  box-shadow: inset 0 0 0 1px var(--brand-500, #2f6bff);
+}
+/* 顶部提示条：直接写出当前模式，不靠用户看细微位置 */
+.drag-mode-hint {
+  position: sticky;
+  top: 0;
+  z-index: 5;
+  margin: 0 0 6px;
+  padding: 4px 8px;
+  font-size: 12px;
+  line-height: 18px;
+  color: #fff;
+  text-align: center;
+  background: var(--brand-500, #2f6bff);
+  border-radius: 4px;
 }
 .tree-node-lv0 {
   font-weight: 600;

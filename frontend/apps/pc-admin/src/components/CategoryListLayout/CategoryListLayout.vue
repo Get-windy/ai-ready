@@ -132,6 +132,13 @@
           </div>
         </div>
         <div class="category-tree-container">
+          <!-- 拖拽放置提示：明确当前是「同级排序」还是「放入下一级」 -->
+          <div
+            v-if="dropHint"
+            class="drag-mode-hint"
+          >
+            {{ dropHint.mode === 'inside' ? '放入下一级' : (dropHint.mode === 'before' ? '同级 · 放到前面' : '同级 · 放到后面') }}
+          </div>
           <a-spin :spinning="categoryLoading">
             <template v-if="categoryError">
               <div class="category-error">
@@ -171,6 +178,9 @@
               block-node
               @select="(keys: any[]) => $emit('category-select', keys)"
               @expand="handleExpand"
+              @dragover="onTreeDragOver"
+              @dragleave="onTreeDragLeave"
+              @dragend="clearDropHint"
               @drop="handleDrop"
             >
               <template #title="node">
@@ -180,7 +190,11 @@
                   v-bind="node"
                 >
                   <span
-                    :class="['tree-node-name', `tree-node-lv${node.__level ?? 0}`]"
+                    :class="[
+                      'tree-node-name',
+                      `tree-node-lv${node.__level ?? 0}`,
+                      dropHint && dropHint.id === String(node.id) ? `drop-${dropHint.mode}` : '',
+                    ]"
                     :title="node.categoryName"
                   >{{ node.categoryName }}</span>
                   <span
@@ -443,6 +457,51 @@ function collapseOneLevel() {
 /** 拖拽模式开关：默认关闭，避免浏览/点击时误拖 */
 const dragMode = ref(false)
 
+/**
+ * 拖拽放置指示：按鼠标在目标行的位置分三段——
+ * 上 25% = 同级放前面，下 25% = 同级放后面，中间 = 放入下一级。
+ */
+const dropHint = ref<{ id: string; mode: 'before' | 'after' | 'inside' } | null>(null)
+let dragLeaveTimer: ReturnType<typeof setTimeout> | null = null
+
+function clearDropHint() {
+  if (dragLeaveTimer) {
+    clearTimeout(dragLeaveTimer)
+    dragLeaveTimer = null
+  }
+  dropHint.value = null
+}
+
+function onTreeDragOver(info: any) {
+  if (dragLeaveTimer) {
+    clearTimeout(dragLeaveTimer)
+    dragLeaveTimer = null
+  }
+  const node = info?.node
+  if (!node) return
+  const el = (info?.event?.target as HTMLElement | undefined)?.closest?.('.ant-tree-treenode') as HTMLElement | null
+  const rect = el?.getBoundingClientRect?.()
+  let mode: 'before' | 'after' | 'inside' = 'inside'
+  if (rect && typeof info?.event?.clientY === 'number') {
+    const ratio = (info.event.clientY - rect.top) / rect.height
+    mode = ratio < 0.25 ? 'before' : ratio > 0.75 ? 'after' : 'inside'
+  } else {
+    mode = info.dropToGap ? (Number(info.dropPosition) > 0 ? 'after' : 'before') : 'inside'
+  }
+  const id = String(node.id ?? node.key)
+  if (!dropHint.value || dropHint.value.id !== id || dropHint.value.mode !== mode) {
+    dropHint.value = { id, mode }
+  }
+}
+
+function onTreeDragLeave() {
+  if (dragLeaveTimer) clearTimeout(dragLeaveTimer)
+  dragLeaveTimer = setTimeout(() => {
+    dropHint.value = null
+    dragLeaveTimer = null
+  }, 120)
+}
+
 /** 找到某父节点下的直接子级（parentId=0 表示根层） */
 function findChildrenOf(nodes: any[], parentId: any): any[] {
   if (String(parentId) === '0') return nodes || []
@@ -461,6 +520,7 @@ function findChildrenOf(nodes: any[], parentId: any): any[] {
  * 业务页只需 update(dragId,{parentId})，再按 siblingIds 顺序写 sort。
  */
 function handleDrop(info: any) {
+  clearDropHint()
   if (import.meta.env.DEV) {
     console.warn('[TreeDrop] event', {
       drag: info?.dragNode?.categoryName,
@@ -903,12 +963,51 @@ function getSearchProps(field: SearchField) {
   border-left: 1px solid var(--border-default, #e2e8f0);
 }
 .tree-node-name {
-  display: inline-block;
+  display: block;
+  width: 100%;
   max-width: 100%;
+  padding: 0 2px;
+  border-radius: 3px;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  vertical-align: bottom;
+  position: relative;
+}
+
+/* ── 拖拽放置指示 ── */
+.tree-node-name.drop-before::before,
+.tree-node-name.drop-after::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: 2px;
+  background: var(--brand-500, #2f6bff);
+  border-radius: 2px;
+  pointer-events: none;
+}
+.tree-node-name.drop-before::before {
+  top: -2px;
+}
+.tree-node-name.drop-after::after {
+  bottom: -2px;
+}
+.tree-node-name.drop-inside {
+  background: var(--brand-50, #eef3ff);
+  box-shadow: inset 0 0 0 1px var(--brand-500, #2f6bff);
+}
+.drag-mode-hint {
+  position: sticky;
+  top: 0;
+  z-index: 5;
+  margin: 0 0 6px;
+  padding: 4px 8px;
+  font-size: 12px;
+  line-height: 18px;
+  color: #fff;
+  text-align: center;
+  background: var(--brand-500, #2f6bff);
+  border-radius: 4px;
 }
 /* 根分类 */
 .tree-node-lv0 {
