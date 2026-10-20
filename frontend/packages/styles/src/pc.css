@@ -66,16 +66,39 @@ body {
   border-radius: var(--radius-xs);
 }
 
-/* ── AntDV Tree 缩进 ──
- * Ant Design Vue 4 的 Tree **没有 indentSize 属性**（那是 React 版 API），
- * 缩进由 .ant-tree-indent-unit 的宽度决定，默认 24px。
- * 放在全局样式里，避免 scoped :deep 未命中导致「改了没反应」。 */
-.ant-tree .ant-tree-indent-unit {
-  width: 26px !important;
+/* ── 分类树缩进（分类面板内）──
+ * Ant Design Vue 4 的 Tree 没有 indentSize 属性；原生 indent 单元在 flex 行里
+ * 会被压缩或被箭头/叶子占位宽度抵消，实测调 width 不可靠。
+ * 这里隐藏原生缩进，改用行级 padding-left 按「缩进单元个数」强制分层，
+ * 不再受 flex 压缩与 switcher 占位影响。
+ * 用 :has 按行内 indent-unit 的数量匹配层级（Chrome 105+ 支持）。 */
+.category-panel .ant-tree .ant-tree-indent {
+  display: none !important;
 }
-/* treenode 是 flex 容器，indent 默认可收缩；不锁死会被内容挤成几像素 */
-.ant-tree .ant-tree-indent {
-  flex-shrink: 0;
+.category-panel .ant-tree .ant-tree-treenode:has(.ant-tree-indent-unit:nth-child(1)) {
+  padding-left: 16px;
+}
+.category-panel .ant-tree .ant-tree-treenode:has(.ant-tree-indent-unit:nth-child(2)) {
+  padding-left: 32px;
+}
+.category-panel .ant-tree .ant-tree-treenode:has(.ant-tree-indent-unit:nth-child(3)) {
+  padding-left: 48px;
+}
+.category-panel .ant-tree .ant-tree-treenode:has(.ant-tree-indent-unit:nth-child(4)) {
+  padding-left: 64px;
+}
+.category-panel .ant-tree .ant-tree-treenode:has(.ant-tree-indent-unit:nth-child(5)) {
+  padding-left: 80px;
+}
+/* 叶子节点没有展开箭头，但保留同宽占位，避免图标位置错位 */
+.category-panel .ant-tree .ant-tree-switcher-noop {
+  display: inline-block;
+  width: 24px;
+  flex: none;
+}
+/* 原生缩进已隐藏，竖向引导线改由行 padding 表达，这里不再画 */
+.category-panel .ant-tree .ant-tree-indent-unit::before {
+  display: none !important;
 }
 
 /* ── VXE Table：与 AntDV / 设计 token 对齐（PC 大量列表仍用 VXE） ── */

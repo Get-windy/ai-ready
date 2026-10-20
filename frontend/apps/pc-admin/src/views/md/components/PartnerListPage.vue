@@ -981,44 +981,6 @@ const currentCategoryPath = computed(() => {
 })
 
 // 加载分类树
-/**
- * 开发态诊断：打印分类树的缩进结构与实际计算宽度。
- * AntDV 4 的缩进由 .ant-tree-indent-unit 宽度控制，若这里显示异常
- * （宽度不是 26px / 单位数量不对 / 父级被压缩），据此定位。
- */
-function debugTreeIndent() {
-  if (!import.meta.env.DEV) return
-  const root = document.querySelector('.category-panel .ant-tree') as HTMLElement | null
-  if (!root) {
-    console.warn('[TreeDebug] 未找到 .category-panel .ant-tree')
-    return
-  }
-  const units = Array.from(root.querySelectorAll('.ant-tree-indent-unit')) as HTMLElement[]
-  const first = units[0]
-  const indent = first?.parentElement as HTMLElement | null
-  const treenode = first?.closest('.ant-tree-treenode') as HTMLElement | null
-  const rows = Array.from(root.querySelectorAll('.ant-tree-treenode')).slice(0, 10).map((el: any) => {
-    const indentEl = el.querySelector('.ant-tree-indent') as HTMLElement | null
-    const iconEl = el.querySelector('.ant-tree-iconEle') as HTMLElement | null
-    return {
-      title: el.querySelector('.ant-tree-title')?.textContent?.trim(),
-      units: el.querySelectorAll('.ant-tree-indent-unit').length,
-      indentWidth: indentEl ? Math.round(indentEl.getBoundingClientRect().width) : 0,
-      flexShrink: indentEl ? getComputedStyle(indentEl).flexShrink : null,
-      iconLeft: iconEl ? Math.round(iconEl.getBoundingClientRect().left) : null,
-    }
-  })
-  console.warn('[TreeDebug]', {
-    treeClass: root.className,
-    unitCount: units.length,
-    unitComputedWidth: first ? getComputedStyle(first).width : null,
-    indentComputedWidth: indent ? getComputedStyle(indent).width : null,
-    indentFlex: indent ? getComputedStyle(indent).flex : null,
-    treenodeDisplay: treenode ? getComputedStyle(treenode).display : null,
-    rows,
-  })
-}
-
 async function fetchCategoryTree() {
   categoryLoading.value = true
   categoryError.value = false
@@ -1034,9 +996,6 @@ async function fetchCategoryTree() {
       const existingSet = new Set(expandedKeys.value)
       const merged = new Set(['0', ...firstLevel, ...existingSet])
       expandedKeys.value = [...merged]
-    }
-    if (import.meta.env.DEV) {
-      setTimeout(debugTreeIndent, 800)
     }
   } catch (e) {
     console.error(`[${props.pageTitle}] 加载分类树失败`, e)
