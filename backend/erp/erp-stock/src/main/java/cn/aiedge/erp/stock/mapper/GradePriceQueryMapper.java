@@ -52,6 +52,9 @@ public interface GradePriceQueryMapper {
 
     String LEVEL_WHERE =
         " WHERE t.deleted = 0"
+        // 「级别指定价」必须是 等级 × 商品/分类；同步引擎历史上把等级默认价
+        // （无 product/category）写进了本表，导致本页与「客户级别」看起来一样。
+        + " AND (t.product_id IS NOT NULL OR t.category_id IS NOT NULL)"
         + " AND (CAST(#{tenantId} AS BIGINT) IS NULL OR t.tenant_id = CAST(#{tenantId} AS BIGINT))"
         + " AND (CAST(#{gradeName} AS VARCHAR) IS NULL OR CAST(#{gradeName} AS VARCHAR) = ''"
         + "   OR t.grade_name = CAST(#{gradeName} AS VARCHAR))"

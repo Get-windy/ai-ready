@@ -1094,53 +1094,20 @@ async def _sync_pricegrade(client, cur, conn, tenant_id: int) -> str:
 
 async def _sync_gradeprice(client, cur, conn, tenant_id: int) -> str:
     """
-    客户等级 ↔ 价格等级 关联。
+    「级别指定价」= 等级 × 商品/分类，ql361 的客户等级**没有商品维度**
+    （`dealertype.getlist` 只有 defaultprice 这一条等级默认价）。
 
-    ql361 把这条关系编码在客户类型的 `defaultprice` 里（形如 `"餐饮店*1.22"`），
-    这里拆成我们表的结构：base_price_type（价格方案）+ calc_operator('*') + calc_value（系数），
-    原文留在 price_rule 里可追溯 —— 这正是 `erp_customer_grade_price` 的设计意图。
+    等级默认价已经写入 `biz_customer_grade.discount_rate`，不能再塞进
+    `erp_customer_grade_price` —— 否则「商品 → 级别指定价设置」会显示成
+    一串「等级 + 价格规则」，与「客户 → 客户级别」看起来一模一样（用户实报）。
+
+    这里只清理历史误写的等级默认价（无 product/category 的行），不再写入。
     """
-    rows = await _fetch_all(client, "grade")
-    cols = _cols(cur, "erp_customer_grade_price")
-    ok = 0
-    for row in rows:
-        name = str(row.get("fullname") or "").strip()
-        raw = str(row.get("defaultprice") or "")
-        plan, rate = _parse_default_price(raw)
-        cur.execute("SELECT id FROM biz_customer_grade WHERE grade_code = %s "
-                    "AND tenant_id = %s LIMIT 1", (str(row.get("dealertypeid") or ""), tenant_id))
-        g = cur.fetchone()
-        if not g or not name:
-            continue
-        data: Dict[str, Any] = {
-            "grade_id": g[0], "grade_name": name, "base_price_type": plan,
-            "calc_operator": "*", "calc_value": rate, "price_rule": raw, "status": 1,
-        }
-        data = {k: v for k, v in data.items() if k in cols}
-        try:
-            cur.execute("SELECT id FROM erp_customer_grade_price WHERE tenant_id = %s "
-                        "AND grade_id = %s AND base_price_type = %s LIMIT 1",
-                        (tenant_id, g[0], plan))
-            found = cur.fetchone()
-            if found:
-                sets = ", ".join(f"{k} = %s" for k in data)
-                cur.execute(f"UPDATE erp_customer_grade_price SET {sets} WHERE id = %s",
-                            list(data.values()) + [found[0]])
-            else:
-                d2 = dict(data)
-                if "id" in cols:
-                    d2["id"] = next_id()
-                if "tenant_id" in cols:
-                    d2["tenant_id"] = tenant_id
-                ks = list(d2)
-                cur.execute(f"INSERT INTO erp_customer_grade_price ({','.join(ks)}) "
-                            f"VALUES ({','.join(['%s'] * len(ks))})", [d2[k] for k in ks])
-            ok += 1
-        except Exception as e:                       # noqa: BLE001
-            conn.rollback()
-            logger.warning("等级价格关联写入失败 [{}]: {}", name[:20], str(e).splitlines()[0][:110])
+    cur.execute("DELETE FROM erp_customer_grade_price WHERE tenant_id = %s "
+                "AND product_id IS NULL AND category_id IS NULL", (tenant_id,))
+    removed = cur.rowcount
     conn.commit()
-    return f"gradeprice erp_customer_grade_price 源 {len(rows):5} → 写入 {ok:5}"
+    return f"gradeprice erp_customer_grade_price 跳过（源无商品维度），清理历史等级默认价 {removed} 条"
 
 
 async def _sync_party_grade(client, cur, conn, tenant_id: int) -> str:
