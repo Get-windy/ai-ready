@@ -66,6 +66,14 @@ body {
   border-radius: var(--radius-xs);
 }
 
+/* ── AntDV Tree 缩进 ──
+ * Ant Design Vue 4 的 Tree **没有 indentSize 属性**（那是 React 版 API），
+ * 缩进由 .ant-tree-indent-unit 的宽度决定，默认 24px。
+ * 放在全局样式里，避免 scoped :deep 未命中导致「改了没反应」。 */
+.ant-tree .ant-tree-indent-unit {
+  width: 26px !important;
+}
+
 /* ── VXE Table：与 AntDV / 设计 token 对齐（PC 大量列表仍用 VXE） ── */
 :root {
   --vxe-ui-font-color: var(--text-1);

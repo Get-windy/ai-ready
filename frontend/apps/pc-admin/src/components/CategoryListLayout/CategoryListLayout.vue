@@ -989,9 +989,7 @@ function getSearchProps(field: SearchField) {
  */
 :deep(.ant-tree-indent-unit) {
   position: relative;
-  /* AntDV 4 的 Tree 没有 indentSize 属性，缩进由这里的宽度决定（默认 24px）。
-     注意不要往小改：比默认还小会让层级更看不出来。 */
-  width: 26px !important;
+  /* 宽度由全局 pc.css 统一设置（.ant-tree .ant-tree-indent-unit） */
 }
 :deep(.ant-tree-indent-unit::before) {
   content: '';

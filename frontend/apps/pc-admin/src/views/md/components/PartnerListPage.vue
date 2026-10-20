@@ -1641,8 +1641,7 @@ onUnmounted(() => {
 /* 分类树层级：面板 220px，16px 缩进 + 竖向引导线 + 字重分级 */
 :deep(.ant-tree-indent-unit) {
   position: relative;
-  /* AntDV 4 的 Tree 没有 indentSize 属性，缩进由这里的宽度决定（默认 24px） */
-  width: 26px !important;
+  /* 宽度由全局 pc.css 统一设置（.ant-tree .ant-tree-indent-unit） */
 }
 :deep(.ant-tree-indent-unit::before) {
   content: '';
