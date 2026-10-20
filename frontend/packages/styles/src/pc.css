@@ -72,36 +72,36 @@ body {
  * 这里隐藏原生缩进，改用行级 padding-left 按「缩进单元个数」强制分层，
  * 不再受 flex 压缩与 switcher 占位影响。
  * 用 :has 按行内 indent-unit 的数量匹配层级（Chrome 105+ 支持）。 */
-.category-panel .ant-tree .ant-tree-indent {
+:is(.category-panel, .compact-tree) .ant-tree .ant-tree-indent {
   display: none !important;
 }
-.category-panel .ant-tree .ant-tree-treenode:has(.ant-tree-indent-unit:nth-child(1)) {
+:is(.category-panel, .compact-tree) .ant-tree .ant-tree-treenode:has(.ant-tree-indent-unit:nth-child(1)) {
   padding-left: 8px;
 }
-.category-panel .ant-tree .ant-tree-treenode:has(.ant-tree-indent-unit:nth-child(2)) {
+:is(.category-panel, .compact-tree) .ant-tree .ant-tree-treenode:has(.ant-tree-indent-unit:nth-child(2)) {
   padding-left: 16px;
 }
-.category-panel .ant-tree .ant-tree-treenode:has(.ant-tree-indent-unit:nth-child(3)) {
+:is(.category-panel, .compact-tree) .ant-tree .ant-tree-treenode:has(.ant-tree-indent-unit:nth-child(3)) {
   padding-left: 24px;
 }
-.category-panel .ant-tree .ant-tree-treenode:has(.ant-tree-indent-unit:nth-child(4)) {
+:is(.category-panel, .compact-tree) .ant-tree .ant-tree-treenode:has(.ant-tree-indent-unit:nth-child(4)) {
   padding-left: 32px;
 }
-.category-panel .ant-tree .ant-tree-treenode:has(.ant-tree-indent-unit:nth-child(5)) {
+:is(.category-panel, .compact-tree) .ant-tree .ant-tree-treenode:has(.ant-tree-indent-unit:nth-child(5)) {
   padding-left: 40px;
 }
 /* 箭头占位收窄：默认与行高等宽（24px），对 220px 面板太占地方 */
-.category-panel .ant-tree .ant-tree-switcher {
+:is(.category-panel, .compact-tree) .ant-tree .ant-tree-switcher {
   width: 8px;
   line-height: inherit;
   flex: none;
 }
 /* 叶子节点没有三角图标，不保留占位宽度（按需求紧凑排列） */
-.category-panel .ant-tree .ant-tree-switcher-noop {
+:is(.category-panel, .compact-tree) .ant-tree .ant-tree-switcher-noop {
   display: none !important;
 }
 /* 原生缩进已隐藏，竖向引导线改由行 padding 表达，这里不再画 */
-.category-panel .ant-tree .ant-tree-indent-unit::before {
+:is(.category-panel, .compact-tree) .ant-tree .ant-tree-indent-unit::before {
   display: none !important;
 }
 

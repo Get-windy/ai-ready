@@ -124,7 +124,7 @@
 
       <div class="partner-main">
         <!-- 左侧分类/标签 -->
-        <div class="partner-sidebar">
+        <div class="partner-sidebar compact-tree">
           <a-card
             size="small"
             title="单位类型"

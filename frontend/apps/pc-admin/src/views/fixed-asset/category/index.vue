@@ -129,7 +129,7 @@
             <a-col :span="10">
               <a-card
                 title="分类树"
-                class="category-card"
+                class="category-card compact-tree"
               >
                 <template #extra>
                   <a-button
