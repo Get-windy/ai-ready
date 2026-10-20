@@ -561,7 +561,10 @@ function findNodeById(nodes: any[], id: any): any | null {
 function findChildrenOf(nodes: any[], parentId: any): any[] {
   const parent = findNodeById(nodes, parentId)
   if (parent) return parent.children || []
-  // 兜底：树未包逻辑根时，'0' 表示根层
+  // 兜底 1：树含逻辑根时，根层的 parentId 无论是什么，都应落到逻辑根的 children
+  const root = (nodes || []).find((n: any) => n.__root)
+  if (root) return root.children || []
+  // 兜底 2：树未包逻辑根时，'0' 表示根层
   if (String(parentId) === '0') return nodes || []
   return []
 }
