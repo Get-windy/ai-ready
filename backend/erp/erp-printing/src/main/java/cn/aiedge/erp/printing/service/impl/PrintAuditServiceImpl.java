@@ -45,8 +45,8 @@ public class PrintAuditServiceImpl implements PrintAuditService {
     @Override
     public Page<SysPrintAuditLog> page(PrintAuditQuery query) {
         PrintAuditQuery condition = query == null ? new PrintAuditQuery() : query;
-        int pageNo = condition.getPage() == null || condition.getPage() < 1 ? 1 : condition.getPage();
-        int pageSize = condition.getSize() == null || condition.getSize() < 1 ? 20 : condition.getSize();
+        int pageNo = condition.getPageNum() == null || condition.getPageNum() < 1 ? 1 : condition.getPageNum();
+        int pageSize = condition.getPageSize() == null || condition.getPageSize() < 1 ? 20 : condition.getPageSize();
         // 与全局分页上限保持一致，避免前端传超大 size 拖垮数据库
         pageSize = Math.min(pageSize, 500);
 

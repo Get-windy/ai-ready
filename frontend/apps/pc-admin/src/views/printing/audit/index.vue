@@ -155,8 +155,8 @@ async function fetchData() {
   loading.value = true
   try {
     const params: PrintAuditQuery = {
-      page: pagination.current,
-      size: pagination.pageSize,
+      pageNum: pagination.current,
+      pageSize: pagination.pageSize,
       pageCode: searchForm.pageCode,
       documentNo: searchForm.documentNo,
       result: searchForm.result,

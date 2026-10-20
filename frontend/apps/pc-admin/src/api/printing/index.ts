@@ -195,8 +195,9 @@ export interface PrintAuditLogVO {
 
 /** 打印审计查询参数 */
 export interface PrintAuditQuery {
-  page: number
-  size: number
+  /** 分页入参遵循 AI_DEVELOPER_RULES §10.1：pageNum / pageSize */
+  pageNum: number
+  pageSize: number
   pageCode?: string
   documentType?: string
   documentId?: number

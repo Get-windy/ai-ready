@@ -11,9 +11,10 @@ import java.time.LocalDateTime;
 @Data
 public class PrintAuditQuery {
 
-    private Integer page = 1;
+    /** 分页入参遵循 AI_DEVELOPER_RULES §10.1：pageNum / pageSize */
+    private Integer pageNum = 1;
 
-    private Integer size = 20;
+    private Integer pageSize = 20;
 
     private String pageCode;
 
