@@ -36,10 +36,10 @@ public class AiMasterDataController {
             @RequestParam(required = false) String keyword,
             @RequestParam(name = "supplier_code", required = false) String supplierCode,
             @RequestParam(name = "supplier_name", required = false) String supplierName,
-            @RequestParam(defaultValue = "1") int page,
-            @RequestParam(defaultValue = "20") int size) {
+            @RequestParam(name = "pageNum", defaultValue = "1") int pageNum,
+            @RequestParam(name = "pageSize", defaultValue = "20") int pageSize) {
         return IntegrationApiResponse.ok(
-                service.querySuppliers(keyword, supplierCode, supplierName, page, size),
+                service.querySuppliers(keyword, supplierCode, supplierName, pageNum, pageSize),
                 AiRequestContext.requestId());
     }
 
@@ -47,10 +47,10 @@ public class AiMasterDataController {
     @SaCheckPermission("party:view")
     public IntegrationApiResponse logistics(
             @RequestParam(required = false) String keyword,
-            @RequestParam(defaultValue = "1") int page,
-            @RequestParam(defaultValue = "20") int size) {
+            @RequestParam(name = "pageNum", defaultValue = "1") int pageNum,
+            @RequestParam(name = "pageSize", defaultValue = "20") int pageSize) {
         return IntegrationApiResponse.ok(
-                service.queryLogistics(keyword, page, size),
+                service.queryLogistics(keyword, pageNum, pageSize),
                 AiRequestContext.requestId());
     }
 
@@ -71,10 +71,10 @@ public class AiMasterDataController {
     public IntegrationApiResponse handoffs(
             @RequestParam(required = false) String status,
             @RequestParam(required = false) String type,
-            @RequestParam(defaultValue = "1") int page,
-            @RequestParam(defaultValue = "20") int size) {
+            @RequestParam(name = "pageNum", defaultValue = "1") int pageNum,
+            @RequestParam(name = "pageSize", defaultValue = "20") int pageSize) {
         return IntegrationApiResponse.ok(
-                service.queryHandoffs(status, type, page, size),
+                service.queryHandoffs(status, type, pageNum, pageSize),
                 AiRequestContext.requestId());
     }
 

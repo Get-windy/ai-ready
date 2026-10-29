@@ -28,10 +28,10 @@ public class AiOperationsController {
     public IntegrationApiResponse purchaseInquiries(
             @RequestParam(required = false) String keyword,
             @RequestParam(required = false) String status,
-            @RequestParam(defaultValue = "1") int page,
-            @RequestParam(defaultValue = "20") int size) {
+            @RequestParam(name = "pageNum", defaultValue = "1") int pageNum,
+            @RequestParam(name = "pageSize", defaultValue = "20") int pageSize) {
         return IntegrationApiResponse.ok(
-                service.queryPurchaseInquiries(keyword, status, page, size),
+                service.queryPurchaseInquiries(keyword, status, pageNum, pageSize),
                 AiRequestContext.requestId());
     }
 
@@ -58,10 +58,10 @@ public class AiOperationsController {
             @RequestParam(required = false) String keyword,
             @RequestParam(name = "start_date", required = false) String startDate,
             @RequestParam(name = "end_date", required = false) String endDate,
-            @RequestParam(defaultValue = "1") int page,
-            @RequestParam(defaultValue = "20") int size) {
+            @RequestParam(name = "pageNum", defaultValue = "1") int pageNum,
+            @RequestParam(name = "pageSize", defaultValue = "20") int pageSize) {
         return IntegrationApiResponse.ok(
-                service.queryPurchaseOrders(status, orderNo, supplierName, keyword, startDate, endDate, page, size),
+                service.queryPurchaseOrders(status, orderNo, supplierName, keyword, startDate, endDate, pageNum, pageSize),
                 AiRequestContext.requestId());
     }
 
@@ -80,10 +80,10 @@ public class AiOperationsController {
             @RequestParam(required = false) Integer status,
             @RequestParam(name = "inbound_no", required = false) String inboundNo,
             @RequestParam(name = "order_no", required = false) String orderNo,
-            @RequestParam(defaultValue = "1") int page,
-            @RequestParam(defaultValue = "20") int size) {
+            @RequestParam(name = "pageNum", defaultValue = "1") int pageNum,
+            @RequestParam(name = "pageSize", defaultValue = "20") int pageSize) {
         return IntegrationApiResponse.ok(
-                service.queryPurchaseInbounds(keyword, supplierId, status, inboundNo, orderNo, page, size),
+                service.queryPurchaseInbounds(keyword, supplierId, status, inboundNo, orderNo, pageNum, pageSize),
                 AiRequestContext.requestId());
     }
 
@@ -104,10 +104,10 @@ public class AiOperationsController {
             @RequestParam(required = false) Integer status,
             @RequestParam(name = "rider_id", required = false) Long riderId,
             @RequestParam(required = false) String keyword,
-            @RequestParam(defaultValue = "1") int page,
-            @RequestParam(defaultValue = "20") int size) {
+            @RequestParam(name = "pageNum", defaultValue = "1") int pageNum,
+            @RequestParam(name = "pageSize", defaultValue = "20") int pageSize) {
         return IntegrationApiResponse.ok(
-                service.queryDeliveryTasks(taskNo, orderNo, status, riderId, keyword, page, size),
+                service.queryDeliveryTasks(taskNo, orderNo, status, riderId, keyword, pageNum, pageSize),
                 AiRequestContext.requestId());
     }
 
@@ -137,10 +137,10 @@ public class AiOperationsController {
             @RequestParam(required = false) Integer status,
             @RequestParam(name = "start_date", required = false) String startDate,
             @RequestParam(name = "end_date", required = false) String endDate,
-            @RequestParam(defaultValue = "1") int page,
-            @RequestParam(defaultValue = "20") int size) {
+            @RequestParam(name = "pageNum", defaultValue = "1") int pageNum,
+            @RequestParam(name = "pageSize", defaultValue = "20") int pageSize) {
         return IntegrationApiResponse.ok(
-                service.queryReceipts(keyword, customerId, status, startDate, endDate, page, size),
+                service.queryReceipts(keyword, customerId, status, startDate, endDate, pageNum, pageSize),
                 AiRequestContext.requestId());
     }
 
@@ -152,10 +152,10 @@ public class AiOperationsController {
             @RequestParam(required = false) Integer status,
             @RequestParam(name = "start_date", required = false) String startDate,
             @RequestParam(name = "end_date", required = false) String endDate,
-            @RequestParam(defaultValue = "1") int page,
-            @RequestParam(defaultValue = "20") int size) {
+            @RequestParam(name = "pageNum", defaultValue = "1") int pageNum,
+            @RequestParam(name = "pageSize", defaultValue = "20") int pageSize) {
         return IntegrationApiResponse.ok(
-                service.queryPayments(keyword, supplierId, status, startDate, endDate, page, size),
+                service.queryPayments(keyword, supplierId, status, startDate, endDate, pageNum, pageSize),
                 AiRequestContext.requestId());
     }
 
@@ -167,10 +167,10 @@ public class AiOperationsController {
             @RequestParam(name = "partner_name", required = false) String partnerName,
             @RequestParam(name = "start_date", required = false) String startDate,
             @RequestParam(name = "end_date", required = false) String endDate,
-            @RequestParam(defaultValue = "1") int page,
-            @RequestParam(defaultValue = "20") int size) {
+            @RequestParam(name = "pageNum", defaultValue = "1") int pageNum,
+            @RequestParam(name = "pageSize", defaultValue = "20") int pageSize) {
         return IntegrationApiResponse.ok(
-                service.queryInvoices(direction, invoiceNumber, partnerName, startDate, endDate, page, size),
+                service.queryInvoices(direction, invoiceNumber, partnerName, startDate, endDate, pageNum, pageSize),
                 AiRequestContext.requestId());
     }
 
@@ -182,10 +182,10 @@ public class AiOperationsController {
             @RequestParam(required = false) Integer status,
             @RequestParam(name = "start_date", required = false) String startDate,
             @RequestParam(name = "end_date", required = false) String endDate,
-            @RequestParam(defaultValue = "1") int page,
-            @RequestParam(defaultValue = "20") int size) {
+            @RequestParam(name = "pageNum", defaultValue = "1") int pageNum,
+            @RequestParam(name = "pageSize", defaultValue = "20") int pageSize) {
         return IntegrationApiResponse.ok(
-                service.queryReconciliations(type, targetId, status, startDate, endDate, page, size),
+                service.queryReconciliations(type, targetId, status, startDate, endDate, pageNum, pageSize),
                 AiRequestContext.requestId());
     }
 }

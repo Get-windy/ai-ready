@@ -59,14 +59,14 @@ public class AiIntegrationController {
     @GetMapping("/products")
     @SaCheckPermission("erp:product:list")
     public IntegrationApiResponse products(
-            @RequestParam(defaultValue = "1") int page,
-            @RequestParam(defaultValue = "50") int size,
+            @RequestParam(name = "pageNum", defaultValue = "1") int pageNum,
+            @RequestParam(name = "pageSize", defaultValue = "50") int pageSize,
             @RequestParam(required = false) String sku,
             @RequestParam(required = false) String keyword,
             @RequestParam(name = "include_disabled", defaultValue = "false") boolean includeDisabled,
             @RequestParam(name = "updated_since", required = false) String updatedSince) {
         return IntegrationApiResponse.ok(
-                integrationService.listProducts(page, size, sku, keyword, includeDisabled, updatedSince),
+                integrationService.listProducts(pageNum, pageSize, sku, keyword, includeDisabled, updatedSince),
                 AiRequestContext.requestId());
     }
 
