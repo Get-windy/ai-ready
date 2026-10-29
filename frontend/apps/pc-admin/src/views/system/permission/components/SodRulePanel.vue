@@ -177,12 +177,13 @@ const modalVisible = ref(false)
 const editingId = ref<number | null>(null)
 const formRef = ref()
 
-const roleOptions = ref<{ label: string; value: number }[]>([])
-const roleNameMap = ref<Record<number, string>>({})
+// 角色 ID 是雪花 ID（> 2^53），必须全程按字符串处理；Number() 会丢精度导致规则匹配不上
+const roleOptions = ref<{ label: string; value: string }[]>([])
+const roleNameMap = ref<Record<string, string>>({})
 
 const form = reactive({
   ruleName: '',
-  roleIds: [] as number[],
+  roleIds: [] as string[],
   status: 1,
   description: '',
 })
@@ -203,18 +204,19 @@ const columns = [
   { title: '操作', key: 'action', width: 130, fixed: 'right' as const },
 ]
 
-function parseRoleIds(raw?: string): number[] {
+function parseRoleIds(raw?: string): string[] {
   if (!raw) return []
   try {
     const parsed = JSON.parse(raw)
-    return Array.isArray(parsed) ? parsed.map((v: any) => Number(v)) : []
+    // 雪花 ID 原样保留字符串；转 Number 会丢精度，导致互斥规则永远匹配不上
+    return Array.isArray(parsed) ? parsed.map((v: any) => String(v)) : []
   } catch {
     return []
   }
 }
 
-function roleName(roleId: number): string {
-  return roleNameMap.value[roleId] || `#${roleId}`
+function roleName(roleId: string | number): string {
+  return roleNameMap.value[String(roleId)] || `#${roleId}`
 }
 
 async function loadRoles() {
@@ -222,9 +224,9 @@ async function loadRoles() {
   try {
     const res: any = await roleApi.getPage({ tenantId: userStore.tenantId, pageNum: 1, pageSize: 200 })
     const records = res?.records || []
-    roleOptions.value = records.map((r: any) => ({ label: r.roleName, value: Number(r.id) }))
-    roleNameMap.value = records.reduce((acc: Record<number, string>, r: any) => {
-      acc[Number(r.id)] = r.roleName
+    roleOptions.value = records.map((r: any) => ({ label: r.roleName, value: String(r.id) }))
+    roleNameMap.value = records.reduce((acc: Record<string, string>, r: any) => {
+      acc[String(r.id)] = r.roleName
       return acc
     }, {})
   } catch (err) {

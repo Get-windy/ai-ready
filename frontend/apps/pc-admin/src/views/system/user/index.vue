@@ -988,7 +988,8 @@ const targetRoleKeys = ref<string[]>([])
  * 后端收到空数组会清空该用户全部角色（见 SysUserServiceImpl.assignRoles 的空列表分支）。
  */
 const roleModalLoaded = ref(false)
-const currentUserId = ref(0)
+// 雪花 ID 超出 JS Number 安全范围，必须以字符串原样保存/提交（见 api/user.ts assignRoles）
+const currentUserId = ref<string | number>('')
 
 // ── debounceClick ──────────────────────────────────────────
 const clickLocks = new Map<string, boolean>()
@@ -1244,7 +1245,18 @@ const handleRoleModalOk = async () => {
     return
   }
   roleModalLoading.value = true
-  try { await userApi.assignRoles(currentUserId.value, targetRoleKeys.value.map(Number)); message.success('分配成功'); roleModalVisible.value = false } finally { roleModalLoading.value = false }
+  try {
+    // ⚠️ 必须原样提交字符串：roleIds 是雪花 ID，`.map(Number)` 会丢精度，
+    //    后端查不到角色 → 「部分角色不存在」（HTTP 404）。
+    await userApi.assignRoles(currentUserId.value, targetRoleKeys.value)
+    message.success('分配成功')
+    roleModalVisible.value = false
+  } catch (error: any) {
+    // 不 catch 的话后端业务提示（如职责分离冲突）会被 ErrorBoundary 吞成「组件错误」
+    message.error(error?.response?.data?.message || '分配角色失败')
+  } finally {
+    roleModalLoading.value = false
+  }
 }
 
 const filterRoleOption = (input: string, option: any) => option.title.toLowerCase().includes(input.toLowerCase())

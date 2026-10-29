@@ -170,7 +170,7 @@ export const userApi = {
   },
 
   // 获取用户详情
-  getById(id: number): Promise<ApiResponse<UserInfo>> {
+  getById(id: string | number): Promise<ApiResponse<UserInfo>> {
     return request.get(`/user/${id}`)
   },
 
@@ -180,42 +180,48 @@ export const userApi = {
   },
 
   // 更新用户
-  update(id: number, data: Partial<UserInfo>): Promise<ApiResponse<boolean>> {
+  update(id: string | number, data: Partial<UserInfo>): Promise<ApiResponse<boolean>> {
     return request.put(`/user/${id}`, data)
   },
 
   // 删除用户
-  delete(id: number): Promise<ApiResponse<boolean>> {
+  delete(id: string | number): Promise<ApiResponse<boolean>> {
     return request.delete(`/user/${id}`)
   },
 
   // 批量删除用户
-  batchDelete(ids: number[]): Promise<ApiResponse<boolean>> {
+  batchDelete(ids: Array<string | number>): Promise<ApiResponse<boolean>> {
     return request.delete('/user/batch', { data: ids })
   },
 
   // 重置密码
-  resetPassword(id: number, newPassword: string): Promise<ApiResponse<boolean>> {
+  resetPassword(id: string | number, newPassword: string): Promise<ApiResponse<boolean>> {
     return request.put(`/user/${id}/password/reset`, null, { params: { newPassword } })
   },
 
   // 修改密码
-  changePassword(id: number, oldPassword: string, newPassword: string): Promise<ApiResponse<boolean>> {
+  changePassword(id: string | number, oldPassword: string, newPassword: string): Promise<ApiResponse<boolean>> {
     return request.put(`/user/${id}/password/change`, null, { params: { oldPassword, newPassword } })
   },
 
-  // 分配角色
-  assignRoles(id: number, roleIds: number[]): Promise<ApiResponse<boolean>> {
+  /**
+   * 分配角色。
+   *
+   * ⚠️ 角色 ID 是雪花 ID，**超出 JS Number 安全整数范围**（2^53-1）。
+   * 后端以字符串下发、也必须按字符串回传 —— 一旦 `Number(roleId)` 就会精度丢失，
+   * 后端 `selectBatchIds` 查不到，报「部分角色不存在」（HTTP 404）。
+   */
+  assignRoles(id: string | number, roleIds: Array<string | number>): Promise<ApiResponse<boolean>> {
     return request.post(`/user/${id}/roles`, roleIds)
   },
 
-  // 批量分配角色
-  batchAssignRoles(userIds: number[], roleIds: number[]): Promise<ApiResponse<boolean>> {
+  // 批量分配角色（同样必须保持字符串雪花 ID，禁止 Number 转换）
+  batchAssignRoles(userIds: Array<string | number>, roleIds: Array<string | number>): Promise<ApiResponse<boolean>> {
     return request.post('/user/batch-assign-roles', { userIds, roleIds })
   },
 
   // 更新用户状态
-  updateStatus(id: number, status: number): Promise<ApiResponse<boolean>> {
+  updateStatus(id: string | number, status: number): Promise<ApiResponse<boolean>> {
     return request.put(`/user/${id}/status`, null, { params: { status } })
   },
 
