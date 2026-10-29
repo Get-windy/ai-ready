@@ -1,5 +1,6 @@
 package cn.aiedge.hr.controller;
 
+import cn.aiedge.base.util.DataMaskSerializer;
 import cn.aiedge.base.utils.SecurityUtils;
 import cn.aiedge.base.vo.Result;
 import cn.aiedge.common.permission.RequiresPermission;
@@ -24,6 +25,7 @@ import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.web.bind.annotation.*;
 
 import java.time.LocalDate;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
@@ -183,6 +185,29 @@ public class HrController {
     @RequiresPermission("hr:employee:list")
     public Result<HrEmployee> getEmployee(@PathVariable Long id) {
         return Result.success(employeeService.getById(id));
+    }
+
+    /**
+     * **员工编辑回填**的敏感字段（手机号/邮箱/身份证）。
+     *
+     * <p>详情接口走注解默认脱敏，编辑表单拿它回填会显示成 {@code 150****4266}：
+     * 用户既改不了，前端校验还会把"手机号格式不正确"报出来。这里单独开一个门 ——
+     * 只要求 <b>update 权限</b>，且管理员显式配置的隐藏/打码仍然生效（见
+     * {@link DataMaskSerializer#revealForEdit}）。列表与详情接口不受影响。</p>
+     */
+    @Operation(summary = "获取员工敏感字段（编辑回填）")
+    @GetMapping("/employees/{id}/sensitive")
+    @RequiresPermission("hr:employee:update")
+    public Result<Map<String, String>> employeeSensitive(@PathVariable Long id) {
+        HrEmployee employee = employeeService.getById(id);
+        if (employee == null) {
+            return Result.fail(404, "员工不存在");
+        }
+        Map<String, String> data = new LinkedHashMap<>();
+        data.put("phone", DataMaskSerializer.revealForEdit("hr_employee", "phone", employee.getPhone()));
+        data.put("email", DataMaskSerializer.revealForEdit("hr_employee", "email", employee.getEmail()));
+        data.put("idCard", DataMaskSerializer.revealForEdit("hr_employee", "idCard", employee.getIdCard()));
+        return Result.success(data);
     }
 
     @Operation(summary = "创建员工")

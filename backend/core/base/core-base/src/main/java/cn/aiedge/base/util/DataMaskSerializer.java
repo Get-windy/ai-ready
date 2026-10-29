@@ -137,6 +137,32 @@ public class DataMaskSerializer extends JsonSerializer<String> implements Contex
     }
 
     /**
+     * **编辑回填**用的取值：显式配置优先，**未配置时返回明文**。
+     *
+     * <p>为什么不能直接复用详情接口：{@code @DataMask} 的注解默认值会让「没有任何角色配置」的
+     * 安装也一律打码（如 {@code 150****4266}）。列表这样显示没问题，但编辑表单拿它回填会出两个问题：
+     * ① 用户看不到真实值，以为同步过来的数据不对；② 表单原样提交会把脱敏串写回库。</p>
+     *
+     * <p>本方法只允许挂在需要 **update 权限**的编辑回填接口上；列表/详情仍走注解默认脱敏。
+     * 管理员在「敏感信息保护」里显式配了隐藏/打码时，这里**照样生效**（配置优先于明文回填）。</p>
+     */
+    public static String revealForEdit(String table, String field, String value) {
+        if (value == null) {
+            return null;
+        }
+        SysFieldPermission config = FieldPermissionCache.findForCurrentUser(table, field);
+        if (config != null) {
+            if (config.getVisible() != null && config.getVisible() == 0) {
+                return null;
+            }
+            if (isMasking(config.getMaskType())) {
+                return maskByConfig(value, config);
+            }
+        }
+        return value;
+    }
+
+    /**
      * 按角色配置脱敏（配置里带打码方式与保留位数）。
      */
     private static String maskByConfig(String value, SysFieldPermission config) {

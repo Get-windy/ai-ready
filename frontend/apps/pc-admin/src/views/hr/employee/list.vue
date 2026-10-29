@@ -1165,19 +1165,25 @@ async function handleEdit(record: HrEmployee) {
   resetForm()
   formOpen.value = true
   try {
-    const detail: any = await hrEmployeeApi.getById(record.id)
+    // 详情接口按字段权限**默认脱敏**（150****4266）。编辑必须拿明文，否则用户改不了，
+    // 提交时还会被手机号正则拦下。敏感字段单独走 update 权限的 /sensitive 接口；
+    // 调用失败（无 update 权限）时回落详情值，保持原有表现。
+    const [detail, sensitive]: any[] = await Promise.all([
+      hrEmployeeApi.getById(record.id),
+      hrEmployeeApi.sensitive(record.id).catch(() => null),
+    ])
     if (!detail) return
     formState.id = detail.id
     formState.employeeNo = detail.employeeNo || ''
     formState.employeeName = detail.employeeName || ''
     formState.gender = detail.gender
     formState.birthDate = detail.birthDate || undefined
-    formState.idCard = detail.idCard || ''
+    formState.idCard = sensitive?.idCard ?? detail.idCard ?? ''
     formState.education = detail.education
     formState.school = detail.school || ''
     formState.major = detail.major || ''
-    formState.phone = detail.phone || ''
-    formState.email = detail.email || ''
+    formState.phone = sensitive?.phone ?? detail.phone ?? ''
+    formState.email = sensitive?.email ?? detail.email ?? ''
     formState.hometownAddress = detail.hometownAddress || ''
     formState.currentAddress = detail.currentAddress || ''
     formState.emergencyContact = detail.emergencyContact || ''

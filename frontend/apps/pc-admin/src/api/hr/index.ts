@@ -137,6 +137,15 @@ export const hrEmployeeApi = {
   getById(id: number | string): Promise<HrEmployee> {
     return request.get(`/hr/employees/${id}`)
   },
+  /**
+   * 编辑回填用的敏感字段（手机号/邮箱/身份证）。
+   *
+   * 详情接口按字段权限默认脱敏（150****4266），不能用于编辑回填 ——
+   * 既看不到真实值，提交时还会被手机号正则拦下。该接口要求 hr:employee:update。
+   */
+  sensitive(id: number | string): Promise<{ phone?: string; email?: string; idCard?: string }> {
+    return request.get(`/hr/employees/${id}/sensitive`)
+  },
   nextNo(): Promise<string> {
     return request.get('/hr/employees/next-no')
   },
