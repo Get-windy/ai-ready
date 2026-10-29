@@ -170,6 +170,10 @@ export const hrEmployeeApi = {
   resign(id: number | string, params: { lastWorkDate?: string; resignType?: number; resignReason?: string }): Promise<boolean> {
     return request.post(`/hr/employees/${id}/resign`, null, { params })
   },
+  /** 复职：离职(0) → 在职(1)，会写一条 REHIRE 异动记录 */
+  rehire(id: number | string, params?: { rehireDate?: string; remark?: string }): Promise<boolean> {
+    return request.post(`/hr/employees/${id}/rehire`, null, { params })
+  },
   contracts(id: number | string): Promise<HrContract[]> {
     return request.get(`/hr/employees/${id}/contracts`)
   },

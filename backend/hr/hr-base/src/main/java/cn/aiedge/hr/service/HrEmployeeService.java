@@ -29,6 +29,9 @@ public interface HrEmployeeService extends IService<HrEmployee> {
     /** 离职：在职(1)/试用(2) → 离职(0)，写最后工作日、离职类型与原因 */
     void resign(Long id, LocalDate lastWorkDate, Integer resignType, String resignReason);
 
+    /** 复职：离职(0) → 在职(1)，清空离职日期并写一条 REHIRE 异动 */
+    void rehire(Long id, LocalDate rehireDate, String remark);
+
     /** 状态流转（兼容旧端点语义）：status=1 转正、status=0 离职；非法迁移抛业务异常 */
     void updateStatus(Long id, Integer status);
 

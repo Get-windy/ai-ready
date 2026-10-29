@@ -260,6 +260,33 @@ public class HrEmployeeServiceImpl extends ServiceImpl<HrEmployeeMapper, HrEmplo
     }
 
     /**
+     * 复职：离职(0) → 在职(1)。
+     *
+     * <p>离职是终态，<b>只允许</b>经本动作恢复（不走通用 `updateStatus`，也不由编辑表单直改），
+     * 这样每一次状态变化都有 {@code REHIRE} 异动记录可追溯。</p>
+     */
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public void rehire(Long id, LocalDate rehireDate, String remark) {
+        HrEmployee before = requireEmployee(id);
+        if (before.getStatus() == null || before.getStatus() != STATUS_RESIGNED) {
+            throw new BusinessException("只有「离职」状态的员工可以复职");
+        }
+        LocalDate effective = rehireDate == null ? LocalDate.now() : rehireDate;
+        LambdaUpdateWrapper<HrEmployee> wrapper = new LambdaUpdateWrapper<>();
+        wrapper.eq(HrEmployee::getId, id)
+                .set(HrEmployee::getStatus, STATUS_ACTIVE)
+                .set(HrEmployee::getLeaveDate, null)
+                .set(HrEmployee::getUpdateTime, LocalDateTime.now());
+        update(wrapper);
+        HrEmployee after = getById(id);
+        writeChange(after, "REHIRE", effective, before, after,
+                StringUtils.hasText(remark) ? remark : "离职员工复职");
+        positionService.refreshCurrentCount(after.getPositionId());
+        log.info("员工复职: id={}, rehireDate={}", id, effective);
+    }
+
+    /**
      * 状态流转（兼容旧端点）。
      *
      * <p>合法迁移矩阵：试用(2) → 在职(1)、在职(1) → 离职(0)、试用(2) → 离职(0)。

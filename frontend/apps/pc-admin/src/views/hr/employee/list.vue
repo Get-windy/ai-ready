@@ -1,6 +1,14 @@
 <template>
   <ErrorBoundary @error="handleError">
-    <PageContainer full-height>
+    <!--
+      既可作为独立页面（PageContainer），也可作为「职员部门」页的 Tab 嵌入（embedded）。
+      嵌入时不能再套一层 PageContainer，否则会多出一层内边距/高度约束。
+    -->
+    <component
+      :is="embedded ? 'div' : PageContainer"
+      v-bind="embedded ? {} : { fullHeight: true }"
+      :class="{ 'employee-list-embedded': embedded }"
+    >
       <!--
         员工列表（人力资源 → 员工管理 → 员工列表）
         · 左：部门分类树（数据源 sys_department，HR 只读引用，不在此维护部门主数据）
@@ -284,6 +292,12 @@
                           @click="handleResign(record)"
                         >
                           离职
+                        </a-menu-item>
+                        <a-menu-item
+                          v-if="record.status === 0"
+                          @click="handleRehire(record)"
+                        >
+                          复职
                         </a-menu-item>
                         <a-menu-item @click="handleOpenChanges(record)">
                           异动记录
@@ -837,7 +851,7 @@
         @update:open="showPageConfig = $event"
         @change="handlePageConfigChange"
       />
-    </PageContainer>
+    </component>
     <!-- 打印：结果集打印 -->
     <PrintDialog
       ref="printDialogRef"
@@ -888,6 +902,9 @@ import { useListPrint } from '@/composables/useListPrint'
 import type { RuleObject } from 'ant-design-vue/es/form'
 
 defineOptions({ name: 'HrEmployeeList' })
+
+/** 作为「职员部门」页的 Tab 嵌入时为 true：不套 PageContainer，由外层撑满高度 */
+withDefaults(defineProps<{ embedded?: boolean }>(), { embedded: false })
 
 // ═══ 状态 ═══
 const loading = ref(false)
@@ -1327,6 +1344,26 @@ async function handleSubmitResign() {
   }
 }
 
+/** 复职：离职是终态，只能走这个动作恢复（后端会写 REHIRE 异动记录） */
+function handleRehire(record: HrEmployee) {
+  Modal.confirm({
+    title: '确认复职？',
+    content: `将「${record.employeeName}」恢复为在职状态`,
+    okText: '复职',
+    cancelText: '取消',
+    onOk: async () => {
+      try {
+        await hrEmployeeApi.rehire(record.id)
+        message.success('复职成功')
+        fetchList()
+      } catch (error: any) {
+        message.error(error?.response?.data?.message || '复职失败')
+        throw error
+      }
+    },
+  })
+}
+
 // ═══ 合同 ═══
 const contractOpen = ref(false)
 const contractLoading = ref(false)
@@ -1669,4 +1706,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', handleF8Key))
 :deep(.ant-select-single.ant-select-sm .ant-select-selector),
 :deep(.ant-picker-small),
 :deep(.ant-btn-sm) { height: 28px; line-height: 28px; }
+
+/* 嵌入「职员部门」页的 Tab：由外层 tab-pane 撑满，自己保持 flex 列布局 */
+.employee-list-embedded { height: 100%; min-height: 0; display: flex; flex-direction: column; }
 </style>

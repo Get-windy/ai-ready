@@ -274,6 +274,17 @@ public class HrController {
         return Result.success();
     }
 
+    @Operation(summary = "员工复职")
+    @PostMapping("/employees/{id}/rehire")
+    @RequiresPermission("hr:employee:status")
+    public Result<Void> rehireEmployee(@PathVariable Long id,
+                                       @RequestParam(required = false)
+                                       @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate rehireDate,
+                                       @RequestParam(required = false) String remark) {
+        employeeService.rehire(id, rehireDate, remark);
+        return Result.success();
+    }
+
     @Operation(summary = "员工台账统计")
     @GetMapping("/employees/stat")
     @RequiresPermission("hr:employee:list")

@@ -498,7 +498,8 @@ const componentMap: Record<string, () => Promise<any>> = {
   'crm/customer-analysis/index': () => import('@/views/crm/customer-analysis/index.vue'),
 
   // ── HR 人力资源模块 ──
-  'hr/employee/list': () => import('@/views/hr/employee/list.vue'),
+  // `hr/employee/list` 已于 2026-10-29 并入「职员管理 → 职员部门」的「员工列表」Tab，
+  // 菜单 90001（员工列表）与 61401（员工管理）已删除，不再有独立路由。
   'hr/attendance/list': () => import('@/views/hr/attendance/list.vue'),
   // `hr/attendance/index` 键与 views/hr/attendance/index.vue 已于 2026-09-23 删除：
   //   全库没有任何菜单的 component/list_path 会解析到它（菜单 90002 指向 list.vue），

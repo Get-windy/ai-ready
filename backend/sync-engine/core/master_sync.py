@@ -198,7 +198,10 @@ TARGETS: Dict[str, Tuple[str, str, List[Tuple[str, str]]]] = {
         ("idcard",       "id_card"),
         ("joinworkdate", "hire_date"),
         ("memo",         "remark"),
-        ("flag",         "status"),
+        # ⚠️ `flag` **不映射到 status**：ql361 的 flag 与本系统的状态机（试用2/在职1/离职0）
+        #    不是同一套口径，直接写会把全部同步员工落成「离职」（2026-10-29 实报）。
+        #    status 是本系统**本地管理**的状态（转正/离职/复职），同步不应覆盖；
+        #    新插入的行走库默认值 1（在职），已存在的行保持原状态。
         ("email",        "email"),
         ("birthday",     "birth_date"),
     ]),
