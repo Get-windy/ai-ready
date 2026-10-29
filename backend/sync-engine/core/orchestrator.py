@@ -10,6 +10,7 @@ SourceAdapter + TargetAdapter，执行同步。
 from __future__ import annotations
 
 import asyncio
+import contextvars
 from typing import Any, Dict, List, Optional
 
 from loguru import logger
@@ -23,6 +24,27 @@ from core.pipeline import SyncPipeline, SyncResult
 # 没有它会出现两条流水同时写同一租户的同一批单据（重复明细、进度互相覆盖）。
 _config_locks: Dict[int, asyncio.Lock] = {}
 
+# **引擎全局单飞**：同一时刻只跑一个同步作业。
+#
+# 为什么每配置一把锁还不够（2026-10-29 实报，页面全部请求 30s 超时）：
+# 基础资料走 `psycopg2`（阻塞式，直接跑在事件循环线程上），单据同步走 asyncpg。
+# 两条作业并发写同一批表时，psycopg2 在行锁上等，而持锁的 async 事务又需要
+# 事件循环去 commit ⇒ 互等，事件循环永久卡死，连 `/health` 都不响应。
+# 这一层保证"同一时刻只有一个作业在写库"，把并发面收掉。
+_SYNC_LOCK = asyncio.Lock()
+
+# 递归标记：`sync_config` 持锁后会调用 `sync_master`，不能让它再抢一次锁。
+_IN_SYNC: contextvars.ContextVar[bool] = contextvars.ContextVar("_IN_SYNC", default=False)
+
+
+async def _acquire_sync_lock() -> bool:
+    """**非阻塞**地拿全局同步锁（同步作业可能跑几小时，绝不排队等）。"""
+    try:
+        await asyncio.wait_for(_SYNC_LOCK.acquire(), timeout=0.05)
+        return True
+    except asyncio.TimeoutError:
+        return False
+
 
 def active_config_ids() -> List[int]:
     """
@@ -33,6 +55,11 @@ def active_config_ids() -> List[int]:
     平台一旦按 IP 限流，后起的那个会被前面那个拖慢甚至打挂。</p>
     """
     return [cid for cid, lock in _config_locks.items() if lock.locked()]
+
+
+def sync_busy() -> bool:
+    """当前是否有同步作业在跑（供 API 层在**派发作业前**就拒绝并发触发，给出准确提示）。"""
+    return _SYNC_LOCK.locked()
 
 
 class TenantSyncOrchestrator:
@@ -111,6 +138,23 @@ class TenantSyncOrchestrator:
                 "success": bool,
             }
         """
+        if not _IN_SYNC.get():
+            if not await _acquire_sync_lock():
+                return {
+                    "configId": config_id,
+                    "success": False,
+                    "message": "引擎正在执行其它同步作业，请稍后再试",
+                    "results": {},
+                }
+            token = _IN_SYNC.set(True)
+            try:
+                return await self.sync_config(
+                    config_id=config_id, sync_type=sync_type,
+                    trigger_type=trigger_type, bill_types=bill_types, force=force)
+            finally:
+                _IN_SYNC.reset(token)
+                _SYNC_LOCK.release()
+
         config = await get_config_by_id(config_id)
         if config is None:
             return {
@@ -226,6 +270,23 @@ class TenantSyncOrchestrator:
         Returns:
             {"configId":..., "tenantId":..., "success":bool, "results": {kind: 描述}}
         """
+        if not _IN_SYNC.get():
+            if not await _acquire_sync_lock():
+                return {
+                    "configId": config_id,
+                    "success": False,
+                    "message": "引擎正在执行其它同步作业，请稍后再试",
+                    "results": {},
+                }
+            token = _IN_SYNC.set(True)
+            try:
+                return await self.sync_master(
+                    config_id=config_id, kinds=kinds,
+                    trigger_type=trigger_type, incremental=incremental)
+            finally:
+                _IN_SYNC.reset(token)
+                _SYNC_LOCK.release()
+
         config = await get_config_by_id(config_id)
         if config is None:
             return {"configId": config_id, "success": False, "message": "同步配置不存在", "results": {}}
@@ -328,7 +389,16 @@ class TenantSyncOrchestrator:
             )
 
             try:
-                results = await self._sync_tenant(config, incremental, trigger_type)
+                # 定时任务也必须过全局单飞：否则会和手动触发的作业并发写库（见 _SYNC_LOCK）。
+                # 拿不到就**跳过本轮**，不排队 —— 排队可能一等就是几小时，下一轮又到了。
+                if not await _acquire_sync_lock():
+                    logger.warning("引擎正在执行其它同步作业，本轮定时同步跳过租户={}", tenant_id)
+                    all_results[f"tenant_{tenant_id}_{source_type}"] = {"error": "引擎忙，本轮跳过"}
+                    continue
+                try:
+                    results = await self._sync_tenant(config, incremental, trigger_type)
+                finally:
+                    _SYNC_LOCK.release()
                 all_results[f"tenant_{tenant_id}_{source_type}"] = {
                     bt: r.to_dict() for bt, r in results.items()
                 }

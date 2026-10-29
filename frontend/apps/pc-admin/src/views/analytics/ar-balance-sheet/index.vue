@@ -377,7 +377,11 @@ async function openDetail(record: any) {
   detailLoading.value = true
   detailRows.value = []
   try {
-    const res: any = await partnerLedgerApi.detail({ partnerName: record.partnerName })
+    const res: any = await partnerLedgerApi.detail({
+      partnerName: record.partnerName,
+      startDate: dateRange.value?.[0],
+      endDate: dateRange.value?.[1]
+    })
     const list: any[] = []
     ;[['receivables', '应收'], ['preReceipts', '预收'], ['payables', '应付'], ['prePayments', '预付']]
       .forEach(([k, label]) => {

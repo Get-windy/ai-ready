@@ -191,6 +191,15 @@
               {{ getUserTypeName(record.userType) }}
             </a-tag>
           </template>
+          <template #aiCell="{ record }">
+            <a-tag
+              v-if="record.aiEnabled"
+              color="purple"
+            >
+              AI
+            </a-tag>
+            <span v-else>-</span>
+          </template>
           <template #tenantNameCell="{ record }">
             <span>{{ tenantMap[record.tenantId] || `租户${record.tenantId}` }}</span>
           </template>
@@ -367,6 +376,15 @@
                   {{ opt.label }}
                 </a-select-option>
               </a-select>
+            </a-form-item>
+            <a-form-item
+              label="AI 操作员"
+              name="aiEnabled"
+            >
+              <a-switch v-model:checked="formState.aiEnabled" />
+              <span
+                style="margin-left: 8px; color: #999; font-size: 12px"
+              >开启后，该账号登录会返回能力清单与调用指南入口；一个租户可建多个 AI 操作员；用户名全局唯一，密码由管理员设置</span>
             </a-form-item>
             <a-form-item
               label="状态"
@@ -769,6 +787,7 @@ const vxeColumns = computed(() => [
   { field: 'phone', title: '手机号', width: 120 },
   { field: 'email', title: '邮箱', width: 180, showOverflow: 'tooltip' },
   { field: 'userType', title: '用户类型', width: 100, slotName: 'userTypeCell' },
+  { field: 'aiEnabled', title: 'AI', width: 60, align: 'center', slotName: 'aiCell' },
   // 7 类数据权限列（列值是可点链接，点击进入该维度的授权设置，行为与 ql361 一致）
   ...DATA_SCOPE_COLUMNS.map(c => ({
     field: `scope_${c.key}`,
@@ -950,7 +969,7 @@ async function loadUserTypeOptions() {
 }
 
 // 新增用户默认 status=1（启用/正常，AGENTS.md「状态字段规范」）
-const formState = reactive({ id: 0, username: '', nickname: '', password: '', email: '', phone: '', gender: 0, userType: 2, tenantId: userStore.tenantId, status: 1 })
+const formState = reactive({ id: 0, username: '', nickname: '', password: '', email: '', phone: '', gender: 0, userType: 2, tenantId: userStore.tenantId, status: 1, aiEnabled: false })
 const formRules: any = {
   username: { required: true, message: '请输入用户名', trigger: 'blur' },
   nickname: { required: true, message: '请输入昵称', trigger: 'blur' },
@@ -1047,14 +1066,14 @@ const handlePageChange = (page: number, pageSize: number) => {
 const handleAdd = () => {
   isEdit.value = false
   // 重置为新增态：status 默认 1（启用/正常），与 formState 初始值一致
-  Object.assign(formState, { id: 0, username: '', nickname: '', password: '', email: '', phone: '', gender: 0, userType: 2, tenantId: userStore.tenantId, status: 1 })
+  Object.assign(formState, { id: 0, username: '', nickname: '', password: '', email: '', phone: '', gender: 0, userType: 2, tenantId: userStore.tenantId, status: 1, aiEnabled: false })
   modalVisible.value = true
   nextTick(() => { saveFormSnapshot(); watchReady.value = true })
 }
 
 const handleEdit = (record: UserInfo) => {
   isEdit.value = true
-  Object.assign(formState, { id: record.id, username: record.username, nickname: record.nickname, email: record.email, phone: record.phone, gender: record.gender, userType: record.userType, tenantId: record.tenantId, status: record.status })
+  Object.assign(formState, { id: record.id, username: record.username, nickname: record.nickname, email: record.email, phone: record.phone, gender: record.gender, userType: record.userType, tenantId: record.tenantId, status: record.status, aiEnabled: record.aiEnabled ?? false })
   modalVisible.value = true
   nextTick(() => { saveFormSnapshot(); watchReady.value = true })
 }

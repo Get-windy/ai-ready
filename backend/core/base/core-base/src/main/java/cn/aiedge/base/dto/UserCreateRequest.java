@@ -26,6 +26,9 @@ public class UserCreateRequest {
     private Integer gender;
     private Integer userType;
 
+    /** 是否 AI 操作员账号；开启后登录可获取能力清单 */
+    private Boolean aiEnabled;
+
     /**
      * 状态（1-启用，0-停用/禁用；不传 = 启用）。
      *

@@ -14,6 +14,7 @@ import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 
 /**
@@ -43,6 +44,15 @@ import java.util.Map;
 public class CollectionStatsAnalyticsServiceImpl implements CollectionStatsAnalyticsService {
 
     private final JdbcTemplate jdbcTemplate;
+
+    /** 日期类型：制单时间（其余值一律按单据日期） */
+    private static final String DATE_TYPE_CREATE_TIME = "createTime";
+
+    /** 单据类型白名单（非法/空一律按 ALL） */
+    private static final String DOC_ALL = "ALL";
+    private static final String DOC_RECEIPT = "RECEIPT";
+    private static final String DOC_PRE_RECEIPT = "PRE_RECEIPT";
+    private static final String DOC_PRE_ORDER = "PRE_ORDER";
 
     /** 聚合中间态 */
     private static final class Agg {
@@ -77,6 +87,61 @@ public class CollectionStatsAnalyticsServiceImpl implements CollectionStatsAnaly
     }
 
     // ════════════════════════════════════════════════════════════════
+    //  查询条件（白名单归一化）
+    // ════════════════════════════════════════════════════════════════
+
+    /** 单据类型归一化：只认白名单，空/非法一律按 ALL（用户输入不进入 SQL 标识符位置）。 */
+    private static String docTypeOf(AnalyticsQuery q) {
+        String v = q == null ? null : q.getDocType();
+        if (v == null) {
+            return DOC_ALL;
+        }
+        return switch (v.trim().toUpperCase(Locale.ROOT)) {
+            case DOC_RECEIPT -> DOC_RECEIPT;
+            case DOC_PRE_RECEIPT -> DOC_PRE_RECEIPT;
+            case DOC_PRE_ORDER -> DOC_PRE_ORDER;
+            default -> DOC_ALL;
+        };
+    }
+
+    /** 当前 docType 是否包含某来源块（ALL 包含三块）。 */
+    private static boolean includeDoc(String docType, String target) {
+        return DOC_ALL.equals(docType) || target.equals(docType);
+    }
+
+    /** 是否按制单时间过滤：dateType=createTime；其余（含空/非法）按单据日期。 */
+    private static boolean byCreateTime(AnalyticsQuery q) {
+        String v = q == null ? null : q.getDateType();
+        return v != null && DATE_TYPE_CREATE_TIME.equalsIgnoreCase(v.trim());
+    }
+
+    /** 收款/预收款块的日期列（只返回常量，白名单校验）。 */
+    private static String receiptDateColumn(AnalyticsQuery q) {
+        return byCreateTime(q) ? "create_time" : "receipt_date";
+    }
+
+    /** 预订货块的日期列：单据日期为 order_date，制单时间为 create_time。 */
+    private static String preOrderDateColumn(AnalyticsQuery q) {
+        return byCreateTime(q) ? "create_time" : "order_date";
+    }
+
+    /**
+     * 应用日期区间。
+     *
+     * <p>DATE 列用闭区间；TIMESTAMP 列（create_time）用 {@code [start, end+1day)} 半开区间，
+     * 否则 {@code <= end::date} 会丢掉结束日 00:00 之后的单据。</p>
+     */
+    private static void applyDateRange(SqlWhere w, String dateCol, boolean timestamp,
+                                       String startDate, String endDate) {
+        w.dateFrom(dateCol, startDate);
+        if (!timestamp) {
+            w.dateTo(dateCol, endDate);
+        } else if (AnalyticsSupport.hasText(endDate)) {
+            w.raw(dateCol + " < (?::date + INTERVAL '1 day')").addParams(endDate.trim());
+        }
+    }
+
+    // ════════════════════════════════════════════════════════════════
     //  分页查询
     // ════════════════════════════════════════════════════════════════
 
@@ -84,10 +149,17 @@ public class CollectionStatsAnalyticsServiceImpl implements CollectionStatsAnaly
     public Map<String, Object> page(AnalyticsQuery query) {
         AnalyticsQuery q = query == null ? new AnalyticsQuery() : query;
         boolean staff = !"dept".equalsIgnoreCase(q.getTab());
+        String docType = docTypeOf(q);
         Map<String, Agg> merged = new LinkedHashMap<>();
-        collectReceipt(merged, q, staff);
-        collectPreReceipt(merged, q, staff);
-        collectPreOrder(merged, q, staff);
+        if (includeDoc(docType, DOC_RECEIPT)) {
+            collectReceipt(merged, q, staff);
+        }
+        if (includeDoc(docType, DOC_PRE_RECEIPT)) {
+            collectPreReceipt(merged, q, staff);
+        }
+        if (includeDoc(docType, DOC_PRE_ORDER)) {
+            collectPreOrder(merged, q, staff);
+        }
 
         List<Map<String, Object>> rows = new ArrayList<>();
         for (Agg a : merged.values()) {
@@ -125,8 +197,7 @@ public class CollectionStatsAnalyticsServiceImpl implements CollectionStatsAnaly
             ? "COALESCE(NULLIF(r.sales_person_name,''), '未指定')"
             : "COALESCE(NULLIF(r.department_name,''), '未指定')";
         SqlWhere w = new SqlWhere();
-        w.dateFrom("r.receipt_date", q.getStartDate());
-        w.dateTo("r.receipt_date", q.getEndDate());
+        applyDateRange(w, "r." + receiptDateColumn(q), byCreateTime(q), q.getStartDate(), q.getEndDate());
         if (staff) {
             w.like("r.sales_person_name", q.getStaffName());
         } else {
@@ -157,8 +228,7 @@ public class CollectionStatsAnalyticsServiceImpl implements CollectionStatsAnaly
             ? "COALESCE(NULLIF(pr.handler_name,''), '未指定')"
             : "COALESCE(NULLIF(pr.dept_name,''), '未指定')";
         SqlWhere w = new SqlWhere();
-        w.dateFrom("pr.receipt_date", q.getStartDate());
-        w.dateTo("pr.receipt_date", q.getEndDate());
+        applyDateRange(w, "pr." + receiptDateColumn(q), byCreateTime(q), q.getStartDate(), q.getEndDate());
         if (staff) {
             w.like("pr.handler_name", q.getStaffName());
         } else {
@@ -190,8 +260,7 @@ public class CollectionStatsAnalyticsServiceImpl implements CollectionStatsAnaly
             ? "COALESCE(NULLIF(spo.handler_name,''), '未指定')"
             : "COALESCE(NULLIF(spo.dept_name,''), '未指定')";
         SqlWhere w = new SqlWhere();
-        w.dateFrom("spo.order_date", q.getStartDate());
-        w.dateTo("spo.order_date", q.getEndDate());
+        applyDateRange(w, "spo." + preOrderDateColumn(q), byCreateTime(q), q.getStartDate(), q.getEndDate());
         if (staff) {
             w.like("spo.handler_name", q.getStaffName());
         } else {
@@ -240,10 +309,12 @@ public class CollectionStatsAnalyticsServiceImpl implements CollectionStatsAnaly
         AnalyticsQuery q = query == null ? new AnalyticsQuery() : query;
         boolean staff = !"dept".equalsIgnoreCase(q.getTab());
         String key = q.getGroupKey();
+        String docType = docTypeOf(q);
         Map<String, Object> out = new LinkedHashMap<>();
-        out.put("receipts", receiptDetail(q, staff, key));
-        out.put("preReceipts", preReceiptDetail(q, staff, key));
-        out.put("preOrders", preOrderDetail(q, staff, key));
+        // 明细与主表同口径：docType 未选中的来源块直接返回空列表（保持响应结构稳定）
+        out.put("receipts", includeDoc(docType, DOC_RECEIPT) ? receiptDetail(q, staff, key) : List.of());
+        out.put("preReceipts", includeDoc(docType, DOC_PRE_RECEIPT) ? preReceiptDetail(q, staff, key) : List.of());
+        out.put("preOrders", includeDoc(docType, DOC_PRE_ORDER) ? preOrderDetail(q, staff, key) : List.of());
         return out;
     }
 
@@ -251,18 +322,18 @@ public class CollectionStatsAnalyticsServiceImpl implements CollectionStatsAnaly
         String nameExpr = staff ? "COALESCE(NULLIF(r.sales_person_name,''),'未指定')"
             : "COALESCE(NULLIF(r.department_name,''),'未指定')";
         SqlWhere w = new SqlWhere();
-        w.dateFrom("r.receipt_date", q.getStartDate());
-        w.dateTo("r.receipt_date", q.getEndDate());
+        String dateCol = "r." + receiptDateColumn(q);
+        applyDateRange(w, dateCol, byCreateTime(q), q.getStartDate(), q.getEndDate());
         if (AnalyticsSupport.hasText(key)) {
             w.raw(nameExpr + " = ?").addParams(key);
         }
-        String sql = "SELECT r.receipt_no AS \"docNo\", to_char(r.receipt_date,'YYYY-MM-DD') AS \"bizDate\","
+        String sql = "SELECT r.receipt_no AS \"docNo\", to_char(" + dateCol + ",'YYYY-MM-DD') AS \"bizDate\","
             + " COALESCE(r.customer_name, '') AS \"partnerName\","
             + " COALESCE(r.receipt_amount,0) AS \"amount\", r.status AS \"status\","
             + " COALESCE(r.sales_person_name,'') AS \"staffName\", COALESCE(r.department_name,'') AS \"deptName\""
             + " FROM erp_receipt r"
             + " WHERE r.deleted = 0 AND r.tenant_id = ? AND r.status >= 2 AND r.status NOT IN (3,8)"
-            + w.sql() + " ORDER BY r.receipt_date DESC, r.id DESC LIMIT 500";
+            + w.sql() + " ORDER BY " + dateCol + " DESC, r.id DESC LIMIT 500";
         List<Object> params = new ArrayList<>();
         params.add(AnalyticsSupport.tenantId());
         params.addAll(w.list());
@@ -273,12 +344,12 @@ public class CollectionStatsAnalyticsServiceImpl implements CollectionStatsAnaly
         String nameExpr = staff ? "COALESCE(NULLIF(pr.handler_name,''),'未指定')"
             : "COALESCE(NULLIF(pr.dept_name,''),'未指定')";
         SqlWhere w = new SqlWhere();
-        w.dateFrom("pr.receipt_date", q.getStartDate());
-        w.dateTo("pr.receipt_date", q.getEndDate());
+        String dateCol = "pr." + receiptDateColumn(q);
+        applyDateRange(w, dateCol, byCreateTime(q), q.getStartDate(), q.getEndDate());
         if (AnalyticsSupport.hasText(key)) {
             w.raw(nameExpr + " = ?").addParams(key);
         }
-        String sql = "SELECT pr.pre_receipt_no AS \"docNo\", to_char(pr.receipt_date,'YYYY-MM-DD') AS \"bizDate\","
+        String sql = "SELECT pr.pre_receipt_no AS \"docNo\", to_char(" + dateCol + ",'YYYY-MM-DD') AS \"bizDate\","
             + " COALESCE(pr.customer_name,'') AS \"partnerName\","
             + " COALESCE(NULLIF(pr.pre_receipt_amount,0), NULLIF(pr.amount,0), NULLIF(pr.total_amount,0), 0)"
             + "   AS \"amount\", 0 AS \"status\","
@@ -286,7 +357,7 @@ public class CollectionStatsAnalyticsServiceImpl implements CollectionStatsAnaly
             + " FROM erp_pre_receipt pr"
             + " WHERE pr.deleted = 0 AND pr.tenant_id = ?"
             + " AND pr.status IS DISTINCT FROM 'forfeited' AND pr.status IS DISTINCT FROM 'refunded'"
-            + w.sql() + " ORDER BY pr.receipt_date DESC, pr.id DESC LIMIT 500";
+            + w.sql() + " ORDER BY " + dateCol + " DESC, pr.id DESC LIMIT 500";
         List<Object> params = new ArrayList<>();
         params.add(AnalyticsSupport.tenantId());
         params.addAll(w.list());
@@ -297,18 +368,18 @@ public class CollectionStatsAnalyticsServiceImpl implements CollectionStatsAnaly
         String nameExpr = staff ? "COALESCE(NULLIF(spo.handler_name,''),'未指定')"
             : "COALESCE(NULLIF(spo.dept_name,''),'未指定')";
         SqlWhere w = new SqlWhere();
-        w.dateFrom("spo.order_date", q.getStartDate());
-        w.dateTo("spo.order_date", q.getEndDate());
+        String dateCol = "spo." + preOrderDateColumn(q);
+        applyDateRange(w, dateCol, byCreateTime(q), q.getStartDate(), q.getEndDate());
         if (AnalyticsSupport.hasText(key)) {
             w.raw(nameExpr + " = ?").addParams(key);
         }
-        String sql = "SELECT spo.order_no AS \"docNo\", to_char(spo.order_date,'YYYY-MM-DD') AS \"bizDate\","
+        String sql = "SELECT spo.order_no AS \"docNo\", to_char(" + dateCol + ",'YYYY-MM-DD') AS \"bizDate\","
             + " COALESCE(spo.customer_name,'') AS \"partnerName\","
             + " COALESCE(spo.received_deposit,0) AS \"amount\", spo.status AS \"status\","
             + " COALESCE(spo.handler_name,'') AS \"staffName\", COALESCE(spo.dept_name,'') AS \"deptName\""
             + " FROM erp_sale_pre_order spo"
             + " WHERE spo.deleted = 0 AND spo.tenant_id = ? AND spo.status > 0 AND spo.status <> 6"
-            + w.sql() + " ORDER BY spo.order_date DESC, spo.id DESC LIMIT 500";
+            + w.sql() + " ORDER BY " + dateCol + " DESC, spo.id DESC LIMIT 500";
         List<Object> params = new ArrayList<>();
         params.add(AnalyticsSupport.tenantId());
         params.addAll(w.list());

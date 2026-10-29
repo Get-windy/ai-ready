@@ -39,6 +39,8 @@ export interface UserInfo {
   /** 姓名（GET /user/{id} 直接返回 SysUser，含该列） */
   realName?: string
   userType?: number
+  /** 是否 AI 操作员账号：登录后可获取能力清单 */
+  aiEnabled?: boolean
   avatar?: string
   email?: string
   phone?: string

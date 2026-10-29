@@ -42,8 +42,10 @@ export interface FinanceAnalyticsQuery {
   queryMode?: string
   /** 年度（提成矩阵） */
   year?: number
-  /** 日期类型 */
+  /** 日期类型（bizDate=单据日期 / createTime=制单时间） */
   dateType?: string
+  /** 单据类型（回款统计：ALL / RECEIPT / PRE_RECEIPT / PRE_ORDER） */
+  docType?: string
   /** 部门名称模糊 */
   deptName?: string
   /** 职员名称模糊 */

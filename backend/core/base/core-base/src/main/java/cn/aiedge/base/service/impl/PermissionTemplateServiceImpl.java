@@ -17,6 +17,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.Objects;
 
 /**
  * 权限模板服务实现类
@@ -121,15 +122,48 @@ public class PermissionTemplateServiceImpl extends ServiceImpl<PermissionTemplat
             throw new RuntimeException("角色不存在");
         }
 
-        // 从模板中获取权限配置并应用到角色
-        // 这里假设permissionConfig是一个权限ID列表
-        if (template.getPermissionConfig() instanceof List) {
-            @SuppressWarnings("unchecked")
-            List<Long> permissionIds = (List<Long>) template.getPermissionConfig();
-            roleService.assignPermissions(roleId, permissionIds);
+        // permission_config 由 JacksonTypeHandler 反序列化，元素类型取决于 JSON 数值大小：
+        // 落在 int 范围内的 id 是 Integer，只有超过 int 才是 Long —— 直接强转 (List<Long>)
+        // 会在后续 forEach/stream 取元素时抛 ClassCastException（2026-10-21 实测 500）。
+        // 所以这里逐个归一化成 Long，并同时容忍字符串形态的历史数据。
+        Object config = template.getPermissionConfig();
+        if (!(config instanceof List<?> rawList)) {
+            throw cn.aiedge.common.exception.BusinessException.badRequest(
+                    "权限模板「" + template.getTemplateName() + "」没有配置权限项，无法套用");
+        }
+        List<Long> permissionIds = rawList.stream()
+                .map(PermissionTemplateServiceImpl::toPermissionId)
+                .filter(Objects::nonNull)
+                .distinct()
+                .toList();
+        if (permissionIds.isEmpty()) {
+            throw cn.aiedge.common.exception.BusinessException.badRequest(
+                    "权限模板「" + template.getTemplateName() + "」没有配置有效的权限 ID，无法套用");
         }
 
-        log.info("应用权限模板到角色成功: templateId={}, roleId={}", templateId, roleId);
+        roleService.assignPermissions(roleId, permissionIds);
+
+        log.info("应用权限模板到角色成功: templateId={}, roleId={}, permissionCount={}",
+                templateId, roleId, permissionIds.size());
+    }
+
+    /**
+     * 把模板里的权限 ID 元素归一化为 Long。
+     *
+     * <p>JSON 反序列化后可能是 Integer / Long / String，任何无法解析的元素返回 null（由调用方过滤）。</p>
+     */
+    private static Long toPermissionId(Object value) {
+        if (value instanceof Number number) {
+            return number.longValue();
+        }
+        if (value instanceof String text && !text.isBlank()) {
+            try {
+                return Long.valueOf(text.trim());
+            } catch (NumberFormatException e) {
+                log.warn("权限模板中存在非法的权限 ID: {}", text);
+            }
+        }
+        return null;
     }
 
     @Override

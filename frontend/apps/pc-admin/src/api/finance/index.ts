@@ -104,6 +104,8 @@ export const reportApi = {
   /** 利润表（纵向 3 列 · 金标准）：科目层级驱动（一/二/三/四 段汇总行 + 明细科目树）+ 本期/本年累计双口径 */
   getIncomeStatementReport: (params: any) => request.get('/erp/finance/report/v2/income-statement-report', params),
   getIncomeStatement: (params: any) => request.get('/erp/finance/report/v2/income-statement', params),
+  /** 经营分析：按日期区间 + 日/周/月粒度聚合（金额已按区间裁剪） */
+  getBusinessAnalysis: (params: any) => request.get('/erp/finance/report/v2/business-analysis', params),
   getDashboard: () => request.get('/erp/finance/report/v2/dashboard')
 }
 

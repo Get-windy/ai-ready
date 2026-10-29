@@ -439,6 +439,20 @@ BILL_TYPE_HEADER_OVERRIDES: Dict[str, List[HeaderRule]] = {
     #    原注释「报损单（903）」也是错的：903 是费用单，报损单是 705（走通用规则落 damage_date）。
     "901": [
         ("billdate", ["doc_date"], "to_date"),
+        # ── 转出账户 / 金额口径（源表头是「转出方」，明细 body 才是转入账户）──
+        # 源 901「提现转款单」实测表头：
+        #   afullname1 转出账户名（如「微信账户」）      → from_account_name
+        #   totalmoney 转出总额（如 821.00）            → from_amount
+        #   fmoney     手续费（如 4.93）                → fee
+        #   bodymoney  转入金额（转账出 - 手续费=816.07）→ to_amount
+        # ⚠️ `totalmoney` 的通用规则已把它落到 `total_amount`（本单金额，需保留），
+        #    这里**追加** `from_amount`，不能把 `total_amount` 顶掉。
+        # 原先只映射了 billdate ⇒ from_account_name/from_amount/fee/to_amount 全空，
+        # 凭证只能借 1001 / 贷 1001（转出转入科目相同）。
+        ("afullname1", ["from_account_name"], "to_str"),
+        ("fmoney",     ["fee"],               "to_float"),
+        ("totalmoney", ["from_amount"],       "to_float"),
+        ("bodymoney",  ["to_amount"],         "to_float"),
     ],
     "903": [
         ("billdate", ["doc_date"], "to_date"),

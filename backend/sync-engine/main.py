@@ -21,6 +21,8 @@ import asyncio
 import os
 import signal
 import sys
+import threading
+import time
 from datetime import datetime
 from typing import List, Optional
 
@@ -142,6 +144,49 @@ async def run_daemon() -> None:
     # 不注册这个回调的话，停止只能靠 kill —— 那会留下"跑了一半的作业 + 半截状态"。
     set_shutdown_hook(_handle_stop)
     api_task = asyncio.create_task(run_api_server())
+
+    def _on_api_task_done(task: "asyncio.Task") -> None:
+        """API 起不来就退出，别留一个**没有 HTTP 接口的空壳**常驻。
+
+        典型场景（2026-10-29 实报）：上一个假死进程还占着 9800，新进程绑端口失败，
+        却继续跑调度器 ⇒ 后端每次探活失败又 spawn 一个，堆积成 4 个 python 进程，
+        问题反而更难定位。
+        """
+        if task.cancelled():
+            return
+        exc = task.exception()
+        if exc is None:
+            # 正常返回 = `run_api_server` 已完成 `site.start()`，监听由 aiohttp 的 runner 保持，
+            # 这不是"服务停止"，不能据此退出（否则引擎一起来就自杀）。
+            return
+        logger.error("HTTP API 服务启动/运行失败，引擎退出: {}", exc)
+        _handle_stop()
+
+    api_task.add_done_callback(_on_api_task_done)
+
+    # ── 事件循环卡死看门狗 ──
+    # 同步写库用的是阻塞式 psycopg2，一旦卡在行锁等待上，事件循环（含 /health）就不再推进，
+    # 但进程还占着端口。这里用**独立线程**盯着协程心跳：超过阈值没推进就强制退出进程、
+    # 把端口让出来，后端下一次热启动才能重新拉起来。
+    tick = {"at": time.monotonic()}
+    stall_seconds = int(os.environ.get("SYNC_LOOP_STALL_SECONDS", "180"))
+
+    async def _loop_ticker() -> None:
+        while not stop_event.is_set():
+            tick["at"] = time.monotonic()
+            await asyncio.sleep(1.0)
+
+    def _loop_watchdog() -> None:
+        while not stop_event.is_set():
+            time.sleep(5)
+            silent = time.monotonic() - tick["at"]
+            if silent > stall_seconds:
+                logger.error("事件循环已卡死 {:.0f}s（>{}s），强制退出进程以释放端口",
+                             silent, stall_seconds)
+                os._exit(1)
+
+    asyncio.create_task(_loop_ticker())
+    threading.Thread(target=_loop_watchdog, name="loop-watchdog", daemon=True).start()
 
     async def backend_watchdog() -> None:
         """

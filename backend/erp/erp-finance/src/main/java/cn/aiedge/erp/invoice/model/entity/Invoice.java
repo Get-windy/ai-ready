@@ -1,5 +1,6 @@
 package cn.aiedge.erp.invoice.model.entity;
 
+import cn.aiedge.base.config.MyBatisPlusConfig;
 import cn.aiedge.erp.invoice.model.enums.InvoiceStatus;
 import cn.aiedge.erp.invoice.model.enums.InvoiceType;
 import cn.aiedge.erp.invoice.model.enums.MatchingStatus;
@@ -23,7 +24,26 @@ import java.util.List;
 @Data
 @EqualsAndHashCode(callSuper = false)
 public class Invoice extends BaseEntity {
-    
+
+    /**
+     * 写入租户：invoice 表的 tenant_id 列一直存在，但历史写入未赋值，
+     * 导致发票查询无法按租户隔离。这里在持久化前从会话补齐；
+     * 无会话场景（定时任务等）保持 null，查询侧 fail-closed。
+     */
+    @PrePersist
+    public void fillTenantOnCreate() {
+        if (getTenantId() == null) {
+            try {
+                Long current = MyBatisPlusConfig.getCurrentTenantIdValue();
+                if (current != null) {
+                    setTenantId(String.valueOf(current));
+                }
+            } catch (Exception ignored) {
+                // 无会话/容器未就绪时不阻断发票写入
+            }
+        }
+    }
+
     /**
      * 发票号码 - 系统自动生成
      */

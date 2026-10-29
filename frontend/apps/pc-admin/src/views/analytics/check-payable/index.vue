@@ -30,7 +30,7 @@
           />
           <a-space :size="4" class="quick-dates">
             <a-button
-              v-for="d in QUICK_DATES"
+              v-for="d in MONTH_QUICK_DATES"
               :key="d.key"
               :type="quickDate === d.key ? 'primary' : 'link'"
               size="small"
@@ -64,13 +64,14 @@
           <div class="search-area">
             <div class="search-grid">
               <div v-if="isQueryVisible('payable.dateRange')" class="search-item">
-                <span class="search-label">日期</span>
+                <span class="search-label" title="后端按会计月统计（含起止月）">会计月份</span>
                 <a-range-picker
                   v-model:value="query.dateRange"
                   size="small"
-                  value-format="YYYY-MM-DD"
+                  picker="month"
+                  value-format="YYYY-MM"
                   :allow-clear="false"
-                  style="width: 230px"
+                  style="width: 200px"
                   @change="handleSearch"
                 />
               </div>
@@ -265,20 +266,22 @@ import type { DetailColumnConfig } from '@/components/BillFormPage/BillDetailTab
 import { financeAnalyticsApi, payableApi } from '@/api/analytics'
 import { auxiliaryBalanceApi } from '@/api/finance'
 import { useExport } from '@/composables/useExport'
-import { QUICK_DATES, quickDateRange } from '../shared/docTypes'
+import { MONTH_QUICK_DATES, quickMonthRange } from '../shared/docTypes'
 import { formatMoney } from '../shared/docActions'
 import { useAnalyticsPageConfig } from '../shared/useAnalyticsPageConfig'
 import type { FunctionButtonSetting, QueryFieldSetting } from '../shared/useAnalyticsPageConfig'
 import QuerySchemeBar from '../shared/QuerySchemeBar.vue'
 import PrintDialog from '@/components/PrintDialog/index.vue'
 import { useListPrint } from '@/composables/useListPrint'
+import { roundMoney, sumMoney } from '@/utils/money'
 import type { ColumnsType } from 'ant-design-vue/es/table'
 
 defineOptions({ name: 'AnalyticsCheckPayable' })
 
 const router = useRouter()
 
-const quickDate = ref('last7') // 默认最近一周：不带日期会全表扫（档位与自定义仍可选）
+// 后端辅助核算余额端点只按会计月取数（startMonth/endMonth），故查询区只提供月份区间，默认本月
+const quickDate = ref('month')
 
 /** 日期类型下拉（对标实测默认「单据日期」） */
 const DATE_TYPE_OPTIONS = [
@@ -288,7 +291,7 @@ const DATE_TYPE_OPTIONS = [
 
 /** 查询态（对标：日期范围 + 日期类型 + 结算单位 + 部门 + 经手人 + 3 个勾选项） */
 const query = reactive({
-  dateRange: quickDateRange('last7') as [string, string],
+  dateRange: quickMonthRange('month') as [string, string],
   dateType: 'bizDate',
   partnerName: '',
   departmentName: '',
@@ -343,13 +346,14 @@ const columns: DetailColumnConfig[] = [
 /** 合计行：四段余额取后端 summary（全量口径），预付/期末按已取到的结算单位求和 */
 const summaryColumns = computed(() => {
   const s = summaryRaw.value || {}
-  const preSum = dataSource.value.reduce((acc, r) => acc + (Number(r.prePaymentBalance) || 0), 0)
-  const endSum = dataSource.value.reduce((acc, r) => acc + (Number(r.endBalance) || 0), 0)
+  // 先转整数分再累加，避免 JS 二进制浮点尾差（详见 @/utils/money）
+  const preSum = sumMoney(dataSource.value.map(r => r.prePaymentBalance))
+  const endSum = sumMoney(dataSource.value.map(r => r.endBalance))
   return [
-    { key: 'openingPayable', value: num(s.beginCredit) - num(s.beginDebit) },
-    { key: 'currentPayable', value: num(s.periodCredit) },
-    { key: 'currentSettled', value: num(s.periodDebit) },
-    { key: 'payableBalance', value: num(s.endCredit) - num(s.endDebit) },
+    { key: 'openingPayable', value: roundMoney(num(s.beginCredit) - num(s.beginDebit)) },
+    { key: 'currentPayable', value: roundMoney(num(s.periodCredit)) },
+    { key: 'currentSettled', value: roundMoney(num(s.periodDebit)) },
+    { key: 'payableBalance', value: roundMoney(num(s.endCredit) - num(s.endDebit)) },
     { key: 'prePaymentBalance', value: preSum },
     { key: 'endBalance', value: endSum }
   ]
@@ -357,7 +361,7 @@ const summaryColumns = computed(() => {
 
 // ═══ 页面配置 ═══
 const DEFAULT_QUERY_FIELDS: QueryFieldSetting[] = [
-  { key: 'payable.dateRange', label: '日期', visible: true },
+  { key: 'payable.dateRange', label: '会计月份', visible: true },
   { key: 'payable.dateType', label: '日期类型', visible: true },
   { key: 'payable.partnerName', label: '结算单位', visible: true },
   { key: 'payable.departmentName', label: '部门', visible: true },
@@ -404,8 +408,8 @@ function buildAuxParams(pageNum: number, pageSize: number) {
   return {
     auxType: 'SUPPLIER',
     subjectCode: '2202',
-    startMonth: start?.slice(0, 7),
-    endMonth: end?.slice(0, 7),
+    startMonth: start || undefined,
+    endMonth: end || undefined,
     keyword: query.partnerName || undefined,
     hideZeroBalance: query.showAllPartners ? undefined : true,
     hideNoPeriodAmount: query.showZeroPeriod ? undefined : true,
@@ -420,10 +424,11 @@ async function fetchData() {
     const res: any = await auxiliaryBalanceApi.getPage(buildAuxParams(pagination.current, pagination.pageSize))
     const records = res?.records || []
     dataSource.value = records.map((r: any, idx: number) => {
-      const openingPayable = num(r.beginCredit) - num(r.beginDebit)
-      const payableBalance = num(r.endCredit) - num(r.endDebit)
+      // 所有派生金额都收敛到 2 位，消除 JS 二进制浮点尾差
+      const openingPayable = roundMoney(num(r.beginCredit) - num(r.beginDebit))
+      const payableBalance = roundMoney(num(r.endCredit) - num(r.endDebit))
       const mate = partnerMap.value.get(String(r.auxName))
-      const prePaymentBalance = mate ? mate.prePayment : undefined
+      const prePaymentBalance = mate ? roundMoney(mate.prePayment) : undefined
       return {
         rowKey: `${r.auxCode || r.auxName || 'row'}-${idx}`,
         partnerCode: r.auxCode,
@@ -432,13 +437,13 @@ async function fetchData() {
         subjectCode: r.subjectCode,
         subjectName: r.subjectName,
         openingPayable,
-        currentPayable: num(r.periodCredit),
-        currentSettled: num(r.periodDebit),
+        currentPayable: roundMoney(r.periodCredit),
+        currentSettled: roundMoney(r.periodDebit),
         payableBalance,
-        yearDebit: num(r.yearDebit),
-        yearCredit: num(r.yearCredit),
+        yearDebit: roundMoney(r.yearDebit),
+        yearCredit: roundMoney(r.yearCredit),
         prePaymentBalance,
-        endBalance: prePaymentBalance === undefined ? undefined : payableBalance - prePaymentBalance
+        endBalance: prePaymentBalance === undefined ? undefined : roundMoney(payableBalance - prePaymentBalance)
       }
     })
     pagination.total = Number(res?.total) || 0
@@ -459,9 +464,21 @@ function querySnapshot(): Record<string, any> {
   return { ...query }
 }
 
+/** 旧查询方案可能存的是日级区间（yyyy-MM-dd），回显时统一收敛到会计月 */
+function normalizeMonth(v: any): string | undefined {
+  const s = String(v ?? '').trim()
+  return /^\d{4}-\d{2}/.test(s) ? s.slice(0, 7) : undefined
+}
+
 function applyQuerySnapshot(v: Record<string, any>) {
-  Object.assign(query, v)
-  if (typeof quickDate !== 'undefined') quickDate.value = ''
+  const next: Record<string, any> = { ...v }
+  if (Array.isArray(next.dateRange)) {
+    const start = normalizeMonth(next.dateRange[0])
+    const end = normalizeMonth(next.dateRange[1])
+    next.dateRange = start && end ? [start, end] : quickMonthRange('month')
+  }
+  Object.assign(query, next)
+  quickDate.value = ''
   handleSearch()
 }
 
@@ -478,8 +495,7 @@ function handlePageChange(page: number, size: number) {
 
 function setQuickDate(key: string) {
   quickDate.value = key
-  const [start, end] = quickDateRange(key)
-  query.dateRange = [start, end]
+  query.dateRange = quickMonthRange(key)
   handleSearch()
 }
 
@@ -489,7 +505,7 @@ function handleRefresh() {
 
 function handleReset() {
   Object.assign(query, {
-    dateRange: quickDateRange('last7'),
+    dateRange: quickMonthRange('month'),
     dateType: 'bizDate',
     partnerName: '',
     departmentName: '',

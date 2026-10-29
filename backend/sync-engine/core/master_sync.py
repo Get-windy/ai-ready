@@ -1551,13 +1551,23 @@ async def _sync_subject(client, cur, conn, tenant_id: int) -> str:
             continue
         data: Dict[str, Any] = {"subject_code": acode, "subject_name": nm}
         if "subject_type" in cols:
-            data["subject_type"] = _SUBJECT_TYPE_BY_HEAD.get(acode[:1], 1)
+            # 64xx（主营业务成本/其他业务成本/税金及附加）在 ql361 归「损益类」，
+            # 本系统按「成本类(4)」参与报表（利润表成本行、资产负债表的存货结转口径），
+            # 不能套用首位的 6→5，否则成本科目会被算进损益。
+            if acode.startswith("64"):
+                data["subject_type"] = 4
+            else:
+                data["subject_type"] = _SUBJECT_TYPE_BY_HEAD.get(acode[:1], 1)
         if "parent_id" in cols:
             data["parent_id"] = idmap.get(str(x.get("pnode") or ""), 0) or 0
         if "level" in cols:
             data["level"] = int(x.get("stage") or 1)
         if "direction" in cols:
-            data["direction"] = int(x.get("jd") or 0)
+            # 借贷方向口径不同：源系统 ql361 的 jd 是 0=贷、1=借；
+            # 本系统 finance_account_subject.direction 是 1=借、2=贷。
+            # 只翻译这两个已知值，其余值原样保留（避免把未知口径静默改成贷方）。
+            jd = int(x.get("jd") or 0)
+            data["direction"] = {0: 2, 1: 1}.get(jd, jd)
         if "is_leaf" in cols:
             data["is_leaf"] = not bool(x.get("isparent"))   # 该列是 **boolean**，传 1 会报类型不符
         if "mnemonic_code" in cols:
@@ -2229,6 +2239,13 @@ async def run_master_sync(client, db_dsn: str, tenant_id: int,
     results: Dict[str, str] = {}
     conn = psycopg2.connect(db_dsn)
     cur = conn.cursor()
+    # 这里的 SQL 是**阻塞式** psycopg2，直接跑在事件循环线程上：一旦撞上行锁，
+    # 整个引擎（含 /health）都会失去响应（2026-10-29 实报：所有 HTTP 请求 30s 超时）。
+    # 给锁等待设上限 —— 宁可这一条失败回滚，也不要无限期卡住事件循环。
+    try:
+        cur.execute("SET lock_timeout = '10s'")
+    except Exception as e:                              # noqa: BLE001
+        logger.warning("设置 lock_timeout 失败（继续执行）: {}", str(e)[:100])
     ctx: Dict[str, Any] = dict(history_ctx) if history_ctx else {}
     if ctx:
         ctx.setdefault("tenant_id", tenant_id)

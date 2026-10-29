@@ -11,6 +11,7 @@ import cn.aiedge.erp.finance.model.entity.AccountSubject;
 import cn.aiedge.erp.finance.model.entity.LedgerEntry;
 import cn.aiedge.erp.finance.model.entity.Voucher;
 import cn.aiedge.erp.finance.model.entity.VoucherItem;
+import cn.aiedge.erp.finance.service.LedgerBulkContext;
 import cn.aiedge.erp.finance.service.LedgerService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -405,6 +406,13 @@ public class LedgerServiceImpl implements LedgerService {
     @Override
     @Transactional(rollbackFor = Exception.class)
     public void postToLedger(Voucher voucher) {
+        // 批量补记模式：跳过逐张「科目 × 期间」重算，凭证生成完毕后统一重建。
+        // 否则历史单据量级下会退化为 O(单据数 × 科目数) 次重算。
+        if (LedgerBulkContext.isBulk()) {
+            log.debug("批量补记模式，延后重建总账: voucherNo={}", voucher.getVoucherNo());
+            return;
+        }
+
         List<VoucherItem> items = voucher.getItems();
         if (items == null || items.isEmpty()) {
             items = voucherItemMapper.findByVoucherId(voucher.getId());
@@ -488,6 +496,35 @@ public class LedgerServiceImpl implements LedgerService {
         } else {
             ledgerEntryMapper.insert(entry);
         }
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public void rebuildPeriod(Integer fiscalYear, Integer fiscalPeriod) {
+        if (fiscalYear == null || fiscalPeriod == null) {
+            log.warn("总账重建跳过：期间参数为空 year={}, period={}", fiscalYear, fiscalPeriod);
+            return;
+        }
+        List<Long> subjectIds = voucherItemMapper.findPostedSubjectIdsInPeriod(fiscalYear, fiscalPeriod);
+        if (subjectIds == null || subjectIds.isEmpty()) {
+            log.info("总账重建跳过（期间无已过账分录）: year={}, period={}", fiscalYear, fiscalPeriod);
+            return;
+        }
+        // 只对「该期间存在已过账分录」的科目重算，算法与逐张过账完全一致（recalcLedgerEntry）。
+        for (Long subjectId : subjectIds) {
+            recalcLedgerEntry(subjectId, fiscalYear, fiscalPeriod);
+        }
+        log.info("总账重建完成: year={}, period={}, subjectCount={}",
+                fiscalYear, fiscalPeriod, subjectIds.size());
+    }
+
+    @Override
+    public int countPostedSubjects(Integer fiscalYear, Integer fiscalPeriod) {
+        if (fiscalYear == null || fiscalPeriod == null) {
+            return 0;
+        }
+        List<Long> subjectIds = voucherItemMapper.findPostedSubjectIdsInPeriod(fiscalYear, fiscalPeriod);
+        return subjectIds == null ? 0 : subjectIds.size();
     }
 
     @Override

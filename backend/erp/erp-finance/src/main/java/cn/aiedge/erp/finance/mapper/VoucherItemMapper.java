@@ -48,6 +48,20 @@ public interface VoucherItemMapper extends BaseMapper<VoucherItem> {
                                        @Param("subjectCode") String subjectCode);
 
     /**
+     * 查询某会计期间内存在已过账分录的科目 ID（去重）。
+     *
+     * <p>用于批量补记后的总账重建：只需对这些「科目 × 期间」重算一次，
+     * 无分录的科目自然不在结果中。</p>
+     */
+    @Select("SELECT DISTINCT i.subject_id FROM finance_voucher_item i " +
+            "JOIN finance_voucher v ON v.id = i.voucher_id " +
+            "WHERE i.deleted_flag = 0 AND v.status = 'posted' AND v.deleted_flag = 0 " +
+            "AND v.fiscal_year = #{fiscalYear} AND v.fiscal_period = #{fiscalPeriod} " +
+            "AND i.subject_id IS NOT NULL")
+    List<Long> findPostedSubjectIdsInPeriod(@Param("fiscalYear") Integer fiscalYear,
+                                            @Param("fiscalPeriod") Integer fiscalPeriod);
+
+    /**
      * 汇总「某科目在某会计期间」的已过账凭证分录借方合计（用于总账重算）。
      *
      * <p>只计 {@code status='posted'}：草稿/已审核未过账的凭证尚未入账，

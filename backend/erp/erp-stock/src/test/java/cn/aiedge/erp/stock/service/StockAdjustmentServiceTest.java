@@ -108,10 +108,10 @@ class StockAdjustmentServiceTest {
         when(adjustmentMapper.selectById(9L)).thenReturn(doc(StockAdjustment.STATUS_DRAFT));
         when(itemMapper.selectList(any(Wrapper.class))).thenReturn(Arrays.asList(
                 item(101L, "12.00", false), item(102L, "3.00", false)));
-        when(stockService.adjustToAbsolute(eq(101L), eq(7L), any(BigDecimal.class))).thenReturn(
+        when(stockService.adjustToAbsolute(eq(101L), eq(7L), any(BigDecimal.class), any())).thenReturn(
                 new StockService.StockAdjustResult(1001L, new BigDecimal("5.00"), new BigDecimal("12.00"),
                         new BigDecimal("7.00"), false));
-        when(stockService.adjustToAbsolute(eq(102L), eq(7L), any(BigDecimal.class))).thenReturn(
+        when(stockService.adjustToAbsolute(eq(102L), eq(7L), any(BigDecimal.class), any())).thenReturn(
                 new StockService.StockAdjustResult(1002L, new BigDecimal("3.00"), new BigDecimal("3.00"),
                         BigDecimal.ZERO, false));
         when(itemMapper.updateById(any(StockAdjustmentItem.class))).thenReturn(1);
@@ -123,7 +123,7 @@ class StockAdjustmentServiceTest {
         assertEquals(2, r.getTotal());
         assertEquals(2, r.getApplied(), "两条明细都成功 ⇒ applied 必须是 2");
         assertEquals(0, r.getFailed());
-        verify(stockService, times(2)).adjustToAbsolute(anyLong(), eq(7L), any(BigDecimal.class));
+        verify(stockService, times(2)).adjustToAbsolute(anyLong(), eq(7L), any(BigDecimal.class), any());
 
         ArgumentCaptor<StockAdjustment> cap = ArgumentCaptor.forClass(StockAdjustment.class);
         verify(adjustmentMapper, times(2)).updateById(cap.capture());
@@ -146,7 +146,7 @@ class StockAdjustmentServiceTest {
 
         assertEquals(2, r.getSkipped());
         assertEquals(0, r.getApplied());
-        verify(stockService, never()).adjustToAbsolute(anyLong(), anyLong(), any(BigDecimal.class));
+        verify(stockService, never()).adjustToAbsolute(anyLong(), anyLong(), any(BigDecimal.class), any());
         verify(adjustmentMapper, never()).updateById(any(StockAdjustment.class));
     }
 
@@ -157,9 +157,9 @@ class StockAdjustmentServiceTest {
         when(adjustmentMapper.selectById(9L)).thenReturn(doc(StockAdjustment.STATUS_DRAFT));
         when(itemMapper.selectList(any(Wrapper.class))).thenReturn(Arrays.asList(
                 item(101L, "0.00", false), item(102L, "3.00", false)));
-        when(stockService.adjustToAbsolute(eq(101L), eq(7L), any(BigDecimal.class)))
+        when(stockService.adjustToAbsolute(eq(101L), eq(7L), any(BigDecimal.class), any()))
                 .thenThrow(BusinessException.badRequest("并发冲突或该库存行已不存在，请重试"));
-        when(stockService.adjustToAbsolute(eq(102L), eq(7L), any(BigDecimal.class))).thenReturn(
+        when(stockService.adjustToAbsolute(eq(102L), eq(7L), any(BigDecimal.class), any())).thenReturn(
                 new StockService.StockAdjustResult(1002L, BigDecimal.ZERO, new BigDecimal("3.00"),
                         new BigDecimal("3.00"), true));
         when(itemMapper.updateById(any(StockAdjustmentItem.class))).thenReturn(1);

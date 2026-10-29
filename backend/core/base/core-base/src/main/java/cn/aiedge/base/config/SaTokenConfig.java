@@ -121,6 +121,13 @@ public class SaTokenConfig implements WebMvcConfigurer {
                         // ⚠️ 此前这组端点既未放行、又无任何鉴权注解 ⇒ 外部调不通、
                         //    登录用户却能无权限码调用（2026-09-27 审计修复）。
                         "/api/open/**",
+                        // AI 集成探活：只放行 health 本身。
+                        // 其余 /api/integration/v1/** 仍要求 Sa-Token 登录 —— AI 用普通账号
+                        // （POST /api/user/login）拿到 token 后，按该账号在租户内的角色权限调用。
+                        "/api/integration/v1/health",
+                        // AI 操作员登录：与 /api/user/login 同一套账号密码，只校验 AI 标记；
+                        // 其余 /api/integration/v1/**（含 ai-manifest / ai-guide）仍要求登录。
+                        "/api/integration/v1/auth/login",
                         "/xxl-job-admin/**",
                         "/doc.html",
                         "/webjars/**",
@@ -231,6 +238,13 @@ public class SaTokenConfig implements WebMvcConfigurer {
                         // ⚠️ 此前这组端点既未放行、又无任何鉴权注解 ⇒ 外部调不通、
                         //    登录用户却能无权限码调用（2026-09-27 审计修复）。
                         "/api/open/**",
+                        // AI 集成探活：只放行 health 本身。
+                        // 其余 /api/integration/v1/** 仍要求 Sa-Token 登录 —— AI 用普通账号
+                        // （POST /api/user/login）拿到 token 后，按该账号在租户内的角色权限调用。
+                        "/api/integration/v1/health",
+                        // AI 操作员登录：与 /api/user/login 同一套账号密码，只校验 AI 标记；
+                        // 其余 /api/integration/v1/**（含 ai-manifest / ai-guide）仍要求登录。
+                        "/api/integration/v1/auth/login",
                         "/xxl-job-admin/**",
                         "/doc.html",
                         "/webjars/**",

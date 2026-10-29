@@ -106,7 +106,7 @@ public class StockAdjustmentServiceImpl extends ServiceImpl<StockAdjustmentMappe
             }
             try {
                 StockService.StockAdjustResult r = stockService.adjustToAbsolute(
-                        it.getProductId(), doc.getWarehouseId(), it.getQtyAfter());
+                        it.getProductId(), doc.getWarehouseId(), it.getQtyAfter(), it.getUnitCost());
                 if (r == null) {
                     throw BusinessException.badRequest("绝对量非法（为空或为负）");
                 }

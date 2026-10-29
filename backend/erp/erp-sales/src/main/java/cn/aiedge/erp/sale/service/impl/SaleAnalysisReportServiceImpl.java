@@ -418,6 +418,8 @@ public class SaleAnalysisReportServiceImpl implements SaleAnalysisReportService 
     private static final String RECEIVABLE_FROM =
         " FROM finance_receivable fr"
         + " LEFT JOIN biz_party bp ON bp.id::text = fr.customer_id AND bp.tenant_id = fr.tenant_id AND bp.deleted = 0"
+        // 报表基准日 / 期间起始日：账龄与超期按「截止日」快照，而不是 CURRENT_DATE
+        + " CROSS JOIN (SELECT ?::date AS bd, ?::date AS sd) p"
         + " WHERE fr.deleted_flag = 0 AND fr.tenant_id = ? AND fr.remaining_amount <> 0";
 
     /** 价税合计：价税分离列优先，其次不含税金额、开单金额、货款金额（真库存在 0 值字段，依次回退） */
@@ -661,26 +663,36 @@ public class SaleAnalysisReportServiceImpl implements SaleAnalysisReportService 
             return Map.of();
         }
         String start = StringUtils.hasText(q.getStartDate()) ? q.getStartDate().trim() : today();
+        // 截止日（含）：未传时沿用「当前」快照；账龄/超期同样以该日为基准
+        boolean hasEnd = StringUtils.hasText(q.getEndDate());
+        String end = hasEnd ? q.getEndDate().trim() : today();
         Where w = new Where();
         w.like("bp.region", q.getRegion());
         w.like("fr.customer_name", q.getCustomerName());
         w.like("bp.default_handler_name", q.getSalesmanName());
-        // ⚠️ 参数顺序同 partyBlock：SELECT 内的两个期间占位符在前
+        // created_at 是 timestamp，用 < 截止日+1 才能把截止日当天完整计入（<= ?::date 只到当天 00:00）
+        if (hasEnd) {
+            w.raw("fr.created_at < ?::date + 1");
+            w.addParams(end);
+        }
+        // ⚠️ 参数顺序必须与 SQL 文本中 ? 的出现顺序一致：
+        // FROM 内 CROSS JOIN 的 bd/sd → WHERE 租户 → w 过滤条件。
+        // 注意：SELECT 里的 prevDebt/newDebt 已改用 p.sd，不再有占位符。
         List<Object> params = new ArrayList<>();
-        params.add(start);
+        params.add(end);
         params.add(start);
         params.add(tenantId());
         params.addAll(w.list());
-        String overdue = "fr.due_date IS NOT NULL AND fr.due_date < CURRENT_DATE";
+        String overdue = "fr.due_date IS NOT NULL AND fr.due_date < p.bd";
         String sql = "SELECT " + d.rvKey + " AS \"dimKey\", " + d.rvLabel + " AS \"dimLabel\","
-            + " SUM(CASE WHEN fr.created_at::date < ?::date THEN COALESCE(fr.remaining_amount,0) ELSE 0 END) AS \"prevDebt\","
-            + " SUM(CASE WHEN fr.created_at::date >= ?::date THEN COALESCE(fr.remaining_amount,0) ELSE 0 END) AS \"newDebt\","
+            + " SUM(CASE WHEN fr.created_at::date < p.sd THEN COALESCE(fr.remaining_amount,0) ELSE 0 END) AS \"prevDebt\","
+            + " SUM(CASE WHEN fr.created_at::date >= p.sd THEN COALESCE(fr.remaining_amount,0) ELSE 0 END) AS \"newDebt\","
             + " SUM(CASE WHEN " + overdue + " THEN COALESCE(fr.remaining_amount,0) ELSE 0 END) AS \"overdueDebt\","
-            + " SUM(CASE WHEN " + overdue + " AND CURRENT_DATE - fr.due_date < 30 THEN COALESCE(fr.remaining_amount,0) ELSE 0 END) AS \"agingLt1m\","
-            + " SUM(CASE WHEN " + overdue + " AND CURRENT_DATE - fr.due_date >= 30 AND CURRENT_DATE - fr.due_date < 90 THEN COALESCE(fr.remaining_amount,0) ELSE 0 END) AS \"aging1to3m\","
-            + " SUM(CASE WHEN " + overdue + " AND CURRENT_DATE - fr.due_date >= 90 AND CURRENT_DATE - fr.due_date < 180 THEN COALESCE(fr.remaining_amount,0) ELSE 0 END) AS \"aging3to6m\","
-            + " SUM(CASE WHEN " + overdue + " AND CURRENT_DATE - fr.due_date >= 180 AND CURRENT_DATE - fr.due_date < 365 THEN COALESCE(fr.remaining_amount,0) ELSE 0 END) AS \"aging6to12m\","
-            + " SUM(CASE WHEN " + overdue + " AND CURRENT_DATE - fr.due_date >= 365 THEN COALESCE(fr.remaining_amount,0) ELSE 0 END) AS \"agingGt12m\""
+            + " SUM(CASE WHEN " + overdue + " AND p.bd - fr.due_date < 30 THEN COALESCE(fr.remaining_amount,0) ELSE 0 END) AS \"agingLt1m\","
+            + " SUM(CASE WHEN " + overdue + " AND p.bd - fr.due_date >= 30 AND p.bd - fr.due_date < 90 THEN COALESCE(fr.remaining_amount,0) ELSE 0 END) AS \"aging1to3m\","
+            + " SUM(CASE WHEN " + overdue + " AND p.bd - fr.due_date >= 90 AND p.bd - fr.due_date < 180 THEN COALESCE(fr.remaining_amount,0) ELSE 0 END) AS \"aging3to6m\","
+            + " SUM(CASE WHEN " + overdue + " AND p.bd - fr.due_date >= 180 AND p.bd - fr.due_date < 365 THEN COALESCE(fr.remaining_amount,0) ELSE 0 END) AS \"aging6to12m\","
+            + " SUM(CASE WHEN " + overdue + " AND p.bd - fr.due_date >= 365 THEN COALESCE(fr.remaining_amount,0) ELSE 0 END) AS \"agingGt12m\""
             + RECEIVABLE_FROM + w.sql() + " GROUP BY 1";
         return groupBy(sql, params);
     }

@@ -114,6 +114,12 @@ public class SaleExchange {
     private Long originalOrderId;
     private String originalOrderNo;
 
+    /**
+     * 外部 AI 系统的换货单号（幂等键 {@code <source>:<external_exchange_id>}）。
+     * 与 (tenant_id, third_party_no) 唯一索引共同保证同一外部换货单只落一张。
+     */
+    private String thirdPartyNo;
+
     // ========== 换货业务信息 ==========
     private String exchangeReason;
     private Integer exchangeType;

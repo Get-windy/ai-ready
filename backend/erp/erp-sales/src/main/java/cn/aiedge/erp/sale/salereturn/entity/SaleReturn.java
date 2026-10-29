@@ -115,6 +115,12 @@ public class SaleReturn {
 
     private String sourceOrder;
 
+    /**
+     * 外部 AI 系统的售后单号（幂等键 {@code <source>:<external_return_id>}）。
+     * 与 (tenant_id, third_party_no) 唯一索引共同保证同一外部售后单只落一张。
+     */
+    private String thirdPartyNo;
+
     // 物流信息 tab
     private String logisticsCompany;
 

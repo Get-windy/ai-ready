@@ -36,7 +36,7 @@
           />
           <a-space :size="4" class="quick-dates">
             <a-button
-              v-for="d in QUICK_DATES"
+              v-for="d in MONTH_QUICK_DATES"
               :key="d.key"
               :type="quickDate === d.key ? 'primary' : 'link'"
               size="small"
@@ -70,13 +70,14 @@
           <div class="search-area">
             <div class="search-grid">
               <div v-if="isQueryVisible(`${activeTab}.dateRange`)" class="search-item">
-                <span class="search-label">日期</span>
+                <span class="search-label" title="后端按会计月统计（含起止月）">会计月份</span>
                 <a-range-picker
                   v-model:value="query.dateRange"
                   size="small"
-                  value-format="YYYY-MM-DD"
+                  picker="month"
+                  value-format="YYYY-MM"
                   :allow-clear="false"
-                  style="width: 230px"
+                  style="width: 200px"
                   @change="handleSearch"
                 />
               </div>
@@ -323,13 +324,14 @@ import type { DetailColumnConfig } from '@/components/BillFormPage/BillDetailTab
 import { financeAnalyticsApi, receivableApi } from '@/api/analytics'
 import { auxiliaryBalanceApi } from '@/api/finance'
 import { useExport } from '@/composables/useExport'
-import { QUICK_DATES, quickDateRange } from '../shared/docTypes'
+import { MONTH_QUICK_DATES, quickMonthRange } from '../shared/docTypes'
 import { formatMoney } from '../shared/docActions'
 import { useAnalyticsPageConfig } from '../shared/useAnalyticsPageConfig'
 import type { FunctionButtonSetting, QueryFieldSetting } from '../shared/useAnalyticsPageConfig'
 import QuerySchemeBar from '../shared/QuerySchemeBar.vue'
 import PrintDialog from '@/components/PrintDialog/index.vue'
 import { useListPrint } from '@/composables/useListPrint'
+import { roundMoney, sumMoney } from '@/utils/money'
 import type { ColumnsType } from 'ant-design-vue/es/table'
 
 defineOptions({ name: 'AnalyticsCheckReceivable' })
@@ -350,7 +352,8 @@ const DIMENSION_LABEL = computed(() => (activeTab.value === 'receivable' ? '结�
 /** 应收账款科目（辅助核算余额按此科目取数） */
 const AR_SUBJECT_CODE = '1122'
 
-const quickDate = ref('last7') // 默认最近一周：不带日期会全表扫（档位与自定义仍可选）
+// 后端辅助核算余额端点只按会计月取数（startMonth/endMonth），故查询区只提供月份区间，默认本月
+const quickDate = ref('month')
 
 const DATE_TYPE_OPTIONS = [
   { label: '单据日期', value: 'bizDate' },
@@ -363,7 +366,7 @@ const SETTLE_METHOD_OPTIONS = [
 
 /** 查询态（逐 Tab 共用日期部分，维度条件各自独立） */
 const query = reactive({
-  dateRange: quickDateRange('last7') as [string, string],
+  dateRange: quickMonthRange('month') as [string, string],
   dateType: 'bizDate',
   partnerName: '',
   settleMethod: undefined as string | undefined,
@@ -453,13 +456,14 @@ const activeColumns = computed<DetailColumnConfig[]>(() => {
 /** 合计行：四段余额取后端 summary（全量口径），预收/期末按当前页真实行求和 */
 const summaryColumns = computed(() => {
   const s = summaryRaw.value || {}
-  const preSum = dataSource.value.reduce((acc, r) => acc + (Number(r.preReceiptBalance) || 0), 0)
-  const endSum = dataSource.value.reduce((acc, r) => acc + (Number(r.endBalance) || 0), 0)
+  // 先转整数分再累加，避免 JS 二进制浮点尾差（详见 @/utils/money）
+  const preSum = sumMoney(dataSource.value.map(r => r.preReceiptBalance))
+  const endSum = sumMoney(dataSource.value.map(r => r.endBalance))
   return [
-    { key: 'openingReceivable', value: num(s.beginDebit) - num(s.beginCredit) },
-    { key: 'currentReceivable', value: num(s.periodDebit) },
-    { key: 'currentSettled', value: num(s.periodCredit) },
-    { key: 'receivableBalance', value: num(s.endDebit) - num(s.endCredit) },
+    { key: 'openingReceivable', value: roundMoney(num(s.beginDebit) - num(s.beginCredit)) },
+    { key: 'currentReceivable', value: roundMoney(num(s.periodDebit)) },
+    { key: 'currentSettled', value: roundMoney(num(s.periodCredit)) },
+    { key: 'receivableBalance', value: roundMoney(num(s.endDebit) - num(s.endCredit)) },
     { key: 'preReceiptBalance', value: preSum },
     { key: 'endBalance', value: endSum }
   ]
@@ -478,7 +482,7 @@ const PRINT_ITEMS = [
 
 const QUERY_FIELDS_BY_TAB: Record<string, QueryFieldSetting[]> = {
   receivable: [
-    { key: 'receivable.dateRange', label: '日期', visible: true },
+    { key: 'receivable.dateRange', label: '会计月份', visible: true },
     { key: 'receivable.dateType', label: '日期类型', visible: true },
     { key: 'receivable.partnerName', label: '结算单位', visible: true },
     { key: 'receivable.settleMethod', label: '结款方式', visible: true },
@@ -486,12 +490,12 @@ const QUERY_FIELDS_BY_TAB: Record<string, QueryFieldSetting[]> = {
     { key: 'receivable.handlerName', label: '经手人', visible: true }
   ],
   staff: [
-    { key: 'staff.dateRange', label: '日期', visible: true },
+    { key: 'staff.dateRange', label: '会计月份', visible: true },
     { key: 'staff.dateType', label: '日期类型', visible: true },
     { key: 'staff.staffName', label: '职员', visible: true }
   ],
   dept: [
-    { key: 'dept.dateRange', label: '日期', visible: true },
+    { key: 'dept.dateRange', label: '会计月份', visible: true },
     { key: 'dept.dateType', label: '日期类型', visible: true },
     { key: 'dept.departmentName', label: '部门', visible: true }
   ]
@@ -553,8 +557,8 @@ function buildAuxParams(pageNum: number, pageSize: number) {
   return {
     auxType: AUX_TYPE[tab],
     subjectCode: AR_SUBJECT_CODE,
-    startMonth: start?.slice(0, 7),
-    endMonth: end?.slice(0, 7),
+    startMonth: start || undefined,
+    endMonth: end || undefined,
     keyword,
     hideZeroBalance: query.showAllPartners ? undefined : true,
     hideNoPeriodAmount: query.showZeroPeriod ? undefined : true,
@@ -565,10 +569,12 @@ function buildAuxParams(pageNum: number, pageSize: number) {
 
 /** 辅助核算行 → 表格行（对应对标滚动台账的列口径） */
 function normalize(r: any, idx = 0) {
-  const openingReceivable = num(r.beginDebit) - num(r.beginCredit)
-  const receivableBalance = num(r.endDebit) - num(r.endCredit)
+  // 所有派生金额都收敛到 2 位：DB 是 DECIMAL(…,2)，但 JS Number 是二进制浮点，
+  // 直接相减/累加会出现 159270.59999999998 这类尾差。
+  const openingReceivable = roundMoney(num(r.beginDebit) - num(r.beginCredit))
+  const receivableBalance = roundMoney(num(r.endDebit) - num(r.endCredit))
   const mate = partnerMap.value.get(String(r.auxName))
-  const preReceiptBalance = mate ? mate.preReceipt : undefined
+  const preReceiptBalance = mate ? roundMoney(mate.preReceipt) : undefined
   return {
     rowKey: `${r.auxCode || r.auxName || 'row'}-${idx}`,
     code: r.auxCode,
@@ -577,13 +583,13 @@ function normalize(r: any, idx = 0) {
     subjectCode: r.subjectCode,
     subjectName: r.subjectName,
     openingReceivable,
-    currentReceivable: num(r.periodDebit),
-    currentSettled: num(r.periodCredit),
+    currentReceivable: roundMoney(r.periodDebit),
+    currentSettled: roundMoney(r.periodCredit),
     receivableBalance,
-    yearDebit: num(r.yearDebit),
-    yearCredit: num(r.yearCredit),
+    yearDebit: roundMoney(r.yearDebit),
+    yearCredit: roundMoney(r.yearCredit),
     preReceiptBalance,
-    endBalance: preReceiptBalance === undefined ? undefined : receivableBalance - preReceiptBalance
+    endBalance: preReceiptBalance === undefined ? undefined : roundMoney(receivableBalance - preReceiptBalance)
   }
 }
 
@@ -616,9 +622,21 @@ function querySnapshot(): Record<string, any> {
   return { ...query }
 }
 
+/** 旧查询方案可能存的是日级区间（yyyy-MM-dd），回显时统一收敛到会计月 */
+function normalizeMonth(v: any): string | undefined {
+  const s = String(v ?? '').trim()
+  return /^\d{4}-\d{2}/.test(s) ? s.slice(0, 7) : undefined
+}
+
 function applyQuerySnapshot(v: Record<string, any>) {
-  Object.assign(query, v)
-  if (typeof quickDate !== 'undefined') quickDate.value = ''
+  const next: Record<string, any> = { ...v }
+  if (Array.isArray(next.dateRange)) {
+    const start = normalizeMonth(next.dateRange[0])
+    const end = normalizeMonth(next.dateRange[1])
+    next.dateRange = start && end ? [start, end] : quickMonthRange('month')
+  }
+  Object.assign(query, next)
+  quickDate.value = ''
   handleSearch()
 }
 
@@ -635,8 +653,7 @@ function handlePageChange(page: number, size: number) {
 
 function setQuickDate(key: string) {
   quickDate.value = key
-  const [start, end] = quickDateRange(key)
-  query.dateRange = [start, end]
+  query.dateRange = quickMonthRange(key)
   handleSearch()
 }
 
@@ -646,7 +663,7 @@ function handleRefresh() {
 
 function handleReset() {
   Object.assign(query, {
-    dateRange: quickDateRange('last7'),
+    dateRange: quickMonthRange('month'),
     dateType: 'bizDate',
     partnerName: '',
     settleMethod: undefined,

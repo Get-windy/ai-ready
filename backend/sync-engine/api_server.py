@@ -188,6 +188,12 @@ async def trigger_sync(request: web.Request) -> web.Response:
     if config is None:
         return web.json_response({"success": False, "message": "同步配置不存在"}, status=404)
 
+    # 并发作业会把事件循环卡死（见 orchestrator._SYNC_LOCK），派发前直接拒绝
+    from core.orchestrator import sync_busy
+    if sync_busy():
+        return web.json_response(
+            {"success": False, "message": "引擎正在执行其它同步作业，请稍后再试"})
+
     job_id = uuid.uuid4().hex[:16]
     job = {
         "jobId": job_id,
@@ -254,7 +260,12 @@ async def trigger_master_sync(request: web.Request) -> web.Response:
     if not config_id:
         return web.json_response({"success": False, "message": "缺少 config_id"}, status=400)
 
-    from core.orchestrator import TenantSyncOrchestrator
+    # 与「更新」同一口径：并发作业会把事件循环卡死（见 orchestrator._SYNC_LOCK），
+    # 派发前直接拒绝，别让页面提示"已启动"却什么也没跑。
+    from core.orchestrator import TenantSyncOrchestrator, sync_busy
+    if sync_busy():
+        return web.json_response(
+            {"success": False, "message": "引擎正在执行其它同步作业，请稍后再试"})
 
     orchestrator = TenantSyncOrchestrator()
     kinds = body.get("kinds")
@@ -378,6 +389,13 @@ async def update_bill_type(request: web.Request) -> web.Response:
     if config is None:
         return web.json_response({"success": False, "message": "同步配置不存在"}, status=404)
 
+    # 引擎同一时刻只允许一个作业（并发写库会把事件循环卡死，见 orchestrator._SYNC_LOCK）。
+    # 在这里就拒绝，前端才能看到"正在执行其它作业"，而不是先提示"已启动"再石沉大海。
+    from core.orchestrator import sync_busy
+    if sync_busy():
+        return web.json_response(
+            {"success": False, "message": "引擎正在执行其它同步作业，请稍后再试"})
+
     # ⚠️ 必须**异步**：20 万行的本地补齐要 1~2 分钟，同步返回会让前端 30s 超时
     #    （2026-10-18 用户实测：POST /update 30011ms 超时）。接口立刻返回 jobId，
     #    后台依次执行「本地补漏 → 增量拉新」，进度可查 /api/sync/job/{jobId}。
@@ -436,6 +454,11 @@ async def update_all_bill_types(request: web.Request) -> web.Response:
     config = await get_config_by_id(int(config_id))
     if config is None:
         return web.json_response({"success": False, "message": "同步配置不存在"}, status=404)
+
+    from core.orchestrator import sync_busy
+    if sync_busy():
+        return web.json_response(
+            {"success": False, "message": "引擎正在执行其它同步作业，请稍后再试"})
 
     raw_types = config.get("bill_types") or []
     if isinstance(raw_types, str):

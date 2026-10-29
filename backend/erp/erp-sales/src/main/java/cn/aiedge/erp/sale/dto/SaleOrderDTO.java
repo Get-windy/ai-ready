@@ -58,6 +58,14 @@ public class SaleOrderDTO {
     private Long originalOrderId;
     private String originalOrderNo;
 
+    /**
+     * 第三方单号（外部系统幂等键）。
+     *
+     * <p>外部 AI 集成接口写入 {@code <source>:<external_order_id>}，与
+     * (tenant_id, third_party_order_no) 唯一索引共同保证“同一外部单只建一张单”。</p>
+     */
+    private String thirdPartyOrderNo;
+
     // ═══ 备注 ═══
     private String remark;
     private String buyerRemark;

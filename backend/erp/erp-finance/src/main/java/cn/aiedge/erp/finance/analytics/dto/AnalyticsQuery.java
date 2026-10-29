@@ -32,6 +32,9 @@ public class AnalyticsQuery {
     /** 日期类型（单据日期/记账日期等，白名单校验） */
     private String dateType;
 
+    /** 单据类型（回款统计：ALL=全部 / RECEIPT=收款单 / PRE_RECEIPT=预收款单 / PRE_ORDER=预订货单，白名单校验） */
+    private String docType;
+
     /** 部门名称（模糊） */
     private String deptName;
 

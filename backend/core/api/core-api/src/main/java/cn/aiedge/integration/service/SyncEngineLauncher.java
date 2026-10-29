@@ -50,6 +50,15 @@ public class SyncEngineLauncher {
     /** 拉起失败后的冷却窗口：避免每次请求都 spawn 一个注定失败的进程 */
     private static final long RETRY_COOLDOWN_MS = 30_000L;
 
+    /**
+     * 在 HTTP 请求线程里**最多**等引擎就绪的秒数。
+     *
+     * <p>必须远小于前端 30s 的 axios 超时：引擎冷启动/假死恢复慢的时候，宁可让接口
+     * 快速返回「引擎不可用」，也不要拖着请求直到前端报 `timeout of 30000ms exceeded`
+     * ——那会把"引擎有问题"伪装成"整个接口挂了"（2026-10-29 实报）。</p>
+     */
+    private static final int MAX_WAIT_IN_REQUEST_SECONDS = 10;
+
     @Value("${sync-engine.api-url:http://127.0.0.1:9800}")
     private String apiUrl;
 
@@ -144,14 +153,45 @@ public class SyncEngineLauncher {
         if (!launching.compareAndSet(false, true)) {
             // 别的请求正在拉：等它出结果即可，别跟着再起一个
             log.info("另一请求正在拉起同步引擎，等待就绪…");
-            return waitUntilHealthy();
+            return waitUntilHealthy(waitSeconds());
+        }
+        // 端口有人监听但 /health 不通 ⇒ 旧进程假死（事件循环卡死）。
+        // 这时再 spawn 只会多一个抢不到端口的空壳进程（2026-10-29 实报：堆了 4 个 python）。
+        if (isPortOpen()) {
+            log.error("同步引擎端口可连接但 /health 无响应（进程可能已卡死），本次不再拉起: {}", apiUrl);
+            return false;
         }
         lastAttemptAt = System.currentTimeMillis();
         try {
             spawnEngine();
-            return waitUntilHealthy();
+            return waitUntilHealthy(waitSeconds());
         } finally {
             launching.set(false);
+        }
+    }
+
+    /** 请求线程愿意等待的秒数：受配置项约束，但绝不超过 {@value #MAX_WAIT_IN_REQUEST_SECONDS}s */
+    private int waitSeconds() {
+        return Math.min(Math.max(startTimeoutSeconds, 1), MAX_WAIT_IN_REQUEST_SECONDS);
+    }
+
+    /**
+     * 端口是否有人监听（只看 TCP 可连接，不看 /health）。
+     *
+     * <p>用来区分两种"引擎没起来"：<b>没进程</b> ⇒ 应该热启动；
+     * <b>有进程但假死</b> ⇒ 再 spawn 也没用，必须如实上报，由看门狗/人工回收。</p>
+     */
+    private boolean isPortOpen() {
+        try {
+            URI uri = URI.create(apiUrl);
+            String host = uri.getHost() == null ? "127.0.0.1" : uri.getHost();
+            int port = uri.getPort() > 0 ? uri.getPort() : 80;
+            try (java.net.Socket socket = new java.net.Socket()) {
+                socket.connect(new java.net.InetSocketAddress(host, port), 500);
+                return true;
+            }
+        } catch (Exception e) {
+            return false;
         }
     }
 
@@ -486,9 +526,9 @@ public class SyncEngineLauncher {
         }
     }
 
-    /** 轮询等待引擎就绪 */
-    private boolean waitUntilHealthy() {
-        long deadline = System.currentTimeMillis() + startTimeoutSeconds * 1000L;
+    /** 轮询等待引擎就绪（最多等 {@code seconds} 秒，由调用方保证小于前端超时） */
+    private boolean waitUntilHealthy(int seconds) {
+        long deadline = System.currentTimeMillis() + seconds * 1000L;
         while (System.currentTimeMillis() < deadline) {
             if (isHealthy()) {
                 log.info("同步引擎已就绪: {}", apiUrl);
@@ -502,7 +542,7 @@ public class SyncEngineLauncher {
             }
         }
         log.error("同步引擎热启动超时（{}s 内未就绪），请检查 {} 下能否手动运行 {} main.py",
-                startTimeoutSeconds, engineHome, pythonCmd);
+                seconds, engineHome, pythonCmd);
         return false;
     }
 }

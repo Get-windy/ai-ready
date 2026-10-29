@@ -25,6 +25,7 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.BeanUtils;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.util.StringUtils;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
@@ -273,7 +274,8 @@ public class CashTransferServiceImpl extends ServiceImpl<CashTransferMapper, Cas
         transfer.setFromAccountId(dto.getFromAccountId());
         transfer.setFromAccountName(dto.getFromAccountName());
         transfer.setFromAccountType(dto.getFromAccountType());
-        transfer.setFromSubjectCode(dto.getFromSubjectCode() != null ? dto.getFromSubjectCode() : subjectCodeOf(dto.getFromAccountType()));
+        // 科目编码留空，记账时再按账户解析（账户名→finance_account.subject_code），避免提前落成 1001 掩盖真实科目
+        transfer.setFromSubjectCode(StringUtils.hasText(dto.getFromSubjectCode()) ? dto.getFromSubjectCode().trim() : null);
         transfer.setFromAmount(nvl(dto.getFromAmount()));
         transfer.setFee(nvl(dto.getFee()));
         transfer.setHandlerId(dto.getHandlerId());
@@ -296,7 +298,8 @@ public class CashTransferServiceImpl extends ServiceImpl<CashTransferMapper, Cas
             item.setId(null);
             item.setTransferId(transferId);
             item.setLineNo(line++);
-            item.setToSubjectCode(item.getToSubjectCode() != null ? item.getToSubjectCode() : subjectCodeOf(item.getToAccountType()));
+            // 同上：不在落库阶段猜科目，记账时按 to_subject_code → to_account_no → 账户名 解析
+            item.setToSubjectCode(StringUtils.hasText(item.getToSubjectCode()) ? item.getToSubjectCode().trim() : null);
             cashTransferItemMapper.insert(item);
         }
     }
@@ -314,6 +317,53 @@ public class CashTransferServiceImpl extends ServiceImpl<CashTransferMapper, Cas
             return SUBJECT_CASH;
         }
         return accountType == 2 ? SUBJECT_CASH : SUBJECT_BANK;
+    }
+
+    /**
+     * 按账户名称解析科目编码：优先取 finance_account.subject_code（精确匹配未删除账户），
+     * 匹配不到（或账户未配置科目）时回退按账户类型映射，并记录 warn 日志。
+     *
+     * <p>为什么不只按 account_type：同步过来的提存单 to_account_type / from_account_type 可能为空，
+     * 只按类型会一律落到 1001，导致「借 1001 / 贷 1001」的同一现金科目自转。</p>
+     */
+    private String resolveAccountSubject(String accountName, Integer accountType) {
+        if (StringUtils.hasText(accountName)) {
+            LambdaQueryWrapper<FinanceAccount> wrapper = new LambdaQueryWrapper<>();
+            wrapper.eq(FinanceAccount::getAccountName, accountName.trim())
+                    .eq(FinanceAccount::getDeletedFlag, 0)
+                    .last("LIMIT 1");
+            List<FinanceAccount> accounts = financeAccountMapper.selectList(wrapper);
+            if (accounts != null && !accounts.isEmpty() && StringUtils.hasText(accounts.get(0).getSubjectCode())) {
+                return accounts.get(0).getSubjectCode().trim();
+            }
+            if (accounts == null || accounts.isEmpty()) {
+                log.warn("提存账户名称未匹配到财务账户，回退按账户类型映射: accountName={}, accountType={}", accountName, accountType);
+            } else {
+                log.warn("提存账户未配置科目编码，回退按账户类型映射: accountName={}, accountType={}", accountName, accountType);
+            }
+        } else {
+            log.warn("提存账户名称为空，回退按账户类型映射: accountType={}", accountType);
+        }
+        return subjectCodeOf(accountType);
+    }
+
+    /** 转入科目：to_subject_code → to_account_no（本身即科目编码）→ 账户名解析。 */
+    private String resolveToSubjectCode(CashTransferItem item) {
+        if (StringUtils.hasText(item.getToSubjectCode())) {
+            return item.getToSubjectCode().trim();
+        }
+        if (StringUtils.hasText(item.getToAccountNo())) {
+            return item.getToAccountNo().trim();
+        }
+        return resolveAccountSubject(item.getToAccountName(), item.getToAccountType());
+    }
+
+    /** 转出科目：from_subject_code → 账户名解析（查 finance_account.subject_code）。 */
+    private String resolveFromSubjectCode(CashTransfer transfer) {
+        if (StringUtils.hasText(transfer.getFromSubjectCode())) {
+            return transfer.getFromSubjectCode().trim();
+        }
+        return resolveAccountSubject(transfer.getFromAccountName(), transfer.getFromAccountType());
     }
 
     /** 动账户余额：转出账户减转出金额，转入账户加转入金额 */
@@ -409,7 +459,7 @@ public class CashTransferServiceImpl extends ServiceImpl<CashTransferMapper, Cas
             }
             BusinessAccountingRequest.AccountingRequestItem debit = new BusinessAccountingRequest.AccountingRequestItem();
             debit.setSummary(item.getToAccountName() != null ? item.getToAccountName() : "转入账户");
-            debit.setSubjectCode(item.getToSubjectCode() != null ? item.getToSubjectCode() : subjectCodeOf(item.getToAccountType()));
+            debit.setSubjectCode(resolveToSubjectCode(item));
             debit.setDebitAmount(amt);
             debit.setCreditAmount(ZERO);
             items.add(debit);
@@ -429,7 +479,7 @@ public class CashTransferServiceImpl extends ServiceImpl<CashTransferMapper, Cas
         BigDecimal creditTotal = toAmount.add(fee);
         BusinessAccountingRequest.AccountingRequestItem credit = new BusinessAccountingRequest.AccountingRequestItem();
         credit.setSummary(transfer.getFromAccountName() != null ? transfer.getFromAccountName() : "转出账户");
-        credit.setSubjectCode(transfer.getFromSubjectCode() != null ? transfer.getFromSubjectCode() : subjectCodeOf(transfer.getFromAccountType()));
+        credit.setSubjectCode(resolveFromSubjectCode(transfer));
         credit.setDebitAmount(ZERO);
         credit.setCreditAmount(creditTotal);
         items.add(credit);

@@ -286,6 +286,8 @@ public class SaleOrderServiceImpl extends ServiceImpl<SaleOrderMapper, SaleOrder
         order.setRemark(dto.getRemark());
         order.setOriginalOrderId(dto.getOriginalOrderId());
         order.setOriginalOrderNo(dto.getOriginalOrderNo());
+        // 外部系统幂等键（AI 集成接口写入 <source>:<external_order_id>）
+        order.setThirdPartyOrderNo(dto.getThirdPartyOrderNo());
         // 冗余字段同步
         order.setBookkeepingTime(LocalDateTime.now());
         order.setCreatorName(getCurrentUserName());

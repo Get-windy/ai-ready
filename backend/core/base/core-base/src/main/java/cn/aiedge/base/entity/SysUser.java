@@ -81,6 +81,14 @@ public class SysUser {
     private Integer userType;
 
     /**
+     * 是否 AI 操作员账号。
+     *
+     * <p>开启后，AI 登录接口会返回能力清单（manifest）与调用指南入口；
+     * 权限、租户、数据范围仍与普通用户完全一致，不产生任何额外特权。</p>
+     */
+    private Boolean aiEnabled;
+
+    /**
      * 是否超级管理员（**历史字段，已非权威**）。
      *
      * <p>2026-09-28 用户裁定：超管身份**只认角色，不认标记**。平台超管的权威判定是

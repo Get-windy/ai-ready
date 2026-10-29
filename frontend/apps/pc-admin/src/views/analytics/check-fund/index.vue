@@ -17,7 +17,8 @@
           · 收支汇总：capitalFlowApi.exportList → /erp/capital-flow/export
             资金流水逐笔取回后**按日 × 账户**透视（收入合计 / 支出合计 / 净收入合计 / 各账户收支 / 预收款使用），
             口径与对标「按日收支汇总矩阵」一致。
-          · 资金流水：capitalFlowApi.getPage → /erp/capital-flow/page（分页）。
+          · 资金流水：capitalFlowApi.getPage → /erp/capital-flow/page（**全量取数**，最多 20×500 条后前端分页）。
+            页脚合计按当前过滤条件下的全量流水汇总，不随翻页变化。
             行级「对账标记」调用 capitalFlowApi.toggleReconcile（PUT /erp/capital-flow/reconcile/{id}，既有未接线端点）。
         后端缺口（见开发文档 §5，已在汇报中列出）：无「按会计科目层级汇总资金余额」与「按日×账户聚合收付」的专用端点
         （分别以科目余额表与流水透视替代）；`/erp/capital-flow/statistics` 的 startDate/endDate 参数后端未生效，
@@ -79,7 +80,7 @@
               -->
               <div v-if="activeTab === 'balance'" class="search-item">
                 <span class="search-label">取数口径</span>
-                <span class="balance-hint">时点余额（当前账户余额，不按日期筛选）</span>
+                <span class="balance-hint">期末余额为账户当前余额；日期区间仅影响本期发生/资金流水</span>
               </div>
               <div v-else-if="activeTab !== 'balance' && isQueryVisible(`${activeTab}.dateRange`)" class="search-item">
                 <span class="search-label">日期</span>
@@ -333,6 +334,8 @@ const dataSource = ref<any[]>([])
 const pagination = reactive({ current: 1, pageSize: 20, total: 0 })
 /** 当前 Tab 的合计行取值（key → 数值） */
 const summaryMap = ref<Record<string, number>>({})
+/** 资金流水全量取数是否触达上限（20 页 × 500 条） */
+let flowsTruncated = false
 
 function num(v: any): number {
   const n = Number(v)
@@ -602,6 +605,7 @@ async function fetchBalance() {
 async function fetchAllFlows(): Promise<any[]> {
   const size = 500
   const all: any[] = []
+  flowsTruncated = false
   for (let p = 1; p <= 20; p++) {
     const res: any = await capitalFlowApi.getPage({
       pageNum: p,
@@ -613,6 +617,8 @@ async function fetchAllFlows(): Promise<any[]> {
     const list = res?.records || []
     all.push(...list)
     if (list.length < size) break
+    // 第 20 页仍是满页：可能还有数据，已到取数上限
+    if (p === 20) flowsTruncated = true
   }
   return all
 }
@@ -656,6 +662,8 @@ async function fetchStatement() {
 
 const statementAll = ref<any[]>([])
 const balanceAll = ref<any[]>([])
+/** 资金流水全量行（当前过滤条件 + 下钻），用于前端分页与全量合计 */
+const flowAll = ref<any[]>([])
 
 /** 前端分页（资金余额 / 收支汇总两 Tab 为整表数据，按页切片展示） */
 function applyClientPage(all: any[]) {
@@ -684,26 +692,28 @@ function normalizeFlow(f: any) {
   }
 }
 
-/** 资金流水：服务端分页 + 下钻过滤（本页内过滤，端点无账户/关键字条件） */
+/**
+ * 资金流水：全量取数 + 前端分页 + 下钻过滤（端点无账户/关键字条件）。
+ *
+ * 页脚合计必须覆盖当前过滤条件下的**全部**流水，不能只对本页 rows 求和，
+ * 否则翻页后合计会变化。
+ */
 async function fetchFlows() {
-  const res: any = await capitalFlowApi.getPage({
-    pageNum: pagination.current,
-    pageSize: pagination.pageSize,
-    flowType: query.flowType || undefined,
-    direction: undefined,
-    startDate: query.dateRange[0],
-    endDate: query.dateRange[1]
-  })
-  let rows = (res?.records || []).map(normalizeFlow)
+  const flows = await fetchAllFlows()
+  let rows = flows.map(normalizeFlow)
   if (flowDrill.value) {
     const { kind, value } = flowDrill.value
     rows = rows.filter((r: any) => (kind === 'account' ? r.account === value : r.bizDate === value))
   }
-  dataSource.value = rows
-  pagination.total = flowDrill.value ? rows.length : Number(res?.total) || 0
+  flowAll.value = rows
+  pagination.total = rows.length
+  applyClientPage(rows)
   summaryMap.value = {
     income: sumMoney(rows.map(r => r.income)),
     expense: sumMoney(rows.map(r => r.expense))
+  }
+  if (flowsTruncated) {
+    message.warning('资金流水超过 10000 条，列表与合计仅包含前 10000 条，请缩小日期区间')
   }
 }
 
@@ -781,9 +791,13 @@ function handlePageChange(page: number, size: number) {
   const sizeChanged = size !== pagination.pageSize
   pagination.pageSize = size
   pagination.current = sizeChanged ? 1 : page
-  if (activeTab.value === 'flow') return fetchData()
-  // 资金余额 / 收支汇总为整表数据 → 本地切片
-  applyClientPage(activeTab.value === 'statement' ? statementAll.value : balanceAll.value)
+  // 三个 Tab 均为前端分页：
+  // · 资金余额 / 收支汇总 → 整表数据
+  // · 资金流水 → 全量取数后的切片（服务端分页会让页脚合计只覆盖当前页）
+  const all = activeTab.value === 'statement'
+    ? statementAll.value
+    : activeTab.value === 'flow' ? flowAll.value : balanceAll.value
+  applyClientPage(all)
   return Promise.resolve()
 }
 

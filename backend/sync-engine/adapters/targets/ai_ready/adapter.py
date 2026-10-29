@@ -689,6 +689,26 @@ class AiReadyTargetAdapter(TargetAdapter):
             await session.commit()
             await localizer.close()
 
+            # ── 807/808/809 中的「账户互转」改挂到提存转账（2026-10-20）──
+            # 源系统把账户之间的资金互转记成预收/预付单（表头金额 0、明细一正一负），
+            # 这类单没有往来单位，落在预收/预付表既污染列表、又让凭证没有对方科目。
+            # 必须在业务表提交**之后**做：此时预收/预付主表与明细都已可见，识别才可靠。
+            # 幂等 + 逐单 SAVEPOINT（见方法内说明），失败只影响当前单、不拖垮整批。
+            if bill_type in ("807", "808", "809"):
+                try:
+                    moved, skipped = await self._reclassify_account_transfers(
+                        session, tenant_id, bill_type,
+                    )
+                    await session.commit()
+                    if moved:
+                        logger.info(
+                            "账户互转识别 [{}]: 转出 {} 张（其中 {} 张已存在提存单、仅隐藏预收/预付单）",
+                            bill_type, moved, skipped,
+                        )
+                except Exception as e:  # noqa: BLE001 - 后处理失败不能影响已提交的业务数据
+                    await session.rollback()
+                    logger.warning("账户互转识别失败 [{}]: {}", bill_type, _brief_error(e))
+
         if amount_diffs:
             logger.warning(
                 "金额对账差异 [{}]: {} 单（明细合计与单据头不一致；"
@@ -782,6 +802,201 @@ class AiReadyTargetAdapter(TargetAdapter):
         i = await session.execute(text(item_sql), {"tid": tenant_id})
         if (h.rowcount or 0) + (i.rowcount or 0) > 0:
             logger.info("订单关联回填 [{}]: 表头 {} 行, 明细 {} 行", bill_type, h.rowcount, i.rowcount)
+
+    async def _reclassify_account_transfers(
+        self,
+        session: AsyncSession,
+        tenant_id: int,
+        bill_type: str,
+    ) -> Tuple[int, int]:
+        """
+        把源系统记成「预收/预付」的**账户互转**单改挂到 `erp_cash_transfer`。
+
+        <p>ql361 把账户之间的资金移动（如「微信 → 现金」）记成 807/809 预收款单
+        或 808 预付款单：<b>表头金额为 0</b>，明细 body 一正一负
+        （示例：+5.00 微信账户 / -5.00 现金账户，`account_no` 是科目编码、
+        `account_name` 是账户名），净额为 0。这类单没有往来单位，既不是预收也不是预付，
+        继续留在预收/预付表会污染列表，凭证也找不到转出/转入科目。</p>
+
+        <p>识别条件（三者同时成立）：</p>
+        <ol>
+          <li>表头 `pre_receipt_amount` / `pre_payment_amount` = 0；</li>
+          <li>明细同时存在 `amount > 0` 与 `amount < 0` 的行；</li>
+          <li>明细净额约为 0（容差 {@link AMOUNT_TOLERANCE}，即 1 分）。</li>
+        </ol>
+
+        <p><b>落库口径</b>：负数行 = 转出方（account_name/account_no →
+        from_account_name/from_subject_code，金额绝对值合计 → from_amount），
+        每个正数行 = 一条转入明细（→ erp_cash_transfer_item）。fee 固定 0
+        （源 807/808/809 没有手续费字段），to_amount = 正数合计，total_amount = to_amount。</p>
+
+        <p><b>幂等</b>：以 doc_no 判重（与 `uk_cash_transfer_docno` 唯一索引同口径），
+        已存在则**只**把原预收/预付单 `deleted` 置 1，不再插提存单；重复执行不会多插。
+        原明细行保留，便于追溯。</p>
+
+        <p><b>隔离</b>：每张单一个 SAVEPOINT，单张失败只回滚该单，不影响整批；
+        调用方在业务表已提交之后执行，失败也不影响已提交的数据。</p>
+
+        Returns:
+            `(成功转出的单据数, 因提存单已存在而跳过创建的个数)`
+        """
+        spec = {
+            "807": ("erp_pre_receipt", "erp_pre_receipt_item", "pre_receipt_id",
+                    "pre_receipt_no", "receipt_date", "pre_receipt_amount"),
+            "809": ("erp_pre_receipt", "erp_pre_receipt_item", "pre_receipt_id",
+                    "pre_receipt_no", "receipt_date", "pre_receipt_amount"),
+            "808": ("erp_pre_payment", "erp_pre_payment_item", "pre_payment_id",
+                    "pre_payment_no", "payment_date", "pre_payment_amount"),
+        }.get(bill_type)
+        if spec is None:
+            return 0, 0
+
+        head_table, item_table, fk_col, no_col, date_col, amount_col = spec
+
+        # 候选：表头金额为 0 + 明细有正有负 + 净额约 0。
+        # 用 EXISTS 而非 JOIN，避免同一张单的明细行让表头重复出现。
+        candidates = (await session.execute(
+            text(f"""
+                SELECT h.id, h.{no_col} AS doc_no, h.{date_col} AS doc_date,
+                       h.summary, h.source_id
+                  FROM {head_table} h
+                 WHERE h.tenant_id = :tid
+                   AND COALESCE(h.deleted, 0) = 0
+                   AND COALESCE(h.{amount_col}, 0) = 0
+                   AND EXISTS (SELECT 1 FROM {item_table} p
+                                WHERE p.{fk_col} = h.id AND p.tenant_id = h.tenant_id
+                                  AND COALESCE(p.deleted, 0) = 0 AND p.amount > 0)
+                   AND EXISTS (SELECT 1 FROM {item_table} n
+                                WHERE n.{fk_col} = h.id AND n.tenant_id = h.tenant_id
+                                  AND COALESCE(n.deleted, 0) = 0 AND n.amount < 0)
+                   AND ABS((SELECT COALESCE(SUM(i.amount), 0) FROM {item_table} i
+                             WHERE i.{fk_col} = h.id AND i.tenant_id = h.tenant_id
+                               AND COALESCE(i.deleted, 0) = 0)) < :tol
+                   AND h.{no_col} IS NOT NULL AND h.{no_col} <> ''
+                 ORDER BY h.id
+            """),
+            {"tid": tenant_id, "tol": AMOUNT_TOLERANCE},
+        )).fetchall()
+
+        moved = 0
+        skipped = 0
+        for head in candidates:
+            head_id = int(head.id)
+            # 与目标列 VARCHAR(100) 对齐：判重与写入必须用同一个值，否则超长单号永远判不重
+            doc_no = str(head.doc_no)[:100]
+            created = False
+            try:
+                # 逐单 SAVEPOINT：一张单的数据异常不会把整批打成失败
+                async with session.begin_nested():
+                    rows = (await session.execute(
+                        text(f"""
+                            SELECT account_no, account_name, amount
+                              FROM {item_table}
+                             WHERE {fk_col} = :hid AND tenant_id = :tid
+                               AND COALESCE(deleted, 0) = 0
+                             ORDER BY line_no NULLS LAST, id
+                        """),
+                        {"hid": head_id, "tid": tenant_id},
+                    )).fetchall()
+
+                    neg = [r for r in rows if r.amount is not None and float(r.amount) < 0]
+                    pos = [r for r in rows if r.amount is not None and float(r.amount) > 0]
+                    if not neg or not pos:
+                        continue
+
+                    from_amount = sum(abs(float(r.amount)) for r in neg)
+                    to_amount = sum(float(r.amount) for r in pos)
+                    # 再校一次净额（聚合查询已过滤，这里是防浮点/脏数据的第二道闸）
+                    if abs(to_amount - from_amount) > AMOUNT_TOLERANCE:
+                        logger.debug(
+                            "账户互转跳过 [{} {}]: 正负金额不等（转入 {:.2f} / 转出 {:.2f}）",
+                            bill_type, doc_no, to_amount, from_amount,
+                        )
+                        continue
+
+                    # 幂等判据与 erp_cash_transfer 上的唯一索引 uk_cash_transfer_docno 同口径
+                    exists = (await session.execute(
+                        text("SELECT 1 FROM erp_cash_transfer WHERE doc_no = :no LIMIT 1"),
+                        {"no": doc_no},
+                    )).first() is not None
+
+                    if not exists:
+                        transfer_id = next_id()
+                        # 负数行是转出方；多行负数时取第一行的账户，金额取绝对值合计
+                        out_row = neg[0]
+                        await session.execute(
+                            text("""
+                                INSERT INTO erp_cash_transfer
+                                    (id, tenant_id, doc_no, doc_date,
+                                     from_account_name, from_subject_code,
+                                     from_amount, fee, to_amount, total_amount,
+                                     status, summary, source_id, deleted)
+                                VALUES
+                                    (:id, :tid, :doc_no, :doc_date,
+                                     :from_name, :from_code,
+                                     :from_amount, 0, :to_amount, :to_amount,
+                                     1, :summary, :source_id, 0)
+                            """),
+                            {
+                                "id": transfer_id,
+                                "tid": tenant_id,
+                                "doc_no": doc_no,
+                                "doc_date": head.doc_date,
+                                "from_name": (str(out_row.account_name)[:200]
+                                              if out_row.account_name else None),
+                                "from_code": (str(out_row.account_no)[:50]
+                                              if out_row.account_no else None),
+                                "from_amount": from_amount,
+                                "to_amount": to_amount,
+                                "summary": (str(head.summary)[:500]
+                                            if head.summary else None),
+                                "source_id": head.source_id,
+                            },
+                        )
+                        for line_no, row in enumerate(pos, start=1):
+                            await session.execute(
+                                text("""
+                                    INSERT INTO erp_cash_transfer_item
+                                        (id, tenant_id, transfer_id, line_no,
+                                         to_account_no, to_account_name, amount, deleted)
+                                    VALUES
+                                        (:id, :tid, :transfer_id, :line_no,
+                                         :to_no, :to_name, :amount, 0)
+                                """),
+                                {
+                                    "id": next_id(),
+                                    "tid": tenant_id,
+                                    "transfer_id": transfer_id,
+                                    "line_no": line_no,
+                                    "to_no": (str(row.account_no)[:100]
+                                              if row.account_no else None),
+                                    "to_name": (str(row.account_name)[:200]
+                                                if row.account_name else None),
+                                    "amount": float(row.amount),
+                                },
+                            )
+                        created = True
+
+                    # 原预收/预付单软删除（明细保留）：不再出现在预收/预付列表；
+                    # 已存在提存单时也执行，保证「上轮插了提存、但没来得及隐藏」能自愈。
+                    await session.execute(
+                        text(f"""
+                            UPDATE {head_table}
+                               SET deleted = 1, update_time = NOW()
+                             WHERE id = :hid AND tenant_id = :tid
+                        """),
+                        {"hid": head_id, "tid": tenant_id},
+                    )
+
+                moved += 1
+                if not created:
+                    skipped += 1
+            except Exception as e:  # noqa: BLE001 - 单张失败不影响整批
+                logger.warning(
+                    "账户互转转出失败 [{} {}]: {}", bill_type, doc_no, _brief_error(e),
+                )
+
+        return moved, skipped
 
     async def _upsert_main(
         self,

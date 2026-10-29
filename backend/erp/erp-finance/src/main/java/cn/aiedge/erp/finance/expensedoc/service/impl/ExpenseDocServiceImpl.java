@@ -60,6 +60,8 @@ public class ExpenseDocServiceImpl extends ServiceImpl<ExpenseDocMapper, Expense
     private static final String SUBJECT_FEE = "6602";
     /** 资金类科目兜底：银行存款 */
     private static final String SUBJECT_BANK = "1002";
+    /** 费用未付部分：其他应付款（与 AccountingSubjectRole.OTHER_PAYABLE 默认科目一致） */
+    private static final String SUBJECT_OTHER_PAYABLE = "2241";
 
     private final ExpenseItemMapper expenseItemMapper;
     private final FinanceAccountMapper financeAccountMapper;
@@ -555,6 +557,19 @@ public class ExpenseDocServiceImpl extends ServiceImpl<ExpenseDocMapper, Expense
         creditTotal = creditTotal.add(addCredit(items, doc.getPayAccount3Name(), doc.getPaySubjectCode3(), doc.getPayAmount3()));
         creditTotal = creditTotal.add(addCredit(items, doc.getPayAccount4Name(), doc.getPaySubjectCode4(), doc.getPayAmount4()));
 
+        // 费用已发生但未付清：差额贷记「其他应付款」，不能直接判借贷不平。
+        // 源系统允许部分付款（total_amount 2621 / pay_amount 621），这是正常的应付场景。
+        BigDecimal unpaid = debitTotal.subtract(creditTotal);
+        if (unpaid.signum() > 0) {
+            BusinessAccountingRequest.AccountingRequestItem payable =
+                    new BusinessAccountingRequest.AccountingRequestItem();
+            payable.setSummary("未付费用");
+            payable.setSubjectCode(SUBJECT_OTHER_PAYABLE);
+            payable.setDebitAmount(ZERO);
+            payable.setCreditAmount(unpaid);
+            items.add(payable);
+            creditTotal = creditTotal.add(unpaid);
+        }
         if (debitTotal.compareTo(creditTotal) != 0) {
             throw new cn.aiedge.common.exception.BusinessException(
                     "凭证借贷不平衡：借方(" + debitTotal + ")应等于贷方(" + creditTotal + ")");

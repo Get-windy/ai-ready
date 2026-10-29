@@ -173,6 +173,15 @@ public interface StockService extends IService<Stock> {
     StockAdjustResult adjustToAbsolute(Long productId, Long warehouseId, BigDecimal qtyAfter);
 
     /**
+     * 绝对量写入，并同步更新库存行的**成本单价**。
+     *
+     * <p>外链同步的库存调整明细带 {@code unit_cost}（源系统 {@code costprice}），
+     * 若只写数量、不写成本，查库存/库存流水的「成本单价/成本金额」会全是 0。
+     * {@code unitCost} 为空时保持原成本单价不变（手工调整通常没有可靠成本）。</p>
+     */
+    StockAdjustResult adjustToAbsolute(Long productId, Long warehouseId, BigDecimal qtyAfter, BigDecimal unitCost);
+
+    /**
      * 绝对量写入的结果，供调用方（库存调整单）记录 {@code qty_before / qty_after / diff_qty}。
      *
      * @param stockId  被写入（或新建）的 erp_stock 行 id

@@ -10,12 +10,11 @@
         列名与顺序逐字取自《经营分析开发文档》§3，defaultHidden 个数 = 16 − 10 = 6。
 
         取数（真实接口，无硬编码数据）：
-          · reportApi.getIncomeStatementReport → /erp/finance/report/v2/income-statement-report
-            逐会计月（期间）取损益：revenueTotal / otherIncomeTotal / costTotal / expenseTotal /
-            nonOperatingIncomeTotal / nonOperatingExpenseTotal / operatingProfit，并从 rows 取
-            6601/6602/6603 三费（科目层级 1，无父子重复累加）。行以会计月为粒度。
+          · reportApi.getBusinessAnalysis → /erp/finance/report/v2/business-analysis
+            入参 startDate / endDate / granularity(day|week|month)，一次返回区间内的聚合行：
+            periodKey / periodStart / periodEnd / periodLabel + 16 列金额（单位元，已按区间裁剪）。
+            周与部分月的 periodLabel 形如 `2026-10-05 ~ 2026-10-11`，整月为 `2026-10`。
         后端缺口（见开发文档 §5，已在汇报中列出）：
-          · 无「按天 / 按周」损益聚合端点（现有端点最小粒度为会计月）→ 粒度按钮中「按天/按周」置灰；
           · 无部门 / 经手人 / 「包含手工会计凭证」入参 → 对应查询项置灰（不做静默失效的假查询）；
           · 无「其他收入 / 投资收益 / 其他业务成本 / 其他费用 / 优惠」等明细列的数据源 → 列以空白呈现。
       -->
@@ -121,12 +120,12 @@
           <div class="table-area">
             <!-- 粒度切换（对标：表格上方三段按钮） -->
             <div class="granularity-bar">
-              <a-radio-group v-model:value="granularity" size="small" button-style="solid">
-                <a-radio-button value="day" disabled title="后端暂无按天损益聚合端点，待补">按天</a-radio-button>
-                <a-radio-button value="week" disabled title="后端暂无按周损益聚合端点，待补">按周</a-radio-button>
+              <a-radio-group v-model:value="granularity" size="small" button-style="solid" @change="handleSearch">
+                <a-radio-button value="day">按天</a-radio-button>
+                <a-radio-button value="week">按周</a-radio-button>
                 <a-radio-button value="month">按月</a-radio-button>
               </a-radio-group>
-              <span class="granularity-hint">当前按会计月（会计期间）汇总；按天/按周端点待补</span>
+              <span class="granularity-hint">按所选日期区间统计；按月/按周只统计区间内实际发生的金额</span>
             </div>
             <BillDetailTable
               v-model:data-source="dataSource"
@@ -202,8 +201,10 @@ import { useListPrint } from '@/composables/useListPrint'
 defineOptions({ name: 'AnalyticsBusinessAnalysis' })
 
 const quickDate = ref('last7') // 默认最近一周：不带日期会全表扫（档位与自定义仍可选）
-/** 粒度（对标 按天/按周/按月；后端当前仅支持会计月） */
+/** 粒度（对标 按天/按周/按月；由后端 business-analysis 端点按区间聚合） */
 const granularity = ref<'day' | 'week' | 'month'>('month')
+const GRANULARITY_LABELS = { day: '按天', week: '按周', month: '按月' } as const
+const granularityLabel = computed(() => GRANULARITY_LABELS[granularity.value])
 
 const query = reactive({
   dateRange: quickDateRange('last7') as [string, string],
@@ -215,14 +216,9 @@ const query = reactive({
 const loading = ref(false)
 /** 当前页展示行 */
 const dataSource = ref<any[]>([])
-/** 当前过滤条件下的全量行（会计月粒度，逐月一行） */
+/** 当前过滤条件下的全量行（后端按所选区间 + 粒度聚合） */
 const allRows = ref<any[]>([])
 const pagination = reactive({ current: 1, pageSize: 20, total: 0 })
-
-function num(v: any): number {
-  const n = Number(v)
-  return Number.isFinite(n) ? n : 0
-}
 
 /** 金额按「分」累加，避免 JS 浮点尾差把合计显示成 xx.xx0000000001。 */
 function sumMoney(values: any[]): number {
@@ -233,17 +229,11 @@ function sumMoney(values: any[]): number {
   return cents / 100
 }
 
-function roundMoney(v: any): number {
-  const n = Number(v)
-  return Number.isFinite(n) ? Math.round(n * 100) / 100 : 0
-}
-const pad = (n: number) => String(n).padStart(2, '0')
-
 // ═══ 列定义（对标 16 列 / 默认 10；收入、支出为分组表头，仅一层） ═══
 // defaultHidden 个数 = 16 − 10 = 6：收入组 3 列（其他收入/投资收益/营业外收入）+ 支出组 3 列（其他业务成本/营业外支出/其他费用）
 const columns: DetailColumnConfig[] = [
   { key: 'rowNo', title: '', type: 'rowNo', width: 44, fixed: 'left' },
-  { key: 'date', title: '日期', width: 130 },
+  { key: 'date', title: '日期', width: 190 },
   {
     key: '__income',
     title: '收入',
@@ -320,48 +310,7 @@ const {
   defaultFunctionButtons: DEFAULT_FUNCTION_BUTTONS
 })
 
-// ═══ 取数（逐会计月调用损益端点，按会计月成行） ═══
-/** 日期范围覆盖到的会计月列表 */
-function monthsInRange(): { year: number; month: number }[] {
-  const [start, end] = query.dateRange
-  const s = new Date(String(start).replace(/-/g, '/'))
-  const e = new Date(String(end).replace(/-/g, '/'))
-  const out: { year: number; month: number }[] = []
-  const cur = new Date(s.getFullYear(), s.getMonth(), 1)
-  while (cur <= e && out.length < 36) {
-    out.push({ year: cur.getFullYear(), month: cur.getMonth() + 1 })
-    cur.setMonth(cur.getMonth() + 1)
-  }
-  return out.length ? out : [{ year: e.getFullYear(), month: e.getMonth() + 1 }]
-}
-
-/** 损益报表 → 表格行（列口径见开发文档 §3/§4 的三层公式） */
-function buildRow(m: { year: number; month: number }, res: any) {
-  const rows: any[] = res?.rows || []
-  // 三费按一级科目精确匹配（subjectLevel=1 时不存在父子重复累加）
-  const sumBy = (code: string) => sumMoney(
-    rows.filter(r => !r?.summaryRow && String(r?.subjectCode || '').startsWith(code))
-      .map(r => r.currentAmount)
-  )
-  const revenueTotal = roundMoney(num(res?.revenueTotal) + num(res?.otherIncomeTotal) + num(res?.nonOperatingIncomeTotal))
-  const expenseTotal = roundMoney(num(res?.costTotal) + num(res?.expenseTotal) + num(res?.nonOperatingExpenseTotal))
-  return {
-    rowKey: `${m.year}-${pad(m.month)}`,
-    date: `${m.year}-${pad(m.month)}`,
-    saleRevenue: num(res?.revenueTotal),
-    otherBizRevenue: num(res?.otherIncomeTotal),
-    nonOperatingIncome: num(res?.nonOperatingIncomeTotal),
-    revenueTotal,
-    saleCost: num(res?.costTotal),
-    nonOperatingExpense: num(res?.nonOperatingExpenseTotal),
-    saleExpense: sumBy('6601'),
-    manageExpense: sumBy('6602'),
-    financeExpense: sumBy('6603'),
-    expenseTotal,
-    operatingProfit: num(res?.operatingProfit)
-  }
-}
-
+// ═══ 取数（一次调用，区间 + 粒度交给后端聚合） ═══
 function applyClientPage() {
   const size = pagination.pageSize
   const start = (pagination.current - 1) * size
@@ -371,16 +320,15 @@ function applyClientPage() {
 async function fetchData() {
   loading.value = true
   try {
-    const months = monthsInRange()
-    const rows = await Promise.all(months.map(async m => {
-      const res: any = await reportApi.getIncomeStatementReport({
-        fiscalYear: m.year,
-        periodMode: 'single',
-        fiscalPeriod: m.month,
-        subjectLevel: 1,
-        showZero: false
-      })
-      return buildRow(m, res)
+    const list: any[] = await reportApi.getBusinessAnalysis({
+      startDate: query.dateRange[0],
+      endDate: query.dateRange[1],
+      granularity: granularity.value
+    })
+    const rows = (Array.isArray(list) ? list : []).map(r => ({
+      ...r,
+      rowKey: r?.periodKey,
+      date: r?.periodLabel ?? r?.periodKey
     }))
     allRows.value = rows
     pagination.total = rows.length
@@ -460,7 +408,7 @@ const printColumns = computed(() => leafColumns(columns))
 // 打印列是 computed（收入/支出分组表头按叶子列展开）→ 冻结不进模板，明确按数据列打。
 const { printDialogRef, printData, handlePrint } = useListPrint({
   pageCode: 'analytics-business-analysis',
-  title: () => `经营分析（${query.dateRange[0]} ~ ${query.dateRange[1]}，按会计月）`,
+  title: () => `经营分析（${query.dateRange[0]} ~ ${query.dateRange[1]}，${granularityLabel.value}）`,
   useDataColumns: true,
   columns: () => printColumns.value,
   rows: () => dataSource.value,

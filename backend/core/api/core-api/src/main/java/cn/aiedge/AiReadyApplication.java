@@ -93,6 +93,9 @@ import io.swagger.v3.oas.annotations.info.License;
     "cn.aiedge.notification",
     "cn.aiedge.dict",
     "cn.aiedge.integration",
+    // AI 人工接管复用反馈工单服务。只扫 service 包（含 impl），
+    // 不扫 feedback.controller —— 该控制器尚未纳入正式菜单，避免顺带暴露。
+    "cn.aiedge.feedback.service",
     "cn.aiedge.wms",
     "cn.aiedge.audit",
     "cn.aiedge.erp.expense",

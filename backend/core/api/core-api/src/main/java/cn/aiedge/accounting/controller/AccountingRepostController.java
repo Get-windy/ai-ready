@@ -57,4 +57,16 @@ public class AccountingRepostController {
                 tenantId, from, to, types, dryRun);
         return Result.ok(accountingRepostService.repost(tenantId, from, to, types, dryRun));
     }
+
+    @PostMapping("/rebuild-ledger")
+    @Operation(summary = "按会计月升序重建总账（历史补记完成后使用）")
+    public Result<Map<String, Object>> rebuildLedger(
+            @Parameter(description = "业务日期起（含）", required = true)
+            @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
+            @Parameter(description = "业务日期止（含）", required = true)
+            @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to) {
+        Long tenantId = SecurityUtils.getCurrentTenantId();
+        log.info("[总账重建] tenant={}, from={}, to={}", tenantId, from, to);
+        return Result.ok(accountingRepostService.rebuildLedger(tenantId, from, to));
+    }
 }

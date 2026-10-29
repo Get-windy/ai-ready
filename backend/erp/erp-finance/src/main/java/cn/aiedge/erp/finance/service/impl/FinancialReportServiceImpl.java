@@ -284,12 +284,51 @@ public class FinancialReportServiceImpl implements FinancialReportService {
         return map;
     }
 
-    /** 报表参与科目：启用的、层级范围内的科目（父子关系由 rollupSubjectBalances 处理） */
+    /** 外链同步科目树的单字符大类节点编码：1 资产 / 2 负债 / 4 权益 / 6 损益 */
+    private static final Set<String> CLASS_NODE_CODES = Set.of("1", "2", "4", "6");
+
+    /**
+     * 检测是否存在单字符大类节点（外链同步口径）。
+     * 存在时业务一级科目在源系统中为 level=2，需整体折算一级层级。
+     */
+    private int resolveClassDepth(List<AccountSubject> subjects) {
+        boolean hasClassNode = subjects.stream()
+                .anyMatch(this::isClassNode);
+        return hasClassNode ? 1 : 0;
+    }
+
+    /** 是否为单字符大类节点（1/2/4/6） */
+    private boolean isClassNode(AccountSubject subject) {
+        String code = subject.getSubjectCode();
+        return code != null && code.length() == 1 && CLASS_NODE_CODES.contains(code);
+    }
+
+    /** 层级过滤：折算大类层级后不超过页面请求层级；level 为空视为不限制 */
+    private boolean withinSubjectLevel(AccountSubject subject, int classDepth, int subjectLevel) {
+        return subject.getLevel() == null
+                || subject.getLevel() - classDepth <= subjectLevel;
+    }
+
+    /** 方向兼容：源系统 0=贷/1=借，本系统 1=借/2=贷；null 按借方处理 */
+    private boolean isDebitDirection(Integer direction) {
+        return direction == null || direction == 1;
+    }
+
+    /**
+     * 报表参与科目：启用的、未删除的科目（父子关系由 rollupSubjectBalances 处理）。
+     *
+     * <p>资产负债表是按固定项目行展示的，必须把一级业务科目下的<b>全部层级明细</b>
+     * 都汇总进来；若按 {@code subjectLevel} 裁掉明细，只会拿到父科目自身不完整的
+     * 总账发生额，资产侧会明显偏小甚至失衡（2026-10 实测 level=1 资产 6.3 万、
+     * level=2 资产 41.3 万）。因此这里不再按 {@code subjectLevel} 截断，
+     * {@code subjectLevel} 仅作为 DTO 回显。</p>
+     */
     private List<AccountSubject> loadReportSubjects(int subjectLevel) {
         return accountSubjectMapper.selectList(null).stream()
                 .filter(s -> s.getSubjectType() != null)
                 .filter(s -> s.getIsEnabled() == null || Boolean.TRUE.equals(s.getIsEnabled()))
-                .filter(s -> s.getLevel() == null || s.getLevel() <= subjectLevel)
+                // 大类节点本身不参与报表，否则其金额会与下级重复且无法匹配固定项目行
+                .filter(s -> !isClassNode(s))
                 .sorted(Comparator.comparing(AccountSubject::getSubjectCode,
                         Comparator.nullsLast(Comparator.naturalOrder())))
                 .collect(Collectors.toList());
@@ -547,12 +586,20 @@ public class FinancialReportServiceImpl implements FinancialReportService {
         List<LedgerEntry> yearEntries = ledgerEntryMapper.findByFiscalYear(fiscalYear);
 
         // ② 报表参与科目：启用的成本类(4)/损益类(5)，且层级 ≤ 科目层级
-        List<AccountSubject> scoped = accountSubjectMapper.selectList(null).stream()
-                .filter(s -> s.getSubjectType() != null)
-                .filter(s -> s.getSubjectType() == 4 || s.getSubjectType() == 5)
+        // 外链同步租户存在单字符大类节点（6 损益类，level=1），业务一级科目在其下为 level=2：
+        // 先识别 classDepth，再按 level - classDepth 折算，保证页面传 1 也能圈到 6001/6401/6602。
+        List<AccountSubject> liveSubjects = accountSubjectMapper.selectList(null).stream()
                 .filter(s -> s.getDeletedFlag() == null || s.getDeletedFlag() == 0)
                 .filter(s -> s.getIsEnabled() == null || Boolean.TRUE.equals(s.getIsEnabled()))
-                .filter(s -> s.getLevel() == null || s.getLevel() <= subjectLevel)
+                .collect(Collectors.toList());
+        int classDepth = resolveClassDepth(liveSubjects);
+
+        List<AccountSubject> scoped = liveSubjects.stream()
+                .filter(s -> s.getSubjectType() != null)
+                .filter(s -> s.getSubjectType() == 4 || s.getSubjectType() == 5)
+                // 大类节点本身不参与报表汇总
+                .filter(s -> !isClassNode(s))
+                .filter(s -> withinSubjectLevel(s, classDepth, subjectLevel))
                 .collect(Collectors.toList());
 
         Map<Long, AccountSubject> subjectById = scoped.stream()
@@ -572,7 +619,7 @@ public class FinancialReportServiceImpl implements FinancialReportService {
             AccountSubject subject = subjectById.get(e.getSubjectId());
             if (subject == null) continue;
             int period = e.getFiscalPeriod();
-            boolean debitSide = subject.getDirection() == null || subject.getDirection() == 1;
+            boolean debitSide = isDebitDirection(subject.getDirection());
             BigDecimal net = nz(e.getPeriodDebit()).subtract(nz(e.getPeriodCredit()));
             BigDecimal value = debitSide ? net : net.negate();
 
@@ -601,9 +648,11 @@ public class FinancialReportServiceImpl implements FinancialReportService {
         List<AccountSubject> incomeTaxRoots = new ArrayList<>();
         for (AccountSubject s : roots) {
             String code = s.getSubjectCode() != null ? s.getSubjectCode() : "";
-            if (s.getSubjectType() == 4) {
+            // 成本：类型 4，或外链口径下 subject_type=5 但编码属于 64xx 成本类
+            if (s.getSubjectType() == 4 || code.startsWith("64")) {
                 costRoots.add(s);
-            } else if (s.getDirection() != null && s.getDirection() == 2) {
+            } else if (!isDebitDirection(s.getDirection())) {
+                // 贷方（兼容 0=贷、2=贷 两套口径）
                 if (code.startsWith(NON_OPERATING_INCOME_PREFIX)) {
                     nonOperatingIncomeRoots.add(s);
                 } else {

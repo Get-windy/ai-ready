@@ -29,6 +29,20 @@ public interface InvoiceRepository extends JpaRepository<Invoice, Long> {
      * @return 发票对象（如果存在）
      */
     Optional<Invoice> findByInvoiceNumber(String invoiceNumber);
+
+    Optional<Invoice> findByInvoiceNumberAndTenantId(String invoiceNumber, String tenantId);
+
+    List<Invoice> findByTenantId(String tenantId);
+
+    Page<Invoice> findByTenantId(String tenantId, Pageable pageable);
+
+    List<Invoice> findByInvoiceStatusAndTenantId(InvoiceStatus status, String tenantId);
+
+    List<Invoice> findByPaymentStatusAndTenantId(PaymentStatus status, String tenantId);
+
+    List<Invoice> findByCustomerIdAndTenantId(Long customerId, String tenantId);
+
+    List<Invoice> findBySupplierIdAndTenantId(Long supplierId, String tenantId);
     
     /**
      * 根据状态查找发票
@@ -124,7 +138,8 @@ public interface InvoiceRepository extends JpaRepository<Invoice, Long> {
      * @return 发票分页
      */
     @Query("SELECT i FROM Invoice i WHERE " +
-           "i.invoiceType IN :types " +
+           "i.tenantId = :tenantId " +
+           "AND i.invoiceType IN :types " +
            "AND (:invoiceNumber = '' OR i.invoiceNumber LIKE concat('%', :invoiceNumber, '%')) " +
            "AND (:partnerName = '' OR i.customerName LIKE concat('%', :partnerName, '%') OR i.supplierName LIKE concat('%', :partnerName, '%')) " +
            "AND (:issuedByName = '' OR i.issuedByName LIKE concat('%', :issuedByName, '%')) " +
@@ -135,6 +150,7 @@ public interface InvoiceRepository extends JpaRepository<Invoice, Long> {
                                         @Param("issuedByName") String issuedByName,
                                         @Param("startDate") LocalDate startDate,
                                         @Param("endDate") LocalDate endDate,
+                                        @Param("tenantId") String tenantId,
                                         Pageable pageable);
 
     /**

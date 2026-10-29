@@ -335,6 +335,7 @@ public class SysUserController {
                 .setAvatar(dto.getAvatar())
                 .setGender(dto.getGender())
                 .setUserType(dto.getUserType())
+                .setAiEnabled(dto.getAiEnabled())
                 // 状态原样透传（null 由服务层按「启用」兜底），否则表单里的「状态」单选项等于摆设
                 .setStatus(dto.getStatus())
                 .setDeptId(dto.getDeptId())
@@ -349,6 +350,7 @@ public class SysUserController {
                 .setAvatar(dto.getAvatar())
                 .setGender(dto.getGender())
                 .setDeptId(dto.getDeptId())
-                .setPostId(dto.getPostId());
+                .setPostId(dto.getPostId())
+                .setAiEnabled(dto.getAiEnabled());
     }
 }

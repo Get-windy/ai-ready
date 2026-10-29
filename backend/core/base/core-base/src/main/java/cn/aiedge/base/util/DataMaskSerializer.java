@@ -110,6 +110,33 @@ public class DataMaskSerializer extends JsonSerializer<String> implements Contex
     }
 
     /**
+     * 非 Jackson 序列化场景（自定义 DTO、接口适配层）按当前用户的字段权限脱敏。
+     *
+     * <p>口径与注解序列化完全一致：角色配置 {@code visible=0} → 返回 null；
+     * 配了打码方式 → 按配置打码；无配置 → 按 {@code defaultType} 的默认规则打码。</p>
+     *
+     * @param table       所属表名（与 {@link DataMask#table()} 一致）
+     * @param fieldName   属性名
+     * @param value       原始值
+     * @param defaultType 无角色配置时的默认打码方式（PHONE/EMAIL/ID_CARD/BANK_CARD/CUSTOM/NONE）
+     */
+    public static String maskForCurrentUser(String table, String fieldName, String value, String defaultType) {
+        if (value == null) {
+            return null;
+        }
+        SysFieldPermission config = FieldPermissionCache.findForCurrentUser(table, fieldName);
+        if (config != null) {
+            if (config.getVisible() != null && config.getVisible() == 0) {
+                return null;
+            }
+            if (isMasking(config.getMaskType())) {
+                return maskByConfig(value, config);
+            }
+        }
+        return maskByType(value, defaultType, '*', 0, 0);
+    }
+
+    /**
      * 按角色配置脱敏（配置里带打码方式与保留位数）。
      */
     private static String maskByConfig(String value, SysFieldPermission config) {

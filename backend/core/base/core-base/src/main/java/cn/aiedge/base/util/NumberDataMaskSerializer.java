@@ -56,6 +56,21 @@ public class NumberDataMaskSerializer extends JsonSerializer<BigDecimal> impleme
         gen.writeNumber(value);
     }
 
+    /**
+     * 非 Jackson 序列化场景按当前用户字段权限决定金额是否可下发。
+     * 口径与序列化器一致：{@code visible=0} → null，否则原值。
+     */
+    public static BigDecimal maskForCurrentUser(String table, String fieldName, BigDecimal value) {
+        if (value == null) {
+            return null;
+        }
+        SysFieldPermission config = FieldPermissionCache.findForCurrentUser(table, fieldName);
+        if (config != null && config.getVisible() != null && config.getVisible() == 0) {
+            return null;
+        }
+        return value;
+    }
+
     @Override
     public JsonSerializer<?> createContextual(SerializerProvider provider, BeanProperty property) {
         if (property == null) {

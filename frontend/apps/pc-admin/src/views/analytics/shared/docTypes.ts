@@ -107,6 +107,44 @@ export const QUICK_DATES = [
   { key: 'year', label: '本年' }
 ]
 
+/**
+ * 月份快捷段（按会计月统计的账表用：查应收 / 查应付等）。
+ *
+ * 这些账表的后端端点只接受 `startMonth/endMonth`（yyyy-MM）。若前端用日级选择器
+ * 再截成月份，会出现「选了 10-05~10-15 却统计整月」的误导，故选择器与快捷段直接按月给。
+ */
+export const MONTH_QUICK_DATES = [
+  { key: 'month', label: '本月' },
+  { key: 'lastMonth', label: '上月' },
+  { key: 'last3Month', label: '近三月' },
+  { key: 'year', label: '本年' }
+]
+
+/** 月份快捷段 → [startMonth, endMonth]（yyyy-MM，含） */
+export function quickMonthRange(key: string): [string, string] {
+  const pad = (n: number) => String(n).padStart(2, '0')
+  const fmt = (y: number, m: number) => `${y}-${pad(m)}`
+  const now = new Date()
+  const y = now.getFullYear()
+  const m = now.getMonth() + 1
+  switch (key) {
+    case 'lastMonth': {
+      const d = new Date(y, m - 2, 1)
+      const ym = fmt(d.getFullYear(), d.getMonth() + 1)
+      return [ym, ym]
+    }
+    case 'last3Month': {
+      const d = new Date(y, m - 3, 1)
+      return [fmt(d.getFullYear(), d.getMonth() + 1), fmt(y, m)]
+    }
+    case 'year':
+      return [`${y}-01`, fmt(y, m)]
+    case 'month':
+    default:
+      return [fmt(y, m), fmt(y, m)]
+  }
+}
+
 /** 时间快捷段 → [startDate, endDate]（yyyy-MM-dd） */
 export function quickDateRange(key: string): [string, string] {
   const pad = (n: number) => String(n).padStart(2, '0')

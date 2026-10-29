@@ -358,6 +358,8 @@ function buildParams(extra: Record<string, any> = {}) {
     endDate: dateRange.value?.[1],
     staffName: activeTab.value === 'staff' ? (dimName.value || undefined) : undefined,
     deptName: activeTab.value === 'dept' ? (dimName.value || undefined) : undefined,
+    dateType: query.dateType,
+    docType: query.docType,
     page: pagination.page,
     size: pagination.size,
     ...extra

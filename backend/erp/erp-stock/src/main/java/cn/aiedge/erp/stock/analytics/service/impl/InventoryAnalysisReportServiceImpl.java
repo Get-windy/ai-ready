@@ -306,8 +306,16 @@ public class InventoryAnalysisReportServiceImpl implements InventoryAnalysisRepo
             + sumOut("purchaseReturnOut", "'PURCHASE_RETURN_OUT'") + ","
             + sumOut("outTotal", "'SALE_OUT','TRANSFER_OUT'," + CAT_OTHER_OUT + ",'BORROW_OUT','PURCHASE_RETURN_OUT'")
             + " FROM mv LEFT JOIN erp_product p ON p.id = mv.product_id AND p.tenant_id = ? AND p.deleted = 0"
-            + " CROSS JOIN rng WHERE 1=1" + where
-            + " GROUP BY 1";
+            // 期间上限：截止日之后才发生的变动整行排除，否则会出现「区间内无发生额、全部金额为 0」的商品
+            + " CROSS JOIN rng WHERE mv.move_time < COALESCE(rng.ed, DATE '9999-12-31') + 1" + where
+            + " GROUP BY 1"
+            // 过滤期初、出入库数量/金额全为 0 的空行；只要区间内有任一发生额或期初非 0 就保留（含期末为 0 的合法行）
+            + " HAVING COALESCE(SUM(CASE WHEN " + BEFORE_START + " THEN mv.small_qty ELSE 0 END),0) <> 0"
+            + " OR COALESCE(SUM(CASE WHEN " + BEFORE_START + " THEN mv.amount ELSE 0 END),0) <> 0"
+            + " OR COALESCE(SUM(CASE WHEN " + IN_PERIOD + " AND mv.small_qty > 0 THEN mv.small_qty ELSE 0 END),0) <> 0"
+            + " OR COALESCE(SUM(CASE WHEN " + IN_PERIOD + " AND mv.small_qty < 0 THEN mv.small_qty ELSE 0 END),0) <> 0"
+            + " OR COALESCE(SUM(CASE WHEN " + IN_PERIOD + " AND mv.amount > 0 THEN mv.amount ELSE 0 END),0) <> 0"
+            + " OR COALESCE(SUM(CASE WHEN " + IN_PERIOD + " AND mv.amount < 0 THEN mv.amount ELSE 0 END),0) <> 0";
 
         List<Map<String, Object>> rows = jdbcTemplate.queryForList(sql, params.toArray());
         for (Map<String, Object> r : rows) {

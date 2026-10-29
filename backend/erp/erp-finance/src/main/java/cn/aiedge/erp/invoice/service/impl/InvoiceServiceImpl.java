@@ -1,5 +1,6 @@
 package cn.aiedge.erp.invoice.service.impl;
 
+import cn.aiedge.base.config.MyBatisPlusConfig;
 import cn.aiedge.common.exception.BusinessException;
 import cn.aiedge.common.serial.BizNumberGeneratorService;
 import cn.aiedge.erp.invoice.model.entity.Invoice;
@@ -38,7 +39,20 @@ public class InvoiceServiceImpl implements InvoiceService {
 
     @Override
     public Optional<Invoice> getInvoiceById(Long id) {
-        return invoiceRepository.findById(id);
+        return findOwnedInvoice(id);
+    }
+
+    /** 按 ID 读发票时补租户归属校验；无租户上下文或跨租户一律返回空。 */
+    private Optional<Invoice> findOwnedInvoice(Long id) {
+        Optional<Invoice> optional = invoiceRepository.findById(id);
+        if (optional.isEmpty()) {
+            return optional;
+        }
+        String tenantId = currentTenantIdString();
+        if (tenantId == null || !tenantId.equals(optional.get().getTenantId())) {
+            return Optional.empty();
+        }
+        return optional;
     }
 
     @Override
@@ -73,17 +87,28 @@ public class InvoiceServiceImpl implements InvoiceService {
 
     @Override
     public Optional<Invoice> getInvoiceByNumber(String invoiceNumber) {
-        return invoiceRepository.findByInvoiceNumber(invoiceNumber);
+        String tenantId = currentTenantIdString();
+        return tenantId == null ? Optional.empty()
+                : invoiceRepository.findByInvoiceNumberAndTenantId(invoiceNumber, tenantId);
     }
 
     @Override
     public List<Invoice> getAllInvoices() {
-        return invoiceRepository.findAll();
+        String tenantId = currentTenantIdString();
+        return tenantId == null ? List.of() : invoiceRepository.findByTenantId(tenantId);
     }
 
     @Override
     public Page<Invoice> getInvoices(Pageable pageable) {
-        return invoiceRepository.findAll(pageable);
+        String tenantId = currentTenantIdString();
+        return tenantId == null ? Page.empty(pageable)
+                : invoiceRepository.findByTenantId(tenantId, pageable);
+    }
+
+    /** 发票 tenant_id 为 VARCHAR；无租户上下文时 fail-closed */
+    private String currentTenantIdString() {
+        Long tenantId = MyBatisPlusConfig.getCurrentTenantIdValue();
+        return tenantId == null ? null : String.valueOf(tenantId);
     }
 
     /**
@@ -114,31 +139,45 @@ public class InvoiceServiceImpl implements InvoiceService {
         // 日期为空时用哨兵日期，避免 JPQL 中 `:date IS NULL OR` 与时间参数组合在 Hibernate 6 下类型推断报错。
         LocalDate effectiveStart = startDate != null ? startDate : LocalDate.of(1900, 1, 1);
         LocalDate effectiveEnd = endDate != null ? endDate : LocalDate.of(9999, 12, 31);
+        // 发票表 tenant_id 为 VARCHAR；无租户上下文时 fail-closed，宁可不返回也不跨租户
+        Long currentTenantId = MyBatisPlusConfig.getCurrentTenantIdValue();
+        if (currentTenantId == null) {
+            return Page.empty(pageable);
+        }
         return invoiceRepository.findByTypesAndFilters(types,
                 invoiceNumber == null ? "" : invoiceNumber,
                 partnerName == null ? "" : partnerName,
                 issuedByName == null ? "" : issuedByName,
-                effectiveStart, effectiveEnd, pageable);
+                effectiveStart, effectiveEnd,
+                String.valueOf(currentTenantId), pageable);
     }
 
     @Override
     public List<Invoice> getInvoicesByStatus(InvoiceStatus status) {
-        return invoiceRepository.findByInvoiceStatus(status);
+        String tenantId = currentTenantIdString();
+        return tenantId == null ? List.of()
+                : invoiceRepository.findByInvoiceStatusAndTenantId(status, tenantId);
     }
 
     @Override
     public List<Invoice> getInvoicesByPaymentStatus(PaymentStatus paymentStatus) {
-        return invoiceRepository.findByPaymentStatus(paymentStatus);
+        String tenantId = currentTenantIdString();
+        return tenantId == null ? List.of()
+                : invoiceRepository.findByPaymentStatusAndTenantId(paymentStatus, tenantId);
     }
 
     @Override
     public List<Invoice> getInvoicesByCustomerId(Long customerId) {
-        return invoiceRepository.findByCustomerId(customerId);
+        String tenantId = currentTenantIdString();
+        return tenantId == null ? List.of()
+                : invoiceRepository.findByCustomerIdAndTenantId(customerId, tenantId);
     }
 
     @Override
     public List<Invoice> getInvoicesBySupplierId(Long supplierId) {
-        return invoiceRepository.findBySupplierId(supplierId);
+        String tenantId = currentTenantIdString();
+        return tenantId == null ? List.of()
+                : invoiceRepository.findBySupplierIdAndTenantId(supplierId, tenantId);
     }
 
     @Override
@@ -459,7 +498,7 @@ public class InvoiceServiceImpl implements InvoiceService {
 
     @Override
     public String getInvoiceSummary(Long invoiceId) {
-        Optional<Invoice> optionalInvoice = invoiceRepository.findById(invoiceId);
+        Optional<Invoice> optionalInvoice = findOwnedInvoice(invoiceId);
         if (optionalInvoice.isPresent()) {
             Invoice invoice = optionalInvoice.get();
             return String.format("发票[%s] - %s - 金额: ¥%.2f - 状态: %s",

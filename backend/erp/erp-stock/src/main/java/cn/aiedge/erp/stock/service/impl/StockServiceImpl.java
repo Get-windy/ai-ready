@@ -468,6 +468,12 @@ public class StockServiceImpl extends ServiceImpl<StockMapper, Stock> implements
      */
     @Override
     public StockAdjustResult adjustToAbsolute(Long productId, Long warehouseId, BigDecimal qtyAfter) {
+        return adjustToAbsolute(productId, warehouseId, qtyAfter, null);
+    }
+
+    @Override
+    public StockAdjustResult adjustToAbsolute(Long productId, Long warehouseId, BigDecimal qtyAfter,
+                                              BigDecimal unitCost) {
         if (productId == null || warehouseId == null
                 || qtyAfter == null || qtyAfter.compareTo(BigDecimal.ZERO) < 0) {
             return null;
@@ -481,6 +487,10 @@ public class StockServiceImpl extends ServiceImpl<StockMapper, Stock> implements
             stock.setQuantity(qtyAfter);
             stock.setAvailableQuantity(qtyAfter);
             stock.setFrozenQuantity(BigDecimal.ZERO);
+            // 外链镜像带来源成本价：数量与成本价必须同时落库，否则查库存只显示数量、成本全 0。
+            if (unitCost != null) {
+                stock.setUnitPrice(unitCost);
+            }
             // 盘点/调整是「凭空建行」的高发路径（调用方只传 id）⇒ 必须补快照
             fillSnapshot(stock);
             if (!this.save(stock)) {
@@ -488,7 +498,7 @@ public class StockServiceImpl extends ServiceImpl<StockMapper, Stock> implements
             }
             // 流水：绝对量写入记为 ADJUST，变动量取目标量本身（新建行时从 0 起）
             recordStockLog(stock, "ADJUST", qtyAfter, BigDecimal.ZERO, BigDecimal.ZERO,
-                    qtyAfter, qtyAfter, null,
+                    qtyAfter, qtyAfter, unitCost,
                     new StockChangeContext("STOCK_ADJUSTMENT", null, null, null, null, null));
             notifyAbsoluteSet(productId, warehouseId);
             return new StockAdjustResult(stock.getId(), BigDecimal.ZERO, qtyAfter, qtyAfter, true);
@@ -500,6 +510,9 @@ public class StockServiceImpl extends ServiceImpl<StockMapper, Stock> implements
 
         stock.setQuantity(qtyAfter);
         stock.setAvailableQuantity(qtyAfter.subtract(frozen));
+        if (unitCost != null) {
+            stock.setUnitPrice(unitCost);
+        }
         fillSnapshot(stock);
 
         if (!this.updateById(stock)) {
@@ -511,7 +524,7 @@ public class StockServiceImpl extends ServiceImpl<StockMapper, Stock> implements
         // 流水：ADJUST 的「变动量」取绝对值，方向由 before/after 的差表达
         recordStockLog(stock, "ADJUST", qtyAfter.subtract(before).abs(), before,
                 beforeSnapshot.get("availableQuantity") instanceof BigDecimal ba ? ba : before,
-                qtyAfter, qtyAfter.subtract(frozen), null,
+                qtyAfter, qtyAfter.subtract(frozen), unitCost,
                 new StockChangeContext("STOCK_ADJUSTMENT", null, null, null, null, null));
         notifyAbsoluteSet(productId, warehouseId);
         return new StockAdjustResult(stock.getId(), before, qtyAfter, qtyAfter.subtract(before), false);

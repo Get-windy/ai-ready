@@ -6,12 +6,14 @@ import cn.aiedge.base.vo.Result;
 import cn.aiedge.erp.finance.dto.BalanceSheetDTO;
 import cn.aiedge.erp.finance.dto.BalanceSheetQuery;
 import cn.aiedge.erp.finance.dto.BalanceSheetReportDTO;
+import cn.aiedge.erp.finance.dto.BusinessAnalysisRowDTO;
 import cn.aiedge.erp.finance.dto.IncomeStatementDTO;
 import cn.aiedge.erp.finance.dto.IncomeStatementQuery;
 import cn.aiedge.erp.finance.dto.IncomeStatementReportDTO;
 import cn.aiedge.erp.finance.dto.TrialBalanceDTO;
 import cn.aiedge.erp.finance.dto.TrialBalancePageDTO;
 import cn.aiedge.erp.finance.dto.TrialBalanceQuery;
+import cn.aiedge.erp.finance.service.BusinessAnalysisService;
 import cn.aiedge.erp.finance.service.FinancialReportService;
 import cn.aiedge.erp.finance.service.TrialBalanceService;
 import io.swagger.v3.oas.annotations.Operation;
@@ -20,8 +22,10 @@ import io.swagger.v3.oas.annotations.tags.Tag;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 
+import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.web.bind.annotation.*;
 
+import java.time.LocalDate;
 import java.util.List;
 import java.util.Map;
 
@@ -37,6 +41,7 @@ public class FinancialReportController {
 
     private final FinancialReportService financialReportService;
     private final TrialBalanceService trialBalanceService;
+    private final BusinessAnalysisService businessAnalysisService;
 
     @Operation(summary = "科目余额表（四段余额试算平衡表）")
     @GetMapping("/trial-balance-page")
@@ -121,6 +126,24 @@ public class FinancialReportController {
             fiscalPeriod = startMonth;
         }
         return Result.success(financialReportService.generateIncomeStatement(fiscalYear, fiscalPeriod, startMonth, endMonth));
+    }
+
+    @Operation(summary = "经营分析（按日期区间 + 日/周/月粒度）")
+    @GetMapping("/business-analysis")
+    @SaCheckPermission("finance:report:view")
+    @OperationLog(module = "财务报表", type = "QUERY", desc = "查询经营分析")
+    public Result<List<BusinessAnalysisRowDTO>> businessAnalysis(
+            @Parameter(description = "开始日期 yyyy-MM-dd")
+            @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate startDate,
+            @Parameter(description = "结束日期 yyyy-MM-dd")
+            @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate endDate,
+            @Parameter(description = "粒度 day/week/month")
+            @RequestParam(required = false, defaultValue = "month") String granularity) {
+        try {
+            return Result.success(businessAnalysisService.query(startDate, endDate, granularity));
+        } catch (IllegalArgumentException e) {
+            return Result.fail(400, e.getMessage());
+        }
     }
 
     @Operation(summary = "财务仪表盘KPI数据")

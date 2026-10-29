@@ -42,6 +42,19 @@ public interface LedgerService {
     void postToLedger(Voucher voucher);
 
     /**
+     * 按「科目 × 期间」重建某会计期间的总账。
+     *
+     * <p>批量补记时逐张过账会跳过总账重算，凭证全部生成后调用本方法统一重建一次。
+     * 只处理该期间存在已过账分录的科目；无已过账分录的期间自然跳过。</p>
+     */
+    void rebuildPeriod(Integer fiscalYear, Integer fiscalPeriod);
+
+    /**
+     * 统计某会计期间存在已过账分录的科目数（用于批量重建的统计返回）。
+     */
+    int countPostedSubjects(Integer fiscalYear, Integer fiscalPeriod);
+
+    /**
      * 期末结账（结转下期）
      */
     void closePeriod(Integer fiscalYear, Integer fiscalPeriod);

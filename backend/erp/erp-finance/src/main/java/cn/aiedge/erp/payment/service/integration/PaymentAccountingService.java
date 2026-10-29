@@ -18,7 +18,9 @@ import org.springframework.transaction.support.TransactionTemplate;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 
 import static org.springframework.transaction.TransactionDefinition.PROPAGATION_REQUIRES_NEW;
 
@@ -61,8 +63,17 @@ public class PaymentAccountingService {
 
     // ══════════════════════ 批量补记（按业务日期 + 资金账户拆分） ══════════════════════
 
-    /** 一条「资金账户 + 金额」拆分项（来自单据上的 account1..4 / amount1..4）。 */
-    public record AccountLine(String accountName, BigDecimal amount) {
+    /**
+     * 一条「资金账户 + 金额」拆分项。
+     *
+     * <p>{@code subjectCode} 优先使用单据明细里的科目编码（预收/预付明细的 account_no）；
+     * 为空时回退按 {@code accountName} 匹配科目。金额带符号：正数表示正常方向，
+     * 负数表示源系统的退款/红字冲减。</p>
+     */
+    public record AccountLine(String accountName, String subjectCode, BigDecimal amount) {
+        public AccountLine(String accountName, BigDecimal amount) {
+            this(accountName, null, amount);
+        }
     }
 
     /**
@@ -74,20 +85,21 @@ public class PaymentAccountingService {
     public VoucherDTO repostReceiptVoucher(Long receiptId, String receiptNo, String customerId,
                                            String customerName, BigDecimal amount, LocalDate voucherDate,
                                            List<AccountLine> accounts) {
+        // 净额以账户明细为准：明细里可能同时有正数和负数（账户冲减/退款），
+        // 只按正数相加会把 101 + (-10) 记成 101，导致超出单据金额。
+        BigDecimal net = netOf(accounts, amount);
         BusinessAccountingRequest req = buildRequest("RECEIPT", receiptId, receiptNo,
-                "收款 - " + receiptNo, amount, voucherDate);
+                "收款 - " + receiptNo, net.abs(), voucherDate);
         req.setCustomerId(customerId);
         req.setCustomerName(customerName);
 
         List<BusinessAccountingRequest.AccountingRequestItem> items = new ArrayList<>();
-        BigDecimal allocated = addAccountDebits(items, accounts, amount);
-        BigDecimal diff = amount.subtract(allocated);
-        if (diff.signum() > 0) {
-            items.add(entry("银行存款", subjectMapService.codeOf(AccountingSubjectRole.BANK_DEPOSIT),
-                    diff, BigDecimal.ZERO, null));
-        }
-        items.add(entry("收回账款", subjectMapService.codeOf(AccountingSubjectRole.ACCOUNTS_RECEIVABLE),
-                BigDecimal.ZERO, amount, customerName));
+        BigDecimal allocated = addSignedAccountLines(items, accounts, true);
+        addBankFallback(items, net.subtract(allocated));
+        // 净额为正：贷应收账款；净额为负（退款）：借应收账款
+        addCounterLine(items, "收回账款",
+                subjectMapService.codeOf(AccountingSubjectRole.ACCOUNTS_RECEIVABLE),
+                net, customerName, false);
         req.setItems(items);
         return businessAccountingService.createVoucherFromBusiness(req);
     }
@@ -98,20 +110,20 @@ public class PaymentAccountingService {
     public VoucherDTO repostPaymentVoucher(Long paymentId, String paymentNo, String supplierId,
                                            String supplierName, BigDecimal amount, LocalDate voucherDate,
                                            List<AccountLine> accounts) {
+        BigDecimal net = netOf(accounts, amount);
         BusinessAccountingRequest req = buildRequest("PAYMENT", paymentId, paymentNo,
-                "付款 - " + paymentNo, amount, voucherDate);
+                "付款 - " + paymentNo, net.abs(), voucherDate);
         req.setSupplierId(supplierId);
         req.setSupplierName(supplierName);
 
         List<BusinessAccountingRequest.AccountingRequestItem> items = new ArrayList<>();
-        items.add(entry("支付应付账款", subjectMapService.codeOf(AccountingSubjectRole.ACCOUNTS_PAYABLE),
-                amount, BigDecimal.ZERO, supplierName));
-        BigDecimal allocated = addAccountCredits(items, accounts, amount);
-        BigDecimal diff = amount.subtract(allocated);
-        if (diff.signum() > 0) {
-            items.add(entry("银行存款", subjectMapService.codeOf(AccountingSubjectRole.BANK_DEPOSIT),
-                    BigDecimal.ZERO, diff, null));
-        }
+        // 付款：账户正数记贷方（资金流出），负数记借方（资金退回）
+        BigDecimal allocated = addSignedAccountLines(items, accounts, false);
+        addBankFallback(items, net.subtract(allocated));
+        // 净额为正：借应付账款；净额为负（退回）：贷应付账款
+        addCounterLine(items, "支付应付账款",
+                subjectMapService.codeOf(AccountingSubjectRole.ACCOUNTS_PAYABLE),
+                net, supplierName, true);
         req.setItems(items);
         return businessAccountingService.createVoucherFromBusiness(req);
     }
@@ -122,20 +134,20 @@ public class PaymentAccountingService {
     public VoucherDTO repostPreReceiptVoucher(Long receiptId, String receiptNo, String customerId,
                                               String customerName, BigDecimal amount, LocalDate voucherDate,
                                               List<AccountLine> accounts) {
+        // 预收红字（退款/冲预收）与零净额多账户互转都由账户行符号表达：
+        // 净额 > 0 → Dr 账户 / Cr 预收；净额 < 0 → Dr 预收 / Cr 账户；净额 = 0 → 仅账户间互转。
+        BigDecimal net = netOf(accounts, amount);
         BusinessAccountingRequest req = buildRequest("PRE_RECEIPT", receiptId, receiptNo,
-                "预收款 - " + receiptNo, amount, voucherDate);
+                "预收款 - " + receiptNo, net.abs(), voucherDate);
         req.setCustomerId(customerId);
         req.setCustomerName(customerName);
 
         List<BusinessAccountingRequest.AccountingRequestItem> items = new ArrayList<>();
-        BigDecimal allocated = addAccountDebits(items, accounts, amount);
-        BigDecimal diff = amount.subtract(allocated);
-        if (diff.signum() > 0) {
-            items.add(entry("银行存款", subjectMapService.codeOf(AccountingSubjectRole.BANK_DEPOSIT),
-                    diff, BigDecimal.ZERO, null));
-        }
-        items.add(entry("预收账款", subjectMapService.codeOf(AccountingSubjectRole.ADVANCE_RECEIPT),
-                BigDecimal.ZERO, amount, customerName));
+        BigDecimal allocated = addSignedAccountLines(items, accounts, true);
+        addBankFallback(items, net.subtract(allocated));
+        addCounterLine(items, "预收账款",
+                subjectMapService.codeOf(AccountingSubjectRole.ADVANCE_RECEIPT),
+                net, customerName, false);
         req.setItems(items);
         return businessAccountingService.createVoucherFromBusiness(req);
     }
@@ -146,20 +158,21 @@ public class PaymentAccountingService {
     public VoucherDTO repostPrePaymentVoucher(Long paymentId, String paymentNo, String supplierId,
                                               String supplierName, BigDecimal amount, LocalDate voucherDate,
                                               List<AccountLine> accounts) {
+        // 预付红字（供应商退款）与零净额多账户互转同样由账户行符号表达。
+        BigDecimal net = netOf(accounts, amount);
         BusinessAccountingRequest req = buildRequest("PRE_PAYMENT", paymentId, paymentNo,
-                "预付款 - " + paymentNo, amount, voucherDate);
+                "预付款 - " + paymentNo, net.abs(), voucherDate);
         req.setSupplierId(supplierId);
         req.setSupplierName(supplierName);
 
         List<BusinessAccountingRequest.AccountingRequestItem> items = new ArrayList<>();
-        items.add(entry("预付账款", subjectMapService.codeOf(AccountingSubjectRole.PREPAYMENT),
-                amount, BigDecimal.ZERO, supplierName));
-        BigDecimal allocated = addAccountCredits(items, accounts, amount);
-        BigDecimal diff = amount.subtract(allocated);
-        if (diff.signum() > 0) {
-            items.add(entry("银行存款", subjectMapService.codeOf(AccountingSubjectRole.BANK_DEPOSIT),
-                    BigDecimal.ZERO, diff, null));
-        }
+        // 预付：账户正数记贷方（资金流出），负数记借方（资金退回）
+        BigDecimal allocated = addSignedAccountLines(items, accounts, false);
+        addBankFallback(items, net.subtract(allocated));
+        // 净额为正：借预付账款；净额为负（退回）：贷预付账款
+        addCounterLine(items, "预付账款",
+                subjectMapService.codeOf(AccountingSubjectRole.PREPAYMENT),
+                net, supplierName, true);
         req.setItems(items);
         return businessAccountingService.createVoucherFromBusiness(req);
     }
@@ -177,51 +190,102 @@ public class PaymentAccountingService {
         return req;
     }
 
-    /** 借方按资金账户拆分；返回已分配金额。 */
-    private BigDecimal addAccountDebits(List<BusinessAccountingRequest.AccountingRequestItem> items,
-                                        List<AccountLine> accounts, BigDecimal amount) {
-        BigDecimal allocated = BigDecimal.ZERO;
-        if (accounts == null) {
-            return allocated;
+    /** 账户明细净额；没有明细时回退到单据表头金额。 */
+    private BigDecimal netOf(List<AccountLine> accounts, BigDecimal fallback) {
+        if (accounts == null || accounts.isEmpty()) {
+            return nvl(fallback);
         }
-        for (AccountLine line : accounts) {
-            BigDecimal amt = line.amount() != null ? line.amount() : BigDecimal.ZERO;
-            if (amt.signum() <= 0) {
-                continue;
-            }
-            // 账户明细合计大于单据金额 ⇒ 说明源数据异常，不能凭空多记
-            if (allocated.add(amt).compareTo(amount) > 0) {
-                throw new IllegalArgumentException("资金账户明细合计(" + allocated.add(amt)
-                        + ")超过单据金额(" + amount + ")，请先核对源数据");
-            }
-            items.add(entry(line.accountName() != null ? line.accountName() : "资金账户",
-                    resolveAccountSubject(line.accountName()), amt, BigDecimal.ZERO, null));
-            allocated = allocated.add(amt);
-        }
-        return allocated;
+        return accounts.stream()
+                .map(line -> nvl(line.amount()))
+                .reduce(BigDecimal.ZERO, BigDecimal::add);
     }
 
-    /** 贷方按资金账户拆分；返回已分配金额。 */
-    private BigDecimal addAccountCredits(List<BusinessAccountingRequest.AccountingRequestItem> items,
-                                         List<AccountLine> accounts, BigDecimal amount) {
-        BigDecimal allocated = BigDecimal.ZERO;
-        if (accounts == null) {
-            return allocated;
+    /**
+     * 账户行按符号拆借贷，返回账户行净额。
+     *
+     * <p>{@code positiveOnDebit=true}：正数记借方（收款/预收的资金流入），负数记贷方（退款）；
+     * {@code false}：正数记贷方（付款/预付的资金流出），负数记借方（退回）。</p>
+     */
+    private BigDecimal addSignedAccountLines(List<BusinessAccountingRequest.AccountingRequestItem> items,
+                                             List<AccountLine> accounts, boolean positiveOnDebit) {
+        if (accounts == null || accounts.isEmpty()) {
+            return BigDecimal.ZERO;
         }
+        // 同一账户可能拆成多行（如 101 与 -10 冲减），先按科目净额合并，凭证更干净。
+        Map<String, BigDecimal> netBySubject = new LinkedHashMap<>();
+        Map<String, String> nameBySubject = new LinkedHashMap<>();
         for (AccountLine line : accounts) {
-            BigDecimal amt = line.amount() != null ? line.amount() : BigDecimal.ZERO;
-            if (amt.signum() <= 0) {
+            BigDecimal amt = nvl(line.amount());
+            if (amt.signum() == 0) {
                 continue;
             }
-            if (allocated.add(amt).compareTo(amount) > 0) {
-                throw new IllegalArgumentException("资金账户明细合计(" + allocated.add(amt)
-                        + ")超过单据金额(" + amount + ")，请先核对源数据");
-            }
-            items.add(entry(line.accountName() != null ? line.accountName() : "资金账户",
-                    resolveAccountSubject(line.accountName()), BigDecimal.ZERO, amt, null));
-            allocated = allocated.add(amt);
+            String name = line.accountName() != null && !line.accountName().isBlank()
+                    ? line.accountName() : "资金账户";
+            String subjectCode = resolveAccountSubject(line);
+            netBySubject.merge(subjectCode, amt, BigDecimal::add);
+            nameBySubject.putIfAbsent(subjectCode, name);
         }
-        return allocated;
+        BigDecimal net = BigDecimal.ZERO;
+        for (Map.Entry<String, BigDecimal> e : netBySubject.entrySet()) {
+            BigDecimal amt = e.getValue();
+            if (amt.signum() == 0) {
+                continue;
+            }
+            String subjectCode = e.getKey();
+            String name = nameBySubject.get(subjectCode);
+            if (amt.signum() > 0) {
+                items.add(positiveOnDebit
+                        ? entry(name, subjectCode, amt, BigDecimal.ZERO, null)
+                        : entry(name, subjectCode, BigDecimal.ZERO, amt, null));
+            } else {
+                BigDecimal abs = amt.negate();
+                items.add(positiveOnDebit
+                        ? entry(name, subjectCode, BigDecimal.ZERO, abs, null)
+                        : entry(name, subjectCode, abs, BigDecimal.ZERO, null));
+            }
+            net = net.add(amt);
+        }
+        return net;
+    }
+
+    /** 明细缺失或与表头净额有差额时，用默认银行存款科目补平。 */
+    private void addBankFallback(List<BusinessAccountingRequest.AccountingRequestItem> items, BigDecimal diff) {
+        if (diff.signum() > 0) {
+            items.add(entry("银行存款", subjectMapService.codeOf(AccountingSubjectRole.BANK_DEPOSIT),
+                    diff, BigDecimal.ZERO, null));
+        } else if (diff.signum() < 0) {
+            items.add(entry("银行存款", subjectMapService.codeOf(AccountingSubjectRole.BANK_DEPOSIT),
+                    BigDecimal.ZERO, diff.negate(), null));
+        }
+    }
+
+    /**
+     * 往来/预收预付对侧科目：净额为正按 {@code debitWhenPositive} 决定借或贷；
+     * 净额为负则反向。净额为 0 时不生成对侧分录（纯账户互转）。
+     */
+    private void addCounterLine(List<BusinessAccountingRequest.AccountingRequestItem> items,
+                                String summary, String subjectCode, BigDecimal net,
+                                String auxUnit, boolean debitWhenPositive) {
+        if (net.signum() == 0) {
+            return;
+        }
+        BigDecimal abs = net.abs();
+        boolean debit = (net.signum() > 0) == debitWhenPositive;
+        items.add(debit
+                ? entry(summary, subjectCode, abs, BigDecimal.ZERO, auxUnit)
+                : entry(summary, subjectCode, BigDecimal.ZERO, abs, auxUnit));
+    }
+
+    /** 资金账户科目：优先使用明细自带的科目编码，其次按账户名匹配。 */
+    private String resolveAccountSubject(AccountLine line) {
+        if (line.subjectCode() != null && !line.subjectCode().isBlank()) {
+            return line.subjectCode();
+        }
+        return resolveAccountSubject(line.accountName());
+    }
+
+    private static BigDecimal nvl(BigDecimal value) {
+        return value != null ? value : BigDecimal.ZERO;
     }
 
     /** 账户名 → 科目代码：按科目名称精确匹配；匹配不到回退默认银行存款科目。 */

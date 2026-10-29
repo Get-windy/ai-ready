@@ -370,9 +370,10 @@ public class SysUserServiceImpl extends ServiceImpl<SysUserMapper, SysUser>
             throw BusinessException.badRequest(passwordError + "（" + PasswordPolicy.getStrengthDescription() + "）");
         }
 
-        // 检查用户名是否存在
-        if (baseMapper.selectByUsername(user.getUsername(), user.getTenantId()) != null) {
-            throw BusinessException.badRequest("用户名已存在");
+        // 用户名全局唯一（登录发生在确定租户之前，按用户名跨租户定位账号）。
+        // 这里必须用 null 查全局；传 tenantId 只会校验本租户，其他租户可重复建同名账号。
+        if (baseMapper.selectByUsername(user.getUsername(), null) != null) {
+            throw BusinessException.badRequest("用户名已存在（全局唯一，不能与其他租户重复）");
         }
 
         // 归属企业：调用方未指定时取会话租户（平台超管建号时可显式传 tenantId）。
@@ -399,6 +400,10 @@ public class SysUserServiceImpl extends ServiceImpl<SysUserMapper, SysUser>
         // 传 null 时才默认「启用」。
         if (user.getStatus() == null) {
             user.setStatus(1);
+        }
+        // AI 操作员标记：不传默认普通账号
+        if (user.getAiEnabled() == null) {
+            user.setAiEnabled(false);
         }
 
         save(user);
@@ -436,6 +441,11 @@ public class SysUserServiceImpl extends ServiceImpl<SysUserMapper, SysUser>
         }
         user.setUpdateTime(LocalDateTime.now());
         updateById(user);
+        // 管理员关闭「AI 操作员」标记时，立即踢掉该账号已有会话，避免旧 token 继续调用
+        if (Boolean.FALSE.equals(user.getAiEnabled()) && Boolean.TRUE.equals(existing.getAiEnabled())) {
+            StpUtil.kickout(user.getId());
+            log.info("AI 操作员标记已关闭，已踢下线: userId={}", user.getId());
+        }
         log.info("更新用户成功: userId={}", user.getId());
     }
 
@@ -736,6 +746,11 @@ public class SysUserServiceImpl extends ServiceImpl<SysUserMapper, SysUser>
         user.setStatus(status);
         user.setUpdateTime(LocalDateTime.now());
         updateById(user);
+        if (disabling) {
+            // 停用后立即踢下线：否则已有 token 仍可继续调用到过期
+            StpUtil.kickout(userId);
+            log.info("用户已停用并踢下线: userId={}", userId);
+        }
         log.info("更新用户状态成功: userId={}, status={}", userId, status);
     }
 }
