@@ -28,14 +28,24 @@ import java.util.UUID;
 @ConditionalOnProperty(prefix = "ai-ready.log", name = "request-logging", havingValue = "true", matchIfMissing = true)
 public class RequestLoggingFilter extends OncePerRequestFilter {
 
+    /**
+     * 请求开始时间在 request 上的属性名。
+     *
+     * <p>OperLogAspect 等切面据此计算耗时；此前本过滤器只把 startTime 放在局部变量里，
+     * 属性从未设置 → 切面 {@code (Long) request.getAttribute("startTime")} 对 null 拆箱，
+     * 每次带 {@code @OperLog} 的请求都抛 NPE，操作日志静默丢失（2026-10-30 结构化日志实证）。</p>
+     */
+    public static final String ATTR_START_TIME = "startTime";
+
     /** 慢请求阈值（毫秒） */
     private static final long SLOW_REQUEST_THRESHOLD = 1000;
 
     @Override
-    protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response, 
+    protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response,
                                      FilterChain filterChain) throws ServletException, IOException {
         long startTime = System.currentTimeMillis();
-        
+        request.setAttribute(ATTR_START_TIME, startTime);
+
         try {
             // 初始化日志上下文
             initLogContext(request);
@@ -100,12 +110,14 @@ public class RequestLoggingFilter extends OncePerRequestFilter {
             return;
         }
 
-        if (duration > SLOW_REQUEST_THRESHOLD) {
-            log.warn("慢请求: {} {} - status={}, duration={}ms", method, fullUrl, status, duration);
-        } else if (status >= 500) {
+        // 先判错误、再判慢：原顺序把「又慢又 5xx」的请求只记成 WARN 慢请求，
+        // 结构化日志里因此看不到这条 ERROR（5xx 才是需要告警的信号）。
+        if (status >= 500) {
             log.error("请求异常: {} {} - status={}, duration={}ms", method, fullUrl, status, duration);
         } else if (status >= 400) {
             log.warn("客户端错误: {} {} - status={}, duration={}ms", method, fullUrl, status, duration);
+        } else if (duration > SLOW_REQUEST_THRESHOLD) {
+            log.warn("慢请求: {} {} - status={}, duration={}ms", method, fullUrl, status, duration);
         } else {
             log.debug("请求完成: {} {} - status={}, duration={}ms", method, fullUrl, status, duration);
         }

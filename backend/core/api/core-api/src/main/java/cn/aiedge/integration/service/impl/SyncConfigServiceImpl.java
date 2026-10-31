@@ -698,7 +698,10 @@ public class SyncConfigServiceImpl implements SyncConfigService {
             }
             log.warn("同步引擎返回来源清单异常（HTTP {}），使用内置降级清单", response.statusCode());
         } catch (Exception e) {
-            log.warn("从同步引擎获取来源清单失败，使用内置降级清单: {}", e.getMessage());
+            // 仅记 message 时很多网络异常是 null（如 ConnectException），日志退化成「: null」，
+            // 无法区分「连不上」与「响应解析失败」；带上类型名。
+            log.warn("从同步引擎获取来源清单失败，使用内置降级清单: {} ({})",
+                    e.getMessage(), e.getClass().getSimpleName());
         }
         return FALLBACK_SOURCES;
     }

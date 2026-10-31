@@ -11,8 +11,8 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.web.bind.annotation.*;
 
 import java.io.BufferedReader;
-import java.io.FileReader;
 import java.io.IOException;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.*;
 import java.time.format.DateTimeFormatter;
 import java.util.*;
@@ -44,6 +44,14 @@ import cn.dev33.satoken.annotation.SaCheckPermission;
 public class StructuredLogController {
 
     private static final DateTimeFormatter DATE_FMT = DateTimeFormatter.ofPattern("yyyy-MM-dd");
+
+    /**
+     * 单次查询最多收集的条目数。
+     *
+     * <p>本接口会把命中的行全部读进 List 再分页，没有上限时一个大文件就能把堆打满。
+     * 与 ErrorLogService#MAX_SCAN_ENTRIES 同口径。</p>
+     */
+    private static final int MAX_SCAN_ENTRIES = 20000;
 
     /** 结构化日志目录：默认从统一根 app.log.root 派生；单点覆盖键 app.log.structured.dir 仍生效。 */
     @Value("${app.log.structured.dir:${app.log.root:./log}/structured}")
@@ -84,8 +92,12 @@ public class StructuredLogController {
                     .sorted(Comparator.reverseOrder()) // 最新的文件优先
                     .collect(Collectors.toList());
 
+            outer:
             for (Path logFile : logFiles) {
-                try (BufferedReader reader = new BufferedReader(new FileReader(logFile.toFile()))) {
+                // 必须显式 UTF-8：FileReader 用平台默认编码（中文 Windows = GBK），
+                // 而 app.jsonl 始终以 UTF-8 写入 —— 读出来是乱码，Jackson 解析全部失败，
+                // 查询看起来「没有日志」。
+                try (BufferedReader reader = Files.newBufferedReader(logFile, StandardCharsets.UTF_8)) {
                     String line;
                     while ((line = reader.readLine()) != null) {
                         if (line.trim().isEmpty()) continue;
@@ -99,6 +111,7 @@ public class StructuredLogController {
                             if (matchesFilter(entry, level, logger, keyword)) {
                                 totalEntries++;
                                 results.add(entry);
+                                if (results.size() >= MAX_SCAN_ENTRIES) break outer;
                             }
                         } catch (Exception e) {
                             // 跳过格式错误的行
@@ -200,7 +213,8 @@ public class StructuredLogController {
         }
 
         ObjectMapper mapper = new ObjectMapper();
-        try (BufferedReader reader = new BufferedReader(new FileReader(logFile.toFile()))) {
+        // 同 query：FileReader 走平台默认编码，会把 UTF-8 的日志读成乱码。
+        try (BufferedReader reader = Files.newBufferedReader(logFile, StandardCharsets.UTF_8)) {
             String line;
             while ((line = reader.readLine()) != null) {
                 if (line.trim().isEmpty()) continue;

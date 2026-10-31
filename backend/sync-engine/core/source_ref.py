@@ -402,6 +402,12 @@ async def _post_webhook(summary: str) -> None:
         logger.error("来源引用巡检告警发送失败: {}", e)
 
 
+# 上一次告警的状态签名。巡检每小时跑一次，而悬空行通常要等人工补数据才会变化；
+# 旧实现每次都写一条 ERROR + 发一次 webhook，2026-10-30 实测同一批 17 行每小时
+# 重复一条、持续两天。只在「告警内容变化」时上报，既保留信号又消除刷屏。
+_last_dangling_alert_signature: Optional[str] = None
+
+
 async def check_and_alert_dangling_source_refs(
     tenant_id: Optional[int] = None,
 ) -> Dict[str, Any]:
@@ -410,10 +416,14 @@ async def check_and_alert_dangling_source_refs(
 
     Returns: `scan_dangling_source_refs` 的结果，附带 `alerted` 标记。
     """
+    global _last_dangling_alert_signature
+
     result = await scan_dangling_source_refs(tenant_id=tenant_id)
     unresolved = int(result["dangling"]) + int(result["unknown_prefix"])
     result["alerted"] = False
     if unresolved <= 0:
+        # 恢复后清空签名：同一批悬空行下次再出现时仍会重新告警。
+        _last_dangling_alert_signature = None
         logger.debug(
             "来源引用巡检正常：候选 {} 行（可补 {} / 悬空 {} / 未登记前缀 {}）",
             result["candidates"], result["resolvable"],
@@ -431,6 +441,12 @@ async def check_and_alert_dangling_source_refs(
         f"悬空 {result['dangling']} / 前缀未登记 {result['unknown_prefix']}）\n"
         f"明细（前 10）：{detail}"
     )
+    signature = f"{unresolved}|{detail}"
+    if signature == _last_dangling_alert_signature:
+        logger.debug("来源引用巡检告警状态未变化（{} 行），跳过重复上报", unresolved)
+        return result
+    _last_dangling_alert_signature = signature
+
     logger.error(summary)
     result["alerted"] = True
     await _post_webhook(summary)

@@ -270,9 +270,15 @@ public class JsonFileAppender extends AppenderBase<ILoggingEvent> {
             Path current = logDirPath.resolve("app.jsonl");
             if (Files.exists(current) && Files.size(current) > 0) {
                 Path archive = logDirPath.resolve("app." + currentDateStr + ".jsonl.gz");
-                if (!Files.exists(archive)) {
-                    gzip(current, archive);
+                // 归档已存在（多进程共写同一目录，或进程重启后再次跨日）时不能直接清空：
+                // 旧实现会跳过 gzip 却照样 truncate，当前文件里尚未归档的内容被静默丢弃。
+                // 改用带序号的归档名，与 rotateBySize() 的命名一致。
+                int seq = 1;
+                while (Files.exists(archive)) {
+                    archive = logDirPath.resolve("app." + currentDateStr + "." + seq + ".jsonl.gz");
+                    seq++;
                 }
+                gzip(current, archive);
                 // 清空当日文件开始新的一天
                 Files.write(current, new byte[0]);
             }

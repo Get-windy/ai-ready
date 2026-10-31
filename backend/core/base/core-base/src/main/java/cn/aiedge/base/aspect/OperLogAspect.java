@@ -3,6 +3,7 @@ package cn.aiedge.base.aspect;
 import cn.aiedge.base.annotation.OperLog;
 import cn.aiedge.base.entity.SysOperLog;
 import cn.aiedge.base.service.SysOperLogService;
+import cn.aiedge.common.log.RequestLoggingFilter;
 import cn.aiedge.common.utils.ClientIpUtils;
 import cn.hutool.json.JSONUtil;
 import jakarta.servlet.http.HttpServletRequest;
@@ -69,7 +70,10 @@ public class OperLogAspect {
                 return;
             }
 
-            long startTime = (Long) request.getAttribute("startTime");
+            // 不能直接强转：属性由 RequestLoggingFilter 设置，但该过滤器可被配置关闭，
+            // 且转发/异步场景也可能没有它。null 拆箱会抛 NPE，整条操作日志随之丢失。
+            Object startTimeAttr = request.getAttribute(RequestLoggingFilter.ATTR_START_TIME);
+            long startTime = startTimeAttr instanceof Long value ? value : 0L;
             long costTime = startTime > 0 ? System.currentTimeMillis() - startTime : 0;
 
             SysOperLog operLog = new SysOperLog();

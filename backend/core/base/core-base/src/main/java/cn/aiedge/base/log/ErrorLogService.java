@@ -12,6 +12,7 @@ import org.springframework.context.annotation.Primary;
 
 import java.io.IOException;
 import java.io.PrintWriter;
+import java.io.UncheckedIOException;
 import java.nio.charset.Charset;
 import java.nio.charset.MalformedInputException;
 import java.nio.charset.StandardCharsets;
@@ -668,26 +669,47 @@ public class ErrorLogService {
     private void collectFromDir(Path dir, String fileName, String level, String source,
                                 String keyword, List<ErrorLogEntry> results) {
         if (dir == null || results.size() >= MAX_SCAN_ENTRIES) return;
+        Path filePath = dir.resolve(fileName);
+        if (!Files.exists(filePath)) return;
         try {
-            Path filePath = dir.resolve(fileName);
-            if (!Files.exists(filePath)) return;
-            List<String> lines = readAllLinesTolerant(filePath);
-            for (String line : lines) {
-                if (results.size() >= MAX_SCAN_ENTRIES) return;
-                if (line == null || line.isBlank()) continue;
-                try {
-                    ErrorLogEntry entry = objectMapper.readValue(line, ErrorLogEntry.class);
-                    if (matchesFilter(entry, level, source) && matchesKeyword(entry, keyword)) {
-                        results.add(entry);
-                    }
-                } catch (Exception ignored) {
-                    // 单行解析失败（半截行 / 字段类型变更）跳过即可
-                }
+            // 必须流式读：MAX_SCAN_ENTRIES 的承诺是「到顶即停」，而 readAllLines 会先把
+            // 整个文件读进内存 —— 某天文件异常膨胀时，上限根本拦不住（可能直接 OOM）。
+            try (Stream<String> lines = Files.lines(filePath, StandardCharsets.UTF_8)) {
+                collectLines(lines.iterator(), level, source, keyword, results);
+            }
+        } catch (UncheckedIOException e) {
+            if (!(e.getCause() instanceof MalformedInputException)) {
+                log.warn("[ErrorLogService] 读取错误日志失败: {}@{} —— {}", fileName, dir, e.getMessage());
+                return;
+            }
+            // 2026-09-29 之前的文件是平台默认编码（GBK），UTF-8 流式解码会失败；
+            // 这类历史文件数量有限，回退整读并容忍另一种编码。
+            try {
+                collectLines(readAllLinesTolerant(filePath).iterator(), level, source, keyword, results);
+            } catch (IOException ex) {
+                log.warn("[ErrorLogService] 读取错误日志失败: {}@{} —— {}", fileName, dir, ex.getMessage());
             }
         } catch (IOException e) {
             // ⚠️ 原先这里是 `catch (IOException ignored) {}`：文件读不出来也照样返回空列表，
             // 调用方完全看不出「空」是「真没错误」还是「读失败」。2026-09-29 改为留痕。
             log.warn("[ErrorLogService] 读取错误日志失败: {}@{} —— {}", fileName, dir, e.getMessage());
+        }
+    }
+
+    private void collectLines(Iterator<String> lines, String level, String source,
+                              String keyword, List<ErrorLogEntry> results) {
+        while (lines.hasNext()) {
+            if (results.size() >= MAX_SCAN_ENTRIES) return;
+            String line = lines.next();
+            if (line == null || line.isBlank()) continue;
+            try {
+                ErrorLogEntry entry = objectMapper.readValue(line, ErrorLogEntry.class);
+                if (matchesFilter(entry, level, source) && matchesKeyword(entry, keyword)) {
+                    results.add(entry);
+                }
+            } catch (Exception ignored) {
+                // 单行解析失败（半截行 / 字段类型变更）跳过即可
+            }
         }
     }
 
@@ -719,7 +741,8 @@ public class ErrorLogService {
             Path todayFile = dir.resolve(LocalDate.now().format(DATE_FMT) + ".jsonl");
             if (Files.exists(todayFile)) {
                 stats.put(sizeKey, Files.size(todayFile));
-                stats.put(countKey, readAllLinesTolerant(todayFile).size());
+                // 流式计数：统计接口不该为了一个数字把当天整个文件读进堆内存
+                stats.put(countKey, countLinesTolerant(todayFile));
             } else {
                 stats.put(sizeKey, 0);
                 stats.put(countKey, 0);
@@ -728,6 +751,24 @@ public class ErrorLogService {
             // 原来只塞个 -1 就完事，调用方看到 -1 也不知道为什么；把原因一起留下
             log.warn("[ErrorLogService] 统计当天错误日志失败: {} —— {}", dir, e.getMessage());
             stats.put(sizeKey, -1);
+        }
+    }
+
+    /** 流式统计行数；历史 GBK 文件回退整读（与 collectFromDir 同一套兼容口径）。 */
+    private long countLinesTolerant(Path file) throws IOException {
+        try (Stream<String> lines = Files.lines(file, StandardCharsets.UTF_8)) {
+            return lines.count();
+        } catch (UncheckedIOException e) {
+            if (e.getCause() instanceof MalformedInputException) {
+                return readAllLinesTolerant(file).size();
+            }
+            // 调用方（putTodayFileStats）只捕获 IOException；这里把运行时包装还原成
+            // 受检异常，避免统计接口因一次读失败直接 500。
+            Throwable cause = e.getCause();
+            if (cause instanceof IOException io) {
+                throw io;
+            }
+            throw new IOException(e);
         }
     }
 
