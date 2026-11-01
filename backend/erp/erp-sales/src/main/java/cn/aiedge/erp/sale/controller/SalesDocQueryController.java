@@ -1,5 +1,6 @@
 package cn.aiedge.erp.sale.controller;
 
+import cn.aiedge.base.security.DocOwnershipGuard;
 import cn.aiedge.erp.sale.dto.UnifiedSalesDocQueryDTO;
 import cn.aiedge.erp.sale.dto.UnifiedSalesDocumentDTO;
 import cn.aiedge.erp.sale.entity.SaleOrder;
@@ -44,6 +45,10 @@ public class SalesDocQueryController {
 
     @Autowired
     private ISaleExchangeService saleExchangeService;
+
+    /** 单据归属权限：统一改备注也是「修改草稿」，需与他人草稿编辑同口径。 */
+    @Autowired
+    private DocOwnershipGuard docOwnershipGuard;
 
     /**
      * 统一销售单据分页查询接口
@@ -104,6 +109,10 @@ public class SalesDocQueryController {
                 if (order.getStatus() != null && order.getStatus() > 1) {
                     return Map.of("success", false, "message", "只有草稿或待审批状态的销售订单可以修改备注");
                 }
+                // 单据归属：他人草稿/单据默认不可改
+                if (!docOwnershipGuard.canEditDraft(order.getCreateBy())) {
+                    return Map.of("success", false, "message", "无权修改他人的单据");
+                }
                 updated = saleOrderService.update(new UpdateWrapper<SaleOrder>()
                         .eq("id", id).set("remark", remark));
                 break;
@@ -116,6 +125,9 @@ public class SalesDocQueryController {
                 // 口径与 SaleOutboundServiceImpl.updateOutbound 一致：只有草稿可改。
                 if (!OutboundStatus.DRAFT.getCode().equals(outbound.getStatus())) {
                     return Map.of("success", false, "message", "只有草稿状态的出库单可以修改备注");
+                }
+                if (!docOwnershipGuard.canEditDraft(outbound.getCreateBy())) {
+                    return Map.of("success", false, "message", "无权修改他人的草稿");
                 }
                 updated = saleOutboundService.update(new UpdateWrapper<SaleOutbound>()
                         .eq("id", id).set("remark", remark));
@@ -130,6 +142,9 @@ public class SalesDocQueryController {
                 if (!Integer.valueOf(0).equals(returnDoc.getStatus())) {
                     return Map.of("success", false, "message", "只有草稿状态的退货单可以修改备注");
                 }
+                if (!docOwnershipGuard.canEditDraft(returnDoc.getCreateBy())) {
+                    return Map.of("success", false, "message", "无权修改他人的草稿");
+                }
                 updated = saleReturnDocService.update(new UpdateWrapper<SaleReturnDoc>()
                         .eq("id", id).set("remark", remark));
                 break;
@@ -142,6 +157,9 @@ public class SalesDocQueryController {
                 // 口径与 SaleExchangeServiceImpl.updateExchange 一致：只有草稿可改。
                 if (!Integer.valueOf(0).equals(exchange.getStatus())) {
                     return Map.of("success", false, "message", "只有草稿状态的换货单可以修改备注");
+                }
+                if (!docOwnershipGuard.canEditDraft(exchange.getCreateBy())) {
+                    return Map.of("success", false, "message", "无权修改他人的草稿");
                 }
                 updated = saleExchangeService.update(new UpdateWrapper<SaleExchange>()
                         .eq("id", id).set("remark", remark));

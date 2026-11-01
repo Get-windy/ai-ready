@@ -1,6 +1,9 @@
 package cn.aiedge.erp.sale.saleexchange.service.impl;
 
 import cn.aiedge.base.config.MyBatisPlusConfig;
+import cn.aiedge.base.security.DocOwnershipGuard;
+import cn.aiedge.base.utils.SecurityUtils;
+import cn.aiedge.common.exception.BusinessException;
 import cn.aiedge.common.event.InventoryChangeEvent;
 import cn.aiedge.erp.batchsn.service.ProductFeatureValidator;
 import cn.aiedge.erp.stock.entity.Product;
@@ -72,6 +75,78 @@ public class SaleExchangeServiceImpl extends ServiceImpl<SaleExchangeMapper, Sal
     @Autowired
     private cn.aiedge.base.mapper.SysUserMapper sysUserMapper;
 
+    /** 单据归属权限（默认只看自己经手/无归属的历史单据）。 */
+    @Autowired
+    private DocOwnershipGuard docOwnershipGuard;
+
+    /**
+     * 单据归属范围（销售换货单）。
+     *
+     * <p>默认只看自己经手/无归属（历史数据）的单据：他人草稿需要
+     * {@code doc:draft:view-others}，他人非草稿需要 {@code doc:view-others}。</p>
+     */
+    private void applyDocOwnershipScope(LambdaQueryWrapper<SaleExchange> wrapper) {
+        boolean viewOthers = docOwnershipGuard.canViewOthers();
+        boolean viewOthersDraft = docOwnershipGuard.canViewOthersDraft();
+        if (viewOthers && viewOthersDraft) {
+            return;
+        }
+        Long me = SecurityUtils.getCurrentUserId();
+        wrapper.and(w -> {
+            // create_by 为空的历史单据按「无归属」放行，避免权限上线后存量单据全部消失
+            w.isNull(SaleExchange::getCreateBy);
+            if (me != null) {
+                w.or().eq(SaleExchange::getCreateBy, me);
+            }
+            if (viewOthersDraft) {
+                w.or().eq(SaleExchange::getStatus, 0);
+            }
+            if (viewOthers) {
+                w.or().ne(SaleExchange::getStatus, 0);
+            }
+        });
+    }
+
+    /**
+     * 导出范围（销售换货单）：没有 {@code doc:export-others} 时，导出文件只包含
+     * 本人经手或 {@code create_by} 为空的历史单据。
+     *
+     * <p>与查看范围是 AND 关系：查看他人单据的权限不能替代导出授权。</p>
+     */
+    private void applyDocExportScope(LambdaQueryWrapper<SaleExchange> wrapper) {
+        Long me = SecurityUtils.getCurrentUserId();
+        wrapper.and(w -> {
+            w.isNull(SaleExchange::getCreateBy);
+            if (me != null) {
+                w.or().eq(SaleExchange::getCreateBy, me);
+            }
+        });
+    }
+
+    /** 详情入口：无查看权时拒绝（列表已过滤，详情仍需独立校验，防止直连 ID 越权）。 */
+    @Override
+    public SaleExchange getDetail(Long id) {
+        SaleExchange exchange = this.getById(id);
+        if (exchange == null) {
+            return null;
+        }
+        boolean draft = exchange.getStatus() != null && exchange.getStatus() == 0;
+        if (!docOwnershipGuard.canViewDoc(exchange.getCreateBy(), draft)) {
+            throw BusinessException.forbidden("无权查看他人的单据");
+        }
+        return exchange;
+    }
+
+    @Override
+    public SaleExchange getByThirdPartyNo(String thirdPartyNo) {
+        if (thirdPartyNo == null || thirdPartyNo.isBlank()) {
+            return null;
+        }
+        return this.getOne(new LambdaQueryWrapper<SaleExchange>()
+                .eq(SaleExchange::getThirdPartyNo, thirdPartyNo.trim())
+                .last("LIMIT 1"), false);
+    }
+
     // ══════════════════════════════════════════════════════════
     // 查询
     // ══════════════════════════════════════════════════════════
@@ -89,8 +164,16 @@ public class SaleExchangeServiceImpl extends ServiceImpl<SaleExchangeMapper, Sal
 
     @Override
     public List<SaleExchange> exportList(SaleExchangeQuery query) {
+        // 基础导出权是前提：没有 doc:export 时，连自己的单据也不允许导出
+        if (!docOwnershipGuard.canExportBasic()) {
+            throw BusinessException.forbidden("无权导出单据");
+        }
         LambdaQueryWrapper<SaleExchange> wrapper = new LambdaQueryWrapper<>();
         applyQuery(wrapper, query);
+        // 导出范围：无 doc:export-others 时只导出本人/无归属单据（查看权限不放宽导出）
+        if (!docOwnershipGuard.canExportOthers()) {
+            applyDocExportScope(wrapper);
+        }
         // 无范围条件时全表导出：先 count 拦住超限，避免整表读进内存（阈值 50000，与全站 export 口径一致）
         long exportCount = count(wrapper);
         cn.aiedge.common.utils.BatchIds.requireInLimit(exportCount > Integer.MAX_VALUE ? Integer.MAX_VALUE : (int) exportCount);
@@ -99,6 +182,8 @@ public class SaleExchangeServiceImpl extends ServiceImpl<SaleExchangeMapper, Sal
     }
 
     private void applyQuery(LambdaQueryWrapper<SaleExchange> wrapper, SaleExchangeQuery q) {
+        // 单据归属：列表与导出口径一致
+        applyDocOwnershipScope(wrapper);
         LocalDateTime start = parseStart(q.getStartDate());
         LocalDateTime end = parseEnd(q.getEndDate());
         wrapper.ge(start != null, SaleExchange::getExchangeDate, start);
@@ -173,16 +258,6 @@ public class SaleExchangeServiceImpl extends ServiceImpl<SaleExchangeMapper, Sal
     // ══════════════════════════════════════════════════════════
 
     @Override
-    public SaleExchange getByThirdPartyNo(String thirdPartyNo) {
-        if (thirdPartyNo == null || thirdPartyNo.isBlank()) {
-            return null;
-        }
-        return this.getOne(new LambdaQueryWrapper<SaleExchange>()
-                .eq(SaleExchange::getThirdPartyNo, thirdPartyNo.trim())
-                .last("LIMIT 1"), false);
-    }
-
-    @Override
     @Transactional(rollbackFor = Exception.class)
     public SaleExchange createExchange(SaleExchange exchange) {
         Long userId = StpUtil.getLoginIdAsLong();
@@ -207,6 +282,8 @@ public class SaleExchangeServiceImpl extends ServiceImpl<SaleExchangeMapper, Sal
         exchange.setStatus(status);
 
         exchange.setCreatorId(userId);
+        // 归属戳：单据归属权限读取 create_by，始终以当前登录人为准（不接受前端伪造）
+        exchange.setCreateBy(userId);
         if (!hasText(exchange.getCreatorName())) {
             exchange.setCreatorName(currentUserName());
         }
@@ -236,6 +313,10 @@ public class SaleExchangeServiceImpl extends ServiceImpl<SaleExchangeMapper, Sal
         if (existing.getStatus() == null || existing.getStatus() != 0) {
             throw new RuntimeException("只有草稿状态的换货单可以修改");
         }
+        // 他人草稿：默认不可改，需 doc:draft:edit-others
+        if (!docOwnershipGuard.canEditDraft(existing.getCreateBy())) {
+            throw BusinessException.forbidden("无权修改他人的草稿");
+        }
 
         exchange.setId(id);
         // 单号与制单信息不接受前端改写
@@ -243,6 +324,8 @@ public class SaleExchangeServiceImpl extends ServiceImpl<SaleExchangeMapper, Sal
         exchange.setCreatorId(existing.getCreatorId());
         exchange.setCreatorName(existing.getCreatorName());
         exchange.setCreateTime(existing.getCreateTime());
+        // 归属字段不接受前端改写，避免把单据「过户」给他人绕过归属校验
+        exchange.setCreateBy(existing.getCreateBy());
         exchange.setTenantId(existing.getTenantId());
         exchange.setStatus(0);
         exchange.setUpdateTime(LocalDateTime.now());
@@ -270,6 +353,11 @@ public class SaleExchangeServiceImpl extends ServiceImpl<SaleExchangeMapper, Sal
         if (exchange.getStatus() != null && POSTED_STATUS.contains(exchange.getStatus())) {
             throw new RuntimeException("已审核/已完成的换货单不能删除，请先取消");
         }
+        // 删除他人草稿等同于修改他人草稿（非草稿删除由功能权限与状态机负责，口径同销售订单）
+        if (exchange.getStatus() != null && exchange.getStatus() == 0
+                && !docOwnershipGuard.canEditDraft(exchange.getCreateBy())) {
+            throw BusinessException.forbidden("无权删除他人的草稿");
+        }
         // 已取消单据的库存已在 cancel() 中回滚，此处仅级联删除明细
         saleExchangeItemMapper.delete(new LambdaQueryWrapper<SaleExchangeItem>()
                 .eq(SaleExchangeItem::getExchangeId, id));
@@ -284,6 +372,10 @@ public class SaleExchangeServiceImpl extends ServiceImpl<SaleExchangeMapper, Sal
     @Transactional(rollbackFor = Exception.class)
     public SaleExchange submitForApproval(Long id) {
         SaleExchange exchange = requireStatus(id, 0, "只有草稿状态的换货单可以提交审批");
+        // 提交他人草稿等同于修改他人草稿
+        if (!docOwnershipGuard.canEditDraft(exchange.getCreateBy())) {
+            throw BusinessException.forbidden("无权提交他人的草稿");
+        }
         exchange.setStatus(1);
         exchange.setUpdateTime(LocalDateTime.now());
         this.updateById(exchange);
@@ -571,6 +663,11 @@ public class SaleExchangeServiceImpl extends ServiceImpl<SaleExchangeMapper, Sal
         SaleExchange exchange = this.getById(exchangeId);
         if (exchange == null) {
             throw new RuntimeException("换货单不存在");
+        }
+        // 单据归属：跟踪页同样视为详情视图
+        boolean draft = exchange.getStatus() != null && exchange.getStatus() == 0;
+        if (!docOwnershipGuard.canViewDoc(exchange.getCreateBy(), draft)) {
+            throw BusinessException.forbidden("无权查看他人的单据");
         }
 
         List<SaleExchangeItem> items = getItems(exchangeId);

@@ -150,10 +150,25 @@
       </template>
 
       <!-- 主Tab切换 -->
-      <a-tabs
+      <PageTabs
         v-model:active-key="mainTab"
+        :tabs="PAGE_TABS"
         class="main-tabs"
       >
+        <template #tab="{ tab }">
+          <template v-if="tab.key === 'deadletter'">
+            <span>异常单据</span>
+            <a-badge
+              v-if="deadLetterUnresolvedCount > 0"
+              :count="deadLetterUnresolvedCount"
+              :number-style="{ backgroundColor: '#f5222d' }"
+              class="dead-letter-tab-badge"
+            />
+          </template>
+          <template v-else>
+            {{ tab.label }}
+          </template>
+        </template>
         <a-tab-pane
           key="config"
           tab="同步配置"
@@ -896,15 +911,6 @@
           它是**跨平台**的（左树选平台只对『同步历史』有意义），故单据类型名按行所属平台解析。
         -->
         <a-tab-pane key="deadletter">
-          <template #tab>
-            <span>异常单据</span>
-            <a-badge
-              v-if="deadLetterUnresolvedCount > 0"
-              :count="deadLetterUnresolvedCount"
-              :number-style="{ backgroundColor: '#f5222d' }"
-              class="dead-letter-tab-badge"
-            />
-          </template>
           <div class="dead-letter-panel">
             <div class="detail-header">
               <div>
@@ -1010,7 +1016,7 @@
             </div>
           </div>
         </a-tab-pane>
-      </a-tabs>
+      </PageTabs>
 
       <!-- 新建/编辑配置抽屉 -->
       <a-drawer
@@ -1349,6 +1355,7 @@
 import { ref, reactive, onMounted, computed, h } from 'vue'
 import { useRoute } from 'vue-router'
 import ErrorBoundary from '@/components/ErrorBoundary/ErrorBoundary.vue'
+import PageTabs from '@/components/PageTabs/PageTabs.vue'
 import { message, Modal } from 'ant-design-vue'
 import {
   PlusOutlined, EditOutlined, DeleteOutlined, ReloadOutlined,
@@ -1358,6 +1365,12 @@ import {
 import request from '@/utils/request'
 
 // ── 主Tab ──
+const PAGE_TABS = [
+  { key: 'config', label: '同步配置' },
+  { key: 'mapping', label: '字段映射' },
+  { key: 'history', label: '同步历史' },
+  { key: 'deadletter', label: '异常单据' },
+]
 /**
  * 支持 `?tab=history|deadletter` 深链：平台「同步任务」页只到「已投递」为止，
  * 它链到本页看同步结果/异常单据（见 admin/data/sync/index.vue 顶部提示条）。

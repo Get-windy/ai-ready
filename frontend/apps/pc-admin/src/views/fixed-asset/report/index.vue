@@ -138,7 +138,10 @@
 
           <!-- Tabs -->
           <a-card class="report-tabs-card">
-            <a-tabs v-model:active-key="activeTab">
+            <PageTabs
+              v-model:active-key="activeTab"
+              :tabs="PAGE_TABS"
+            >
               <a-tab-pane
                 key="summary"
                 tab="折旧汇总"
@@ -322,7 +325,7 @@
                   </a-col>
                 </a-row>
               </a-tab-pane>
-            </a-tabs>
+            </PageTabs>
           </a-card>
         </template>
       </div>
@@ -346,6 +349,7 @@ import {
 } from '@ant-design/icons-vue'
 import { message } from 'ant-design-vue'
 import PageContainer from '@/components/PageContainer/PageContainer.vue'
+import PageTabs from '@/components/PageTabs/PageTabs.vue'
 
 use([CanvasRenderer, PieChart, BarChart, LineChart, TitleComponent, TooltipComponent, LegendComponent])
 
@@ -358,6 +362,13 @@ function debounceClick(key: string, fn: (...args: any[]) => any) {
     try { fn(...args) } finally { setTimeout(() => clickLocks.delete(key), 300) }
   }
 }
+
+const PAGE_TABS = [
+  { key: 'summary', label: '折旧汇总' },
+  { key: 'ledger', label: '资产台账' },
+  { key: 'age', label: '账龄分析' },
+  { key: 'category', label: '分类汇总' },
+]
 
 const activeTab = ref('summary')
 const loading = ref(false)

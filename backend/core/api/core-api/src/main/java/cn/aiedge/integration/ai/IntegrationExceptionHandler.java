@@ -55,6 +55,29 @@ public class IntegrationExceptionHandler {
                         AiRequestContext.requestId()));
     }
 
+    /**
+     * Sa-Token 鉴权异常：未登录 → 401，无权限/无角色 → 403。
+     *
+     * <p>此前这三类异常落到 {@link #handleUnexpected}，被包装成 500 INTERNAL_ERROR，
+     * 调用方看到“服务内部错误”，误以为 ERP 故障；实际是账号角色没配对应权限。
+     * 按 401/403 返回，并保留原始权限码，便于管理员直接定位。</p>
+     */
+    @ExceptionHandler({
+            cn.dev33.satoken.exception.NotLoginException.class,
+            cn.dev33.satoken.exception.NotPermissionException.class,
+            cn.dev33.satoken.exception.NotRoleException.class
+    })
+    public ResponseEntity<IntegrationApiResponse> handleSaToken(Exception e) {
+        boolean notLogin = e instanceof cn.dev33.satoken.exception.NotLoginException;
+        int status = notLogin ? HttpStatus.UNAUTHORIZED.value() : HttpStatus.FORBIDDEN.value();
+        String code = notLogin ? IntegrationErrorCode.UNAUTHORIZED.code()
+                : IntegrationErrorCode.FORBIDDEN.code();
+        String message = notLogin ? "未登录或登录已过期，请重新登录" : e.getMessage();
+        log.warn("[外部 AI集成] 鉴权失败: {} -> {}", e.getClass().getSimpleName(), message);
+        return ResponseEntity.status(status)
+                .body(IntegrationApiResponse.error(code, message, AiRequestContext.requestId()));
+    }
+
     @ExceptionHandler(Exception.class)
     public ResponseEntity<IntegrationApiResponse> handleUnexpected(Exception e, HttpServletRequest request) {
         String requestId = AiRequestContext.requestId();

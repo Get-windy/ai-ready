@@ -29,7 +29,9 @@ public class DispatchQueryPrintDataProvider implements PrintDataProvider {
 
     @Override
     public Map<String, Object> load(Long documentId) {
-        return dmsTaskProvider.load(documentId);
+        // 装配与归属/草稿校验都复用配送任务装配器；pageCode 传本页编码，
+        // 这样 403 提示里显示的是「dispatch-query」而不是「dispatch-task」。
+        return dmsTaskProvider.load(PAGE_CODE, documentId);
     }
 
     /**
@@ -46,5 +48,16 @@ public class DispatchQueryPrintDataProvider implements PrintDataProvider {
     @Override
     public String documentNo(Long documentId) {
         return dmsTaskProvider.documentNo(documentId);
+    }
+
+    /**
+     * 链路打印（页面自带 dataJson、不走 {@link #load(Long)}）时的归属查询。
+     *
+     * <p>本页没有自己的 Mapper：打的就是配送任务单，归属直接复用任务装配器的单头查询，
+     * 保证两个 pageCode 的判定口径一致。</p>
+     */
+    @Override
+    public Long ownerId(Long documentId) {
+        return dmsTaskProvider.ownerId(documentId);
     }
 }

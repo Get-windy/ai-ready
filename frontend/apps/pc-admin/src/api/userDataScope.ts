@@ -20,6 +20,12 @@ export type DataScopeKey =
   | 'product'
   | 'fund'
   | 'customer_level'
+  | 'region'
+  | 'employee'
+  | 'supplier'
+  | 'customer'
+  | 'logistics'
+  | 'other'
 
 /** 维度候选对象 */
 export interface DataScopeTarget {

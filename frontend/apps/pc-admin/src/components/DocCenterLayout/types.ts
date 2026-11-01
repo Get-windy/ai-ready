@@ -51,6 +51,8 @@ export interface ToolbarButtonItem {
   type?: 'primary' | 'default' | 'link'
   icon?: string
   danger?: boolean
+  /** 是否禁用（用于无权限时提前置灰） */
+  disabled?: boolean
   /** 显示条件，返回 true 则显示 */
   visibleFor?: (activeMainTab: string, activeSubTab: string) => boolean
   /** 下拉菜单项 */

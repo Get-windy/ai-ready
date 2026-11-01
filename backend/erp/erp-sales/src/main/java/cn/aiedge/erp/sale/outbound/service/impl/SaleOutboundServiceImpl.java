@@ -1,5 +1,6 @@
 package cn.aiedge.erp.sale.outbound.service.impl;
 
+import cn.aiedge.base.security.DocOwnershipGuard;
 import cn.aiedge.base.utils.SecurityUtils;
 import cn.aiedge.common.event.InventoryChangeEvent;
 import cn.aiedge.erp.batchsn.service.ProductFeatureValidator;
@@ -94,6 +95,9 @@ public class SaleOutboundServiceImpl extends ServiceImpl<SaleOutboundMapper, Sal
     /** 商品批次/效期特性校验（正向出库；取消回冲不校验）。 */
     private final ProductFeatureValidator productFeatureValidator;
 
+    /** 单据归属权限（默认只看自己经手/无归属的历史单据）。 */
+    private final DocOwnershipGuard docOwnershipGuard;
+
     /**
      * 序列号采集（销售出库校验/核销）。
      *
@@ -104,10 +108,70 @@ public class SaleOutboundServiceImpl extends ServiceImpl<SaleOutboundMapper, Sal
 
     @Override
     public SaleOutbound getByOutboundNo(String outboundNo) {
-        return lambdaQuery()
-                .eq(SaleOutbound::getOutboundNo, outboundNo)
-                .eq(SaleOutbound::getDeleted, 0)
-                .one();
+        LambdaQueryWrapper<SaleOutbound> wrapper = new LambdaQueryWrapper<>();
+        wrapper.eq(SaleOutbound::getOutboundNo, outboundNo)
+                .eq(SaleOutbound::getDeleted, 0);
+        applyDocOwnershipScope(wrapper);
+        return getOne(wrapper);
+    }
+
+    /**
+     * 单据归属范围（销售出库单）。
+     *
+     * <p>默认只看自己经手/无归属（历史数据）的单据：他人草稿需要
+     * {@code doc:draft:view-others}，他人非草稿需要 {@code doc:view-others}。</p>
+     */
+    private void applyDocOwnershipScope(LambdaQueryWrapper<SaleOutbound> wrapper) {
+        boolean viewOthers = docOwnershipGuard.canViewOthers();
+        boolean viewOthersDraft = docOwnershipGuard.canViewOthersDraft();
+        if (viewOthers && viewOthersDraft) {
+            return;
+        }
+        Long me = SecurityUtils.getCurrentUserId();
+        Integer draft = OutboundStatus.DRAFT.getCode();
+        wrapper.and(w -> {
+            // create_by 为空的历史单据按「无归属」放行，避免权限上线后存量单据全部消失
+            w.isNull(SaleOutbound::getCreateBy);
+            if (me != null) {
+                w.or().eq(SaleOutbound::getCreateBy, me);
+            }
+            if (viewOthersDraft) {
+                w.or().eq(SaleOutbound::getStatus, draft);
+            }
+            if (viewOthers) {
+                w.or().ne(SaleOutbound::getStatus, draft);
+            }
+        });
+    }
+
+    /**
+     * 导出范围（销售出库单）：没有 {@code doc:export-others} 时，导出文件只包含
+     * 本人经手或 {@code create_by} 为空的历史单据。
+     *
+     * <p>与查看范围是 AND 关系：查看他人单据的权限不能替代导出授权。</p>
+     */
+    private void applyDocExportScope(LambdaQueryWrapper<SaleOutbound> wrapper) {
+        Long me = SecurityUtils.getCurrentUserId();
+        wrapper.and(w -> {
+            w.isNull(SaleOutbound::getCreateBy);
+            if (me != null) {
+                w.or().eq(SaleOutbound::getCreateBy, me);
+            }
+        });
+    }
+
+    /** 详情入口：无查看权时拒绝（列表已过滤，详情仍需独立校验，防止直连 ID 越权）。 */
+    @Override
+    public SaleOutbound getDetail(Long id) {
+        SaleOutbound outbound = getById(id);
+        if (outbound == null) {
+            return null;
+        }
+        boolean draft = OutboundStatus.DRAFT.getCode().equals(outbound.getStatus());
+        if (!docOwnershipGuard.canViewDoc(outbound.getCreateBy(), draft)) {
+            throw BusinessException.forbidden("无权查看他人的单据");
+        }
+        return outbound;
     }
 
     @Override
@@ -124,6 +188,8 @@ public class SaleOutboundServiceImpl extends ServiceImpl<SaleOutboundMapper, Sal
     private LambdaQueryWrapper<SaleOutbound> buildDocWrapper(SaleOutboundQueryDTO q) {
         LambdaQueryWrapper<SaleOutbound> wrapper = new LambdaQueryWrapper<>();
         wrapper.eq(SaleOutbound::getDeleted, 0);
+        // 单据归属：列表 / 按明细分页 / 导出统一复用本条件，避免口径漂移
+        applyDocOwnershipScope(wrapper);
         if (q == null) {
             return wrapper;
         }
@@ -556,7 +622,15 @@ public class SaleOutboundServiceImpl extends ServiceImpl<SaleOutboundMapper, Sal
 
     @Override
     public List<SaleOutbound> exportList(SaleOutboundQueryDTO query) {
+        // 基础导出权是前提：没有 doc:export 时，连自己的单据也不允许导出
+        if (!docOwnershipGuard.canExportBasic()) {
+            throw BusinessException.forbidden("无权导出单据");
+        }
         LambdaQueryWrapper<SaleOutbound> wrapper = buildDocWrapper(query);
+        // 导出范围：无 doc:export-others 时只导出本人/无归属单据（查看权限不放宽导出）
+        if (!docOwnershipGuard.canExportOthers()) {
+            applyDocExportScope(wrapper);
+        }
         // 不传日期等范围条件时是全表导出（dev 库 11.3 万单）：实测 30 秒不返回，
         // 且会把整表实体读进内存再拼 Excel。先 count 再取数，超限在取数前就拒绝。
         long total = count(wrapper);
@@ -770,12 +844,22 @@ public class SaleOutboundServiceImpl extends ServiceImpl<SaleOutboundMapper, Sal
 
     @Override
     public List<SaleOutbound> listByCustomerId(Long customerId) {
-        return baseMapper.selectByCustomerId(customerId);
+        LambdaQueryWrapper<SaleOutbound> wrapper = new LambdaQueryWrapper<>();
+        wrapper.eq(SaleOutbound::getCustomerId, customerId)
+                .eq(SaleOutbound::getDeleted, 0);
+        applyDocOwnershipScope(wrapper);
+        wrapper.orderByDesc(SaleOutbound::getCreateTime);
+        return list(wrapper);
     }
 
     @Override
     public List<SaleOutbound> listByOrderId(Long orderId) {
-        return baseMapper.selectByOrderId(orderId);
+        LambdaQueryWrapper<SaleOutbound> wrapper = new LambdaQueryWrapper<>();
+        wrapper.eq(SaleOutbound::getOrderId, orderId)
+                .eq(SaleOutbound::getDeleted, 0);
+        applyDocOwnershipScope(wrapper);
+        wrapper.orderByDesc(SaleOutbound::getCreateTime);
+        return list(wrapper);
     }
 
     @Override
@@ -818,6 +902,10 @@ public class SaleOutboundServiceImpl extends ServiceImpl<SaleOutboundMapper, Sal
         }
         if (outbound.getTotalAmount() == null) {
             outbound.setTotalAmount(BigDecimal.ZERO);
+        }
+        // 归属戳：控制器已显式写入时保留；服务内生成的单据（如订单转出库）在此兜底当前用户
+        if (outbound.getCreateBy() == null) {
+            outbound.setCreateBy(SecurityUtils.getCurrentUserId());
         }
         save(outbound);
         if (items != null && !items.isEmpty()) {
@@ -941,6 +1029,8 @@ public class SaleOutboundServiceImpl extends ServiceImpl<SaleOutboundMapper, Sal
         outbound.setStatus(OutboundStatus.DRAFT.getCode());
         if (outbound.getTotalQuantity() == null) outbound.setTotalQuantity(BigDecimal.ZERO);
         if (outbound.getTotalAmount() == null) outbound.setTotalAmount(BigDecimal.ZERO);
+        // 归属戳：订单转出库的记录当前操作人（否则 create_by 为空，归属权限会 fail-open）
+        outbound.setCreateBy(SecurityUtils.getCurrentUserId());
         save(outbound);
 
         // 5. 复制明细：只带“未清数量 = 订货量 − 全部未取消出库单已占用”，
@@ -1062,6 +1152,10 @@ public class SaleOutboundServiceImpl extends ServiceImpl<SaleOutboundMapper, Sal
         if (existing.getStatus() != OutboundStatus.DRAFT.getCode()) {
             throw BusinessException.badRequest("只有草稿状态的出库单可以修改");
         }
+        // 他人草稿：默认不可改，需 doc:draft:edit-others
+        if (!docOwnershipGuard.canEditDraft(existing.getCreateBy())) {
+            throw BusinessException.forbidden("无权修改他人的草稿");
+        }
         // 乐观锁并发控制（对标SAP/金蝶版本号机制）
         if (outbound.getVersionNo() != null && existing.getVersionNo() != null
                 && !outbound.getVersionNo().equals(existing.getVersionNo())) {
@@ -1069,6 +1163,8 @@ public class SaleOutboundServiceImpl extends ServiceImpl<SaleOutboundMapper, Sal
         }
         outbound.setId(outboundId);
         outbound.setVersionNo(existing.getVersionNo() != null ? existing.getVersionNo() + 1 : 1);
+        // 归属字段不接受前端改写，避免把单据「过户」给他人绕过归属校验
+        outbound.setCreateBy(existing.getCreateBy());
         updateById(outbound);
         if (items != null) {
             List<SaleOutboundItem> existingItems = getItems(outboundId);
@@ -1120,6 +1216,10 @@ public class SaleOutboundServiceImpl extends ServiceImpl<SaleOutboundMapper, Sal
         assertNotFromSync(outbound);
         if (outbound.getStatus() != OutboundStatus.DRAFT.getCode()) {
             throw BusinessException.badRequest("只有草稿状态的出库单可以提交审批");
+        }
+        // 提交他人草稿等同于修改他人草稿
+        if (!docOwnershipGuard.canEditDraft(outbound.getCreateBy())) {
+            throw BusinessException.forbidden("无权提交他人的草稿");
         }
 
         // 信用额度检查（对标Odoo credit control / SAP credit management）
@@ -1855,6 +1955,10 @@ public class SaleOutboundServiceImpl extends ServiceImpl<SaleOutboundMapper, Sal
         if (!OutboundStatus.DRAFT.getCode().equals(outbound.getStatus())) {
             throw BusinessException.badRequest(
                     "只有草稿状态的出库单才能删除，当前状态: " + outboundStatusDesc(outbound.getStatus()));
+        }
+        // 删除他人草稿等同于修改他人草稿
+        if (!docOwnershipGuard.canEditDraft(outbound.getCreateBy())) {
+            throw BusinessException.forbidden("无权删除他人的草稿");
         }
         // 级联软删明细：原先只删主表，明细全部变成孤儿（主表已软删、明细仍在，审计已实测 5 条）
         LambdaQueryWrapper<SaleOutboundItem> itemWrapper = new LambdaQueryWrapper<>();

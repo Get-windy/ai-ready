@@ -59,7 +59,8 @@ public class SaleExchangeController {
     @GetMapping("/{id:\\d+}")
     @Operation(summary = "获取换货单详情（含明细）")
     public SaleExchange getById(@PathVariable Long id) {
-        SaleExchange exchange = saleExchangeService.getById(id);
+        // 详情走归属校验入口：直连 ID 也不能越过「只看自己单据」的限制
+        SaleExchange exchange = saleExchangeService.getDetail(id);
         if (exchange != null) {
             exchange.setItems(saleExchangeService.getItems(id));
         }
@@ -70,6 +71,8 @@ public class SaleExchangeController {
     @GetMapping("/{id}/items")
     @Operation(summary = "获取换货单明细")
     public List<SaleExchangeItem> getItems(@PathVariable Long id) {
+        // 明细子资源同样属于详情读取：先走归属校验，避免直连 ID 越权
+        saleExchangeService.getDetail(id);
         return saleExchangeService.getItems(id);
     }
 
@@ -79,6 +82,7 @@ public class SaleExchangeController {
     public List<SaleExchangeItem> getItemsByWarehouseType(
             @PathVariable Long id,
             @PathVariable Integer warehouseType) {
+        saleExchangeService.getDetail(id);
         return saleExchangeService.getItemsByWarehouseType(id, warehouseType);
     }
 
@@ -209,6 +213,7 @@ public class SaleExchangeController {
     @GetMapping("/{id}/approval-records")
     @Operation(summary = "获取审批记录")
     public List<ExchangeApprovalRecord> getApprovalRecords(@PathVariable Long id) {
+        saleExchangeService.getDetail(id);
         return saleExchangeService.getApprovalRecords(id);
     }
 

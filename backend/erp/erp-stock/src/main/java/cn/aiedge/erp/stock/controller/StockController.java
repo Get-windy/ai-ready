@@ -36,6 +36,7 @@ public class StockController {
 
     private final StockService stockService;
     private final WarehouseService warehouseService;
+    private final cn.aiedge.base.security.UserDataScopeFilter userDataScopeFilter;
     /**
      * 库存变动流水：这里**只读**。
      * 刻意不注入 {@code IService}——那会顺带给出 save/update/remove 能力，
@@ -47,7 +48,15 @@ public class StockController {
     @SaCheckPermission("stock:view")
     @GetMapping("/warehouses")
     public Result<List<Warehouse>> getWarehouses() {
-        return Result.ok(warehouseService.getWarehouseList());
+        List<Warehouse> list = warehouseService.getWarehouseList();
+        // 仓库数据权限：全站仓库下拉都走这里，配置了 warehouse 维度就只剩被授权的仓库
+        java.util.Set<String> allowed = userDataScopeFilter.allowedIds("warehouse");
+        if (allowed != null) {
+            list = list.stream()
+                    .filter(w -> w.getId() != null && allowed.contains(String.valueOf(w.getId())))
+                    .toList();
+        }
+        return Result.ok(list);
     }
 
     @Operation(summary = "查询库存详情")

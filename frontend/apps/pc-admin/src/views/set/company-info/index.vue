@@ -23,8 +23,9 @@
               :colon="false"
               size="small"
             >
-              <a-tabs
-                v-model:activeKey="activeTab"
+              <PageTabs
+                v-model:active-key="activeTab"
+                :tabs="PAGE_TABS"
                 class="company-tabs"
               >
                 <!-- ═══ Tab① 企业信息 ═══ -->
@@ -492,7 +493,7 @@
                     </a-row>
                   </FormSection>
                 </a-tab-pane>
-              </a-tabs>
+              </PageTabs>
             </a-form>
           </a-spin>
         </div>
@@ -535,6 +536,7 @@ import type { FormInstance, Rule } from 'ant-design-vue/es/form'
 import request from '@/utils/request'
 import ErrorBoundary from '@/components/ErrorBoundary/ErrorBoundary.vue'
 import PageContainer from '@/components/PageContainer/PageContainer.vue'
+import PageTabs from '@/components/PageTabs/PageTabs.vue'
 import FormSection from '@/components/FormSection/index.vue'
 import { emailRule, requiredRule } from '@/utils/formRules'
 import { companyProfileApi, type CompanyProfile } from '@/api/tenant'
@@ -556,6 +558,11 @@ const LEVEL_MAP = new Map<string, string>([
   ['professional', '专业版'],
   ['enterprise', '企业版']
 ])
+
+const PAGE_TABS = [
+  { key: 'company', label: '企业信息' },
+  { key: 'taxpayer', label: '纳税人信息' },
+]
 
 const activeTab = ref('company')
 const loading = ref(false)

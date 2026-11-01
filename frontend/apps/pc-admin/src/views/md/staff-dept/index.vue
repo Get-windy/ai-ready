@@ -10,25 +10,28 @@
         · 数据来源 sys_department（表有 tenant_id，多租户拦截器正常注入）
         · 表单：弹窗内用分区卡片 + 两列栅格（部门是主数据档案，非单据，不用 BillFormPage）
       -->
-      <a-tabs
-        v-model:activeKey="activeTab"
-        class="staff-dept-tabs"
-      >
-        <!-- ═══ 员工列表（原「人力资源 → 员工管理 → 员工列表」整页迁入；唯一可写入口） ═══ -->
-        <a-tab-pane
-          key="staff"
-          tab="员工列表"
-        >
-          <EmployeeList embedded />
-        </a-tab-pane>
+      <!--
+        页签栏统一交给 CategoryListLayout 的 tabs 插槽渲染（其它列表页同款深色居中页签），
+        不再在外层套裸 a-tabs —— 裸 a-tabs 与通用列表页的页签样式不一致，且会多出一层高度容器。
+      -->
+      <!-- ═══ 员工列表（原「人力资源 → 员工管理 → 员工列表」整页迁入；唯一可写入口） ═══ -->
+      <EmployeeList
+        v-if="mountedTabs?.staff"
+        v-show="activeTab === 'staff'"
+        class="staff-dept-pane"
+        embedded
+        :tabs="STAFF_DEPT_TABS"
+        :active-tab="activeTab"
+        @tab-change="handleTabChange"
+      />
 
-        <!-- ═══ 部门信息（原有部门主数据 CRUD，行为不变） ═══ -->
-        <a-tab-pane
-          key="dept"
-          tab="部门信息"
-        >
+      <!-- ═══ 部门信息（原有部门主数据 CRUD，行为不变） ═══ -->
       <CategoryListLayout
-        :tabs="[]"
+        v-show="activeTab === 'dept'"
+        class="staff-dept-pane"
+        :tabs="STAFF_DEPT_TABS"
+        :active-tab="activeTab"
+        @tab-change="handleTabChange"
         :show-category-panel="true"
         category-title="部门"
         :category-editable="false"
@@ -245,8 +248,6 @@
           />
         </template>
       </CategoryListLayout>
-        </a-tab-pane>
-      </a-tabs>
 
       <!-- ═══ 新增 / 修改弹窗（主数据：分区卡片 + 两列栅格） ═══ -->
       <a-modal
@@ -443,7 +444,22 @@ defineOptions({ name: 'MdStaffDept' })
 // 「员工列表」原为「人力资源 → 员工管理 → 员工列表」独立页，整页迁入本 Tab，
 // 成为职员的**唯一可写入口**（新增/修改/停用/合同都在这里）；
 // 「部门信息」保持原有部门主数据 CRUD。默认停在「部门信息」，与原行为一致。
+//
+// 页签栏由 CategoryListLayout 的 tabs 属性渲染（与其它列表页同一套通用组件）。
+// 两个 Tab 各有一个 CategoryListLayout：同一时刻只显示 activeTab 对应的那个，
+// 员工 Tab 首次点击时才挂载（v-if），避免进页面就多打一套员工接口。
+const STAFF_DEPT_TABS = [
+  { key: 'staff', label: '员工列表' },
+  { key: 'dept', label: '部门信息' },
+]
 const activeTab = ref<'staff' | 'dept'>('dept')
+const mountedTabs = reactive({ staff: false, dept: true })
+
+function handleTabChange(key: string) {
+  if (key !== 'staff' && key !== 'dept') return
+  activeTab.value = key
+  mountedTabs[key] = true
+}
 
 // ═══ 状态 ═══
 const loading = ref(false)
@@ -905,13 +921,10 @@ onBeforeUnmount(() => window.removeEventListener('keydown', handleF8Key))
 .table-area { flex: 1; min-height: 0; overflow: hidden; display: flex; flex-direction: column; }
 
 /* ═══ 双 Tab 高度链 ═══
-   PageContainer(full-height) → a-tabs → tab-pane → 内容 必须逐层撑满，
-   否则表格根元素（flex:1）高度会塌陷为 0（本项目踩过的坑）。 */
-.staff-dept-tabs { height: 100%; display: flex; flex-direction: column; }
-.staff-dept-tabs :deep(.ant-tabs-nav) { margin: 0; flex-shrink: 0; }
-.staff-dept-tabs :deep(.ant-tabs-content-holder) { flex: 1; min-height: 0; }
-.staff-dept-tabs :deep(.ant-tabs-content) { height: 100%; }
-.staff-dept-tabs :deep(.ant-tabs-tabpane) { height: 100%; }
+   PageContainer(full-height) → 当前 Tab 的 CategoryListLayout 根节点必须撑满，
+   否则表格根元素（flex:1）高度会塌陷为 0（本项目踩过的坑）。
+   两个 Tab 共用同一套 CategoryListLayout 页签栏，非当前 Tab 用 v-show 隐藏。 */
+.staff-dept-pane { flex: 1; min-height: 0; }
 /* 职员信息 Tab：查询区 + 表格 + 经典分页 的弹性纵向布局 */
 .cell-link { color: var(--brand-500, #2f6bff); cursor: pointer; }
 .cell-link:hover { text-decoration: underline; }

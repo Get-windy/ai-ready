@@ -1,5 +1,7 @@
 package cn.aiedge.erp.sale.preorder.service;
 
+import cn.aiedge.base.security.DocOwnershipGuard;
+import cn.aiedge.base.utils.SecurityUtils;
 import cn.aiedge.erp.sale.preorder.dto.SalePreOrderDetailDTO;
 import cn.aiedge.erp.sale.preorder.entity.SalePreOrder;
 import cn.aiedge.erp.sale.preorder.entity.SalePreOrderItem;
@@ -55,6 +57,55 @@ public class SalePreOrderServiceImpl extends ServiceImpl<SalePreOrderMapper, Sal
     private final SysUserMapper sysUserMapper;
     /** 审计 D1：服务端唯一取价入口；预订货明细单价不再直接吃前端 unitPrice */
     private final cn.aiedge.erp.pricing.service.PricingService pricingService;
+    /** 单据归属权限（默认只看自己经手/无归属的历史单据）。 */
+    private final DocOwnershipGuard docOwnershipGuard;
+
+    /** 草稿状态值（与预订单全表口径一致：0 草稿 / 1 待审批 / 2 已审批 / 3 部分订货 / 4 已订货）。 */
+    private static final int STATUS_DRAFT = 0;
+
+    /**
+     * 单据归属范围（预订单/预订货单）。
+     *
+     * <p>默认只看自己经手/无归属（历史数据）的单据：他人草稿需要
+     * {@code doc:draft:view-others}，他人非草稿需要 {@code doc:view-others}。</p>
+     */
+    private void applyDocOwnershipScope(LambdaQueryWrapper<SalePreOrder> wrapper) {
+        boolean viewOthers = docOwnershipGuard.canViewOthers();
+        boolean viewOthersDraft = docOwnershipGuard.canViewOthersDraft();
+        if (viewOthers && viewOthersDraft) {
+            return;
+        }
+        Long me = SecurityUtils.getCurrentUserId();
+        wrapper.and(w -> {
+            // create_by 为空的历史单据按「无归属」放行，避免权限上线后存量单据全部消失
+            w.isNull(SalePreOrder::getCreateBy);
+            if (me != null) {
+                w.or().eq(SalePreOrder::getCreateBy, me);
+            }
+            if (viewOthersDraft) {
+                w.or().eq(SalePreOrder::getStatus, STATUS_DRAFT);
+            }
+            if (viewOthers) {
+                w.or().ne(SalePreOrder::getStatus, STATUS_DRAFT);
+            }
+        });
+    }
+
+    /**
+     * 导出范围（预订单）：没有 {@code doc:export-others} 时，导出文件只包含
+     * 本人经手或 {@code create_by} 为空的历史单据。
+     *
+     * <p>与查看范围是 AND 关系：查看他人单据的权限不能替代导出授权。</p>
+     */
+    private void applyDocExportScope(LambdaQueryWrapper<SalePreOrder> wrapper) {
+        Long me = SecurityUtils.getCurrentUserId();
+        wrapper.and(w -> {
+            w.isNull(SalePreOrder::getCreateBy);
+            if (me != null) {
+                w.or().eq(SalePreOrder::getCreateBy, me);
+            }
+        });
+    }
 
     @Override
     public Page<SalePreOrder> pageList(String keyword, Long customerId, String customerName,
@@ -67,9 +118,19 @@ public class SalePreOrderServiceImpl extends ServiceImpl<SalePreOrderMapper, Sal
                                        BigDecimal extNum1, BigDecimal extNum2,
                                        String extText1, String extText2, String extText3,
                                        String productAttribute,
-                                       int pageNum, int pageSize) {
+                                       int pageNum, int pageSize, boolean forExport) {
+        // 导出场景：基础导出权是前提，没有 doc:export 时连自己的单据也不允许导出
+        if (forExport && !docOwnershipGuard.canExportBasic()) {
+            throw BusinessException.forbidden("无权导出单据");
+        }
         LambdaQueryWrapper<SalePreOrder> wrapper = new LambdaQueryWrapper<>();
         wrapper.eq(SalePreOrder::getDeleted, 0);
+        // 单据归属：列表与导出（导出复用本方法）统一查看口径
+        applyDocOwnershipScope(wrapper);
+        // 导出场景：无 doc:export-others 时再收紧到本人/无归属，查看权限不放宽导出
+        if (forExport && !docOwnershipGuard.canExportOthers()) {
+            applyDocExportScope(wrapper);
+        }
 
         if (StringUtils.hasText(keyword)) {
             wrapper.and(w -> w.like(SalePreOrder::getOrderNo, keyword)
@@ -126,8 +187,14 @@ public class SalePreOrderServiceImpl extends ServiceImpl<SalePreOrderMapper, Sal
 
         // 调用自定义Mapper的JOIN查询
         // tenant_id 由 MyBatis-Plus TenantLineInnerInterceptor 自动注入
+        boolean viewOthers = docOwnershipGuard.canViewOthers();
+        boolean viewOthersDraft = docOwnershipGuard.canViewOthersDraft();
         IPage<SalePreOrderDetailDTO> result = itemMapper.selectDetailPage(
             page,
+            viewOthers && viewOthersDraft,
+            SecurityUtils.getCurrentUserId(),
+            viewOthers,
+            viewOthersDraft,
             keyword,
             customerId,
             customerName,
@@ -268,6 +335,11 @@ public class SalePreOrderServiceImpl extends ServiceImpl<SalePreOrderMapper, Sal
     public SalePreOrder getDetail(Long id) {
         SalePreOrder order = getById(id);
         if (order == null) return null;
+        // 单据归属：他人草稿需 doc:draft:view-others，他人非草稿需 doc:view-others
+        if (!docOwnershipGuard.canViewDoc(order.getCreateBy(),
+                Integer.valueOf(STATUS_DRAFT).equals(order.getStatus()))) {
+            throw BusinessException.forbidden("无权查看他人的单据");
+        }
         return order;
     }
 
@@ -277,6 +349,10 @@ public class SalePreOrderServiceImpl extends ServiceImpl<SalePreOrderMapper, Sal
         SalePreOrder order = getById(id);
         if (order == null) throw new RuntimeException("预订货单不存在");
         if (order.getStatus() != 0) throw new RuntimeException("只有草稿状态可以提交");
+        // 提交他人草稿等同于修改他人草稿
+        if (!docOwnershipGuard.canEditDraft(order.getCreateBy())) {
+            throw BusinessException.forbidden("无权提交他人的草稿");
+        }
 
         order.setStatus(1);
         order.setSubmitBy(StpUtil.getLoginIdAsLong());
@@ -296,6 +372,10 @@ public class SalePreOrderServiceImpl extends ServiceImpl<SalePreOrderMapper, Sal
         if (!Integer.valueOf(0).equals(order.getStatus())) {
             throw BusinessException.badRequest(
                     "只有草稿状态的预订货单才能删除，当前状态: " + getStatusName(order.getStatus()));
+        }
+        // 删除他人草稿等同于修改他人草稿
+        if (!docOwnershipGuard.canEditDraft(order.getCreateBy())) {
+            throw BusinessException.forbidden("无权删除他人的草稿");
         }
         // 级联软删明细（原 Controller 里手写 itemMapper.delete，此处保留同一行为，加上状态校验）
         LambdaQueryWrapper<SalePreOrderItem> wrapper = new LambdaQueryWrapper<>();
@@ -407,6 +487,10 @@ public class SalePreOrderServiceImpl extends ServiceImpl<SalePreOrderMapper, Sal
         // 2. 检查状态：只有草稿状态(0)可以修改
         if (existingOrder.getStatus() != 0) {
             throw new RuntimeException("只有草稿状态的订单可以修改，当前状态：" + getStatusName(existingOrder.getStatus()));
+        }
+        // 他人草稿：默认不可改，需 doc:draft:edit-others
+        if (!docOwnershipGuard.canEditDraft(existingOrder.getCreateBy())) {
+            throw BusinessException.forbidden("无权修改他人的草稿");
         }
 
         // 3. 验证客户

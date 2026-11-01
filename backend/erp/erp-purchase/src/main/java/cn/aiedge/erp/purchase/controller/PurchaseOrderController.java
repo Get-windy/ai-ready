@@ -1,5 +1,7 @@
 package cn.aiedge.erp.purchase.controller;
 
+import cn.aiedge.base.security.DocOwnershipGuard;
+import cn.aiedge.common.exception.BusinessException;
 import cn.aiedge.common.result.ApiResponse;
 import cn.aiedge.erp.purchase.dto.PurchaseOrderDTO;
 import cn.aiedge.erp.purchase.dto.PurchaseOrderListDTO;
@@ -40,6 +42,8 @@ public class PurchaseOrderController {
 
     private final PurchaseOrderService purchaseOrderService;
     private final PurchaseOrderItemMapper purchaseOrderItemMapper;
+    /** 单据归属权限判定（查看他人草稿/非草稿）。 */
+    private final DocOwnershipGuard docOwnershipGuard;
 
     /**
      * WMS→ERP：收货确认后回写采购订单明细已收数量（累加增量）。
@@ -230,6 +234,15 @@ public class PurchaseOrderController {
     @GetMapping("/{id}/items")
     @SaCheckPermission("purchase:order:detail")
     public ApiResponse<List<PurchaseOrderItem>> getOrderItems(@PathVariable Long id) {
+        // 明细与主详情同口径：他人草稿需 doc:draft:view-others，他人非草稿需 doc:view-others
+        PurchaseOrder order = purchaseOrderService.getById(id);
+        if (order == null) {
+            throw BusinessException.notFound("订单不存在");
+        }
+        if (!docOwnershipGuard.canViewDoc(order.getCreateBy(),
+                order.getStatus() != null && order.getStatus() == 0)) {
+            throw BusinessException.forbidden("无权查看他人的单据");
+        }
         List<PurchaseOrderItem> items = purchaseOrderItemMapper.selectByOrderId(id);
         return ApiResponse.ok(items);
     }

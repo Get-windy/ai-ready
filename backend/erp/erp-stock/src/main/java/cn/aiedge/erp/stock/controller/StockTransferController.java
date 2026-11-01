@@ -1,5 +1,6 @@
 package cn.aiedge.erp.stock.controller;
 
+import cn.aiedge.base.security.UserDataScopeFilter;
 import cn.aiedge.base.vo.Result;
 import cn.aiedge.erp.stock.dto.StockTransferCreateDTO;
 import cn.aiedge.erp.stock.dto.StockTransferItemVO;
@@ -17,6 +18,8 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
+import java.util.Set;
+import java.util.stream.Collectors;
 import cn.dev33.satoken.annotation.SaCheckPermission;
 
 @Slf4j
@@ -27,19 +30,23 @@ import cn.dev33.satoken.annotation.SaCheckPermission;
 public class StockTransferController {
 
     private final StockTransferService transferService;
+    private final UserDataScopeFilter userDataScopeFilter;
 
     @SaCheckPermission("stock:transfer:list")
     @GetMapping("/page")
     @Operation(summary = "分页查询调拨单(按单据)")
     public Result<Page<StockTransfer>> page(@Parameter(description = "查询条件") @ModelAttribute StockTransferQuery query) {
-        return Result.ok(transferService.pageList(query));
+        // 调拨数据权限：只返回调出仓或调入仓在授权范围内的单据；未配置该维度则不限制
+        Set<String> allowed = userDataScopeFilter.allowedIds("transfer");
+        return Result.ok(transferService.pageList(query, allowed));
     }
 
     @SaCheckPermission("stock:transfer:view")
     @GetMapping("/page-detail")
     @Operation(summary = "分页查询调拨明细(按明细)")
     public Result<Page<StockTransferItemVO>> pageDetail(@Parameter(description = "查询条件") @ModelAttribute StockTransferQuery query) {
-        return Result.ok(transferService.pageDetail(query));
+        Set<String> allowed = userDataScopeFilter.allowedIds("transfer");
+        return Result.ok(transferService.pageDetail(query, allowed));
     }
 
     @SaCheckPermission("stock:transfer:list")
@@ -53,14 +60,17 @@ public class StockTransferController {
     @GetMapping("/{id}")
     @Operation(summary = "获取调拨单详情")
     public Result<StockTransfer> getById(@PathVariable Long id) {
-        return Result.ok(transferService.getDetail(id));
+        // 按 ID 读取同样套用调拨仓库数据权限；未配置该维度则不限制
+        Set<String> allowed = userDataScopeFilter.allowedIds("transfer");
+        return Result.ok(transferService.getDetail(id, allowed));
     }
 
     @SaCheckPermission("stock:transfer:list")
     @GetMapping("/{id}/items")
     @Operation(summary = "获取调拨明细")
     public Result<List<StockTransferItem>> getItems(@PathVariable Long id) {
-        return Result.ok(transferService.getItems(id));
+        Set<String> allowed = userDataScopeFilter.allowedIds("transfer");
+        return Result.ok(transferService.getItems(id, allowed));
     }
 
     @SaCheckPermission("stock:transfer:create")
@@ -140,23 +150,40 @@ public class StockTransferController {
     @GetMapping("/export")
     @Operation(summary = "导出调拨单列表")
     public Result<List<StockTransfer>> export(@Parameter(description = "查询条件") @ModelAttribute StockTransferQuery query) {
-        return Result.ok(transferService.exportList(query));
+        Set<String> allowed = userDataScopeFilter.allowedIds("transfer");
+        return Result.ok(transferService.exportList(query, allowed));
     }
 
     @SaCheckPermission("stock:transfer:create")
     @PostMapping("/batch-print")
     @Operation(summary = "批量打印调拨单")
-    public Result<Void> batchPrint(@RequestBody java.util.Map<String, Object> params) {
-        // 打印任务交由打印模块异步处理，此处仅校验单据存在并返回成功
+    public Result<List<Long>> batchPrint(@RequestBody java.util.Map<String, Object> params) {
+        // 打印任务交由打印模块异步处理，此处校验单据存在并按调拨仓库数据权限逐单过滤
         @SuppressWarnings("unchecked")
         List<Number> rawIds = (List<Number>) params.get("ids");
         List<Long> ids = rawIds != null ? rawIds.stream().map(Number::longValue).toList() : List.of();
-        if (!ids.isEmpty()) {
-            List<StockTransfer> docs = transferService.listByIds(ids);
-            if (docs.size() != ids.size()) {
-                return Result.fail("部分调拨单不存在，无法打印");
-            }
+        if (ids.isEmpty()) {
+            return Result.ok("打印任务已提交", List.of());
         }
-        return Result.ok("打印任务已提交", null);
+        List<StockTransfer> docs = transferService.listByIds(ids);
+        if (docs.size() != ids.size()) {
+            return Result.fail("部分调拨单不存在，无法打印");
+        }
+        // 逐单过滤：只把授权范围内的单据交给打印模块，避免用 ID 列表绕过列表权限
+        Set<String> allowed = userDataScopeFilter.allowedIds("transfer");
+        Set<Long> authorizedIds = docs.stream()
+                .filter(doc -> transferService.isTransferInScope(doc, allowed))
+                .map(StockTransfer::getId)
+                .collect(Collectors.toSet());
+        List<Long> printableIds = ids.stream().filter(authorizedIds::contains).toList();
+        if (printableIds.isEmpty()) {
+            // 全部无权限：返回空列表并明确提示，不提交打印任务
+            return Result.ok("所选调拨单均无访问权限，未提交打印任务", List.of());
+        }
+        if (printableIds.size() < ids.size()) {
+            return Result.ok("打印任务已提交，已过滤无权限单据 "
+                    + (ids.size() - printableIds.size()) + " 张", printableIds);
+        }
+        return Result.ok("打印任务已提交", printableIds);
     }
 }

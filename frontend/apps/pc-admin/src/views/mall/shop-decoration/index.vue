@@ -21,11 +21,12 @@
         ⚠️ 未实测/未实现项：见文件末尾 GAP 注释 + 开发文档「剩余缺口」
       -->
       <div class="decoration-layout">
-        <a-tabs
+        <PageTabs
           v-model:active-key="activeTab"
+          :tabs="PAGE_TABS"
           class="decoration-tabs"
         >
-          <template #rightExtra>
+          <template #extra>
             <span class="tab-hint">全部设置修改后需点击各 Tab 底部「保存」生效</span>
           </template>
 
@@ -522,7 +523,7 @@
               </a-space>
             </div>
           </a-tab-pane>
-        </a-tabs>
+        </PageTabs>
 
         <!-- 新增模板弹窗（真实接口：POST /erp/mall/admin/decoration，scope=HOME） -->
         <a-modal
@@ -680,6 +681,7 @@ import type { Rule } from 'ant-design-vue/es/form'
 import { PlusOutlined, ReloadOutlined, CheckCircleFilled } from '@ant-design/icons-vue'
 import ErrorBoundary from '@/components/ErrorBoundary/ErrorBoundary.vue'
 import PageContainer from '@/components/PageContainer/PageContainer.vue'
+import PageTabs from '@/components/PageTabs/PageTabs.vue'
 import {
   shopBannerApi, shopConfigApi, shopTemplateApi, shopDecorationApi, mallProductApi,
   bitToBool, boolToBit,
@@ -722,6 +724,13 @@ const INDUSTRY_TEMPLATES = [
 const SCOPE_HOME: ShopDecorationScope = 'HOME'
 /** 商品详情装修对应的装修范围 */
 const SCOPE_PRODUCT_DETAIL: ShopDecorationScope = 'PRODUCT_DETAIL'
+
+const PAGE_TABS = [
+  { key: 'style', label: '风格选择' },
+  { key: 'template', label: '装修模板' },
+  { key: 'category', label: '分类页装修' },
+  { key: 'detail', label: '商品详情' },
+]
 
 const activeTab = ref('style')
 const templateSubTab = ref('mine')

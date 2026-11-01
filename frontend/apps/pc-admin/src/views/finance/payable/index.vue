@@ -110,7 +110,10 @@
           </div>
         </div>
 
-        <a-tabs v-model:active-key="activeTab">
+        <PageTabs
+          v-model:active-key="activeTab"
+          :tabs="PAGE_TABS"
+        >
           <!-- 列表标签 -->
           <a-tab-pane
             key="list"
@@ -242,7 +245,7 @@
               style="height: 400px"
             />
           </a-tab-pane>
-        </a-tabs>
+        </PageTabs>
 
         <!-- 核销弹窗 -->
         <FullScreenDetail
@@ -383,8 +386,14 @@ import * as echarts from 'echarts'
 import BillTableList from '@/components/BillTableList/BillTableList.vue'
 import { useRowDblclick } from '@/composables/useRowDblclick'
 import PageContainer from '@/components/PageContainer/PageContainer.vue'
+import PageTabs from '@/components/PageTabs/PageTabs.vue'
 import FullScreenDetail from '@/components/FullScreenDetail/FullScreenDetail.vue'
 import { payableApi } from '@/api/finance'
+
+const PAGE_TABS = [
+  { key: 'list', label: '应付列表' },
+  { key: 'aging', label: '账龄分析' }
+]
 
 const debounceMap = new Map<string, number>()
 function debounceClick(key: string, fn: () => void, delay = 300) {

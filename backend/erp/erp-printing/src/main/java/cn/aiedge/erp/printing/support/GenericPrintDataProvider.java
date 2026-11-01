@@ -65,6 +65,13 @@ public class GenericPrintDataProvider implements PrintDataProvider {
         }
         Map<String, Object> data = new LinkedHashMap<>(toMap(doc));
 
+        // 统一取数点做一次归属/草稿校验：所有登记到本装配器的单据类型都走这里，
+        // 不通过直接 403，避免把他人单据的明细也读出来。createBy 取实体上的同名属性；
+        // 草稿按 status 判定（0/DRAFT），草稿打印额外要求 print:draft。
+        PrintDocumentOwnership.assertCanPrint(pageCode,
+                PrintDocumentOwnership.createByOf(data),
+                PrintDocumentOwnership.isDraftStatus(data.get("status")));
+
         List<Map<String, Object>> rows = new ArrayList<>();
         if (itemMapper != null && itemFkColumn != null && !itemFkColumn.isBlank()) {
             QueryWrapper<Object> query = new QueryWrapper<>();
@@ -84,6 +91,19 @@ public class GenericPrintDataProvider implements PrintDataProvider {
         }
         data.put("items", rows);
         return data;
+    }
+
+    /**
+     * 只读主表的 createBy，供「页面自带打印数据、不经过 load」的链路打印做归属校验。
+     * 只查单据头，不查明细。
+     */
+    @Override
+    public Long ownerId(Long documentId) {
+        Object doc = docMapper.selectById(documentId);
+        if (doc == null) {
+            return null;
+        }
+        return PrintDocumentOwnership.createByOf(toMap(doc));
     }
 
     @Override

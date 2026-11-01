@@ -172,6 +172,44 @@ public class UserDataScopeServiceImpl implements UserDataScopeService {
                 sql += likeClause(kw, args, "t.grade_name", "t.grade_code");
                 sql += " ORDER BY t.sort_order NULLS LAST, t.id";
                 break;
+            case "region":
+                sql = "SELECT t.id AS id, t.region_name AS name, t.region_code AS code,"
+                        + " t.parent_id AS \"categoryId\", p.region_name AS \"categoryName\""
+                        + " FROM erp_customer_region t"
+                        + " LEFT JOIN erp_customer_region p ON p.id = t.parent_id AND p.deleted = 0"
+                        + " WHERE t.deleted = 0 AND t.tenant_id = ?";
+                sql += likeClause(kw, args, "t.region_name", "t.region_code");
+                sql += " ORDER BY t.sort_order NULLS LAST, t.id";
+                break;
+            case "employee":
+                sql = "SELECT t.id AS id, t.employee_name AS name, t.employee_no AS code,"
+                        + " t.dept_id AS \"categoryId\", d.dept_name AS \"categoryName\""
+                        + " FROM hr_employee t"
+                        + " LEFT JOIN sys_department d ON d.id = t.dept_id AND d.deleted = 0"
+                        + " WHERE t.deleted = 0 AND t.tenant_id = ?";
+                sql += likeClause(kw, args, "t.employee_name", "t.employee_no");
+                sql += " ORDER BY t.employee_no, t.id";
+                break;
+            case "customer":
+            case "supplier":
+            case "logistics":
+            case "other": {
+                // biz_party.party_type：1=客户 2=供应商 3=物流 4=其他（与 MdCustomerController 同口径）
+                int partyType = switch (scopeKey) {
+                    case "customer" -> 1;
+                    case "supplier" -> 2;
+                    case "logistics" -> 3;
+                    default -> 4;
+                };
+                sql = "SELECT t.id AS id, t.party_name AS name, t.party_code AS code,"
+                        + " t.category_id AS \"categoryId\", c.category_name AS \"categoryName\""
+                        + " FROM biz_party t"
+                        + " LEFT JOIN biz_party_category c ON c.id = t.category_id AND c.deleted = 0"
+                        + " WHERE t.deleted = 0 AND t.tenant_id = ? AND t.party_type = " + partyType;
+                sql += likeClause(kw, args, "t.party_name", "t.party_code");
+                sql += " ORDER BY t.party_code, t.id";
+                break;
+            }
             default:
                 return List.of();
         }

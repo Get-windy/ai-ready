@@ -32,7 +32,7 @@ public interface SysUserMapper extends BaseMapper<SysUser> {
      * 而 {@code sys_user} 的行仍挂着用户的主租户 ⇒ 普通查询会被租户拦截器收敛掉、
      * 返回 null，导致上下文按「无部门」降级。部门归属是用户属性，本就不该随会话租户变。</p>
      */
-    @InterceptorIgnore(tenantLine = "true")
+    @InterceptorIgnore(tenantLine = "true", dataPermission = "true")
     @Select("SELECT dept_id FROM sys_user WHERE id = #{userId} AND deleted = 0")
     Long selectDeptIdIgnoreTenant(@Param("userId") Long userId);
 
@@ -42,7 +42,7 @@ public interface SysUserMapper extends BaseMapper<SysUser> {
      * <p>用途：AI 能力清单校验。登录 ID 来自已认证 Token，用户属性（如 ai_enabled）
      * 不应因会话租户上下文缺失/不一致而被过滤成 null，否则会误报“不是 AI 操作员”。</p>
      */
-    @InterceptorIgnore(tenantLine = "true")
+    @InterceptorIgnore(tenantLine = "true", dataPermission = "true")
     @Select("SELECT * FROM sys_user WHERE id = #{userId} AND deleted = 0")
     SysUser selectByIdIgnoreTenant(@Param("userId") Long userId);
 

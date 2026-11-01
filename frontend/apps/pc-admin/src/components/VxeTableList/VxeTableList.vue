@@ -274,7 +274,7 @@
           <span v-if="row.__empty_row" />
           <span
             v-else
-            v-html="col.formatter({ cellValue: row[col.field], row, $rowIndex, column })"
+            v-html="formatCellValue(col, row, column, $rowIndex)"
           />
         </template>
         <!-- 赠品列：只读复选框。放在 slot/数值/formatter 之后 ——
@@ -386,6 +386,7 @@ import {
 } from '@ant-design/icons-vue'
 import type { VxeTableInstance, VxeTablePropTypes } from 'vxe-table'
 import StandardPagination from '@/components/Pagination/Pagination.vue'
+import { isMaskedValue } from '@/utils/money'
 
 // ── 防抖工具 ──────────────────────────────────────────
 const debounceMap = new Map<string, number>()
@@ -531,9 +532,11 @@ const vxeColumns = computed<VxeColumnDef[]>(() => {
       treeNode: col.treeNode || undefined,
     }
 
-    // 如果列定义中有 formatter 函数，使用它
+    // 如果列定义中有 formatter 函数，使用它（遮蔽码直接放行，见 formatCellValue 的说明）
     if (col.formatter && typeof col.formatter === 'function') {
-      vxeCol.formatter = ({ cellValue, row }: any) => col.formatter({ cellValue, row })
+      vxeCol.formatter = ({ cellValue, row }: any) => isMaskedValue(cellValue)
+        ? String(cellValue)
+        : col.formatter({ cellValue, row })
     }
 
     // 数据勾选列（type:'checkbox' 且不是行选择列）→ 只读复选框
@@ -633,6 +636,18 @@ const tableData = computed(() => {
   return deduped
 })
 
+// ========== 单元格格式化 ==========
+/**
+ * 调用列自带的 formatter 渲染单元格。
+ * 字段级权限遮蔽码（"**"）原样返回：页面 formatter 往往做 Number()/toFixed(),
+ * 交给它们会把 "**" 变成 NaN / 0.00 / 空，等于把「无权限」显示成「无数据」。
+ */
+function formatCellValue(col: any, row: any, column: any, rowIndex: number): string {
+  const cellValue = row?.[col.field]
+  if (isMaskedValue(cellValue)) return String(cellValue)
+  return col.formatter({ cellValue, row, $rowIndex: rowIndex, column })
+}
+
 // ========== 汇总行 ==========
 const footerMethod = computed<VxeTablePropTypes.FooterMethod>(() => {
   if (!props.showSummary || !props.summaryData?.length) return undefined
@@ -651,7 +666,10 @@ const footerMethod = computed<VxeTablePropTypes.FooterMethod>(() => {
         const summaryItem = props.summaryData?.find((s: any) => s.label === col.title)
         if (summaryItem) {
           if (summaryItem.type === 'currency') {
-            row.push(`¥${Number(summaryItem.value).toFixed(2)}`)
+            // 遮蔽码不能经过 Number().toFixed()，否则合计行显示「¥NaN」
+            row.push(isMaskedValue(summaryItem.value)
+              ? String(summaryItem.value)
+              : `¥${Number(summaryItem.value).toFixed(2)}`)
           } else {
             row.push(summaryItem.value)
           }

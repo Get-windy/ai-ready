@@ -1,6 +1,7 @@
 package cn.aiedge.erp.purchase.print;
 
 import cn.aiedge.erp.printing.spi.PrintDataProvider;
+import cn.aiedge.erp.printing.support.PrintDocumentOwnership;
 import cn.aiedge.erp.purchase.purchasereturn.entity.PurchaseReturn;
 import cn.aiedge.erp.purchase.purchasereturn.entity.PurchaseReturnItem;
 import cn.aiedge.erp.purchase.purchasereturn.mapper.PurchaseReturnItemMapper;
@@ -45,6 +46,20 @@ public class PurchaseReturnPrintDataProvider implements PrintDataProvider {
         if (doc == null) {
             return null;
         }
+        // 单据归属 + 草稿打印校验：他人单据需 print:others，草稿单需 print:draft；不通过抛 403
+        PrintDocumentOwnership.assertCanPrint(PAGE_CODE, doc.getCreateBy(),
+                PrintDocumentOwnership.isDraftStatus(doc.getStatus()));
+        return assemble(doc);
+    }
+
+    /**
+     * 组装打印数据包（不做归属校验）。
+     *
+     * <p>采样单独走这里：设计器字段清单只取字段结构，样例单据可能属于他人，
+     * 不能因为「没有打印他人单据权限」就让整个字段清单 403。</p>
+     */
+    private Map<String, Object> assemble(PurchaseReturn doc) {
+        Long documentId = doc.getId();
         List<PurchaseReturnItem> items = itemMapper.selectByReturnId(documentId);
         if (items == null) {
             items = List.of();
@@ -63,6 +78,8 @@ public class PurchaseReturnPrintDataProvider implements PrintDataProvider {
         data.put("reason", doc.getReason());
         data.put("createByName", doc.getCreateByName());
         data.put("createTime", doc.getCreateTime());
+        // 归属人字段与实体一致（createBy），供模板与后续权限判定使用
+        data.put("createBy", doc.getCreateBy());
         data.put("applicantName", doc.getApplicantName());
         data.put("applyTime", doc.getApplyTime());
         data.put("approvedTime", doc.getApprovedTime());
@@ -148,11 +165,11 @@ public class PurchaseReturnPrintDataProvider implements PrintDataProvider {
     }
 
     /**
-     * 采样一份打印数据，供模板设计器列出该页面可引用的字段名与类型。
+     * 给模板设计器采样字段结构：取一条真实采购退货单，复用 {@link #assemble(PurchaseReturn)} 的装配逻辑。
      *
-     * <p>任取库里一条采购退货单，拿到主键后走与真实打印完全相同的 {@link #load(Long)}，
-     * 保证设计器字段与实际上纸字段一致。空库或采样失败返回 null
-     * （上层显示「暂无字段清单」），不抛异常。</p>
+     * <p>不另写字段拼装，字段名/类型直接来自真实打印数据包，设计器字段与实际打印一致。
+     * <b>刻意不走 {@link #load(Long)}</b>：样例单据可能属于他人，归属校验不应拦住字段清单。
+     * 只取字段名与类型，值不下发。空库或采样失败返回 null（上层显示「暂无字段清单」）。</p>
      */
     @Override
     public Map<String, Object> sample() {
@@ -162,7 +179,7 @@ public class PurchaseReturnPrintDataProvider implements PrintDataProvider {
             if (docs == null || docs.isEmpty()) {
                 return null;
             }
-            return load(docs.get(0).getId());
+            return assemble(docs.get(0));
         } catch (Exception e) {
             return null;
         }

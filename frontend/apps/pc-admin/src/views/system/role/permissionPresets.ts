@@ -90,6 +90,48 @@ export const PRICE_SENSITIVE_GROUPS: PricePresetGroup[] = [
     ],
   },
   {
+    key: 'doc-ownership',
+    label: '单据归属（他人的单据）',
+    hint: '默认只能看/改/打印/导出自己经手的单据；这里放开到他人单据，按动作单独授权',
+    items: [
+      {
+        code: 'doc:draft:view-others',
+        label: '查看他人草稿',
+        hint: '看到别人还没提交的草稿单',
+      },
+      {
+        code: 'doc:draft:edit-others',
+        label: '修改他人草稿',
+        hint: '修改/删除/提交别人还没提交的草稿单',
+      },
+      {
+        code: 'doc:view-others',
+        label: '查看他人单据',
+        hint: '查看别人已提交/已审核的单据',
+      },
+      {
+        code: 'print:format:view',
+        label: '单据打印（基础）',
+        hint: '打印自己经手的单据也必须具备；不勾则完全不能打印',
+      },
+      {
+        code: 'print:others',
+        label: '打印他人单据',
+        hint: '在基础打印权之上，允许打印别人的单据',
+      },
+      {
+        code: 'doc:export',
+        label: '单据导出（基础）',
+        hint: '导出自己经手的单据也必须具备；不勾则完全不能导出',
+      },
+      {
+        code: 'doc:export-others',
+        label: '导出他人单据',
+        hint: '在基础导出权之上，允许导出别人的单据',
+      },
+    ],
+  },
+  {
     key: 'doc-action',
     label: '单据敏感动作',
     hint: '不是增删改查的开关型权限，单个动作单独授权',
@@ -105,14 +147,9 @@ export const PRICE_SENSITIVE_GROUPS: PricePresetGroup[] = [
         hint: '作废单据',
       },
       {
-        code: 'doc:draft:view-others',
-        label: '他人草稿查看',
-        hint: '看到别人还没提交的草稿单',
-      },
-      {
         code: 'print:draft',
         label: '草稿单打印',
-        hint: '打印尚未审核的草稿单据',
+        hint: '打印尚未审核的草稿单据（在基础打印权之上额外需要）',
       },
     ],
   },

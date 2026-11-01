@@ -1,6 +1,7 @@
 package cn.aiedge.erp.sale.print;
 
 import cn.aiedge.erp.printing.spi.PrintDataProvider;
+import cn.aiedge.erp.printing.support.PrintDocumentOwnership;
 import cn.aiedge.erp.sale.saleexchange.entity.SaleExchange;
 import cn.aiedge.erp.sale.saleexchange.entity.SaleExchangeItem;
 import cn.aiedge.erp.sale.saleexchange.mapper.SaleExchangeItemMapper;
@@ -60,9 +61,22 @@ public class SaleExchangePrintDataProvider implements PrintDataProvider {
         if (doc == null) {
             return null;
         }
+        // 单据归属 + 草稿打印校验：取到单头后、查明细前拦截，避免读出他人单据
+        PrintDocumentOwnership.assertCanPrint(PAGE_CODE, doc.getCreateBy(),
+                PrintDocumentOwnership.isDraftStatus(doc.getStatus()));
+        return assemble(doc);
+    }
+
+    /**
+     * 组装打印数据包（不做归属校验）。
+     *
+     * <p>采样单独走这里：设计器字段清单只取字段结构，样例单据可能属于他人，
+     * 不能因为「没有打印他人单据权限」就让整个字段清单 403。</p>
+     */
+    private Map<String, Object> assemble(SaleExchange doc) {
         List<SaleExchangeItem> items = itemMapper.selectList(
                 new LambdaQueryWrapper<SaleExchangeItem>()
-                        .eq(SaleExchangeItem::getExchangeId, documentId));
+                        .eq(SaleExchangeItem::getExchangeId, doc.getId()));
         if (items == null) {
             items = List.of();
         }
@@ -76,6 +90,8 @@ public class SaleExchangePrintDataProvider implements PrintDataProvider {
         data.put("exchangeNo", doc.getExchangeNo());
         data.put("exchangeDate", doc.getExchangeDate());
         data.put("status", doc.getStatus());
+        // 归属人（实体 createBy），供打印链路后续做归属判定
+        data.put("createBy", doc.getCreateBy());
         data.put("salesType", doc.getSalesType());
         data.put("settleStatus", doc.getSettleStatus());
         data.put("summary", doc.getSummary());
@@ -145,7 +161,7 @@ public class SaleExchangePrintDataProvider implements PrintDataProvider {
     }
 
     /**
-     * 给模板设计器采样字段结构：取一条真实换货单，原样走一遍 {@link #load(Long)}。
+     * 给模板设计器采样字段结构：取一条真实换货单，复用 {@link #assemble(SaleExchange)} 的装配逻辑。
      *
      * <p>不另写字段拼装，字段名/类型直接来自真实打印数据包，
      * 设计器下拉才能和实际打印（含派生的 warehouseTypeName、行号 lineNo）一致。
@@ -164,7 +180,7 @@ public class SaleExchangePrintDataProvider implements PrintDataProvider {
         if (docs.isEmpty()) {
             return null;
         }
-        return load(docs.get(0).getId());
+        return assemble(docs.get(0));
     }
 
     @Override

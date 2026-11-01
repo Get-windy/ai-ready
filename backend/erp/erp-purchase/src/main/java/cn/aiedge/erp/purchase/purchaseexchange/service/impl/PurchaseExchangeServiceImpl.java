@@ -1,6 +1,8 @@
 package cn.aiedge.erp.purchase.purchaseexchange.service.impl;
 
 import cn.aiedge.base.config.MyBatisPlusConfig;
+import cn.aiedge.base.security.DocOwnershipGuard;
+import cn.aiedge.base.utils.SecurityUtils;
 import cn.aiedge.common.exception.BusinessException;
 import cn.aiedge.common.event.InventoryChangeEvent;
 import cn.aiedge.erp.batchsn.service.ProductFeatureValidator;
@@ -39,6 +41,10 @@ public class PurchaseExchangeServiceImpl extends ServiceImpl<PurchaseExchangeMap
     @Autowired
     private ExchangeApprovalRecordMapper exchangeApprovalRecordMapper;
 
+    /** 单据归属权限判定（查看/修改他人草稿等）。 */
+    @Autowired
+    private DocOwnershipGuard docOwnershipGuard;
+
     /**
      * 换货完成要双向过账库存：换出发扣减、换入发增加，都走 `InventoryChangeEvent` 这一条唯一入口
      * （与采购入库同一条）；具体落到 WMS 库位账还是 ERP 账由模块门分流。
@@ -50,13 +56,66 @@ public class PurchaseExchangeServiceImpl extends ServiceImpl<PurchaseExchangeMap
     @Autowired
     private ProductFeatureValidator productFeatureValidator;
 
+    /**
+     * 导出归属范围（采购换货单，归属字段为 created_by）。
+     *
+     * <p>导出比查看更敏感：没有 {@code doc:export-others} 时，导出结果只保留
+     * 「无归属（created_by 为空）或本人」的单据 —— 即使具备
+     * {@code doc:view-others} / {@code doc:draft:view-others} 也不放宽。
+     * 具备导出他人权限时沿用查看范围，不额外放宽到「看都看不到」的单据。</p>
+     */
+    private void applyDocExportScope(LambdaQueryWrapper<PurchaseExchange> wrapper) {
+        if (!docOwnershipGuard.canExportOthers()) {
+            Long me = SecurityUtils.getCurrentUserId();
+            wrapper.and(w -> {
+                // created_by 为空的历史单据按「无归属」放行
+                w.isNull(PurchaseExchange::getCreatedBy);
+                if (me != null) {
+                    w.or().eq(PurchaseExchange::getCreatedBy, me);
+                }
+            });
+            return;
+        }
+        applyDocOwnershipScope(wrapper);
+    }
+
     @Override
     public Page<PurchaseExchange> pageList(String keyword, Long supplierId, Integer status, Integer exchangeType,
                                            String startDate, String endDate, int pageNum, int pageSize) {
         LambdaQueryWrapper<PurchaseExchange> wrapper = new LambdaQueryWrapper<>();
         applyBaseFilters(wrapper, keyword, supplierId, status, exchangeType, startDate, endDate);
+        applyDocOwnershipScope(wrapper);
         wrapper.orderByDesc(PurchaseExchange::getCreateTime).orderByDesc(PurchaseExchange::getId);
         return this.page(new Page<>(pageNum, pageSize), wrapper);
+    }
+
+    /**
+     * 单据归属范围（采购换货单，归属字段为 created_by）。
+     *
+     * <p>默认只看自己经手/无归属（历史数据）的单据：他人草稿需要
+     * {@code doc:draft:view-others}，他人非草稿需要 {@code doc:view-others}。
+     * 两种权限都具备时不追加任何条件。</p>
+     */
+    private void applyDocOwnershipScope(LambdaQueryWrapper<PurchaseExchange> wrapper) {
+        boolean viewOthers = docOwnershipGuard.canViewOthers();
+        boolean viewOthersDraft = docOwnershipGuard.canViewOthersDraft();
+        if (viewOthers && viewOthersDraft) {
+            return;
+        }
+        Long me = SecurityUtils.getCurrentUserId();
+        wrapper.and(w -> {
+            // created_by 为空的历史单据按「无归属」放行，避免权限上线后存量单据全部消失
+            w.isNull(PurchaseExchange::getCreatedBy);
+            if (me != null) {
+                w.or().eq(PurchaseExchange::getCreatedBy, me);
+            }
+            if (viewOthersDraft) {
+                w.or().eq(PurchaseExchange::getStatus, 0);
+            }
+            if (viewOthers) {
+                w.or().ne(PurchaseExchange::getStatus, 0);
+            }
+        });
     }
 
     @Override
@@ -108,6 +167,7 @@ public class PurchaseExchangeServiceImpl extends ServiceImpl<PurchaseExchangeMap
                 .eq(exchangeType != null, PurchaseExchange::getExchangeType, exchangeType);
 
         applyDateRange(wrapper, startDate, endDate);
+        applyDocOwnershipScope(wrapper);
         wrapper.orderByDesc(PurchaseExchange::getCreateTime).orderByDesc(PurchaseExchange::getId);
         return this.page(new Page<>(pageNum, pageSize), wrapper);
     }
@@ -157,8 +217,14 @@ public class PurchaseExchangeServiceImpl extends ServiceImpl<PurchaseExchangeMap
     @Override
     public List<PurchaseExchange> exportList(String keyword, Long supplierId, Integer status, Integer exchangeType,
                                              String startDate, String endDate) {
+        // 基础导出权：没有 doc:export 连自己的单据也不能导出
+        if (!docOwnershipGuard.canExportBasic()) {
+            throw BusinessException.forbidden("无权导出单据");
+        }
         LambdaQueryWrapper<PurchaseExchange> wrapper = new LambdaQueryWrapper<>();
         applyBaseFilters(wrapper, keyword, supplierId, status, exchangeType, startDate, endDate);
+        // 导出单独授权：无 doc:export-others 时只导出本人/无归属单据
+        applyDocExportScope(wrapper);
         // 无范围条件时全表导出：先 count 拦住超限，避免整表读进内存（阈值 50000，与全站 export 口径一致）
         long exportCount = count(wrapper);
         cn.aiedge.common.utils.BatchIds.requireInLimit(exportCount > Integer.MAX_VALUE ? Integer.MAX_VALUE : (int) exportCount);
@@ -221,6 +287,10 @@ public class PurchaseExchangeServiceImpl extends ServiceImpl<PurchaseExchangeMap
         if (existing.getStatus() != 0) {
             throw BusinessException.badRequest("只有草稿状态的换货单可以修改");
         }
+        // 他人草稿：默认不可改，需 doc:draft:edit-others
+        if (!docOwnershipGuard.canEditDraft(existing.getCreatedBy())) {
+            throw BusinessException.forbidden("无权修改他人的草稿");
+        }
 
         exchange.setId(id);
         // 保持原租户；兜底也走会话租户而非写死 1
@@ -268,6 +338,10 @@ public class PurchaseExchangeServiceImpl extends ServiceImpl<PurchaseExchangeMap
         }
         if (exchange.getStatus() != 0) {
             throw BusinessException.badRequest("只有草稿状态的换货单可以提交审批");
+        }
+        // 提交他人草稿等同于修改他人草稿
+        if (!docOwnershipGuard.canEditDraft(exchange.getCreatedBy())) {
+            throw BusinessException.forbidden("无权提交他人的草稿");
         }
 
         exchange.setStatus(1);
@@ -456,6 +530,10 @@ public class PurchaseExchangeServiceImpl extends ServiceImpl<PurchaseExchangeMap
         if (!Integer.valueOf(0).equals(exchange.getStatus())) {
             throw BusinessException.badRequest(
                     "只有草稿状态的换货单才能删除，当前状态: " + statusDesc(exchange.getStatus()));
+        }
+        // 删除他人草稿等同于修改他人草稿
+        if (!docOwnershipGuard.canEditDraft(exchange.getCreatedBy())) {
+            throw BusinessException.forbidden("无权删除他人的草稿");
         }
         // 级联软删明细（草稿态不会有审批记录，审批记录无需处理）
         purchaseExchangeItemMapper.delete(new LambdaQueryWrapper<PurchaseExchangeItem>()

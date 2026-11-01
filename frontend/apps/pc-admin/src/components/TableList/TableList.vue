@@ -403,7 +403,9 @@
         <!-- 金额列 -->
         <template v-else-if="(column as any).type === 'currency'">
           <span class="currency-value">
-            ¥{{ formatNumber(record[(column as any).dataIndex], 'currency') }}
+            <!-- 字段级权限遮蔽码原样显示，不加 ¥ 前缀（否则看起来像金额为 "**"） -->
+            <template v-if="isMaskedValue(record[(column as any).dataIndex])">{{ record[(column as any).dataIndex] }}</template>
+            <template v-else>¥{{ formatNumber(record[(column as any).dataIndex], 'currency') }}</template>
           </span>
         </template>
         <!-- 数字列 -->
@@ -544,6 +546,7 @@ import {
 } from '@ant-design/icons-vue'
 import dayjs from 'dayjs'
 import { saveColumnConfig, loadColumnConfig, type ColumnConfig } from '@/utils/columnStorage'
+import { isMaskedValue } from '@/utils/money'
 
 // ========== 类型定义 ==========
 
@@ -1152,6 +1155,7 @@ function getSummaryCellClass(col: any): string {
 function getSummaryCellValue(col: any): string {
   // 列级别的 summaryValue 优先
   if (col.summaryValue !== undefined && col.summaryValue !== null) {
+    if (isMaskedValue(col.summaryValue)) return String(col.summaryValue)
     if (col.summaryType === 'currency') return `¥${Number(col.summaryValue).toFixed(2)}`
     if (col.summaryType === 'number') return Number(col.summaryValue).toLocaleString()
     return String(col.summaryValue)
@@ -1206,6 +1210,8 @@ function formatDate(value: string | number | Date, format = 'YYYY-MM-DD HH:mm:ss
 }
 
 function formatNumber(value: any, format?: string): string {
+  // 字段级权限遮蔽码原样返回：不能走 Number()/toFixed()，否则变成 NaN / 0.00
+  if (isMaskedValue(value)) return String(value)
   if (value === undefined || value === null) return '-'
   const num = Number(value)
   if (isNaN(num)) return String(value)
@@ -1216,6 +1222,7 @@ function formatNumber(value: any, format?: string): string {
 }
 
 function formatSummaryValue(s: SummaryItem): string {
+  if (isMaskedValue(s.value)) return String(s.value)
   if (typeof s.value === 'number') {
     if (s.type === 'currency') return `¥${s.value.toFixed(2)}`
     return s.value.toLocaleString()

@@ -1,6 +1,8 @@
 package cn.aiedge.erp.purchase.purchasereturn.controller;
 
 import cn.aiedge.base.config.MyBatisPlusConfig;
+import cn.aiedge.base.security.DocOwnershipGuard;
+import cn.aiedge.common.exception.BusinessException;
 import cn.aiedge.common.result.ApiResponse;
 import cn.aiedge.erp.purchase.purchasereturn.dto.PurchaseReturnDTO;
 import cn.aiedge.erp.purchase.purchasereturn.dto.PurchaseReturnItemDTO;
@@ -36,6 +38,8 @@ public class PurchaseReturnController {
 
     private final PurchaseReturnService purchaseReturnService;
     private final PurchaseReturnMapper purchaseReturnMapper;
+    /** 单据归属权限判定（查看他人草稿/非草稿）。 */
+    private final DocOwnershipGuard docOwnershipGuard;
 
     @SaCheckPermission("purchase:return:list")
     @GetMapping("/page")
@@ -74,6 +78,11 @@ public class PurchaseReturnController {
         if (ret == null) {
             throw new RuntimeException("退货单不存在");
         }
+        // 单据归属：他人草稿需 doc:draft:view-others，他人非草稿需 doc:view-others
+        if (!docOwnershipGuard.canViewDoc(ret.getCreateBy(),
+                ReturnStatus.DRAFT.getCode().equals(ret.getStatus()))) {
+            throw BusinessException.forbidden("无权查看他人的单据");
+        }
         PurchaseReturnVO vo = convertToVO(ret);
         vo.setItems(purchaseReturnService.getItems(id));
         return vo;
@@ -83,6 +92,15 @@ public class PurchaseReturnController {
     @GetMapping("/{id}/items")
     @Operation(summary = "获取退货明细")
     public List<PurchaseReturnItem> getItems(@PathVariable Long id) {
+        // 明细与主详情同口径
+        PurchaseReturn ret = purchaseReturnService.getById(id);
+        if (ret == null) {
+            throw BusinessException.notFound("退货单不存在");
+        }
+        if (!docOwnershipGuard.canViewDoc(ret.getCreateBy(),
+                ReturnStatus.DRAFT.getCode().equals(ret.getStatus()))) {
+            throw BusinessException.forbidden("无权查看他人的单据");
+        }
         return purchaseReturnService.getItems(id);
     }
 

@@ -11,6 +11,7 @@ import cn.aiedge.erp.printing.service.PrintConfigService;
 import cn.aiedge.erp.printing.service.ScreenshotService;
 import cn.aiedge.erp.printing.spi.PrintDataProviderRegistry;
 import cn.aiedge.erp.printing.support.PrintBehaviorApplier;
+import cn.aiedge.erp.printing.support.PrintDocumentOwnership;
 import cn.hutool.core.util.IdUtil;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -76,7 +77,12 @@ public class ChainExecutorServiceImpl implements ChainExecutorService {
         try {
             Map<String, Object> data = request.getDataJson();
             if (data == null || data.isEmpty()) {
+                // 服务端取数：通用装配器在 load 内已做归属校验
                 data = loadDataFromProvider(request);
+            } else {
+                // 页面自带数据时不会走装配器取数，但归属校验不能省 —— 否则拿他人单据 id
+                // 配自造数据就能提交打印任务。只认主表的 create_by，不信页面传来的字段。
+                assertDocumentOwnership(request);
             }
             // 打印设置（小数位 / 打印内容）在服务端统一生效；
             // 对已加工过的数据是幂等的（格式化后再格式化结果不变，批次文本按行重算）
@@ -331,6 +337,23 @@ public class ChainExecutorServiceImpl implements ChainExecutorService {
             throw BusinessException.notFound("单据不存在或没有可打印内容：" + pageCode + " #" + documentId);
         }
         return data;
+    }
+
+    /**
+     * 页面自带打印数据时的归属校验。
+     *
+     * <p>按 pageCode 找装配器，只让它读主表的 create_by（不信页面传来的字段）。
+     * 装配器不存在或给不出归属（ownerId 返回 null）时保持既有行为，不猜测列名。</p>
+     */
+    private void assertDocumentOwnership(ChainTaskExecuteRequest request) {
+        String pageCode = request.getPageCode();
+        Long documentId = request.getDocumentId();
+        if (pageCode == null || pageCode.isBlank() || documentId == null
+                || !providerRegistry.supports(pageCode)) {
+            return;
+        }
+        PrintDocumentOwnership.assertCanPrint(pageCode,
+                providerRegistry.require(pageCode).ownerId(documentId));
     }
 
     private Map<String, Object> parseDataJson(String dataJson) {

@@ -181,25 +181,33 @@ public class MessageServiceImpl extends ServiceImpl<SysMessageMapper, SysMessage
 
     @Override
     public UnreadCountVO getUnreadCount(Long userId) {
-        List<SysMessage> unreadList = lambdaQuery()
+        // 只做 COUNT 聚合，不把未读消息整表拉进内存：
+        // 原实现 list() 后逐条分类，消息量大时既占内存又慢（前端高频轮询的接口）。
+        long total = lambdaQuery()
                 .eq(SysMessage::getReceiverId, userId)
                 .eq(SysMessage::getIsRead, 0)
                 .eq(SysMessage::getMsgType, 2)
-                .list();
+                .count();
 
-        long total = unreadList.size();
-        long system = 0, business = 0, approval = 0;
+        // 系统消息：business_type 为空或空串（与原先「bt == null → system」保持同一口径，
+        // 空串不能算业务消息——否则同一批数据在两种实现下分类结果不一致）
+        long system = lambdaQuery()
+                .eq(SysMessage::getReceiverId, userId)
+                .eq(SysMessage::getIsRead, 0)
+                .eq(SysMessage::getMsgType, 2)
+                .and(w -> w.isNull(SysMessage::getBusinessType)
+                        .or().eq(SysMessage::getBusinessType, ""))
+                .count();
 
-        for (SysMessage msg : unreadList) {
-            String bt = msg.getBusinessType();
-            if (bt == null) {
-                system++;
-            } else if (bt.contains("approval")) {
-                approval++;
-            } else {
-                business++;
-            }
-        }
+        long approval = lambdaQuery()
+                .eq(SysMessage::getReceiverId, userId)
+                .eq(SysMessage::getIsRead, 0)
+                .eq(SysMessage::getMsgType, 2)
+                .like(SysMessage::getBusinessType, "approval")
+                .count();
+
+        // 剩下的是业务消息；用减法避免再发一次 COUNT
+        long business = Math.max(0, total - system - approval);
 
         return new UnreadCountVO(total, system, business, approval);
     }

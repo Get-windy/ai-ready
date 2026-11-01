@@ -73,7 +73,7 @@ public class StockTransferServiceImpl extends ServiceImpl<StockTransferMapper, S
     }
 
     @Override
-    public Page<StockTransfer> pageList(StockTransferQuery q) {
+    public Page<StockTransfer> pageList(StockTransferQuery q, Set<String> allowedWarehouseIds) {
         LambdaQueryWrapper<StockTransfer> wrapper = new LambdaQueryWrapper<>();
         wrapper.eq(StockTransfer::getDeleted, 0);
         if (hasText(q.getKeyword())) {
@@ -96,12 +96,49 @@ public class StockTransferServiceImpl extends ServiceImpl<StockTransferMapper, S
         wrapper.eq(q.getToWarehouseId() != null, StockTransfer::getToWarehouseId, q.getToWarehouseId());
         wrapper.ge(q.getStartDate() != null, StockTransfer::getBillDate, q.getStartDate());
         wrapper.le(q.getEndDate() != null, StockTransfer::getBillDate, q.getEndDate());
+        // 调拨数据权限：调出仓、调入仓至少一个在授权集合内（在 SQL 层过滤，保证分页 total 正确）
+        applyTransferWarehouseScope(wrapper, allowedWarehouseIds);
         wrapper.orderByDesc(StockTransfer::getCreateTime).orderByDesc(StockTransfer::getId);
         return this.page(new Page<>(q.getPageNum(), q.getPageSize()), wrapper);
     }
 
+    /**
+     * 套用操作员的调拨仓库数据权限。
+     *
+     * <p>语义与 {@code UserDataScopeFilter} 保持一致：{@code null} 或空集合视为该维度未配置，不限制。
+     * 配置了但集合里没有合法的仓库 id 时按「无可见单据」处理，避免权限配置异常反而放大可见范围。</p>
+     */
+    private void applyTransferWarehouseScope(LambdaQueryWrapper<StockTransfer> wrapper, Set<String> allowedWarehouseIds) {
+        if (allowedWarehouseIds == null || allowedWarehouseIds.isEmpty()) {
+            return;
+        }
+        List<Long> warehouseIds = allowedWarehouseIds.stream()
+                .map(this::parseLongOrNull)
+                .filter(Objects::nonNull)
+                .distinct()
+                .collect(Collectors.toList());
+        if (warehouseIds.isEmpty()) {
+            wrapper.apply("1 = 0");
+            return;
+        }
+        // 调拨是「仓库 → 仓库」，任一端在授权范围内即可见
+        wrapper.and(w -> w.in(StockTransfer::getFromWarehouseId, warehouseIds)
+                .or().in(StockTransfer::getToWarehouseId, warehouseIds));
+    }
+
+    private Long parseLongOrNull(String value) {
+        if (value == null || value.trim().isEmpty()) {
+            return null;
+        }
+        try {
+            return Long.valueOf(value.trim());
+        } catch (NumberFormatException e) {
+            return null;
+        }
+    }
+
     @Override
-    public Page<StockTransferItemVO> pageDetail(StockTransferQuery q) {
+    public Page<StockTransferItemVO> pageDetail(StockTransferQuery q, Set<String> allowedWarehouseIds) {
         // 1. 先取满足单据级过滤的单据ID集合
         LambdaQueryWrapper<StockTransfer> docWrapper = new LambdaQueryWrapper<>();
         docWrapper.eq(StockTransfer::getDeleted, 0);
@@ -125,6 +162,8 @@ public class StockTransferServiceImpl extends ServiceImpl<StockTransferMapper, S
         docWrapper.eq(q.getToWarehouseId() != null, StockTransfer::getToWarehouseId, q.getToWarehouseId());
         docWrapper.ge(q.getStartDate() != null, StockTransfer::getBillDate, q.getStartDate());
         docWrapper.le(q.getEndDate() != null, StockTransfer::getBillDate, q.getEndDate());
+        // 明细列表按所属单据过滤，先收敛单据 ID 集合，明细分页的 total 随之正确
+        applyTransferWarehouseScope(docWrapper, allowedWarehouseIds);
         docWrapper.select(StockTransfer::getId);
         List<StockTransfer> docs = this.list(docWrapper);
         List<Long> docIds = docs.stream().map(StockTransfer::getId).collect(Collectors.toList());
@@ -188,9 +227,18 @@ public class StockTransferServiceImpl extends ServiceImpl<StockTransferMapper, S
 
     @Override
     public StockTransfer getDetail(Long id) {
+        return getDetail(id, null);
+    }
+
+    @Override
+    public StockTransfer getDetail(Long id, Set<String> allowedWarehouseIds) {
         StockTransfer transfer = this.getById(id);
         if (transfer == null) {
             throw BusinessException.notFound("调拨单不存在");
+        }
+        // 按 ID 读取同样受调拨仓库数据权限约束，避免绕过列表直接拿到无权限单据
+        if (!isTransferInScope(transfer, allowedWarehouseIds)) {
+            throw BusinessException.forbidden("无权限访问该调拨单");
         }
         transfer.setExtInfo(null);
         transfer.setItems(getItems(id));
@@ -206,11 +254,12 @@ public class StockTransferServiceImpl extends ServiceImpl<StockTransferMapper, S
         q.setStatus(status);
         q.setPageNum(pageNum);
         q.setPageSize(pageSize);
-        return pageList(q);
+        // 旧签名的调用方（暂无外部入口）不带数据权限上下文，按未配置放行
+        return pageList(q, null);
     }
 
     @Override
-    public List<StockTransfer> exportList(StockTransferQuery q) {
+    public List<StockTransfer> exportList(StockTransferQuery q, Set<String> allowedWarehouseIds) {
         LambdaQueryWrapper<StockTransfer> wrapper = new LambdaQueryWrapper<>();
         wrapper.eq(StockTransfer::getDeleted, 0);
         wrapper.like(hasText(q.getKeyword()), StockTransfer::getTransferNo, q.getKeyword());
@@ -229,6 +278,8 @@ public class StockTransferServiceImpl extends ServiceImpl<StockTransferMapper, S
         wrapper.eq(q.getToWarehouseId() != null, StockTransfer::getToWarehouseId, q.getToWarehouseId());
         wrapper.ge(q.getStartDate() != null, StockTransfer::getBillDate, q.getStartDate());
         wrapper.le(q.getEndDate() != null, StockTransfer::getBillDate, q.getEndDate());
+        // 导出与列表口径一致，避免「列表看不到、导出却能拿到」
+        applyTransferWarehouseScope(wrapper, allowedWarehouseIds);
         wrapper.orderByDesc(StockTransfer::getCreateTime).orderByDesc(StockTransfer::getId);
         return this.baseMapper.selectList(wrapper);
     }
@@ -580,6 +631,44 @@ public class StockTransferServiceImpl extends ServiceImpl<StockTransferMapper, S
         );
         fillTaste(items);
         return items;
+    }
+
+    @Override
+    public List<StockTransferItem> getItems(Long transferId, Set<String> allowedWarehouseIds) {
+        if (allowedWarehouseIds != null && !allowedWarehouseIds.isEmpty()) {
+            StockTransfer transfer = this.getById(transferId);
+            // 单据不存在时保持原行为：返回空明细，不因权限判定改变「不存在」的响应
+            if (transfer == null) {
+                return new ArrayList<>();
+            }
+            if (!isTransferInScope(transfer, allowedWarehouseIds)) {
+                throw BusinessException.forbidden("无权限访问该调拨单明细");
+            }
+        }
+        return getItems(transferId);
+    }
+
+    @Override
+    public boolean isTransferInScope(StockTransfer transfer, Set<String> allowedWarehouseIds) {
+        // 该维度未配置 ⇒ 不限制（与 UserDataScopeFilter 的语义一致）
+        if (allowedWarehouseIds == null || allowedWarehouseIds.isEmpty()) {
+            return true;
+        }
+        if (transfer == null) {
+            return false;
+        }
+        List<Long> warehouseIds = allowedWarehouseIds.stream()
+                .map(this::parseLongOrNull)
+                .filter(Objects::nonNull)
+                .distinct()
+                .collect(Collectors.toList());
+        // 配置了但没有任何合法仓库 id ⇒ 视为无可见范围（与列表过滤的 1=0 口径一致）
+        if (warehouseIds.isEmpty()) {
+            return false;
+        }
+        // 调拨是「仓库 → 仓库」，调出仓、调入仓任一端命中即通过
+        return warehouseIds.contains(transfer.getFromWarehouseId())
+                || warehouseIds.contains(transfer.getToWarehouseId());
     }
 
     /** 口味来自 erp_product.taste，联表补齐到瞬态字段，避免明细表重复落快照。 */

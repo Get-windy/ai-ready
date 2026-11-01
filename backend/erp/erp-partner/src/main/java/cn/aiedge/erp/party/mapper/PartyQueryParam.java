@@ -21,6 +21,24 @@ public class PartyQueryParam {
      * 调用方必须自己完成展开，避免又退化成精确匹配。</p>
      */
     private List<Long> categoryIds;
+    /**
+     * 操作员数据权限收敛后的往来单位 id 集合（由 Controller 按
+     * customer/supplier/logistics/other/partner 维度填入）。
+     * <p>null = 该维度未配置 ⇒ 不限制；非 null 时 SQL 追加 {@code p.id IN (...)}。</p>
+     */
+    private List<Long> ids;
+    /**
+     * 操作员数据权限：区域维度收敛后的区域 id 集合（{@code erp_customer_region.id}）。
+     * <p>null = 该维度未配置 ⇒ 不限制；非 null 时 SQL 用子查询换算成区域名称
+     * （{@code biz_party.region} 存的是名称而非 id）后过滤。</p>
+     */
+    private List<Long> regionIds;
+    /**
+     * 操作员数据权限：客户级别维度收敛后的级别 id 集合（{@code biz_customer_grade.id}）。
+     * <p>null = 该维度未配置 ⇒ 不限制；非 null 时 SQL 用子查询换算成级别名称
+     * （{@code biz_party.party_level} 存的是名称而非 id）后过滤。</p>
+     */
+    private List<Long> gradeIds;
     /** 结款方式：1 挂账 / 0 现结（null=全部）——库中为整型列，须用数值类型避免 PG 类型不匹配 */
     private Integer settleType;
     /** 所属区域（模糊） */

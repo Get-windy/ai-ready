@@ -4,6 +4,8 @@ import cn.aiedge.erp.sale.preorder.entity.SalePreOrder;
 import cn.aiedge.erp.sale.preorder.entity.SalePreOrderItem;
 import cn.aiedge.erp.sale.preorder.mapper.SalePreOrderItemMapper;
 import cn.aiedge.erp.sale.preorder.service.SalePreOrderService;
+import cn.aiedge.base.security.DocOwnershipGuard;
+import cn.aiedge.common.exception.BusinessException;
 import cn.aiedge.common.result.ApiResponse;
 import cn.aiedge.common.serial.BizNumberGeneratorService;
 import cn.dev33.satoken.annotation.SaCheckLogin;
@@ -31,6 +33,7 @@ public class SalePreOrderController {
     private final SalePreOrderService salePreOrderService;
     private final SalePreOrderItemMapper itemMapper;
     private final BizNumberGeneratorService bizNumberGeneratorService;
+    private final DocOwnershipGuard docOwnershipGuard;
 
     @SaCheckPermission("sale:pre-order:list")
     @GetMapping("/page")
@@ -70,7 +73,7 @@ public class SalePreOrderController {
                 statusArr, settlementStatus, depositDeadlineStart, depositDeadlineEnd,
                 startDate, endDate, warehouseName, creatorName, auditorName, saleType, remark,
                 extNum1, extNum2, extText1, extText2, extText3, productAttribute,
-                pageNum, pageSize);
+                pageNum, pageSize, false);
     }
 
     @SaCheckPermission("sale:pre-order:view")
@@ -273,6 +276,10 @@ public class SalePreOrderController {
             @Parameter(description = "状态") @RequestParam(required = false) String status,
             @Parameter(description = "结算状态") @RequestParam(required = false) Integer settlementStatus,
             jakarta.servlet.http.HttpServletResponse response) {
+        // 基础导出权是前提：没有 doc:export 时，连自己的单据也不允许导出
+        if (!docOwnershipGuard.canExportBasic()) {
+            throw BusinessException.forbidden("无权导出单据");
+        }
         log.info("导出预订货单: keyword={}, startDate={}, endDate={}", keyword, startDate, endDate);
 
         try {
@@ -287,7 +294,7 @@ public class SalePreOrderController {
                 statusArr, settlementStatus, null, null,
                 startDate, endDate, null, null, null, null, null,
                 null, null, null, null, null, null,
-                1, 10000 // 导出时获取所有数据
+                1, 10000, true // 导出时获取所有数据，并叠加导出范围
             );
 
             // 设置响应头

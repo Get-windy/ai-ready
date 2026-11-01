@@ -2,6 +2,7 @@ package cn.aiedge.permission.interceptor;
 
 import cn.aiedge.permission.annotation.DataPermission;
 import cn.aiedge.permission.service.PermissionService;
+import com.baomidou.mybatisplus.core.plugins.InterceptorIgnoreHelper;
 import com.baomidou.mybatisplus.core.toolkit.PluginUtils;
 import com.baomidou.mybatisplus.extension.parser.JsqlParserSupport;
 import com.baomidou.mybatisplus.extension.plugins.inner.InnerInterceptor;
@@ -103,6 +104,33 @@ public class DataPermissionInterceptor extends JsqlParserSupport implements Inne
     private static final int WARNED_JOIN_SKIP_MAX = 512;
 
     /**
+     * 明确不参与行级数据权限的 Mapper 方法（简单名）。
+     *
+     * <p>两类：</p>
+     * <ul>
+     *   <li>权限/角色加载 —— 它本身就是判定依据，再注入行级条件会造成权限自锁；</li>
+     *   <li>工作台跨表快照 —— UNION / 子查询无法安全确定主表，注入会改变统计口径。</li>
+     * </ul>
+     * <p>这些查询此前每次执行都会触发「主表解析不出、已放弃注入」的 WARN，
+     * 页面每次刷新刷一行，真正的越权告警反而被淹没。</p>
+     */
+    private static final Set<String> DATA_PERMISSION_EXEMPT_MAPPERS = Set.of(
+            "selectPermissionCodesByUserId",
+            "selectUsersByRoleId",
+            "sumExpenseSnapshot",
+            "sumInventoryGainLossSnapshot"
+    );
+
+    /** 取 Mapper 方法简单名（如 {@code SysUserMapper.selectPermissionCodesByUserId} → {@code selectPermissionCodesByUserId}） */
+    private static String simpleMapperId(String mapperId) {
+        if (mapperId == null) {
+            return "";
+        }
+        int dot = mapperId.lastIndexOf('.');
+        return dot >= 0 ? mapperId.substring(dot + 1) : mapperId;
+    }
+
+    /**
      * 数据权限的过滤目标：主表名 + 生成条件时该不该给列名加前缀。
      *
      * @param table     主表名，用于判定是否登记在册、以及查按表的自定义规则
@@ -121,6 +149,29 @@ public class DataPermissionInterceptor extends JsqlParserSupport implements Inne
     public void beforeQuery(Executor executor, MappedStatement ms, Object parameter,
                            RowBounds rowBounds, ResultHandler resultHandler, BoundSql boundSql)
             throws SQLException {
+
+        // Mapper 方法上显式声明 @InterceptorIgnore(dataPermission = "true") 时跳过。
+        // 典型场景：按主键读用户属性（SysUserMapper#selectByIdIgnoreTenant）。这类查询
+        // 在业务上不属于「浏览列表」，不应叠加角色的行级数据范围；否则无部门的账号
+        // （如 AI 操作员）会被注入恒假条件，连自己那一行都读不到（表现为登录成功但
+        // /ai-manifest 403「登录账号不存在或已被删除」）。
+        if (InterceptorIgnoreHelper.willIgnoreDataPermission(ms.getId())) {
+            return;
+        }
+
+        // 业务唯一键回查（如 AI 集成按外部单号回查）可显式豁免行级过滤：
+        // 否则历史单据/归属人缺失时会被过滤成「不存在」，引发重复提交。
+        if (DataPermissionContext.isIgnored()) {
+            return;
+        }
+
+        // 系统级查询显式豁免：权限/角色加载、工作台跨表快照。
+        // 这些查询要么本身就是「算权限」的（注入行级条件会造成权限系统自锁），
+        // 要么是 UNION/子查询无法安全确定主表（注入会改变统计口径）。
+        // 直接跳过并保持静默，避免每 30 秒刷新一次仪表盘就刷一条误导性 WARN。
+        if (DATA_PERMISSION_EXEMPT_MAPPERS.contains(simpleMapperId(ms.getId()))) {
+            return;
+        }
 
         String sql = boundSql.getSql();
         DataPermission dataPermission = getDataPermissionAnnotation(ms.getId());
@@ -199,6 +250,9 @@ public class DataPermissionInterceptor extends JsqlParserSupport implements Inne
         MappedStatement ms = mpSh.mappedStatement();
         SqlCommandType commandType = ms.getSqlCommandType();
         if (commandType != SqlCommandType.UPDATE && commandType != SqlCommandType.DELETE) {
+            return;
+        }
+        if (DataPermissionContext.isIgnored()) {
             return;
         }
 

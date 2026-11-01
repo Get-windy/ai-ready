@@ -19,7 +19,8 @@
         · 表单：抽屉 + 分区卡片 + 两列栅格（员工档案是主数据，非单据，不用 BillFormPage）
       -->
       <CategoryListLayout
-        :tabs="[]"
+        :tabs="tabs"
+        :active-tab="activeTab"
         :show-category-panel="true"
         category-title="部门"
         :category-editable="false"
@@ -31,6 +32,7 @@
         :show-table-footer="true"
         @category-select="handleDeptSelect"
         @category-expand="handleDeptExpand"
+        @tab-change="emit('tab-change', $event)"
       >
         <!-- ═══ 工具栏左侧 ═══ -->
         <template #toolbar-left>
@@ -903,8 +905,16 @@ import type { RuleObject } from 'ant-design-vue/es/form'
 
 defineOptions({ name: 'HrEmployeeList' })
 
-/** 作为「职员部门」页的 Tab 嵌入时为 true：不套 PageContainer，由外层撑满高度 */
-withDefaults(defineProps<{ embedded?: boolean }>(), { embedded: false })
+withDefaults(defineProps<{
+  /** 作为「职员部门」页的 Tab 嵌入时为 true：不套 PageContainer，由外层撑满高度 */
+  embedded?: boolean
+  /** 页签栏：嵌入「职员部门」时由外层传入，独立使用时为空数组 */
+  tabs?: Array<{ key: string; label: string }>
+  /** 当前激活页签 */
+  activeTab?: string
+}>(), { embedded: false, tabs: () => [], activeTab: '' })
+
+const emit = defineEmits<{ 'tab-change': [key: string] }>()
 
 // ═══ 状态 ═══
 const loading = ref(false)

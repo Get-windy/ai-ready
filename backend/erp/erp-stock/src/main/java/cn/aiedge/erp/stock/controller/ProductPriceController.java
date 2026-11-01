@@ -1,5 +1,6 @@
 package cn.aiedge.erp.stock.controller;
 
+import cn.aiedge.base.util.NumberDataMaskSerializer;
 import cn.aiedge.base.vo.Result;
 import cn.aiedge.erp.stock.dto.BatchModifyPriceDTO;
 import cn.aiedge.erp.stock.dto.GradePriceVO;
@@ -127,23 +128,24 @@ public class ProductPriceController {
             map.put("brand", r.getBrand());
             map.put("conversionRelation", r.getConversionRelation());
             map.put("barcode", r.getBarcode());
-            map.put("recentPurchasePrice", r.getRecentPurchasePrice());
-            map.put("presetPurchasePrice", r.getPresetPurchasePrice());
-            map.put("referenceCost", r.getReferenceCost());
+            // 价格列走字段级权限：无权限时该列不写入 Map，导出文件里留空
+            putPrice(map, "recentPurchasePrice", r.getRecentPurchasePrice());
+            putPrice(map, "presetPurchasePrice", r.getPresetPurchasePrice());
+            putPrice(map, "referenceCost", r.getReferenceCost());
             map.put("stockQty", r.getStockQty());
             map.put("costAvgPrice", r.getCostAvgPrice());
-            map.put("wholesalePrice", r.getWholesalePrice());
+            putPrice(map, "wholesalePrice", r.getWholesalePrice());
             map.put("minDiscount", r.getMinDiscount());
             map.put("minSalePrice", r.getMinSalePrice());
-            map.put("retailPrice", r.getRetailPrice());
-            map.put("gradePrice1", r.getGradePrice1());
-            map.put("gradePrice2", r.getGradePrice2());
-            map.put("gradePrice3", r.getGradePrice3());
-            map.put("gradePrice4", r.getGradePrice4());
-            map.put("gradePrice5", r.getGradePrice5());
-            map.put("gradePrice6", r.getGradePrice6());
-            map.put("gradePrice7", r.getGradePrice7());
-            map.put("gradePrice8", r.getGradePrice8());
+            putPrice(map, "retailPrice", r.getRetailPrice());
+            putPrice(map, "gradePrice1", r.getGradePrice1());
+            putPrice(map, "gradePrice2", r.getGradePrice2());
+            putPrice(map, "gradePrice3", r.getGradePrice3());
+            putPrice(map, "gradePrice4", r.getGradePrice4());
+            putPrice(map, "gradePrice5", r.getGradePrice5());
+            putPrice(map, "gradePrice6", r.getGradePrice6());
+            putPrice(map, "gradePrice7", r.getGradePrice7());
+            putPrice(map, "gradePrice8", r.getGradePrice8());
             map.put("spec", r.getSpec());
             map.put("lastPurchaseDate", r.getLastPurchaseDate() == null ? null : r.getLastPurchaseDate().toString());
             map.put("model", r.getModel());
@@ -501,21 +503,40 @@ public class ProductPriceController {
         map.put("spec", row.getSpec());
         map.put("model", row.getModel());
         map.put("brand", row.getBrand());
-        map.put("presetPurchasePrice", row.getPresetPurchasePrice());
-        map.put("retailPrice", row.getRetailPrice());
-        map.put("wholesalePrice", row.getWholesalePrice());
-        map.put("gradePrice1", row.getGradePrice1());
-        map.put("gradePrice2", row.getGradePrice2());
-        map.put("gradePrice3", row.getGradePrice3());
-        map.put("gradePrice4", row.getGradePrice4());
-        map.put("gradePrice5", row.getGradePrice5());
-        map.put("gradePrice6", row.getGradePrice6());
-        map.put("gradePrice7", row.getGradePrice7());
-        map.put("gradePrice8", row.getGradePrice8());
+        // 价格列走字段级权限：无权限时该列不写入 Map，导出文件里留空
+        putPrice(map, "presetPurchasePrice", row.getPresetPurchasePrice());
+        putPrice(map, "retailPrice", row.getRetailPrice());
+        putPrice(map, "wholesalePrice", row.getWholesalePrice());
+        putPrice(map, "gradePrice1", row.getGradePrice1());
+        putPrice(map, "gradePrice2", row.getGradePrice2());
+        putPrice(map, "gradePrice3", row.getGradePrice3());
+        putPrice(map, "gradePrice4", row.getGradePrice4());
+        putPrice(map, "gradePrice5", row.getGradePrice5());
+        putPrice(map, "gradePrice6", row.getGradePrice6());
+        putPrice(map, "gradePrice7", row.getGradePrice7());
+        putPrice(map, "gradePrice8", row.getGradePrice8());
         map.put("lastModifierName", row.getLastModifierName());
         map.put("lastModifyTime", row.getLastModifyTime() == null ? null
                 : row.getLastModifyTime().format(DATE_TIME_FORMATTER));
         return map;
+    }
+
+    /**
+     * 价格列按字段级权限写入导出行。
+     *
+     * <p>价格导出是手拼 Map，不经过 Jackson，实体上的 {@code @DataMaskNumber} 在这里不会触发。
+     * 故显式调用 core-base 的公开判定口径 {@link NumberDataMaskSerializer#maskForCurrentUser}
+     * （它内部查 {@code FieldPermissionCache}，与注解序列化同一套配置）。
+     * 当前角色把 {@code erp_product_unit.字段} 配成不可见时写遮蔽码 {@code **}
+     * —— 与实体序列化口径一致，避免导出文件里留空被误读成「没有价格」。</p>
+     */
+    private void putPrice(Map<String, Object> map, String field, BigDecimal value) {
+        if (value == null) {
+            map.put(field, null);
+            return;
+        }
+        map.put(field, NumberDataMaskSerializer.maskForCurrentUser("erp_product_unit", field, value) == null
+                ? "**" : value);
     }
 
     private <T> void writeExcel(HttpServletResponse response, String sheetName, String[][] columns,

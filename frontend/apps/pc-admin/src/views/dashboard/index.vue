@@ -3,8 +3,11 @@
     <div class="dashboard-main">
       <!-- 左侧主内容区 -->
       <div class="left-col">
-        <!-- 实时数据 -->
-        <div class="dash-section realtime-section">
+        <!-- 实时数据：收入 / 支出 / 毛利 / 纯利属经营财务数据，仅财务权限可见 -->
+        <div
+          v-if="canViewFinancials"
+          class="dash-section realtime-section"
+        >
           <div class="section-header">
             <h2 class="section-title">
               <span class="title-bar" /> 实时数据
@@ -94,7 +97,10 @@
               </h2>
               <span class="section-hint">本月默认统计1号到当前日期的数据</span>
             </div>
-            <div class="section-actions">
+            <div
+              v-if="canViewFinancials"
+              class="section-actions"
+            >
               <a-select
                 v-model:value="periodType"
                 size="small"
@@ -129,7 +135,7 @@
               @scroll="onKpiScroll"
             >
               <div
-                v-for="ind in currentIndicators"
+                v-for="ind in visibleIndicators"
                 :key="ind.id"
                 class="kpi-card"
               >
@@ -160,15 +166,17 @@
             </button>
           </div>
 
-          <!-- 趋势图 -->
+          <!-- 趋势图：销售额 / 采购额 / 毛利曲线同属经营数据 -->
           <div
+            v-if="canViewFinancials"
             ref="trendChartRef"
             class="trend-chart"
           />
         </div>
 
-        <!-- 排行榜 -->
+        <!-- 排行榜：三个榜都是全租户销售额汇总，同样按经营数据权限控制 -->
         <a-row
+          v-if="canViewFinancials"
           :gutter="4"
           class="rank-row"
         >
@@ -342,7 +350,7 @@
       </p>
       <div class="custom-indicator-list">
         <a-checkbox
-          v-for="ind in ALL_INDICATORS"
+          v-for="ind in availableIndicators"
           :key="ind.id"
           :checked="customSelectedIds.includes(ind.id)"
           class="custom-item"
@@ -374,9 +382,11 @@
 import { ref, computed, onMounted, onBeforeUnmount, nextTick, watch } from 'vue'
 import { LeftOutlined, RightOutlined } from '@ant-design/icons-vue'
 import { useUserStore } from '@/stores/user'
+import { hasPermission } from '@/utils/permission'
 import {
   ALL_INDICATORS,
   getCurrentIndicators,
+  getRoleDefaultIndicators,
   getCustomIndicators,
   saveCustomIndicators,
   clearCustomIndicators,
@@ -397,18 +407,61 @@ const userStore = useUserStore()
 // ── 角色 ──────────────────────────────────────
 const currentRole = computed<UserRole>(() => mapUserTypeToRole(userStore.userType))
 
+/**
+ * 经营 / 财务数据（收入、支出、毛利、纯利、趋势、排行）的查看权限。
+ *
+ * 工作台对所有登录用户开放，但用户类型（userType）不等于角色：实测 hc-ai01 的
+ * userType=1，却被授予「销售员 + 客服专员」，此前被当成租户管理员，整块营业额与利润
+ * 都显示了出来。是否可见只认权限码，不认 userType。
+ */
+const canViewFinancials = computed(() => hasPermission('finance:report:view'))
+
 // ── 指标 ──────────────────────────────────────
 const currentIndicators = ref<KpiIndicator[]>([])
 const customModalVisible = ref(false)
 const customSelectedIds = ref<string[]>([])
 
-function refreshIndicators() {
+/** 当前用户实际可见的指标（角色默认集里可能含财务项，但无权限的一律剔除） */
+const visibleIndicators = computed(() =>
+  currentIndicators.value.filter(i => !i.permission || hasPermission(i.permission))
+)
+
+/** 自定义弹窗只列出当前用户有权限的指标 */
+const availableIndicators = computed(() =>
+  ALL_INDICATORS.filter(i => !i.permission || hasPermission(i.permission))
+)
+
+/** 当前用户有权限的指标 id（自定义配置里可能残留无权限项，需按它剔除） */
+function allowedIndicatorIds(): string[] {
+  return currentIndicators.value
+    .filter(i => !i.permission || hasPermission(i.permission))
+    .map(i => i.id)
+}
+
+/**
+ * 计算当前可勾选的指标。
+ *
+ * 自定义指标存在 localStorage 里、会跨账号残留：财务人员保存过「本月收入」后，
+ * 同一浏览器换销售员登录，若直接按自定义集合渲染，过滤掉无权限项就整条 KPI 为空。
+ * 因此过滤后为空时回退到角色默认集。
+ */
+function resolveIndicatorSelection() {
   currentIndicators.value = getCurrentIndicators(currentRole.value)
-  customSelectedIds.value = getCustomIndicators() || currentIndicators.value.map(i => i.id)
+  let allowed = allowedIndicatorIds()
+  if (allowed.length === 0) {
+    currentIndicators.value = getRoleDefaultIndicators(currentRole.value)
+    allowed = allowedIndicatorIds()
+  }
+  const saved = (getCustomIndicators() || allowed).filter(id => allowed.includes(id))
+  return { allowed, selected: saved.length > 0 ? saved : allowed }
+}
+
+function refreshIndicators() {
+  customSelectedIds.value = resolveIndicatorSelection().selected
 }
 
 function openCustomModal() {
-  customSelectedIds.value = getCustomIndicators() || currentIndicators.value.map(i => i.id)
+  customSelectedIds.value = resolveIndicatorSelection().selected
   customModalVisible.value = true
 }
 
@@ -586,7 +639,10 @@ async function loadDashboardData() {
     }
   }
 
-  await Promise.all([loadTrend(), loadRankings()])
+  // 无财务权限时不请求趋势与排行：后端同样会返回空数据，这里省掉两次往返。
+  if (canViewFinancials.value) {
+    await Promise.all([loadTrend(), loadRankings()])
+  }
 }
 
 /** 后端缺该字段 = 本系统没有这个口径 ⇒ null（展示为 `—`），不是 0。 */

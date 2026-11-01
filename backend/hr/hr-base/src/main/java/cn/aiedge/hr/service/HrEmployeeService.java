@@ -37,6 +37,32 @@ public interface HrEmployeeService extends IService<HrEmployee> {
 
     List<HrEmployee> getByDeptId(Long deptId);
 
+    /**
+     * 操作员（sys_user）当前绑定的员工；未绑定返回 {@code null}。
+     *
+     * <p>映射落在 {@code hr_employee.user_id}：一个操作员最多绑定一名员工，
+     * 一名员工最多绑定一个操作员（绑定/解绑时强制校验）。</p>
+     */
+    HrEmployee getByUserId(Long userId);
+
+    /**
+     * 某操作员可绑定的员工候选：本租户内「未绑定任何操作员」的员工，
+     * 外加该操作员当前已绑定的那名员工（用于展示/保持当前选择）。
+     */
+    List<HrEmployee> listBindableForUser(Long userId);
+
+    /**
+     * 批量查询操作员绑定关系：{@code userId → 员工}。用于操作员列表一次取回绑定列，
+     * 避免逐行 N+1 查询。
+     */
+    Map<Long, HrEmployee> getBindingsByUserIds(List<Long> userIds);
+
+    /** 绑定操作员（员工.user_id = userId）；已绑定他人 / 操作员已绑他人时拒绝 */
+    void bindUser(Long employeeId, Long userId);
+
+    /** 解绑员工上的操作员（置空 user_id） */
+    void unbindUser(Long employeeId);
+
     /** 删除（逻辑删） */
     void removeEmployee(Long id);
 
@@ -72,6 +98,11 @@ public interface HrEmployeeService extends IService<HrEmployee> {
         private LocalDate leaveDateEnd;
         private String sortField;
         private String sortOrder;
+        /** 操作员数据权限（employee 维度）收敛后的员工 id；null/空 = 未配置，不限制 */
+        private java.util.List<Long> ids;
+
+        public java.util.List<Long> getIds() { return ids; }
+        public HrEmployeeQuery setIds(java.util.List<Long> v) { this.ids = v; return this; }
 
         public Long getTenantId() { return tenantId; }
         public HrEmployeeQuery setTenantId(Long v) { this.tenantId = v; return this; }

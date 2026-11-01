@@ -1,5 +1,7 @@
 package cn.aiedge.erp.sale.service.impl;
 
+import cn.aiedge.base.security.DocOwnershipGuard;
+import cn.aiedge.base.utils.SecurityUtils;
 import cn.aiedge.erp.sale.dto.UnifiedSalesDocQueryDTO;
 import cn.aiedge.erp.sale.dto.UnifiedSalesDocumentDTO;
 import cn.aiedge.erp.sale.entity.SaleOrder;
@@ -66,6 +68,41 @@ public class UnifiedSalesDocQueryServiceImpl implements UnifiedSalesDocQueryServ
 
     @Autowired
     private SaleExchangeItemMapper saleExchangeItemMapper;
+
+    /** 单据归属权限（统一查询同样不能绕过各单据的 create_by 归属口径）。 */
+    @Autowired
+    private DocOwnershipGuard docOwnershipGuard;
+
+    /**
+     * 单据归属条件（统一销售单据查询）。
+     *
+     * <p>四类单据的草稿值均为 0；默认只看自己经手/无归属（历史数据），
+     * 他人草稿需要 {@code doc:draft:view-others}，他人非草稿需要 {@code doc:view-others}。</p>
+     */
+    @SuppressWarnings("rawtypes")
+    private void applyDocOwnershipScope(QueryWrapper wrapper) {
+        boolean viewOthers = docOwnershipGuard.canViewOthers();
+        boolean viewOthersDraft = docOwnershipGuard.canViewOthersDraft();
+        if (viewOthers && viewOthersDraft) {
+            return;
+        }
+        Long me = SecurityUtils.getCurrentUserId();
+        // QueryWrapper 在此处是 raw 类型（跨四类单据的动态查询），用字符串片段避免 lambda 参数被推断成 Object
+        StringBuilder scope = new StringBuilder("(create_by IS NULL");
+        java.util.List<Object> params = new java.util.ArrayList<>();
+        if (me != null) {
+            scope.append(" OR create_by = {0}");
+            params.add(me);
+        }
+        if (viewOthersDraft) {
+            scope.append(" OR status = 0");
+        }
+        if (viewOthers) {
+            scope.append(" OR status <> 0");
+        }
+        scope.append(")");
+        wrapper.apply(scope.toString(), params.toArray());
+    }
 
     @Override
     public Page<UnifiedSalesDocumentDTO> unifiedPage(UnifiedSalesDocQueryDTO queryDTO) {
@@ -358,6 +395,8 @@ public class UnifiedSalesDocQueryServiceImpl implements UnifiedSalesDocQueryServ
      */
     private QueryWrapper<SaleOrder> buildSaleOrderQueryWrapper(UnifiedSalesDocQueryDTO queryDTO) {
         QueryWrapper<SaleOrder> wrapper = new QueryWrapper<>();
+        // 单据归属：统一查询也是列表入口，必须与各单据自身的列表同口径
+        applyDocOwnershipScope(wrapper);
 
         // 通用查询条件（含日期类型 / 日期区间 / 自定义字段 / 商品行属性）
         addCommonQueryConditions(wrapper, queryDTO, "SALE_ORDER");
@@ -396,6 +435,7 @@ public class UnifiedSalesDocQueryServiceImpl implements UnifiedSalesDocQueryServ
      */
     private QueryWrapper<SaleOutbound> buildSaleOutboundQueryWrapper(UnifiedSalesDocQueryDTO queryDTO) {
         QueryWrapper<SaleOutbound> wrapper = new QueryWrapper<>();
+        applyDocOwnershipScope(wrapper);
 
         // 通用查询条件（含日期类型 / 日期区间 / 自定义字段 / 商品行属性）
         addCommonQueryConditions(wrapper, queryDTO, "OUTBOUND");
@@ -429,6 +469,7 @@ public class UnifiedSalesDocQueryServiceImpl implements UnifiedSalesDocQueryServ
      */
     private QueryWrapper<SaleReturnDoc> buildSaleReturnDocQueryWrapper(UnifiedSalesDocQueryDTO queryDTO) {
         QueryWrapper<SaleReturnDoc> wrapper = new QueryWrapper<>();
+        applyDocOwnershipScope(wrapper);
 
         // 通用查询条件（含日期类型 / 日期区间 / 自定义字段 / 商品行属性）
         addCommonQueryConditions(wrapper, queryDTO, "RETURN");
@@ -462,6 +503,7 @@ public class UnifiedSalesDocQueryServiceImpl implements UnifiedSalesDocQueryServ
      */
     private QueryWrapper<SaleExchange> buildSaleExchangeQueryWrapper(UnifiedSalesDocQueryDTO queryDTO) {
         QueryWrapper<SaleExchange> wrapper = new QueryWrapper<>();
+        applyDocOwnershipScope(wrapper);
 
         // 通用查询条件（含日期类型 / 日期区间 / 自定义字段 / 商品行属性）
         addCommonQueryConditions(wrapper, queryDTO, "EXCHANGE");

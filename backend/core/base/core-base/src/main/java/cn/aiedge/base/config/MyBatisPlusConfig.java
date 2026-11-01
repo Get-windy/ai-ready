@@ -623,10 +623,28 @@ public class MyBatisPlusConfig {
     @Bean
     public MetaObjectHandler metaObjectHandler() {
         return new MetaObjectHandler() {
+            /** 当前登录用户；未登录/无会话返回 null（调度线程、种子数据等场景）。 */
+            private Long currentUserIdOrNull() {
+                try {
+                    return StpUtil.isLogin() ? StpUtil.getLoginIdAsLong() : null;
+                } catch (Exception ignored) {
+                    return null;
+                }
+            }
+
             @Override
             public void insertFill(MetaObject metaObject) {
                 this.strictInsertFill(metaObject, "createTime", LocalDateTime.class, LocalDateTime.now());
                 this.strictInsertFill(metaObject, "updateTime", LocalDateTime.class, LocalDateTime.now());
+                // 归属人：BaseEntity / 单据实体的 createBy 都标了 fill=INSERT，但此前只填时间，
+                // 于是所有单据 create_by 落 NULL —— 行级数据权限「仅本人」按 create_by=当前用户
+                // 过滤时，用户连自己刚建的单都看不到（AI 集成下单回查失败即由此暴露）。
+                // strictInsertFill 只在字段为 null 时填充，调用方显式指定的归属不会被覆盖。
+                Long currentUserId = currentUserIdOrNull();
+                if (currentUserId != null) {
+                    this.strictInsertFill(metaObject, "createBy", Long.class, currentUserId);
+                    this.strictInsertFill(metaObject, "updateBy", Long.class, currentUserId);
+                }
                 // 乐观锁版本号：BaseEntity 的 `version` 带 `@TableField(fill = FieldFill.INSERT)`，
                 // 该注解会让 MyBatis-Plus **把 version 列写进 INSERT 语句**；而本处理器此前没有填充它
                 // ⇒ 插入时显式为 NULL ⇒ 凡是「version NOT NULL」的表（如 set_print_config）一律
@@ -663,6 +681,10 @@ public class MyBatisPlusConfig {
             @Override
             public void updateFill(MetaObject metaObject) {
                 this.strictUpdateFill(metaObject, "updateTime", LocalDateTime.class, LocalDateTime.now());
+                Long currentUserId = currentUserIdOrNull();
+                if (currentUserId != null) {
+                    this.strictUpdateFill(metaObject, "updateBy", Long.class, currentUserId);
+                }
             }
         };
     }

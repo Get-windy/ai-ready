@@ -1,5 +1,6 @@
 package cn.aiedge.erp.stock.entity;
 
+import cn.aiedge.base.annotation.DataMaskNumber;
 import com.baomidou.mybatisplus.annotation.*;
 import lombok.Data;
 import lombok.experimental.Accessors;
@@ -56,19 +57,25 @@ public class ProductUnit {
      */
     private String unitDisplayType;
 
+    // 价格字段接入字段级权限：金额只支持「可见/不可见」，不可见时序列化为 null
     /** 预设进价 */
+    @DataMaskNumber(table = "erp_product_unit")
     private BigDecimal presetPurchasePrice;
 
     /** 参考成本 */
+    @DataMaskNumber(table = "erp_product_unit")
     private BigDecimal referenceCost;
 
     /** 最近进价 */
+    @DataMaskNumber(table = "erp_product_unit")
     private BigDecimal recentPurchasePrice;
 
     /** 批发价 */
+    @DataMaskNumber(table = "erp_product_unit")
     private BigDecimal wholesalePrice;
 
     /** 零售价 */
+    @DataMaskNumber(table = "erp_product_unit")
     private BigDecimal retailPrice;
 
     /** 最低售价 */
@@ -82,27 +89,35 @@ public class ProductUnit {
     //    grade_price1，两者不匹配 → 必须显式 @TableField 指定列名，否则单位查询/保存直接报
     //    "字段 grade_price1 不存在"。此前的实体漏了该注解，是商品单位等级价长期不可用的根因。
     @TableField("grade_price_1")
+    @DataMaskNumber(table = "erp_product_unit")
     private BigDecimal gradePrice1;
 
     @TableField("grade_price_2")
+    @DataMaskNumber(table = "erp_product_unit")
     private BigDecimal gradePrice2;
 
     @TableField("grade_price_3")
+    @DataMaskNumber(table = "erp_product_unit")
     private BigDecimal gradePrice3;
 
     @TableField("grade_price_4")
+    @DataMaskNumber(table = "erp_product_unit")
     private BigDecimal gradePrice4;
 
     @TableField("grade_price_5")
+    @DataMaskNumber(table = "erp_product_unit")
     private BigDecimal gradePrice5;
 
     @TableField("grade_price_6")
+    @DataMaskNumber(table = "erp_product_unit")
     private BigDecimal gradePrice6;
 
     @TableField("grade_price_7")
+    @DataMaskNumber(table = "erp_product_unit")
     private BigDecimal gradePrice7;
 
     @TableField("grade_price_8")
+    @DataMaskNumber(table = "erp_product_unit")
     private BigDecimal gradePrice8;
 
     /** 重量（kg，单位级） */

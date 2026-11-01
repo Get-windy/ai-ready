@@ -7,7 +7,11 @@
       ③ 发货通知（ASN）：发货后幂等生成台账，按配置回调地址推送 / 可重试
   -->
   <PageContainer title="物流运费对账">
-    <a-tabs v-model:activeKey="activeTab" @change="onTabChange">
+    <PageTabs
+      v-model:active-key="activeTab"
+      :tabs="PAGE_TABS"
+      @change="onTabChange"
+    >
       <!-- ═══ ① 运费规则 ═══ -->
       <a-tab-pane key="rule" tab="运费规则">
         <div class="toolbar">
@@ -141,7 +145,7 @@
           </template>
         </ColumnConfigTable>
       </a-tab-pane>
-    </a-tabs>
+    </PageTabs>
 
     <!-- 运费规则表单 -->
     <a-modal v-model:open="ruleFormVisible" :title="ruleForm.id ? '编辑运费规则' : '新增运费规则'" width="680px" :confirm-loading="saving" @ok="saveRule">
@@ -181,11 +185,18 @@ import { ref, reactive, onMounted } from 'vue'
 import { message, Modal } from 'ant-design-vue'
 import dayjs from 'dayjs'
 import PageContainer from '@/components/PageContainer/PageContainer.vue'
+import PageTabs from '@/components/PageTabs/PageTabs.vue'
 import ColumnConfigTable from '@/components/ColumnConfigTable/index.vue'
 import { saleLogisticsApi } from '@/api/erp'
 import { partnerApi } from '@/api/erp/partner'
 
 defineOptions({ name: 'DispatchFreightReconcile' })
+
+const PAGE_TABS = [
+  { key: 'rule', label: '运费规则' },
+  { key: 'reconcile', label: '运费对账' },
+  { key: 'notify', label: '发货通知' },
+]
 
 const activeTab = ref('rule')
 const carrierOptions = ref<{ label: string; value: number | string }[]>([])

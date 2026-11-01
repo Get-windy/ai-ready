@@ -125,6 +125,7 @@ declare module 'vue' {
     NodeLibrary: typeof import('./components/Workflow/Canvas/NodeLibrary.vue')['default']
     PageConfigPanel: typeof import('./components/PageConfigPanel/index.vue')['default']
     PageContainer: typeof import('./components/PageContainer/PageContainer.vue')['default']
+    PageTabs: typeof import('./components/PageTabs/PageTabs.vue')['default']
     Pagination: typeof import('./components/Pagination/Pagination.vue')['default']
     PartnerSelectModal: typeof import('./components/PartnerSelectModal/index.vue')['default']
     Permission: typeof import('./components/Permission.vue')['default']

@@ -1,6 +1,8 @@
 package cn.aiedge.erp.purchase.inbound.controller;
 
 import cn.aiedge.base.config.MyBatisPlusConfig;
+import cn.aiedge.base.security.DocOwnershipGuard;
+import cn.aiedge.common.exception.BusinessException;
 import cn.aiedge.common.result.ApiResponse;
 import cn.aiedge.erp.purchase.inbound.dto.PurchaseInboundCreateDTO;
 import cn.aiedge.erp.purchase.inbound.dto.PurchaseInboundItemDTO;
@@ -37,6 +39,8 @@ public class PurchaseInboundController {
 
     private final PurchaseInboundService purchaseInboundService;
     private final PurchaseInboundMapper purchaseInboundMapper;
+    /** 单据归属权限判定（查看他人草稿/非草稿）。 */
+    private final DocOwnershipGuard docOwnershipGuard;
 
     @SaCheckPermission("purchase:inbound:list")
     @GetMapping("/page")
@@ -80,8 +84,9 @@ public class PurchaseInboundController {
     public Map<String, Object> capabilities(@PathVariable Long id) {
         PurchaseInbound inbound = purchaseInboundService.getById(id);
         if (inbound == null) {
-            throw cn.aiedge.common.exception.BusinessException.notFound("入库单不存在");
+            throw BusinessException.notFound("入库单不存在");
         }
+        assertCanView(inbound);
         return cn.aiedge.erp.purchase.inbound.capabilities.InboundCapability.of(inbound.getStatus());
     }
 
@@ -93,15 +98,30 @@ public class PurchaseInboundController {
         if (inbound == null) {
             throw new RuntimeException("入库单不存在");
         }
+        assertCanView(inbound);
         PurchaseInboundVO vo = convertToVO(inbound);
         vo.setItems(purchaseInboundService.getItems(id));
         return vo;
+    }
+
+    /** 详情查看的单据归属校验：他人草稿需 doc:draft:view-others，他人非草稿需 doc:view-others。 */
+    private void assertCanView(PurchaseInbound inbound) {
+        boolean draft = InboundStatus.DRAFT.getCode().equals(inbound.getStatus());
+        if (!docOwnershipGuard.canViewDoc(inbound.getCreateBy(), draft)) {
+            throw BusinessException.forbidden("无权查看他人的单据");
+        }
     }
 
     @SaCheckPermission("purchase:inbound:list")
     @GetMapping("/{id}/items")
     @Operation(summary = "获取入库明细")
     public List<PurchaseInboundItem> getItems(@PathVariable Long id) {
+        // 明细与主详情同口径
+        PurchaseInbound inbound = purchaseInboundService.getById(id);
+        if (inbound == null) {
+            throw BusinessException.notFound("入库单不存在");
+        }
+        assertCanView(inbound);
         return purchaseInboundService.getItems(id);
     }
 

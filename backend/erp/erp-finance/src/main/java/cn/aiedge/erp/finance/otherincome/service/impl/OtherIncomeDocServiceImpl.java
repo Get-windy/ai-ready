@@ -1,5 +1,7 @@
 package cn.aiedge.erp.finance.otherincome.service.impl;
 
+import cn.aiedge.base.security.DocOwnershipGuard;
+import cn.aiedge.base.utils.SecurityUtils;
 import cn.aiedge.common.exception.BusinessException;
 import cn.aiedge.erp.finance.dto.BusinessAccountingRequest;
 import cn.aiedge.erp.finance.dto.VoucherDTO;
@@ -37,6 +39,8 @@ public class OtherIncomeDocServiceImpl extends ServiceImpl<OtherIncomeDocMapper,
 
     private final OtherIncomeDocItemMapper otherIncomeDocItemMapper;
     private final BusinessAccountingService businessAccountingService;
+    /** 单据归属权限：默认只看自己经手的其他收入单 */
+    private final DocOwnershipGuard docOwnershipGuard;
 
     private static final String PREFIX = "QTSRD-";
 
@@ -112,6 +116,8 @@ public class OtherIncomeDocServiceImpl extends ServiceImpl<OtherIncomeDocMapper,
         if (endDate != null) {
             wrapper.le(OtherIncomeDoc::getIncomeDate, endDate);
         }
+        // 单据归属：默认只返回本人经手或无归属（历史）的其他收入单
+        applyDocOwnershipScope(wrapper);
         wrapper.orderByDesc(OtherIncomeDoc::getCreateTime).orderByDesc(OtherIncomeDoc::getId);
         Page<OtherIncomeDoc> page = page(new Page<>(pageNum, pageSize), wrapper);
 
@@ -128,8 +134,10 @@ public class OtherIncomeDocServiceImpl extends ServiceImpl<OtherIncomeDocMapper,
         boolean hasDocFilter = docNo != null || partnerName != null || handlerName != null || departmentName != null
                 || creatorName != null || bookkeeperName != null || status != null
                 || (startDate != null) || (endDate != null);
+        // 明细列表同样受单据归属约束：无筛选条件时也要先按归属圈定主单范围
+        boolean ownershipScoped = needsDocOwnershipScope();
         List<Long> matchedDocIds = null;
-        if (hasDocFilter) {
+        if (hasDocFilter || ownershipScoped) {
             LambdaQueryWrapper<OtherIncomeDoc> rw = new LambdaQueryWrapper<>();
             rw.eq(OtherIncomeDoc::getDeleted, 0);
             if (docNo != null && !docNo.isEmpty()) rw.like(OtherIncomeDoc::getDocNo, docNo);
@@ -147,6 +155,7 @@ public class OtherIncomeDocServiceImpl extends ServiceImpl<OtherIncomeDocMapper,
             if (status != null) rw.eq(OtherIncomeDoc::getStatus, status);
             if (startDate != null) rw.ge(OtherIncomeDoc::getIncomeDate, startDate);
             if (endDate != null) rw.le(OtherIncomeDoc::getIncomeDate, endDate);
+            applyDocOwnershipScope(rw);
             matchedDocIds = list(rw).stream().map(OtherIncomeDoc::getId).collect(Collectors.toList());
             if (matchedDocIds.isEmpty()) {
                 return new Page<>(pageNum, pageSize, 0);
@@ -201,6 +210,45 @@ public class OtherIncomeDocServiceImpl extends ServiceImpl<OtherIncomeDocMapper,
         return voPage;
     }
 
+    /**
+     * 单据归属范围（其他收入单）。
+     *
+     * <p>默认只看自己经手/无归属（历史数据）的单据：他人草稿需要
+     * {@code doc:draft:view-others}，他人非草稿需要 {@code doc:view-others}。
+     * 两种权限都具备时不追加任何条件。</p>
+     */
+    private void applyDocOwnershipScope(LambdaQueryWrapper<OtherIncomeDoc> wrapper) {
+        boolean viewOthers = docOwnershipGuard.canViewOthers();
+        boolean viewOthersDraft = docOwnershipGuard.canViewOthersDraft();
+        if (viewOthers && viewOthersDraft) {
+            return;
+        }
+        Long me = SecurityUtils.getCurrentUserId();
+        wrapper.and(w -> {
+            // create_by 为空的历史单据按「无归属」放行，避免权限上线后存量单据全部消失
+            w.isNull(OtherIncomeDoc::getCreateBy);
+            if (me != null) {
+                w.or().eq(OtherIncomeDoc::getCreateBy, me);
+            }
+            if (viewOthersDraft) {
+                w.or().eq(OtherIncomeDoc::getStatus, 0);
+            }
+            if (viewOthers) {
+                w.or().ne(OtherIncomeDoc::getStatus, 0);
+            }
+        });
+    }
+
+    /** 当前用户是否需要追加归属范围条件；两种查看权限都具备时不限制。 */
+    private boolean needsDocOwnershipScope() {
+        return !(docOwnershipGuard.canViewOthers() && docOwnershipGuard.canViewOthersDraft());
+    }
+
+    /** 是否草稿状态（其他收入单 0-草稿）。 */
+    private boolean isDraft(OtherIncomeDoc doc) {
+        return doc.getStatus() != null && doc.getStatus() == 0;
+    }
+
     @Override
     public String nextNo() {
         String dateStr = LocalDate.now().format(DateTimeFormatter.ofPattern("yyyyMMdd"));
@@ -228,8 +276,14 @@ public class OtherIncomeDocServiceImpl extends ServiceImpl<OtherIncomeDocMapper,
             if (doc.getStatus() != null && doc.getStatus() != 0 && !confirm) {
                 throw new BusinessException("已记账的其他收入单不可编辑");
             }
+            // 他人草稿：默认不可改，需 doc:draft:edit-others
+            if (!docOwnershipGuard.canEditDraft(doc.getCreateBy())) {
+                throw BusinessException.forbidden("无权修改他人的草稿");
+            }
         } else {
             doc = new OtherIncomeDoc();
+            // 新建单据盖章归属人，后续按 create_by 做归属隔离
+            doc.setCreateBy(SecurityUtils.getCurrentUserId());
         }
         applyDto(doc, dto);
         BigDecimal total = ZERO;
@@ -304,6 +358,10 @@ public class OtherIncomeDocServiceImpl extends ServiceImpl<OtherIncomeDocMapper,
         if (doc == null) throw BusinessException.notFound("其他收入单不存在");
         if (doc.getStatus() != null && doc.getStatus() != 0) {
             throw new BusinessException("只有草稿状态的其他收入单可以记账");
+        }
+        // 记账（提交）他人草稿需 doc:draft:edit-others
+        if (!docOwnershipGuard.canEditDraft(doc.getCreateBy())) {
+            throw BusinessException.forbidden("无权提交他人的草稿");
         }
         List<OtherIncomeDocItem> items = otherIncomeDocItemMapper.selectList(
                 new LambdaQueryWrapper<OtherIncomeDocItem>().eq(OtherIncomeDocItem::getDocId, id)
@@ -411,6 +469,10 @@ public class OtherIncomeDocServiceImpl extends ServiceImpl<OtherIncomeDocMapper,
     public OtherIncomeVO getDetail(Long id) {
         OtherIncomeDoc doc = getById(id);
         if (doc == null) return null;
+        // 单据归属：他人草稿需 doc:draft:view-others，他人非草稿需 doc:view-others
+        if (!docOwnershipGuard.canViewDoc(doc.getCreateBy(), isDraft(doc))) {
+            throw BusinessException.forbidden("无权查看他人的单据");
+        }
         OtherIncomeVO vo = convertToVO(doc);
         vo.setItems(otherIncomeDocItemMapper.selectList(
                 new LambdaQueryWrapper<OtherIncomeDocItem>().eq(OtherIncomeDocItem::getDocId, id)
@@ -426,6 +488,10 @@ public class OtherIncomeDocServiceImpl extends ServiceImpl<OtherIncomeDocMapper,
         if (doc == null) throw BusinessException.notFound("其他收入单不存在");
         if (doc.getStatus() != null && doc.getStatus() != 0) {
             throw new BusinessException("已记账的其他收入单不可删除");
+        }
+        // 删除他人草稿需 doc:draft:edit-others
+        if (!docOwnershipGuard.canEditDraft(doc.getCreateBy())) {
+            throw BusinessException.forbidden("无权删除他人的草稿");
         }
         otherIncomeDocItemMapper.delete(new LambdaQueryWrapper<OtherIncomeDocItem>()
                 .eq(OtherIncomeDocItem::getDocId, id));

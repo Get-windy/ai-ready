@@ -83,7 +83,7 @@
                       <!-- ql361 实测：行内「更多」= 修改 / 终止 / 物流/备注；此处补物流/备注 + 包裹/运单（本系统增强） -->
                       <a-menu-item @click="openLogisticsRemark(record)">物流/备注</a-menu-item>
                       <a-menu-item @click="openPackages(record)">包裹/运单</a-menu-item>
-                      <a-menu-item @click="handlePrint(record)">打印</a-menu-item>
+                      <a-menu-item :disabled="!canPrintRow(record)" @click="handlePrint(record)">打印</a-menu-item>
                     </a-menu>
                   </template>
                 </a-dropdown>
@@ -98,7 +98,7 @@
                   <template #overlay>
                     <a-menu>
                       <a-menu-item @click="handleCopy(record)">复制</a-menu-item>
-                      <a-menu-item @click="handlePrint(record)">打印</a-menu-item>
+                      <a-menu-item :disabled="!canPrintRow(record)" @click="handlePrint(record)">打印</a-menu-item>
                     </a-menu>
                   </template>
                 </a-dropdown>
@@ -264,6 +264,8 @@ import { saleOrderApi } from '@/api/erp'
 import { useUserStore } from '@/stores/user'
 import { exportCsvWithLoading } from '@/utils/exportCsv'
 import { printDocuments } from '@/utils/printDocuments'
+import { canPrintRow, canExportDocs } from '@/utils/docOwnership'
+import { hasPermission } from '@/utils/permission'
 import type { DetailColumnConfig } from '@/components/BillFormPage/BillDetailTable/types'
 import PrintDialog from '@/components/PrintDialog/index.vue'
 import SalePackageDrawer from '@/components/business/SalePackageDrawer/index.vue'
@@ -503,7 +505,16 @@ const pagePrintConfig = reactive({ alwaysLastTemplate: false, linkReturnApply: f
 const toolbarConfig = computed<ToolbarConfigMap>(() => {
   const out: ToolbarConfigMap = {}
   Object.keys(baseToolbarConfig).forEach(tabKey => {
-    out[tabKey] = baseToolbarConfig[tabKey].filter(b => !hiddenToolbarKeys.value.includes(b.key))
+    out[tabKey] = baseToolbarConfig[tabKey]
+      .filter(b => !hiddenToolbarKeys.value.includes(b.key))
+      // 无权限的页面级按钮提前置灰：导出需 doc:export，打印需 print:format:view
+      .map(b => {
+        if (b.key === 'export') return { ...b, disabled: !canExportDocs() }
+        if (b.key === 'batchPrint' || b.key === 'printF8') {
+          return { ...b, disabled: !hasPermission('print:format:view') }
+        }
+        return b
+      })
   })
   return out
 })

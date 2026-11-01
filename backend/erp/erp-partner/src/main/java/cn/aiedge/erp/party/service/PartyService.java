@@ -102,9 +102,19 @@ public interface PartyService extends IService<Party> {
     List<Party> search(String keyword, Integer partyType);
 
     /**
+     * 搜索往来单位（下拉选择用；支持携带数据权限条件 ids/regionIds/gradeIds）。
+     */
+    List<Party> search(PartyQueryParam query);
+
+    /**
      * 获取往来单位列表（不分页）
      */
     List<Party> getPartyList(Integer partyType, Integer status, Integer pageSize);
+
+    /**
+     * 获取往来单位列表（不分页；支持携带数据权限条件 ids/regionIds/gradeIds）。
+     */
+    List<Party> getPartyList(PartyQueryParam query);
 
     /**
      * 根据前缀获取下一个编号序号

@@ -1,5 +1,7 @@
 package cn.aiedge.erp.finance.expensedoc.service.impl;
 
+import cn.aiedge.base.security.DocOwnershipGuard;
+import cn.aiedge.base.utils.SecurityUtils;
 import cn.aiedge.erp.finance.expensedoc.dto.ExpenseDocItemVO;
 import cn.aiedge.erp.finance.expensedoc.dto.ExpenseDocQuery;
 import cn.aiedge.erp.finance.expensedoc.dto.ExpenseDocSaveDTO;
@@ -69,6 +71,8 @@ public class ExpenseDocServiceImpl extends ServiceImpl<ExpenseDocMapper, Expense
     private final CapitalFlowService capitalFlowService;
     private final BusinessAccountingService businessAccountingService;
     private final BudgetWritebackService budgetWritebackService;
+    /** 单据归属权限：默认只看自己经手的费用单 */
+    private final DocOwnershipGuard docOwnershipGuard;
 
     @Override
     public Page<ExpenseDoc> pageQuery(ExpenseDocQuery query) {
@@ -122,6 +126,8 @@ public class ExpenseDocServiceImpl extends ServiceImpl<ExpenseDocMapper, Expense
         if (query.getShowRed() != null && !query.getShowRed()) {
             wrapper.and(w -> w.isNull(ExpenseDoc::getRedFlag).or().eq(ExpenseDoc::getRedFlag, 0));
         }
+        // 单据归属：默认只返回本人经手或无归属（历史）的费用单
+        applyDocOwnershipScope(wrapper);
         wrapper.orderByDesc(ExpenseDoc::getDocDate).orderByDesc(ExpenseDoc::getDocNo);
         return page(new Page<>(query.getPageNum(), query.getPageSize()), wrapper);
     }
@@ -131,8 +137,52 @@ public class ExpenseDocServiceImpl extends ServiceImpl<ExpenseDocMapper, Expense
         if (query == null) {
             query = new ExpenseDocQuery();
         }
+        // 明细 SQL 走注解查询，把归属条件作为参数带下去
+        fillOwnershipScope(query);
         Page<ExpenseDocItemVO> page = new Page<>(query.getPageNum(), query.getPageSize());
         return baseMapper.pageDetail(page, query);
+    }
+
+    /** 单据归属范围（费用单列表）。 */
+    private void applyDocOwnershipScope(LambdaQueryWrapper<ExpenseDoc> wrapper) {
+        boolean viewOthers = docOwnershipGuard.canViewOthers();
+        boolean viewOthersDraft = docOwnershipGuard.canViewOthersDraft();
+        if (viewOthers && viewOthersDraft) {
+            return;
+        }
+        Long me = SecurityUtils.getCurrentUserId();
+        wrapper.and(w -> {
+            // create_by 为空的历史单据按「无归属」放行
+            w.isNull(ExpenseDoc::getCreateBy);
+            if (me != null) {
+                w.or().eq(ExpenseDoc::getCreateBy, me);
+            }
+            if (viewOthersDraft) {
+                w.or().eq(ExpenseDoc::getStatus, STATUS_DRAFT);
+            }
+            if (viewOthers) {
+                w.or().ne(ExpenseDoc::getStatus, STATUS_DRAFT);
+            }
+        });
+    }
+
+    /** 把归属范围写入按明细分页的查询参数（由 Mapper 拼到 h.create_by 上）。 */
+    private void fillOwnershipScope(ExpenseDocQuery query) {
+        boolean viewOthers = docOwnershipGuard.canViewOthers();
+        boolean viewOthersDraft = docOwnershipGuard.canViewOthersDraft();
+        if (viewOthers && viewOthersDraft) {
+            query.setOwnershipScoped(false);
+            return;
+        }
+        query.setOwnershipScoped(true);
+        query.setOwnershipUserId(SecurityUtils.getCurrentUserId());
+        query.setOwnershipViewDraft(viewOthersDraft);
+        query.setOwnershipViewOthers(viewOthers);
+    }
+
+    /** 是否草稿状态（费用单 0-草稿）。 */
+    private boolean isDraft(ExpenseDoc doc) {
+        return doc.getStatus() != null && doc.getStatus() == STATUS_DRAFT;
     }
 
     @Override
@@ -164,6 +214,10 @@ public class ExpenseDocServiceImpl extends ServiceImpl<ExpenseDocMapper, Expense
         if (doc == null) {
             throw new cn.aiedge.common.exception.BusinessException("费用单不存在");
         }
+        // 单据归属：他人草稿需 doc:draft:view-others，他人非草稿需 doc:view-others
+        if (!docOwnershipGuard.canViewDoc(doc.getCreateBy(), isDraft(doc))) {
+            throw cn.aiedge.common.exception.BusinessException.forbidden("无权查看他人的单据");
+        }
         ExpenseDocVO vo = new ExpenseDocVO();
         BeanUtils.copyProperties(doc, vo);
         vo.setItems(expenseItemMapper.selectList(new LambdaQueryWrapper<ExpenseItem>()
@@ -188,9 +242,15 @@ public class ExpenseDocServiceImpl extends ServiceImpl<ExpenseDocMapper, Expense
             if (approvalStatusOf(doc) == APPROVAL_APPROVING) {
                 throw new cn.aiedge.common.exception.BusinessException("审批中的费用单不能修改，请先驳回或撤回审批");
             }
+            // 他人草稿：默认不可改，需 doc:draft:edit-others
+            if (!docOwnershipGuard.canEditDraft(doc.getCreateBy())) {
+                throw cn.aiedge.common.exception.BusinessException.forbidden("无权修改他人的草稿");
+            }
         } else {
             doc = new ExpenseDoc();
             doc.setDocNo(dto.getDocNo() != null && !dto.getDocNo().isEmpty() ? dto.getDocNo() : generateDocNo());
+            // 新建单据盖章归属人，后续按 create_by 做归属隔离
+            doc.setCreateBy(SecurityUtils.getCurrentUserId());
         }
         applyHeader(doc, dto);
         doc.setStatus(STATUS_DRAFT);
@@ -231,6 +291,10 @@ public class ExpenseDocServiceImpl extends ServiceImpl<ExpenseDocMapper, Expense
         }
         if (doc.getStatus() == STATUS_CANCELLED) {
             throw new cn.aiedge.common.exception.BusinessException("已取消的费用单不能记账");
+        }
+        // 记账（提交）他人草稿需 doc:draft:edit-others
+        if (isDraft(doc) && !docOwnershipGuard.canEditDraft(doc.getCreateBy())) {
+            throw cn.aiedge.common.exception.BusinessException.forbidden("无权提交他人的草稿");
         }
         // P1 审批门控：审批中/已驳回的费用单禁止记账（与费用审批页共用一套状态）
         if (approvalStatusOf(doc) == APPROVAL_APPROVING) {
@@ -328,6 +392,10 @@ public class ExpenseDocServiceImpl extends ServiceImpl<ExpenseDocMapper, Expense
         if (doc.getStatus() == STATUS_POSTED) {
             throw new cn.aiedge.common.exception.BusinessException("已记账的费用单不能取消");
         }
+        // 取消他人草稿需 doc:draft:edit-others
+        if (!docOwnershipGuard.canEditDraft(doc.getCreateBy())) {
+            throw cn.aiedge.common.exception.BusinessException.forbidden("无权取消他人的草稿");
+        }
         doc.setStatus(STATUS_CANCELLED);
         updateById(doc);
     }
@@ -341,6 +409,10 @@ public class ExpenseDocServiceImpl extends ServiceImpl<ExpenseDocMapper, Expense
         }
         if (doc.getStatus() == STATUS_POSTED) {
             throw new cn.aiedge.common.exception.BusinessException("已记账的费用单不能删除");
+        }
+        // 删除他人草稿需 doc:draft:edit-others
+        if (!docOwnershipGuard.canEditDraft(doc.getCreateBy())) {
+            throw cn.aiedge.common.exception.BusinessException.forbidden("无权删除他人的草稿");
         }
         removeById(id);
     }

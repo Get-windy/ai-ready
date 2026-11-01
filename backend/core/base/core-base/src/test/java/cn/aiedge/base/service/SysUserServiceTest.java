@@ -83,7 +83,8 @@ class SysUserServiceTest {
     @Test
     void testCreateUser_Success() {
         // given
-        when(userMapper.selectByUsername(anyString(), anyLong())).thenReturn(null);
+        // createUser 固定用 tenantId=null 查全局唯一；mock 默认返回 null 即“未重复”，
+        // 无需再打一个等价的空桩 —— 改为在 then 段断言查询参数（见下）。
         when(userMapper.insert(any(SysUser.class))).thenReturn(1);
 
         // when
@@ -91,6 +92,7 @@ class SysUserServiceTest {
 
         // then
         assertNotNull(userId);
+        verify(userMapper).selectByUsername("testuser", null);
         verify(userMapper).insert(any(SysUser.class));
     }
 
@@ -108,7 +110,6 @@ class SysUserServiceTest {
                 .setTenantId(1L)
                 .setUsername("brandnew")
                 .setPassword("Passw0rd!23");
-        when(userMapper.selectByUsername("brandnew", 1L)).thenReturn(null);
         when(userMapper.insert(any(SysUser.class))).thenReturn(1);
 
         // when
@@ -116,6 +117,7 @@ class SysUserServiceTest {
 
         // then
         assertEquals(Integer.valueOf(1), newUser.getStatus(), "未显式传 status 时应默认启用（1）");
+        verify(userMapper).selectByUsername("brandnew", null);
         verify(userTenantMapper).insert(any(SysUserTenant.class));
     }
 
@@ -127,24 +129,24 @@ class SysUserServiceTest {
                 .setUsername("disabled_one")
                 .setPassword("Passw0rd!23")
                 .setStatus(0);
-        when(userMapper.selectByUsername("disabled_one", 1L)).thenReturn(null);
         when(userMapper.insert(any(SysUser.class))).thenReturn(1);
 
         userService.createUser(newUser);
 
         assertEquals(Integer.valueOf(0), newUser.getStatus(), "显式传入的 status 必须原样保留");
+        verify(userMapper).selectByUsername("disabled_one", null);
     }
 
     @Test
     void testCreateUser_UsernameExists() {
         // given
-        when(userMapper.selectByUsername(anyString(), anyLong())).thenReturn(testUser);
+        when(userMapper.selectByUsername("testuser", null)).thenReturn(testUser);
 
         // when & then
         RuntimeException exception = assertThrows(RuntimeException.class, () -> {
             userService.createUser(testUser);
         });
-        assertEquals("用户名已存在", exception.getMessage());
+        assertTrue(exception.getMessage().contains("用户名已存在"), "实际提示: " + exception.getMessage());
     }
 
     @Test

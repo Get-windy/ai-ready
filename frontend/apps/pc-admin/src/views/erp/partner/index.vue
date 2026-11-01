@@ -113,7 +113,7 @@
               class="stat-value"
               style="color:#722ed1"
             >
-              ¥{{ formatAmount(statistics.creditTotal) }}
+              {{ formatAmount(statistics.creditTotal) }}
             </div>
             <div class="stat-label">
               总信用额度
@@ -326,11 +326,11 @@
               {{ detailData.province || '' }}{{ detailData.city || '' }}{{ detailData.district || '' }}{{ detailData.detailAddress || '' }}
             </a-descriptions-item>
             <a-descriptions-item label="信用额度">
-              ¥{{ formatAmount(detailData.creditLimit) }}
+              {{ formatAmount(detailData.creditLimit) }}
             </a-descriptions-item>
             <a-descriptions-item label="当前欠款">
-              <span :style="{ color: detailData.currentBalance > 0 ? '#f5222d' : '#52c41a' }">
-                ¥{{ formatAmount(detailData.currentBalance) }}
+              <span :style="{ color: !isMaskedValue(detailData.currentBalance) && Number(detailData.currentBalance) > 0 ? '#f5222d' : '#52c41a' }">
+                {{ formatAmount(detailData.currentBalance) }}
               </span>
             </a-descriptions-item>
             <a-descriptions-item label="社会信用代码">
@@ -387,6 +387,7 @@ import BillTableList from '@/components/BillTableList/BillTableList.vue'
 import PrintButton from '@/components/business/print-button/PrintButton.vue'
 import StatusTag from '@/components/StatusTag/StatusTag.vue'
 import { PARTNER_STATUS } from '@/utils/statusConfig'
+import { isMaskedValue, MASKED_VALUE } from '@/utils/money'
 import { partnerApi, partnerCategoryApi, type Partner, type PartnerCategory } from '@/api/erp/partner'
 import { useRowDblclick } from '@/composables/useRowDblclick'
 import request from '@/utils/request'
@@ -396,7 +397,8 @@ interface StatSummary {
   total: number
   enabled: number
   disabled: number
-  creditTotal: number
+  /** 有字段无查看权限时是遮蔽码 "**"（统计不能把不可见金额当 0 累加） */
+  creditTotal: number | string
 }
 
 // ── 防抖 ──────────────────────────────────────────────
@@ -467,8 +469,9 @@ const vxeColumns: any = [
   { field: 'gradeName', title: '等级', width: 80 },
   { field: 'contactPerson', title: '联系人', width: 100 },
   { field: 'contactPhone', title: '联系电话', width: 120 },
-  { field: 'creditLimit', title: '信用额度', width: 110, align: 'right', formatter: ({ cellValue }: any) => cellValue ? '¥' + cellValue.toFixed(2) : '-' },
-  { field: 'currentBalance', title: '欠款', width: 110, align: 'right', formatter: ({ cellValue }: any) => cellValue ? '¥' + cellValue.toFixed(2) : '-' },
+  // 遮蔽码原样显示：不能走 cellValue.toFixed()（字符串没有该方法，会直接报错）
+  { field: 'creditLimit', title: '信用额度', width: 110, align: 'right', formatter: ({ cellValue }: any) => isMaskedValue(cellValue) ? String(cellValue) : cellValue ? '¥' + Number(cellValue).toFixed(2) : '-' },
+  { field: 'currentBalance', title: '欠款', width: 110, align: 'right', formatter: ({ cellValue }: any) => isMaskedValue(cellValue) ? String(cellValue) : cellValue ? '¥' + Number(cellValue).toFixed(2) : '-' },
   { field: 'status', title: '状态', width: 70, slots: { default: 'statusCell' } },
   { title: '操作', width: 240, fixed: 'right', slots: { default: 'action' } },
 ]
@@ -484,8 +487,11 @@ function typeLabel(type: string) {
   return map[type] || type
 }
 
-function formatAmount(val: number | undefined | null) {
-  return (val || 0).toFixed(2)
+/** 金额展示：遮蔽码原样输出（表示无查看权限），其余统一 ¥ + 2 位小数 */
+function formatAmount(val: unknown): string {
+  if (isMaskedValue(val)) return String(val)
+  const num = Number(val)
+  return `¥${(Number.isFinite(num) ? num : 0).toFixed(2)}`
 }
 
 function handleError(err: any) {
@@ -513,12 +519,18 @@ async function fetchPartners() {
     // 统计
     const all = res.records || []
     let enabled = 0, disabled = 0, creditSum = 0
+    // 任一行的信用额度不可见时，合计不能把遮蔽码当 0 累加（会少算），直接显示遮蔽码
+    let creditMasked = false
     all.forEach((p: Partner) => {
       if (p.status === 'ENABLED') enabled++
       else if (p.status === 'DISABLED') disabled++
-      creditSum += p.creditLimit || 0
+      if (isMaskedValue(p.creditLimit)) {
+        creditMasked = true
+      } else {
+        creditSum += Number(p.creditLimit) || 0
+      }
     })
-    statistics.value = { total: res.total || 0, enabled, disabled, creditTotal: creditSum }
+    statistics.value = { total: res.total || 0, enabled, disabled, creditTotal: creditMasked ? MASKED_VALUE : creditSum }
     lastUpdateTime.value = new Date().toLocaleString('zh-CN')
   } catch (err) {
     console.warn('[往来单位] 加载失败', err)

@@ -64,6 +64,50 @@
                 AND p.category_id IN
                 <foreach collection="q.categoryIds" item="cid" open="(" separator="," close=")">#{cid}</foreach>
             </if>
+            <!-- 操作员数据权限：配置了 customer/supplier/logistics/other/partner 维度时，
+                 只查被授权的往来单位（null = 未配置 = 不限制；非 null 但为空 = 配置无有效 id，
+                 必须返回空集，不能退化成不限制） -->
+            <if test="q.ids != null">
+                <choose>
+                    <when test="q.ids.size() > 0">
+                        AND p.id IN
+                        <foreach collection="q.ids" item="pid" open="(" separator="," close=")">#{pid}</foreach>
+                    </when>
+                    <otherwise>AND 1 = 0</otherwise>
+                </choose>
+            </if>
+            <!-- 操作员数据权限：区域维度。biz_party.region 存的是区域**名称**，授权对象是
+                 erp_customer_region.id ⇒ 子查询按 id 换名称；regionIds 为 null = 未配置 = 不限制，
+                 非 null 但为空（配置全是脏值）时显式返回空集，绝不能退化成不限制。 -->
+            <if test="q.regionIds != null">
+                <choose>
+                    <when test="q.regionIds.size() > 0">
+                        AND p.region IN (
+                            SELECT r.region_name FROM erp_customer_region r
+                            WHERE r.id IN
+                            <foreach collection="q.regionIds" item="rid" open="(" separator="," close=")">#{rid}</foreach>
+                              AND r.deleted = 0
+                        )
+                    </when>
+                    <otherwise>AND 1 = 0</otherwise>
+                </choose>
+            </if>
+            <!-- 操作员数据权限：客户级别维度。biz_party.party_level 存的是级别**名称**
+                 （口径同 CustomerGradeController 的引用保护与 gradeName 筛选），授权对象是
+                 biz_customer_grade.id ⇒ 子查询按 id 换名称。null = 未配置 = 不限制。 -->
+            <if test="q.gradeIds != null">
+                <choose>
+                    <when test="q.gradeIds.size() > 0">
+                        AND p.party_level IN (
+                            SELECT g.grade_name FROM biz_customer_grade g
+                            WHERE g.id IN
+                            <foreach collection="q.gradeIds" item="gid" open="(" separator="," close=")">#{gid}</foreach>
+                              AND g.deleted = 0
+                        )
+                    </when>
+                    <otherwise>AND 1 = 0</otherwise>
+                </choose>
+            </if>
             <if test="q.keyword != null and q.keyword != ''">
                 AND (p.party_code LIKE CONCAT('%', #{q.keyword}, '%')
                    OR p.party_name LIKE CONCAT('%', #{q.keyword}, '%')
@@ -154,6 +198,45 @@
             </if>
             AND ((p.member_card_no IS NOT NULL AND p.member_card_no &lt;&gt; '')
                  OR (p.member_name IS NOT NULL AND p.member_name &lt;&gt; ''))
+            <!-- 操作员数据权限：往来单位维度（会员页固定 customer；null = 未配置不限制，
+                 非 null 但为空 = 配置无有效 id ⇒ 返回空集） -->
+            <if test="q.ids != null">
+                <choose>
+                    <when test="q.ids.size() > 0">
+                        AND p.id IN
+                        <foreach collection="q.ids" item="pid" open="(" separator="," close=")">#{pid}</foreach>
+                    </when>
+                    <otherwise>AND 1 = 0</otherwise>
+                </choose>
+            </if>
+            <!-- 操作员数据权限：区域维度（region 存名称，按 id 子查询换算；口径同 selectCustomerPage） -->
+            <if test="q.regionIds != null">
+                <choose>
+                    <when test="q.regionIds.size() > 0">
+                        AND p.region IN (
+                            SELECT r.region_name FROM erp_customer_region r
+                            WHERE r.id IN
+                            <foreach collection="q.regionIds" item="rid" open="(" separator="," close=")">#{rid}</foreach>
+                              AND r.deleted = 0
+                        )
+                    </when>
+                    <otherwise>AND 1 = 0</otherwise>
+                </choose>
+            </if>
+            <!-- 操作员数据权限：客户级别维度（party_level 存名称，按 id 子查询换算） -->
+            <if test="q.gradeIds != null">
+                <choose>
+                    <when test="q.gradeIds.size() > 0">
+                        AND p.party_level IN (
+                            SELECT g.grade_name FROM biz_customer_grade g
+                            WHERE g.id IN
+                            <foreach collection="q.gradeIds" item="gid" open="(" separator="," close=")">#{gid}</foreach>
+                              AND g.deleted = 0
+                        )
+                    </when>
+                    <otherwise>AND 1 = 0</otherwise>
+                </choose>
+            </if>
             <!-- 分类过滤：用「所选分类 + 其后代」的 id 集合（精确匹配查不到父分类下的单位，
                  源系统把往来单位全挂最末级分类） -->
             <if test="q.categoryIds != null and q.categoryIds.size() > 0">
@@ -244,6 +327,45 @@
             c.deleted = 0
             <if test="q.partyType != null">
                 AND p.party_type = #{q.partyType}
+            </if>
+            <!-- 操作员数据权限：归属客户的往来单位维度（全部联系人页固定 customer；
+                 null = 未配置不限制，非 null 但为空 = 配置无有效 id ⇒ 返回空集） -->
+            <if test="q.ids != null">
+                <choose>
+                    <when test="q.ids.size() > 0">
+                        AND p.id IN
+                        <foreach collection="q.ids" item="pid" open="(" separator="," close=")">#{pid}</foreach>
+                    </when>
+                    <otherwise>AND 1 = 0</otherwise>
+                </choose>
+            </if>
+            <!-- 操作员数据权限：区域维度（按归属客户 biz_party.region 收敛，口径同 selectCustomerPage） -->
+            <if test="q.regionIds != null">
+                <choose>
+                    <when test="q.regionIds.size() > 0">
+                        AND p.region IN (
+                            SELECT r.region_name FROM erp_customer_region r
+                            WHERE r.id IN
+                            <foreach collection="q.regionIds" item="rid" open="(" separator="," close=")">#{rid}</foreach>
+                              AND r.deleted = 0
+                        )
+                    </when>
+                    <otherwise>AND 1 = 0</otherwise>
+                </choose>
+            </if>
+            <!-- 操作员数据权限：客户级别维度（按归属客户 biz_party.party_level 收敛） -->
+            <if test="q.gradeIds != null">
+                <choose>
+                    <when test="q.gradeIds.size() > 0">
+                        AND p.party_level IN (
+                            SELECT g.grade_name FROM biz_customer_grade g
+                            WHERE g.id IN
+                            <foreach collection="q.gradeIds" item="gid" open="(" separator="," close=")">#{gid}</foreach>
+                              AND g.deleted = 0
+                        )
+                    </when>
+                    <otherwise>AND 1 = 0</otherwise>
+                </choose>
             </if>
             <if test="q.customerId != null">
                 AND c.party_id = #{q.customerId}

@@ -146,8 +146,9 @@
           ref="tableWrap"
           class="table-area"
         >
-          <a-tabs
+          <PageTabs
             v-model:active-key="activeTab"
+            :tabs="PAGE_TABS"
             style="flex: 1; overflow: hidden;"
           >
             <a-tab-pane
@@ -386,7 +387,7 @@
                 </template>
               </BillTableList>
             </a-tab-pane>
-          </a-tabs>
+          </PageTabs>
         </div>
       </a-card>
 
@@ -636,6 +637,7 @@ import { ref, reactive, computed, onMounted, onUnmounted, watch } from 'vue'
 import { message } from 'ant-design-vue'
 import { PlusOutlined, FileTextOutlined, ClockCircleOutlined, CheckCircleOutlined, CloseCircleOutlined, ReloadOutlined, SyncOutlined, WarningOutlined } from '@ant-design/icons-vue'
 import PageContainer from '@/components/PageContainer/PageContainer.vue'
+import PageTabs from '@/components/PageTabs/PageTabs.vue'
 import ErrorBoundary from '@/components/ErrorBoundary/ErrorBoundary.vue'
 import type { FormInstance } from 'ant-design-vue'
 import BillTableList from '@/components/BillTableList/BillTableList.vue'
@@ -644,6 +646,13 @@ import { useUserStore } from '@/stores/user'
 import StatusTag from '@/components/StatusTag/StatusTag.vue'
 import { PRICE_APPROVAL_STATUS } from '@/utils/statusConfig'
 import { useRowDblclick } from '@/composables/useRowDblclick'
+
+const PAGE_TABS = [
+  { key: 'pending', label: '待审批' },
+  { key: 'approved', label: '已通过' },
+  { key: 'rejected', label: '已拒绝' },
+  { key: 'my', label: '我的申请' }
+]
 
 // ── 防抖工具 ──────────────────────────────────────────
 const debounceMap = new Map<string, number>()

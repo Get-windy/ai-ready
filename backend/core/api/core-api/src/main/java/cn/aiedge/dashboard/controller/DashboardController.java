@@ -55,6 +55,18 @@ public class DashboardController {
     /** 趋势环比：昨日为 0 时不给百分比（避免"除零→0%"这种假数）。 */
     private static final double NO_TREND = 0.0;
 
+    /**
+     * 工作台「经营汇总」字段的查看权限。
+     *
+     * <p>工作台是**所有登录用户**的首页，而收入 / 成本 / 费用 / 毛利 / 纯利属于财务经营数据：
+     * 销售员、客服、仓管等角色没有 {@code finance:report:view}，此前也能从 {@code /stats}、
+     * {@code /trend}、{@code /rankings} 直接拿到全租户的月度经营数字（含成本与利润）。</p>
+     *
+     * <p>这里做**字段级**过滤而不是给整个 Controller 加 {@code @SaCheckPermission}：
+     * 同一个响应里还有待发货、库存预警、待审批等业务指标，那些是普通职员正常需要的。</p>
+     */
+    private static final String FINANCIAL_VIEW_PERMISSION = "finance:report:view";
+
     private final DashboardMapper dashboardMapper;
     private final SaleOrderMapper saleOrderMapper;
     private final StockService stockService;
@@ -73,6 +85,7 @@ public class DashboardController {
     public Result<Map<String, Object>> getStats() {
         Long tenantId = SecurityUtils.getCurrentTenantId();
         Map<String, Object> stats = new LinkedHashMap<>();
+        boolean showFinancials = canViewFinancials();
 
         LocalDate today = LocalDate.now();
         LocalDateTime todayStart = today.atStartOfDay();
@@ -185,42 +198,49 @@ public class DashboardController {
 
         stats.put("todaySales", metric(todaySales, trendPct(todaySales, yesterdaySales)));
         stats.put("yesterdaySales", metric(yesterdaySales, NO_TREND));
-        stats.put("monthSales", metric(monthSales, NO_TREND));
         stats.put("todayPurchase", metric(todayPurchase, trendPct(todayPurchase, yesterdayPurchase)));
         stats.put("yesterdayPurchase", metric(yesterdayPurchase, NO_TREND));
-        stats.put("monthPurchase", metric(monthPurchase, NO_TREND));
+        // 月度口径是经营汇总，只有财务权限可见（今日口径保留：移动端工作台的「今日销售额」在用）
+        if (showFinancials) {
+            stats.put("monthSales", metric(monthSales, NO_TREND));
+            stats.put("monthPurchase", metric(monthPurchase, NO_TREND));
+        }
 
         // ── pc-admin「实时数据」卡片 + KPI 指标条消费的扁平字段 ──
-        stats.put("todayIncome", num(todaySales));
-        stats.put("monthlyIncome", num(monthSales));
-        stats.put("todayExpense", num(todayExpenseTotal));
-        stats.put("monthlyExpense", num(monthExpenseTotal));
-        // 兼容旧字段：todayProfit/monthlyProfit 自 2026-10-18 起语义为**毛利**
-        //（此前直接取 gross_profit 列，页面却标成"营业利润"）。
-        stats.put("todayProfit", num(todayGrossProfit));
-        stats.put("monthlyProfit", num(monthGrossProfit));
+        // 整组财务字段（收入 / 支出 / 成本 / 费用 / 毛利 / 纯利）需要 finance:report:view：
+        // 无权限时**不下发键**，前端据此隐藏整块并显示 `—`，而不是收到 0 被误读成"统计到了"。
+        if (showFinancials) {
+            stats.put("todayIncome", num(todaySales));
+            stats.put("monthlyIncome", num(monthSales));
+            stats.put("todayExpense", num(todayExpenseTotal));
+            stats.put("monthlyExpense", num(monthExpenseTotal));
+            // 兼容旧字段：todayProfit/monthlyProfit 自 2026-10-18 起语义为**毛利**
+            //（此前直接取 gross_profit 列，页面却标成"营业利润"）。
+            stats.put("todayProfit", num(todayGrossProfit));
+            stats.put("monthlyProfit", num(monthGrossProfit));
 
-        // 会计口径明细（前端卡片与后续报表按需取用）
-        stats.put("todayCost", num(todayCost));
-        stats.put("monthlyCost", num(monthCost));
-        stats.put("todayGrossProfit", num(todayGrossProfit));
-        stats.put("monthlyGrossProfit", num(monthGrossProfit));
-        stats.put("todayPeriodExpense", num(todayPeriodExpense));
-        stats.put("monthlyPeriodExpense", num(monthPeriodExpense));
-        stats.put("todayTaxSurcharge", num(todayTaxSurcharge));
-        stats.put("monthlyTaxSurcharge", num(monthTaxSurcharge));
-        stats.put("todayNonOperatingIncome", num(todayNonOperatingIncome));
-        stats.put("monthlyNonOperatingIncome", num(monthNonOperatingIncome));
-        stats.put("todayNonOperatingExpense", num(todayNonOperatingExpense));
-        stats.put("monthlyNonOperatingExpense", num(monthNonOperatingExpense));
-        stats.put("todayOperatingProfit", num(todayOperatingProfit));
-        stats.put("monthlyOperatingProfit", num(monthOperatingProfit));
-        stats.put("todayTotalProfit", num(todayTotalProfit));
-        stats.put("monthlyTotalProfit", num(monthTotalProfit));
-        stats.put("todayIncomeTax", num(todayIncomeTax));
-        stats.put("monthlyIncomeTax", num(monthIncomeTax));
-        stats.put("todayNetProfit", num(todayNetProfit));
-        stats.put("monthlyNetProfit", num(monthNetProfit));
+            // 会计口径明细（前端卡片与后续报表按需取用）
+            stats.put("todayCost", num(todayCost));
+            stats.put("monthlyCost", num(monthCost));
+            stats.put("todayGrossProfit", num(todayGrossProfit));
+            stats.put("monthlyGrossProfit", num(monthGrossProfit));
+            stats.put("todayPeriodExpense", num(todayPeriodExpense));
+            stats.put("monthlyPeriodExpense", num(monthPeriodExpense));
+            stats.put("todayTaxSurcharge", num(todayTaxSurcharge));
+            stats.put("monthlyTaxSurcharge", num(monthTaxSurcharge));
+            stats.put("todayNonOperatingIncome", num(todayNonOperatingIncome));
+            stats.put("monthlyNonOperatingIncome", num(monthNonOperatingIncome));
+            stats.put("todayNonOperatingExpense", num(todayNonOperatingExpense));
+            stats.put("monthlyNonOperatingExpense", num(monthNonOperatingExpense));
+            stats.put("todayOperatingProfit", num(todayOperatingProfit));
+            stats.put("monthlyOperatingProfit", num(monthOperatingProfit));
+            stats.put("todayTotalProfit", num(todayTotalProfit));
+            stats.put("monthlyTotalProfit", num(monthTotalProfit));
+            stats.put("todayIncomeTax", num(todayIncomeTax));
+            stats.put("monthlyIncomeTax", num(monthIncomeTax));
+            stats.put("todayNetProfit", num(todayNetProfit));
+            stats.put("monthlyNetProfit", num(monthNetProfit));
+        }
 
         // ── 其余 KPI 指标条字段（pc-admin 的 dashboardIndicators.apiField 逐个对得上）──
         stats.put("salesAmount", num(todaySales));          // 实销金额
@@ -286,6 +306,16 @@ public class DashboardController {
             categories.add(from.plusDays(i).format(fmt));
         }
 
+        // 三条曲线（销售额 / 采购额 / 毛利）都是经营汇总：无财务权限时不查询、不下发数据，
+        // 只回日期轴空壳，避免接口被直接调用时仍能拿到全租户营业额与毛利。
+        if (!canViewFinancials()) {
+            Map<String, Object> empty = new LinkedHashMap<>();
+            empty.put("days", span);
+            empty.put("categories", categories);
+            empty.put("series", List.of());
+            return Result.ok(empty);
+        }
+
         // 销售额与毛利同源同谓词 ⇒ 1 次查询返回两列（此前是两次独立扫描）；
         // 采购额是另一张表，仍需单独一次。合计 3 次 → 2 次。
         List<Map<String, Object>> salesAndProfit =
@@ -341,6 +371,19 @@ public class DashboardController {
         };
         LocalDateTime start = from.atStartOfDay();
         LocalDateTime end = today.plusDays(1).atStartOfDay();
+
+        // 三个榜都是「区间销售额」汇总（含全租户客户/商品/员工维度），属经营数据；
+        // 无财务权限时返回空榜，防止绕过前端直接调接口拿营业额。
+        if (!canViewFinancials()) {
+            Map<String, Object> empty = new LinkedHashMap<>();
+            empty.put("type", dimension);
+            empty.put("range", rangeKey);
+            empty.put("fromDate", from.toString());
+            empty.put("toDate", today.toString());
+            empty.put("total", 0);
+            empty.put("items", List.of());
+            return Result.ok(empty);
+        }
 
         List<Map<String, Object>> rows = switch (dimension) {
             case "customer" -> safeList(() -> dashboardMapper.rankCustomers(tenantId, start, end, topN));
@@ -439,6 +482,11 @@ public class DashboardController {
     }
 
     // ══════════════════════ 内部工具 ══════════════════════
+
+    /** 当前登录用户是否有权查看工作台的经营 / 财务汇总数据。 */
+    private boolean canViewFinancials() {
+        return SecurityUtils.hasPermission(FINANCIAL_VIEW_PERMISSION);
+    }
 
     /** 12 个月度 KPI 里任何一个查询失败都不能让整个工作台 500 —— 记 warn、该项记 0。 */
     private BigDecimal safe(java.util.function.Supplier<BigDecimal> query) {

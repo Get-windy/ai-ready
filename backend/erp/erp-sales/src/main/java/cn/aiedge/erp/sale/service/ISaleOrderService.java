@@ -26,10 +26,11 @@ public interface ISaleOrderService extends IService<SaleOrder> {
      * 分页查询订单（列表）。
      *
      * @param orgId 组织筛选（B7-2，页内）：非空时仅返回该组织的订单；null 表示「全部组织」（旧行为）
+     * @param thirdPartyOrderNo 外部系统单号（AI 集成幂等键，形如 {@code WEX:SIM-xxx}），模糊匹配；null 表示不过滤
      */
     Page<SaleOrderListDTO> pageOrders(Page<SaleOrder> page, Long tenantId, String orderNo,
                                        Long customerId, Integer status, String startDate, String endDate,
-                                       Long orgId);
+                                       Long orgId, String thirdPartyOrderNo);
 
     /** 获取订单详情（含子表数据） */
     SaleOrderDetailDTO getOrderDetail(Long id);

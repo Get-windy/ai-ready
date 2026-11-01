@@ -49,6 +49,12 @@ public interface ExpenseDocMapper extends BaseMapper<ExpenseDoc> {
             "<if test='q.dateStart != null'> AND h.doc_date &gt;= #{q.dateStart} </if>" +
             "<if test='q.dateEnd != null'> AND h.doc_date &lt;= #{q.dateEnd} </if>" +
             "<if test='q.showRed != null and q.showRed == false'> AND (h.red_flag IS NULL OR h.red_flag = 0) </if>" +
+            // 单据归属：无归属（历史）放行；本人；他人草稿/非草稿分别按权限放开
+            "<if test='q.ownershipScoped != null and q.ownershipScoped'> AND (h.create_by IS NULL " +
+            "<if test='q.ownershipUserId != null'> OR h.create_by = #{q.ownershipUserId} </if>" +
+            "<if test='q.ownershipViewDraft != null and q.ownershipViewDraft'> OR h.status = 0 </if>" +
+            "<if test='q.ownershipViewOthers != null and q.ownershipViewOthers'> OR h.status &lt;&gt; 0 </if>" +
+            ") </if>" +
             "ORDER BY h.doc_date DESC, h.doc_no DESC, i.line_no ASC" +
             "</script>")
     Page<ExpenseDocItemVO> pageDetail(Page<ExpenseDocItemVO> page, @Param("q") ExpenseDocQuery q);

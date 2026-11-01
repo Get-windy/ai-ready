@@ -1,5 +1,7 @@
 package cn.aiedge.erp.purchase.purchaseexchange.controller;
 
+import cn.aiedge.base.security.DocOwnershipGuard;
+import cn.aiedge.common.exception.BusinessException;
 import cn.aiedge.common.result.ApiResponse;
 import cn.aiedge.erp.purchase.purchaseexchange.entity.ExchangeApprovalRecord;
 import cn.aiedge.erp.purchase.purchaseexchange.entity.PurchaseExchange;
@@ -26,6 +28,8 @@ import cn.dev33.satoken.annotation.SaCheckPermission;
 public class PurchaseExchangeController {
 
     private final PurchaseExchangeService purchaseExchangeService;
+    /** 单据归属权限判定（查看他人草稿/非草稿）。 */
+    private final DocOwnershipGuard docOwnershipGuard;
 
     @SaCheckPermission("purchase:exchange:list")
     @GetMapping("/page")
@@ -50,6 +54,11 @@ public class PurchaseExchangeController {
     public ApiResponse<PurchaseExchange> getById(@PathVariable Long id) {
         PurchaseExchange exchange = purchaseExchangeService.getById(id);
         if (exchange != null) {
+            // 单据归属：他人草稿需 doc:draft:view-others，他人非草稿需 doc:view-others
+            if (!docOwnershipGuard.canViewDoc(exchange.getCreatedBy(),
+                    Integer.valueOf(0).equals(exchange.getStatus()))) {
+                throw BusinessException.forbidden("无权查看他人的单据");
+            }
             exchange.setItems(purchaseExchangeService.getItems(id));
         }
         return ApiResponse.ok(exchange);
@@ -59,6 +68,15 @@ public class PurchaseExchangeController {
     @GetMapping("/{id}/items")
     @Operation(summary = "获取换货单明细")
     public ApiResponse<List<PurchaseExchangeItem>> getItems(@PathVariable Long id) {
+        // 明细与主详情同口径
+        PurchaseExchange exchange = purchaseExchangeService.getById(id);
+        if (exchange == null) {
+            throw BusinessException.notFound("换货单不存在");
+        }
+        if (!docOwnershipGuard.canViewDoc(exchange.getCreatedBy(),
+                Integer.valueOf(0).equals(exchange.getStatus()))) {
+            throw BusinessException.forbidden("无权查看他人的单据");
+        }
         return ApiResponse.ok(purchaseExchangeService.getItems(id));
     }
 

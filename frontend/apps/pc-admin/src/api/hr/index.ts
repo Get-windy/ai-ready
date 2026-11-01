@@ -180,6 +180,26 @@ export const hrEmployeeApi = {
   stat(params?: { deptId?: number }): Promise<Record<string, any>> {
     return request.get('/hr/employees/stat', { params })
   },
+  /** 操作员当前绑定的员工（未绑定返回 null） */
+  byUser(userId: number | string): Promise<HrEmployee | null> {
+    return request.get(`/hr/employees/by-user/${userId}`)
+  },
+  /** 某操作员可绑定的员工候选（本租户未绑定 + 其当前已绑定） */
+  bindable(userId: number | string): Promise<HrEmployee[]> {
+    return request.get('/hr/employees/bindable', { params: { userId } })
+  },
+  /** 批量查询操作员 → 员工绑定关系，用于操作员列表一次取回绑定列 */
+  bindings(userIds: (number | string)[]): Promise<Record<string, HrEmployee>> {
+    return request.get('/hr/employees/bindings', { params: { userIds: userIds.join(',') } })
+  },
+  /** 绑定操作员与员工（一对一；员工姓名允许重名，按员工ID绑定） */
+  bindUser(employeeId: number | string, userId: number | string): Promise<boolean> {
+    return request.post(`/hr/employees/${employeeId}/bind-user`, null, { params: { userId } })
+  },
+  /** 解绑操作员与员工 */
+  unbindUser(employeeId: number | string): Promise<boolean> {
+    return request.delete(`/hr/employees/${employeeId}/bind-user`)
+  },
   changes(params: { pageNum?: number; pageSize?: number; employeeId?: number | string; changeType?: string; dateFrom?: string; dateTo?: string }): Promise<PageResult<HrEmployeeChange>> {
     return request.get('/hr/employee-changes/page', { params })
   },
@@ -665,7 +685,7 @@ export const hrCandidateApi = {
 
 export const GENDER_MAP: Record<number, string> = { 0: '未知', 1: '男', 2: '女' }
 export const EDUCATION_MAP: Record<number, string> = { 1: '小学', 2: '初中', 3: '高中', 4: '大专', 5: '本科', 6: '硕士', 7: '博士' }
-export const EMPLOYEE_TYPE_MAP: Record<number, string> = { 1: '全职', 2: '兼职', 3: '实习', 4: '外包' }
+export const EMPLOYEE_TYPE_MAP: Record<number, string> = { 1: '全职', 2: '兼职', 3: '实习', 4: '外包', 5: 'AI员工' }
 export const EMPLOYEE_STATUS_MAP: Record<number, { text: string; color: string }> = {
   0: { text: '离职', color: 'error' },
   1: { text: '在职', color: 'success' },

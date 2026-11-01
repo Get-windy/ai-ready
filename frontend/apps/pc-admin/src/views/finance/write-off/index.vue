@@ -98,8 +98,9 @@
           </div>
         </div>
 
-        <a-tabs
+        <PageTabs
           v-model:active-key="activeTab"
+          :tabs="PAGE_TABS"
           @change="handleTabChange"
         >
           <!-- 收款核销 -->
@@ -328,7 +329,7 @@
               </template>
             </BillTableList>
           </a-tab-pane>
-        </a-tabs>
+        </PageTabs>
 
         <!-- 核销弹窗 -->
         <FullScreenDetail
@@ -463,6 +464,7 @@ import dayjs from 'dayjs'
 import BillTableList from '@/components/BillTableList/BillTableList.vue'
 import { useRowDblclick } from '@/composables/useRowDblclick'
 import PageContainer from '@/components/PageContainer/PageContainer.vue'
+import PageTabs from '@/components/PageTabs/PageTabs.vue'
 import FullScreenDetail from '@/components/FullScreenDetail/FullScreenDetail.vue'
 import { receiptApi, paymentApi } from '@/api/finance'
 import PrintButton from '@/components/business/print-button/PrintButton.vue'
@@ -474,6 +476,11 @@ function debounceClick(key: string, fn: () => void, delay = 300) {
 }
 
 const tableRef = ref()
+const PAGE_TABS = [
+  { key: 'receipt', label: '收款核销' },
+  { key: 'payment', label: '付款核销' },
+]
+
 const activeTab = ref('receipt')
 const loading = ref(false)
 const hasError = ref(false)

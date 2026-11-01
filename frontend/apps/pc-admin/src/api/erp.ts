@@ -1525,6 +1525,8 @@ export interface SaleOrder {
   submitterId?: number; submitterName?: string; submitTime?: string;
   // 制单/打印
   printCount?: number; bookkeepingTime?: string; creatorName?: string;
+  /** 制单人ID：用于按单据归属置灰操作按钮 */
+  createBy?: string | number;
   // 第三方
   thirdPartyOrderNo?: string;
   // 收款账户

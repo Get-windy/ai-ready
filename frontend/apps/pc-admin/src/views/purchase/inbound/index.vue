@@ -39,8 +39,8 @@
             <template #actionCell="{ record }">
               <a-space :size="4">
                 <a-button type="link" size="small" @click="goDetail(record)">查看</a-button>
-                <a-button v-if="canDo(record, 'update')" type="link" size="small" @click="goEdit(record)">编辑</a-button>
-                <a-button v-if="canDo(record, 'submit')" type="link" size="small" @click="handleSubmit(record)">提交</a-button>
+                <a-button v-if="canDo(record, 'update')" type="link" size="small" :disabled="!canEditRow(record)" @click="goEdit(record)">编辑</a-button>
+                <a-button v-if="canDo(record, 'submit')" type="link" size="small" :disabled="!canEditRow(record)" @click="handleSubmit(record)">提交</a-button>
                 <a-button type="link" size="small" @click="goQuality(record)">生成质检单</a-button>
               </a-space>
             </template>
@@ -81,7 +81,7 @@
 </template>
 
 <script setup lang="ts">
-import { ref, reactive, onMounted } from 'vue'
+import { ref, reactive, computed, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
 import { message, Modal } from 'ant-design-vue'
 import dayjs, { type Dayjs } from 'dayjs'
@@ -95,6 +95,8 @@ import { userPageConfigApi, inboundApi } from '@/api/erp'
 import request from '@/utils/request'
 import { showImportResult } from '@/utils/importResult'
 import { exportCsvFromColumns } from '@/utils/exportCsv'
+import { canEditRow, canExportDocs } from '@/utils/docOwnership'
+import { hasPermission } from '@/utils/permission'
 import type { DetailColumnConfig } from '@/components/BillFormPage/BillDetailTable/types'
 import type {
   SearchConfigMap, SearchCheckboxConfigMap,
@@ -187,7 +189,7 @@ const statCardConfig: StatCardConfigMap = {
 }
 
 // ═══ 工具栏（7个，默认全选） ═══
-const toolbarConfig: ToolbarConfigMap = {
+const baseToolbarConfig: ToolbarConfigMap = {
   'all.list': [
     { key: 'add', label: '新增', type: 'primary' },
     { key: 'refresh', label: '刷新' },
@@ -198,6 +200,21 @@ const toolbarConfig: ToolbarConfigMap = {
     { key: 'pageConfig', label: '配置', icon: 'SettingsOutlined', visibleFor: () => true },
   ],
 }
+
+/** 工具栏按钮：无权限时提前置灰（导出需 doc:export，打印需 print:format:view） */
+const toolbarConfig = computed<ToolbarConfigMap>(() => {
+  const out: ToolbarConfigMap = {}
+  Object.keys(baseToolbarConfig).forEach(tabKey => {
+    out[tabKey] = baseToolbarConfig[tabKey].map(b => {
+      if (b.key === 'export') return { ...b, disabled: !canExportDocs() }
+      if (b.key === 'batchPrint' || b.key === 'printF8') {
+        return { ...b, disabled: !hasPermission('print:format:view') }
+      }
+      return b
+    })
+  })
+  return out
+})
 
 // ═══ 表格列（文档31列 + 序号/选择框/操作） ═══
 const columns: DetailColumnConfig[] = [
@@ -318,7 +335,7 @@ interface QueryFieldSetting { key: string; label: string; visible: boolean }
 interface FunctionButtonSetting { key: string; label: string; enabled: boolean }
 
 const DEFAULT_QUERY_FIELDS: QueryFieldSetting[] = listSearchFields['all.list'].map(f => ({ key: f.key, label: f.label, visible: true }))
-const DEFAULT_FUNCTION_BUTTONS: FunctionButtonSetting[] = toolbarConfig['all.list'].map(b => ({ key: b.key, label: b.label, enabled: true }))
+const DEFAULT_FUNCTION_BUTTONS: FunctionButtonSetting[] = baseToolbarConfig['all.list'].map(b => ({ key: b.key, label: b.label, enabled: true }))
 
 const queryFieldsConfig = ref<QueryFieldSetting[]>(DEFAULT_QUERY_FIELDS.map(f => ({ ...f })))
 const functionButtonConfig = ref<FunctionButtonSetting[]>(DEFAULT_FUNCTION_BUTTONS.map(f => ({ ...f })))

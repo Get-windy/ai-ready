@@ -480,10 +480,9 @@
       </div>
 
       <div class="report-content">
-        <a-tabs
+        <PageTabs
           v-model:active-key="activeTab"
-          type="card"
-          size="small"
+          :tabs="PAGE_TABS"
         >
           <a-tab-pane
             key="statistics"
@@ -509,7 +508,7 @@
           >
             <SalesTrend ref="trendRef" />
           </a-tab-pane>
-        </a-tabs>
+        </PageTabs>
       </div>
 
       <!-- 新建报表对话框 -->
@@ -669,6 +668,7 @@ import {
 } from '@ant-design/icons-vue'
 import { message } from 'ant-design-vue'
 import PageContainer from '@/components/PageContainer/PageContainer.vue'
+import PageTabs from '@/components/PageTabs/PageTabs.vue'
 import PrintDialog from '@/components/PrintDialog/index.vue'
 import SearchBar from '@/components/SearchBar/SearchBar.vue'
 import type { SearchField } from '@/components/SearchBar/SearchBar.vue'
@@ -690,6 +690,13 @@ import SalesStatistics from './components/SalesStatistics.vue'
 import CustomerRanking from './components/CustomerRanking.vue'
 import ProductRanking from './components/ProductRanking.vue'
 import SalesTrend from './components/SalesTrend.vue'
+
+const PAGE_TABS = [
+  { key: 'statistics', label: '销售统计' },
+  { key: 'customer', label: '客户排行' },
+  { key: 'product', label: '商品排行' },
+  { key: 'trend', label: '销售趋势' }
+]
 
 // ── 类型定义 ──────────────────────────────────────────────
 

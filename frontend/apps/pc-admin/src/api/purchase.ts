@@ -170,6 +170,8 @@ export interface PurchaseDocItem {
   extText2: string
   extText3: string
   submitTime: string
+  /** 制单人ID：用于按单据归属置灰操作按钮 */
+  createBy?: string | number
   createByName: string
   submitterName: string
   auditorName: string

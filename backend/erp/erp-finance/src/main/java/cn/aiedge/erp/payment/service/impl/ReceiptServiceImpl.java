@@ -1,5 +1,7 @@
 package cn.aiedge.erp.payment.service.impl;
 
+import cn.aiedge.base.security.DocOwnershipGuard;
+import cn.aiedge.base.utils.SecurityUtils;
 import cn.aiedge.common.exception.BusinessException;
 import cn.aiedge.erp.payment.dto.ReceiptItemDetailVO;
 import cn.aiedge.erp.payment.entity.Receipt;
@@ -37,6 +39,8 @@ public class ReceiptServiceImpl extends ServiceImpl<ReceiptMapper, Receipt> impl
     private final ReceiptItemMapper receiptItemMapper;
     private final CapitalFlowService capitalFlowService;
     private final WriteOffService writeOffService;
+    /** 单据归属权限：默认只看自己经手的单据 */
+    private final DocOwnershipGuard docOwnershipGuard;
 
     @Override
     public Receipt getByReceiptNo(String receiptNo) {
@@ -100,6 +104,8 @@ public class ReceiptServiceImpl extends ServiceImpl<ReceiptMapper, Receipt> impl
         if (remark != null && !remark.isEmpty()) {
             wrapper.like(Receipt::getRemark, remark);
         }
+        // 单据归属：默认只返回本人经手或无归属（历史）的收款单
+        applyDocOwnershipScope(wrapper);
         wrapper.orderByDesc(Receipt::getCreateTime).orderByDesc(Receipt::getId);
         return page(new Page<>(pageNum, pageSize), wrapper);
     }
@@ -193,6 +199,8 @@ public class ReceiptServiceImpl extends ServiceImpl<ReceiptMapper, Receipt> impl
                     .or().like(Receipt::getReceiptAccount3, receiptAccount2)
                     .or().like(Receipt::getReceiptAccount4, receiptAccount2));
         }
+        // 单据归属：默认只返回本人经手或无归属（历史）的收款单
+        applyDocOwnershipScope(wrapper);
         wrapper.orderByDesc(Receipt::getCreateTime).orderByDesc(Receipt::getId);
         return page(new Page<>(pageNum, pageSize), wrapper);
     }
@@ -203,8 +211,10 @@ public class ReceiptServiceImpl extends ServiceImpl<ReceiptMapper, Receipt> impl
                                                 String startDate, String endDate, int pageNum, int pageSize) {
         boolean hasReceiptFilter = receiptId != null || customerId != null || status != null
                 || (startDate != null && !startDate.isEmpty()) || (endDate != null && !endDate.isEmpty());
+        // 明细列表同样受单据归属约束：无筛选条件时也要先按归属圈定主单范围
+        boolean ownershipScoped = needsDocOwnershipScope();
         List<Long> matchedReceiptIds = null;
-        if (hasReceiptFilter) {
+        if (hasReceiptFilter || ownershipScoped) {
             LambdaQueryWrapper<Receipt> rw = new LambdaQueryWrapper<>();
             rw.eq(Receipt::getDeleted, 0);
             if (receiptId != null) rw.eq(Receipt::getId, receiptId);
@@ -212,6 +222,7 @@ public class ReceiptServiceImpl extends ServiceImpl<ReceiptMapper, Receipt> impl
             if (status != null) rw.eq(Receipt::getStatus, status);
             if (startDate != null && !startDate.isEmpty()) rw.ge(Receipt::getReceiptDate, LocalDate.parse(startDate));
             if (endDate != null && !endDate.isEmpty()) rw.le(Receipt::getReceiptDate, LocalDate.parse(endDate));
+            applyDocOwnershipScope(rw);
             matchedReceiptIds = list(rw).stream().map(Receipt::getId).collect(Collectors.toList());
             if (matchedReceiptIds.isEmpty()) {
                 return new Page<>(pageNum, pageSize, 0);
@@ -274,6 +285,40 @@ public class ReceiptServiceImpl extends ServiceImpl<ReceiptMapper, Receipt> impl
         return voPage;
     }
 
+    /**
+     * 单据归属范围（收款单）。
+     *
+     * <p>默认只看自己经手/无归属（历史数据）的单据：他人草稿需要
+     * {@code doc:draft:view-others}，他人非草稿需要 {@code doc:view-others}。
+     * 两种权限都具备时不追加任何条件。</p>
+     */
+    private void applyDocOwnershipScope(LambdaQueryWrapper<Receipt> wrapper) {
+        boolean viewOthers = docOwnershipGuard.canViewOthers();
+        boolean viewOthersDraft = docOwnershipGuard.canViewOthersDraft();
+        if (viewOthers && viewOthersDraft) {
+            return;
+        }
+        Long me = SecurityUtils.getCurrentUserId();
+        wrapper.and(w -> {
+            // create_by 为空的历史单据按「无归属」放行，避免权限上线后存量单据全部消失
+            w.isNull(Receipt::getCreateBy);
+            if (me != null) {
+                w.or().eq(Receipt::getCreateBy, me);
+            }
+            if (viewOthersDraft) {
+                w.or().eq(Receipt::getStatus, ReceiptStatus.DRAFT.getCode());
+            }
+            if (viewOthers) {
+                w.or().ne(Receipt::getStatus, ReceiptStatus.DRAFT.getCode());
+            }
+        });
+    }
+
+    /** 当前用户是否需要追加归属范围条件；两种查看权限都具备时不限制。 */
+    private boolean needsDocOwnershipScope() {
+        return !(docOwnershipGuard.canViewOthers() && docOwnershipGuard.canViewOthersDraft());
+    }
+
     @Override
     public String nextNo() {
         String prefix = "SKD-";
@@ -311,12 +356,23 @@ public class ReceiptServiceImpl extends ServiceImpl<ReceiptMapper, Receipt> impl
 
     @Override
     public List<Receipt> listByCustomerId(Long customerId) {
-        return baseMapper.selectByCustomerId(customerId);
+        return filterVisible(baseMapper.selectByCustomerId(customerId));
     }
 
     @Override
     public List<Receipt> listByOrderId(Long orderId) {
-        return baseMapper.selectByOrderId(orderId);
+        return filterVisible(baseMapper.selectByOrderId(orderId));
+    }
+
+    /** 按单据归属过滤：他人草稿/非草稿分别受 doc:draft:view-others、doc:view-others 约束。 */
+    private List<Receipt> filterVisible(List<Receipt> receipts) {
+        if (receipts == null || receipts.isEmpty()) {
+            return receipts;
+        }
+        return receipts.stream()
+                .filter(r -> docOwnershipGuard.canViewDoc(r.getCreateBy(),
+                        r.getStatus() != null && r.getStatus() == ReceiptStatus.DRAFT.getCode()))
+                .collect(Collectors.toList());
     }
 
     @Override
@@ -393,6 +449,10 @@ public class ReceiptServiceImpl extends ServiceImpl<ReceiptMapper, Receipt> impl
         if (existing.getStatus() != ReceiptStatus.DRAFT.getCode()) {
             throw BusinessException.badRequest("只有草稿状态的收款单可以修改");
         }
+        // 他人草稿：默认不可改，需 doc:draft:edit-others
+        if (!docOwnershipGuard.canEditDraft(existing.getCreateBy())) {
+            throw BusinessException.forbidden("无权修改他人的草稿");
+        }
         receipt.setId(receiptId);
         receipt.setPendingAmount(receipt.getReceiptAmount());
         updateById(receipt);
@@ -424,6 +484,10 @@ public class ReceiptServiceImpl extends ServiceImpl<ReceiptMapper, Receipt> impl
         }
         if (receipt.getStatus() != ReceiptStatus.DRAFT.getCode()) {
             throw BusinessException.badRequest("只有草稿状态的收款单可以提交审批");
+        }
+        // 提交他人草稿需 doc:draft:edit-others
+        if (!docOwnershipGuard.canEditDraft(receipt.getCreateBy())) {
+            throw BusinessException.forbidden("无权提交他人的草稿");
         }
         receipt.setStatus(ReceiptStatus.PENDING_APPROVAL.getCode());
         updateById(receipt);
@@ -591,6 +655,10 @@ public class ReceiptServiceImpl extends ServiceImpl<ReceiptMapper, Receipt> impl
         if (receipt.getStatus() != ReceiptStatus.DRAFT.getCode()) {
             throw BusinessException.badRequest("只有草稿状态的收款单可以添加明细");
         }
+        // 修改他人草稿明细需 doc:draft:edit-others
+        if (!docOwnershipGuard.canEditDraft(receipt.getCreateBy())) {
+            throw BusinessException.forbidden("无权修改他人的草稿");
+        }
         List<ReceiptItem> existingItems = getItems(receiptId);
         item.setReceiptId(receiptId);
         item.setLineNo(existingItems.size() + 1);
@@ -612,6 +680,10 @@ public class ReceiptServiceImpl extends ServiceImpl<ReceiptMapper, Receipt> impl
         Receipt receipt = getById(item.getReceiptId());
         if (receipt.getStatus() != ReceiptStatus.DRAFT.getCode()) {
             throw BusinessException.badRequest("只有草稿状态的收款单可以删除明细");
+        }
+        // 删除他人草稿明细需 doc:draft:edit-others
+        if (!docOwnershipGuard.canEditDraft(receipt.getCreateBy())) {
+            throw BusinessException.forbidden("无权删除他人的草稿");
         }
         receiptItemMapper.deleteById(itemId);
         calculateTotals(item.getReceiptId());

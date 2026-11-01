@@ -24,6 +24,8 @@ export interface KpiIndicator {
   suffix?: string
   unit?: string
   prefix?: string
+  /** 查看该指标所需的权限码；缺省表示无需额外权限 */
+  permission?: string
 }
 
 /** 所有可用指标 */
@@ -43,11 +45,11 @@ export const ALL_INDICATORS: KpiIndicator[] = [
   { id: 'stock_alert', label: '库存预警', icon: AlertOutlined, color: '#ff4d4f', apiField: 'stockAlert', unit: '项' },
   { id: 'pending_approval', label: '待审批', icon: FileTextOutlined, color: '#faad14', apiField: 'pendingApproval', unit: '单' },
 
-  // ── 财务指标 ──
-  { id: 'monthly_income', label: '本月收入', icon: DollarOutlined, color: '#52c41a', apiField: 'monthlyIncome', prefix: '¥' },
-  { id: 'monthly_expense', label: '本月支出', icon: DollarOutlined, color: '#ff4d4f', apiField: 'monthlyExpense', prefix: '¥' },
-  { id: 'monthly_profit', label: '本月毛利', icon: BarChartOutlined, color: '#1890ff', apiField: 'monthlyGrossProfit', prefix: '¥' },
-  { id: 'monthly_net_profit', label: '本月纯利', icon: BarChartOutlined, color: '#52c41a', apiField: 'monthlyNetProfit', prefix: '¥' },
+  // ── 财务指标（需财务权限：销售员/客服/仓管等角色的角色默认集里不会出现）──
+  { id: 'monthly_income', label: '本月收入', icon: DollarOutlined, color: '#52c41a', apiField: 'monthlyIncome', prefix: '¥', permission: 'finance:report:view' },
+  { id: 'monthly_expense', label: '本月支出', icon: DollarOutlined, color: '#ff4d4f', apiField: 'monthlyExpense', prefix: '¥', permission: 'finance:report:view' },
+  { id: 'monthly_profit', label: '本月毛利', icon: BarChartOutlined, color: '#1890ff', apiField: 'monthlyGrossProfit', prefix: '¥', permission: 'finance:report:view' },
+  { id: 'monthly_net_profit', label: '本月纯利', icon: BarChartOutlined, color: '#52c41a', apiField: 'monthlyNetProfit', prefix: '¥', permission: 'finance:report:view' },
 
   // ── 系统指标 ──
   { id: 'tenant_count', label: '租户数量', icon: CloudServerOutlined, color: '#1890ff', apiField: 'tenantCount' },

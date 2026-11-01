@@ -396,10 +396,20 @@ export function useBillForm(options: UseBillFormOptions) {
   }
 
   // ── 计算属性 ──
-  const totalQuantity = computed(() => formData.products.reduce((s: number, p: any) => s + (p.quantity || 0), 0))
-  const totalAmount = computed(() => formData.products.reduce((s: number, p: any) => s + (p.quantity || 0) * (p.unitPrice || 0), 0))
-  const totalTaxAmount = computed(() => formData.products.reduce((s: number, p: any) => s + (p.quantity || 0) * (p.unitPrice || 0) * (p.taxRate || 0) / 100, 0))
-  const totalWithTax = computed(() => formData.products.reduce((s: number, p: any) => s + (p.quantity || 0) * (p.unitPrice || 0) * (1 + (p.taxRate || 0) / 100), 0))
+  /**
+   * 参与计算的数值：字段级权限会把无权限的单价/税率下发改成 `"**"`，
+   * 直接参与 `*` 会得到 NaN，进而把整张单的合计打成 `¥NaN`。
+   * 这里按 0 兜底（**不是**把遮蔽值当真实价格算），保证界面与保存流程不崩；
+   * 「看不到价格却要按真实价成交」应由后端保存时重新定价，前端拿不到真值。
+   */
+  const calcNum = (v: unknown): number => {
+    const n = Number(v)
+    return Number.isFinite(n) ? n : 0
+  }
+  const totalQuantity = computed(() => formData.products.reduce((s: number, p: any) => s + calcNum(p.quantity), 0))
+  const totalAmount = computed(() => formData.products.reduce((s: number, p: any) => s + calcNum(p.quantity) * calcNum(p.unitPrice), 0))
+  const totalTaxAmount = computed(() => formData.products.reduce((s: number, p: any) => s + calcNum(p.quantity) * calcNum(p.unitPrice) * calcNum(p.taxRate) / 100, 0))
+  const totalWithTax = computed(() => formData.products.reduce((s: number, p: any) => s + calcNum(p.quantity) * calcNum(p.unitPrice) * (1 + calcNum(p.taxRate) / 100), 0))
   const totalWithTaxFormatted = computed(() => `¥${totalWithTax.value.toFixed(2)}`)
 
   // ── 复制模式：带出既有单据的内容，但作为**新单**保存 ──

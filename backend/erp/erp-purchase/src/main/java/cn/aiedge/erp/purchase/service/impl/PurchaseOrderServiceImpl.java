@@ -1,5 +1,7 @@
 package cn.aiedge.erp.purchase.service.impl;
 
+import cn.aiedge.base.security.DocOwnershipGuard;
+import cn.aiedge.base.utils.SecurityUtils;
 import cn.aiedge.base.workflow.facade.ApprovalFacade;
 import cn.aiedge.common.exception.BusinessException;
 import cn.aiedge.erp.purchase.dto.PurchaseOrderDTO;
@@ -57,6 +59,9 @@ public class PurchaseOrderServiceImpl extends ServiceImpl<PurchaseOrderMapper, P
     /** 换算率快照解析器（审计 A7）：采购订单行建单/改单时把当时的档案换算率写死 */
     private final UnitConversionRateResolver unitConversionRateResolver;
 
+    /** 单据归属权限判定（查看/修改他人草稿等）。 */
+    private final DocOwnershipGuard docOwnershipGuard;
+
     @Override
     @Transactional(rollbackFor = Exception.class)
     public Long createOrder(PurchaseOrderDTO dto) {
@@ -99,6 +104,10 @@ public class PurchaseOrderServiceImpl extends ServiceImpl<PurchaseOrderMapper, P
         if (existing.getStatus() != 0) {
             throw BusinessException.badRequest("只有草稿状态的订单可以修改，待审批/已审批订单请先驳回再改");
         }
+        // 他人草稿：默认不可改，需 doc:draft:edit-others
+        if (!docOwnershipGuard.canEditDraft(existing.getCreateBy())) {
+            throw BusinessException.forbidden("无权修改他人的草稿");
+        }
 
         PurchaseOrder order = dto.getOrder();
         order.setId(id);
@@ -119,6 +128,11 @@ public class PurchaseOrderServiceImpl extends ServiceImpl<PurchaseOrderMapper, P
         PurchaseOrder order = getById(id);
         if (order == null) {
             throw BusinessException.notFound("订单不存在");
+        }
+        // 单据归属：他人草稿需 doc:draft:view-others，他人非草稿需 doc:view-others
+        if (!docOwnershipGuard.canViewDoc(order.getCreateBy(),
+                order.getStatus() != null && order.getStatus() == 0)) {
+            throw BusinessException.forbidden("无权查看他人的单据");
         }
 
         PurchaseOrderDTO dto = new PurchaseOrderDTO();
@@ -175,9 +189,84 @@ public class PurchaseOrderServiceImpl extends ServiceImpl<PurchaseOrderMapper, P
         LocalDate end = parseIsoDate(endDate);
         wrapper.ge(start != null, "o.order_date", start == null ? null : start.atStartOfDay());
         wrapper.le(end != null, "o.order_date", end == null ? null : end.atTime(23, 59, 59));
+        applyDocOwnershipScope(wrapper);
         wrapper.orderByDesc("o.create_time");
 
         return baseMapper.selectDocListWithNames(page, wrapper);
+    }
+
+    /**
+     * 单据归属范围（采购订单列表页，自定义 SQL 列名带 {@code o.} 别名）。
+     *
+     * <p>默认只看自己经手/无归属（历史数据）的单据：他人草稿需要
+     * {@code doc:draft:view-others}，他人非草稿需要 {@code doc:view-others}。
+     * 两种权限都具备时不追加任何条件。</p>
+     */
+    private void applyDocOwnershipScope(QueryWrapper<PurchaseOrder> wrapper) {
+        boolean viewOthers = docOwnershipGuard.canViewOthers();
+        boolean viewOthersDraft = docOwnershipGuard.canViewOthersDraft();
+        if (viewOthers && viewOthersDraft) {
+            return;
+        }
+        Long me = SecurityUtils.getCurrentUserId();
+        wrapper.and(w -> {
+            // create_by 为空的历史单据按「无归属」放行，避免权限上线后存量单据全部消失
+            w.isNull("o.create_by");
+            if (me != null) {
+                w.or().eq("o.create_by", me);
+            }
+            if (viewOthersDraft) {
+                w.or().eq("o.status", 0);
+            }
+            if (viewOthers) {
+                w.or().ne("o.status", 0);
+            }
+        });
+    }
+
+    /** 单据归属范围（导出等使用 LambdaQueryWrapper 的入口）。 */
+    private void applyDocOwnershipScope(LambdaQueryWrapper<PurchaseOrder> wrapper) {
+        boolean viewOthers = docOwnershipGuard.canViewOthers();
+        boolean viewOthersDraft = docOwnershipGuard.canViewOthersDraft();
+        if (viewOthers && viewOthersDraft) {
+            return;
+        }
+        Long me = SecurityUtils.getCurrentUserId();
+        wrapper.and(w -> {
+            w.isNull(PurchaseOrder::getCreateBy);
+            if (me != null) {
+                w.or().eq(PurchaseOrder::getCreateBy, me);
+            }
+            if (viewOthersDraft) {
+                w.or().eq(PurchaseOrder::getStatus, 0);
+            }
+            if (viewOthers) {
+                w.or().ne(PurchaseOrder::getStatus, 0);
+            }
+        });
+    }
+
+    /**
+     * 导出归属范围（采购订单）。
+     *
+     * <p>导出比查看更敏感：没有 {@code doc:export-others} 时，导出结果只保留
+     * 「无归属（create_by 为空）或本人」的单据 —— 即使具备
+     * {@code doc:view-others} / {@code doc:draft:view-others} 也不放宽。
+     * 具备导出他人权限时沿用查看范围，不额外放宽到「看都看不到」的单据。</p>
+     */
+    private void applyDocExportScope(LambdaQueryWrapper<PurchaseOrder> wrapper) {
+        if (!docOwnershipGuard.canExportOthers()) {
+            Long me = SecurityUtils.getCurrentUserId();
+            wrapper.and(w -> {
+                // create_by 为空的历史单据按「无归属」放行
+                w.isNull(PurchaseOrder::getCreateBy);
+                if (me != null) {
+                    w.or().eq(PurchaseOrder::getCreateBy, me);
+                }
+            });
+            return;
+        }
+        applyDocOwnershipScope(wrapper);
     }
 
     private static boolean isNotBlank(String s) {
@@ -210,6 +299,10 @@ public class PurchaseOrderServiceImpl extends ServiceImpl<PurchaseOrderMapper, P
         if (existing.getStatus() > 1) {
             throw BusinessException.badRequest("订单已审批，无法删除");
         }
+        // 删除他人草稿等同于修改他人草稿；待审批单仍由功能权限控制
+        if (existing.getStatus() == 0 && !docOwnershipGuard.canEditDraft(existing.getCreateBy())) {
+            throw BusinessException.forbidden("无权删除他人的草稿");
+        }
 
         // 删除子表
         deleteSubTables(orderId);
@@ -229,6 +322,10 @@ public class PurchaseOrderServiceImpl extends ServiceImpl<PurchaseOrderMapper, P
         assertNotFromSync(order);
         if (order.getStatus() != 0) {
             throw BusinessException.badRequest("只有草稿状态的订单才能提交审批");
+        }
+        // 提交他人草稿等同于修改他人草稿
+        if (!docOwnershipGuard.canEditDraft(order.getCreateBy())) {
+            throw BusinessException.forbidden("无权提交他人的草稿");
         }
 
         order.setStatus(1);
@@ -386,12 +483,18 @@ public class PurchaseOrderServiceImpl extends ServiceImpl<PurchaseOrderMapper, P
 
     @Override
     public List<PurchaseOrder> exportOrders(Long tenantId, String orderNo, Long supplierId, Integer status) {
+        // 基础导出权：没有 doc:export 连自己的单据也不能导出
+        if (!docOwnershipGuard.canExportBasic()) {
+            throw BusinessException.forbidden("无权导出单据");
+        }
         LambdaQueryWrapper<PurchaseOrder> wrapper = new LambdaQueryWrapper<>();
         wrapper.eq(tenantId != null, PurchaseOrder::getTenantId, tenantId)
                .like(orderNo != null, PurchaseOrder::getOrderNo, orderNo)
                .eq(supplierId != null, PurchaseOrder::getSupplierId, supplierId)
-               .eq(status != null, PurchaseOrder::getStatus, status)
-               .orderByDesc(PurchaseOrder::getCreateTime).orderByDesc(PurchaseOrder::getId);
+               .eq(status != null, PurchaseOrder::getStatus, status);
+        // 导出单独授权：无 doc:export-others 时只导出本人/无归属单据
+        applyDocExportScope(wrapper);
+        wrapper.orderByDesc(PurchaseOrder::getCreateTime).orderByDesc(PurchaseOrder::getId);
         return list(wrapper);
     }
 

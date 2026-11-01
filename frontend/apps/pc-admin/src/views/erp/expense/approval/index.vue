@@ -129,19 +129,12 @@
           </a-col>
         </a-row>
 
-        <a-tabs
+        <PageTabs
           v-model:active-key="activeTab"
+          :tabs="PAGE_TABS"
+          :with-panes="false"
           @change="handleTabChange"
-        >
-          <a-tab-pane
-            key="application"
-            tab="费用申请待审批"
-          />
-          <a-tab-pane
-            key="reimbursement"
-            tab="费用报销待审批"
-          />
-        </a-tabs>
+        />
 
         <!-- 搜索栏 -->
         <SearchBar
@@ -269,6 +262,7 @@ import { message, Modal } from 'ant-design-vue'
 import dayjs, { type Dayjs } from 'dayjs'
 import { ReloadOutlined, ExportOutlined, SyncOutlined } from '@ant-design/icons-vue'
 import PageContainer from '@/components/PageContainer/PageContainer.vue'
+import PageTabs from '@/components/PageTabs/PageTabs.vue'
 import SearchBar from '@/components/SearchBar/SearchBar.vue'
 import type { SearchField } from '@/components/SearchBar/SearchBar.vue'
 import ErrorBoundary from '@/components/ErrorBoundary/ErrorBoundary.vue'
@@ -281,6 +275,11 @@ import { EXPENSE_APPROVAL_STATUS } from '@/utils/statusConfig'
 import request from '@/utils/request'
 import { feeApplicationApi, feeReimbursementApi, feeApprovalApi } from '@/api/erp/expense'
 import type { FeeApplication, FeeReimbursement } from '@/api/erp/expense'
+
+const PAGE_TABS = [
+  { key: 'application', label: '费用申请待审批' },
+  { key: 'reimbursement', label: '费用报销待审批' }
+]
 
 // ── 类型定义 ─────────────────────────────────────────────
 

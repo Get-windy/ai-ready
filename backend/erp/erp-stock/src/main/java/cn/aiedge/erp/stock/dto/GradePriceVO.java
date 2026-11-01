@@ -1,5 +1,6 @@
 package cn.aiedge.erp.stock.dto;
 
+import cn.aiedge.base.annotation.DataMaskNumber;
 import lombok.Data;
 
 import java.math.BigDecimal;
@@ -47,9 +48,10 @@ public class GradePriceVO {
 
     private String unitName;
 
-    // ── 规则 ──
+    // ── 规则（价格字段走字段级权限，无权限时序列化为 **）──
     private String priceRule;
 
+    @DataMaskNumber(table = "erp_product_unit")
     private BigDecimal price;
 
     private String priceType;
@@ -58,6 +60,7 @@ public class GradePriceVO {
 
     private String calcOperator;
 
+    @DataMaskNumber(table = "erp_product_unit")
     private BigDecimal calcValue;
 
     // ── 商品档案实时字段 ──
@@ -69,26 +72,37 @@ public class GradePriceVO {
 
     private String brand;
 
+    @DataMaskNumber(table = "erp_product_unit")
     private BigDecimal presetPurchasePrice;
 
+    @DataMaskNumber(table = "erp_product_unit")
     private BigDecimal retailPrice;
 
+    @DataMaskNumber(table = "erp_product_unit")
     private BigDecimal wholesalePrice;
 
+    @DataMaskNumber(table = "erp_product_unit")
     private BigDecimal gradePrice1;
 
+    @DataMaskNumber(table = "erp_product_unit")
     private BigDecimal gradePrice2;
 
+    @DataMaskNumber(table = "erp_product_unit")
     private BigDecimal gradePrice3;
 
+    @DataMaskNumber(table = "erp_product_unit")
     private BigDecimal gradePrice4;
 
+    @DataMaskNumber(table = "erp_product_unit")
     private BigDecimal gradePrice5;
 
+    @DataMaskNumber(table = "erp_product_unit")
     private BigDecimal gradePrice6;
 
+    @DataMaskNumber(table = "erp_product_unit")
     private BigDecimal gradePrice7;
 
+    @DataMaskNumber(table = "erp_product_unit")
     private BigDecimal gradePrice8;
 
     /** 最后修改人 */

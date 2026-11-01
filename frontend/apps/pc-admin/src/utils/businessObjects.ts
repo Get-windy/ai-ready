@@ -73,6 +73,38 @@ export const BUSINESS_OBJECTS: BusinessObjectOption[] = [
       { value: 'idCard', label: '身份证号' },
     ],
   },
+  {
+    value: 'erp_product',
+    label: '商品',
+    group: '基础资料',
+    fields: [
+      { value: 'costPrice', label: '成本价（金额，仅支持隐藏）' },
+      { value: 'standardPrice', label: '标准价（金额，仅支持隐藏）' },
+      { value: 'purchasePrice', label: '采购价（金额，仅支持隐藏）' },
+      { value: 'wholesalePrice', label: '批发价（金额，仅支持隐藏）' },
+      { value: 'retailPrice', label: '零售价（金额，仅支持隐藏）' },
+    ],
+  },
+  {
+    value: 'erp_product_unit',
+    label: '商品单位',
+    group: '基础资料',
+    fields: [
+      { value: 'presetPurchasePrice', label: '预设进价（金额，仅支持隐藏）' },
+      { value: 'referenceCost', label: '参考成本（金额，仅支持隐藏）' },
+      { value: 'recentPurchasePrice', label: '最近进价（金额，仅支持隐藏）' },
+      { value: 'wholesalePrice', label: '批发价（金额，仅支持隐藏）' },
+      { value: 'retailPrice', label: '零售价（金额，仅支持隐藏）' },
+      { value: 'gradePrice1', label: '价格等级 1（金额，仅支持隐藏）' },
+      { value: 'gradePrice2', label: '价格等级 2（金额，仅支持隐藏）' },
+      { value: 'gradePrice3', label: '价格等级 3（金额，仅支持隐藏）' },
+      { value: 'gradePrice4', label: '价格等级 4（金额，仅支持隐藏）' },
+      { value: 'gradePrice5', label: '价格等级 5（金额，仅支持隐藏）' },
+      { value: 'gradePrice6', label: '价格等级 6（金额，仅支持隐藏）' },
+      { value: 'gradePrice7', label: '价格等级 7（金额，仅支持隐藏）' },
+      { value: 'gradePrice8', label: '价格等级 8（金额，仅支持隐藏）' },
+    ],
+  },
 ]
 
 /** 表名 → 业务名（查不到时原样返回表名，保证界面不缺信息） */

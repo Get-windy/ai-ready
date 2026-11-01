@@ -1,6 +1,7 @@
 package cn.aiedge.erp.sale.print;
 
 import cn.aiedge.erp.printing.spi.PrintDataProvider;
+import cn.aiedge.erp.printing.support.PrintDocumentOwnership;
 import cn.aiedge.erp.sale.preorder.entity.SalePreOrder;
 import cn.aiedge.erp.sale.preorder.entity.SalePreOrderItem;
 import cn.aiedge.erp.sale.preorder.mapper.SalePreOrderItemMapper;
@@ -54,9 +55,22 @@ public class SalePreOrderPrintDataProvider implements PrintDataProvider {
         if (order == null) {
             return null;
         }
+        // 单据归属 + 草稿打印校验：取到单头后、查明细前拦截，避免读出他人单据
+        PrintDocumentOwnership.assertCanPrint(PAGE_CODE, order.getCreateBy(),
+                PrintDocumentOwnership.isDraftStatus(order.getStatus()));
+        return assemble(order);
+    }
+
+    /**
+     * 组装打印数据包（不做归属校验）。
+     *
+     * <p>采样单独走这里：设计器字段清单只取字段结构，样例单据可能属于他人，
+     * 不能因为「没有打印他人单据权限」就让整个字段清单 403。</p>
+     */
+    private Map<String, Object> assemble(SalePreOrder order) {
         List<SalePreOrderItem> items = itemMapper.selectList(
                 new LambdaQueryWrapper<SalePreOrderItem>()
-                        .eq(SalePreOrderItem::getOrderId, documentId)
+                        .eq(SalePreOrderItem::getOrderId, order.getId())
                         .orderByAsc(SalePreOrderItem::getLineNo));
         if (items == null) {
             items = List.of();
@@ -67,6 +81,8 @@ public class SalePreOrderPrintDataProvider implements PrintDataProvider {
         data.put("orderNo", order.getOrderNo());
         data.put("orderDate", order.getOrderDate());
         data.put("status", order.getStatus());
+        // 归属人（实体 createBy），供打印链路后续做归属判定
+        data.put("createBy", order.getCreateBy());
         data.put("saleType", order.getSaleType());
         data.put("settlementStatus", order.getSettlementStatus());
         data.put("creatorName", order.getCreatorName());
@@ -140,7 +156,7 @@ public class SalePreOrderPrintDataProvider implements PrintDataProvider {
     }
 
     /**
-     * 给模板设计器采样字段结构：取一条真实预订货单，原样走一遍 {@link #load(Long)}。
+     * 给模板设计器采样字段结构：取一条真实预订货单，复用 {@link #assemble(SalePreOrder)} 的装配逻辑。
      *
      * <p>不另写字段拼装，字段名/类型直接来自真实打印数据包，设计器字段与实际打印一致。
      * 只取字段名与类型，值不下发。</p>
@@ -158,7 +174,7 @@ public class SalePreOrderPrintDataProvider implements PrintDataProvider {
         if (docs.isEmpty()) {
             return null;
         }
-        return load(docs.get(0).getId());
+        return assemble(docs.get(0));
     }
 
     @Override

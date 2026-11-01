@@ -1,6 +1,8 @@
 package cn.aiedge.erp.sale.returnDoc.controller;
 
 import cn.aiedge.base.org.OrgAttributionResolver;
+import cn.aiedge.base.security.DocOwnershipGuard;
+import cn.aiedge.common.exception.BusinessException;
 import cn.aiedge.erp.sale.returnDoc.entity.SaleReturnDoc;
 import cn.aiedge.erp.sale.returnDoc.entity.SaleReturnDocItem;
 import cn.aiedge.erp.sale.returnDoc.service.SaleReturnDocService;
@@ -28,6 +30,8 @@ public class SaleReturnDocController {
 
     private final SaleReturnDocService saleReturnDocService;
     private final OrgAttributionResolver orgAttributionResolver;
+    /** 单据归属：明细子资源同样按详情口径校验。 */
+    private final DocOwnershipGuard docOwnershipGuard;
 
     @SaCheckPermission("sale:return-doc:list")
     @GetMapping("/page")
@@ -232,6 +236,12 @@ public class SaleReturnDocController {
     @Operation(summary = "获取退货单明细")
     @SaCheckLogin
     public ApiResponse<List<SaleReturnDocItem>> getItems(@PathVariable Long id) {
+        // 明细子资源同样属于详情读取：直连 ID 也要过归属校验
+        SaleReturnDoc doc = saleReturnDocService.getById(id);
+        if (doc != null && !docOwnershipGuard.canViewDoc(doc.getCreateBy(),
+                Integer.valueOf(0).equals(doc.getStatus()))) {
+            throw BusinessException.forbidden("无权查看他人的单据");
+        }
         List<SaleReturnDocItem> items = saleReturnDocService.getItems(id);
         return ApiResponse.ok(items);
     }

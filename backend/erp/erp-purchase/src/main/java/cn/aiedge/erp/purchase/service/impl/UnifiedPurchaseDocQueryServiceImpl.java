@@ -10,6 +10,8 @@ import cn.aiedge.erp.payment.mapper.PaymentMapper;
 import cn.aiedge.erp.purchase.dto.SupplierSnapshotRow;
 import cn.aiedge.erp.purchase.dto.UnifiedPurchaseDocQueryDTO;
 import cn.aiedge.erp.purchase.dto.UnifiedPurchaseDocumentDTO;
+import cn.aiedge.base.security.DocOwnershipGuard;
+import cn.aiedge.base.utils.SecurityUtils;
 import cn.aiedge.erp.purchase.inbound.entity.PurchaseInbound;
 import cn.aiedge.erp.purchase.inbound.service.PurchaseInboundService;
 import cn.aiedge.erp.purchase.mapper.SupplierSnapshotMapper;
@@ -57,6 +59,8 @@ public class UnifiedPurchaseDocQueryServiceImpl implements UnifiedPurchaseDocQue
     private final PayableMapper payableMapper;
     private final PaymentItemMapper paymentItemMapper;
     private final PaymentMapper paymentMapper;
+    /** 单据归属权限判定（列表范围过滤）。 */
+    private final DocOwnershipGuard docOwnershipGuard;
 
     @Override
     public Page<UnifiedPurchaseDocumentDTO> unifiedPage(UnifiedPurchaseDocQueryDTO query) {
@@ -188,6 +192,7 @@ public class UnifiedPurchaseDocQueryServiceImpl implements UnifiedPurchaseDocQue
         if (q.getWarehouseName() != null && !q.getWarehouseName().isEmpty()) {
             w.like("warehouse_name", q.getWarehouseName());
         }
+        applyInboundOwnershipScope(w);
         return w;
     }
 
@@ -224,6 +229,7 @@ public class UnifiedPurchaseDocQueryServiceImpl implements UnifiedPurchaseDocQue
         addCommonSettleAndExt(w, q.getSettlementStatus(), q.getExtNum1Start(), q.getExtNum1End(),
                 q.getExtNum2Start(), q.getExtNum2End(), q.getExtText1(), q.getExtText2(), q.getExtText3());
         if (!Boolean.TRUE.equals(q.getShowRed())) w.ne("status", 3);
+        applyReturnOwnershipScope(w);
         return w;
     }
 
@@ -253,7 +259,79 @@ public class UnifiedPurchaseDocQueryServiceImpl implements UnifiedPurchaseDocQue
         if (q.getExtText2() != null && !q.getExtText2().isEmpty()) w.like("ext_text2", q.getExtText2());
         if (q.getExtText3() != null && !q.getExtText3().isEmpty()) w.like("ext_text3", q.getExtText3());
         if (!Boolean.TRUE.equals(q.getShowRed())) w.ne("status", 3);
+        applyExchangeOwnershipScope(w);
         return w;
+    }
+
+    /**
+     * 单据归属范围（统一单据查询）。
+     *
+     * <p>默认只看自己经手/无归属（历史数据）的单据：他人草稿需要
+     * {@code doc:draft:view-others}，他人非草稿需要 {@code doc:view-others}。
+     * 两种权限都具备时不追加任何条件。</p>
+     */
+    private void applyInboundOwnershipScope(QueryWrapper<PurchaseInbound> w) {
+        boolean viewOthers = docOwnershipGuard.canViewOthers();
+        boolean viewOthersDraft = docOwnershipGuard.canViewOthersDraft();
+        if (viewOthers && viewOthersDraft) {
+            return;
+        }
+        Long me = SecurityUtils.getCurrentUserId();
+        w.and(x -> {
+            x.isNull("create_by");
+            if (me != null) {
+                x.or().eq("create_by", me);
+            }
+            if (viewOthersDraft) {
+                x.or().eq("status", 0);
+            }
+            if (viewOthers) {
+                x.or().ne("status", 0);
+            }
+        });
+    }
+
+    private void applyReturnOwnershipScope(QueryWrapper<PurchaseReturn> w) {
+        boolean viewOthers = docOwnershipGuard.canViewOthers();
+        boolean viewOthersDraft = docOwnershipGuard.canViewOthersDraft();
+        if (viewOthers && viewOthersDraft) {
+            return;
+        }
+        Long me = SecurityUtils.getCurrentUserId();
+        w.and(x -> {
+            x.isNull("create_by");
+            if (me != null) {
+                x.or().eq("create_by", me);
+            }
+            if (viewOthersDraft) {
+                x.or().eq("status", 0);
+            }
+            if (viewOthers) {
+                x.or().ne("status", 0);
+            }
+        });
+    }
+
+    private void applyExchangeOwnershipScope(QueryWrapper<PurchaseExchange> w) {
+        boolean viewOthers = docOwnershipGuard.canViewOthers();
+        boolean viewOthersDraft = docOwnershipGuard.canViewOthersDraft();
+        if (viewOthers && viewOthersDraft) {
+            return;
+        }
+        Long me = SecurityUtils.getCurrentUserId();
+        w.and(x -> {
+            // 换货单的归属字段是 created_by
+            x.isNull("created_by");
+            if (me != null) {
+                x.or().eq("created_by", me);
+            }
+            if (viewOthersDraft) {
+                x.or().eq("status", 0);
+            }
+            if (viewOthers) {
+                x.or().ne("status", 0);
+            }
+        });
     }
 
     /** 入库/退货单共用：结算状态 + 自定义字段 */

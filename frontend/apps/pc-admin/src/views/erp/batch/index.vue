@@ -14,19 +14,12 @@
                 <a-breadcrumb-item>库存管理</a-breadcrumb-item>
               </a-breadcrumb>
               <div class="batch-tabs-wrapper">
-                <a-tabs
+                <PageTabs
                   v-model:active-key="activeTab"
+                  :tabs="PAGE_TABS"
+                  :with-panes="false"
                   @change="handleTabChange"
-                >
-                  <a-tab-pane
-                    key="batch"
-                    tab="批次管理"
-                  />
-                  <a-tab-pane
-                    key="serial"
-                    tab="序列号管理"
-                  />
-                </a-tabs>
+                />
               </div>
             </div>
             <div class="batch-header-actions">
@@ -1107,6 +1100,7 @@ import {
   TagsOutlined
 } from '@ant-design/icons-vue'
 import PageContainer from '@/components/PageContainer/PageContainer.vue'
+import PageTabs from '@/components/PageTabs/PageTabs.vue'
 import ColumnConfigTable from '@/components/ColumnConfigTable/index.vue'
 import SearchBar from '@/components/SearchBar/SearchBar.vue'
 import EmptyState from '@/components/EmptyState/EmptyState.vue'
@@ -1124,6 +1118,11 @@ import { stockApi } from '@/api/erp'
 // ════════════════════════════════════════════════════════════════
 // 常量
 // ════════════════════════════════════════════════════════════════
+
+const PAGE_TABS = [
+  { key: 'batch', label: '批次管理' },
+  { key: 'serial', label: '序列号管理' }
+]
 
 /** 来源类型 -> 中文标签 */
 const SOURCE_TYPE_LABEL: Record<string, string> = {

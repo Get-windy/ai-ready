@@ -1,5 +1,7 @@
 package cn.aiedge.erp.purchase.purchasereturn.service.impl;
 
+import cn.aiedge.base.security.DocOwnershipGuard;
+import cn.aiedge.base.utils.SecurityUtils;
 import cn.aiedge.common.event.InventoryChangeEvent;
 import cn.aiedge.erp.batchsn.service.ProductFeatureValidator;
 import cn.aiedge.erp.stock.entity.Product;
@@ -51,6 +53,8 @@ public class PurchaseReturnServiceImpl extends ServiceImpl<PurchaseReturnMapper,
     private final PurchaseAccountingService purchaseAccountingService;
     /** 商品批次/效期特性校验（正向退货出库）。 */
     private final ProductFeatureValidator productFeatureValidator;
+    /** 单据归属权限判定（查看/修改他人草稿等）。 */
+    private final DocOwnershipGuard docOwnershipGuard;
 
     @Override
     public PurchaseReturn getByReturnNo(String returnNo) {
@@ -102,12 +106,69 @@ public class PurchaseReturnServiceImpl extends ServiceImpl<PurchaseReturnMapper,
         LocalDate end = parseDate(dateEnd);
         wrapper.ge(start != null, PurchaseReturn::getReturnDate, start)
                 .le(end != null, PurchaseReturn::getReturnDate, end);
+        applyDocOwnershipScope(wrapper);
         wrapper.orderByDesc(PurchaseReturn::getCreateTime).orderByDesc(PurchaseReturn::getId);
         return page(new Page<>(pageNum, pageSize), wrapper);
     }
 
+    /**
+     * 单据归属范围（采购退货单）。
+     *
+     * <p>默认只看自己经手/无归属（历史数据）的单据：他人草稿需要
+     * {@code doc:draft:view-others}，他人非草稿需要 {@code doc:view-others}。
+     * 两种权限都具备时不追加任何条件。</p>
+     */
+    private void applyDocOwnershipScope(LambdaQueryWrapper<PurchaseReturn> wrapper) {
+        boolean viewOthers = docOwnershipGuard.canViewOthers();
+        boolean viewOthersDraft = docOwnershipGuard.canViewOthersDraft();
+        if (viewOthers && viewOthersDraft) {
+            return;
+        }
+        Long me = SecurityUtils.getCurrentUserId();
+        wrapper.and(w -> {
+            // create_by 为空的历史单据按「无归属」放行，避免权限上线后存量单据全部消失
+            w.isNull(PurchaseReturn::getCreateBy);
+            if (me != null) {
+                w.or().eq(PurchaseReturn::getCreateBy, me);
+            }
+            if (viewOthersDraft) {
+                w.or().eq(PurchaseReturn::getStatus, ReturnStatus.DRAFT.getCode());
+            }
+            if (viewOthers) {
+                w.or().ne(PurchaseReturn::getStatus, ReturnStatus.DRAFT.getCode());
+            }
+        });
+    }
+
+    /**
+     * 导出归属范围（采购退货单）。
+     *
+     * <p>导出比查看更敏感：没有 {@code doc:export-others} 时，导出结果只保留
+     * 「无归属（create_by 为空）或本人」的单据 —— 即使具备
+     * {@code doc:view-others} / {@code doc:draft:view-others} 也不放宽。
+     * 具备导出他人权限时沿用查看范围，不额外放宽到「看都看不到」的单据。</p>
+     */
+    private void applyDocExportScope(LambdaQueryWrapper<PurchaseReturn> wrapper) {
+        if (!docOwnershipGuard.canExportOthers()) {
+            Long me = SecurityUtils.getCurrentUserId();
+            wrapper.and(w -> {
+                // create_by 为空的历史单据按「无归属」放行
+                w.isNull(PurchaseReturn::getCreateBy);
+                if (me != null) {
+                    w.or().eq(PurchaseReturn::getCreateBy, me);
+                }
+            });
+            return;
+        }
+        applyDocOwnershipScope(wrapper);
+    }
+
     @Override
     public List<PurchaseReturn> exportList(String keyword, Long supplierId, Long orderId, Long warehouseId, Integer status, Integer settleStatus, String dateStart, String dateEnd) {
+        // 基础导出权：没有 doc:export 连自己的单据也不能导出
+        if (!docOwnershipGuard.canExportBasic()) {
+            throw BusinessException.forbidden("无权导出单据");
+        }
         LambdaQueryWrapper<PurchaseReturn> wrapper = new LambdaQueryWrapper<>();
         wrapper.eq(PurchaseReturn::getDeleted, 0);
         if (keyword != null && !keyword.isEmpty()) {
@@ -147,6 +208,8 @@ public class PurchaseReturnServiceImpl extends ServiceImpl<PurchaseReturnMapper,
         LocalDate end = parseDate(dateEnd);
         wrapper.ge(start != null, PurchaseReturn::getReturnDate, start)
                 .le(end != null, PurchaseReturn::getReturnDate, end);
+        // 导出单独授权：无 doc:export-others 时只导出本人/无归属单据
+        applyDocExportScope(wrapper);
         // 无范围条件时全表导出：先 count 拦住超限，避免整表读进内存（阈值 50000，与全站 export 口径一致）
         long exportCount = count(wrapper);
         cn.aiedge.common.utils.BatchIds.requireInLimit(exportCount > Integer.MAX_VALUE ? Integer.MAX_VALUE : (int) exportCount);
@@ -168,12 +231,23 @@ public class PurchaseReturnServiceImpl extends ServiceImpl<PurchaseReturnMapper,
 
     @Override
     public List<PurchaseReturn> listBySupplierId(Long supplierId) {
-        return baseMapper.selectBySupplierId(supplierId);
+        // 关联单据列表同样受单据归属范围约束（原为注解 SQL 全量返回）
+        LambdaQueryWrapper<PurchaseReturn> wrapper = new LambdaQueryWrapper<>();
+        wrapper.eq(PurchaseReturn::getSupplierId, supplierId)
+                .eq(PurchaseReturn::getDeleted, 0);
+        applyDocOwnershipScope(wrapper);
+        wrapper.orderByDesc(PurchaseReturn::getCreateTime);
+        return list(wrapper);
     }
 
     @Override
     public List<PurchaseReturn> listByOrderId(Long orderId) {
-        return baseMapper.selectByOrderId(orderId);
+        LambdaQueryWrapper<PurchaseReturn> wrapper = new LambdaQueryWrapper<>();
+        wrapper.eq(PurchaseReturn::getPurchaseOrderId, orderId)
+                .eq(PurchaseReturn::getDeleted, 0);
+        applyDocOwnershipScope(wrapper);
+        wrapper.orderByDesc(PurchaseReturn::getCreateTime);
+        return list(wrapper);
     }
 
     @Override
@@ -295,6 +369,10 @@ public class PurchaseReturnServiceImpl extends ServiceImpl<PurchaseReturnMapper,
         if (existing.getStatus() != ReturnStatus.DRAFT.getCode()) {
             throw new RuntimeException("只有草稿状态的退货单可以修改");
         }
+        // 他人草稿：默认不可改，需 doc:draft:edit-others
+        if (!docOwnershipGuard.canEditDraft(existing.getCreateBy())) {
+            throw BusinessException.forbidden("无权修改他人的草稿");
+        }
         returnOrder.setId(returnId);
         returnOrder.setReturnNo(existing.getReturnNo());
         returnOrder.setStatus(ReturnStatus.DRAFT.getCode());
@@ -329,6 +407,10 @@ public class PurchaseReturnServiceImpl extends ServiceImpl<PurchaseReturnMapper,
         }
         if (ret.getStatus() != ReturnStatus.DRAFT.getCode()) {
             throw new RuntimeException("只有草稿状态的退货单可以提交审批");
+        }
+        // 提交他人草稿等同于修改他人草稿
+        if (!docOwnershipGuard.canEditDraft(ret.getCreateBy())) {
+            throw BusinessException.forbidden("无权提交他人的草稿");
         }
         ret.setStatus(ReturnStatus.PENDING_APPROVAL.getCode());
         ret.setApplyTime(LocalDateTime.now());
@@ -515,6 +597,10 @@ public class PurchaseReturnServiceImpl extends ServiceImpl<PurchaseReturnMapper,
             if (!ReturnStatus.DRAFT.getCode().equals(ret.getStatus())) {
                 throw BusinessException.badRequest("只有草稿状态的退货单才能删除，当前状态: "
                         + statusDesc(ret.getStatus()));
+            }
+            // 删除他人草稿等同于修改他人草稿
+            if (!docOwnershipGuard.canEditDraft(ret.getCreateBy())) {
+                throw BusinessException.forbidden("无权删除他人的草稿");
             }
             // 级联软删明细，避免孤儿明细
             LambdaQueryWrapper<PurchaseReturnItem> wrapper = new LambdaQueryWrapper<>();

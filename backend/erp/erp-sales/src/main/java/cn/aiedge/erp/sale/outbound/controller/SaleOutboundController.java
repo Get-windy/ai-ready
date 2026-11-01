@@ -97,7 +97,8 @@ public class SaleOutboundController {
     @GetMapping("/{id}")
     @Operation(summary = "获取出库单详情")
     public SaleOutboundVO getById(@PathVariable Long id) {
-        SaleOutbound outbound = saleOutboundService.getById(id);
+        // 详情走归属校验入口：直连 ID 也不能越过「只看自己单据」的限制
+        SaleOutbound outbound = saleOutboundService.getDetail(id);
         if (outbound == null) {
             throw cn.aiedge.common.exception.BusinessException.notFound("出库单不存在");
         }
@@ -110,6 +111,8 @@ public class SaleOutboundController {
     @GetMapping("/{id}/items")
     @Operation(summary = "获取出库明细")
     public List<SaleOutboundItem> getItems(@PathVariable Long id) {
+        // 明细子资源同样属于详情读取：先走归属校验，避免直连 ID 越权
+        saleOutboundService.getDetail(id);
         return saleOutboundService.getItems(id);
     }
 

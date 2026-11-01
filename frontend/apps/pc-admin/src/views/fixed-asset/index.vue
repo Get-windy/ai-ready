@@ -97,78 +97,13 @@
         </div>
       </div>
 
-      <a-tabs
+      <PageTabs
         v-model:active-key="activeKey"
+        :tabs="PAGE_TABS"
         class="fixed-asset-tabs"
-        type="card"
-        animated
+        :with-panes="false"
         @change="onTabChange"
-      >
-        <a-tab-pane key="asset">
-          <template #tab>
-            <span><FileTextOutlined /> 资产列表</span>
-            <a-badge
-              :count="assetCount"
-              :overflow-count="99"
-              :number-style="{ backgroundColor: '#1890ff' }"
-              style="margin-left: 8px"
-            />
-          </template>
-        </a-tab-pane>
-        <a-tab-pane key="category">
-          <template #tab>
-            <span><FolderOutlined /> 分类管理</span>
-          </template>
-        </a-tab-pane>
-        <a-tab-pane key="purchase">
-          <template #tab>
-            <span><ShoppingCartOutlined /> 购置申请</span>
-            <a-badge
-              :count="purchaseCount"
-              :overflow-count="99"
-              :number-style="{ backgroundColor: '#722ed1' }"
-              style="margin-left: 8px"
-            />
-          </template>
-        </a-tab-pane>
-        <a-tab-pane key="depreciation">
-          <template #tab>
-            <span><CalculatorOutlined /> 折旧管理</span>
-            <a-badge
-              :count="depreciationCount"
-              :overflow-count="99"
-              :number-style="{ backgroundColor: '#52c41a' }"
-              style="margin-left: 8px"
-            />
-          </template>
-        </a-tab-pane>
-        <a-tab-pane key="transfer">
-          <template #tab>
-            <span><SwapOutlined /> 资产转移</span>
-          </template>
-        </a-tab-pane>
-        <a-tab-pane key="disposal">
-          <template #tab>
-            <span><DeleteOutlined /> 资产处置</span>
-            <a-badge
-              :count="disposalCount"
-              :overflow-count="99"
-              :number-style="{ backgroundColor: '#faad14' }"
-              style="margin-left: 8px"
-            />
-          </template>
-        </a-tab-pane>
-        <a-tab-pane key="inventory">
-          <template #tab>
-            <span><CheckSquareOutlined /> 资产盘点</span>
-          </template>
-        </a-tab-pane>
-        <a-tab-pane key="report">
-          <template #tab>
-            <span><BarChartOutlined /> 统计报表</span>
-          </template>
-        </a-tab-pane>
-      </a-tabs>
+      />
 
       <!-- Tab 内容区（KeepAlive 缓存） -->
       <div class="tab-content-area">
@@ -230,6 +165,7 @@
 import { ref, onMounted, onUnmounted } from 'vue'
 import { useRouter, useRoute } from 'vue-router'
 import PageContainer from '@/components/PageContainer/PageContainer.vue'
+import PageTabs from '@/components/PageTabs/PageTabs.vue'
 import ErrorBoundary from '@/components/ErrorBoundary/ErrorBoundary.vue'
 import AssetList from './asset/index.vue'
 import CategoryList from './category/index.vue'
@@ -240,8 +176,8 @@ import DisposalList from './disposal/index.vue'
 import InventoryList from './inventory/index.vue'
 import ReportPage from './report/index.vue'
 import {
-  ReloadOutlined, SyncOutlined, FileTextOutlined, FolderOutlined, CalculatorOutlined,
-  SwapOutlined, DeleteOutlined, CheckSquareOutlined, BarChartOutlined, ShoppingCartOutlined
+  ReloadOutlined, SyncOutlined, FileTextOutlined, CalculatorOutlined,
+  DeleteOutlined, CheckSquareOutlined
 } from '@ant-design/icons-vue'
 
 // ── 防抖工具 ──────────────────────────────────────────
@@ -258,6 +194,17 @@ const router = useRouter()
 const route = useRoute()
 
 const VALID_TABS = ['asset', 'category', 'purchase', 'depreciation', 'transfer', 'disposal', 'inventory', 'report'] as const
+const PAGE_TABS = [
+  { key: 'asset', label: '资产列表' },
+  { key: 'category', label: '分类管理' },
+  { key: 'purchase', label: '购置申请' },
+  { key: 'depreciation', label: '折旧管理' },
+  { key: 'transfer', label: '资产转移' },
+  { key: 'disposal', label: '资产处置' },
+  { key: 'inventory', label: '资产盘点' },
+  { key: 'report', label: '统计报表' },
+]
+
 const activeKey = ref<string>('asset')
 
 let refreshTimer: ReturnType<typeof setInterval> | null = null

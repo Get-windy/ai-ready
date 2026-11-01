@@ -1,6 +1,9 @@
 package cn.aiedge.erp.purchase.print;
 
 import cn.aiedge.erp.printing.spi.PrintDataProvider;
+import cn.aiedge.erp.printing.support.PrintDocumentOwnership;
+import cn.aiedge.erp.purchase.entity.PurchaseOrder;
+import cn.aiedge.erp.purchase.mapper.PurchaseOrderMapper;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
 
@@ -24,6 +27,7 @@ public class PurchaseReceivePrintDataProvider implements PrintDataProvider {
     public static final String PAGE_CODE = "purchase-receive";
 
     private final PurchaseOrderPrintDataProvider purchaseOrderProvider;
+    private final PurchaseOrderMapper orderMapper;
 
     @Override
     public String pageCode() {
@@ -32,6 +36,13 @@ public class PurchaseReceivePrintDataProvider implements PrintDataProvider {
 
     @Override
     public Map<String, Object> load(Long documentId) {
+        // 本页打的是采购订单：先按订单头做归属 + 草稿校验（用本页 pageCode），再委托装配
+        PurchaseOrder order = orderMapper.selectById(documentId);
+        if (order == null) {
+            return null;
+        }
+        PrintDocumentOwnership.assertCanPrint(PAGE_CODE, order.getCreateBy(),
+                PrintDocumentOwnership.isDraftStatus(order.getStatus()));
         return purchaseOrderProvider.load(documentId);
     }
 
@@ -50,5 +61,15 @@ public class PurchaseReceivePrintDataProvider implements PrintDataProvider {
     @Override
     public Map<String, Object> sample() {
         return purchaseOrderProvider.sample();
+    }
+
+    /**
+     * 链路打印（页面自带 dataJson、不经过 load）的归属查询。
+     * 本页打的是采购订单，直接按订单头取 createBy；查不到返回 null（无归属放行）。
+     */
+    @Override
+    public Long ownerId(Long documentId) {
+        PurchaseOrder order = orderMapper.selectById(documentId);
+        return order == null ? null : order.getCreateBy();
     }
 }

@@ -14,6 +14,9 @@ public interface SalePreOrderService extends IService<SalePreOrder> {
 
     /**
      * 分页查询预订货单（按单据）
+     *
+     * @param forExport 是否导出场景：为 true 且无 {@code doc:export-others} 时，
+     *                  结果只保留本人/无归属单据（查看权限不放宽导出）
      */
     Page<SalePreOrder> pageList(String keyword, Long customerId, String customerName,
                                 String handlerName, String deptName,
@@ -25,7 +28,7 @@ public interface SalePreOrderService extends IService<SalePreOrder> {
                                 BigDecimal extNum1, BigDecimal extNum2,
                                 String extText1, String extText2, String extText3,
                                 String productAttribute,
-                                int pageNum, int pageSize);
+                                int pageNum, int pageSize, boolean forExport);
 
     /**
      * 分页查询预订货单明细（按明细）

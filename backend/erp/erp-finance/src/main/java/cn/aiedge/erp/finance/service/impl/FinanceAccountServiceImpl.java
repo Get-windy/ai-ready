@@ -1,5 +1,6 @@
 package cn.aiedge.erp.finance.service.impl;
 
+import cn.aiedge.base.security.UserDataScopeFilter;
 import cn.aiedge.erp.finance.mapper.FinanceAccountMapper;
 import cn.aiedge.erp.finance.model.entity.FinanceAccount;
 import cn.aiedge.erp.finance.service.FinanceAccountService;
@@ -10,6 +11,7 @@ import org.springframework.stereotype.Service;
 import java.math.BigDecimal;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 /**
  * 财务账户Service实现类
@@ -20,6 +22,9 @@ public class FinanceAccountServiceImpl implements FinanceAccountService {
     @Autowired
     private FinanceAccountMapper financeAccountMapper;
 
+    @Autowired
+    private UserDataScopeFilter userDataScopeFilter;
+
     @Override
     public List<FinanceAccount> listAccounts(Integer status, String accountType) {
         LambdaQueryWrapper<FinanceAccount> wrapper = new LambdaQueryWrapper<>();
@@ -29,7 +34,24 @@ public class FinanceAccountServiceImpl implements FinanceAccountService {
         if (accountType != null) {
             wrapper.eq(FinanceAccount::getAccountType, Integer.valueOf(accountType));
         }
-        return financeAccountMapper.selectList(wrapper);
+        return filterByFundScope(financeAccountMapper.selectList(wrapper));
+    }
+
+    /**
+     * 现金银行数据权限：配置了 fund 维度的操作员只能看到被授权的收款/付款账户。
+     *
+     * <p>这条链路是所有「账户下拉」的唯一数据源（收款单、付款单、费用单、options.ts），
+     * 在这里过滤后，前端下拉自然只剩可选账户 —— 「不让看的就选不了」。</p>
+     * <p>未配置该维度返回全部，保持既有账号的可用性（见 {@link UserDataScopeFilter}）。</p>
+     */
+    private List<FinanceAccount> filterByFundScope(List<FinanceAccount> rows) {
+        Set<String> allowed = userDataScopeFilter.allowedIds("fund");
+        if (allowed == null) {
+            return rows;
+        }
+        return rows.stream()
+                .filter(r -> r.getId() != null && allowed.contains(String.valueOf(r.getId())))
+                .toList();
     }
 
     @Override

@@ -98,8 +98,9 @@
           </div>
         </div>
 
-        <a-tabs
+        <PageTabs
           v-model:active-key="activeTab"
+          :tabs="PAGE_TABS"
           @change="handleTabChange"
         >
           <!-- 客户定金 -->
@@ -326,7 +327,7 @@
               </template>
             </BillTableList>
           </a-tab-pane>
-        </a-tabs>
+        </PageTabs>
       </div>
 
       <!-- 新增 FullScreenDetail -->
@@ -405,11 +406,17 @@ import {
 import dayjs from 'dayjs'
 import BillTableList from '@/components/BillTableList/BillTableList.vue'
 import PageContainer from '@/components/PageContainer/PageContainer.vue'
+import PageTabs from '@/components/PageTabs/PageTabs.vue'
 import { preReceiptApi, prePaymentApi } from '@/api/finance'
 import { useRowDblclick } from '@/composables/useRowDblclick'
 import PrintButton from '@/components/business/print-button/PrintButton.vue'
 import FullScreenDetail from '@/components/FullScreenDetail/FullScreenDetail.vue'
 import request from '@/utils/request'
+
+const PAGE_TABS = [
+  { key: 'customer', label: '客户定金' },
+  { key: 'supplier', label: '供应商押金' }
+]
 
 const debounceMap = new Map<string, number>()
 function debounceClick(key: string, fn: () => void, delay = 300) {

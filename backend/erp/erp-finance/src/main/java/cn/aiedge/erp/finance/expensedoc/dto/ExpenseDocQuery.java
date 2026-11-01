@@ -72,4 +72,14 @@ public class ExpenseDocQuery {
 
     /** 显示红冲 */
     private Boolean showRed;
+
+    // ── 单据归属范围（服务端内部填充，前端无需传） ──
+    /** 是否追加归属条件 */
+    private Boolean ownershipScoped;
+    /** 当前用户ID */
+    private Long ownershipUserId;
+    /** 可查看他人草稿 */
+    private Boolean ownershipViewDraft;
+    /** 可查看他人非草稿 */
+    private Boolean ownershipViewOthers;
 }

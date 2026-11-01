@@ -60,10 +60,10 @@
             <a-button size="small" @click="fetchData">
               <ReloadOutlined /> 刷新
             </a-button>
-            <a-button size="small" @click="handlePrintF8">
+            <a-button size="small" :disabled="!hasPermission('print:format:view')" @click="handlePrintF8">
               <PrinterOutlined /> 打印(F8)
             </a-button>
-            <a-button size="small" @click="handleExport">
+            <a-button size="small" :disabled="!canExportDocs()" @click="handleExport">
               <ExportOutlined /> 导出
             </a-button>
           </a-space>
@@ -312,6 +312,8 @@ import PageConfigPanel from '@/components/PageConfigPanel/index.vue'
 import { useAutoGridSpan } from '@/composables/useAutoGridSpan'
 import { stockInApi } from '@/api/erp'
 import { useRouter } from 'vue-router'
+import { canExportDocs } from '@/utils/docOwnership'
+import { hasPermission } from '@/utils/permission'
 
 const router = useRouter()
 

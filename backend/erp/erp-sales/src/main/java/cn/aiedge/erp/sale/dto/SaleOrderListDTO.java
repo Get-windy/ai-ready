@@ -120,6 +120,8 @@ public class SaleOrderListDTO {
     private LocalDateTime submitTime;
     private String generationMethod;
     private LocalDateTime bookkeepingTime;
+    /** 制单人ID（前端据此判断单据归属，非本人时置灰按钮） */
+    private Long createBy;
     private String creatorName;
     private String submitterName;
     private String auditorName;

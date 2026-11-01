@@ -59,8 +59,8 @@
             <template #actionCell="{ record }">
               <a-space :size="4">
                 <a-button type="link" size="small" @click="goDetail(record)">查看</a-button>
-                <a-button v-if="record.status === 0" type="link" size="small" @click="goEdit(record)">编辑</a-button>
-                <a-button v-if="record.status === 0" type="link" size="small" @click="handleSubmit(record)">提交</a-button>
+                <a-button v-if="record.status === 0" type="link" size="small" :disabled="!canEditRow(record)" @click="goEdit(record)">编辑</a-button>
+                <a-button v-if="record.status === 0" type="link" size="small" :disabled="!canEditRow(record)" @click="handleSubmit(record)">提交</a-button>
                 <a-button v-if="record.status === 1" v-permission="'purchase:order:approve'" type="link" size="small" @click="handleApprove(record)">审批</a-button>
               </a-space>
             </template>
@@ -116,6 +116,8 @@ import { userPageConfigApi } from '@/api/erp'
 import { PURCHASE_ORDER_STATUS } from '@/utils/statusConfig'
 import request from '@/utils/request'
 import { showImportResult } from '@/utils/importResult'
+import { canEditRow, canExportDocs } from '@/utils/docOwnership'
+import { hasPermission } from '@/utils/permission'
 import type { DetailColumnConfig } from '@/components/BillFormPage/BillDetailTable/types'
 import type {
   SearchConfigMap, SearchCheckboxConfigMap,
@@ -233,7 +235,7 @@ const statCardConfig: StatCardConfigMap = {
 }
 
 // ═══ 工具栏 ═══
-const toolbarConfig: ToolbarConfigMap = {
+const baseToolbarConfig: ToolbarConfigMap = {
   'all.byDoc': [
     { key: 'add', label: '新增', type: 'primary' },
     { key: 'refresh', label: '刷新' },
@@ -251,6 +253,21 @@ const toolbarConfig: ToolbarConfigMap = {
     { key: 'pageConfig', label: '配置', icon: 'SettingsOutlined', visibleFor: () => true },
   ],
 }
+
+/** 工具栏按钮：无权限时提前置灰（导出需 doc:export，打印需 print:format:view） */
+const toolbarConfig = computed<ToolbarConfigMap>(() => {
+  const out: ToolbarConfigMap = {}
+  Object.keys(baseToolbarConfig).forEach(tabKey => {
+    out[tabKey] = baseToolbarConfig[tabKey].map(b => {
+      if (b.key === 'export') return { ...b, disabled: !canExportDocs() }
+      if (b.key === 'batchPrint' || b.key === 'printF8') {
+        return { ...b, disabled: !hasPermission('print:format:view') }
+      }
+      return b
+    })
+  })
+  return out
+})
 
 // ═══ 按单据 Tab 表格列（41 列，含序号/齿轮与选择框） ═══
 const byDocColumns: DetailColumnConfig[] = [

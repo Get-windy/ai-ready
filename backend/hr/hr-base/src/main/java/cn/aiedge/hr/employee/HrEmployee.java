@@ -129,7 +129,7 @@ public class HrEmployee {
     private String resignReason;
 
     /**
-     * 员工类型（1-全职 2-兼职 3-实习 4-外包）
+     * 员工类型（1-全职 2-兼职 3-实习 4-外包 5-AI员工）
      */
     private Integer employeeType;
 

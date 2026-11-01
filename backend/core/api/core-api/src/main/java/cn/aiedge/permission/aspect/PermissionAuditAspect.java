@@ -3,6 +3,7 @@ package cn.aiedge.permission.aspect;
 import cn.aiedge.audit.model.AuditLog;
 import cn.aiedge.audit.service.AuditLogService;
 import cn.aiedge.base.entity.SysOperLog;
+import cn.aiedge.base.security.EmployeeIdentityResolver;
 import cn.aiedge.base.security.SecurityContext;
 import cn.aiedge.base.service.SysOperLogService;
 import cn.aiedge.common.utils.ClientIpUtils;
@@ -16,6 +17,7 @@ import org.aspectj.lang.annotation.Around;
 import org.aspectj.lang.annotation.Aspect;
 import org.aspectj.lang.annotation.Pointcut;
 import org.aspectj.lang.reflect.MethodSignature;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Component;
 import org.springframework.web.context.request.RequestContextHolder;
@@ -61,6 +63,29 @@ public class PermissionAuditAspect {
     /** 只读采集"变更前授权现状"用；JdbcTemplate 不走 MyBatis-Plus 租户拦截器，条件需自行写全 */
     private final JdbcTemplate jdbcTemplate;
     private final ObjectMapper objectMapper = new ObjectMapper();
+
+    /** 可选：操作员绑定的员工（HR 模块提供），用于「操作以员工名义留痕」 */
+    @Autowired(required = false)
+    private EmployeeIdentityResolver employeeIdentityResolver;
+
+    /** 审计留痕里的操作人：绑定员工时显示员工姓名，否则回落登录账号 */
+    private String resolveActorName() {
+        String username = securityContext.getCurrentUsername();
+        if (employeeIdentityResolver != null) {
+            Long userId = securityContext.getCurrentUserId();
+            if (userId != null) {
+                try {
+                    String employeeName = employeeIdentityResolver.getEmployeeNameByUserId(userId);
+                    if (employeeName != null && !employeeName.isBlank()) {
+                        username = employeeName;
+                    }
+                } catch (Exception ignored) {
+                    // 解析失败按登录账号记录，不影响审计
+                }
+            }
+        }
+        return username;
+    }
 
     // ==================== 切点定义 ====================
 
@@ -174,7 +199,7 @@ public class PermissionAuditAspect {
             SysOperLog operLog = new SysOperLog();
             operLog.setTenantId(securityContext.getCurrentTenantId());
             operLog.setUserId(securityContext.getCurrentUserId());
-            operLog.setUsername(securityContext.getCurrentUsername());
+            operLog.setUsername(resolveActorName());
             operLog.setModule(getModule(className));
             operLog.setAction(getAction(methodName, className));
             operLog.setMethod(className + "." + methodName);
@@ -407,7 +432,7 @@ public class PermissionAuditAspect {
         auditLog.setModule(getModule(className));
         auditLog.setAction(getAction(methodName, className));
         auditLog.setUserId(securityContext.getCurrentUserId());
-        auditLog.setUsername(securityContext.getCurrentUsername());
+        auditLog.setUsername(resolveActorName());
         auditLog.setOperTime(LocalDateTime.now());
         auditLog.setResult("SUCCESS");
         auditLog.setRequestMethod(getRequestMethod());

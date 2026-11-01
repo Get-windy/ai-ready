@@ -5,6 +5,7 @@ import cn.aiedge.erp.delivery.entity.RoutePoint;
 import cn.aiedge.erp.delivery.mapper.DeliveryRouteMapper;
 import cn.aiedge.erp.delivery.mapper.RoutePointMapper;
 import cn.aiedge.erp.printing.spi.PrintDataProvider;
+import cn.aiedge.erp.printing.support.PrintDocumentOwnership;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
 import com.fasterxml.jackson.core.type.TypeReference;
@@ -47,7 +48,19 @@ public class DeliveryRoutePrintDataProvider implements PrintDataProvider {
         if (doc == null) {
             return null;
         }
+        // 归属校验：取到单头后、读点位前先拦一次，避免把他人单据的点位也查出来。
+        // 状态枚举（PLANNING/READY/IN_PROGRESS/COMPLETED/CANCELLED）没有草稿态，故 draft 恒为 false。
+        PrintDocumentOwnership.assertCanPrint(PAGE_CODE, doc.getCreateBy(), false);
+        return assemble(doc);
+    }
+
+    /**
+     * 只组装数据、不做归属校验（设计器字段采样用：采样单可能属于他人，值不下发）。
+     */
+    private Map<String, Object> assemble(DeliveryRoute doc) {
         Map<String, Object> data = new LinkedHashMap<>(toMap(doc));
+        // toMap 已带 createBy，这里显式补一次，确保模板侧取归属字段稳定可见
+        data.put("createBy", doc.getCreateBy());
 
         List<Map<String, Object>> rows = new ArrayList<>();
         if (doc.getRouteId() != null) {
@@ -69,9 +82,10 @@ public class DeliveryRoutePrintDataProvider implements PrintDataProvider {
     }
 
     /**
-     * 给模板设计器采样字段结构：取一条真实配送路线，原样走一遍 {@link #load(Long)}。
+     * 给模板设计器采样字段结构：取一条真实配送路线，复用 {@link #assemble(DeliveryRoute)}
+     * 的拼装逻辑（不走归属校验：采样单可能属于他人，且值不下发）。
      *
-     * <p>不另写一套字段拼装，字段名/类型直接来自真实打印数据包（点位明细由 load 内部
+     * <p>不另写一套字段拼装，字段名/类型直接来自真实打印数据包（点位明细由 assemble 内部
      * 按 route_id 取，这里同样能采到 items），设计器下拉才能和实际打印一一对上。
      * 只取字段名与类型，值不下发。</p>
      *
@@ -88,13 +102,24 @@ public class DeliveryRoutePrintDataProvider implements PrintDataProvider {
         if (docs.isEmpty()) {
             return null;
         }
-        return load(docs.get(0).getId());
+        return assemble(docs.get(0));
     }
 
     @Override
     public String documentNo(Long documentId) {
         DeliveryRoute doc = routeMapper.selectById(documentId);
         return doc != null ? doc.getRouteCode() : null;
+    }
+
+    /**
+     * 链路打印（页面自带 dataJson、不走 {@link #load(Long)}）时的归属查询。
+     *
+     * <p>只读配送路线单头，不查点位；查不到单据返回 null，由调用方按「无归属」放行。</p>
+     */
+    @Override
+    public Long ownerId(Long documentId) {
+        DeliveryRoute doc = routeMapper.selectById(documentId);
+        return doc != null ? doc.getCreateBy() : null;
     }
 
     private Map<String, Object> toMap(Object bean) {

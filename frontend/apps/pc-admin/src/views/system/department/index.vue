@@ -59,8 +59,9 @@
         </div>
       </template>
 
-      <a-tabs
+      <PageTabs
         v-model:active-key="pageTab"
+        :tabs="PAGE_TABS"
         class="dept-page-tabs"
       >
         <a-tab-pane
@@ -492,7 +493,7 @@
             </a-form>
           </a-modal>
         </a-tab-pane>
-      </a-tabs>
+      </PageTabs>
 
       <!-- 组织新建 / 编辑 -->
       <a-modal
@@ -829,6 +830,7 @@ import type { RuleObject } from 'ant-design-vue/es/form'
 import { PlusOutlined, ReloadOutlined } from '@ant-design/icons-vue'
 import ErrorBoundary from '@/components/ErrorBoundary/ErrorBoundary.vue'
 import PageContainer from '@/components/PageContainer/PageContainer.vue'
+import PageTabs from '@/components/PageTabs/PageTabs.vue'
 import ColumnConfigTable from '@/components/ColumnConfigTable/index.vue'
 import departmentApi, { type DepartmentInfo } from '@/api/department'
 import orgApi, { ORG_TYPE_OPTIONS, type OrgInfo, type OrgTreeNode } from '@/api/org'
@@ -1335,6 +1337,11 @@ async function onSubmitAuth() {
     authSaving.value = false
   }
 }
+
+const PAGE_TABS = [
+  { key: 'org', label: '组织架构' },
+  { key: 'book', label: '账套管理' },
+]
 
 /* ── 账套管理（B7-3） ── */
 const pageTab = ref('org')

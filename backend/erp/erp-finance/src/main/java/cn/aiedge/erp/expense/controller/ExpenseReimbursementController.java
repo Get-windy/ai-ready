@@ -1,5 +1,7 @@
 package cn.aiedge.erp.expense.controller;
 
+import cn.aiedge.base.security.DocOwnershipGuard;
+import cn.aiedge.base.utils.SecurityUtils;
 import cn.aiedge.common.exception.BusinessException;
 import cn.aiedge.erp.expense.dto.ApiResponse;
 import cn.aiedge.erp.expense.model.ExpenseReimbursement;
@@ -25,6 +27,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import cn.dev33.satoken.annotation.SaCheckPermission;
+import cn.dev33.satoken.stp.StpUtil;
 
 @Slf4j
 @RestController
@@ -34,6 +37,8 @@ import cn.dev33.satoken.annotation.SaCheckPermission;
 public class ExpenseReimbursementController {
 
     private final ExpenseReimbursementRepository reimbursementRepository;
+    /** 单据归属权限：created_by 以字符串保存登录用户ID */
+    private final DocOwnershipGuard docOwnershipGuard;
 
     @Operation(summary = "报销分页列表", description = "获取费用报销分页列表")
     @SaCheckPermission("erp:expense:reimbursement:list")
@@ -82,6 +87,23 @@ public class ExpenseReimbursementController {
             if (to != null) {
                 predicates.add(cb.lessThanOrEqualTo(root.get("applyDate"), to));
             }
+            // 单据归属：默认只看本人经手/无归属（历史）的报销单
+            boolean viewOthers = docOwnershipGuard.canViewOthers();
+            boolean viewOthersDraft = docOwnershipGuard.canViewOthersDraft();
+            if (!(viewOthers && viewOthersDraft)) {
+                Long me = SecurityUtils.getCurrentUserId();
+                Predicate owner = cb.isNull(root.get("createdBy"));
+                if (me != null) {
+                    owner = cb.or(owner, cb.equal(root.get("createdBy"), String.valueOf(me)));
+                }
+                if (viewOthersDraft) {
+                    owner = cb.or(owner, cb.equal(root.get("status"), ExpenseStatus.DRAFT));
+                }
+                if (viewOthers) {
+                    owner = cb.or(owner, cb.notEqual(root.get("status"), ExpenseStatus.DRAFT));
+                }
+                predicates.add(owner);
+            }
             return cb.and(predicates.toArray(new Predicate[0]));
         };
 
@@ -107,6 +129,10 @@ public class ExpenseReimbursementController {
         if (reimbursement.isDeleted()) {
             throw BusinessException.badRequest("报销单已被删除: " + id);
         }
+        // 单据归属：他人草稿需 doc:draft:view-others，他人非草稿需 doc:view-others
+        if (!docOwnershipGuard.canViewDoc(ownerIdOf(reimbursement), isDraft(reimbursement))) {
+            throw BusinessException.forbidden("无权查看他人的单据");
+        }
         return ApiResponse.success(reimbursement);
     }
 
@@ -115,6 +141,10 @@ public class ExpenseReimbursementController {
     @PostMapping
     public ApiResponse<ExpenseReimbursement> create(@RequestBody ExpenseReimbursement reimbursement) {
         reimbursement.setStatus(ExpenseStatus.DRAFT);
+        // 归属人盖章，后续按 created_by 做单据归属隔离
+        if (reimbursement.getCreatedBy() == null) {
+            reimbursement.setCreatedBy(String.valueOf(StpUtil.getLoginIdAsLong()));
+        }
         if (reimbursement.getApplyDate() == null) {
             reimbursement.setApplyDate(LocalDate.now());
         }
@@ -133,6 +163,10 @@ public class ExpenseReimbursementController {
                 .orElseThrow(() -> BusinessException.notFound("报销单不存在: " + id));
         if (existing.isDeleted()) {
             throw BusinessException.badRequest("报销单已被删除: " + id);
+        }
+        // 他人草稿：默认不可改，需 doc:draft:edit-others
+        if (!docOwnershipGuard.canEditDraft(ownerIdOf(existing))) {
+            throw BusinessException.forbidden("无权修改他人的草稿");
         }
 
         if (reimbursement.getAmount() != null) existing.setAmount(reimbursement.getAmount());
@@ -160,6 +194,10 @@ public class ExpenseReimbursementController {
             @Parameter(description = "报销ID") @PathVariable Long id) {
         ExpenseReimbursement reimbursement = reimbursementRepository.findById(id)
                 .orElseThrow(() -> BusinessException.notFound("报销单不存在: " + id));
+        // 删除他人草稿需 doc:draft:edit-others
+        if (!docOwnershipGuard.canEditDraft(ownerIdOf(reimbursement))) {
+            throw BusinessException.forbidden("无权删除他人的草稿");
+        }
         reimbursement.markAsDeleted();
         reimbursementRepository.save(reimbursement);
         log.info("报销单删除成功: {}", id);
@@ -178,6 +216,10 @@ public class ExpenseReimbursementController {
         }
         if (reimbursement.getStatus() != ExpenseStatus.DRAFT) {
             throw BusinessException.badRequest("只有草稿状态的报销单可以提交");
+        }
+        // 提交他人草稿需 doc:draft:edit-others
+        if (!docOwnershipGuard.canEditDraft(ownerIdOf(reimbursement))) {
+            throw BusinessException.forbidden("无权提交他人的草稿");
         }
         if (reimbursement.getAmount() == null || reimbursement.getAmount().compareTo(BigDecimal.ZERO) <= 0) {
             throw BusinessException.badRequest("报销金额必须大于0");
@@ -205,5 +247,23 @@ public class ExpenseReimbursementController {
         ExpenseReimbursement saved = reimbursementRepository.save(reimbursement);
         log.info("报销单撤回成功: {}", saved.getId());
         return ApiResponse.success("报销单已撤回", saved);
+    }
+
+    /** created_by 为字符串列：能解析成用户ID才参与归属判断，否则按历史数据放行。 */
+    private Long ownerIdOf(ExpenseReimbursement reimbursement) {
+        String createdBy = reimbursement.getCreatedBy();
+        if (createdBy == null || createdBy.isBlank()) {
+            return null;
+        }
+        try {
+            return Long.parseLong(createdBy.trim());
+        } catch (NumberFormatException e) {
+            return null;
+        }
+    }
+
+    /** 是否草稿状态（报销单 ExpenseStatus.DRAFT）。 */
+    private boolean isDraft(ExpenseReimbursement reimbursement) {
+        return reimbursement.getStatus() == ExpenseStatus.DRAFT;
     }
 }

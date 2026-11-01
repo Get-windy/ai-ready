@@ -27,7 +27,11 @@
       </template>
 
       <div class="auxiliary-page">
-        <a-tabs v-model:active-key="activeTab" @change="handleTabChange">
+        <PageTabs
+          v-model:active-key="activeTab"
+          :tabs="PAGE_TABS"
+          @change="handleTabChange"
+        >
           <!-- Tab 1: 辅助核算类型 -->
           <a-tab-pane key="type" tab="辅助核算类型">
             <div class="tab-toolbar">
@@ -159,7 +163,7 @@
               </template>
             </ColumnConfigTable>
           </a-tab-pane>
-        </a-tabs>
+        </PageTabs>
 
         <!-- 类型编辑弹窗 -->
         <a-modal
@@ -266,8 +270,14 @@ import type { FormInstance } from 'ant-design-vue'
 import { PlusOutlined, ReloadOutlined } from '@ant-design/icons-vue'
 import ErrorBoundary from '@/components/ErrorBoundary/ErrorBoundary.vue'
 import PageContainer from '@/components/PageContainer/PageContainer.vue'
+import PageTabs from '@/components/PageTabs/PageTabs.vue'
 import ColumnConfigTable from '@/components/ColumnConfigTable/index.vue'
 import { auxiliaryTypeApi, auxiliaryItemApi } from '@/api/finance/auxiliary'
+
+const PAGE_TABS = [
+  { key: 'type', label: '辅助核算类型' },
+  { key: 'item', label: '辅助核算项目' }
+]
 
 // ── 通用状态 ──
 const activeTab = ref('type')

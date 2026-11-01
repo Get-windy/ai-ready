@@ -1,5 +1,6 @@
 package cn.aiedge.erp.payment.controller;
 
+import cn.aiedge.base.security.DocOwnershipGuard;
 import cn.aiedge.erp.payment.dto.ReceiptCreateDTO;
 import cn.aiedge.erp.payment.dto.ReceiptItemDTO;
 import cn.aiedge.common.exception.BusinessException;
@@ -31,6 +32,8 @@ import cn.dev33.satoken.annotation.SaCheckPermission;
 public class ReceiptController {
 
     private final ReceiptService receiptService;
+    /** 单据归属权限：详情默认只能看自己经手/无归属的单据 */
+    private final DocOwnershipGuard docOwnershipGuard;
 
     @SaCheckPermission("finance:receipt:list")
     @GetMapping("/page")
@@ -139,6 +142,11 @@ public class ReceiptController {
         if (receipt == null) {
             throw BusinessException.notFound("收款单不存在");
         }
+        // 单据归属：他人草稿需 doc:draft:view-others，他人非草稿需 doc:view-others
+        boolean draft = receipt.getStatus() != null && receipt.getStatus() == ReceiptStatus.DRAFT.getCode();
+        if (!docOwnershipGuard.canViewDoc(receipt.getCreateBy(), draft)) {
+            throw BusinessException.forbidden("无权查看他人的单据");
+        }
         ReceiptVO vo = convertToVO(receipt);
         vo.setItems(receiptService.getItems(id));
         return vo;
@@ -148,6 +156,14 @@ public class ReceiptController {
     @GetMapping("/{id}/items")
     @Operation(summary = "获取收款明细")
     public List<ReceiptItem> getItems(@PathVariable Long id) {
+        Receipt receipt = receiptService.getById(id);
+        if (receipt == null) {
+            throw BusinessException.notFound("收款单不存在");
+        }
+        boolean draft = receipt.getStatus() != null && receipt.getStatus() == ReceiptStatus.DRAFT.getCode();
+        if (!docOwnershipGuard.canViewDoc(receipt.getCreateBy(), draft)) {
+            throw BusinessException.forbidden("无权查看他人的单据");
+        }
         return receiptService.getItems(id);
     }
 

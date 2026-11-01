@@ -58,13 +58,13 @@
                   <a-button v-if="record.status != null && record.status < 4" type="link" size="small" @click="handleCancel(record)">取消</a-button>
                   <!-- 修改：仅草稿 —— 与 form.vue 的 lockWhen(status !== 0) 及后端 updateOrder(仅 status=0 可改) 同口径。
                        非草稿单仍可从「更多 → 详情」进入只读页。 -->
-                  <a-button v-if="record.status === 0" type="link" size="small" @click="goEdit(record.id)">修改</a-button>
+                  <a-button v-if="record.status === 0" type="link" size="small" :disabled="!canEditRow(record)" @click="goEdit(record.id)">修改</a-button>
                   <a-dropdown>
                     <a-button type="link" size="small">更多<DownOutlined /></a-button>
                     <template #overlay>
                       <a-menu>
                         <a-menu-item @click="goEdit(record.id)">详情</a-menu-item>
-                        <a-menu-item @click="handlePrint(record)">打印</a-menu-item>
+                        <a-menu-item :disabled="!canPrintRow(record)" @click="handlePrint(record)">打印</a-menu-item>
                       </a-menu>
                     </template>
                   </a-dropdown>
@@ -239,6 +239,8 @@ import { orgApi } from '@/api/org'
 import { useUserStore } from '@/stores/user'
 import PrintDialog from '@/components/PrintDialog/index.vue'
 import { printDocuments } from '@/utils/printDocuments'
+import { canEditRow, canPrintRow, canExportDocs } from '@/utils/docOwnership'
+import { hasPermission } from '@/utils/permission'
 
 // ── 状态管理 ──
 const router = useRouter()
@@ -748,7 +750,7 @@ const fulfillmentConfig: FulfillmentConfigMap = {
 }
 
 // 工具栏按钮配置（按开发文档各 tab 规范对齐）
-const toolbarConfig: ToolbarConfigMap = {
+const baseToolbarConfig: ToolbarConfigMap = {
   // 全部 > 按单据：新增/刷新/批量打印/商品汇总/批量导入/物流备注/打印(F8)/导出/配置
   'all.byDoc': [
     { key: 'add', label: '新增', type: 'primary', icon: 'PlusOutlined', visibleFor: () => true },
@@ -805,6 +807,21 @@ const toolbarConfig: ToolbarConfigMap = {
     { key: 'pageConfig', label: '配置', visibleFor: () => true },
   ],
 }
+
+/** 工具栏按钮：无权限时提前置灰（导出需 doc:export，打印需 print:format:view） */
+const toolbarConfig = computed<ToolbarConfigMap>(() => {
+  const out: ToolbarConfigMap = {}
+  Object.keys(baseToolbarConfig).forEach(tabKey => {
+    out[tabKey] = baseToolbarConfig[tabKey].map(b => {
+      if (b.key === 'export') return { ...b, disabled: !canExportDocs() }
+      if (b.key === 'batchPrint' || b.key === 'print') {
+        return { ...b, disabled: !hasPermission('print:format:view') }
+      }
+      return b
+    })
+  })
+  return out
+})
 
 // 图表配置
 const chartConfig = computed<ChartConfig>(() => ({

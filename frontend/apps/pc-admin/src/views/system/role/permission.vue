@@ -243,7 +243,7 @@
             >
               <template #title>
                 <span class="group-card__title">① 功能权限</span>
-                <span class="group-card__subtitle">勾了才「能做什么」，未勾的一律拒绝</span>
+                <span class="group-card__subtitle">仅限本租户已开通的模块；勾了才「能做什么」，未勾的一律拒绝</span>
               </template>
               <div class="perm-matrix">
                 <!-- 左侧：域列表 -->
@@ -332,6 +332,9 @@
                             所属模块
                           </th>
                           <th class="col-rowcheck" />
+                          <th class="col-menu">
+                            菜单
+                          </th>
                           <th class="col-feature">
                             功能名称
                           </th>
@@ -361,6 +364,29 @@
                               :indeterminate="row.allIndeterminate"
                               @change="(e: any) => toggleRow(row, !!e.target.checked)"
                             />
+                          </td>
+                          <!--
+                            菜单列：不是独立配置项，而是这行功能权限的派生结果。
+                            勾了该行任一操作权限 ⇒ 对应菜单自动出现并勾选；取消全部 ⇒ 菜单随之取消。
+                          -->
+                          <td class="col-menu">
+                            <template v-if="row.menus.length">
+                              <a-checkbox
+                                :checked="row.menuChecked"
+                                disabled
+                              />
+                              <span
+                                class="col-menu__name"
+                                :title="row.menus.map(m => m.title).join(' / ')"
+                              >
+                                {{ row.menus.map(m => m.title).join(' / ') }}
+                              </span>
+                            </template>
+                            <span
+                              v-else
+                              class="perm-matrix__none"
+                              title="该功能点没有独立菜单（按钮/字段级权限）"
+                            >-</span>
                           </td>
                           <td
                             class="col-feature"
@@ -420,7 +446,7 @@
                         </tr>
                         <tr v-if="!permMatrixRows.length">
                           <td
-                            :colspan="4 + ACTION_COLUMNS.length"
+                            :colspan="5 + ACTION_COLUMNS.length"
                             class="perm-matrix__empty"
                           >
                             请选择左侧功能域
@@ -439,11 +465,23 @@
             >
               <template #title>
                 <span class="group-card__title">② 菜单权限</span>
-                <span class="group-card__subtitle">勾选这个岗位能看到哪些菜单</span>
+                <span class="group-card__subtitle">由功能权限自动派生，无需单独勾选</span>
               </template>
+              <a-alert
+                type="info"
+                show-icon
+                :closable="false"
+                class="section-intro"
+                style="margin-bottom: 12px"
+              >
+                <template #message>
+                  菜单可见性由 ① 功能权限自动决定：勾了某个功能域，对应菜单才会出现并选中；取消权限后菜单随之消失。
+                  这里只展示结果、不能单独勾选 —— 避免「菜单勾着、接口却 403」这种看起来授权了、实际进不去的情况。
+                </template>
+              </a-alert>
               <a-tree
-                v-model:checked-keys="checkedMenuKeys"
-                :tree-data="menuTree"
+                :checked-keys="checkedMenuKeys"
+                :tree-data="derivedMenuTree"
                 checkable
                 :default-expand-all="true"
                 :selectable="false"
@@ -1094,7 +1132,26 @@ const MODULE_CODE_LABELS: Record<string, string> = {
   base: '平台通用',
 }
 
-/** 全量权限池（仅正常态：status=0）。`moduleCode` 来自后端回填的归属列 */
+/**
+ * 租户可用模块范围。
+ *
+ * 平台授予租户是**模块级**（`sys_tenant_module`）：租户没开通采购模块，
+ * 岗位权限页就不该出现采购的权限码和菜单，更不该能授给员工。
+ * `base` 是平台通用（工作台等），不在 sys_tenant_module 里，显式放行。
+ *
+ * 模块数据未就绪时不过滤（fail-open）：否则一次加载抖动会让整页变空，
+ * 而保存接口是全量覆盖语义 —— 那会误清角色已有授权。
+ */
+function isModuleEntitled(moduleCode?: string): boolean {
+  if (!moduleCode || moduleCode === 'base') return true
+  // 系统租户（tenantId=1）/ 平台账号不受模块授权约束：平台自身就是全模块，
+  // 若也按 sys_tenant_module 过滤，系统租户的配置页会被打成空白。
+  if (userStore.isSystemUser || String(userStore.tenantId) === '1') return true
+  if (!userStore.moduleCodesLoaded) return true
+  return (userStore.validModuleCodes || []).includes(moduleCode)
+}
+
+/** 全量权限池（仅正常态：status=0；且只保留本租户已开通模块）。`moduleCode` 来自后端回填的归属列 */
 const permPool = ref<Array<{ id: string; code: string; name: string; moduleCode: string }>>([])
 /** 工作副本：当前勾选的 permission id 集合（统一字符串，规避雪花 ID 精度丢失） */
 const permCheckedIds = ref<Set<string>>(new Set())
@@ -1148,13 +1205,88 @@ async function loadPermissionEffectivity() {
 }
 
 // ── 菜单权限 ───────────────────────────────
-const checkedMenuKeys = ref<number[]>([])
+/**
+ * 菜单可见性**由功能权限派生**，不再单独勾选（与后端 MenupPermissionDeriver /
+ * SysMenuServiceImpl#getUserMegaMenus 同一口径）：
+ *
+ *   - 菜单码为空，或权限码库里没有任何权限码以它为前缀 ⇒ fail-open，保持可见；
+ *   - 否则「持有以该菜单码为前缀的权限码」才可见。
+ *
+ * 因此「勾了采购权限 → 采购菜单自动出现/选中；没勾 → 采购菜单不出现」，
+ * 管理员不需要也不可能在这里手工维护一套与功能权限不一致的菜单。
+ */
 const menuTree = ref<any[]>([])
-/** 回显后的菜单快照：用于判断有无未保存改动 */
-const menuOriginalJson = ref('[]')
-const menuDirty = computed(() =>
-  JSON.stringify([...checkedMenuKeys.value].map(String).sort()) !== menuOriginalJson.value
-)
+
+/** 菜单码前缀展开：a:b:c → { a:b:c, a:b, a }（与后端 prefix 语义一致，按冒号边界切） */
+function expandMenuPrefixes(codes: Iterable<string>): Set<string> {
+  const prefixes = new Set<string>()
+  for (const raw of codes) {
+    if (!raw) continue
+    let code = raw.trim()
+    while (code) {
+      prefixes.add(code)
+      const idx = code.lastIndexOf(':')
+      if (idx <= 0) break
+      code = code.slice(0, idx)
+    }
+  }
+  return prefixes
+}
+
+/** 权限码库里出现过的全部菜单码前缀：不在其中的菜单视为「权限库尚未覆盖」⇒ 保持可见 */
+const knownMenuPrefixes = computed(() => expandMenuPrefixes(permPool.value.map(p => p.code)))
+
+/** 当前勾选的功能权限所覆盖的菜单码前缀 */
+const heldMenuPrefixes = computed(() => {
+  const codes: string[] = []
+  for (const p of permPool.value) {
+    if (permCheckedIds.value.has(p.id)) codes.push(p.code)
+  }
+  return expandMenuPrefixes(codes)
+})
+
+/** 该菜单是否应显示（口径与后端菜单派生完全一致） */
+function isMenuDerivedVisible(menuCode?: string): boolean {
+  if (!menuCode) return true
+  if (!knownMenuPrefixes.value.has(menuCode)) return true
+  return heldMenuPrefixes.value.has(menuCode)
+}
+
+/**
+ * 派生后的菜单树：无权限的菜单直接不显示（不是置灰）。
+ * 目录节点（menuType=0）是否保留取决于是否还有可见子节点，与后端 pruneEmptyDirectories 对齐。
+ */
+const derivedMenuTree = computed(() => deriveMenuTree(menuTree.value))
+
+function deriveMenuTree(nodes: any[]): any[] {
+  const result: any[] = []
+  for (const node of nodes) {
+    // 模块门：本租户没开通的模块，整棵子树都不出现在岗位权限页
+    if (!isModuleEntitled(node.moduleCode)) continue
+    const children = node.children?.length ? deriveMenuTree(node.children) : []
+    const isDirectory = node.menuType === 0
+    if (isDirectory) {
+      if (children.length) result.push({ ...node, children, disableCheckbox: true })
+    } else if (isMenuDerivedVisible(node.menuCode)) {
+      // 复选框只展示派生结果，不允许手工改（手工改出来的值与功能权限必然打架）
+      result.push({ ...node, children: undefined, disableCheckbox: true })
+    }
+  }
+  return result
+}
+
+/** 菜单勾选状态 = 派生结果中的可见叶子节点（id 可能是字符串，取决于后端 Long 序列化配置） */
+const checkedMenuKeys = computed<Array<string | number>>(() => {
+  const keys: Array<string | number> = []
+  const walk = (nodes: any[]) => {
+    for (const n of nodes) {
+      if (n.children?.length) walk(n.children)
+      else if (isMenuDerivedVisible(n.menuCode)) keys.push(n.id)
+    }
+  }
+  walk(derivedMenuTree.value)
+  return keys
+})
 
 // ── 单据类型权限 ───────────────────────────
 const billTypeData = ref<BillTypeDetail[]>([])
@@ -1390,6 +1522,37 @@ const currentModule = computed(() => {
   return domain.modules.find(m => m.key === permMatrixModuleKey.value) || null
 })
 
+/**
+ * 菜单码 → 菜单节点。只收本租户已开通模块的菜单，避免矩阵里出现「配了也看不到」的菜单。
+ */
+const menuByCode = computed(() => {
+  const map = new Map<string, any>()
+  const walk = (nodes: any[]) => {
+    for (const n of nodes) {
+      if (!isModuleEntitled(n.moduleCode)) continue
+      if (n.menuCode) map.set(n.menuCode, n)
+      if (n.children?.length) walk(n.children)
+    }
+  }
+  walk(menuTree.value)
+  return map
+})
+
+/**
+ * 找到一个功能点对应的菜单：先精确匹配菜单码，再按「:」边界做双向包含。
+ * 找不到就返回空（按钮/字段级权限本来就没有独立菜单，不强行编一个）。
+ */
+function menusForFeature(featureKey: string): any[] {
+  if (!featureKey) return []
+  const exact = menuByCode.value.get(featureKey)
+  if (exact) return [exact]
+  const hits: any[] = []
+  for (const [code, node] of menuByCode.value) {
+    if (code.startsWith(featureKey + ':') || featureKey.startsWith(code + ':')) hits.push(node)
+  }
+  return hits
+}
+
 /** 当前模块下的矩阵行（含选中态） */
 const permMatrixRows = computed(() => {
   const domain = currentModule.value
@@ -1413,9 +1576,13 @@ const permMatrixRows = computed(() => {
       }
     }
     const hitAll = f.allIds.filter(id => permCheckedIds.value.has(id)).length
+    // 菜单列只读：勾了任一操作权限，对应菜单就由权限派生显示为选中
+    const menus = menusForFeature(f.featureKey)
     return {
       ...f,
       cells,
+      menus,
+      menuChecked: menus.length > 0 && menus.every(m => isMenuDerivedVisible(m.menuCode)),
       allChecked: f.allIds.length > 0 && hitAll === f.allIds.length,
       allIndeterminate: hitAll > 0 && hitAll < f.allIds.length,
     }
@@ -1512,8 +1679,10 @@ async function loadPermissionMatrixData() {
         pool.push({ id, code: p.permissionCode || '', name: p.permissionName || '', moduleCode: p.moduleCode || '' })
       }
     }
-    permPool.value = pool.filter(p => !!p.code)
-    if (!permPool.value.length) message.warning('未取到任何权限码，请检查权限表数据')
+    permPool.value = pool.filter(p => !!p.code && isModuleEntitled(p.moduleCode))
+    if (!permPool.value.length) {
+      message.warning('当前租户没有可配置的权限码（模块未开通，或权限表为空）')
+    }
     const res = await roleApi.getPermissions(asApiId(roleId.value))
     // ⚠️ 响应拦截器已把 Result 拆成 data 本体（utils/request.ts），旧写法读 `res.data` 恒 undefined
     //    → 勾选集合恒为空 → 保存时向「全量覆盖」接口提交空数组 → 静默清空该角色全部权限。
@@ -1537,27 +1706,22 @@ async function loadPermissionMatrixData() {
   }
 }
 
-/** 菜单权限数据：菜单树 + 该角色已授权菜单 id */
+/**
+ * 菜单权限数据：只需要菜单全集。
+ *
+ * 不再读取 `GET /role/{id}/menus` —— 菜单可见性由功能权限派生（见 checkedMenuKeys），
+ * 回显一份与功能权限无关的 sys_role_menu 勾选只会让两者打架：
+ * 之前给角色勾了采购菜单但没给采购权限，页面上菜单照样是勾着的，看起来「已授权」。
+ */
 async function loadMenuAssignData() {
   try {
     const menuRes = await menuApi.getTree({})
     menuTree.value = menuRes ? buildPermissionTree(menuRes) : []
+    menuTabLoaded.value = true
   } catch (err) {
     menuTree.value = []
     console.warn('[系统管理] 加载菜单树失败', err)
     message.error('菜单权限数据加载失败')
-  }
-  try {
-    const res = await roleApi.getMenus(asApiId(roleId.value))
-    // 同上：拦截器已拆包，`res.data` 恒 undefined ⇒ 菜单勾选恒空 ⇒ 保存时全量覆盖清空
-    checkedMenuKeys.value = normalizeIdList(unwrap<unknown[]>(res)).map(Number)
-    menuOriginalJson.value = JSON.stringify([...checkedMenuKeys.value].map(String).sort())
-    menuTabLoaded.value = true
-  } catch (err) {
-    console.warn('[系统管理] 获取菜单列表失败', err)
-    message.error('菜单权限数据加载失败')
-    checkedMenuKeys.value = []
-    menuOriginalJson.value = '[]'
     menuTabLoaded.value = false
   }
 }
@@ -1647,8 +1811,6 @@ async function loadAll() {
   permCheckedIds.value = new Set()
   permOriginalIds.value = new Set()
   menuTree.value = []
-  checkedMenuKeys.value = []
-  menuOriginalJson.value = '[]'
   billTypeData.value = []
   billTypeOriginalJson.value = '[]'
   inheritanceParentIds.value = []
@@ -1843,9 +2005,9 @@ async function handleSave() {
       failedDimensions.push('功能权限')
       console.warn('[角色管理] 分配权限失败', err)
     }
-    // ② 菜单权限
+    // ② 菜单权限（提交派生结果，保持 sys_role_menu 与功能权限一致；旧接口 /menu/user/client 仍在读它）
     try {
-      await roleApi.assignMenus(id, checkedMenuKeys.value as number[])
+      await roleApi.assignMenus(id, checkedMenuKeys.value as unknown as number[])
     } catch (err) {
       failedDimensions.push('菜单权限')
       console.warn('[系统管理] 分配菜单失败', err)
@@ -1879,7 +2041,6 @@ async function handleSave() {
     }
     // 保存成功后刷新快照：否则「未保存改动」的拦截会一直误判
     permOriginalIds.value = new Set(permCheckedIds.value)
-    menuOriginalJson.value = JSON.stringify([...checkedMenuKeys.value].map(String).sort())
     billTypeOriginalJson.value = JSON.stringify(billTypeData.value.map(d => [d.billType, d.permissionLevel]))
     savedAt.value = new Date().toLocaleTimeString('zh-CN')
     message.success(`权限配置成功：功能权限 ${permCheckedIds.value.size} 项、菜单 ${checkedMenuKeys.value.length} 项、单据类型 ${billTypeAssignments.length} 项`)
@@ -1929,11 +2090,17 @@ function resetInheritance() {
   inheritanceParentIds.value = [...inheritanceOriginalIds.value]
 }
 
-/** 菜单树 → a-tree 结构（key 是 menu id，与角色-菜单关联表口径一致） */
+/**
+ * 菜单树 → a-tree 结构（key 是 menu id）。
+ * 必须保留 menuCode / menuType：前者用于按功能权限派生可见性，后者用于区分目录与页面。
+ */
 const buildPermissionTree = (menus: any[]): any[] => {
   return menus.map((m: any) => ({
     title: m.menuName,
     key: m.id,
+    menuCode: m.menuCode,
+    menuType: m.menuType,
+    moduleCode: m.moduleCode,
     children: m.children?.length ? buildPermissionTree(m.children) : undefined
   }))
 }
@@ -2074,7 +2241,8 @@ const hasUnsavedChanges = computed(() => {
   const permChanged = permCheckedIds.value.size !== permOriginalIds.value.size
     || [...permCheckedIds.value].some(id => !permOriginalIds.value.has(id))
   if (permChanged) return true
-  if (menuDirty.value || billTypeDirty.value) return true
+  // 菜单不是独立维度：它随 permCheckedIds 派生，permChanged 已覆盖其变化
+  if (billTypeDirty.value) return true
   return false
 })
 
@@ -2414,6 +2582,20 @@ onMounted(() => {
 }
 .perm-matrix__table .col-rowcheck {
   width: 44px;
+}
+.perm-matrix__table .col-menu {
+  width: 168px;
+  text-align: left;
+}
+.col-menu__name {
+  margin-left: 4px;
+  color: var(--text-2, #475569);
+  display: inline-block;
+  max-width: 132px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  vertical-align: middle;
 }
 .perm-matrix__table .col-feature {
   text-align: left;

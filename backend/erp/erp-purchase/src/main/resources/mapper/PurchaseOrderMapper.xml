@@ -21,6 +21,8 @@
             o.submit_time,
             o.remark,
             o.create_time,
+            /* 制单人ID：供前端按单据归属置灰操作按钮 */
+            o.create_by,
             /* 已收/未收数量：必须取明细收到的**数量**，不能拿主表 received_amount（金额列）冒充。
                主表 received_quantity / received_amount 两列全项目无写入方，
                唯一写方是 WMS 收货回写 → erp_purchase_order_item.received_quantity，

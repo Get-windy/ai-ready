@@ -72,6 +72,8 @@ public class MdCustomerController {
      * 里会留下一条 deleted = 0 的"幽灵档案"。这里显式补上镜像软删。
      */
     private final cn.aiedge.erp.party.service.PartyMirrorWriter partyMirrorWriter;
+    /** 操作员对象级数据权限（客户 / 供应商 / 物流 / 其他 / 往来单位） */
+    private final cn.aiedge.base.security.UserDataScopeFilter userDataScopeFilter;
 
     // ── 类型映射 ──
     private static final Map<String, Integer> PARTNER_TYPE_TO_PARTY = Map.of(
@@ -212,6 +214,9 @@ public class MdCustomerController {
         query.setRole(partyTypeVal != null ? ROLE_BY_PARTY_TYPE.get(partyTypeVal) : null);
         query.setShowAsRole(showAsCustomer);
 
+        // 操作员数据权限：按本次查询的往来类型选择维度，并叠加区域 / 客户级别维度
+        applyDataScope(query, partyTypeVal);
+
         IPage<Party> page = partyService.getCustomerPage(query, pageNum, pageSize);
 
         // 分类名一次批量取回后在内存拼装：原先 toVO 里逐行调 partyCategoryService.getById，
@@ -274,6 +279,8 @@ public class MdCustomerController {
         query.setPointsMax(pointsMax);
         query.setLastTradeStart(parseDate(lastTradeStart));
         query.setLastTradeEnd(parseDate(lastTradeEnd));
+        // 会员页固定查客户 ⇒ 按 customer 维度收敛，再叠加区域 / 客户级别
+        applyDataScope(query, 1);
 
         IPage<Party> page = partyService.getMemberPage(query, pageNum, pageSize);
         List<MdCustomerVO> voList = page.getRecords().stream().map(this::toVO).collect(Collectors.toList());
@@ -310,6 +317,8 @@ public class MdCustomerController {
         query.setAddress(address);
         query.setDeliveryMethod(deliveryMethod);
         query.setRegion(region);
+        // 全部联系人页固定查客户 ⇒ 按 customer 维度收敛，再叠加区域 / 客户级别
+        applyDataScope(query, 1);
 
         IPage<PartyContactRow> page = partyService.getContactPage(query, pageNum, pageSize);
         PageResult<PartyContactRow> pageResult = new PageResult<>();
@@ -395,7 +404,12 @@ public class MdCustomerController {
             @RequestParam String keyword,
             @RequestParam(required = false) String partnerType) {
         Integer partyTypeVal = partnerType != null ? PARTNER_TYPE_TO_PARTY.get(partnerType.toLowerCase()) : null;
-        List<Party> list = partyService.search(keyword, partyTypeVal);
+        PartyQueryParam query = new PartyQueryParam();
+        query.setKeyword(keyword);
+        query.setPartyType(partyTypeVal);
+        // 下拉搜索同样受对象级数据权限约束，按所选往来类型 + 区域 + 客户级别收敛
+        applyDataScope(query, partyTypeVal);
+        List<Party> list = partyService.search(query);
         List<MdCustomerVO> voList = list.stream().map(this::toVO).collect(Collectors.toList());
         return ResponseEntity.ok(ApiResponse.ok(voList));
     }
@@ -418,7 +432,13 @@ public class MdCustomerController {
         } else {
             statusVal = null;
         }
-        List<Party> list = partyService.getPartyList(partyTypeVal, statusVal, pageSize);
+        PartyQueryParam query = new PartyQueryParam();
+        query.setPartyType(partyTypeVal);
+        query.setStatus(statusVal);
+        query.setPageSize(pageSize);
+        // 不分页列表同样受对象级数据权限约束，按所选往来类型 + 区域 + 客户级别收敛
+        applyDataScope(query, partyTypeVal);
+        List<Party> list = partyService.getPartyList(query);
         List<MdCustomerVO> voList = list.stream().map(this::toVO).collect(Collectors.toList());
         return ResponseEntity.ok(ApiResponse.ok(voList));
     }
@@ -576,8 +596,18 @@ public class MdCustomerController {
             statusVal = null;
         }
 
-        IPage<Party> page = partyService.getPartyPageByRole(keyword, partyTypeVal, statusVal, categoryId,
-                null, null, null, showAsCustomer, 1, EXPORT_MAX_ROWS);
+        // 导出与分页查询同一口径：复用 selectCustomerPage 的全套过滤 + 数据权限，
+        // 避免两套 SQL 在过滤条件上漂移（原先走的 getPartyPageByRole 没有任何数据权限条件）
+        PartyQueryParam query = new PartyQueryParam();
+        query.setKeyword(keyword);
+        query.setPartyType(partyTypeVal);
+        query.setStatus(statusVal);
+        query.setCategoryIds(partyCategoryService.listSelfAndDescendantIds(categoryId));
+        query.setRole(partyTypeVal != null ? ROLE_BY_PARTY_TYPE.get(partyTypeVal) : null);
+        query.setShowAsRole(showAsCustomer);
+        applyDataScope(query, partyTypeVal);
+
+        IPage<Party> page = partyService.getCustomerPage(query, 1, EXPORT_MAX_ROWS);
         List<MdCustomerVO> voList = page.getRecords().stream()
                 .map(this::toVO)
                 .collect(Collectors.toList());
@@ -823,6 +853,50 @@ public class MdCustomerController {
             return p;
         }).collect(Collectors.toList());
         return ResponseEntity.ok(ApiResponse.ok(partyService.updateBatchById(updates)));
+    }
+
+    /**
+     * 套用操作员对象级数据权限：先按本次查询的往来类型选维度（客户/供应商/物流/其他/往来单位），
+     * 再叠加区域（region）与客户级别（customer_level）两个维度。
+     *
+     * <p>三个维度口径一致：{@code allowedIds} 返回 null = 未配置 ⇒ 不追加条件；
+     * 非 null 则转成 id 列表（空列表 = 配置存在但无有效 id ⇒ 查询结果必须为空）。</p>
+     */
+    private void applyDataScope(PartyQueryParam query, Integer partyTypeVal) {
+        String scopeKey = switch (partyTypeVal == null ? 0 : partyTypeVal) {
+            case 1 -> "customer";
+            case 2 -> "supplier";
+            case 3 -> "logistics";
+            case 4 -> "other";
+            default -> "partner";
+        };
+        query.setIds(toScopeIdList(userDataScopeFilter.allowedIds(scopeKey)));
+
+        // 区域 / 客户级别维度：biz_party 上只有名称列（region / party_level），
+        // 而授权对象是区域/级别的 id ⇒ 只传 id，由 SQL 子查询换算成名称后过滤。
+        query.setRegionIds(toScopeIdList(userDataScopeFilter.allowedIds("region")));
+        query.setGradeIds(toScopeIdList(userDataScopeFilter.allowedIds("customer_level")));
+    }
+
+    /**
+     * 对象级数据权限 id 转换：{@code allowedIds} 返回字符串集合（雪花 ID 以字符串承载，避免
+     * 在前端丢精度），这里转成数值供 SQL 使用。跳过非数字脏值，避免一条坏配置把整页打成 500。
+     *
+     * @return null 表示该维度未配置（不限制）；空集合表示配置存在但无有效 id（过滤后应为空）
+     */
+    private List<Long> toScopeIdList(Set<String> scopeIds) {
+        if (scopeIds == null) {
+            return null;
+        }
+        List<Long> ids = new ArrayList<>(scopeIds.size());
+        for (String id : scopeIds) {
+            try {
+                ids.add(Long.valueOf(id));
+            } catch (NumberFormatException ignored) {
+                // 脏配置值直接跳过
+            }
+        }
+        return ids;
     }
 
     /** 批量接口入参 ids 兼容 [1,2,3] 与 ["1","2"] 两种形态 */

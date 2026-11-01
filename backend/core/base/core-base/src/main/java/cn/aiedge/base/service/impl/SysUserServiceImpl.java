@@ -12,6 +12,7 @@ import cn.aiedge.base.mapper.RoleMapper;
 import cn.aiedge.base.mapper.SysUserMapper;
 import cn.aiedge.base.mapper.SysUserRoleMapper;
 import cn.aiedge.base.mapper.SysUserTenantMapper;
+import cn.aiedge.base.security.EmployeeIdentityResolver;
 import cn.aiedge.base.service.AdminRoleGuard;
 import cn.aiedge.base.service.SysUserService;
 import cn.aiedge.base.spi.PlatformSecuritySettingsProvider;
@@ -75,6 +76,15 @@ public class SysUserServiceImpl extends ServiceImpl<SysUserMapper, SysUser>
     /** SoD（职责分离）规则校验：分配角色前检查是否存在互斥组合 */
     @Autowired(required = false)
     private cn.aiedge.base.service.SysSodRuleService sysSodRuleService;
+
+    /**
+     * 操作员 → 员工身份解析（hr-base 提供实现，裁剪部署可能缺失）。
+     *
+     * <p>用于「账号本身不挂部门、部门在员工档案上」的场景：登录时若
+     * {@code sys_user.dept_id} 为空，回退取绑定员工的部门作为会话部门。</p>
+     */
+    @Autowired(required = false)
+    private EmployeeIdentityResolver employeeIdentityResolver;
 
     /**
      * 解析密码最长有效期。
@@ -229,6 +239,10 @@ public class SysUserServiceImpl extends ServiceImpl<SysUserMapper, SysUser>
      * 绝不降级成 0（全部）—— 一次数据库抖动不该变成全量可见。</p>
      */
     private void applyDataScopeContext(Long userId, Long deptId) {
+        // 操作员是登录账号，部门通常挂在绑定员工上（hr_employee.dept_id），
+        // sys_user.dept_id 往往为空。这里优先用账号自身部门，为空时回退员工部门，
+        // 否则 data_scope=1/2 的账号会因「无部门」被注入恒假条件、什么都看不到。
+        Long effectiveDeptId = deptId != null ? deptId : resolveEmployeeDeptId(userId);
         try {
             SaSession session = StpUtil.getSession();
             // ⚠️ **不要往 Session 里写 null**：`session.set(key, null)` 会抛一个
@@ -237,18 +251,37 @@ public class SysUserServiceImpl extends ServiceImpl<SysUserMapper, SysUser>
             //    2026-09-27 实测：admin 与新建租户的管理员 dept_id 都是 null，
             //    登录 100% 失败且日志只有一句 `reason=null`（连业务异常文案都没有）。
             //    「无部门」用**不写这个键**表达，消费方 get() 拿到的仍是 null，语义不变。
-            if (deptId == null) {
+            if (effectiveDeptId == null) {
                 session.delete("deptId");
                 session.delete("deptAndChildIds");
             } else {
-                session.set("deptId", deptId);
-                session.set("deptAndChildIds", loadDeptAndChildIds(deptId));
+                session.set("deptId", effectiveDeptId);
+                session.set("deptAndChildIds", loadDeptAndChildIds(effectiveDeptId));
             }
             session.set("dataScope", resolveEffectiveDataScope(userId));
         } catch (Exception e) {
             // 日志必须带上异常对象：只打 e.getMessage() 时 NPE 会输出 "null"，等于没打
             log.warn("写入数据权限上下文失败，按「仅本人」降级: userId={}", userId, e);
             degradeDataScopeContext();
+        }
+    }
+
+    /**
+     * 账号自身没有部门时，取绑定员工的部门作为会话部门。
+     *
+     * <p>失败不抛：登录/切租户不能因为 HR 档案读取失败而中断；按「无部门」处理，
+     * 由数据权限侧 fail-closed（查不到），而不是静默放行全部数据。</p>
+     */
+    private Long resolveEmployeeDeptId(Long userId) {
+        EmployeeIdentityResolver resolver = employeeIdentityResolver;
+        if (resolver == null || userId == null) {
+            return null;
+        }
+        try {
+            return resolver.getEmployeeDeptIdByUserId(userId);
+        } catch (Exception e) {
+            log.warn("读取员工部门失败，按账号部门处理: userId={}", userId, e);
+            return null;
         }
     }
 

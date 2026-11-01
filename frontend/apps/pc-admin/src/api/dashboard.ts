@@ -11,6 +11,10 @@ import request, { type ApiResponse } from '@/utils/request'
  *
  * ⚠️ 字段缺失表示「本系统没有该口径的数据源」，前端应显示 `—` 而不是 `0`：
  * 显示 0 会让人以为"统计到了、结果是 0"，那是另一种"装作有"。
+ *
+ * ⚠️ 财务 / 经营汇总字段（收入、成本、费用、毛利、纯利、月度销售与采购）需要
+ * `finance:report:view`；无权限的账号（销售员、客服、仓管等）**拿不到这些键**，
+ * 而不是拿到 0。工作台据此隐藏整块卡片。
  */
 export interface DashboardStats {
   todaySales: { value: number; trend: number; trendType: 'up' | 'down' | 'warn' }

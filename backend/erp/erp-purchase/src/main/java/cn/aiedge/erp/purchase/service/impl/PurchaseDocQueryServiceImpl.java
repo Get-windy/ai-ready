@@ -1,5 +1,7 @@
 package cn.aiedge.erp.purchase.service.impl;
 
+import cn.aiedge.base.security.DocOwnershipGuard;
+import cn.aiedge.base.utils.SecurityUtils;
 import cn.aiedge.erp.purchase.dto.PurchaseDocQueryDTO;
 import cn.aiedge.erp.purchase.dto.PurchaseOrderListDTO;
 import cn.aiedge.erp.purchase.entity.PurchaseOrder;
@@ -26,6 +28,8 @@ import java.time.format.DateTimeFormatter;
 public class PurchaseDocQueryServiceImpl implements PurchaseDocQueryService {
 
     private final PurchaseOrderMapper purchaseOrderMapper;
+    /** 单据归属权限判定（列表范围过滤）。 */
+    private final DocOwnershipGuard docOwnershipGuard;
 
     @Override
     public Page<PurchaseOrderListDTO> pageByDoc(PurchaseDocQueryDTO query) {
@@ -106,6 +110,9 @@ public class PurchaseDocQueryServiceImpl implements PurchaseDocQueryService {
         wrapper.ge(query.getPrintCountStart() != null, "ei.print_count", query.getPrintCountStart())
                .le(query.getPrintCountEnd() != null, "ei.print_count", query.getPrintCountEnd());
 
+        // 单据归属范围
+        applyDocOwnershipScope(wrapper);
+
         // 排序：按创建时间倒序
         wrapper.orderByDesc("o.create_time");
 
@@ -121,5 +128,33 @@ public class PurchaseDocQueryServiceImpl implements PurchaseDocQueryService {
         if (dateStr == null || dateStr.isEmpty()) return null;
         try { return LocalDate.parse(dateStr, DateTimeFormatter.ISO_LOCAL_DATE).atTime(23, 59, 59); }
         catch (Exception e) { return null; }
+    }
+
+    /**
+     * 单据归属范围（采购订单列表；自定义 SQL 列名带 {@code o.} 别名）。
+     *
+     * <p>默认只看自己经手/无归属（历史数据）的单据：他人草稿需要
+     * {@code doc:draft:view-others}，他人非草稿需要 {@code doc:view-others}。</p>
+     */
+    private void applyDocOwnershipScope(QueryWrapper<PurchaseOrder> wrapper) {
+        boolean viewOthers = docOwnershipGuard.canViewOthers();
+        boolean viewOthersDraft = docOwnershipGuard.canViewOthersDraft();
+        if (viewOthers && viewOthersDraft) {
+            return;
+        }
+        Long me = SecurityUtils.getCurrentUserId();
+        wrapper.and(w -> {
+            // create_by 为空的历史单据按「无归属」放行，避免权限上线后存量单据全部消失
+            w.isNull("o.create_by");
+            if (me != null) {
+                w.or().eq("o.create_by", me);
+            }
+            if (viewOthersDraft) {
+                w.or().eq("o.status", 0);
+            }
+            if (viewOthers) {
+                w.or().ne("o.status", 0);
+            }
+        });
     }
 }

@@ -1,5 +1,6 @@
 package cn.aiedge.erp.payment.controller;
 
+import cn.aiedge.base.security.DocOwnershipGuard;
 import cn.aiedge.erp.payment.dto.PaymentCreateDTO;
 import cn.aiedge.erp.payment.dto.PaymentItemDTO;
 import cn.aiedge.common.exception.BusinessException;
@@ -31,6 +32,8 @@ import cn.dev33.satoken.annotation.SaCheckPermission;
 public class PaymentController {
 
     private final PaymentService paymentService;
+    /** 单据归属权限：详情默认只能看自己经手/无归属的单据 */
+    private final DocOwnershipGuard docOwnershipGuard;
 
     @SaCheckPermission("finance:payment:list")
     @GetMapping("/page")
@@ -99,6 +102,11 @@ public class PaymentController {
         if (payment == null) {
             throw BusinessException.notFound("付款单不存在");
         }
+        // 单据归属：他人草稿需 doc:draft:view-others，他人非草稿需 doc:view-others
+        boolean draft = payment.getStatus() != null && payment.getStatus() == ReceiptStatus.DRAFT.getCode();
+        if (!docOwnershipGuard.canViewDoc(payment.getCreateBy(), draft)) {
+            throw BusinessException.forbidden("无权查看他人的单据");
+        }
         PaymentVO vo = convertToVO(payment);
         vo.setItems(paymentService.getItems(id));
         return vo;
@@ -108,6 +116,14 @@ public class PaymentController {
     @GetMapping("/{id}/items")
     @Operation(summary = "获取付款明细")
     public List<PaymentItem> getItems(@PathVariable Long id) {
+        Payment payment = paymentService.getById(id);
+        if (payment == null) {
+            throw BusinessException.notFound("付款单不存在");
+        }
+        boolean draft = payment.getStatus() != null && payment.getStatus() == ReceiptStatus.DRAFT.getCode();
+        if (!docOwnershipGuard.canViewDoc(payment.getCreateBy(), draft)) {
+            throw BusinessException.forbidden("无权查看他人的单据");
+        }
         return paymentService.getItems(id);
     }
 

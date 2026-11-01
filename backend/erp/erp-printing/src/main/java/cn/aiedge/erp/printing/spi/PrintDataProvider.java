@@ -44,6 +44,21 @@ public interface PrintDataProvider {
     }
 
     /**
+     * 单据创建人（{@code create_by}），仅用于打印归属校验。
+     *
+     * <p>调用场景：调用方已经自带打印数据、不会走 {@link #load(Long)} 时
+     * （如链路打印的 {@code dataJson}），仍要按单据主键确认「这张单是不是我的」，
+     * 否则拿他人单据 id + 自造数据就能提交打印任务。</p>
+     *
+     * <p>默认返回 {@code null} = 该装配器给不出归属，调用方按「无归属」放行
+     * （与 {@code DocOwnershipGuard} 对历史数据的口径一致）。手写装配器如需纳入
+     * 归属校验，覆写本方法即可；<b>不要</b>用打印数据里的展示字段猜归属。</p>
+     */
+    default Long ownerId(Long documentId) {
+        return null;
+    }
+
+    /**
      * 采样一份数据包，供设计器展示「这个页面能引用哪些字段」。
      *
      * <p>默认不支持：手写装配器的字段随业务口径变化，给不出可靠清单时宁可让设计器

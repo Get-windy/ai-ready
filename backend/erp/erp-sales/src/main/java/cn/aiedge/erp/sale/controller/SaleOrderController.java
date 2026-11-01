@@ -59,9 +59,13 @@ public class SaleOrderController {
             @RequestParam(required = false) Integer status,
             @RequestParam(required = false) String startDate,
             @RequestParam(required = false) String endDate,
-            @RequestParam(required = false) Long orgId) {
+            @RequestParam(required = false) Long orgId,
+            // 外部系统单号（AI 集成写入 <source>:<external_order_id>）：
+            // 管理端需要按该字段核对「接口下单是否真的落库并可见」。
+            @RequestParam(required = false) String thirdPartyOrderNo) {
         Page<SaleOrder> page = new Page<>(pageNum, pageSize);
-        Page<SaleOrderListDTO> result = saleOrderService.pageOrders(page, tenantId, orderNo, customerId, status, startDate, endDate, orgId);
+        Page<SaleOrderListDTO> result = saleOrderService.pageOrders(page, tenantId, orderNo, customerId, status,
+                startDate, endDate, orgId, thirdPartyOrderNo);
         return ApiResponse.ok(result);
     }
 

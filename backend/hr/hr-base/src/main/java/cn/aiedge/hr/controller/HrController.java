@@ -52,6 +52,8 @@ public class HrController {
 
     private final HrPositionService positionService;
     private final HrEmployeeService employeeService;
+    /** 操作员对象级数据权限（员工维度） */
+    private final cn.aiedge.base.security.UserDataScopeFilter userDataScopeFilter;
     private final HrContractService contractService;
     private final HrAttendanceService attendanceService;
     private final HrLeaveRequestService leaveRequestService;
@@ -169,8 +171,50 @@ public class HrController {
                 .setHireDateStart(hireDateStart).setHireDateEnd(hireDateEnd)
                 .setLeaveDateStart(leaveDateStart).setLeaveDateEnd(leaveDateEnd)
                 .setSortField(sortField).setSortOrder(sortOrder);
+        // 员工数据权限：配置了 employee 维度 ⇒ 只能看到被授权的员工；未配置 ⇒ 不限制
+        java.util.Set<String> allowedEmployeeIds = userDataScopeFilter.allowedIds("employee");
+        if (allowedEmployeeIds != null) {
+            query.setIds(allowedEmployeeIds.stream().map(Long::valueOf).toList());
+        }
         Page<HrEmployee> page = new Page<>(pageNum, pageSize);
         return Result.success(employeeService.pageEmployees(page, query));
+    }
+
+    @Operation(summary = "查询操作员绑定的员工")
+    @GetMapping("/employees/by-user/{userId}")
+    @RequiresPermission("hr:employee:list")
+    public Result<HrEmployee> employeeByUser(@PathVariable Long userId) {
+        return Result.success(employeeService.getByUserId(userId));
+    }
+
+    @Operation(summary = "操作员可绑定的员工候选")
+    @GetMapping("/employees/bindable")
+    @RequiresPermission("hr:employee:list")
+    public Result<List<HrEmployee>> bindableEmployees(@RequestParam Long userId) {
+        return Result.success(employeeService.listBindableForUser(userId));
+    }
+
+    @Operation(summary = "批量查询操作员与员工的绑定关系")
+    @GetMapping("/employees/bindings")
+    @RequiresPermission("hr:employee:list")
+    public Result<Map<Long, HrEmployee>> employeeBindings(@RequestParam List<Long> userIds) {
+        return Result.success(employeeService.getBindingsByUserIds(userIds));
+    }
+
+    @Operation(summary = "给操作员绑定员工")
+    @PostMapping("/employees/{id}/bind-user")
+    @RequiresPermission("hr:employee:update")
+    public Result<Void> bindEmployeeUser(@PathVariable Long id, @RequestParam Long userId) {
+        employeeService.bindUser(id, userId);
+        return Result.success();
+    }
+
+    @Operation(summary = "解绑操作员的员工")
+    @DeleteMapping("/employees/{id}/bind-user")
+    @RequiresPermission("hr:employee:update")
+    public Result<Void> unbindEmployeeUser(@PathVariable Long id) {
+        employeeService.unbindUser(id);
+        return Result.success();
     }
 
     @Operation(summary = "生成员工工号")

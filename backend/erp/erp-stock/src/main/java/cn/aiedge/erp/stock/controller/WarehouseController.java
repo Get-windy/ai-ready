@@ -1,5 +1,6 @@
 package cn.aiedge.erp.stock.controller;
 
+import cn.aiedge.base.security.UserDataScopeFilter;
 import cn.aiedge.base.vo.Result;
 import cn.aiedge.erp.stock.dto.WarehouseQuery;
 import cn.aiedge.erp.stock.entity.Warehouse;
@@ -23,6 +24,7 @@ import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
 import java.time.LocalDate;
 import java.util.List;
+import java.util.Set;
 import cn.dev33.satoken.annotation.SaCheckPermission;
 
 /**
@@ -50,12 +52,20 @@ public class WarehouseController {
     };
 
     private final WarehouseService warehouseService;
+    private final UserDataScopeFilter userDataScopeFilter;
 
     @Operation(summary = "查询仓库列表")
     @SaCheckPermission("wms:list")
     @GetMapping("/list")
     public Result<List<Warehouse>> list() {
         List<Warehouse> list = warehouseService.getWarehouseList();
+        // 仓库数据权限：配置了 warehouse 维度的操作员只看到被授权的仓库（下拉即「可选范围」）
+        Set<String> allowed = userDataScopeFilter.allowedIds("warehouse");
+        if (allowed != null) {
+            list = list.stream()
+                    .filter(w -> w.getId() != null && allowed.contains(String.valueOf(w.getId())))
+                    .toList();
+        }
         return Result.ok(list);
     }
 

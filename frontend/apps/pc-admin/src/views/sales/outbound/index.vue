@@ -85,6 +85,7 @@
               v-if="isButtonEnabled('batchPrint')"
               v-permission="'sale:outbound:print'"
               size="small"
+              :disabled="!hasPermission('print:format:view')"
               @click="handleBatchPrint"
             >
               <PrinterOutlined /> 批量打印
@@ -119,6 +120,7 @@
                     v-if="isButtonEnabled('printF8')"
                     v-permission="'sale:outbound:print'"
                     key="print-f8"
+                    :disabled="!hasPermission('print:format:view')"
                     @click="handlePrintF8"
                   >
                     打印(F8)
@@ -127,6 +129,7 @@
                     v-if="isButtonEnabled('export')"
                     v-permission="'sale:outbound:export'"
                     key="export"
+                    :disabled="!canExportDocs()"
                     @click="handleExport"
                   >
                     导出
@@ -394,6 +397,7 @@
                     v-if="canDo(record, 'update')"
                     type="link"
                     size="small"
+                    :disabled="!canEditRow(record)"
                     @click="handleEdit(record)"
                   >
                     修改
@@ -403,6 +407,7 @@
                     type="link"
                     size="small"
                     danger
+                    :disabled="!canEditRow(record)"
                     @click="handleDelete(record)"
                   >
                     删除
@@ -449,6 +454,8 @@ import PageConfigPanel from '@/components/PageConfigPanel/index.vue'
 import { useAutoGridSpan } from '@/composables/useAutoGridSpan'
 import { outboundApi } from '@/api/erp'
 import { printDocuments } from '@/utils/printDocuments'
+import { canEditRow, canExportDocs } from '@/utils/docOwnership'
+import { hasPermission } from '@/utils/permission'
 import { productCategoryApi } from '@/api/erp/product'
 import { useRouter } from 'vue-router'
 

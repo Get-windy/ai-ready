@@ -6,6 +6,7 @@
  */
 package cn.aiedge.erp.printing.support;
 
+import cn.aiedge.common.exception.BusinessException;
 import com.baomidou.mybatisplus.core.conditions.Wrapper;
 import com.baomidou.mybatisplus.core.mapper.BaseMapper;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -35,6 +36,8 @@ class GenericPrintDataProviderTest {
     @Data
     static class TestDoc {
         private Long id;
+        /** 归属字段：与 BaseEntity 同名，装配器据此做打印权限校验 */
+        private Long createBy;
         private String stockInNo;
         private LocalDate stockInDate;
         private String partnerName;
@@ -101,6 +104,19 @@ class GenericPrintDataProviderTest {
         when(docMapper.selectById(999L)).thenReturn(null);
         assertNull(provider().load(999L));
         assertNull(provider().documentNo(999L));
+    }
+
+    @Test
+    @DisplayName("无 print:others 权限时，他人单据（createBy 非空且非本人）拒绝打印")
+    void rejectsOthersDocument() {
+        TestDoc doc = doc();
+        doc.setCreateBy(999L);
+        when(docMapper.selectById(100L)).thenReturn(doc);
+
+        // 单测里没有 Sa-Token 登录上下文：当前用户为 null、hasPermission 为 false，
+        // 等价于「普通用户没有 print:others」
+        BusinessException e = assertThrows(BusinessException.class, () -> provider().load(100L));
+        assertEquals(403, e.getCode());
     }
 
     @Test

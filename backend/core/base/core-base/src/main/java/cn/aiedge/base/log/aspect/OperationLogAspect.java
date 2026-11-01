@@ -3,6 +3,7 @@ package cn.aiedge.base.log.aspect;
 import cn.aiedge.base.entity.SysOperLog;
 import cn.aiedge.base.log.annotation.OperationLog;
 import cn.aiedge.base.log.config.OperationLogProperties;
+import cn.aiedge.base.security.EmployeeIdentityResolver;
 import cn.aiedge.base.service.SysOperLogService;
 import cn.aiedge.base.utils.SecurityUtils;
 import cn.aiedge.common.utils.ClientIpUtils;
@@ -21,6 +22,7 @@ import org.aspectj.lang.ProceedingJoinPoint;
 import org.aspectj.lang.annotation.Around;
 import org.aspectj.lang.annotation.Aspect;
 import org.aspectj.lang.reflect.MethodSignature;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.core.annotation.AnnotatedElementUtils;
 import org.springframework.stereotype.Component;
 import org.springframework.web.context.request.RequestContextHolder;
@@ -77,6 +79,15 @@ public class OperationLogAspect {
     private final SysOperLogService sysOperLogService;
     private final ObjectMapper objectMapper;
     private final OperationLogProperties properties;
+
+    /**
+     * 可选的「操作员 → 员工」解析器（HR 模块提供）。
+     *
+     * <p>操作员绑定员工后，审计留痕按员工姓名记录；未启用 HR / 未绑定时回落登录账号。
+     * 用可选注入而不是构造器依赖，保证 core-base 不依赖 HR 模块。</p>
+     */
+    @Autowired(required = false)
+    private EmployeeIdentityResolver employeeIdentityResolver;
 
     /**
      * 自动留痕切点：所有 {@code @RestController} 的方法。
@@ -169,7 +180,19 @@ public class OperationLogAspect {
             Long userId = SecurityUtils.getCurrentUserId();
             if (userId != null) {
                 operLog.setUserId(userId);
-                operLog.setUsername(SecurityUtils.getCurrentUsername());
+                String username = SecurityUtils.getCurrentUsername();
+                // 操作员绑定了员工 ⇒ 操作以员工名义留痕（userId 仍保留真实登录账号，便于追溯）
+                if (employeeIdentityResolver != null) {
+                    try {
+                        String employeeName = employeeIdentityResolver.getEmployeeNameByUserId(userId);
+                        if (employeeName != null && !employeeName.isBlank()) {
+                            username = employeeName;
+                        }
+                    } catch (Exception e) {
+                        log.debug("解析操作员绑定员工失败，按登录账号记录: userId={}", userId, e);
+                    }
+                }
+                operLog.setUsername(username);
             }
             operLog.setTenantId(SecurityUtils.getCurrentTenantId());
         } catch (Exception e) {

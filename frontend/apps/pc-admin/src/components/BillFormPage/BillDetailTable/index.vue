@@ -558,6 +558,7 @@ import type { DetailColumnConfig, ColumnSetting, DetailColumnOption } from './ty
 import SearchSelect from '@/components/SearchSelect/index.vue'
 import StandardPagination from '@/components/Pagination/Pagination.vue'
 import ProductSelectModal from '@/components/ProductSelectModal/index.vue'
+import { isMaskedValue } from '@/utils/money'
 import { mergeProductIntoActiveForm } from '../useBillForm'
 
 defineOptions({ name: 'BillDetailTable' })
@@ -1762,6 +1763,9 @@ function handleOpenSelectModal(record: any, rowIndex: number, fieldKey: string) 
 /** 获取查看模式的显示值 */
 function getCellDisplayValue(col: DetailColumnConfig, record: any): string {
   const raw = record[col.key]
+  // 字段级权限遮蔽码优先原样输出：页面 formatter 常做 Number()/toFixed(),
+  // 交给它们会把 "**" 变成 NaN / 0.00 / 空，反而显示成「无数据」
+  if (isMaskedValue(raw)) return String(raw)
   if (raw === undefined || raw === null || raw === '') {
     // 即使值为空，如果有 formatter 也调用它
     if (col.formatter) {

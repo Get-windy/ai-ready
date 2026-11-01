@@ -14,6 +14,9 @@ public interface SaleOutboundService extends IService<SaleOutbound> {
 
     SaleOutbound getByOutboundNo(String outboundNo);
 
+    /** 详情（含单据归属校验：无权查看他人单据时抛 forbidden） */
+    SaleOutbound getDetail(Long id);
+
     /** 按单据分页查询（对标文档 40 项查询条件） */
     Page<SaleOutbound> pageList(SaleOutboundQueryDTO query);
 

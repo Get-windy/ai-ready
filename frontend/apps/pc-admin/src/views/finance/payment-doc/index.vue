@@ -56,13 +56,22 @@
             <a-button size="small" @click="fetchData">
               <ReloadOutlined /> 刷新
             </a-button>
-            <a-button v-if="activeTab === 'doc'" size="small" @click="handleBatchPrint">
+            <a-button
+              v-if="activeTab === 'doc'"
+              size="small"
+              :disabled="!hasPermission('print:format:view')"
+              @click="handleBatchPrint"
+            >
               <PrinterOutlined /> 批量打印
             </a-button>
-            <a-button size="small" @click="handlePrintF8">
+            <a-button
+              size="small"
+              :disabled="!hasPermission('print:format:view')"
+              @click="handlePrintF8"
+            >
               <PrinterOutlined /> 打印(F8)
             </a-button>
-            <a-button size="small" @click="handleExport">
+            <a-button size="small" :disabled="!canExportDocs()" @click="handleExport">
               <ExportOutlined /> 导出
             </a-button>
           </a-space>
@@ -224,6 +233,7 @@
               :summary-data="tableFooterColumns"
               row-key="id"
               @page-change="handlePageChange"
+              @selection-change="handleSelectionChange"
             >
               <template #paymentNoCell="{ record }">
                 <a-button type="link" size="small" @click="handleView(record)">
@@ -238,8 +248,8 @@
               <template #actionCell="{ record }">
                 <a-space :size="4">
                   <a-button type="link" size="small" @click="handleView(record)">查看</a-button>
-                  <a-button v-if="record.status === 0" type="link" size="small" @click="handleEdit(record)">修改</a-button>
-                  <a-button v-if="record.status === 0" type="link" size="small" @click="handleConfirm(record)">记账</a-button>
+                  <a-button v-if="record.status === 0" type="link" size="small" :disabled="!canEditRow(record)" @click="handleEdit(record)">修改</a-button>
+                  <a-button v-if="record.status === 0" type="link" size="small" :disabled="!canEditRow(record)" @click="handleConfirm(record)">记账</a-button>
                   <!-- 「完成」是付款单状态机的最后一步（已核销 6 → 已完成 7，并写资金流水）。
                        原先只有不可达的 views/finance/payment/index.vue 提供该入口 ⇒ 在此页面下
                        单据永远走不到 COMPLETED。此处补齐能力，旧页面方可安全下线。 -->
@@ -299,6 +309,8 @@ import PageConfigPanel from '@/components/PageConfigPanel/index.vue'
 import { useAutoGridSpan } from '@/composables/useAutoGridSpan'
 import { paymentApi } from '@/api/finance'
 import { useRouter } from 'vue-router'
+import { canEditRow, canExportDocs, isOtherDoc } from '@/utils/docOwnership'
+import { hasPermission } from '@/utils/permission'
 
 defineOptions({ name: 'FinancePaymentDocList' })
 
@@ -376,10 +388,17 @@ const pagination = reactive({ current: 1, pageSize: 20, total: 0 })
 const billPagination = computed(() => ({ current: pagination.current, pageSize: pagination.pageSize, total: pagination.total }))
 
 const selectedRowKeys = ref<any[]>([])
+const selectedRows = ref<any[]>([])
 const rowSelection = computed(() => ({
   selectedRowKeys: selectedRowKeys.value,
   onChange: (keys: any[]) => { selectedRowKeys.value = keys },
 }))
+
+/** 记录选中行，批量打印前用于判断是否包含他人单据 */
+function handleSelectionChange(rows: any[], ids: any[]) {
+  selectedRows.value = rows || []
+  selectedRowKeys.value = ids || []
+}
 
 const showPageConfig = ref(false)
 
@@ -447,7 +466,8 @@ const DEFAULT_FUNCTION_BY_TAB = { doc: DEFAULT_DOC_FUNCTION_BUTTONS, detail: DEF
 
 function loadPageConfig() {
   try {
-    ;['doc', 'detail'].forEach((tabKey) => {
+    const tabKeys = ['doc', 'detail']
+    tabKeys.forEach((tabKey) => {
       const raw = localStorage.getItem(PAGE_CONFIG_STORAGE_KEY + '-' + tabKey)
       if (raw) {
         const parsed = JSON.parse(raw)
@@ -798,8 +818,18 @@ function handlePrintF8() {
 const showPrintDialog = ref(false)
 const printTemplate = ref('default')
 function handleBatchPrint() {
+  // 基础打印权限是前提
+  if (!hasPermission('print:format:view')) {
+    message.warning('没有打印权限，无法批量打印')
+    return
+  }
   if (selectedRowKeys.value.length === 0) {
     message.warning('请先选择要批量打印的付款单')
+    return
+  }
+  // 选中行含他人单据时，需要 print:others
+  if (selectedRows.value.some(isOtherDoc) && !hasPermission('print:others')) {
+    message.warning('选中单据包含他人单据，没有打印他人单据的权限')
     return
   }
   showPrintDialog.value = true

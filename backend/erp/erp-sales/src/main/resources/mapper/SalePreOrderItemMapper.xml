@@ -168,6 +168,20 @@
         FROM erp_sale_pre_order_item item
         INNER JOIN erp_sale_pre_order o ON item.order_id = o.id AND o.deleted = 0
         WHERE item.deleted = 0
+        <!-- 单据归属：default 只看自己经手/无归属（历史数据）；他人单据按权限码放开 -->
+        <if test="!scopeAll">
+            AND (o.create_by IS NULL
+            <if test="currentUserId != null">
+                OR o.create_by = #{currentUserId}
+            </if>
+            <if test="viewOthersDraft">
+                OR o.status = 0
+            </if>
+            <if test="viewOthers">
+                OR o.status &lt;&gt; 0
+            </if>
+            )
+        </if>
         <if test="keyword != null and keyword != ''">
             AND (item.product_name LIKE CONCAT('%', #{keyword}, '%')
                  OR item.product_code LIKE CONCAT('%', #{keyword}, '%')

@@ -486,18 +486,28 @@ public class PartyServiceImpl extends ServiceImpl<PartyMapper, Party> implements
 
     @Override
     public List<Party> search(String keyword, Integer partyType) {
+        PartyQueryParam query = new PartyQueryParam();
+        query.setKeyword(keyword);
+        query.setPartyType(partyType);
+        return search(query);
+    }
+
+    @Override
+    public List<Party> search(PartyQueryParam query) {
+        PartyQueryParam q = query != null ? query : new PartyQueryParam();
         LambdaQueryWrapper<Party> wrapper = new LambdaQueryWrapper<>();
         wrapper.eq(Party::getDeleted, 0);
         wrapper.eq(Party::getStatus, 1);
-        if (partyType != null) {
-            wrapper.eq(Party::getPartyType, partyType);
+        if (q.getPartyType() != null) {
+            wrapper.eq(Party::getPartyType, q.getPartyType());
         }
-        if (StringUtils.hasText(keyword)) {
-            wrapper.and(w -> w.like(Party::getPartyCode, keyword)
-                    .or().like(Party::getPartyName, keyword)
-                    .or().like(Party::getShortName, keyword)
-                    .or().like(Party::getPhone, keyword));
+        if (StringUtils.hasText(q.getKeyword())) {
+            wrapper.and(w -> w.like(Party::getPartyCode, q.getKeyword())
+                    .or().like(Party::getPartyName, q.getKeyword())
+                    .or().like(Party::getShortName, q.getKeyword())
+                    .or().like(Party::getPhone, q.getKeyword()));
         }
+        applyDataScopeFilter(wrapper, q);
         wrapper.orderByDesc(Party::getCreateTime).orderByDesc(Party::getId);
         wrapper.last("LIMIT 50");
         return this.baseMapper.selectList(wrapper);
@@ -505,21 +515,71 @@ public class PartyServiceImpl extends ServiceImpl<PartyMapper, Party> implements
 
     @Override
     public List<Party> getPartyList(Integer partyType, Integer status, Integer pageSize) {
+        PartyQueryParam query = new PartyQueryParam();
+        query.setPartyType(partyType);
+        query.setStatus(status);
+        query.setPageSize(pageSize);
+        return getPartyList(query);
+    }
+
+    @Override
+    public List<Party> getPartyList(PartyQueryParam query) {
+        PartyQueryParam q = query != null ? query : new PartyQueryParam();
         LambdaQueryWrapper<Party> wrapper = new LambdaQueryWrapper<>();
         wrapper.eq(Party::getDeleted, 0);
-        if (partyType != null) {
-            wrapper.eq(Party::getPartyType, partyType);
+        if (q.getPartyType() != null) {
+            wrapper.eq(Party::getPartyType, q.getPartyType());
         }
-        if (status != null) {
-            wrapper.eq(Party::getStatus, status);
+        if (q.getStatus() != null) {
+            wrapper.eq(Party::getStatus, q.getStatus());
         } else {
             wrapper.eq(Party::getStatus, 1);
         }
+        applyDataScopeFilter(wrapper, q);
         wrapper.orderByDesc(Party::getCreateTime).orderByDesc(Party::getId);
-        if (pageSize != null && pageSize > 0) {
-            wrapper.last("LIMIT " + pageSize);
+        if (q.getPageSize() != null && q.getPageSize() > 0) {
+            wrapper.last("LIMIT " + q.getPageSize());
         }
         return this.baseMapper.selectList(wrapper);
+    }
+
+    /**
+     * 在 LambdaQueryWrapper 上追加对象级数据权限（往来单位 / 区域 / 客户级别）。
+     * <p>仅供 /list、/search 这类不走 XML 的查询使用；XML 查询由各自的 &lt;if&gt; 块处理。
+     * 口径与 XML 一致：ids 为 null = 未配置不限制；非 null 但为空 = 配置存在但无有效 id
+     * ⇒ 必须查不到数据，不能退化成不限制。</p>
+     */
+    private void applyDataScopeFilter(LambdaQueryWrapper<Party> wrapper, PartyQueryParam q) {
+        if (q == null) {
+            return;
+        }
+        List<Long> ids = q.getIds();
+        if (ids != null) {
+            if (ids.isEmpty()) {
+                wrapper.apply("1 = 0");
+            } else {
+                wrapper.in(Party::getId, ids);
+            }
+        }
+        // biz_party.region / party_level 存的是名称，授权对象是 id ⇒ 子查询换算名称
+        appendNameScope(wrapper, Party::getRegion, "erp_customer_region", "region_name", q.getRegionIds());
+        appendNameScope(wrapper, Party::getPartyLevel, "biz_customer_grade", "grade_name", q.getGradeIds());
+    }
+
+    /** 名称列的子查询过滤：id 集合已由 Controller 转成数值，直接内联不会引入注入面。 */
+    private void appendNameScope(LambdaQueryWrapper<Party> wrapper,
+                                 com.baomidou.mybatisplus.core.toolkit.support.SFunction<Party, ?> column,
+                                 String table, String nameColumn, List<Long> scopeIds) {
+        if (scopeIds == null) {
+            return;
+        }
+        if (scopeIds.isEmpty()) {
+            wrapper.apply("1 = 0");
+            return;
+        }
+        String in = scopeIds.stream().map(String::valueOf).collect(java.util.stream.Collectors.joining(","));
+        wrapper.inSql(column, "SELECT " + nameColumn + " FROM " + table
+                + " WHERE id IN (" + in + ") AND deleted = 0");
     }
 
     @Override

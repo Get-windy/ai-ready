@@ -72,6 +72,7 @@
                   :type="btn.type || 'default'"
                   size="small"
                   :danger="btn.danger"
+                  :disabled="btn.disabled"
                 >
                   <component
                     :is="iconComponent(btn.icon)"
@@ -97,6 +98,7 @@
                 :type="btn.type || 'default'"
                 size="small"
                 :danger="btn.danger"
+                :disabled="btn.disabled"
                 @click="emitToolbarAction(btn.key)"
               >
                 <component

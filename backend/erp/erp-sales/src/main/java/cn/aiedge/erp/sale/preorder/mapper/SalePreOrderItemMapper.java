@@ -19,6 +19,14 @@ public interface SalePreOrderItemMapper extends BaseMapper<SalePreOrderItem> {
      */
     IPage<SalePreOrderDetailDTO> selectDetailPage(
         Page<?> page,
+        /** 是否可看全部单据（两个他人查看权限都具备时为 true，跳过归属条件） */
+        @Param("scopeAll") boolean scopeAll,
+        /** 当前用户 ID，用于「只看自己经手」 */
+        @Param("currentUserId") Long currentUserId,
+        /** 可看他人非草稿 */
+        @Param("viewOthers") boolean viewOthers,
+        /** 可看他人草稿 */
+        @Param("viewOthersDraft") boolean viewOthersDraft,
         @Param("keyword") String keyword,
         @Param("customerId") Long customerId,
         @Param("customerName") String customerName,

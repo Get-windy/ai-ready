@@ -1,5 +1,7 @@
 package cn.aiedge.erp.payment.service.impl;
 
+import cn.aiedge.base.security.DocOwnershipGuard;
+import cn.aiedge.base.utils.SecurityUtils;
 import cn.aiedge.common.exception.BusinessException;
 import cn.aiedge.erp.payment.dto.PaymentItemDetailVO;
 import cn.aiedge.erp.payment.entity.Payment;
@@ -37,6 +39,8 @@ public class PaymentServiceImpl extends ServiceImpl<PaymentMapper, Payment> impl
     private final PaymentItemMapper paymentItemMapper;
     private final CapitalFlowService capitalFlowService;
     private final WriteOffService writeOffService;
+    /** 单据归属权限：默认只看自己经手的单据 */
+    private final DocOwnershipGuard docOwnershipGuard;
 
     @Override
     public Payment getByPaymentNo(String paymentNo) {
@@ -134,6 +138,8 @@ public class PaymentServiceImpl extends ServiceImpl<PaymentMapper, Payment> impl
                     .or().like(Payment::getPaymentAccount3, paymentAccount2)
                     .or().like(Payment::getPaymentAccount4, paymentAccount2));
         }
+        // 单据归属：默认只返回本人经手或无归属（历史）的付款单
+        applyDocOwnershipScope(wrapper);
         wrapper.orderByDesc(Payment::getCreateTime).orderByDesc(Payment::getId);
         return page(new Page<>(pageNum, pageSize), wrapper);
     }
@@ -144,8 +150,10 @@ public class PaymentServiceImpl extends ServiceImpl<PaymentMapper, Payment> impl
                                                 String startDate, String endDate, int pageNum, int pageSize) {
         boolean hasPaymentFilter = paymentId != null || supplierId != null || status != null
                 || (startDate != null && !startDate.isEmpty()) || (endDate != null && !endDate.isEmpty());
+        // 明细列表同样受单据归属约束：无筛选条件时也要先按归属圈定主单范围
+        boolean ownershipScoped = needsDocOwnershipScope();
         List<Long> matchedPaymentIds = null;
-        if (hasPaymentFilter) {
+        if (hasPaymentFilter || ownershipScoped) {
             LambdaQueryWrapper<Payment> pw = new LambdaQueryWrapper<>();
             pw.eq(Payment::getDeleted, 0);
             if (paymentId != null) pw.eq(Payment::getId, paymentId);
@@ -153,6 +161,7 @@ public class PaymentServiceImpl extends ServiceImpl<PaymentMapper, Payment> impl
             if (status != null) pw.eq(Payment::getStatus, status);
             if (startDate != null && !startDate.isEmpty()) pw.ge(Payment::getPaymentDate, LocalDate.parse(startDate));
             if (endDate != null && !endDate.isEmpty()) pw.le(Payment::getPaymentDate, LocalDate.parse(endDate));
+            applyDocOwnershipScope(pw);
             matchedPaymentIds = list(pw).stream().map(Payment::getId).collect(Collectors.toList());
             if (matchedPaymentIds.isEmpty()) {
                 return new Page<>(pageNum, pageSize, 0);
@@ -252,6 +261,10 @@ public class PaymentServiceImpl extends ServiceImpl<PaymentMapper, Payment> impl
 
     @Override
     public List<Payment> exportList(String keyword, Long supplierId, Long orderId, Integer status) {
+        // 导出自己的单据也必须有基础导出权（doc:export），范围过滤只决定能否导出他人单据
+        if (!docOwnershipGuard.canExportBasic()) {
+            throw BusinessException.forbidden("无权导出单据");
+        }
         LambdaQueryWrapper<Payment> wrapper = new LambdaQueryWrapper<>();
         wrapper.eq(Payment::getDeleted, 0);
         if (keyword != null && !keyword.isEmpty()) {
@@ -268,6 +281,12 @@ public class PaymentServiceImpl extends ServiceImpl<PaymentMapper, Payment> impl
         if (status != null) {
             wrapper.eq(Payment::getStatus, status);
         }
+        // 导出必须单独授权：有 doc:export-others 才沿用查看范围，否则只导出本人/无归属单据
+        if (docOwnershipGuard.canExportOthers()) {
+            applyDocOwnershipScope(wrapper);
+        } else {
+            applyExportOwnershipScope(wrapper);
+        }
         // 无范围条件时全表导出：先 count 拦住超限，避免整表读进内存（阈值 50000，与全站 export 口径一致）
         long exportCount = count(wrapper);
         cn.aiedge.common.utils.BatchIds.requireInLimit(exportCount > Integer.MAX_VALUE ? Integer.MAX_VALUE : (int) exportCount);
@@ -277,12 +296,74 @@ public class PaymentServiceImpl extends ServiceImpl<PaymentMapper, Payment> impl
 
     @Override
     public List<Payment> listBySupplierId(Long supplierId) {
-        return baseMapper.selectBySupplierId(supplierId);
+        return filterVisible(baseMapper.selectBySupplierId(supplierId));
     }
 
     @Override
     public List<Payment> listByOrderId(Long orderId) {
-        return baseMapper.selectByOrderId(orderId);
+        return filterVisible(baseMapper.selectByOrderId(orderId));
+    }
+
+    /** 按单据归属过滤：他人草稿/非草稿分别受 doc:draft:view-others、doc:view-others 约束。 */
+    private List<Payment> filterVisible(List<Payment> payments) {
+        if (payments == null || payments.isEmpty()) {
+            return payments;
+        }
+        return payments.stream()
+                .filter(p -> docOwnershipGuard.canViewDoc(p.getCreateBy(),
+                        p.getStatus() != null && p.getStatus() == ReceiptStatus.DRAFT.getCode()))
+                .collect(Collectors.toList());
+    }
+
+    /**
+     * 单据归属范围（付款单）。
+     *
+     * <p>默认只看自己经手/无归属（历史数据）的单据：他人草稿需要
+     * {@code doc:draft:view-others}，他人非草稿需要 {@code doc:view-others}。
+     * 两种权限都具备时不追加任何条件。</p>
+     */
+    private void applyDocOwnershipScope(LambdaQueryWrapper<Payment> wrapper) {
+        boolean viewOthers = docOwnershipGuard.canViewOthers();
+        boolean viewOthersDraft = docOwnershipGuard.canViewOthersDraft();
+        if (viewOthers && viewOthersDraft) {
+            return;
+        }
+        Long me = SecurityUtils.getCurrentUserId();
+        wrapper.and(w -> {
+            // create_by 为空的历史单据按「无归属」放行，避免权限上线后存量单据全部消失
+            w.isNull(Payment::getCreateBy);
+            if (me != null) {
+                w.or().eq(Payment::getCreateBy, me);
+            }
+            if (viewOthersDraft) {
+                w.or().eq(Payment::getStatus, ReceiptStatus.DRAFT.getCode());
+            }
+            if (viewOthers) {
+                w.or().ne(Payment::getStatus, ReceiptStatus.DRAFT.getCode());
+            }
+        });
+    }
+
+    /**
+     * 导出归属范围（付款单）。
+     *
+     * <p>没有 {@code doc:export-others} 时，导出结果只包含无归属（历史数据）或
+     * 本人 {@code create_by} 的单据；查看他人单据的权限不参与导出判定。</p>
+     */
+    private void applyExportOwnershipScope(LambdaQueryWrapper<Payment> wrapper) {
+        Long me = SecurityUtils.getCurrentUserId();
+        wrapper.and(w -> {
+            // create_by 为空的历史单据按「无归属」放行，与查看口径保持一致
+            w.isNull(Payment::getCreateBy);
+            if (me != null) {
+                w.or().eq(Payment::getCreateBy, me);
+            }
+        });
+    }
+
+    /** 当前用户是否需要追加归属范围条件；两种查看权限都具备时不限制。 */
+    private boolean needsDocOwnershipScope() {
+        return !(docOwnershipGuard.canViewOthers() && docOwnershipGuard.canViewOthersDraft());
     }
 
     @Override
@@ -349,6 +430,10 @@ public class PaymentServiceImpl extends ServiceImpl<PaymentMapper, Payment> impl
         if (existing.getStatus() != ReceiptStatus.DRAFT.getCode()) {
             throw BusinessException.badRequest("只有草稿状态的付款单可以修改");
         }
+        // 他人草稿：默认不可改，需 doc:draft:edit-others
+        if (!docOwnershipGuard.canEditDraft(existing.getCreateBy())) {
+            throw BusinessException.forbidden("无权修改他人的草稿");
+        }
         payment.setId(paymentId);
         payment.setPendingAmount(payment.getPaymentAmount());
         updateById(payment);
@@ -380,6 +465,10 @@ public class PaymentServiceImpl extends ServiceImpl<PaymentMapper, Payment> impl
         }
         if (payment.getStatus() != ReceiptStatus.DRAFT.getCode()) {
             throw BusinessException.badRequest("只有草稿状态的付款单可以提交审批");
+        }
+        // 提交他人草稿需 doc:draft:edit-others
+        if (!docOwnershipGuard.canEditDraft(payment.getCreateBy())) {
+            throw BusinessException.forbidden("无权提交他人的草稿");
         }
         payment.setStatus(ReceiptStatus.PENDING_APPROVAL.getCode());
         updateById(payment);
@@ -547,6 +636,10 @@ public class PaymentServiceImpl extends ServiceImpl<PaymentMapper, Payment> impl
         if (payment.getStatus() != ReceiptStatus.DRAFT.getCode()) {
             throw BusinessException.badRequest("只有草稿状态的付款单可以添加明细");
         }
+        // 修改他人草稿明细需 doc:draft:edit-others
+        if (!docOwnershipGuard.canEditDraft(payment.getCreateBy())) {
+            throw BusinessException.forbidden("无权修改他人的草稿");
+        }
         List<PaymentItem> existingItems = getItems(paymentId);
         item.setPaymentId(paymentId);
         item.setLineNo(existingItems.size() + 1);
@@ -569,6 +662,10 @@ public class PaymentServiceImpl extends ServiceImpl<PaymentMapper, Payment> impl
         if (payment.getStatus() != ReceiptStatus.DRAFT.getCode()) {
             throw BusinessException.badRequest("只有草稿状态的付款单可以删除明细");
         }
+        // 删除他人草稿明细需 doc:draft:edit-others
+        if (!docOwnershipGuard.canEditDraft(payment.getCreateBy())) {
+            throw BusinessException.forbidden("无权删除他人的草稿");
+        }
         paymentItemMapper.deleteById(itemId);
         calculateTotals(item.getPaymentId());
     }
@@ -588,6 +685,10 @@ public class PaymentServiceImpl extends ServiceImpl<PaymentMapper, Payment> impl
             if (!ReceiptStatus.DRAFT.getCode().equals(payment.getStatus())) {
                 throw BusinessException.badRequest("只有草稿状态的付款单才能删除，当前状态: "
                         + paymentStatusText(payment.getStatus()));
+            }
+            // 删除他人草稿需 doc:draft:edit-others
+            if (!docOwnershipGuard.canEditDraft(payment.getCreateBy())) {
+                throw BusinessException.forbidden("无权删除他人的草稿");
             }
             // 级联软删明细，避免孤儿明细
             paymentItemMapper.delete(new LambdaQueryWrapper<PaymentItem>()

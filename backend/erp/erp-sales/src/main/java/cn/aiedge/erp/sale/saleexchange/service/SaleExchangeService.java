@@ -22,6 +22,9 @@ public interface SaleExchangeService extends IService<SaleExchange> {
      */
     List<SaleExchange> exportList(SaleExchangeQuery query);
 
+    /** 详情（含单据归属校验：无权查看他人单据时抛 forbidden） */
+    SaleExchange getDetail(Long id);
+
     /**
      * 按外部系统换货单号精确查询（幂等回查）。
      *

@@ -1,5 +1,6 @@
 package cn.aiedge.erp.stock.service.impl;
 
+import cn.aiedge.base.security.UserDataScopeFilter;
 import cn.aiedge.base.service.SysConfigService;
 import cn.aiedge.common.exception.BusinessException;
 import cn.aiedge.erp.batchsn.service.ProductFeatureValidator;
@@ -61,13 +62,48 @@ public class ProductServiceImpl extends ServiceImpl<ProductMapper, Product> impl
     private final SysConfigService sysConfigService;
     /** 商品特性守卫：关闭批次/序列号特性前检查是否还有存量库存 */
     private final ProductFeatureValidator productFeatureValidator;
+    /** 操作员对象级数据权限（product 维度：能看/能选哪些商品） */
+    private final UserDataScopeFilter userDataScopeFilter;
 
     @Override
     public List<Product> getProductList() {
         QueryWrapper<Product> wrapper = new QueryWrapper<Product>()
-                .eq("deleted", 0)
-                .orderByDesc("create_time").orderByDesc("id");
+                .eq("deleted", 0);
+        // 商品数据权限：product 维度配置了授权清单时只返回被授权的商品；
+        // 未配置（allowedIds 返回 null）或清单为空 ⇒ 不加任何条件，避免把列表打成空。
+        List<Long> allowedProductIds = productScopeIds();
+        if (!allowedProductIds.isEmpty()) {
+            wrapper.in("id", allowedProductIds);
+        }
+        wrapper.orderByDesc("create_time").orderByDesc("id");
         return this.list(wrapper);
+    }
+
+    /**
+     * 当前登录操作员在 product 维度被授权的商品 ID。
+     *
+     * <p><b>返回空集合 = 不限制</b>：{@link UserDataScopeFilter#allowedIds(String)} 在该维度
+     * 未配置时返回 {@code null}，配置了空清单同样按「未配置」处理 —— 调用方只有拿到非空集合
+     * 才追加 {@code id IN (...)}，否则绝不能把商品列表（或分页 total）打成空。</p>
+     */
+    private List<Long> productScopeIds() {
+        Set<String> allowed = userDataScopeFilter.allowedIds("product");
+        if (allowed == null || allowed.isEmpty()) {
+            return Collections.emptyList();
+        }
+        List<Long> ids = new ArrayList<>(allowed.size());
+        for (String raw : allowed) {
+            if (raw == null || raw.isBlank()) {
+                continue;
+            }
+            try {
+                ids.add(Long.valueOf(raw.trim()));
+            } catch (NumberFormatException e) {
+                // 配置里的脏值跳过：不能让一行非法 id 把整个商品列表打成 500
+                log.warn("[商品数据权限] 忽略非法商品ID: {}", raw);
+            }
+        }
+        return ids;
     }
 
     @Override
@@ -207,6 +243,14 @@ public class ProductServiceImpl extends ServiceImpl<ProductMapper, Product> impl
         // 单位显示（商品级整品开关）筛选：erp_product.unit_display（V11.361.3）
         if (unitDisplay != null) {
             wrapper.eq("p.unit_display", unitDisplay);
+        }
+
+        // 商品数据权限（查询层过滤）：product 维度配置了授权清单时追加 p.id IN (...)，
+        // 条件由 wrapper 带入分页 SQL 的 COUNT，因此 total 与列表口径一致；
+        // 未配置（allowedIds 返回 null）或清单为空 ⇒ 不加任何条件（见 UserDataScopeFilter）。
+        List<Long> allowedProductIds = productScopeIds();
+        if (!allowedProductIds.isEmpty()) {
+            wrapper.in("p.id", allowedProductIds);
         }
 
         IPage<Product> result = baseMapper.selectProductPage(page, wrapper);
@@ -713,6 +757,12 @@ public class ProductServiceImpl extends ServiceImpl<ProductMapper, Product> impl
 
         if (isStandardProduct != null) {
             wrapper.eq("is_standard_product", isStandardProduct);
+        }
+
+        // 商品数据权限：导出同样只导出被授权的商品（未配置 / 清单为空 ⇒ 全量）
+        List<Long> allowedProductIds = productScopeIds();
+        if (!allowedProductIds.isEmpty()) {
+            wrapper.in("id", allowedProductIds);
         }
 
         wrapper.orderByDesc("create_time").orderByDesc("id");

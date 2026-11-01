@@ -1,11 +1,13 @@
 package cn.aiedge.base.audit;
 
 import cn.aiedge.base.entity.SysOperLog;
+import cn.aiedge.base.security.EmployeeIdentityResolver;
 import cn.aiedge.base.security.SecurityContext;
 import cn.aiedge.base.service.SysOperLogService;
 import cn.hutool.json.JSONUtil;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 
 import java.time.LocalDateTime;
@@ -35,6 +37,10 @@ public class FieldChangeAuditRecorder {
 
     private final SysOperLogService operLogService;
     private final SecurityContext securityContext;
+
+    /** 可选：操作员绑定的员工（HR 模块提供），用于「以员工名义留痕」 */
+    @Autowired(required = false)
+    private EmployeeIdentityResolver employeeIdentityResolver;
 
     /**
      * 记录一次字段级变更。
@@ -69,7 +75,18 @@ public class FieldChangeAuditRecorder {
             try {
                 log.setTenantId(securityContext.getCurrentTenantId());
                 log.setUserId(securityContext.getCurrentUserId());
-                log.setUsername(securityContext.getCurrentUsername());
+                String username = securityContext.getCurrentUsername();
+                if (employeeIdentityResolver != null && log.getUserId() != null) {
+                    try {
+                        String employeeName = employeeIdentityResolver.getEmployeeNameByUserId(log.getUserId());
+                        if (employeeName != null && !employeeName.isBlank()) {
+                            username = employeeName;
+                        }
+                    } catch (Exception ignored) {
+                        // 解析失败不影响留痕本身，按登录账号记录
+                    }
+                }
+                log.setUsername(username);
             } catch (Exception ignored) {
                 // 无会话上下文：仍保留变更凭证（无操作者信息），审计的可用性优于完整性
             }

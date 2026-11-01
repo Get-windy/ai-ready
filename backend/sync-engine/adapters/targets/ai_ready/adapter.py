@@ -16,6 +16,7 @@ AiReady 目标适配器
 from __future__ import annotations
 
 import json
+import os
 from datetime import date, datetime
 from typing import Any, Dict, List, Optional, Tuple
 
@@ -1016,7 +1017,9 @@ class AiReadyTargetAdapter(TargetAdapter):
         #    `settlement_status: 0` 落到 varchar 列就变成 "expected str, got int"，
         #    整条单据写入失败（2026-09-28 实测：加了默认值后 601/602/603/605 从成功变失败）。
         data = _fill_defaults(data, existing_cols, tenant_id=tenant_id)
-        filtered = _filter_by_columns(data, existing_cols, tenant_id=tenant_id, table=table)
+        default_create_by = await _resolve_default_create_by(session, tenant_id)
+        filtered = _filter_by_columns(data, existing_cols, tenant_id=tenant_id, table=table,
+                                      default_create_by=default_create_by)
 
         from adapters.targets.ai_ready.resolver import resolve_record_fks
         filtered = await resolve_record_fks(filtered, resolver, set(existing_cols.keys()))
@@ -1024,7 +1027,8 @@ class AiReadyTargetAdapter(TargetAdapter):
         # `finance_receivable.customer_id` 这一列竟是 **varchar**（不是 bigint），
         # 把雪花 ID（int）写进去直接 `expected str, got int`，整单失败。
         # 所以凡是"转换后再赋值"的步骤，都要再归一一次。
-        filtered = _filter_by_columns(filtered, existing_cols, tenant_id=tenant_id, table=table)
+        filtered = _filter_by_columns(filtered, existing_cols, tenant_id=tenant_id, table=table,
+                                      default_create_by=default_create_by)
         filtered = _fill_primary_key(filtered, existing_cols)
 
         if not filtered:
@@ -1271,6 +1275,7 @@ class AiReadyTargetAdapter(TargetAdapter):
                 detail_table,
             )
 
+        default_create_by = await _resolve_default_create_by(session, tenant_id)
         for idx, raw in enumerate(detail_rows, start=1):
             # 明细同样**以表里的映射为准**（回退代码默认）
             if db_detail_rules:
@@ -1280,9 +1285,11 @@ class AiReadyTargetAdapter(TargetAdapter):
 
             # 同 _upsert_main：默认值要先补、再统一做类型转换；FK 解析后再归一一次
             data = _fill_defaults(data, detail_cols, tenant_id=tenant_id)
-            filtered = _filter_by_columns(data, detail_cols, tenant_id=tenant_id, table=detail_table)
+            filtered = _filter_by_columns(data, detail_cols, tenant_id=tenant_id, table=detail_table,
+                                          default_create_by=default_create_by)
             filtered = await resolve_record_fks(filtered, resolver, set(detail_cols.keys()))
-            filtered = _filter_by_columns(filtered, detail_cols, tenant_id=tenant_id, table=detail_table)
+            filtered = _filter_by_columns(filtered, detail_cols, tenant_id=tenant_id, table=detail_table,
+                                          default_create_by=default_create_by)
             filtered = _fill_primary_key(filtered, detail_cols)
 
             if bill_no_col and billcode and bill_no_col not in filtered:
@@ -1386,6 +1393,62 @@ SYSTEM_COLS: set[str] = {
     "create_by", "update_by",
     "approval_status", "approval_user_id", "approval_time",
 }
+
+# 同步单据的默认归属人（create_by）。
+#
+# 外链同步是直连数据库写入、没有登录会话：`create_by` 原先被当作系统列丢弃 ⇒ 全部 NULL。
+# 而行级数据权限「仅本人」按 `create_by = 当前用户` 过滤，于是同步进来的单据
+# 用户在列表里看不到、按外部单号回查也命中不了（AI 操作员报障即由此暴露）。
+# 这里统一落到「租户管理员」（可用环境变量 SYNC_DEFAULT_CREATE_BY 显式覆盖）。
+_DEFAULT_CREATE_BY_CACHE: Dict[int, Optional[int]] = {}
+
+
+async def _resolve_default_create_by(session: AsyncSession, tenant_id: int) -> Optional[int]:
+    """解析并缓存某租户同步单据的默认归属人；找不到时返回 None 并告警。"""
+    if tenant_id in _DEFAULT_CREATE_BY_CACHE:
+        return _DEFAULT_CREATE_BY_CACHE[tenant_id]
+
+    configured = os.environ.get("SYNC_DEFAULT_CREATE_BY")
+    user_id: Optional[int] = int(configured) if configured and configured.isdigit() else None
+
+    if user_id is None:
+        row = (await session.execute(
+            text("""
+                SELECT u.id
+                  FROM sys_user u
+                  JOIN sys_user_role ur ON ur.user_id = u.id AND ur.tenant_id = :tid
+                  JOIN sys_role r ON r.id = ur.role_id AND r.deleted = 0
+                 WHERE u.tenant_id = :tid AND u.deleted = 0 AND u.status = 1
+                   AND r.role_code = 'TENANT_ADMIN'
+                 ORDER BY u.id
+                 LIMIT 1
+            """),
+            {"tid": tenant_id},
+        )).first()
+        user_id = int(row[0]) if row else None
+
+    if user_id is None:
+        row = (await session.execute(
+            text("""
+                SELECT id FROM sys_user
+                 WHERE tenant_id = :tid AND deleted = 0 AND status = 1 AND user_type = 1
+                 ORDER BY id
+                 LIMIT 1
+            """),
+            {"tid": tenant_id},
+        )).first()
+        user_id = int(row[0]) if row else None
+
+    if user_id is None:
+        logger.warning(
+            "同步单据找不到默认归属人（tenant_id={}）：create_by 将留空，"
+            "数据权限「仅本人」下这些单据会不可见。请设置 SYNC_DEFAULT_CREATE_BY "
+            "或在租户内配置启用状态的管理员账号。",
+            tenant_id,
+        )
+
+    _DEFAULT_CREATE_BY_CACHE[tenant_id] = user_id
+    return user_id
 
 # NOT NULL 但源系统可能没有的列的兜底值
 FK_DEFAULTS: Dict[str, Any] = {
@@ -1628,7 +1691,7 @@ async def _load_columns(session: AsyncSession, table: str) -> Dict[str, str]:
 
 
 def _filter_by_columns(data: Dict[str, Any], cols: Dict[str, str], *, tenant_id: int,
-                       table: str = "") -> Dict[str, Any]:
+                       table: str = "", default_create_by: Optional[int] = None) -> Dict[str, Any]:
     """只保留目标表存在的列，去掉系统维护列，并**强制**盖上目标租户。
 
     目标表里没有的列会被丢弃 —— 这是刻意设计（同一套候选列服务多张表），
@@ -1662,6 +1725,15 @@ def _filter_by_columns(data: Dict[str, Any], cols: Dict[str, str], *, tenant_id:
     # 租户隔离：无论源数据里有什么，一律盖成配置所属租户
     if "tenant_id" in cols:
         out["tenant_id"] = tenant_id
+
+    # 归属人：源系统的 create_by 与本系统用户 ID 不是同一套，不能直接用；
+    # 统一写默认归属人（租户管理员 / SYNC_DEFAULT_CREATE_BY），否则行级数据权限
+    # 「仅本人」会把同步单据全部过滤掉。
+    if default_create_by is not None:
+        if "create_by" in cols:
+            out["create_by"] = default_create_by
+        if "update_by" in cols:
+            out["update_by"] = default_create_by
     return out
 
 

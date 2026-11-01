@@ -180,6 +180,20 @@
               </div>
             </a-space>
           </template>
+          <template #employeeCell="{ record }">
+            <template v-if="employeeBindings[String(record.id)]">
+              <div class="user-name">
+                {{ employeeBindings[String(record.id)].employeeNo }}
+              </div>
+              <div class="user-nickname">
+                {{ employeeBindings[String(record.id)].employeeName }}
+              </div>
+            </template>
+            <span
+              v-else
+              style="color: #999;"
+            >未绑定</span>
+          </template>
           <template #statusCell="{ record }">
             <!-- 状态口径见 AGENTS.md「状态字段规范」：sys_user.status 1=启用/正常、0=停用（与 sys_role 相反） -->
             <a-tag :color="record.status === 1 ? 'success' : 'warning'">
@@ -243,21 +257,35 @@
                 </a-button>
                 <template #overlay>
                   <a-menu>
+                    <!--
+                      ⚠️ 这里必须用 v-if 而不是 v-permission：a-menu-item 的根节点是
+                      Tooltip 组件（非元素根），Vue 的自定义指令挂在组件上不会生效，
+                      只会刷「Runtime directive used on component with non-element root node」
+                      警告 —— 结果是任何人（含无 system:simulate 的租户管理员）都能看到
+                      受限菜单项，点了才被后端 403 拦下。
+                    -->
                     <a-menu-item
-                      v-permission="'tenant-admin:user:reset-password'"
+                      v-if="userStore.hasPermission('tenant-admin:user:reset-password')"
                       @click="handleResetPassword(record)"
                     >
                       <KeyOutlined /> 重置密码
                     </a-menu-item>
                     <!-- 权限预览：以该用户身份查看菜单/按钮/数据可见范围（后端按被模拟用户判定权限） -->
                     <a-menu-item
-                      v-permission="'system:simulate'"
+                      v-if="userStore.hasPermission('system:simulate')"
                       @click="handleSimulate(record)"
                     >
                       <EyeOutlined /> 以该用户身份预览
                     </a-menu-item>
+                    <!-- 操作员 ↔ 员工映射：绑定后该账号的操作以员工名义留痕 -->
                     <a-menu-item
-                      v-permission="'tenant-admin:user:update-status'"
+                      v-if="userStore.hasPermission('hr:employee:update')"
+                      @click="handleOpenBindEmployee(record)"
+                    >
+                      <TeamOutlined /> {{ employeeBindings[String(record.id)] ? '更换绑定员工' : '绑定员工' }}
+                    </a-menu-item>
+                    <a-menu-item
+                      v-if="userStore.hasPermission('tenant-admin:user:update-status')"
                       @click="handleToggleStatus(record)"
                     >
                       <!-- 1=启用中 ⇒ 该按钮的动作是「停用」；0=已停用 ⇒ 动作是「启用」 -->
@@ -265,7 +293,7 @@
                     </a-menu-item>
                     <a-menu-divider />
                     <a-menu-item
-                      v-permission="'tenant-admin:user:delete'"
+                      v-if="userStore.hasPermission('tenant-admin:user:delete')"
                       danger
                       @click="handleDelete(record)"
                     >
@@ -709,13 +737,87 @@
             />
           </a-spin>
         </a-drawer>
+
+        <!-- 重置密码：可随机生成，也可手动输入 -->
+        <a-modal
+          v-model:open="resetPwdVisible"
+          title="重置密码"
+          :width="460"
+          :confirm-loading="resetPwdLoading"
+          ok-text="确认重置"
+          cancel-text="取消"
+          @ok="handleResetPasswordOk"
+        >
+          <p style="margin-bottom: 12px;">
+            确定要重置用户 "<b>{{ resetPwdUser?.username }}</b>" 的密码吗？
+          </p>
+          <div style="display: flex; gap: 8px;">
+            <a-input
+              v-model:value="resetPwdValue"
+              placeholder="请输入新密码"
+              :maxlength="64"
+              @change="resetPwdError = ''"
+            />
+            <a-button @click="handleGenerateResetPassword">
+              随机生成
+            </a-button>
+          </div>
+          <div
+            :style="{ marginTop: '6px', fontSize: '12px', color: resetPwdError ? '#f5222d' : '#999' }"
+          >
+            {{ resetPwdError || '至少 8 位，且包含字母、数字、特殊字符中的至少两种；请重置后立即告知用户' }}
+          </div>
+        </a-modal>
+
+        <!-- 操作员 ↔ 员工映射：可绑定/换绑/解绑 -->
+        <a-modal
+          v-model:open="bindEmployeeVisible"
+          title="绑定员工"
+          :width="520"
+          :confirm-loading="bindEmployeeSubmitting"
+          ok-text="保存绑定"
+          cancel-text="取消"
+          @ok="handleBindEmployeeOk"
+        >
+          <p style="margin-bottom: 12px;">
+            操作员：<b>{{ bindEmployeeTarget?.username }}</b>
+            <span style="margin-left: 8px; color: #999; font-size: 12px;">（操作员账号全平台唯一，绑定后其操作以员工名义留痕）</span>
+          </p>
+          <div
+            v-if="bindEmployeeCurrent"
+            style="margin-bottom: 12px; padding: 8px 12px; background: #f5f5f5; border-radius: 4px;"
+          >
+            当前绑定：{{ bindEmployeeCurrent.employeeNo }} {{ bindEmployeeCurrent.employeeName }}
+            <a-button
+              type="link"
+              danger
+              size="small"
+              @click="handleUnbindEmployee"
+            >
+              解绑
+            </a-button>
+          </div>
+          <a-select
+            v-model:value="bindEmployeeSelected"
+            show-search
+            allow-clear
+            placeholder="选择要绑定的员工（可按工号/姓名搜索）"
+            style="width: 100%;"
+            :options="bindEmployeeOptions"
+            :filter-option="filterEmployeeOption"
+            :loading="bindEmployeeLoading"
+          />
+          <div style="margin-top: 6px; font-size: 12px; color: #999;">
+            员工允许重名，请按工号区分；一名操作员同一时间只能绑定一名员工。
+          </div>
+        </a-modal>
       </div>
     </PageContainer>
   </ErrorBoundary>
 </template>
 
 <script setup lang="ts">
-import { ref, reactive, computed, nextTick, onMounted, onUnmounted, h } from 'vue'
+import { ref, reactive, computed, nextTick, onMounted, onUnmounted } from 'vue'
 import ErrorBoundary from '@/components/ErrorBoundary/ErrorBoundary.vue'
 import { useRowDblclick } from '@/composables/useRowDblclick'
 import { useRouter, onBeforeRouteLeave } from 'vue-router'
@@ -725,6 +827,7 @@ import { DownOutlined, KeyOutlined, StopOutlined, DeleteOutlined, PlusOutlined, 
 import { useSimulation } from '@/composables/useSimulation'
 import BillTableList, { type FilterField } from '@/components/BillTableList/BillTableList.vue'
 import { userApi, type UserInfo, type TenantInfo } from '@/api/user'
+import { hrEmployeeApi, type HrEmployee } from '@/api/hr'
 import { roleApi, type RoleInfo } from '@/api/role'
 import { permissionApi } from '@/api/permission'
 import { dictItemApi } from '@/api/dict'
@@ -776,6 +879,12 @@ const DATA_SCOPE_COLUMNS: Array<{ key: DataScopeKey; title: string }> = [
   { key: 'warehouse', title: '仓库权限' },
   { key: 'transfer', title: '调拨权限' },
   { key: 'department', title: '部门权限' },
+  { key: 'region', title: '区域权限' },
+  { key: 'employee', title: '员工权限' },
+  { key: 'customer', title: '客户权限' },
+  { key: 'supplier', title: '供应商权限' },
+  { key: 'logistics', title: '物流权限' },
+  { key: 'other', title: '其他往来权限' },
   { key: 'partner', title: '往来单位权限' },
   { key: 'product', title: '商品权限' },
   { key: 'fund', title: '现金银行权限' },
@@ -784,6 +893,8 @@ const DATA_SCOPE_COLUMNS: Array<{ key: DataScopeKey; title: string }> = [
 
 const vxeColumns = computed(() => [
   { field: 'username', title: '用户信息', width: 200, slotName: 'usernameCell' },
+  // 操作员 → 员工映射（hr_employee.user_id）。员工允许重名，故同时显示工号
+  { field: 'employeeName', title: '绑定员工', width: 150, slotName: 'employeeCell' },
   { field: 'phone', title: '手机号', width: 120 },
   { field: 'email', title: '邮箱', width: 180, showOverflow: 'tooltip' },
   { field: 'userType', title: '用户类型', width: 100, slotName: 'userTypeCell' },
@@ -884,6 +995,101 @@ async function loadScopeSummary(rows: UserInfo[]) {
     }
   }))
   scopeSummary.value = next
+}
+
+// ═══ 操作员 ↔ 员工映射（hr_employee.user_id） ═════════════════════════════
+// 操作员 = 租户允许登录的账号；员工 = 租户内用于人事/绩效管理的档案。
+// 一名操作员同一时间只能绑定一名员工；员工允许重名，绑定按员工ID而非姓名。
+/** userId(字符串) → 绑定的员工 */
+const employeeBindings = ref<Record<string, HrEmployee>>({})
+const bindEmployeeVisible = ref(false)
+const bindEmployeeLoading = ref(false)
+const bindEmployeeSubmitting = ref(false)
+const bindEmployeeTarget = ref<UserInfo | null>(null)
+const bindEmployeeList = ref<HrEmployee[]>([])
+const bindEmployeeSelected = ref<string | undefined>()
+
+const bindEmployeeCurrent = computed(() => {
+  const uid = bindEmployeeTarget.value ? String(bindEmployeeTarget.value.id) : ''
+  return uid ? employeeBindings.value[uid] || null : null
+})
+
+const bindEmployeeOptions = computed(() => bindEmployeeList.value.map(e => ({
+  value: String(e.id),
+  label: `${e.employeeNo || ''} ${e.employeeName || ''}${e.status === 0 ? '（离职）' : ''}`.trim(),
+})))
+
+function filterEmployeeOption(input: string, option?: { label?: string }) {
+  return String(option?.label || '').toLowerCase().includes(input.toLowerCase())
+}
+
+/** 列表加载后批量取当前页操作员的绑定关系（失败不阻断列表） */
+async function loadEmployeeBindings(rows: UserInfo[]) {
+  if (!rows?.length || !userStore.hasPermission('hr:employee:list')) {
+    employeeBindings.value = {}
+    return
+  }
+  try {
+    const res = await hrEmployeeApi.bindings(rows.map(r => r.id))
+    employeeBindings.value = (res || {}) as Record<string, HrEmployee>
+  } catch (err) {
+    // 未开通 HR 模块 / 无员工查看权限时静默降级：绑定列显示「未绑定」
+    employeeBindings.value = {}
+    console.warn('[系统管理] 加载操作员绑定员工失败', err)
+  }
+}
+
+async function handleOpenBindEmployee(record: UserInfo) {
+  bindEmployeeTarget.value = record
+  bindEmployeeSelected.value = undefined
+  bindEmployeeList.value = []
+  bindEmployeeVisible.value = true
+  bindEmployeeLoading.value = true
+  try {
+    const res = await hrEmployeeApi.bindable(record.id)
+    bindEmployeeList.value = (Array.isArray(res) ? res : ((res as any)?.data ?? [])) as HrEmployee[]
+    const current = employeeBindings.value[String(record.id)]
+    if (current) bindEmployeeSelected.value = String(current.id)
+  } catch (err) {
+    console.warn('[系统管理] 加载可绑定员工失败', err)
+  } finally {
+    bindEmployeeLoading.value = false
+  }
+}
+
+async function handleBindEmployeeOk() {
+  if (!bindEmployeeTarget.value) return
+  if (!bindEmployeeSelected.value) {
+    message.warning('请选择要绑定的员工')
+    return
+  }
+  bindEmployeeSubmitting.value = true
+  try {
+    await hrEmployeeApi.bindUser(bindEmployeeSelected.value, bindEmployeeTarget.value.id)
+    message.success('已绑定员工，该账号后续操作将以员工名义留痕')
+    bindEmployeeVisible.value = false
+    await loadEmployeeBindings(tableData.value)
+  } finally {
+    bindEmployeeSubmitting.value = false
+  }
+}
+
+function handleUnbindEmployee() {
+  const current = bindEmployeeCurrent.value
+  const target = bindEmployeeTarget.value
+  if (!current || !target) return
+  Modal.confirm({
+    title: '解绑员工',
+    content: `确定要解除操作员 "${target.username}" 与员工 "${current.employeeNo} ${current.employeeName}" 的绑定吗？`,
+    okText: '解绑',
+    cancelText: '取消',
+    async onOk() {
+      await hrEmployeeApi.unbindUser(current.id)
+      message.success('已解绑')
+      bindEmployeeVisible.value = false
+      await loadEmployeeBindings(tableData.value)
+    },
+  })
 }
 
 /** 打开某操作员的某维度数据权限设置面板 */
@@ -1044,13 +1250,15 @@ const fetchData = async () => {
   try {
     const res = await userApi.getPage({ tenantId: userStore.tenantId, ...searchForm, pageNum: pagination.current, pageSize: pagination.pageSize })
     if (res) { tableData.value = res.records || []; pagination.total = res.total || 0 }
-    // 列表就绪后并行拉 7 类数据权限摘要（失败不阻断列表）
+    // 列表就绪后并行拉 7 类数据权限摘要 + 操作员绑定的员工（失败不阻断列表）
     loadScopeSummary(tableData.value)
+    loadEmployeeBindings(tableData.value)
   } catch (err) {
     hasError.value = true
     console.warn('[系统管理] 加载用户数据失败', err)
     tableData.value = []
     pagination.total = 0
+    employeeBindings.value = {}
   } finally { loading.value = false; lastUpdateTime.value = new Date().toLocaleTimeString('zh-CN'); refreshLoading.value = false }
 }
 
@@ -1177,28 +1385,69 @@ async function handleSimulate(record: UserInfo) {
   }
 }
 
+/** 随机生成 12 位密码：字母 + 数字 + 特殊字符各至少 1 个（满足后端复杂度校验） */
+const generatePassword = (len = 12) => {
+  const uppers = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'
+  const lowers = 'abcdefghijklmnopqrstuvwxyz'
+  const digits = '0123456789'
+  const specials = '!@#$%'
+  const all = uppers + lowers + digits + specials
+  let pwd = ''
+  pwd += uppers[Math.floor(Math.random() * uppers.length)]
+  pwd += lowers[Math.floor(Math.random() * lowers.length)]
+  pwd += digits[Math.floor(Math.random() * digits.length)]
+  pwd += specials[Math.floor(Math.random() * specials.length)]
+  for (let i = pwd.length; i < len; i++) pwd += all[Math.floor(Math.random() * all.length)]
+  return pwd.split('').sort(() => Math.random() - 0.5).join('')
+}
+
+/** 密码复杂度：与后端 UserServiceImpl#validatePasswordComplexity 保持一致 */
+const validatePassword = (pwd: string): string => {
+  if (!pwd) return '请输入新密码'
+  if (pwd.length < 8) return '密码长度不能少于8位'
+  let categoryCount = 0
+  if (/[a-zA-Z]/.test(pwd)) categoryCount++
+  if (/\d/.test(pwd)) categoryCount++
+  if (/[!@#$%^&*()_+\-=[\]{};':"\\|,.<>/?]/.test(pwd)) categoryCount++
+  if (categoryCount < 2) return '密码必须包含字母、数字、特殊字符中的至少两种'
+  return ''
+}
+
+const resetPwdVisible = ref(false)
+const resetPwdLoading = ref(false)
+const resetPwdUser = ref<UserInfo | null>(null)
+const resetPwdValue = ref('')
+const resetPwdError = ref('')
+
 const handleResetPassword = (record: UserInfo) => {
-  const genPwd = (len = 12) => {
-    const uppers = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'; const lowers = 'abcdefghijklmnopqrstuvwxyz'; const digits = '0123456789'; const specials = '!@#$%'; const all = uppers + lowers + digits + specials
-    let pwd = ''
-    pwd += uppers[Math.floor(Math.random() * uppers.length)]; pwd += lowers[Math.floor(Math.random() * lowers.length)]; pwd += digits[Math.floor(Math.random() * digits.length)]; pwd += specials[Math.floor(Math.random() * specials.length)]
-    for (let i = pwd.length; i < len; i++) pwd += all[Math.floor(Math.random() * all.length)]
-    return pwd.split('').sort(() => Math.random() - 0.5).join('')
+  resetPwdUser.value = record
+  // 默认预填随机密码，管理员可直接确认，也可改成自己指定的密码
+  resetPwdValue.value = generatePassword()
+  resetPwdError.value = ''
+  resetPwdVisible.value = true
+}
+
+const handleGenerateResetPassword = () => {
+  resetPwdValue.value = generatePassword()
+  resetPwdError.value = ''
+}
+
+const handleResetPasswordOk = async () => {
+  const pwd = resetPwdValue.value.trim()
+  const err = validatePassword(pwd)
+  if (err) {
+    resetPwdError.value = err
+    return
   }
-  const newPassword = genPwd()
-  Modal.confirm({
-    title: '重置密码',
-    content: h('div', [
-      h('p', { style: { marginBottom: '12px' } }, `确定要重置用户 "${record.username}" 的密码吗？`),
-      h('div', { style: { padding: '12px', background: '#f5f5f5', borderRadius: '4px', fontSize: '13px' } }, [
-        h('div', { style: { marginBottom: '4px', color: '#999' } }, '新密码（请立即告知用户）：'),
-        h('div', { style: { fontFamily: 'monospace', fontSize: '16px', fontWeight: 'bold', color: '#1890ff', letterSpacing: '2px' } }, newPassword),
-        h('div', { style: { marginTop: '8px', color: '#f5222d', fontSize: '12px' } }, '此密码仅在此处显示一次，关闭后将无法再次查看')
-      ])
-    ]),
-    okText: '确认重置', cancelText: '取消',
-    async onOk() { await userApi.resetPassword(record.id, newPassword); message.success('密码已重置') }
-  })
+  if (!resetPwdUser.value) return
+  resetPwdLoading.value = true
+  try {
+    await userApi.resetPassword(resetPwdUser.value.id, pwd)
+    message.success('密码已重置')
+    resetPwdVisible.value = false
+  } finally {
+    resetPwdLoading.value = false
+  }
 }
 
 const handleToggleStatus = async (record: UserInfo) => {

@@ -20,7 +20,8 @@ import java.io.IOException;
  *   <li><b>角色配置</b>（{@code sys_field_permission}，管理员在「岗位权限 → 敏感信息保护」维护）：
  *     查当前用户所属角色对该「表.字段」的配置
  *     <ul>
- *       <li>{@code visible = 0} —— 判定为不可见，输出 null（字段值不下发）</li>
+ *       <li>{@code visible = 0} —— 判定为不可见，输出遮蔽码 {@value #MASKED_VALUE}
+ *           （字段值不下发；用遮蔽码而不是 null，前端才能区分「无权限」与「本来无数据」）</li>
  *       <li>{@code visible = 1} 且 {@code maskType != NONE} —— 按配置的打码方式与保留位数打码</li>
  *       <li>{@code visible = 1} 且 {@code maskType = NONE} —— 视为「可见且不打码」</li>
  *     </ul>
@@ -41,6 +42,12 @@ import java.io.IOException;
 @Slf4j
 public class DataMaskSerializer extends JsonSerializer<String> implements ContextualSerializer {
 
+    /**
+     * 无查看权限时下发的遮蔽码。
+     * 前端原样展示即可，不能当成 0 / 空串 / null 处理（否则「无权限」会被误读成「无数据」）。
+     */
+    public static final String MASKED_VALUE = "**";
+
     private final DataMask annotation;
 
     /** 当前属性名，与注解的 table 一起构成 sys_field_permission 的匹配键 */
@@ -58,25 +65,26 @@ public class DataMaskSerializer extends JsonSerializer<String> implements Contex
 
     @Override
     public void serialize(String value, JsonGenerator gen, SerializerProvider provider) throws IOException {
-        if (value == null) {
-            gen.writeNull();
-            return;
-        }
-
-        // ① 角色配置优先
+        // ① 角色配置优先（放在 null 判断之前：不可见时无论库里有没有值都必须下发遮蔽码，
+        //    否则「无权限 + 无值」仍然输出 null，前端还是会显示成「无数据」）
         SysFieldPermission config = annotation == null
                 ? null
                 : FieldPermissionCache.findForCurrentUser(annotation.table(), fieldName);
         if (config != null) {
             if (config.getVisible() != null && config.getVisible() == 0) {
-                // 配置为不可见：不下发该字段的值
-                gen.writeNull();
+                // 配置为不可见：不下发真实值，输出遮蔽码（null 会被前端当成「没有数据」）
+                gen.writeString(MASKED_VALUE);
                 return;
             }
             if (isMasking(config.getMaskType())) {
                 gen.writeString(maskByConfig(value, config));
                 return;
             }
+        }
+
+        if (value == null) {
+            gen.writeNull();
+            return;
         }
 
         // ② 无配置（或配置为「可见且不打码」）→ 按注解默认值
@@ -112,7 +120,7 @@ public class DataMaskSerializer extends JsonSerializer<String> implements Contex
     /**
      * 非 Jackson 序列化场景（自定义 DTO、接口适配层）按当前用户的字段权限脱敏。
      *
-     * <p>口径与注解序列化完全一致：角色配置 {@code visible=0} → 返回 null；
+     * <p>口径与注解序列化完全一致：角色配置 {@code visible=0} → 返回遮蔽码 {@value #MASKED_VALUE}；
      * 配了打码方式 → 按配置打码；无配置 → 按 {@code defaultType} 的默认规则打码。</p>
      *
      * @param table       所属表名（与 {@link DataMask#table()} 一致）
@@ -121,17 +129,16 @@ public class DataMaskSerializer extends JsonSerializer<String> implements Contex
      * @param defaultType 无角色配置时的默认打码方式（PHONE/EMAIL/ID_CARD/BANK_CARD/CUSTOM/NONE）
      */
     public static String maskForCurrentUser(String table, String fieldName, String value, String defaultType) {
+        SysFieldPermission config = FieldPermissionCache.findForCurrentUser(table, fieldName);
+        if (config != null && config.getVisible() != null && config.getVisible() == 0) {
+            // 不可见优先于「值为空」：无权限时统一给遮蔽码，避免调用方把 null 当无数据
+            return MASKED_VALUE;
+        }
         if (value == null) {
             return null;
         }
-        SysFieldPermission config = FieldPermissionCache.findForCurrentUser(table, fieldName);
-        if (config != null) {
-            if (config.getVisible() != null && config.getVisible() == 0) {
-                return null;
-            }
-            if (isMasking(config.getMaskType())) {
-                return maskByConfig(value, config);
-            }
+        if (config != null && isMasking(config.getMaskType())) {
+            return maskByConfig(value, config);
         }
         return maskByType(value, defaultType, '*', 0, 0);
     }
@@ -145,19 +152,22 @@ public class DataMaskSerializer extends JsonSerializer<String> implements Contex
      *
      * <p>本方法只允许挂在需要 **update 权限**的编辑回填接口上；列表/详情仍走注解默认脱敏。
      * 管理员在「敏感信息保护」里显式配了隐藏/打码时，这里**照样生效**（配置优先于明文回填）。</p>
+     *
+     * <p>显式配置为「隐藏」时返回遮蔽码 {@value #MASKED_VALUE}（而不是 null）：
+     * 编辑表单不该出现「空着」这种看起来像无数据的态；用户未改动就提交时，
+     * 写侧反序列化器会把遮蔽码当「未修改」丢弃，不会落库。</p>
      */
     public static String revealForEdit(String table, String field, String value) {
+        SysFieldPermission config = FieldPermissionCache.findForCurrentUser(table, field);
+        if (config != null && config.getVisible() != null && config.getVisible() == 0) {
+            // 不可见优先于「值为空」：统一给遮蔽码，编辑表单才不会把权限问题显示成空白
+            return MASKED_VALUE;
+        }
         if (value == null) {
             return null;
         }
-        SysFieldPermission config = FieldPermissionCache.findForCurrentUser(table, field);
-        if (config != null) {
-            if (config.getVisible() != null && config.getVisible() == 0) {
-                return null;
-            }
-            if (isMasking(config.getMaskType())) {
-                return maskByConfig(value, config);
-            }
+        if (config != null && isMasking(config.getMaskType())) {
+            return maskByConfig(value, config);
         }
         return value;
     }

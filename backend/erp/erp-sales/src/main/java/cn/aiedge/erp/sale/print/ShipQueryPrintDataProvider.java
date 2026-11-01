@@ -1,6 +1,9 @@
 package cn.aiedge.erp.sale.print;
 
 import cn.aiedge.erp.printing.spi.PrintDataProvider;
+import cn.aiedge.erp.printing.support.PrintDocumentOwnership;
+import cn.aiedge.erp.sale.outbound.entity.SaleOutbound;
+import cn.aiedge.erp.sale.outbound.mapper.SaleOutboundMapper;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
 
@@ -24,6 +27,7 @@ public class ShipQueryPrintDataProvider implements PrintDataProvider {
     public static final String PAGE_CODE = "ship-query";
 
     private final SaleOutboundPrintDataProvider saleOutboundProvider;
+    private final SaleOutboundMapper outboundMapper;
 
     @Override
     public String pageCode() {
@@ -32,6 +36,13 @@ public class ShipQueryPrintDataProvider implements PrintDataProvider {
 
     @Override
     public Map<String, Object> load(Long documentId) {
+        // 本页打的是出库单：先按出库单头做归属 + 草稿校验（用本页 pageCode），再委托装配
+        SaleOutbound doc = outboundMapper.selectById(documentId);
+        if (doc == null) {
+            return null;
+        }
+        PrintDocumentOwnership.assertCanPrint(PAGE_CODE, doc.getCreateBy(),
+                PrintDocumentOwnership.isDraftStatus(doc.getStatus()));
         return saleOutboundProvider.load(documentId);
     }
 
@@ -49,5 +60,15 @@ public class ShipQueryPrintDataProvider implements PrintDataProvider {
     @Override
     public String documentNo(Long documentId) {
         return saleOutboundProvider.documentNo(documentId);
+    }
+
+    /**
+     * 链路打印（页面自带 dataJson、不经过 load）的归属查询。
+     * 本页打的是出库单，直接按出库单头取 createBy；查不到返回 null（无归属放行）。
+     */
+    @Override
+    public Long ownerId(Long documentId) {
+        SaleOutbound doc = outboundMapper.selectById(documentId);
+        return doc == null ? null : doc.getCreateBy();
     }
 }

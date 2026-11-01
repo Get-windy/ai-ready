@@ -4,6 +4,7 @@ import cn.aiedge.base.entity.Department;
 import cn.aiedge.base.entity.SysUser;
 import cn.aiedge.base.mapper.DepartmentMapper;
 import cn.aiedge.base.mapper.SysUserMapper;
+import cn.aiedge.base.security.UserDataScopeFilter;
 import cn.aiedge.common.exception.BusinessException;
 import cn.aiedge.common.result.PageResult;
 import cn.aiedge.department.dto.DepartmentQueryRequest;
@@ -29,9 +30,12 @@ import java.io.OutputStreamWriter;
 import java.io.PrintWriter;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Set;
 import java.util.stream.Collectors;
 
 /**
@@ -59,6 +63,11 @@ public class DepartmentServiceImpl extends ServiceImpl<DepartmentMapper, Departm
     /** 员工档案 Mapper：删除部门前校验 hr_employee.dept_id 引用 */
     private final HrEmployeeMapper hrEmployeeMapper;
 
+    /**
+     * 操作员对象级数据权限（部门维度）：未配置 ⇒ {@code allowedIds} 返回 null ⇒ 不限制。
+     */
+    private final UserDataScopeFilter userDataScopeFilter;
+
     @Override
     public PageResult<DepartmentVO> pageList(DepartmentQueryRequest request) {
         LambdaQueryWrapper<Department> wrapper = new LambdaQueryWrapper<>();
@@ -78,14 +87,32 @@ public class DepartmentServiceImpl extends ServiceImpl<DepartmentMapper, Departm
 
         wrapper.orderByAsc(Department::getSort);
 
-        Page<Department> page = new Page<>(request.getPageNum(), request.getPageSize());
+        int pageNum = request.getPageNum() != null ? request.getPageNum() : 1;
+        int pageSize = request.getPageSize() != null ? request.getPageSize() : 10;
+
+        // 部门维度数据权限：未配置 ⇒ 不限制，沿用数据库分页；
+        // 已配置 ⇒ 先取全部命中行再按授权 id 过滤，最后内存分页（否则 total 与实际记录不一致）。
+        Set<Long> allowed = allowedDeptIds();
+        if (allowed != null) {
+            List<Department> filtered = filterByScope(this.list(wrapper), allowed);
+            int total = filtered.size();
+            int from = Math.max(0, (pageNum - 1) * pageSize);
+            int to = Math.min(total, from + pageSize);
+            List<Department> rows = from < to ? filtered.subList(from, to) : List.of();
+            List<DepartmentVO> voList = rows.stream()
+                .map(this::convertToVO)
+                .collect(Collectors.toList());
+            return PageResult.of(voList, total, pageNum, pageSize);
+        }
+
+        Page<Department> page = new Page<>(pageNum, pageSize);
         Page<Department> result = this.page(page, wrapper);
 
         List<DepartmentVO> voList = result.getRecords().stream()
             .map(this::convertToVO)
             .collect(Collectors.toList());
 
-        return PageResult.of(voList, result.getTotal(), request.getPageNum(), request.getPageSize());
+        return PageResult.of(voList, result.getTotal(), pageNum, pageSize);
     }
 
     @Override
@@ -93,7 +120,7 @@ public class DepartmentServiceImpl extends ServiceImpl<DepartmentMapper, Departm
         LambdaQueryWrapper<Department> wrapper = new LambdaQueryWrapper<>();
         wrapper.eq(Department::getStatus, 1).orderByAsc(Department::getSort);
 
-        return this.list(wrapper).stream()
+        return filterByScope(this.list(wrapper), allowedDeptIds()).stream()
             .map(this::convertToVO)
             .collect(Collectors.toList());
     }
@@ -107,7 +134,7 @@ public class DepartmentServiceImpl extends ServiceImpl<DepartmentMapper, Departm
         LambdaQueryWrapper<Department> wrapper = new LambdaQueryWrapper<>();
         wrapper.orderByAsc(Department::getSort).orderByAsc(Department::getId);
 
-        return this.list(wrapper).stream()
+        return filterByScope(this.list(wrapper), allowedDeptIds()).stream()
             .map(this::convertToVO)
             .collect(Collectors.toList());
     }
@@ -118,6 +145,15 @@ public class DepartmentServiceImpl extends ServiceImpl<DepartmentMapper, Departm
         wrapper.orderByAsc(Department::getSort);
 
         List<Department> all = this.list(wrapper);
+
+        // 部门维度数据权限：保留被授权节点及其祖先链（祖先仅用于挂载，不连带其未授权的子节点）
+        Set<Long> allowed = allowedDeptIds();
+        if (allowed != null) {
+            Set<Long> keep = withAncestors(allowed, all);
+            all = all.stream()
+                .filter(d -> d.getId() != null && keep.contains(d.getId()))
+                .collect(Collectors.toList());
+        }
 
         Map<Long, List<Department>> groupByParent = all.stream()
             .collect(Collectors.groupingBy(d -> d.getParentId() != null ? d.getParentId() : 0L));
@@ -130,6 +166,11 @@ public class DepartmentServiceImpl extends ServiceImpl<DepartmentMapper, Departm
         Department dept = this.getById(id);
         if (dept == null) {
             throw BusinessException.notFound("部门不存在");
+        }
+        // 部门维度数据权限：未配置（null）不限制；已配置但目标部门不在授权集合内 ⇒ 无权限
+        Set<Long> allowed = allowedDeptIds();
+        if (allowed != null && !allowed.contains(id)) {
+            throw BusinessException.forbidden("无权访问该部门");
         }
         return convertToVO(dept);
     }
@@ -375,7 +416,8 @@ public class DepartmentServiceImpl extends ServiceImpl<DepartmentMapper, Departm
         }
 
         wrapper.orderByAsc(Department::getSort);
-        List<Department> list = this.list(wrapper);
+        // 导出与列表同口径：只导出被授权部门（未配置维度 = 不限制）
+        List<Department> list = filterByScope(this.list(wrapper), allowedDeptIds());
 
         response.setContentType("text/csv;charset=UTF-8");
         response.setHeader("Content-Disposition", "attachment;filename=departments.csv");
@@ -398,6 +440,62 @@ public class DepartmentServiceImpl extends ServiceImpl<DepartmentMapper, Departm
     }
 
     // ===== 私有辅助方法 =====
+
+    /**
+     * 部门维度数据权限：当前操作员被授权的部门 id。
+     *
+     * @return null 表示该维度未配置 ⇒ 不限制；非 null（可能为空）表示需要过滤
+     */
+    private Set<Long> allowedDeptIds() {
+        Set<String> scopeIds = userDataScopeFilter.allowedIds("department");
+        if (scopeIds == null) {
+            return null;
+        }
+        Set<Long> ids = new HashSet<>();
+        for (String id : scopeIds) {
+            try {
+                ids.add(Long.valueOf(id));
+            } catch (NumberFormatException ignored) {
+                // 脏配置值跳过，避免一条坏数据把整个列表打成 500
+            }
+        }
+        return ids;
+    }
+
+    /** 平铺列表过滤：只保留被授权部门本身（不连带祖先/后代）。 */
+    private List<Department> filterByScope(List<Department> list, Set<Long> allowed) {
+        if (allowed == null || list == null) {
+            return list;
+        }
+        return list.stream()
+            .filter(d -> d.getId() != null && allowed.contains(d.getId()))
+            .collect(Collectors.toList());
+    }
+
+    /**
+     * 树形过滤：授权节点 + 其祖先链。
+     * <p>祖先只为把授权节点挂回树上，因此不会连带其**子节点**（子节点必须自己出现在授权集合里）。</p>
+     */
+    private Set<Long> withAncestors(Set<Long> allowed, List<Department> all) {
+        Map<Long, Long> parentById = new HashMap<>();
+        for (Department dept : all) {
+            if (dept.getId() != null) {
+                parentById.put(dept.getId(), normalizeParentId(dept.getParentId()));
+            }
+        }
+
+        Set<Long> keep = new HashSet<>(allowed);
+        for (Long id : allowed) {
+            // walked 防止脏数据成环时无限循环
+            Set<Long> walked = new HashSet<>();
+            Long parent = parentById.get(id);
+            while (parent != null && parent > 0 && walked.add(parent)) {
+                keep.add(parent);
+                parent = parentById.get(parent);
+            }
+        }
+        return keep;
+    }
 
     /**
      * 归一化父部门ID：null 一律按 0（根）处理

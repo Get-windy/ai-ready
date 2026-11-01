@@ -23,10 +23,16 @@ public interface UserDataScopeService {
             "warehouse",       // 仓库权限
             "transfer",        // 调拨权限
             "department",      // 部门权限
-            "partner",         // 往来单位权限
+            "partner",         // 往来单位权限（客户 + 供应商 + 物流 + 其他）
             "product",         // 商品权限
             "fund",            // 现金银行权限
-            "customer_level"   // 客户级别权限
+            "customer_level",  // 客户级别权限
+            "region",          // 区域权限
+            "employee",        // 员工权限
+            "supplier",        // 供应商权限（biz_party.party_type=2）
+            "customer",        // 客户权限（biz_party.party_type=1）
+            "logistics",       // 物流公司权限（biz_party.party_type=3）
+            "other"            // 其他往来单位权限（biz_party.party_type=4）
     );
 
     /**

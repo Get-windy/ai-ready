@@ -3,6 +3,7 @@ package cn.aiedge.erp.sale.service.impl;
 import cn.aiedge.base.audit.FieldChangeAuditRecorder;
 import cn.aiedge.base.audit.FieldChangeDiff;
 import cn.aiedge.base.org.OrgContextHolder;
+import cn.aiedge.base.security.DocOwnershipGuard;
 import cn.aiedge.base.utils.SecurityUtils;
 import cn.aiedge.base.sales.SaleOrderProvider.SaleOrderPickBrief;
 import cn.aiedge.base.service.SysConfigService;
@@ -66,6 +67,8 @@ public class SaleOrderServiceImpl extends ServiceImpl<SaleOrderMapper, SaleOrder
         implements ISaleOrderService {
 
     private final SaleOrderMapper orderMapper;
+    /** 单据归属权限：他人草稿查看/修改、他人单据查看/打印 */
+    private final DocOwnershipGuard docOwnershipGuard;
     private final SaleOrderItemMapper itemMapper;
     private final StockService stockService;
     /** 租户级配置：销售订单在哪个状态开始预占可用库存（stock.reserve.sale-order） */
@@ -165,7 +168,7 @@ public class SaleOrderServiceImpl extends ServiceImpl<SaleOrderMapper, SaleOrder
     @Override
     public Page<SaleOrderListDTO> pageOrders(Page<SaleOrder> page, Long tenantId, String orderNo,
                                               Long customerId, Integer status, String startDate, String endDate,
-                                              Long orgId) {
+                                              Long orgId, String thirdPartyOrderNo) {
         // ⚠️ 这里**不能**用 `Map.of(...)`：`Map.of` 对 null 值直接抛 NPE，
         // 而 customerId / status 是可选筛选条件（不传就是 null）⇒
         // **不带这两个参数查订单列表必然 500**（2026-09-22 实机踩到：
@@ -177,7 +180,13 @@ public class SaleOrderServiceImpl extends ServiceImpl<SaleOrderMapper, SaleOrder
         filters.put("status", status);
         filters.put("startDate", startDate != null ? startDate : "");
         filters.put("endDate", endDate != null ? endDate : "");
+        // 外部系统单号（AI 集成幂等键）：管理端按该字段核对接口下单结果。
+        // 置空时不放 key，交由 buildQueryWrapper 的「非空才拼条件」逻辑处理。
+        if (thirdPartyOrderNo != null && !thirdPartyOrderNo.isBlank()) {
+            filters.put("thirdPartyOrderNo", thirdPartyOrderNo.trim());
+        }
         LambdaQueryWrapper<SaleOrder> wrapper = buildQueryWrapper(tenantId, filters);
+        applyDocOwnershipScope(wrapper);
         wrapper.orderByDesc(SaleOrder::getCreateTime).orderByDesc(SaleOrder::getId);
 
         // 组织维度筛选（B7-2，页内）：**只在本次分页查询期间**设置组织上下文，
@@ -207,10 +216,60 @@ public class SaleOrderServiceImpl extends ServiceImpl<SaleOrderMapper, SaleOrder
         return dtoPage;
     }
 
+    /**
+     * 单据归属范围（销售订单）。
+     *
+     * <p>默认只看自己经手/无归属（历史数据）的单据：他人草稿需要
+     * {@code doc:draft:view-others}，他人非草稿需要 {@code doc:view-others}。
+     * 两种权限都具备时不追加任何条件。</p>
+     */
+    private void applyDocOwnershipScope(LambdaQueryWrapper<SaleOrder> wrapper) {
+        boolean viewOthers = docOwnershipGuard.canViewOthers();
+        boolean viewOthersDraft = docOwnershipGuard.canViewOthersDraft();
+        if (viewOthers && viewOthersDraft) {
+            return;
+        }
+        Long me = SecurityUtils.getCurrentUserId();
+        wrapper.and(w -> {
+            // create_by 为空的历史单据按「无归属」放行，避免权限上线后存量单据全部消失
+            w.isNull(SaleOrder::getCreateBy);
+            if (me != null) {
+                w.or().eq(SaleOrder::getCreateBy, me);
+            }
+            if (viewOthersDraft) {
+                w.or().eq(SaleOrder::getStatus, 0);
+            }
+            if (viewOthers) {
+                w.or().ne(SaleOrder::getStatus, 0);
+            }
+        });
+    }
+
+    /**
+     * 导出范围（销售订单）：没有 {@code doc:export-others} 时，导出文件只包含
+     * 本人经手或 {@code create_by} 为空的历史单据。
+     *
+     * <p>与查看范围是 AND 关系：拥有的查看权限不能顺带放开导出，必须单独授权。</p>
+     */
+    private void applyDocExportScope(LambdaQueryWrapper<SaleOrder> wrapper) {
+        Long me = SecurityUtils.getCurrentUserId();
+        wrapper.and(w -> {
+            w.isNull(SaleOrder::getCreateBy);
+            if (me != null) {
+                w.or().eq(SaleOrder::getCreateBy, me);
+            }
+        });
+    }
+
     @Override
     public SaleOrderDetailDTO getOrderDetail(Long id) {
         SaleOrder order = getById(id);
         if (order == null) return null;
+        // 单据归属：他人草稿需 doc:draft:view-others，他人非草稿需 doc:view-others
+        if (!docOwnershipGuard.canViewDoc(order.getCreateBy(),
+                order.getStatus() != null && order.getStatus() == 0)) {
+            throw BusinessException.forbidden("无权查看他人的单据");
+        }
 
         SaleOrderDetailDTO dto = new SaleOrderDetailDTO();
         BeanUtils.copyProperties(order, dto);
@@ -313,6 +372,11 @@ public class SaleOrderServiceImpl extends ServiceImpl<SaleOrderMapper, SaleOrder
         // 保存主表 (只保存核心字段)
         SaleOrder order = new SaleOrder();
         order.setTenantId(dto.getTenantId());
+        // ⚠️ 归属人必须显式落库：行级数据权限「仅本人」按 create_by = 当前用户过滤，
+        //    缺了它连创建后立刻 getById 都会被拦掉（AI 集成下单曾因此报
+        //    「订单已创建但读取失败」、按外部单号也回查不到）。
+        //    MetaObjectHandler 只填充时间/版本，不会填 createBy；所有创建路径都靠这里兜底。
+        order.setCreateBy(SecurityUtils.getCurrentUserId());
         order.setOrderNo(dto.getOrderNo());
         order.setOrderDate(dto.getOrderDate() != null ? dto.getOrderDate() : LocalDate.now());
         order.setSaleType(dto.getSaleType() != null ? dto.getSaleType() : 1);
@@ -466,6 +530,10 @@ public class SaleOrderServiceImpl extends ServiceImpl<SaleOrderMapper, SaleOrder
         if (order.getStatus() != 0) {
             throw BusinessException.badRequest("只有草稿状态的订单可以修改，待审批/已审批订单请先驳回再改");
         }
+        // 他人草稿：默认不可改，需 doc:draft:edit-others
+        if (!docOwnershipGuard.canEditDraft(order.getCreateBy())) {
+            throw BusinessException.forbidden("无权修改他人的草稿");
+        }
 
         // 草稿策略下改单会改数量：先解冻旧数量，改完按新数量重新冻结（失败则整单回滚）。
         if (order.getStockReserved() != null && order.getStockReserved() == 1) {
@@ -571,6 +639,10 @@ public class SaleOrderServiceImpl extends ServiceImpl<SaleOrderMapper, SaleOrder
         if (order == null) throw BusinessException.notFound("订单不存在");
         assertNotFromSync(order);
         if (order.getStatus() > 1) throw BusinessException.badRequest("只有草稿和待审批状态的订单可以删除");
+        // 删除他人草稿等同于修改他人草稿
+        if (order.getStatus() == 0 && !docOwnershipGuard.canEditDraft(order.getCreateBy())) {
+            throw BusinessException.forbidden("无权删除他人的草稿");
+        }
 
         // 删除前释放预占库存，避免冻结量永久泄漏
         if (order.getStockReserved() != null && order.getStockReserved() == 1) {
@@ -599,6 +671,10 @@ public class SaleOrderServiceImpl extends ServiceImpl<SaleOrderMapper, SaleOrder
         // 否则同一张单两边各审一次、结论还可能相反。下次同步会把源端的最终状态拉回来。
         assertNotFromSync(order);
         if (order.getStatus() != 0) throw BusinessException.badRequest("只有草稿状态的订单可以提交审批");
+        // 提交他人草稿等同于修改他人草稿
+        if (!docOwnershipGuard.canEditDraft(order.getCreateBy())) {
+            throw BusinessException.forbidden("无权提交他人的草稿");
+        }
 
         // 审计 B5：写库前抓旧值（状态 0→1）
         Map<String, Object> beforeSnapshot = FieldChangeDiff.capture(order, AUDITED_FIELDS);
@@ -935,7 +1011,13 @@ public class SaleOrderServiceImpl extends ServiceImpl<SaleOrderMapper, SaleOrder
 
     @Override
     public List<SaleOrderListDTO> getPendingOrders(Long tenantId) {
-        List<SaleOrder> orders = orderMapper.selectPendingOrders(tenantId);
+        // 待审批列表同样受归属约束（原 mapper 直查会绕过列表的 create_by 过滤）
+        LambdaQueryWrapper<SaleOrder> wrapper = new LambdaQueryWrapper<>();
+        wrapper.eq(SaleOrder::getTenantId, tenantId)
+                .eq(SaleOrder::getStatus, 1);
+        applyDocOwnershipScope(wrapper);
+        wrapper.orderByDesc(SaleOrder::getCreateTime);
+        List<SaleOrder> orders = list(wrapper);
         Set<Long> customerIds = orders.stream().map(SaleOrder::getCustomerId).filter(Objects::nonNull).collect(Collectors.toSet());
         Map<Long, String> nameMap = batchGetCustomerNames(customerIds);
         return orders.stream().map(o -> {
@@ -1124,11 +1206,27 @@ public class SaleOrderServiceImpl extends ServiceImpl<SaleOrderMapper, SaleOrder
     @Override
     public Map<String, Object> getOrderStats(Long tenantId) {
         Map<String, Object> stats = new HashMap<>();
-        stats.put("pendingProcessCount", orderMapper.countPendingProcess(tenantId));
-        stats.put("pendingApprovalCount", orderMapper.countPendingApproval(tenantId));
-        stats.put("todayOrderCount", orderMapper.countTodayOrders(tenantId));
-        stats.put("monthOrderCount", orderMapper.countMonthOrders(tenantId));
+        // 概览计数同样受归属约束：原 mapper 直查会把他人单据算进「我的」待办
+        LocalDate today = LocalDate.now();
+        stats.put("pendingProcessCount", countWithOwnership(tenantId,
+                w -> w.in(SaleOrder::getStatus, 2, 3)));
+        stats.put("pendingApprovalCount", countWithOwnership(tenantId,
+                w -> w.eq(SaleOrder::getStatus, 1)));
+        stats.put("todayOrderCount", countWithOwnership(tenantId,
+                w -> w.eq(SaleOrder::getOrderDate, today)));
+        stats.put("monthOrderCount", countWithOwnership(tenantId,
+                w -> w.between(SaleOrder::getOrderDate, today.withDayOfMonth(1),
+                        today.withDayOfMonth(today.lengthOfMonth()))));
         return stats;
+    }
+
+    /** 带归属范围的计数（概览类入口复用，避免逐处重复拼条件）。 */
+    private long countWithOwnership(Long tenantId, java.util.function.Consumer<LambdaQueryWrapper<SaleOrder>> extra) {
+        LambdaQueryWrapper<SaleOrder> wrapper = new LambdaQueryWrapper<>();
+        wrapper.eq(SaleOrder::getTenantId, tenantId);
+        extra.accept(wrapper);
+        applyDocOwnershipScope(wrapper);
+        return count(wrapper);
     }
 
     // ═══════════════════════════════════════════
@@ -1472,7 +1570,16 @@ public class SaleOrderServiceImpl extends ServiceImpl<SaleOrderMapper, SaleOrder
 
     @Override
     public List<SaleOrderListDTO> exportList(String keyword, Long customerId, Integer status) {
+        // 基础导出权是前提：没有 doc:export 时，连自己的单据也不允许导出
+        if (!docOwnershipGuard.canExportBasic()) {
+            throw BusinessException.forbidden("无权导出单据");
+        }
         LambdaQueryWrapper<SaleOrder> wrapper = new LambdaQueryWrapper<>();
+        // 导出与列表同口径：先按查看归属裁剪；无导出他人权限时再收紧到本人/无归属
+        applyDocOwnershipScope(wrapper);
+        if (!docOwnershipGuard.canExportOthers()) {
+            applyDocExportScope(wrapper);
+        }
         wrapper.like(keyword != null && !keyword.isEmpty(), SaleOrder::getOrderNo, keyword)
                .eq(customerId != null, SaleOrder::getCustomerId, customerId)
                .eq(status != null, SaleOrder::getStatus, status)
@@ -1815,6 +1922,14 @@ public class SaleOrderServiceImpl extends ServiceImpl<SaleOrderMapper, SaleOrder
 
         String orderNo = filters.get("orderNo") != null ? filters.get("orderNo").toString() : null;
         if (orderNo != null && !orderNo.isEmpty()) wrapper.like(SaleOrder::getOrderNo, orderNo);
+
+        // 外部系统单号（AI 集成幂等键，形如 WEX:SIM-xxx）：
+        // 管理端要能按它核对接口下单是否落库、是否被权限过滤掉。
+        String thirdPartyOrderNo = filters.get("thirdPartyOrderNo") != null
+                ? filters.get("thirdPartyOrderNo").toString() : null;
+        if (thirdPartyOrderNo != null && !thirdPartyOrderNo.isEmpty()) {
+            wrapper.like(SaleOrder::getThirdPartyOrderNo, thirdPartyOrderNo);
+        }
 
         if (filters.get("customerId") != null) wrapper.eq(SaleOrder::getCustomerId, filters.get("customerId"));
         if (filters.get("status") != null) wrapper.eq(SaleOrder::getStatus, filters.get("status"));
@@ -2456,6 +2571,8 @@ public class SaleOrderServiceImpl extends ServiceImpl<SaleOrderMapper, SaleOrder
                     "SELECT source_order_id FROM erp_sale_return WHERE status = 1 AND source_order_id IS NOT NULL AND deleted = 0");
         }
 
+        // 单据归属：订单中心各 tab（page-by-doc / 分组 / 履约 / 待审核 / 拣货发货 / 统计）统一口径
+        applyDocOwnershipScope(wrapper);
         return wrapper;
     }
 
@@ -2565,6 +2682,8 @@ public class SaleOrderServiceImpl extends ServiceImpl<SaleOrderMapper, SaleOrder
         dto.setSubmitTime(order.getSubmitTime());
         dto.setGenerationMethod(order.getGenerationMethod());
         dto.setBookkeepingTime(order.getBookkeepingTime());
+        // 制单人ID：供前端按单据归属置灰操作按钮
+        dto.setCreateBy(order.getCreateBy());
         dto.setCreatorName(order.getCreatorName());
         dto.setSubmitterName(order.getSubmitterName());
         dto.setAuditorName(order.getAuditorName());

@@ -1,5 +1,7 @@
 package cn.aiedge.hr.service.impl;
 
+import cn.aiedge.base.entity.SysUser;
+import cn.aiedge.base.service.SysUserService;
 import cn.aiedge.base.utils.SecurityUtils;
 import cn.aiedge.common.exception.BusinessException;
 import cn.aiedge.common.serial.BizNumberGeneratorService;
@@ -54,6 +56,7 @@ public class HrEmployeeServiceImpl extends ServiceImpl<HrEmployeeMapper, HrEmplo
     private final HrLookupHelper lookupHelper;
     private final HrPositionServiceImpl positionService;
     private final BizNumberGeneratorService numberGenerator;
+    private final SysUserService sysUserService;
 
     @Override
     public Page<HrEmployee> pageEmployees(Page<HrEmployee> page, HrEmployeeQuery query) {
@@ -79,6 +82,10 @@ public class HrEmployeeServiceImpl extends ServiceImpl<HrEmployeeMapper, HrEmplo
                 .le(q.getHireDateEnd() != null, HrEmployee::getHireDate, q.getHireDateEnd())
                 .ge(q.getLeaveDateStart() != null, HrEmployee::getLeaveDate, q.getLeaveDateStart())
                 .le(q.getLeaveDateEnd() != null, HrEmployee::getLeaveDate, q.getLeaveDateEnd());
+        // 操作员数据权限（employee 维度）：null/空 = 未配置，不限制
+        if (q.getIds() != null && !q.getIds().isEmpty()) {
+            wrapper.in(HrEmployee::getId, q.getIds());
+        }
         if (StringUtils.hasText(q.getKeyword())) {
             String kw = q.getKeyword().trim();
             wrapper.and(w -> w.like(HrEmployee::getEmployeeNo, kw)
@@ -322,6 +329,97 @@ public class HrEmployeeServiceImpl extends ServiceImpl<HrEmployeeMapper, HrEmplo
         List<HrEmployee> rows = list(new LambdaQueryWrapper<HrEmployee>().eq(HrEmployee::getDeptId, deptId));
         enrich(rows);
         return rows;
+    }
+
+    @Override
+    public HrEmployee getByUserId(Long userId) {
+        if (userId == null) {
+            return null;
+        }
+        return getOne(new LambdaQueryWrapper<HrEmployee>()
+                .eq(HrEmployee::getUserId, userId)
+                .last("LIMIT 1"), false);
+    }
+
+    @Override
+    public List<HrEmployee> listBindableForUser(Long userId) {
+        LambdaQueryWrapper<HrEmployee> wrapper = new LambdaQueryWrapper<>();
+        // 候选口径：本租户内未绑定操作员的在职/试用员工 + 该操作员当前已绑定的员工
+        // （后者即使已离职也要返回，否则界面无法展示/解绑当前绑定）
+        wrapper.and(w -> {
+            w.isNull(HrEmployee::getUserId).ne(HrEmployee::getStatus, STATUS_RESIGNED);
+            if (userId != null) {
+                w.or().eq(HrEmployee::getUserId, userId);
+            }
+        });
+        wrapper.orderByAsc(HrEmployee::getEmployeeNo);
+        return list(wrapper);
+    }
+
+    @Override
+    public Map<Long, HrEmployee> getBindingsByUserIds(List<Long> userIds) {
+        if (userIds == null || userIds.isEmpty()) {
+            return new LinkedHashMap<>();
+        }
+        List<HrEmployee> rows = list(new LambdaQueryWrapper<HrEmployee>()
+                .select(HrEmployee::getId, HrEmployee::getUserId,
+                        HrEmployee::getEmployeeNo, HrEmployee::getEmployeeName)
+                .in(HrEmployee::getUserId, userIds));
+        return rows.stream()
+                .filter(e -> e.getUserId() != null)
+                .collect(Collectors.toMap(HrEmployee::getUserId, e -> e, (a, b) -> a, LinkedHashMap::new));
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public void bindUser(Long employeeId, Long userId) {
+        if (employeeId == null || userId == null) {
+            throw new BusinessException("员工ID和操作员ID不能为空");
+        }
+        HrEmployee employee = requireEmployee(employeeId);
+        Long tenantId = SecurityUtils.getCurrentTenantId();
+        if (tenantId != null && employee.getTenantId() != null && !tenantId.equals(employee.getTenantId())) {
+            throw new BusinessException("员工不属于当前租户，不能绑定");
+        }
+        SysUser user = sysUserService.getById(userId);
+        if (user == null) {
+            throw new BusinessException("操作员不存在或不属于当前租户");
+        }
+        if (tenantId != null && user.getTenantId() != null && !tenantId.equals(user.getTenantId())) {
+            throw new BusinessException("操作员不属于当前租户，不能绑定");
+        }
+        // 一对一：一个操作员只能绑定一名员工
+        HrEmployee occupied = getOne(new LambdaQueryWrapper<HrEmployee>()
+                .eq(HrEmployee::getUserId, userId)
+                .ne(HrEmployee::getId, employeeId)
+                .last("LIMIT 1"), false);
+        if (occupied != null) {
+            throw new BusinessException("该操作员已绑定员工「" + occupied.getEmployeeName() + "」，请先解绑");
+        }
+        if (employee.getUserId() != null && !employee.getUserId().equals(userId)) {
+            throw new BusinessException("该员工已绑定其他操作员，请先解绑");
+        }
+        LambdaUpdateWrapper<HrEmployee> wrapper = new LambdaUpdateWrapper<>();
+        wrapper.eq(HrEmployee::getId, employeeId)
+                .set(HrEmployee::getUserId, userId)
+                .set(HrEmployee::getUpdateTime, LocalDateTime.now());
+        update(wrapper);
+        log.info("绑定操作员: employeeId={}, employeeNo={}, userId={}", employeeId, employee.getEmployeeNo(), userId);
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public void unbindUser(Long employeeId) {
+        HrEmployee employee = requireEmployee(employeeId);
+        if (employee.getUserId() == null) {
+            return;
+        }
+        LambdaUpdateWrapper<HrEmployee> wrapper = new LambdaUpdateWrapper<>();
+        wrapper.eq(HrEmployee::getId, employeeId)
+                .set(HrEmployee::getUserId, null)
+                .set(HrEmployee::getUpdateTime, LocalDateTime.now());
+        update(wrapper);
+        log.info("解绑操作员: employeeId={}, employeeNo={}, userId={}", employeeId, employee.getEmployeeNo(), employee.getUserId());
     }
 
     @Override

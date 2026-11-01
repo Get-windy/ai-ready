@@ -18,6 +18,9 @@ import java.io.IOException;
  *
  * <p>判定口径与放行条件见 {@link FieldPermissionCache#assertWritable}：只拦「隐藏 + 提交了非空值」。</p>
  *
+ * <p>遮蔽码 {@value DataMaskSerializer#MASKED_VALUE} 是「无查看权限」的回显，不是真实值：
+ * 收到时按「未修改」处理（返回 null），不计入越权提交。</p>
+ *
  * @author AI-Ready Team
  * @since 0.3.29
  */
@@ -41,8 +44,19 @@ public class DataMaskDeserializer extends JsonDeserializer<String> implements Co
     @Override
     public String deserialize(JsonParser p, DeserializationContext ctxt) throws IOException {
         String value = p.getValueAsString();
+        // 读侧对「不可见」字段下发遮蔽码，前端/回填表单会原样回传。
+        // 这种值不是用户输入的新数据，语义是「本次不修改」：
+        // 返回 null（更新时被忽略），既不会把 "**" 写进库，也不会被下面的写侧闸门判成越权提交而保存失败。
+        if (isMaskedValue(value)) {
+            return null;
+        }
         FieldPermissionCache.assertWritable(p, table, fieldName, value);
         return value;
+    }
+
+    /** 是否为「无查看权限」的遮蔽码（容忍首尾空白） */
+    private static boolean isMaskedValue(String value) {
+        return value != null && DataMaskSerializer.MASKED_VALUE.equals(value.trim());
     }
 
     @Override

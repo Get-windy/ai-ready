@@ -1,5 +1,6 @@
 package cn.aiedge.erp.stock.entity;
 
+import cn.aiedge.base.annotation.DataMaskNumber;
 import com.baomidou.mybatisplus.annotation.*;
 import lombok.Data;
 import lombok.experimental.Accessors;
@@ -64,19 +65,23 @@ public class Product {
      */
     private Long productGradeId;
 
+    // 价格字段接入字段级权限：金额只支持「可见/不可见」，不可见时序列化为 null
     /**
      * 成本价
      */
+    @DataMaskNumber(table = "erp_product")
     private BigDecimal costPrice;
 
     /**
      * 标准售价
      */
+    @DataMaskNumber(table = "erp_product")
     private BigDecimal standardPrice;
 
     /**
      * 批发价
      */
+    @DataMaskNumber(table = "erp_product")
     private BigDecimal wholesalePrice;
 
     /**
@@ -119,8 +124,10 @@ public class Product {
 
     private java.math.BigDecimal taxRate;
 
+    @DataMaskNumber(table = "erp_product")
     private java.math.BigDecimal purchasePrice;
 
+    @DataMaskNumber(table = "erp_product")
     private java.math.BigDecimal retailPrice;
 
     private Integer shelfLifeDays;

@@ -120,6 +120,9 @@ public class PurchaseOrderListDTO {
     /** 35 提交时间 */
     private LocalDateTime submitTime;
 
+    /** 制单人ID（前端据此判断单据归属，非本人时置灰按钮） */
+    private Long createBy;
+
     /** 36 制单人 */
     private String createByName;
 

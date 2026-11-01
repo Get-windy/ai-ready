@@ -12,7 +12,24 @@
  * 前端只在展示层使用本工具。</p>
  */
 
-/** 把元金额解析为整数分；空值/非法值按 0 处理。 */
+/**
+ * 字段级权限的遮蔽码：后端「无查看权限」时下发，前端必须原样展示。
+ * 它表示「你看不到」，不是 0、不是空、也不是脏数据，任何格式化都要先放行。
+ */
+export const MASKED_VALUE = '**'
+
+/** 判断值是否为字段权限遮蔽码（"**"） */
+export function isMaskedValue(value: unknown): boolean {
+  return typeof value === 'string' && value.trim() === MASKED_VALUE
+}
+
+/**
+ * 把元金额解析为整数分；空值/非法值按 0 处理。
+ *
+ * <p>注意：字段级权限遮蔽码 "**" 也会落到「非法值 → 0」。
+ * 汇总/合计前必须先用 {@link isMaskedValue} 判断并跳过（或把合计显示为 "**"），
+ * 否则会把「看不到的金额」算成 0。</p>
+ */
 export function toCents(value: unknown): number {
   if (value === null || value === undefined || value === '') return 0
   const s = String(value).trim()

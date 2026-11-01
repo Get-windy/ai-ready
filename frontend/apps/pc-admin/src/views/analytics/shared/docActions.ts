@@ -3,6 +3,7 @@ import { docActionApi } from '@/api/analytics'
 import type { DocHistoryItem } from '@/api/analytics'
 import { getDocType } from './docTypes'
 import type { DocActionSupport } from './docTypes'
+import { isMaskedValue } from '@/utils/money'
 
 export type DocActionKind = keyof DocActionSupport
 
@@ -111,6 +112,8 @@ export function openDocForm(router: any, record: DocHistoryItem) {
 
 /** 金额格式化（三页合计行与金额列统一口径：千分位 + 2 位小数） */
 export function formatMoney(val: any): string {
+  // 字段级权限遮蔽码原样显示；不能落到下面的 isNaN 分支变成「-」（会被误读为无数据）
+  if (isMaskedValue(val)) return String(val)
   if (val === null || val === undefined || val === '' || isNaN(Number(val))) return '-'
   return Number(val).toLocaleString('zh-CN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
 }

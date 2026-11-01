@@ -1,5 +1,7 @@
 package cn.aiedge.erp.purchase.service.impl;
 
+import cn.aiedge.base.security.DocOwnershipGuard;
+import cn.aiedge.base.utils.SecurityUtils;
 import cn.aiedge.erp.purchase.dto.PurchaseDetailListDTO;
 import cn.aiedge.erp.purchase.dto.PurchaseDetailQueryDTO;
 import cn.aiedge.erp.purchase.mapper.PurchaseOrderMapper;
@@ -26,6 +28,8 @@ import java.time.format.DateTimeFormatter;
 public class PurchaseDetailQueryServiceImpl implements PurchaseDetailQueryService {
 
     private final PurchaseOrderMapper purchaseOrderMapper;
+    /** 单据归属权限判定（列表范围过滤）。 */
+    private final DocOwnershipGuard docOwnershipGuard;
 
     @Override
     public Page<PurchaseDetailListDTO> pageByDetail(PurchaseDetailQueryDTO query) {
@@ -109,7 +113,38 @@ public class PurchaseDetailQueryServiceImpl implements PurchaseDetailQueryServic
             wrapper.eq("i.gift", query.getIsGift() == 1);
         }
 
+        // 单据归属范围（明细行按主表 o 的单据归属过滤）
+        applyDocOwnershipScope(wrapper);
+
         return purchaseOrderMapper.selectDetailListWithNames(page, wrapper);
+    }
+
+    /**
+     * 单据归属范围（采购订单明细；自定义 SQL 列名带 {@code o.} 别名）。
+     *
+     * <p>默认只看自己经手/无归属（历史数据）的单据：他人草稿需要
+     * {@code doc:draft:view-others}，他人非草稿需要 {@code doc:view-others}。</p>
+     */
+    private void applyDocOwnershipScope(QueryWrapper<cn.aiedge.erp.purchase.entity.PurchaseOrder> wrapper) {
+        boolean viewOthers = docOwnershipGuard.canViewOthers();
+        boolean viewOthersDraft = docOwnershipGuard.canViewOthersDraft();
+        if (viewOthers && viewOthersDraft) {
+            return;
+        }
+        Long me = SecurityUtils.getCurrentUserId();
+        wrapper.and(w -> {
+            // create_by 为空的历史单据按「无归属」放行，避免权限上线后存量单据全部消失
+            w.isNull("o.create_by");
+            if (me != null) {
+                w.or().eq("o.create_by", me);
+            }
+            if (viewOthersDraft) {
+                w.or().eq("o.status", 0);
+            }
+            if (viewOthers) {
+                w.or().ne("o.status", 0);
+            }
+        });
     }
 
     private LocalDateTime parseDateStart(String dateStr) {
