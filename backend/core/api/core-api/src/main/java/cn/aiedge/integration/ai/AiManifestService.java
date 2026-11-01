@@ -173,9 +173,9 @@ public class AiManifestService {
                         "partyCode, partyName, phone?, address?, remark?"),
 
                 new Operation("order.quote", "开单", "POST", "/api/erp/sale/order/quote", "sale:order:create", true, false, null,
-                        "customerId?, customerCode?, customerPhone?, warehouseId?, orderDate?, items[{productId,quantity,remark?}], shippingFee?, discountAmount?, couponIds?"),
+                        "customerId, warehouseId?, orderDate?, items[{productId,quantity,remark?}], shippingFee?, discountAmount?, couponIds?"),
                 new Operation("order.create", "开单", "POST", "/api/erp/sale/order", "sale:order:create", false, true, null,
-                        "thirdPartyOrderNo, customerId?, customerCode?, customerPhone?, warehouseId?, orderDate?, items[{productId,quantity,remark?}], receiverName?, receiverPhone?, shippingAddress?, remark?, buyerRemark?"),
+                        "thirdPartyOrderNo, customerId, warehouseId?, orderDate?, items[{productId,quantity,remark?}], receiverName?, receiverPhone?, shippingAddress?, remark?, buyerRemark?"),
                 new Operation("order.get_by_third_party_no", "开单", "GET", "/api/erp/sale/order/by-third-party-no/{thirdPartyOrderNo}", "sale:order:detail", true, false,
                         "thirdPartyOrderNo:string", null),
                 new Operation("order.get", "开单", "GET", "/api/erp/sale/order/{id}", "sale:order:detail", true, false,
