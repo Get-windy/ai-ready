@@ -2,6 +2,7 @@ package cn.aiedge.erp.sale.controller;
 
 import cn.aiedge.base.log.annotation.OperationLog;
 import cn.aiedge.base.org.OrgAttributionResolver;
+import cn.aiedge.common.exception.BusinessException;
 import cn.aiedge.common.result.ApiResponse;
 import cn.aiedge.erp.sale.dto.SaleLogisticsRemarkDTO;
 import cn.aiedge.erp.sale.dto.SaleOrderDTO;
@@ -16,6 +17,7 @@ import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import lombok.RequiredArgsConstructor;
+import org.springframework.dao.DuplicateKeyException;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.multipart.MultipartFile;
 
@@ -95,7 +97,32 @@ public class SaleOrderController {
         // 组织维度（B7-2）：单据头**显式选的组织优先**，未选时才回退到用户默认组织；
         // 组织上下文（列表筛选）绝不参与 —— 见 OrgAttributionResolver。
         dto.setOrgId(orgAttributionResolver.resolveBillOrg(dto.getOrgId(), currentUserId()));
-        return ApiResponse.ok("创建成功", saleOrderService.createOrder(dto));
+        // 外部单号幂等：重复提交返回已有单据（与人类/外部系统共用同一语义）
+        SaleOrder existing = saleOrderService.getByThirdPartyOrderNo(dto.getThirdPartyOrderNo());
+        if (existing != null) {
+            return ApiResponse.ok("已存在，返回原单", existing.getId());
+        }
+        try {
+            return ApiResponse.ok("创建成功", saleOrderService.createOrder(dto));
+        } catch (DuplicateKeyException e) {
+            SaleOrder concurrent = saleOrderService.getByThirdPartyOrderNo(dto.getThirdPartyOrderNo());
+            if (concurrent != null) {
+                return ApiResponse.ok("已存在，返回原单", concurrent.getId());
+            }
+            throw e;
+        }
+    }
+
+    @Operation(summary = "按外部系统单号获取订单详情")
+    @SaCheckPermission("sale:order:detail")
+    @GetMapping("/by-third-party-no/{thirdPartyOrderNo}")
+    @SaCheckLogin
+    public ApiResponse<SaleOrderDetailDTO> getByThirdPartyOrderNo(@PathVariable String thirdPartyOrderNo) {
+        SaleOrder order = saleOrderService.getByThirdPartyOrderNo(thirdPartyOrderNo);
+        if (order == null) {
+            throw BusinessException.notFound("未找到外部单号对应的订单: " + thirdPartyOrderNo);
+        }
+        return ApiResponse.ok(saleOrderService.getOrderDetail(order.getId()));
     }
 
     /** 当前登录用户 id；无会话（极少见）时返回 null，不影响单据创建。 */

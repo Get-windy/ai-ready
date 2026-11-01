@@ -23,6 +23,13 @@ public interface SaleExchangeService extends IService<SaleExchange> {
     List<SaleExchange> exportList(SaleExchangeQuery query);
 
     /**
+     * 按外部系统换货单号精确查询（幂等回查）。
+     *
+     * <p>与人类/外部系统共用同一字段 {@code third_party_no}；无匹配或入参为空时返回 null。</p>
+     */
+    SaleExchange getByThirdPartyNo(String thirdPartyNo);
+
+    /**
      * 生成下一个单据编号（号段 XSHHD-yyyyMMdd-NNNN）
      */
     String generateExchangeNo();

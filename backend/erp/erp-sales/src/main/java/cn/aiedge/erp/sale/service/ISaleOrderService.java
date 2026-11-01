@@ -34,6 +34,14 @@ public interface ISaleOrderService extends IService<SaleOrder> {
     /** 获取订单详情（含子表数据） */
     SaleOrderDetailDTO getOrderDetail(Long id);
 
+    /**
+     * 按外部系统单号精确查询（幂等回查）。
+     *
+     * <p>与人类/外部系统共用同一字段 {@code third_party_order_no}，
+     * 不再区分 AI 专用的 source 前缀。无匹配或入参为空时返回 null。</p>
+     */
+    SaleOrder getByThirdPartyOrderNo(String thirdPartyOrderNo);
+
     /** 创建订单 */
     Long createOrder(SaleOrderDTO dto);
 

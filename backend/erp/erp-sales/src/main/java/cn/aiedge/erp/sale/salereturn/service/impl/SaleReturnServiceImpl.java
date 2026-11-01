@@ -68,6 +68,17 @@ public class SaleReturnServiceImpl extends ServiceImpl<SaleReturnMapper, SaleRet
     }
 
     @Override
+    public SaleReturn getByThirdPartyNo(String thirdPartyNo) {
+        if (thirdPartyNo == null || thirdPartyNo.isBlank()) {
+            return null;
+        }
+        SaleReturn row = this.getOne(new LambdaQueryWrapper<SaleReturn>()
+                .eq(SaleReturn::getThirdPartyNo, thirdPartyNo.trim())
+                .last("LIMIT 1"), false);
+        return row == null ? null : getByIdWithItems(row.getId());
+    }
+
+    @Override
     public Page<SaleReturn> pageList(int pageNum, int pageSize, String keyword, String customerName,
                                      String handlerName, String deptName, String warehouseName,
                                      String productName, String itemRemark, Integer status,
@@ -266,6 +277,12 @@ public class SaleReturnServiceImpl extends ServiceImpl<SaleReturnMapper, SaleRet
     @Transactional(rollbackFor = Exception.class)
     public SaleReturn createReturn(SaleReturn returnOrder) {
         Long userId = StpUtil.getLoginIdAsLong();
+
+        // 外部单号是跨系统幂等键：空白统一落 null，避免空字符串占用唯一索引
+        if (returnOrder.getThirdPartyNo() != null) {
+            String thirdPartyNo = returnOrder.getThirdPartyNo().trim();
+            returnOrder.setThirdPartyNo(thirdPartyNo.isEmpty() ? null : thirdPartyNo);
+        }
 
         // 租户从 Sa-Token Session 解析（StpUtil.getExtra 需 sa-token-jwt 插件，此处不可用）；
         // 上下文不可用时置空，由多租户拦截器在 insert 时统一注入

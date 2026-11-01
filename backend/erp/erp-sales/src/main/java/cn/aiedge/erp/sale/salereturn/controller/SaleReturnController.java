@@ -5,6 +5,7 @@ import cn.aiedge.erp.sale.salereturn.dto.SaleReturnItemPageDTO;
 import cn.aiedge.erp.sale.salereturn.entity.SaleReturn;
 import cn.aiedge.erp.sale.salereturn.entity.SaleReturnItem;
 import cn.aiedge.erp.sale.salereturn.service.SaleReturnService;
+import cn.aiedge.common.exception.BusinessException;
 import cn.aiedge.common.result.ApiResponse;
 import cn.dev33.satoken.annotation.SaCheckLogin;
 import cn.dev33.satoken.stp.StpUtil;
@@ -14,6 +15,7 @@ import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.dao.DuplicateKeyException;
 import org.springframework.web.bind.annotation.*;
 
 import java.math.BigDecimal;
@@ -110,8 +112,32 @@ public class SaleReturnController {
     public ApiResponse<SaleReturn> create(@RequestBody SaleReturn returnOrder) {
         // B7-3：单据头组织优先，未选则回退用户默认组织（写路径唯一入口，绝不读组织筛选上下文）
         returnOrder.setOrgId(orgAttributionResolver.resolveBillOrg(returnOrder.getOrgId(), StpUtil.getLoginIdAsLong()));
-        SaleReturn result = saleReturnService.createReturn(returnOrder);
-        return ApiResponse.ok(result);
+        // 外部售后单号幂等：重复提交返回已有单据
+        SaleReturn existing = saleReturnService.getByThirdPartyNo(returnOrder.getThirdPartyNo());
+        if (existing != null) {
+            return ApiResponse.ok("已存在，返回原单", existing);
+        }
+        try {
+            return ApiResponse.ok(saleReturnService.createReturn(returnOrder));
+        } catch (DuplicateKeyException e) {
+            SaleReturn concurrent = saleReturnService.getByThirdPartyNo(returnOrder.getThirdPartyNo());
+            if (concurrent != null) {
+                return ApiResponse.ok("已存在，返回原单", concurrent);
+            }
+            throw e;
+        }
+    }
+
+    @SaCheckPermission("sale:return:detail")
+    @GetMapping("/by-third-party-no/{thirdPartyNo}")
+    @Operation(summary = "根据外部系统售后单号获取退货申请单")
+    @SaCheckLogin
+    public ApiResponse<SaleReturn> getByThirdPartyNo(@PathVariable String thirdPartyNo) {
+        SaleReturn data = saleReturnService.getByThirdPartyNo(thirdPartyNo);
+        if (data == null) {
+            throw BusinessException.notFound("未找到外部单号对应的退货申请单: " + thirdPartyNo);
+        }
+        return ApiResponse.ok(data);
     }
 
     @SaCheckPermission("sale:return:update")

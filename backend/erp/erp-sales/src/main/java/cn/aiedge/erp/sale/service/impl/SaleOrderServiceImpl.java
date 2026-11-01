@@ -3,6 +3,7 @@ package cn.aiedge.erp.sale.service.impl;
 import cn.aiedge.base.audit.FieldChangeAuditRecorder;
 import cn.aiedge.base.audit.FieldChangeDiff;
 import cn.aiedge.base.org.OrgContextHolder;
+import cn.aiedge.base.utils.SecurityUtils;
 import cn.aiedge.base.sales.SaleOrderProvider.SaleOrderPickBrief;
 import cn.aiedge.base.service.SysConfigService;
 import cn.aiedge.base.workflow.facade.ApprovalFacade;
@@ -42,6 +43,7 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.BeanUtils;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.context.ApplicationEventPublisher;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -77,6 +79,9 @@ public class SaleOrderServiceImpl extends ServiceImpl<SaleOrderMapper, SaleOrder
     private final UnitConversionRateResolver unitConversionRateResolver;
     private final PartyCustomerGradeService partyCustomerGradeService;
     private final BizNumberGeneratorService bizNumberGeneratorService;
+
+    /** 查重专用：单号唯一性必须看**全租户所有行**（含外链同步），不能受行级数据权限过滤。 */
+    private final JdbcTemplate jdbcTemplate;
 
     /** 字段级变更留痕（审计 B5）：把金额/状态的 before-after 写进 sys_oper_log.diff_data */
     private final FieldChangeAuditRecorder fieldChangeAuditRecorder;
@@ -224,10 +229,35 @@ public class SaleOrderServiceImpl extends ServiceImpl<SaleOrderMapper, SaleOrder
     }
 
     @Override
+    public SaleOrder getByThirdPartyOrderNo(String thirdPartyOrderNo) {
+        if (thirdPartyOrderNo == null || thirdPartyOrderNo.isBlank()) {
+            return null;
+        }
+        return this.getOne(new LambdaQueryWrapper<SaleOrder>()
+                .eq(SaleOrder::getThirdPartyOrderNo, thirdPartyOrderNo.trim())
+                .last("LIMIT 1"), false);
+    }
+
+    @Override
     @Transactional(rollbackFor = Exception.class)
     public Long createOrder(SaleOrderDTO dto) {
+        // 外部单号是跨系统幂等键：空白统一落 null，避免空字符串占用唯一索引
+        if (dto.getThirdPartyOrderNo() != null) {
+            String thirdPartyOrderNo = dto.getThirdPartyOrderNo().trim();
+            dto.setThirdPartyOrderNo(thirdPartyOrderNo.isEmpty() ? null : thirdPartyOrderNo);
+        }
         if (dto.getOrderNo() == null || dto.getOrderNo().isEmpty()) {
             dto.setOrderNo(generateOrderNo());
+        } else {
+            // 外链同步是单号真源：调用方带来的号若已被占用（含同步单），本单顺延到下一个可用号
+            String requested = dto.getOrderNo().trim();
+            if (orderNoExists(requested)) {
+                String next = generateOrderNo();
+                log.warn("销售单号已被占用（可能来自外链同步），本单顺延: requested={}, actual={}", requested, next);
+                dto.setOrderNo(next);
+            } else {
+                dto.setOrderNo(requested);
+            }
         }
 
         calculateAmount(dto);
@@ -892,7 +922,36 @@ public class SaleOrderServiceImpl extends ServiceImpl<SaleOrderMapper, SaleOrder
 
     @Override
     public String generateOrderNo() {
-        return bizNumberGeneratorService.nextSaleOrderNo();
+        // 外链同步的单号不经过本系统号段，必须逐号查重；被占用就取下一个号段值。
+        for (int i = 0; i < 1000; i++) {
+            String orderNo = bizNumberGeneratorService.nextSaleOrderNo();
+            if (!orderNoExists(orderNo)) {
+                return orderNo;
+            }
+            log.warn("销售单号已被占用（可能来自外链同步），顺延: {}", orderNo);
+        }
+        throw new BusinessException("生成销售单号失败：连续 1000 个号均已被占用");
+    }
+
+    /**
+     * 单号是否已被占用（全租户，含外链同步单）。
+     *
+     * <p>走 JdbcTemplate 而不是 MyBatis：{@code erp_sale_order} 配了行级数据权限，
+     * 用普通查询会因 create_by/dept_id 被过滤而漏掉别人/同步创建的号。
+     * 这里只做“号是否存在”的判断，显式按 tenant_id 隔离，不返回任何业务数据。</p>
+     */
+    private boolean orderNoExists(String orderNo) {
+        if (orderNo == null || orderNo.isBlank()) {
+            return false;
+        }
+        Long tenantId = SecurityUtils.getCurrentTenantId();
+        if (tenantId == null) {
+            tenantId = 1L;
+        }
+        Integer count = jdbcTemplate.queryForObject(
+                "SELECT count(*) FROM erp_sale_order WHERE tenant_id = ? AND order_no = ? AND deleted = 0",
+                Integer.class, tenantId, orderNo.trim());
+        return count != null && count > 0;
     }
 
     @Override

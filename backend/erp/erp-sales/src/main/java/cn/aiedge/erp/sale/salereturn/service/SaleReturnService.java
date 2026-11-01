@@ -17,6 +17,13 @@ public interface SaleReturnService extends IService<SaleReturn> {
     SaleReturn getByIdWithItems(Long id);
 
     /**
+     * 按外部系统售后单号精确查询（幂等回查）。
+     *
+     * <p>与人类/外部系统共用同一字段 {@code third_party_no}；无匹配或入参为空时返回 null。</p>
+     */
+    SaleReturn getByThirdPartyNo(String thirdPartyNo);
+
+    /**
      * 按单据分页查询（Tab1「按单据」）。
      *
      * <p>本轮新增参数（均为"为空不过滤"）：{@code returnNo}、{@code sourceOrder}、

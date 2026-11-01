@@ -1,5 +1,6 @@
 package cn.aiedge.erp.sale.saleexchange.controller;
 
+import cn.aiedge.common.exception.BusinessException;
 import cn.aiedge.common.result.ApiResponse;
 import cn.aiedge.erp.sale.saleexchange.dto.SaleExchangeQuery;
 import cn.aiedge.erp.sale.saleexchange.entity.ExchangeApprovalRecord;
@@ -13,6 +14,7 @@ import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.dao.DuplicateKeyException;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
@@ -84,7 +86,35 @@ public class SaleExchangeController {
     @PostMapping
     @Operation(summary = "创建换货单")
     public SaleExchange create(@RequestBody SaleExchange exchange) {
-        return saleExchangeService.createExchange(exchange);
+        // 外部换货单号幂等：重复提交返回已有单据
+        SaleExchange existing = saleExchangeService.getByThirdPartyNo(exchange.getThirdPartyNo());
+        if (existing != null) {
+            return existing;
+        }
+        try {
+            return saleExchangeService.createExchange(exchange);
+        } catch (DuplicateKeyException e) {
+            SaleExchange concurrent = saleExchangeService.getByThirdPartyNo(exchange.getThirdPartyNo());
+            if (concurrent != null) {
+                return concurrent;
+            }
+            throw e;
+        }
+    }
+
+    @SaCheckPermission("sale:exchange:detail")
+    @GetMapping("/by-third-party-no/{thirdPartyNo}")
+    @Operation(summary = "根据外部系统换货单号获取换货单详情")
+    public SaleExchange getByThirdPartyNo(@PathVariable String thirdPartyNo) {
+        SaleExchange found = saleExchangeService.getByThirdPartyNo(thirdPartyNo);
+        if (found == null) {
+            throw BusinessException.notFound("未找到外部单号对应的换货单: " + thirdPartyNo);
+        }
+        SaleExchange detail = saleExchangeService.getById(found.getId());
+        if (detail != null) {
+            detail.setItems(saleExchangeService.getItems(detail.getId()));
+        }
+        return detail;
     }
 
     @SaCheckPermission("sale:exchange:update")

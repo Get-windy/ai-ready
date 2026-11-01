@@ -173,9 +173,26 @@ public class SaleExchangeServiceImpl extends ServiceImpl<SaleExchangeMapper, Sal
     // ══════════════════════════════════════════════════════════
 
     @Override
+    public SaleExchange getByThirdPartyNo(String thirdPartyNo) {
+        if (thirdPartyNo == null || thirdPartyNo.isBlank()) {
+            return null;
+        }
+        return this.getOne(new LambdaQueryWrapper<SaleExchange>()
+                .eq(SaleExchange::getThirdPartyNo, thirdPartyNo.trim())
+                .last("LIMIT 1"), false);
+    }
+
+    @Override
     @Transactional(rollbackFor = Exception.class)
     public SaleExchange createExchange(SaleExchange exchange) {
         Long userId = StpUtil.getLoginIdAsLong();
+
+        // 外部单号是跨系统幂等键：空白统一落 null，避免空字符串占用唯一索引
+        if (exchange.getThirdPartyNo() != null) {
+            String thirdPartyNo = exchange.getThirdPartyNo().trim();
+            exchange.setThirdPartyNo(thirdPartyNo.isEmpty() ? null : thirdPartyNo);
+        }
+
         exchange.setTenantId(MyBatisPlusConfig.getCurrentTenantIdValue());
 
         // 单号来自后端号段 /next-no：前端原样传入则保留，未传时自动生成
