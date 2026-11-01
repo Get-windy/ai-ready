@@ -239,6 +239,31 @@ public class SaleOrderServiceImpl extends ServiceImpl<SaleOrderMapper, SaleOrder
     }
 
     @Override
+    public Map<String, Object> quote(SaleOrderDTO dto) {
+        dto.setTenantId(SecurityUtils.getCurrentTenantId());
+        calculateAmount(dto);
+
+        BigDecimal creditLimit = BigDecimal.ZERO;
+        BigDecimal prevDebt = BigDecimal.ZERO;
+        BigDecimal available = BigDecimal.ZERO;
+        if (dto.getCustomerId() != null) {
+            Party party = partyMapper.selectById(dto.getCustomerId());
+            if (party != null) {
+                creditLimit = party.getCreditLimit() != null ? party.getCreditLimit() : BigDecimal.ZERO;
+                prevDebt = party.getCurrentDebt() != null ? party.getCurrentDebt() : BigDecimal.ZERO;
+                available = creditLimit.subtract(prevDebt).max(BigDecimal.ZERO);
+            }
+        }
+        Map<String, Object> result = new LinkedHashMap<>();
+        result.put("order", dto);
+        result.put("credit_limit", creditLimit);
+        result.put("prev_debt", prevDebt);
+        result.put("available_credit", available);
+        result.put("credit_ok", dto.getBillAmount() == null || dto.getBillAmount().compareTo(available) <= 0);
+        return result;
+    }
+
+    @Override
     @Transactional(rollbackFor = Exception.class)
     public Long createOrder(SaleOrderDTO dto) {
         // 外部单号是跨系统幂等键：空白统一落 null，避免空字符串占用唯一索引

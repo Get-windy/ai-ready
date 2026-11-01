@@ -42,6 +42,13 @@ public interface ISaleOrderService extends IService<SaleOrder> {
      */
     SaleOrder getByThirdPartyOrderNo(String thirdPartyOrderNo);
 
+    /**
+     * 报价（算价，不落单）。
+     *
+     * <p>服务端权威取价 + 促销/券计算，并返回信用快照；人类与 AI 共用同一标准入口。</p>
+     */
+    Map<String, Object> quote(SaleOrderDTO dto);
+
     /** 创建订单 */
     Long createOrder(SaleOrderDTO dto);
 

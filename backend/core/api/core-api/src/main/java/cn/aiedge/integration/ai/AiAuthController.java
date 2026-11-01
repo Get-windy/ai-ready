@@ -68,7 +68,8 @@ public class AiAuthController {
         data.put("token", token);
         data.put("token_type", "Bearer");
         data.put("ai", true);
-        data.put("base_path", "/api/integration/v1");
+        // 业务调用走标准接口，path 为绝对路径；不再需要 base_path 前缀
+        data.put("base_path", "");
         // 相对路径：调用方用自己的 base URL 拼接，不在服务端写死域名
         data.put("manifest_url", "/api/integration/v1/ai-manifest");
         data.put("guide_url", "/api/integration/v1/ai-guide");

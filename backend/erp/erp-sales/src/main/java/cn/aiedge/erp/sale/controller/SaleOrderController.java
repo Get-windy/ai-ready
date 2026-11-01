@@ -89,6 +89,13 @@ public class SaleOrderController {
         return ApiResponse.ok(saleOrderService.getOrderDetail(id));
     }
 
+    @Operation(summary = "报价（算价，不落单）")
+    @PostMapping("/quote")
+    @SaCheckPermission("sale:order:create")
+    public ApiResponse<Map<String, Object>> quote(@RequestBody SaleOrderDTO dto) {
+        return ApiResponse.ok(saleOrderService.quote(dto));
+    }
+
     @Operation(summary = "创建订单")
     @PostMapping
     @SaCheckPermission("sale:order:create")
