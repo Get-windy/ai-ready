@@ -1,8 +1,19 @@
 # 企智连 × Wex 对接能力清单（对外）
 
 > 对应：`ai-ready-requirements-20261021.md`
-> 日期：2026-10-21　｜　接口版本：`/api/integration/v1`
-> 定位：企智连只做**数据基座 + 管理基座 + 可被 AI 调用的业务接口**；对话、理解客户、选工具、编排、话术都在 Wex。AI 以**普通操作员账号**登录，权限与普通用户完全一致。
+> 日期：2026-11-01　｜　接口版本：标准 ERP 接口（`/api/...`）
+> 定位：**AI 只是“不需要人类前端界面的同事”，不是另一套系统。** AI 与人类共用同一套账号、角色、权限、租户和业务接口；不另建 AI 专用业务系统。
+> 对话、理解客户、选工具、编排、话术都在 Wex。AI 以**普通操作员账号**登录，权限与普通用户完全一致。
+
+## 0. 架构决定（2026-11-01）
+
+- **同一套系统**：AI 操作员就是普通操作员，同一张 `sys_user`、同一套角色/权限/租户/数据范围；唯一区别是不需要人类前端，登录入口免图形验证码。
+- **同一套接口**：业务调用一律走人类同款标准接口（`/api/erp/...`、`/api/dms/...` 等）；不维护 AI 专用业务接口。
+- `/api/integration/v1` 只保留**登录**和**能力清单**（`ai-manifest`/`ai-guide`）两个薄壳；现有业务路径为过渡形态，清单切换完成后删除。
+- **外部单号统一用标准字段**：销售订单 `thirdPartyOrderNo`，退货/换货 `thirdPartyNo`；不再使用 AI 专用的 `source` 前缀。
+- **重复创建返回已有单据**（幂等 200），不报唯一键冲突。
+- **外链同步是单号真源**：本系统新开单遇到已存在的同步单号时顺延到下一个可用号；如果同步后来覆盖同号本地单，以同步数据为准——**整单覆盖，含明细**（先按主表 ID 删除原明细，再写入同步明细）。
+- 未开放/无权限的能力必须如实报错并转人工；禁止本地模拟或声称已完成。
 
 ---
 
@@ -11,7 +22,8 @@
 | 项 | 内容 |
 |---|---|
 | 联调 base URL | 待填（HTTPS） |
-| 登录（AI 操作员） | `POST /api/integration/v1/auth/login`，body：`{"username":"...","password":"...","tenantId":...}`，返回 token + `manifest_url` + `guide_url`（均为相对路径） |
+| 登录（AI 操作员） | `POST /api/integration/v1/auth/login`，body：`{"username":"...","password":"...","tenantId":...}`，返回 token + `manifest_url` + `guide_url`（均为相对路径）；这是唯一的 AI 专属入口 |
+| 业务调用 | 与人类同款标准接口（`/api/erp/...`、`/api/dms/...` 等），不另建 AI 专用业务接口 |
 | 能力发现 | `GET /api/integration/v1/ai-manifest`（按账号权限过滤）、`GET /api/integration/v1/ai-guide`（Markdown） |
 | 登录（普通用户） | `POST /api/user/login`（AI 账号也可用，但不会返回能力清单入口） |
 | 调用方式 | `Authorization: Bearer <token>` |
