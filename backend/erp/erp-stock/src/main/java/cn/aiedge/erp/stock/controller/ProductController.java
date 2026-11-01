@@ -116,6 +116,17 @@ public class ProductController {
         return Result.ok(product);
     }
 
+    @Operation(summary = "按SKU查询")
+    @SaCheckPermission("erp:product:view")
+    @GetMapping("/by-sku/{sku}")
+    public Result<Product> getBySku(@PathVariable String sku) {
+        Product product = productService.lambdaQuery()
+                .eq(Product::getSku, sku)
+                .eq(Product::getDeleted, 0)
+                .one();
+        return Result.ok(product);
+    }
+
     @Operation(summary = "新增产品")
     @SaCheckPermission("erp:product:create")
     @PostMapping

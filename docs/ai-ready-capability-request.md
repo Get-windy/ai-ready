@@ -43,7 +43,8 @@
 | 能力 | 标准接口 | 权限 |
 |---|---|---|
 | 商品分页 | `GET /api/erp/product/page` | `erp:product:list` |
-| 按编码/SKU 取商品 | `GET /api/erp/product/by-code/{productCode}` | `erp:product:view` |
+| 按商品编码取商品 | `GET /api/erp/product/by-code/{productCode}` | `erp:product:view` |
+| 按 SKU 取商品 | `GET /api/erp/product/by-sku/{sku}` | `erp:product:view` |
 | 按商品查库存 | `GET /api/erp/stock/by-product/{productId}` | `stock:detail` |
 | 服务端取价 | `GET /api/erp/pricing/resolve` | `pricing:price:view` |
 
@@ -77,15 +78,18 @@
 | 按外部单号回查换货 | `GET /api/erp/sale/exchange/by-third-party-no/{thirdPartyNo}` | `sale:exchange:detail` |
 | 换货详情 | `GET /api/erp/sale/exchange/{id}` | `sale:exchange:detail` |
 
+> 退货请求体：`thirdPartyNo`、`sourceOrder?`、`customerName?`、`items[{productId, returnQuantity, reason?, remark?}]`。
+> 换货请求体：`thirdPartyNo`、`originalOrderNo?`/`originalOrderId?`、`customerName?`、`inWarehouseId?`、`outWarehouseId?`、`items[{warehouseType:1|2, productId, quantity, remark?}]`。
+
 ### 2.5 主数据 / 人工接管
 
 | 能力 | 标准接口 | 权限 |
 |---|---|---|
 | 仓库列表 | `GET /api/wms/warehouse/list-all` | `wms:warehouse:view` |
-| 供应商分页 | `GET /api/supplier/page` | `supplier:list` |
+| 供应商分页 | `POST /api/supplier/page`，body `{pageNum,pageSize,keyword}` | `supplier:list` |
 | 物流公司查询 | `GET /api/erp/party/search?partyType=3` | `party:view` |
-| 创建人工接管/投诉 | `POST /api/feedback/submit` | 登录即可 |
-| 人工接管列表 | `GET /api/feedback/list` | `system:feedback:list` |
+| 创建人工接管/投诉 | `POST /api/feedback/submit`，body `{title,content?,type?,priority?,contactInfo?,module?}` | 登录即可 |
+| 人工接管列表 | `GET /api/feedback/list?page=&pageSize=` | `system:feedback:list` |
 | 人工接管详情 | `GET /api/feedback/{id}` | `system:feedback:detail` |
 
 ### 2.6 采购 / 配送（只读）
@@ -109,14 +113,17 @@
 | 提交收款单 | `POST /api/erp/receipt/{id}/submit` | `finance:receipt:submit` |
 | 付款单分页 | `GET /api/erp/payment/page` | `finance:payment:list` |
 | 发票查询 | `GET /api/erp/invoice/query` | `invoice:view` |
-| 对账单列表 | `POST /api/erp/finance/reconciliation/list` | `finance:reconciliation:view` |
+| 对账单列表 | `POST /api/erp/finance/reconciliation/list`，body `{reconciliationType,targetId,status,startDateStart,startDateEnd,endDateStart,endDateEnd,pageNum,pageSize}` | `finance:reconciliation:view` |
+
+> **分页参数按控制器而异**：商品/客户/收款/付款/采购询价/入库用 `pageNum/pageSize`；
+> 采购单/配送任务用 `current/size`；发票用 `page/size`（`page` 从 0 起）。
 
 ---
 
 ## 3. P0 开单闭环
 
 ```
-登录 → 客户查询 → 商品按编码取 productId → 库存 → 取价
+登录 → 客户查询 → 商品按 SKU 取 productId → 库存 → 取价
      → 报价（含促销/券/运费/总额 + 信用是否足够）
      → 创建订单草稿（thirdPartyOrderNo 幂等）
      → 按外部单号回查 → （有权限时）提交/取消
@@ -126,7 +133,7 @@
 |---|---|---|
 | 登录 | `POST /api/integration/v1/auth/login` | — |
 | 客户查询 | `GET /api/erp/md/customer/page` | `md:customer:list` |
-| 商品 | `GET /api/erp/product/by-code/{productCode}` | `erp:product:view` |
+| 商品 | `GET /api/erp/product/by-sku/{sku}` | `erp:product:view` |
 | 库存 | `GET /api/erp/stock/by-product/{productId}` | `stock:detail` |
 | 取价 | `GET /api/erp/pricing/resolve` | `pricing:price:view` |
 | 报价 | `POST /api/erp/sale/order/quote` | `sale:order:create` |

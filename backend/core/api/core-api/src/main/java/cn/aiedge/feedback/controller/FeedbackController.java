@@ -44,8 +44,9 @@ public class FeedbackController {
 
         log.info("提交反馈: title={}, type={}", feedback.getTitle(), feedback.getType());
 
-        feedback.setSubmitterId(userId);
-        feedback.setTenantId(tenantId);
+        // 标准前端/外部 AI 都走 Bearer 会话；仅当网关显式传入头时才优先用头，避免落成无归属工单
+        feedback.setSubmitterId(userId != null ? userId : cn.aiedge.base.utils.SecurityUtils.getCurrentUserId());
+        feedback.setTenantId(tenantId != null ? tenantId : cn.aiedge.base.utils.SecurityUtils.getCurrentTenantId());
 
         Feedback saved = feedbackService.submitFeedback(feedback);
 
@@ -129,7 +130,8 @@ public class FeedbackController {
         if (type != null) params.put("type", type);
         if (category != null) params.put("category", category);
         if (priority != null) params.put("priority", priority);
-        params.put("tenantId", tenantId);
+        // Bearer 会话下没有网关头时按会话租户过滤，避免跨租户读取
+        params.put("tenantId", tenantId != null ? tenantId : cn.aiedge.base.utils.SecurityUtils.getCurrentTenantId());
 
         List<Feedback> feedbacks = feedbackService.listFeedbacks(params, page, pageSize);
         long total = feedbackService.countFeedbacks(params);
@@ -171,7 +173,8 @@ public class FeedbackController {
             @Parameter(description = "每页大小") @RequestParam(defaultValue = "20") int pageSize,
             @Parameter(hidden = true) @RequestHeader(value = "X-User-Id", required = false) Long userId) {
 
-        List<Feedback> feedbacks = feedbackService.getMySubmittedFeedbacks(userId, page, pageSize);
+        Long effectiveUserId = userId != null ? userId : cn.aiedge.base.utils.SecurityUtils.getCurrentUserId();
+        List<Feedback> feedbacks = feedbackService.getMySubmittedFeedbacks(effectiveUserId, page, pageSize);
 
         Map<String, Object> result = new HashMap<>();
         result.put("feedbacks", feedbacks);
@@ -188,7 +191,8 @@ public class FeedbackController {
             @Parameter(description = "每页大小") @RequestParam(defaultValue = "20") int pageSize,
             @Parameter(hidden = true) @RequestHeader(value = "X-User-Id", required = false) Long userId) {
 
-        List<Feedback> feedbacks = feedbackService.getMyPendingFeedbacks(userId, page, pageSize);
+        Long effectiveUserId = userId != null ? userId : cn.aiedge.base.utils.SecurityUtils.getCurrentUserId();
+        List<Feedback> feedbacks = feedbackService.getMyPendingFeedbacks(effectiveUserId, page, pageSize);
 
         Map<String, Object> result = new HashMap<>();
         result.put("feedbacks", feedbacks);
@@ -203,7 +207,8 @@ public class FeedbackController {
     @Operation(summary = "按状态统计")
     public ResponseEntity<Map<String, Long>> countByStatus(
             @Parameter(hidden = true) @RequestHeader(value = "X-Tenant-Id", required = false) Long tenantId) {
-        Map<String, Long> result = feedbackService.countByStatus(tenantId);
+        Long effectiveTenantId = tenantId != null ? tenantId : cn.aiedge.base.utils.SecurityUtils.getCurrentTenantId();
+        Map<String, Long> result = feedbackService.countByStatus(effectiveTenantId);
         return ResponseEntity.ok(result);
     }
 
@@ -212,7 +217,8 @@ public class FeedbackController {
     @Operation(summary = "按类型统计")
     public ResponseEntity<Map<String, Long>> countByType(
             @Parameter(hidden = true) @RequestHeader(value = "X-Tenant-Id", required = false) Long tenantId) {
-        Map<String, Long> result = feedbackService.countByType(tenantId);
+        Long effectiveTenantId = tenantId != null ? tenantId : cn.aiedge.base.utils.SecurityUtils.getCurrentTenantId();
+        Map<String, Long> result = feedbackService.countByType(effectiveTenantId);
         return ResponseEntity.ok(result);
     }
 
@@ -221,7 +227,8 @@ public class FeedbackController {
     @Operation(summary = "按分类统计")
     public ResponseEntity<Map<String, Long>> countByCategory(
             @Parameter(hidden = true) @RequestHeader(value = "X-Tenant-Id", required = false) Long tenantId) {
-        Map<String, Long> result = feedbackService.countByCategory(tenantId);
+        Long effectiveTenantId = tenantId != null ? tenantId : cn.aiedge.base.utils.SecurityUtils.getCurrentTenantId();
+        Map<String, Long> result = feedbackService.countByCategory(effectiveTenantId);
         return ResponseEntity.ok(result);
     }
 
