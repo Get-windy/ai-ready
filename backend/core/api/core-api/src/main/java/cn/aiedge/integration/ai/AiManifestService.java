@@ -52,6 +52,11 @@ public class AiManifestService {
     private Map<String, Object> buildManifest(SysUser user, List<Operation> operations) {
         Map<String, Object> out = new LinkedHashMap<>();
         out.put("version", "v1");
+        out.put("protocol", "mcp-like/v1");
+        Map<String, Object> server = new LinkedHashMap<>();
+        server.put("name", "AI-Ready ERP");
+        server.put("version", "v1");
+        out.put("server", server);
         // 标准接口的 path 已经是绝对路径，不再需要 base_path 前缀
         out.put("base_path", "");
 
@@ -69,8 +74,37 @@ public class AiManifestService {
         out.put("auth", auth);
 
         Map<String, Object> docs = new LinkedHashMap<>();
+        docs.put("agent_card", "/.well-known/agent-card.json");
+        docs.put("manifest", "/api/integration/v1/ai-manifest");
         docs.put("guide", "/api/integration/v1/ai-guide");
         out.put("docs", docs);
+
+        Map<String, Object> discovery = new LinkedHashMap<>();
+        discovery.put("protocol", "mcp-like/v1");
+        discovery.put("agent_card", "/.well-known/agent-card.json");
+        discovery.put("login", "/api/integration/v1/auth/login");
+        discovery.put("manifest", "/api/integration/v1/ai-manifest");
+        discovery.put("guide", "/api/integration/v1/ai-guide");
+        out.put("capabilityDiscovery", discovery);
+
+        // 自描述约定：外部 AI 只需读这份清单，不需要硬编码接口或路径
+        Map<String, Object> conventions = new LinkedHashMap<>();
+        conventions.put("discovery",
+                "只调用 operations 中列出且当前账号有权限的能力；换一个外部 AI 系统登录同一账号，读取同一份清单即可");
+        conventions.put("path", "operations[].path 均为绝对路径，不要拼 base_path");
+        conventions.put("ids",
+                "下单/报价先查客户拿 customerId；商品先按 product.sku 拿 productId；标准 DTO 不接受 customerCode/customerPhone");
+        conventions.put("external_id",
+                "销售订单 thirdPartyOrderNo；退货/换货 thirdPartyNo；重复提交返回已有单据");
+        conventions.put("response",
+                "多数接口返回 {code,message,data}；部分详情/分页返回实体或 MyBatis-Plus IPage(records/total/size/current)");
+        conventions.put("pagination",
+                "参数按 operation 的 params 为准：pageNum/pageSize、current/size、page/size(0 基) 都可能出现");
+        conventions.put("errors",
+                "401 重新登录；403 无权限转人工；404/409 按外部单号回查；5xx 记录 request_id 联系 ERP 管理员");
+        conventions.put("do_not",
+                "不要传 tenant_id/X-Tenant-Id；不要本地模拟未开放能力；不要编造结果");
+        out.put("conventions", conventions);
 
         out.put("operations", operations.stream().map(this::toMap).toList());
         return out;
@@ -99,11 +133,16 @@ public class AiManifestService {
                     .append(" |\n");
         }
         sb.append("\n## 通用约定\n")
-                .append("- AI 与人类共用同一套标准接口；只调用上表列出的能力，未列出的一律没有。\n")
+                .append("- AI 与人类共用同一套标准接口；`path` 都是绝对路径，不要拼 `base_path`。\n")
+                .append("- 只调用上表列出的能力；换一个外部 AI 系统登录同一账号，读取同一份清单即可。\n")
+                .append("- 下单/报价先查客户拿 `customerId`；商品先按 SKU 拿 `productId`；标准 DTO 不接受 `customerCode/customerPhone`。\n")
                 .append("- 外部单号：销售订单 `thirdPartyOrderNo`、退货/换货 `thirdPartyNo`；重复创建返回已有单据（幂等）。\n")
                 .append("- 金额由服务端计算，不要自报或改价；下单前可先调 `order.quote` 报价。\n")
+                .append("- 响应形态：多数接口 `{code,message,data}`；部分详情/分页直接返回实体或 `IPage(records/total/size/current)`。\n")
+                .append("- 分页参数以每个 operation 的 `params` 为准（`pageNum/pageSize`、`current/size`、`page/size(0 基)` 都可能出现）。\n")
                 .append("- 订单/售后创建的是草稿，审批、退款、出入库由 ERP 人工完成。\n")
                 .append("- 采购下单、付款、开票、对账写操作未开放；收款按 `finance:receipt:create` 的标准接口开放，权限不足时转人工。\n")
+                .append("- 401 重新登录；403 无权限转人工；404/409 按外部单号回查；5xx 记录 request_id 联系 ERP 管理员。\n")
                 .append("- 未开放/无权限的能力必须如实报错并转人工；禁止本地模拟或声称已完成。\n")
                 .append("- 不要传 `tenant_id` 或 `X-Tenant-Id`；租户由登录会话决定。\n");
         Map<String, Object> out = new LinkedHashMap<>();

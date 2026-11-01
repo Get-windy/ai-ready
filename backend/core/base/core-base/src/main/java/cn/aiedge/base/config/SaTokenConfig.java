@@ -124,7 +124,9 @@ public class SaTokenConfig implements WebMvcConfigurer {
                         // AI 集成探活：只放行 health 本身。
                         // 其余 /api/integration/v1/** 仍要求 Sa-Token 登录 —— AI 用普通账号
                         // （POST /api/user/login）拿到 token 后，按该账号在租户内的角色权限调用。
-                        "/api/integration/v1/health",
+                        // A2A Agent Card：登录前的公开能力发现入口
+                        "/.well-known/agent-card.json",
+                        "/api/integration/v1/agent-card",
                         // AI 操作员登录：与 /api/user/login 同一套账号密码，只校验 AI 标记；
                         // 其余 /api/integration/v1/**（含 ai-manifest / ai-guide）仍要求登录。
                         "/api/integration/v1/auth/login",
@@ -241,7 +243,9 @@ public class SaTokenConfig implements WebMvcConfigurer {
                         // AI 集成探活：只放行 health 本身。
                         // 其余 /api/integration/v1/** 仍要求 Sa-Token 登录 —— AI 用普通账号
                         // （POST /api/user/login）拿到 token 后，按该账号在租户内的角色权限调用。
-                        "/api/integration/v1/health",
+                        // A2A Agent Card：登录前的公开能力发现入口
+                        "/.well-known/agent-card.json",
+                        "/api/integration/v1/agent-card",
                         // AI 操作员登录：与 /api/user/login 同一套账号密码，只校验 AI 标记；
                         // 其余 /api/integration/v1/**（含 ai-manifest / ai-guide）仍要求登录。
                         "/api/integration/v1/auth/login",

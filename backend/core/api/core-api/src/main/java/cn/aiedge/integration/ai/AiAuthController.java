@@ -73,6 +73,11 @@ public class AiAuthController {
         // 相对路径：调用方用自己的 base URL 拼接，不在服务端写死域名
         data.put("manifest_url", "/api/integration/v1/ai-manifest");
         data.put("guide_url", "/api/integration/v1/ai-guide");
+        // 能力发现（MCP/A2A 风格）：登录后按清单动态生成工具，不要硬编码接口
+        data.put("capability_protocol", "mcp-like/v1");
+        data.put("agent_card_url", "/.well-known/agent-card.json");
+        data.put("capability_manifest_url", "/api/integration/v1/ai-manifest");
+        data.put("capability_guide_url", "/api/integration/v1/ai-guide");
         return IntegrationApiResponse.ok(data, AiRequestContext.requestId());
     }
 }
