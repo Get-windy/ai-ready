@@ -24,6 +24,9 @@ GET /.well-known/agent-card.json
 
 A2A 风格 Agent Card：服务名、描述、认证方式、技能分组，以及 `capabilityDiscovery`（登录、能力清单、指南地址）。外部 AI 可以先读卡再登录，也可以直接登录后从响应里拿同样的入口。
 
+> 如果网关拦了 `/.well-known/`，用备用地址 `GET /api/integration/v1/agent-card`（内容相同）。
+> 同一 AI 账号默认单会话：重复登录会顶掉旧 Token；并发 worker 请使用不同的 AI 操作员账号。
+
 登录响应会额外返回：
 
 ```json

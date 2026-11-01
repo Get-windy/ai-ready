@@ -2,7 +2,7 @@ package cn.aiedge.integration.ai;
 
 import cn.aiedge.base.config.MyBatisPlusConfig;
 import cn.aiedge.base.entity.SysUser;
-import cn.aiedge.base.service.SysUserService;
+import cn.aiedge.base.mapper.SysUserMapper;
 import cn.dev33.satoken.stp.StpUtil;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
@@ -21,7 +21,7 @@ import java.util.Map;
 @RequiredArgsConstructor
 public class AiManifestService {
 
-    private final SysUserService userService;
+    private final SysUserMapper sysUserMapper;
 
     public Map<String, Object> manifest() {
         SysUser user = currentAiUser();
@@ -35,10 +35,15 @@ public class AiManifestService {
     }
 
     private SysUser currentAiUser() {
-        SysUser user = userService.getById(StpUtil.getLoginIdAsLong());
-        if (user == null || !Boolean.TRUE.equals(user.getAiEnabled())) {
+        // 忽略租户拦截器按主键取：登录 ID 来自已认证 Token，用户属性不应被会话租户上下文误过滤
+        SysUser user = sysUserMapper.selectByIdIgnoreTenant(StpUtil.getLoginIdAsLong());
+        if (user == null) {
             throw new IntegrationApiException(IntegrationErrorCode.FORBIDDEN,
-                    "当前账号不是 AI 操作员账号");
+                    "登录账号不存在或已被删除");
+        }
+        if (!Boolean.TRUE.equals(user.getAiEnabled())) {
+            throw new IntegrationApiException(IntegrationErrorCode.FORBIDDEN,
+                    "账号未开启 AI 操作员: " + user.getUsername());
         }
         return user;
     }

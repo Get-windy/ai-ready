@@ -37,6 +37,16 @@ public interface SysUserMapper extends BaseMapper<SysUser> {
     Long selectDeptIdIgnoreTenant(@Param("userId") Long userId);
 
     /**
+     * 按主键查用户，忽略租户拦截器。
+     *
+     * <p>用途：AI 能力清单校验。登录 ID 来自已认证 Token，用户属性（如 ai_enabled）
+     * 不应因会话租户上下文缺失/不一致而被过滤成 null，否则会误报“不是 AI 操作员”。</p>
+     */
+    @InterceptorIgnore(tenantLine = "true")
+    @Select("SELECT * FROM sys_user WHERE id = #{userId} AND deleted = 0")
+    SysUser selectByIdIgnoreTenant(@Param("userId") Long userId);
+
+    /**
      * 根据手机号查询用户
      */
     SysUser selectByPhone(@Param("phone") String phone, @Param("tenantId") Long tenantId);
