@@ -1810,6 +1810,20 @@ useRowDblclick(tableWrap, () => tableDataSource.value, handleView, 'id')
   width: 80px;
   text-align: center;
 }
+/* 主题的 colorBorder 是 #e2e8f0，白底弹窗里未选中的勾选框几乎看不见；
+   这里只把数据权限弹窗的复选框边框加深，不改全局 token，沿用默认选中/悬停色。 */
+.scope-dialog__table :deep(.ant-checkbox-inner) {
+  border-color: #94a3b8;
+}
+.scope-dialog__table :deep(.ant-checkbox:hover .ant-checkbox-inner),
+.scope-dialog__table :deep(.ant-checkbox-wrapper:hover .ant-checkbox-inner) {
+  border-color: #1677ff;
+}
+.scope-dialog__table :deep(.ant-checkbox-checked .ant-checkbox-inner),
+.scope-dialog__table :deep(.ant-checkbox-indeterminate .ant-checkbox-inner) {
+  background-color: #1677ff;
+  border-color: #1677ff;
+}
 .scope-dialog__empty {
   text-align: center;
   color: var(--text-3, #64748b);
