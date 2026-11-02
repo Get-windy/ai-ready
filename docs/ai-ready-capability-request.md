@@ -73,8 +73,11 @@ A2A 风格 Agent Card：服务名、描述、认证方式、技能分组，以�
 | 服务端取价 | `GET /api/erp/pricing/resolve` | `pricing:price:view` |
 | 报价（不落单） | `POST /api/erp/sale/order/quote` | `sale:order:create` |
 | 创建订单草稿（幂等） | `POST /api/erp/sale/order` | `sale:order:create` |
-| 按外部单号回查 | `GET /api/erp/sale/order/by-third-party-no/{thirdPartyOrderNo}` | `sale:order:detail` |
-| 订单详情/状态 | `GET /api/erp/sale/order/{id}` | `sale:order:detail` |
+| 按外部单号回查 | `GET /api/erp/sale/order/by-third-party-no/{thirdPartyOrderNo}?source=WEX` | `sale:order:detail` |
+| 订单详情 | `GET /api/erp/sale/order/{id}` | `sale:order:detail` |
+| 订单状态 | `GET /api/erp/sale/order/{id}/status` | `sale:order:detail` |
+| 增量状态查询 | `GET /api/erp/sale/order/changes?since=&pageNum=&pageSize=` | `sale:order:list` |
+| 客户常用商品 | `GET /api/erp/md/customer/{id}/frequent-products?limit=20` | `md:customer:list` |
 | 提交审批 | `POST /api/erp/sale/order/{id}/submit` | `sale:order:submit` |
 | 取消订单 | `POST /api/erp/sale/order/{id}/cancel` | `sale:order:cancel` |
 
@@ -130,6 +133,10 @@ A2A 风格 Agent Card：服务名、描述、认证方式、技能分组，以�
 - 重复提交同一外部单号：返回已有单据，不重复落库。
 - 查询同样按外部单号：`by-third-party-no/{no}`。
 - 外部单号请使用调用方自己的稳定单号，不要用时间戳/随机数。
+- **存储格式**：`third_party_order_no` 原样保存传入值，不自动拼接 `source:`；
+  历史数据若为 `<source>:<no>`，回查时带 `?source=WEX` 兼容。
+- 创建订单响应返回 `erpOrderId/orderNo/statusCode/statusName/total/createdAt/idempotent`，
+  `items` 每行可传 `productId` 或 `sku`。
 
 ---
 
@@ -146,7 +153,36 @@ md:customer:list
 md:customer:detail
 sale:order:create
 sale:order:detail
+sale:order:list          # 增量状态查询 /changes
+purchase:inbound:list    # 到货/入库查询（按需）
 ```
+
+> 到货/入库单默认只看本人经手；若 AI 需要看到采购员创建的单据，再按需追加
+> `doc:view-others`（非草稿）与 `doc:draft:view-others`（草稿）。
+> 这两个是**同一套单据数据权限**，不是 AI 专用权限，授权后对其他单据同样生效。
+
+> **预置角色（V11.680.0 / V11.681.0）**：已新增 **接单员（`ORDER_TAKER`）**，人类接单员与
+> AI 操作员共用。该角色包含接单闭环所需的 18 个权限码：
+>
+> ```
+> erp:product:list  erp:product:view  stock:detail  pricing:price:view
+> md:customer:list  md:customer:detail
+> sale:order:create  sale:order:detail  sale:order:list
+> purchase:inbound:list  purchase:inbound:detail
+> wms:warehouse:view
+> supplier:list  party:view
+> dms:task:list  dms:task:detail  dms:tracking:detail
+> doc:view-others
+> ```
+>
+> 含 `doc:view-others`（用于查看到货单），不含审批、收付款、删除、商品/客户写操作。
+> 现有租户由 V11.680.0 直接创建，新租户由 `TenantRoleInitializer` 自动复制。
+>
+> `system:feedback:list/detail` **没有**加进该角色：它们归属 system 模块（平台专属），
+> 租户级预置角色不得持有；人工接管创建走 `POST /api/feedback/submit`，登录即可。
+>
+> 若不允许查看他人单据，从该角色移除 `doc:view-others` 即可；到货单默认由采购员创建，
+> 移除后将看不到采购员的入库单。
 
 按需追加：
 
@@ -177,7 +213,7 @@ finance:receipt:submit
 - 采购下单、付款、开票、对账的写操作（查询已开放）；
 - 支付链接、发票文件/附件、仓储作业；
 - 多单位换算与整件包装明细；
-- 状态事件/增量推送（当前用单笔回查 + 轮询）。
+- 主动 webhook 推送（当前用单笔状态查询 + `/changes` 增量轮询，不再要求全量刷单）。
 
 > 以上不是权限问题，是接口尚未开放。请勿用其他接口拼凑或编造结果。
 
