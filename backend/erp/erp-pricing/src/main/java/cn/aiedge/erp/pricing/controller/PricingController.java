@@ -70,6 +70,9 @@ public class PricingController {
         result.put("finalSource", resolved.source());
         result.put("finalSourceText", resolved.sourceText());
         result.put("resolved", resolved.resolved());
+        // 外部调用方的通用字段名：无价格时 found=false、price=null，HTTP 仍为 200
+        result.put("found", resolved.resolved());
+        result.put("price", resolved.price());
         return Result.ok(result);
     }
 

@@ -190,8 +190,13 @@ public class GatewayRateLimitFilter implements GlobalFilter, Ordered {
         ServerHttpResponse response = exchange.getResponse();
         response.setStatusCode(status);
         response.getHeaders().add(HttpHeaders.CONTENT_TYPE, MediaType.APPLICATION_JSON_VALUE);
-        
-        String body = String.format("{\"code\":%d,\"message\":\"%s\"}", status.value(), message);
+        String errorCode = status == HttpStatus.TOO_MANY_REQUESTS ? "RATE_LIMITED" : "INTERNAL_ERROR";
+        if (status == HttpStatus.TOO_MANY_REQUESTS) {
+            response.getHeaders().add(HttpHeaders.RETRY_AFTER, "1");
+        }
+
+        String body = String.format("{\"code\":%d,\"message\":\"%s\",\"errorCode\":\"%s\",\"success\":false}",
+                status.value(), message, errorCode);
         DataBuffer buffer = response.bufferFactory().wrap(body.getBytes(StandardCharsets.UTF_8));
         
         return response.writeWith(Mono.just(buffer));

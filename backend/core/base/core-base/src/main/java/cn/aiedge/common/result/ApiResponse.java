@@ -21,16 +21,23 @@ public class ApiResponse<T> implements Serializable {
     private final T data;
     private final Long timestamp;
     private final boolean success;
+    /** 对外稳定错误码（字符串）；成功或未分类时为 null，不输出 */
+    private final String errorCode;
 
     public ApiResponse(int code, String message, T data, Long timestamp) {
         this(code, message, data, timestamp, code >= 200 && code < 300);
     }
 
     public ApiResponse(int code, String message, T data, Long timestamp, boolean success) {
+        this(code, message, data, timestamp, null, success);
+    }
+
+    public ApiResponse(int code, String message, T data, Long timestamp, String errorCode, boolean success) {
         this.code = code;
         this.message = message;
         this.data = data;
         this.timestamp = timestamp;
+        this.errorCode = errorCode;
         this.success = success;
     }
 
@@ -57,6 +64,11 @@ public class ApiResponse<T> implements Serializable {
     @JsonProperty("success")
     public boolean isSuccess() {
         return success;
+    }
+
+    @JsonProperty("errorCode")
+    public String getErrorCode() {
+        return errorCode;
     }
 
     /**
@@ -93,6 +105,11 @@ public class ApiResponse<T> implements Serializable {
 
     public static <T> ApiResponse<T> fail(int code, String message) {
         return new ApiResponse<>(code, message, null, System.currentTimeMillis(), false);
+    }
+
+    /** 带稳定字符串错误码的失败响应。 */
+    public static <T> ApiResponse<T> fail(String errorCode, int code, String message) {
+        return new ApiResponse<>(code, message, null, System.currentTimeMillis(), errorCode, false);
     }
 
     /**

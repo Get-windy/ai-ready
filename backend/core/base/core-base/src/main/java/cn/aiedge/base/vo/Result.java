@@ -37,13 +37,17 @@ public sealed interface Result<T> permits Result.Success, Result.Failure {
     /**
      * 失败响应
      */
-    record Failure<T>(int code, String message, T data) implements Result<T> {
+    record Failure<T>(int code, String message, T data, String errorCode) implements Result<T> {
         public Failure(String message) {
-            this(500, message, null);
+            this(500, message, null, null);
         }
 
         public Failure(int code, String message) {
-            this(code, message, null);
+            this(code, message, null, null);
+        }
+
+        public Failure(String errorCode, int code, String message) {
+            this(code, message, null, errorCode);
         }
 
         @Override
@@ -52,6 +56,9 @@ public sealed interface Result<T> permits Result.Success, Result.Failure {
             map.put("code", code);
             map.put("message", message);
             map.put("data", data);
+            if (errorCode != null) {
+                map.put("errorCode", errorCode);
+            }
             return map;
         }
     }
@@ -94,6 +101,11 @@ public sealed interface Result<T> permits Result.Success, Result.Failure {
      */
     static <T> Result<T> fail(int code, String message) {
         return new Failure<>(code, message);
+    }
+
+    /** 带稳定字符串错误码的失败响应。 */
+    static <T> Result<T> fail(String errorCode, int code, String message) {
+        return new Failure<>(errorCode, code, message);
     }
 
     /**

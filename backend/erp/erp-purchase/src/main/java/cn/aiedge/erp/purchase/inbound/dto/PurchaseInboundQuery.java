@@ -18,6 +18,8 @@ public class PurchaseInboundQuery {
 
     // ── 兼容旧参数 ──
     private String keyword;
+    /** 明细商品名称（按到货商品筛选入库单） */
+    private String productKeyword;
     private Long supplierId;
     private Long orderId;
     private Long warehouseId;

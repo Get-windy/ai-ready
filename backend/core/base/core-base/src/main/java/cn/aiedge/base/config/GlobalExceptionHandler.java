@@ -3,6 +3,7 @@ package cn.aiedge.base.config;
 import cn.aiedge.base.log.ErrorLogService;
 import cn.aiedge.base.vo.Result;
 import cn.aiedge.common.exception.BusinessException;
+import cn.aiedge.common.exception.ErrorCodes;
 import cn.dev33.satoken.exception.NotLoginException;
 import cn.dev33.satoken.exception.NotPermissionException;
 import cn.dev33.satoken.exception.NotRoleException;
@@ -56,7 +57,7 @@ public class GlobalExceptionHandler {
     @ResponseStatus(HttpStatus.UNAUTHORIZED)
     public Result<Void> handleNotLoginException(NotLoginException e) {
         log.warn("未登录异常: {}", e.getMessage());
-        return Result.fail(401, "请先登录");
+        return Result.fail(ErrorCodes.UNAUTHORIZED, 401, "请先登录");
     }
 
     /**
@@ -66,7 +67,7 @@ public class GlobalExceptionHandler {
     @ResponseStatus(HttpStatus.FORBIDDEN)
     public Result<Void> handleNotPermissionException(NotPermissionException e) {
         log.warn("无权限异常: {}", e.getPermission());
-        return Result.fail(403, "无权限访问: " + e.getPermission());
+        return Result.fail(ErrorCodes.FORBIDDEN, 403, "无权限访问: " + e.getPermission());
     }
 
     /**
@@ -76,7 +77,7 @@ public class GlobalExceptionHandler {
     @ResponseStatus(HttpStatus.FORBIDDEN)
     public Result<Void> handleNotRoleException(NotRoleException e) {
         log.warn("无角色异常: {}", e.getRole());
-        return Result.fail(403, "无角色权限: " + e.getRole());
+        return Result.fail(ErrorCodes.FORBIDDEN, 403, "无角色权限: " + e.getRole());
     }
 
     /**
@@ -89,7 +90,7 @@ public class GlobalExceptionHandler {
                 .map(FieldError::getDefaultMessage)
                 .collect(Collectors.joining(", "));
         log.warn("参数校验失败: {}", message);
-        return Result.fail(400, message);
+        return Result.fail(ErrorCodes.BAD_REQUEST, 400, message);
     }
 
     /**
@@ -102,7 +103,7 @@ public class GlobalExceptionHandler {
                 .map(FieldError::getDefaultMessage)
                 .collect(Collectors.joining(", "));
         log.warn("参数绑定失败: {}", message);
-        return Result.fail(400, message);
+        return Result.fail(ErrorCodes.BAD_REQUEST, 400, message);
     }
 
     /**
@@ -166,7 +167,7 @@ public class GlobalExceptionHandler {
     @ResponseStatus(HttpStatus.NOT_FOUND)
     public Result<Void> handleNoResourceFoundException(NoResourceFoundException e) {
         log.warn("资源未找到: {} {}", e.getHttpMethod(), e.getResourcePath());
-        return Result.fail(404, "接口不存在: " + e.getResourcePath());
+        return Result.fail(ErrorCodes.NOT_FOUND, 404, "接口不存在: " + e.getResourcePath());
     }
 
     /**
@@ -226,7 +227,10 @@ public class GlobalExceptionHandler {
         if (httpStatus == null) {
             httpStatus = HttpStatus.INTERNAL_SERVER_ERROR;
         }
-        return new ResponseEntity<>(Result.fail(e.getCode(), e.getMessage()), httpStatus);
+        Result<Void> body = e.getErrorCode() == null
+                ? Result.fail(e.getCode(), e.getMessage())
+                : Result.fail(e.getErrorCode(), e.getCode(), e.getMessage());
+        return new ResponseEntity<>(body, httpStatus);
     }
 
     /**
@@ -265,7 +269,7 @@ public class GlobalExceptionHandler {
     public Result<Void> handleRuntimeException(RuntimeException e) {
         log.error("业务异常: ", e);
         logToErrorService(e, "RuntimeException");
-        return Result.fail(500, "系统异常，请稍后重试");
+        return Result.fail(ErrorCodes.INTERNAL_ERROR, 500, "系统异常，请稍后重试");
     }
 
     /**
@@ -276,7 +280,7 @@ public class GlobalExceptionHandler {
     public Result<Void> handleException(Exception e) {
         log.error("系统异常: ", e);
         logToErrorService(e, "Exception");
-        return Result.fail(500, "系统异常，请稍后重试");
+        return Result.fail(ErrorCodes.INTERNAL_ERROR, 500, "系统异常，请稍后重试");
     }
 
     /**

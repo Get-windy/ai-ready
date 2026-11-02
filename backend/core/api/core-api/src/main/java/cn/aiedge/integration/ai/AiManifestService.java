@@ -98,11 +98,13 @@ public class AiManifestService {
                 "只调用 operations 中列出且当前账号有权限的能力；换一个外部 AI 系统登录同一账号，读取同一份清单即可");
         conventions.put("path", "operations[].path 均为绝对路径，不要拼 base_path");
         conventions.put("ids",
-                "下单/报价先查客户拿 customerId；商品先按 product.sku 拿 productId；标准 DTO 不接受 customerCode/customerPhone");
+                "下单/报价先查客户拿 customerId；商品可先按 product.sku 拿 productId，也可在 items[] 直接传 sku；标准 DTO 不接受 customerCode/customerPhone");
         conventions.put("external_id",
-                "销售订单 thirdPartyOrderNo；退货/换货 thirdPartyNo；重复提交返回已有单据");
+                "销售订单 thirdPartyOrderNo；退货/换货 thirdPartyNo；重复提交返回已有单据（data.idempotent=true）；外部单号原样保存，历史 <source>:<no> 用 ?source= 回查");
         conventions.put("response",
-                "多数接口返回 {code,message,data}；部分详情/分页返回实体或 MyBatis-Plus IPage(records/total/size/current)");
+                "多数接口返回 {code,message,data}；失败时 errorCode 为稳定字符串（如 PRODUCT_NOT_FOUND/CUSTOMER_NOT_FOUND/ORDER_STATE_INVALID）；商品分页 IPage(records/total/size/current)，客户分页 records/total/pageNum/pageSize");
+        conventions.put("status",
+                "订单状态码固定 DRAFT/SUBMITTED/CONFIRMED/SHIPPED/COMPLETED/CANCELLED；单笔用 order.status，增量用 order.changes?since=");
         conventions.put("pagination",
                 "参数按 operation 的 params 为准：pageNum/pageSize、current/size、page/size(0 基) 都可能出现");
         conventions.put("errors",
@@ -140,10 +142,13 @@ public class AiManifestService {
         sb.append("\n## 通用约定\n")
                 .append("- AI 与人类共用同一套标准接口；`path` 都是绝对路径，不要拼 `base_path`。\n")
                 .append("- 只调用上表列出的能力；换一个外部 AI 系统登录同一账号，读取同一份清单即可。\n")
-                .append("- 下单/报价先查客户拿 `customerId`；商品先按 SKU 拿 `productId`；标准 DTO 不接受 `customerCode/customerPhone`。\n")
-                .append("- 外部单号：销售订单 `thirdPartyOrderNo`、退货/换货 `thirdPartyNo`；重复创建返回已有单据（幂等）。\n")
+                .append("- 下单/报价先查客户拿 `customerId`；商品可先按 SKU 拿 `productId`，也可在 `items[]` 里直接传 `sku`；标准 DTO 不接受 `customerCode/customerPhone`。\n")
+                .append("- 外部单号：销售订单 `thirdPartyOrderNo`、退货/换货 `thirdPartyNo`；重复创建返回已有单据（`data.idempotent=true`）。\n")
+                .append("- 外部单号**原样保存**，不自动拼 `source:`；历史数据若为 `<source>:<no>`，回查时带 `?source=`。\n")
+                .append("- 创建订单响应含 `erpOrderId/orderNo/statusCode/total/createdAt/idempotent`；订单状态用 `order.status` 或 `order.changes` 查询。\n")
                 .append("- 金额由服务端计算，不要自报或改价；下单前可先调 `order.quote` 报价。\n")
-                .append("- 响应形态：多数接口 `{code,message,data}`；部分详情/分页直接返回实体或 `IPage(records/total/size/current)`。\n")
+                .append("- 响应形态：多数接口 `{code,message,data}`；失败时 `errorCode` 为稳定字符串，可直接分支，无需解析中文 message。\n")
+                .append("- 商品分页 `IPage(records/total/size/current)`；客户分页 `records/total/pageNum/pageSize`。\n")
                 .append("- 分页参数以每个 operation 的 `params` 为准（`pageNum/pageSize`、`current/size`、`page/size(0 基)` 都可能出现）。\n")
                 .append("- 订单/售后创建的是草稿，审批、退款、出入库由 ERP 人工完成。\n")
                 .append("- 采购下单、付款、开票、对账写操作未开放；收款按 `finance:receipt:create` 的标准接口开放，权限不足时转人工。\n")
@@ -213,17 +218,23 @@ public class AiManifestService {
                         "pageNum:int?, pageSize:int?, keyword:string?, partnerType:string?", null),
                 new Operation("customer.get", "客户", "GET", "/api/erp/md/customer/{id}", "md:customer:detail", true, false,
                         "id:long", null),
+                new Operation("customer.frequent_products", "客户", "GET", "/api/erp/md/customer/{id}/frequent-products", "md:customer:list", true, false,
+                        "id:long, limit:int?", null),
                 new Operation("customer.create", "客户", "POST", "/api/erp/md/customer", "md:customer:create", false, true, null,
                         "partyCode, partyName, phone?, address?, remark?"),
 
                 new Operation("order.quote", "开单", "POST", "/api/erp/sale/order/quote", "sale:order:create", true, false, null,
                         "customerId, warehouseId?, orderDate?, items[{productId,quantity,remark?}], shippingFee?, discountAmount?, couponIds?"),
                 new Operation("order.create", "开单", "POST", "/api/erp/sale/order", "sale:order:create", false, true, null,
-                        "thirdPartyOrderNo, customerId, warehouseId?, orderDate?, items[{productId,quantity,remark?}], receiverName?, receiverPhone?, shippingAddress?, remark?, buyerRemark?"),
+                        "thirdPartyOrderNo, source?, customerId, warehouseId?, orderDate?, items[{productId|sku,quantity,remark?}], receiverName?, receiverPhone?, shippingAddress?, remark?, buyerRemark?"),
                 new Operation("order.get_by_third_party_no", "开单", "GET", "/api/erp/sale/order/by-third-party-no/{thirdPartyOrderNo}", "sale:order:detail", true, false,
-                        "thirdPartyOrderNo:string", null),
+                        "thirdPartyOrderNo:string, source:string?", null),
                 new Operation("order.get", "开单", "GET", "/api/erp/sale/order/{id}", "sale:order:detail", true, false,
                         "id:long", null),
+                new Operation("order.status", "开单", "GET", "/api/erp/sale/order/{id}/status", "sale:order:detail", true, true,
+                        "id:long", null),
+                new Operation("order.changes", "开单", "GET", "/api/erp/sale/order/changes", "sale:order:list", true, false,
+                        "since:string?, pageNum:int?, pageSize:int?", null),
                 new Operation("order.submit", "开单", "POST", "/api/erp/sale/order/{id}/submit", "sale:order:submit", false, true, null, null),
                 new Operation("order.cancel", "开单", "POST", "/api/erp/sale/order/{id}/cancel", "sale:order:cancel", false, true,
                         "reason?", null),
@@ -264,8 +275,10 @@ public class AiManifestService {
                 new Operation("purchase.order.get", "采购", "GET", "/api/erp/purchase/order/{id}", "purchase:order:detail", true, false,
                         "id:long", null),
                 new Operation("purchase.inbound.list", "采购", "GET", "/api/erp/purchase/inbound/page", "purchase:inbound:list", true, false,
-                        "pageNum:int?, pageSize:int?, keyword:string?, supplierId:long?, status:int?, inboundNo:string?, orderNo:string?", null),
+                        "pageNum:int?, pageSize:int?, keyword:string?, productKeyword:string?, supplierId:long?, warehouseId:long?, status:int?, inboundNo:string?, orderNo:string?, startDate:string?, endDate:string?", null),
                 new Operation("purchase.inbound.get", "采购", "GET", "/api/erp/purchase/inbound/{id}", "purchase:inbound:detail", true, false,
+                        "id:long", null),
+                new Operation("purchase.inbound.items", "采购", "GET", "/api/erp/purchase/inbound/{id}/items", "purchase:inbound:list", true, false,
                         "id:long", null),
 
                 new Operation("delivery.task.list", "配送", "GET", "/api/dms/task/page", "dms:task:list", true, false,

@@ -4,6 +4,7 @@ import cn.aiedge.erp.sale.dto.SaleLogisticsRemarkDTO;
 import cn.aiedge.erp.sale.dto.SaleOrderDTO;
 import cn.aiedge.erp.sale.dto.SaleOrderDetailDTO;
 import cn.aiedge.erp.sale.dto.SaleOrderListDTO;
+import cn.aiedge.erp.sale.dto.SaleOrderStatusDTO;
 import cn.aiedge.erp.sale.entity.SaleOrder;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
@@ -42,6 +43,20 @@ public interface ISaleOrderService extends IService<SaleOrder> {
      * 不再区分 AI 专用的 source 前缀。无匹配或入参为空时返回 null。</p>
      */
     SaleOrder getByThirdPartyOrderNo(String thirdPartyOrderNo);
+
+    /**
+     * 按外部系统单号精确查询，兼容调用方显式传入 source。
+     *
+     * <p>新单据的 {@code third_party_order_no} 原样保存调用方单号；
+     * 仅当原值查不到且 source 非空时，再按历史写法 {@code <source>:<no>} 回查一次。</p>
+     */
+    SaleOrder getByThirdPartyOrderNo(String thirdPartyOrderNo, String source);
+
+    /** 订单状态快照（不加载子表，供外部系统轮询） */
+    SaleOrderStatusDTO getOrderStatus(Long id);
+
+    /** 自 since 之后有更新的订单（含状态变更），按更新时间倒序 */
+    java.util.List<SaleOrderStatusDTO> listChangedSince(String since, Integer pageNum, Integer pageSize);
 
     /**
      * 报价（算价，不落单）。

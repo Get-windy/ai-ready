@@ -35,6 +35,7 @@ import cn.dev33.satoken.annotation.SaCheckPermission;
 public class StockController {
 
     private final StockService stockService;
+    private final cn.aiedge.erp.stock.service.ProductService productService;
     private final WarehouseService warehouseService;
     private final cn.aiedge.base.security.UserDataScopeFilter userDataScopeFilter;
     /**
@@ -147,16 +148,31 @@ public class StockController {
         return Result.ok(stockService.checkStockAlert());
     }
 
-    @Operation(summary = "根据产品ID查询库存汇总")
+    @Operation(summary = "根据产品ID查询库存汇总",
+            description = "商品存在但无库存行时返回 found=true、数量为 0，而不是 500；商品不存在返回 PRODUCT_NOT_FOUND")
     @SaCheckPermission("stock:detail")
     @GetMapping("/by-product/{productId}")
     public Result<Stock> getByProductId(
             @Parameter(description = "产品ID") @PathVariable Long productId) {
         Stock stock = stockService.getStockByProductId(productId);
-        if (stock == null) {
-            return Result.fail("该产品暂无库存记录");
+        if (stock != null) {
+            stock.setFound(true);
+            return Result.ok(stock);
         }
-        return Result.ok(stock);
+        cn.aiedge.erp.stock.entity.Product product = productService.getById(productId);
+        if (product == null) {
+            return Result.fail(cn.aiedge.common.exception.ErrorCodes.PRODUCT_NOT_FOUND, 404, "商品不存在");
+        }
+        Stock empty = new Stock();
+        empty.setProductId(productId);
+        empty.setProductName(product.getProductName());
+        empty.setProductCode(product.getProductCode());
+        empty.setUnit(product.getUnit());
+        empty.setQuantity(BigDecimal.ZERO);
+        empty.setAvailableQuantity(BigDecimal.ZERO);
+        empty.setFrozenQuantity(BigDecimal.ZERO);
+        empty.setFound(true);
+        return Result.ok(empty);
     }
 
     @Operation(summary = "导出库存列表")

@@ -9,9 +9,14 @@ package cn.aiedge.common.exception;
 public class BusinessException extends RuntimeException {
 
     /**
-     * 错误码
+     * HTTP 语义码
      */
     private final int code;
+
+    /**
+     * 对外稳定错误码（字符串，可为空）
+     */
+    private final String errorCode;
 
     /**
      * 错误消息
@@ -19,25 +24,39 @@ public class BusinessException extends RuntimeException {
     private final String message;
 
     public BusinessException(String message) {
-        super(message);
-        this.code = 500;
-        this.message = message;
+        this(null, 500, message, null);
     }
 
     public BusinessException(int code, String message) {
-        super(message);
-        this.code = code;
-        this.message = message;
+        this(null, code, message, null);
     }
 
     public BusinessException(int code, String message, Throwable cause) {
+        this(null, code, message, cause);
+    }
+
+    public BusinessException(String errorCode, int code, String message) {
+        this(errorCode, code, message, null);
+    }
+
+    private BusinessException(String errorCode, int code, String message, Throwable cause) {
         super(message, cause);
+        this.errorCode = errorCode;
         this.code = code;
         this.message = message;
     }
 
     public int getCode() {
         return code;
+    }
+
+    public String getErrorCode() {
+        return errorCode;
+    }
+
+    /** 带稳定错误码的业务异常。 */
+    public static BusinessException of(String errorCode, int code, String message) {
+        return new BusinessException(errorCode, code, message);
     }
 
     @Override

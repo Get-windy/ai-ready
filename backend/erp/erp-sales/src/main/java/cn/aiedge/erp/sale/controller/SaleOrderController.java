@@ -8,6 +8,7 @@ import cn.aiedge.erp.sale.dto.SaleLogisticsRemarkDTO;
 import cn.aiedge.erp.sale.dto.SaleOrderDTO;
 import cn.aiedge.erp.sale.dto.SaleOrderDetailDTO;
 import cn.aiedge.erp.sale.dto.SaleOrderListDTO;
+import cn.aiedge.erp.sale.dto.SaleOrderStatusDTO;
 import cn.aiedge.erp.sale.entity.SaleOrder;
 import cn.aiedge.erp.sale.service.ISaleOrderService;
 import cn.dev33.satoken.annotation.SaCheckLogin;
@@ -104,36 +105,86 @@ public class SaleOrderController {
     @PostMapping
     @SaCheckPermission("sale:order:create")
     @OperationLog(module = "销售订单管理", type = "CREATE", desc = "创建订单")
-    public ApiResponse<Long> create(@RequestBody SaleOrderDTO dto) {
+    public ApiResponse<Map<String, Object>> create(@RequestBody SaleOrderDTO dto) {
         // 组织维度（B7-2）：单据头**显式选的组织优先**，未选时才回退到用户默认组织；
         // 组织上下文（列表筛选）绝不参与 —— 见 OrgAttributionResolver。
         dto.setOrgId(orgAttributionResolver.resolveBillOrg(dto.getOrgId(), currentUserId()));
         // 外部单号幂等：重复提交返回已有单据（与人类/外部系统共用同一语义）
-        SaleOrder existing = saleOrderService.getByThirdPartyOrderNo(dto.getThirdPartyOrderNo());
+        SaleOrder existing = saleOrderService.getByThirdPartyOrderNo(dto.getThirdPartyOrderNo(), dto.getSource());
         if (existing != null) {
-            return ApiResponse.ok("已存在，返回原单", existing.getId());
+            return ApiResponse.ok("已存在，返回原单", buildCreateResult(existing, true));
         }
         try {
-            return ApiResponse.ok("创建成功", saleOrderService.createOrder(dto));
+            Long id = saleOrderService.createOrder(dto);
+            SaleOrder created = saleOrderService.getById(id);
+            return ApiResponse.ok("创建成功", buildCreateResult(created, id, false));
         } catch (DuplicateKeyException e) {
-            SaleOrder concurrent = saleOrderService.getByThirdPartyOrderNo(dto.getThirdPartyOrderNo());
+            SaleOrder concurrent = saleOrderService.getByThirdPartyOrderNo(dto.getThirdPartyOrderNo(), dto.getSource());
             if (concurrent != null) {
-                return ApiResponse.ok("已存在，返回原单", concurrent.getId());
+                return ApiResponse.ok("已存在，返回原单", buildCreateResult(concurrent, true));
             }
             throw e;
         }
+    }
+
+    /** 创建/幂等响应：同时给出内部单号与业务单号，调用方不必再猜。 */
+    private Map<String, Object> buildCreateResult(SaleOrder order, boolean idempotent) {
+        return buildCreateResult(order, order == null ? null : order.getId(), idempotent);
+    }
+
+    private Map<String, Object> buildCreateResult(SaleOrder order, Long fallbackId, boolean idempotent) {
+        Map<String, Object> result = new java.util.LinkedHashMap<>();
+        Long id = order != null ? order.getId() : fallbackId;
+        result.put("erpOrderId", id);
+        result.put("orderId", id);
+        result.put("orderNo", order == null ? null : order.getOrderNo());
+        result.put("thirdPartyOrderNo", order == null ? null : order.getThirdPartyOrderNo());
+        Integer status = order == null ? null : order.getStatus();
+        result.put("status", status);
+        result.put("statusCode", cn.aiedge.erp.sale.support.SaleOrderStatuses.code(status));
+        result.put("statusName", cn.aiedge.erp.sale.support.SaleOrderStatuses.name(status));
+        result.put("total", order == null ? null : order.getBillAmount());
+        result.put("createdAt", order == null ? null : order.getCreateTime());
+        result.put("idempotent", idempotent);
+        return result;
     }
 
     @Operation(summary = "按外部系统单号获取订单详情")
     @SaCheckPermission("sale:order:detail")
     @GetMapping("/by-third-party-no/{thirdPartyOrderNo}")
     @SaCheckLogin
-    public ApiResponse<SaleOrderDetailDTO> getByThirdPartyOrderNo(@PathVariable String thirdPartyOrderNo) {
-        SaleOrder order = saleOrderService.getByThirdPartyOrderNo(thirdPartyOrderNo);
+    public ApiResponse<SaleOrderDetailDTO> getByThirdPartyOrderNo(
+            @PathVariable String thirdPartyOrderNo,
+            @RequestParam(required = false) String source) {
+        SaleOrder order = saleOrderService.getByThirdPartyOrderNo(thirdPartyOrderNo, source);
         if (order == null) {
             throw BusinessException.notFound("未找到外部单号对应的订单: " + thirdPartyOrderNo);
         }
         return ApiResponse.ok(saleOrderService.getOrderDetail(order.getId()));
+    }
+
+    @Operation(summary = "查询订单状态")
+    @SaCheckPermission("sale:order:detail")
+    @GetMapping("/{id:\\d+}/status")
+    @SaCheckLogin
+    public ApiResponse<SaleOrderStatusDTO> getStatus(@PathVariable Long id) {
+        SaleOrderStatusDTO status = saleOrderService.getOrderStatus(id);
+        if (status == null) {
+            throw BusinessException.notFound("订单不存在: " + id);
+        }
+        return ApiResponse.ok(status);
+    }
+
+    @Operation(summary = "增量查询订单状态变更",
+            description = "返回 since 之后有更新的订单（含状态变更），按更新时间倒序；since 缺省回看 24 小时，最多 500 条/页")
+    @SaCheckPermission("sale:order:list")
+    @GetMapping("/changes")
+    @SaCheckLogin
+    public ApiResponse<List<SaleOrderStatusDTO>> changes(
+            @RequestParam(required = false) String since,
+            @RequestParam(defaultValue = "1") Integer pageNum,
+            @RequestParam(defaultValue = "100") Integer pageSize) {
+        return ApiResponse.ok(saleOrderService.listChangedSince(since, pageNum, pageSize));
     }
 
     /** 当前登录用户 id；无会话（极少见）时返回 null，不影响单据创建。 */

@@ -237,6 +237,59 @@ public class MdCustomerController {
         return ResponseEntity.ok(ApiResponse.ok(pageResult));
     }
 
+    @Operation(summary = "客户常用商品（按历史销售订单聚合）",
+            description = "按客户返回历史下单商品，供「老样子/照旧」候选；无历史返回空数组")
+    @SaCheckPermission("md:customer:list")
+    @GetMapping("/{id}/frequent-products")
+    public ResponseEntity<ApiResponse<List<Map<String, Object>>>> frequentProducts(
+            @PathVariable Long id,
+            @RequestParam(defaultValue = "20") Integer limit) {
+        // 客户对象级数据权限：未配置（null）不限制；配置了且不含该客户则返回空
+        Set<String> allowed = userDataScopeFilter.allowedIds("customer");
+        if (allowed != null && !allowed.contains(String.valueOf(id))) {
+            return ResponseEntity.ok(ApiResponse.ok(List.of()));
+        }
+        if (partyService.getById(id) == null) {
+            return ResponseEntity.ok(ApiResponse.ok(List.of()));
+        }
+        int size = limit == null || limit < 1 ? 20 : Math.min(limit, 100);
+        Long tenantId = cn.aiedge.base.config.MyBatisPlusConfig.getCurrentTenantIdValue();
+        // PostgreSQL 不支持 COUNT(DISTINCT ...) OVER (...)，拆成「最近一行」+「订单次数」两个 CTE。
+        String sql = """
+                WITH recent AS (
+                    SELECT DISTINCT ON (i.product_id)
+                           i.product_id,
+                           i.product_name,
+                           i.specification AS spec,
+                           i.unit,
+                           i.quantity AS last_qty,
+                           i.unit_price AS last_price,
+                           o.create_time AS last_order_at
+                    FROM erp_sale_order_item i
+                    JOIN erp_sale_order o ON o.id = i.order_id
+                    WHERE o.customer_id = ? AND o.deleted = 0 AND o.status <> 6
+                      AND o.tenant_id = ?
+                    ORDER BY i.product_id, o.create_time DESC, i.id DESC
+                ),
+                counts AS (
+                    SELECT i.product_id, COUNT(DISTINCT o.id) AS order_count
+                    FROM erp_sale_order_item i
+                    JOIN erp_sale_order o ON o.id = i.order_id
+                    WHERE o.customer_id = ? AND o.deleted = 0 AND o.status <> 6
+                      AND o.tenant_id = ?
+                    GROUP BY i.product_id
+                )
+                SELECT r.product_id, p.sku, r.product_name, r.spec, r.unit,
+                       r.last_qty, r.last_price, c.order_count, r.last_order_at
+                FROM recent r
+                JOIN counts c ON c.product_id = r.product_id
+                LEFT JOIN erp_product p ON p.id = r.product_id AND p.deleted = 0
+                ORDER BY c.order_count DESC, r.last_order_at DESC
+                LIMIT ?
+                """;
+        return ResponseEntity.ok(ApiResponse.ok(jdbcTemplate.queryForList(sql, id, tenantId, size)));
+    }
+
     // ==== 会员管理子标签 ====
 
     @Operation(summary = "分页查询客户会员（会员管理子标签）")
@@ -1464,6 +1517,10 @@ public class MdCustomerController {
         // 纳税人信息地址（与「联系地址」区分，后者取主联系人 detail_address）
         vo.setTaxAddress(party.getAddress());
         vo.setCreditLimit(party.getCreditLimit());
+        vo.setCurrentDebt(party.getCurrentDebt());
+        BigDecimal credit = party.getCreditLimit() != null ? party.getCreditLimit() : BigDecimal.ZERO;
+        BigDecimal debt = party.getCurrentDebt() != null ? party.getCurrentDebt() : BigDecimal.ZERO;
+        vo.setAvailableCredit(credit.subtract(debt).max(BigDecimal.ZERO));
         vo.setRemark(party.getRemark());
         // status Integer → String (兼容前端 ENABLED/DISABLED)
         vo.setStatus(party.getStatus() != null && party.getStatus() == 1 ? "ENABLED" : "DISABLED");

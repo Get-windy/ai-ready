@@ -25,6 +25,12 @@ public class Stock {
     private Long id;
 
     /**
+     * 查询结果标记：商品存在但尚无库存行时返回 true，数量为 0（不落库）。
+     */
+    @TableField(exist = false)
+    private Boolean found;
+
+    /**
      * 租户ID（多租户支持）
      */
     private Long tenantId;

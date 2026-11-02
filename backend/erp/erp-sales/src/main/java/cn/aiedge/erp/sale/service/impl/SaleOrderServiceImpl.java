@@ -10,6 +10,7 @@ import cn.aiedge.base.service.SysConfigService;
 import cn.aiedge.base.workflow.facade.ApprovalFacade;
 import cn.aiedge.common.event.SaleOrderReadyForPickEvent;
 import cn.aiedge.common.exception.BusinessException;
+import cn.aiedge.common.exception.ErrorCodes;
 import cn.aiedge.erp.sale.provider.SaleOrderPickBriefFactory;
 import cn.aiedge.common.serial.BizNumberGeneratorService;
 import cn.aiedge.erp.pricing.dto.PricingResult;
@@ -22,6 +23,7 @@ import cn.aiedge.erp.sale.dto.SaleOrderDTO;
 import cn.aiedge.erp.sale.dto.SaleOrderDetailDTO;
 import cn.aiedge.erp.sale.dto.SaleOrderItemDTO;
 import cn.aiedge.erp.sale.dto.SaleOrderListDTO;
+import cn.aiedge.erp.sale.dto.SaleOrderStatusDTO;
 import cn.aiedge.erp.sale.entity.*;
 import cn.aiedge.erp.sale.mapper.*;
 import cn.aiedge.erp.sale.service.ISaleOrderService;
@@ -289,13 +291,94 @@ public class SaleOrderServiceImpl extends ServiceImpl<SaleOrderMapper, SaleOrder
 
     @Override
     public SaleOrder getByThirdPartyOrderNo(String thirdPartyOrderNo) {
+        return getByThirdPartyOrderNo(thirdPartyOrderNo, null);
+    }
+
+    @Override
+    public SaleOrder getByThirdPartyOrderNo(String thirdPartyOrderNo, String source) {
         if (thirdPartyOrderNo == null || thirdPartyOrderNo.isBlank()) {
             return null;
         }
+        String no = thirdPartyOrderNo.trim();
+        SaleOrder order = this.getOne(new LambdaQueryWrapper<SaleOrder>()
+                .eq(SaleOrder::getThirdPartyOrderNo, no)
+                .last("LIMIT 1"), false);
+        if (order != null || source == null || source.isBlank()) {
+            return order;
+        }
+        // 兼容历史写法 <source>:<no>；新单据一律原样保存外部单号，不再自动拼接前缀
         return this.getOne(new LambdaQueryWrapper<SaleOrder>()
-                .eq(SaleOrder::getThirdPartyOrderNo, thirdPartyOrderNo.trim())
+                .eq(SaleOrder::getThirdPartyOrderNo, source.trim() + ":" + no)
                 .last("LIMIT 1"), false);
     }
+
+    @Override
+    public SaleOrderStatusDTO getOrderStatus(Long id) {
+        SaleOrder order = getById(id);
+        if (order == null) {
+            return null;
+        }
+        if (!docOwnershipGuard.canViewDoc(order.getCreateBy(),
+                order.getStatus() != null && order.getStatus() == 0)) {
+            throw BusinessException.forbidden("无权查看他人的单据");
+        }
+        return toStatusDTO(order);
+    }
+
+    @Override
+    public List<SaleOrderStatusDTO> listChangedSince(String since, Integer pageNum, Integer pageSize) {
+        LocalDateTime from = parseSince(since);
+        int num = pageNum == null || pageNum < 1 ? 1 : pageNum;
+        int size = pageSize == null || pageSize < 1 ? 100 : Math.min(pageSize, 500);
+        LambdaQueryWrapper<SaleOrder> wrapper = new LambdaQueryWrapper<>();
+        wrapper.ge(SaleOrder::getUpdateTime, from);
+        applyDocOwnershipScope(wrapper);
+        wrapper.orderByDesc(SaleOrder::getUpdateTime).orderByDesc(SaleOrder::getId);
+        Page<SaleOrder> page = page(new Page<>(num, size), wrapper);
+        return page.getRecords().stream().map(this::toStatusDTO).collect(Collectors.toList());
+    }
+
+    /** since 同时兼容 yyyy-MM-dd、yyyy-MM-dd HH:mm:ss 与 ISO-8601；缺省回看 24 小时。 */
+    private LocalDateTime parseSince(String since) {
+        if (since == null || since.isBlank()) {
+            return LocalDateTime.now().minusHours(24);
+        }
+        String v = since.trim().replace(' ', 'T');
+        try {
+            if (v.length() == 10) {
+                return LocalDate.parse(v).atStartOfDay();
+            }
+            return LocalDateTime.parse(v.length() > 19 ? v.substring(0, 19) : v);
+        } catch (Exception e) {
+            try {
+                return java.time.OffsetDateTime.parse(since.trim()).toLocalDateTime();
+            } catch (Exception ignored) {
+                throw BusinessException.badRequest("since 格式应为 yyyy-MM-dd HH:mm:ss 或 ISO-8601");
+            }
+        }
+    }
+
+    /** 内部 0~6 状态 → 对外稳定状态码 + 布尔进度。 */
+    private SaleOrderStatusDTO toStatusDTO(SaleOrder order) {
+        SaleOrderStatusDTO dto = new SaleOrderStatusDTO();
+        Integer status = order.getStatus();
+        dto.setErpOrderId(order.getId());
+        dto.setOrderNo(order.getOrderNo());
+        dto.setThirdPartyOrderNo(order.getThirdPartyOrderNo());
+        dto.setStatusCode(cn.aiedge.erp.sale.support.SaleOrderStatuses.code(status));
+        dto.setStatusName(getStatusName(status));
+        BigDecimal bill = order.getBillAmount();
+        BigDecimal received = order.getReceivedAmount();
+        dto.setPaid(bill != null && bill.compareTo(BigDecimal.ZERO) > 0
+                && received != null && received.compareTo(bill) >= 0);
+        dto.setShipped(status != null && status >= 3 && status != 6);
+        dto.setDelivered(status != null && status == 5);
+        dto.setCancelled(status != null && status == 6);
+        dto.setUpdatedAt(order.getUpdateTime());
+        dto.setLogistics(null);
+        return dto;
+    }
+
 
     @Override
     public Map<String, Object> quote(SaleOrderDTO dto) {
@@ -329,6 +412,12 @@ public class SaleOrderServiceImpl extends ServiceImpl<SaleOrderMapper, SaleOrder
         if (dto.getThirdPartyOrderNo() != null) {
             String thirdPartyOrderNo = dto.getThirdPartyOrderNo().trim();
             dto.setThirdPartyOrderNo(thirdPartyOrderNo.isEmpty() ? null : thirdPartyOrderNo);
+        }
+        if (dto.getCustomerId() == null) {
+            throw BusinessException.of(ErrorCodes.CUSTOMER_NOT_FOUND, 400, "customerId 不能为空");
+        }
+        if (partyMapper.selectById(dto.getCustomerId()) == null) {
+            throw BusinessException.of(ErrorCodes.CUSTOMER_NOT_FOUND, 404, "客户不存在: " + dto.getCustomerId());
         }
         if (dto.getOrderNo() == null || dto.getOrderNo().isEmpty()) {
             dto.setOrderNo(generateOrderNo());
@@ -528,7 +617,8 @@ public class SaleOrderServiceImpl extends ServiceImpl<SaleOrderMapper, SaleOrder
         // submitForApproval 写入），改完直接 approve，等于被改内容跳过了审批 —— 内控硬伤。
         // 合法解锁回路：审批人驳回 → 回草稿(0) → 改 → 重提。前端列表与表单已按 status !== 0 锁死，此处单边跟上。
         if (order.getStatus() != 0) {
-            throw BusinessException.badRequest("只有草稿状态的订单可以修改，待审批/已审批订单请先驳回再改");
+            throw BusinessException.of(ErrorCodes.ORDER_STATE_INVALID, 409,
+                    "只有草稿状态的订单可以修改，待审批/已审批订单请先驳回再改");
         }
         // 他人草稿：默认不可改，需 doc:draft:edit-others
         if (!docOwnershipGuard.canEditDraft(order.getCreateBy())) {
@@ -638,7 +728,8 @@ public class SaleOrderServiceImpl extends ServiceImpl<SaleOrderMapper, SaleOrder
         SaleOrder order = getById(id);
         if (order == null) throw BusinessException.notFound("订单不存在");
         assertNotFromSync(order);
-        if (order.getStatus() > 1) throw BusinessException.badRequest("只有草稿和待审批状态的订单可以删除");
+        if (order.getStatus() > 1) throw BusinessException.of(ErrorCodes.ORDER_STATE_INVALID, 409,
+                "只有草稿和待审批状态的订单可以删除");
         // 删除他人草稿等同于修改他人草稿
         if (order.getStatus() == 0 && !docOwnershipGuard.canEditDraft(order.getCreateBy())) {
             throw BusinessException.forbidden("无权删除他人的草稿");
@@ -670,7 +761,8 @@ public class SaleOrderServiceImpl extends ServiceImpl<SaleOrderMapper, SaleOrder
         // 外链同步来的订单是**只读镜像**：审批在源平台完成，本系统不得再走一遍 ——
         // 否则同一张单两边各审一次、结论还可能相反。下次同步会把源端的最终状态拉回来。
         assertNotFromSync(order);
-        if (order.getStatus() != 0) throw BusinessException.badRequest("只有草稿状态的订单可以提交审批");
+        if (order.getStatus() != 0) throw BusinessException.of(ErrorCodes.ORDER_STATE_INVALID, 409,
+                "只有草稿状态的订单可以提交审批");
         // 提交他人草稿等同于修改他人草稿
         if (!docOwnershipGuard.canEditDraft(order.getCreateBy())) {
             throw BusinessException.forbidden("无权提交他人的草稿");
@@ -731,7 +823,8 @@ public class SaleOrderServiceImpl extends ServiceImpl<SaleOrderMapper, SaleOrder
             if (reserveMode() != ReserveMode.NONE) {
                 List<String> shortages = checkStockAvailability(order);
                 if (!shortages.isEmpty()) {
-                    throw BusinessException.badRequest("库存不足，无法审批通过：\n" + String.join("\n", shortages));
+                    throw BusinessException.of(ErrorCodes.STOCK_EMPTY, 409,
+                            "库存不足，无法审批通过：\n" + String.join("\n", shortages));
                 }
             }
             if (driveEngineApproval(inFlight, "approve", auditorId, null)) {
@@ -749,7 +842,8 @@ public class SaleOrderServiceImpl extends ServiceImpl<SaleOrderMapper, SaleOrder
                 && (order.getStockReserved() == null || order.getStockReserved() != 1)) {
             List<String> stockShortages = checkAndFreezeStock(order);
             if (!stockShortages.isEmpty()) {
-                throw BusinessException.badRequest("库存不足，无法审批通过：\n" + String.join("\n", stockShortages));
+                throw BusinessException.of(ErrorCodes.STOCK_EMPTY, 409,
+                        "库存不足，无法审批通过：\n" + String.join("\n", stockShortages));
             }
             order.setStockReserved(1);
         }
@@ -904,7 +998,7 @@ public class SaleOrderServiceImpl extends ServiceImpl<SaleOrderMapper, SaleOrder
         SaleOrder order = getById(id);
         if (order == null) throw BusinessException.notFound("订单不存在");
         if (order.getStatus() != 2 && order.getStatus() != 3)
-            throw BusinessException.badRequest("订单状态不允许出库");
+            throw BusinessException.of(ErrorCodes.ORDER_STATE_INVALID, 409, "订单状态不允许出库");
 
         // 解冻以**订单仓库**为准：审批通过冻结时用的就是 order.getWarehouseId()（见 checkAndFreezeStock），
         // 请求参数只在订单未指定仓库时兜底。用错仓库会让解冻落空、冻结量留在原仓库（冻结泄漏）。
@@ -1061,9 +1155,41 @@ public class SaleOrderServiceImpl extends ServiceImpl<SaleOrderMapper, SaleOrder
         return count != null && count > 0;
     }
 
+    /**
+     * 兼容外部下单直接传 SKU：把 sku 解析为 productId，并补齐商品名/规格/单位。
+     * 人类前端仍可传 productId，两种入口共用同一标准 DTO。
+     */
+    private void resolveSkuItems(List<SaleOrderItemDTO> items) {
+        for (SaleOrderItemDTO item : items) {
+            if (item.getProductId() != null || item.getSku() == null || item.getSku().isBlank()) {
+                continue;
+            }
+            Product product = productService.lambdaQuery()
+                    .eq(Product::getSku, item.getSku().trim())
+                    .eq(Product::getDeleted, 0)
+                    .last("LIMIT 1")
+                    .one();
+            if (product == null) {
+                throw BusinessException.of(ErrorCodes.PRODUCT_NOT_FOUND, 404, "SKU 不存在: " + item.getSku());
+            }
+            item.setProductId(product.getId());
+            if (item.getProductName() == null || item.getProductName().isBlank()) {
+                item.setProductName(product.getProductName());
+            }
+            if (item.getUnit() == null || item.getUnit().isBlank()) {
+                item.setUnit(product.getUnit());
+            }
+            if (item.getSpecification() == null || item.getSpecification().isBlank()) {
+                item.setSpecification(product.getSpec());
+            }
+        }
+    }
+
     @Override
     public void calculateAmount(SaleOrderDTO dto) {
         if (dto.getItems() == null || dto.getItems().isEmpty()) return;
+
+        resolveSkuItems(dto.getItems());
 
         BigDecimal totalAmount = BigDecimal.ZERO;
         BigDecimal totalQty = BigDecimal.ZERO;
@@ -1084,8 +1210,11 @@ public class SaleOrderServiceImpl extends ServiceImpl<SaleOrderMapper, SaleOrder
                 item.setCalculatedPrice(price);
                 item.setPriceSource(pricing.source());
             } else {
-                price = item.getCalculatedPrice() != null ? item.getCalculatedPrice() :
-                        (item.getUnitPrice() != null ? item.getUnitPrice() : BigDecimal.ZERO);
+                if (item.getCalculatedPrice() == null && item.getUnitPrice() == null) {
+                    throw BusinessException.of(ErrorCodes.PRICE_NOT_FOUND, 400,
+                            "商品未配置价格: productId=" + item.getProductId());
+                }
+                price = item.getCalculatedPrice() != null ? item.getCalculatedPrice() : item.getUnitPrice();
                 log.warn("销售订单行未解析到服务端权威价，保留前端值: orderNo={}, productId={}, customerId={}, price={}",
                         dto.getOrderNo(), item.getProductId(), dto.getCustomerId(), price);
             }
@@ -1544,7 +1673,7 @@ public class SaleOrderServiceImpl extends ServiceImpl<SaleOrderMapper, SaleOrder
         SaleOrder order = getById(id);
         if (order == null) throw BusinessException.notFound("订单不存在");
         if (order.getStatus() == null || (order.getStatus() != 2 && order.getStatus() != 3)) {
-            throw BusinessException.badRequest("订单状态不允许拣货");
+            throw BusinessException.of(ErrorCodes.ORDER_STATE_INVALID, 409, "订单状态不允许拣货");
         }
         List<SaleOrderItem> items = itemMapper.selectByOrderId(id);
         BigDecimal totalPicked = BigDecimal.ZERO;
@@ -2897,17 +3026,7 @@ public class SaleOrderServiceImpl extends ServiceImpl<SaleOrderMapper, SaleOrder
     }
 
     private String getStatusName(Integer status) {
-        if (status == null) return "未知";
-        return switch (status) {
-            case 0 -> "草稿";
-            case 1 -> "待审核";
-            case 2 -> "待发货";
-            case 3 -> "部分发货";
-            case 4 -> "发货完成";
-            case 5 -> "交易完成";
-            case 6 -> "已取消";
-            default -> "未知";
-        };
+        return cn.aiedge.erp.sale.support.SaleOrderStatuses.name(status);
     }
 
     private String getCurrentUserName() {
@@ -2975,7 +3094,8 @@ public class SaleOrderServiceImpl extends ServiceImpl<SaleOrderMapper, SaleOrder
         }
         List<String> shortages = checkAndFreezeStock(order);
         if (!shortages.isEmpty()) {
-            throw BusinessException.badRequest("库存不足，无法占用可用库存：\n" + String.join("\n", shortages));
+            throw BusinessException.of(ErrorCodes.STOCK_EMPTY, 409,
+                    "库存不足，无法占用可用库存：\n" + String.join("\n", shortages));
         }
         order.setStockReserved(1);
         updateById(order);

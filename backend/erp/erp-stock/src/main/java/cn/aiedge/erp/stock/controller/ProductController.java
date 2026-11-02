@@ -124,6 +124,9 @@ public class ProductController {
                 .eq(Product::getSku, sku)
                 .eq(Product::getDeleted, 0)
                 .one();
+        if (product == null) {
+            return Result.fail(cn.aiedge.common.exception.ErrorCodes.PRODUCT_NOT_FOUND, 404, "SKU 不存在: " + sku);
+        }
         return Result.ok(product);
     }
 

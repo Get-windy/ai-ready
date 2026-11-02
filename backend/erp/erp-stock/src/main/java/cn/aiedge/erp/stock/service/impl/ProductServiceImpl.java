@@ -140,7 +140,9 @@ public class ProductServiceImpl extends ServiceImpl<ProductMapper, Product> impl
                     .or()
                     .like("p.spec", keyword)
                     .or()
-                    .like("p.model", keyword));
+                    .like("p.model", keyword)
+                    .or()
+                    .like("p.brand", keyword));
         }
 
         // 状态筛选

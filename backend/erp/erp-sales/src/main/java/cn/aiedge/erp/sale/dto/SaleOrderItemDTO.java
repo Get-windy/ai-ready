@@ -18,6 +18,8 @@ public class SaleOrderItemDTO {
 
     // ═══ 商品信息 ═══
     private Long productId;
+    /** 商品 SKU（外部下单可直接传 SKU，服务端解析成 productId） */
+    private String sku;
     private String productCode;
     private String productName;
     private String image;

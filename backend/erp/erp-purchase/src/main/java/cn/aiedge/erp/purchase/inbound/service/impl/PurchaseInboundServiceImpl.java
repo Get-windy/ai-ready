@@ -116,6 +116,12 @@ public class PurchaseInboundServiceImpl extends ServiceImpl<PurchaseInboundMappe
                     .or().like(PurchaseInbound::getOrderNo, q.getKeyword())
                     .or().like(PurchaseInbound::getSupplierName, q.getKeyword()));
         }
+        // 按到货商品名筛选：入库明细是独立表，用 EXISTS 子查询，避免主表与明细的 1:N 重复行
+        wrapper.exists(hasText(q.getProductKeyword()),
+                "SELECT 1 FROM erp_purchase_inbound_item i "
+                        + "WHERE i.inbound_id = erp_purchase_inbound.id "
+                        + "AND i.product_name LIKE CONCAT('%', {0}, '%')",
+                q.getProductKeyword());
         wrapper.like(hasText(q.getInboundNo()), PurchaseInbound::getInboundNo, q.getInboundNo());
         wrapper.like(hasText(q.getSupplierName()), PurchaseInbound::getSupplierName, q.getSupplierName());
         wrapper.like(hasText(q.getOrderNo()), PurchaseInbound::getOrderNo, q.getOrderNo());

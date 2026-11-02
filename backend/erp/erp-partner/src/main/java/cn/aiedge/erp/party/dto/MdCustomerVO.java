@@ -35,6 +35,10 @@ public class MdCustomerVO {
     /** 纳税人信息：开户行地址 */
     private String bankAddress;
     private BigDecimal creditLimit;
+    /** 当前欠款 */
+    private BigDecimal currentDebt;
+    /** 可用授信 = 授信额度 - 当前欠款（不为负） */
+    private BigDecimal availableCredit;
     private String remark;
     private String status;
     private String statusDesc;

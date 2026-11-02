@@ -66,6 +66,12 @@ public class SaleOrderDTO {
      */
     private String thirdPartyOrderNo;
 
+    /**
+     * 外部系统标识（如 WEX）。仅用于幂等匹配历史 {@code <source>:<no>} 写法，
+     * 不落库；新单据的 thirdPartyOrderNo 仍按调用方传入值原样保存。
+     */
+    private String source;
+
     // ═══ 备注 ═══
     private String remark;
     private String buyerRemark;
