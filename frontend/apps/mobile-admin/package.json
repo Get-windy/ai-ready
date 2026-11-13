@@ -1,6 +1,6 @@
 {
   "name": "mobile-admin",
-  "version": "0.3.0",
+  "version": "0.3.97",
   "description": "手机管理端 - 移动审批、数据看板、客户管理",
   "type": "module",
   "scripts": {
@@ -15,7 +15,6 @@
     "vue-router": "^4.2.0",
     "pinia": "^2.1.0",
     "vant": "^4.8.0",
-    "@vueuse/core": "^10.9.0",
     "axios": "^1.6.0",
     "dayjs": "^1.11.0",
     "echarts": "^5.5.0"

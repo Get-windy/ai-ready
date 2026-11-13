@@ -1,6 +1,6 @@
 {
   "name": "ai-ready-frontend",
-  "version": "0.3.12",
+  "version": "0.3.97",
   "description": "企智连系统前端模块 - 前后端分离架构",
   "private": true,
   "scripts": {
@@ -30,7 +30,6 @@
     "eslint": "^8.x",
     "husky": "^9.0.0",
     "lint-staged": "^15.0.0",
-    "playwright": "^1.60.0",
     "stylelint": "^16.0.0",
     "stylelint-config-standard": "^37.0.0",
     "stylelint-config-standard-vue": "^1.0.0",
