@@ -1,7 +1,9 @@
 package cn.aiedge.tenant.controller;
 
+import cn.aiedge.base.entity.SysProjectConfig;
 import cn.aiedge.base.entity.SysTenant;
 import cn.aiedge.base.entity.SysTenantProfile;
+import cn.aiedge.base.mapper.SysProjectConfigMapper;
 import cn.aiedge.base.mapper.TenantMapper;
 import cn.aiedge.base.security.SecurityContext;
 import cn.aiedge.base.vo.Result;
@@ -11,14 +13,19 @@ import cn.aiedge.tenant.dto.CompanyProfileVO;
 import cn.aiedge.tenant.service.TenantProfileService;
 import cn.dev33.satoken.annotation.SaCheckLogin;
 import cn.dev33.satoken.annotation.SaCheckPermission;
+import cn.hutool.json.JSONObject;
+import cn.hutool.json.JSONUtil;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.web.bind.annotation.*;
 
+import java.time.format.DateTimeFormatter;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
@@ -40,6 +47,7 @@ import java.util.Map;
  *       {@link cn.aiedge.tenant.service.TenantProfileService}，租户条件在服务层显式带上。</li>
  * </ul>
  */
+@Slf4j
 @RestController
 @RequestMapping("/api/tenant")
 @SaCheckLogin
@@ -56,6 +64,18 @@ public class TenantController {
 
     /** 企业档案（1:1 子表）读写；两张表的写入在同一事务内完成 */
     private final TenantProfileService tenantProfileService;
+
+    /**
+     * 租户级界面配置（logo/主题/功能开关/用户上限/到期日）。
+     * 存 {@code sys_project_config}（该表在租户忽略清单里，平台侧可按目标 tenant_id 读写）。
+     */
+    private final SysProjectConfigMapper projectConfigMapper;
+
+    /** 租户配置在 sys_project_config 中的键与允许写入的字段白名单 */
+    private static final String TENANT_CONFIG_KEY = "tenant.config";
+    private static final List<String> TENANT_CONFIG_FIELDS =
+            List.of("logo", "themeColor", "features", "maxUsers", "expireDate");
+    private static final DateTimeFormatter DATE_FORMAT = DateTimeFormatter.ofPattern("yyyy-MM-dd");
 
     /**
      * 分页查询租户
@@ -274,7 +294,11 @@ public class TenantController {
     }
 
     /**
-     * 获取租户配置（占位，返回空配置）
+     * 获取租户配置。
+     *
+     * <p>此前返回写死的空配置（logo 空、maxUsers 100），管理端怎么改都不会生效。
+     * 现在读 {@code sys_project_config} 中该租户的 {@code tenant.config}，
+     * 未配置时返回默认值并用 {@code sys_tenant.expire_time} 补到期日。</p>
      */
     @GetMapping("/{id}/config")
     @Operation(summary = "获取租户配置")
@@ -284,26 +308,126 @@ public class TenantController {
         if (tenant == null || tenant.getDeleted() == 1) {
             return Result.fail(404, "租户不存在");
         }
-        Map<String, Object> config = Map.of(
-            "id", 0,
-            "tenantId", id,
-            "logo", "",
-            "themeColor", "#1890ff",
-            "features", "",
-            "maxUsers", 100,
-            "expireDate", ""
-        );
+
+        SysProjectConfig row = projectConfigMapper.selectRowByTenant(id, TENANT_CONFIG_KEY);
+        Map<String, Object> config = defaultTenantConfig(id);
+        config.put("id", row == null || row.getId() == null ? 0 : row.getId());
+        if (row != null && row.getConfigValue() != null && !row.getConfigValue().isBlank()) {
+            try {
+                JSONObject stored = JSONUtil.parseObj(row.getConfigValue());
+                for (String field : TENANT_CONFIG_FIELDS) {
+                    if (stored.containsKey(field)) {
+                        config.put(field, stored.get(field));
+                    }
+                }
+            } catch (Exception e) {
+                // 存储内容是脏数据时回退默认值并告警，不让配置接口整体失败
+                log.warn("租户配置 JSON 解析失败: tenantId={}, error={}", id, e.getMessage());
+            }
+        }
+        // 到期日以租户主档为准（配置里没单独设置时）
+        Object expireDate = config.get("expireDate");
+        if ((expireDate == null || String.valueOf(expireDate).isBlank()) && tenant.getExpireTime() != null) {
+            config.put("expireDate", tenant.getExpireTime().format(DATE_FORMAT));
+        }
         return Result.ok(config);
     }
 
     /**
-     * 更新租户配置（占位）
+     * 更新租户配置。只接受白名单字段，合并后整体写入 {@code tenant.config}；
+     * 不再「返回 ok(true) 但什么都没存」。
      */
     @SaCheckPermission("system:tenant:update")
     @PutMapping("/{id}/config")
     @Operation(summary = "更新租户配置")
     public Result<Boolean> updateConfig(@PathVariable Long id, @RequestBody Map<String, Object> config) {
-        // 配置存储暂未实现，返回成功占位
+        SysTenant tenant = tenantMapper.selectById(id);
+        if (tenant == null || tenant.getDeleted() == 1) {
+            return Result.fail(404, "租户不存在");
+        }
+        if (config == null || config.isEmpty()) {
+            throw BusinessException.badRequest("租户配置不能为空");
+        }
+
+        SysProjectConfig row = projectConfigMapper.selectRowByTenant(id, TENANT_CONFIG_KEY);
+        Map<String, Object> merged = defaultTenantConfig(id);
+        if (row != null && row.getConfigValue() != null && !row.getConfigValue().isBlank()) {
+            try {
+                JSONObject stored = JSONUtil.parseObj(row.getConfigValue());
+                for (String field : TENANT_CONFIG_FIELDS) {
+                    if (stored.containsKey(field)) {
+                        merged.put(field, stored.get(field));
+                    }
+                }
+            } catch (Exception e) {
+                log.warn("租户配置 JSON 解析失败，按默认值合并: tenantId={}, error={}", id, e.getMessage());
+            }
+        }
+        for (String field : TENANT_CONFIG_FIELDS) {
+            if (config.containsKey(field)) {
+                merged.put(field, validateTenantConfigField(field, config.get(field)));
+            }
+        }
+
+        // 只持久化白名单字段，id/tenantId 属于响应元数据，不写进配置 JSON
+        Map<String, Object> toStore = new LinkedHashMap<>();
+        for (String field : TENANT_CONFIG_FIELDS) {
+            toStore.put(field, merged.get(field));
+        }
+        String json = JSONUtil.toJsonStr(toStore);
+        if (row == null) {
+            SysProjectConfig created = new SysProjectConfig()
+                    .setTenantId(id)
+                    .setConfigKey(TENANT_CONFIG_KEY)
+                    .setConfigValue(json)
+                    .setConfigType("json")
+                    .setConfigGroup("tenant")
+                    .setDescription("租户界面配置")
+                    .setStatus(0);
+            projectConfigMapper.insert(created);
+        } else {
+            row.setConfigValue(json);
+            row.setStatus(0);
+            projectConfigMapper.updateById(row);
+        }
         return Result.ok(true);
+    }
+
+    /** 租户配置默认值（与前端表单字段保持一致） */
+    private Map<String, Object> defaultTenantConfig(Long tenantId) {
+        Map<String, Object> config = new LinkedHashMap<>();
+        config.put("id", 0);
+        config.put("tenantId", tenantId);
+        config.put("logo", "");
+        config.put("themeColor", "#1890ff");
+        config.put("features", "");
+        config.put("maxUsers", 100);
+        config.put("expireDate", "");
+        return config;
+    }
+
+    /** 字段白名单 + 基本类型校验，避免把任意 JSON 写进配置表 */
+    private Object validateTenantConfigField(String field, Object value) {
+        if (value == null) {
+            return "";
+        }
+        switch (field) {
+            case "maxUsers" -> {
+                if (!(value instanceof Number number) || number.intValue() < 1) {
+                    throw BusinessException.badRequest("maxUsers 必须为正整数");
+                }
+                return number.intValue();
+            }
+            case "themeColor" -> {
+                String color = String.valueOf(value).trim();
+                if (!color.matches("^#[0-9a-fA-F]{6}$")) {
+                    throw BusinessException.badRequest("themeColor 必须是 #RRGGBB 格式");
+                }
+                return color;
+            }
+            default -> {
+                return String.valueOf(value);
+            }
+        }
     }
 }

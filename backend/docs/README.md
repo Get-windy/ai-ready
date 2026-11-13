@@ -14,7 +14,7 @@ AI-Ready 是一套面向**中小型商贸企业**的 ERP/CRM/WMS/DMS 一体化�
 | PostgreSQL | 15.x | 关系型数据库 |
 | Redis | 7.x | 缓存 / Token / 分布式会话 |
 | Sa-Token | 1.37.0 | 认证授权 |
-| Flyway | 9.22.3 | 数据库版本管理 |
+| Flyway | 10.20.1 | 数据库版本管理 |
 | XXL-Job | 2.4.1 | 分布式任务调度 |
 | Knife4j | 4.5.0 | API 文档 |
 | Hutool | 5.8.26 | 工具库 |
@@ -34,7 +34,7 @@ backend/
 │   ├── payment/core-payment/     # 支付服务
 │   └ notification/core-notification/ # 通知模块
 │
-├── erp/                          # ERP业务模块群 (14个子模块)
+├── erp/                          # ERP业务模块群 (13个子模块)
 │   ├── erp-purchase/             # 采购管理 (采购订单、入库、退货、换货、询价、合同)
 │   ├── erp-sales/                # 销售管理 (销售订单、出库、退货、换货、零售、预订货、促销、组装拆卸)
 │   ├── erp-stock/                # 库存管理 (商品档案、库存、盘点、调拨、批次序列号)
@@ -43,7 +43,6 @@ backend/
 │   ├── erp-pricing/              # 定价管理
 │   ├── erp-supplier-portal/      # 供应商门户 (询价报价、绩效、积分)
 │   ├── erp-printing/             # 打印服务 (模板、任务、日志、签名)
-│   ├── erp-delivery-route/       # 配送路线 (高德导航)
 │   ├── erp-observability/        # 可观测性 (业务指标、系统监控)
 │   ├── erp-budget/               # 预算管理 (Spring Data JPA)
 │   ├── erp-mall/                 # B2B商城

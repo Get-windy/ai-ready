@@ -18,6 +18,7 @@ import org.springframework.beans.BeanUtils;
 import org.springframework.web.bind.annotation.*;
 
 import java.math.BigDecimal;
+import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.stream.Collectors;
@@ -131,16 +132,18 @@ public class PrePaymentController {
     @GetMapping("/statistics")
     @Operation(summary = "预付款统计")
     public Map<String, Object> statistics() {
+        // 一次查询后在内存分组：原实现按状态发 5 次 count + 1 次全量 list，共 6 次往返。
+        List<PrePayment> all = prePaymentService.lambdaQuery()
+                .eq(PrePayment::getDeleted, 0)
+                .list();
+        Map<String, Long> countByStatus = all.stream()
+                .filter(p -> p.getStatus() != null)
+                .collect(Collectors.groupingBy(PrePayment::getStatus, Collectors.counting()));
         Map<String, Object> stats = new java.util.HashMap<>();
         for (String status : new String[]{"draft", "confirmed", "offset", "recovered", "refunded"}) {
-            stats.put(status, prePaymentService.lambdaQuery()
-                    .eq(PrePayment::getStatus, status)
-                    .eq(PrePayment::getDeleted, 0)
-                    .count());
+            stats.put(status, countByStatus.getOrDefault(status, 0L));
         }
-        stats.put("totalAmount", prePaymentService.lambdaQuery()
-                .eq(PrePayment::getDeleted, 0)
-                .list().stream()
+        stats.put("totalAmount", all.stream()
                 .map(PrePayment::getAmount)
                 .filter(Objects::nonNull)
                 .reduce(BigDecimal.ZERO, BigDecimal::add));

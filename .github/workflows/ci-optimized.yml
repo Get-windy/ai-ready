@@ -333,23 +333,16 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: ${{ env.NODE_VERSION }}
-          cache: 'npm'
-          cache-dependency-path: 'frontend/apps/pc-admin/package-lock.json'
-
-      - name: Cache npm Dependencies
-        uses: actions/cache@v4
-        with:
-          path: ~/.npm
-          key: npm-${{ runner.os }}-${{ hashFiles('frontend/apps/pc-admin/package-lock.json') }}
-          restore-keys: npm-${{ runner.os }}-
+          cache: 'pnpm'
+          cache-dependency-path: 'frontend/pnpm-lock.yaml'
 
       - name: Install Dependencies
-        working-directory: frontend/apps/pc-admin
-        run: npm ci --prefer-offline --no-audit
+        working-directory: frontend
+        run: corepack enable && pnpm install --frozen-lockfile
 
       - name: Build Frontend
-        working-directory: frontend/apps/pc-admin
-        run: npm run build
+        working-directory: frontend
+        run: pnpm --filter ai-ready-admin build
         env:
           CI: false
           NODE_OPTIONS: '--max-old-space-size=4096'

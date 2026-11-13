@@ -25,6 +25,7 @@ import cn.aiedge.erp.sale.util.UnifiedDocConverter;
 import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
 import com.baomidou.mybatisplus.core.metadata.OrderItem;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
@@ -42,6 +43,7 @@ import java.util.stream.Collectors;
  * 统一销售单据查询服务实现
  * 整合销售订单、销售出库单、销售退货单、销售换货单的查询
  */
+@Slf4j
 @Service
 public class UnifiedSalesDocQueryServiceImpl implements UnifiedSalesDocQueryService {
 
@@ -855,7 +857,7 @@ public class UnifiedSalesDocQueryServiceImpl implements UnifiedSalesDocQueryServ
 
             // 检查日期字符串长度，确保是有效格式
             if (dateString.length() < 8) {
-                System.out.println("日期格式太短: " + dateString + ", 将跳过日期过滤");
+                log.warn("日期格式太短: {}, 将跳过日期过滤", dateString);
                 return null;
             }
 
@@ -874,7 +876,7 @@ public class UnifiedSalesDocQueryServiceImpl implements UnifiedSalesDocQueryServ
                     return java.sql.Timestamp.valueOf(localDateTime);
                 } catch (Exception e3) {
                     // 如果所有格式都不匹配，记录日志并返回null
-                    System.out.println("日期格式解析失败: " + dateString + ", 将跳过日期过滤. 原始异常: " + e3.getMessage());
+                    log.warn("日期格式解析失败: {}, 将跳过日期过滤", dateString, e3);
                     return null;
                 }
             }

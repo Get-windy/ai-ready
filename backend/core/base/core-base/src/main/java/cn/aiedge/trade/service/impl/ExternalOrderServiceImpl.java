@@ -1,5 +1,6 @@
 package cn.aiedge.trade.service.impl;
 
+import cn.aiedge.common.exception.BusinessException;
 import cn.aiedge.common.result.PageResult;
 import cn.aiedge.common.utils.TimeParsers;
 import cn.aiedge.trade.channel.CallbackPayloadParser;
@@ -10,15 +11,21 @@ import cn.aiedge.trade.entity.ExternalOrderRaw;
 import cn.aiedge.trade.mapper.ExternalChannelConfigMapper;
 import cn.aiedge.trade.mapper.ExternalOrderRawMapper;
 import cn.aiedge.trade.service.ExternalOrderService;
+import cn.aiedge.trade.spi.ExternalOrderConverter;
+import cn.hutool.json.JSONObject;
+import cn.hutool.json.JSONUtil;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.StringUtils;
 
 import java.time.LocalDateTime;
+import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -33,6 +40,11 @@ public class ExternalOrderServiceImpl implements ExternalOrderService {
     private final ExternalOrderRawMapper rawMapper;
     private final ExternalChannelConfigMapper configMapper;
     private final List<ExternalChannelAdapter> adapters;
+    /**
+     * 销售订单转换器（erp-sales 提供实现）。可选注入：模块缺失时 getIfAvailable() 返回 null，
+     * 转换会明确失败，而不是继续伪造 internalOrderId。
+     */
+    private final ObjectProvider<ExternalOrderConverter> orderConverterProvider;
 
     private Map<String, ExternalChannelAdapter> adapterMap;
 
@@ -50,13 +62,12 @@ public class ExternalOrderServiceImpl implements ExternalOrderService {
         // 幂等校验 - 先解析订单ID
         ExternalChannelAdapter adapter = getAdapterMap().get(channelCode);
         if (adapter == null) {
-            throw new IllegalArgumentException("不支持的渠道: " + channelCode);
+            throw BusinessException.badRequest("不支持的渠道: " + channelCode);
         }
 
-        // 验证签名
-        // if (!adapter.verifyCallbackSignature(callbackData, signature)) {
-        //     throw new SecurityException("回调签名验证失败");
-        // }
+        // 回调验签由 OpenApiAuthInterceptor 在进入控制器前统一完成
+        //（HMAC-SHA256 + X-Api-Key/X-Timestamp/X-Sign）；此处不再重复校验，
+        // 也不保留「收下 signature 却从不使用」的假安全注释。
 
         ExternalOrderDTO dto = adapter.handleOrderCallback(callbackData);
 
@@ -67,7 +78,7 @@ public class ExternalOrderServiceImpl implements ExternalOrderService {
             externalOrderId = CallbackPayloadParser.extractOrderId(callbackData);
         }
         if (!StringUtils.hasText(externalOrderId)) {
-            throw new IllegalArgumentException("回调报文缺少外部订单号（externalOrderId）");
+            throw BusinessException.badRequest("回调报文缺少外部订单号（externalOrderId）");
         }
         if (dto == null) {
             dto = new ExternalOrderDTO();
@@ -100,21 +111,25 @@ public class ExternalOrderServiceImpl implements ExternalOrderService {
     public int pullOrders(String channelCode, String startTime, String endTime) {
         ExternalChannelAdapter adapter = getAdapterMap().get(channelCode);
         if (adapter == null) {
-            throw new IllegalArgumentException("不支持的渠道: " + channelCode);
+            throw BusinessException.badRequest("不支持的渠道: " + channelCode);
         }
 
         ExternalChannelConfig config = configMapper.selectOne(
                 new LambdaQueryWrapper<ExternalChannelConfig>()
                         .eq(ExternalChannelConfig::getChannelCode, channelCode));
 
-        if (config == null || config.getSyncEnabled() != 1) {
+        if (config == null || !Integer.valueOf(1).equals(config.getSyncEnabled())) {
             log.warn("渠道未配置或未启用同步: {}", channelCode);
             return 0;
         }
 
-        // 初始化/刷新Token
+        // 初始化/刷新Token；初始化后仍不可用则明确失败，
+        // 不能把「压根没连上」当成「平台没有新订单」返回 0
         if (!adapter.isConnected()) {
             adapter.initialize(parseConfig(config));
+        }
+        if (!adapter.isConnected()) {
+            throw new IllegalStateException("渠道未连接，无法拉取订单: " + channelCode);
         }
 
         List<ExternalOrderDTO> orders = adapter.pullOrders(startTime, endTime, 100);
@@ -155,9 +170,10 @@ public class ExternalOrderServiceImpl implements ExternalOrderService {
                 }
             } catch (Exception e) {
                 log.error("处理订单失败: rawId={}, error={}", raw.getId(), e.getMessage());
+                // convertAndSave 是 REQUIRES_NEW：它回滚后本事务仍可正常记录失败状态
                 raw.setProcessStatus(3);
-                raw.setErrorMsg(e.getMessage());
-                raw.setRetryCount(raw.getRetryCount() + 1);
+                raw.setErrorMsg(truncate(e.getMessage(), 2000));
+                raw.setRetryCount((raw.getRetryCount() == null ? 0 : raw.getRetryCount()) + 1);
                 rawMapper.updateById(raw);
             }
         }
@@ -165,34 +181,62 @@ public class ExternalOrderServiceImpl implements ExternalOrderService {
         return successCount;
     }
 
+    /**
+     * 将原始订单转换为内部销售订单。
+     *
+     * <p>此前这里只把 {@code internalOrderId} 设成当前时间戳并标记「已入库」，从未创建
+     * {@code SaleOrder} —— 台账里看着导入成功，业务上根本没有这张单。现在委托
+     * {@link ExternalOrderConverter}（erp-sales 实现）真实落库；未部署实现时明确失败。</p>
+     *
+     * <p>REQUIRES_NEW：单条转换失败只回滚这一条，调用方（{@link #processRawOrders}）
+     * 才能把失败状态与重试次数落库。</p>
+     */
     @Override
-    @Transactional(rollbackFor = Exception.class)
+    @Transactional(propagation = Propagation.REQUIRES_NEW, rollbackFor = Exception.class)
     public Long convertAndSave(Long rawId) {
         ExternalOrderRaw raw = rawMapper.selectById(rawId);
         if (raw == null) {
-            throw new IllegalArgumentException("原始订单不存在: " + rawId);
+            throw new BusinessException("原始订单不存在: " + rawId);
         }
 
         ExternalChannelAdapter adapter = getAdapterMap().get(raw.getChannelCode());
         if (adapter == null) {
-            throw new IllegalArgumentException("不支持的渠道: " + raw.getChannelCode());
+            throw new BusinessException("不支持的渠道: " + raw.getChannelCode());
         }
 
-        // 解析原始数据
+        ExternalOrderConverter converter = orderConverterProvider.getIfAvailable();
+        if (converter == null) {
+            throw new BusinessException("未部署外部订单转换器（erp-sales 模块缺失），无法转为销售订单");
+        }
+
+        // 解析原始数据；外部单号以落库值为准（回调/拉取时已做过兜底提取）
         ExternalOrderDTO dto = adapter.handleOrderCallback(raw.getRawData());
+        if (dto == null) {
+            throw new BusinessException("外部订单报文无法解析: rawId=" + rawId);
+        }
+        dto.setExternalOrderId(raw.getExternalOrderId());
 
-        // TODO: 转换为内部SaleOrder并保存
-        // 这里需要调用销售订单服务创建订单
-        // SaleOrder order = orderConverter.convert(dto);
-        // order.setOrderSource(getOrderSource(raw.getChannelCode()));
-        // saleOrderService.create(order);
+        ExternalChannelConfig config = configMapper.selectOne(
+                new LambdaQueryWrapper<ExternalChannelConfig>()
+                        .eq(ExternalChannelConfig::getChannelCode, raw.getChannelCode())
+                        .last("LIMIT 1"));
+        Map<String, String> configMap = config == null ? Map.of() : parseConfig(config);
 
-        // 模拟生成内部订单ID
-        Long internalOrderId = System.currentTimeMillis();
+        Long tenantId = raw.getTenantId() != null ? raw.getTenantId()
+                : (config == null ? null : config.getTenantId());
 
-        // 更新状态
+        Long internalOrderId = converter.convert(new ExternalOrderConverter.ExternalOrderConversionRequest(
+                raw.getChannelCode(),
+                config == null ? raw.getChannelCode() : config.getChannelName(),
+                getOrderSource(raw.getChannelCode()),
+                tenantId,
+                parseLong(configMap.get("defaultCustomerId")),
+                parseLong(configMap.get("defaultWarehouseId")),
+                dto));
+
         raw.setProcessStatus(2);
         raw.setInternalOrderId(internalOrderId);
+        raw.setErrorMsg(null);
         rawMapper.updateById(raw);
 
         log.info("订单转换入库成功: rawId={}, internalOrderId={}", rawId, internalOrderId);
@@ -204,9 +248,9 @@ public class ExternalOrderServiceImpl implements ExternalOrderService {
     public boolean retry(Long rawId) {
         ExternalOrderRaw raw = rawMapper.selectById(rawId);
         if (raw == null) {
-            throw new IllegalArgumentException("原始订单不存在: " + rawId);
+            throw BusinessException.notFound("原始订单不存在: " + rawId);
         }
-        if (raw.getRetryCount() >= 5) {
+        if (raw.getRetryCount() != null && raw.getRetryCount() >= 5) {
             log.warn("订单重试次数超限: rawId={}", rawId);
             return false;
         }
@@ -276,14 +320,53 @@ public class ExternalOrderServiceImpl implements ExternalOrderService {
         return rawMapper.existsByExternalId(channelCode, externalOrderId);
     }
 
+    /**
+     * 渠道配置 → 适配器/转换器入参。{@code config_json} 中的字符串键会合并进来
+     *（defaultCustomerId / defaultWarehouseId / webhookUrl 等），显式列字段优先。
+     */
     private Map<String, String> parseConfig(ExternalChannelConfig config) {
-        Map<String, String> map = new java.util.HashMap<>();
-        map.put("apiEndpoint", config.getApiEndpoint());
-        map.put("appId", config.getAppId());
-        map.put("appSecret", config.getAppSecret());
-        map.put("accessToken", config.getAccessToken());
-        // 可扩展解析configJson
+        Map<String, String> map = new HashMap<>();
+        if (StringUtils.hasText(config.getConfigJson())) {
+            try {
+                JSONObject json = JSONUtil.parseObj(config.getConfigJson());
+                for (Map.Entry<String, Object> entry : json.entrySet()) {
+                    if (entry.getValue() != null) {
+                        map.put(entry.getKey(), String.valueOf(entry.getValue()));
+                    }
+                }
+            } catch (Exception e) {
+                log.warn("渠道 configJson 解析失败: id={}, error={}", config.getId(), e.getMessage());
+            }
+        }
+        putIfHasText(map, "apiEndpoint", config.getApiEndpoint());
+        putIfHasText(map, "appId", config.getAppId());
+        putIfHasText(map, "appSecret", config.getAppSecret());
+        putIfHasText(map, "accessToken", config.getAccessToken());
         return map;
+    }
+
+    private static void putIfHasText(Map<String, String> map, String key, String value) {
+        if (StringUtils.hasText(value)) {
+            map.put(key, value);
+        }
+    }
+
+    private static Long parseLong(String value) {
+        if (!StringUtils.hasText(value)) {
+            return null;
+        }
+        try {
+            return Long.valueOf(value.trim());
+        } catch (NumberFormatException e) {
+            return null;
+        }
+    }
+
+    private static String truncate(String value, int max) {
+        if (value == null || value.length() <= max) {
+            return value;
+        }
+        return value.substring(0, max);
     }
 
     private Integer getOrderSource(String channelCode) {

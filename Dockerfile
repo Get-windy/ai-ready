@@ -10,6 +10,7 @@ WORKDIR /app
 COPY backend/pom.xml ./backend/
 COPY backend/core/pom.xml ./backend/core/
 COPY backend/core/base/core-base/pom.xml ./backend/core/base/core-base/
+COPY backend/core/base/core-test-support/pom.xml ./backend/core/base/core-test-support/
 COPY backend/core/api/core-api/pom.xml ./backend/core/api/core-api/
 COPY backend/core/agent/core-agent/pom.xml ./backend/core/agent/core-agent/
 COPY backend/core/platform/core-platform/pom.xml ./backend/core/platform/core-platform/
@@ -25,16 +26,17 @@ COPY backend/erp/erp-pricing/pom.xml ./backend/erp/erp-pricing/
 COPY backend/erp/erp-finance/pom.xml ./backend/erp/erp-finance/
 COPY backend/erp/erp-supplier-portal/pom.xml ./backend/erp/erp-supplier-portal/
 COPY backend/erp/erp-printing/pom.xml ./backend/erp/erp-printing/
-COPY backend/erp/erp-delivery-route/pom.xml ./backend/erp/erp-delivery-route/
 COPY backend/erp/erp-observability/pom.xml ./backend/erp/erp-observability/
 COPY backend/erp/erp-budget/pom.xml ./backend/erp/erp-budget/
-COPY backend/erp/erp-b2b-mall/pom.xml ./backend/erp/erp-b2b-mall/
+COPY backend/erp/erp-mall/pom.xml ./backend/erp/erp-mall/
+COPY backend/erp/erp-marketing/pom.xml ./backend/erp/erp-marketing/
 COPY backend/erp/erp-fixed-asset/pom.xml ./backend/erp/erp-fixed-asset/
 COPY backend/crm/pom.xml ./backend/crm/
 COPY backend/wms/pom.xml ./backend/wms/
 COPY backend/dms/pom.xml ./backend/dms/
 COPY backend/hr/pom.xml ./backend/hr/
 COPY backend/hr/hr-base/pom.xml ./backend/hr/hr-base/
+COPY backend/agreement/pom.xml ./backend/agreement/
 COPY backend/tests/pom.xml ./backend/tests/
 WORKDIR /app/backend
 RUN mvn dependency:go-offline -B -q || true

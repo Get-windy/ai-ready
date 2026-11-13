@@ -16,8 +16,8 @@ import org.springframework.util.StringUtils;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
-import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -92,40 +92,24 @@ public class PayableServiceImpl implements PayableService {
 
     @Override
     public List<Map<String, Object>> getAgingAnalysis() {
-        List<Payable> allPayables = payableMapper.selectList(null).stream()
-                .filter(r -> r.getDeletedFlag() == 0 && !"written_off".equals(r.getStatus()))
-                .collect(Collectors.toList());
+        // 数据库内分桶聚合：原先 selectList(null) 把整表读进 JVM 再逐桶过滤，
+        // 应付量大时是明显的内存与耗时热点（且租户插件之外的 deleted_flag 还要应用层再过滤）。
+        Map<String, Map<String, Object>> rowsByPeriod = new HashMap<>();
+        for (Map<String, Object> row : payableMapper.agingBuckets()) {
+            Object period = row.get("aging_period");
+            if (period != null) {
+                rowsByPeriod.put(String.valueOf(period), row);
+            }
+        }
 
-        LocalDate today = LocalDate.now();
-
-        long[][] buckets = {
-                {0, 30},
-                {31, 60},
-                {61, 90},
-                {91, 180},
-                {181, Long.MAX_VALUE}
-        };
         String[] bucketLabels = {"0-30天", "31-60天", "61-90天", "91-180天", "180天以上"};
-
-        List<Map<String, Object>> result = new ArrayList<>();
-        for (int i = 0; i < buckets.length; i++) {
-            long min = buckets[i][0];
-            long max = buckets[i][1];
-            String label = bucketLabels[i];
-
-            List<Payable> bucketItems = allPayables.stream()
-                    .filter(r -> {
-                        if (r.getDueDate() == null) return false;
-                        long days = ChronoUnit.DAYS.between(r.getDueDate(), today);
-                        if (days < 0) return false;
-                        return days >= min && days <= max;
-                    })
-                    .collect(Collectors.toList());
-
-            long count = bucketItems.size();
-            BigDecimal totalAmount = bucketItems.stream()
-                    .map(r -> r.getRemainingAmount() != null ? r.getRemainingAmount() : BigDecimal.ZERO)
-                    .reduce(BigDecimal.ZERO, BigDecimal::add);
+        List<Map<String, Object>> result = new ArrayList<>(bucketLabels.length);
+        for (String label : bucketLabels) {
+            Map<String, Object> row = rowsByPeriod.get(label);
+            long count = row != null && row.get("cnt") instanceof Number n ? n.longValue() : 0L;
+            BigDecimal totalAmount = row != null && row.get("total_amount") instanceof Number n
+                    ? new BigDecimal(n.toString())
+                    : BigDecimal.ZERO;
 
             Map<String, Object> bucket = new LinkedHashMap<>();
             bucket.put("agingPeriod", label);
@@ -133,7 +117,6 @@ public class PayableServiceImpl implements PayableService {
             bucket.put("totalAmount", totalAmount);
             result.add(bucket);
         }
-
         return result;
     }
 

@@ -420,12 +420,12 @@ public class SaleOrderServiceImpl extends ServiceImpl<SaleOrderMapper, SaleOrder
             throw BusinessException.of(ErrorCodes.CUSTOMER_NOT_FOUND, 404, "客户不存在: " + dto.getCustomerId());
         }
         if (dto.getOrderNo() == null || dto.getOrderNo().isEmpty()) {
-            dto.setOrderNo(generateOrderNo());
+            dto.setOrderNo(generateOrderNo(dto.getTenantId()));
         } else {
             // 外链同步是单号真源：调用方带来的号若已被占用（含同步单），本单顺延到下一个可用号
             String requested = dto.getOrderNo().trim();
-            if (orderNoExists(requested)) {
-                String next = generateOrderNo();
+            if (orderNoExists(requested, dto.getTenantId())) {
+                String next = generateOrderNo(dto.getTenantId());
                 log.warn("销售单号已被占用（可能来自外链同步），本单顺延: requested={}, actual={}", requested, next);
                 dto.setOrderNo(next);
             } else {
@@ -931,7 +931,7 @@ public class SaleOrderServiceImpl extends ServiceImpl<SaleOrderMapper, SaleOrder
             return;
         }
 
-        // 驳回回草稿：若策略是“提交即占用”，草稿不占用 ⇒ 先解冻；DRAFT 策略则保留占用。
+        // 驳回回草稿：若策略是"提交即占用"，草稿不占用 ⇒ 先解冻；DRAFT 策略则保留占用。
         if (order.getStockReserved() != null && order.getStockReserved() == 1
                 && reserveMode() != ReserveMode.DRAFT) {
             releaseStockForOrder(order);
@@ -1123,10 +1123,19 @@ public class SaleOrderServiceImpl extends ServiceImpl<SaleOrderMapper, SaleOrder
 
     @Override
     public String generateOrderNo() {
+        return generateOrderNo(null);
+    }
+
+    /**
+     * @param tenantId 单据归属租户；为空时回退到当前登录会话。
+     *                 <b>两者都没有时拒绝生成</b>——此前硬编码 1L 会在其它租户里查重，
+     *                 既可能漏判重号（写入时撞唯一索引），也可能把别租户的号段当成已占用。
+     */
+    private String generateOrderNo(Long tenantId) {
         // 外链同步的单号不经过本系统号段，必须逐号查重；被占用就取下一个号段值。
         for (int i = 0; i < 1000; i++) {
             String orderNo = bizNumberGeneratorService.nextSaleOrderNo();
-            if (!orderNoExists(orderNo)) {
+            if (!orderNoExists(orderNo, tenantId)) {
                 return orderNo;
             }
             log.warn("销售单号已被占用（可能来自外链同步），顺延: {}", orderNo);
@@ -1135,23 +1144,23 @@ public class SaleOrderServiceImpl extends ServiceImpl<SaleOrderMapper, SaleOrder
     }
 
     /**
-     * 单号是否已被占用（全租户，含外链同步单）。
+     * 单号是否已被占用（当前租户内，含外链同步单）。
      *
      * <p>走 JdbcTemplate 而不是 MyBatis：{@code erp_sale_order} 配了行级数据权限，
      * 用普通查询会因 create_by/dept_id 被过滤而漏掉别人/同步创建的号。
-     * 这里只做“号是否存在”的判断，显式按 tenant_id 隔离，不返回任何业务数据。</p>
+     * 这里只做"号是否存在"的判断，显式按 tenant_id 隔离，不返回任何业务数据。</p>
      */
-    private boolean orderNoExists(String orderNo) {
+    private boolean orderNoExists(String orderNo, Long tenantId) {
         if (orderNo == null || orderNo.isBlank()) {
             return false;
         }
-        Long tenantId = SecurityUtils.getCurrentTenantId();
-        if (tenantId == null) {
-            tenantId = 1L;
+        Long effectiveTenantId = tenantId != null ? tenantId : SecurityUtils.getCurrentTenantId();
+        if (effectiveTenantId == null) {
+            throw new BusinessException("无法确定租户，拒绝生成销售单号：请传入 tenantId 或使用已登录会话");
         }
         Integer count = jdbcTemplate.queryForObject(
                 "SELECT count(*) FROM erp_sale_order WHERE tenant_id = ? AND order_no = ? AND deleted = 0",
-                Integer.class, tenantId, orderNo.trim());
+                Integer.class, effectiveTenantId, orderNo.trim());
         return count != null && count > 0;
     }
 
@@ -3069,7 +3078,7 @@ public class SaleOrderServiceImpl extends ServiceImpl<SaleOrderMapper, SaleOrder
         return ReserveMode.from(sysConfigService.getValue(STOCK_RESERVE_KEY, ReserveMode.APPROVED.name()));
     }
 
-    /** 该状态是否已经达到“开始冻结”的阈值。 */
+    /** 该状态是否已经达到"开始冻结"的阈值。 */
     private boolean shouldReserveAt(int status) {
         return switch (reserveMode()) {
             case NONE -> false;
@@ -3083,14 +3092,14 @@ public class SaleOrderServiceImpl extends ServiceImpl<SaleOrderMapper, SaleOrder
      * 按当前配置冻结订单占用的可用库存（幂等：已冻结则直接返回）。
      *
      * <p>冻结失败（可用库存不足）直接抛业务异常 —— 与审批时的既有行为一致：
-     * 让调用方的事务整体回滚，不会留下“订单已提交/已审批但库存没占上”的半状态。</p>
+     * 让调用方的事务整体回滚，不会留下"订单已提交/已审批但库存没占上"的半状态。</p>
      */
     private void reserveStockForOrder(SaleOrder order) {
         if (order.getStockReserved() != null && order.getStockReserved() == 1) {
             return;
         }
         if (order.getWarehouseId() == null) {
-            return; // 无仓库无法冻结，保持既有“跳过库存校验”的行为
+            return; // 无仓库无法冻结，保持既有"跳过库存校验"的行为
         }
         List<String> shortages = checkAndFreezeStock(order);
         if (!shortages.isEmpty()) {
@@ -3151,24 +3160,45 @@ public class SaleOrderServiceImpl extends ServiceImpl<SaleOrderMapper, SaleOrder
         List<String> insufficientItems = checkStockAvailability(order);
 
         // 全部充足才执行冻结
-        if (insufficientItems.isEmpty() && order.getWarehouseId() != null) {
-            Long warehouseId = order.getWarehouseId();
-            List<SaleOrderItem> items = itemMapper.selectByOrderId(order.getId());
-            if (items != null) {
-                for (SaleOrderItem item : items) {
-                    if (item.getProductId() == null || item.getQuantity() == null
-                            || item.getQuantity().compareTo(BigDecimal.ZERO) <= 0) continue;
-
-                    boolean frozen = stockService.freezeStock(item.getProductId(), warehouseId, item.getQuantity());
-                    if (!frozen) {
-                        log.warn("库存冻结失败: productId={}, warehouseId={}, quantity={}",
-                                item.getProductId(), warehouseId, item.getQuantity());
-                    }
-                }
-                log.info("订单库存冻结完成: orderId={}, warehouseId={}", order.getId(), warehouseId);
-            }
+        if (!insufficientItems.isEmpty() || order.getWarehouseId() == null) {
+            return insufficientItems;
         }
 
+        Long warehouseId = order.getWarehouseId();
+        List<SaleOrderItem> items = itemMapper.selectByOrderId(order.getId());
+        if (items == null || items.isEmpty()) {
+            return insufficientItems;
+        }
+
+        List<SaleOrderItem> frozenItems = new ArrayList<>();
+        for (SaleOrderItem item : items) {
+            if (item.getProductId() == null || item.getQuantity() == null
+                    || item.getQuantity().compareTo(BigDecimal.ZERO) <= 0) continue;
+
+            boolean frozen = stockService.freezeStock(item.getProductId(), warehouseId, item.getQuantity());
+            if (!frozen) {
+                // 校验通过后仍可能冻结失败（并发抢占 / 乐观锁冲突）。
+                // 必须让整单失败：只 warn 会留下「订单已确认但库存没冻结」，
+                // 后续出库无库存可扣，超卖也无法从单据状态看出来。
+                // 先补偿本方法已冻结的行（若 stockService 使用独立事务，补偿立即生效；
+                // 若同一事务，整体回滚时补偿也会被回滚，不产生副作用）。
+                for (SaleOrderItem done : frozenItems) {
+                    try {
+                        stockService.unfreezeStock(done.getProductId(), warehouseId, done.getQuantity());
+                    } catch (Exception e) {
+                        log.error("库存冻结补偿失败: orderId={}, productId={}, quantity={}",
+                                order.getId(), done.getProductId(), done.getQuantity(), e);
+                    }
+                }
+                throw BusinessException.of(ErrorCodes.STOCK_EMPTY, 409, String.format(
+                        "库存冻结失败：商品「%s」(编码:%s) 可用库存已被并发占用，请刷新后重试",
+                        item.getProductName() != null ? item.getProductName() : "",
+                        item.getProductCode() != null ? item.getProductCode() : ""));
+            }
+            frozenItems.add(item);
+        }
+        log.info("订单库存冻结完成: orderId={}, warehouseId={}, lines={}",
+                order.getId(), warehouseId, frozenItems.size());
         return insufficientItems;
     }
 

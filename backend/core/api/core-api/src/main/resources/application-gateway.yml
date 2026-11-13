@@ -132,18 +132,19 @@ spring:
                 name: reportServiceCircuitBreaker
                 fallbackUri: forward:/fallback/service-unavailable
 
-  # Redis 配置 (用于限流和熔断)
-  redis:
-    host: localhost
-    port: 6379
-    database: 0
-    timeout: 2000ms
-    lettuce:
-      pool:
-        max-active: 8
-        max-idle: 8
-        min-idle: 0
-        max-wait: -1ms
+  # Redis 配置 (用于限流和熔断；Spring Boot 3 前缀为 spring.data.redis)
+  data:
+    redis:
+      host: localhost
+      port: 6379
+      database: 0
+      timeout: 2000ms
+      lettuce:
+        pool:
+          max-active: 8
+          max-idle: 8
+          min-idle: 0
+          max-wait: -1ms
 
   # 数据库配置 (PostgreSQL)
   # 2026-10-01：口令不再写死在仓库里，改由环境变量注入（与 application-prod.yml 同一约定：

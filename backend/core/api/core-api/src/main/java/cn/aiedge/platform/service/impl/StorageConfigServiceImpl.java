@@ -28,22 +28,18 @@ public class StorageConfigServiceImpl implements StorageConfigService {
 
     @Override
     public StorageConfig getConfig(Long tenantId) {
-        if (tenantId == null) tenantId = 1L;
-        StorageConfig config = storageConfigMapper.selectOne(
+        if (tenantId == null) tenantId = 0L; // 0 = 平台默认行（与 SysConfigServiceImpl/PaymentConfigServiceImpl 同口径，避免与租户 1 的真实配置串用）
+        // 只返回本租户配置：无配置时返回 null，由调用方展示为空。
+        // 不能退化为「随便取一条」，否则租户 A 会拿到租户 B 的存储账号密钥。
+        return storageConfigMapper.selectOne(
                 new LambdaQueryWrapper<StorageConfig>()
                         .eq(StorageConfig::getTenantId, tenantId)
         );
-        if (config == null) {
-            config = storageConfigMapper.selectOne(
-                    new LambdaQueryWrapper<StorageConfig>().last("LIMIT 1")
-            );
-        }
-        return config;
     }
 
     @Override
     public StorageConfig saveConfig(StorageConfig config, Long tenantId) {
-        if (tenantId == null) tenantId = 1L;
+        if (tenantId == null) tenantId = 0L; // 0 = 平台默认行（与 SysConfigServiceImpl/PaymentConfigServiceImpl 同口径，避免与租户 1 的真实配置串用）
         StorageConfig existing = storageConfigMapper.selectOne(
                 new LambdaQueryWrapper<StorageConfig>()
                         .eq(StorageConfig::getTenantId, tenantId)

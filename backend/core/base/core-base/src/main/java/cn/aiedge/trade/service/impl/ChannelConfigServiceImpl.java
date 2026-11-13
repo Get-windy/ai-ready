@@ -1,9 +1,14 @@
 package cn.aiedge.trade.service.impl;
 
+import cn.aiedge.common.exception.BusinessException;
 import cn.aiedge.common.result.PageResult;
+import cn.aiedge.trade.channel.ExternalChannelAdapter;
 import cn.aiedge.trade.entity.ExternalChannelConfig;
 import cn.aiedge.trade.mapper.ExternalChannelConfigMapper;
 import cn.aiedge.trade.service.ChannelConfigService;
+import cn.aiedge.trade.service.ExternalOrderService;
+import cn.hutool.json.JSONObject;
+import cn.hutool.json.JSONUtil;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import lombok.RequiredArgsConstructor;
@@ -13,10 +18,13 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.StringUtils;
 
 import java.time.LocalDateTime;
+import java.time.format.DateTimeFormatter;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.function.Function;
+import java.util.stream.Collectors;
 
 /**
  * 渠道配置服务实现
@@ -26,7 +34,27 @@ import java.util.Map;
 @RequiredArgsConstructor
 public class ChannelConfigServiceImpl implements ChannelConfigService {
 
+    private static final DateTimeFormatter TOP_TIME = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss");
+    /** 首次同步无 lastSyncTime 时回溯的天数 */
+    private static final int FIRST_SYNC_DAYS = 7;
+
     private final ExternalChannelConfigMapper mapper;
+    private final ExternalOrderService externalOrderService;
+    private final List<ExternalChannelAdapter> adapters;
+
+    private Map<String, ExternalChannelAdapter> adapterMap;
+
+    private ExternalChannelAdapter adapterOf(String channelCode) {
+        if (adapterMap == null) {
+            adapterMap = adapters.stream()
+                    .collect(Collectors.toMap(ExternalChannelAdapter::getChannelCode, Function.identity()));
+        }
+        ExternalChannelAdapter adapter = adapterMap.get(channelCode);
+        if (adapter == null) {
+            throw BusinessException.badRequest("不支持的渠道: " + channelCode);
+        }
+        return adapter;
+    }
 
     @Override
     @Transactional(rollbackFor = Exception.class)
@@ -43,7 +71,7 @@ public class ChannelConfigServiceImpl implements ChannelConfigService {
     public ExternalChannelConfig update(Long id, ExternalChannelConfig config) {
         ExternalChannelConfig existing = mapper.selectById(id);
         if (existing == null) {
-            throw new RuntimeException("渠道配置不存在: " + id);
+            throw BusinessException.notFound("渠道配置不存在: " + id);
         }
         config.setId(id);
         mapper.updateById(config);
@@ -124,7 +152,7 @@ public class ChannelConfigServiceImpl implements ChannelConfigService {
     public void toggleStatus(Long id, boolean enabled) {
         ExternalChannelConfig config = mapper.selectById(id);
         if (config == null) {
-            throw new RuntimeException("渠道配置不存在: " + id);
+            throw BusinessException.notFound("渠道配置不存在: " + id);
         }
         config.setStatus(enabled ? 1 : 0);
         mapper.updateById(config);
@@ -136,7 +164,7 @@ public class ChannelConfigServiceImpl implements ChannelConfigService {
     public void updateToken(Long id, String accessToken, String refreshToken, Long expireTime) {
         ExternalChannelConfig config = mapper.selectById(id);
         if (config == null) {
-            throw new RuntimeException("渠道配置不存在: " + id);
+            throw BusinessException.notFound("渠道配置不存在: " + id);
         }
         config.setAccessToken(accessToken);
         config.setRefreshToken(refreshToken);
@@ -152,57 +180,129 @@ public class ChannelConfigServiceImpl implements ChannelConfigService {
     public void updateSyncTime(Long id) {
         ExternalChannelConfig config = mapper.selectById(id);
         if (config == null) {
-            throw new RuntimeException("渠道配置不存在: " + id);
+            throw BusinessException.notFound("渠道配置不存在: " + id);
         }
         config.setLastSyncTime(LocalDateTime.now());
         mapper.updateById(config);
     }
 
+    /**
+     * 初始化/测试渠道连接。
+     *
+     * <p>此前这里只打一行日志就 {@code return true}，管理端「测试连接」永远成功。
+     * 现在委托适配器真实调用平台（淘宝：{@code taobao.user.seller.get}；ERP 对接：校验密钥），
+     * 失败把平台原因原样带回，未接入的适配器也必须显式失败。</p>
+     */
     @Override
     public boolean initializeChannel(Long id) {
         ExternalChannelConfig config = mapper.selectById(id);
         if (config == null) {
-            throw new RuntimeException("渠道配置不存在: " + id);
+            throw BusinessException.notFound("渠道配置不存在: " + id);
         }
-        // 初始化渠道连接（验证API凭证等）
-        log.info("初始化渠道连接: id={}, code={}", id, config.getChannelCode());
-        // TODO: 实际调用外部API验证连接
+        ExternalChannelAdapter adapter = adapterOf(config.getChannelCode());
+        try {
+            adapter.initialize(parseConfig(config));
+        } catch (Exception e) {
+            log.warn("渠道连接失败: id={}, code={}, error={}", id, config.getChannelCode(), e.getMessage());
+            throw BusinessException.badRequest("渠道连接失败：" + e.getMessage());
+        }
+        if (!adapter.isConnected()) {
+            throw BusinessException.badRequest("渠道连接失败：适配器未建立可用连接（" + config.getChannelCode() + "）");
+        }
+        log.info("渠道连接验证通过: id={}, code={}", id, config.getChannelCode());
         return true;
     }
 
+    /**
+     * 同步渠道数据。
+     *
+     * <p>此前恒返回「同步完成、0 条」，运维无法区分「平台确实没新单」与「压根没调接口」。
+     * 现在调用 {@link ExternalOrderService#pullOrders} 拉取真实订单并返回实际条数；
+     * 渠道没有商品拉取能力时明确标注 {@code productSyncSupported=false}，
+     * 不把 0 条商品包装成「同步成功」。</p>
+     */
     @Override
     @Transactional(rollbackFor = Exception.class)
     public Map<String, Object> syncChannelData(Long id) {
         ExternalChannelConfig config = mapper.selectById(id);
         if (config == null) {
-            throw new RuntimeException("渠道配置不存在: " + id);
+            throw BusinessException.notFound("渠道配置不存在: " + id);
         }
-        if (config.getStatus() != 1) {
-            throw new RuntimeException("渠道未启用，无法同步");
+        if (!Integer.valueOf(1).equals(config.getStatus())) {
+            throw BusinessException.badRequest("渠道未启用，无法同步");
         }
 
-        log.info("开始同步渠道数据: id={}, code={}", id, config.getChannelCode());
+        ExternalChannelAdapter adapter = adapterOf(config.getChannelCode());
+        if (!adapter.isConnected()) {
+            // 无状态适配器（如淘宝）需要先把渠道配置注入后才可调用
+            try {
+                adapter.initialize(parseConfig(config));
+            } catch (Exception e) {
+                throw BusinessException.badRequest("渠道未连接，无法同步：" + e.getMessage());
+            }
+        }
+        if (!adapter.isConnected()) {
+            throw BusinessException.badRequest("渠道未连接，无法同步：" + config.getChannelCode());
+        }
 
-        // 模拟同步结果（实际应调用外部API拉取数据）
-        int syncedOrders = 0;
-        int syncedProducts = 0;
+        LocalDateTime from = config.getLastSyncTime() != null
+                ? config.getLastSyncTime()
+                : LocalDateTime.now().minusDays(FIRST_SYNC_DAYS);
+        LocalDateTime to = LocalDateTime.now();
+        String start = from.format(TOP_TIME);
+        String end = to.format(TOP_TIME);
 
-        // TODO: 根据渠道类型调用对应的外部API
-        // 根据 channelType (ECOMMERCE/SOCIAL/SELF/ERP) 使用不同的适配器
-        // 拉取订单、商品等数据并存入本地数据库
+        log.info("开始同步渠道数据: id={}, code={}, range=[{}, {}]",
+                id, config.getChannelCode(), start, end);
 
-        // 更新同步时间
+        int syncedOrders = externalOrderService.pullOrders(config.getChannelCode(), start, end);
         updateSyncTime(id);
 
         Map<String, Object> result = new HashMap<>();
         result.put("channelId", id);
         result.put("channelCode", config.getChannelCode());
         result.put("syncTime", LocalDateTime.now());
+        result.put("startTime", start);
+        result.put("endTime", end);
         result.put("syncedOrders", syncedOrders);
-        result.put("syncedProducts", syncedProducts);
-        result.put("message", "同步完成");
+        // 当前适配器接口没有「从平台拉商品」的能力，如实返回 0 并标注不支持，
+        // 避免前端把「0 条商品」当成平台侧确实没有商品。
+        result.put("syncedProducts", 0);
+        result.put("productSyncSupported", false);
+        result.put("message", "订单同步完成：" + syncedOrders + " 条；商品同步能力未接入");
 
-        log.info("渠道数据同步完成: id={}, orders={}, products={}", id, syncedOrders, syncedProducts);
+        log.info("渠道数据同步完成: id={}, orders={}", id, syncedOrders);
         return result;
+    }
+
+    /**
+     * 渠道配置 → 适配器入参。{@code config_json} 中的字符串键会合并进来
+     *（如 ERP 对接的 webhookUrl），显式列字段优先。
+     */
+    private Map<String, String> parseConfig(ExternalChannelConfig config) {
+        Map<String, String> map = new HashMap<>();
+        if (StringUtils.hasText(config.getConfigJson())) {
+            try {
+                JSONObject json = JSONUtil.parseObj(config.getConfigJson());
+                for (Map.Entry<String, Object> entry : json.entrySet()) {
+                    if (entry.getValue() != null) {
+                        map.put(entry.getKey(), String.valueOf(entry.getValue()));
+                    }
+                }
+            } catch (Exception e) {
+                log.warn("渠道 configJson 解析失败: id={}, error={}", config.getId(), e.getMessage());
+            }
+        }
+        putIfHasText(map, "apiEndpoint", config.getApiEndpoint());
+        putIfHasText(map, "appId", config.getAppId());
+        putIfHasText(map, "appSecret", config.getAppSecret());
+        putIfHasText(map, "accessToken", config.getAccessToken());
+        return map;
+    }
+
+    private static void putIfHasText(Map<String, String> map, String key, String value) {
+        if (StringUtils.hasText(value)) {
+            map.put(key, value);
+        }
     }
 }

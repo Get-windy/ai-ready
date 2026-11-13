@@ -24,22 +24,18 @@ public class SmsConfigServiceImpl implements SmsConfigService {
 
     @Override
     public SmsConfig getConfig(Long tenantId) {
-        if (tenantId == null) tenantId = 1L;
-        SmsConfig config = smsConfigMapper.selectOne(
+        if (tenantId == null) tenantId = 0L; // 0 = 平台默认行（与 SysConfigServiceImpl/PaymentConfigServiceImpl 同口径，避免与租户 1 的真实配置串用）
+        // 只返回本租户配置：无配置时返回 null，由调用方展示为空。
+        // 不能退化为「随便取一条」，否则租户 A 会拿到租户 B 的短信账号口令。
+        return smsConfigMapper.selectOne(
                 new LambdaQueryWrapper<SmsConfig>()
                         .eq(SmsConfig::getTenantId, tenantId)
         );
-        if (config == null) {
-            config = smsConfigMapper.selectOne(
-                    new LambdaQueryWrapper<SmsConfig>().last("LIMIT 1")
-            );
-        }
-        return config;
     }
 
     @Override
     public SmsConfig saveConfig(SmsConfig config, Long tenantId) {
-        if (tenantId == null) tenantId = 1L;
+        if (tenantId == null) tenantId = 0L; // 0 = 平台默认行（与 SysConfigServiceImpl/PaymentConfigServiceImpl 同口径，避免与租户 1 的真实配置串用）
         SmsConfig existing = smsConfigMapper.selectOne(
                 new LambdaQueryWrapper<SmsConfig>()
                         .eq(SmsConfig::getTenantId, tenantId)

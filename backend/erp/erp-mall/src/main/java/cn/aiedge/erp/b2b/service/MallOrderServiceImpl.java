@@ -1,5 +1,6 @@
 package cn.aiedge.erp.b2b.service;
 
+import cn.aiedge.base.utils.SecurityUtils;
 import cn.aiedge.common.exception.BusinessException;
 import cn.aiedge.erp.b2b.dao.ErpProductMall;
 import cn.aiedge.erp.b2b.dao.ErpProductMallMapper;
@@ -69,10 +70,18 @@ public class MallOrderServiceImpl implements MallOrderService {
     /** 个人会员商城订单来源值（对应 erp_sale_order.order_source） */
     private static final int ORDER_SOURCE_MEMBER_MALL = 3;
 
-    /** 获取当前登录用户的租户ID */
+    /**
+     * 获取当前登录用户的租户ID。
+     *
+     * <p>此前取不到会话租户时静默返回 0，后续写入会落到租户 0（一个不存在的隔离域），
+     * 数据既不报错也无从归属。现在取不到直接拒绝：商城订单必须知道归属租户。</p>
+     */
     private Long getTenantId() {
-        Object tid = StpUtil.getSession().get("tenantId");
-        return tid instanceof Number ? ((Number) tid).longValue() : 0L;
+        Long tenantId = SecurityUtils.getCurrentTenantId();
+        if (tenantId == null) {
+            throw BusinessException.unauthorized("无法确定当前租户，请重新登录后再操作");
+        }
+        return tenantId;
     }
 
     // ==================== 状态映射 ====================
@@ -84,7 +93,7 @@ public class MallOrderServiceImpl implements MallOrderService {
             case "PAID":            return 1;  // 待审批
             case "APPROVED":        return 2;  // 已审批
             case "SHIPPED":         return 3;  // 部分出库
-            case "COMPLETED":       return 4;  // 完成
+            case "COMPLETED":       return 5;  // 交易完成（erp 规范：4=发货完成，5=交易完成）
             case "CANCELLED":       return 6;  // 已取消（erp_sale_order 规范：5=交易完成 6=已取消）
             case "REJECTED":        return 6;  // 已取消（同上）
             default:                return 0;

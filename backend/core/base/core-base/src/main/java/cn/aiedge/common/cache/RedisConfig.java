@@ -2,7 +2,7 @@ package cn.aiedge.common.cache;
 
 import com.fasterxml.jackson.annotation.JsonTypeInfo;
 import com.fasterxml.jackson.databind.ObjectMapper;
-import com.fasterxml.jackson.databind.jsontype.impl.LaissezFaireSubTypeValidator;
+import com.fasterxml.jackson.databind.jsontype.BasicPolymorphicTypeValidator;
 import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
@@ -25,25 +25,35 @@ import org.springframework.data.redis.serializer.StringRedisSerializer;
 @Configuration
 public class RedisConfig {
 
-    @Value("${spring.redis.enabled:false}")
+    @Value("${spring.data.redis.enabled:false}")
     private boolean redisEnabled;
 
     /**
      * 配置RedisTemplate
      */
     @Bean
-    @ConditionalOnProperty(name = "spring.redis.enabled", havingValue = "true", matchIfMissing = false)
+    @ConditionalOnProperty(name = "spring.data.redis.enabled", havingValue = "true", matchIfMissing = false)
     public RedisTemplate<String, Object> redisTemplate(RedisConnectionFactory factory) {
         RedisTemplate<String, Object> template = new RedisTemplate<>();
         template.setConnectionFactory(factory);
 
         // Key使用String序列化器
         StringRedisSerializer keySerializer = new StringRedisSerializer();
-        // Value使用JSON序列化器（注册 JavaTimeModule 支持 LocalDateTime 等 JSR310 类型，
-        // 并保留默认多态类型信息以支持实体反序列化）
+        // Value使用JSON序列化器（注册 JavaTimeModule 支持 LocalDateTime 等 JSR310 类型）。
+        //
+        // ⚠️ 安全边界：不能再用 LaissezFaireSubTypeValidator（放行任意多态类型）。
+        // Redis 一旦被写入（弱口令/内网横向/SSRF 回写），攻击者构造带 @class 的 JSON 即可
+        // 触发反序列化 RCE。这里改为固定白名单：只允许本系统包与缓存实际会用到的 JDK 类型，
+        // 其余类型一律拒绝（反序列化失败 → 缓存未命中，走数据库，不会执行任意类）。
         ObjectMapper objectMapper = new ObjectMapper();
         objectMapper.registerModule(new JavaTimeModule());
-        objectMapper.activateDefaultTyping(LaissezFaireSubTypeValidator.instance,
+        BasicPolymorphicTypeValidator typeValidator = BasicPolymorphicTypeValidator.builder()
+                .allowIfSubType("cn.aiedge.")
+                .allowIfSubType("java.util.")
+                .allowIfSubType("java.time.")
+                .allowIfSubType("java.math.")
+                .build();
+        objectMapper.activateDefaultTyping(typeValidator,
                 ObjectMapper.DefaultTyping.NON_FINAL, JsonTypeInfo.As.PROPERTY);
         GenericJackson2JsonRedisSerializer valueSerializer = new GenericJackson2JsonRedisSerializer(objectMapper);
 
@@ -61,7 +71,7 @@ public class RedisConfig {
      * 配置StringRedisTemplate
      */
     @Bean
-    @ConditionalOnProperty(name = "spring.redis.enabled", havingValue = "true", matchIfMissing = false)
+    @ConditionalOnProperty(name = "spring.data.redis.enabled", havingValue = "true", matchIfMissing = false)
     public StringRedisTemplate stringRedisTemplate(RedisConnectionFactory factory) {
         StringRedisTemplate template = new StringRedisTemplate();
         template.setConnectionFactory(factory);
@@ -82,7 +92,7 @@ public class RedisConfig {
      * 注册RedisCache Bean
      */
     @Bean
-    @ConditionalOnProperty(name = "spring.redis.enabled", havingValue = "true", matchIfMissing = false)
+    @ConditionalOnProperty(name = "spring.data.redis.enabled", havingValue = "true", matchIfMissing = false)
     public RedisCache redisCache(StringRedisTemplate template) {
         return new RedisCache(template);
     }
@@ -91,7 +101,7 @@ public class RedisConfig {
      * 注册CacheHelper Bean
      */
     @Bean
-    @ConditionalOnProperty(name = "spring.redis.enabled", havingValue = "true", matchIfMissing = false)
+    @ConditionalOnProperty(name = "spring.data.redis.enabled", havingValue = "true", matchIfMissing = false)
     public CacheHelper cacheHelper(StringRedisTemplate template) {
         return new CacheHelper(template);
     }

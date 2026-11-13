@@ -37,18 +37,19 @@ spring:
         jdbc:
           batch_size: 20
           
-  # Redis 配置
-  redis:
-    host: redis-test
-    port: 6379
-    database: 0
-    timeout: 2000ms
-    lettuce:
-      pool:
-        max-active: 8
-        max-idle: 8
-        min-idle: 0
-        max-wait: -1ms
+  # Redis 配置（Spring Boot 3 前缀为 spring.data.redis；旧的 spring.redis.* 不会被读取）
+  data:
+    redis:
+      host: redis-test
+      port: 6379
+      database: 0
+      timeout: 2000ms
+      lettuce:
+        pool:
+          max-active: 8
+          max-idle: 8
+          min-idle: 0
+          max-wait: -1ms
         
   # Kafka 配置
   kafka:

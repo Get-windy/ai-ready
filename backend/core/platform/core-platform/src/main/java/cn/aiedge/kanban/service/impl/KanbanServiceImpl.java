@@ -97,8 +97,8 @@ public class KanbanServiceImpl implements KanbanService {
     @Transactional(rollbackFor = Exception.class)
     public void deleteColumn(Long id) {
         List<KanbanCard> cards = cardMapper.selectByColumn(id);
-        for (KanbanCard card : cards) {
-            cardMapper.deleteById(card.getId());
+        if (!cards.isEmpty()) {
+            cardMapper.deleteBatchIds(cards.stream().map(KanbanCard::getId).toList());
         }
         columnMapper.deleteById(id);
     }

@@ -13,11 +13,18 @@ import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.multipart.MultipartFile;
 
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import java.io.IOException;
+import java.io.InputStream;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.Paths;
+import java.nio.file.StandardCopyOption;
 import java.util.*;
 
 /**
@@ -189,23 +196,81 @@ public class ProfileController {
         return ApiResponse.success();
     }
 
+    /** 头像大小上限：5MB */
+    private static final long MAX_AVATAR_SIZE = 5L * 1024 * 1024;
+
+    /** Content-Type → 落盘扩展名。扩展名由 MIME 决定，不信任原始文件名（避免 .jsp/.html 落盘） */
+    private static final Map<String, String> AVATAR_CONTENT_TYPES = Map.of(
+            "image/jpeg", "jpg",
+            "image/png", "png",
+            "image/gif", "gif",
+            "image/webp", "webp");
+
+    @Value("${storage.local.base-path:./uploads}")
+    private String storageBasePath;
+
+    @Value("${storage.local.base-url:}")
+    private String storageBaseUrl;
+
+    /**
+     * 上传头像：真实写入本地存储并回填 {@code sys_user.avatar}。
+     *
+     * <p>此前只把「/api/profile/avatar/{userId}/{原文件名}」写进数据库，没有任何文件落盘，
+     * 头像地址必然 404。现在按 StorageConfig 的 {@code /files/**} 静态映射落盘：
+     * 文件写到 {@code <storage.local.base-path>/avatar/<userId>/<uuid>.<ext>}，
+     * 返回可直接访问的 URL。</p>
+     */
     @Operation(summary = "上传头像")
     @PostMapping("/avatar")
     @SaCheckLogin
     public ApiResponse<String> uploadAvatar(@RequestParam("file") MultipartFile file) {
         Long userId = StpUtil.getLoginIdAsLong();
-        log.info("用户 {} 上传头像: {} (大小: {} bytes)", userId, file.getOriginalFilename(), file.getSize());
-
-        // 简单实现：返回占位URL，实际生产环境应使用OSS/MinIO
-        String avatarUrl = "/api/profile/avatar/" + userId + "/" + file.getOriginalFilename();
-
-        SysUser user = sysUserService.getById(userId);
-        if (user != null) {
-            user.setAvatar(avatarUrl);
-            sysUserService.updateUser(user);
+        if (file == null || file.isEmpty()) {
+            return ApiResponse.fail("请选择头像文件");
+        }
+        if (file.getSize() > MAX_AVATAR_SIZE) {
+            return ApiResponse.fail("头像文件不能超过 5MB");
+        }
+        String contentType = file.getContentType() == null
+                ? "" : file.getContentType().toLowerCase(Locale.ROOT);
+        String extension = AVATAR_CONTENT_TYPES.get(contentType);
+        if (extension == null) {
+            return ApiResponse.fail("头像仅支持 JPG/PNG/GIF/WEBP 格式");
         }
 
+        SysUser user = sysUserService.getById(userId);
+        if (user == null) {
+            return ApiResponse.fail("用户不存在");
+        }
+
+        String relativePath = "avatar/" + userId + "/"
+                + UUID.randomUUID().toString().replace("-", "") + "." + extension;
+        Path target = Paths.get(storageBasePath).toAbsolutePath().normalize().resolve(relativePath);
+        try {
+            Files.createDirectories(target.getParent());
+            try (InputStream input = file.getInputStream()) {
+                Files.copy(input, target, StandardCopyOption.REPLACE_EXISTING);
+            }
+        } catch (IOException e) {
+            log.error("头像保存失败: userId={}, target={}", userId, target, e);
+            return ApiResponse.fail("头像保存失败，请稍后重试");
+        }
+
+        String avatarUrl = fileAccessBaseUrl() + "/files/" + relativePath;
+        user.setAvatar(avatarUrl);
+        sysUserService.updateUser(user);
+        log.info("用户 {} 上传头像成功: {} ({} bytes)", userId, avatarUrl, file.getSize());
         return ApiResponse.ok("上传成功", avatarUrl);
+    }
+
+    /** 静态访问前缀：storage.local.base-url 可空（同域部署），尾部斜杠归一 */
+    private String fileAccessBaseUrl() {
+        if (storageBaseUrl == null || storageBaseUrl.isBlank()) {
+            return "";
+        }
+        return storageBaseUrl.endsWith("/")
+                ? storageBaseUrl.substring(0, storageBaseUrl.length() - 1)
+                : storageBaseUrl;
     }
 
     private Map<String, Object> parseExtInfo(String extInfo) {

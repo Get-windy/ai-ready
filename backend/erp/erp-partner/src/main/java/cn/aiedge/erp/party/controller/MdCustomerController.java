@@ -863,6 +863,8 @@ public class MdCustomerController {
             description = "逐个走统一删除入口（引用校验/身份语义/级联三者与单删一致）；"
                     + "任一条被拒则整体回滚并返回被拒单位")
     @SaCheckPermission("md:customer:delete")
+    // 整体事务：任一单位被引用校验拒绝，前面已删的必须一起回滚（javadoc 承诺的语义靠这条注解兑现）
+    @Transactional(rollbackFor = Exception.class)
     @DeleteMapping("/batch")
     public ResponseEntity<ApiResponse<Boolean>> batchDelete(@RequestBody Map<String, Object> body) {
         List<Long> ids = toIdList(body.get("ids"));

@@ -42,7 +42,14 @@ public class LogManageController {
     private final SysOperLogService operLogService;
     private final SysLoginLogService loginLogService;
     
-    private static final Long DEFAULT_TENANT_ID = 1L;
+    /** 平台侧日志查询按当前会话租户过滤；无会话时拒绝，绝不落到固定租户 1 */
+    private static Long currentTenantId() {
+        Long tenantId = cn.aiedge.base.utils.SecurityUtils.getCurrentTenantId();
+        if (tenantId == null) {
+            throw cn.aiedge.common.exception.BusinessException.badRequest("无法确定当前租户，拒绝查询日志");
+        }
+        return tenantId;
+    }
 
     // ==================== 操作日志 ====================
 
@@ -59,7 +66,7 @@ public class LogManageController {
             @RequestParam(required = false) @DateTimeFormat(pattern = "yyyy-MM-dd HH:mm:ss") LocalDateTime endTime) {
         
         Page<SysOperLog> pageParam = new Page<>(page, pageSize);
-        return Result.ok(operLogService.pageLogs(pageParam, DEFAULT_TENANT_ID, userId, module, status, startTime, endTime));
+        return Result.ok(operLogService.pageLogs(pageParam, currentTenantId(), userId, module, status, startTime, endTime));
     }
 
     @GetMapping("/oper/{id}")
@@ -82,7 +89,7 @@ public class LogManageController {
     public Result<List<Map<String, Object>>> getModuleStats(
             @RequestParam(required = false) @DateTimeFormat(pattern = "yyyy-MM-dd HH:mm:ss") LocalDateTime startTime,
             @RequestParam(required = false) @DateTimeFormat(pattern = "yyyy-MM-dd HH:mm:ss") LocalDateTime endTime) {
-        return Result.ok(operLogService.getModuleStats(DEFAULT_TENANT_ID, startTime, endTime));
+        return Result.ok(operLogService.getModuleStats(currentTenantId(), startTime, endTime));
     }
 
     @GetMapping("/oper/stats/user")
@@ -92,7 +99,7 @@ public class LogManageController {
             @RequestParam(required = false) @DateTimeFormat(pattern = "yyyy-MM-dd HH:mm:ss") LocalDateTime startTime,
             @RequestParam(required = false) @DateTimeFormat(pattern = "yyyy-MM-dd HH:mm:ss") LocalDateTime endTime,
             @RequestParam(defaultValue = "10") int limit) {
-        return Result.ok(operLogService.getUserStats(DEFAULT_TENANT_ID, startTime, endTime, limit));
+        return Result.ok(operLogService.getUserStats(currentTenantId(), startTime, endTime, limit));
     }
 
     @GetMapping("/oper/export")
@@ -105,7 +112,7 @@ public class LogManageController {
             @RequestParam(required = false) @DateTimeFormat(pattern = "yyyy-MM-dd HH:mm:ss") LocalDateTime endTime,
             HttpServletResponse response) throws Exception {
         
-        List<SysOperLog> logs = operLogService.exportLogs(DEFAULT_TENANT_ID, userId, module, startTime, endTime);
+        List<SysOperLog> logs = operLogService.exportLogs(currentTenantId(), userId, module, startTime, endTime);
         
         response.setContentType("text/csv;charset=UTF-8");
         response.setHeader("Content-Disposition", "attachment; filename=" + encodeFilename("oper_log") + ".csv");
@@ -158,7 +165,7 @@ public class LogManageController {
             @RequestParam(required = false) @DateTimeFormat(pattern = "yyyy-MM-dd HH:mm:ss") LocalDateTime endTime) {
         
         Page<SysLoginLog> pageParam = new Page<>(page, pageSize);
-        return Result.ok(loginLogService.pageLoginLogs(pageParam, DEFAULT_TENANT_ID, username, loginResult, startTime, endTime));
+        return Result.ok(loginLogService.pageLoginLogs(pageParam, currentTenantId(), username, loginResult, startTime, endTime));
     }
 
     @GetMapping("/login/{id}")
@@ -181,7 +188,7 @@ public class LogManageController {
     public Result<List<Map<String, Object>>> getDailyLoginStats(
             @RequestParam(required = false) @DateTimeFormat(pattern = "yyyy-MM-dd HH:mm:ss") LocalDateTime startTime,
             @RequestParam(required = false) @DateTimeFormat(pattern = "yyyy-MM-dd HH:mm:ss") LocalDateTime endTime) {
-        return Result.ok(loginLogService.countByDate(DEFAULT_TENANT_ID, startTime, endTime));
+        return Result.ok(loginLogService.countByDate(currentTenantId(), startTime, endTime));
     }
 
     @GetMapping("/login/abnormal")
@@ -204,7 +211,7 @@ public class LogManageController {
             HttpServletResponse response) throws Exception {
         
         Page<SysLoginLog> pageParam = new Page<>(1, 10000);
-        Page<SysLoginLog> logs = loginLogService.pageLoginLogs(pageParam, DEFAULT_TENANT_ID, username, loginResult, startTime, endTime);
+        Page<SysLoginLog> logs = loginLogService.pageLoginLogs(pageParam, currentTenantId(), username, loginResult, startTime, endTime);
         
         response.setContentType("text/csv;charset=UTF-8");
         response.setHeader("Content-Disposition", "attachment; filename=" + encodeFilename("login_log") + ".csv");

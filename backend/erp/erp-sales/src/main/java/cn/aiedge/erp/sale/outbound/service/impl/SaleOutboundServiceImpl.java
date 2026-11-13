@@ -29,6 +29,7 @@ import cn.aiedge.erp.stock.entity.Product;
 import cn.aiedge.erp.stock.entity.ProductCategory;
 import cn.aiedge.erp.stock.entity.Stock;
 import cn.aiedge.erp.stock.mapper.ProductMapper;
+import cn.aiedge.erp.stock.mapper.StockMapper;
 import cn.aiedge.erp.stock.service.ProductCategoryService;
 import cn.aiedge.erp.stock.service.StockService;
 import cn.aiedge.erp.stock.service.UnitConversionRateResolver;
@@ -73,6 +74,8 @@ public class SaleOutboundServiceImpl extends ServiceImpl<SaleOutboundMapper, Sal
     private final SaleOrderItemMapper saleOrderItemMapper;
     private final SaleOrderMapper saleOrderMapper;
     private final StockService stockService;
+    /** 批量回填库存快照用（避免逐行 getStockDetail 的 N+1） */
+    private final StockMapper stockMapper;
     /** 审计 D1：服务端唯一取价入口（替代从未装载规则的 PriceEngineService） */
     private final PricingService pricingService;
     /** 信用归属 ERP（erp-partner）：入参 outbound.getCustomerId() 就是往来单位 ID，ID 域一致 */
@@ -2221,12 +2224,26 @@ public class SaleOutboundServiceImpl extends ServiceImpl<SaleOutboundMapper, Sal
      * 比"用档案参考价"更有害；这一点在结果里是保守的。</p>
      */
     private void refreshStockSnapshotAndCost(Long warehouseId, List<SaleOutboundItem> items) {
+        // 一次查出本仓库所有相关商品的库存行，替代原先逐行 getStockDetail（N+1）
+        List<Long> productIds = items.stream()
+                .map(SaleOutboundItem::getProductId)
+                .filter(java.util.Objects::nonNull)
+                .distinct()
+                .collect(Collectors.toList());
+        Map<Long, Stock> stockByProduct = new HashMap<>();
+        if (warehouseId != null && !productIds.isEmpty()) {
+            stockMapper.selectList(new LambdaQueryWrapper<Stock>()
+                            .eq(Stock::getWarehouseId, warehouseId)
+                            .in(Stock::getProductId, productIds))
+                    .forEach(stock -> stockByProduct.putIfAbsent(stock.getProductId(), stock));
+        }
+
         for (SaleOutboundItem item : items) {
             if (item.getProductId() == null) {
                 continue;
             }
             try {
-                Stock stock = stockService.getStockDetail(item.getProductId(), warehouseId);
+                Stock stock = stockByProduct.get(item.getProductId());
                 if (stock != null) {
                     item.setAvailableStock(stock.getAvailableQuantity() != null ? stock.getAvailableQuantity() : BigDecimal.ZERO);
                     item.setBookStock(stock.getQuantity() != null ? stock.getQuantity() : BigDecimal.ZERO);

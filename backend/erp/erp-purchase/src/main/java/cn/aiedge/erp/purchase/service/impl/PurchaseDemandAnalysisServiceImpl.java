@@ -1113,36 +1113,4 @@ public class PurchaseDemandAnalysisServiceImpl
         return inquiry.getId();
     }
 
-    /**
-     * 从多个需求批量创建询价单（仅创建一张合并询价单）
-     * <p>
-     * 此方法已废弃，建议使用 {@link #createInquiryFromDemand(PurchaseDemand)} 为每个需求创建独立的询价单。
-     * 当前保留以供兼容，但 {@link #batchConvertToInquiry(List)} 已改为逐需求创建独立询价单。
-     * </p>
-     *
-     * @deprecated 请改用 per-demand 方式，为每个需求创建独立询价单
-     */
-    @Deprecated
-    private Long createBatchInquiryFromDemands(List<PurchaseDemand> demands) {
-        PurchaseDemand first = demands.get(0);
-        PurchaseInquiry inquiry = new PurchaseInquiry();
-        inquiry.setInquiryNo("BINQ" + System.currentTimeMillis());
-        inquiry.setTitle("批量采购询价-" + demands.size() + "项需求");
-        inquiry.setInquiryType("PURCHASE");
-        inquiry.setStatus(InquiryStatus.DRAFT);
-        inquiry.setRequirementDesc(demands.stream()
-            .map(d -> d.getId() + ":" + d.getTitle())
-            .collect(Collectors.joining("; ")));
-        // 取最高紧急程度
-        inquiry.setUrgencyLevel(demands.stream()
-            .anyMatch(d -> d.getPriority() != null && d.getPriority() >= 4) ? "URGENT" : "MEDIUM");
-        inquiry.setDeadlineDate(LocalDateTime.now().plusDays(7));
-        inquiry.setDepartmentId(first.getDepartmentId());
-        inquiry.setRequesterId(first.getCreateBy());
-        inquiry.setPurchaserId(first.getCreateBy());
-        inquiry.setCreatedBy(first.getCreateBy());
-        purchaseInquiryMapper.insert(inquiry);
-        log.info("批量创建询价单成功: inquiryNo={}, demandCount={}", inquiry.getInquiryNo(), demands.size());
-        return inquiry.getId();
-    }
 }

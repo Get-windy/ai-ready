@@ -21,6 +21,7 @@ import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.web.bind.annotation.*;
 
@@ -33,6 +34,7 @@ import java.util.Objects;
  * @author AI-Ready Team
  * @since 1.0.0
  */
+@Slf4j
 @Tag(name = "用户管理", description = "用户CRUD接口")
 @RestController
 @RequestMapping("/api/user")
@@ -44,6 +46,9 @@ public class SysUserController {
 
     /** 平台超级管理员角色码（与 SysMenuServiceImpl、SysUserServiceImpl 同源，不新造判定） */
     private static final String SUPER_ADMIN_ROLE = "SUPER_ADMIN";
+
+    /** 单页上限，必须与 MyBatisPlusConfig 分页插件 maxLimit 保持一致 */
+    private static final int MAX_PAGE_SIZE = 500;
 
     /**
      * 校验目标账号与调用方属于同一租户（平台超管豁免）。
@@ -216,12 +221,24 @@ public class SysUserController {
     public Result<List<SysUser>> listUsers(UserDTO.Query query) {
         // 原实现固定 Page(1, 默认1000)：既忽略 pageNum（调用方以为在翻页），
         // 又依赖 >maxLimit 的 size（被截断）。这里改为尊重 pageNum 并把默认页大小收到上限内。
+        //
+        // ⚠️ 默认值不能取 500：那正好等于分页插件 maxLimit，总数 >500 时结果被静默裁剪，
+        // 调用方拿到 500 条却无从知道还有数据。默认收到 200，并在截断时在 message 里明示。
         int pageNum = query.pageNum() != null && query.pageNum() > 0 ? query.pageNum() : 1;
-        int pageSize = query.pageSize() != null && query.pageSize() > 0 ? query.pageSize() : 500;
+        int requestedSize = query.pageSize() != null && query.pageSize() > 0 ? query.pageSize() : 200;
+        int pageSize = Math.min(requestedSize, MAX_PAGE_SIZE);
         Page<SysUser> page = new Page<>(pageNum, pageSize);
         Page<SysUser> result = userService.pageUsers(page, query.tenantId(),
                 query.username(), query.status(), query.deptId());
-        return Result.ok(result.getRecords());
+
+        List<SysUser> records = result.getRecords();
+        if (result.getTotal() > (long) pageNum * pageSize) {
+            log.warn("用户列表单页被截断: pageNum={}, pageSize={}, total={}；调用方应翻页或改用 /page",
+                    pageNum, pageSize, result.getTotal());
+            return Result.ok("单页最多 " + pageSize + " 条，共 " + result.getTotal()
+                    + " 条；请翻页或改用 /page 获取完整数据", records);
+        }
+        return Result.ok(records);
     }
 
     /**

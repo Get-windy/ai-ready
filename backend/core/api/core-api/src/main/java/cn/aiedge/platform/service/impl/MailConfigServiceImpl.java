@@ -25,22 +25,18 @@ public class MailConfigServiceImpl implements MailConfigService {
 
     @Override
     public MailConfig getConfig(Long tenantId) {
-        if (tenantId == null) tenantId = 1L;
-        MailConfig config = mailConfigMapper.selectOne(
+        if (tenantId == null) tenantId = 0L; // 0 = 平台默认行（与 SysConfigServiceImpl/PaymentConfigServiceImpl 同口径，避免与租户 1 的真实配置串用）
+        // 只返回本租户配置：无配置时返回 null，由调用方展示为空。
+        // 不能退化为「随便取一条」，否则租户 A 会拿到租户 B 的 SMTP 账号口令。
+        return mailConfigMapper.selectOne(
                 new LambdaQueryWrapper<MailConfig>()
                         .eq(MailConfig::getTenantId, tenantId)
         );
-        if (config == null) {
-            config = mailConfigMapper.selectOne(
-                    new LambdaQueryWrapper<MailConfig>().last("LIMIT 1")
-            );
-        }
-        return config;
     }
 
     @Override
     public MailConfig saveConfig(MailConfig config, Long tenantId) {
-        if (tenantId == null) tenantId = 1L;
+        if (tenantId == null) tenantId = 0L; // 0 = 平台默认行（与 SysConfigServiceImpl/PaymentConfigServiceImpl 同口径，避免与租户 1 的真实配置串用）
         MailConfig existing = mailConfigMapper.selectOne(
                 new LambdaQueryWrapper<MailConfig>()
                         .eq(MailConfig::getTenantId, tenantId)

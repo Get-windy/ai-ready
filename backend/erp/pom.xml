@@ -41,10 +41,9 @@
     </modules>
     
     <properties>
-        <erp-common.version>0.2.0</erp-common.version>
         <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
     </properties>
-    
+
     <dependencies>
         <!-- 核心基础模块（已合并原 core-common） -->
         <dependency>
@@ -52,15 +51,4 @@
             <artifactId>core-base</artifactId>
         </dependency>
     </dependencies>
-
-    <dependencyManagement>
-        <dependencies>
-            <!-- ERP 通用模块 -->
-            <dependency>
-                <groupId>cn.aiedge</groupId>
-                <artifactId>erp-common</artifactId>
-                <version>${erp-common.version}</version>
-            </dependency>
-        </dependencies>
-    </dependencyManagement>
 </project>

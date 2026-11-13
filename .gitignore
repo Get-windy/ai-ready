@@ -99,6 +99,12 @@ nul
 # Build artifacts
 backend/BOOT-INF/
 backend/*.jar
+# 编译产物误入源码树（历史上曾提交 TokenBucket.class / OrderStatus.class）
+*.class
+# 一次性截图产物（探针脚本本身被对标文档引用，仍需入库）
+frontend/apps/pc-admin/screenshots/
+# Maven 配置备份
+*.backup_before_*
 # 临时 fat jar 备份（<module>-run.jar.bak-<时间> 等，超出 Gitee 100MB 单文件配额）
 backend/*.jar.*
 backend/cn/
@@ -142,3 +148,12 @@ tools/.secrets.local.json
 /.build-tmp/
 frontend/.build-tmp/
 frontend/apps/*/.build-tmp/
+
+# 测试运行产物（结果报告/截图不入库；需要留证时从 CI artifacts 获取）
+backend/tests/**/target/
+backend/tests/**/*results*.json
+backend/tests/**/*report*.json
+backend/tests/**/test_report*.html
+frontend/tests/e2e/test-results/
+frontend/test-results/
+frontend/playwright-report/

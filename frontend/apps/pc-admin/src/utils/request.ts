@@ -443,33 +443,47 @@ function buildConfig(options?: RequestOptions): ExtendedAxiosRequestConfig {
 
 // ── 封装请求方法 ────────────────────────────────────────
 
+/**
+ * RequestOptions 的已知键。仅当第二参的**全部键**都在此集合内时才判定为 options。
+ *
+ * <p>原先只探测 `_skipAuthRefresh/headers/responseType/...` 是否存在，业务查询参数里
+ * 只要出现同名键（例如 `{ headers: 1 }`）就会被误判成配置对象，参数整包丢失。
+ * 改为「全键匹配」后，混合对象（查询参数）一定走 params 分支。</p>
+ */
+const REQUEST_OPTION_KEYS = new Set([
+  'retry', 'maxRetries', 'retryDelay', 'shouldRetry', 'retryCondition',
+  '_skipAuthRefresh', 'headers', 'responseType', 'params', 'data',
+])
+
+function isRequestOptions(value: unknown): value is RequestOptions {
+  if (value === null || typeof value !== 'object' || Array.isArray(value)) {
+    return false
+  }
+  const keys = Object.keys(value as Record<string, unknown>)
+  return keys.length > 0 && keys.every(key => REQUEST_OPTION_KEYS.has(key))
+}
+
 export const request = {
   /**
-   * GET 请求
-   * 兼容两种调用方式：
-   *   request.get(url, params)              — 仅传查询参数
-   *   request.get(url, params, options)     — 传查询参数 + 选项（含 _skipAuthRefresh, headers 等）
-   *   request.get(url, options)             — 选项作为第二个参数（无查询参数但有选项）
+   * GET 请求。
+   *
+   * 推荐写法：
+   *   request.get(url, params)                  — 仅查询参数
+   *   request.get(url, params, options)         — 查询参数 + 选项
+   *   request.get(url, undefined, options)      — 仅选项
+   *   request.getWithOptions(url, options)      — 仅选项（语义最明确，新代码请用这个）
+   *
+   * 历史写法 `request.get(url, options)` 仍兼容（第二参全部键都属于 RequestOptions 时生效）。
    */
   get<T = any, R = any>(url: string, paramsOrOptions?: any, options?: RequestOptions): Promise<R> {
-    // 判断 paramsOrOptions 是 params 对象还是 RequestOptions
     let params: any
     let opts: RequestOptions | undefined
 
     if (paramsOrOptions !== undefined) {
-      const po = paramsOrOptions as any
-      if (po._skipAuthRefresh !== undefined || po.headers !== undefined ||
-          po.responseType !== undefined || po.retry !== undefined ||
-          po.maxRetries !== undefined || po.shouldRetry !== undefined) {
-        // 这是 options
-        opts = paramsOrOptions as RequestOptions
+      if (isRequestOptions(paramsOrOptions)) {
+        opts = paramsOrOptions
       } else {
-        // 这是 params
         params = paramsOrOptions
-        // 兼容 { params: { ... } } 包装模式（部分代码误用了这种写法）
-        if (params && typeof params === 'object' && 'params' in params && !opts?.params) {
-          params = params.params
-        }
         opts = options
       }
     } else {
@@ -477,13 +491,20 @@ export const request = {
     }
 
     const config = buildConfig(opts)
-    // 如果传入 params，且 config 中还没有 params（options 里可能也带了 params）
-    if (params && !opts?.params) {
+    // options 里没带 params 时才使用第二参；options.params 优先（与旧行为一致）
+    if (params !== undefined && !opts?.params) {
       config.params = params
     }
     if (opts?._skipAuthRefresh) config._skipAuthRefresh = true
 
     // 第二个类型参数 R 对齐 axios 的「解包后的响应体」语义（不传时仍为 any，与旧行为一致）
+    return service.get<any, R>(url, config)
+  },
+
+  /** GET 请求（仅选项，无查询参数）。语义明确，不会被参数对象误判。 */
+  getWithOptions<T = any, R = any>(url: string, options?: RequestOptions): Promise<R> {
+    const config = buildConfig(options)
+    if (options?._skipAuthRefresh) config._skipAuthRefresh = true
     return service.get<any, R>(url, config)
   },
 
