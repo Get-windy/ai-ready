@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { ref, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
-import { NavBar, Cell, CellGroup, Button, Dialog, showDialog } from 'vant'
+import { Cell, CellGroup, Button, Dialog, showDialog } from 'vant'
 import { useUserStore } from '@/stores/user'
 
 const router = useRouter()
@@ -28,12 +28,14 @@ onMounted(async () => {
   if (!userStore.isLoggedIn) {
     userStore.init()
   }
+  if (!userStore.isLoggedIn) return
 
+  await userStore.loadStats()
   stats.value = {
-    todayDeliveries: 8,
-    todayIncome: 120,
-    totalDeliveries: 256,
-    totalIncome: 3840
+    todayDeliveries: userStore.stats.todayDeliveries,
+    todayIncome: userStore.stats.todayIncome,
+    totalDeliveries: userStore.stats.totalDeliveries,
+    totalIncome: userStore.stats.totalIncome
   }
 })
 
@@ -44,7 +46,7 @@ const handleLogout = () => {
   }).then(() => {
     userStore.logout()
     router.push('/login')
-  }).catch((err) => { console.error('退出登录操作失败:', err) })
+  }).catch((err: unknown) => { console.error('退出登录操作失败:', err) })
 }
 
 const handleMenuClick = (item: any) => {

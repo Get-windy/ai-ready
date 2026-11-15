@@ -166,10 +166,9 @@ export default defineConfig({
     // chunk 大小警告阈值（降低到 500KB）
     chunkSizeWarningLimit: 500,
 
-    // 跳过 TypeScript 类型检查
-    typescript: {
-      ignoreBuildErrors: true,
-    },
+    // 注：原先这里写了 Nuxt 风格的 `typescript.ignoreBuildErrors`，Vite 并不识别该配置
+    //（既不报错也不生效），容易让人误以为构建阶段已关掉类型检查。类型门禁统一走
+    // `vue-tsc --noEmit`（CI 的 frontend-typecheck 作业，棘轮基线为 0 错误）。
 
     // 压缩配置
     minify: 'terser',

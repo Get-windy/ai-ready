@@ -247,3 +247,24 @@ describe('字段格式化', () => {
     expect(formatFieldValue('A', { type: 'enum', mapping: { A: '启用' } })).toBe('启用')
   })
 })
+
+describe('受限表达式求值', () => {
+  const evalExpr = (expression: string, value: any) =>
+    formatFieldValue(value, { type: 'expression', expression })
+
+  it('支持模板需要的算术/拼接/三元', () => {
+    expect(evalExpr('value + 1', 2)).toBe('3')
+    expect(evalExpr("'¥' + value", 12.5)).toBe('¥12.5')
+    expect(evalExpr('value > 0 ? value : 0', -3)).toBe('0')
+    expect(evalExpr('value >= 10 && value <= 20', 15)).toBe('true')
+    expect(evalExpr('(value + 1) * 2', 4)).toBe('10')
+    expect(evalExpr("value === 'A' ? '甲' : '乙'", 'A')).toBe('甲')
+  })
+
+  it('拒绝代码执行与属性访问，回退为原值', () => {
+    expect(evalExpr('process.exit(1)', 7)).toBe('7')
+    expect(evalExpr('value.constructor.constructor("return process")()', 7)).toBe('7')
+    expect(evalExpr('globalThis.process.env', 7)).toBe('7')
+    expect(evalExpr('(() => 1)()', 7)).toBe('7')
+  })
+})

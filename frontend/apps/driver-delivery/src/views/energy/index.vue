@@ -190,7 +190,9 @@ const form = reactive<any>({
   remark: '',
 })
 
-const quantityUnit = computed(() => ({ 1: 'L', 2: 'L', 3: 'kWh', 4: '次', 5: 'm³' }[form.energyType] || ''))
+const quantityUnit = computed(() =>
+  ({ 1: 'L', 2: 'L', 3: 'kWh', 4: '次', 5: 'm³' } as Record<number, string>)[form.energyType] || ''
+)
 
 const showTypePicker = ref(false)
 const onTypeConfirm = ({ selectedOptions }: any) => {

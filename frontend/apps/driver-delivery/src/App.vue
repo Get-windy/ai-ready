@@ -1,9 +1,5 @@
 <script setup lang="ts">
-import { ref } from 'vue'
-import { useUserStore } from '@/stores/user'
 import TabBar from '@/components/layout/TabBar.vue'
-
-const userStore = useUserStore()
 
 const tabBarItems = [
   { key: 'order', icon: 'todo-list-o', text: '订单', path: '/order' },

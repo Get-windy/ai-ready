@@ -1,25 +1,52 @@
 <script setup lang="ts">
+/**
+ * 导航页 —— 目标点来自真实 DMS 任务（`GET /api/dms/task/{id}`）。
+ *
+ * 兼容两个入口：
+ *   · `/map/navigation/:id`（列表/详情进入，按任务取 customerLat/customerLng）
+ *   · `/navigation?orderId=&lat=&lng=&address=`（路线页带坐标进入，不再二次请求）
+ */
 import { ref, onMounted } from 'vue'
 import { useRouter, useRoute } from 'vue-router'
 import { NavBar, Button, showToast, showLoadingToast, closeToast } from 'vant'
 import AMapLoader from '@amap/amap-jsapi-loader'
-import { api } from '@/api'
+import { dmsApi } from '@/api/dms'
 
 const router = useRouter()
 const route = useRoute()
 
-const orderId = route.params.id as string
-const order = ref<any>(null)
+const taskId = (route.params.id || route.query.orderId) as string | undefined
+const task = ref<any>(null)
 const map = ref<any>(null)
 const currentLocation = ref<{ lat: number; lng: number } | null>(null)
+
+const queryLat = Number(route.query.lat)
+const queryLng = Number(route.query.lng)
+const target = ref<{ lat: number; lng: number } | null>(
+  Number.isFinite(queryLat) && Number.isFinite(queryLng) ? { lat: queryLat, lng: queryLng } : null,
+)
+
+const targetAddress = () => task.value?.customerAddress || String(route.query.address || '')
 
 onMounted(async () => {
   showLoadingToast({ message: '加载中...', forbidClick: true })
   try {
-    const res = await api.order.getDetail(orderId)
-    order.value = res.data
-    
+    if (taskId) {
+      const res: any = await dmsApi.getTaskDetail(taskId)
+      task.value = res?.data ?? res ?? null
+      const lat = Number(task.value?.customerLat)
+      const lng = Number(task.value?.customerLng)
+      if (Number.isFinite(lat) && Number.isFinite(lng) && lat !== 0 && lng !== 0) {
+        target.value = { lat, lng }
+      }
+    }
+    if (!target.value) {
+      showToast('该任务没有客户坐标，无法导航')
+      return
+    }
     await initMap()
+  } catch (e: any) {
+    showToast(e?.message || '加载任务位置失败')
   } finally {
     closeToast()
   }
@@ -32,24 +59,24 @@ const initMap = async () => {
       version: '2.0',
       plugins: ['AMap.Geolocation', 'AMap.Marker', 'AMap.Navigation']
     })
-    
+
     map.value = new AMap.Map('map-container', {
       zoom: 15,
-      center: [order.value?.location?.lng || 116.397428, order.value?.location?.lat || 39.90923]
+      center: [target.value!.lng, target.value!.lat],
     })
-    
+
     const geolocation = new AMap.Geolocation({
       enableHighAccuracy: true,
       timeout: 10000
     })
-    
+
     geolocation.getCurrentPosition((status: string, result: any) => {
       if (status === 'complete') {
         currentLocation.value = {
           lat: result.position.lat,
           lng: result.position.lng
         }
-        
+
         new AMap.Marker({
           position: [result.position.lng, result.position.lat],
           title: '当前位置',
@@ -60,24 +87,24 @@ const initMap = async () => {
         }).addTo(map.value)
       }
     })
-    
+
     new AMap.Marker({
-      position: [order.value?.location?.lng, order.value?.location?.lat],
-      title: order.value?.address,
+      position: [target.value!.lng, target.value!.lat],
+      title: targetAddress(),
       icon: new AMap.Icon({
         size: new AMap.Size(25, 34),
         image: 'https://a.amap.com/jsapi_demos/static/demo-center/icons/poi-marker-default.png'
       })
     }).addTo(map.value)
-    
+
     map.value.plugin('AMap.Navigation', () => {
       const navigation = new AMap.Navigation({
-        target: [order.value?.location?.lng, order.value?.location?.lat],
+        target: [target.value!.lng, target.value!.lat],
         panel: 'navigation-panel'
       })
       map.value.addControl(navigation)
     })
-    
+
   } catch (error) {
     console.error('地图加载失败:', error)
     showToast({ type: 'fail', message: '地图加载失败' })
@@ -85,19 +112,19 @@ const initMap = async () => {
 }
 
 const handleStartNavigation = () => {
-  if (!currentLocation.value || !order.value?.location) {
+  if (!currentLocation.value || !target.value) {
     showToast({ type: 'fail', message: '无法获取位置信息' })
     return
   }
-  
-  const url = `https://uri.amap.com/navigation?from=${currentLocation.value.lng},${currentLocation.value.lat},当前位置&to=${order.value.location.lng},${order.value.location.lat},${order.value.address}&mode=car&policy=1&src=企智连配送`
-  
+
+  const url = `https://uri.amap.com/navigation?from=${currentLocation.value.lng},${currentLocation.value.lat},当前位置&to=${target.value.lng},${target.value.lat},${targetAddress()}&mode=car&policy=1&src=企智连配送`
+
   window.open(url, '_blank')
 }
 
 const handleCallCustomer = () => {
-  if (order.value?.customerPhone) {
-    window.location.href = `tel:${order.value.customerPhone}`
+  if (task.value?.customerPhone) {
+    window.location.href = `tel:${task.value.customerPhone}`
   }
 }
 </script>
@@ -115,9 +142,9 @@ const handleCallCustomer = () => {
     <div class="navigation-info">
       <div class="info-card">
         <div class="info-title">配送地址</div>
-        <div class="info-address">{{ order?.address }}</div>
+        <div class="info-address">{{ targetAddress() }}</div>
         <div class="info-customer">
-          {{ order?.customerName }} - {{ order?.customerPhone }}
+          {{ task?.customerName || '-' }} - {{ task?.customerPhone || '-' }}
         </div>
       </div>
       

@@ -138,6 +138,83 @@ export const dmsApi = {
     request.post('/dms/tracking/report', data),
 }
 
+// ─────────────────────────────────────────────────────────────
+// 司机端页面共用的「我的任务」读取层
+//
+// 所有页面（订单/地图/路线/历史/统计）都先按登录账号反查配送员档案，
+// 再走同一套 `/dms/task/page` 契约；不再保留任何 `/api/v1/delivery/**` 假接口。
+// ─────────────────────────────────────────────────────────────
+
+/** 后端 `DmsTask` 的司机端可见字段（只声明页面用到的，避免与后端实体强耦合） */
+export interface DmsTaskRow {
+  id: number | string
+  taskNo: string
+  status: number
+  priority?: number
+  customerName?: string
+  customerPhone?: string
+  customerAddress?: string
+  customerLat?: number | string
+  customerLng?: number | string
+  totalQuantity?: number | string
+  collectOnDelivery?: number | string
+  deliveryFee?: number | string
+  estimatedDistance?: number | string
+  deliveryDate?: string
+  deliveryTime?: string
+  completedTime?: string
+  remark?: string
+  [key: string]: any
+}
+
+/** 与后端 `TaskStatusEnum` 同一套取值，禁止各页自造状态码 */
+export const DMS_TASK_STATUS: Record<number, { label: string; color: string }> = {
+  0: { label: '待分配', color: '#969799' },
+  1: { label: '已分配', color: '#969799' },
+  2: { label: '已接单', color: '#1988fa' },
+  3: { label: '取货中', color: '#ff976a' },
+  4: { label: '配送中', color: '#07c160' },
+  5: { label: '已签收', color: '#1988fa' },
+  6: { label: '已完成', color: '#07c160' },
+  7: { label: '已取消', color: '#969799' },
+  8: { label: '异常', color: '#f44' },
+}
+
+export const taskStatusOf = (status: number) => DMS_TASK_STATUS[status] || { label: '待处理', color: '#969799' }
+
+/** 当前登录账号对应的配送员档案；未绑定返回 null（由页面提示，不猜 riderId） */
+export async function resolveMyRider(): Promise<{ id: string; realName: string } | null> {
+  const res: any = await dmsApi.getMyRider()
+  const me = res?.data ?? res
+  if (!me?.id) return null
+  return { id: String(me.id), realName: me.realName || me.name || '' }
+}
+
+/**
+ * 拉取「我的配送任务」。
+ *
+ * <p>默认只取未完结状态（1 已分配 ~ 4 配送中）；历史/统计页传
+ * `statusList: '5,6,7,8'` 等按需覆盖。</p>
+ */
+export async function fetchMyTasks(
+  params: { statusList?: string; current?: number; size?: number } = {},
+): Promise<{ rider: { id: string; realName: string }; records: DmsTaskRow[]; total: number }> {
+  const rider = await resolveMyRider()
+  if (!rider) throw new Error('当前账号未关联配送员档案')
+  const res: any = await dmsApi.getMyTasks(rider.id, {
+    statusList: '1,2,3,4',
+    current: 1,
+    size: 50,
+    ...params,
+  })
+  const page = res?.data ?? res ?? {}
+  return {
+    rider,
+    records: (page.records || []) as DmsTaskRow[],
+    total: Number(page.total || 0),
+  }
+}
+
 /**
  * 上传文件到通用文件服务，返回可直接引用的 `url`（`/api/file/view/...`）。
  * 供签收照片 / 手写签名使用。

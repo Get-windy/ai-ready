@@ -157,9 +157,7 @@ declare module 'vue' {
     StatusTag: typeof import('./components/StatusTag/StatusTag.vue')['default']
     SubjectEditorModal: typeof import('./components/business/SubjectEditorModal/index.vue')['default']
     SubjectPickerModal: typeof import('./components/business/SubjectPickerModal/index.vue')['default']
-    TableList: typeof import('./components/TableList/TableList.vue')['default']
     TabsView: typeof import('./components/TabsView/TabsView.vue')['default']
     TenantScopeBar: typeof import('./components/TenantScopeBar/index.vue')['default']
-    VxeTableList: typeof import('./components/VxeTableList/VxeTableList.vue')['default']
   }
 }

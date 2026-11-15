@@ -27,12 +27,21 @@ RUN pnpm --filter ai-ready-admin build
 # 阶段2: Nginx服务阶段
 FROM nginx:alpine AS production
 
+# 版本信息：构建期写入静态文件，供 /version 端点返回真实值
+# （原 nginx 配置里的 $VERSION 等不是 nginx 变量，返回值恒为空）
+ARG APP_VERSION=dev
+ARG BUILD_TIME=unknown
+
 # 复制构建产物到Nginx目录（路径必须与上面 --filter 构建的 app 一致）
 COPY --from=builder /app/apps/pc-admin/dist /usr/share/nginx/html
 
-# 复制Nginx配置
+RUN printf '{"version":"%s","build_time":"%s","environment":"production"}\n' \
+        "$APP_VERSION" "$BUILD_TIME" > /usr/share/nginx/html/version.json
+
+# 复制Nginx配置（安全头单独成文件，供各 location include）
 COPY nginx.conf /etc/nginx/nginx.conf
 COPY nginx.default.conf /etc/nginx/conf.d/default.conf
+COPY nginx-security-headers.conf /etc/nginx/conf.d/security-headers.conf
 
 # 复制健康检查脚本
 COPY healthcheck.sh /usr/local/bin/healthcheck.sh

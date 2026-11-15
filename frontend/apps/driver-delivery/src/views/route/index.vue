@@ -1,48 +1,42 @@
 <script setup lang="ts">
-import { ref, computed, onMounted } from 'vue'
+/**
+ * 路线优化页 —— 候选点来自真实 DMS 任务（`/dms/task/page`）。
+ *
+ * 2026-11-15：删除 `/api/v1/delivery/orders` 假接口。这里只做「按优先级 + 配送里程」
+ * 的本地排序建议；真正的路线规划/ETA 走后端 `/delivery/route/*`（见 my-route.vue）。
+ */
+import { ref, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
-import { api } from '@/api'
+import { showToast } from 'vant'
+import { fetchMyTasks, taskStatusOf, type DmsTaskRow } from '@/api/dms'
 
 const router = useRouter()
 
-interface DeliveryOrder {
-  id: string
-  orderNo: string
-  customerName: string
-  customerPhone: string
-  address: string
-  latitude: number
-  longitude: number
-  items: DeliveryItem[]
-  status: 'pending' | 'in_progress' | 'completed' | 'failed'
-  priority: number
-  estimatedTime: number
-  distance: number
-  remark: string
-}
-
-interface DeliveryItem {
-  productName: string
-  quantity: number
-  unit: string
-}
-
 interface RoutePoint {
-  order: DeliveryOrder
+  task: DmsTaskRow
   sequence: number
-  estimatedArrival: string
   distanceFromPrev: number
 }
 
-const orders = ref<DeliveryOrder[]>([])
+const orders = ref<DmsTaskRow[]>([])
 const optimizedRoute = ref<RoutePoint[]>([])
 const loading = ref(false)
 const optimizing = ref(false)
 const currentLocation = ref({ latitude: 0, longitude: 0 })
 const totalDistance = ref(0)
-const totalTime = ref(0)
 
-onMounted(async () => {
+const distanceOf = (task: DmsTaskRow): number => {
+  const d = Number(task.estimatedDistance)
+  return Number.isFinite(d) && d > 0 ? d : 0
+}
+
+const coordOf = (task: DmsTaskRow) => {
+  const lat = Number(task.customerLat)
+  const lng = Number(task.customerLng)
+  return Number.isFinite(lat) && Number.isFinite(lng) && lat !== 0 && lng !== 0 ? { lat, lng } : null
+}
+
+onMounted(() => {
   loadOrders()
   getCurrentLocation()
 })
@@ -50,117 +44,75 @@ onMounted(async () => {
 const loadOrders = async () => {
   loading.value = true
   try {
-    const res: any = await api.order.getList({ status: 'pending', pageSize: 50 })
-    orders.value = res?.records || res?.data || (Array.isArray(res) ? res : [])
-  } catch {
+    const { records } = await fetchMyTasks({ statusList: '1,2,3,4', size: 100 })
+    orders.value = records
+  } catch (e: any) {
     orders.value = []
+    showToast(e?.message || '加载配送任务失败')
   } finally {
     loading.value = false
   }
 }
 
-const handleNavigate = (order: DeliveryOrder) => {
-  router.push({ path: '/navigation', query: { lat: order.latitude, lng: order.longitude, orderId: order.id } })
-}
-
-const handleViewDetail = (order: DeliveryOrder) => {
-  router.push(`/delivery/${order.id}`)
-}
-
-const getCurrentLocation = async () => {
-  try {
-    if (navigator.geolocation) {
-      navigator.geolocation.getCurrentPosition(
-        (position) => {
-          currentLocation.value = {
-            latitude: position.coords.latitude,
-            longitude: position.coords.longitude
-          }
-        },
-        () => {
-          currentLocation.value = { latitude: 39.9042, longitude: 116.4074 }
-        }
-      )
-    }
-  } catch {
-    currentLocation.value = { latitude: 39.9042, longitude: 116.4074 }
+const handleNavigate = (task: DmsTaskRow) => {
+  const coord = coordOf(task)
+  if (!coord) {
+    showToast('该任务没有客户坐标，无法导航')
+    return
   }
+  router.push({ path: '/navigation', query: { lat: coord.lat, lng: coord.lng, orderId: task.id, address: task.customerAddress } })
 }
 
-const optimizeRoute = async () => {
+const handleViewDetail = (task: DmsTaskRow) => {
+  router.push(`/delivery/${task.id}`)
+}
+
+const getCurrentLocation = () => {
+  if (!navigator.geolocation) return
+  navigator.geolocation.getCurrentPosition(
+    (position) => {
+      currentLocation.value = {
+        latitude: position.coords.latitude,
+        longitude: position.coords.longitude
+      }
+    },
+    () => { /* 定位失败不阻塞页面，保持 0/0 由界面提示 */ }
+  )
+}
+
+const optimizeRoute = () => {
   optimizing.value = true
   try {
-    const pendingOrders = orders.value.filter(o => o.status === 'pending')
-    
-    const sortedOrders = [...pendingOrders].sort((a, b) => {
-      const scoreA = a.priority * 10 + (100 - a.distance)
-      const scoreB = b.priority * 10 + (100 - b.distance)
-      return scoreB - scoreA
+    const candidates = orders.value.filter(o => o.status === 1 || o.status === 2 || o.status === 3 || o.status === 4)
+    // 优先级高（数值大）优先；同优先级按配送里程从近到远，减少空驶
+    const sorted = [...candidates].sort((a, b) => {
+      const p = Number(b.priority || 0) - Number(a.priority || 0)
+      return p !== 0 ? p : distanceOf(a) - distanceOf(b)
     })
-    
-    optimizedRoute.value = sortedOrders.map((order, index) => ({
-      order,
+    optimizedRoute.value = sorted.map((task, index) => ({
+      task,
       sequence: index + 1,
-      estimatedArrival: calculateEstimatedArrival(index),
-      distanceFromPrev: index === 0 ? order.distance : calculateDistance(index)
+      distanceFromPrev: distanceOf(task),
     }))
-    
     totalDistance.value = optimizedRoute.value.reduce((sum, p) => sum + p.distanceFromPrev, 0)
-    totalTime.value = optimizedRoute.value.reduce((sum, p) => sum + p.order.estimatedTime, 0)
-    
-    await window.electronAPI?.delivery?.saveOptimizedRoute?.(optimizedRoute.value)
   } finally {
     optimizing.value = false
   }
 }
 
-const calculateEstimatedArrival = (index: number): string => {
-  const now = new Date()
-  const minutes = optimizedRoute.value.slice(0, index + 1).reduce((sum, p) => sum + p.order.estimatedTime, 0)
-  now.setMinutes(now.getMinutes() + minutes)
-  return now.toLocaleTimeString('zh-CN', { hour: '2-digit', minute: '2-digit' })
+const startNavigation = (point: RoutePoint) => handleNavigate(point.task)
+
+const handleSignature = (task: DmsTaskRow) => {
+  router.push(`/delivery/${task.id}/sign`)
 }
 
-const calculateDistance = (index: number): number => {
-  if (index === 0) return optimizedRoute.value[0].order.distance
-  const prev = optimizedRoute.value[index - 1].order
-  const curr = optimizedRoute.value[index].order
-  return Math.abs(curr.distance - prev.distance) + 2
-}
-
-const startNavigation = (point: RoutePoint) => {
-  router.push({
-    path: '/navigation',
-    query: {
-      orderId: point.order.id,
-      lat: point.order.latitude,
-      lng: point.order.longitude,
-      address: point.order.address
-    }
-  })
-}
-
-const handleSignature = (order: DeliveryOrder) => {
-  router.push({
-    path: '/sign',
-    query: { orderId: order.id }
-  })
-}
-
-const refreshLocation = () => {
-  getCurrentLocation()
-}
+const refreshLocation = () => getCurrentLocation()
 
 const formatDistance = (distance: number): string => {
   return distance < 1 ? `${Math.round(distance * 1000)}米` : `${distance.toFixed(1)}公里`
 }
 
-const formatTime = (minutes: number): string => {
-  if (minutes < 60) return `${minutes}分钟`
-  const hours = Math.floor(minutes / 60)
-  const mins = minutes % 60
-  return `${hours}小时${mins}分钟`
-}
+const qty = (v: any) => (v == null || v === '' ? '0' : String(Number(v)))
 </script>
 
 <template>
@@ -183,14 +135,14 @@ const formatTime = (minutes: number): string => {
         <span>当前位置: {{ currentLocation.latitude.toFixed(4) }}°N, {{ currentLocation.longitude.toFixed(4) }}°E</span>
       </div>
       <div class="order-count">
-        待配送订单: <strong>{{ orders.filter(o => o.status === 'pending').length }}</strong> 个
+        待处理任务: <strong>{{ orders.length }}</strong> 个
       </div>
     </div>
-    
+
     <div class="optimize-section" v-if="optimizedRoute.length === 0">
-      <button 
+      <button
         class="optimize-btn"
-        :disabled="optimizing || orders.filter(o => o.status === 'pending').length === 0"
+        :disabled="optimizing || orders.length === 0"
         @click="optimizeRoute"
       >
         <svg v-if="!optimizing" viewBox="0 0 24 24" width="24" height="24">
@@ -212,50 +164,45 @@ const formatTime = (minutes: number): string => {
           <span class="value">{{ formatDistance(totalDistance) }}</span>
         </div>
         <div class="summary-item">
-          <span class="label">预计时间</span>
-          <span class="value">{{ formatTime(totalTime) }}</span>
-        </div>
-        <div class="summary-item">
           <span class="label">配送点数</span>
           <span class="value">{{ optimizedRoute.length }}个</span>
         </div>
       </div>
       
       <div class="route-list">
-        <div 
+        <div
           v-for="point in optimizedRoute"
-          :key="point.order.id"
+          :key="point.task.id"
           class="route-point"
         >
           <div class="point-header">
             <span class="sequence">{{ point.sequence }}</span>
-            <span class="order-no">{{ point.order.orderNo }}</span>
-            <span class="priority" v-if="point.order.priority <= 2">优先</span>
+            <span class="order-no">{{ point.task.taskNo }}</span>
+            <span class="priority" v-if="Number(point.task.priority) > 0">优先</span>
           </div>
-          
+
           <div class="point-body">
             <div class="customer-info">
-              <span class="name">{{ point.order.customerName }}</span>
-              <span class="phone">{{ point.order.customerPhone }}</span>
+              <span class="name">{{ point.task.customerName || '-' }}</span>
+              <span class="phone">{{ point.task.customerPhone || '' }}</span>
             </div>
-            
+
             <div class="address-info">
               <svg viewBox="0 0 24 24" width="14" height="14">
                 <path fill="#969799" d="M12 2C8.13 2 5 5.13 5 9c0 5.25 7 13 7 13s7-7.75 7-13c0-3.87-3.13-7-7-7z"/>
               </svg>
-              <span>{{ point.order.address }}</span>
+              <span>{{ point.task.customerAddress || '-' }}</span>
             </div>
-            
+
             <div class="items-info">
-              商品: {{ point.order.items.map(i => `${i.productName}(${i.quantity}${i.unit})`).join(', ') }}
+              数量: {{ qty(point.task.totalQuantity) }} · 状态: {{ taskStatusOf(point.task.status).label }}
             </div>
-            
+
             <div class="time-info">
-              <span>预计到达: {{ point.estimatedArrival }}</span>
-              <span>距离: {{ formatDistance(point.distanceFromPrev) }}</span>
+              <span>配送里程: {{ formatDistance(point.distanceFromPrev) }}</span>
             </div>
           </div>
-          
+
           <div class="point-actions">
             <button class="nav-btn" @click="startNavigation(point)">
               <svg viewBox="0 0 24 24" width="16" height="16">
@@ -263,7 +210,7 @@ const formatTime = (minutes: number): string => {
               </svg>
               导航
             </button>
-            <button class="sign-btn" @click="handleSignature(point.order)">
+            <button class="sign-btn" @click="handleSignature(point.task)">
               <svg viewBox="0 0 24 24" width="16" height="16">
                 <path fill="currentColor" d="M3 17.25V21h3.75L17.81 9.94l-3.75-3.75L3 17.25zM20.71 7.04c.39-.39.39-1.02 0-1.41l-2.34-2.34c-.39-.39-1.02-.39-1.41 0l-1.83 1.83 3.75 3.75 1.83-1.83z"/>
               </svg>
@@ -279,22 +226,22 @@ const formatTime = (minutes: number): string => {
     </div>
     
     <div class="order-list" v-if="!loading && optimizedRoute.length === 0">
-      <h3>待配送订单</h3>
-      <div 
-        v-for="order in orders.filter(o => o.status === 'pending')"
-        :key="order.id"
+      <h3>待处理任务</h3>
+      <div
+        v-for="task in orders"
+        :key="task.id"
         class="order-card"
       >
         <div class="order-header">
-          <span class="order-no">{{ order.orderNo }}</span>
-          <span class="priority-badge" v-if="order.priority <= 2">优先配送</span>
+          <span class="order-no">{{ task.taskNo }}</span>
+          <span class="priority-badge" v-if="Number(task.priority) > 0">优先配送</span>
         </div>
-        
-        <div class="order-body">
-          <div class="customer">{{ order.customerName }} - {{ order.customerPhone }}</div>
-          <div class="address">{{ order.address }}</div>
-          <div class="items">{{ order.items.length }}件商品</div>
-          <div class="distance">距离: {{ formatDistance(order.distance) }}</div>
+
+        <div class="order-body" @click="handleViewDetail(task)">
+          <div class="customer">{{ task.customerName || '-' }} - {{ task.customerPhone || '' }}</div>
+          <div class="address">{{ task.customerAddress || '-' }}</div>
+          <div class="items">{{ qty(task.totalQuantity) }} 件商品 · {{ taskStatusOf(task.status).label }}</div>
+          <div class="distance" v-if="distanceOf(task) > 0">配送里程: {{ formatDistance(distanceOf(task)) }}</div>
         </div>
       </div>
     </div>

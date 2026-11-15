@@ -1,93 +1,73 @@
 <script setup lang="ts">
+/**
+ * 配送地图 —— 真实读取当前司机未完结任务（`/dms/task/page`）。
+ *
+ * 2026-11-15：删除 `api.delivery.getMapPoints()` 假接口与内置假坐标；
+ * 坐标来自 `DmsTask.customerLat/customerLng`，没有坐标的任务不臆造位置。
+ */
 import { ref, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
-import { NavBar, Card, Tag, Empty, showLoadingToast, closeToast } from 'vant'
-import { api } from '@/api'
+import { NavBar, Card, Tag, Empty, showLoadingToast, closeToast, showToast } from 'vant'
+import { fetchMyTasks, taskStatusOf, type DmsTaskRow } from '@/api/dms'
 
 const router = useRouter()
 
 interface DeliveryPoint {
   id: string
-  orderNo: string
+  taskNo: string
   customerName: string
   address: string
-  location: { lat: number; lng: number }
-  status: string
-  priority: string
+  location: { lat: number; lng: number } | null
+  status: number
 }
 
 const deliveryPoints = ref<DeliveryPoint[]>([])
-const mapCenter = ref({ lat: 39.9, lng: 116.4 })
 const loading = ref(false)
-
-onMounted(async () => {
-  loadDeliveryPoints()
-})
 
 const loadDeliveryPoints = async () => {
   loading.value = true
   showLoadingToast({ message: '加载中...', forbidClick: true })
-  
   try {
-    const res = await api.delivery.getMapPoints()
-    deliveryPoints.value = res.data || [
-      {
-        id: '1',
-        orderNo: 'DL202401001',
-        customerName: '张三',
-        address: '北京市朝阳区建国路88号',
-        location: { lat: 39.9, lng: 116.4 },
-        status: 'pending',
-        priority: 'high'
-      },
-      {
-        id: '2',
-        orderNo: 'DL202401002',
-        customerName: '李四',
-        address: '北京市海淀区中关村大街1号',
-        location: { lat: 39.98, lng: 116.31 },
-        status: 'in_progress',
-        priority: 'normal'
-      },
-      {
-        id: '3',
-        orderNo: 'DL202401003',
-        customerName: '王五',
-        address: '北京市西城区西单北大街',
-        location: { lat: 39.91, lng: 116.37 },
-        status: 'pending',
-        priority: 'low'
+    const { records } = await fetchMyTasks({ statusList: '1,2,3,4', size: 100 })
+    deliveryPoints.value = records.map((t: DmsTaskRow) => {
+      const lat = Number(t.customerLat)
+      const lng = Number(t.customerLng)
+      const hasLocation = Number.isFinite(lat) && Number.isFinite(lng) && lat !== 0 && lng !== 0
+      return {
+        id: String(t.id),
+        taskNo: t.taskNo,
+        customerName: t.customerName || '-',
+        address: t.customerAddress || '-',
+        location: hasLocation ? { lat, lng } : null,
+        status: Number(t.status),
       }
-    ]
-    
-    if (deliveryPoints.value.length > 0) {
-      mapCenter.value = deliveryPoints.value[0].location
-    }
+    })
+  } catch (e: any) {
+    deliveryPoints.value = []
+    showToast(e?.message || '加载配送任务失败')
   } finally {
     loading.value = false
     closeToast()
   }
 }
 
-const handlePointClick = (point: DeliveryPoint) => {
-  router.push(`/delivery/${point.id}`)
-}
+onMounted(loadDeliveryPoints)
+
+const handlePointClick = (point: DeliveryPoint) => router.push(`/delivery/${point.id}`)
 
 const handleNavigate = (point: DeliveryPoint) => {
-  router.push(`/map/navigation/${point.id}`)
+  if (!point.location) {
+    showToast('该任务没有客户坐标，无法导航')
+    return
+  }
+  router.push({
+    path: '/navigation',
+    query: { orderId: point.id, lat: point.location.lat, lng: point.location.lng, address: point.address },
+  })
 }
 
-const statusMap = {
-  pending: { label: '待配送', color: '#969799' },
-  in_progress: { label: '配送中', color: '#ff976a' },
-  completed: { label: '已完成', color: '#07c160' }
-}
-
-const priorityMap = {
-  high: { label: '紧急', color: '#f44' },
-  normal: { label: '普通', color: '#1988fa' },
-  low: { label: '低', color: '#969799' }
-}
+const pendingCount = () => deliveryPoints.value.filter(p => p.status === 1).length
+const inProgressCount = () => deliveryPoints.value.filter(p => p.status >= 2 && p.status <= 4).length
 </script>
 
 <template>
@@ -107,12 +87,12 @@ const priorityMap = {
             <div class="stat-label">配送点</div>
           </div>
           <div class="stat-item">
-            <div class="stat-value">{{ deliveryPoints.filter(p => p.status === 'pending').length }}</div>
-            <div class="stat-label">待配送</div>
+            <div class="stat-value">{{ pendingCount() }}</div>
+            <div class="stat-label">待接单</div>
           </div>
           <div class="stat-item">
-            <div class="stat-value">{{ deliveryPoints.filter(p => p.status === 'in_progress').length }}</div>
-            <div class="stat-label">配送中</div>
+            <div class="stat-value">{{ inProgressCount() }}</div>
+            <div class="stat-label">进行中</div>
           </div>
         </div>
       </div>
@@ -133,12 +113,9 @@ const priorityMap = {
       >
         <template #title>
           <div class="point-header">
-            <span class="point-no">{{ point.orderNo }}</span>
-            <Tag :color="statusMap[point.status].color">
-              {{ statusMap[point.status].label }}
-            </Tag>
-            <Tag :color="priorityMap[point.priority].color">
-              {{ priorityMap[point.priority].label }}
+            <span class="point-no">{{ point.taskNo }}</span>
+            <Tag :color="taskStatusOf(point.status).color">
+              {{ taskStatusOf(point.status).label }}
             </Tag>
           </div>
         </template>

@@ -9,7 +9,7 @@
  * 规则（状态机、必填校验、统计口径）完全由后端负责，司机端只做呈现与提交，不重复实现。
  */
 import { ref, computed, onMounted } from 'vue'
-import { NavBar, Card, Button, Tag, Empty, CellGroup, Cell, Popup, Field, showToast, showLoadingToast, closeToast, Dialog } from 'vant'
+import { NavBar, Button, Tag, Empty, CellGroup, Cell, Popup, Field, showToast, showLoadingToast, closeToast, Dialog } from 'vant'
 import { request } from '@/utils/request'
 import { deliveryRouteApi, type DriverRoute, type RoutePoint } from '@/api/delivery-route'
 import { dmsApi } from '@/api/dms'

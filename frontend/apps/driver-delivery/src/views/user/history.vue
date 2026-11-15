@@ -1,110 +1,46 @@
 <script setup lang="ts">
+/**
+ * 配送历史 —— 真实读取已完结的 DMS 任务（`/dms/task/page`，status 5/6/7/8）。
+ *
+ * 2026-11-15：删除 `/api/v1/delivery/history` 假接口与内置假数据；
+ * 收入口径为任务配送费（`deliveryFee`），不再展示后端不存在的评分/用时。
+ */
 import { ref, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
-import { NavBar, List, PullRefresh, Card, Tag, Empty, showLoadingToast, closeToast } from 'vant'
-import { api } from '@/api'
+import { NavBar, List, PullRefresh, Card, Tag, Empty, showLoadingToast, closeToast, showToast } from 'vant'
+import { fetchMyTasks, taskStatusOf, type DmsTaskRow } from '@/api/dms'
 
 const router = useRouter()
 
-interface DeliveryHistory {
-  id: string
-  orderNo: string
-  customerName: string
-  address: string
-  status: 'completed' | 'failed' | 'cancelled'
-  deliveryTime: string
-  duration: number
-  distance: number
-  income: number
-  rating: number
-  remark: string
-}
-
-const historyList = ref<DeliveryHistory[]>([])
+const historyList = ref<DmsTaskRow[]>([])
 const loading = ref(false)
 const refreshing = ref(false)
 const finished = ref(false)
 const page = ref(1)
 const pageSize = 20
 
-const statusMap = {
-  completed: { label: '已完成', color: '#07c160' },
-  failed: { label: '配送失败', color: '#f44' },
-  cancelled: { label: '已取消', color: '#969799' }
-}
-
-onMounted(async () => {
-  loadHistory()
-})
+onMounted(() => loadHistory())
 
 const loadHistory = async () => {
   if (loading.value) return
-  
   loading.value = true
   showLoadingToast({ message: '加载中...', forbidClick: true, duration: 0 })
-  
   try {
-    const res = await api.delivery.getHistory({
-      page: page.value,
-      pageSize
+    const { records } = await fetchMyTasks({
+      statusList: '5,6,7,8',
+      current: page.value,
+      size: pageSize,
     })
-    
-    const newHistory = res.data?.list || []
-    
-    if (page.value === 1) {
-      historyList.value = newHistory
-    } else {
-      historyList.value.push(...newHistory)
-    }
-    
-    if (newHistory.length < pageSize) {
+    historyList.value = page.value === 1 ? records : [...historyList.value, ...records]
+    if (records.length < pageSize) {
       finished.value = true
     } else {
       page.value++
     }
-  } catch {
-    historyList.value = [
-      {
-        id: '1',
-        orderNo: 'DL202401001',
-        customerName: '张三',
-        address: '北京市朝阳区建国路88号',
-        status: 'completed',
-        deliveryTime: '2024-01-15 11:30',
-        duration: 45,
-        distance: 2500,
-        income: 15,
-        rating: 5,
-        remark: '准时送达'
-      },
-      {
-        id: '2',
-        orderNo: 'DL202401002',
-        customerName: '李四',
-        address: '北京市海淀区中关村大街1号',
-        status: 'completed',
-        deliveryTime: '2024-01-15 12:00',
-        duration: 30,
-        distance: 1500,
-        income: 12,
-        rating: 4,
-        remark: ''
-      },
-      {
-        id: '3',
-        orderNo: 'DL202401003',
-        customerName: '王五',
-        address: '北京市西城区西单北大街',
-        status: 'failed',
-        deliveryTime: '2024-01-15 14:00',
-        duration: 0,
-        distance: 3000,
-        income: 0,
-        rating: 0,
-        remark: '客户不在家'
-      }
-    ]
+  } catch (e: any) {
+    historyList.value = []
     finished.value = true
+    showToast(e?.message || '加载配送历史失败')
   } finally {
     loading.value = false
     closeToast()
@@ -119,19 +55,18 @@ const onRefresh = async () => {
   refreshing.value = false
 }
 
-const handleViewDetail = (item: DeliveryHistory) => {
+const handleViewDetail = (item: DmsTaskRow) => {
   router.push(`/delivery/${item.id}`)
 }
 
-const formatDuration = (minutes: number) => {
-  if (minutes < 60) return `${minutes}分钟`
-  return `${Math.floor(minutes / 60)}小时${minutes % 60}分钟`
+const formatDistance = (distance: any) => {
+  const d = Number(distance)
+  if (!Number.isFinite(d) || d <= 0) return '-'
+  return d < 1 ? `${Math.round(d * 1000)}m` : `${d.toFixed(1)}km`
 }
 
-const formatDistance = (distance: number) => {
-  if (distance < 1000) return `${distance}m`
-  return `${(distance / 1000).toFixed(1)}km`
-}
+const income = (item: DmsTaskRow) => Number(item.deliveryFee || 0).toFixed(2)
+const timeText = (item: DmsTaskRow) => item.completedTime || item.deliveryTime || '-'
 
 const goBack = () => {
   router.back()
@@ -162,42 +97,34 @@ const goBack = () => {
           >
             <template #title>
               <div class="card-header">
-                <span class="order-no">{{ item.orderNo }}</span>
-                <Tag :color="statusMap[item.status].color">
-                  {{ statusMap[item.status].label }}
+                <span class="order-no">{{ item.taskNo }}</span>
+                <Tag :color="taskStatusOf(item.status).color">
+                  {{ taskStatusOf(item.status).label }}
                 </Tag>
               </div>
             </template>
-            
+
             <template #desc>
               <div class="card-info">
                 <div class="info-row">
                   <span class="label">客户:</span>
-                  <span class="value">{{ item.customerName }}</span>
+                  <span class="value">{{ item.customerName || '-' }}</span>
                 </div>
                 <div class="info-row">
                   <span class="label">地址:</span>
-                  <span class="value">{{ item.address }}</span>
+                  <span class="value">{{ item.customerAddress || '-' }}</span>
                 </div>
                 <div class="info-row">
                   <span class="label">时间:</span>
-                  <span class="value">{{ item.deliveryTime }}</span>
+                  <span class="value">{{ timeText(item) }}</span>
                 </div>
                 <div class="info-row">
-                  <span class="label">用时:</span>
-                  <span class="value">{{ formatDuration(item.duration) }}</span>
+                  <span class="label">里程:</span>
+                  <span class="value">{{ formatDistance(item.estimatedDistance) }}</span>
                 </div>
-                <div class="info-row">
-                  <span class="label">距离:</span>
-                  <span class="value">{{ formatDistance(item.distance) }}</span>
-                </div>
-                <div v-if="item.status === 'completed'" class="info-row">
+                <div v-if="Number(item.deliveryFee) > 0" class="info-row">
                   <span class="label">收入:</span>
-                  <span class="value income">¥{{ item.income }}</span>
-                </div>
-                <div v-if="item.rating > 0" class="info-row">
-                  <span class="label">评分:</span>
-                  <span class="value rating">{{ item.rating }}星</span>
+                  <span class="value income">¥{{ income(item) }}</span>
                 </div>
                 <div v-if="item.remark" class="info-row">
                   <span class="label">备注:</span>

@@ -4,35 +4,43 @@
  * 后端所有 PDA 接口前缀: /api/v1/warehouse
  */
 import axios from 'axios'
+import type { AxiosInstance } from 'axios'
 import { useUserStore } from '@/stores/user'
 import type { PdaTaskItem, ReceiptTask, CheckTask, InventoryRecord } from '@/types'
 
-const request = axios.create({
-  baseURL: '/api/v1/warehouse',
-  timeout: 10000
-})
-
-request.interceptors.request.use(
-  (config) => {
-    const userStore = useUserStore()
-    if (userStore.token) {
-      config.headers.Authorization = `Bearer ${userStore.token}`
-    }
-    return config
-  },
-  (error) => Promise.reject(error)
-)
-
-request.interceptors.response.use(
-  (response) => response.data,
-  (error) => {
-    if (error.response?.status === 401) {
+/**
+ * 统一 PDA 请求客户端：同一个鉴权/401 处理，按后端前缀区分实例。
+ *
+ * <p>仓储 PDA 接口在 `/api/v1/warehouse/**`；ERP 侧接口（如批次）在 `/api/erp/**`，
+ * 两者都必须带 Sa-Token，不允许页面里裸 fetch。</p>
+ */
+function createClient(baseURL: string): AxiosInstance {
+  const client = axios.create({ baseURL, timeout: 10000 })
+  client.interceptors.request.use(
+    (config) => {
       const userStore = useUserStore()
-      userStore.logout()
+      if (userStore.token) {
+        config.headers.Authorization = `Bearer ${userStore.token}`
+      }
+      return config
+    },
+    (error) => Promise.reject(error)
+  )
+  client.interceptors.response.use(
+    (response) => response.data,
+    (error) => {
+      if (error.response?.status === 401) {
+        const userStore = useUserStore()
+        userStore.logout()
+      }
+      return Promise.reject(error)
     }
-    return Promise.reject(error)
-  }
-)
+  )
+  return client
+}
+
+const request = createClient('/api/v1/warehouse')
+const erpRequest = createClient('/api')
 
 export const api = {
   /** PdaTaskController — 任务聚合 */
@@ -122,6 +130,24 @@ export const api = {
     login: (username: string, password: string) =>
       request.post('/auth/login', null, { params: { username, password } }),
     logout: () => request.post('/auth/logout'),
+  },
+
+  /**
+   * ERP 批次（`BatchNumberController` → `/api/erp/batch-sn/batches`）。
+   *
+   * <p>PDA 不再自造 `/api/v1/erp-batch-sn/batches`：该前缀没有控制器。
+   * 状态/质量枚举与后端 `BatchStatusEnum` / `QualityStatusEnum` 一致。</p>
+   */
+  batch: {
+    page: (params: {
+      batchNo?: string
+      productCode?: string
+      status?: string
+      page?: number
+      size?: number
+    }) => erpRequest.get<any, any>('/erp/batch-sn/batches/page', { params }),
+    updateStatus: (batchIds: (string | number)[], newStatus: string) =>
+      erpRequest.patch('/erp/batch-sn/batches/status', batchIds, { params: { newStatus } }),
   },
 
   /**

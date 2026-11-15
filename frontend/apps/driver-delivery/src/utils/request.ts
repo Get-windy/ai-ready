@@ -56,7 +56,7 @@ service.interceptors.response.use(
       return response.data as any
     }
 
-    const { code, message: msg, data } = response.data
+    const { code, message: msg } = response.data
 
     if (code === 200) {
       return response.data as any

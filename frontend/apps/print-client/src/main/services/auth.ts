@@ -208,8 +208,9 @@ class AuthService {
       if (safeStorage.isEncryptionAvailable()) {
         credentials.encryptedPassword = safeStorage.encryptString(password).toString('base64')
       } else {
-        // 回退：base64 编码（至少不是明文）
-        credentials.password = Buffer.from(password).toString('base64')
+        // 不保存密码：base64 只是编码不是加密，落盘等价于明文口令。
+        // 此时仅保留用户名/租户名用于回填，用户需要重新输入密码。
+        credentials.passwordNotSaved = true
       }
       this.store.set('auth.credentials', credentials)
     } else {

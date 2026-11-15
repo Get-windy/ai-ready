@@ -222,15 +222,260 @@ function formatNumberFixed(value: any, digits: number): string {
 }
 
 /**
- * 安全表达式求值（替代 eval）
- * 支持：value + 1, '¥' + value, value > 0 ? value : 0 等
+ * 受限表达式求值（替代 eval / new Function）。
+ *
+ * <p>打印模板的 {@code formatConfig.expression} 来自可编辑模板；此前直接
+ * {@code new Function(...)} 会在 Electron 主进程执行任意 JS（等同 RCE）。
+ * 这里只实现模板需要的语法子集，**不存在**属性访问、函数调用、new、await 等入口：
+ * <pre>
+ *   字面量   数字 / '字符串' / "字符串" / true / false / null / undefined
+ *   变量     仅 value
+ *   运算     + - * / %  == != === !== &gt; &gt;= &lt; &lt;=  &amp;&amp; || !  ?:  括号
+ * </pre>
+ *
+ * <p>语义对齐 JS 的常用行为：{@code +} 任一侧为字符串即拼接，比较运算按数值优先。
+ * 任何不支持的字符/语法都抛错，由 {@link formatFieldValue} 回退为原值。</p>
  */
+type ExprToken = { kind: 'num' | 'str' | 'id' | 'op'; text: string; num?: number }
+
+function tokenizeExpression(src: string): ExprToken[] {
+  const tokens: ExprToken[] = []
+  let i = 0
+  while (i < src.length) {
+    const c = src[i]
+    if (/\s/.test(c)) {
+      i++
+      continue
+    }
+    if (c === '"' || c === "'") {
+      const quote = c
+      let j = i + 1
+      let out = ''
+      while (j < src.length && src[j] !== quote) {
+        if (src[j] === '\\' && j + 1 < src.length) {
+          out += src[j + 1]
+          j += 2
+          continue
+        }
+        out += src[j]
+        j++
+      }
+      if (j >= src.length) throw new Error('unterminated string literal')
+      tokens.push({ kind: 'str', text: out })
+      i = j + 1
+      continue
+    }
+    if (/[0-9]/.test(c) || (c === '.' && /[0-9]/.test(src[i + 1] || ''))) {
+      const m = /^(?:\d+(?:\.\d+)?|\.\d+)/.exec(src.slice(i))
+      if (!m) throw new Error('invalid number')
+      tokens.push({ kind: 'num', text: m[0], num: Number(m[0]) })
+      i += m[0].length
+      continue
+    }
+    if (/[A-Za-z_$]/.test(c)) {
+      const m = /^[A-Za-z_$][A-Za-z0-9_$]*/.exec(src.slice(i))
+      if (!m) throw new Error('invalid identifier')
+      tokens.push({ kind: 'id', text: m[0] })
+      i += m[0].length
+      continue
+    }
+    const three = src.slice(i, i + 3)
+    if (three === '===' || three === '!==') {
+      tokens.push({ kind: 'op', text: three })
+      i += 3
+      continue
+    }
+    const two = src.slice(i, i + 2)
+    if (['==', '!=', '>=', '<=', '&&', '||'].includes(two)) {
+      tokens.push({ kind: 'op', text: two })
+      i += 2
+      continue
+    }
+    if ('+-*/%!<>?:()'.includes(c)) {
+      tokens.push({ kind: 'op', text: c })
+      i++
+      continue
+    }
+    throw new Error(`unsupported character: ${c}`)
+  }
+  return tokens
+}
+
+/** JS 宽松相等（只覆盖模板会用到的类型） */
+function looseEquals(a: any, b: any): boolean {
+  if (a === b) return true
+  if (a === null || a === undefined || b === null || b === undefined) {
+    return (a === null || a === undefined) && (b === null || b === undefined)
+  }
+  if (typeof a === 'number' && typeof b === 'number') return a === b
+  if (typeof a === 'number' || typeof b === 'number') return Number(a) === Number(b)
+  if (typeof a === 'boolean' || typeof b === 'boolean') return Boolean(a) === Boolean(b)
+  return String(a) === String(b)
+}
+
+function toNumber(v: any): number {
+  if (typeof v === 'number') return v
+  if (v === null || v === undefined || v === '') return 0
+  return Number(v)
+}
+
+class ExpressionParser {
+  private pos = 0
+
+  constructor(
+    private readonly tokens: ExprToken[],
+    private readonly value: any
+  ) {}
+
+  parse(): any {
+    const result = this.ternary()
+    if (this.pos !== this.tokens.length) {
+      throw new Error('unexpected token: ' + this.tokens[this.pos].text)
+    }
+    return result
+  }
+
+  private peek(): ExprToken | undefined {
+    return this.tokens[this.pos]
+  }
+
+  private matchOp(...ops: string[]): boolean {
+    const token = this.peek()
+    if (token && token.kind === 'op' && ops.includes(token.text)) {
+      this.pos++
+      return true
+    }
+    return false
+  }
+
+  private expectOp(op: string): void {
+    if (!this.matchOp(op)) {
+      throw new Error(`expected ${op}`)
+    }
+  }
+
+  private ternary(): any {
+    const cond = this.binaryOr()
+    if (this.matchOp('?')) {
+      const whenTrue = this.ternary()
+      this.expectOp(':')
+      const whenFalse = this.ternary()
+      return cond ? whenTrue : whenFalse
+    }
+    return cond
+  }
+
+  private binaryOr(): any {
+    let left = this.binaryAnd()
+    while (this.matchOp('||')) {
+      const right = this.binaryAnd()
+      left = left || right
+    }
+    return left
+  }
+
+  private binaryAnd(): any {
+    let left = this.equality()
+    while (this.matchOp('&&')) {
+      const right = this.equality()
+      left = left && right
+    }
+    return left
+  }
+
+  private equality(): any {
+    let left = this.relational()
+    for (let op = this.peek(); op && op.kind === 'op' && ['==', '!=', '===', '!=='].includes(op.text); op = this.peek()) {
+      this.pos++
+      const right = this.relational()
+      const equal = looseEquals(left, right)
+      left = op.text === '==' || op.text === '===' ? equal : !equal
+    }
+    return left
+  }
+
+  private relational(): any {
+    let left = this.additive()
+    for (let op = this.peek(); op && op.kind === 'op' && ['>', '>=', '<', '<='].includes(op.text); op = this.peek()) {
+      this.pos++
+      const right = this.additive()
+      if (op.text === '>') left = left > right
+      else if (op.text === '>=') left = left >= right
+      else if (op.text === '<') left = left < right
+      else left = left <= right
+    }
+    return left
+  }
+
+  private additive(): any {
+    let left = this.multiplicative()
+    for (let op = this.peek(); op && op.kind === 'op' && (op.text === '+' || op.text === '-'); op = this.peek()) {
+      this.pos++
+      const right = this.multiplicative()
+      if (op.text === '+') {
+        left = typeof left === 'string' || typeof right === 'string' ? String(left) + String(right) : toNumber(left) + toNumber(right)
+      } else {
+        left = toNumber(left) - toNumber(right)
+      }
+    }
+    return left
+  }
+
+  private multiplicative(): any {
+    let left = this.unary()
+    for (let op = this.peek(); op && op.kind === 'op' && ['*', '/', '%'].includes(op.text); op = this.peek()) {
+      this.pos++
+      const right = this.unary()
+      if (op.text === '*') left = toNumber(left) * toNumber(right)
+      else if (op.text === '/') left = toNumber(left) / toNumber(right)
+      else left = toNumber(left) % toNumber(right)
+    }
+    return left
+  }
+
+  private unary(): any {
+    if (this.matchOp('!')) return !this.unary()
+    if (this.matchOp('-')) return -toNumber(this.unary())
+    return this.primary()
+  }
+
+  private primary(): any {
+    const token = this.peek()
+    if (!token) throw new Error('unexpected end of expression')
+    this.pos++
+    if (token.kind === 'num') return token.num
+    if (token.kind === 'str') return token.text
+    if (token.kind === 'id') {
+      switch (token.text) {
+        case 'value':
+          return this.value
+        case 'true':
+          return true
+        case 'false':
+          return false
+        case 'null':
+          return null
+        case 'undefined':
+          return undefined
+        default:
+          // 只允许模板变量 value；其它标识符一律拒绝（杜绝 window/process/globalThis 之类入口）
+          throw new Error(`unknown identifier: ${token.text}`)
+      }
+    }
+    if (token.text === '(') {
+      const inner = this.ternary()
+      this.expectOp(')')
+      return inner
+    }
+    throw new Error('unexpected token: ' + token.text)
+  }
+}
+
 function safeEval(expression: string, value: any): any {
-  const sanitizedExpr = expression.replace(/===/g, '==').replace(/!==/g, '!=').trim()
   try {
-    // eslint-disable-next-line no-new-func
-    const fn = new Function('value', `"use strict"; return (${sanitizedExpr})`)
-    return fn(value)
+    const source = String(expression ?? '').trim()
+    if (!source || source.length > 500) return value
+    return new ExpressionParser(tokenizeExpression(source), value).parse()
   } catch {
     return value
   }

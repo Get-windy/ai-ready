@@ -1,108 +1,96 @@
 <script setup lang="ts">
+/**
+ * 配送统计 —— 用真实 DMS 任务（status 5/6/7/8）在客户端聚合。
+ *
+ * 2026-11-15：删除 `/api/v1/delivery/statistics` 假接口与内置假数据。
+ * 后端暂无司机维度统计端点，这里明确按「最近 500 单」聚合，不做全库承诺；
+ * 用时/评分后端没有对应字段，页面不再展示。
+ */
 import { ref, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
-import { NavBar, Grid, GridItem, showLoadingToast, closeToast } from 'vant'
-import { api } from '@/api'
+import { NavBar, Grid, GridItem, showLoadingToast, closeToast, showToast } from 'vant'
+import { fetchMyTasks, type DmsTaskRow } from '@/api/dms'
 
 const router = useRouter()
 
+interface PeriodStat {
+  deliveries: number
+  completed: number
+  failed: number
+  income: number
+  avgDistance: number
+}
+
+const emptyStat = (): PeriodStat => ({ deliveries: 0, completed: 0, failed: 0, income: 0, avgDistance: 0 })
+
 const statistics = ref({
-  today: {
-    deliveries: 0,
-    completed: 0,
-    failed: 0,
-    income: 0,
-    avgDuration: 0,
-    avgDistance: 0
-  },
-  week: {
-    deliveries: 0,
-    completed: 0,
-    failed: 0,
-    income: 0,
-    avgDuration: 0,
-    avgDistance: 0
-  },
-  month: {
-    deliveries: 0,
-    completed: 0,
-    failed: 0,
-    income: 0,
-    avgDuration: 0,
-    avgDistance: 0
-  },
-  total: {
-    deliveries: 0,
-    completed: 0,
-    failed: 0,
-    income: 0,
-    avgDuration: 0,
-    avgDistance: 0,
-    avgRating: 0
-  }
+  today: emptyStat(),
+  week: emptyStat(),
+  month: emptyStat(),
+  total: emptyStat()
 })
 
 const loading = ref(false)
 
-onMounted(async () => {
-  loadStatistics()
-})
+const dayKey = (t: DmsTaskRow) =>
+  String(t.completedTime || t.deliveryTime || '').slice(0, 10)
+
+const aggregate = (records: DmsTaskRow[]): PeriodStat => {
+  const stat = emptyStat()
+  if (records.length === 0) return stat
+  let distanceSum = 0
+  let distanceCount = 0
+  for (const t of records) {
+    stat.deliveries++
+    if (t.status === 5 || t.status === 6) {
+      stat.completed++
+      stat.income += Number(t.deliveryFee || 0)
+    }
+    if (t.status === 8) stat.failed++
+    const d = Number(t.estimatedDistance)
+    if (Number.isFinite(d) && d > 0) {
+      distanceSum += d
+      distanceCount++
+    }
+  }
+  stat.avgDistance = distanceCount > 0 ? distanceSum / distanceCount : 0
+  stat.income = Number(stat.income.toFixed(2))
+  return stat
+}
 
 const loadStatistics = async () => {
   loading.value = true
   showLoadingToast({ message: '加载中...', forbidClick: true })
-  
   try {
-    const res = await api.delivery.getStatistics()
-    statistics.value = res.data || {
-      today: {
-        deliveries: 8,
-        completed: 7,
-        failed: 1,
-        income: 120,
-        avgDuration: 35,
-        avgDistance: 2500
-      },
-      week: {
-        deliveries: 56,
-        completed: 52,
-        failed: 4,
-        income: 840,
-        avgDuration: 32,
-        avgDistance: 2300
-      },
-      month: {
-        deliveries: 240,
-        completed: 220,
-        failed: 20,
-        income: 3600,
-        avgDuration: 30,
-        avgDistance: 2200
-      },
-      total: {
-        deliveries: 2560,
-        completed: 2400,
-        failed: 160,
-        income: 38400,
-        avgDuration: 28,
-        avgDistance: 2100,
-        avgRating: 4.8
-      }
+    const { records } = await fetchMyTasks({ statusList: '5,6,7,8', size: 500 })
+    const now = new Date()
+    const todayKey = now.toISOString().slice(0, 10)
+    const weekStart = new Date(now)
+    weekStart.setDate(now.getDate() - 6)
+    const weekKey = weekStart.toISOString().slice(0, 10)
+    const monthKey = `${todayKey.slice(0, 7)}-01`
+
+    statistics.value = {
+      today: aggregate(records.filter(t => dayKey(t) === todayKey)),
+      week: aggregate(records.filter(t => dayKey(t) >= weekKey)),
+      month: aggregate(records.filter(t => dayKey(t) >= monthKey)),
+      total: aggregate(records),
     }
+  } catch (e: any) {
+    statistics.value = { today: emptyStat(), week: emptyStat(), month: emptyStat(), total: emptyStat() }
+    showToast(e?.message || '加载配送统计失败')
   } finally {
     loading.value = false
     closeToast()
   }
 }
 
-const formatDuration = (minutes: number) => {
-  if (minutes < 60) return `${minutes}分钟`
-  return `${Math.floor(minutes / 60)}小时${minutes % 60}分钟`
-}
+onMounted(loadStatistics)
 
-const formatDistance = (distance: number) => {
-  if (distance < 1000) return `${distance}m`
-  return `${(distance / 1000).toFixed(1)}km`
+const formatDistance = (km: number) => {
+  if (!Number.isFinite(km) || km <= 0) return '-'
+  if (km < 1) return `${Math.round(km * 1000)}m`
+  return `${km.toFixed(1)}km`
 }
 
 const goBack = () => {
@@ -148,14 +136,8 @@ const goBack = () => {
           </GridItem>
           <GridItem>
             <div class="stat-item">
-              <div class="stat-value">{{ formatDuration(statistics.today.avgDuration) }}</div>
-              <div class="stat-label">平均用时</div>
-            </div>
-          </GridItem>
-          <GridItem>
-            <div class="stat-item">
               <div class="stat-value">{{ formatDistance(statistics.today.avgDistance) }}</div>
-              <div class="stat-label">平均距离</div>
+              <div class="stat-label">平均里程</div>
             </div>
           </GridItem>
         </Grid>
@@ -226,8 +208,8 @@ const goBack = () => {
           </GridItem>
           <GridItem>
             <div class="stat-item">
-              <div class="stat-value rating">{{ statistics.total.avgRating }}星</div>
-              <div class="stat-label">平均评分</div>
+              <div class="stat-value rating">{{ formatDistance(statistics.total.avgDistance) }}</div>
+              <div class="stat-label">平均里程</div>
             </div>
           </GridItem>
         </Grid>

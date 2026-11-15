@@ -1,24 +1,32 @@
 <script setup lang="ts">
+/**
+ * PDA 批次管理 —— 真实读取 ERP 批次台账（`GET /api/erp/batch-sn/batches/page`）。
+ *
+ * 2026-11-15：原实现 `fetch('/api/v1/erp-batch-sn/batches')` 打的是不存在的端点，
+ * 且页面自造 normal/warning/expired/locked 状态。现统一走 `api.batch`（带 Sa-Token），
+ * 状态对齐后端 `BatchStatusEnum`：ACTIVE / EXPIRED / QUARANTINED / CANCELLED，
+ * 质量状态对齐 `QualityStatusEnum`：NORMAL / QUARANTINED / DEFECTIVE。
+ */
 import { ref, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
+import { showToast } from 'vant'
+import { api } from '@/api'
 
 const router = useRouter()
 
 interface BatchInfo {
   id: string
   batchNo: string
-  productId: string
   productName: string
   productCode: string
-  quantity: number
+  availableQuantity: number
+  totalQuantity: number
   productionDate: string
   expiryDate: string
-  supplierId: string
-  supplierName: string
-  status: 'normal' | 'warning' | 'expired' | 'locked'
-  locationCode: string
-  qualityStatus: 'qualified' | 'pending' | 'rejected'
-  remark: string
+  status: string
+  warehouseName: string
+  qualityStatus: string
+  remark?: string
 }
 
 const batches = ref<BatchInfo[]>([])
@@ -28,49 +36,66 @@ const filterStatus = ref('')
 const scanMode = ref(false)
 const scannedBatchNo = ref('')
 
-const statusMap = {
-  normal: { label: '正常', color: '#07c160' },
-  warning: { label: '临期', color: '#ff976a' },
-  expired: { label: '过期', color: '#f44' },
-  locked: { label: '锁定', color: '#969799' }
+const statusMap: Record<string, { label: string; color: string }> = {
+  ACTIVE: { label: '正常', color: '#07c160' },
+  EXPIRED: { label: '已过期', color: '#f44' },
+  QUARANTINED: { label: '隔离中', color: '#ff976a' },
+  CANCELLED: { label: '已取消', color: '#969799' },
 }
 
-const qualityMap = {
-  qualified: { label: '合格', color: '#07c160' },
-  pending: { label: '待检', color: '#1988fa' },
-  rejected: { label: '不合格', color: '#f44' }
+const qualityMap: Record<string, { label: string; color: string }> = {
+  NORMAL: { label: '正常', color: '#07c160' },
+  QUARANTINED: { label: '待检', color: '#ff976a' },
+  DEFECTIVE: { label: '不合格', color: '#f44' },
 }
 
-onMounted(async () => {
-  loadBatches()
+const statusOf = (status: string) => statusMap[status] || { label: status || '-', color: '#969799' }
+const qualityOf = (status: string) => qualityMap[status] || { label: status || '-', color: '#969799' }
+
+/** 卡片左边框配色沿用原样式类 */
+const statusClass = (status: string) => {
+  if (status === 'ACTIVE') return 'normal'
+  if (status === 'EXPIRED') return 'expired'
+  if (status === 'QUARANTINED') return 'locked'
+  return 'locked'
+}
+
+const normalize = (row: any): BatchInfo => ({
+  id: String(row.id),
+  batchNo: row.batchNo || '',
+  productName: row.productName || '-',
+  productCode: row.productCode || '-',
+  availableQuantity: Number(row.availableQuantity || 0),
+  totalQuantity: Number(row.totalQuantity || 0),
+  productionDate: row.productionDate || '',
+  expiryDate: row.expirationDate || '',
+  status: row.batchStatus || '',
+  warehouseName: row.warehouseName || '-',
+  qualityStatus: row.qualityStatus || '',
+  remark: row.remark,
 })
 
 const loadBatches = async () => {
   loading.value = true
   try {
-    const response = await fetch('/api/v1/erp-batch-sn/batches', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        keyword: searchKeyword.value,
-        status: filterStatus.value
-      })
+    const res: any = await api.batch.page({
+      batchNo: searchKeyword.value || undefined,
+      status: filterStatus.value || undefined,
+      page: 1,
+      size: 200,
     })
-    const data = await response.json()
-    if (data.code === 200) {
-      batches.value = data.data || []
-    } else {
-      batches.value = []
-    }
-  } catch (error) {
+    const page = res?.data ?? res
+    batches.value = (page?.records || []).map(normalize)
+  } catch (error: any) {
     batches.value = []
+    showToast(error?.message || '批次加载失败')
     console.error('[批次] 加载失败', error)
   } finally {
     loading.value = false
   }
 }
 
-
+onMounted(loadBatches)
 
 const handleScan = () => {
   scanMode.value = true
@@ -91,36 +116,28 @@ const handleQualityCheck = (batch: BatchInfo) => {
   router.push(`/batch/${batch.id}/check`)
 }
 
-const handleLock = async (batch: BatchInfo) => {
-  if (confirm(`确定锁定批次 ${batch.batchNo}？`)) {
-    batch.status = 'locked'
-    alert('批次已锁定')
+const changeStatus = async (batch: BatchInfo, newStatus: string, label: string) => {
+  if (!confirm(`确定${label}批次 ${batch.batchNo}？`)) return
+  try {
+    await api.batch.updateStatus([batch.id], newStatus)
+    showToast({ type: 'success', message: `${label}成功` })
+    loadBatches()
+  } catch (e: any) {
+    showToast(e?.message || `${label}失败`)
   }
 }
 
-const handleUnlock = async (batch: BatchInfo) => {
-  if (confirm(`确定解锁批次 ${batch.batchNo}？`)) {
-    batch.status = 'normal'
-    alert('批次已解锁')
-  }
-}
-
-const handleDispose = async (batch: BatchInfo) => {
-  if (confirm(`确定处理过期批次 ${batch.batchNo}？此操作不可撤销。`)) {
-    batches.value = batches.value.filter(b => b.id !== batch.id)
-    alert('批次已处理')
-  }
-}
+const handleLock = (batch: BatchInfo) => changeStatus(batch, 'QUARANTINED', '锁定')
+const handleUnlock = (batch: BatchInfo) => changeStatus(batch, 'ACTIVE', '解锁')
+const handleDispose = (batch: BatchInfo) => changeStatus(batch, 'CANCELLED', '处理')
 
 const getDaysUntilExpiry = (expiryDate: string): number => {
-  const today = new Date()
   const expiry = new Date(expiryDate)
-  return Math.ceil((expiry.getTime() - today.getTime()) / (1000 * 60 * 60 * 24))
+  if (Number.isNaN(expiry.getTime())) return 0
+  return Math.ceil((expiry.getTime() - Date.now()) / (1000 * 60 * 60 * 24))
 }
 
-const formatDate = (date: string): string => {
-  return date.replace(/-/g, '/')
-}
+const formatDate = (date: string): string => (date ? date.replace(/-/g, '/') : '-')
 </script>
 
 <template>
@@ -145,30 +162,30 @@ const formatDate = (date: string): string => {
       />
       <select v-model="filterStatus" class="status-filter" @change="loadBatches">
         <option value="">全部状态</option>
-        <option value="normal">正常</option>
-        <option value="warning">临期</option>
-        <option value="expired">过期</option>
-        <option value="locked">锁定</option>
+        <option value="ACTIVE">正常</option>
+        <option value="EXPIRED">已过期</option>
+        <option value="QUARANTINED">隔离中</option>
+        <option value="CANCELLED">已取消</option>
       </select>
       <button class="search-btn" @click="loadBatches">搜索</button>
     </div>
     
     <div class="batch-stats">
       <div class="stat-item normal">
-        <span class="stat-value">{{ batches.filter(b => b.status === 'normal').length }}</span>
+        <span class="stat-value">{{ batches.filter(b => b.status === 'ACTIVE').length }}</span>
         <span class="stat-label">正常</span>
       </div>
       <div class="stat-item warning">
-        <span class="stat-value">{{ batches.filter(b => b.status === 'warning').length }}</span>
-        <span class="stat-label">临期</span>
+        <span class="stat-value">{{ batches.filter(b => b.status === 'QUARANTINED').length }}</span>
+        <span class="stat-label">隔离中</span>
       </div>
       <div class="stat-item expired">
-        <span class="stat-value">{{ batches.filter(b => b.status === 'expired').length }}</span>
-        <span class="stat-label">过期</span>
+        <span class="stat-value">{{ batches.filter(b => b.status === 'EXPIRED').length }}</span>
+        <span class="stat-label">已过期</span>
       </div>
       <div class="stat-item locked">
-        <span class="stat-value">{{ batches.filter(b => b.status === 'locked').length }}</span>
-        <span class="stat-label">锁定</span>
+        <span class="stat-value">{{ batches.filter(b => b.status === 'CANCELLED').length }}</span>
+        <span class="stat-label">已取消</span>
       </div>
     </div>
     
@@ -177,15 +194,15 @@ const formatDate = (date: string): string => {
         v-for="batch in batches"
         :key="batch.id"
         class="batch-card"
-        :class="batch.status"
+        :class="statusClass(batch.status)"
       >
         <div class="batch-header">
           <span class="batch-no">{{ batch.batchNo }}</span>
-          <span 
+          <span
             class="batch-status"
-            :style="{ color: statusMap[batch.status].color }"
+            :style="{ color: statusOf(batch.status).color }"
           >
-            {{ statusMap[batch.status].label }}
+            {{ statusOf(batch.status).label }}
           </span>
         </div>
         
@@ -197,12 +214,12 @@ const formatDate = (date: string): string => {
           
           <div class="batch-details">
             <div class="detail-row">
-              <span class="label">数量:</span>
-              <span class="value">{{ batch.quantity }}</span>
+              <span class="label">可用数量:</span>
+              <span class="value">{{ batch.availableQuantity }} / {{ batch.totalQuantity }}</span>
             </div>
             <div class="detail-row">
-              <span class="label">库位:</span>
-              <span class="value">{{ batch.locationCode }}</span>
+              <span class="label">仓库:</span>
+              <span class="value">{{ batch.warehouseName }}</span>
             </div>
             <div class="detail-row">
               <span class="label">生产日期:</span>
@@ -210,24 +227,20 @@ const formatDate = (date: string): string => {
             </div>
             <div class="detail-row expiry">
               <span class="label">有效期至:</span>
-              <span class="value" :class="{ warning: batch.status === 'warning', expired: batch.status === 'expired' }">
+              <span class="value" :class="{ warning: batch.status === 'QUARANTINED', expired: batch.status === 'EXPIRED' }">
                 {{ formatDate(batch.expiryDate) }}
-                <span v-if="batch.status === 'warning'" class="days-left">
+                <span v-if="batch.status === 'ACTIVE' && batch.expiryDate" class="days-left">
                   (剩余{{ getDaysUntilExpiry(batch.expiryDate) }}天)
                 </span>
               </span>
             </div>
             <div class="detail-row">
-              <span class="label">供应商:</span>
-              <span class="value">{{ batch.supplierName }}</span>
-            </div>
-            <div class="detail-row">
               <span class="label">质量状态:</span>
-              <span 
+              <span
                 class="value quality"
-                :style="{ color: qualityMap[batch.qualityStatus].color }"
+                :style="{ color: qualityOf(batch.qualityStatus).color }"
               >
-                {{ qualityMap[batch.qualityStatus].label }}
+                {{ qualityOf(batch.qualityStatus).label }}
               </span>
             </div>
           </div>
@@ -237,29 +250,29 @@ const formatDate = (date: string): string => {
           <button class="action-btn detail" @click="handleDetail(batch)">
             详情
           </button>
-          <button 
-            v-if="batch.qualityStatus === 'pending'"
+          <button
+            v-if="batch.qualityStatus === 'QUARANTINED'"
             class="action-btn check"
             @click="handleQualityCheck(batch)"
           >
             质检
           </button>
-          <button 
-            v-if="batch.status !== 'locked'"
+          <button
+            v-if="batch.status !== 'QUARANTINED' && batch.status !== 'CANCELLED'"
             class="action-btn lock"
             @click="handleLock(batch)"
           >
             锁定
           </button>
-          <button 
-            v-if="batch.status === 'locked'"
+          <button
+            v-if="batch.status === 'QUARANTINED'"
             class="action-btn unlock"
             @click="handleUnlock(batch)"
           >
             解锁
           </button>
-          <button 
-            v-if="batch.status === 'expired'"
+          <button
+            v-if="batch.status === 'EXPIRED'"
             class="action-btn dispose"
             @click="handleDispose(batch)"
           >

@@ -255,10 +255,30 @@ function formatTime(timestamp: number): string {
   return `${date.getMonth() + 1}/${date.getDate()}`
 }
 
+/**
+ * 转义 HTML 后再拼接 <mark>。
+ *
+ * 这里的结果由模板 v-html 渲染，而 title/bizNo 来自后端业务数据（客户名、单号等），
+ * 直接 replace 等于把用户可写内容当 HTML 执行。关键词也要走同一套转义，
+ * 否则搜索 `<` 时无法与已转义的正文匹配。
+ */
+function escapeHtml(value: string): string {
+  return value.replace(/[&<>"']/g, (ch) => {
+    switch (ch) {
+      case '&': return '&amp;'
+      case '<': return '&lt;'
+      case '>': return '&gt;'
+      case '"': return '&quot;'
+      default: return '&#39;'
+    }
+  })
+}
+
 function highlightText(text: string): string {
-  if (!keyword.value.trim()) return text
-  const kw = keyword.value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
-  return text.replace(new RegExp(`(${kw})`, 'gi'), '<mark>$1</mark>')
+  const safeText = escapeHtml(String(text ?? ''))
+  if (!keyword.value.trim()) return safeText
+  const kw = escapeHtml(keyword.value.trim()).replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+  return safeText.replace(new RegExp(`(${kw})`, 'gi'), '<mark>$1</mark>')
 }
 
 function navigateToItem(item: RecentItem | SearchResult) {

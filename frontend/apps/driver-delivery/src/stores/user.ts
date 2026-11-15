@@ -1,6 +1,6 @@
 import { defineStore } from 'pinia'
 import { ref, computed } from 'vue'
-import { api } from '@/api'
+import { fetchMyTasks } from '@/api/dms'
 
 interface User {
   id: number
@@ -8,17 +8,6 @@ interface User {
   nickname: string
   avatar: string
   token: string
-}
-
-interface Order {
-  id: string
-  orderNo: string
-  customerName: string
-  customerPhone: string
-  address: string
-  status: string
-  totalAmount: number
-  createTime: string
 }
 
 interface DeliveryStats {
@@ -80,10 +69,25 @@ export const useUserStore = defineStore('delivery-user', () => {
     }
   }
 
+  /**
+   * 用真实 DMS 任务聚合「今日/累计」数据。
+   *
+   * 后端目前没有司机维度统计端点，这里按已签收/已完成任务（status 5/6）聚合；
+   * 单次取最近 500 条，够个人司机使用，避免为了两个数字新增一个统计接口。
+   */
   const loadStats = async () => {
     try {
-      const res = await api.user.getStatistics()
-      stats.value = res.data || stats.value
+      const { records } = await fetchMyTasks({ statusList: '5,6', size: 500 })
+      const today = new Date().toISOString().slice(0, 10)
+      const todayRecords = records.filter((t: any) => String(t.completedTime || t.deliveryTime || '').slice(0, 10) === today)
+      const income = (list: any[]) => list.reduce((sum, t) => sum + Number(t.deliveryFee || 0), 0)
+      stats.value = {
+        todayDeliveries: todayRecords.length,
+        todayCompleted: todayRecords.length,
+        todayIncome: income(todayRecords),
+        totalDeliveries: records.length,
+        totalIncome: income(records)
+      }
     } catch (err) {
       console.error('获取统计数据失败:', err)
     }
@@ -99,102 +103,5 @@ export const useUserStore = defineStore('delivery-user', () => {
     logout,
     init,
     loadStats
-  }
-})
-
-export const useOrderStore = defineStore('delivery-order', () => {
-  const orders = ref<Order[]>([])
-  const currentOrder = ref<Order | null>(null)
-  const loading = ref(false)
-
-  const pendingOrders = computed(() => 
-    orders.value.filter(o => o.status === 'pending')
-  )
-
-  const inProgressOrders = computed(() => 
-    orders.value.filter(o => o.status === 'in_progress')
-  )
-
-  const completedOrders = computed(() => 
-    orders.value.filter(o => o.status === 'completed')
-  )
-
-  const loadOrders = async () => {
-    loading.value = true
-    try {
-      const res = await api.order.getList()
-      orders.value = res.data || []
-    } catch {
-      orders.value = []
-    } finally {
-      loading.value = false
-    }
-  }
-
-  const loadOrderDetail = async (orderId: string) => {
-    loading.value = true
-    try {
-      const res = await api.order.getDetail(orderId)
-      currentOrder.value = res.data || null
-    } catch {
-      currentOrder.value = null
-    } finally {
-      loading.value = false
-    }
-  }
-
-  const acceptOrder = async (orderId: string) => {
-    try {
-      await api.order.accept(orderId)
-      const order = orders.value.find(o => o.id === orderId)
-      if (order) {
-        order.status = 'accepted'
-      }
-    } catch {
-      throw new Error('接单失败')
-    }
-  }
-
-  const startDelivery = async (orderId: string) => {
-    try {
-      await api.order.startDelivery(orderId)
-      const order = orders.value.find(o => o.id === orderId)
-      if (order) {
-        order.status = 'in_progress'
-      }
-    } catch {
-      throw new Error('开始配送失败')
-    }
-  }
-
-  const completeDelivery = async (orderId: string) => {
-    try {
-      await api.order.completeDelivery(orderId)
-      const order = orders.value.find(o => o.id === orderId)
-      if (order) {
-        order.status = 'completed'
-      }
-    } catch {
-      throw new Error('完成配送失败')
-    }
-  }
-
-  const clearCurrentOrder = () => {
-    currentOrder.value = null
-  }
-
-  return {
-    orders,
-    currentOrder,
-    loading,
-    pendingOrders,
-    inProgressOrders,
-    completedOrders,
-    loadOrders,
-    loadOrderDetail,
-    acceptOrder,
-    startDelivery,
-    completeDelivery,
-    clearCurrentOrder
   }
 })

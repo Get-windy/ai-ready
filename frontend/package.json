@@ -21,6 +21,10 @@
     "storybook": "pnpm --filter @ai-ready/ui-components storybook",
     "build-storybook": "pnpm --filter @ai-ready/ui-components build-storybook",
     "dev:pc-admin": "pnpm --filter ai-ready-admin dev",
+    "dev:pda": "pnpm --filter pda-warehouse dev",
+    "dev:driver": "pnpm --filter driver-delivery dev",
+    "dev:mobile-admin": "pnpm --filter mobile-admin dev",
+    "dev:mall": "pnpm --filter mobile-mall dev",
     "analyze:pc-admin": "cd apps/pc-admin && npx vite build --mode analyze",
     "prepare": "husky"
   },

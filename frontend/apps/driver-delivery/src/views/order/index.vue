@@ -1,279 +1,238 @@
 <script setup lang="ts">
-import { ref, onMounted } from 'vue'
+/**
+ * 司机端「我的订单」—— 真实读取 DMS 配送任务（`/dms/task/page`）。
+ *
+ * 2026-11-15：删除原 `/api/v1/delivery/orders/**` 假接口（后端无该控制器，页面永远空列表）。
+ * 状态按后端 `TaskStatusEnum` 分组：1 已分配 → 2 已接单 → 3 取货中 → 4 配送中 → 5/6 已完结。
+ */
+import { ref, computed, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
 import { NavBar, Tabs, Tab, Card, Button, Tag, Empty, showLoadingToast, closeToast, showToast, Dialog } from 'vant'
-import { api } from '@/api'
+import { dmsApi, fetchMyTasks, taskStatusOf, type DmsTaskRow } from '@/api/dms'
 
 const router = useRouter()
 const activeTab = ref('pending')
+const tasks = ref<DmsTaskRow[]>([])
+const loading = ref(false)
 
-interface DeliveryOrder {
-  id: string
-  orderNo: string
-  customerName: string
-  customerPhone: string
-  address: string
-  location: { lat: number; lng: number }
-  distance: number
-  items: any[]
-  totalAmount: number
-  collectAmount: number
-  status: 'pending' | 'accepted' | 'delivering' | 'completed'
-  priority: 'high' | 'normal' | 'low'
-  createTime: string
-  deadline: string
-  remark: string
-}
+const pendingTasks = computed(() => tasks.value.filter(t => t.status === 1))
+const acceptedTasks = computed(() => tasks.value.filter(t => t.status === 2))
+const deliveringTasks = computed(() => tasks.value.filter(t => t.status === 3 || t.status === 4))
+const completedTasks = computed(() => tasks.value.filter(t => t.status === 5 || t.status === 6))
 
-const pendingOrders = ref<DeliveryOrder[]>([])
-const acceptedOrders = ref<DeliveryOrder[]>([])
-const deliveringOrders = ref<DeliveryOrder[]>([])
-const completedOrders = ref<DeliveryOrder[]>([])
-
-const statusMap = {
-  pending: { label: '待接单', color: '#969799' },
-  accepted: { label: '已接单', color: '#1988fa' },
-  delivering: { label: '配送中', color: '#ff976a' },
-  completed: { label: '已完成', color: '#07c160' }
-}
-
-const priorityMap = {
-  high: { label: '紧急', color: '#f44' },
-  normal: { label: '普通', color: '#1988fa' },
-  low: { label: '低', color: '#969799' }
-}
-
-onMounted(async () => {
-  loadOrders()
-})
+const money = (v: any) => (v == null || v === '' ? '0.00' : Number(v).toFixed(2))
+const qty = (v: any) => (v == null || v === '' ? '0' : String(Number(v)))
 
 const loadOrders = async () => {
+  loading.value = true
   showLoadingToast({ message: '加载中...', forbidClick: true })
   try {
-    const res = await api.order.getList()
-    const orders = res.data || []
-    
-    pendingOrders.value = orders.filter(o => o.status === 'pending')
-    acceptedOrders.value = orders.filter(o => o.status === 'accepted')
-    deliveringOrders.value = orders.filter(o => o.status === 'delivering')
-    completedOrders.value = orders.filter(o => o.status === 'completed')
+    const { records } = await fetchMyTasks({ statusList: '1,2,3,4,5,6', size: 100 })
+    tasks.value = records
+  } catch (e: any) {
+    tasks.value = []
+    showToast(e?.message || '加载订单失败')
   } finally {
+    loading.value = false
     closeToast()
   }
 }
 
-const handleAccept = async (order: DeliveryOrder) => {
-  Dialog.confirm({
-    title: '接单确认',
-    message: `确定接单 ${order.orderNo} 吗？`
-  }).then(async () => {
-    showLoadingToast({ message: '接单中...', forbidClick: true })
-    try {
-      await api.order.accept(order.id)
-      showToast({ type: 'success', message: '接单成功' })
-      loadOrders()
-    } finally {
-      closeToast()
-    }
-  }).catch((err) => { console.error('接单操作失败:', err) })
-}
+onMounted(loadOrders)
 
-const handleReject = async (order: DeliveryOrder) => {
-  Dialog.confirm({
-    title: '拒单确认',
-    message: `确定拒单 ${order.orderNo} 吗？`
-  }).then(async () => {
-    showLoadingToast({ message: '拒单中...', forbidClick: true })
-    try {
-      await api.order.reject(order.id, '司机拒单')
-      showToast({ type: 'success', message: '已拒单' })
-      loadOrders()
-    } finally {
-      closeToast()
-    }
-  }).catch((err) => { console.error('拒单操作失败:', err) })
-}
-
-const handleStartDelivery = async (order: DeliveryOrder) => {
-  showLoadingToast({ message: '开始配送...', forbidClick: true })
+/** 状态机流转（与后端 TaskStatusEnum.canTransitionTo 一致） */
+const advance = async (task: DmsTaskRow, to: number, label: string) => {
+  showLoadingToast({ message: `${label}中...`, forbidClick: true })
   try {
-    await api.order.startDelivery(order.id)
-    showToast({ type: 'success', message: '开始配送' })
-    router.push(`/delivery/${order.id}`)
+    await dmsApi.updateTaskStatus(task.id, task.status, to)
+    showToast({ type: 'success', message: `${label}成功` })
+    loadOrders()
+  } catch (e: any) {
+    showToast(e?.message || `${label}失败`)
   } finally {
     closeToast()
   }
 }
 
-const handleViewDetail = (order: DeliveryOrder) => {
-  router.push(`/order/${order.id}`)
+const handleAccept = (task: DmsTaskRow) => {
+  Dialog.confirm({ title: '接单确认', message: `确定接单 ${task.taskNo} 吗？` })
+    .then(() => advance(task, 2, '接单'))
+    .catch(() => { /* 取消 */ })
 }
 
-const handleNavigate = (order: DeliveryOrder) => {
-  router.push(`/map/navigation/${order.id}`)
+const handleReject = (task: DmsTaskRow) => {
+  Dialog.confirm({ title: '拒单确认', message: `确定拒单 ${task.taskNo} 吗？` })
+    .then(() => advance(task, 7, '拒单'))
+    .catch(() => { /* 取消 */ })
 }
 
-const formatDistance = (distance: number) => {
-  if (distance < 1000) return `${distance}m`
-  return `${(distance / 1000).toFixed(1)}km`
+const nextAction = (task: DmsTaskRow): { to: number; label: string } | null => {
+  if (task.status === 2) return { to: 3, label: '开始取货' }
+  if (task.status === 3) return { to: 4, label: '开始配送' }
+  return null
 }
+
+const handleNext = (task: DmsTaskRow) => {
+  const action = nextAction(task)
+  if (action) advance(task, action.to, action.label)
+}
+
+const handleViewDetail = (task: DmsTaskRow) => router.push(`/delivery/${task.id}`)
+const handleNavigate = (task: DmsTaskRow) => router.push(`/map/navigation/${task.id}`)
+const handleSign = (task: DmsTaskRow) => router.push(`/delivery/${task.id}/sign`)
 </script>
 
 <template>
   <div class="order-page">
-    <NavBar title="待配送订单" />
-    
+    <NavBar title="我的订单" />
+
     <Tabs v-model:active="activeTab" sticky>
       <Tab name="pending" title="待接单">
         <div class="order-list">
-          <div v-if="pendingOrders.length === 0" class="empty-container">
+          <div v-if="pendingTasks.length === 0 && !loading" class="empty-container">
             <Empty description="暂无待接订单" />
           </div>
-          
-          <Card 
-            v-for="order in pendingOrders"
-            :key="order.id"
-            class="order-card"
-          >
+
+          <Card v-for="task in pendingTasks" :key="task.id" class="order-card">
             <template #title>
               <div class="order-header">
-                <span class="order-no">{{ order.orderNo }}</span>
-                <Tag :color="priorityMap[order.priority].color">
-                  {{ priorityMap[order.priority].label }}
-                </Tag>
+                <span class="order-no">{{ task.taskNo }}</span>
+                <Tag :color="taskStatusOf(task.status).color">{{ taskStatusOf(task.status).label }}</Tag>
               </div>
             </template>
-            
+
             <template #desc>
               <div class="order-info">
                 <div class="info-row">
                   <span class="label">客户:</span>
-                  <span class="value">{{ order.customerName }}</span>
+                  <span class="value">{{ task.customerName || '-' }} {{ task.customerPhone || '' }}</span>
                 </div>
                 <div class="info-row">
                   <span class="label">地址:</span>
-                  <span class="value address">{{ order.address }}</span>
+                  <span class="value address">{{ task.customerAddress || '-' }}</span>
                 </div>
                 <div class="info-row">
-                  <span class="label">距离:</span>
-                  <span class="value">{{ formatDistance(order.distance) }}</span>
+                  <span class="label">数量:</span>
+                  <span class="value">{{ qty(task.totalQuantity) }}</span>
                 </div>
                 <div class="info-row">
-                  <span class="label">金额:</span>
-                  <span class="value amount">¥{{ order.collectAmount }}</span>
+                  <span class="label">代收:</span>
+                  <span class="value amount">¥{{ money(task.collectOnDelivery) }}</span>
                 </div>
-                <div class="info-row">
-                  <span class="label">截止:</span>
-                  <span class="value">{{ order.deadline }}</span>
+                <div class="info-row" v-if="task.deliveryDate">
+                  <span class="label">日期:</span>
+                  <span class="value">{{ task.deliveryDate }}</span>
                 </div>
               </div>
             </template>
-            
+
             <template #footer>
               <div class="order-actions">
-                <Button 
-                  type="primary" 
-                  size="small"
-                  @click="handleAccept(order)"
-                >
-                  接单
-                </Button>
-                <Button 
-                  type="default" 
-                  size="small"
-                  @click="handleReject(order)"
-                >
-                  拒单
-                </Button>
-                <Button 
-                  type="default" 
-                  size="small"
-                  @click="handleViewDetail(order)"
-                >
-                  详情
-                </Button>
+                <Button type="primary" size="small" @click="handleAccept(task)">接单</Button>
+                <Button type="default" size="small" @click="handleReject(task)">拒单</Button>
+                <Button type="default" size="small" @click="handleViewDetail(task)">详情</Button>
               </div>
             </template>
           </Card>
         </div>
       </Tab>
-      
+
       <Tab name="accepted" title="已接单">
         <div class="order-list">
-          <Card 
-            v-for="order in acceptedOrders"
-            :key="order.id"
-            class="order-card"
-          >
+          <div v-if="acceptedTasks.length === 0 && !loading" class="empty-container">
+            <Empty description="暂无已接订单" />
+          </div>
+
+          <Card v-for="task in acceptedTasks" :key="task.id" class="order-card">
             <template #title>
               <div class="order-header">
-                <span class="order-no">{{ order.orderNo }}</span>
-                <Tag color="#1988fa">已接单</Tag>
+                <span class="order-no">{{ task.taskNo }}</span>
+                <Tag :color="taskStatusOf(task.status).color">{{ taskStatusOf(task.status).label }}</Tag>
               </div>
             </template>
-            
+
+            <template #desc>
+              <div class="order-info">
+                <div class="info-row">
+                  <span class="label">地址:</span>
+                  <span class="value address">{{ task.customerAddress || '-' }}</span>
+                </div>
+              </div>
+            </template>
+
             <template #footer>
               <div class="order-actions">
-                <Button 
-                  type="primary" 
-                  size="small"
-                  @click="handleStartDelivery(order)"
-                >
-                  开始配送
-                </Button>
-                <Button 
-                  type="default" 
-                  size="small"
-                  @click="handleNavigate(order)"
-                >
-                  导航
-                </Button>
+                <Button type="primary" size="small" @click="handleNext(task)">{{ nextAction(task)!.label }}</Button>
+                <Button type="default" size="small" @click="handleNavigate(task)">导航</Button>
+                <Button type="default" size="small" @click="handleViewDetail(task)">详情</Button>
               </div>
             </template>
           </Card>
         </div>
       </Tab>
-      
+
       <Tab name="delivering" title="配送中">
         <div class="order-list">
-          <Card 
-            v-for="order in deliveringOrders"
-            :key="order.id"
+          <div v-if="deliveringTasks.length === 0 && !loading" class="empty-container">
+            <Empty description="暂无进行中的配送" />
+          </div>
+
+          <Card
+            v-for="task in deliveringTasks"
+            :key="task.id"
             class="order-card delivering"
-            @click="router.push(`/delivery/${order.id}`)"
+            @click="handleViewDetail(task)"
           >
             <template #title>
               <div class="order-header">
-                <span class="order-no">{{ order.orderNo }}</span>
-                <Tag color="#ff976a">配送中</Tag>
+                <span class="order-no">{{ task.taskNo }}</span>
+                <Tag :color="taskStatusOf(task.status).color">{{ taskStatusOf(task.status).label }}</Tag>
               </div>
             </template>
-            
+
+            <template #desc>
+              <div class="order-info">
+                <div class="info-row">
+                  <span class="label">地址:</span>
+                  <span class="value address">{{ task.customerAddress || '-' }}</span>
+                </div>
+                <div class="info-row">
+                  <span class="label">代收:</span>
+                  <span class="value amount">¥{{ money(task.collectOnDelivery) }}</span>
+                </div>
+              </div>
+            </template>
+
             <template #footer>
-              <Button 
-                type="primary" 
-                size="small"
-                block
-                @click.stop="router.push(`/delivery/${order.id}/sign`)"
-              >
-                签收
-              </Button>
+              <div class="order-actions">
+                <Button v-if="nextAction(task)" type="primary" size="small" @click.stop="handleNext(task)">
+                  {{ nextAction(task)!.label }}
+                </Button>
+                <Button
+                  v-if="task.status === 4"
+                  type="success"
+                  size="small"
+                  @click.stop="handleSign(task)"
+                >
+                  签收
+                </Button>
+              </div>
             </template>
           </Card>
         </div>
       </Tab>
-      
+
       <Tab name="completed" title="已完成">
         <div class="order-list">
-          <Card 
-            v-for="order in completedOrders"
-            :key="order.id"
-            class="order-card completed"
-          >
+          <div v-if="completedTasks.length === 0 && !loading" class="empty-container">
+            <Empty description="暂无已完成订单" />
+          </div>
+
+          <Card v-for="task in completedTasks" :key="task.id" class="order-card completed">
             <template #title>
               <div class="order-header">
-                <span class="order-no">{{ order.orderNo }}</span>
-                <Tag color="#07c160">已完成</Tag>
+                <span class="order-no">{{ task.taskNo }}</span>
+                <Tag :color="taskStatusOf(task.status).color">{{ taskStatusOf(task.status).label }}</Tag>
               </div>
             </template>
           </Card>
@@ -301,36 +260,36 @@ const formatDistance = (distance: number) => {
 
 .order-card {
   margin-bottom: 12px;
-  
+
   .order-header {
     display: flex;
     justify-content: space-between;
     align-items: center;
-    
+
     .order-no {
       font-size: 16px;
       font-weight: 600;
     }
   }
-  
+
   .order-info {
     .info-row {
       display: flex;
       margin-top: 8px;
-      
+
       .label {
         width: 60px;
         color: var(--text-3, #64748b);
       }
-      
+
       .value {
         color: var(--text-1, #0f172a);
-        
+
         &.address {
           flex: 1;
           word-break: break-all;
         }
-        
+
         &.amount {
           color: var(--danger-500, #e5484d);
           font-weight: 600;
@@ -338,17 +297,17 @@ const formatDistance = (distance: number) => {
       }
     }
   }
-  
+
   .order-actions {
     display: flex;
     gap: 8px;
     justify-content: flex-end;
   }
-  
+
   &.delivering {
     cursor: pointer;
   }
-  
+
   &.completed {
     opacity: 0.7;
   }

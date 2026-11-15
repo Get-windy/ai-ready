@@ -368,11 +368,20 @@ const initChart = () => {
       { name: '同比增长', type: 'line', yAxisIndex: 1, data: growths, itemStyle: { color: '#52c41a' } }
     ]
   })
-  window.addEventListener('resize', () => chart?.resize())
 }
 
-onMounted(() => handleQuery())
+// 只注册一次：此前写在 renderChart 里，每次查询都会再挂一个监听器，
+// 且卸载时只 dispose 图表、不移除监听器（匿名函数无法移除）⇒ 内存与 resize 回调持续泄漏。
+function handleResize() {
+  chart?.resize()
+}
+
+onMounted(() => {
+  window.addEventListener('resize', handleResize)
+  handleQuery()
+})
 onUnmounted(() => {
+  window.removeEventListener('resize', handleResize)
   chart?.dispose()
   chart = null
 })
