@@ -2,6 +2,7 @@ package cn.aiedge.erp.expense.repository;
 
 import cn.aiedge.erp.expense.model.ExpenseApplication;
 import cn.aiedge.erp.expense.model.enumeration.ExpenseStatus;
+import cn.aiedge.erp.expense.model.enumeration.ExpenseType;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
@@ -157,4 +158,65 @@ public interface ExpenseApplicationRepository extends JpaRepository<ExpenseAppli
      * 根据工作流任务ID查询
      */
     Optional<ExpenseApplication> findByTaskId(String taskId);
+
+    /**
+     * 费用统计汇总（数据库聚合，2026-11-15）。
+     *
+     * <p>原实现 {@code findAll()} 后逐行 stream，费用单一多就是全表加载。这里把
+     * 总额/已批/待批/驳回/单数一次算完，筛选口径与原实现一致（deleted=false + 可选条件）。</p>
+     *
+     * @return [totalAmount, approvedAmount, pendingAmount, rejectedAmount, expenseCount]
+     */
+    @Query("""
+            SELECT COALESCE(SUM(a.totalAmount), 0),
+                   COALESCE(SUM(CASE WHEN a.status IN :approved THEN a.totalAmount ELSE 0 END), 0),
+                   COALESCE(SUM(CASE WHEN a.status IN :pending THEN a.totalAmount ELSE 0 END), 0),
+                   COALESCE(SUM(CASE WHEN a.status = :rejected THEN a.totalAmount ELSE 0 END), 0),
+                   COUNT(a)
+              FROM ExpenseApplication a
+             WHERE a.deleted = FALSE
+               AND (:startDate IS NULL OR a.applyDate >= :startDate)
+               AND (:endDate IS NULL OR a.applyDate <= :endDate)
+               AND (:departmentId IS NULL OR a.departmentId = :departmentId)
+               AND (:expenseType IS NULL OR a.expenseType = :expenseType)
+            """)
+    Object[] summarizeExpenses(@Param("startDate") LocalDate startDate,
+                               @Param("endDate") LocalDate endDate,
+                               @Param("departmentId") String departmentId,
+                               @Param("expenseType") ExpenseType expenseType,
+                               @Param("approved") List<ExpenseStatus> approved,
+                               @Param("pending") List<ExpenseStatus> pending,
+                               @Param("rejected") ExpenseStatus rejected);
+
+    /** 按部门聚合（同 {@link #summarizeExpenses} 的筛选口径）：[departmentName, amount] */
+    @Query("""
+            SELECT COALESCE(a.departmentName, '未知部门'), SUM(a.totalAmount)
+              FROM ExpenseApplication a
+             WHERE a.deleted = FALSE
+               AND (:startDate IS NULL OR a.applyDate >= :startDate)
+               AND (:endDate IS NULL OR a.applyDate <= :endDate)
+               AND (:departmentId IS NULL OR a.departmentId = :departmentId)
+               AND (:expenseType IS NULL OR a.expenseType = :expenseType)
+             GROUP BY COALESCE(a.departmentName, '未知部门')
+            """)
+    List<Object[]> sumExpenseByDepartment(@Param("startDate") LocalDate startDate,
+                                          @Param("endDate") LocalDate endDate,
+                                          @Param("departmentId") String departmentId,
+                                          @Param("expenseType") ExpenseType expenseType);
+
+    /** 按费用类型聚合（同口径）：[expenseType, amount] */
+    @Query("""
+            SELECT a.expenseType, SUM(a.totalAmount)
+              FROM ExpenseApplication a
+             WHERE a.deleted = FALSE
+               AND (:startDate IS NULL OR a.applyDate >= :startDate)
+               AND (:endDate IS NULL OR a.applyDate <= :endDate)
+               AND (:departmentId IS NULL OR a.departmentId = :departmentId)
+               AND (:expenseType IS NULL OR a.expenseType = :expenseType)
+             GROUP BY a.expenseType
+            """)
+    List<Object[]> sumExpenseByType(@Param("startDate") LocalDate startDate,
+                                    @Param("endDate") LocalDate endDate,
+                                    @Param("departmentId") String departmentId,
+                                    @Param("expenseType") ExpenseType expenseType);
 }

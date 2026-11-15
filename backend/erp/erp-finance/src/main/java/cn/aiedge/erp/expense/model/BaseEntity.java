@@ -2,6 +2,7 @@ package cn.aiedge.erp.expense.model;
 
 import lombok.Data;
 import org.hibernate.annotations.CreationTimestamp;
+import org.hibernate.annotations.TenantId;
 import org.hibernate.annotations.UpdateTimestamp;
 
 import jakarta.persistence.*;
@@ -40,7 +41,16 @@ public abstract class BaseEntity {
     @Version
     private Integer version = 0;
     
-    @Column(name = "tenant_id", length = 50)
+    /**
+     * 租户标识（Hibernate 多租户判别列）。
+     *
+     * <p>本模块走 JPA，不经过 MyBatis 的租户拦截器；{@link TenantId} 让 Hibernate 对
+     * 每条 JPQL/派生查询自动追加 {@code tenant_id = ?}，写入时自动盖章，
+     * 从而与 MyBatis 侧的隔离口径对齐。它是只读列：租户由
+     * {@code JpaTenantConfig} 的 resolver 决定，业务代码不得自行改写。</p>
+     */
+    @TenantId
+    @Column(name = "tenant_id", length = 50, updatable = false)
     private String tenantId;
     
     @Column(name = "remark", length = 500)

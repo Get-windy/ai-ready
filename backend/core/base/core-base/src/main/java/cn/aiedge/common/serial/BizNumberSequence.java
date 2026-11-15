@@ -18,6 +18,14 @@ public class BizNumberSequence {
     @TableId(type = IdType.AUTO)
     private Long id;
 
+    /**
+     * 租户 ID（表上是 NOT NULL）。
+     *
+     * <p>插入值由租户拦截器 {@code processInsert} 自动盖章；这里显式声明是为了让
+     * 实体↔表漂移审计能识别该列，而不是把它当成「INSERT 必失败」的 NOT NULL 缺口。</p>
+     */
+    private Long tenantId;
+
     /** 业务类型（SN=序列号, BN=批次号, INV=发票, SO=销售单, PO=采购单 等） */
     private String bizType;
 

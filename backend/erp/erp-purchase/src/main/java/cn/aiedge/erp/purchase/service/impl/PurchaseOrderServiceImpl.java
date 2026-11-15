@@ -14,6 +14,7 @@ import cn.aiedge.erp.stock.service.UnitConversionRateResolver;
 import cn.dev33.satoken.stp.StpUtil;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
+import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
 import lombok.RequiredArgsConstructor;
@@ -369,10 +370,20 @@ public class PurchaseOrderServiceImpl extends ServiceImpl<PurchaseOrderMapper, P
             return;
         }
 
+        // 条件更新：并发重复审批只有一个事务能命中，后到者影响行数为 0
+        LocalDateTime now = LocalDateTime.now();
+        boolean approved = update(new LambdaUpdateWrapper<PurchaseOrder>()
+                .eq(PurchaseOrder::getId, orderId)
+                .eq(PurchaseOrder::getStatus, 1)
+                .set(PurchaseOrder::getStatus, 2)
+                .set(PurchaseOrder::getApprovalStatus, 1)
+                .set(PurchaseOrder::getUpdateTime, now));
+        if (!approved) {
+            throw BusinessException.badRequest("订单已被他人审批，请刷新后重试");
+        }
         order.setStatus(2);
         order.setApprovalStatus(1);
-        order.setUpdateTime(LocalDateTime.now());
-        updateById(order);
+        order.setUpdateTime(now);
 
         // 工作流回调线程无会话：终审人由回调显式传入，写入审核流水
         saveAuditTrail(orderId, "approve", "审批通过", auditorId, auditorName);
@@ -398,9 +409,17 @@ public class PurchaseOrderServiceImpl extends ServiceImpl<PurchaseOrderMapper, P
             return;
         }
 
+        LocalDateTime now = LocalDateTime.now();
+        boolean rejected = update(new LambdaUpdateWrapper<PurchaseOrder>()
+                .eq(PurchaseOrder::getId, orderId)
+                .eq(PurchaseOrder::getStatus, 1)
+                .set(PurchaseOrder::getStatus, 0)
+                .set(PurchaseOrder::getUpdateTime, now));
+        if (!rejected) {
+            throw BusinessException.badRequest("订单已被他人处理，请刷新后重试");
+        }
         order.setStatus(0);
-        order.setUpdateTime(LocalDateTime.now());
-        updateById(order);
+        order.setUpdateTime(now);
 
         saveAuditTrail(orderId, "reject", "审批拒绝: " + reason);
         logger.info("审批拒绝采购订单: orderId={}, reason={}", orderId, reason);

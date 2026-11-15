@@ -12,6 +12,7 @@
 | 变量 | 必填 | 说明 |
 |---|---|---|
 | `DB_PASSWORD` | 是 | PostgreSQL 口令，同时供 backend 与 sync-engine 使用。**不要用 postgres / 123456** |
+| `WMS_ERP_SHARED_TOKEN` | 是 | WMS 与 ERP 之间的服务间调用令牌，必须是强随机串（`docker-compose.yml` 用 `${VAR:?}` 强制校验，缺失直接启动失败） |
 | `CORS_ALLOWED_ORIGINS` | 否 | 仅当前端独立域名部署时需要（逗号分隔）。前端与后端同源时留空 |
 | `STORAGE_LOCAL_BASE_PATH` | 否 | 默认 `/app/uploads`（已挂 uploads-data 卷） |
 | `APP_INIT_ADMIN_PASSWORD` | 否 | **仅空库首次建表时**使用。不配则用内置 `admin123` |
@@ -23,7 +24,7 @@
 启动：
 
 ```bash
-DB_PASSWORD='<强口令>' docker compose up -d --build
+DB_PASSWORD='<强口令>' WMS_ERP_SHARED_TOKEN='<强随机串>' docker compose up -d --build
 ```
 
 ## 2. 首次部署

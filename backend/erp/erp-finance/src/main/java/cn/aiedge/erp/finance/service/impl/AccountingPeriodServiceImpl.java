@@ -99,7 +99,9 @@ public class AccountingPeriodServiceImpl implements AccountingPeriodService {
             throw BusinessException.badRequest("状态只能为 1(开启) 或 0(关闭)");
         }
         AccountingPeriod entity = accountingPeriodMapper.selectById(id);
-        if (entity == null) {
+        // 与 saveDates 保持一致：按 id 读取后必须校验归属，否则持 finance:period:update
+        // 的任一租户用户可以关闭/重开其它租户的账期（凭证入账闸门）。
+        if (entity == null || !currentTenantId().equals(entity.getTenantId())) {
             throw BusinessException.notFound("会计期间不存在: " + id);
         }
         entity.setStatus(status);

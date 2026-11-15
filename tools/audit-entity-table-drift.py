@@ -79,6 +79,8 @@ CLASS_RE = re.compile(
     r'(?:^|\n)\s*(?:public\s+|final\s+|abstract\s+)*(?:class|enum|record)\s+(\w+)\b([^{]*)\{')
 EXTENDS_RE = re.compile(r'\bextends\s+([\w.]+)')
 TABLE_NAME_RE = re.compile(r'@TableName\(\s*(?:value\s*=\s*)?"([^"]+)"')
+PACKAGE_RE = re.compile(r'^\s*package\s+([\w.]+)\s*;', re.M)
+IMPORT_RE = re.compile(r'^\s*import\s+(?!static\s)([\w.]+)\s*;', re.M)
 
 # 字段声明：一串注解 + private/protected/public [static] [final] 类型 名字 [= ...];
 #   类型里可能有泛型 <>、数组 []、通配 ?、逗号（Map<String,Object>）
@@ -224,10 +226,17 @@ def parse_java(path):
             parent = em.group(1).split('.')[-1]
         body = extract_class_body(src, cm.end() - 1)
     table = TABLE_NAME_RE.search(src)
+    pkg = PACKAGE_RE.search(src)
+    imports = {}
+    for m in IMPORT_RE.finditer(src):
+        fqn = m.group(1)
+        imports[fqn.split('.')[-1]] = fqn
     return {
         'path': path,
         'class': cls,
         'parent': parent,
+        'package': pkg.group(1) if pkg else '',
+        'imports': imports,
         'table': table.group(1) if table else None,
         'fields': parse_fields(body, brace_depths(body)),
     }
@@ -267,15 +276,35 @@ def common_prefix_len(a, b):
     return n
 
 
-def resolve_parent(child_path, name, index):
-    """同名 BaseEntity 在本仓有 4 份以上（core-base / erp-budget / erp-mall …），
-    字段还各不相同 —— 选**与子类文件路径共同前缀最长**的那份，等价于"包路径最近"。
-    这一步错了会凭空多出/少掉列，所以宁可保守：实在无法判定就不展开（返回 None）。"""
+def resolve_parent(child_path, name, index, child_info=None):
+    """同名 BaseEntity 在本仓有 7 份（core-base / erp-budget / erp-mall …），字段各不相同。
+
+    解析顺序（2026-11-15 收紧）：
+      1. **子类文件里的显式 import**（`import cn.aiedge.base.entity.BaseEntity;`）——
+         这是 Java 编译器认可的权威来源，优先按全限定名精确匹配；
+      2. 同包内父类（`package` 相同）；
+      3. 兜底：与子类文件路径共同前缀最长（旧行为）。
+
+    第 1 步修掉了一类假漂移：erp-printing 的实体 `import cn.aiedge.base.entity.BaseEntity`
+    （create_time/create_by），旧启发式却可能选到 erp-finance 的 BaseEntity
+    （createdAt/createdBy），于是凭空报 `set_print_config` 缺 created_at 等 4 列。
+    """
     cands = index.get(name) or []
     if not cands:
         return None
     if len(cands) == 1:
         return cands[0]
+    if child_info:
+        wanted = (child_info.get('imports') or {}).get(name)
+        if wanted:
+            for c in cands:
+                fqn = (c.get('package') + '.' if c.get('package') else '') + c['class']
+                if fqn == wanted:
+                    return c
+        child_pkg = child_info.get('package')
+        for c in cands:
+            if child_pkg and c.get('package') == child_pkg:
+                return c
     return max(cands, key=lambda c: common_prefix_len(child_path, c['path']))
 
 
@@ -289,7 +318,7 @@ def collect_columns(info, index, seen=None):
     for col, fname in info['fields']:
         cols.add(col or snake(fname))
     if info['parent']:
-        parent = resolve_parent(info['path'], info['parent'], index)
+        parent = resolve_parent(info['path'], info['parent'], index, info)
         if parent:
             cols |= collect_columns(parent, index, seen)
     return cols

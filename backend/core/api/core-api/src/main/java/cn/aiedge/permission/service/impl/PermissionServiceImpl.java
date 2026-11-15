@@ -99,13 +99,26 @@ public class PermissionServiceImpl implements PermissionService {
         return Collections.emptySet();
     }
 
+    /**
+     * 当前会话的行级数据范围（0 全部 / 1 本部门 / 2 本部门及以下 / 3 仅本人 / 4 自定义）。
+     *
+     * <p><b>取不到时 fail-closed 到「仅本人」（3），绝不回落 0（全部）</b>：Session 缺键可能是
+     * 旧 token（签发时还没写入该键）或读取异常 —— 这两种情况下把「不知道范围」当成
+     * 「全部可见」正是最危险的 fail-open。登录链路 {@code SysUserServiceImpl#applyDataScopeContext}
+     * 的失败方向同样是 3，这里保持一致。</p>
+     */
     @Override
     public Integer getCurrentUserDataScope() {
         try {
             Object dataScope = StpUtil.getSession().get("dataScope");
-            return dataScope != null ? Integer.valueOf(dataScope.toString()) : 0;
+            if (dataScope == null) {
+                log.warn("会话缺少 dataScope，按「仅本人」处理；请重新登录以刷新权限上下文");
+                return 3;
+            }
+            return Integer.valueOf(dataScope.toString());
         } catch (Exception e) {
-            return 0;
+            log.warn("读取 dataScope 失败，按「仅本人」处理: {}", e.getMessage());
+            return 3;
         }
     }
 

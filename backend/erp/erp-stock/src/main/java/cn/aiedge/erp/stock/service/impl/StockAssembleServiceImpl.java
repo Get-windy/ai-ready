@@ -16,6 +16,7 @@ import cn.dev33.satoken.stp.StpUtil;
 import cn.hutool.core.util.IdUtil;
 import cn.hutool.core.util.StrUtil;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
+import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -265,12 +266,23 @@ public class StockAssembleServiceImpl extends ServiceImpl<StockAssembleMapper, S
         if (assemble.getStatus() != 1) {
             throw BusinessException.badRequest("只有待审批状态的组装单可以审批通过");
         }
+        LocalDateTime now = LocalDateTime.now();
+        boolean approved = this.update(new LambdaUpdateWrapper<StockAssemble>()
+                .eq(StockAssemble::getId, id)
+                .eq(StockAssemble::getStatus, 1)
+                .set(StockAssemble::getStatus, 2)
+                .set(StockAssemble::getApprovedBy, approverId)
+                .set(StockAssemble::getApprovedTime, now)
+                .set(StockAssemble::getApprovedNote, note)
+                .set(StockAssemble::getUpdateTime, now));
+        if (!approved) {
+            throw BusinessException.badRequest("组装单已被他人审批，请刷新后重试");
+        }
         assemble.setStatus(2);
         assemble.setApprovedBy(approverId);
-        assemble.setApprovedTime(LocalDateTime.now());
+        assemble.setApprovedTime(now);
         assemble.setApprovedNote(note);
-        assemble.setUpdateTime(LocalDateTime.now());
-        this.updateById(assemble);
+        assemble.setUpdateTime(now);
         return assemble;
     }
 
@@ -284,10 +296,19 @@ public class StockAssembleServiceImpl extends ServiceImpl<StockAssembleMapper, S
         if (assemble.getStatus() != 1) {
             throw BusinessException.badRequest("只有待审批状态的组装单可以拒绝");
         }
+        LocalDateTime now = LocalDateTime.now();
+        boolean rejected = this.update(new LambdaUpdateWrapper<StockAssemble>()
+                .eq(StockAssemble::getId, id)
+                .eq(StockAssemble::getStatus, 1)
+                .set(StockAssemble::getStatus, 4)
+                .set(StockAssemble::getApprovedNote, reason)
+                .set(StockAssemble::getUpdateTime, now));
+        if (!rejected) {
+            throw BusinessException.badRequest("组装单已被他人处理，请刷新后重试");
+        }
         assemble.setStatus(4);
         assemble.setApprovedNote(reason);
-        assemble.setUpdateTime(LocalDateTime.now());
-        this.updateById(assemble);
+        assemble.setUpdateTime(now);
         return assemble;
     }
 

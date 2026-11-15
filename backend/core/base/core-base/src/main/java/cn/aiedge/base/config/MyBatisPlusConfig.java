@@ -36,7 +36,20 @@ public class MyBatisPlusConfig {
         // （该索引**不含 deleted**，软删行仍占键值）→ 重复保存报 400
         //「请求数据不完整或存在冲突」（2026-09-18 实踩）。
         "sys_tenant_menu",
-        "sys_project_config",     // 项目配置可能跨租户
+        // 项目配置：表里有 tenant_id（真库 25 行分属 2 个租户），**保留忽略**的原因是
+        // 「平台默认行 tenant_id=0」与「租户管理页按目标租户读写」都必须在会话租户之外操作：
+        //   · SysConfigServiceImpl#getValue 本租户没配过时会回落 tenant_id=0 的平台默认行；
+        //   · TenantController 的平台运营要按任意目标租户读写配置。
+        // 因此隔离不能交给插件，必须由 Mapper/Service 显式写租户谓词。已核全部读路径：
+        // SysProjectConfigMapper 四个查询（getConfigValue/selectRowByTenant/selectByGroup/
+        // selectAllConfigs）都**强制要求**调用方传入 tenantId；SysConfigServiceImpl、
+        // UserPageConfigController、SetMenuConfigController 统一走 scopedTenantId()
+        // （会话租户，取不到用平台 0），TenantController 走显式目标租户。
+        // ⚠️ 新增任何对本表的查询，必须继续显式带 tenant_id —— 这张表不会替你兜底。
+        // 2026-11-15 再审计（7652/1639 行跨租户问题一并核对）：仍**保留忽略**，理由不变；
+        // 已逐条复核 5 个调用方（UserPageConfigController / MenuVisibilityServiceImpl /
+        // SysConfigServiceImpl / TenantController / PaymentConfigServiceImpl）均显式带租户谓词。
+        "sys_project_config",
         "sys_menu",               // 菜单定义系统级共享
         // ⚠️ `sys_role_menu` **已于 2026-10-06 从本清单移出**（原注释：「角色菜单分配系统级」）。
         //    依据：该表**有** tenant_id 列，且全库 3 行的 tenant_id 全为 1、只属超管 role_id=1
@@ -64,6 +77,10 @@ public class MyBatisPlusConfig {
         // → 通用那份一行都读不到 → 「字段映射」页永远空白，用户还以为"本来就没配置"。
         // 与 sys_module_permission 同性质（平台级参考数据）、同处置。
         // ⚠️ 同步过来的**业务数据**不在此列 —— 那些照常按租户隔离。
+        // 2026-11-15 再审计：本表 1639 行 tenant_id=0（平台通用）+ 5 行租户自有，
+        // 拦截器的 `tenant_id = ?` 无法表达 OR，故**保留忽略**；SynchFieldMappingMapper
+        // 已全部改为显式谓词：读 `(tenant_id = #{tenantId} OR tenant_id = 0)`，
+        // 写/删 `tenant_id = #{tenantId}`（平台行对租户只读）。
         "sync_field_mapping",
         // ⚠️ `sys_user` **已于 2026-09-18 从本清单移出**（原注释：「用户表（登录时需要无租户过滤查询）」）。
         //    历史问题：整表不隔离 → 除登录之外的**所有** sys_user 查询都没有租户条件，
@@ -74,11 +91,17 @@ public class MyBatisPlusConfig {
         //    因此登录用的 `selectByUsername` / `selectByPhone` / `selectByEmail` 与
         //    `TenantRegistrationService`（注册）照常跨租户可查；认证之后的常规查询则自动带上 tenant_id。
         //    **另**：平台超管（SUPER_ADMIN）经 `isTenantScopeExempt()` 整体豁免，保持全局视野（见该方法注释）。
-        "sys_login_log",          // 登录日志表
+        // ⚠️ `sys_login_log` **已于 2026-11-15 从本清单移出**：表里有 tenant_id（真库 7652 行、
+        //    3 个租户值），登录日志是**租户内**数据，不是平台共享数据。
+        //    此前忽略导致 `getById(id)`、按条件清理等路径都不带租户条件 ⇒ 任意租户管理员
+        //    可按 id 读/清别的租户的登录日志。移出后由本插件自动注入；登录写入发生在认证前
+        //    （无 Sa-Token 会话）时 shouldSkip 会整体跳过，调用方显式 setTenantId 照常生效。
+        //    `SysLogStubController#buildLoginWrapper` 仍保留显式租户条件（与自动注入同值，幂等）。
         // 系统操作日志（系统 → 日志管理 → 操作日志）与网关访问日志（网关 → 日志 → 访问日志）：
         // ⚠️ 两张表**均无 tenant_id 列**（真库 information_schema 已核，2026-09-27），
         // 它们是**纯技术日志**（一次接口调用 / 一次网关转发），行的归属是「操作者 / 请求」而非「租户」，
-        // 本就不该按租户切分 ⇒ 不是"漏加列"，与上面的 `sys_login_log` 同处置。
+        // 本就不该按租户切分 ⇒ 不是"漏加列"。（与 `sys_login_log` 不同：后者**有** tenant_id，
+        // 已于 2026-11-15 移出本清单并纳入自动隔离；这两张是表结构上就没有这一列。）
         // 不忽略时：拦截器给 SELECT 注入 `AND tenant_id = <会话租户>`（字段不存在 ⇒ SQL 报错），
         // 给 INSERT **自动补一列** tenant_id（同样字段不存在，报错后**整个事务静默回滚**）——
         // 后果不只是"日志写不进去"，还会连累同事务里的业务写入。

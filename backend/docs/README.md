@@ -108,7 +108,7 @@ mvn clean install -DskipTests
 java -jar core/api/core-api/target/*-exec.jar --spring.profiles.active=dev
 
 # 3. 访问 API 文档
-open http://localhost:8080/doc.html
+open http://localhost:5655/doc.html
 ```
 
 ## 安全机制

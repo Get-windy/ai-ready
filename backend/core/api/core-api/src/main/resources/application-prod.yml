@@ -47,6 +47,10 @@ app:
   # 调试台是「用户输入什么、服务端就往哪发请求」的唯一出站入口，生产必须关闭。
   api-test:
     enabled: false
+  # 新库首次初始化时 admin 的初始口令。生产**不提供默认值**：
+  # 未注入 APP_INIT_ADMIN_PASSWORD 且需要创建默认管理员时，启动直接失败（fail-fast）。
+  init:
+    admin-password: ${APP_INIT_ADMIN_PASSWORD:}
 
 # ── 接口限流 ──
 # RateLimitInterceptor 用 matchIfMissing=false，即「不配就是不启用」。

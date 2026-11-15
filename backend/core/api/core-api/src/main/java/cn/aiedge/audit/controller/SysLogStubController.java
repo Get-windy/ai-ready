@@ -59,8 +59,9 @@ import java.util.stream.Collectors;
  * <ul>
  *   <li>{@code sys_oper_log}：<b>有</b> tenant_id 列且不在 {@code IGNORE_TENANT_TABLES} 清单内 →
  *       由 MyBatis-Plus 租户拦截器按<b>当前登录会话</b>自动注入，故此处不再手写租户条件；</li>
- *   <li>{@code sys_login_log}：在 {@code IGNORE_TENANT_TABLES} 清单内（登录发生在认证之前，
- *       写入链路必须跨租户可查），自动注入被关闭 → 此处按当前会话租户<b>显式</b>过滤；</li>
+ *   <li>{@code sys_login_log}：**2026-11-15 已移出** {@code IGNORE_TENANT_TABLES}
+ *       （表里有 tenant_id，登录日志是租户内数据）→ 由拦截器自动注入；此处再按当前会话
+ *       租户<b>显式</b>过滤是同值幂等条件，用于「未登录/异步线程跳过注入」时仍然收敛；</li>
  *   <li>两种情况在「平台超管（会话整体豁免）」下都收敛为<b>全局视野</b>，与
  *       {@code AiReadyTenantLineInnerInterceptor#shouldSkip()} 的口径完全一致。</li>
  * </ul>
@@ -345,8 +346,9 @@ public class SysLogStubController {
 
     /**
      * 登录日志查询条件。
-     * ⚠️ {@code sys_login_log} 在 {@code IGNORE_TENANT_TABLES} 清单内（登录链路需跨租户查账号），
-     * 租户拦截器不会自动注入 → 此处显式按当前会话租户过滤。
+     * {@code sys_login_log} 已于 2026-11-15 移出 {@code IGNORE_TENANT_TABLES}，拦截器会按会话
+     * 租户自动注入；这里显式再加同值条件（超管豁免时 tenantId 为 null 不加），
+     * 用于覆盖「认证前/异步线程 shouldSkip 整体跳过注入」的场景。
      */
     private LambdaQueryWrapper<SysLoginLog> buildLoginWrapper(String username, Integer loginType,
                                                              Integer loginResult, String startDate,

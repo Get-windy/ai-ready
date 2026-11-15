@@ -1099,44 +1099,48 @@ public class DispatchService {
                 .toList();
     }
 
-    /** 调度效果复盘（§3.3 `/dispatch/stat`） */
+    /**
+     * 调度效果复盘（§3.3 `/dispatch/stat`）。
+     *
+     * <p>2026-11-15：改为数据库一次聚合（{@link DmsTaskMapper#selectDispatchStat()}），
+     * 不再把全部任务读进 JVM 计数。</p>
+     */
     public DispatchStatVO stat() {
         DispatchStatVO vo = new DispatchStatVO();
-        List<DmsTask> all = taskMapper.selectList(new LambdaQueryWrapper<>());
-        vo.setTaskTotal(all.size());
-        vo.setPendingCount(all.stream().filter(t -> Objects.equals(t.getStatus(), DmsConstants.TASK_PENDING)).count());
-        List<DmsTask> assigned = all.stream().filter(t -> t.getDispatchTime() != null).toList();
-        vo.setAssignedCount(assigned.size());
-        vo.setAutoCount(all.stream().filter(t -> Integer.valueOf(DispatchTypeEnum.AUTO.getValue())
-                .equals(t.getDispatchType())).count());
-        vo.setManualCount(all.stream().filter(t -> Integer.valueOf(DispatchTypeEnum.MANUAL.getValue())
-                .equals(t.getDispatchType())).count());
+        Map<String, Object> s = taskMapper.selectDispatchStat();
+        if (s == null) {
+            s = Map.of();
+        }
+
+        vo.setTaskTotal(num(s, "taskTotal"));
+        vo.setPendingCount(num(s, "pendingCount"));
+        vo.setAssignedCount(num(s, "assignedCount"));
+        vo.setAutoCount(num(s, "autoCount"));
+        vo.setManualCount(num(s, "manualCount"));
         // 抢单 / 竞价归口《订单池》，本页只做占比统计（避免两页重复实现抢单能力）
-        vo.setGrabCount(all.stream().filter(t -> Integer.valueOf(DispatchTypeEnum.GRAB.getValue())
-                .equals(t.getDispatchType())).count());
-        vo.setBidCount(all.stream().filter(t -> Integer.valueOf(DispatchTypeEnum.BID.getValue())
-                .equals(t.getDispatchType())).count());
+        vo.setGrabCount(num(s, "grabCount"));
+        vo.setBidCount(num(s, "bidCount"));
         vo.setOtherCount(vo.getTaskTotal() - vo.getAutoCount() - vo.getManualCount()
                 - vo.getGrabCount() - vo.getBidCount());
         vo.setAutoRate(rate(vo.getAutoCount(), vo.getAutoCount() + vo.getManualCount()));
-        long seconds = 0;
-        int counted = 0;
-        for (DmsTask t : assigned) {
-            if (t.getCreateTime() != null && t.getDispatchTime() != null) {
-                seconds += Math.max(Duration.between(t.getCreateTime(), t.getDispatchTime()).getSeconds(), 0);
-                counted++;
-            }
-        }
+
+        long seconds = num(s, "dispatchSeconds");
+        long counted = num(s, "dispatchCounted");
         vo.setAvgDispatchSeconds(counted == 0 ? BigDecimal.ZERO.setScale(2, RoundingMode.HALF_UP)
                 : BigDecimal.valueOf(seconds * 1.0 / counted).setScale(2, RoundingMode.HALF_UP));
-        long active = all.stream().filter(t -> t.getStatus() != null && ACTIVE_STATUS.contains(t.getStatus())).count();
-        long overdue = all.stream().filter(t -> t.getStatus() != null && ACTIVE_STATUS.contains(t.getStatus())
-                && t.getDeadlineTime() != null && t.getDeadlineTime().isBefore(LocalDateTime.now())).count();
+
+        long active = num(s, "activeCount");
+        long overdue = num(s, "overdueCount");
         vo.setActiveCount(active);
         vo.setOverdueCount(overdue);
         vo.setOverdueRate(rate(overdue, active));
         vo.setUnassignedCount(vo.getPendingCount());
         return vo;
+    }
+
+    private static long num(Map<String, Object> map, String key) {
+        Object v = map.get(key);
+        return v instanceof Number n ? n.longValue() : 0L;
     }
 
     // ==================== 私有辅助（策略/统计） ====================

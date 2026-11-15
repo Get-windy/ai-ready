@@ -79,7 +79,8 @@ public class MessageConsumerHandler {
                 return;
             }
 
-            log.info("处理短信消息: phone={}", sms.getPhone());
+            // 不打印完整手机号：日志属于可长期留存的技术数据，按最小必要原则只记录消息标识
+            log.info("处理短信消息: messageId={}", message.getMessageId());
             notificationService.sendSms(sms.getPhone(), sms.getContent());
             
             channel.basicAck(deliveryTag, false);

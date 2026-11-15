@@ -59,7 +59,8 @@ public class MallAuthServiceImpl implements MallAuthService {
             throw BusinessException.badRequest("用户名或密码错误");
         }
 
-        if (user.getStatus() != 1) {
+        // status 列可空（DEFAULT 1）：`!= 1` 会拆箱 NPE→500，按 SysUserServiceImpl 的既有口径处理
+        if (!Integer.valueOf(1).equals(user.getStatus())) {
             throw BusinessException.badRequest("账号已被禁用");
         }
 
@@ -119,8 +120,9 @@ public class MallAuthServiceImpl implements MallAuthService {
         user.setLastLoginTime(LocalDateTime.now());
         shopUserMapper.updateById(user);
 
-        log.info("商城用户登录成功: {}, 身份数: {}, 默认激活: {}, token: {}",
-                request.getUsername(), identities.size(), defaultActiveId, tokenInfo.getTokenValue());
+        // 不打印 token：日志外泄即等于会话可被直接冒用（PDA/管理端均只记录脱敏值或用户标识）。
+        log.info("商城用户登录成功: {}, userId: {}, 身份数: {}, 默认激活: {}",
+                request.getUsername(), user.getId(), identities.size(), defaultActiveId);
         return response;
     }
 
@@ -150,7 +152,7 @@ public class MallAuthServiceImpl implements MallAuthService {
             throw BusinessException.badRequest("该用户名已存在（可能您已在其它店铺注册过）。"
                     + "为避免冒名绑定，请使用原账号密码验证后再开通本店");
         }
-        if (existing.getStatus() != 1) {
+        if (!Integer.valueOf(1).equals(existing.getStatus())) {
             throw BusinessException.badRequest("账号已被禁用，请联系平台客服");
         }
 

@@ -2,6 +2,7 @@ package cn.aiedge.erp.fixedasset.model;
 
 import lombok.Data;
 import org.hibernate.annotations.CreationTimestamp;
+import org.hibernate.annotations.TenantId;
 import org.hibernate.annotations.UpdateTimestamp;
 
 import jakarta.persistence.*;
@@ -40,7 +41,9 @@ public abstract class BaseEntity {
     @Version
     private Integer version = 0;
 
-    @Column(name = "tenant_id", length = 50)
+    /** 租户判别列：由 Hibernate 自动过滤/盖章，业务代码不得改写。 */
+    @TenantId
+    @Column(name = "tenant_id", length = 50, updatable = false)
     private String tenantId;
 
     @Column(name = "remark", length = 500)

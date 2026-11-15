@@ -3,17 +3,19 @@ package cn.aiedge.erp.pricing.strategy.entity;
 import com.baomidou.mybatisplus.annotation.IdType;
 import com.baomidou.mybatisplus.annotation.TableField;
 import com.baomidou.mybatisplus.annotation.TableId;
-import com.baomidou.mybatisplus.annotation.TableName;
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Map;
 
 /**
- * 价格计算请求实体类
- * 包含计算价格所需的所有输入参数
+ * 价格计算请求 DTO（**不是实体**）。
+ *
+ * <p>2026-11-15：原先误标 {@code @TableName("erp_price_calculation_request")}，导致
+ * 实体漂移审计持续报 16 个「表里不存在的列」。本类只被 {@code PriceTierController}
+ * 当作请求体使用，全仓没有任何 Mapper / Repository 持久化它 —— 去掉 @TableName 后
+ * 审计与运行期都不再把它当表映射。</p>
  */
-@TableName("erp_price_calculation_request")
 public class PriceCalculationRequest {
 
     /**

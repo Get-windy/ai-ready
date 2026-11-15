@@ -39,6 +39,7 @@ import cn.aiedge.erp.stock.entity.Stock;
 import cn.aiedge.erp.stock.service.StockService;
 import cn.dev33.satoken.stp.StpUtil;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
+import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
 import lombok.RequiredArgsConstructor;
@@ -851,12 +852,27 @@ public class SaleOrderServiceImpl extends ServiceImpl<SaleOrderMapper, SaleOrder
         // 审计 B5：写库前抓旧值（状态 1→2）
         Map<String, Object> beforeSnapshot = FieldChangeDiff.capture(order, AUDITED_FIELDS);
 
-        // 更新状态 + 审核人信息
+        // ⚠️ 条件更新（WHERE id=? AND status=1）：并发双击/两个审批人同时点「通过」时，
+        //    只有一个事务能命中；后到者影响行数为 0，直接报冲突并回滚（含上面的库存冻结），
+        //    避免「两次审批 = 双倍冻结库存 + 双倍累加客户欠款」。
+        LocalDateTime auditTime = LocalDateTime.now();
+        LambdaUpdateWrapper<SaleOrder> conditional = new LambdaUpdateWrapper<SaleOrder>()
+                .eq(SaleOrder::getId, id)
+                .eq(SaleOrder::getStatus, 1)
+                .set(SaleOrder::getStatus, 2)
+                .set(SaleOrder::getAuditorId, auditorId)
+                .set(SaleOrder::getAuditorName, resolvedAuditorName)
+                .set(SaleOrder::getAuditTime, auditTime);
+        if (order.getStockReserved() != null) {
+            conditional.set(SaleOrder::getStockReserved, order.getStockReserved());
+        }
+        if (!update(conditional)) {
+            throw BusinessException.badRequest("订单已被他人审批，请刷新后重试");
+        }
         order.setStatus(2);
         order.setAuditorId(auditorId);
         order.setAuditorName(resolvedAuditorName);
-        order.setAuditTime(LocalDateTime.now());
-        updateById(order);
+        order.setAuditTime(auditTime);
 
         // 审计 B5：状态变更留痕
         recordFieldChange(id, beforeSnapshot, order, "审批通过");
@@ -937,12 +953,22 @@ public class SaleOrderServiceImpl extends ServiceImpl<SaleOrderMapper, SaleOrder
             releaseStockForOrder(order);
         }
 
-        // 拒绝回退到草稿
+        // 拒绝回退到草稿（条件更新：并发下只有一个事务能把 1→0，后到者回滚已释放的库存）
+        LocalDateTime auditTime = LocalDateTime.now();
+        boolean rejected = update(new LambdaUpdateWrapper<SaleOrder>()
+                .eq(SaleOrder::getId, id)
+                .eq(SaleOrder::getStatus, 1)
+                .set(SaleOrder::getStatus, 0)
+                .set(SaleOrder::getAuditorId, auditorId)
+                .set(SaleOrder::getAuditorName, getCurrentUserName())
+                .set(SaleOrder::getAuditTime, auditTime));
+        if (!rejected) {
+            throw BusinessException.badRequest("订单已被他人处理，请刷新后重试");
+        }
         order.setStatus(0);
         order.setAuditorId(auditorId);
         order.setAuditorName(getCurrentUserName());
-        order.setAuditTime(LocalDateTime.now());
-        updateById(order);
+        order.setAuditTime(auditTime);
 
         saveAuditTrail(id, "REJECT", auditorId, getCurrentUserName(), reason);
         log.info("销售订单审批拒绝: orderId={}", id);
@@ -1417,93 +1443,74 @@ public class SaleOrderServiceImpl extends ServiceImpl<SaleOrderMapper, SaleOrder
         return dtoPage;
     }
 
+    /** 聚合行里的计数字段：JDBC 可能给 Long/Integer/BigInteger，统一收成 long。 */
+    private static void putOrderCenterCounts(Map<String, Object> row, Map<String, Object> raw) {
+        for (String key : new String[]{"totalOrders", "pendingReviewCount", "pendingOutboundCount",
+                "pendingShipCount", "outboundCount", "shippedCount", "completedCount"}) {
+            Object v = raw.get(key);
+            row.put(key, v instanceof Number n ? n.longValue() : 0L);
+        }
+        Object amount = raw.get("totalAmount");
+        row.put("totalAmount", amount == null ? BigDecimal.ZERO : new BigDecimal(amount.toString()));
+    }
+
     @Override
     public List<Map<String, Object>> orderCenterGroupByDate(Long tenantId, Map<String, Object> filters) {
-        List<SaleOrder> orders = list(buildOrderCenterWrapper(tenantId, filters));
-        Map<LocalDate, List<SaleOrder>> grouped = orders.stream().collect(Collectors.groupingBy(SaleOrder::getOrderDate));
+        LambdaQueryWrapper<SaleOrder> wrapper = buildOrderCenterWrapper(tenantId, filters);
+        wrapper.groupBy(SaleOrder::getOrderDate).orderByDesc(SaleOrder::getOrderDate);
 
         List<Map<String, Object>> result = new ArrayList<>();
-        grouped.forEach((date, dayOrders) -> {
+        for (Map<String, Object> raw : orderMapper.groupOrderCenterByDate(wrapper)) {
             Map<String, Object> row = new LinkedHashMap<>();
-            row.put("orderDay", date.toString());
-            row.put("totalOrders", dayOrders.size());
-            row.put("totalAmount", dayOrders.stream().map(o -> o.getBillAmount() != null ? o.getBillAmount() : BigDecimal.ZERO).reduce(BigDecimal.ZERO, BigDecimal::add));
-            row.put("pendingReviewCount", dayOrders.stream().filter(o -> o.getStatus() != null && o.getStatus() == 1).count());
-            row.put("pendingOutboundCount", dayOrders.stream().filter(o -> o.getStatus() != null && o.getStatus() == 2).count());
-            row.put("pendingShipCount", dayOrders.stream().filter(o -> o.getStatus() != null && (o.getStatus() == 2 || o.getStatus() == 3)).count());
-            row.put("outboundCount", dayOrders.stream().filter(o -> o.getStatus() != null && (o.getStatus() == 3 || o.getStatus() == 4 || o.getStatus() == 5)).count());
-            row.put("shippedCount", dayOrders.stream().filter(o -> o.getStatus() != null && o.getStatus() == 4).count());
-            row.put("completedCount", dayOrders.stream().filter(o -> o.getStatus() != null && o.getStatus() == 5).count());
+            row.put("orderDay", raw.get("orderDay") == null ? null : raw.get("orderDay").toString());
+            putOrderCenterCounts(row, raw);
             result.add(row);
-        });
-        result.sort((a, b) -> b.get("orderDay").toString().compareTo(a.get("orderDay").toString()));
+        }
         return result;
     }
 
     @Override
     public List<Map<String, Object>> orderCenterGroupByRoute(Long tenantId, Map<String, Object> filters) {
-        List<SaleOrder> orders = list(buildOrderCenterWrapper(tenantId, filters));
-        Set<Long> orderIds = orders.stream().map(SaleOrder::getId).collect(Collectors.toSet());
-
-        // 批量查询物流信息获取配送线路
-        final Map<Long, String> routeMap;
-        if (!orderIds.isEmpty()) {
-            List<SaleOrderLogistics> logisticsList = new ArrayList<>();
-            // 分批 IN：PostgreSQL PreparedStatement 参数上限 65535，订单数过万时一次性 IN 会直接抛错
-            cn.aiedge.common.utils.BatchIds.forEachBatch(orderIds, ids -> logisticsList.addAll(
-                    logisticsMapper.selectList(new LambdaQueryWrapper<SaleOrderLogistics>()
-                            .in(SaleOrderLogistics::getOrderId, ids))));
-            routeMap = logisticsList.stream().collect(Collectors.toMap(
-                    SaleOrderLogistics::getOrderId,
-                    l -> l.getDeliveryRoute() != null ? l.getDeliveryRoute() : "无线路",
-                    (a, b) -> a));
-        } else {
-            routeMap = java.util.Collections.emptyMap();
-        }
-
-        Map<String, List<SaleOrder>> grouped = orders.stream()
-                .collect(Collectors.groupingBy(o -> routeMap.getOrDefault(o.getId(), "无线路")));
+        // 线路以订单快照 delivery_route 为准：原实现回头查物流表，既多一次全量 IN，
+        // 又与筛选条件（同样按 delivery_route）口径不一致。
+        LambdaQueryWrapper<SaleOrder> wrapper = buildOrderCenterWrapper(tenantId, filters);
+        wrapper.groupBy(SaleOrder::getDeliveryRoute);
 
         List<Map<String, Object>> result = new ArrayList<>();
-        grouped.forEach((route, routeOrders) -> {
+        for (Map<String, Object> raw : orderMapper.groupOrderCenterByRoute(wrapper)) {
             Map<String, Object> row = new LinkedHashMap<>();
-            row.put("deliveryRoute", route);
-            row.put("totalOrders", routeOrders.size());
-            row.put("totalAmount", routeOrders.stream().map(o -> o.getBillAmount() != null ? o.getBillAmount() : BigDecimal.ZERO).reduce(BigDecimal.ZERO, BigDecimal::add));
-            row.put("pendingReviewCount", routeOrders.stream().filter(o -> o.getStatus() != null && o.getStatus() == 1).count());
-            row.put("pendingOutboundCount", routeOrders.stream().filter(o -> o.getStatus() != null && o.getStatus() == 2).count());
-            row.put("pendingShipCount", routeOrders.stream().filter(o -> o.getStatus() != null && (o.getStatus() == 2 || o.getStatus() == 3)).count());
-            row.put("outboundCount", routeOrders.stream().filter(o -> o.getStatus() != null && (o.getStatus() == 3 || o.getStatus() == 4 || o.getStatus() == 5)).count());
-            row.put("shippedCount", routeOrders.stream().filter(o -> o.getStatus() != null && o.getStatus() == 4).count());
-            row.put("completedCount", routeOrders.stream().filter(o -> o.getStatus() != null && o.getStatus() == 5).count());
+            row.put("deliveryRoute", raw.get("deliveryRoute") == null ? "无线路" : raw.get("deliveryRoute").toString());
+            putOrderCenterCounts(row, raw);
             result.add(row);
-        });
+        }
+        // 聚合结果只有几十~几百组，内存排序成本可忽略
+        result.sort((a, b) -> Long.compare((long) b.get("totalOrders"), (long) a.get("totalOrders")));
         return result;
     }
 
     @Override
     public List<Map<String, Object>> orderCenterGroupByCustomer(Page<?> page, Long tenantId, Map<String, Object> filters) {
-        List<SaleOrder> orders = list(buildOrderCenterWrapper(tenantId, filters));
-        Map<Long, List<SaleOrder>> grouped = orders.stream().collect(Collectors.groupingBy(SaleOrder::getCustomerId));
+        LambdaQueryWrapper<SaleOrder> wrapper = buildOrderCenterWrapper(tenantId, filters);
+        wrapper.groupBy(SaleOrder::getCustomerId);
 
-        Set<Long> customerIds = grouped.keySet();
+        List<Map<String, Object>> rows = orderMapper.groupOrderCenterByCustomer(wrapper);
+        Set<Long> customerIds = rows.stream()
+                .map(r -> r.get("customerId"))
+                .filter(Objects::nonNull)
+                .map(v -> Long.valueOf(v.toString()))
+                .collect(Collectors.toSet());
         Map<Long, String> nameMap = batchGetCustomerNames(customerIds);
 
         List<Map<String, Object>> result = new ArrayList<>();
-        grouped.forEach((custId, custOrders) -> {
+        for (Map<String, Object> raw : rows) {
+            Object custId = raw.get("customerId");
+            Long customerId = custId == null ? null : Long.valueOf(custId.toString());
             Map<String, Object> row = new LinkedHashMap<>();
-            row.put("customerId", custId);
-            row.put("customerName", nameMap.getOrDefault(custId, ""));
-            row.put("totalOrders", custOrders.size());
-            row.put("totalAmount", custOrders.stream().map(o -> o.getBillAmount() != null ? o.getBillAmount() : BigDecimal.ZERO).reduce(BigDecimal.ZERO, BigDecimal::add));
-            row.put("pendingReviewCount", custOrders.stream().filter(o -> o.getStatus() != null && o.getStatus() == 1).count());
-            row.put("pendingOutboundCount", custOrders.stream().filter(o -> o.getStatus() != null && o.getStatus() == 2).count());
-            row.put("pendingShipCount", custOrders.stream().filter(o -> o.getStatus() != null && (o.getStatus() == 2 || o.getStatus() == 3)).count());
-            row.put("outboundCount", custOrders.stream().filter(o -> o.getStatus() != null && (o.getStatus() == 3 || o.getStatus() == 4 || o.getStatus() == 5)).count());
-            row.put("shippedCount", custOrders.stream().filter(o -> o.getStatus() != null && o.getStatus() == 4).count());
-            row.put("completedCount", custOrders.stream().filter(o -> o.getStatus() != null && o.getStatus() == 5).count());
+            row.put("customerId", customerId);
+            row.put("customerName", customerId == null ? "" : nameMap.getOrDefault(customerId, ""));
+            putOrderCenterCounts(row, raw);
             result.add(row);
-        });
+        }
         result.sort((a, b) -> Long.compare((long) b.get("totalOrders"), (long) a.get("totalOrders")));
         return result;
     }
@@ -2424,8 +2431,10 @@ public class SaleOrderServiceImpl extends ServiceImpl<SaleOrderMapper, SaleOrder
         // 商品名称(通过明细子表关联查询)
         String productName = filters.get("productName") != null ? filters.get("productName").toString() : null;
         if (productName != null && !productName.isEmpty()) {
-            wrapper.inSql(SaleOrder::getId,
-                    "SELECT DISTINCT order_id FROM erp_sale_order_item WHERE product_name LIKE '%" + productName.replace("'", "''") + "%'");
+            // 用参数绑定而不是字符串拼接：手动 replace("'", "''") 只转义单引号，
+            // 在 standard_conforming_strings 关闭等场景仍可能被反斜杠绕过。
+            wrapper.apply("id IN (SELECT DISTINCT order_id FROM erp_sale_order_item WHERE product_name LIKE {0})",
+                    "%" + productName + "%");
         }
 
         // 单据备注（表头 remark 列；orderRemark 为卖家备注，两者独立）
@@ -2562,8 +2571,8 @@ public class SaleOrderServiceImpl extends ServiceImpl<SaleOrderMapper, SaleOrder
         // 商品行属性（通过明细子表 line_attribute 字段查询）
         String itemProperty = filters.get("itemProperty") != null ? filters.get("itemProperty").toString() : null;
         if (itemProperty != null && !itemProperty.isEmpty()) {
-            wrapper.inSql(SaleOrder::getId,
-                    "SELECT DISTINCT order_id FROM erp_sale_order_item WHERE line_attribute LIKE '%" + itemProperty.replace("'", "''") + "%'");
+            wrapper.apply("id IN (SELECT DISTINCT order_id FROM erp_sale_order_item WHERE line_attribute LIKE {0})",
+                    "%" + itemProperty + "%");
         }
 
         // 收货地址
@@ -2625,8 +2634,8 @@ public class SaleOrderServiceImpl extends ServiceImpl<SaleOrderMapper, SaleOrder
         // 明细备注
         String detailRemark = filters.get("detailRemark") != null ? filters.get("detailRemark").toString() : null;
         if (detailRemark != null && !detailRemark.isEmpty()) {
-            wrapper.inSql(SaleOrder::getId,
-                    "SELECT DISTINCT order_id FROM erp_sale_order_item WHERE remark LIKE '%" + detailRemark.replace("'", "''") + "%'");
+            wrapper.apply("id IN (SELECT DISTINCT order_id FROM erp_sale_order_item WHERE remark LIKE {0})",
+                    "%" + detailRemark + "%");
         }
 
         // 自定义字段 extText4 / extText5

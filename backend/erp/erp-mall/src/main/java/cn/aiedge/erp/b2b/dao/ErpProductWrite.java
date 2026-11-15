@@ -56,6 +56,15 @@ public class ErpProductWrite implements Serializable {
     /** 商品图片（erp_product.image_url） */
     private String imageUrl;
 
+    /**
+     * 商品编码（erp_product.product_code，NOT NULL）。
+     *
+     * <p>⚠️ 本类**只用于 UPDATE**（见类注释），不会走 INSERT；声明该列仅为让
+     * 实体↔表漂移审计识别「列已映射」，避免被误报成 INSERT 必失败的 NOT NULL 缺口。
+     * 新增加写入场景时必须显式赋值，或改用完整商品实体。</p>
+     */
+    private String productCode;
+
     /** 商城销售价 → erp_product.retail_price（视图 sale_price 的源列） */
     private BigDecimal retailPrice;
 

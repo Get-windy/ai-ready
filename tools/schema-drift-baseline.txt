@@ -21,26 +21,8 @@
 # ── §1 erp-pricing 定价引擎：**实体误标 @TableName 的死代码/内存对象**（D1 清旧取价引擎）──
 # 2026-10-10 D1：erp_pricing_rule / erp_pricing_strategy 两组随旧引擎实体
 #   （PriceRule / PricingStrategy）删除，仓内再无 @TableName 引用 ⇒ 已从基线删除。
-# ⚠️ erp_price_calculation_request 一组**必须保留**：其实体 PriceCalculationRequest 仍被
-#   `PriceTierController`（活端点 /api/v1/price-engine/tiers）当 DTO 使用、@TableName 保留，
-#   待后续该实体彻底去实体化（或补列迁移）后再清。它们无 Mapper 注入点，运行期不经过 MyBatis，
-#   列名对不上不会真的报错。
-COLUMN_MISSING|erp_price_calculation_request|calculation_mode|§1
-COLUMN_MISSING|erp_price_calculation_request|customer_credit_level|§1
-COLUMN_MISSING|erp_price_calculation_request|customer_purchase_count|§1
-COLUMN_MISSING|erp_price_calculation_request|customer_region|§1
-COLUMN_MISSING|erp_price_calculation_request|customer_total_purchase_amount|§1
-COLUMN_MISSING|erp_price_calculation_request|immediate_calculation|§1
-COLUMN_MISSING|erp_price_calculation_request|include_shipping|§1
-COLUMN_MISSING|erp_price_calculation_request|include_tax|§1
-COLUMN_MISSING|erp_price_calculation_request|is_holiday|§1
-COLUMN_MISSING|erp_price_calculation_request|market_supply_demand|§1
-COLUMN_MISSING|erp_price_calculation_request|return_detailed_process|§1
-COLUMN_MISSING|erp_price_calculation_request|season_factor|§1
-COLUMN_MISSING|erp_price_calculation_request|shipping_amount|§1
-COLUMN_MISSING|erp_price_calculation_request|tax_rate|§1
-COLUMN_MISSING|erp_price_calculation_request|total_purchase_amount|§1
-COLUMN_MISSING|erp_price_calculation_request|total_quantity|§1
+# 2026-11-15：PriceCalculationRequest 已去除 @TableName（它是 Controller 请求 DTO，
+#   全仓无 Mapper 持久化）⇒ 本组 16 行一并删除。
 
 # ── §2 供应商协同门户：通知配置/记录实体按新设计声明，表还没跟上（缺迁移）──
 # 影响：供应商通知的配置读取/落库都会 500。待办：补迁移对齐（或把未用字段标 exist=false）。
@@ -124,14 +106,15 @@ COLUMN_MISSING|sys_file_permission|principal_id|§5
 COLUMN_MISSING|sys_file_permission|principal_type|§5
 
 # ── §6 单点缺列（逐个模块小敞口）──
-# set_print_config：实体用 created_at/created_by/updated_at/updated_by，表里是 create_time/create_by/... 待定口径；
+# set_print_config 的 4 行是**审计误报**：旧脚本按「路径共同前缀」猜父类，把
+#   `import cn.aiedge.base.entity.BaseEntity`（create_time/create_by）错配成了
+#   erp-finance 的 BaseEntity（createdAt/createdBy）。2026-11-15 已改为按显式 import
+#   解析父类，报表不再命中 ⇒ 删除这 4 行。
 # erp_product_attribute_option：color_hex/option_label/status 未建列；
 # erp_stock_transfer_item.batch_code：批次号字段未建列（调拨批次功能不可用）；
 # payment_request.pay_url：支付链接列未建列。
-COLUMN_MISSING|set_print_config|created_at|§6
-COLUMN_MISSING|set_print_config|created_by|§6
-COLUMN_MISSING|set_print_config|updated_at|§6
-COLUMN_MISSING|set_print_config|updated_by|§6
+# ⚠️ 以上三组 + §2/§3/§4/§5 的缺列已由 V11.686.0 补列迁移覆盖；待该迁移在目标库
+#   （以及 CI 用的 schema-snapshot.json）生效后，再删除对应基线行完成棘轮收紧。
 COLUMN_MISSING|erp_product_attribute_option|color_hex|§6
 COLUMN_MISSING|erp_product_attribute_option|option_label|§6
 COLUMN_MISSING|erp_product_attribute_option|status|§6
@@ -139,10 +122,8 @@ COLUMN_MISSING|erp_stock_transfer_item|batch_code|§6
 COLUMN_MISSING|payment_request|pay_url|§6
 
 # ── §7 表有 NOT NULL 无默认列、实体不写 ──
-# biz_number_sequence.tenant_id：实体是纯序列号生成表映射，未写 tenant_id ⇒ INSERT 必失败；
-#   需确认该表是否真按租户切分（若是，实体补 tenantId；若否，列应允许 NULL 或给默认值）。
-# erp_product.product_code：ErpProductWrite 是**刻意只写部分列**的更新映射（见类注释），
-#   本实体只用于 UPDATE，不会走 INSERT；属"门禁的已知误报"，
-#   正确处置是给该实体一个显式的"仅更新"标注机制（另案），本轮保留基线。
-NOT_NULL_BLOCKER|biz_number_sequence|tenant_id|§7
-NOT_NULL_BLOCKER|erp_product|product_code|§7
+# 2026-11-15 已清零：
+#   · biz_number_sequence.tenant_id —— 实体补 tenantId 字段（插入值仍由租户拦截器盖章）；
+#   · erp_product.product_code —— ErpProductWrite 是仅 UPDATE 的映射（见类注释），
+#     补 productCode 字段让列映射完整，避免门禁误报；该类不走 INSERT。
+

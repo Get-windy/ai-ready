@@ -579,7 +579,9 @@ public class DataPermissionInterceptor extends JsqlParserSupport implements Inne
     private DataPermission.DataScopeType getDataScopeFromUserRole() {
         Integer dataScope = permissionService.getCurrentUserDataScope();
         if (dataScope == null) {
-            return DataPermission.DataScopeType.ALL;
+            // fail-closed：范围未知时按「仅本人」，不能按「全部」放行
+            log.warn("数据权限：当前用户 dataScope 为空，按「仅本人」处理");
+            return DataPermission.DataScopeType.SELF;
         }
 
         return switch (dataScope) {

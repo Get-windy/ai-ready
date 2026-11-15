@@ -6,6 +6,7 @@ import org.apache.ibatis.annotations.Mapper;
 import org.apache.ibatis.annotations.Select;
 
 import java.util.List;
+import java.util.Map;
 
 /**
  * 配送任务 Mapper
@@ -23,4 +24,31 @@ public interface DmsTaskMapper extends BaseMapper<DmsTask> {
     @Select("SELECT DISTINCT tenant_id FROM dms_task "
             + "WHERE deleted = 0 AND status IN (1, 2, 3, 4) AND tenant_id IS NOT NULL")
     List<Long> selectActiveTenantIds();
+
+    /**
+     * 调度效果复盘统计（{@code DispatchService#stat}）。
+     *
+     * <p>2026-11-15：原实现 {@code selectList(new LambdaQueryWrapper<>())} 把全部任务拉进
+     * JVM 再 stream 计数，任务量增长后是整表传输。这里一次性在库里聚合；租户条件由
+     * MyBatis-Plus 租户拦截器自动注入，不需要手写。</p>
+     */
+    @Select("""
+            SELECT COUNT(*) AS "taskTotal",
+                   SUM(CASE WHEN status = 0 THEN 1 ELSE 0 END) AS "pendingCount",
+                   SUM(CASE WHEN dispatch_time IS NOT NULL THEN 1 ELSE 0 END) AS "assignedCount",
+                   SUM(CASE WHEN dispatch_type = 1 THEN 1 ELSE 0 END) AS "autoCount",
+                   SUM(CASE WHEN dispatch_type = 2 THEN 1 ELSE 0 END) AS "manualCount",
+                   SUM(CASE WHEN dispatch_type = 3 THEN 1 ELSE 0 END) AS "grabCount",
+                   SUM(CASE WHEN dispatch_type = 4 THEN 1 ELSE 0 END) AS "bidCount",
+                   COALESCE(SUM(CASE WHEN dispatch_time IS NOT NULL AND create_time IS NOT NULL
+                                     THEN GREATEST(EXTRACT(EPOCH FROM (dispatch_time - create_time)), 0)
+                                     ELSE 0 END), 0) AS "dispatchSeconds",
+                   SUM(CASE WHEN dispatch_time IS NOT NULL AND create_time IS NOT NULL THEN 1 ELSE 0 END) AS "dispatchCounted",
+                   SUM(CASE WHEN status IN (1, 2, 3, 4) THEN 1 ELSE 0 END) AS "activeCount",
+                   SUM(CASE WHEN status IN (1, 2, 3, 4) AND deadline_time IS NOT NULL
+                             AND deadline_time < NOW() THEN 1 ELSE 0 END) AS "overdueCount"
+              FROM dms_task
+             WHERE deleted = 0
+            """)
+    Map<String, Object> selectDispatchStat();
 }

@@ -436,6 +436,21 @@ jobs:
             VERSION=${{ needs.build-backend.outputs.version || 'dev' }}
             REVISION=${{ github.sha }}
 
+      # 前端是独立 nginx 镜像（frontend/Dockerfile）；原先 CI 只构建后端镜像，
+      # docker compose 里的 frontend 服务在 CI 产物中不存在，部署时必须现场构建。
+      - name: Build and Push Frontend Image
+        uses: docker/build-push-action@v5
+        with:
+          context: ./frontend
+          file: ./frontend/Dockerfile
+          push: true
+          tags: |
+            ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}-frontend:${{ needs.build-backend.outputs.version || 'latest' }}
+            ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}-frontend:latest
+          build-args: |
+            APP_VERSION=${{ needs.build-backend.outputs.version || 'dev' }}
+            BUILD_TIME=${{ github.event.head_commit.timestamp }}
+
       - name: Move Cache
         run: |
           rm -rf /tmp/.buildx-cache

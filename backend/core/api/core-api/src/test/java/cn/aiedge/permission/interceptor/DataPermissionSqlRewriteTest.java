@@ -314,6 +314,28 @@ class DataPermissionSqlRewriteTest {
                 .containsIgnoringCase("null = null");
     }
 
+    @Test
+    @DisplayName("dataScope 缺失：不得回落「全部」，按「仅本人」注入 create_by")
+    void missingDataScopeFailsClosedToSelf() throws Exception {
+        PermissionService permissionService = mock(PermissionService.class);
+        when(permissionService.getEnabledDataScopeTables()).thenReturn(Set.of("erp_sale_order"));
+        when(permissionService.getCurrentUserId()).thenReturn(42L);
+        when(permissionService.isSuperAdmin()).thenReturn(false);
+        when(permissionService.getCurrentUserDataScope()).thenReturn(null);
+
+        DataPermissionInterceptor interceptor = new DataPermissionInterceptor(permissionService);
+        BoundSql boundSql = new BoundSql(new Configuration(),
+                "SELECT * FROM erp_sale_order WHERE status = 1", List.of(), null);
+        MappedStatement ms = mock(MappedStatement.class);
+        when(ms.getId()).thenReturn("cn.aiedge.erp.mapper.SaleOrderMapper.selectList");
+
+        interceptor.beforeQuery(null, ms, null, null, null, boundSql);
+
+        assertThat(boundSql.getSql())
+                .as("dataScope 为空时必须 fail-closed 到「仅本人」，不能全量可见")
+                .containsIgnoringCase("create_by = 42");
+    }
+
     // ══════════════ 辅助 ══════════════
 
     /** PermissionService 传 null：本测试只碰 SQL 重写（beforeQuery 才会用到它） */

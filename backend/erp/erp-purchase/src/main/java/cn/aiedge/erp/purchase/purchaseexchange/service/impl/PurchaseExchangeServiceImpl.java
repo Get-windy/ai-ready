@@ -16,6 +16,7 @@ import cn.aiedge.erp.purchase.purchaseexchange.mapper.PurchaseExchangeMapper;
 import cn.aiedge.erp.purchase.purchaseexchange.service.PurchaseExchangeService;
 import cn.dev33.satoken.stp.StpUtil;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
+import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
 import lombok.extern.slf4j.Slf4j;
@@ -363,12 +364,23 @@ public class PurchaseExchangeServiceImpl extends ServiceImpl<PurchaseExchangeMap
             throw BusinessException.badRequest("只有待审批状态的换货单可以审批");
         }
 
+        LocalDateTime now = LocalDateTime.now();
+        boolean approved = this.update(new LambdaUpdateWrapper<PurchaseExchange>()
+                .eq(PurchaseExchange::getId, id)
+                .eq(PurchaseExchange::getStatus, 1)
+                .set(PurchaseExchange::getStatus, 2)
+                .set(PurchaseExchange::getApprovedBy, approverId)
+                .set(PurchaseExchange::getApprovedByName, approvedByName)
+                .set(PurchaseExchange::getApprovedTime, now)
+                .set(PurchaseExchange::getUpdateTime, now));
+        if (!approved) {
+            throw BusinessException.badRequest("换货单已被他人审批，请刷新后重试");
+        }
         exchange.setStatus(2);
         exchange.setApprovedBy(approverId);
         exchange.setApprovedByName(approvedByName);
-        exchange.setApprovedTime(LocalDateTime.now());
-        exchange.setUpdateTime(LocalDateTime.now());
-        this.updateById(exchange);
+        exchange.setApprovedTime(now);
+        exchange.setUpdateTime(now);
 
         saveApprovalRecord(id, "approve", "审批通过", remark);
         return exchange;
@@ -385,9 +397,17 @@ public class PurchaseExchangeServiceImpl extends ServiceImpl<PurchaseExchangeMap
             throw BusinessException.badRequest("只有待审批状态的换货单可以拒绝");
         }
 
+        LocalDateTime now = LocalDateTime.now();
+        boolean rejected = this.update(new LambdaUpdateWrapper<PurchaseExchange>()
+                .eq(PurchaseExchange::getId, id)
+                .eq(PurchaseExchange::getStatus, 1)
+                .set(PurchaseExchange::getStatus, 5)
+                .set(PurchaseExchange::getUpdateTime, now));
+        if (!rejected) {
+            throw BusinessException.badRequest("换货单已被他人处理，请刷新后重试");
+        }
         exchange.setStatus(5);
-        exchange.setUpdateTime(LocalDateTime.now());
-        this.updateById(exchange);
+        exchange.setUpdateTime(now);
 
         saveApprovalRecord(id, "reject", "审批拒绝", remark);
         return exchange;

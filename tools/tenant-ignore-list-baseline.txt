@@ -25,8 +25,6 @@
 #    对应的实体（DiscountRule / PriceRule / PricingStrategy / PriceCalculationResult）已随
 #    `PriceEngineServiceImpl`、`PriceEngineController` 一并清理，仓内再无 @TableName / SQL 引用
 #    ⇒ 按棘轮规则从基线删除这 4 行。
-# ⚠️ 仅剩 erp_price_calculation_request：其实体 PriceCalculationRequest 仍被
-#    `PriceTierController`（活端点 /api/v1/price-engine/tiers）当 DTO 使用，`@TableName` 保留，
-#    故本行继续保留待后续处理（该实体无 Mapper 注入点、运行期不经过 MyBatis 拦截器，
-#    "无 tenant_id 列"不会真的报错）。
-erp_price_calculation_request
+# 2026-11-15：最后一格 erp_price_calculation_request 也已清掉 —— PriceCalculationRequest
+#    去掉 @TableName（它是 `PriceTierController` 的请求 DTO，无 Mapper 持久化）⇒ 本基线已空。
+#    以后新增缺登记表会直接判违规，不再有存量豁免。

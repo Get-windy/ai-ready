@@ -16,6 +16,7 @@ import cn.dev33.satoken.stp.StpUtil;
 import cn.hutool.core.util.IdUtil;
 import cn.hutool.core.util.StrUtil;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
+import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -272,12 +273,23 @@ public class StockSplitServiceImpl extends ServiceImpl<StockSplitMapper, StockSp
         if (split.getStatus() != 1) {
             throw BusinessException.badRequest("只有待审批状态的拆分单可以审批通过");
         }
+        LocalDateTime now = LocalDateTime.now();
+        boolean approved = this.update(new LambdaUpdateWrapper<StockSplit>()
+                .eq(StockSplit::getId, id)
+                .eq(StockSplit::getStatus, 1)
+                .set(StockSplit::getStatus, 2)
+                .set(StockSplit::getApprovedBy, approverId)
+                .set(StockSplit::getApprovedTime, now)
+                .set(StockSplit::getApprovedNote, note)
+                .set(StockSplit::getUpdateTime, now));
+        if (!approved) {
+            throw BusinessException.badRequest("拆分单已被他人审批，请刷新后重试");
+        }
         split.setStatus(2);
         split.setApprovedBy(approverId);
-        split.setApprovedTime(LocalDateTime.now());
+        split.setApprovedTime(now);
         split.setApprovedNote(note);
-        split.setUpdateTime(LocalDateTime.now());
-        this.updateById(split);
+        split.setUpdateTime(now);
         return split;
     }
 
@@ -291,10 +303,19 @@ public class StockSplitServiceImpl extends ServiceImpl<StockSplitMapper, StockSp
         if (split.getStatus() != 1) {
             throw BusinessException.badRequest("只有待审批状态的拆分单可以拒绝");
         }
+        LocalDateTime now = LocalDateTime.now();
+        boolean rejected = this.update(new LambdaUpdateWrapper<StockSplit>()
+                .eq(StockSplit::getId, id)
+                .eq(StockSplit::getStatus, 1)
+                .set(StockSplit::getStatus, 4)
+                .set(StockSplit::getApprovedNote, reason)
+                .set(StockSplit::getUpdateTime, now));
+        if (!rejected) {
+            throw BusinessException.badRequest("拆分单已被他人处理，请刷新后重试");
+        }
         split.setStatus(4);
         split.setApprovedNote(reason);
-        split.setUpdateTime(LocalDateTime.now());
-        this.updateById(split);
+        split.setUpdateTime(now);
         return split;
     }
 

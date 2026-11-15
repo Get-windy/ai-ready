@@ -9,6 +9,8 @@ import org.springframework.context.event.EventListener;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Component;
 
+import java.util.Arrays;
+
 /**
  * 数据库初始化器
  * 应用启动时自动检查并创建基础表
@@ -24,11 +26,49 @@ public class DatabaseInitializer implements CommandLineRunner {
 
     /**
      * 新库初始化时的 admin 初始口令。
-     * 生产环境必须通过环境变量 APP_INIT_ADMIN_PASSWORD 覆盖，并使用强口令；
+     * 生产环境必须通过环境变量 APP_INIT_ADMIN_PASSWORD 注入，并使用强口令；
      * 首次登录后应立即在「用户管理」中改密（此值只在空库首次建表时使用一次）。
+     *
+     * <p>⚠️ 2026-11-15：生产 profile 下**不再有 admin123 兜底**。口令为空且确实需要
+     * 创建默认管理员时直接抛错终止启动，避免“部署忘配环境变量 ⇒ 公网弱口令后门”。
+     * 非生产保留 admin123 兜底，方便本地/测试空库起服。</p>
      */
-    @Value("${app.init.admin-password:admin123}")
+    @Value("${app.init.admin-password:}")
     private String initAdminPassword;
+
+    /**
+     * 是否允许启动时执行运行时 DDL（补表/补列/建索引）。
+     *
+     * <p><b>默认 false</b>：表结构唯一可信来源是 Flyway（{@code db/migration}）。
+     * 运行时 DDL 与迁移链并行会制造两类事故：迁移里写的结构与启动时补的不一致（新库/老库
+     * 结构分叉），以及多实例同时启动时的 DDL 锁竞争。只有本地 H2 应急/迁移前过渡环境
+     * 才应显式打开 {@code app.init.runtime-ddl-enabled=true}。</p>
+     */
+    @Value("${app.init.runtime-ddl-enabled:false}")
+    private boolean runtimeDdlEnabled;
+
+    @Value("${spring.profiles.active:}")
+    private String activeProfiles;
+
+    /**
+     * 解析实际使用的初始口令：显式配置优先；生产环境为空则拒绝启动；非生产兜底 admin123。
+     */
+    private String resolveInitAdminPassword() {
+        String configured = initAdminPassword == null ? "" : initAdminPassword.trim();
+        if (!configured.isEmpty()) {
+            return configured;
+        }
+        boolean prod = activeProfiles != null && Arrays.stream(activeProfiles.split(","))
+                .map(String::trim)
+                .anyMatch("prod"::equalsIgnoreCase);
+        if (prod) {
+            throw new IllegalStateException(
+                    "生产环境缺少 APP_INIT_ADMIN_PASSWORD：拒绝用内置弱口令创建默认管理员。"
+                            + "请注入强口令后重启（空库首次初始化只需要执行一次）。");
+        }
+        log.warn("未配置 app.init.admin-password，非生产环境使用内置初始口令 admin123");
+        return "admin123";
+    }
 
     public DatabaseInitializer(JdbcTemplate jdbcTemplate) {
         this.jdbcTemplate = jdbcTemplate;
@@ -38,86 +78,94 @@ public class DatabaseInitializer implements CommandLineRunner {
     public void run(String... args) throws Exception {
         log.info("开始检查数据库表...");
 
-        try {
-            // 先确保字段存在（每个列操作单独try-catch，避免一个失败中断全部）
-            // 注意：sys_menu 字段的添加已移到 ensureMenuSchemaSafe() 中延迟执行
-            ensureColumnsExistSafely();
-        } catch (Exception e) {
-            log.warn("检查/添加字段时出错（非致命）: {}", e.getMessage());
-        }
-
-        boolean tablesCreated = false;
-        try {
-            // 检查 sys_user 表是否存在
-            if (!tableExists("sys_user")) {
-                log.info("sys_user 表不存在，开始初始化数据库...");
-                createBasicTables();
-                tablesCreated = true;
-                log.info("数据库初始化完成！");
-            } else {
-                // 表已存在时不做任何口令维护。
-                // 2026-09-30 移除：此处原会每次启动把 admin 口令重置为内置弱口令，
-                // 导致管理员改密在下次重启后被静默复原（等于永不生效的改密 + 公网弱口令后门）。
-                log.info("数据库表已存在，跳过初始化。");
+        if (runtimeDdlEnabled) {
+            try {
+                // 先确保字段存在（每个列操作单独try-catch，避免一个失败中断全部）
+                // 注意：sys_menu 字段的添加已移到 ensureMenuSchemaSafe() 中延迟执行
+                ensureColumnsExistSafely();
+            } catch (Exception e) {
+                log.warn("检查/添加字段时出错（非致命）: {}", e.getMessage());
             }
-        } catch (Exception e) {
-            log.error("createBasicTables 失败: {}", e.getMessage());
+
+            try {
+                // 检查 sys_user 表是否存在
+                if (!tableExists("sys_user")) {
+                    log.info("sys_user 表不存在，开始初始化数据库...");
+                    createBasicTables();
+                    log.info("数据库初始化完成！");
+                } else {
+                    // 表已存在时不做任何口令维护。
+                    // 2026-09-30 移除：此处原会每次启动把 admin 口令重置为内置弱口令，
+                    // 导致管理员改密在下次重启后被静默复原（等于永不生效的改密 + 公网弱口令后门）。
+                    log.info("数据库表已存在，跳过初始化。");
+                }
+            } catch (IllegalStateException e) {
+                // 生产环境缺初始口令：必须让启动失败，不能被下面的兜底日志吞掉
+                throw e;
+            } catch (Exception e) {
+                log.error("createBasicTables 失败: {}", e.getMessage());
+            }
+
+            // 确保 MyBatis-Plus 实体对应的表存在（JPA ddl-auto 不会创建这些表）
+            try {
+                ensureMybatisPlusTables();
+            } catch (Exception e) {
+                log.error("ensureMybatisPlusTables 失败: {}", e.getMessage());
+            }
+
+            // 修复已知缺少的列
+            try {
+                fixErpPurchaseOrderColumns();
+            } catch (Exception e) {
+                log.warn("fixErpPurchaseOrderColumns 失败: {}", e.getMessage());
+            }
+
+            // 补充 erp_stock 缺失的列（实体有29个字段，基础表只有11列）
+            try {
+                fixErpStockMissingColumns();
+            } catch (Exception e) {
+                log.warn("fixErpStockMissingColumns 失败: {}", e.getMessage());
+            }
+
+            // 补充 erp_sale_order 缺失的列（实体有130个字段，基础表只有26列）
+            try {
+                fixErpSaleOrderMissingColumns();
+            } catch (Exception e) {
+                log.warn("fixErpSaleOrderMissingColumns 失败: {}", e.getMessage());
+            }
+
+            // 补充 erp_sale_outbound 缺失的列（实体有123个字段，基础表只有29列）
+            try {
+                fixErpSaleOutboundMissingColumns();
+            } catch (Exception e) {
+                log.warn("fixErpSaleOutboundMissingColumns 失败: {}", e.getMessage());
+            }
+
+            // 补充 batch_number 缺失的列
+            try {
+                safeAddColumn("batch_number", "expiration_date", "DATE");
+            } catch (Exception e) {
+                log.warn("添加 batch_number.expiration_date 失败: {}", e.getMessage());
+            }
+
+            // 补充 erp_product 可能缺少的列（schema.sql 创建的表不包含这些）
+            try {
+                fixErpProductMissingColumns();
+            } catch (Exception e) {
+                log.warn("fixErpProductMissingColumns 失败: {}", e.getMessage());
+            }
+        } else {
+            log.info("运行时 DDL 已禁用（app.init.runtime-ddl-enabled=false），表结构交由 Flyway 迁移");
         }
 
-        // 始终确保默认数据存在（兜底：即使 schema.sql 未执行或 createBasicTables 失败，数据也应有）
+        // 默认数据是 DML 且幂等：即便运行时不补表，Flyway 也已把表建好，这里只补种子行。
         try {
             ensureDefaultData();
+        } catch (IllegalStateException e) {
+            // 生产环境缺 APP_INIT_ADMIN_PASSWORD：fail-fast，绝不让弱口令兜底或静默跳过
+            throw e;
         } catch (Exception e) {
             log.error("ensureDefaultData 失败: {}", e.getMessage());
-        }
-
-        // 确保 MyBatis-Plus 实体对应的表存在（JPA ddl-auto 不会创建这些表）
-        try {
-            ensureMybatisPlusTables();
-        } catch (Exception e) {
-            log.error("ensureMybatisPlusTables 失败: {}", e.getMessage());
-        }
-
-        // 修复已知缺少的列
-        try {
-            fixErpPurchaseOrderColumns();
-        } catch (Exception e) {
-            log.warn("fixErpPurchaseOrderColumns 失败: {}", e.getMessage());
-        }
-
-        // 补充 erp_stock 缺失的列（实体有29个字段，基础表只有11列）
-        try {
-            fixErpStockMissingColumns();
-        } catch (Exception e) {
-            log.warn("fixErpStockMissingColumns 失败: {}", e.getMessage());
-        }
-
-        // 补充 erp_sale_order 缺失的列（实体有130个字段，基础表只有26列）
-        try {
-            fixErpSaleOrderMissingColumns();
-        } catch (Exception e) {
-            log.warn("fixErpSaleOrderMissingColumns 失败: {}", e.getMessage());
-        }
-
-        // 补充 erp_sale_outbound 缺失的列（实体有123个字段，基础表只有29列）
-        try {
-            fixErpSaleOutboundMissingColumns();
-        } catch (Exception e) {
-            log.warn("fixErpSaleOutboundMissingColumns 失败: {}", e.getMessage());
-        }
-
-        // 补充 batch_number 缺失的列
-        try {
-            safeAddColumn("batch_number", "expiration_date", "DATE");
-        } catch (Exception e) {
-            log.warn("添加 batch_number.expiration_date 失败: {}", e.getMessage());
-        }
-
-        // 补充 erp_product 可能缺少的列（schema.sql 创建的表不包含这些）
-        try {
-            fixErpProductMissingColumns();
-        } catch (Exception e) {
-            log.warn("fixErpProductMissingColumns 失败: {}", e.getMessage());
         }
 
         // 注意：ensureMenuData() 已移到 onApplicationReady() 中延迟执行
@@ -137,10 +185,14 @@ public class DatabaseInitializer implements CommandLineRunner {
         log.info("应用启动完成，开始执行 sys_menu 相关初始化...");
 
         // 确保 sys_menu 字段存在（Mega Menu 改造新增的字段）
-        try {
-            ensureMenuSchemaSafe();
-        } catch (Exception e) {
-            log.warn("ensureMenuSchemaSafe 失败: {}", e.getMessage());
+        if (runtimeDdlEnabled) {
+            try {
+                ensureMenuSchemaSafe();
+            } catch (Exception e) {
+                log.warn("ensureMenuSchemaSafe 失败: {}", e.getMessage());
+            }
+        } else {
+            log.info("运行时 DDL 已禁用，跳过 sys_menu 补列（结构由 Flyway 维护）");
         }
 
         // 确保菜单与超级管理员的关联存在（sys_role_menu）
@@ -1093,8 +1145,8 @@ public class DatabaseInitializer implements CommandLineRunner {
             if (tenantCount == null || tenantCount == 0) {
                 log.info("插入默认租户...");
                 jdbcTemplate.execute(
-                    "MERGE INTO sys_tenant (id, tenant_name, tenant_code, status, deleted, create_time) KEY(id) " +
-                    "VALUES (1, '系统租户', 'SYSTEM', 1, 0, CURRENT_TIMESTAMP)");
+                    "INSERT INTO sys_tenant (id, tenant_name, tenant_code, status, deleted, create_time) " +
+                    "VALUES (1, '系统租户', 'SYSTEM', 1, 0, CURRENT_TIMESTAMP) ON CONFLICT (id) DO NOTHING");
             }
         } catch (Exception e) {
             log.warn("检查/插入默认租户失败: {}", e.getMessage());
@@ -1106,11 +1158,14 @@ public class DatabaseInitializer implements CommandLineRunner {
                 "SELECT COUNT(*) FROM sys_user WHERE id = 1", Integer.class);
             if (userCount == null || userCount == 0) {
                 log.info("插入默认管理员用户...");
-                String passwordHash = BCrypt.hashpw("admin123", BCrypt.gensalt());
+                String passwordHash = BCrypt.hashpw(resolveInitAdminPassword(), BCrypt.gensalt());
                 jdbcTemplate.execute(
-                    "MERGE INTO sys_user (id, tenant_id, username, password, nickname, is_super_admin, status, deleted, create_time) KEY(id) " +
-                    "VALUES (1, 1, 'admin', '" + passwordHash + "', '超级管理员', TRUE, 1, 0, CURRENT_TIMESTAMP)");
+                    "INSERT INTO sys_user (id, tenant_id, username, password, nickname, is_super_admin, status, deleted, create_time) " +
+                    "VALUES (1, 1, 'admin', '" + passwordHash + "', '超级管理员', TRUE, 1, 0, CURRENT_TIMESTAMP) ON CONFLICT (id) DO NOTHING");
             }
+        } catch (IllegalStateException e) {
+            // 见 resolveInitAdminPassword：生产 profile 且需要创建默认管理员时，缺口令即终止启动
+            throw e;
         } catch (Exception e) {
             log.warn("检查/插入默认管理员失败: {}", e.getMessage());
         }
@@ -1122,8 +1177,8 @@ public class DatabaseInitializer implements CommandLineRunner {
             if (roleCount == null || roleCount == 0) {
                 log.info("插入默认超级管理员角色...");
                 jdbcTemplate.execute(
-                    "MERGE INTO sys_role (id, tenant_id, role_code, role_name, role_type, data_scope, status, deleted, create_time) KEY(id) " +
-                    "VALUES (1, 1, 'SUPER_ADMIN', '超级管理员', 0, 0, 0, 0, CURRENT_TIMESTAMP)");
+                    "INSERT INTO sys_role (id, tenant_id, role_code, role_name, role_type, data_scope, status, deleted, create_time) " +
+                    "VALUES (1, 1, 'SUPER_ADMIN', '超级管理员', 0, 0, 0, 0, CURRENT_TIMESTAMP) ON CONFLICT (id) DO NOTHING");
             }
         } catch (Exception e) {
             log.warn("检查/插入默认角色失败: {}", e.getMessage());
@@ -1136,8 +1191,8 @@ public class DatabaseInitializer implements CommandLineRunner {
             if (urCount == null || urCount == 0) {
                 log.info("关联管理员与超级管理员角色...");
                 jdbcTemplate.execute(
-                    "MERGE INTO sys_user_role (id, user_id, role_id, tenant_id, create_time) KEY(id) " +
-                    "VALUES (1, 1, 1, 1, CURRENT_TIMESTAMP)");
+                    "INSERT INTO sys_user_role (id, user_id, role_id, tenant_id, create_time) " +
+                    "VALUES (1, 1, 1, 1, CURRENT_TIMESTAMP) ON CONFLICT (id) DO NOTHING");
             }
         } catch (Exception e) {
             log.warn("检查/插入用户角色关联失败: {}", e.getMessage());
@@ -1150,8 +1205,8 @@ public class DatabaseInitializer implements CommandLineRunner {
             if (utCount == null || utCount == 0) {
                 log.info("关联管理员与系统租户...");
                 jdbcTemplate.execute(
-                    "MERGE INTO sys_user_tenant (id, user_id, tenant_id, is_default, status, create_time) KEY(id) " +
-                    "VALUES (1, 1, 1, TRUE, 1, CURRENT_TIMESTAMP)");
+                    "INSERT INTO sys_user_tenant (id, user_id, tenant_id, is_default, status, create_time) " +
+                    "VALUES (1, 1, 1, TRUE, 1, CURRENT_TIMESTAMP) ON CONFLICT (id) DO NOTHING");
             }
         } catch (Exception e) {
             log.warn("检查/插入用户租户关联失败: {}", e.getMessage());
@@ -1388,38 +1443,39 @@ public class DatabaseInitializer implements CommandLineRunner {
         
         // 插入默认租户
         jdbcTemplate.execute("""
-            MERGE INTO sys_tenant (id, tenant_name, tenant_code, status) KEY(id)
-            VALUES (1, '系统租户', 'SYSTEM', 1)
+            INSERT INTO sys_tenant (id, tenant_name, tenant_code, status)
+            VALUES (1, '系统租户', 'SYSTEM', 1) ON CONFLICT (id) DO NOTHING
         """);
         
         // 生成BCrypt密码哈希（口令来自 app.init.admin-password，生产用环境变量 APP_INIT_ADMIN_PASSWORD 覆盖）
-        String passwordHash = BCrypt.hashpw(initAdminPassword, BCrypt.gensalt());
+        String passwordHash = BCrypt.hashpw(resolveInitAdminPassword(), BCrypt.gensalt());
         
         // 插入默认管理员用户
         jdbcTemplate.update("""
-            MERGE INTO sys_user (id, tenant_id, username, password, nickname, status) KEY(id)
-            VALUES (1, 1, 'admin', ?, '超级管理员', 1)
+            INSERT INTO sys_user (id, tenant_id, username, password, nickname, status)
+            VALUES (1, 1, 'admin', ?, '超级管理员', 1) ON CONFLICT (id) DO NOTHING
         """, passwordHash);
         
         // 插入默认角色
         jdbcTemplate.execute("""
-            MERGE INTO sys_role (id, tenant_id, role_name, role_code, status) KEY(id)
-            VALUES (1, 1, '超级管理员', 'SUPER_ADMIN', 0)
+            INSERT INTO sys_role (id, tenant_id, role_name, role_code, status)
+            VALUES (1, 1, '超级管理员', 'SUPER_ADMIN', 0) ON CONFLICT (id) DO NOTHING
         """);
         
         // 关联用户和角色
         jdbcTemplate.execute("""
-            MERGE INTO sys_user_role (id, user_id, role_id) KEY(id)
-            VALUES (1, 1, 1)
+            INSERT INTO sys_user_role (id, user_id, role_id)
+            VALUES (1, 1, 1) ON CONFLICT (id) DO NOTHING
         """);
 
         // 关联用户和租户
         jdbcTemplate.execute("""
-            MERGE INTO sys_user_tenant (id, user_id, tenant_id, is_default, status) KEY(id)
-            VALUES (1, 1, 1, TRUE, 1)
+            INSERT INTO sys_user_tenant (id, user_id, tenant_id, is_default, status)
+            VALUES (1, 1, 1, TRUE, 1) ON CONFLICT (id) DO NOTHING
         """);
 
-        log.info("基础表创建完成！Admin密码: admin123");
+        // 不在日志里输出口令：口令来源是 app.init.admin-password（生产应经环境变量覆盖）
+        log.info("基础表创建完成！默认管理员账号 admin 已创建，请使用配置的初始口令登录并立即改密");
     }
 
     /**

@@ -1,7 +1,9 @@
 package cn.aiedge.erp.sale.mapper;
 
 import cn.aiedge.erp.sale.entity.SaleOrder;
+import com.baomidou.mybatisplus.core.conditions.Wrapper;
 import com.baomidou.mybatisplus.core.mapper.BaseMapper;
+import com.baomidou.mybatisplus.core.toolkit.Constants;
 import org.apache.ibatis.annotations.Mapper;
 import org.apache.ibatis.annotations.Param;
 import org.apache.ibatis.annotations.Select;
@@ -16,6 +18,35 @@ import java.util.Map;
  */
 @Mapper
 public interface SaleOrderMapper extends BaseMapper<SaleOrder> {
+
+    /**
+     * 订单中心分组聚合的公共 SELECT 片段（WHERE / GROUP BY 由传入的 wrapper 提供）。
+     * 放在 Mapper 里是为了让下面三个 {@code @Select} 能以编译期常量拼接。
+     */
+    String ORDER_CENTER_AGG_COLUMNS =
+            "COUNT(*) AS \"totalOrders\","
+                    + " COALESCE(SUM(bill_amount), 0) AS \"totalAmount\","
+                    + " SUM(CASE WHEN status = 1 THEN 1 ELSE 0 END) AS \"pendingReviewCount\","
+                    + " SUM(CASE WHEN status = 2 THEN 1 ELSE 0 END) AS \"pendingOutboundCount\","
+                    + " SUM(CASE WHEN status IN (2, 3) THEN 1 ELSE 0 END) AS \"pendingShipCount\","
+                    + " SUM(CASE WHEN status IN (3, 4, 5) THEN 1 ELSE 0 END) AS \"outboundCount\","
+                    + " SUM(CASE WHEN status = 4 THEN 1 ELSE 0 END) AS \"shippedCount\","
+                    + " SUM(CASE WHEN status = 5 THEN 1 ELSE 0 END) AS \"completedCount\"";
+
+    /** 订单中心：按单据日期聚合（wrapper 负责全部筛选 + GROUP BY）。 */
+    @Select("SELECT order_date AS \"orderDay\", " + ORDER_CENTER_AGG_COLUMNS
+            + " FROM erp_sale_order ${ew.customSqlSegment}")
+    List<Map<String, Object>> groupOrderCenterByDate(@Param(Constants.WRAPPER) Wrapper<SaleOrder> wrapper);
+
+    /** 订单中心：按配送线路聚合（线路取订单快照 delivery_route）。 */
+    @Select("SELECT COALESCE(delivery_route, '无线路') AS \"deliveryRoute\", " + ORDER_CENTER_AGG_COLUMNS
+            + " FROM erp_sale_order ${ew.customSqlSegment}")
+    List<Map<String, Object>> groupOrderCenterByRoute(@Param(Constants.WRAPPER) Wrapper<SaleOrder> wrapper);
+
+    /** 订单中心：按客户聚合。 */
+    @Select("SELECT customer_id AS \"customerId\", " + ORDER_CENTER_AGG_COLUMNS
+            + " FROM erp_sale_order ${ew.customSqlSegment}")
+    List<Map<String, Object>> groupOrderCenterByCustomer(@Param(Constants.WRAPPER) Wrapper<SaleOrder> wrapper);
 
     /** 根据订单号查询 */
     @Select("SELECT * FROM erp_sale_order WHERE order_no = #{orderNo} AND tenant_id = #{tenantId} AND deleted = 0")

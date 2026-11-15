@@ -436,45 +436,31 @@ public class ExpenseServiceImpl implements ExpenseService {
                 ExpenseStatus.FINANCE_APPROVING, ExpenseStatus.GENERAL_MANAGER_APPROVING
         );
         
-        List<ExpenseApplication> allApplications = expenseApplicationRepository.findAll();
-        
-        BigDecimal totalAmount = BigDecimal.ZERO;
-        BigDecimal approvedAmount = BigDecimal.ZERO;
-        BigDecimal pendingAmount = BigDecimal.ZERO;
-        BigDecimal rejectedAmount = BigDecimal.ZERO;
-        int expenseCount = 0;
-        
+        // 2026-11-15：改为数据库聚合，避免 findAll() 全表加载后逐行 stream。
+        Object[] summary = expenseApplicationRepository.summarizeExpenses(
+                startDate, endDate, departmentId, expenseType,
+                approvedStatuses, pendingStatuses, ExpenseStatus.REJECTED);
+        BigDecimal totalAmount = toAmount(summary[0]);
+        BigDecimal approvedAmount = toAmount(summary[1]);
+        BigDecimal pendingAmount = toAmount(summary[2]);
+        BigDecimal rejectedAmount = toAmount(summary[3]);
+        int expenseCount = summary[4] instanceof Number n ? n.intValue() : 0;
+
         Map<String, BigDecimal> byDepartment = new HashMap<>();
-        Map<String, BigDecimal> byType = new HashMap<>();
-        
-        for (ExpenseApplication app : allApplications) {
-            if (app.isDeleted()) continue;
-            
-            if (startDate != null && app.getApplyDate().isBefore(startDate)) continue;
-            if (endDate != null && app.getApplyDate().isAfter(endDate)) continue;
-            if (departmentId != null && !departmentId.equals(app.getDepartmentId())) continue;
-            if (expenseType != null && expenseType != app.getExpenseType()) continue;
-            
-            totalAmount = totalAmount.add(app.getTotalAmount());
-            expenseCount++;
-            
-            if (approvedStatuses.contains(app.getStatus())) {
-                approvedAmount = approvedAmount.add(app.getTotalAmount());
-            } else if (pendingStatuses.contains(app.getStatus())) {
-                pendingAmount = pendingAmount.add(app.getTotalAmount());
-            } else if (app.getStatus() == ExpenseStatus.REJECTED) {
-                rejectedAmount = rejectedAmount.add(app.getTotalAmount());
-            }
-            
-            String deptName = app.getDepartmentName() != null ? app.getDepartmentName() : "未知部门";
-            byDepartment.merge(deptName, app.getTotalAmount(), BigDecimal::add);
-            
-            String typeName = app.getExpenseType() != null ? app.getExpenseType().getDescription() : "其他";
-            byType.merge(typeName, app.getTotalAmount(), BigDecimal::add);
+        for (Object[] row : expenseApplicationRepository.sumExpenseByDepartment(
+                startDate, endDate, departmentId, expenseType)) {
+            byDepartment.put(row[0] == null ? "未知部门" : row[0].toString(), toAmount(row[1]));
         }
-        
-        BigDecimal averageAmount = expenseCount > 0 
-                ? totalAmount.divide(BigDecimal.valueOf(expenseCount), 2, BigDecimal.ROUND_HALF_UP)
+
+        Map<String, BigDecimal> byType = new HashMap<>();
+        for (Object[] row : expenseApplicationRepository.sumExpenseByType(
+                startDate, endDate, departmentId, expenseType)) {
+            String typeName = row[0] instanceof ExpenseType t ? t.getDescription() : "其他";
+            byType.put(typeName, toAmount(row[1]));
+        }
+
+        BigDecimal averageAmount = expenseCount > 0
+                ? totalAmount.divide(BigDecimal.valueOf(expenseCount), 2, java.math.RoundingMode.HALF_UP)
                 : BigDecimal.ZERO;
         
         Map<String, Object> statistics = new HashMap<>();
@@ -486,8 +472,16 @@ public class ExpenseServiceImpl implements ExpenseService {
         statistics.put("averageAmount", averageAmount);
         statistics.put("byDepartment", byDepartment);
         statistics.put("byType", byType);
-        
+
         return statistics;
+    }
+
+    /** JPQL 聚合结果统一转 BigDecimal（SUM 空集可能给 null / 数据库方言可能给 Double）。 */
+    private static BigDecimal toAmount(Object value) {
+        if (value == null) {
+            return BigDecimal.ZERO;
+        }
+        return value instanceof BigDecimal b ? b : new BigDecimal(value.toString());
     }
 
     private String generateApplicationCode() {

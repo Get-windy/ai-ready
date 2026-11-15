@@ -19,6 +19,7 @@ import cn.aiedge.erp.sale.service.ISaleReturnDocService;
 import cn.aiedge.erp.sale.service.integration.SalesAccountingService;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
+import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
 import cn.dev33.satoken.stp.StpUtil;
@@ -435,16 +436,33 @@ public class SaleReturnDocServiceImpl extends ServiceImpl<SaleReturnDocMapper, S
         }
 
         String operator = currentUserName();
+        long auditorId = StpUtil.getLoginIdAsLong();
+        LocalDateTime now = LocalDateTime.now();
+        // 条件更新：并发重复审批只有一个事务能命中，避免重复入库/重复生成冲销凭证
+        boolean approved = this.update(new LambdaUpdateWrapper<SaleReturnDoc>()
+                .eq(SaleReturnDoc::getId, returnDocId)
+                .eq(SaleReturnDoc::getStatus, 1)
+                .set(SaleReturnDoc::getStatus, 2)
+                .set(SaleReturnDoc::getApprovedBy, auditorId)
+                .set(SaleReturnDoc::getApprovedTime, now)
+                .set(SaleReturnDoc::getApprovedNote, note)
+                .set(SaleReturnDoc::getAuditor, operator)
+                .set(SaleReturnDoc::getAuditorId, auditorId)
+                .set(SaleReturnDoc::getAuditorName, operator)
+                .set(SaleReturnDoc::getAuditTime, now)
+                .set(SaleReturnDoc::getUpdateTime, now));
+        if (!approved) {
+            throw BusinessException.badRequest("退货单已被他人审批，请刷新后重试");
+        }
         returnDoc.setStatus(2);
-        returnDoc.setApprovedBy(StpUtil.getLoginIdAsLong());
-        returnDoc.setApprovedTime(LocalDateTime.now());
+        returnDoc.setApprovedBy(auditorId);
+        returnDoc.setApprovedTime(now);
         returnDoc.setApprovedNote(note);
         returnDoc.setAuditor(operator);
-        returnDoc.setAuditorId(StpUtil.getLoginIdAsLong());
+        returnDoc.setAuditorId(auditorId);
         returnDoc.setAuditorName(operator);
-        returnDoc.setAuditTime(LocalDateTime.now());
-        returnDoc.setUpdateTime(LocalDateTime.now());
-        this.updateById(returnDoc);
+        returnDoc.setAuditTime(now);
+        returnDoc.setUpdateTime(now);
 
         // 审核通过即真实业务闭环：退货入库回写库存 + 生成冲销凭证
         // 幂等：bookkeepingTime 已存在说明已过账，跳过（重复审核已被状态机拦截）
@@ -571,10 +589,19 @@ public class SaleReturnDocServiceImpl extends ServiceImpl<SaleReturnDocMapper, S
             throw BusinessException.badRequest("只有待审批状态的退货单可以拒绝");
         }
 
+        LocalDateTime now = LocalDateTime.now();
+        boolean rejected = this.update(new LambdaUpdateWrapper<SaleReturnDoc>()
+                .eq(SaleReturnDoc::getId, returnDocId)
+                .eq(SaleReturnDoc::getStatus, 1)
+                .set(SaleReturnDoc::getStatus, 0)
+                .set(SaleReturnDoc::getApprovedNote, reason)
+                .set(SaleReturnDoc::getUpdateTime, now));
+        if (!rejected) {
+            throw BusinessException.badRequest("退货单已被他人处理，请刷新后重试");
+        }
         returnDoc.setStatus(0);
         returnDoc.setApprovedNote(reason);
-        returnDoc.setUpdateTime(LocalDateTime.now());
-        this.updateById(returnDoc);
+        returnDoc.setUpdateTime(now);
         return returnDoc;
     }
 

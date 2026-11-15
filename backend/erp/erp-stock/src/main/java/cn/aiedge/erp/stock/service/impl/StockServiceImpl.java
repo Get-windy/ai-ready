@@ -550,28 +550,42 @@ public class StockServiceImpl extends ServiceImpl<StockMapper, Stock> implements
         }
     }
 
+    /**
+     * 「低库存预警」谓词（{@link #checkStockAlert()} 与 {@link #countStockAlerts()} 必须逐字一致）。
+     *
+     * <p>2026-11-15 收紧口径：原实现只判 {@code available_quantity < 阈值}，把三类"不该预警"的
+     * 行也算进来，导致工作台预警数长期虚高：</p>
+     * <ul>
+     *   <li><b>负库存 / 0 库存</b>：负数是账实核对问题（另有对账入口），不是"该补货"；
+     *       0 且无任何库存行的商品也不该重复提醒 —— 这里只取 {@code > 0}；</li>
+     *   <li><b>已过期批次</b>：{@code validity_date} 已过的行不能再卖，预警无意义；</li>
+     *   <li><b>停用商品</b>：{@code erp_product.status != '1'}（含逻辑删除）不该催补货。</li>
+     * </ul>
+     */
+    private QueryWrapper<Stock> lowStockAlertWrapper(boolean ordered) {
+        QueryWrapper<Stock> queryWrapper = new QueryWrapper<>();
+        queryWrapper.gt("available_quantity", 0)
+                .lt("available_quantity", defaultLowStockThreshold)
+                .eq("deleted", 0)
+                .and(w -> w.isNull("validity_date").or().ge("validity_date", java.time.LocalDate.now()))
+                .exists("SELECT 1 FROM erp_product p WHERE p.id = erp_stock.product_id"
+                        + " AND p.deleted = 0 AND p.status = '1'");
+        if (ordered) {
+            queryWrapper.orderByAsc("available_quantity");
+        }
+        return queryWrapper;
+    }
+
     @Override
     public List<Stock> checkStockAlert() {
-        // 使用默认配置的预警阈值
-        Integer alertThreshold = defaultLowStockThreshold;
-
-        // 查询库存数量低于预警阈值的商品
-        QueryWrapper<Stock> queryWrapper = new QueryWrapper<>();
-        queryWrapper.lt("available_quantity", alertThreshold)
-                .eq("deleted", 0)
-                .orderByAsc("available_quantity");
-
-        return this.list(queryWrapper);
+        return this.list(lowStockAlertWrapper(true));
     }
 
     @Override
     public long countStockAlerts() {
         // 与 checkStockAlert() 同一谓词，只是不在应用层把整表命中行拉回来数数（见接口注释）。
         // 不带 orderByAsc：计数用不上排序，带上反而可能诱使优化器多走一次排序。
-        QueryWrapper<Stock> queryWrapper = new QueryWrapper<>();
-        queryWrapper.lt("available_quantity", defaultLowStockThreshold)
-                .eq("deleted", 0);
-        return this.count(queryWrapper);
+        return this.count(lowStockAlertWrapper(false));
     }
 
     @Override

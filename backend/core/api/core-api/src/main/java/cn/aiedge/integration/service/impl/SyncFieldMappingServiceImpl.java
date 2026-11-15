@@ -1,5 +1,6 @@
 package cn.aiedge.integration.service.impl;
 
+import cn.aiedge.base.config.MyBatisPlusConfig;
 import cn.aiedge.common.exception.BusinessException;
 import cn.aiedge.integration.mapper.SyncFieldMappingMapper;
 import cn.aiedge.integration.model.SyncFieldMapping;
@@ -24,24 +25,23 @@ import java.util.*;
 @Transactional(rollbackFor = Exception.class)
 public class SyncFieldMappingServiceImpl implements SyncFieldMappingService {
 
-    @Override
-    public SyncFieldMapping getById(Long id) {
-        return fieldMappingMapper.selectById(id);
-    }
-
-
     private final SyncFieldMappingMapper fieldMappingMapper;
 
+    /**
+     * 当前作用域租户。取不到时**拒绝写入**，而不是猜一个租户
+     * （猜租户正是「数据落错租户、事后极难归因」的来源）。
+     */
     private Long getCurrentTenantId() {
-        try {
-            Object tenantId = StpUtil.getSession().get("tenantId");
-            if (tenantId instanceof Number) {
-                return ((Number) tenantId).longValue();
-            }
-        } catch (Exception e) {
-            // 忽略未登录异常
+        Long tenantId = MyBatisPlusConfig.getCurrentTenantIdValue();
+        if (tenantId == null) {
+            throw BusinessException.badRequest("租户上下文缺失，已拒绝操作字段映射");
         }
-        return 1L;
+        return tenantId;
+    }
+
+    @Override
+    public SyncFieldMapping getById(Long id) {
+        return fieldMappingMapper.selectVisibleById(id, getCurrentTenantId());
     }
 
     private Long getCurrentUserId() {
@@ -54,24 +54,24 @@ public class SyncFieldMappingServiceImpl implements SyncFieldMappingService {
 
     @Override
     public List<SyncFieldMapping> listByConfigId(Long configId) {
-        return fieldMappingMapper.selectByConfigId(configId);
+        return fieldMappingMapper.selectByConfigId(configId, getCurrentTenantId());
     }
 
     @Override
     public List<SyncFieldMapping> listByConfigAndBillType(Long configId, String billType) {
-        return fieldMappingMapper.selectByConfigAndBillType(configId, billType);
+        return fieldMappingMapper.selectByConfigAndBillType(configId, billType, getCurrentTenantId());
     }
 
     @Override
     public List<SyncFieldMapping> batchSave(Long configId, List<SyncFieldMapping> mappings) {
-        // 先删除旧映射
-        fieldMappingMapper.deleteByConfigId(configId);
+        Long tenantId = getCurrentTenantId();
+        // 先删除**本租户**旧映射；平台通用行（tenant_id=0）保留
+        fieldMappingMapper.deleteByConfigId(configId, tenantId);
 
         if (mappings == null || mappings.isEmpty()) {
             return List.of();
         }
 
-        Long tenantId = getCurrentTenantId();
         Long userId = getCurrentUserId();
         LocalDateTime now = LocalDateTime.now();
 
@@ -109,9 +109,10 @@ public class SyncFieldMappingServiceImpl implements SyncFieldMappingService {
 
     @Override
     public SyncFieldMapping update(Long id, SyncFieldMapping mapping) {
-        SyncFieldMapping existing = fieldMappingMapper.selectById(id);
+        // 只允许改本租户自有行：平台通用行（tenant_id=0）对租户只读
+        SyncFieldMapping existing = fieldMappingMapper.selectOwnedById(id, getCurrentTenantId());
         if (existing == null) {
-            throw new BusinessException("字段映射不存在");
+            throw new BusinessException("字段映射不存在或无权限操作");
         }
 
         if (mapping.getSourceField() != null) existing.setSourceField(mapping.getSourceField());
@@ -134,7 +135,7 @@ public class SyncFieldMappingServiceImpl implements SyncFieldMappingService {
 
     @Override
     public boolean delete(Long id) {
-        SyncFieldMapping existing = fieldMappingMapper.selectById(id);
+        SyncFieldMapping existing = fieldMappingMapper.selectOwnedById(id, getCurrentTenantId());
         if (existing == null) {
             return false;
         }
@@ -149,11 +150,14 @@ public class SyncFieldMappingServiceImpl implements SyncFieldMappingService {
             throw new BusinessException("单据类型 " + billType + " 没有预置模板");
         }
 
-        // 查找当前配置下该单据类型的现有映射
+        // 查找当前配置下该单据类型的现有映射（本租户 + 平台通用，与读取口径一致）
+        Long tenantIdForCheck = getCurrentTenantId();
         LambdaQueryWrapper<SyncFieldMapping> wrapper = Wrappers.lambdaQuery();
         wrapper.eq(SyncFieldMapping::getSourceConfigId, configId);
         wrapper.eq(SyncFieldMapping::getBillType, billType);
         wrapper.eq(SyncFieldMapping::getDeleted, 0);
+        wrapper.and(w -> w.eq(SyncFieldMapping::getTenantId, tenantIdForCheck)
+                           .or().eq(SyncFieldMapping::getTenantId, 0L));
         Long count = fieldMappingMapper.selectCount(wrapper);
 
         if (count > 0) {
