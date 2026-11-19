@@ -6,6 +6,7 @@ import cn.aiedge.erp.printing.entity.SetPrintConfig;
 import cn.aiedge.erp.printing.entity.v2.SysPrintTemplate;
 import cn.aiedge.erp.printing.mapper.SysPrintTemplateMapper;
 import cn.aiedge.erp.printing.service.PrintConfigService;
+import cn.aiedge.erp.printing.service.PrintTemplateSeedService;
 import cn.aiedge.erp.printing.spi.PrintDataProvider;
 import cn.aiedge.erp.printing.spi.PrintDataProviderRegistry;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -60,6 +61,9 @@ class DocumentPrintServiceImplRenderTest {
     @Mock
     private FormatEngine formatEngine;
 
+    @Mock
+    private PrintTemplateSeedService templateSeedService;
+
     private final ObjectMapper objectMapper = new ObjectMapper();
 
     private DocumentPrintServiceImpl service;
@@ -67,7 +71,7 @@ class DocumentPrintServiceImplRenderTest {
     @BeforeEach
     void setUp() {
         service = new DocumentPrintServiceImpl(providerRegistry, templateMapper,
-                printConfigService, formatEngine, objectMapper);
+                printConfigService, formatEngine, objectMapper, templateSeedService);
     }
 
     // ── 夹具 ────────────────────────────────────────────────────────────

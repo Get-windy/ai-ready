@@ -8,6 +8,7 @@ import cn.aiedge.erp.printing.entity.SetPrintConfig;
 import cn.aiedge.erp.printing.mapper.SysPrintTemplateMapper;
 import cn.aiedge.erp.printing.service.DocumentPrintService;
 import cn.aiedge.erp.printing.service.PrintConfigService;
+import cn.aiedge.erp.printing.service.PrintTemplateSeedService;
 import cn.aiedge.erp.printing.spi.PrintDataProvider;
 import cn.aiedge.erp.printing.spi.PrintDataProviderRegistry;
 import cn.aiedge.erp.printing.support.PrintBehaviorApplier;
@@ -58,6 +59,7 @@ public class DocumentPrintServiceImpl implements DocumentPrintService {
     private final PrintConfigService printConfigService;
     private final FormatEngine formatEngine;
     private final ObjectMapper objectMapper;
+    private final PrintTemplateSeedService templateSeedService;
 
     @Override
     public Set<String> supportedPageCodes() {
@@ -71,10 +73,28 @@ public class DocumentPrintServiceImpl implements DocumentPrintService {
 
     @Override
     public List<SysPrintTemplate> listPublished(String pageCode, String scene) {
+        String resolvedScene = PrintTemplateScene.normalizeScene(scene);
+        List<SysPrintTemplate> published = queryPublished(pageCode, resolvedScene);
+
+        // 系统对每个业务单据都有预置模板：租户第一次打印某页面时按需落库，
+        // 不要求用户先去「初始化模板」。seed 幂等，只补缺失，不覆盖租户自建/改过的模板。
+        if (published.isEmpty() && "DOC".equals(resolvedScene)) {
+            try {
+                templateSeedService.seed(PrintTenantSupport.currentTenantId(), false, pageCode);
+                published = queryPublished(pageCode, resolvedScene);
+            } catch (Exception e) {
+                // 补种失败不能把打印整体弄挂：继续按空模板返回，由调用方给出可读提示
+                log.warn("按需初始化页面模板失败: pageCode={}", pageCode, e);
+            }
+        }
+        return published;
+    }
+
+    private List<SysPrintTemplate> queryPublished(String pageCode, String scene) {
         LambdaQueryWrapper<SysPrintTemplate> wrapper = new LambdaQueryWrapper<>();
         wrapper.eq(SysPrintTemplate::getTenantId, PrintTenantSupport.currentTenantId())
                 .eq(SysPrintTemplate::getPageCode, pageCode)
-                .eq(SysPrintTemplate::getScene, PrintTemplateScene.normalizeScene(scene))
+                .eq(SysPrintTemplate::getScene, scene)
                 .eq(SysPrintTemplate::getStatus, STATUS_PUBLISHED)
                 .orderByDesc(SysPrintTemplate::getIsDefault)
                 .orderByDesc(SysPrintTemplate::getUpdatedAt);

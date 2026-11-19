@@ -15,10 +15,13 @@ public class ChainItemRequest {
     @NotNull
     private Long templateId;
 
-    @NotNull
+    /** 单机目标；与 groupId 二选一（都为空时保存会报错） */
     private Long clientId;
 
     private String printerName;
+
+    /** 打印机组：非空时一次展开为组内每台打印机各一个任务 */
+    private Long groupId;
 
     /**
      * 截图模式: DISABLED / MANUAL_CONFIRM / AUTO_CONFIRM，默认 DISABLED

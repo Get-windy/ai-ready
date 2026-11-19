@@ -24,6 +24,9 @@ public class SysPrintChainItem {
 
     private String printerName;
 
+    /** 打印机组；非空时该步骤展开为组内每台打印机各一个任务 */
+    private Long groupId;
+
     /**
      * 截图模式: DISABLED / MANUAL_CONFIRM / AUTO_CONFIRM
      */

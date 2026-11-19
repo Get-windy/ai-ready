@@ -213,6 +213,7 @@
                 </a-button>
               </a-tooltip>
               <PrintButton
+                page-code="fixed-asset-transfer"
                 template-type="transfer"
                 :business-id="record.id"
                 business-type="fixed_asset_transfer"

@@ -138,6 +138,11 @@ public class FormatEngineImpl implements FormatEngine {
             // v1：绝对坐标（freeLayout=true，或模板里只有 components）→ 旧渲染路径
             // v2：分区流式（模板里有 sections）→ 新渲染路径
             if (Boolean.TRUE.equals(template.get("freeLayout")) || !template.containsKey("sections")) {
+                // 多标签排版：模板声明 labelsPerRow>1 且数据一次给了 rows 时，一张纸排多个标签
+                List<Map<String, Object>> labelRows = labelSheetRows(template, data);
+                if (labelRows != null) {
+                    return doRenderLabelSheet(template, labelRows, priceMask);
+                }
                 return doRender(template, data, overlays, priceMask);
             }
             return doRenderSections(template, data, overlays, priceMask);
@@ -173,7 +178,8 @@ public class FormatEngineImpl implements FormatEngine {
                 .append("; margin: 0; }");
         html.append("* { margin: 0; padding: 0; box-sizing: border-box; }");
         html.append("body { font-family: 'SimSun', 'Microsoft YaHei', sans-serif; ");
-        html.append("  font-size: 12px; color: #333; }");
+        html.append("  font-size: 12px; color: #333; ");
+        html.append("  -webkit-print-color-adjust: exact; print-color-adjust: exact; }");
         html.append("table { border-collapse: collapse; width: 100%; }");
         html.append("td, th { border: 1px solid #ccc; padding: 4px 6px; text-align: left; }");
         // 明细超过一页时：表头在每页顶部重印、单行不被拦腰截断
@@ -201,6 +207,17 @@ public class FormatEngineImpl implements FormatEngine {
             html.append("left:").append(fmt(offsetX)).append("mm;");
             html.append("top:").append(fmt(offsetY)).append("mm;");
         }
+        // 辅助背景图（套打底图），与分区模板同一口径
+        String freeBgImage = safeBackgroundUrl(str(template.get("backgroundImage"), ""));
+        if (!freeBgImage.isBlank()) {
+            double bgOpacity = Math.max(0.05, Math.min(numOf(template.get("backgroundOpacity"), 0.25), 1));
+            double overlay = 1 - bgOpacity;
+            html.append("background-image:linear-gradient(rgba(255,255,255,").append(fmt(overlay))
+                    .append("),rgba(255,255,255,").append(fmt(overlay)).append(")),url('")
+                    .append(freeBgImage).append("');")
+                    .append("background-size:100% 100%,contain;background-position:center;")
+                    .append("background-repeat:no-repeat;");
+        }
         html.append("\">");
 
         // 渲染组件
@@ -212,6 +229,111 @@ public class FormatEngineImpl implements FormatEngine {
         // 水印/公章叠在内容之上；容器本身 position:relative，绝对定位以整张纸为基准
         html.append(overlays);
         html.append("</div></body></html>");
+        return html.toString();
+    }
+
+    /**
+     * 多标签排版的启用条件：模板 `labelsPerRow > 1`，且数据一次给了 `rows`（或 `items`）数组。
+     * 不满足时返回 null，单标签逐张打印的路径完全不变。
+     */
+    @SuppressWarnings("unchecked")
+    private List<Map<String, Object>> labelSheetRows(Map<String, Object> template, Map<String, Object> data) {
+        if (intOf(template.get("labelsPerRow"), 1) <= 1) {
+            return null;
+        }
+        Object raw = data.containsKey("rows") ? data.get("rows") : data.get("items");
+        if (!(raw instanceof List<?> list) || list.isEmpty()) {
+            return null;
+        }
+        List<Map<String, Object>> rows = new ArrayList<>();
+        for (Object item : list) {
+            if (item instanceof Map) {
+                rows.add((Map<String, Object>) item);
+            }
+        }
+        return rows.isEmpty() ? null : rows;
+    }
+
+    /**
+     * 一张纸排多个标签（标签纸/不干胶：每行 N 个，自动换行与分页）。
+     *
+     * <p>每个标签是一个 `position:relative` 的单元格，模板里的组件仍是相对标签的 mm 绝对坐标，
+     * 直接复用 {@link #renderComponent}；标签之间用 `labelGapX/Y` 控制间距。
+     * 每页能放 `每行数 × 可放行数`，超出自动分页。</p>
+     */
+    @SuppressWarnings("unchecked")
+    private String doRenderLabelSheet(Map<String, Object> template,
+                                      List<Map<String, Object>> rows,
+                                      PriceMask priceMask) {
+        String paperSize = str(template.get("paperSize"), "CUSTOM");
+        double[] paper = paperMm(paperSize);
+        double pageW = numOf(template.get("paperWidth"), numOf(template.get("pageWidth"), paper[0]));
+        double pageH = numOf(template.get("paperHeight"), numOf(template.get("pageHeight"), paper[1]));
+
+        Map<String, Object> margin = (Map<String, Object>) template.get("margin");
+        double mt = margin != null ? numOf(margin.get("top"), 0) : numOf(template.get("marginTop"), 0);
+        double mr = margin != null ? numOf(margin.get("right"), 0) : numOf(template.get("marginRight"), 0);
+        double mb = margin != null ? numOf(margin.get("bottom"), 0) : numOf(template.get("marginBottom"), 0);
+        double ml = margin != null ? numOf(margin.get("left"), 0) : numOf(template.get("marginLeft"), 0);
+
+        int perRow = Math.max(1, intOf(template.get("labelsPerRow"), 1));
+        double gapX = Math.max(0, numOf(template.get("labelGapX"), 2));
+        double gapY = Math.max(0, numOf(template.get("labelGapY"), 2));
+        double usableW = Math.max(1, pageW - ml - mr);
+        double usableH = Math.max(1, pageH - mt - mb);
+
+        double labelW = numOf(template.get("labelWidth"), 0);
+        if (labelW <= 0) {
+            labelW = Math.max(1, (usableW - gapX * (perRow - 1)) / perRow);
+        }
+        double labelH = numOf(template.get("labelHeight"), 0);
+        if (labelH <= 0) {
+            labelH = usableH;
+        }
+        int perCol = Math.max(1, (int) Math.floor((usableH + gapY) / Math.max(1, labelH + gapY)));
+        int perPage = perRow * perCol;
+        int totalPages = (rows.size() + perPage - 1) / perPage;
+
+        List<Map<String, Object>> components = (List<Map<String, Object>>)
+                template.getOrDefault("components", new ArrayList<>());
+
+        StringBuilder html = new StringBuilder();
+        html.append("<!DOCTYPE html><html><head><meta charset=\"utf-8\"><style>");
+        html.append("@page{size:").append(pageCssSize(paperSize, pageW, pageH)).append(";margin:0;}");
+        html.append("*{margin:0;padding:0;box-sizing:border-box;}");
+        html.append("body{font-family:'SimSun','Microsoft YaHei',sans-serif;font-size:12px;color:#000;background:#fff;");
+        html.append("-webkit-print-color-adjust:exact;print-color-adjust:exact;}");
+        html.append(".print-page{background:#fff;}");
+        html.append(".label-grid{font-size:0;line-height:0;}");
+        html.append(".label-cell{display:inline-block;vertical-align:top;position:relative;")
+                .append("overflow:hidden;line-height:normal;font-size:12px;}");
+        html.append("</style></head><body>");
+
+        for (int p = 0; p < totalPages; p++) {
+            html.append("<div class=\"print-page\" style=\"width:").append(fmt(pageW)).append("mm;");
+            html.append("height:").append(fmt(pageH)).append("mm;");
+            html.append("padding:").append(fmt(mt)).append("mm ").append(fmt(mr)).append("mm ")
+                    .append(fmt(mb)).append("mm ").append(fmt(ml)).append("mm;");
+            html.append("position:relative;overflow:hidden;");
+            if (p < totalPages - 1) {
+                html.append("page-break-after:always;");
+            }
+            html.append("\"><div class=\"label-grid\">");
+
+            int start = p * perPage;
+            int end = Math.min(start + perPage, rows.size());
+            for (int i = start; i < end; i++) {
+                html.append("<div class=\"label-cell\" style=\"width:").append(fmt(labelW)).append("mm;");
+                html.append("height:").append(fmt(labelH)).append("mm;");
+                html.append("margin:0 ").append(fmt(gapX)).append("mm ").append(fmt(gapY)).append("mm 0;\">");
+                for (Map<String, Object> comp : components) {
+                    html.append(renderComponent(comp, rows.get(i), priceMask));
+                }
+                html.append("</div>");
+            }
+            html.append("</div></div>");
+        }
+        html.append("</body></html>");
         return html.toString();
     }
 
@@ -452,6 +574,12 @@ public class FormatEngineImpl implements FormatEngine {
         double mb = margin != null ? numOf(margin.get("bottom"), 10) : numOf(template.get("marginBottom"), 10);
         double ml = margin != null ? numOf(margin.get("left"), 10) : numOf(template.get("marginLeft"), 10);
 
+        // 针式套打：整体毫米级偏移（与 v1 绝对坐标路径同一口径）
+        double offsetX = numOf(template.get("offsetX"), 0);
+        double offsetY = numOf(template.get("offsetY"), 0);
+        // 连续纸 / 小票：不按纸高切页，明细全部落在一页（高度随内容）
+        boolean noPaging = Boolean.TRUE.equals(template.get("noPaging"));
+
         Map<String, Object> headerCfg = (Map<String, Object>) sections.get("pageHeader");
         Map<String, Object> docCfg = (Map<String, Object>) sections.get("docHeader");
         Map<String, Object> itemsCfg = (Map<String, Object>) sections.get("items");
@@ -486,6 +614,10 @@ public class FormatEngineImpl implements FormatEngine {
             rowsPerPage = Math.max(1, Math.min(auto, 200));
         }
         boolean fillBlank = itemsCfg != null && Boolean.TRUE.equals(itemsCfg.get("fillBlankRows"));
+        if (noPaging) {
+            // 一页装下全部明细：不再按纸高估算
+            rowsPerPage = Math.max(allRows.size(), 1);
+        }
 
         List<List<Map<String, Object>>> pages = applyRowPaging(allRows, rowsPerPage, fillBlank);
         int totalPages = pages.size();
@@ -497,8 +629,11 @@ public class FormatEngineImpl implements FormatEngine {
         html.append("<!DOCTYPE html><html><head><meta charset=\"utf-8\"><style>");
         html.append("@page{size:").append(fmt(pageW)).append("mm ").append(fmt(pageH)).append("mm;margin:0;}");
         html.append("*{margin:0;padding:0;box-sizing:border-box;}");
-        html.append("body{font-family:'SimSun','宋体','Microsoft YaHei',sans-serif;font-size:12px;color:#000;background:#fff;}");
-        html.append(".print-page{background:#fff;font-size:12px;}");
+        html.append("body{font-family:'SimSun','宋体','Microsoft YaHei',sans-serif;font-size:12px;color:#000;background:#fff;");
+        // 辅助背景图（套打底图）需要浏览器打印背景，否则纸上只有文字
+        html.append("-webkit-print-color-adjust:exact;print-color-adjust:exact;}");
+        html.append(".print-page{background:#fff;font-size:12px;");
+        html.append("-webkit-print-color-adjust:exact;print-color-adjust:exact;}");
         html.append("table{border-collapse:collapse;}");
         html.append("td,th{font-size:12px;vertical-align:middle;word-break:break-all;}");
         html.append("thead{display:table-header-group;}");
@@ -508,10 +643,30 @@ public class FormatEngineImpl implements FormatEngine {
             boolean first = p == 0;
             boolean last = p == totalPages - 1;
             html.append("<div class=\"print-page\" style=\"width:").append(fmt(pageW)).append("mm;");
-            html.append("height:").append(fmt(pageH)).append("mm;");
+            if (noPaging) {
+                // 连续纸：高度随内容，不裁剪超出部分
+                html.append("min-height:").append(fmt(pageH)).append("mm;height:auto;");
+            } else {
+                html.append("height:").append(fmt(pageH)).append("mm;");
+            }
             html.append("padding:").append(fmt(mt)).append("mm ").append(fmt(mr)).append("mm ")
                     .append(fmt(mb)).append("mm ").append(fmt(ml)).append("mm;");
-            html.append("position:relative;overflow:hidden;");
+            html.append(noPaging ? "position:relative;" : "position:relative;overflow:hidden;");
+            if (offsetX != 0 || offsetY != 0) {
+                html.append("left:").append(fmt(offsetX)).append("mm;");
+                html.append("top:").append(fmt(offsetY)).append("mm;");
+            }
+            // 辅助背景图：白色蒙层 + 底图，用 background-image 而不是叠加层，避免盖住内容
+            String bgImage = safeBackgroundUrl(str(template.get("backgroundImage"), ""));
+            if (!bgImage.isBlank()) {
+                double bgOpacity = Math.max(0.05, Math.min(numOf(template.get("backgroundOpacity"), 0.25), 1));
+                double overlay = 1 - bgOpacity;
+                html.append("background-image:linear-gradient(rgba(255,255,255,").append(fmt(overlay))
+                        .append("),rgba(255,255,255,").append(fmt(overlay)).append(")),url('")
+                        .append(bgImage).append("');")
+                        .append("background-size:100% 100%,contain;background-position:center;")
+                        .append("background-repeat:no-repeat;");
+            }
             if (!last) {
                 html.append("page-break-after:always;");
             }
@@ -1059,6 +1214,25 @@ public class FormatEngineImpl implements FormatEngine {
             sb.append(RMB_DIGITS[d]).append(RMB_SUB[pos % 4]).append(RMB_SEC[pos / 4]);
         }
         return sb.toString();
+    }
+
+    /**
+     * 背景图只接受 http(s) / data:image / 站内绝对路径，并转义 CSS 危险字符。
+     * 背景图地址来自模板编辑输入，直接拼进 style 会造成 CSS 注入。
+     */
+    private String safeBackgroundUrl(String raw) {
+        String url = raw == null ? "" : raw.trim();
+        if (url.isEmpty()) {
+            return "";
+        }
+        boolean allowed = url.startsWith("http://") || url.startsWith("https://")
+                || url.startsWith("data:image/") || url.startsWith("/");
+        if (!allowed) {
+            return "";
+        }
+        return url.replace("\\", "%5C").replace("'", "%27")
+                .replace("(", "%28").replace(")", "%29")
+                .replace("\"", "%22").replace("\n", "").replace("\r", "");
     }
 
     /** 千分位 + 固定小数位（合计数值走这里，保证 84.00 不会退化成 84） */

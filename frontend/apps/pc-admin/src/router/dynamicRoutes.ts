@@ -134,6 +134,8 @@ const componentMap: Record<string, () => Promise<any>> = {
   'printing/template/index': () => import('@/views/printing/template/index.vue'),
   'printing/chain/index': () => import('@/views/printing/chain/index.vue'),
   'printing/client/index': () => import('@/views/printing/client/index.vue'),
+  'printing/printer-group': () => import('@/views/printing/printer-group/index.vue'),
+  'printing/printer-group/index': () => import('@/views/printing/printer-group/index.vue'),
   'printing/task/index': () => import('@/views/printing/task/index.vue'),
   'printing/designer/index': () => import('@/views/printing/designer/index.vue'),
   'printing/audit/index': () => import('@/views/printing/audit/index.vue'),

@@ -7,6 +7,7 @@ import PrinterService from './services/printer'
 import WebSocketService from './services/websocket'
 import TaskService from './services/task'
 import AuthService from './services/auth'
+import TaskPoller from './services/taskPoller'
 
 ElectronLog.initialize()
 
@@ -94,6 +95,9 @@ function setupServices(): void {
   if (savedUrl) {
     WebSocketService.connect()
   }
+
+  // 离线兜底：WS 断开期间用 REST 轮询补拉任务（WS 在线时自动跳过）
+  TaskPoller.start()
 }
 
 function setupIpcHandlers(): void {

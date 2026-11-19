@@ -38,16 +38,27 @@ public class GenericPrintDataProvider implements PrintDataProvider {
     private final BaseMapper<?> itemMapper;
     /** 明细表里指向主表的**列名**（snake_case，如 stock_in_id）；没有明细的单据传 null */
     private final String itemFkColumn;
+    /** 明细排序用的列名；多数单据是 line_no，个别单据（合同条款）用 sort_order */
+    private final String itemOrderColumn;
     private final ObjectMapper objectMapper;
 
     public GenericPrintDataProvider(String pageCode,
                                     BaseMapper<?> docMapper,
                                     BaseMapper<?> itemMapper, String itemFkColumn,
                                     ObjectMapper objectMapper) {
+        this(pageCode, docMapper, itemMapper, itemFkColumn, "line_no", objectMapper);
+    }
+
+    public GenericPrintDataProvider(String pageCode,
+                                    BaseMapper<?> docMapper,
+                                    BaseMapper<?> itemMapper, String itemFkColumn,
+                                    String itemOrderColumn,
+                                    ObjectMapper objectMapper) {
         this.pageCode = pageCode;
         this.docMapper = docMapper;
         this.itemMapper = itemMapper;
         this.itemFkColumn = itemFkColumn;
+        this.itemOrderColumn = itemOrderColumn;
         this.objectMapper = objectMapper;
     }
 
@@ -76,7 +87,9 @@ public class GenericPrintDataProvider implements PrintDataProvider {
         if (itemMapper != null && itemFkColumn != null && !itemFkColumn.isBlank()) {
             QueryWrapper<Object> query = new QueryWrapper<>();
             query.eq(itemFkColumn, documentId);
-            query.orderByAsc("line_no");
+            if (itemOrderColumn != null && !itemOrderColumn.isBlank()) {
+                query.orderByAsc(itemOrderColumn);
+            }
             List<Object> items = ((BaseMapper<Object>) itemMapper).selectList(query);
             int fallbackLineNo = 1;
             for (Object item : items) {

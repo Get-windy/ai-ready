@@ -193,6 +193,7 @@
               <template #action="{ record }">
                 <a-space :size="4">
                   <PrintButton
+                    page-code="expense-reimbursement"
                     :record="record"
                     :business-id="record.id"
                     business-type="expense_reimbursement"

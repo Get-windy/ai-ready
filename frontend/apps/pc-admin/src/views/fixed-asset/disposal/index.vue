@@ -265,6 +265,7 @@
                 </a-button>
               </a-tooltip>
               <PrintButton
+                page-code="fixed-asset-disposal"
                 template-type="disposal"
                 :business-id="record.id"
                 business-type="fixed_asset_disposal"

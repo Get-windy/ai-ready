@@ -3086,7 +3086,8 @@
       "docTitle": "销售合同",
       "docNoField": "contractNo",
       "pageCodes": [
-        "crm/contract"
+        "crm/contract",
+        "crm-contract-doc"
       ],
       "fields": [
         {
@@ -3123,7 +3124,7 @@
         },
         {
           "label": "签订人",
-          "field": "signPerson"
+          "field": "contactName"
         },
         {
           "label": "备注",
@@ -3233,7 +3234,7 @@
               {
                 "type": "field",
                 "label": "签订人",
-                "field": "signPerson",
+                "field": "contactName",
                 "span": 4
               },
               {
@@ -3261,6 +3262,35 @@
                   "textAlign": "right",
                   "fontSize": "10px"
                 }
+              }
+            ]
+          },
+          "items": {
+            "field": "items",
+            "repeatHeader": true,
+            "rowHeight": 10,
+            "showTotal": false,
+            "columns": [
+              {
+                "header": "条款编号",
+                "field": "clauseNo",
+                "width": "8%",
+                "align": "center"
+              },
+              {
+                "header": "条款标题",
+                "field": "clauseTitle",
+                "width": "22%"
+              },
+              {
+                "header": "条款内容",
+                "field": "clauseContent",
+                "width": "60%"
+              },
+              {
+                "header": "备注",
+                "field": "remark",
+                "width": "10%"
               }
             ]
           }
@@ -3852,32 +3882,41 @@
       "docTitle": "费用申请单",
       "docNoField": "applicationNo",
       "pageCodes": [
-        "erp/expense/application"
+        "erp/expense/application",
+        "expense-application"
       ],
       "fields": [
         {
           "label": "申请人",
-          "field": "applicant"
+          "field": "applicantName"
         },
         {
-          "label": "所属部门",
+          "label": "部门",
           "field": "departmentName"
         },
         {
           "label": "费用类型",
-          "field": "expenseType"
+          "field": "expenseTypeDesc"
         },
         {
           "label": "申请金额",
-          "field": "amount"
+          "field": "totalAmount"
         },
         {
           "label": "申请日期",
-          "field": "applicationDate"
+          "field": "applyDate"
         },
         {
-          "label": "预计使用日期",
-          "field": "expectedDate"
+          "label": "预计完成日期",
+          "field": "expectedCompletionDate"
+        },
+        {
+          "label": "用途",
+          "field": "purpose"
+        },
+        {
+          "label": "说明",
+          "field": "description"
         },
         {
           "label": "备注",
@@ -3925,7 +3964,7 @@
               {
                 "type": "field",
                 "label": "单据编号",
-                "field": "applicationNo",
+                "field": "applicationCode",
                 "style": {
                   "textAlign": "center",
                   "fontSize": "11px"
@@ -3939,37 +3978,49 @@
               {
                 "type": "field",
                 "label": "申请人",
-                "field": "applicant",
+                "field": "applicantName",
                 "span": 4
               },
               {
                 "type": "field",
-                "label": "所属部门",
+                "label": "部门",
                 "field": "departmentName",
                 "span": 4
               },
               {
                 "type": "field",
                 "label": "费用类型",
-                "field": "expenseType",
+                "field": "expenseTypeDesc",
                 "span": 4
               },
               {
                 "type": "field",
                 "label": "申请金额",
-                "field": "amount",
+                "field": "totalAmount",
                 "span": 4
               },
               {
                 "type": "field",
                 "label": "申请日期",
-                "field": "applicationDate",
+                "field": "applyDate",
                 "span": 4
               },
               {
                 "type": "field",
-                "label": "预计使用日期",
-                "field": "expectedDate",
+                "label": "预计完成日期",
+                "field": "expectedCompletionDate",
+                "span": 4
+              },
+              {
+                "type": "field",
+                "label": "用途",
+                "field": "purpose",
+                "span": 4
+              },
+              {
+                "type": "field",
+                "label": "说明",
+                "field": "description",
                 "span": 4
               },
               {
@@ -3999,6 +4050,64 @@
                 }
               }
             ]
+          },
+          "items": {
+            "field": "items",
+            "repeatHeader": true,
+            "rowHeight": 8,
+            "showTotal": true,
+            "totalLabel": "合计",
+            "columns": [
+              {
+                "header": "费用项目",
+                "field": "itemName",
+                "width": "18%"
+              },
+              {
+                "header": "费用日期",
+                "field": "expenseDate",
+                "width": "12%"
+              },
+              {
+                "header": "数量",
+                "field": "quantity",
+                "width": "8%",
+                "align": "right",
+                "digits": 2
+              },
+              {
+                "header": "单价",
+                "field": "unitPrice",
+                "width": "12%",
+                "align": "right",
+                "digits": 2
+              },
+              {
+                "header": "金额",
+                "field": "amount",
+                "width": "14%",
+                "align": "right",
+                "digits": 2,
+                "agg": "sum"
+              },
+              {
+                "header": "含税金额",
+                "field": "totalAmountWithTax",
+                "width": "14%",
+                "align": "right",
+                "digits": 2
+              },
+              {
+                "header": "发票号",
+                "field": "invoiceNumber",
+                "width": "12%"
+              },
+              {
+                "header": "说明",
+                "field": "description",
+                "width": "10%"
+              }
+            ]
           }
         }
       },
@@ -4024,28 +4133,41 @@
       "docTitle": "费用报销单",
       "docNoField": "reimbursementNo",
       "pageCodes": [
-        "erp/expense/reimbursement"
+        "erp/expense/reimbursement",
+        "expense-reimbursement"
       ],
       "fields": [
         {
-          "label": "报销人",
-          "field": "applicant"
+          "label": "申请人",
+          "field": "applicantName"
         },
         {
-          "label": "所属部门",
+          "label": "部门",
           "field": "departmentName"
+        },
+        {
+          "label": "报销类型",
+          "field": "reimbursementType"
         },
         {
           "label": "报销金额",
           "field": "amount"
         },
         {
-          "label": "报销日期",
-          "field": "reimbursementDate"
+          "label": "申请日期",
+          "field": "applyDate"
         },
         {
-          "label": "关联申请单",
-          "field": "applicationNo"
+          "label": "支付方式",
+          "field": "paymentMethod"
+        },
+        {
+          "label": "开户行",
+          "field": "bankName"
+        },
+        {
+          "label": "收款账号",
+          "field": "bankAccount"
         },
         {
           "label": "备注",
@@ -4093,7 +4215,7 @@
               {
                 "type": "field",
                 "label": "单据编号",
-                "field": "reimbursementNo",
+                "field": "voucherNo",
                 "style": {
                   "textAlign": "center",
                   "fontSize": "11px"
@@ -4106,14 +4228,20 @@
             "items": [
               {
                 "type": "field",
-                "label": "报销人",
-                "field": "applicant",
+                "label": "申请人",
+                "field": "applicantName",
                 "span": 4
               },
               {
                 "type": "field",
-                "label": "所属部门",
+                "label": "部门",
                 "field": "departmentName",
+                "span": 4
+              },
+              {
+                "type": "field",
+                "label": "报销类型",
+                "field": "reimbursementType",
                 "span": 4
               },
               {
@@ -4124,14 +4252,26 @@
               },
               {
                 "type": "field",
-                "label": "报销日期",
-                "field": "reimbursementDate",
+                "label": "申请日期",
+                "field": "applyDate",
                 "span": 4
               },
               {
                 "type": "field",
-                "label": "关联申请单",
-                "field": "applicationNo",
+                "label": "支付方式",
+                "field": "paymentMethod",
+                "span": 4
+              },
+              {
+                "type": "field",
+                "label": "开户行",
+                "field": "bankName",
+                "span": 4
+              },
+              {
+                "type": "field",
+                "label": "收款账号",
+                "field": "bankAccount",
                 "span": 4
               },
               {
@@ -4159,6 +4299,64 @@
                   "textAlign": "right",
                   "fontSize": "10px"
                 }
+              }
+            ]
+          },
+          "items": {
+            "field": "items",
+            "repeatHeader": true,
+            "rowHeight": 8,
+            "showTotal": true,
+            "totalLabel": "合计",
+            "columns": [
+              {
+                "header": "费用项目",
+                "field": "itemName",
+                "width": "18%"
+              },
+              {
+                "header": "费用日期",
+                "field": "expenseDate",
+                "width": "12%"
+              },
+              {
+                "header": "数量",
+                "field": "quantity",
+                "width": "8%",
+                "align": "right",
+                "digits": 2
+              },
+              {
+                "header": "单价",
+                "field": "unitPrice",
+                "width": "12%",
+                "align": "right",
+                "digits": 2
+              },
+              {
+                "header": "金额",
+                "field": "amount",
+                "width": "14%",
+                "align": "right",
+                "digits": 2,
+                "agg": "sum"
+              },
+              {
+                "header": "含税金额",
+                "field": "totalAmountWithTax",
+                "width": "14%",
+                "align": "right",
+                "digits": 2
+              },
+              {
+                "header": "发票号",
+                "field": "invoiceNumber",
+                "width": "12%"
+              },
+              {
+                "header": "说明",
+                "field": "description",
+                "width": "10%"
               }
             ]
           }
@@ -4517,7 +4715,8 @@
       "pageCodes": [
         "finance/voucher/detail",
         "finance/voucher/VoucherDetail",
-        "erp/finance/voucher/detail"
+        "erp/finance/voucher/detail",
+        "finance-voucher"
       ],
       "fields": [
         {
@@ -4538,11 +4737,11 @@
         },
         {
           "label": "审核人",
-          "field": "auditedBy"
+          "field": "auditBy"
         },
         {
           "label": "过账人",
-          "field": "postedBy"
+          "field": "postBy"
         },
         {
           "label": "摘要",
@@ -4659,13 +4858,13 @@
               {
                 "type": "field",
                 "label": "审核人",
-                "field": "auditedBy",
+                "field": "auditBy",
                 "span": 4
               },
               {
                 "type": "field",
                 "label": "过账人",
-                "field": "postedBy",
+                "field": "postBy",
                 "span": 4
               },
               {
@@ -4677,7 +4876,7 @@
             ]
           },
           "items": {
-            "field": "entries",
+            "field": "items",
             "repeatHeader": true,
             "rowHeight": 8,
             "showTotal": true,
@@ -6177,7 +6376,8 @@
         "fixed-asset/asset",
         "fixed-asset/asset/detail",
         "erp/fixed-asset/asset",
-        "erp/fixed-asset/asset/detail"
+        "erp/fixed-asset/asset/detail",
+        "fixed-asset-doc"
       ],
       "fields": [
         {
@@ -6202,7 +6402,7 @@
         },
         {
           "label": "使用人",
-          "field": "userName"
+          "field": "custodianName"
         },
         {
           "label": "存放地点",
@@ -6222,7 +6422,7 @@
         },
         {
           "label": "启用日期",
-          "field": "startDate"
+          "field": "purchaseDate"
         },
         {
           "label": "使用年限",
@@ -6230,7 +6430,7 @@
         },
         {
           "label": "状态",
-          "field": "statusLabel"
+          "field": "status"
         },
         {
           "label": "备注",
@@ -6322,7 +6522,7 @@
               {
                 "type": "field",
                 "label": "使用人",
-                "field": "userName",
+                "field": "custodianName",
                 "span": 4
               },
               {
@@ -6352,7 +6552,7 @@
               {
                 "type": "field",
                 "label": "启用日期",
-                "field": "startDate",
+                "field": "purchaseDate",
                 "span": 4
               },
               {
@@ -6364,7 +6564,7 @@
               {
                 "type": "field",
                 "label": "状态",
-                "field": "statusLabel",
+                "field": "status",
                 "span": 4
               },
               {
@@ -6406,7 +6606,8 @@
       "docNoField": "disposalNo",
       "pageCodes": [
         "fixed-asset/disposal",
-        "erp/fixed-asset/disposal"
+        "erp/fixed-asset/disposal",
+        "fixed-asset-disposal"
       ],
       "fields": [
         {
@@ -6423,7 +6624,7 @@
         },
         {
           "label": "处置方式",
-          "field": "disposalMethod"
+          "field": "disposalType"
         },
         {
           "label": "处置日期",
@@ -6434,20 +6635,20 @@
           "field": "disposalAmount"
         },
         {
-          "label": "残值收入",
-          "field": "residualIncome"
-        },
-        {
-          "label": "处置费用",
-          "field": "disposalExpense"
+          "label": "账面净值",
+          "field": "netValue"
         },
         {
           "label": "处置损益",
-          "field": "profitLoss"
+          "field": "gainLoss"
         },
         {
-          "label": "经办人",
-          "field": "handler"
+          "label": "处置原因",
+          "field": "reason"
+        },
+        {
+          "label": "审批意见",
+          "field": "approvalComment"
         },
         {
           "label": "备注",
@@ -6527,7 +6728,7 @@
               {
                 "type": "field",
                 "label": "处置方式",
-                "field": "disposalMethod",
+                "field": "disposalType",
                 "span": 4
               },
               {
@@ -6544,26 +6745,26 @@
               },
               {
                 "type": "field",
-                "label": "残值收入",
-                "field": "residualIncome",
-                "span": 4
-              },
-              {
-                "type": "field",
-                "label": "处置费用",
-                "field": "disposalExpense",
+                "label": "账面净值",
+                "field": "netValue",
                 "span": 4
               },
               {
                 "type": "field",
                 "label": "处置损益",
-                "field": "profitLoss",
+                "field": "gainLoss",
                 "span": 4
               },
               {
                 "type": "field",
-                "label": "经办人",
-                "field": "handler",
+                "label": "处置原因",
+                "field": "reason",
+                "span": 4
+              },
+              {
+                "type": "field",
+                "label": "审批意见",
+                "field": "approvalComment",
                 "span": 4
               },
               {
@@ -6605,7 +6806,8 @@
       "docNoField": "transferNo",
       "pageCodes": [
         "fixed-asset/transfer",
-        "erp/fixed-asset/transfer"
+        "erp/fixed-asset/transfer",
+        "fixed-asset-transfer"
       ],
       "fields": [
         {
@@ -6622,23 +6824,31 @@
         },
         {
           "label": "调出部门",
-          "field": "fromDepartment"
+          "field": "fromDepartmentName"
         },
         {
           "label": "调入部门",
-          "field": "toDepartment"
+          "field": "toDepartmentName"
+        },
+        {
+          "label": "调出保管人",
+          "field": "fromCustodianName"
+        },
+        {
+          "label": "调入保管人",
+          "field": "toCustodianName"
         },
         {
           "label": "调拨日期",
           "field": "transferDate"
         },
         {
-          "label": "调拨原因",
+          "label": "原因",
           "field": "reason"
         },
         {
-          "label": "经办人",
-          "field": "handler"
+          "label": "审批意见",
+          "field": "approvalComment"
         },
         {
           "label": "备注",
@@ -6718,13 +6928,25 @@
               {
                 "type": "field",
                 "label": "调出部门",
-                "field": "fromDepartment",
+                "field": "fromDepartmentName",
                 "span": 4
               },
               {
                 "type": "field",
                 "label": "调入部门",
-                "field": "toDepartment",
+                "field": "toDepartmentName",
+                "span": 4
+              },
+              {
+                "type": "field",
+                "label": "调出保管人",
+                "field": "fromCustodianName",
+                "span": 4
+              },
+              {
+                "type": "field",
+                "label": "调入保管人",
+                "field": "toCustodianName",
                 "span": 4
               },
               {
@@ -6735,14 +6957,14 @@
               },
               {
                 "type": "field",
-                "label": "调拨原因",
+                "label": "原因",
                 "field": "reason",
                 "span": 4
               },
               {
                 "type": "field",
-                "label": "经办人",
-                "field": "handler",
+                "label": "审批意见",
+                "field": "approvalComment",
                 "span": 4
               },
               {
@@ -6784,20 +7006,45 @@
       "docNoField": "inventoryNo",
       "pageCodes": [
         "fixed-asset/inventory",
-        "erp/fixed-asset/inventory"
+        "erp/fixed-asset/inventory",
+        "fixed-asset-inventory"
       ],
       "fields": [
+        {
+          "label": "盘点单号",
+          "field": "inventoryNo"
+        },
         {
           "label": "盘点日期",
           "field": "inventoryDate"
         },
         {
-          "label": "盘点部门",
+          "label": "部门",
           "field": "departmentName"
         },
         {
-          "label": "盘点人",
-          "field": "handler"
+          "label": "资产编码",
+          "field": "assetCode"
+        },
+        {
+          "label": "资产名称",
+          "field": "assetName"
+        },
+        {
+          "label": "账面位置",
+          "field": "expectedLocation"
+        },
+        {
+          "label": "实际位置",
+          "field": "actualLocation"
+        },
+        {
+          "label": "盘点结果",
+          "field": "checkResult"
+        },
+        {
+          "label": "实际保管人",
+          "field": "actualCustodian"
         },
         {
           "label": "备注",
@@ -6884,20 +7131,56 @@
             "items": [
               {
                 "type": "field",
+                "label": "盘点单号",
+                "field": "inventoryNo",
+                "span": 4
+              },
+              {
+                "type": "field",
                 "label": "盘点日期",
                 "field": "inventoryDate",
                 "span": 4
               },
               {
                 "type": "field",
-                "label": "盘点部门",
+                "label": "部门",
                 "field": "departmentName",
                 "span": 4
               },
               {
                 "type": "field",
-                "label": "盘点人",
-                "field": "handler",
+                "label": "资产编码",
+                "field": "assetCode",
+                "span": 4
+              },
+              {
+                "type": "field",
+                "label": "资产名称",
+                "field": "assetName",
+                "span": 4
+              },
+              {
+                "type": "field",
+                "label": "账面位置",
+                "field": "expectedLocation",
+                "span": 4
+              },
+              {
+                "type": "field",
+                "label": "实际位置",
+                "field": "actualLocation",
+                "span": 4
+              },
+              {
+                "type": "field",
+                "label": "盘点结果",
+                "field": "checkResult",
+                "span": 4
+              },
+              {
+                "type": "field",
+                "label": "实际保管人",
+                "field": "actualCustodian",
                 "span": 4
               },
               {
@@ -7627,7 +7910,8 @@
       "docNoField": "purchaseNo",
       "pageCodes": [
         "fixed-asset/purchase",
-        "erp/fixed-asset/purchase"
+        "erp/fixed-asset/purchase",
+        "fixed-asset-purchase"
       ],
       "fields": [
         {
@@ -7639,11 +7923,11 @@
           "field": "assetName"
         },
         {
-          "label": "规格型号",
+          "label": "规格",
           "field": "specification"
         },
         {
-          "label": "分类",
+          "label": "资产分类",
           "field": "categoryName"
         },
         {
@@ -7651,7 +7935,7 @@
           "field": "quantity"
         },
         {
-          "label": "预估金额",
+          "label": "预计金额",
           "field": "estimatedAmount"
         },
         {
@@ -7671,12 +7955,12 @@
           "field": "supplierName"
         },
         {
-          "label": "预计交付日",
-          "field": "expectedDate"
+          "label": "预计到货日期",
+          "field": "expectedDeliveryDate"
         },
         {
           "label": "购置原因",
-          "field": "reason"
+          "field": "purchaseReason"
         },
         {
           "label": "备注",
@@ -7790,13 +8074,13 @@
               },
               {
                 "type": "field",
-                "label": "规格型号",
+                "label": "规格",
                 "field": "specification",
                 "span": 4
               },
               {
                 "type": "field",
-                "label": "分类",
+                "label": "资产分类",
                 "field": "categoryName",
                 "span": 4
               },
@@ -7808,7 +8092,7 @@
               },
               {
                 "type": "field",
-                "label": "预估金额",
+                "label": "预计金额",
                 "field": "estimatedAmount",
                 "span": 4
               },
@@ -7838,14 +8122,14 @@
               },
               {
                 "type": "field",
-                "label": "预计交付日",
-                "field": "expectedDate",
+                "label": "预计到货日期",
+                "field": "expectedDeliveryDate",
                 "span": 4
               },
               {
                 "type": "field",
                 "label": "购置原因",
-                "field": "reason",
+                "field": "purchaseReason",
                 "span": 4
               },
               {
@@ -9946,6 +10230,600 @@
               {
                 "type": "label",
                 "content": "制单人：__________　审核人：__________　签收：__________",
+                "style": {
+                  "fontSize": "11px"
+                }
+              },
+              {
+                "type": "pageNumber",
+                "format": "第{0}页 / 共{1}页",
+                "style": {
+                  "textAlign": "right",
+                  "fontSize": "10px"
+                }
+              }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "specId": "finance_receipt_49",
+      "name": "收款单_默认模板",
+      "businessType": "finance_receipt",
+      "docTitle": "收款单",
+      "docNoField": "receiptNo",
+      "pageCodes": [
+        "finance-receipt",
+        "finance/receipt-doc",
+        "erp/finance/receipt-doc"
+      ],
+      "fields": [
+        {
+          "label": "收款日期",
+          "field": "receiptDate"
+        },
+        {
+          "label": "客户",
+          "field": "customerName"
+        },
+        {
+          "label": "收款方式",
+          "field": "paymentMethod"
+        },
+        {
+          "label": "收款金额",
+          "field": "receiptAmount"
+        },
+        {
+          "label": "已核销金额",
+          "field": "verifiedAmount"
+        },
+        {
+          "label": "待核销金额",
+          "field": "pendingAmount"
+        },
+        {
+          "label": "上期应收",
+          "field": "prevReceivable"
+        },
+        {
+          "label": "应收余额",
+          "field": "receivableBalance"
+        },
+        {
+          "label": "预收余额",
+          "field": "prepaidBalance"
+        },
+        {
+          "label": "业务员",
+          "field": "salesPersonName"
+        },
+        {
+          "label": "部门",
+          "field": "departmentName"
+        },
+        {
+          "label": "备注",
+          "field": "remark"
+        }
+      ],
+      "columns": [],
+      "tableDataSource": null,
+      "listColumns": [
+        {
+          "header": "源单号",
+          "field": "orderNo",
+          "width": 15
+        },
+        {
+          "header": "发票号",
+          "field": "invoiceNo",
+          "width": 15
+        },
+        {
+          "header": "源单金额",
+          "field": "orderAmount",
+          "width": 15
+        },
+        {
+          "header": "本次核销",
+          "field": "verifyAmount",
+          "width": 15
+        },
+        {
+          "header": "待核销金额",
+          "field": "pendingAmount",
+          "width": 15
+        },
+        {
+          "header": "结算单位",
+          "field": "settleUnit",
+          "width": 15
+        },
+        {
+          "header": "备注",
+          "field": "remark",
+          "width": 15
+        }
+      ],
+      "totalFields": [],
+      "templateJson": {
+        "version": 2,
+        "paperSize": "A4",
+        "freeLayout": false,
+        "paperWidth": 210,
+        "paperHeight": 297,
+        "margin": {
+          "top": 10,
+          "right": 10,
+          "bottom": 10,
+          "left": 10
+        },
+        "sections": {
+          "pageHeader": {
+            "repeat": true,
+            "height": 26,
+            "items": [
+              {
+                "type": "label",
+                "content": "{{companyName}}",
+                "style": {
+                  "textAlign": "center",
+                  "fontSize": "12px"
+                }
+              },
+              {
+                "type": "label",
+                "content": "收款单",
+                "style": {
+                  "textAlign": "center",
+                  "fontSize": "18px",
+                  "fontWeight": "bold"
+                }
+              },
+              {
+                "type": "field",
+                "label": "单据编号",
+                "field": "receiptNo",
+                "style": {
+                  "textAlign": "center",
+                  "fontSize": "11px"
+                }
+              }
+            ]
+          },
+          "docHeader": {
+            "columns": 12,
+            "items": [
+              {
+                "type": "field",
+                "label": "收款日期",
+                "field": "receiptDate",
+                "span": 4
+              },
+              {
+                "type": "field",
+                "label": "客户",
+                "field": "customerName",
+                "span": 4
+              },
+              {
+                "type": "field",
+                "label": "收款方式",
+                "field": "paymentMethod",
+                "span": 4
+              },
+              {
+                "type": "field",
+                "label": "收款金额",
+                "field": "receiptAmount",
+                "span": 4
+              },
+              {
+                "type": "field",
+                "label": "已核销金额",
+                "field": "verifiedAmount",
+                "span": 4
+              },
+              {
+                "type": "field",
+                "label": "待核销金额",
+                "field": "pendingAmount",
+                "span": 4
+              },
+              {
+                "type": "field",
+                "label": "上期应收",
+                "field": "prevReceivable",
+                "span": 4
+              },
+              {
+                "type": "field",
+                "label": "应收余额",
+                "field": "receivableBalance",
+                "span": 4
+              },
+              {
+                "type": "field",
+                "label": "预收余额",
+                "field": "prepaidBalance",
+                "span": 4
+              },
+              {
+                "type": "field",
+                "label": "业务员",
+                "field": "salesPersonName",
+                "span": 4
+              },
+              {
+                "type": "field",
+                "label": "部门",
+                "field": "departmentName",
+                "span": 4
+              },
+              {
+                "type": "field",
+                "label": "备注",
+                "field": "remark",
+                "span": 4
+              }
+            ]
+          },
+          "items": {
+            "field": "items",
+            "repeatHeader": true,
+            "rowHeight": 8,
+            "showTotal": true,
+            "totalLabel": "合计",
+            "columns": [
+              {
+                "header": "源单号",
+                "field": "orderNo",
+                "width": "20%"
+              },
+              {
+                "header": "发票号",
+                "field": "invoiceNo",
+                "width": "18%"
+              },
+              {
+                "header": "源单金额",
+                "field": "orderAmount",
+                "width": "15%",
+                "align": "right",
+                "digits": 2
+              },
+              {
+                "header": "本次核销",
+                "field": "verifyAmount",
+                "width": "15%",
+                "align": "right",
+                "digits": 2,
+                "agg": "sum"
+              },
+              {
+                "header": "待核销金额",
+                "field": "pendingAmount",
+                "width": "15%",
+                "align": "right",
+                "digits": 2
+              },
+              {
+                "header": "结算单位",
+                "field": "settleUnit",
+                "width": "10%"
+              },
+              {
+                "header": "备注",
+                "field": "remark",
+                "width": "7%"
+              }
+            ]
+          },
+          "pageFooter": {
+            "repeat": true,
+            "items": [
+              {
+                "type": "label",
+                "content": "制单人：__________　审核人：__________　客户签收：__________",
+                "style": {
+                  "fontSize": "11px"
+                }
+              },
+              {
+                "type": "pageNumber",
+                "format": "第{0}页 / 共{1}页",
+                "style": {
+                  "textAlign": "right",
+                  "fontSize": "10px"
+                }
+              }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "specId": "finance_payment_50",
+      "name": "付款单_默认模板",
+      "businessType": "finance_payment",
+      "docTitle": "付款单",
+      "docNoField": "paymentNo",
+      "pageCodes": [
+        "finance-payment",
+        "finance/payment-doc",
+        "erp/finance/payment-doc"
+      ],
+      "fields": [
+        {
+          "label": "付款日期",
+          "field": "paymentDate"
+        },
+        {
+          "label": "供应商",
+          "field": "supplierName"
+        },
+        {
+          "label": "付款方式",
+          "field": "paymentMethod"
+        },
+        {
+          "label": "付款金额",
+          "field": "paymentAmount"
+        },
+        {
+          "label": "已核销金额",
+          "field": "verifiedAmount"
+        },
+        {
+          "label": "待核销金额",
+          "field": "pendingAmount"
+        },
+        {
+          "label": "上期应付",
+          "field": "prevPayable"
+        },
+        {
+          "label": "应付余额",
+          "field": "payableBalance"
+        },
+        {
+          "label": "预付余额",
+          "field": "prepaidBalance"
+        },
+        {
+          "label": "采购员",
+          "field": "purchaserName"
+        },
+        {
+          "label": "部门",
+          "field": "departmentName"
+        },
+        {
+          "label": "备注",
+          "field": "remark"
+        }
+      ],
+      "columns": [],
+      "tableDataSource": null,
+      "listColumns": [
+        {
+          "header": "源单号",
+          "field": "orderNo",
+          "width": 15
+        },
+        {
+          "header": "发票号",
+          "field": "invoiceNo",
+          "width": 15
+        },
+        {
+          "header": "源单金额",
+          "field": "orderAmount",
+          "width": 15
+        },
+        {
+          "header": "本次核销",
+          "field": "verifyAmount",
+          "width": 15
+        },
+        {
+          "header": "待核销金额",
+          "field": "pendingAmount",
+          "width": 15
+        },
+        {
+          "header": "结算单位",
+          "field": "settleUnit",
+          "width": 15
+        },
+        {
+          "header": "备注",
+          "field": "remark",
+          "width": 15
+        }
+      ],
+      "totalFields": [],
+      "templateJson": {
+        "version": 2,
+        "paperSize": "A4",
+        "freeLayout": false,
+        "paperWidth": 210,
+        "paperHeight": 297,
+        "margin": {
+          "top": 10,
+          "right": 10,
+          "bottom": 10,
+          "left": 10
+        },
+        "sections": {
+          "pageHeader": {
+            "repeat": true,
+            "height": 26,
+            "items": [
+              {
+                "type": "label",
+                "content": "{{companyName}}",
+                "style": {
+                  "textAlign": "center",
+                  "fontSize": "12px"
+                }
+              },
+              {
+                "type": "label",
+                "content": "付款单",
+                "style": {
+                  "textAlign": "center",
+                  "fontSize": "18px",
+                  "fontWeight": "bold"
+                }
+              },
+              {
+                "type": "field",
+                "label": "单据编号",
+                "field": "paymentNo",
+                "style": {
+                  "textAlign": "center",
+                  "fontSize": "11px"
+                }
+              }
+            ]
+          },
+          "docHeader": {
+            "columns": 12,
+            "items": [
+              {
+                "type": "field",
+                "label": "付款日期",
+                "field": "paymentDate",
+                "span": 4
+              },
+              {
+                "type": "field",
+                "label": "供应商",
+                "field": "supplierName",
+                "span": 4
+              },
+              {
+                "type": "field",
+                "label": "付款方式",
+                "field": "paymentMethod",
+                "span": 4
+              },
+              {
+                "type": "field",
+                "label": "付款金额",
+                "field": "paymentAmount",
+                "span": 4
+              },
+              {
+                "type": "field",
+                "label": "已核销金额",
+                "field": "verifiedAmount",
+                "span": 4
+              },
+              {
+                "type": "field",
+                "label": "待核销金额",
+                "field": "pendingAmount",
+                "span": 4
+              },
+              {
+                "type": "field",
+                "label": "上期应付",
+                "field": "prevPayable",
+                "span": 4
+              },
+              {
+                "type": "field",
+                "label": "应付余额",
+                "field": "payableBalance",
+                "span": 4
+              },
+              {
+                "type": "field",
+                "label": "预付余额",
+                "field": "prepaidBalance",
+                "span": 4
+              },
+              {
+                "type": "field",
+                "label": "采购员",
+                "field": "purchaserName",
+                "span": 4
+              },
+              {
+                "type": "field",
+                "label": "部门",
+                "field": "departmentName",
+                "span": 4
+              },
+              {
+                "type": "field",
+                "label": "备注",
+                "field": "remark",
+                "span": 4
+              }
+            ]
+          },
+          "items": {
+            "field": "items",
+            "repeatHeader": true,
+            "rowHeight": 8,
+            "showTotal": true,
+            "totalLabel": "合计",
+            "columns": [
+              {
+                "header": "源单号",
+                "field": "orderNo",
+                "width": "20%"
+              },
+              {
+                "header": "发票号",
+                "field": "invoiceNo",
+                "width": "18%"
+              },
+              {
+                "header": "源单金额",
+                "field": "orderAmount",
+                "width": "15%",
+                "align": "right",
+                "digits": 2
+              },
+              {
+                "header": "本次核销",
+                "field": "verifyAmount",
+                "width": "15%",
+                "align": "right",
+                "digits": 2,
+                "agg": "sum"
+              },
+              {
+                "header": "待核销金额",
+                "field": "pendingAmount",
+                "width": "15%",
+                "align": "right",
+                "digits": 2
+              },
+              {
+                "header": "结算单位",
+                "field": "settleUnit",
+                "width": "10%"
+              },
+              {
+                "header": "备注",
+                "field": "remark",
+                "width": "7%"
+              }
+            ]
+          },
+          "pageFooter": {
+            "repeat": true,
+            "items": [
+              {
+                "type": "label",
+                "content": "制单人：__________　审核人：__________　客户签收：__________",
                 "style": {
                   "fontSize": "11px"
                 }

@@ -260,6 +260,7 @@
                 </a-button>
               </a-tooltip>
               <PrintButton
+                page-code="fixed-asset-purchase"
                 template-type="purchase"
                 :business-id="record.id"
                 business-type="fixed_asset_purchase"

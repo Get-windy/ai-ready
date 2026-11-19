@@ -202,6 +202,7 @@
               <template #action="{ record }">
                 <a-space :size="4">
                   <PrintButton
+                    page-code="expense-application"
                     :record="record"
                     :business-id="record.id"
                     business-type="expense_application"

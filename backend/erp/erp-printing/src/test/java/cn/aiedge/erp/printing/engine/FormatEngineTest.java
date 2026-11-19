@@ -79,6 +79,55 @@ class FormatEngineTest {
     }
 
     @Test
+    @DisplayName("多标签排版：一行 2 个、超出自动分页")
+    void testLabelSheetRowsAndPaging() {
+        String templateJson = """
+                {
+                    "templateMode": "LABEL",
+                    "paperSize": "CUSTOM",
+                    "paperWidth": 100,
+                    "paperHeight": 20,
+                    "labelsPerRow": 2,
+                    "labelWidth": 48,
+                    "labelHeight": 18,
+                    "labelGapX": 2,
+                    "labelGapY": 2,
+                    "components": [
+                        { "type": "field", "x": 0, "y": 0, "w": 40, "h": 8, "field": "productName" },
+                        { "type": "label", "x": 0, "y": 10, "w": 40, "h": 6, "content": "固定文字" }
+                    ]
+                }
+                """;
+        // 纸高 20、标签高 18、间距 2 → 每页 1 行；每行 2 个，3 行数据 → 2 页
+        String dataJson = """
+                {"rows":[
+                    {"productName":"商品A"},
+                    {"productName":"商品B"},
+                    {"productName":"商品C"}
+                ]}
+                """;
+
+        String html = formatEngine.renderToHtml(templateJson, dataJson);
+
+        assertTrue(html.contains("商品A"));
+        assertTrue(html.contains("商品B"));
+        assertTrue(html.contains("商品C"));
+        assertTrue(html.contains("固定文字"));
+        assertEquals(2, countOccurrences(html, "class=\"print-page\""));
+        assertEquals(3, countOccurrences(html, "class=\"label-cell\""));
+    }
+
+    private int countOccurrences(String text, String needle) {
+        int count = 0;
+        int index = 0;
+        while ((index = text.indexOf(needle, index)) >= 0) {
+            count++;
+            index += needle.length();
+        }
+        return count;
+    }
+
+    @Test
     @DisplayName("HTML 渲染：表格组件")
     void testRenderTable() {
         String templateJson = """

@@ -308,6 +308,7 @@
                     </a-button>
                   </a-tooltip>
                   <PrintButton
+                    page-code="crm-contract-doc"
                     :record="record"
                     :business-id="record.id"
                     business-type="contract"

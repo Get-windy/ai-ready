@@ -19,7 +19,7 @@
             placeholder="选择打印模板"
             style="width: 100%"
             :loading="loadingTemplates"
-            :disabled="props.alwaysLastTemplate && !!readLastTemplateId()"
+            :disabled="alwaysUseTemplate && !!selectedTemplateId"
             @change="handleTemplateChange"
           >
             <a-select-option
@@ -124,10 +124,23 @@
             <a-radio value="all">
               全部
             </a-radio>
-            <a-radio value="current">
-              当前页
+            <a-radio value="custom">
+              指定页
             </a-radio>
           </a-radio-group>
+          <a-input
+            v-if="pageRangeType === 'custom'"
+            v-model:value="pageRangeInput"
+            size="small"
+            placeholder="如 1,3,5-12"
+            allow-clear
+          />
+          <div
+            v-if="pageRangeType === 'custom' && printMode === 'remote'"
+            class="option-hint"
+          >
+            远程打印由客户端整单输出，页码范围只对本地打印生效
+          </div>
         </div>
 
         <!-- 本页已生效的打印设置（读不到配置时整块不渲染，界面与改造前一致） -->
@@ -168,6 +181,21 @@
           </a-button>
         </div>
 
+        <div class="option-group option-checks">
+          <a-checkbox v-model:checked="alwaysUseTemplate">
+            始终使用选中模板，下次打印不再弹框
+          </a-checkbox>
+          <a-checkbox v-model:checked="rememberCopies">
+            记住份数
+          </a-checkbox>
+          <div
+            v-if="alwaysUseTemplate"
+            class="option-hint option-hint--muted"
+          >
+            下次点打印将直接出纸；按住 Shift 点击打印可强制打开本弹窗。
+          </div>
+        </div>
+
         <div class="option-footer">
           <a-button
             type="link"
@@ -184,6 +212,12 @@
 
       <!-- 右侧：预览区 -->
       <div class="print-preview">
+        <div
+          v-if="previewPageCount > 0"
+          class="preview-pages"
+        >
+          共 {{ previewPageCount }} 页
+        </div>
         <div
           v-if="!previewHtml"
           class="preview-placeholder"
@@ -208,7 +242,7 @@
 </template>
 
 <script setup lang="ts">
-import { ref, computed, watch } from 'vue'
+import { ref, computed } from 'vue'
 import { message } from 'ant-design-vue'
 import {
   PrinterOutlined,
@@ -229,6 +263,13 @@ import {
   isDraftDocument,
   resolveDocumentNo,
 } from './printBehavior'
+import {
+  loadPrintPreferences,
+  savePrintPreferences,
+  parsePageRange,
+  printPreferenceScope,
+} from './printPreferences'
+import { preparePrintHtml, countPrintPages } from './printHtml'
 
 defineOptions({ name: 'PrintDialog' })
 
@@ -276,8 +317,15 @@ const backendAssemble = ref(false)
 const selectedTemplateId = ref<number | null>(null)
 const printMode = ref<'local' | 'remote'>('local')
 const copies = ref(1)
-const pageRangeType = ref<'all' | 'current'>('all')
+const pageRangeType = ref<'all' | 'custom'>('all')
+const pageRangeInput = ref('')
+/** 「始终使用选中模板，下次打印不再弹框」——本机偏好 */
+const alwaysUseTemplate = ref(false)
+/** 「记住份数」——本机偏好 */
+const rememberCopies = ref(false)
 const previewHtml = ref('')
+/** 预览页数（只有分区模板有分页结构；自由布局/标签为 0，不显示） */
+const previewPageCount = computed(() => previewHtml.value ? countPrintPages(previewHtml.value) : 0)
 const loadingTemplates = ref(false)
 const rendering = ref(false)
 const printing = ref(false)
@@ -330,7 +378,7 @@ const appliedHints = computed(() => {
  * ① 「允许打印草稿」关闭时，草稿单据**不允许打印**并给出明确提示（ql361 原文：关闭后不可打印草稿）；
  * ② 「远程打印」关闭时把模式收敛回本地打印。
  */
-async function open() {
+async function open(options: { forceDialog?: boolean } = {}) {
   printBehavior.value = await loadPrintBehaviorConfig()
 
   // 走后端装配（只给 documentId）时前端拿不到单据字段，草稿判定只能靠调用方显式传 :is-draft，
@@ -346,8 +394,25 @@ async function open() {
 
   if (remoteDisabled.value) printMode.value = 'local'
 
+  // 先打开弹窗给用户即时反馈（模板加载可能超过 1 秒，不能静默等待），再决定是否跳过弹窗
   visible.value = true
+  previewHtml.value = ''
   await loadTemplates()
+  if (!templates.value.length) return
+
+  // 「始终使用选中模板，下次打印不再弹框」——Shift+点击由调用方传 forceDialog 强制弹窗
+  const autoPrint = !options.forceDialog && alwaysUseTemplate.value && !!selectedTemplateId.value
+  if (!autoPrint) return
+
+  // 直接出纸：关闭弹窗，失败时再打开让用户看见原因
+  visible.value = false
+  const ok = printMode.value === 'remote' ? await submitRemotePrint() : await printLocal(true)
+  if (ok) {
+    persistPreferences()
+    emit('print-success')
+  } else {
+    visible.value = true
+  }
 }
 
 /** 关闭弹窗 */
@@ -356,17 +421,37 @@ function handleClose() {
   previewHtml.value = ''
 }
 
-/** 「始终使用最后一次打印的模板」所需的本地记录（按页面编码隔离） */
-const lastTemplateKey = computed(() => `print-last-template-${props.pageCode}`)
-function readLastTemplateId(): number | null {
-  try {
-    const v = localStorage.getItem(lastTemplateKey.value)
-    return v ? Number(v) : null
-  } catch { return null }
+/**
+ * 本机打印偏好（按租户 + 用户 + 页面隔离）。
+ *
+ * 生产级弹窗的「始终使用选中模板，下次打印不再弹框」「记住份数」都靠它落地：
+ * 打印成功后回写，下次打开（或直接出纸）时恢复。
+ */
+const preferenceScope = computed(() =>
+  printPreferenceScope(userStore.tenantId, userStore.userId, props.pageCode))
+
+function restorePreferences() {
+  const prefs = loadPrintPreferences(preferenceScope.value, props.pageCode)
+  printMode.value = prefs.printMode === 'remote' && !remoteDisabled.value ? 'remote' : 'local'
+  // 页面级强制「始终使用上次模板」与用户本机勾选合并（任一为真即生效）
+  alwaysUseTemplate.value = prefs.alwaysUseTemplate || props.alwaysLastTemplate === true
+  rememberCopies.value = prefs.rememberCopies
+  if (prefs.rememberCopies) copies.value = prefs.copies
+  pageRangeType.value = prefs.pageRange ? 'custom' : 'all'
+  pageRangeInput.value = prefs.pageRange
+  return prefs
 }
-function writeLastTemplateId(id: number | null) {
-  if (id == null) return
-  try { localStorage.setItem(lastTemplateKey.value, String(id)) } catch { /* 忽略写入失败 */ }
+
+function persistPreferences() {
+  savePrintPreferences(preferenceScope.value, {
+    templateId: selectedTemplateId.value,
+    // 没勾「记住份数」就不留份数，下次仍回到页面默认
+    copies: rememberCopies.value ? copies.value : 1,
+    printMode: printMode.value,
+    alwaysUseTemplate: alwaysUseTemplate.value,
+    rememberCopies: rememberCopies.value,
+    pageRange: pageRangeType.value === 'custom' ? pageRangeInput.value : '',
+  })
 }
 
 /**
@@ -384,18 +469,25 @@ async function loadTemplates() {
     const body = res?.data || res || {}
     templates.value = body.templates || []
     backendAssemble.value = body.supported === true
-    // 优先级：页面打印设置指定模板 > 「始终使用最后一次打印的模板」 > 模板默认标记 > 第一个
-    const lastUsedId = readLastTemplateId()
+
+    const prefs = restorePreferences()
+    if (!prefs.rememberCopies) {
+      copies.value = props.defaultCopies && props.defaultCopies > 0 ? props.defaultCopies : 1
+    }
+
+    // 优先级：勾选「始终使用」时的本机模板 > 页面打印设置指定模板 > 上次使用 > 模板默认 > 第一个
+    const byPreferred = (alwaysUseTemplate.value && prefs.templateId)
+      ? templates.value.find(t => t.templateId === prefs.templateId)
+      : undefined
     const bySetting = props.defaultTemplateId
       ? templates.value.find(t => t.templateId === props.defaultTemplateId)
       : undefined
-    const byLastUsed = (props.alwaysLastTemplate && lastUsedId)
-      ? templates.value.find(t => t.templateId === lastUsedId)
+    const byLastUsed = (!alwaysUseTemplate.value && prefs.templateId)
+      ? templates.value.find(t => t.templateId === prefs.templateId)
       : undefined
     const byDefault = templates.value.find(t => t.isDefault)
-    const picked = bySetting || byLastUsed || byDefault || templates.value[0]
+    const picked = byPreferred || bySetting || byLastUsed || byDefault || templates.value[0]
     selectedTemplateId.value = picked?.templateId || null
-    copies.value = props.defaultCopies && props.defaultCopies > 0 ? props.defaultCopies : 1
   } catch (e) {
     templates.value = []
     selectedTemplateId.value = null
@@ -544,6 +636,7 @@ async function submitRemotePrint(): Promise<boolean> {
           documentNo: resolveDocumentNo(useBackend ? (props.printData || {}) : renderData),
           startStep: range.startStep,
           endStep: range.endStep,
+          copies: copies.value,
         },
         // userId 走请求头（打印任务接口要求 tenantId/userId 两个请求头；tenantId 由 request 拦截器统一注入）
         { headers: { userId: String(userStore.userId || 0) } },
@@ -593,33 +686,32 @@ function buildPrintDocument(html: string): string {
     + `${PRINT_FALLBACK_STYLE}</head><body>${html}</body></html>`
 }
 
-async function handlePrint() {
-  // 「打印设置 → 助手打印」开启后跳过预览直接打印（ql361 原文：开启助手打印，将跳过预览直接打印）
-  if (!previewHtml.value && printMode.value === 'local' && printBehavior.value?.assistantEnabled === true) {
-    if (!selectedTemplateId.value) {
-      message.warning('请先选择打印模板')
-      return
+async function printLocal(autoRender = false): Promise<boolean> {
+  if (!previewHtml.value) {
+    if (!autoRender) {
+      message.warning('请先预览模板')
+      return false
     }
     await handlePreview()
-    if (!previewHtml.value) return // 渲染失败：handlePreview 已给出可读提示
+    if (!previewHtml.value) return false // 渲染失败：handlePreview 已给出可读提示
   }
 
-  if (printMode.value === 'remote') {
-    const ok = await submitRemotePrint()
-    if (ok) {
-      writeLastTemplateId(selectedTemplateId.value)
-      emit('print-success')
-    }
-    return
+  const pages = pageRangeType.value === 'custom'
+    ? parsePageRange(pageRangeInput.value)
+    : null
+  if (pageRangeType.value === 'custom' && !pages) {
+    message.warning('页码范围格式不正确，请按 1,3,5-12 填写')
+    return false
   }
 
-  if (!previewHtml.value) {
-    message.warning('请先预览模板')
-    return
-  }
   printing.value = true
   try {
-    // 本地打印：创建 iframe 调用浏览器打印
+    // 浏览器 window.print 不接受份数/页码参数，先按弹窗选择加工文档
+    const prepared = preparePrintHtml(previewHtml.value, pages, copies.value)
+    if (pages && !prepared.rangeApplied) {
+      message.warning('当前模板没有分页结构，页码范围未生效，将打印全部内容')
+    }
+
     const iframe = document.createElement('iframe')
     iframe.style.position = 'fixed'
     iframe.style.right = '0'
@@ -632,10 +724,11 @@ async function handlePrint() {
     const doc = iframe.contentDocument || iframe.contentWindow?.document
     if (!doc) {
       message.error('无法创建打印窗口')
-      return
+      document.body.removeChild(iframe)
+      return false
     }
     doc.open()
-    doc.write(buildPrintDocument(previewHtml.value))
+    doc.write(buildPrintDocument(prepared.html))
     doc.close()
 
     // 等待内容加载
@@ -651,13 +744,31 @@ async function handlePrint() {
       document.body.removeChild(iframe)
     }, 1000)
 
-    message.success('已发送到本地打印机')
-    writeLastTemplateId(selectedTemplateId.value)
-    emit('print-success')
+    message.success(`已发送到本地打印机（${prepared.copies} 份）`)
+    return true
   } catch (e: any) {
     message.error('打印失败：' + (e?.message || '未知错误'))
+    return false
   } finally {
     printing.value = false
+  }
+}
+
+async function handlePrint() {
+  // 「打印设置 → 助手打印」开启后跳过预览直接打印（ql361 原文：开启助手打印，将跳过预览直接打印）
+  if (printMode.value === 'remote') {
+    const ok = await submitRemotePrint()
+    if (ok) {
+      persistPreferences()
+      emit('print-success')
+    }
+    return
+  }
+
+  const ok = await printLocal(printBehavior.value?.assistantEnabled === true)
+  if (ok) {
+    persistPreferences()
+    emit('print-success')
   }
 }
 
@@ -670,13 +781,6 @@ function handleOpenDesigner() {
   })
   visible.value = false
 }
-
-// 监听 visible 变化来加载模板
-watch(visible, (val) => {
-  if (val) {
-    loadTemplates()
-  }
-})
 
 // appliedBehavior 供 E2E/调试断言「本次打印读到的配置」（返回值可能为 null = 未读到，走原有行为）
 defineExpose({ open, appliedBehavior: () => printBehavior.value })
@@ -744,6 +848,16 @@ defineExpose({ open, appliedBehavior: () => printBehavior.value })
   line-height: 1.7;
 }
 
+.option-checks {
+  gap: 8px;
+}
+
+.option-hint--muted {
+  background: #fafafa;
+  border-color: #f0f0f0;
+  color: #8c8c8c;
+}
+
 .option-footer {
   margin-top: auto;
   padding-top: 12px;
@@ -758,6 +872,17 @@ defineExpose({ open, appliedBehavior: () => printBehavior.value })
   background: var(--surface-sunken, #f5f7fb);
   overflow: auto;
   max-height: 520px;
+}
+
+.preview-pages {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  padding: 4px 10px;
+  font-size: 12px;
+  color: #475569;
+  background: rgba(255, 255, 255, 0.92);
+  border-bottom: 1px solid var(--border-subtle, #eef2f7);
 }
 
 .preview-placeholder {

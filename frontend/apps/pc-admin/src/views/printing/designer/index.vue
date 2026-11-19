@@ -561,6 +561,53 @@
                   </a-tag>
                 </div>
               </template>
+              <a-form-item label="纸张不分页">
+                <a-switch
+                  v-model:checked="templateJson.noPaging"
+                  size="small"
+                  @change="onPropChange"
+                />
+              </a-form-item>
+              <a-form-item label="套打偏移 X (mm)">
+                <a-input-number
+                  v-model:value="templateJson.offsetX"
+                  :min="-50"
+                  :max="50"
+                  :step="0.5"
+                  style="width: 100%"
+                  @change="onPropChange"
+                />
+              </a-form-item>
+              <a-form-item label="套打偏移 Y (mm)">
+                <a-input-number
+                  v-model:value="templateJson.offsetY"
+                  :min="-50"
+                  :max="50"
+                  :step="0.5"
+                  style="width: 100%"
+                  @change="onPropChange"
+                />
+              </a-form-item>
+
+              <a-divider>辅助背景图（套打底图）</a-divider>
+              <a-form-item label="图片地址">
+                <a-input
+                  v-model:value="templateJson.backgroundImage"
+                  placeholder="https://... 或 data:image/png;base64,..."
+                  allow-clear
+                  @change="onPropChange"
+                />
+              </a-form-item>
+              <a-form-item label="不透明度">
+                <a-input-number
+                  v-model:value="templateJson.backgroundOpacity"
+                  :min="0.05"
+                  :max="1"
+                  :step="0.05"
+                  style="width: 100%"
+                  @change="onPropChange"
+                />
+              </a-form-item>
               <a-form-item label="上边距 (mm)">
                 <a-input-number
                   v-model:value="templateJson.margin.top"
@@ -2533,6 +2580,19 @@ function buildTemplateJson(): string {
       ...paper,
       margin: { ...defaultMargin, ...(templateJson.margin || {}) },
       sections: buildSectionsPayload(templateJson.sections),
+      // 针式套打校准与连续纸：设计器新增的顶层键，保存时不能丢
+      ...(templateJson.noPaging ? { noPaging: true } : {}),
+      ...(typeof templateJson.offsetX === 'number' && templateJson.offsetX !== 0
+        ? { offsetX: templateJson.offsetX } : {}),
+      ...(typeof templateJson.offsetY === 'number' && templateJson.offsetY !== 0
+        ? { offsetY: templateJson.offsetY } : {}),
+      ...(templateJson.backgroundImage
+        ? {
+            backgroundImage: templateJson.backgroundImage,
+            backgroundOpacity: typeof templateJson.backgroundOpacity === 'number'
+              ? templateJson.backgroundOpacity : 0.25,
+          }
+        : {}),
       ...securityPayload(),
     })
   }

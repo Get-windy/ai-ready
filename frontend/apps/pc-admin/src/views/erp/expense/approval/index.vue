@@ -182,6 +182,7 @@
           <template #action="{ record }">
             <a-space :size="4">
               <PrintButton
+                :page-code="activeTab === 'application' ? 'expense-application' : 'expense-reimbursement'"
                 :record="record"
                 :business-id="record.id"
                 :business-type="activeTab === 'application' ? 'expense_application' : 'expense_reimbursement'"

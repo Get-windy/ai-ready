@@ -9,6 +9,7 @@ package cn.aiedge.erp.printing.service.impl;
 import cn.aiedge.erp.printing.engine.FormatEngine;
 import cn.aiedge.erp.printing.mapper.SysPrintTemplateMapper;
 import cn.aiedge.erp.printing.service.PrintConfigService;
+import cn.aiedge.erp.printing.service.PrintTemplateSeedService;
 import cn.aiedge.erp.printing.spi.PrintDataProvider;
 import cn.aiedge.erp.printing.spi.PrintDataProviderRegistry;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -46,6 +47,9 @@ class DocumentPrintServiceImplTest {
 
     @Mock
     private ObjectMapper objectMapper;
+
+    @Mock
+    private PrintTemplateSeedService templateSeedService;
 
     @InjectMocks
     private DocumentPrintServiceImpl service;

@@ -59,6 +59,12 @@
 
     <ErrorBoundary>
       <div class="template-management">
+        <a-alert
+          type="info"
+          show-icon
+          style="margin: 0 0 12px"
+          message="系统为每个业务单据预置了默认模板：租户首次打印时会自动复制一份到本租户；之后可复制、修改、新建自己的模板，所有改动仅影响当前租户。"
+        />
         <BillTableList
           ref="tableRef"
           :columns="vxeColumns"

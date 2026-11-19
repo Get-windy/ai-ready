@@ -139,6 +139,16 @@
           </a-tab-pane>
         </a-tabs>
       </a-modal>
+
+      <!-- 系统级打印：模板选择/预览/份数/本地与远程统一由 PrintDialog 处理 -->
+      <PrintDialog
+        ref="printDialogRef"
+        page-code="finance-receipt"
+        :document-id="formData.id"
+        :print-data="formData"
+        :default-copies="formData.printCopies || 1"
+        @print-success="handlePrintSuccess"
+      />
     </PageContainer>
   </ErrorBoundary>
 </template>
@@ -154,6 +164,7 @@ import {
 } from '@ant-design/icons-vue'
 import ErrorBoundary from '@/components/ErrorBoundary/ErrorBoundary.vue'
 import PageContainer from '@/components/PageContainer/PageContainer.vue'
+import PrintDialog from '@/components/PrintDialog/index.vue'
 import BillFormPage from '@/components/BillFormPage/index.vue'
 import BillDetailTable from '@/components/BillFormPage/BillDetailTable/index.vue'
 import type { BasicInfoField, BillHeaderConfig, BillTabConfig, TabField, SummaryRow, BillFooterConfig } from '@/components/BillFormPage/types'
@@ -798,8 +809,12 @@ function afterSave() {
 }
 
 // ═══ 表头操作 ═══
+const printDialogRef = ref<InstanceType<typeof PrintDialog> | null>(null)
 function handlePrint() {
-  message.info('打印(F8)待对接打印模板')
+  printDialogRef.value?.open()
+}
+function handlePrintSuccess() {
+  formData.printCount = (formData.printCount || 0) + 1
 }
 async function handleExport() {
   try {

@@ -646,6 +646,7 @@ async function reloadTemplates(): Promise<void> {
 
 function handleTemplateChange(): void {
   docPaper.value = null
+  serverSheetHtml.value = ''
   labelFragments.value = []
   renderedStyles.value = ''
   renderLabels()
@@ -662,6 +663,7 @@ async function renderLabels(): Promise<void> {
   try {
     // 路径 ①：后端装配 —— 页面只给 documentId，服务端自己取数、挑模板
     if (useBackendRender.value) {
+      serverSheetHtml.value = ''
       const res: any = await printingApi.renderDocument(
         props.pageCode,
         props.documentId as number | string,
@@ -686,6 +688,30 @@ async function renderLabels(): Promise<void> {
     const templateJson = typeof tpl.templateJson === 'string'
       ? tpl.templateJson
       : JSON.stringify(tpl.templateJson)
+
+    // 路径 ②a：模板声明了「每行多张」——一次请求渲染整张纸，服务端负责换行与分页
+    const tplConfig = typeof tpl.templateJson === 'string'
+      ? JSON.parse(tpl.templateJson)
+      : tpl.templateJson
+    if (Number(tplConfig?.labelsPerRow) > 1) {
+      const copiesCount = Math.max(1, Number(copies.value) || 1)
+      const rowData = rowsSnapshot.value.map(row => buildLabelData(props.scene, row))
+      const sheetRows = copiesCount > 1
+        ? Array.from({ length: copiesCount }, () => rowData).flat()
+        : rowData
+      const res: any = await printingApi.renderTemplate({
+        templateJson,
+        dataJson: JSON.stringify({ rows: sheetRows }),
+      })
+      const body = unwrap<any>(res)
+      const html = body?.html || ''
+      if (!html) throw new Error('渲染结果为空')
+      serverSheetHtml.value = html
+      labelFragments.value = []
+      renderedStyles.value = ''
+      return
+    }
+    serverSheetHtml.value = ''
 
     const partsList = await mapWithConcurrency(rowsSnapshot.value, 4, async (row) => {
       const data = buildLabelData(props.scene, row)
@@ -754,7 +780,9 @@ async function mapWithConcurrency<T, R>(
 // ═══════════════════════════════════════════════════════
 // 排版：拼成可打印的整页 HTML
 // ═══════════════════════════════════════════════════════
-const previewHtml = computed(() => buildSheetHtml())
+/** 服务端多标签排版的整页 HTML（模板 labelsPerRow>1 时使用）；为空时走前端拼版 */
+const serverSheetHtml = ref('')
+const previewHtml = computed(() => serverSheetHtml.value || buildSheetHtml())
 
 function buildSheetHtml(): string {
   if (!labelFragments.value.length) return ''

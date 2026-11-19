@@ -208,6 +208,18 @@
                         @change="onStepTemplateChange(record as any)"
                       />
                     </template>
+                    <template v-else-if="column.key === 'groupId'">
+                      <a-select
+                        v-model:value="record.groupId"
+                        placeholder="可选：打印机组"
+                        allow-clear
+                        style="width: 100%"
+                        :options="printerGroupOptions"
+                        show-search
+                        option-filter-prop="label"
+                        @change="onStepGroupChange(record as any)"
+                      />
+                    </template>
                     <template v-else-if="column.key === 'clientId'">
                       <a-select
                         v-model:value="record.clientId"
@@ -307,6 +319,8 @@ interface StepFormItem {
   clientId: number | undefined
   clientName: string
   printerName: string
+  groupId?: number
+  groupName?: string
   screenshotMode: string
   screenshotConfirmTimeout: number | undefined
 }
@@ -333,6 +347,7 @@ const screenshotModeOptions = [
 const stepColumns = [
   { title: '序号', key: 'stepOrder', width: 50, align: 'center' },
   { title: '打印模板', key: 'templateId', width: 180 },
+  { title: '打印机组（可选）', key: 'groupId', width: 170 },
   { title: '打印客户端', key: 'clientId', width: 180 },
   { title: '打印机名称', key: 'printerName', width: 140 },
   { title: '截图模式', key: 'screenshotMode', width: 130 },
@@ -354,6 +369,7 @@ const autoRefreshCountdown = ref(0)
 // 模板 & 客户端选项（用于步骤编辑器的选择器）
 const templateOptions = ref<{ label: string; value: number }[]>([])
 const clientOptions = ref<{ label: string; value: number }[]>([])
+const printerGroupOptions = ref<{ label: string; value: number }[]>([])
 
 // ── 防抖工具 ──────────────────
 const clickLocks = new Map<string, number>()
@@ -545,6 +561,19 @@ const fetchClientOptions = async () => {
   }
 }
 
+const fetchPrinterGroupOptions = async () => {
+  try {
+    const res: any = await printingApi.getPrinterGroups({ page: 1, size: 200 })
+    const records = res?.records || res?.data?.records || []
+    printerGroupOptions.value = records.map((group: any) => ({
+      label: group.groupName,
+      value: group.groupId,
+    }))
+  } catch {
+    console.warn('[打印链] 加载打印机组失败')
+  }
+}
+
 // ────────────────────────────
 // 搜索 / 筛选 / 分页
 // ────────────────────────────
@@ -587,6 +616,11 @@ function onStepTemplateChange(record: StepFormItem) {
 function onStepClientChange(record: StepFormItem) {
   const found = clientOptions.value.find((o) => o.value === record.clientId)
   record.clientName = found?.label ?? ''
+}
+
+function onStepGroupChange(record: StepFormItem) {
+  const found = printerGroupOptions.value.find((o) => o.value === record.groupId)
+  record.groupName = found?.label ?? ''
 }
 
 function onScreenshotModeChange(record: StepFormItem) {
@@ -640,6 +674,8 @@ async function handleEdit(record: PrintChainVO) {
       clientId: item.clientId,
       clientName: item.clientName ?? '',
       printerName: item.printerName,
+      groupId: item.groupId,
+      groupName: item.groupName ?? '',
       screenshotMode: item.screenshotMode || 'DISABLED',
       screenshotConfirmTimeout: item.screenshotMode === 'AUTO_CONFIRM' ? item.screenshotConfirmTimeout : undefined,
     }))
@@ -670,8 +706,9 @@ function buildCreateRequest(): PrintChainCreateRequest {
       const req: ChainItemRequest = {
         stepOrder: index + 1,
         templateId: item.templateId!,
-        clientId: item.clientId!,
-        printerName: item.printerName,
+        clientId: item.clientId,
+        printerName: item.printerName || undefined,
+        groupId: item.groupId,
       }
       if (item.screenshotMode && item.screenshotMode !== 'DISABLED') {
         req.screenshotMode = item.screenshotMode
@@ -699,11 +736,12 @@ function validateSteps(): boolean {
       message.warning(`步骤 ${i + 1}：请选择打印模板`)
       return false
     }
-    if (!item.clientId) {
-      message.warning(`步骤 ${i + 1}：请选择打印客户端`)
+    // 绑定了打印机组时，客户端与打印机由组内成员决定
+    if (!item.groupId && !item.clientId) {
+      message.warning(`步骤 ${i + 1}：请选择打印客户端或打印机组`)
       return false
     }
-    if (!item.printerName?.trim()) {
+    if (!item.groupId && !item.printerName?.trim()) {
       message.warning(`步骤 ${i + 1}：请输入打印机名称`)
       return false
     }
@@ -840,6 +878,7 @@ onMounted(() => {
   fetchData()
   fetchTemplateOptions()
   fetchClientOptions()
+  fetchPrinterGroupOptions()
   autoRefreshCountdown.value = 30
   refreshTimer = setInterval(() => {
     fetchData()

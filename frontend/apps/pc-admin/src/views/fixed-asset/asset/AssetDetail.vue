@@ -22,7 +22,9 @@
                 {{ statusLabel }}
               </a-tag>
               <PrintButton
+                page-code="fixed-asset-doc"
                 :record="assetData"
+                :business-id="assetData.id"
                 business-type="fixed_asset"
                 button-type="link"
                 button-size="small"

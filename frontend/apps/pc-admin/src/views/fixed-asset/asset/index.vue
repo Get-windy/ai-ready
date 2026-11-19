@@ -263,6 +263,7 @@
                 </a-button>
               </a-tooltip>
               <PrintButton
+                page-code="fixed-asset-doc"
                 template-type="asset"
                 :business-id="record.id"
                 business-type="fixed_asset"

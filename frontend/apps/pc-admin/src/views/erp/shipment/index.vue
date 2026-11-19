@@ -895,7 +895,7 @@
   <!-- 标签打印：LOGISTICS 场景（物流面单） -->
   <LabelPrintDialog
     ref="labelPrintRef"
-    page-code="erp/shipment"
+    page-code="erp-shipment"
     scene="LOGISTICS"
     title="物流面单"
     document-type="LOGISTICS"
@@ -906,7 +906,7 @@
   <!-- 箱号标签：BOX 场景（按出库明细 boxNo 汇总） -->
   <LabelPrintDialog
     ref="boxLabelPrintRef"
-    page-code="erp/shipment"
+    page-code="erp-shipment"
     scene="BOX"
     title="箱号标签"
     document-type="BOX"

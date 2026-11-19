@@ -76,6 +76,7 @@ public class ClientApiController {
             item.setTaskId(task.getTaskId());
             item.setTaskCode(task.getTaskCode());
             item.setPrinterName(task.getPrinterName());
+            item.setCopies(task.getCopies() == null ? 1 : task.getCopies());
 
             // 解析模板和数据，预渲染 HTML
             if (task.getTemplateId() != null) {

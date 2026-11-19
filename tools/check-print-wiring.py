@@ -87,8 +87,10 @@ def backend_page_codes():
         # 那是夹具不是登记（曾把它当成"重复注册"误报）
         if 'src/test' in rel.replace('\\', '/'):
             continue
-        # 声明式登记：一个类里可能登记很多页（库存 8 个单据就是一个类）
-        generic = re.findall(r'new\s+GenericPrintDataProvider\(\s*"([^"]+)"', text)
+        # 声明式登记：一个类里可能登记很多页（库存 8 个单据就是一个类）。
+        # 不只 GenericPrintDataProvider：JPA 单据的通用装配器（如
+        # FixedAssetDocPrintDataProvider）也是「new 类名("pageCode", …)」的同一形态。
+        generic = re.findall(r'new\s+\w*PrintDataProvider\(\s*"([^"]+)"', text)
         if generic:
             for code in generic:
                 found.setdefault(code, []).append(rel)

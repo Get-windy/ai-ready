@@ -13,25 +13,41 @@
       {{ buttonText }}
     </a-button>
   </a-tooltip>
+
+  <!--
+    系统级打印入口：业务页面统一用本组件，点开即是完整的模板选择 / 预览 / 份数 /
+    本地与远程打印弹窗。页面不再各自实现打印流程，也不各写一套模板选择 UI。
+    弹窗首次点击才挂载：列表里每行一个打印按钮时，避免成百上千个空 Modal 实例。
+  -->
+  <PrintDialog
+    v-if="dialogMounted"
+    ref="dialogRef"
+    :page-code="resolvedPageCode"
+    :document-id="businessId"
+    :print-data="printPayload"
+    :document-type="documentType"
+    @print-success="onPrintSuccess"
+  />
 </template>
 
 <script setup lang="ts">
-import { ref } from 'vue'
+import { computed, nextTick, ref } from 'vue'
 import { message } from 'ant-design-vue'
 import { PrinterOutlined } from '@ant-design/icons-vue'
 import { useRoute } from 'vue-router'
 import { printingApi } from '@/api/printing'
+import PrintDialog from '@/components/PrintDialog/index.vue'
 
 interface Props {
-  /** 打印链 ID（优先级最高，直接提交任务） */
+  /** 打印链 ID（仅当页面没有 pageCode/单据信息时，作为兼容快路径直接提交） */
   chainId?: number
-  /** 页面编码，用于查找打印链 */
+  /** 页面编码，用于查找打印模板；不传时从当前路由推断 */
   pageCode?: string
-  /** 业务记录 ID */
+  /** 业务记录 ID（走后端装配数据的系统级路径） */
   businessId?: number | string
-  /** 业务类型 */
+  /** 业务类型（仅用于远程打印任务留痕） */
   businessType?: string
-  /** 模板类型（兼容旧的 prop 名） */
+  /** 模板类型（兼容旧 prop，仅参与文档类型推断） */
   templateType?: string
   /** 业务数据对象（优先级高于 businessId，避免额外请求） */
   record?: Record<string, any>
@@ -52,7 +68,7 @@ const props = withDefaults(defineProps<Props>(), {
   buttonSize: 'middle',
   buttonType: 'primary',
   disabled: false,
-  tooltip: '',
+  tooltip: '打印（按住 Shift 点击可重新选择模板）',
 })
 
 const emit = defineEmits<{
@@ -62,114 +78,75 @@ const emit = defineEmits<{
 
 const route = useRoute()
 const printing = ref(false)
+const dialogMounted = ref(false)
+const dialogRef = ref<InstanceType<typeof PrintDialog> | null>(null)
 
-/** 获取页面编码 */
-function getPageCode(): string {
+/**
+ * 页面编码：优先显式传入；否则用**完整路由路径**去掉动态 ID 段 ——
+ * 内置模板的 pageCodes 就是这种形态（`erp/sale`、`finance/receipt-doc`、`fixed-asset/asset`）。
+ * 例：`/erp/sale/123` → `erp/sale`。
+ */
+const resolvedPageCode = computed(() => {
   if (props.pageCode) return props.pageCode
-  // 从当前路由路径推断 pageCode
-  const path = route.path.replace(/^\/+/, '')
-  // 移除动态参数段（如 /:id）
-  return path.replace(/\/\d+/g, '').replace(/\/:[^/]+/g, '')
-}
+  return route.path
+    .replace(/^\/+/, '')
+    .replace(/\/+$/, '')
+    .replace(/\/\d+/g, '')
+    .replace(/\/:[^/]+/g, '')
+})
 
-/** 获取业务数据（优先使用 record prop，其次通过 businessId 查找） */
-async function getBusinessData(): Promise<Record<string, any>> {
-  // 如果已有完整业务数据，直接使用
-  if (props.record && typeof props.record === 'object' && Object.keys(props.record).length > 0) {
-    return props.record
-  }
-
-  // 尝试从路由参数获取业务数据（如果是详情页，data 可能已通过 props/attrs 传入）
+/** 打印数据：页面给了 record 就随弹窗一起带去；只给 businessId 时由后端装配 */
+const printPayload = computed<Record<string, any>>(() => {
+  if (props.record && typeof props.record === 'object') return props.record
   return {}
-}
+})
 
-/** 查找可用的打印链 */
-async function findChainId(pageCode: string): Promise<number | null> {
-  try {
-    const res = await printingApi.getChains({ page: 1, size: 10, pageCode })
-    const chains = (res as any)?.data?.records || (res as any)?.data || []
-    if (chains.length === 0) return null
-    // 取第一个启用的打印链
-    const active = chains.find((c: any) => c.status === 'ACTIVE' || c.status === 'ENABLED' || !c.status)
-    return active?.chainId || chains[0]?.chainId || null
-  } catch {
-    return null
-  }
-}
-
-/** 获取单据编号 */
-function getDocumentNo(): string {
-  if (props.record?.orderNo) return props.record.orderNo
-  if (props.record?.invoiceNo) return props.record.invoiceNo
-  if (props.record?.inboundNo) return props.record.inboundNo
-  if (props.record?.outboundNo) return props.record.outboundNo
-  if (props.record?.stocktakeNo) return props.record.stocktakeNo
-  if (props.record?.returnNo) return props.record.returnNo
-  if (props.record?.documentNo) return props.record.documentNo
-  if (props.record?.applicationNo) return props.record.applicationNo
-  if (props.record?.reimbursementNo) return props.record.reimbursementNo
-  if (props.record?.paymentNo) return props.record.paymentNo
-  if (props.record?.voucherNo) return props.record.voucherNo
-  if (props.record?.contractNo) return props.record.contractNo
-  if (props.record?.assetCode) return props.record.assetCode
-  if (props.record?.disposalNo) return props.record.disposalNo
-  if (props.record?.transferNo) return props.record.transferNo
-  if (props.record?.quotationNo) return props.record.quotationNo
-  if (props.record?.shipmentNo) return props.record.shipmentNo
-  return ''
-}
-
-/** 获取单据类型 */
-function getDocumentType(): string {
+const documentType = computed(() => {
   if (props.businessType) return props.businessType
-  if (props.templateType) {
-    const map: Record<string, string> = {
-      order: 'ORDER',
-      invoice: 'INVOICE',
-      inbound: 'INBOUND',
-      inquiry: 'INQUIRY',
-      stock: 'STOCK',
-      customer: 'CUSTOMER',
-    }
-    return map[props.templateType] || props.templateType.toUpperCase()
+  if (!props.templateType) return ''
+  const map: Record<string, string> = {
+    order: 'ORDER',
+    invoice: 'INVOICE',
+    inbound: 'INBOUND',
+    inquiry: 'INQUIRY',
+    stock: 'STOCK',
+    customer: 'CUSTOMER',
   }
-  return ''
+  return map[props.templateType] || props.templateType.toUpperCase()
+})
+
+function onPrintSuccess() {
+  emit('print-success', null)
 }
 
-/** 主打印逻辑 */
-async function handlePrint() {
-  if (printing.value) return
+/** 只有「单独给 chainId」的旧调用方保留直接提交；其余一律进入统一打印弹窗 */
+async function handlePrint(event?: MouseEvent) {
+  const hasDocumentContext = !!(props.pageCode || props.businessId || props.record)
+  if (props.chainId && !hasDocumentContext) {
+    await executeChainDirectly()
+    return
+  }
+  if (!dialogMounted.value) {
+    dialogMounted.value = true
+    await nextTick()
+  }
+  dialogRef.value?.open({ forceDialog: event?.shiftKey === true })
+}
+
+/** 旧快路径：直接提交打印链（无模板选择，保留给只配了链的调用方） */
+async function executeChainDirectly() {
+  if (printing.value || !props.chainId) return
   printing.value = true
-
   try {
-    // 1. 确定打印链 ID
-    let targetChainId = props.chainId
-    if (!targetChainId) {
-      const pageCode = getPageCode()
-      targetChainId = await findChainId(pageCode)
-      if (!targetChainId) {
-        message.warning('未找到对应的打印配置，请先在打印管理模块配置打印链')
-        printing.value = false
-        return
-      }
-    }
-
-    // 2. 构建业务数据
-    const businessData = await getBusinessData()
-    const documentNo = getDocumentNo()
-    const documentType = getDocumentType()
-    const documentId = props.businessId ? Number(props.businessId) : undefined
-
-    // 3. 执行打印链
+    const businessData = props.record || {}
     const result = await printingApi.executeChain({
-      chainId: targetChainId,
+      chainId: props.chainId,
       dataJson: JSON.stringify(businessData),
-      pageCode: getPageCode(),
-      documentType: documentType || undefined,
-      documentId: documentId || undefined,
-      documentNo: documentNo || undefined,
+      pageCode: resolvedPageCode.value,
+      documentType: documentType.value || undefined,
+      documentId: props.businessId ? Number(props.businessId) : undefined,
+      documentNo: getDocumentNo(businessData) || undefined,
     })
-
     message.success('打印任务已提交')
     emit('print-success', result)
   } catch (err: any) {
@@ -180,4 +157,27 @@ async function handlePrint() {
     printing.value = false
   }
 }
+
+function getDocumentNo(record: Record<string, any>): string {
+  const keys = [
+    'orderNo', 'invoiceNo', 'inboundNo', 'outboundNo', 'stocktakeNo', 'returnNo',
+    'documentNo', 'applicationNo', 'reimbursementNo', 'paymentNo', 'voucherNo',
+    'contractNo', 'assetCode', 'disposalNo', 'transferNo', 'quotationNo', 'shipmentNo',
+  ]
+  for (const key of keys) {
+    if (record[key]) return String(record[key])
+  }
+  return ''
+}
+
+defineExpose({
+  /** 供业务页面编程式打开统一打印弹窗 */
+  open: async (options?: { forceDialog?: boolean }) => {
+    if (!dialogMounted.value) {
+      dialogMounted.value = true
+      await nextTick()
+    }
+    dialogRef.value?.open(options)
+  },
+})
 </script>

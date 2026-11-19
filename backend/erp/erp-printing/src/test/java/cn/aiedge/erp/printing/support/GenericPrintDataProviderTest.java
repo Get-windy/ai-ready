@@ -6,6 +6,7 @@
  */
 package cn.aiedge.erp.printing.support;
 
+import cn.aiedge.base.utils.SecurityUtils;
 import cn.aiedge.common.exception.BusinessException;
 import com.baomidou.mybatisplus.core.conditions.Wrapper;
 import com.baomidou.mybatisplus.core.mapper.BaseMapper;
@@ -13,12 +14,17 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.SerializationFeature;
 import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
 import lombok.Data;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentMatchers;
+import org.mockito.MockedStatic;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.mockito.junit.jupiter.MockitoSettings;
+import org.mockito.quality.Strictness;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
@@ -30,8 +36,28 @@ import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.when;
 
 @ExtendWith(MockitoExtension.class)
+@MockitoSettings(strictness = Strictness.LENIENT)
 @DisplayName("通用单据打印装配器")
 class GenericPrintDataProviderTest {
+
+    /**
+     * 装配器 load() 会做打印权限校验（print:format:view）。
+     * 单测没有 Sa-Token 上下文，这里统一放行权限，只钉产出契约。
+     */
+    private MockedStatic<SecurityUtils> securityMock;
+
+    @BeforeEach
+    void setUpSecurity() {
+        securityMock = org.mockito.Mockito.mockStatic(SecurityUtils.class);
+        securityMock.when(() -> SecurityUtils.hasPermission(ArgumentMatchers.anyString())).thenReturn(true);
+    }
+
+    @AfterEach
+    void tearDownSecurity() {
+        if (securityMock != null) {
+            securityMock.close();
+        }
+    }
 
     @Data
     static class TestDoc {
@@ -113,8 +139,10 @@ class GenericPrintDataProviderTest {
         doc.setCreateBy(999L);
         when(docMapper.selectById(100L)).thenReturn(doc);
 
-        // 单测里没有 Sa-Token 登录上下文：当前用户为 null、hasPermission 为 false，
-        // 等价于「普通用户没有 print:others」
+        // 基础打印权在 setUp 里统一放行；本用例单独收回 print:others，
+        // 等价于「普通用户没有打印他人单据的权限」
+        securityMock.when(() -> SecurityUtils.hasPermission("print:others")).thenReturn(false);
+
         BusinessException e = assertThrows(BusinessException.class, () -> provider().load(100L));
         assertEquals(403, e.getCode());
     }

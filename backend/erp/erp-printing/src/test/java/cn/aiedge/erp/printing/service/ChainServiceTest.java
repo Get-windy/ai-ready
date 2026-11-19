@@ -47,6 +47,10 @@ class ChainServiceTest {
     @Mock
     private SysPrintClientMapper clientMapper;
     @Mock
+    private SysPrintPrinterGroupMapper printerGroupMapper;
+    @Mock
+    private PrintPrinterGroupService printerGroupService;
+    @Mock
     private SysPrintTaskMapper taskMapper;
     @Mock
     private AmqpAdmin amqpAdmin;
@@ -73,7 +77,8 @@ class ChainServiceTest {
         ObjectMapper objectMapper = new ObjectMapper();
         formatEngine = new FormatEngineImpl(evaluator, objectMapper);
 
-        chainService = new PrintChainServiceImpl(chainMapper, chainItemMapper, templateMapper, clientMapper);
+        chainService = new PrintChainServiceImpl(
+                chainMapper, chainItemMapper, templateMapper, clientMapper, printerGroupMapper);
         clientService = new PrintClientServiceImpl(clientMapper, amqpAdmin, objectMapper);
         screenshotService = new ScreenshotServiceImpl(
                 screenshotMapper, templateMapper, formatEngine, objectMapper, redisCache
@@ -82,7 +87,7 @@ class ChainServiceTest {
                 chainMapper, chainItemMapper, taskMapper, templateMapper,
                 clientMapper, screenshotMapper, screenshotService,
                 objectMapper, taskProducer, redisCache,
-                providerRegistry, printConfigService
+                providerRegistry, printConfigService, printerGroupService
         );
     }
 

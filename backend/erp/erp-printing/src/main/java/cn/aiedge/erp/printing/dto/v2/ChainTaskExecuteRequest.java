@@ -39,4 +39,10 @@ public class ChainTaskExecuteRequest {
     private Integer endStep;
 
     private Integer priority;
+
+    /**
+     * 打印份数（1~99），默认 1。
+     * 客户端按此份数静默打印；服务端只负责下发，不重复渲染文档。
+     */
+    private Integer copies;
 }

@@ -156,6 +156,21 @@
                   模板中放一个字段组件引用 <code>batchEffectiveText</code> 即可按此输出
                   （未引用该字段的模板不受影响）。
                 </div>
+
+                <!-- 本机偏好：勾了「始终使用选中模板」后想重新选择，就在这里清掉 -->
+                <div class="param-row">
+                  <div class="param-item">
+                    <a-button
+                      size="small"
+                      @click="clearLocalPrintPreferences"
+                    >
+                      清除本机打印偏好
+                    </a-button>
+                    <span class="param-item__suffix">
+                      （模板、份数、打印模式、「始终使用选中模板」等本机记忆）
+                    </span>
+                  </div>
+                </div>
               </div>
             </div>
 
@@ -327,6 +342,29 @@ defineOptions({ name: 'SetPrintConfig' })
 
 /** 「打印设置」视图的 key（默认选中） */
 const PRINT_VIEW = 'print'
+
+/**
+ * 清除本机打印偏好（localStorage）。
+ *
+ * 打印弹窗的「始终使用选中模板，下次打印不再弹框」是**本机**行为：
+ * 勾选后想重新选模板，删除这些键即可恢复每次弹窗（服务端配置不受影响）。
+ */
+function clearLocalPrintPreferences() {
+  let removed = 0
+  try {
+    for (let i = localStorage.length - 1; i >= 0; i--) {
+      const key = localStorage.key(i)
+      if (!key) continue
+      if (key.startsWith('print-pref-v2:') || key.startsWith('print-last-template-')) {
+        localStorage.removeItem(key)
+        removed++
+      }
+    }
+  } catch {
+    // localStorage 不可用时什么也不做
+  }
+  message.success(removed ? `已清除 ${removed} 项本机打印偏好` : '本机没有保存的打印偏好')
+}
 
 /**
  * 左列纵向标签（7 项，逐字取自 ql361 实拍）：

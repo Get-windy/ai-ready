@@ -23,6 +23,7 @@ public class PrintChainServiceImpl implements PrintChainService {
     private final SysPrintChainItemMapper chainItemMapper;
     private final SysPrintTemplateMapper templateMapper;
     private final SysPrintClientMapper clientMapper;
+    private final SysPrintPrinterGroupMapper printerGroupMapper;
 
     @Override
     @Transactional(rollbackFor = Exception.class)
@@ -98,9 +99,20 @@ public class PrintChainServiceImpl implements PrintChainService {
             if (template == null || !template.getTenantId().equals(tenantId)) {
                 throw BusinessException.notFound("模板不存在或不属于当前租户: " + item.getTemplateId());
             }
-            SysPrintClient client = clientMapper.selectById(item.getClientId());
-            if (client == null || !client.getTenantId().equals(tenantId)) {
-                throw BusinessException.notFound("客户端不存在或不属于当前租户: " + item.getClientId());
+            // 单机目标与打印机组二选一：绑组时不强制选客户端（组内可包含多台）
+            if (item.getGroupId() != null) {
+                SysPrintPrinterGroup group = printerGroupMapper.selectById(item.getGroupId());
+                if (group == null || !group.getTenantId().equals(tenantId)) {
+                    throw BusinessException.notFound("打印机组不存在或不属于当前租户: " + item.getGroupId());
+                }
+            } else {
+                if (item.getClientId() == null) {
+                    throw BusinessException.badRequest("链路步骤必须指定客户端或打印机组");
+                }
+                SysPrintClient client = clientMapper.selectById(item.getClientId());
+                if (client == null || !client.getTenantId().equals(tenantId)) {
+                    throw BusinessException.notFound("客户端不存在或不属于当前租户: " + item.getClientId());
+                }
             }
 
             SysPrintChainItem chainItem = new SysPrintChainItem();
@@ -109,6 +121,7 @@ public class PrintChainServiceImpl implements PrintChainService {
             chainItem.setTemplateId(item.getTemplateId());
             chainItem.setClientId(item.getClientId());
             chainItem.setPrinterName(item.getPrinterName());
+            chainItem.setGroupId(item.getGroupId());
             chainItem.setScreenshotMode(item.getScreenshotMode() != null ? item.getScreenshotMode() : "DISABLED");
             chainItem.setScreenshotConfirmTimeout(item.getScreenshotConfirmTimeout() != null ? item.getScreenshotConfirmTimeout() : 300);
             chainItem.setScreenshotConfigJson(item.getScreenshotConfigJson());
@@ -221,6 +234,13 @@ public class PrintChainServiceImpl implements PrintChainService {
         vo.setTemplateId(item.getTemplateId());
         vo.setClientId(item.getClientId());
         vo.setPrinterName(item.getPrinterName());
+        vo.setGroupId(item.getGroupId());
+        if (item.getGroupId() != null) {
+            SysPrintPrinterGroup group = printerGroupMapper.selectById(item.getGroupId());
+            if (group != null) {
+                vo.setGroupName(group.getGroupName());
+            }
+        }
         vo.setScreenshotMode(item.getScreenshotMode());
         vo.setScreenshotConfirmTimeout(item.getScreenshotConfirmTimeout());
         vo.setScreenshotConfigJson(item.getScreenshotConfigJson());

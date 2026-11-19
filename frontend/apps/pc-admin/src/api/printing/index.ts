@@ -234,6 +234,8 @@ export interface ChainItemVO {
   clientId: number
   clientName: string
   printerName: string
+  groupId?: number
+  groupName?: string
   screenshotMode: string
   screenshotConfirmTimeout: number
 }
@@ -242,8 +244,11 @@ export interface ChainItemVO {
 export interface ChainItemRequest {
   stepOrder: number
   templateId: number
-  clientId: number
-  printerName: string
+  /** 单机目标；与 groupId 二选一 */
+  clientId?: number
+  printerName?: string
+  /** 打印机组；非空时一次展开为组内每台打印机各一个任务 */
+  groupId?: number
   screenshotMode?: string
   screenshotConfirmTimeout?: number
 }
@@ -283,6 +288,38 @@ export interface PrintClientVO {
 export interface PrintClientRegisterRequest {
   clientName: string
   clientVersion?: string
+}
+
+// ── 打印机组 ──────────────────────────────────────────────
+
+export interface PrinterGroupItem {
+  itemId?: number
+  clientId: number
+  clientName?: string
+  printerName?: string
+  sortOrder?: number
+}
+
+export interface PrinterGroupVO {
+  groupId: number
+  tenantId: number
+  groupName: string
+  storeId?: number | null
+  storeName?: string | null
+  status: string
+  remark?: string | null
+  createdAt?: string
+  updatedAt?: string
+  items: PrinterGroupItem[]
+}
+
+export interface PrinterGroupRequest {
+  groupName: string
+  storeId?: number | null
+  storeName?: string | null
+  status?: string
+  remark?: string
+  items: Array<{ clientId: number; printerName?: string; sortOrder?: number }>
 }
 
 /** 客户端查询参数 */
@@ -796,6 +833,28 @@ export const printingApi = {
     return request.post(`${PREFIX}/clients/${id}/reset-key`)
   },
 
+  // ── 打印机组 ──────────────────────────────────────────
+
+  getPrinterGroups(params: { page?: number; size?: number; keyword?: string }): Promise<ApiResponse<PageResponse<PrinterGroupVO>>> {
+    return request.get(`${PREFIX}/printer-groups`, params)
+  },
+
+  getPrinterGroup(id: number): Promise<ApiResponse<PrinterGroupVO>> {
+    return request.get(`${PREFIX}/printer-groups/${id}`)
+  },
+
+  createPrinterGroup(data: PrinterGroupRequest): Promise<ApiResponse<PrinterGroupVO>> {
+    return request.post(`${PREFIX}/printer-groups`, data)
+  },
+
+  updatePrinterGroup(id: number, data: PrinterGroupRequest): Promise<ApiResponse<PrinterGroupVO>> {
+    return request.put(`${PREFIX}/printer-groups/${id}`, data)
+  },
+
+  deletePrinterGroup(id: number): Promise<ApiResponse<void>> {
+    return request.delete(`${PREFIX}/printer-groups/${id}`)
+  },
+
   // ── 任务管理 ──────────────────────────────────────────
 
   /**
@@ -911,6 +970,21 @@ export const printingApi = {
       null,
       { params: templateId ? { templateId } : {} },
     )
+  },
+
+  /**
+   * 批量渲染：列表勾选多张单据时一次取回，服务端逐张走同一渲染链路。
+   * 顺序与 documentIds 一致，前端按顺序合并打印。
+   */
+  renderDocuments(
+    pageCode: string,
+    documentIds: Array<number | string>,
+    templateId?: number | null,
+  ): Promise<ApiResponse<{ pageCode: string; count: number; documents: DocumentPrintResultVO[] }>> {
+    return request.post(`${PREFIX}/documents/${encodeURIComponent(pageCode)}/batch/render`, {
+      documentIds,
+      ...(templateId ? { templateId } : {}),
+    })
   },
 
   /**

@@ -230,6 +230,7 @@
                 </a-button>
               </a-tooltip>
               <PrintButton
+                page-code="fixed-asset-inventory"
                 template-type="inventory"
                 :business-id="record.id"
                 business-type="fixed_asset_inventory"

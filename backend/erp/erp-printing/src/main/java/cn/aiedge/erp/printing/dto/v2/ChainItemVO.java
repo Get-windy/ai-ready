@@ -16,6 +16,8 @@ public class ChainItemVO {
     private Long clientId;
     private String clientName;
     private String printerName;
+    private Long groupId;
+    private String groupName;
     private String screenshotMode;
     private Integer screenshotConfirmTimeout;
     private String screenshotConfigJson;

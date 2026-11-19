@@ -1,6 +1,8 @@
 package cn.aiedge.erp.printing.controller.v2;
 
+import cn.aiedge.common.exception.BusinessException;
 import cn.aiedge.common.result.ApiResponse;
+import cn.aiedge.erp.printing.dto.v2.BatchDocumentPrintRequest;
 import cn.aiedge.erp.printing.dto.v2.DocumentPrintResult;
 import cn.aiedge.erp.printing.entity.v2.SysPrintTemplate;
 import cn.aiedge.erp.printing.service.DocumentPrintService;
@@ -10,6 +12,7 @@ import cn.aiedge.erp.printing.support.PrintTemplateScene;
 import cn.dev33.satoken.annotation.SaCheckPermission;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
+import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.ContentDisposition;
 import org.springframework.http.HttpHeaders;
@@ -145,6 +148,41 @@ public class DocumentPrintController {
                     e.getMessage(), copyCount, mode);
             throw e;
         }
+    }
+
+    @Operation(summary = "批量按单据渲染打印内容（列表勾选多张一次取回）")
+    @SaCheckPermission("print:format:view")
+    @PostMapping("/{pageCode}/batch/render")
+    public ResponseEntity<ApiResponse<Object>> batchRender(
+            @PathVariable String pageCode,
+            @Valid @RequestBody BatchDocumentPrintRequest request) {
+        List<Long> ids = request.getDocumentIds();
+        if (ids.size() > 200) {
+            throw BusinessException.badRequest("单次最多批量打印 200 张单据");
+        }
+
+        List<DocumentPrintResult> results = new ArrayList<>(ids.size());
+        for (Long documentId : ids) {
+            DocumentPrintResult result = null;
+            try {
+                result = documentPrintService.render(pageCode, documentId, request.getTemplateId());
+                printAuditService.checkLimitAndRecordSuccess(pageCode, documentId, result, 1, "LOCAL");
+                results.add(result);
+            } catch (RuntimeException e) {
+                printAuditService.recordFailure(pageCode, documentId,
+                        result == null ? request.getTemplateId() : result.getTemplateId(),
+                        result == null ? null : result.getTemplateName(),
+                        result == null ? null : result.getDocumentNo(),
+                        e.getMessage(), 1, "LOCAL");
+                throw e;
+            }
+        }
+
+        Map<String, Object> body = new LinkedHashMap<>();
+        body.put("pageCode", pageCode);
+        body.put("count", results.size());
+        body.put("documents", results);
+        return ResponseEntity.ok(ApiResponse.ok(body));
     }
 
     @Operation(summary = "单据打印 PDF（存档/下载）")

@@ -40,6 +40,9 @@ public class SysPrintTask {
 
     private Long templateId;
 
+    /** 打印份数（1~99），NULL 视为 1 */
+    private Integer copies;
+
     private String status;
 
     private Integer priority;

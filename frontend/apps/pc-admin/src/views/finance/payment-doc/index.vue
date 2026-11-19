@@ -59,6 +59,7 @@
             <a-button
               v-if="activeTab === 'doc'"
               size="small"
+              :loading="printing"
               :disabled="!hasPermission('print:format:view')"
               @click="handleBatchPrint"
             >
@@ -278,18 +279,6 @@
       @update:open="showPageConfig = $event"
       @change="handlePageConfigChange"
     />
-
-    <!-- ═══ 批量打印弹窗 ═══ -->
-    <a-modal v-model:open="showPrintDialog" title="批量打印" :width="400" @ok="confirmPrint">
-      <div style="padding: 16px 0;">
-        <div style="margin-bottom: 8px;">打印模板：</div>
-        <a-select v-model:value="printTemplate" style="width: 100%;">
-          <a-select-option value="default">标准模板</a-select-option>
-          <a-select-option value="simple">简化模板</a-select-option>
-          <a-select-option value="detailed">详细模板</a-select-option>
-        </a-select>
-      </div>
-    </a-modal>
   </ErrorBoundary>
 </template>
 
@@ -311,6 +300,7 @@ import { paymentApi } from '@/api/finance'
 import { useRouter } from 'vue-router'
 import { canEditRow, canExportDocs, isOtherDoc } from '@/utils/docOwnership'
 import { hasPermission } from '@/utils/permission'
+import { printDocuments } from '@/utils/printDocuments'
 
 defineOptions({ name: 'FinancePaymentDocList' })
 
@@ -815,9 +805,8 @@ function handlePrintF8() {
   router.push(`/finance/payment-doc/form?id=${selectedRowKeys.value[0]}`)
 }
 
-const showPrintDialog = ref(false)
-const printTemplate = ref('default')
-function handleBatchPrint() {
+const printing = ref(false)
+async function handleBatchPrint() {
   // 基础打印权限是前提
   if (!hasPermission('print:format:view')) {
     message.warning('没有打印权限，无法批量打印')
@@ -832,15 +821,14 @@ function handleBatchPrint() {
     message.warning('选中单据包含他人单据，没有打印他人单据的权限')
     return
   }
-  showPrintDialog.value = true
-}
-async function confirmPrint() {
+  printing.value = true
   try {
-    await paymentApi.batchPrint({ template: printTemplate.value, ids: selectedRowKeys.value })
-    message.success(`已发送打印（模板: ${printTemplate.value}）`)
-    showPrintDialog.value = false
-  } catch {
-    message.error('打印失败')
+    // 系统级批量打印：服务端一次渲染全部单据，前端合并后交给打印机
+    await printDocuments('finance-payment', selectedRowKeys.value, '付款单')
+  } catch (e: any) {
+    message.error('批量打印失败：' + (e?.message || '未知错误'))
+  } finally {
+    printing.value = false
   }
 }
 

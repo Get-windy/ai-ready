@@ -30,6 +30,9 @@ public class PrintTaskVO {
     private Long templateId;
     private String templateName;
 
+    /** 打印份数 */
+    private Integer copies;
+
     private String status;
     private Integer priority;
     private Integer retryCount;

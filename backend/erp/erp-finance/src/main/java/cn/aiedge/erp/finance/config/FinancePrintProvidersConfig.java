@@ -5,10 +5,16 @@ import cn.aiedge.erp.finance.arapadjust.mapper.ArApAdjustMapper;
 import cn.aiedge.erp.finance.cashtransfer.mapper.CashTransferItemMapper;
 import cn.aiedge.erp.finance.cashtransfer.mapper.CashTransferMapper;
 import cn.aiedge.erp.finance.expensedoc.mapper.ExpenseDocMapper;
+import cn.aiedge.erp.payment.mapper.PaymentItemMapper;
+import cn.aiedge.erp.payment.mapper.PaymentMapper;
 import cn.aiedge.erp.payment.mapper.PrePaymentItemMapper;
 import cn.aiedge.erp.payment.mapper.PrePaymentMapper;
 import cn.aiedge.erp.payment.mapper.PreReceiptItemMapper;
 import cn.aiedge.erp.payment.mapper.PreReceiptMapper;
+import cn.aiedge.erp.payment.mapper.ReceiptItemMapper;
+import cn.aiedge.erp.payment.mapper.ReceiptMapper;
+import cn.aiedge.erp.finance.mapper.VoucherItemMapper;
+import cn.aiedge.erp.finance.mapper.VoucherMapper;
 import cn.aiedge.erp.printing.spi.PrintDataProvider;
 import cn.aiedge.erp.printing.support.GenericPrintDataProvider;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -48,6 +54,28 @@ public class FinancePrintProvidersConfig {
     PrintDataProvider financeCashTransferPrintProvider(CashTransferMapper docMapper, CashTransferItemMapper itemMapper,
                                                        ObjectMapper objectMapper) {
         return new GenericPrintDataProvider("finance-cash-transfer", docMapper, itemMapper, "transfer_id", objectMapper);
+    }
+
+    /** 收款单：主表 + 按 receipt_id 取明细 */
+    @Bean
+    PrintDataProvider financeReceiptPrintProvider(ReceiptMapper docMapper, ReceiptItemMapper itemMapper,
+                                                  ObjectMapper objectMapper) {
+        return new GenericPrintDataProvider("finance-receipt", docMapper, itemMapper, "receipt_id", objectMapper);
+    }
+
+    /** 付款单：主表 + 按 payment_id 取明细 */
+    @Bean
+    PrintDataProvider financePaymentPrintProvider(PaymentMapper docMapper, PaymentItemMapper itemMapper,
+                                                  ObjectMapper objectMapper) {
+        return new GenericPrintDataProvider("finance-payment", docMapper, itemMapper, "payment_id", objectMapper);
+    }
+
+    /** 记账凭证：主表 + 按 voucher_id 取分录；明细表没有排序列，不排序 */
+    @Bean
+    PrintDataProvider financeVoucherPrintProvider(VoucherMapper docMapper, VoucherItemMapper itemMapper,
+                                                  ObjectMapper objectMapper) {
+        return new GenericPrintDataProvider(
+                "finance-voucher", docMapper, itemMapper, "voucher_id", null, objectMapper);
     }
 
     /** 费用单：单表单据（没有明细子表），只摊主表 */

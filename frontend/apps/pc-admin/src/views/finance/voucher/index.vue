@@ -29,10 +29,10 @@
             <a-button v-if="showConfigBtn('refresh')" size="small" @click="fetchData">
               <ReloadOutlined /> 刷新
             </a-button>
-            <a-button v-if="showConfigBtn('batchPrint')" size="small" @click="handleBatchPrint">
+            <a-button v-if="showConfigBtn('batchPrint')" size="small" :loading="printing" @click="handleBatchPrint">
               <PrinterOutlined /> 批量打印
             </a-button>
-            <a-button v-if="showConfigBtn('printF8')" size="small" @click="handlePrintF8">
+            <a-button v-if="showConfigBtn('printF8')" size="small" :loading="printing" @click="handlePrintF8">
               <PrinterOutlined /> 打印(F8)
             </a-button>
             <a-button v-if="showConfigBtn('export')" size="small" @click="handleExport">
@@ -147,6 +147,7 @@
               <template #actionCell="{ record }">
                 <a-space v-if="record._isHeader" :size="4">
                   <a-button type="link" size="small" @click="handleView(record)">查看</a-button>
+                  <a-button type="link" size="small" @click="handlePrintRow(record)">打印</a-button>
                   <a-button v-if="record.status === 'draft'" type="link" size="small" @click="handleEdit(record)">修改</a-button>
                   <a-button v-if="record.status === 'draft' || record.status === 'audited'" type="link" size="small" @click="handleConfirm(record)">记账</a-button>
                   <a-button type="link" size="small" @click="handleCopy(record)">复制</a-button>
@@ -187,6 +188,7 @@ import CategoryListLayout from '@/components/CategoryListLayout/CategoryListLayo
 import PageConfigPanel from '@/components/PageConfigPanel/index.vue'
 import { voucherApi, accountSubjectApi } from '@/api/finance'
 import { useRouter } from 'vue-router'
+import { printDocuments } from '@/utils/printDocuments'
 
 defineOptions({ name: 'FinanceVoucherList' })
 
@@ -555,11 +557,38 @@ function handleDelete(record: any) {
   })
 }
 
+/** 打印当前列表页的凭证头（树形表格的明细行不重复打印） */
+const printing = ref(false)
+function collectVoucherIds(): Array<number | string> {
+  return (tableData.value || [])
+    .filter((row: any) => row._isHeader && (row.voucherId || row.id))
+    .map((row: any) => row.voucherId || row.id)
+}
+
+async function printVoucherIds(ids: Array<number | string>) {
+  if (!ids.length) {
+    message.warning('当前列表没有可打印的凭证')
+    return
+  }
+  printing.value = true
+  try {
+    // 系统级批量打印：服务端一次渲染当前页凭证，前端合并后交给打印机
+    await printDocuments('finance-voucher', ids, '凭证')
+  } catch (e: any) {
+    message.error('打印失败：' + (e?.message || '未知错误'))
+  } finally {
+    printing.value = false
+  }
+}
+
 function handlePrintF8() {
-  message.info('打印(F8)待对接打印模板')
+  printVoucherIds(collectVoucherIds())
 }
 function handleBatchPrint() {
-  message.info('批量打印待对接')
+  printVoucherIds(collectVoucherIds())
+}
+function handlePrintRow(record: any) {
+  printVoucherIds([record.voucherId || record.id])
 }
 
 async function handleExport() {

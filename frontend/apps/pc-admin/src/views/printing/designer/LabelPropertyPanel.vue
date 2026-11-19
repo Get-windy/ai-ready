@@ -44,12 +44,69 @@
               @change="(v: any) => setPaper('paperHeight', v)"
             />
           </a-form-item>
+          <a-form-item label="每行标签数">
+            <a-input-number
+              :value="model.labelsPerRow || 1"
+              :min="1"
+              :max="6"
+              :precision="0"
+              style="width: 100%"
+              @change="(v: any) => setOption('labelsPerRow', v)"
+            />
+          </a-form-item>
+          <template v-if="Number(model.labelsPerRow) > 1">
+            <a-form-item label="标签宽 (mm)">
+              <a-input-number
+                :value="model.labelWidth || 0"
+                :min="0"
+                :max="500"
+                :step="0.5"
+                style="width: 100%"
+                @change="(v: any) => setOption('labelWidth', v)"
+              />
+            </a-form-item>
+            <a-form-item label="标签高 (mm)">
+              <a-input-number
+                :value="model.labelHeight || 0"
+                :min="0"
+                :max="500"
+                :step="0.5"
+                style="width: 100%"
+                @change="(v: any) => setOption('labelHeight', v)"
+              />
+            </a-form-item>
+            <a-form-item label="水平间距 (mm)">
+              <a-input-number
+                :value="model.labelGapX ?? 2"
+                :min="0"
+                :max="50"
+                :step="0.5"
+                style="width: 100%"
+                @change="(v: any) => setOption('labelGapX', v)"
+              />
+            </a-form-item>
+            <a-form-item label="垂直间距 (mm)">
+              <a-input-number
+                :value="model.labelGapY ?? 2"
+                :min="0"
+                :max="50"
+                :step="0.5"
+                style="width: 100%"
+                @change="(v: any) => setOption('labelGapY', v)"
+              />
+            </a-form-item>
+          </template>
           <a-form-item label="场景">
             <a-tag>{{ scene }}</a-tag>
           </a-form-item>
         </a-form>
         <div class="panel-hint">
-          标签画布按毫米固定尺寸；改纸张尺寸不会移动已有组件，超出部分会被裁掉。
+          <template v-if="Number(model.labelsPerRow) > 1">
+            多标签排版：纸张宽/高请设为整张标签纸（如 A4 210×297）；标签宽高留 0 时按纸宽均分、整页高，超出自动分页。
+          </template>
+          <template v-else>
+            标签画布按毫米固定尺寸；改纸张尺寸不会移动已有组件，超出部分会被裁掉。
+          </template>
         </div>
       </a-collapse-panel>
     </a-collapse>
@@ -395,6 +452,14 @@ function setPaper(key: 'paperWidth' | 'paperHeight', value: any) {
   if (!Number.isFinite(num)) return
   props.model.paperSize = 'CUSTOM'
   props.model[key] = num
+  emit('change')
+}
+
+/** 多标签排版参数（每行数/标签宽高/间距），0 表示按纸张自动计算 */
+function setOption(key: string, value: any) {
+  const num = Number(value)
+  if (!Number.isFinite(num)) return
+  props.model[key] = Math.max(0, num)
   emit('change')
 }
 

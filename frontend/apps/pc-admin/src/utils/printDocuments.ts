@@ -1,8 +1,8 @@
 /**
  * 多张单据合并成一次打印。
  *
- * 合并是**客户端本分**：后端没有「多单据一次打印」的能力，`/documents/{pageCode}/{id}/render`
- * 一次只渲染一张。所以这里逐张取 HTML（挑模板 / 取数 / 渲染都在服务端），再拼成一份文档发给打印机。
+ * 取数一次性完成：`/documents/{pageCode}/batch/render` 在服务端逐张走同一渲染链路，
+ * 一次返回全部 HTML；这里只负责把多份完整文档拼成一份发给打印机。
  *
  * ⚠️ 合并时**不能把整份渲染结果塞进 `<body>`**：每张结果都是完整 HTML（含自己的 `<style>`
  * 与 `@page`），文档套文档会让内层 `<head>/<style>` 被浏览器丢弃，模板样式与纸张尺寸随之失效。
@@ -35,12 +35,11 @@ export async function printDocuments(
   ids: Array<number | string>,
   docTitle = '单据',
 ): Promise<boolean> {
-  const parts: string[] = []
-  for (const id of ids) {
-    const res: any = await printingApi.renderDocument(pageCode, id)
-    const html = res?.data?.html || res?.html || ''
-    if (html) parts.push(html)
-  }
+  const res: any = await printingApi.renderDocuments(pageCode, ids)
+  const documents = res?.data?.documents || res?.documents || []
+  const parts: string[] = documents
+    .map((doc: any) => doc?.html)
+    .filter((html: any): html is string => typeof html === 'string' && html.length > 0)
   if (!parts.length) {
     message.warning('没有可打印的内容：请确认单据存在，且「打印模板」里有该页面已发布的模板')
     return false

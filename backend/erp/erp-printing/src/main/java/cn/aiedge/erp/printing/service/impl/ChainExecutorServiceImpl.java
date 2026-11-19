@@ -8,6 +8,7 @@ import cn.aiedge.erp.printing.mq.PrintTaskProducer;
 import cn.aiedge.common.exception.BusinessException;
 import cn.aiedge.erp.printing.service.ChainExecutorService;
 import cn.aiedge.erp.printing.service.PrintConfigService;
+import cn.aiedge.erp.printing.service.PrintPrinterGroupService;
 import cn.aiedge.erp.printing.service.ScreenshotService;
 import cn.aiedge.erp.printing.spi.PrintDataProviderRegistry;
 import cn.aiedge.erp.printing.support.PrintBehaviorApplier;
@@ -42,6 +43,7 @@ public class ChainExecutorServiceImpl implements ChainExecutorService {
     private final RedisCache redisCache;
     private final PrintDataProviderRegistry providerRegistry;
     private final PrintConfigService printConfigService;
+    private final PrintPrinterGroupService printerGroupService;
 
     /** 客户端并发锁前缀 */
     private static final String LOCK_KEY_CLIENT_PREFIX = "print:client:lock:";
@@ -100,15 +102,33 @@ public class ChainExecutorServiceImpl implements ChainExecutorService {
                 continue;
             }
 
+            // 步骤绑定了打印机组：一次展开为组内每台打印机各一个任务
+            List<SysPrintPrinterGroupItem> groupItems = printerGroupService.resolveItems(item.getGroupId(), tenantId);
+            if (!groupItems.isEmpty()) {
+                for (SysPrintPrinterGroupItem groupItem : groupItems) {
+                    SysPrintTask task = buildTask(item, chain, request, dataJsonStr, tenantId, userId);
+                    task.setClientId(groupItem.getClientId());
+                    task.setPrinterName(groupItem.getPrinterName());
+                    taskMapper.insert(task);
+                    createdTasks.add(task);
+                }
+                continue;
+            }
+
             SysPrintTask task = buildTask(item, chain, request, dataJsonStr, tenantId, userId);
             taskMapper.insert(task);
             createdTasks.add(task);
         }
 
-        // 6. 自动启动第一个步骤
+        // 6. 自动启动第一个步骤（同一 step 可能因打印机组展开为多个任务，全部启动）
         if (!createdTasks.isEmpty()) {
-            SysPrintTask firstTask = createdTasks.get(0);
-            processTask(firstTask);
+            int firstStep = createdTasks.stream()
+                    .mapToInt(SysPrintTask::getStepOrder)
+                    .min()
+                    .orElse(1);
+            createdTasks.stream()
+                    .filter(task -> task.getStepOrder() == firstStep)
+                    .forEach(this::processTask);
         }
 
         return createdTasks.stream()
@@ -181,6 +201,10 @@ public class ChainExecutorServiceImpl implements ChainExecutorService {
 
         // 模板
         task.setTemplateId(item.getTemplateId());
+
+        // 份数：随任务下发，客户端静默打印时使用
+        int copies = request.getCopies() == null ? 1 : Math.max(1, Math.min(request.getCopies(), 99));
+        task.setCopies(copies);
 
         // 初始状态：始终 PENDING，打印立即执行，截图作为独立并行流程不影响任务状态
         task.setStatus("PENDING");
@@ -383,6 +407,7 @@ public class ChainExecutorServiceImpl implements ChainExecutorService {
         vo.setClientId(task.getClientId());
         vo.setPrinterName(task.getPrinterName());
         vo.setTemplateId(task.getTemplateId());
+        vo.setCopies(task.getCopies() == null ? 1 : task.getCopies());
         vo.setStatus(task.getStatus());
         vo.setPriority(task.getPriority());
         vo.setRetryCount(task.getRetryCount());

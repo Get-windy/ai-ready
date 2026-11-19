@@ -263,3 +263,44 @@ const { printDialogRef, printData, handlePrint } = useListPrint({
 `pageWidth 297 / pageHeight 210`；模板名写「结果集模板（横向·v2）」以便一眼分辨）。
 实测 `purchase-doc-query`（37 列）、`purchase-sales-driven`（42 列）用横向，
 其余结果集页（≤14 列）用纵向的 `_result-set.json`。
+
+## 八、系统级打印入口与生产级差距（2026-11-19）
+
+本节记录本轮把打印收敛成**系统级能力**的改动，以及仍然存在的差距。改代码请同步本节。
+
+### 已落地
+
+| 能力 | 实现位置 |
+|---|---|
+| 业务页面统一入口 | `components/business/print-button/PrintButton.vue` 内部改为打开 `PrintDialog`（模板选择/预览/份数/本地远程一体），只有「单独传 chainId、无单据上下文」的旧调用方保留直接提交 |
+| 本机打印偏好 | `components/PrintDialog/printPreferences.ts`：按「租户 + 用户 + pageCode」记住模板、份数、模式、页码范围 |
+| 「始终使用选中模板，下次不再弹框」 | `PrintDialog.open()`：命中偏好时直接渲染出纸；调用方传 `{ forceDialog: true }`（PrintButton 用 Shift+点击）可强制弹窗；打印设置页提供「清除本机打印偏好」 |
+| 「记住份数」 | 同上；未勾选时回到页面默认份数 |
+| 份数真正生效（本地） | `components/PrintDialog/printHtml.ts`：浏览器 `window.print()` 不支持份数，改为在文档层重复 N 份并强制分页 |
+| 页码范围真正生效（本地） | 同上：按 `.print-page` 裁剪；自由布局无分页结构时明确提示「范围未生效」而不是打空白 |
+| 批量打印一次取数 | 后端 `POST /api/v2/print/documents/{pageCode}/batch/render`（≤200 张，逐张同链路渲染 + 审计）；前端 `printDocuments()` 由 N 次请求改为 1 次 |
+| 远程打印份数 | `ChainTaskExecuteRequest.copies` → `sys_print_task.copies`（迁移 `V11.687.0`）→ 客户端轮询/MQ 都带份数 → `webContents.print({ copies })` |
+| 收/付款单真实打印 | 后端注册 `finance-receipt` / `finance-payment` 装配器；表单页接 `PrintDialog`，列表页「批量打印」走后端批量渲染；内置模板 `finance_receipt_49` / `finance_payment_50` |
+| 针式套打偏移（分区模板） | 引擎 `doRenderSections` 读取 `offsetX/offsetY`；设计器纸张面板可填（毫米，支持小数） |
+| 连续纸 / 纸张不分页 | 模板 `noPaging=true`：明细一页到底、高度随内容；设计器纸张面板开关 |
+| 辅助背景图（套打底图） | 模板 `backgroundImage` + `backgroundOpacity`；分区与自由布局两条渲染路径都生效；设计器纸张面板可填；地址仅允许 http(s)/data:image/站内路径并做 CSS 转义 |
+| 停滞任务自动重派 | `scheduler/PrintTaskRetryScheduler`：QUEUED/FAILED 超 30 秒、PRINTING 超 10 分钟自动重派，受 `retryCount/maxRetry` 约束，Redis 锁防多实例重复 |
+| 死信队列消费 | `mq/PrintDlxConsumer`：消费 `print.dlx.queue`，把对应任务标记 FAILED 等待重试调度；消息格式异常只记日志，不会无限 requeue |
+| 打印机组 / 门店绑定 | 新表 `sys_print_printer_group` + `_item`（迁移 V11.688.0），CRUD 接口 `/v2/print/printer-groups`，前端「打印机组」页；链路节点加 `group_id`，执行时按组成员展开为多条任务并启动同一首步骤的全部任务；迁移已在开发库执行 |
+| 系统预置模板按需落库 | 内置模板库覆盖全部已接单据；租户首次打印某页面时 `DocumentPrintService.listPublished` 自动调用 seed 复制到本租户（幂等、只补缺失、不覆盖租户改动），不再要求手动「初始化模板」；租户可复制/修改/新建，模板行按 `tenant_id` 隔离 |
+| 客户端离线补拉 | `print-client/services/taskPoller.ts`：WebSocket 断开时每 30 秒走 REST 轮询补拉积压任务，按 taskCode 去重；WS 恢复即停 |
+| 标签打印编码修复 | 物流/箱号标签的 pageCode 由 `erp/shipment` 改为 `erp-shipment`——路径参数不能含 `/`，原编码请求模板接口会 400 |
+| 多标签网格排版（服务端） | 模板 `labelsPerRow>1` 时，`FormatEngine.doRenderLabelSheet` 一次渲染整张纸：按每行 N 个、标签宽高/间距排布，超出自动换行与分页；标签内组件仍用相对标签的 mm 坐标。设计器标签属性面板可配置，LabelPrintDialog 自动切换为整页渲染；`labelsPerRow=1` 时原逐张打印路径不变 |
+| 合同打印 | 后端登记 `crm-contract-doc`（主表 + 条款，按 sort_order）；列表行内打印按钮显式指定该编码；内置模板补条款明细 |
+| 费用申请 / 报销打印 | 手写 JPA 装配器 `expense-application` / `expense-reimbursement`（报销单合并申请单字段与明细）；内置模板按实体字段修正并补明细表；审批页按当前页签动态选择编码 |
+| 固定资产卡片打印 | 手写 JPA 装配器 `fixed-asset-doc`；列表行与资产详情页显式指定编码；内置模板字段对齐实体（custodianName / purchaseDate） |
+| 固定资产次级单据 | 通用 JPA 装配器覆盖处置/调拨/盘点/购置申请（`fixed-asset-disposal|transfer|inventory|purchase`）；内置模板字段对齐实体 |
+| 记账凭证打印 | 通用装配器 `finance-voucher`（主表 + 按 voucher_id 取分录）；列表页行内打印、F8 与批量打印均走真实渲染；内置明细模板字段对齐实体 |
+
+### 差距（按业务影响排序，待办）
+
+1. **模板设计器剩余增强**：自由布局的对齐辅助线与吸附（非阻塞；分区模板已有完整属性编辑、撤销/重做 Ctrl+Z/Y、套打底图、连续纸与偏移）。
+2. 标签模式已支持服务端整页网格排版；单标签逐张打印与客户端拼版保留为兼容路径。
+3. 单据打印入口已覆盖销售/采购/库存/财务/合同/费用/固定资产/凭证；新增单据按「注册装配器 + 声明 pageCode + 建模板」三步接入。
+4. **服务端截图**：`executeScreenshot` 只产 HTML 并置 `PENDING`，真实截图仍依赖客户端（需要引入 headless 浏览器，属独立迭代）。
+5. **服务端截图**：`executeScreenshot` 只产 HTML 并置 `PENDING`，真实截图仍依赖客户端。
