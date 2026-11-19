@@ -563,7 +563,7 @@ const fetchClientOptions = async () => {
 
 const fetchPrinterGroupOptions = async () => {
   try {
-    const res: any = await printingApi.getPrinterGroups({ page: 1, size: 200 })
+    const res: any = await printingApi.getPrinterGroups({ pageNum: 1, pageSize: 200 })
     const records = res?.records || res?.data?.records || []
     printerGroupOptions.value = records.map((group: any) => ({
       label: group.groupName,

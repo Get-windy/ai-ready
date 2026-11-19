@@ -288,8 +288,8 @@ async function fetchData() {
   loading.value = true
   try {
     const res: any = await printingApi.getPrinterGroups({
-      page: pagination.current,
-      size: pagination.pageSize,
+      pageNum: pagination.current,
+      pageSize: pagination.pageSize,
       keyword: keyword.value || undefined,
     })
     const body = res?.data || res || {}

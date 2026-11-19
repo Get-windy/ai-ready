@@ -54,11 +54,12 @@ public class PrintPrinterGroupController {
     @SaCheckPermission("print:printer-group:list")
     @GetMapping
     public ResponseEntity<ApiResponse<Object>> page(
-            @RequestParam(defaultValue = "1") int page,
-            @RequestParam(defaultValue = "20") int size,
+            @RequestParam(defaultValue = "1") Long pageNum,
+            @RequestParam(defaultValue = "20") Long pageSize,
             @RequestParam(required = false) String keyword,
             @RequestHeader(required = false) Long tenantId) {
-        Page<PrinterGroupVO> result = groupService.page(resolveTenantId(tenantId), page, size, keyword);
+        Page<PrinterGroupVO> result = groupService.page(
+                resolveTenantId(tenantId), pageNum.intValue(), pageSize.intValue(), keyword);
         return ResponseEntity.ok(ApiResponse.ok(result));
     }
 

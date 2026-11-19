@@ -835,7 +835,7 @@ export const printingApi = {
 
   // ── 打印机组 ──────────────────────────────────────────
 
-  getPrinterGroups(params: { page?: number; size?: number; keyword?: string }): Promise<ApiResponse<PageResponse<PrinterGroupVO>>> {
+  getPrinterGroups(params: { pageNum?: number; pageSize?: number; keyword?: string }): Promise<ApiResponse<PageResponse<PrinterGroupVO>>> {
     return request.get(`${PREFIX}/printer-groups`, params)
   },
 
