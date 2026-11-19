@@ -606,43 +606,50 @@ async function loadDashboardData() {
   // 实时数据：全部来自后端真实聚合（口径见 backend `DashboardMapper`）。
   // ⚠️ 响应拦截器**已经解包**（返回 data 本身），写 `statsRes.data` 恒为 undefined
   //    —— 改造前那六个硬编码假数就写在这个恒不执行的 if 里。
-  try {
-    const stats = (await dashboardApi.getStats()) as unknown as DashboardStats
-    kpiStats.value = (stats || {}) as Record<string, unknown>
-    realtime.value = {
-      monthlyIncome: pickNum(stats?.monthlyIncome),
-      todayIncome: pickNum(stats?.todayIncome),
-      monthlyExpense: pickNum(stats?.monthlyExpense),
-      todayExpense: pickNum(stats?.todayExpense),
-      monthlyCost: pickNum(stats?.monthlyCost),
-      // 费用 = 支出合计 − 营业成本（含期间费用、税金及附加、营业外支出、所得税）
-      monthlyFee: numOrNull(stats?.monthlyExpense, stats?.monthlyCost),
-      monthlyGrossProfit: pickNum(stats?.monthlyGrossProfit),
-      todayGrossProfit: pickNum(stats?.todayGrossProfit),
-      monthlyNetProfit: pickNum(stats?.monthlyNetProfit),
-      todayNetProfit: pickNum(stats?.todayNetProfit)
-    }
-  } catch (e) {
-    console.warn('[工作台] KPI 加载失败：卡片显示 `—`（不回填假数据、也不冒充 0）', e)
-    kpiStats.value = {}
-    realtime.value = {
-      monthlyIncome: null,
-      todayIncome: null,
-      monthlyExpense: null,
-      todayExpense: null,
-      monthlyCost: null,
-      monthlyFee: null,
-      monthlyGrossProfit: null,
-      todayGrossProfit: null,
-      monthlyNetProfit: null,
-      todayNetProfit: null
+  //
+  // KPI 聚合比其他卡片慢得多（10+ 条汇总查询）。这里给它单独 15s 超时并与
+  // 趋势/排行并行：慢的那一块只影响自己的卡片，不再让整个工作台等 30s。
+  const loadStats = async () => {
+    try {
+      const stats = (await dashboardApi.getStats(undefined, { timeout: 15000 })) as unknown as DashboardStats
+      kpiStats.value = (stats || {}) as Record<string, unknown>
+      realtime.value = {
+        monthlyIncome: pickNum(stats?.monthlyIncome),
+        todayIncome: pickNum(stats?.todayIncome),
+        monthlyExpense: pickNum(stats?.monthlyExpense),
+        todayExpense: pickNum(stats?.todayExpense),
+        monthlyCost: pickNum(stats?.monthlyCost),
+        // 费用 = 支出合计 − 营业成本（含期间费用、税金及附加、营业外支出、所得税）
+        monthlyFee: numOrNull(stats?.monthlyExpense, stats?.monthlyCost),
+        monthlyGrossProfit: pickNum(stats?.monthlyGrossProfit),
+        todayGrossProfit: pickNum(stats?.todayGrossProfit),
+        monthlyNetProfit: pickNum(stats?.monthlyNetProfit),
+        todayNetProfit: pickNum(stats?.todayNetProfit)
+      }
+    } catch (e) {
+      console.warn('[工作台] KPI 加载失败：卡片显示 `—`（不回填假数据、也不冒充 0）', e)
+      kpiStats.value = {}
+      realtime.value = {
+        monthlyIncome: null,
+        todayIncome: null,
+        monthlyExpense: null,
+        todayExpense: null,
+        monthlyCost: null,
+        monthlyFee: null,
+        monthlyGrossProfit: null,
+        todayGrossProfit: null,
+        monthlyNetProfit: null,
+        todayNetProfit: null
+      }
     }
   }
 
   // 无财务权限时不请求趋势与排行：后端同样会返回空数据，这里省掉两次往返。
-  if (canViewFinancials.value) {
-    await Promise.all([loadTrend(), loadRankings()])
-  }
+  const extras = canViewFinancials.value
+    ? Promise.all([loadTrend(), loadRankings()])
+    : Promise.resolve()
+
+  await Promise.all([loadStats(), extras])
 }
 
 /** 后端缺该字段 = 本系统没有这个口径 ⇒ null（展示为 `—`），不是 0。 */

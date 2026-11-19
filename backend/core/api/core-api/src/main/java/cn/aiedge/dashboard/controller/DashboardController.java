@@ -71,6 +71,20 @@ public class DashboardController {
     private final SaleOrderMapper saleOrderMapper;
     private final StockService stockService;
 
+    /**
+     * 工作台聚合结果缓存：同一租户（且同一财务权限口径）30 秒内复用。
+     *
+     * <p>{@code /stats} 要做 10+ 条跨表汇总，首屏每次都全量重算是主要耗时来源。
+     * 工作台指标容忍几十秒的陈旧；写操作后的即时变化由用户手动刷新感知。
+     * 本地缓存不引入外部依赖，多实例下最坏也只是各自多算一次。</p>
+     */
+    private static final long STATS_CACHE_TTL_MS = 30_000L;
+    private static final java.util.Map<String, CachedStats> STATS_CACHE =
+            new java.util.concurrent.ConcurrentHashMap<>();
+
+    private record CachedStats(Map<String, Object> data, long cachedAt) {
+    }
+
     // ══════════════════════ KPI ══════════════════════
 
     /**
@@ -86,6 +100,12 @@ public class DashboardController {
         Long tenantId = SecurityUtils.getCurrentTenantId();
         Map<String, Object> stats = new LinkedHashMap<>();
         boolean showFinancials = canViewFinancials();
+
+        String cacheKey = tenantId + ":" + showFinancials;
+        CachedStats cached = STATS_CACHE.get(cacheKey);
+        if (cached != null && System.currentTimeMillis() - cached.cachedAt() < STATS_CACHE_TTL_MS) {
+            return Result.ok(new LinkedHashMap<>(cached.data()));
+        }
 
         LocalDate today = LocalDate.now();
         LocalDateTime todayStart = today.atStartOfDay();
@@ -277,6 +297,12 @@ public class DashboardController {
             stats.put("stockAlert", 0);
         }
 
+        // 写缓存：深拷贝顶层即可，内层 Map 只读；顺带清理过期键，避免租户切换后无限增长
+        STATS_CACHE.put(cacheKey, new CachedStats(new LinkedHashMap<>(stats), System.currentTimeMillis()));
+        if (STATS_CACHE.size() > 200) {
+            long expireBefore = System.currentTimeMillis() - STATS_CACHE_TTL_MS;
+            STATS_CACHE.entrySet().removeIf(entry -> entry.getValue().cachedAt() < expireBefore);
+        }
         return Result.ok(stats);
     }
 

@@ -121,9 +121,17 @@ export interface StockAlertItem {
 // ── API 方法 ────────────────────────────────────────────
 
 export const dashboardApi = {
-  /** 获取仪表盘 KPI 统计数据 */
-  getStats(params?: { startDate?: string; endDate?: string }): Promise<ApiResponse<DashboardStats>> {
-    return request.get('/dashboard/stats', { params })
+  /**
+   * 获取仪表盘 KPI 统计数据。
+   *
+   * @param options.timeout 可选：工作台用它把聚合接口的等待压到 15s，
+   *   超时后局部显示「—」，不再拖住趋势图与排行的加载。
+   */
+  getStats(
+    params?: { startDate?: string; endDate?: string },
+    options?: { timeout?: number },
+  ): Promise<ApiResponse<DashboardStats>> {
+    return request.get('/dashboard/stats', params, options)
   },
 
   /**
