@@ -103,10 +103,21 @@ function mapProductOption(p: any): OptionItem {
  * 明细单元格显示的是记录自带的 `productName`，选商品走「商品选择」弹窗（服务端分页搜索），
  * 所以这里不需要把 3000+ 商品全量拉进池。
  */
-// pageSize 收敛到 500：后端 maxLimit 收紧后 1000 会被静默截断；这里只要首屏候选，不翻页（全量 11MB 会卡顿）
-function fetchProducts(pageSize = 500): Promise<OptionItem[]> {
-  return request.get('/erp/product/page', { params: { pageNum: 1, pageSize } })
-    .then((res: any) => (res?.records || res?.data?.records || []).map(mapProductOption))
+// 首屏候选只取 100 条：商品选择走服务端分页搜索，候选池不需要全量。
+// 500 条时后端要为 500 行做库存汇总 / 等级价 / 单位 / 图片文件校验，实测 4s+。
+let productsCache: Promise<OptionItem[]> | null = null
+
+function fetchProducts(pageSize = 100): Promise<OptionItem[]> {
+  if (!productsCache) {
+    productsCache = request.get('/erp/product/page', { params: { pageNum: 1, pageSize } })
+      .then((res: any) => (res?.records || res?.data?.records || []).map(mapProductOption))
+      .catch((e) => {
+        // 失败不缓存，下次进入页面还能重试
+        productsCache = null
+        throw e
+      })
+  }
+  return productsCache
 }
 
 export const optionsApi = {

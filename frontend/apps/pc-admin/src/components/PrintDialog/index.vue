@@ -287,10 +287,15 @@ const props = defineProps<{
    * 与 documentId 二选一；两者都给时优先 documentId。
    */
   printData?: Record<string, any>
-  /** 页面打印设置：默认打印模板ID（未指定时用模板自身的默认标记） */
-  defaultTemplateId?: number | null
-  /** 页面打印设置：默认打印份数 */
-  defaultCopies?: number
+  /**
+   * 页面打印设置：默认打印模板ID（未指定时用模板自身的默认标记）。
+   *
+   * 后端把 Long 序列化为字符串（AI_DEVELOPER_RULES §12.1），页面配置里拿到的
+   * 往往是 `"203"` 而不是 `203`；这里按字符串统一比较，避免默认模板静默不生效。
+   */
+  defaultTemplateId?: number | string | null
+  /** 页面打印设置：默认打印份数（页面配置可能从 JSON 读成字符串） */
+  defaultCopies?: number | string
   /** 页面打印设置：始终使用最后一次打印的模板，打印时不再选择 */
   alwaysLastTemplate?: boolean
   /**
@@ -472,18 +477,21 @@ async function loadTemplates() {
 
     const prefs = restorePreferences()
     if (!prefs.rememberCopies) {
-      copies.value = props.defaultCopies && props.defaultCopies > 0 ? props.defaultCopies : 1
+      const defaultCopies = Number(props.defaultCopies)
+      copies.value = Number.isFinite(defaultCopies) && defaultCopies > 0 ? defaultCopies : 1
     }
 
     // 优先级：勾选「始终使用」时的本机模板 > 页面打印设置指定模板 > 上次使用 > 模板默认 > 第一个
+    // ID 一律按字符串比较：后端 Long 序列化为字符串，Number 与 String 混比会静默匹配失败。
+    const sameId = (a: unknown, b: unknown) => a != null && b != null && String(a) === String(b)
     const byPreferred = (alwaysUseTemplate.value && prefs.templateId)
-      ? templates.value.find(t => t.templateId === prefs.templateId)
+      ? templates.value.find(t => sameId(t.templateId, prefs.templateId))
       : undefined
-    const bySetting = props.defaultTemplateId
-      ? templates.value.find(t => t.templateId === props.defaultTemplateId)
+    const bySetting = props.defaultTemplateId != null
+      ? templates.value.find(t => sameId(t.templateId, props.defaultTemplateId))
       : undefined
     const byLastUsed = (!alwaysUseTemplate.value && prefs.templateId)
-      ? templates.value.find(t => t.templateId === prefs.templateId)
+      ? templates.value.find(t => sameId(t.templateId, prefs.templateId))
       : undefined
     const byDefault = templates.value.find(t => t.isDefault)
     const picked = byPreferred || bySetting || byLastUsed || byDefault || templates.value[0]

@@ -949,7 +949,9 @@ onBeforeUnmount(() => {
 }
 
 .kpi-card {
-  min-width: 160px;
+  /* 160px 时数据加载后数值变长会把整排卡片挤动；176px + 等宽数字可消除这次 CLS */
+  min-width: 176px;
+  font-variant-numeric: tabular-nums;
   padding: 14px 16px;
   background: var(--surface-sunken, #f5f7fb);
   border-radius: var(--radius-md, 10px);
@@ -1006,6 +1008,8 @@ onBeforeUnmount(() => {
 
 .rank-section {
   margin-bottom: 0;
+  /* 排行数据加载后列表由空态长到 5 行；预留高度避免整行卡片向下跳动 */
+  min-height: 240px;
 }
 
 .rank-table {
