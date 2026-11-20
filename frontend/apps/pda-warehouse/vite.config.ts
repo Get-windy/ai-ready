@@ -21,7 +21,16 @@ export default defineConfig({
   },
   server: {
     port: 3003,
-    host: true
+    host: true,
+    // PDA 的两个 axios 实例都用相对前缀 `/api...`，开发态必须代理到 core-api；
+    // 目标写 127.0.0.1 而不是 localhost：Node 18+ 会把 localhost 优先解析成 ::1，
+    // 而本机 Java 只监听 IPv4，会报 ECONNREFUSED。
+    proxy: {
+      '/api': {
+        target: process.env.VITE_API_TARGET || 'http://127.0.0.1:5655',
+        changeOrigin: true
+      }
+    }
   },
   build: {
     outDir: 'dist',

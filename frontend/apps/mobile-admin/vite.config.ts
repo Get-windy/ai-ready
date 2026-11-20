@@ -26,7 +26,7 @@ export default defineConfig({
     // src/api/index.ts 与 src/api/workflow.ts 的 baseURL 均为真实前缀 `/api`，必须靠这条代理才能联通。
     proxy: {
       '/api': {
-        target: 'http://localhost:5655',
+        target: process.env.VITE_API_TARGET || 'http://127.0.0.1:5655',
         changeOrigin: true
       }
     }

@@ -25,7 +25,7 @@ export default defineConfig({
     // 司机端所有 /api/** 转发到 core-api（`utils/request` 的 baseURL 为 /api）
     proxy: {
       '/api': {
-        target: 'http://localhost:5655',
+        target: process.env.VITE_API_TARGET || 'http://127.0.0.1:5655',
         changeOrigin: true,
       },
     },
