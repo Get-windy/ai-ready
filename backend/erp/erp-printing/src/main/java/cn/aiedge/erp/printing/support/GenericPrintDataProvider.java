@@ -94,8 +94,9 @@ public class GenericPrintDataProvider implements PrintDataProvider {
             int fallbackLineNo = 1;
             for (Object item : items) {
                 Map<String, Object> row = new LinkedHashMap<>(toMap(item));
-                // 库里 line_no 可能是空的：打印时按顺序补，免得整列空白
-                if (row.containsKey("lineNo") && row.get("lineNo") == null) {
+                // 库里 line_no 可能是空的、个别明细实体根本没有该字段（如 WMS 明细）：
+                // 统一按顺序补，模板的「行号」列才能对所有通用单据生效。
+                if (!row.containsKey("lineNo") || row.get("lineNo") == null) {
                     row.put("lineNo", fallbackLineNo);
                 }
                 fallbackLineNo++;

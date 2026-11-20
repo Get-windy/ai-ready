@@ -209,8 +209,10 @@
                   class="action-cell-inner"
                 >
                   <PrintButton
+                    page-code="finance-receivable"
                     template-type="receivable"
                     :business-id="record.id"
+                    :record="receivablePrintPayload(record)"
                     business-type="receivable"
                     button-text=""
                     button-size="small"
@@ -492,6 +494,25 @@ const statusLabelMap: Record<string, string> = {
   partial: '部分核销',
   written_off: '已核销',
   bad_debt: '坏账'
+}
+
+/** 打印单行应收明细：结果集模板按 rows/columns 渲染，状态先转中文 */
+function receivablePrintPayload(record: any) {
+  return {
+    title: '应收明细',
+    printTime: new Date().toLocaleString('zh-CN'),
+    columns: [
+      { key: 'sourceNo', title: '来源单号' },
+      { key: 'customerName', title: '客户' },
+      { key: 'totalAmount', title: '总额', align: 'right' },
+      { key: 'paidAmount', title: '已核销', align: 'right' },
+      { key: 'remainingAmount', title: '余额', align: 'right' },
+      { key: 'dueDate', title: '到期日' },
+      { key: 'statusText', title: '状态' },
+    ],
+    rows: [{ ...record, statusText: statusLabelMap[record.status] || record.status || '' }],
+    totalText: '共 1 条',
+  }
 }
 
 const columns = computed(() => [

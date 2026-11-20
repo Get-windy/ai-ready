@@ -1,5 +1,10 @@
 import { app, BrowserWindow, ipcMain } from 'electron'
 import Store from 'electron-store'
+import axios from 'axios'
+import { promises as fs } from 'fs'
+import os from 'os'
+import path from 'path'
+import { print as printPdfFile, PrintOptions as PdfFilePrintOptions } from 'pdf-to-printer'
 import { renderTemplateToHtml, TemplateJson } from './formatEngine'
 
 export interface PrinterInfo {
@@ -19,6 +24,7 @@ interface PrintOptions {
   pageSize?: string
   copies?: number
   duplex?: boolean
+  landscape?: boolean
   printerName?: string
 }
 
@@ -28,6 +34,25 @@ interface PrintResult {
   taskId: string
   error?: string
   duration?: number
+}
+
+/** PDF 打印参数（对应 pdf-to-printer 的能力，外加本客户端的默认值） */
+export interface PdfPrintOptions {
+  printerName?: string
+  copies?: number
+  paperSize?: string
+  orientation?: 'portrait' | 'landscape'
+  scale?: 'noscale' | 'shrink' | 'fit'
+  monochrome?: boolean
+}
+
+/** 单台打印机的默认参数；与全局参数合并后使用 */
+export interface PrinterSettings extends PdfPrintOptions {
+  /** 文本/HTML 模式的页边距（mm） */
+  marginTop?: number
+  marginBottom?: number
+  marginLeft?: number
+  marginRight?: number
 }
 
 class PrinterService {
@@ -138,6 +163,7 @@ class PrinterService {
 
   public async printHTML(taskId: string, htmlContent: string, options?: PrintOptions): Promise<PrintResult> {
     const printerName = this.resolvePrinterName(options?.printerName)
+    const per = this.getPrinterSettings(printerName)
     const startTime = Date.now()
     this.printingTasks.set(taskId, { startTime, printerName })
 
@@ -154,10 +180,17 @@ class PrinterService {
         printerName,
         printBackground: options?.printBackground ?? true,
         color: options?.color ?? true,
-        margins: options?.margins ?? { top: 10, bottom: 10, left: 10, right: 10 },
-        pageSize: options?.pageSize ?? 'A4',
-        copies: options?.copies ?? 1,
-        duplex: options?.duplex ?? false
+        margins: options?.margins ?? {
+          top: per.marginTop ?? 10,
+          bottom: per.marginBottom ?? 10,
+          left: per.marginLeft ?? 10,
+          right: per.marginRight ?? 10
+        },
+        pageSize: options?.pageSize ?? per.paperSize ?? String(this.store.get('paperSize', 'A4')),
+        copies: options?.copies ?? per.copies ?? 1,
+        duplex: options?.duplex ?? false,
+        landscape: options?.landscape
+          ?? (per.orientation ?? String(this.store.get('orientation', 'portrait'))) === 'landscape'
       })
 
       const duration = Date.now() - startTime
@@ -171,6 +204,102 @@ class PrinterService {
       if (!win.isDestroyed()) {
         win.close()
       }
+    }
+  }
+
+  /**
+   * PDF 打印：服务端已经把模板渲染成 PDF，这里只负责把文件送到打印机。
+   *
+   * <p>与 HTML 打印互补：复杂分页/条码/字体在服务端 PDF 里已经定版，
+   * 客户端不需要再用 Chromium 重排一次；纸张、方向、份数、单色都在这里应用。</p>
+   */
+  public async printPdf(
+    taskId: string,
+    pdf: Buffer | string,
+    options?: PdfPrintOptions
+  ): Promise<PrintResult> {
+    const printerName = this.resolvePrinterName(options?.printerName)
+    const startTime = Date.now()
+    this.printingTasks.set(taskId, { startTime, printerName })
+
+    let tempFile = ''
+    let shouldDelete = false
+    try {
+      if (typeof pdf === 'string') {
+        tempFile = pdf
+      } else {
+        tempFile = path.join(os.tmpdir(), `aicode-print-${taskId}-${Date.now()}.pdf`)
+        await fs.writeFile(tempFile, pdf)
+        shouldDelete = true
+      }
+
+      const settings = this.mergedPdfSettings(printerName, options)
+      const pdfOptions: PdfFilePrintOptions = {
+        printer: printerName,
+        copies: settings.copies,
+        paperSize: settings.paperSize,
+        orientation: settings.orientation,
+        scale: settings.scale,
+        monochrome: settings.monochrome,
+        silent: true
+      }
+      await printPdfFile(tempFile, pdfOptions)
+
+      const duration = Date.now() - startTime
+      this.printingTasks.delete(taskId)
+      return { success: true, printerName, taskId, duration }
+    } catch (error: any) {
+      const duration = Date.now() - startTime
+      this.printingTasks.delete(taskId)
+      return { success: false, printerName, taskId, error: error.message, duration }
+    } finally {
+      if (shouldDelete && tempFile) {
+        fs.unlink(tempFile).catch(() => undefined)
+      }
+    }
+  }
+
+  /** 从服务端下载任务 PDF 并打印；失败时抛错，由调用方决定是否回落 HTML。 */
+  public async printPdfFromUrl(
+    taskId: string,
+    url: string,
+    options?: PdfPrintOptions
+  ): Promise<PrintResult> {
+    const res = await axios.get(url, {
+      responseType: 'arraybuffer',
+      timeout: 30_000
+    })
+    return this.printPdf(taskId, Buffer.from(res.data), options)
+  }
+
+  // ── 打印机级设置 ────────────────────────────────────────
+
+  public getPrinterSettings(printerName: string): PrinterSettings {
+    const map = (this.store.get('printer.settings', {}) || {}) as Record<string, PrinterSettings>
+    return map[printerName] || {}
+  }
+
+  public setPrinterSettings(printerName: string, settings: PrinterSettings): PrinterSettings {
+    const map = (this.store.get('printer.settings', {}) || {}) as Record<string, PrinterSettings>
+    map[printerName] = { ...(map[printerName] || {}), ...settings }
+    this.store.set('printer.settings', map)
+    return map[printerName]
+  }
+
+  public getAllPrinterSettings(): Record<string, PrinterSettings> {
+    return (this.store.get('printer.settings', {}) || {}) as Record<string, PrinterSettings>
+  }
+
+  private mergedPdfSettings(printerName: string, options?: PdfPrintOptions): Required<Pick<PdfPrintOptions, 'copies' | 'paperSize' | 'orientation' | 'scale' | 'monochrome'>> {
+    const per = this.getPrinterSettings(printerName)
+    const globalPaper = String(this.store.get('paperSize', 'A4') || 'A4')
+    const globalOrientation = (this.store.get('orientation', 'portrait') as 'portrait' | 'landscape')
+    return {
+      copies: options?.copies ?? per.copies ?? 1,
+      paperSize: options?.paperSize ?? per.paperSize ?? globalPaper,
+      orientation: options?.orientation ?? per.orientation ?? globalOrientation ?? 'portrait',
+      scale: options?.scale ?? per.scale ?? 'fit',
+      monochrome: options?.monochrome ?? per.monochrome ?? false
     }
   }
 
@@ -262,6 +391,19 @@ class PrinterService {
     ipcMain.handle('printer-capture', async (_event, templateJson: TemplateJson, dataJson: Record<string, any>) =>
       await this.captureScreenshot(templateJson, dataJson)
     )
+    ipcMain.handle('printer-print-pdf', async (_event, taskId: string, pdfBase64: string, options?: PdfPrintOptions) =>
+      await this.printPdf(taskId, Buffer.from(pdfBase64, 'base64'), options)
+    )
+    ipcMain.handle('printer-print-pdf-url', async (_event, taskId: string, url: string, options?: PdfPrintOptions) =>
+      await this.printPdfFromUrl(taskId, url, options)
+    )
+    ipcMain.handle('printer-settings-get', async (_event, printerName: string) =>
+      this.getPrinterSettings(printerName)
+    )
+    ipcMain.handle('printer-settings-set', async (_event, printerName: string, settings: PrinterSettings) =>
+      this.setPrinterSettings(printerName, settings)
+    )
+    ipcMain.handle('printer-settings-all', async () => this.getAllPrinterSettings())
   }
 }
 

@@ -330,6 +330,7 @@ const PRINT_COLUMNS = [
 // ═══ 打印（结果集打印） ═══
 // 原先是自己拼 HTML + window.open()，现在交给 PrintDialog：列与行由页面给，模板负责版式。
 const { printDialogRef, printData, handlePrint } = useListPrint({
+  useDataColumns: true,
   pageCode: 'marketing-hot-keywords',
   title: '热门搜索词推荐',
   rows: () => (tableData.value || []).filter((r: any) => !r.__ghost),

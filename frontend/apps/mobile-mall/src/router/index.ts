@@ -69,6 +69,30 @@ const routes: RouteRecordRaw[] = [
     meta: { title: '订单详情', showTabBar: false, requiresAuth: true, tab: 'user' }
   },
   {
+    path: '/after-sale/create',
+    name: 'AfterSaleCreate',
+    component: () => import('@/views/after-sale/create.vue'),
+    meta: { title: '申请售后', showTabBar: false, requiresAuth: true, tab: 'user' }
+  },
+  {
+    path: '/after-sale',
+    name: 'AfterSale',
+    component: () => import('@/views/after-sale/index.vue'),
+    meta: { title: '售后服务', showTabBar: false, requiresAuth: true, tab: 'user' }
+  },
+  {
+    path: '/invoice/create',
+    name: 'InvoiceCreate',
+    component: () => import('@/views/invoice/create.vue'),
+    meta: { title: '申请开票', showTabBar: false, requiresAuth: true, tab: 'user' }
+  },
+  {
+    path: '/invoice',
+    name: 'Invoice',
+    component: () => import('@/views/invoice/index.vue'),
+    meta: { title: '发票申请', showTabBar: false, requiresAuth: true, tab: 'user' }
+  },
+  {
     path: '/user',
     name: 'User',
     component: () => import('@/views/user/index.vue'),

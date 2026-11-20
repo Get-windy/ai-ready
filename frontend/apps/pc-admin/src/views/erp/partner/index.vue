@@ -361,6 +361,7 @@
             style="margin-top: 16px; text-align: right;"
           >
             <PrintButton
+              page-code="erp-partner"
               :business-id="detailData.id"
               business-type="PARTNER"
               :record="detailData"

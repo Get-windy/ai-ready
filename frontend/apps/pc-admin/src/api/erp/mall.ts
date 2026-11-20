@@ -1305,3 +1305,30 @@ export const mallCartApi = {
 //   · 后端**不存在** `/erp/mall/admin/return/*` 的任何端点，原实现一旦被调用必然 404；
 //   · 真正的退货处理页 `views/mall/return-process/index.vue` 用的是 `saleReturnApi`
 //     （`/erp/sale/return/*` —— 退货申请挂在销售域，不在商城域）。
+
+// ── 商城线下付款（B2B 线下转账/代收） ──────────────────────────
+export interface MallOfflinePayment {
+  paymentId: number
+  orderId: number
+  orderNo: string
+  amount: number
+  channel: string
+  status: 'PENDING' | 'CONFIRMED' | 'CANCELLED'
+  statusText: string
+  remark?: string
+  createdAt?: string
+  confirmedAt?: string
+  orderStatus?: string
+  orderPaymentStatus?: number
+}
+
+export const mallOfflinePaymentApi = {
+  /** 待确认收款列表（财务） */
+  pending(limit = 100): Promise<ApiResponse<MallOfflinePayment[]>> {
+    return request.get('/v1/mall/payments/pending', { params: { limit } })
+  },
+  /** 确认收款：成功后订单 paymentStatus=2、status=1（待审批） */
+  confirm(paymentId: number): Promise<ApiResponse<MallOfflinePayment>> {
+    return request.post(`/v1/mall/payments/${paymentId}/confirm`)
+  }
+}

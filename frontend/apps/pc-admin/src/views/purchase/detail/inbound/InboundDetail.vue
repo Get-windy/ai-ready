@@ -33,6 +33,7 @@
         审批入库
       </a-button>
       <PrintButton
+        page-code="purchase-inbound"
         template-type="inbound"
         :business-id="data?.id"
         business-type="purchase_inbound"

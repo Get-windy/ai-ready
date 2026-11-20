@@ -821,6 +821,7 @@ function printableRows(): any[] {
 }
 
 const { printDialogRef, printData, handlePrint } = useListPrint({
+  useDataColumns: true,
   pageCode: 'hr-attendance-list',
   // 原打印抬头的「月份/记录数」元信息行并入标题；打印时间由引擎按本次打印时间给
   title: () => `考勤台账（月份：${searchForm.month || '全部'}，记录数：${printableRows().length}）`,

@@ -17,8 +17,18 @@ const settings = ref({
   retryInterval: 5,
   logLevel: 'info',
   notifyOnComplete: true,
-  notifyOnFail: true
+  notifyOnFail: true,
+  // 打印输出
+  printOutputMode: 'pdf',
+  paperSize: 'A4',
+  orientation: 'portrait',
+  repeatSpan: 30,
+  // 本地打印服务
+  localPrintEnabled: false,
+  localPrintPort: 17901
 })
+
+const localStatus = ref<any>(null)
 
 const authState = ref({
   isLoggedIn: false,
@@ -51,7 +61,29 @@ onMounted(async () => {
 
   // 加载开机自启设置
   autoStartEnabled.value = await window.electronAPI.app.getAutoStart()
+
+  // 本地打印服务状态
+  localStatus.value = await window.electronAPI.localPrint.getStatus()
 })
+
+async function refreshLocalStatus() {
+  localStatus.value = await window.electronAPI.localPrint.getStatus()
+}
+
+async function handleCopyLocalToken() {
+  const token = localStatus.value?.token || await window.electronAPI.localPrint.getToken()
+  try {
+    await navigator.clipboard.writeText(token)
+    message.success('本地打印 Token 已复制')
+  } catch {
+    message.info(token)
+  }
+}
+
+async function handleRestartLocal() {
+  localStatus.value = await window.electronAPI.localPrint.restart()
+  message.success(localStatus.value?.running ? '本地打印服务已启动' : '本地打印服务未启动')
+}
 
 const handleSave = async () => {
   saving.value = true
@@ -61,7 +93,7 @@ const handleSave = async () => {
     if (settings.value.serverUrl) {
       await window.electronAPI.connection.connect(settings.value.serverUrl)
     }
-
+    await refreshLocalStatus()
     message.success('设置已保存')
   } finally {
     saving.value = false
@@ -208,6 +240,101 @@ const handleDisconnect = async () => {
         </div>
       </Card>
       
+      <Card title="打印输出" class="settings-card">
+        <Select
+          label="输出模式"
+          :value="settings.printOutputMode"
+          :options="[
+            { value: 'pdf', label: 'PDF（服务端定版，推荐）' },
+            { value: 'html', label: 'HTML（客户端渲染）' }
+          ]"
+          placeholder="选择输出模式"
+          @change="(val: string) => settings.printOutputMode = val"
+        />
+        <Select
+          label="纸张"
+          :value="settings.paperSize"
+          :options="[
+            { value: 'A4', label: 'A4' },
+            { value: 'A5', label: 'A5' },
+            { value: 'A3', label: 'A3' },
+            { value: 'Letter', label: 'Letter' }
+          ]"
+          placeholder="选择纸张"
+          @change="(val: string) => settings.paperSize = val"
+        />
+        <Select
+          label="方向"
+          :value="settings.orientation"
+          :options="[
+            { value: 'portrait', label: '纵向' },
+            { value: 'landscape', label: '横向' }
+          ]"
+          placeholder="选择方向"
+          @change="(val: string) => settings.orientation = val"
+        />
+        <Field
+          label="防重打窗口(秒)"
+          type="number"
+          :value="settings.repeatSpan"
+          @change="(val: number) => settings.repeatSpan = Number(val) || 0"
+        />
+        <p class="settings-hint">PDF 模式由服务端定版后交给打印机；HTML 模式由客户端渲染。防重打填 0 表示关闭。</p>
+      </Card>
+
+      <Card title="本地打印服务" class="settings-card">
+        <div class="toggle-row">
+          <span class="label">启用本地打印服务</span>
+          <label class="toggle-switch">
+            <input
+              type="checkbox"
+              :checked="settings.localPrintEnabled"
+              @change="(e: any) => settings.localPrintEnabled = e.target.checked"
+            />
+            <span class="toggle-slider"></span>
+          </label>
+        </div>
+
+        <Field
+          label="监听端口"
+          type="number"
+          :value="settings.localPrintPort"
+          @change="(val: number) => settings.localPrintPort = Number(val) || 17901"
+        />
+
+        <div class="info-row">
+          <span class="label">服务状态</span>
+          <span class="value">{{ localStatus?.running ? '运行中' : '未启动' }}</span>
+        </div>
+        <div class="info-row">
+          <span class="label">HTTP 地址</span>
+          <span class="value">{{ localStatus?.httpUrl || '-' }}</span>
+        </div>
+        <div class="info-row">
+          <span class="label">WebSocket</span>
+          <span class="value">{{ localStatus?.wsUrl || '-' }}</span>
+        </div>
+        <div class="info-row">
+          <span class="label">Token</span>
+          <span class="value" style="word-break: break-all">{{ localStatus?.token || '-' }}</span>
+        </div>
+        <div
+          v-if="localStatus?.lastError"
+          class="settings-hint"
+          style="color: #cf1322"
+        >
+          {{ localStatus.lastError }}
+        </div>
+
+        <div class="button-group">
+          <Button @click="handleCopyLocalToken">复制 Token</Button>
+          <Button @click="handleRestartLocal">重启服务</Button>
+        </div>
+        <p class="settings-hint">
+          默认只监听 127.0.0.1；页面直连时在请求头带 X-Print-Token。浏览器是 HTTPS 时需在 config 中配置 localCertPath / localKeyPath 才能使用 wss。
+        </p>
+      </Card>
+
       <Card title="打印选项" class="settings-card">
         <div class="toggle-row">
           <span class="label">自动打印</span>

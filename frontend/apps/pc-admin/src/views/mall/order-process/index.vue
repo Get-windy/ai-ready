@@ -59,6 +59,19 @@
                 <SettingOutlined />
               </a-button>
             </a-tooltip>
+            <a-badge
+              :count="pendingPayments.length"
+              :offset="[-6, 6]"
+              :show-zero="false"
+            >
+              <a-button
+                size="small"
+                :loading="pendingLoading"
+                @click="openPendingPayments"
+              >
+                待确认收款
+              </a-button>
+            </a-badge>
             <a-button
               v-permission="'mall:order:approve'"
               size="small"
@@ -1083,6 +1096,55 @@
           :maxlength="500"
         />
       </a-modal>
+
+      <!-- 商城线下付款：待财务确认收款列表 -->
+      <a-modal
+        v-model:open="pendingVisible"
+        title="待确认收款"
+        :footer="null"
+        :width="920"
+      >
+        <a-table
+          :columns="pendingColumns"
+          :data-source="pendingPayments"
+          :loading="pendingLoading"
+          :pagination="false"
+          row-key="paymentId"
+          size="small"
+        >
+          <template #bodyCell="{ column, record }">
+            <template v-if="column.key === 'amount'">
+              {{ fmtMoney(record.amount) }}
+            </template>
+            <template v-else-if="column.key === 'createdAt'">
+              {{ record.createdAt || '-' }}
+            </template>
+            <template v-else-if="column.key === 'action'">
+              <a-popconfirm
+                title="确认已收到该笔款项？确认后订单将变为已支付并进入待审批"
+                ok-text="确认收款"
+                cancel-text="取消"
+                @confirm="confirmPendingPayment(record)"
+              >
+                <a-button
+                  type="link"
+                  size="small"
+                  :loading="confirmingPaymentId === record.paymentId"
+                >
+                  确认收款
+                </a-button>
+              </a-popconfirm>
+            </template>
+            <template v-else>
+              {{ record[column.dataIndex as string] ?? '-' }}
+            </template>
+          </template>
+        </a-table>
+        <a-empty
+          v-if="!pendingLoading && pendingPayments.length === 0"
+          description="暂无待确认收款的线下付款单"
+        />
+      </a-modal>
     </PageContainer>
     <!-- 打印：结果集打印 -->
     <PrintDialog
@@ -1107,7 +1169,7 @@ import BillDetailTable from '@/components/BillFormPage/BillDetailTable/index.vue
 import type { DetailColumnConfig } from '@/components/BillFormPage/BillDetailTable/types'
 import StandardPagination from '@/components/Pagination/Pagination.vue'
 import PageConfigPanel from '@/components/PageConfigPanel/index.vue'
-import { mallAdminOrderApi, mallOrderApi, mallTradeApi, type MallOrderAdmin } from '@/api/erp/mall'
+import { mallAdminOrderApi, mallOrderApi, mallTradeApi, mallOfflinePaymentApi, type MallOrderAdmin, type MallOfflinePayment } from '@/api/erp/mall'
 import { exportCsv } from '@/utils/exportCsv'
 import PrintDialog from '@/components/PrintDialog/index.vue'
 import { useListPrint } from '@/composables/useListPrint'
@@ -1756,6 +1818,55 @@ async function handleTerminate(record: OrderRow) {
     message.error(error?.response?.data?.message || '强制终止失败')
   } finally {
     terminatingId.value = null
+  }
+}
+
+// ── 商城线下付款：待确认收款 ──────────────────────────
+const pendingVisible = ref(false)
+const pendingLoading = ref(false)
+const pendingPayments = ref<MallOfflinePayment[]>([])
+const confirmingPaymentId = ref<number | null>(null)
+const pendingColumns = [
+  { title: '订单号', dataIndex: 'orderNo', key: 'orderNo', width: 180 },
+  { title: '金额', dataIndex: 'amount', key: 'amount', width: 120, align: 'right' },
+  { title: '买家备注', dataIndex: 'remark', key: 'remark' },
+  { title: '发起时间', dataIndex: 'createdAt', key: 'createdAt', width: 170 },
+  { title: '支付单状态', dataIndex: 'statusText', key: 'statusText', width: 120 },
+  { title: '订单状态', dataIndex: 'orderStatus', key: 'orderStatus', width: 120 },
+  { title: '操作', key: 'action', width: 100 }
+]
+
+async function loadPendingPayments() {
+  pendingLoading.value = true
+  try {
+    const res: any = await mallOfflinePaymentApi.pending()
+    const data = res?.data ?? res
+    pendingPayments.value = Array.isArray(data) ? data : []
+  } catch (e: any) {
+    pendingPayments.value = []
+    message.error('加载待确认收款失败：' + (e?.message || '未知错误'))
+  } finally {
+    pendingLoading.value = false
+  }
+}
+
+function openPendingPayments() {
+  pendingVisible.value = true
+  void loadPendingPayments()
+}
+
+async function confirmPendingPayment(record: MallOfflinePayment) {
+  confirmingPaymentId.value = record.paymentId
+  try {
+    const res: any = await mallOfflinePaymentApi.confirm(record.paymentId)
+    const data = res?.data ?? res
+    message.success(data?.statusText || '确认收款成功')
+    await loadPendingPayments()
+    await handleRefresh()
+  } catch (e: any) {
+    message.error('确认收款失败：' + (e?.message || '未知错误'))
+  } finally {
+    confirmingPaymentId.value = null
   }
 }
 

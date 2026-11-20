@@ -276,7 +276,8 @@
                   <EditOutlined /> 追溯
                 </a-button>
                 <PrintButton
-                  :record="row"
+                  page-code="erp-serial"
+                  :record="serialPrintPayload(row)"
                   :business-id="row.id"
                   business-type="serial"
                   button-type="link"
@@ -336,6 +337,33 @@ import { serialApi, type SerialNumber } from '@/api/erp/batch'
 import SerialDetailDrawer from './detail.vue'
 import PrintButton from '@/components/business/print-button/PrintButton.vue'
 import request from '@/utils/request'
+
+// ── 打印（结果集模板：一行一条序列号） ────────────────
+const SERIAL_PRINT_COLUMNS = [
+  { key: 'serialNo', title: '序列号' },
+  { key: 'productCode', title: '产品编码' },
+  { key: 'productName', title: '产品名称' },
+  { key: 'statusText', title: '状态' },
+  { key: 'stageText', title: '阶段' },
+  { key: 'batchNo', title: '批次号' },
+  { key: 'warehouseName', title: '仓库' },
+  { key: 'warrantyEndDate', title: '质保到期' },
+  { key: 'manufacturer', title: '制造商' },
+]
+
+function serialPrintPayload(row: any) {
+  return {
+    title: '序列号清单',
+    printTime: new Date().toLocaleString('zh-CN'),
+    columns: SERIAL_PRINT_COLUMNS,
+    rows: [{
+      ...row,
+      statusText: SERIAL_STATUS[row?.snStatus]?.text || row?.snStatus || '',
+      stageText: SERIAL_STAGE[row?.snStage]?.text || row?.snStage || '',
+    }],
+    totalText: '共 1 条',
+  }
+}
 
 // ── 类型 ──────────────────────────────────────────────
 interface StatSummary {

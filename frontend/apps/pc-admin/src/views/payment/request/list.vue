@@ -585,6 +585,7 @@ function printableRows(): any[] {
 // ═══ 打印（结果集打印） ═══
 // 原先是自己拼 HTML 调浏览器打印，现在交给 PrintDialog：列与行由页面给，模板负责版式。
 const { printDialogRef, printData, handlePrint } = useListPrint({
+  useDataColumns: true,
   pageCode: 'payment-request-list',
   title: '支付请求',
   rows: () => printableRows(),

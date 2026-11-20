@@ -479,6 +479,7 @@ function currentRows(): ShopUser[] {
 }
 
 const { printDialogRef, printData, handlePrint } = useListPrint({
+  useDataColumns: true,
   pageCode: 'mall-buyer-apply',
   title: '买家申请管理',
   rows: () => currentRows(),

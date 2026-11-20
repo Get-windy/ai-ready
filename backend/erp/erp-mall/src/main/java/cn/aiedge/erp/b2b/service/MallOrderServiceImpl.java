@@ -61,6 +61,8 @@ public class MallOrderServiceImpl implements MallOrderService {
     private final ShopUserMapper shopUserMapper;
     private final MallAddressMapper mallAddressMapper;
     private final PartyService partyService;
+    /** 买家消息：订单创建时写入「消息」Tab 的 ORDER 通知（与订单同事务） */
+    private final MallBuyerMessageService mallBuyerMessageService;
 
     private static final AtomicLong ORDER_NO_COUNTER = new AtomicLong(0);
 
@@ -341,6 +343,18 @@ public class MallOrderServiceImpl implements MallOrderService {
             item.setLineNo(i + 1);
             erpSaleOrderItemMapper.insert(item);
         }
+
+        // 买家消息：下单成功写一条 ORDER。buyer_id 用当前登录的 shop_user.id，
+        // 与消息列表/已读接口的取法完全一致（不能用 partyId，否则会话身份切换后会看不到自己的消息）。
+        // 与订单同事务：消息表写入失败应让整单失败，而不是产生「有订单、没消息」的静默不一致。
+        mallBuyerMessageService.send(
+                tenantId,
+                userId,
+                "ORDER",
+                "订单提交成功",
+                "订单 " + order.getOrderNo() + " 已提交，可在「我的订单」查看进度。",
+                order.getId(),
+                order.getOrderNo());
 
         log.info("订单创建成功: {}", order.getOrderNo());
         return convertToDetailDTO(order, orderItems);

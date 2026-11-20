@@ -812,6 +812,7 @@ function printRows(): any[] {
 }
 
 const { printDialogRef, printData, handlePrint } = useListPrint({
+  useDataColumns: true,
   pageCode: 'sales-price-track',
   // 原打印抬头的「统计日期/记录数」元信息行并入标题；打印时间由引擎按本次打印时间给
   title: () => `销售价格跟踪（统计日期：${dateRange.value?.[0] || ''} ~ ${dateRange.value?.[1] || ''}，记录数：${tableData.value.length}）`,

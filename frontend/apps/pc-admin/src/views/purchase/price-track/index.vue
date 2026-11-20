@@ -759,6 +759,7 @@ function handleExport() {
 // 现在交给 PrintDialog：列定义直接用页面自己的 columns（内部筛掉行号/勾选/操作列），
 // 模板按数据里的列画表头，所以列改了不用去改模板。
 const { printDialogRef, printData, handlePrint } = useListPrint({
+  useDataColumns: true,
   pageCode: 'purchase-price-track',
   title: '采购价格跟踪',
   columns: () => columns,

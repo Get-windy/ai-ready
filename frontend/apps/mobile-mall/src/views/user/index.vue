@@ -9,6 +9,8 @@ const userStore = useUserStore()
 
 const menuItems = [
   { icon: 'balance-list-o', title: '我的订单', path: '/order/list' },
+  { icon: 'after-sale', title: '售后服务', path: '/after-sale' },
+  { icon: 'bill-o', title: '发票申请', path: '/invoice' },
   { icon: 'location-o', title: '收货地址', path: '/user/address' },
   { icon: 'coupon-o', title: '优惠券', badge: '3' },
   { icon: 'star-o', title: '我的收藏', path: '/user/favorites' },

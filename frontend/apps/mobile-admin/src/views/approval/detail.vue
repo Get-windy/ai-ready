@@ -119,19 +119,114 @@
       </div>
     </van-popup>
 
+    <!-- 转交：选择目标人员 + 备注，提交实例级 POST /api/workflow/{instanceId}/transfer -->
+    <van-popup v-model:show="showTransferPopup" position="bottom" round :style="{ height: '80%' }">
+      <div class="transfer-popup">
+        <div class="popup-header">
+          <span>转交审批</span>
+          <van-icon name="cross" @click="showTransferPopup = false" />
+        </div>
+        <van-search
+          v-model="userKeyword"
+          placeholder="搜索用户名"
+          @search="reloadUsers"
+          @clear="reloadUsers"
+        />
+        <div class="user-list">
+          <div v-if="userLoading" class="list-state">
+            <van-loading size="20">加载中...</van-loading>
+          </div>
+          <van-empty v-else-if="!userOptions.length" image-size="60" description="没有可选用户" />
+          <van-cell-group v-else inset>
+            <van-cell
+              v-for="u in userOptions"
+              :key="u.id"
+              :title="u.name"
+              :label="u.isSelf ? '本人账号（不可转交给自己）' : u.label"
+              :class="{ 'user-cell-disabled': u.isSelf }"
+              clickable
+              @click="selectUser(u)"
+            >
+              <template #right-icon>
+                <van-tag v-if="u.isSelf" type="default">本人</van-tag>
+                <van-icon
+                  v-else-if="transferTarget?.id === u.id"
+                  name="success"
+                  color="#2f6bff"
+                />
+              </template>
+            </van-cell>
+          </van-cell-group>
+          <div v-if="hasMoreUsers && !userLoading" class="load-more">
+            <van-button size="small" plain type="primary" @click="loadMoreUsers">加载更多</van-button>
+          </div>
+        </div>
+        <div class="transfer-form">
+          <van-field
+            v-model="transferComment"
+            rows="2"
+            autosize
+            type="textarea"
+            maxlength="200"
+            show-word-limit
+            placeholder="转交备注（可选）"
+          />
+          <van-button
+            block
+            type="primary"
+            :loading="transferring"
+            :disabled="!transferTarget"
+            @click="confirmTransfer"
+          >
+            {{ transferTarget ? `确认转交给 ${transferTarget.name}` : '请选择目标人员' }}
+          </van-button>
+        </div>
+      </div>
+    </van-popup>
+
+    <!-- 退回：任务级 action=return，先按实例定位当前用户的待办 taskId -->
+    <van-popup v-model:show="showReturnPopup" position="bottom" round>
+      <div class="return-popup">
+        <div class="popup-header">
+          <span>退回</span>
+          <van-icon name="cross" @click="showReturnPopup = false" />
+        </div>
+        <van-radio-group v-model="returnNode" direction="horizontal" class="return-options">
+          <van-radio name="previous">退回至上一节点</van-radio>
+          <van-radio name="start">退回至发起人</van-radio>
+        </van-radio-group>
+        <van-field
+          v-model="returnComment"
+          rows="3"
+          autosize
+          type="textarea"
+          maxlength="200"
+          show-word-limit
+          placeholder="退回意见（可选）"
+        />
+        <div class="popup-actions">
+          <van-button block type="primary" :loading="returning" @click="confirmReturn">
+            确认退回
+          </van-button>
+        </div>
+      </div>
+    </van-popup>
+
   </div>
 </template>
 
 <script setup lang="ts">
-import { ref, computed, onMounted } from 'vue'
+import { ref, computed, onMounted, watch } from 'vue'
 import { useRouter, useRoute } from 'vue-router'
 import { showConfirmDialog, showSuccessToast, showToast } from 'vant'
 import dayjs from 'dayjs'
 import { workflowApi, resolveBizType, resolveStatusLabel, resolveStatusKey } from '@/api/workflow'
 import type { WorkflowInstanceDetail } from '@/api/workflow'
+import { useUserStore } from '@/stores/user'
 
 const router = useRouter()
 const route = useRoute()
+const userStore = useUserStore()
 
 const showActions = ref(false)
 const showRejectPopup = ref(false)
@@ -143,12 +238,45 @@ const acting = ref(false)
 /** 后端流程实例详情原始数据 */
 const detail = ref<WorkflowInstanceDetail | null>(null)
 
+/**
+ * 可用动作：转交（实例级端点）、退回（任务级端点）、打印。
+ * 「加签」后端无对应端点（WorkflowController 只有节点配置项的 countersign 审批模式，
+ * 没有运行时加签动作），故不展示入口，避免死菜单。
+ */
 const actions = [
   { name: '转交', value: 'transfer' },
-  { name: '加签', value: 'countersign' },
   { name: '退回', value: 'return' },
   { name: '打印', value: 'print' }
 ]
+
+// ── 转交人员选择 ────────────────────────────────────────────────
+const showTransferPopup = ref(false)
+const userKeyword = ref('')
+const userLoading = ref(false)
+/** 目标人员候选（当前租户、状态正常的用户；本人不可选） */
+const userOptions = ref<Array<{ id: string; name: string; label: string; isSelf: boolean }>>([])
+const userPageNum = ref(1)
+const userTotal = ref(0)
+const hasMoreUsers = computed(() => userOptions.value.length < userTotal.value)
+const transferTarget = ref<{ id: string; name: string } | null>(null)
+const transferComment = ref('')
+const transferring = ref(false)
+
+// ── 退回 ────────────────────────────────────────────────────────
+const showReturnPopup = ref(false)
+/** 后端只识别 "previous"；"start" 走「退回至发起人」分支 */
+const returnNode = ref('previous')
+const returnComment = ref('')
+const returning = ref(false)
+
+const currentUserId = computed(() => String(userStore.user?.id ?? ''))
+
+/** 后端错误优先取信封 message（Sa-Token 403 / 参数校验也走同一信封） */
+const getErrorMessage = (e: any, fallback: string) => {
+  const data = e?.response?.data
+  if (typeof data === 'string' && data.trim()) return data
+  return data?.message || data?.msg || fallback
+}
 
 const formatTime = (value?: string) => {
   if (!value) return '-'
@@ -231,6 +359,17 @@ onMounted(() => {
   loadDetail()
 })
 
+/**
+ * App.vue 对 router-view 启用了 keep-alive：从列表进入另一条审批时组件实例被复用，
+ * onMounted 不会再次执行 → 监听路由参数重新拉详情，避免展示上一条审批的数据。
+ */
+watch(
+  () => route.params.id,
+  (id) => {
+    if (id) loadDetail()
+  }
+)
+
 const loadDetail = async () => {
   const id = String(route.params.id || '')
   if (!id) {
@@ -291,7 +430,7 @@ const handleApprove = async () => {
   if (!id) return
   acting.value = true
   try {
-    // WorkflowController:495 POST /api/workflow/{instanceId}/approve
+    // WorkflowController:540 POST /api/workflow/{instanceId}/approve
     const res = await workflowApi.approve(id)
     if (res.success) {
       showSuccessToast('审批通过')
@@ -319,7 +458,7 @@ const confirmReject = async () => {
   if (!id) return
   acting.value = true
   try {
-    // WorkflowController:514 POST /api/workflow/{instanceId}/reject，body { comment }
+    // WorkflowController:559 POST /api/workflow/{instanceId}/reject，body { comment }
     const res = await workflowApi.reject(id, rejectReason.value.trim())
     if (res.success) {
       showSuccessToast('已拒绝')
@@ -337,20 +476,136 @@ const confirmReject = async () => {
 }
 
 /**
- * 移动端暂未接入的审批动作统一提示（不伪造成功）。
- * - 转交：后端有 POST /api/workflow/{instanceId}/transfer，但需要真实人员 ID 选择接口，
- *   移动端当前用的是硬编码假人员列表，未接入 → 不做假成功。
- * - 加签：后端无对应端点（WorkflowController 无 countersign / add-sign）。
- * - 退回：后端仅有任务级 /api/workflow/task/* 的退回，实例级无端点。
+ * 人员候选：GET /api/workflow/transfer-targets。
+ * 使用转交权限（workflow:task:transfer），普通审批人也能用；只返回 id/姓名。
+ * 后端 LIMIT 100，这里按关键字过滤，不再分页。
  */
-const NOT_WIRED_TIP = '该操作暂未在移动端接入，请到 PC 端处理'
+const loadUsers = async (reset: boolean) => {
+  if (reset) {
+    userPageNum.value = 1
+    userTotal.value = 0
+    userOptions.value = []
+  }
+  userLoading.value = true
+  try {
+    const rows = (await workflowApi.transferTargets(userKeyword.value.trim() || undefined)).map((u) => {
+      const id = String(u.userId)
+      const name = u.nickname || u.realName || u.username || `用户${id}`
+      const label = [u.username, u.nickname && u.realName ? u.realName : ''].filter(Boolean).join(' · ')
+      return { id, name, label, isSelf: id === currentUserId.value }
+    })
+    userOptions.value = rows
+    userTotal.value = rows.length
+  } catch (e: any) {
+    if (reset) {
+      userOptions.value = []
+      userTotal.value = 0
+    }
+    showToast(getErrorMessage(e, '用户列表加载失败'))
+  } finally {
+    userLoading.value = false
+  }
+}
+
+const reloadUsers = () => loadUsers(true)
+const loadMoreUsers = () => loadUsers(false)
+
+const openTransfer = () => {
+  if (!approvalDetail.value?.canAct) {
+    showToast('当前审批不可操作')
+    return
+  }
+  transferTarget.value = null
+  transferComment.value = ''
+  showTransferPopup.value = true
+  reloadUsers()
+}
+
+const selectUser = (u: { id: string; isSelf: boolean }) => {
+  if (u.isSelf) {
+    showToast('不能转交给自己')
+    return
+  }
+  const hit = userOptions.value.find((item) => item.id === u.id)
+  if (hit) transferTarget.value = { id: hit.id, name: hit.name }
+}
+
+/** 雪花 ID 超出安全整数时保留字符串（后端 Long 可由 Jackson 从数字字符串转换） */
+const toIdPayload = (id: string) => {
+  const n = Number(id)
+  return Number.isSafeInteger(n) ? n : id
+}
+
+const confirmTransfer = async () => {
+  const id = approvalDetail.value?.id
+  if (!id || !transferTarget.value) return
+  transferring.value = true
+  try {
+    // WorkflowController:578 POST /api/workflow/{instanceId}/transfer，权限 workflow:task:transfer
+    const res = await workflowApi.transfer(
+      id,
+      toIdPayload(transferTarget.value.id),
+      transferComment.value.trim() || undefined
+    )
+    if (res.success) {
+      showSuccessToast(res.message || '转交成功')
+      showTransferPopup.value = false
+      router.back()
+    } else {
+      showToast(res.message || '转交失败')
+    }
+  } catch (e: any) {
+    showToast(getErrorMessage(e, '转交失败，请稍后重试'))
+  } finally {
+    transferring.value = false
+  }
+}
+
+/**
+ * 退回走任务级端点（WorkflowController:423 POST /api/workflow/task/approve，action=return）。
+ * 实例详情不返回 taskId，先在自己的待办里按 instanceId 定位 taskId；
+ * 找不到说明当前用户在该实例上没有待办（已被处理/不是自己的任务），如实提示而不伪造成功。
+ */
+const confirmReturn = async () => {
+  const id = approvalDetail.value?.id
+  if (!id) return
+  returning.value = true
+  try {
+    const taskId = await workflowApi.findMyPendingTaskId(id)
+    if (!taskId) {
+      showToast('未找到你的待办任务，无法退回（可能已被处理）')
+      return
+    }
+    const res = await workflowApi.returnTask(
+      taskId,
+      returnNode.value === 'previous' ? 'previous' : 'start',
+      returnComment.value.trim() || undefined
+    )
+    if (res.success) {
+      showSuccessToast(res.message || '已退回')
+      showReturnPopup.value = false
+      router.back()
+    } else {
+      showToast(res.message || '退回失败')
+    }
+  } catch (e: any) {
+    showToast(getErrorMessage(e, '退回失败，请稍后重试'))
+  } finally {
+    returning.value = false
+  }
+}
 
 const onActionSelect = (action: any) => {
   switch (action.value) {
     case 'transfer':
-    case 'countersign':
+      openTransfer()
+      break
     case 'return':
-      showToast(NOT_WIRED_TIP)
+      if (!approvalDetail.value?.canAct) {
+        showToast('当前审批不可操作')
+        break
+      }
+      showReturnPopup.value = true
       break
     case 'print':
       try {
@@ -447,7 +702,8 @@ const onActionSelect = (action: any) => {
   }
 }
 
-.reject-popup {
+.reject-popup,
+.return-popup {
   padding: 16px;
 
   .popup-header {
@@ -461,6 +717,55 @@ const onActionSelect = (action: any) => {
 
   .popup-actions {
     margin-top: 16px;
+  }
+}
+
+.return-options {
+  padding: 4px 0 12px;
+  gap: 16px;
+}
+
+.transfer-popup {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  padding-top: 16px;
+
+  .popup-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    font-size: 16px;
+    font-weight: 500;
+    padding: 0 16px 8px;
+  }
+
+  .user-list {
+    flex: 1;
+    overflow-y: auto;
+    min-height: 0;
+  }
+
+  .list-state {
+    display: flex;
+    justify-content: center;
+    padding: 40px 0;
+  }
+
+  .user-cell-disabled {
+    opacity: 0.5;
+  }
+
+  .load-more {
+    display: flex;
+    justify-content: center;
+    padding: 12px 0 20px;
+  }
+
+  .transfer-form {
+    padding: 12px 16px calc(16px + env(safe-area-inset-bottom));
+    border-top: 1px solid var(--border-1, #eef1f6);
+    background: #fff;
   }
 }
 </style>

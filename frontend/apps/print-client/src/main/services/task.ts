@@ -32,6 +32,12 @@ interface PrintTask {
   screenshotId?: number
   chainId?: number
   stepOrder?: number
+  /** 服务端任务 PDF（相对路径）；有则优先走 PDF 打印 */
+  pdfUrl?: string
+  /** 批量打印批次 */
+  batchNo?: string
+  batchIndex?: number
+  batchCount?: number
 }
 
 interface TaskQueueConfig {
@@ -40,6 +46,10 @@ interface TaskQueueConfig {
   autoPrint: boolean
   notifyOnComplete: boolean
   notifyOnError: boolean
+  /** pdf = 服务端任务 PDF；html = 客户端用 renderedHtml */
+  outputMode: 'pdf' | 'html'
+  /** 防重打窗口（秒），0 表示关闭 */
+  repeatSpan: number
 }
 
 class TaskService {
@@ -53,6 +63,8 @@ class TaskService {
   private config: TaskQueueConfig
   private isProcessing: boolean = false
   private retryTimers: Map<string, NodeJS.Timeout> = new Map()
+  /** 防重打：key -> 最近一次成功打印时间 */
+  private recentPrints: Map<string, number> = new Map()
 
   constructor() {
     this.store = new Store()
@@ -67,8 +79,15 @@ class TaskService {
       retryInterval: this.store.get('task.retryInterval', 5000) as number,
       autoPrint: this.store.get('task.autoPrint', true) as boolean,
       notifyOnComplete: this.store.get('task.notifyOnComplete', true) as boolean,
-      notifyOnError: this.store.get('task.notifyOnError', true) as boolean
+      notifyOnError: this.store.get('task.notifyOnError', true) as boolean,
+      outputMode: (this.store.get('printOutputMode', 'pdf') as 'pdf' | 'html') || 'pdf',
+      repeatSpan: Number(this.store.get('repeatSpan', 30)) || 0
     }
+  }
+
+  /** 设置页保存后立即生效，不需要重启客户端 */
+  public reloadConfig(): void {
+    this.config = this.loadConfig()
   }
 
   private loadPersistedTasks(): void {
@@ -141,7 +160,11 @@ class TaskService {
       screenshotMode: serverTask.screenshotMode,
       screenshotId: serverTask.screenshotId,
       chainId: serverTask.chainId,
-      stepOrder: serverTask.stepOrder
+      stepOrder: serverTask.stepOrder,
+      pdfUrl: serverTask.pdfUrl,
+      batchNo: serverTask.batchNo,
+      batchIndex: serverTask.batchIndex,
+      batchCount: serverTask.batchCount
     }
 
     if (serverTask.renderedHtml) {
@@ -151,8 +174,30 @@ class TaskService {
     this.addTask(task)
   }
 
+  /**
+   * 排序：同一批次的任务必须连续打印，中间不插入其他任务。
+   * 批次组之间按组内第一张的优先级/到达时间排序；组内按 batchIndex。
+   */
   private sortQueue(): void {
+    const groupKey = (t: PrintTask) => (t.batchNo ? `batch:${t.batchNo}` : `task:${t.id}`)
+    const firstOfGroup = new Map<string, PrintTask>()
+    for (const task of this.taskQueue) {
+      const key = groupKey(task)
+      if (!firstOfGroup.has(key)) firstOfGroup.set(key, task)
+    }
+
     this.taskQueue.sort((a, b) => {
+      const ka = groupKey(a)
+      const kb = groupKey(b)
+      if (ka !== kb) {
+        const fa = firstOfGroup.get(ka)!
+        const fb = firstOfGroup.get(kb)!
+        if (fa.priority !== fb.priority) return fb.priority - fa.priority
+        return fa.createTime - fb.createTime
+      }
+      if (a.batchNo && b.batchNo && a.batchNo === b.batchNo) {
+        return (a.batchIndex || 0) - (b.batchIndex || 0)
+      }
       if (a.priority !== b.priority) return b.priority - a.priority
       return a.createTime - b.createTime
     })
@@ -179,10 +224,6 @@ class TaskService {
         )
       }
 
-      if (!htmlContent) {
-        throw new Error('没有可打印的内容')
-      }
-
       // 截图确认模式 —— 移到等待队列，继续处理下一个任务
       if (this.currentTask.screenshotMode === 'MANUAL_CONFIRM' ||
           this.currentTask.screenshotMode === 'AUTO_CONFIRM') {
@@ -202,21 +243,66 @@ class TaskService {
         return
       }
 
-      const result = await PrinterService.printHTML(
-        this.currentTask.id,
-        htmlContent,
-        {
-          copies: this.currentTask.copies,
-          silent: true,
-          // 远程打印指定目标打印机；找不到时 PrinterService 回落默认并回传真实名称
-          printerName: this.currentTask.printerName
+      // 防重打：同一单据在时间窗内重复进入队列时直接跳过（避免网络重试造成重复出纸）
+      const duplicateKey = this.duplicateKey(this.currentTask)
+      if (duplicateKey && this.isDuplicate(duplicateKey)) {
+        this.completeTask(this.currentTask, '重复打印已跳过')
+        this.currentTask = null
+        this.isProcessing = false
+        this.persistTasks()
+        if (this.config.autoPrint && this.taskQueue.length > 0) {
+          setTimeout(() => this.processNextTask(), 1000)
         }
-      )
+        return
+      }
+
+      let result: { success: boolean; printerName: string; error?: string } | null = null
+
+      // PDF 模式：服务端已定版，客户端只负责送打印机；失败时回落 HTML
+      if (this.config.outputMode === 'pdf' && this.currentTask.taskId && this.currentTask.pdfUrl) {
+        const pdfUrl = this.buildTaskPdfUrl(this.currentTask)
+        if (pdfUrl) {
+          try {
+            result = await PrinterService.printPdfFromUrl(
+              this.currentTask.id,
+              pdfUrl,
+              {
+                copies: this.currentTask.copies,
+                printerName: this.currentTask.printerName
+              }
+            )
+            if (!result.success) {
+              console.warn('[TaskService] PDF 打印失败，回落到 HTML:', result.error)
+              result = null
+            }
+          } catch (error: any) {
+            console.warn('[TaskService] PDF 下载/打印失败，回落到 HTML:', error?.message || error)
+            result = null
+          }
+        }
+      }
+
+      if (!result) {
+        if (!htmlContent) {
+          throw new Error('没有可打印的内容')
+        }
+        result = await PrinterService.printHTML(
+          this.currentTask.id,
+          htmlContent,
+          {
+            copies: this.currentTask.copies,
+            silent: true,
+            // 远程打印指定目标打印机；找不到时 PrinterService 回落默认并回传真实名称
+            printerName: this.currentTask.printerName
+          }
+        )
+      }
 
       // 记录实际使用的打印机（可能是回落后的默认打印机）
       this.currentTask.printerName = result.printerName
 
       if (result.success) {
+        this.rememberPrint(duplicateKey)
         this.completeTask(this.currentTask, '打印完成')
       } else {
         this.handleTaskError(this.currentTask, result.error || '打印失败')
@@ -256,15 +342,33 @@ class TaskService {
         )
       }
 
-      const result = await PrinterService.printHTML(
-        this.currentTask.id,
-        htmlContent,
-        {
-          copies: this.currentTask.copies,
-          silent: true,
-          printerName: this.currentTask.printerName
+      let result: { success: boolean; printerName: string; error?: string } | null = null
+      if (this.config.outputMode === 'pdf' && this.currentTask.taskId && this.currentTask.pdfUrl) {
+        const pdfUrl = this.buildTaskPdfUrl(this.currentTask)
+        if (pdfUrl) {
+          try {
+            result = await PrinterService.printPdfFromUrl(
+              this.currentTask.id,
+              pdfUrl,
+              { copies: this.currentTask.copies, printerName: this.currentTask.printerName }
+            )
+            if (!result.success) result = null
+          } catch {
+            result = null
+          }
         }
-      )
+      }
+      if (!result) {
+        result = await PrinterService.printHTML(
+          this.currentTask.id,
+          htmlContent,
+          {
+            copies: this.currentTask.copies,
+            silent: true,
+            printerName: this.currentTask.printerName
+          }
+        )
+      }
       this.currentTask.printerName = result.printerName
 
       if (result.success) {
@@ -285,6 +389,54 @@ class TaskService {
     }
 
     return true
+  }
+
+  // ── 防重打 / PDF 任务 ───────────────────────────────────
+
+  private duplicateKey(task: PrintTask): string {
+    if (!this.config.repeatSpan || this.config.repeatSpan <= 0) return ''
+    return String(task.documentNo || task.taskCode || task.id || '')
+  }
+
+  private isDuplicate(key: string): boolean {
+    if (!key) return false
+    const last = this.recentPrints.get(key)
+    if (!last) return false
+    return Date.now() - last < this.config.repeatSpan * 1000
+  }
+
+  private rememberPrint(key: string): void {
+    if (!key) return
+    this.recentPrints.set(key, Date.now())
+    // 只保留最近 500 个键，避免长期运行膨胀
+    if (this.recentPrints.size > 500) {
+      const cutoff = Date.now() - 24 * 3600 * 1000
+      for (const [k, ts] of this.recentPrints) {
+        if (ts < cutoff) this.recentPrints.delete(k)
+      }
+    }
+  }
+
+  private getServerBaseUrl(): string {
+    const raw = (this.store.get('serverUrl') as string)
+      || (this.store.get('websocket.serverUrl') as string)
+      || ''
+    if (!raw) return ''
+    return raw
+      .replace(/^wss:/i, 'https:')
+      .replace(/^ws:/i, 'http:')
+      .replace(/\/ws(\/.*)?$/i, '')
+      .replace(/\/+$/, '')
+  }
+
+  private buildTaskPdfUrl(task: PrintTask): string {
+    if (!task.pdfUrl || !task.taskId) return ''
+    const base = this.getServerBaseUrl()
+    const clientId = this.store.get('auth.clientId') as number | undefined
+    const authKey = this.store.get('auth.authKey') as string | undefined
+    if (!base || !clientId || !authKey) return ''
+    const sep = task.pdfUrl.includes('?') ? '&' : '?'
+    return `${base}${task.pdfUrl}${sep}clientId=${clientId}&authKey=${encodeURIComponent(authKey)}`
   }
 
   private completeTask(task: PrintTask, message: string): void {
@@ -486,8 +638,15 @@ class TaskService {
       success: await this.confirmScreenshotAndPrint(taskId)
     }))
     ipcMain.handle('task-config-update', async (_event, config: Partial<TaskQueueConfig>) => {
-      Object.assign(this.config, config)
-      Object.entries(config).forEach(([key, value]) => this.store.set(`task.${key}`, value))
+      Object.entries(config).forEach(([key, value]) => {
+        const storeKey = key === 'outputMode'
+          ? 'printOutputMode'
+          : key === 'repeatSpan'
+            ? 'repeatSpan'
+            : `task.${key}`
+        this.store.set(storeKey, value)
+      })
+      this.reloadConfig()
       return { success: true, config: this.config }
     })
     ipcMain.handle('task-config', async () => this.config)

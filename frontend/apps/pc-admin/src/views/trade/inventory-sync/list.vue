@@ -578,6 +578,7 @@ function printRows(): any[] {
 }
 
 const { printDialogRef, printData, handlePrint } = useListPrint({
+  useDataColumns: true,
   pageCode: 'trade-inventory-sync-list',
   // 原打印抬头的筛选/记录数元信息行并入标题；打印时间由引擎按本次打印时间给
   title: () => `库存同步记录（渠道：${searchForm.channelCode || '全部'}，SKU编码：${searchForm.skuCode || '全部'}，记录数：${printRows().length}）`,

@@ -136,7 +136,8 @@ export const api = {
    * ERP 批次（`BatchNumberController` → `/api/erp/batch-sn/batches`）。
    *
    * <p>PDA 不再自造 `/api/v1/erp-batch-sn/batches`：该前缀没有控制器。
-   * 状态/质量枚举与后端 `BatchStatusEnum` / `QualityStatusEnum` 一致。</p>
+   * 批次状态对齐 `BatchStatusEnum`（ACTIVE/EXPIRED/QUARANTINED/CANCELLED）；
+   * 质量状态对齐实体注释与建表默认值（NORMAL/QUARANTINED/DEFECTIVE）。</p>
    */
   batch: {
     page: (params: {
@@ -146,6 +147,20 @@ export const api = {
       page?: number
       size?: number
     }) => erpRequest.get<any, any>('/erp/batch-sn/batches/page', { params }),
+    /** 批次详情；id 为雪花字符串，直接拼进路径，不做 Number 转换 */
+    getDetail: (id: string | number) =>
+      erpRequest.get<any, any>(`/erp/batch-sn/batches/${id}`),
+    /**
+     * 质检提交：`POST /api/erp/batch-sn/batches/{id}/quality-inspection`。
+     * status 写入 batch_number.quality_status，取值 NORMAL(合格) / DEFECTIVE(不合格) / QUARANTINED(待检)。
+     */
+    qualityInspection: (
+      id: string | number,
+      data: { status: string; inspectorId: string; inspectorName: string }
+    ) =>
+      erpRequest.post<any, any>(`/erp/batch-sn/batches/${id}/quality-inspection`, null, {
+        params: data,
+      }),
     updateStatus: (batchIds: (string | number)[], newStatus: string) =>
       erpRequest.patch('/erp/batch-sn/batches/status', batchIds, { params: { newStatus } }),
   },

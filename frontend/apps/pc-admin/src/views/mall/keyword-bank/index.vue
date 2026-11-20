@@ -448,6 +448,7 @@ const printColumns: any[] = [
 ]
 
 const { printDialogRef, printData, handlePrint } = useListPrint({
+  useDataColumns: true,
   pageCode: 'mall-keyword-bank',
   title: '关键词库',
   rows: () => tableData.value.filter((r: any) => !r.__ghost),

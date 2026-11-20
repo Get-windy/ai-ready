@@ -1,0 +1,39 @@
+appId: cn.aiedge.printclient
+productName: 企智连打印客户端
+copyright: Copyright © AI-Ready
+
+directories:
+  output: release
+  buildResources: build
+
+files:
+  - dist/**/*
+  - package.json
+  - '!**/*.map'
+  - '!**/node_modules/*/{CHANGELOG.md,README.md,readme.md,LICENSE,license}'
+  - '!**/node_modules/*/{test,tests,__tests__,docs,example,examples}'
+
+asar: true
+# pdf-to-printer 自带 SumatraPDF.exe，必须解包才能作为子进程执行
+asarUnpack:
+  - node_modules/pdf-to-printer/dist/SumatraPDF-*.exe
+
+win:
+  target:
+    - target: nsis
+      arch:
+        - x64
+  artifactName: PrintClient-Setup-${version}.${ext}
+
+nsis:
+  oneClick: false
+  perMachine: false
+  allowElevation: true
+  allowToChangeInstallationDirectory: true
+  createDesktopShortcut: true
+  createStartMenuShortcut: true
+  shortcutName: 企智连打印客户端
+  deleteAppDataOnUninstall: false
+
+electronDownload:
+  mirror: https://npmmirror.com/mirrors/electron/

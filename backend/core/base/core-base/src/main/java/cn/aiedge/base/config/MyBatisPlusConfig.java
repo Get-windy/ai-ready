@@ -659,6 +659,10 @@ public class MyBatisPlusConfig {
             public void insertFill(MetaObject metaObject) {
                 this.strictInsertFill(metaObject, "createTime", LocalDateTime.class, LocalDateTime.now());
                 this.strictInsertFill(metaObject, "updateTime", LocalDateTime.class, LocalDateTime.now());
+                // 新版实体统一用 createdAt/updatedAt（sys_print_client / sys_print_task 等），
+                // 此前只填了 createTime/updateTime，导致这些表 INSERT 时 created_at 为 NULL
+                this.strictInsertFill(metaObject, "createdAt", LocalDateTime.class, LocalDateTime.now());
+                this.strictInsertFill(metaObject, "updatedAt", LocalDateTime.class, LocalDateTime.now());
                 // 归属人：BaseEntity / 单据实体的 createBy 都标了 fill=INSERT，但此前只填时间，
                 // 于是所有单据 create_by 落 NULL —— 行级数据权限「仅本人」按 create_by=当前用户
                 // 过滤时，用户连自己刚建的单都看不到（AI 集成下单回查失败即由此暴露）。
@@ -704,6 +708,7 @@ public class MyBatisPlusConfig {
             @Override
             public void updateFill(MetaObject metaObject) {
                 this.strictUpdateFill(metaObject, "updateTime", LocalDateTime.class, LocalDateTime.now());
+                this.strictUpdateFill(metaObject, "updatedAt", LocalDateTime.class, LocalDateTime.now());
                 Long currentUserId = currentUserIdOrNull();
                 if (currentUserId != null) {
                     this.strictUpdateFill(metaObject, "updateBy", Long.class, currentUserId);

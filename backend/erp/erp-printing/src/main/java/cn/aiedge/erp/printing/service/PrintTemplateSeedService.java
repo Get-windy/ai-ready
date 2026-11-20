@@ -36,6 +36,9 @@ import java.util.Set;
  *       template_json 与纸型，不改 status / is_default。</li>
  * </ul>
  *
+ * <p>目录里的规格可显式声明 {@code scene} / {@code templateMode}：缺省取目录根场景 DOC，
+ * 标签规格（BOX / LOGISTICS / …）各自落一条 LABEL 模板，与整页单据模板互不覆盖。</p>
+ *
  * <p>JSONB 必须走 {@link PrintTemplateSeedMapper} 里显式的 {@code CAST AS jsonb}，
  * 不能拿普通 BaseMapper 写字符串。</p>
  */
@@ -44,14 +47,13 @@ import java.util.Set;
 @RequiredArgsConstructor
 public class PrintTemplateSeedService {
 
-    /** 内置模板统一使用 DOC 场景（整页单据） */
-    public static final String BUILTIN_SCENE = PrintTemplateScene.DOC;
     public static final String STATUS_PUBLISHED = "PUBLISHED";
 
     private static final String PAPER_SIZE = "A4";
     private static final BigDecimal PAPER_WIDTH = new BigDecimal("210");
     private static final BigDecimal PAPER_HEIGHT = new BigDecimal("297");
     private static final BigDecimal MARGIN = new BigDecimal("10");
+    private static final BigDecimal LABEL_MARGIN = BigDecimal.ZERO;
 
     private final PrintTemplateSeedCatalog catalog;
     private final PrintTemplateSeedMapper seedMapper;
@@ -73,27 +75,29 @@ public class PrintTemplateSeedService {
      * 手动/补跑入口。
      *
      * @param overwrite 是否用内置内容覆盖已存在的同名模板（false = 只补缺失）
-     * @param pageCode  只处理指定页面编码；为空表示全量
+     * @param pageCode  只处理指定页面编码；为空表示全量（该页面的所有场景都会处理）
      */
     @Transactional(rollbackFor = Exception.class)
     public SeedReport seed(Long tenantId, boolean overwrite, String pageCode) {
         return doSeed(tenantId, overwrite, pageCode);
     }
 
-    /** 每个 pageCode 的预置覆盖情况（expected / seeded / missing） */
+    /** 每个 pageCode + scene 的预置覆盖情况（expected / seeded / missing） */
     public List<SeedStatus> status(Long tenantId) {
-        Map<String, Set<String>> expected = expectedNamesByPage();
-        Map<String, Set<String>> seeded = new LinkedHashMap<>();
-        for (PrintTemplateSeedRow row : seedMapper.selectSeeded(tenantId, BUILTIN_SCENE)) {
+        Map<PageScene, Set<String>> expected = expectedNamesByPage();
+        Map<PageScene, Set<String>> seeded = new LinkedHashMap<>();
+        for (PrintTemplateSeedRow row : seedMapper.selectSeeded(tenantId)) {
             if (row.getPageCode() == null || row.getTemplateName() == null) {
                 continue;
             }
-            seeded.computeIfAbsent(row.getPageCode(), k -> new LinkedHashSet<>())
+            PageScene key = new PageScene(row.getPageCode(),
+                    PrintTemplateScene.normalizeScene(row.getScene()));
+            seeded.computeIfAbsent(key, k -> new LinkedHashSet<>())
                     .add(row.getTemplateName());
         }
 
         List<SeedStatus> result = new ArrayList<>();
-        for (Map.Entry<String, Set<String>> entry : expected.entrySet()) {
+        for (Map.Entry<PageScene, Set<String>> entry : expected.entrySet()) {
             Set<String> actual = seeded.getOrDefault(entry.getKey(), Set.of());
             List<String> missing = new ArrayList<>();
             int hit = 0;
@@ -104,7 +108,8 @@ public class PrintTemplateSeedService {
                     missing.add(name);
                 }
             }
-            result.add(new SeedStatus(entry.getKey(), entry.getValue().size(), hit, missing.size(), missing));
+            result.add(new SeedStatus(entry.getKey().pageCode(), entry.getKey().scene(),
+                    entry.getValue().size(), hit, missing.size(), missing));
         }
         return result;
     }
@@ -117,7 +122,7 @@ public class PrintTemplateSeedService {
         if (tenantId == null) {
             throw new IllegalArgumentException("tenantId 不能为空");
         }
-        Map<String, Map<String, PrintTemplateSeedCatalog.BuiltinSpec>> byPage =
+        Map<PageScene, Map<String, PrintTemplateSeedCatalog.BuiltinSpec>> byPage =
                 groupByPage(pageCode);
 
         Long operatorId = PrintTenantSupport.currentUserId();
@@ -127,9 +132,10 @@ public class PrintTemplateSeedService {
         int failed = 0;
         List<SeedItem> items = new ArrayList<>();
 
-        for (Map.Entry<String, Map<String, PrintTemplateSeedCatalog.BuiltinSpec>> pageEntry
+        for (Map.Entry<PageScene, Map<String, PrintTemplateSeedCatalog.BuiltinSpec>> pageEntry
                 : byPage.entrySet()) {
-            String code = pageEntry.getKey();
+            String code = pageEntry.getKey().pageCode();
+            String scene = pageEntry.getKey().scene();
             List<Long> seededIds = new ArrayList<>();
 
             for (PrintTemplateSeedCatalog.BuiltinSpec spec : pageEntry.getValue().values()) {
@@ -139,39 +145,39 @@ public class PrintTemplateSeedService {
                     json = node == null ? "{}" : objectMapper.writeValueAsString(node);
 
                     SysPrintTemplate existing = seedMapper.selectTemplate(
-                            tenantId, code, BUILTIN_SCENE, spec.name());
+                            tenantId, code, scene, spec.name());
                     if (existing == null) {
-                        SysPrintTemplate entity = buildEntity(tenantId, code, spec, json, operatorId);
+                        SysPrintTemplate entity = buildEntity(tenantId, code, scene, spec, json, operatorId);
                         seedMapper.insertTemplate(entity);
                         seededIds.add(entity.getTemplateId());
                         inserted++;
-                        items.add(new SeedItem(code, spec.name(), "INSERTED", null));
+                        items.add(new SeedItem(code, scene, spec.name(), "INSERTED", null));
                     } else {
                         seededIds.add(existing.getTemplateId());
                         if (overwrite) {
                             // 只覆盖内容与纸型；status / is_default 保持用户现状
-                            SysPrintTemplate update = buildEntity(tenantId, code, spec, json, operatorId);
+                            SysPrintTemplate update = buildEntity(tenantId, code, scene, spec, json, operatorId);
                             update.setTemplateId(existing.getTemplateId());
                             update.setTemplateJson(json);
                             seedMapper.updateTemplateContent(update);
                             updated++;
-                            items.add(new SeedItem(code, spec.name(), "UPDATED", null));
+                            items.add(new SeedItem(code, scene, spec.name(), "UPDATED", null));
                         } else {
                             skipped++;
-                            items.add(new SeedItem(code, spec.name(), "SKIPPED", null));
+                            items.add(new SeedItem(code, scene, spec.name(), "SKIPPED", null));
                         }
                     }
                 } catch (Exception e) {
                     // 不吞异常：整批回滚比留下「一半模板」更容易补跑（统一由调用方记录）
-                    log.error("内置打印模板写入失败: tenantId={}, pageCode={}, templateName={}",
-                            tenantId, code, spec.name(), e);
+                    log.error("内置打印模板写入失败: tenantId={}, pageCode={}, scene={}, templateName={}",
+                            tenantId, code, scene, spec.name(), e);
                     failed++;
                     throw new IllegalStateException(
-                            "内置打印模板写入失败: " + code + " / " + spec.name(), e);
+                            "内置打印模板写入失败: " + code + " / " + scene + " / " + spec.name(), e);
                 }
             }
 
-            ensureDefault(tenantId, code, seededIds);
+            ensureDefault(tenantId, code, scene, seededIds);
         }
 
         SeedReport report = new SeedReport(
@@ -186,36 +192,46 @@ public class PrintTemplateSeedService {
      * 该 page + scene 没有默认模板时，把本次种子里的第一套设为默认。
      *（已有用户自定义默认模板时不抢）
      */
-    private void ensureDefault(Long tenantId, String pageCode, List<Long> seededIds) {
+    private void ensureDefault(Long tenantId, String pageCode, String scene,
+                               List<Long> seededIds) {
         if (seededIds.isEmpty()) {
             return;
         }
-        if (seedMapper.countDefault(tenantId, pageCode, BUILTIN_SCENE) > 0) {
+        if (seedMapper.countDefault(tenantId, pageCode, scene) > 0) {
             return;
         }
         Long first = seededIds.get(0);
         seedMapper.markDefault(tenantId, first);
-        log.info("打印模板种子设置默认模板: tenantId={}, pageCode={}, templateId={}",
-                tenantId, pageCode, first);
+        log.info("打印模板种子设置默认模板: tenantId={}, pageCode={}, scene={}, templateId={}",
+                tenantId, pageCode, scene, first);
     }
 
-    private SysPrintTemplate buildEntity(Long tenantId, String pageCode,
+    private SysPrintTemplate buildEntity(Long tenantId, String pageCode, String scene,
                                          PrintTemplateSeedCatalog.BuiltinSpec spec,
                                          String templateJson, Long operatorId) {
+        String resolvedPaperSize = resolvePaperSize(spec);
+        boolean labelScene = PrintTemplateScene.LABEL_SCENES.contains(scene);
+
         SysPrintTemplate entity = new SysPrintTemplate();
         entity.setTenantId(tenantId);
         entity.setPageCode(pageCode);
-        entity.setScene(BUILTIN_SCENE);
-        entity.setTemplateMode(PrintTemplateScene.MODE_PAGE);
+        entity.setScene(scene);
+        entity.setTemplateMode(resolveMode(spec, scene));
         entity.setTemplateName(spec.name());
         entity.setTemplateJson(templateJson);
-        entity.setPaperSize(PAPER_SIZE);
-        entity.setPaperWidth(PAPER_WIDTH);
-        entity.setPaperHeight(PAPER_HEIGHT);
-        entity.setMarginTop(MARGIN);
-        entity.setMarginBottom(MARGIN);
-        entity.setMarginLeft(MARGIN);
-        entity.setMarginRight(MARGIN);
+        entity.setPaperSize(resolvedPaperSize);
+        entity.setPaperWidth(spec.paperWidth() != null ? spec.paperWidth()
+                : "CUSTOM".equals(resolvedPaperSize) ? null : PAPER_WIDTH);
+        entity.setPaperHeight(spec.paperHeight() != null ? spec.paperHeight()
+                : "CUSTOM".equals(resolvedPaperSize) ? null : PAPER_HEIGHT);
+        entity.setMarginTop(spec.marginTop() != null ? spec.marginTop()
+                : labelScene ? LABEL_MARGIN : MARGIN);
+        entity.setMarginBottom(spec.marginBottom() != null ? spec.marginBottom()
+                : labelScene ? LABEL_MARGIN : MARGIN);
+        entity.setMarginLeft(spec.marginLeft() != null ? spec.marginLeft()
+                : labelScene ? LABEL_MARGIN : MARGIN);
+        entity.setMarginRight(spec.marginRight() != null ? spec.marginRight()
+                : labelScene ? LABEL_MARGIN : MARGIN);
         // 种子的目的就是「立刻能打」：直接发布，不能落 DRAFT
         entity.setStatus(STATUS_PUBLISHED);
         entity.setIsDefault(Boolean.FALSE);
@@ -225,12 +241,31 @@ public class PrintTemplateSeedService {
         return entity;
     }
 
-    /** 按 pageCode 分组，并保持规格与 pageCodes 的声明顺序（决定谁是默认模板） */
-    private Map<String, Map<String, PrintTemplateSeedCatalog.BuiltinSpec>> groupByPage(String pageCode) {
+    private String resolvePaperSize(PrintTemplateSeedCatalog.BuiltinSpec spec) {
+        if (spec.paperSize() != null && !spec.paperSize().isBlank()) {
+            return spec.paperSize();
+        }
+        JsonNode templateJson = spec.templateJson();
+        if (templateJson != null && templateJson.hasNonNull("paperSize")) {
+            return templateJson.path("paperSize").asText();
+        }
+        return PAPER_SIZE;
+    }
+
+    private String resolveMode(PrintTemplateSeedCatalog.BuiltinSpec spec, String scene) {
+        if (spec.templateMode() != null && !spec.templateMode().isBlank()) {
+            return PrintTemplateScene.normalizeMode(spec.templateMode());
+        }
+        return PrintTemplateScene.defaultModeFor(scene);
+    }
+
+    /** 按 pageCode + scene 分组，并保持规格与 pageCodes 的声明顺序（决定谁是默认模板） */
+    private Map<PageScene, Map<String, PrintTemplateSeedCatalog.BuiltinSpec>> groupByPage(String pageCode) {
         String filter = pageCode == null ? null : pageCode.trim();
         boolean onlyOne = filter != null && !filter.isEmpty();
+        String catalogScene = PrintTemplateScene.normalizeScene(catalog.getScene());
 
-        Map<String, Map<String, PrintTemplateSeedCatalog.BuiltinSpec>> byPage = new LinkedHashMap<>();
+        Map<PageScene, Map<String, PrintTemplateSeedCatalog.BuiltinSpec>> byPage = new LinkedHashMap<>();
         for (PrintTemplateSeedCatalog.BuiltinSpec spec : catalog.getSpecs()) {
             if (spec.pageCodes() == null || spec.pageCodes().isEmpty()) {
                 continue;
@@ -239,6 +274,8 @@ public class PrintTemplateSeedService {
                 log.warn("内置打印模板规格缺少名称，已跳过: specId={}", spec.specId());
                 continue;
             }
+            String scene = PrintTemplateScene.normalizeScene(
+                    spec.scene() != null && !spec.scene().isBlank() ? spec.scene() : catalogScene);
             for (String code : spec.pageCodes()) {
                 if (code == null || code.isBlank()) {
                     continue;
@@ -246,7 +283,7 @@ public class PrintTemplateSeedService {
                 if (onlyOne && !filter.equals(code)) {
                     continue;
                 }
-                byPage.computeIfAbsent(code, k -> new LinkedHashMap<>())
+                byPage.computeIfAbsent(new PageScene(code, scene), k -> new LinkedHashMap<>())
                         .putIfAbsent(spec.name(), spec);
             }
         }
@@ -256,14 +293,18 @@ public class PrintTemplateSeedService {
         return byPage;
     }
 
-    private Map<String, Set<String>> expectedNamesByPage() {
-        Map<String, Set<String>> expected = new LinkedHashMap<>();
+    private Map<PageScene, Set<String>> expectedNamesByPage() {
+        String catalogScene = PrintTemplateScene.normalizeScene(catalog.getScene());
+        Map<PageScene, Set<String>> expected = new LinkedHashMap<>();
         for (PrintTemplateSeedCatalog.BuiltinSpec spec : catalog.getSpecs()) {
             if (spec.pageCodes() == null || spec.name() == null) {
                 continue;
             }
+            String scene = PrintTemplateScene.normalizeScene(
+                    spec.scene() != null && !spec.scene().isBlank() ? spec.scene() : catalogScene);
             for (String code : spec.pageCodes()) {
-                expected.computeIfAbsent(code, k -> new LinkedHashSet<>()).add(spec.name());
+                expected.computeIfAbsent(new PageScene(code, scene), k -> new LinkedHashSet<>())
+                        .add(spec.name());
             }
         }
         return expected;
@@ -273,14 +314,19 @@ public class PrintTemplateSeedService {
     // 返回结构
     // ────────────────────────────────────────────────────────────────
 
-    public record SeedItem(String pageCode, String templateName, String action, String message) {
+    /** pageCode + scene 的组合键：同一页面可以同时有 DOC 与多个标签场景 */
+    private record PageScene(String pageCode, String scene) {
+    }
+
+    public record SeedItem(String pageCode, String scene, String templateName,
+                           String action, String message) {
     }
 
     public record SeedReport(int total, int inserted, int updated, int skipped, int failed,
                              List<SeedItem> items) {
     }
 
-    public record SeedStatus(String pageCode, int expected, int seeded, int missing,
+    public record SeedStatus(String pageCode, String scene, int expected, int seeded, int missing,
                              List<String> missingTemplates) {
     }
 }

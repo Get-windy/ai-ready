@@ -560,6 +560,7 @@ const printColumns = computed(() => columns.filter(c => c.key !== 'action' && c.
 // 原先是自己拼 HTML + window.open 打印窗口，现在交给 PrintDialog：列与行由页面给，模板负责版式。
 // 列已冻结进模板（模板说了算）；printColumns 仍供导出与行数据格式化使用。
 const { printDialogRef, printData, handlePrint } = useListPrint({
+  useDataColumns: true,
   pageCode: 'analytics-check-payable',
   title: () => `查应付（${query.dateRange[0]} ~ ${query.dateRange[1]}）`,
   columns: () => printColumns.value,

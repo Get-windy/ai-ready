@@ -72,9 +72,37 @@ public class SecurityAspect {
             log.warn("安全检查拦截: {} {} from {} - {}", requestMethod, requestUri, clientIp, e.getMessage());
             throw e;
         } catch (Exception e) {
-            log.error("安全检查异常: {} {} from {}", requestMethod, requestUri, clientIp, e);
+            if (isExpectedRequestException(e)) {
+                // 鉴权失败与客户端提前断开都是预期控制流，由全局异常处理器映射状态码。
+                // 2026-11-18 日志实测：一次并发登录把 401 和断连刷成 17 条 ERROR 堆栈。
+                log.debug("请求提前结束: {} {} - {}", requestMethod, requestUri, e.getMessage());
+            } else {
+                log.error("安全检查异常: {} {} from {}", requestMethod, requestUri, clientIp, e);
+            }
             throw e;
         }
+    }
+
+    /**
+     * 预期内的控制流异常：权限/登录失败、客户端在响应写出前断开。
+     *
+     * <p>这些异常仍要原样抛给全局异常处理器决定 HTTP 状态码，只是不该在切面里
+     * 以 ERROR + 堆栈记一遍。</p>
+     */
+    private static boolean isExpectedRequestException(Throwable error) {
+        for (Throwable cursor = error; cursor != null; cursor = cursor.getCause()) {
+            if (cursor instanceof cn.dev33.satoken.exception.NotLoginException
+                    || cursor instanceof cn.dev33.satoken.exception.NotPermissionException
+                    || cursor instanceof cn.dev33.satoken.exception.NotRoleException) {
+                return true;
+            }
+            String name = cursor.getClass().getName();
+            if ("org.springframework.web.context.request.async.AsyncRequestNotUsableException".equals(name)
+                    || "org.apache.catalina.connector.ClientAbortException".equals(name)) {
+                return true;
+            }
+        }
+        return false;
     }
 
     private void checkRateLimit(String clientIp, String requestUri) {

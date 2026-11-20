@@ -95,6 +95,8 @@ export interface PrintTemplateQuery {
  */
 export interface PrintTemplateSeedItem {
   pageCode: string
+  /** 场景：DOC / BOX / LOGISTICS / … */
+  scene?: string
   templateName: string
   /** INSERTED / UPDATED / SKIPPED */
   action: string
@@ -110,9 +112,10 @@ export interface PrintTemplateSeedReport {
   items: PrintTemplateSeedItem[]
 }
 
-/** 内置模板覆盖情况（GET /templates/seed/status） */
+/** 内置模板覆盖情况（GET /templates/seed/status），按 pageCode + scene 统计 */
 export interface PrintTemplateSeedStatus {
   pageCode: string
+  scene?: string
   expected: number
   seeded: number
   missing: number

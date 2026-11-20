@@ -2,7 +2,8 @@
   "name": "print-client",
   "version": "0.3.98",
   "description": "异地打印端 - 远程打印客户端",
-  "main": "dist/main/main.js",
+  "author": "AI-Ready",
+  "main": "dist/main/index.js",
   "scripts": {
     "dev": "electron-vite dev",
     "build": "node build.mjs \"electron-vite build\"",
@@ -10,7 +11,9 @@
     "start": "electron-vite preview && electron .",
     "test": "vitest run",
     "test:watch": "vitest",
-    "build:raw": "electron-vite build"
+    "build:raw": "electron-vite build",
+    "build:win": "node build.mjs \"electron-vite build\" && electron-builder --win nsis",
+    "pack:dir": "node build.mjs \"electron-vite build\" && electron-builder --dir"
   },
   "dependencies": {
     "@electron-toolkit/utils": "^4.0.0",
@@ -19,10 +22,8 @@
     "bwip-js": "^4.11.4",
     "electron-log": "^5.0.0",
     "electron-store": "^8.1.0",
-    "node-printer": "^1.0.0",
     "pdf-to-printer": "^5.0.0",
     "pinia": "^2.1.0",
-    "qrcode": "^1.5.4",
     "vue": "^3.4.0",
     "vue-router": "^4.2.0",
     "ws": "^8.14.0"
@@ -32,6 +33,7 @@
     "@types/ws": "^8.5.0",
     "@vitejs/plugin-vue": "^5.0.0",
     "electron": "^28.0.0",
+    "electron-builder": "^26.18.0",
     "electron-vite": "^2.0.0",
     "sass": "^1.69.0",
     "typescript": "^5.3.0",

@@ -873,6 +873,7 @@ const printColumns: any[] = [
 ]
 
 const { printDialogRef, printData, handlePrint } = useListPrint({
+  useDataColumns: true,
   pageCode: 'md-payment-account',
   title: '支付账户',
   rows: () => tableData.value,

@@ -2,15 +2,11 @@ package cn.aiedge.erp.b2b.service;
 
 import cn.aiedge.base.payment.PaymentCallbackResult;
 
-import java.util.Map;
-
 public interface MallPaymentService {
 
-    /** 创建支付请求 */
-    void createPayment(Map<String, Object> paymentRequest);
-
-    /** 查询支付状态 */
-    void getPaymentStatus(String id);
+    // 2026-11-19：原 createPayment(Map) / getPaymentStatus(String) 是只打日志的桩，
+    // 已删除 —— 它们对外返回「创建成功」却不产生任何支付单，属于假成功。
+    // 线下付款走 MallOfflinePaymentService；在线渠道待 core-payment 实现与租户凭据就绪后再开。
 
     /**
      * 处理**已验签通过**的支付回调。

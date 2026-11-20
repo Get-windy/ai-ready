@@ -5,7 +5,11 @@ import cn.aiedge.base.payment.PaymentCallbackResult;
 import cn.aiedge.base.payment.PaymentCallbackVerificationException;
 import cn.aiedge.base.payment.PaymentCallbackVerifier;
 import cn.aiedge.erp.b2b.dto.ApiResponse;
+import cn.aiedge.erp.b2b.dto.OfflinePaymentCreateRequest;
+import cn.aiedge.erp.b2b.dto.OfflinePaymentDTO;
+import cn.aiedge.erp.b2b.service.MallOfflinePaymentService;
 import cn.aiedge.erp.b2b.service.MallPaymentService;
+import cn.dev33.satoken.annotation.SaCheckPermission;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -54,32 +58,74 @@ import java.util.Map;
  *       {@code SaTokenConfig} 的匿名白名单 —— 顺序反过来就是在没有验签的前提下敞开端点。</li>
  * </ol>
  * 当前处于第 0 步（无任何实现），故本端点**故意不在白名单里**，外部不可达。
+ *
+ * <h2>2026-11-19 新增：线下付款 / 账期确认闭环（真实可用）</h2>
+ * <p>在线渠道没有商户凭据时，不再返回「支付通道建设中」的空提示，而是走线下付款单：</p>
+ * <ol>
+ *   <li>{@code POST /offline}：买家发起付款意向，建/复用 PENDING 支付单，订单<b>保持待付款</b>；</li>
+ *   <li>{@code GET /{id}/status}、{@code GET /order/{orderId}}：买家查询支付单与订单状态；</li>
+ *   <li>{@code POST /{id}/confirm}：财务确认到账，支付单 CONFIRMED 且订单 paymentStatus=2、status=1（待审批）。</li>
+ * </ol>
+ * <p>原 {@code POST /} 的「假成功」（只打日志却返回创建成功）已删除；
+ * 在线下单入口应等渠道实现与凭据就绪后再开。</p>
  */
 @Slf4j
-@Tag(name = "商城支付", description = "支付处理、回调等接口")
+@Tag(name = "商城支付", description = "线下付款、支付回调等接口")
 @RestController
 @RequestMapping("/api/v1/mall/payments")
 @RequiredArgsConstructor
 public class MallPaymentController {
 
     private final MallPaymentService mallPaymentService;
+    private final MallOfflinePaymentService mallOfflinePaymentService;
 
     /** 平台提供的验签实现集合；按渠道分发（无实现 ⇒ 拒绝） */
     private final List<PaymentCallbackVerifier> verifiers;
 
-    @Operation(summary = "创建支付", description = "创建支付请求")
-    @PostMapping
-    public ApiResponse<Void> createPayment(@RequestBody Map<String, Object> paymentRequest) {
-        mallPaymentService.createPayment(paymentRequest);
-        return ApiResponse.success("支付创建成功", null);
+    @Operation(summary = "发起线下付款", description = "买家发起付款意向（线下转账/业务员代收）；同一订单复用 PENDING 支付单")
+    @PostMapping("/offline")
+    public ApiResponse<OfflinePaymentDTO> createOfflinePayment(
+            @RequestBody OfflinePaymentCreateRequest request) {
+        OfflinePaymentDTO payment = mallOfflinePaymentService.createOfflinePayment(request);
+        return ApiResponse.success("已生成线下付款单，等待财务确认收款", payment);
     }
 
-    @Operation(summary = "查询支付状态", description = "查询指定支付的当前状态")
+    @Operation(summary = "查询支付单状态", description = "返回支付单状态与关联订单支付状态；买家本人或商城订单管理员可查")
     @GetMapping("/{id}/status")
-    public ApiResponse<Void> getPaymentStatus(
-            @Parameter(description = "支付ID") @PathVariable String id) {
-        mallPaymentService.getPaymentStatus(id);
-        return ApiResponse.success("查询成功", null);
+    public ApiResponse<OfflinePaymentDTO> getPaymentStatus(
+            @Parameter(description = "支付单ID") @PathVariable Long id) {
+        return ApiResponse.success("查询成功", mallOfflinePaymentService.getPaymentStatus(id));
+    }
+
+    @Operation(summary = "查询订单最近支付单", description = "没有支付单时 data 为 null（订单是否已付款仍以订单状态为准）")
+    @GetMapping("/order/{orderId}")
+    public ApiResponse<OfflinePaymentDTO> getLatestOrderPayment(
+            @Parameter(description = "订单ID") @PathVariable Long orderId) {
+        return ApiResponse.success("查询成功", mallOfflinePaymentService.getLatestOrderPayment(orderId));
+    }
+
+    @SaCheckPermission("mall:order:payment")
+    @Operation(summary = "待确认收款列表", description = "当前租户 PENDING 线下支付单，供财务批量核对")
+    @GetMapping("/pending")
+    public ApiResponse<List<OfflinePaymentDTO>> pendingPayments(
+            @RequestParam(defaultValue = "100") int limit) {
+        return ApiResponse.success("查询成功", mallOfflinePaymentService.listPending(limit));
+    }
+
+    /**
+     * 财务/管理员确认收款。
+     *
+     * <p><b>权限选择</b>：复用商城管理端已有的收款权限 {@code mall:order:payment}
+     * （见 {@code MallAdminController#payOrder/receiveOrder}），不新造权限码。
+     * 该权限只有后台角色拥有；C 端买家调用会被 403 拒绝，无法自行把订单改成已支付。</p>
+     */
+    @SaCheckPermission("mall:order:payment")
+    @Operation(summary = "确认线下收款", description = "财务/管理员核对到账后确认；幂等，成功则订单支付状态=已支付、订单状态=待审批")
+    @PostMapping("/{id}/confirm")
+    public ApiResponse<OfflinePaymentDTO> confirmOfflinePayment(
+            @Parameter(description = "支付单ID") @PathVariable Long id) {
+        OfflinePaymentDTO payment = mallOfflinePaymentService.confirmReceipt(id);
+        return ApiResponse.success(payment.isReused() ? "该支付单已确认收款" : "确认收款成功", payment);
     }
 
     /**

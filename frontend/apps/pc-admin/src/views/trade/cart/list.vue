@@ -414,6 +414,7 @@ function printRows(): any[] {
 }
 
 const { printDialogRef, printData, handlePrint } = useListPrint({
+  useDataColumns: true,
   pageCode: 'trade-cart-list',
   // 原打印抬头的筛选/合计/记录数元信息行并入标题；打印时间由引擎按本次打印时间给
   title: () => `购物车（商品名称：${searchForm.productKeyword || '全部'}，共(全部)：${pagination.total}，本页商品总数：${totalItems.value}，记录数：${printRows().length}）`,

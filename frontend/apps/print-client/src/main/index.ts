@@ -8,6 +8,7 @@ import WebSocketService from './services/websocket'
 import TaskService from './services/task'
 import AuthService from './services/auth'
 import TaskPoller from './services/taskPoller'
+import LocalPrintServer from './services/localPrintServer'
 
 ElectronLog.initialize()
 
@@ -98,6 +99,9 @@ function setupServices(): void {
 
   // 离线兜底：WS 断开期间用 REST 轮询补拉任务（WS 在线时自动跳过）
   TaskPoller.start()
+
+  // 本地打印服务（默认关闭；设置页开启后监听 127.0.0.1，供页面直连打印）
+  void LocalPrintServer.start()
 }
 
 function setupIpcHandlers(): void {
@@ -133,6 +137,9 @@ function setupIpcHandlers(): void {
     if (settings.serverUrl) {
       store.set('websocket.serverUrl', settings.serverUrl)
     }
+    // 打印模式/纸张/方向/防重打窗口立即生效
+    TaskService.reloadConfig()
+    await LocalPrintServer.restart()
     return true
   })
 
@@ -142,7 +149,28 @@ function setupIpcHandlers(): void {
 
   ipcMain.handle('set-setting', async (_, key: string, value: any) => {
     store.set(key, value)
+    if ([
+      'printOutputMode', 'repeatSpan', 'paperSize', 'orientation',
+      'localPrintEnabled', 'localPrintPort', 'localPrintToken',
+      'localCertPath', 'localKeyPath'
+    ].includes(key)) {
+      TaskService.reloadConfig()
+      await LocalPrintServer.restart()
+    }
     return true
+  })
+
+  // ── 本地打印服务 ─────────────────────────
+  ipcMain.handle('local-print-status', async () => LocalPrintServer.getStatus())
+  ipcMain.handle('local-print-restart', async () => {
+    await LocalPrintServer.restart()
+    return LocalPrintServer.getStatus()
+  })
+  ipcMain.handle('local-print-token', async () => LocalPrintServer.ensureToken())
+  ipcMain.handle('local-print-set-token', async (_, token: string) => {
+    LocalPrintServer.setToken(token)
+    await LocalPrintServer.restart()
+    return LocalPrintServer.getStatus()
   })
 
   // ── 任务 ────────────────────────────────

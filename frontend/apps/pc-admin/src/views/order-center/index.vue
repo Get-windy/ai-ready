@@ -530,6 +530,7 @@
                 />
 
                 <PrintButton
+                  :page-code="record.orderType === 'purchase' ? 'purchase' : 'sale'"
                   :record="record"
                   :business-id="record.id"
                   :business-type="record.orderType === 'purchase' ? 'purchase_order' : 'sale_order'"

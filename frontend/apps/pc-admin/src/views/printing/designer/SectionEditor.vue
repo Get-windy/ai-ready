@@ -278,8 +278,27 @@
 
           <!-- 明细：一行一个列定义 -->
           <template v-else>
+            <div
+              ref="widthBarRef"
+              class="cw-preview"
+            >
+              <div
+                v-for="(col, idx) in columnsOf()"
+                :key="'cw' + idx"
+                class="cw-cell"
+                :style="{ width: colWidthPercent(idx) }"
+                :title="`${col.header || '列' + (idx + 1)}：拖动右侧边界调整列宽`"
+              >
+                <span class="cw-label">{{ col.header || '列' + (idx + 1) }}</span>
+                <span
+                  v-if="idx < columnsOf().length - 1"
+                  class="cw-handle"
+                  @mousedown.stop.prevent="startResize(idx, $event)"
+                />
+              </div>
+            </div>
             <div class="entry-list-head">
-              列顺序就是打印顺序，宽度留空则自动分配
+              拖动上方列边界调整宽度（自动保持总宽）；也可直接填写列宽 px。列顺序就是打印顺序，留空则自动分配。
             </div>
             <div
               v-for="(col, idx) in columnsOf()"
@@ -408,7 +427,7 @@
 </template>
 
 <script setup lang="ts">
-import { ref } from 'vue'
+import { ref, onUnmounted } from 'vue'
 import {
   ArrowUpOutlined,
   ArrowDownOutlined,
@@ -453,6 +472,76 @@ function columnsOf(): any[] {
 function emitChange() {
   emit('change')
 }
+
+// ── 列宽拖拽（可视化条） ────────────────────────────────
+const widthBarRef = ref<HTMLElement | null>(null)
+const resizing = ref<{
+  idx: number
+  startX: number
+  startWidths: number[]
+  barWidth: number
+} | null>(null)
+
+function widthPxOf(col: any): number {
+  const raw = col?.width
+  const value = typeof raw === 'number' ? raw : parseFloat(String(raw || ''))
+  return Number.isFinite(value) && value > 0 ? value : 90
+}
+
+function colWidthPercent(idx: number): string {
+  const widths = columnsOf().map(widthPxOf)
+  const total = widths.reduce((sum, w) => sum + w, 0) || 1
+  return `${(widths[idx] / total) * 100}%`
+}
+
+function startResize(idx: number, event: MouseEvent) {
+  const bar = widthBarRef.value
+  if (!bar) return
+  // 拖动开始时记一次快照（撤销点），拖动过程中不再逐帧 emit，避免把撤销栈刷爆
+  emitChange()
+  resizing.value = {
+    idx,
+    startX: event.clientX,
+    startWidths: columnsOf().map(widthPxOf),
+    barWidth: Math.max(1, bar.getBoundingClientRect().width),
+  }
+  window.addEventListener('mousemove', onResizeMove)
+  window.addEventListener('mouseup', stopResize)
+}
+
+/** 拖右边框：本列加宽、右邻列收窄，保持总宽不变（生产级表格设计器的常规行为） */
+function onResizeMove(event: MouseEvent) {
+  const state = resizing.value
+  if (!state) return
+  const cols = columnsOf()
+  if (!cols[state.idx]) return
+
+  const total = state.startWidths.reduce((sum, w) => sum + w, 0) || 1
+  const delta = ((event.clientX - state.startX) / state.barWidth) * total
+  const min = 30
+  const current = state.startWidths[state.idx]
+  let nextWidth = 0
+
+  if (state.idx + 1 < cols.length) {
+    const pair = current + state.startWidths[state.idx + 1]
+    nextWidth = Math.min(pair - min, Math.max(min, current + delta))
+    const right = pair - nextWidth
+    cols[state.idx + 1].width = `${Math.round(right)}px`
+    cols[state.idx].width = `${Math.round(nextWidth)}px`
+  } else {
+    nextWidth = Math.max(min, current + delta)
+    cols[state.idx].width = `${Math.round(nextWidth)}px`
+  }
+}
+
+function stopResize() {
+  resizing.value = null
+  window.removeEventListener('mousemove', onResizeMove)
+  window.removeEventListener('mouseup', stopResize)
+  // 撤销点已在拖动开始时记录，结束时不再重复入栈
+}
+
+onUnmounted(stopResize)
 
 /** 值为空（含未填）时给个空串兜底，好让输入框是受控的 */
 function isBlank(value: any) {
@@ -709,6 +798,56 @@ function moveAt(list: any[], idx: number, dir: number) {
 
 .col-digits {
   width: 76px;
+}
+
+/* 列宽可视化条：拖动列边界调整宽度，比例与打印表格一致 */
+.cw-preview {
+  display: flex;
+  width: 100%;
+  height: 30px;
+  margin-bottom: 4px;
+  overflow: hidden;
+  user-select: none;
+  background: var(--surface-sunken, #f5f7fb);
+  border: 1px solid #d9d9d9;
+  border-radius: 4px;
+}
+
+.cw-cell {
+  position: relative;
+  display: flex;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: center;
+  min-width: 0;
+  font-size: 12px;
+  color: #475569;
+  border-right: 1px dashed #cbd5e1;
+}
+
+.cw-cell:last-child {
+  border-right: 0;
+}
+
+.cw-label {
+  padding: 0 6px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.cw-handle {
+  position: absolute;
+  top: 0;
+  right: -4px;
+  z-index: 2;
+  width: 8px;
+  height: 100%;
+  cursor: col-resize;
+}
+
+.cw-handle:hover {
+  background: rgb(47 107 255 / 25%);
 }
 
 :deep(.ant-collapse-header) {

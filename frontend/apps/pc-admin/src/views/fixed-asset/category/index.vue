@@ -29,6 +29,8 @@
               <SyncOutlined /> {{ autoRefreshCountdown }}s
             </span>
             <PrintButton
+              page-code="fixed-asset-category"
+              :record="categoryPrintData"
               business-type="fixed_asset_category"
               button-type="link"
               button-size="small"
@@ -399,6 +401,28 @@ function flattenTree(nodes: Category[], level = 0): FlatCategory[] {
   return result
 }
 const flattenedCategories = computed(() => flattenTree(treeData.value))
+
+/** 分类打印：结果集模板，行 = 扁平化后的分类树 */
+const categoryPrintData = computed(() => {
+  const rows = flattenedCategories.value.map((row: any) => ({
+    ...row,
+    methodText: methodMap[row.defaultDepreciationMethod] || row.defaultDepreciationMethod || '',
+  }))
+  return {
+    title: '固定资产分类',
+    printTime: new Date().toLocaleString('zh-CN'),
+    columns: [
+      { key: 'categoryCode', title: '分类编码' },
+      { key: 'categoryName', title: '分类名称' },
+      { key: 'sortOrder', title: '排序' },
+      { key: 'methodText', title: '默认折旧方法' },
+      { key: 'defaultUsefulLife', title: '使用年限(月)' },
+      { key: 'description', title: '描述' },
+    ],
+    rows,
+    totalText: `共 ${rows.length} 条`,
+  }
+})
 
 const tableColumns = [
   { title: '分类编码', dataIndex: 'categoryCode', width: 120 },

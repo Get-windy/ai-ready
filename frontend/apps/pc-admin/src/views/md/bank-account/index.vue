@@ -915,6 +915,7 @@ const printColumns: any[] = [
 ]
 
 const { printDialogRef, printData, handlePrint } = useListPrint({
+  useDataColumns: true,
   pageCode: 'md-bank-account',
   title: '银行账户',
   rows: () => displayRows.value,

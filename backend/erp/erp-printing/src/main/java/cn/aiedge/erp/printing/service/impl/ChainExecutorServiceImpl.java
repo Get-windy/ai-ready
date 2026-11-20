@@ -206,6 +206,11 @@ public class ChainExecutorServiceImpl implements ChainExecutorService {
         int copies = request.getCopies() == null ? 1 : Math.max(1, Math.min(request.getCopies(), 99));
         task.setCopies(copies);
 
+        // 批次：客户端据此把同一批次的任务连续打印，不插入其他任务
+        task.setBatchNo(request.getBatchNo());
+        task.setBatchIndex(request.getBatchIndex());
+        task.setBatchCount(request.getBatchCount());
+
         // 初始状态：始终 PENDING，打印立即执行，截图作为独立并行流程不影响任务状态
         task.setStatus("PENDING");
 

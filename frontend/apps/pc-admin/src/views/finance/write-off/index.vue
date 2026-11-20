@@ -207,6 +207,7 @@
                     </a-button>
                   </a-tooltip>
                   <PrintButton
+                    page-code="finance-receipt"
                     template-type="receipt"
                     :business-id="record.id"
                     business-type="receipt"
@@ -320,6 +321,7 @@
                     </a-button>
                   </a-tooltip>
                   <PrintButton
+                    page-code="finance-payment"
                     template-type="payment"
                     :business-id="record.id"
                     business-type="payment"

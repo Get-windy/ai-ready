@@ -48,6 +48,11 @@ class PrintTemplateSeedServiceTest {
     }
 
     private PrintTemplateSeedCatalog.BuiltinSpec spec(String name, String pageCode) {
+        return spec(name, pageCode, null, null);
+    }
+
+    private PrintTemplateSeedCatalog.BuiltinSpec spec(String name, String pageCode,
+                                                       String scene, String mode) {
         try {
             JsonNode json = objectMapper.readTree("""
                     {"version":2,"paperSize":"A4","sections":{
@@ -56,7 +61,8 @@ class PrintTemplateSeedServiceTest {
                     """.formatted(name));
             return new PrintTemplateSeedCatalog.BuiltinSpec(
                     name, name, "biz", "单据", "docNo", List.of(pageCode),
-                    List.of(), List.of(), null, List.of(), List.of(), json);
+                    List.of(), List.of(), null, List.of(), List.of(), json,
+                    scene, mode, null, null, null, null, null, null, null);
         } catch (Exception e) {
             throw new IllegalStateException(e);
         }
@@ -188,6 +194,30 @@ class PrintTemplateSeedServiceTest {
         assertEquals(PrintTemplateScene.MODE_PAGE, row.getTemplateMode());
     }
 
+    @Test
+    @DisplayName("标签规格按 scene 落 LABEL 模板，与同 pageCode 的 DOC 模板并存")
+    void testLabelSceneSeeding() {
+        specs.add(spec("结果集模板（标准·v2）", "md:barcode"));
+        specs.add(spec("商品条码（标签）", "md:barcode", "BARCODE", null));
+
+        service.seedForTenant(1L);
+
+        SysPrintTemplate doc = mapper.find(1L, "md:barcode", "结果集模板（标准·v2）");
+        assertTrue(doc.getIsDefault());
+        assertEquals(PrintTemplateScene.DOC, doc.getScene());
+
+        SysPrintTemplate label =
+                mapper.find(1L, "md:barcode", PrintTemplateScene.BARCODE, "商品条码（标签）");
+        assertNotNull(label, "标签模板应按 pageCode + scene 独立落库");
+        assertEquals(PrintTemplateScene.BARCODE, label.getScene());
+        assertEquals(PrintTemplateScene.MODE_LABEL, label.getTemplateMode());
+        assertTrue(label.getIsDefault(), "标签场景应有自己的默认模板");
+
+        List<PrintTemplateSeedService.SeedStatus> status = service.status(1L);
+        assertEquals(2, status.size(), "DOC 与标签场景各统计一条");
+        assertTrue(status.stream().allMatch(s -> s.missing() == 0));
+    }
+
     // ────────────────────────────────────────────────────────────────
     // 内存版 Mapper
     // ────────────────────────────────────────────────────────────────
@@ -206,7 +236,11 @@ class PrintTemplateSeedServiceTest {
         }
 
         SysPrintTemplate find(Long tenantId, String pageCode, String name) {
-            return tenantRows(tenantId).get(key(pageCode, PrintTemplateScene.DOC, name));
+            return find(tenantId, pageCode, PrintTemplateScene.DOC, name);
+        }
+
+        SysPrintTemplate find(Long tenantId, String pageCode, String scene, String name) {
+            return tenantRows(tenantId).get(key(pageCode, scene, name));
         }
 
         List<SysPrintTemplate> all() {
@@ -230,14 +264,12 @@ class PrintTemplateSeedServiceTest {
         }
 
         @Override
-        public List<PrintTemplateSeedRow> selectSeeded(Long tenantId, String scene) {
+        public List<PrintTemplateSeedRow> selectSeeded(Long tenantId) {
             List<PrintTemplateSeedRow> rows = new ArrayList<>();
             for (SysPrintTemplate t : tenantRows(tenantId).values()) {
-                if (!scene.equals(t.getScene())) {
-                    continue;
-                }
                 PrintTemplateSeedRow row = new PrintTemplateSeedRow();
                 row.setPageCode(t.getPageCode());
+                row.setScene(t.getScene());
                 row.setTemplateName(t.getTemplateName());
                 rows.add(row);
             }

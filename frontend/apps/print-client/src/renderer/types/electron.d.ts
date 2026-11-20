@@ -64,6 +64,22 @@ interface ElectronAPI {
     quit: () => Promise<boolean>
     minimize: () => Promise<boolean>
   }
+  localPrint: {
+    getStatus: () => Promise<{
+      running: boolean
+      secure: boolean
+      host: string
+      port: number
+      httpUrl: string
+      wsUrl: string
+      token: string
+      clients: number
+      lastError: string
+    }>
+    restart: () => Promise<any>
+    getToken: () => Promise<string>
+    setToken: (token: string) => Promise<any>
+  }
   events: {
     onTaskReceived: (callback: (task: any) => void) => void
     onStatusUpdate: (callback: (status: any) => void) => void

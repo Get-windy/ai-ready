@@ -584,6 +584,7 @@ function printRows(): any[] {
 }
 
 const { printDialogRef, printData, handlePrint } = useListPrint({
+  useDataColumns: true,
   pageCode: 'sales-visit-review',
   // 原打印抬头的统计值（记录数/拜访总数/计划覆盖率）并入标题：它们是整段统计，不属于明细列
   title: () => `拜访检视（记录数：${printRows().length}，拜访总数：${reviewSummary.value?.total ?? 0}，计划覆盖率：${coverageDetail.value}）`,

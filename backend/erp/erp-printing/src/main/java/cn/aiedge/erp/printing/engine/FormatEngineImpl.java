@@ -711,9 +711,14 @@ public class FormatEngineImpl implements FormatEngine {
         }
         int columns = Math.max(1, intOf(cfg.get("columns"), 12));
         int labelSpan = Math.max(1, intOf(cfg.get("labelSpan"), 1));
-        boolean border = !Boolean.FALSE.equals(cfg.get("border"));
+        // 单据头 / 合计区默认不画格子线：业务单据的标题、客户信息、签字栏是「文本块」，
+        // 不是明细表；一律加 1px 边框会把表头和表尾打成一张张表格（用户 2026-11-19 反馈）。
+        // 需要表格化外观的模板（如凭证、资产卡片）显式写 "border": true。
+        boolean border = Boolean.TRUE.equals(cfg.get("border"));
         String bd = border ? "border:1px solid #333;" : "";
-        String base = bd + "padding:3px 5px;";
+        // 无边框时给足行内留白：表头是文本块，不是格子；紧凑的 3px/5px 会让「标签值标签值」
+        // 粘在一起，A4 上很难读。有边框时保持原来的紧凑格线。
+        String base = border ? bd + "padding:3px 5px;" : "padding:4px 10px;line-height:1.55;";
 
         StringBuilder sb = new StringBuilder();
         sb.append("<table style=\"width:100%;table-layout:fixed;border-collapse:collapse;")
@@ -736,9 +741,12 @@ public class FormatEngineImpl implements FormatEngine {
                 int vs = Math.max(1, span - ls);
                 String label = str(it.get("label"), "");
                 if (!label.isEmpty()) {
+                    // 标签统一带全角冒号：表头是「客户名称：xxx」的阅读习惯，而不是两段文字贴在一起
+                    String labelText = label.endsWith("：") || label.endsWith(":")
+                            ? label : label + "：";
                     sb.append("<td colspan=\"").append(ls).append("\" style=\"").append(base)
-                            .append("text-align:right;white-space:nowrap;color:#333;\">")
-                            .append(escapeHtml(label)).append("</td>");
+                            .append("text-align:right;white-space:nowrap;color:#555;\">")
+                            .append(escapeHtml(labelText)).append("</td>");
                 } else {
                     vs += ls;
                 }
@@ -851,10 +859,15 @@ public class FormatEngineImpl implements FormatEngine {
         }
         boolean border = !Boolean.FALSE.equals(cfg.get("border"));
         String bd = border ? "border:1px solid #333;" : "";
+        // 12 列的 A4 明细需要更小的字号和更紧的单元格，否则日期/金额会在数字中间折行
+        String fontSize = cfg.get("fontSize") != null
+                ? "font-size:" + withPx(cfg.get("fontSize")) + ";" : "";
+        String pad = str(cfg.get("cellPadding"), "3px 5px");
+        String cellBase = bd + "padding:" + pad + ";" + fontSize;
 
         StringBuilder sb = new StringBuilder();
         sb.append("<table style=\"width:100%;table-layout:fixed;border-collapse:collapse;")
-                .append(bd).append("\">");
+                .append(bd).append(fontSize).append("\">");
 
         sb.append("<colgroup>");
         for (Map<String, Object> col : columns) {
@@ -871,7 +884,7 @@ public class FormatEngineImpl implements FormatEngine {
         if (repeatHeader) {
             sb.append("<thead><tr>");
             for (Map<String, Object> col : columns) {
-                sb.append("<th style=\"").append(bd).append("padding:4px 5px;font-weight:bold;")
+                sb.append("<th style=\"").append(cellBase).append("font-weight:bold;")
                         .append("background:#f2f2f2;text-align:").append(alignOf(col))
                         .append(";white-space:nowrap;\">")
                         .append(escapeHtml(str(col.get("header"), ""))).append("</th>");
@@ -890,8 +903,9 @@ public class FormatEngineImpl implements FormatEngine {
                 if (!blank && priceMask.matches(field, str(col.get("header"), ""))) {
                     v = priceMask.replacement();
                 }
-                sb.append("<td style=\"").append(bd).append("padding:3px 5px;text-align:")
-                        .append(alignOf(col)).append("\">")
+                String nowrap = Boolean.TRUE.equals(col.get("nowrap")) ? "white-space:nowrap;" : "";
+                sb.append("<td style=\"").append(cellBase).append("text-align:")
+                        .append(alignOf(col)).append(";").append(nowrap).append("\">")
                         .append(v.isEmpty() ? "&nbsp;" : escapeHtml(v)).append("</td>");
             }
             sb.append("</tr>");
@@ -914,7 +928,7 @@ public class FormatEngineImpl implements FormatEngine {
                 } else {
                     text = "";
                 }
-                sb.append("<td style=\"").append(bd).append("padding:4px 5px;font-weight:bold;text-align:")
+                sb.append("<td style=\"").append(cellBase).append("font-weight:bold;text-align:")
                         .append(alignOf(col)).append("\">")
                         .append(escapeHtml(text)).append("</td>");
             }

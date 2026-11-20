@@ -244,13 +244,55 @@ export const api = {
   },
 
   payment: {
-    /** 发起支付：拿到渠道参数后跳转/唤起收银台 */
-    createPayment: (data: any) => request.post('/payments', data),
-    /** 轮询支付结果（回调由渠道服务端到服务端调用，前端只查状态） */
-    getPaymentStatus: (id: string) => request.get(`/payments/${id}/status`)
+    /**
+     * 线下付款闭环（2026-11-19）。
+     *
+     * <p>在线渠道没有商户凭据，前端不再调用一个只会返回“支付创建成功”的空接口；
+     * 买家先发起付款意向（PENDING），由财务确认到账后支付单才变 CONFIRMED。
+     * **前端任何情况下都不得本地把订单改成已支付** —— 只展示后端返回的状态。</p>
+     */
+    /** 发起线下付款：同一订单已有待确认支付单时后端直接复用（幂等） */
+    createOfflinePayment: (data: { orderId: number | string; remark?: string }) =>
+      request.post('/payments/offline', data),
+    /** 查询支付单状态 + 订单支付状态（买家本人或具备商城订单权限的管理员） */
+    getPaymentStatus: (paymentId: string | number) =>
+      request.get(`/payments/${paymentId}/status`),
+    /** 查询某订单最近一张线下支付单；data 为 null 表示尚未发起付款 */
+    getLatestByOrder: (orderId: string | number) =>
+      request.get(`/payments/order/${orderId}`)
     // ⚠️ 2026-09-23 删除 `callback`：支付回调只能由渠道服务器调用后端，
     //    前端调用它既无意义（会被 Sa-Token 拦成 401）又会被误当成"支付完成"的信号。
+    // ⚠️ 2026-11-19 删除 `createPayment`（POST /payments）：后端该桩接口已删除，
+    //    它只打日志却返回“支付创建成功”，属于假成功。
   }
+}
+
+/** 线下付款单（与后端 OfflinePaymentDTO 对齐） */
+export interface OfflinePaymentGuidance {
+  title?: string
+  channelLabel?: string
+  amount?: number
+  orderNo?: string
+  statusText?: string
+  tips?: string[]
+}
+
+export interface OfflinePayment {
+  paymentId: string | number
+  orderId: string | number
+  orderNo?: string
+  amount?: number
+  channel?: string
+  status?: string
+  statusText?: string
+  remark?: string
+  createdAt?: string
+  confirmedBy?: string | number
+  confirmedAt?: string
+  orderStatus?: string
+  orderPaymentStatus?: number
+  reused?: boolean
+  guidance?: OfflinePaymentGuidance
 }
 
 export default api

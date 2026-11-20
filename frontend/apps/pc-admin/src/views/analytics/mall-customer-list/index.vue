@@ -424,6 +424,7 @@ const {
 // 原先是自己拼 HTML 再调浏览器打印，现在交给 PrintDialog：
 // 列与行由页面给，模板负责版式（本页列定义已冻结进模板）。
 const { printDialogRef, printData, handlePrint } = useListPrint({
+  useDataColumns: true,
   pageCode: 'analytics-mall-customer-list',
   title: () => `商城客户列表（${currentPath.value}）`,
   rows: () => dataSource.value.filter((r: any) => !r.__ghost),

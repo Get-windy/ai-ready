@@ -32,4 +32,17 @@ public class ClientTaskItem {
     private String paperSize;
 
     private Map<String, Object> paperMargins;
+
+    /**
+     * 任务 PDF 下载地址（相对路径）。客户端用 clientId/authKey 取 PDF 打印；
+     * 为空时回落到 renderedHtml。
+     */
+    private String pdfUrl;
+
+    /** 批量打印批次号；同一批次客户端连续打印 */
+    private String batchNo;
+
+    private Integer batchIndex;
+
+    private Integer batchCount;
 }

@@ -1,7 +1,10 @@
 package cn.aiedge.workflow.controller;
 
+import cn.aiedge.base.entity.SysUser;
+import cn.aiedge.base.mapper.SysUserMapper;
 import cn.aiedge.common.result.ApiResponse;
 import cn.aiedge.workflow.engine.WorkflowEngine;
+import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import cn.aiedge.workflow.facade.ApprovalCallbackDispatcher;
 import cn.aiedge.workflow.model.ApprovalRecord;
 import cn.aiedge.workflow.model.AuditRuleSaveRequest;
@@ -41,6 +44,7 @@ public class WorkflowController {
     private final AuditRuleService auditRuleService;
     private final ApprovalCallbackDispatcher callbackDispatcher;
     private final WorkflowEngine workflowEngine;
+    private final SysUserMapper sysUserMapper;
 
     /**
      * 当前用户ID：优先取 X-User-Id 头，缺省时回退 Sa-Token 登录会话
@@ -573,6 +577,38 @@ public class WorkflowController {
         result.put("success", success);
         result.put("message", success ? "已拒绝" : "操作失败");
         return ApiResponse.ok(result);
+    }
+
+    /**
+     * 转交目标人员下拉。
+     *
+     * <p>不复用 `/api/user/list`：那个接口要 `tenant-admin:user:list`，普通审批人没有，
+     * 会导致“能审批但一转交就 403”。这里用转交本身的权限，只返回 id/姓名，不泄露用户其它字段。</p>
+     */
+    @Operation(summary = "转交目标人员")
+    @GetMapping("/transfer-targets")
+    @SaCheckPermission("workflow:task:transfer")
+    public ApiResponse<List<Map<String, Object>>> transferTargets(
+            @RequestParam(required = false) String keyword) {
+        LambdaQueryWrapper<SysUser> wrapper = new LambdaQueryWrapper<>();
+        wrapper.eq(SysUser::getStatus, 1)
+                .eq(SysUser::getDeleted, 0);
+        if (keyword != null && !keyword.isBlank()) {
+            String kw = keyword.trim();
+            wrapper.and(w -> w.like(SysUser::getUsername, kw)
+                    .or().like(SysUser::getNickname, kw)
+                    .or().like(SysUser::getRealName, kw));
+        }
+        wrapper.orderByAsc(SysUser::getId).last("LIMIT 100");
+        List<Map<String, Object>> users = sysUserMapper.selectList(wrapper).stream().map(u -> {
+            Map<String, Object> item = new HashMap<>();
+            item.put("userId", u.getId() == null ? null : String.valueOf(u.getId()));
+            item.put("username", u.getUsername());
+            item.put("nickname", u.getNickname());
+            item.put("realName", u.getRealName());
+            return item;
+        }).toList();
+        return ApiResponse.ok(users);
     }
 
     @SaCheckPermission("workflow:task:transfer")

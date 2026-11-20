@@ -907,6 +907,7 @@ function printableRows(): any[] {
 }
 
 const { printDialogRef, printData, handlePrint } = useListPrint({
+  useDataColumns: true,
   pageCode: 'hr-performance-list',
   // 原打印抬头的「记录数」元信息行并入标题；打印时间由引擎按本次打印时间给
   title: () => `绩效考核表（记录数：${printableRows().length}）`,

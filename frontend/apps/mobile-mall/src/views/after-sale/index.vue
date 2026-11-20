@@ -1,0 +1,214 @@
+<script setup lang="ts">
+import { ref, onMounted } from 'vue'
+import { useRouter } from 'vue-router'
+import { NavBar, Button, Tag, Empty, Loading } from 'vant'
+import { afterSaleApi, readRecords, readErrorMessage, type AfterSaleItem } from '@/api/afterSale'
+import { useUserStore } from '@/stores/user'
+
+const router = useRouter()
+const userStore = useUserStore()
+
+const items = ref<AfterSaleItem[]>([])
+const loading = ref(false)
+const loadError = ref('')
+
+/** 状态标签只做展示；状态码原文同时显示，避免把后端未定义的新状态"翻译"错 */
+const statusMap: Record<string, { label: string; color: string }> = {
+  PENDING: { label: '待处理', color: '#ff976a' },
+  PROCESSING: { label: '处理中', color: '#1988fa' },
+  COMPLETED: { label: '已完成', color: '#07c160' },
+  REJECTED: { label: '已驳回', color: '#ee0a24' }
+}
+
+const typeMap: Record<string, string> = {
+  RETURN: '退货',
+  EXCHANGE: '换货'
+}
+
+function statusOf(status?: string) {
+  return statusMap[status || ''] || { label: '未知状态', color: '#969799' }
+}
+
+function typeLabel(type?: string) {
+  return typeMap[type || ''] || type || '-'
+}
+
+function formatTime(value?: string) {
+  if (!value) return ''
+  return value.replace('T', ' ').slice(0, 16)
+}
+
+const load = async () => {
+  if (!userStore.isLoggedIn) return
+  loading.value = true
+  loadError.value = ''
+  try {
+    const res: any = await afterSaleApi.list({ page: 1, size: 50 })
+    items.value = readRecords<AfterSaleItem>(res)
+  } catch (err: any) {
+    loadError.value = readErrorMessage(err, '加载失败，请稍后重试')
+  } finally {
+    loading.value = false
+  }
+}
+
+const goCreate = () => {
+  router.push('/after-sale/create')
+}
+
+const goLogin = () => {
+  router.push('/login?redirect=/after-sale')
+}
+
+onMounted(() => {
+  if (!userStore.isLoggedIn) return
+  load()
+})
+</script>
+
+<template>
+  <div class="apply-page">
+    <NavBar title="售后服务" left-arrow @click-left="router.back()" />
+
+    <div class="page-body">
+      <div v-if="!userStore.isLoggedIn" class="state">
+        <Empty description="登录后可查看售后申请">
+          <Button type="primary" size="small" @click="goLogin">去登录</Button>
+        </Empty>
+      </div>
+
+      <div v-else-if="loading" class="state">
+        <Loading size="24px" vertical>加载中...</Loading>
+      </div>
+
+      <div v-else-if="loadError" class="state">
+        <Empty :description="loadError">
+          <Button size="small" @click="load">重新加载</Button>
+        </Empty>
+      </div>
+
+      <div v-else-if="items.length === 0" class="state">
+        <Empty description="暂无售后申请">
+          <Button type="primary" size="small" @click="goCreate">申请售后</Button>
+        </Empty>
+      </div>
+
+      <div v-else class="list">
+        <div v-for="item in items" :key="item.id" class="card">
+          <div class="card-head">
+            <span class="order-no">{{ item.orderNo || `订单 #${item.orderId}` }}</span>
+            <Tag :color="statusOf(item.status).color">{{ statusOf(item.status).label }}</Tag>
+          </div>
+
+          <div class="row">
+            <span class="label">类型</span>
+            <span class="value">{{ typeLabel(item.type) }}</span>
+          </div>
+          <div class="row">
+            <span class="label">原因</span>
+            <span class="value">{{ item.reason }}</span>
+          </div>
+          <div v-if="item.description" class="row">
+            <span class="label">描述</span>
+            <span class="value">{{ item.description }}</span>
+          </div>
+
+          <div class="card-foot">
+            <span>{{ formatTime(item.createdAt) }}</span>
+            <span class="status-code">状态码 {{ item.status }}</span>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div v-if="userStore.isLoggedIn && !loading && !loadError" class="bottom-bar">
+      <Button block type="primary" round @click="goCreate">申请售后</Button>
+    </div>
+  </div>
+</template>
+
+<style lang="scss" scoped>
+.apply-page {
+  min-height: 100vh;
+  background: var(--surface-sunken, #f5f7fb);
+  padding-bottom: calc(80px + env(safe-area-inset-bottom, 0px));
+}
+
+.page-body {
+  padding: 12px;
+}
+
+.state {
+  padding: 60px 20px;
+  text-align: center;
+}
+
+.list {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.card {
+  background: var(--surface, #fff);
+  border-radius: 10px;
+  padding: 14px;
+
+  .card-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 10px;
+
+    .order-no {
+      font-size: 14px;
+      font-weight: 600;
+      color: var(--text-1, #0f172a);
+      word-break: break-all;
+    }
+  }
+
+  .row {
+    display: flex;
+    font-size: 13px;
+    line-height: 20px;
+    margin-top: 6px;
+
+    .label {
+      width: 44px;
+      flex: none;
+      color: var(--text-3, #64748b);
+    }
+
+    .value {
+      flex: 1;
+      color: var(--text-1, #0f172a);
+      word-break: break-all;
+    }
+  }
+
+  .card-foot {
+    display: flex;
+    justify-content: space-between;
+    margin-top: 12px;
+    padding-top: 10px;
+    border-top: 1px solid var(--border-1, #eef2f7);
+    font-size: 12px;
+    color: var(--text-3, #64748b);
+
+    .status-code {
+      font-family: monospace;
+    }
+  }
+}
+
+.bottom-bar {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  padding: 10px 16px calc(10px + env(safe-area-inset-bottom, 0px));
+  background: var(--surface, #fff);
+  box-shadow: 0 -2px 10px rgba(15, 23, 42, 0.06);
+}
+</style>

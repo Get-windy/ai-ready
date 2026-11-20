@@ -2,7 +2,7 @@
   <a-modal
     v-model:open="visible"
     title="打印"
-    :width="820"
+    :width="1080"
     :footer="null"
     :closable="true"
     :mask-closable="false"
@@ -171,7 +171,7 @@
             type="primary"
             ghost
             :loading="printing"
-            :disabled="!canSubmitPrint"
+            :disabled="!canSubmitPrint || rendering"
             @click="handlePrint"
           >
             <template #icon>
@@ -210,8 +210,11 @@
         </div>
       </div>
 
-      <!-- 右侧：预览区 -->
-      <div class="print-preview">
+      <!-- 右侧：预览区（打开弹窗 / 切换模板后自动渲染） -->
+      <div
+        ref="previewContainerRef"
+        class="print-preview"
+      >
         <div
           v-if="previewPageCount > 0"
           class="preview-pages"
@@ -219,30 +222,45 @@
           共 {{ previewPageCount }} 页
         </div>
         <div
-          v-if="!previewHtml"
+          v-if="rendering && !previewHtml"
+          class="preview-placeholder"
+        >
+          <a-spin />
+          <p>正在生成打印预览…</p>
+        </div>
+        <div
+          v-else-if="!previewHtml"
           class="preview-placeholder"
         >
           <FileTextOutlined style="font-size: 48px; color: #d9d9d9;" />
-          <p>点击"预览"查看打印效果</p>
+          <p>选择模板后自动预览；如未显示请点击「预览」</p>
         </div>
         <!--
           用 iframe(srcdoc) 而不是 v-html：渲染结果是**完整 HTML 文档**，v-html 会把其中的
           <style> 提到当前页面里生效 —— 模板的 body/table 样式会污染整个后台界面，
           而预览本身又丢了 <head> 里的设置，所见与所打不一致。iframe 天然隔离样式，且保真。
         -->
-        <iframe
+        <div
           v-else
-          class="preview-content"
-          :srcdoc="previewHtml"
-          title="打印预览"
-        />
+          class="preview-stage"
+          :style="previewStageStyle"
+        >
+          <iframe
+            ref="previewFrameRef"
+            class="preview-content"
+            :srcdoc="previewHtml"
+            :style="previewFrameStyle"
+            title="打印预览"
+            @load="onPreviewFrameLoad"
+          />
+        </div>
       </div>
     </div>
   </a-modal>
 </template>
 
 <script setup lang="ts">
-import { ref, computed } from 'vue'
+import { ref, computed, nextTick, onMounted, onUnmounted } from 'vue'
 import { message } from 'ant-design-vue'
 import {
   PrinterOutlined,
@@ -331,9 +349,102 @@ const rememberCopies = ref(false)
 const previewHtml = ref('')
 /** 预览页数（只有分区模板有分页结构；自由布局/标签为 0，不显示） */
 const previewPageCount = computed(() => previewHtml.value ? countPrintPages(previewHtml.value) : 0)
+
+// ── 预览自适应：按内容原生尺寸缩放铺满预览区，整页可见而不是被裁掉 ──
+const previewContainerRef = ref<HTMLElement | null>(null)
+const previewFrameRef = ref<HTMLIFrameElement | null>(null)
+/** 渲染结果的原生宽高（px） */
+const previewNatural = ref({ width: 0, height: 0 })
+/** 横向适配缩放比（≤1） */
+const previewScale = ref(1)
+let previewResizeObserver: ResizeObserver | null = null
+
+const previewFrameStyle = computed(() => {
+  const { width, height } = previewNatural.value
+  if (!width || !height) return { width: '100%', height: '60vh', minHeight: '400px', border: '0' }
+  return {
+    width: `${width}px`,
+    height: `${height}px`,
+    border: '0',
+    transform: `scale(${previewScale.value})`,
+    transformOrigin: 'top left',
+  }
+})
+
+/** 缩放后占位的真正尺寸（transform 不改变布局，需要外层撑出对应大小） */
+const previewStageStyle = computed(() => {
+  const { width, height } = previewNatural.value
+  if (!width || !height) return {}
+  return {
+    width: `${Math.ceil(width * previewScale.value)}px`,
+    height: `${Math.ceil(height * previewScale.value)}px`,
+  }
+})
+
+function updatePreviewScale() {
+  const container = previewContainerRef.value
+  const { width } = previewNatural.value
+  if (!container || !width) {
+    previewScale.value = 1
+    return
+  }
+  const available = Math.max(container.clientWidth - 16, 200)
+  previewScale.value = Math.min(1, available / width)
+}
+
+/** iframe 加载完成后量出内容尺寸；宽度落到原生值后可能重新折行，再量一次高度 */
+function onPreviewFrameLoad() {
+  const doc = previewFrameRef.value?.contentDocument
+  if (!doc) return
+  const root = doc.documentElement
+  const body = doc.body
+  const width = Math.max(root?.scrollWidth || 0, body?.scrollWidth || 0)
+  const height = Math.max(root?.scrollHeight || 0, body?.scrollHeight || 0)
+  if (!width || !height) return
+  previewNatural.value = { width, height }
+  updatePreviewScale()
+  // 弹窗内容若在 open() 之后才挂载，这里补挂一次尺寸监听
+  ensurePreviewObserver()
+  window.setTimeout(() => {
+    const again = previewFrameRef.value?.contentDocument
+    if (!again) return
+    const h = Math.max(again.documentElement?.scrollHeight || 0, again.body?.scrollHeight || 0)
+    if (h > 0 && Math.abs(h - previewNatural.value.height) > 2) {
+      previewNatural.value = { ...previewNatural.value, height: h }
+      updatePreviewScale()
+    }
+  }, 60)
+}
+
+/** 换模板 / 重开弹窗时清掉上一份预览与尺寸 */
+function resetPreview() {
+  previewHtml.value = ''
+  previewNatural.value = { width: 0, height: 0 }
+  previewScale.value = 1
+}
+
+async function ensurePreviewObserver() {
+  await nextTick()
+  if (!previewContainerRef.value || typeof ResizeObserver === 'undefined') return
+  previewResizeObserver?.disconnect()
+  previewResizeObserver = new ResizeObserver(() => updatePreviewScale())
+  previewResizeObserver.observe(previewContainerRef.value)
+}
+
+onMounted(() => {
+  // 弹窗内容可能在首次打开后才挂载，open() 里会再调一次 ensurePreviewObserver
+  ensurePreviewObserver()
+})
+
+onUnmounted(() => {
+  previewResizeObserver?.disconnect()
+  previewResizeObserver = null
+})
 const loadingTemplates = ref(false)
 const rendering = ref(false)
 const printing = ref(false)
+/** 预览请求序号：只采纳最后一次渲染结果 */
+let previewRequestSeq = 0
 /** 空态里初始化当前页面内置模板 */
 const seeding = ref(false)
 /** 远程打印目标选择（链路节点 / 在线客户端） */
@@ -401,29 +512,34 @@ async function open(options: { forceDialog?: boolean } = {}) {
 
   // 先打开弹窗给用户即时反馈（模板加载可能超过 1 秒，不能静默等待），再决定是否跳过弹窗
   visible.value = true
-  previewHtml.value = ''
+  resetPreview()
+  await ensurePreviewObserver()
   await loadTemplates()
   if (!templates.value.length) return
 
   // 「始终使用选中模板，下次打印不再弹框」——Shift+点击由调用方传 forceDialog 强制弹窗
   const autoPrint = !options.forceDialog && alwaysUseTemplate.value && !!selectedTemplateId.value
-  if (!autoPrint) return
-
-  // 直接出纸：关闭弹窗，失败时再打开让用户看见原因
-  visible.value = false
-  const ok = printMode.value === 'remote' ? await submitRemotePrint() : await printLocal(true)
-  if (ok) {
-    persistPreferences()
-    emit('print-success')
-  } else {
-    visible.value = true
+  if (autoPrint) {
+    // 直接出纸：关闭弹窗，失败时再打开让用户看见原因
+    visible.value = false
+    const ok = printMode.value === 'remote' ? await submitRemotePrint() : await printLocal(true)
+    if (ok) {
+      persistPreferences()
+      emit('print-success')
+    } else {
+      visible.value = true
+    }
+    return
   }
+
+  // 默认直接预览当前页面的打印效果，而不是等用户点「预览」
+  await handlePreview()
 }
 
 /** 关闭弹窗 */
 function handleClose() {
   visible.value = false
-  previewHtml.value = ''
+  resetPreview()
 }
 
 /**
@@ -530,9 +646,10 @@ async function handleInitTemplates() {
   }
 }
 
-/** 模板切换时清空预览 */
+/** 模板切换后立刻按新模板重新预览 */
 function handleTemplateChange() {
-  previewHtml.value = ''
+  resetPreview()
+  handlePreview()
 }
 
 /**
@@ -549,6 +666,8 @@ async function handlePreview() {
     message.warning('请先选择打印模板')
     return
   }
+  // 快速切换模板时只认最后一次请求，避免旧结果覆盖新预览
+  const seq = ++previewRequestSeq
   rendering.value = true
   try {
     const docId = props.documentId
@@ -556,6 +675,7 @@ async function handlePreview() {
       const res: any = await printingApi.renderDocument(
         props.pageCode, docId, selectedTemplateId.value,
       )
+      if (seq !== previewRequestSeq) return
       previewHtml.value = res?.data?.html || res?.html || '<p>渲染结果为空</p>'
       return
     }
@@ -576,12 +696,14 @@ async function handlePreview() {
       templateJson,
       dataJson: JSON.stringify(renderData),
     })
+    if (seq !== previewRequestSeq) return
     previewHtml.value = res?.data?.html || res?.html || '<p>渲染结果为空</p>'
   } catch (e: any) {
+    if (seq !== previewRequestSeq) return
     message.error('模板渲染失败：' + (e?.message || '未知错误'))
     previewHtml.value = ''
   } finally {
-    rendering.value = false
+    if (seq === previewRequestSeq) rendering.value = false
   }
 }
 
@@ -785,7 +907,12 @@ function handleOpenDesigner() {
   const tplId = selectedTemplateId.value || ''
   router.push({
     path: '/printing/designer',
-    query: { pageCode: props.pageCode, templateId: tplId ? String(tplId) : '' },
+    query: {
+      pageCode: props.pageCode,
+      templateId: tplId ? String(tplId) : '',
+      // 从打印弹窗进设计器 = 基于当前模板另存副本；直接覆盖原模板会让一次微调影响所有用户
+      mode: 'copy',
+    },
   })
   visible.value = false
 }
@@ -798,7 +925,7 @@ defineExpose({ open, appliedBehavior: () => printBehavior.value })
 .print-dialog-body {
   display: flex;
   gap: 16px;
-  min-height: 480px;
+  min-height: 520px;
 }
 
 .print-options {
@@ -879,7 +1006,7 @@ defineExpose({ open, appliedBehavior: () => printBehavior.value })
   border-radius: 4px;
   background: var(--surface-sunken, #f5f7fb);
   overflow: auto;
-  max-height: 520px;
+  max-height: min(72vh, 760px);
 }
 
 .preview-pages {
@@ -914,6 +1041,12 @@ defineExpose({ open, appliedBehavior: () => printBehavior.value })
  * 这里**不要**再补 table/td 的边框样式 —— 那会盖掉模板自己的选择（如无边框模板），
  * 让预览看到的边框和真正打出来的不一样。之前用 v-html 时那几条 :deep 规则就是干这个的。
  */
+/* 缩放占位：iframe 用 transform 缩小，外层按缩放后的尺寸撑开供滚动 */
+.preview-stage {
+  margin: 0 auto;
+  overflow: hidden;
+}
+
 .preview-content {
   display: block;
   width: 100%;
@@ -925,6 +1058,10 @@ defineExpose({ open, appliedBehavior: () => printBehavior.value })
 </style>
 
 <style>
+.print-dialog-wrap .ant-modal {
+  max-width: calc(100vw - 32px);
+}
+
 .print-dialog-wrap .ant-modal-header {
   background: #303030 !important;
   border-radius: 8px 8px 0 0;

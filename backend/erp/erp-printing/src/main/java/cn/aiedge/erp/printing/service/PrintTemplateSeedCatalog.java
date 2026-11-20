@@ -10,6 +10,7 @@ import org.springframework.stereotype.Component;
 
 import java.io.IOException;
 import java.io.InputStream;
+import java.math.BigDecimal;
 import java.util.Collections;
 import java.util.List;
 import java.util.Map;
@@ -106,6 +107,17 @@ public class PrintTemplateSeedCatalog {
             String tableDataSource,
             List<Map<String, Object>> listColumns,
             List<Map<String, Object>> totalFields,
-            JsonNode templateJson) {
+            JsonNode templateJson,
+            /** 场景：缺省取目录根节点的 scene（DOC）；标签规格显式声明 BOX / LOGISTICS / … */
+            String scene,
+            /** 渲染模式：缺省按场景推断（DOC → PAGE，标签 → LABEL） */
+            String templateMode,
+            String paperSize,
+            BigDecimal paperWidth,
+            BigDecimal paperHeight,
+            BigDecimal marginTop,
+            BigDecimal marginBottom,
+            BigDecimal marginLeft,
+            BigDecimal marginRight) {
     }
 }

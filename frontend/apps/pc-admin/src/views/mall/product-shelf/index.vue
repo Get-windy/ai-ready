@@ -1358,6 +1358,7 @@ const printColumns: any[] = [
 ]
 
 const { printDialogRef, printData, handlePrint } = useListPrint({
+  useDataColumns: true,
   pageCode: 'mall-product-shelf',
   title: '商品上架',
   rows: () => tableData.value.filter((r: any) => !r.__ghost),

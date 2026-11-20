@@ -12,8 +12,11 @@
  *   GET /api/workflow/approved           :322 我的已办（同表 status ∈ {1,2} + taskType=1）
  *   GET /api/workflow/my-applications    :340 我发起的（workflow_instance 表 applicantId）
  *   GET /api/workflow/pending/count      :358 待办数量（角标）
- *   POST /api/workflow/{id}/approve      :495 审批通过（按**实例 ID**，非 taskId）
- *   POST /api/workflow/{id}/reject       :514 审批拒绝（同上）
+ *   GET /api/workflow/task/page          :370 任务分页（tab=todo/done，行内含 taskId + instanceId）
+ *   POST /api/workflow/task/approve      :423 按任务审批（action=return 为真实节点回退）
+ *   POST /api/workflow/{id}/approve      :540 审批通过（按**实例 ID**，非 taskId）
+ *   POST /api/workflow/{id}/reject       :559 审批拒绝（同上）
+ *   POST /api/workflow/{id}/transfer     :578 实例级转交（body { toUserId, comment }）
  * 全部用 Sa-Token（`resolveUserId` 在无 X-User-Id 头时回退 StpUtil.getLoginIdAsLong），
  * 因此移动端带 Bearer token 即可，无需额外请求头。
  *
@@ -125,6 +128,21 @@ function pageParams(params?: WorkflowPageParams) {
   return { page: params?.page ?? 1, pageSize: params?.pageSize ?? 20 }
 }
 
+/**
+ * 我的待办任务分页（WorkflowController:370 `GET /api/workflow/task/page?tab=todo`）。
+ * 任务行包含 taskId 与 instanceId 的对应关系，是任务级动作（退回）定位 taskId 的唯一入口。
+ */
+async function fetchTodoTasks(params?: WorkflowPageParams): Promise<WorkflowTaskPage> {
+  const res: any = await request.get('/workflow/task/page', {
+    params: { tab: 'todo', pageNum: params?.page ?? 1, pageSize: params?.pageSize ?? 100 }
+  })
+  const data = res?.data ?? {}
+  return {
+    records: Array.isArray(data.records) ? data.records : [],
+    total: Number(data.total) || 0
+  }
+}
+
 export const workflowApi = {
   /** 我的待办 */
   async getPending(params?: WorkflowPageParams): Promise<WorkflowInstance[]> {
@@ -164,7 +182,7 @@ export const workflowApi = {
 
   /**
    * 审批通过（按**实例 ID**，与 /pending /approved 返回的 instanceId 同一口径）。
-   * 后端：WorkflowController:495 `POST /api/workflow/{instanceId}/approve`，
+   * 后端：WorkflowController:540 `POST /api/workflow/{instanceId}/approve`，
    * body 可空 `{ comment? }`；HTTP 恒 200，成败看 `data.success`。
    */
   async approve(instanceId: string, comment?: string): Promise<WorkflowTaskActionResult> {
@@ -172,10 +190,83 @@ export const workflowApi = {
     return res?.data ?? { success: false, message: '审批失败' }
   },
 
-  /** 审批拒绝（WorkflowController:514 `POST /api/workflow/{instanceId}/reject`） */
+  /** 审批拒绝（WorkflowController:559 `POST /api/workflow/{instanceId}/reject`） */
   async reject(instanceId: string, comment?: string): Promise<WorkflowTaskActionResult> {
     const res: any = await request.post(`/workflow/${instanceId}/reject`, { comment })
     return res?.data ?? { success: false, message: '操作失败' }
+  },
+
+  /**
+   * 实例级转交（WorkflowController:578 `POST /api/workflow/{instanceId}/transfer`）。
+   * body `{ toUserId, comment }`；后端 toUserId 为 Long，传数字或数字字符串均可。
+   * 权限码 workflow:task:transfer（无权限时后端 403，调用方需展示真实错误）。
+   */
+  async transfer(
+    instanceId: string,
+    toUserId: number | string,
+    comment?: string
+  ): Promise<WorkflowTaskActionResult> {
+    const res: any = await request.post(`/workflow/${instanceId}/transfer`, { toUserId, comment })
+    return res?.data ?? { success: false, message: '转交失败' }
+  },
+
+  /**
+   * 转交目标人员（WorkflowController `/workflow/transfer-targets`）。
+   * 使用转交权限而非 tenant-admin:user:list，普通审批人可用；只返回 id/姓名。
+   */
+  async transferTargets(keyword?: string): Promise<Array<{
+    userId: string
+    username?: string
+    nickname?: string
+    realName?: string
+  }>> {
+    const res: any = await request.get('/workflow/transfer-targets', {
+      params: keyword ? { keyword } : undefined
+    })
+    const data = res?.data ?? res
+    return Array.isArray(data) ? data : []
+  },
+
+  /** 我的待办任务分页（见 fetchTodoTasks；任务行含 taskId + instanceId） */
+  async getTodoTasks(params?: WorkflowPageParams): Promise<WorkflowTaskPage> {
+    return fetchTodoTasks(params)
+  },
+
+  /**
+   * 在「我的待办」里定位指定实例的 taskId。
+   * 实例详情接口不返回 taskId，而任务级端点（退回）只认 taskId；
+   * 按 100 条/页翻页查找，最多 20 页，找不到返回 null（调用方据此提示真实原因）。
+   */
+  async findMyPendingTaskId(instanceId: string): Promise<string | null> {
+    const pageSize = 100
+    const maxPages = 20
+    for (let page = 1; page <= maxPages; page++) {
+      const { records, total } = await fetchTodoTasks({ page, pageSize })
+      const hit = records.find((r) => String(r.instanceId) === String(instanceId))
+      if (hit?.taskId) return String(hit.taskId)
+      if (!records.length || page * pageSize >= total) break
+    }
+    return null
+  },
+
+  /**
+   * 任务级退回（WorkflowController:423 `POST /api/workflow/task/approve`，
+   * action=return）。后端 returnNode 仅识别 "previous"（退回上一节点），
+   * 其它值（含 "start"）一律按「退回至发起人」处理（WorkflowServiceImpl:1308）。
+   * 权限码 workflow:task:approve。
+   */
+  async returnTask(
+    taskId: string,
+    returnNode: 'previous' | 'start',
+    comment?: string
+  ): Promise<WorkflowTaskActionResult> {
+    const res: any = await request.post('/workflow/task/approve', {
+      taskId,
+      action: 'return',
+      returnNode,
+      comment
+    })
+    return res?.data ?? { success: false, message: '退回失败' }
   }
 }
 
@@ -183,6 +274,30 @@ export const workflowApi = {
 export interface WorkflowTaskActionResult {
   success: boolean
   message: string
+}
+
+/**
+ * 任务页行（WorkflowServiceImpl.toTaskRecord:2294 出参口径）。
+ * 仅任务页 `/task/page` 返回 taskId / instanceId 的对应关系；
+ * 实例详情 `/instance/detail` **不含** taskId，因此任务级动作需要先在这里定位待办。
+ */
+export interface WorkflowTaskRow {
+  taskId: string
+  instanceId?: string
+  taskName?: string
+  processName?: string
+  assignee?: string
+  /** 0=待处理 1=已处理 2=已转交 */
+  status?: number
+  action?: string
+  comment?: string
+  createTime?: string
+  handleTime?: string
+}
+
+export interface WorkflowTaskPage {
+  records: WorkflowTaskRow[]
+  total: number
 }
 
 // ── 展示映射（与后端口径逐一对齐，禁止编造枚举） ────────────────

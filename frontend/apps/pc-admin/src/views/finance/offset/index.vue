@@ -197,8 +197,10 @@
               class="action-cell-inner"
             >
               <PrintButton
+                page-code="finance-offset"
                 template-type="offset"
                 :business-id="record.id"
+                :record="offsetPrintPayload(record)"
                 business-type="offset"
                 button-text=""
                 button-size="small"
@@ -540,6 +542,26 @@ const statusLabelMap: Record<string, string> = {
   draft: '草稿',
   completed: '已完成',
   cancelled: '已取消'
+}
+
+/** 打印单行对冲单：结果集模板按 rows/columns 渲染 */
+function offsetPrintPayload(record: any) {
+  return {
+    title: '往来冲销单',
+    printTime: new Date().toLocaleString('zh-CN'),
+    columns: [
+      { key: 'offsetNo', title: '对冲单号' },
+      { key: 'partyName', title: '对方名称' },
+      { key: 'receivableAmount', title: '应收金额', align: 'right' },
+      { key: 'payableAmount', title: '应付金额', align: 'right' },
+      { key: 'offsetAmount', title: '对冲金额', align: 'right' },
+      { key: 'balanceAmount', title: '余额', align: 'right' },
+      { key: 'offsetDate', title: '对冲日期' },
+      { key: 'statusText', title: '状态' },
+    ],
+    rows: [{ ...record, statusText: statusLabelMap[record.status] || record.status || '' }],
+    totalText: '共 1 条',
+  }
 }
 
 const columns = computed(() => [

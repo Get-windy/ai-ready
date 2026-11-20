@@ -37,7 +37,9 @@ public interface ProductMapper extends BaseMapper<Product> {
             "<if test='ew != null and ew.sqlSegment != null and ew.sqlSegment != \"\"'>" +
             "AND ${ew.sqlSegment}" +
             "</if>" +
-            "ORDER BY p.create_time DESC" +
+            // 分页必须带 id 次键：create_time 只到秒，并列组内顺序不确定，
+            // 仅按它排序时 PostgreSQL 翻页会重复/漏行（与 2b20943b 的全局排序口径一致）。
+            "ORDER BY p.create_time DESC, p.id DESC" +
             "</script>")
     @Results(id = "productWithRelation", value = {
             @Result(column = "id", property = "id"),

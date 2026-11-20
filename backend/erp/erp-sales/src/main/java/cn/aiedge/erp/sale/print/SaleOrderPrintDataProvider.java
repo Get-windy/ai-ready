@@ -106,6 +106,14 @@ public class SaleOrderPrintDataProvider implements PrintDataProvider {
         data.put("receivedAmount", order.getReceivedAmount());
         data.put("promoDiscount", order.getPromoDiscount());
         data.put("couponAmount", order.getCouponAmount());
+        // 往来余额与信用（默认模板的「此前欠款/本单金额」区要用）
+        data.put("prevDebt", order.getPrevDebt());
+        data.put("creditLimit", order.getCreditLimit());
+        data.put("availableCredit", order.getAvailableCredit());
+        // 签字栏：经手人/负责人/审核人/配送人
+        data.put("creatorName", order.getCreatorName());
+        data.put("submitterName", order.getSubmitterName());
+        data.put("auditorName", order.getAuditorName());
         // 开票与备注
         data.put("bankName", order.getBankName());
         data.put("bankAccount", order.getBankAccount());
@@ -113,6 +121,9 @@ public class SaleOrderPrintDataProvider implements PrintDataProvider {
         data.put("remark", order.getRemark());
         data.put("buyerRemark", order.getBuyerRemark());
         data.put("orderRemark", order.getOrderRemark());
+        data.put("footerExtText1", order.getFooterExtText1());
+        data.put("footerExtText2", order.getFooterExtText2());
+        data.put("summary", order.getSummary());
         data.put("expectedShipTime", order.getExpectedShipTime());
 
         // ── 明细 ──
@@ -126,6 +137,8 @@ public class SaleOrderPrintDataProvider implements PrintDataProvider {
         data.put("totalQuantity", order.getTotalQuantity() != null
                 ? order.getTotalQuantity() : sum(items, SaleOrderItem::getQuantity));
         data.put("totalAmount", sum(items, SaleOrderItem::getAmount));
+        data.put("totalAmountWithTax", sum(items, SaleOrderItem::getAmountWithTax));
+        data.put("totalTaxAmount", sum(items, SaleOrderItem::getTaxAmount));
         data.put("totalLineDiscount", sum(items, SaleOrderItem::getDiscountAmount));
         return data;
     }
@@ -162,6 +175,8 @@ public class SaleOrderPrintDataProvider implements PrintDataProvider {
         Map<String, Object> row = new LinkedHashMap<>();
         row.put("lineNo", item.getLineNo());
         row.put("productCode", item.getProductCode());
+        row.put("itemCode", item.getItemCode());
+        row.put("barcode", item.getBarcode());
         row.put("productName", item.getProductName());
         row.put("specification", item.getSpecification());
         row.put("model", item.getModel());
@@ -177,7 +192,13 @@ public class SaleOrderPrintDataProvider implements PrintDataProvider {
         row.put("taxAmount", item.getTaxAmount());
         row.put("amountWithTax", item.getAmountWithTax());
         row.put("batchCode", item.getBatchCode());
+        row.put("batchNumber", item.getBatchNumber());
+        row.put("productionDate", item.getProductionDate());
+        row.put("expiryDate", item.getExpiryDate());
         row.put("shelfLife", item.getShelfLife());
+        // 赠品标记：模板列直接打 giftLabel，免得出 true/false 这种机器值
+        row.put("gift", item.getGift());
+        row.put("giftLabel", Boolean.TRUE.equals(item.getGift()) ? "赠品" : "");
         row.put("shippedQuantity", item.getShippedQuantity());
         row.put("remark", item.getRemark());
         return row;

@@ -1,8 +1,8 @@
 <script setup lang="ts">
-import { ref, onMounted } from 'vue'
+import { ref, computed, onMounted, onUnmounted } from 'vue'
 import { useRouter, useRoute } from 'vue-router'
-import { NavBar, Steps, Step, Cell, CellGroup, Button, Tag, Image, showDialog, showLoadingToast, closeToast } from 'vant'
-import { api, type OrderInfo, type LogisticsItem } from '@/api'
+import { NavBar, Steps, Step, Cell, CellGroup, Button, Tag, Image, Popup, showDialog, showLoadingToast, showToast, closeToast } from 'vant'
+import { api, type OrderInfo, type LogisticsItem, type OfflinePayment } from '@/api'
 
 const router = useRouter()
 const route = useRoute()
@@ -13,8 +13,15 @@ const logistics = ref<LogisticsItem[]>([])
 /** F-06 发货信息：{ logisticsCompany, trackingNo, deliveryStatus, traces, traceTip } */
 const tracking = ref<any>(null)
 
+/** 线下付款单（唯一可信来源是后端；前端不本地伪造已支付） */
+const payment = ref<OfflinePayment | null>(null)
+const paymentPopup = ref(false)
+const paySubmitting = ref(false)
+const refreshingPayment = ref(false)
+let paymentPollTimer: number | null = null
+
 // 显式 Record<string, ...>：状态来自后端字符串，不能让 TS 推导成固定键集合，
-// 否则 statusMap[order.status] 会报 TS7053（隐式 any 索引）。
+// 否则 statusMap[...] 会报 TS7053（隐式 any 索引）。
 const statusMap: Record<string, { label: string; color: string }> = {
   pending: { label: '待付款', color: '#ff976a' },
   paid: { label: '待发货', color: '#1988fa' },
@@ -23,12 +30,81 @@ const statusMap: Record<string, { label: string; color: string }> = {
   cancelled: { label: '已取消', color: '#969799' }
 }
 
+/**
+ * 后端订单状态（PENDING_PAYMENT/PAID/...）→ 页面展示键。
+ * 后端 OrderDetailDTO 的字段是 orderStatus；兼容旧字段 status。
+ */
+const toUiStatus = (raw?: string): string => {
+  const map: Record<string, string> = {
+    PENDING_PAYMENT: 'pending',
+    PAID: 'paid',
+    APPROVED: 'paid',
+    SHIPPED: 'shipped',
+    COMPLETED: 'completed',
+    CANCELLED: 'cancelled',
+    REJECTED: 'cancelled',
+    pending: 'pending',
+    paid: 'paid',
+    shipped: 'shipped',
+    completed: 'completed',
+    cancelled: 'cancelled'
+  }
+  return map[raw ?? ''] || 'pending'
+}
+
+const currentStatus = computed(() => {
+  const o = order.value as any
+  return toUiStatus(o?.orderStatus ?? o?.status)
+})
+
+const statusInfo = computed(() => statusMap[currentStatus.value] || statusMap.pending)
+
+const paymentStatusText = computed(() => {
+  // 订单取消后，历史支付单可能仍为 PENDING；此时不能继续提示“待财务确认”
+  if (payment.value?.status === 'PENDING' && currentStatus.value === 'cancelled') {
+    return '订单已取消'
+  }
+  if (payment.value?.statusText) return payment.value.statusText
+  const map: Record<string, string> = {
+    PENDING: '待财务确认',
+    CONFIRMED: '已确认收款',
+    CANCELLED: '已取消'
+  }
+  return map[payment.value?.status ?? ''] || '—'
+})
+
+const fmtTime = (value?: string) => (value ? String(value).replace('T', ' ').slice(0, 16) : '—')
+
+// 后端 OrderDetailDTO 的收货字段是扁平的 consignee/phone/address（address 为字符串），
+// 这里统一归一化，避免模板里出现 undefined。
+const receiver = computed(() => {
+  const o = order.value as any
+  return o?.consignee || o?.address?.consignee || '—'
+})
+const receiverPhone = computed(() => {
+  const o = order.value as any
+  return o?.phone || o?.address?.phone || '—'
+})
+const receiverAddress = computed(() => {
+  const o = order.value as any
+  if (!o) return '—'
+  if (typeof o.address === 'string' && o.address) return o.address
+  return [o.address?.region, o.address?.address].filter(Boolean).join(' ') || '—'
+})
+const productAmount = computed(() => {
+  const o = order.value as any
+  return o?.productAmount ?? o?.payAmount ?? o?.totalAmount ?? 0
+})
+
+const errMessage = (err: any, fallback: string) =>
+  err?.response?.data?.message || err?.response?.data?.msg || err?.message || fallback
+
 onMounted(async () => {
   showLoadingToast({ message: '加载中...', forbidClick: true })
   try {
     const res = await api.order.getDetail(orderId)
     order.value = res.data
-    
+
     // F-06：取发货信息（物流公司/运单号）。真实轨迹需承运商接口，后端 traces 恒空，
     // 故这里显示"已发货但暂无轨迹"的说明，而不是把有运单号伪装成有轨迹。
     try {
@@ -36,8 +112,14 @@ onMounted(async () => {
       tracking.value = trackRes?.data ?? trackRes
       logistics.value = tracking.value?.traces || []
     } catch (err: any) {
-      console.warn('[订单详情] 物流信息加载失败', err?.response?.data?.message || err?.message)
+      console.warn('[订单详情] 物流信息加载失败', errMessage(err, '未知错误'))
       tracking.value = null
+    }
+
+    await loadPayment()
+    // 订单列表「去支付」跳转过来时自动打开发起/查看付款指引
+    if (route.query.pay === '1' && currentStatus.value === 'pending') {
+      await openPayDialog()
     }
   } catch (err) {
     console.warn('[订单详情] 加载订单失败', err)
@@ -46,6 +128,8 @@ onMounted(async () => {
   }
 })
 
+onUnmounted(stopPolling)
+
 const getStepActive = () => {
   const stepMap: Record<string, number> = {
     pending: 0,
@@ -53,14 +137,114 @@ const getStepActive = () => {
     shipped: 2,
     completed: 3
   }
-  return stepMap[order.value?.status ?? 'pending'] || 0
+  return stepMap[currentStatus.value] ?? 0
 }
 
-const handlePay = () => {
-  // ⚠️ 原先直接 router.push('/order/{id}/pay')，而该路由**不存在** ⇒ 点「去支付」是白屏。
-  //    支付闭环还没通（后端渠道实现仍是桩、回调验签未接线，见审计 P0-2 / 设计文档 F-07），
-  //    这里如实提示，等支付通道接入后再改为跳转收银台。
-  showDialog({ message: '支付通道建设中，请联系业务员线下付款或稍后再试' })
+const loadOrder = async () => {
+  const res = await api.order.getDetail(orderId)
+  order.value = res.data
+}
+
+const loadPayment = async () => {
+  try {
+    const res: any = await api.payment.getLatestByOrder(orderId)
+    payment.value = res?.data ?? null
+  } catch (err: any) {
+    // 没有支付单不是错误；查询失败也不影响订单展示
+    console.warn('[订单详情] 支付单加载失败', errMessage(err, '未知错误'))
+    payment.value = null
+  }
+}
+
+/**
+ * 打开付款指引：已有 PENDING 支付单直接展示，否则由后端创建/复用。
+ * paySubmitting 防抖，避免连点生成多张支付单（后端也有唯一索引兜底）。
+ */
+const openPayDialog = async () => {
+  if (paySubmitting.value) return
+  if (currentStatus.value !== 'pending') {
+    showDialog({ message: '当前订单状态无需付款' })
+    return
+  }
+  if (payment.value?.status === 'PENDING') {
+    paymentPopup.value = true
+    startPolling()
+    return
+  }
+
+  paySubmitting.value = true
+  showLoadingToast({ message: '正在生成付款指引...', forbidClick: true })
+  try {
+    const res: any = await api.payment.createOfflinePayment({ orderId })
+    payment.value = res?.data ?? null
+    if (!payment.value) throw new Error('未能生成付款单，请稍后重试')
+    paymentPopup.value = true
+    startPolling()
+  } catch (err: any) {
+    showDialog({ message: errMessage(err, '发起付款失败，请稍后重试') })
+  } finally {
+    closeToast()
+    paySubmitting.value = false
+  }
+}
+
+const startPolling = () => {
+  stopPolling()
+  paymentPollTimer = window.setInterval(() => {
+    if (!paymentPopup.value) {
+      stopPolling()
+      return
+    }
+    if (payment.value?.status === 'PENDING') {
+      refreshPayment(true)
+    } else {
+      stopPolling()
+    }
+  }, 10000)
+}
+
+function stopPolling() {
+  if (paymentPollTimer !== null) {
+    window.clearInterval(paymentPollTimer)
+    paymentPollTimer = null
+  }
+}
+
+/**
+ * 刷新支付单状态。silent=true 用于轮询，不弹“尚未确认”的提示。
+ * 只有后端返回 CONFIRMED 才认为收款完成，并重新拉订单（订单状态由后端事务推进）。
+ */
+const refreshPayment = async (silent = false) => {
+  if (!payment.value || refreshingPayment.value) return
+  refreshingPayment.value = true
+  if (!silent) showLoadingToast({ message: '查询中...', forbidClick: true })
+  try {
+    const res: any = await api.payment.getPaymentStatus(payment.value.paymentId)
+    const latest: OfflinePayment | null = res?.data ?? null
+    if (latest) payment.value = latest
+
+    if (payment.value?.status === 'CONFIRMED') {
+      stopPolling()
+      paymentPopup.value = false
+      await loadOrder()
+      if (!silent) closeToast()
+      showToast({ type: 'success', message: '财务已确认收款' })
+    } else if (payment.value?.status === 'CANCELLED') {
+      stopPolling()
+      if (!silent) {
+        closeToast()
+        showToast('支付单已取消')
+      }
+    } else if (!silent) {
+      closeToast()
+      showToast('财务尚未确认收款，请稍后再查')
+    }
+  } catch (err: any) {
+    if (!silent) showDialog({ message: errMessage(err, '查询支付状态失败，请稍后重试') })
+  } finally {
+    refreshingPayment.value = false
+    if (!silent) closeToast()
+  }
 }
 
 const handleCancel = async () => {
@@ -68,10 +252,12 @@ const handleCancel = async () => {
   try {
     await api.order.cancel(orderId)
     closeToast()
-    router.back()
-  } catch (err) {
-    console.warn('[订单详情] 取消订单失败', err)
+    await loadOrder()
+    await loadPayment()
+  } catch (err: any) {
+    console.warn('[订单详情] 取消订单失败', errMessage(err, '未知错误'))
     closeToast()
+    showToast(errMessage(err, '取消订单失败'))
   }
 }
 
@@ -81,15 +267,15 @@ const handleConfirmReceive = async () => {
     await api.order.confirm(orderId)
     closeToast()
     loadOrder()
-  } catch (err) {
-    console.warn('[订单详情] 确认收货失败', err)
+  } catch (err: any) {
+    console.warn('[订单详情] 确认收货失败', errMessage(err, '未知错误'))
     closeToast()
+    showToast(errMessage(err, '确认收货失败'))
   }
 }
 
-const loadOrder = async () => {
-  const res = await api.order.getDetail(orderId)
-  order.value = res.data
+const onPaymentPopupClosed = () => {
+  stopPolling()
 }
 </script>
 
@@ -112,15 +298,33 @@ const loadOrder = async () => {
       </div>
       
       <CellGroup inset title="订单状态">
-        <Cell :title="statusMap[order.status ?? 'pending']?.label">
+        <Cell :title="statusInfo.label">
           <template #value>
-            <Tag :color="statusMap[order.status ?? 'pending']?.color">
-              {{ statusMap[order.status ?? 'pending']?.label }}
-            </Tag>
+            <Tag :color="statusInfo.color">{{ statusInfo.label }}</Tag>
           </template>
         </Cell>
       </CellGroup>
-      
+
+      <!-- 线下付款：支付单状态来自后端；财务确认前订单始终显示待付款 -->
+      <CellGroup v-if="payment" inset title="付款信息">
+        <Cell title="付款方式" :value="payment?.guidance?.channelLabel || '线下转账 / 业务员代收'" />
+        <Cell title="应付金额" :value="`¥${payment?.amount ?? order.totalAmount ?? 0}`" value-class="amount-value" />
+        <Cell title="支付单状态">
+          <template #value>
+            <Tag :color="payment?.status === 'CONFIRMED' ? '#07c160' : (payment?.status === 'CANCELLED' ? '#969799' : '#ff976a')">
+              {{ paymentStatusText }}
+            </Tag>
+          </template>
+        </Cell>
+        <Cell v-if="payment?.status === 'PENDING'" title="提示" value="已提交付款意向，待财务确认收款" />
+        <Cell title="发起时间" :value="fmtTime(payment?.createdAt)" />
+        <Cell v-if="payment?.confirmedAt" title="确认时间" :value="fmtTime(payment?.confirmedAt)" />
+      </CellGroup>
+      <CellGroup v-else-if="currentStatus === 'pending'" inset title="付款信息">
+        <Cell title="付款方式" value="线下转账 / 业务员代收" />
+        <Cell title="提示" value="点击「立即付款」生成付款指引" />
+      </CellGroup>
+
       <CellGroup v-if="tracking" inset title="物流信息">
         <Cell title="物流公司" :value="tracking.logisticsCompany || '—'" />
         <Cell title="运单号" :value="tracking.trackingNo || '—'" />
@@ -139,9 +343,9 @@ const loadOrder = async () => {
       </CellGroup>
       
       <CellGroup inset title="收货信息">
-        <Cell title="收货人" :value="order.address?.consignee" />
-        <Cell title="联系电话" :value="order.address?.phone" />
-        <Cell title="收货地址" :value="`${order.address?.region ?? ''} ${order.address?.address ?? ''}`.trim()" />
+        <Cell title="收货人" :value="receiver" />
+        <Cell title="联系电话" :value="receiverPhone" />
+        <Cell title="收货地址" :value="receiverAddress" />
       </CellGroup>
       
       <CellGroup inset title="商品信息">
@@ -158,7 +362,7 @@ const loadOrder = async () => {
               fit="cover"
             />
             <div class="item-info">
-              <div class="item-name">{{ item.name }}</div>
+              <div class="item-name">{{ item.productName || item.name }}</div>
               <div class="item-spec">{{ item.spec }}</div>
               <div class="item-quantity">x{{ item.quantity }}</div>
             </div>
@@ -175,33 +379,34 @@ const loadOrder = async () => {
       </CellGroup>
       
       <CellGroup inset title="金额信息">
-        <Cell title="商品金额" :value="`¥${order.productAmount}`" />
+        <Cell title="商品金额" :value="`¥${productAmount}`" />
         <Cell title="运费" :value="(order.freight ?? 0) > 0 ? `¥${order.freight}` : '免运费'" />
         <Cell title="订单总额" :value="`¥${order.totalAmount}`" value-class="amount-value" />
       </CellGroup>
       
       <div class="action-buttons">
-        <Button 
-          v-if="order.status === 'pending'"
-          type="default" 
+        <Button
+          v-if="currentStatus === 'pending'"
+          type="default"
           size="large"
           block
           @click="handleCancel"
         >
           取消订单
         </Button>
-        <Button 
-          v-if="order.status === 'pending'"
-          type="primary" 
+        <Button
+          v-if="currentStatus === 'pending'"
+          type="primary"
           size="large"
           block
-          @click="handlePay"
+          :loading="paySubmitting"
+          @click="openPayDialog"
         >
-          立即付款
+          {{ payment?.status === 'PENDING' ? '查看付款指引' : '立即付款' }}
         </Button>
-        <Button 
-          v-if="order.status === 'shipped'"
-          type="primary" 
+        <Button
+          v-if="currentStatus === 'shipped'"
+          type="primary"
           size="large"
           block
           @click="handleConfirmReceive"
@@ -210,6 +415,62 @@ const loadOrder = async () => {
         </Button>
       </div>
     </div>
+
+    <!-- 线下付款指引弹窗：只展示后端返回的状态，确认前不出现"已支付" -->
+    <Popup
+      v-model:show="paymentPopup"
+      position="bottom"
+      round
+      :style="{ maxHeight: '85%' }"
+      @closed="onPaymentPopupClosed"
+    >
+      <div class="pay-sheet">
+        <div class="pay-sheet-title">{{ payment?.guidance?.title || '线下付款' }}</div>
+
+        <div class="pay-sheet-amount">
+          <span class="currency">¥</span>{{ payment?.amount ?? order?.totalAmount ?? 0 }}
+        </div>
+
+        <div class="pay-sheet-row">
+          <span class="label">订单编号</span>
+          <span class="value">{{ payment?.orderNo || order?.orderNo }}</span>
+        </div>
+        <div class="pay-sheet-row">
+          <span class="label">付款方式</span>
+          <span class="value">{{ payment?.guidance?.channelLabel || '线下转账 / 业务员代收' }}</span>
+        </div>
+        <div class="pay-sheet-row">
+          <span class="label">支付单状态</span>
+          <Tag :color="payment?.status === 'CONFIRMED' ? '#07c160' : (payment?.status === 'CANCELLED' ? '#969799' : '#ff976a')">
+            {{ paymentStatusText }}
+          </Tag>
+        </div>
+
+        <div v-if="payment?.guidance?.tips?.length" class="pay-tips">
+          <div class="pay-tips-title">付款指引</div>
+          <div v-for="(tip, index) in (payment?.guidance?.tips || [])" :key="index" class="pay-tip">
+            {{ index + 1 }}. {{ tip }}
+          </div>
+        </div>
+
+        <div class="pay-note">
+          财务确认收款前，订单不会显示为已支付，请勿重复转账。
+        </div>
+
+        <div class="pay-sheet-actions">
+          <Button
+            type="primary"
+            block
+            :loading="refreshingPayment"
+            :disabled="payment?.status !== 'PENDING'"
+            @click="refreshPayment(false)"
+          >
+            刷新状态
+          </Button>
+          <Button block @click="paymentPopup = false">关闭</Button>
+        </div>
+      </div>
+    </Popup>
   </div>
 </template>
 
@@ -291,5 +552,81 @@ const loadOrder = async () => {
   display: flex;
   flex-direction: column;
   gap: 12px;
+}
+
+.pay-sheet {
+  padding: 20px 16px 24px;
+
+  .pay-sheet-title {
+    font-size: 16px;
+    font-weight: 600;
+    color: var(--text-1, #0f172a);
+    text-align: center;
+  }
+
+  .pay-sheet-amount {
+    margin: 16px 0;
+    text-align: center;
+    font-size: 30px;
+    font-weight: 700;
+    color: var(--danger-500, #e5484d);
+
+    .currency {
+      font-size: 18px;
+      margin-right: 2px;
+    }
+  }
+
+  .pay-sheet-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 8px 0;
+    font-size: 14px;
+
+    .label {
+      color: var(--text-3, #64748b);
+    }
+
+    .value {
+      color: var(--text-1, #0f172a);
+      max-width: 65%;
+      text-align: right;
+      word-break: break-all;
+    }
+  }
+
+  .pay-tips {
+    margin-top: 16px;
+    padding: 12px;
+    background: var(--surface-sunken, #f5f7fb);
+    border-radius: 8px;
+
+    .pay-tips-title {
+      font-size: 14px;
+      font-weight: 600;
+      color: var(--text-1, #0f172a);
+      margin-bottom: 6px;
+    }
+
+    .pay-tip {
+      font-size: 13px;
+      line-height: 1.7;
+      color: var(--text-2, #334155);
+    }
+  }
+
+  .pay-note {
+    margin-top: 12px;
+    font-size: 12px;
+    color: var(--text-3, #64748b);
+  }
+
+  .pay-sheet-actions {
+    margin-top: 20px;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
 }
 </style>

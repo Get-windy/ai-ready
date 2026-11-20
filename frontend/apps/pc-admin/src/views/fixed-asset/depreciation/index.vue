@@ -29,7 +29,8 @@
               <SyncOutlined /> {{ autoRefreshCountdown }}s
             </span>
             <PrintButton
-              :record="{ type: 'depreciation' }"
+              page-code="fixed-asset-depreciation"
+              :record="depreciationPrintData"
               business-type="fixed_asset_depreciation"
               button-type="link"
               button-size="small"
@@ -306,6 +307,31 @@ const vxeColumns = computed(() => [
   { field: 'status', title: '状态', width: 80, align: 'center', slotName: 'statusCell' },
   { type: 'action', title: '操作', width: 80, align: 'center', fixed: 'right' },
 ])
+
+/** 折旧记录打印：结果集模板，行 = 当前筛选结果 */
+const depreciationPrintData = computed(() => {
+  const rows = tableData.value.map((row: any) => ({
+    ...row,
+    statusText: row.status === 'completed' ? '已完成' : row.status === 'pending' ? '待处理' : (row.status || ''),
+  }))
+  return {
+    title: '固定资产折旧记录',
+    printTime: new Date().toLocaleString('zh-CN'),
+    columns: [
+      { key: 'assetCode', title: '资产编码' },
+      { key: 'assetName', title: '资产名称' },
+      { key: 'period', title: '期间' },
+      { key: 'depreciationDate', title: '折旧日期' },
+      { key: 'periodAmount', title: '本期折旧', align: 'right' },
+      { key: 'accumulatedDepreciation', title: '累计折旧', align: 'right' },
+      { key: 'netValue', title: '净值', align: 'right' },
+      { key: 'assetOriginalValue', title: '资产原值', align: 'right' },
+      { key: 'statusText', title: '状态' },
+    ],
+    rows,
+    totalText: `共 ${rows.length} 条`,
+  }
+})
 
 const filterFields = [
   { key: 'assetId', label: '资产ID', type: 'input' as const, placeholder: '资产ID' },

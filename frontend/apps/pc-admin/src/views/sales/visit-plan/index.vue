@@ -737,6 +737,7 @@ function printRows(): any[] {
 }
 
 const { printDialogRef, printData, handlePrint } = useListPrint({
+  useDataColumns: true,
   pageCode: 'sales-visit-plan',
   // 原打印抬头的「记录数」元信息行并入标题；打印时间由引擎按本次打印时间给
   title: () => `拜访规划（记录数：${printRows().length}）`,

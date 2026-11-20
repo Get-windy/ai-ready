@@ -402,6 +402,7 @@ function onSortChange(key: string | null, order: 'asc' | 'desc' | null) {
 // 原先是自己拼 HTML + window.open 打印窗口，现在交给 PrintDialog：列与行由页面给，模板负责版式。
 // 列已冻结进模板（模板说了算）；这里的 columns 只用于按列口径整理行数据（默认隐藏列不进打印）。
 const { printDialogRef, printData, handlePrint } = useListPrint({
+  useDataColumns: true,
   pageCode: 'analytics-business-history',
   title: () => `经营历程（${query.startDate} ~ ${query.endDate}）`,
   columns: () => columns.filter(c => c.key !== 'action' && c.key !== 'rowNo'),

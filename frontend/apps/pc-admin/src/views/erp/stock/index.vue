@@ -335,6 +335,7 @@
       >
         <div style="text-align: right; margin-bottom: 12px;">
           <PrintButton
+            page-code="erp-stock"
             :record="detailData"
             business-type="STOCK"
             button-size="small"

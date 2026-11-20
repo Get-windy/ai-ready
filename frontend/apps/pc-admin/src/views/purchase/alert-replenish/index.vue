@@ -415,6 +415,7 @@ function handlePurchase() {
 // ═══ 打印（结果集打印） ═══
 // 原先是 window.print() —— 打出来是整个后台界面。勾选了就打勾选的，否则打当前这批。
 const { printDialogRef, printData, handlePrint } = useListPrint({
+  useDataColumns: true,
   pageCode: 'purchase-alert-replenish',
   title: '库存预警补货',
   columns: () => columns,

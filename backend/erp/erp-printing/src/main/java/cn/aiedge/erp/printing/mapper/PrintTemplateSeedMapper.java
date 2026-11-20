@@ -53,12 +53,11 @@ public interface PrintTemplateSeedMapper {
                      @Param("pageCode") String pageCode,
                      @Param("scene") String scene);
 
-    /** 已落库的模板名（状态统计用；只取未删除行） */
-    @Select("SELECT page_code AS \"pageCode\", template_name AS \"templateName\" "
+    /** 已落库的模板名（状态统计用；只取未删除行；DOC 与标签场景一起返回） */
+    @Select("SELECT page_code AS \"pageCode\", scene, template_name AS \"templateName\" "
             + "FROM sys_print_template "
-            + "WHERE tenant_id = #{tenantId} AND scene = #{scene} AND deleted = 0")
-    List<PrintTemplateSeedRow> selectSeeded(@Param("tenantId") Long tenantId,
-                                            @Param("scene") String scene);
+            + "WHERE tenant_id = #{tenantId} AND deleted = 0")
+    List<PrintTemplateSeedRow> selectSeeded(@Param("tenantId") Long tenantId);
 
     /** 新增模板（template_json 显式 CAST AS jsonb） */
     @Insert("INSERT INTO sys_print_template ("

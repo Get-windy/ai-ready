@@ -638,6 +638,7 @@ const printColumns: any[] = [
 ]
 
 const { printDialogRef, printData, handlePrint } = useListPrint({
+  useDataColumns: true,
   pageCode: 'mall-unit-display',
   title: '单位显示',
   rows: () => currentRows(),

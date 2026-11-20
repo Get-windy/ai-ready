@@ -8,14 +8,20 @@ import cn.aiedge.erp.printing.engine.FormatEngine;
 import cn.aiedge.erp.printing.mapper.SysPrintTaskMapper;
 import cn.aiedge.erp.printing.mapper.SysPrintTemplateMapper;
 import cn.aiedge.erp.printing.service.PrintClientService;
+import cn.aiedge.erp.printing.service.PrintPdfService;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
+import org.springframework.http.ContentDisposition;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
+import java.nio.charset.StandardCharsets;
 import java.time.LocalDateTime;
 import java.util.stream.Collectors;
 import java.util.*;
@@ -30,6 +36,7 @@ import java.util.*;
 public class ClientApiController {
 
     private final PrintClientService clientService;
+    private final PrintPdfService printPdfService;
     private final SysPrintTaskMapper taskMapper;
     private final SysPrintTemplateMapper templateMapper;
     private final FormatEngine formatEngine;
@@ -77,6 +84,13 @@ public class ClientApiController {
             item.setTaskCode(task.getTaskCode());
             item.setPrinterName(task.getPrinterName());
             item.setCopies(task.getCopies() == null ? 1 : task.getCopies());
+            item.setBatchNo(task.getBatchNo());
+            item.setBatchIndex(task.getBatchIndex());
+            item.setBatchCount(task.getBatchCount());
+            // 有模板才给 PDF 地址；客户端取不到时回落到 renderedHtml
+            if (task.getTemplateId() != null) {
+                item.setPdfUrl("/api/v2/print/client/tasks/" + task.getTaskId() + "/pdf");
+            }
 
             // 解析模板和数据，预渲染 HTML
             if (task.getTemplateId() != null) {
@@ -107,6 +121,44 @@ public class ClientApiController {
         response.setHasMore(items.size() >= limit);
 
         return ResponseEntity.ok(ApiResponse.ok(response));
+    }
+
+    @Operation(summary = "客户端下载任务 PDF（用于 PDF 打印模式）")
+    @GetMapping("/tasks/{taskId}/pdf")
+    public ResponseEntity<byte[]> taskPdf(
+            @PathVariable Long taskId,
+            @RequestParam Long clientId,
+            @RequestParam String authKey) {
+        clientService.authenticate(clientId, authKey);
+        SysPrintTask task = taskMapper.selectById(taskId);
+        if (task == null || !clientId.equals(task.getClientId())) {
+            return ResponseEntity.status(HttpStatus.NOT_FOUND).build();
+        }
+        if (task.getTemplateId() == null) {
+            return ResponseEntity.badRequest().build();
+        }
+        SysPrintTemplate template = templateMapper.selectById(task.getTemplateId());
+        if (template == null) {
+            return ResponseEntity.status(HttpStatus.NOT_FOUND).build();
+        }
+        String html = formatEngine.renderToHtml(
+                template.getTemplateJson(),
+                task.getDataJson() != null ? task.getDataJson() : "{}"
+        );
+        byte[] pdf = printPdfService.toPdf(html);
+
+        String baseName = task.getDocumentNo() != null && !task.getDocumentNo().isBlank()
+                ? task.getDocumentNo()
+                : (task.getTaskCode() != null ? task.getTaskCode() : "print-" + taskId);
+        String filename = baseName.replaceAll("[\\\\/:*?\"<>|]", "_") + ".pdf";
+
+        HttpHeaders headers = new HttpHeaders();
+        headers.setContentType(MediaType.APPLICATION_PDF);
+        headers.setContentDisposition(ContentDisposition.inline()
+                .filename(filename, StandardCharsets.UTF_8)
+                .build());
+        headers.setContentLength(pdf.length);
+        return new ResponseEntity<>(pdf, headers, HttpStatus.OK);
     }
 
     @Operation(summary = "客户端上报任务状态")

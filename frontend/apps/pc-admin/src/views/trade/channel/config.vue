@@ -715,6 +715,7 @@ function printRows(): any[] {
 }
 
 const { printDialogRef, printData, handlePrint } = useListPrint({
+  useDataColumns: true,
   pageCode: 'trade-channel-config',
   // 原打印抬头的筛选/记录数元信息行并入标题；打印时间由引擎按本次打印时间给
   title: () => `渠道配置（渠道筛选：${searchForm.keyword || '全部'}，记录数：${printRows().length}）`,

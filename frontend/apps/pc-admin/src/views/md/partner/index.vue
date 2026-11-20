@@ -1019,6 +1019,7 @@ const printColumns: any[] = [
 ]
 
 const { printDialogRef, printData, handlePrint } = useListPrint({
+  useDataColumns: true,
   pageCode: 'md-partner',
   title: '其他往来单位',
   rows: () => tableData.value,

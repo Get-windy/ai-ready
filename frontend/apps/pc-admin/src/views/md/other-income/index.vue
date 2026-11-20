@@ -310,6 +310,7 @@ const printColumns: any[] = [
 const printableRows = () => (tableData.value || []).filter((r: any) => !r.__ghost)
 
 const { printDialogRef, printData, handlePrint } = useListPrint({
+  useDataColumns: true,
   pageCode: 'md-other-income',
   title: '其他收入',
   rows: printableRows,

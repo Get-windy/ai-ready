@@ -59,6 +59,8 @@ public class SaTokenConfig implements WebMvcConfigurer {
                         //    控制器与前端 `api/tenant.ts#register` 都指向 /tenant-registration/register。
                         "/api/tenant-registration/register",
                         "/api/temp/reset-password",
+                        // Windows 打印客户端：没有用户会话，凭 clientId/authKey 在 Controller 内部认证
+                        "/api/v2/print/client/**",
                         // 商品图片内容访问（供 <img> 直接引用，不经 Authorization 头）
                         "/api/erp/md/image/view/**",
                         // 通用文件访问（证件/附件/头像等 <img> 直接引用）
@@ -178,6 +180,8 @@ public class SaTokenConfig implements WebMvcConfigurer {
                         //    控制器与前端 `api/tenant.ts#register` 都指向 /tenant-registration/register。
                         "/api/tenant-registration/register",
                         "/api/temp/reset-password",
+                        // Windows 打印客户端：没有用户会话，凭 clientId/authKey 在 Controller 内部认证
+                        "/api/v2/print/client/**",
                         // 商品图片内容访问（供 <img> 直接引用，不经 Authorization 头）
                         "/api/erp/md/image/view/**",
                         // 通用文件访问（证件/附件/头像等 <img> 直接引用）

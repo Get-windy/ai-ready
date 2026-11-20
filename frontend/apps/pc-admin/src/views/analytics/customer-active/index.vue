@@ -265,6 +265,7 @@ const printableColumns = computed<DetailColumnConfig[]>(() =>
 // 原先是自己拼 HTML + window.open 打印窗口，现在交给 PrintDialog：列与行由页面给，模板负责版式。
 // 列已冻结进模板（模板说了算）；columns 只用于把「未交易天数/客户编号」等派生文本喂给行数据。
 const { printDialogRef, printData, handlePrint } = useListPrint({
+  useDataColumns: true,
   pageCode: 'analytics-customer-active',
   title: '客户活跃分析',
   columns: () => printableColumns.value.map(c => ({ ...c, formatter: (_v: any, r: any) => cellText(c, r) })),

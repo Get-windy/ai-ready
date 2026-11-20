@@ -1,18 +1,20 @@
 <script setup lang="ts">
 import { ref, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
-import { NavBar, Tabs, Tab, Card, Button, Tag, Empty, showDialog, showLoadingToast, closeToast } from 'vant'
-import { api, type OrderInfo, type OrderItem } from '@/api'
+import { NavBar, Tabs, Tab, Card, Button, Tag, Empty, showLoadingToast, showToast, closeToast } from 'vant'
+import { api, type OrderInfo, type OrderItem, type OfflinePayment } from '@/api'
 import { useUserStore } from '@/stores/user'
 
 const router = useRouter()
 const userStore = useUserStore()
 
 const activeTab = ref('all')
-/** 列表项：items / totalAmount 在 loadOrders 里已归一化，这里用确定类型表达，
+/** 列表项：items / totalAmount / status 在 loadOrders 里已归一化，这里用确定类型表达，
  *  否则模板里每处都要判空（漏一处就白屏）。 */
 type NormalizedOrder = OrderInfo & { items: OrderItem[]; totalAmount: number; status: string }
 const orders = ref<NormalizedOrder[]>([])
+/** orderId → 最近一张线下支付单（仅待付款订单查询，用于显示“待财务确认”） */
+const paymentMap = ref<Record<string, OfflinePayment>>({})
 
 const statusMap: Record<string, { label: string; color: string; step: number }> = {
   pending: { label: '待付款', color: '#ff976a', step: 0 },
@@ -21,6 +23,42 @@ const statusMap: Record<string, { label: string; color: string; step: number }> 
   completed: { label: '已完成', color: '#969799', step: 3 },
   cancelled: { label: '已取消', color: '#969799', step: -1 }
 }
+
+/** 后端订单状态（PENDING_PAYMENT/PAID/...）→ 展示键 */
+const toUiStatus = (raw?: string): string => {
+  const map: Record<string, string> = {
+    PENDING_PAYMENT: 'pending',
+    PAID: 'paid',
+    APPROVED: 'paid',
+    SHIPPED: 'shipped',
+    COMPLETED: 'completed',
+    CANCELLED: 'cancelled',
+    REJECTED: 'cancelled',
+    pending: 'pending',
+    paid: 'paid',
+    shipped: 'shipped',
+    completed: 'completed',
+    cancelled: 'cancelled'
+  }
+  return map[raw ?? ''] || 'pending'
+}
+
+const paymentOf = (order: NormalizedOrder): OfflinePayment | undefined =>
+  paymentMap.value[String(order.id)]
+
+const paymentStatusText = (order: NormalizedOrder): string => {
+  const p = paymentOf(order)
+  if (p?.statusText) return p.statusText
+  const map: Record<string, string> = {
+    PENDING: '待财务确认',
+    CONFIRMED: '已确认收款',
+    CANCELLED: '已取消'
+  }
+  return map[p?.status ?? ''] || ''
+}
+
+const errMessage = (err: any, fallback: string) =>
+  err?.response?.data?.message || err?.response?.data?.msg || err?.message || fallback
 
 onMounted(async () => {
   if (!userStore.isLoggedIn) {
@@ -44,12 +82,39 @@ const loadOrders = async () => {
       ...o,
       items: o.items ?? [],
       totalAmount: o.totalAmount ?? 0,
-      // status 也归一化：模板里拿它索引 statusMap，留 undefined 就会报 TS2538
-      status: o.status ?? 'pending'
+      // 后端字段是 orderStatus（如 PENDING_PAYMENT），不是 status；
+      // 不归一化会导致所有订单都被当成“待付款”，连按钮都错。
+      status: toUiStatus(o.orderStatus ?? o.status)
     }))
+    // 支付单状态补充查询不阻塞列表渲染
+    void loadPayments(orders.value)
   } finally {
     closeToast()
   }
+}
+
+/**
+ * 只为「待付款」订单查最近一张支付单，用来显示“待财务确认”。
+ * 状态一律来自后端；查询失败只是不显示该标签，不影响订单列表。
+ */
+const loadPayments = async (list: NormalizedOrder[]) => {
+  const pending = list.filter((o) => o.status === 'pending' && o.id != null)
+  if (pending.length === 0) {
+    paymentMap.value = {}
+    return
+  }
+  const results = await Promise.allSettled(
+    pending.map((o) => api.payment.getLatestByOrder(String(o.id)))
+  )
+  const map: Record<string, OfflinePayment> = {}
+  results.forEach((result, index) => {
+    if (result.status === 'fulfilled') {
+      const body: any = result.value
+      const payment: OfflinePayment | null = body?.data ?? null
+      if (payment) map[String(pending[index].id)] = payment
+    }
+  })
+  paymentMap.value = map
 }
 
 const handleTabChange = () => {
@@ -60,10 +125,10 @@ const handleViewDetail = (order: any) => {
   router.push(`/order/${order.id}`)
 }
 
-const handlePay = (_order: any) => {
-  // ⚠️ 原先跳 `/order/{id}/pay`，该路由**不存在** ⇒ 点「去支付」白屏。
-  //    支付通道未接通前如实提示（同 views/order/detail.vue）。
-  showDialog({ message: '支付通道建设中，请联系业务员线下付款或稍后再试' })
+const handlePay = (order: any) => {
+  // 线下付款指引在订单详情页生成与展示（同一套后端幂等接口），
+  // query.pay=1 让详情页自动打开发起/查看付款指引弹窗。
+  router.push({ path: `/order/${order.id}`, query: { pay: '1' } })
 }
 
 const handleCancel = async (order: any) => {
@@ -72,9 +137,10 @@ const handleCancel = async (order: any) => {
     await api.order.cancel(order.id)
     closeToast()
     loadOrders()
-  } catch (err) {
-    console.warn('[订单列表] 取消订单失败', err)
+  } catch (err: any) {
+    console.warn('[订单列表] 取消订单失败', errMessage(err, '未知错误'))
     closeToast()
+    showToast(errMessage(err, '取消订单失败'))
   }
 }
 
@@ -84,9 +150,10 @@ const handleConfirmReceive = async (order: any) => {
     await api.order.confirm(order.id)
     closeToast()
     loadOrders()
-  } catch (err) {
-    console.warn('[订单列表] 确认收货失败', err)
+  } catch (err: any) {
+    console.warn('[订单列表] 确认收货失败', errMessage(err, '未知错误'))
     closeToast()
+    showToast(errMessage(err, '确认收货失败'))
   }
 }
 
@@ -142,25 +209,32 @@ const handleConfirmReceive = async (order: any) => {
             
             <template #footer>
               <div class="order-actions">
-                <Button 
+                <Tag
+                  v-if="order.status === 'pending' && paymentStatusText(order)"
+                  :color="paymentOf(order)?.status === 'CONFIRMED' ? '#07c160' : '#ff976a'"
+                  class="pay-status-tag"
+                >
+                  {{ paymentStatusText(order) }}
+                </Tag>
+                <Button
                   v-if="order.status === 'pending'"
-                  type="default" 
+                  type="default"
                   size="small"
                   @click.stop="handleCancel(order)"
                 >
                   取消订单
                 </Button>
-                <Button 
+                <Button
                   v-if="order.status === 'pending'"
-                  type="primary" 
+                  type="primary"
                   size="small"
                   @click.stop="handlePay(order)"
                 >
-                  立即付款
+                  {{ paymentOf(order)?.status === 'PENDING' ? '查看付款指引' : '立即付款' }}
                 </Button>
-                <Button 
+                <Button
                   v-if="order.status === 'shipped'"
-                  type="primary" 
+                  type="primary"
                   size="small"
                   @click.stop="handleConfirmReceive(order)"
                 >
@@ -174,15 +248,38 @@ const handleConfirmReceive = async (order: any) => {
       
       <Tab name="pending" title="待付款">
         <div class="order-list">
-          <Card 
+          <div v-if="orders.filter(o => o.status === 'pending').length === 0" class="empty-container">
+            <Empty description="暂无待付款订单" />
+          </div>
+          <Card
             v-for="order in orders.filter(o => o.status === 'pending')"
             :key="order.id"
             class="order-card"
+            @click="handleViewDetail(order)"
           >
+            <template #title>
+              <div class="order-header">
+                <span class="order-no">{{ order.orderNo }}</span>
+                <Tag
+                  v-if="paymentStatusText(order)"
+                  :color="paymentOf(order)?.status === 'CONFIRMED' ? '#07c160' : '#ff976a'"
+                >
+                  {{ paymentStatusText(order) }}
+                </Tag>
+              </div>
+            </template>
+            <template #desc>
+              <div class="order-total">合计 ¥{{ order.totalAmount.toFixed(2) }}</div>
+            </template>
             <template #footer>
-              <Button type="primary" size="small" @click.stop="handlePay(order)">
-                立即付款
-              </Button>
+              <div class="order-actions">
+                <Button type="default" size="small" @click.stop="handleCancel(order)">
+                  取消订单
+                </Button>
+                <Button type="primary" size="small" @click.stop="handlePay(order)">
+                  {{ paymentOf(order)?.status === 'PENDING' ? '查看付款指引' : '立即付款' }}
+                </Button>
+              </div>
             </template>
           </Card>
         </div>
@@ -287,7 +384,14 @@ const handleConfirmReceive = async (order: any) => {
   .order-actions {
     display: flex;
     justify-content: flex-end;
+    align-items: center;
+    flex-wrap: wrap;
     gap: 8px;
+
+    /* 支付单状态标签占左侧，操作按钮仍靠右 */
+    .pay-status-tag {
+      margin-right: auto;
+    }
   }
   
   &.completed {

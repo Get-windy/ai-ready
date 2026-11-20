@@ -15,8 +15,15 @@
                 打印模板
               </router-link>
             </a-breadcrumb-item>
-            <a-breadcrumb-item>{{ isEdit ? '编辑模板' : '新建模板' }}</a-breadcrumb-item>
+            <a-breadcrumb-item>{{ isEdit ? '编辑模板' : copySource ? '基于当前模板新建' : '新建模板' }}</a-breadcrumb-item>
           </a-breadcrumb>
+
+          <a-tag
+            v-if="copySource"
+            color="blue"
+          >
+            已载入当前模板，保存将另存为新模板
+          </a-tag>
 
           <!-- 新建时先选场景：单据场景走整页，标签场景走标签画布且不允许切回整页 -->
           <div class="mode-switch">
@@ -158,6 +165,15 @@
         </div>
       </div>
 
+      <a-alert
+        v-if="templateLoadError"
+        type="error"
+        show-icon
+        banner
+        class="designer-load-error"
+        :message="templateLoadError"
+      />
+
       <div class="designer-body">
         <!-- 左侧：组件面板 -->
         <div class="component-panel">
@@ -237,6 +253,35 @@
                   <span class="section-summary-count">{{ blockCount(block.key) }}</span>
                 </div>
               </div>
+              <a-button
+                block
+                size="small"
+                type="dashed"
+                style="margin-top: 8px"
+                @click="addSectionEntry"
+              >
+                ＋ 添加条目到当前区
+              </a-button>
+              <a-button
+                block
+                size="small"
+                type="dashed"
+                style="margin-top: 6px"
+                @click="addItemColumn"
+              >
+                ＋ 添加明细列
+              </a-button>
+              <a-button
+                block
+                size="small"
+                style="margin-top: 6px"
+                @click="structureDrawerOpen = true"
+              >
+                <template #icon>
+                  <UnorderedListOutlined />
+                </template>
+                结构编辑（表单）
+              </a-button>
             </div>
             <a-divider />
             <div class="panel-header">
@@ -286,21 +331,22 @@
           class="canvas-area"
           :class="{ 'label-area': isLabelMode }"
         >
-          <!-- 分区模板：纸张按真实宽高，内容按区流式排版 -->
+          <!-- 分区模板：按真实纸张所见即所得，直接点选、拖动列宽 -->
           <div
             v-if="isSectionMode"
             class="designer-canvas section-canvas"
-            :style="canvasStyle"
           >
             <div class="paper-size-label">
               {{ paperLabel }}
             </div>
-            <SectionEditor
+            <SectionCanvas
               v-if="templateJson.sections"
               :sections="templateJson.sections"
-              :blocks="sectionBlocks"
-              :head-options="headFieldOptions"
-              :item-options="itemFieldOptions"
+              :paper-width="paperMm().width"
+              :paper-height="paperMm().height"
+              :margin="currentMargin"
+              :scale="zoomLevel / 100"
+              :sample-data="canvasSampleData"
               :selected="selectedEntry"
               @select="onEntrySelect"
               @change="onPropChange"
@@ -958,8 +1004,92 @@
               v-if="!selectedComponent"
               class="panel-tip"
             >
-              未选中组件。可在左侧拖入组件，或在此配置水印、公章与价格隐藏。
+              未选中组件。可在左侧拖入组件，或在此配置纸张、水印、公章与价格隐藏。
             </div>
+
+            <!-- 纸张与页边距：自由布局同样可设置页面大小（不选中组件时也可用） -->
+            <a-form
+              :label-col="{ span: 8 }"
+              :wrapper-col="{ span: 16 }"
+              size="small"
+            >
+              <a-divider>纸张与页边距</a-divider>
+              <a-form-item label="纸张">
+                <a-select
+                  v-model:value="templateJson.paperSize"
+                  :options="paperSizeOptions"
+                  @change="onPaperSizeChange"
+                />
+              </a-form-item>
+              <template v-if="templateJson.paperSize === 'CUSTOM'">
+                <a-form-item label="纸宽 (mm)">
+                  <a-input-number
+                    v-model:value="templateJson.paperWidth"
+                    :min="20"
+                    :max="1000"
+                    style="width: 100%"
+                    @change="onPropChange"
+                  />
+                </a-form-item>
+                <a-form-item label="纸高 (mm)">
+                  <a-input-number
+                    v-model:value="templateJson.paperHeight"
+                    :min="20"
+                    :max="2000"
+                    style="width: 100%"
+                    @change="onPropChange"
+                  />
+                </a-form-item>
+                <div class="preset-row">
+                  <span class="preset-label">常用针式规格：</span>
+                  <a-tag
+                    v-for="preset in stitchingPresets"
+                    :key="preset.label"
+                    class="preset-tag"
+                    @click="applyPaperPreset(preset)"
+                  >
+                    {{ preset.label }}
+                  </a-tag>
+                </div>
+              </template>
+              <a-form-item label="上边距 (mm)">
+                <a-input-number
+                  v-model:value="templateJson.marginTop"
+                  :min="0"
+                  :max="100"
+                  style="width: 100%"
+                  @change="onPropChange"
+                />
+              </a-form-item>
+              <a-form-item label="下边距 (mm)">
+                <a-input-number
+                  v-model:value="templateJson.marginBottom"
+                  :min="0"
+                  :max="100"
+                  style="width: 100%"
+                  @change="onPropChange"
+                />
+              </a-form-item>
+              <a-form-item label="左边距 (mm)">
+                <a-input-number
+                  v-model:value="templateJson.marginLeft"
+                  :min="0"
+                  :max="100"
+                  style="width: 100%"
+                  @change="onPropChange"
+                />
+              </a-form-item>
+              <a-form-item label="右边距 (mm)">
+                <a-input-number
+                  v-model:value="templateJson.marginRight"
+                  :min="0"
+                  :max="100"
+                  style="width: 100%"
+                  @change="onPropChange"
+                />
+              </a-form-item>
+            </a-form>
+
             <a-form
               v-if="selectedComponent"
               :model="selectedComponent"
@@ -1209,6 +1339,7 @@
             ref="previewFrame"
             :srcdoc="previewHtml"
             :style="previewFrameStyle"
+            @load="onPreviewFrameLoad"
           />
         </div>
       </a-modal>
@@ -1232,6 +1363,33 @@
           <VerticalAlignBottomOutlined /> 置底
         </a-menu-item>
       </a-menu>
+
+      <!-- 结构编辑：批量增删条目/列时仍用表单，日常微调在纸面上直接做 -->
+      <a-drawer
+        v-model:open="structureDrawerOpen"
+        title="结构编辑（表单模式）"
+        placement="right"
+        :width="560"
+      >
+        <SectionEditor
+          v-if="templateJson.sections"
+          :sections="templateJson.sections"
+          :blocks="sectionBlocks"
+          :head-options="headFieldOptions"
+          :item-options="itemFieldOptions"
+          :selected="selectedEntry"
+          @select="onEntrySelect"
+          @change="onPropChange"
+        />
+      </a-drawer>
+    </div>
+
+    <!-- 载入模板时给出可见反馈，避免网络慢时看到一张空白画布 -->
+    <div
+      v-if="templateLoading"
+      class="designer-loading"
+    >
+      <a-spin tip="正在载入模板…" />
     </div>
   </ErrorBoundary>
 </template>
@@ -1258,6 +1416,7 @@ import {
   FontColorsOutlined,
   InfoCircleOutlined,
   BorderOutlined,
+  UnorderedListOutlined,
 } from '@ant-design/icons-vue'
 import { printingApi } from '@/api/printing'
 import type {
@@ -1272,6 +1431,7 @@ import type {
 } from '@/api/printing'
 import ErrorBoundary from '@/components/ErrorBoundary/ErrorBoundary.vue'
 import SectionEditor from './SectionEditor.vue'
+import SectionCanvas from './SectionCanvas.vue'
 import LabelCanvas from './LabelCanvas.vue'
 import LabelPropertyPanel from './LabelPropertyPanel.vue'
 import SecuritySettings from './SecuritySettings.vue'
@@ -1391,6 +1551,11 @@ const activeComponentTypes = computed(() => (isLabelMode.value ? labelComponentT
 // ── 状态 ────────────────────────────────────────────────
 
 const isEdit = ref(false)
+/** 从打印弹窗带着当前模板进来：正文已载入，但保存时创建副本 */
+const copySource = ref(false)
+/** 模板正文载入状态：慢请求时给可见反馈，失败时给可读错误，不允许静默空白 */
+const templateLoading = ref(false)
+const templateLoadError = ref('')
 const templateId = ref<number | string | null>(null)
 const templateName = ref('')
 const pageCode = ref('')
@@ -1427,6 +1592,8 @@ const snapToGrid = ref(true)
 const selectedEntry = ref<SelectedEntryRef | null>(null)
 /** 右侧「区段设置」当前编辑的区段 */
 const sectionEditKey = ref<string>('items')
+/** 结构编辑抽屉：批量增删条目时用表单，日常微调直接在纸面上点选/拖拽 */
+const structureDrawerOpen = ref(false)
 
 const defaultMargin = { top: 10, bottom: 10, left: 10, right: 10 }
 
@@ -1554,12 +1721,17 @@ const labelPresetValue = computed(() => {
   return LABEL_PRESETS.find((p) => p.width === w && p.height === h)?.label || 'CUSTOM'
 })
 
-/** 预览窗口：标签按真实毫米尺寸（96dpi ≈ 3.75px/mm）放大显示 */
+/** 预览窗口：按纸张真实毫米尺寸（96dpi ≈ 3.75px/mm）撑开，整页横向不被裁切 */
 const previewModalWidth = computed(() => {
-  if (!isLabelMode.value) return '800px'
-  const width = numOr(templateJson.paperWidth, 100) * 3.75 + 96
-  return `${Math.min(Math.max(Math.round(width), 360), 1000)}px`
+  const paperWidth = numOr(templateJson.paperWidth, isLabelMode.value ? 100 : 210)
+  const extra = isLabelMode.value ? 96 : 56
+  const width = paperWidth * 3.75 + extra
+  return `${Math.min(Math.max(Math.round(width), 360), 1200)}px`
 })
+
+/** 非标签预览的内容高度：iframe 加载后按实际内容撑开，避免整页被 560px 高度截断 */
+const previewFrameHeight = ref(560)
+const previewFrame = ref<HTMLIFrameElement | null>(null)
 
 const previewFrameStyle = computed(() => {
   if (isLabelMode.value) {
@@ -1569,8 +1741,20 @@ const previewFrameStyle = computed(() => {
       border: 'none',
     }
   }
-  return { width: '100%', height: '560px', border: 'none' }
+  return { width: '100%', height: `${previewFrameHeight.value}px`, border: 'none' }
 })
+
+/** iframe 加载完成后量出整页高度，预览模态框内部滚动而不是把下半页裁掉 */
+function onPreviewFrameLoad() {
+  if (isLabelMode.value) return
+  const doc = previewFrame.value?.contentDocument
+  if (!doc) return
+  const height = Math.max(
+    doc.documentElement?.scrollHeight || 0,
+    doc.body?.scrollHeight || 0,
+  )
+  if (height > 0) previewFrameHeight.value = height + 8
+}
 
 /** 当前纸张的毫米尺寸（不区分模式） */
 function paperMm() {
@@ -1582,6 +1766,15 @@ function paperMm() {
   }
   return PAPER_DIMENSIONS[templateJson.paperSize] || PAPER_DIMENSIONS.A4
 }
+
+/** 纸面预览用的样例数据：与「服务端预览」同一份，保证两处看到的是同一张单据 */
+const canvasSampleData = computed<Record<string, any>>(() => {
+  try {
+    return JSON.parse(buildSampleDataJson())
+  } catch {
+    return {}
+  }
+})
 
 /** 当前生效的页边距：分区模板读 margin 对象，自由布局读顶层四键 */
 const currentMargin = computed(() => {
@@ -1726,33 +1919,98 @@ function isEmptyValue(value: any) {
 
 // ── 初始化 ──────────────────────────────────────────────
 
-onMounted(async () => {
-  const id = route.params.id
-  if (id && id !== 'new') {
+/**
+ * 统一的载入入口：路径参数（模板管理页的编辑）与 query（打印弹窗的另存）走同一套逻辑。
+ * 自由布局、分区模板、标签画布都由 applySnapshot 按正文结构自动识别，不在这里各写一份。
+ */
+async function loadFromRoute() {
+  const pathId = route.params.id
+  const queryId = route.query.templateId
+  const copyMode = route.query.mode === 'copy'
+  const queryPageCode = route.query.pageCode
+  templateLoadError.value = ''
+
+  if (pathId && pathId !== 'new') {
+    // 模板管理页的「编辑」：直接改这套模板
     isEdit.value = true
     // 模板 id 是雪花值，后端以字符串下发；Number() 会丢精度，原样透传
-    templateId.value = String(id)
-    await loadTemplate(String(id))
+    templateId.value = String(pathId)
+    await loadTemplate(String(pathId))
+  } else if (queryId) {
+    // 从打印弹窗进来：先把当前模板正文读进来，再决定是「另存副本」还是「编辑」
+    await loadTemplate(String(queryId))
+    if (copyMode) {
+      // 默认另存：用户基于当前模板微调，保存时创建新模板，不覆盖全租户共用的默认模板
+      isEdit.value = false
+      copySource.value = true
+      templateId.value = null
+      const baseName = String(templateName.value || '打印模板').replace(/（副本）$/, '')
+      templateName.value = `${baseName}（副本）`
+    } else {
+      isEdit.value = true
+      templateId.value = String(queryId)
+    }
+  } else if (queryPageCode) {
+    // 空态里的「打开设计器」：新模板先带上当前页面编码
+    pageCode.value = String(queryPageCode)
   }
+}
+
+let designerMounted = false
+
+onMounted(async () => {
+  designerMounted = true
+  await loadFromRoute()
   document.addEventListener('keydown', handleKeydown)
   document.addEventListener('click', handleGlobalClick)
 })
 
 onUnmounted(() => {
+  designerMounted = false
   document.removeEventListener('keydown', handleKeydown)
   document.removeEventListener('click', handleGlobalClick)
 })
 
+// 设计器已经打开时再换模板（路由 query 变化）也要重新载入，而不是停在上一份内容
+watch(
+  () => [route.params.id, route.query.templateId, route.query.mode, route.query.pageCode],
+  () => {
+    if (designerMounted) loadFromRoute()
+  },
+)
+
+/**
+ * 模板正文可能是 JSON 字符串（列表接口）或已解析对象（详情接口的 JSONB）。
+ * 生产级的前端不能假设只有一种形态：两种都接，解析失败给出可读错误。
+ */
+function parseTemplateContent(raw: any): Record<string, any> {
+  if (raw === null || raw === undefined || raw === '') return {}
+  if (typeof raw === 'string') {
+    const parsed = JSON.parse(raw)
+    return parsed && typeof parsed === 'object' ? parsed : {}
+  }
+  if (typeof raw === 'object') return raw
+  throw new Error('模板正文格式不支持：' + typeof raw)
+}
+
 async function loadTemplate(id: number | string) {
+  templateLoading.value = true
+  templateLoadError.value = ''
   try {
-    const res = await printingApi.getTemplate(id)
-    if (res.data) {
-      templateName.value = (res.data as any).templateName
-      pageCode.value = (res.data as any).pageCode
-      applySnapshot((res.data as any).templateJson, res.data as any)
-    }
+    const res: any = await printingApi.getTemplate(id)
+    // 全局 request 拦截器已经把 ApiResponse.data 解包了；兼容两种返回形态，避免再次误判“模板不存在”
+    const row: any = res?.data ?? res
+    if (!row || !row.templateName) throw new Error('模板不存在或无权查看')
+    templateName.value = row.templateName
+    pageCode.value = row.pageCode
+    // 先解析再套用：解析失败要停在错误提示，而不是静默把画布清空
+    const parsed = parseTemplateContent(row.templateJson)
+    applySnapshot(parsed, row)
   } catch (e: any) {
-    message.error('加载模板失败: ' + (e.message || '未知错误'))
+    templateLoadError.value = '加载模板失败：' + (e?.message || '未知错误')
+    message.error(templateLoadError.value)
+  } finally {
+    templateLoading.value = false
   }
 }
 
@@ -1780,12 +2038,14 @@ function resetTemplateJson() {
  * 用 Object.assign 合并会留下上一次的脏键（比如自由布局的 marginTop 混进分区模板），
  * 所以先复原再按模式显式赋值。
  */
-function applySnapshot(templateJsonText: string, dbRow?: any) {
+function applySnapshot(templateJsonText: any, dbRow?: any) {
   let parsed: any = {}
   try {
-    parsed = JSON.parse(templateJsonText || '{}') || {}
-  } catch {
-    parsed = {}
+    parsed = parseTemplateContent(templateJsonText)
+  } catch (e: any) {
+    // 撤销/重做快照理论上都是合法 JSON；真坏了就保留现状，不静默清空
+    console.warn('[设计器] 模板正文解析失败', e)
+    return
   }
   resetTemplateJson()
 
@@ -1991,8 +2251,8 @@ async function loadPageFields() {
     return
   }
   try {
-    const res = await printingApi.getPageFields(pageCode.value)
-    const data = res.data
+    const res: any = await printingApi.getPageFields(pageCode.value)
+    const data: any = res?.data ?? res
     headFieldsRaw.value = data?.fields || []
     itemFieldsRaw.value = data?.itemFields || []
     headFieldOptions.value = headFieldsRaw.value.map((f) => ({ value: f.field }))
@@ -2438,6 +2698,35 @@ function onEntrySelect(payload: SelectedEntryRef | null) {
   if (payload) sectionEditKey.value = payload.section
 }
 
+/** 纸面工具栏：向当前区追加一个条目；明细区则追加一列 */
+function addSectionEntry() {
+  const key = sectionEditKey.value
+  if (key === 'items') {
+    addItemColumn()
+    return
+  }
+  const section = (templateJson.sections as any)?.[key]
+  if (!section) return
+  saveSnapshot()
+  if (!Array.isArray(section.items)) section.items = []
+  if (key === 'docHeader' || key === 'summary') {
+    section.items.push({ type: 'field', field: '', label: '字段', span: 3 })
+  } else {
+    section.items.push({ type: 'label', content: '新文字', style: { fontSize: '12px', textAlign: 'left' } })
+  }
+  selectedEntry.value = { section: key, index: section.items.length - 1, kind: 'entry' }
+}
+
+function addItemColumn() {
+  const items = (templateJson.sections as any)?.items
+  if (!items) return
+  saveSnapshot()
+  if (!Array.isArray(items.columns)) items.columns = []
+  items.columns.push({ header: '新列', field: '', width: '80px', align: 'left' })
+  sectionEditKey.value = 'items'
+  selectedEntry.value = { section: 'items', index: items.columns.length - 1, kind: 'column' }
+}
+
 function onSectionLayerSelect(value: any) {
   if (typeof value !== 'string') return
   if (value.startsWith('column:')) {
@@ -2779,9 +3068,11 @@ async function handleSaveDraft() {
       await printingApi.updateTemplate(templateId.value, payload as any)
       message.success('模板已更新')
     } else {
-      const res = await printingApi.createTemplate(payload as any)
-      templateId.value = (res.data as any).templateId
+      const res: any = await printingApi.createTemplate(payload as any)
+      const created: any = res?.data ?? res
+      templateId.value = created?.templateId
       isEdit.value = true
+      copySource.value = false
       message.success('模板已保存')
     }
   } catch (e: any) {
@@ -2811,15 +3102,18 @@ async function handlePublish() {
 }
 
 async function handlePreview() {
+  // 每次预览先回到默认高度，等内容加载后由 @load 按实际高度撑开
+  previewFrameHeight.value = 560
   // 模板里只有字段名，没有值，直接拿 '{}' 渲染会得到一片空白（明细区更是整块不出）。
   // 这里按字段清单造一份示例数据，好让分页、合计这些效果看得见。
   const dataJson = buildSampleDataJson()
   try {
-    const res = await printingApi.renderTemplate({
+    const res: any = await printingApi.renderTemplate({
       templateJson: buildTemplateJson(),
       dataJson,
     })
-    previewHtml.value = (res.data as any)?.html || previewErrorDoc('服务端没有返回可预览的内容。')
+    const rendered: any = res?.data ?? res
+    previewHtml.value = rendered?.html || previewErrorDoc('服务端没有返回可预览的内容。')
   } catch (e: any) {
     if (isSectionMode.value) {
       // 分区模板的分页/合计/页码全靠服务端算，本地兜底画不出来 —— 宁可明确报错也不给空白
@@ -3053,6 +3347,20 @@ function h(tag: string, attrs: any, children?: any): any {
   background: var(--surface-sunken, #f5f7fb);
 }
 
+.designer-loading {
+  position: fixed;
+  inset: 0;
+  z-index: 1200;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgb(255 255 255 / 65%);
+}
+
+.designer-load-error {
+  border-radius: 0;
+}
+
 .designer-toolbar {
   display: flex;
   align-items: center;
@@ -3145,6 +3453,8 @@ function h(tag: string, attrs: any, children?: any): any {
 
 .section-canvas {
   display: block;
+  background: transparent;
+  box-shadow: none;
 }
 
 .designer-body {
@@ -3226,7 +3536,7 @@ function h(tag: string, attrs: any, children?: any): any {
 .preview-frame-wrap {
   padding: 12px;
   overflow: auto;
-  max-height: 620px;
+  max-height: min(72vh, 760px);
   display: flex;
   justify-content: center;
 }

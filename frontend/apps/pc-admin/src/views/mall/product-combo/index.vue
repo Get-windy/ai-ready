@@ -1006,6 +1006,7 @@ function currentRows(): ProductKit[] {
 }
 
 const { printDialogRef, printData, handlePrint } = useListPrint({
+  useDataColumns: true,
   pageCode: 'mall-product-combo',
   title: '商品组合',
   rows: () => currentRows(),

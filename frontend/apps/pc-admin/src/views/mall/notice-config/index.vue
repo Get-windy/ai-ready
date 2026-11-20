@@ -528,6 +528,7 @@ function currentRows(): any[] {
 }
 
 const { printDialogRef, printData, handlePrint } = useListPrint({
+  useDataColumns: true,
   pageCode: 'mall-notice-config',
   title: '公告设置',
   rows: () => currentRows(),

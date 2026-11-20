@@ -17,6 +17,8 @@
     <template v-else>
       <div style="text-align: right; margin-bottom: 12px;">
         <PrintButton
+          page-code="erp-serial"
+          :record="serialDetailPrintPayload"
           :business-id="Number(props.serialId)"
           business-type="SERIAL"
           button-size="small"
@@ -232,6 +234,32 @@ const history = ref<SerialFlowRecord[]>([])
 // ── 抽屉标题 ──
 const drawerTitle = computed(() => {
   return detail.value.serialNo ? `序列号详情 - ${detail.value.serialNo}` : '序列号详情'
+})
+
+// ── 打印（与列表页同一套结果集模板） ──
+const serialDetailPrintPayload = computed(() => {
+  const row: any = detail.value || {}
+  return {
+    title: '序列号详情',
+    printTime: new Date().toLocaleString('zh-CN'),
+    columns: [
+      { key: 'serialNo', title: '序列号' },
+      { key: 'productCode', title: '产品编码' },
+      { key: 'productName', title: '产品名称' },
+      { key: 'statusText', title: '状态' },
+      { key: 'stageText', title: '阶段' },
+      { key: 'batchNo', title: '批次号' },
+      { key: 'warehouseName', title: '仓库' },
+      { key: 'warrantyEndDate', title: '质保到期' },
+      { key: 'manufacturer', title: '制造商' },
+    ],
+    rows: [{
+      ...row,
+      statusText: statusMap[String(row.snStatus)] || row.snStatus || '',
+      stageText: stageMap[String(row.snStage)] || row.snStage || '',
+    }],
+    totalText: '共 1 条',
+  }
 })
 
 // ── 状态/阶段标签映射（与列表页保持一致） ──

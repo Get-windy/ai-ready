@@ -2561,6 +2561,7 @@ async function handleRefreshAll() {
 // 原先是 window.print() —— 打出来是整个后台界面（菜单/工具栏/翻页都跟着上纸）。
 // 列取页面自己的列定义，模板按数据里的列画表头（改列不用改模板）。
 const { printDialogRef, printData, handlePrint } = useListPrint({
+  useDataColumns: true,
   pageCode: 'dms-route',
   title: '配送路线',
   columns: () => stopColumns,

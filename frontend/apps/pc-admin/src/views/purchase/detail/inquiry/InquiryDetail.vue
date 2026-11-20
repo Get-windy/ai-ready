@@ -51,8 +51,10 @@
         取消
       </a-button>
       <PrintButton
+        page-code="purchase-inquiry"
         template-type="inquiry"
         :business-id="inquiry?.id"
+        :record="inquiry"
         business-type="purchase_inquiry"
         button-text="打印"
       />

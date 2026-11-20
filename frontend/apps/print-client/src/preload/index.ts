@@ -59,6 +59,13 @@ const api = {
     minimize: () => ipcRenderer.invoke('app-minimize')
   },
 
+  localPrint: {
+    getStatus: () => ipcRenderer.invoke('local-print-status'),
+    restart: () => ipcRenderer.invoke('local-print-restart'),
+    getToken: () => ipcRenderer.invoke('local-print-token'),
+    setToken: (token: string) => ipcRenderer.invoke('local-print-set-token', token)
+  },
+
   events: {
     onTaskReceived: (callback: (task: any) => void) => {
       ipcRenderer.on('task-received', (_, task) => callback(task))

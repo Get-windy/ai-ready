@@ -1,21 +1,33 @@
 <script setup lang="ts">
+/**
+ * PDA 质检页 —— 批次信息走 `GET /api/erp/batch-sn/batches/{id}`，
+ * 提交走 `POST /api/erp/batch-sn/batches/{id}/quality-inspection`。
+ *
+ * 质检项清单是前端检查表，仅用于辅助判定结论；后端接口只落
+ * quality_status / quality_inspector_id / quality_inspector_name / quality_inspection_date。
+ */
 import { ref, onMounted, computed } from 'vue'
 import { useRouter, useRoute } from 'vue-router'
+import { showToast } from 'vant'
+import { api } from '@/api'
+import { useUserStore } from '@/stores/user'
 
 const router = useRouter()
 const route = useRoute()
+const userStore = useUserStore()
 
 interface BatchInfo {
   id: string
   batchNo: string
   productName: string
   productCode: string
-  quantity: number
+  totalQuantity: number
+  availableQuantity: number
   unit: string
   productionDate: string
   expiryDate: string
-  supplierName: string
-  locationCode: string
+  warehouseName: string
+  locationId: string
 }
 
 interface CheckItem {
@@ -40,6 +52,18 @@ interface QualityCheckForm {
 const batch = ref<BatchInfo | null>(null)
 const loading = ref(false)
 const submitting = ref(false)
+const error = ref('')
+
+/** 登录响应为 { token, userId, userName, tenantId }；兼容 store 声明的 id/nickname */
+const inspector = computed(() => {
+  const user: any = userStore.user || {}
+  const id = user.userId ?? user.id
+  return {
+    id: id !== undefined && id !== null ? String(id) : '',
+    name: user.userName || user.nickname || '',
+  }
+})
+
 const checkForm = ref<QualityCheckForm>({
   checkType: 'visual',
   checkItems: [],
@@ -68,6 +92,9 @@ const passCount = computed(() => checkForm.value.checkItems.filter(i => i.result
 const failCount = computed(() => checkForm.value.checkItems.filter(i => i.result === 'fail').length)
 
 onMounted(async () => {
+  if (!userStore.isLoggedIn) {
+    userStore.init()
+  }
   const batchId = route.params.id as string
   await loadBatchInfo(batchId)
   initCheckForm()
@@ -75,41 +102,56 @@ onMounted(async () => {
 
 const loadBatchInfo = async (batchId: string) => {
   loading.value = true
+  error.value = ''
   try {
-    const data = await window.electronAPI?.batch?.getBatchDetail?.(batchId)
-    batch.value = data || getMockBatchInfo(batchId)
+    const res: any = await api.batch.getDetail(batchId)
+    const row = res?.data ?? res
+    if (!row || !row.id) {
+      throw new Error(res?.message || '批次不存在')
+    }
+    batch.value = {
+      id: String(row.id),
+      batchNo: row.batchNo || '-',
+      productName: row.productName || '-',
+      productCode: row.productCode || '-',
+      totalQuantity: Number(row.totalQuantity ?? 0),
+      availableQuantity: Number(row.availableQuantity ?? 0),
+      unit: row.unit || '',
+      productionDate: row.productionDate || '',
+      expiryDate: row.expirationDate || '',
+      warehouseName: row.warehouseName || '-',
+      locationId: row.locationId ? String(row.locationId) : '-'
+    }
+  } catch (e: any) {
+    batch.value = null
+    error.value = e?.response?.data?.message || e?.message || '批次信息加载失败'
+    showToast(error.value)
+    console.error('[质检] 批次加载失败', e)
   } finally {
     loading.value = false
   }
 }
 
-const getMockBatchInfo = (batchId: string): BatchInfo => ({
-  id: batchId,
-  batchNo: 'B20240115001',
-  productName: '优质大米',
-  productCode: 'SP001',
-  quantity: 500,
-  unit: '袋',
-  productionDate: '2024-01-15',
-  expiryDate: '2025-01-15',
-  supplierName: '东北粮仓',
-  locationCode: 'A-01-01'
-})
+const retryLoad = () => loadBatchInfo(route.params.id as string)
+
+/** 检测项是可变对象，切换检测类型时必须克隆，避免上一轮的勾选结果串到下一轮 */
+const cloneItems = (items: CheckItem[]) => items.map((item) => ({ ...item }))
 
 const initCheckForm = () => {
-  checkForm.value.checkItems = [...defaultCheckItems]
-  checkForm.value.checker = '当前操作员'
+  checkForm.value.checkItems = cloneItems(defaultCheckItems)
+  checkForm.value.checker = inspector.value.name || '-'
   checkForm.value.checkTime = new Date().toLocaleString()
 }
 
 const handleCheckTypeChange = (type: 'visual' | 'sampling' | 'full') => {
   checkForm.value.checkType = type
   if (type === 'visual') {
-    checkForm.value.checkItems = defaultCheckItems.slice(0, 3)
+    checkForm.value.checkItems = cloneItems(defaultCheckItems.slice(0, 3))
   } else if (type === 'sampling') {
-    checkForm.value.checkItems = [...defaultCheckItems]
+    checkForm.value.checkItems = cloneItems(defaultCheckItems)
   } else {
-    checkForm.value.checkItems = [...defaultCheckItems, 
+    checkForm.value.checkItems = [
+      ...cloneItems(defaultCheckItems),
       { id: '6', name: '重量核对', standard: '重量符合标称值', result: 'pending' },
       { id: '7', name: '质量抽检', standard: '符合质量标准', result: 'pending' }
     ]
@@ -143,19 +185,33 @@ const handleRemovePhoto = (index: number) => {
 }
 
 const handleSubmit = async () => {
-  if (checkForm.value.overallResult === 'pending') {
-    alert('请完成所有检测项目')
+  if (!batch.value) {
+    showToast('批次信息未加载，无法提交')
     return
   }
-  
+  if (checkForm.value.overallResult === 'pending') {
+    showToast('请完成所有检测项目')
+    return
+  }
+  if (!inspector.value.id || !inspector.value.name) {
+    showToast('未获取到登录用户信息，无法提交质检')
+    return
+  }
+
   submitting.value = true
   try {
-    await window.electronAPI?.batch?.submitQualityCheck?.({
-      batchId: route.params.id,
-      ...checkForm.value
+    // 页面结论 → 后端 quality_status：合格 NORMAL / 不合格 DEFECTIVE
+    const status = checkForm.value.overallResult === 'qualified' ? 'NORMAL' : 'DEFECTIVE'
+    await api.batch.qualityInspection(route.params.id as string, {
+      status,
+      inspectorId: inspector.value.id,
+      inspectorName: inspector.value.name
     })
-    alert('质检结果已提交')
+    showToast({ type: 'success', message: '质检结果已提交' })
     router.push(`/batch/${route.params.id}`)
+  } catch (e: any) {
+    showToast(e?.response?.data?.message || e?.message || '质检提交失败')
+    console.error('[质检] 提交失败', e)
   } finally {
     submitting.value = false
   }
@@ -166,7 +222,8 @@ const handleBack = () => {
 }
 
 const formatDate = (date: string): string => {
-  return date.replace(/-/g, '/')
+  if (!date) return '-'
+  return date.slice(0, 10).replace(/-/g, '/')
 }
 </script>
 
@@ -187,16 +244,22 @@ const formatDate = (date: string): string => {
       <div class="loading-spinner"></div>
       <p>加载中...</p>
     </div>
-    
-    <div class="check-content" v-if="batch && !loading">
+
+    <div class="error-state" v-else-if="error">
+      <p>{{ error }}</p>
+      <button class="retry-btn" @click="retryLoad">重新加载</button>
+    </div>
+
+    <div class="check-content" v-else-if="batch">
       <div class="batch-summary">
         <div class="batch-info">
           <span class="batch-no">{{ batch.batchNo }}</span>
           <span class="product-name">{{ batch.productName }}</span>
         </div>
         <div class="batch-details">
-          <span>数量: {{ batch.quantity }} {{ batch.unit }}</span>
-          <span>库位: {{ batch.locationCode }}</span>
+          <span>数量: {{ batch.totalQuantity }} {{ batch.unit }}（可用 {{ batch.availableQuantity }}）</span>
+          <span>仓库: {{ batch.warehouseName }}</span>
+          <span>库位ID: {{ batch.locationId }}</span>
           <span>有效期: {{ formatDate(batch.expiryDate) }}</span>
         </div>
       </div>
@@ -327,7 +390,7 @@ const formatDate = (date: string): string => {
       <div class="submit-section">
         <button 
           class="submit-btn"
-          :disabled="checkForm.overallResult === 'pending' || submitting"
+          :disabled="!batch || checkForm.overallResult === 'pending' || submitting"
           @click="handleSubmit"
         >
           {{ submitting ? '提交中...' : '提交检测结果' }}
@@ -728,14 +791,15 @@ const formatDate = (date: string): string => {
   }
 }
 
-.loading-state {
+.loading-state,
+.error-state {
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
   padding: 60px;
   color: var(--text-3, #64748b);
-  
+
   .loading-spinner {
     width: 32px;
     height: 32px;
@@ -744,9 +808,22 @@ const formatDate = (date: string): string => {
     border-radius: 50%;
     animation: spin 1s linear infinite;
   }
-  
+
   p {
     margin-top: 12px;
+    font-size: 14px;
+    text-align: center;
+  }
+
+  .retry-btn {
+    margin-top: 16px;
+    padding: 8px 20px;
+    background: var(--brand-500, #2f6bff);
+    color: #fff;
+    border: none;
+    border-radius: 4px;
+    font-size: 14px;
+    cursor: pointer;
   }
 }
 

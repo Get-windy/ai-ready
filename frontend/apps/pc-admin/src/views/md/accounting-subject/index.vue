@@ -495,6 +495,7 @@ const printColumns: any[] = [
 ]
 
 const { printDialogRef, printData, handlePrint } = useListPrint({
+  useDataColumns: true,
   pageCode: 'md-accounting-subject',
   title: '会计科目',
   rows: () => flatRows.value,

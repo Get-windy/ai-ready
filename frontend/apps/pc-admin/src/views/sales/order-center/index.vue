@@ -241,6 +241,7 @@
       <PrintDialog
         ref="printDialogRef"
         page-code="sale"
+        :document-id="printDocumentId"
         :print-data="printData"
         :always-last-template="pagePrintConfig.alwaysLastTemplate"
       />
@@ -1058,6 +1059,8 @@ const handlePickComplete = async () => {
 // ═══ 打印（真实打印：拉取单据详情 → 渲染已发布模板 → 浏览器打印） ═══
 const printDialogRef = ref<InstanceType<typeof PrintDialog> | null>(null)
 const printData = ref<Record<string, any>>({})
+/** 销单主键：pageCode=sale 已注册 PrintDataProvider，打印内容以服务端装配为准 */
+const printDocumentId = ref<number | string | null>(null)
 
 /** 单张打印：打开打印弹窗（可选模板、预览、份数） */
 const openPrintDialog = async (record: any) => {
@@ -1066,6 +1069,7 @@ const openPrintDialog = async (record: any) => {
   try {
     const res: any = await saleOrderApi.getById(id)
     printData.value = res?.data || res || {}
+    printDocumentId.value = id
     printDialogRef.value?.open()
   } catch { message.error('加载单据详情失败') }
 }

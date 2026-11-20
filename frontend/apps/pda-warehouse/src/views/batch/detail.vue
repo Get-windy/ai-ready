@@ -1,6 +1,15 @@
 <script setup lang="ts">
+/**
+ * PDA 批次详情 —— 真实读取 ERP 批次台账（`GET /api/erp/batch-sn/batches/{id}`）。
+ *
+ * 原实现依赖一个浏览器环境不存在的 preload 桥接对象，取数失败后回落硬编码演示数据。
+ * 现统一走 `api.batch`（带 Sa-Token），只展示后端 `BatchNumber` 实际存在的字段；
+ * 后端没有的供应商、库位编码、追溯流水一律不编造。
+ */
 import { ref, onMounted, computed } from 'vue'
 import { useRouter, useRoute } from 'vue-router'
+import { showToast } from 'vant'
+import { api } from '@/api'
 
 const router = useRouter()
 const route = useRoute()
@@ -9,46 +18,34 @@ interface BatchDetail {
   id: string
   batchNo: string
   productId: string
-  productName: string
   productCode: string
+  productName: string
   productSpec: string
-  productCategory: string
-  quantity: number
   unit: string
+  totalQuantity: number
+  availableQuantity: number
   productionDate: string
   expiryDate: string
-  shelfLifeDays: number
-  supplierId: string
-  supplierName: string
-  supplierContact: string
-  supplierPhone: string
+  shelfLifeDays: number | null
   status: 'normal' | 'warning' | 'expired' | 'locked'
-  locationCode: string
   warehouseName: string
-  qualityStatus: 'qualified' | 'pending' | 'rejected'
+  locationId: string
+  qualityStatus: 'qualified' | 'pending' | 'rejected' | 'unknown'
   qualityCheckDate: string
   qualityChecker: string
-  qualityRemark: string
-  inboundDate: string
-  inboundOrderNo: string
-  inboundOperator: string
-  remark: string
-  traceabilityLogs: TraceabilityLog[]
-}
-
-interface TraceabilityLog {
-  id: string
-  actionType: 'inbound' | 'outbound' | 'transfer' | 'check' | 'lock' | 'unlock'
-  actionTime: string
-  operator: string
-  fromLocation?: string
-  toLocation?: string
-  quantity?: number
-  remark: string
+  sourceType: string
+  sourceRefNo: string
+  batchRuleName: string
+  createdByName: string
+  createdAt: string
+  /** 后端原始 batchStatus，用于锁定/解锁按钮的可用性判断 */
+  rawStatus: string
 }
 
 const batch = ref<BatchDetail | null>(null)
 const loading = ref(false)
+const locking = ref(false)
+const error = ref('')
 const activeTab = ref('info')
 
 const statusMap = {
@@ -61,29 +58,92 @@ const statusMap = {
 const qualityMap = {
   qualified: { label: '合格', color: '#07c160', icon: '✓', bg: '#e8f7e8' },
   pending: { label: '待检', color: '#1988fa', icon: '?', bg: '#e8f0fe' },
-  rejected: { label: '不合格', color: '#f44', icon: '✗', bg: '#ffe8e8' }
+  rejected: { label: '不合格', color: '#f44', icon: '✗', bg: '#ffe8e8' },
+  unknown: { label: '未知', color: '#969799', icon: '-', bg: '#f7f8fa' }
 }
 
-const actionTypeMap = {
-  inbound: { label: '入库', color: '#07c160', bg: '#e8f7e8' },
-  outbound: { label: '出库', color: '#1988fa', bg: '#e8f0fe' },
-  transfer: { label: '转移', color: '#ff976a', bg: '#fff3e0' },
-  check: { label: '质检', color: '#1988fa', bg: '#e8f0fe' },
-  lock: { label: '锁定', color: '#969799', bg: '#f7f8fa' },
-  unlock: { label: '解锁', color: '#07c160', bg: '#e8f7e8' }
+const sourceTypeMap: Record<string, string> = {
+  PURCHASE: '采购入库',
+  PRODUCTION: '生产入库',
+  SALE_RETURN: '销售退货'
 }
 
-const daysUntilExpiry = computed(() => {
-  if (!batch.value) return 0
+/** 与后端实体注释/建表默认值一致：NORMAL-正常, QUARANTINED-待检, DEFECTIVE-不合格 */
+const mapQuality = (qualityStatus: string): BatchDetail['qualityStatus'] => {
+  if (qualityStatus === 'NORMAL') return 'qualified'
+  if (qualityStatus === 'QUARANTINED') return 'pending'
+  if (qualityStatus === 'DEFECTIVE') return 'rejected'
+  return 'unknown'
+}
+
+/** BatchStatusEnum: ACTIVE / EXPIRED / QUARANTINED / CANCELLED；临期由有效期推导 */
+const mapStatus = (row: any): BatchDetail['status'] => {
+  if (row.batchStatus === 'EXPIRED') return 'expired'
+  if (row.batchStatus === 'QUARANTINED' || row.batchStatus === 'CANCELLED') return 'locked'
+  if (row.batchStatus === 'ACTIVE') {
+    const remain = daysUntil(row.expirationDate)
+    if (remain !== null && remain <= 0) return 'expired'
+    if (remain !== null && remain <= 30) return 'warning'
+    return 'normal'
+  }
+  return 'locked'
+}
+
+const daysBetween = (from: string, to: string): number | null => {
+  if (!from || !to) return null
+  const start = new Date(from)
+  const end = new Date(to)
+  if (Number.isNaN(start.getTime()) || Number.isNaN(end.getTime())) return null
+  return Math.round((end.getTime() - start.getTime()) / 86400000)
+}
+
+const daysUntil = (date: string): number | null => {
+  if (!date) return null
+  const target = new Date(date)
+  if (Number.isNaN(target.getTime())) return null
   const today = new Date()
-  const expiry = new Date(batch.value.expiryDate)
-  return Math.ceil((expiry.getTime() - today.getTime()) / (1000 * 60 * 60 * 24))
+  today.setHours(0, 0, 0, 0)
+  target.setHours(0, 0, 0, 0)
+  return Math.round((target.getTime() - today.getTime()) / 86400000)
+}
+
+const normalize = (row: any): BatchDetail => ({
+  id: String(row.id ?? ''),
+  batchNo: row.batchNo || '-',
+  productId: row.productId ? String(row.productId) : '-',
+  productCode: row.productCode || '-',
+  productName: row.productName || '-',
+  productSpec: row.specification || '-',
+  unit: row.unit || '',
+  totalQuantity: Number(row.totalQuantity ?? 0),
+  availableQuantity: Number(row.availableQuantity ?? 0),
+  productionDate: row.productionDate || '',
+  expiryDate: row.expirationDate || '',
+  shelfLifeDays: daysBetween(row.productionDate, row.expirationDate),
+  status: mapStatus(row),
+  warehouseName: row.warehouseName || '-',
+  locationId: row.locationId ? String(row.locationId) : '-',
+  qualityStatus: mapQuality(row.qualityStatus),
+  qualityCheckDate: row.qualityInspectionDate || '',
+  qualityChecker: row.qualityInspectorName || '-',
+  sourceType: row.sourceType || '',
+  sourceRefNo: row.sourceRefNo || '-',
+  batchRuleName: row.batchRuleName || '-',
+  createdByName: row.createdByName || '-',
+  createdAt: row.createdAt || '',
+  rawStatus: row.batchStatus || ''
+})
+
+const daysUntilExpiry = computed<number | null>(() => {
+  if (!batch.value) return null
+  return daysUntil(batch.value.expiryDate)
 })
 
 const expiryPercent = computed(() => {
   if (!batch.value) return 0
   const totalDays = batch.value.shelfLifeDays
   const remaining = daysUntilExpiry.value
+  if (!totalDays || totalDays <= 0 || remaining === null) return 0
   return Math.max(0, Math.min(100, (remaining / totalDays) * 100))
 })
 
@@ -94,86 +154,61 @@ onMounted(async () => {
 
 const loadBatchDetail = async (batchId: string) => {
   loading.value = true
+  error.value = ''
   try {
-    const data = await window.electronAPI?.batch?.getBatchDetail?.(batchId)
-    batch.value = data || getMockBatchDetail(batchId)
+    const res: any = await api.batch.getDetail(batchId)
+    const row = res?.data ?? res
+    if (!row || !row.id) {
+      throw new Error(res?.message || '批次不存在')
+    }
+    batch.value = normalize(row)
+  } catch (e: any) {
+    batch.value = null
+    error.value = e?.response?.data?.message || e?.message || '批次详情加载失败'
+    showToast(error.value)
+    console.error('[批次详情] 加载失败', e)
   } finally {
     loading.value = false
   }
 }
 
-const getMockBatchDetail = (batchId: string): BatchDetail => ({
-  id: batchId,
-  batchNo: 'B20240115001',
-  productId: 'P001',
-  productName: '优质大米',
-  productCode: 'SP001',
-  productSpec: '5kg/袋',
-  productCategory: '粮油米面',
-  quantity: 500,
-  unit: '袋',
-  productionDate: '2024-01-15',
-  expiryDate: '2025-01-15',
-  shelfLifeDays: 365,
-  supplierId: 'S001',
-  supplierName: '东北粮仓',
-  supplierContact: '张经理',
-  supplierPhone: '13800138000',
-  status: 'normal',
-  locationCode: 'A-01-01',
-  warehouseName: '主仓库',
-  qualityStatus: 'qualified',
-  qualityCheckDate: '2024-01-16',
-  qualityChecker: '质检员李',
-  qualityRemark: '外观正常，无异味',
-  inboundDate: '2024-01-15',
-  inboundOrderNo: 'PO20240115001',
-  inboundOperator: '收货员王',
-  remark: '',
-  traceabilityLogs: [
-    {
-      id: '1',
-      actionType: 'inbound',
-      actionTime: '2024-01-15 10:30',
-      operator: '收货员王',
-      toLocation: 'A-01-01',
-      quantity: 500,
-      remark: '采购入库'
-    },
-    {
-      id: '2',
-      actionType: 'check',
-      actionTime: '2024-01-16 09:00',
-      operator: '质检员李',
-      remark: '质量检测合格'
-    }
-  ]
-})
+const retryLoad = () => loadBatchDetail(route.params.id as string)
 
 const handleQualityCheck = () => {
   router.push(`/batch/${route.params.id}/check`)
 }
 
-const handleLock = async () => {
-  if (confirm('确定锁定该批次？锁定后无法出库。')) {
-    batch.value!.status = 'locked'
-    alert('批次已锁定')
+/** 锁定/解锁走真实状态接口（QUARANTINED / ACTIVE），成功后重新拉取详情 */
+const changeStatus = async (newStatus: 'QUARANTINED' | 'ACTIVE', label: string) => {
+  if (!batch.value || locking.value) return
+  if (!confirm(`确定${label}该批次？`)) return
+  locking.value = true
+  try {
+    await api.batch.updateStatus([batch.value.id], newStatus)
+    showToast({ type: 'success', message: `批次已${label}` })
+    await loadBatchDetail(batch.value.id)
+  } catch (e: any) {
+    showToast(e?.response?.data?.message || e?.message || `${label}失败`)
+  } finally {
+    locking.value = false
   }
 }
 
-const handleUnlock = async () => {
-  if (confirm('确定解锁该批次？')) {
-    batch.value!.status = 'normal'
-    alert('批次已解锁')
-  }
-}
+const handleLock = () => changeStatus('QUARANTINED', '锁定')
+const handleUnlock = () => changeStatus('ACTIVE', '解锁')
 
 const handleBack = () => {
   router.push('/batch')
 }
 
 const formatDate = (date: string): string => {
-  return date.replace(/-/g, '/')
+  if (!date) return '-'
+  return date.slice(0, 10).replace(/-/g, '/')
+}
+
+const formatDateTime = (date: string): string => {
+  if (!date) return '-'
+  return date.replace('T', ' ').slice(0, 16)
 }
 </script>
 
@@ -188,16 +223,18 @@ const formatDate = (date: string): string => {
       </button>
       <h1>批次详情</h1>
       <div class="header-actions">
-        <button 
-          v-if="batch && batch.status !== 'locked'"
+        <button
+          v-if="batch && batch.rawStatus === 'ACTIVE'"
           class="action-btn lock"
+          :disabled="locking"
           @click="handleLock"
         >
           锁定
         </button>
-        <button 
-          v-if="batch && batch.status === 'locked'"
+        <button
+          v-if="batch && batch.rawStatus === 'QUARANTINED'"
           class="action-btn unlock"
+          :disabled="locking"
           @click="handleUnlock"
         >
           解锁
@@ -209,8 +246,13 @@ const formatDate = (date: string): string => {
       <div class="loading-spinner"></div>
       <p>加载中...</p>
     </div>
-    
-    <div class="detail-content" v-if="batch && !loading">
+
+    <div class="error-state" v-else-if="error">
+      <p>{{ error }}</p>
+      <button class="retry-btn" @click="retryLoad">重新加载</button>
+    </div>
+
+    <div class="detail-content" v-else-if="batch">
       <div class="status-banner" :style="{ background: statusMap[batch.status].bg }">
         <div class="batch-info">
           <span class="batch-no">{{ batch.batchNo }}</span>
@@ -219,11 +261,11 @@ const formatDate = (date: string): string => {
           </span>
         </div>
         <div class="expiry-info">
-          <div class="expiry-progress">
+          <div class="expiry-progress" v-if="daysUntilExpiry !== null">
             <div class="progress-bar">
-              <div 
+              <div
                 class="progress-fill"
-                :style="{ 
+                :style="{
                   width: expiryPercent + '%',
                   background: daysUntilExpiry > 30 ? '#07c160' : daysUntilExpiry > 0 ? '#ff976a' : '#f44'
                 }"
@@ -233,6 +275,7 @@ const formatDate = (date: string): string => {
               剩余 {{ daysUntilExpiry }} 天
             </span>
           </div>
+          <span class="progress-text" v-else>有效期未设置</span>
         </div>
       </div>
       
@@ -273,16 +316,20 @@ const formatDate = (date: string): string => {
                 <span class="value">{{ batch.batchNo }}</span>
               </div>
               <div class="info-item">
-                <span class="label">数量</span>
-                <span class="value">{{ batch.quantity }} {{ batch.unit }}</span>
+                <span class="label">总数量</span>
+                <span class="value">{{ batch.totalQuantity }} {{ batch.unit }}</span>
               </div>
               <div class="info-item">
-                <span class="label">库位</span>
-                <span class="value">{{ batch.locationCode }}</span>
+                <span class="label">可用数量</span>
+                <span class="value">{{ batch.availableQuantity }} {{ batch.unit }}</span>
               </div>
               <div class="info-item">
                 <span class="label">仓库</span>
                 <span class="value">{{ batch.warehouseName }}</span>
+              </div>
+              <div class="info-item">
+                <span class="label">库位ID</span>
+                <span class="value">{{ batch.locationId }}</span>
               </div>
               <div class="info-item">
                 <span class="label">生产日期</span>
@@ -290,43 +337,39 @@ const formatDate = (date: string): string => {
               </div>
               <div class="info-item">
                 <span class="label">有效期至</span>
-                <span class="value expiry" :class="{ warning: daysUntilExpiry <= 30 && daysUntilExpiry > 0, expired: daysUntilExpiry <= 0 }">
+                <span class="value expiry" :class="{ warning: daysUntilExpiry !== null && daysUntilExpiry <= 30 && daysUntilExpiry > 0, expired: daysUntilExpiry !== null && daysUntilExpiry <= 0 }">
                   {{ formatDate(batch.expiryDate) }}
                 </span>
               </div>
               <div class="info-item">
                 <span class="label">保质期</span>
-                <span class="value">{{ batch.shelfLifeDays }} 天</span>
-              </div>
-              <div class="info-item">
-                <span class="label">入库日期</span>
-                <span class="value">{{ formatDate(batch.inboundDate) }}</span>
-              </div>
-              <div class="info-item">
-                <span class="label">入库单号</span>
-                <span class="value">{{ batch.inboundOrderNo }}</span>
-              </div>
-              <div class="info-item">
-                <span class="label">入库操作员</span>
-                <span class="value">{{ batch.inboundOperator }}</span>
+                <span class="value">{{ batch.shelfLifeDays !== null ? batch.shelfLifeDays + ' 天' : '-' }}</span>
               </div>
             </div>
           </div>
-          
+
           <div class="info-card">
-            <h3>供应商信息</h3>
+            <h3>来源信息</h3>
             <div class="info-grid">
               <div class="info-item">
-                <span class="label">供应商</span>
-                <span class="value">{{ batch.supplierName }}</span>
+                <span class="label">来源类型</span>
+                <span class="value">{{ sourceTypeMap[batch.sourceType] || '-' }}</span>
               </div>
               <div class="info-item">
-                <span class="label">联系人</span>
-                <span class="value">{{ batch.supplierContact }}</span>
+                <span class="label">来源单据号</span>
+                <span class="value">{{ batch.sourceRefNo }}</span>
               </div>
               <div class="info-item">
-                <span class="label">联系电话</span>
-                <span class="value">{{ batch.supplierPhone }}</span>
+                <span class="label">批次规则</span>
+                <span class="value">{{ batch.batchRuleName }}</span>
+              </div>
+              <div class="info-item">
+                <span class="label">创建人</span>
+                <span class="value">{{ batch.createdByName }}</span>
+              </div>
+              <div class="info-item">
+                <span class="label">创建时间</span>
+                <span class="value">{{ formatDateTime(batch.createdAt) }}</span>
               </div>
             </div>
           </div>
@@ -349,8 +392,8 @@ const formatDate = (date: string): string => {
                 <span class="value">{{ batch.productSpec }}</span>
               </div>
               <div class="info-item">
-                <span class="label">分类</span>
-                <span class="value">{{ batch.productCategory }}</span>
+                <span class="label">商品ID</span>
+                <span class="value">{{ batch.productId }}</span>
               </div>
               <div class="info-item">
                 <span class="label">单位</span>
@@ -372,18 +415,18 @@ const formatDate = (date: string): string => {
                 <span class="status-label" :style="{ color: qualityMap[batch.qualityStatus].color }">
                   {{ qualityMap[batch.qualityStatus].label }}
                 </span>
-                <span class="check-date">检测日期: {{ formatDate(batch.qualityCheckDate) }}</span>
+                <span class="check-date">检测日期: {{ formatDateTime(batch.qualityCheckDate) }}</span>
               </div>
             </div>
-            
+
             <div class="quality-details">
               <div class="detail-item">
                 <span class="label">检测人员</span>
                 <span class="value">{{ batch.qualityChecker }}</span>
               </div>
               <div class="detail-item">
-                <span class="label">检测结果</span>
-                <span class="value">{{ batch.qualityRemark }}</span>
+                <span class="label">质量状态</span>
+                <span class="value">{{ qualityMap[batch.qualityStatus].label }}</span>
               </div>
             </div>
             
@@ -399,34 +442,8 @@ const formatDate = (date: string): string => {
         
         <div v-show="activeTab === 'trace'" class="info-section">
           <div class="trace-list">
-            <div 
-              v-for="log in batch.traceabilityLogs"
-              :key="log.id"
-              class="trace-item"
-            >
-              <div class="trace-icon" :style="{ background: actionTypeMap[log.actionType].bg }">
-                <svg viewBox="0 0 24 24" width="16" height="16">
-                  <path fill="currentColor" :style="{ color: actionTypeMap[log.actionType].color }" d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm-2 15l-5-5 1.41-1.41L10 14.17l7.59-7.59L19 8l-9 9z"/>
-                </svg>
-              </div>
-              <div class="trace-content">
-                <div class="trace-header">
-                  <span class="action-type" :style="{ color: actionTypeMap[log.actionType].color }">
-                    {{ actionTypeMap[log.actionType].label }}
-                  </span>
-                  <span class="action-time">{{ log.actionTime }}</span>
-                </div>
-                <div class="trace-details">
-                  <span class="operator">操作人: {{ log.operator }}</span>
-                  <span v-if="log.quantity" class="quantity">数量: {{ log.quantity }}</span>
-                  <span v-if="log.toLocation" class="location">位置: {{ log.toLocation }}</span>
-                </div>
-                <div v-if="log.remark" class="trace-remark">{{ log.remark }}</div>
-              </div>
-            </div>
-            
-            <div v-if="batch.traceabilityLogs.length === 0" class="empty-trace">
-              <p>暂无追溯记录</p>
+            <div class="empty-trace">
+              <p>后端暂未提供批次流水查询接口，暂无追溯记录</p>
             </div>
           </div>
         </div>
@@ -477,7 +494,11 @@ const formatDate = (date: string): string => {
       border-radius: 4px;
       font-size: 12px;
       cursor: pointer;
-      
+      &:disabled {
+        opacity: 0.6;
+        cursor: not-allowed;
+      }
+
       &.lock {
         background: var(--surface-sunken, #f5f7fb);
         color: var(--text-1, #0f172a);
@@ -749,14 +770,15 @@ const formatDate = (date: string): string => {
   }
 }
 
-.loading-state {
+.loading-state,
+.error-state {
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
   padding: 60px;
   color: var(--text-3, #64748b);
-  
+
   .loading-spinner {
     width: 32px;
     height: 32px;
@@ -765,9 +787,22 @@ const formatDate = (date: string): string => {
     border-radius: 50%;
     animation: spin 1s linear infinite;
   }
-  
+
   p {
     margin-top: 12px;
+    font-size: 14px;
+    text-align: center;
+  }
+
+  .retry-btn {
+    margin-top: 16px;
+    padding: 8px 20px;
+    background: var(--brand-500, #2f6bff);
+    color: #fff;
+    border: none;
+    border-radius: 4px;
+    font-size: 14px;
+    cursor: pointer;
   }
 }
 

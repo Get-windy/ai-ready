@@ -45,4 +45,16 @@ public class ChainTaskExecuteRequest {
      * 客户端按此份数静默打印；服务端只负责下发，不重复渲染文档。
      */
     private Integer copies;
+
+    /**
+     * 批量打印批次号。同一批次的多个请求/任务在客户端连续打印，中间不插入其他任务。
+     * 为空表示普通单张任务。
+     */
+    private String batchNo;
+
+    /** 批次内序号（从 1 开始） */
+    private Integer batchIndex;
+
+    /** 批次内任务总数 */
+    private Integer batchCount;
 }

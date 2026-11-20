@@ -308,7 +308,8 @@ public class PrintClientServiceImpl implements PrintClientService {
     }
 
     private String generateAuthKey() {
-        return DigestUtil.md5Hex(IdUtil.fastUUID() + System.nanoTime()).substring(8, 40);
+        // MD5 十六进制固定 32 位；之前 substring(8, 40) 越界，导致任何客户端注册都 500
+        return DigestUtil.md5Hex(IdUtil.fastUUID() + System.nanoTime());
     }
 
     private PrintClientVO toVO(SysPrintClient client) {

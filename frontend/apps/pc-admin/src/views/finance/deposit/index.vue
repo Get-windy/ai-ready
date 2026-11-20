@@ -206,8 +206,10 @@
                     查看
                   </a-button>
                   <PrintButton
+                    page-code="finance-advance-receipt"
                     template-type="pre_receipt"
                     :business-id="record.id"
+                    :record="record"
                     business-type="pre_receipt"
                     button-text=""
                   />
@@ -318,8 +320,10 @@
                     查看
                   </a-button>
                   <PrintButton
+                    page-code="finance-advance-payment"
                     template-type="pre_payment"
                     :business-id="record.id"
+                    :record="record"
                     business-type="pre_payment"
                     button-text=""
                   />

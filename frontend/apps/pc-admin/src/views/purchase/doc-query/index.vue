@@ -730,6 +730,7 @@ function handleExportMenu({ key }: { key: string | number }) {
 // 原先是 window.print() —— 打出来是整个后台界面。列直接取页面自己的 columns，
 // 模板按数据里的列画表头；勾选了就打勾选的，否则打当前这批。
 const { printDialogRef, printData, handlePrint } = useListPrint({
+  useDataColumns: true,
   pageCode: 'purchase-doc-query',
   title: '采购单据查询',
   columns: () => columns,

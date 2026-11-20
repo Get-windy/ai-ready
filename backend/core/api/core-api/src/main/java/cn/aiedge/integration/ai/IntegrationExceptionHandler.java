@@ -12,6 +12,7 @@ import org.springframework.web.bind.MissingPathVariableException;
 import org.springframework.web.bind.MissingServletRequestParameterException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
+import org.springframework.web.context.request.async.AsyncRequestNotUsableException;
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 
 /**
@@ -76,6 +77,18 @@ public class IntegrationExceptionHandler {
         log.warn("[外部 AI集成] 鉴权失败: {} -> {}", e.getClass().getSimpleName(), message);
         return ResponseEntity.status(status)
                 .body(IntegrationApiResponse.error(code, message, AiRequestContext.requestId()));
+    }
+
+    /**
+     * 客户端在响应写出前断开连接。
+     *
+     * <p>2026-11-18 事件日志：外部 AI 客户端连续请求 {@code /.well-known/agent-card.json}
+     * 后立刻断开，17 条 {@code AsyncRequestNotUsableException} 被当成 500 记了完整堆栈。
+     * 连接已经没了，既不能再写响应体，也不是服务端故障 —— 记 DEBUG 后直接结束。</p>
+     */
+    @ExceptionHandler(AsyncRequestNotUsableException.class)
+    public void handleClientAbort(AsyncRequestNotUsableException e) {
+        log.debug("[外部 AI集成] 客户端提前断开: {}", e.getMessage());
     }
 
     @ExceptionHandler(Exception.class)

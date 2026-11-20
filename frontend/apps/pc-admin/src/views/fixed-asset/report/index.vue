@@ -29,6 +29,7 @@
               <SyncOutlined /> {{ autoRefreshCountdown }}s
             </span>
             <PrintButton
+              page-code="fixed-asset-report"
               :record="depreciationSummary"
               business-type="fixed_asset_report"
               button-type="link"

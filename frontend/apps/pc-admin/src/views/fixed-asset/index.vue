@@ -21,6 +21,8 @@
           </span>
         </span>
         <PrintButton
+          page-code="fixed-asset-overview"
+          :record="overviewPrintData"
           business-type="fixed_asset"
           button-type="link"
           button-size="small"
@@ -162,7 +164,7 @@
 </template>
 
 <script setup lang="ts">
-import { ref, onMounted, onUnmounted } from 'vue'
+import { ref, computed, onMounted, onUnmounted } from 'vue'
 import { useRouter, useRoute } from 'vue-router'
 import PageContainer from '@/components/PageContainer/PageContainer.vue'
 import PageTabs from '@/components/PageTabs/PageTabs.vue'
@@ -230,6 +232,16 @@ const purchaseCount = ref(0)
 const depreciationCount = ref(0)
 const disposalCount = ref(0)
 const inventoryCount = ref(0)
+
+/** 资产总览打印：卡片模板，字段与 counts 一一对应 */
+const overviewPrintData = computed(() => ({
+  assetCount: assetCount.value,
+  purchaseCount: purchaseCount.value,
+  depreciationCount: depreciationCount.value,
+  disposalCount: disposalCount.value,
+  inventoryCount: inventoryCount.value,
+  lastUpdateTime: lastUpdateTime.value || new Date().toLocaleString('zh-CN'),
+}))
 
 function onTabChange(key: string) {
   router.replace({ query: { ...route.query, tab: key } })

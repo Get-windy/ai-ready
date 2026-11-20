@@ -164,7 +164,7 @@
 </template>
 
 <script setup lang="ts">
-import { ref, reactive, computed, onMounted } from 'vue'
+import { ref, reactive, computed, onActivated } from 'vue'
 import { useRouter } from 'vue-router'
 import { showConfirmDialog, showSuccessToast, showToast } from 'vant'
 import dayjs from 'dayjs'
@@ -282,7 +282,13 @@ const toDoneRow = (inst: WorkflowInstance) => {
   }
 }
 
-onMounted(() => {
+/**
+ * 用 onActivated 而不是 onMounted：App.vue 对 router-view 启用了 keep-alive，
+ * 从详情页 router.back() 回来时组件不会重新挂载，只有 onActivated 会触发
+ * → 转交/退回/通过/拒绝后列表能立即反映最新状态。
+ * （首次挂载时 onActivated 同样会执行，不会漏掉首屏加载。）
+ */
+onActivated(() => {
   loadData()
 })
 

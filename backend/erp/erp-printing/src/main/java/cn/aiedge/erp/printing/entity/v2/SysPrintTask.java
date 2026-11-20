@@ -43,6 +43,15 @@ public class SysPrintTask {
     /** 打印份数（1~99），NULL 视为 1 */
     private Integer copies;
 
+    /** 批量打印批次号；为空表示非批量任务 */
+    private String batchNo;
+
+    /** 批次内序号（从 1 开始） */
+    private Integer batchIndex;
+
+    /** 批次内任务总数 */
+    private Integer batchCount;
+
     private String status;
 
     private Integer priority;

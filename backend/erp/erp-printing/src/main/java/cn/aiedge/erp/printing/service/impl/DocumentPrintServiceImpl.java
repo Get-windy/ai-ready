@@ -76,15 +76,16 @@ public class DocumentPrintServiceImpl implements DocumentPrintService {
         String resolvedScene = PrintTemplateScene.normalizeScene(scene);
         List<SysPrintTemplate> published = queryPublished(pageCode, resolvedScene);
 
-        // 系统对每个业务单据都有预置模板：租户第一次打印某页面时按需落库，
+        // 系统对每个业务单据/标签场景都有预置模板：租户第一次打印某页面时按需落库，
         // 不要求用户先去「初始化模板」。seed 幂等，只补缺失，不覆盖租户自建/改过的模板。
-        if (published.isEmpty() && "DOC".equals(resolvedScene)) {
+        // 这里按页面补种（该页面的 DOC 与标签场景一起），不把标签场景挡在空态。
+        if (published.isEmpty()) {
             try {
                 templateSeedService.seed(PrintTenantSupport.currentTenantId(), false, pageCode);
                 published = queryPublished(pageCode, resolvedScene);
             } catch (Exception e) {
                 // 补种失败不能把打印整体弄挂：继续按空模板返回，由调用方给出可读提示
-                log.warn("按需初始化页面模板失败: pageCode={}", pageCode, e);
+                log.warn("按需初始化页面模板失败: pageCode={}, scene={}", pageCode, resolvedScene, e);
             }
         }
         return published;
