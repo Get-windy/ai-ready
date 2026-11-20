@@ -41,10 +41,10 @@ public class MallInvoiceController {
     @Operation(summary = "发票申请列表", description = "分页获取当前买家的发票申请")
     @GetMapping
     public ApiResponse<PageResult<InvoiceDTO>> list(
-            @Parameter(description = "页码") @RequestParam(defaultValue = "1") int page,
-            @Parameter(description = "每页数量") @RequestParam(defaultValue = "20") int size,
+            @Parameter(description = "页码") @RequestParam(defaultValue = "1") int pageNum,
+            @Parameter(description = "每页数量") @RequestParam(defaultValue = "20") int pageSize,
             @Parameter(description = "开票状态") @RequestParam(required = false) String status) {
-        return ApiResponse.success(mallInvoiceService.list(page, size, status));
+        return ApiResponse.success(mallInvoiceService.list(pageNum, pageSize, status));
     }
 
     @Operation(summary = "发票申请详情", description = "仅能查看本人提交的发票申请")

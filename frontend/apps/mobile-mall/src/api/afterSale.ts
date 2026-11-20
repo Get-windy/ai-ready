@@ -61,8 +61,8 @@ export interface CreateInvoicePayload {
 }
 
 interface PageParams {
-  page?: number
-  size?: number
+  pageNum?: number
+  pageSize?: number
   status?: string
 }
 

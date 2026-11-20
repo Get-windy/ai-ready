@@ -46,7 +46,7 @@ const load = async () => {
   loading.value = true
   loadError.value = ''
   try {
-    const res: any = await invoiceApi.list({ page: 1, size: 50 })
+    const res: any = await invoiceApi.list({ pageNum: 1, pageSize: 50 })
     items.value = readRecords<InvoiceItem>(res)
   } catch (err: any) {
     loadError.value = readErrorMessage(err, '加载失败，请稍后重试')
