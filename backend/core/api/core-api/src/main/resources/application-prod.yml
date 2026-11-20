@@ -26,12 +26,28 @@ spring:
     # 生产禁止乱序迁移：版本号必须单调递增（dev 才允许 out-of-order 修补历史版本）
     out-of-order: false
 
-# ── 本地文件存储根目录（图片/附件）──
-# 容器内必须挂卷持久化，否则容器重建后所有上传文件丢失；
-# 对应 compose 的 uploads-data 卷（挂到 /app/uploads）。
+# ── 文件存储（图片/附件）──
+# type=local：落本地目录，仅适合单实例；容器内必须挂卷，否则重建即丢文件。
+# type=minio：S3 兼容对象存储（compose 内的 minio 服务），多实例共享 —— 生产多实例必须用它。
+# 环境变量名与 StorageProperties 的 relaxed binding 一一对应：
+#   STORAGE_S3_ACCESS_KEY_ID      -> storage.s3.access-key-id
+#   STORAGE_S3_SECRET_ACCESS_KEY  -> storage.s3.secret-access-key
+#   STORAGE_S3_PUBLIC_ENDPOINT    -> storage.s3.public-endpoint（浏览器直连时填对外域名）
 storage:
+  type: ${STORAGE_TYPE:local}
+  # local 作为回退保留，dev/单实例行为不变
   local:
     base-path: ${STORAGE_LOCAL_BASE_PATH:/app/uploads}
+  s3:
+    # enabled 仅为兼容旧配置；type=minio 时以 type 为准（策略内部不再依赖该开关）
+    enabled: ${STORAGE_S3_ENABLED:false}
+    endpoint: ${STORAGE_S3_ENDPOINT:}
+    public-endpoint: ${STORAGE_S3_PUBLIC_ENDPOINT:}
+    access-key-id: ${STORAGE_S3_ACCESS_KEY_ID:}
+    secret-access-key: ${STORAGE_S3_SECRET_ACCESS_KEY:}
+    bucket-name: ${STORAGE_S3_BUCKET_NAME:ai-ready}
+    region: ${STORAGE_S3_REGION:us-east-1}
+    path-prefix: ${STORAGE_S3_PATH_PREFIX:}
 
 # ── 跨域白名单 ──
 # 生产前端与后端同源（由 nginx 反代 /api），通常留空即可（留空 = 不放行任何跨域来源）。

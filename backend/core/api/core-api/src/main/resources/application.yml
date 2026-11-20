@@ -50,9 +50,11 @@ sa-token:
   token-name: Authorization
   timeout: 7200
   active-timeout: 1800
-  # 禁止同账号多地并发登录：新登录会踢掉旧会话
-  is-concurrent: false
-  # 同账号登录时是否共享 Token（is-concurrent=false 时此配置不生效）
+  # 是否允许同账号多端同时在线。
+  # 默认 true：PC + 手机 + PDA 同时登录互不踢（原为 false，手机登录后电脑会被踢）。
+  # 对安全要求更高的部署可通过 SA_TOKEN_IS_CONCURRENT=false 收紧为单端。
+  is-concurrent: ${SA_TOKEN_IS_CONCURRENT:true}
+  # 多端登录时不共享 Token：每端独立会话，可分别退出
   is-share: false
   # 被踢下线后，再次访问时提示
   is-login-kick: true

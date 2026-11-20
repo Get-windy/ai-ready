@@ -4,7 +4,12 @@ version: '3.8'
 # 不再回落到 postgres 这种公开弱口令）；WMS_ERP_SHARED_TOKEN 同理 —— 它是
 # /api/wms/erp/** 服务间鉴权的预共享密钥，缺失时 backend 也会拒绝启动（代码层 fail-closed）。
 #
-#   DB_PASSWORD=<强口令> WMS_ERP_SHARED_TOKEN=<强随机串> docker compose up -d
+#   DB_PASSWORD=<强口令> WMS_ERP_SHARED_TOKEN=<强随机串> \
+#   MINIO_ROOT_USER=<用户名> MINIO_ROOT_PASSWORD=<≥8位强口令> docker compose up -d
+#
+# 文件存储：多实例部署必须用对象存储（backend 默认 STORAGE_TYPE=minio），
+# 单实例可设 STORAGE_TYPE=local 继续用 uploads-data 卷。MinIO 的 S3 API 只在
+# compose 内网暴露（不 publish 9000），控制台仅绑回环 127.0.0.1:9001。
 #
 # 访问入口是 frontend（80 端口，nginx 静态资源 + /api 反代到 backend:5655）；
 # 后端与同步引擎只绑本机回环，不直接对外。
@@ -60,6 +65,38 @@ services:
       interval: 10s
       timeout: 5s
       retries: 5
+    restart: unless-stopped
+
+  # MinIO 兼容对象存储：文件上传的共享后端，多实例 backend 因此不再依赖本地卷。
+  #
+  # 镜像说明（2026-11 现状）：Docker Hub 的 minio/minio 已于 2026-09 下架，
+  # quay.io/minio/minio 亦对匿名拉取返回 401。默认使用社区维护的 MinIO 兼容分支
+  # pgsty/silo（保留 MINIO_* 环境变量、minio 命令/健康检查路由与磁盘格式，
+  # 现有数据卷可原地接管）。如自有镜像仓库有可用 MinIO，用 MINIO_IMAGE 覆盖即可。
+  minio:
+    image: ${MINIO_IMAGE:-pgsty/silo:RELEASE.2026-10-26T00-00-00Z}
+    container_name: ai-ready-minio
+    mem_limit: ${MINIO_MEM_LIMIT:-512m}
+    command: ["server", "/data", "--console-address", ":9001"]
+    environment:
+      MINIO_ROOT_USER: ${MINIO_ROOT_USER:?必须设置 MINIO_ROOT_USER 环境变量}
+      # MinIO 要求至少 8 位
+      MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD:?必须设置 MINIO_ROOT_PASSWORD 环境变量（至少 8 位）}
+    volumes:
+      - minio-data:/data
+    # 只在内网暴露 S3 API：backend 通过 http://minio:9000 访问，不 publish 到宿主机
+    expose:
+      - "9000"
+    ports:
+      # 控制台只绑回环，需远程查看请走 SSH 隧道
+      - "127.0.0.1:9001:9001"
+    healthcheck:
+      # 新版镜像已移除 curl，使用镜像内置的 mc（minio/minio 与 silo 均适用）
+      test: ["CMD", "mc", "ready", "local"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 10s
     restart: unless-stopped
 
   # RabbitMQ：远程打印任务派发/状态回执；不启用打印时也可保留（资源占用小）。
@@ -132,6 +169,19 @@ services:
       # 部署方改不动（要么改 Dockerfile 重新构建，要么进容器改，都不是办法）。
       # 4 核 16G 那档机器给 2g 堆；机器更大也别给太多，要留页缓存给 PostgreSQL。
       JAVA_OPTS: "${JAVA_OPTS:--Xmx2g -XX:+UseG1GC}"
+      # ── 文件存储 ──
+      # 默认 minio：多实例 backend 共享同一对象存储，根治「上传到 A 实例、B 实例 404」。
+      # 单实例回退本地：STORAGE_TYPE=local（此时 uploads-data 卷仍需要）。
+      STORAGE_TYPE: ${STORAGE_TYPE:-minio}
+      # 服务端访问地址（compose 内网），必须与 storage.s3.endpoint 的 relaxed binding 对应
+      STORAGE_S3_ENDPOINT: http://minio:9000
+      # 浏览器直连对象存储时填写对外域名；本方案由后端代理读取，留空即可（预签名会回落到内网地址）
+      STORAGE_S3_PUBLIC_ENDPOINT: ${STORAGE_S3_PUBLIC_ENDPOINT:-}
+      STORAGE_S3_ACCESS_KEY_ID: ${MINIO_ROOT_USER:?必须设置 MINIO_ROOT_USER 环境变量}
+      STORAGE_S3_SECRET_ACCESS_KEY: ${MINIO_ROOT_PASSWORD:?必须设置 MINIO_ROOT_PASSWORD 环境变量（至少 8 位）}
+      STORAGE_S3_BUCKET_NAME: ${STORAGE_S3_BUCKET_NAME:-ai-ready}
+      STORAGE_S3_REGION: ${STORAGE_S3_REGION:-us-east-1}
+      STORAGE_S3_PATH_PREFIX: ${STORAGE_S3_PATH_PREFIX:-}
       STORAGE_LOCAL_BASE_PATH: /app/uploads
       # 统一日志根（与 application-prod.yml 的 app.log.root 默认值一致，也和 storage 同口径）：
       # app/ 应用日志、structured/ 结构化、errors/ 后端自身异常、reports/ 外部上报都在其下。
@@ -147,6 +197,8 @@ services:
       redis:
         condition: service_healthy
       rabbitmq:
+        condition: service_healthy
+      minio:
         condition: service_healthy
     restart: unless-stopped
 
@@ -211,8 +263,10 @@ volumes:
   redis-data:
   # RabbitMQ 队列/消息持久化
   rabbitmq-data:
-  # 上传文件（图片/附件）持久化卷
+  # 上传文件（图片/附件）持久化卷（仅 STORAGE_TYPE=local 时使用；保留用于回退/历史文件）
   uploads-data:
+  # MinIO 对象数据持久化卷
+  minio-data:
   # 统一日志根持久化卷（挂到 /app/log；首次使用由 Docker 从镜像目录继承 app:app 属主）
   logs-data:
   # Prometheus 时序数据

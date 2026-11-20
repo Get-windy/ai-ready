@@ -53,7 +53,8 @@ class MallAdminUserPageTest {
                 securityContext,
                 mock(CustomerGradeService.class),
                 null,                 // refundService —— 本用例只走「列表条件组装」，不触发退款
-                mock(PlatformTransactionManager.class));
+                mock(PlatformTransactionManager.class),
+                null);                // mallGuestAccess —— 本用例不触发配置缓存失效
     }
 
     @Test

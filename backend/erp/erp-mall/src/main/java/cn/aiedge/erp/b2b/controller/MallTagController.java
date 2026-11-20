@@ -49,6 +49,8 @@ public class MallTagController {
     private final MallTagOptionMapper mallTagOptionMapper;
     private final ErpProductMallMapper erpProductMallMapper;
     private final MallGuestAccess guestAccess;
+    private final org.springframework.data.redis.core.StringRedisTemplate stringRedisTemplate;
+    private final com.fasterxml.jackson.databind.ObjectMapper objectMapper;
 
     @Operation(summary = "商品标签列表", description = "优先返回在售商品实际使用的标签（按使用次数降序），无商品标签时回退管理端启用标签")
     @GetMapping
@@ -56,6 +58,18 @@ public class MallTagController {
         // 与商品/店铺配置同一套准入：未开通游客的店铺直接 403，不泄露标签
         ShopConfig config = guestAccess.requireShop();
         Long tenantId = config.getTenantId();
+
+        // 标签列表无个性化数据，缓存 5 分钟；商品标签变化最迟 5 分钟后体现。
+        String cacheKey = "mall:meta:tags:" + tenantId;
+        try {
+            String cached = stringRedisTemplate.opsForValue().get(cacheKey);
+            if (cached != null) {
+                return ApiResponse.success(objectMapper.readValue(cached,
+                        new com.fasterxml.jackson.core.type.TypeReference<List<Map<String, Object>>>() {}));
+            }
+        } catch (Exception e) {
+            // 缓存故障不影响业务，继续查库
+        }
 
         // ① 在售商品实际使用的标签（product_tag 为逗号分隔的中文标签）
         List<Map<String, Object>> usage = erpProductMallMapper.selectProductTags(tenantId);
@@ -84,7 +98,7 @@ public class MallTagController {
                 m.put("productCount", entries.get(i).getValue());
                 out.add(m);
             }
-            return ApiResponse.success(out);
+            return cacheAndReturn(cacheKey, out);
         }
 
         // ② 回退：管理端维护且启用的标签（仅当前店铺）
@@ -103,6 +117,17 @@ public class MallTagController {
             return m;
         }).collect(Collectors.toList());
 
+        return cacheAndReturn(cacheKey, out);
+    }
+
+    /** 写入 5 分钟缓存后返回；缓存失败不影响响应。 */
+    private ApiResponse<List<Map<String, Object>>> cacheAndReturn(String key, List<Map<String, Object>> out) {
+        try {
+            stringRedisTemplate.opsForValue().set(key, objectMapper.writeValueAsString(out),
+                    300, java.util.concurrent.TimeUnit.SECONDS);
+        } catch (Exception e) {
+            // 忽略缓存写失败
+        }
         return ApiResponse.success(out);
     }
 }

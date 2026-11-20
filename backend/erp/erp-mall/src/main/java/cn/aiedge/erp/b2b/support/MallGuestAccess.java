@@ -4,6 +4,8 @@ import cn.aiedge.erp.b2b.mapper.ShopConfigMapper;
 import cn.aiedge.erp.b2b.model.ShopConfig;
 import cn.dev33.satoken.stp.StpUtil;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import org.springframework.data.redis.core.StringRedisTemplate;
 import jakarta.servlet.http.HttpServletRequest;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -47,6 +49,12 @@ public class MallGuestAccess {
     private static final String GUEST_SHOW_PRICE_YES = "SHOW";
 
     private final ShopConfigMapper shopConfigMapper;
+    private final StringRedisTemplate stringRedisTemplate;
+    private final ObjectMapper objectMapper;
+
+    /** 店铺配置缓存：C 端每个请求都会经过 requireShop，单行小表也值得缓存。 */
+    private static final String SHOP_CONFIG_KEY_PREFIX = "mall:shop:cfg:";
+    private static final long SHOP_CONFIG_TTL_SECONDS = 600L;
 
     /** 当前调用者是否为已登录用户（买家/会员），而非游客 */
     public boolean isLoggedIn() {
@@ -101,13 +109,51 @@ public class MallGuestAccess {
         return null;
     }
 
-    /** 读取指定店铺的配置；无配置行时返回 {@code null}（视为未开通商城）。 */
+    /**
+     * 读取指定店铺的配置；无配置行时返回 {@code null}（视为未开通商城）。
+     *
+     * <p>缓存 10 分钟。缓存的是**整行配置**（含 allowGuest / guestShowPrice），
+     * 后台保存配置时调用 {@link #evictShopConfig(Long)} 立即失效。
+     * 无配置也缓存空串，避免未开通租户被反复打库。</p>
+     */
     public ShopConfig shopConfig(Long tenantId) {
         if (tenantId == null) {
             return null;
         }
-        return shopConfigMapper.selectOne(
+        String key = SHOP_CONFIG_KEY_PREFIX + tenantId;
+        try {
+            String cached = stringRedisTemplate.opsForValue().get(key);
+            if (cached != null) {
+                if (cached.isEmpty()) {
+                    return null;
+                }
+                return objectMapper.readValue(cached, ShopConfig.class);
+            }
+        } catch (Exception e) {
+            log.warn("读取店铺配置缓存失败，回退数据库: tenantId={}, err={}", tenantId, e.getMessage());
+        }
+
+        ShopConfig config = shopConfigMapper.selectOne(
                 new LambdaQueryWrapper<ShopConfig>().eq(ShopConfig::getTenantId, tenantId));
+        try {
+            String value = config == null ? "" : objectMapper.writeValueAsString(config);
+            stringRedisTemplate.opsForValue().set(key, value, SHOP_CONFIG_TTL_SECONDS, java.util.concurrent.TimeUnit.SECONDS);
+        } catch (Exception e) {
+            log.warn("写入店铺配置缓存失败: tenantId={}, err={}", tenantId, e.getMessage());
+        }
+        return config;
+    }
+
+    /** 后台保存店铺配置后调用，避免 C 端 10 分钟内仍看到旧开关。 */
+    public void evictShopConfig(Long tenantId) {
+        if (tenantId == null) {
+            return;
+        }
+        try {
+            stringRedisTemplate.delete(SHOP_CONFIG_KEY_PREFIX + tenantId);
+        } catch (Exception e) {
+            log.warn("清除店铺配置缓存失败: tenantId={}, err={}", tenantId, e.getMessage());
+        }
     }
 
     /**

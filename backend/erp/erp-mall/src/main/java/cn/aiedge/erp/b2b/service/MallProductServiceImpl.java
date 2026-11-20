@@ -33,6 +33,8 @@ public class MallProductServiceImpl implements MallProductService {
     private final ErpProductMallMapper erpProductMallMapper;
     private final ShopBannerMapper shopBannerMapper;
     private final MallGuestAccess guestAccess;
+    private final org.springframework.data.redis.core.StringRedisTemplate stringRedisTemplate;
+    private final com.fasterxml.jackson.databind.ObjectMapper objectMapper;
 
     /**
      * 当前访问的是哪家店（会话租户优先，其次 {@code X-Tenant-Id} 头）。
@@ -128,7 +130,11 @@ public class MallProductServiceImpl implements MallProductService {
         ShopConfig shopConfig = requireShop();
 
         ErpProductMall product = erpProductMallMapper.selectById(id);
-        if (product == null) {
+        // 游客可以枚举商品 id：必须校验商品属于当前店铺，否则把 URL 里的 id
+        // 换成别家店的商品就能读到名称/图片/库存（租户插件在未登录时整体跳过）。
+        if (product == null
+                || product.getTenantId() == null
+                || !product.getTenantId().equals(getTenantId())) {
             throw BusinessException.notFound("商品不存在: " + id);
         }
 
@@ -159,6 +165,19 @@ public class MallProductServiceImpl implements MallProductService {
 
         // ① 找出**在售商品实际挂了的**分类 id（商城里只该出现有货的分类）
         Long tenantId = getTenantId();
+
+        // 分类列表无个性化数据，缓存 5 分钟；商品上下架/分类变更最迟 5 分钟后体现。
+        String cacheKey = "mall:meta:cat:" + tenantId;
+        try {
+            String cached = stringRedisTemplate.opsForValue().get(cacheKey);
+            if (cached != null) {
+                return objectMapper.readValue(cached,
+                        new com.fasterxml.jackson.core.type.TypeReference<List<Map<String, Object>>>() {});
+            }
+        } catch (Exception e) {
+            log.warn("读取商城分类缓存失败，回退数据库: tenantId={}, err={}", tenantId, e.getMessage());
+        }
+
         List<ErpProductMall> products = erpProductMallMapper.selectList(
                 new LambdaQueryWrapper<ErpProductMall>()
                         .eq(ErpProductMall::getDeleted, 0)
@@ -180,7 +199,7 @@ public class MallProductServiceImpl implements MallProductService {
         // ② 名称回**分类树**取（权威来源），而不是用商品表上的冗余列 —— 见 Mapper 注释：
         //    商品上的 mall_category_name/category 实测为空，直接读会退化成显示裸 id。
         List<Map<String, Object>> cats = erpProductMallMapper.selectCategoryNames(tenantId, ids);
-        return cats.stream()
+        List<Map<String, Object>> result = cats.stream()
                 .sorted(Comparator.comparing(c -> {
                     Object o = c.get("sort_order");
                     return o instanceof Number ? ((Number) o).intValue() : 0;
@@ -196,6 +215,13 @@ public class MallProductServiceImpl implements MallProductService {
                     return cat;
                 })
                 .collect(Collectors.toList());
+        try {
+            stringRedisTemplate.opsForValue().set(cacheKey, objectMapper.writeValueAsString(result),
+                    300, java.util.concurrent.TimeUnit.SECONDS);
+        } catch (Exception e) {
+            log.warn("写入商城分类缓存失败: tenantId={}, err={}", tenantId, e.getMessage());
+        }
+        return result;
     }
 
     @Override

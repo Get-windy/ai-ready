@@ -30,8 +30,14 @@ public interface DmsConfigHistoryMapper extends BaseMapper<DmsConfigHistory> {
                                        @Param("tenantId") Long tenantId,
                                        @Param("limit") int limit);
 
-    /** 取某条历史（含明文列，仅服务端回滚使用） */
+    /**
+     * 取某条历史（含明文列，仅服务端回滚使用）。
+     *
+     * <p>显式带租户条件：本方法 {@code @InterceptorIgnore} 绕过了多租户插件，
+     * 若不写条件，持有配置权限的租户用户可传入他租户 historyId 读取敏感明文并回滚。</p>
+     */
     @InterceptorIgnore(tenantLine = "true")
-    @Select("SELECT * FROM dms_config_history WHERE id = #{id}")
-    DmsConfigHistory selectByIdWithCipher(@Param("id") Long id);
+    @Select("SELECT * FROM dms_config_history WHERE id = #{id} "
+            + "AND (tenant_id = 0 OR tenant_id = #{tenantId})")
+    DmsConfigHistory selectByIdWithCipher(@Param("id") Long id, @Param("tenantId") Long tenantId);
 }

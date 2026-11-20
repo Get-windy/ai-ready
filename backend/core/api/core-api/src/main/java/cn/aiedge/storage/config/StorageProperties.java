@@ -104,9 +104,15 @@ public class StorageProperties {
         private String region;
 
         /**
-         * Endpoint
+         * Endpoint（服务端访问地址，容器内通常是 http://minio:9000）
          */
         private String endpoint;
+
+        /**
+         * 对外可访问的 Endpoint（浏览器直连 / 预签名 URL 使用）。
+         * 留空表示与 endpoint 相同；多实例经后端代理访问时可不配。
+         */
+        private String publicEndpoint;
 
         /**
          * Access Key ID

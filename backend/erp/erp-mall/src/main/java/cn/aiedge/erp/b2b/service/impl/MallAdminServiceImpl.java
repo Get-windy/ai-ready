@@ -65,6 +65,8 @@ import java.util.Set;
 public class MallAdminServiceImpl implements MallAdminService {
 
     private final ShopConfigMapper shopConfigMapper;
+    /** 店铺配置缓存失效（C 端 MallGuestAccess 缓存 10 分钟） */
+    private final cn.aiedge.erp.b2b.support.MallGuestAccess mallGuestAccess;
     /** 「系统顾客 × 租户」关联：本店顾客是谁、审核到哪一步，**唯一事实来源**（§11.3 阶段 1）。 */
     private final ShopUserTenantMapper shopUserTenantMapper;
     private final ShopUserMapper shopUserMapper;
@@ -125,7 +127,8 @@ public class MallAdminServiceImpl implements MallAdminService {
                                 SecurityContext securityContext,
                                 CustomerGradeService customerGradeService,
                                 cn.aiedge.payment.service.RefundService refundService,
-                                PlatformTransactionManager transactionManager) {
+                                PlatformTransactionManager transactionManager,
+                                cn.aiedge.erp.b2b.support.MallGuestAccess mallGuestAccess) {
         this.shopConfigMapper = shopConfigMapper;
         this.shopUserMapper = shopUserMapper;
         this.shopUserTenantMapper = shopUserTenantMapper;
@@ -142,6 +145,7 @@ public class MallAdminServiceImpl implements MallAdminService {
         this.securityContext = securityContext;
         this.customerGradeService = customerGradeService;
         this.refundService = refundService;
+        this.mallGuestAccess = mallGuestAccess;
         this.batchTxTemplate = new TransactionTemplate(transactionManager);
         this.batchTxTemplate.setPropagationBehavior(TransactionDefinition.PROPAGATION_REQUIRES_NEW);
     }
@@ -211,6 +215,8 @@ public class MallAdminServiceImpl implements MallAdminService {
             config.setUpdateTime(LocalDateTime.now());
             shopConfigMapper.updateById(config);
         }
+        // C 端缓存 10 分钟；后台保存后立即失效，避免“改了游客开关却看不到变化”
+        mallGuestAccess.evictShopConfig(tenantId);
     }
 
     /**

@@ -202,8 +202,14 @@ public class ConfigService {
         if (historyId == null) {
             throw new DmsBusinessException("历史记录ID不能为空");
         }
-        DmsConfigHistory history = historyMapper.selectByIdWithCipher(historyId);
+        Long tid = effectiveTenant(tenantId);
+        DmsConfigHistory history = historyMapper.selectByIdWithCipher(historyId, tid);
         if (history == null) {
+            throw new DmsBusinessException("历史记录不存在: " + historyId);
+        }
+        // 双保险：DB 条件已过滤，这里再校验一次，避免 mapper 以后被改成不带条件
+        Long owner = history.getTenantId();
+        if (owner != null && owner != 0L && !owner.equals(tid)) {
             throw new DmsBusinessException("历史记录不存在: " + historyId);
         }
         if (StringUtils.hasText(key) && !key.equals(history.getConfigKey())) {

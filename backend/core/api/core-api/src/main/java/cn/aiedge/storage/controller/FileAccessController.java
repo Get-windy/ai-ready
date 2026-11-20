@@ -4,9 +4,12 @@ import cn.aiedge.base.security.SecurityContext;
 import cn.aiedge.platform.model.StorageConfig;
 import cn.aiedge.platform.service.StorageConfigService;
 import cn.aiedge.storage.config.StorageProperties;
+import cn.aiedge.storage.service.StorageStrategy;
 import cn.dev33.satoken.stp.StpUtil;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.ObjectProvider;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
@@ -15,6 +18,7 @@ import org.springframework.web.bind.annotation.*;
 
 import jakarta.servlet.http.HttpServletRequest;
 import java.io.IOException;
+import java.net.URI;
 import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
@@ -44,6 +48,14 @@ public class FileAccessController {
     private final StorageProperties storageProperties;
     private final SecurityContext securityContext;
     private final StorageConfigService storageConfigService;
+    private final ObjectProvider<StorageStrategy> storageStrategyProvider;
+
+    @Value("${storage.type:local}")
+    private String storageType;
+
+    private boolean isLocalStorage() {
+        return "local".equalsIgnoreCase(storageType == null ? "" : storageType.trim());
+    }
 
     /**
      * 获取存储基础路径（优先从 DB 读取）
@@ -105,6 +117,12 @@ public class FileAccessController {
                 }
             }
 
+            // 3.5 对象存储模式：文件不在本地磁盘，拼本地路径必然 404。
+            //     改为返回对象存储的可访问地址（预签名，默认 15 分钟，不含任何 secret）。
+            if (!isLocalStorage()) {
+                return serveFromObjectStorage(path);
+            }
+
             // 4. 定位文件
             String relativePath = path.substring(tenantDir.length() + 1);
             Long urlTenantId = null;
@@ -147,6 +165,30 @@ public class FileAccessController {
             log.error("文件访问失败: {}", path, e);
             return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).build();
         }
+    }
+
+    /**
+     * 对象存储模式下以 302 跳转到预签名 URL。
+     *
+     * <p>注意：本控制器所在的 {@code cn.aiedge.storage} 包当前不在
+     * {@code AiReadyApplication.scanBasePackages} 中，正常生产流量走的是
+     * {@code cn.aiedge.common.file.FileUploadController}。这里保持同样的“不拼本地路径”语义，
+     * 一旦该模块被装配也不会退化成 404；未装配时明确返回 503，而不是伪装成文件不存在。</p>
+     */
+    private ResponseEntity<byte[]> serveFromObjectStorage(String path) {
+        StorageStrategy strategy = storageStrategyProvider.orderedStream()
+            .filter(s -> !"local".equalsIgnoreCase(s.getType()))
+            .findFirst()
+            .orElse(null);
+        if (strategy == null) {
+            log.error("storage.type={} 但未装配对象存储策略，请确认 cn.aiedge.storage 已纳入组件扫描", storageType);
+            return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE).build();
+        }
+        String url = strategy.getAccessUrl(path, 900);
+        if (url == null) {
+            return ResponseEntity.notFound().build();
+        }
+        return ResponseEntity.status(HttpStatus.FOUND).location(URI.create(url)).<byte[]>build();
     }
 
     /**

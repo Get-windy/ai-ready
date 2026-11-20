@@ -1,0 +1,62 @@
+-- 业务指标报表索引（2026-11-20）
+--
+-- 背景：erp_business_metric 约 235 万行 / 1057 MB（heap 564 MB + 索引 493 MB），
+-- 现有索引只有：
+--   · erp_business_metric_pkey                       (id)
+--   · idx_metric_unique (tenant_id, metric_code, period, stat_time)
+--
+-- 实测统计（devdb，ANALYZE 于 2026-11-20）：
+--   tenant_id  n_distinct = 2      （租户 1 约 120 万行、租户 2104228493089542145 约 114 万行）
+--   metric_type n_distinct = 6     （order 33% / user 26% / inventory 22% / sales 15% / finance / purchase）
+--   period     n_distinct = 1      （当前全部为 'realtime'）
+--   deleted    n_distinct = 1      （当前全部为 0）
+--   stat_time  每租户 43,904 个不同值，平均每个时间点 27.45 行
+--
+-- 因此 period / deleted 单独进索引没有收益（基数=1），不加；metric_type 有价值。
+--
+-- 一、idx_metric_tenant_stat_time (tenant_id, stat_time DESC)
+--   支撑 MonitorBusinessMetricMapper#selectMetricPage（XML BusinessMetricMapper.xml）：
+--     WHERE deleted = 0 AND tenant_id = ?
+--     [AND metric_code = ? AND metric_type = ? AND period = ? AND stat_time BETWEEN ...]
+--     ORDER BY stat_time DESC
+--   默认列表（只带 tenant_id + 分页）是所有过滤都缺省的最坏路径。
+--   基线 EXPLAIN (ANALYZE)：Parallel Seq Scan + top-N Sort，
+--     Execution Time 549.96 ms，Buffers read=69228（约 540 MB）。
+--   该索引让 ORDER BY stat_time DESC LIMIT 20 变成按序索引扫描，只读 20 行。
+--   同时把 selectLatestMetrics 子查询 MAX(stat_time) 从 Parallel Seq Scan（445 ms）
+--   变成一次索引反向扫描，也就是 O(1) 的代价。
+--
+-- 二、idx_metric_tenant_type_stat_time (tenant_id, metric_type, stat_time DESC)
+--   支撑 MonitorBusinessMetricMapper#selectRealTimeMetrics（Mapper 第 60 行 @Select）：
+--     WHERE tenant_id = ? AND metric_type = ? AND period = 'realtime' AND deleted = 0
+--     ORDER BY stat_time DESC LIMIT ?
+--   现有唯一索引没有 metric_type 列，只能用 tenant_id 前缀再做过滤 + 排序。
+--   基线 EXPLAIN (ANALYZE)：Parallel Seq Scan，Execution Time 494.95 ms
+--   （Rows Removed by Filter: 782881/worker）。
+--   该索引同为 selectMetricPage 带 metric_type 过滤时的排序路径。
+--
+-- 不加的索引（避免堆无用索引）：
+--   · (tenant_id, metric_code, stat_time)：selectHistoryMetrics / selectMetricTrend 都显式带
+--     period，现有 idx_metric_unique (tenant_id, metric_code, period, stat_time) 已精确覆盖，
+--     新增只会变成重复写放大的第二个索引。
+--   · 含 deleted 的索引：deleted 当前基数=1（全部为 0），等于给每行多加一个常量键。
+--   · period 相关索引：period 当前基数=1。
+--
+-- ⚠️ 生产执行说明：本文件用普通 CREATE INDEX —— 内部测试阶段可接受，
+--    但它会在建索引期间持有 SHARE 锁，阻塞该表写入。
+--    迁移脚本内不能使用 CREATE INDEX CONCURRENTLY（Flyway 默认在事务中执行迁移，
+--    CONCURRENTLY 不允许在事务块内运行；且失败会留下 INVALID 索引）。
+--    生产大表应改为在业务低峰手动执行（psql 直连，不在事务里）：
+--      CREATE INDEX CONCURRENTLY IF NOT EXISTS idx_metric_tenant_stat_time
+--          ON erp_business_metric (tenant_id, stat_time DESC);
+--      CREATE INDEX CONCURRENTLY IF NOT EXISTS idx_metric_tenant_type_stat_time
+--          ON erp_business_metric (tenant_id, metric_type, stat_time DESC);
+--    并用 pg_index.indisvalid 校验有效后，再标记该迁移为已执行。
+--
+-- 本迁移只建索引，不修改任何数据。
+
+CREATE INDEX IF NOT EXISTS idx_metric_tenant_stat_time
+    ON erp_business_metric (tenant_id, stat_time DESC);
+
+CREATE INDEX IF NOT EXISTS idx_metric_tenant_type_stat_time
+    ON erp_business_metric (tenant_id, metric_type, stat_time DESC);
