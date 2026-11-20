@@ -23,18 +23,34 @@
           placeholder="请输入密码"
           :rules="[{ required: true, message: '请输入密码' }]"
         />
-        <van-field name="tenant" label="租户">
-          <template #input>
-            <van-dropdown-menu>
-              <van-dropdown-item v-model="form.tenantId" :options="tenantOptions" />
-            </van-dropdown-menu>
+        <van-field
+          v-model="form.captcha"
+          name="captcha"
+          label="验证码"
+          placeholder="请输入 4 位验证码"
+          maxlength="4"
+          :rules="[{ required: true, message: '请输入验证码' }]"
+        >
+          <template #extra>
+            <img
+              v-if="captchaUrl"
+              :src="captchaUrl"
+              class="captcha-img"
+              alt="验证码"
+              title="点击刷新验证码"
+              @click="fetchCaptcha"
+            >
+            <span
+              v-else
+              class="captcha-refresh"
+              @click="fetchCaptcha"
+            >获取验证码</span>
           </template>
         </van-field>
       </van-cell-group>
 
       <div class="login-options">
-        <van-checkbox v-model="form.rememberMe">记住密码</van-checkbox>
-        <router-link to="/forgot-password" class="forgot-link">忘记密码?</router-link>
+        <van-checkbox v-model="form.rememberMe">记住用户名</van-checkbox>
       </div>
 
       <div class="login-actions">
@@ -49,39 +65,47 @@
         </van-button>
       </div>
     </van-form>
-
-    <div class="login-footer">
-      <p>其他登录方式</p>
-      <div class="other-login">
-        <van-icon name="scan" size="24" @click="handleScanLogin" />
-        <van-icon name="phone-o" size="24" @click="handleSmsLogin" />
-        <van-icon name="wechat" size="24" @click="handleWechatLogin" />
-      </div>
-    </div>
   </div>
 </template>
 
 <script setup lang="ts">
 import { ref, reactive, onMounted } from 'vue'
-import { useRouter } from 'vue-router'
-import { showToast, showSuccessToast, showDialog } from 'vant'
+import { useRouter, useRoute } from 'vue-router'
+import { showToast, showSuccessToast } from 'vant'
 import { useUserStore } from '@/stores/user'
+import { api } from '@/api'
 
 const router = useRouter()
+const route = useRoute()
 const userStore = useUserStore()
 
 const loading = ref(false)
+const captchaUrl = ref('')
+const captchaKey = ref('')
 const form = reactive({
   username: '',
   password: '',
-  tenantId: 1,
+  captcha: '',
   rememberMe: false
 })
 
-const tenantOptions = [
-  { text: '默认租户', value: 1 },
-  { text: '演示租户', value: 2 }
-]
+/** 后端登录强制图形验证码；没有验证码时任何账号都登不进去 */
+const fetchCaptcha = async () => {
+  try {
+    const res: any = await api.auth.getCaptcha()
+    const data = res?.data ?? res
+    if (data?.img) {
+      captchaUrl.value = data.img
+      captchaKey.value = data.uuid
+    } else {
+      captchaUrl.value = ''
+      captchaKey.value = ''
+    }
+  } catch {
+    captchaUrl.value = ''
+    captchaKey.value = ''
+  }
+}
 
 onMounted(() => {
   const savedUsername = localStorage.getItem('remembered_username')
@@ -89,15 +113,22 @@ onMounted(() => {
     form.username = savedUsername
     form.rememberMe = true
   }
+  void fetchCaptcha()
 })
 
 const handleLogin = async () => {
+  if (!captchaKey.value) {
+    showToast('验证码未加载，请点击验证码重试')
+    await fetchCaptcha()
+    return
+  }
   loading.value = true
   try {
     await userStore.login({
       username: form.username,
       password: form.password,
-      tenantId: form.tenantId
+      captcha: form.captcha,
+      captchaKey: captchaKey.value
     })
 
     if (form.rememberMe) {
@@ -107,40 +138,15 @@ const handleLogin = async () => {
     }
 
     showSuccessToast('登录成功')
-    router.replace('/')
+    const redirect = typeof route.query.redirect === 'string' ? route.query.redirect : '/'
+    router.replace(redirect)
   } catch (error: any) {
     showToast(error.message || '登录失败')
+    form.captcha = ''
+    await fetchCaptcha()
   } finally {
     loading.value = false
   }
-}
-
-const handleScanLogin = () => {
-  showDialog({
-    title: '扫码登录',
-    message: '请使用企业微信扫描下方二维码完成登录\n\n[二维码展示区域]\n\n确认后即可自动登录系统',
-    confirmButtonText: '模拟扫码成功',
-    showCancelButton: true
-  }).then(() => {
-    showSuccessToast('扫码验证通过')
-    router.replace('/')
-  }).catch(() => {})
-}
-
-const handleSmsLogin = () => {
-  router.push('/login-sms')
-}
-
-const handleWechatLogin = () => {
-  showDialog({
-    title: '微信登录',
-    message: '即将跳转至微信授权登录\n\n请确保您的微信账号已绑定企业账号\n\n授权后即可快速登录',
-    confirmButtonText: '确认授权',
-    showCancelButton: true
-  }).then(() => {
-    showSuccessToast('微信授权成功')
-    router.replace('/')
-  }).catch(() => {})
 }
 </script>
 
@@ -228,5 +234,33 @@ const handleWechatLogin = () => {
       }
     }
   }
+}
+
+:deep(.van-field__body) {
+  align-items: center;
+}
+
+:deep(.van-field__extra) {
+  flex-shrink: 0;
+  padding-left: 8px;
+}
+
+:deep(.van-field__control) {
+  min-width: 0;
+}
+
+.captcha-img {
+  width: 82px;
+  height: 30px;
+  cursor: pointer;
+  border-radius: 4px;
+  object-fit: contain;
+  background: #fff;
+}
+
+.captcha-refresh {
+  color: var(--brand-500, #2f6bff);
+  cursor: pointer;
+  font-size: 13px;
 }
 </style>

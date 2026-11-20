@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { ref, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
-import { Form, Field, Button, Checkbox, Dialog, showLoadingToast, closeToast, showToast } from 'vant'
+import { Form, Field, Button, Checkbox, showDialog, showLoadingToast, closeToast, showToast } from 'vant'
 import { useUserStore } from '@/stores/user'
 import { authApi } from '@/api/auth'
 
@@ -15,7 +15,6 @@ const userStore = useUserStore()
  * 司机就是租户内的员工，与管理端共用 Sa-Token 会话，不另立账号体系。
  */
 const form = ref({
-  tenantName: '',
   username: '',
   password: '',
   captcha: '',
@@ -41,24 +40,20 @@ const refreshCaptcha = async () => {
 onMounted(refreshCaptcha)
 
 const handleLogin = async () => {
-  if (!form.value.tenantName) {
-    Dialog.alert({ message: '请输入租户名称' })
-    return
-  }
   if (!form.value.username) {
-    Dialog.alert({ message: '请输入账号' })
+    showToast('请输入账号')
     return
   }
   if (!form.value.password) {
-    Dialog.alert({ message: '请输入密码' })
+    showToast('请输入密码')
     return
   }
   if (!form.value.captcha) {
-    Dialog.alert({ message: '请输入验证码' })
+    showToast('请输入验证码')
     return
   }
   if (!form.value.agree) {
-    Dialog.alert({ message: '请同意用户协议' })
+    showToast('请同意用户协议')
     return
   }
 
@@ -69,7 +64,6 @@ const handleLogin = async () => {
     const res: any = await authApi.login({
       username: form.value.username,
       password: form.value.password,
-      tenantName: form.value.tenantName,
       captcha: form.value.captcha,
       captchaKey: captchaKey.value
     })
@@ -89,16 +83,29 @@ const handleLogin = async () => {
       rider = me?.data
     } catch (e: any) {
       const msg: string = e?.response?.data?.message || e?.message || ''
+      // 后端约定：当前登录人没有关联配送员档案时返回 404 + 明确文案。
+      // 这是业务前置条件，不是网络错误，必须单独提示而不是落到「登录失败」。
+      if (
+        e?.response?.status === 404 ||
+        msg.includes('配送员档案') ||
+        msg.includes('关联配送员')
+      ) {
+        userStore.logout()
+        showDialog({
+          message: '该账号尚未绑定配送员档案。\n请联系管理员在《配送员管理》中绑定后再登录。'
+        })
+        return
+      }
       if (msg.includes('模块未开通')) {
         userStore.logout()
-        Dialog.alert({
+        showDialog({
           message: '贵司尚未开通「配送」模块，司机端暂不可用。\n请平台管理员为该租户开通后重试。'
         })
         return
       }
       if (e?.response?.status === 403 || msg.includes('权限')) {
         userStore.logout()
-        Dialog.alert({
+        showDialog({
           message: '当前账号没有配送相关权限。\n请联系租户管理员在「角色权限」中授予配送权限后重试。'
         })
         return
@@ -107,7 +114,7 @@ const handleLogin = async () => {
     }
     if (!rider || !rider.id) {
       userStore.logout()
-      Dialog.alert({ message: '该账号未绑定配送员档案，请联系管理员在《配送员管理》绑定后重试' })
+      showDialog({ message: '该账号未绑定配送员档案，请联系管理员在《配送员管理》绑定后重试' })
       return
     }
     userStore.setUser({
@@ -140,13 +147,6 @@ const handleLogin = async () => {
     
     <div class="login-form">
       <Form @submit="handleLogin">
-        <Field
-          v-model="form.tenantName"
-          label="租户"
-          placeholder="请输入租户名称（同管理端）"
-          :rules="[{ required: true, message: '请输入租户名称' }]"
-        />
-
         <Field
           v-model="form.username"
           label="账号"

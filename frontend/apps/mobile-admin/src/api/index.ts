@@ -33,8 +33,14 @@ request.interceptors.response.use(
   (response) => response.data,
   (error) => {
     if (error.response?.status === 401) {
+      // 401 只清本地会话，**不要**再调 /auth/logout：
+      // 未登录时该端点本身会 403，会形成「401 → logout → 403」的连锁报错。
       const userStore = useUserStore()
-      userStore.logout()
+      userStore.clearSession()
+      if (!window.location.pathname.startsWith('/login')) {
+        const redirect = window.location.pathname + window.location.search
+        window.location.replace(`/login?redirect=${encodeURIComponent(redirect)}`)
+      }
     }
     return Promise.reject(error)
   }
@@ -55,15 +61,29 @@ function notImplemented(name: string): never {
  */
 export const unwrap = (r: any) => (r && r.data !== undefined ? r.data : r)
 
+/** 分页载荷：兼容 `{records}` / 裸数组 / 信封 */
+export const pageRecords = (r: any): any[] => {
+  const d = unwrap(r)
+  if (Array.isArray(d)) return d
+  return Array.isArray(d?.records) ? d.records : []
+}
+
+export const pageTotal = (r: any): number => {
+  const d = unwrap(r)
+  return Number(d?.total ?? pageRecords(r).length) || 0
+}
+
 export const api = {
   auth: {
     /**
      * 后端 AuthController:178 `POST /api/auth/login`。
-     * ⚠️ 该端点强制校验图形验证码（AuthController:187，缺 captcha/captchaKey 直接 401），
-     *    移动端登录页目前没有验证码输入项 → 仅改路径仍无法登录，需前端补「获取验证码」流程。
+     * 该端点强制校验图形验证码（AuthController:187，缺 captcha/captchaKey 直接 401），
+     * 移动端登录页已补「获取验证码」流程。
      */
     login: (data: { username: string; password: string; captcha?: string; captchaKey?: string }) =>
       request.post('/auth/login', data),
+    /** AuthController `GET /api/auth/captcha` → { img, uuid } */
+    getCaptcha: () => request.get('/auth/captcha'),
     /** AuthController:475 `POST /api/auth/logout` */
     logout: () => request.post('/auth/logout'),
     /** AuthController:503 `POST /api/auth/refresh`（原 `/auth/refresh-token` 后端不存在） */
@@ -89,6 +109,18 @@ export const api = {
     getMyApprovals: (params?: any) => request.get('/workflow/my-applications', { params }),
     /** WorkflowController:322 `GET /api/workflow/approved`（我的已办） */
     getHistory: (params?: any) => request.get('/workflow/approved', { params })
+  },
+
+  /**
+   * ERP 客户档案（外链同步平台落地的 biz_party，当前库有 3496 个客户）。
+   * ⚠️ `/crm/customer/page` 读的是 crm_customer，同步平台并不写这张表 ⇒ 移动端客户页
+   *    必须改读这里，否则永远显示“没有符合条件的客户”。
+   * MdCustomerController:154 `GET /api/erp/md/customer/page`（partnerType=customer）
+   * MdCustomerController:440 `GET /api/erp/md/customer/{id}`
+   */
+  mdCustomer: {
+    page: (params?: any) => request.get('/erp/md/customer/page', { params }),
+    detail: (id: string) => request.get(`/erp/md/customer/${id}`)
   },
 
   customer: {

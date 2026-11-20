@@ -1,60 +1,60 @@
 <template>
   <div class="customer-detail-page">
-    <van-nav-bar
-      title="客户详情"
-      left-arrow
-      @click-left="goBack"
-    />
+    <van-nav-bar title="客户详情" left-arrow @click-left="goBack" />
 
-    <van-empty v-if="!loading && !customerDetail" description="客户不存在或无权查看" />
+    <van-loading v-if="loading && !customerDetail" class="loading-box" vertical>加载中...</van-loading>
 
-    <div class="detail-content" v-if="customerDetail">
+    <van-empty v-else-if="!customerDetail" description="客户不存在或无权查看" />
+
+    <div v-else class="detail-content">
       <div class="customer-header">
-        <van-image
-          round
-          width="64"
-          height="64"
-          :src="customerDetail.avatar || defaultAvatar"
-        />
         <div class="customer-basic">
           <div class="customer-name">{{ customerDetail.name }}</div>
-          <van-tag v-if="customerDetail.level" :type="getLevelType(customerDetail.level)">
-            {{ customerDetail.levelLabel }}
-          </van-tag>
+          <div class="tags">
+            <van-tag v-if="customerDetail.gradeName" type="warning">{{ customerDetail.gradeName }}</van-tag>
+            <van-tag :type="customerDetail.statusLabel === '停用' ? 'default' : 'success'">
+              {{ customerDetail.statusLabel }}
+            </van-tag>
+          </div>
+          <p class="code">客户编码：{{ customerDetail.code }}</p>
         </div>
-        <div class="customer-actions">
-          <van-icon v-if="customerDetail.phone !== '—'" name="phone-o" size="24" @click="callCustomer" />
-        </div>
+        <van-icon
+          v-if="customerDetail.phone !== '—'"
+          name="phone-o"
+          size="24"
+          color="#2f6bff"
+          @click="callCustomer"
+        />
       </div>
 
       <van-cell-group inset title="基本信息">
         <van-cell title="客户名称" :value="customerDetail.name" />
-        <van-cell title="客户编号" :value="customerDetail.code" />
-        <van-cell title="客户等级" :value="customerDetail.levelLabel" />
-        <van-cell title="客户状态" :value="customerDetail.statusLabel" />
-        <van-cell title="客户类型" :value="customerDetail.typeLabel" />
+        <van-cell title="客户编码" :value="customerDetail.code" />
+        <van-cell title="所属分类" :value="customerDetail.categoryName" />
+        <van-cell title="客户等级" :value="customerDetail.gradeName" />
+        <van-cell title="负责人" :value="customerDetail.handlerName" />
       </van-cell-group>
 
       <van-cell-group inset title="联系信息">
         <van-cell title="联系人" :value="customerDetail.contact" />
         <van-cell title="联系电话" :value="customerDetail.phone" is-link @click="callCustomer" />
         <van-cell title="电子邮箱" :value="customerDetail.email" />
-        <van-cell title="公司地址" :value="customerDetail.address" is-link @click="openMap" />
+        <van-cell title="公司地址" :value="customerDetail.address" />
       </van-cell-group>
 
-      <van-cell-group inset title="业务统计">
+      <van-cell-group inset title="业务数据">
         <van-grid :column-num="3" :border="false">
           <van-grid-item>
-            <div class="stat-value">{{ customerDetail.orderCount }}</div>
-            <div class="stat-label">订单数</div>
+            <div class="stat-value debt">{{ customerDetail.debt }}</div>
+            <div class="stat-label">当前欠款</div>
           </van-grid-item>
           <van-grid-item>
-            <div class="stat-value">{{ customerDetail.totalAmount }}</div>
-            <div class="stat-label">总金额</div>
+            <div class="stat-value">{{ customerDetail.creditLimit }}</div>
+            <div class="stat-label">信用额度</div>
           </van-grid-item>
           <van-grid-item>
-            <div class="stat-value">{{ customerDetail.potentialAmount }}</div>
-            <div class="stat-label">意向金额</div>
+            <div class="stat-value">{{ customerDetail.availableCredit }}</div>
+            <div class="stat-label">可用信用</div>
           </van-grid-item>
         </van-grid>
       </van-cell-group>
@@ -64,176 +64,123 @@
           v-for="order in recentOrders"
           :key="order.id"
           :title="order.orderNo"
-          :label="order.orderDate"
+          :label="`${order.orderDate} · ${order.statusName}`"
           is-link
           @click="goOrderDetail(order)"
         >
           <template #value>
-            <div class="order-info">
-              <div class="order-amount">{{ order.amount }}</div>
-              <van-tag>{{ order.statusName }}</van-tag>
-            </div>
+            <div class="order-amount">{{ order.amount }}</div>
           </template>
         </van-cell>
         <van-cell v-if="!recentOrders.length" title="暂无订单" />
       </van-cell-group>
-
-      <van-cell-group inset title="跟进记录">
-        <van-cell
-          v-for="record in followRecords"
-          :key="record.id"
-          :title="record.content"
-          :label="record.createTime"
-        >
-          <template #icon>
-            <van-icon name="clock-o" class="record-icon" />
-          </template>
-        </van-cell>
-        <van-cell v-if="!followRecords.length" title="暂无跟进记录" />
-      </van-cell-group>
     </div>
 
     <van-action-bar v-if="customerDetail">
-      <van-action-bar-button type="primary" text="添加跟进" icon="edit" @click="addFollow" />
+      <van-action-bar-button
+        type="primary"
+        :text="customerDetail.phone === '—' ? '暂无电话' : '拨打电话'"
+        icon="phone-o"
+        :disabled="customerDetail.phone === '—'"
+        @click="callCustomer"
+      />
+      <van-action-bar-button type="warning" text="订单记录" icon="orders-o" @click="router.push('/order')" />
     </van-action-bar>
   </div>
 </template>
 
 <script setup lang="ts">
-import { ref, onMounted } from 'vue'
+import { onMounted, ref } from 'vue'
 import { useRouter, useRoute } from 'vue-router'
-import { showToast, showDialog } from 'vant'
-import { api, unwrap } from '@/api'
+import { showToast } from 'vant'
+import { api, pageRecords, unwrap } from '@/api'
 
 const router = useRouter()
 const route = useRoute()
 
-const defaultAvatar = 'https://fastly.jsdelivr.net/npm/@vant/assets/cat.jpeg'
 const customerDetail = ref<any>(null)
 const recentOrders = ref<any[]>([])
-const followRecords = ref<any[]>([])
 const loading = ref(false)
 
 /**
- * 2026-10-02 T5 接线：本页原先 `loadDetail()` 里是**一整坨写死的假客户**
- * （北京科技有限公司 / 张三 / ¥258万 / 三条假订单 / 三条假跟进），
- * 且带了三条**死路由**（`/customer/:id/edit`、`/order/add`、`/customer/:id/follow` 都与
- * `router/index.ts` 对不上）与一个**假发送成功**的消息弹窗。现全部按真实端点重写：
- *   · 客户主体 → `GET /api/crm/customer/{id}`
- *   · 最近订单 → `GET /api/crm/customer/{id}/orders`
- *   · 跟进记录 → `GET /api/crm/customer/{id}/follows`
- * 值域与客户列表页同源（pc-admin `views/crm/customer/index.vue`）。
+ * 2026-11-20：客户主数据改接 ERP 客户档案（biz_party）。
+ * 外链同步平台写的是 biz_party，`/crm/customer/{id}` 与 `/crm/customer/{id}/orders`
+ * 在同步数据下取不到记录，因此本页改为：
+ *   · 客户主体 → `GET /api/erp/md/customer/{id}`
+ *   · 最近订单 → `GET /api/erp/sale/order/page?customerId=`
+ * 跟进记录（crm_customer_follow_up）当前无同步数据，且 CRM 客户 ID 与 ERP 客户 ID 不同域，
+ * 故本页不再提供“添加跟进”，避免把 ERP 客户 ID 写进 CRM 跟进表产生孤儿记录。
  */
 
 const dash = (v: any) => (v === null || v === undefined || v === '' ? '—' : String(v))
 
 const formatMoney = (v: any) => {
-  if (v === null || v === undefined || v === '') return '—'
   const n = Number(v)
-  return Number.isFinite(n) ? `¥${n.toLocaleString()}` : '—'
+  return Number.isFinite(n)
+    ? `¥${n.toLocaleString('zh-CN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
+    : '¥0.00'
 }
-
-const LEVEL_LABEL: Record<number, string> = { 1: 'VIP客户', 2: '重要客户', 3: '普通客户', 4: '潜在客户' }
-const TYPE_LABEL: Record<number, string> = { 1: '经销商', 2: '零售商', 3: '餐饮店', 4: '其他' }
 
 const loadDetail = async () => {
   const id = String(route.params.id)
   loading.value = true
   try {
-    const c: any = unwrap(await api.customer.getDetail(id))
+    const res = await api.mdCustomer.detail(id)
+    const c: any = unwrap(res)
+    if (!c) {
+      customerDetail.value = null
+      return
+    }
     customerDetail.value = {
-      id: c.id,
-      name: dash(c.customerName),
-      code: dash(c.customerCode),
-      level: c.customerLevel ?? null,
-      levelLabel: c.customerLevelDesc || LEVEL_LABEL[c.customerLevel as number] || '—',
-      statusLabel: c.statusDesc || (c.status === 1 ? '正常' : '停用'),
-      typeLabel: TYPE_LABEL[c.customerType as number] || '—',
-      contact: dash(c.businessContact),
-      phone: dash(c.phone),
+      id: String(c.id ?? ''),
+      name: dash(c.partnerName),
+      code: dash(c.partnerCode),
+      categoryName: dash(c.categoryName),
+      gradeName: dash(c.gradeName),
+      handlerName: dash(c.defaultHandlerName),
+      contact: dash(c.contactPerson),
+      phone: dash(c.phone || c.contactPhone),
       email: dash(c.email),
       address: dash(c.address),
-      avatar: '',
-      orderCount: c.tradeCount ?? 0,
-      totalAmount: formatMoney(c.tradeAmount),
-      potentialAmount: formatMoney(c.potentialAmount)
+      statusLabel: c.statusDesc || '正常',
+      debt: formatMoney(c.currentDebt),
+      creditLimit: formatMoney(c.creditLimit),
+      availableCredit: formatMoney(c.availableCredit)
     }
-  } catch (e) {
+  } catch (e: any) {
     console.warn('[移动端客户详情] 加载失败', e)
+    showToast(e?.response?.data?.message || '客户加载失败')
     customerDetail.value = null
   } finally {
     loading.value = false
   }
 
-  // 订单与跟进各自独立 try/catch：一块挂了不该让整页变成"客户不存在"
   try {
-    const orders: any = unwrap(await api.customer.getOrders(id))
-    recentOrders.value = (Array.isArray(orders) ? orders : []).slice(0, 5).map((o: any) => ({
-      id: o.id,
+    const res = await api.order.getList({ customerId: id, pageNum: 1, pageSize: 5 })
+    recentOrders.value = pageRecords(res).map((o: any) => ({
+      id: String(o.id ?? ''),
       orderNo: dash(o.orderNo),
-      orderDate: dash(o.orderDate || o.createTime),
-      amount: formatMoney(o.billAmount ?? o.totalAmount ?? o.amount),
-      statusName: dash(o.statusName || o.status)
+      orderDate: dash(o.orderDate),
+      statusName: dash(o.statusName),
+      amount: formatMoney(o.billAmount ?? o.totalAmount ?? o.amount)
     }))
   } catch (e) {
     console.warn('[移动端客户详情] 订单加载失败', e)
     recentOrders.value = []
   }
-
-  try {
-    const follows: any = unwrap(await api.customer.getFollowUps(id))
-    followRecords.value = (Array.isArray(follows) ? follows : []).slice(0, 10).map((f: any) => ({
-      id: f.id,
-      content: dash(f.content),
-      createTime: dash(f.createTime || f.createdAt || f.followUpTime)
-    }))
-  } catch (e) {
-    console.warn('[移动端客户详情] 跟进记录加载失败', e)
-    followRecords.value = []
-  }
 }
 
 onMounted(loadDetail)
-
-type TagType = 'primary' | 'success' | 'danger' | 'warning' | 'default'
-
-const getLevelType = (level: number): TagType => {
-  const types: Record<number, TagType> = { 1: 'danger', 2: 'warning', 3: 'primary', 4: 'default' }
-  return types[level] || 'default'
-}
 
 const goBack = () => router.back()
 
 const callCustomer = () => {
   const phone = customerDetail.value?.phone
-  if (!phone || phone === '—') return
-  window.location.href = `tel:${phone}`
-}
-
-const openMap = () => {
-  const address = customerDetail.value?.address
-  if (!address || address === '—') {
-    showToast('该客户没有地址')
-    return
-  }
-  showDialog({
-    title: '地址',
-    message: address,
-    confirmButtonText: '打开地图',
-    showCancelButton: true
-  }).then(() => {
-    // 用关键词检索而不是 marker：`position=` 为空时 marker 链接是坏的（原先就写坏在这里）
-    window.open(`https://uri.amap.com/search?keyword=${encodeURIComponent(address)}`, '_blank')
-  }).catch(() => {})
+  if (phone && phone !== '—') window.location.href = `tel:${phone}`
 }
 
 const goOrderDetail = (order: any) => {
   router.push(`/order/${order.id}`)
-}
-
-const addFollow = () => {
-  // 路由真身是 `/customer/:id/follow-up`（原先写 `/follow` 是死链）
-  router.push(`/customer/${customerDetail.value.id}/follow-up`)
 }
 </script>
 
@@ -241,30 +188,44 @@ const addFollow = () => {
 .customer-detail-page {
   min-height: 100vh;
   background: var(--surface-sunken, #f5f7fb);
-  padding-bottom: 60px;
+  padding-bottom: calc(72px + env(safe-area-inset-bottom, 0px));
+}
+
+.loading-box {
+  padding: 80px 0;
+  text-align: center;
 }
 
 .customer-header {
   display: flex;
-  align-items: center;
-  padding: 20px;
-  background: linear-gradient(135deg, var(--brand-500, #2f6bff) 0%, var(--brand-600, #1f55e0) 100%);
-  color: #fff;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  background: #fff;
+  padding: 18px 16px;
+  margin-bottom: 12px;
 
   .customer-basic {
     flex: 1;
-    margin-left: 16px;
-
-    .customer-name {
-      font-size: 18px;
-      font-weight: 500;
-      margin-bottom: 8px;
-    }
+    min-width: 0;
   }
 
-  .customer-actions {
+  .customer-name {
+    font-size: 20px;
+    font-weight: 600;
+    color: var(--text-1, #0f172a);
+  }
+
+  .tags {
     display: flex;
-    gap: 16px;
+    gap: 6px;
+    margin-top: 8px;
+  }
+
+  .code {
+    margin: 8px 0 0;
+    font-size: 13px;
+    color: var(--text-3, #64748b);
   }
 }
 
@@ -272,27 +233,20 @@ const addFollow = () => {
   font-size: 16px;
   font-weight: 600;
   color: var(--text-1, #0f172a);
-}
 
-.stat-label {
-  font-size: 12px;
-  color: var(--text-3, #64748b);
-  margin-top: 4px;
-}
-
-.order-info {
-  text-align: right;
-
-  .order-amount {
-    font-size: 14px;
-    font-weight: 500;
-    color: var(--text-1, #0f172a);
-    margin-bottom: 4px;
+  &.debt {
+    color: #ee0a24;
   }
 }
 
-.record-icon {
-  margin-right: 8px;
-  color: var(--brand-500, #2f6bff);
+.stat-label {
+  margin-top: 2px;
+  font-size: 12px;
+  color: var(--text-3, #64748b);
+}
+
+.order-amount {
+  font-weight: 600;
+  color: #ee0a24;
 }
 </style>

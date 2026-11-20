@@ -1,0 +1,30 @@
+{
+  "name": "mobile-sales",
+  "version": "0.3.102",
+  "description": "移动业务端 - 销售/业务人员的客户、拜访、商机、报价与订单",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "node build.mjs",
+    "preview": "vite preview",
+    "build:raw": "vite build"
+  },
+  "dependencies": {
+    "vue": "^3.4.0",
+    "vue-router": "^4.2.0",
+    "pinia": "^2.1.0",
+    "vant": "^4.8.0",
+    "axios": "^1.6.0",
+    "dayjs": "^1.11.0"
+  },
+  "devDependencies": {
+    "@types/node": "^20.10.0",
+    "@vant/auto-import-resolver": "^1.2.0",
+    "@vitejs/plugin-vue": "^5.0.0",
+    "sass-embedded": "^1.99.0",
+    "typescript": "^5.3.0",
+    "unplugin-vue-components": "^0.26.0",
+    "vite": "^5.0.0",
+    "vue-tsc": "^2.0.0"
+  }
+}

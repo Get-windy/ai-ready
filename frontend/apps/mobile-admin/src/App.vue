@@ -1,5 +1,10 @@
 <script setup lang="ts">
+import { computed } from 'vue'
+import { useRoute } from 'vue-router'
 import TabBar from '@/components/layout/TabBar.vue'
+
+const route = useRoute()
+const showTabBar = computed(() => route.meta.showTabBar === true)
 
 const tabBarItems = [
   { key: 'home', icon: 'wap-home-o', text: '首页', path: '/' },
@@ -11,13 +16,16 @@ const tabBarItems = [
 </script>
 
 <template>
-  <div class="mobile-admin-app">
+  <div
+    class="mobile-admin-app"
+    :class="{ 'has-tabbar': showTabBar }"
+  >
     <router-view v-slot="{ Component }">
       <keep-alive>
         <component :is="Component" />
       </keep-alive>
     </router-view>
-    <TabBar :items="tabBarItems" />
+    <TabBar v-if="showTabBar" :items="tabBarItems" />
   </div>
 </template>
 
@@ -26,6 +34,9 @@ const tabBarItems = [
   min-height: 100vh;
   min-height: 100dvh;
   background-color: var(--surface-sunken, #f5f7fb);
+}
+
+.mobile-admin-app.has-tabbar {
   padding-bottom: calc(var(--van-tabbar-height, 54px) + env(safe-area-inset-bottom, 0px));
 }
 </style>

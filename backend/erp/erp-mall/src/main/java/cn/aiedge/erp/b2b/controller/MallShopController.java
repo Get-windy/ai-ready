@@ -9,7 +9,10 @@ import io.swagger.v3.oas.annotations.tags.Tag;
 import lombok.RequiredArgsConstructor;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
+
+import java.util.Map;
 
 /**
  * 商城 C 端「店铺」接口。
@@ -43,5 +46,13 @@ public class MallShopController {
     @GetMapping("/config")
     public ApiResponse<ShopConfigVO> config() {
         return ApiResponse.success(mallShopService.currentShopConfig());
+    }
+
+    @Operation(
+            summary = "按店铺编码解析店铺",
+            description = "游客入口页/分享链接使用：code 可传租户 id、租户编码（如 HZJDYPSH）或商城域名")
+    @GetMapping("/resolve")
+    public ApiResponse<Map<String, Object>> resolve(@RequestParam String code) {
+        return ApiResponse.success(mallShopService.resolveShop(code));
     }
 }

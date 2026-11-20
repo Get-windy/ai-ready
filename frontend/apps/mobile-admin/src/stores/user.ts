@@ -61,11 +61,15 @@ export const useUserStore = defineStore('user', () => {
   }
 
   const logout = async () => {
-    try {
-      await api.auth.logout()
-    } finally {
-      clearSession()
+    // 没有 token 时调 /auth/logout 会得到 403（未登录），只清本地即可
+    if (token.value) {
+      try {
+        await api.auth.logout()
+      } catch {
+        // 服务端会话可能已失效；本地仍然要清干净
+      }
     }
+    clearSession()
   }
 
   const clearSession = () => {
@@ -113,11 +117,11 @@ export const useUserStore = defineStore('user', () => {
 
   const init = () => {
     const savedToken = localStorage.getItem('token')
-    if (savedToken) {
-      token.value = savedToken
-      fetchUserInfo()
-      fetchDashboardData()
-    }
+    if (!savedToken) return
+    token.value = savedToken
+    // 401 由响应拦截器统一清会话并跳登录；这里只兜住 Promise，避免未处理拒绝
+    fetchUserInfo().catch(() => undefined)
+    fetchDashboardData().catch(() => undefined)
   }
 
   return {
@@ -129,6 +133,7 @@ export const useUserStore = defineStore('user', () => {
     customerCount,
     login,
     logout,
+    clearSession,
     fetchUserInfo,
     fetchDashboardData,
     hasPermission,

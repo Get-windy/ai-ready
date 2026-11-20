@@ -1,0 +1,235 @@
+<template>
+  <div class="login-page">
+    <div class="login-header">
+      <img src="@/assets/logo.png" alt="Logo" class="logo">
+      <h1 class="title">企智连·AI-Ready</h1>
+      <p class="subtitle">移动业务端 · 销售与业务人员</p>
+    </div>
+
+    <van-form class="login-form" @submit="handleLogin">
+      <van-cell-group inset>
+        <van-field
+          v-model="form.username"
+          name="username"
+          label="用户名"
+          placeholder="请输入用户名"
+          :rules="[{ required: true, message: '请输入用户名' }]"
+        />
+        <van-field
+          v-model="form.password"
+          type="password"
+          name="password"
+          label="密码"
+          placeholder="请输入密码"
+          :rules="[{ required: true, message: '请输入密码' }]"
+        />
+        <van-field
+          v-model="form.captcha"
+          name="captcha"
+          label="验证码"
+          placeholder="请输入 4 位验证码"
+          maxlength="4"
+          :rules="[{ required: true, message: '请输入验证码' }]"
+        >
+          <template #extra>
+            <img
+              v-if="captchaUrl"
+              :src="captchaUrl"
+              class="captcha-img"
+              alt="验证码"
+              title="点击刷新验证码"
+              @click="fetchCaptcha"
+            >
+            <span v-else class="captcha-refresh" @click="fetchCaptcha">获取验证码</span>
+          </template>
+        </van-field>
+      </van-cell-group>
+
+      <div class="login-options">
+        <van-checkbox v-model="form.rememberMe">记住用户名</van-checkbox>
+      </div>
+
+      <div class="login-actions">
+        <van-button
+          round
+          block
+          type="primary"
+          native-type="submit"
+          :loading="loading"
+        >
+          登录
+        </van-button>
+      </div>
+    </van-form>
+
+    <p class="login-tip">客户、拜访、商机、报价与订单，一站式移动办公</p>
+  </div>
+</template>
+
+<script setup lang="ts">
+import { ref, reactive, onMounted } from 'vue'
+import { useRouter, useRoute } from 'vue-router'
+import { showToast, showSuccessToast } from 'vant'
+import { useUserStore } from '@/stores/user'
+import { api, unwrap } from '@/api'
+
+const router = useRouter()
+const route = useRoute()
+const userStore = useUserStore()
+
+const loading = ref(false)
+const captchaUrl = ref('')
+const captchaKey = ref('')
+const form = reactive({
+  username: '',
+  password: '',
+  captcha: '',
+  rememberMe: false
+})
+
+const fetchCaptcha = async () => {
+  try {
+    const res: any = await api.auth.getCaptcha()
+    const data = unwrap(res)
+    if (data?.img) {
+      captchaUrl.value = data.img
+      captchaKey.value = data.uuid
+    } else {
+      captchaUrl.value = ''
+      captchaKey.value = ''
+    }
+  } catch {
+    captchaUrl.value = ''
+    captchaKey.value = ''
+  }
+}
+
+onMounted(() => {
+  const savedUsername = localStorage.getItem('remembered_username')
+  if (savedUsername) {
+    form.username = savedUsername
+    form.rememberMe = true
+  }
+  void fetchCaptcha()
+})
+
+const handleLogin = async () => {
+  if (!captchaKey.value) {
+    showToast('验证码未加载，请点击验证码重试')
+    await fetchCaptcha()
+    return
+  }
+  loading.value = true
+  try {
+    await userStore.login({
+      username: form.username,
+      password: form.password,
+      captcha: form.captcha,
+      captchaKey: captchaKey.value
+    })
+
+    if (form.rememberMe) {
+      localStorage.setItem('remembered_username', form.username)
+    } else {
+      localStorage.removeItem('remembered_username')
+    }
+
+    showSuccessToast('登录成功')
+    const redirect = typeof route.query.redirect === 'string' ? route.query.redirect : '/'
+    router.replace(redirect)
+  } catch (error: any) {
+    showToast(error.message || '登录失败')
+    form.captcha = ''
+    await fetchCaptcha()
+  } finally {
+    loading.value = false
+  }
+}
+</script>
+
+<style scoped lang="scss">
+.login-page {
+  min-height: 100vh;
+  min-height: 100dvh;
+  background:
+    radial-gradient(620px 480px at 8% 4%, rgba(47, 107, 255, 0.30), transparent 62%),
+    radial-gradient(560px 420px at 92% 12%, rgba(109, 94, 248, 0.26), transparent 58%),
+    radial-gradient(520px 420px at 78% 98%, rgba(20, 184, 166, 0.20), transparent 62%),
+    linear-gradient(160deg, #0b1220 0%, #101b33 55%, #0b1220 100%);
+  padding: calc(48px + var(--safe-area-top, 0px)) 20px 20px;
+}
+
+.login-header {
+  text-align: center;
+  margin-bottom: 36px;
+
+  .logo {
+    width: 80px;
+    height: 80px;
+    margin: 0 auto 16px;
+  }
+
+  .title {
+    color: #fff;
+    font-size: 24px;
+    margin: 0 0 8px;
+  }
+
+  .subtitle {
+    color: rgba(255, 255, 255, 0.8);
+    font-size: 14px;
+    margin: 0;
+  }
+}
+
+.login-form {
+  background: var(--surface, #fff);
+  border: 1px solid var(--border-subtle, #eef2f7);
+  border-radius: var(--radius-xl, 18px);
+  padding: 22px 20px;
+  box-shadow: var(--shadow-float, 0 20px 48px rgba(15, 23, 42, 0.16));
+}
+
+.login-options {
+  padding: 16px 16px 0;
+}
+
+.login-actions {
+  padding: 24px 16px 8px;
+}
+
+.login-tip {
+  text-align: center;
+  margin-top: 28px;
+  font-size: 13px;
+  color: rgba(255, 255, 255, 0.7);
+}
+
+:deep(.van-field__body) {
+  align-items: center;
+}
+
+:deep(.van-field__extra) {
+  flex-shrink: 0;
+  padding-left: 8px;
+}
+
+:deep(.van-field__control) {
+  min-width: 0;
+}
+
+.captcha-img {
+  width: 82px;
+  height: 30px;
+  cursor: pointer;
+  border-radius: 4px;
+  object-fit: contain;
+  background: #fff;
+}
+
+.captcha-refresh {
+  color: var(--brand-500, #2f6bff);
+  cursor: pointer;
+  font-size: 13px;
+}
+</style>

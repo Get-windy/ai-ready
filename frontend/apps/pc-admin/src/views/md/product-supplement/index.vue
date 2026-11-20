@@ -62,6 +62,17 @@
                 @press-enter="handleSearch"
               />
             </div>
+            <div v-if="activeTab === 'tag'" class="search-item">
+              <a-checkbox
+                v-model:checked="showDisabledTags"
+                @change="handleSearch"
+              >
+                显示停用
+              </a-checkbox>
+              <span class="search-label" style="margin-left: 8px; color: #94a3b8">
+                默认只显示已启用标签；修改/启用「标签N」占位请勾选此项
+              </span>
+            </div>
             <a-button
               type="primary"
               size="small"
@@ -524,15 +535,20 @@ const tableRef = ref()
 const loading = ref(false)
 const tableData = ref<any[]>([])
 const searchKeyword = ref('')
+/** 标签 Tab：默认只看启用项，勾选后显示停用的默认占位（标签1..标签20）以便改名/启用 */
+const showDisabledTags = ref(false)
 const pagination = reactive({ current: 1, pageSize: 20, total: 0 })
 
 async function fetchData() {
   loading.value = true
   try {
-    const params = {
+    const params: { keyword?: string; pageNum: number; pageSize: number; status?: number } = {
       pageNum: pagination.current,
       pageSize: pagination.pageSize,
       ...(searchKeyword.value ? { keyword: searchKeyword.value } : {}),
+    }
+    if (activeTab.value === 'tag' && !showDisabledTags.value) {
+      params.status = 1
     }
     const res: any = activeTab.value === 'brand'
       ? await productBrandApi.page(params)

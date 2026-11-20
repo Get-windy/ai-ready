@@ -195,6 +195,10 @@ public class MallAdminServiceImpl implements MallAdminService {
         Long tenantId = getCurrentTenantId();
         ShopConfig existing = shopConfigMapper.selectOne(
                 new LambdaQueryWrapper<ShopConfig>().eq(ShopConfig::getTenantId, tenantId));
+
+        normalizeShopCode(config, existing, tenantId);
+        validateShopCodeUnique(config, existing);
+
         if (existing == null) {
             config.setId(null);
             config.setTenantId(tenantId);
@@ -206,6 +210,44 @@ public class MallAdminServiceImpl implements MallAdminService {
             config.setUpdateBy(StpUtil.getLoginIdAsLong());
             config.setUpdateTime(LocalDateTime.now());
             shopConfigMapper.updateById(config);
+        }
+    }
+
+    /**
+     * 店铺编码归一化：小写、去空格；留空时保留原值，新建时兜底 `shop-{tenantId}`。
+     * 编码是 C 端进店的稳定标识（`/s/{code}`），不能为空。
+     */
+    private void normalizeShopCode(ShopConfig config, ShopConfig existing, Long tenantId) {
+        String raw = config.getShopCode();
+        if (raw == null || raw.isBlank()) {
+            String fallback = existing != null ? existing.getShopCode() : null;
+            config.setShopCode((fallback == null || fallback.isBlank())
+                    ? "shop-" + tenantId
+                    : fallback);
+            return;
+        }
+        String code = raw.trim().toLowerCase();
+        if (!code.matches("^[a-z0-9][a-z0-9-]{1,63}$")) {
+            throw cn.aiedge.common.exception.BusinessException.badRequest(
+                    "店铺编码只能用 2-64 位小写字母、数字、连字符，且以字母或数字开头");
+        }
+        config.setShopCode(code);
+    }
+
+    /** 店铺编码全局唯一（同一租户改回自己的编码不算冲突）。 */
+    private void validateShopCodeUnique(ShopConfig config, ShopConfig existing) {
+        String code = config.getShopCode();
+        if (code == null || code.isBlank()) {
+            return;
+        }
+        ShopConfig conflict = shopConfigMapper.selectOne(
+                new LambdaQueryWrapper<ShopConfig>()
+                        .eq(ShopConfig::getShopCode, code)
+                        .eq(ShopConfig::getDeleted, 0)
+                        .last("limit 1"));
+        if (conflict != null && (existing == null || !conflict.getId().equals(existing.getId()))) {
+            throw cn.aiedge.common.exception.BusinessException.badRequest(
+                    "店铺编码已被占用：" + code);
         }
     }
 

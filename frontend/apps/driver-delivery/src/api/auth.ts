@@ -15,7 +15,8 @@ import request from '@/utils/request'
 export interface LoginPayload {
   username: string
   password: string
-  tenantName: string
+  /** 可选：单租户账号不需要；多租户账号请先在 PC 端选择企业 */
+  tenantName?: string
   captcha: string
   captchaKey: string
 }

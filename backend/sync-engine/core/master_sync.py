@@ -597,6 +597,52 @@ async def _sync_simple(client, cur, conn, kind: str, tenant_id: int) -> str:
         except Exception as e:                       # noqa: BLE001
             logger.warning("拉取商品标签定义失败，本次不解析标签位: {}", str(e)[:100])
     for row in rows:
+        # 商城标签：优先复用标准槽位（TAG_1..TAG_20），而不是每次同步都新增独立行。
+        #   ① 同名标签已存在 → 更新排序并启用；
+        #   ② 否则占用一个默认占位（名称「标签N」）→ 改名 + 启用；
+        #   ③ 槽位用尽才走下方原逻辑新增（tag_code = 源 gtid）。
+        # 这样字典始终保持「20 个槽位 + 真实标签名」，未启用的占位不产生噪音。
+        if kind == "tag":
+            name = str(row.get("fullname") or "").strip()
+            if not name:
+                skip += 1
+                continue
+            try:
+                sort_order = int(row.get("weight") or 0)
+            except (TypeError, ValueError):
+                sort_order = 0
+            try:
+                cur.execute(
+                    "SELECT id FROM erp_mall_tag WHERE tenant_id = %s AND deleted = 0 "
+                    "AND tag_name = %s LIMIT 1", (tenant_id, name))
+                hit = cur.fetchone()
+                if hit:
+                    cur.execute(
+                        "UPDATE erp_mall_tag SET status = 1, sort_order = %s, update_time = now() "
+                        "WHERE id = %s", (sort_order, hit[0]))
+                    ok += 1
+                    continue
+                cur.execute(
+                    "SELECT id FROM erp_mall_tag WHERE tenant_id = %s AND deleted = 0 "
+                    "AND tag_name ~ '^标签[0-9]+$' "
+                    "ORDER BY sort_order ASC, id ASC LIMIT 1 FOR UPDATE",
+                    (tenant_id,))
+                slot = cur.fetchone()
+                if slot:
+                    cur.execute(
+                        "UPDATE erp_mall_tag SET tag_name = %s, status = 1, sort_order = %s, "
+                        "update_time = now() WHERE id = %s",
+                        (name, sort_order, slot[0]))
+                    ok += 1
+                    continue
+            except Exception as e:                       # noqa: BLE001
+                conn.rollback()
+                fail += 1
+                if fail <= 3:
+                    logger.warning("tag 槽位复用失败 [{}]: {}",
+                                   name[:24], str(e).splitlines()[0][:110])
+                continue
+
         data: Dict[str, Any] = {}
         for src, dst in pairs:
             if dst not in cols:

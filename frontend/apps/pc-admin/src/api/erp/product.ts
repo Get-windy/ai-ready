@@ -785,7 +785,7 @@ export const mallTagApi = {
   list(): Promise<MallTag[]> {
     return request.get('/erp/mall-tag/list')
   },
-  page(params: { keyword?: string; pageNum?: number; pageSize?: number }): Promise<PageResult<MallTag>> {
+  page(params: { keyword?: string; status?: number; pageNum?: number; pageSize?: number }): Promise<PageResult<MallTag>> {
     return request.get('/erp/mall-tag/page', params)
   },
   create(data: Partial<MallTag>): Promise<boolean> {

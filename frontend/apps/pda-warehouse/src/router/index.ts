@@ -181,8 +181,22 @@ const router = createRouter({
   routes
 })
 
+/** 无需登录即可访问的页面；其余页面一律要求登录（与管理端/司机端同一口径） */
+const PUBLIC_ROUTES = new Set(['Login'])
+
 router.beforeEach((to, _from, next) => {
-  document.title = to.meta.title as string || '企智连仓库作业'
+  document.title = (to.meta.title as string) || '企智连仓库作业'
+
+  const hasToken = !!localStorage.getItem('token')
+  if (to.name === 'Login') {
+    if (hasToken) next({ path: '/task' })
+    else next()
+    return
+  }
+  if (!PUBLIC_ROUTES.has(String(to.name)) && !hasToken) {
+    next({ path: '/login', query: { redirect: to.fullPath } })
+    return
+  }
   next()
 })
 

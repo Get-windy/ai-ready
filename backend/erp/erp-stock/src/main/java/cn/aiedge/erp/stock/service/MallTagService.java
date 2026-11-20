@@ -18,9 +18,11 @@ public interface MallTagService extends IService<MallTag> {
     List<MallTag> getByTenantId(Long tenantId);
 
     /**
-     * 分页查询标签（含「对应商品」聚合）
+     * 分页查询标签（含「对应商品」聚合）。
+     * @param status 启用状态（1 启用 / 0 停用 / null 全部）。标签维护页默认只看启用，
+     *               需要修改默认占位槽位时传 0 查看停用项。
      */
-    IPage<MallTagVO> getPage(Long tenantId, String keyword, int pageNum, int pageSize);
+    IPage<MallTagVO> getPage(Long tenantId, String keyword, Integer status, int pageNum, int pageSize);
 
     /**
      * 启用/停用标签（对标 Tab3 行内「停用」）

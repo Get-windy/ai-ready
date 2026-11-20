@@ -2,36 +2,38 @@
 /**
  * 商城 App 根组件。
  *
- * 2026-09-26 改动：
- *  1. 主 Tab 由 4 个 → **5 个**（新增「消息」，见《商城App设计方案》§2.1）；
- *     订单按用户口径**并入「我的」**，不再单列。
- *  2. 首屏拉齐店铺配置/标签/公告（三者都是游客可达的只读接口）—— 店铺名、
- *     主题色、价格三态都依赖它们，晚加载会导致首页先按默认样式闪一下。
- *  3. 按路由 `meta.showTabBar` 决定是否显示底部栏：原来这个 meta 定义了却从未被读取，
- *     导致登录页/注册页底部也挂着 Tab（点进去会跳到需要登录的页面）。
+ * 多租户店铺识别（2026-11-20 调整，对齐业界做法）：
+ *  - 店铺的稳定标识是「店铺编码」，不是域名。Shopify 用永久 `{store}.myshopify.com`，
+ *    本项目用 `tenant_shop_config.shop_code`；
+ *  - 入口优先级：`?shop=编码` / `/s/编码` → `?tenantId=` → 上次记住的店铺 → 环境变量；
+ *    `auth_domain`（自定义域名）是可选增强，不要求每个租户都有域名；
+ *  - 解析不到店铺时渲染「店铺入口」页，**不发业务请求**，避免整屏 400。
  */
-import { computed, onMounted } from 'vue'
-import { useRoute } from 'vue-router'
+import { computed, onMounted, ref } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
 import { useUserStore } from '@/stores/user'
 import { useCartStore } from '@/stores/cart'
 import { useShopStore } from '@/stores/shop'
 import { useMessageStore } from '@/stores/message'
 import TabBar from '@/components/layout/TabBar.vue'
-import { resolveShopTenantId } from '@/utils/shop'
+import ShopEntry from '@/views/shop-entry/index.vue'
+import { currentShopTenantId, resolveShopByCode, resolveShopTenantId } from '@/utils/shop'
 
 const route = useRoute()
+const router = useRouter()
 const userStore = useUserStore()
 const cartStore = useCartStore()
 const shopStore = useShopStore()
 const messageStore = useMessageStore()
 
-// 初始化商店（从 localStorage 恢复）
 userStore.init()
 cartStore.loadCart()
 
-// 店铺识别：URL 参数 ?tenantId= / 上次记住的 / 环境变量兜底（详见 utils/shop.ts）
-// 必须在首个请求之前执行，否则游客请求会因缺 X-Tenant-Id 被判「无法确定店铺」
+// 同步来源：?tenantId / localStorage / VITE_DEFAULT_TENANT_ID
 resolveShopTenantId()
+
+const hasShop = ref(!!currentShopTenantId())
+const shopReady = ref(false)
 
 const tabBarItems = [
   { key: 'home', icon: 'wap-home-o', text: '首页', path: '/' },
@@ -41,18 +43,49 @@ const tabBarItems = [
   { key: 'user', icon: 'user-o', text: '我的', path: '/user' }
 ]
 
-/** 路由显式声明 showTabBar=false 的页面（登录/注册/商品详情等）不显示底部栏 */
 const showTabBar = computed(() => route.meta?.showTabBar !== false)
 
-onMounted(async () => {
-  // 店铺配置/标签/公告：三者都失败也不阻塞渲染（loadX 内部已吞异常并打 warning）
+/** 从 URL 识别店铺：`?shop=编码` 或 `/s/编码`（二维码/分享链接的两种等价写法） */
+async function resolveShopFromUrl() {
+  const queryCode = new URLSearchParams(window.location.search).get('shop')
+  const pathMatch = window.location.pathname.match(/^\/s\/([^/?#]+)/)
+  const code = queryCode || (pathMatch ? decodeURIComponent(pathMatch[1]) : null)
+  if (!code) return
+  const tenantId = await resolveShopByCode(code)
+  if (tenantId) hasShop.value = true
+}
+
+async function loadShopData() {
+  // 店铺配置/标签/公告都依赖 X-Tenant-Id，只有识别到店铺后才请求
   await shopStore.init()
   messageStore.load()
+}
+
+onMounted(async () => {
+  if (!hasShop.value) await resolveShopFromUrl()
+  shopReady.value = true
+  if (hasShop.value) {
+    await loadShopData()
+    // 入口路径 `/s/{code}` 只是携带店铺，进店后回到首页
+    if (/^\/s\//.test(window.location.pathname)) router.replace('/')
+  }
 })
+
+const onShopEntered = async () => {
+  hasShop.value = true
+  await loadShopData()
+  router.replace('/')
+}
 </script>
 
 <template>
-  <div class="mall-app">
+  <div v-if="!shopReady" class="mall-boot">
+    <van-loading size="24" vertical>正在进入店铺…</van-loading>
+  </div>
+
+  <ShopEntry v-else-if="!hasShop" @entered="onShopEntered" />
+
+  <div v-else class="mall-app">
     <router-view />
     <TabBar v-if="showTabBar" :items="tabBarItems" />
   </div>
@@ -63,6 +96,15 @@ onMounted(async () => {
   /* 后台「店铺设置 → 主题色」下发后会被覆盖（见 stores/shop.ts）；
      未配置时回落到统一品牌色 */
   --mall-primary: var(--brand-500, #2f6bff);
+}
+
+.mall-boot {
+  min-height: 100vh;
+  min-height: 100dvh;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--surface-sunken, #f5f7fb);
 }
 
 .mall-app {

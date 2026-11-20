@@ -31,11 +31,15 @@ public interface MallTagMapper extends BaseMapper<MallTag> {
             "<if test='keyword != null and keyword != \"\"'>" +
             " AND tag_name LIKE CONCAT('%', #{keyword}, '%')" +
             "</if>" +
+            "<if test='status != null'>" +
+            " AND status = #{status}" +
+            "</if>" +
             " ORDER BY sort_order ASC, id ASC" +
             "</script>")
     IPage<MallTag> selectPage(Page<MallTag> page,
                               @Param("tenantId") Long tenantId,
-                              @Param("keyword") String keyword);
+                              @Param("keyword") String keyword,
+                              @Param("status") Integer status);
 
     /**
      * 查询打了标签的商品（商品名 + 标签串），用于「对应商品」聚合。

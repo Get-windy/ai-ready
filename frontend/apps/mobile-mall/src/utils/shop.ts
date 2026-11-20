@@ -70,3 +70,31 @@ export function setShopTenantId(tenantId: string | number): void {
   const v = normalize(tenantId)
   if (v) localStorage.setItem(STORAGE_KEY, v)
 }
+
+/**
+ * 按「店铺编码」解析并记住店铺。
+ *
+ * <p>编码由后端 `GET /api/v1/mall/shop/resolve` 解析，支持三种写法：
+ * 租户 id（纯数字）、租户编码（如 `HZJDYPSH`）、商城域名（如 `mall.example.com`）。
+ * 这样分享链接可以写成 `?shop=HZJDYPSH`，不必暴露雪花 id。</p>
+ *
+ * <p>请求本身**不带** X-Tenant-Id（此时还不知道），后端该端点是公开接口。</p>
+ */
+export async function resolveShopByCode(code: string): Promise<string | null> {
+  const raw = String(code ?? '').trim()
+  if (!raw) return null
+  try {
+    const res = await fetch(`/api/v1/mall/shop/resolve?code=${encodeURIComponent(raw)}`)
+    const body: any = await res.json().catch(() => null)
+    if (!res.ok || !body) return null
+    const data = body.data ?? body
+    const id = normalize(data?.tenantId)
+    if (id) {
+      localStorage.setItem(STORAGE_KEY, id)
+      return id
+    }
+    return null
+  } catch {
+    return null
+  }
+}

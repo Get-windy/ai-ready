@@ -75,15 +75,30 @@ public class MallGuestAccess {
             return null;
         }
         String raw = req.getHeader(TENANT_HEADER);
-        if (raw == null || raw.isBlank()) {
-            return null;
+        if (raw != null && !raw.isBlank()) {
+            try {
+                return Long.parseLong(raw.trim());
+            } catch (NumberFormatException e) {
+                log.warn("非法的 {} 头：{}", TENANT_HEADER, raw);
+            }
         }
-        try {
-            return Long.parseLong(raw.trim());
-        } catch (NumberFormatException e) {
-            log.warn("非法的 {} 头：{}", TENANT_HEADER, raw);
-            return null;
+        // ③ 独立域名：租户在「商城设置 → 访问设置」配置 auth_domain 后，
+        //    访客直接打开自己的域名即可进对店，无需 URL 带 tenantId。
+        //    只按 Host 精确匹配（不含端口），未配置域名时保持 null，由调用方报「无法确定店铺」。
+        String host = req.getServerName();
+        if (host != null && !host.isBlank()) {
+            ShopConfig byDomain = shopConfigMapper.selectOne(
+                    new LambdaQueryWrapper<ShopConfig>()
+                            .eq(ShopConfig::getAuthDomain, host)
+                            .eq(ShopConfig::getDeleted, 0)
+                            .eq(ShopConfig::getStatus, 1)
+                            .last("limit 1"));
+            if (byDomain != null && byDomain.getTenantId() != null) {
+                log.debug("按域名解析店铺: host={}, tenantId={}", host, byDomain.getTenantId());
+                return byDomain.getTenantId();
+            }
         }
+        return null;
     }
 
     /** 读取指定店铺的配置；无配置行时返回 {@code null}（视为未开通商城）。 */

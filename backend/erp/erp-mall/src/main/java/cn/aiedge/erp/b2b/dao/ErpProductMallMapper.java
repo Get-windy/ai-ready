@@ -33,11 +33,29 @@ public interface ErpProductMallMapper extends BaseMapper<ErpProductMall> {
      */
     @Select("<script>SELECT id::text AS category_id, category_name, category_level, parent_id::text AS parent_id, sort_order "
             + "FROM erp_product_category "
-            + "WHERE tenant_id = #{tenantId} AND deleted = 0 AND status = 1 "
+            // ⚠️ 同步平台写入的分类行 status 为 NULL（实测 104/104），
+            //    只写 status = 1 会把整棵分类树过滤掉 ⇒ 商城分类页恒空。
+            //    NULL 按「启用」处理，与列默认值一致。
+            + "WHERE tenant_id = #{tenantId} AND deleted = 0 AND COALESCE(status, 1) = 1 "
             // ⚠️ 必须 id::text：入参是 String，而 id 是 bigint，PG 没有
             //    bigint = character varying 操作符 ⇒ 直接比会整条查询 500（真机实踩）
             + "AND id::text IN <foreach collection='ids' item='i' open='(' separator=',' close=')'>#{i}</foreach>"
             + "</script>")
     List<Map<String, Object>> selectCategoryNames(@Param("tenantId") Long tenantId,
                                                   @Param("ids") List<String> ids);
+
+    /**
+     * 统计当前店铺**在售商品实际使用**的标签（product_tag，逗号分隔）。
+     *
+     * <p>商城分类页顶部标签栏应展示「在用标签」，而不是管理端字典里的预制占位行
+     * （{@code erp_mall_tag} 里的 TAG_1..TAG_n 是标准槽位，未维护时会全部 status=1，
+     * 直接下发会让顾客看到一堆「标签1/标签2」）。</p>
+     *
+     * <p>返回 {@code tag_value}（原始串，可能含逗号）与 {@code cnt}，由调用方拆分合并。</p>
+     */
+    @Select("SELECT product_tag AS tag_value, count(*) AS cnt FROM v_mall_product "
+            + "WHERE tenant_id = #{tenantId} AND deleted = 0 AND status = 'ON_SHELF' "
+            + "AND product_tag IS NOT NULL AND product_tag <> '' "
+            + "GROUP BY product_tag ORDER BY count(*) DESC")
+    List<Map<String, Object>> selectProductTags(@Param("tenantId") Long tenantId);
 }

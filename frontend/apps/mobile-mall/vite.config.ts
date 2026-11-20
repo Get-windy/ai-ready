@@ -83,7 +83,7 @@ export default defineConfig({
     }
   },
   server: {
-    port: 3002,
+    port: 5658,
     host: true,
     /**
      * 开发代理（2026-09-26 补）。

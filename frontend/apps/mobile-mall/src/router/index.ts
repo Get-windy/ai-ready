@@ -15,6 +15,14 @@ import type { RouteRecordRaw } from 'vue-router'
  */
 const routes: RouteRecordRaw[] = [
   {
+    // 店铺入口：`/s/{shopCode}`，与 `?shop={shopCode}` 等价。
+    // 二维码/分享链接用这个形式，租户不需要独立域名。
+    path: '/s/:code',
+    name: 'ShopEntry',
+    component: () => import('@/views/shop-entry/index.vue'),
+    meta: { title: '进入店铺', showTabBar: false, requiresAuth: false }
+  },
+  {
     path: '/',
     name: 'Home',
     component: () => import('@/views/home/index.vue'),

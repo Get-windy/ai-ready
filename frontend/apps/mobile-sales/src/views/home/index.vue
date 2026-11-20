@@ -1,0 +1,247 @@
+<template>
+  <div class="sales-home">
+    <div class="hero">
+      <div class="hero-top">
+        <div>
+          <p class="hello">你好，{{ userStore.user?.nickname || userStore.user?.username || '业务员' }}</p>
+          <p class="date">{{ todayText }} · 祝你签单顺利</p>
+        </div>
+        <van-badge :content="unread || ''" :show-zero="false">
+          <van-icon name="bell" size="22" color="#fff" @click="router.push('/notification')" />
+        </van-badge>
+      </div>
+
+      <div class="hero-stats">
+        <div class="stat" @click="router.push('/customer')">
+          <span class="num">{{ stats.customerTotal }}</span>
+          <span class="label">客户总数</span>
+        </div>
+        <div class="stat" @click="router.push('/opportunity')">
+          <span class="num">{{ stats.opportunityTotal }}</span>
+          <span class="label">在谈商机</span>
+        </div>
+        <div class="stat" @click="router.push('/quotation')">
+          <span class="num">{{ stats.quotationTotal }}</span>
+          <span class="label">报价单</span>
+        </div>
+        <div class="stat" @click="router.push('/visit')">
+          <span class="num">{{ stats.todayVisitCount }}</span>
+          <span class="label">今日拜访</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="section">
+      <div class="section-head">
+        <h3>今日拜访计划</h3>
+        <span class="more" @click="router.push('/visit')">全部</span>
+      </div>
+      <van-cell-group v-if="todayPlans.length" inset>
+        <van-cell
+          v-for="plan in todayPlans"
+          :key="plan.id"
+          :title="plan.customerName"
+          :label="`${plan.planTime || ''} ${plan.purpose || '客户拜访'}`"
+          is-link
+          @click="router.push('/visit')"
+        >
+          <template #value>
+            <van-tag :type="planStatusType(plan.status)">{{ planStatusText(plan.status) }}</van-tag>
+          </template>
+        </van-cell>
+      </van-cell-group>
+      <van-empty v-else image-size="60" description="今天没有拜访计划" />
+    </div>
+
+    <div class="section">
+      <div class="section-head">
+        <h3>最近订单</h3>
+        <span class="more" @click="router.push('/order')">全部</span>
+      </div>
+      <van-cell-group v-if="recentOrders.length" inset>
+        <van-cell
+          v-for="item in recentOrders"
+          :key="item.id"
+          :title="item.orderNo || '—'"
+          :label="`${item.customerName || '—'} · ${String(item.orderDate || '').slice(0, 10)}`"
+          is-link
+          @click="router.push(`/order/${item.id}`)"
+        >
+          <template #value>
+            <span class="order-amount">¥{{ money(item.billAmount) }}</span>
+          </template>
+        </van-cell>
+      </van-cell-group>
+      <van-empty v-else image-size="60" description="暂无订单数据" />
+    </div>
+
+    <div class="section quick">
+      <div class="section-head"><h3>常用功能</h3></div>
+      <van-grid :column-num="4" :border="false" inset>
+        <van-grid-item icon="chart-trending-o" text="商机" @click="router.push('/opportunity')" />
+        <van-grid-item icon="bill-o" text="报价" @click="router.push('/quotation')" />
+        <van-grid-item icon="description" text="合同" @click="router.push('/contract')" />
+        <van-grid-item icon="gold-coin-o" text="回款" @click="router.push('/receipt')" />
+        <van-grid-item icon="orders-o" text="订单" @click="router.push('/order')" />
+        <van-grid-item icon="friends-o" text="客户" @click="router.push('/customer')" />
+        <van-grid-item icon="location-o" text="拜访" @click="router.push('/visit')" />
+        <van-grid-item icon="bell" text="消息" @click="router.push('/notification')" />
+      </van-grid>
+    </div>
+  </div>
+</template>
+
+<script setup lang="ts">
+import { reactive, ref, onMounted, onActivated } from 'vue'
+import { useRouter } from 'vue-router'
+import dayjs from 'dayjs'
+import { useUserStore } from '@/stores/user'
+import { api, pageRecords, pageTotal } from '@/api'
+
+const router = useRouter()
+const userStore = useUserStore()
+
+const todayText = ref(dayjs().format('M月D日 dddd'))
+const unread = ref(0)
+const todayPlans = ref<any[]>([])
+const recentOrders = ref<any[]>([])
+const stats = reactive({
+  customerTotal: 0,
+  opportunityTotal: 0,
+  quotationTotal: 0,
+  todayVisitCount: 0
+})
+
+/** 拜访计划状态（VisitPlan 实体注释）：0 待执行 / 1 执行中 / 2 已完成 / 3 已取消 */
+const planStatusText = (status: number) =>
+  ({ 0: '待执行', 1: '执行中', 2: '已完成', 3: '已取消' } as Record<number, string>)[status] || '—'
+const planStatusType = (status: number) =>
+  (({ 0: 'warning', 1: 'primary', 2: 'success', 3: 'default' } as Record<number, any>)[status] || 'default')
+
+const money = (v: any) => {
+  if (v === null || v === undefined || v === '') return '0.00'
+  const n = Number(v)
+  return Number.isFinite(n)
+    ? n.toLocaleString('zh-CN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
+    : '0.00'
+}
+
+const load = async () => {
+  if (!userStore.salesPersonId) return
+  const sid = userStore.salesPersonId
+  const today = dayjs().format('YYYY-MM-DD')
+
+  const tasks = [
+    // 客户主数据在 ERP 客户档案（biz_party），CRM 客户表当前无同步数据
+    api.mdCustomer.page({ partnerType: 'customer', pageNum: 1, pageSize: 1 }),
+    api.opportunity.page({ salesPersonId: sid, pageNum: 1, pageSize: 1 }),
+    api.quotation.page({ salesPersonId: sid, pageNum: 1, pageSize: 1 }),
+    api.visit.planPage({ salesPersonId: sid, planDateStart: today, planDateEnd: today, pageNum: 1, pageSize: 5 }),
+    api.order.page({ pageNum: 1, pageSize: 5 }),
+    api.notification.unreadCount()
+  ]
+  const [c, o, q, v, ordersRes, n] = await Promise.allSettled(tasks)
+
+  if (c.status === 'fulfilled') stats.customerTotal = pageTotal(c.value)
+  if (o.status === 'fulfilled') stats.opportunityTotal = pageTotal(o.value)
+  if (q.status === 'fulfilled') stats.quotationTotal = pageTotal(q.value)
+  if (v.status === 'fulfilled') {
+    todayPlans.value = pageRecords(v.value)
+    stats.todayVisitCount = pageTotal(v.value) || todayPlans.value.length
+  }
+  if (ordersRes.status === 'fulfilled') recentOrders.value = pageRecords(ordersRes.value)
+  if (n.status === 'fulfilled') {
+    const d: any = (n.value as any)?.data ?? n.value
+    unread.value = Number(d?.count ?? d?.unreadCount ?? d) || 0
+  }
+}
+
+onMounted(load)
+onActivated(load)
+</script>
+
+<style scoped lang="scss">
+.sales-home {
+  min-height: 100vh;
+  background: var(--surface-sunken, #f5f7fb);
+  padding-bottom: 16px;
+}
+
+.hero {
+  background: linear-gradient(150deg, #2f6bff 0%, #4b7dff 45%, #6d5ef8 100%);
+  padding: calc(20px + var(--safe-area-top, 0px)) 20px 24px;
+  border-radius: 0 0 24px 24px;
+  color: #fff;
+}
+
+.hero-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+
+  .hello {
+    margin: 0;
+    font-size: 20px;
+    font-weight: 600;
+  }
+
+  .date {
+    margin: 6px 0 0;
+    font-size: 13px;
+    opacity: 0.85;
+  }
+}
+
+.hero-stats {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  margin-top: 22px;
+  background: rgba(255, 255, 255, 0.14);
+  border-radius: 14px;
+  padding: 14px 6px;
+
+  .stat {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 4px;
+    cursor: pointer;
+  }
+
+  .num {
+    font-size: 20px;
+    font-weight: 600;
+  }
+
+  .label {
+    font-size: 12px;
+    opacity: 0.85;
+  }
+}
+
+.section {
+  padding: 16px 12px 0;
+
+  .section-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 0 8px 8px;
+
+    h3 {
+      margin: 0;
+      font-size: 16px;
+      color: var(--text-1, #0f172a);
+    }
+
+    .more {
+      font-size: 13px;
+      color: var(--brand-500, #2f6bff);
+    }
+  }
+}
+
+.quick {
+  padding-bottom: 12px;
+}
+</style>

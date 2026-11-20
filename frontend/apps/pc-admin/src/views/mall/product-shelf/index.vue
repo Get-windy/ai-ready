@@ -708,7 +708,11 @@ const mallTagDict = ref<MallTag[]>([])
 const enabledMallTags = computed(() => {
   const list = (Array.isArray(mallTagDict.value) ? mallTagDict.value : [])
     .filter(t => Number(t?.status ?? 1) === 1)
-    .filter(t => String(t?.tagCode ?? '').trim() !== '')
+    .filter(t => {
+      // 默认占位（标签1..标签20）即使被误启用也不进入商品列，避免噪音
+      const name = String(t?.tagName ?? '').trim()
+      return name !== '' && !/^标签\d+$/.test(name)
+    })
   return list.slice().sort((a, b) => {
     const bySort = Number(a.sortOrder ?? Number.MAX_SAFE_INTEGER) - Number(b.sortOrder ?? Number.MAX_SAFE_INTEGER)
     if (bySort !== 0) return bySort
@@ -902,11 +906,11 @@ function handleCheckboxAll(_checked: boolean, records: ShelfRow[]) {
  */
 const mallTagColumns = computed<DetailColumnConfig[]>(() =>
   enabledMallTags.value.map(tag => {
-    const tagCode = String(tag.tagCode)
     const tagName = String(tag.tagName ?? '').trim()
     return {
-      key: tagCode,
-      title: tagName !== '' ? tagName : tagCode,
+      // 商品侧 mall_tags 存的是标签名（不是槽位编码），列 key 与匹配值统一用名称
+      key: tagName,
+      title: tagName,
       type: 'slot' as const,
       slotName: 'flagCell',
       width: 90,
@@ -1044,8 +1048,8 @@ const CUSTOMER_TYPE_GRADE_PRICE_KEYS: Record<string, keyof ShelfRow> = {
 /**
  * 由真实后端字段派生 √/× 标记：
  *  · 客户类型价格 8 列 ← gradePrice1..8（视图 MAX(erp_product_unit.grade_price_N)），>0 为 √
- *  · 商品标签列       ← productTag（= `erp_product.mall_tags`，逗号分隔的**槽位编码**串，如 `TAG_1,TAG_5`）
- *                       是否**包含该列的 tagCode**（精确匹配，非昵称匹配）：含 → √，不含/为空 → ×
+ *  · 商品标签列       ← productTag（= `erp_product.mall_tags`，逗号分隔的**标签名**串，
+ *                       如 `酒店日杂,饮品水吧`）是否包含该列的标签名：含 → √，不含/为空 → ×
  * 值缺失时渲染 ×（与对标 √/× 语义一致）。
  */
 function deriveRowFlags(row: Record<string, any>): Record<string, boolean> {
@@ -1055,10 +1059,10 @@ function deriveRowFlags(row: Record<string, any>): Record<string, boolean> {
     const price = row[CUSTOMER_TYPE_GRADE_PRICE_KEYS[key] as string]
     flags[key] = price !== null && price !== undefined && price !== '' && Number(price) > 0
   })
-  // 动态标签列：key 与单元格取值的键**同为 tagCode**，列集合完全来自本租户字典（字典为空则无标签列）
+  // 动态标签列：列 key 与匹配值同为**标签名**（同步引擎写入 erp_product.mall_tags 的就是中文名）
   enabledMallTags.value.forEach(tag => {
-    const tagCode = String(tag.tagCode)
-    flags[tagCode] = tags.has(tagCode)
+    const tagName = String(tag.tagName ?? '').trim()
+    if (tagName) flags[tagName] = tags.has(tagName)
   })
   return flags
 }

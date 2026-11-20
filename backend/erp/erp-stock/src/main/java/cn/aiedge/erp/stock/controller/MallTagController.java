@@ -52,12 +52,27 @@ public class MallTagController {
         return tenantId;
     }
 
-    @Operation(summary = "获取所有标签（当前租户，含标准槽位初始化）")
+    @Operation(summary = "获取可用标签（当前租户，已启用且已维护）")
     @SaCheckPermission("mall:tag:list")
     @GetMapping("/list")
     public Result<List<MallTag>> list() {
-        // 标签是「标准槽位 TAG_1..TAG_20 + 用户自定义昵称」，租户首次访问时补齐槽位
-        return Result.ok(mallTagService.ensureStandardSlots(currentTenantId()));
+        // 标签是「标准槽位 TAG_1..TAG_20 + 用户自定义昵称」，租户首次访问时补齐槽位。
+        // ⚠️ 槽位默认是停用的占位（名称「标签N」）。本接口服务于商品表单勾选/上架页标签列，
+        //    必须只下发**启用且已改名**的标签，否则用户会看到「标签1/标签2」这类噪音。
+        //    标签维护页请用 /page（返回全部，含停用占位）。
+        List<MallTag> all = mallTagService.ensureStandardSlots(currentTenantId());
+        List<MallTag> enabled = new java.util.ArrayList<>();
+        for (MallTag tag : all) {
+            if (tag.getStatus() == null || tag.getStatus() != 1) {
+                continue;
+            }
+            String name = tag.getTagName() == null ? "" : tag.getTagName().trim();
+            if (name.isEmpty() || name.matches("^标签\\d+$")) {
+                continue;
+            }
+            enabled.add(tag);
+        }
+        return Result.ok(enabled);
     }
 
     @Operation(summary = "分页查询标签（含「对应商品」聚合）")
@@ -65,9 +80,10 @@ public class MallTagController {
     @GetMapping("/page")
     public Result<IPage<MallTagVO>> page(
             @RequestParam(required = false) String keyword,
+            @RequestParam(required = false) Integer status,
             @RequestParam(defaultValue = "1") Integer pageNum,
             @RequestParam(defaultValue = "20") Integer pageSize) {
-        return Result.ok(mallTagService.getPage(currentTenantId(), keyword, pageNum, pageSize));
+        return Result.ok(mallTagService.getPage(currentTenantId(), keyword, status, pageNum, pageSize));
     }
 
     @Operation(summary = "创建标签（槽位编码由系统按 TAG_N 递增分配）")
@@ -106,7 +122,7 @@ public class MallTagController {
     @GetMapping("/export")
     public void export(@RequestParam(required = false) String keyword,
                        HttpServletResponse response) throws IOException {
-        IPage<MallTagVO> page = mallTagService.getPage(currentTenantId(), keyword, 1, EXPORT_MAX_ROWS);
+        IPage<MallTagVO> page = mallTagService.getPage(currentTenantId(), keyword, null, 1, EXPORT_MAX_ROWS);
         List<MallTagVO> rows = page.getRecords();
         if (rows.size() > EXPORT_MAX_ROWS) {
             rows = rows.subList(0, EXPORT_MAX_ROWS);

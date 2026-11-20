@@ -120,7 +120,7 @@ app:
   #    `403 Invalid CORS request`，症状是「登录页所有请求失败、密码明明是对的」。
   #    5656 是本仓 pc-admin 的 dev 端口，5173/5174 是 vite 默认端口。
   cors:
-    allowed-origins: ${CORS_ALLOWED_ORIGINS:http://localhost:5173,http://localhost:5174,http://localhost:3000,http://localhost:5656,http://127.0.0.1:5656}
+    allowed-origins: ${CORS_ALLOWED_ORIGINS:http://localhost:5173,http://localhost:5174,http://localhost:3000,http://localhost:5656,http://127.0.0.1:5656,http://localhost:5657,http://127.0.0.1:5657,http://localhost:5658,http://127.0.0.1:5658,http://localhost:5659,http://127.0.0.1:5659,http://localhost:5660,http://127.0.0.1:5660,http://localhost:5661,http://127.0.0.1:5661}
   data-maintenance:
     backup:
       # 备份落盘根目录（服务端唯一可信根，所有路径校验都锚定它）。

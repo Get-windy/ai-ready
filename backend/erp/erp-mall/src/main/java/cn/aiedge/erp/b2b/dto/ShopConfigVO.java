@@ -32,6 +32,8 @@ public class ShopConfigVO {
 
     // ── ① 店铺主体与装修 ──
     private String shopName;
+    /** 店铺对外唯一编码：C 端 `/s/{shopCode}` 用它进店（不依赖域名） */
+    private String shopCode;
     private String shopLogo;
     private String shopDesc;
     private String themeColor;
@@ -119,6 +121,7 @@ public class ShopConfigVO {
         }
         // ①
         v.shopName = c.getShopName();
+        v.shopCode = c.getShopCode();
         v.shopLogo = c.getShopLogo();
         v.shopDesc = c.getShopDesc();
         v.themeColor = c.getThemeColor();

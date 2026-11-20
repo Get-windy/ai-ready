@@ -90,6 +90,19 @@
                       placeholder="请输入商城名称"
                     />
                   </a-form-item>
+                  <a-form-item label="店铺编码">
+                    <a-input
+                      v-model:value="basic.shopCode"
+                      :maxlength="64"
+                      placeholder="如 hzjd（小写字母/数字/连字符）"
+                      addon-before="/s/"
+                    />
+                    <div class="form-tip">
+                      顾客用「商城地址 + /s/店铺编码」或「?shop=店铺编码」进店，二维码/分享链接也用它。
+                      <span v-if="basic.shopCode">当前入口：<a-typography-text copyable>{{ `/s/${basic.shopCode}` }}</a-typography-text></span>
+                      没有独立域名的租户也能正常使用；自定义域名（访问设置里的网页授权域名）只是可选增强。
+                    </div>
+                  </a-form-item>
                   <a-form-item
                     label="主营类目"
                     required
@@ -603,6 +616,7 @@ const CONTACT_TYPE_OPTIONS = [
 const basic = reactive({
   enabled: true,
   shopName: '',
+  shopCode: '',
   shopDesc: '',
   shopLogoUrl: '',
   officialQrCode: '',
@@ -723,6 +737,7 @@ async function loadConfig() {
     // 已落库字段回填
     basic.enabled = (cfg?.status ?? 1) === 1
     basic.shopName = cfg?.shopName || ''
+    basic.shopCode = cfg?.shopCode || ''
     basic.shopDesc = cfg?.shopDesc || ''
     basic.shopLogoUrl = cfg?.shopLogo || ''
     // ── V11.361.7 起本页全部字段真实回填 ──
@@ -781,6 +796,10 @@ function validateCurrentItem(): boolean {
       message.warning('请输入商城名称')
       return false
     }
+    if (basic.shopCode.trim() && !/^[a-z0-9][a-z0-9-]{1,63}$/.test(basic.shopCode.trim().toLowerCase())) {
+      message.warning('店铺编码只能用 2-64 位小写字母、数字、连字符，且以字母或数字开头')
+      return false
+    }
     if (!basic.mainCategory) {
       message.warning('请选择主营类目')
       return false
@@ -809,6 +828,7 @@ async function handleSave() {
     }
     if (currentMenuKey.value === 'basic') {
       // 文本列
+      payload.shopCode = basic.shopCode.trim().toLowerCase() || fullConfig?.shopCode
       payload.officialQrCode = basic.officialQrCode
       payload.mainCategory = basic.mainCategory
       payload.returnConsignee = basic.returnConsignee

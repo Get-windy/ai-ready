@@ -126,8 +126,23 @@ const router = createRouter({
   routes
 })
 
+/** 无需登录即可访问的页面；其余页面默认都要求登录 */
+const PUBLIC_ROUTES = new Set(['Login', 'About', 'Privacy', 'Agreement'])
+
 router.beforeEach((to, _from, next) => {
   document.title = to.meta.title as string || '企智连管理端'
+
+  // 无 token 直接进业务页会打出一串 401；这里先拦到登录页
+  const hasToken = !!localStorage.getItem('token')
+  if (to.name === 'Login') {
+    if (hasToken) next({ path: '/' })
+    else next()
+    return
+  }
+  if (!PUBLIC_ROUTES.has(String(to.name)) && !hasToken) {
+    next({ path: '/login', query: { redirect: to.fullPath } })
+    return
+  }
   next()
 })
 

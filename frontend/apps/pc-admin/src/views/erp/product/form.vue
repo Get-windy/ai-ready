@@ -830,12 +830,12 @@
                     <div class="tag-list">
                       <div
                         v-for="tag in tagOptions"
-                        :key="tag.tagCode"
+                        :key="tag.tagName"
                         class="tag-item"
                       >
                         <a-checkbox
-                          :checked="selectedTags.includes(tag.tagCode as string)"
-                          @change="(e: any) => handleTagChange(tag.tagCode as string, e.target.checked)"
+                          :checked="selectedTags.includes(tag.tagName as string)"
+                          @change="(e: any) => handleTagChange(tag.tagName as string, e.target.checked)"
                         >
                           {{ tag.tagName }}
                         </a-checkbox>
@@ -1174,8 +1174,10 @@ const form = reactive({
 const isMallShelf = ref(false)
 
 // ── 商品标签 ──
-// 数据源「资料 → 商品辅助资料 → 商品标签」：标准槽位 TAG_1..TAG_20 + 用户自定义昵称。
-// 勾选值与商品侧存储都是**槽位编码**，昵称（默认「标签1…标签20」，可改成业务别名）仅用于显示。
+// 数据源「资料 → 商品辅助资料 → 商品标签」：标准槽位 TAG_1..TAG_20 + 租户昵称。
+// 商品侧 `erp_product.mall_tags` 实际存的是**标签名**（同步引擎按 ql361 位掩码解析出的中文名），
+// 因此勾选值统一用 tagName，与 C 端 product_tag / 标签筛选保持一致。
+// 后端 `/erp/mall-tag/list` 只下发「已启用且已改名」的标签，默认占位（标签1..标签20）不会出现。
 const tagOptions = ref<MallTag[]>([])
 const selectedTags = ref<string[]>([])
 
@@ -1183,20 +1185,20 @@ async function loadTags() {
   try {
     const list = await mallTagApi.list()
     tagOptions.value = (Array.isArray(list) ? list : [])
-      .filter(t => t.status === 1 && t.tagCode)
+      .filter(t => t.status === 1 && String(t.tagName ?? '').trim() !== '')
       .sort((a, b) => (a.sortOrder ?? 0) - (b.sortOrder ?? 0))
   } catch {
     tagOptions.value = []
   }
 }
 
-function handleTagChange(tagCode: string, checked: boolean) {
+function handleTagChange(tagName: string, checked: boolean) {
   if (checked) {
-    if (!selectedTags.value.includes(tagCode)) {
-      selectedTags.value.push(tagCode)
+    if (!selectedTags.value.includes(tagName)) {
+      selectedTags.value.push(tagName)
     }
   } else {
-    selectedTags.value = selectedTags.value.filter(t => t !== tagCode)
+    selectedTags.value = selectedTags.value.filter(t => t !== tagName)
   }
   form.mallTags = selectedTags.value.join(',')
 }

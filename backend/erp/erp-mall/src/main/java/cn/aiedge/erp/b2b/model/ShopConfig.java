@@ -21,6 +21,13 @@ public class ShopConfig {
     /** 商城名称 */
     private String shopName;
 
+    /**
+     * 店铺对外唯一编码（如 hzjd）。
+     * C 端入口 `/s/{shopCode}` / `?shop={shopCode}` 用它定位店铺；
+     * 域名只是可选外壳，没有域名的租户也能独立进店。
+     */
+    private String shopCode;
+
     /** 商城LOGO */
     private String shopLogo;
 

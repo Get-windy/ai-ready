@@ -15,7 +15,7 @@
 
     <van-tabs v-model:active="activeTab" sticky @change="onTabChange">
       <van-tab title="全部">
-        <order-list :orders="orderList" @click="goDetail" />
+        <order-list :orders="allOrders" @click="goDetail" />
       </van-tab>
       <van-tab title="待确认">
         <order-list :orders="pendingOrders" @click="goDetail" />
@@ -99,11 +99,11 @@ const dateRangeToParams = (range: number) => {
   return { startDate: fmt(start), endDate: end }
 }
 
-const orderList = ref<any[]>([])
+const allOrders = ref<any[]>([])
 
-const pendingOrders = computed(() => orderList.value.filter(o => o.status === 'pending'))
-const toShipOrders = computed(() => orderList.value.filter(o => o.status === 'confirmed'))
-const toPayOrders = computed(() => orderList.value.filter(o => o.status === 'shipped'))
+const pendingOrders = computed(() => allOrders.value.filter(o => o.status === 'pending'))
+const toShipOrders = computed(() => allOrders.value.filter(o => o.status === 'confirmed'))
+const toPayOrders = computed(() => allOrders.value.filter(o => o.status === 'shipped'))
 
 onMounted(() => {
   loadData()
@@ -119,7 +119,7 @@ const loadData = async () => {
       ...dateRangeToParams(filter.dateRange)
     })
     const records = res?.records ?? (Array.isArray(res) ? res : [])
-    orderList.value = records.map((o: any) => ({
+    allOrders.value = records.map((o: any) => ({
       // 雪花 ID 必须以字符串承载，别经 Number（本仓有 JS 大整数精度丢精度的前车之鉴）
       id: o.id,
       orderNo: o.orderNo,
@@ -132,7 +132,7 @@ const loadData = async () => {
     }))
   } catch (e) {
     console.warn('[移动端订单] 加载失败', e)
-    orderList.value = []
+    allOrders.value = []
   }
 }
 
@@ -156,7 +156,7 @@ const goDetail = (order: any) => {
 
 <script lang="ts">
 import { defineComponent, h } from 'vue'
-import { Cell, CellGroup, Tag } from 'vant'
+import { Cell, CellGroup, Tag, Icon } from 'vant'
 
 const OrderList = defineComponent({
   name: 'OrderList',
@@ -190,7 +190,7 @@ const OrderList = defineComponent({
             onClick: () => emit('click', order)
           }, {
             icon: () => h('div', { class: 'order-icon' }, [
-              h('van-icon', { name: 'orders-o', size: '20' })
+              h(Icon, { name: 'orders-o', size: '20' })
             ]),
             title: () => h('div', { class: 'order-title' }, [
               h('span', { class: 'order-no' }, order.orderNo),

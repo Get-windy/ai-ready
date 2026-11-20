@@ -33,6 +33,8 @@ export interface ShopConfig {
    * 故此处为可选：各配置页只提交自己维护的字段即可，不必回填 shopName。
    */
   shopName?: string
+  /** 店铺对外唯一编码：C 端 `/s/{shopCode}` 或 `?shop={shopCode}` 用它进店（不依赖域名） */
+  shopCode?: string
   shopLogo?: string
   shopDesc?: string
   themeColor?: string

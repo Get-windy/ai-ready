@@ -1,8 +1,10 @@
 package cn.aiedge.erp.b2b.controller;
 
+import cn.aiedge.erp.b2b.dao.ErpProductMallMapper;
 import cn.aiedge.erp.b2b.dao.MallTagOption;
 import cn.aiedge.erp.b2b.dao.MallTagOptionMapper;
 import cn.aiedge.erp.b2b.dto.ApiResponse;
+import cn.aiedge.erp.b2b.model.ShopConfig;
 import cn.aiedge.erp.b2b.support.MallGuestAccess;
 import cn.dev33.satoken.annotation.SaIgnore;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
@@ -13,28 +15,29 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
+import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.stream.Collectors;
 
 /**
- * 商城 C 端「商品标签」接口。
+ * 商城 C 端「商品标签」接口（分类页顶部标签栏 + 商品卡角标）。
  *
- * <p>用途：<b>分类页最顶部的商品标签 Tab</b>（用户 2026-09-26 拍板口径），
- * 以及给商品卡角标提供 {@code tagCode → tagName} 的翻译表。</p>
+ * <p><b>2026-11-20 修正两个问题</b>：</p>
+ * <ol>
+ *   <li><b>串租户</b>：原先查询没有 tenant_id 条件，靠 MyBatis 租户插件兜底；
+ *       但游客没有登录会话，插件取不到会话租户 ⇒ 返回了所有租户的标签
+ *       （系统租户 20 条 TAG_1.. 与业务租户 39 条重名混在一起）。现在显式按
+ *       {@code requireShop()} 解析出的店铺租户过滤。</li>
+ *   <li><b>下发预制占位标签</b>：{@code erp_mall_tag} 是管理端字典（TAG_1..TAG_n），
+ *       同步后全部 status=1，但并未被商品使用，顾客会看到「标签1/标签2」。
+ *       现改为以**在售商品的 product_tag（中文标签）实际使用情况**为准，
+ *       按使用次数降序下发；只有当商品完全没有标签时，才回退到管理端启用标签。</li>
+ * </ol>
  *
- * <p><b>为什么不做权限注解</b>：标签是"分类维度"，游客进店就要能看到
- * （否则分类页顶部一片空）。准入复用 {@code MallGuestAccess.requireShop()}
- * ——未开通游客的店铺仍会被 403 拒绝。需在 {@code SaTokenConfig} 匿名白名单登记
- * {@code /api/v1/mall/tags}。</p>
- *
- * <p>2026-10-02 补：同 {@code MallShopController}，加类级 {@code @SaIgnore} 把"刻意公开"
- * 变成机器可见的声明 —— 鉴权覆盖率门禁只认注解不读注释，原先本类被判"登录后即可访问"而报红。
- * 运行期行为不变（本路径本就在白名单里）。</p>
- *
- * <p>数据源是 {@code erp_mall_tag}（现有 20 条，{@code tag_code} 形如 {@code TAG_n}），
- * 由管理端「商品上架 → 商品标签」维护。</p>
+ * <p>刻意公开（{@code @SaIgnore} + SaToken 白名单 `/api/v1/mall/**`），
+ * 准入统一由 {@code MallGuestAccess.requireShop()} 负责。</p>
  */
 @SaIgnore
 @RestController
@@ -44,21 +47,54 @@ import java.util.stream.Collectors;
 public class MallTagController {
 
     private final MallTagOptionMapper mallTagOptionMapper;
+    private final ErpProductMallMapper erpProductMallMapper;
     private final MallGuestAccess guestAccess;
 
-    @Operation(summary = "商品标签列表", description = "返回启用中的标签（按 sort_order 升序），供分类页顶部标签栏与商品卡角标使用")
+    @Operation(summary = "商品标签列表", description = "优先返回在售商品实际使用的标签（按使用次数降序），无商品标签时回退管理端启用标签")
     @GetMapping
     public ApiResponse<List<Map<String, Object>>> list() {
         // 与商品/店铺配置同一套准入：未开通游客的店铺直接 403，不泄露标签
-        guestAccess.requireShop();
+        ShopConfig config = guestAccess.requireShop();
+        Long tenantId = config.getTenantId();
 
+        // ① 在售商品实际使用的标签（product_tag 为逗号分隔的中文标签）
+        List<Map<String, Object>> usage = erpProductMallMapper.selectProductTags(tenantId);
+        Map<String, Integer> counts = new LinkedHashMap<>();
+        for (Map<String, Object> row : usage) {
+            Object value = row.get("tag_value");
+            if (value == null) continue;
+            int cnt = row.get("cnt") instanceof Number ? ((Number) row.get("cnt")).intValue() : 1;
+            for (String raw : String.valueOf(value).split("[,，]")) {
+                String name = raw.trim();
+                if (!name.isEmpty()) {
+                    counts.merge(name, cnt, Integer::sum);
+                }
+            }
+        }
+        if (!counts.isEmpty()) {
+            List<Map.Entry<String, Integer>> entries = new ArrayList<>(counts.entrySet());
+            entries.sort((a, b) -> Integer.compare(b.getValue(), a.getValue()));
+            List<Map<String, Object>> out = new ArrayList<>(entries.size());
+            for (int i = 0; i < entries.size(); i++) {
+                Map<String, Object> m = new LinkedHashMap<>();
+                // 中文标签既是展示名也是标识：商品卡直接用 product_tag 渲染角标
+                m.put("tagCode", entries.get(i).getKey());
+                m.put("tagName", entries.get(i).getKey());
+                m.put("sortOrder", i);
+                m.put("productCount", entries.get(i).getValue());
+                out.add(m);
+            }
+            return ApiResponse.success(out);
+        }
+
+        // ② 回退：管理端维护且启用的标签（仅当前店铺）
         List<MallTagOption> tags = mallTagOptionMapper.selectList(
                 new LambdaQueryWrapper<MallTagOption>()
+                        .eq(MallTagOption::getTenantId, tenantId)
                         .eq(MallTagOption::getStatus, 1)
                         .orderByAsc(MallTagOption::getSortOrder)
                         .orderByAsc(MallTagOption::getId));
 
-        // 只回必要字段（不下发 tenant_id / 审计列），字段名与前端 TS 类型对齐
         List<Map<String, Object>> out = tags.stream().map(t -> {
             Map<String, Object> m = new LinkedHashMap<>();
             m.put("tagCode", t.getTagCode());

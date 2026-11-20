@@ -1162,6 +1162,31 @@ public class DatabaseInitializer implements CommandLineRunner {
                 jdbcTemplate.execute(
                     "INSERT INTO sys_user (id, tenant_id, username, password, nickname, is_super_admin, status, deleted, create_time) " +
                     "VALUES (1, 1, 'admin', '" + passwordHash + "', '超级管理员', TRUE, 1, 0, CURRENT_TIMESTAMP) ON CONFLICT (id) DO NOTHING");
+            } else {
+                // 迁移 V5.0.0 会在 Flyway 阶段直接写入 admin/admin123，
+                // 因此上面的 resolveInitAdminPassword fail-fast 在空库首启时不会触发。
+                // 这里做一次「弱口令升级」：配置了 APP_INIT_ADMIN_PASSWORD 就覆盖默认口令；
+                // 未配置则明确告警，提醒部署者首次登录必须改密。
+                try {
+                    String currentHash = jdbcTemplate.queryForObject(
+                            "SELECT password FROM sys_user WHERE username = 'admin' AND deleted = 0 ORDER BY id LIMIT 1",
+                            String.class);
+                    if (currentHash != null && BCrypt.checkpw("admin123", currentHash)) {
+                        String configured = initAdminPassword == null ? "" : initAdminPassword.trim();
+                        if (!configured.isEmpty()) {
+                            jdbcTemplate.update(
+                                    "UPDATE sys_user SET password = ?, update_time = now() "
+                                            + "WHERE username = 'admin' AND deleted = 0",
+                                    BCrypt.hashpw(configured, BCrypt.gensalt()));
+                            log.warn("检测到 admin 仍使用内置弱口令，已按 APP_INIT_ADMIN_PASSWORD 更新");
+                        } else {
+                            log.warn("⚠️ admin 仍使用内置弱口令 admin123：请首次登录后立即修改；"
+                                    + "生产部署建议注入 APP_INIT_ADMIN_PASSWORD 自动覆盖");
+                        }
+                    }
+                } catch (Exception e) {
+                    log.warn("检查默认管理员口令强度失败（非致命）: {}", e.getMessage());
+                }
             }
         } catch (IllegalStateException e) {
             // 见 resolveInitAdminPassword：生产 profile 且需要创建默认管理员时，缺口令即终止启动

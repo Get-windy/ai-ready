@@ -36,9 +36,9 @@ public class MallTagServiceImpl extends ServiceImpl<MallTagMapper, MallTag> impl
     }
 
     @Override
-    public IPage<MallTagVO> getPage(Long tenantId, String keyword, int pageNum, int pageSize) {
+    public IPage<MallTagVO> getPage(Long tenantId, String keyword, Integer status, int pageNum, int pageSize) {
         Page<MallTag> page = new Page<>(pageNum, pageSize);
-        IPage<MallTag> tagPage = baseMapper.selectPage(page, tenantId, keyword);
+        IPage<MallTag> tagPage = baseMapper.selectPage(page, tenantId, keyword, status);
 
         Map<String, TagAgg> aggMap = aggregateProducts(tenantId);
 
@@ -109,7 +109,9 @@ public class MallTagServiceImpl extends ServiceImpl<MallTagMapper, MallTag> impl
         if (exists.size() >= STANDARD_SLOT_COUNT) {
             return tags;
         }
-        // 补齐缺失的标准槽位（昵称默认「标签N」）
+        // 补齐缺失的标准槽位（昵称默认「标签N」）。
+        // ⚠️ 默认 **停用**：占位标签不参与商品勾选/上架列，避免「标签1..标签20」噪音；
+        //    租户改名并启用后才会被 /list 下发。
         for (int i = 1; i <= STANDARD_SLOT_COUNT; i++) {
             String code = "TAG_" + i;
             if (exists.contains(code)) {
@@ -120,7 +122,7 @@ public class MallTagServiceImpl extends ServiceImpl<MallTagMapper, MallTag> impl
             t.setTagCode(code);
             t.setTagName("标签" + i);
             t.setSortOrder(i - 1);
-            t.setStatus(1);
+            t.setStatus(0);
             try {
                 save(t);
             } catch (Exception e) {

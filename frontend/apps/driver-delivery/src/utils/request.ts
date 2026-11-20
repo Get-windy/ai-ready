@@ -64,7 +64,11 @@ service.interceptors.response.use(
 
     if (code === 401) {
       localStorage.removeItem('token')
-      // 可选：跳转登录页
+      localStorage.removeItem('delivery_token')
+      if (!window.location.pathname.startsWith('/login')) {
+        const redirect = window.location.pathname + window.location.search
+        window.location.replace(`/login?redirect=${encodeURIComponent(redirect)}`)
+      }
       return Promise.reject(new Error(msg || '登录已过期'))
     }
 
@@ -73,6 +77,11 @@ service.interceptors.response.use(
   (error) => {
     if (error.response?.status === 401) {
       localStorage.removeItem('token')
+      localStorage.removeItem('delivery_token')
+      if (!window.location.pathname.startsWith('/login')) {
+        const redirect = window.location.pathname + window.location.search
+        window.location.replace(`/login?redirect=${encodeURIComponent(redirect)}`)
+      }
     }
     return Promise.reject(error)
   }

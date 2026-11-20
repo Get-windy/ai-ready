@@ -20,7 +20,7 @@ export default defineConfig({
     }
   },
   server: {
-    port: 3004,
+    port: 5660,
     host: true,
     // 司机端所有 /api/** 转发到 core-api（`utils/request` 的 baseURL 为 /api）
     proxy: {

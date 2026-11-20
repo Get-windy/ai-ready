@@ -27,11 +27,31 @@ function createClient(baseURL: string): AxiosInstance {
     (error) => Promise.reject(error)
   )
   client.interceptors.response.use(
-    (response) => response.data,
+    (response) => {
+      const body: any = response.data
+      // 后端统一返回 Result<T> = { code, message, data }。
+      // 页面普遍按「载荷即数组/对象」使用（res.map / tasks.filter），
+      // 因此在这里解包；没有信封的接口（极少数）原样返回，避免再写一层 .data。
+      if (
+        body &&
+        typeof body === 'object' &&
+        !Array.isArray(body) &&
+        'code' in body &&
+        'data' in body
+      ) {
+        return body.data
+      }
+      return body
+    },
     (error) => {
       if (error.response?.status === 401) {
         const userStore = useUserStore()
         userStore.logout()
+        // 与管理端一致：401 清会话后回登录页，并记住原地址
+        if (!window.location.pathname.startsWith('/login')) {
+          const redirect = window.location.pathname + window.location.search
+          window.location.replace(`/login?redirect=${encodeURIComponent(redirect)}`)
+        }
       }
       return Promise.reject(error)
     }
@@ -125,11 +145,17 @@ export const api = {
       request.get<any, InventoryRecord[]>('/inventory/query', { params }),
   },
 
-  /** PdaAuthController — 认证 */
+  /**
+   * 认证：与管理端/司机端同一套账号体系（`POST /api/auth/login`）。
+   * ⚠️ 后端登录**强制图形验证码**，且要求 body 传 `captcha/captchaKey`；
+   *    原实现走 `/api/v1/warehouse/auth/login?username=&password=`，既没有验证码，
+   *    也不是统一登录端点 —— 登录必然失败。这里改走 `/api` 前缀的 erpRequest。
+   */
   auth: {
-    login: (username: string, password: string) =>
-      request.post('/auth/login', null, { params: { username, password } }),
-    logout: () => request.post('/auth/logout'),
+    getCaptcha: () => erpRequest.get('/auth/captcha'),
+    login: (data: { username: string; password: string; captcha?: string; captchaKey?: string }) =>
+      erpRequest.post('/auth/login', data),
+    logout: () => erpRequest.post('/auth/logout'),
   },
 
   /**
