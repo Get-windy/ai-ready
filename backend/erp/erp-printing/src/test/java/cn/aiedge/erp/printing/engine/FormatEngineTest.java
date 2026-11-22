@@ -79,6 +79,57 @@ class FormatEngineTest {
     }
 
     @Test
+    @DisplayName("自由布局：显示名只改变打印名称，绑定字段仍取自 field")
+    void testFreeLayoutFieldDisplayName() {
+        String templateJson = """
+                {
+                    "paperSize": "A4",
+                    "marginTop": 10,
+                    "marginLeft": 10,
+                    "components": [
+                        {
+                            "type": "field",
+                            "x": 0, "y": 0, "w": 60, "h": 15,
+                            "field": "customerCode",
+                            "label": "客户号"
+                        }
+                    ]
+                }
+                """;
+        String dataJson = """
+                {"customerCode": "C001"}
+                """;
+
+        String html = formatEngine.renderToHtml(templateJson, dataJson);
+        assertTrue(html.contains("客户号：C001"), "显示名应作为打印前缀");
+        assertFalse(html.contains("customerCode"), "绑定字段名不应出现在打印内容里");
+    }
+
+    @Test
+    @DisplayName("自由布局：组件顶层的字号/对齐要落到打印样式里")
+    void testFreeLayoutTopLevelStyle() {
+        String templateJson = """
+                {
+                    "paperSize": "A4",
+                    "marginTop": 10,
+                    "marginLeft": 10,
+                    "components": [
+                        {
+                            "type": "label",
+                            "x": 0, "y": 0, "w": 120, "h": 20,
+                            "content": "居中标题",
+                            "fontSize": 20,
+                            "textAlign": "center"
+                        }
+                    ]
+                }
+                """;
+        String html = formatEngine.renderToHtml(templateJson, "{}");
+        assertTrue(html.contains("font-size:20px"), "顶层 fontSize 应被引擎采纳");
+        assertTrue(html.contains("text-align:center"), "顶层 textAlign 应被引擎采纳");
+    }
+
+    @Test
     @DisplayName("多标签排版：一行 2 个、超出自动分页")
     void testLabelSheetRowsAndPaging() {
         String templateJson = """

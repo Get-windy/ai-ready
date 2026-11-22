@@ -35,9 +35,9 @@ const handleCompleteTask = async () => {
     await api.task.complete(taskId, 'PUTAWAY')
     showToast('上架完成')
     router.push('/putaway')
-  } catch (err) {
+  } catch (err: any) {
     console.error('[上架] 完成失败', err)
-    showToast('操作失败')
+    showToast(err?.message || '操作失败')
   } finally {
     closeToast()
   }

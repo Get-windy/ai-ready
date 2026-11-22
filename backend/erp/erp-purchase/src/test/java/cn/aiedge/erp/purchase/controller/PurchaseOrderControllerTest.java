@@ -1,6 +1,7 @@
 package cn.aiedge.erp.purchase.controller;
 
 import cn.aiedge.base.config.GlobalExceptionHandler;
+import cn.aiedge.base.security.DocOwnershipGuard;
 import cn.aiedge.common.exception.BusinessException;
 import cn.aiedge.erp.purchase.dto.PurchaseOrderDTO;
 import cn.aiedge.erp.purchase.entity.PurchaseOrder;
@@ -47,6 +48,10 @@ class PurchaseOrderControllerTest {
 
     @MockBean
     private PurchaseOrderItemMapper purchaseOrderItemMapper;
+
+    /** Controller 构造器新增的单据归属守卫；WebMvcTest 不会自动扫描 core-base。 */
+    @MockBean
+    private DocOwnershipGuard docOwnershipGuard;
 
     private PurchaseOrder testOrder;
     private PurchaseOrderDTO testOrderDTO;

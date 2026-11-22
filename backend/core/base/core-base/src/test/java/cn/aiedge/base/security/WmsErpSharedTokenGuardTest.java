@@ -126,7 +126,8 @@ class WmsErpSharedTokenGuardTest {
     @Test
     @DisplayName("静态④：SaTokenConfig 两处白名单仍放行 /api/wms/erp/**（任一 order 被删即红）")
     void saTokenWhitelistStillOpensReachabilityOnBothLayers() {
-        SaTokenConfig config = new SaTokenConfig(mock(StpInterfaceImpl.class), new TenantHeaderInterceptor());
+        SaTokenConfig config = new SaTokenConfig(mock(StpInterfaceImpl.class),
+                new TenantHeaderInterceptor(), new PrincipalDomainInterceptor());
         InterceptorRegistry registry = new InterceptorRegistry();
         config.addInterceptors(registry);
 

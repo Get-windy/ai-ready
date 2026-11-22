@@ -10,6 +10,13 @@ import java.util.List;
 
 public interface MoveService {
     boolean saveTask(WmsMoveTask task);
+    /**
+     * 建单 + 明细一次落库（PDA 创建移库用，单事务）。
+     *
+     * <p>补单头缺省值（单号 / 待处理状态 / 移库类型）；明细为空时只建单头，
+     * 交给后台后续补明细。校验由调用方在调用前完成，避免事务提交后才报错留下孤儿单头。</p>
+     */
+    WmsMoveTask createWithDetails(WmsMoveTask task, List<WmsMoveDetail> details);
     boolean updateTask(WmsMoveTask task);
     WmsMoveTask getTaskById(Long id);
     Page<WmsMoveTask> pageTask(Page<WmsMoveTask> page, MoveTaskQuery query);

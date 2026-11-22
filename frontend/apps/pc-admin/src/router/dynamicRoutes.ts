@@ -699,6 +699,10 @@ const componentMap: Record<string, () => Promise<any>> = {
   'mall/shop-decoration/index': () => import('@/views/mall/shop-decoration/index.vue'),
   'mall/notice-config': () => import('@/views/mall/notice-config/index.vue'),
   'mall/notice-config/index': () => import('@/views/mall/notice-config/index.vue'),
+  'mall/chat': () => import('@/views/mall/chat/index.vue'),
+  'mall/chat/index': () => import('@/views/mall/chat/index.vue'),
+  'mall/collaboration': () => import('@/views/mall/collaboration/index.vue'),
+  'mall/collaboration/index': () => import('@/views/mall/collaboration/index.vue'),
   'mall/keyword-bank': () => import('@/views/mall/keyword-bank/index.vue'),
   'mall/keyword-bank/index': () => import('@/views/mall/keyword-bank/index.vue'),
 

@@ -45,7 +45,65 @@ public class CustomerController {
             @Parameter(description = "每页数量") @RequestParam(defaultValue = "20") int pageSize) {
         return customerService.pageList(keyword, customerType, customerLevel, status, salesPersonId, pageNum, pageSize);
     }
-    
+
+    /**
+     * 公海客户分页：CRM 客户池里「未分配」的客户，所有销售/业务/客服可见。
+     * 支持按区域（省/市/区）与客户来源（渠道）过滤；已分配客户不在公海。
+     */
+    @Operation(summary = "公海客户分页（未分配）")
+    @SaCheckPermission("crm:customer:list")
+    @GetMapping("/pool/page")
+    public Page<Customer> poolPage(
+            @Parameter(description = "关键词") @RequestParam(required = false) String keyword,
+            @Parameter(description = "省") @RequestParam(required = false) String province,
+            @Parameter(description = "市") @RequestParam(required = false) String city,
+            @Parameter(description = "区县") @RequestParam(required = false) String district,
+            @Parameter(description = "客户来源/渠道") @RequestParam(required = false) Integer channel,
+            @Parameter(description = "页码") @RequestParam(defaultValue = "1") int pageNum,
+            @Parameter(description = "每页数量") @RequestParam(defaultValue = "20") int pageSize) {
+        var wrapper = new com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper<Customer>()
+                .eq(Customer::getDeleted, 0)
+                .isNull(Customer::getSalesPersonId)
+                .like(org.springframework.util.StringUtils.hasText(keyword), Customer::getCustomerName, keyword)
+                .eq(org.springframework.util.StringUtils.hasText(province), Customer::getProvince, province)
+                .eq(org.springframework.util.StringUtils.hasText(city), Customer::getCity, city)
+                .eq(org.springframework.util.StringUtils.hasText(district), Customer::getDistrict, district)
+                .eq(channel != null, Customer::getCustomerSource, channel)
+                .orderByDesc(Customer::getCreatedAt);
+        return customerService.page(new Page<>(pageNum, pageSize), wrapper);
+    }
+
+    /**
+     * 领取公海客户：并发安全（只有当前仍未被领取时更新成功）。
+     * 领取后客户从公海消失，进入「我的客户」。
+     */
+    @Operation(summary = "领取公海客户")
+    @SaCheckPermission("crm:customer:update")
+    @PostMapping("/{id}/claim")
+    public Customer claimPoolCustomer(@PathVariable Long id) {
+        Long me = cn.dev33.satoken.stp.StpUtil.getLoginIdAsLong();
+        // 曾进过公海池 = 本次属于「公海回捞」，与直接新建的新客成交区分开，供考核复盘
+        Long poolHistory = customerPoolMapper.selectCount(
+                new com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper<cn.aiedge.crm.customer.entity.CustomerPool>()
+                        .eq(cn.aiedge.crm.customer.entity.CustomerPool::getCustomerId, id)
+                        .eq(cn.aiedge.crm.customer.entity.CustomerPool::getDeleted, 0));
+        boolean reclaimed = poolHistory != null && poolHistory > 0;
+        boolean updated = customerService.update(
+                new com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper<Customer>()
+                        .eq(Customer::getId, id)
+                        .eq(Customer::getDeleted, 0)
+                        .isNull(Customer::getSalesPersonId)
+                        .set(Customer::getSalesPersonId, me)
+                        .set(Customer::getSalesPersonName, cn.aiedge.base.utils.SecurityUtils.getCurrentUsername())
+                        .set(reclaimed, Customer::getAcquisitionType, 2)
+                        .setSql(reclaimed, "reclaim_count = COALESCE(reclaim_count, 0) + 1")
+                        .set(Customer::getUpdatedAt, java.time.LocalDateTime.now()));
+        if (!updated) {
+            throw BusinessException.badRequest("该客户已被领取或不存在");
+        }
+        return customerService.getById(id);
+    }
+
     @Operation(summary = "获取客户详情")
     @SaCheckPermission("crm:customer:view")
     @GetMapping("/{id}")

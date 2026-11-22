@@ -315,7 +315,7 @@
           </div>
           <div class="notice-list">
             <div
-              v-for="n in notices"
+              v-for="n in notices.slice(0, 5)"
               :key="n.id"
               class="notice-item"
             >
@@ -330,6 +330,59 @@
             </div>
           </div>
         </div>
+
+        <!-- 客户会话：买家/人工/AI 同一窗口，点击进入工作台 -->
+        <div
+          v-if="canViewChat"
+          class="dash-section chat-section"
+        >
+          <div class="section-header">
+            <h2 class="section-title">
+              <span class="title-bar" /> 客户会话
+              <a-badge
+                v-if="chatUnread > 0"
+                :count="chatUnread"
+                :overflow-count="99"
+                class="chat-badge"
+              />
+            </h2>
+            <a
+              class="chat-link"
+              @click="goChat()"
+            >查看全部</a>
+          </div>
+          <div
+            v-if="chatError"
+            class="empty-text"
+          >
+            {{ chatError }}
+          </div>
+          <div
+            v-for="c in chatConversations"
+            :key="c.id"
+            class="chat-item"
+            @click="goChat(c.id)"
+          >
+            <div class="chat-item__head">
+              <span class="chat-item__name">{{ c.buyerName || '买家' }}</span>
+              <span class="chat-item__time">{{ formatChatTime(c.lastMessageAt) }}</span>
+            </div>
+            <div class="chat-item__preview">
+              {{ c.lastMessagePreview || '（暂无消息）' }}
+              <a-badge
+                v-if="c.staffUnread"
+                :count="c.staffUnread"
+              />
+            </div>
+          </div>
+          <div
+            v-if="!chatError && chatConversations.length === 0"
+            class="empty-text"
+          >
+            暂无客户咨询
+          </div>
+        </div>
+
         <div class="ad-banner">
           <div class="ad-placeholder">
             聚合在线支付<br>抄底费率
@@ -380,8 +433,10 @@
 
 <script setup lang="ts">
 import { ref, computed, onMounted, onBeforeUnmount, nextTick, watch } from 'vue'
+import { useRouter } from 'vue-router'
 import { LeftOutlined, RightOutlined } from '@ant-design/icons-vue'
 import { useUserStore } from '@/stores/user'
+import { mallChatApi, type ChatConversation } from '@/api/mall-chat'
 import { hasPermission } from '@/utils/permission'
 import {
   ALL_INDICATORS,
@@ -415,6 +470,15 @@ const currentRole = computed<UserRole>(() => mapUserTypeToRole(userStore.userTyp
  * 都显示了出来。是否可见只认权限码，不认 userType。
  */
 const canViewFinancials = computed(() => hasPermission('finance:report:view'))
+
+/**
+ * 客户会话卡片的可见性。
+ *
+ * <p>此前这里无条件请求 `/erp/mall/chat/conversations`，没有该权限的账号（含未开通
+ * 商城权益的租户）每次进工作台都会收到 403，并被错误上报系统记一条 Sentry 异常。
+ * 卡片本身没有单独的数据源可选，因此按权限整块隐藏，不做「请求失败再提示」。</p>
+ */
+const canViewChat = computed(() => hasPermission('mall:chat:list'))
 
 // ── 指标 ──────────────────────────────────────
 const currentIndicators = ref<KpiIndicator[]>([])
@@ -548,6 +612,46 @@ const notices = ref<{ id: number; title: string; date: string }[]>([
   { id: 9, title: '短信签名备案通知', date: '2024-01-04' }
 ])
 
+// ── 客户会话（工作台右侧） ─────────────────────
+const router = useRouter()
+const chatConversations = ref<ChatConversation[]>([])
+const chatUnread = ref(0)
+const chatError = ref('')
+
+async function loadChatOverview() {
+  // 无权限时不发请求：既避免 403，也避免错误上报把「未开通」当成异常记录
+  if (!canViewChat.value) {
+    chatConversations.value = []
+    chatUnread.value = 0
+    chatError.value = ''
+    return
+  }
+  try {
+    const res = await mallChatApi.conversations({ pageNum: 1, pageSize: 6 })
+    chatConversations.value = (res.data as any)?.records || []
+    const cnt = await mallChatApi.unreadCount()
+    chatUnread.value = Number(cnt.data?.unreadCount || 0)
+    chatError.value = ''
+  } catch (e: any) {
+    // 未开通商城模块时如实提示，不伪造空会话
+    chatConversations.value = []
+    chatUnread.value = 0
+    chatError.value = e?.response?.status === 403 ? '商城模块未开通或无权限' : '客户会话加载失败'
+  }
+}
+
+function goChat(id?: string) {
+  router.push({ path: '/mall/chat', query: id ? { id: String(id) } : {} })
+}
+
+function formatChatTime(raw?: string): string {
+  if (!raw) return ''
+  const s = String(raw).replace('T', ' ')
+  const now = new Date()
+  const ymd = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`
+  return s.startsWith(ymd) ? s.slice(11, 16) : s.slice(5, 10)
+}
+
 // ── KPI 滚动 ──────────────────────────────────
 const kpiScrollRef = ref<HTMLElement>()
 const kpiScrollable = ref(false)
@@ -611,7 +715,9 @@ async function loadDashboardData() {
   // 趋势/排行并行：慢的那一块只影响自己的卡片，不再让整个工作台等 30s。
   const loadStats = async () => {
     try {
-      const stats = (await dashboardApi.getStats(undefined, { timeout: 15000 })) as unknown as DashboardStats
+      // maxRetries: 0 —— 聚合接口本身很重，超时后重试只会把同一次慢查询放大成 3 份并发
+      //（默认 GET 网络错误/超时会重试 2 次）。这里失败就按「—」降级，不再火上浇油。
+      const stats = (await dashboardApi.getStats(undefined, { timeout: 15000, maxRetries: 0 })) as unknown as DashboardStats
       kpiStats.value = (stats || {}) as Record<string, unknown>
       realtime.value = {
         monthlyIncome: pickNum(stats?.monthlyIncome),
@@ -767,6 +873,7 @@ const handleResize = () => {
 onMounted(() => {
   refreshIndicators()
   loadDashboardData()
+  loadChatOverview()
   window.addEventListener('resize', handleResize)
   nextTick(() => {
     if (kpiScrollRef.value) {
@@ -1078,6 +1185,67 @@ onBeforeUnmount(() => {
 .notice-date {
   color: var(--text-3, #64748b);
   flex-shrink: 0;
+}
+
+/* ── 客户会话 ── */
+.chat-section {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  min-height: 180px;
+  overflow: hidden;
+}
+
+.chat-link {
+  font-size: 12px;
+  color: var(--brand-500, #2f6bff);
+  cursor: pointer;
+}
+
+.chat-badge {
+  margin-left: 6px;
+}
+
+.chat-item {
+  padding: 8px 0;
+  border-bottom: 1px solid #f5f5f5;
+  cursor: pointer;
+}
+
+.chat-item:hover {
+  background: #f7f9fc;
+}
+
+.chat-item__head,
+.chat-item__preview {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+}
+
+.chat-item__name {
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--text-1, #0f172a);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.chat-item__time {
+  font-size: 11px;
+  color: var(--text-3, #94a3b8);
+  flex-shrink: 0;
+}
+
+.chat-item__preview {
+  margin-top: 2px;
+  font-size: 12px;
+  color: var(--text-3, #64748b);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 /* ── 广告 ── */

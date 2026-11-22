@@ -1,9 +1,10 @@
 <script setup lang="ts">
 import { ref } from 'vue'
+import { useRouter } from 'vue-router'
 import { NavBar, Search, Card, Tag, Empty, showLoadingToast, closeToast, showToast } from 'vant'
 import { api } from '@/api'
 
-
+const router = useRouter()
 const searchValue = ref('')
 const results = ref<any[]>([])
 const searched = ref(false)
@@ -36,7 +37,7 @@ const handleSearch = async () => {
 
 <template>
   <div class="inventory-page">
-    <NavBar title="库存查询" />
+    <NavBar title="库存查询" left-arrow @click-left="router.back()" />
 
     <div class="search-bar">
       <Search

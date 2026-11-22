@@ -62,7 +62,7 @@
 </template>
 
 <script setup lang="ts">
-import { ref, onMounted } from 'vue'
+import { ref, onMounted, onActivated, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { showToast } from 'vant'
 import { api, unwrap, pageRecords, pageTotal } from '@/api'
@@ -119,8 +119,11 @@ const errMsg = (e: any) => e?.response?.data?.message || e?.message || '操作�
 
 const loadStats = async () => {
   stats.value = null
+  const sid = userStore.salesPersonId
+  // salesPersonId 为空时后端不按人过滤，会拉全租户；此时宁可不请求
+  if (!sid) return
   try {
-    const res = await api.opportunity.statistics(userStore.salesPersonId)
+    const res = await api.opportunity.statistics(sid)
     const d = unwrap(res)
     if (d && typeof d === 'object') stats.value = d
   } catch {
@@ -129,10 +132,18 @@ const loadStats = async () => {
 }
 
 const loadMore = async () => {
+  const sid = userStore.salesPersonId
+  if (!sid) {
+    // 用户信息未就绪：不请求，等 watch 到 id 后由 reload 加载
+    loading.value = false
+    refreshing.value = false
+    finished.value = true
+    return
+  }
   loading.value = true
   try {
     const res = await api.opportunity.page({
-      salesPersonId: userStore.salesPersonId || undefined,
+      salesPersonId: sid,
       opportunityStage: stage.value > 0 ? stage.value : undefined,
       pageNum: pageNum.value,
       pageSize
@@ -163,10 +174,27 @@ const openDetail = (item: any) => {
   router.push(`/opportunity/${item.id}`)
 }
 
+let firstActivated = true
 onMounted(() => {
   // van-list 会自动触发首次 load；这里只并行拉一次统计
-  loadStats()
+  if (userStore.salesPersonId) loadStats()
 })
+
+// 从详情返回时重新加载（keep-alive 下 onMounted 不会再次执行）
+onActivated(() => {
+  if (firstActivated) {
+    firstActivated = false
+    return
+  }
+  reload()
+})
+
+watch(
+  () => userStore.salesPersonId,
+  (sid) => {
+    if (sid) reload()
+  }
+)
 </script>
 
 <style scoped lang="scss">

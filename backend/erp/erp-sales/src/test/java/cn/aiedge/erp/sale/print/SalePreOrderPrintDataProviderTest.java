@@ -11,13 +11,17 @@ import cn.aiedge.erp.sale.preorder.entity.SalePreOrder;
 import cn.aiedge.erp.sale.preorder.entity.SalePreOrderItem;
 import cn.aiedge.erp.sale.preorder.mapper.SalePreOrderItemMapper;
 import cn.aiedge.erp.sale.preorder.mapper.SalePreOrderMapper;
+import cn.dev33.satoken.stp.StpUtil;
 import com.baomidou.mybatisplus.core.conditions.Wrapper;
+import org.junit.jupiter.api.AfterAll;
+import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentMatchers;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
+import org.mockito.MockedStatic;
 import org.mockito.junit.jupiter.MockitoExtension;
 
 import java.math.BigDecimal;
@@ -27,11 +31,28 @@ import java.util.List;
 import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.*;
+import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.Mockito.mockStatic;
 import static org.mockito.Mockito.when;
 
 @ExtendWith(MockitoExtension.class)
 @DisplayName("预订货单打印数据装配器")
 class SalePreOrderPrintDataProviderTest {
+
+    /** 打印取数新增了归属/权限校验；单测里以「已登录且有全部打印权限」放行。 */
+    private static MockedStatic<StpUtil> stp;
+
+    @BeforeAll
+    static void allowPrint() {
+        stp = mockStatic(StpUtil.class);
+        stp.when(() -> StpUtil.hasPermission(anyString())).thenReturn(true);
+        stp.when(StpUtil::getLoginIdDefaultNull).thenReturn(1L);
+    }
+
+    @AfterAll
+    static void closeStp() {
+        stp.close();
+    }
 
     @Mock
     private SalePreOrderMapper orderMapper;

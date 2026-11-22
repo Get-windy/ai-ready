@@ -24,7 +24,7 @@ const routes: RouteRecordRaw[] = [
     path: '/customer/:id/follow-up',
     name: 'CustomerFollowUp',
     component: () => import('@/views/customer/follow-up.vue'),
-    meta: { title: '跟进记录', showTabBar: false }
+    meta: { title: '新增跟进', showTabBar: false }
   },
   {
     path: '/visit',

@@ -1,7 +1,7 @@
 # 商城 App 设计方案（订货商城 C 端）
 
 > **状态**：首版方案，待评审（2026-09-26）
-> **载体**：`frontend/apps/mobile-mall`（Vue 3.4 + Vite 5 + **Vant 4** + Pinia + PWA，独立 dev 端口 `3002`）
+> **载体**：`frontend/apps/mobile-mall`（Vue 3.4 + Vite 5 + **Vant 4** + Pinia + PWA，独立 dev 端口 `5658`）
 > **后端面**：现有 `/api/v1/mall/{auth,cart,orders,party-link,payments,products,user}` 7 族 **49 个端点**（auth 6 / cart 8 / orders 6 / party-link 11 / payments 3 / products 8 / user 7）
 > **交互范式对标**：**手机淘宝**（顶部横向二级 Tab 吸顶）+ 4 张同行业订货 App 实拍截图（餐饮食材 / 餐饮货仓 / 生鲜果蔬）
 > **前置阅读**：`../../TRADE_MODULE_AUDIT_20260923.md`（商城现状、5 个 P0）、`../交易模块/README.md`（菜单与页面口径）、`../交易模块/_开发指南-金标准.md`

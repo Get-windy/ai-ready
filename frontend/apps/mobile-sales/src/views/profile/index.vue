@@ -37,7 +37,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, ref, onMounted } from 'vue'
+import { computed, ref, onMounted, onActivated } from 'vue'
 import { useRouter } from 'vue-router'
 import { showConfirmDialog, showToast } from 'vant'
 import { useUserStore } from '@/stores/user'
@@ -54,14 +54,23 @@ const initial = computed(() => (userStore.user?.nickname || userStore.user?.user
 const loadUnread = async () => {
   try {
     const res: any = await api.notification.unreadCount()
+    // 后端 UnreadCountVO 的总未读字段是 total
     const d = res?.data ?? res
-    unread.value = Number(d?.count ?? d?.unreadCount ?? d) || 0
+    unread.value = Number(d?.total) || 0
   } catch {
     unread.value = 0
   }
 }
 
+let firstActivated = true
 onMounted(loadUnread)
+onActivated(() => {
+  if (firstActivated) {
+    firstActivated = false
+    return
+  }
+  loadUnread()
+})
 
 const handleLogout = async () => {
   try {

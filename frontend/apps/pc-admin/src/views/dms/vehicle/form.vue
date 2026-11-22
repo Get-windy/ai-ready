@@ -327,6 +327,25 @@
         <FormSection title="车主信息" :tip="form.ownershipType === 1 ? '公司自有车辆可留空' : '个人自带 / 租赁车辆必填车主'">
           <a-row :gutter="24">
             <a-col :span="12">
+              <a-form-item label="专属配送员">
+                <a-select
+                  v-model:value="form.fixedRiderId"
+                  placeholder="强关联模式下指定专人专车"
+                  size="small"
+                  show-search
+                  option-filter-prop="label"
+                  :options="riderOptions"
+                  allow-clear
+                  @change="onFixedRiderChange"
+                />
+                <div class="form-tip">
+                  仅「员工与车辆强关联（专人专车）」开启时限制出车绑定；弱关联下仅作车辆负责人参考。
+                </div>
+              </a-form-item>
+            </a-col>
+          </a-row>
+          <a-row :gutter="24">
+            <a-col :span="12">
               <a-form-item label="车主姓名">
                 <a-input
                   v-model:value="form.ownerName"
@@ -406,6 +425,7 @@ import type { FormInstance } from 'ant-design-vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ArrowLeftOutlined } from '@ant-design/icons-vue'
 import { vehicleApi } from '@/api/dms/vehicle'
+import { riderApi } from '@/api/dms/rider'
 
 const route = useRoute()
 const router = useRouter()
@@ -445,8 +465,32 @@ const form = reactive<Record<string, any>>({
   inspectionExpireDate: undefined,
   ownerName: '',
   ownerPhone: '',
+  fixedRiderId: undefined,
+  fixedRiderName: '',
   remark: '',
 })
+
+/** 专属配送员选项（强关联：专人专车时校验） */
+const riderOptions = ref<{ label: string; value: string | number }[]>([])
+
+async function loadRiders() {
+  try {
+    const res: any = await riderApi.list({ pageSize: 500 })
+    const rows = Array.isArray(res) ? res : (res?.records || res?.data?.records || res?.data || [])
+    riderOptions.value = (rows || []).map((r: any) => ({
+      label: `${r.realName || ''}${r.riderNo ? `（${r.riderNo}）` : ''}`,
+      value: String(r.id),
+    }))
+  } catch (error) {
+    console.warn('[车辆管理] 配送员选项加载失败', error)
+    riderOptions.value = []
+  }
+}
+
+function onFixedRiderChange(value: any) {
+  const hit = riderOptions.value.find(r => String(r.value) === String(value))
+  form.fixedRiderName = hit ? String(hit.label).replace(/（.*）$/, '') : ''
+}
 
 const rules: Record<string, any[]> = {
   plateNo: [
@@ -560,6 +604,7 @@ async function loadDetail(id: number | string) {
 
 onMounted(async () => {
   document.addEventListener('keydown', handleKeydown)
+  loadRiders()
   const id = route.params.id || route.query.id
   if (id) {
     await loadDetail(id as string)

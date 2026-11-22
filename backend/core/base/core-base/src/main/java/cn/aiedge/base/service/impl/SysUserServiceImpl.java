@@ -184,6 +184,8 @@ public class SysUserServiceImpl extends ServiceImpl<SysUserMapper, SysUser>
 
         // 登录成功，生成Token
         StpUtil.login(user.getId());
+        // 员工域标记：与商城 token 隔离（见 PrincipalDomainInterceptor）
+        cn.aiedge.base.security.PrincipalType.markStaff();
         String token = StpUtil.getTokenValue();
 
         // 将租户ID存入Sa-Token Session，避免多租户拦截器递归查询

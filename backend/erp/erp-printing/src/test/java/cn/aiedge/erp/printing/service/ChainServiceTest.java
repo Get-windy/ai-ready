@@ -87,7 +87,7 @@ class ChainServiceTest {
                 chainMapper, chainItemMapper, taskMapper, templateMapper,
                 clientMapper, screenshotMapper, screenshotService,
                 objectMapper, taskProducer, redisCache,
-                providerRegistry, printConfigService, printerGroupService
+                providerRegistry, printConfigService, printerGroupService, formatEngine
         );
     }
 

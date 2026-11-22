@@ -24,6 +24,7 @@
     </van-cell-group>
 
     <van-cell-group inset title="常用功能">
+      <van-cell title="消息通知" is-link @click="router.push('/notification')" />
       <van-cell title="修改密码" is-link @click="changePassword" />
       <van-cell title="我的审批" is-link :value="pendingCount > 0 ? String(pendingCount) : ''" @click="goMyApproval" />
       <van-cell title="我的订单" is-link @click="goMyOrder" />
@@ -31,8 +32,9 @@
     </van-cell-group>
 
     <van-cell-group inset title="系统设置">
-      <van-cell title="语言设置" is-link :value="language" @click="showLanguagePicker = true" />
-      <van-cell title="主题设置" is-link :value="theme" @click="showThemePicker = true" />
+      <van-cell title="语言设置" is-link :value="languageLabel" @click="showLanguagePicker = true" />
+      <van-cell title="主题设置" is-link :value="themeLabel" @click="showThemePicker = true" />
+      <van-cell title="更多设置" is-link @click="router.push('/settings')" />
       <van-cell title="清除缓存" is-link @click="clearCache" />
     </van-cell-group>
 
@@ -65,17 +67,21 @@
 </template>
 
 <script setup lang="ts">
-import { ref, onMounted } from 'vue'
+import { computed, ref, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
-import { showConfirmDialog, showSuccessToast } from 'vant'
+import { showConfirmDialog, showSuccessToast, showToast } from 'vant'
 import { api, unwrap } from '@/api'
+import { useUserStore } from '@/stores/user'
 
 const router = useRouter()
 
 const defaultAvatar = 'https://fastly.jsdelivr.net/npm/@vant/assets/cat.jpeg'
 const pendingCount = ref(0)
-const language = ref('简体中文')
-const theme = ref('浅色模式')
+// 与后端 ProfileController#getDefaultPreferences 对齐的原始值（不存中文展示文案）
+const language = ref('zh-CN')
+const theme = ref('light')
+const savingPrefs = ref(false)
+const userStore = useUserStore()
 const showLanguagePicker = ref(false)
 const showThemePicker = ref(false)
 
@@ -90,6 +96,43 @@ const themeOptions = [
   { text: '深色模式', value: 'dark' },
   { text: '跟随系统', value: 'auto' }
 ]
+
+const labelOf = (options: { text: string; value: string }[], value: string) =>
+  options.find((o) => o.value === value)?.text || value
+
+const languageLabel = computed(() => labelOf(languageOptions, language.value))
+const themeLabel = computed(() => labelOf(themeOptions, theme.value))
+
+/** 读取后端已保存的偏好（GET /api/profile/preferences） */
+const loadPreferences = async () => {
+  try {
+    const data: any = unwrap(await api.user.getPreferences())
+    if (data && typeof data === 'object') {
+      if (data.language) language.value = String(data.language)
+      if (data.theme) theme.value = String(data.theme)
+    }
+  } catch (e) {
+    console.warn('[移动端个人中心] 偏好加载失败', e)
+    showToast('偏好设置加载失败')
+  }
+}
+
+/** 先落库再改界面：失败保留原值并提示，不做仅前端的内存修改 */
+const savePreference = async (patch: { language?: string; theme?: string }) => {
+  if (savingPrefs.value) return
+  savingPrefs.value = true
+  try {
+    await api.user.updatePreferences(patch)
+    if (patch.language) language.value = patch.language
+    if (patch.theme) theme.value = patch.theme
+    showSuccessToast('已保存')
+  } catch (e) {
+    console.warn('[移动端个人中心] 偏好保存失败', e)
+    showToast('保存失败，请稍后重试')
+  } finally {
+    savingPrefs.value = false
+  }
+}
 
 /**
  * 2026-10-02 T5 接线：本页原先 `userInfo` 是**写死的假资料**（张三/销售部/销售经理 +
@@ -145,7 +188,10 @@ const loadUserInfo = async () => {
   }
 }
 
-onMounted(loadUserInfo)
+onMounted(() => {
+  loadUserInfo()
+  loadPreferences()
+})
 
 const changePassword = () => {
   router.push('/profile/change-password')
@@ -169,7 +215,12 @@ const clearCache = async () => {
       title: '清除缓存',
       message: '确定要清除缓存吗？'
     })
-    localStorage.clear()
+    // 不能 localStorage.clear()：会把 token / tenant_id / 记住的用户名一起删掉，
+    // 表现为「点清除缓存把自己踢下线」。只清非会话键。
+    const keep = new Set(['token', 'tenant_id', 'remembered_username'])
+    Object.keys(localStorage).forEach((key) => {
+      if (!keep.has(key)) localStorage.removeItem(key)
+    })
     showSuccessToast('缓存已清除')
   } catch {
     // 用户取消
@@ -186,7 +237,7 @@ const handleLogout = async () => {
       title: '退出登录',
       message: '确定要退出登录吗？'
     })
-    localStorage.removeItem('token')
+    await userStore.logout()
     router.replace('/login')
   } catch {
     // 用户取消
@@ -194,13 +245,17 @@ const handleLogout = async () => {
 }
 
 const onLanguageConfirm = ({ selectedOptions }: any) => {
-  language.value = selectedOptions[0].text
   showLanguagePicker.value = false
+  const value = selectedOptions?.[0]?.value
+  if (!value || value === language.value) return
+  savePreference({ language: String(value) })
 }
 
 const onThemeConfirm = ({ selectedOptions }: any) => {
-  theme.value = selectedOptions[0].text
   showThemePicker.value = false
+  const value = selectedOptions?.[0]?.value
+  if (!value || value === theme.value) return
+  savePreference({ theme: String(value) })
 }
 </script>
 

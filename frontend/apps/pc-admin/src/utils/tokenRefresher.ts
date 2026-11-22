@@ -70,7 +70,7 @@ export function removeToken(): void {
 // ── Token 刷新 ──────────────────────────────────────────
 
 /**
- * 调用后端 /api/auth/refresh-token 刷新 Token
+ * 调用后端 /api/auth/refresh 刷新 Token
  * 注意：此函数使用原生 fetch 以避免循环依赖（axios instance 的拦截器依赖本模块）
  */
 export async function refreshToken(): Promise<string> {

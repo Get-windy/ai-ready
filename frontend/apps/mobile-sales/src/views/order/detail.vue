@@ -50,7 +50,7 @@
         <van-cell title="已收金额" :value="detail.receivedAmount" />
       </van-cell-group>
 
-      <van-cell-group inset title="收款信息">
+      <van-cell-group v-if="canViewReceipts" inset title="收款信息">
         <van-cell
           v-for="r in receipts"
           :key="r.id"
@@ -61,18 +61,65 @@
         <van-cell v-if="!receipts.length" title="暂无收款记录" />
       </van-cell-group>
 
-      <p class="readonly-tip">本页仅供查看，审批与收款操作请在管理端完成</p>
+      <p v-if="!canPrint && !canSubmit && !canCancel" class="readonly-tip">
+        当前角色没有可用的订单操作权限
+      </p>
     </div>
+
+    <div v-if="detail && (canPrint || canSubmit || canCancel)" class="action-bar">
+      <van-button
+        v-if="canPrint"
+        size="small"
+        plain
+        type="primary"
+        @click="printRef?.open()"
+      >
+        打印
+      </van-button>
+      <van-button
+        v-if="canSubmit"
+        size="small"
+        type="primary"
+        :loading="acting"
+        @click="onSubmit"
+      >
+        提交审核
+      </van-button>
+      <van-button
+        v-if="canCancel"
+        size="small"
+        plain
+        type="danger"
+        :loading="acting"
+        @click="onCancel"
+      >
+        取消作业
+      </van-button>
+    </div>
+
+    <PrintSelectDialog
+      ref="printRef"
+      page-code="sale"
+      :document-id="orderId"
+      :document-no="detail?.orderNo"
+    />
   </div>
 </template>
 
 <script setup lang="ts">
-import { onActivated, ref } from 'vue'
+import { computed, onActivated, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
+import { showDialog, showToast } from 'vant'
 import { api, unwrap, pageRecords } from '@/api'
+import { useUserStore } from '@/stores/user'
+import PrintSelectDialog from '@/components/PrintSelectDialog.vue'
 
 const route = useRoute()
 const router = useRouter()
+const userStore = useUserStore()
+
+/** 雪花 ID 全程字符串 */
+const orderId = computed(() => String(route.params.id ?? ''))
 
 /** 销售订单状态：0草稿 1待审核 2待发货 3部分发货 4发货完成 5交易完成 6已取消 */
 const STATUS_TEXT: Record<number, string> = {
@@ -123,6 +170,27 @@ const statusOfReceipt = (s: any) => RECEIPT_STATUS[Number(s)] || '—'
 const detail = ref<any>(null)
 const receipts = ref<any[]>([])
 const loading = ref(false)
+const acting = ref(false)
+const printRef = ref<any>(null)
+
+/** 打印链/模板/执行都要权限；无权限直接不显示入口，避免点了必然 403 */
+const canPrint = computed(
+  () =>
+    userStore.hasPermission('print:task:execute') &&
+    userStore.hasPermission('print:template:list') &&
+    userStore.hasPermission('print:chain:list')
+)
+/** 后端 submit 只接受草稿(0) */
+const canSubmit = computed(
+  () => Number(detail.value?.status) === 0 && userStore.hasPermission('sale:order:submit')
+)
+/** 后端 cancel 接受状态 0~3 */
+const canCancel = computed(() => {
+  const s = Number(detail.value?.status)
+  return s >= 0 && s <= 3 && userStore.hasPermission('sale:order:cancel')
+})
+/** 收款单详情守卫是 finance:receipt:detail，销售员没有；无权限不请求也不展示 */
+const canViewReceipts = computed(() => userStore.hasPermission('finance:receipt:detail'))
 
 const dash = (v: any) => (v === null || v === undefined || v === '' ? '—' : String(v))
 
@@ -139,9 +207,8 @@ const statusIcon = (s: any) => STATUS_ICON[Number(s)] || 'todo-list-o'
 
 const loadDetail = async () => {
   loading.value = true
-  const id = String(route.params.id)
   try {
-    const o: any = unwrap(await api.order.detail(id))
+    const o: any = unwrap(await api.order.detail(orderId.value))
     if (!o) {
       detail.value = null
       return
@@ -182,15 +249,78 @@ const loadDetail = async () => {
   }
 }
 
-/** 订单收款单：接口可能返回数组或分页对象；无权限/失败时静默 */
+/** 订单收款单：接口可能返回数组或分页对象；无权限不请求 */
 const loadReceipts = async () => {
+  if (!canViewReceipts.value) {
+    receipts.value = []
+    return
+  }
   try {
-    const rv: any = unwrap(await api.receipt.byOrder(String(route.params.id)))
+    const rv: any = unwrap(await api.receipt.byOrder(orderId.value))
     receipts.value = Array.isArray(rv) ? rv : pageRecords(rv)
   } catch {
     receipts.value = []
   }
 }
+
+const errMsg = (e: any) => {
+  if (e?.response?.status === 403) {
+    return e?.response?.data?.message || '当前角色没有该操作权限'
+  }
+  return e?.response?.data?.message || '操作失败，请稍后重试'
+}
+
+const onSubmit = async () => {
+  if (acting.value) return
+  const ok = await showDialog({
+    title: '提交审核',
+    message: '确认提交该订单审核？',
+    showCancelButton: true,
+    confirmButtonText: '提交',
+    cancelButtonText: '取消'
+  })
+    .then(() => true)
+    .catch(() => false)
+  if (!ok) return
+  acting.value = true
+  try {
+    await api.order.submit(orderId.value)
+    showToast({ type: 'success', message: '已提交审核' })
+    await loadDetail()
+  } catch (e: any) {
+    showToast(errMsg(e))
+  } finally {
+    acting.value = false
+  }
+}
+
+const onCancel = async () => {
+  if (acting.value) return
+  const ok = await showDialog({
+    title: '取消作业',
+    message: '确认取消该订单？取消后不可恢复。',
+    confirmButtonText: '取消订单',
+    cancelButtonText: '再想想'
+  })
+    .then(() => true)
+    .catch(() => false)
+  if (!ok) return
+  acting.value = true
+  try {
+    await api.order.cancel(orderId.value)
+    showToast({ type: 'success', message: '订单已取消' })
+    await loadDetail()
+  } catch (e: any) {
+    showToast(errMsg(e))
+  } finally {
+    acting.value = false
+  }
+}
+
+// 权限码晚于页面到达时，补拉一次收款信息
+watch(canViewReceipts, (allowed) => {
+  if (allowed) loadReceipts()
+})
 
 // App.vue 用 keep-alive 缓存页面；用 activated 保证每次进入（含切换不同订单）都重新取数
 onActivated(() => {
@@ -290,5 +420,24 @@ onActivated(() => {
   font-size: 12px;
   color: #64748b;
   text-align: center;
+}
+
+.action-bar {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
+  padding: 10px 12px calc(10px + env(safe-area-inset-bottom, 0px));
+  background: #fff;
+  box-shadow: 0 -2px 12px rgba(15, 23, 42, 0.06);
+  z-index: 20;
+}
+
+// 底部固定操作条留出安全距离（无操作条时多出的空白不影响阅读）
+.page {
+  padding-bottom: calc(72px + env(safe-area-inset-bottom, 0px));
 }
 </style>

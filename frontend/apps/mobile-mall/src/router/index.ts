@@ -135,6 +135,13 @@ const routes: RouteRecordRaw[] = [
     name: 'Search',
     component: () => import('@/views/search/index.vue'),
     meta: { title: '搜索', showTabBar: true, requiresAuth: false, tab: 'home' }
+  },
+  {
+    // catch-all：未实现/已移除的路由不再静默落到首页（原行为：空白页）
+    path: '/:pathMatch(.*)*',
+    name: 'NotFound',
+    component: () => import('@/views/not-found/index.vue'),
+    meta: { title: '页面不存在', showTabBar: false, requiresAuth: false }
   }
 ]
 

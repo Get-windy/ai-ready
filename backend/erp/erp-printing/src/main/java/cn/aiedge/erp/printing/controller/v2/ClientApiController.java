@@ -10,10 +10,13 @@ import cn.aiedge.erp.printing.mapper.SysPrintTemplateMapper;
 import cn.aiedge.erp.printing.service.PrintClientService;
 import cn.aiedge.erp.printing.service.PrintPdfService;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
+import com.fasterxml.jackson.core.type.TypeReference;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.ContentDisposition;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
@@ -29,6 +32,7 @@ import java.util.*;
 /**
  * 客户端专用 API —— 由 Windows 打印客户端直接调用，使用 auth_key 认证
  */
+@Slf4j
 @Tag(name = "客户端 API", description = "Windows 打印客户端专用接口：任务轮询、状态上报、心跳")
 @RestController
 @RequestMapping("/api/v2/print/client")
@@ -40,6 +44,7 @@ public class ClientApiController {
     private final SysPrintTaskMapper taskMapper;
     private final SysPrintTemplateMapper templateMapper;
     private final FormatEngine formatEngine;
+    private final ObjectMapper objectMapper;
 
     @Operation(summary = "客户端心跳上报")
     @PostMapping("/heartbeat")
@@ -92,8 +97,26 @@ public class ClientApiController {
                 item.setPdfUrl("/api/v2/print/client/tasks/" + task.getTaskId() + "/pdf");
             }
 
-            // 解析模板和数据，预渲染 HTML
-            if (task.getTemplateId() != null) {
+            // 优先使用任务创建时冻结的模板/HTML：模板后来被发布或修改，也不能改变已排队任务
+            item.setRenderedHtml(task.getRenderedHtml());
+            if (task.getTemplateJson() != null) {
+                try {
+                    item.setTemplateJson(objectMapper.readValue(task.getTemplateJson(),
+                            new TypeReference<Map<String, Object>>() {}));
+                } catch (Exception e) {
+                    log.warn("解析任务模板快照失败: taskId={}", task.getTaskId(), e);
+                }
+            }
+            if (task.getDataJson() != null) {
+                try {
+                    item.setDataJson(objectMapper.readValue(task.getDataJson(),
+                            new TypeReference<Map<String, Object>>() {}));
+                } catch (Exception e) {
+                    log.warn("解析任务数据失败: taskId={}", task.getTaskId(), e);
+                }
+            }
+            // 历史任务没有快照时才回落到当前模板
+            if (item.getRenderedHtml() == null && task.getTemplateId() != null) {
                 SysPrintTemplate template = templateMapper.selectById(task.getTemplateId());
                 if (template != null) {
                     try {
@@ -134,17 +157,26 @@ public class ClientApiController {
         if (task == null || !clientId.equals(task.getClientId())) {
             return ResponseEntity.status(HttpStatus.NOT_FOUND).build();
         }
-        if (task.getTemplateId() == null) {
-            return ResponseEntity.badRequest().build();
+        // 任务创建时冻结的 HTML 优先：远程/离线客户端重连后仍打印提交时的版本
+        String html = task.getRenderedHtml();
+        if (html == null || html.isBlank()) {
+            String templateJson = task.getTemplateJson();
+            if (templateJson == null && task.getTemplateId() != null) {
+                // 历史任务没有快照，才回落到当前模板
+                SysPrintTemplate template = templateMapper.selectById(task.getTemplateId());
+                if (template == null) {
+                    return ResponseEntity.status(HttpStatus.NOT_FOUND).build();
+                }
+                templateJson = template.getTemplateJson();
+            }
+            if (templateJson == null) {
+                return ResponseEntity.badRequest().build();
+            }
+            html = formatEngine.renderToHtml(
+                    templateJson,
+                    task.getDataJson() != null ? task.getDataJson() : "{}"
+            );
         }
-        SysPrintTemplate template = templateMapper.selectById(task.getTemplateId());
-        if (template == null) {
-            return ResponseEntity.status(HttpStatus.NOT_FOUND).build();
-        }
-        String html = formatEngine.renderToHtml(
-                template.getTemplateJson(),
-                task.getDataJson() != null ? task.getDataJson() : "{}"
-        );
         byte[] pdf = printPdfService.toPdf(html);
 
         String baseName = task.getDocumentNo() != null && !task.getDocumentNo().isBlank()

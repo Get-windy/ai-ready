@@ -2,6 +2,7 @@ package cn.aiedge.dms.tracking.controller;
 
 import cn.aiedge.base.log.annotation.OperationLog;
 import cn.aiedge.common.result.ApiResponse;
+import cn.aiedge.dms.tracking.dto.LocationReportDTO;
 import cn.aiedge.dms.tracking.dto.RiderLocationQuery;
 import cn.aiedge.dms.tracking.dto.RiderLocationVO;
 import cn.aiedge.dms.tracking.dto.TrackingAlertVO;
@@ -25,6 +26,7 @@ import org.springframework.http.MediaType;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
@@ -164,20 +166,32 @@ public class TrackingController {
 
     // ==================== 上报 / 既有查询 ====================
 
-    @Operation(summary = "上报位置")
+    @Operation(summary = "上报位置（同时兼容 JSON body 与旧 query/表单参数）")
     @PostMapping("/report")
     @SaCheckPermission("dms:tracking:report")
     public ApiResponse<Void> reportLocation(
-            @Parameter(description = "配送员ID") @RequestParam Long riderId,
+            @Parameter(description = "位置信息（司机端 JSON body）") @RequestBody(required = false) LocationReportDTO body,
+            @Parameter(description = "配送员ID（旧 query 参数）") @RequestParam(required = false) Long riderId,
             @Parameter(description = "任务ID") @RequestParam(required = false) Long taskId,
-            @Parameter(description = "纬度") @RequestParam BigDecimal lat,
-            @Parameter(description = "经度") @RequestParam BigDecimal lng,
+            @Parameter(description = "纬度") @RequestParam(required = false) BigDecimal lat,
+            @Parameter(description = "经度") @RequestParam(required = false) BigDecimal lng,
             @Parameter(description = "速度(km/h)") @RequestParam(required = false) BigDecimal speed,
             @Parameter(description = "方向角度") @RequestParam(required = false) BigDecimal direction,
             @Parameter(description = "定位精度(米)") @RequestParam(required = false) BigDecimal accuracy,
             @Parameter(description = "地址（上报端逆编码结果）") @RequestParam(required = false) String address,
             @Parameter(description = "来源：1-APP 2-后台补录 3-渠道回传") @RequestParam(required = false) Integer source) {
-        trackingService.reportLocation(riderId, taskId, lat, lng, speed, direction, accuracy, address, source);
+        LocationReportDTO payload = body != null ? body : new LocationReportDTO();
+        if (payload.getRiderId() == null) payload.setRiderId(riderId);
+        if (payload.getTaskId() == null) payload.setTaskId(taskId);
+        if (payload.getLat() == null) payload.setLat(lat);
+        if (payload.getLng() == null) payload.setLng(lng);
+        if (payload.getSpeed() == null) payload.setSpeed(speed);
+        if (payload.getDirection() == null) payload.setDirection(direction);
+        if (payload.getAccuracy() == null) payload.setAccuracy(accuracy);
+        if (payload.getAddress() == null) payload.setAddress(address);
+        if (payload.getSource() == null) payload.setSource(source);
+        trackingService.reportLocation(payload.getRiderId(), payload.getTaskId(), payload.getLat(), payload.getLng(),
+                payload.getSpeed(), payload.getDirection(), payload.getAccuracy(), payload.getAddress(), payload.getSource());
         return ApiResponse.success();
     }
 

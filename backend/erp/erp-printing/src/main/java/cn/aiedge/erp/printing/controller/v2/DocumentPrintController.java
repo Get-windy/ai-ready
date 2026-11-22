@@ -3,6 +3,7 @@ package cn.aiedge.erp.printing.controller.v2;
 import cn.aiedge.common.exception.BusinessException;
 import cn.aiedge.common.result.ApiResponse;
 import cn.aiedge.erp.printing.dto.v2.BatchDocumentPrintRequest;
+import cn.aiedge.erp.printing.dto.v2.DocumentPreviewRequest;
 import cn.aiedge.erp.printing.dto.v2.DocumentPrintResult;
 import cn.aiedge.erp.printing.entity.v2.SysPrintTemplate;
 import cn.aiedge.erp.printing.service.DocumentPrintService;
@@ -99,6 +100,18 @@ public class DocumentPrintController {
     @GetMapping("/{pageCode}/fields")
     public ResponseEntity<ApiResponse<Object>> fields(@PathVariable String pageCode) {
         return ResponseEntity.ok(ApiResponse.ok(documentPrintService.pageFields(pageCode)));
+    }
+
+    @Operation(summary = "设计器预览：当前单据真实数据 + 未保存的模板正文")
+    @SaCheckPermission("print:format:view")
+    @PostMapping("/{pageCode}/{documentId}/preview")
+    public ResponseEntity<ApiResponse<Object>> preview(
+            @PathVariable String pageCode,
+            @PathVariable Long documentId,
+            @Valid @RequestBody DocumentPreviewRequest request) {
+        // 设计器预览不记打印审计/次数：它不是一次真实打印，只回答「这样改会打成什么样」
+        String html = documentPrintService.previewHtml(pageCode, documentId, request.getTemplateJson());
+        return ResponseEntity.ok(ApiResponse.ok(Map.of("html", html)));
     }
 
     @Operation(summary = "按单据渲染打印内容")

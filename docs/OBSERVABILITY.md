@@ -41,8 +41,9 @@ docker compose --profile observability up -d prometheus alertmanager
 | JvmGcPauseHigh | 5 分钟内 GC 停顿占比 > 50% | warning |
 | NoTrafficAnomaly | 15 分钟零请求 | warning |
 
-> **上线前必做**：把 `alertmanager.yml` 里的 webhook 地址换成真实的通知入口
-> （企业微信/钉钉机器人）。默认地址只是占位，不改的话告警不会有人看到。
+> **上线前必做**：`alertmanager.yml` 的默认 receiver **刻意没有配置 webhook**，
+> 告警只会留在 Alertmanager UI（9093）。要真正通知到人，请取消 `webhook_configs`
+> 的注释并填入企业微信/钉钉机器人地址。
 
 ## 3. 日志
 
@@ -51,8 +52,9 @@ docker compose --profile observability up -d prometheus alertmanager
 后端 logback 在 `prod` profile 下有两种输出：
 
 - **stdout**：结构化 JSON（`StructuredLogConverter`），被 Docker 的 json-file 驱动自动收集
-- **文件**：`${LOG_PATH}` 下的 `ai-ready.log` / `-error.log` / `-audit.log` / `-slow-query.log`，
-  按天+大小轮转（100MB/文件，保留 30 天，总量上限 10GB）
+- **文件**：`${LOG_PATH}/app/` 下的 `ai-ready.log` / `-error.log` / `-audit.log` / `-slow-query.log`，
+  按天+大小轮转（100MB/文件，保留 30 天，总量上限 10GB）；
+  `${LOG_PATH}/structured/app.jsonl` 另存 WARN 及以上的结构化日志
 
 由于日志落在**容器内**，容器重建即丢失，因此生产必须依赖 stdout 采集，不要只看容器内文件。
 

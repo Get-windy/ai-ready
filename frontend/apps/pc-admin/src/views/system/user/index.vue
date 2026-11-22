@@ -820,7 +820,8 @@
 import { ref, reactive, computed, nextTick, onMounted, onUnmounted } from 'vue'
 import ErrorBoundary from '@/components/ErrorBoundary/ErrorBoundary.vue'
 import { useRowDblclick } from '@/composables/useRowDblclick'
-import { useRouter, onBeforeRouteLeave } from 'vue-router'
+import { useRouter, useRoute, onBeforeRouteLeave } from 'vue-router'
+const route = useRoute()
 import { message, Modal } from 'ant-design-vue'
 import type { FormInstance } from 'ant-design-vue'
 import { DownOutlined, KeyOutlined, StopOutlined, DeleteOutlined, PlusOutlined, TeamOutlined, CheckCircleOutlined, ReloadOutlined, SyncOutlined, WarningOutlined, EyeOutlined } from '@ant-design/icons-vue'
@@ -1520,6 +1521,10 @@ const getUserTypeName = (type: number) => {
 }
 
 onMounted(() => {
+  // 从配送员表单「关联系统账号 → 去新建」跳入时自动打开新增弹窗
+  if (route.query.create === '1') {
+    handleAdd()
+  }
   fetchData()
   loadTenants()
   loadUserTypeOptions()

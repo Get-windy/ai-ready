@@ -11,6 +11,7 @@
  */
 
 import axios from 'axios'
+import { showToast } from 'vant'
 import { useUserStore } from '@/stores/user'
 
 const request = axios.create({
@@ -29,6 +30,9 @@ request.interceptors.request.use(
   (error) => Promise.reject(error)
 )
 
+/** 403 toast 节流时间戳（跨请求共享） */
+let last403ToastAt = 0
+
 request.interceptors.response.use(
   (response) => response.data,
   (error) => {
@@ -40,6 +44,16 @@ request.interceptors.response.use(
       if (!window.location.pathname.startsWith('/login')) {
         const redirect = window.location.pathname + window.location.search
         window.location.replace(`/login?redirect=${encodeURIComponent(redirect)}`)
+      }
+    } else if (error.response?.status === 403) {
+      // 403 统一提示“没有权限”，不让页面把权限不足吞成“暂无数据”。
+      // 节流 3 秒，避免一个页面并发多个请求时刷屏；页面 catch 仍可自行处理。
+      const now = Date.now()
+      if (now - last403ToastAt > 3000) {
+        last403ToastAt = now
+        const body = error.response?.data
+        const msg = (typeof body === 'string' ? body : body?.message) || '没有权限执行该操作'
+        showToast(msg)
       }
     }
     return Promise.reject(error)
@@ -84,6 +98,9 @@ export const api = {
       request.post('/auth/login', data),
     /** AuthController `GET /api/auth/captcha` → { img, uuid } */
     getCaptcha: () => request.get('/auth/captcha'),
+    /** AuthController:376 `POST /api/auth/select-tenant`（多企业账号：selectToken + tenantId） */
+    selectTenant: (data: { selectToken: string; tenantId: string }) =>
+      request.post('/auth/select-tenant', data),
     /** AuthController:475 `POST /api/auth/logout` */
     logout: () => request.post('/auth/logout'),
     /** AuthController:503 `POST /api/auth/refresh`（原 `/auth/refresh-token` 后端不存在） */
@@ -120,7 +137,9 @@ export const api = {
    */
   mdCustomer: {
     page: (params?: any) => request.get('/erp/md/customer/page', { params }),
-    detail: (id: string) => request.get(`/erp/md/customer/${id}`)
+    detail: (id: string) => request.get(`/erp/md/customer/${id}`),
+    /** MdCustomerController:563 `POST /api/erp/md/customer/{id}/follow`（ERP 客户跟进） */
+    addFollow: (id: string, data: any) => request.post(`/erp/md/customer/${id}/follow`, data)
   },
 
   customer: {
@@ -153,7 +172,23 @@ export const api = {
     /** ⚠️ 后端无「今日订单」专用端点（已核实 SaleOrderController 全部映射） */
     getTodayOrders: () => notImplemented('GET 今日订单'),
     /** SaleOrderController:172 `GET /api/erp/sale/order/pending` */
-    getPendingOrders: (params?: any) => request.get('/erp/sale/order/pending', { params })
+    getPendingOrders: (params?: any) => request.get('/erp/sale/order/pending', { params }),
+    /** SaleOrderController:223 `POST /{id}/submit` */
+    submit: (id: string) => request.post(`/erp/sale/order/${id}/submit`),
+    /** SaleOrderController:232 `POST /{id}/approve` */
+    approve: (id: string) => request.post(`/erp/sale/order/${id}/approve`),
+    /** SaleOrderController:244 `POST /{id}/reject?reason=`（后端是 RequestParam，不是 body） */
+    reject: (id: string, reason: string) =>
+      request.post(`/erp/sale/order/${id}/reject`, null, { params: { reason } }),
+    /** SaleOrderController:253 `POST /{id}/cancel?reason=`（reason 可选） */
+    cancel: (id: string, reason?: string) =>
+      request.post(`/erp/sale/order/${id}/cancel`, null, { params: reason ? { reason } : {} }),
+    /** SaleOrderController:262 `POST /{id}/ship?warehouseId=`（warehouseId 必填） */
+    ship: (id: string, warehouseId: string) =>
+      request.post(`/erp/sale/order/${id}/ship`, null, { params: { warehouseId } }),
+    /** SaleOrderController:268 `POST /{id}/payment?amount=` */
+    payment: (id: string, amount: number) =>
+      request.post(`/erp/sale/order/${id}/payment`, null, { params: { amount } })
   },
 
   dashboard: {
@@ -188,6 +223,39 @@ export const api = {
     getPerformanceStats: (_params?: any) => notImplemented('业绩统计')
   },
 
+  /**
+   * 打印（与 PC 端同一套模板/打印链/任务接口）。
+   * 手机端只做「选模板 + 远程打印」，不提供模板编辑。
+   */
+  print: {
+    /** 该页面已发布模板：GET /v2/print/documents/{pageCode}/templates */
+    getDocumentTemplates: (pageCode: string) =>
+      request.get(`/v2/print/documents/${encodeURIComponent(pageCode)}/templates`),
+    /** 打印链分页：GET /v2/print/chains（page/size + pageCode） */
+    getChains: (params: { page: number; size: number; pageCode?: string }) =>
+      request.get('/v2/print/chains', { params }),
+    /** 打印链详情（含节点/打印机） */
+    getChain: (id: string) => request.get(`/v2/print/chains/${id}`),
+    /** 按单据渲染打印内容（先预览再打印）：POST /v2/print/documents/{pageCode}/{id}/render */
+    renderDocument: (pageCode: string, documentId: string, templateId?: number | null) =>
+      request.post(
+        `/v2/print/documents/${encodeURIComponent(pageCode)}/${encodeURIComponent(documentId)}/render`,
+        null,
+        { params: templateId ? { templateId } : {} }
+      ),
+    /** 执行打印链：POST /v2/print/tasks/by-chain（需 userId 请求头） */
+    executeChain: (data: any, userId: string, tenantId: string) =>
+      request.post('/v2/print/tasks/by-chain', data, { headers: { userId, tenantId } })
+  },
+
+  /** 站内消息（NotificationController） */
+  notification: {
+    page: (params?: any) => request.get('/notification/page', { params }),
+    unreadCount: () => request.get('/notification/unread-count'),
+    read: (id: string) => request.put(`/notification/${id}/read`),
+    readAll: () => request.put('/notification/read-all')
+  },
+
   user: {
     /**
      * SysUserController:195 `GET /api/user/page`（租户用户分页）。
@@ -201,6 +269,22 @@ export const api = {
     getInfo: () => request.get('/profile'),
     /** ProfileController:60 `PUT /api/profile` */
     updateProfile: (data: any) => request.put('/profile', data),
+    /** ProfileController:134 `PUT /api/profile/password` */
+    changePassword: (data: { oldPassword: string; newPassword: string; confirmPassword: string }) =>
+      request.put('/profile/password', data),
+    /** SysUserController:143 `POST /api/user` */
+    create: (data: any) => request.post('/user', data),
+    /** SysUserController:157 `PUT /api/user/{id}` */
+    update: (id: string, data: any) => request.put(`/user/${id}`, data),
+    /** SysUserController:333 `PUT /api/user/{id}/status?status=` */
+    updateStatus: (id: string, status: number) =>
+      request.put(`/user/${id}/status`, null, { params: { status } }),
+    /** SysUserController:260 `PUT /api/user/{id}/password/reset?newPassword=` */
+    resetPassword: (id: string, newPassword: string) =>
+      request.put(`/user/${id}/password/reset`, null, { params: { newPassword } }),
+    /** ProfileController:158/180 个人偏好 */
+    getPreferences: () => request.get('/profile/preferences'),
+    updatePreferences: (data: any) => request.put('/profile/preferences', data),
     /** PermissionController:36 `GET /api/user-permission/current/permissions` */
     getPermissions: () => request.get('/user-permission/current/permissions'),
     /** ⚠️ 后端无当前用户统计端点 */

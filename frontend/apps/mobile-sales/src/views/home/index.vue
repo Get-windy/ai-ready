@@ -92,7 +92,7 @@
 </template>
 
 <script setup lang="ts">
-import { reactive, ref, onMounted, onActivated } from 'vue'
+import { reactive, ref, onMounted, onActivated, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import dayjs from 'dayjs'
 import { useUserStore } from '@/stores/user'
@@ -127,16 +127,16 @@ const money = (v: any) => {
 }
 
 const load = async () => {
-  if (!userStore.salesPersonId) return
   const sid = userStore.salesPersonId
   const today = dayjs().format('YYYY-MM-DD')
+  const emptyPage = Promise.resolve({ records: [], total: 0 })
 
   const tasks = [
-    // 客户主数据在 ERP 客户档案（biz_party），CRM 客户表当前无同步数据
-    api.mdCustomer.page({ partnerType: 'customer', pageNum: 1, pageSize: 1 }),
-    api.opportunity.page({ salesPersonId: sid, pageNum: 1, pageSize: 1 }),
-    api.quotation.page({ salesPersonId: sid, pageNum: 1, pageSize: 1 }),
-    api.visit.planPage({ salesPersonId: sid, planDateStart: today, planDateEnd: today, pageNum: 1, pageSize: 5 }),
+    // 客户总数 = CRM 客户池（含公海/未分配）
+    api.customer.page({ pageNum: 1, pageSize: 1 }),
+    sid ? api.opportunity.page({ salesPersonId: sid, pageNum: 1, pageSize: 1 }) : emptyPage,
+    sid ? api.quotation.page({ salesPersonId: sid, pageNum: 1, pageSize: 1 }) : emptyPage,
+    sid ? api.visit.planPage({ salesPersonId: sid, planDateStart: today, planDateEnd: today, pageNum: 1, pageSize: 5 }) : emptyPage,
     api.order.page({ pageNum: 1, pageSize: 5 }),
     api.notification.unreadCount()
   ]
@@ -151,13 +151,30 @@ const load = async () => {
   }
   if (ordersRes.status === 'fulfilled') recentOrders.value = pageRecords(ordersRes.value)
   if (n.status === 'fulfilled') {
+    // UnreadCountVO 的总未读字段是 total，不存在 count / unreadCount
     const d: any = (n.value as any)?.data ?? n.value
-    unread.value = Number(d?.count ?? d?.unreadCount ?? d) || 0
+    unread.value = Number(d?.total) || 0
   }
 }
 
+let firstActivated = true
 onMounted(load)
-onActivated(load)
+onActivated(() => {
+  // 首次进入由 onMounted 负责，避免重复请求
+  if (firstActivated) {
+    firstActivated = false
+    return
+  }
+  load()
+})
+
+// 用户信息就绪前 salesPersonId 为空：此时不请求，拿到 id 后再加载
+watch(
+  () => userStore.salesPersonId,
+  (sid) => {
+    if (sid) load()
+  }
+)
 </script>
 
 <style scoped lang="scss">

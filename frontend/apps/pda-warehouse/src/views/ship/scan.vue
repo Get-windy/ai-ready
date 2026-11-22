@@ -33,28 +33,33 @@ const handleScan = async () => {
   showLoadingToast({ message: '验证中...', forbidClick: true })
 
   try {
-    const res = await api.task.getDetail(taskId, 'SHIP')
-    const data = (res as any)?.items || (res as any)?.details || []
-    const matchedItem = data.find((i: any) =>
-      i.barcode === scanCode.value || i.productCode === scanCode.value
-    )
-
-    scannedItems.value.push({
-      barcode: scanCode.value,
-      productName: matchedItem?.productName || '未知商品',
-      quantity: matchedItem?.quantity || 1,
-      status: matchedItem ? 'success' : 'error'
-    })
-
-    showToast(matchedItem ? '扫码成功' : '未匹配到商品')
-  } catch {
+    // 调用后端扫码复核：匹配明细并累计已扫数量（服务端校验，页面不再自行比对）
+    const res: any = await api.ship.scan(taskId, scanCode.value)
+    if (res?.matched) {
+      scannedItems.value.push({
+        barcode: scanCode.value,
+        productName: res.productName || '未知商品',
+        quantity: res.scannedQuantity ?? res.quantity ?? 1,
+        status: 'success'
+      })
+      showToast(res.message || '扫码成功')
+    } else {
+      scannedItems.value.push({
+        barcode: scanCode.value,
+        productName: res?.message || '未匹配商品',
+        quantity: 0,
+        status: 'error'
+      })
+      showToast(res?.message || '未匹配到商品')
+    }
+  } catch (err: any) {
     scannedItems.value.push({
       barcode: scanCode.value,
       productName: '验证失败',
       quantity: 1,
       status: 'error'
     })
-    showToast('验证失败')
+    showToast(err?.message || '验证失败')
   } finally {
     scanning.value = false
     scanCode.value = ''
@@ -74,12 +79,12 @@ const handleConfirmShip = async () => {
   }).then(async () => {
     showLoadingToast({ message: '确认中...', forbidClick: true })
     try {
-      await api.task.complete(taskId, 'SHIP')
+      await api.ship.confirm(taskId)
       showToast('复核完成')
       router.back()
-    } catch (err) {
+    } catch (err: any) {
       console.error('[复核] 完成失败', err)
-      showToast('操作失败')
+      showToast(err?.message || '操作失败')
     } finally {
       closeToast()
     }

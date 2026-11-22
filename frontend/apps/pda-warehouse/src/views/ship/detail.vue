@@ -35,9 +35,9 @@ const handleCompleteTask = async () => {
     await api.task.complete(taskId, 'SHIP')
     showToast('复核完成')
     router.push('/ship')
-  } catch (err) {
+  } catch (err: any) {
     console.error('[复核] 完成失败', err)
-    showToast('操作失败')
+    showToast(err?.message || '操作失败')
   } finally {
     closeToast()
   }

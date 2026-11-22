@@ -14,9 +14,14 @@
         <Cell title="出车里程(km)" :value="String(bindingInfo.bindMileage ?? '--')" />
       </CellGroup>
 
-      <CellGroup v-else title="当前绑定信息">
-        <Cell title="状态" value="暂无绑定信息，请先完成出车登记" />
-      </CellGroup>
+      <!-- 无进行中绑定时给明确空态与动作，不能只剩空白表单 -->
+      <div v-else class="empty-tip">
+        <Empty description="暂无进行中的车辆绑定，请先完成出车验车与车辆绑定">
+          <Button type="primary" size="small" @click="goInspection">
+            去做出车登记
+          </Button>
+        </Empty>
+      </div>
 
       <Form v-if="bindingInfo" class="handover-form" @submit="onSubmit">
         <Field
@@ -121,7 +126,7 @@
 import { computed, onMounted, reactive, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import {
-  NavBar, Form, Field, Cell, CellGroup, Button, Dialog, Toast, Loading, Radio, RadioGroup, NoticeBar,
+  NavBar, Form, Field, Cell, CellGroup, Button, Dialog, Toast, Loading, Radio, RadioGroup, NoticeBar, Empty,
 } from 'vant'
 import { dmsApi } from '@/api/dms'
 
@@ -204,6 +209,11 @@ const onBack = () => {
   router.back()
 }
 
+/** 没有绑定 → 先去出车验车（验车通过后才能绑定车辆） */
+const goInspection = () => {
+  router.push({ path: '/inspection', query: { type: '1' } })
+}
+
 const onSubmit = async () => {
   if (!bindingId.value) {
     Toast.fail('未找到当前绑定信息，请先完成出车登记')
@@ -266,5 +276,9 @@ onMounted(fetchBindingInfo)
 
 .handover-form {
   padding-top: 12px;
+}
+
+.empty-tip {
+  padding: 48px 16px;
 }
 </style>

@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { ref, onMounted } from 'vue'
 import { useRouter, useRoute } from 'vue-router'
-import { NavBar, Card, Button, Tag, Stepper, Field, Uploader, showToast, showLoadingToast, closeToast, Dialog } from 'vant'
+import { NavBar, Card, Button, Tag, Stepper, Field, Uploader, Popup, showToast, showLoadingToast, closeToast, Dialog } from 'vant'
 import { api } from '@/api'
 
 const router = useRouter()
@@ -15,6 +15,9 @@ const receivedQuantity = ref(0)
 const batchNo = ref('')
 const photos = ref<any[]>([])
 const remark = ref('')
+// 异常上报：原 /receive/exception 未注册路由，改为页内弹层直接调用后端
+const exceptionShow = ref(false)
+const exceptionReason = ref('')
 
 onMounted(async () => {
   showLoadingToast({ message: '加载中...', forbidClick: true })
@@ -74,9 +77,9 @@ const handleConfirmReceive = async () => {
         showToast('收货完成')
         router.push('/receive')
       }
-    } catch (err) {
+    } catch (err: any) {
       console.error('[收货] 确认失败', err)
-      showToast('操作失败')
+      showToast(err?.message || '操作失败')
     } finally {
       closeToast()
     }
@@ -84,10 +87,29 @@ const handleConfirmReceive = async () => {
 }
 
 const handleReportException = () => {
-  router.push({
-    path: '/receive/exception',
-    query: { taskId, itemId: currentItem.value?.id }
-  })
+  if (!taskId) return
+  exceptionReason.value = ''
+  exceptionShow.value = true
+}
+
+const submitException = async () => {
+  const reason = exceptionReason.value.trim()
+  if (!reason) {
+    showToast('请填写异常原因')
+    return
+  }
+  exceptionShow.value = false
+  showLoadingToast({ message: '提交中...', forbidClick: true })
+  try {
+    // 后端 reportException 会把收货任务置为取消，需谨慎确认
+    await api.receive.reportException(taskId, { reason })
+    showToast('异常已上报')
+    router.push('/receive')
+  } catch (err: any) {
+    showToast(err?.message || '异常上报失败')
+  } finally {
+    closeToast()
+  }
 }
 
 const handlePhotoUpload = (file: any) => {
@@ -232,6 +254,19 @@ const getProgress = () => {
         </Tag>
       </div>
     </div>
+
+    <Popup v-model:show="exceptionShow" position="bottom" round>
+      <div class="exception-panel">
+        <div class="exception-title">收货异常上报</div>
+        <Field
+          v-model:value="exceptionReason"
+          type="textarea"
+          rows="3"
+          placeholder="请填写异常原因（如外箱破损、数量不符等）"
+        />
+        <Button type="danger" block @click="submitException">提交异常</Button>
+      </div>
+    </Popup>
   </div>
 </template>
 
@@ -369,6 +404,19 @@ const getProgress = () => {
     &:last-child {
       border-bottom: none;
     }
+  }
+}
+
+.exception-panel {
+  padding: 16px 16px calc(16px + env(safe-area-inset-bottom, 0px));
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+
+  .exception-title {
+    font-size: 16px;
+    font-weight: 600;
+    text-align: center;
   }
 }
 </style>

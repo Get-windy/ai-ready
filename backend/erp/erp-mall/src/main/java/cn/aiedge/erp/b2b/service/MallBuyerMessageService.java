@@ -30,11 +30,12 @@ public interface MallBuyerMessageService {
     int markAllRead();
 
     /**
-     * 写入一条买家消息（内部调用，供订单等服务使用）。
+     * 写入一条买家消息（内部调用，供订单/客服回复等服务使用）。
      *
      * @param tenantId 归属租户
      * @param buyerId  买家 = shop_user.id
+     * @return 新消息 ID（{@code mall_buyer_message.id}）
      */
-    void send(Long tenantId, Long buyerId, String type, String title, String content,
+    Long send(Long tenantId, Long buyerId, String type, String title, String content,
               Long businessId, String businessNo);
 }

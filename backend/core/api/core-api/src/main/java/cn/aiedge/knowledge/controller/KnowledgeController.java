@@ -1,6 +1,7 @@
 package cn.aiedge.knowledge.controller;
 
 import java.util.Map;
+import cn.aiedge.base.utils.SecurityUtils;
 import cn.dev33.satoken.annotation.SaCheckLogin;
 
 import cn.aiedge.knowledge.entity.*;
@@ -43,8 +44,8 @@ public class KnowledgeController {
 
     @SaCheckPermission("system:knowledge:list")
     @GetMapping("/base/list")
-    public List<KnowledgeBase> listKnowledgeBases(@RequestParam Long tenantId) {
-        return knowledgeBaseService.listKnowledgeBases(tenantId);
+    public List<KnowledgeBase> listKnowledgeBases() {
+        return knowledgeBaseService.listKnowledgeBases(SecurityUtils.getCurrentTenantId());
     }
 
     @SaCheckPermission("system:knowledge:delete")

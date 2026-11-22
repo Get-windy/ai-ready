@@ -45,6 +45,27 @@ public class MoveServiceImpl implements MoveService {
 
     @Override
     @Transactional(rollbackFor = Exception.class)
+    public WmsMoveTask createWithDetails(WmsMoveTask task, List<WmsMoveDetail> details) {
+        if (task.getTaskNo() == null || task.getTaskNo().isBlank()) {
+            task.setTaskNo(nextNo());
+        }
+        if (task.getStatus() == null) {
+            task.setStatus(WmsTaskStatus.PENDING);
+        }
+        if (task.getMoveType() == null) {
+            task.setMoveType(1);
+        }
+        taskMapper.insert(task);
+        if (details != null && !details.isEmpty()) {
+            saveDetails(task.getId(), details);
+        }
+        log.info("创建移库任务: taskId={}, taskNo={}, items={}",
+                task.getId(), task.getTaskNo(), details == null ? 0 : details.size());
+        return task;
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
     public boolean updateTask(WmsMoveTask task) {
         WmsMoveTask existing = taskMapper.selectById(task.getId());
         if (existing == null) {

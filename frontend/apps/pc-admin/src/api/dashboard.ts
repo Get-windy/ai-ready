@@ -1,4 +1,4 @@
-import request, { type ApiResponse } from '@/utils/request'
+import request, { type ApiResponse, type RequestOptions } from '@/utils/request'
 
 // ── 类型定义 ────────────────────────────────────────────
 
@@ -126,10 +126,11 @@ export const dashboardApi = {
    *
    * @param options.timeout 可选：工作台用它把聚合接口的等待压到 15s，
    *   超时后局部显示「—」，不再拖住趋势图与排行的加载。
+   * @param options.maxRetries 可选：工作台传 0 —— 聚合接口很重，超时重试会放大成并发。
    */
   getStats(
     params?: { startDate?: string; endDate?: string },
-    options?: { timeout?: number },
+    options?: RequestOptions,
   ): Promise<ApiResponse<DashboardStats>> {
     return request.get('/dashboard/stats', params, options)
   },

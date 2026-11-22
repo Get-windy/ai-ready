@@ -4,6 +4,11 @@
 
     <van-pull-refresh v-model="refreshing" @refresh="onRefresh">
       <div class="dashboard-content">
+        <div v-if="permissionDenied" class="permission-notice">
+          <van-icon name="info-o" />
+          <span>没有查看经营数据的权限</span>
+        </div>
+
         <van-empty v-if="loadError" :description="loadError" />
 
         <div class="summary-cards">
@@ -28,7 +33,13 @@
           <div class="section-header">
             <span class="section-title">近 7 天销售 / 采购 / 利润</span>
           </div>
-          <div ref="trendChartRef" class="chart-container"></div>
+          <van-empty v-if="permissionDenied" description="没有查看经营数据的权限" image-size="60" />
+          <van-empty v-else-if="!hasTrend" description="暂无趋势数据" image-size="60" />
+          <div
+            v-show="!permissionDenied && hasTrend"
+            ref="trendChartRef"
+            class="chart-container"
+          ></div>
         </div>
 
         <!-- 待办与库存预警都来自真实接口（/api/dashboard/todos、/api/dashboard/alerts） -->
@@ -45,9 +56,20 @@
         <div class="chart-section">
           <div class="section-header"><span class="section-title">库存预警（{{ alerts.length }}）</span></div>
           <van-empty v-if="!alerts.length" description="暂无预警" image-size="60" />
-          <div v-for="(a, i) in alerts" :key="'al-' + i" class="list-item">
+          <!-- 字段口径：GET /api/dashboard/alerts → id/code/name/current/safe/level -->
+          <div v-for="a in alerts" :key="a.id ?? a.code" class="list-item alert-item">
             <van-icon name="warning-o" />
-            <span class="list-title">{{ a.title || a.productName || '-' }}</span>
+            <div class="alert-main">
+              <div class="alert-name">
+                <span class="list-title">{{ a.name || '-' }}</span>
+                <van-tag v-if="a.level === 'high'" type="danger" plain>紧急</van-tag>
+                <van-tag v-else-if="a.level === 'low'" type="warning" plain>偏低</van-tag>
+              </div>
+              <div class="alert-stock">
+                <span v-if="a.code">编码 {{ a.code }} · </span>
+                当前库存 {{ a.current ?? '-' }} / 安全库存 {{ a.safe ?? '-' }}
+              </div>
+            </div>
           </div>
         </div>
 
@@ -58,13 +80,21 @@
         -->
         <div class="chart-section">
           <div class="section-header"><span class="section-title">本月客户分布</span></div>
-          <div ref="customerChartRef" class="chart-container"></div>
-          <van-empty v-if="!customerRanking.length" description="暂无客户销售数据" image-size="60" />
+          <van-empty
+            v-if="!customerRanking.length"
+            :description="rankingEmptyText('暂无客户销售数据')"
+            image-size="60"
+          />
+          <div v-show="customerRanking.length > 0" ref="customerChartRef" class="chart-container"></div>
         </div>
 
         <div class="chart-section">
           <div class="section-header"><span class="section-title">本月商品销售排行</span></div>
-          <van-empty v-if="!productRanking.length" description="暂无商品销售数据" image-size="60" />
+          <van-empty
+            v-if="!productRanking.length"
+            :description="rankingEmptyText('暂无商品销售数据')"
+            image-size="60"
+          />
           <div v-for="(r, i) in productRanking" :key="'pr-' + i" class="list-item">
             <span class="rank-no">{{ i + 1 }}</span>
             <span class="list-title">{{ r.name || '-' }}</span>
@@ -74,7 +104,11 @@
 
         <div class="chart-section">
           <div class="section-header"><span class="section-title">本月员工业绩排行</span></div>
-          <van-empty v-if="!employeeRanking.length" description="暂无员工业绩数据" image-size="60" />
+          <van-empty
+            v-if="!employeeRanking.length"
+            :description="rankingEmptyText('暂无员工业绩数据')"
+            image-size="60"
+          />
           <div v-for="(r, i) in employeeRanking" :key="'er-' + i" class="list-item">
             <span class="rank-no">{{ i + 1 }}</span>
             <span class="list-title">{{ r.name || '-' }}</span>
@@ -99,12 +133,31 @@
  * ⚠️ 原先的「客户分布」饼图与「产品销售/员工业绩排行」**后端没有对应端点**
  *    （`api/index.ts` 已逐条核对并显式标注 notImplemented）⇒ 本页**删除**，不留假图。
  */
-import { ref, onMounted, onUnmounted } from 'vue'
+import { ref, computed, nextTick, onMounted, onUnmounted } from 'vue'
 import * as echarts from 'echarts'
 import { api } from '@/api'
 
 const refreshing = ref(false)
 const loadError = ref('')
+/**
+ * 经营数据的权限标记。
+ *
+ * 不使用 `userStore.hasPermission('finance:report:view')`：user store 的
+ * `fetchUserInfo` 把 `permissions` 固定写成 `[]`（user.ts:135），用它判断会把
+ * 所有账号都判成无权限 —— 等于造假。这里只采信后端真实信号：
+ *   · HTTP 403；
+ *   · `/dashboard/trend` 返回 200 但 `series: []` —— DashboardController 在
+ *     无 `finance:report:view` 时只回日期轴空壳（见 getTrend 权限分支），
+ *     而有权限时恒回 3 条曲线（全 0 也仍是 3 条），所以这是可靠的权限信号。
+ */
+const permissionDenied = ref(false)
+/** 趋势曲线的条数（>0 才渲染图表；空壳时显示空/权限提示） */
+const trendSeries = ref<any[]>([])
+const hasTrend = computed(() => trendSeries.value.length > 0)
+
+const isForbidden = (e: any) => e?.response?.status === 403 || e?.status === 403
+const rankingEmptyText = (fallback: string) =>
+  permissionDenied.value ? '没有查看经营数据的权限' : fallback
 
 interface SummaryItem {
   label: string
@@ -134,6 +187,12 @@ function num(v: any): number | null {
   return Number.isFinite(n) ? n : null
 }
 
+/** 后端用 trend=0 表示「昨日为 0，无法计算环比」（DashboardController.NO_TREND），归一化成 null 隐藏 */
+const trendPct = (v: any): number | null => {
+  const n = num(v)
+  return n === 0 ? null : n
+}
+
 const onRefresh = async () => {
   await loadDashboard()
   refreshing.value = false
@@ -141,22 +200,35 @@ const onRefresh = async () => {
 
 const loadDashboard = async () => {
   loadError.value = ''
+  permissionDenied.value = false
   try {
     const stats: any = unwrap(await api.dashboard.getKpiData()) || {}
     summaryData.value = [
-      { label: '今日销售额', value: fmtMoney(stats.todaySales?.value), icon: 'balance-o', trend: num(stats.todaySales?.trend), type: 'primary' },
-      { label: '今日采购额', value: fmtMoney(stats.todayPurchase?.value), icon: 'shopping-cart-o', trend: num(stats.todayPurchase?.trend), type: 'success' },
+      { label: '今日销售额', value: fmtMoney(stats.todaySales?.value), icon: 'balance-o', trend: trendPct(stats.todaySales?.trend), type: 'primary' },
+      { label: '今日采购额', value: fmtMoney(stats.todayPurchase?.value), icon: 'shopping-cart-o', trend: trendPct(stats.todayPurchase?.trend), type: 'success' },
       { label: '待审批', value: String(stats.pendingApprovals?.value ?? 0), icon: 'todo-list-o', trend: null, type: 'warning' },
       { label: '库存预警', value: String(stats.stockAlerts?.value ?? 0), icon: 'warning-o', trend: null, type: 'danger' }
     ]
   } catch (e: any) {
-    loadError.value = `看板数据加载失败：${e?.message || e}`
+    if (isForbidden(e)) {
+      permissionDenied.value = true
+      loadError.value = '没有查看经营数据的权限'
+    } else {
+      loadError.value = `看板数据加载失败：${e?.message || e}`
+    }
   }
 
   try {
     const trend: any = unwrap(await api.dashboard.getSalesData()) || {}
-    renderTrend(trend.categories || [], trend.series || [])
-  } catch {
+    const series = Array.isArray(trend.series) ? trend.series : []
+    trendSeries.value = series
+    // 200 + 空 series：无 finance:report:view（后端只回日期轴空壳）
+    if (!series.length) permissionDenied.value = true
+    await nextTick()
+    renderTrend(trend.categories || [], series)
+  } catch (e: any) {
+    trendSeries.value = []
+    if (isForbidden(e)) permissionDenied.value = true
     renderTrend([], [])
   }
 
@@ -175,6 +247,9 @@ const loadDashboard = async () => {
   }
 
   await loadRankings()
+  await nextTick()
+  trendChart?.resize()
+  customerChart?.resize()
 }
 
 /**
@@ -186,7 +261,8 @@ const loadRankings = async () => {
     try {
       const r: any = unwrap(await api.dashboard.getRankings({ type, range: 'month', limit: 10 }))
       return Array.isArray(r?.items) ? r.items : []
-    } catch {
+    } catch (e: any) {
+      if (isForbidden(e)) permissionDenied.value = true
       return []
     }
   }
@@ -203,6 +279,8 @@ const loadRankings = async () => {
 const renderCustomerChart = () => {
   if (!customerChartRef.value) return
   customerChart?.dispose()
+  customerChart = null
+  if (!customerRanking.value.length) return
   customerChart = echarts.init(customerChartRef.value)
   customerChart.setOption({
     tooltip: { trigger: 'item', formatter: '{b}: ¥{c} ({d}%)' },
@@ -217,6 +295,8 @@ const renderCustomerChart = () => {
 const renderTrend = (categories: string[], series: any[]) => {
   if (!trendChartRef.value) return
   trendChart?.dispose()
+  trendChart = null
+  if (!series.length) return
   trendChart = echarts.init(trendChartRef.value)
   trendChart.setOption({
     tooltip: { trigger: 'axis' },
@@ -253,6 +333,19 @@ onUnmounted(() => {
 
 .dashboard-content {
   padding: 12px;
+}
+
+.permission-notice {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 10px 12px;
+  margin-bottom: 12px;
+  border-radius: 8px;
+  background: #fff7e6;
+  color: #ad6800;
+  font-size: 13px;
+  line-height: 1.4;
 }
 
 .summary-cards {
@@ -377,6 +470,34 @@ onUnmounted(() => {
     flex: none;
     font-size: 13px;
     color: #ee0a24;
+  }
+
+  /* 库存预警：主标题 + 当前/安全库存副行 */
+  &.alert-item {
+    align-items: flex-start;
+  }
+
+  .alert-main {
+    flex: 1;
+    min-width: 0;
+  }
+
+  .alert-name {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    min-width: 0;
+
+    .list-title {
+      flex: 1;
+      min-width: 0;
+    }
+  }
+
+  .alert-stock {
+    margin-top: 4px;
+    font-size: 12px;
+    color: var(--text-3, #64748b);
   }
 }
 </style>

@@ -12,14 +12,14 @@ import { getToken } from '@/utils/tokenRefresher'
  *  - 聚合端点 → 聚合 DTO 本身
  *
  * 已有封装直接重导出复用，不重复造：
- *  stockApi / batchApi / preOrderApi / saleOrderApi（./erp）
+ *  stockApi / preOrderApi / saleOrderApi（./erp）
  *  receivableApi / payableApi / capitalFlowApi / reportApi（./finance）
  *  dashboardApi（./dashboard）、shopUserApi（./erp/mall）
  *  invoiceApi（./crm）、feeStatisticsApi（./erp/expense）
  */
 
 // ── 重导出已有封装 ──────────────────────────────────────
-export { stockApi, batchApi, preOrderApi, saleOrderApi } from './erp'
+export { stockApi, preOrderApi, saleOrderApi } from './erp'
 export { receivableApi, payableApi, capitalFlowApi, reportApi } from './finance'
 export { dashboardApi } from './dashboard'
 export { shopUserApi } from './erp/mall'

@@ -26,7 +26,7 @@ backend/
 │
 ├── core/                         # 核心基础模块群 (6子模块)
 │   ├── base/core-base/           # 用户权限 + 系统管理 + 审计日志 + 工作流基础
-│   │   └─ 34个实体: User, Role, Permission, SysTenant, SysDept, SysMenu,
+│   │   └─ 40个实体: User, Role, Permission, SysTenant, SysDept, SysMenu,
 │   │            SysOperLog, SysLoginLog, WorkflowDefinition, WorkflowInstance...
 │   ├── api/core-api/             # API启动入口 + 全局配置 + 工作流引擎
 │   ├── agent/core-agent/         # AI智能代理模块 (接口预留)
@@ -59,10 +59,10 @@ backend/
 ├── wms/                          # 仓储管理系统 (22个实体)
 │   └─ 仓库、库位、收货、上架、拣货、发货、移库、盘点、库存日志
 │
-├── dms/                          # 配送管理系统 (16个实体)
+├── dms/                          # 配送管理系统 (38个实体)
 │   └─ 配送渠道、订单池、调度、骑手、车辆、任务、签收、收款、轨迹
 │
-├── hr/                           # 人力资源管理系统 (hr-base，10个实体)
+├── hr/                           # 人力资源管理系统 (hr-base，14个实体)
 │   └─ 组织、员工、考勤、请假、薪酬、绩效、招聘
 │
 ├── sync-engine/                  # 同步引擎 (Python)
@@ -72,35 +72,15 @@ backend/
 
 ## 实体统计
 
-> 口径：MyBatis-Plus `@TableName` 实体数（源码唯一表名）；`erp-budget` 与 `erp-fixed-asset` 使用 Spring Data JPA `model`（非 @TableName，已单独计入）。
-
-| 模块 | 实体数 | 核心实体 |
-|------|--------|----------|
-| core-base | 34 | User, Role, Permission, SysTenant, SysDept, SysMenu, Workflow* |
-| core-其他 (payment/platform/agent/notification) | 21 | PaymentRecord, PlatformConfig, AgentRegistry, NotificationRecord |
-| erp-purchase | 21 | PurchaseOrder, PurchaseInbound, PurchaseReturn, PurchaseExchange, PurchaseContract |
-| erp-sales | 35 | SaleOrder, SaleOutbound, SaleReturn, SaleExchange, RetailOrder, SalePreOrder, PromotionActivity |
-| erp-stock | 50 | Product, Stock, StockCheck, StockTransfer, BatchNumber, SerialNumber |
-| erp-finance | 31 | Receivable, Payable, Voucher, Payment, Receipt, Invoice, Expense |
-| erp-partner | 10 | Partner, PartyContact, CustomerLevel |
-| erp-pricing | 10 | PriceRule, PriceTier |
-| erp-supplier-portal | 10 | 询价/报价/绩效/积分 |
-| erp-printing | 13 | 打印模板/任务/日志/签名 |
-| erp-mall | 16 | 商城商品/订单/会员 |
-| erp-marketing | 17 | 优惠券/促销/积分 |
-| erp-budget | 6 | 预算(JPA) |
-| erp-fixed-asset | 7 | FixedAsset, FixedAssetDepreciation, FixedAssetTransfer (JPA) |
-| crm | 21 | Customer, CustomerLead, Quotation, Contract, MarketingCampaign |
-| wms | 22 | WmsWarehouse, WmsLocation, WmsReceipt, WmsPick, WmsShip |
-| dms | 16 | DmsChannel, DmsOrderPool, DmsRider, DmsVehicle, DmsTask |
-| hr-base | 10 | 组织/员工/考勤/请假/薪酬/绩效/招聘 |
-| **总计** | **355** | |
+实体总数与分模块口径统一维护在仓库根目录的 `AGENTS.md`（「实体统计」一节，2026-11-21
+复测为 530）。本文件不再复制一份数字——此前这里的 355 与根文档的 518 互相矛盾，
+新同事无法判断哪个是准的。新增/删除实体后只需更新 `AGENTS.md`。
 
 ## 快速启动
 
 ```bash
-# 1. 初始化数据库
-psql -U postgres -f backend/sql/00_init_all.sql
+# 1. 准备空库（dev profile 默认 devdb/devuser；Flyway 启动时自动建表，无需手工 SQL）
+createdb -U devuser devdb
 
 # 2. 启动应用
 cd backend
@@ -108,8 +88,12 @@ mvn clean install -DskipTests
 java -jar core/api/core-api/target/*-exec.jar --spring.profiles.active=dev
 
 # 3. 访问 API 文档
-open http://localhost:5655/doc.html
+# http://localhost:5655/doc.html
 ```
+
+> 数据库结构以 `core/api/core-api/src/main/resources/db/migration/` 下的 Flyway
+> 迁移为唯一来源；本目录下旧的 `00_init_all.sql` 等脚本已不存在，见
+> [`backend/sql/README.md`](../sql/README.md)。
 
 ## 安全机制
 

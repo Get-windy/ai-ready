@@ -34,6 +34,14 @@ public class Party {
     private Integer partyType;
 
     /**
+     * 关联的平台租户：交易对手本身是平台上的另一家租户时填写。
+     *
+     * <p>与 {@code internalOrgId} 的区别：后者是同一租户内跨法人，本字段是**跨租户**。
+     * 关联后，双方的跨租户共享仍必须经 {@code tenant_link} 双边同意（见身份与主体模型设计 §3.7）。</p>
+     */
+    private Long linkedTenantId;
+
+    /**
      * 是否「内部往来单位」（B7-3 法人间内部交易）：1 是 / 0 否。
      *
      * <p>法人 A 调货给法人 B = A 视同销售、B 视同采购，两边各需一个客户/供应商主体 ——

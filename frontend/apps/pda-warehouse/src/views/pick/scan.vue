@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { ref, onMounted, onUnmounted } from 'vue'
 import { useRouter, useRoute } from 'vue-router'
-import { NavBar, Button, showToast, showLoadingToast, closeToast } from 'vant'
+import { NavBar, Button, Popup, Field, showToast, showLoadingToast, closeToast } from 'vant'
 import { api } from '@/api'
 import QrScanner from 'qr-scanner'
 
@@ -12,6 +12,9 @@ const videoRef = ref<HTMLVideoElement | null>(null)
 const scanner = ref<QrScanner | null>(null)
 const scannedCode = ref<string>('')
 const isScanning = ref(true)
+// 手动输入（原 /pick/manual 并未注册路由，改为页内弹层）
+const manualShow = ref(false)
+const manualCode = ref('')
 
 const taskId = Number(route.query.taskId) || 0
 const itemId = Number(route.query.itemId) || 0
@@ -28,7 +31,16 @@ onMounted(async () => {
         highlightCodeOutline: true
       }
     )
-    scanner.value.start()
+    // 摄像头被拒绝 / 非 HTTPS / 无可用设备时 start() 会 reject；
+    // 不接住就是 UnhandledPromiseRejection + 页面停在黑屏 video 上。
+    try {
+      await scanner.value.start()
+    } catch (e) {
+      console.error('[pick/scan] 摄像头启动失败', e)
+      isScanning.value = false
+      manualShow.value = true
+      showToast('无法打开摄像头，请手动输入条码')
+    }
   }
 })
 
@@ -39,37 +51,59 @@ onUnmounted(() => {
   }
 })
 
-const handleScanResult = async (result: QrScanner.ScanResult) => {
-  if (!isScanning.value) return
+const submitCode = async (code: string) => {
+  if (!taskId) {
+    showToast('请从拣货详情页进入扫码')
+    isScanning.value = true
+    return
+  }
 
-  isScanning.value = false
-  scannedCode.value = result.data
-
+  scannedCode.value = code
   showLoadingToast({ message: '验证中...', forbidClick: true })
 
   try {
-    const res: any = await api.pick.verifyScan(taskId, itemId, result.data)
+    const res: any = await api.pick.verifyScan(taskId, itemId, code)
 
-    if (res.valid) {
+    // 后端返回 { barcode, verified, taskId }，不是 valid
+    if (res?.verified) {
       showToast('扫码成功')
       router.back()
     } else {
-      showToast(res.message || '商品不匹配')
+      showToast(res?.message || '商品不匹配')
       isScanning.value = true
     }
-  } catch (error) {
-    showToast('验证失败')
+  } catch (error: any) {
+    showToast(error?.message || '验证失败')
     isScanning.value = true
   } finally {
     closeToast()
   }
 }
 
+const handleScanResult = async (result: QrScanner.ScanResult) => {
+  if (!isScanning.value) return
+  isScanning.value = false
+  await submitCode(result.data)
+}
+
 const handleManualInput = () => {
-  router.push({
-    path: '/pick/manual',
-    query: { taskId: String(taskId), itemId: String(itemId) }
-  })
+  if (!taskId) {
+    showToast('请从拣货详情页进入扫码')
+    return
+  }
+  manualCode.value = ''
+  manualShow.value = true
+}
+
+const confirmManualInput = async () => {
+  const code = manualCode.value.trim()
+  if (!code) {
+    showToast('请输入商品条码')
+    return
+  }
+  manualShow.value = false
+  isScanning.value = false
+  await submitCode(code)
 }
 
 const handleFlashToggle = () => {
@@ -119,6 +153,19 @@ const handleFlashToggle = () => {
         手动输入
       </Button>
     </div>
+
+    <Popup v-model:show="manualShow" position="bottom" round>
+      <div class="manual-panel">
+        <div class="manual-title">手动输入商品条码</div>
+        <Field
+          v-model:value="manualCode"
+          placeholder="请输入商品条码"
+          clearable
+          @keyup.enter="confirmManualInput"
+        />
+        <Button type="primary" block @click="confirmManualInput">确定</Button>
+      </div>
+    </Popup>
   </div>
 </template>
 
@@ -216,5 +263,18 @@ const handleFlashToggle = () => {
   display: flex;
   flex-direction: column;
   gap: 12px;
+}
+
+.manual-panel {
+  padding: 16px 16px calc(16px + env(safe-area-inset-bottom, 0px));
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+
+  .manual-title {
+    font-size: 16px;
+    font-weight: 600;
+    text-align: center;
+  }
 }
 </style>

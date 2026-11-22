@@ -45,14 +45,26 @@ const tabBarItems = [
 
 const showTabBar = computed(() => route.meta?.showTabBar !== false)
 
-/** 从 URL 识别店铺：`?shop=编码` 或 `/s/编码`（二维码/分享链接的两种等价写法） */
-async function resolveShopFromUrl() {
+/**
+ * 从 URL 识别店铺：`?shop=编码` 或 `/s/编码`（二维码/分享链接的两种等价写法）。
+ *
+ * 2026-11-20：URL 带店铺时**总是覆盖**本机缓存并刷新为该店铺 ——
+ * 原逻辑只在"本机无缓存"时解析，导致已访问过 A 店的用户点 B 店分享链接仍进 A 店。
+ * 返回 true 表示 URL 明确携带了店铺参数。
+ */
+async function resolveShopFromUrl(): Promise<boolean> {
   const queryCode = new URLSearchParams(window.location.search).get('shop')
   const pathMatch = window.location.pathname.match(/^\/s\/([^/?#]+)/)
   const code = queryCode || (pathMatch ? decodeURIComponent(pathMatch[1]) : null)
-  if (!code) return
+  if (!code) return false
   const tenantId = await resolveShopByCode(code)
-  if (tenantId) hasShop.value = true
+  if (tenantId) {
+    hasShop.value = true
+  } else {
+    // URL 指定了店铺却解析失败：不能继续用缓存里的旧店铺，交给店铺入口页提示
+    hasShop.value = false
+  }
+  return true
 }
 
 async function loadShopData() {
@@ -62,12 +74,19 @@ async function loadShopData() {
 }
 
 onMounted(async () => {
-  if (!hasShop.value) await resolveShopFromUrl()
-  shopReady.value = true
+  const fromUrl = await resolveShopFromUrl()
   if (hasShop.value) {
+    // 先加载店铺配置再渲染页面：价格三态依赖 guestShowPrice/auditStatus，
+    // 配置未到位时会短暂把已认证用户误判成「认证后可见价」。
     await loadShopData()
-    // 入口路径 `/s/{code}` 只是携带店铺，进店后回到首页
-    if (/^\/s\//.test(window.location.pathname)) router.replace('/')
+    shopReady.value = true
+    // 入口路径 `/s/{code}` 只是携带店铺，进店后回到首页；`?shop=` 同样清理掉，
+    // 避免刷新时反复覆盖（店铺已写入 localStorage，后续沿用）。
+    if (/^\/s\//.test(window.location.pathname) || fromUrl) {
+      router.replace({ path: '/' })
+    }
+  } else {
+    shopReady.value = true
   }
 })
 

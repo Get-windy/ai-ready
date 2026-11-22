@@ -22,6 +22,9 @@
         </div>
         <div class="status-text">{{ approvalDetail.statusLabel }}</div>
         <div class="status-time">{{ approvalDetail.createTime }}</div>
+        <div v-if="approvalDetail.status === 'pending' && !canAct" class="status-hint">
+          {{ canActLoading ? '正在确认操作权限...' : '只读查看：当前审批不由你处理' }}
+        </div>
       </div>
 
       <van-cell-group inset title="基本信息">
@@ -87,7 +90,7 @@
       </van-cell-group>
     </div>
 
-    <van-action-bar v-if="approvalDetail?.canAct">
+    <van-action-bar v-if="approvalDetail && canAct">
       <van-action-bar-button type="danger" text="拒绝" :loading="acting" @click="handleReject" />
       <van-action-bar-button type="primary" text="通过" :loading="acting" @click="handleApprove" />
     </van-action-bar>
@@ -111,7 +114,9 @@
           rows="4"
           autosize
           type="textarea"
-          placeholder="请输入拒绝原因"
+          maxlength="200"
+          show-word-limit
+          placeholder="请输入拒绝原因（必填）"
         />
         <div class="popup-actions">
           <van-button block type="primary" @click="confirmReject">确认拒绝</van-button>
@@ -239,15 +244,26 @@ const acting = ref(false)
 const detail = ref<WorkflowInstanceDetail | null>(null)
 
 /**
+ * 当前登录用户在该实例上是否确实有待办。
+ * WorkflowServiceImpl.getInstanceDetail（:1194）只返回实例/记录，不含 currentTasks / assigneeId，
+ * 因此只能按「我的待办」列表匹配 instanceId（见 resolveCanAct）；查询失败一律按只读处理。
+ */
+const canAct = ref(false)
+const canActLoading = ref(false)
+
+/**
  * 可用动作：转交（实例级端点）、退回（任务级端点）、打印。
  * 「加签」后端无对应端点（WorkflowController 只有节点配置项的 countersign 审批模式，
  * 没有运行时加签动作），故不展示入口，避免死菜单。
+ * 转交/退回仅对「当前用户有待办」的实例开放；打印始终可用。
  */
-const actions = [
-  { name: '转交', value: 'transfer' },
-  { name: '退回', value: 'return' },
-  { name: '打印', value: 'print' }
-]
+const actions = computed(() => {
+  const list = [{ name: '打印', value: 'print' }]
+  if (canAct.value) {
+    list.unshift({ name: '转交', value: 'transfer' }, { name: '退回', value: 'return' })
+  }
+  return list
+})
 
 // ── 转交人员选择 ────────────────────────────────────────────────
 const showTransferPopup = ref(false)
@@ -328,7 +344,7 @@ const approvalDetail = computed(() => {
     // 后端不返回审批正文
     content: '',
     currentNode: d.currentNode || '-',
-    canAct: d.canonicalStatus === 'approving',
+    canAct: canAct.value,
     // 后端不返回附件
     attachments: [] as any[],
     currentStep: records.length,
@@ -370,23 +386,74 @@ watch(
   }
 )
 
+/** 待办匹配分页：一页 200；整页都不是本实例就继续翻，最多 5 页（1000 条待办） */
+const CAN_ACT_PAGE_SIZE = 200
+const CAN_ACT_MAX_PAGES = 5
+
+/** 在「我的待办」里按 instanceId 匹配当前实例（findMyPendingTaskId 走的是任务页，这里贴近实例视图） */
+const myPendingContains = async (instanceId: string): Promise<boolean> => {
+  for (let p = 1; p <= CAN_ACT_MAX_PAGES; p++) {
+    const rows = await workflowApi.getPending({ page: p, pageSize: CAN_ACT_PAGE_SIZE })
+    if (rows.some((row) => String(row.instanceId) === instanceId)) return true
+    if (rows.length < CAN_ACT_PAGE_SIZE) return false
+  }
+  return false
+}
+
+/**
+ * 只有「实例处于审批中」且「当前用户的待办里确有该实例」才允许通过/拒绝/转交/退回。
+ * 详情接口（WorkflowServiceImpl.getInstanceDetail）不含当前任务信息，只能查真实待办；
+ * 查询失败按只读处理，绝不盲目显示操作按钮。
+ */
+const resolveCanAct = async (d: WorkflowInstanceDetail): Promise<boolean> => {
+  if (d.canonicalStatus !== 'approving') return false
+  try {
+    return await myPendingContains(String(d.instanceId))
+  } catch {
+    return false
+  }
+}
+
+/** 请求代号：路由参数快速切换时让旧请求结果作废 */
+let detailSeq = 0
+
 const loadDetail = async () => {
   const id = String(route.params.id || '')
   if (!id) {
     loadError.value = true
     return
   }
+  const seq = ++detailSeq
   loading.value = true
   loadError.value = false
+  canAct.value = false
+  canActLoading.value = false
   try {
-    detail.value = await workflowApi.getInstanceDetail(id)
-    if (!detail.value) loadError.value = true
+    const data = await workflowApi.getInstanceDetail(id)
+    if (seq !== detailSeq) return
+    if (!data) {
+      detail.value = null
+      loadError.value = true
+      return
+    }
+    detail.value = data
+    loading.value = false
+    if (data.canonicalStatus === 'approving') {
+      canActLoading.value = true
+      const allowed = await resolveCanAct(data)
+      if (seq !== detailSeq) return
+      canAct.value = allowed
+    }
   } catch {
+    if (seq !== detailSeq) return
     detail.value = null
     loadError.value = true
     showToast('审批详情加载失败')
   } finally {
-    loading.value = false
+    if (seq === detailSeq) {
+      loading.value = false
+      canActLoading.value = false
+    }
   }
 }
 
@@ -438,8 +505,8 @@ const handleApprove = async () => {
     } else {
       showToast(res.message || '审批失败')
     }
-  } catch {
-    showToast('审批失败，请稍后重试')
+  } catch (e: any) {
+    showToast(getErrorMessage(e, '审批失败，请稍后重试'))
   } finally {
     acting.value = false
   }
@@ -468,8 +535,8 @@ const confirmReject = async () => {
     } else {
       showToast(res.message || '操作失败')
     }
-  } catch {
-    showToast('操作失败，请稍后重试')
+  } catch (e: any) {
+    showToast(getErrorMessage(e, '操作失败，请稍后重试'))
   } finally {
     acting.value = false
   }
@@ -658,6 +725,12 @@ const onActionSelect = (action: any) => {
   .status-time {
     font-size: 12px;
     opacity: 0.8;
+  }
+
+  .status-hint {
+    margin-top: 8px;
+    font-size: 12px;
+    opacity: 0.85;
   }
 }
 

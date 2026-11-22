@@ -59,6 +59,11 @@
             <groupId>cn.aiedge.erp</groupId>
             <artifactId>erp-sales</artifactId>
         </dependency>
+        <!-- 定价引擎：跨租户价格共享复用同一套权威取价口径 -->
+        <dependency>
+            <groupId>cn.aiedge.erp</groupId>
+            <artifactId>erp-pricing</artifactId>
+        </dependency>
         <!-- ERP 财务管理模块（含付款/发票/费用） -->
         <dependency>
             <groupId>cn.aiedge.erp</groupId>

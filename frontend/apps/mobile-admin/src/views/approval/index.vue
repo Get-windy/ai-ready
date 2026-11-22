@@ -2,7 +2,7 @@
   <div class="approval-page">
     <van-search
       v-model="searchText"
-      placeholder="搜索审批"
+      placeholder="搜索已加载的审批"
       show-action
       @search="onSearch"
       @cancel="onCancel"
@@ -13,6 +13,7 @@
         <van-pull-refresh v-model="refreshing" @refresh="onRefresh">
           <van-list
             v-model:loading="loading"
+            :immediate-check="false"
             :finished="finished"
             :finished-text="approvalList.length ? '没有更多了' : ''"
             @load="onLoad"
@@ -47,7 +48,7 @@
                 </van-cell>
                 <template #right>
                   <van-button square type="primary" text="通过" class="swipe-btn" :loading="actingId === item.id" @click="handleApprove(item)" />
-                  <van-button square type="danger" text="拒绝" class="swipe-btn" :loading="actingId === item.id" @click="handleReject(item)" />
+                  <van-button square type="danger" text="拒绝" class="swipe-btn" @click="handleReject(item)" />
                 </template>
               </van-swipe-cell>
             </van-cell-group>
@@ -60,6 +61,7 @@
         <van-pull-refresh v-model="refreshing" @refresh="onRefresh">
           <van-list
             v-model:loading="loading"
+            :immediate-check="false"
             :finished="finished"
             :finished-text="approvedList.length ? '没有更多了' : ''"
             @load="onLoad"
@@ -94,6 +96,7 @@
         <van-pull-refresh v-model="refreshing" @refresh="onRefresh">
           <van-list
             v-model:loading="loading"
+            :immediate-check="false"
             :finished="finished"
             :finished-text="myApprovalList.length ? '没有更多了' : ''"
             @load="onLoad"
@@ -125,38 +128,25 @@
       </van-tab>
     </van-tabs>
 
-    <van-action-bar>
-      <van-action-bar-button type="default" text="筛选" icon="filter-o" @click="showFilter = true" />
-    </van-action-bar>
-
-    <van-popup v-model:show="showFilter" position="bottom" round>
-      <div class="filter-popup">
-        <div class="filter-header">
-          <span>筛选条件</span>
-          <van-icon name="cross" @click="showFilter = false" />
+    <van-popup v-model:show="showRejectPopup" position="bottom" round>
+      <div class="reject-popup">
+        <div class="popup-header">
+          <span>拒绝原因</span>
+          <van-icon name="cross" @click="showRejectPopup = false" />
         </div>
-        <van-cell-group>
-          <van-field label="审批类型">
-            <template #input>
-              <van-dropdown-menu>
-                <van-dropdown-item v-model="filter.type" :options="typeOptions" />
-              </van-dropdown-menu>
-            </template>
-          </van-field>
-          <van-field label="时间范围">
-            <template #input>
-              <van-dropdown-menu>
-                <van-dropdown-item v-model="filter.timeRange" :options="timeRangeOptions" />
-              </van-dropdown-menu>
-            </template>
-          </van-field>
-        </van-cell-group>
-        <div class="filter-tip">
-          当前审批端点仅支持分页参数，类型/时间筛选暂未开放
-        </div>
-        <div class="filter-actions">
-          <van-button block type="default" @click="resetFilter">重置</van-button>
-          <van-button block type="primary" @click="applyFilter">确定</van-button>
+        <van-field
+          v-model="rejectReason"
+          rows="4"
+          autosize
+          type="textarea"
+          maxlength="200"
+          show-word-limit
+          placeholder="请输入拒绝原因（必填）"
+        />
+        <div class="popup-actions">
+          <van-button block type="danger" :loading="rejecting" @click="confirmReject">
+            确认拒绝
+          </van-button>
         </div>
       </div>
     </van-popup>
@@ -164,7 +154,7 @@
 </template>
 
 <script setup lang="ts">
-import { ref, reactive, computed, onActivated } from 'vue'
+import { ref, computed, onActivated } from 'vue'
 import { useRouter } from 'vue-router'
 import { showConfirmDialog, showSuccessToast, showToast } from 'vant'
 import dayjs from 'dayjs'
@@ -178,38 +168,27 @@ import type { WorkflowInstance } from '@/api/workflow'
 
 const router = useRouter()
 
+/** 每页条数：后端 /pending /approved /my-applications 只认 page / pageSize */
+const PAGE_SIZE = 10
+
 const searchText = ref('')
 const activeTab = ref(0)
 const refreshing = ref(false)
-const loading = ref(true)
+const loading = ref(false)
 const finished = ref(false)
-const showFilter = ref(false)
+/** 当前 Tab 已加载到第几页（0 = 尚未加载） */
+const page = ref(0)
 const pendingCount = ref(0)
 /** 正在提交审批的行 ID（用于行内按钮 loading） */
 const actingId = ref<string | null>(null)
 
-const filter = reactive({
-  type: 0,
-  timeRange: 0
-})
+/** 拒绝原因弹窗（后端 reject 支持 comment，空原因不提交） */
+const showRejectPopup = ref(false)
+const rejectReason = ref('')
+const rejecting = ref(false)
+const rejectItem = ref<any | null>(null)
 
-const typeOptions = [
-  { text: '全部类型', value: 0 },
-  { text: '采购审批', value: 1 },
-  { text: '销售审批', value: 2 },
-  { text: '费用报销', value: 3 },
-  { text: '请假申请', value: 4 },
-  { text: '合同审批', value: 5 }
-]
-
-const timeRangeOptions = [
-  { text: '全部时间', value: 0 },
-  { text: '今天', value: 1 },
-  { text: '本周', value: 2 },
-  { text: '本月', value: 3 }
-]
-
-/** 原始行（三个 Tab 各一份，来自真实接口） */
+/** 原始行（三个 Tab 各一份，来自真实接口；切换/刷新时重置分页） */
 const pendingRaw = ref<any[]>([])
 const approvedRaw = ref<any[]>([])
 const mineRaw = ref<any[]>([])
@@ -282,61 +261,120 @@ const toDoneRow = (inst: WorkflowInstance) => {
   }
 }
 
+/** 后端错误优先取信封 message */
+const getErrorMessage = (e: any, fallback: string) => {
+  const data = e?.response?.data
+  if (typeof data === 'string' && data.trim()) return data
+  return data?.message || data?.msg || fallback
+}
+
+/** 三个端点签名一致：只传 page / pageSize */
+const fetchPage = (tab: number, pageNo: number): Promise<WorkflowInstance[]> => {
+  if (tab === 0) return workflowApi.getPending({ page: pageNo, pageSize: PAGE_SIZE })
+  if (tab === 1) return workflowApi.getApproved({ page: pageNo, pageSize: PAGE_SIZE })
+  return workflowApi.getMyApplications({ page: pageNo, pageSize: PAGE_SIZE })
+}
+
+const getRows = (tab: number) =>
+  tab === 0 ? pendingRaw : tab === 1 ? approvedRaw : mineRaw
+
+/** 追加/替换一页结果；同一实例可能对应多条任务，按 id 去重 */
+const applyPage = (tab: number, instances: WorkflowInstance[], replace: boolean) => {
+  const mapped = tab === 1 ? instances.map(toDoneRow) : instances.map(toBaseRow)
+  const target = getRows(tab)
+  if (replace) {
+    target.value = mapped
+    return
+  }
+  const seen = new Set(target.value.map((row) => String(row.id)))
+  target.value = target.value.concat(mapped.filter((row) => !seen.has(String(row.id))))
+}
+
+/** 待办角标失败不影响列表，静默保留旧值 */
+const refreshPendingCount = async () => {
+  try {
+    pendingCount.value = await workflowApi.getPendingCount()
+  } catch {
+    /* 角标不是关键路径 */
+  }
+}
+
+/** 请求代号：切换 Tab / 刷新时让旧请求结果作废，避免串数据 */
+let requestSeq = 0
+
 /**
  * 用 onActivated 而不是 onMounted：App.vue 对 router-view 启用了 keep-alive，
  * 从详情页 router.back() 回来时组件不会重新挂载，只有 onActivated 会触发
  * → 转交/退回/通过/拒绝后列表能立即反映最新状态。
- * （首次挂载时 onActivated 同样会执行，不会漏掉首屏加载。）
  */
 onActivated(() => {
-  loadData()
+  resetAndLoad()
 })
 
-/** 只加载当前 Tab（后端这三个端点都不支持 类型/时间/关键词 过滤） */
-const loadData = async () => {
+/** 重置分页并加载当前 Tab 的第 1 页（切换 Tab / 下拉刷新都走这里） */
+const resetAndLoad = async () => {
+  const tab = activeTab.value
+  const seq = ++requestSeq
   loading.value = true
+  finished.value = false
+  page.value = 0
+  getRows(tab).value = []
+  void refreshPendingCount()
   try {
-    if (activeTab.value === 0) {
-      const [list, count] = await Promise.all([
-        workflowApi.getPending({ pageSize: 50 }),
-        workflowApi.getPendingCount()
-      ])
-      pendingRaw.value = list.map(toBaseRow)
-      pendingCount.value = count
-    } else if (activeTab.value === 1) {
-      approvedRaw.value = (await workflowApi.getApproved({ pageSize: 50 })).map(toDoneRow)
-    } else {
-      mineRaw.value = (await workflowApi.getMyApplications({ pageSize: 50 })).map(toBaseRow)
-    }
-  } catch {
-    // 失败即置空，绝不回落到假数据
-    if (activeTab.value === 0) {
-      pendingRaw.value = []
-      pendingCount.value = 0
-    } else if (activeTab.value === 1) {
-      approvedRaw.value = []
-    } else {
-      mineRaw.value = []
-    }
-    showToast('审批数据加载失败')
-  } finally {
-    loading.value = false
+    const instances = await fetchPage(tab, 1)
+    if (seq !== requestSeq) return
+    page.value = 1
+    applyPage(tab, instances, true)
+    // 后端列表不回 total：不足一页即到底（刚好整页时多一次空请求，不会死循环）
+    finished.value = instances.length < PAGE_SIZE
+  } catch (e: any) {
+    if (seq !== requestSeq) return
+    getRows(tab).value = []
+    if (tab === 0) pendingCount.value = 0
     finished.value = true
+    showToast(getErrorMessage(e, '审批数据加载失败'))
+  } finally {
+    if (seq === requestSeq) loading.value = false
   }
 }
 
 const onRefresh = async () => {
-  await loadData()
-  refreshing.value = false
+  try {
+    await resetAndLoad()
+  } finally {
+    refreshing.value = false
+  }
 }
 
-const onLoad = () => {
-  loading.value = false
-  finished.value = true
+/** van-list 滚动到底部：加载下一页（第 1 页由 resetAndLoad 负责） */
+const onLoad = async () => {
+  const tab = activeTab.value
+  if (finished.value || page.value < 1) {
+    loading.value = false
+    return
+  }
+  const seq = requestSeq
+  const nextPage = page.value + 1
+  try {
+    const instances = await fetchPage(tab, nextPage)
+    if (seq !== requestSeq || tab !== activeTab.value) return
+    page.value = nextPage
+    applyPage(tab, instances, false)
+    finished.value = instances.length < PAGE_SIZE
+  } catch (e: any) {
+    if (seq !== requestSeq || tab !== activeTab.value) return
+    finished.value = true
+    showToast(getErrorMessage(e, '加载更多失败'))
+  } finally {
+    if (seq === requestSeq && tab === activeTab.value) loading.value = false
+  }
 }
 
 const onSearch = () => {
-  // 本地筛选（见 filterRows），无需重新请求
+  // 端点没有关键词入参：只对已加载的数据做本地筛选
+  if (searchText.value.trim()) {
+    showToast('仅筛选已加载的数据，可继续下拉加载更多')
+  }
 }
 
 const onCancel = () => {
@@ -344,7 +382,7 @@ const onCancel = () => {
 }
 
 const onTabChange = () => {
-  loadData()
+  resetAndLoad()
 }
 
 const getTypeClass = (type: string) => {
@@ -402,50 +440,49 @@ const handleApprove = async (item: any) => {
     const res = await workflowApi.approve(item.id)
     if (res.success) {
       showSuccessToast('审批通过')
-      await loadData()
+      await resetAndLoad()
     } else {
       showToast(res.message || '审批失败')
     }
-  } catch {
-    showToast('审批失败，请稍后重试')
+  } catch (e: any) {
+    showToast(getErrorMessage(e, '审批失败，请稍后重试'))
   } finally {
     actingId.value = null
   }
 }
 
-const handleReject = async (item: any) => {
-  try {
-    await showConfirmDialog({
-      title: '确认拒绝',
-      message: `确定要拒绝"${item.title}"吗？`
-    })
-  } catch {
-    return // 用户取消
+/** 拒绝必须先填原因：弹窗收集 comment，空原因不提交 */
+const handleReject = (item: any) => {
+  rejectItem.value = item
+  rejectReason.value = ''
+  showRejectPopup.value = true
+}
+
+const confirmReject = async () => {
+  const item = rejectItem.value
+  if (!item) return
+  const reason = rejectReason.value.trim()
+  if (!reason) {
+    showToast('请输入拒绝原因')
+    return
   }
-  actingId.value = item.id
+  rejecting.value = true
   try {
-    const res = await workflowApi.reject(item.id)
+    const res = await workflowApi.reject(item.id, reason)
     if (res.success) {
       showSuccessToast('已拒绝')
-      await loadData()
+      showRejectPopup.value = false
+      rejectItem.value = null
+      rejectReason.value = ''
+      await resetAndLoad()
     } else {
       showToast(res.message || '操作失败')
     }
-  } catch {
-    showToast('操作失败，请稍后重试')
+  } catch (e: any) {
+    showToast(getErrorMessage(e, '操作失败，请稍后重试'))
   } finally {
-    actingId.value = null
+    rejecting.value = false
   }
-}
-
-const resetFilter = () => {
-  filter.type = 0
-  filter.timeRange = 0
-}
-
-const applyFilter = () => {
-  showFilter.value = false
-  // 端点不支持这些筛选入参，这里只收起弹窗（见弹窗内提示文案）
 }
 </script>
 
@@ -540,17 +577,10 @@ const applyFilter = () => {
   height: 100%;
 }
 
-.filter-popup {
+.reject-popup {
   padding: 16px;
 
-  .filter-tip {
-    margin-top: 8px;
-    font-size: 12px;
-    color: var(--text-3, #64748b);
-    line-height: 1.5;
-  }
-
-  .filter-header {
+  .popup-header {
     display: flex;
     justify-content: space-between;
     align-items: center;
@@ -559,9 +589,7 @@ const applyFilter = () => {
     margin-bottom: 16px;
   }
 
-  .filter-actions {
-    display: flex;
-    gap: 12px;
+  .popup-actions {
     margin-top: 16px;
   }
 }

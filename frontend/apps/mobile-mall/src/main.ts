@@ -3,6 +3,7 @@ import { createPinia } from 'pinia'
 import { Lazyload } from 'vant'
 import App from './App.vue'
 import router from './router'
+import { useUserStore } from '@/stores/user'
 import { initErrorReporter } from '@ai-ready/utils'
 import 'vant/lib/index.css'
 import './styles/index.scss'
@@ -13,7 +14,13 @@ import '@ai-ready/styles/mobile.css'
 
 const app = createApp(App)
 
-app.use(createPinia())
+const pinia = createPinia()
+app.use(pinia)
+
+// 启动即恢复登录态：路由守卫读的是 localStorage，而请求拦截器读的是
+// userStore.token；不在此 init()，刷新后守卫放行但请求不带 Authorization → 401。
+useUserStore(pinia).init()
+
 app.use(router)
 // Vant 的 `<van-image lazy-load>` 编译成 `v-lazy` 指令，必须显式注册；
 // 未注册时控制台刷 `Failed to resolve directive: lazy`，且图片不会懒加载。

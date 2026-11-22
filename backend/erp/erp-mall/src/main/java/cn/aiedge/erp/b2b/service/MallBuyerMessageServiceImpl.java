@@ -145,11 +145,11 @@ public class MallBuyerMessageServiceImpl implements MallBuyerMessageService {
     }
 
     @Override
-    public void send(Long tenantId, Long buyerId, String type, String title, String content,
+    public Long send(Long tenantId, Long buyerId, String type, String title, String content,
                      Long businessId, String businessNo) {
         if (tenantId == null || buyerId == null) {
             log.warn("跳过买家消息写入：tenantId/buyerId 为空, tenantId={}, buyerId={}", tenantId, buyerId);
-            return;
+            return null;
         }
         MallBuyerMessage message = new MallBuyerMessage();
         message.setTenantId(tenantId);
@@ -162,6 +162,7 @@ public class MallBuyerMessageServiceImpl implements MallBuyerMessageService {
         message.setReadFlag(0);
         message.setCreatedAt(LocalDateTime.now());
         mallBuyerMessageMapper.insert(message);
+        return message.getId();
     }
 
     private MallMessageVO toVO(MallBuyerMessage message) {

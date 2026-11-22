@@ -92,13 +92,14 @@ public class VoucherController {
     @PutMapping("/{id}/audit")
     @SaCheckPermission("finance:voucher:audit")
     @OperationLog(module = "凭证管理", type = "UPDATE", desc = "审核凭证")
-    public Result<VoucherDTO> audit(
-            @Parameter(description = "凭证ID") @PathVariable Long id,
-            @Parameter(description = "审核人ID") @RequestHeader(value = "userId", required = false) String auditorId) {
-        if (auditorId == null || auditorId.isEmpty()) {
-            auditorId = "mock_auditor";
+    public Result<VoucherDTO> audit(@PathVariable Long id) {
+        // 审核人取自登录会话：请求头可伪造，且不能再回落到 mock_auditor
+        // （会计审计要求操作人可追溯，占位身份等于销毁证据）。
+        Long loginId = cn.aiedge.base.utils.SecurityUtils.getCurrentUserId();
+        if (loginId == null) {
+            return Result.error("请先登录");
         }
-        VoucherDTO result = voucherService.audit(id, auditorId);
+        VoucherDTO result = voucherService.audit(id, String.valueOf(loginId));
         return Result.success("审核成功", result);
     }
 
@@ -106,13 +107,12 @@ public class VoucherController {
     @PutMapping("/{id}/post")
     @SaCheckPermission("finance:voucher:post")
     @OperationLog(module = "凭证管理", type = "UPDATE", desc = "凭证过账")
-    public Result<VoucherDTO> post(
-            @Parameter(description = "凭证ID") @PathVariable Long id,
-            @Parameter(description = "过账人ID") @RequestHeader(value = "userId", required = false) String posterId) {
-        if (posterId == null || posterId.isEmpty()) {
-            posterId = "mock_poster";
+    public Result<VoucherDTO> post(@PathVariable Long id) {
+        Long loginId = cn.aiedge.base.utils.SecurityUtils.getCurrentUserId();
+        if (loginId == null) {
+            return Result.error("请先登录");
         }
-        VoucherDTO result = voucherService.post(id, posterId);
+        VoucherDTO result = voucherService.post(id, String.valueOf(loginId));
         return Result.success("过账成功", result);
     }
 

@@ -79,7 +79,9 @@ public class ArApAdjustController {
     public Result<ArApAdjust> confirm(@Parameter(description = "单据ID") @RequestParam Long id,
                                       @Parameter(description = "记账人ID") @RequestParam(required = false) Long operatorId,
                                       @Parameter(description = "记账人") @RequestParam(required = false) String operatorName) {
-        ArApAdjust adjust = arApAdjustService.confirm(id, operatorId, operatorName);
+        // 记账人一律取登录会话：operatorId 来自请求参数，可伪造审计责任人。
+        Long bookkeeperId = cn.aiedge.base.utils.SecurityUtils.getCurrentUserId();
+        ArApAdjust adjust = arApAdjustService.confirm(id, bookkeeperId, operatorName);
         return Result.ok(adjust);
     }
 

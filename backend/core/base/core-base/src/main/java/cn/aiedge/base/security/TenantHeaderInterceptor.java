@@ -62,9 +62,14 @@ public class TenantHeaderInterceptor implements HandlerInterceptor {
         try {
             requested = Long.parseLong(raw.trim());
         } catch (NumberFormatException e) {
-            log.warn("非法的 {} 请求头（忽略，交由消费方按既有逻辑处理）: value={}, uri={}",
-                    TENANT_HEADER, raw, request.getRequestURI());
-            return true;
+            // 非法值不能再放行：下游若直接 Long.parseLong 会 500，若静默忽略又会让人
+            // 以为租户头生效。在校验点直接 400，口径明确。
+            log.warn("非法的 {} 请求头: value={}, uri={}", TENANT_HEADER, raw, request.getRequestURI());
+            response.setStatus(HttpServletResponse.SC_BAD_REQUEST);
+            response.setContentType("application/json");
+            response.setCharacterEncoding(StandardCharsets.UTF_8.name());
+            response.getWriter().write("{\"code\":400,\"message\":\"非法的租户标识\",\"data\":null}");
+            return false;
         }
 
         if (sessionTenantId != requested) {

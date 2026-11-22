@@ -345,7 +345,25 @@ public class FormatEngineImpl implements FormatEngine {
         Number w = (Number) comp.getOrDefault("w", 100);
         Number h = (Number) comp.getOrDefault("h", 20);
         String field = (String) comp.get("field");
-        Map<String, Object> style = (Map<String, Object>) comp.getOrDefault("style", new HashMap<>());
+        Map<String, Object> style = new HashMap<>();
+        Object rawStyle = comp.get("style");
+        if (rawStyle instanceof Map) {
+            style.putAll((Map<String, Object>) rawStyle);
+        }
+        // 设计器把字号/粗细/对齐写在组件顶层（便于画布直接渲染）；引擎按 style 白名单读取，
+        // 这里补一层兜底，否则用户在设计器里改了字号/居中，打印出来仍是默认。
+        for (String key : List.of("fontSize", "fontWeight", "fontFamily", "color",
+                "backgroundColor", "textAlign", "border", "padding", "fontStyle", "lineHeight")) {
+            if (comp.get(key) != null && !style.containsKey(key)) {
+                style.put(key, comp.get(key));
+            }
+        }
+        // 自动换行：默认换行；显式 wrapText=false 时才单行截断
+        Object wrapText = comp.get("wrapText");
+        if (wrapText != null && ("label".equals(type) || "field".equals(type))
+                && !style.containsKey("whiteSpace")) {
+            style.put("whiteSpace", Boolean.TRUE.equals(wrapText) ? "normal" : "nowrap");
+        }
         Map<String, Object> formatConfig = (Map<String, Object>) comp.get("formatConfig");
 
         String inlineStyle = buildStyle(style, x, y, w, h);
@@ -390,7 +408,17 @@ public class FormatEngineImpl implements FormatEngine {
             displayValue = rawValue != null ? rawValue.toString() : "";
         }
 
-        return "<div style=\"" + style + "\">" + escapeHtml(displayValue) + "</div>";
+        // 自由布局的字段可选「显示名称」：只改变打印出来的名称，绑定字段 field 不变。
+        // 分区模板的 label 由 renderFieldGrid 处理；这里补自由布局，保持两套模板口径一致。
+        Object labelObj = comp.get("label");
+        String label = labelObj == null ? "" : labelObj.toString().trim();
+        String prefix = "";
+        if (!label.isEmpty()) {
+            String labelText = label.endsWith("：") || label.endsWith(":") ? label : label + "：";
+            prefix = escapeHtml(labelText);
+        }
+
+        return "<div style=\"" + style + "\">" + prefix + escapeHtml(displayValue) + "</div>";
     }
 
     @SuppressWarnings("unchecked")
@@ -403,17 +431,28 @@ public class FormatEngineImpl implements FormatEngine {
             return "<div style=\"" + style + "\">表格（未配置列）</div>";
         }
 
+        boolean border = !Boolean.FALSE.equals(comp.get("border"));
+        String cellStyle = border ? "border:1px solid #333;padding:2px 4px;" : "padding:2px 4px;";
+
         StringBuilder table = new StringBuilder();
-        table.append("<table style=\"").append(style).append("\">");
+        table.append("<table style=\"").append(style)
+                .append("border-collapse:collapse;table-layout:fixed;\">");
+        table.append("<colgroup>");
+        for (Map<String, Object> col : columns) {
+            String colWidth = str(col.get("width"), "");
+            if (colWidth.isEmpty() || "auto".equalsIgnoreCase(colWidth)) {
+                table.append("<col>");
+            } else {
+                table.append("<col style=\"width:").append(escapeHtml(colWidth)).append("\">");
+            }
+        }
+        table.append("</colgroup>");
         table.append("<thead><tr>");
         for (Map<String, Object> col : columns) {
-            String header = (String) col.getOrDefault("header", "");
-            String colStyle = (String) col.getOrDefault("width", "");
-            table.append("<th");
-            if (!colStyle.isEmpty()) {
-                table.append(" style=\"width:").append(colStyle).append("\"");
-            }
-            table.append(">").append(escapeHtml(header)).append("</th>");
+            String header = str(col.get("header"), "");
+            table.append("<th style=\"").append(cellStyle)
+                    .append("font-weight:bold;text-align:").append(freeTableAlign(col)).append(";\">")
+                    .append(escapeHtml(header)).append("</th>");
         }
         table.append("</tr></thead><tbody>");
 
@@ -433,7 +472,9 @@ public class FormatEngineImpl implements FormatEngine {
                 if (priceMask.matches(colField, str(col.get("header"), ""))) {
                     display = priceMask.replacement();
                 }
-                table.append("<td>").append(escapeHtml(display)).append("</td>");
+                table.append("<td style=\"").append(cellStyle)
+                        .append("text-align:").append(freeTableAlign(col)).append(";\">")
+                        .append(escapeHtml(display)).append("</td>");
             }
             table.append("</tr>");
         }
@@ -513,6 +554,8 @@ public class FormatEngineImpl implements FormatEngine {
             appendStyleProp(sb, style, "padding", "padding");
             appendStyleProp(sb, style, "fontStyle", "font-style");
             appendStyleProp(sb, style, "textDecoration", "text-decoration");
+            appendStyleProp(sb, style, "whiteSpace", "white-space");
+            appendStyleProp(sb, style, "wordBreak", "word-break");
         }
 
         return sb.toString();
@@ -884,7 +927,9 @@ public class FormatEngineImpl implements FormatEngine {
         if (repeatHeader) {
             sb.append("<thead><tr>");
             for (Map<String, Object> col : columns) {
-                sb.append("<th style=\"").append(cellBase).append("font-weight:bold;")
+                // 列级样式（设计器里选中某列改的字号/颜色/粗细）与表级字号叠加
+                sb.append("<th style=\"").append(cellBase).append(styleCss(styleOf(col)))
+                        .append("font-weight:bold;")
                         .append("background:#f2f2f2;text-align:").append(alignOf(col))
                         .append(";white-space:nowrap;\">")
                         .append(escapeHtml(str(col.get("header"), ""))).append("</th>");
@@ -904,8 +949,8 @@ public class FormatEngineImpl implements FormatEngine {
                     v = priceMask.replacement();
                 }
                 String nowrap = Boolean.TRUE.equals(col.get("nowrap")) ? "white-space:nowrap;" : "";
-                sb.append("<td style=\"").append(cellBase).append("text-align:")
-                        .append(alignOf(col)).append(";").append(nowrap).append("\">")
+                sb.append("<td style=\"").append(cellBase).append(styleCss(styleOf(col)))
+                        .append("text-align:").append(alignOf(col)).append(";").append(nowrap).append("\">")
                         .append(v.isEmpty() ? "&nbsp;" : escapeHtml(v)).append("</td>");
             }
             sb.append("</tr>");
@@ -928,7 +973,8 @@ public class FormatEngineImpl implements FormatEngine {
                 } else {
                     text = "";
                 }
-                sb.append("<td style=\"").append(cellBase).append("font-weight:bold;text-align:")
+                sb.append("<td style=\"").append(cellBase).append(styleCss(styleOf(col)))
+                        .append("font-weight:bold;text-align:")
                         .append(alignOf(col)).append("\">")
                         .append(escapeHtml(text)).append("</td>");
             }
@@ -1285,6 +1331,12 @@ public class FormatEngineImpl implements FormatEngine {
         return "center".equals(a) || "right".equals(a) ? a : "left";
     }
 
+    /** 自由布局表格：列未写对齐时按居中，和设计器画布一致 */
+    private String freeTableAlign(Map<String, Object> col) {
+        String a = str(col.get("align"), "center");
+        return "left".equals(a) || "right".equals(a) ? a : "center";
+    }
+
     /** 行内区块只认这几个 style key，其余一律忽略（避免模板塞任意 CSS） */
     private String styleCss(Map<String, Object> st) {
         if (st == null || st.isEmpty()) {
@@ -1301,6 +1353,8 @@ public class FormatEngineImpl implements FormatEngine {
         appendStyleProp(sb, st, "padding", "padding");
         appendStyleProp(sb, st, "fontStyle", "font-style");
         appendStyleProp(sb, st, "lineHeight", "line-height");
+        appendStyleProp(sb, st, "whiteSpace", "white-space");
+        appendStyleProp(sb, st, "wordBreak", "word-break");
         return sb.toString();
     }
 

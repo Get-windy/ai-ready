@@ -435,10 +435,12 @@ import PageConfigPanel from '@/components/PageConfigPanel/index.vue'
 import FormSection from '@/components/FormSection/index.vue'
 import { departmentApi } from '@/api/department'
 import EmployeeList from '@/views/hr/employee/list.vue'
+import { useRoute } from 'vue-router'
 import PrintDialog from '@/components/PrintDialog/index.vue'
 import { useListPrint } from '@/composables/useListPrint'
 
 defineOptions({ name: 'MdStaffDept' })
+const route = useRoute()
 
 // ═══ 双 Tab：员工列表 | 部门信息 ═══
 // 「员工列表」原为「人力资源 → 员工管理 → 员工列表」独立页，整页迁入本 Tab，
@@ -905,6 +907,11 @@ function handleError(error: Error) {
 
 // ═══ 初始化 ═══
 onMounted(() => {
+  // 从「配送员管理 → 姓名搜索无结果 → 去职员管理新建」跳入时，直接切到员工 Tab
+  if (route.query.tab === 'staff') {
+    activeTab.value = 'staff'
+    mountedTabs.staff = true
+  }
   loadDeptTree()
   fetchList()
   window.addEventListener('keydown', handleF8Key)

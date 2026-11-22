@@ -86,7 +86,9 @@ public class CashTransferController {
     public Result<CashTransfer> confirm(@Parameter(description = "单据ID") @RequestParam Long id,
                                         @Parameter(description = "记账人ID") @RequestParam(required = false) Long operatorId,
                                         @Parameter(description = "记账人") @RequestParam(required = false) String operatorName) {
-        CashTransfer transfer = cashTransferService.confirm(id, operatorId, operatorName);
+        // 记账人一律取登录会话：operatorId 来自请求参数，可伪造审计责任人。
+        Long bookkeeperId = cn.aiedge.base.utils.SecurityUtils.getCurrentUserId();
+        CashTransfer transfer = cashTransferService.confirm(id, bookkeeperId, operatorName);
         return Result.ok(transfer);
     }
 

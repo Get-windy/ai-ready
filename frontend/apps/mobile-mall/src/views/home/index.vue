@@ -163,8 +163,8 @@ const goLogin = () => router.push({ path: '/login', query: { redirect: '/' } })
     <!-- ③ 顶部二级 Tab -->
     <TopTabs v-model="activeTab" :tabs="topTabs" :active-color="themeColor" />
 
-    <!-- ④ 公告滚动条 -->
-    <div v-if="noticeText" class="notice-bar" @click="router.push('/notice')">
+    <!-- ④ 公告滚动条（公告详情页尚未实现，这里只展示标题，不做死链接跳转） -->
+    <div v-if="noticeText" class="notice-bar">
       <van-icon name="volume-o" color="#ed6a0c" />
       <span class="notice-text">{{ noticeText }}</span>
     </div>

@@ -1,5 +1,6 @@
 package cn.aiedge.recommendation.controller;
 
+import cn.aiedge.base.utils.SecurityUtils;
 import cn.aiedge.recommendation.entity.UserBehavior;
 import cn.dev33.satoken.annotation.SaCheckLogin;
 import cn.aiedge.recommendation.model.RecommendationRequest;
@@ -35,6 +36,9 @@ public class RecommendationController {
     @SaCheckPermission("system:recommendation:list")
     @PostMapping("/get")
     public RecommendationResponse getRecommendations(@RequestBody RecommendationRequest request) {
+        // 用户/租户以登录会话为准，避免客户端传他人 ID 读取他人推荐上下文。
+        request.setUserId(SecurityUtils.getCurrentUserId());
+        request.setTenantId(SecurityUtils.getCurrentTenantId());
         return recommendationService.getRecommendations(request);
     }
 
@@ -49,10 +53,9 @@ public class RecommendationController {
     @SaCheckPermission("system:recommendation:view")
     @GetMapping("/personalized")
     public RecommendationResponse getPersonalizedRecommendations(
-            @RequestParam Long userId,
-            @RequestParam(defaultValue = "10") Integer limit,
-            @RequestParam Long tenantId) {
-        return recommendationService.getPersonalizedRecommendations(userId, limit, tenantId);
+            @RequestParam(defaultValue = "10") Integer limit) {
+        return recommendationService.getPersonalizedRecommendations(
+                SecurityUtils.getCurrentUserId(), limit, SecurityUtils.getCurrentTenantId());
     }
 
     /**
@@ -69,9 +72,9 @@ public class RecommendationController {
     public RecommendationResponse getRelatedRecommendations(
             @RequestParam String targetType,
             @RequestParam Long targetId,
-            @RequestParam(defaultValue = "10") Integer limit,
-            @RequestParam Long tenantId) {
-        return recommendationService.getRelatedRecommendations(targetType, targetId, limit, tenantId);
+            @RequestParam(defaultValue = "10") Integer limit) {
+        return recommendationService.getRelatedRecommendations(
+                targetType, targetId, limit, SecurityUtils.getCurrentTenantId());
     }
 
     /**
@@ -88,9 +91,9 @@ public class RecommendationController {
     public RecommendationResponse getHotRecommendations(
             @RequestParam String targetType,
             @RequestParam(defaultValue = "10") Integer limit,
-            @RequestParam Long tenantId,
             @RequestParam(defaultValue = "24") Integer timeRange) {
-        return recommendationService.getHotRecommendations(targetType, limit, tenantId, timeRange);
+        return recommendationService.getHotRecommendations(
+                targetType, limit, SecurityUtils.getCurrentTenantId(), timeRange);
     }
 
     /**
@@ -101,6 +104,8 @@ public class RecommendationController {
     @SaCheckPermission("system:recommendation:create")
     @PostMapping("/behavior")
     public void recordBehavior(@RequestBody UserBehavior behavior) {
+        behavior.setUserId(SecurityUtils.getCurrentUserId());
+        behavior.setTenantId(SecurityUtils.getCurrentTenantId());
         recommendationService.recordBehavior(behavior);
     }
 
@@ -112,6 +117,12 @@ public class RecommendationController {
     @SaCheckPermission("system:recommendation:create")
     @PostMapping("/behaviors")
     public void recordBehaviors(@RequestBody List<UserBehavior> behaviors) {
+        Long userId = SecurityUtils.getCurrentUserId();
+        Long tenantId = SecurityUtils.getCurrentTenantId();
+        behaviors.forEach(b -> {
+            b.setUserId(userId);
+            b.setTenantId(tenantId);
+        });
         recommendationService.recordBehaviors(behaviors);
     }
 
@@ -126,10 +137,9 @@ public class RecommendationController {
     @SaCheckPermission("system:recommendation:view")
     @GetMapping("/behavior/history")
     public List<UserBehavior> getUserBehaviorHistory(
-            @RequestParam Long userId,
-            @RequestParam(defaultValue = "20") Integer limit,
-            @RequestParam Long tenantId) {
-        return recommendationService.getUserBehaviorHistory(userId, limit, tenantId);
+            @RequestParam(defaultValue = "20") Integer limit) {
+        return recommendationService.getUserBehaviorHistory(
+                SecurityUtils.getCurrentUserId(), limit, SecurityUtils.getCurrentTenantId());
     }
 
     /**
@@ -141,10 +151,9 @@ public class RecommendationController {
      */
     @SaCheckPermission("system:recommendation:delete")
     @DeleteMapping("/cache")
-    public boolean clearUserCache(
-            @RequestParam Long userId,
-            @RequestParam Long tenantId) {
-        recommendationService.clearUserCache(userId, tenantId);
+    public boolean clearUserCache() {
+        recommendationService.clearUserCache(
+                SecurityUtils.getCurrentUserId(), SecurityUtils.getCurrentTenantId());
         return true;
     }
 }

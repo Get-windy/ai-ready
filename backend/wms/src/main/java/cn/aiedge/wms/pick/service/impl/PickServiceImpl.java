@@ -547,7 +547,15 @@ public class PickServiceImpl implements PickService {
         if (detail.getStatus() != 0) {
             throw new WmsBusinessException(String.format("拣货明细[%d]状态不允许操作，当前状态[%d]", detailId, detail.getStatus()));
         }
-        detail.setPickedQuantity(pickedQuantity);
+        // PDA 只做「扫码核对 + 确认」，通常不输入数量（传 0 或 null）：按应拣量确认。
+        // 手输数量时不允许超过应拣量 —— 冻结只按应拣量预留，超拣会越过预留。
+        BigDecimal expected = detail.getExpectedQuantity() != null ? detail.getExpectedQuantity() : BigDecimal.ZERO;
+        BigDecimal picked = (pickedQuantity == null || pickedQuantity.signum() <= 0) ? expected : pickedQuantity;
+        if (expected.signum() > 0 && picked.compareTo(expected) > 0) {
+            throw new WmsBusinessException(String.format("拣货明细[%d]实拣数量[%s]不能大于应拣数量[%s]",
+                    detailId, picked, expected));
+        }
+        detail.setPickedQuantity(picked);
         detail.setStatus(1); // 已拣货
         detailMapper.updateById(detail);
     }

@@ -113,6 +113,16 @@ public class DmsVehicle {
     /** 当前配送驾驶员姓名 */
     private String currentRiderName;
 
+    /**
+     * 专属配送员ID（强关联：专人专车）。
+     * 租户开启 verification.vehicle.bind.strong 后，出车绑定只允许该配送员使用本车；
+     * 弱关联模式下仅作“车辆负责人”参考，不限制临时选车。
+     */
+    private Long fixedRiderId;
+
+    /** 专属配送员姓名（冗余展示） */
+    private String fixedRiderName;
+
     /** 车辆归属：1-公司自有 2-个人自带 3-租赁 */
     private Integer ownershipType;
 

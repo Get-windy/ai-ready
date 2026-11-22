@@ -359,7 +359,7 @@
                           style="color:#999"
                         >换算单位</span>
                       </template>
-                      <template #actionCell="{ record, index }">
+                      <template #actionCell="{ index }">
                         <!-- 前三行是小/中/大单位固定槽位：只能清空数据，不能删行；
                              第 4 行起可删行，且必须从最后一行依次往上删 -->
                         <a-button

@@ -35,6 +35,8 @@ const statusMap: Record<number, { label: string; color: string }> = {
   0: { label: '待处理', color: '#969799' },
   1: { label: '进行中', color: '#1988fa' },
   2: { label: '已完成', color: '#07c160' },
+  3: { label: '已取消', color: '#969799' },
+  4: { label: '异常', color: '#e5484d' },
 }
 
 onMounted(async () => {

@@ -43,6 +43,32 @@ public class MallCartServiceImpl implements MallCartService {
         return tid instanceof Number ? ((Number) tid).longValue() : 0L;
     }
 
+    /** 当前登录买家（{@code shop_user.id}）；未登录直接 401，不退化到 0 */
+    private Long currentBuyerId() {
+        if (!StpUtil.isLogin()) {
+            throw BusinessException.unauthorized("请先登录后再操作购物车");
+        }
+        return StpUtil.getLoginIdAsLong();
+    }
+
+    /**
+     * 取「当前买家自己的」购物车行：不存在 → 404；存在但不属于当前买家/当前租户 → 403。
+     *
+     * <p>此前 updateCartItem / removeFromCart 只按 id 取行、不校验归属，
+     * 同租户内任意买家都能改数量或删除他人购物车行（BOLA）；批量删除更是不看归属直接删。
+     * 这里统一按 {@code customer_id + tenant_id} 校验，不匹配显式报错，不静默成功。</p>
+     */
+    private MallCart requireOwnCartItem(Long id) {
+        MallCart cart = mallCartMapper.selectById(id);
+        if (cart == null) {
+            throw BusinessException.notFound("购物车项不存在: " + id);
+        }
+        if (!currentBuyerId().equals(cart.getCustomerId()) || !getTenantId().equals(cart.getTenantId())) {
+            throw BusinessException.forbidden("无权操作他人的购物车项");
+        }
+        return cart;
+    }
+
     @Override
     public List<CartDTO> getCart() {
         log.info("获取购物车");
@@ -190,10 +216,8 @@ public class MallCartServiceImpl implements MallCartService {
     @Transactional(rollbackFor = Exception.class)
     public CartDTO updateCartItem(Long id, CartAddRequest request) {
         log.info("更新购物车: id={}, quantity={}", id, request.getQuantity());
-        MallCart cart = mallCartMapper.selectById(id);
-        if (cart == null) {
-            throw BusinessException.notFound("购物车项不存在: " + id);
-        }
+        // 归属校验：只能改自己的购物车行（同租户内也不行）
+        MallCart cart = requireOwnCartItem(id);
 
         cart.setQuantity(request.getQuantity());
         cart.setSubtotal(cart.getPrice().multiply(BigDecimal.valueOf(request.getQuantity())));
@@ -206,10 +230,8 @@ public class MallCartServiceImpl implements MallCartService {
     @Transactional(rollbackFor = Exception.class)
     public void removeFromCart(Long id) {
         log.info("删除购物车项: {}", id);
-        MallCart cart = mallCartMapper.selectById(id);
-        if (cart == null) {
-            throw BusinessException.notFound("购物车项不存在: " + id);
-        }
+        // 归属校验：只能删自己的购物车行（同租户内也不行）
+        requireOwnCartItem(id);
         // ⚠️ @TableLogic 下必须走 deleteById（否则"删了还在"）—— 与 removeBatch 的 deleteBatchIds 同一口径
         mallCartMapper.deleteById(id);
     }
@@ -225,6 +247,25 @@ public class MallCartServiceImpl implements MallCartService {
             return 0;
         }
         log.info("批量删除购物车项: ids={}", validIds);
+
+        Long buyerId = currentBuyerId();
+        Long tenantId = getTenantId();
+
+        // 先整批查回再逐项校验：只认同时满足 customer_id + tenant_id 的行。
+        // 这里选择「发现越权即整批拒绝」（全有或全无），而不是「只删本人项」：
+        //   ① 调用方传错 id 时不产生部分成功的副作用，语义清晰；
+        //   ② 不通过返回条数暴露他人购物车行是否存在（不静默、不泄露）。
+        List<MallCart> rows = mallCartMapper.selectBatchIds(validIds);
+        if (rows.size() != validIds.size()) {
+            // 含不存在、已删除或属于其它租户的 id（租户条件由租户插件一并注入）
+            throw BusinessException.notFound("购物车项不存在或已删除，整批未删除");
+        }
+        for (MallCart row : rows) {
+            if (!buyerId.equals(row.getCustomerId()) || !tenantId.equals(row.getTenantId())) {
+                throw BusinessException.forbidden("所选购物车项包含他人记录，整批未删除");
+            }
+        }
+
         // deleteBatchIds 走 @TableLogic 逻辑删除，且租户条件由租户插件注入
         return mallCartMapper.deleteBatchIds(validIds);
     }

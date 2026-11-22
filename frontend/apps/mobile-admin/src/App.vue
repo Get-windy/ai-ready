@@ -11,7 +11,7 @@ const tabBarItems = [
   { key: 'approval', icon: 'todo-list-o', text: '审批', path: '/approval' },
   { key: 'customer', icon: 'friends-o', text: '客户', path: '/customer' },
   { key: 'order', icon: 'orders-o', text: '订单', path: '/order' },
-  { key: 'user', icon: 'user-o', text: '我的', path: '/user' }
+  { key: 'user', icon: 'user-o', text: '我的', path: '/profile' }
 ]
 </script>
 

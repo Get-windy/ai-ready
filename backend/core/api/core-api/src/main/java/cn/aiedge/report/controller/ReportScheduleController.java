@@ -1,11 +1,11 @@
 package cn.aiedge.report.controller;
 
+import cn.aiedge.base.utils.SecurityUtils;
 import cn.aiedge.report.service.ReportScheduleService;
 import cn.dev33.satoken.annotation.SaCheckLogin;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.tags.Tag;
-import jakarta.servlet.http.HttpServletRequest;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.ResponseEntity;
@@ -42,11 +42,16 @@ public class ReportScheduleController {
             @Parameter(description = "CRON表达式") @RequestParam String scheduleCron,
             @Parameter(description = "邮件接收人列表") @RequestParam List<String> emailRecipients,
             @Parameter(description = "导出格式") @RequestParam(defaultValue = "excel") String exportFormat,
-            @Parameter(description = "报表参数") @RequestBody(required = false) Map<String, Object> parameters,
-            HttpServletRequest request) {
-        
-        Long tenantId = getTenantId(request);
-        
+            @Parameter(description = "报表参数") @RequestBody(required = false) Map<String, Object> parameters) {
+
+        // 租户必须取自登录会话：请求头可被任意伪造，缺失时也不能静默回落到平台租户 1。
+        Long tenantId = SecurityUtils.getCurrentTenantId();
+        if (tenantId == null) {
+            return ResponseEntity.badRequest().body(Map.of(
+                    "success", false,
+                    "message", "无法确定当前租户，请重新登录"));
+        }
+
         Long scheduleId = reportScheduleService.createScheduleReport(
             reportId, scheduleCron, emailRecipients, exportFormat, parameters, tenantId);
         
@@ -69,9 +74,8 @@ public class ReportScheduleController {
             @Parameter(description = "定时报表任务ID") @PathVariable Long scheduleId,
             @Parameter(description = "CRON表达式") @RequestParam(required = false) String scheduleCron,
             @Parameter(description = "邮件接收人列表") @RequestParam(required = false) List<String> emailRecipients,
-            @Parameter(description = "是否启用") @RequestParam(required = false) Boolean enabled,
-            HttpServletRequest request) {
-        
+            @Parameter(description = "是否启用") @RequestParam(required = false) Boolean enabled) {
+
         boolean success = reportScheduleService.updateScheduleReport(
             scheduleId, scheduleCron, emailRecipients, enabled);
         
@@ -109,11 +113,15 @@ public class ReportScheduleController {
     @GetMapping
     @Operation(summary = "获取定时报表任务列表", description = "获取所有定时报表任务")
     public ResponseEntity<Map<String, Object>> getScheduleReports(
-            @Parameter(description = "报表ID") @RequestParam(required = false) String reportId,
-            HttpServletRequest request) {
-        
-        Long tenantId = getTenantId(request);
-        
+            @Parameter(description = "报表ID") @RequestParam(required = false) String reportId) {
+
+        Long tenantId = SecurityUtils.getCurrentTenantId();
+        if (tenantId == null) {
+            return ResponseEntity.badRequest().body(Map.of(
+                    "success", false,
+                    "message", "无法确定当前租户，请重新登录"));
+        }
+
         List<Map<String, Object>> schedules = reportScheduleService.getScheduleReports(reportId, tenantId);
         
         Map<String, Object> result = Map.of(
@@ -201,10 +209,4 @@ public class ReportScheduleController {
         return ResponseEntity.ok(result);
     }
 
-    // ==================== 辅助方法 ====================
-
-    private Long getTenantId(HttpServletRequest request) {
-        String tenantIdHeader = request.getHeader("X-Tenant-Id");
-        return tenantIdHeader != null ? Long.parseLong(tenantIdHeader) : 1L;
-    }
 }

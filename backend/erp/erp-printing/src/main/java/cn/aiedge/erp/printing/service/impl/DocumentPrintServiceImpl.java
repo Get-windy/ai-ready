@@ -166,6 +166,28 @@ public class DocumentPrintServiceImpl implements DocumentPrintService {
     }
 
     @Override
+    public String previewHtml(String pageCode, Long documentId, String templateJson) {
+        if (documentId == null) {
+            throw BusinessException.badRequest("缺少单据主键，无法预览");
+        }
+        if (templateJson == null || templateJson.isBlank()) {
+            throw BusinessException.badRequest("模板内容为空，无法预览");
+        }
+        PrintDataProvider provider = providerRegistry.require(pageCode);
+        Map<String, Object> data = provider.load(documentId);
+        if (data == null || data.isEmpty()) {
+            throw BusinessException.notFound("单据不存在或没有可预览内容：" + pageCode + " #" + documentId);
+        }
+        // 与真实打印同一套数据处理：模板里的汇总/打印行为设置要在预览里也生效
+        Long tenantId = PrintTenantSupport.currentTenantId();
+        SetPrintConfig config = printConfigService.getOrCreate(tenantId, PrintTenantSupport.currentUserId());
+        PrintTemplateOptions options = PrintTemplateOptions.parse(templateJson, objectMapper);
+        applySummary(data, options, config);
+        PrintBehaviorApplier.apply(data, config);
+        return formatEngine.renderToHtml(templateJson, toJson(data));
+    }
+
+    @Override
     public DocumentPrintResult render(String pageCode, Long documentId, Long templateId) {
         if (documentId == null) {
             throw BusinessException.badRequest("缺少单据主键，无法打印");

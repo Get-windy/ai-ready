@@ -45,6 +45,17 @@ public class DmsTaskDetailDTO {
 
     private String customerAddress;
 
+    /**
+     * 客户收货纬度（GCJ-02）。来源：任务已存坐标 → 客户档案 biz_party → 客户地址 party_address；
+     * 都没有时保持 null，前端据 (null / 0,0) 判定「无坐标」，不做臆造。
+     */
+    @Schema(description = "客户收货纬度（GCJ-02）；无真实坐标时为 null")
+    private BigDecimal customerLat;
+
+    /** 客户收货经度（GCJ-02）；无真实坐标时为 null */
+    @Schema(description = "客户收货经度（GCJ-02）；无真实坐标时为 null")
+    private BigDecimal customerLng;
+
     private LocalDateTime deadlineTime;
 
     private Long routeId;

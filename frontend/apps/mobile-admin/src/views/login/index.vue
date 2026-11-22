@@ -65,11 +65,19 @@
         </van-button>
       </div>
     </van-form>
+
+    <van-action-sheet
+      v-model:show="tenantSheetVisible"
+      :actions="tenantActions"
+      title="选择企业"
+      cancel-text="取消"
+      @select="onTenantSelect"
+    />
   </div>
 </template>
 
 <script setup lang="ts">
-import { ref, reactive, onMounted } from 'vue'
+import { ref, reactive, onMounted, computed } from 'vue'
 import { useRouter, useRoute } from 'vue-router'
 import { showToast, showSuccessToast } from 'vant'
 import { useUserStore } from '@/stores/user'
@@ -80,6 +88,14 @@ const route = useRoute()
 const userStore = useUserStore()
 
 const loading = ref(false)
+const tenantSheetVisible = ref(false)
+const tenantActions = computed(() =>
+  (userStore.pendingTenants || []).map((t: any) => ({
+    name: t.tenantName || t.tenantCode || String(t.id),
+    subname: t.tenantCode || '',
+    value: String(t.id)
+  }))
+)
 const captchaUrl = ref('')
 const captchaKey = ref('')
 const form = reactive({
@@ -141,11 +157,27 @@ const handleLogin = async () => {
     const redirect = typeof route.query.redirect === 'string' ? route.query.redirect : '/'
     router.replace(redirect)
   } catch (error: any) {
+    if (error?.message === 'NEED_SELECT_TENANT') {
+      tenantSheetVisible.value = true
+      return
+    }
     showToast(error.message || '登录失败')
     form.captcha = ''
     await fetchCaptcha()
   } finally {
     loading.value = false
+  }
+}
+
+const onTenantSelect = async (action: any) => {
+  tenantSheetVisible.value = false
+  try {
+    await userStore.selectTenant(String(action.value))
+    showSuccessToast('登录成功')
+    const redirect = typeof route.query.redirect === 'string' ? route.query.redirect : '/'
+    router.replace(redirect)
+  } catch (e: any) {
+    showToast(e?.response?.data?.message || e?.message || '选择企业失败')
   }
 }
 </script>

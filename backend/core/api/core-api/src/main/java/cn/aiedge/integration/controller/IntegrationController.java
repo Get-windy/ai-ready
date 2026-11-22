@@ -236,18 +236,9 @@ public class IntegrationController {
     }
 
     // ==================== WebHook ====================
-
-    @PostMapping("/webhook/{configId}")
-    @Operation(summary = "接收WebHook")
-    public ResponseEntity<Map<String, Object>> receiveWebhook(
-            @PathVariable String configId,
-            @RequestBody Map<String, Object> data) {
-        log.info("接收WebHook: configId={}", configId);
-        Map<String, Object> result = new HashMap<>();
-        result.put("success", true);
-        result.put("message", "WebHook接收成功");
-        return ResponseEntity.ok(result);
-    }
+    // 原 `POST /webhook/{configId}` 是无鉴权、不处理任何数据却恒返回 success 的桩实现，
+    // 调用方会误以为事件已接收。入站回调需要「按 configId 验签 + 落库 + 幂等」的完整实现，
+    // 在具备该实现前不对外暴露伪成功接口。出站发送保留在下方。
 
     @SaCheckPermission("system:integration:execute")
     @PostMapping("/webhook/send/{configId}")

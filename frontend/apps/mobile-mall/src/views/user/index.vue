@@ -1,22 +1,24 @@
 <script setup lang="ts">
 import { onMounted } from 'vue'
 import { useRouter } from 'vue-router'
-import { Cell, CellGroup, Button, Dialog } from 'vant'
+import { Cell, CellGroup, Button, Dialog, Image as VanImage } from 'vant'
 import { useUserStore } from '@/stores/user'
+import { useCartStore } from '@/stores/cart'
 
 const router = useRouter()
 const userStore = useUserStore()
+const cartStore = useCartStore()
 
+/**
+ * 只保留有真实路由/真实能力的入口。
+ * 优惠券、收藏、浏览历史、设置均无后端能力与页面，已移除（不再放假 badge）。
+ */
 const menuItems = [
   { icon: 'balance-list-o', title: '我的订单', path: '/order/list' },
   { icon: 'after-sale', title: '售后服务', path: '/after-sale' },
   { icon: 'bill-o', title: '发票申请', path: '/invoice' },
   { icon: 'location-o', title: '收货地址', path: '/user/address' },
-  { icon: 'coupon-o', title: '优惠券', badge: '3' },
-  { icon: 'star-o', title: '我的收藏', path: '/user/favorites' },
-  { icon: 'clock-o', title: '浏览历史', path: '/user/history' },
-  { icon: 'service-o', title: '客服中心' },
-  { icon: 'setting-o', title: '设置', path: '/user/settings' }
+  { icon: 'service-o', title: '客服中心', path: '/message' }
 ]
 
 const handleLogout = async () => {
@@ -26,12 +28,18 @@ const handleLogout = async () => {
   }).catch(() => false)
   if (!confirmed) return
   userStore.logout()
+  // 切换到游客态后，购物车回到游客兜底（不再展示上一个账号的数据）
+  cartStore.loadCart()
   router.push('/login')
 }
 
-onMounted(() => {
+onMounted(async () => {
   if (!userStore.isLoggedIn) {
     userStore.init()
+  }
+  // 以 /user/info 为准刷新 auditStatus/shopEnabled（价格三态依赖）
+  if (userStore.isLoggedIn) {
+    await userStore.fetchUserInfo()
   }
 })
 </script>
@@ -40,12 +48,17 @@ onMounted(() => {
   <div class="user-page">
     <div class="user-header">
       <div v-if="userStore.isLoggedIn" class="user-info">
-        <Avatar 
-          :src="userStore.user?.avatar" 
-          size="60"
-        >
-          {{ userStore.user?.nickname?.charAt(0) || 'U' }}
-        </Avatar>
+        <VanImage
+          v-if="userStore.user?.avatar"
+          round
+          width="60"
+          height="60"
+          fit="cover"
+          :src="userStore.user.avatar"
+        />
+        <div v-else class="avatar-fallback">
+          <van-icon name="user-o" size="30" color="#fff" />
+        </div>
         <div class="user-detail">
           <div class="user-name">{{ userStore.user?.nickname || '用户' }}</div>
           <div class="user-level">
@@ -62,7 +75,9 @@ onMounted(() => {
       </div>
       
       <div v-else class="login-prompt">
-        <Avatar size="60">U</Avatar>
+        <div class="avatar-fallback">
+          <van-icon name="user-o" size="30" color="#fff" />
+        </div>
         <div class="prompt-text">
           <div class="prompt-title">登录/注册</div>
           <div class="prompt-desc">登录后享受更多权益</div>
@@ -86,21 +101,16 @@ onMounted(() => {
         <div class="stat-value">{{ userStore.user?.balance || 0 }}</div>
         <div class="stat-label">余额</div>
       </div>
-      <div class="stat-item">
-        <div class="stat-value">3</div>
-        <div class="stat-label">优惠券</div>
-      </div>
     </div>
-    
+
     <CellGroup inset class="menu-group">
-      <Cell 
+      <Cell
         v-for="item in menuItems"
         :key="item.title"
         :icon="item.icon"
         :title="item.title"
-        :badge="item.badge"
         is-link
-        @click="item.path && router.push(item.path)"
+        @click="router.push(item.path)"
       />
     </CellGroup>
     
@@ -128,7 +138,18 @@ onMounted(() => {
   padding: 20px 16px;
   background: linear-gradient(135deg, var(--brand-500, #2f6bff), #4facfe);
   color: #fff;
-  
+
+  .avatar-fallback {
+    width: 60px;
+    height: 60px;
+    border-radius: 50%;
+    background: rgba(255, 255, 255, 0.25);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+  }
+
   .user-info {
     display: flex;
     align-items: center;

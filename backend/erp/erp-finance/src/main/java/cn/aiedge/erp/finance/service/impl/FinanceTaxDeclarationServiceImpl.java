@@ -3,6 +3,7 @@ package cn.aiedge.erp.finance.service.impl;
 import cn.aiedge.erp.finance.mapper.FinanceTaxDeclarationMapper;
 import cn.aiedge.erp.finance.model.entity.FinanceTaxDeclaration;
 import cn.aiedge.erp.finance.service.FinanceTaxDeclarationService;
+import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
@@ -31,14 +32,13 @@ public class FinanceTaxDeclarationServiceImpl implements FinanceTaxDeclarationSe
     @Override
     public List<FinanceTaxDeclaration> listDeclarations(Integer taxType,
             String declarationPeriod, Integer status) {
-        if (taxType != null) {
-            return financeTaxDeclarationMapper.findByTaxType(taxType);
-        } else if (declarationPeriod != null) {
-            return financeTaxDeclarationMapper.findByDeclarationPeriod(declarationPeriod);
-        } else if (status != null) {
-            return financeTaxDeclarationMapper.findByStatus(status);
-        }
-        return financeTaxDeclarationMapper.selectList(null);
+        // 多个筛选条件必须同时生效（原 else-if 链会导致后传的条件被静默忽略）。
+        return financeTaxDeclarationMapper.selectList(new LambdaQueryWrapper<FinanceTaxDeclaration>()
+                .eq(taxType != null, FinanceTaxDeclaration::getTaxType, taxType)
+                .eq(declarationPeriod != null && !declarationPeriod.isBlank(),
+                        FinanceTaxDeclaration::getDeclarationPeriod, declarationPeriod)
+                .eq(status != null, FinanceTaxDeclaration::getStatus, status)
+                .orderByDesc(FinanceTaxDeclaration::getDeclarationPeriod));
     }
 
     @Override

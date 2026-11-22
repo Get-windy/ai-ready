@@ -76,7 +76,7 @@
 </template>
 
 <script setup lang="ts">
-import { ref } from 'vue'
+import { ref, onActivated, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { showToast } from 'vant'
 import { api, pageRecords, unwrap, pageTotal } from '@/api'
@@ -114,10 +114,18 @@ const money = (v: any) => (v === null || v === undefined ? '0.00' : Number(v).to
 const fmtDate = (v: any) => (v ? String(v).slice(0, 10) : '—')
 
 const loadMore = async () => {
+  const sid = userStore.salesPersonId
+  if (!sid) {
+    // 用户信息未就绪：传空会把全租户合同拉回来，宁可不请求
+    loading.value = false
+    refreshing.value = false
+    finished.value = true
+    return
+  }
   loading.value = true
   try {
     const res = await api.contract.page({
-      salesPersonId: userStore.salesPersonId,
+      salesPersonId: sid,
       status: status.value >= 0 ? status.value : undefined,
       pageNum: pageNum.value,
       pageSize
@@ -159,6 +167,23 @@ const openDetail = async (item: any) => {
     // 详情接口失败时保留列表行数据
   }
 }
+
+let firstActivated = true
+onActivated(() => {
+  // 从详情返回时重新加载，避免列表停留在旧状态
+  if (firstActivated) {
+    firstActivated = false
+    return
+  }
+  reload()
+})
+
+watch(
+  () => userStore.salesPersonId,
+  (sid) => {
+    if (sid) reload()
+  }
+)
 </script>
 
 <style scoped lang="scss">

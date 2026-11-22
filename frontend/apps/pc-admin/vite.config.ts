@@ -8,6 +8,10 @@ import viteCompression from 'vite-plugin-compression'
 import { visualizer } from 'rollup-plugin-visualizer'
 import viteImagemin from 'vite-plugin-imagemin'
 
+// Node 18+ 对 localhost 可能优先解析 IPv6(::1)，而后端只监听 IPv4 ⇒ ECONNREFUSED。
+// 与其余各端统一用 127.0.0.1，并允许 VITE_API_TARGET 覆盖。
+const apiTarget = process.env.VITE_API_TARGET || 'http://127.0.0.1:5655'
+
 // https://vitejs.dev/config/
 export default defineConfig({
   plugins: [
@@ -110,7 +114,7 @@ export default defineConfig({
     },
     proxy: {
       '/api/erp/mall': {
-        target: 'http://localhost:5655',
+        target: apiTarget,
         changeOrigin: true,
         configure: (proxy) => {
           proxy.on('proxyRes', (proxyRes) => {
@@ -121,7 +125,7 @@ export default defineConfig({
         },
       },
       '/api': {
-        target: 'http://localhost:5655',
+        target: apiTarget,
         changeOrigin: true,
         configure: (proxy) => {
           proxy.on('proxyRes', (proxyRes) => {
@@ -133,7 +137,7 @@ export default defineConfig({
         },
       },
       '/ws': {
-        target: 'http://localhost:5655',
+        target: apiTarget,
         ws: true,
         changeOrigin: true,
       },

@@ -1,5 +1,6 @@
 package cn.aiedge.dms.task.service;
 
+import cn.aiedge.base.config.MyBatisPlusConfig;
 import cn.aiedge.base.entity.SysUser;
 import cn.aiedge.base.mapper.SysUserMapper;
 import cn.aiedge.common.exception.BusinessException;
@@ -17,6 +18,7 @@ import cn.aiedge.dms.task.entity.DmsTask;
 import cn.aiedge.dms.task.entity.DmsTaskDoc;
 import cn.aiedge.dms.task.entity.DmsTaskItem;
 import cn.aiedge.dms.task.entity.DmsTaskLog;
+import cn.aiedge.dms.task.mapper.CustomerGeoLookupMapper;
 import cn.aiedge.dms.task.mapper.DmsTaskDocMapper;
 import cn.aiedge.dms.task.mapper.DmsTaskItemMapper;
 import cn.aiedge.dms.task.mapper.DmsTaskMapper;
@@ -71,6 +73,7 @@ public class TaskService {
     private final SysUserMapper sysUserMapper;
     private final DmsRiderMapper riderMapper;
     private final TaskLogService taskLogService;
+    private final CustomerGeoLookupMapper customerGeoLookupMapper;
 
     // ═══════════════════════════════════════════════
     // 查询
@@ -105,6 +108,8 @@ public class TaskService {
         if (tasks == null || tasks.isEmpty()) {
             return;
         }
+        // 客户坐标必须在算距离之前补齐（distanceKm 依赖 task.customerLat/customerLng）
+        fillCustomerGeo(tasks);
         Set<Long> riderIds = tasks.stream().map(DmsTask::getRiderId)
                 .filter(Objects::nonNull).collect(Collectors.toCollection(LinkedHashSet::new));
         Map<Long, DmsRider> riders = new LinkedHashMap<>();
@@ -327,11 +332,188 @@ public class TaskService {
      */
     public DmsTaskDetailDTO getDetail(Long id) {
         DmsTask task = getById(id);
+        // 客户坐标：任务已存 > 客户档案/客户地址 > 来源单据客户（只读补齐，不回写数据库）
+        fillCustomerGeo(List.of(task));
         DmsTaskDetailDTO dto = new DmsTaskDetailDTO();
         BeanUtils.copyProperties(task, dto);
         dto.setItems(getItems(id));
         dto.setSourceDocs(getSourceDocs(id));
         return dto;
+    }
+
+    // ═══════════════════════════════════════════════
+    // 客户收货坐标（只读解析，绝不造 0/0）
+    // ═══════════════════════════════════════════════
+
+    /**
+     * 为缺少客户坐标的任务补齐 {@code customerLat/customerLng}（内存值，不落库）。
+     *
+     * <p>解析顺序：① 任务自身坐标；② {@code customerId → biz_party.latitude/longitude}（配送坐标权威来源）；
+     * ③ {@code customerId → party_address}（地址级坐标，收货优先）；④ 任务没存客户ID时，
+     * 按 {@code orderNo / sourceBillNo} 回查销售出库单/销售订单的客户，再走 ②③。</p>
+     *
+     * <p>全链路取不到就保持 null —— 前端以「null / (0,0)」判定无坐标，不臆造位置。</p>
+     */
+    private void fillCustomerGeo(List<DmsTask> tasks) {
+        List<DmsTask> pending = tasks.stream().filter(TaskService::needsCustomerGeo).toList();
+        if (pending.isEmpty()) {
+            return;
+        }
+        Long tenantId = MyBatisPlusConfig.getCurrentTenantIdValue();
+
+        // ① 客户ID → 坐标（biz_party → party_address）
+        Map<Long, BigDecimal[]> geo = new HashMap<>();
+        Set<Long> customerIds = pending.stream().map(DmsTask::getCustomerId)
+                .filter(Objects::nonNull).collect(Collectors.toCollection(LinkedHashSet::new));
+        if (!customerIds.isEmpty()) {
+            loadPartyGeo(tenantId, customerIds, geo);
+            Set<Long> missing = new LinkedHashSet<>(customerIds);
+            missing.removeAll(geo.keySet());
+            if (!missing.isEmpty()) {
+                loadAddressGeo(missing, geo);
+            }
+        }
+
+        // ② 单据号 → 客户 → 坐标（任务未存/未命中客户ID时的兜底）
+        Map<Long, List<String>> billsByTask = new LinkedHashMap<>();
+        Set<String> billNos = new LinkedHashSet<>();
+        for (DmsTask task : pending) {
+            if (task.getCustomerId() != null && geo.containsKey(task.getCustomerId())) {
+                continue;
+            }
+            List<String> bills = taskBillNos(task);
+            if (!bills.isEmpty()) {
+                billsByTask.put(task.getId(), bills);
+                billNos.addAll(bills);
+            }
+        }
+        Map<Long, BigDecimal[]> byBill = new HashMap<>();
+        if (!billNos.isEmpty()) {
+            Map<String, Long> billCustomer = new HashMap<>();
+            for (Map<String, Object> row : customerGeoLookupMapper.selectCustomerIdsByBillNos(tenantId, billNos)) {
+                String no = row.get("bill_no") == null ? null : row.get("bill_no").toString();
+                Long customerId = asLong(row.get("customer_id"));
+                if (StringUtils.hasText(no) && customerId != null) {
+                    billCustomer.putIfAbsent(no, customerId);
+                }
+            }
+            Set<Long> extraIds = new LinkedHashSet<>(billCustomer.values());
+            extraIds.removeAll(geo.keySet());
+            if (!extraIds.isEmpty()) {
+                loadPartyGeo(tenantId, extraIds, geo);
+                Set<Long> stillMissing = new LinkedHashSet<>(extraIds);
+                stillMissing.removeAll(geo.keySet());
+                if (!stillMissing.isEmpty()) {
+                    loadAddressGeo(stillMissing, geo);
+                }
+            }
+            for (Map.Entry<Long, List<String>> entry : billsByTask.entrySet()) {
+                for (String no : entry.getValue()) {
+                    BigDecimal[] point = geo.get(billCustomer.get(no));
+                    if (point != null) {
+                        byBill.put(entry.getKey(), point);
+                        break;
+                    }
+                }
+            }
+        }
+
+        // ③ 应用到任务（仅未命中真实坐标的任务）
+        for (DmsTask task : pending) {
+            BigDecimal[] point = task.getCustomerId() == null ? null : geo.get(task.getCustomerId());
+            if (point == null) {
+                point = byBill.get(task.getId());
+            }
+            if (point != null && validGeo(point[0], point[1])) {
+                task.setCustomerLat(point[0]);
+                task.setCustomerLng(point[1]);
+            }
+        }
+    }
+
+    private void loadPartyGeo(Long tenantId, Set<Long> customerIds, Map<Long, BigDecimal[]> sink) {
+        for (Map<String, Object> row : customerGeoLookupMapper.selectPartyGeo(tenantId, customerIds)) {
+            Long partyId = asLong(row.get("party_id"));
+            BigDecimal lat = asDecimal(row.get("latitude"));
+            BigDecimal lng = asDecimal(row.get("longitude"));
+            if (partyId != null && validGeo(lat, lng)) {
+                sink.putIfAbsent(partyId, new BigDecimal[]{lat, lng});
+            }
+        }
+    }
+
+    private void loadAddressGeo(Set<Long> partyIds, Map<Long, BigDecimal[]> sink) {
+        for (Map<String, Object> row : customerGeoLookupMapper.selectAddressGeo(partyIds)) {
+            Long partyId = asLong(row.get("party_id"));
+            BigDecimal lat = asDecimal(row.get("latitude"));
+            BigDecimal lng = asDecimal(row.get("longitude"));
+            if (partyId != null && validGeo(lat, lng)) {
+                sink.putIfAbsent(partyId, new BigDecimal[]{lat, lng});
+            }
+        }
+    }
+
+    /** 任务上的单据号候选：订单号 + 来源单据编号（save 时按逗号拼接，可能一对多） */
+    private static List<String> taskBillNos(DmsTask task) {
+        List<String> bills = new ArrayList<>(2);
+        if (StringUtils.hasText(task.getOrderNo())) {
+            bills.add(task.getOrderNo().trim());
+        }
+        if (StringUtils.hasText(task.getSourceBillNo())) {
+            for (String no : task.getSourceBillNo().split(",")) {
+                if (StringUtils.hasText(no)) {
+                    bills.add(no.trim());
+                }
+            }
+        }
+        return bills.stream().distinct().toList();
+    }
+
+    /** 需要一个真实坐标才算有效：任一侧缺失，或 (0,0)（Null Island，前端同口径视为无坐标） */
+    private static boolean needsCustomerGeo(DmsTask task) {
+        return !validGeo(task.getCustomerLat(), task.getCustomerLng());
+    }
+
+    private static boolean validGeo(BigDecimal lat, BigDecimal lng) {
+        if (lat == null || lng == null) {
+            return false;
+        }
+        if (lat.signum() == 0 && lng.signum() == 0) {
+            return false;
+        }
+        return lat.abs().compareTo(BigDecimal.valueOf(90)) <= 0
+                && lng.abs().compareTo(BigDecimal.valueOf(180)) <= 0;
+    }
+
+    private static Long asLong(Object value) {
+        if (value == null) {
+            return null;
+        }
+        if (value instanceof Number number) {
+            return number.longValue();
+        }
+        try {
+            return Long.valueOf(value.toString().trim());
+        } catch (NumberFormatException e) {
+            return null;
+        }
+    }
+
+    private static BigDecimal asDecimal(Object value) {
+        if (value == null) {
+            return null;
+        }
+        if (value instanceof BigDecimal decimal) {
+            return decimal;
+        }
+        if (value instanceof Number number) {
+            return new BigDecimal(number.toString());
+        }
+        try {
+            return new BigDecimal(value.toString().trim());
+        } catch (NumberFormatException e) {
+            return null;
+        }
     }
 
     /**

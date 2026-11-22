@@ -82,7 +82,8 @@ const loadBatches = async () => {
       batchNo: searchKeyword.value || undefined,
       status: filterStatus.value || undefined,
       page: 1,
-      size: 200,
+      // 后端 BatchQueryRequest.size 上限 100，超出会被截断/拒绝
+      size: 100,
     })
     const page = res?.data ?? res
     batches.value = (page?.records || []).map(normalize)
@@ -143,6 +144,7 @@ const formatDate = (date: string): string => (date ? date.replace(/-/g, '/') : '
 <template>
   <div class="batch-page">
     <div class="page-header">
+      <button class="back-btn" @click="router.back()">&larr;</button>
       <h1>批次管理</h1>
       <button class="scan-btn" @click="handleScan">
         <svg viewBox="0 0 24 24" width="20" height="20">
@@ -347,11 +349,22 @@ const formatDate = (date: string): string => (date ? date.replace(/-/g, '/') : '
   margin-bottom: 16px;
   
   h1 {
+    flex: 1;
+    margin-left: 8px;
     font-size: 18px;
     font-weight: 600;
     color: var(--text-1, #0f172a);
   }
-  
+
+  .back-btn {
+    padding: 0 8px;
+    background: none;
+    border: none;
+    font-size: 20px;
+    color: var(--text-1, #0f172a);
+    cursor: pointer;
+  }
+
   .scan-btn {
     display: flex;
     align-items: center;

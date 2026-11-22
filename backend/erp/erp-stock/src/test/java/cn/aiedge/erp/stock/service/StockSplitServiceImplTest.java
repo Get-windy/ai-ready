@@ -11,8 +11,12 @@ import cn.aiedge.erp.stock.mapper.StockSplitItemMapper;
 import cn.aiedge.erp.stock.mapper.StockSplitMapper;
 import cn.aiedge.erp.stock.service.impl.StockSplitServiceImpl;
 import cn.dev33.satoken.stp.StpUtil;
+import com.baomidou.mybatisplus.core.MybatisConfiguration;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
+import com.baomidou.mybatisplus.core.metadata.TableInfoHelper;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
+import org.apache.ibatis.builder.MapperBuilderAssistant;
+import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -34,6 +38,13 @@ import static org.mockito.Mockito.*;
 @ExtendWith(MockitoExtension.class)
 @DisplayName("拆分单服务测试")
 class StockSplitServiceImplTest {
+
+    /** LambdaUpdateWrapper.set(StockSplit::getStatus) 需要 MP 的 TableInfo 缓存。 */
+    @BeforeAll
+    static void initTableInfo() {
+        TableInfoHelper.initTableInfo(
+                new MapperBuilderAssistant(new MybatisConfiguration(), ""), StockSplit.class);
+    }
 
     @Mock
     private StockSplitMapper splitMapper;
@@ -135,6 +146,8 @@ class StockSplitServiceImplTest {
     void testApprove() {
         testSplit.setStatus(1);
         when(splitMapper.selectById(1L)).thenReturn(testSplit);
+        // 条件更新（WHERE status=1）成功=受影响 1 行
+        when(splitMapper.update(any(), any())).thenReturn(1);
         StockSplit result = splitService.approve(1L, 200L, null);
         assertEquals(2, result.getStatus());
     }
@@ -144,6 +157,7 @@ class StockSplitServiceImplTest {
     void testReject() {
         testSplit.setStatus(1);
         when(splitMapper.selectById(1L)).thenReturn(testSplit);
+        when(splitMapper.update(any(), any())).thenReturn(1);
         StockSplit result = splitService.reject(1L, "拆分方案不合理");
         assertEquals(4, result.getStatus());
     }

@@ -90,6 +90,12 @@ public class VerificationService {
     public static final String PARAM_ELIGIBILITY_ENFORCE = "verification.eligibility.enforce";
     public static final String PARAM_DEPARTURE_INSPECTION_REQUIRED = "verification.departure.inspection.required";
     public static final String PARAM_RETURN_INSPECTION_REQUIRED = "verification.return.inspection.required";
+    /** 强关联：专人专车；关闭为弱关联（车辆归属员工作参考，出车可临时选车） */
+    public static final String PARAM_BIND_STRONG = "verification.vehicle.bind.strong";
+    /** 检查频率：EACH_TRIP / DAILY / WEEKLY */
+    public static final String PARAM_INSPECTION_FREQUENCY = "verification.inspection.frequency";
+    /** 检查时间点：BEFORE_DEPART / AFTER_RETURN / BOTH */
+    public static final String PARAM_INSPECTION_TIMING = "verification.inspection.timing";
 
     // ==================== 出车验车 / 收车检查 ====================
 
@@ -199,7 +205,24 @@ public class VerificationService {
      */
     @Transactional(rollbackFor = Exception.class)
     public Long bind(BindingCreateDTO dto) {
-        boolean required = paramBool(null, PARAM_DEPARTURE_INSPECTION_REQUIRED, true);
+        // 强关联：出车只能绑定车辆档案中的专属配送员车辆；弱关联允许临时选车
+        if (paramBool(null, PARAM_BIND_STRONG, false)) {
+            DmsVehicle vehicle = vehicleMapper.selectById(dto.getVehicleId());
+            if (vehicle == null) {
+                throw BusinessException.notFound("车辆不存在: " + dto.getVehicleId());
+            }
+            if (vehicle.getFixedRiderId() == null) {
+                throw BusinessException.badRequest("当前为专人专车模式，请先在车辆档案设置专属配送员");
+            }
+            if (!vehicle.getFixedRiderId().equals(dto.getRiderId())) {
+                throw BusinessException.badRequest("该车辆为专人专车，不能绑定其他配送员");
+            }
+        }
+
+        // 时间点决定出车是否必检（BEFORE_DEPART / BOTH 才必检）
+        String timing = paramText(null, PARAM_INSPECTION_TIMING, "BOTH");
+        boolean required = paramBool(null, PARAM_DEPARTURE_INSPECTION_REQUIRED, true)
+                && ("BEFORE_DEPART".equalsIgnoreCase(timing) || "BOTH".equalsIgnoreCase(timing));
 
         DmsVehicleInspection inspection = null;
         if (dto.getInspectionId() != null) {
@@ -218,7 +241,15 @@ public class VerificationService {
                 throw BusinessException.badRequest("该出车前检查已用于另一次出车绑定，请重新检查");
             }
         } else if (required) {
-            throw BusinessException.badRequest("请先完成出车前检查再出车绑定");
+            // 频率放宽：DAILY/WEEKLY 内已有合格检查时，本次可不重复检查
+            String frequency = paramText(null, PARAM_INSPECTION_FREQUENCY, "EACH_TRIP");
+            if (("DAILY".equalsIgnoreCase(frequency) || "WEEKLY".equalsIgnoreCase(frequency))
+                    && hasRecentPassedInspection(SecurityUtils.getCurrentTenantId(), dto.getVehicleId(), frequency)) {
+                required = false;
+            }
+            if (required) {
+                throw BusinessException.badRequest("请先完成出车前检查再出车绑定");
+            }
         }
 
         // 复用《车辆管理》页的绑定实现：一车一人唯一性 + 车辆状态（空闲 → 已出勤）+ 绑定流水
@@ -265,7 +296,16 @@ public class VerificationService {
         }
 
         HandoverDTO body = dto != null ? dto : new HandoverDTO();
-        boolean required = paramBool(binding.getTenantId(), PARAM_RETURN_INSPECTION_REQUIRED, true);
+        String timing = paramText(binding.getTenantId(), PARAM_INSPECTION_TIMING, "BOTH");
+        boolean required = paramBool(binding.getTenantId(), PARAM_RETURN_INSPECTION_REQUIRED, true)
+                && ("AFTER_RETURN".equalsIgnoreCase(timing) || "BOTH".equalsIgnoreCase(timing));
+        if (body.getInspection() == null && required) {
+            String frequency = paramText(binding.getTenantId(), PARAM_INSPECTION_FREQUENCY, "EACH_TRIP");
+            if (("DAILY".equalsIgnoreCase(frequency) || "WEEKLY".equalsIgnoreCase(frequency))
+                    && hasRecentPassedInspection(binding.getTenantId(), binding.getVehicleId(), frequency)) {
+                required = false;
+            }
+        }
         if (body.getInspection() == null && required) {
             throw BusinessException.badRequest("请先完成收车后检查再交车");
         }
@@ -813,6 +853,47 @@ public class VerificationService {
         } catch (Exception e) {
             return defaultVal;
         }
+    }
+
+    /** 读取租户文本参数（缺省回退 defaultVal，绝不抛异常） */
+    public String paramText(Long tenantId, String key, String defaultVal) {
+        try {
+            LambdaQueryWrapper<DmsConfig> wrapper = new LambdaQueryWrapper<DmsConfig>()
+                    .eq(DmsConfig::getConfigKey, key)
+                    .orderByAsc(DmsConfig::getTenantId)
+                    .last("LIMIT 1");
+            if (tenantId != null) {
+                wrapper = new LambdaQueryWrapper<DmsConfig>()
+                        .eq(DmsConfig::getConfigKey, key)
+                        .eq(DmsConfig::getTenantId, tenantId)
+                        .last("LIMIT 1");
+            }
+            DmsConfig config = configMapper.selectOne(wrapper);
+            if (config == null || config.getConfigValue() == null
+                    || config.getConfigValue().trim().isEmpty()) {
+                return defaultVal;
+            }
+            return config.getConfigValue().trim();
+        } catch (Exception e) {
+            return defaultVal;
+        }
+    }
+
+    /** 频率周期内是否已有合格检查：DAILY=当天 00:00 起，WEEKLY=近 7 天 */
+    private boolean hasRecentPassedInspection(Long tenantId, Long vehicleId, String frequency) {
+        if (tenantId == null || vehicleId == null) {
+            return false;
+        }
+        java.time.LocalDateTime since = "DAILY".equalsIgnoreCase(frequency)
+                ? java.time.LocalDate.now().atStartOfDay()
+                : java.time.LocalDateTime.now().minusDays(7);
+        Long count = vehicleInspectionMapper.selectCount(
+                new LambdaQueryWrapper<DmsVehicleInspection>()
+                        .eq(DmsVehicleInspection::getTenantId, tenantId)
+                        .eq(DmsVehicleInspection::getVehicleId, vehicleId)
+                        .eq(DmsVehicleInspection::getResult, 1)
+                        .ge(DmsVehicleInspection::getInspectionTime, since));
+        return count != null && count > 0;
     }
 
     /** 关闭某绑定下指定类型的未处理预警（如交车后关闭绑定超时） */

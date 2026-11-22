@@ -288,9 +288,15 @@ public class ReceiptServiceImpl extends ServiceImpl<ReceiptMapper, Receipt> impl
     /**
      * 单据归属范围（收款单）。
      *
-     * <p>默认只看自己经手/无归属（历史数据）的单据：他人草稿需要
+     * <p>默认只看本人/无归属（历史数据）的单据：他人草稿需要
      * {@code doc:draft:view-others}，他人非草稿需要 {@code doc:view-others}。
      * 两种权限都具备时不追加任何条件。</p>
+     *
+     * <p><b>「本人」有两个真实归属字段</b>：{@code create_by}（制单人）与
+     * {@code sales_person_id}（单据经手业务员，移动端 ProfileController#id 口径）。
+     * 收款单常由财务代录、或从订单生成，制单人并不是销售员，
+     * 只看 {@code create_by} 会让销售员看不到自己的回款，故两者取「或」。
+     * 不使用 {@code sales_person_name} 做匹配：昵称可由用户自行修改，按名字放行等于给出越权通道。</p>
      */
     private void applyDocOwnershipScope(LambdaQueryWrapper<Receipt> wrapper) {
         boolean viewOthers = docOwnershipGuard.canViewOthers();
@@ -303,7 +309,8 @@ public class ReceiptServiceImpl extends ServiceImpl<ReceiptMapper, Receipt> impl
             // create_by 为空的历史单据按「无归属」放行，避免权限上线后存量单据全部消失
             w.isNull(Receipt::getCreateBy);
             if (me != null) {
-                w.or().eq(Receipt::getCreateBy, me);
+                w.or().eq(Receipt::getCreateBy, me)
+                        .or().eq(Receipt::getSalesPersonId, me);
             }
             if (viewOthersDraft) {
                 w.or().eq(Receipt::getStatus, ReceiptStatus.DRAFT.getCode());
@@ -364,14 +371,16 @@ public class ReceiptServiceImpl extends ServiceImpl<ReceiptMapper, Receipt> impl
         return filterVisible(baseMapper.selectByOrderId(orderId));
     }
 
-    /** 按单据归属过滤：他人草稿/非草稿分别受 doc:draft:view-others、doc:view-others 约束。 */
+    /** 按单据归属过滤：本人创建/本人经手（sales_person_id）放行，他人单据受 doc 查看权限约束。 */
     private List<Receipt> filterVisible(List<Receipt> receipts) {
         if (receipts == null || receipts.isEmpty()) {
             return receipts;
         }
+        Long me = SecurityUtils.getCurrentUserId();
         return receipts.stream()
                 .filter(r -> docOwnershipGuard.canViewDoc(r.getCreateBy(),
-                        r.getStatus() != null && r.getStatus() == ReceiptStatus.DRAFT.getCode()))
+                                r.getStatus() != null && r.getStatus() == ReceiptStatus.DRAFT.getCode())
+                        || (me != null && me.equals(r.getSalesPersonId())))
                 .collect(Collectors.toList());
     }
 

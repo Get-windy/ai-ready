@@ -24,7 +24,6 @@ import cn.dev33.satoken.annotation.SaCheckPermission;
 @RequestMapping("/api/erp/metrics")
 @RequiredArgsConstructor
 @Slf4j
-@CrossOrigin(origins = "*")
 public class MetricsController {
     
     private final MetricsService metricsService;

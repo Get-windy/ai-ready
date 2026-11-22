@@ -125,7 +125,7 @@ const routes: RouteRecordRaw[] = [
 
     component: () => import('@/views/energy/index.vue'),
 
-    meta: { requiresAuth: true }
+    meta: { requiresAuth: true, showTabBar: false }
 
   },
 

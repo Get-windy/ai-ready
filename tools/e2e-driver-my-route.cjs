@@ -8,7 +8,7 @@
  *   4) 重新规划 / 刷新 ETA 按钮可用；无 JS 运行时错误
  *
  * 用法（依赖后端与司机端 dev server 在跑）：
- *   DRIVER_URL=http://localhost:3004 ERP_PORT=5671 node tools/e2e-driver-my-route.cjs
+ *   DRIVER_URL=http://localhost:5660 ERP_PORT=5671 node tools/e2e-driver-my-route.cjs
  *
  * 说明：司机身份由 `dms_rider.user_id` 关联登录账号（见 VerificationService.currentRider），
  *       故本脚本会先把验收账号绑定到一名配送员，验收结束后解绑（仅动 user_id 一列）。
@@ -17,7 +17,7 @@ const { chromium } = require('I:/AI-Ready/frontend/node_modules/playwright')
 const http = require('http')
 const { execFileSync } = require('child_process')
 
-const DRIVER_URL = process.env.DRIVER_URL || 'http://localhost:3004'
+const DRIVER_URL = process.env.DRIVER_URL || 'http://localhost:5660'
 const PORT = Number(process.env.ERP_PORT || 5671)
 const E2E_USER = process.env.E2E_USER || 'e2e_route_doc'
 const E2E_PWD = process.env.E2E_PWD || 'admin123'

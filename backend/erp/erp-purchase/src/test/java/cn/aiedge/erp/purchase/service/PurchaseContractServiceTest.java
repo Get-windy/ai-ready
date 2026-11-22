@@ -513,10 +513,13 @@ class PurchaseContractServiceTest {
     @Test
     @DisplayName("合同统计 - 合同统计数据生成")
     void testGenerateContractStatistics() {
-        // Mock数据
+        // Mock数据（生产实现 2026-09 起还会统计总数/草稿数/总金额，未 stub 会触发严格模式失败）
+        when(contractMapper.countAll()).thenReturn(20L);
+        when(contractMapper.countByStatus(ContractStatus.DRAFT)).thenReturn(3L);
         when(contractMapper.countByStatus(ContractStatus.ACTIVE)).thenReturn(5L);
         when(contractMapper.countByStatus(ContractStatus.COMPLETED)).thenReturn(10L);
         when(contractMapper.countByStatus(ContractStatus.PENDING_APPROVAL)).thenReturn(2L);
+        when(contractMapper.sumAllAmount()).thenReturn(BigDecimal.valueOf(150000));
         when(contractMapper.sumAmountByStatus(ContractStatus.ACTIVE))
             .thenReturn(BigDecimal.valueOf(50000));
         when(contractMapper.sumAmountByStatus(ContractStatus.COMPLETED))

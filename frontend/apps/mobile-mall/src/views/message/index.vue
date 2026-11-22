@@ -9,8 +9,8 @@
  *     不伪造消息；
  *   · 消息归属由后端按「会话租户 + shop_user.id」过滤，前端不传任何买家标识。
  *
- * 「客服」Tab 仍是骨架：AI 问答（F-09）与企业微信人工客服为后续能力，
- * 现在只做 FAQ 跳转，不伪造自动应答。
+ * 「客服」Tab 是真实会话窗口（`views/message/ChatPanel.vue`）：
+ * 买家、人工客服、AI 同事共处同一条消息流，消息来源与鉴权全在后端。
  */
 import { ref, computed, onMounted, watch } from 'vue'
 import { useRouter } from 'vue-router'
@@ -19,6 +19,7 @@ import { showToast, showDialog } from 'vant'
 import { useUserStore } from '@/stores/user'
 import { useMessageStore, type MallMessage } from '@/stores/message'
 import TopTabs, { type TopTabItem } from '@/components/layout/TopTabs.vue'
+import ChatPanel from './ChatPanel.vue'
 
 const router = useRouter()
 const userStore = useUserStore()
@@ -30,8 +31,6 @@ const topTabs: TopTabItem[] = [
   { key: 'notice', name: '消息' }
 ]
 const activeTab = ref('service')
-/** 客服输入框（一期只做引导，不发请求） */
-const askText = ref('')
 /** 下拉刷新中 */
 const refreshing = ref(false)
 /** 「全部已读」请求中 */
@@ -44,33 +43,6 @@ const markingAll = ref(false)
  */
 const localUnread = computed(() => messages.value.filter(m => !m.read).length)
 const displayedUnread = computed(() => Math.max(unreadCount.value, localUnread.value))
-
-/** FAQ 快捷问：一期先做成"跳对应页面"，不需要后端 */
-const faqs = [
-  { q: '我的订单到哪了？', action: () => requireLoginThen('/order/list') },
-  { q: '怎么改收货地址？', action: () => requireLoginThen('/user/address') },
-  { q: '如何申请退货/换货？', action: () => requireLoginThen('/after-sale/create') },
-  { q: '发票怎么开？', action: () => requireLoginThen('/invoice/create') },
-  { q: '账期与额度怎么算？', action: () => showToast('请咨询业务员') }
-]
-
-function requireLoginThen(path: string) {
-  if (!userStore.isLoggedIn) {
-    router.push({ path: '/login', query: { redirect: path } })
-    return
-  }
-  router.push(path)
-}
-
-function onAsk() {
-  // ⚠️ F-09 未落地：`POST /v1/mall/chat/ask` 尚不存在，这里**不伪造回答**
-  showToast('AI 客服接入中，请先用下方快捷问题')
-}
-
-function onTransferHuman() {
-  // 二期：企业微信客服（wx.openCustomerServiceChat / 扫码）
-  showToast('人工客服接入中（二期）')
-}
 
 // ───────────── 消息 Tab ─────────────
 
@@ -164,47 +136,8 @@ function onMessageClick(msg: MallMessage) {
   <div class="message-page">
     <TopTabs v-model="activeTab" :tabs="topTabs" />
 
-    <!-- ═══ 客服 ═══ -->
-    <div v-show="activeTab === 'service'" class="service">
-      <div class="service-hero">
-        <van-icon name="service-o" size="64" color="#fff" />
-        <div class="service-hero__title">企智连商城客服</div>
-        <div class="service-hero__sub">AI 智能问答 + 人工客服（建设中）</div>
-      </div>
-
-      <div class="service-ask">
-        <van-field
-          v-model="askText"
-          placeholder="描述你的问题…"
-          readonly
-          is-link
-          @click="onAsk"
-        />
-        <van-button type="primary" block round @click="onAsk">发送</van-button>
-      </div>
-
-      <div class="section">
-        <div class="section-title">常见问题</div>
-        <van-cell
-          v-for="item in faqs"
-          :key="item.q"
-          :title="item.q"
-          is-link
-          @click="item.action"
-        />
-      </div>
-
-      <div class="section">
-        <van-cell title="转人工客服" is-link @click="onTransferHuman">
-          <template #icon><van-icon name="friends-o" class="cell-icon" /></template>
-        </van-cell>
-      </div>
-
-      <div class="tip">
-        AI 客服接口（设计文档 F-09）与企业微信客服为二期内容；
-        当前不提供自动应答，以免给出与真实库存/价格不符的回答。
-      </div>
-    </div>
+    <!-- ═══ 客服：真实会话窗口 ═══ -->
+    <ChatPanel v-show="activeTab === 'service'" />
 
     <!-- ═══ 消息 ═══ -->
     <div v-show="activeTab === 'notice'" class="notice">

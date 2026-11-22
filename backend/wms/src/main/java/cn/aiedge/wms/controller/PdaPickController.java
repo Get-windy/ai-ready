@@ -1,6 +1,7 @@
 package cn.aiedge.wms.controller;
 
 import cn.aiedge.base.vo.Result;
+import cn.aiedge.wms.entity.WmsPickDetail;
 import cn.aiedge.wms.entity.WmsPickTask;
 import cn.aiedge.wms.pick.service.PickService;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
@@ -36,13 +37,18 @@ public class PdaPickController {
         return Result.ok(page.getRecords());
     }
 
-    @Operation(summary = "获取拣货任务详情")
+    @Operation(summary = "获取拣货任务详情（含明细）")
     @SaCheckPermission("wms:pick:detail")
     @GetMapping("/{id}")
-    public Result<WmsPickTask> detail(@PathVariable @NotNull Long id) {
+    public Result<Map<String, Object>> detail(@PathVariable @NotNull Long id) {
         WmsPickTask task = pickService.getTaskById(id);
         if (task == null) return Result.fail("拣货任务不存在");
-        return Result.ok(task);
+        List<Map<String, Object>> items = PdaItemViews.pick(pickService.listByTaskId(id));
+        Map<String, Object> data = new java.util.LinkedHashMap<>();
+        data.put("task", task);
+        data.put("items", items);
+        data.put("details", items);
+        return Result.ok(data);
     }
 
     @Operation(summary = "扫描商品验证")
@@ -50,9 +56,56 @@ public class PdaPickController {
     @PostMapping("/{id}/verify")
     public Result<Map<String, Object>> verify(@PathVariable @NotNull Long id,
                                               @RequestBody Map<String, Object> body) {
-        String barcode = (String) body.get("barcode");
-        log.info("PDA扫描验证: taskId={}, barcode={}", id, barcode);
-        return Result.ok(Map.of("barcode", barcode, "verified", true, "taskId", id));
+        String barcode = body.get("barcode") == null ? null : body.get("barcode").toString().trim();
+        if (barcode == null || barcode.isEmpty()) {
+            return Result.fail("条码不能为空");
+        }
+        WmsPickTask task = pickService.getTaskById(id);
+        if (task == null) return Result.fail("拣货任务不存在");
+
+        Long itemId = null;
+        if (body.get("itemId") != null) {
+            try {
+                itemId = Long.valueOf(body.get("itemId").toString());
+            } catch (NumberFormatException ignore) {
+                // 非数字按"未指定明细行"处理，退回按条码匹配
+            }
+        }
+        List<WmsPickDetail> items = pickService.listByTaskId(id);
+        WmsPickDetail matched = null;
+        for (WmsPickDetail d : items) {
+            if (itemId != null && itemId > 0 && !itemId.equals(d.getId())) {
+                continue;
+            }
+            if (matchesBarcode(d, barcode)) {
+                matched = d;
+                break;
+            }
+        }
+
+        Map<String, Object> result = new java.util.LinkedHashMap<>();
+        result.put("barcode", barcode);
+        result.put("taskId", id);
+        if (matched == null) {
+            result.put("verified", false);
+            result.put("message", "该商品不在本拣货任务中");
+        } else if (matched.getStatus() != null && matched.getStatus() != 0) {
+            result.put("verified", false);
+            result.put("message", "该明细已拣货或已缺货，无需重复扫描");
+            result.put("item", PdaItemViews.pickItem(matched));
+        } else {
+            result.put("verified", true);
+            result.put("item", PdaItemViews.pickItem(matched));
+        }
+        log.info("PDA扫描验证: taskId={}, barcode={}, verified={}", id, barcode, result.get("verified"));
+        return Result.ok(result);
+    }
+
+    /** 商品条码 / 批次号 / 序列号 任一命中即视为同一商品。 */
+    private static boolean matchesBarcode(WmsPickDetail detail, String barcode) {
+        return barcode.equals(detail.getProductCode())
+                || barcode.equals(detail.getBatchNo())
+                || barcode.equals(detail.getSerialNo());
     }
 
     @Operation(summary = "确认拣货数量")

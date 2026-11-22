@@ -58,6 +58,8 @@ public class RiderService {
     private final DmsRiderVehicleBindingMapper bindingMapper;
     private final SysUserMapper sysUserMapper;
     private final DepartmentMapper departmentMapper;
+    /** 跨模块查 hr_employee（dms 不依赖 hr 模块，用只读 SQL 回填员工信息） */
+    private final org.springframework.jdbc.core.JdbcTemplate jdbcTemplate;
 
     // ═══════════════════════════ 查询 ═══════════════════════════
 
@@ -175,6 +177,7 @@ public class RiderService {
     public RiderVO create(DmsRider dto) {
         DmsRider rider = new DmsRider();
         copyEditableFields(dto, rider);
+        applyEmployeeBinding(rider, null);
         validateByType(rider, true);
         rider.setRiderNo(trim(dto.getRiderNo()) == null ? nextCode() : trim(dto.getRiderNo()));
         assertRiderNoUnique(rider.getRiderNo(), null);
@@ -197,7 +200,13 @@ public class RiderService {
         if (rider == null) {
             throw BusinessException.notFound("配送员不存在");
         }
+        Long oldEmployeeId = rider.getEmployeeId();
         copyEditableFields(dto, rider);
+        // 旧前端/未传 employeeId 时不要把已绑定的员工关系清空
+        if (dto.getEmployeeId() == null) {
+            rider.setEmployeeId(oldEmployeeId);
+        }
+        applyEmployeeBinding(rider, id);
         if (dto.getStatus() != null) {
             // 与 updateStatus 同一道状态机 + 资质门控（原先编辑表单可绕过）
             assertStatusTransition(rider, dto.getStatus());
@@ -214,6 +223,95 @@ public class RiderService {
         return toVoList(Collections.singletonList(rider), false).get(0);
     }
 
+    /**
+     * 企业员工关联：选员工后回填姓名/电话/部门/系统账号，并保证同一员工只有一条配送员档案。
+     * 这样企业员工不必在 HR 与配送员各维护一份档案。
+     */
+    private void applyEmployeeBinding(DmsRider rider, Long selfId) {
+        Long employeeId = rider.getEmployeeId();
+        if (employeeId == null) {
+            return;
+        }
+        if (rider.getRiderType() == null || rider.getRiderType() != 1) {
+            throw BusinessException.badRequest("只有「企业员工」类型才能关联员工档案");
+        }
+        Long tenantId = currentTenantId();
+        java.util.List<java.util.Map<String, Object>> rows = jdbcTemplate.queryForList(
+                "SELECT employee_name, phone, dept_id, user_id FROM hr_employee "
+                        + "WHERE id = ? AND tenant_id = ? AND deleted = 0",
+                employeeId, tenantId);
+        if (rows.isEmpty()) {
+            throw BusinessException.badRequest("员工不存在或不属于当前租户");
+        }
+        java.util.Map<String, Object> emp = rows.get(0);
+        if (!hasText(rider.getRealName())) {
+            rider.setRealName(str(emp.get("employee_name")));
+        }
+        if (!hasText(rider.getPhone())) {
+            rider.setPhone(str(emp.get("phone")));
+        }
+        if (rider.getDeptId() == null && emp.get("dept_id") instanceof Number d) {
+            rider.setDeptId(d.longValue());
+        }
+        if (rider.getUserId() == null && emp.get("user_id") instanceof Number u) {
+            rider.setUserId(u.longValue());
+        }
+        Integer duplicate = jdbcTemplate.queryForObject(
+                "SELECT count(*) FROM dms_rider WHERE tenant_id = ? AND employee_id = ? "
+                        + "AND deleted = 0 AND id <> ?",
+                Integer.class, tenantId, employeeId, selfId == null ? -1L : selfId);
+        if (duplicate != null && duplicate > 0) {
+            throw BusinessException.badRequest("该员工已存在配送员档案，请勿重复建档");
+        }
+        // 配送员就是企业内部员工：在配送员表单补充的基础信息回写员工档案，
+        // 保持「一份人员档案、不同角色分工」，不产生两套姓名/电话/部门。
+        syncEmployeeProfile(rider, employeeId, tenantId);
+    }
+
+    /**
+     * 把配送员表单里的人员基础信息回写 hr_employee（只写非空字段，避免清空员工已有数据）。
+     * 配送资质（驾照/健康证）属于配送角色，不回写员工基础档案。
+     */
+    private void syncEmployeeProfile(DmsRider rider, Long employeeId, Long tenantId) {
+        StringBuilder sql = new StringBuilder("UPDATE hr_employee SET update_time = now()");
+        java.util.List<Object> args = new java.util.ArrayList<>();
+        if (hasText(rider.getRealName())) {
+            sql.append(", employee_name = ?");
+            args.add(rider.getRealName());
+        }
+        if (hasText(rider.getPhone())) {
+            sql.append(", phone = ?");
+            args.add(rider.getPhone());
+        }
+        if (hasText(rider.getIdCard())) {
+            sql.append(", id_card = ?");
+            args.add(rider.getIdCard());
+        }
+        if (rider.getDeptId() != null) {
+            sql.append(", dept_id = ?");
+            args.add(rider.getDeptId());
+        }
+        if (rider.getEntryDate() != null) {
+            sql.append(", hire_date = ?");
+            args.add(rider.getEntryDate());
+        }
+        if (hasText(rider.getAvatarUrl())) {
+            sql.append(", avatar_url = ?");
+            args.add(rider.getAvatarUrl());
+        }
+        if (args.isEmpty()) {
+            return;
+        }
+        sql.append(" WHERE id = ? AND tenant_id = ? AND deleted = 0");
+        args.add(employeeId);
+        args.add(tenantId);
+        jdbcTemplate.update(sql.toString(), args.toArray());
+    }
+
+    private String str(Object value) {
+        return value == null ? null : String.valueOf(value);
+    }
+
     /** 可编辑字段（编号/审核状态/绩效统计不在此列，避免前端覆盖系统口径） */
     private void copyEditableFields(DmsRider dto, DmsRider rider) {
         rider.setRealName(trim(dto.getRealName()));
@@ -222,6 +320,7 @@ public class RiderService {
         rider.setAvatarUrl(dto.getAvatarUrl());
         rider.setRiderType(dto.getRiderType());
         rider.setUserId(dto.getUserId());
+        rider.setEmployeeId(dto.getEmployeeId());
         rider.setDeptId(dto.getDeptId());
         rider.setDeptName(trim(dto.getDeptName()));
         rider.setEntryDate(dto.getEntryDate());
@@ -546,6 +645,7 @@ public class RiderService {
         vo.setVerifyStatusText(VERIFY_TEXT.getOrDefault(rider.getVerifyStatus() == null ? 0 : rider.getVerifyStatus(), "未知"));
         vo.setVerifyRemark(rider.getVerifyRemark());
         vo.setUserId(rider.getUserId());
+        vo.setEmployeeId(rider.getEmployeeId());
         vo.setUserName(rider.getUserId() == null ? null : userNames.get(rider.getUserId()));
         vo.setDeptId(rider.getDeptId());
         vo.setDeptName(rider.getDeptName() != null ? rider.getDeptName()

@@ -75,6 +75,8 @@ public class MallAuthServiceImpl implements MallAuthService {
 
         // 登录到 Sa-Token
         StpUtil.login(user.getId());
+        // 商城域标记：该 token 只能访问商城接口（见 PrincipalDomainInterceptor）
+        cn.aiedge.base.security.PrincipalType.markMall();
 
         // ⚠️ 会话租户 = **本店租户**（不是 shop_user.tenant_id：那是系统级归属位、恒 0）。
         // 且必须在下面的 buildIdentities 之前写入：
@@ -348,6 +350,7 @@ public class MallAuthServiceImpl implements MallAuthService {
         // 先按旧会话取用户（此时旧 tenantId 还在，查询正常），再重建。
         ShopUser user = currentShopUser();
         StpUtil.login(user.getId());
+        cn.aiedge.base.security.PrincipalType.markMall();
         if (user.getTenantId() != null) {
             StpUtil.getSession().set("tenantId", user.getTenantId());
         }

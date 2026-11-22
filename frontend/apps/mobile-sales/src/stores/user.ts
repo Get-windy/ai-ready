@@ -24,6 +24,8 @@ export interface LoginPayload {
 export const useUserStore = defineStore('user', () => {
   const user = ref<User | null>(null)
   const token = ref<string>('')
+  /** 当前租户 ID：登录响应下发（/profile 也有兜底）。打印任务接口要求 tenantId 请求头 */
+  const tenantId = ref<string>('')
   const isLoggedIn = computed(() => !!token.value)
 
   /** CRM 的「我的数据」口径：后端不按登录人自动过滤，必须显式传 salesPersonId = 当前用户 id */
@@ -49,6 +51,11 @@ export const useUserStore = defineStore('user', () => {
     }
     token.value = data.token
     localStorage.setItem('token', data.token)
+    // 雪花 ID 按字符串保存，避免 Number 精度丢失
+    if (data.tenantId != null) {
+      tenantId.value = String(data.tenantId)
+      localStorage.setItem('tenant_id', tenantId.value)
+    }
     await fetchUserInfo()
   }
 
@@ -66,7 +73,9 @@ export const useUserStore = defineStore('user', () => {
   const clearSession = () => {
     user.value = null
     token.value = ''
+    tenantId.value = ''
     localStorage.removeItem('token')
+    localStorage.removeItem('tenant_id')
   }
 
   const fetchUserInfo = async () => {
@@ -84,6 +93,11 @@ export const useUserStore = defineStore('user', () => {
       department: p.deptName ?? '',
       roles: Array.isArray(p.roleNames) ? p.roleNames : [],
       permissions: []
+    }
+    // 登录响应没带 tenantId 时用 /profile 兜底（ProfileController:76）
+    if (!tenantId.value && p.tenantId != null) {
+      tenantId.value = String(p.tenantId)
+      localStorage.setItem('tenant_id', tenantId.value)
     }
     // /profile 不含权限码；单独取一次，供页面隐藏无权入口（失败不阻塞）
     try {
@@ -103,12 +117,14 @@ export const useUserStore = defineStore('user', () => {
     const savedToken = localStorage.getItem('token')
     if (!savedToken) return
     token.value = savedToken
+    tenantId.value = localStorage.getItem('tenant_id') || ''
     fetchUserInfo().catch(() => undefined)
   }
 
   return {
     user,
     token,
+    tenantId,
     isLoggedIn,
     salesPersonId,
     pendingVisitCount,

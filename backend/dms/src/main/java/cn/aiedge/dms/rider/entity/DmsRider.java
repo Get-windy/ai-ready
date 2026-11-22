@@ -28,6 +28,13 @@ public class DmsRider {
     /** 关联系统用户ID（企业员工） */
     private Long userId;
 
+    /**
+     * 关联 HR 员工档案 ID（hr_employee.id）。
+     * 企业员工做配送员时选员工即可，避免同一人在 HR 与配送员各维护一份姓名/电话/部门。
+     * 同一租户同一员工只能有一条未删除的配送员档案（唯一索引兜底）。
+     */
+    private Long employeeId;
+
     /** 类型：1-企业员工 2-众包兼职 3-外部平台配送员 4-社会车辆司机（RiderTypeEnum） */
     private Integer riderType;
 

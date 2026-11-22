@@ -51,6 +51,24 @@ public class MyBatisPlusConfig {
         // SysConfigServiceImpl / TenantController / PaymentConfigServiceImpl）均显式带租户谓词。
         "sys_project_config",
         "sys_menu",               // 菜单定义系统级共享
+        // 自然人锚点（docs/reports/身份与主体模型设计-20261121.md）：
+        // 一个人可以同时是 A 租户的员工、B 租户的买家、C 租户往来单位的联系人，
+        // 因此这张表**没有 tenant_id**，必须跨租户读写；查询不能假设有租户条件。
+        "iam_person",
+        // 跨租户共享协议：按 low/high 两个租户存，没有 tenant_id 列；
+        // 由 TenantLinkService 显式按「本租户 = low 或 high」过滤。
+        "tenant_link",
+        "tenant_link_product",
+        // 上下游协同：参与方是多个租户，没有单一 tenant_id；
+        // 由 ServiceCaseService / CrossTenantService 显式按参与方过滤。
+        "tenant_channel",
+        "tenant_channel_message",
+        "service_case",
+        "service_case_participant",
+        "service_case_message",
+        // 下行业务：订单路由与串货告警跨两个租户，没有单一 tenant_id
+        "order_route",
+        "diversion_alert",
         // ⚠️ `sys_role_menu` **已于 2026-10-06 从本清单移出**（原注释：「角色菜单分配系统级」）。
         //    依据：该表**有** tenant_id 列，且全库 3 行的 tenant_id 全为 1、只属超管 role_id=1
         //    ⇒ 它是**租户内**的「角色-菜单」边，不是平台级参考数据（与 sys_menu / sys_permission 不同，

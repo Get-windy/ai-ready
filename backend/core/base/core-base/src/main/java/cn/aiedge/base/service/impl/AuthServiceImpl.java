@@ -3,6 +3,7 @@ package cn.aiedge.base.service.impl;
 import cn.aiedge.base.entity.SysTenant;
 import cn.aiedge.base.entity.SysUser;
 import cn.aiedge.base.mapper.TenantMapper;
+import cn.aiedge.base.security.PrincipalType;
 import cn.aiedge.base.service.AuthService;
 import cn.aiedge.base.service.UserService;
 import cn.aiedge.common.dto.auth.LoginRequest;
@@ -105,6 +106,8 @@ public class AuthServiceImpl implements AuthService {
         }
 
         StpUtil.login(user.getId());
+        // 员工域标记：与商城 token 隔离（见 PrincipalDomainInterceptor）
+        PrincipalType.markStaff();
 
         String tokenValue = StpUtil.getTokenValue();
         long tokenTimeout = StpUtil.getTokenTimeout();

@@ -80,6 +80,8 @@ public class ClientAuthController {
 
         // 5. 创建登录会话
         StpUtil.login(user.getId());
+        // 员工（设备操作员）域标记：与商城 token 隔离
+        cn.aiedge.base.security.PrincipalType.markStaff();
         // 与主站登录（SysUserServiceImpl#login）同口径：必须把租户写进 Sa-Token Session。
         // 漏写时该会话会被租户拦截器判为「已登录但无租户」，查询/写入全部落空（fail-closed）。2026-09-20 补。
         StpUtil.getSession().set("tenantId", tenantId);

@@ -12,9 +12,9 @@
  * 前置（每次跑之前重新执行一次，会重置 8 个种子任务）：
  *   python -c "import psycopg2;c=psycopg2.connect('host=localhost port=5432 dbname=devdb user=devuser password=devuser123');c.autocommit=True;c.cursor().execute(open('tools/e2e-driver-sign-user.sql',encoding='utf-8').read());c.close()"
  *   验收后端：java -jar <fat jar> --server.port=5695
- *   司机端：cd frontend/apps/driver-delivery && npx vite --port 3004
+ *   司机端：cd frontend/apps/driver-delivery && npx vite --port 5660
  *
- * 用法：ERP_PORT=5695 DRIVER_URL=http://localhost:3004 node tools/e2e-driver-sign.cjs
+ * 用法：ERP_PORT=5695 DRIVER_URL=http://localhost:5660 node tools/e2e-driver-sign.cjs
  */
 const { chromium } = require('I:/AI-Ready/frontend/node_modules/playwright')
 const http = require('http')
@@ -22,7 +22,7 @@ const fs = require('fs')
 const path = require('path')
 
 const PORT = Number(process.env.ERP_PORT || 5695)
-const DRIVER = process.env.DRIVER_URL || 'http://localhost:3004'
+const DRIVER = process.env.DRIVER_URL || 'http://localhost:5660'
 const SHOTS = 'I:/AI-Ready/tool-results/driver-sign'
 
 const E2E_USER = process.env.E2E_USER || 'e2e_dsign'

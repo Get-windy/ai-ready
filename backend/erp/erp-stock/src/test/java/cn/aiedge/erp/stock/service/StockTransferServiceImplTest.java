@@ -7,6 +7,7 @@ import cn.aiedge.erp.stock.dto.StockTransferItemDTO;
 import cn.aiedge.erp.stock.entity.Stock;
 import cn.aiedge.erp.stock.entity.StockTransfer;
 import cn.aiedge.erp.stock.entity.StockTransferItem;
+import cn.aiedge.erp.stock.mapper.ProductMapper;
 import cn.aiedge.erp.stock.mapper.StockMapper;
 import cn.aiedge.erp.stock.mapper.StockTransferItemMapper;
 import cn.aiedge.erp.stock.mapper.StockTransferMapper;
@@ -53,6 +54,10 @@ class StockTransferServiceImplTest {
     @Mock
     private cn.aiedge.erp.batchsn.service.ProductFeatureValidator productFeatureValidator;
 
+    /** fillTaste() 联表补口味；单测返回空即可。 */
+    @Mock
+    private ProductMapper productMapper;
+
     @InjectMocks
     private StockTransferServiceImpl transferService;
 
@@ -88,6 +93,7 @@ class StockTransferServiceImplTest {
         // @InjectMocks 只填本类字段，故手工注入，避免 "baseMapper can not be null"。
         ReflectionTestUtils.setField(transferService, "baseMapper", transferMapper);
         lenient().when(productFeatureValidator.prefetch(any())).thenReturn(java.util.Collections.emptyMap());
+        lenient().when(productMapper.selectByIds(any())).thenReturn(java.util.Collections.emptyList());
     }
 
     @Test

@@ -1,5 +1,7 @@
 package cn.aiedge.erp.printing.controller.v2;
 
+import cn.aiedge.base.utils.SecurityUtils;
+import cn.aiedge.common.exception.BusinessException;
 import cn.aiedge.common.result.ApiResponse;
 import cn.aiedge.erp.printing.dto.v2.*;
 import cn.aiedge.erp.printing.entity.v2.SysPrintTask;
@@ -27,13 +29,25 @@ public class PrintTaskV2Controller {
     private final ChainExecutorService chainExecutorService;
     private final SysPrintTaskMapper taskMapper;
 
+    /** 打印任务必须落在登录账号所属租户；解析不到就拒绝，不再回落到租户 1。 */
+    private Long currentTenantId() {
+        Long tenantId = SecurityUtils.getCurrentTenantId();
+        if (tenantId == null) {
+            throw BusinessException.unauthorized("无法确定当前租户，请重新登录");
+        }
+        return tenantId;
+    }
+
     @Operation(summary = "按链路执行打印")
     @SaCheckPermission("print:task:execute")
     @PostMapping("/by-chain")
     public ResponseEntity<ApiResponse<Object>> executeByChain(
             @Valid @RequestBody ChainTaskExecuteRequest request,
-            @RequestHeader Long tenantId,
-            @RequestHeader Long userId) {
+            @RequestHeader(required = false) Long tenantId,
+            @RequestHeader(required = false) Long userId) {
+        // 租户/操作人一律取登录会话：请求头可伪造，不能作为跨租户写入的依据。
+        tenantId = currentTenantId();
+        userId = SecurityUtils.getCurrentUserId();
         List<PrintTaskVO> tasks = chainExecutorService.executeChain(request, tenantId, userId);
         return ResponseEntity.ok(ApiResponse.ok(tasks));
     }
@@ -41,7 +55,9 @@ public class PrintTaskV2Controller {
     @Operation(summary = "获取任务详情")
     @SaCheckPermission("print:task:detail")
     @GetMapping("/{id}")
-    public ResponseEntity<ApiResponse<Object>> getTask(@PathVariable Long id, @RequestHeader Long tenantId) {
+    public ResponseEntity<ApiResponse<Object>> getTask(@PathVariable Long id,
+                                                       @RequestHeader(required = false) Long tenantId) {
+        tenantId = currentTenantId();
         SysPrintTask task = taskMapper.selectById(id);
         if (task == null || !task.getTenantId().equals(tenantId)) {
             return ResponseEntity.ok(ApiResponse.ok(null));
@@ -58,7 +74,8 @@ public class PrintTaskV2Controller {
             @RequestParam(required = false) String status,
             @RequestParam(required = false) String documentType,
             @RequestParam(required = false) String pageCode,
-            @RequestHeader Long tenantId) {
+            @RequestHeader(required = false) Long tenantId) {
+        tenantId = currentTenantId();
         Page<SysPrintTask> pageObj = new Page<>(page, size);
         LambdaQueryWrapper<SysPrintTask> wrapper = new LambdaQueryWrapper<>();
         wrapper.eq(SysPrintTask::getTenantId, tenantId);
@@ -96,7 +113,8 @@ public class PrintTaskV2Controller {
     @Operation(summary = "获取任务队列（PRINTING 状态）")
     @SaCheckPermission("print:task:list")
     @GetMapping("/queue")
-    public ResponseEntity<ApiResponse<Object>> getQueue(@RequestHeader Long tenantId) {
+    public ResponseEntity<ApiResponse<Object>> getQueue(@RequestHeader(required = false) Long tenantId) {
+        tenantId = currentTenantId();
         LambdaQueryWrapper<SysPrintTask> wrapper = new LambdaQueryWrapper<>();
         wrapper.eq(SysPrintTask::getTenantId, tenantId)
                 .in(SysPrintTask::getStatus, "QUEUED", "PRINTING")

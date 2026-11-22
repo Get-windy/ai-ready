@@ -9,29 +9,28 @@
     />
 
     <van-dropdown-menu>
-      <van-dropdown-item v-model="filter.status" :options="statusOptions" title="订单状态" />
-      <van-dropdown-item v-model="filter.dateRange" :options="dateRangeOptions" title="时间范围" />
+      <van-dropdown-item v-model="filter.status" :options="statusOptions" title="订单状态" @change="reload" />
+      <van-dropdown-item v-model="filter.dateRange" :options="dateRangeOptions" title="时间范围" @change="reload" />
     </van-dropdown-menu>
 
-    <van-tabs v-model:active="activeTab" sticky @change="onTabChange">
-      <van-tab title="全部">
+    <van-tabs v-model:active="activeTab" sticky @change="onTabChange" />
+
+    <van-pull-refresh v-model="refreshing" @refresh="onRefresh">
+      <van-list
+        v-model:loading="loading"
+        :finished="finished"
+        :finished-text="allOrders.length ? '没有更多了' : ''"
+        @load="loadMore"
+      >
         <order-list :orders="allOrders" @click="goDetail" />
-      </van-tab>
-      <van-tab title="待确认">
-        <order-list :orders="pendingOrders" @click="goDetail" />
-      </van-tab>
-      <van-tab title="待发货">
-        <order-list :orders="toShipOrders" @click="goDetail" />
-      </van-tab>
-      <van-tab title="待收款">
-        <order-list :orders="toPayOrders" @click="goDetail" />
-      </van-tab>
-    </van-tabs>
+        <van-empty v-if="!loading && !allOrders.length" description="暂无订单" />
+      </van-list>
+    </van-pull-refresh>
   </div>
 </template>
 
 <script setup lang="ts">
-import { ref, reactive, onMounted, computed } from 'vue'
+import { ref, reactive } from 'vue'
 import { useRouter } from 'vue-router'
 import { api } from '@/api'
 
@@ -100,54 +99,73 @@ const dateRangeToParams = (range: number) => {
 }
 
 const allOrders = ref<any[]>([])
+const PAGE_SIZE = 10
+const pageNum = ref(1)
+const loading = ref(false)
+const finished = ref(false)
+const refreshing = ref(false)
 
-const pendingOrders = computed(() => allOrders.value.filter(o => o.status === 'pending'))
-const toShipOrders = computed(() => allOrders.value.filter(o => o.status === 'confirmed'))
-const toPayOrders = computed(() => allOrders.value.filter(o => o.status === 'shipped'))
+/** Tab → 后端状态：全部/待处理(待审核)/待发货/已完成（部分发货归入待发货由后端返回，当前用 2 近似） */
+const tabStatus = (): number | undefined => {
+  if (filter.status >= 0) return filter.status
+  return ({ 0: undefined, 1: 1, 2: 2, 3: 5 } as Record<number, number | undefined>)[activeTab.value]
+}
 
-onMounted(() => {
-  loadData()
+const mapOrder = (o: any) => ({
+  // 雪花 ID 必须以字符串承载，别经 Number（本仓有 JS 大整数精度丢精度的前车之鉴）
+  id: o.id,
+  orderNo: o.orderNo,
+  customerName: o.customerName || '—',
+  amount: o.billAmount === null || o.billAmount === undefined
+    ? '—' : `¥${Number(o.billAmount).toLocaleString()}`,
+  status: STATUS_KEY[Number(o.status)] || 'pending',
+  statusLabel: o.statusName || SALES_STATUS_OPTIONS.find(s => s.value === Number(o.status))?.text || '—',
+  createTime: o.orderDate || ''
 })
 
-const loadData = async () => {
+/** 默认一页 10 条，滚动到底部加载下一页 */
+const loadMore = async () => {
+  loading.value = true
   try {
     const res: any = await api.order.getList({
-      pageNum: 1,
-      pageSize: 50,
+      pageNum: pageNum.value,
+      pageSize: PAGE_SIZE,
       orderNo: searchText.value || undefined,
-      status: filter.status >= 0 ? filter.status : undefined,
+      status: tabStatus(),
       ...dateRangeToParams(filter.dateRange)
     })
-    const records = res?.records ?? (Array.isArray(res) ? res : [])
-    allOrders.value = records.map((o: any) => ({
-      // 雪花 ID 必须以字符串承载，别经 Number（本仓有 JS 大整数精度丢精度的前车之鉴）
-      id: o.id,
-      orderNo: o.orderNo,
-      customerName: o.customerName || '—',
-      amount: o.billAmount === null || o.billAmount === undefined
-        ? '—' : `¥${Number(o.billAmount).toLocaleString()}`,
-      status: STATUS_KEY[Number(o.status)] || 'pending',
-      statusLabel: o.statusName || SALES_STATUS_OPTIONS.find(s => s.value === Number(o.status))?.text || '—',
-      createTime: o.orderDate || ''
-    }))
+    // mobile-admin 的拦截器返回信封 { code, data }，records 在 data 内；
+    // 首页「最近订单」已按这个口径解包，订单页原先只读 res.records 所以恒为空。
+    const payload = res?.data ?? res
+    const records = payload?.records ?? (Array.isArray(payload) ? payload : [])
+    const mapped = records.map(mapOrder)
+    allOrders.value = pageNum.value === 1 ? mapped : allOrders.value.concat(mapped)
+    const total = Number(payload?.total ?? allOrders.value.length)
+    finished.value = records.length === 0 || allOrders.value.length >= total
+    if (!finished.value) pageNum.value += 1
   } catch (e) {
     console.warn('[移动端订单] 加载失败', e)
-    allOrders.value = []
+    finished.value = true
+  } finally {
+    loading.value = false
+    refreshing.value = false
   }
 }
 
-const onSearch = () => {
-  loadData()
+const reload = () => {
+  pageNum.value = 1
+  finished.value = false
+  allOrders.value = []
+  loadMore()
 }
 
+const onRefresh = () => reload()
+const onSearch = () => reload()
 const onCancel = () => {
   searchText.value = ''
-  loadData()
+  reload()
 }
-
-const onTabChange = () => {
-  // Tab切换时重新加载数据
-}
+const onTabChange = () => reload()
 
 const goDetail = (order: any) => {
   router.push(`/order/${order.id}`)

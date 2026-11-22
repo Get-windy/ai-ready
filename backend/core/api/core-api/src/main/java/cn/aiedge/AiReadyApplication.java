@@ -93,6 +93,10 @@ import io.swagger.v3.oas.annotations.info.License;
     "cn.aiedge.notification",
     "cn.aiedge.dict",
     "cn.aiedge.integration",
+    // 跨租户共享协议与只读数据（docs/reports/身份与主体模型设计-20261121.md §3.6/§3.7）
+    "cn.aiedge.crosstenant",
+    // 统一登录入口的身份发现（HRD 第一步）
+    "cn.aiedge.identity",
     // AI 人工接管复用反馈工单服务。只扫 service 包（含 impl），
     // 不扫 feedback.controller —— 该控制器尚未纳入正式菜单，避免顺带暴露。
     "cn.aiedge.feedback.service",

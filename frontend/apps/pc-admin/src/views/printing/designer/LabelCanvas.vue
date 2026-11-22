@@ -320,6 +320,7 @@
 import { computed, onUnmounted, ref, watch } from 'vue'
 import type { LabelComponent, LabelGuides } from './labelTypes'
 import Ruler from './Ruler.vue'
+import { printFieldLabel } from '@/utils/printFieldLabels'
 
 const props = withDefaults(defineProps<{
   components: LabelComponent[]
@@ -406,7 +407,8 @@ function componentStyle(comp: LabelComponent) {
 
 /** 字段占位显示；不能直接写在模板插值里，避免 `}}` 提前结束表达式 */
 function fieldPlaceholder(field?: string) {
-  return field ? `{{${field}}}` : '字段名'
+  // 设计器里显示中文名；绑定字段仍是 field
+  return field ? `[${printFieldLabel(field)}]` : '字段名'
 }
 
 function justifyContent(comp: LabelComponent) {

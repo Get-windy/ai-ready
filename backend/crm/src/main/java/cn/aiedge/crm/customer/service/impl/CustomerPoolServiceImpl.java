@@ -34,6 +34,8 @@ public class CustomerPoolServiceImpl extends ServiceImpl<CustomerPoolMapper, Cus
     private final CustomerMapper customerMapper;
     private final CustomerService customerService;
     private final CustomerFollowUpMapper customerFollowUpMapper;
+    /** 租户可配置自动回收天数（crm.pool.auto-recovery-days，默认 60 天） */
+    private final cn.aiedge.base.service.SysConfigService sysConfigService;
 
     @Override
     public CustomerPool getByCustomerId(Long customerId) {
@@ -176,7 +178,20 @@ public class CustomerPoolServiceImpl extends ServiceImpl<CustomerPoolMapper, Cus
     @Override
     @Transactional(rollbackFor = Exception.class)
     public void autoRecovery(Integer noFollowUpDays) {
-        int days = (noFollowUpDays == null || noFollowUpDays <= 0) ? DEFAULT_NO_FOLLOW_UP_DAYS : noFollowUpDays;
+        int days;
+        if (noFollowUpDays != null && noFollowUpDays > 0) {
+            days = noFollowUpDays;
+        } else {
+            try {
+                days = Integer.parseInt(sysConfigService
+                        .getValue("crm.pool.auto-recovery-days", "60").trim());
+            } catch (Exception e) {
+                days = DEFAULT_NO_FOLLOW_UP_DAYS;
+            }
+        }
+        if (days <= 0) {
+            days = DEFAULT_NO_FOLLOW_UP_DAYS;
+        }
         LocalDate deadline = LocalDate.now().minusDays(days);
 
         List<Customer> owned = customerMapper.selectList(new LambdaQueryWrapper<Customer>()
@@ -184,25 +199,33 @@ public class CustomerPoolServiceImpl extends ServiceImpl<CustomerPoolMapper, Cus
                 .isNotNull(Customer::getSalesPersonId));
 
         int recovered = 0;
-        int skippedNoFollowUp = 0;
+        int skippedNoActivity = 0;
         for (Customer customer : owned) {
             if (baseMapper.countAvailableByCustomer(customer.getId()) > 0) {
                 continue;
             }
+            // 以「最近成交 / 最近跟进 / 建档」中最晚的日期作为活跃基准：
+            // 未成交但长期无跟进、也没有交易记录的客户同样应回收到公海。
+            LocalDate lastActivity = customer.getLastTradeDate();
             LocalDate lastFollowUp = customerFollowUpMapper.selectMaxFollowUpDate(customer.getId());
-            if (lastFollowUp == null) {
-                skippedNoFollowUp++;
+            if (lastFollowUp != null && (lastActivity == null || lastFollowUp.isAfter(lastActivity))) {
+                lastActivity = lastFollowUp;
+            }
+            LocalDate created = customer.getCreatedAt() == null
+                    ? null : customer.getCreatedAt().toLocalDate();
+            if (created != null && (lastActivity == null || created.isAfter(lastActivity))) {
+                lastActivity = created;
+            }
+            if (lastActivity == null || lastActivity.isAfter(deadline)) {
+                skippedNoActivity++;
                 continue;
             }
-            if (lastFollowUp.isAfter(deadline)) {
-                continue;
-            }
-            putToPool(customer.getId(), PoolReason.NO_FOLLOW_UP.getCode(),
-                    "系统自动回收：超过 " + days + " 天无跟进");
+            putToPool(customer.getId(), PoolReason.SYSTEM_AUTO.getCode(),
+                    "系统自动回收：超过 " + days + " 天未成交/未跟进");
             recovered++;
         }
-        log.info("自动回收完成：阈值={} 天，扫描有归属客户 {} 个，回收 {} 个，因无跟进记录跳过 {} 个",
-                days, owned.size(), recovered, skippedNoFollowUp);
+        log.info("自动回收完成：阈值={} 天，扫描有归属客户 {} 个，回收 {} 个，活跃或无法判断跳过 {} 个",
+                days, owned.size(), recovered, skippedNoActivity);
     }
 
     @Override

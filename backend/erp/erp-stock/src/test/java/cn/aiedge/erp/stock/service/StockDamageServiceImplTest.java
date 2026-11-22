@@ -4,6 +4,7 @@ import cn.aiedge.common.exception.BusinessException;
 import cn.aiedge.erp.stock.dto.StockDamageQuery;
 import cn.aiedge.erp.stock.entity.StockDamage;
 import cn.aiedge.erp.stock.entity.StockDamageItem;
+import cn.aiedge.erp.stock.mapper.ProductMapper;
 import cn.aiedge.erp.stock.mapper.StockDamageItemMapper;
 import cn.aiedge.erp.stock.mapper.StockDamageMapper;
 import cn.aiedge.erp.stock.service.impl.StockDamageServiceImpl;
@@ -40,6 +41,10 @@ class StockDamageServiceImplTest {
     /** 商品特性校验：本测试关注报损逻辑，校验器以 mock 放行。 */
     @Mock
     private cn.aiedge.erp.batchsn.service.ProductFeatureValidator productFeatureValidator;
+
+    /** fillTaste() 联表补口味；单测返回空即可。 */
+    @Mock
+    private ProductMapper productMapper;
 
     @InjectMocks
     private StockDamageServiceImpl damageService;
@@ -78,6 +83,7 @@ class StockDamageServiceImplTest {
         // @InjectMocks 只填本类字段，故手工注入，避免 "baseMapper can not be null"。
         ReflectionTestUtils.setField(damageService, "baseMapper", damageMapper);
         lenient().when(productFeatureValidator.prefetch(any())).thenReturn(java.util.Collections.emptyMap());
+        lenient().when(productMapper.selectByIds(any())).thenReturn(java.util.Collections.emptyList());
     }
 
     @Test

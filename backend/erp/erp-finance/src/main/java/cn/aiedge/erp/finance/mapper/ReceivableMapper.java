@@ -43,6 +43,14 @@ public interface ReceivableMapper extends BaseMapper<Receivable> {
     /**
      * 根据来源业务类型和ID列表查询
      */
-    @Select("SELECT * FROM finance_receivable WHERE source_type = #{sourceType} AND source_id IN (${sourceIds}) AND deleted_flag = 0")
+    @Select("<script>"
+            + "SELECT * FROM finance_receivable WHERE source_type = #{sourceType} AND deleted_flag = 0 AND "
+            + "<choose>"
+            + "  <when test='sourceIds != null and sourceIds.size() > 0'>"
+            + "    source_id IN <foreach collection='sourceIds' item='id' open='(' separator=',' close=')'>#{id}</foreach>"
+            + "  </when>"
+            + "  <otherwise>1 = 0</otherwise>"
+            + "</choose>"
+            + "</script>")
     List<Receivable> findBySourceTypeAndSourceIdIn(@Param("sourceType") String sourceType, @Param("sourceIds") List<Long> sourceIds);
 }

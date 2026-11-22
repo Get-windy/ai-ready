@@ -72,10 +72,13 @@ public class FinanceTransactionController {
     @OperationLog(module = "财务交易管理", type = "UPDATE", desc = "审核交易")
     @SaCheckPermission("finance:transaction:approve")
     @PutMapping("/approve/{id}")
-    public Result<Void> approveTransaction(
-            @Parameter(description = "交易ID") @PathVariable Long id,
-            @Parameter(description = "审核人") @RequestHeader("userId") String approvedBy) {
-        boolean success = financeTransactionService.approveTransaction(id, approvedBy);
+    public Result<Void> approveTransaction(@PathVariable Long id) {
+        // 审核人取自登录会话；请求头 userId 可被伪造，不能用于审计留痕。
+        Long loginId = cn.aiedge.base.utils.SecurityUtils.getCurrentUserId();
+        if (loginId == null) {
+            return Result.error("请先登录");
+        }
+        boolean success = financeTransactionService.approveTransaction(id, String.valueOf(loginId));
         return success ? Result.success() : Result.error("审核失败");
     }
     

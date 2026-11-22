@@ -82,7 +82,8 @@ public class PrePaymentController {
             @Parameter(description = "单据ID") @RequestParam Long id,
             @Parameter(description = "记账人ID") @RequestParam(required = false) Long operatorId,
             @Parameter(description = "记账人") @RequestParam(required = false) String operatorName) {
-        Long bookkeeperId = operatorId != null ? operatorId : StpUtil.getLoginIdAsLong();
+        // 记账人一律取登录会话：operatorId 来自请求参数，可伪造审计责任人。
+        Long bookkeeperId = StpUtil.getLoginIdAsLong();
         PrePayment prePayment = prePaymentService.confirm(id, bookkeeperId, operatorName);
         return convertToDTO(prePayment);
     }

@@ -142,9 +142,8 @@ public class ReceiptController {
         if (receipt == null) {
             throw BusinessException.notFound("收款单不存在");
         }
-        // 单据归属：他人草稿需 doc:draft:view-others，他人非草稿需 doc:view-others
-        boolean draft = receipt.getStatus() != null && receipt.getStatus() == ReceiptStatus.DRAFT.getCode();
-        if (!docOwnershipGuard.canViewDoc(receipt.getCreateBy(), draft)) {
+        // 单据归属：本人创建/本人经手放行；他人草稿需 doc:draft:view-others，他人非草稿需 doc:view-others
+        if (!canViewReceipt(receipt)) {
             throw BusinessException.forbidden("无权查看他人的单据");
         }
         ReceiptVO vo = convertToVO(receipt);
@@ -160,8 +159,7 @@ public class ReceiptController {
         if (receipt == null) {
             throw BusinessException.notFound("收款单不存在");
         }
-        boolean draft = receipt.getStatus() != null && receipt.getStatus() == ReceiptStatus.DRAFT.getCode();
-        if (!docOwnershipGuard.canViewDoc(receipt.getCreateBy(), draft)) {
+        if (!canViewReceipt(receipt)) {
             throw BusinessException.forbidden("无权查看他人的单据");
         }
         return receiptService.getItems(id);
@@ -353,6 +351,19 @@ public class ReceiptController {
         stats.put("totalReceiptAmount", totalReceiptAmount);
         stats.put("totalVerifiedAmount", totalVerifiedAmount);
         return stats;
+    }
+
+    /**
+     * 单据归属：本人创建或本人是该单业务员（sales_person_id）即可查看；
+     * 其余按草稿/非草稿分别走 doc:draft:view-others / doc:view-others（管理员具备，看全租户）。
+     */
+    private boolean canViewReceipt(Receipt receipt) {
+        boolean draft = receipt.getStatus() != null && receipt.getStatus() == ReceiptStatus.DRAFT.getCode();
+        if (docOwnershipGuard.canViewDoc(receipt.getCreateBy(), draft)) {
+            return true;
+        }
+        Long me = StpUtil.getLoginIdAsLong();
+        return me.equals(receipt.getSalesPersonId());
     }
 
     private ReceiptVO convertToVO(Receipt receipt) {

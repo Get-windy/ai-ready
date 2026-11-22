@@ -490,8 +490,10 @@ public class ShipServiceImpl implements ShipService {
     public void scanItem(Long detailId, BigDecimal scannedQuantity) {
         WmsShipDetail detail = detailMapper.selectById(detailId);
         if (detail == null) throw new WmsBusinessException("发货明细[" + detailId + "]不存在");
-        if (detail.getStatus() != 0) {
-            throw new WmsBusinessException("发货明细[" + detailId + "]当前状态不允许扫描，仅待扫描可扫");
+        // 允许在「待扫描(0) / 已扫描(1)」上继续扫：同一商品可能要扫多件，
+        // 调用方（PDA）传入的是累计扫描量，重复扫描不能因为状态已变 1 就被拒。
+        if (detail.getStatus() != null && detail.getStatus() == 2) {
+            throw new WmsBusinessException("发货明细[" + detailId + "]已确认，不能再扫描");
         }
         detail.setScannedQuantity(scannedQuantity);
         detail.setStatus(1); // 已扫描

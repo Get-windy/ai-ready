@@ -189,8 +189,12 @@ public class InvoiceApplicationController {
     @PostMapping("/{id}/approve")
     public ResponseEntity<Boolean> approveInvoiceApplication(
             @PathVariable Long id,
-            @RequestParam Long approvedBy,
             @RequestParam(required = false) String notes) {
+        // 批准人取自登录会话：approvedBy 来自请求参数时可伪造审批链。
+        Long approvedBy = cn.aiedge.base.utils.SecurityUtils.getCurrentUserId();
+        if (approvedBy == null) {
+            return ResponseEntity.badRequest().body(false);
+        }
         boolean result = invoiceApplicationService.approveInvoiceApplication(id, approvedBy, notes);
         return ResponseEntity.ok(result);
     }

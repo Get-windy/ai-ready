@@ -113,14 +113,14 @@
 </template>
 
 <script setup lang="ts">
-import { ref, computed, onMounted } from 'vue'
+import { ref, computed, onActivated } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { showToast } from 'vant'
 import { api, unwrap, pageRecords } from '@/api'
 
 const route = useRoute()
 const router = useRouter()
-const id = String(route.params.id ?? '')
+const id = computed(() => String(route.params.id ?? ''))
 
 const STATUS_TEXT: Record<number, string> = {
   0: '草稿',
@@ -179,7 +179,7 @@ const itemAmount = (it: any) => {
 const loadItems = async () => {
   items.value = []
   try {
-    const res = await api.quotation.items(id)
+    const res = await api.quotation.items(id.value)
     const d = unwrap(res)
     items.value = Array.isArray(d) ? d : pageRecords(res)
   } catch {
@@ -188,10 +188,10 @@ const loadItems = async () => {
 }
 
 const load = async () => {
-  if (!id) return
+  if (!id.value) return
   loading.value = true
   try {
-    const res = await api.quotation.detail(id)
+    const res = await api.quotation.detail(id.value)
     detail.value = unwrap(res) || null
     if (detail.value) await loadItems()
   } catch (e: any) {
@@ -216,8 +216,8 @@ const runAction = async (fn: () => Promise<unknown>, successText: string) => {
   }
 }
 
-const doSubmit = () => runAction(() => api.quotation.submit(id), '已提交审批')
-const doAccept = () => runAction(() => api.quotation.accept(id), '已标记为客户接受')
+const doSubmit = () => runAction(() => api.quotation.submit(id.value), '已提交审批')
+const doAccept = () => runAction(() => api.quotation.accept(id.value), '已标记为客户接受')
 
 /** 后端 POST /{id}/send 的 method 为必填，取值与 PC 端 SentMethod 字典对齐 */
 const sendPickerVisible = ref(false)
@@ -231,10 +231,11 @@ const sendActions = [
 ]
 const onSendSelect = (action: { method: string }) => {
   sendPickerVisible.value = false
-  runAction(() => api.quotation.send(id, action.method), '已发送客户')
+  runAction(() => api.quotation.send(id.value, action.method), '已发送客户')
 }
 
-onMounted(load)
+// keep-alive 下二次进入 onMounted 不会执行，用 onActivated 保证每次进入/切换报价都刷新
+onActivated(load)
 </script>
 
 <style scoped lang="scss">

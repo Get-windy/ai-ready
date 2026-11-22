@@ -44,15 +44,20 @@ public class PdaReceiveController {
         return Result.ok(page.getRecords());
     }
 
-    @Operation(summary = "获取收货任务详情")
+    @Operation(summary = "获取收货任务详情（含明细）")
     @SaCheckPermission("wms:receipt:detail")
     @GetMapping("/{id}")
-    public Result<WmsReceiptTask> detail(@PathVariable @NotNull Long id) {
+    public Result<Map<String, Object>> detail(@PathVariable @NotNull Long id) {
         WmsReceiptTask task = receiptService.getTaskById(id);
         if (task == null) {
             return Result.fail("收货任务不存在");
         }
-        return Result.ok(task);
+        List<Map<String, Object>> items = PdaItemViews.receipt(receiptService.listByTaskId(id));
+        Map<String, Object> data = new java.util.LinkedHashMap<>();
+        data.put("task", task);
+        data.put("items", items);
+        data.put("details", items);
+        return Result.ok(data);
     }
 
     @Operation(summary = "扫描商品条码进行收货")
@@ -112,7 +117,10 @@ public class PdaReceiveController {
                 "detailId", matchedDetail.getId(),
                 "productName", matchedDetail.getProductName() != null ? matchedDetail.getProductName() : "",
                 "receivedQuantity", matchedDetail.getReceivedQuantity(),
-                "expectedQuantity", matchedDetail.getExpectedQuantity()
+                "expectedQuantity", matchedDetail.getExpectedQuantity(),
+                // PDA 列表按 quantity/location 展示，这里与明细视图保持同一口径
+                "quantity", matchedDetail.getReceivedQuantity(),
+                "location", matchedDetail.getLocationCode() != null ? matchedDetail.getLocationCode() : ""
         ));
     }
 

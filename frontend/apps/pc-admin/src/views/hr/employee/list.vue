@@ -883,6 +883,7 @@ import StandardPagination from '@/components/Pagination/Pagination.vue'
 import PageConfigPanel from '@/components/PageConfigPanel/index.vue'
 import FormSection from '@/components/FormSection/index.vue'
 import { departmentApi } from '@/api/department'
+import { useRoute } from 'vue-router'
 import {
   hrEmployeeApi,
   hrPositionApi,
@@ -904,6 +905,7 @@ import { useListPrint } from '@/composables/useListPrint'
 import type { RuleObject } from 'ant-design-vue/es/form'
 
 defineOptions({ name: 'HrEmployeeList' })
+const route = useRoute()
 
 withDefaults(defineProps<{
   /** 作为「职员部门」页的 Tab 嵌入时为 true：不套 PageContainer，由外层撑满高度 */
@@ -1690,6 +1692,10 @@ function handleError(error: Error) {
 
 // ═══ 初始化 ═══
 onMounted(() => {
+  // 从「配送员管理 → 姓名搜索无结果 → 去职员管理新建」跳入时自动打开新增弹窗
+  if (route.query.create === '1') {
+    handleAdd()
+  }
   loadDeptTree()
   loadPositions()
   fetchList()

@@ -55,6 +55,8 @@ export interface RequestOptions extends RetryConfig {
   _skipAuthRefresh?: boolean
   /** 自定义请求头 */
   headers?: Record<string, string>
+  /** 请求超时（毫秒）；不传则用实例默认值 30000 */
+  timeout?: number
   /** 响应类型（如 'blob' 用于文件下载） */
   responseType?: ResponseType
   /** URL 查询参数（仅用于 post/put/patch/delete 的 URL 参数） */
@@ -134,14 +136,14 @@ service.interceptors.request.use(
       config.headers.Authorization = `Bearer ${token}`
     }
 
-    // 添加 tenantId 请求头（只从 localStorage 取真实值）
-    // 同时发送 tenantId 与 X-Tenant-Id 两种头，兼容后端两种读取方式。
+    // 添加租户请求头（只从 localStorage 取真实值）。
+    // 后端唯一消费的是 X-Tenant-Id（TenantHeaderInterceptor），不要再发 tenantId
+    // 这种没有消费方的头 —— 只会让后来者以为有两套约定。
     // ⚠️ 不再回落到 '1'：回落会让未初始化的会话以「平台租户」身份发请求，
     // 且后端 TenantHeaderInterceptor 会因头与会话租户不一致而 403（2026-09-20）。
     // 拿不到租户时索性不发该头，交由后端使用会话租户。
     const tenantId = localStorage.getItem('tenantId')
     if (tenantId) {
-      config.headers.tenantId = tenantId
       config.headers['X-Tenant-Id'] = tenantId
     }
 
@@ -433,6 +435,7 @@ function buildConfig(options?: RequestOptions): ExtendedAxiosRequestConfig {
 
   // 提取 Axios 原生配置
   if (options.headers) config.headers = options.headers as AxiosRequestHeaders
+  if (options.timeout !== undefined) config.timeout = options.timeout
   if (options.responseType) config.responseType = options.responseType
   if (options.params) config.params = options.params
   if (options.data !== undefined) config.data = options.data
@@ -452,7 +455,7 @@ function buildConfig(options?: RequestOptions): ExtendedAxiosRequestConfig {
  */
 const REQUEST_OPTION_KEYS = new Set([
   'retry', 'maxRetries', 'retryDelay', 'shouldRetry', 'retryCondition',
-  '_skipAuthRefresh', 'headers', 'responseType', 'params', 'data',
+  '_skipAuthRefresh', 'headers', 'timeout', 'responseType', 'params', 'data',
 ])
 
 function isRequestOptions(value: unknown): value is RequestOptions {

@@ -7,13 +7,14 @@ import { useUserStore } from '@/stores/user'
 const router = useRouter()
 const userStore = useUserStore()
 
+// 只保留真实存在的路由；「车辆交接」走 /handover（原 /binding 是出车绑定，语义不符）
 const menuItems = [
+  { icon: 'passed', title: '出车检查', path: '/inspection?type=1' },
+  { icon: 'shield-o', title: '收车验收', path: '/inspection?type=2' },
+  { icon: 'exchange', title: '车辆交接', path: '/handover' },
   { icon: 'clock-o', title: '配送历史', path: '/user/history' },
   { icon: 'flash-o', title: '补能登记', path: '/energy' },
   { icon: 'chart-trending-o', title: '配送统计', path: '/user/statistics' },
-  { icon: 'cash-o', title: '收入明细', path: '/user/income' },
-  { icon: 'comment-o', title: '客户评价', path: '/user/reviews' },
-  { icon: 'setting-o', title: '设置', path: '/user/settings' },
   { icon: 'question-o', title: '帮助中心' }
 ]
 
@@ -55,7 +56,7 @@ const handleMenuClick = (item: any) => {
   } else {
     showDialog({
       title: '帮助中心',
-      message: '如有疑问，请联系配送调度中心\n\n联系电话：400-888-0002\n工作时间：周一至周日 8:00-22:00\n\n常见问题：\n1. 如何接单配送？系统自动派单后，在"待配送"列表中点击"开始配送"\n2. 如何处理异常订单？在订单详情页点击"异常上报"提交情况\n3. 如何查看收入明细？进入"收入明细"查看每日/每月收入\n4. 如何联系客户？在订单详情中可拨打客户电话',
+      message: '如有疑问，请联系配送调度中心\n\n联系电话：400-888-0002\n工作时间：周一至周日 8:00-22:00\n\n常见问题：\n1. 如何接单配送？系统自动派单后，在"待配送"列表中点击"开始配送"\n2. 如何处理异常订单？在订单详情页提交异常信息\n3. 如何查看配送数据？进入"配送统计"查看每日/累计数据\n4. 如何联系客户？在订单详情中可拨打客户电话',
       confirmButtonText: '我知道了'
     })
   }
@@ -78,13 +79,6 @@ const handleMenuClick = (item: any) => {
             <span class="level-tag">金牌配送员</span>
           </div>
         </div>
-        <Button 
-          size="small" 
-          plain 
-          @click="router.push('/user/profile')"
-        >
-          编辑
-        </Button>
       </div>
       
       <div v-else class="login-prompt">

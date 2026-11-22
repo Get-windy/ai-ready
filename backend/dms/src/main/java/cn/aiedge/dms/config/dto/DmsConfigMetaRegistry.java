@@ -89,6 +89,12 @@ public final class DmsConfigMetaRegistry {
         bool("VERIFICATION", "verification.eligibility.enforce", "强制准入校验", "false", "开启后未通过准入的配送员不可接单");
         bool("VERIFICATION", "verification.departure.inspection.required", "出车必检", "true", "出车须完成车辆巡检");
         bool("VERIFICATION", "verification.return.inspection.required", "回车必检", "true", "回车须完成车辆巡检");
+        bool("VERIFICATION", "verification.vehicle.bind.strong", "员工与车辆强关联（专人专车）", "false",
+                "开启：出车只能绑定车辆档案中设置的专属配送员车辆；关闭：弱关联，出车可临时选车");
+        text("VERIFICATION", "verification.inspection.frequency", "车辆检查频率", "EACH_TRIP", false,
+                "EACH_TRIP 每次出车 / DAILY 每日一次 / WEEKLY 每周一次；周期内已有合格检查可免本次");
+        text("VERIFICATION", "verification.inspection.timing", "车辆检查时间点", "BOTH", false,
+                "BEFORE_DEPART 出车前 / AFTER_RETURN 收车后 / BOTH 两者；与必检开关共同生效");
         number("VERIFICATION", "kyc.cert.expire.warn.days", "证照到期提醒天数", "30", 0, 365, "天", "到期前 N 天预警");
 
         // ── 能耗与补能 ──

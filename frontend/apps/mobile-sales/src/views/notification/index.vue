@@ -129,14 +129,14 @@ const reload = () => {
 const showDetail = ref(false)
 const current = ref<any>(null)
 
-/** 点击消息：未读先标记已读，再展示完整内容（标记失败不阻塞阅读） */
+/** 点击消息：未读先标记已读，再展示完整内容（标记失败要提示，不能本地假成功） */
 const openMessage = async (item: any) => {
   if (!isRead(item)) {
     try {
       await api.notification.read(String(item.id))
       item.readStatus = 1
-    } catch {
-      // 已读失败不阻塞查看
+    } catch (e: any) {
+      showToast(e?.response?.data?.message || '标记已读失败')
     }
   }
   current.value = item

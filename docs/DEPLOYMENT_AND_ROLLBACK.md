@@ -1,6 +1,7 @@
 # 部署与回滚手册
 
-> 适用版本：0.3.36 起。部署形态为 `docker-compose.yml`（postgres + backend + frontend + sync-engine）。
+> 适用版本：0.4.1 起。部署形态为 `docker-compose.yml`
+> （postgres + redis + minio + rabbitmq + backend + frontend + sync-engine）。
 > 2026-09-30 首次编写，配合「生产就绪」改造（端口统一 5655、profile 锁定 prod、密钥外置、上传目录挂卷）。
 
 ---
@@ -13,9 +14,13 @@
 |---|---|---|
 | `DB_PASSWORD` | 是 | PostgreSQL 口令，同时供 backend 与 sync-engine 使用。**不要用 postgres / 123456** |
 | `WMS_ERP_SHARED_TOKEN` | 是 | WMS 与 ERP 之间的服务间调用令牌，必须是强随机串（`docker-compose.yml` 用 `${VAR:?}` 强制校验，缺失直接启动失败） |
+| `MINIO_ROOT_USER` | 是 | 对象存储用户名（同时作为 backend 的 `STORAGE_S3_ACCESS_KEY_ID`） |
+| `MINIO_ROOT_PASSWORD` | 是 | 对象存储口令，至少 8 位（同时作为 `STORAGE_S3_SECRET_ACCESS_KEY`） |
+| `RABBITMQ_PASSWORD` | 是 | RabbitMQ 口令（远程打印任务派发使用） |
 | `CORS_ALLOWED_ORIGINS` | 否 | 仅当前端独立域名部署时需要（逗号分隔）。前端与后端同源时留空 |
+| `STORAGE_TYPE` | 否 | 默认 `minio`；单实例无对象存储时可设 `local` 回退到 `uploads-data` 卷 |
 | `STORAGE_LOCAL_BASE_PATH` | 否 | 默认 `/app/uploads`（已挂 uploads-data 卷） |
-| `APP_INIT_ADMIN_PASSWORD` | 否 | **仅空库首次建表时**使用。不配则用内置 `admin123` |
+| `APP_INIT_ADMIN_PASSWORD` | 否 | **仅空库首次建表时**使用。prod 下不配则后端拒绝启动，不会再回落 `admin123` |
 | `DB_POOL_MAX_SIZE` | 否 | 默认 20。多实例部署时按 `PG max_connections ÷ 实例数` 下调 |
 
 其余可选凭据（按需）：`AMAP_API_KEY`、`SMS_*`、`SOCIAL_LOGIN_*`、`DMS_CHANNEL_ENCRYPT_KEY`、
@@ -24,7 +29,12 @@
 启动：
 
 ```bash
-DB_PASSWORD='<强口令>' WMS_ERP_SHARED_TOKEN='<强随机串>' docker compose up -d --build
+DB_PASSWORD='<强口令>' \
+WMS_ERP_SHARED_TOKEN='<强随机串>' \
+MINIO_ROOT_USER='<用户名>' \
+MINIO_ROOT_PASSWORD='<≥8位强口令>' \
+RABBITMQ_PASSWORD='<强口令>' \
+docker compose up -d --build
 ```
 
 ## 2. 首次部署
@@ -89,6 +99,12 @@ docker compose exec postgres pg_dump -U postgres ai-ready > backup_$(date +%F_%H
 | 前端构建偶发失败：`[vite:esbuild-transpile] remove …\Temp\esbuild-…: Access is denied.` | **不是编译失败**：vite 收尾时 `stop()` esbuild 服务，而该服务删自己的临时文件被系统拒绝（杀软扫描 / 句柄残留 / 多进程并行共用同一临时路径）。<br>① **先看产物**：`dist/` 里 `index.html` + 引用的 chunk 往往已经齐了（本次实测 1260 个文件、引用全部命中）⇒ 可直接部署，exit 1 只是打断脚本链路。<br>② 清残留：`rm -f "$TEMP"/esbuild-*`。<br>③ 用**单 app + 仓库内临时目录**构建：`pnpm run build:pc`（= `node scripts/build-app.mjs pc-admin`，把 TEMP/TMP/TMPDIR 钉在 `frontend/.build-tmp/`）—— 已实测 `✓ built in 4m 39s` 无该报错；其他端 `pnpm run build:app -- <app目录名>`。<br>④ 全量构建用串行 `pnpm run build`（`build:all` 含 `--workspace-concurrency=1`）。<br>⑤ 仍复现则加杀软排除（**需管理员**）：`Add-MpPreference -ExclusionPath "$env:TEMP"`，或排除仓库与 `node_modules`。 |
 
 ## 6. CI 与 CD
+
+> ⚠️ **现状（2026-11-21）**：仓库的推送远端是 Gitee（`origin`），而 workflow 只在
+> GitHub 上触发。除临时向 `github` remote 推送外，`.github/workflows/*` **不会自动执行**。
+> 本地真正的门禁是 `.githooks/pre-push`（需每人执行一次
+> `git config core.hooksPath .githooks`），它只跑静态检查，**不含**单测、checkstyle、
+> schema drift 与前端 typecheck。不要因为看到本节的 workflow 就以为这些检查已经生效。
 
 `.github/workflows/ci-optimized.yml` 覆盖：卫生检查 → 变更检测 → 静态检查 → 单测 → 构建 →
 镜像构建 → Trivy 扫描 → 冒烟测试。

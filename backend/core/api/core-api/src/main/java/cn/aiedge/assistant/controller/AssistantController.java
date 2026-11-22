@@ -4,6 +4,7 @@ import cn.aiedge.assistant.model.AssistantRequest;
 import cn.aiedge.assistant.model.AssistantResponse;
 import cn.aiedge.assistant.entity.Conversation;
 import cn.aiedge.assistant.service.AssistantService;
+import cn.aiedge.base.utils.SecurityUtils;
 import cn.dev33.satoken.annotation.SaCheckLogin;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.web.bind.annotation.*;
@@ -30,13 +31,18 @@ public class AssistantController {
     @SaCheckPermission("system:assistant:execute")
     @PostMapping("/chat")
     public AssistantResponse chat(@RequestBody AssistantRequest request) {
+        // 身份一律以登录会话为准，请求体里的 userId/tenantId 仅供兼容旧调用方，
+        // 不允许客户端借此读写其他用户/租户的会话记录。
+        request.setUserId(SecurityUtils.getCurrentUserId());
+        request.setTenantId(SecurityUtils.getCurrentTenantId());
         return assistantService.processMessage(request);
     }
 
     @SaCheckPermission("system:assistant:create")
     @PostMapping("/session/create")
-    public String createSession(@RequestParam Long userId, @RequestParam Long tenantId) {
-        return assistantService.createNewSession(userId, tenantId);
+    public String createSession() {
+        return assistantService.createNewSession(
+                SecurityUtils.getCurrentUserId(), SecurityUtils.getCurrentTenantId());
     }
 
     @SaCheckPermission("system:assistant:view")
@@ -62,7 +68,7 @@ public class AssistantController {
 
     @SaCheckPermission("system:assistant:view")
     @GetMapping("/functions")
-    public List<String> getFunctions(@RequestParam Long tenantId) {
-        return assistantService.getAvailableFunctions(tenantId);
+    public List<String> getFunctions() {
+        return assistantService.getAvailableFunctions(SecurityUtils.getCurrentTenantId());
     }
 }

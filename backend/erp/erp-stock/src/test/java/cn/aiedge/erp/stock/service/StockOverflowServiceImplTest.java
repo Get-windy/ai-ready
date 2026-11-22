@@ -5,6 +5,7 @@ import cn.aiedge.erp.stock.dto.StockOverflowItemVO;
 import cn.aiedge.erp.stock.dto.StockOverflowQuery;
 import cn.aiedge.erp.stock.entity.StockOverflow;
 import cn.aiedge.erp.stock.entity.StockOverflowItem;
+import cn.aiedge.erp.stock.mapper.ProductMapper;
 import cn.aiedge.erp.stock.mapper.StockOverflowItemMapper;
 import cn.aiedge.erp.stock.mapper.StockOverflowMapper;
 import cn.aiedge.erp.stock.service.impl.StockOverflowServiceImpl;
@@ -45,6 +46,10 @@ class StockOverflowServiceImplTest {
     /** 商品特性校验：本测试关注报溢逻辑，校验器以 mock 放行。 */
     @Mock
     private cn.aiedge.erp.batchsn.service.ProductFeatureValidator productFeatureValidator;
+
+    /** fillTaste() 联表补口味；单测返回空即可。 */
+    @Mock
+    private ProductMapper productMapper;
 
     @InjectMocks
     private StockOverflowServiceImpl overflowService;
@@ -95,6 +100,7 @@ class StockOverflowServiceImplTest {
         // @InjectMocks 只填本类字段，故手工注入。
         ReflectionTestUtils.setField(overflowService, "baseMapper", overflowMapper);
         lenient().when(productFeatureValidator.prefetch(any())).thenReturn(java.util.Collections.emptyMap());
+        lenient().when(productMapper.selectByIds(any())).thenReturn(java.util.Collections.emptyList());
         // pageDetail() 的 wrapper.select(StockOverflow::getId) 立即解析列名，需要 TableInfo 缓存，
         // 否则抛 "can not find lambda cache for this entity"；此处预热 MP 元信息缓存。
         TableInfoHelper.initTableInfo(new MapperBuilderAssistant(new MybatisConfiguration(), ""), StockOverflow.class);

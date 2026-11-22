@@ -912,6 +912,8 @@ function handleOpenDesigner() {
       templateId: tplId ? String(tplId) : '',
       // 从打印弹窗进设计器 = 基于当前模板另存副本；直接覆盖原模板会让一次微调影响所有用户
       mode: 'copy',
+      // 设计器预览用当前单据的真实数据，而不是全示例数据
+      ...(props.documentId ? { documentId: String(props.documentId) } : {}),
     },
   })
   visible.value = false

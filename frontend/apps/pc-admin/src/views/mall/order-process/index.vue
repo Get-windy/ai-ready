@@ -1124,7 +1124,7 @@
                 title="确认已收到该笔款项？确认后订单将变为已支付并进入待审批"
                 ok-text="确认收款"
                 cancel-text="取消"
-                @confirm="confirmPendingPayment(record)"
+                @confirm="onConfirmPending(record)"
               >
                 <a-button
                   type="link"
@@ -1828,7 +1828,7 @@ const pendingPayments = ref<MallOfflinePayment[]>([])
 const confirmingPaymentId = ref<number | null>(null)
 const pendingColumns = [
   { title: '订单号', dataIndex: 'orderNo', key: 'orderNo', width: 180 },
-  { title: '金额', dataIndex: 'amount', key: 'amount', width: 120, align: 'right' },
+  { title: '金额', dataIndex: 'amount', key: 'amount', width: 120, align: 'right' as const },
   { title: '买家备注', dataIndex: 'remark', key: 'remark' },
   { title: '发起时间', dataIndex: 'createdAt', key: 'createdAt', width: 170 },
   { title: '支付单状态', dataIndex: 'statusText', key: 'statusText', width: 120 },
@@ -1853,6 +1853,11 @@ async function loadPendingPayments() {
 function openPendingPayments() {
   pendingVisible.value = true
   void loadPendingPayments()
+}
+
+/** 表格 bodyCell 的 record 被推成泛型对象，这里收口一次类型断言 */
+function onConfirmPending(record: Record<string, any>) {
+  return confirmPendingPayment(record as MallOfflinePayment)
 }
 
 async function confirmPendingPayment(record: MallOfflinePayment) {

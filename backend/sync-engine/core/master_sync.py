@@ -751,8 +751,59 @@ async def _sync_simple(client, cur, conn, kind: str, tenant_id: int) -> str:
             if fail <= 3:
                 logger.warning("{} 写入失败 [{}]: {}", kind,
                                str(data.get(keycol))[:24], str(e).splitlines()[0][:110])
+    # CRM 客户 = 销售过程主档；ERP 客户 = 交易主档。
+    # 同步完 biz_party 后，把已成交客户桥接到 crm_customer（md_partner_id 关联），
+    # 让 CRM 的拜访/跟进/商机有客户可选；公海/未成交客户仍由销售在 CRM 新建。
+    if kind == "customer":
+        _bridge_crm_customers(cur, tenant_id)
+
     conn.commit()
     return f"{kind:10} {table:22} 源 {len(rows):5} → 写入 {ok:5} / 跳过 {skip} / 失败 {fail}"
+
+
+def _bridge_crm_customers(cur, tenant_id: int) -> None:
+    """
+    ERP 已成交客户 → CRM 客户池（md_partner_id 幂等关联）。
+
+    CRM 是销售过程主档（公海/未成交/成交），ERP 是交易主档；
+    同步平台写的是 biz_party，这里把已成交客户桥接进 crm_customer，
+    让拜访/跟进/商机有客户可选。已存在的 CRM 记录不覆盖（可能已被销售
+    补充客户等级/过程字段），只补缺失的。
+    """
+    cur.execute(
+        """
+        INSERT INTO crm_customer (
+            tenant_id, customer_code, customer_name, phone, address,
+            province, city, district, status, status_desc,
+            sales_person_id, sales_person_name, current_debt, last_trade_date,
+            md_partner_id, created_by, created_at, deleted
+        )
+        SELECT DISTINCT ON (p.tenant_id, p.party_code)
+               p.tenant_id, p.party_code, p.party_name, p.phone, p.address,
+               p.province, p.city, p.district, 1, '正常',
+               -- biz_party.default_handler_id 是 hr_employee.id；CRM 归属要 sys_user.id
+               e.user_id, COALESCE(e.employee_name, p.default_handler_name), p.current_debt,
+               p.last_trade_time::date,
+               p.id, COALESCE(p.create_by, 0), now(), 0
+        FROM biz_party p
+        LEFT JOIN hr_employee e
+               ON e.id = p.default_handler_id
+              AND e.tenant_id = p.tenant_id
+              AND e.deleted = 0
+        WHERE p.deleted = 0 AND p.party_type = 1 AND p.tenant_id = %s
+          AND NOT EXISTS (
+              SELECT 1 FROM crm_customer c
+               WHERE c.deleted = 0 AND c.tenant_id = p.tenant_id
+                 AND c.md_partner_id = p.id)
+          AND NOT EXISTS (
+              SELECT 1 FROM crm_customer c2
+               WHERE c2.deleted = 0 AND c2.tenant_id = p.tenant_id
+                 AND c2.customer_code = p.party_code)
+        ORDER BY p.tenant_id, p.party_code, p.id
+        ON CONFLICT DO NOTHING
+        """,
+        (tenant_id,),
+    )
 
 
 # ══════════════════════════════════════════════════════════════════

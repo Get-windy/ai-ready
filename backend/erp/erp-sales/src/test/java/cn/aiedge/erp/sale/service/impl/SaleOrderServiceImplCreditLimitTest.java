@@ -1,15 +1,20 @@
 package cn.aiedge.erp.sale.service.impl;
 
+import cn.aiedge.base.utils.SecurityUtils;
 import cn.aiedge.common.exception.BusinessException;
 import cn.aiedge.erp.party.entity.Party;
 import cn.aiedge.erp.party.mapper.PartyMapper;
 import cn.aiedge.erp.sale.dto.SaleOrderDTO;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
+import org.mockito.MockedStatic;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.jdbc.core.JdbcTemplate;
 
 import java.math.BigDecimal;
 import java.util.List;
@@ -17,6 +22,11 @@ import java.util.List;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.assertj.core.api.Assertions.catchThrowable;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.CALLS_REAL_METHODS;
+import static org.mockito.Mockito.mockStatic;
 import static org.mockito.Mockito.when;
 
 /**
@@ -37,8 +47,29 @@ class SaleOrderServiceImplCreditLimitTest {
     @Mock
     private PartyMapper partyMapper;
 
+    /** 单号查重走 JdbcTemplate，返回 0 表示未占用。 */
+    @Mock
+    private JdbcTemplate jdbcTemplate;
+
     @InjectMocks
     private SaleOrderServiceImpl saleOrderService;
+
+    /** 单号查重/归属判定需要登录上下文；单测里以「租户 1 / 用户 1」放行。 */
+    private static MockedStatic<SecurityUtils> security;
+
+    @BeforeEach
+    void bindTenant() {
+        security = mockStatic(SecurityUtils.class, CALLS_REAL_METHODS);
+        security.when(SecurityUtils::getCurrentTenantId).thenReturn(1L);
+        security.when(SecurityUtils::getCurrentUserId).thenReturn(1L);
+        when(jdbcTemplate.queryForObject(anyString(), eq(Integer.class), any(Object[].class)))
+                .thenReturn(0);
+    }
+
+    @AfterEach
+    void clearTenant() {
+        security.close();
+    }
 
     private Party party(String creditLimit, String currentDebt) {
         Party party = new Party();

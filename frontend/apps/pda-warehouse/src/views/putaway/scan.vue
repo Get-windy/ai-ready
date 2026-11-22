@@ -29,27 +29,36 @@ const handleScanProduct = async () => {
   showLoadingToast({ message: '验证中...', forbidClick: true })
 
   try {
-    const res = await api.task.getDetail(taskId, 'PUTAWAY')
-    const items = (res as any)?.items || (res as any)?.details || []
-    const item = items.find((i: any) => i.productCode === productCode.value || i.barcode === productCode.value)
-
+    // 服务端核对：商品/批次必须在上架任务明细中
+    const res: any = await api.putaway.scan(taskId, productCode.value)
+    if (!res?.scanned) {
+      scannedItems.value.push({
+        productCode: productCode.value,
+        productName: res?.message || '未匹配商品',
+        quantity: 0,
+        targetLocation: targetLocation.value || '',
+        status: 'error'
+      })
+      showToast(res?.message || '未匹配到商品')
+      return
+    }
     scannedItems.value.push({
       productCode: productCode.value,
-      productName: item?.productName || '未知商品',
-      quantity: item?.quantity || 1,
-      targetLocation: targetLocation.value || '',
+      productName: res?.productName || '未知商品',
+      quantity: res?.quantity || 1,
+      targetLocation: targetLocation.value || res?.toLocationCode || '',
       status: 'success'
     })
     showToast('扫码成功')
-  } catch {
+  } catch (err: any) {
+    showToast(err?.message || '商品验证失败')
     scannedItems.value.push({
       productCode: productCode.value,
-      productName: '扫描失败',
+      productName: err?.message || '扫描失败',
       quantity: 1,
       targetLocation: '',
       status: 'error'
     })
-    showToast('商品验证失败')
   } finally {
     scanning.value = false
     productCode.value = ''

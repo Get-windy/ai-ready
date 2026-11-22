@@ -79,11 +79,10 @@ export const api = {
 
   /**
    * ERP 客户档案（同步平台落地的主数据，表 biz_party）。
-   * ⚠️ CRM 的 crm_customer 与它**不是同一张表**：外链同步平台同步的是 biz_party，
-   *    当前库 crm_customer 为 0 行。移动端客户列表/详情必须读这里才看得到同步数据。
-   * MdCustomerController:154 `GET /api/erp/md/customer/page`（partnerType=customer, status=ENABLED|DISABLED）
+   * ⚠️ CRM 的 crm_customer 是销售过程主档，移动端客户列表/详情/跟进一律走 crm.customer。
+   *    biz_party 是实际交易档案（订单/回款挂它），只能通过 crm_customer.mdPartnerId 关联后查单据。
+   * MdCustomerController:154 `GET /api/erp/md/customer/page`
    * MdCustomerController:440 `GET /api/erp/md/customer/{id}`
-   * MdCustomerController:455 `GET /api/erp/md/customer/search?keyword=`
    */
   mdCustomer: {
     page: (params: any) => request.get('/erp/md/customer/page', { params }),
@@ -96,13 +95,18 @@ export const api = {
     /** CustomerController:37 `GET /api/crm/customer/page` — 支持 salesPersonId/keyword/status/pageNum/pageSize */
     page: (params: any) => request.get('/crm/customer/page', { params }),
     /** CustomerController:51 `GET /api/crm/customer/{id}` */
-    detail: (id: string) => request.get(`/crm/customer/${id}`),
+    getDetail: (id: string) => request.get(`/crm/customer/${id}`),
     /** CustomerController:163 `GET /api/crm/customer/salesPerson/{salesPersonId}`（非分页） */
     bySalesPerson: (salesPersonId: string) => request.get(`/crm/customer/salesPerson/${salesPersonId}`),
     /** CustomerController:232 `GET /api/crm/customer/{customerId}/follows` */
-    follows: (customerId: string) => request.get(`/crm/customer/${customerId}/follows`),
+    getFollowUps: (customerId: string) => request.get(`/crm/customer/${customerId}/follows`),
     /** CustomerController:239 `POST /api/crm/customer/{customerId}/follow` */
-    addFollow: (customerId: string, data: any) => request.post(`/crm/customer/${customerId}/follow`, data)
+    addFollowUp: (customerId: string, data: any) =>
+      request.post(`/crm/customer/${customerId}/follow`, data),
+    /** 公海客户分页：GET /crm/customer/pool/page（未分配，支持区域/渠道） */
+    poolPage: (params: any) => request.get('/crm/customer/pool/page', { params }),
+    /** 领取公海客户：POST /crm/customer/{id}/claim */
+    claim: (id: string) => request.post(`/crm/customer/${id}/claim`)
   },
 
   followUp: {
@@ -185,7 +189,12 @@ export const api = {
     /** SaleOrderController:91 */
     detail: (id: string) => request.get(`/erp/sale/order/${id}`),
     /** SaleOrderController:278 `GET /api/erp/sale/order/pending` */
-    pending: (params?: any) => request.get('/erp/sale/order/pending', { params })
+    pending: (params?: any) => request.get('/erp/sale/order/pending', { params }),
+    /** SaleOrderController:223 `POST /{id}/submit`，守卫 sale:order:submit；仅草稿可提交 */
+    submit: (id: string) => request.post(`/erp/sale/order/${id}/submit`),
+    /** SaleOrderController:250 `POST /{id}/cancel?reason=`，守卫 sale:order:cancel；状态 0~3 可取消 */
+    cancel: (id: string, reason?: string) =>
+      request.post(`/erp/sale/order/${id}/cancel`, null, { params: { reason } })
   },
 
   receipt: {
@@ -197,10 +206,33 @@ export const api = {
     byOrder: (orderId: string) => request.get(`/erp/receipt/order/${orderId}`)
   },
 
+  /**
+   * 打印（与 PC/管理端同一套模板、打印链、任务接口）。
+   * 手机端只做「选模板 + 远程打印」，不提供模板编辑。
+   * 守卫权限：print:template:list / print:chain:list / print:task:execute。
+   */
+  print: {
+    /** DocumentPrintController:59 `GET /v2/print/documents/{pageCode}/templates` */
+    getDocumentTemplates: (pageCode: string) =>
+      request.get(`/v2/print/documents/${encodeURIComponent(pageCode)}/templates`),
+    /** PrintChainController:101 `GET /v2/print/chains`（page/size + pageCode） */
+    getChains: (params: { page: number; size: number; pageCode?: string }) =>
+      request.get('/v2/print/chains', { params }),
+    /** PrintChainController:92 `GET /v2/print/chains/{id}`（含节点明细） */
+    getChain: (id: string) => request.get(`/v2/print/chains/${id}`),
+    /**
+     * PrintTaskV2Controller:31 `POST /v2/print/tasks/by-chain`
+     * ⚠️ 后端要求 tenantId 与 userId 两个请求头**同时**提供，缺一即 400。
+     *    两者都是雪花 ID，按字符串透传。
+     */
+    executeChain: (data: any, userId: string, tenantId: string) =>
+      request.post('/v2/print/tasks/by-chain', data, { headers: { userId, tenantId } })
+  },
+
   notification: {
     /** NotificationController:113 `GET /api/notification/page`（参数 type/readStatus/pageNum/pageSize） */
     page: (params: any) => request.get('/notification/page', { params }),
-    /** NotificationController:162 */
+    /** NotificationController:162 → UnreadCountVO，总未读字段是 `total`（不是 count/unreadCount） */
     unreadCount: () => request.get('/notification/unread-count'),
     /** NotificationController:170 `PUT /{id}/read` */
     read: (id: string) => request.put(`/notification/${id}/read`),

@@ -1,5 +1,7 @@
 package cn.aiedge.erp.printing.controller.v2;
 
+import cn.aiedge.base.utils.SecurityUtils;
+import cn.aiedge.common.exception.BusinessException;
 import cn.aiedge.common.result.ApiResponse;
 import cn.aiedge.erp.printing.dto.v2.ScreenshotCreateRequest;
 import cn.aiedge.erp.printing.dto.v2.ScreenshotVO;
@@ -22,13 +24,24 @@ public class ScreenshotController {
 
     private final ScreenshotService screenshotService;
 
+    /** 截图任务必须落在登录账号所属租户；解析不到就拒绝。 */
+    private Long currentTenantId() {
+        Long tenantId = SecurityUtils.getCurrentTenantId();
+        if (tenantId == null) {
+            throw BusinessException.unauthorized("无法确定当前租户，请重新登录");
+        }
+        return tenantId;
+    }
+
     @Operation(summary = "创建截图任务")
     @SaCheckPermission("print:screenshot:create")
     @PostMapping
     public ResponseEntity<ApiResponse<Object>> create(
             @Valid @RequestBody ScreenshotCreateRequest request,
-            @RequestHeader Long tenantId,
-            @RequestHeader Long userId) {
+            @RequestHeader(required = false) Long tenantId,
+            @RequestHeader(required = false) Long userId) {
+        tenantId = currentTenantId();
+        userId = SecurityUtils.getCurrentUserId();
         ScreenshotVO vo = screenshotService.createScreenshotTask(request, tenantId, userId);
         return ResponseEntity.ok(ApiResponse.ok(vo));
     }
@@ -36,7 +49,9 @@ public class ScreenshotController {
     @Operation(summary = "获取截图详情")
     @SaCheckPermission("print:screenshot:detail")
     @GetMapping("/{id}")
-    public ResponseEntity<ApiResponse<Object>> get(@PathVariable Long id, @RequestHeader Long tenantId) {
+    public ResponseEntity<ApiResponse<Object>> get(@PathVariable Long id,
+                                                   @RequestHeader(required = false) Long tenantId) {
+        tenantId = currentTenantId();
         ScreenshotVO vo = screenshotService.getScreenshot(id, tenantId);
         return ResponseEntity.ok(ApiResponse.ok(vo));
     }
@@ -47,7 +62,8 @@ public class ScreenshotController {
     public ResponseEntity<ApiResponse<Object>> list(
             @RequestParam(defaultValue = "1") Integer page,
             @RequestParam(defaultValue = "20") Integer size,
-            @RequestHeader Long tenantId) {
+            @RequestHeader(required = false) Long tenantId) {
+        tenantId = currentTenantId();
         Page<ScreenshotVO> pageResult = screenshotService.listScreenshots(page, size, tenantId);
         return ResponseEntity.ok(ApiResponse.ok(pageResult));
     }

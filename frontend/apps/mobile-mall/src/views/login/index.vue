@@ -1,9 +1,8 @@
 <script setup lang="ts">
 import { ref } from 'vue'
 import { useRouter } from 'vue-router'
-import { Form, Field, Button, Checkbox, Divider, Dialog, showLoadingToast, closeToast, showToast } from 'vant'
+import { Form, Field, Button, Checkbox, Dialog, showLoadingToast, closeToast, showToast } from 'vant'
 import { useUserStore } from '@/stores/user'
-import { api } from '@/api'
 
 const router = useRouter()
 const userStore = useUserStore()
@@ -37,19 +36,9 @@ const handleLogin = async () => {
   showLoadingToast({ message: '登录中...', forbidClick: true, duration: 0 })
   
   try {
-    const res = await api.auth.login({
-      username: form.value.phone,
-      password: form.value.password
-    })
-
-    // 兼容不同响应格式：res.data.data 或 res.data
-    const userData = res.data?.user || res.data
-    const tokenData = res.data?.token
-
-    if (tokenData) {
-      userStore.setToken(tokenData)
-      userStore.setUser(userData)
-    }
+    // userStore.login 内部会再拉一次 /user/info，
+    // 回填 auditStatus/shopEnabled，避免已登录用户被误判为「认证后可见价」。
+    await userStore.login(form.value.phone, form.value.password)
 
     Dialog.alert({ message: '登录成功' }).then(() => {
       const redirect = (router.currentRoute.value.query.redirect as string) || '/'
@@ -76,7 +65,7 @@ const handleForgotPassword = () => {
   <div class="login-page">
     <div class="login-header">
       <div class="logo">
-        <img src="https://trae-api-cn.mchost.guru/api/ide/v1/text_to_image?prompt=商城logo图标&image_size=square" alt="logo" />
+        <van-icon name="shop-o" size="40" color="#fff" />
       </div>
       <div class="title">企智连商城</div>
       <div class="subtitle">欢迎登录</div>
@@ -128,15 +117,6 @@ const handleForgotPassword = () => {
         <span class="action-link" @click="handleForgotPassword">忘记密码</span>
         <span class="action-link" @click="handleRegister">注册账号</span>
       </div>
-      
-      <Divider>其他登录方式</Divider>
-      
-      <div class="other-login">
-        <div class="login-item">
-          <img src="https://trae-api-cn.mchost.guru/api/ide/v1/text_to_image?prompt=微信图标&image_size=square_hd" alt="微信" />
-          <span>微信登录</span>
-        </div>
-      </div>
     </div>
   </div>
 </template>
@@ -158,12 +138,10 @@ const handleForgotPassword = () => {
     margin: 0 auto 16px;
     border-radius: 16px;
     overflow: hidden;
-    
-    img {
-      width: 100%;
-      height: 100%;
-      object-fit: cover;
-    }
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: linear-gradient(150deg, #2f6bff, #6d5ef8);
   }
   
   .title {

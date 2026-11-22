@@ -541,7 +541,7 @@ export interface PrintGridSection {
   columns?: number
   /** 字段标签占几列，默认 1 */
   labelSpan?: number
-  /** 是否画边框，默认 true */
+  /** 是否画边框，默认 false（与引擎 Boolean.TRUE.equals 口径一致）；新建模板会显式写 true */
   border?: boolean
   items: SectionEntry[]
 }
@@ -577,6 +577,7 @@ export interface PrintItemsSection {
   emptyWhenNoData?: boolean
   /** 合计行标题，默认「合计」 */
   totalLabel?: string
+  /** 是否画边框，默认 true（只有显式 false 才不画） */
   border?: boolean
   [key: string]: any
 }
@@ -612,6 +613,11 @@ export const printingApi = {
   // id 是后端 Long 的字符串形态，故用 number | string
   updateTemplate(id: number | string, data: PrintTemplateCreateRequest): Promise<ApiResponse<PrintTemplateVO>> {
     return request.put(`${PREFIX}/templates/${id}`, data)
+  },
+
+  /** 下线模板：已发布模板必须先下线才能修改（后端强制） */
+  disableTemplate(id: number | string): Promise<ApiResponse<void>> {
+    return request.put(`${PREFIX}/templates/${id}/disable`)
   },
 
   /**
@@ -958,6 +964,21 @@ export const printingApi = {
   getDocumentTemplates(pageCode: string, scene?: PrintScene): Promise<ApiResponse<DocumentTemplatesVO>> {
     return request.get(`${PREFIX}/documents/${encodeURIComponent(pageCode)}/templates`,
       scene ? { scene } : undefined)
+  },
+
+  /**
+   * 设计器预览：当前单据真实数据 + 设计器里的模板正文（未保存草稿也能预览）。
+   * 不会记打印审计/次数。
+   */
+  previewDocument(
+    pageCode: string,
+    documentId: number | string,
+    templateJson: string,
+  ): Promise<ApiResponse<{ html: string }>> {
+    return request.post(
+      `${PREFIX}/documents/${encodeURIComponent(pageCode)}/${documentId}/preview`,
+      { templateJson },
+    )
   },
 
   /**

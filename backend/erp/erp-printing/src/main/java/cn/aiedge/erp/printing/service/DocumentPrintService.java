@@ -51,4 +51,12 @@ public interface DocumentPrintService {
      * @param templateId 指定模板；传 null 时走条件路由 / 默认模板
      */
     DocumentPrintResult render(String pageCode, Long documentId, Long templateId);
+
+    /**
+     * 设计器预览：用**当前单据的真实数据** + 设计器里的模板正文渲染 HTML。
+     *
+     * <p>与 {@link #render} 的区别：不挑模板、不记打印次数/审计 —— 设计器需要看到
+     * 「改完但还没保存」的效果，且预览不应消耗打印配额。</p>
+     */
+    String previewHtml(String pageCode, Long documentId, String templateJson);
 }

@@ -7,7 +7,8 @@
 import { request } from '@/utils/request'
 
 export interface RoutePoint {
-  pointId: number
+  /** 雪花 ID 由后端以字符串下发，禁止转 Number（丢精度） */
+  pointId: string | number
   pointOrder: number
   orderId?: string
   orderNo?: string
@@ -30,7 +31,7 @@ export interface RoutePoint {
 }
 
 export interface DriverRoute {
-  id: number
+  id: string | number
   routeCode: string
   fenceName?: string
   deliveryPersonId?: string
@@ -62,33 +63,33 @@ export const deliveryRouteApi = {
   },
 
   /** 路线详情（含点位） */
-  detail(routeId: number) {
+  detail(routeId: string | number) {
     return request.get<DriverRoute>(`/delivery/route/${routeId}`)
   },
 
   /** 开始配送 */
-  start(routeId: number) {
+  start(routeId: string | number) {
     return request.post(`/delivery/route/${routeId}/start`)
   },
 
   /** 完成配送 */
-  complete(routeId: number) {
+  complete(routeId: string | number) {
     return request.post(`/delivery/route/${routeId}/complete`)
   },
 
   /** 逐点签收：ARRIVED 到达 / DELIVERED 送达（必填签收人）/ FAILED 失败（必填原因） */
-  signPoint(routeId: number, pointId: number, data: { status: string; signee?: string; failReason?: string; remark?: string }) {
+  signPoint(routeId: string | number, pointId: string | number, data: { status: string; signee?: string; failReason?: string; remark?: string }) {
     return request.post(`/delivery/route/${routeId}/point/${pointId}/sign`, data)
   },
 
   /** 按地图能力重新规划（未配置地图 Key 时后端自动降级，仍可用） */
-  planOrder(routeId: number) {
+  planOrder(routeId: string | number) {
     return request.post(`/delivery/route/${routeId}/plan-order`)
   },
 
   /** ETA 预估（返回各剩余点位预计到达时间） */
-  eta(routeId: number) {
-    return request.get<{ remainingPoints: number; degraded: boolean; points: Array<{ pointId: number; pointOrder: number; etaTime: string }> }>(
+  eta(routeId: string | number) {
+    return request.get<{ remainingPoints: number; degraded: boolean; points: Array<{ pointId: string | number; pointOrder: number; etaTime: string }> }>(
       `/delivery/route/${routeId}/eta`,
     )
   },

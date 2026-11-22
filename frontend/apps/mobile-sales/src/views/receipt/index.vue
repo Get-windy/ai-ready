@@ -4,18 +4,25 @@
 
     <p class="scope-tip">仅显示当前账号有权限查看的收款单</p>
 
-    <van-search
-      v-model="keyword"
-      placeholder="收款单号/订单号/客户名"
-      @search="reload"
-      @clear="reload"
+    <van-empty
+      v-if="forbidden"
+      image="error"
+      description="当前角色没有回款查看权限"
     />
 
-    <van-dropdown-menu>
-      <van-dropdown-item v-model="status" :options="statusOptions" @change="reload" />
-    </van-dropdown-menu>
+    <template v-else>
+      <van-search
+        v-model="keyword"
+        placeholder="收款单号/订单号/客户名"
+        @search="reload"
+        @clear="reload"
+      />
 
-    <van-pull-refresh v-model="refreshing" @refresh="reload">
+      <van-dropdown-menu>
+        <van-dropdown-item v-model="status" :options="statusOptions" @change="reload" />
+      </van-dropdown-menu>
+
+      <van-pull-refresh v-model="refreshing" @refresh="reload">
       <van-list
         v-model:loading="loading"
         :finished="finished"
@@ -37,7 +44,8 @@
         </div>
         <van-empty v-if="!loading && !list.length" description="暂无收款单" />
       </van-list>
-    </van-pull-refresh>
+      </van-pull-refresh>
+    </template>
 
     <van-popup v-model:show="showDetail" position="bottom" round :style="{ height: '82%' }">
       <div v-if="detail" class="detail">
@@ -144,6 +152,8 @@ const pageSize = 10
 const loading = ref(false)
 const finished = ref(false)
 const refreshing = ref(false)
+/** SALES_REP 没有 finance:* 权限：403 时展示明确说明，不能空白或假装「暂无收款单」 */
+const forbidden = ref(false)
 
 const dash = (v: any) => (v === null || v === undefined || v === '' ? '—' : String(v))
 
@@ -169,8 +179,13 @@ const loadMore = async () => {
     finished.value = list.value.length >= pageTotal(res)
     pageNum.value += 1
   } catch (e: any) {
-    showToast(e?.response?.data?.message || '收款单加载失败')
     finished.value = true
+    if (e?.response?.status === 403) {
+      forbidden.value = true
+      list.value = []
+    } else {
+      showToast(e?.response?.data?.message || '收款单加载失败')
+    }
   } finally {
     loading.value = false
     refreshing.value = false
@@ -181,6 +196,7 @@ const reload = () => {
   pageNum.value = 1
   finished.value = false
   list.value = []
+  forbidden.value = false
   loadMore()
 }
 
@@ -198,7 +214,13 @@ const openDetail = async (item: any) => {
     const its = Array.isArray(d?.items) ? d.items : []
     items.value = its
   } catch (e: any) {
-    showToast(e?.response?.data?.message || '收款详情加载失败')
+    if (e?.response?.status === 403) {
+      showDetail.value = false
+      forbidden.value = true
+      showToast('当前角色没有回款查看权限')
+    } else {
+      showToast(e?.response?.data?.message || '收款详情加载失败')
+    }
   }
 }
 </script>

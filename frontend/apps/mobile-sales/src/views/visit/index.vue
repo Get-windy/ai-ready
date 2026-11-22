@@ -233,9 +233,9 @@
           <van-loading v-if="customerLoading" size="20" class="picker-loading">加载中...</van-loading>
           <van-cell
             v-for="c in customerOptions"
-            :key="c.id"
+            :key="String(c.id)"
             :title="c.customerName || '—'"
-            :label="c.phone || c.customerCode || ''"
+            :label="c.phone || c.address || c.customerCode || ''"
             is-link
             @click="pickCustomer(c)"
           />
@@ -434,7 +434,8 @@ const onTabChange = (name: any) => {
 
 /* ═══ 新建计划 ═══ */
 const emptyPlanForm = () => ({
-  customerId: null as number | null,
+  // 雪花 ID 全程字符串，禁止 Number()
+  customerId: '',
   customerName: '',
   planDate: todayStr(),
   planTime: '',
@@ -483,9 +484,9 @@ const submitPlan = async () => {
   planSubmitting.value = true
   try {
     await api.visit.createPlan({
-      customerId: Number(planForm.value.customerId),
+      customerId: planForm.value.customerId,
       customerName: planForm.value.customerName,
-      salesPersonId: Number(userStore.salesPersonId),
+      salesPersonId: userStore.salesPersonId,
       salesPersonName: userStore.user?.nickname || undefined,
       planDate: planForm.value.planDate,
       planTime: planForm.value.planTime.trim() || undefined,
@@ -505,8 +506,8 @@ const submitPlan = async () => {
 
 /* ═══ 签到 ═══ */
 const emptyVisitForm = () => ({
-  planId: null as number | null,
-  customerId: null as number | null,
+  planId: '',
+  customerId: '',
   customerName: '',
   visitTime: nowIso(),
   visitType: 1,
@@ -562,8 +563,8 @@ const openCheckIn = (plan?: any) => {
   if (plan) {
     visitForm.value = {
       ...emptyVisitForm(),
-      planId: plan.id != null ? Number(plan.id) : null,
-      customerId: plan.customerId != null ? Number(plan.customerId) : null,
+      planId: plan.id != null ? String(plan.id) : '',
+      customerId: plan.customerId != null ? String(plan.customerId) : '',
       customerName: plan.customerName || '',
       location: plan.address || ''
     }
@@ -601,10 +602,10 @@ const submitVisit = async () => {
   visitSubmitting.value = true
   try {
     await api.visit.createRecord({
-      planId: visitForm.value.planId ?? undefined,
-      customerId: Number(visitForm.value.customerId),
+      planId: visitForm.value.planId || undefined,
+      customerId: visitForm.value.customerId,
       customerName: visitForm.value.customerName,
-      salesPersonId: Number(userStore.salesPersonId),
+      salesPersonId: userStore.salesPersonId,
       salesPersonName: userStore.user?.nickname || undefined,
       visitTime: visitForm.value.visitTime,
       visitType: visitForm.value.visitType,
@@ -640,8 +641,8 @@ const customerPickerTarget = ref<'plan' | 'visit'>('plan')
 const searchCustomers = async () => {
   customerLoading.value = true
   try {
+    // 拜访挂 CRM 客户：默认查客户池（含公海/未分配），不按 salesPersonId 收窄
     const res = await api.customer.page({
-      salesPersonId: userStore.salesPersonId || undefined,
       keyword: customerKeyword.value.trim() || undefined,
       pageNum: 1,
       pageSize: 20
@@ -649,7 +650,11 @@ const searchCustomers = async () => {
     customerOptions.value = pageRecords(res)
   } catch (e: any) {
     customerOptions.value = []
-    showToast(e?.response?.data?.message || '客户加载失败')
+    if (e?.response?.status === 403) {
+      showToast('没有 CRM 客户查看权限')
+    } else {
+      showToast(e?.response?.data?.message || '客户加载失败')
+    }
   } finally {
     customerLoading.value = false
   }
@@ -669,15 +674,16 @@ const openCustomerPicker = (target: 'plan' | 'visit') => {
 }
 
 const pickCustomer = (c: any) => {
-  const id = Number(c.id)
-  if (!Number.isFinite(id)) return
+  const id = c?.id != null ? String(c.id) : ''
+  if (!id) return
+  const name = c.customerName || ''
   if (customerPickerTarget.value === 'plan') {
     planForm.value.customerId = id
-    planForm.value.customerName = c.customerName || ''
+    planForm.value.customerName = name
     if (!planForm.value.address && c.address) planForm.value.address = c.address
   } else {
     visitForm.value.customerId = id
-    visitForm.value.customerName = c.customerName || ''
+    visitForm.value.customerName = name
     if (!visitForm.value.location && c.address) visitForm.value.location = c.address
   }
   showCustomerPicker.value = false
@@ -692,10 +698,9 @@ const openFromQuery = () => {
   const key = `${cid}|${name}`
   if (handledQuery.value === key) return
   handledQuery.value = key
-  const id = Number(cid)
   visitForm.value = {
     ...emptyVisitForm(),
-    customerId: Number.isFinite(id) ? id : null,
+    customerId: cid,
     customerName: name
   }
   geoStatus.value = 'idle'

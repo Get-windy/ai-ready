@@ -1,7 +1,10 @@
 <script setup lang="ts">
 import { ref, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
-import { NavBar, Card, Button, Tag, Steps, Step, showLoadingToast, closeToast, showToast } from 'vant'
+import {
+  NavBar, Card, Button, Tag, Steps, Step, Popup, Field,
+  showLoadingToast, closeToast, showToast, showConfirmDialog
+} from 'vant'
 import { api } from '@/api'
 
 const router = useRouter()
@@ -21,23 +24,39 @@ const task = ref<any>(null)
 const items = ref<PickItem[]>([])
 const currentItem = ref<PickItem | null>(null)
 const activeStep = ref(0)
+const itemsLoaded = ref(false)
+const exceptionShow = ref(false)
+const exceptionReason = ref('')
+const completeLoading = ref(false)
+
+const taskId = Number(router.currentRoute.value.params.id)
 
 onMounted(async () => {
   showLoadingToast({ message: '加载中...', forbidClick: true })
   try {
-    const taskId = Number(router.currentRoute.value.params.id)
-    const res = await api.pick.getDetail(taskId)
-    task.value = (res as any)?.task || res
-    items.value = ((res as any)?.items || []) as PickItem[]
+    const res: any = await api.pick.getDetail(taskId)
+    task.value = res?.task || res
+    const raw: any[] = Array.isArray(res?.items)
+      ? res.items
+      : Array.isArray(res?.details) ? res.details : []
+    // 后端明细用 expectedQuantity/locationCode，页面按 quantity/location/pickedQuantity 展示；
+    // 实拣数量默认等于应拣量（PDA 只扫码核对，不再手输数量）
+    items.value = raw.map((it: any) => ({
+      ...it,
+      quantity: Number(it.quantity ?? it.expectedQuantity ?? 0),
+      location: it.location ?? it.locationCode ?? '',
+      pickedQuantity: Number(it.pickedQuantity ?? it.expectedQuantity ?? it.quantity ?? 0)
+    })) as PickItem[]
 
     const firstPending = items.value.find(i => i.status === 0)
     if (firstPending) {
       currentItem.value = firstPending
     }
-  } catch (err) {
+  } catch (err: any) {
     console.error('[拣货详情] 加载失败', err)
-    showToast('加载失败')
+    showToast(err?.message || '加载失败')
   } finally {
+    itemsLoaded.value = true
     closeToast()
   }
 })
@@ -65,22 +84,68 @@ const handleConfirmPick = async () => {
       showToast('拣货完成')
       router.push('/pick')
     }
-  } catch (err) {
+  } catch (err: any) {
     console.error('[拣货] 确认失败', err)
-    showToast('操作失败')
+    showToast(err?.message || '操作失败')
   } finally {
     closeToast()
   }
 }
 
+/** 异常上报：原 /pick/exception 未注册路由，改为页内弹层直接调用后端 */
 const handleReportException = () => {
-  router.push({
-    path: '/pick/exception',
-    query: { taskId: task.value?.id, itemId: currentItem.value?.id }
-  })
+  if (!taskId) return
+  exceptionReason.value = ''
+  exceptionShow.value = true
+}
+
+const submitException = async () => {
+  const reason = exceptionReason.value.trim()
+  if (!reason) {
+    showToast('请填写异常原因')
+    return
+  }
+  exceptionShow.value = false
+  showLoadingToast({ message: '提交中...', forbidClick: true })
+  try {
+    await api.pick.reportException(taskId, reason)
+    showToast('异常已上报')
+  } catch (err: any) {
+    showToast(err?.message || '异常上报失败')
+  } finally {
+    closeToast()
+  }
+}
+
+/** 完成拣货：后端在此释放冻结并生成发货任务 */
+const handleCompletePick = async () => {
+  if (!taskId) return
+  try {
+    await showConfirmDialog({
+      title: '完成拣货',
+      message: '完成后将释放冻结库存并生成发货任务，确定继续？',
+      confirmButtonText: '确定完成'
+    })
+  } catch {
+    return
+  }
+
+  completeLoading.value = true
+  showLoadingToast({ message: '提交中...', forbidClick: true })
+  try {
+    await api.pick.completePick(taskId)
+    showToast('拣货已完成')
+    router.push('/pick')
+  } catch (err: any) {
+    showToast(err?.message || '完成拣货失败')
+  } finally {
+    completeLoading.value = false
+    closeToast()
+  }
 }
 
 const getProgress = () => {
+  if (items.value.length === 0) return 0
   const picked = items.value.filter(i => i.status === 1).length
   return Math.round((picked / items.value.length) * 100)
 }
@@ -175,6 +240,9 @@ const getProgress = () => {
 
     <div class="item-list">
       <div class="list-title">拣货清单</div>
+      <div v-if="itemsLoaded && items.length === 0" class="detail-empty">
+        后端未返回拣货明细（当前详情接口仅返回任务头），无法逐行拣货；可直接点击下方「完成拣货」。
+      </div>
       <div
         v-for="item in items"
         :key="item.id"
@@ -193,6 +261,31 @@ const getProgress = () => {
         </Tag>
       </div>
     </div>
+
+    <div class="complete-section">
+      <Button
+        type="primary"
+        size="large"
+        block
+        :loading="completeLoading"
+        @click="handleCompletePick"
+      >
+        完成拣货
+      </Button>
+    </div>
+
+    <Popup v-model:show="exceptionShow" position="bottom" round>
+      <div class="exception-panel">
+        <div class="exception-title">拣货异常上报</div>
+        <Field
+          v-model:value="exceptionReason"
+          type="textarea"
+          rows="3"
+          placeholder="请填写异常原因（如商品破损、库位无货等）"
+        />
+        <Button type="danger" block @click="submitException">提交异常</Button>
+      </div>
+    </Popup>
   </div>
 </template>
 
@@ -316,6 +409,30 @@ const getProgress = () => {
     &:last-child {
       border-bottom: none;
     }
+  }
+
+  .detail-empty {
+    padding: 20px 12px;
+    color: var(--text-3, #64748b);
+    font-size: 13px;
+    line-height: 1.6;
+  }
+}
+
+.complete-section {
+  margin: 16px;
+}
+
+.exception-panel {
+  padding: 16px 16px calc(16px + env(safe-area-inset-bottom, 0px));
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+
+  .exception-title {
+    font-size: 16px;
+    font-weight: 600;
+    text-align: center;
   }
 }
 </style>

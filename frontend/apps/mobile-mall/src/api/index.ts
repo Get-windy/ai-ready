@@ -18,22 +18,48 @@ export interface CategoryItem {
   icon?: string
 }
 
+/**
+ * 商品 DTO（对齐后端 ProductListDTO / ProductDetailDTO）。
+ *
+ * 2026-11-20：原类型混用了 name/price/originalPrice/stock/skus，
+ * 与后端真实字段（productName/salePrice/marketPrice/imageUrl/stockQuantity）对不上，
+ * 商品详情整屏空。这里同时保留两套字段名以便渐进迁移，但页面必须优先读真实字段。
+ * 注意：后端 ProductDetailDTO **没有 skus**（SKU 能力未落地），页面不得再显示 SKU 选择。
+ */
 export interface ProductItem {
+  /** 视图主键（v_mall_product.id）——用于详情路由 /products/{id} */
   id: string | number
-  name?: string
+  /** 商品编码（业务主键）——加购与下单必须用它 */
+  productId?: string
+  productName?: string
+  imageUrl?: string
+  salePrice?: number | null
+  marketPrice?: number | null
+  stockQuantity?: number
+  salesCount?: number
+  categoryId?: string
+  categoryName?: string
+  industryCategory?: string
+  specification?: string
+  unitName?: string
+  productTag?: string
   description?: string
+  minOrderQuantity?: number
+  productType?: string
+  /** 详情页附加（后端 images 目前恒为空数组） */
+  images?: string[]
+  specs?: string[]
+  /** 兼容旧字段（不要再依赖） */
+  name?: string
   price?: number
   originalPrice?: number
   image?: string
-  images?: string[]
   detailImages?: string[]
   stock?: number
-  salesCount?: number
   status?: string
   isHot?: boolean
   isNew?: boolean
   isPromotion?: boolean
-  skus?: SkuItem[]
 }
 
 export interface SkuItem {
@@ -57,31 +83,36 @@ export interface AddressItem {
   isDefault?: boolean
 }
 
+/** 订单商品（对齐后端 OrderDetailDTO.OrderItemDTO） */
 export interface OrderItem {
   id?: string | number
   productId?: string
   productName?: string
-  productImage?: string
-  image?: string
-  name?: string
+  /** 后端目前恒为 null（erp_sale_order_item 不存图片），页面需容忍缺图 */
+  productImage?: string | null
   price?: number
   quantity?: number
   subtotal?: number
-  spec?: string
 }
 
+/**
+ * 订单（对齐后端 OrderListDTO / OrderDetailDTO）。
+ * 详情比列表多 consignee/phone/address/items；**没有** paymentMethod/freight/remark/createTime。
+ */
 export interface OrderInfo {
   id?: string | number
   orderNo?: string
   totalAmount?: number
-  productAmount?: number
-  freight?: number
-  status?: string
-  paymentMethod?: string
-  createTime?: string
+  payAmount?: number
+  orderStatus?: string
+  createdAt?: string
+  itemCount?: number
+  customerName?: string
+  consignee?: string
+  phone?: string
+  /** 详情返回的是字符串地址（不是 AddressItem） */
+  address?: string
   items?: OrderItem[]
-  address?: AddressItem
-  remark?: string
 }
 
 export interface LogisticsItem {
@@ -218,13 +249,21 @@ export const api = {
     getBanners: () => request.get('/products/banners')
   },
 
+  /**
+   * 购物车（backend MallCartController 真实契约）。
+   * 注意：后端 PUT /cart/{id} 的请求体是 CartAddRequest（productId + quantity），
+   * 只按 quantity 更新；**没有**修改勾选状态的接口。
+   */
   cart: {
     getList: () => request.get('/cart'),
     add: (data: { productId: string; quantity: number }) => request.post('/cart', data),
     update: (id: string, quantity: number) => request.put(`/cart/${id}`, { quantity }),
     remove: (id: string) => request.delete(`/cart/${id}`),
+    /** 批量删除（body 为购物车行 id 数组） */
+    removeBatch: (ids: string[]) => request.delete('/cart/batch', { data: ids }),
     clear: () => request.delete('/cart'),
-    checkStock: (items: any[]) => request.post('/cart/check-stock', { items })
+    /** 后端无请求体，只校验当前用户已勾选行的库存 */
+    checkStock: () => request.post('/cart/check-stock')
   },
 
   order: {

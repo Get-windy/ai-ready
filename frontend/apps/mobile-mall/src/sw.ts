@@ -4,7 +4,8 @@
  * 策略总览:
  *   App Shell   → Precache on install (HTML 入口 + 离线页面)
  *   静态资源     → Cache-First (JS / CSS / 字体 — 带哈希，可永久缓存)
- *   API 请求     → Network-First (优先获取最新数据，失败回退缓存)
+ *   API 请求     → Network-Only（**绝不缓存**：响应含账号/店铺敏感数据，
+ *                  缓存后跨账号/跨店铺会被离线复用；2026-11-20 起禁用 API 缓存）
  *   图片         → Stale-While-Revalidate (即时展示缓存，后台更新)
  *   导航请求     → Network-First，完全离线时回退到离线页面
  *
@@ -15,16 +16,16 @@
 // 缓存版本
 // ════════════════════════════════════════════════════════════════
 
-/** 修改此值即可全局刷新所有缓存 (Semver 风格) */
-const CACHE_VERSION = '1.0.0'
+/** 修改此值即可全局刷新所有缓存 (Semver 风格)
+ *  1.1.0：移除 API 响应缓存桶（旧 api-v1.0.0 会在 activate 时被清理） */
+const CACHE_VERSION = '1.1.0'
 
 /** 各缓存桶名 — 带版本号以实现缓存版本化 */
 const APP_SHELL      = `app-shell-v${CACHE_VERSION}`
 const STATIC_ASSETS   = `static-v${CACHE_VERSION}`
-const API_RESPONSES   = `api-v${CACHE_VERSION}`
 const IMAGES          = `images-v${CACHE_VERSION}`
 
-const VALID_CACHES = new Set([APP_SHELL, STATIC_ASSETS, API_RESPONSES, IMAGES])
+const VALID_CACHES = new Set([APP_SHELL, STATIC_ASSETS, IMAGES])
 
 // ════════════════════════════════════════════════════════════════
 // 预缓存清单 (App Shell)
@@ -106,9 +107,10 @@ self.addEventListener('fetch', (event) => {
   // 忽略非 HTTP(S) 请求 (chrome-extension:// 等)
   if (!url.protocol.startsWith('http')) return
 
-  // ── API 请求: Network-First ──
+  // ── API 请求: Network-Only（不缓存、不回退）──
+  // 业务响应与账号/店铺强相关，缓存会造成跨账号串数据；离线时如实失败。
   if (url.pathname.startsWith('/api/')) {
-    ;(event as any).respondWith(networkFirst(request, API_RESPONSES))
+    ;(event as any).respondWith(fetch(request))
     return
   }
 

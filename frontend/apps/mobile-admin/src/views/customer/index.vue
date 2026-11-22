@@ -19,7 +19,7 @@
         :finished-text="customerList.length ? '没有更多了' : ''"
         @load="onLoad"
       >
-        <van-empty v-if="!loading && !customerList.length" description="没有符合条件的客户" />
+        <van-empty v-if="!loading && !customerList.length" :description="emptyDescription" />
         <van-cell-group v-else inset>
           <van-cell
             v-for="customer in customerList"
@@ -66,8 +66,9 @@
 </template>
 
 <script setup lang="ts">
-import { ref, reactive } from 'vue'
+import { ref, reactive, computed } from 'vue'
 import { useRouter } from 'vue-router'
+import { showToast } from 'vant'
 import { api, pageRecords, pageTotal } from '@/api'
 
 const router = useRouter()
@@ -93,6 +94,9 @@ const statusOptions = [
 ]
 
 const customerList = ref<any[]>([])
+/** 403（无 md:customer:list 权限）不能吞成「暂无客户」，空态要如实说是权限问题 */
+const forbidden = ref(false)
+const emptyDescription = computed(() => (forbidden.value ? '没有客户查看权限' : '没有符合条件的客户'))
 
 const dash = (v: any) => (v === null || v === undefined || v === '' ? '—' : String(v))
 const formatMoney = (v: any) => {
@@ -106,6 +110,7 @@ const loadData = async (reset = false) => {
   if (reset) {
     pageNum.value = 1
     finished.value = false
+    forbidden.value = false
   }
   loading.value = true
   try {
@@ -131,9 +136,15 @@ const loadData = async (reset = false) => {
     customerList.value = reset ? rows : customerList.value.concat(rows)
     finished.value = customerList.value.length >= pageTotal(res) || rows.length === 0
     if (!finished.value) pageNum.value += 1
-  } catch (e) {
+  } catch (e: any) {
     console.warn('[移动端客户] 加载失败', e)
-    if (reset) customerList.value = []
+    if (e?.response?.status === 403) {
+      forbidden.value = true
+      showToast('没有客户查看权限')
+      customerList.value = []
+    } else if (reset) {
+      customerList.value = []
+    }
     finished.value = true
   } finally {
     loading.value = false

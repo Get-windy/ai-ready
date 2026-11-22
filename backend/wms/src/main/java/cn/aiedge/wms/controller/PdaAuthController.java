@@ -55,6 +55,8 @@ public class PdaAuthController {
         }
 
         StpUtil.login(user.getId());
+        // 员工（仓库操作员）域标记：与商城 token 隔离
+        cn.aiedge.base.security.PrincipalType.markStaff();
         // 与主站登录同口径：必须写租户上下文。漏写时该会话会被租户拦截器判为
         // 「已登录但无租户」，查询/写入全部落空（fail-closed）——不是能看别人数据，而是什么都看不到。
         StpUtil.getSession().set("tenantId", tenantId);

@@ -306,7 +306,9 @@ public class VehicleService {
                 .set(DmsVehicle::getInsuranceExpireDate, dto.getInsuranceExpireDate())
                 .set(DmsVehicle::getInspectionExpireDate, dto.getInspectionExpireDate())
                 .set(DmsVehicle::getDepartment, dto.getDepartment())
-                .set(DmsVehicle::getRemark, dto.getRemark());
+                .set(DmsVehicle::getRemark, dto.getRemark())
+                .set(DmsVehicle::getFixedRiderId, dto.getFixedRiderId())
+                .set(DmsVehicle::getFixedRiderName, dto.getFixedRiderName());
     }
 
     @Transactional(rollbackFor = Exception.class)
@@ -538,6 +540,8 @@ public class VehicleService {
         entity.setInspectionExpireDate(dto.getInspectionExpireDate());
         entity.setDepartment(dto.getDepartment());
         entity.setRemark(dto.getRemark());
+        entity.setFixedRiderId(dto.getFixedRiderId());
+        entity.setFixedRiderName(dto.getFixedRiderName());
     }
 
     private void assertPlateNoAvailable(String plateNo, Long excludeId) {

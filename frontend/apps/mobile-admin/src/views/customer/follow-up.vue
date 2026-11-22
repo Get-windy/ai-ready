@@ -59,7 +59,8 @@ const loadCustomerInfo = async () => {
   try {
     // 取载荷统一走 `unwrap`：本模块拦截器返回的是信封（`{code,message,data}`），
     // 与 pc-admin 已解包的约定相反 —— 硬写 `.data` 或硬不写，改天都会静默拿到 undefined。
-    customerInfo.value = unwrap(await api.customer.getDetail(customerId.value))
+    // 移动端客户来自 ERP 客户档案（biz_party），不是 crm_customer
+    customerInfo.value = unwrap(await api.mdCustomer.detail(customerId.value))
   } finally {
     closeToast()
   }
@@ -88,15 +89,14 @@ const handleSubmit = async () => {
     // CustomerController:239 POST /api/crm/customer/{customerId}/follow
     // 只提交**确有值**的字段：空串打进 `LocalDate nextFollowUpDate` 之类会被类型转换拒，
     // 而未填的可选项本就该缺席（后端字段可空）。
+    // ERP 客户跟进接口字段：followType / content / result（MdCustomerController:563）
     const payload: Record<string, unknown> = {
-      followUpType: form.value.followUpType,
+      followType: form.value.followUpType,
       content: form.value.content
     }
-    if (form.value.followUpResult !== undefined) payload.followUpResult = form.value.followUpResult
-    if (form.value.nextAction) payload.nextAction = form.value.nextAction
-    if (form.value.nextFollowUpDate) payload.nextFollowUpDate = form.value.nextFollowUpDate
+    if (form.value.followUpResult !== undefined) payload.result = form.value.followUpResult
 
-    await api.customer.addFollowUp(customerId.value, payload)
+    await api.mdCustomer.addFollow(customerId.value, payload)
     showToast({ type: 'success', message: '跟进记录已保存' })
     router.back()
   } catch (e: any) {
@@ -124,8 +124,8 @@ const goBack = () => {
     <div v-if="customerInfo" class="customer-info">
       <CellGroup inset>
         <div class="info-header">
-          <span class="customer-name">{{ customerInfo.customerName }}</span>
-          <span class="customer-level">{{ customerInfo.customerLevel }}</span>
+          <span class="customer-name">{{ customerInfo.partnerName || customerInfo.customerName }}</span>
+          <span class="customer-level">{{ customerInfo.gradeName || customerInfo.customerLevel }}</span>
         </div>
       </CellGroup>
     </div>

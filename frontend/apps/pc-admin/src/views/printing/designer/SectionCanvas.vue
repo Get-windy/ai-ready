@@ -58,6 +58,7 @@
         <table
           ref="tableRef"
           class="sc-items"
+          :class="{ 'is-bordered': itemsBordered }"
           :style="itemsTableStyle"
         >
           <colgroup>
@@ -73,7 +74,7 @@
                 v-for="(col, idx) in columns"
                 :key="'h' + idx"
                 :class="{ 'is-selected': isSelected('items', idx, 'column') }"
-                :style="cellStyle"
+                :style="cellStyleFor(col)"
                 @click.stop="selectColumn(idx)"
               >
                 {{ col.header || '列' + (idx + 1) }}
@@ -106,7 +107,7 @@
               <td
                 v-for="(col, idx) in columns"
                 :key="'t' + idx"
-                :style="{ ...cellStyle, fontWeight: 'bold' }"
+                :style="{ ...cellStyleFor(col), fontWeight: 'bold' }"
               >
                 {{ totalText(col, idx) }}
               </td>
@@ -163,7 +164,8 @@
 </template>
 
 <script setup lang="ts">
-import { computed, ref, onUnmounted } from 'vue'
+import { computed, ref, onUnmounted, type CSSProperties } from 'vue'
+import { printFieldLabel } from '@/utils/printFieldLabels'
 
 export interface SectionSelected {
   section: string
@@ -218,21 +220,29 @@ function gridItems(key: string): any[] {
 }
 
 const itemsSection = computed(() => sectionOf('items'))
+/** 明细表「显示边框」开关；引擎默认 true（只有显式 false 才不画） */
+const itemsBordered = computed(() => itemsSection.value?.border !== false)
 const columns = computed<any[]>(() => itemsSection.value?.columns || [])
 const showTotal = computed(() => itemsSection.value?.showTotal !== false)
 const totalLabel = computed(() => itemsSection.value?.totalLabel || '合计')
 
+/** 画布按「每页行数」展示，用户能直接看到 8 行是什么效果；未设置时给 3 行 */
+const previewRowLimit = computed(() => {
+  const n = Number(itemsSection.value?.rowsPerPage)
+  return Number.isFinite(n) && n > 0 ? Math.max(1, Math.min(n, 20)) : 3
+})
+
 const sampleRows = computed<Record<string, any>[]>(() => {
   const field = itemsSection.value?.field || 'items'
   const raw = props.sampleData?.[field]
-  if (Array.isArray(raw) && raw.length) return raw.slice(0, 3)
+  if (Array.isArray(raw) && raw.length) return raw.slice(0, previewRowLimit.value)
   return []
 })
 
 const previewRows = computed<Record<string, any>[]>(() => {
   if (sampleRows.value.length) return sampleRows.value
   // 没有样例数据也要看得出表格结构
-  return Array.from({ length: 2 }, (_, i) => {
+  return Array.from({ length: previewRowLimit.value }, (_, i) => {
     const row: Record<string, any> = {}
     for (const col of columns.value) {
       if (col.field) row[col.field] = `${col.header || col.field}${i + 1}`
@@ -249,11 +259,18 @@ const cellStyle = computed(() => ({
   padding: String(itemsSection.value?.cellPadding || '2px 4px'),
 }))
 
-function cellStyleFor(col: any) {
+function cellStyleFor(col: any): CSSProperties {
+  const rowHeight = Number(itemsSection.value?.rowHeight)
   return {
     ...cellStyle.value,
-    whiteSpace: col?.nowrap ? 'nowrap' : 'normal',
-    wordBreak: col?.nowrap ? 'normal' : 'break-all',
+    height: Number.isFinite(rowHeight) && rowHeight > 0 ? `${rowHeight * PX_PER_MM}px` : undefined,
+    // 列对齐/字号在设计器里要立刻可见；否则属性面板改了，纸面没变化
+    textAlign: (col?.align || 'center') as CSSProperties['textAlign'],
+    fontSize: col?.style?.fontSize,
+    fontWeight: col?.style?.fontWeight,
+    color: col?.style?.color,
+    whiteSpace: (col?.nowrap ? 'nowrap' : 'normal') as CSSProperties['whiteSpace'],
+    wordBreak: (col?.nowrap ? 'normal' : 'break-all') as CSSProperties['wordBreak'],
   }
 }
 
@@ -284,6 +301,10 @@ function entryStyle(item: any) {
     fontSize: style.fontSize,
     fontWeight: style.fontWeight,
     textAlign: style.textAlign,
+    // 栅格单元是 flex 容器，text-align 不生效；按对齐方式补 justify-content
+    justifyContent: style.textAlign === 'center'
+      ? 'center'
+      : style.textAlign === 'right' ? 'flex-end' : 'flex-start',
     color: style.color,
     lineHeight: style.lineHeight,
   }
@@ -301,7 +322,9 @@ function displayValue(item: any): string {
   const field = item?.field
   if (!field) return '[字段]'
   const value = props.sampleData?.[field]
-  return value === undefined || value === null || value === '' ? `[${field}]` : formatValue(value, item)
+  return value === undefined || value === null || value === ''
+    ? `[${printFieldLabel(field)}]`
+    : formatValue(value, item)
 }
 
 function formatValue(value: any, item: any): string {
@@ -496,7 +519,8 @@ onUnmounted(stopResize)
   font-size: 12px;
   line-height: 1.5;
   word-break: break-word;
-  border: 1px dashed transparent;
+  /* 非打印的辅助框线：浅色虚线，和真正会打印的 #333 实线区分开 */
+  border: 1px dashed #e6edf6;
   cursor: pointer;
 }
 
@@ -527,6 +551,12 @@ onUnmounted(stopResize)
 .sc-items td {
   overflow: hidden;
   text-align: center;
+  /* 未开「显示边框」时只是设计辅助线，不打印；开时才是 #333 实线 */
+  border: 1px dashed #dce5f0;
+}
+
+.sc-items.is-bordered th,
+.sc-items.is-bordered td {
   border: 1px solid #333;
 }
 

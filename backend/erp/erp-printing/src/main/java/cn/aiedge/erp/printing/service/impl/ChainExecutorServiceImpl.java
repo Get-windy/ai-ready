@@ -2,6 +2,7 @@ package cn.aiedge.erp.printing.service.impl;
 
 import cn.aiedge.common.cache.RedisCache;
 import cn.aiedge.erp.printing.dto.v2.*;
+import cn.aiedge.erp.printing.engine.FormatEngine;
 import cn.aiedge.erp.printing.entity.v2.*;
 import cn.aiedge.erp.printing.mapper.*;
 import cn.aiedge.erp.printing.mq.PrintTaskProducer;
@@ -44,6 +45,7 @@ public class ChainExecutorServiceImpl implements ChainExecutorService {
     private final PrintDataProviderRegistry providerRegistry;
     private final PrintConfigService printConfigService;
     private final PrintPrinterGroupService printerGroupService;
+    private final FormatEngine formatEngine;
 
     /** 客户端并发锁前缀 */
     private static final String LOCK_KEY_CLIENT_PREFIX = "print:client:lock:";
@@ -199,8 +201,26 @@ public class ChainExecutorServiceImpl implements ChainExecutorService {
         task.setClientId(item.getClientId());
         task.setPrinterName(item.getPrinterName());
 
-        // 模板
+        // 模板：任务创建时冻结版本。任务排队/离线期间模板被发布或修改，
+        // 这张单据仍按创建时的版本打印；新任务才会使用新发布的模板。
         task.setTemplateId(item.getTemplateId());
+        if (item.getTemplateId() != null) {
+            SysPrintTemplate template = templateMapper.selectById(item.getTemplateId());
+            if (template != null) {
+                task.setTemplateJson(template.getTemplateJson());
+                task.setTemplateVersion(template.getVersion());
+                try {
+                    task.setRenderedHtml(formatEngine.renderToHtml(
+                            template.getTemplateJson(),
+                            dataJson != null ? dataJson : "{}"
+                    ));
+                } catch (Exception e) {
+                    // 预渲染失败不阻断任务：客户端仍可用 templateJson + dataJson 本地渲染
+                    log.warn("打印任务预渲染失败，客户端将按模板快照本地渲染: taskCode={}, templateId={}",
+                            task.getTaskCode(), item.getTemplateId(), e);
+                }
+            }
+        }
 
         // 份数：随任务下发，客户端静默打印时使用
         int copies = request.getCopies() == null ? 1 : Math.max(1, Math.min(request.getCopies(), 99));

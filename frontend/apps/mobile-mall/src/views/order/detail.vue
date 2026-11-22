@@ -77,24 +77,26 @@ const fmtTime = (value?: string) => (value ? String(value).replace('T', ' ').sli
 
 // 后端 OrderDetailDTO 的收货字段是扁平的 consignee/phone/address（address 为字符串），
 // 这里统一归一化，避免模板里出现 undefined。
-const receiver = computed(() => {
-  const o = order.value as any
-  return o?.consignee || o?.address?.consignee || '—'
-})
-const receiverPhone = computed(() => {
-  const o = order.value as any
-  return o?.phone || o?.address?.phone || '—'
-})
-const receiverAddress = computed(() => {
-  const o = order.value as any
-  if (!o) return '—'
-  if (typeof o.address === 'string' && o.address) return o.address
-  return [o.address?.region, o.address?.address].filter(Boolean).join(' ') || '—'
-})
+const receiver = computed(() => order.value?.consignee || '—')
+const receiverPhone = computed(() => order.value?.phone || '—')
+const receiverAddress = computed(() => order.value?.address || '—')
+
+/** 商品金额：优先用明细小计求和（后端真实字段），缺失时回退订单实付/总额 */
 const productAmount = computed(() => {
-  const o = order.value as any
-  return o?.productAmount ?? o?.payAmount ?? o?.totalAmount ?? 0
+  const items = order.value?.items
+  if (Array.isArray(items) && items.length > 0) {
+    const sum = items.reduce((acc, it) => {
+      const sub = it.subtotal ?? Number(it.price ?? 0) * Number(it.quantity ?? 0)
+      return acc + Number(sub ?? 0)
+    }, 0)
+    if (Number.isFinite(sum)) return sum
+  }
+  return Number(order.value?.payAmount ?? order.value?.totalAmount ?? 0)
 })
+
+const totalAmount = computed(() =>
+  Number(order.value?.payAmount ?? order.value?.totalAmount ?? 0)
+)
 
 const errMessage = (err: any, fallback: string) =>
   err?.response?.data?.message || err?.response?.data?.msg || err?.message || fallback
@@ -307,8 +309,8 @@ const onPaymentPopupClosed = () => {
 
       <!-- 线下付款：支付单状态来自后端；财务确认前订单始终显示待付款 -->
       <CellGroup v-if="payment" inset title="付款信息">
-        <Cell title="付款方式" :value="payment?.guidance?.channelLabel || '线下转账 / 业务员代收'" />
-        <Cell title="应付金额" :value="`¥${payment?.amount ?? order.totalAmount ?? 0}`" value-class="amount-value" />
+        <Cell title="付款渠道" :value="payment?.guidance?.channelLabel || '—'" />
+        <Cell title="应付金额" :value="`¥${payment?.amount ?? totalAmount}`" value-class="amount-value" />
         <Cell title="支付单状态">
           <template #value>
             <Tag :color="payment?.status === 'CONFIRMED' ? '#07c160' : (payment?.status === 'CANCELLED' ? '#969799' : '#ff976a')">
@@ -321,8 +323,8 @@ const onPaymentPopupClosed = () => {
         <Cell v-if="payment?.confirmedAt" title="确认时间" :value="fmtTime(payment?.confirmedAt)" />
       </CellGroup>
       <CellGroup v-else-if="currentStatus === 'pending'" inset title="付款信息">
-        <Cell title="付款方式" value="线下转账 / 业务员代收" />
-        <Cell title="提示" value="点击「立即付款」生成付款指引" />
+        <Cell title="支付状态" value="尚未发起付款" />
+        <Cell title="提示" value="点击「立即付款」查看线下付款指引" />
       </CellGroup>
 
       <CellGroup v-if="tracking" inset title="物流信息">
@@ -350,38 +352,40 @@ const onPaymentPopupClosed = () => {
       
       <CellGroup inset title="商品信息">
         <div class="items-list">
-          <div 
+          <div
             v-for="item in order.items"
             :key="item.id"
             class="item-row"
           >
-            <Image 
-              :src="item.image" 
+            <Image
+              v-if="item.productImage"
+              :src="item.productImage"
               width="60"
               height="60"
               fit="cover"
             />
+            <div v-else class="item-image-empty">
+              <van-icon name="photo-o" size="20" color="#c8c9cc" />
+            </div>
             <div class="item-info">
-              <div class="item-name">{{ item.productName || item.name }}</div>
-              <div class="item-spec">{{ item.spec }}</div>
+              <div class="item-name">{{ item.productName || '—' }}</div>
               <div class="item-quantity">x{{ item.quantity }}</div>
             </div>
-            <div class="item-price">¥{{ item.price }}</div>
+            <div class="item-price">¥{{ Number(item.price ?? 0).toFixed(2) }}</div>
           </div>
         </div>
       </CellGroup>
-      
+
       <CellGroup inset title="订单信息">
-        <Cell title="订单编号" :value="order.orderNo" />
-        <Cell title="创建时间" :value="order.createTime" />
-        <Cell title="支付方式" :value="order.paymentMethod" />
-        <Cell title="订单备注" :value="order.remark || '无'" />
+        <Cell title="订单编号" :value="order.orderNo || '—'" />
+        <!-- 后端 OrderDetailDTO 的创建时间字段是 createdAt -->
+        <Cell title="创建时间" :value="fmtTime(order.createdAt)" />
       </CellGroup>
-      
+
       <CellGroup inset title="金额信息">
-        <Cell title="商品金额" :value="`¥${productAmount}`" />
-        <Cell title="运费" :value="(order.freight ?? 0) > 0 ? `¥${order.freight}` : '免运费'" />
-        <Cell title="订单总额" :value="`¥${order.totalAmount}`" value-class="amount-value" />
+        <Cell title="商品金额" :value="`¥${productAmount.toFixed(2)}`" />
+        <!-- 后端 DTO 没有运费字段，不展示"免运费"这类无来源文案 -->
+        <Cell title="订单总额" :value="`¥${totalAmount.toFixed(2)}`" value-class="amount-value" />
       </CellGroup>
       
       <div class="action-buttons">
@@ -428,7 +432,7 @@ const onPaymentPopupClosed = () => {
         <div class="pay-sheet-title">{{ payment?.guidance?.title || '线下付款' }}</div>
 
         <div class="pay-sheet-amount">
-          <span class="currency">¥</span>{{ payment?.amount ?? order?.totalAmount ?? 0 }}
+          <span class="currency">¥</span>{{ payment?.amount ?? totalAmount }}
         </div>
 
         <div class="pay-sheet-row">
@@ -436,8 +440,8 @@ const onPaymentPopupClosed = () => {
           <span class="value">{{ payment?.orderNo || order?.orderNo }}</span>
         </div>
         <div class="pay-sheet-row">
-          <span class="label">付款方式</span>
-          <span class="value">{{ payment?.guidance?.channelLabel || '线下转账 / 业务员代收' }}</span>
+          <span class="label">付款渠道</span>
+          <span class="value">{{ payment?.guidance?.channelLabel || '—' }}</span>
         </div>
         <div class="pay-sheet-row">
           <span class="label">支付单状态</span>
@@ -512,7 +516,18 @@ const onPaymentPopupClosed = () => {
     display: flex;
     align-items: center;
     padding: 8px 0;
-    
+
+    .item-image-empty {
+      width: 60px;
+      height: 60px;
+      border-radius: 4px;
+      background: #f0f1f3;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+
     .item-info {
       flex: 1;
       margin-left: 12px;

@@ -109,6 +109,9 @@ public class AiManifestService {
                 "参数按 operation 的 params 为准：pageNum/pageSize、current/size、page/size(0 基) 都可能出现");
         conventions.put("errors",
                 "401 重新登录；403 无权限转人工；404/409 按外部单号回查；5xx 记录 request_id 联系 ERP 管理员");
+        conventions.put("handoff",
+                "委托状态只由本系统维护（PENDING/PROCESSING/REPLIED/CLOSED）；pending 长轮询空队列返回空数组；"
+                        + "ack 拿租约，超时可被重新领取，调用方按 message_id 去重；回信成功后委托自动置为 REPLIED");
         conventions.put("do_not",
                 "不要传 tenant_id/X-Tenant-Id；不要本地模拟未开放能力；不要编造结果");
         out.put("conventions", conventions);
@@ -259,6 +262,20 @@ public class AiManifestService {
                         "keyword:string, partyType:int=3", null),
                 new Operation("handoff.create", "人工接管", "POST", "/api/feedback/submit", null, false, false, null,
                         "title, content?, type?, priority?, contactInfo?, module?"),
+
+                // 契约链路 B2（we-x 拉取委托）。委托状态只由本系统维护：
+                // PENDING / PROCESSING / REPLIED / CLOSED；领取拿租约，超时可被重新领取。
+                new Operation("handoff.pending", "客户委托", "GET", "/api/integration/v1/handoffs/pending",
+                        "integration:handoff:list", true, false,
+                        "wait:int? (0~25 长轮询秒), limit:int? (1~50)", null),
+                new Operation("handoff.ack", "客户委托", "POST", "/api/integration/v1/handoffs/{id}/ack",
+                        "integration:handoff:ack", false, true, null, "lease_seconds:int? (30~600)"),
+                new Operation("handoff.result", "客户委托", "POST", "/api/integration/v1/handoffs/{id}/result",
+                        "integration:handoff:ack", false, true, null, "status:REPLIED|CLOSED, note:string?"),
+                // 契约链路 C：回信由本系统对客发送；wex_reply_id 幂等，重复提交不重复发送
+                new Operation("reply.send", "客户委托", "POST", "/api/integration/v1/replies",
+                        "integration:reply:send", false, true, null,
+                        "wex_reply_id, content, decided_by, handoff_no?, conversation_id?, customer_id?, decided_at?"),
                 new Operation("handoff.list", "人工接管", "GET", "/api/feedback/list", "system:feedback:list", true, false,
                         "status?, type?, page:int?, pageSize:int?", null),
                 new Operation("handoff.get", "人工接管", "GET", "/api/feedback/{id}", "system:feedback:detail", true, false,

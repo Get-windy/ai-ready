@@ -28,6 +28,11 @@ export interface LoginPayload {
 export const useUserStore = defineStore('user', () => {
   const user = ref<User | null>(null)
   const token = ref<string>('')
+  /** 当前租户 ID：登录响应下发；打印任务等接口要求 tenantId 请求头 */
+  const tenantId = ref<string>('')
+  /** 多企业账号：登录返回的短期选择票据与候选企业 */
+  const pendingSelectToken = ref<string>('')
+  const pendingTenants = ref<any[]>([])
   const isLoggedIn = computed(() => !!token.value)
 
   const pendingApprovalCount = ref(0)
@@ -49,15 +54,46 @@ export const useUserStore = defineStore('user', () => {
     })
     const data = res?.data ?? {}
     if (data.needSelectTenant) {
-      throw new Error('该账号可访问多个企业，请在 PC 端选择企业后登录')
+      pendingSelectToken.value = String(data.selectToken || '')
+      pendingTenants.value = Array.isArray(data.tenants) ? data.tenants : []
+      throw new Error('NEED_SELECT_TENANT')
     }
     if (!data.token) {
       throw new Error(res?.message || '登录失败')
     }
     token.value = data.token
     localStorage.setItem('token', data.token)
+    if (data.tenantId != null) {
+      tenantId.value = String(data.tenantId)
+      localStorage.setItem('tenant_id', String(data.tenantId))
+    }
     await fetchUserInfo()
     return res
+  }
+
+  /** 多企业账号选择企业（selectToken 一次性消费） */
+  const selectTenant = async (selectedTenantId: string) => {
+    if (!pendingSelectToken.value) {
+      throw new Error('登录已超时，请重新登录')
+    }
+    const res: any = await api.auth.selectTenant({
+      selectToken: pendingSelectToken.value,
+      // 雪花租户 ID 用字符串承载，避免 JS 大整数精度丢失
+      tenantId: String(selectedTenantId)
+    })
+    const data = res?.data ?? {}
+    if (!data.token) {
+      throw new Error(res?.message || '选择企业失败')
+    }
+    token.value = data.token
+    localStorage.setItem('token', data.token)
+    if (data.tenantId != null) {
+      tenantId.value = String(data.tenantId)
+      localStorage.setItem('tenant_id', String(data.tenantId))
+    }
+    pendingSelectToken.value = ''
+    pendingTenants.value = []
+    await fetchUserInfo()
   }
 
   const logout = async () => {
@@ -75,7 +111,9 @@ export const useUserStore = defineStore('user', () => {
   const clearSession = () => {
     user.value = null
     token.value = ''
+    tenantId.value = ''
     localStorage.removeItem('token')
+    localStorage.removeItem('tenant_id')
   }
 
   /** 拉取当前用户信息（ProfileController:33 `GET /api/profile`） */
@@ -119,6 +157,7 @@ export const useUserStore = defineStore('user', () => {
     const savedToken = localStorage.getItem('token')
     if (!savedToken) return
     token.value = savedToken
+    tenantId.value = localStorage.getItem('tenant_id') || ''
     // 401 由响应拦截器统一清会话并跳登录；这里只兜住 Promise，避免未处理拒绝
     fetchUserInfo().catch(() => undefined)
     fetchDashboardData().catch(() => undefined)
@@ -127,11 +166,14 @@ export const useUserStore = defineStore('user', () => {
   return {
     user,
     token,
+    tenantId,
+    pendingTenants,
     isLoggedIn,
     pendingApprovalCount,
     todayOrderCount,
     customerCount,
     login,
+    selectTenant,
     logout,
     clearSession,
     fetchUserInfo,

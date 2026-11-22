@@ -121,4 +121,10 @@ public class Customer {
      * 此时任何「转订单」类动作都必须**拒绝**，而不是把 CRM 客户 ID 直接写进 ERP 单据。</p>
      */
     private Long mdPartnerId;
+
+    /** 成交来源：1 新客 / 2 公海回捞（用于租户考核复盘） */
+    private Integer acquisitionType;
+
+    /** 公海领取/回捞次数 */
+    private Integer reclaimCount;
 }

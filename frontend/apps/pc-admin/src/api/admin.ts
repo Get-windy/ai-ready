@@ -14,7 +14,7 @@ import { getToken } from '@/utils/tokenRefresher'
  *    故参照 ./erp/batch、./analytics expenseAnalyticsApi 的既定做法，原生 axios 自行解包
  *  - 少数端点返回裸 DTO（如 /import-templates/{id}/preview），同样需原生 axios 透传
  *
- * 注意：后端控制器读取 X-Tenant-Id 请求头，而全局拦截器约定的是 tenantId，两者都带上。
+ * 注意：后端唯一消费的租户头是 X-Tenant-Id（TenantHeaderInterceptor）。
  */
 
 // ── 通用 ────────────────────────────────────────────────
@@ -31,7 +31,6 @@ function adminHeaders(): Record<string, string> {
   const tenantId = localStorage.getItem('tenantId')
   if (tenantId) {
     headers['X-Tenant-Id'] = tenantId
-    headers.tenantId = tenantId
   }
   return headers
 }

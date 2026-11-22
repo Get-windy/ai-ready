@@ -112,7 +112,14 @@ start_api() {
     elif command -v systemctl &> /dev/null; then
         systemctl start ai-ready-api
     else
-        cd ${APP_HOME} && nohup java -jar ai-ready-api.jar > ${LOG_DIR}/api.log 2>&1 &
+        # 仓库构建产物名为 core-api-<revision>-exec.jar；为兼容旧部署保留 ai-ready-api.jar。
+        local jar
+        jar=$(ls -1 "${APP_HOME}"/*-exec.jar "${APP_HOME}"/ai-ready-api.jar 2>/dev/null | head -1)
+        if [ -z "$jar" ]; then
+            log_error "在 ${APP_HOME} 下找不到 *-exec.jar 或 ai-ready-api.jar"
+            return 1
+        fi
+        cd ${APP_HOME} && nohup java ${JAVA_OPTS:-} -jar "$jar" > ${LOG_DIR}/api.log 2>&1 &
         echo $! > ${PID_DIR}/api.pid
     fi
     

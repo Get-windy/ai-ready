@@ -72,13 +72,13 @@
                   v-permission="'print:printer-group:update'"
                   type="link"
                   size="small"
-                  @click="openEdit(record)"
+                  @click="onEdit(record)"
                 >
                   编辑
                 </a-button>
                 <a-popconfirm
                   title="确定删除该打印机组？链路中已绑定的步骤会回退到单机目标。"
-                  @confirm="remove(record)"
+                  @confirm="onRemove(record)"
                 >
                   <a-button
                     v-permission="'print:printer-group:delete'"
@@ -327,6 +327,15 @@ function openCreate() {
   addItem()
   modalOpen.value = true
   void fetchClients()
+}
+
+/** 表格 bodyCell 的 record 被推成泛型对象，这里收口一次类型断言 */
+function onEdit(record: Record<string, any>) {
+  openEdit(record as PrinterGroupVO)
+}
+
+function onRemove(record: Record<string, any>) {
+  return remove(record as PrinterGroupVO)
 }
 
 function openEdit(record: PrinterGroupVO) {

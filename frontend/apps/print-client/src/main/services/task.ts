@@ -143,13 +143,32 @@ class TaskService {
    * 接收服务端分发的任务（新格式）
    */
   public handleServerTask(serverTask: any): void {
+    // MQ 直接推实体时 templateJson/dataJson 是 JSON 字符串；轮询接口给的是对象。
+    // 两种都接：templateJson 有快照就本地渲染兜底，renderedHtml 存在时优先直接打印。
+    let templateJson = serverTask.templateJson
+    if (typeof templateJson === 'string') {
+      try {
+        templateJson = JSON.parse(templateJson)
+      } catch {
+        templateJson = undefined
+      }
+    }
+    let dataJson = serverTask.dataJson
+    if (typeof dataJson === 'string') {
+      try {
+        dataJson = JSON.parse(dataJson)
+      } catch {
+        dataJson = undefined
+      }
+    }
+
     const task: PrintTask = {
       id: serverTask.taskCode || `task-${Date.now()}`,
       taskId: serverTask.taskId,
       taskCode: serverTask.taskCode,
-      templateJson: serverTask.templateJson,
+      templateJson,
       renderedHtml: serverTask.renderedHtml,
-      dataJson: serverTask.dataJson,
+      dataJson,
       printerName: serverTask.printerName,
       copies: serverTask.copies || 1,
       status: 'pending',

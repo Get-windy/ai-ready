@@ -11,8 +11,12 @@ import cn.aiedge.erp.stock.mapper.StockAssembleMapper;
 import cn.aiedge.erp.stock.mapper.StockMapper;
 import cn.aiedge.erp.stock.service.impl.StockAssembleServiceImpl;
 import cn.dev33.satoken.stp.StpUtil;
+import com.baomidou.mybatisplus.core.MybatisConfiguration;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
+import com.baomidou.mybatisplus.core.metadata.TableInfoHelper;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
+import org.apache.ibatis.builder.MapperBuilderAssistant;
+import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -34,6 +38,13 @@ import static org.mockito.Mockito.*;
 @ExtendWith(MockitoExtension.class)
 @DisplayName("组装单服务测试")
 class StockAssembleServiceImplTest {
+
+    /** LambdaUpdateWrapper.set(StockAssemble::getStatus) 需要 MP 的 TableInfo 缓存。 */
+    @BeforeAll
+    static void initTableInfo() {
+        TableInfoHelper.initTableInfo(
+                new MapperBuilderAssistant(new MybatisConfiguration(), ""), StockAssemble.class);
+    }
 
     @Mock
     private StockAssembleMapper assembleMapper;
@@ -173,6 +184,8 @@ class StockAssembleServiceImplTest {
     void testApprove() {
         testAssemble.setStatus(1);
         when(assembleMapper.selectById(1L)).thenReturn(testAssemble);
+        // 条件更新（WHERE status=1）成功=受影响 1 行
+        when(assembleMapper.update(any(), any())).thenReturn(1);
         StockAssemble result = assembleService.approve(1L, 200L, null);
         assertEquals(2, result.getStatus());
     }
@@ -182,6 +195,7 @@ class StockAssembleServiceImplTest {
     void testReject() {
         testAssemble.setStatus(1);
         when(assembleMapper.selectById(1L)).thenReturn(testAssemble);
+        when(assembleMapper.update(any(), any())).thenReturn(1);
         StockAssemble result = assembleService.reject(1L, "BOM配置有误");
         assertEquals(4, result.getStatus());
     }

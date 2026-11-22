@@ -128,6 +128,12 @@ public class VehicleDTO {
     @Schema(description = "当前配送员姓名", accessMode = Schema.AccessMode.READ_ONLY)
     private String currentRiderName;
 
+    @Schema(description = "专属配送员ID（强关联：专人专车）")
+    private Long fixedRiderId;
+
+    @Schema(description = "专属配送员姓名")
+    private String fixedRiderName;
+
     @Schema(description = "当前里程(km)", accessMode = Schema.AccessMode.READ_ONLY)
     private Integer currentMileage;
 

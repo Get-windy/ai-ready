@@ -90,6 +90,12 @@ const routes: RouteRecordRaw[] = [
   //     PLATFORM_SUPPORT，**业务租户管理员必然 403**（实测确认）。故不是"接线"能解决的，
   //     属权限归属待定项：摘除页面，待 `log:` 族归属重新裁定后再恢复。
   {
+    path: '/notification',
+    name: 'Notification',
+    component: () => import('@/views/notification/index.vue'),
+    meta: { title: '消息通知', showTabBar: false }
+  },
+  {
     path: '/more',
     name: 'More',
     component: () => import('@/views/more/index.vue'),

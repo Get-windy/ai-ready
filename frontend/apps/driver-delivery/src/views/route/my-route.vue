@@ -10,7 +10,7 @@
  */
 import { ref, computed, onMounted } from 'vue'
 import { NavBar, Button, Tag, Empty, CellGroup, Cell, Popup, Field, showToast, showLoadingToast, closeToast, Dialog } from 'vant'
-import { request } from '@/utils/request'
+import { request, unwrap } from '@/utils/request'
 import { deliveryRouteApi, type DriverRoute, type RoutePoint } from '@/api/delivery-route'
 import { dmsApi } from '@/api/dms'
 
@@ -19,7 +19,7 @@ const riderName = ref<string>('')
 const loading = ref(false)
 const pendingRoutes = ref<DriverRoute[]>([])
 const activeRoute = ref<DriverRoute | null>(null)
-const etaMap = ref<Record<number, string>>({})
+const etaMap = ref<Record<string | number, string>>({})
 
 const POINT_STATUS: Record<string, { label: string; color: string }> = {
   PENDING: { label: '待配送', color: '#969799' },
@@ -52,7 +52,7 @@ function fmt(v?: string | null) {
 async function loadMe() {
   try {
     const res: any = await dmsApi.getMyRider()
-    const rider = res?.data || res
+    const rider = unwrap<any>(res)
     if (rider?.id) {
       riderId.value = String(rider.id)
       riderName.value = rider.realName || ''
@@ -74,19 +74,22 @@ async function loadAll() {
   showLoadingToast({ message: '加载中...', forbidClick: true })
   try {
     // 待出发（可开始）
-    const page: any = await request.get('/delivery/route/page', {
+    // ⚠️ request 返回的是信封 `{ code, data }`，业务分页在 `data` 里；
+    //    直接读 `page.records` 恒为空，导致「待出发路线」永远不显示。
+    const res: any = await request.get('/delivery/route/page', {
       pageNum: 1,
       pageSize: 20,
       deliveryPersonId: riderId.value,
       status: 'PLANNING,READY',
     })
-    pendingRoutes.value = page?.records || []
+    const page: any = unwrap(res) || {}
+    pendingRoutes.value = (page.records || []) as DriverRoute[]
     // 进行中
     const active: any = await deliveryRouteApi.active(riderId.value)
-    const route = active?.data ?? active
+    const route = unwrap<any>(active)
     if (route && route.id) {
       const detail: any = await deliveryRouteApi.detail(route.id)
-      activeRoute.value = (detail?.data ?? detail) as DriverRoute
+      activeRoute.value = unwrap<DriverRoute>(detail)
     } else {
       activeRoute.value = null
       etaMap.value = {}
@@ -191,7 +194,8 @@ async function handlePlan() {
   if (!activeRoute.value) return
   try {
     const res: any = await deliveryRouteApi.planOrder(activeRoute.value.id)
-    showToast(res?.data?.message || res?.message || '已重新规划')
+    const data: any = unwrap(res)
+    showToast(data?.message || res?.message || '已重新规划')
     loadAll()
   } catch (e: any) {
     showToast(e?.response?.data?.message || '规划失败（请确认点位已维护坐标）')
@@ -202,8 +206,8 @@ async function handleEta() {
   if (!activeRoute.value) return
   try {
     const res: any = await deliveryRouteApi.eta(activeRoute.value.id)
-    const data = res?.data ?? res
-    const map: Record<number, string> = {}
+    const data: any = unwrap(res)
+    const map: Record<string | number, string> = {}
     ;(data?.points || []).forEach((it: any) => { if (it.etaTime) map[it.pointId] = it.etaTime })
     etaMap.value = map
     if (data?.message) {

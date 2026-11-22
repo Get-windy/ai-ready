@@ -131,14 +131,14 @@
 </template>
 
 <script setup lang="ts">
-import { ref, computed, onMounted } from 'vue'
+import { ref, computed, onActivated } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { showToast } from 'vant'
 import { api, unwrap } from '@/api'
 
 const route = useRoute()
 const router = useRouter()
-const id = String(route.params.id ?? '')
+const id = computed(() => String(route.params.id ?? ''))
 
 const STAGE_TEXT: Record<number, string> = {
   1: '初步接触',
@@ -184,10 +184,10 @@ const canAdvance = computed(
 )
 
 const load = async () => {
-  if (!id) return
+  if (!id.value) return
   loading.value = true
   try {
-    const res = await api.opportunity.detail(id)
+    const res = await api.opportunity.detail(id.value)
     detail.value = unwrap(res) || null
   } catch (e: any) {
     detail.value = null
@@ -208,7 +208,7 @@ const doAdvance = async () => {
   if (acting.value) return
   acting.value = true
   try {
-    await api.opportunity.advance(id)
+    await api.opportunity.advance(id.value)
     showToast('阶段已推进')
     await load()
   } catch (e: any) {
@@ -237,7 +237,7 @@ const onSelectStage = async (action: any) => {
   }
   acting.value = true
   try {
-    await api.opportunity.changeStage(id, String(stage))
+    await api.opportunity.changeStage(id.value, String(stage))
     showToast('阶段已更新')
     await load()
   } catch (e: any) {
@@ -265,7 +265,7 @@ const beforeWinClose = async (action: string) => {
     return false
   }
   try {
-    await api.opportunity.win(id, amount)
+    await api.opportunity.win(id.value, amount)
     showToast('赢单成功')
     await load()
     return true
@@ -292,7 +292,7 @@ const beforeLoseClose = async (action: string) => {
     return false
   }
   try {
-    await api.opportunity.lose(id, reason)
+    await api.opportunity.lose(id.value, reason)
     showToast('已标记输单')
     await load()
     return true
@@ -302,7 +302,8 @@ const beforeLoseClose = async (action: string) => {
   }
 }
 
-onMounted(load)
+// keep-alive 下二次进入 onMounted 不会执行，用 onActivated 保证每次进入/切换商机都刷新
+onActivated(load)
 </script>
 
 <style scoped lang="scss">

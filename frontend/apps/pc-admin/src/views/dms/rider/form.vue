@@ -70,12 +70,38 @@
                 label="姓名"
                 name="realName"
               >
+                <!-- 企业员工：姓名框本身就是职员搜索下拉；外部运力仍手输姓名 -->
+                <a-select
+                  v-if="form.riderType === 1 && (isEdit ? !!form.employeeId : true)"
+                  v-model:value="form.employeeId"
+                  placeholder="输入姓名/工号搜索职员"
+                  size="small"
+                  show-search
+                  :filter-option="false"
+                  :options="employeeOptions"
+                  :loading="employeeLoading"
+                  allow-clear
+                  @search="searchEmployees"
+                  @change="onEmployeeChange"
+                  @focus="() => !employeeOptions.length && searchEmployees('')"
+                >
+                  <template #notFoundContent>
+                    <div class="employee-empty">
+                      <span>未找到职员</span>
+                      <a @click="goCreateEmployee">去职员管理新建</a>
+                    </div>
+                  </template>
+                </a-select>
                 <a-input
+                  v-else
                   v-model:value="form.realName"
                   placeholder="请输入配送员姓名"
                   size="small"
                   allow-clear
                 />
+                <div v-if="form.riderType === 1" class="form-tip">
+                  从职员档案选择；补充的手机/身份证/部门/入职日期会同步回员工档案。
+                </div>
               </a-form-item>
             </a-col>
           </a-row>
@@ -150,7 +176,14 @@
                     option-filter-prop="label"
                     :options="userOptions"
                     allow-clear
-                  />
+                  >
+                    <template #notFoundContent>
+                      <div class="employee-empty">
+                        <span>未找到可关联账号</span>
+                        <a @click="goCreateUser">去用户管理新建</a>
+                      </div>
+                    </template>
+                  </a-select>
                 </a-form-item>
               </a-col>
               <a-col :span="12">
@@ -466,6 +499,7 @@ import {
 import { channelApi } from '@/api/dms/channel'
 import { userApi } from '@/api/user'
 import { departmentApi } from '@/api/department'
+import { hrEmployeeApi } from '@/api/hr'
 
 defineOptions({ name: 'DmsRiderForm' })
 
@@ -490,6 +524,7 @@ const form = ref<Record<string, any>>({
   status: 0,
   avatarUrl: '',
   userId: undefined,
+  employeeId: undefined,
   deptName: undefined,
   entryDate: undefined,
   channelId: undefined,
@@ -514,6 +549,64 @@ const form = ref<Record<string, any>>({
 const userOptions = ref<{ label: string; value: string | number }[]>([])
 const deptOptions = ref<{ label: string; value: string }[]>([])
 const deptIdMap = ref<Record<string, number>>({})
+/** 企业员工选择：来自 HR 员工档案，选中后回填人员信息并建立 employeeId 关联 */
+// 雪花 ID 必须用字符串承载：Number(2111045501859131392) 会丢精度，后端查不到员工
+const employeeOptions = ref<{ label: string; value: string }[]>([])
+const employeeLoading = ref(false)
+const employeeCache = new Map<string, any>()
+
+async function searchEmployees(keyword = '') {
+  employeeLoading.value = true
+  try {
+    const res: any = await hrEmployeeApi.page({
+      pageNum: 1,
+      pageSize: 50,
+      keyword: keyword || undefined,
+      status: 1,
+    })
+    const rows = res?.records || res?.data?.records || []
+    employeeCache.clear()
+    rows.forEach((e: any) => employeeCache.set(String(e.id), e))
+    employeeOptions.value = rows.map((e: any) => ({
+      label: `${e.employeeName || e.employee_name || ''}${e.employeeNo ? `（${e.employeeNo}）` : ''}`,
+      value: String(e.id),
+    }))
+  } catch (error: any) {
+    if (error?.response?.status === 403) {
+      message.warning('当前账号没有员工查看权限，请授予 hr:employee:list')
+    }
+    employeeOptions.value = []
+  } finally {
+    employeeLoading.value = false
+  }
+}
+
+/** 选中员工：带出姓名/电话/部门/系统账号；配送员表单的补充信息由后端回写员工档案 */
+/** 员工下拉无匹配时跳转职员管理新建，返回后重新搜索即可 */
+function goCreateEmployee() {
+  router.push({ path: '/md/staff-dept', query: { tab: 'staff', create: '1' } })
+}
+
+/** 系统账号下拉无匹配时跳转用户管理新建 */
+function goCreateUser() {
+  router.push({ path: '/system/user', query: { create: '1' } })
+}
+
+function onEmployeeChange(value: any) {
+  const emp = employeeCache.get(String(value))
+  if (!emp) return
+  form.value.employeeId = String(value)
+  form.value.realName = emp.employeeName || emp.employee_name || form.value.realName
+  form.value.phone = emp.phone || form.value.phone
+  if (emp.userId != null) {
+    form.value.userId = String(emp.userId)
+  }
+  if (emp.deptId != null) {
+    form.value.deptId = emp.deptId
+    const hit = Object.entries(deptIdMap.value).find(([, id]) => Number(id) === Number(emp.deptId))
+    if (hit) form.value.deptName = hit[0]
+  }
+}
 const channelOptions = ref<{ label: string; value: number }[]>([])
 
 const settleOptions = [
@@ -634,11 +727,14 @@ async function handleSave() {
     const payload: Record<string, any> = { ...form.value }
     if (payload.riderType !== 1) {
       payload.userId = null
+      payload.employeeId = null
       payload.deptName = null
       payload.deptId = null
       payload.entryDate = null
     } else {
-      payload.deptId = payload.deptName ? deptIdMap.value[payload.deptName] : null
+      // 员工选择器已带出 deptId；不要因部门名未命中部门下拉而把它清空
+      payload.deptId = payload.deptId
+        ?? (payload.deptName ? deptIdMap.value[payload.deptName] : null)
     }
     if (payload.riderType !== 3) {
       payload.channelId = null
@@ -693,6 +789,7 @@ onMounted(async () => {
           status: detail.status,
           avatarUrl: detail.avatarUrl,
           userId: detail.userId != null ? String(detail.userId) : undefined,
+          employeeId: detail.employeeId != null ? String(detail.employeeId) : undefined,
           deptName: detail.deptName,
           entryDate: detail.entryDate,
           channelId: detail.channelId,
@@ -712,6 +809,17 @@ onMounted(async () => {
           remark: detail.remark,
           verifyStatus: detail.verifyStatus,
         })
+        if (detail.employeeId != null) {
+          const empId = String(detail.employeeId)
+          employeeCache.set(empId, {
+            id: empId,
+            employeeName: detail.realName,
+            phone: detail.phone,
+            deptId: detail.deptId,
+            userId: detail.userId,
+          })
+          employeeOptions.value = [{ label: detail.realName || '当前员工', value: empId }]
+        }
       }
     } catch (error: any) {
       message.error(error?.response?.data?.message || '加载详情失败')

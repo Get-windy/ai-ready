@@ -38,13 +38,18 @@ public class PdaPutawayController {
         return Result.ok(page.getRecords());
     }
 
-    @Operation(summary = "获取上架任务详情")
+    @Operation(summary = "获取上架任务详情（含明细）")
     @SaCheckPermission("wms:putaway:detail")
     @GetMapping("/{id}")
-    public Result<WmsPutawayTask> detail(@PathVariable @NotNull Long id) {
+    public Result<Map<String, Object>> detail(@PathVariable @NotNull Long id) {
         WmsPutawayTask task = putawayService.getTaskById(id);
         if (task == null) return Result.fail("上架任务不存在");
-        return Result.ok(task);
+        List<Map<String, Object>> items = PdaItemViews.putaway(putawayService.listByTaskId(id));
+        Map<String, Object> data = new java.util.LinkedHashMap<>();
+        data.put("task", task);
+        data.put("items", items);
+        data.put("details", items);
+        return Result.ok(data);
     }
 
     @Operation(summary = "扫描商品条码")
@@ -52,9 +57,30 @@ public class PdaPutawayController {
     @PostMapping("/{id}/scan")
     public Result<Map<String, Object>> scan(@PathVariable @NotNull Long id,
                                             @RequestBody Map<String, Object> body) {
-        String barcode = (String) body.get("barcode");
-        log.info("PDA扫码上架: taskId={}, barcode={}", id, barcode);
-        return Result.ok(Map.of("barcode", barcode, "scanned", true, "taskId", id));
+        String barcode = body.get("barcode") == null ? null : body.get("barcode").toString().trim();
+        if (barcode == null || barcode.isEmpty()) {
+            return Result.fail("条码不能为空");
+        }
+        WmsPutawayTask task = putawayService.getTaskById(id);
+        if (task == null) return Result.fail("上架任务不存在");
+        cn.aiedge.wms.entity.WmsPutawayDetail matched = putawayService.listByTaskId(id).stream()
+                .filter(d -> barcode.equals(d.getProductCode()) || barcode.equals(d.getBatchNo()))
+                .findFirst()
+                .orElse(null);
+        Map<String, Object> result = new java.util.LinkedHashMap<>();
+        result.put("barcode", barcode);
+        result.put("taskId", id);
+        result.put("scanned", matched != null);
+        if (matched == null) {
+            result.put("message", "该商品不在本上架任务中");
+        } else {
+            result.put("detailId", matched.getId());
+            result.put("productName", matched.getProductName());
+            result.put("quantity", matched.getQuantity());
+            result.put("toLocationCode", matched.getToLocationCode());
+        }
+        log.info("PDA扫码上架: taskId={}, barcode={}, matched={}", id, barcode, matched != null);
+        return Result.ok(result);
     }
 
     @Operation(summary = "确认上架完成")

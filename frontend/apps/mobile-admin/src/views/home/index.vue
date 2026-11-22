@@ -22,7 +22,7 @@
             :key="action.name"
             :icon="action.icon"
             :text="action.text"
-            :badge="action.badge"
+            :badge="action.name === 'approval' ? (notificationCount || '') : action.badge"
             @click="handleQuickAction(action)"
           />
         </van-grid>
@@ -34,9 +34,14 @@
               <div class="stat-card">
                 <div class="stat-value">{{ item.value }}</div>
                 <div class="stat-label">{{ item.label }}</div>
-                <div class="stat-trend" :class="item.trend > 0 ? 'up' : 'down'">
+                <!-- 只有拿到真实趋势才渲染；trend 为 null（无数据/后端 NO_TREND）时整块隐藏 -->
+                <div
+                  v-if="item.trend !== null"
+                  class="stat-trend"
+                  :class="item.trend > 0 ? 'up' : 'down'"
+                >
                   <van-icon :name="item.trend > 0 ? 'arrow-up' : 'arrow-down'" />
-                  {{ Math.abs(item.trend) }}%
+                  {{ Math.abs(item.trend ?? 0) }}%
                 </div>
               </div>
             </van-grid-item>
@@ -128,23 +133,35 @@ const pendingFinished = ref(false)
 const salesChartRef = ref<HTMLElement>()
 
 const quickActions = reactive([
-  { name: 'approval', icon: 'todo-list-o', text: '审批', badge: 3 },
+  { name: 'approval', icon: 'todo-list-o', text: '审批', badge: '' },
   { name: 'customer', icon: 'friends-o', text: '客户', badge: '' },
   { name: 'order', icon: 'orders-o', text: '订单', badge: '' },
-  { name: 'report', icon: 'chart-trending-o', text: '报表', badge: '' },
-  { name: 'scan', icon: 'scan', text: '扫码', badge: '' },
-  { name: 'expense', icon: 'balance-list-o', text: '报销', badge: '' },
-  { name: 'leave', icon: 'clock-o', text: '请假', badge: '' },
+  { name: 'dashboard', icon: 'chart-trending-o', text: '看板', badge: '' },
+  { name: 'notification', icon: 'bell', text: '消息', badge: '' },
+  { name: 'users', icon: 'manager-o', text: '用户', badge: '' },
   { name: 'more', icon: 'apps-o', text: '更多', badge: '' }
 ])
 
-/** 四项均对应 DashboardController:41 `GET /api/dashboard/stats` 的真实字段，不再使用后端不存在的「今日订单数/新增客户」 */
-const dashboardData = ref([
-  { label: '今日销售额', value: '--', trend: 0 },
-  { label: '今日采购额', value: '--', trend: 0 },
-  { label: '待审批', value: '--', trend: 0 },
-  { label: '库存预警', value: '--', trend: 0 }
+/**
+ * 四项均对应 DashboardController:41 `GET /api/dashboard/stats` 的真实字段，不再使用后端不存在的「今日订单数/新增客户」。
+ * trend 为 null 表示「没有可展示的环比」—— 模板据此整块隐藏箭头与百分比。
+ */
+const dashboardData = ref<Array<{ label: string; value: string; trend: number | null }>>([
+  { label: '今日销售额', value: '--', trend: null },
+  { label: '今日采购额', value: '--', trend: null },
+  { label: '待审批', value: '--', trend: null },
+  { label: '库存预警', value: '--', trend: null }
 ])
+
+/**
+ * 取真实趋势值：后端 `metric()` 用 0 表示「昨日为 0，无法计算环比」
+ * （DashboardController.NO_TREND），不是「增长 0%」，因此归一化为 null 隐藏。
+ */
+const trendOf = (v: any): number | null => {
+  if (v === undefined || v === null || v === '') return null
+  const n = Number(v)
+  return Number.isFinite(n) && n !== 0 ? n : null
+}
 
 const pendingList = ref<any[]>([])
 const recentOrders = ref<any[]>([])
@@ -168,8 +185,9 @@ const loadDashboardData = async () => {
     const d = res?.data ?? {}
     const money = (v: any) => (v === undefined || v === null ? '--' : `¥${Number(v).toLocaleString()}`)
     dashboardData.value[0].value = money(d.todaySales?.value)
-    dashboardData.value[0].trend = Number(d.todaySales?.trend ?? 0) || 0
+    dashboardData.value[0].trend = trendOf(d.todaySales?.trend)
     dashboardData.value[1].value = money(d.todayPurchase?.value)
+    dashboardData.value[1].trend = trendOf(d.todayPurchase?.trend)
     dashboardData.value[2].value = d.pendingApprovals !== undefined ? String(d.pendingApprovals.value ?? 0) : '--'
     dashboardData.value[3].value = d.stockAlerts !== undefined ? String(d.stockAlerts.value ?? 0) : '--'
   } catch { /* 加载失败保留占位符，不回落假数据 */ }
@@ -287,10 +305,15 @@ const handleQuickAction = (action: any) => {
     case 'order':
       router.push('/order')
       break
-    // 2026-10-02 T5/D6：report / scan / expense / leave 四个入口对应页面**后端无支撑**
-    // （纯本地假数据），已随路由一并摘除 ⇒ 这里不再保留跳转分支；
-    // 若日后补了后端能力，再按「接线」而不是「恢复假页面」的方式加回。
-
+    case 'dashboard':
+      router.push('/dashboard')
+      break
+    case 'notification':
+      router.push('/notification')
+      break
+    case 'users':
+      router.push('/user')
+      break
     case 'more':
       router.push('/more')
       break
@@ -321,9 +344,8 @@ const getOrderStatusType = (status: string): TagType => {
   return types[status] || 'default'
 }
 
-// 通知中心页已在 T5/D6 摘除（后端无 /api/notifications/**）：角标是真实待办数
-// （`/workflow/pending/count`），点击改去承载这些待办的「审批中心」，不再指向已删路由
-const goNotification = () => router.push('/approval')
+// 铃铛进入真实站内消息（NotificationController），角标仍用待办数
+const goNotification = () => router.push('/notification')
 const goApproval = () => router.push('/approval')
 const goApprovalDetail = (item: any) => router.push(`/approval/${item.id}`)
 const goOrder = () => router.push('/order')

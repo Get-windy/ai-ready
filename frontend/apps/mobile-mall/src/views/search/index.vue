@@ -2,7 +2,8 @@
 import { ref, onMounted, computed } from 'vue'
 import { useRouter, useRoute } from 'vue-router'
 import { Search, List, PullRefresh, Empty, Tag, showLoadingToast, closeToast } from 'vant'
-import { api, type ProductItem } from '@/api'
+import { api } from '@/api'
+import { mapProduct, pageRecords } from '@/utils/product'
 import ProductCard from '@/components/product/ProductCard.vue'
 
 const router = useRouter()
@@ -10,16 +11,12 @@ const route = useRoute()
 
 const keyword = computed(() => route.query.keyword as string || '')
 const searchValue = ref('')
-const products = ref<ProductItem[]>([])
+const products = ref<any[]>([])
 const loading = ref(false)
 const refreshing = ref(false)
 const finished = ref(false)
 const page = ref(1)
 const pageSize = 20
-
-const hotKeywords = ref([
-  '手机', '电脑', '耳机', '键盘', '显示器', '充电器', '数据线', '鼠标'
-])
 
 const historyKeywords = ref<string[]>([])
 
@@ -69,10 +66,10 @@ const searchProducts = async () => {
       size: pageSize
     })
 
-    // 后端返回 PageResult({ records, total })，不是 { list } —— 原先取 res.data?.list 恒空
-    const payload = res?.data ?? res
-    const newProducts: any[] = payload?.records ?? []
-    
+    // 后端返回 PageResult({ records, total })，且字段为 productName/salePrice/imageUrl，
+    // 统一映射成商品卡口径（卡片读 name/price/image）。
+    const newProducts = pageRecords(res).map(mapProduct)
+
     if (page.value === 1) {
       products.value = newProducts
       saveHistoryKeyword(searchValue.value)
@@ -135,24 +132,6 @@ const handleProductClick = (product: any) => {
     </div>
     
     <div v-if="!searchValue && products.length === 0" class="search-suggest">
-      <div class="suggest-section">
-        <div class="section-header">
-          <span class="section-title">热门搜索</span>
-        </div>
-        <div class="keyword-list">
-          <Tag 
-            v-for="kw in hotKeywords"
-            :key="kw"
-            type="primary"
-            plain
-            size="medium"
-            @click="handleKeywordClick(kw)"
-          >
-            {{ kw }}
-          </Tag>
-        </div>
-      </div>
-      
       <div v-if="historyKeywords.length > 0" class="suggest-section">
         <div class="section-header">
           <span class="section-title">搜索历史</span>

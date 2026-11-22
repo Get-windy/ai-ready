@@ -1,57 +1,36 @@
 <script setup lang="ts">
-import { ref, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
-import { NavBar, Cell, CellGroup, Button, Field, Dialog, showToast } from 'vant'
+import { NavBar, Cell, CellGroup, Button, Dialog } from 'vant'
 import { useUserStore } from '@/stores/user'
+import { api } from '@/api'
 
 const router = useRouter()
 const userStore = useUserStore()
 
+/** 只保留有真实落地页的入口；/user/history、/user/statistics、/user/settings 均未注册，已移除 */
 const menuItems = [
-  { icon: 'clock-o', title: '作业历史', path: '/user/history' },
-  { icon: 'chart-trending-o', title: '作业统计', path: '/user/statistics' },
-  { icon: 'setting-o', title: '设置', path: '/user/settings' },
+  { icon: 'apps-o', title: '库存查询', path: '/inventory' },
+  { icon: 'label-o', title: '批次管理', path: '/batch' },
   { icon: 'question-o', title: '帮助中心' }
 ]
-
-const stats = ref({
-  todayTasks: 0,
-  todayCompleted: 0,
-  totalTasks: 0,
-  totalCompleted: 0
-})
-
-// 编辑资料弹窗状态
-const showProfileEdit = ref(false)
-const profileForm = ref({
-  nickname: '',
-  phone: ''
-})
-
-onMounted(async () => {
-  if (!userStore.isLoggedIn) {
-    userStore.init()
-  }
-
-  stats.value = {
-    todayTasks: 12,
-    todayCompleted: 10,
-    totalTasks: 480,
-    totalCompleted: 450
-  }
-})
 
 const handleLogout = () => {
   Dialog.confirm({
     title: '提示',
     message: '确定要退出登录吗？'
-  }).then(() => {
+  }).then(async () => {
+    try {
+      // 通知后端注销会话；失败也要清掉本地 token
+      await api.auth.logout()
+    } catch (err) {
+      console.warn('[退出登录] 后端注销失败，仍清除本地会话', err)
+    }
     userStore.logout()
     router.replace('/login')
   }).catch(() => {})
 }
 
-const handleMenuClick = (item: any) => {
+const handleMenuClick = (item: { path?: string }) => {
   if (item.path) {
     router.push(item.path)
   } else {
@@ -61,29 +40,6 @@ const handleMenuClick = (item: any) => {
       confirmButtonText: '我知道了'
     })
   }
-}
-
-// 打开编辑资料弹窗
-const openProfileEdit = () => {
-  profileForm.value = {
-    nickname: userStore.user?.nickname || '',
-    phone: userStore.user?.phone || ''
-  }
-  showProfileEdit.value = true
-}
-
-// 保存资料
-const saveProfile = () => {
-  if (!profileForm.value.nickname.trim()) {
-    showToast('昵称不能为空')
-    return
-  }
-  if (userStore.user) {
-    userStore.user.nickname = profileForm.value.nickname.trim()
-    userStore.user.phone = profileForm.value.phone.trim()
-  }
-  showToast('保存成功')
-  showProfileEdit.value = false
 }
 </script>
 
@@ -96,17 +52,10 @@ const saveProfile = () => {
         <div class="avatar">{{ userStore.user?.nickname?.charAt(0) || 'W' }}</div>
         <div class="user-detail">
           <div class="user-name">{{ userStore.user?.nickname || '仓库员' }}</div>
-          <div class="user-level">
-            <span class="level-tag">高级仓库员</span>
+          <div class="user-level" v-if="userStore.user?.phone">
+            <span class="level-tag">{{ userStore.user.phone }}</span>
           </div>
         </div>
-        <Button
-          size="small"
-          plain
-          @click="openProfileEdit"
-        >
-          编辑
-        </Button>
       </div>
 
       <div v-else class="login-prompt">
@@ -122,34 +71,6 @@ const saveProfile = () => {
         >
           立即登录
         </Button>
-      </div>
-    </div>
-
-    <div class="stats-card">
-      <div class="stats-header">今日作业</div>
-      <div class="stats-row">
-        <div class="stat-item">
-          <div class="stat-value">{{ stats.todayTasks }}</div>
-          <div class="stat-label">任务数</div>
-        </div>
-        <div class="stat-item">
-          <div class="stat-value success">{{ stats.todayCompleted }}</div>
-          <div class="stat-label">已完成</div>
-        </div>
-      </div>
-
-      <div class="stats-divider"></div>
-
-      <div class="stats-header">累计数据</div>
-      <div class="stats-row">
-        <div class="stat-item">
-          <div class="stat-value">{{ stats.totalTasks }}</div>
-          <div class="stat-label">总任务</div>
-        </div>
-        <div class="stat-item">
-          <div class="stat-value success">{{ stats.totalCompleted }}</div>
-          <div class="stat-label">已完成</div>
-        </div>
       </div>
     </div>
 
@@ -174,30 +95,6 @@ const saveProfile = () => {
         退出登录
       </Button>
     </div>
-
-    <!-- 编辑资料弹窗 -->
-    <Dialog
-      v-model:show="showProfileEdit"
-      title="编辑资料"
-      show-cancel-button
-      @confirm="saveProfile"
-    >
-      <div class="edit-form">
-        <Field
-          v-model:value="profileForm.nickname"
-          label="昵称"
-          placeholder="请输入昵称"
-          maxlength="20"
-        />
-        <Field
-          v-model:value="profileForm.phone"
-          label="手机号"
-          placeholder="请输入手机号"
-          type="tel"
-          maxlength="11"
-        />
-      </div>
-    </Dialog>
   </div>
 </template>
 

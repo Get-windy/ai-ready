@@ -5,6 +5,7 @@
  */
 import axios from 'axios'
 import type { AxiosInstance } from 'axios'
+import { showToast } from 'vant'
 import { useUserStore } from '@/stores/user'
 import type { PdaTaskItem, ReceiptTask, CheckTask, InventoryRecord } from '@/types'
 
@@ -14,6 +15,15 @@ import type { PdaTaskItem, ReceiptTask, CheckTask, InventoryRecord } from '@/typ
  * <p>仓储 PDA 接口在 `/api/v1/warehouse/**`；ERP 侧接口（如批次）在 `/api/erp/**`，
  * 两者都必须带 Sa-Token，不允许页面里裸 fetch。</p>
  */
+/** 403 全局提示节流：3 秒内只弹一次，避免并发请求刷屏 */
+let lastForbiddenAt = 0
+function notifyForbidden(message = '无权限执行该操作') {
+  const now = Date.now()
+  if (now - lastForbiddenAt < 3000) return
+  lastForbiddenAt = now
+  showToast(message)
+}
+
 function createClient(baseURL: string): AxiosInstance {
   const client = axios.create({ baseURL, timeout: 10000 })
   client.interceptors.request.use(
@@ -29,21 +39,39 @@ function createClient(baseURL: string): AxiosInstance {
   client.interceptors.response.use(
     (response) => {
       const body: any = response.data
-      // 后端统一返回 Result<T> = { code, message, data }。
+      // 后端统一返回 Result<T> = { code: number, message, data }。
       // 页面普遍按「载荷即数组/对象」使用（res.map / tasks.filter），
-      // 因此在这里解包；没有信封的接口（极少数）原样返回，避免再写一层 .data。
+      // 因此成功时在这里解包。
+      // 注意 ERP 批次接口用的是 BatchApiResponse：code 为字符串
+      // "SUCCESS"/"CREATED"/"ERROR"，这里一并识别，避免把信封原样当载荷。
+      const isNumericEnvelope = typeof body?.code === 'number'
+      const isStringEnvelope =
+        typeof body?.code === 'string' &&
+        ['SUCCESS', 'CREATED', 'ERROR'].includes(body.code)
+
       if (
         body &&
         typeof body === 'object' &&
         !Array.isArray(body) &&
-        'code' in body &&
-        'data' in body
+        (isNumericEnvelope || isStringEnvelope) &&
+        ('data' in body || 'message' in body)
       ) {
-        return body.data
+        const ok = isNumericEnvelope
+          ? body.code === 200
+          : body.code === 'SUCCESS' || body.code === 'CREATED'
+        if (!ok) {
+          const message = body.message || '请求失败'
+          if (body.code === 403) notifyForbidden(message)
+          return Promise.reject(new Error(message))
+        }
+        return 'data' in body ? body.data : body
       }
       return body
     },
     (error) => {
+      if (error.response?.status === 403) {
+        notifyForbidden(error.response?.data?.message || '无权限执行该操作')
+      }
       if (error.response?.status === 401) {
         const userStore = useUserStore()
         userStore.logout()
@@ -126,8 +154,9 @@ export const api = {
   ship: {
     getList: () => request.get<any, any[]>('/ship'),
     getDetail: (id: number) => request.get<any, Record<string, any>>(`/ship/${id}`),
-    scan: (id: number, barcode: string) =>
-      request.post(`/ship/${id}/scan`, { barcode }),
+    start: (id: number) => request.put(`/ship/${id}/start`),
+    scan: (id: number, barcode: string, quantity?: number) =>
+      request.post(`/ship/${id}/scan`, { barcode, quantity }),
     confirm: (id: number) =>
       request.put(`/ship/${id}/confirm`),
   },
@@ -191,13 +220,12 @@ export const api = {
       erpRequest.patch('/erp/batch-sn/batches/status', batchIds, { params: { newStatus } }),
   },
 
-  /**
-   * 库位查询（待后端实现）
-   * 临时后端映射: 使用 inventory 接口查询
-   */
+  /** PdaLocationController — 库位查询（按仓库/关键字） */
   location: {
-    getList: (params?: any) => request.get('/inventory/query', { params }),
-    getProducts: (code: string) => request.get('/inventory/query', { params: { locationCode: code } }),
+    getList: (params?: { warehouseId?: number; keyword?: string }) =>
+      request.get<any, any[]>('/location/list', { params }),
+    /** 某库位下的库存商品（移库选商品用） */
+    getProducts: (code: string) => request.get<any, any[]>('/inventory/query', { params: { locationCode: code } }),
   },
 }
 

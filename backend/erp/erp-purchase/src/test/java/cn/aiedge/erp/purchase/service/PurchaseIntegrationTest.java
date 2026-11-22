@@ -8,6 +8,10 @@ import cn.aiedge.erp.purchase.dto.*;
 
 import cn.dev33.satoken.stp.StpUtil;
 import cn.aiedge.common.exception.BusinessException;
+import com.baomidou.mybatisplus.core.MybatisConfiguration;
+import com.baomidou.mybatisplus.core.metadata.TableInfoHelper;
+import org.apache.ibatis.builder.MapperBuilderAssistant;
+import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -36,6 +40,13 @@ import static org.mockito.Mockito.*;
 @ExtendWith(MockitoExtension.class)
 @DisplayName("采购流程端到端集成测试")
 class PurchaseIntegrationTest {
+
+    /** LambdaUpdateWrapper.set(PurchaseOrder::getStatus) 需要 MP 的 TableInfo 缓存。 */
+    @BeforeAll
+    static void initTableInfo() {
+        TableInfoHelper.initTableInfo(
+                new MapperBuilderAssistant(new MybatisConfiguration(), ""), PurchaseOrder.class);
+    }
 
     @Mock
     private PurchaseInquiryMapper inquiryMapper;
@@ -76,6 +87,14 @@ class PurchaseIntegrationTest {
     @Mock
     private PurchaseOrderExtInfoMapper extInfoMapper;
 
+    /** 订单提交审批时校验单据归属；集成测试默认放行。 */
+    @Mock
+    private cn.aiedge.base.security.DocOwnershipGuard docOwnershipGuard;
+
+    /** 建单时补换算率快照。 */
+    @Mock
+    private cn.aiedge.erp.stock.service.UnitConversionRateResolver unitConversionRateResolver;
+
     @InjectMocks
     private PurchaseInquiryServiceImpl inquiryService;
 
@@ -104,6 +123,13 @@ class PurchaseIntegrationTest {
         // MyBatis-Plus 3.5.10 的 CrudRepository.baseMapper 走字段注入，
         // @InjectMocks 构造注入后 baseMapper 为 null，这里显式注入
         ReflectionTestUtils.setField(orderService, "baseMapper", orderMapper);
+        lenient().when(docOwnershipGuard.canEditDraft(any())).thenReturn(true);
+        lenient().when(docOwnershipGuard.canViewOthers()).thenReturn(true);
+        lenient().when(docOwnershipGuard.canViewOthersDraft()).thenReturn(true);
+        lenient().when(unitConversionRateResolver.resolveRate(any(), any()))
+                .thenReturn(BigDecimal.ONE);
+        // approve()/reject() 用条件更新（WHERE status=...）做并发保护，成功=受影响 1 行
+        lenient().when(orderMapper.update(any(), any())).thenReturn(1);
 
         // 创建测试询价单
         inquiry = new PurchaseInquiry();
@@ -601,7 +627,8 @@ class PurchaseIntegrationTest {
 
         // 测试合同不存在
         when(contractMapper.findById(anyLong())).thenReturn(null);
-        assertThrows(IllegalArgumentException.class, () -> {
+        // 2026-09 起服务层统一抛 BusinessException（不再抛 IllegalArgumentException）
+        assertThrows(cn.aiedge.common.exception.BusinessException.class, () -> {
             contractService.approveContract(999L, 2L, "测试", true);
         }, "合同不存在应抛异常");
     }

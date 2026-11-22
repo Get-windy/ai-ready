@@ -7,6 +7,7 @@ import cn.aiedge.erp.supplier.service.SupplierService;
 import cn.aiedge.common.core.domain.PageResult;
 import cn.aiedge.common.core.domain.R;
 import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -27,6 +28,8 @@ import static org.junit.jupiter.api.Assertions.*;
  */
 @SpringBootTest
 @Testcontainers
+// 需要 Docker/Testcontainers；默认单元测试跑（surefire.excludedGroups=integration）必须排除。
+@Tag("integration")
 @ActiveProfiles("test")
 public class SupplierIntegrationTest {
 

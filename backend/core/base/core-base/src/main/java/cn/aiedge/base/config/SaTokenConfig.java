@@ -1,5 +1,6 @@
 package cn.aiedge.base.config;
 
+import cn.aiedge.base.security.PrincipalDomainInterceptor;
 import cn.aiedge.base.security.StpInterfaceImpl;
 import cn.aiedge.base.security.TenantHeaderInterceptor;
 import cn.dev33.satoken.interceptor.SaInterceptor;
@@ -21,6 +22,7 @@ public class SaTokenConfig implements WebMvcConfigurer {
 
     private final StpInterfaceImpl stpInterface;
     private final TenantHeaderInterceptor tenantHeaderInterceptor;
+    private final PrincipalDomainInterceptor principalDomainInterceptor;
 
     /**
      * 注册 Sa-Token 拦截器
@@ -33,6 +35,8 @@ public class SaTokenConfig implements WebMvcConfigurer {
                 .excludePathPatterns(
                         "/auth/login",
                         "/api/auth/login",
+                        // 统一登录入口的身份发现（只返回数量、限流；认证仍走各自入口）
+                        "/api/auth/discover",
                         "/auth/captcha",
                         "/api/auth/captcha",
                         "/auth/captcha/**",
@@ -154,6 +158,8 @@ public class SaTokenConfig implements WebMvcConfigurer {
                 .excludePathPatterns(
                         "/auth/login",
                         "/api/auth/login",
+                        // 统一登录入口的身份发现（只返回数量、限流；认证仍走各自入口）
+                        "/api/auth/discover",
                         "/auth/captcha",
                         "/api/auth/captcha",
                         "/auth/captcha/**",
@@ -265,6 +271,13 @@ public class SaTokenConfig implements WebMvcConfigurer {
                         "/actuator/health/**"
                 )
                 .order(1);
+
+        // 身份域隔离（order=2，紧跟在 Sa-Token 登录检查之后）：
+        // 商城 token 不能调管理端接口（含无权限码的 login-only 端点），
+        // 员工 token 也不能调需要登录的商城接口。判定口径见 PrincipalDomainInterceptor。
+        registry.addInterceptor(principalDomainInterceptor)
+                .addPathPatterns("/**")
+                .order(2);
 
         // 租户请求头一致性校验（order=2，排在鉴权之后）：
         // 非超管若携带与会话租户不一致的 X-Tenant-Id → 403。

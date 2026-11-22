@@ -204,13 +204,18 @@ const showDatePicker = ref(false)
 const dateValue = ref<string[]>([])
 const minDate = new Date(2024, 0, 1)
 const maxDate = new Date(new Date().getFullYear() + 1, 11, 31)
+/**
+ * 后端 `occurredAt` 是 `LocalDateTime`，只认 ISO `YYYY-MM-DDTHH:mm:ss`；
+ * 原来用空格分隔且缺秒，Jackson 解析必 400。这里按本地时间拼接（不带时区后缀，
+ * 不能用 `toISOString()` —— 它会转成 UTC，跨时区会写错时间）。
+ */
 const fmt = (d: Date) => {
   const p = (n: number) => String(n).padStart(2, '0')
-  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}`
+  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}T${p(d.getHours())}:${p(d.getMinutes())}:${p(d.getSeconds())}`
 }
 const onDateConfirm = ({ selectedValues }: any) => {
   const [y, mo, d, h, mi] = selectedValues.map((v: any) => Number(v))
-  form.occurredAt = fmt(new Date(y, mo - 1, d, h, mi))
+  form.occurredAt = fmt(new Date(y, mo - 1, d, h, mi, 0))
   showDatePicker.value = false
 }
 

@@ -52,6 +52,9 @@ public class RiderVO {
     @Schema(description = "关联系统用户ID（企业员工）")
     private Long userId;
 
+    @Schema(description = "关联 HR 员工档案ID（企业员工）")
+    private Long employeeId;
+
     @Schema(description = "关联系统账号（企业员工）")
     private String userName;
 

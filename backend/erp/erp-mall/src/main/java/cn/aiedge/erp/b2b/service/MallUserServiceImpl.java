@@ -35,6 +35,32 @@ public class MallUserServiceImpl implements MallUserService {
         return tid instanceof Number ? ((Number) tid).longValue() : 0L;
     }
 
+    /** 当前登录买家（{@code shop_user.id}）；未登录直接 401，不退化到 0 */
+    private Long currentUserId() {
+        if (!StpUtil.isLogin()) {
+            throw BusinessException.unauthorized("请先登录后再操作地址");
+        }
+        return StpUtil.getLoginIdAsLong();
+    }
+
+    /**
+     * 取「当前买家自己的」地址：不存在 → 404；存在但不属于当前买家/当前租户 → 403。
+     *
+     * <p>此前 updateAddress / deleteAddress / setDefaultAddress 只按 id 取行、不校验归属，
+     * 同租户内任意买家都能改删他人地址（BOLA）。这里逐条校验 {@code user_id + tenant_id}，
+     * 宁可显式失败，也不静默成功。</p>
+     */
+    private MallAddress requireOwnAddress(Long id) {
+        MallAddress address = mallAddressMapper.selectById(id);
+        if (address == null) {
+            throw BusinessException.notFound("地址不存在: " + id);
+        }
+        if (!currentUserId().equals(address.getUserId()) || !getTenantId().equals(address.getTenantId())) {
+            throw BusinessException.forbidden("无权操作他人的收货地址");
+        }
+        return address;
+    }
+
     @Override
     public UserInfo getUserInfo() {
         log.info("获取用户信息");
@@ -147,10 +173,8 @@ public class MallUserServiceImpl implements MallUserService {
     @Transactional(rollbackFor = Exception.class)
     public AddressDTO updateAddress(Long id, AddressDTO addressDTO) {
         log.info("更新地址: {}", id);
-        MallAddress address = mallAddressMapper.selectById(id);
-        if (address == null) {
-            throw BusinessException.notFound("地址不存在: " + id);
-        }
+        // 归属校验：只能改自己的地址（同租户内也不行）
+        MallAddress address = requireOwnAddress(id);
 
         address.setConsignee(addressDTO.getConsignee());
         address.setPhone(addressDTO.getPhone());
@@ -170,10 +194,8 @@ public class MallUserServiceImpl implements MallUserService {
     @Transactional(rollbackFor = Exception.class)
     public void deleteAddress(Long id) {
         log.info("删除地址: {}", id);
-        MallAddress address = mallAddressMapper.selectById(id);
-        if (address == null) {
-            throw BusinessException.notFound("地址不存在: " + id);
-        }
+        // 归属校验：只能删自己的地址（同租户内也不行）
+        requireOwnAddress(id);
         // ⚠️ 必须用 deleteById：@TableLogic 下 "setDeleted(1) + updateById" **不会**把它置为已删
         //    （MP 会把逻辑删除列排除在 UPDATE 的 SET 之外），结果是"删了还在列表里"。
         mallAddressMapper.deleteById(id);
@@ -183,10 +205,8 @@ public class MallUserServiceImpl implements MallUserService {
     @Transactional(rollbackFor = Exception.class)
     public void setDefaultAddress(Long id) {
         log.info("设置默认地址: {}", id);
-        MallAddress address = mallAddressMapper.selectById(id);
-        if (address == null) {
-            throw BusinessException.notFound("地址不存在: " + id);
-        }
+        // 归属校验：不能把别人的地址设成自己的默认地址
+        MallAddress address = requireOwnAddress(id);
 
         clearDefaultAddress(address.getUserId());
 

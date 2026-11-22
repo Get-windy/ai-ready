@@ -784,17 +784,11 @@ export const stockTransferApi = {
 }
 
 // ── 批次管理 ──────────────────────────────────────────
-export interface BatchItem {
-  id: number; batchNo: string; productCode: string; productName: string
-  productionDate?: string; expiryDate: string; status: number
-  quantity?: number; warehouseName?: string
-}
-export const batchApi = {
-  page(params: PageQuery): Promise<PageResult<BatchItem>> {
-    return request.get('/erp/batch-sn/batches/page', params)
-  },
-  getById(id: number) { return request.get(`/erp/batch-sn/batches/${id}`) },
-}
+// 批次查询统一走 `./erp/batch`（原生 axios 解包，返回 BatchApiResponse）。
+// 此处曾有一套 `batchApi` 直接复用标准 request 实例，但后端该接口用的是
+// `page/size` 而此处传 `pageNum/pageSize`，且 `code` 为字符串 `SUCCESS`
+// 会被标准拦截器误判失败 —— 两套封装只会让调用方选错，已删除。
+// 需要批次查询请 `import { batchApi } from '@/api/erp/batch'`。
 
 // ── 智能补货 ──────────────────────────────────────────
 

@@ -5,6 +5,7 @@ import cn.aiedge.erp.finance.mapper.FinanceTransactionMapper;
 import cn.aiedge.erp.finance.model.entity.FinanceAccount;
 import cn.aiedge.erp.finance.model.entity.FinanceTransaction;
 import cn.aiedge.erp.finance.service.FinanceTransactionService;
+import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
@@ -38,14 +39,13 @@ public class FinanceTransactionServiceImpl implements FinanceTransactionService 
     @Override
     public List<FinanceTransaction> listTransactions(Integer transactionType, Integer status,
             LocalDateTime startDate, LocalDateTime endDate) {
-        if (transactionType != null) {
-            return financeTransactionMapper.findByTransactionType(transactionType);
-        } else if (status != null) {
-            return financeTransactionMapper.findByStatus(status);
-        } else if (startDate != null && endDate != null) {
-            return financeTransactionMapper.findByTransactionTimeBetween(startDate, endDate);
-        }
-        return financeTransactionMapper.selectList(null);
+        // 多个筛选条件必须同时生效（原 else-if 链会导致后传的条件被静默忽略）。
+        return financeTransactionMapper.selectList(new LambdaQueryWrapper<FinanceTransaction>()
+                .eq(transactionType != null, FinanceTransaction::getTransactionType, transactionType)
+                .eq(status != null, FinanceTransaction::getStatus, status)
+                .ge(startDate != null, FinanceTransaction::getTransactionTime, startDate)
+                .le(endDate != null, FinanceTransaction::getTransactionTime, endDate)
+                .orderByDesc(FinanceTransaction::getTransactionTime));
     }
 
     @Override

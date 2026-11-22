@@ -24,8 +24,29 @@
           >
             已载入当前模板，保存将另存为新模板
           </a-tag>
+          <a-tag
+            v-if="hasUnsavedChanges"
+            color="orange"
+          >
+            未保存
+          </a-tag>
 
-          <!-- 新建时先选场景：单据场景走整页，标签场景走标签画布且不允许切回整页 -->
+          <!-- 当前单据的模板切换：选中即进入该模板的编辑态 -->
+          <div class="template-switcher">
+            <span class="mode-label">模板：</span>
+            <a-select
+              :value="templateSelectValue"
+              :loading="templatesLoading"
+              :options="templateOptions"
+              :placeholder="copySource ? '基于当前模板新建' : '选择模板'"
+              show-search
+              option-filter-prop="label"
+              style="width: 250px"
+              @change="onTemplateSwitch"
+            />
+          </div>
+
+          <!-- 场景：新建时可选；已有模板只读。布局切换对所有整页模板开放（标签画布除外） -->
           <div class="mode-switch">
             <template v-if="!isEdit">
               <span class="mode-label">场景：</span>
@@ -36,38 +57,31 @@
                 :options="sceneOptions"
                 @change="onSceneChange"
               />
-              <template v-if="isLabelMode">
-                <a-tag color="green">
-                  标签画布
-                </a-tag>
-              </template>
-              <template v-else>
-                <span class="mode-label">布局：</span>
-                <a-radio-group
-                  v-model:value="designerMode"
-                  size="small"
-                  button-style="solid"
-                  @change="onModeChange"
-                >
-                  <a-radio-button value="free">
-                    自由布局
-                  </a-radio-button>
-                  <a-radio-button value="section">
-                    分区模板（自动分页）
-                  </a-radio-button>
-                </a-radio-group>
-              </template>
             </template>
             <template v-else>
               <span class="mode-label">场景：</span>
               <a-tag>{{ sceneLabel }}</a-tag>
-              <span class="mode-label">类型：</span>
-              <a-tag :color="isLabelMode ? 'green' : isSectionMode ? 'blue' : 'default'">
-                {{ isLabelMode ? '标签画布' : isSectionMode ? '分区模板' : '自由布局' }}
+            </template>
+            <template v-if="isLabelMode">
+              <a-tag color="green">
+                标签画布
               </a-tag>
-              <a-tooltip :title="isLabelMode ? LABEL_MODE_LOCK_TIP : MODE_LOCK_TIP">
-                <InfoCircleOutlined class="mode-info" />
-              </a-tooltip>
+            </template>
+            <template v-else>
+              <span class="mode-label">布局：</span>
+              <a-radio-group
+                v-model:value="designerMode"
+                size="small"
+                button-style="solid"
+                @change="onModeChange"
+              >
+                <a-radio-button value="free">
+                  自由布局
+                </a-radio-button>
+                <a-radio-button value="section">
+                  分区模板（自动分页）
+                </a-radio-button>
+              </a-radio-group>
             </template>
           </div>
         </div>
@@ -135,10 +149,27 @@
                 </template>
               </a-button>
             </a-tooltip>
+            <a-tooltip title="拖动/缩放时吸附到 5mm 网格">
+              <a-button
+                :type="snapToGrid ? 'primary' : 'default'"
+                @click="snapToGrid = !snapToGrid"
+              >
+                吸附
+              </a-button>
+            </a-tooltip>
           </a-space>
         </div>
         <div class="toolbar-right">
           <a-space>
+            <a-button
+              v-permission="'print:template:list'"
+              @click="openVersions"
+            >
+              版本
+            </a-button>
+            <a-button @click="openPreflight">
+              检查
+            </a-button>
             <a-button
               v-permission="'print:format:view'"
               @click="handlePreview"
@@ -152,7 +183,13 @@
               v-permission="'print:template:update'"
               @click="handleSaveDraft"
             >
-              保存草稿
+              保存
+            </a-button>
+            <a-button
+              v-permission="'print:template:create'"
+              @click="handleSaveAs"
+            >
+              另存为
             </a-button>
             <a-button
               v-permission="'print:template:publish'"
@@ -173,6 +210,25 @@
         class="designer-load-error"
         :message="templateLoadError"
       />
+
+      <a-alert
+        v-if="isEdit && templateId && currentTemplateStatus === 'PUBLISHED'"
+        type="warning"
+        show-icon
+        banner
+        message="该模板已发布：后端禁止直接修改，避免影响线上打印。"
+        description="需要修改请先下线；下线后模板变为草稿，改完再重新发布。"
+      >
+        <template #action>
+          <a-button
+            size="small"
+            type="primary"
+            @click="disableCurrentTemplate"
+          >
+            下线并编辑
+          </a-button>
+        </template>
+      </a-alert>
 
       <div class="designer-body">
         <!-- 左侧：组件面板 -->
@@ -214,7 +270,7 @@
                 >
                   {{ comp.type }} #{{ idx + 1 }}
                   <template v-if="comp.field">
-                    - {{ comp.field }}
+                    - {{ comp.label || printFieldLabel(comp.field) }}
                   </template>
                 </a-select-option>
               </a-select>
@@ -423,7 +479,7 @@
                 @contextmenu.stop.prevent="(e: any) => onContextMenu(e, idx)"
               >
                 <div class="comp-content field-content">
-                  {{ comp.field || '字段名' }}
+                  {{ printFieldCanvasText(comp.field, comp.label) }}
                 </div>
                 <div
                   v-if="selectedIndex === idx"
@@ -447,7 +503,7 @@
                         <th
                           v-for="col in (comp.columns || [])"
                           :key="col.field"
-                          style="border: 1px dashed #999; padding: 2px; font-size: 10px;"
+                          :style="freeTableCellStyle(comp)"
                         >
                           {{ col.header }}
                         </th>
@@ -773,17 +829,19 @@
                     @change="onPropChange"
                   />
                 </a-form-item>
-                <a-form-item label="每页行数">
+                <a-form-item label="每页行数（固定）">
                   <a-input-number
                     v-model:value="activeItemsSection.rowsPerPage"
                     :min="0"
                     :max="200"
+                    placeholder="如 8"
                     style="width: 100%"
                     @change="onPropChange"
                   />
                 </a-form-item>
                 <div class="form-hint">
-                  填 0 表示按纸张高度自动估算。套打（纸上已印好格子）时请按格子数填固定值。
+                  例如填 8：每页固定 8 行，第 9 行自动换到下一页并重印列头；填 0 按纸张高度自动估算。
+                  套打（纸上已印好格子）时请按格子数填固定值。
                 </div>
                 <a-form-item label="行高 (mm)">
                   <a-input-number
@@ -794,6 +852,22 @@
                     @change="onPropChange"
                   />
                 </a-form-item>
+                <div class="form-hint">
+                  行高按毫米设置（如 8mm）；套打时按纸上格子高度填，避免多行累计偏移。
+                </div>
+                <a-form-item label="明细字号 (px)">
+                  <a-input-number
+                    v-model:value="activeItemsSection.fontSize"
+                    :min="8"
+                    :max="24"
+                    placeholder="默认 12"
+                    style="width: 100%"
+                    @change="onPropChange"
+                  />
+                </a-form-item>
+                <div class="form-hint">
+                  整张明细表的字号；单列的字号/颜色在选中该列后到「样式」里设置。
+                </div>
                 <a-form-item label="每页重印列头">
                   <a-switch
                     v-model:checked="activeItemsSection.repeatHeader"
@@ -830,6 +904,13 @@
                 </div>
               </template>
 
+              <div
+                v-if="!selectedEntryData"
+                class="form-hint"
+              >
+                在左侧「条目」列表或画布中点选一个条目后，下方会出现「样式」，可设置字体大小、加粗和对齐（左/中/右）。
+              </div>
+
               <!-- 选中条目 -->
               <template v-if="selectedEntryData">
                 <a-divider>选中条目</a-divider>
@@ -841,6 +922,18 @@
                   <a-form-item label="类型">
                     <a-tag>{{ entryTypeLabel(selectedEntryData, selectedEntrySection) }}</a-tag>
                   </a-form-item>
+                  <template v-if="selectedEntryIsField">
+                    <a-form-item label="显示名称">
+                      <a-input
+                        v-model:value="selectedEntryData.label"
+                        placeholder="如：客户号（留空则不打印名称）"
+                        @change="onPropChange"
+                      />
+                    </a-form-item>
+                    <div class="form-hint">
+                      只改打印出来的名称；绑定字段仍是 {{ printFieldBadge(selectedEntryData.field) }}
+                    </div>
+                  </template>
                   <a-form-item
                     v-if="selectedEntryData.type === 'pageNumber'"
                     label="页码格式"
@@ -902,7 +995,7 @@
                       @change="onPropChange"
                     />
                   </a-form-item>
-                  <a-form-item label="字段">
+                  <a-form-item label="绑定字段">
                     <a-auto-complete
                       v-model:value="selectedEntryData.field"
                       :options="itemFieldOptions"
@@ -911,6 +1004,9 @@
                       @change="onPropChange"
                     />
                   </a-form-item>
+                  <div class="form-hint">
+                    列标题可自定义；绑定字段仍是 {{ printFieldBadge(selectedEntryData.field) }}
+                  </div>
                   <a-form-item label="列宽">
                     <a-input
                       v-model:value="selectedEntryData.width"
@@ -929,11 +1025,28 @@
                   </a-form-item>
                 </template>
 
+                <a-divider>样式（字体 / 对齐）</a-divider>
                 <a-form-item label="字体大小">
                   <a-input
                     :value="selectedEntryData.style?.fontSize"
                     placeholder="如 12px"
                     @change="(e: any) => setEntryStyle(selectedEntryData, 'fontSize', e.target.value)"
+                  />
+                </a-form-item>
+                <a-form-item label="字体">
+                  <a-select
+                    :value="selectedEntryData.style?.fontFamily"
+                    :options="FONT_FAMILIES"
+                    allow-clear
+                    placeholder="默认宋体"
+                    @change="(v: any) => setEntryStyle(selectedEntryData, 'fontFamily', v)"
+                  />
+                </a-form-item>
+                <a-form-item label="字体颜色">
+                  <a-input
+                    type="color"
+                    :value="selectedEntryData.style?.color || '#111111'"
+                    @change="(e: any) => setEntryStyle(selectedEntryData, 'color', e.target.value)"
                   />
                 </a-form-item>
                 <a-form-item label="加粗">
@@ -959,6 +1072,15 @@
                       右
                     </a-radio-button>
                   </a-radio-group>
+                </a-form-item>
+                <a-form-item
+                  v-if="selectedEntryIsColumn"
+                  label="不换行"
+                >
+                  <a-switch
+                    v-model:checked="selectedEntryData.nowrap"
+                    @change="onPropChange"
+                  />
                 </a-form-item>
               </template>
             </a-form>
@@ -1004,7 +1126,8 @@
               v-if="!selectedComponent"
               class="panel-tip"
             >
-              未选中组件。可在左侧拖入组件，或在此配置纸张、水印、公章与价格隐藏。
+              未选中组件。可在左侧拖入组件，或在此配置纸张、水印、公章与价格隐藏。<br>
+              选中画布里的组件后，下方会显示「内容 / 样式」，可改字体大小、粗细和对齐（左/中/右）。
             </div>
 
             <!-- 纸张与页边距：自由布局同样可设置页面大小（不选中组件时也可用） -->
@@ -1143,6 +1266,20 @@
                 />
               </a-form-item>
 
+              <a-form-item label="对齐到纸张">
+                <a-space
+                  wrap
+                  size="small"
+                >
+                  <a-button size="small" @click="alignComponent('left')">左</a-button>
+                  <a-button size="small" @click="alignComponent('center')">水平居中</a-button>
+                  <a-button size="small" @click="alignComponent('right')">右</a-button>
+                  <a-button size="small" @click="alignComponent('top')">上</a-button>
+                  <a-button size="small" @click="alignComponent('middle')">垂直居中</a-button>
+                  <a-button size="small" @click="alignComponent('bottom')">下</a-button>
+                </a-space>
+              </a-form-item>
+
               <a-divider>内容属性</a-divider>
 
               <template v-if="selectedComponent.type === 'label'">
@@ -1155,7 +1292,7 @@
               </template>
 
               <template v-if="selectedComponent.type === 'field'">
-                <a-form-item label="字段">
+                <a-form-item label="绑定字段">
                   <a-auto-complete
                     v-model:value="selectedComponent.field"
                     :options="headFieldOptions"
@@ -1164,11 +1301,22 @@
                     @change="onPropChange"
                   />
                 </a-form-item>
+                <div class="form-hint">
+                  画布显示：{{ printFieldCanvasText(selectedComponent.field, selectedComponent.label) }}；
+                  绑定字段始终是 {{ selectedComponent.field || '未选择' }}
+                </div>
+                <a-form-item label="显示名称">
+                  <a-input
+                    v-model:value="selectedComponent.label"
+                    placeholder="如：客户号（留空按中文名显示）"
+                    @change="onPropChange"
+                  />
+                </a-form-item>
                 <a-form-item label="格式">
                   <a-input
-                    v-model:value="selectedComponent.formatConfig"
+                    :value="formatConfigInput(selectedComponent.formatConfig)"
                     placeholder="如: value + '元'"
-                    @change="onPropChange"
+                    @update:value="(v: string) => onFormatConfigInput(v)"
                   />
                 </a-form-item>
               </template>
@@ -1181,6 +1329,12 @@
                     :filter-option="filterFieldOption"
                     placeholder="一般为 items"
                     @change="onPropChange"
+                  />
+                </a-form-item>
+                <a-form-item label="显示边框">
+                  <a-switch
+                    :checked="selectedComponent.border !== false"
+                    @change="(v: any) => { selectedComponent.border = v; onPropChange() }"
                   />
                 </a-form-item>
                 <a-form-item label="列配置">
@@ -1205,7 +1359,7 @@
                       v-model:value="col.header"
                       placeholder="表头"
                       size="small"
-                      style="width: 45%; margin-right: 4px"
+                      style="width: 120px"
                       @change="onPropChange"
                     />
                     <a-auto-complete
@@ -1214,9 +1368,33 @@
                       :filter-option="filterFieldOption"
                       placeholder="字段"
                       size="small"
-                      style="width: 40%; margin-right: 4px"
+                      style="width: 120px"
                       @change="onPropChange"
                     />
+                    <a-input
+                      v-model:value="col.width"
+                      placeholder="宽(auto/80px)"
+                      size="small"
+                      style="width: 100px"
+                      @change="onPropChange"
+                    />
+                    <a-select
+                      v-model:value="col.align"
+                      size="small"
+                      style="width: 76px"
+                      placeholder="对齐"
+                      @change="onPropChange"
+                    >
+                      <a-select-option value="left">
+                        左
+                      </a-select-option>
+                      <a-select-option value="center">
+                        中
+                      </a-select-option>
+                      <a-select-option value="right">
+                        右
+                      </a-select-option>
+                    </a-select>
                     <a-button
                       type="link"
                       danger
@@ -1235,6 +1413,17 @@
                     + 添加列
                   </a-button>
                 </div>
+                <div class="form-hint">
+                  自由布局不自动分页。需要「每页固定 8 行、第 9 行自动换页」和行高设置，请切换到分区模板；
+                  切换会把当前表格的列带过去。
+                </div>
+                <a-button
+                  size="small"
+                  type="link"
+                  @click="switchToSectionFromFree"
+                >
+                  转为分区模板（保留明细列）
+                </a-button>
               </template>
 
               <template v-if="selectedComponent.type === 'barcode' || selectedComponent.type === 'qrcode'">
@@ -1247,6 +1436,22 @@
                     @change="onPropChange"
                   />
                 </a-form-item>
+                <a-form-item
+                  v-if="selectedComponent.type === 'barcode'"
+                  label="码制"
+                >
+                  <a-select
+                    v-model:value="selectedComponent.barcodeFormat"
+                    :options="barcodeFormatOptions"
+                    @change="onPropChange"
+                  />
+                </a-form-item>
+                <div
+                  v-if="selectedComponent.type === 'barcode' && STRICT_BARCODE_FORMATS.has(selectedComponent.barcodeFormat || '')"
+                  class="form-hint"
+                >
+                  {{ selectedComponent.barcodeFormat }} 需要固定位数和正确校验位；数据不合法时打印会退化为占位文字。
+                </div>
               </template>
 
               <template v-if="selectedComponent.type === 'image'">
@@ -1271,6 +1476,22 @@
                     :max="72"
                     style="width: 100%"
                     @change="onPropChange"
+                  />
+                </a-form-item>
+                <a-form-item label="字体">
+                  <a-select
+                    v-model:value="selectedComponent.fontFamily"
+                    :options="FONT_FAMILIES"
+                    allow-clear
+                    placeholder="默认宋体"
+                    @change="onPropChange"
+                  />
+                </a-form-item>
+                <a-form-item label="字体颜色">
+                  <a-input
+                    type="color"
+                    :value="selectedComponent.color || '#333333'"
+                    @change="(e: any) => { selectedComponent.color = e.target.value; onPropChange() }"
                   />
                 </a-form-item>
                 <a-form-item label="字体粗细">
@@ -1303,6 +1524,15 @@
                     </a-radio-button>
                   </a-radio-group>
                 </a-form-item>
+                <a-form-item
+                  v-if="selectedComponent.type === 'label' || selectedComponent.type === 'field'"
+                  label="自动换行"
+                >
+                  <a-switch
+                    :checked="selectedComponent.wrapText !== false"
+                    @change="(v: any) => { selectedComponent.wrapText = v; onPropChange() }"
+                  />
+                </a-form-item>
               </template>
             </a-form>
 
@@ -1324,12 +1554,19 @@
         :body-style="{ padding: 0 }"
       >
         <div class="preview-tip">
-          <template v-if="isLabelMode">
+          <template v-if="previewUsesRealData">
+            预览使用<strong>当前单据的真实数据</strong>（未保存的修改也会体现）；分页、合计、页码与真实打印同一套后端渲染。
+          </template>
+          <template v-else-if="isLabelMode">
             标签预览按真实毫米尺寸显示（100% 缩放）；其余空白处是预览容器，不影响打印位置。
           </template>
           <template v-else>
-            预览用示例数据填充（明细造了多行，方便看分页效果）；实际打印时按单据真实数据填充。
+            当前没有单据上下文，预览用示例数据填充；从业务单据页打开设计器可预览真实数据。
           </template>
+          <div class="preview-print-tip">
+            打印前请确认打印机驱动里的纸张与模板纸型一致（例如模板 100×80mm、驱动却设成 100×75mm 时，超出部分会被驱动裁掉）。
+            针式套打请用右侧「套打偏移 X/Y」校准走纸偏差。
+          </div>
         </div>
         <div
           class="preview-frame-wrap"
@@ -1342,6 +1579,113 @@
             @load="onPreviewFrameLoad"
           />
         </div>
+      </a-modal>
+
+      <!-- 版本历史：回滚只恢复内容，发布需重新确认 -->
+      <a-drawer
+        v-model:open="versionOpen"
+        title="模板版本"
+        placement="right"
+        :width="520"
+      >
+        <a-spin :spinning="versionsLoading">
+          <a-empty
+            v-if="!versions.length"
+            description="暂无历史版本"
+          />
+          <div
+            v-for="version in versions"
+            :key="version.versionNo"
+            class="version-item"
+          >
+            <div>
+              <strong>V{{ version.versionNo }}</strong>
+              <a-tag
+                size="small"
+                :color="version.status === 'PUBLISHED' ? 'green' : 'default'"
+                style="margin-left: 8px"
+              >
+                {{ version.status === 'PUBLISHED' ? '已发布' : version.status }}
+              </a-tag>
+              <div class="form-hint">
+                {{ version.createdAt || '' }} · {{ version.paperSize }}
+              </div>
+            </div>
+            <a-button
+              size="small"
+              @click="rollbackVersion(version)"
+            >
+              回滚
+            </a-button>
+          </div>
+        </a-spin>
+        <template #footer>
+          <a-button
+            v-permission="'print:template:update'"
+            @click="createSnapshot"
+          >
+            创建快照
+          </a-button>
+        </template>
+      </a-drawer>
+
+      <!-- 发布前检查：把打印时才暴露的问题前置 -->
+      <a-drawer
+        v-model:open="preflightOpen"
+        title="模板检查"
+        placement="right"
+        :width="520"
+      >
+        <div class="preflight-summary">
+          共 {{ preflightIssues.length }} 条：
+          错误 {{ preflightIssues.filter(i => i.level === 'error').length }}，
+          警告 {{ preflightIssues.filter(i => i.level === 'warning').length }}，
+          提示 {{ preflightIssues.filter(i => i.level === 'info').length }}
+        </div>
+        <a-empty
+          v-if="!preflightIssues.length"
+          description="未发现明显问题"
+        />
+        <div
+          v-for="(issue, idx) in preflightIssues"
+          :key="idx"
+          class="preflight-item"
+        >
+          <a-tag :color="issue.level === 'error' ? 'red' : issue.level === 'warning' ? 'orange' : 'blue'">
+            {{ issue.level === 'error' ? '错误' : issue.level === 'warning' ? '警告' : '提示' }}
+          </a-tag>
+          <div class="preflight-message">{{ issue.message }}</div>
+          <div v-if="issue.detail" class="form-hint">{{ issue.detail }}</div>
+          <a-button
+            v-if="issue.componentIndex !== undefined || issue.section"
+            type="link"
+            size="small"
+            @click="locateIssue(issue)"
+          >
+            定位
+          </a-button>
+        </div>
+        <template #footer>
+          <a-button @click="runPreflight">
+            重新检查
+          </a-button>
+        </template>
+      </a-drawer>
+
+      <!-- 保存 / 另存为：模板命名 -->
+      <a-modal
+        v-model:open="nameModalOpen"
+        title="模板名称"
+        ok-text="确定"
+        cancel-text="取消"
+        @ok="confirmNameModal"
+        @cancel="cancelNameModal"
+      >
+        <a-input
+          v-model:value="nameModalValue"
+          placeholder="请输入模板名称"
+          @press-enter="confirmNameModal"
+        />
       </a-modal>
 
       <!-- 右键菜单 -->
@@ -1428,8 +1772,15 @@ import type {
   PrintGridSection,
   PrintItemsSection,
   SectionEntry,
+  PrintTemplateVersionVO,
 } from '@/api/printing'
 import ErrorBoundary from '@/components/ErrorBoundary/ErrorBoundary.vue'
+import {
+  printFieldBadge,
+  printFieldCanvasText,
+  printFieldLabel,
+  printFieldOptionLabel,
+} from '@/utils/printFieldLabels'
 import SectionEditor from './SectionEditor.vue'
 import SectionCanvas from './SectionCanvas.vue'
 import LabelCanvas from './LabelCanvas.vue'
@@ -1456,8 +1807,11 @@ interface DesignerComponent {
   h: number
   field?: string
   content?: string
-  formatConfig?: string
-  columns?: Array<{ header: string; field: string; width?: number }>
+  /** 字段的显示名（用户可改）；绑定字段仍是 field，改显示名不影响取数 */
+  label?: string
+  /** 旧自由布局用表达式字符串；分区转换来的字段用引擎同款对象（date/number/enum…） */
+  formatConfig?: string | Record<string, any>
+  columns?: Array<{ header: string; field: string; width?: string | number; align?: string }>
   src?: string
   fontSize?: number
   fontWeight?: string
@@ -1525,6 +1879,23 @@ const sceneOptions: Array<{ label: string; value: PrintScene }> = [
   { label: '库位条码（LOCATION_BARCODE）', value: 'LOCATION_BARCODE' },
 ]
 
+/** 生产打印常用字体：只给系统自带字体，避免客户端缺字体导致版式漂移 */
+const FONT_FAMILIES = [
+  { label: '宋体', value: 'SimSun' },
+  { label: '微软雅黑', value: 'Microsoft YaHei' },
+  { label: '黑体', value: 'SimHei' },
+  { label: '仿宋', value: 'FangSong' },
+  { label: 'Arial', value: 'Arial' },
+]
+
+/** 条码码制：与后端 BarcodeImageRenderer 支持的取值一致 */
+const BARCODE_FORMATS = ['CODE128', 'CODE39', 'EAN13', 'EAN8', 'ITF', 'UPCA']
+/** 有严格位数/校验位的码制；数据不合法时后端会退化为占位文字，不允许静默生成错码 */
+const STRICT_BARCODE_FORMATS = new Set(['EAN13', 'EAN8', 'UPCA'])
+const barcodeFormatOptions = BARCODE_FORMATS.map((value) => ({ value, label: value }))
+/** 自由布局吸附步长（与画布网格的 5mm 一致） */
+const FREE_GRID_MM = 5
+
 const componentTypes = [
   { type: 'label', label: '标签', icon: FontColorsOutlined },
   { type: 'field', label: '字段', icon: FontSizeOutlined },
@@ -1559,6 +1930,26 @@ const templateLoadError = ref('')
 const templateId = ref<number | string | null>(null)
 const templateName = ref('')
 const pageCode = ref('')
+/** 当前模板状态：PUBLISHED 时后端禁止直接保存，需要先下线 */
+const currentTemplateStatus = ref('')
+
+/** 设计器内的模板切换列表：只列当前 pageCode + scene 下的模板 */
+const templateOptions = ref<Array<{
+  value: string
+  label: string
+  status?: string
+  isDefault?: boolean
+}>>([])
+const templatesLoading = ref(false)
+/** 最近一次成功载入/保存时的模板正文签名，用于切换模板前判断是否有未保存修改 */
+const savedSignature = ref('')
+
+const templateSelectValue = computed(() =>
+  templateId.value === null || templateId.value === undefined ? undefined : String(templateId.value),
+)
+
+/** 有未保存修改时在工具栏提示；切换模板/保存后自动消失 */
+const hasUnsavedChanges = computed(() => isDirty())
 
 const zoomLevel = ref(100)
 const showGrid = ref(true)
@@ -1567,6 +1958,32 @@ const activeLayerIndex = ref(-1)
 const showColumnEditor = ref(false)
 const previewVisible = ref(false)
 const previewHtml = ref('')
+/** 从业务单据页进入设计器时带上的单据主键；预览用它加载真实数据 */
+const previewDocumentId = ref('')
+const previewUsesRealData = computed(() => !!previewDocumentId.value)
+/** 模板命名弹窗（保存/另存为共用） */
+const nameModalOpen = ref(false)
+const nameModalValue = ref('')
+let nameModalResolve: ((value: string | null) => void) | null = null
+
+type PreflightLevel = 'error' | 'warning' | 'info'
+interface PreflightIssue {
+  level: PreflightLevel
+  message: string
+  detail?: string
+  componentIndex?: number
+  section?: string
+  entryIndex?: number
+  columnIndex?: number
+}
+/** 发布前检查：字段未绑定、超出纸张、空模板、明细无列等 */
+const preflightOpen = ref(false)
+const preflightIssues = ref<PreflightIssue[]>([])
+
+/** 模板版本（生产环境回滚/审计入口） */
+const versionOpen = ref(false)
+const versions = ref<PrintTemplateVersionVO[]>([])
+const versionsLoading = ref(false)
 const contextMenuVisible = ref(false)
 const contextMenuPos = ref({ x: 0, y: 0 })
 const contextMenuIdx = ref(-1)
@@ -1578,6 +1995,16 @@ const canvasAreaRef = ref<HTMLElement | null>(null)
 
 /** 新建模板时的类型选择；已有模板只看内容（isSectionMode） */
 const designerMode = ref<DesignerMode>('free')
+
+/**
+ * 分区 → 自由布局切换时暂存原分区结构。
+ * 两种模板结构不同，自由布局切换会做一次近似转换；暂存后切回分区模式
+ * 仍能恢复原结构，避免「来回切一次内容就没了」。
+ */
+let sectionSnapshot: {
+  sections: PrintTemplateSections
+  margin: { top: number; bottom: number; left: number; right: number }
+} | null = null
 
 /** 打印场景：DOC=整页单据，其余为标签场景 */
 const scene = ref<PrintScene>('DOC')
@@ -1694,7 +2121,7 @@ const labelSelectedComponent = computed<LabelComponent | null>(() => {
 /** 标签字段选择：头字段 + 明细字段合并，条码/批次标签也能选明细 */
 const labelFieldOptions = computed(() => {
   const seen = new Set<string>()
-  const out: Array<{ value: string }> = []
+  const out: Array<{ value: string; label?: string }> = []
   for (const item of [...headFieldOptions.value, ...itemFieldOptions.value]) {
     if (!seen.has(item.value)) {
       seen.add(item.value)
@@ -1843,6 +2270,14 @@ const selectedEntryData = computed<any>(() => {
   return Array.isArray(list) ? list[sel.index] || null : null
 })
 
+/** 当前选中的是不是一个「数据字段」条目（用于显示名/绑定字段提示） */
+const selectedEntryIsField = computed(() => {
+  if (selectedEntryIsColumn.value) return false
+  const item = selectedEntryData.value
+  if (!item) return false
+  return item.type === 'field' || (!item.type && isGridSection(selectedEntrySection.value))
+})
+
 /** 条目下拉的 value：entry 用「区:序号」，明细列用「column:序号」 */
 const entrySelectValue = computed(() => {
   const sel = selectedEntry.value
@@ -1929,6 +2364,9 @@ async function loadFromRoute() {
   const copyMode = route.query.mode === 'copy'
   const queryPageCode = route.query.pageCode
   templateLoadError.value = ''
+  previewDocumentId.value = route.query.documentId ? String(route.query.documentId) : ''
+  // 换模板时丢弃上一份分区快照，避免把 A 模板的结构恢复到 B 模板上
+  sectionSnapshot = null
 
   if (pathId && pathId !== 'new') {
     // 模板管理页的「编辑」：直接改这套模板
@@ -1953,6 +2391,8 @@ async function loadFromRoute() {
   } else if (queryPageCode) {
     // 空态里的「打开设计器」：新模板先带上当前页面编码
     pageCode.value = String(queryPageCode)
+    await loadTemplateOptions()
+    savedSignature.value = buildTemplateJson()
   }
 }
 
@@ -1973,7 +2413,7 @@ onUnmounted(() => {
 
 // 设计器已经打开时再换模板（路由 query 变化）也要重新载入，而不是停在上一份内容
 watch(
-  () => [route.params.id, route.query.templateId, route.query.mode, route.query.pageCode],
+  () => [route.params.id, route.query.templateId, route.query.mode, route.query.pageCode, route.query.documentId],
   () => {
     if (designerMounted) loadFromRoute()
   },
@@ -2003,15 +2443,102 @@ async function loadTemplate(id: number | string) {
     if (!row || !row.templateName) throw new Error('模板不存在或无权查看')
     templateName.value = row.templateName
     pageCode.value = row.pageCode
+    currentTemplateStatus.value = row.status || ''
     // 先解析再套用：解析失败要停在错误提示，而不是静默把画布清空
     const parsed = parseTemplateContent(row.templateJson)
     applySnapshot(parsed, row)
+    await loadTemplateOptions()
+    savedSignature.value = buildTemplateJson()
   } catch (e: any) {
     templateLoadError.value = '加载模板失败：' + (e?.message || '未知错误')
     message.error(templateLoadError.value)
   } finally {
     templateLoading.value = false
   }
+}
+
+/** 载入「当前页面 + 场景」下的模板列表，供设计器顶部切换 */
+async function loadTemplateOptions() {
+  if (!pageCode.value) {
+    templateOptions.value = []
+    return
+  }
+  templatesLoading.value = true
+  try {
+    const res: any = await printingApi.getTemplates({
+      page: 1,
+      size: 200,
+      pageCode: pageCode.value,
+      scene: scene.value,
+      ...(templateMode.value === 'LABEL' ? { templateMode: 'LABEL' } : {}),
+    })
+    const records: any[] = res?.records || res?.data?.records || []
+    const wantLabel = templateMode.value === 'LABEL'
+    templateOptions.value = records
+      .filter((t: any) => wantLabel
+        ? t.templateMode === 'LABEL' || (!t.templateMode && LABEL_SCENES.includes(t.scene))
+        : t.templateMode !== 'LABEL')
+      .map((t: any) => ({
+        value: String(t.templateId),
+        status: t.status,
+        isDefault: t.isDefault === true,
+        label: [
+          t.templateName || '未命名模板',
+          t.status === 'PUBLISHED' ? '已发布' : t.status === 'DRAFT' ? '草稿' : t.status,
+          t.isDefault ? '默认' : '',
+        ].filter(Boolean).join(' · '),
+      }))
+  } catch (e) {
+    console.warn('[设计器] 模板列表加载失败', e)
+    templateOptions.value = []
+  } finally {
+    templatesLoading.value = false
+  }
+}
+
+function isDirty(): boolean {
+  if (!savedSignature.value) return false
+  try {
+    return buildTemplateJson() !== savedSignature.value
+  } catch {
+    return true
+  }
+}
+
+function confirmDiscard(): Promise<boolean> {
+  return new Promise((resolve) => {
+    Modal.confirm({
+      title: '放弃未保存的修改？',
+      content: '切换模板会丢失当前未保存的修改，是否继续？',
+      okText: '继续切换',
+      cancelText: '留在当前模板',
+      onOk: () => resolve(true),
+      onCancel: () => resolve(false),
+    })
+  })
+}
+
+/** 顶部模板下拉：选中即编辑该模板 */
+async function onTemplateSwitch(value: any) {
+  const nextId = value === undefined || value === null ? '' : String(value)
+  if (!nextId || nextId === String(templateId.value || '')) return
+  if (isDirty() && !(await confirmDiscard())) return
+  const picked = templateOptions.value.find((opt) => opt.value === nextId)
+  // 已发布模板不能被原地改：打开为「编辑副本」，原模板继续服务线上打印；
+  // 副本保存/发布后才产生新版本（与业界 Save Draft → Publish 一致）。
+  const editingCopy = picked?.status === 'PUBLISHED'
+  if (editingCopy) {
+    message.info('已基于已发布模板打开编辑副本：原模板保持不变，发布副本后才会影响新的打印')
+  }
+  await router.replace({
+    path: '/printing/designer',
+    query: {
+      templateId: nextId,
+      mode: editingCopy ? 'copy' : 'edit',
+      pageCode: pageCode.value,
+      ...(previewDocumentId.value ? { documentId: previewDocumentId.value } : {}),
+    },
+  })
 }
 
 /**
@@ -2171,7 +2698,8 @@ function normalizeSections(raw: any): PrintTemplateSections {
       ...b,
       columns: numOr(b.columns, 12),
       labelSpan: numOr(b.labelSpan, 1),
-      border: b.border !== false,
+      // 引擎口径：栅格区只有显式 border:true 才画线（默认 false，见 FormatEngineImpl.renderFieldGrid）
+      border: b.border === true,
       items: Array.isArray(b.items) ? b.items : def.items,
     }
   }
@@ -2239,11 +2767,13 @@ function defaultSections(): PrintTemplateSections {
 }
 
 // ── 字段清单（后端装配器采样，供字段选择下拉） ──────────────────
-const headFieldOptions = ref<{ value: string }[]>([])
-const itemFieldOptions = ref<{ value: string }[]>([])
+const headFieldOptions = ref<Array<{ value: string; label?: string }>>([])
+const itemFieldOptions = ref<Array<{ value: string; label?: string }>>([])
 /** 原始字段清单（带类型），预览造示例数据用 */
 const headFieldsRaw = ref<PrintPageField[]>([])
 const itemFieldsRaw = ref<PrintPageField[]>([])
+/** 后端是否真的采样到了字段；没采样到就不做「未知字段」判断，避免误报 */
+const pageFieldsSampled = ref(false)
 
 async function loadPageFields() {
   if (!pageCode.value) {
@@ -2255,8 +2785,17 @@ async function loadPageFields() {
     const data: any = res?.data ?? res
     headFieldsRaw.value = data?.fields || []
     itemFieldsRaw.value = data?.itemFields || []
-    headFieldOptions.value = headFieldsRaw.value.map((f) => ({ value: f.field }))
-    itemFieldOptions.value = itemFieldsRaw.value.map((f) => ({ value: f.field }))
+    pageFieldsSampled.value = data?.sampled === true
+      && (headFieldsRaw.value.length + itemFieldsRaw.value.length > 0)
+    // 下拉里显示「客户编号 [customerCode]」：用户按业务名找字段，仍能看到绑定代码
+    headFieldOptions.value = headFieldsRaw.value.map((f) => ({
+      value: f.field,
+      label: printFieldOptionLabel(f.field),
+    }))
+    itemFieldOptions.value = itemFieldsRaw.value.map((f) => ({
+      value: f.field,
+      label: printFieldOptionLabel(f.field),
+    }))
   } catch {
     // 拿不到清单不阻塞设计：下拉为空时仍可手输字段名（兼容历史模板）
     clearPageFields()
@@ -2268,6 +2807,7 @@ function clearPageFields() {
   itemFieldOptions.value = []
   headFieldsRaw.value = []
   itemFieldsRaw.value = []
+  pageFieldsSampled.value = false
 }
 
 watch(pageCode, loadPageFields)
@@ -2348,8 +2888,8 @@ function onDrop(event: DragEvent) {
 
   const newComp: DesignerComponent = {
     type,
-    x: Math.max(0, x),
-    y: Math.max(0, y),
+    x: Math.max(0, snapMm(x)),
+    y: Math.max(0, snapMm(y)),
     w: type === 'line' ? 150 : 50,
     h: type === 'line' ? 1 : 20,
     fontSize: 12,
@@ -2363,6 +2903,7 @@ function onDrop(event: DragEvent) {
     newComp.columns = [{ header: '列1', field: 'col1' }]
     newComp.w = 150
     newComp.h = 50
+    newComp.border = true
   }
   if (type === 'image') {
     newComp.w = 60
@@ -2377,6 +2918,12 @@ function onDrop(event: DragEvent) {
 
 let dragState: { idx: number; startX: number; startY: number; compX: number; compY: number } | null = null
 let resizeState: { idx: number; startX: number; startY: number; compW: number; compH: number } | null = null
+/** 自由布局内部剪贴板 */
+let clipboardComponent: DesignerComponent | null = null
+
+function snapMm(value: number): number {
+  return snapToGrid.value ? Math.round(value / FREE_GRID_MM) * FREE_GRID_MM : value
+}
 
 function onComponentMouseDown(idx: number, event: any) {
   if (event.button !== 0) return
@@ -2397,8 +2944,8 @@ function onDragMove(event: MouseEvent) {
   const scale = zoomLevel.value / 100
   const pxPerMm = 3.75 * scale
   const comp = templateJson.components[dragState.idx]
-  comp.x = Math.max(0, dragState.compX + (event.clientX - dragState.startX) / pxPerMm)
-  comp.y = Math.max(0, dragState.compY + (event.clientY - dragState.startY) / pxPerMm)
+  comp.x = Math.max(0, snapMm(dragState.compX + (event.clientX - dragState.startX) / pxPerMm))
+  comp.y = Math.max(0, snapMm(dragState.compY + (event.clientY - dragState.startY) / pxPerMm))
 }
 
 function onDragEnd() {
@@ -2430,8 +2977,8 @@ function onResizeMove(event: MouseEvent) {
   const scale = zoomLevel.value / 100
   const pxPerMm = 3.75 * scale
   const comp = templateJson.components[resizeState.idx]
-  comp.w = Math.max(10, resizeState.compW + (event.clientX - resizeState.startX) / pxPerMm)
-  comp.h = Math.max(5, resizeState.compH + (event.clientY - resizeState.startY) / pxPerMm)
+  comp.w = Math.max(10, snapMm(resizeState.compW + (event.clientX - resizeState.startX) / pxPerMm))
+  comp.h = Math.max(5, snapMm(resizeState.compH + (event.clientY - resizeState.startY) / pxPerMm))
 }
 
 function onResizeEnd() {
@@ -2493,20 +3040,74 @@ function handleGlobalClick() {
 }
 
 function handleKeydown(event: KeyboardEvent) {
-  if (event.ctrlKey && event.key === 'z') {
+  const target = event.target as HTMLElement | null
+  const tag = target?.tagName
+  const inEditor = tag === 'INPUT' || tag === 'TEXTAREA' || (target as any)?.isContentEditable
+  const key = event.key.toLowerCase()
+
+  // Ctrl+S 在设计器里始终是保存，不弹浏览器「保存网页」
+  if (event.ctrlKey && key === 's') {
+    event.preventDefault()
+    handleSaveDraft()
+    return
+  }
+  // 输入框内的撤销/删除/方向键交给浏览器，不能顺手改画布
+  if (inEditor) return
+
+  if (event.ctrlKey && key === 'z') {
     event.preventDefault()
     undo()
+    return
   }
-  if (event.ctrlKey && event.key === 'y') {
+  if (event.ctrlKey && key === 'y') {
     event.preventDefault()
     redo()
+    return
+  }
+
+  const freeMode = !isSectionMode.value && !isLabelMode.value
+  if (freeMode && event.ctrlKey && key === 'c' && selectedIndex.value >= 0) {
+    event.preventDefault()
+    clipboardComponent = deepClone(templateJson.components[selectedIndex.value])
+    message.success('已复制组件')
+    return
+  }
+  if (freeMode && event.ctrlKey && key === 'v' && clipboardComponent) {
+    event.preventDefault()
+    saveSnapshot()
+    const pasted = deepClone(clipboardComponent)
+    pasted.x = Math.max(0, (pasted.x || 0) + 5)
+    pasted.y = Math.max(0, (pasted.y || 0) + 5)
+    templateJson.components.push(pasted)
+    selectedIndex.value = templateJson.components.length - 1
+    activeLayerIndex.value = selectedIndex.value
+    return
+  }
+  if (freeMode && event.ctrlKey && key === 'd' && selectedIndex.value >= 0) {
+    event.preventDefault()
+    duplicateComponent(selectedIndex.value)
+    return
+  }
+  if (freeMode && selectedIndex.value >= 0
+    && ['arrowleft', 'arrowright', 'arrowup', 'arrowdown'].includes(key)) {
+    event.preventDefault()
+    saveSnapshot()
+    const step = event.shiftKey ? 5 : 1
+    const comp = templateJson.components[selectedIndex.value]
+    if (key === 'arrowleft') comp.x = Math.max(0, comp.x - step)
+    if (key === 'arrowright') comp.x += step
+    if (key === 'arrowup') comp.y = Math.max(0, comp.y - step)
+    if (key === 'arrowdown') comp.y += step
+    return
+  }
+  if (event.key === 'Escape') {
+    selectedEntry.value = null
+    selectedIndex.value = -1
+    activeLayerIndex.value = -1
+    selectedIndices.value = []
+    return
   }
   if (event.key === 'Delete') {
-    // 正在输入框里按 Delete 是在删字符，不能顺手把选中的条目也删了
-    const target = event.target as HTMLElement | null
-    const tag = target?.tagName
-    if (tag === 'INPUT' || tag === 'TEXTAREA' || (target as any)?.isContentEditable) return
-
     if (isSectionMode.value) {
       if (selectedEntry.value) deleteSelectedEntry()
     } else if (isLabelMode.value) {
@@ -2553,6 +3154,33 @@ function removeColumn(idx: number) {
 
 function onPropChange() {
   saveSnapshot()
+}
+
+/** 自由布局的格式字段既可能是旧表达式字符串，也可能是分区转换来的对象；输入框只显示文本 */
+function formatConfigInput(value: string | Record<string, any> | undefined): string {
+  if (value === undefined || value === null) return ''
+  if (typeof value !== 'object') return String(value)
+  // 表达式对象直接展示表达式本体，编辑体验与旧版一致
+  if (value.type === 'expression' && value.expression) return String(value.expression)
+  return JSON.stringify(value)
+}
+
+function onFormatConfigInput(value: string) {
+  if (!selectedComponent.value) return
+  const text = value.trim()
+  if (!text) {
+    delete selectedComponent.value.formatConfig
+  } else if (text.startsWith('{')) {
+    try {
+      selectedComponent.value.formatConfig = JSON.parse(text)
+    } catch {
+      selectedComponent.value.formatConfig = text
+    }
+  } else {
+    // 引擎的 free layout 只认对象形式的 formatConfig；裸表达式包成 expression
+    selectedComponent.value.formatConfig = { type: 'expression', expression: text }
+  }
+  onPropChange()
 }
 
 function onLayerSelect(idx: number) {
@@ -2605,6 +3233,8 @@ function onSceneChange(value: any) {
     delete templateJson.guides
     delete templateJson.gridSize
   }
+  // 场景变了，模板列表的筛选条件（DOC / 标签）也随之变化
+  void loadTemplateOptions()
 }
 
 /** 标签纸预设（工具栏与属性面板共用） */
@@ -2675,20 +3305,242 @@ function deleteCurrentSelection() {
 
 // ── 分区模板：模式切换与条目操作 ────────────────────────
 
+function deepClone<T>(value: T): T {
+  return JSON.parse(JSON.stringify(value)) as T
+}
+
+/**
+ * 分区模板 → 自由布局组件（近似转换）。
+ *
+ * 两种模板的排版模型不同：分区是「五个区 + 自动分页/栅格」，自由布局是绝对坐标，
+ * 不可能无损转换。这里按纸张和页边距把页眉、单据头、明细表、合计、页脚依次铺开，
+ * 保证切换后不是一片空白、字段和列仍可继续编辑；位置用户可以再拖。
+ */
+function sectionsToFreeComponents(
+  sections: PrintTemplateSections,
+  paper: { width: number; height: number },
+  margin: { top: number; right: number; bottom: number; left: number },
+): DesignerComponent[] {
+  const comps: DesignerComponent[] = []
+  const contentW = Math.max(20, paper.width - margin.left - margin.right)
+  const contentH = Math.max(20, paper.height - margin.top - margin.bottom)
+  const lineH = 6
+  let y = margin.top
+
+  const entryStyle = (item: SectionEntry) => {
+    const st = (item?.style || {}) as Record<string, any>
+    // style.fontSize 可能是 '18px' 或 18；设计器顶层字号要数字
+    const fontSize = Number.parseFloat(String(st.fontSize ?? ''))
+    return {
+      fontSize: Number.isFinite(fontSize) ? fontSize : undefined,
+      fontWeight: st.fontWeight,
+      textAlign: st.textAlign,
+      // 后端自由布局从 style 白名单读样式，顶层字段只服务于设计器显示
+      style: { ...st },
+    }
+  }
+
+  const pushEntry = (item: SectionEntry, x: number, w: number, top: number, h: number) => {
+    const type = item?.type || 'label'
+    const common = { x, y: top, w, h, ...entryStyle(item) }
+    if (type === 'label') {
+      comps.push({ type: 'label', content: item.content || '', ...common })
+      return
+    }
+    if (type === 'field') {
+      const labelText = item.label ? `${item.label}：` : ''
+      const labelW = labelText ? Math.min(20, Math.max(8, w * 0.35)) : 0
+      if (labelText) {
+        comps.push({ type: 'label', content: labelText, textAlign: 'right', ...common, w: labelW })
+      }
+      comps.push({
+        type: 'field',
+        field: item.field || '',
+        formatConfig: item.formatConfig,
+        ...common,
+        x: x + labelW,
+        w: Math.max(4, w - labelW),
+      })
+      return
+    }
+    if (type === 'pageNumber') {
+      comps.push({ type: 'label', content: '第 页 / 共 页', ...common })
+      return
+    }
+    if (type === 'image') {
+      comps.push({ type: 'image', src: item.src || '', ...common })
+      return
+    }
+    if (type === 'barcode' || type === 'qrcode') {
+      comps.push({
+        type,
+        field: item.field || '',
+        barcodeFormat: item.barcodeFormat,
+        ...common,
+      })
+      return
+    }
+    comps.push({ type: 'label', content: item.content || item.field || '', ...common })
+  }
+
+  const pushFlow = (section: PrintFlowSection | undefined) => {
+    for (const item of section?.items || []) {
+      pushEntry(item, margin.left, contentW, y, lineH)
+      y += lineH + 1
+    }
+  }
+
+  const pushGrid = (section: PrintGridSection | undefined) => {
+    const items = section?.items || []
+    if (!items.length) return
+    const cols = Math.max(1, Number(section?.columns) || 12)
+    const cellW = contentW / cols
+    let used = 0
+    let rowTop = y
+    for (const item of items) {
+      const span = Math.max(1, Math.min(cols, Number(item.span) || 1))
+      if (used > 0 && used + span > cols) {
+        y += lineH + 1
+        used = 0
+        rowTop = y
+      }
+      pushEntry(item, margin.left + used * cellW, cellW * span, rowTop, lineH)
+      used += span
+      if (used >= cols) {
+        y += lineH + 1
+        used = 0
+        rowTop = y
+      }
+    }
+    if (used > 0) y += lineH + 1
+  }
+
+  pushFlow(sections.pageHeader)
+  pushGrid(sections.docHeader)
+
+  const items = sections.items
+  if (items && (items.columns || []).length) {
+    const tableY = y
+    const remaining = Math.max(20, contentH - (tableY - margin.top))
+    const tableH = Math.max(28, Math.min(90, remaining * 0.5))
+    comps.push({
+      type: 'table',
+      x: margin.left,
+      y: tableY,
+      w: contentW,
+      h: tableH,
+      field: items.field || 'items',
+      columns: (items.columns || []).map((col: any) => ({
+        header: col.header || '',
+        field: col.field || '',
+        ...(col.width ? { width: col.width } : {}),
+      })),
+    })
+    y = tableY + tableH + 2
+  }
+
+  pushGrid(sections.summary)
+
+  const footer = sections.pageFooter
+  if (footer?.items?.length) {
+    const footerH = footer.items.length * (lineH + 1)
+    const footerTop = footer.position === 'flow'
+      ? y
+      : Math.max(y, paper.height - margin.bottom - footerH)
+    const savedY = y
+    y = footerTop
+    pushFlow(footer)
+    y = savedY
+  }
+
+  return comps
+}
+
 /** 新建模板时切换「自由布局 / 分区模板」。标签画布不允许切换到分区模板 */
-function onModeChange() {
+function switchToSectionFromFree() {
+  designerMode.value = 'section'
+  void onModeChange()
+}
+
+function askSwitchToSection(): Promise<boolean> {
+  return new Promise((resolve) => {
+    Modal.confirm({
+      title: '切换为分区模板？',
+      content: '自由布局的绝对坐标无法自动转换为分区排版；分区模板会重新排版，当前自由组件不会出现在分区内容里，保存后也不会落库。建议先「另存为」保留原模板。',
+      okText: '继续切换',
+      cancelText: '取消',
+      onOk: () => resolve(true),
+      onCancel: () => resolve(false),
+    })
+  })
+}
+
+async function onModeChange() {
   if (isLabelMode.value) return
-  saveSnapshot()
   if (designerMode.value === 'section') {
-    templateJson.sections = defaultSections()
-    templateJson.margin = { ...defaultMargin }
+    if (!sectionSnapshot && templateJson.components.length) {
+      const ok = await askSwitchToSection()
+      if (!ok) {
+        designerMode.value = 'free'
+        return
+      }
+    }
+    saveSnapshot()
+    // 切回分区模式：优先恢复切走前的原结构，其次才用出厂模板。
+    // 自由布局里有明细表格时，把列配置带进分区明细，避免用户切过去后要重配一遍。
+    const nextSections: PrintTemplateSections = sectionSnapshot
+      ? deepClone(sectionSnapshot.sections)
+      : defaultSections()
+    if (!sectionSnapshot) {
+      const freeTable = templateJson.components.find((comp) => comp.type === 'table')
+      if (freeTable) {
+        nextSections.items = {
+          ...(nextSections.items || {}),
+          field: freeTable.field || 'items',
+          columns: (freeTable.columns || []).map((col: any) => ({
+            header: col.header || '',
+            field: col.field || '',
+            ...(col.width ? { width: col.width } : {}),
+            ...(col.align ? { align: col.align } : {}),
+          })),
+          border: freeTable.border !== false,
+          rowsPerPage: Number(freeTable.rowsPerPage) || 0,
+          rowHeight: Number(freeTable.rowHeight) || 8,
+        }
+      }
+    }
+    templateJson.sections = nextSections
+    templateJson.margin = sectionSnapshot ? { ...sectionSnapshot.margin } : { ...defaultMargin }
     templateJson.version = 2
     sectionEditKey.value = 'items'
     selectedEntry.value = null
   } else {
+    saveSnapshot()
+    if (templateJson.sections) {
+      const margin = { ...defaultMargin, ...(templateJson.margin || {}) }
+      sectionSnapshot = { sections: deepClone(templateJson.sections), margin }
+      // 只有原本没有自由组件时才转换，避免覆盖用户此前画好的自由布局
+      if (!templateJson.components.length) {
+        const converted = sectionsToFreeComponents(
+          templateJson.sections,
+          { width: numOr(templateJson.paperWidth, 210), height: numOr(templateJson.paperHeight, 297) },
+          margin,
+        )
+        if (converted.length) {
+          templateJson.components = converted
+          templateJson.marginTop = margin.top
+          templateJson.marginBottom = margin.bottom
+          templateJson.marginLeft = margin.left
+          templateJson.marginRight = margin.right
+          message.info('已把分区模板转换为自由布局，请检查位置后再保存')
+        }
+      }
+    }
     delete templateJson.sections
     delete templateJson.margin
     delete templateJson.version
+    selectedIndex.value = -1
+    activeLayerIndex.value = -1
   }
 }
 
@@ -2832,9 +3684,27 @@ function applyPaperPreset(preset: { width: number; height: number }) {
   templateJson.paperHeight = preset.height
 }
 
+function isOutOfPage(comp: DesignerComponent): boolean {
+  const paper = paperMm()
+  return comp.x < -0.01 || comp.y < -0.01
+    || comp.x + comp.w > paper.width + 0.01 || comp.y + comp.h > paper.height + 0.01
+}
+
+/** 自由布局表格单元格：边框关闭时用浅色虚线辅助，开启时与打印一致的 #333 实线 */
+function freeTableCellStyle(comp: DesignerComponent): any {
+  const bordered = comp.border !== false
+  return {
+    border: bordered ? '1px solid #333' : '1px dashed #dce5f0',
+    padding: '2px',
+    fontSize: '10px',
+    textAlign: comp.textAlign || 'center',
+  }
+}
+
 function getComponentStyle(comp: DesignerComponent): any {
   const scale = zoomLevel.value / 100
   const pxPerMm = 3.75 * scale
+  const isText = comp.type === 'label' || comp.type === 'field'
   return {
     left: `${comp.x * pxPerMm}px`,
     top: `${comp.y * pxPerMm}px`,
@@ -2842,9 +3712,34 @@ function getComponentStyle(comp: DesignerComponent): any {
     height: `${comp.h * pxPerMm}px`,
     fontSize: comp.fontSize ? `${comp.fontSize * pxPerMm / 3.75}px` : undefined,
     fontWeight: comp.fontWeight,
+    fontFamily: comp.fontFamily,
+    color: comp.color,
     textAlign: comp.textAlign,
+    // 默认换行（与引擎默认一致）；显式关闭时才不换行
+    whiteSpace: isText ? (comp.wrapText === false ? 'nowrap' : 'normal') : undefined,
+    wordBreak: isText && comp.wrapText !== false ? 'break-all' : undefined,
+    // .comp-content 是 flex 容器，text-align 不生效；文字类组件按对齐方式补 justify-content
+    justifyContent: isText
+      ? (comp.textAlign === 'center' ? 'center' : comp.textAlign === 'right' ? 'flex-end' : 'flex-start')
+      : undefined,
+    // 超出纸张的组件用红色内描边提示，避免打印时才发现被裁掉
+    boxShadow: isOutOfPage(comp) ? 'inset 0 0 0 1px #ff4d4f' : undefined,
     cursor: 'move',
   }
+}
+
+/** 把当前自由布局组件对齐到纸张：左/中/右、上/中/下 */
+function alignComponent(align: 'left' | 'center' | 'right' | 'top' | 'middle' | 'bottom') {
+  const comp = selectedComponent.value
+  if (!comp) return
+  const paper = paperMm()
+  saveSnapshot()
+  if (align === 'left') comp.x = 0
+  if (align === 'center') comp.x = Math.max(0, (paper.width - comp.w) / 2)
+  if (align === 'right') comp.x = Math.max(0, paper.width - comp.w)
+  if (align === 'top') comp.y = 0
+  if (align === 'middle') comp.y = Math.max(0, (paper.height - comp.h) / 2)
+  if (align === 'bottom') comp.y = Math.max(0, paper.height - comp.h)
 }
 
 // ── 保存与发布 ──────────────────────────────────────────
@@ -2990,7 +3885,9 @@ function buildSectionsPayload(sections: PrintTemplateSections) {
     const payload: Record<string, any> = { items }
     if (!isEmptyValue(block.columns)) payload.columns = block.columns
     if (!isEmptyValue(block.labelSpan) && block.labelSpan !== 1) payload.labelSpan = block.labelSpan
-    if (block.border === false) payload.border = false
+    // 引擎默认不画线（Boolean.TRUE.equals），所以只有显式开启才写 true；
+    // 原先这里只写 false，用户把「显示边框」打开后落库仍缺省，打印永远没有框线。
+    if (block.border === true) payload.border = true
     out[key] = payload
   }
 
@@ -3006,6 +3903,9 @@ function buildSectionsPayload(sections: PrintTemplateSections) {
       if (c.align) col.align = c.align
       if (c.agg) col.agg = c.agg
       if (!isEmptyValue(c.digits)) col.digits = c.digits
+      // 列级字号/颜色/粗细：设计器选中某列设置后要落库，引擎按 style 白名单读取
+      if (c.style && Object.keys(c.style).length) col.style = { ...c.style }
+      if (c.nowrap) col.nowrap = true
       return col
     })
   if (it && columns.length) {
@@ -3018,6 +3918,8 @@ function buildSectionsPayload(sections: PrintTemplateSections) {
       emptyWhenNoData: it.emptyWhenNoData !== false,
       totalLabel: it.totalLabel || '合计',
     }
+    if (!isEmptyValue(it.fontSize)) payload.fontSize = it.fontSize
+    if (!isEmptyValue(it.cellPadding)) payload.cellPadding = it.cellPadding
     if (it.fillBlankRows) payload.fillBlankRows = true
     if (it.border === false) payload.border = false
     out.items = payload
@@ -3039,56 +3941,369 @@ const defaultFormData = {
 
 const formData = reactive({ ...defaultFormData })
 
-async function handleSaveDraft() {
+/** 当前页面采样到的字段；用于「字段名写错/不存在」的提示 */
+const knownPageFields = computed(() =>
+  new Set([...headFieldsRaw.value, ...itemFieldsRaw.value].map((f) => f.field)),
+)
+const knownItemFields = computed(() => new Set(itemFieldsRaw.value.map((f) => f.field)))
+
+/** 发布前检查：把「会在打印时才暴露」的问题提前到设计阶段 */
+function runPreflight(): PreflightIssue[] {
+  const issues: PreflightIssue[] = []
+  const push = (issue: PreflightIssue) => issues.push(issue)
+  const paper = paperMm()
+
+  if (!templateName.value.trim()) {
+    push({ level: 'warning', message: '模板还没有名称，保存时会要求填写' })
+  }
+  if (!(paper.width > 0) || !(paper.height > 0)) {
+    push({ level: 'error', message: '纸张宽高必须大于 0', detail: '检查纸张设置，否则打印引擎无法生成页面' })
+  }
+
+  const checkField = (field: string | undefined, levelIfMissing: PreflightLevel, label: string,
+                      fields: Set<string>, target: Partial<PreflightIssue>) => {
+    if (!field || !field.trim()) {
+      push({ level: levelIfMissing, message: `${label}未绑定字段`, detail: '未绑定字段的组件打印出来是空白', ...target })
+      return
+    }
+    if (pageFieldsSampled.value && fields.size && !fields.has(field)) {
+      push({
+        level: 'info',
+        message: `${label}绑定字段「${field}」不在当前页面的字段清单里`,
+        detail: `中文名：${printFieldLabel(field)}；打印时可能取不到值，请确认拼写`,
+        ...target,
+      })
+    }
+  }
+
+  if (isSectionMode.value) {
+    const sections = templateJson.sections
+    if (!sections || !Object.keys(sections).length) {
+      push({ level: 'error', message: '分区模板没有任何内容' })
+    } else {
+      const margin = currentMargin.value
+      if (margin.left + margin.right >= paper.width || margin.top + margin.bottom >= paper.height) {
+        push({ level: 'error', message: '页边距之和超过了纸张尺寸', detail: '请调小上/下/左/右页边距' })
+      }
+      const sectionKeys = ['pageHeader', 'docHeader', 'items', 'summary', 'pageFooter'] as const
+      for (const key of sectionKeys) {
+        const block: any = (sections as any)[key]
+        const items: any[] = Array.isArray(block?.items) ? block.items : []
+        items.forEach((item, entryIndex) => {
+          if (item?.type === 'field' || (!item?.type && (key === 'docHeader' || key === 'summary'))) {
+            checkField(item?.field, 'error', `${sectionTitleOf(key)}第 ${entryIndex + 1} 个条目`,
+              knownPageFields.value, { section: key, entryIndex })
+          }
+        })
+      }
+      const columns: any[] = Array.isArray((sections as any).items?.columns)
+        ? (sections as any).items.columns : []
+      if (!columns.length) {
+        push({ level: 'warning', message: '明细区没有列', detail: '单据类模板通常至少需要一列明细；纯文本模板可忽略' })
+      }
+      columns.forEach((col, columnIndex) => {
+        checkField(col?.field, 'error', `明细第 ${columnIndex + 1} 列`,
+          knownItemFields.value, { section: 'items', columnIndex })
+      })
+    }
+  } else {
+    const comps = templateJson.components || []
+    if (!comps.length) {
+      push({ level: 'error', message: '模板没有任何组件' })
+    }
+    if (comps.some((comp) => comp.type === 'table')) {
+      push({
+        level: 'info',
+        message: '自由布局不自动分页',
+        detail: '明细可能超过一页的单据，建议使用「分区模板（自动分页）」；自由布局更适合套打/固定版面。',
+      })
+    }
+    comps.forEach((comp, componentIndex) => {
+      if (comp.type === 'field') {
+        checkField(comp.field, 'error', `第 ${componentIndex + 1} 个字段组件`,
+          knownPageFields.value, { componentIndex })
+      }
+      if (comp.type === 'barcode' || comp.type === 'qrcode') {
+        checkField(comp.field, 'error', `第 ${componentIndex + 1} 个${comp.type === 'barcode' ? '条码' : '二维码'}组件`,
+          knownPageFields.value, { componentIndex })
+      }
+      if (comp.type === 'table') {
+        const columns = Array.isArray(comp.columns) ? comp.columns : []
+        if (!columns.length) {
+          push({ level: 'error', message: `第 ${componentIndex + 1} 个表格没有列`, componentIndex })
+        }
+        columns.forEach((col: any, ci: number) => {
+          if (!col?.field) {
+            push({ level: 'warning', message: `第 ${componentIndex + 1} 个表格第 ${ci + 1} 列未绑定字段`, componentIndex })
+          } else if (pageFieldsSampled.value && knownItemFields.value.size && !knownItemFields.value.has(col.field)) {
+            push({
+              level: 'info',
+              message: `表格第 ${ci + 1} 列字段「${col.field}」不在明细字段清单里`,
+              detail: `中文名：${printFieldLabel(col.field)}；打印时可能取不到值`,
+              componentIndex,
+            })
+          }
+        })
+      }
+      if (comp.type === 'image' && !comp.src) {
+        push({ level: 'warning', message: `第 ${componentIndex + 1} 个图片组件没有图片地址`, componentIndex })
+      }
+      if ((comp.type === 'label' || comp.type === 'field') && !comp.content && comp.type === 'label') {
+        push({ level: 'warning', message: `第 ${componentIndex + 1} 个文字组件内容为空`, componentIndex })
+      }
+      const out = comp.x < -0.01 || comp.y < -0.01
+        || comp.x + comp.w > paper.width + 0.01 || comp.y + comp.h > paper.height + 0.01
+      if (out) {
+        push({
+          level: 'warning',
+          message: `第 ${componentIndex + 1} 个组件超出纸张范围`,
+          detail: '超出部分会被打印裁掉；请拖回纸面内或调整纸张尺寸',
+          componentIndex,
+        })
+      }
+      if (comp.type === 'barcode' && STRICT_BARCODE_FORMATS.has(comp.barcodeFormat || '')) {
+        push({
+          level: 'info',
+          message: `第 ${componentIndex + 1} 个条码使用 ${comp.barcodeFormat} 严格码制`,
+          detail: 'EAN13/EAN8/UPCA 需要位数和校验位合法；数据不合法时打印会退化为占位文字',
+          componentIndex,
+        })
+      }
+    })
+  }
+
+  preflightIssues.value = issues
+  return issues
+}
+
+function openPreflight() {
+  runPreflight()
+  preflightOpen.value = true
+}
+
+function locateIssue(issue: PreflightIssue) {
+  if (issue.componentIndex !== undefined && issue.componentIndex >= 0) {
+    selectedIndex.value = issue.componentIndex
+    activeLayerIndex.value = issue.componentIndex
+    if (isLabelMode.value) selectedIndices.value = [issue.componentIndex]
+    nextTick(() => {
+      const nodes = document.querySelectorAll('.designer-canvas .designer-component')
+      nodes[issue.componentIndex]?.scrollIntoView({ block: 'center', behavior: 'smooth' })
+    })
+  } else if (issue.section) {
+    sectionEditKey.value = issue.section
+    if (issue.columnIndex !== undefined) {
+      selectedEntry.value = { section: 'items', index: issue.columnIndex, kind: 'column' }
+    } else if (issue.entryIndex !== undefined) {
+      selectedEntry.value = { section: issue.section, index: issue.entryIndex, kind: 'entry' }
+    } else {
+      selectedEntry.value = null
+    }
+  }
+  preflightOpen.value = false
+}
+
+function confirmWarnings(count: number): Promise<boolean> {
+  return new Promise((resolve) => {
+    Modal.confirm({
+      title: '模板还有提示项',
+      content: `检查发现 ${count} 条警告/提示（不影响保存）。仍要发布吗？发布前建议先点「检查」逐条确认。`,
+      okText: '仍然发布',
+      cancelText: '先检查',
+      onOk: () => resolve(true),
+      onCancel: () => { preflightOpen.value = true; resolve(false) },
+    })
+  })
+}
+
+function buildSavePayload(name: string) {
+  const margin = currentMargin.value
+  return {
+    pageCode: pageCode.value || 'common',
+    scene: scene.value,
+    templateMode: templateMode.value,
+    templateName: name,
+    templateJson: buildTemplateJson(),
+    paperSize: templateJson.paperSize,
+    paperWidth: templateJson.paperWidth,
+    paperHeight: templateJson.paperHeight,
+    // 后端 PrintTemplateCreateRequest 是四个平铺字段；发嵌套对象会被静默丢弃
+    marginTop: margin.top,
+    marginBottom: margin.bottom,
+    marginLeft: margin.left,
+    marginRight: margin.right,
+  }
+}
+
+/** 保存/另存为后把地址栏同步成「编辑该模板」，刷新不会退回基于旧模板新建 */
+async function syncUrlToCurrentTemplate() {
+  if (!templateId.value) return
+  const tid = String(templateId.value)
+  if (route.query.mode === 'edit' && String(route.query.templateId || '') === tid) return
+  await router.replace({
+    path: '/printing/designer',
+    query: {
+      templateId: tid,
+      mode: 'edit',
+      pageCode: pageCode.value,
+      ...(previewDocumentId.value ? { documentId: previewDocumentId.value } : {}),
+    },
+  })
+}
+
+async function openVersions() {
+  if (!templateId.value) {
+    message.warning('请先保存模板，再查看版本')
+    return
+  }
+  versionOpen.value = true
+  versionsLoading.value = true
+  try {
+    const res: any = await printingApi.getTemplateVersions(templateId.value)
+    const data: any = res?.data ?? res
+    versions.value = Array.isArray(data) ? data : []
+  } catch (e: any) {
+    versions.value = []
+    message.error('版本列表加载失败: ' + (e?.message || '未知错误'))
+  } finally {
+    versionsLoading.value = false
+  }
+}
+
+async function createSnapshot() {
+  if (!templateId.value) return
+  try {
+    await printingApi.snapshotTemplate(templateId.value)
+    message.success('已创建版本快照')
+    await openVersions()
+  } catch (e: any) {
+    message.error('创建快照失败: ' + (e?.message || '未知错误'))
+  }
+}
+
+function rollbackVersion(version: PrintTemplateVersionVO) {
+  if (!templateId.value) return
+  Modal.confirm({
+    title: `回滚到 V${version.versionNo}？`,
+    content: '回滚会把当前内容替换为该版本，并把模板置为草稿（不会自动重新发布）；历史版本仍保留。',
+    okText: '确认回滚',
+    cancelText: '取消',
+    onOk: async () => {
+      try {
+        await printingApi.rollbackTemplate(templateId.value!, version.versionNo)
+        message.success(`已回滚到 V${version.versionNo}`)
+        versionOpen.value = false
+        await loadTemplate(templateId.value!)
+        await loadTemplateOptions()
+      } catch (e: any) {
+        message.error('回滚失败: ' + (e?.message || '未知错误'))
+      }
+    },
+  })
+}
+
+async function handleSaveDraft(): Promise<boolean> {
+  if (isEdit.value && templateId.value && currentTemplateStatus.value === 'PUBLISHED') {
+    message.error('该模板已发布，后端禁止直接修改；请先点顶部「下线并编辑」')
+    return false
+  }
   if (!templateName.value) {
     const name = await showNamePrompt()
-    if (!name) return
+    if (!name) return false
     templateName.value = name
   }
 
   try {
-    const margin = currentMargin.value
-    const payload = {
-      pageCode: pageCode.value || 'common',
-      scene: scene.value,
-      templateMode: templateMode.value,
-      templateName: templateName.value,
-      templateJson: buildTemplateJson(),
-      paperSize: templateJson.paperSize,
-      paperWidth: templateJson.paperWidth,
-      paperHeight: templateJson.paperHeight,
-      // 后端 PrintTemplateCreateRequest 是四个平铺字段；发嵌套对象会被静默丢弃
-      marginTop: margin.top,
-      marginBottom: margin.bottom,
-      marginLeft: margin.left,
-      marginRight: margin.right,
-    }
-
+    const payload = buildSavePayload(templateName.value)
     if (isEdit.value && templateId.value) {
       await printingApi.updateTemplate(templateId.value, payload as any)
-      message.success('模板已更新')
+      message.success('模板已保存')
     } else {
       const res: any = await printingApi.createTemplate(payload as any)
       const created: any = res?.data ?? res
-      templateId.value = created?.templateId
+      if (!created?.templateId) throw new Error('服务端未返回新模板 ID')
+      templateId.value = String(created.templateId)
       isEdit.value = true
       copySource.value = false
       message.success('模板已保存')
     }
+    savedSignature.value = payload.templateJson
+    currentTemplateStatus.value = 'DRAFT'
+    await loadTemplateOptions()
+    await syncUrlToCurrentTemplate()
+    const errors = runPreflight().filter((issue) => issue.level === 'error')
+    if (errors.length) {
+      message.warning(`模板已保存，但检查发现 ${errors.length} 个错误，发布前请点「检查」修复`)
+    }
+    return true
   } catch (e: any) {
     message.error('保存失败: ' + (e.message || '未知错误'))
+    return false
+  }
+}
+
+async function disableCurrentTemplate() {
+  if (!templateId.value) return
+  Modal.confirm({
+    title: '下线并编辑？',
+    content: '下线后该模板不再用于新的打印，直到重新发布；已打印的单据不受影响。',
+    okText: '下线并编辑',
+    cancelText: '取消',
+    onOk: async () => {
+      try {
+        await printingApi.disableTemplate(templateId.value!)
+        currentTemplateStatus.value = 'DISABLED'
+        message.success('模板已下线，现在可以修改')
+        await loadTemplateOptions()
+      } catch (e: any) {
+        message.error('下线失败: ' + (e?.message || '未知错误'))
+      }
+    },
+  })
+}
+
+/** 另存为：始终用当前画布内容创建一份新模板，不覆盖原模板 */
+async function handleSaveAs() {
+  const baseName = (templateName.value || '打印模板').replace(/（副本）$/, '')
+  const name = await showNamePrompt(`${baseName}（副本）`)
+  if (!name) return
+  try {
+    const payload = buildSavePayload(name)
+    const res: any = await printingApi.createTemplate(payload as any)
+    const created: any = res?.data ?? res
+    if (!created?.templateId) throw new Error('服务端未返回新模板 ID')
+    templateName.value = name
+    templateId.value = String(created.templateId)
+    isEdit.value = true
+    copySource.value = false
+    currentTemplateStatus.value = 'DRAFT'
+    savedSignature.value = payload.templateJson
+    await loadTemplateOptions()
+    message.success(`已另存为「${name}」`)
+    await syncUrlToCurrentTemplate()
+  } catch (e: any) {
+    message.error('另存为失败: ' + (e.message || '未知错误'))
   }
 }
 
 async function handlePublish() {
-  if (!templateId.value) {
-    await handleSaveDraft()
-    if (!templateId.value) return
+  const issues = runPreflight()
+  const errors = issues.filter((issue) => issue.level === 'error')
+  if (errors.length) {
+    preflightOpen.value = true
+    message.error(`模板有 ${errors.length} 个错误，请修复后再发布`)
+    return
   }
+  const remarks = issues.length
+  if (remarks && !(await confirmWarnings(remarks))) return
+
+  // 发布前先保存当前画布内容：否则发布的是上一次落库的版本
+  const saved = await handleSaveDraft()
+  if (!saved || !templateId.value) return
 
   Modal.confirm({
     title: '确认发布',
-    content: '发布后模板将可用于打印任务，确定发布吗？',
+    content: '会先保存当前内容再发布。发布后新创建的打印任务使用新版本；已经排队/离线的任务仍按提交时的模板快照打印。确定发布吗？',
     onOk: async () => {
       try {
         await printingApi.publishTemplate(templateId.value!)
@@ -3104,8 +4319,30 @@ async function handlePublish() {
 async function handlePreview() {
   // 每次预览先回到默认高度，等内容加载后由 @load 按实际高度撑开
   previewFrameHeight.value = 560
-  // 模板里只有字段名，没有值，直接拿 '{}' 渲染会得到一片空白（明细区更是整块不出）。
-  // 这里按字段清单造一份示例数据，好让分页、合计这些效果看得见。
+  // 先打开弹窗给即时反馈：真实数据取数 + 渲染可能超过 1 秒，不能静默等待
+  previewVisible.value = true
+  previewHtml.value = previewErrorDoc('正在按当前单据数据渲染预览…')
+
+  // 1) 从业务单据页进入时：用当前单据的真实数据 + 当前（可能未保存）的模板
+  if (previewDocumentId.value && pageCode.value) {
+    try {
+      const res: any = await printingApi.previewDocument(
+        pageCode.value,
+        previewDocumentId.value,
+        buildTemplateJson(),
+      )
+      const data: any = res?.data ?? res
+      if (data?.html) {
+        previewHtml.value = data.html
+        return
+      }
+    } catch (e: any) {
+      console.warn('[设计器] 真实单据预览失败，回退示例数据', e)
+      message.warning('真实单据预览失败，已回退示例数据：' + (e?.message || '未知错误'))
+    }
+  }
+
+  // 2) 没有单据上下文（或真实预览失败）：按字段清单造示例数据
   const dataJson = buildSampleDataJson()
   try {
     const res: any = await printingApi.renderTemplate({
@@ -3125,7 +4362,6 @@ async function handlePreview() {
       previewHtml.value = generateLocalPreview()
     }
   }
-  previewVisible.value = true
 }
 
 /** 预览失败时给一张说明页，而不是空白 */
@@ -3206,7 +4442,8 @@ function generateLocalPreview(): string {
     if (templateJson.hidePrices && pricePattern.test(field)) {
       return templateJson.priceVisibility === 'HIDE' ? '' : '***'
     }
-    return `{{${field}}}`
+    // 本地兜底预览没有数据，用中文名占位，避免整张预览都是英文变量名
+    return `[${printFieldLabel(field)}]`
   }
 
   let componentsHtml = ''
@@ -3218,7 +4455,8 @@ function generateLocalPreview(): string {
     if (comp.type === 'label') {
       componentsHtml += `<div style="${style}">${escapeHtml(comp.content || '')}</div>`
     } else if (comp.type === 'field') {
-      componentsHtml += `<div style="${style}">${escapeHtml(fieldText(comp.field))}</div>`
+      const prefix = comp.label ? `${comp.label}：` : ''
+      componentsHtml += `<div style="${style}">${escapeHtml(prefix + fieldText(comp.field))}</div>`
     } else if (comp.type === 'table') {
       let tableHtml = '<table style="width:100%;border-collapse:collapse;font-size:10pt;"><thead><tr>'
       for (const col of (comp.columns || [])) {
@@ -3312,30 +4550,25 @@ function escapeHtml(value: any) {
     .replace(/'/g, '&#39;')
 }
 
-async function showNamePrompt(): Promise<string | null> {
+function showNamePrompt(defaultName = ''): Promise<string | null> {
+  nameModalValue.value = defaultName
+  nameModalOpen.value = true
   return new Promise((resolve) => {
-    let inputValue = ''
-    Modal.confirm({
-      title: '模板名称',
-      content: h('div', {}, [
-        h('p', {}, '请为模板输入一个名称：'),
-        h('a-input', {
-          value: inputValue,
-          'onUpdate:value': (v: string) => { inputValue = v },
-          placeholder: '输入模板名称',
-          style: { marginTop: '8px' },
-          ref: 'inputRef',
-        }),
-      ]),
-      onOk: () => resolve(inputValue || null),
-      onCancel: () => resolve(null),
-    })
+    nameModalResolve = resolve
   })
 }
 
-function h(tag: string, attrs: any, children?: any): any {
-  // Simple stub - for Modal content rendering
-  return { tag, attrs, children }
+function confirmNameModal() {
+  const value = nameModalValue.value.trim()
+  nameModalOpen.value = false
+  nameModalResolve?.(value || null)
+  nameModalResolve = null
+}
+
+function cancelNameModal() {
+  nameModalOpen.value = false
+  nameModalResolve?.(null)
+  nameModalResolve = null
 }
 </script>
 
@@ -3363,8 +4596,10 @@ function h(tag: string, attrs: any, children?: any): any {
 
 .designer-toolbar {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
+  gap: 8px 16px;
   padding: 8px 16px;
   background: var(--surface, #fff);
   border-bottom: 1px solid var(--border-subtle, #eef2f7);
@@ -3372,13 +4607,39 @@ function h(tag: string, attrs: any, children?: any): any {
 }
 
 .toolbar-left {
-  flex: 0 0 auto;
+  flex: 1 1 auto;
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 16px;
+  gap: 8px 14px;
+  min-width: 0;
 }
-.toolbar-center { flex: 1; text-align: center; }
-.toolbar-right { flex: 0 0 auto; }
+.toolbar-center {
+  flex: 1 1 auto;
+  min-width: 0;
+  text-align: center;
+}
+.toolbar-center :deep(.ant-space) {
+  flex-wrap: wrap;
+  justify-content: center;
+}
+.toolbar-right {
+  flex: 0 0 auto;
+  margin-left: auto;
+}
+
+.template-switcher {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+/* 窄屏时先收起面包屑，把空间让给「保存 / 另存为 / 发布」 */
+@media (max-width: 1500px) {
+  .designer-toolbar .ant-breadcrumb {
+    display: none;
+  }
+}
 
 .mode-switch {
   display: inline-flex;
@@ -3436,6 +4697,34 @@ function h(tag: string, attrs: any, children?: any): any {
   margin-bottom: 4px;
 }
 
+.version-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 0;
+  border-bottom: 1px solid #f0f0f0;
+}
+
+.preflight-summary {
+  margin-bottom: 12px;
+  padding: 8px 10px;
+  background: #f8fafc;
+  border-radius: 6px;
+  color: var(--text-2, #475569);
+  font-size: 13px;
+}
+.preflight-item {
+  padding: 10px 0;
+  border-bottom: 1px solid #f0f0f0;
+}
+.preflight-message {
+  margin-top: 4px;
+  color: var(--text-1, #1e293b);
+  font-size: 13px;
+  line-height: 1.5;
+}
+
 .form-hint {
   margin: -8px 0 12px;
   font-size: 12px;
@@ -3449,6 +4738,11 @@ function h(tag: string, attrs: any, children?: any): any {
   color: var(--text-2, #475569);
   background: var(--surface-sunken, #f5f7fb);
   border-bottom: 1px solid var(--border-subtle, #eef2f7);
+}
+.preview-print-tip {
+  margin-top: 6px;
+  color: #b45309;
+  line-height: 1.6;
 }
 
 .section-canvas {
@@ -3615,7 +4909,8 @@ function h(tag: string, attrs: any, children?: any): any {
 .field-content {
   color: var(--text-2, #475569);
   font-style: italic;
-  border-bottom: 1px dashed #ccc;
+  /* 字段占位下划线只是设计辅助，不是可打印边框 */
+  border-bottom: 1px dashed #e2e8f0;
 }
 
 .table-content {
@@ -3665,7 +4960,9 @@ function h(tag: string, attrs: any, children?: any): any {
 
 .column-item {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  margin-bottom: 4px;
+  gap: 4px;
+  margin-bottom: 6px;
 }
 </style>

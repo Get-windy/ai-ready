@@ -72,7 +72,7 @@
                   v-model:value="item.label"
                   size="small"
                   class="entry-label"
-                  placeholder="标签（可留空）"
+                  placeholder="显示名称（可改）"
                   @change="emitChange"
                   @click.stop
                 />
@@ -208,7 +208,7 @@
                   v-model:value="item.label"
                   size="small"
                   class="entry-label"
-                  placeholder="标签（可留空）"
+                  placeholder="显示名称（可改）"
                   @change="emitChange"
                   @click.stop
                 />

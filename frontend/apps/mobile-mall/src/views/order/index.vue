@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { ref, computed, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
-import { NavBar, Button, Cell, CellGroup, AddressList, RadioGroup, Radio, showToast, showLoadingToast, closeToast, Dialog } from 'vant'
+import { NavBar, Button, Cell, CellGroup, AddressList, showToast, showLoadingToast, closeToast, Dialog } from 'vant'
 import { api, type AddressItem } from '@/api'
 import { useCartStore } from '@/stores/cart'
 import { useUserStore } from '@/stores/user'
@@ -12,13 +12,15 @@ const userStore = useUserStore()
 
 const addresses = ref<AddressItem[]>([])
 const selectedAddress = ref<AddressItem | null>(null)
-const paymentMethod = ref('wechat')
+/**
+ * 当前只有线下付款闭环（POST /payments/offline + 财务确认）。
+ * 不再展示「微信支付/支付宝」这类实际不可用的选项。
+ */
+const paymentMethod = 'bank_transfer'
 const remark = ref('')
 const submitting = ref(false)
 
-const selectedItems = computed(() => 
-  cartStore.items.filter(item => item.selected)
-)
+const selectedItems = computed(() => cartStore.selectedItems)
 
 const totalPrice = computed(() => 
   selectedItems.value.reduce((sum, item) => sum + item.price * item.quantity, 0)
@@ -33,20 +35,23 @@ onMounted(async () => {
     router.push('/login')
     return
   }
-  
+
+  // 购物车以服务端为准：先同步再判断是否有勾选商品
+  await cartStore.fetchCart()
+
   if (selectedItems.value.length === 0) {
     router.push('/cart')
     return
   }
-  
+
   loadAddresses()
 })
 
 const loadAddresses = async () => {
   showLoadingToast({ message: '加载中...', forbidClick: true })
   try {
-    const res = await api.user.getAddresses()
-    addresses.value = res.data || []
+    const res: any = await api.user.getAddresses()
+    addresses.value = res?.data ?? res ?? []
 
     const defaultAddress = addresses.value.find(a => a.isDefault)
     if (defaultAddress) {
@@ -85,36 +90,43 @@ const handleSubmitOrder = async () => {
   showLoadingToast({ message: '提交中...', forbidClick: true })
 
   try {
+    // 后端 OrderCreateRequest 只接受 addressId / items(productId+quantity) /
+    // paymentMethod / remark；金额由后端计算，不要传 totalAmount。
     const orderData = {
       addressId: selectedAddress.value.id,
       items: selectedItems.value.map(item => ({
         productId: item.productId,
-        quantity: item.quantity,
-        price: item.price
+        quantity: item.quantity
       })),
-      paymentMethod: paymentMethod.value,
-      remark: remark.value,
-      totalAmount: totalPrice.value
+      paymentMethod,
+      remark: remark.value
     }
 
-    const res = await api.order.create(orderData)
+    const res: any = await api.order.create(orderData)
+    const created = res?.data ?? res
+    // OrderDetailDTO 的订单主键字段是 id（不是 orderId）
+    if (!created?.id) {
+      throw new Error('订单已提交但未返回订单号，请到订单列表查看')
+    }
 
-    cartStore.clearSelectedItems()
+    // 后端下单不会清购物车，这里移除已结算行（失败也不影响订单已创建）
+    const selectedIds = selectedItems.value.map(item => item.id)
+    try {
+      await cartStore.removeItems(selectedIds)
+    } catch (err) {
+      console.warn('[确认订单] 清理已下单购物车行失败', err)
+    }
 
     showToast({ type: 'success', message: '订单创建成功' })
 
-    router.push(`/order/${res.data.orderId}`)
-  } catch (err) {
+    router.push(`/order/${created.id}`)
+  } catch (err: any) {
     console.warn('[确认订单] 创建订单失败', err)
-    showToast({ type: 'fail', message: '订单创建失败' })
+    showToast({ type: 'fail', message: err?.response?.data?.message || err?.message || '订单创建失败' })
   } finally {
     closeToast()
     submitting.value = false
   }
-}
-
-const handleSelectPayment = (method: string) => {
-  paymentMethod.value = method
 }
 </script>
 
@@ -158,7 +170,10 @@ const handleSelectPayment = (method: string) => {
           :key="item.id"
           class="item-card"
         >
-          <img :src="item.productImage" class="item-image" />
+          <img v-if="item.productImage" :src="item.productImage" class="item-image" />
+          <div v-else class="item-image item-image--empty">
+            <van-icon name="photo-o" size="20" color="#c8c9cc" />
+          </div>
           <div class="item-info">
             <div class="item-name">{{ item.productName }}</div>
             <div class="item-price">¥{{ item.price.toFixed(2) }}</div>
@@ -171,25 +186,10 @@ const handleSelectPayment = (method: string) => {
       </div>
       
       <div class="section-title">支付方式</div>
-      <RadioGroup v-model="paymentMethod" class="payment-methods">
-        <CellGroup inset>
-          <Cell title="微信支付" clickable @click="handleSelectPayment('wechat')">
-            <template #right-icon>
-              <Radio name="wechat" />
-            </template>
-          </Cell>
-          <Cell title="支付宝" clickable @click="handleSelectPayment('alipay')">
-            <template #right-icon>
-              <Radio name="alipay" />
-            </template>
-          </Cell>
-          <Cell title="银行转账" clickable @click="handleSelectPayment('bank')">
-            <template #right-icon>
-              <Radio name="bank" />
-            </template>
-          </Cell>
-        </CellGroup>
-      </RadioGroup>
+      <CellGroup inset>
+        <Cell title="线下付款" value="财务确认收款" />
+        <Cell title="说明" value="提交后按订单详情页指引付款" label="支持银行转账/业务员代收" />
+      </CellGroup>
       
       <div class="section-title">备注</div>
       <CellGroup inset>
@@ -214,10 +214,7 @@ const handleSelectPayment = (method: string) => {
           <span>商品金额</span>
           <span class="amount">¥{{ totalPrice.toFixed(2) }}</span>
         </div>
-        <div class="summary-row">
-          <span>运费</span>
-          <span>免运费</span>
-        </div>
+        <!-- 运费字段后端 OrderDetailDTO 不返回，提交前无法得知，故不展示 -->
         <div class="summary-row total">
           <span>应付金额</span>
           <span class="amount">¥{{ totalPrice.toFixed(2) }}</span>
@@ -272,6 +269,13 @@ const handleSelectPayment = (method: string) => {
       height: 60px;
       border-radius: 4px;
       object-fit: cover;
+    }
+
+    .item-image--empty {
+      background: #f0f1f3;
+      display: flex;
+      align-items: center;
+      justify-content: center;
     }
     
     .item-info {

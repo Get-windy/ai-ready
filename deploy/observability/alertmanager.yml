@@ -21,15 +21,14 @@ route:
       repeat_interval: 1h
 
 receivers:
+  # 默认 receiver 刻意不配置 webhook：告警只留在 Alertmanager UI（9093），
+  # 不会被投递到一个不存在的端点。上线前按需取消下面注释并替换为真实地址。
+  # 企业微信机器人：https://qyapi.weixin.qq.com/cgi-bin/webhook/send?key=xxx
+  # 钉钉机器人：https://oapi.dingtalk.com/robot/send?access_token=xxx
   - name: 'default'
-    webhook_configs:
-      # ⚠️ 替换为真实的通知地址。企业微信机器人形如：
-      #   https://qyapi.weixin.qq.com/cgi-bin/webhook/send?key=xxx
-      # 钉钉机器人形如：
-      #   https://oapi.dingtalk.com/robot/send?access_token=xxx
-      # 两者都接受 Alertmanager 默认的 JSON 结构（需要各自做一层字段映射）。
-      - url: 'http://backend:5655/api/webhook/alertmanager'
-        send_resolved: true
+    # webhook_configs:
+    #   - url: '<替换为真实通知地址>'
+    #     send_resolved: true
 
 inhibit_rules:
   # 实例整个挂了的时候，不再重复报该实例上的资源类告警

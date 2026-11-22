@@ -2,7 +2,8 @@
 import { ref, onMounted, computed } from 'vue'
 import { useRouter, useRoute } from 'vue-router'
 import { NavBar, List, PullRefresh, showLoadingToast, closeToast, Empty } from 'vant'
-import { api, type ProductItem } from '@/api'
+import { api } from '@/api'
+import { mapProduct, pageRecords } from '@/utils/product'
 import ProductCard from '@/components/product/ProductCard.vue'
 
 const router = useRouter()
@@ -11,7 +12,7 @@ const route = useRoute()
 const categoryId = computed(() => route.params.id as string)
 const categoryName = ref('分类详情')
 
-const products = ref<ProductItem[]>([])
+const products = ref<any[]>([])
 const loading = ref(false)
 const refreshing = ref(false)
 const finished = ref(false)
@@ -37,19 +38,20 @@ const loadProducts = async () => {
       size: pageSize
     })
 
-    // 后端返回 PageResult（records/total），不是 { list }
-    const payload = res?.data ?? res
-    const newProducts: any[] = payload?.records ?? []
+    // 后端返回 PageResult（records/total），不是 { list }；
+    // 字段是 productName/salePrice/marketPrice/imageUrl，统一映射成商品卡口径。
+    const rawProducts = pageRecords(res)
+    const newProducts = rawProducts.map(mapProduct)
 
     if (page.value === 1) {
-      products.value = newProducts as any
+      products.value = newProducts
     } else {
-      products.value.push(...(newProducts as any))
+      products.value.push(...newProducts)
     }
 
     // 分类名由后端按分类树填充到每条商品上（见 MallProductServiceImpl.fillCategoryNames）
-    if (newProducts.length && newProducts[0].categoryName) {
-      categoryName.value = newProducts[0].categoryName
+    if (rawProducts[0]?.categoryName) {
+      categoryName.value = rawProducts[0].categoryName
     }
 
     if (newProducts.length < pageSize) {

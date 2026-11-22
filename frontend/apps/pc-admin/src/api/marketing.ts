@@ -44,7 +44,7 @@ function rawHeaders(): Record<string, string> {
   const headers: Record<string, string> = {}
   // 仅在拿到真实租户时才发送（不再回落 '1'，理由同 admin.ts 的 adminHeaders）
   const tenantId = localStorage.getItem('tenantId')
-  if (tenantId) headers.tenantId = tenantId
+  if (tenantId) headers['X-Tenant-Id'] = tenantId
   if (token) headers.Authorization = `Bearer ${token}`
   return headers
 }

@@ -3,6 +3,7 @@ package cn.aiedge.erp.finance.service.impl;
 import cn.aiedge.erp.finance.mapper.FinanceReportMapper;
 import cn.aiedge.erp.finance.model.entity.FinanceReport;
 import cn.aiedge.erp.finance.service.FinanceReportService;
+import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
@@ -35,14 +36,14 @@ public class FinanceReportServiceImpl implements FinanceReportService {
 
     @Override
     public List<FinanceReport> listReports(Integer reportType, String reportPeriod, Integer status) {
-        if (reportType != null) {
-            return financeReportMapper.findByReportType(reportType);
-        } else if (reportPeriod != null) {
-            return financeReportMapper.findByReportPeriod(reportPeriod);
-        } else if (status != null) {
-            return financeReportMapper.findByStatus(status);
-        }
-        return financeReportMapper.selectList(null);
+        // 三个筛选条件应同时生效。原先是 else-if 链：同时传 reportType+status 时
+        // status 被静默忽略，前端会以为筛选生效了。
+        return financeReportMapper.selectList(new LambdaQueryWrapper<FinanceReport>()
+                .eq(reportType != null, FinanceReport::getReportType, reportType)
+                .eq(reportPeriod != null && !reportPeriod.isBlank(),
+                        FinanceReport::getReportPeriod, reportPeriod)
+                .eq(status != null, FinanceReport::getStatus, status)
+                .orderByDesc(FinanceReport::getGeneratedAt));
     }
 
     @Override

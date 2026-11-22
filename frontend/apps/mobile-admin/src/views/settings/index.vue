@@ -6,66 +6,16 @@
       @click-left="goBack"
     />
 
-    <van-cell-group inset title="通知设置">
-      <van-cell title="消息推送">
-        <template #right-icon>
-          <van-switch v-model="settings.pushEnabled" />
-        </template>
-      </van-cell>
-      <van-cell title="审批通知">
-        <template #right-icon>
-          <van-switch v-model="settings.approvalNotify" />
-        </template>
-      </van-cell>
-      <van-cell title="订单通知">
-        <template #right-icon>
-          <van-switch v-model="settings.orderNotify" />
-        </template>
-      </van-cell>
-      <van-cell title="系统通知">
-        <template #right-icon>
-          <van-switch v-model="settings.systemNotify" />
-        </template>
-      </van-cell>
-      <van-cell title="声音提醒">
-        <template #right-icon>
-          <van-switch v-model="settings.soundEnabled" />
-        </template>
-      </van-cell>
-      <van-cell title="震动提醒">
-        <template #right-icon>
-          <van-switch v-model="settings.vibrationEnabled" />
-        </template>
-      </van-cell>
-    </van-cell-group>
-
     <van-cell-group inset title="显示设置">
-      <van-cell title="语言" is-link :value="settings.language" @click="showLanguagePicker = true" />
-      <van-cell title="主题" is-link :value="settings.theme" @click="showThemePicker = true" />
-      <van-cell title="字体大小" is-link :value="settings.fontSize" @click="showFontSizePicker = true" />
+      <van-cell title="语言" is-link :value="languageLabel" @click="showLanguagePicker = true" />
+      <van-cell title="主题" is-link :value="themeLabel" @click="showThemePicker = true" />
     </van-cell-group>
 
     <van-cell-group inset title="安全设置">
       <van-cell title="修改密码" is-link @click="changePassword" />
-      <van-cell title="手势密码">
-        <template #right-icon>
-          <van-switch v-model="settings.gesturePassword" />
-        </template>
-      </van-cell>
-      <van-cell title="自动锁定" is-link :value="settings.autoLock" @click="showAutoLockPicker = true" />
     </van-cell-group>
 
     <van-cell-group inset title="数据设置">
-      <van-cell title="数据同步">
-        <template #right-icon>
-          <van-switch v-model="settings.dataSync" />
-        </template>
-      </van-cell>
-      <van-cell title="离线模式">
-        <template #right-icon>
-          <van-switch v-model="settings.offlineMode" />
-        </template>
-      </van-cell>
       <van-cell title="清除缓存" is-link @click="clearCache" />
       <van-cell title="清除数据" is-link @click="clearData" />
     </van-cell-group>
@@ -94,54 +44,30 @@
         @cancel="showThemePicker = false"
       />
     </van-popup>
-
-    <van-popup v-model:show="showFontSizePicker" position="bottom" round>
-      <van-picker
-        title="字体大小"
-        :columns="fontSizeOptions"
-        @confirm="onFontSizeConfirm"
-        @cancel="showFontSizePicker = false"
-      />
-    </van-popup>
-
-    <van-popup v-model:show="showAutoLockPicker" position="bottom" round>
-      <van-picker
-        title="自动锁定时间"
-        :columns="autoLockOptions"
-        @confirm="onAutoLockConfirm"
-        @cancel="showAutoLockPicker = false"
-      />
-    </van-popup>
   </div>
 </template>
 
 <script setup lang="ts">
-import { ref, reactive, onMounted } from 'vue'
+import { computed, onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { showConfirmDialog, showSuccessToast, showToast } from 'vant'
+import { api, unwrap } from '@/api'
 
 const router = useRouter()
 
 const showLanguagePicker = ref(false)
 const showThemePicker = ref(false)
-const showFontSizePicker = ref(false)
-const showAutoLockPicker = ref(false)
+const saving = ref(false)
 
-const settings = reactive({
-  pushEnabled: true,
-  approvalNotify: true,
-  orderNotify: true,
-  systemNotify: true,
-  soundEnabled: true,
-  vibrationEnabled: true,
-  language: '简体中文',
-  theme: '浅色模式',
-  fontSize: '标准',
-  gesturePassword: false,
-  autoLock: '5分钟',
-  dataSync: true,
-  offlineMode: false
-})
+/**
+ * 只保留后端确有能力的设置项。
+ * ProfileController#getDefaultPreferences 仅提供 language / theme / layoutMode / primaryColor /
+ * tagsView / fixedHeader / sidebarLogo —— 其中移动端有意义的是 language、theme。
+ * 推送/审批/订单/系统通知、声音/震动、手势密码、自动锁定、字号、离线模式、数据同步
+ * 后端均无端点，已整体移除，避免"开关能点、其实没保存"的假设置。
+ */
+const language = ref('zh-CN')
+const theme = ref('light')
 
 const languageOptions = [
   { text: '简体中文', value: 'zh-CN' },
@@ -155,34 +81,42 @@ const themeOptions = [
   { text: '跟随系统', value: 'auto' }
 ]
 
-const fontSizeOptions = [
-  { text: '小', value: 'small' },
-  { text: '标准', value: 'normal' },
-  { text: '大', value: 'large' },
-  { text: '超大', value: 'extra-large' }
-]
+const labelOf = (options: { text: string; value: string }[], value: string) =>
+  options.find((o) => o.value === value)?.text || value
 
-const autoLockOptions = [
-  { text: '1分钟', value: '1' },
-  { text: '5分钟', value: '5' },
-  { text: '10分钟', value: '10' },
-  { text: '30分钟', value: '30' },
-  { text: '永不', value: 'never' }
-]
+const languageLabel = computed(() => labelOf(languageOptions, language.value))
+const themeLabel = computed(() => labelOf(themeOptions, theme.value))
 
-onMounted(() => {
-  loadSettings()
-})
-
-const loadSettings = () => {
-  const savedSettings = localStorage.getItem('app_settings')
-  if (savedSettings) {
-    Object.assign(settings, JSON.parse(savedSettings))
+const loadPreferences = async () => {
+  try {
+    const data: any = unwrap(await api.user.getPreferences())
+    if (data && typeof data === 'object') {
+      if (data.language) language.value = String(data.language)
+      if (data.theme) theme.value = String(data.theme)
+    }
+  } catch (e) {
+    console.warn('[设置] 偏好加载失败', e)
+    showToast('偏好设置加载失败')
   }
 }
 
-const saveSettings = () => {
-  localStorage.setItem('app_settings', JSON.stringify(settings))
+onMounted(loadPreferences)
+
+/** 先落库再改界面：失败时保持原值并明确提示，绝不假保存 */
+const savePreference = async (patch: { language?: string; theme?: string }) => {
+  if (saving.value) return
+  saving.value = true
+  try {
+    await api.user.updatePreferences(patch)
+    if (patch.language) language.value = patch.language
+    if (patch.theme) theme.value = patch.theme
+    showSuccessToast('已保存')
+  } catch (e) {
+    console.warn('[设置] 偏好保存失败', e)
+    showToast('保存失败，请稍后重试')
+  } finally {
+    saving.value = false
+  }
 }
 
 const goBack = () => router.back()
@@ -208,7 +142,7 @@ const clearData = async () => {
   try {
     await showConfirmDialog({
       title: '清除数据',
-      message: '确定要清除所有数据吗？此操作不可恢复！'
+      message: '确定要清除所有本地数据吗？此操作不可恢复，将需要重新登录！'
     })
     localStorage.clear()
     showSuccessToast('数据已清除')
@@ -219,7 +153,7 @@ const clearData = async () => {
 }
 
 const checkUpdate = () => {
-  showToast('已是最新版本')
+  showToast('手机端随管理端统一更新，无需单独升级')
 }
 
 const goAbout = () => {
@@ -235,27 +169,17 @@ const goAgreement = () => {
 }
 
 const onLanguageConfirm = ({ selectedOptions }: any) => {
-  settings.language = selectedOptions[0].text
   showLanguagePicker.value = false
-  saveSettings()
+  const value = selectedOptions?.[0]?.value
+  if (!value || value === language.value) return
+  savePreference({ language: String(value) })
 }
 
 const onThemeConfirm = ({ selectedOptions }: any) => {
-  settings.theme = selectedOptions[0].text
   showThemePicker.value = false
-  saveSettings()
-}
-
-const onFontSizeConfirm = ({ selectedOptions }: any) => {
-  settings.fontSize = selectedOptions[0].text
-  showFontSizePicker.value = false
-  saveSettings()
-}
-
-const onAutoLockConfirm = ({ selectedOptions }: any) => {
-  settings.autoLock = selectedOptions[0].text
-  showAutoLockPicker.value = false
-  saveSettings()
+  const value = selectedOptions?.[0]?.value
+  if (!value || value === theme.value) return
+  savePreference({ theme: String(value) })
 }
 </script>
 

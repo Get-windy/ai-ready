@@ -1,6 +1,5 @@
-version: '3.8'
-
-# 生产编排。启动前必须设置 DB_PASSWORD（compose 的 :? 语法会在缺失时直接报错，
+# 生产编排（Compose V2 已不需要 version 字段，写 `version: '3.8'` 只会得到一条过期警告）。
+# 启动前必须设置 DB_PASSWORD（compose 的 :? 语法会在缺失时直接报错，
 # 不再回落到 postgres 这种公开弱口令）；WMS_ERP_SHARED_TOKEN 同理 —— 它是
 # /api/wms/erp/** 服务间鉴权的预共享密钥，缺失时 backend 也会拒绝启动（代码层 fail-closed）。
 #
@@ -19,12 +18,12 @@ version: '3.8'
 # 每次 up 都覆盖同一个匿名标签 ⇒ **没有可回滚的版本**。
 # 现在统一带 IMAGE_TAG：发布时指定版本，出问题可退回上一个 tag。
 #
-#   # 发布 0.3.41（后端）：构建并打标签
-#   IMAGE_TAG=0.3.41 docker compose build backend sync-engine frontend
-#   IMAGE_TAG=0.3.41 docker compose up -d
+#   # 发布当前版本（后端）：构建并打标签
+#   IMAGE_TAG=0.4.2 docker compose build backend sync-engine frontend
+#   IMAGE_TAG=0.4.2 docker compose up -d
 #
-#   # 回滚到 0.3.40（用已存在的本地镜像，不重新构建）
-#   IMAGE_TAG=0.3.40 docker compose up -d --no-build
+#   # 回滚到上一个已发布 tag（用已存在的本地镜像，不重新构建）
+#   IMAGE_TAG=0.4.0 docker compose up -d --no-build
 #
 # 注意：镜像回滚**不会**回滚数据库。迁移是不可逆的，回滚前请先跑
 # scripts/pre-migrate-backup.sh 留档，并确认新版本没有执行过破坏性迁移。

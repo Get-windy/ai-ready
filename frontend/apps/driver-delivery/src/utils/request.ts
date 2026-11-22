@@ -1,5 +1,6 @@
 import axios from 'axios'
 import type { AxiosInstance, AxiosRequestConfig, AxiosResponse, InternalAxiosRequestConfig } from 'axios'
+import { showToast } from 'vant'
 
 // 类型定义
 export interface ApiResponse<T = any> {
@@ -49,6 +50,25 @@ service.interceptors.request.use(
   (error) => Promise.reject(error)
 )
 
+/**
+ * 解包后端统一信封 `{ code, data, message }`。
+ *
+ * <p>拦截器 resolve 的是整个信封（不是 `data`），页面若直接 `res.records` 会永远是
+ * `undefined`。统一从这里取业务数据；当传入的已经是裸对象时原样返回。</p>
+ */
+export function unwrap<T = any>(res: any): T {
+  return (res && typeof res === 'object' && 'data' in res ? res.data : res) as T
+}
+
+// 403 统一提示；同一时间窗口内只提示一次，避免并发请求刷屏（Promise 仍正常 reject）
+let last403ToastAt = 0
+function notify403(message?: string) {
+  const now = Date.now()
+  if (now - last403ToastAt < 3000) return
+  last403ToastAt = now
+  showToast({ message: message || '没有操作权限（403）', duration: 2500 })
+}
+
 // 响应拦截器
 service.interceptors.response.use(
   (response: AxiosResponse<ApiResponse>) => {
@@ -60,6 +80,11 @@ service.interceptors.response.use(
 
     if (code === 200) {
       return response.data as any
+    }
+
+    if (code === 403) {
+      notify403(msg)
+      return Promise.reject(new Error(msg || '没有操作权限（403）'))
     }
 
     if (code === 401) {
@@ -75,6 +100,9 @@ service.interceptors.response.use(
     return Promise.reject(new Error(msg || '请求失败'))
   },
   (error) => {
+    if (error.response?.status === 403) {
+      notify403(error.response?.data?.message)
+    }
     if (error.response?.status === 401) {
       localStorage.removeItem('token')
       localStorage.removeItem('delivery_token')
