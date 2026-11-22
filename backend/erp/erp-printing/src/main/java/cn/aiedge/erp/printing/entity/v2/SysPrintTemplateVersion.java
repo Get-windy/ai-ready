@@ -1,6 +1,7 @@
 package cn.aiedge.erp.printing.entity.v2;
 
 import com.baomidou.mybatisplus.annotation.IdType;
+import com.baomidou.mybatisplus.annotation.TableField;
 import com.baomidou.mybatisplus.annotation.TableId;
 import com.baomidou.mybatisplus.annotation.TableName;
 import lombok.Data;
@@ -27,7 +28,8 @@ public class SysPrintTemplateVersion {
     /** 同一模板内递增的快照序号，从 1 开始 */
     private Integer versionNo;
 
-    /** 模板 JSON 原文（与 sys_print_template.template_json 内容一致） */
+    /** 模板 JSON 原文（与 sys_print_template.template_json 内容一致；PG 列是 jsonb） */
+    @TableField(value = "template_json", typeHandler = cn.aiedge.erp.printing.support.JsonbStringTypeHandler.class)
     private String templateJson;
 
     private String paperSize;

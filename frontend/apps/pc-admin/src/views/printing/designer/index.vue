@@ -312,8 +312,16 @@
               <a-button
                 block
                 size="small"
-                type="dashed"
                 style="margin-top: 8px"
+                @click="fieldPickerOpen = true"
+              >
+                字段勾选（显示到打印区）
+              </a-button>
+              <a-button
+                block
+                size="small"
+                type="dashed"
+                style="margin-top: 6px"
                 @click="addSectionEntry"
               >
                 ＋ 添加条目到当前区
@@ -326,6 +334,15 @@
                 @click="addItemColumn"
               >
                 ＋ 添加明细列
+              </a-button>
+              <a-button
+                block
+                size="small"
+                type="dashed"
+                style="margin-top: 6px"
+                @click="addFunctionColumn"
+              >
+                ＋ 添加函数列
               </a-button>
               <a-button
                 block
@@ -406,6 +423,7 @@
               :selected="selectedEntry"
               @select="onEntrySelect"
               @change="onPropChange"
+              @field-drop="onCanvasFieldDrop"
             />
           </div>
 
@@ -1021,6 +1039,27 @@
                       :max="6"
                       style="width: 100%"
                       @change="onPropChange"
+                    />
+                  </a-form-item>
+                  <a-form-item label="函数/表达式">
+                    <a-input
+                      :value="columnExpression(selectedEntryData)"
+                      placeholder="如 0、value * 2"
+                      @change="(e: any) => setColumnExpression(selectedEntryData, e.target.value)"
+                    />
+                  </a-form-item>
+                  <div class="form-hint">
+                    函数列可引用 value（绑定字段原值）和 #row（整行，如 #row['quantity'] * #row['unitPrice']）。
+                    例如价格列不想打印真实价格，表达式填 0。
+                  </div>
+                  <a-form-item label="合计">
+                    <a-select
+                      :value="selectedEntryData.agg || 'none'"
+                      :options="[
+                        { label: '不合计', value: 'none' },
+                        { label: '求和', value: 'sum' },
+                      ]"
+                      @change="(v: any) => setColumnAgg(selectedEntryData, v)"
                     />
                   </a-form-item>
                 </template>
@@ -1726,6 +1765,62 @@
           @change="onPropChange"
         />
       </a-drawer>
+
+      <!-- 字段勾选：页眉/单据信息/明细/合计/页脚统一勾选 -->
+      <a-drawer
+        v-model:open="fieldPickerOpen"
+        title="字段勾选（显示到打印区）"
+        placement="right"
+        :width="520"
+      >
+        <a-alert
+          type="info"
+          show-icon
+          message="勾选=加入该打印区；取消勾选=从该区移除。只影响这张模板，不删除单据字段。"
+          style="margin-bottom: 12px"
+        />
+        <a-collapse v-model:active-key="fieldPickerActive">
+          <a-collapse-panel
+            v-for="group in fieldPickerGroups"
+            :key="group.key"
+            :header="`${group.title}（已选 ${group.sections.reduce((sum, key) => sum + blockCount(key), 0)}）`"
+          >
+            <div
+              v-for="section in group.sections"
+              :key="section"
+              class="field-group"
+              @dragover.prevent
+              @drop="onPickerDrop($event, section)"
+            >
+              <div class="field-group-title">
+                {{ sectionTitleOf(section) }}
+              </div>
+              <div class="field-picker-list">
+                <div
+                  v-for="opt in sectionFieldChoices(section)"
+                  :key="opt.value"
+                  class="field-picker-row"
+                  draggable="true"
+                  @dragstart="onFieldDragStart($event, section, opt.value)"
+                >
+                  <a-checkbox
+                    :checked="sectionHasField(section, opt.value)"
+                    @change="(e: any) => toggleSectionField(section, opt.value, e.target.checked)"
+                  >
+                    {{ opt.label }}
+                  </a-checkbox>
+                </div>
+              </div>
+              <div
+                v-if="!sectionFieldChoices(section).length"
+                class="form-hint"
+              >
+                当前页面没有可选字段
+              </div>
+            </div>
+          </a-collapse-panel>
+        </a-collapse>
+      </a-drawer>
     </div>
 
     <!-- 载入模板时给出可见反馈，避免网络慢时看到一张空白画布 -->
@@ -1845,9 +1940,9 @@ interface TemplateJson {
   watermark?: Record<string, any>
   /** 公章：图片地址与毫米坐标 */
   stamp?: Record<string, any>
-  /** 隐藏价格；priceVisibility=HIDE 不打印 / MASK 用 *** 遮盖 */
+  /** 隐藏价格；priceVisibility=HIDE 不打印 / MASK 用 *** 遮盖 / ZERO 显示 0 */
   hidePrices?: boolean
-  priceVisibility?: 'HIDE' | 'MASK'
+  priceVisibility?: 'HIDE' | 'MASK' | 'ZERO'
   /** 其它顶层键（如针式套打的 offsetX/offsetY）：原样保留，保存时不能丢 */
   [key: string]: any
 }
@@ -2058,6 +2153,20 @@ const sectionBlocks = [
 ]
 
 const sectionBlockOptions = sectionBlocks.map((b) => ({ label: b.title, value: b.key }))
+
+/**
+ * 字段勾选面板按「页头 / 明细表 / 页尾」三组折叠，和主流打印模板中心一致。
+ * 页头包含每页页眉 + 单据信息；页尾包含合计 + 页脚。
+ */
+const fieldPickerGroups = [
+  { key: 'header', title: '页头', sections: ['pageHeader', 'docHeader'] },
+  { key: 'items', title: '明细表', sections: ['items'] },
+  { key: 'footer', title: '页尾', sections: ['summary', 'pageFooter'] },
+]
+
+/** 字段勾选面板：勾选=加入该打印区，取消=从该区移除（不删模板字段本身） */
+const fieldPickerOpen = ref(false)
+const fieldPickerActive = ref<string[]>(fieldPickerGroups.map((g) => g.key))
 
 /** 常用纸张尺寸（mm）。数据库纸型 CHECK 只允许 A4/A5/CUSTOM，针式纸走 CUSTOM + 宽高 */
 const PAPER_DIMENSIONS: Record<string, { width: number; height: number }> = {
@@ -2299,7 +2408,10 @@ const sectionLayerGroups = computed(() => {
     if (block.key === 'items') {
       const columns = s.items?.columns || []
       columns.forEach((col, idx) => {
-        options.push({ value: `column:${idx}`, label: `列 ${idx + 1}：${col.header || col.field || '未命名'}` })
+        options.push({
+          value: `column:${idx}`,
+          label: `列 ${idx + 1}：${col.header || col.field || '未命名'}${col.formatConfig?.type === 'expression' ? '（函数列）' : ''}`,
+        })
       })
     }
     if (options.length) groups.push({ key: block.key, label: block.title, options })
@@ -2321,6 +2433,135 @@ function blockCount(key: string) {
   if (!s) return 0
   if (key === 'items') return (s.items?.columns || []).length
   return ((s as any)[key]?.items || []).length
+}
+
+/** 某区可勾选的字段：字段清单 + 模板里已有但清单没覆盖的字段（如汇总计算字段） */
+function sectionFieldChoices(section: string): Array<{ value: string; label: string }> {
+  const base = section === 'items' ? itemFieldOptions.value : headFieldOptions.value
+  const map = new Map<string, string>()
+  for (const opt of base) {
+    if (opt.value) map.set(opt.value, opt.label || printFieldOptionLabel(opt.value))
+  }
+  const existing: string[] = section === 'items'
+    ? (templateJson.sections?.items?.columns || []).map((col) => col.field).filter(Boolean) as string[]
+    : (((templateJson.sections as any)?.[section]?.items || []) as any[])
+        .map((item) => item.field).filter(Boolean)
+  for (const field of existing) {
+    if (field && !map.has(field)) map.set(field, printFieldOptionLabel(field))
+  }
+  return [...map.entries()].map(([value, label]) => ({ value, label }))
+}
+
+function sectionHasField(section: string, field: string): boolean {
+  if (!templateJson.sections) return false
+  if (section === 'items') {
+    return (templateJson.sections.items?.columns || []).some((col) => col.field === field)
+  }
+  return (((templateJson.sections as any)[section]?.items || []) as any[])
+    .some((item) => item.field === field)
+}
+
+/** 勾选/取消勾选字段：加入或移出打印区；不删除数据本身 */
+function addFieldToSection(section: string, field: string) {
+  const sections: any = templateJson.sections
+  if (!sections || !field) return
+  if (section === 'items') {
+    const items = sections.items || (sections.items = { columns: [] })
+    const columns: any[] = Array.isArray(items.columns) ? items.columns : (items.columns = [])
+    if (!columns.some((col) => col.field === field)) {
+      columns.push({ header: printFieldLabel(field), field, width: 'auto' })
+    }
+    return
+  }
+  const block: any = sections[section]
+  if (!block) return
+  const items: any[] = Array.isArray(block.items) ? block.items : (block.items = [])
+  if (!items.some((item) => item.field === field)) {
+    items.push({
+      type: 'field',
+      field,
+      label: printFieldLabel(field),
+      ...(section === 'docHeader' ? { span: 6 } : section === 'summary' ? { span: 4 } : {}),
+    })
+  }
+}
+
+function removeFieldFromSection(section: string, field: string) {
+  const sections: any = templateJson.sections
+  if (!sections || !field) return
+  if (section === 'items') {
+    if (Array.isArray(sections.items?.columns)) {
+      sections.items.columns = sections.items.columns.filter((col: any) => col.field !== field)
+    }
+    return
+  }
+  const block: any = sections[section]
+  if (block && Array.isArray(block.items)) {
+    block.items = block.items.filter((item: any) => item.field !== field)
+  }
+}
+
+function toggleSectionField(section: string, field: string, checked: boolean) {
+  saveSnapshot()
+  if (checked) addFieldToSection(section, field)
+  else removeFieldFromSection(section, field)
+}
+
+/**
+ * 纸面拖放：把字段从页头/页尾/明细区拖到另一个区。
+ * 页头/页尾之间是真的「移动」；从明细拖到页头/页尾是复制（明细列仍保留）。
+ */
+function onCanvasFieldDrop(payload: { field: string; sourceSection: string; targetSection: string }) {
+  const { field, sourceSection, targetSection } = payload || {}
+  if (!field || !targetSection) return
+  saveSnapshot()
+  const movable = ['pageHeader', 'docHeader', 'summary', 'pageFooter']
+  if (sourceSection && sourceSection !== targetSection && movable.includes(sourceSection)) {
+    removeFieldFromSection(sourceSection, field)
+  }
+  addFieldToSection(targetSection, field)
+}
+
+/** 勾选面板内部拖放：页头字段拖到页尾（或反过来）即换区 */
+function onPickerDrop(event: DragEvent, targetSection: string) {
+  event.preventDefault()
+  const raw = event.dataTransfer?.getData('text/plain') || ''
+  if (!raw) return
+  let parsed: any = {}
+  try {
+    parsed = JSON.parse(raw)
+  } catch {
+    parsed = { field: raw }
+  }
+  if (!parsed?.field) return
+  onCanvasFieldDrop({
+    field: String(parsed.field),
+    sourceSection: String(parsed.sourceSection || ''),
+    targetSection,
+  })
+}
+
+/** 字段勾选行拖拽：拖到纸面的页头/页尾/明细区可直接换区 */
+function onFieldDragStart(event: DragEvent, section: string, field: string) {
+  if (!event.dataTransfer) return
+  event.dataTransfer.effectAllowed = 'copyMove'
+  event.dataTransfer.setData('text/plain', JSON.stringify({ field, sourceSection: section }))
+}
+
+/** 添加函数列：字段可留空，值由表达式计算（如打印价格列但显示 0） */
+function addFunctionColumn() {
+  const items = templateJson.sections?.items
+  if (!items) return
+  saveSnapshot()
+  if (!Array.isArray(items.columns)) items.columns = []
+  items.columns.push({
+    header: '函数列',
+    field: '',
+    width: 'auto',
+    formatConfig: { type: 'expression', expression: '0' },
+  })
+  sectionEditKey.value = 'items'
+  selectedEntry.value = { section: 'items', index: items.columns.length - 1, kind: 'column' }
 }
 
 function entryLabel(section: string, item: SectionEntry, idx: number) {
@@ -3618,6 +3859,31 @@ function setEntrySpan(item: any, span: number) {
   item.span = span || 1
 }
 
+function columnExpression(col: any): string {
+  return col?.formatConfig?.type === 'expression'
+    ? String(col.formatConfig.expression || '')
+    : ''
+}
+
+/** 函数列表达式：保存为引擎认识的 formatConfig.expression；清空则移除 */
+function setColumnExpression(col: any, value: string) {
+  if (!col) return
+  saveSnapshot()
+  const text = (value || '').trim()
+  if (!text) {
+    if (col.formatConfig?.type === 'expression') delete col.formatConfig
+    return
+  }
+  col.formatConfig = { ...(col.formatConfig || {}), type: 'expression', expression: text }
+}
+
+function setColumnAgg(col: any, value: string) {
+  if (!col) return
+  saveSnapshot()
+  if (value === 'sum') col.agg = 'sum'
+  else delete col.agg
+}
+
 function setEntryStyle(item: any, key: string, value: any) {
   if (!item) return
   saveSnapshot()
@@ -3903,6 +4169,8 @@ function buildSectionsPayload(sections: PrintTemplateSections) {
       if (c.align) col.align = c.align
       if (c.agg) col.agg = c.agg
       if (!isEmptyValue(c.digits)) col.digits = c.digits
+      // 函数列：引擎 cellValue() 读 formatConfig.expression
+      if (c.formatConfig && Object.keys(c.formatConfig).length) col.formatConfig = { ...c.formatConfig }
       // 列级字号/颜色/粗细：设计器选中某列设置后要落库，引擎按 style 白名单读取
       if (c.style && Object.keys(c.style).length) col.style = { ...c.style }
       if (c.nowrap) col.nowrap = true
@@ -4002,6 +4270,8 @@ function runPreflight(): PreflightIssue[] {
         push({ level: 'warning', message: '明细区没有列', detail: '单据类模板通常至少需要一列明细；纯文本模板可忽略' })
       }
       columns.forEach((col, columnIndex) => {
+        // 函数列允许不绑定字段（值完全由表达式产生），不能按普通列报「未绑定」
+        if (col?.formatConfig?.type === 'expression' && !col?.field) return
         checkField(col?.field, 'error', `明细第 ${columnIndex + 1} 列`,
           knownItemFields.value, { section: 'items', columnIndex })
       })
@@ -4033,6 +4303,7 @@ function runPreflight(): PreflightIssue[] {
           push({ level: 'error', message: `第 ${componentIndex + 1} 个表格没有列`, componentIndex })
         }
         columns.forEach((col: any, ci: number) => {
+          if (col?.formatConfig?.type === 'expression' && !col?.field) return
           if (!col?.field) {
             push({ level: 'warning', message: `第 ${componentIndex + 1} 个表格第 ${ci + 1} 列未绑定字段`, componentIndex })
           } else if (pageFieldsSampled.value && knownItemFields.value.size && !knownItemFields.value.has(col.field)) {
@@ -4440,7 +4711,9 @@ function generateLocalPreview(): string {
   const fieldText = (field?: string) => {
     if (!field) return ''
     if (templateJson.hidePrices && pricePattern.test(field)) {
-      return templateJson.priceVisibility === 'HIDE' ? '' : '***'
+      if (templateJson.priceVisibility === 'HIDE') return ''
+      if (templateJson.priceVisibility === 'ZERO') return '0'
+      return '***'
     }
     // 本地兜底预览没有数据，用中文名占位，避免整张预览都是英文变量名
     return `[${printFieldLabel(field)}]`
@@ -4704,6 +4977,24 @@ function cancelNameModal() {
   gap: 12px;
   padding: 10px 0;
   border-bottom: 1px solid #f0f0f0;
+}
+
+.field-picker-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.field-group + .field-group {
+  margin-top: 14px;
+}
+.field-group-title {
+  margin-bottom: 8px;
+  color: var(--text-2, #475569);
+  font-size: 13px;
+  font-weight: 600;
+}
+.field-picker-row {
+  cursor: grab;
 }
 
 .preflight-summary {

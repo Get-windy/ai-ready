@@ -31,6 +31,8 @@ public class SysPrintTemplate {
 
     private String templateName;
 
+    /** PG 列是 jsonb；必须用类型处理器显式按 jsonb 发送，否则 BaseMapper 的 insert/updateById 会报 varchar→jsonb */
+    @TableField(value = "template_json", typeHandler = cn.aiedge.erp.printing.support.JsonbStringTypeHandler.class)
     private String templateJson;
 
     private String paperSize;

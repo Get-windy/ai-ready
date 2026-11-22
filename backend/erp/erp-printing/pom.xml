@@ -36,10 +36,12 @@
             <version>${mybatis-plus.version}</version>
         </dependency>
 
+        <!-- compile 作用域：JsonbStringTypeHandler 需要 PGobject；运行期本来也依赖该驱动。
+             父 POM 的 dependencyManagement 默认是 runtime，必须显式覆盖。 -->
         <dependency>
             <groupId>org.postgresql</groupId>
             <artifactId>postgresql</artifactId>
-            <scope>runtime</scope>
+            <scope>compile</scope>
         </dependency>
 
         <dependency>

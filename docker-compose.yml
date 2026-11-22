@@ -19,8 +19,8 @@
 # 现在统一带 IMAGE_TAG：发布时指定版本，出问题可退回上一个 tag。
 #
 #   # 发布当前版本（后端）：构建并打标签
-#   IMAGE_TAG=0.4.2 docker compose build backend sync-engine frontend
-#   IMAGE_TAG=0.4.2 docker compose up -d
+#   IMAGE_TAG=0.4.3 docker compose build backend sync-engine frontend
+#   IMAGE_TAG=0.4.3 docker compose up -d
 #
 #   # 回滚到上一个已发布 tag（用已存在的本地镜像，不重新构建）
 #   IMAGE_TAG=0.4.0 docker compose up -d --no-build

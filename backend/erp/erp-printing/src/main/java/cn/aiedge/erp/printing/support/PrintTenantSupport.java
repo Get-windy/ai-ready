@@ -1,5 +1,6 @@
 package cn.aiedge.erp.printing.support;
 
+import cn.aiedge.base.config.MyBatisPlusConfig;
 import cn.dev33.satoken.stp.StpUtil;
 
 /**
@@ -35,9 +36,12 @@ public final class PrintTenantSupport {
             return explicit;
         }
         try {
-            Object sessionTenantId = StpUtil.getSession().get("tenantId");
-            if (sessionTenantId instanceof Number) {
-                return ((Number) sessionTenantId).longValue();
+            // 与业务查询共用同一个租户口径：优先平台超管的「活动租户」（act-as），
+            // 其次登录会话租户。否则超管切换租户后，业务数据按活动租户查、
+            // 打印模板/打印设置却仍按会话租户取，会出现「模板明明存在却查不到」。
+            Long resolved = MyBatisPlusConfig.getCurrentTenantIdValue();
+            if (resolved != null) {
+                return resolved;
             }
         } catch (Exception ignored) {
             // 无登录上下文（定时任务/内部调用）→ 走兜底租户

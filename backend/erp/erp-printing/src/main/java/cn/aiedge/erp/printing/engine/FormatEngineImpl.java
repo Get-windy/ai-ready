@@ -52,11 +52,18 @@ public class FormatEngineImpl implements FormatEngine {
     }
 
     private String formatByExpression(Object value, Map<String, Object> config) {
+        return formatByExpression(value, config, null);
+    }
+
+    /** 函数列带整行上下文：表达式可以引用 {@code row['quantity']} 等跨列字段 */
+    private String formatByExpression(Object value, Map<String, Object> config, Map<String, Object> row) {
         String expression = (String) config.get("expression");
         if (expression == null || expression.trim().isEmpty()) {
             return String.valueOf(value);
         }
-        Object result = expressionEvaluator.evaluate(expression, value);
+        Object result = row == null
+                ? expressionEvaluator.evaluate(expression, value)
+                : expressionEvaluator.evaluate(expression, value, Map.of("row", row));
         return result != null ? result.toString() : "";
     }
 
@@ -965,8 +972,7 @@ public class FormatEngineImpl implements FormatEngine {
             for (Map<String, Object> col : columns) {
                 String text;
                 if ("sum".equals(col.get("agg"))) {
-                    String field = str(col.get("field"), "");
-                    text = formatNumber(sumOf(allRows, field), intOf(col.get("digits"), 2));
+                    text = formatNumber(sumOfColumn(allRows, col), intOf(col.get("digits"), 2));
                 } else if (!labelPlaced) {
                     text = totalLabel;
                     labelPlaced = true;
@@ -1170,12 +1176,44 @@ public class FormatEngineImpl implements FormatEngine {
         Object raw = field.isEmpty() ? null : data.get(field);
         Map<String, Object> fc = (Map<String, Object>) item.get("formatConfig");
         if (fc != null && !fc.isEmpty()) {
+            if ("expression".equalsIgnoreCase(str(fc.get("type"), ""))) {
+                return formatByExpression(raw, fc, data);
+            }
             return format(raw, fc);
         }
         if (item.get("digits") != null) {
             return formatNumber(raw, intOf(item.get("digits"), 0));
         }
         return raw != null ? raw.toString() : "";
+    }
+
+    /**
+     * 合计列求和：函数列（formatConfig.type=expression）按**展示值**求和，
+     * 否则沿用原始字段求和。
+     *
+     * <p>例如「价格列显示 0」的函数列，合计也必须是 0；如果仍按原始价格求和，
+     * 表格显示 0、合计却是真实金额，打印出来会对不上账。</p>
+     */
+    private BigDecimal sumOfColumn(List<Map<String, Object>> rows, Map<String, Object> col) {
+        Object fc = col.get("formatConfig");
+        boolean expression = fc instanceof Map<?, ?> map
+                && "expression".equalsIgnoreCase(String.valueOf(map.get("type")));
+        if (!expression) {
+            return sumOf(rows, str(col.get("field"), ""));
+        }
+        BigDecimal sum = BigDecimal.ZERO;
+        for (Map<String, Object> row : rows) {
+            String text = cellValue(col, row);
+            if (text == null || text.isBlank()) {
+                continue;
+            }
+            try {
+                sum = sum.add(new BigDecimal(text.replace(",", "").trim()));
+            } catch (NumberFormatException ignore) {
+                // 非数值表达式不进合计
+            }
+        }
+        return sum;
     }
 
     /** 全量求和（合计行用，不能只算本页） */
@@ -1515,7 +1553,7 @@ public class FormatEngineImpl implements FormatEngine {
                 java.util.regex.Pattern.compile("(price|amount|money|单价|金额)",
                         java.util.regex.Pattern.CASE_INSENSITIVE);
 
-        private enum Mode { NONE, HIDE, MASK }
+        private enum Mode { NONE, HIDE, MASK, ZERO }
 
         private final Mode mode;
 
@@ -1531,6 +1569,9 @@ public class FormatEngineImpl implements FormatEngine {
             }
             if ("HIDE".equalsIgnoreCase(modeText)) {
                 return new PriceMask(Mode.HIDE);
+            }
+            if ("ZERO".equalsIgnoreCase(modeText)) {
+                return new PriceMask(Mode.ZERO);
             }
             Object hide = template.get("hidePrices");
             if (Boolean.TRUE.equals(hide) || "true".equalsIgnoreCase(String.valueOf(hide))) {
@@ -1550,7 +1591,9 @@ public class FormatEngineImpl implements FormatEngine {
         }
 
         String replacement() {
-            return mode == Mode.MASK ? "***" : "";
+            if (mode == Mode.MASK) return "***";
+            if (mode == Mode.ZERO) return "0";
+            return "";
         }
     }
 

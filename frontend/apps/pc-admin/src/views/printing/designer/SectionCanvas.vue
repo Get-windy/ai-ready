@@ -13,6 +13,8 @@
         v-if="flowItems('pageHeader').length"
         class="sc-flow"
         :style="flowBoxStyle('pageHeader')"
+        @dragover.prevent
+        @drop="onFieldDrop($event, 'pageHeader')"
       >
         <div
           v-for="(item, idx) in flowItems('pageHeader')"
@@ -25,6 +27,14 @@
           {{ displayValue(item) }}
         </div>
       </div>
+      <div
+        v-else
+        class="sc-drop-placeholder"
+        @dragover.prevent
+        @drop="onFieldDrop($event, 'pageHeader')"
+      >
+        拖入字段到页头
+      </div>
 
       <!-- 单据头 -->
       <div
@@ -32,6 +42,8 @@
         class="sc-grid"
         :class="{ bordered: isGridBordered('docHeader') }"
         :style="gridStyle('docHeader')"
+        @dragover.prevent
+        @drop="onFieldDrop($event, 'docHeader')"
       >
         <div
           v-for="(item, idx) in gridItems('docHeader')"
@@ -48,12 +60,22 @@
           <span class="sc-value">{{ displayValue(item) }}</span>
         </div>
       </div>
+      <div
+        v-else
+        class="sc-drop-placeholder"
+        @dragover.prevent
+        @drop="onFieldDrop($event, 'docHeader')"
+      >
+        拖入字段到单据信息
+      </div>
 
       <!-- 明细表 -->
       <div
         v-if="columns.length"
         class="sc-items-wrap"
         :class="{ 'is-selected-section': selected?.section === 'items' && selected?.kind !== 'column' }"
+        @dragover.prevent
+        @drop="onFieldDrop($event, 'items')"
       >
         <table
           ref="tableRef"
@@ -78,6 +100,11 @@
                 @click.stop="selectColumn(idx)"
               >
                 {{ col.header || '列' + (idx + 1) }}
+                <span
+                  v-if="col.formatConfig?.type === 'expression'"
+                  class="fn-col-mark"
+                  title="函数列"
+                >ƒ</span>
                 <span
                   v-if="idx < columns.length - 1"
                   class="sc-col-handle"
@@ -118,6 +145,14 @@
           拖动表头右侧边界调整列宽
         </div>
       </div>
+      <div
+        v-else
+        class="sc-drop-placeholder"
+        @dragover.prevent
+        @drop="onFieldDrop($event, 'items')"
+      >
+        拖入字段到明细表
+      </div>
 
       <!-- 合计区 -->
       <div
@@ -125,6 +160,8 @@
         class="sc-grid sc-summary"
         :class="{ bordered: isGridBordered('summary') }"
         :style="gridStyle('summary')"
+        @dragover.prevent
+        @drop="onFieldDrop($event, 'summary')"
       >
         <div
           v-for="(item, idx) in gridItems('summary')"
@@ -141,12 +178,22 @@
           <span class="sc-value">{{ displayValue(item) }}</span>
         </div>
       </div>
+      <div
+        v-else
+        class="sc-drop-placeholder"
+        @dragover.prevent
+        @drop="onFieldDrop($event, 'summary')"
+      >
+        拖入字段到合计
+      </div>
 
       <!-- 页脚 -->
       <div
         v-if="flowItems('pageFooter').length"
         class="sc-flow sc-footer"
         :style="flowBoxStyle('pageFooter')"
+        @dragover.prevent
+        @drop="onFieldDrop($event, 'pageFooter')"
       >
         <div
           v-for="(item, idx) in flowItems('pageFooter')"
@@ -158,6 +205,14 @@
         >
           {{ displayValue(item) }}
         </div>
+      </div>
+      <div
+        v-else
+        class="sc-drop-placeholder"
+        @dragover.prevent
+        @drop="onFieldDrop($event, 'pageFooter')"
+      >
+        拖入字段到页脚
       </div>
     </div>
   </div>
@@ -186,6 +241,7 @@ const props = defineProps<{
 const emit = defineEmits<{
   (e: 'select', payload: SectionSelected | null): void
   (e: 'change'): void
+  (e: 'field-drop', payload: { field: string; sourceSection: string; targetSection: string }): void
 }>()
 
 const PX_PER_MM = 3.75
@@ -310,6 +366,25 @@ function entryStyle(item: any) {
   }
 }
 
+/** 从字段勾选面板拖入纸面：按目标区添加到页头/单据信息/明细/合计/页脚 */
+function onFieldDrop(event: DragEvent, targetSection: string) {
+  event.preventDefault()
+  const raw = event.dataTransfer?.getData('text/plain') || ''
+  if (!raw) return
+  let parsed: any = {}
+  try {
+    parsed = JSON.parse(raw)
+  } catch {
+    parsed = { field: raw }
+  }
+  if (!parsed?.field) return
+  emit('field-drop', {
+    field: String(parsed.field),
+    sourceSection: String(parsed.sourceSection || ''),
+    targetSection,
+  })
+}
+
 function displayValue(item: any): string {
   const type = item?.type || 'label'
   if (type === 'label') return item?.content || ''
@@ -330,6 +405,11 @@ function displayValue(item: any): string {
 function formatValue(value: any, item: any): string {
   const cfg = item?.formatConfig
   if (!cfg) return String(value)
+  if (cfg.type === 'expression') {
+    // 设计器不做 SpEL 求值；常量表达式直接显示，其余用 ƒ 标示，真实结果看「预览」
+    const expr = String(cfg.expression || '').trim()
+    return /^-?\d+(\.\d+)?$/.test(expr) ? expr : 'ƒ'
+  }
   if (cfg.type === 'date') return String(value)
   if (cfg.type === 'number') {
     const n = Number(value)
@@ -345,8 +425,10 @@ function formatValue(value: any, item: any): string {
 
 function cellText(col: any, row: Record<string, any>): string {
   const field = col?.field
+  const value = field ? row?.[field] : undefined
+  // 函数列即使没有绑定字段也要显示；常量表达式（如 0）直接预览
+  if (col?.formatConfig?.type === 'expression') return formatValue(value, col)
   if (!field) return ''
-  const value = row?.[field]
   if (value === undefined || value === null || value === '') return `[${field}]`
   return formatValue(value, col)
 }
@@ -359,6 +441,11 @@ function sumOf(field: string): number {
 }
 
 function totalText(col: any, idx: number): string {
+  if (col?.formatConfig?.type === 'expression') {
+    const expr = String(col.formatConfig.expression || '').trim()
+    if (/^-?\d+(\.\d+)?$/.test(expr)) return expr
+    return col?.agg === 'sum' ? 'ƒ(合计)' : 'ƒ'
+  }
   if (col?.agg === 'sum' && col?.field) {
     return sumOf(col.field).toLocaleString('zh-CN', {
       minimumFractionDigits: Number(col.digits) || 2,
@@ -574,6 +661,17 @@ onUnmounted(stopResize)
   background: #fafafa;
 }
 
+.fn-col-mark {
+  display: inline-block;
+  margin-left: 2px;
+  padding: 0 2px;
+  border-radius: 2px;
+  background: #eef2ff;
+  color: #4f46e5;
+  font-size: 10px;
+  line-height: 1.2;
+}
+
 .sc-col-handle {
   position: absolute;
   top: 0;
@@ -586,6 +684,16 @@ onUnmounted(stopResize)
 
 .sc-col-handle:hover {
   background: rgb(47 107 255 / 25%);
+}
+
+.sc-drop-placeholder {
+  margin: 4px 0;
+  padding: 6px;
+  border: 1px dashed #cbd5e1;
+  border-radius: 3px;
+  color: #94a3b8;
+  font-size: 11px;
+  text-align: center;
 }
 
 .sc-drag-tip {

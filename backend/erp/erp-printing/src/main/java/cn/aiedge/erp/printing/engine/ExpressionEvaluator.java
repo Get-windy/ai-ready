@@ -8,6 +8,8 @@ import org.springframework.expression.spel.standard.SpelExpressionParser;
 import org.springframework.expression.spel.support.SimpleEvaluationContext;
 import org.springframework.stereotype.Component;
 
+import java.util.Map;
+import java.util.Collections;
 import java.util.concurrent.*;
 
 /**
@@ -43,6 +45,16 @@ public class ExpressionEvaluator {
      * @return 求值结果
      */
     public Object evaluate(String expression, Object value) {
+        return evaluate(expression, value, Collections.emptyMap());
+    }
+
+    /**
+     * 带上下文的求值：除 {@code value} 外，调用方可注入 {@code row} 等变量。
+     *
+     * <p>明细函数列需要跨列计算（如 {@code row['quantity'] * row['unitPrice']}），
+     * 只给 value 不够；这里把整行作为只读变量传给 SpEL。</p>
+     */
+    public Object evaluate(String expression, Object value, Map<String, Object> variables) {
         // 预处理：兼容 JS 风格运算符
         String spelExpr = preprocess(expression);
 
@@ -51,13 +63,18 @@ public class ExpressionEvaluator {
                 Expression exp = parser.parseExpression(spelExpr);
 
                 // 使用 SimpleEvaluationContext 只允许读属性，禁止写、调用方法、类型引用
+                // SpEL 在 rootObject 为 null 时不会继续解析变量名（报 property 'row' on null）；
+                // 函数列没有绑定字段时 value 就是 null，这里用空 Map 占位，变量仍正常注入
                 EvaluationContext ctx = SimpleEvaluationContext
                         .forReadOnlyDataBinding()
-                        .withRootObject(value)
+                        .withRootObject(value == null ? Collections.emptyMap() : value)
                         .build();
 
                 // 将 "value" 作为变量注入
                 ctx.setVariable("value", value);
+                if (variables != null) {
+                    variables.forEach(ctx::setVariable);
+                }
 
                 return exp.getValue(ctx);
             } catch (Exception e) {

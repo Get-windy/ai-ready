@@ -176,6 +176,9 @@
           <a-select-option value="MASK">
             用 *** 遮盖
           </a-select-option>
+          <a-select-option value="ZERO">
+            显示为 0
+          </a-select-option>
         </a-select>
       </a-form-item>
     </a-form>

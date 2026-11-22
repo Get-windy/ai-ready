@@ -1688,6 +1688,7 @@ function handleAction(actionKey: string, _parentKey?: string) {
       break
     case 'print-order':
     case 'print-summary':
+      // 已保存单据走后端装配；未保存单据用当前表单数据（printData 已统一提供 items）
       printDialogRef.value?.open()
       break
     case 'import':
@@ -1773,7 +1774,9 @@ const printData = computed(() => ({
   orderNo: formData.orderNo || '待生成',
   creatorName: formData.creatorName || currentUserName.value || '系统',
   createTime: formData.createTime || formatNow(),
+  // 打印模板统一用 items 引用明细；products 是表单编辑态的历史键名
   products: formData.products.filter((p: any) => p.productId != null),
+  items: formData.products.filter((p: any) => p.productId != null),
   totalAmount: totalAmount.value,
   billAmount: billAmount.value,
   totalQuantity: totalQuantity.value,

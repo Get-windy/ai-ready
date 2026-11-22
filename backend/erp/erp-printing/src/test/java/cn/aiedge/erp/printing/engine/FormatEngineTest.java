@@ -130,6 +130,96 @@ class FormatEngineTest {
     }
 
     @Test
+    @DisplayName("分区明细：函数列表达式生效，合计按展示值计算")
+    void testSectionFunctionColumn() {
+        String templateJson = """
+                {
+                    "paperSize": "A4",
+                    "paperWidth": 210,
+                    "paperHeight": 297,
+                    "margin": { "top": 10, "bottom": 10, "left": 10, "right": 10 },
+                    "sections": {
+                        "items": {
+                            "field": "items",
+                            "repeatHeader": true,
+                            "rowsPerPage": 0,
+                            "rowHeight": 8,
+                            "columns": [
+                                {
+                                    "header": "价格",
+                                    "field": "unitPrice",
+                                    "width": "60px",
+                                    "agg": "sum",
+                                    "digits": 2,
+                                    "formatConfig": { "type": "expression", "expression": "0" }
+                                }
+                            ]
+                        }
+                    }
+                }
+                """;
+        String dataJson = """
+                {"items": [{"unitPrice": 10}, {"unitPrice": 20}]}
+                """;
+        String html = formatEngine.renderToHtml(templateJson, dataJson);
+        assertTrue(html.contains("价格"));
+        assertTrue(html.contains("0.00"), "函数列与合计都应显示 0");
+        assertFalse(html.contains("10.00"), "不应打印原始单价");
+        assertFalse(html.contains("30.00"), "合计不应按原始单价求和");
+    }
+
+    @Test
+    @DisplayName("表达式：row 变量可读取明细行字段")
+    void testExpressionRowContext() {
+        ExpressionEvaluator evaluator = new ExpressionEvaluator();
+        Object result = evaluator.evaluate("#row['unitPrice'] * 0.5", null,
+                Map.of("row", Map.of("unitPrice", 10)));
+        assertEquals(5.0, ((Number) result).doubleValue(), 0.0001);
+    }
+
+    @Test
+    @DisplayName("分区明细：函数列可以用 row 跨列计算，合计按函数结果")
+    void testSectionFunctionColumnWithRowContext() {
+        String templateJson = """
+                {
+                    "paperSize": "A4",
+                    "paperWidth": 210,
+                    "paperHeight": 297,
+                    "margin": { "top": 10, "bottom": 10, "left": 10, "right": 10 },
+                    "sections": {
+                        "items": {
+                            "field": "items",
+                            "repeatHeader": true,
+                            "rowsPerPage": 0,
+                            "rowHeight": 8,
+                            "columns": [
+                                {
+                                    "header": "半价",
+                                    "field": "",
+                                    "width": "60px",
+                                    "agg": "sum",
+                                    "digits": 2,
+                                    "formatConfig": {
+                                        "type": "expression",
+                                        "expression": "#row['unitPrice'] * 0.5"
+                                    }
+                                }
+                            ]
+                        }
+                    }
+                }
+                """;
+        String dataJson = """
+                {"items": [{"unitPrice": 10}, {"unitPrice": 20}]}
+                """;
+        String html = formatEngine.renderToHtml(templateJson, dataJson);
+        assertTrue(html.contains("半价"));
+        assertTrue(html.contains("5"), "10 的半价应为 5");
+        assertTrue(html.contains("10"), "20 的半价应为 10");
+        assertTrue(html.contains("15.00"), "合计应为 15.00");
+    }
+
+    @Test
     @DisplayName("多标签排版：一行 2 个、超出自动分页")
     void testLabelSheetRowsAndPaging() {
         String templateJson = """

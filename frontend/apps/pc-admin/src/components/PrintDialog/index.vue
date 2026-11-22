@@ -661,11 +661,57 @@ function handleTemplateChange() {
  * ② **兼容路径**（页面自己给 printData）—— 模板正文按需单独取（列表接口不再回传 templateJson），
  *    打印设置仍由前端加工（这份口径已在服务端另有一份实现，供路径 ① 使用）。
  */
+function hasDocumentContext(): boolean {
+  return props.documentId !== null && props.documentId !== undefined && props.documentId !== ''
+}
+
+/**
+ * 单据页与报表页的数据路径边界。
+ *
+ * <p>页面已注册后端 PrintDataProvider（backendAssemble=true）时，打印数据必须由后端
+ * 按 documentId 装配 —— 不允许再走前端 printData，否则两套字段契约会漂移（销售订单
+ * 的 products/items 就是这样丢失明细的）。报表/列表页没有单据主键，才走页面自备数据。</p>
+ */
+function hasLocalPrintRows(): boolean {
+  const data = normalizePrintData(props.printData)
+  return Array.isArray(data.items) && data.items.length > 0
+}
+
+function guardDataPath(): boolean {
+  if (backendAssemble.value && !hasDocumentContext() && !hasLocalPrintRows()) {
+    message.warning('该页面按单据打印：请先保存单据，或确保页面提供了当前明细数据')
+    return false
+  }
+  return true
+}
+
+/**
+ * 兼容路径的数据归一化：模板统一用 {@code items} 引用明细，
+ * 但各业务页面的 printData 可能叫 products/details/lines/rows。
+ * 不在这里补一层，模板里的明细表就会因为取不到 items 而整块不打印。
+ */
+function normalizePrintData(raw: Record<string, any> | undefined): Record<string, any> {
+  const data = { ...(raw || {}) }
+  if (Array.isArray(data.items) && data.items.length > 0) return data
+  for (const key of ['products', 'details', 'lines', 'orderItems', 'rows', 'records']) {
+    if (Array.isArray(data[key]) && data[key].length > 0) {
+      data.items = data[key]
+      break
+    }
+  }
+  // 结果集模板用的是 rows；两个键互为兜底，避免「模板要 rows、页面给 items」时整表不打印
+  if ((!Array.isArray(data.rows) || data.rows.length === 0) && Array.isArray(data.items)) {
+    data.rows = data.items
+  }
+  return data
+}
+
 async function handlePreview() {
   if (!selectedTemplateId.value) {
     message.warning('请先选择打印模板')
     return
   }
+  if (!guardDataPath()) return
   // 快速切换模板时只认最后一次请求，避免旧结果覆盖新预览
   const seq = ++previewRequestSeq
   rendering.value = true
@@ -691,7 +737,7 @@ async function handlePreview() {
       : JSON.stringify(tpl.templateJson)
     // 打印设置在此处**真正作用于打印内容**：小数位格式化 + 「打印内容」派生的 batchEffectiveText
     // （配置读不到时 applyPrintBehavior 原样返回）
-    const renderData = applyPrintBehavior(props.printData || {}, printBehavior.value)
+    const renderData = applyPrintBehavior(normalizePrintData(props.printData), printBehavior.value)
     const res = await printingApi.renderTemplate({
       templateJson,
       dataJson: JSON.stringify(renderData),
@@ -719,6 +765,7 @@ async function handlePreview() {
  * ④ 没有可执行打印链时不伪造任务，明确提示先配置打印链，并回显用户已勾选的在线客户端。
  */
 async function submitRemotePrint(): Promise<boolean> {
+  if (!guardDataPath()) return false
   if (remoteDisabled.value) {
     message.warning('远程打印已在「打印设置 → 远程打印」中关闭，请改用本地打印')
     return false
@@ -749,7 +796,7 @@ async function submitRemotePrint(): Promise<boolean> {
     const useBackend = docId !== null && docId !== undefined && docId !== '' && backendAssemble.value
     const renderData = useBackend
       ? {}
-      : applyPrintBehavior(props.printData || {}, printBehavior.value)
+      : applyPrintBehavior(normalizePrintData(props.printData), printBehavior.value)
 
     let createdTasks = 0
     for (const range of plan.ranges) {
@@ -817,6 +864,7 @@ function buildPrintDocument(html: string): string {
 }
 
 async function printLocal(autoRender = false): Promise<boolean> {
+  if (!guardDataPath()) return false
   if (!previewHtml.value) {
     if (!autoRender) {
       message.warning('请先预览模板')
