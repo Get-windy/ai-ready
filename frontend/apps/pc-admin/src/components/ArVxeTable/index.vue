@@ -48,7 +48,6 @@
       :show-header-overflow="true"
       :row-config="rowConfig"
       :column-config="columnConfig"
-      :resizable-config="resizableConfig"
       :checkbox-config="checkboxConfig"
       :radio-config="radioConfig"
       :expand-config="expandConfig"
@@ -82,7 +81,15 @@
         type="expand"
         width="48"
         align="center"
-      />
+      >
+        <template #content="slotParams">
+          <slot
+            name="expandedRowRender"
+            :record="slotParams.row.__ar_row__"
+            :index="slotParams.rowIndex"
+          />
+        </template>
+      </vxe-column>
 
       <!-- 数据列 -->
       <vxe-column
@@ -131,21 +138,7 @@
 
       <!-- 空数据：AntD #emptyText 原样转发；未提供时用 a-empty（与 a-table 默认一致） -->
       <template #empty>
-        <slot name="emptyText">
-          <a-empty :image="simpleEmptyImage" />
-        </slot>
-      </template>
-
-      <!-- 展开行内容：AntD #expandedRowRender → vxe expand 列 content 插槽 -->
-      <template
-        v-if="hasExpandedRowRender"
-        #expandContent="slotParams"
-      >
-        <slot
-          name="expandedRowRender"
-          :record="slotParams.row.__ar_row__"
-          :index="slotParams.rowIndex"
-        />
+        <component :is="EmptyContent" />
       </template>
     </vxe-table>
 
@@ -249,7 +242,7 @@ interface VxeMappedColumn {
   align?: 'left' | 'center' | 'right'
   headerAlign?: 'left' | 'center' | 'right'
   sortable?: boolean
-  showOverflow?: boolean
+  showOverflow?: 'ellipsis' | 'title' | 'tooltip' | boolean
   /** 是否需要在 vxe 单元格插槽里回调页面（bodyCell 插槽或 customRender） */
   hasDefaultSlot: boolean
   /** 原始 AntD 列（插槽回调里回传，保证 column.key / column.dataIndex 可用） */
@@ -266,8 +259,8 @@ const attrs = useAttrs()
 // ============================ Props ============================
 const props = withDefaults(
   defineProps<{
-    /** 列配置（AntD ColumnsType） */
-    columns?: AntColumn[]
+    /** 列配置（AntD ColumnsType；保持宽类型以兼容 key 为 number 的分组列） */
+    columns?: any[]
     /** 数据源 */
     dataSource?: any[]
     /** 分页：配置对象或 false（false 不渲染分页） */
@@ -333,6 +326,12 @@ const emit = defineEmits<{
 defineOptions({ name: 'ArVxeTable', inheritAttrs: false })
 
 const instance = getCurrentInstance()
+
+/** 空状态：优先页面 #emptyText 插槽，否则回到 AntD 的空状态占位图 */
+const EmptyContent = () => {
+  const slot = instance?.slots?.emptyText
+  return slot ? (slot({}) as VNode[]) : h(Empty, { image: simpleEmptyImage as any })
+}
 const slotNames = (): string[] => Object.keys(instance?.slots || {})
 
 const vxeRef = ref<any>(null)
@@ -382,7 +381,7 @@ const fallbackReasons = computed<string[]>(() => {
       }
     }
   }
-  scanColumns(props.columns)
+  scanColumns(props.columns as AntColumn[] | undefined)
 
   // ③ locale 里除 emptyText 之外的 AntD 文案钩子
   for (const key of Object.keys(props.locale || {})) {
@@ -516,7 +515,7 @@ const toFixed = (fixed: AntColumn['fixed']): 'left' | 'right' | undefined => {
 
 const vxeColumns = computed<VxeMappedColumn[]>(() => {
   const needBodySlot = !!instance?.slots?.bodyCell
-  return (props.columns || []).map((col, index) => {
+  return ((props.columns || []) as AntColumn[]).map((col, index) => {
     const { field, dataPath } = toField(col, index)
     return {
       field,
@@ -607,12 +606,11 @@ const maxHeight = computed(() => {
 
 const hasScrollX = computed(() => {
   const x = props.scroll?.x
-  return x !== undefined && x !== null && x !== false
+  return x !== undefined && x !== null
 })
 
 // 横向滚动由列宽总和决定；显式给了 scroll.x 时用 min-width 撑开，保证不挤压列
 const columnConfig = computed(() => ({ minWidth: 80, resizable: false, useKey: true }))
-const resizableConfig = computed(() => ({ isPeerDrag: false }))
 const rowConfig = computed(() => ({ keyField: '__ar_row_key__', isHover: true, isCurrent: false }))
 const virtualYConfig = computed(() => ({ enabled: false, gt: 2000 }))
 // 纵向滚动交给 max-height 原生滚动条（不启用 vxe 虚拟滚动：a-table 页面普遍依赖真实 DOM 高度）
@@ -636,6 +634,11 @@ const paginationObject = computed<AntPaginationConfig | null>(() => {
 const antPaginationProps = computed(() => {
   const p = paginationObject.value || {}
   const total = Number(p.total ?? props.dataSource.length ?? 0)
+  const showTotal = typeof p.showTotal === 'function'
+    ? p.showTotal
+    : p.showTotal
+      ? (t: number) => `共 ${t} 条`
+      : undefined
   return {
     current: Number(p.current ?? p.defaultCurrent ?? 1),
     pageSize: Number(p.pageSize ?? p.defaultPageSize ?? 10),
@@ -643,7 +646,7 @@ const antPaginationProps = computed(() => {
     showSizeChanger: p.showSizeChanger !== false,
     showQuickJumper: p.showQuickJumper ?? false,
     pageSizeOptions: p.pageSizeOptions ?? ['10', '20', '50', '100'],
-    showTotal: p.showTotal ?? ((t: number) => `共 ${t} 条`),
+    ...(showTotal ? { showTotal } : {}),
     size: p.size,
     disabled: p.disabled,
     simple: p.simple,

@@ -125,7 +125,7 @@
           <!-- Tab 1: 页面配置 -->
           <a-tab-pane key="pageConfig" tab="页面配置">
             <p class="config-hint">勾选后自动保存，该设置对所有操作员生效</p>
-            <a-table
+            <ArVxeTable
               :columns="pageConfigTableColumns"
               :data-source="pageConfigFields"
               :pagination="false"
@@ -146,7 +146,7 @@
                   <a-checkbox :checked="record.enterJump" @change="(e: any) => handlePageConfigEnterJumpChange(record.key, e.target.checked)" />
                 </template>
               </template>
-            </a-table>
+            </ArVxeTable>
           </a-tab-pane>
           <!-- Tab 2: 录单默认值 -->
           <a-tab-pane key="defaultValues" tab="录单默认值">
@@ -208,7 +208,7 @@
           <a-input v-model:value="returnForm.remark" style="width:320px" placeholder="归还备注" />
         </a-form-item>
       </a-form>
-      <a-table
+      <ArVxeTable
         :columns="returnColumns"
         :data-source="returnItems"
         :pagination="false"
@@ -224,7 +224,7 @@
             <a-input-number v-model:value="record.returnQuantity" :min="0" :max="record.remaining" style="width:120px" :disabled="record.remaining <= 0" placeholder="0" />
           </template>
         </template>
-      </a-table>
+      </ArVxeTable>
     </a-modal>
   <!-- 打印：按单据打印 -->
   <PrintDialog
@@ -237,6 +237,7 @@
 </template>
 
 <script setup lang="ts">
+import ArVxeTable from '@/components/ArVxeTable/index.vue'
 import { computed, ref, reactive, onMounted, nextTick, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { message } from 'ant-design-vue'

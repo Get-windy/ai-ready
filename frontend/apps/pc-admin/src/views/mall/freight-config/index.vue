@@ -128,7 +128,7 @@
                     </span>
                   </div>
 
-                  <a-table
+                  <ArVxeTable
                     :columns="regionColumns"
                     :data-source="freight.regions"
                     :pagination="false"
@@ -270,7 +270,7 @@
                         >—</span>
                       </template>
                     </template>
-                  </a-table>
+                  </ArVxeTable>
 
                   <div class="table-foot">
                     <a-button
@@ -313,7 +313,7 @@
                     >
                       请添加至少1条提货地址，以免影响买家商城下单
                     </div>
-                    <a-table
+                    <ArVxeTable
                       v-else
                       :columns="pickupColumns"
                       :data-source="pickup.addresses"
@@ -354,7 +354,7 @@
                           </a-button>
                         </template>
                       </template>
-                    </a-table>
+                    </ArVxeTable>
                     <div style="margin-top: 12px">
                       <a-button
                         size="small"
@@ -382,7 +382,7 @@
                   按订单金额区间设置运费：区间为 [最小金额, 最大金额]，最大金额留空表示「不限」；
                   同一地区区间不得重叠。
                 </div>
-                <a-table
+                <ArVxeTable
                   :columns="tierColumns"
                   :data-source="tierModal.tiers"
                   :pagination="false"
@@ -429,7 +429,7 @@
                       </a-button>
                     </template>
                   </template>
-                </a-table>
+                </ArVxeTable>
                 <div class="table-foot">
                   <a-button
                     size="small"
@@ -467,6 +467,7 @@
 </template>
 
 <script setup lang="ts">
+import ArVxeTable from '@/components/ArVxeTable/index.vue'
 /**
  * 运费设置（商城 → 商城设置 → 运费设置）
  * 对标文档：docs/Yh-Spec/手动整理对标开发文档/交易模块/运费设置开发文档.md

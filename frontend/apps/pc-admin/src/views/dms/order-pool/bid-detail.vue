@@ -18,7 +18,7 @@
         </a-space>
       </template>
 
-      <a-table
+      <ArVxeTable
         :data-source="dataSource"
         :columns="columns"
         :loading="loading"
@@ -61,12 +61,13 @@
             <span v-else>-</span>
           </template>
         </template>
-      </a-table>
+      </ArVxeTable>
     </PageContainer>
   </ErrorBoundary>
 </template>
 
 <script setup lang="ts">
+import ArVxeTable from '@/components/ArVxeTable/index.vue'
 import { ref, onMounted } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { message } from 'ant-design-vue'

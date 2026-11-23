@@ -141,7 +141,7 @@
           />
           <a-button type="primary" @click="fetchExpenseDocs">查询</a-button>
         </div>
-        <a-table
+        <ArVxeTable
           :columns="expensePickerCols"
           :data-source="expenseDocList"
           :loading="expenseDocLoading"
@@ -153,7 +153,7 @@
           <template #bodyCell="{ column, record }">
             <template v-if="column.key === 'expenseAmount'">¥{{ fmtAmount(record.totalAmount) }}</template>
           </template>
-        </a-table>
+        </ArVxeTable>
         <div class="picker-footer">
           <a-space>
             <a-button @click="showExpensePicker = false">取消</a-button>
@@ -182,7 +182,7 @@
           />
           <a-button type="primary" @click="fetchInbounds">查询</a-button>
         </div>
-        <a-table
+        <ArVxeTable
           :columns="inboundPickerCols"
           :data-source="inboundList"
           :loading="inboundLoading"
@@ -197,7 +197,7 @@
               <a-tag :color="record.status === 9 ? 'green' : 'blue'">{{ inboundStatusText(record.status) }}</a-tag>
             </template>
           </template>
-        </a-table>
+        </ArVxeTable>
         <div class="picker-footer">
           <a-space>
             <a-button @click="showInboundPicker = false">取消</a-button>
@@ -212,6 +212,7 @@
 </template>
 
 <script setup lang="ts">
+import ArVxeTable from '@/components/ArVxeTable/index.vue'
 import { ref, reactive, computed, onMounted, onUnmounted, nextTick, watch } from 'vue'
 import { useRouter, useRoute } from 'vue-router'
 import { message, Modal } from 'ant-design-vue'

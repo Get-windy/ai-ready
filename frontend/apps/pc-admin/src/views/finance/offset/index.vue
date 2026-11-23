@@ -298,7 +298,7 @@
               label="未结应收（勾选参与对冲的单据，填写本次对冲金额）"
               style="margin-top: 16px"
             >
-              <a-table
+              <ArVxeTable
                 :columns="docColumns"
                 :data-source="arDocs"
                 :loading="docsLoading"
@@ -330,7 +330,7 @@
                     />
                   </template>
                 </template>
-              </a-table>
+              </ArVxeTable>
             </a-form-item>
 
             <!-- 未结应付明细 -->
@@ -338,7 +338,7 @@
               v-if="createForm.partyId"
               label="未结应付（勾选参与对冲的单据，填写本次对冲金额）"
             >
-              <a-table
+              <ArVxeTable
                 :columns="docColumns"
                 :data-source="apDocs"
                 :loading="docsLoading"
@@ -370,7 +370,7 @@
                     />
                   </template>
                 </template>
-              </a-table>
+              </ArVxeTable>
             </a-form-item>
 
             <a-descriptions
@@ -461,6 +461,7 @@
 </template>
 
 <script setup lang="ts">
+import ArVxeTable from '@/components/ArVxeTable/index.vue'
 import { ref, reactive, computed, onMounted, onUnmounted } from 'vue'
 import { onBeforeRouteLeave } from 'vue-router'
 import ErrorBoundary from '@/components/ErrorBoundary/ErrorBoundary.vue'

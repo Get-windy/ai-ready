@@ -480,7 +480,7 @@
         :width="820"
         :footer="null"
       >
-        <a-table
+        <ArVxeTable
           :data-source="historyRows"
           :columns="historyColumns"
           :loading="historyLoading"
@@ -502,7 +502,7 @@
               {{ formatTime(record.handoverTime) || '-' }}
             </template>
           </template>
-        </a-table>
+        </ArVxeTable>
       </a-modal>
 
       <!-- ═══ 证件到期提醒（保险 / 年检 / 营运证） ═══ -->
@@ -528,7 +528,7 @@
             7 天内 {{ expiringRows.filter(r => r.warnLevel === 'WARNING').length }}
           </a-tag>
         </div>
-        <a-table
+        <ArVxeTable
           :data-source="expiringRows"
           :columns="expiringColumns"
           :loading="expiringLoading"
@@ -544,7 +544,7 @@
               </span>
             </template>
           </template>
-        </a-table>
+        </ArVxeTable>
       </a-modal>
 
       <!-- ═══ 页面配置（查询条件 / 功能按钮） ═══ -->
@@ -570,6 +570,7 @@
 </template>
 
 <script setup lang="ts">
+import ArVxeTable from '@/components/ArVxeTable/index.vue'
 import { ref, reactive, computed, onMounted, onActivated, onBeforeUnmount } from 'vue'
 import { message, Modal } from 'ant-design-vue'
 import { useRouter } from 'vue-router'

@@ -515,7 +515,7 @@
           >
             当前模板：{{ versionTemplateName }}
           </div>
-          <a-table
+          <ArVxeTable
             :columns="versionColumns"
             :data-source="versions"
             :loading="versionLoading"
@@ -544,7 +544,7 @@
                 </a-space>
               </template>
             </template>
-          </a-table>
+          </ArVxeTable>
         </a-drawer>
 
         <!-- 版本正文查看 -->
@@ -609,6 +609,7 @@
 </template>
 
 <script setup lang="ts">
+import ArVxeTable from '@/components/ArVxeTable/index.vue'
 import { ref, reactive, computed, nextTick, onMounted, onUnmounted, h } from 'vue'
 import { onBeforeRouteLeave, useRouter } from 'vue-router'
 import { message, Modal } from 'ant-design-vue'

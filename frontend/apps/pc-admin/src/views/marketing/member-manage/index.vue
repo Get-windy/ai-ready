@@ -479,7 +479,7 @@
         width="1000px"
         :footer="null"
       >
-        <a-table
+        <ArVxeTable
           :columns="POINTS_COLUMNS"
           :data-source="pointsRows"
           :loading="pointsLoading"
@@ -493,7 +493,7 @@
               {{ fmtTime(record.createTime) }}
             </template>
           </template>
-        </a-table>
+        </ArVxeTable>
         <div class="modal-footer-tip">
           共 {{ pointsRows.length }} 条流水（数据源：销售订单积分流水，与销售开单「会员信息」Tab 同源）
         </div>
@@ -621,6 +621,7 @@
 </template>
 
 <script setup lang="ts">
+import ArVxeTable from '@/components/ArVxeTable/index.vue'
 import { ref, reactive, computed, onMounted, onBeforeUnmount } from 'vue'
 import { useRouter } from 'vue-router'
 import { message, Modal } from 'ant-design-vue'

@@ -1104,7 +1104,7 @@
         :footer="null"
         :width="920"
       >
-        <a-table
+        <ArVxeTable
           :columns="pendingColumns"
           :data-source="pendingPayments"
           :loading="pendingLoading"
@@ -1139,7 +1139,7 @@
               {{ record[column.dataIndex as string] ?? '-' }}
             </template>
           </template>
-        </a-table>
+        </ArVxeTable>
         <a-empty
           v-if="!pendingLoading && pendingPayments.length === 0"
           description="暂无待确认收款的线下付款单"
@@ -1156,6 +1156,7 @@
 </template>
 
 <script setup lang="ts">
+import ArVxeTable from '@/components/ArVxeTable/index.vue'
 import { ref, reactive, computed, onMounted, onBeforeUnmount } from 'vue'
 import { message } from 'ant-design-vue'
 import dayjs from 'dayjs'

@@ -346,7 +346,7 @@
             </a-space>
           </div>
 
-          <a-table
+          <ArVxeTable
             :columns="bookColumns"
             :data-source="books"
             :loading="bookLoading"
@@ -387,7 +387,7 @@
                 </a-space>
               </template>
             </template>
-          </a-table>
+          </ArVxeTable>
 
           <!-- 账套新建 / 编辑 -->
           <a-modal
@@ -824,6 +824,7 @@
 </template>
 
 <script setup lang="ts">
+import ArVxeTable from '@/components/ArVxeTable/index.vue'
 import { computed, onMounted, reactive, ref } from 'vue'
 import { message, type FormInstance } from 'ant-design-vue'
 import type { RuleObject } from 'ant-design-vue/es/form'

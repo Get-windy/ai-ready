@@ -437,7 +437,7 @@
                   </a-button>
                 </a-space>
               </template>
-              <a-table
+              <ArVxeTable
                 :columns="LEVEL_COLUMNS"
                 :data-source="levelRules"
                 :loading="levelLoading"
@@ -476,7 +476,7 @@
                     </a-button>
                   </template>
                 </template>
-              </a-table>
+              </ArVxeTable>
               <div class="detail-tip">
                 升级门槛满足「累计消费额」或「积分」任一即升到该级；命中门槛最高的那一级为目标等级。
                 执行升降级受本页「会员自动升级」开关门控。
@@ -523,7 +523,7 @@
             <PlusOutlined /> 新增商品系数
           </a-button>
         </div>
-        <a-table
+        <ArVxeTable
           :columns="detailColumns"
           :data-source="detailRules"
           :loading="detailLoading"
@@ -553,7 +553,7 @@
               </a-button>
             </template>
           </template>
-        </a-table>
+        </ArVxeTable>
         <div class="detail-tip">
           积分系数 = 每 1 元销售金额累计的积分数；未配置系数的商品按「按销售金额积分」的全局比例计算。
         </div>
@@ -655,7 +655,7 @@
           共评估 <b>{{ levelEval?.total ?? 0 }}</b> 人：升级 <b>{{ levelEval?.upgrade ?? 0 }}</b>、
           降级 <b>{{ levelEval?.downgrade ?? 0 }}</b>、首次定级 <b>{{ levelEval?.init ?? 0 }}</b>
         </div>
-        <a-table
+        <ArVxeTable
           :columns="EVAL_COLUMNS"
           :data-source="levelEval?.changes || []"
           :pagination="{ pageSize: 10 }"
@@ -672,7 +672,7 @@
         width="860px"
         :footer="null"
       >
-        <a-table
+        <ArVxeTable
           :columns="EXPIRING_COLUMNS"
           :data-source="expiringRows"
           :loading="expiring"
@@ -697,6 +697,7 @@
 </template>
 
 <script setup lang="ts">
+import ArVxeTable from '@/components/ArVxeTable/index.vue'
 import { ref, reactive, computed, onMounted } from 'vue'
 import { message, Modal } from 'ant-design-vue'
 import { QuestionCircleOutlined, PlusOutlined } from '@ant-design/icons-vue'

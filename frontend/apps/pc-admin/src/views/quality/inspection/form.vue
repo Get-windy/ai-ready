@@ -76,13 +76,13 @@
         <a-tabs v-model:active-key="configModalTab" size="small">
           <a-tab-pane key="page" tab="页面配置">
             <p class="config-hint">勾选后自动保存，该设置对所有操作员生效</p>
-            <a-table :columns="fConfigColumns" :data-source="pageConfigRows" :pagination="false" size="small" row-key="key" :scroll="{ x: 'max-content' }">
+            <ArVxeTable :columns="fConfigColumns" :data-source="pageConfigRows" :pagination="false" size="small" row-key="key" :scroll="{ x: 'max-content' }">
               <template #bodyCell="{ column, record }">
                 <template v-if="column.key === 'displayName'"><a-input v-model:value="record.label" size="small" @blur="savePageConfig" /></template>
                 <template v-if="column.key === 'visible'"><a-checkbox :checked="record.visible" @change="(e: any) => { record.visible = e.target.checked; savePageConfig() }" /></template>
                 <template v-if="column.key === 'enterJump'"><a-checkbox :checked="record.enterJump" @change="(e: any) => { record.enterJump = e.target.checked; savePageConfig() }" :disabled="!record.visible" /></template>
               </template>
-            </a-table>
+            </ArVxeTable>
           </a-tab-pane>
           <a-tab-pane key="default" tab="录单默认值">
             <a-form :label-col="{ span: 6 }" :wrapper-col="{ span: 14 }">
@@ -103,6 +103,7 @@
 </template>
 
 <script setup lang="ts">
+import ArVxeTable from '@/components/ArVxeTable/index.vue'
 import { ref, reactive, computed, onMounted } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { message } from 'ant-design-vue'

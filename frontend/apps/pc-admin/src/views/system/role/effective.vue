@@ -118,7 +118,7 @@
               :message="`另有 ${fieldOrphanRules.length} 条规则指向未登记的字段（本页列不出来）：${fieldOrphanRules.join('、')}`"
             />
 
-            <a-table
+            <ArVxeTable
               v-if="fieldOptions.length"
               size="small"
               :columns="fieldMatrixColumns"
@@ -161,7 +161,7 @@
                   </span>
                 </template>
               </template>
-            </a-table>
+            </ArVxeTable>
             <a-empty
               v-else
               :image="false"
@@ -175,6 +175,7 @@
 </template>
 
 <script setup lang="ts">
+import ArVxeTable from '@/components/ArVxeTable/index.vue'
 /**
  * 有效权限总览（期二）
  *

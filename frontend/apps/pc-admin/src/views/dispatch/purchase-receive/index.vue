@@ -298,7 +298,7 @@
               {{ num(detail.unreceiveQuantity) }}
             </a-descriptions-item>
           </a-descriptions>
-          <a-table
+          <ArVxeTable
             class="detail-items"
             :data-source="detailItems"
             :columns="detailItemColumns"
@@ -327,6 +327,7 @@
 </template>
 
 <script setup lang="ts">
+import ArVxeTable from '@/components/ArVxeTable/index.vue'
 import { ref, reactive, computed, nextTick, onMounted, onUnmounted } from 'vue'
 import { message, Modal } from 'ant-design-vue'
 import {

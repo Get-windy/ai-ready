@@ -647,7 +647,7 @@
         :footer="null"
         :width="760"
       >
-        <a-table
+        <ArVxeTable
           :columns="followRecordColumns"
           :data-source="followRecords"
           :loading="followRecordsLoading"
@@ -663,7 +663,7 @@
               {{ followUpResultText(record.followUpResult) }}
             </template>
           </template>
-        </a-table>
+        </ArVxeTable>
       </a-modal>
 
       <!-- ═══ 全屏详情抽屉（新建/编辑客户） ═══ -->
@@ -958,6 +958,7 @@
 </template>
 
 <script setup lang="ts">
+import ArVxeTable from '@/components/ArVxeTable/index.vue'
 import { ref, reactive, computed, watch, onMounted, onUnmounted, nextTick } from 'vue'
 import { useRouter, onBeforeRouteLeave } from 'vue-router'
 import { message, Modal } from 'ant-design-vue'

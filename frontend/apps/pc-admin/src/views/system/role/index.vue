@@ -322,7 +322,7 @@
               style="margin-bottom: 8px"
               message="成员列表加载失败，无法显示人数（不代表没人挂这个角色）"
             />
-            <a-table
+            <ArVxeTable
               :columns="memberColumns"
               :data-source="members"
               :loading="membersLoading"
@@ -347,7 +347,7 @@
               <template #emptyText>
                 <span class="role-detail__empty">还没有人挂这个角色</span>
               </template>
-            </a-table>
+            </ArVxeTable>
           </a-card>
 
           <!-- ③ 有效权限：把「最终实际能做什么」摊开（含角色继承展开与逐条来源） -->
@@ -706,6 +706,7 @@
 </template>
 
 <script setup lang="ts">
+import ArVxeTable from '@/components/ArVxeTable/index.vue'
 import { ref, reactive, computed, nextTick, watch, onMounted } from 'vue'
 import ErrorBoundary from '@/components/ErrorBoundary/ErrorBoundary.vue'
 import { useRowDblclick } from '@/composables/useRowDblclick'

@@ -225,7 +225,7 @@
             title="分类列表"
             class="category-table-card"
           >
-            <a-table
+            <ArVxeTable
               :data-source="flattenedCategories"
               :columns="tableColumns"
               :pagination="{ pageSize: 20, showSizeChanger: true, showTotal: (t: number) => `共 ${t} 条` }"
@@ -240,7 +240,7 @@
                   </a-tag>
                 </template>
               </template>
-            </a-table>
+            </ArVxeTable>
           </a-card>
 
           <!-- Category Form Modal -->
@@ -324,6 +324,7 @@
 </template>
 
 <script setup lang="ts">
+import ArVxeTable from '@/components/ArVxeTable/index.vue'
 import { ref, reactive, computed, nextTick, onMounted, onUnmounted } from 'vue'
 import ErrorBoundary from '@/components/ErrorBoundary/ErrorBoundary.vue'
 import { onBeforeRouteLeave } from 'vue-router'

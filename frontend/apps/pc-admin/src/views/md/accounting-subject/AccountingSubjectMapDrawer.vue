@@ -18,7 +18,7 @@
     </a-alert>
 
     <a-spin :spinning="loading">
-      <a-table
+      <ArVxeTable
         :data-source="rows"
         :columns="columns"
         :pagination="false"
@@ -61,7 +61,7 @@
             </a-button>
           </template>
         </template>
-      </a-table>
+      </ArVxeTable>
     </a-spin>
 
     <div class="drawer-footer">
@@ -78,6 +78,7 @@
 </template>
 
 <script setup lang="ts">
+import ArVxeTable from '@/components/ArVxeTable/index.vue'
 import { ref, watch } from 'vue'
 import { message, Modal } from 'ant-design-vue'
 import { accountingSubjectMapApi, accountSubjectApi } from '@/api/finance'

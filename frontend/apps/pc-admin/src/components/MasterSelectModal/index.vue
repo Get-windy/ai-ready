@@ -19,7 +19,7 @@
         确定
       </a-button>
     </div>
-    <a-table
+    <ArVxeTable
       :columns="columns"
       :data-source="filteredData"
       :loading="loading"
@@ -34,6 +34,7 @@
 </template>
 
 <script setup lang="ts">
+import ArVxeTable from '@/components/ArVxeTable/index.vue'
 /**
  * MasterSelectModal — 通用主数据选择弹窗
  *

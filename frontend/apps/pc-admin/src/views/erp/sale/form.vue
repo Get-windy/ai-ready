@@ -171,7 +171,7 @@
             <a-button type="link" size="small" @click="openItemColumnConfig">明细列配置</a-button>
           </p>
           <div class="form-config-table-wrap">
-          <a-table
+          <ArVxeTable
             :columns="pageConfigTableColumns"
             :data-source="pageConfigFields"
             :pagination="false"
@@ -201,7 +201,7 @@
                 />
               </template>
             </template>
-          </a-table>
+          </ArVxeTable>
           </div>
         </a-tab-pane>
         <!-- Tab 2: 录单默认值 -->
@@ -326,6 +326,7 @@
 </template>
 
 <script setup lang="ts">
+import ArVxeTable from '@/components/ArVxeTable/index.vue'
 import { computed, ref, reactive, onMounted, onBeforeUnmount } from 'vue'
 
 defineOptions({ name: 'SaleForm' })

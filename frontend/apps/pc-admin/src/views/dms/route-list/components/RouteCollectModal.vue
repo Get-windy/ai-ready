@@ -64,7 +64,7 @@
           :message="`扫描 ${preview.scanned} 条 · 命中围栏 ${preview.matched} 条 · 可入线 ${preview.added} 条 · 缺坐标 ${preview.missingCoordinate} 条 · 围栏外 ${preview.outsideFence} 条`"
         />
 
-        <a-table
+        <ArVxeTable
           v-if="preview"
           :columns="previewColumns"
           :data-source="preview.items"
@@ -81,7 +81,7 @@
               </a-tag>
             </template>
           </template>
-        </a-table>
+        </ArVxeTable>
 
         <!-- 缺坐标客户就地补录 -->
         <div
@@ -92,7 +92,7 @@
             <ExclamationCircleOutlined />
             以下客户未维护配送坐标，无法参与围栏判定（可在此就地补录，保存后重新预览）
           </div>
-          <a-table
+          <ArVxeTable
             :columns="geoColumns"
             :data-source="missingGeoCustomers"
             :pagination="{ pageSize: 5, size: 'small' }"
@@ -130,7 +130,7 @@
                 </a-button>
               </template>
             </template>
-          </a-table>
+          </ArVxeTable>
         </div>
       </a-tab-pane>
 
@@ -179,7 +179,7 @@
           </a-button>
         </a-space>
 
-        <a-table
+        <ArVxeTable
           :columns="demandColumns"
           :data-source="demands"
           :pagination="{ pageSize: 8, size: 'small' }"
@@ -201,13 +201,14 @@
               </a-tag>
             </template>
           </template>
-        </a-table>
+        </ArVxeTable>
       </a-tab-pane>
     </a-tabs>
   </a-modal>
 </template>
 
 <script setup lang="ts">
+import ArVxeTable from '@/components/ArVxeTable/index.vue'
 import { ref, reactive, computed, watch } from 'vue'
 import { message } from 'ant-design-vue'
 import { ExclamationCircleOutlined } from '@ant-design/icons-vue'

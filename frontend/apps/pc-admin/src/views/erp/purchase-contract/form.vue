@@ -333,7 +333,7 @@
             添加商品
           </a-button>
         </h3>
-        <a-table
+        <ArVxeTable
           :columns="itemColumns"
           :data-source="formData.items"
           :pagination="false"
@@ -419,7 +419,7 @@
               </a-table-summary-row>
             </a-table-summary>
           </template>
-        </a-table>
+        </ArVxeTable>
       </div>
 
       <!-- 审批信息（只读） -->
@@ -486,6 +486,7 @@
 </template>
 
 <script setup lang="ts">
+import ArVxeTable from '@/components/ArVxeTable/index.vue'
 import { ref, reactive, computed, onMounted } from 'vue'
 import { useRouter, useRoute } from 'vue-router'
 import { message } from 'ant-design-vue'

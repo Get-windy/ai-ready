@@ -102,7 +102,7 @@
     </a-descriptions>
 
     <div class="points-title">点位明细（{{ points.length }}）</div>
-    <a-table
+    <ArVxeTable
       :columns="pointColumns"
       :data-source="points"
       :pagination="false"
@@ -173,7 +173,7 @@
           </a-space>
         </template>
       </template>
-    </a-table>
+    </ArVxeTable>
 
     <!-- 点位签收 -->
     <a-modal
@@ -313,7 +313,7 @@
           作废
         </a-button>
       </a-space>
-      <a-table
+      <ArVxeTable
         :columns="ledgerColumns"
         :data-source="ledgerRows"
         :pagination="{ pageSize: 8, size: 'small' }"
@@ -338,7 +338,7 @@
             <span class="ledger-content">{{ record.content }}</span>
           </template>
         </template>
-      </a-table>
+      </ArVxeTable>
     </a-modal>
 
     <!-- 手动添加配送点位（不受围栏限制） -->
@@ -351,6 +351,7 @@
 </template>
 
 <script setup lang="ts">
+import ArVxeTable from '@/components/ArVxeTable/index.vue'
 import { ref, reactive, computed, watch } from 'vue'
 import { message, Modal } from 'ant-design-vue'
 import {

@@ -296,7 +296,7 @@
       :confirm-loading="converting"
       @ok="handleConvertSubmit"
     >
-      <a-table
+      <ArVxeTable
         :columns="convertColumns"
         :data-source="convertItems"
         :loading="convertLoading"
@@ -320,7 +320,7 @@
             />
           </template>
         </template>
-      </a-table>
+      </ArVxeTable>
     </a-modal>
 
     <!-- ═══ 页面配置弹窗 ═══ -->
@@ -336,6 +336,7 @@
 </template>
 
 <script setup lang="ts">
+import ArVxeTable from '@/components/ArVxeTable/index.vue'
 import { ref, reactive, computed, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
 import { message, Modal } from 'ant-design-vue'

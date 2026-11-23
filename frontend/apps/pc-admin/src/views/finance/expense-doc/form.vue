@@ -99,7 +99,7 @@
           <!-- Tab 1: 页面配置 -->
           <a-tab-pane key="pageConfig" tab="页面配置">
             <p class="config-hint">勾选后自动保存，该设置对所有操作员生效</p>
-            <a-table :columns="pageConfigTableColumns" :data-source="pageConfigFields" :pagination="false" size="small" row-key="key" :scroll="{ x: 'max-content' }">
+            <ArVxeTable :columns="pageConfigTableColumns" :data-source="pageConfigFields" :pagination="false" size="small" row-key="key" :scroll="{ x: 'max-content' }">
               <template #bodyCell="{ column, record }">
                 <template v-if="column.key === 'displayName'">
                   <a-input v-model:value="record.displayName" size="small" @blur="saveFormConfig" />
@@ -111,7 +111,7 @@
                   <a-checkbox :checked="record.enterJump" @change="(e: any) => handlePageConfigEnterJumpChange(record.key, e.target.checked)" />
                 </template>
               </template>
-            </a-table>
+            </ArVxeTable>
           </a-tab-pane>
           <!-- Tab 2: 打印设置 -->
           <a-tab-pane key="printSettings" tab="打印设置">
@@ -143,7 +143,7 @@
       <!-- ═══ 更多账户弹窗（付款账户2-4） ═══ -->
       <a-modal v-model:open="showMoreAccount" title="更多账户" :width="720" ok-text="确定" cancel-text="取消" @ok="handleMoreAccountOk">
         <div class="more-account-hint">最多可配置 3 个（付款账户2/3/4），本单金额 = Σ费用项金额 = Σ付款金额。</div>
-        <a-table :columns="moreAccountColumns" :data-source="moreAccounts" :pagination="false" size="small" row-key="rowKey" :scroll="{ x: 'max-content' }">
+        <ArVxeTable :columns="moreAccountColumns" :data-source="moreAccounts" :pagination="false" size="small" row-key="rowKey" :scroll="{ x: 'max-content' }">
           <template #bodyCell="{ column, record }">
             <template v-if="column.key === 'payAccount'">
               <!-- 付款账户 = finance_account 主数据（不是会计科目），用可搜索下拉即可 -->
@@ -165,7 +165,7 @@
               <a-button type="link" size="small" @click="removeMoreAccount(record)">删除</a-button>
             </template>
           </template>
-        </a-table>
+        </ArVxeTable>
       </a-modal>
     </PageContainer>
   <!-- 打印：按单据打印 -->
@@ -189,6 +189,7 @@
 </template>
 
 <script setup lang="ts">
+import ArVxeTable from '@/components/ArVxeTable/index.vue'
 import { computed, ref, reactive, watch, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
 import { message } from 'ant-design-vue'

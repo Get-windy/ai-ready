@@ -348,7 +348,7 @@
           message="暂无变更日志"
           description="变更日志写在 Redis List、未落库；无 Redis 或日志未命中时返回空数组。且写入时未记录操作人，「操作人」列恒为空。"
         />
-        <a-table
+        <ArVxeTable
           :data-source="logs"
           :columns="logColumns"
           :loading="logsLoading"
@@ -367,13 +367,14 @@
               {{ record.operatorName || '-' }}
             </template>
           </template>
-        </a-table>
+        </ArVxeTable>
       </a-modal>
     </PageContainer>
   </ErrorBoundary>
 </template>
 
 <script setup lang="ts">
+import ArVxeTable from '@/components/ArVxeTable/index.vue'
 import { ref, reactive, computed, onMounted } from 'vue'
 import dayjs from 'dayjs'
 import { message } from 'ant-design-vue'

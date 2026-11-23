@@ -221,7 +221,7 @@
             应付明细
             <span v-if="!reconcileRow?.partnerId" class="reconcile-hint">（未匹配到结算单位主数据，暂无法联查应付单据明细）</span>
           </div>
-          <a-table
+          <ArVxeTable
             :columns="DETAIL_COLUMNS"
             :data-source="reconcileDetails"
             :loading="reconcileLoading"
@@ -236,7 +236,7 @@
                 {{ formatMoney(text) }}
               </template>
             </template>
-          </a-table>
+          </ArVxeTable>
         </div>
       </a-modal>
     </PageContainer>
@@ -250,6 +250,7 @@
 </template>
 
 <script setup lang="ts">
+import ArVxeTable from '@/components/ArVxeTable/index.vue'
 import { computed, onBeforeUnmount, onMounted, reactive, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { message } from 'ant-design-vue'

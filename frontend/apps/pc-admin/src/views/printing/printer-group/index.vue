@@ -49,7 +49,7 @@
 
     <ErrorBoundary>
       <a-card :bordered="false">
-        <a-table
+        <ArVxeTable
           :columns="columns"
           :data-source="rows"
           :loading="loading"
@@ -92,7 +92,7 @@
               </a-space>
             </template>
           </template>
-        </a-table>
+        </ArVxeTable>
       </a-card>
     </ErrorBoundary>
 
@@ -147,7 +147,7 @@
         </a-row>
 
         <a-divider>组内打印目标（每台打印机各出一个任务）</a-divider>
-        <a-table
+        <ArVxeTable
           :columns="itemColumns"
           :data-source="form.items"
           row-key="_key"
@@ -182,7 +182,7 @@
               </a-button>
             </template>
           </template>
-        </a-table>
+        </ArVxeTable>
         <a-button
           type="dashed"
           block
@@ -200,6 +200,7 @@
 </template>
 
 <script setup lang="ts">
+import ArVxeTable from '@/components/ArVxeTable/index.vue'
 import { onMounted, reactive, ref } from 'vue'
 import { message } from 'ant-design-vue'
 import { PlusOutlined, ReloadOutlined } from '@ant-design/icons-vue'

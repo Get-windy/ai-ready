@@ -493,7 +493,7 @@
                       查询
                     </a-button>
                   </div>
-                  <a-table
+                  <ArVxeTable
                     :data-source="unitGroupOptions"
                     :columns="unitGroupPickColumns"
                     :loading="unitGroupLoading"
@@ -515,7 +515,7 @@
                         {{ record.unitRates || '-' }}
                       </template>
                     </template>
-                  </a-table>
+                  </ArVxeTable>
                   <a-empty
                     v-if="!unitGroupLoading && unitGroupOptions.length === 0"
                     description="暂无单位组，请先在「商品辅助资料 → 商品单位 → 单位组管理」中维护"
@@ -1053,7 +1053,7 @@
         width="700px"
         @ok="confirmRecommend"
       >
-        <a-table
+        <ArVxeTable
           :data-source="productOptions"
           :columns="recommendProductColumns"
           row-key="id"
@@ -1068,6 +1068,7 @@
 </template>
 
 <script setup lang="ts">
+import ArVxeTable from '@/components/ArVxeTable/index.vue'
 import { ref, reactive, computed, onMounted, onUnmounted, nextTick, defineOptions } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { message } from 'ant-design-vue'

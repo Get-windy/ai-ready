@@ -230,7 +230,7 @@
           <p class="config-hint">
             勾选后自动保存（该设置对本页所有字段生效）。「显示区域」标明该字段在页面上的实际位置：顶部基本信息 / 收款Tab / 源单Tab / 备注区 / 单据信息。
           </p>
-          <a-table
+          <ArVxeTable
             :columns="pageConfigTableColumns"
             :data-source="pageConfigFields"
             :pagination="false"
@@ -256,7 +256,7 @@
                 />
               </template>
             </template>
-          </a-table>
+          </ArVxeTable>
         </a-tab-pane>
         <!-- Tab 2: 录单默认值 -->
         <a-tab-pane key="defaultValues" tab="录单默认值">
@@ -362,6 +362,7 @@
 </template>
 
 <script setup lang="ts">
+import ArVxeTable from '@/components/ArVxeTable/index.vue'
 import { computed, ref, reactive, watch, onMounted } from 'vue'
 
 defineOptions({ name: 'SaleExchangeForm' })

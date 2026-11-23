@@ -218,7 +218,7 @@
 
       <!-- ═══ 工具栏「提成方案」（只读入口：真实方案主数据） ═══ -->
       <a-modal v-model:open="planVisible" title="提成方案" :width="900" :footer="null">
-        <a-table
+        <ArVxeTable
           :data-source="planRows"
           :columns="PLAN_COLUMNS"
           :loading="planLoading"
@@ -271,6 +271,7 @@
 </template>
 
 <script setup lang="ts">
+import ArVxeTable from '@/components/ArVxeTable/index.vue'
 import { computed, onBeforeUnmount, onMounted, reactive, ref } from 'vue'
 import { message } from 'ant-design-vue'
 import {

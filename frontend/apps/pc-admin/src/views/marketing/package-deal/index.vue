@@ -251,7 +251,7 @@
                   </a-button>
                   <span class="selected-tip">共 {{ form.items.length }} 个商品</span>
                 </a-space>
-                <a-table
+                <ArVxeTable
                   :columns="ITEM_COLUMNS"
                   :data-source="form.items"
                   :pagination="false"
@@ -278,7 +278,7 @@
                       </a-button>
                     </template>
                   </template>
-                </a-table>
+                </ArVxeTable>
               </a-form-item>
             </a-col>
           </a-row>
@@ -301,6 +301,7 @@
 </template>
 
 <script setup lang="ts">
+import ArVxeTable from '@/components/ArVxeTable/index.vue'
 import { ref, reactive, onMounted, onBeforeUnmount } from 'vue'
 import { message, Modal } from 'ant-design-vue'
 import dayjs from 'dayjs'

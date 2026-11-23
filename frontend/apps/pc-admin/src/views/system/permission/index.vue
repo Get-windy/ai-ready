@@ -77,7 +77,7 @@
         title="权限列表"
         class="permission-table-card"
       >
-        <a-table
+        <ArVxeTable
           :data-source="flattenedPermissions"
           :columns="permissionTableColumns"
           :pagination="{ pageSize: 20, showSizeChanger: true }"
@@ -105,7 +105,7 @@
               </a-tag>
             </template>
           </template>
-        </a-table>
+        </ArVxeTable>
       </a-card>
 
       <!-- 职责分离（SoD）规则：全局互斥角色约束，分配角色时由后端强制校验 -->
@@ -511,6 +511,7 @@
 </template>
 
 <script setup lang="ts">
+import ArVxeTable from '@/components/ArVxeTable/index.vue'
 import { ref, computed, onMounted } from 'vue'
 import ErrorBoundary from '@/components/ErrorBoundary/ErrorBoundary.vue'
 import { message, Modal } from 'ant-design-vue'

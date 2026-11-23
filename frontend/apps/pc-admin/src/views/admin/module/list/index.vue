@@ -280,7 +280,7 @@
         width="760px"
         :footer="null"
       >
-        <a-table
+        <ArVxeTable
           :data-source="versions"
           :columns="versionColumns"
           :loading="versionsLoading"
@@ -298,13 +298,14 @@
               {{ fmtTime(record.releaseTime) }}
             </template>
           </template>
-        </a-table>
+        </ArVxeTable>
       </a-modal>
     </PageContainer>
   </ErrorBoundary>
 </template>
 
 <script setup lang="ts">
+import ArVxeTable from '@/components/ArVxeTable/index.vue'
 import { ref, reactive, computed, onMounted } from 'vue'
 import { useRoute } from 'vue-router'
 import dayjs from 'dayjs'

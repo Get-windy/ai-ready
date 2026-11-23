@@ -624,7 +624,7 @@
           </a-space>
           <span class="search-label">共 {{ expiringRows.length }} 条待提醒</span>
         </div>
-        <a-table
+        <ArVxeTable
           :data-source="expiringRows"
           :columns="expiringColumns"
           :loading="expiringLoading"
@@ -654,7 +654,7 @@
               </a-button>
             </template>
           </template>
-        </a-table>
+        </ArVxeTable>
       </a-modal>
 
       <!-- ═══ 费用统计 ═══ -->
@@ -705,7 +705,7 @@
               key="type"
               tab="按维保类型"
             >
-              <a-table
+              <ArVxeTable
                 :data-source="statData.byType"
                 :columns="statTypeColumns"
                 size="small"
@@ -716,7 +716,7 @@
               key="month"
               tab="按月份"
             >
-              <a-table
+              <ArVxeTable
                 :data-source="statData.byMonth"
                 :columns="statMonthColumns"
                 size="small"
@@ -727,7 +727,7 @@
               key="vehicle"
               tab="按车辆"
             >
-              <a-table
+              <ArVxeTable
                 :data-source="statData.byVehicle"
                 :columns="statVehicleColumns"
                 size="small"
@@ -738,7 +738,7 @@
               key="vendor"
               tab="按厂商"
             >
-              <a-table
+              <ArVxeTable
                 :data-source="statData.byVendor"
                 :columns="statVendorColumns"
                 size="small"
@@ -756,7 +756,7 @@
                     <span v-else>手工</span>
                   </template>
                 </template>
-              </a-table>
+              </ArVxeTable>
             </a-tab-pane>
           </a-tabs>
         </a-spin>
@@ -779,6 +779,7 @@
 </template>
 
 <script setup lang="ts">
+import ArVxeTable from '@/components/ArVxeTable/index.vue'
 import { ref, reactive, computed, onMounted } from 'vue'
 import { useRoute } from 'vue-router'
 import { message, Modal } from 'ant-design-vue'

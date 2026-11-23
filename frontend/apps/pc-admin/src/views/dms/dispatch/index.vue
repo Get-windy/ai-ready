@@ -594,7 +594,7 @@
         <div class="assign-head">
           任务：{{ assignTask?.taskNo || assignTask?.id }} · 客户：{{ assignTask?.customerName || '-' }}
         </div>
-        <a-table
+        <ArVxeTable
           :data-source="candidates"
           :columns="candidateColumns"
           :loading="candidatesLoading"
@@ -634,7 +634,7 @@
               >未绑定</span>
             </template>
           </template>
-        </a-table>
+        </ArVxeTable>
       </a-modal>
 
       <!-- ═══ 区域分包绑定弹窗（线路档案 × 配送员，禁止手输 ID） ═══ -->
@@ -728,6 +728,7 @@
 </template>
 
 <script setup lang="ts">
+import ArVxeTable from '@/components/ArVxeTable/index.vue'
 import { ref, reactive, computed, onMounted } from 'vue'
 import { message, Modal } from 'ant-design-vue'
 import {

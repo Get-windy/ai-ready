@@ -577,7 +577,7 @@
                     另：一个单据类型 110+ 行、每行还带输入框，**必须分页**，否则明显卡。
                   -->
                   <div class="table-scroll-area">
-                  <a-table
+                  <ArVxeTable
                     :columns="mappingColumns"
                     :data-source="mappingRows"
                     :pagination="mappingPagination"
@@ -695,7 +695,7 @@
                         </a-space>
                       </template>
                     </template>
-                  </a-table>
+                  </ArVxeTable>
                   </div>
                 </template>
               </div>
@@ -758,7 +758,7 @@
                   </a-button>
                 </div>
                 <div class="table-scroll-area">
-                <a-table
+                <ArVxeTable
                   :columns="historyColumns"
                   :data-source="historyRows"
                   :pagination="historyPagination"
@@ -897,7 +897,7 @@
                       >-</span>
                     </template>
                   </template>
-                </a-table>
+                </ArVxeTable>
                 </div>
               </div>
             </div>
@@ -947,7 +947,7 @@
             />
 
             <div class="table-scroll-area">
-              <a-table
+              <ArVxeTable
                 :columns="deadLetterColumns"
                 :data-source="filteredDeadLetterRows"
                 :pagination="deadLetterPagination"
@@ -1012,7 +1012,7 @@
                     </a-space>
                   </template>
                 </template>
-              </a-table>
+              </ArVxeTable>
             </div>
           </div>
         </a-tab-pane>
@@ -1352,6 +1352,7 @@
 </template>
 
 <script setup lang="ts">
+import ArVxeTable from '@/components/ArVxeTable/index.vue'
 import { ref, reactive, onMounted, computed, h } from 'vue'
 import { useRoute } from 'vue-router'
 import ErrorBoundary from '@/components/ErrorBoundary/ErrorBoundary.vue'

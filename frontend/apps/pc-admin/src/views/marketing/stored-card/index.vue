@@ -470,7 +470,7 @@
             {{ detailCard?.remark || '-' }}
           </a-descriptions-item>
         </a-descriptions>
-        <a-table
+        <ArVxeTable
           :columns="FLOW_DETAIL_COLUMNS"
           :data-source="detailFlows"
           :loading="detailLoading"
@@ -488,7 +488,7 @@
               {{ fmtTime(record.createTime) }}
             </template>
           </template>
-        </a-table>
+        </ArVxeTable>
       </a-modal>
 
       <PartnerSelectModal
@@ -507,6 +507,7 @@
 </template>
 
 <script setup lang="ts">
+import ArVxeTable from '@/components/ArVxeTable/index.vue'
 import { ref, reactive, computed, onMounted, onBeforeUnmount } from 'vue'
 import { message, Modal } from 'ant-design-vue'
 import dayjs from 'dayjs'

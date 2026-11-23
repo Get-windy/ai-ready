@@ -340,7 +340,7 @@
         </a-descriptions>
 
         <a-divider>组合组件</a-divider>
-        <a-table
+        <ArVxeTable
           :data-source="detailItems"
           :columns="detailItemColumns"
           :pagination="false"
@@ -357,7 +357,7 @@
               {{ formatMoney(text) }}
             </template>
           </template>
-        </a-table>
+        </ArVxeTable>
       </a-drawer>
 
       <!-- ═══ 新增/编辑组合弹窗（含组合组件子表） ═══ -->
@@ -488,7 +488,7 @@
         <a-divider orientation="left">
           组合组件
         </a-divider>
-        <a-table
+        <ArVxeTable
           :data-source="form.items"
           :columns="editItemColumns"
           :pagination="false"
@@ -547,7 +547,7 @@
               </a-button>
             </template>
           </template>
-        </a-table>
+        </ArVxeTable>
         <a-button
           block
           type="dashed"
@@ -581,6 +581,7 @@
 </template>
 
 <script setup lang="ts">
+import ArVxeTable from '@/components/ArVxeTable/index.vue'
 import { ref, reactive, computed, onMounted, onBeforeUnmount } from 'vue'
 import dayjs from 'dayjs'
 import { message, Modal } from 'ant-design-vue'

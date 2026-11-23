@@ -93,7 +93,7 @@
         </a-descriptions>
 
         <a-divider>积分记录</a-divider>
-        <a-table :columns="pointsColumns" :data-source="detailData.pointsRecords || []" :pagination="false" size="small" row-key="id" :scroll="{ x: 'max-content' }">
+        <ArVxeTable :columns="pointsColumns" :data-source="detailData.pointsRecords || []" :pagination="false" size="small" row-key="id" :scroll="{ x: 'max-content' }">
           <template #bodyCell="{ column, record }">
             <template v-if="column.dataIndex === 'points'">
               <span :style="{ color: record.points > 0 ? '#52c41a' : '#f5222d', fontWeight: 500 }">
@@ -101,7 +101,7 @@
               </span>
             </template>
           </template>
-        </a-table>
+        </ArVxeTable>
       </template>
     </a-spin>
   </a-drawer>
@@ -129,6 +129,7 @@
 </template>
 
 <script setup lang="ts">
+import ArVxeTable from '@/components/ArVxeTable/index.vue'
 import { ref, reactive, computed, onMounted } from 'vue'
 import dayjs from 'dayjs'
 import { message } from 'ant-design-vue'

@@ -136,7 +136,7 @@
           />
           <a-button type="primary" @click="loadOrders">查询</a-button>
         </div>
-        <a-table
+        <ArVxeTable
           :columns="orderSelectColumns"
           :data-source="orderList"
           :loading="orderLoading"
@@ -153,7 +153,7 @@
               <a-tag :color="getOrderStatusColor(record.status)">{{ getOrderStatusText(record.status) }}</a-tag>
             </template>
           </template>
-        </a-table>
+        </ArVxeTable>
       </a-modal>
 
       <!-- ═══ 驳回原因弹窗 ═══ -->
@@ -199,6 +199,7 @@
 </template>
 
 <script setup lang="ts">
+import ArVxeTable from '@/components/ArVxeTable/index.vue'
 import { computed, ref, reactive, h, onMounted, onBeforeUnmount } from 'vue'
 import { useRouter, useRoute } from 'vue-router'
 import { message, Modal } from 'ant-design-vue'

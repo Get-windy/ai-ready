@@ -329,7 +329,7 @@
         width="880"
         destroy-on-close
       >
-        <a-table
+        <ArVxeTable
           :data-source="logs"
           :columns="logColumns"
           :loading="logLoading"
@@ -348,7 +348,7 @@
               {{ fmtTime(record.startTime) }}
             </template>
           </template>
-        </a-table>
+        </ArVxeTable>
         <div class="log-footer">
           <StandardPagination
             variant="classic"
@@ -365,6 +365,7 @@
 </template>
 
 <script setup lang="ts">
+import ArVxeTable from '@/components/ArVxeTable/index.vue'
 import { ref, reactive, computed, onMounted } from 'vue'
 import dayjs from 'dayjs'
 import { message } from 'ant-design-vue'

@@ -288,7 +288,7 @@
 
         <a-divider>差异明细</a-divider>
         <!-- 差异明细取自对账详情返回的 diffRecords 字段 -->
-        <a-table
+        <ArVxeTable
           :columns="diffColumns"
           :data-source="detailData?.diffRecords || []"
           :pagination="false"
@@ -307,7 +307,7 @@
               <span class="amount-danger">¥{{ formatAmount(record.amount) }}</span>
             </template>
           </template>
-        </a-table>
+        </ArVxeTable>
       </a-drawer>
 
       <!-- ═══ 页面配置（查询条件 / 功能按钮） ═══ -->
@@ -333,6 +333,7 @@
 </template>
 
 <script setup lang="ts">
+import ArVxeTable from '@/components/ArVxeTable/index.vue'
 import { ref, reactive, onMounted, onBeforeUnmount } from 'vue'
 import dayjs from 'dayjs'
 import { message } from 'ant-design-vue'

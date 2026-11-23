@@ -570,7 +570,7 @@
             </a-button>
           </a-space>
         </div>
-        <a-table
+        <ArVxeTable
           :columns="candidateColumns"
           :data-source="filteredCandidates"
           :loading="candidatesLoading"
@@ -598,7 +598,7 @@
               <span class="reason-text">{{ record.reason || '-' }}</span>
             </template>
           </template>
-        </a-table>
+        </ArVxeTable>
         <div class="assign-footer-tip">
           指派前校验配送员负载上限：在途并接数 / 载重 / 容积任一超限或配送员休息中即拒绝；距离与围栏属自动派单的优化约束，
           人工指派不拦截（资质校验以《配送参数》的准入核验开关为准）。
@@ -663,7 +663,7 @@
             候选配送员
             <span v-if="mapSelectedTask">（任务 {{ mapSelectedTask.taskNo }}）</span>
           </div>
-          <a-table
+          <ArVxeTable
             :columns="mapCandidateColumns"
             :data-source="mapCandidates"
             :loading="candidatesLoading"
@@ -700,7 +700,7 @@
                 </a-button>
               </template>
             </template>
-          </a-table>
+          </ArVxeTable>
         </div>
       </a-modal>
 
@@ -798,7 +798,7 @@
             失败/跳过 {{ report.failed }}
           </a-tag>
         </div>
-        <a-table
+        <ArVxeTable
           :columns="reportColumns"
           :data-source="report.rows"
           :pagination="false"
@@ -815,7 +815,7 @@
         :width="860"
         :footer="null"
       >
-        <a-table
+        <ArVxeTable
           :columns="logColumns"
           :data-source="logRows"
           :loading="logsLoading"
@@ -838,7 +838,7 @@
               {{ formatTime(record.createTime) }}
             </template>
           </template>
-        </a-table>
+        </ArVxeTable>
       </a-modal>
 
       <!-- ═══ 单据明细 ═══ -->
@@ -848,7 +848,7 @@
         :width="900"
         :footer="null"
       >
-        <a-table
+        <ArVxeTable
           :columns="detailColumns"
           :data-source="detailRows"
           :loading="detailLoading"
@@ -914,6 +914,7 @@
 </template>
 
 <script setup lang="ts">
+import ArVxeTable from '@/components/ArVxeTable/index.vue'
 import { ref, reactive, computed, onMounted, onActivated, onBeforeUnmount, nextTick, h } from 'vue'
 import { message, Modal } from 'ant-design-vue'
 import dayjs from 'dayjs'

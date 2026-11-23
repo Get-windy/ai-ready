@@ -57,7 +57,7 @@
       <h4 class="drawer-sub-title">
         位置核验历史（{{ data?.verifications?.length || 0 }}）
       </h4>
-      <a-table
+      <ArVxeTable
         :data-source="data?.verifications || []"
         :columns="verifyColumns"
         :pagination="false"
@@ -70,7 +70,7 @@
       <h4 class="drawer-sub-title">
         关联巡检（{{ data?.inspections?.length || 0 }}）
       </h4>
-      <a-table
+      <ArVxeTable
         :data-source="data?.inspections || []"
         :columns="detailInspectionColumns"
         :pagination="false"
@@ -81,7 +81,7 @@
       <h4 class="drawer-sub-title">
         关联预警（{{ data?.alerts?.length || 0 }}）
       </h4>
-      <a-table
+      <ArVxeTable
         :data-source="data?.alerts || []"
         :columns="detailAlertColumns"
         :pagination="false"
@@ -101,12 +101,13 @@
             </a-tag>
           </template>
         </template>
-      </a-table>
+      </ArVxeTable>
     </a-spin>
   </a-drawer>
 </template>
 
 <script setup lang="ts">
+import ArVxeTable from '@/components/ArVxeTable/index.vue'
 import dayjs from 'dayjs'
 import {
   BINDING_STATUS_MAP, ALERT_TYPE_MAP, HANDLE_STATUS_MAP, INSPECTION_TYPE_MAP,

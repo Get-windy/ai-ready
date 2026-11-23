@@ -165,7 +165,7 @@
             <p class="config-hint">
               勾选后自动保存，该设置对所有操作员生效
             </p>
-            <a-table
+            <ArVxeTable
               :columns="pageConfigTableColumns"
               :data-source="pageConfigFields"
               :pagination="false"
@@ -193,7 +193,7 @@
                   />
                 </template>
               </template>
-            </a-table>
+            </ArVxeTable>
           </a-tab-pane>
 
           <a-tab-pane
@@ -338,6 +338,7 @@
 </template>
 
 <script setup lang="ts">
+import ArVxeTable from '@/components/ArVxeTable/index.vue'
 import { computed, reactive, ref, onMounted, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { message } from 'ant-design-vue'

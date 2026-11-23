@@ -364,7 +364,7 @@
         :width="720"
         destroy-on-close
       >
-        <a-table
+        <ArVxeTable
           :data-source="historyList"
           :columns="historyColumns"
           :loading="historyLoading"
@@ -390,7 +390,7 @@
               </a-button>
             </template>
           </template>
-        </a-table>
+        </ArVxeTable>
       </a-drawer>
 
       <!-- ═══ 导入参数（JSON 参数集）：粘贴/选择文件 → 预览差异 → 确认导入 ═══ -->
@@ -466,7 +466,7 @@
         >
           共 {{ importResult.total }} 项：将变更 <b>{{ importResult.changed }}</b> 项、值相同 {{ importResult.unchanged }} 项、跳过 {{ importResult.skipped }} 项
         </div>
-        <a-table
+        <ArVxeTable
           v-if="importResult && importResult.preview.length"
           :data-source="importResult.preview"
           :columns="IMPORT_PREVIEW_COLUMNS"
@@ -486,7 +486,7 @@
               >{{ record.reason }}</span>
             </template>
           </template>
-        </a-table>
+        </ArVxeTable>
       </a-modal>
 
       <!-- ═══ 导出参数（JSON 参数清单；敏感键不导出明文） ═══ -->
@@ -532,6 +532,7 @@
 </template>
 
 <script setup lang="ts">
+import ArVxeTable from '@/components/ArVxeTable/index.vue'
 import { ref, reactive, computed, onMounted } from 'vue'
 import { message, Modal } from 'ant-design-vue'
 import dayjs from 'dayjs'

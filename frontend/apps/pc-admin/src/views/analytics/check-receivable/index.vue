@@ -278,7 +278,7 @@
             <span v-if="activeTab !== 'receivable'" class="reconcile-hint">（对标的「对账」按{{ DIMENSION_LABEL }}维度联查；凭证级明细端点待补）</span>
             <span v-else-if="!reconcileRow?.partnerId" class="reconcile-hint">（未匹配到结算单位主数据，暂无法联查应收单据明细）</span>
           </div>
-          <a-table
+          <ArVxeTable
             v-if="activeTab === 'receivable' && reconcileRow?.partnerId"
             :columns="DETAIL_COLUMNS"
             :data-source="reconcileDetails"
@@ -294,7 +294,7 @@
                 {{ formatMoney(text) }}
               </template>
             </template>
-          </a-table>
+          </ArVxeTable>
         </div>
       </a-modal>
     </PageContainer>
@@ -308,6 +308,7 @@
 </template>
 
 <script setup lang="ts">
+import ArVxeTable from '@/components/ArVxeTable/index.vue'
 import { computed, onBeforeUnmount, onMounted, reactive, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { message } from 'ant-design-vue'

@@ -46,7 +46,7 @@
     </div>
 
     <a-spin :spinning="loading">
-      <a-table
+      <ArVxeTable
         :columns="columns"
         :data-source="rows"
         :pagination="false"
@@ -121,7 +121,7 @@
         <template #emptyText>
           <a-empty description="还没有设置精细数据规则" />
         </template>
-      </a-table>
+      </ArVxeTable>
     </a-spin>
 
     <!-- 新增/编辑规则 -->
@@ -298,6 +298,7 @@
 </template>
 
 <script setup lang="ts">
+import ArVxeTable from '@/components/ArVxeTable/index.vue'
 /**
  * 精细数据规则 Tab（sys_record_rule，对标 Odoo ir.rule）
  *

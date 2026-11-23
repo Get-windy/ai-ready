@@ -794,7 +794,7 @@
         </a-descriptions>
 
         <a-divider>退货明细</a-divider>
-        <a-table
+        <ArVxeTable
           :data-source="detailData?.items || []"
           :columns="itemColumns"
           :pagination="false"
@@ -810,7 +810,7 @@
               {{ fmtQty(text) }}
             </template>
           </template>
-        </a-table>
+        </ArVxeTable>
       </a-modal>
 
       <!-- ═══ 拒绝原因弹窗（保留既有实现） ═══ -->
@@ -838,6 +838,7 @@
 </template>
 
 <script setup lang="ts">
+import ArVxeTable from '@/components/ArVxeTable/index.vue'
 import { ref, reactive, computed, onMounted, onBeforeUnmount } from 'vue'
 import { message } from 'ant-design-vue'
 import dayjs from 'dayjs'

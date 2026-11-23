@@ -89,7 +89,7 @@
       >
         <PlusOutlined /> 添加明细
       </a-button>
-      <a-table
+      <ArVxeTable
         :data-source="form.items"
         :columns="itemColumns"
         :pagination="false as any"
@@ -151,7 +151,7 @@
             </a-button>
           </template>
         </template>
-      </a-table>
+      </ArVxeTable>
 
       <a-divider v-if="!isView || (detailData?.approvalRecords?.length)">
         审批信息
@@ -191,6 +191,7 @@
 </template>
 
 <script setup lang="ts">
+import ArVxeTable from '@/components/ArVxeTable/index.vue'
 defineOptions({ name: 'ExpenseReimbursementDetail' })
 
 import { ref, reactive, watch, computed, onMounted, onUnmounted } from 'vue'

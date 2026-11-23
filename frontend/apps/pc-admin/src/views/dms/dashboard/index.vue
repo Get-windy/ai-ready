@@ -253,7 +253,7 @@
                       </a-button>
                     </a-space>
                   </div>
-                  <a-table
+                  <ArVxeTable
                     :data-source="activeBindings"
                     :columns="bindingColumns"
                     :loading="bindingsLoading"
@@ -274,7 +274,7 @@
                         {{ formatDateTime(record.bindTime) }}
                       </template>
                     </template>
-                  </a-table>
+                  </ArVxeTable>
                 </div>
               </a-col>
 
@@ -293,7 +293,7 @@
                       </a-button>
                     </a-space>
                   </div>
-                  <a-table
+                  <ArVxeTable
                     :data-source="pendingAlerts"
                     :columns="alertColumns"
                     :loading="alertsLoading"
@@ -319,7 +319,7 @@
                         {{ formatDateTime(record.createTime) }}
                       </template>
                     </template>
-                  </a-table>
+                  </ArVxeTable>
                 </div>
               </a-col>
             </a-row>
@@ -330,7 +330,7 @@
                 <h3>配送员绩效 Top</h3>
                 <span class="section-count">按区间接单量排序</span>
               </div>
-              <a-table
+              <ArVxeTable
                 :data-source="topRiders"
                 :columns="topRiderColumns"
                 :loading="topRidersLoading"
@@ -356,7 +356,7 @@
                     {{ record.ratingScore === null ? '-' : record.ratingScore }}
                   </template>
                 </template>
-              </a-table>
+              </ArVxeTable>
             </div>
           </div>
         </template>
@@ -379,6 +379,7 @@
 </template>
 
 <script setup lang="ts">
+import ArVxeTable from '@/components/ArVxeTable/index.vue'
 /**
  * 配送仪表盘（配送 → 配送业务 → 配送仪表盘，菜单 80820）
  *

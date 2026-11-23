@@ -505,7 +505,7 @@
           style="width: 200px"
         />
       </a-space>
-      <a-table
+      <ArVxeTable
         :columns="cloudColumns"
         :data-source="cloudRows"
         :row-selection="{ selectedRowKeys: cloudSelectedIds, onChange: onCloudSelectChange }"
@@ -718,6 +718,7 @@
 </template>
 
 <script setup lang="ts">
+import ArVxeTable from '@/components/ArVxeTable/index.vue'
 import { ref, reactive, computed, onMounted, onUnmounted, nextTick } from 'vue'
 import { useRouter } from 'vue-router'
 import { message, Modal } from 'ant-design-vue'

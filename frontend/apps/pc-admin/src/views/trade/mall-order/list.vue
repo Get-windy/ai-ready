@@ -1071,7 +1071,7 @@
             </a-descriptions>
 
             <a-divider>订单明细</a-divider>
-            <a-table
+            <ArVxeTable
               :columns="orderItemColumns"
               :data-source="detailData.items || []"
               :pagination="false"
@@ -1083,7 +1083,7 @@
                   <span class="currency-value">{{ fmtMoney(record.subtotal) }}</span>
                 </template>
               </template>
-            </a-table>
+            </ArVxeTable>
           </template>
         </a-spin>
       </a-drawer>
@@ -1238,6 +1238,7 @@
 </template>
 
 <script setup lang="ts">
+import ArVxeTable from '@/components/ArVxeTable/index.vue'
 import { ref, reactive, computed, onMounted, onBeforeUnmount } from 'vue'
 import dayjs from 'dayjs'
 import { message } from 'ant-design-vue'

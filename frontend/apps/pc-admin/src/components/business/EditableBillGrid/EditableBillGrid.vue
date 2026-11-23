@@ -13,7 +13,7 @@
       <span class="scanner-hint">开启后连续选品自动追加行</span>
     </div>
 
-    <a-table
+    <ArVxeTable
       :columns="mergedColumns"
       :data-source="rows"
       :pagination="false"
@@ -111,7 +111,7 @@
           <span v-else>{{ record[column.key] || '-' }}</span>
         </template>
       </template>
-    </a-table>
+    </ArVxeTable>
 
     <!-- 合计行 -->
     <div
@@ -126,6 +126,7 @@
 </template>
 
 <script setup lang="ts">
+import ArVxeTable from '@/components/ArVxeTable/index.vue'
 import { ref, computed } from 'vue'
 import ProductSelector from '../ProductSelector/ProductSelector.vue'
 

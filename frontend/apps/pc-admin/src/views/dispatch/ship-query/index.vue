@@ -295,7 +295,7 @@
         :footer="null"
       >
         <a-spin :spinning="summaryLoading">
-          <a-table
+          <ArVxeTable
             :data-source="summaryRows"
             :columns="summaryColumns"
             size="small"
@@ -351,7 +351,7 @@
               {{ SETTLEMENT_STATUS_MAP[detail.settlementStatus]?.label || detail.settlementStatus || '-' }}
             </a-descriptions-item>
           </a-descriptions>
-          <a-table
+          <ArVxeTable
             class="detail-items"
             :data-source="detailItems"
             :columns="detailColumns"
@@ -380,6 +380,7 @@
 </template>
 
 <script setup lang="ts">
+import ArVxeTable from '@/components/ArVxeTable/index.vue'
 import { ref, reactive, computed, nextTick, onMounted, onBeforeUnmount } from 'vue'
 import { message } from 'ant-design-vue'
 import dayjs from 'dayjs'

@@ -404,7 +404,7 @@
         width="760px"
         :footer="null"
       >
-        <a-table
+        <ArVxeTable
           :columns="PICK_COLUMNS"
           :data-source="templateOptions"
           :loading="templateLoading"
@@ -424,7 +424,7 @@
               </a-button>
             </template>
           </template>
-        </a-table>
+        </ArVxeTable>
       </a-modal>
 
       <!-- ═══ 短信协议 ═══ -->
@@ -600,6 +600,7 @@
 </template>
 
 <script setup lang="ts">
+import ArVxeTable from '@/components/ArVxeTable/index.vue'
 import { ref, reactive, computed, onMounted, onBeforeUnmount } from 'vue'
 import { message, Modal } from 'ant-design-vue'
 import dayjs from 'dayjs'

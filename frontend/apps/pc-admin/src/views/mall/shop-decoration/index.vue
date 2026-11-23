@@ -292,7 +292,7 @@
                   </template>新增轮播图
                 </a-button>
               </template>
-              <a-table
+              <ArVxeTable
                 :data-source="banners"
                 :columns="bannerColumns"
                 :loading="bannerLoading"
@@ -354,7 +354,7 @@
                     </a-space>
                   </template>
                 </template>
-              </a-table>
+              </ArVxeTable>
             </a-card>
           </a-tab-pane>
 
@@ -648,6 +648,7 @@
 </template>
 
 <script setup lang="ts">
+import ArVxeTable from '@/components/ArVxeTable/index.vue'
 /**
  * 商城装修（商城 → 商城设置 → 商城装修）
  * 对标文档：docs/Yh-Spec/手动整理对标开发文档/交易模块/商城装修开发文档.md

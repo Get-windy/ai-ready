@@ -56,7 +56,7 @@
     </div>
 
     <a-spin :spinning="loading">
-      <a-table
+      <ArVxeTable
         :columns="columns"
         :data-source="rows"
         :pagination="false"
@@ -214,7 +214,7 @@
         <template #emptyText>
           <a-empty description="还没有设置任何敏感信息保护" />
         </template>
-      </a-table>
+      </ArVxeTable>
     </a-spin>
 
     <div class="tab-footnote">
@@ -224,6 +224,7 @@
 </template>
 
 <script setup lang="ts">
+import ArVxeTable from '@/components/ArVxeTable/index.vue'
 /**
  * 敏感信息保护（字段级权限）Tab（sys_field_permission）
  *

@@ -285,7 +285,7 @@
         width="860px"
         :footer="null"
       >
-        <a-table
+        <ArVxeTable
           :columns="PARTICIPANT_COLUMNS"
           :data-source="participantRows"
           :loading="participantsLoading"
@@ -299,7 +299,7 @@
               {{ fmtTime(record.createTime) }}
             </template>
           </template>
-        </a-table>
+        </ArVxeTable>
       </a-modal>
 
       <ProductSelectModal
@@ -317,6 +317,7 @@
 </template>
 
 <script setup lang="ts">
+import ArVxeTable from '@/components/ArVxeTable/index.vue'
 import { ref, reactive, onMounted, onBeforeUnmount } from 'vue'
 import { message, Modal } from 'ant-design-vue'
 import dayjs from 'dayjs'

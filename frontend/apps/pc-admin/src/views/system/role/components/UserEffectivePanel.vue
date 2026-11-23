@@ -87,7 +87,7 @@
           class="eff-block"
           title="角色构成（含继承展开）"
         >
-          <a-table
+          <ArVxeTable
             size="small"
             :columns="userRoleColumns"
             :data-source="userResult.rows"
@@ -111,7 +111,7 @@
                 {{ rowText(asUserRoleRow(record), column.dataIndex) }}
               </template>
             </template>
-          </a-table>
+          </ArVxeTable>
         </a-card>
 
         <a-card
@@ -165,6 +165,7 @@
 </template>
 
 <script setup lang="ts">
+import ArVxeTable from '@/components/ArVxeTable/index.vue'
 /**
  * UserEffectivePanel - 「有效权限」按用户视图（可嵌入的面板）
  *

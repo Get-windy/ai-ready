@@ -120,7 +120,7 @@
           <!-- Tab 1: 页面配置 -->
           <a-tab-pane key="pageConfig" tab="页面配置">
             <p class="config-hint">勾选后自动保存，该设置对所有操作员生效</p>
-            <a-table
+            <ArVxeTable
               :columns="pageConfigTableColumns"
               :data-source="pageConfigFields"
               :pagination="false"
@@ -141,7 +141,7 @@
                   <a-checkbox :checked="record.enterJump" @change="(e: any) => handlePageConfigEnterJumpChange(record.key, e.target.checked)" />
                 </template>
               </template>
-            </a-table>
+            </ArVxeTable>
           </a-tab-pane>
           <!-- Tab 2: 录单默认值 -->
           <a-tab-pane key="defaultValues" tab="录单默认值">
@@ -197,6 +197,7 @@
 </template>
 
 <script setup lang="ts">
+import ArVxeTable from '@/components/ArVxeTable/index.vue'
 import { computed, ref, reactive, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
 import { message, Modal } from 'ant-design-vue'

@@ -183,7 +183,7 @@
                     添加步骤
                   </a-button>
                 </div>
-                <a-table
+                <ArVxeTable
                   v-if="formState.items.length > 0"
                   :data-source="formState.items"
                   :columns="stepColumns"
@@ -272,7 +272,7 @@
                       </a-button>
                     </template>
                   </template>
-                </a-table>
+                </ArVxeTable>
                 <a-empty
                   v-else
                   description="暂无步骤，请点击「添加步骤」"
@@ -287,6 +287,7 @@
 </template>
 
 <script setup lang="ts">
+import ArVxeTable from '@/components/ArVxeTable/index.vue'
 import { ref, reactive, computed, nextTick, onMounted, onUnmounted } from 'vue'
 import { onBeforeRouteLeave } from 'vue-router'
 import { message, Modal } from 'ant-design-vue'

@@ -71,7 +71,7 @@
     </div>
 
     <!-- 商品列表表格 -->
-    <a-table
+    <ArVxeTable
       :columns="columns"
       :data-source="tableData"
       :loading="loading"
@@ -96,7 +96,7 @@
           <span class="currency-value">¥{{ formatPrice(record[column.dataIndex]) }}</span>
         </template>
       </template>
-    </a-table>
+    </ArVxeTable>
 
     <!-- 底部选择信息 -->
     <div class="selection-info">
@@ -123,6 +123,7 @@
 </template>
 
 <script setup lang="ts">
+import ArVxeTable from '@/components/ArVxeTable/index.vue'
 import { ref, reactive, computed, watch } from 'vue'
 import { message } from 'ant-design-vue'
 import type { ColumnsType } from 'ant-design-vue/es/table'

@@ -33,7 +33,7 @@
       <span class="grant-list__count">显示 {{ filtered.length }} / {{ grants.length }} 条</span>
     </div>
 
-    <a-table
+    <ArVxeTable
       size="small"
       :columns="columns"
       :data-source="filtered"
@@ -85,11 +85,12 @@
           {{ cellText(record, column.dataIndex) }}
         </template>
       </template>
-    </a-table>
+    </ArVxeTable>
   </div>
 </template>
 
 <script setup lang="ts">
+import ArVxeTable from '@/components/ArVxeTable/index.vue'
 /**
  * EffectiveGrantList - 「有效权限」清单表格（只读，逐条标注来源）
  *

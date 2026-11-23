@@ -521,7 +521,7 @@
           <div class="form-tip">
             最近回调（验签 / 防重放 / 处理结果留痕，完整台账见「台账」入口）
           </div>
-          <a-table
+          <ArVxeTable
             size="small"
             :columns="callbackColumns"
             :data-source="recentCallbacks"
@@ -598,7 +598,7 @@
           key="orders"
           tab="外部单台账"
         >
-          <a-table
+          <ArVxeTable
             size="small"
             :columns="orderColumns"
             :data-source="orders"
@@ -611,7 +611,7 @@
           key="callbacks"
           tab="回调日志"
         >
-          <a-table
+          <ArVxeTable
             size="small"
             :columns="callbackColumns"
             :data-source="callbacks"
@@ -626,6 +626,7 @@
 </template>
 
 <script setup lang="ts">
+import ArVxeTable from '@/components/ArVxeTable/index.vue'
 /**
  * 渠道管理（配送 → 配送配置 → 渠道管理，菜单 80880）
  *

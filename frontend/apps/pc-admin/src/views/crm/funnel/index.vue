@@ -143,7 +143,7 @@
             <div class="stage-table__title">
               阶段明细
             </div>
-            <a-table
+            <ArVxeTable
               :columns="stageColumns"
               :data-source="stageRows"
               :pagination="false"
@@ -164,7 +164,7 @@
                   {{ formatPercent(record.percent) }}
                 </template>
               </template>
-            </a-table>
+            </ArVxeTable>
           </div>
         </div>
       </div>
@@ -173,6 +173,7 @@
 </template>
 
 <script setup lang="ts">
+import ArVxeTable from '@/components/ArVxeTable/index.vue'
 import { ref, computed, watch, onMounted } from 'vue'
 import dayjs, { type Dayjs } from 'dayjs'
 import { message } from 'ant-design-vue'

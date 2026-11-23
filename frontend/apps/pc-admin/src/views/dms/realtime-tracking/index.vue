@@ -386,7 +386,7 @@
         :width="760"
         destroy-on-close
       >
-        <a-table
+        <ArVxeTable
           :data-source="alerts"
           :columns="alertColumns"
           :loading="alertsLoading"
@@ -405,7 +405,7 @@
               {{ fmtDateTime(record.eventTime) }}
             </template>
           </template>
-        </a-table>
+        </ArVxeTable>
       </a-drawer>
 
       <!-- ═══ 全屏地图抽屉 ═══ -->
@@ -442,6 +442,7 @@
 </template>
 
 <script setup lang="ts">
+import ArVxeTable from '@/components/ArVxeTable/index.vue'
 import { ref, reactive, computed, onMounted, onBeforeUnmount } from 'vue'
 import { message } from 'ant-design-vue'
 import dayjs from 'dayjs'

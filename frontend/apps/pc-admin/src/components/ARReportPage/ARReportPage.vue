@@ -97,7 +97,7 @@
             </a-button>
           </a-space>
         </div>
-        <a-table :scroll="{ x: 'max-content' }"
+        <ArVxeTable :scroll="{ x: 'max-content' }"
           :columns="columns"
           :data-source="tableData"
           :loading="loading"
@@ -117,7 +117,7 @@
               v-bind="slotProps"
             />
           </template>
-        </a-table>
+        </ArVxeTable>
       </div>
     </PageContainer>
   </ErrorBoundary>
@@ -136,6 +136,7 @@ export type { ReportQueryField, ReportFetchResult, ReportFetcher, ReportExportCo
 </script>
 
 <script setup lang="ts">
+import ArVxeTable from '@/components/ArVxeTable/index.vue'
 import { ref, reactive, computed, watch, onMounted } from 'vue'
 import dayjs, { type Dayjs } from 'dayjs'
 import { message } from 'ant-design-vue'

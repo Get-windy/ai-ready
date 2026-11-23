@@ -180,7 +180,7 @@
           <!-- Tab 1: 页面配置 -->
           <a-tab-pane key="pageConfig" tab="页面配置">
             <p class="config-hint">勾选后自动保存，该设置对所有操作员生效</p>
-            <a-table
+            <ArVxeTable
               :columns="pageConfigTableColumns"
               :data-source="pageConfigFields"
               :pagination="false"
@@ -201,7 +201,7 @@
                   <a-checkbox :checked="record.enterJump" @change="(e: any) => handlePageConfigEnterJumpChange(record.key, e.target.checked)" />
                 </template>
               </template>
-            </a-table>
+            </ArVxeTable>
           </a-tab-pane>
           <!-- Tab 2: 录单默认值 -->
           <a-tab-pane key="defaultValues" tab="录单默认值">
@@ -267,7 +267,7 @@
           />
           <a-button type="primary" @click="loadOrders">查询</a-button>
         </div>
-        <a-table
+        <ArVxeTable
           :columns="orderSelectColumns"
           :data-source="orderList"
           :loading="orderLoading"
@@ -284,7 +284,7 @@
               <a-tag :color="getOrderStatusColor(record.status)">{{ getOrderStatusText(record.status) }}</a-tag>
             </template>
           </template>
-        </a-table>
+        </ArVxeTable>
       </a-modal>
 
       <!-- ═══ 质检结果弹窗 ═══ -->
@@ -331,6 +331,7 @@
 </template>
 
 <script setup lang="ts">
+import ArVxeTable from '@/components/ArVxeTable/index.vue'
 import { computed, ref, reactive, h, onMounted, onBeforeUnmount } from 'vue'
 import { useRouter, useRoute } from 'vue-router'
 import { message, Modal } from 'ant-design-vue'

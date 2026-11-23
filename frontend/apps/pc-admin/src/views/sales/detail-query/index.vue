@@ -185,7 +185,7 @@
         <a-descriptions-item label="到期日期">{{ batchModal.record?.expiryDate || '-' }}</a-descriptions-item>
       </a-descriptions>
       <a-spin :spinning="batchModal.loading">
-        <a-table
+        <ArVxeTable
           v-if="batchModal.rows.length"
           :data-source="batchModal.rows"
           :columns="batchColumns"
@@ -219,6 +219,7 @@
 </template>
 
 <script setup lang="ts">
+import ArVxeTable from '@/components/ArVxeTable/index.vue'
 import { ref, reactive, computed, onMounted, h } from 'vue'
 import type { Dayjs } from 'dayjs'
 import dayjs from 'dayjs'

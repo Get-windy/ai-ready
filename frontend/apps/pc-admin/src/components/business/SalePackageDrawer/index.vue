@@ -25,7 +25,7 @@
       </span>
     </div>
 
-    <a-table :scroll="{ x: 'max-content' }"
+    <ArVxeTable :scroll="{ x: 'max-content' }"
       :data-source="packages"
       :columns="columns"
       :pagination="false"
@@ -51,7 +51,7 @@
           </a-space>
         </template>
       </template>
-    </a-table>
+    </ArVxeTable>
 
     <!-- 包裹表单 -->
     <a-modal
@@ -101,6 +101,7 @@
 </template>
 
 <script setup lang="ts">
+import ArVxeTable from '@/components/ArVxeTable/index.vue'
 import { ref, reactive, watch } from 'vue'
 import { message, Modal } from 'ant-design-vue'
 import { saleLogisticsApi, type SalePackage } from '@/api/erp'

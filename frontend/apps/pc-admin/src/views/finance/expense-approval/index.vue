@@ -532,7 +532,7 @@
             费用项明细
             <span class="detail-block-extra">合计 ¥{{ formatAmount(detailTotalAmount) }}</span>
           </div>
-          <a-table
+          <ArVxeTable
             :columns="itemColumns"
             :data-source="detail.doc?.items || []"
             :pagination="false"
@@ -544,12 +544,12 @@
                 <span class="currency-value">{{ formatAmount(record.amount) }}</span>
               </template>
             </template>
-          </a-table>
+          </ArVxeTable>
 
           <div class="detail-block-title">
             审批记录
           </div>
-          <a-table
+          <ArVxeTable
             :columns="recordColumns"
             :data-source="detail.records || []"
             :pagination="false"
@@ -572,7 +572,7 @@
                 {{ formatDateTime(record.approvalTime) }}
               </template>
             </template>
-          </a-table>
+          </ArVxeTable>
         </div>
       </a-spin>
     </a-modal>
@@ -580,6 +580,7 @@
 </template>
 
 <script setup lang="ts">
+import ArVxeTable from '@/components/ArVxeTable/index.vue'
 import { ref, reactive, computed, onMounted } from 'vue'
 import { message } from 'ant-design-vue'
 import type { Dayjs } from 'dayjs'

@@ -293,7 +293,7 @@
                   <div class="expand-label">
                     同错聚合 Top {{ errorTopList.length }}（同指纹只列一条代表，已去重）
                   </div>
-                  <a-table
+                  <ArVxeTable
                     size="small"
                     :columns="topErrorColumns"
                     :data-source="errorTopList"
@@ -322,7 +322,7 @@
                         <span class="msg-cell">{{ record.message || '-' }}</span>
                       </template>
                     </template>
-                  </a-table>
+                  </ArVxeTable>
                   <div class="metric-note">
                     指纹口径：{{ errorStats.aggregation?.fingerprintRule || 'type + 归一化 message + 栈首帧' }}
                     <span class="note-tail">（聚合只作用于本视图；原始 JSONL 仍逐条可查）</span>
@@ -339,7 +339,7 @@
               />
 
               <div class="table-area">
-                <a-table
+                <ArVxeTable
                   size="small"
                   :columns="errorColumns"
                   :data-source="errorPagedRows"
@@ -395,7 +395,7 @@
                       </div>
                     </div>
                   </template>
-                </a-table>
+                </ArVxeTable>
               </div>
             </template>
 
@@ -439,7 +439,7 @@
               />
 
               <div class="table-area">
-                <a-table
+                <ArVxeTable
                   size="small"
                   :columns="structuredColumns"
                   :data-source="structuredRows"
@@ -469,7 +469,7 @@
                   <template #expandedRowRender="{ record }">
                     <pre class="expand-pre">{{ prettyJson(record) }}</pre>
                   </template>
-                </a-table>
+                </ArVxeTable>
               </div>
             </template>
           </div>
@@ -492,6 +492,7 @@
 </template>
 
 <script setup lang="ts">
+import ArVxeTable from '@/components/ArVxeTable/index.vue'
 import { ref, reactive, computed, onMounted } from 'vue'
 import { message } from 'ant-design-vue'
 import dayjs from 'dayjs'

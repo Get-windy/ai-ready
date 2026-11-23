@@ -46,7 +46,7 @@
     </div>
 
     <!-- 候选数据表 -->
-    <a-table :scroll="{ x: 'max-content' }"
+    <ArVxeTable :scroll="{ x: 'max-content' }"
       :columns="tableColumns"
       :data-source="dataSource"
       :loading="loading"
@@ -85,6 +85,7 @@
 </template>
 
 <script setup lang="ts">
+import ArVxeTable from '@/components/ArVxeTable/index.vue'
 /**
  * PartnerSelectModal — 通用「往来单位选择」弹窗
  *

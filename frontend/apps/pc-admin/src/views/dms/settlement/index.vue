@@ -363,7 +363,7 @@
                   />
                 </a-col>
               </a-row>
-              <a-table
+              <ArVxeTable
                 class="reconcile-table"
                 :columns="reconcileColumns"
                 :data-source="reconcile.rows || []"
@@ -386,7 +386,7 @@
                     </a-tag>
                   </template>
                 </template>
-              </a-table>
+              </ArVxeTable>
               <div class="modal-hint">
                 对账口径：渠道（外部运力）已结金额取**应付已付**；配送员已结金额取周期内**配送费收款**（收款管理）；
                 差异 = 已结金额 − 结算金额（0 为对平）。
@@ -426,7 +426,7 @@
                 <div class="report-title">
                   按配送员
                 </div>
-                <a-table
+                <ArVxeTable
                   :columns="reportRiderColumns"
                   :data-source="report.byRider || []"
                   :pagination="false"
@@ -437,7 +437,7 @@
                 <div class="report-title">
                   按日
                 </div>
-                <a-table
+                <ArVxeTable
                   :columns="reportDayColumns"
                   :data-source="report.byDay || []"
                   :pagination="false"
@@ -592,7 +592,7 @@
             {{ currentSettlement.pushTraceId }}
           </a-descriptions-item>
         </a-descriptions>
-        <a-table
+        <ArVxeTable
           class="detail-table"
           :columns="itemColumns"
           :data-source="detailItems"
@@ -612,7 +612,7 @@
               {{ column.key === 'distanceKm' ? (record.distanceKm ?? 0) : fmtMoney(record[column.dataIndex as string]) }}
             </template>
           </template>
-        </a-table>
+        </ArVxeTable>
       </a-spin>
     </a-drawer>
 
@@ -857,6 +857,7 @@
 </template>
 
 <script setup lang="ts">
+import ArVxeTable from '@/components/ArVxeTable/index.vue'
 /**
  * 配送结算（配送 → 结算收款 → 配送结算，菜单 80910）
  *

@@ -319,7 +319,7 @@
           <a-input v-model:value="returnForm.remark" style="width:320px" placeholder="归还备注" />
         </a-form-item>
       </a-form>
-      <a-table
+      <ArVxeTable
         :columns="returnColumns"
         :data-source="returnItems"
         :loading="returnLoading"
@@ -336,7 +336,7 @@
             <a-input-number v-model:value="record.returnQuantity" :min="0" :max="record.remaining" style="width:120px" :disabled="record.remaining <= 0" placeholder="0" />
           </template>
         </template>
-      </a-table>
+      </ArVxeTable>
     </a-modal>
 
     <!-- ═══ 借转销售登记弹窗 ═══ -->
@@ -347,7 +347,7 @@
       :confirm-loading="convertingSale"
       @ok="handleConvertSaleSubmit"
     >
-      <a-table
+      <ArVxeTable
         :columns="convertSaleColumns"
         :data-source="convertSaleItems"
         :loading="convertSaleLoading"
@@ -364,12 +364,13 @@
             <a-input-number v-model:value="record.convertQuantity" :min="0" :max="record.remaining" style="width:120px" :disabled="record.remaining <= 0" placeholder="0" />
           </template>
         </template>
-      </a-table>
+      </ArVxeTable>
     </a-modal>
   </ErrorBoundary>
 </template>
 
 <script setup lang="ts">
+import ArVxeTable from '@/components/ArVxeTable/index.vue'
 import { ref, reactive, computed, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
 import { message, Modal } from 'ant-design-vue'

@@ -133,7 +133,7 @@
               </a-tag>
             </div>
 
-            <a-table
+            <ArVxeTable
               :columns="diffColumns"
               :data-source="diffRows"
               :pagination="false"
@@ -161,7 +161,7 @@
                   {{ renderSide(asDiff(record), 'after') }}
                 </template>
               </template>
-            </a-table>
+            </ArVxeTable>
 
             <div
               v-if="!diffRows.length && !diffLoading"
@@ -302,6 +302,7 @@
 </template>
 
 <script setup lang="ts">
+import ArVxeTable from '@/components/ArVxeTable/index.vue'
 /**
  * 多轮协商面板 —— §13.4「要约 → 反要约 → 承诺」
  *

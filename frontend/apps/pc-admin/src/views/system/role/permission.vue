@@ -496,7 +496,7 @@
                 <span class="group-card__title">③ 单据权限</span>
                 <span class="group-card__subtitle">设置这个岗位对各类单据能做到哪一步</span>
               </template>
-              <a-table
+              <ArVxeTable
                 :data-source="billTypeData"
                 :columns="billTypeColumns"
                 :pagination="false as any"
@@ -525,7 +525,7 @@
                     </a-select>
                   </template>
                 </template>
-              </a-table>
+              </ArVxeTable>
             </a-card>
           </section>
 
@@ -835,6 +835,7 @@
 </template>
 
 <script setup lang="ts">
+import ArVxeTable from '@/components/ArVxeTable/index.vue'
 /**
  * 角色权限设置（独立页）
  *

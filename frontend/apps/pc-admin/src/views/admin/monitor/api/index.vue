@@ -393,7 +393,7 @@
                     静默期 {{ fmtPlain(thresholds.silenceMinutes, '分钟') }}
                   </div>
                   <div class="alert-table-box">
-                    <a-table
+                    <ArVxeTable
                       size="small"
                       :columns="ALERT_LIVE_COLUMNS"
                       :data-source="alerts"
@@ -417,7 +417,7 @@
                           </a-tag>
                         </template>
                       </template>
-                    </a-table>
+                    </ArVxeTable>
                   </div>
                 </a-tab-pane>
                 <!-- Tab2 历史记录：系统侧 sys_alert_history（当前表可为 0 行，空态即真实状态） -->
@@ -426,7 +426,7 @@
                   tab="历史记录"
                 >
                   <div class="alert-table-box">
-                    <a-table
+                    <ArVxeTable
                       size="small"
                       :columns="ALERT_HISTORY_COLUMNS"
                       :data-source="alertHistory"
@@ -455,7 +455,7 @@
                           </a-tag>
                         </template>
                       </template>
-                    </a-table>
+                    </ArVxeTable>
                   </div>
                 </a-tab-pane>
               </a-tabs>
@@ -533,6 +533,7 @@
 </template>
 
 <script setup lang="ts">
+import ArVxeTable from '@/components/ArVxeTable/index.vue'
 import { ref, reactive, computed, onMounted, onBeforeUnmount } from 'vue'
 import dayjs from 'dayjs'
 import { message } from 'ant-design-vue'

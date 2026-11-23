@@ -376,7 +376,7 @@
         <div class="bill-detail-head">
           任务编号：{{ billDetail.taskNo || '-' }}
         </div>
-        <a-table
+        <ArVxeTable
           :columns="billDetailColumns"
           :data-source="billDetail.items"
           :pagination="false"
@@ -388,7 +388,7 @@
               {{ formatNumber(record[column.dataIndex as string]) }}
             </template>
           </template>
-        </a-table>
+        </ArVxeTable>
       </a-spin>
     </a-drawer>
 
@@ -451,6 +451,7 @@
 </template>
 
 <script setup lang="ts">
+import ArVxeTable from '@/components/ArVxeTable/index.vue'
 /**
  * 配送查询（配发收 → 配送业务 → 配送查询，菜单 70150）
  *

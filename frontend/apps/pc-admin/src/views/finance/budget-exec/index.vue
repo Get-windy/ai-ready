@@ -282,7 +282,7 @@
         <div class="drawer-section-title">
           预算科目明细
         </div>
-        <a-table
+        <ArVxeTable
           :columns="itemColumns"
           :data-source="budgetItems"
           :loading="itemLoading"
@@ -298,7 +298,7 @@
               <span :class="rateClass(text)">{{ formatRate(text) }}</span>
             </template>
           </template>
-        </a-table>
+        </ArVxeTable>
       </template>
 
       <!-- 执行流水 -->
@@ -306,7 +306,7 @@
         预算执行流水
         <span class="drawer-section-tip">冻结 / 释放 / 消耗均记录来源单据</span>
       </div>
-      <a-table
+      <ArVxeTable
         :columns="logColumns"
         :data-source="logs"
         :loading="logLoading"
@@ -327,7 +327,7 @@
             -
           </template>
         </template>
-      </a-table>
+      </ArVxeTable>
     </a-drawer>
     <!-- 打印：结果集打印 -->
     <PrintDialog
@@ -339,6 +339,7 @@
 </template>
 
 <script setup lang="ts">
+import ArVxeTable from '@/components/ArVxeTable/index.vue'
 import { ref, reactive, computed, onMounted, onUnmounted } from 'vue'
 import { message } from 'ant-design-vue'
 import {

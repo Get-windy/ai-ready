@@ -131,7 +131,7 @@
       <!-- ═══ 行级「对账」：四象限来源流水 ═══ -->
       <a-modal v-model:open="detailVisible" title="往来对账" :width="1000" :footer="null">
         <div class="detail-tip">结算单位：<b>{{ currentPartner }}</b>；下列为该单位四象限的往来流水（未结余额）。</div>
-        <a-table
+        <ArVxeTable
           :data-source="detailRows"
           :columns="DETAIL_COLUMNS"
           :loading="detailLoading"
@@ -170,7 +170,7 @@
 
       <!-- ═══ 工具栏「清账历史」 ═══ -->
       <a-modal v-model:open="historyVisible" title="清账历史" :width="900" :footer="null">
-        <a-table
+        <ArVxeTable
           :data-source="historyRows"
           :columns="HISTORY_COLUMNS"
           :loading="historyLoading"
@@ -189,6 +189,7 @@
 </template>
 
 <script setup lang="ts">
+import ArVxeTable from '@/components/ArVxeTable/index.vue'
 import { computed, onBeforeUnmount, onMounted, reactive, ref } from 'vue'
 import { message } from 'ant-design-vue'
 import {

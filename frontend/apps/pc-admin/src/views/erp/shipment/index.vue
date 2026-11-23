@@ -492,7 +492,7 @@
         <h4 style="margin: 16px 0 8px;">
           出库明细
         </h4>
-        <a-table
+        <ArVxeTable
           :data-source="detailDataItems"
           :columns="detailItemColumns"
           :pagination="false as any"
@@ -505,7 +505,7 @@
               <span class="amount-cell">¥{{ formatAmount(column.key === 'amount' ? record.amount : record.unitPrice) }}</span>
             </template>
           </template>
-        </a-table>
+        </ArVxeTable>
       </a-spin>
 
       <template #footer>
@@ -778,7 +778,7 @@
       <a-divider orientation="left">
         出库明细
       </a-divider>
-      <a-table
+      <ArVxeTable
         :data-source="createForm.items"
         :columns="itemFormColumns"
         :pagination="false as any"
@@ -851,7 +851,7 @@
             </a-button>
           </template>
         </template>
-      </a-table>
+      </ArVxeTable>
       <a-button
         v-permission="'sale:outbound:update'"
         type="dashed"
@@ -915,6 +915,7 @@
 </template>
 
 <script setup lang="ts">
+import ArVxeTable from '@/components/ArVxeTable/index.vue'
 import { ref, reactive, computed, watch, onMounted, onUnmounted, nextTick } from 'vue'
 import dayjs from 'dayjs'
 import { message, Modal } from 'ant-design-vue'

@@ -450,7 +450,7 @@
             </a-button>
           </a-space>
         </div>
-        <a-table
+        <ArVxeTable
           :data-source="quotaList"
           :columns="quotaColumns"
           :loading="quotaLoading"
@@ -482,7 +482,7 @@
               </a-button>
             </template>
           </template>
-        </a-table>
+        </ArVxeTable>
 
         <div class="quota-balance">
           <div class="quota-balance__head">
@@ -507,7 +507,7 @@
               查询余额
             </a-button>
           </a-space>
-          <a-table
+          <ArVxeTable
             v-if="balanceRows.length"
             :data-source="balanceRows"
             :columns="balanceColumns"
@@ -541,6 +541,7 @@
 </template>
 
 <script setup lang="ts">
+import ArVxeTable from '@/components/ArVxeTable/index.vue'
 // 缺口（后端无端点 / 无数据源，本页不实现，勿臆造接口）：
 //  · 按月/按工龄自动累积额度 accrual（无 POST /hr/leave/accrual）
 //  · 销假 / 提前返岗退额度（无 PUT /hr/leave/{id}/cancel-return）

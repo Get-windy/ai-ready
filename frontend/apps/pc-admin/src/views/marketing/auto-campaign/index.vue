@@ -412,7 +412,7 @@
           show-icon
           message="预览只按触发点筛选，不执行任何动作，也不计入频控"
         />
-        <a-table
+        <ArVxeTable
           :columns="CANDIDATE_COLUMNS"
           :data-source="candRows"
           :loading="candLoading"
@@ -437,6 +437,7 @@
 </template>
 
 <script setup lang="ts">
+import ArVxeTable from '@/components/ArVxeTable/index.vue'
 import { ref, reactive, computed, onMounted, onBeforeUnmount } from 'vue'
 import { message, Modal } from 'ant-design-vue'
 import dayjs from 'dayjs'

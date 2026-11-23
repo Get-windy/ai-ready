@@ -127,7 +127,7 @@
     </a-card>
 
     <!-- ═══ 邀请记录 ═══ -->
-    <a-table
+    <ArVxeTable
       :columns="columns"
       :data-source="invites"
       :loading="loading"
@@ -201,7 +201,7 @@
           </span>
         </template>
       </template>
-    </a-table>
+    </ArVxeTable>
 
     <!-- ═══ 发起送达弹窗 ═══ -->
     <a-modal
@@ -289,6 +289,7 @@
 </template>
 
 <script setup lang="ts">
+import ArVxeTable from '@/components/ArVxeTable/index.vue'
 /**
  * 唯一送达（邀请）面板 —— §13.5
  *

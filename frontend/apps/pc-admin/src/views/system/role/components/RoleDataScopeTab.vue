@@ -49,7 +49,7 @@
     </div>
 
     <a-spin :spinning="loading">
-      <a-table
+      <ArVxeTable
         :columns="columns"
         :data-source="rows"
         :pagination="false"
@@ -163,7 +163,7 @@
         <template #emptyText>
           <a-empty description="还没有设置数据可见范围" />
         </template>
-      </a-table>
+      </ArVxeTable>
     </a-spin>
 
     <div class="tab-footnote">
@@ -174,6 +174,7 @@
 </template>
 
 <script setup lang="ts">
+import ArVxeTable from '@/components/ArVxeTable/index.vue'
 /**
  * 数据可见范围 Tab（sys_data_scope）
  *

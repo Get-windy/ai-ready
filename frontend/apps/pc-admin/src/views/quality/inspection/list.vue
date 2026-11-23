@@ -187,7 +187,7 @@
 
       <a-divider style="margin: 12px 0" />
       <div style="font-weight: 600; margin-bottom: 8px">关联缺陷记录</div>
-      <a-table
+      <ArVxeTable
         v-if="defectRecords.length"
         :columns="defectColumns"
         :data-source="defectRecords"
@@ -200,6 +200,7 @@
 </template>
 
 <script setup lang="ts">
+import ArVxeTable from '@/components/ArVxeTable/index.vue'
 import { ref, reactive, computed, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
 import { message, Modal } from 'ant-design-vue'

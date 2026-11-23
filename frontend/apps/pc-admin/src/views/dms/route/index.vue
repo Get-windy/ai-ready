@@ -678,7 +678,7 @@
                     第 {{ b.batchNo }} 车 · {{ b.vehicleName || '默认车辆' }} · {{ (b.stops || []).filter((s: any) => s.type !== 'start').length }} 点 · 载重 {{ b.load ?? 0 }}<template v-if="b.capacity">/{{ b.capacity }}</template> · {{ formatDistance(b.totalDistance) }}<template v-if="b.originAddress"> · 起点：{{ b.originAddress }}</template>
                   </a-tag>
                 </div>
-                <a-table
+                <ArVxeTable
                   :data-source="planResult.stops || []"
                   :columns="stopColumns"
                   :locale="locale"
@@ -741,7 +741,7 @@
                       </a-space>
                     </template>
                   </template>
-                </a-table>
+                </ArVxeTable>
               </div>
             </template>
 
@@ -1168,7 +1168,7 @@
                         {{ formatDistance(fenceCheckResult.distanceMeters) }}
                       </span>
                     </div>
-                    <a-table
+                    <ArVxeTable
                       v-if="fenceCheckResult?.results?.length"
                       :data-source="fenceCheckResult.results"
                       :columns="checkResultColumns"
@@ -1187,7 +1187,7 @@
                           {{ formatDistance(record.distanceMeters) }}
                         </template>
                       </template>
-                    </a-table>
+                    </ArVxeTable>
                   </a-card>
                 </div>
 
@@ -1538,6 +1538,7 @@
 </template>
 
 <script setup lang="ts">
+import ArVxeTable from '@/components/ArVxeTable/index.vue'
 import { computed, onBeforeUnmount, onMounted, reactive, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { message, Modal } from 'ant-design-vue'

@@ -789,7 +789,7 @@
               <PlusOutlined /> 新建版本
             </a-button>
           </div>
-          <a-table
+          <ArVxeTable
             :columns="versionColumns"
             :data-source="versionList"
             :pagination="false"
@@ -815,7 +815,7 @@
                 </a-button>
               </template>
             </template>
-          </a-table>
+          </ArVxeTable>
           <a-empty
             v-if="!versionLoading && versionList.length === 0"
             description="暂无可查版本（首版 parent_id 未回写，接口对首版返回空）"
@@ -834,6 +834,7 @@
 </template>
 
 <script setup lang="ts">
+import ArVxeTable from '@/components/ArVxeTable/index.vue'
 import { ref, reactive, computed, watch, onMounted, onUnmounted, nextTick } from 'vue'
 import { onBeforeRouteLeave, useRoute, useRouter } from 'vue-router'
 import { message, Modal } from 'ant-design-vue'

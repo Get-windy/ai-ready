@@ -139,7 +139,7 @@
       </a-button>
     </div>
     <div class="points-wrap">
-      <a-table
+      <ArVxeTable
         :columns="pointColumns"
         :data-source="form.points"
         :pagination="false"
@@ -177,12 +177,13 @@
           </a-button>
         </template>
       </template>
-      </a-table>
+      </ArVxeTable>
     </div>
   </a-modal>
 </template>
 
 <script setup lang="ts">
+import ArVxeTable from '@/components/ArVxeTable/index.vue'
 import { ref, reactive, computed, watch } from 'vue'
 import { message } from 'ant-design-vue'
 import { PlusOutlined } from '@ant-design/icons-vue'

@@ -11,7 +11,7 @@
       <!-- Tab 1: 页面配置（字段显示名 / 显隐 / 回车跳转） -->
       <a-tab-pane key="pageConfig" tab="页面配置">
         <p class="config-hint">勾选后自动保存，该设置对所有操作员生效</p>
-        <a-table :scroll="{ x: 'max-content' }"
+        <ArVxeTable :scroll="{ x: 'max-content' }"
           :columns="tableColumns"
           :data-source="fields"
           :pagination="false"
@@ -39,7 +39,7 @@
               />
             </template>
           </template>
-        </a-table>
+        </ArVxeTable>
       </a-tab-pane>
 
       <!-- Tab 2: 录单默认值（各页字段不同，由页面通过 slot 提供） -->
@@ -105,6 +105,7 @@
 </template>
 
 <script setup lang="ts">
+import ArVxeTable from '@/components/ArVxeTable/index.vue'
 /**
  * 单据表单页的「配置」弹窗（页面配置 / 录单默认值 / 打印设置）。
  *

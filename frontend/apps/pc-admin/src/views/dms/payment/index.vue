@@ -477,7 +477,7 @@
                 <div class="report-title">
                   按配送员稽核（资金安全核心）
                 </div>
-                <a-table
+                <ArVxeTable
                   :columns="handoverColumns"
                   :data-source="handover.riders || []"
                   :pagination="false"
@@ -500,7 +500,7 @@
                       <span v-else>0</span>
                     </template>
                   </template>
-                </a-table>
+                </ArVxeTable>
               </div>
 
               <div
@@ -510,7 +510,7 @@
                 <div class="report-title danger-text">
                   超时限未交明细（应追责/预警）
                 </div>
-                <a-table
+                <ArVxeTable
                   :columns="overdueColumns"
                   :data-source="handover.overdueList"
                   :pagination="false"
@@ -525,7 +525,7 @@
                       <span class="danger-text">{{ record.overdueHours }} 小时</span>
                     </template>
                   </template>
-                </a-table>
+                </ArVxeTable>
               </div>
             </a-spin>
           </div>
@@ -568,7 +568,7 @@
                 </a-col>
               </a-row>
 
-              <a-table
+              <ArVxeTable
                 class="flow-table"
                 :columns="flowColumns"
                 :data-source="flowData"
@@ -609,7 +609,7 @@
                     </a-space>
                   </template>
                 </template>
-              </a-table>
+              </ArVxeTable>
               <StandardPagination
                 variant="classic"
                 :current="flowPage.current"
@@ -783,7 +783,7 @@
           />
         </a-form-item>
       </a-form>
-      <a-table
+      <ArVxeTable
         :columns="batchConfirmColumns"
         :data-source="selectedRows"
         :pagination="false"
@@ -798,7 +798,7 @@
             {{ record.paymentType === 1 ? '代收货款' : '配送费' }}
           </template>
         </template>
-      </a-table>
+      </ArVxeTable>
       <div
         v-if="batchConfirmResult"
         class="result-tip"
@@ -1003,7 +1003,7 @@
       :width="640"
       :footer="null"
     >
-      <a-table
+      <ArVxeTable
         :columns="collectionColumns"
         :data-source="collectionList"
         :pagination="false"
@@ -1024,7 +1024,7 @@
             {{ fmtDateTime(record.createTime) }}
           </template>
         </template>
-      </a-table>
+      </ArVxeTable>
     </a-modal>
 
     <!-- ═══ 流水导入 ═══ -->
@@ -1142,7 +1142,7 @@
             />
           </a-col>
         </a-row>
-        <a-table
+        <ArVxeTable
           class="flow-table"
           :columns="reconcileColumns"
           :data-source="reconcileResult.details || []"
@@ -1157,7 +1157,7 @@
               </a-tag>
             </template>
           </template>
-        </a-table>
+        </ArVxeTable>
       </template>
       <a-empty
         v-else
@@ -1224,6 +1224,7 @@
 </template>
 
 <script setup lang="ts">
+import ArVxeTable from '@/components/ArVxeTable/index.vue'
 /**
  * 收款管理（配送 → 结算收款 → 收款管理，菜单 80920）
  *

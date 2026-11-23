@@ -263,7 +263,7 @@
         <div class="detail-block-title">
           参数（{{ detailParameters.length }}）
         </div>
-        <a-table
+        <ArVxeTable
           :data-source="detailParameters"
           :columns="parameterColumns"
           row-key="__key"
@@ -275,12 +275,12 @@
               {{ record.required ? '是' : '否' }}
             </template>
           </template>
-        </a-table>
+        </ArVxeTable>
 
         <div class="detail-block-title">
           响应（{{ detailResponses.length }}）
         </div>
-        <a-table
+        <ArVxeTable
           :data-source="detailResponses"
           :columns="responseColumns"
           row-key="__key"
@@ -292,6 +292,7 @@
 </template>
 
 <script setup lang="ts">
+import ArVxeTable from '@/components/ArVxeTable/index.vue'
 import { ref, reactive, computed, onMounted } from 'vue'
 import { message } from 'ant-design-vue'
 import { ReloadOutlined, SettingOutlined, FileTextOutlined } from '@ant-design/icons-vue'

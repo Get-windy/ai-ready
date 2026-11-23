@@ -1256,7 +1256,7 @@
         show-icon
         style="margin-bottom: 12px"
       />
-      <a-table
+      <ArVxeTable
         :columns="pointsColumns"
         :data-source="pointsRows"
         :pagination="false"
@@ -1274,6 +1274,7 @@
 </template>
 
 <script setup lang="ts">
+import ArVxeTable from '@/components/ArVxeTable/index.vue'
 import { computed, onMounted, onUnmounted, reactive, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { message, Modal } from 'ant-design-vue'

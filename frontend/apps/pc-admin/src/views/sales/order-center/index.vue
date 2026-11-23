@@ -159,7 +159,7 @@
         :footer="null"
         width="720px"
       >
-        <a-table
+        <ArVxeTable
           :columns="productSummaryColumns"
           :data-source="productSummaryRows"
           :loading="productSummaryLoading"
@@ -249,6 +249,7 @@
 </template>
 
 <script setup lang="ts">
+import ArVxeTable from '@/components/ArVxeTable/index.vue'
 import { ref, reactive, computed, onMounted, onUnmounted, watch } from 'vue'
 import { useRouter, useRoute } from 'vue-router'
 import { message, Modal } from 'ant-design-vue'

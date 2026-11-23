@@ -442,7 +442,7 @@
             class="detail-card"
             title="版本历史"
           >
-            <a-table
+            <ArVxeTable
               :columns="versionColumns"
               :data-source="versions"
               :pagination="false"
@@ -479,7 +479,7 @@
                   </a-button>
                 </template>
               </template>
-            </a-table>
+            </ArVxeTable>
           </a-card>
         </div>
       </a-spin>
@@ -578,6 +578,7 @@
 </template>
 
 <script setup lang="ts">
+import ArVxeTable from '@/components/ArVxeTable/index.vue'
 /**
  * 协议详情页（分区卡片：基本信息 / 条款约定 / 双方签署 / 版本历史）
  *

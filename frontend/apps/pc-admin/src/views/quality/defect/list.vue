@@ -180,7 +180,7 @@
         </template>
         <span v-else>-</span>
         <a-divider>处理历史</a-divider>
-        <a-table size="small" :data-source="historyList" :pagination="false" row-key="id" :loading="historyLoading" :scroll="{ x: 'max-content' }">
+        <ArVxeTable size="small" :data-source="historyList" :pagination="false" row-key="id" :loading="historyLoading" :scroll="{ x: 'max-content' }">
           <a-table-column title="处理方式" data-index="handleType" :width="100">
             <template #default="{ record }">{{ handleTypeText(record.handleType) }}</template>
           </a-table-column>
@@ -189,7 +189,7 @@
           <a-table-column title="处理时间" data-index="handleTime" :width="160" />
           <a-table-column title="纠正措施" data-index="correctiveAction" />
           <a-table-column title="预防措施" data-index="preventiveAction" />
-        </a-table>
+        </ArVxeTable>
       </a-modal>
     </PageContainer>
 
@@ -205,6 +205,7 @@
 </template>
 
 <script setup lang="ts">
+import ArVxeTable from '@/components/ArVxeTable/index.vue'
 import { ref, reactive, computed, onMounted } from 'vue'
 import dayjs from 'dayjs'
 import type { Dayjs } from 'dayjs'

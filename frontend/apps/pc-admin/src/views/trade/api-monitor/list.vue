@@ -662,7 +662,7 @@
                       查看全部
                     </a-button>
                   </div>
-                  <a-table
+                  <ArVxeTable
                     size="small"
                     :columns="HISTORY_COLUMNS"
                     :data-source="sandboxHistory"
@@ -683,7 +683,7 @@
                         {{ record.responseTime == null ? '-' : `${record.responseTime} ms` }}
                       </template>
                     </template>
-                  </a-table>
+                  </ArVxeTable>
                 </div>
               </div>
             </a-card>
@@ -812,6 +812,7 @@
 </template>
 
 <script setup lang="ts">
+import ArVxeTable from '@/components/ArVxeTable/index.vue'
 import { ref, reactive, computed, onMounted, onBeforeUnmount } from 'vue'
 import { message } from 'ant-design-vue'
 import dayjs from 'dayjs'

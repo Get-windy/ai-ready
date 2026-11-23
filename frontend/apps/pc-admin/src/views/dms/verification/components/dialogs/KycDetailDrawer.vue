@@ -83,7 +83,7 @@
       <h4 class="drawer-sub-title">
         证照明细（{{ data?.certificates?.length || 0 }}）
       </h4>
-      <a-table
+      <ArVxeTable
         :data-source="data?.certificates || []"
         :columns="certReadonlyColumns"
         :pagination="false"
@@ -101,12 +101,13 @@
             </a-tag>
           </template>
         </template>
-      </a-table>
+      </ArVxeTable>
     </a-spin>
   </a-drawer>
 </template>
 
 <script setup lang="ts">
+import ArVxeTable from '@/components/ArVxeTable/index.vue'
 import dayjs from 'dayjs'
 import { VERIFY_STATUS_MAP, CERT_TYPE_OPTIONS } from '../../config/verification-config'
 

@@ -612,7 +612,7 @@
             <ReloadOutlined /> 刷新
           </a-button>
         </a-space>
-        <a-table
+        <ArVxeTable
           :data-source="contracts"
           :columns="contractColumns"
           :loading="contractLoading"
@@ -658,7 +658,7 @@
               </a-space>
             </template>
           </template>
-        </a-table>
+        </ArVxeTable>
       </a-modal>
 
       <!-- ═══ 合同表单 ═══ -->
@@ -825,7 +825,7 @@
         :width="760"
         placement="right"
       >
-        <a-table
+        <ArVxeTable
           :data-source="changes"
           :columns="changeColumns"
           :loading="changesLoading"
@@ -838,7 +838,7 @@
               <a-tag>{{ CHANGE_TYPE_MAP[record.changeType] || record.changeType }}</a-tag>
             </template>
           </template>
-        </a-table>
+        </ArVxeTable>
       </a-drawer>
 
       <!-- ═══ 页面配置（查询条件 / 功能按钮） ═══ -->
@@ -864,6 +864,7 @@
 </template>
 
 <script setup lang="ts">
+import ArVxeTable from '@/components/ArVxeTable/index.vue'
 import { ref, reactive, computed, onMounted, onBeforeUnmount } from 'vue'
 import { message, Modal } from 'ant-design-vue'
 import dayjs from 'dayjs'

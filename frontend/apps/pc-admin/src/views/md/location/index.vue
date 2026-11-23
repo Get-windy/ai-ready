@@ -284,7 +284,7 @@
           />
           <span class="loc-modal-count">本次设置 {{ pendingRows.length }} 个商品</span>
         </div>
-        <a-table
+        <ArVxeTable
           :data-source="locationList"
           :columns="locationColumns"
           :loading="locationLoading"
@@ -298,7 +298,7 @@
           <template #emptyText>
             <a-empty description="该仓库暂无货位，请先在「仓库规划」中维护货位" />
           </template>
-        </a-table>
+        </ArVxeTable>
         <div class="loc-modal-remark">
           <span>备注</span>
           <a-input
@@ -390,6 +390,7 @@
 </template>
 
 <script setup lang="ts">
+import ArVxeTable from '@/components/ArVxeTable/index.vue'
 import { ref, reactive, computed, onMounted, onUnmounted } from 'vue'
 import { message, Modal } from 'ant-design-vue'
 import {

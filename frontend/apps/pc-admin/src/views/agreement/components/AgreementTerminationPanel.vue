@@ -36,7 +36,7 @@
     </div>
 
     <!-- ═══ 终止记录 ═══ -->
-    <a-table
+    <ArVxeTable
       :columns="columns"
       :data-source="records"
       :loading="loading"
@@ -142,7 +142,7 @@
           </a-space>
         </template>
       </template>
-    </a-table>
+    </ArVxeTable>
 
     <div
       v-if="!records.length && !loading"
@@ -288,6 +288,7 @@
 </template>
 
 <script setup lang="ts">
+import ArVxeTable from '@/components/ArVxeTable/index.vue'
 /**
  * 终止面板 —— §13.7
  *

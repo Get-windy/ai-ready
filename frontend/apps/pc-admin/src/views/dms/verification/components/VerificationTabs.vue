@@ -268,7 +268,7 @@
                 <div class="panel-title">
                   按主体（车 / 人）
                 </div>
-                <a-table
+                <ArVxeTable
                   :data-source="statsData?.bySubject || []"
                   :columns="statsColumns"
                   :pagination="false"
@@ -877,7 +877,7 @@
         <a-divider style="margin: 4px 0 12px">
           证照明细（驾驶证 / 行驶证 / 健康证 / 从业资格证）
         </a-divider>
-        <a-table
+        <ArVxeTable
           :data-source="kycForm.certificates"
           :columns="certColumns"
           :pagination="false"
@@ -935,7 +935,7 @@
               </a-button>
             </template>
           </template>
-        </a-table>
+        </ArVxeTable>
         <a-button
           type="dashed"
           size="small"
@@ -1073,6 +1073,7 @@
 </template>
 
 <script setup lang="ts">
+import ArVxeTable from '@/components/ArVxeTable/index.vue'
 import { ref, reactive, computed, onMounted, onUnmounted, watch } from 'vue'
 import { message, Modal } from 'ant-design-vue'
 import type { FormInstance } from 'ant-design-vue'

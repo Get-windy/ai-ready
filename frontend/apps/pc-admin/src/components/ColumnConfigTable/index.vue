@@ -1,6 +1,6 @@
 <template>
   <div class="column-config-table">
-    <a-table :scroll="{ x: 'max-content' }"
+    <ArVxeTable :scroll="{ x: 'max-content' }"
       ref="tableRef"
       v-bind="forwardAttrs"
       :columns="visibleColumns"
@@ -43,7 +43,7 @@
           />
         </template>
       </template>
-    </a-table>
+    </ArVxeTable>
 
     <!-- 列配置面板 -->
     <ColumnConfigPanel
@@ -72,6 +72,7 @@
 </template>
 
 <script setup lang="ts">
+import ArVxeTable from '@/components/ArVxeTable/index.vue'
 import { ref, computed, useAttrs, useSlots, watch } from 'vue'
 import { SettingOutlined } from '@ant-design/icons-vue'
 import { useColumnConfig } from '@/composables/useColumnConfig'

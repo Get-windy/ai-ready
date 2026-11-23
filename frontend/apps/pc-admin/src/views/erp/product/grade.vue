@@ -52,7 +52,7 @@
         size="small"
       >
         <a-spin :spinning="loading">
-          <a-table
+          <ArVxeTable
             :data-source="grades"
             :columns="columns"
             :pagination="false"
@@ -149,7 +149,7 @@
                 </a-space>
               </template>
             </template>
-          </a-table>
+          </ArVxeTable>
         </a-spin>
       </a-card>
 
@@ -201,6 +201,7 @@
 </template>
 
 <script setup lang="ts">
+import ArVxeTable from '@/components/ArVxeTable/index.vue'
 import { ref, onMounted } from 'vue'
 import ErrorBoundary from '@/components/ErrorBoundary/ErrorBoundary.vue'
 import PageContainer from '@/components/PageContainer/PageContainer.vue'

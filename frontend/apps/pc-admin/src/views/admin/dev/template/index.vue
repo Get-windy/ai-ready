@@ -238,7 +238,7 @@
             </a-descriptions-item>
           </a-descriptions>
 
-          <a-table
+          <ArVxeTable
             :data-source="preview?.fields || []"
             :columns="fieldColumns"
             row-key="fieldName"
@@ -255,7 +255,7 @@
                 {{ formatDropdownOptions(record.dropdownOptions) }}
               </template>
             </template>
-          </a-table>
+          </ArVxeTable>
         </a-spin>
       </a-modal>
     </PageContainer>
@@ -263,6 +263,7 @@
 </template>
 
 <script setup lang="ts">
+import ArVxeTable from '@/components/ArVxeTable/index.vue'
 import { ref, reactive, computed, onMounted } from 'vue'
 import { message } from 'ant-design-vue'
 import { ReloadOutlined, SettingOutlined } from '@ant-design/icons-vue'

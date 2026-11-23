@@ -377,7 +377,7 @@
         width="800px"
         :footer="null"
       >
-        <a-table
+        <ArVxeTable
           :columns="PRODUCT_COLUMNS"
           :data-source="productRows"
           :loading="refLoading"
@@ -392,7 +392,7 @@
         width="800px"
         :footer="null"
       >
-        <a-table
+        <ArVxeTable
           :columns="CUSTOMER_COLUMNS"
           :data-source="customerRows"
           :loading="refLoading"
@@ -422,6 +422,7 @@
 </template>
 
 <script setup lang="ts">
+import ArVxeTable from '@/components/ArVxeTable/index.vue'
 import { ref, reactive, computed, onMounted, onBeforeUnmount, h } from 'vue'
 import { message, Modal } from 'ant-design-vue'
 import dayjs from 'dayjs'

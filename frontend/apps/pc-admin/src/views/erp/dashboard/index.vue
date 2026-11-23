@@ -133,7 +133,7 @@
             :bordered="false"
             class="section-card"
           >
-            <a-table
+            <ArVxeTable
               :data-source="pendingItems"
               :columns="pendingColumns"
               :loading="loading"
@@ -166,7 +166,7 @@
               <template #emptyText>
                 <a-empty description="暂无待处理事项" />
               </template>
-            </a-table>
+            </ArVxeTable>
           </a-card>
         </a-col>
       </a-row>
@@ -175,6 +175,7 @@
 </template>
 
 <script setup lang="ts">
+import ArVxeTable from '@/components/ArVxeTable/index.vue'
 import { ref, reactive, onMounted, onUnmounted } from 'vue'
 import { useRouter } from 'vue-router'
 import { message } from 'ant-design-vue'

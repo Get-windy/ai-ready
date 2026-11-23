@@ -87,7 +87,7 @@
         </div>
 
         <!-- 产品列表 -->
-        <a-table :scroll="{ x: 'max-content' }"
+        <ArVxeTable :scroll="{ x: 'max-content' }"
           :data-source="productList"
           :columns="productColumns"
           :pagination="{ pageSize: 8, showSizeChanger: false }"
@@ -106,7 +106,7 @@
               </span>
             </template>
           </template>
-        </a-table>
+        </ArVxeTable>
 
         <!-- 已选产品 -->
         <div
@@ -123,7 +123,7 @@
               清空
             </a-button>
           </div>
-          <a-table :scroll="{ x: 'max-content' }"
+          <ArVxeTable :scroll="{ x: 'max-content' }"
             :data-source="selectedProducts"
             :columns="selectedColumns"
             :pagination="false"
@@ -150,7 +150,7 @@
                 </a-button>
               </template>
             </template>
-          </a-table>
+          </ArVxeTable>
         </div>
 
         <!-- 操作按钮 -->
@@ -172,6 +172,7 @@
 </template>
 
 <script setup lang="ts">
+import ArVxeTable from '@/components/ArVxeTable/index.vue'
 import { ref, reactive, computed } from 'vue'
 import { PlusOutlined } from '@ant-design/icons-vue'
 import request from '@/utils/request'

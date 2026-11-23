@@ -146,7 +146,7 @@
         <div class="detail-tip">
           统计对象：<b>{{ detailTitle }}</b>；三口径来源为收款单 / 预收款单 / 预订货单。
         </div>
-        <a-table
+        <ArVxeTable
           :data-source="detailRows"
           :columns="DETAIL_COLUMNS"
           :loading="detailLoading"
@@ -180,6 +180,7 @@
 </template>
 
 <script setup lang="ts">
+import ArVxeTable from '@/components/ArVxeTable/index.vue'
 import { computed, onBeforeUnmount, onMounted, reactive, ref } from 'vue'
 import { message } from 'ant-design-vue'
 import {

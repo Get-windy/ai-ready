@@ -54,7 +54,7 @@
     </div>
 
     <!-- ═══ 签署记录（七要素） ═══ -->
-    <a-table
+    <ArVxeTable
       :columns="columns"
       :data-source="signatures"
       :pagination="false"
@@ -124,7 +124,7 @@
           <div class="asig-hash-value">{{ record.signHash || '（无）' }}</div>
         </div>
       </template>
-    </a-table>
+    </ArVxeTable>
 
     <div
       v-if="!signatures.length && !loading"
@@ -276,6 +276,7 @@
 </template>
 
 <script setup lang="ts">
+import ArVxeTable from '@/components/ArVxeTable/index.vue'
 /**
  * 签署面板 —— §13.6「自然人代表主体」
  *
