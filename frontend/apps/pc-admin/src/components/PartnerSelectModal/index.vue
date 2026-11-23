@@ -52,11 +52,12 @@
       :loading="loading"
       :pagination="false"
       :row-key="rowKey"
-      :custom-row="customRow"
       :row-class-name="rowClassName"
       :table-layout="'fixed'"
       size="small"
       bordered
+      @cell-click="handleCellClick"
+      @cell-dblclick="handleCellDblClick"
     />
 
     <!-- 分页 + 确定 / 取消 -->
@@ -194,12 +195,24 @@ function handlePageChange(page: number, pageSize: number) {
   fetchList()
 }
 
-function customRow(record: any) {
-  return {
-    onClick: () => { selectedRecord.value = record },
-    onDblclick: () => { selectedRecord.value = record; handleConfirm() },
-    style: { cursor: 'pointer' },
-  }
+/**
+ * 单击选中 / 双击选中并确认。
+ * 原实现走 a-table `custom-row` 的 onClick / onDblclick；ArVxeTable 兼容层遇到 customRow 会回退 a-table，
+ * 故改用 vxe 原生单元格事件。事件参数里的 row 是兼容层代理行，原始 record 在 `__ar_row__` 上。
+ */
+function pickRecord(row: any) {
+  const record = row?.__ar_row__ ?? row
+  if (record) selectedRecord.value = record
+  return record
+}
+
+function handleCellClick({ row }: { row: any }) {
+  pickRecord(row)
+}
+
+function handleCellDblClick({ row }: { row: any }) {
+  if (!pickRecord(row)) return
+  handleConfirm()
 }
 
 function rowClassName(record: any) {
@@ -303,6 +316,10 @@ onBeforeUnmount(() => window.removeEventListener('keydown', handleKeydown, true)
 }
 :deep(.psm-row-active) > td {
   background-color: #fff3e0 !important;
+}
+/* 行可点击选中：光标提示（原 customRow 里的 style.cursor 改由样式承担） */
+:deep(.vxe-body--row) {
+  cursor: pointer;
 }
 :deep(.standard-pagination) {
   display: flex;

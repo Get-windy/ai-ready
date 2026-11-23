@@ -1007,14 +1007,28 @@ function handleError(err: any) { console.warn('[ErrorBoundary]', err) }
   }
 }
 
-/* Compact mode overrides */
+/* Compact mode overrides（表格走 ArVxeTable）
+ * a-table 回退分支仍用 th/td，vxe 分支的内边距落在 .vxe-cell 上，两套都保留。 */
+:deep(:is(.ant-table, .vxe-table)) {
+  font-size: 12px;
+}
+
 :deep(.ant-table-thead > tr > th) {
   padding: 6px 8px !important;
   font-size: 12px;
 }
+
 :deep(.ant-table-tbody > tr > td) {
   padding: 4px 8px !important;
   font-size: 12px;
+}
+
+:deep(.vxe-table .vxe-header--column > .vxe-cell) {
+  padding: 6px 8px !important;
+}
+
+:deep(.vxe-table .vxe-body--column > .vxe-cell) {
+  padding: 4px 8px !important;
 }
 :deep(.ant-card-body) {
   padding: 12px;

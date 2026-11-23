@@ -1499,17 +1499,22 @@ function handleError(error: any) {
   overflow: auto;
 }
 
-/* ── a-table 仿 BillDetailTable 样式 ─────────────────────────── */
-/* 表格本体：必须 separate + spacing:0，sticky 才能正常工作 */
-.menu-tree-table :deep(.ant-table) {
+/* ── 仿 BillDetailTable 样式（表格走 ArVxeTable）
+ * a-table 回退分支（.ant-table*）与 vxe 分支（.vxe-table*）两套规则并列保留：
+ * vxe 没有 tbody 的 tr，行间距/内边距落在 .vxe-body--row > .vxe-body--column > .vxe-cell 上，
+ * 表头则落在 .vxe-header--row > .vxe-header--column > .vxe-cell 上。 */
+.menu-tree-table :deep(.ant-table),
+.menu-tree-table :deep(.vxe-table) {
   font-size: 13px;
 }
+/* 表格本体：a-table 必须 separate + spacing:0，sticky 才能正常工作（vxe 自身即为 separate） */
 .menu-tree-table :deep(.ant-table table) {
   border-collapse: separate;
   border-spacing: 0;
 }
-/* 表头行 — sticky 吸顶 */
-.menu-tree-table :deep(.ant-table-thead > tr > th) {
+/* 表头行 — sticky 吸顶（vxe 的表头是独立 wrapper，不需要 sticky，只需补齐底色与高度） */
+.menu-tree-table :deep(.ant-table-thead > tr > th),
+.menu-tree-table :deep(.vxe-header--column) {
   position: sticky;
   top: 0;
   z-index: 10;
@@ -1526,17 +1531,31 @@ function handleError(error: any) {
   white-space: nowrap;
   vertical-align: middle;
 }
+.menu-tree-table :deep(.vxe-header--column),
+.menu-tree-table :deep(.vxe-header--column > .vxe-cell) {
+  height: 32px !important;
+  line-height: 32px !important;
+  text-align: center;
+  white-space: nowrap;
+}
+.menu-tree-table :deep(.vxe-header--column > .vxe-cell) {
+  padding: 0 6px !important;
+  font-weight: 600;
+}
 .menu-tree-table :deep(.ant-table-thead > tr > th:last-child) {
   border-right: none;
 }
 /* 数据行 — BillDetailTable .ss-grid td 参数
  * ⚠️ Ant Design Vue 4.x CSS-in-JS 注入 padding，必须 !important 覆盖 */
 .menu-tree-table :deep(.ant-table-tbody > tr),
-.menu-tree-table :deep(.ant-table-row) {
+.menu-tree-table :deep(.ant-table-row),
+.menu-tree-table :deep(.vxe-body--row) {
   height: 28px !important;
 }
 .menu-tree-table :deep(.ant-table-tbody > tr > td),
-.menu-tree-table :deep(.ant-table-cell) {
+.menu-tree-table :deep(.ant-table-cell),
+.menu-tree-table :deep(.vxe-body--column),
+.menu-tree-table :deep(.vxe-body--column > .vxe-cell) {
   border-right: 1px solid var(--border-subtle);
   border-bottom: 1px solid var(--border-subtle);
   padding: 0 6px !important;
@@ -1548,24 +1567,24 @@ function handleError(error: any) {
   box-sizing: border-box;
   overflow: hidden;
 }
-/* 行内组件尺寸约束，防止撑高行 */
-.menu-tree-table :deep(.ant-table-tbody .ant-switch) {
+/* 行内组件尺寸约束，防止撑高行（a-table 与 vxe 都会渲染 .ant-* 组件，统一约束即可） */
+.menu-tree-table :deep(.ant-switch) {
   height: 18px !important;
   line-height: 18px !important;
   min-width: 36px;
   margin: 0;
   vertical-align: middle;
 }
-.menu-tree-table :deep(.ant-table-tbody .ant-switch .ant-switch-handle) {
+.menu-tree-table :deep(.ant-switch .ant-switch-handle) {
   width: 14px;
   height: 14px;
   top: 2px;
   inset-inline-start: 2px;
 }
-.menu-tree-table :deep(.ant-table-tbody .ant-switch-checked .ant-switch-handle) {
+.menu-tree-table :deep(.ant-switch-checked .ant-switch-handle) {
   inset-inline-start: calc(100% - 14px - 2px);
 }
-.menu-tree-table :deep(.ant-table-tbody .ant-tag) {
+.menu-tree-table :deep(.ant-tag) {
   margin: 0 !important;
   padding: 0 4px !important;
   line-height: 18px !important;
@@ -1574,7 +1593,7 @@ function handleError(error: any) {
   vertical-align: middle;
 }
 /* 操作按钮尺寸约束 */
-.menu-tree-table :deep(.ant-table-tbody .ant-btn-link) {
+.menu-tree-table :deep(.ant-btn-link) {
   height: 22px !important;
   line-height: 22px !important;
   padding: 0 4px !important;
@@ -1583,16 +1602,19 @@ function handleError(error: any) {
   vertical-align: middle;
 }
 /* 操作列禁止换行 */
-.menu-tree-table :deep(.ant-table-tbody > tr > td:last-child) {
+.menu-tree-table :deep(.ant-table-tbody > tr > td:last-child),
+.menu-tree-table :deep(.vxe-body--row > .vxe-body--column:last-child) {
   white-space: nowrap !important;
 }
 /* 全局约束：所有行内元素垂直居中，防止撑高 */
-.menu-tree-table :deep(.ant-table-tbody > tr > td *) {
+.menu-tree-table :deep(.ant-table-tbody > tr > td *),
+.menu-tree-table :deep(.vxe-body--column > .vxe-cell *) {
   vertical-align: middle;
 }
 /* 行悬浮 */
 .menu-tree-table :deep(.ant-table-tbody > tr:hover > td),
-.menu-tree-table :deep(.ant-table-tbody > tr:hover > .ant-table-cell) {
+.menu-tree-table :deep(.ant-table-tbody > tr:hover > .ant-table-cell),
+.menu-tree-table :deep(.vxe-body--row.row--hover > .vxe-body--column) {
   background: var(--surface-sunken) !important;
 }
 /* 空数据提示 */
@@ -1601,8 +1623,14 @@ function handleError(error: any) {
   font-size: 13px;
   color: var(--text-3);
 }
+/* 空数据提示（vxe 的空态是绝对定位的 .vxe-table--empty-placeholder，不能再加纵向 padding） */
+.menu-tree-table :deep(.vxe-table--empty-placeholder) {
+  font-size: 13px;
+  color: var(--text-3);
+}
 /* 表格内容溢出省略 */
-.menu-tree-table :deep(.ant-table-cell-ellipsis) {
+.menu-tree-table :deep(.ant-table-cell-ellipsis),
+.menu-tree-table :deep(.vxe-body--column.col--ellipsis > .vxe-cell) {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;

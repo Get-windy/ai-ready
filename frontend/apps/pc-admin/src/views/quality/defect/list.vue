@@ -180,16 +180,7 @@
         </template>
         <span v-else>-</span>
         <a-divider>处理历史</a-divider>
-        <ArVxeTable size="small" :data-source="historyList" :pagination="false" row-key="id" :loading="historyLoading" :scroll="{ x: 'max-content' }">
-          <a-table-column title="处理方式" data-index="handleType" :width="100">
-            <template #default="{ record }">{{ handleTypeText(record.handleType) }}</template>
-          </a-table-column>
-          <a-table-column title="数量" data-index="handleQuantity" :width="80" />
-          <a-table-column title="处理人" data-index="handlerName" :width="100" />
-          <a-table-column title="处理时间" data-index="handleTime" :width="160" />
-          <a-table-column title="纠正措施" data-index="correctiveAction" />
-          <a-table-column title="预防措施" data-index="preventiveAction" />
-        </ArVxeTable>
+        <ArVxeTable size="small" :columns="historyColumns" :data-source="historyList" :pagination="false" row-key="id" :loading="historyLoading" :scroll="{ x: 'max-content' }" />
       </a-modal>
     </PageContainer>
 
@@ -358,6 +349,22 @@ const columns: any[] = [
   { title: '处理人', key: 'handlerName', width: 90 },
   { title: '状态', key: 'status', width: 80, type: 'slot', slotName: 'statusCell' },
   { title: '操作', key: 'action', width: 80, fixed: 'right', type: 'action', slotName: 'actionCell' },
+]
+
+// ── 处理历史列定义（详情弹窗内的小表；原 <a-table-column> 的 #default 插槽改为 customRender） ──
+const historyColumns: any[] = [
+  {
+    title: '处理方式',
+    dataIndex: 'handleType',
+    key: 'handleType',
+    width: 100,
+    customRender: ({ record }: any) => handleTypeText(record?.handleType)
+  },
+  { title: '数量', dataIndex: 'handleQuantity', key: 'handleQuantity', width: 80 },
+  { title: '处理人', dataIndex: 'handlerName', key: 'handlerName', width: 100 },
+  { title: '处理时间', dataIndex: 'handleTime', key: 'handleTime', width: 160 },
+  { title: '纠正措施', dataIndex: 'correctiveAction', key: 'correctiveAction' },
+  { title: '预防措施', dataIndex: 'preventiveAction', key: 'preventiveAction' }
 ]
 
 // ── 处置 ├

@@ -501,8 +501,8 @@
                     :row-key="(r: any) => String(r.id)"
                     size="small"
                     :scroll="{ x: 'max-content', y: 260 }"
-                    :custom-row="(record: any) => ({ onClick: () => (selectedUnitGroupId = String(record.id)) })"
                     :row-class-name="(record: any) => (String(record.id) === selectedUnitGroupId ? 'unit-group-row-active' : '')"
+                    @cell-click="onUnitGroupCellClick"
                   >
                     <template #bodyCell="{ column, record }">
                       <template v-if="column.key === 'pick'">
@@ -1281,6 +1281,16 @@ const unitGroupOptions = ref<any[]>([])
 const unitGroupKeyword = ref('')
 const unitGroupLoading = ref(false)
 const selectedUnitGroupId = ref<string>('')
+
+/**
+ * 单位组行点击选中：vxe 的 cell-click 参数里 row 是兼容层代理行，
+ * 原始 record 挂在 `__ar_row__` 上（见 ArVxeTable 行模型说明）。
+ * 原来靠 a-table 的 customRow().onClick 实现，改为 vxe 原生事件，避免兼容层回退。
+ */
+function onUnitGroupCellClick({ row }: { row: any }) {
+  const record = row?.__ar_row__ ?? row
+  if (record) selectedUnitGroupId.value = String(record.id)
+}
 
 /** 单位组选择表格列（对标单位组管理的「单位 / 单位关系」） */
 const unitGroupPickColumns = [

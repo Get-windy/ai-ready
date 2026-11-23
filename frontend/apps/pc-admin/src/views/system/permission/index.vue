@@ -806,11 +806,14 @@ function effectivityOf(record: any): { color: string; text: string; tip: string 
 const permissionTableColumns = [
   { title: '权限名称', dataIndex: 'permissionName', width: 200 },
   { title: '权限编码', dataIndex: 'permissionCode', width: 180 },
-  { title: '类型', dataIndex: 'permissionType', width: 80, slots: { customRender: 'typeCell' } },
+  // 「类型」「生效状态」「状态」三列均由页面 #bodyCell 按 column.dataIndex 渲染。
+  // 原 AntD `slots` 配置已去掉：兼容层见到 col.slots 会整表回退 a-table，
+  // 且本页从来没定义过 #typeCell / #statusCell 插槽（那两处 slots 是死配置）。
+  { title: '类型', dataIndex: 'permissionType', width: 80 },
   { title: '生效状态', dataIndex: 'effectivity', width: 130 },
   { title: '路由/API路径', dataIndex: 'path', ellipsis: true },
   { title: '排序', dataIndex: 'sort', width: 60 },
-  { title: '状态', dataIndex: 'status', width: 80, slots: { customRender: 'statusCell' } },
+  { title: '状态', dataIndex: 'status', width: 80 },
 ]
 
 onMounted(() => {

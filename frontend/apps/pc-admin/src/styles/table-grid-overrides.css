@@ -1,10 +1,21 @@
 /* =========================================================
  * 生产级表格网格线 & 布局覆盖
- * 覆盖 Ant Design Vue 4.x Table 默认样式
+ * 覆盖 Ant Design Vue 4.x Table（a-table 回退分支）
+ * 以及 vxe-table（ArVxeTable 主动分支，vxe-table 4.x）
  * 目标：每个单元格四边 1px 实线，表头/汇总行加强，固定列分隔
+ *
+ * 写法约定：
+ *   1. AntD 规则一律保留原样（回退页仍走 a-table）；
+ *   2. vxe 规则尽量贴近 AntD 规则的权重，靠「加载顺序靠后」取胜
+ *      （main.ts 中本文件之后只再引入 tokens.css / pc.css）；
+ *   3. 设计 token 统一取 --border-* / --surface-* / --text-* / --ink-* / --brand-*。
  * ========================================================= */
 
-/* ---------- 四边完整网格线 ---------- */
+/* =========================================================
+ * 一、四边完整网格线
+ * ========================================================= */
+
+/* ---------- 四边完整网格线（AntD） ---------- */
 .ant-table table {
   border-collapse: collapse !important;
 }
@@ -18,17 +29,10 @@
   border-collapse: collapse !important;
 }
 
-/* 确保表头单元格之间也有竖向分割线 */
+/* 表头：竖向分割线 + 底边加强（2px）+ 底色 / 字重 / 内边距（末列也保留右边线，
+ * 形成完整四边网格；同一选择器只出现一次，避免后续误改导致样式漂移） */
 .ant-table .ant-table-thead > tr > th {
   border-right: 1px solid var(--border-strong) !important;
-  border-bottom: 1px solid var(--border-strong) !important;
-}
-.ant-table .ant-table-thead > tr > th:last-child {
-  border-right: 1px solid var(--border-strong) !important;
-}
-
-/* ---------- 表头底边加强 ---------- */
-.ant-table .ant-table-thead > tr > th {
   border-bottom: 2px solid var(--ink-400) !important;
   background-color: var(--surface-sunken) !important;
   font-weight: 600 !important;
@@ -36,43 +40,173 @@
   padding: 10px 12px !important;
 }
 
-/* ---------- 表格行行高统一 ---------- */
+.ant-table .ant-table-thead > tr > th:last-child {
+  border-right: 1px solid var(--border-strong) !important;
+}
+
+/* ---------- 四边完整网格线（vxe-table）
+ * vxe 默认用 background-image 画 1px 边框线（颜色 #e8eaec，偏浅），
+ * 这里改为真实 border：右 + 下画在单元格上，左 + 上画在表格容器上，
+ * 边框不叠加，最终每个单元格都是完整四边线，也不会把固定列撑偏。 */
+.vxe-table--render-default.border--full .vxe-table--body,
+.vxe-table--render-default.border--full .vxe-table--footer,
+.vxe-table--render-default.border--full .vxe-table--header {
+  border-left: 1px solid var(--border-strong) !important;
+  border-top: 1px solid var(--border-strong) !important;
+}
+
+/* 单元格右 + 下边线；同时清掉 vxe 自带的 background-image 边框，避免叠加成 2px */
+.vxe-table--render-default.border--full .vxe-header--column,
+.vxe-table--render-default.border--full .vxe-body--column,
+.vxe-table--render-default.border--full .vxe-footer--column,
+.vxe-table--render-default.border--inner .vxe-header--column,
+.vxe-table--render-default.border--inner .vxe-body--column,
+.vxe-table--render-default.border--inner .vxe-footer--column {
+  border-right: 1px solid var(--border-strong) !important;
+  border-bottom: 1px solid var(--border-strong) !important;
+  background-image: none !important;
+}
+
+/* 展开行占位列（vxe 用 border-* 单独画） */
+.vxe-table--render-default .vxe-body--row-expanded-place-column {
+  border-right: 1px solid var(--border-strong) !important;
+  border-bottom: 1px solid var(--border-strong) !important;
+}
+
+/* =========================================================
+ * 二、表头：底色 + 字重 + 内边距
+ * ========================================================= */
+
+/* 表头底边加强（AntD 的 2px 底边 / 底色 / 字重 / 内边距）已合并到上面
+ * 「确保表头单元格之间也有竖向分割线」那条 .ant-table-thead > tr > th 里，
+ * 同一选择器不重复出现，避免样式漂移。 */
+
+/* ---------- 表头底色 / 字重 / 内边距（vxe）
+ * vxe 的表头底色画在 .vxe-table--header-wrapper 上，单元格本身透明；
+ * 内边距则落在 .vxe-cell 上，因此这里分别对齐。 */
+.vxe-table--render-default.border--inner .vxe-table--header-wrapper,
+.vxe-table--render-default.border--full .vxe-table--header-wrapper,
+.vxe-table--render-default.border--outer .vxe-table--header-wrapper,
+.vxe-table--render-default.border--default .vxe-table--header-wrapper {
+  background-color: var(--surface-sunken) !important;
+}
+
+/* 固定列的表头是另一份 wrapper，需要一起上色，否则横向滚动时露白 */
+.vxe-table--render-default .vxe-table--header-wrapper.fixed-left--wrapper,
+.vxe-table--render-default .vxe-table--header-wrapper.fixed-right--wrapper {
+  background-color: var(--surface-sunken) !important;
+}
+
+.vxe-table--render-default .vxe-header--column {
+  --vxe-ui-table-header-font-weight: 600;
+
+  background-color: var(--surface-sunken) !important;
+  font-weight: 600 !important;
+  color: var(--text-1) !important;
+}
+
+.vxe-table--render-default .vxe-header--column > .vxe-cell {
+  padding: 10px 12px !important;
+  font-weight: 600 !important;
+}
+
+/* 表头分隔线加强：表头整体底部 2px（与 AntD 表头一致） */
+.vxe-table--render-default .vxe-table--header-wrapper {
+  border-bottom: 2px solid var(--ink-400) !important;
+}
+
+/* =========================================================
+ * 三、数据行：行高 / 内边距 / 斑马纹 / 悬停 / 选中
+ * ========================================================= */
+
+/* ---------- 表格行行高统一 + 斑马纹不覆盖边框（AntD） ---------- */
 .ant-table .ant-table-tbody > tr > td {
+  padding: 9px 12px !important;
+  line-height: 1.5 !important;
+  background-clip: padding-box !important;
+}
+
+/* ---------- 表格行内边距（vxe） ---------- */
+.vxe-table--render-default .vxe-body--column > .vxe-cell {
   padding: 9px 12px !important;
   line-height: 1.5 !important;
 }
 
-/* ---------- 斑马纹（极淡） ---------- */
-.ant-table .ant-table-tbody > tr:nth-child(even):not(.ant-table-row-selected):not(.ant-table-row-hover) > td {
+/* ---------- 斑马纹（极淡，AntD） ---------- */
+.ant-table .ant-table-tbody > tr:nth-child(even):not(.ant-table-row-selected, .ant-table-row-hover) > td {
   background-color: var(--surface-sunken) !important;
 }
 
-/* 斑马纹不覆盖边框 */
-.ant-table .ant-table-tbody > tr > td {
-  background-clip: padding-box !important;
-}
-
-/* ---------- 行悬停 & 选中 ---------- */
+/* ---------- 行悬停 & 选中（AntD） ---------- */
 .ant-table .ant-table-tbody > tr.ant-table-row:hover > td {
   background-color: var(--brand-50) !important;
 }
+
 .ant-table .ant-table-tbody > tr.ant-table-row-selected > td {
   background-color: var(--brand-50) !important;
 }
 
-/* ---------- 汇总行（表格内部）加强 ---------- */
+/* ---------- 斑马纹（vxe）
+ * ArVxeTable 默认 stripe=false，等价于 AntD 的「偶数行极淡底色」，
+ * 因此除了 vxe 自己的 .row--stripe，也给偶数行补一份，视觉与 a-table 回退一致。
+ * 固定列的单元格在 vxe 里会被 clone 到 fixed wrapper，命中同一套选择器。 */
+.vxe-table--render-default .vxe-body--row.row--stripe > .vxe-body--column,
+.vxe-table--render-default .vxe-body--row:nth-child(even):not(.row--hover, .row--checked, .row--current) > .vxe-body--column {
+  background-color: var(--surface-sunken) !important;
+}
+
+/* ---------- 行悬停 & 选中（vxe） ---------- */
+.vxe-table--render-default .vxe-body--row.row--hover > .vxe-body--column {
+  background-color: var(--brand-50) !important;
+}
+
+.vxe-table--render-default .vxe-body--row.row--current > .vxe-body--column,
+.vxe-table--render-default .vxe-body--row.row--checked > .vxe-body--column,
+.vxe-table--render-default .vxe-body--row.row--radio > .vxe-body--column {
+  background-color: var(--brand-50) !important;
+}
+
+/* vxe 的「悬停 + 斑马纹 / 悬停 + 选中」组合规则权重更高，需单独压回悬停色 */
+.vxe-table--render-default .vxe-body--row.row--hover.row--stripe > .vxe-body--column,
+.vxe-table--render-default .vxe-body--row.row--hover.row--checked > .vxe-body--column,
+.vxe-table--render-default .vxe-body--row.row--hover.row--current > .vxe-body--column,
+.vxe-table--render-default .vxe-body--row.row--hover.row--radio > .vxe-body--column {
+  background-color: var(--brand-50) !important;
+}
+
+/* =========================================================
+ * 四、汇总行（表格内部）
+ * ========================================================= */
+
+/* ---------- 汇总行加强（AntD） ---------- */
 .ant-table .ant-table-summary > tr > td {
   border-top: 2px solid var(--ink-400) !important;
   background-color: var(--surface-sunken) !important;
   font-weight: 600 !important;
 }
 
-/* ---------- 固定列分隔线（2px 深色 + 阴影） ---------- */
+/* ---------- 汇总行加强（vxe，对应 show-footer / footer-method） ---------- */
+.vxe-table--render-default .vxe-table--footer-wrapper {
+  border-top: 2px solid var(--ink-400) !important;
+  background-color: var(--surface-sunken) !important;
+}
+
+.vxe-table--render-default .vxe-footer--column {
+  background-color: var(--surface-sunken) !important;
+  font-weight: 600 !important;
+}
+
+/* =========================================================
+ * 五、固定列分隔线
+ * ========================================================= */
+
+/* ---------- 固定列分隔线（2px 深色 + 阴影，AntD） ---------- */
 .ant-table .ant-table-cell-fix-left {
   border-right: 2px solid var(--border-strong) !important;
   position: sticky !important;
   z-index: 2 !important;
 }
+
 .ant-table .ant-table-cell-fix-right {
   border-left: 2px solid var(--border-strong) !important;
   position: sticky !important;
@@ -87,9 +221,10 @@
   right: -2px !important;
   bottom: -1px !important;
   width: 6px !important;
-  box-shadow: inset 4px 0 6px -4px rgba(0, 0, 0, 0.15) !important;
+  box-shadow: inset 4px 0 6px -4px rgb(0 0 0 / 0.15) !important;
   pointer-events: none !important;
 }
+
 .ant-table .ant-table-cell-fix-right::before {
   content: '' !important;
   position: absolute !important;
@@ -97,7 +232,7 @@
   left: -2px !important;
   bottom: -1px !important;
   width: 6px !important;
-  box-shadow: inset -4px 0 6px -4px rgba(0, 0, 0, 0.15) !important;
+  box-shadow: inset -4px 0 6px -4px rgb(0 0 0 / 0.15) !important;
   pointer-events: none !important;
 }
 
@@ -105,14 +240,36 @@
 .ant-table .ant-table-thead > tr > th.ant-table-cell-fix-left {
   z-index: 3 !important;
 }
+
 .ant-table .ant-table-thead > tr > th.ant-table-cell-fix-right {
   z-index: 3 !important;
 }
 
-/* ---------- 列对齐规则 ---------- */
-.ant-table .ant-table-thead > tr > th.ant-table-column-has-sorters {
-  /* 可排序表头保留对齐 */
+/* ---------- 固定列分隔线（vxe）
+ * vxe 的固定列是「独立的一份 wrapper 覆盖在主体上」（.fixed-left--wrapper /
+ * .fixed-right--wrapper），不是 sticky 单元格，因此分隔线画在 wrapper 上，
+ * 阴影交给 vxe 自带的 --vxe-ui-table-fixed-*-scrolling-box-shadow。 */
+.vxe-table--render-default .vxe-table--header-wrapper.fixed-left--wrapper,
+.vxe-table--render-default .vxe-table--body-wrapper.fixed-left--wrapper,
+.vxe-table--render-default .vxe-table--footer-wrapper.fixed-left--wrapper {
+  border-right: 2px solid var(--border-strong) !important;
 }
+
+.vxe-table--render-default .vxe-table--header-wrapper.fixed-right--wrapper,
+.vxe-table--render-default .vxe-table--body-wrapper.fixed-right--wrapper,
+.vxe-table--render-default .vxe-table--footer-wrapper.fixed-right--wrapper {
+  border-left: 2px solid var(--border-strong) !important;
+}
+
+/* 固定列单元格自身不再重复画右侧 1px（避免 3px） */
+.vxe-table--render-default .vxe-table--fixed-left-wrapper .vxe-body--column:last-child,
+.vxe-table--render-default .vxe-table--fixed-right-wrapper .vxe-body--column:first-child {
+  border-right-width: 0 !important;
+}
+
+/* =========================================================
+ * 六、列对齐 / 数值字体
+ * ========================================================= */
 
 /* 数值列右对齐 */
 .ant-table .ant-table-tbody > tr > td.currency-cell,
@@ -133,18 +290,28 @@
   text-align: center !important;
 }
 
-/* ---------- sticky 表头 ---------- */
-.ant-table .ant-table-header {
-  overflow: hidden !important;
-}
-.ant-table .ant-table-header .ant-table-thead > tr > th {
-  background-color: var(--surface-sunken) !important;
+/* 数值 / 状态 / 操作列（vxe）：页面把这些 class 挂在列上，vxe 会渲染到
+ * .vxe-body--column 的 class 里，单元格内容需要跟着右对齐 / 居中。 */
+.vxe-table--render-default .vxe-body--column.currency-cell > .vxe-cell,
+.vxe-table--render-default .vxe-body--column.number-cell > .vxe-cell,
+.vxe-table--render-default .vxe-body--column.amount-cell > .vxe-cell {
+  text-align: right !important;
+  font-family: 'SFMono-Regular', Consolas, 'Liberation Mono', Menlo, 'Courier New', monospace !important;
+  font-variant-numeric: tabular-nums !important;
 }
 
-/* ---------- 滚动容器 ---------- */
+.vxe-table--render-default .vxe-body--column.status-cell > .vxe-cell,
+.vxe-table--render-default .vxe-body--column.action-cell > .vxe-cell {
+  text-align: center !important;
+}
+
+/* =========================================================
+ * 七、滚动容器 / 滚动条 / 分页 / 空态
+ * ========================================================= */
+
+/* ---------- 滚动容器（AntD） ---------- */
 .ant-table .ant-table-body {
-  overflow-y: auto !important;
-  overflow-x: auto !important;
+  overflow: auto !important;
 }
 
 /* 滚动条样式（薄、不占空间） */
@@ -152,31 +319,113 @@
   width: 6px;
   height: 6px;
 }
+
 .ant-table .ant-table-body::-webkit-scrollbar-thumb {
   background: var(--text-4);
   border-radius: 3px;
 }
+
 .ant-table .ant-table-body::-webkit-scrollbar-thumb:hover {
   background: var(--text-3);
 }
+
 .ant-table .ant-table-body::-webkit-scrollbar-track {
   background: transparent;
 }
 
-/* ---------- 分页栏 ---------- */
-.ant-table .ant-table-pagination.ant-pagination {
-  margin: 0 !important;
-  padding: 10px 16px !important;
-  border-top: 1px solid var(--border-strong) !important;
+/* ---------- 滚动容器 / 滚动条（vxe）
+ * vxe 的纵向滚动在 .vxe-table--body-inner-wrapper 上，横向滚动条被隐藏
+ * （由 .vxe-table--scroll-x-handle-appearance 自绘），这里统一成 AntD 的细滚动条。 */
+.vxe-table--render-default .vxe-table--body-inner-wrapper::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+.vxe-table--render-default .vxe-table--body-inner-wrapper::-webkit-scrollbar-thumb {
+  background: var(--text-4);
+  border-radius: 3px;
+}
+
+.vxe-table--render-default .vxe-table--body-inner-wrapper::-webkit-scrollbar-thumb:hover {
+  background: var(--text-3);
+}
+
+.vxe-table--render-default .vxe-table--body-inner-wrapper::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+/* =========================================================
+ * 八、表格容器布局（AntD）
+ * ========================================================= */
+
+/* ---------- 去除表格容器内外边距 ---------- */
+.ant-table-wrapper {
+  display: flex !important;
+  flex-direction: column !important;
+  height: 100% !important;
+}
+
+.ant-table {
+  display: flex !important;
+  flex-direction: column !important;
+  height: 100% !important;
   background: var(--surface) !important;
 }
 
-/* ---------- 空数据占位 ---------- */
+.ant-table-container {
+  display: flex !important;
+  flex-direction: column !important;
+  flex: 1 !important;
+  height: 100% !important;
+}
+
+/* 表头/主体/汇总分段 */
+.ant-table-header {
+  flex-shrink: 0 !important;
+}
+
+.ant-table-body {
+  flex: 1 !important;
+}
+
+/* 汇总行固定在表格可视区域底部，不随数据滚动（底色/边框见「四、汇总行」） */
+.ant-table .ant-table-summary {
+  position: sticky !important;
+  bottom: 0 !important;
+  z-index: 1 !important;
+}
+
+/* ---------- 表格容器（vxe）
+ * vxe 表格默认高度由内容决定；ArVxeTable 用 max-height 控高，
+ * 这里只补齐底色与「表头/主体/汇总」的纵向排布，不改任何尺寸。 */
+.vxe-table--render-default,
+.vxe-table--render-default .vxe-table--body-wrapper,
+.vxe-table--render-default .vxe-table--header-wrapper {
+  background-color: var(--surface) !important;
+}
+
+/* ---------- 空数据占位（AntD） ---------- */
 .ant-table .ant-empty {
   padding: 32px 0 !important;
 }
 
-/* ---------- 占位空行样式 ---------- */
+/* ---------- 空数据占位（vxe）
+ * AntD 的 padding:32px 0 加在 .ant-empty 上（.vxe-table--empty-placeholder
+ * 是 flex 定位容器，直接给它加纵向 padding 会把占位图顶出可视区）。 */
+.vxe-table--render-default .vxe-table--empty-placeholder .ant-empty,
+.vxe-table--render-default .vxe-table--empty-content .ant-empty {
+  padding: 32px 0 !important;
+}
+
+.vxe-table--render-default .vxe-table--empty-placeholder {
+  color: var(--text-3) !important;
+}
+
+/* =========================================================
+ * 九、占位空行 / 选择列（与 AntD 保持一致的宽度约束）
+ * ========================================================= */
+
+/* ---------- 占位空行样式（AntD） ---------- */
 .ant-table .ant-table-tbody > tr.production-empty-row > td {
   background-color: var(--surface) !important;
   border-color: var(--border-strong) !important;
@@ -190,55 +439,37 @@
   background-color: var(--surface-sunken) !important;
 }
 
-/* ---------- 全选复选框列 ---------- */
+/* ---------- 占位空行（vxe）：页面在 row-class-name 里挂 production-empty-row ---------- */
+.vxe-table--render-default .vxe-body--row.production-empty-row > .vxe-body--column {
+  background-color: var(--surface) !important;
+  border-color: var(--border-strong) !important;
+  pointer-events: none !important;
+  user-select: none !important;
+}
+
+/* ---------- 全选复选框列 / 展开图标列（AntD） ---------- */
 .ant-table .ant-table-selection-column {
   text-align: center !important;
   width: 48px !important;
   min-width: 48px !important;
 }
 
-/* ---------- 展开图标列 ---------- */
 .ant-table .ant-table-row-expand-icon-cell {
   width: 48px !important;
   min-width: 48px !important;
 }
 
-/* ---------- 去除表格容器内外边距 ---------- */
-.ant-table-wrapper {
-  display: flex !important;
-  flex-direction: column !important;
-  height: 100% !important;
-}
-.ant-table {
-  display: flex !important;
-  flex-direction: column !important;
-  height: 100% !important;
-  background: var(--surface) !important;
-}
-.ant-table-container {
-  display: flex !important;
-  flex-direction: column !important;
-  flex: 1 !important;
-  height: 100% !important;
+/* ---------- 复选框列 / 展开列（vxe，对应 type=checkbox / type=expand） ---------- */
+.vxe-table--render-default .vxe-body--column.col--checkbox,
+.vxe-table--render-default .vxe-header--column.col--checkbox {
+  width: 48px !important;
+  min-width: 48px !important;
+  text-align: center !important;
 }
 
-/* 表头/主体/汇总分段 */
-.ant-table-header {
-  flex-shrink: 0 !important;
-}
-.ant-table-body {
-  flex: 1 !important;
-}
-
-/* 汇总行固定在表格可视区域底部，不随数据滚动 */
-.ant-table .ant-table-summary {
-  position: sticky !important;
-  bottom: 0 !important;
-  z-index: 1 !important;
-}
-.ant-table .ant-table-summary > tr > td {
-  border-top: 2px solid var(--ink-400) !important;
-  background-color: var(--surface-sunken) !important;
+.vxe-table--render-default .vxe-body--column.col--tree-node,
+.vxe-table--render-default .vxe-header--column.col--tree-node {
+  min-width: 48px !important;
 }
 
 /* =========================================================

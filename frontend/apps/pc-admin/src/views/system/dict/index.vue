@@ -1234,8 +1234,10 @@ useRowDblclick(tableWrap, () => typeTableData.value, handleView, 'id')
   color: var(--text-3);
 }
 
-/* 嵌套表格网格边框 */
-:deep(.expanded-content .ant-table-thead > tr > th) {
+/* 嵌套表格网格边框（表格走 ArVxeTable：a-table 回退分支用 thead/tbody 的 th/td，
+ * vxe 分支用 .vxe-header--column / .vxe-body--column，两套规则并列保留） */
+:deep(.expanded-content .ant-table-thead > tr > th),
+:deep(.expanded-content .vxe-header--column) {
   border-top: 1px solid var(--border-default) !important;
   border-right: 1px solid var(--border-default) !important;
   border-bottom: 2px solid #b0b0b0 !important;
@@ -1244,17 +1246,26 @@ useRowDblclick(tableWrap, () => typeTableData.value, handleView, 'id')
   font-weight: 600 !important;
 }
 
-:deep(.expanded-content .ant-table-thead > tr > th:first-child) {
+:deep(.expanded-content .ant-table-thead > tr > th:first-child),
+:deep(.expanded-content .vxe-header--column:first-child) {
   border-left: 1px solid var(--border-default) !important;
 }
 
-:deep(.expanded-content .ant-table-tbody > tr > td) {
+:deep(.expanded-content .ant-table-tbody > tr > td),
+:deep(.expanded-content .vxe-body--column) {
   border-right: 1px solid #e0e0e0 !important;
   border-bottom: 1px solid var(--border-subtle) !important;
   padding: 6px 10px !important;
 }
 
-:deep(.expanded-content .ant-table-tbody > tr > td:first-child) {
+/* vxe 的内边距落在 .vxe-cell 上，需单独覆盖才能对齐上面的 6px 10px */
+:deep(.expanded-content .vxe-header--column > .vxe-cell),
+:deep(.expanded-content .vxe-body--column > .vxe-cell) {
+  padding: 6px 10px !important;
+}
+
+:deep(.expanded-content .ant-table-tbody > tr > td:first-child),
+:deep(.expanded-content .vxe-body--column:first-child) {
   border-left: 1px solid #e0e0e0 !important;
 }
 

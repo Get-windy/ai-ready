@@ -340,6 +340,8 @@
           size="small"
           bordered
           row-key="lineNo"
+          :show-footer="true"
+          :footer-method="itemFooterMethod"
          :scroll="{ x: 'max-content' }">
           <template #bodyCell="{ column, record, index }">
             <template v-if="column.key === 'lineNo'">
@@ -398,26 +400,6 @@
                 删除
               </a-button>
             </template>
-          </template>
-          <template #summary>
-            <a-table-summary :fixed="true">
-              <a-table-summary-row>
-                <a-table-summary-cell
-                  :index="0"
-                  :col-span="5"
-                  align="right"
-                >
-                  <strong>合计:</strong>
-                </a-table-summary-cell>
-                <a-table-summary-cell
-                  :index="5"
-                  align="right"
-                >
-                  <strong>¥{{ itemsTotalAmount.toFixed(2) }}</strong>
-                </a-table-summary-cell>
-                <a-table-summary-cell :index="6" />
-              </a-table-summary-row>
-            </a-table-summary>
           </template>
         </ArVxeTable>
       </div>
@@ -561,6 +543,28 @@ const itemColumns = [
 const itemsTotalAmount = computed(() => {
   return formData.items.reduce((sum, item) => sum + (item.amount || 0), 0)
 })
+
+/**
+ * 合计行（原 AntD `#summary` 的 a-table-summary > a-table-summary-row）：
+ * 改为 vxe 的 show-footer + footer-method。返回「按列顺序的一行值数组」，
+ * 第 1 个空格自动复用到前 n-1 个单元格，从而让「合计:」横跨前 5 列、
+ * 金额落在第 6 列（合计/金额列）、第 7 列（操作列）留空——与原 col-span=5 完全对齐。
+ * 参数类型只声明用到的部分，避免依赖 vxe 内部类型（公共层由他人维护）。
+ */
+function itemFooterMethod({
+  columns,
+  data,
+}: {
+  columns: { field?: string }[]
+  data: PurchaseContractItem[]
+}): (string | number)[][] {
+  const total = data.reduce((sum, row) => sum + (Number(row?.amount) || 0), 0)
+  return [columns.map((_column, index) => {
+    if (index === 0) return '合计:'
+    if (index === columns.length - 3) return `¥${total.toFixed(2)}`
+    return ''
+  })]
+}
 
 // ── 商品筛选 ──────────────────────────────────────────
 const filterOption = (input: string, option: any) => {

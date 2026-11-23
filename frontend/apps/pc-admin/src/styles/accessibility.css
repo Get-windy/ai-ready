@@ -69,6 +69,23 @@
   border: 1px solid #000 !important;
 }
 
+/* vxe-table 等价规则（表格已迁移到 vxe，高对比度下同样需要 2px 外框 + 1px 网格） */
+.high-contrast .vxe-table {
+  border: 2px solid #000 !important;
+}
+
+.high-contrast .vxe-table .vxe-header--row > th,
+.high-contrast .vxe-table .vxe-body--row > td {
+  border-color: #000 !important;
+}
+
+.high-contrast .vxe-table .vxe-header--column,
+.high-contrast .vxe-table .vxe-body--column,
+.high-contrast .vxe-table .vxe-footer--column {
+  border-right: 1px solid #000 !important;
+  border-bottom: 1px solid #000 !important;
+}
+
 .high-contrast img {
   filter: none !important;
 }
@@ -133,6 +150,23 @@
   .ant-table th,
   .ant-table td {
     border: 1px solid #000 !important;
+  }
+
+  /* vxe-table 等价规则 */
+  .vxe-table {
+    border: 2px solid #000 !important;
+  }
+
+  .vxe-table .vxe-header--row > th,
+  .vxe-table .vxe-body--row > td {
+    border-color: #000 !important;
+  }
+
+  .vxe-table .vxe-header--column,
+  .vxe-table .vxe-body--column,
+  .vxe-table .vxe-footer--column {
+    border-right: 1px solid #000 !important;
+    border-bottom: 1px solid #000 !important;
   }
 
   img,

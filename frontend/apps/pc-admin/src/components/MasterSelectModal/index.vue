@@ -26,9 +26,10 @@
       :pagination="{ pageSize: 10, showSizeChanger: false, size: 'small' }"
       :row-key="rowKey"
       size="small"
-      :custom-row="customRow"
       :row-class-name="rowClassName"
       :scroll="{ x: 'max-content', y: 320  }"
+      @cell-click="handleCellClick"
+      @cell-dblclick="handleCellDblClick"
     />
   </a-modal>
 </template>
@@ -93,12 +94,24 @@ const filteredData = computed(() => {
   )
 })
 
-function customRow(record: any) {
-  return {
-    onClick: () => { selectedRecord.value = record },
-    onDblclick: () => { selectedRecord.value = record; handleConfirm() },
-    style: { cursor: 'pointer' },
-  }
+/**
+ * 单击选中 / 双击选中并确认。
+ * 原先通过 a-table 的 `custom-row` 返回 { onClick, onDblclick } 实现；兼容层不支持 customRow（会回退 a-table），
+ * 改为 vxe 原生单元格事件：参数 { row, rowIndex, ... }，row 是兼容层代理行，原始 record 挂在 `__ar_row__`。
+ */
+function pickRecord(row: any) {
+  const record = row?.__ar_row__ ?? row
+  if (record) selectedRecord.value = record
+  return record
+}
+
+function handleCellClick({ row }: { row: any }) {
+  pickRecord(row)
+}
+
+function handleCellDblClick({ row }: { row: any }) {
+  if (!pickRecord(row)) return
+  handleConfirm()
 }
 
 function rowClassName(record: any) {
@@ -128,5 +141,9 @@ function handleClose() {
 }
 :deep(.master-select-row-active) > td {
   background-color: var(--brand-50) !important;
+}
+/* 行可点击选中：光标提示（原 customRow 里的 style.cursor 改由样式承担，vxe/scoped 均生效） */
+:deep(.vxe-body--row) {
+  cursor: pointer;
 }
 </style>

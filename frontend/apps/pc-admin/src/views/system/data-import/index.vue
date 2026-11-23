@@ -3211,7 +3211,9 @@ onMounted(async () => {
   max-height: 520px;
   overflow: auto;
 }
-.table-scroll-area .ant-table-thead > tr > th {
+/* 表头吸顶：a-table 回退分支用 th，vxe 分支的表头本来就是独立 wrapper，这里补底色 */
+.table-scroll-area .ant-table-thead > tr > th,
+.table-scroll-area .vxe-table .vxe-header--column {
   position: sticky;
   top: 0;
   z-index: 2;

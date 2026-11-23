@@ -44,6 +44,8 @@
       :size="vxeSize"
       :show-header="showHeader !== false"
       :max-height="maxHeight"
+      :show-footer="showFooter"
+      :footer-method="footerMethod"
       :show-overflow="true"
       :show-header-overflow="true"
       :row-config="rowConfig"
@@ -287,8 +289,12 @@ const props = withDefaults(
     locale?: { emptyText?: unknown; [key: string]: unknown }
     /** 展开行 keys */
     expandedRowKeys?: (string | number)[]
-    /** 斑马纹（兼容层扩展；默认关闭以贴近现有 AntD 全局样式） */
+    /** 斑马纹 */
     stripe?: boolean
+    /** 是否显示合计行（AntD #summary 迁移用） */
+    showFooter?: boolean
+    /** vxe 合计行方法：({ columns, data }) => 行数组 */
+    footerMethod?: (params: any) => any[][]
   }>(),
   {
     columns: () => [],
@@ -306,6 +312,8 @@ const props = withDefaults(
     locale: () => ({}),
     expandedRowKeys: () => [],
     stripe: false,
+    showFooter: false,
+    footerMethod: undefined,
   },
 )
 
@@ -347,7 +355,7 @@ const ANT_TABLE_PROP_KEYS = new Set([
   'expandedRowRender', 'expandRowByClick', 'expandIcon', 'expandHandler', 'defaultExpandAllRows',
   'showExpandColumn', 'expandedRowClassName', 'childrenColumnName', 'rowExpandable', 'sticky',
   'getPopupContainer', 'sortDirections', 'showSorterTooltip', 'transformCellText',
-  'dropdownPrefixCls', 'prefixCls',
+  'dropdownPrefixCls', 'prefixCls', 'showFooter', 'footerMethod',
 ])
 /** 兼容层自己消费掉、不需要回退的 $attrs */
 const IGNORED_ATTR_KEYS = new Set(['class', 'style'])

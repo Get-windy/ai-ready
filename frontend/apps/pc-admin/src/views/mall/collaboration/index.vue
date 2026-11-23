@@ -9,8 +9,8 @@ import ArVxeTable from '@/components/ArVxeTable/index.vue'
  *
  * 所有写作动作都由后端按「协议 ACTIVE + 能力开关」二次校验，前端只做展示与录入。
  */
-import { computed, onMounted, reactive, ref } from 'vue'
-import { message, Modal } from 'ant-design-vue'
+import { computed, h, onMounted, reactive, ref } from 'vue'
+import { message, Modal, Button, Space, Tag } from 'ant-design-vue'
 import {
   collaborationApi,
   type Authorization,
@@ -294,6 +294,148 @@ async function determine(row: DiversionAlert, value: string) {
   }
 }
 
+// ───────── 各页签表格列定义 ─────────
+// 全部改用 `:columns="..."` 数组（原 `#default` 单元格插槽 → `customRender` 返回 VNode）。
+// 每个表格用各自的 columns 变量，避免不同表格互相覆盖。
+
+/** 我的协议 */
+const linkColumns: any[] = [
+  { title: '对方租户', dataIndex: 'partnerTenantId', key: 'partnerTenantId' },
+  { title: '状态', dataIndex: 'status', key: 'status' },
+  {
+    title: '同意方',
+    key: 'agree',
+    customRender: ({ record }: any) =>
+      [
+        record.initiatorAgreed ? '发起方✓' : '',
+        record.partnerAgreed ? '对方✓' : ''
+      ].filter(Boolean).join(' ') || ''
+  },
+  {
+    title: '能力',
+    key: 'flags',
+    customRender: ({ record }: any) => {
+      const flags: [boolean, string][] = [
+        [record.shareOrders, '订单'],
+        [record.shareInventory, '库存'],
+        [record.sharePrices, '价格'],
+        [record.shareProducts, '商品'],
+        [record.shareCertificates, '报告'],
+        [record.shareChannel, '管道'],
+        [record.shareRoute, '路由'],
+        [record.shareDiversion, '串货']
+      ]
+      // 与原模板一致：只有为真的能力才渲染 a-tag
+      return flags.filter(([on]) => !!on).map(([, label]) => h(Tag, {}, () => label))
+    }
+  },
+  {
+    title: '操作',
+    key: 'ops',
+    width: 240,
+    customRender: ({ record }: any) =>
+      h(Space, {}, () => [
+        record.status === 'PENDING' && !record.partnerAgreed
+          ? h(Button, { size: 'small', type: 'link', onClick: () => act(record.id, 'approve') }, () => '批准')
+          : null,
+        record.status === 'PENDING' && !record.partnerAgreed
+          ? h(Button, { size: 'small', type: 'link', danger: true, onClick: () => act(record.id, 'reject') }, () => '拒绝')
+          : null,
+        record.status === 'ACTIVE'
+          ? h(Button, { size: 'small', type: 'link', danger: true, onClick: () => act(record.id, 'revoke') }, () => '撤销')
+          : null,
+        h(Button, { size: 'small', type: 'link', onClick: () => setProducts(record.id) }, () => '设商品范围')
+      ])
+  }
+]
+
+/** 本方检测报告 */
+const certificateColumns: any[] = [
+  { title: '商品', dataIndex: 'productId', key: 'productId' },
+  { title: '标题', dataIndex: 'title', key: 'title' },
+  { title: '签发方', dataIndex: 'issuer', key: 'issuer' },
+  {
+    title: '文件',
+    key: 'file',
+    // 原 `#default` 固定输出 <a>：即使 fileUrl 为空也渲染（保持与迁移前一致）
+    customRender: ({ record }: any) => h('a', { href: record.fileUrl, target: '_blank' }, () => '查看')
+  }
+]
+
+/** 区域定义 */
+const territoryColumns: any[] = [
+  { title: '编码', dataIndex: 'code', key: 'code' },
+  { title: '名称', dataIndex: 'name', key: 'name' },
+  { title: '覆盖', dataIndex: 'regionNames', key: 'regionNames' }
+]
+
+/** 商品/区域授权 */
+const authorizationColumns: any[] = [
+  { title: '经销商', dataIndex: 'dealerTenantId', key: 'dealerTenantId' },
+  { title: '商品', dataIndex: 'productId', key: 'productId' },
+  { title: '区域', dataIndex: 'territoryCode', key: 'territoryCode' },
+  { title: '政策', dataIndex: 'pricePolicy', key: 'pricePolicy' }
+]
+
+/** 发给我的路由单（操作按钮按状态切换） */
+const incomingRouteColumns: any[] = [
+  { title: '来源租户', dataIndex: 'sourceTenantId', key: 'sourceTenantId' },
+  { title: '商品', dataIndex: 'productId', key: 'productId' },
+  { title: '客户', dataIndex: 'customerName', key: 'customerName' },
+  { title: '区域', dataIndex: 'territoryCode', key: 'territoryCode' },
+  { title: '状态', dataIndex: 'status', key: 'status' },
+  { title: '生成订单', dataIndex: 'resultOrderNo', key: 'resultOrderNo' },
+  {
+    title: '操作',
+    key: 'ops',
+    width: 240,
+    customRender: ({ record }: any) => {
+      if (record.status === 'PENDING') {
+        return h(Space, {}, () => [
+          h(Button, { size: 'small', type: 'link', onClick: () => routeAction(record.id, 'accept') }, () => '接受并生成订单'),
+          h(Button, { size: 'small', type: 'link', danger: true, onClick: () => routeAction(record.id, 'reject') }, () => '拒绝（回复厂家）')
+        ])
+      }
+      if (record.status === 'ACCEPTED') {
+        return h(Button, { size: 'small', type: 'link', onClick: () => routeAction(record.id, 'deliver') }, () => '完成交付')
+      }
+      return null
+    }
+  }
+]
+
+/** 我发起的路由单 */
+const outgoingRouteColumns: any[] = [
+  { title: '经销商', dataIndex: 'dealerTenantId', key: 'dealerTenantId' },
+  { title: '商品', dataIndex: 'productId', key: 'productId' },
+  { title: '区域', dataIndex: 'territoryCode', key: 'territoryCode' },
+  { title: '状态', dataIndex: 'status', key: 'status' }
+]
+
+/** 上报与核查记录（平台不判定） */
+const alertColumns: any[] = [
+  { title: '上报方', dataIndex: 'reporterTenantId', key: 'reporterTenantId' },
+  { title: '上报对象', dataIndex: 'targetTenantId', key: 'targetTenantId' },
+  { title: '被疑销售方', dataIndex: 'sellerTenantId', key: 'sellerTenantId' },
+  { title: '商品', dataIndex: 'productId', key: 'productId' },
+  { title: '地区', dataIndex: 'shipToRegion', key: 'shipToRegion' },
+  { title: '状态', dataIndex: 'status', key: 'status' },
+  { title: '上报对象处理记录（平台不判定）', dataIndex: 'determination', key: 'determination' },
+  {
+    title: '操作',
+    key: 'ops',
+    width: 260,
+    customRender: ({ record }: any) => {
+      if (record.status !== 'REPORTED') return null
+      return h(Space, {}, () => [
+        h(Button, { size: 'small', type: 'link', onClick: () => determine(record, 'CONFIRMED') }, () => '属实'),
+        h(Button, { size: 'small', type: 'link', onClick: () => determine(record, 'NOT_DIVERSION') }, () => '不属实'),
+        h(Button, { size: 'small', type: 'link', onClick: () => determine(record, 'INCONCLUSIVE') }, () => '无法判断')
+      ])
+    }
+  }
+]
+
 onMounted(async () => {
   await loadLinks()
 })
@@ -334,37 +476,7 @@ onMounted(async () => {
         </a-card>
 
         <a-card size="small" title="我的协议" style="margin-top: 12px">
-          <ArVxeTable :data-source="links" :pagination="false" size="small" row-key="id" :scroll="{ x: 'max-content' }">
-            <a-table-column title="对方租户" data-index="partnerTenantId" />
-            <a-table-column title="状态" data-index="status" />
-            <a-table-column title="同意方" key="agree">
-              <template #default="{ record }">
-                {{ record.initiatorAgreed ? '发起方✓' : '' }} {{ record.partnerAgreed ? '对方✓' : '' }}
-              </template>
-            </a-table-column>
-            <a-table-column title="能力" key="flags">
-              <template #default="{ record }">
-                <a-tag v-if="record.shareOrders">订单</a-tag>
-                <a-tag v-if="record.shareInventory">库存</a-tag>
-                <a-tag v-if="record.sharePrices">价格</a-tag>
-                <a-tag v-if="record.shareProducts">商品</a-tag>
-                <a-tag v-if="record.shareCertificates">报告</a-tag>
-                <a-tag v-if="record.shareChannel">管道</a-tag>
-                <a-tag v-if="record.shareRoute">路由</a-tag>
-                <a-tag v-if="record.shareDiversion">串货</a-tag>
-              </template>
-            </a-table-column>
-            <a-table-column title="操作" key="ops" width="240">
-              <template #default="{ record }">
-                <a-space>
-                  <a-button v-if="record.status === 'PENDING' && !record.partnerAgreed" size="small" type="link" @click="act(record.id, 'approve')">批准</a-button>
-                  <a-button v-if="record.status === 'PENDING' && !record.partnerAgreed" size="small" type="link" danger @click="act(record.id, 'reject')">拒绝</a-button>
-                  <a-button v-if="record.status === 'ACTIVE'" size="small" type="link" danger @click="act(record.id, 'revoke')">撤销</a-button>
-                  <a-button size="small" type="link" @click="setProducts(record.id)">设商品范围</a-button>
-                </a-space>
-              </template>
-            </a-table-column>
-          </ArVxeTable>
+          <ArVxeTable :columns="linkColumns" :data-source="links" :pagination="false" size="small" row-key="id" :scroll="{ x: 'max-content' }" />
         </a-card>
       </a-tab-pane>
 
@@ -414,14 +526,7 @@ onMounted(async () => {
         </a-card>
         <a-card size="small" title="本方报告" style="margin-top: 12px">
           <a-button size="small" @click="loadCertificates">刷新</a-button>
-          <ArVxeTable :data-source="certificates" :pagination="false" size="small" row-key="id" style="margin-top: 8px" :scroll="{ x: 'max-content' }">
-            <a-table-column title="商品" data-index="productId" />
-            <a-table-column title="标题" data-index="title" />
-            <a-table-column title="签发方" data-index="issuer" />
-            <a-table-column title="文件" key="file">
-              <template #default="{ record }"><a :href="record.fileUrl" target="_blank">查看</a></template>
-            </a-table-column>
-          </ArVxeTable>
+          <ArVxeTable :columns="certificateColumns" :data-source="certificates" :pagination="false" size="small" row-key="id" style="margin-top: 8px" :scroll="{ x: 'max-content' }" />
         </a-card>
       </a-tab-pane>
 
@@ -435,11 +540,7 @@ onMounted(async () => {
             <a-button size="small" type="primary" @click="saveTerritory">保存</a-button>
             <a-button size="small" style="margin-left: 8px" @click="loadRouting">刷新</a-button>
           </a-form>
-          <ArVxeTable :data-source="territories" :pagination="false" size="small" row-key="id" style="margin-top: 8px" :scroll="{ x: 'max-content' }">
-            <a-table-column title="编码" data-index="code" />
-            <a-table-column title="名称" data-index="name" />
-            <a-table-column title="覆盖" data-index="regionNames" />
-          </ArVxeTable>
+          <ArVxeTable :columns="territoryColumns" :data-source="territories" :pagination="false" size="small" row-key="id" style="margin-top: 8px" :scroll="{ x: 'max-content' }" />
         </a-card>
 
         <a-card size="small" title="商品/区域授权（厂家 → 经销商）" style="margin-top: 12px">
@@ -450,12 +551,7 @@ onMounted(async () => {
             <a-form-item label="价格政策"><a-input v-model:value="authForm.pricePolicy" style="width: 180px" /></a-form-item>
             <a-button size="small" type="primary" @click="saveAuthorization">授权</a-button>
           </a-form>
-          <ArVxeTable :data-source="authorizations" :pagination="false" size="small" row-key="id" style="margin-top: 8px" :scroll="{ x: 'max-content' }">
-            <a-table-column title="经销商" data-index="dealerTenantId" />
-            <a-table-column title="商品" data-index="productId" />
-            <a-table-column title="区域" data-index="territoryCode" />
-            <a-table-column title="政策" data-index="pricePolicy" />
-          </ArVxeTable>
+          <ArVxeTable :columns="authorizationColumns" :data-source="authorizations" :pagination="false" size="small" row-key="id" style="margin-top: 8px" :scroll="{ x: 'max-content' }" />
         </a-card>
       </a-tab-pane>
 
@@ -474,32 +570,11 @@ onMounted(async () => {
         </a-card>
 
         <a-card size="small" title="发给我的路由单" style="margin-top: 12px">
-          <ArVxeTable :data-source="incoming" :pagination="false" size="small" row-key="id" :scroll="{ x: 'max-content' }">
-            <a-table-column title="来源租户" data-index="sourceTenantId" />
-            <a-table-column title="商品" data-index="productId" />
-            <a-table-column title="客户" data-index="customerName" />
-            <a-table-column title="区域" data-index="territoryCode" />
-            <a-table-column title="状态" data-index="status" />
-            <a-table-column title="生成订单" data-index="resultOrderNo" />
-            <a-table-column title="操作" key="ops" width="240">
-              <template #default="{ record }">
-                <a-space v-if="record.status === 'PENDING'">
-                  <a-button size="small" type="link" @click="routeAction(record.id, 'accept')">接受并生成订单</a-button>
-                  <a-button size="small" type="link" danger @click="routeAction(record.id, 'reject')">拒绝（回复厂家）</a-button>
-                </a-space>
-                <a-button v-if="record.status === 'ACCEPTED'" size="small" type="link" @click="routeAction(record.id, 'deliver')">完成交付</a-button>
-              </template>
-            </a-table-column>
-          </ArVxeTable>
+          <ArVxeTable :columns="incomingRouteColumns" :data-source="incoming" :pagination="false" size="small" row-key="id" :scroll="{ x: 'max-content' }" />
         </a-card>
 
         <a-card size="small" title="我发起的路由单" style="margin-top: 12px">
-          <ArVxeTable :data-source="outgoing" :pagination="false" size="small" row-key="id" :scroll="{ x: 'max-content' }">
-            <a-table-column title="经销商" data-index="dealerTenantId" />
-            <a-table-column title="商品" data-index="productId" />
-            <a-table-column title="区域" data-index="territoryCode" />
-            <a-table-column title="状态" data-index="status" />
-          </ArVxeTable>
+          <ArVxeTable :columns="outgoingRouteColumns" :data-source="outgoing" :pagination="false" size="small" row-key="id" :scroll="{ x: 'max-content' }" />
         </a-card>
       </a-tab-pane>
 
@@ -518,24 +593,7 @@ onMounted(async () => {
           </a-form>
         </a-card>
         <a-card size="small" title="上报与核查记录" style="margin-top: 12px">
-          <ArVxeTable :data-source="alerts" :pagination="false" size="small" row-key="id" :scroll="{ x: 'max-content' }">
-            <a-table-column title="上报方" data-index="reporterTenantId" />
-            <a-table-column title="上报对象" data-index="targetTenantId" />
-            <a-table-column title="被疑销售方" data-index="sellerTenantId" />
-            <a-table-column title="商品" data-index="productId" />
-            <a-table-column title="地区" data-index="shipToRegion" />
-            <a-table-column title="状态" data-index="status" />
-            <a-table-column title="上报对象处理记录（平台不判定）" data-index="determination" />
-            <a-table-column title="操作" key="ops" width="260">
-              <template #default="{ record }">
-                <a-space v-if="record.status === 'REPORTED'">
-                  <a-button size="small" type="link" @click="determine(record, 'CONFIRMED')">属实</a-button>
-                  <a-button size="small" type="link" @click="determine(record, 'NOT_DIVERSION')">不属实</a-button>
-                  <a-button size="small" type="link" @click="determine(record, 'INCONCLUSIVE')">无法判断</a-button>
-                </a-space>
-              </template>
-            </a-table-column>
-          </ArVxeTable>
+          <ArVxeTable :columns="alertColumns" :data-source="alerts" :pagination="false" size="small" row-key="id" :scroll="{ x: 'max-content' }" />
         </a-card>
       </a-tab-pane>
     </a-tabs>

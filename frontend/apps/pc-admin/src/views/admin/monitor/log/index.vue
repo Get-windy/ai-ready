@@ -951,9 +951,10 @@ onMounted(() => {
 }
 .trend-chip b { color: #cf1322; }
 
-/* 同错聚合 Top N：表格限高滚动，避免把统计区撑得过长 */
+/* 同错聚合 Top N：表格限高滚动，避免把统计区撑得过长
+ * 表格已迁到 vxe-table（ArVxeTable），同时保留 a-table 回退分支的规则 */
 .top-errors { margin-top: 4px; }
-.top-errors :deep(.ant-table) { font-size: 12px; }
+.top-errors :deep(:is(.ant-table, .vxe-table)) { font-size: 12px; }
 
 /* 表格区：给定最小高度，避免空态时塌陷 */
 .table-area { flex: 1; min-height: 320px; overflow: hidden; }

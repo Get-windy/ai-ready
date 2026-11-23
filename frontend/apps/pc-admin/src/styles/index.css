@@ -558,14 +558,22 @@ html, body {
     color: #000 !important;
   }
 
-  /* 表格打印优化 */
-  .ant-table {
+  /* 表格打印优化（AntD 回退表格 + vxe 表格两套都压成 10px / 紧凑内边距） */
+  .ant-table,
+  .vxe-table {
     font-size: 10px !important;
   }
+
   .ant-table-thead > tr > th,
   .ant-table-tbody > tr > td {
     padding: 4px 6px !important;
   }
+
+  .vxe-table .vxe-header--column > .vxe-cell,
+  .vxe-table .vxe-body--column > .vxe-cell {
+    padding: 4px 6px !important;
+  }
+
   .ant-pagination,
   .ant-breadcrumb,
   .ant-btn,
