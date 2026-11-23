@@ -149,7 +149,8 @@ const goProduct = (p: any) => router.push(`/product/${p.id}`)
 <style lang="scss" scoped>
 .category-page {
   min-height: 100vh;
-  background: var(--surface-sunken, #f5f7fb);
+  min-height: 100dvh;
+  background: var(--surface-sunken);
   padding-bottom: 60px;
 }
 
@@ -159,7 +160,7 @@ const goProduct = (p: any) => router.push(`/product/${p.id}`)
   gap: 16px 8px;
   margin: 12px;
   padding: 16px 8px;
-  background: var(--surface, #fff);
+  background: var(--surface);
   border-radius: 8px;
 
   &__item {
@@ -174,21 +175,21 @@ const goProduct = (p: any) => router.push(`/product/${p.id}`)
     height: 52px;
     border-radius: 50%;
     object-fit: cover;
-    background: #f2f3f5;
+    background: var(--surface-sunken);
 
     &--text {
       display: flex;
       align-items: center;
       justify-content: center;
       font-size: 14px;
-      color: #646566;
+      color: var(--text-2);
     }
   }
 
   .category-name {
     margin-top: 6px;
     font-size: 12px;
-    color: #323233;
+    color: var(--text-1);
     max-width: 100%;
     overflow: hidden;
     text-overflow: ellipsis;

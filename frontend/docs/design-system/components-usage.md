@@ -1,8 +1,15 @@
 # 基础组件库使用文档
 
 > AI-Ready 前端基础组件库使用指南
+> 包名: `@ai-ready/ui-components`（源码见 `frontend/packages/components`）
 > 创建日期: 2026-04-27
-> 版本: v1.0
+> 版本: v1.1
+> 最后更新: 2026-11-23
+
+> **颜色来源**：组件库不维护独立色板。`src/styles/variables.scss` 中的 `--ar-*` 变量
+> （`--ar-color-primary` / `--ar-color-success` / `--ar-text-color-*` / `--ar-border-*` 等）
+> 全部映射到 `@ai-ready/styles` 的 tokens（`--brand-500`、`--success-500`、`--text-*`、`--border-*` …），
+> 因此组件库换肤与主系统同步，页面不必对齐两套颜色。使用时请确保先引入 tokens.css。
 
 ---
 
@@ -11,23 +18,32 @@
 1. [快速开始](#快速开始)
 2. [ARButton 按钮组件](#arbutton-按钮组件)
 3. [ARInput 输入框组件](#arinput-输入框组件)
-4. [ARCard 卡片组件](#arcard-卡片组件)
-5. [ARForm 表单组件](#arform-表单组件)
-6. [ARFormItem 表单项组件](#arformitem-表单项组件)
+4. [ARForm 表单组件](#arform-表单组件)
+5. [ARFormItem 表单项组件](#arformitem-表单项组件)
+6. [卡片（无 ARCard，用 .ar-card）](#卡片无-arcard用-ar-card)
 
 ---
 
 ## 快速开始
+
+### 引入样式（必须先做）
+
+```typescript
+// main.ts
+import '@ai-ready/styles/tokens.css'   // 设计 token，唯一颜色来源
+import '@ai-ready/styles/reset.css'
+import '@ai-ready/ui-components/styles' // 组件库样式（--ar-* → tokens 的映射）
+```
 
 ### 全局注册
 
 ```typescript
 // main.ts
 import { createApp } from 'vue'
-import ARCommon from '@/components/@ai-ready/common/components'
+import ARComponents from '@ai-ready/ui-components'
 
 const app = createApp(App)
-app.use(ARCommon)
+app.use(ARComponents)
 app.mount('#app')
 ```
 
@@ -35,12 +51,12 @@ app.mount('#app')
 
 ```vue
 <script setup lang="ts">
-import { ARButton, ARInput } from '@/components/@ai-ready/common/components'
+import { ARButton, ARInput } from '@ai-ready/ui-components'
 </script>
 
 <template>
   <ARButton type="primary">点击我</ARButton>
-  <ARInput v-model="inputValue" placeholder="请输入内容" />
+  <ARInput v-model="inputValue" aria-label="关键词" placeholder="请输入内容" />
 </template>
 ```
 
@@ -92,12 +108,15 @@ import { ARButton, ARInput } from '@/components/@ai-ready/common/components'
 
 ```vue
 <script setup lang="ts">
-import { Search } from '@element-plus/icons-vue'
+import { SearchOutlined } from '@ant-design/icons-vue'
 </script>
 
 <template>
-  <ARButton icon="Search">搜索</ARButton>
-  <ARButton type="primary" :icon="Search">搜索</ARButton>
+  <ARButton icon="ar-icon-search">搜索</ARButton>
+  <ARButton type="primary">
+    <template #icon><SearchOutlined /></template>
+    搜索
+  </ARButton>
 </template>
 ```
 
@@ -170,7 +189,7 @@ const inputValue = ref('')
 
 ```vue
 <script setup lang="ts">
-import { User, Lock } from '@element-plus/icons-vue'
+import { UserOutlined, LockOutlined } from '@ant-design/icons-vue'
 </script>
 
 <template>
@@ -197,11 +216,34 @@ import { User, Lock } from '@element-plus/icons-vue'
 </template>
 ```
 
+### 可访问名称（必读）
+
+输入框必须有可访问名称，三种方式任选其一：
+
+```vue
+<!-- 1. 外部 label（推荐配合 ARFormItem 的 name/prop 自动生成 for） -->
+<label for="keyword">关键词</label>
+<ARInput id="keyword" v-model="keyword" />
+
+<!-- 2. 组件 prop -->
+<ARInput v-model="keyword" aria-label="关键词" />
+
+<!-- 3. 关联外部元素 -->
+<span id="kw-label">关键词</span>
+<ARInput v-model="keyword" aria-labelledby="kw-label" />
+```
+
+错误提示会通过 `aria-describedby` 自动关联，并设置 `aria-invalid="true"`。
+
 ### Props
 
 | 参数 | 说明 | 类型 | 可选值 | 默认值 |
 |------|------|------|--------|--------|
 | type | 输入框类型 | string | text/password/number/email/url/tel | text |
+| ariaLabel | 可访问名称 | string | - | - |
+| ariaLabelledby | 外部标签元素 id | string | - | - |
+| ariaDescribedby | 帮助文本元素 id | string | - | - |
+| required | 必填标记（透传 aria-required） | boolean | - | false |
 | modelValue | 绑定值 | string/number | - | - |
 | placeholder | 占位符 | string | - | - |
 | disabled | 禁用状态 | boolean | - | false |
@@ -222,96 +264,6 @@ import { User, Lock } from '@element-plus/icons-vue'
 | focus | 获得焦点 | event: FocusEvent |
 | blur | 失去焦点 | event: FocusEvent |
 | clear | 清空事件 | - |
-
----
-
-## ARCard 卡片组件
-
-### 基础用法
-
-```vue
-<template>
-  <ARCard>
-    这是一张基础卡片
-  </ARCard>
-</template>
-```
-
-### 带标题
-
-```vue
-<template>
-  <ARCard header="卡片标题">
-    这是一张带标题的卡片
-  </ARCard>
-</template>
-```
-
-### 带头部和底部
-
-```vue
-<template>
-  <ARCard header="卡片标题" footer="卡片底部">
-    卡片内容
-  </ARCard>
-</template>
-```
-
-### 自定义头部和底部
-
-```vue
-<template>
-  <ARCard>
-    <template #header>
-      <div>自定义标题</div>
-    </template>
-    卡片内容
-    <template #footer>
-      <div>自定义底部</div>
-    </template>
-  </ARCard>
-</template>
-```
-
-### 阴影效果
-
-```vue
-<template>
-  <ARCard shadow="always">总是显示阴影</ARCard>
-  <ARCard shadow="hover">悬浮显示阴影</ARCard>
-  <ARCard shadow="never">从不显示阴影</ARCard>
-</template>
-```
-
-### 悬浮效果
-
-```vue
-<template>
-  <ARCard hoverable>
-    悬浮时会有上浮效果
-  </ARCard>
-</template>
-```
-
-### Props
-
-| 参数 | 说明 | 类型 | 可选值 | 默认值 |
-|------|------|------|--------|--------|
-| header | 卡片标题 | string | - | - |
-| footer | 卡片底部 | string | - | - |
-| shadow | 阴影显示时机 | string | always/hover/never | hover |
-| bordered | 是否有边框 | boolean | - | true |
-| size | 卡片尺寸 | string | large/default/small | default |
-| hoverable | 是否悬浮 | boolean | - | false |
-
-### Slots
-
-| 插槽名 | 说明 |
-|--------|------|
-| default | 卡片内容 |
-| header | 卡片头部 |
-| footer | 卡片底部 |
-| extra | 头部额外内容 |
 
 ---
 
@@ -505,19 +457,20 @@ const customRules = {
 
 ## 深色模式
 
-所有组件都支持深色模式，只需在根元素上添加 `data-theme='dark'` 属性即可：
+所有组件都支持深色模式，颜色来自 tokens 的暗色分支，有两种开启方式：
 
-```html
-<html data-theme="dark">
-  <div id="app"></div>
-</html>
-```
-
-或在代码中切换：
+1. **跟随系统**：tokens 中已内置 `@media (prefers-color-scheme: dark)`，无需任何代码。
+2. **手动切换**：给 `<html>` 加 `.dark` 类（同时保留 `data-theme="dark"` 作为兼容别名），
+   加 `.light` 可强制亮色：
 
 ```typescript
-document.documentElement.setAttribute('data-theme', 'dark')
+document.documentElement.classList.add('dark')    // 开启暗色
+document.documentElement.classList.remove('dark') // 回到跟随系统
+document.documentElement.classList.add('light')   // 强制亮色
 ```
+
+> 组件库的 `[data-theme='dark']` / `.dark` 分支只覆盖按钮与控件级变量，色值仍来自 tokens，
+> 不再有独立的暗色色板。
 
 ---
 
@@ -526,7 +479,7 @@ document.documentElement.setAttribute('data-theme', 'dark')
 所有组件都提供了完整的 TypeScript 类型定义：
 
 ```typescript
-import type { ButtonProps, InputProps, CardProps, FormProps, FormItemProps } from '@/components/@ai-ready/common/components'
+import type { ButtonProps, InputProps, FormProps, FormItemProps } from '@ai-ready/ui-components'
 
 // 使用类型
 const buttonProps: ButtonProps = {
@@ -537,5 +490,30 @@ const buttonProps: ButtonProps = {
 
 ---
 
-**文档版本**: v1.0
-**最后更新**: 2026-04-27
+**文档版本**: v1.1
+**最后更新**: 2026-11-23
+
+---
+
+## 卡片（无 ARCard，用 .ar-card）
+
+组件库不提供 `ARCard`。卡片用全局工具类（定义在 `packages/styles/src/pc.css` 与 `mobile.css`）：
+
+```vue
+<template>
+  <div class="ar-card">
+    <div class="ar-card-pad">
+      <h3 class="ar-section-title">区域标题</h3>
+      <p class="ar-muted">内容描述</p>
+    </div>
+  </div>
+</template>
+```
+
+| 类名 | 说明 |
+|------|------|
+| `.ar-card` | 圆角 `--radius-lg` + `--border-default` 细边 + `--shadow-card` |
+| `.ar-card-pad` | 内边距 16/20px（PC）或 16px（移动端） |
+| `.ar-page` | 页面根容器，统一内边距与 `--surface-page` 背景 |
+
+需要 title/extra 插槽时直接用 Ant Design Vue 的 `a-card`（`pc.css` 已统一其边框与阴影）。

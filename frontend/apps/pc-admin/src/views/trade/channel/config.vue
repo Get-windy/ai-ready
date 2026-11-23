@@ -30,7 +30,7 @@
         <template #toolbar-right>
           <a-space :size="8">
             <a-tooltip title="页面配置" placement="bottom" :mouse-enter-delay="0.4">
-              <a-button size="small" @click="showPageConfig = true">
+              <a-button aria-label="设置" size="small" @click="showPageConfig = true">
                 <SettingOutlined />
               </a-button>
             </a-tooltip>
@@ -778,10 +778,10 @@ onBeforeUnmount(() => window.removeEventListener('keydown', handleF8Key))
 </script>
 
 <style scoped>
-.search-area { padding: 8px 16px; background: var(--surface, #fff); border-bottom: 1px solid var(--border-subtle, #eef2f7); flex-shrink: 0; }
+.search-area { padding: 8px 16px; background: var(--surface); border-bottom: 1px solid var(--border-subtle); flex-shrink: 0; }
 .search-row { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
 .search-item { display: flex; align-items: center; gap: 6px; }
-.search-label { font-size: 13px; color: var(--text-2, #475569); white-space: nowrap; }
+.search-label { font-size: 13px; color: var(--text-2); white-space: nowrap; }
 
 .channel-body { flex: 1; min-height: 0; display: flex; flex-direction: column; padding: 12px 16px 0; }
 .stat-row { flex-shrink: 0; margin-bottom: 12px; }
@@ -791,9 +791,9 @@ onBeforeUnmount(() => window.removeEventListener('keydown', handleF8Key))
 .stat-card.stat-card-purple { background: linear-gradient(135deg, #f9f0ff 0%, #efdbff 100%); border: 1px solid #d3adf7; }
 .stat-card.stat-card-red { background: linear-gradient(135deg, #fff2f0 0%, #ffd8d2 100%); border: 1px solid #ffbcb3; }
 .stat-card.stat-card-orange { background: linear-gradient(135deg, #fff7e6 0%, #ffe7ba 100%); border: 1px solid #ffd591; }
-.stat-title { font-size: 13px; color: var(--text-2, #475569); }
-.stat-value { font-size: 22px; font-weight: 600; color: var(--text-1, #0f172a); font-family: 'SFMono-Regular', Consolas, monospace; }
-.stat-desc { font-size: 12px; color: var(--text-3, #64748b); }
+.stat-title { font-size: 13px; color: var(--text-2); }
+.stat-value { font-size: 22px; font-weight: 600; color: var(--text-1); font-family: 'SFMono-Regular', Consolas, monospace; }
+.stat-desc { font-size: 12px; color: var(--text-3); }
 
 /* ⚠️ 必须是 flex 纵向容器：BillDetailTable 根元素为 flex:1，父级非 flex 时表格高度会塌陷为 0 */
 .table-area { flex: 1; min-height: 0; overflow: hidden; display: flex; flex-direction: column; }

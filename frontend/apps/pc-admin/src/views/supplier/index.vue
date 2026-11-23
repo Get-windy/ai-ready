@@ -382,7 +382,7 @@
               class="action-cell-inner"
             >
               <a-tooltip title="详情">
-                <a-button
+                <a-button aria-label="档案"
                   v-permission.disabled="'supplier:view'"
                   type="link"
                   size="small"
@@ -394,7 +394,7 @@
                 </a-button>
               </a-tooltip>
               <a-tooltip title="绩效">
-                <a-button
+                <a-button aria-label="图表"
                   v-permission.disabled="'supplier:performance:view'"
                   type="link"
                   size="small"
@@ -406,7 +406,7 @@
                 </a-button>
               </a-tooltip>
               <a-tooltip title="编辑">
-                <a-button
+                <a-button aria-label="编辑"
                   v-permission.disabled="'supplier:update'"
                   type="link"
                   size="small"
@@ -418,7 +418,7 @@
                 </a-button>
               </a-tooltip>
               <a-dropdown trigger="click">
-                <a-button
+                <a-button aria-label="更多"
                   type="link"
                   size="small"
                   class="action-more-btn"
@@ -1100,7 +1100,7 @@ defineExpose({ handleQuery: fetchData })
 }
 
 .table-empty-text {
-  color: var(--text-3, #64748b);
+  color: var(--text-3);
   margin-top: 12px;
 }
 
@@ -1151,23 +1151,23 @@ defineExpose({ handleQuery: fetchData })
 .stat-card--blue {
   background: linear-gradient(135deg, #e6f7ff 0%, #bae7ff 100%);
 }
-.stat-card--blue .stat-card-icon { background: rgba(24, 144, 255, 0.2); color: var(--brand-500, #2f6bff); }
+.stat-card--blue .stat-card-icon { background: rgba(24, 144, 255, 0.2); color: var(--brand-500); }
 .stat-card--blue .stat-card-title { color: rgba(24, 144, 255, 0.85); }
-.stat-card--blue .stat-card-value { color: var(--brand-500, #2f6bff); }
+.stat-card--blue .stat-card-value { color: var(--brand-500); }
 
 .stat-card--green {
   background: linear-gradient(135deg, #f6ffed 0%, #d9f7be 100%);
 }
-.stat-card--green .stat-card-icon { background: rgba(82, 196, 26, 0.2); color: var(--success-500, #16a34a); }
+.stat-card--green .stat-card-icon { background: rgba(82, 196, 26, 0.2); color: var(--success-500); }
 .stat-card--green .stat-card-title { color: rgba(82, 196, 26, 0.85); }
-.stat-card--green .stat-card-value { color: var(--success-500, #16a34a); }
+.stat-card--green .stat-card-value { color: var(--success-500); }
 
 .stat-card--orange {
   background: linear-gradient(135deg, #fff7e6 0%, #ffe7ba 100%);
 }
-.stat-card--orange .stat-card-icon { background: rgba(250, 173, 20, 0.2); color: var(--warning-500, #f59e0b); }
+.stat-card--orange .stat-card-icon { background: rgba(250, 173, 20, 0.2); color: var(--warning-500); }
 .stat-card--orange .stat-card-title { color: rgba(250, 173, 20, 0.85); }
-.stat-card--orange .stat-card-value { color: var(--warning-500, #f59e0b); }
+.stat-card--orange .stat-card-value { color: var(--warning-500); }
 
 .stat-card--purple {
   background: linear-gradient(135deg, #f9f0ff 0%, #efdbff 100%);
@@ -1198,7 +1198,7 @@ defineExpose({ handleQuery: fetchData })
 .supplier-header-title {
   font-size: 18px;
   font-weight: 600;
-  color: var(--text-1, #0f172a);
+  color: var(--text-1);
   margin: 0;
 }
 .supplier-header-right {
@@ -1207,16 +1207,16 @@ defineExpose({ handleQuery: fetchData })
 }
 
 .list-update-timestamp {
-  font-size: 12px; color: var(--text-4, #94a3b8);
+  font-size: 12px; color: var(--text-4);
   white-space: nowrap; cursor: help;
   line-height: 32px; vertical-align: middle;
 }
 .list-update-timestamp :deep(.countdown-warning) {
-  color: var(--warning-500, #f59e0b);
+  color: var(--warning-500);
   font-weight: 600;
 }
 .action-cell-inner { flex-wrap: nowrap; }
-.countdown-warning { color: var(--warning-500, #f59e0b); font-weight: 600; }
+.countdown-warning { color: var(--warning-500); font-weight: 600; }
 
 /* ── 骨架屏 ── */
 @keyframes skeleton-pulse {
@@ -1256,7 +1256,7 @@ defineExpose({ handleQuery: fetchData })
   align-items: center;
   gap: 4px;
   font-size: 12px;
-  color: var(--text-3, #64748b);
+  color: var(--text-3);
   user-select: none;
 }
 .shortcut-hint {
@@ -1265,7 +1265,7 @@ defineExpose({ handleQuery: fetchData })
   gap: 2px;
   padding: 1px 4px;
   border-radius: 3px;
-  background: var(--surface-sunken, #f5f7fb);
+  background: var(--surface-sunken);
 }
 .shortcut-hint kbd {
   display: inline-flex;
@@ -1276,9 +1276,9 @@ defineExpose({ handleQuery: fetchData })
   padding: 0 3px;
   font-family: 'SFMono-Regular', Consolas, 'Liberation Mono', Menlo, monospace;
   font-size: 11px;
-  color: #606266;
-  background: var(--surface, #fff);
-  border: 1px solid #d0d5dd;
+  color: var(--text-2);
+  background: var(--surface);
+  border: 1px solid var(--border-default);
   border-radius: 3px;
   box-shadow: 0 1px 0 #d0d5dd;
   line-height: 18px;
@@ -1286,7 +1286,7 @@ defineExpose({ handleQuery: fetchData })
 
 /* ── vxe-table 表头边框 ──────────────────────── */
 :deep(.vxe-table--header-border) {
-  border-bottom: 2px solid var(--border-subtle, #eef2f7) !important;
+  border-bottom: 2px solid var(--border-subtle) !important;
 }
 
 /* ── 空状态容器 ──────────────────────── */

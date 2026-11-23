@@ -224,6 +224,7 @@ class ChainServiceTest {
 
         when(taskMapper.selectById(1L)).thenReturn(task);
         when(chainItemMapper.selectById(100L)).thenReturn(item);
+        when(taskProducer.sendTaskToClient(any(SysPrintTask.class), eq(1L))).thenReturn(true);
 
         executorService.executeStep(1L);
 
@@ -235,5 +236,72 @@ class ChainServiceTest {
         verify(taskProducer).sendTaskToClient(any(SysPrintTask.class), eq(1L));
         // 验证锁已在 finally 中清理
         verify(redisCache).delete("print:client:lock:1");
+    }
+
+    @Test
+    @DisplayName("MQ 推送失败 - 任务置 FAILED 且 retryCount+1")
+    void testDispatchToClientMqUnavailable() {
+        when(redisCache.setIfAbsent(
+                eq("print:client:lock:1"), anyString(), eq(30L), eq(TimeUnit.SECONDS)
+        )).thenReturn(true);
+
+        SysPrintChainItem item = new SysPrintChainItem();
+        item.setScreenshotMode("DISABLED");
+
+        SysPrintTask task = new SysPrintTask();
+        task.setTaskId(1L);
+        task.setClientId(1L);
+        task.setTaskCode("TEST003");
+        task.setChainItemId(100L);
+        task.setRetryCount(0);
+        task.setMaxRetry(3);
+
+        when(taskMapper.selectById(1L)).thenReturn(task);
+        when(chainItemMapper.selectById(100L)).thenReturn(item);
+        // MQ 不可用：生产者返回 false
+        when(taskProducer.sendTaskToClient(any(SysPrintTask.class), eq(1L))).thenReturn(false);
+
+        executorService.executeStep(1L);
+
+        // 任务必须落到 FAILED，而不是停在 PRINTING 假装已分派
+        // （updateById 会被调用两次：先写 PRINTING，失败后写 FAILED，这里只看最终态）
+        verify(taskMapper, atLeastOnce()).updateById(argThat((SysPrintTask t) ->
+                "FAILED".equals(t.getStatus())
+                        && Integer.valueOf(1).equals(t.getRetryCount())
+                        && t.getErrorMessage() != null
+                        && t.getErrorMessage().contains("RabbitMQ 不可用")
+                        && t.getCompleteTime() != null
+        ));
+        // 锁仍然要释放
+        verify(redisCache).delete("print:client:lock:1");
+    }
+
+    @Test
+    @DisplayName("MQ 推送失败 - retryCount 不超过 maxRetry")
+    void testDispatchToClientMqUnavailableRetryCap() {
+        when(redisCache.setIfAbsent(
+                eq("print:client:lock:1"), anyString(), eq(30L), eq(TimeUnit.SECONDS)
+        )).thenReturn(true);
+
+        SysPrintChainItem item = new SysPrintChainItem();
+        item.setScreenshotMode("DISABLED");
+
+        SysPrintTask task = new SysPrintTask();
+        task.setTaskId(2L);
+        task.setClientId(1L);
+        task.setTaskCode("TEST004");
+        task.setChainItemId(100L);
+        task.setRetryCount(3);
+        task.setMaxRetry(3);
+
+        when(taskMapper.selectById(2L)).thenReturn(task);
+        when(chainItemMapper.selectById(100L)).thenReturn(item);
+        when(taskProducer.sendTaskToClient(any(SysPrintTask.class), eq(1L))).thenReturn(false);
+
+        executorService.executeStep(2L);
+
+        verify(taskMapper, atLeastOnce()).updateById(argThat((SysPrintTask t) ->
+                "FAILED".equals(t.getStatus()) && Integer.valueOf(3).equals(t.getRetryCount())
+        ));
     }
 }

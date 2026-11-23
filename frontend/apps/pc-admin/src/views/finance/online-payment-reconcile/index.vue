@@ -427,11 +427,11 @@ onMounted(() => {
 </script>
 
 <style scoped>
-.search-area { padding: 8px 16px; background: var(--surface, #fff); border-bottom: 1px solid var(--border-subtle, #eef2f7); flex-shrink: 0; }
+.search-area { padding: 8px 16px; background: var(--surface); border-bottom: 1px solid var(--border-subtle); flex-shrink: 0; }
 .search-row { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
 .search-item { display: flex; align-items: center; gap: 6px; }
 .search-item :deep(.ant-input), .search-item :deep(.ant-select) { font-size: 13px; }
-.search-label { font-size: 13px; color: var(--text-2, #475569); white-space: nowrap; }
+.search-label { font-size: 13px; color: var(--text-2); white-space: nowrap; }
 .table-area { flex: 1; min-height: 0; overflow: hidden; }
 .num-value { font-family: 'SFMono-Regular', Consolas, 'Liberation Mono', Menlo, monospace; font-variant-numeric: tabular-nums; }
 :deep(.ant-input-sm),

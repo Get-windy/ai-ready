@@ -221,7 +221,8 @@ const goBack = () => {
 <style lang="scss" scoped>
 .statistics-page {
   min-height: 100vh;
-  background: var(--surface-sunken, #f5f7fb);
+  min-height: 100dvh;
+  background: var(--surface-sunken);
 }
 
 .statistics-content {
@@ -230,14 +231,14 @@ const goBack = () => {
 
 .section {
   margin-bottom: 16px;
-  background: var(--surface, #fff);
+  background: var(--surface);
   border-radius: 8px;
   padding: 12px;
   
   .section-title {
     font-size: 16px;
     font-weight: 600;
-    color: var(--text-1, #0f172a);
+    color: var(--text-1);
     margin-bottom: 12px;
   }
   
@@ -247,34 +248,34 @@ const goBack = () => {
     .stat-value {
       font-size: 20px;
       font-weight: 600;
-      color: var(--text-1, #0f172a);
+      color: var(--text-1);
       
       &.success {
-        color: var(--success-500, #16a34a);
+        color: var(--success-500);
       }
       
       &.danger {
-        color: var(--danger-500, #e5484d);
+        color: var(--danger-500);
       }
       
       &.income {
-        color: var(--danger-500, #e5484d);
+        color: var(--danger-500);
       }
       
       &.rating {
-        color: var(--warning-500, #f59e0b);
+        color: var(--warning-500);
       }
     }
     
     .stat-label {
       font-size: 12px;
-      color: var(--text-3, #64748b);
+      color: var(--text-3);
       margin-top: 4px;
     }
   }
   
   &.total {
-    background: linear-gradient(135deg, var(--warning-500, #f59e0b), #ffb6c1);
+    background: linear-gradient(135deg, var(--warning-500), #ffb6c1);
     
     .section-title {
       color: #fff;

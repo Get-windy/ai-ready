@@ -180,6 +180,6 @@ onMounted(async () => {
 .shortcut-hint {
   margin-left: 6px;
   font-size: 12px;
-  color: var(--text-3, #64748b);
+  color: var(--text-3);
 }
 </style>

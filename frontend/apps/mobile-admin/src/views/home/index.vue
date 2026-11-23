@@ -13,7 +13,17 @@
             <div class="user-name">{{ userStore.user?.nickname || '用户' }}</div>
             <div class="user-role">{{ userStore.user?.roles?.[0] || '—' }}</div>
           </div>
-          <van-icon name="bell" size="24" :badge="notificationCount" @click="goNotification" />
+          <van-icon
+            name="bell"
+            size="24"
+            class="notice-bell"
+            role="button"
+            tabindex="0"
+            aria-label="消息通知"
+            :badge="notificationCount"
+            @click="goNotification"
+            @keyup.enter="goNotification"
+          />
         </div>
 
         <van-grid :column-num="4" class="quick-actions">
@@ -121,6 +131,7 @@ import { api } from '@/api'
 import { workflowApi, resolveStatusLabel } from '@/api/workflow'
 import type { WorkflowInstance } from '@/api/workflow'
 import * as echarts from 'echarts'
+import { CHART_COLORS, CHART_SERIES } from '@ai-ready/styles/chart-theme'
 
 const router = useRouter()
 const userStore = useUserStore()
@@ -278,13 +289,18 @@ const initSalesChart = () => {
       bottom: '3%',
       containLabel: true
     },
+    color: CHART_SERIES,
     xAxis: {
       type: 'category',
       boundaryGap: false,
+      axisLine: { lineStyle: { color: CHART_COLORS.axis } },
+      axisLabel: { color: CHART_COLORS.label },
       data: [] as string[]
     },
     yAxis: {
-      type: 'value'
+      type: 'value',
+      splitLine: { lineStyle: { color: CHART_COLORS.axis } },
+      axisLabel: { color: CHART_COLORS.label }
     },
     series: [] as any[]
   }
@@ -363,7 +379,8 @@ onUnmounted(() => {
 <style scoped lang="scss">
 .home-page {
   min-height: 100vh;
-  background: var(--surface-sunken, #f5f7fb);
+  min-height: 100dvh;
+  background: var(--surface-sunken);
 }
 
 .home-content {
@@ -374,7 +391,7 @@ onUnmounted(() => {
   display: flex;
   align-items: center;
   padding: 16px;
-  background: linear-gradient(135deg, var(--brand-500, #2f6bff) 0%, var(--brand-600, #1f55e0) 100%);
+  background: linear-gradient(135deg, var(--brand-500) 0%, var(--brand-600) 100%);
   color: #fff;
 
   .user-detail {
@@ -402,7 +419,7 @@ onUnmounted(() => {
 
 .dashboard-cards {
   margin: 12px;
-  background: var(--surface, #fff);
+  background: var(--surface);
   border-radius: 8px;
   padding: 12px;
 
@@ -413,12 +430,12 @@ onUnmounted(() => {
     .stat-value {
       font-size: 20px;
       font-weight: 600;
-      color: var(--text-1, #0f172a);
+      color: var(--text-1);
     }
 
     .stat-label {
       font-size: 12px;
-      color: var(--text-3, #64748b);
+      color: var(--text-3);
       margin-top: 4px;
     }
 
@@ -427,11 +444,11 @@ onUnmounted(() => {
       margin-top: 4px;
 
       &.up {
-        color: var(--success-500, #16a34a);
+        color: var(--success-500);
       }
 
       &.down {
-        color: #ee0a24;
+        color: var(--danger-500);
       }
     }
   }
@@ -440,7 +457,7 @@ onUnmounted(() => {
 .card-title {
   font-size: 16px;
   font-weight: 500;
-  color: var(--text-1, #0f172a);
+  color: var(--text-1);
   margin-bottom: 12px;
 }
 
@@ -454,14 +471,14 @@ onUnmounted(() => {
 .pending-section,
 .recent-orders {
   margin: 12px;
-  background: var(--surface, #fff);
+  background: var(--surface);
   border-radius: 8px;
   padding: 12px;
 }
 
 .chart-section {
   margin: 12px;
-  background: var(--surface, #fff);
+  background: var(--surface);
   border-radius: 8px;
   padding: 12px;
 
@@ -471,7 +488,7 @@ onUnmounted(() => {
 }
 
 .order-amount {
-  color: #ee0a24;
+  color: var(--danger-500);
   font-weight: 500;
 }
 </style>

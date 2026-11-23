@@ -46,10 +46,10 @@ function show(options: MessageOptions): void {
     text-align: center;
   `
   const bgColors: Record<MessageType, string> = {
-    success: '#07c160',
-    warning: '#ff976a',
-    error: '#f44',
-    info: '#1988fa'
+    success: 'var(--success-500)',
+    warning: 'var(--warning-500)',
+    error: 'var(--danger-500)',
+    info: 'var(--brand-500)'
   }
   el.style.background = bgColors[type]
   el.textContent = content

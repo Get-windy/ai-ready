@@ -356,13 +356,13 @@
                         </a-tag>
                         <span
                           v-else
-                          style="color:#999"
+                          style="color:var(--text-4)"
                         >换算单位</span>
                       </template>
                       <template #actionCell="{ index }">
                         <!-- 前三行是小/中/大单位固定槽位：只能清空数据，不能删行；
                              第 4 行起可删行，且必须从最后一行依次往上删 -->
-                        <a-button
+                        <a-button aria-label="清空"
                           v-if="index < UNIT_MIN_ROWS"
                           type="link"
                           size="small"
@@ -371,7 +371,7 @@
                         >
                           <ClearOutlined />
                         </a-button>
-                        <a-button
+                        <a-button aria-label="关闭"
                           v-else
                           type="link"
                           size="small"
@@ -500,7 +500,7 @@
                     :pagination="false"
                     :row-key="(r: any) => String(r.id)"
                     size="small"
-                    :scroll="{ y: 260 }"
+                    :scroll="{ x: 'max-content', y: 260 }"
                     :custom-row="(record: any) => ({ onClick: () => (selectedUnitGroupId = String(record.id)) })"
                     :row-class-name="(record: any) => (String(record.id) === selectedUnitGroupId ? 'unit-group-row-active' : '')"
                   >
@@ -971,7 +971,7 @@
                       width="70"
                     >
                       <template #default="{ row }">
-                        <a-button
+                        <a-button aria-label="新增"
                           type="link"
                           size="small"
                           title="选择商品"
@@ -979,7 +979,7 @@
                         >
                           <PlusCircleOutlined />
                         </a-button>
-                        <a-button
+                        <a-button aria-label="失败"
                           type="link"
                           size="small"
                           danger
@@ -1060,7 +1060,7 @@
           :row-selection="{ type: 'radio', selectedRowKeys: recommendSelectedKeys, onChange: onRecommendSelectChange }"
           :pagination="{ pageSize: 5 }"
           size="small"
-          :scroll="{ y: 300 }"
+          :scroll="{ x: 'max-content', y: 300 }"
         />
       </a-modal>
     </div>
@@ -2144,8 +2144,8 @@ onUnmounted(() => {
   justify-content: space-between;
   align-items: center;
   padding: 10px 24px;
-  background: var(--surface, #fff);
-  border-bottom: 1px solid var(--border-subtle, #eef2f7);
+  background: var(--surface);
+  border-bottom: 1px solid var(--border-subtle);
   flex-shrink: 0;
   box-shadow: 0 1px 4px rgba(0,0,0,0.06);
   z-index: 10;
@@ -2160,12 +2160,12 @@ onUnmounted(() => {
 .create-title {
   font-size: 16px;
   font-weight: 600;
-  color: var(--text-1, #0f172a);
+  color: var(--text-1);
 }
 
 .create-code {
   font-size: 13px;
-  color: var(--text-3, #64748b);
+  color: var(--text-3);
 }
 
 .create-header__right {
@@ -2195,7 +2195,7 @@ onUnmounted(() => {
   margin: 0 0 4px 0 !important;
   border: none !important;
   border-radius: 0 !important;
-  background: var(--surface-sunken, #f5f7fb);
+  background: var(--surface-sunken);
   transition: all 0.2s;
   font-size: 14px;
   position: relative;
@@ -2203,16 +2203,16 @@ onUnmounted(() => {
 
 .create-tabs-left :deep(.ant-tabs-tab:hover) {
   background: #e6f4ff;
-  color: #1677ff;
+  color: var(--brand-500);
 }
 
 .create-tabs-left :deep(.ant-tabs-tab-active) {
   background: #f0f5ff !important;
-  border-left: 3px solid #1677ff !important;
+  border-left: 3px solid var(--brand-500) !important;
 }
 
 .create-tabs-left :deep(.ant-tabs-tab-active .ant-tabs-tab-btn) {
-  color: #1677ff !important;
+  color: var(--brand-500) !important;
   font-weight: 600;
 }
 
@@ -2222,7 +2222,7 @@ onUnmounted(() => {
 
 .create-tabs-left :deep(.ant-tabs-content-holder) {
   padding-left: 16px;
-  border-left: 1px solid var(--border-subtle, #eef2f7);
+  border-left: 1px solid var(--border-subtle);
 }
 
 /* ── 内容区 ── */
@@ -2234,13 +2234,13 @@ onUnmounted(() => {
 .create-card {
   margin-bottom: 12px;
   border-radius: 6px;
-  background: var(--surface, #fff);
+  background: var(--surface);
 }
 
 .create-card :deep(.ant-card-head) {
   padding: 0 16px;
   min-height: 40px;
-  border-bottom: 1px solid var(--border-subtle, #eef2f7);
+  border-bottom: 1px solid var(--border-subtle);
 }
 
 .create-card :deep(.ant-card-head-title) {
@@ -2255,18 +2255,18 @@ onUnmounted(() => {
 
 .field-label {
   font-size: 13px;
-  color: #606266;
+  color: var(--text-2);
   font-weight: 500;
 }
 
 .image-hint {
   font-size: 12px;
-  color: var(--text-3, #64748b);
+  color: var(--text-3);
 }
 
 .form-tip {
   font-size: 12px;
-  color: var(--text-3, #64748b);
+  color: var(--text-3);
   margin-left: 8px;
 }
 
@@ -2305,7 +2305,7 @@ onUnmounted(() => {
 
 .image-space-item {
   width: 110px;
-  border: 1px solid var(--border-subtle, #eef2f7);
+  border: 1px solid var(--border-subtle);
   border-radius: 4px;
   padding: 4px;
   cursor: pointer;
@@ -2315,7 +2315,7 @@ onUnmounted(() => {
   border-color: #91caff;
 }
 .image-space-item.is-active {
-  border-color: #1677ff;
+  border-color: var(--brand-500);
   box-shadow: 0 0 0 2px rgba(22,119,255,.15);
 }
 .image-space-item img {
@@ -2326,7 +2326,7 @@ onUnmounted(() => {
 }
 .image-space-name {
   font-size: 12px;
-  color: var(--text-2, #475569);
+  color: var(--text-2);
   text-align: center;
   margin-top: 4px;
   overflow: hidden;
@@ -2353,7 +2353,7 @@ onUnmounted(() => {
   height: 120px;
   border-radius: 6px;
   overflow: hidden;
-  border: 1px solid var(--border-subtle, #eef2f7);
+  border: 1px solid var(--border-subtle);
   position: relative;
 }
 
@@ -2382,7 +2382,7 @@ onUnmounted(() => {
   position: absolute;
   bottom: 4px;
   left: 4px;
-  background: #1677ff;
+  background: var(--brand-500);
   color: #fff;
   font-size: 11px;
   padding: 1px 6px;
@@ -2393,21 +2393,21 @@ onUnmounted(() => {
 .image-upload-trigger {
   width: 120px;
   height: 120px;
-  border: 1px dashed var(--border-default, #e2e8f0);
+  border: 1px dashed var(--border-default);
   border-radius: 6px;
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
   cursor: pointer;
-  background: var(--surface-sunken, #f5f7fb);
+  background: var(--surface-sunken);
   transition: all 0.2s;
-  color: var(--text-3, #64748b);
+  color: var(--text-3);
 }
 
 .image-upload-trigger:hover {
-  border-color: #1677ff;
-  color: #1677ff;
+  border-color: var(--brand-500);
+  color: var(--brand-500);
   background: #e6f4ff;
 }
 
@@ -2428,7 +2428,7 @@ onUnmounted(() => {
 }
 
 .video-upload-preview {
-  border: 1px solid var(--border-subtle, #eef2f7);
+  border: 1px solid var(--border-subtle);
   border-radius: 6px;
   padding: 8px;
   display: inline-block;
@@ -2437,17 +2437,17 @@ onUnmounted(() => {
 .video-upload-trigger {
   width: 160px;
   height: 100px;
-  border: 1px dashed var(--border-default, #e2e8f0);
+  border: 1px dashed var(--border-default);
   border-radius: 6px;
   display: flex;
   align-items: center;
   justify-content: center;
-  background: var(--surface-sunken, #f5f7fb);
+  background: var(--surface-sunken);
 }
 
 .video-icon-placeholder {
   font-size: 32px;
-  color: var(--text-4, #94a3b8);
+  color: var(--text-4);
 }
 
 .video-upload-actions {
@@ -2472,14 +2472,14 @@ onUnmounted(() => {
   align-items: center;
   gap: 4px;
   padding: 4px 8px;
-  border: 1px solid var(--border-subtle, #eef2f7);
+  border: 1px solid var(--border-subtle);
   border-radius: 4px;
-  background: var(--surface-sunken, #f5f7fb);
+  background: var(--surface-sunken);
   transition: all 0.15s;
 }
 
 .tag-item:hover {
-  border-color: #1677ff;
+  border-color: var(--brand-500);
   background: #e6f4ff;
 }
 
@@ -2489,12 +2489,12 @@ onUnmounted(() => {
 
 .tag-delete-btn {
   font-size: 12px;
-  color: var(--text-3, #64748b);
+  color: var(--text-3);
   padding: 0 2px;
 }
 
 .tag-delete-btn:hover {
-  color: var(--danger-500, #e5484d);
+  color: var(--danger-500);
 }
 
 .tag-add-row {
@@ -2502,7 +2502,7 @@ onUnmounted(() => {
   align-items: center;
   gap: 8px;
   padding: 4px 0;
-  border-top: 1px dashed var(--border-subtle, #eef2f7);
+  border-top: 1px dashed var(--border-subtle);
   margin-top: 4px;
   padding-top: 8px;
 }
@@ -2522,7 +2522,7 @@ onUnmounted(() => {
   align-items: center;
   gap: 4px;
   font-size: 12px;
-  color: var(--text-3, #64748b);
+  color: var(--text-3);
   user-select: none;
 }
 .shortcut-hint {
@@ -2531,7 +2531,7 @@ onUnmounted(() => {
   gap: 2px;
   padding: 1px 4px;
   border-radius: 3px;
-  background: var(--surface-sunken, #f5f7fb);
+  background: var(--surface-sunken);
 }
 .shortcut-hint kbd {
   display: inline-flex;
@@ -2542,9 +2542,9 @@ onUnmounted(() => {
   padding: 0 3px;
   font-family: 'SFMono-Regular', Consolas, 'Liberation Mono', Menlo, monospace;
   font-size: 11px;
-  color: #606266;
-  background: var(--surface, #fff);
-  border: 1px solid #d0d5dd;
+  color: var(--text-2);
+  background: var(--surface);
+  border: 1px solid var(--border-default);
   border-radius: 3px;
   box-shadow: 0 1px 0 #d0d5dd;
   line-height: 18px;

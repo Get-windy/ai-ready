@@ -119,7 +119,7 @@
             </template>
             <a-divider type="vertical" />
             <a-tooltip title="撤销">
-              <a-button
+              <a-button aria-label="撤销"
                 :disabled="undoStack.length === 0"
                 @click="undo"
               >
@@ -129,7 +129,7 @@
               </a-button>
             </a-tooltip>
             <a-tooltip title="重做">
-              <a-button
+              <a-button aria-label="重做"
                 :disabled="redoStack.length === 0"
                 @click="redo"
               >
@@ -140,7 +140,7 @@
             </a-tooltip>
             <a-divider type="vertical" />
             <a-tooltip title="显示网格">
-              <a-button
+              <a-button aria-label="应用"
                 :type="showGrid ? 'primary' : 'default'"
                 @click="showGrid = !showGrid"
               >
@@ -297,7 +297,8 @@
             </div>
             <div class="panel-body">
               <div class="panel-tip">
-                内容按区从上到下排版：明细超过每页行数自动分页，表头可每页重印，末页自动出合计。
+                字段按「页头 / 明细表 / 页尾」三组折叠：勾选即打印，取消即不打印；页头、页尾字段可互相拖动。
+                明细超过每页行数自动分页，表头可每页重印，末页自动出合计。
               </div>
               <div class="section-summary">
                 <div
@@ -309,14 +310,18 @@
                   <span class="section-summary-count">{{ blockCount(block.key) }}</span>
                 </div>
               </div>
-              <a-button
-                block
-                size="small"
-                style="margin-top: 8px"
-                @click="fieldPickerOpen = true"
-              >
-                字段勾选（显示到打印区）
-              </a-button>
+              <FieldPickerPanel
+                class="inline-field-picker"
+                compact
+                :groups="fieldPickerGroups"
+                :section-title-of="sectionTitleOf"
+                :block-count="blockCount"
+                :section-field-choices="sectionFieldChoices"
+                :section-has-field="sectionHasField"
+                :toggle-field="toggleSectionField"
+                :drag-field="onFieldDragStart"
+                :drop-field="onPickerDrop"
+              />
               <a-button
                 block
                 size="small"
@@ -358,7 +363,7 @@
             </div>
             <a-divider />
             <div class="panel-header">
-              条目
+              编辑已有条目（选中后在右侧调整样式）
             </div>
             <div class="panel-body">
               <a-select
@@ -1434,7 +1439,7 @@
                         右
                       </a-select-option>
                     </a-select>
-                    <a-button
+                    <a-button aria-label="删除"
                       type="link"
                       danger
                       size="small"
@@ -1766,61 +1771,6 @@
         />
       </a-drawer>
 
-      <!-- 字段勾选：页眉/单据信息/明细/合计/页脚统一勾选 -->
-      <a-drawer
-        v-model:open="fieldPickerOpen"
-        title="字段勾选（显示到打印区）"
-        placement="right"
-        :width="520"
-      >
-        <a-alert
-          type="info"
-          show-icon
-          message="勾选=加入该打印区；取消勾选=从该区移除。只影响这张模板，不删除单据字段。"
-          style="margin-bottom: 12px"
-        />
-        <a-collapse v-model:active-key="fieldPickerActive">
-          <a-collapse-panel
-            v-for="group in fieldPickerGroups"
-            :key="group.key"
-            :header="`${group.title}（已选 ${group.sections.reduce((sum, key) => sum + blockCount(key), 0)}）`"
-          >
-            <div
-              v-for="section in group.sections"
-              :key="section"
-              class="field-group"
-              @dragover.prevent
-              @drop="onPickerDrop($event, section)"
-            >
-              <div class="field-group-title">
-                {{ sectionTitleOf(section) }}
-              </div>
-              <div class="field-picker-list">
-                <div
-                  v-for="opt in sectionFieldChoices(section)"
-                  :key="opt.value"
-                  class="field-picker-row"
-                  draggable="true"
-                  @dragstart="onFieldDragStart($event, section, opt.value)"
-                >
-                  <a-checkbox
-                    :checked="sectionHasField(section, opt.value)"
-                    @change="(e: any) => toggleSectionField(section, opt.value, e.target.checked)"
-                  >
-                    {{ opt.label }}
-                  </a-checkbox>
-                </div>
-              </div>
-              <div
-                v-if="!sectionFieldChoices(section).length"
-                class="form-hint"
-              >
-                当前页面没有可选字段
-              </div>
-            </div>
-          </a-collapse-panel>
-        </a-collapse>
-      </a-drawer>
     </div>
 
     <!-- 载入模板时给出可见反馈，避免网络慢时看到一张空白画布 -->
@@ -1879,6 +1829,7 @@ import {
 import SectionEditor from './SectionEditor.vue'
 import SectionCanvas from './SectionCanvas.vue'
 import LabelCanvas from './LabelCanvas.vue'
+import FieldPickerPanel from './FieldPickerPanel.vue'
 import LabelPropertyPanel from './LabelPropertyPanel.vue'
 import SecuritySettings from './SecuritySettings.vue'
 import {
@@ -2165,8 +2116,6 @@ const fieldPickerGroups = [
 ]
 
 /** 字段勾选面板：勾选=加入该打印区，取消=从该区移除（不删模板字段本身） */
-const fieldPickerOpen = ref(false)
-const fieldPickerActive = ref<string[]>(fieldPickerGroups.map((g) => g.key))
 
 /** 常用纸张尺寸（mm）。数据库纸型 CHECK 只允许 A4/A5/CUSTOM，针式纸走 CUSTOM + 宽高 */
 const PAPER_DIMENSIONS: Record<string, { width: number; height: number }> = {
@@ -4523,7 +4472,9 @@ async function disableCurrentTemplate() {
     onOk: async () => {
       try {
         await printingApi.disableTemplate(templateId.value!)
-        currentTemplateStatus.value = 'DISABLED'
+        // 后端「下线」是 PUBLISHED → DRAFT（见 PrintTemplateV2Controller#disable），
+        // 前端状态必须同口径，否则下次刷新会从「已禁用」变回「草稿」。
+        currentTemplateStatus.value = 'DRAFT'
         message.success('模板已下线，现在可以修改')
         await loadTemplateOptions()
       } catch (e: any) {
@@ -4638,7 +4589,7 @@ async function handlePreview() {
 /** 预览失败时给一张说明页，而不是空白 */
 function previewErrorDoc(text: string): string {
   return `<!DOCTYPE html><html><head><meta charset="utf-8"><style>
-    body { font-family: 'Microsoft YaHei', sans-serif; padding: 40px; color: var(--text-1, #0f172a); }
+    body { font-family: 'Microsoft YaHei', sans-serif; padding: 40px; color: var(--text-1); }
     .preview-error { border: 1px solid #ffccc7; background: #fff2f0; border-radius: 4px;
                      padding: 16px 20px; font-size: 14px; line-height: 1.8; }
   </style></head><body><div class="preview-error">${text}</div></body></html>`
@@ -4850,7 +4801,7 @@ function cancelNameModal() {
   height: calc(100vh - 48px);
   display: flex;
   flex-direction: column;
-  background: var(--surface-sunken, #f5f7fb);
+  background: var(--surface-sunken);
 }
 
 .designer-loading {
@@ -4874,8 +4825,8 @@ function cancelNameModal() {
   justify-content: space-between;
   gap: 8px 16px;
   padding: 8px 16px;
-  background: var(--surface, #fff);
-  border-bottom: 1px solid var(--border-subtle, #eef2f7);
+  background: var(--surface);
+  border-bottom: 1px solid var(--border-subtle);
   flex-shrink: 0;
 }
 
@@ -4921,22 +4872,22 @@ function cancelNameModal() {
 }
 .mode-label {
   font-size: 13px;
-  color: var(--text-2, #475569);
+  color: var(--text-2);
 }
 .mode-info {
-  color: var(--text-3, #64748b);
+  color: var(--text-3);
   cursor: help;
 }
 
 .panel-tip {
   font-size: 12px;
-  color: #888;
+  color: var(--text-3);
   line-height: 1.7;
 }
 
 .section-summary {
   margin-top: 8px;
-  border: 1px solid var(--border-subtle, #eef2f7);
+  border: 1px solid var(--border-subtle);
   border-radius: 4px;
 }
 .section-summary-item {
@@ -4951,16 +4902,16 @@ function cancelNameModal() {
   border-bottom: none;
 }
 .section-summary-title {
-  color: var(--text-1, #0f172a);
+  color: var(--text-1);
 }
 .section-summary-count {
-  color: var(--text-3, #64748b);
+  color: var(--text-3);
 }
 
 .preset-row {
   margin: -4px 0 12px;
   font-size: 12px;
-  color: var(--text-3, #64748b);
+  color: var(--text-3);
 }
 .preset-label {
   margin-right: 4px;
@@ -4976,7 +4927,7 @@ function cancelNameModal() {
   justify-content: space-between;
   gap: 12px;
   padding: 10px 0;
-  border-bottom: 1px solid #f0f0f0;
+  border-bottom: 1px solid var(--border-subtle);
 }
 
 .field-picker-list {
@@ -4989,7 +4940,7 @@ function cancelNameModal() {
 }
 .field-group-title {
   margin-bottom: 8px;
-  color: var(--text-2, #475569);
+  color: var(--text-2);
   font-size: 13px;
   font-weight: 600;
 }
@@ -5002,16 +4953,16 @@ function cancelNameModal() {
   padding: 8px 10px;
   background: #f8fafc;
   border-radius: 6px;
-  color: var(--text-2, #475569);
+  color: var(--text-2);
   font-size: 13px;
 }
 .preflight-item {
   padding: 10px 0;
-  border-bottom: 1px solid #f0f0f0;
+  border-bottom: 1px solid var(--border-subtle);
 }
 .preflight-message {
   margin-top: 4px;
-  color: var(--text-1, #1e293b);
+  color: var(--text-1);
   font-size: 13px;
   line-height: 1.5;
 }
@@ -5019,16 +4970,16 @@ function cancelNameModal() {
 .form-hint {
   margin: -8px 0 12px;
   font-size: 12px;
-  color: var(--text-3, #64748b);
+  color: var(--text-3);
   line-height: 1.6;
 }
 
 .preview-tip {
   padding: 8px 12px;
   font-size: 12px;
-  color: var(--text-2, #475569);
-  background: var(--surface-sunken, #f5f7fb);
-  border-bottom: 1px solid var(--border-subtle, #eef2f7);
+  color: var(--text-2);
+  background: var(--surface-sunken);
+  border-bottom: 1px solid var(--border-subtle);
 }
 .preview-print-tip {
   margin-top: 6px;
@@ -5051,8 +5002,8 @@ function cancelNameModal() {
 /* 左侧面板 */
 .component-panel {
   width: 180px;
-  background: var(--surface, #fff);
-  border-right: 1px solid var(--border-subtle, #eef2f7);
+  background: var(--surface);
+  border-right: 1px solid var(--border-subtle);
   overflow-y: auto;
   flex-shrink: 0;
 }
@@ -5061,9 +5012,9 @@ function cancelNameModal() {
   padding: 8px 12px;
   font-weight: 600;
   font-size: 13px;
-  color: var(--text-1, #0f172a);
-  border-bottom: 1px solid var(--border-subtle, #eef2f7);
-  background: var(--surface-sunken, #f5f7fb);
+  color: var(--text-1);
+  border-bottom: 1px solid var(--border-subtle);
+  background: var(--surface-sunken);
 }
 
 .panel-body {
@@ -5075,7 +5026,7 @@ function cancelNameModal() {
   align-items: center;
   padding: 6px 8px;
   margin-bottom: 4px;
-  border: 1px solid var(--border-subtle, #eef2f7);
+  border: 1px solid var(--border-subtle);
   border-radius: 4px;
   cursor: grab;
   transition: all 0.2s;
@@ -5083,8 +5034,8 @@ function cancelNameModal() {
 }
 
 .component-item:hover {
-  border-color: var(--brand-500, #2f6bff);
-  background: var(--brand-50, #eef3ff);
+  border-color: var(--brand-500);
+  background: var(--brand-50);
 }
 
 .component-item:active {
@@ -5094,7 +5045,7 @@ function cancelNameModal() {
 .comp-icon {
   margin-right: 8px;
   font-size: 16px;
-  color: var(--text-2, #475569);
+  color: var(--text-2);
 }
 
 .comp-label {
@@ -5131,7 +5082,7 @@ function cancelNameModal() {
 
 .designer-canvas {
   position: relative;
-  background: var(--surface, #fff);
+  background: var(--surface);
   box-shadow: 0 2px 8px rgba(0, 0, 0, 0.15);
   flex-shrink: 0;
 }
@@ -5148,7 +5099,7 @@ function cancelNameModal() {
   top: -20px;
   left: 0;
   font-size: 11px;
-  color: var(--text-3, #64748b);
+  color: var(--text-3);
 }
 
 .empty-canvas-hint {
@@ -5156,7 +5107,7 @@ function cancelNameModal() {
   top: 50%;
   left: 50%;
   transform: translate(-50%, -50%);
-  color: var(--text-4, #94a3b8);
+  color: var(--text-4);
   font-size: 14px;
   text-align: center;
   pointer-events: none;
@@ -5171,15 +5122,15 @@ function cancelNameModal() {
 }
 
 .designer-component:hover {
-  border-color: var(--brand-500, #2f6bff);
-  outline: 1px dashed var(--brand-500, #2f6bff);
+  border-color: var(--brand-500);
+  outline: 1px dashed var(--brand-500);
   outline-offset: 1px;
 }
 
 .designer-component.selected {
-  border-color: var(--brand-500, #2f6bff);
+  border-color: var(--brand-500);
   background: rgba(24, 144, 255, 0.04);
-  outline: 2px solid var(--brand-500, #2f6bff);
+  outline: 2px solid var(--brand-500);
   outline-offset: 1px;
 }
 
@@ -5198,10 +5149,10 @@ function cancelNameModal() {
 }
 
 .field-content {
-  color: var(--text-2, #475569);
+  color: var(--text-2);
   font-style: italic;
   /* 字段占位下划线只是设计辅助，不是可打印边框 */
-  border-bottom: 1px dashed #e2e8f0;
+  border-bottom: 1px dashed var(--border-default);
 }
 
 .table-content {
@@ -5214,7 +5165,7 @@ function cancelNameModal() {
 
 .image-content {
   justify-content: center;
-  color: var(--text-3, #64748b);
+  color: var(--text-3);
   font-size: 12px;
 }
 
@@ -5224,7 +5175,7 @@ function cancelNameModal() {
   right: 0;
   width: 10px;
   height: 10px;
-  background: var(--brand-500, #2f6bff);
+  background: var(--brand-500);
   cursor: se-resize;
   border: 1px solid #fff;
 }
@@ -5232,8 +5183,8 @@ function cancelNameModal() {
 /* 右侧属性面板 */
 .property-panel {
   width: 280px;
-  background: var(--surface, #fff);
-  border-left: 1px solid var(--border-subtle, #eef2f7);
+  background: var(--surface);
+  border-left: 1px solid var(--border-subtle);
   overflow-y: auto;
   flex-shrink: 0;
 }
@@ -5245,7 +5196,7 @@ function cancelNameModal() {
 .column-editor {
   margin-top: 8px;
   padding: 8px;
-  background: var(--surface-sunken, #f5f7fb);
+  background: var(--surface-sunken);
   border-radius: 4px;
 }
 

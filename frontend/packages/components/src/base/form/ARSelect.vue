@@ -15,7 +15,16 @@
   >
     <div
       class="ar-select__trigger"
+      role="combobox"
+      :tabindex="disabled ? -1 : 0"
+      :aria-expanded="isDropdownVisible ? 'true' : 'false'"
+      aria-haspopup="listbox"
+      :aria-controls="listboxId"
+      :aria-disabled="disabled ? 'true' : undefined"
+      :aria-label="ariaLabel || undefined"
+      :aria-labelledby="ariaLabelledby || undefined"
       @click="toggleDropdown"
+      @keydown="handleTriggerKeydown"
     >
       <div class="ar-select__value">
         <template v-if="multiple && selectedValues.length > 0">
@@ -28,7 +37,12 @@
             <span
               v-if="!disabled"
               class="ar-select__tag-close"
+              role="button"
+              tabindex="-1"
+              :aria-label="`移除 ${getOptionLabel(value)}`"
               @click.stop="removeTag(value)"
+              @keydown.enter.stop.prevent="removeTag(value)"
+              @keydown.space.stop.prevent="removeTag(value)"
             >
               ×
             </span>
@@ -57,11 +71,15 @@
         <span
           v-else-if="clearable && selectedValue"
           class="ar-select__clear"
+          role="button"
+          :aria-label="clearAriaLabel"
           @click.stop="clearValue"
+          @keydown.enter.stop.prevent="clearValue"
+          @keydown.space.stop.prevent="clearValue"
         >
           ×
         </span>
-        <span class="ar-select__arrow">
+        <span class="ar-select__arrow" aria-hidden="true">
           <i :class="dropdownIcon"></i>
         </span>
       </div>
@@ -69,6 +87,7 @@
     
     <div
       v-if="isDropdownVisible"
+      :id="listboxId"
       class="ar-select__dropdown"
       :style="dropdownStyle"
     >
@@ -77,17 +96,25 @@
         class="ar-select__filter"
       >
         <input
+          ref="filterInputRef"
           v-model="filterText"
           class="ar-select__filter-input"
           type="text"
+          :aria-label="filterPlaceholder"
           :placeholder="filterPlaceholder"
           @keydown="handleFilterKeydown"
         />
       </div>
-      
-      <div class="ar-select__options">
+
+      <div
+        class="ar-select__options"
+        role="listbox"
+        :aria-multiselectable="multiple ? 'true' : undefined"
+        :aria-label="ariaLabel || placeholder"
+      >
         <div
-          v-for="option in filteredOptions"
+          v-for="(option, index) in filteredOptions"
+          :id="`${listboxId}-option-${index}`"
           :key="option.value"
           :class="[
             'ar-select__option',
@@ -97,6 +124,9 @@
               'is-focused': isOptionFocused(option)
             }
           ]"
+          role="option"
+          :aria-selected="isOptionSelected(option) ? 'true' : 'false'"
+          :aria-disabled="option.disabled ? 'true' : undefined"
           @click="selectOption(option)"
           @mouseenter="setFocusedOption(option)"
         >
@@ -106,15 +136,17 @@
           <span
             v-if="isOptionSelected(option)"
             class="ar-select__option-check"
+            aria-hidden="true"
           >
             ✓
           </span>
         </div>
       </div>
-      
+
       <div
         v-if="filteredOptions.length === 0"
         class="ar-select__empty"
+        role="status"
       >
         {{ emptyText }}
       </div>
@@ -123,7 +155,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, ref, watch } from 'vue';
+import { computed, ref, watch, onMounted, onUnmounted, nextTick, useId } from 'vue';
 
 interface SelectOption {
   value: string | number;
@@ -144,6 +176,10 @@ interface Props {
   filterPlaceholder?: string;
   width?: string;
   maxHeight?: string;
+  /** 可访问名称；未提供时必须用外部 label 或 ariaLabelledby，否则读屏只有占位符 */
+  ariaLabel?: string;
+  /** 外部标签元素 id（优先于 ariaLabel） */
+  ariaLabelledby?: string;
 }
 
 const props = withDefaults(defineProps<Props>(), {
@@ -160,6 +196,11 @@ const isFocused = ref(false);
 const isDropdownVisible = ref(false);
 const filterText = ref('');
 const focusedOption = ref<SelectOption | null>(null);
+const filterInputRef = ref<HTMLInputElement | null>(null);
+
+/** listbox 与 option 的 id 前缀，供 aria-controls / aria-activedescendant 关联 */
+const listboxId = `ar-select-listbox-${useId()}`;
+const clearAriaLabel = '清空选择';
 
 const selectedValue = computed(() => {
   if (props.multiple) {
@@ -209,9 +250,11 @@ const hasError = computed(() => {
 
 const toggleDropdown = () => {
   if (props.disabled || props.loading) return;
-  isDropdownVisible.value = !isDropdownVisible.value;
   if (isDropdownVisible.value) {
-    isFocused.value = true;
+    isDropdownVisible.value = false;
+    isFocused.value = false;
+  } else {
+    openDropdown();
   }
 };
 
@@ -289,6 +332,85 @@ const handleFilterKeydown = (event: KeyboardEvent) => {
   }
 };
 
+/** 在可选选项中按方向移动焦点（跳过 disabled 项） */
+const moveFocusedOption = (step: number) => {
+  const list = filteredOptions.value;
+  if (list.length === 0) return;
+  const currentIndex = list.findIndex(option => option.value === focusedOption.value?.value);
+  let next = currentIndex < 0 ? (step > 0 ? 0 : list.length - 1) : currentIndex + step;
+  if (next < 0) next = list.length - 1;
+  if (next >= list.length) next = 0;
+  // 最多绕一圈找第一个可选中的项
+  for (let i = 0; i < list.length; i += 1) {
+    const candidate = list[next];
+    if (!candidate.disabled) {
+      focusedOption.value = candidate;
+      return;
+    }
+    next = (next + 1) % list.length;
+  }
+};
+
+/** 触发器键盘交互：Enter/Space 展开或选中，方向键移动，Esc 收起 */
+const handleTriggerKeydown = (event: KeyboardEvent) => {
+  if (props.disabled) return;
+
+  switch (event.key) {
+    case 'Enter':
+    case ' ':
+    case 'Spacebar':
+      event.preventDefault();
+      if (!isDropdownVisible.value) {
+        openDropdown();
+      } else if (focusedOption.value) {
+        selectOption(focusedOption.value);
+      } else {
+        isDropdownVisible.value = false;
+      }
+      break;
+    case 'ArrowDown':
+      event.preventDefault();
+      if (!isDropdownVisible.value) {
+        openDropdown();
+      } else {
+        moveFocusedOption(1);
+      }
+      break;
+    case 'ArrowUp':
+      event.preventDefault();
+      if (!isDropdownVisible.value) {
+        openDropdown();
+      } else {
+        moveFocusedOption(-1);
+      }
+      break;
+    case 'Escape':
+    case 'Esc':
+      event.preventDefault();
+      isDropdownVisible.value = false;
+      isFocused.value = false;
+      break;
+    case 'Tab':
+      isDropdownVisible.value = false;
+      isFocused.value = false;
+      break;
+    default:
+      break;
+  }
+};
+
+/** 展开下拉：同步焦点项到当前值，并在可搜索时聚焦筛选框 */
+const openDropdown = () => {
+  isDropdownVisible.value = true;
+  isFocused.value = true;
+  const list = filteredOptions.value;
+  const current = list.find(option => isOptionSelected(option) && !option.disabled);
+  focusedOption.value = current || list.find(option => !option.disabled) || null;
+  if (props.filterable) {
+    nextTick(() => filterInputRef.value?.focus());
+  }
+};
+
 // Close dropdown when clicking outside
 const handleClickOutside = (event: MouseEvent) => {
   const target = event.target as HTMLElement;
@@ -311,35 +433,45 @@ onUnmounted(() => {
 .ar-select {
   position: relative;
   width: var(--ar-select-width, 100%);
-  font-size: 14px;
+  font-size: var(--ar-font-size-base);
 
   &__trigger {
     display: flex;
     align-items: center;
     justify-content: space-between;
     padding: 8px 12px;
-    border: 1px solid var(--ar-select-border-color, #dcdfe6);
-    border-radius: 4px;
-    background-color: white;
+    border: 1px solid var(--ar-select-border-color);
+    border-radius: var(--ar-border-radius-base);
+    background-color: var(--ar-input-bg);
     cursor: pointer;
-    transition: border-color 0.2s ease;
+    transition: border-color var(--ar-transition-duration) ease;
     min-height: 40px;
 
     &:hover {
-      border-color: var(--ar-select-hover-border-color, #c0c4cc);
+      border-color: var(--ar-select-hover-border-color);
+    }
+
+    /* 键盘聚焦：与全局 :focus-visible 规则一致 */
+    &:focus {
+      outline: none;
+    }
+
+    &:focus-visible {
+      outline: 2px solid var(--ar-color-primary);
+      outline-offset: 2px;
     }
   }
 
   &.is-focused {
     .ar-select__trigger {
-      border-color: var(--ar-select-focus-border-color, #409eff);
-      box-shadow: 0 0 0 2px rgba(64, 158, 255, 0.2);
+      border-color: var(--ar-select-focus-border-color);
+      box-shadow: 0 0 0 2px color-mix(in srgb, var(--ar-color-primary) 20%, transparent);
     }
   }
 
   &.is-disabled {
     .ar-select__trigger {
-      background-color: var(--ar-select-disabled-bg, #f5f7fa);
+      background-color: var(--ar-select-disabled-bg);
       cursor: not-allowed;
       opacity: 0.6;
     }
@@ -347,7 +479,7 @@ onUnmounted(() => {
 
   &.is-error {
     .ar-select__trigger {
-      border-color: var(--ar-select-error-color, #f56c6c);
+      border-color: var(--ar-select-error-color);
     }
   }
 
@@ -361,21 +493,21 @@ onUnmounted(() => {
   }
 
   &__placeholder {
-    color: var(--ar-select-placeholder-color, #c0c4cc);
+    color: var(--ar-select-placeholder-color);
   }
 
   &__single-value {
-    color: var(--ar-select-text-color, #606266);
+    color: var(--ar-select-text-color);
   }
 
   &__tag {
     display: inline-flex;
     align-items: center;
     padding: 2px 6px;
-    background-color: var(--ar-select-tag-bg, #f0f2f5);
-    border-radius: 3px;
-    font-size: 12px;
-    color: var(--ar-select-tag-color, #606266);
+    background-color: var(--ar-select-tag-bg);
+    border-radius: var(--ar-border-radius-small);
+    font-size: var(--ar-font-size-extra-small);
+    color: var(--ar-select-tag-color);
     max-width: 120px;
     overflow: hidden;
     text-overflow: ellipsis;
@@ -384,11 +516,11 @@ onUnmounted(() => {
     &-close {
       margin-left: 4px;
       cursor: pointer;
-      font-size: 14px;
+      font-size: var(--ar-font-size-base);
       line-height: 1;
 
       &:hover {
-        color: var(--ar-select-tag-close-hover-color, #f56c6c);
+        color: var(--ar-select-tag-close-hover-color);
       }
     }
   }
@@ -407,12 +539,12 @@ onUnmounted(() => {
     width: 16px;
     height: 16px;
     cursor: pointer;
-    color: var(--ar-select-clear-color, #c0c4cc);
-    font-size: 16px;
+    color: var(--ar-select-clear-color);
+    font-size: var(--ar-font-size-medium);
     line-height: 1;
 
     &:hover {
-      color: var(--ar-select-clear-hover-color, #909399);
+      color: var(--ar-select-clear-hover-color);
     }
   }
 
@@ -422,9 +554,9 @@ onUnmounted(() => {
     justify-content: center;
     width: 16px;
     height: 16px;
-    color: var(--ar-select-arrow-color, #c0c4cc);
-    transition: transform 0.2s ease;
-    font-size: 12px;
+    color: var(--ar-select-arrow-color);
+    transition: transform var(--ar-transition-duration) ease;
+    font-size: var(--ar-font-size-extra-small);
   }
 
   &__loading {
@@ -442,29 +574,37 @@ onUnmounted(() => {
     left: 0;
     right: 0;
     margin-top: 4px;
-    background-color: white;
-    border: 1px solid var(--ar-select-dropdown-border, #e4e7ed);
-    border-radius: 4px;
-    box-shadow: 0 2px 12px 0 rgba(0, 0, 0, 0.1);
-    z-index: 1000;
+    background-color: var(--ar-input-bg);
+    border: 1px solid var(--ar-select-dropdown-border);
+    border-radius: var(--ar-border-radius-base);
+    box-shadow: var(--ar-box-shadow-light);
+    z-index: var(--ar-index-top);
     overflow: hidden;
   }
 
   &__filter {
     padding: 8px;
-    border-bottom: 1px solid var(--ar-select-filter-border, #e4e7ed);
+    border-bottom: 1px solid var(--ar-select-filter-border);
   }
 
   &__filter-input {
     width: 100%;
     padding: 6px 8px;
-    border: 1px solid var(--ar-select-filter-input-border, #dcdfe6);
-    border-radius: 3px;
-    font-size: 14px;
-    outline: none;
+    border: 1px solid var(--ar-select-filter-input-border);
+    border-radius: var(--ar-border-radius-small);
+    font-size: var(--ar-font-size-base);
 
     &:focus {
-      border-color: var(--ar-select-filter-input-focus-border, #409eff);
+      border-color: var(--ar-select-filter-input-focus-border);
+    }
+
+    &:focus-visible {
+      outline: 2px solid var(--ar-color-primary);
+      outline-offset: 2px;
+    }
+
+    &:focus:not(:focus-visible) {
+      outline: none;
     }
   }
 
@@ -479,16 +619,16 @@ onUnmounted(() => {
     justify-content: space-between;
     padding: 8px 12px;
     cursor: pointer;
-    transition: background-color 0.2s ease;
+    transition: background-color var(--ar-transition-duration) ease;
 
     &:hover {
-      background-color: var(--ar-select-option-hover-bg, #f5f7fa);
+      background-color: var(--ar-select-option-hover-bg);
     }
 
     &.is-selected {
-      color: var(--ar-select-option-selected-color, #409eff);
+      color: var(--ar-select-option-selected-color);
       font-weight: 600;
-      background-color: var(--ar-select-option-selected-bg, #f0f9ff);
+      background-color: var(--ar-select-option-selected-bg);
     }
 
     &.is-disabled {
@@ -497,7 +637,7 @@ onUnmounted(() => {
     }
 
     &.is-focused {
-      background-color: var(--ar-select-option-focus-bg, #f5f7fa);
+      background-color: var(--ar-select-option-focus-bg);
     }
 
     &-label {
@@ -516,8 +656,8 @@ onUnmounted(() => {
   &__empty {
     padding: 20px;
     text-align: center;
-    color: var(--ar-select-empty-color, #909399);
-    font-size: 13px;
+    color: var(--ar-select-empty-color);
+    font-size: var(--ar-font-size-small);
   }
 
   @keyframes ar-select-loading {

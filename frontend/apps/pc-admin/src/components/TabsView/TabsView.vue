@@ -237,13 +237,13 @@ function handleContextAction({ key }: Record<string, any>) {
 }
 
 .tab-dirty-dot {
-  color: var(--warning-500, #f59e0b);
+  color: var(--warning-500);
   font-size: 10px;
 }
 
 .tab-loading {
   font-size: 12px;
-  color: var(--brand-500, #2f6bff);
+  color: var(--brand-500);
   animation: spin 1s linear infinite;
 }
 
@@ -271,7 +271,7 @@ function handleContextAction({ key }: Record<string, any>) {
 }
 
 .tab-close:hover {
-  color: var(--danger-500, #e5484d);
+  color: var(--danger-500);
   background: color-mix(in srgb, var(--danger-500) 12%, transparent);
 }
 

@@ -124,7 +124,8 @@ const goBack = () => {
 <style lang="scss" scoped>
 .category-detail-page {
   min-height: 100vh;
-  background: var(--surface-sunken, #f5f7fb);
+  min-height: 100dvh;
+  background: var(--surface-sunken);
 }
 
 .product-list {

@@ -333,7 +333,7 @@ onMounted(async () => {
         </a-card>
 
         <a-card size="small" title="我的协议" style="margin-top: 12px">
-          <a-table :data-source="links" :pagination="false" size="small" row-key="id">
+          <a-table :data-source="links" :pagination="false" size="small" row-key="id" :scroll="{ x: 'max-content' }">
             <a-table-column title="对方租户" data-index="partnerTenantId" />
             <a-table-column title="状态" data-index="status" />
             <a-table-column title="同意方" key="agree">
@@ -413,7 +413,7 @@ onMounted(async () => {
         </a-card>
         <a-card size="small" title="本方报告" style="margin-top: 12px">
           <a-button size="small" @click="loadCertificates">刷新</a-button>
-          <a-table :data-source="certificates" :pagination="false" size="small" row-key="id" style="margin-top: 8px">
+          <a-table :data-source="certificates" :pagination="false" size="small" row-key="id" style="margin-top: 8px" :scroll="{ x: 'max-content' }">
             <a-table-column title="商品" data-index="productId" />
             <a-table-column title="标题" data-index="title" />
             <a-table-column title="签发方" data-index="issuer" />
@@ -434,7 +434,7 @@ onMounted(async () => {
             <a-button size="small" type="primary" @click="saveTerritory">保存</a-button>
             <a-button size="small" style="margin-left: 8px" @click="loadRouting">刷新</a-button>
           </a-form>
-          <a-table :data-source="territories" :pagination="false" size="small" row-key="id" style="margin-top: 8px">
+          <a-table :data-source="territories" :pagination="false" size="small" row-key="id" style="margin-top: 8px" :scroll="{ x: 'max-content' }">
             <a-table-column title="编码" data-index="code" />
             <a-table-column title="名称" data-index="name" />
             <a-table-column title="覆盖" data-index="regionNames" />
@@ -449,7 +449,7 @@ onMounted(async () => {
             <a-form-item label="价格政策"><a-input v-model:value="authForm.pricePolicy" style="width: 180px" /></a-form-item>
             <a-button size="small" type="primary" @click="saveAuthorization">授权</a-button>
           </a-form>
-          <a-table :data-source="authorizations" :pagination="false" size="small" row-key="id" style="margin-top: 8px">
+          <a-table :data-source="authorizations" :pagination="false" size="small" row-key="id" style="margin-top: 8px" :scroll="{ x: 'max-content' }">
             <a-table-column title="经销商" data-index="dealerTenantId" />
             <a-table-column title="商品" data-index="productId" />
             <a-table-column title="区域" data-index="territoryCode" />
@@ -473,7 +473,7 @@ onMounted(async () => {
         </a-card>
 
         <a-card size="small" title="发给我的路由单" style="margin-top: 12px">
-          <a-table :data-source="incoming" :pagination="false" size="small" row-key="id">
+          <a-table :data-source="incoming" :pagination="false" size="small" row-key="id" :scroll="{ x: 'max-content' }">
             <a-table-column title="来源租户" data-index="sourceTenantId" />
             <a-table-column title="商品" data-index="productId" />
             <a-table-column title="客户" data-index="customerName" />
@@ -493,7 +493,7 @@ onMounted(async () => {
         </a-card>
 
         <a-card size="small" title="我发起的路由单" style="margin-top: 12px">
-          <a-table :data-source="outgoing" :pagination="false" size="small" row-key="id">
+          <a-table :data-source="outgoing" :pagination="false" size="small" row-key="id" :scroll="{ x: 'max-content' }">
             <a-table-column title="经销商" data-index="dealerTenantId" />
             <a-table-column title="商品" data-index="productId" />
             <a-table-column title="区域" data-index="territoryCode" />
@@ -517,7 +517,7 @@ onMounted(async () => {
           </a-form>
         </a-card>
         <a-card size="small" title="上报与核查记录" style="margin-top: 12px">
-          <a-table :data-source="alerts" :pagination="false" size="small" row-key="id">
+          <a-table :data-source="alerts" :pagination="false" size="small" row-key="id" :scroll="{ x: 'max-content' }">
             <a-table-column title="上报方" data-index="reporterTenantId" />
             <a-table-column title="上报对象" data-index="targetTenantId" />
             <a-table-column title="被疑销售方" data-index="sellerTenantId" />
@@ -544,7 +544,7 @@ onMounted(async () => {
 <style scoped>
 .collab-page {
   padding: 12px;
-  background: #fff;
+  background: var(--surface);
   border-radius: 6px;
 }
 
@@ -574,7 +574,7 @@ onMounted(async () => {
 
 .channel-meta {
   font-size: 11px;
-  color: #94a3b8;
+  color: var(--text-4);
   margin-bottom: 2px;
 }
 

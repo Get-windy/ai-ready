@@ -6,11 +6,15 @@
         · 定位：商城前台顾客加购集合的**后台查看/清理页**（只读列表 + 行级删除/批量删除）
         · 对标：ql361 无独立购物车页（购物车开发文档「对标来源」），本页按本系统实现 + 业界标准
         · 骨架（路线 A）：CategoryListLayout + BillDetailTable（表头序号齿轮列配置：个人/全局）+ PageConfigPanel
-        · 后端（`MallCartController @RequestMapping("/api/v1/mall/cart")`；request baseURL 为 `/api`，故前端路径 `/v1/mall/cart`）：
+        · 后端（管理端独立路径 `MallCartAdminController @RequestMapping("/api/erp/mall/cart")`，权限码 `trade:cart`；
+          request baseURL 为 `/api`，故前端路径 `/erp/mall/cart`）：
           - `GET /page`      分页 + 会员关键字 memberKeyword + 商品关键字 productKeyword（真实分页 SQL，返回 {records,total}）
-          - `DELETE /batch`  body 裸数组 `[1,2,3]`
-          - `DELETE /{id}`   单条删除；`GET /` 裸数组（未分页）
-          - ⚠️ `DELETE /`（清空）**不可用于管理端**：它按调用者本人清空（见模板内注释与审计报告 P1-8）
+          - `DELETE /batch`  body 裸数组 `[1,2,3]`（只删当前租户的行，返回实际删除条数）
+          - `DELETE /{id}`   单条删除（按租户，可删任意会员的项；不存在 404，跨租户 403）
+          - ⚠️ **不要**用 `/v1/mall/cart/**`：那是 C 端（买家本人）端点，`/api/v1/mall/**` 被
+            PrincipalDomainInterceptor 判为商城域，员工账号访问一律 403「当前登录身份不是商城用户」
+            （本页曾整页 403）；且 C 端删除按 `customer_id = 当前买家` 校验，员工账号删不掉他人购物车项。
+          - ⚠️ C 端 `DELETE /v1/mall/cart`（清空）**不可用于管理端**：它按调用者本人清空（见模板内注释与审计报告 P1-8）
         · 分页/查询口径：**服务端分页**（mallCartApi.page），StandardPagination 的 total 用后端 total
       -->
       <CategoryListLayout
@@ -45,7 +49,7 @@
         <template #toolbar-right>
           <a-space :size="8">
             <a-tooltip title="页面配置" placement="bottom" :mouse-enter-delay="0.4">
-              <a-button size="small" @click="showPageConfig = true">
+              <a-button aria-label="设置" size="small" @click="showPageConfig = true">
                 <SettingOutlined />
               </a-button>
             </a-tooltip>
@@ -212,7 +216,7 @@ const selectedRowKeys = computed<number[]>(() =>
 )
 const pagination = reactive({ current: 1, pageSize: 20, total: 0 })
 
-/** 服务端查询参数（与后端 GET /v1/mall/cart/page 对齐） */
+/** 服务端查询参数（与后端 GET /erp/mall/cart/page 对齐） */
 const searchForm = reactive<{
   productKeyword?: string
   memberKeyword?: string
@@ -282,7 +286,7 @@ function fmtTime(val?: string | null): string {
 const totalItems = computed(() =>
   tableData.value.reduce((sum: number, row: any) => sum + Number(row.quantity || 0), 0))
 
-// ═══ 数据加载（服务端分页：GET /v1/mall/cart/page） ═══
+// ═══ 数据加载（服务端分页：GET /erp/mall/cart/page） ═══
 async function fetchData() {
   loading.value = true
   try {
@@ -365,7 +369,7 @@ function handleBatchDelete() {
     okType: 'danger',
     onOk: async () => {
       try {
-        // 后端批量删除端点：DELETE /api/v1/mall/cart/batch，body 为裸数组 [1,2,3]
+        // 后端管理端批量删除端点：DELETE /erp/mall/cart/batch，body 为裸数组 [1,2,3]
         await mallCartApi.batchRemove(ids)
         message.success(`已删除 ${ids.length} 条`)
         fetchData()
@@ -470,11 +474,11 @@ onBeforeUnmount(() => window.removeEventListener('keydown', handleF8Key))
 </script>
 
 <style scoped>
-.search-area { padding: 8px 16px; background: var(--surface, #fff); border-bottom: 1px solid var(--border-subtle, #eef2f7); flex-shrink: 0; }
+.search-area { padding: 8px 16px; background: var(--surface); border-bottom: 1px solid var(--border-subtle); flex-shrink: 0; }
 .search-row { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
 .search-item { display: flex; align-items: center; gap: 6px; }
-.search-label { font-size: 13px; color: var(--text-2, #475569); white-space: nowrap; }
-.toolbar-tip { font-size: 12px; color: var(--text-3, #64748b); }
+.search-label { font-size: 13px; color: var(--text-2); white-space: nowrap; }
+.toolbar-tip { font-size: 12px; color: var(--text-3); }
 /* ⚠️ 必须是 flex 纵向容器：BillDetailTable 根元素为 flex:1，父级非 flex 时表格高度会塌陷为 0 */
 .table-area { flex: 1; min-height: 0; overflow: hidden; display: flex; flex-direction: column; }
 .cell-strong { font-size: 13px; }

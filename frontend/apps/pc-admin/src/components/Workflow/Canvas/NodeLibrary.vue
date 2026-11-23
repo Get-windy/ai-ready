@@ -303,8 +303,8 @@ function handleDragEnd() {
   display: flex;
   flex-direction: column;
   height: 100%;
-  background: var(--surface, #fff);
-  border-right: 1px solid var(--border-subtle, #eef2f7);
+  background: var(--surface);
+  border-right: 1px solid var(--border-subtle);
 }
 
 .node-library-header {
@@ -312,7 +312,7 @@ function handleDragEnd() {
   align-items: center;
   justify-content: space-between;
   padding: 12px 16px;
-  border-bottom: 1px solid var(--border-subtle, #eef2f7);
+  border-bottom: 1px solid var(--border-subtle);
 
   h3 {
     margin: 0;
@@ -346,15 +346,15 @@ function handleDragEnd() {
   align-items: center;
   padding: 10px 12px;
   margin: 4px 12px;
-  border: 1px solid var(--border-subtle, #eef2f7);
+  border: 1px solid var(--border-subtle);
   border-radius: 4px;
-  background: var(--surface-sunken, #f5f7fb);
+  background: var(--surface-sunken);
   cursor: grab;
   transition: all 0.2s;
 
   &:hover {
-    border-color: var(--brand-500, #2f6bff);
-    background: var(--brand-50, #eef3ff);
+    border-color: var(--brand-500);
+    background: var(--brand-50);
     box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
   }
 
@@ -371,8 +371,8 @@ function handleDragEnd() {
   height: 36px;
   margin-right: 12px;
   font-size: 20px;
-  background: var(--surface, #fff);
-  border: 1px solid var(--border-default, #e2e8f0);
+  background: var(--surface);
+  border: 1px solid var(--border-default);
   border-radius: 4px;
 }
 
@@ -398,6 +398,6 @@ function handleDragEnd() {
 
 .node-library-footer {
   padding: 12px 16px;
-  border-top: 1px solid var(--border-subtle, #eef2f7);
+  border-top: 1px solid var(--border-subtle);
 }
 </style>

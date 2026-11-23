@@ -321,7 +321,7 @@ const handleDisconnect = async () => {
         <div
           v-if="localStatus?.lastError"
           class="settings-hint"
-          style="color: #cf1322"
+          style="color: var(--danger-600)"
         >
           {{ localStatus.lastError }}
         </div>
@@ -415,7 +415,7 @@ const handleDisconnect = async () => {
     h1 {
       font-size: 24px;
       font-weight: 600;
-      color: #333;
+      color: var(--text-1);
     }
   }
 }
@@ -438,18 +438,18 @@ const handleDisconnect = async () => {
     font-size: 14px;
     
     &.connected {
-      background: #e6f7ff;
-      color: #1988fa;
+      background: var(--brand-50);
+      color: var(--brand-500);
     }
     
     &.connecting {
-      background: #fff1e6;
-      color: #ff976a;
+      background: var(--warning-50);
+      color: var(--warning-500);
     }
     
     &.disconnected {
-      background: #ffe6e6;
-      color: #f44;
+      background: var(--danger-50);
+      color: var(--danger-500);
     }
   }
 }
@@ -468,7 +468,7 @@ const handleDisconnect = async () => {
   
   .label {
     font-size: 14px;
-    color: #333;
+    color: var(--text-1);
   }
   
   input[type="checkbox"] {
@@ -491,12 +491,12 @@ const handleDisconnect = async () => {
 
     .label {
       font-size: 14px;
-      color: #969799;
+      color: var(--text-3);
     }
 
     .value {
       font-size: 14px;
-      color: #333;
+      color: var(--text-1);
       font-weight: 500;
     }
   }
@@ -522,7 +522,7 @@ const handleDisconnect = async () => {
     left: 0;
     right: 0;
     bottom: 0;
-    background-color: #dcdfe6;
+    background-color: var(--border-default);
     border-radius: 24px;
     transition: 0.3s;
 
@@ -540,7 +540,7 @@ const handleDisconnect = async () => {
   }
 
   input:checked + .toggle-slider {
-    background-color: #07c160;
+    background-color: var(--success-500);
   }
 
   input:checked + .toggle-slider::before {
@@ -550,12 +550,12 @@ const handleDisconnect = async () => {
 
 .value-hint {
   font-size: 13px;
-  color: #969799;
+  color: var(--text-3);
 }
 
 .settings-hint {
   font-size: 12px;
-  color: #c0c4cc;
+  color: var(--text-4);
   margin: 4px 0 0;
   line-height: 1.5;
 }

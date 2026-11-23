@@ -103,13 +103,14 @@ reload()
 <style scoped lang="scss">
 .page {
   min-height: 100vh;
-  background: var(--surface-sunken, #f5f7fb);
+  min-height: 100dvh;
+  background: var(--surface-sunken);
   padding-bottom: 20px;
 }
 
 .read-all {
   font-size: 14px;
-  color: var(--brand-500, #2f6bff);
+  color: var(--brand-500);
 }
 
 :deep(.unread) {

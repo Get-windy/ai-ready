@@ -27,7 +27,7 @@
         <template #toolbar-right>
           <a-space :size="8">
             <a-tooltip title="页面配置">
-              <a-button size="small" @click="showPageConfig = true">
+              <a-button aria-label="设置" size="small" @click="showPageConfig = true">
                 <SettingOutlined />
               </a-button>
             </a-tooltip>

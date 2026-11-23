@@ -37,10 +37,10 @@
           >
             <template #actionCell="{ index, empty }">
               <a-space :size="2">
-                <a-button type="link" size="small" class="action-btn" :disabled="isLocked" @click="handleAddRow()">
+                <a-button aria-label="新增" type="link" size="small" class="action-btn" :disabled="isLocked" @click="handleAddRow()">
                   <PlusCircleOutlined />
                 </a-button>
-                <a-button v-if="!empty" type="link" size="small" class="action-btn danger" :disabled="isLocked" @click="handleRemoveRow(index)">
+                <a-button aria-label="移除" v-if="!empty" type="link" size="small" class="action-btn danger" :disabled="isLocked" @click="handleRemoveRow(index)">
                   <MinusCircleOutlined />
                 </a-button>
               </a-space>
@@ -95,7 +95,7 @@
         <a-tabs v-model:active-key="configModalTab" size="small">
           <a-tab-pane key="pageConfig" tab="页面配置">
             <p class="config-hint">勾选后自动保存，该设置对所有操作员生效</p>
-            <a-table :columns="pageConfigTableColumns" :data-source="pageConfigFields" :pagination="false" size="small" row-key="key">
+            <a-table :columns="pageConfigTableColumns" :data-source="pageConfigFields" :pagination="false" size="small" row-key="key" :scroll="{ x: 'max-content' }">
               <template #bodyCell="{ column, record }">
                 <template v-if="column.key === 'displayName'">
                   <a-input v-model:value="record.displayName" size="small" @blur="saveFormConfig" />
@@ -141,7 +141,7 @@ import { useRouter, useRoute } from 'vue-router'
 import { message, Modal } from 'ant-design-vue'
 import dayjs from 'dayjs'
 import {
-  PrinterOutlined, ExportOutlined, SettingOutlined,
+  ExportOutlined, SettingOutlined,
   PlusCircleOutlined, MinusCircleOutlined,
 } from '@ant-design/icons-vue'
 import ErrorBoundary from '@/components/ErrorBoundary/ErrorBoundary.vue'
@@ -393,16 +393,15 @@ const configModalTab = ref('pageConfig')
 const headerConfig = computed<BillHeaderConfig>(() => ({
   title: '其他收入单',
   orderNo: formData.docNo || '待生成',
+  // 其他收入单暂无后端打印装配器/模板：不放置「点了只弹提示」的假打印入口
   actions: [
-    { key: 'print', label: '打印(F8)', icon: PrinterOutlined },
     { key: 'export', label: '导出', icon: ExportOutlined },
     { key: 'config', label: '配置', icon: SettingOutlined },
   ],
 }))
 
 function handleHeaderAction(key: string) {
-  if (key === 'print') handlePrint()
-  else if (key === 'export') handleExport()
+  if (key === 'export') handleExport()
   else if (key === 'config') showFormConfig.value = true
 }
 
@@ -639,9 +638,6 @@ function afterSave() {
 }
 
 // ═══ 表头操作 ═══
-function handlePrint() {
-  message.info('打印(F8)待对接打印模板')
-}
 async function handleExport() {
   try {
     const res = await request.get('/erp/finance/other-income-doc/export', {
@@ -736,15 +732,15 @@ onMounted(async () => {
 <style scoped>
 /* 明细「收入编号」= 收入科目：整格可点，点击弹「会计科目选择」 */
 .subject-cell { display: block; width: 100%; min-height: 22px; line-height: 22px; cursor: pointer; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.subject-cell .subject-cell-code { color: var(--text-3, #64748b); margin-right: 6px; font-family: monospace; }
-.subject-cell.is-empty { color: var(--text-4, #94a3b8); }
+.subject-cell .subject-cell-code { color: var(--text-3); margin-right: 6px; font-family: monospace; }
+.subject-cell.is-empty { color: var(--text-4); }
 /* 非草稿（已记账）：科目单元格不可点，去掉可点击的手型光标 */
 .subject-cell.is-locked { cursor: default; }
-.config-hint { color: var(--text-3, #64748b); font-size: 13px; margin-bottom: 8px; }
+.config-hint { color: var(--text-3); font-size: 13px; margin-bottom: 8px; }
 .remark-section { display: flex; flex-direction: column; gap: 6px; padding: 6px 0; }
 .remark-row { display: flex; align-items: center; gap: 8px; }
-.remark-label { font-size: 13px; color: var(--text-2, #475569); white-space: nowrap; flex-shrink: 0; }
+.remark-label { font-size: 13px; color: var(--text-2); white-space: nowrap; flex-shrink: 0; }
 .remark-input { flex: 1; max-width: 420px; }
 .doc-info-row { display: flex; flex-wrap: wrap; gap: 12px; padding: 8px 0; }
-.doc-info-item { font-size: 13px; color: var(--text-2, #475569); display: inline-flex; align-items: center; gap: 4px; }
+.doc-info-item { font-size: 13px; color: var(--text-2); display: inline-flex; align-items: center; gap: 4px; }
 </style>

@@ -38,7 +38,7 @@
             >
               <ReloadOutlined /> 刷新
             </a-button>
-            <a-button
+            <a-button aria-label="设置"
               size="small"
               title="页面配置"
               @click="showPageConfig = true"
@@ -737,14 +737,14 @@ onMounted(() => {
 </script>
 
 <style scoped>
-.search-area { padding: 8px 16px; background: var(--surface, #fff); border-bottom: 1px solid var(--border-subtle, #eef2f7); flex-shrink: 0; }
+.search-area { padding: 8px 16px; background: var(--surface); border-bottom: 1px solid var(--border-subtle); flex-shrink: 0; }
 .search-row { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
-.search-label { font-size: 13px; color: var(--text-2, #475569); }
+.search-label { font-size: 13px; color: var(--text-2); }
 /* ⚠️ 必须是 flex 纵向容器：BillDetailTable 根元素为 flex:1，父级非 flex 时表格高度会塌陷为 0 */
 .table-area { flex: 1; min-height: 0; overflow: hidden; display: flex; flex-direction: column; }
 /* 提示条不参与表格高度分配（否则会挤压表格可视区） */
 .table-tip { flex-shrink: 0; margin-bottom: 8px; }
 .btn-add { background: #fa8c16; border-color: #fa8c16; }
-.text-danger { color: var(--danger-500, #e5484d); }
+.text-danger { color: var(--danger-500); }
 .log-footer { display: flex; justify-content: flex-end; padding-top: 12px; }
 </style>

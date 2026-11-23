@@ -544,36 +544,36 @@ onMounted(fetchData)
 }
 .search-label {
   font-size: 13px;
-  color: var(--text-2, #475569);
+  color: var(--text-2);
   white-space: nowrap;
 }
 .btn-search {
   margin-left: 4px;
 }
 .btn-add {
-  background: #ff6b35 !important;
+  background: var(--accent-orange) !important;
   border-color: #ff6b35 !important;
   color: #fff !important;
 }
 .btn-add:hover {
-  background: #e55a2b !important;
+  background: var(--accent-orange-600) !important;
   border-color: #e55a2b !important;
 }
 .latest-result {
   font-size: 13px;
-  color: var(--text-1, #0f172a);
+  color: var(--text-1);
 }
 .latest-result b {
-  color: #ff6b35;
+  color: var(--accent-orange);
 }
 .latest-empty {
   font-size: 13px;
-  color: var(--text-3, #64748b);
+  color: var(--text-3);
 }
 .form-tip {
   margin: 0 0 4px 24px;
   font-size: 12px;
-  color: var(--text-3, #64748b);
+  color: var(--text-3);
   line-height: 1.6;
 }
 </style>

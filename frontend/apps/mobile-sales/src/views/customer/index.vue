@@ -221,13 +221,14 @@ onActivated(() => {
 <style scoped lang="scss">
 .page {
   min-height: 100vh;
-  background: var(--surface-sunken, #f5f7fb);
+  min-height: 100dvh;
+  background: var(--surface-sunken);
   padding-bottom: 16px;
 }
 
 .nav-action {
   font-size: 14px;
-  color: var(--brand-500, #2f6bff);
+  color: var(--brand-500);
 }
 
 .area-filter {
@@ -235,11 +236,11 @@ onActivated(() => {
   align-items: center;
   gap: 6px;
   padding: 8px 12px;
-  background: #fff;
+  background: var(--surface);
 
   :deep(.van-field) {
     padding: 4px 6px;
-    background: var(--surface-sunken, #f5f7fb);
+    background: var(--surface-sunken);
     border-radius: 6px;
   }
 }
@@ -252,7 +253,7 @@ onActivated(() => {
 }
 
 .card {
-  background: #fff;
+  background: var(--surface);
   border-radius: 12px;
   padding: 14px;
   box-shadow: 0 2px 10px rgba(15, 23, 42, 0.04);
@@ -269,7 +270,7 @@ onActivated(() => {
     min-width: 0;
     font-size: 16px;
     font-weight: 600;
-    color: var(--text-1, #0f172a);
+    color: var(--text-1);
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
@@ -287,7 +288,7 @@ onActivated(() => {
     gap: 4px;
     margin: 8px 0 0;
     font-size: 13px;
-    color: var(--text-2, #475569);
+    color: var(--text-2);
     word-break: break-all;
   }
 
@@ -298,7 +299,7 @@ onActivated(() => {
     gap: 8px;
     margin-top: 10px;
     font-size: 12px;
-    color: var(--text-2, #475569);
+    color: var(--text-2);
 
     .trade {
       flex: 1;
@@ -314,7 +315,7 @@ onActivated(() => {
     }
 
     .debt.owe {
-      color: #ee0a24;
+      color: var(--danger-500);
     }
   }
 }

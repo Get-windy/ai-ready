@@ -1,11 +1,11 @@
 package cn.aiedge.erp.printing.controller.v2;
 
 import cn.aiedge.base.utils.SecurityUtils;
-import cn.aiedge.common.exception.BusinessException;
 import cn.aiedge.common.result.ApiResponse;
 import cn.aiedge.erp.printing.dto.v2.ScreenshotCreateRequest;
 import cn.aiedge.erp.printing.dto.v2.ScreenshotVO;
 import cn.aiedge.erp.printing.service.ScreenshotService;
+import cn.aiedge.erp.printing.support.PrintTenantSupport;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -24,13 +24,9 @@ public class ScreenshotController {
 
     private final ScreenshotService screenshotService;
 
-    /** 截图任务必须落在登录账号所属租户；解析不到就拒绝。 */
+    /** 截图任务必须落在当前租户上下文（含平台超管 act-as）；请求头不参与。 */
     private Long currentTenantId() {
-        Long tenantId = SecurityUtils.getCurrentTenantId();
-        if (tenantId == null) {
-            throw BusinessException.unauthorized("无法确定当前租户，请重新登录");
-        }
-        return tenantId;
+        return PrintTenantSupport.currentTenantId();
     }
 
     @Operation(summary = "创建截图任务")

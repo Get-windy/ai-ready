@@ -315,11 +315,11 @@ function handleClose() {
 .card-title {
   font-size: 13px;
   font-weight: 600;
-  color: #262626;
+  color: var(--text-1);
   margin: 4px 0 12px;
   padding-bottom: 8px;
-  border-bottom: 1px solid var(--border-subtle, #eef2f7);
+  border-bottom: 1px solid var(--border-subtle);
 }
-.ro-label { color: var(--text-3, #64748b); font-size: 13px; }
+.ro-label { color: var(--text-3); font-size: 13px; }
 .ro-val { color: #262626; font-size: 13px; font-weight: 500; }
 </style>

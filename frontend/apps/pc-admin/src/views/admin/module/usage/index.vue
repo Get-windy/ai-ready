@@ -26,7 +26,7 @@
             >
               <ReloadOutlined /> 刷新
             </a-button>
-            <a-button
+            <a-button aria-label="设置"
               size="small"
               title="页面配置"
               @click="showPageConfig = true"
@@ -221,7 +221,7 @@ const windowTip = computed(() =>
   windowStart.value ? `${windowDays.value} 天窗口（${windowStart.value} ~ 今天）` : '')
 
 const statCards = computed(() => [
-  { key: 'totalModules', title: '总模块数', value: Number(summary.value.totalModules ?? 0), suffix: '', icon: AppstoreOutlined, color: '#1890ff' },
+  { key: 'totalModules', title: '总模块数', value: Number(summary.value.totalModules ?? 0), suffix: '', icon: AppstoreOutlined, color: 'var(--brand-500)' },
   { key: 'enabledModules', title: '启用模块', value: Number(summary.value.enabledModules ?? 0), suffix: '', icon: CheckCircleOutlined, color: '#52c41a' },
   { key: 'grantedTenants', title: '已授权租户', value: Number(summary.value.grantedTenants ?? 0), suffix: '个', icon: TeamOutlined, color: '#722ed1' },
   { key: 'avgUsageRate', title: '平均使用率', value: Number(summary.value.avgUsageRate ?? 0), suffix: '%', icon: DashboardOutlined, color: '#faad14' },
@@ -313,12 +313,12 @@ onMounted(fetchData)
 </script>
 
 <style scoped>
-.search-area { padding: 8px 16px; background: var(--surface, #fff); border-bottom: 1px solid var(--border-subtle, #eef2f7); flex-shrink: 0; }
+.search-area { padding: 8px 16px; background: var(--surface); border-bottom: 1px solid var(--border-subtle); flex-shrink: 0; }
 .search-row { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
-.search-label { font-size: 13px; color: var(--text-2, #475569); }
+.search-label { font-size: 13px; color: var(--text-2); }
 .window-tip { font-size: 13px; color: #888; }
-.stat-cards { padding: 12px 16px 0; background: var(--surface, #fff); flex-shrink: 0; }
+.stat-cards { padding: 12px 16px 0; background: var(--surface); flex-shrink: 0; }
 .table-area { flex: 1; min-height: 0; overflow: hidden; display: flex; flex-direction: column; padding-top: 12px; }
-.cell-link { color: var(--brand-500, #2f6bff); cursor: pointer; }
+.cell-link { color: var(--brand-500); cursor: pointer; }
 .cell-link:hover { text-decoration: underline; }
 </style>

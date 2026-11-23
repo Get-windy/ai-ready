@@ -29,7 +29,7 @@
       >
         <!-- 分类树标题栏操作（作用于当前选中节点） -->
         <template #category-header-actions>
-          <a-button
+          <a-button aria-label="编辑"
             type="link"
             size="small"
             title="修改"
@@ -37,7 +37,7 @@
           >
             <EditOutlined />
           </a-button>
-          <a-button
+          <a-button aria-label="删除"
             type="link"
             size="small"
             title="删除"
@@ -79,7 +79,7 @@
           #toolbar-right
         >
           <a-space :size="8">
-            <a-button
+            <a-button aria-label="设置"
               size="small"
               title="配置"
               @click="showPageConfig = true"
@@ -1111,14 +1111,14 @@ onUnmounted(() => {
 }
 .search-label {
   font-size: 13px;
-  color: var(--text-2, #475569);
+  color: var(--text-2);
   white-space: nowrap;
 }
 .btn-search {
   margin-left: 4px;
 }
 .cell-link {
-  color: var(--brand-500, #2f6bff);
+  color: var(--brand-500);
   cursor: pointer;
 }
 .cell-link:hover {
@@ -1137,7 +1137,7 @@ onUnmounted(() => {
   align-items: center;
   gap: 8px;
   padding: 6px 0;
-  border-bottom: 1px solid var(--border-subtle, #eef2f7);
+  border-bottom: 1px solid var(--border-subtle);
 }
 .attach-name {
   flex: 1;
@@ -1146,17 +1146,17 @@ onUnmounted(() => {
   white-space: nowrap;
 }
 .attach-size {
-  color: var(--text-3, #64748b);
+  color: var(--text-3);
   font-size: 12px;
 }
 
 /* 橙色新增按钮（资料模块统一） */
 .btn-add {
-  background: #ff6b35 !important;
+  background: var(--accent-orange) !important;
   border-color: #ff6b35 !important;
 }
 .btn-add:hover {
-  background: #e55a2b !important;
+  background: var(--accent-orange-600) !important;
   border-color: #e55a2b !important;
 }
 

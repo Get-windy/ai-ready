@@ -89,7 +89,7 @@ defineExpose({ centerActive })
 
 <style lang="scss" scoped>
 .top-tabs {
-  background: var(--surface, #fff);
+  background: var(--surface);
   border-bottom: 1px solid #f2f3f5;
 
   &.is-sticky {
@@ -114,14 +114,14 @@ defineExpose({ centerActive })
 .top-tabs__item {
   flex: 0 0 auto;
   font-size: 15px;
-  color: #646566;
+  color: var(--text-2);
   padding: 4px 2px;
   border-bottom: 2px solid transparent;
   transition: color 0.15s ease;
 
   &.is-active {
-    color: var(--mall-primary, var(--brand-500, #2f6bff));
-    border-bottom-color: var(--mall-primary, var(--brand-500, #2f6bff));
+    color: var(--mall-primary, var(--brand-500));
+    border-bottom-color: var(--mall-primary, var(--brand-500));
     font-weight: 600;
     font-size: 16px;
   }

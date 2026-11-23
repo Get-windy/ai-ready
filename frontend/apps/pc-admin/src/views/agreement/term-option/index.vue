@@ -514,13 +514,13 @@ onMounted(fetchData)
 </script>
 
 <style scoped>
-.search-area { padding: 8px 16px; background: var(--surface, #fff); border-bottom: 1px solid var(--border-subtle, #eef2f7); flex-shrink: 0; }
+.search-area { padding: 8px 16px; background: var(--surface); border-bottom: 1px solid var(--border-subtle); flex-shrink: 0; }
 .search-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 12px; align-items: center; }
 .search-field-item { display: flex; min-width: 0; }
 .search-field-item :deep(.ant-input-wrapper),
 .search-field-item :deep(.ant-input-affix-wrapper) { width: 100%; font-size: 13px; }
 .search-field-item :deep(.ant-select) { width: 100%; }
-.search-select-wrap { display: flex; align-items: center; width: 100%; border: 1px solid var(--border-default, #e2e8f0); border-radius: 4px; background: var(--surface, #fff); }
+.search-select-wrap { display: flex; align-items: center; width: 100%; border: 1px solid var(--border-default); border-radius: 4px; background: var(--surface); }
 .search-select-wrap:hover { border-color: #4096ff; }
 .search-select-label { font-size: 13px; color: rgba(0, 0, 0, 0.65); white-space: nowrap; flex-shrink: 0; padding-left: 8px; }
 .search-select-wrap :deep(.ant-select) { flex: 1; min-width: 0; }
@@ -533,10 +533,10 @@ onMounted(fetchData)
 .table-area { flex: 1; min-height: 0; overflow: hidden; }
 .dict-hint {
   display: flex; align-items: flex-start; gap: 8px; flex-shrink: 0;
-  font-size: 12px; line-height: 1.7; color: var(--text-2, #475569);
-  background: var(--brand-50, #eef3ff); border-bottom: 1px solid #91d5ff; padding: 8px 16px;
+  font-size: 12px; line-height: 1.7; color: var(--text-2);
+  background: var(--brand-50); border-bottom: 1px solid #91d5ff; padding: 8px 16px;
 }
-.dict-hint :deep(.anticon) { color: var(--brand-500, #2f6bff); margin-top: 3px; }
+.dict-hint :deep(.anticon) { color: var(--brand-500); margin-top: 3px; }
 .term-form :deep(.ant-form-item) { margin-bottom: 12px; }
-.field-hint { font-size: 12px; color: var(--text-3, #64748b); line-height: 1.5; margin-top: 2px; }
+.field-hint { font-size: 12px; color: var(--text-3); line-height: 1.5; margin-top: 2px; }
 </style>

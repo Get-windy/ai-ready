@@ -130,13 +130,14 @@ onMounted(async () => {
 <style lang="scss" scoped>
 .user-page {
   min-height: 100vh;
-  background: var(--surface-sunken, #f5f7fb);
+  min-height: 100dvh;
+  background: var(--surface-sunken);
   padding-bottom: 60px;
 }
 
 .user-header {
   padding: 20px 16px;
-  background: linear-gradient(135deg, var(--brand-500, #2f6bff), #4facfe);
+  background: linear-gradient(135deg, var(--brand-500), #4facfe);
   color: #fff;
 
   .avatar-fallback {
@@ -202,7 +203,7 @@ onMounted(async () => {
   display: flex;
   justify-content: space-around;
   padding: 16px;
-  background: var(--surface, #fff);
+  background: var(--surface);
   margin: -20px 16px 16px;
   border-radius: 8px;
   
@@ -212,12 +213,12 @@ onMounted(async () => {
     .stat-value {
       font-size: 20px;
       font-weight: 600;
-      color: var(--text-1, #0f172a);
+      color: var(--text-1);
     }
     
     .stat-label {
       font-size: 12px;
-      color: var(--text-3, #64748b);
+      color: var(--text-3);
       margin-top: 4px;
     }
   }

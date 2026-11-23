@@ -135,8 +135,8 @@ function select(key: string) {
   background: rgba(255, 255, 255, 0.08);
 }
 .tab-item.active {
-  color: var(--text-1, #0f172a);
-  background: var(--surface, #fff);
+  color: var(--text-1);
+  background: var(--surface);
   font-weight: 500;
   border-color: #fff;
   padding-bottom: 8px;

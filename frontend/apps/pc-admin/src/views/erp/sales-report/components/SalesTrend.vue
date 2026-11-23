@@ -89,7 +89,7 @@
           <div class="stat-card">
             <div
               class="stat-icon"
-              style="background: linear-gradient(135deg, #52c41a 0%, #389e0d 100%);"
+              :style="iconBg(CHART_COLORS.success)"
             >
               <ArrowUpOutlined />
             </div>
@@ -113,7 +113,7 @@
           <div class="stat-card">
             <div
               class="stat-icon"
-              style="background: linear-gradient(135deg, #1890ff 0%, #096dd9 100%);"
+              :style="iconBg(CHART_COLORS.brand)"
             >
               <LineChartOutlined />
             </div>
@@ -137,7 +137,7 @@
           <div class="stat-card">
             <div
               class="stat-icon"
-              style="background: linear-gradient(135deg, #722ed1 0%, #531dab 100%);"
+              :style="iconBg(CHART_COLORS.purple)"
             >
               <DollarOutlined />
             </div>
@@ -158,7 +158,7 @@
           <div class="stat-card">
             <div
               class="stat-icon"
-              style="background: linear-gradient(135deg, #faad14 0%, #d48806 100%);"
+              :style="iconBg(CHART_COLORS.warning)"
             >
               <HistoryOutlined />
             </div>
@@ -260,6 +260,11 @@ import {
 } from '@ant-design/icons-vue'
 import BillTableList from '@/components/BillTableList/BillTableList.vue'
 import { salesReportApi } from '@/api/sales-report'
+import { CHART_COLORS } from '@ai-ready/styles/chart-theme'
+
+/** 统计卡图标底色：沿用「主色 → 深色」渐变，主色取图表色板 */
+const iconBg = (color: string) =>
+  `background: linear-gradient(135deg, ${color} 0%, color-mix(in srgb, ${color} 70%, #000) 100%);`
 
 // ── 防抖工具 ──────────────────────────────────────────
 const debounceMap = new Map<string, number>()
@@ -413,13 +418,13 @@ const initChart = () => {
           name: '本期销售',
           ...seriesConfig[chartMode.value],
           data: currentSales,
-          itemStyle: { color: '#1890ff' }
+          itemStyle: { color: CHART_COLORS.brand }
         },
         {
           name: '上期销售',
           ...seriesConfig[chartMode.value],
           data: lastSales,
-          itemStyle: { color: '#52c41a' }
+          itemStyle: { color: CHART_COLORS.success }
         }
       ]
     })
@@ -487,7 +492,7 @@ defineExpose({ handleQuery, printData })
   display: flex;
   align-items: center;
   padding: 16px;
-  background: var(--surface, #fff);
+  background: var(--surface);
   border-radius: 8px;
   box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08);
   transition: all 0.3s;
@@ -516,29 +521,29 @@ defineExpose({ handleQuery, printData })
 
 .stat-title {
   font-size: 14px;
-  color: var(--text-2, #475569);
+  color: var(--text-2);
   margin-bottom: 4px;
 }
 
 .stat-value {
   font-size: 24px;
   font-weight: 600;
-  color: var(--text-1, #0f172a);
+  color: var(--text-1);
   font-family: 'SFMono-Regular', Consolas, 'Liberation Mono', Menlo, 'Courier New', monospace;
   font-variant-numeric: tabular-nums;
 }
 
 .stat-value.positive {
-  color: var(--success-500, #16a34a);
+  color: var(--success-500);
 }
 
 .stat-value.negative {
-  color: var(--danger-500, #e5484d);
+  color: var(--danger-500);
 }
 
 .stat-desc {
   font-size: 12px;
-  color: var(--text-3, #64748b);
+  color: var(--text-3);
   margin-top: 4px;
 }
 
@@ -558,7 +563,7 @@ defineExpose({ handleQuery, printData })
 .amount-cell {
   font-family: 'SFMono-Regular', Consolas, 'Liberation Mono', Menlo, 'Courier New', monospace;
   font-variant-numeric: tabular-nums;
-  color: var(--danger-500, #e5484d);
+  color: var(--danger-500);
   font-weight: 500;
 }
 
@@ -569,11 +574,11 @@ defineExpose({ handleQuery, printData })
 }
 
 .growth-cell.positive {
-  color: var(--success-500, #16a34a);
+  color: var(--success-500);
 }
 
 .growth-cell.negative {
-  color: var(--danger-500, #e5484d);
+  color: var(--danger-500);
 }
 
 /* ── 紧凑尺寸覆盖：28px 输入框 ──────────────────────── */

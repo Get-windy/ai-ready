@@ -10,7 +10,7 @@
  */
 import { ref, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
-import { NavBar, Card, Button, Tag, Empty, PullRefresh, showLoadingToast, closeToast, showToast, showConfirmDialog } from 'vant'
+import { NavBar, Card, Button, Tag, Empty, PullRefresh, Skeleton, showLoadingToast, closeToast, showToast, showConfirmDialog } from 'vant'
 import { dmsApi } from '@/api/dms'
 
 const router = useRouter()
@@ -20,14 +20,21 @@ const riderId = ref<string>('')
 const riderName = ref('')
 const loading = ref(false)
 
+/**
+ * 正在推进状态机的任务 id。
+ * 状态机单向推进（1→2→3→4），连点会重复提交同一动作，
+ * 因此按任务维度加 in-flight 锁，请求结束才释放。
+ */
+const advancingId = ref<string>('')
+
 const STATUS_MAP: Record<number, { label: string; color: string }> = {
-  1: { label: '已分配', color: '#969799' },
-  2: { label: '已接单', color: '#1988fa' },
-  3: { label: '取货中', color: '#ff976a' },
-  4: { label: '配送中', color: '#07c160' },
+  1: { label: '已分配', color: 'var(--text-4)' },
+  2: { label: '已接单', color: 'var(--brand-500)' },
+  3: { label: '取货中', color: 'var(--warning-500)' },
+  4: { label: '配送中', color: 'var(--success-500)' },
 }
 
-const statusOf = (status: number) => STATUS_MAP[status] || { label: '待处理', color: '#969799' }
+const statusOf = (status: number) => STATUS_MAP[status] || { label: '待处理', color: 'var(--text-4)' }
 
 /** 下一步动作（与后端 TaskStatusEnum.canTransitionTo 对齐：1→2→3→4） */
 const nextAction = (status: number): { label: string; to: number } | null => {
@@ -73,12 +80,17 @@ onMounted(loadTasks)
 const advance = async (task: any) => {
   const action = nextAction(task.status)
   if (!action) return
+  // in-flight 锁：同一任务在请求返回前不再重复推进
+  if (advancingId.value === String(task.id)) return
+  advancingId.value = String(task.id)
   try {
     await dmsApi.updateTaskStatus(task.id, task.status, action.to)
     showToast({ type: 'success', message: `${action.label}成功` })
-    loadTasks()
+    await loadTasks()
   } catch (e: any) {
     showToast(e?.message || '状态更新失败')
+  } finally {
+    advancingId.value = ''
   }
 }
 
@@ -103,7 +115,14 @@ const qty = (v: any) => (v == null || v === '' ? '0' : String(Number(v)))
 
     <PullRefresh @refresh="loadTasks">
       <div class="delivery-list">
-        <Empty v-if="tasks.length === 0 && !loading" description="暂无待处理的配送任务" />
+        <!-- 首屏骨架：避免拉取任务期间整屏空白 -->
+        <div v-if="loading && tasks.length === 0" class="delivery-skeleton" aria-busy="true">
+          <Card v-for="i in 3" :key="i" class="delivery-card">
+            <Skeleton title :row="4" />
+          </Card>
+        </div>
+
+        <Empty v-else-if="tasks.length === 0" description="暂无待处理的配送任务" />
 
         <Card v-for="task in tasks" :key="task.id" class="delivery-card">
           <template #title>
@@ -151,7 +170,9 @@ const qty = (v: any) => (v == null || v === '' ? '0' : String(Number(v)))
               <Button
                 v-if="nextAction(task.status)"
                 type="primary"
-                size="small"
+                class="action-primary"
+                :loading="advancingId === String(task.id)"
+                :disabled="!!advancingId && advancingId !== String(task.id)"
                 @click="advance(task)"
               >
                 {{ nextAction(task.status)!.label }}
@@ -159,14 +180,14 @@ const qty = (v: any) => (v == null || v === '' ? '0' : String(Number(v)))
               <Button
                 v-if="task.status === 4"
                 type="success"
-                size="small"
+                class="action-primary"
                 @click="goSign(task)"
               >
                 签收
               </Button>
-              <Button size="small" @click="goNavigate(task)">导航</Button>
-              <Button size="small" @click="callCustomer(task)">联系</Button>
-              <Button size="small" @click="goDetail(task)">详情</Button>
+              <Button size="small" class="action-minor" @click="goNavigate(task)">导航</Button>
+              <Button size="small" class="action-minor" @click="callCustomer(task)">联系</Button>
+              <Button size="small" class="action-minor" @click="goDetail(task)">详情</Button>
             </div>
           </template>
         </Card>
@@ -178,8 +199,13 @@ const qty = (v: any) => (v == null || v === '' ? '0' : String(Number(v)))
 <style lang="scss" scoped>
 .delivery-page {
   min-height: 100vh;
-  background: var(--surface-sunken, #f5f7fb);
+  min-height: 100dvh;
+  background: var(--surface-sunken);
   padding-bottom: 60px;
+}
+
+.delivery-skeleton {
+  padding: 4px 0;
 }
 
 .delivery-list {
@@ -208,11 +234,11 @@ const qty = (v: any) => (v == null || v === '' ? '0' : String(Number(v)))
       .label {
         width: 60px;
         flex: none;
-        color: var(--text-3, #64748b);
+        color: var(--text-3);
       }
 
       .value {
-        color: var(--text-1, #0f172a);
+        color: var(--text-1);
 
         &.address {
           flex: 1;
@@ -220,12 +246,12 @@ const qty = (v: any) => (v == null || v === '' ? '0' : String(Number(v)))
         }
 
         &.amount {
-          color: var(--danger-500, #e5484d);
+          color: var(--danger-500);
           font-weight: 600;
         }
 
         &.remark {
-          color: var(--text-3, #64748b);
+          color: var(--text-3);
         }
       }
     }
@@ -236,6 +262,19 @@ const qty = (v: any) => (v == null || v === '' ? '0' : String(Number(v)))
     flex-wrap: wrap;
     gap: 8px;
     justify-content: flex-end;
+
+    // 主要动作（接单 / 开始配送 / 签收）用默认尺寸，触控高度 ≥44px
+    .action-primary {
+      min-height: 44px;
+      padding: 0 20px;
+    }
+
+    // 次要动作保持 small，但同样保证 44px 可点高度
+    .action-minor {
+      min-height: 44px;
+      padding: 0 16px;
+      margin-left: 0;
+    }
   }
 }
 </style>

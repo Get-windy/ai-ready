@@ -385,12 +385,12 @@ const localShowPanel = computed({
 }
 .tab-tip {
   padding: 8px 12px;
-  background: var(--surface-sunken, #f5f7fb);
-  border: 1px solid var(--border-subtle, #eef2f7);
+  background: var(--surface-sunken);
+  border: 1px solid var(--border-subtle);
   border-radius: 4px;
   margin-bottom: 12px;
   font-size: 12px;
-  color: #888;
+  color: var(--text-3);
 }
 .col-config-table {
   width: 100%;
@@ -398,13 +398,13 @@ const localShowPanel = computed({
   font-size: 13px;
 }
 .col-config-table thead th {
-  background: var(--surface-sunken, #f5f7fb);
+  background: var(--surface-sunken);
   padding: 8px 6px;
-  border-bottom: 1px solid var(--border-subtle, #eef2f7);
+  border-bottom: 1px solid var(--border-subtle);
   text-align: left;
   font-weight: 500;
   font-size: 12px;
-  color: var(--text-2, #475569);
+  color: var(--text-2);
 }
 .col-config-table tbody td {
   padding: 6px;
@@ -412,7 +412,7 @@ const localShowPanel = computed({
   vertical-align: middle;
 }
 .col-config-table tbody tr:hover {
-  background: var(--surface-sunken, #f5f7fb);
+  background: var(--surface-sunken);
 }
 .row-ghost {
   opacity: 0.4;
@@ -421,7 +421,7 @@ const localShowPanel = computed({
   text-align: center;
 }
 .drag-handle {
-  color: var(--text-4, #94a3b8);
+  color: var(--text-4);
   font-size: 14px;
   letter-spacing: 2px;
   cursor: grab;
@@ -430,10 +430,10 @@ const localShowPanel = computed({
 .display-name-readonly {
   display: block;
   padding: 2px 4px;
-  background: var(--surface-sunken, #f5f7fb);
+  background: var(--surface-sunken);
   border-radius: 2px;
   font-size: 12px;
-  color: var(--text-2, #475569);
+  color: var(--text-2);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -441,7 +441,7 @@ const localShowPanel = computed({
 .formula-readonly {
   display: block;
   font-size: 11px;
-  color: var(--text-3, #64748b);
+  color: var(--text-3);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -450,7 +450,7 @@ const localShowPanel = computed({
 .col-panel-footer {
   padding: 12px 4px 0;
   text-align: right;
-  border-top: 1px solid var(--border-subtle, #eef2f7);
+  border-top: 1px solid var(--border-subtle);
   margin-top: 8px;
 }
 </style>

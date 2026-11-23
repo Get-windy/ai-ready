@@ -187,13 +187,14 @@ const onRemove = (item: any) => {
 <style scoped lang="scss">
 .page {
   min-height: 100vh;
-  background: var(--surface-sunken, #f5f7fb);
+  min-height: 100dvh;
+  background: var(--surface-sunken);
   padding-bottom: 20px;
 }
 
 .read-all {
   font-size: 13px;
-  color: var(--brand-500, #2f6bff);
+  color: var(--brand-500);
 }
 
 .msg-list {
@@ -204,7 +205,7 @@ const onRemove = (item: any) => {
 }
 
 .msg-card {
-  background: #fff;
+  background: var(--surface);
   border-radius: 12px;
   padding: 14px;
   box-shadow: 0 2px 10px rgba(15, 23, 42, 0.04);
@@ -223,7 +224,7 @@ const onRemove = (item: any) => {
     min-width: 0;
     font-size: 15px;
     font-weight: 600;
-    color: var(--text-1, #0f172a);
+    color: var(--text-1);
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
@@ -235,14 +236,14 @@ const onRemove = (item: any) => {
     height: 8px;
     margin-right: 6px;
     border-radius: 50%;
-    background: #ee0a24;
+    background: var(--danger-500);
     vertical-align: middle;
   }
 
   .msg-summary {
     margin: 8px 0 0;
     font-size: 13px;
-    color: var(--text-2, #475569);
+    color: var(--text-2);
     overflow: hidden;
     text-overflow: ellipsis;
     display: -webkit-box;
@@ -257,10 +258,10 @@ const onRemove = (item: any) => {
     align-items: center;
     margin-top: 10px;
     font-size: 12px;
-    color: #64748b;
+    color: var(--text-3);
 
     .unread {
-      color: #ee0a24;
+      color: var(--danger-500);
     }
   }
 }
@@ -283,7 +284,7 @@ const onRemove = (item: any) => {
   .detail-title {
     margin: 4px 0 10px;
     font-size: 17px;
-    color: var(--text-1, #0f172a);
+    color: var(--text-1);
   }
 
   .detail-meta {
@@ -291,7 +292,7 @@ const onRemove = (item: any) => {
     align-items: center;
     gap: 10px;
     font-size: 12px;
-    color: #64748b;
+    color: var(--text-3);
     padding-bottom: 12px;
     border-bottom: 1px solid #f1f5f9;
   }
@@ -300,7 +301,7 @@ const onRemove = (item: any) => {
     margin-top: 14px;
     font-size: 14px;
     line-height: 1.7;
-    color: var(--text-1, #0f172a);
+    color: var(--text-1);
     white-space: pre-wrap;
     word-break: break-word;
   }

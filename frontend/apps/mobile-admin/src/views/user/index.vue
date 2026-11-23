@@ -70,7 +70,7 @@
               <div class="user-role">{{ user.lastLoginTime }}</div>
             </template>
             <template v-if="canAnyWrite" #right-icon>
-              <van-icon name="ellipsis" class="more-icon" />
+              <van-icon name="ellipsis" class="more-icon" aria-hidden="true" />
             </template>
           </van-cell>
         </van-cell-group>
@@ -338,7 +338,7 @@ const actionItems = computed<any[]>(() => {
   if (canUpdateStatus.value) {
     items.push({ name: actionTarget.value?.status === 1 ? '停用账号' : '启用账号', key: 'toggle' })
   }
-  if (canResetPassword.value) items.push({ name: '重置密码', key: 'reset', color: '#ee0a24' })
+  if (canResetPassword.value) items.push({ name: '重置密码', key: 'reset', color: 'var(--danger-500)' })
   return items
 })
 
@@ -562,16 +562,17 @@ onMounted(async () => {
 <style scoped lang="scss">
 .user-page {
   min-height: 100vh;
-  background: var(--surface-sunken, #f5f7fb);
+  min-height: 100dvh;
+  background: var(--surface-sunken);
 }
 
 .nav-action {
   font-size: 14px;
-  color: var(--brand-500, #2f6bff);
+  color: var(--brand-500);
 }
 
 .more-icon {
-  color: var(--text-3, #64748b);
+  color: var(--text-3);
 }
 
 .user-title {
@@ -593,14 +594,14 @@ onMounted(async () => {
     align-items: center;
     gap: 4px;
     font-size: 12px;
-    color: var(--text-3, #64748b);
+    color: var(--text-3);
     margin-top: 2px;
   }
 }
 
 .user-role {
   font-size: 12px;
-  color: var(--text-3, #64748b);
+  color: var(--text-3);
 }
 
 .form-panel {
@@ -618,7 +619,7 @@ onMounted(async () => {
   padding: 0 16px 8px;
   margin: 0;
   font-size: 12px;
-  color: var(--text-3, #64748b);
+  color: var(--text-3);
 }
 
 .form-actions {

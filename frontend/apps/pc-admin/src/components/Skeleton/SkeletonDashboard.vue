@@ -193,7 +193,7 @@ import SkeletonCard from './SkeletonCard.vue'
 <style scoped>
 .skeleton-dashboard {
   padding: 24px;
-  background-color: var(--color-bg-layout, #f0f2f5);
+  background-color: var(--color-bg-layout);
   min-height: 100%;
 }
 
@@ -241,9 +241,9 @@ import SkeletonCard from './SkeletonCard.vue'
 
 /* ===== 通用卡片容器 ===== */
 .skeleton-dashboard__card {
-  background: var(--color-bg-container, #fff);
+  background: var(--color-bg-container);
   border-radius: var(--border-radius-lg, 8px);
-  border: 1px solid var(--color-border-light, var(--border-subtle, #eef2f7));
+  border: 1px solid var(--color-border-light, var(--border-subtle));
   overflow: hidden;
 }
 
@@ -252,7 +252,7 @@ import SkeletonCard from './SkeletonCard.vue'
   justify-content: space-between;
   align-items: center;
   padding: 16px 24px;
-  border-bottom: 1px solid var(--color-border-light, var(--border-subtle, #eef2f7));
+  border-bottom: 1px solid var(--color-border-light, var(--border-subtle));
 }
 
 .skeleton-dashboard__card-body {
@@ -265,7 +265,7 @@ import SkeletonCard from './SkeletonCard.vue'
   align-items: flex-start;
   gap: 12px;
   padding: 10px 0;
-  border-bottom: 1px solid var(--color-border-light, var(--border-subtle, #eef2f7));
+  border-bottom: 1px solid var(--color-border-light, var(--border-subtle));
 }
 
 .skeleton-dashboard__todo-item:last-child {
@@ -291,7 +291,7 @@ import SkeletonCard from './SkeletonCard.vue'
   flex-direction: column;
   align-items: center;
   padding: 16px 8px;
-  background: var(--color-bg-layout, #fafafa);
+  background: var(--color-bg-layout);
   border-radius: var(--border-radius-lg, 8px);
 }
 
@@ -300,14 +300,14 @@ import SkeletonCard from './SkeletonCard.vue'
   display: flex;
   gap: 12px;
   padding: 10px 0;
-  border-bottom: 1px solid var(--color-border-light, var(--border-subtle, #eef2f7));
+  border-bottom: 1px solid var(--color-border-light, var(--border-subtle));
 }
 
 .skeleton-dashboard__alert-row {
   display: flex;
   gap: 12px;
   padding: 10px 0;
-  border-bottom: 1px solid var(--color-border-light, var(--border-subtle, #eef2f7));
+  border-bottom: 1px solid var(--color-border-light, var(--border-subtle));
   align-items: center;
 }
 
@@ -320,9 +320,9 @@ import SkeletonCard from './SkeletonCard.vue'
   border-radius: var(--border-radius-base, 4px);
   background: linear-gradient(
     90deg,
-    var(--color-bg-layout, #f5f5f5) 25%,
-    var(--color-border-light, #e8e8e8) 37%,
-    var(--color-bg-layout, #f5f5f5) 63%
+    var(--color-bg-layout) 25%,
+    var(--color-border-light) 37%,
+    var(--color-bg-layout) 63%
   );
   background-size: 400% 100%;
   animation: shimmer 1.4s ease infinite;

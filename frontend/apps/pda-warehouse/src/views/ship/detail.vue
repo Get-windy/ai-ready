@@ -61,7 +61,7 @@ const getProgress = () => {
     <div class="task-info">
       <div class="info-header">
         <span class="task-no">{{ task?.taskNo }}</span>
-        <Tag :color="task?.status === 0 ? '#969799' : task?.status === 1 ? '#1988fa' : '#07c160'">
+        <Tag :color="task?.status === 0 ? 'var(--text-3)' : task?.status === 1 ? 'var(--brand-500)' : 'var(--success-500)'">
           {{ task?.status === 0 ? '待复核' : task?.status === 1 ? '复核中' : '已完成' }}
         </Tag>
       </div>
@@ -82,7 +82,7 @@ const getProgress = () => {
         <div class="item-main">
           <div class="item-name">{{ item.productName }}</div>
           <Tag
-            :color="item.status === 1 || item.status === 'verified' ? '#07c160' : '#969799'"
+            :color="item.status === 1 || item.status === 'verified' ? 'var(--success-500)' : 'var(--text-3)'"
           >
             {{ item.status === 1 || item.status === 'verified' ? '已复核' : '待复核' }}
           </Tag>
@@ -125,13 +125,14 @@ const getProgress = () => {
 <style lang="scss" scoped>
 .ship-detail-page {
   min-height: 100vh;
-  background: var(--surface-sunken, #f5f7fb);
+  min-height: 100dvh;
+  background: var(--surface-sunken);
   padding-bottom: 20px;
 }
 
 .task-info {
   padding: 16px;
-  background: var(--surface, #fff);
+  background: var(--surface);
 
   .info-header {
     display: flex;
@@ -148,25 +149,25 @@ const getProgress = () => {
     display: flex;
     justify-content: space-between;
     margin-top: 8px;
-    color: var(--text-3, #64748b);
+    color: var(--text-3);
   }
 }
 
 .item-list {
   margin: 16px;
-  background: var(--surface, #fff);
+  background: var(--surface);
   border-radius: 8px;
 
   .list-title {
     padding: 12px;
     font-size: 16px;
     font-weight: 600;
-    border-bottom: 1px solid var(--border-subtle, #eef2f7);
+    border-bottom: 1px solid var(--border-subtle);
   }
 
   .list-item {
     padding: 12px;
-    border-bottom: 1px solid var(--border-subtle, #eef2f7);
+    border-bottom: 1px solid var(--border-subtle);
 
     .item-main {
       display: flex;
@@ -186,14 +187,14 @@ const getProgress = () => {
 
       .meta-text {
         font-size: 13px;
-        color: var(--text-3, #64748b);
+        color: var(--text-3);
 
         .label {
           margin-right: 4px;
         }
 
         .quantity {
-          color: var(--text-1, #0f172a);
+          color: var(--text-1);
           font-weight: 600;
         }
       }

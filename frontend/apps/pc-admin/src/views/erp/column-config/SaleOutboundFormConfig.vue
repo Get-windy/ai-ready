@@ -91,10 +91,10 @@
     </div>
     <div style="max-height: 300px; overflow-y: auto;">
       <a-radio-group v-model:value="selectorSelectedId" style="width: 100%;">
-        <div v-for="opt in filteredSelectorOptions" :key="opt.id" style="padding: 6px 8px; border-bottom: 1px solid #f0f0f0;">
+        <div v-for="opt in filteredSelectorOptions" :key="opt.id" style="padding: 6px 8px; border-bottom: 1px solid var(--border-subtle);">
           <a-radio :value="opt.id">{{ opt.name }}</a-radio>
         </div>
-        <div v-if="!filteredSelectorOptions.length" style="text-align: center; color: #999; padding: 20px;">暂无数据</div>
+        <div v-if="!filteredSelectorOptions.length" style="text-align: center; color: var(--text-4); padding: 20px;">暂无数据</div>
       </a-radio-group>
     </div>
   </a-modal>
@@ -442,37 +442,37 @@ onMounted(() => { if (props.open) loadConfig() })
 
 <style scoped>
 .config-tabs :deep(.ant-tabs-nav) { padding: 0 16px; margin-bottom: 0; }
-.config-tabs :deep(.ant-tabs-content-holder) { border: 1px solid var(--border-default, #e2e8f0); border-top: none; border-radius: 0 0 4px 4px; }
+.config-tabs :deep(.ant-tabs-content-holder) { border: 1px solid var(--border-default); border-top: none; border-radius: 0 0 4px 4px; }
 .config-tabs :deep(.ant-tabs-content) { padding: 0 16px 16px; }
 .config-tabs :deep(.ant-tabs-ink-bar) { display: none; }
 .config-tabs :deep(.ant-tabs-nav::before) { border-bottom: none; }
 
 .tab-tip { font-size: 12px; color: #fa8c16; margin-bottom: 12px; }
 
-.page-config-table-wrap { max-height: 420px; overflow-y: auto; border: 1px solid var(--border-subtle, #eef2f7); border-radius: 4px; }
+.page-config-table-wrap { max-height: 420px; overflow-y: auto; border: 1px solid var(--border-subtle); border-radius: 4px; }
 .page-config-table { width: 100%; border-collapse: collapse; font-size: 13px; }
-.page-config-table thead { position: sticky; top: 0; z-index: 1; background: var(--surface-sunken, #f5f7fb); }
-.page-config-table th { padding: 8px 12px; text-align: left; font-weight: 600; color: #262626; border-bottom: 1px solid var(--border-subtle, #eef2f7); }
-.page-config-table td { padding: 6px 12px; border-bottom: 1px solid var(--border-subtle, #eef2f7); vertical-align: middle; }
+.page-config-table thead { position: sticky; top: 0; z-index: 1; background: var(--surface-sunken); }
+.page-config-table th { padding: 8px 12px; text-align: left; font-weight: 600; color: #262626; border-bottom: 1px solid var(--border-subtle); }
+.page-config-table td { padding: 6px 12px; border-bottom: 1px solid var(--border-subtle); vertical-align: middle; }
 .page-config-table tbody tr { transition: background 0.15s; }
-.page-config-table tbody tr:hover { background: var(--brand-50, #eef3ff); }
+.page-config-table tbody tr:hover { background: var(--brand-50); }
 .page-config-table tbody tr.row-highlight { background: #fffbe6; }
 
-.row-index { text-align: center; color: var(--text-3, #64748b); }
+.row-index { text-align: center; color: var(--text-3); }
 .field-name { font-weight: 500; color: #262626; }
 .cell-center { text-align: center; }
 
 .tab-footer { display: flex; justify-content: flex-end; align-items: center; padding: 12px 0 0; gap: 8px; }
 .tab-footer-right { justify-content: flex-start; }
-.tab-footer-bottom { display: flex; justify-content: flex-end; align-items: center; padding: 16px 0 0; gap: 8px; border-top: 1px solid var(--border-subtle, #eef2f7); margin-top: 12px; }
+.tab-footer-bottom { display: flex; justify-content: flex-end; align-items: center; padding: 16px 0 0; gap: 8px; border-top: 1px solid var(--border-subtle); margin-top: 12px; }
 
 .default-value-section { padding: 0; }
 .section-title { font-size: 14px; font-weight: 600; margin-bottom: 12px; }
 .default-field-list { display: flex; flex-direction: column; gap: 8px; }
 .default-field-row { display: flex; align-items: center; gap: 6px; }
 .default-field-input { flex: 1; max-width: 300px; }
-.default-field-add-btn { color: var(--brand-500, #2f6bff); padding: 0; }
-.default-field-search-btn { color: var(--brand-500, #2f6bff); padding: 0; }
+.default-field-add-btn { color: var(--brand-500); padding: 0; }
+.default-field-search-btn { color: var(--brand-500); padding: 0; }
 
 .print-settings { display: flex; flex-direction: column; gap: 16px; padding: 8px 0; }
 </style>

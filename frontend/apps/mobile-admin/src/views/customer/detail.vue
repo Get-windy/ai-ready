@@ -18,12 +18,17 @@
           </div>
           <p class="code">客户编码：{{ customerDetail.code }}</p>
         </div>
+        <!-- 可点击图标：补 role/tabindex/aria-label，键盘可操作 -->
         <van-icon
           v-if="customerDetail.phone !== '—'"
           name="phone-o"
           size="24"
-          color="#2f6bff"
+          color="var(--brand-500)"
+          role="button"
+          tabindex="0"
+          aria-label="拨打电话"
           @click="callCustomer"
+          @keyup.enter="callCustomer"
         />
       </div>
 
@@ -216,7 +221,8 @@ const goOrderDetail = (order: any) => {
 <style scoped lang="scss">
 .customer-detail-page {
   min-height: 100vh;
-  background: var(--surface-sunken, #f5f7fb);
+  min-height: 100dvh;
+  background: var(--surface-sunken);
   padding-bottom: calc(72px + env(safe-area-inset-bottom, 0px));
 }
 
@@ -230,7 +236,7 @@ const goOrderDetail = (order: any) => {
   align-items: flex-start;
   justify-content: space-between;
   gap: 12px;
-  background: #fff;
+  background: var(--surface);
   padding: 18px 16px;
   margin-bottom: 12px;
 
@@ -242,7 +248,7 @@ const goOrderDetail = (order: any) => {
   .customer-name {
     font-size: 20px;
     font-weight: 600;
-    color: var(--text-1, #0f172a);
+    color: var(--text-1);
   }
 
   .tags {
@@ -254,28 +260,28 @@ const goOrderDetail = (order: any) => {
   .code {
     margin: 8px 0 0;
     font-size: 13px;
-    color: var(--text-3, #64748b);
+    color: var(--text-3);
   }
 }
 
 .stat-value {
   font-size: 16px;
   font-weight: 600;
-  color: var(--text-1, #0f172a);
+  color: var(--text-1);
 
   &.debt {
-    color: #ee0a24;
+    color: var(--danger-500);
   }
 }
 
 .stat-label {
   margin-top: 2px;
   font-size: 12px;
-  color: var(--text-3, #64748b);
+  color: var(--text-3);
 }
 
 .order-amount {
   font-weight: 600;
-  color: #ee0a24;
+  color: var(--danger-500);
 }
 </style>

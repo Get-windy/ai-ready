@@ -23,7 +23,7 @@
               v-else
               class="cert-empty"
             >
-              <PictureOutlined style="font-size: 32px; color: #d9d9d9" />
+              <PictureOutlined style="font-size: 32px; color: var(--text-4)" />
               <span>点击上传图片</span>
             </div>
           </div>
@@ -313,10 +313,10 @@ defineExpose({ sync, load, getRows: () => rows.value })
 .section-title {
   font-size: 14px;
   font-weight: 600;
-  color: #262626;
+  color: var(--text-1);
   margin-bottom: 16px;
   padding-bottom: 10px;
-  border-bottom: 1px solid var(--border-subtle, #eef2f7);
+  border-bottom: 1px solid var(--border-subtle);
 }
 .cert-upload {
   display: flex;
@@ -328,23 +328,23 @@ defineExpose({ sync, load, getRows: () => rows.value })
 .cert-placeholder {
   width: 120px;
   height: 90px;
-  border: 1px dashed var(--border-default, #e2e8f0);
+  border: 1px dashed var(--border-default);
   border-radius: 4px;
   display: flex;
   align-items: center;
   justify-content: center;
   cursor: pointer;
   overflow: hidden;
-  background: var(--surface-sunken, #f5f7fb);
+  background: var(--surface-sunken);
 }
-.cert-placeholder:hover { border-color: var(--brand-500, #2f6bff); }
+.cert-placeholder:hover { border-color: var(--brand-500); }
 .cert-preview { width: 100%; height: 100%; object-fit: cover; }
 .cert-empty {
   display: flex;
   flex-direction: column;
   align-items: center;
   gap: 4px;
-  color: var(--text-4, #94a3b8);
+  color: var(--text-4);
   font-size: 12px;
 }
 .cert-label { font-size: 13px; color: #262626; }

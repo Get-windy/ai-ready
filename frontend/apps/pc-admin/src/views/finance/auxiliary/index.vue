@@ -633,7 +633,7 @@ function handleError(err: any) {
 .aux-page-header-title {
   font-size: 18px;
   font-weight: 600;
-  color: var(--text-1, #0f172a);
+  color: var(--text-1);
   margin: 0;
 }
 .aux-page-header-right {

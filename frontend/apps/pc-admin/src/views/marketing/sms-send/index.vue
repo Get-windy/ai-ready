@@ -411,7 +411,7 @@
           :pagination="false"
           row-key="id"
           size="small"
-          :scroll="{ y: 360 }"
+          :scroll="{ x: 'max-content', y: 360 }"
         >
           <template #bodyCell="{ column, record }">
             <template v-if="column.key === 'action'">
@@ -1092,16 +1092,16 @@ onBeforeUnmount(() => window.removeEventListener('keydown', handleF8Key))
 <style scoped>
 .search-area { padding: 8px 0; }
 .search-row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
-.search-label { font-size: 13px; color: var(--text-2, #475569); white-space: nowrap; }
+.search-label { font-size: 13px; color: var(--text-2); white-space: nowrap; }
 .table-area { flex: 1; min-height: 0; overflow: hidden; display: flex; flex-direction: column; }
-.cell-link { color: var(--brand-500, #2f6bff); cursor: pointer; }
+.cell-link { color: var(--brand-500); cursor: pointer; }
 .cell-link:hover { text-decoration: underline; }
 .btn-add {
-  background: #ff6b35 !important;
+  background: var(--accent-orange) !important;
   border-color: #ff6b35 !important;
 }
 .btn-add:hover {
-  background: #e55a2b !important;
+  background: var(--accent-orange-600) !important;
   border-color: #e55a2b !important;
 }
 
@@ -1119,7 +1119,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', handleF8Key))
   display: flex;
   justify-content: space-between;
   font-size: 12px;
-  color: var(--text-3, #64748b);
+  color: var(--text-3);
   margin-top: 4px;
 }
 .field-help { margin-left: 4px; color: #b0b0b0; font-size: 12px; }
@@ -1135,7 +1135,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', handleF8Key))
   min-height: 420px;
   border: 10px solid #333;
   border-radius: 22px;
-  background: var(--surface-sunken, #f5f7fb);
+  background: var(--surface-sunken);
   padding: 16px 12px;
   display: flex;
   align-items: flex-start;
@@ -1144,15 +1144,15 @@ onBeforeUnmount(() => window.removeEventListener('keydown', handleF8Key))
   max-width: 100%;
   padding: 8px 10px;
   border-radius: 6px;
-  background: var(--surface, #fff);
+  background: var(--surface);
   border: 1px solid #e0e0e0;
   font-size: 13px;
   line-height: 20px;
   word-break: break-all;
-  color: var(--text-1, #0f172a);
+  color: var(--text-1);
 }
-.selected-tip { font-size: 12px; color: var(--text-2, #475569); }
-.protocol-body { font-size: 13px; line-height: 24px; color: var(--text-1, #0f172a); }
+.selected-tip { font-size: 12px; color: var(--text-2); }
+.protocol-body { font-size: 13px; line-height: 24px; color: var(--text-1); }
 
 :deep(.ant-input-sm),
 :deep(.ant-input-number-sm),

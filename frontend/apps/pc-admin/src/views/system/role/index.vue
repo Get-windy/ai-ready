@@ -249,7 +249,7 @@
                 title="关闭详情"
                 placement="bottom"
               >
-                <a-button
+                <a-button aria-label="关闭"
                   size="small"
                   @click="closeDetail"
                 >
@@ -327,7 +327,7 @@
               :data-source="members"
               :loading="membersLoading"
               :pagination="false"
-              :scroll="{ y: 200 }"
+              :scroll="{ x: 'max-content', y: 200 }"
               size="small"
               row-key="id"
             >
@@ -1381,7 +1381,7 @@ watch(tableData, () => {
   margin-top: 4px;
   font-size: 12px;
   line-height: 1.5;
-  color: var(--text-3, #64748b);
+  color: var(--text-3);
 }
 .role-page-header {
   display: flex;
@@ -1397,7 +1397,7 @@ watch(tableData, () => {
 .role-page-header-title {
   font-size: 18px;
   font-weight: 600;
-  color: var(--text-1, #0f172a);
+  color: var(--text-1);
   margin: 0;
 }
 .role-page-header-right {
@@ -1408,7 +1408,7 @@ watch(tableData, () => {
 /* 「双击行查看详情」提示（保留：这是本页真实交互，见 useRowDblclick → handleView） */
 .row-hint {
   font-size: 12px;
-  color: var(--text-3, #64748b);
+  color: var(--text-3);
   user-select: none;
 }
 
@@ -1469,12 +1469,12 @@ watch(tableData, () => {
   font-size: 20px;
   font-weight: 600;
   font-family: 'SFMono-Regular', Consolas, 'Liberation Mono', Menlo, monospace;
-  color: var(--text-1, #0f172a);
+  color: var(--text-1);
 }
 
 .stat-card-label {
   font-size: 12px;
-  color: var(--text-2, #475569);
+  color: var(--text-2);
   margin-top: 4px;
 }
 
@@ -1489,10 +1489,10 @@ watch(tableData, () => {
 
 /* ── VxeTable 表头边框线 2px ─────────────────────────── */
 .role-management :deep(.vxe-table .vxe-header--row th) {
-  border-bottom: 2px solid var(--border-subtle, #eef2f7) !important;
+  border-bottom: 2px solid var(--border-subtle) !important;
 }
 .role-management :deep(.vxe-table .vxe-header--row th:not(:last-child)) {
-  border-right: 1px solid var(--border-subtle, #eef2f7) !important;
+  border-right: 1px solid var(--border-subtle) !important;
 }
 
 /* 响应式 */
@@ -1512,17 +1512,17 @@ watch(tableData, () => {
 .detail-section-title {
   font-size: 14px;
   font-weight: 500;
-  color: var(--brand-500, #2f6bff);
+  color: var(--brand-500);
 }
 
 .detail-section-count {
   font-size: 12px;
-  color: var(--text-2, #475569);
+  color: var(--text-2);
 }
 
 .detail-section-hint {
   font-size: 12px;
-  color: var(--text-3, #64748b);
+  color: var(--text-3);
 }
 
 .detail-perm-group {
@@ -1531,7 +1531,7 @@ watch(tableData, () => {
 
 .detail-perm-module {
   font-size: 12px;
-  color: var(--text-2, #475569);
+  color: var(--text-2);
   margin-bottom: 6px;
 }
 
@@ -1618,9 +1618,9 @@ watch(tableData, () => {
   justify-content: space-between;
   gap: 12px;
   padding: 10px 12px;
-  border: 1px solid var(--border-subtle, #eef2f7);
+  border: 1px solid var(--border-subtle);
   border-radius: 8px;
-  background: var(--surface-sunken, #f5f7fb);
+  background: var(--surface-sunken);
 }
 .role-detail__title {
   display: flex;
@@ -1631,14 +1631,14 @@ watch(tableData, () => {
 .role-detail__name {
   font-size: 14px;
   font-weight: 600;
-  color: var(--text-1, #0f172a);
+  color: var(--text-1);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 .role-detail__code {
   font-size: 12px;
-  color: var(--text-3, #64748b);
+  color: var(--text-3);
   font-family: 'SFMono-Regular', Consolas, 'Liberation Mono', Menlo, monospace;
 }
 .role-detail__card {
@@ -1648,7 +1648,7 @@ watch(tableData, () => {
   margin-left: 8px;
   font-size: 12px;
   font-weight: 400;
-  color: var(--text-3, #64748b);
+  color: var(--text-3);
 }
 .role-detail__metrics {
   display: flex;
@@ -1659,27 +1659,27 @@ watch(tableData, () => {
   min-width: 0;
   padding: 8px;
   border-radius: 6px;
-  background: var(--surface-sunken, #f5f7fb);
+  background: var(--surface-sunken);
   text-align: center;
 }
 .role-detail__metric-value {
   font-size: 18px;
   font-weight: 600;
-  color: var(--text-1, #0f172a);
+  color: var(--text-1);
   line-height: 1.3;
 }
 .role-detail__metric-label {
   font-size: 12px;
-  color: var(--text-3, #64748b);
+  color: var(--text-3);
 }
 .role-detail__hint {
   margin-top: 8px;
   font-size: 12px;
-  color: #606266;
+  color: var(--text-2);
 }
 .role-detail__empty {
   font-size: 12px;
-  color: var(--text-3, #64748b);
+  color: var(--text-3);
 }
 
 /* 选中行高亮：vxe 渲染的 tr 不带本组件 scoped 属性，故用 :deep + 运行时打类（见 markSelectedRow） */

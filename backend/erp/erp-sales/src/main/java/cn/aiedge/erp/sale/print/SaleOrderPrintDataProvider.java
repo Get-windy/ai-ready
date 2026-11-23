@@ -133,9 +133,14 @@ public class SaleOrderPrintDataProvider implements PrintDataProvider {
         }
         data.put("items", rows);
 
-        // ── 跨行汇总（实体已存了就用实体的，它是权威值；为空才按明细算）──
-        data.put("totalQuantity", order.getTotalQuantity() != null
-                ? order.getTotalQuantity() : sum(items, SaleOrderItem::getQuantity));
+        // ── 跨行汇总 ──
+        // 数量合计必须与「明细里实际打印出来的行」一致：历史导入/同步数据里
+        // erp_sale_order.total_quantity 曾出现写成品类数（2）而明细合计是 150 的情况，
+        // 直接信任表头会打出「明细 150、合计 2」的自相矛盾单据。
+        // 有明细时以明细为准，没有明细才回退表头。
+        data.put("totalQuantity", items.isEmpty()
+                ? (order.getTotalQuantity() != null ? order.getTotalQuantity() : BigDecimal.ZERO)
+                : sum(items, SaleOrderItem::getQuantity));
         data.put("totalAmount", sum(items, SaleOrderItem::getAmount));
         data.put("totalAmountWithTax", sum(items, SaleOrderItem::getAmountWithTax));
         data.put("totalTaxAmount", sum(items, SaleOrderItem::getTaxAmount));

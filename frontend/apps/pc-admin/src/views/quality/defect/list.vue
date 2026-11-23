@@ -5,7 +5,7 @@
         <template #toolbar-right>
           <a-space :size="8">
             <a-tooltip v-if="buttonEnabled('config')" title="页面配置">
-              <a-button size="small" @click="showPageConfig = true"><SettingOutlined /></a-button>
+              <a-button aria-label="设置" size="small" @click="showPageConfig = true"><SettingOutlined /></a-button>
             </a-tooltip>
             <a-button v-if="buttonEnabled('refresh')" size="small" @click="fetchData">
               <template #icon><ReloadOutlined /></template>刷新
@@ -180,7 +180,7 @@
         </template>
         <span v-else>-</span>
         <a-divider>处理历史</a-divider>
-        <a-table size="small" :data-source="historyList" :pagination="false" row-key="id" :loading="historyLoading">
+        <a-table size="small" :data-source="historyList" :pagination="false" row-key="id" :loading="historyLoading" :scroll="{ x: 'max-content' }">
           <a-table-column title="处理方式" data-index="handleType" :width="100">
             <template #default="{ record }">{{ handleTypeText(record.handleType) }}</template>
           </a-table-column>
@@ -482,7 +482,7 @@ onMounted(() => { fetchData() })
 }
 .search-label {
   font-size: 13px;
-  color: var(--text-2, #475569);
+  color: var(--text-2);
   white-space: nowrap;
   flex-shrink: 0;
 }

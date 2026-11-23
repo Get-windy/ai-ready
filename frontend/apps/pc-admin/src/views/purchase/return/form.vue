@@ -48,20 +48,20 @@
             <template #actionCell="{ index, empty }">
               <template v-if="!empty">
                 <a-space :size="2">
-                  <a-button type="link" size="small" class="action-add-btn" :disabled="isLocked" @click="handleInsertProduct(index)">
+                  <a-button aria-label="新增" type="link" size="small" class="action-add-btn" :disabled="isLocked" @click="handleInsertProduct(index)">
                     <PlusCircleOutlined />
                   </a-button>
-                  <a-button type="link" size="small" class="action-del-btn" :disabled="isLocked" @click="handleRemoveProduct(index)">
+                  <a-button aria-label="移除" type="link" size="small" class="action-del-btn" :disabled="isLocked" @click="handleRemoveProduct(index)">
                     <MinusCircleOutlined />
                   </a-button>
                 </a-space>
               </template>
               <template v-else>
                 <a-space :size="2">
-                  <a-button type="link" size="small" class="action-add-btn" :disabled="isLocked" @click="handleAddProduct()">
+                  <a-button aria-label="新增" type="link" size="small" class="action-add-btn" :disabled="isLocked" @click="handleAddProduct()">
                     <PlusCircleOutlined />
                   </a-button>
-                  <a-button type="link" size="small" class="action-del-btn" disabled>
+                  <a-button aria-label="移除" type="link" size="small" class="action-del-btn" disabled>
                     <MinusCircleOutlined />
                   </a-button>
                 </a-space>
@@ -110,6 +110,14 @@
         </template>
       </BillFormPage>
 
+      <!-- 打印：与列表页共用 PrintDialog / erp-printing 渲染链路（pageCode=purchase-return） -->
+      <PrintDialog
+        ref="printDialogRef"
+        page-code="purchase-return"
+        :document-id="formData.id"
+        :print-data="printData"
+      />
+
       <!-- ═══ 源采购订单选择弹窗 ═══ -->
       <a-modal
         v-model:open="showOrderSelect"
@@ -136,7 +144,7 @@
           row-key="id"
           size="small"
           @change="handleOrderPageChange"
-        >
+         :scroll="{ x: 'max-content' }">
           <template #bodyCell="{ column, record }">
             <template v-if="column.key === 'action'">
               <a-button type="link" size="small" @click="confirmSourceOrder(record)">选择</a-button>
@@ -191,7 +199,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, ref, reactive, h, onMounted } from 'vue'
+import { computed, ref, reactive, h, onMounted, onBeforeUnmount } from 'vue'
 import { useRouter, useRoute } from 'vue-router'
 import { message, Modal } from 'ant-design-vue'
 import {
@@ -202,11 +210,13 @@ import {
   PlusCircleOutlined,
   ImportOutlined,
   SettingOutlined,
+  PrinterOutlined,
 } from '@ant-design/icons-vue'
 import ErrorBoundary from '@/components/ErrorBoundary/ErrorBoundary.vue'
 import PageContainer from '@/components/PageContainer/PageContainer.vue'
 import BillFormPage from '@/components/BillFormPage/index.vue'
 import BillDetailTable from '@/components/BillFormPage/BillDetailTable/index.vue'
+import PrintDialog from '@/components/PrintDialog/index.vue'
 import type { DetailColumnConfig } from '@/components/BillFormPage/BillDetailTable/types'
 import type { BillHeaderConfig, BasicInfoField, SummaryRow, BillFooterConfig } from '@/components/BillFormPage/types'
 import { useBillForm } from '@/components/BillFormPage/useBillForm'
@@ -642,6 +652,14 @@ const totalWeight = computed(() =>
 const availableActions = computed(() => getAvailableActions(currentStatus.value))
 
 // ═══ 页眉配置 ═══
+const printDialogRef = ref<InstanceType<typeof PrintDialog> | null>(null)
+
+/** 打印数据：已保存单据后端按 id 装配；未保存单据用当前表单内容 */
+const printData = computed(() => ({
+  ...formData,
+  items: (formData.products || []).filter((p: any) => p.productId != null),
+}))
+
 const headerConfig = computed<BillHeaderConfig>(() => ({
   title: '采购退货单',
   orderNo: formData.orderNo,
@@ -657,6 +675,7 @@ const headerConfig = computed<BillHeaderConfig>(() => ({
       label: act.label,
       icon: act.icon,
     })),
+    { key: 'print', label: '打印(F8)', icon: PrinterOutlined },
     { key: 'history', label: '历史', icon: ClockCircleOutlined },
     { key: 'config', label: '配置', icon: SettingOutlined },
   ],
@@ -928,6 +947,9 @@ function handleSearchBtn(fieldKey: string, _btnText: string) {
 // ═══ 操作处理 ═══
 async function handleAction(actionKey: string) {
   switch (actionKey) {
+    case 'print':
+      printDialogRef.value?.open()
+      break
     case 'history':
       router.push('/purchase/return')
       break
@@ -1044,6 +1066,9 @@ function handleKeydown(e: KeyboardEvent) {
   } else if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') {
     e.preventDefault()
     handleSubmit()
+  } else if (e.key === 'F8') {
+    e.preventDefault()
+    printDialogRef.value?.open()
   }
 }
 
@@ -1062,15 +1087,19 @@ onMounted(() => {
     }).catch(() => { /* 静默失败 */ })
   }
 })
+
+onBeforeUnmount(() => {
+  window.removeEventListener('keydown', handleKeydown)
+})
 </script>
 
 <style scoped>
-.action-add-btn { color: var(--brand-500, #2f6bff); padding: 0; font-size: 14px; }
-.action-del-btn { color: var(--danger-500, #e5484d); padding: 0; font-size: 14px; }
+.action-add-btn { color: var(--brand-500); padding: 0; font-size: 14px; }
+.action-del-btn { color: var(--danger-500); padding: 0; font-size: 14px; }
 .remark-section { padding: 4px 0; }
 .remark-row { display: flex; align-items: center; gap: 8px; margin-bottom: 4px; }
-.remark-label { font-size: 12px; color: var(--text-2, #475569); white-space: nowrap; min-width: 60px; }
+.remark-label { font-size: 12px; color: var(--text-2); white-space: nowrap; min-width: 60px; }
 .remark-input { flex: 1; }
-.doc-info-row { display: flex; align-items: center; gap: 16px; padding: 6px 0; font-size: 12px; color: var(--text-3, #64748b); border-top: 1px solid var(--border-subtle, #eef2f7); flex-wrap: wrap; }
+.doc-info-row { display: flex; align-items: center; gap: 16px; padding: 6px 0; font-size: 12px; color: var(--text-3); border-top: 1px solid var(--border-subtle); flex-wrap: wrap; }
 .order-select-search { display: flex; align-items: center; gap: 8px; margin-bottom: 12px; }
 </style>

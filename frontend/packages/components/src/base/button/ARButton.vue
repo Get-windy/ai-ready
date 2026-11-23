@@ -68,14 +68,13 @@ const handleClick = (event: MouseEvent) => {
   justify-content: center;
   padding: 8px 16px;
   border: 1px solid transparent;
-  border-radius: 4px;
-  font-size: 14px;
+  border-radius: var(--ar-border-radius-base);
+  font-size: var(--ar-font-size-base);
   font-weight: 500;
   line-height: 1.5;
   cursor: pointer;
-  transition: all 0.2s cubic-bezier(0.645, 0.045, 0.355, 1);
+  transition: all var(--ar-transition-duration) cubic-bezier(0.645, 0.045, 0.355, 1);
   user-select: none;
-  outline: none;
   white-space: nowrap;
   vertical-align: middle;
 
@@ -85,120 +84,130 @@ const handleClick = (event: MouseEvent) => {
   }
 
   &--round {
-    border-radius: 20px;
+    border-radius: var(--ar-border-radius-round);
   }
 
   &--large {
     padding: 12px 20px;
-    font-size: 16px;
+    font-size: var(--ar-font-size-medium);
   }
 
   &--small {
     padding: 6px 12px;
-    font-size: 13px;
+    font-size: var(--ar-font-size-small);
   }
 
   &--mini {
     padding: 4px 8px;
-    font-size: 12px;
+    font-size: var(--ar-font-size-extra-small);
   }
 
   &--default {
-    color: var(--ar-button-default-color, #606266);
-    background-color: var(--ar-button-default-bg, #fff);
-    border-color: var(--ar-button-default-border, #dcdfe6);
+    color: var(--ar-button-default-color);
+    background-color: var(--ar-button-default-bg);
+    border-color: var(--ar-button-default-border);
 
     &:hover {
-      color: var(--ar-button-default-hover-color, #409eff);
-      background-color: var(--ar-button-default-hover-bg, #fff);
-      border-color: var(--ar-button-default-hover-border, #c6e2ff);
+      color: var(--ar-button-default-hover-color);
+      background-color: var(--ar-button-default-hover-bg);
+      border-color: var(--ar-button-default-hover-border);
     }
 
     &:active {
-      color: var(--ar-button-default-active-color, #3a8ee6);
-      background-color: var(--ar-button-default-active-bg, #fff);
-      border-color: var(--ar-button-default-active-border, #3a8ee6);
+      color: var(--ar-button-default-active-color);
+      background-color: var(--ar-button-default-active-bg);
+      border-color: var(--ar-button-default-active-border);
     }
   }
 
   &--primary {
-    color: var(--ar-button-primary-color, #fff);
-    background-color: var(--ar-button-primary-bg, #409eff);
-    border-color: var(--ar-button-primary-border, #409eff);
+    color: var(--ar-button-primary-color);
+    background-color: var(--ar-button-primary-bg);
+    border-color: var(--ar-button-primary-border);
 
     &:hover {
-      background-color: var(--ar-button-primary-hover-bg, #66b1ff);
-      border-color: var(--ar-button-primary-hover-border, #66b1ff);
+      background-color: var(--ar-button-primary-hover-bg);
+      border-color: var(--ar-button-primary-hover-border);
     }
 
     &:active {
-      background-color: var(--ar-button-primary-active-bg, #3a8ee6);
-      border-color: var(--ar-button-primary-active-border, #3a8ee6);
+      background-color: var(--ar-button-primary-active-bg);
+      border-color: var(--ar-button-primary-active-border);
     }
   }
 
   &--success {
-    color: var(--ar-button-success-color, #fff);
-    background-color: var(--ar-button-success-bg, #67c23a);
-    border-color: var(--ar-button-success-border, #67c23a);
+    color: var(--ar-button-success-color);
+    background-color: var(--ar-button-success-bg);
+    border-color: var(--ar-button-success-border);
 
     &:hover {
-      background-color: var(--ar-button-success-hover-bg, #85ce61);
-      border-color: var(--ar-button-success-hover-border, #85ce61);
+      background-color: var(--ar-button-success-hover-bg);
+      border-color: var(--ar-button-success-hover-border);
     }
 
     &:active {
-      background-color: var(--ar-button-success-active-bg, #5daf34);
-      border-color: var(--ar-button-success-active-border, #5daf34);
+      background-color: var(--ar-button-success-active-bg);
+      border-color: var(--ar-button-success-active-border);
     }
   }
 
   &--warning {
-    color: var(--ar-button-warning-color, #fff);
-    background-color: var(--ar-button-warning-bg, #e6a23c);
-    border-color: var(--ar-button-warning-border, #e6a23c);
+    color: var(--ar-button-warning-color);
+    background-color: var(--ar-button-warning-bg);
+    border-color: var(--ar-button-warning-border);
 
     &:hover {
-      background-color: var(--ar-button-warning-hover-bg, #ebb563);
-      border-color: var(--ar-button-warning-hover-border, #ebb563);
+      background-color: var(--ar-button-warning-hover-bg);
+      border-color: var(--ar-button-warning-hover-border);
     }
 
     &:active {
-      background-color: var(--ar-button-warning-active-bg, #cf9236);
-      border-color: var(--ar-button-warning-active-border, #cf9236);
+      background-color: var(--ar-button-warning-active-bg);
+      border-color: var(--ar-button-warning-active-border);
     }
   }
 
   &--danger {
-    color: var(--ar-button-danger-color, #fff);
-    background-color: var(--ar-button-danger-bg, #f56c6c);
-    border-color: var(--ar-button-danger-border, #f56c6c);
+    color: var(--ar-button-danger-color);
+    background-color: var(--ar-button-danger-bg);
+    border-color: var(--ar-button-danger-border);
 
     &:hover {
-      background-color: var(--ar-button-danger-hover-bg, #f78989);
-      border-color: var(--ar-button-danger-hover-border, #f78989);
+      background-color: var(--ar-button-danger-hover-bg);
+      border-color: var(--ar-button-danger-hover-border);
     }
 
     &:active {
-      background-color: var(--ar-button-danger-active-bg, #dd6161);
-      border-color: var(--ar-button-danger-active-border, #dd6161);
+      background-color: var(--ar-button-danger-active-bg);
+      border-color: var(--ar-button-danger-active-border);
     }
   }
 
   &--info {
-    color: var(--ar-button-info-color, #fff);
-    background-color: var(--ar-button-info-bg, #909399);
-    border-color: var(--ar-button-info-border, #909399);
+    color: var(--ar-button-info-color);
+    background-color: var(--ar-button-info-bg);
+    border-color: var(--ar-button-info-border);
 
     &:hover {
-      background-color: var(--ar-button-info-hover-bg, #a6a9ad);
-      border-color: var(--ar-button-info-hover-border, #a6a9ad);
+      background-color: var(--ar-button-info-hover-bg);
+      border-color: var(--ar-button-info-hover-border);
     }
 
     &:active {
-      background-color: var(--ar-button-info-active-bg, #82848a);
-      border-color: var(--ar-button-info-active-border, #82848a);
+      background-color: var(--ar-button-info-active-bg);
+      border-color: var(--ar-button-info-active-border);
     }
+  }
+
+  /* 键盘焦点环：只在键盘/辅助技术操作时出现（原生 button 根元素） */
+  &:focus-visible {
+    outline: 2px solid var(--ar-color-primary);
+    outline-offset: 2px;
+  }
+
+  &:focus:not(:focus-visible) {
+    outline: none;
   }
 
   &:disabled,

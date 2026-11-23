@@ -303,6 +303,40 @@ class FormatEngineTest {
     }
 
     @Test
+    @DisplayName("HTML 渲染：外部导入的零尺寸明细表不被 0 宽隐藏")
+    void testZeroSizeTableFallsBackToFullWidth() {
+        // ql361 迁移出来的模板常常是 {"w":0,"h":0}；旧逻辑输出 width:0mm，
+        // 整张明细表在纸上「消失」。这里固化为：非正尺寸 → right:0 + 高度自适应。
+        String templateJson = """
+                {
+                    "paperSize": "A4",
+                    "components": [
+                        {
+                            "type": "table",
+                            "x": 0, "y": 114, "w": 0, "h": 0,
+                            "field": "items",
+                            "columns": [
+                                {"header": "商品", "field": "name", "width": "80px"},
+                                {"header": "数量", "field": "qty", "width": "40px"}
+                            ]
+                        }
+                    ]
+                }
+                """;
+        String dataJson = """
+                {"items": [{"name": "商品A", "qty": 10}]}
+                """;
+
+        String html = formatEngine.renderToHtml(templateJson, dataJson);
+        assertNotNull(html);
+        assertFalse(html.contains("width:0mm"), "零宽表格不应生成 width:0mm");
+        assertTrue(html.contains("right:0;"), "应回退为铺满可用宽度");
+        assertFalse(html.contains("min-height:0mm"), "零高表格不应生成 min-height:0mm");
+        assertTrue(html.contains("<table"));
+        assertTrue(html.contains("商品A"));
+    }
+
+    @Test
     @DisplayName("HTML 渲染：条码编码为 PNG 内嵌")
     void testRenderBarcode() {
         String templateJson = """

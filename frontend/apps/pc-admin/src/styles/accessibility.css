@@ -27,14 +27,14 @@
 /* 高对比度模式 */
 .high-contrast {
   --text-color: #000;
-  --background-color: var(--surface, #fff);
+  --background-color: var(--surface);
   --primary-color: #000;
   --border-color: #000;
 }
 
 .high-contrast body {
   color: #000 !important;
-  background: var(--surface, #fff) !important;
+  background: var(--surface) !important;
 }
 
 .high-contrast a {
@@ -47,7 +47,7 @@
 .high-contrast select,
 .high-contrast textarea {
   border: 2px solid #000 !important;
-  background: var(--surface, #fff) !important;
+  background: var(--surface) !important;
   color: #000 !important;
 }
 
@@ -99,7 +99,7 @@
 @media (prefers-contrast: high) {
   body {
     color: #000 !important;
-    background: var(--surface, #fff) !important;
+    background: var(--surface) !important;
   }
 
   a {
@@ -112,7 +112,7 @@
   select,
   textarea {
     border: 2px solid #000 !important;
-    background: var(--surface, #fff) !important;
+    background: var(--surface) !important;
     color: #000 !important;
   }
 
@@ -148,14 +148,14 @@
 
 @media (prefers-contrast: low) {
   body {
-    color: var(--text-1, #0f172a) !important;
-    background: var(--surface-sunken, #f5f7fb) !important;
+    color: var(--text-1) !important;
+    background: var(--surface-sunken) !important;
   }
 }
 
 /* 焦点样式 — 鼠标点击不显示 outline，键盘 Tab 才显示 */
 :focus {
-  outline: 2px solid var(--brand-500, #2f6bff);
+  outline: 2px solid var(--brand-500);
   outline-offset: 2px;
 }
 
@@ -164,7 +164,7 @@
 }
 
 :focus-visible {
-  outline: 2px solid var(--brand-500, #2f6bff);
+  outline: 2px solid var(--brand-500);
   outline-offset: 2px;
   box-shadow: 0 0 0 2px rgba(24, 144, 255, 0.2);
 }
@@ -176,7 +176,7 @@ input:focus-visible,
 select:focus-visible,
 textarea:focus-visible,
 [tabindex]:focus-visible {
-  outline: 2px solid var(--brand-500, #2f6bff);
+  outline: 2px solid var(--brand-500);
   outline-offset: 2px;
   border-radius: 2px;
 }
@@ -194,10 +194,10 @@ textarea:focus-visible,
   position: absolute;
   top: -100%;
   left: 16px;
-  background: var(--brand-500, #2f6bff);
+  background: var(--brand-500);
   color: #fff;
   padding: 12px 20px;
-  z-index: 10000;
+  z-index: calc(var(--z-toast, 1080) + 20);
   text-decoration: none;
   font-weight: 600;
   font-size: 14px;
@@ -217,10 +217,10 @@ textarea:focus-visible,
   position: absolute;
   top: -40px;
   left: 0;
-  background: var(--brand-500, #2f6bff);
+  background: var(--brand-500);
   color: #fff;
   padding: 8px 16px;
-  z-index: 9999;
+  z-index: calc(var(--z-toast, 1080) + 10);
   text-decoration: none;
   font-weight: 600;
 }
@@ -233,30 +233,17 @@ textarea:focus-visible,
 [role="button"]:focus,
 [role="link"]:focus,
 [role="menuitem"]:focus {
-  outline: 2px solid var(--brand-500, #2f6bff);
+  outline: 2px solid var(--brand-500);
   outline-offset: 2px;
 }
 
-/* ARIA 标签隐藏 */
-[aria-hidden="true"] {
-  display: none;
-}
-
-/* 禁用状态 */
-[disabled],
+/* 禁用状态
+   注意：不再处理原生 [disabled]，避免覆盖组件库自身的禁用视觉；
+   移除 pointer-events:none，防止禁用容器内的提示/说明无法被读取或悬停；
+   opacity 不低于 0.65 以保证文字对比度。 */
 [aria-disabled="true"] {
-  opacity: 0.5;
+  opacity: 0.65;
   cursor: not-allowed;
-  pointer-events: none;
-}
-
-/* 活动状态指示 */
-[aria-expanded="true"]::after {
-  content: ' ▲';
-}
-
-[aria-expanded="false"]::after {
-  content: ' ▼';
 }
 
 /* 当前项指示 */
@@ -267,23 +254,17 @@ textarea:focus-visible,
 
 /* 选中项指示 */
 [aria-selected="true"] {
-  background: var(--brand-50, #eef3ff);
+  background: var(--brand-50);
 }
 
 /* 有效的输入 */
 [aria-invalid="false"] {
-  border-color: var(--success-500, #16a34a);
+  border-color: var(--success-500);
 }
 
 /* 无效的输入 */
 [aria-invalid="true"] {
-  border-color: var(--danger-500, #e5484d);
-}
-
-/* 必填项标记 */
-[aria-required="true"]::after {
-  content: ' *';
-  color: var(--danger-500, #e5484d);
+  border-color: var(--danger-500);
 }
 
 /* 加载状态 */
@@ -300,7 +281,7 @@ textarea:focus-visible,
   height: 20px;
   margin: -10px 0 0 -10px;
   border: 2px solid #f3f3f3;
-  border-top: 2px solid var(--brand-500, #2f6bff);
+  border-top: 2px solid var(--brand-500);
   border-radius: 50%;
   animation: spin 1s linear infinite;
 }
@@ -317,7 +298,7 @@ textarea:focus-visible,
   left: 0;
   width: 100%;
   height: 100%;
-  z-index: 1000;
+  z-index: var(--z-modal, 1050);
 }
 
 /* 工具提示无障碍
@@ -332,7 +313,7 @@ textarea:focus-visible,
   border-radius: 4px;
   font-size: 12px;
   max-width: 250px;
-  z-index: 1050;
+  z-index: var(--z-modal, 1050);
 }
 
 /* 菜单无障碍 */
@@ -349,13 +330,13 @@ textarea:focus-visible,
 
 [role="menuitem"]:hover,
 [role="menuitem"]:focus {
-  background: var(--surface-sunken, #f5f7fb);
+  background: var(--surface-sunken);
 }
 
 /* 标签页无障碍 */
 [role="tablist"] {
   display: flex;
-  border-bottom: 1px solid var(--border-subtle, #eef2f7);
+  border-bottom: 1px solid var(--border-subtle);
 }
 
 [role="tab"] {
@@ -366,12 +347,12 @@ textarea:focus-visible,
 
 [role="tab"]:hover,
 [role="tab"]:focus {
-  color: var(--brand-500, #2f6bff);
+  color: var(--brand-500);
 }
 
 [role="tab"][aria-selected="true"] {
-  color: var(--brand-500, #2f6bff);
-  border-bottom-color: var(--brand-500, #2f6bff);
+  color: var(--brand-500);
+  border-bottom-color: var(--brand-500);
 }
 
 /* 对话框无障碍 - 注意：不可覆盖 Ant Design Vue Modal 的 [role="dialog"] 样式
@@ -382,11 +363,11 @@ textarea:focus-visible,
   top: 50%;
   left: 50%;
   transform: translate(-50%, -50%);
-  background: var(--surface, #fff);
+  background: var(--surface);
   border-radius: 4px;
   box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
   padding: 24px;
-  z-index: 1000;
+  z-index: var(--z-modal, 1050);
 }
 
 .custom-dialog[role="dialog"] h2:first-child {
@@ -401,19 +382,19 @@ textarea:focus-visible,
 }
 
 [role="alert"].error {
-  background: #fff1f0;
+  background: var(--danger-50);
   border: 1px solid #ffa39e;
-  color: #cf1322;
+  color: var(--danger-600);
 }
 
 [role="alert"].warning {
-  background: #fffbe6;
+  background: var(--warning-50);
   border: 1px solid #ffe58f;
   color: #ad8b00;
 }
 
 [role="alert"].success {
-  background: #f6ffed;
+  background: var(--success-50);
   border: 1px solid #b7eb8f;
   color: #389e0d;
 }
@@ -429,6 +410,6 @@ textarea:focus-visible,
 
 [role="progressbar"] > div {
   height: 100%;
-  background: var(--brand-500, #2f6bff);
+  background: var(--brand-500);
   transition: width 0.3s ease;
 }

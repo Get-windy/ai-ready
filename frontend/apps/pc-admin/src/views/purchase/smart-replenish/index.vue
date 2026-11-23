@@ -451,9 +451,9 @@ onMounted(() => {
 </script>
 
 <style scoped>
-.search-area { padding: 8px 16px; background: var(--surface, #fff); border-bottom: 1px solid var(--border-subtle, #eef2f7); flex-shrink: 0; }
+.search-area { padding: 8px 16px; background: var(--surface); border-bottom: 1px solid var(--border-subtle); flex-shrink: 0; }
 .hint-bar {
-  background: #fffbe6;
+  background: var(--warning-50);
   border: 1px solid #ffe58f;
   border-radius: 4px;
   padding: 6px 12px;
@@ -470,7 +470,7 @@ onMounted(() => {
 .search-field-item :deep(.ant-select .ant-select-selector) { font-size: 13px; }
 .search-field-item :deep(.ant-picker) { width: 100%; }
 .search-field-item :deep(.ant-input-number) { width: 100%; }
-.search-select-wrap { display: flex; align-items: center; width: 100%; border: 1px solid var(--border-default, #e2e8f0); border-radius: 4px; background: var(--surface, #fff); }
+.search-select-wrap { display: flex; align-items: center; width: 100%; border: 1px solid var(--border-default); border-radius: 4px; background: var(--surface); }
 .search-select-wrap:hover { border-color: #4096ff; }
 .search-select-label { font-size: 12px; color: rgba(0,0,0,0.65); white-space: nowrap; flex-shrink: 0; padding-left: 8px; }
 .search-select-wrap :deep(.ant-select) { flex: 0 0 52px; }
@@ -478,9 +478,9 @@ onMounted(() => {
 .search-select-wrap :deep(.ant-input-number) { flex: 1; min-width: 0; border: none; border-radius: 0; }
 .search-action-item { flex-shrink: 0; }
 
-.table-footer { display: flex; align-items: center; padding: 6px 12px; background: var(--surface-sunken, #f5f7fb); border: 1px solid var(--border-subtle, #eef2f7); border-top: none; font-size: 12px; color: var(--text-1, #0f172a); }
+.table-footer { display: flex; align-items: center; padding: 6px 12px; background: var(--surface-sunken); border: 1px solid var(--border-subtle); border-top: none; font-size: 12px; color: var(--text-1); }
 .footer-label { font-weight: 600; min-width: 90px; }
 .footer-values { flex: 1; display: flex; gap: 18px; flex-wrap: wrap; }
-.footer-highlight { color: var(--danger-500, #e5484d); font-weight: 600; }
-.plan-qty { font-weight: 600; color: var(--danger-500, #e5484d); }
+.footer-highlight { color: var(--danger-500); font-weight: 600; }
+.plan-qty { font-weight: 600; color: var(--danger-500); }
 </style>

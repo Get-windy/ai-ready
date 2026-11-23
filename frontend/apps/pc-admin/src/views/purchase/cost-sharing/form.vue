@@ -149,7 +149,7 @@
           row-key="id"
           size="small"
           :row-selection="expenseSelection"
-        >
+         :scroll="{ x: 'max-content' }">
           <template #bodyCell="{ column, record }">
             <template v-if="column.key === 'expenseAmount'">¥{{ fmtAmount(record.totalAmount) }}</template>
           </template>
@@ -190,7 +190,7 @@
           row-key="id"
           size="small"
           :row-selection="inboundSelection"
-        >
+         :scroll="{ x: 'max-content' }">
           <template #bodyCell="{ column, record }">
             <template v-if="column.key === 'totalAmount'">¥{{ fmtAmount(record.totalAmount) }}</template>
             <template v-if="column.key === 'status'">
@@ -783,7 +783,7 @@ onUnmounted(() => {
   padding: 0 16px 8px;
 }
 .table-block {
-  border: 1px solid var(--border-subtle, #eef2f7);
+  border: 1px solid var(--border-subtle);
   border-radius: 6px;
   overflow: hidden;
 }
@@ -793,11 +793,11 @@ onUnmounted(() => {
   justify-content: space-between;
   gap: 8px;
   padding: 8px 12px;
-  background: var(--surface-sunken, #f5f7fb);
-  border-bottom: 1px solid var(--border-subtle, #eef2f7);
+  background: var(--surface-sunken);
+  border-bottom: 1px solid var(--border-subtle);
 }
 .block-title { font-size: 14px; font-weight: 600; }
-.block-subtitle { font-size: 12px; color: var(--text-3, #64748b); margin-right: auto; }
+.block-subtitle { font-size: 12px; color: var(--text-3); margin-right: auto; }
 .picker-search {
   display: flex; gap: 8px; align-items: center; margin-bottom: 12px;
 }
@@ -806,7 +806,7 @@ onUnmounted(() => {
 }
 .doc-info-row {
   display: flex; flex-wrap: wrap; gap: 16px; align-items: center;
-  padding: 12px 0; font-size: 13px; color: var(--text-2, #475569);
+  padding: 12px 0; font-size: 13px; color: var(--text-2);
 }
 .doc-info-item { display: inline-flex; align-items: center; gap: 6px; }
 </style>

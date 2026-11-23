@@ -36,7 +36,7 @@
               title="页面配置"
               placement="bottom"
             >
-              <a-button
+              <a-button aria-label="设置"
                 size="small"
                 class="btn-config"
                 @click="showPageConfig = true"
@@ -972,8 +972,8 @@ onBeforeUnmount(() => window.removeEventListener('keydown', handleF8Key))
 
 .search-area {
   padding: 8px 16px;
-  background: var(--surface, #fff);
-  border-bottom: 1px solid var(--border-subtle, #eef2f7);
+  background: var(--surface);
+  border-bottom: 1px solid var(--border-subtle);
   flex-shrink: 0;
 }
 .search-grid {
@@ -991,9 +991,9 @@ onBeforeUnmount(() => window.removeEventListener('keydown', handleF8Key))
   display: flex;
   align-items: center;
   width: 100%;
-  border: 1px solid var(--border-default, #e2e8f0);
+  border: 1px solid var(--border-default);
   border-radius: 4px;
-  background: var(--surface, #fff);
+  background: var(--surface);
 }
 .search-select-wrap:hover {
   border-color: #4096ff;
@@ -1042,24 +1042,24 @@ onBeforeUnmount(() => window.removeEventListener('keydown', handleF8Key))
 }
 
 .cell-link {
-  color: var(--brand-500, #2f6bff);
+  color: var(--brand-500);
   cursor: pointer;
 }
 .cell-link:hover {
   text-decoration: underline;
 }
 .text-danger {
-  color: var(--danger-500, #e5484d);
+  color: var(--danger-500);
   font-weight: 600;
 }
 
 /* 橙色新增按钮（资料模块统一） */
 .btn-add {
-  background: #ff6b35 !important;
+  background: var(--accent-orange) !important;
   border-color: #ff6b35 !important;
 }
 .btn-add:hover {
-  background: #e55a2b !important;
+  background: var(--accent-orange-600) !important;
   border-color: #e55a2b !important;
 }
 

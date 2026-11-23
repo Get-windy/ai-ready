@@ -52,9 +52,9 @@
           >
             <template #actionCell="{ index, empty }">
               <a-space :size="2">
-                <a-button v-if="!empty" type="link" size="small" class="action-add-btn" :disabled="isLocked" @click="handleInsertProduct(index)"><PlusCircleOutlined /></a-button>
-                <a-button v-if="!empty" type="link" size="small" class="action-del-btn" :disabled="isLocked" @click="handleRemoveProduct(index)"><MinusCircleOutlined /></a-button>
-                <a-button v-else type="link" size="small" class="action-add-btn" :disabled="isLocked" @click="handleAddProduct()"><PlusCircleOutlined /></a-button>
+                <a-button aria-label="新增" v-if="!empty" type="link" size="small" class="action-add-btn" :disabled="isLocked" @click="handleInsertProduct(index)"><PlusCircleOutlined /></a-button>
+                <a-button aria-label="移除" v-if="!empty" type="link" size="small" class="action-del-btn" :disabled="isLocked" @click="handleRemoveProduct(index)"><MinusCircleOutlined /></a-button>
+                <a-button aria-label="新增" v-else type="link" size="small" class="action-add-btn" :disabled="isLocked" @click="handleAddProduct()"><PlusCircleOutlined /></a-button>
               </a-space>
             </template>
           </BillDetailTable>
@@ -81,7 +81,7 @@
         <a-tabs v-model:active-key="configModalTab" size="small">
           <a-tab-pane key="pageConfig" tab="页面配置">
             <p class="config-hint">勾选后自动保存，该设置对所有操作员生效</p>
-            <a-table :columns="pageConfigTableColumns" :data-source="pageConfigFields" :pagination="false" size="small" row-key="key">
+            <a-table :columns="pageConfigTableColumns" :data-source="pageConfigFields" :pagination="false" size="small" row-key="key" :scroll="{ x: 'max-content' }">
               <template #bodyCell="{ column, record }">
                 <template v-if="column.key === 'displayName'"><a-input v-model:value="record.displayName" size="small" @blur="saveFormConfig" /></template>
                 <template v-if="column.key === 'visible'"><a-checkbox :checked="record.visible" @change="(e: any) => handlePageConfigVisibleChange(record.key, e.target.checked)" /></template>
@@ -696,14 +696,14 @@ function openPrintDialog() {
 </script>
 
 <style scoped>
-.action-add-btn { color: var(--brand-500, #2f6bff); padding: 0; font-size: 14px; }
-.action-del-btn { color: var(--danger-500, #e5484d); padding: 0; font-size: 14px; }
+.action-add-btn { color: var(--brand-500); padding: 0; font-size: 14px; }
+.action-del-btn { color: var(--danger-500); padding: 0; font-size: 14px; }
 .remark-section { display: flex; flex-direction: column; gap: 10px; margin-bottom: 12px; }
 .remark-row { display: flex; align-items: center; gap: 10px; }
-.remark-label { font-size: 13px; color: var(--text-2, #475569); white-space: nowrap; }
+.remark-label { font-size: 13px; color: var(--text-2); white-space: nowrap; }
 .doc-info-row { display: flex; flex-wrap: wrap; gap: 8px 20px; font-size: 12px; color: #888; }
 .doc-info-item { display: inline-flex; align-items: center; gap: 4px; }
-.config-hint { color: var(--text-3, #64748b); font-size: 12px; margin-bottom: 12px; }
+.config-hint { color: var(--text-3); font-size: 12px; margin-bottom: 12px; }
 .scan-row { display: flex; align-items: center; gap: 8px; margin-bottom: 12px; }
-.scan-hint { font-size: 12px; color: var(--text-3, #64748b); }
+.scan-hint { font-size: 12px; color: var(--text-3); }
 </style>

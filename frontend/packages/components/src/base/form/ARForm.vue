@@ -1,15 +1,18 @@
 <template>
   <a-form
     ref="formRef"
+    class="ar-form"
     :model="model"
     :rules="rules as any"
     :label-col="labelColConfig"
     :wrapper-col="wrapperColConfig"
     :colon="false"
-    :layout="inline ? 'inline' : 'horizontal'"
+    :layout="layoutMode"
     :size="size as any"
     :disabled="disabled"
     :validate-on-rule-change="validateOnRuleChange"
+    :aria-label="ariaLabel || undefined"
+    :role="ariaRole || undefined"
     @finish="handleFinish"
     @finish-failed="handleFinishFailed"
   >
@@ -47,6 +50,10 @@ interface Props {
   disabled?: boolean
   validateOnRuleChange?: boolean
   hideRequiredAsterisk?: boolean
+  /** 表单整体可访问名称（如「新增客户」），会透传到 <form> 的 aria-label */
+  ariaLabel?: string
+  /** 表单容器角色：筛选类表单可用 'search'，其余保持默认 */
+  ariaRole?: string
 }
 
 const props = withDefaults(defineProps<Props>(), {
@@ -69,6 +76,15 @@ const emit = defineEmits<{
 }>()
 
 const formRef = ref<FormInstance>()
+
+/**
+ * 布局：labelPosition === 'top' 走 antd 的 vertical，其余沿用 horizontal / inline。
+ * 此前 labelPosition 只声明未生效。
+ */
+const layoutMode = computed<'horizontal' | 'inline' | 'vertical'>(() => {
+  if (props.inline) return 'inline'
+  return props.labelPosition === 'top' ? 'vertical' : 'horizontal'
+})
 
 const labelColConfig = computed(() => {
   if (props.labelWidth) {
@@ -127,10 +143,18 @@ defineExpose({
 </script>
 
 <style lang="scss" scoped>
+/*
+ * 表单项由 AntD 在本组件插槽内渲染，scoped 选择器命中不到，
+ * 因此统一用 :deep() 保证表单级样式真正生效。
+ */
 .ar-form {
+  :deep(.ant-form-item) {
+    align-items: flex-start;
+  }
+
   &--inline {
-    .ant-form-item {
-      margin-right: var(--ar-spacing-lg, 16px);
+    :deep(.ant-form-item) {
+      margin-right: var(--ar-spacing-lg);
     }
   }
 

@@ -57,7 +57,7 @@
           <template #actionCell="{ index, empty }">
             <template v-if="!empty">
               <a-space :size="2">
-                <a-button
+                <a-button aria-label="新增"
                   type="link"
                   size="small"
                   class="action-add-btn"
@@ -66,7 +66,7 @@
                 >
                   <PlusCircleOutlined />
                 </a-button>
-                <a-button
+                <a-button aria-label="移除"
                   type="link"
                   size="small"
                   class="action-del-btn"
@@ -79,7 +79,7 @@
             </template>
             <template v-else>
               <a-space :size="2">
-                <a-button
+                <a-button aria-label="新增"
                   type="link"
                   size="small"
                   class="action-add-btn"
@@ -88,7 +88,7 @@
                 >
                   <PlusCircleOutlined />
                 </a-button>
-                <a-button
+                <a-button aria-label="移除"
                   type="link"
                   size="small"
                   class="action-del-btn"
@@ -191,7 +191,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, ref, onMounted } from 'vue'
+import { computed, ref, onMounted, onBeforeUnmount } from 'vue'
 
 defineOptions({ name: 'SaleOutboundForm' })
 import { useRouter, useRoute } from 'vue-router'
@@ -638,10 +638,8 @@ const tableSummaryColumns = computed(() => [
 
 const headerConfig = computed<BillHeaderConfig>(() => {
   const actions: HeaderAction[] = [
-    { key: 'print', label: '打印(F8)', icon: PrinterOutlined, children: [
-      { key: 'print-outbound', label: '打印出库单' },
-      { key: 'print-summary', label: '打印汇总' },
-    ]},
+    // 单据表单只打印当前这张出库单；汇总属于列表页
+    { key: 'print', label: '打印(F8)', icon: PrinterOutlined },
     { key: 'page-config', label: '', icon: SettingOutlined },
     { key: 'history', label: '历史', icon: ClockCircleOutlined },
     // 非草稿单据：导入会覆盖明细、保存草稿会改表头，一律不提供入口
@@ -1233,8 +1231,7 @@ function handleAction(actionKey: string, _parentKey?: string) {
     case 'copy-outbound':
       handleCopyOutbound()
       break
-    case 'print-outbound':
-    case 'print-summary':
+    case 'print':
       handlePrint()
       break
     case 'import':
@@ -1345,23 +1342,36 @@ function formatNow() {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')} ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`
 }
 
+/** F8 打印：与「打印(F8)」按钮同一入口 */
+function handlePrintHotkey(e: KeyboardEvent) {
+  if (e.key === 'F8') {
+    e.preventDefault()
+    handlePrint()
+  }
+}
+
 // ── 生命周期 ──
 onMounted(() => {
+  window.addEventListener('keydown', handlePrintHotkey)
   if (formData.products.length === 0) {
     for (let i = 0; i < 20; i++) handleAddProduct()
   }
+})
+
+onBeforeUnmount(() => {
+  window.removeEventListener('keydown', handlePrintHotkey)
 })
 </script>
 
 <style scoped>
 .action-add-btn {
-  color: var(--brand-500, #2f6bff);
+  color: var(--brand-500);
   padding: 0;
   font-size: 14px;
 }
 
 .action-del-btn {
-  color: var(--danger-500, #e5484d);
+  color: var(--danger-500);
   padding: 0;
   font-size: 14px;
 }
@@ -1379,7 +1389,7 @@ onMounted(() => {
 
 .remark-label {
   font-size: 12px;
-  color: var(--text-2, #475569);
+  color: var(--text-2);
   white-space: nowrap;
   min-width: 60px;
 }
@@ -1394,12 +1404,12 @@ onMounted(() => {
   gap: 16px;
   padding: 6px 0;
   font-size: 12px;
-  color: var(--text-3, #64748b);
-  border-top: 1px solid var(--border-subtle, #eef2f7);
+  color: var(--text-3);
+  border-top: 1px solid var(--border-subtle);
 }
 
 .doc-info-link {
-  color: var(--brand-500, #2f6bff);
+  color: var(--brand-500);
   font-size: 12px;
 }
 </style>

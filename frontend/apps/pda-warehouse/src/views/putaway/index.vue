@@ -19,9 +19,9 @@ const putawayTasks = ref<PutawayTask[]>([])
 const loading = ref(false)
 
 const statusMap: Record<number, { label: string; color: string }> = {
-  0: { label: '待上架', color: '#969799' },
-  1: { label: '上架中', color: '#1988fa' },
-  2: { label: '已完成', color: '#07c160' },
+  0: { label: '待上架', color: 'var(--text-3)' },
+  1: { label: '上架中', color: 'var(--brand-500)' },
+  2: { label: '已完成', color: 'var(--success-500)' },
 }
 
 onMounted(() => {
@@ -152,7 +152,8 @@ const handleScanPutaway = () => {
 <style lang="scss" scoped>
 .putaway-page {
   min-height: 100vh;
-  background: var(--surface-sunken, #f5f7fb);
+  min-height: 100dvh;
+  background: var(--surface-sunken);
   padding-bottom: 60px;
 }
 
@@ -181,25 +182,25 @@ const handleScanPutaway = () => {
 
       .label {
         width: 70px;
-        color: var(--text-3, #64748b);
+        color: var(--text-3);
       }
 
       .value {
-        color: var(--text-1, #0f172a);
+        color: var(--text-1);
       }
     }
   }
 
   .progress-bar {
-    height: 4px;
-    background: #ebedf0;
+    height: 8px;
+    background: var(--border-subtle);
     border-radius: 2px;
     margin-top: 12px;
     overflow: hidden;
 
     .progress-fill {
       height: 100%;
-      background: var(--success-500, #16a34a);
+      background: var(--success-500);
       transition: width 0.3s;
     }
   }

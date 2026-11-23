@@ -124,8 +124,8 @@
           </template>
           <template #actionCell="{ index, empty }">
             <a-space :size="2">
-              <a-button type="link" size="small" class="action-btn" :disabled="!editable" @click="addRow('product', index)"><PlusCircleOutlined /></a-button>
-              <a-button v-if="!empty" type="link" size="small" class="action-btn danger" :disabled="!editable" @click="removeRow('product', index)"><MinusCircleOutlined /></a-button>
+              <a-button aria-label="新增" type="link" size="small" class="action-btn" :disabled="!editable" @click="addRow('product', index)"><PlusCircleOutlined /></a-button>
+              <a-button aria-label="移除" v-if="!empty" type="link" size="small" class="action-btn danger" :disabled="!editable" @click="removeRow('product', index)"><MinusCircleOutlined /></a-button>
             </a-space>
           </template>
         </BillDetailTable>
@@ -160,8 +160,8 @@
           </template>
           <template #actionCell="{ index, empty }">
             <a-space :size="2">
-              <a-button type="link" size="small" class="action-btn" :disabled="!editable" @click="addRow('material', index)"><PlusCircleOutlined /></a-button>
-              <a-button v-if="!empty" type="link" size="small" class="action-btn danger" :disabled="!editable" @click="removeRow('material', index)"><MinusCircleOutlined /></a-button>
+              <a-button aria-label="新增" type="link" size="small" class="action-btn" :disabled="!editable" @click="addRow('material', index)"><PlusCircleOutlined /></a-button>
+              <a-button aria-label="移除" v-if="!empty" type="link" size="small" class="action-btn danger" :disabled="!editable" @click="removeRow('material', index)"><MinusCircleOutlined /></a-button>
             </a-space>
           </template>
         </BillDetailTable>
@@ -220,7 +220,7 @@
         <a-tabs v-model:active-key="configModalTab" size="small">
           <a-tab-pane key="pageConfig" tab="页面配置">
             <p class="config-hint">勾选后自动保存，该设置对所有操作员生效</p>
-            <a-table :columns="pageConfigTableColumns" :data-source="pageConfigFields" :pagination="false" size="small" row-key="key">
+            <a-table :columns="pageConfigTableColumns" :data-source="pageConfigFields" :pagination="false" size="small" row-key="key" :scroll="{ x: 'max-content' }">
               <template #bodyCell="{ column, record }">
                 <template v-if="column.key === 'displayName'">
                   <a-input v-model:value="record.displayName" size="small" @blur="saveFormConfig" />
@@ -1120,7 +1120,7 @@ onBeforeUnmount(() => {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  background: var(--surface, #fff);
+  background: var(--surface);
   border-radius: 8px;
   padding: 10px 16px;
   margin-bottom: 12px;
@@ -1130,7 +1130,7 @@ onBeforeUnmount(() => {
 .doc-no { font-size: 15px; font-weight: 600; color: #262626; font-family: 'Consolas', 'Monaco', monospace; }
 
 .panel {
-  background: var(--surface, #fff);
+  background: var(--surface);
   border-radius: 8px;
   padding: 14px 16px;
   margin-bottom: 12px;
@@ -1139,46 +1139,46 @@ onBeforeUnmount(() => {
 .panel-title {
   font-size: 14px;
   font-weight: 600;
-  color: var(--text-1, #0f172a);
+  color: var(--text-1);
   margin-bottom: 10px;
   display: flex;
   align-items: center;
   gap: 8px;
 }
 
-.basic-info { background: var(--surface, #fff); }
+.basic-info { background: var(--surface); }
 .info-flow { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; }
 .info-field { display: flex; flex-direction: column; gap: 4px; }
-.info-label { font-size: 12px; color: var(--text-2, #475569); }
-.info-label.required::before { content: '*'; color: var(--danger-500, #e5484d); margin-right: 2px; }
+.info-label { font-size: 12px; color: var(--text-2); }
+.info-label.required::before { content: '*'; color: var(--danger-500); margin-right: 2px; }
 
 .table-panel { display: flex; flex-direction: column; height: 380px; }
 .table-panel .panel-title { flex-shrink: 0; }
 .table-panel :deep(.bill-detail-table) { flex: 1; min-height: 0; }
 
-.action-btn { color: var(--brand-500, #2f6bff); padding: 0; font-size: 14px; }
-.action-btn.danger { color: var(--danger-500, #e5484d); }
+.action-btn { color: var(--brand-500); padding: 0; font-size: 14px; }
+.action-btn.danger { color: var(--danger-500); }
 
 .remark-row { display: flex; align-items: center; gap: 10px; margin-bottom: 6px; }
-.remark-label { font-size: 12px; color: var(--text-2, #475569); white-space: nowrap; min-width: 60px; }
+.remark-label { font-size: 12px; color: var(--text-2); white-space: nowrap; min-width: 60px; }
 .remark-input { flex: 1; }
 
 .doc-info-row { display: flex; gap: 26px; font-size: 13px; color: #606266; flex-wrap: wrap; }
-.doc-info-row b { color: var(--text-1, #0f172a); }
+.doc-info-row b { color: var(--text-1); }
 
 .total-bar {
   display: flex;
   justify-content: flex-end;
   align-items: baseline;
   gap: 10px;
-  background: var(--surface, #fff);
+  background: var(--surface);
   border-radius: 8px;
   padding: 14px 20px;
   margin-bottom: 12px;
   box-shadow: 0 1px 4px rgba(0, 0, 0, 0.06);
 }
 .total-label { font-size: 14px; color: #606266; }
-.total-value { font-size: 22px; font-weight: 700; color: var(--brand-500, #2f6bff); }
+.total-value { font-size: 22px; font-weight: 700; color: var(--brand-500); }
 
 .btn-row { margin-top: 8px; }
 .shortcut {
@@ -1189,5 +1189,5 @@ onBeforeUnmount(() => {
   border-radius: 3px;
   padding: 0 4px;
 }
-.config-hint { font-size: 12px; color: var(--text-3, #64748b); margin-bottom: 8px; }
+.config-hint { font-size: 12px; color: var(--text-3); margin-bottom: 8px; }
 </style>

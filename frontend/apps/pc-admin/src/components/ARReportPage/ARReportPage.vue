@@ -97,7 +97,7 @@
             </a-button>
           </a-space>
         </div>
-        <a-table
+        <a-table :scroll="{ x: 'max-content' }"
           :columns="columns"
           :data-source="tableData"
           :loading="loading"
@@ -405,7 +405,7 @@ defineExpose({ reload, search: handleSearch, buildParams, clearSelection, select
 
 <style scoped>
 .search-area {
-  background: var(--surface, #fff);
+  background: var(--surface);
   padding: 16px 20px 0;
   border-radius: 8px;
   margin-bottom: 16px;
@@ -417,7 +417,7 @@ defineExpose({ reload, search: handleSearch, buildParams, clearSelection, select
 }
 
 .table-area {
-  background: var(--surface, #fff);
+  background: var(--surface);
   padding: 16px;
   border-radius: 8px;
   box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08);

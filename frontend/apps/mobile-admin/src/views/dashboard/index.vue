@@ -135,6 +135,7 @@
  */
 import { ref, computed, nextTick, onMounted, onUnmounted } from 'vue'
 import * as echarts from 'echarts'
+import { CHART_COLORS, CHART_SERIES } from '@ai-ready/styles/chart-theme'
 import { api } from '@/api'
 
 const refreshing = ref(false)
@@ -284,6 +285,7 @@ const renderCustomerChart = () => {
   customerChart = echarts.init(customerChartRef.value)
   customerChart.setOption({
     tooltip: { trigger: 'item', formatter: '{b}: ¥{c} ({d}%)' },
+    color: CHART_SERIES,
     series: [{
       type: 'pie',
       radius: ['35%', '65%'],
@@ -302,8 +304,18 @@ const renderTrend = (categories: string[], series: any[]) => {
     tooltip: { trigger: 'axis' },
     legend: { data: series.map((s: any) => s.name), top: 0 },
     grid: { left: '3%', right: '4%', bottom: '3%', containLabel: true },
-    xAxis: { type: 'category', data: categories },
-    yAxis: { type: 'value' },
+    color: CHART_SERIES,
+    xAxis: {
+      type: 'category',
+      data: categories,
+      axisLine: { lineStyle: { color: CHART_COLORS.axis } },
+      axisLabel: { color: CHART_COLORS.label }
+    },
+    yAxis: {
+      type: 'value',
+      splitLine: { lineStyle: { color: CHART_COLORS.axis } },
+      axisLabel: { color: CHART_COLORS.label }
+    },
     series: series.map((s: any) => ({ name: s.name, type: 'line', smooth: true, data: s.data }))
   })
 }
@@ -328,7 +340,8 @@ onUnmounted(() => {
 <style scoped lang="scss">
 .dashboard-page {
   min-height: 100vh;
-  background: var(--surface-sunken, #f5f7fb);
+  min-height: 100dvh;
+  background: var(--surface-sunken);
 }
 
 .dashboard-content {
@@ -342,8 +355,9 @@ onUnmounted(() => {
   padding: 10px 12px;
   margin-bottom: 12px;
   border-radius: 8px;
-  background: #fff7e6;
-  color: #ad6800;
+  background: var(--warning-50);
+  border: 1px solid var(--warning-500);
+  color: var(--warning-600);
   font-size: 13px;
   line-height: 1.4;
 }
@@ -354,7 +368,7 @@ onUnmounted(() => {
   .summary-card {
     padding: 16px;
     border-radius: 8px;
-    background: var(--surface, #fff);
+    background: var(--surface);
     text-align: center;
 
     .summary-icon {
@@ -364,12 +378,12 @@ onUnmounted(() => {
     .summary-value {
       font-size: 20px;
       font-weight: 600;
-      color: var(--text-1, #0f172a);
+      color: var(--text-1);
     }
 
     .summary-label {
       font-size: 12px;
-      color: var(--text-3, #64748b);
+      color: var(--text-3);
       margin-top: 4px;
     }
 
@@ -378,34 +392,34 @@ onUnmounted(() => {
       margin-top: 4px;
 
       &.up {
-        color: var(--success-500, #16a34a);
+        color: var(--success-500);
       }
 
       &.down {
-        color: #ee0a24;
+        color: var(--danger-500);
       }
     }
 
     &.primary .summary-icon {
-      color: var(--brand-500, #2f6bff);
+      color: var(--brand-500);
     }
 
     &.success .summary-icon {
-      color: var(--success-500, #16a34a);
+      color: var(--success-500);
     }
 
     &.warning .summary-icon {
-      color: var(--warning-500, #f59e0b);
+      color: var(--warning-500);
     }
 
     &.danger .summary-icon {
-      color: #ee0a24;
+      color: var(--danger-500);
     }
   }
 }
 
 .chart-section {
-  background: var(--surface, #fff);
+  background: var(--surface);
   border-radius: 8px;
   padding: 12px;
   margin-bottom: 12px;
@@ -419,7 +433,7 @@ onUnmounted(() => {
     .section-title {
       font-size: 16px;
       font-weight: 500;
-      color: var(--text-1, #0f172a);
+      color: var(--text-1);
     }
   }
 
@@ -442,7 +456,7 @@ onUnmounted(() => {
 
   .list-title {
     flex: 1;
-    color: var(--text-1, #0f172a);
+    color: var(--text-1);
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
@@ -450,7 +464,7 @@ onUnmounted(() => {
 
   .list-time {
     font-size: 12px;
-    color: var(--text-3, #64748b);
+    color: var(--text-3);
   }
 
   /* 排行：名次徽标 + 右对齐金额 */
@@ -461,15 +475,15 @@ onUnmounted(() => {
     line-height: 20px;
     text-align: center;
     border-radius: 50%;
-    background: #f2f3f5;
-    color: var(--text-2, #475569);
+    background: var(--surface-sunken);
+    color: var(--text-2);
     font-size: 12px;
   }
 
   .rank-amount {
     flex: none;
     font-size: 13px;
-    color: #ee0a24;
+    color: var(--danger-500);
   }
 
   /* 库存预警：主标题 + 当前/安全库存副行 */
@@ -497,7 +511,7 @@ onUnmounted(() => {
   .alert-stock {
     margin-top: 4px;
     font-size: 12px;
-    color: var(--text-3, #64748b);
+    color: var(--text-3);
   }
 }
 </style>

@@ -7,7 +7,17 @@
           <p class="date">{{ todayText }} · 祝你签单顺利</p>
         </div>
         <van-badge :content="unread || ''" :show-zero="false">
-          <van-icon name="bell" size="22" color="#fff" @click="router.push('/notification')" />
+          <van-icon
+            name="bell"
+            size="22"
+            class="notice-bell"
+            color="#fff"
+            role="button"
+            tabindex="0"
+            aria-label="消息通知"
+            @click="router.push('/notification')"
+            @keyup.enter="router.push('/notification')"
+          />
         </van-badge>
       </div>
 
@@ -180,7 +190,8 @@ watch(
 <style scoped lang="scss">
 .sales-home {
   min-height: 100vh;
-  background: var(--surface-sunken, #f5f7fb);
+  min-height: 100dvh;
+  background: var(--surface-sunken);
   padding-bottom: 16px;
 }
 
@@ -248,12 +259,12 @@ watch(
     h3 {
       margin: 0;
       font-size: 16px;
-      color: var(--text-1, #0f172a);
+      color: var(--text-1);
     }
 
     .more {
       font-size: 13px;
-      color: var(--brand-500, #2f6bff);
+      color: var(--brand-500);
     }
   }
 }

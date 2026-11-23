@@ -168,7 +168,7 @@
         <div class="search-field-item search-action-item">
           <a-space :size="8">
             <a-button type="primary" size="small" @click="emitSearch">查询</a-button>
-            <a-button size="small" @click="emitRefresh">
+            <a-button aria-label="刷新" size="small" @click="emitRefresh">
               <ReloadOutlined />
             </a-button>
           </a-space>
@@ -592,7 +592,7 @@ function setTimeMode(mode: string) { timeChartMode.value = mode; emit('time-mode
   flex-direction: column;
   height: 100%;
   min-height: 0;
-  background: var(--surface-sunken, #f5f7fb);
+  background: var(--surface-sunken);
   overflow: hidden;
 }
 
@@ -630,8 +630,8 @@ function setTimeMode(mode: string) { timeChartMode.value = mode; emit('time-mode
   background: rgba(255, 255, 255, 0.08);
 }
 .tab-item.active {
-  color: var(--text-1, #0f172a);
-  background: var(--surface, #fff);
+  color: var(--text-1);
+  background: var(--surface);
   font-weight: 500;
   border-color: #fff;
   padding-bottom: 8px;
@@ -652,14 +652,14 @@ function setTimeMode(mode: string) { timeChartMode.value = mode; emit('time-mode
 
 /* ── 子Tab：居中，总高40px，主Tab与子Tab之间3px间距 ── */
 .sub-tabs {
-  background: var(--surface, #fff);
+  background: var(--surface);
   flex-shrink: 0;
   height: 40px;
   display: flex;
   align-items: center;
   justify-content: center;
   margin-top: 3px;
-  border-bottom: 1px solid var(--border-subtle, #eef2f7);
+  border-bottom: 1px solid var(--border-subtle);
   overflow: hidden;
 }
 .sub-tab-inner {
@@ -687,18 +687,18 @@ function setTimeMode(mode: string) { timeChartMode.value = mode; emit('time-mode
   padding: 2px 14px;
   font-size: 12px;
   line-height: 20px;
-  color: var(--text-2, #475569);
+  color: var(--text-2);
   margin: 0 2px;
 }
 .sub-tabs :deep(.ant-tabs-tab:hover) {
-  color: var(--brand-500, #2f6bff);
+  color: var(--brand-500);
 }
 .sub-tabs :deep(.ant-tabs-tab-active) {
-  color: var(--brand-500, #2f6bff);
+  color: var(--brand-500);
 }
 .sub-tabs :deep(.ant-tabs-ink-bar) {
   height: 2px;
-  background: var(--brand-500, #2f6bff);
+  background: var(--brand-500);
 }
 .sub-tabs :deep(.ant-tabs-nav-operations),
 .sub-tabs :deep(.ant-tabs-extra-content) {
@@ -712,8 +712,8 @@ function setTimeMode(mode: string) { timeChartMode.value = mode; emit('time-mode
   align-items: center;
   padding: 8px 16px;
   height: 40px;
-  background: var(--surface-sunken, #f5f7fb);
-  border-bottom: 1px solid var(--border-subtle, #eef2f7);
+  background: var(--surface-sunken);
+  border-bottom: 1px solid var(--border-subtle);
   flex-shrink: 0;
 }
 .filter-toolbar-left,
@@ -726,22 +726,22 @@ function setTimeMode(mode: string) { timeChartMode.value = mode; emit('time-mode
   cursor: pointer;
   padding: 2px 8px;
   font-size: 12px;
-  color: var(--text-2, #475569);
+  color: var(--text-2);
   border-radius: 2px;
   transition: all 0.2s;
   white-space: nowrap;
 }
-.date-btn:hover { color: var(--brand-500, #2f6bff); }
+.date-btn:hover { color: var(--brand-500); }
 .date-btn.active {
-  color: var(--brand-500, #2f6bff);
-  border-bottom: 2px solid var(--brand-500, #2f6bff);
+  color: var(--brand-500);
+  border-bottom: 2px solid var(--brand-500);
 }
 
 /* ── 搜索区域 ── */
 .search-area {
   padding: 10px 16px;
-  background: var(--surface, #fff);
-  border-bottom: 1px solid var(--border-subtle, #eef2f7);
+  background: var(--surface);
+  border-bottom: 1px solid var(--border-subtle);
   flex-shrink: 0;
 }
 
@@ -781,9 +781,9 @@ function setTimeMode(mode: string) { timeChartMode.value = mode; emit('time-mode
   display: flex;
   align-items: center;
   width: 100%;
-  border: 1px solid var(--border-default, #e2e8f0);
+  border: 1px solid var(--border-default);
   border-radius: 4px;
-  background: var(--surface, #fff);
+  background: var(--surface);
 }
 .search-select-wrap:hover {
   border-color: #4096ff;
@@ -859,19 +859,19 @@ function setTimeMode(mode: string) { timeChartMode.value = mode; emit('time-mode
   flex-direction: column;
   justify-content: center;
   border-radius: 6px;
-  background: var(--surface, #fff);
-  border: 1px solid var(--border-subtle, #eef2f7);
-  border-left: 3px solid var(--brand-500, #2f6bff);
+  background: var(--surface);
+  border: 1px solid var(--border-subtle);
+  border-left: 3px solid var(--brand-500);
   min-width: 100px;
   text-align: center;
   flex-shrink: 0;
   box-sizing: border-box;
 }
-.stat-label { font-size: 12px; color: var(--text-3, #64748b); white-space: nowrap; }
+.stat-label { font-size: 12px; color: var(--text-3); white-space: nowrap; }
 .stat-value {
   font-size: 22px;
   font-weight: 600;
-  color: #262626;
+  color: var(--text-1);
   font-family: 'SF Mono', 'Monaco', 'Menlo', monospace;
 }
 
@@ -890,24 +890,24 @@ function setTimeMode(mode: string) { timeChartMode.value = mode; emit('time-mode
   border-radius: 6px;
   min-width: 140px;
 }
-.fs-label { font-size: 12px; color: var(--text-2, #475569); }
+.fs-label { font-size: 12px; color: var(--text-2); }
 .fs-value { font-size: 20px; font-weight: 600; color: #262626; }
 .fulfillment-rate { font-size: 14px; color: #262626; margin-left: auto; white-space: nowrap; }
 
 /* ── 图表区域 ── */
-.overview-chart { padding: 12px 16px; flex-shrink: 0; background: var(--surface, #fff); }
+.overview-chart { padding: 12px 16px; flex-shrink: 0; background: var(--surface); }
 .chart-header { display: flex; align-items: center; gap: 16px; margin-bottom: 8px; }
 .chart-header h4 { margin: 0; font-size: 14px; color: #262626; }
-.chart-legend { display: flex; gap: 16px; font-size: 12px; color: var(--text-2, #475569); }
+.chart-legend { display: flex; gap: 16px; font-size: 12px; color: var(--text-2); }
 .legend-dot { display: inline-block; width: 12px; height: 12px; border-radius: 2px; margin-right: 4px; vertical-align: middle; }
 .time-chart-toggle { margin-left: auto; }
 .chart-content {
-  background: var(--surface-sunken, #f5f7fb);
+  background: var(--surface-sunken);
   border-radius: 4px;
   display: flex;
   align-items: center;
   justify-content: center;
-  color: var(--text-3, #64748b);
+  color: var(--text-3);
   min-height: 100px;
 }
 
@@ -915,7 +915,7 @@ function setTimeMode(mode: string) { timeChartMode.value = mode; emit('time-mode
 .table-panel {
   flex: 1;
   min-width: 0;
-  background: var(--surface, #fff);
+  background: var(--surface);
   display: flex;
   flex-direction: column;
   overflow: hidden;
@@ -926,8 +926,8 @@ function setTimeMode(mode: string) { timeChartMode.value = mode; emit('time-mode
 /* 与「商城订单」等页统一走 StandardPagination 经典分页栏（首页/上页/第(x/y)页/下页/尾页/跳转/共 N 条记录/每页显示 N 行），
    分页栏自带边框与内边距，这里只保留让位与底色，避免出现双层边框。 */
 .table-pagination {
-  background: var(--surface-sunken, #f5f7fb);
-  border-top: 1px solid var(--border-subtle, #eef2f7);
+  background: var(--surface-sunken);
+  border-top: 1px solid var(--border-subtle);
   flex-shrink: 0;
 }
 .table-pagination :deep(.standard-pagination) {

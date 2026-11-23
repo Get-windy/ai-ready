@@ -25,7 +25,7 @@
         row-key="id"
         size="small"
         :pagination="{ pageSize: 20, showSizeChanger: true, showQuickJumper: true, showTotal: (t: number) => `共 ${t} 条` }"
-      >
+       :scroll="{ x: 'max-content' }">
         <template #bodyCell="{ column, record }">
           <template v-if="column.key === 'rank'">
             <a-tag

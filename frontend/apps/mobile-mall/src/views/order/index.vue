@@ -172,7 +172,7 @@ const handleSubmitOrder = async () => {
         >
           <img v-if="item.productImage" :src="item.productImage" class="item-image" />
           <div v-else class="item-image item-image--empty">
-            <van-icon name="photo-o" size="20" color="#c8c9cc" />
+            <van-icon name="photo-o" size="20" color="var(--text-4)" />
           </div>
           <div class="item-info">
             <div class="item-name">{{ item.productName }}</div>
@@ -241,13 +241,14 @@ const handleSubmitOrder = async () => {
 <style lang="scss" scoped>
 .order-confirm-page {
   min-height: 100vh;
-  background: var(--surface-sunken, #f5f7fb);
+  min-height: 100dvh;
+  background: var(--surface-sunken);
   padding-bottom: 80px;
 }
 
 .section-title {
   font-size: 14px;
-  color: var(--text-3, #64748b);
+  color: var(--text-3);
   padding: 12px 16px 8px;
 }
 
@@ -256,7 +257,7 @@ const handleSubmitOrder = async () => {
 }
 
 .items-list {
-  background: var(--surface, #fff);
+  background: var(--surface);
   padding: 12px;
   
   .item-card {
@@ -272,7 +273,7 @@ const handleSubmitOrder = async () => {
     }
 
     .item-image--empty {
-      background: #f0f1f3;
+      background: var(--surface-hover);
       display: flex;
       align-items: center;
       justify-content: center;
@@ -284,32 +285,32 @@ const handleSubmitOrder = async () => {
       
       .item-name {
         font-size: 14px;
-        color: var(--text-1, #0f172a);
+        color: var(--text-1);
       }
       
       .item-price {
         font-size: 14px;
-        color: var(--danger-500, #e5484d);
+        color: var(--danger-500);
         margin-top: 4px;
       }
       
       .item-quantity {
         font-size: 12px;
-        color: var(--text-3, #64748b);
+        color: var(--text-3);
         margin-top: 2px;
       }
     }
     
     .item-total {
       font-size: 14px;
-      color: var(--text-1, #0f172a);
+      color: var(--text-1);
       font-weight: 600;
     }
   }
 }
 
 .payment-methods {
-  background: var(--surface, #fff);
+  background: var(--surface);
 }
 
 .remark-input {
@@ -324,7 +325,7 @@ const handleSubmitOrder = async () => {
 }
 
 .order-summary {
-  background: var(--surface, #fff);
+  background: var(--surface);
   padding: 16px;
   margin-top: 12px;
   
@@ -332,11 +333,11 @@ const handleSubmitOrder = async () => {
     display: flex;
     justify-content: space-between;
     font-size: 14px;
-    color: var(--text-1, #0f172a);
+    color: var(--text-1);
     margin-bottom: 8px;
     
     .amount {
-      color: var(--danger-500, #e5484d);
+      color: var(--danger-500);
     }
     
     &.total {
@@ -344,7 +345,7 @@ const handleSubmitOrder = async () => {
       font-weight: 600;
       margin-top: 12px;
       padding-top: 12px;
-      border-top: 1px solid var(--border-subtle, #eef2f7);
+      border-top: 1px solid var(--border-subtle);
     }
   }
 }
@@ -357,8 +358,8 @@ const handleSubmitOrder = async () => {
   display: flex;
   align-items: center;
   padding: 12px 16px;
-  background: var(--surface, #fff);
-  border-top: 1px solid var(--border-subtle, #eef2f7);
+  background: var(--surface);
+  border-top: 1px solid var(--border-subtle);
   
   .total-info {
     flex: 1;
@@ -366,7 +367,7 @@ const handleSubmitOrder = async () => {
     
     .price {
       font-size: 18px;
-      color: var(--danger-500, #e5484d);
+      color: var(--danger-500);
       font-weight: 600;
     }
   }

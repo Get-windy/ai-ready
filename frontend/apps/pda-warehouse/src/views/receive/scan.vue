@@ -1,8 +1,9 @@
 <script setup lang="ts">
-import { ref, onMounted } from 'vue'
+import { ref, onMounted, nextTick } from 'vue'
 import { useRouter, useRoute } from 'vue-router'
 import { NavBar, Field, Button, Card, Tag, Dialog, showLoadingToast, closeToast, showToast } from 'vant'
 import { api } from '@/api'
+import { playScanError, playScanSuccess, primeScanFeedback } from '@/utils/scanFeedback'
 
 const router = useRouter()
 const route = useRoute()
@@ -11,20 +12,39 @@ const taskId = Number(route.query.taskId) || 0
 const scanCode = ref('')
 const scannedItems = ref<any[]>([])
 const scanning = ref(false)
+// 扫码输入框：扫描枪走键盘模式，必须把焦点稳定留在输入框里
+const scanFieldRef = ref<any>(null)
+const scanInputRef = ref<HTMLInputElement | null>(null)
+
+/** 回焦扫码输入框（Vant Field 若无 focus 方法则落到内部 input 元素） */
+const focusScanInput = async () => {
+  await nextTick()
+  const field = scanFieldRef.value
+  if (typeof field?.focus === 'function') {
+    field.focus()
+    return
+  }
+  scanInputRef.value?.focus()
+}
 
 onMounted(async () => {
+  primeScanFeedback()
   if (!taskId) {
     showToast('请从收货任务中选择')
   }
+  await focusScanInput()
 })
 
 const handleScan = async () => {
   if (!scanCode.value) {
+    playScanError()
     Dialog.alert({ message: '请输入或扫描条码' })
+    await focusScanInput()
     return
   }
 
   if (!taskId) {
+    playScanError()
     Dialog.alert({ message: '请先选择收货任务' })
     return
   }
@@ -34,6 +54,7 @@ const handleScan = async () => {
 
   try {
     const res = await api.receive.scanProduct(taskId, scanCode.value)
+    playScanSuccess()
     showToast('扫码成功')
 
     scannedItems.value.push({
@@ -44,6 +65,7 @@ const handleScan = async () => {
       status: 'success'
     })
   } catch {
+    playScanError()
     scannedItems.value.push({
       barcode: scanCode.value,
       productName: '扫描失败',
@@ -56,6 +78,7 @@ const handleScan = async () => {
     scanning.value = false
     scanCode.value = ''
     closeToast()
+    await focusScanInput()
   }
 }
 
@@ -89,7 +112,12 @@ const handleClearItems = () => {
     message: '确定清空已扫描的商品列表？'
   }).then(() => {
     scannedItems.value = []
+    void focusScanInput()
   }).catch(() => {})
+}
+
+const handleBack = () => {
+  router.back()
 }
 </script>
 
@@ -98,14 +126,16 @@ const handleClearItems = () => {
     <NavBar
       title="扫码收货"
       left-arrow
-      @click-left="router.back()"
+      @click-left="handleBack"
     />
 
     <div class="scan-input">
       <Field
+        ref="scanFieldRef"
         v-model:value="scanCode"
         placeholder="请输入或扫描条码"
         clearable
+        aria-label="商品条码"
         @keyup.enter="handleScan"
       >
         <template #button>
@@ -147,7 +177,7 @@ const handleClearItems = () => {
         <template #title>
           <div class="item-header">
             <span class="item-barcode">{{ item.barcode }}</span>
-            <Tag :color="item.status === 'success' ? '#07c160' : '#f44'">
+            <Tag :color="item.status === 'success' ? 'var(--success-500)' : 'var(--danger-500)'">
               {{ item.status === 'success' ? '成功' : '异常' }}
             </Tag>
           </div>
@@ -188,12 +218,14 @@ const handleClearItems = () => {
 <style lang="scss" scoped>
 .scan-page {
   min-height: 100vh;
-  background: var(--surface-sunken, #f5f7fb);
+  /* 100dvh 跟随移动端真实视口，避免地址栏伸缩导致底部按钮被推出屏 */
+  min-height: 100dvh;
+  background: var(--surface-sunken);
 }
 
 .scan-input {
   padding: 12px;
-  background: var(--surface, #fff);
+  background: var(--surface);
 }
 
 .scan-result {
@@ -208,19 +240,19 @@ const handleClearItems = () => {
     .header-title {
       font-size: 14px;
       font-weight: 600;
-      color: var(--text-1, #0f172a);
+      color: var(--text-1);
     }
 
     .header-count {
       font-size: 14px;
-      color: var(--text-3, #64748b);
+      color: var(--text-3);
     }
   }
 
   .empty-result {
     text-align: center;
     padding: 40px 20px;
-    color: var(--text-3, #64748b);
+    color: var(--text-3);
   }
 }
 
@@ -245,11 +277,11 @@ const handleClearItems = () => {
 
       .label {
         width: 50px;
-        color: var(--text-3, #64748b);
+        color: var(--text-3);
       }
 
       .value {
-        color: var(--text-1, #0f172a);
+        color: var(--text-1);
       }
     }
   }
@@ -261,6 +293,6 @@ const handleClearItems = () => {
   bottom: 0;
   left: 0;
   right: 0;
-  background: var(--surface, #fff);
+  background: var(--surface);
 }
 </style>

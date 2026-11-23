@@ -922,7 +922,7 @@ onMounted(() => {
 .config-layout__side {
   width: 180px;
   flex-shrink: 0;
-  border-right: 1px solid var(--border-subtle, #eef2f7);
+  border-right: 1px solid var(--border-subtle);
   padding-right: 8px;
   overflow: auto;
 }
@@ -939,8 +939,8 @@ onMounted(() => {
   padding-right: 8px;
 }
 .group-card {
-  background: var(--surface, #fff);
-  border: 1px solid var(--border-subtle, #eef2f7);
+  background: var(--surface);
+  border: 1px solid var(--border-subtle);
   border-radius: 6px;
   margin-bottom: 16px;
 }
@@ -959,12 +959,12 @@ onMounted(() => {
 }
 .group-tip {
   font-size: 12px;
-  color: var(--text-3, #64748b);
+  color: var(--text-3);
   margin: -4px 0 12px;
 }
 .form-tip {
   font-size: 12px;
-  color: var(--text-3, #64748b);
+  color: var(--text-3);
   line-height: 1.6;
   margin-top: 2px;
 }
@@ -979,7 +979,7 @@ onMounted(() => {
 .qualification-row__label {
   width: 130px;
   flex-shrink: 0;
-  color: var(--text-2, #475569);
+  color: var(--text-2);
   font-size: 13px;
 }
 .contact-row {
@@ -994,13 +994,13 @@ onMounted(() => {
 }
 .message-row__label {
   font-size: 13px;
-  color: var(--text-1, #0f172a);
+  color: var(--text-1);
 }
 .config-footer {
   position: sticky;
   bottom: 0;
   padding: 12px 0 16px;
-  background: var(--surface, #fff);
-  border-top: 1px solid var(--border-subtle, #eef2f7);
+  background: var(--surface);
+  border-top: 1px solid var(--border-subtle);
 }
 </style>

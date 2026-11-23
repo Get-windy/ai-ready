@@ -85,8 +85,8 @@ function badgeOf(key: string): string | undefined {
     :border="false"
     :safe-area-inset-bottom="true"
     class="ar-tabbar"
-    active-color="var(--mall-primary, var(--brand-500, #2f6bff))"
-    inactive-color="var(--text-3, #94a3b8)"
+    active-color="var(--mall-primary, var(--brand-500))"
+    inactive-color="var(--text-3)"
     :style="FIXED_STYLE"
     @change="(idx: number) => router.push(props.items[idx].path)"
   >

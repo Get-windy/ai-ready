@@ -12,7 +12,7 @@
       <template #extra>
         <a-space>
           <a-badge :status="loading ? 'processing' : 'success'" />
-          <a-button
+          <a-button aria-label="刷新"
             size="small"
             @click="fetchDetail"
           >

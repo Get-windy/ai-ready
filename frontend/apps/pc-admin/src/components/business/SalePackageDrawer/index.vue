@@ -25,7 +25,7 @@
       </span>
     </div>
 
-    <a-table
+    <a-table :scroll="{ x: 'max-content' }"
       :data-source="packages"
       :columns="columns"
       :pagination="false"
@@ -246,10 +246,10 @@ const handleClose = () => emit('update:open', false)
   margin-bottom: 12px;
 }
 .pkg-hint {
-  color: var(--text-3, #64748b);
+  color: var(--text-3);
   font-size: 12px;
 }
 .pkg-empty {
-  color: var(--text-4, #94a3b8);
+  color: var(--text-4);
 }
 </style>

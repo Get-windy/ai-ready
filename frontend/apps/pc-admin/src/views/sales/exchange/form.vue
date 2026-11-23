@@ -52,7 +52,7 @@
             <template #actionCell="{ index, empty }">
               <template v-if="!empty">
                 <a-space :size="2">
-                  <a-button
+                  <a-button aria-label="新增"
                     type="link"
                     size="small"
                     class="action-add-btn"
@@ -61,7 +61,7 @@
                   >
                     <PlusCircleOutlined />
                   </a-button>
-                  <a-button
+                  <a-button aria-label="移除"
                     type="link"
                     size="small"
                     class="action-del-btn"
@@ -74,7 +74,7 @@
               </template>
               <template v-else>
                 <a-space :size="2">
-                  <a-button
+                  <a-button aria-label="新增"
                     type="link"
                     size="small"
                     class="action-add-btn"
@@ -83,7 +83,7 @@
                   >
                     <PlusCircleOutlined />
                   </a-button>
-                  <a-button
+                  <a-button aria-label="移除"
                     type="link"
                     size="small"
                     class="action-del-btn"
@@ -116,7 +116,7 @@
             <template #actionCell="{ index, empty }">
               <template v-if="!empty">
                 <a-space :size="2">
-                  <a-button
+                  <a-button aria-label="新增"
                     type="link"
                     size="small"
                     class="action-add-btn"
@@ -125,7 +125,7 @@
                   >
                     <PlusCircleOutlined />
                   </a-button>
-                  <a-button
+                  <a-button aria-label="移除"
                     type="link"
                     size="small"
                     class="action-del-btn"
@@ -138,7 +138,7 @@
               </template>
               <template v-else>
                 <a-space :size="2">
-                  <a-button
+                  <a-button aria-label="新增"
                     type="link"
                     size="small"
                     class="action-add-btn"
@@ -147,7 +147,7 @@
                   >
                     <PlusCircleOutlined />
                   </a-button>
-                  <a-button
+                  <a-button aria-label="移除"
                     type="link"
                     size="small"
                     class="action-del-btn"
@@ -237,7 +237,7 @@
             size="small"
             row-key="key"
             :row-class-name="pageConfigRowClass"
-            :scroll="{ y: 380 }"
+            :scroll="{ x: 'max-content', y: 380 }"
           >
             <template #bodyCell="{ column, record }">
               <template v-if="column.key === 'group'">
@@ -1521,9 +1521,9 @@ onMounted(async () => {
   flex: 1;
   min-height: 0;
   margin-bottom: 8px;
-  border: 1px solid var(--border-subtle, #eef2f7);
+  border: 1px solid var(--border-subtle);
   border-radius: 4px;
-  background: var(--surface, #fff);
+  background: var(--surface);
 }
 
 .warehouse-title {
@@ -1531,27 +1531,27 @@ onMounted(async () => {
   align-items: center;
   justify-content: space-between;
   padding: 6px 12px;
-  background: var(--surface-sunken, #f5f7fb);
-  border-bottom: 1px solid var(--border-subtle, #eef2f7);
+  background: var(--surface-sunken);
+  border-bottom: 1px solid var(--border-subtle);
   font-size: 13px;
   font-weight: 500;
-  color: #262626;
+  color: var(--text-1);
 }
 
 .warehouse-count {
   font-size: 12px;
   font-weight: 400;
-  color: var(--text-3, #64748b);
+  color: var(--text-3);
 }
 
 .action-add-btn {
-  color: var(--brand-500, #2f6bff);
+  color: var(--brand-500);
   padding: 0;
   font-size: 14px;
 }
 
 .action-del-btn {
-  color: var(--danger-500, #e5484d);
+  color: var(--danger-500);
   padding: 0;
   font-size: 14px;
 }
@@ -1569,7 +1569,7 @@ onMounted(async () => {
 
 .remark-label {
   font-size: 12px;
-  color: var(--text-2, #475569);
+  color: var(--text-2);
   white-space: nowrap;
   min-width: 60px;
 }
@@ -1584,8 +1584,8 @@ onMounted(async () => {
   gap: 16px;
   padding: 6px 0;
   font-size: 12px;
-  color: var(--text-3, #64748b);
-  border-top: 1px solid var(--border-subtle, #eef2f7);
+  color: var(--text-3);
+  border-top: 1px solid var(--border-subtle);
 }
 
 .doc-info-item {
@@ -1594,17 +1594,17 @@ onMounted(async () => {
 
 .config-hint {
   font-size: 12px;
-  color: #fa8c16;
+  color: var(--warning-500);
   margin-bottom: 12px;
 }
 
 /* 页面配置：按「显示区域」分组展示 */
 :deep(.config-group-start) > td {
-  border-top: 1px solid var(--border-default, #e2e8f0);
-  background: var(--surface-sunken, #f5f7fb);
+  border-top: 1px solid var(--border-default);
+  background: var(--surface-sunken);
 }
 .config-group-label {
   font-weight: 600;
-  color: #262626;
+  color: var(--text-1);
 }
 </style>

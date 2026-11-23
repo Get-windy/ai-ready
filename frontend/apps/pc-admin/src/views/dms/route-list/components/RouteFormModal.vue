@@ -146,7 +146,7 @@
         size="small"
         row-key="__key"
         bordered
-      >
+       :scroll="{ x: 'max-content' }">
       <template #bodyCell="{ column, record, index }">
         <template v-if="column.dataIndex === 'pointOrder'">
           <span>{{ index + 1 }}</span>
@@ -497,10 +497,10 @@ async function handleSave() {
   align-items: center;
   justify-content: space-between;
   margin: 4px 0 8px;
-  border-top: 1px solid var(--border-subtle, #eef2f7);
+  border-top: 1px solid var(--border-subtle);
   padding-top: 8px;
 }
-.points-title { font-size: 13px; font-weight: 600; color: var(--text-1, #0f172a); }
+.points-title { font-size: 13px; font-weight: 600; color: var(--text-1); }
 /* 点位较多时在弹窗内滚动，避免弹窗被撑高 */
 .points-wrap { max-height: 300px; overflow: auto; }
 </style>

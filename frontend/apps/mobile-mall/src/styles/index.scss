@@ -7,7 +7,7 @@ $success-color: #16a34a;
 $text-color: #0f172a;
 $text-secondary: #64748b;
 $text-muted: #94a3b8;
-$bg-color: #f5f7fb;
+$bg-color: #eef2f7;
 $bg-white: #fff;
 $border-color: #eef2f7;
 $font-size-base: 14px;
@@ -84,7 +84,6 @@ select {
   font-family: inherit;
   font-size: inherit;
   color: inherit;
-  outline: none;
   border: none;
   background: none;
   appearance: none;
@@ -135,33 +134,31 @@ html {
   padding-bottom: var(--safe-area-bottom);
 }
 
-// ========== Vant Theme Overrides ==========
-:root {
-  --van-primary-color: #2f6bff;
-  --van-danger-color: #e5484d;
-  --van-warning-color: #f59e0b;
-  --van-success-color: #16a34a;
-  --van-text-color: #0f172a;
-  --van-text-color-2: #64748b;
-  --van-text-color-3: #94a3b8;
-  --van-background: #f5f7fb;
-  --van-background-2: #fff;
-  --van-border-color: var(--border-subtle, #eef2f7);
-  --van-font-size-md: 14px;
-  --van-font-size-sm: 12px;
-  --van-font-size-lg: 16px;
-  --van-radius-md: 8px;
-  --van-radius-sm: 4px;
-  --van-radius-lg: 12px;
+// ========== 基础布局 ==========
+// Vant 主题变量（--van-*）统一由 @ai-ready/styles/mobile.css 定义：
+// 它在 main.ts 里后加载，是唯一来源。此处不再重复声明，避免出现第二套取值。
+html,
+body,
+#app {
+  min-height: 100vh;
+  min-height: 100dvh;
+}
 
-  // Tabbar safe area
-  --van-tabbar-height: 50px;
-  --van-tabbar-item-font-size: 10px;
+// 触控设备上保证小尺寸按钮的可点击高度（主要操作常写成 size="small"）
+@media (pointer: coarse) {
+  .van-button--small {
+    min-height: 44px;
+  }
+}
 
-  // NavBar
-  --van-nav-bar-height: 46px;
-  --van-nav-bar-background: var(--surface, #fff);
-  --van-nav-bar-title-text-color: var(--text-1, #0f172a);
+// 纯图标按钮的可点击区域（≥44×44px）：van-icon 只有字形大小，单独当按钮时太难点中
+.van-icon[role='button'] {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 44px;
+  min-height: 44px;
+  cursor: pointer;
 }
 
 // ========== Common Mobile Utility Classes ==========

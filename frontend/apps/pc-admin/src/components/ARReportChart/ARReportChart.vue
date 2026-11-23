@@ -30,6 +30,7 @@
 <script setup lang="ts">
 import { ref, computed, watch, onMounted, onBeforeUnmount, nextTick } from 'vue'
 import * as echarts from 'echarts'
+import { CHART_COLORS } from '@ai-ready/styles/chart-theme'
 
 defineOptions({ name: 'ARReportChart' })
 
@@ -95,7 +96,7 @@ function syncLoading() {
   if (props.loading) {
     chart.showLoading({
       text: '加载中…',
-      color: '#1890ff',
+      color: CHART_COLORS.brand,
       textColor: '#666',
       maskColor: 'rgba(255, 255, 255, 0.65)'
     })
@@ -131,7 +132,7 @@ onBeforeUnmount(() => {
 
 <style scoped>
 .ar-report-chart {
-  background: var(--surface, #fff);
+  background: var(--surface);
   border-radius: 8px;
   padding: 16px;
   box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08);
@@ -150,7 +151,7 @@ onBeforeUnmount(() => {
 .ar-report-chart__title {
   font-size: 14px;
   font-weight: 600;
-  color: #262626;
+  color: var(--text-1);
 }
 
 .ar-report-chart__body {

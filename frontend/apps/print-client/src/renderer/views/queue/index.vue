@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref, onMounted, computed } from 'vue'
+import { ref, onMounted, computed, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import Card from '@/components/common/Card.vue'
 import TaskItem from '@/components/queue/TaskItem.vue'
@@ -12,14 +12,34 @@ const tasks = ref<any[]>([])
 const activeTab = ref('all')
 const loading = ref(false)
 
+/**
+ * 队列可能积压上百条任务，一次性 v-for 全部渲染会明显卡顿。
+ * 这里做「首屏窗口化」：默认只渲染前 PAGE_SIZE 条，滚到底部再追加一页。
+ */
+const PAGE_SIZE = 20
+const visibleCount = ref(PAGE_SIZE)
+
 const filteredTasks = computed(() => {
   if (activeTab.value === 'all') return tasks.value
   return tasks.value.filter(t => t.status === activeTab.value)
 })
 
+/** 当前实际渲染的任务（窗口化切片） */
+const visibleTasks = computed(() => filteredTasks.value.slice(0, visibleCount.value))
+const hasMore = computed(() => filteredTasks.value.length > visibleCount.value)
+
+const loadMore = () => {
+  if (hasMore.value) visibleCount.value += PAGE_SIZE
+}
+
+// 切换 tab 时重新从第一页开始
+watch(activeTab, () => {
+  visibleCount.value = PAGE_SIZE
+})
+
 onMounted(async () => {
   await loadTasks()
-  
+
   window.electronAPI.events.onTaskReceived((task: any) => {
     tasks.value.unshift(task)
   })
@@ -70,11 +90,11 @@ const tabs = [
   <div class="queue-page">
     <div class="page-header">
       <h1>打印队列</h1>
-      <Button icon="refresh" @click="handleRefresh">刷新</Button>
+      <Button icon="refresh" aria-label="刷新打印队列" @click="handleRefresh">刷新</Button>
     </div>
-    
+
     <div class="tabs">
-      <button 
+      <button type="button"
         v-for="tab in tabs"
         :key="tab.key"
         :class="['tab', { active: activeTab === tab.key }]"
@@ -86,15 +106,15 @@ const tabs = [
         </span>
       </button>
     </div>
-    
+
     <div class="task-list" v-if="!loading">
       <div v-if="filteredTasks.length === 0" class="empty-container">
         <Empty description="暂无打印任务" />
       </div>
-      
+
       <Card v-else>
-        <TaskItem 
-          v-for="task in filteredTasks"
+        <TaskItem
+          v-for="task in visibleTasks"
           :key="task.id"
           :task="task"
           @click="handleTaskClick(task)"
@@ -102,9 +122,16 @@ const tabs = [
           @cancel="handleCancelTask(task)"
           @retry="handleRetryTask(task)"
         />
+
+        <!-- 窗口化加载更多：避免一次渲染上百条卡顿 -->
+        <div v-if="hasMore" class="load-more">
+          <Button @click="loadMore">
+            加载更多（剩余 {{ filteredTasks.length - visibleTasks.length }} 条）
+          </Button>
+        </div>
       </Card>
     </div>
-    
+
     <div v-else class="loading-container">
       <span>加载中...</span>
     </div>
@@ -112,17 +139,23 @@ const tabs = [
 </template>
 
 <style lang="scss" scoped>
+.load-more {
+  display: flex;
+  justify-content: center;
+  padding: 12px 0;
+}
+
 .queue-page {
   .page-header {
     display: flex;
     justify-content: space-between;
     align-items: center;
     margin-bottom: 24px;
-    
+
     h1 {
       font-size: 24px;
       font-weight: 600;
-      color: #333;
+      color: var(--text-1);
     }
   }
 }
@@ -131,25 +164,25 @@ const tabs = [
   display: flex;
   gap: 8px;
   margin-bottom: 16px;
-  
+
   .tab {
     padding: 8px 16px;
-    background: #fff;
-    border: 1px solid #dcdfe6;
+    background: var(--surface);
+    border: 1px solid var(--border-default);
     border-radius: 4px;
     cursor: pointer;
     transition: all 0.2s;
-    
+
     &:hover {
-      border-color: #1988fa;
+      border-color: var(--brand-500);
     }
-    
+
     &.active {
-      background: #1988fa;
+      background: var(--brand-500);
       color: #fff;
-      border-color: #1988fa;
+      border-color: var(--brand-500);
     }
-    
+
     .count {
       margin-left: 4px;
       padding: 2px 6px;
@@ -163,13 +196,13 @@ const tabs = [
 .task-list {
   .task-item {
     padding: 16px;
-    border-bottom: 1px solid #ebedf0;
+    border-bottom: 1px solid var(--border-subtle);
     cursor: pointer;
-    
+
     &:hover {
-      background: #f7f8fa;
+      background: var(--surface-hover);
     }
-    
+
     &:last-child {
       border-bottom: none;
     }
@@ -179,6 +212,6 @@ const tabs = [
 .empty-container, .loading-container {
   padding: 60px 20px;
   text-align: center;
-  color: #969799;
+  color: var(--text-3);
 }
 </style>

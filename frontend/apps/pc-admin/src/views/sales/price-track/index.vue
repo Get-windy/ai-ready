@@ -164,7 +164,7 @@
           >
             <template #option="{ label, partnerName, partnerCode }">
               <span>{{ partnerName || label }}</span>
-              <span style="color:#999;margin-left:6px">{{ partnerCode }}</span>
+              <span style="color:var(--text-4);margin-left:6px">{{ partnerCode }}</span>
             </template>
           </a-select>
         </a-form-item>
@@ -841,17 +841,17 @@ onUnmounted(() => {
 </script>
 
 <style scoped>
-.search-area { padding: 8px 16px; background: var(--surface, #fff); border-bottom: 1px solid var(--border-subtle, #eef2f7); flex-shrink: 0; }
+.search-area { padding: 8px 16px; background: var(--surface); border-bottom: 1px solid var(--border-subtle); flex-shrink: 0; }
 .date-shortcuts { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
 .date-shortcut {
-  font-size: 12px; color: #606266; padding: 2px 8px; border-radius: 4px; cursor: pointer; background: var(--surface-sunken, #f5f7fb);
+  font-size: 12px; color: #606266; padding: 2px 8px; border-radius: 4px; cursor: pointer; background: var(--surface-sunken);
 }
 .date-shortcut:hover { color: #1677ff; background: #e6f4ff; }
 .date-shortcut.active { background: #e6f4ff; color: #1677ff; font-weight: 600; }
 .search-grid { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
 .search-action-row { display: flex; align-items: center; gap: 16px; margin-top: 8px; }
 .trend-hint {
-  margin-top: 8px; font-size: 12px; color: var(--text-3, #64748b); display: flex; align-items: center; gap: 6px;
+  margin-top: 8px; font-size: 12px; color: var(--text-3); display: flex; align-items: center; gap: 6px;
 }
 .trend-hint-dot {
   display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: #1677ff;

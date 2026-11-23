@@ -239,7 +239,7 @@
         align="center"
         size="middle"
       >
-        <span style="color: #999; font-size: 14px;">
+        <span style="color: var(--text-4); font-size: 14px;">
           {{ isEmptyDueToFilter ? '没有匹配的订单，请调整筛选条件' : '还没有订单，创建第一笔订单开始使用吧' }}
         </span>
         <a-button
@@ -493,7 +493,7 @@
                 class="action-cell"
               >
                 <a-tooltip title="查看详情">
-                  <a-button
+                  <a-button aria-label="查看"
                     v-permission="'sale:order:view'"
                     type="link"
                     size="small"
@@ -512,7 +512,7 @@
                 />
 
                 <a-tooltip title="复制订单号">
-                  <a-button
+                  <a-button aria-label="复制"
                     type="link"
                     size="small"
                     class="action-btn"
@@ -1582,7 +1582,7 @@ defineExpose({ handleQuery: fetchData })
 .order-page-header-title {
   font-size: 18px;
   font-weight: 600;
-  color: var(--text-1, #0f172a);
+  color: var(--text-1);
   margin: 0;
 }
 .order-page-header-right {
@@ -1592,17 +1592,17 @@ defineExpose({ handleQuery: fetchData })
 }
 .update-time {
   font-size: 12px;
-  color: var(--text-3, #64748b);
+  color: var(--text-3);
 }
 .auto-refresh-badge {
   display: inline-flex;
   align-items: center;
   gap: 4px;
   font-size: 12px;
-  color: var(--text-3, #64748b);
+  color: var(--text-3);
   padding: 2px 8px;
   border-radius: 4px;
-  background: var(--surface-sunken, #f5f7fb);
+  background: var(--surface-sunken);
   user-select: none;
 }
 
@@ -1615,11 +1615,11 @@ defineExpose({ handleQuery: fetchData })
 .order-breadcrumb-title {
   font-size: 16px;
   font-weight: 600;
-  color: var(--text-1, #0f172a);
+  color: var(--text-1);
 }
 .order-breadcrumb-subtitle {
   font-size: 12px;
-  color: var(--text-3, #64748b);
+  color: var(--text-3);
 }
 
 /* ── 顶栏操作区 ─────────────────────────── */
@@ -1630,7 +1630,7 @@ defineExpose({ handleQuery: fetchData })
   display: inline-block;
   margin-left: 3px;
   font-size: 11px;
-  color: var(--text-3, #64748b);
+  color: var(--text-3);
   font-weight: 400;
 }
 .column-config-btn {
@@ -1652,7 +1652,7 @@ defineExpose({ handleQuery: fetchData })
   align-items: center;
   gap: 6px;
   font-size: 12px;
-  color: var(--text-3, #64748b);
+  color: var(--text-3);
   white-space: nowrap;
 }
 .refresh-btn {
@@ -1661,12 +1661,12 @@ defineExpose({ handleQuery: fetchData })
   transition: color 0.2s;
 }
 .refresh-btn:hover {
-  color: var(--brand-500, #2f6bff);
+  color: var(--brand-500);
 }
 .refresh-btn.spinning {
   animation: spin 1s linear infinite;
   pointer-events: none;
-  color: var(--brand-500, #2f6bff);
+  color: var(--brand-500);
 }
 @keyframes spin {
   from { transform: rotate(0deg); }
@@ -1679,18 +1679,18 @@ defineExpose({ handleQuery: fetchData })
 /* ── 批量操作 ───────────────────────────── */
 .selected-count-label {
   font-size: 13px;
-  color: var(--text-2, #475569);
+  color: var(--text-2);
 }
 .selected-count-label strong {
-  color: var(--brand-500, #2f6bff);
+  color: var(--brand-500);
 }
 .selected-total-label {
   font-size: 12px;
-  color: var(--text-3, #64748b);
+  color: var(--text-3);
 }
 .selected-total-amount {
   font-family: 'SF Mono', 'Fira Code', 'Monaco', 'Menlo', 'Consolas', monospace;
-  color: var(--danger-500, #e5484d);
+  color: var(--danger-500);
   font-weight: 600;
 }
 
@@ -1739,13 +1739,13 @@ defineExpose({ handleQuery: fetchData })
 }
 /* 渐变背景主题 */
 .stat-card--primary {
-  background: linear-gradient(135deg, var(--brand-500, #2f6bff) 0%, var(--brand-600, #1f55e0) 100%);
+  background: linear-gradient(135deg, var(--brand-500) 0%, var(--brand-600) 100%);
 }
 .stat-card--blue {
-  background: linear-gradient(135deg, var(--brand-500, #2f6bff) 0%, #096dd9 100%);
+  background: linear-gradient(135deg, var(--brand-500) 0%, #096dd9 100%);
 }
 .stat-card--green {
-  background: linear-gradient(135deg, var(--success-500, #16a34a) 0%, #389e0d 100%);
+  background: linear-gradient(135deg, var(--success-500) 0%, #389e0d 100%);
 }
 .stat-card--orange {
   background: linear-gradient(135deg, #fa8c16 0%, #d46b08 100%);
@@ -1779,7 +1779,7 @@ defineExpose({ handleQuery: fetchData })
 /* ── 骨架屏（表格）──────────────────────── */
 .skeleton-container {
   padding: 0;
-  background: var(--surface, #fff);
+  background: var(--surface);
   border-radius: 8px;
   overflow: hidden;
 }
@@ -1790,7 +1790,7 @@ defineExpose({ handleQuery: fetchData })
   display: flex;
   align-items: center;
   padding: 14px 12px;
-  border-bottom: 1px solid var(--border-subtle, #eef2f7);
+  border-bottom: 1px solid var(--border-subtle);
   gap: 12px;
 }
 .skeleton-table-row:last-child {
@@ -1810,7 +1810,7 @@ defineExpose({ handleQuery: fetchData })
 
 /* ── 表格容器 ───────────────────────────── */
 .table-container {
-  background: var(--surface, #fff);
+  background: var(--surface);
   border-radius: 8px;
   overflow: hidden;
   flex: 1;
@@ -1872,7 +1872,7 @@ defineExpose({ handleQuery: fetchData })
 
 /* ── 往来单位 ───────────────────────────── */
 .party-name {
-  color: var(--text-2, #475569);
+  color: var(--text-2);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -1891,19 +1891,19 @@ defineExpose({ handleQuery: fetchData })
   height: 24px;
 }
 .action-btn--submit {
-  color: var(--success-500, #16a34a);
+  color: var(--success-500);
 }
 .action-btn--submit:hover {
   color: #73d13d !important;
 }
 .action-btn--approve {
-  color: var(--brand-500, #2f6bff);
+  color: var(--brand-500);
 }
 .action-btn--approve:hover {
   color: #40a9ff !important;
 }
 .action-btn--cancel {
-  color: #fa8c16;
+  color: var(--warning-500);
 }
 .action-btn--cancel:hover {
   color: #ffa940 !important;
@@ -1918,8 +1918,8 @@ defineExpose({ handleQuery: fetchData })
   display: flex;
   justify-content: flex-end;
   padding: 16px;
-  border-top: 1px solid var(--border-subtle, #eef2f7);
-  background: var(--surface, #fff);
+  border-top: 1px solid var(--border-subtle);
+  background: var(--surface);
 }
 
 /* ── 新建订单类型选择 ───────────────────── */
@@ -1936,7 +1936,7 @@ defineExpose({ handleQuery: fetchData })
   cursor: pointer;
 }
 .create-type-card:hover {
-  border-color: var(--brand-500, #2f6bff);
+  border-color: var(--brand-500);
 }
 .create-type-card :deep(.ant-card-cover) {
   padding: 24px 0 0;
@@ -1949,10 +1949,10 @@ defineExpose({ handleQuery: fetchData })
   height: 64px;
 }
 .create-type-icon--purchase {
-  color: var(--brand-500, #2f6bff);
+  color: var(--brand-500);
 }
 .create-type-icon--sales {
-  color: var(--success-500, #16a34a);
+  color: var(--success-500);
 }
 
 /* ── 快捷键提示 ──────────────────────── */
@@ -1961,7 +1961,7 @@ defineExpose({ handleQuery: fetchData })
   align-items: center;
   gap: 4px;
   font-size: 12px;
-  color: var(--text-3, #64748b);
+  color: var(--text-3);
   user-select: none;
 }
 .shortcut-hint {
@@ -1970,7 +1970,7 @@ defineExpose({ handleQuery: fetchData })
   gap: 2px;
   padding: 1px 4px;
   border-radius: 3px;
-  background: var(--surface-sunken, #f5f7fb);
+  background: var(--surface-sunken);
 }
 .shortcut-hint kbd {
   display: inline-flex;
@@ -1981,9 +1981,9 @@ defineExpose({ handleQuery: fetchData })
   padding: 0 3px;
   font-family: 'SFMono-Regular', Consolas, 'Liberation Mono', Menlo, monospace;
   font-size: 11px;
-  color: #606266;
-  background: var(--surface, #fff);
-  border: 1px solid #d0d5dd;
+  color: var(--text-2);
+  background: var(--surface);
+  border: 1px solid var(--border-default);
   border-radius: 3px;
   box-shadow: 0 1px 0 #d0d5dd;
   line-height: 18px;

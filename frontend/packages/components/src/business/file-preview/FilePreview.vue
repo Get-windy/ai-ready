@@ -124,11 +124,11 @@ const handleClose = () => {
 
 const getFileIcon = () => {
   switch (props.fileType) {
-    case 'pdf': return '📄'
-    case 'image': return '🖼️'
-    case 'office': return '📊'
-    case 'text': return '📝'
-    default: return '📁'
+    case 'pdf': return 'PDF'
+    case 'image': return 'IMG'
+    case 'office': return 'DOC'
+    case 'text': return 'TXT'
+    default: return 'FILE'
   }
 }
 </script>

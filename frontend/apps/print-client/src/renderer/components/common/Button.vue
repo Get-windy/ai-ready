@@ -12,10 +12,11 @@ const emit = defineEmits<{
 </script>
 
 <template>
-  <button
+  <button type="button"
     class="btn"
     :class="[type || 'default', size || 'medium', { loading }]"
     :disabled="loading"
+    :aria-busy="loading || undefined"
     @click="emit('click', $event)"
   >
     <span v-if="loading" class="btn-spinner"></span>
@@ -46,28 +47,28 @@ const emit = defineEmits<{
 
 /* types */
 .btn.default {
-  background: #f7f8fa;
-  color: #333;
-  border: 1px solid #dcdfe6;
+  background: var(--surface-hover);
+  color: var(--text-1);
+  border: 1px solid var(--border-default);
 }
 .btn.default:hover:not(:disabled) {
-  background: #ebedf0;
+  background: var(--border-subtle);
 }
 
 .btn.primary {
-  background: #1988fa;
+  background: var(--brand-500);
   color: #fff;
 }
 .btn.primary:hover:not(:disabled) {
-  background: #0e7cd3;
+  background: var(--brand-600);
 }
 
 .btn.danger {
-  background: #f44;
+  background: var(--danger-500);
   color: #fff;
 }
 .btn.danger:hover:not(:disabled) {
-  background: #d63030;
+  background: var(--danger-600);
 }
 
 /* sizes */

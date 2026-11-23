@@ -49,8 +49,8 @@ const statusText = (row: LocationRow) => {
   return row.status === 3 ? '冻结' : row.status === 2 ? '占用' : '空闲'
 }
 const statusColor = (row: LocationRow) => {
-  if (row.isEnabled === 0) return '#969799'
-  return row.status === 3 ? '#ee0a24' : row.status === 2 ? '#ff976a' : '#07c160'
+  if (row.isEnabled === 0) return 'var(--text-3)'
+  return row.status === 3 ? 'var(--danger-500)' : row.status === 2 ? 'var(--warning-500)' : 'var(--success-500)'
 }
 </script>
 
@@ -88,16 +88,17 @@ const statusColor = (row: LocationRow) => {
 <style lang="scss" scoped>
 .location-page {
   min-height: 100vh;
-  background: var(--surface-sunken, #f5f7fb);
+  min-height: 100dvh;
+  background: var(--surface-sunken);
 }
 
 .summary {
   padding: 8px 16px;
   font-size: 12px;
-  color: var(--text-3, #64748b);
+  color: var(--text-3);
 }
 
 .list {
-  background: #fff;
+  background: var(--surface);
 }
 </style>

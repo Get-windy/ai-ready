@@ -78,7 +78,7 @@ onUnmounted(() => {
   align-items: center;
   gap: 8px;
   padding: 8px 16px;
-  background: #fff7e6;
+  background: var(--warning-50);
   border-bottom: 1px solid #ffd591;
   font-size: 13px;
   color: #d46b08;

@@ -36,10 +36,10 @@
         </template>
         <template #actionCell="{ index }">
           <a-space :size="2">
-            <a-button type="link" size="small" class="action-add-btn" :disabled="isLocked" @click="handleInsertProduct(index)">
+            <a-button aria-label="新增" type="link" size="small" class="action-add-btn" :disabled="isLocked" @click="handleInsertProduct(index)">
               <PlusCircleOutlined />
             </a-button>
-            <a-button type="link" size="small" class="action-del-btn" :disabled="isLocked" @click="handleRemoveProduct(index)">
+            <a-button aria-label="移除" type="link" size="small" class="action-del-btn" :disabled="isLocked" @click="handleRemoveProduct(index)">
               <MinusCircleOutlined />
             </a-button>
           </a-space>
@@ -135,7 +135,7 @@
           :pagination="false"
           size="small"
           row-key="key"
-          :scroll="{ y: 400 }"
+          :scroll="{ x: 'max-content', y: 400 }"
         >
           <template #bodyCell="{ column, record }">
             <template v-if="column.key === 'displayName'">
@@ -217,7 +217,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, ref, reactive, onMounted } from 'vue'
+import { computed, ref, reactive, onMounted, onBeforeUnmount } from 'vue'
 import { message } from 'ant-design-vue'
 import {
   PrinterOutlined, ClockCircleOutlined, ImportOutlined,
@@ -462,9 +462,7 @@ const headerConfig = computed<BillHeaderConfig>(() => ({
   orderNo: formData.orderNo,
   showAttachment: true,
   actions: [
-    { key: 'print', label: '打印(F8)', icon: PrinterOutlined, children: [
-      { key: 'print-order', label: '打印订单' },
-    ]},
+    { key: 'print', label: '打印(F8)', icon: PrinterOutlined },
     { key: 'history', label: '历史', icon: ClockCircleOutlined },
     { key: 'import', label: '导入', icon: ImportOutlined },
     { key: 'config', label: '配置', icon: SettingOutlined },
@@ -843,7 +841,7 @@ const printData = computed(() => ({
 function handleAction(actionKey: string) {
   switch (actionKey) {
     case 'history': router.push('/purchase/order'); break
-    case 'print-order':
+    case 'print':
       printDialogRef.value?.open()
       break
     case 'import':
@@ -928,7 +926,16 @@ function applyDefaultValues() {
   }
 }
 
+/** F8 打印：与「打印(F8)」按钮同一入口 */
+function handlePrintHotkey(e: KeyboardEvent) {
+  if (e.key === 'F8') {
+    e.preventDefault()
+    printDialogRef.value?.open()
+  }
+}
+
 onMounted(async () => {
+  window.addEventListener('keydown', handlePrintHotkey)
   await loadFormConfig()
   await loadExtraOptions()
   const query = route.query
@@ -950,19 +957,23 @@ onMounted(async () => {
   applyDefaultValues()
   if (formData.products.length === 0) handleAddProduct()
 })
+
+onBeforeUnmount(() => {
+  window.removeEventListener('keydown', handlePrintHotkey)
+})
 </script>
 
 <style scoped>
-.action-add-btn { color: var(--brand-500, #2f6bff); padding: 0; font-size: 14px; }
-.action-del-btn { color: var(--danger-500, #e5484d); padding: 0; font-size: 14px; }
-.print-record-link { color: var(--brand-500, #2f6bff); }
+.action-add-btn { color: var(--brand-500); padding: 0; font-size: 14px; }
+.action-del-btn { color: var(--danger-500); padding: 0; font-size: 14px; }
+.print-record-link { color: var(--brand-500); }
 .pay-area { padding: 4px 0; }
 .pay-row { display: flex; align-items: center; gap: 12px; padding: 3px 0; flex-wrap: wrap; }
 .pay-item { display: flex; align-items: center; gap: 4px; }
-.pay-item label { font-size: 12px; color: var(--text-2, #475569); white-space: nowrap; }
+.pay-item label { font-size: 12px; color: var(--text-2); white-space: nowrap; }
 .remark-row { display: flex; align-items: center; gap: 8px; padding: 3px 0; }
-.remark-label { font-size: 12px; color: var(--text-2, #475569); white-space: nowrap; min-width: 80px; }
+.remark-label { font-size: 12px; color: var(--text-2); white-space: nowrap; min-width: 80px; }
 .remark-input { flex: 1; }
-.doc-info-row { display: flex; align-items: center; gap: 16px; padding: 6px 0; font-size: 12px; color: var(--text-3, #64748b); border-top: 1px solid var(--border-subtle, #eef2f7); flex-wrap: wrap; }
-.config-hint { font-size: 12px; color: var(--danger-500, #e5484d); margin-bottom: 8px; }
+.doc-info-row { display: flex; align-items: center; gap: 16px; padding: 6px 0; font-size: 12px; color: var(--text-3); border-top: 1px solid var(--border-subtle); flex-wrap: wrap; }
+.config-hint { font-size: 12px; color: var(--danger-500); margin-bottom: 8px; }
 </style>

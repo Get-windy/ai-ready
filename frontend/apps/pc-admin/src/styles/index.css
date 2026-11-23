@@ -449,7 +449,7 @@ html, body {
 /* ==================== 背景色 ==================== */
 
 .bg-white {
-  background-color: var(--surface, #fff) !important;
+  background-color: var(--surface) !important;
 }
 
 .bg-light {
@@ -554,7 +554,7 @@ html, body {
   }
 
   body {
-    background: var(--surface, #fff) !important;
+    background: var(--surface) !important;
     color: #000 !important;
   }
 
@@ -600,7 +600,7 @@ html, body {
 .dms-table-empty-desc {
   margin: 8px 0 0;
   font-size: 13px;
-  color: var(--text-3, #64748b);
+  color: var(--text-3);
 }
 .dms-table-empty-actions {
   margin-top: 16px;

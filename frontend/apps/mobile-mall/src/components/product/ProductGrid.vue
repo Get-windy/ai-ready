@@ -132,7 +132,7 @@ const handleProductClick = (product: Product) => {
 
   .loading-text {
     font-size: 13px;
-    color: var(--text-3, #64748b);
+    color: var(--text-3);
   }
 }
 </style>

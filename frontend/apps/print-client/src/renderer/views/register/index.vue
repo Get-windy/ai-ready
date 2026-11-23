@@ -59,8 +59,8 @@ const handleSkip = () => {
         <div class="info-section">
           <div class="info-icon">
             <svg width="40" height="40" viewBox="0 0 40 40" fill="none">
-              <rect width="40" height="40" rx="8" fill="#e6f7ff"/>
-              <path d="M20 12v8m0 4v.01" stroke="#1988fa" stroke-width="3" stroke-linecap="round"/>
+              <rect width="40" height="40" rx="8" fill="var(--brand-50)"/>
+              <path d="M20 12v8m0 4v.01" stroke="var(--brand-500)" stroke-width="3" stroke-linecap="round"/>
             </svg>
           </div>
           <p class="info-text">
@@ -81,7 +81,7 @@ const handleSkip = () => {
           <span class="form-hint">建议使用位置 + 用途命名</span>
         </div>
 
-        <button
+        <button type="button"
           class="register-button"
           :class="{ loading }"
           :disabled="loading"
@@ -90,7 +90,7 @@ const handleSkip = () => {
           {{ loading ? '注册中...' : '确认注册' }}
         </button>
 
-        <button
+        <button type="button"
           class="skip-button"
           @click="handleSkip"
         >
@@ -113,13 +113,15 @@ const handleSkip = () => {
   align-items: center;
   justify-content: center;
   height: 100vh;
-  background: #f5f7fa;
+  /* 100dvh 跟随窗口真实可视高度，避免 100vh 溢出 */
+  height: 100dvh;
+  background: var(--surface-sunken);
 }
 
 .register-container {
   width: 420px;
   padding: 40px;
-  background: #fff;
+  background: var(--surface);
   border-radius: 16px;
   box-shadow: 0 4px 20px rgba(0, 0, 0, 0.08);
 }
@@ -132,13 +134,13 @@ const handleSkip = () => {
 .register-title {
   font-size: 22px;
   font-weight: 600;
-  color: #333;
+  color: var(--text-1);
   margin: 0 0 8px;
 }
 
 .register-subtitle {
   font-size: 14px;
-  color: #969799;
+  color: var(--text-3);
   margin: 0;
 }
 
@@ -153,7 +155,7 @@ const handleSkip = () => {
   align-items: flex-start;
   gap: 12px;
   padding: 16px;
-  background: #f8f9fa;
+  background: var(--surface-hover);
   border-radius: 10px;
 }
 
@@ -163,7 +165,7 @@ const handleSkip = () => {
 
 .info-text {
   font-size: 13px;
-  color: #666;
+  color: var(--text-2);
   line-height: 1.6;
   margin: 0;
 }
@@ -175,7 +177,7 @@ const handleSkip = () => {
 
 .form-label {
   font-size: 13px;
-  color: #666;
+  color: var(--text-2);
   margin-bottom: 6px;
   font-weight: 500;
 }
@@ -183,27 +185,27 @@ const handleSkip = () => {
 .form-input {
   height: 42px;
   padding: 0 12px;
-  border: 1px solid #dcdfe6;
+  border: 1px solid var(--border-default);
   border-radius: 8px;
   font-size: 14px;
-  color: #333;
+  color: var(--text-1);
   outline: none;
   transition: border-color 0.2s;
 }
 
 .form-input:focus {
-  border-color: #1988fa;
+  border-color: var(--brand-500);
 }
 
 .form-hint {
   font-size: 12px;
-  color: #c0c4cc;
+  color: var(--text-4);
   margin-top: 4px;
 }
 
 .register-button {
   height: 44px;
-  background: linear-gradient(135deg, #07c160, #06ad56);
+  background: linear-gradient(135deg, var(--success-500), var(--success-600));
   color: #fff;
   border: none;
   border-radius: 10px;
@@ -230,14 +232,14 @@ const handleSkip = () => {
 .skip-button {
   height: 36px;
   background: transparent;
-  color: #969799;
+  color: var(--text-3);
   border: none;
   font-size: 13px;
   cursor: pointer;
 }
 
 .skip-button:hover {
-  color: #666;
+  color: var(--text-2);
 }
 
 .register-footer {
@@ -247,6 +249,6 @@ const handleSkip = () => {
 
 .success-tip {
   font-size: 14px;
-  color: #07c160;
+  color: var(--success-500);
 }
 </style>

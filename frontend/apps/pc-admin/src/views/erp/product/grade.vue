@@ -58,7 +58,7 @@
             :pagination="false"
             row-key="id"
             size="small"
-          >
+           :scroll="{ x: 'max-content' }">
             <template #bodyCell="{ column, record, index }">
               <template v-if="column.key === 'sortOrder'">
                 <span class="sort-num">{{ record.sortOrder }}</span>
@@ -75,14 +75,14 @@
                       @keyup.escape="cancelEdit"
                     />
                     <a-space>
-                      <a-button
+                      <a-button aria-label="确认"
                         type="link"
                         size="small"
                         @click="handleSaveEdit(record as GradeRow)"
                       >
                         <CheckOutlined />
                       </a-button>
-                      <a-button
+                      <a-button aria-label="关闭"
                         type="link"
                         size="small"
                         danger
@@ -94,7 +94,7 @@
                   </template>
                   <template v-else>
                     <span class="grade-name">{{ record.gradeName }}</span>
-                    <a-button
+                    <a-button aria-label="编辑"
                       type="link"
                       size="small"
                       class="edit-btn"
@@ -394,7 +394,7 @@ onMounted(() => {
   height: 28px;
   border-radius: 50%;
   background: #f0f5ff;
-  color: var(--brand-500, #2f6bff);
+  color: var(--brand-500);
   font-weight: 600;
   font-size: 13px;
 }

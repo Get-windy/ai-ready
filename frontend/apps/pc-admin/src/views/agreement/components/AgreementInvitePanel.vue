@@ -136,7 +136,7 @@
       size="small"
       bordered
       class="ainv-table"
-    >
+     :scroll="{ x: 'max-content' }">
       <template #bodyCell="{ column, record }">
         <template v-if="column.key === 'target'">
           <div>{{ record.targetPartyName || '—' }}</div>
@@ -501,14 +501,14 @@ watch(() => props.agreementId, reload)
 .ainv-hint { font-size: 12px; color: #d46b08; }
 .ainv-card { margin-bottom: 12px; }
 .ainv-table { margin-top: 4px; }
-.ainv-muted { font-size: 12px; color: var(--text-3, #64748b); line-height: 1.6; }
+.ainv-muted { font-size: 12px; color: var(--text-3); line-height: 1.6; }
 .ainv-copy { display: flex; align-items: center; gap: 8px; }
 .ainv-copy-input { width: 380px; max-width: 100%; }
 .ainv-code { font-family: Consolas, Monaco, monospace; letter-spacing: 2px; width: 220px; }
 .ainv-qr-note {
   margin-top: 10px; font-size: 12px; color: #8c4a1f; line-height: 1.7;
-  background: #fff7e6; border: 1px solid #ffd591; border-radius: 4px; padding: 6px 8px;
+  background: var(--warning-50); border: 1px solid #ffd591; border-radius: 4px; padding: 6px 8px;
 }
-.ainv-usage { margin-top: 8px; font-size: 12px; color: var(--text-2, #475569); line-height: 1.7; }
+.ainv-usage { margin-top: 8px; font-size: 12px; color: var(--text-2); line-height: 1.7; }
 .ainv-form :deep(.ant-form-item) { margin-bottom: 12px; }
 </style>

@@ -19,7 +19,7 @@ defineProps<{
 
 <style scoped>
 .card {
-  background: #fff;
+  background: var(--surface);
   border-radius: 8px;
   box-shadow: 0 1px 4px rgba(0, 0, 0, 0.06);
   overflow: hidden;
@@ -29,13 +29,13 @@ defineProps<{
   padding: 16px 20px 0;
   font-size: 16px;
   font-weight: 600;
-  color: #333;
+  color: var(--text-1);
 }
 
 .card-title {
   display: block;
   padding-bottom: 12px;
-  border-bottom: 1px solid #ebedf0;
+  border-bottom: 1px solid var(--border-subtle);
 }
 
 .card-body {

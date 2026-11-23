@@ -17,7 +17,7 @@
               </a-select-option>
             </a-select>
             <a-tooltip title="另存为查询方案" placement="bottom">
-              <a-button type="link" size="small" style="padding: 0 4px" @click="handleSaveQueryScheme">
+              <a-button aria-label="新增" type="link" size="small" style="padding: 0 4px" @click="handleSaveQueryScheme">
                 <PlusOutlined />
               </a-button>
             </a-tooltip>
@@ -38,7 +38,7 @@
         <div class="toolbar-right">
           <a-space :size="8">
             <a-tooltip v-if="isButtonEnabled('config')" title="配置" placement="bottom">
-              <a-button size="small" @click="showPageConfig = true">
+              <a-button aria-label="设置" size="small" @click="showPageConfig = true">
                 <SettingOutlined />
               </a-button>
             </a-tooltip>
@@ -230,7 +230,7 @@
           <!-- 附件 -->
           <template #attachmentCell="{ record }">
             <a-tooltip v-if="record.attachment" title="有附件">
-              <PaperClipOutlined style="color: #1890ff" />
+              <PaperClipOutlined style="color: var(--brand-500)" />
             </a-tooltip>
             <span v-else>-</span>
           </template>
@@ -1110,7 +1110,7 @@ onMounted(() => {
   border-color: #ff7a45;
 }
 
-.search-area { padding: 8px 16px; background: var(--surface, #fff); border-bottom: 1px solid var(--border-subtle, #eef2f7); flex-shrink: 0; }
+.search-area { padding: 8px 16px; background: var(--surface); border-bottom: 1px solid var(--border-subtle); flex-shrink: 0; }
 /* 折叠态：只显示 2 排（28px 控件 + 12px 行距 ≈ 68px） */
 .search-container:not(:has([data-expanded])) > .search-grid { max-height: 80px; overflow: hidden; }
 .search-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 12px; align-items: center; }
@@ -1120,7 +1120,7 @@ onMounted(() => {
 .search-field-item :deep(.ant-select) { width: 100%; }
 .search-field-item :deep(.ant-select .ant-select-selector) { font-size: 13px; }
 .search-field-item :deep(.ant-picker) { width: 100%; }
-.search-select-wrap { display: flex; align-items: center; width: 100%; border: 1px solid var(--border-default, #e2e8f0); border-radius: 4px; background: var(--surface, #fff); }
+.search-select-wrap { display: flex; align-items: center; width: 100%; border: 1px solid var(--border-default); border-radius: 4px; background: var(--surface); }
 .search-select-wrap:hover { border-color: #4096ff; }
 .search-select-label { font-size: 13px; color: rgba(0,0,0,0.65); white-space: nowrap; flex-shrink: 0; padding-left: 8px; }
 .search-select-wrap :deep(.ant-select) { flex: 1; min-width: 0; }

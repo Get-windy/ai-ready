@@ -1001,14 +1001,14 @@ onUnmounted(() => {
   align-items: center;
   gap: 8px;
   padding: 6px 10px;
-  background: var(--surface, #fff);
-  border: 1px solid var(--border-subtle, #e2e8f0);
+  background: var(--surface);
+  border: 1px solid var(--border-subtle);
   border-radius: 4px;
   margin-bottom: 8px;
 }
 .sel-count {
   font-size: 12px;
-  color: var(--text-2, #475569);
+  color: var(--text-2);
   white-space: nowrap;
 }
 .snap-box {
@@ -1019,7 +1019,7 @@ onUnmounted(() => {
 }
 .snap-label {
   font-size: 12px;
-  color: var(--text-3, #64748b);
+  color: var(--text-3);
 }
 
 .ruler-scroll {
@@ -1039,9 +1039,9 @@ onUnmounted(() => {
   align-items: center;
   justify-content: center;
   font-size: 8px;
-  color: #94a3b8;
-  background: var(--surface-sunken, #f5f7fb);
-  border: 1px solid var(--border-subtle, #e2e8f0);
+  color: var(--text-4);
+  background: var(--surface-sunken);
+  border: 1px solid var(--border-subtle);
 }
 .paper-holder {
   background: #e8e8e8;
@@ -1049,7 +1049,7 @@ onUnmounted(() => {
 
 .label-paper {
   position: relative;
-  background: #fff;
+  background: var(--surface);
   box-shadow: 0 2px 10px rgba(0, 0, 0, 0.18);
   overflow: hidden;
   cursor: default;
@@ -1066,7 +1066,7 @@ onUnmounted(() => {
   top: 50%;
   left: 50%;
   transform: translate(-50%, -50%);
-  color: #94a3b8;
+  color: var(--text-4);
   font-size: 12px;
   pointer-events: none;
   white-space: nowrap;
@@ -1079,11 +1079,11 @@ onUnmounted(() => {
   cursor: move;
 }
 .label-component:hover {
-  outline: 1px dashed var(--brand-500, #2f6bff);
+  outline: 1px dashed var(--brand-500);
   outline-offset: 1px;
 }
 .label-component.selected {
-  outline: 2px solid var(--brand-500, #2f6bff);
+  outline: 2px solid var(--brand-500);
   outline-offset: 1px;
   background: rgba(47, 107, 255, 0.04);
 }
@@ -1113,7 +1113,7 @@ onUnmounted(() => {
 .code-caption {
   font-size: 9px;
   line-height: 1;
-  color: #475569;
+  color: var(--text-2);
   max-width: 100%;
   overflow: hidden;
   white-space: nowrap;
@@ -1130,18 +1130,18 @@ onUnmounted(() => {
   gap: 1px;
   width: 60%;
   aspect-ratio: 1;
-  background: #fff;
+  background: var(--surface);
   border: 1px solid #333;
 }
 .qr-grid span {
-  background: #fff;
+  background: var(--surface);
 }
 .qr-grid span.on {
   background: #222;
 }
 .image-box {
   justify-content: center;
-  color: #94a3b8;
+  color: var(--text-4);
   font-size: 10px;
 }
 .image-box img {
@@ -1162,8 +1162,8 @@ onUnmounted(() => {
   position: absolute;
   width: 7px;
   height: 7px;
-  background: #fff;
-  border: 1px solid var(--brand-500, #2f6bff);
+  background: var(--surface);
+  border: 1px solid var(--brand-500);
   box-sizing: border-box;
   z-index: 5;
 }
@@ -1230,7 +1230,7 @@ onUnmounted(() => {
 
 .marquee {
   position: absolute;
-  border: 1px dashed var(--brand-500, #2f6bff);
+  border: 1px dashed var(--brand-500);
   background: rgba(47, 107, 255, 0.08);
   pointer-events: none;
   z-index: 10;

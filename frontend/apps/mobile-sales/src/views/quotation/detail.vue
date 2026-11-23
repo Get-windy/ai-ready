@@ -241,7 +241,8 @@ onActivated(load)
 <style scoped lang="scss">
 .page {
   min-height: 100vh;
-  background: var(--surface-sunken, #f5f7fb);
+  min-height: 100dvh;
+  background: var(--surface-sunken);
   padding-bottom: 96px;
 }
 
@@ -251,7 +252,7 @@ onActivated(load)
 
 .header-card {
   margin: 12px;
-  background: #fff;
+  background: var(--surface);
   border-radius: 12px;
   padding: 16px;
   box-shadow: 0 2px 10px rgba(15, 23, 42, 0.04);
@@ -267,13 +268,13 @@ onActivated(load)
     flex: 1;
     font-size: 16px;
     font-weight: 600;
-    color: var(--text-1, #0f172a);
+    color: var(--text-1);
   }
 
   .no {
     margin: 6px 0 0;
     font-size: 12px;
-    color: var(--text-2, #475569);
+    color: var(--text-2);
   }
 
   .header-foot {
@@ -285,12 +286,12 @@ onActivated(load)
     .amount {
       font-size: 18px;
       font-weight: 600;
-      color: var(--brand-500, #2f6bff);
+      color: var(--brand-500);
     }
 
     .date {
       font-size: 12px;
-      color: var(--text-2, #475569);
+      color: var(--text-2);
     }
   }
 }
@@ -299,7 +300,7 @@ onActivated(load)
   margin: 18px 16px 8px;
   font-size: 14px;
   font-weight: 600;
-  color: var(--text-1, #0f172a);
+  color: var(--text-1);
 }
 
 .item-list {
@@ -310,7 +311,7 @@ onActivated(load)
 }
 
 .item {
-  background: #fff;
+  background: var(--surface);
   border-radius: 12px;
   padding: 12px 14px;
   box-shadow: 0 2px 10px rgba(15, 23, 42, 0.04);
@@ -326,13 +327,13 @@ onActivated(load)
     flex: 1;
     font-size: 14px;
     font-weight: 600;
-    color: var(--text-1, #0f172a);
+    color: var(--text-1);
   }
 
   .item-total {
     font-size: 14px;
     font-weight: 600;
-    color: var(--brand-500, #2f6bff);
+    color: var(--brand-500);
   }
 
   .item-sub {
@@ -341,13 +342,13 @@ onActivated(load)
     gap: 8px 12px;
     margin-top: 6px;
     font-size: 12px;
-    color: var(--text-2, #475569);
+    color: var(--text-2);
   }
 
   .item-remark {
     margin: 6px 0 0;
     font-size: 12px;
-    color: var(--text-2, #475569);
+    color: var(--text-2);
   }
 }
 
@@ -357,7 +358,7 @@ onActivated(load)
   right: 0;
   bottom: 0;
   padding: 10px 12px calc(10px + env(safe-area-inset-bottom, 0px));
-  background: #fff;
+  background: var(--surface);
   box-shadow: 0 -2px 12px rgba(15, 23, 42, 0.06);
 }
 </style>

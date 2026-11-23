@@ -198,8 +198,8 @@ function onPageSizeChange(current: number, size: number) {
   justify-content: center;
   align-items: center;
   padding: 12px 0;
-  background: var(--surface, #fff);
-  border-top: 1px solid var(--border-subtle, #eef2f7);
+  background: var(--surface);
+  border-top: 1px solid var(--border-subtle);
   margin-top: -1px;
   z-index: 1;
   flex-shrink: 0; /* 页面级组件：在 flex 布局中不被压缩 */
@@ -210,7 +210,7 @@ function onPageSizeChange(current: number, size: number) {
 }
 
 .pagination-info {
-  color: var(--text-3, #64748b);
+  color: var(--text-3);
   font-size: 13px;
   margin-left: 16px;
 }
@@ -219,7 +219,7 @@ function onPageSizeChange(current: number, size: number) {
 .classic-pagination {
   gap: 6px;
   font-size: 13px;
-  color: var(--text-2, #475569);
+  color: var(--text-2);
   flex-wrap: wrap;
 }
 .classic-pagination .page-indicator {

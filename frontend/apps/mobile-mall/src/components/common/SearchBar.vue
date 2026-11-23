@@ -13,6 +13,9 @@ const props = withDefaults(defineProps<{
   background: 'var(--mall-primary, #1988fa)'
 })
 
+// 2026-11-xx：原右侧「语音搜索」图标（volume-o）没有任何点击逻辑，属于假交互，
+// 已移除；若将来接入语音能力，由调用方通过 #right-icon 插槽按需传入。
+
 const emit = defineEmits<{
   search: [keyword: string]
 }>()
@@ -50,12 +53,8 @@ const handleSearch = (keyword: string) => {
       <template #left-icon>
         <van-icon name="search" class="search-icon" />
       </template>
-      <template #right-icon>
-        <van-icon
-          name="volume-o"
-          class="voice-icon"
-          color="#969799"
-        />
+      <template v-if="$slots['right-icon']" #right-icon>
+        <slot name="right-icon" />
       </template>
     </Search>
   </div>
@@ -68,13 +67,8 @@ const handleSearch = (keyword: string) => {
   }
 
   .search-icon {
-    color: var(--text-3, #64748b);
+    color: var(--text-3);
     font-size: 16px;
-  }
-
-  .voice-icon {
-    font-size: 18px;
-    cursor: pointer;
   }
 }
 </style>

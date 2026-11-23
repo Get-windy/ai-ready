@@ -23,11 +23,11 @@ let paymentPollTimer: number | null = null
 // 显式 Record<string, ...>：状态来自后端字符串，不能让 TS 推导成固定键集合，
 // 否则 statusMap[...] 会报 TS7053（隐式 any 索引）。
 const statusMap: Record<string, { label: string; color: string }> = {
-  pending: { label: '待付款', color: '#ff976a' },
-  paid: { label: '待发货', color: '#1988fa' },
-  shipped: { label: '待收货', color: '#07c160' },
-  completed: { label: '已完成', color: '#969799' },
-  cancelled: { label: '已取消', color: '#969799' }
+  pending: { label: '待付款', color: 'var(--warning-500)' },
+  paid: { label: '待发货', color: 'var(--brand-500)' },
+  shipped: { label: '待收货', color: 'var(--success-500)' },
+  completed: { label: '已完成', color: 'var(--text-3)' },
+  cancelled: { label: '已取消', color: 'var(--text-3)' }
 }
 
 /**
@@ -313,7 +313,7 @@ const onPaymentPopupClosed = () => {
         <Cell title="应付金额" :value="`¥${payment?.amount ?? totalAmount}`" value-class="amount-value" />
         <Cell title="支付单状态">
           <template #value>
-            <Tag :color="payment?.status === 'CONFIRMED' ? '#07c160' : (payment?.status === 'CANCELLED' ? '#969799' : '#ff976a')">
+            <Tag :color="payment?.status === 'CONFIRMED' ? 'var(--success-500)' : (payment?.status === 'CANCELLED' ? 'var(--text-3)' : 'var(--warning-500)')">
               {{ paymentStatusText }}
             </Tag>
           </template>
@@ -365,7 +365,7 @@ const onPaymentPopupClosed = () => {
               fit="cover"
             />
             <div v-else class="item-image-empty">
-              <van-icon name="photo-o" size="20" color="#c8c9cc" />
+              <van-icon name="photo-o" size="20" color="var(--text-4)" />
             </div>
             <div class="item-info">
               <div class="item-name">{{ item.productName || '—' }}</div>
@@ -445,7 +445,7 @@ const onPaymentPopupClosed = () => {
         </div>
         <div class="pay-sheet-row">
           <span class="label">支付单状态</span>
-          <Tag :color="payment?.status === 'CONFIRMED' ? '#07c160' : (payment?.status === 'CANCELLED' ? '#969799' : '#ff976a')">
+          <Tag :color="payment?.status === 'CONFIRMED' ? 'var(--success-500)' : (payment?.status === 'CANCELLED' ? 'var(--text-3)' : 'var(--warning-500)')">
             {{ paymentStatusText }}
           </Tag>
         </div>
@@ -481,13 +481,14 @@ const onPaymentPopupClosed = () => {
 <style lang="scss" scoped>
 .order-detail-page {
   min-height: 100vh;
-  background: var(--surface-sunken, #f5f7fb);
+  min-height: 100dvh;
+  background: var(--surface-sunken);
   padding-bottom: 20px;
 }
 
 .status-section {
   padding: 16px;
-  background: var(--surface, #fff);
+  background: var(--surface);
 }
 
 .logistics-list {
@@ -498,12 +499,12 @@ const onPaymentPopupClosed = () => {
     
     .logistics-time {
       font-size: 12px;
-      color: var(--text-3, #64748b);
+      color: var(--text-3);
     }
     
     .logistics-content {
       font-size: 14px;
-      color: var(--text-1, #0f172a);
+      color: var(--text-1);
       margin-top: 4px;
     }
   }
@@ -521,7 +522,7 @@ const onPaymentPopupClosed = () => {
       width: 60px;
       height: 60px;
       border-radius: 4px;
-      background: #f0f1f3;
+      background: var(--surface-hover);
       display: flex;
       align-items: center;
       justify-content: center;
@@ -534,31 +535,31 @@ const onPaymentPopupClosed = () => {
       
       .item-name {
         font-size: 14px;
-        color: var(--text-1, #0f172a);
+        color: var(--text-1);
       }
       
       .item-spec {
         font-size: 12px;
-        color: var(--text-3, #64748b);
+        color: var(--text-3);
         margin-top: 2px;
       }
       
       .item-quantity {
         font-size: 12px;
-        color: var(--text-3, #64748b);
+        color: var(--text-3);
         margin-top: 2px;
       }
     }
     
     .item-price {
       font-size: 14px;
-      color: var(--text-1, #0f172a);
+      color: var(--text-1);
     }
   }
 }
 
 .amount-value {
-  color: var(--danger-500, #e5484d);
+  color: var(--danger-500);
   font-weight: 600;
 }
 
@@ -575,7 +576,7 @@ const onPaymentPopupClosed = () => {
   .pay-sheet-title {
     font-size: 16px;
     font-weight: 600;
-    color: var(--text-1, #0f172a);
+    color: var(--text-1);
     text-align: center;
   }
 
@@ -584,7 +585,7 @@ const onPaymentPopupClosed = () => {
     text-align: center;
     font-size: 30px;
     font-weight: 700;
-    color: var(--danger-500, #e5484d);
+    color: var(--danger-500);
 
     .currency {
       font-size: 18px;
@@ -600,11 +601,11 @@ const onPaymentPopupClosed = () => {
     font-size: 14px;
 
     .label {
-      color: var(--text-3, #64748b);
+      color: var(--text-3);
     }
 
     .value {
-      color: var(--text-1, #0f172a);
+      color: var(--text-1);
       max-width: 65%;
       text-align: right;
       word-break: break-all;
@@ -614,27 +615,27 @@ const onPaymentPopupClosed = () => {
   .pay-tips {
     margin-top: 16px;
     padding: 12px;
-    background: var(--surface-sunken, #f5f7fb);
+    background: var(--surface-sunken);
     border-radius: 8px;
 
     .pay-tips-title {
       font-size: 14px;
       font-weight: 600;
-      color: var(--text-1, #0f172a);
+      color: var(--text-1);
       margin-bottom: 6px;
     }
 
     .pay-tip {
       font-size: 13px;
       line-height: 1.7;
-      color: var(--text-2, #334155);
+      color: var(--text-2);
     }
   }
 
   .pay-note {
     margin-top: 12px;
     font-size: 12px;
-    color: var(--text-3, #64748b);
+    color: var(--text-3);
   }
 
   .pay-sheet-actions {

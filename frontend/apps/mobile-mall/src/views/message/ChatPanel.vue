@@ -250,7 +250,7 @@ onBeforeUnmount(stopPolling)
   display: flex;
   flex-direction: column;
   min-height: calc(100vh - 46px);
-  background: var(--surface-sunken, #f5f7fb);
+  background: var(--surface-sunken);
 }
 
 .chat-list {
@@ -265,7 +265,7 @@ onBeforeUnmount(stopPolling)
   padding: 16px 0;
   text-align: center;
   font-size: 12px;
-  color: var(--text-3, #94a3b8);
+  color: var(--text-3);
 }
 
 .chat-empty {
@@ -279,7 +279,7 @@ onBeforeUnmount(stopPolling)
   gap: 10px;
   padding: 16px;
   font-size: 12px;
-  color: #ee0a24;
+  color: var(--danger-500);
 }
 
 .bubble-row {
@@ -297,7 +297,7 @@ onBeforeUnmount(stopPolling)
   display: flex;
   gap: 6px;
   font-size: 11px;
-  color: var(--text-3, #94a3b8);
+  color: var(--text-3);
   margin-bottom: 4px;
 }
 
@@ -305,8 +305,8 @@ onBeforeUnmount(stopPolling)
   max-width: 78%;
   padding: 9px 12px;
   border-radius: 10px;
-  background: #fff;
-  color: var(--text-1, #0f172a);
+  background: var(--surface);
+  color: var(--text-1);
   font-size: 14px;
   line-height: 1.55;
   white-space: pre-wrap;
@@ -315,7 +315,7 @@ onBeforeUnmount(stopPolling)
 }
 
 .bubble--mine {
-  background: var(--mall-primary, var(--brand-500, #2f6bff));
+  background: var(--mall-primary, var(--brand-500));
   color: #fff;
 }
 
@@ -328,14 +328,14 @@ onBeforeUnmount(stopPolling)
   align-items: flex-end;
   gap: 8px;
   padding: 8px 12px calc(8px + env(safe-area-inset-bottom));
-  background: #fff;
-  border-top: 1px solid #f2f3f5;
+  background: var(--surface);
+  border-top: 1px solid var(--border-subtle);
 }
 
 .composer__input {
   flex: 1;
   padding: 6px 10px;
-  background: #f5f7fb;
+  background: var(--surface-sunken);
   border-radius: 8px;
 }
 </style>

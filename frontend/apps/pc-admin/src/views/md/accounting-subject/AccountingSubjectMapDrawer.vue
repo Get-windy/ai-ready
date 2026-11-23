@@ -25,7 +25,7 @@
         row-key="roleKey"
         size="small"
         bordered
-      >
+       :scroll="{ x: 'max-content' }">
         <template #bodyCell="{ column, record }">
           <template v-if="column.key === 'role'">
             <div class="role-cell">
@@ -192,7 +192,7 @@ function handleReset(record: any) {
 }
 
 .role-desc {
-  color: var(--text-3, #64748b);
+  color: var(--text-3);
   font-size: 12px;
   line-height: 1.4;
 }
@@ -206,7 +206,7 @@ function handleReset(record: any) {
   justify-content: flex-end;
   gap: 8px;
   padding: 10px 16px;
-  background: var(--surface, #fff);
-  border-top: 1px solid var(--border-subtle, #eef2f7);
+  background: var(--surface);
+  border-top: 1px solid var(--border-subtle);
 }
 </style>

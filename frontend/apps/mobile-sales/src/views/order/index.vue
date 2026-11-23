@@ -33,6 +33,14 @@
             </div>
           </div>
         </div>
+
+        <!-- 首屏骨架：list 的首次 loading 期间避免整屏空白 -->
+        <div v-if="loading && !list.length" class="order-skeleton" aria-busy="true">
+          <div v-for="i in 4" :key="i" class="card">
+            <van-skeleton title :row="2" />
+          </div>
+        </div>
+
         <van-empty v-if="!loading && !list.length" description="暂无订单" />
       </van-list>
     </van-pull-refresh>
@@ -146,8 +154,19 @@ const goDetail = (item: any) => {
 <style scoped lang="scss">
 .page {
   min-height: 100vh;
-  background: var(--surface-sunken, #f5f7fb);
+  min-height: 100dvh;
+  background: var(--surface-sunken);
   padding-bottom: 20px;
+}
+
+.order-skeleton {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+
+  .card {
+    min-height: 96px;
+  }
 }
 
 .card-list {
@@ -158,7 +177,7 @@ const goDetail = (item: any) => {
 }
 
 .card {
-  background: #fff;
+  background: var(--surface);
   border-radius: 12px;
   padding: 14px;
   box-shadow: 0 2px 10px rgba(15, 23, 42, 0.04);
@@ -172,13 +191,13 @@ const goDetail = (item: any) => {
   .no {
     font-size: 15px;
     font-weight: 600;
-    color: var(--text-1, #0f172a);
+    color: var(--text-1);
   }
 
   .customer {
     margin: 8px 0 0;
     font-size: 13px;
-    color: var(--text-2, #475569);
+    color: var(--text-2);
   }
 
   .card-foot {
@@ -190,12 +209,12 @@ const goDetail = (item: any) => {
     .amount {
       font-size: 16px;
       font-weight: 600;
-      color: #ee0a24;
+      color: var(--danger-500);
     }
 
     .date {
       font-size: 12px;
-      color: #64748b;
+      color: var(--text-3);
     }
   }
 }

@@ -769,46 +769,46 @@ onUnmounted(() => {
 .purchase-contract-header__breadcrumb {
   display: block;
   font-size: 12px;
-  color: var(--text-3, #64748b);
+  color: var(--text-3);
   margin-bottom: 4px;
 }
 .purchase-contract-header__title {
   margin: 0;
   font-size: 18px;
   font-weight: 600;
-  color: #262626;
+  color: var(--text-1);
 }
 .auto-refresh-badge {
   display: inline-flex;
   align-items: center;
   gap: 4px;
   padding: 2px 8px;
-  background: var(--brand-50, #eef3ff);
+  background: var(--brand-50);
   border: 1px solid #91d5ff;
   border-radius: 10px;
   font-size: 12px;
-  color: var(--brand-500, #2f6bff);
+  color: var(--brand-500);
 }
 .data-status {
   display: inline-flex;
   align-items: center;
   gap: 6px;
   font-size: 12px;
-  color: var(--text-2, #475569);
+  color: var(--text-2);
 }
 .update-time {
-  color: var(--text-3, #64748b);
+  color: var(--text-3);
 }
 .shortcut-hints {
   display: inline-flex;
   gap: 8px;
   font-size: 12px;
-  color: var(--text-3, #64748b);
+  color: var(--text-3);
 }
 .shortcut-hint kbd {
   padding: 1px 4px;
-  background: var(--surface-sunken, #f5f7fb);
-  border: 1px solid var(--border-default, #e2e8f0);
+  background: var(--surface-sunken);
+  border: 1px solid var(--border-default);
   border-radius: 3px;
   font-family: monospace;
   font-size: 11px;
@@ -818,7 +818,7 @@ onUnmounted(() => {
   display: flex;
   align-items: center;
   padding: 12px;
-  background: var(--surface-sunken, #f5f7fb);
+  background: var(--surface-sunken);
   border-radius: 6px;
   transition: all 0.3s;
 }
@@ -843,19 +843,19 @@ onUnmounted(() => {
 }
 .summary-title {
   font-size: 13px;
-  color: var(--text-2, #475569);
+  color: var(--text-2);
   margin-bottom: 4px;
 }
 .summary-value {
   font-size: 20px;
   font-weight: 600;
-  color: #262626;
+  color: var(--text-1);
 }
 .summary-value.warning {
-  color: var(--warning-500, #f59e0b);
+  color: var(--warning-500);
 }
 .summary-value.success {
-  color: var(--success-500, #16a34a);
+  color: var(--success-500);
 }
 
 .table-empty {
@@ -867,11 +867,11 @@ onUnmounted(() => {
 }
 .table-empty-icon {
   font-size: 48px;
-  color: var(--warning-500, #f59e0b);
+  color: var(--warning-500);
   margin-bottom: 12px;
 }
 .table-empty-text {
-  color: var(--text-2, #475569);
+  color: var(--text-2);
   font-size: 14px;
   margin-bottom: 16px;
 }

@@ -50,7 +50,7 @@
       :pagination="false"
       row-key="id"
       size="small"
-      :scroll="{ y: 420 }"
+      :scroll="{ x: 'max-content', y: 420 }"
     >
       <template #bodyCell="{ column, record }">
         <template v-if="column.key === 'status'">

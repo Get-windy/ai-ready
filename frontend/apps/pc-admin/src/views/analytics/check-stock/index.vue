@@ -743,13 +743,13 @@ onBeforeUnmount(() => {
 .search-area { width: 100%; }
 .search-grid { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; }
 .search-item { display: flex; align-items: center; gap: 6px; }
-.search-label { color: var(--text-2, #475569); font-size: 13px; white-space: nowrap; }
+.search-label { color: var(--text-2); font-size: 13px; white-space: nowrap; }
 .search-actions { margin-left: auto; }
-.required-mark { color: var(--danger-500, #e5484d); margin-left: 2px; }
+.required-mark { color: var(--danger-500); margin-left: 2px; }
 .search-tip { color: #fa8c16; font-size: 12px; white-space: nowrap; }
 
 .table-area { flex: 1; min-height: 0; overflow: hidden; display: flex; flex-direction: column; }
-.zero-stock { color: var(--danger-500, #e5484d); }
+.zero-stock { color: var(--danger-500); }
 .cell-image { color: #1677ff; }
-.cell-empty { color: var(--text-4, #94a3b8); }
+.cell-empty { color: var(--text-4); }
 </style>

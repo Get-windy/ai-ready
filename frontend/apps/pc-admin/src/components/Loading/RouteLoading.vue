@@ -18,7 +18,7 @@
   align-items: center;
   justify-content: center;
   min-height: 100vh;
-  background: var(--surface-sunken, #f5f7fb);
+  background: var(--surface-sunken);
 }
 
 .loading-spinner {
@@ -27,6 +27,6 @@
 
 .loading-text {
   margin-top: 16px;
-  color: var(--text-2, #475569);
+  color: var(--text-2);
 }
 </style>

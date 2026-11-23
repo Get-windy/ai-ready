@@ -3,6 +3,7 @@
  * 快速遍历所有功能页面，收集错误
  */
 import { test, type Page } from '@playwright/test';
+import { login } from './helpers/auth';
 
 const globalErrors: Array<{ page: string; type: string; message: string }> = [];
 
@@ -153,20 +154,7 @@ test.describe('全页面扫描', () => {
     page = await context.newPage();
 
     console.log('[登录]...');
-    await page.goto('/login');
-    await page.waitForSelector('input[placeholder="请输入用户名"]', { timeout: 15000 });
-    await page.waitForSelector('.captcha-image img', { timeout: 10000 }).catch(() => {});
-
-    const ti = page.locator('input[placeholder="请输入租户名称"]');
-    if (await ti.isVisible({ timeout: 3000 }).catch(() => false)) await ti.fill('系统租户');
-    await page.fill('input[placeholder="请输入用户名"]', 'admin');
-    await page.fill('input[placeholder="请输入密码"]', 'admin123');
-    const ci = page.locator('input[placeholder="请输入验证码"]');
-    if (await ci.isVisible({ timeout: 3000 }).catch(() => false)) await ci.fill('ABCD');
-
-    await page.click('button[type="submit"]');
-    await page.waitForURL('**/dashboard**', { timeout: 25000 });
-    await page.waitForSelector('.basic-layout, .ant-layout', { timeout: 15000 });
+    await login(page);
     console.log('[登录] 成功');
   });
 

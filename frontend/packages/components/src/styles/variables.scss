@@ -1,183 +1,198 @@
 /* ============================================================
- * AI-Ready UI Component Library — Design Tokens / CSS Variables
+ * AI-Ready UI Component Library — 组件库 CSS 变量
+ *
+ * 颜色唯一来源：@ai-ready/styles 的 tokens.css（--brand-* / --success-* /
+ * --warning-* / --danger-* / --info-* / --surface-* / --text-* / --border-*）。
+ * 本文件只做「变量名 → token」的映射，不再持有第二套色板：
+ * 组件库换肤跟主系统一起走，页面也不需要在组件库和主系统之间对齐颜色。
+ *
+ * 保留 --ar-* 变量名，避免破坏既有组件与消费方；但值一律指向 token。
  * ============================================================ */
 
 :root {
   /* ── 主色调 ─────────────────────────────────────────── */
-  --ar-color-primary: #409eff;
-  --ar-color-primary-light-3: rgba(64, 158, 255, 0.3);
-  --ar-color-primary-light-5: rgba(64, 158, 255, 0.5);
-  --ar-color-primary-light-7: rgba(64, 158, 255, 0.7);
-  --ar-color-primary-light-9: rgba(64, 158, 255, 0.9);
-  --ar-color-primary-dark-2: #3a8ee6;
-  --ar-color-white: #ffffff;
-
-  --ar-color-success: #67c23a;
-  --ar-color-success-light-3: rgba(103, 194, 58, 0.3);
-  --ar-color-success-light-5: rgba(103, 194, 58, 0.5);
-  --ar-color-success-dark-2: #5daf34;
-
-  --ar-color-warning: #e6a23c;
-  --ar-color-warning-light-3: rgba(230, 162, 60, 0.3);
-  --ar-color-warning-light-5: rgba(230, 162, 60, 0.5);
-  --ar-color-warning-dark-2: #cf9236;
-
-  --ar-color-danger: #f56c6c;
-  --ar-color-danger-light-3: rgba(245, 108, 108, 0.3);
-  --ar-color-danger-light-5: rgba(245, 108, 108, 0.5);
-  --ar-color-danger-dark-2: #dd6161;
-
-  --ar-color-info: #909399;
-  --ar-color-info-light-3: rgba(144, 147, 153, 0.3);
-  --ar-color-info-light-5: rgba(144, 147, 153, 0.5);
-  --ar-color-info-dark-2: #82848a;
+  --ar-color-primary: var(--brand-500);
+  --ar-color-primary-light-3: color-mix(in srgb, var(--brand-500) 30%, transparent);
+  --ar-color-primary-light-5: color-mix(in srgb, var(--brand-500) 50%, transparent);
+  --ar-color-primary-light-7: color-mix(in srgb, var(--brand-500) 70%, transparent);
+  --ar-color-primary-light-9: color-mix(in srgb, var(--brand-500) 90%, transparent);
+  --ar-color-primary-dark-2: var(--brand-600);
+  --ar-color-white: #fff;
+  --ar-color-success: var(--success-500);
+  --ar-color-success-light-3: color-mix(in srgb, var(--success-500) 30%, transparent);
+  --ar-color-success-light-5: color-mix(in srgb, var(--success-500) 50%, transparent);
+  --ar-color-success-dark-2: var(--success-600);
+  --ar-color-warning: var(--warning-500);
+  --ar-color-warning-light-3: color-mix(in srgb, var(--warning-500) 30%, transparent);
+  --ar-color-warning-light-5: color-mix(in srgb, var(--warning-500) 50%, transparent);
+  --ar-color-warning-dark-2: var(--warning-600);
+  --ar-color-danger: var(--danger-500);
+  --ar-color-danger-light-3: color-mix(in srgb, var(--danger-500) 30%, transparent);
+  --ar-color-danger-light-5: color-mix(in srgb, var(--danger-500) 50%, transparent);
+  --ar-color-danger-dark-2: var(--danger-600);
+  --ar-color-info: var(--text-3);
+  --ar-color-info-light-3: color-mix(in srgb, var(--text-3) 30%, transparent);
+  --ar-color-info-light-5: color-mix(in srgb, var(--text-3) 50%, transparent);
+  --ar-color-info-dark-2: var(--info-600);
 
   /* ── 中性色 ─────────────────────────────────────────── */
-  --ar-bg-color: #ffffff;
-  --ar-bg-color-page: #f2f3f5;
-  --ar-bg-color-disabled: #f5f7fa;
-  --ar-fill-color: #f0f2f5;
-  --ar-fill-color-light: #f5f7fa;
+  --ar-bg-color: var(--surface);
+  --ar-bg-color-page: var(--surface-page);
+  --ar-bg-color-disabled: var(--surface-sunken);
+  --ar-fill-color: var(--surface-sunken);
+  --ar-fill-color-light: var(--surface-hover);
+  --ar-text-color-primary: var(--text-1);
+  --ar-text-color-regular: var(--text-2);
+  --ar-text-color-secondary: var(--text-3);
+  --ar-text-color-placeholder: var(--text-4);
+  --ar-text-color-disabled: var(--text-4);
+  --ar-border-color-base: var(--border-strong);
+  --ar-border-color-light: var(--border-default);
+  --ar-border-color-lighter: var(--border-subtle);
+  --ar-border-color-extra-light: var(--surface-sunken);
 
-  --ar-text-color-primary: #303133;
-  --ar-text-color-regular: #606266;
-  --ar-text-color-secondary: #909399;
-  --ar-text-color-placeholder: #c0c4cc;
-  --ar-text-color-disabled: #c0c4cc;
-
-  --ar-border-color-base: #dcdfe6;
-  --ar-border-color-light: #e4e7ed;
-  --ar-border-color-lighter: #ebeef5;
-  --ar-border-color-extra-light: #f2f6fc;
-
-  /* ── 字体 ───────────────────────────────────────────── */
-  --ar-font-family: 'PingFang SC', 'Helvetica Neue', Arial, sans-serif;
-  --ar-font-size-extra-small: 12px;
+  /* ── 字体（字号与 tokens 的 12/14/16/18/20/24/30 体系一致） ── */
+  --ar-font-family: var(--font-sans);
+  --ar-font-size-extra-small: var(--font-size-caption);
   --ar-font-size-small: 13px;
-  --ar-font-size-base: 14px;
-  --ar-font-size-medium: 16px;
-  --ar-font-size-large: 18px;
+  --ar-font-size-base: var(--font-size-body);
+  --ar-font-size-medium: var(--font-size-title);
+  --ar-font-size-large: var(--font-size-h4);
   --ar-font-weight-primary: 500;
 
-  /* ── 圆角 ───────────────────────────────────────────── */
-  --ar-border-radius-small: 2px;
-  --ar-border-radius-base: 4px;
-  --ar-border-radius-round: 20px;
+  /* ── 圆角（指向 tokens 的 4/6/10/14/18/24/pill） ─────── */
+  --ar-border-radius-small: var(--radius-xs);
+  --ar-border-radius-base: var(--radius-sm);
+  --ar-border-radius-round: var(--radius-pill);
   --ar-border-radius-circle: 50%;
 
   /* ── 间距 ───────────────────────────────────────────── */
-  --ar-spacing-xs: 4px;
-  --ar-spacing-sm: 8px;
-  --ar-spacing-md: 12px;
-  --ar-spacing-lg: 16px;
-  --ar-spacing-xl: 24px;
+  --ar-spacing-xs: var(--space-1);
+  --ar-spacing-sm: var(--space-2);
+  --ar-spacing-md: var(--space-3);
+  --ar-spacing-lg: var(--space-4);
+  --ar-spacing-xl: var(--space-6);
 
   /* ── 阴影 ───────────────────────────────────────────── */
-  --ar-box-shadow-base: 0 2px 4px rgba(0, 0, 0, 0.12), 0 0 6px rgba(0, 0, 0, 0.04);
-  --ar-box-shadow-light: 0 2px 12px 0 rgba(0, 0, 0, 0.1);
+  --ar-box-shadow-base: var(--shadow-card);
+  --ar-box-shadow-light: var(--shadow-popover);
 
   /* ── 层级 ───────────────────────────────────────────── */
   --ar-index-normal: 1;
-  --ar-index-top: 1000;
-  --ar-index-modal: 4000;
+  --ar-index-top: var(--z-dropdown);
+  --ar-index-modal: var(--z-modal);
 
   /* ── 过渡 ───────────────────────────────────────────── */
-  --ar-transition-duration: 0.2s;
+  --ar-transition-duration: var(--motion-fast);
 
   /* ── 按钮特定变量 ───────────────────────────────────── */
-  --ar-button-default-color: #606266;
-  --ar-button-default-bg: #fff;
-  --ar-button-default-border: #dcdfe6;
-  --ar-button-default-hover-color: #409eff;
-  --ar-button-default-hover-bg: #fff;
-  --ar-button-default-hover-border: #c6e2ff;
-  --ar-button-default-active-color: #3a8ee6;
-  --ar-button-default-active-bg: #fff;
-  --ar-button-default-active-border: #3a8ee6;
-
+  --ar-button-default-color: var(--text-2);
+  --ar-button-default-bg: var(--surface);
+  --ar-button-default-border: var(--border-strong);
+  --ar-button-default-hover-color: var(--brand-500);
+  --ar-button-default-hover-bg: var(--surface);
+  --ar-button-default-hover-border: var(--brand-300);
+  --ar-button-default-active-color: var(--brand-600);
+  --ar-button-default-active-bg: var(--surface);
+  --ar-button-default-active-border: var(--brand-600);
   --ar-button-primary-color: #fff;
-  --ar-button-primary-bg: #409eff;
-  --ar-button-primary-border: #409eff;
-  --ar-button-primary-hover-bg: #66b1ff;
-  --ar-button-primary-hover-border: #66b1ff;
-  --ar-button-primary-active-bg: #3a8ee6;
-  --ar-button-primary-active-border: #3a8ee6;
-
+  --ar-button-primary-bg: var(--brand-500);
+  --ar-button-primary-border: var(--brand-500);
+  --ar-button-primary-hover-bg: var(--brand-400);
+  --ar-button-primary-hover-border: var(--brand-400);
+  --ar-button-primary-active-bg: var(--brand-600);
+  --ar-button-primary-active-border: var(--brand-600);
   --ar-button-success-color: #fff;
-  --ar-button-success-bg: #67c23a;
-  --ar-button-success-border: #67c23a;
-  --ar-button-success-hover-bg: #85ce61;
-  --ar-button-success-hover-border: #85ce61;
-  --ar-button-success-active-bg: #5daf34;
-  --ar-button-success-active-border: #5daf34;
-
+  --ar-button-success-bg: var(--success-500);
+  --ar-button-success-border: var(--success-500);
+  --ar-button-success-hover-bg: color-mix(in srgb, var(--success-500) 82%, #fff);
+  --ar-button-success-hover-border: color-mix(in srgb, var(--success-500) 82%, #fff);
+  --ar-button-success-active-bg: var(--success-600);
+  --ar-button-success-active-border: var(--success-600);
   --ar-button-warning-color: #fff;
-  --ar-button-warning-bg: #e6a23c;
-  --ar-button-warning-border: #e6a23c;
-  --ar-button-warning-hover-bg: #ebb563;
-  --ar-button-warning-hover-border: #ebb563;
-  --ar-button-warning-active-bg: #cf9236;
-  --ar-button-warning-active-border: #cf9236;
-
+  --ar-button-warning-bg: var(--warning-500);
+  --ar-button-warning-border: var(--warning-500);
+  --ar-button-warning-hover-bg: color-mix(in srgb, var(--warning-500) 82%, #fff);
+  --ar-button-warning-hover-border: color-mix(in srgb, var(--warning-500) 82%, #fff);
+  --ar-button-warning-active-bg: var(--warning-600);
+  --ar-button-warning-active-border: var(--warning-600);
   --ar-button-danger-color: #fff;
-  --ar-button-danger-bg: #f56c6c;
-  --ar-button-danger-border: #f56c6c;
-  --ar-button-danger-hover-bg: #f78989;
-  --ar-button-danger-hover-border: #f78989;
-  --ar-button-danger-active-bg: #dd6161;
-  --ar-button-danger-active-border: #dd6161;
-
+  --ar-button-danger-bg: var(--danger-500);
+  --ar-button-danger-border: var(--danger-500);
+  --ar-button-danger-hover-bg: color-mix(in srgb, var(--danger-500) 82%, #fff);
+  --ar-button-danger-hover-border: color-mix(in srgb, var(--danger-500) 82%, #fff);
+  --ar-button-danger-active-bg: var(--danger-600);
+  --ar-button-danger-active-border: var(--danger-600);
   --ar-button-info-color: #fff;
-  --ar-button-info-bg: #909399;
-  --ar-button-info-border: #909399;
-  --ar-button-info-hover-bg: #a6a9ad;
-  --ar-button-info-hover-border: #a6a9ad;
-  --ar-button-info-active-bg: #82848a;
-  --ar-button-info-active-border: #82848a;
+  --ar-button-info-bg: var(--text-3);
+  --ar-button-info-border: var(--text-3);
+  --ar-button-info-hover-bg: color-mix(in srgb, var(--text-3) 82%, #fff);
+  --ar-button-info-hover-border: color-mix(in srgb, var(--text-3) 82%, #fff);
+  --ar-button-info-active-bg: var(--info-600);
+  --ar-button-info-active-border: var(--info-600);
+
+  /* ── 表单控件（原散落在各组件 style 里的默认值收口到这里） ── */
+  --ar-input-color: var(--text-1);
+  --ar-input-bg: var(--surface);
+  --ar-input-border: var(--border-strong);
+  --ar-input-hover-border: var(--border-strong);
+  --ar-input-focus-border: var(--brand-500);
+  --ar-input-placeholder-color: var(--text-4);
+  --ar-input-disabled-bg: var(--surface-sunken);
+  --ar-input-disabled-color: var(--text-4);
+  --ar-input-icon-color: var(--text-4);
+  --ar-input-error-color: var(--danger-500);
+  --ar-input-error-border: var(--danger-500);
+  --ar-input-error-focus-border: var(--danger-500);
+  --ar-input-error-bg: var(--surface);
+  --ar-input-prepend-bg: var(--surface-sunken);
+  --ar-input-prepend-color: var(--text-3);
+  --ar-input-word-limit-color: var(--text-3);
+  --ar-select-text-color: var(--text-1);
+  --ar-select-placeholder-color: var(--text-4);
+  --ar-select-border-color: var(--border-strong);
+  --ar-select-hover-border-color: var(--border-strong);
+  --ar-select-focus-border-color: var(--brand-500);
+  --ar-select-disabled-bg: var(--surface-sunken);
+  --ar-select-error-color: var(--danger-500);
+  --ar-select-tag-bg: var(--surface-sunken);
+  --ar-select-tag-color: var(--text-2);
+  --ar-select-tag-close-hover-color: var(--danger-500);
+  --ar-select-clear-color: var(--text-4);
+  --ar-select-clear-hover-color: var(--text-2);
+  --ar-select-arrow-color: var(--text-4);
+  --ar-select-dropdown-border: var(--border-default);
+  --ar-select-filter-border: var(--border-subtle);
+  --ar-select-filter-input-border: var(--border-strong);
+  --ar-select-filter-input-focus-border: var(--brand-500);
+  --ar-select-option-hover-bg: var(--surface-hover);
+  --ar-select-option-focus-bg: var(--surface-hover);
+  --ar-select-option-selected-color: var(--brand-500);
+  --ar-select-option-selected-bg: var(--brand-50);
+  --ar-select-empty-color: var(--text-3);
 }
 
-/* ── 深色主题 ─────────────────────────────────────────── */
+/* ── 深色主题 ─────────────────────────────────────────
+ * 只覆盖「tokens 的暗色分支没有覆盖」的按钮/控件变量；
+ * 颜色本身仍来自 token，不再出现独立的暗色色板。
+ * 另外把 [data-theme='dark'] 作为早期别名保留（应用用 :root.dark）。 */
 [data-theme='dark'],
 .dark {
-  --ar-bg-color: #141414;
-  --ar-bg-color-page: #0a0a0a;
-  --ar-bg-color-disabled: #262626;
-  --ar-fill-color: #262626;
-  --ar-fill-color-light: #2a2a2b;
-
-  --ar-text-color-primary: #e5e5e5;
-  --ar-text-color-regular: #a9a9a9;
-  --ar-text-color-secondary: #8c8c8c;
-  --ar-text-color-placeholder: #5c5c5c;
-  --ar-text-color-disabled: #5c5c5c;
-
-  --ar-border-color-base: #434343;
-  --ar-border-color-light: #3a3a3a;
-  --ar-border-color-lighter: #333333;
-  --ar-border-color-extra-light: #2a2a2b;
-
-  --ar-color-primary: #1668dc;
-  --ar-color-primary-dark-2: #1356b5;
-  --ar-color-success: #49aa19;
-  --ar-color-success-dark-2: #3d8e15;
-  --ar-color-warning: #d89614;
-  --ar-color-warning-dark-2: #b87d11;
-  --ar-color-danger: #dc4446;
-  --ar-color-danger-dark-2: #b93a3c;
-  --ar-color-info: #595959;
-  --ar-color-info-dark-2: #4a4a4a;
-
-  --ar-box-shadow-base: 0 2px 4px rgba(0, 0, 0, 0.24), 0 0 6px rgba(0, 0, 0, 0.12);
-  --ar-box-shadow-light: 0 2px 12px 0 rgba(0, 0, 0, 0.24);
-
-  /* 按钮颜色覆盖 */
-  --ar-button-default-color: #a9a9a9;
-  --ar-button-default-bg: #262626;
-  --ar-button-default-border: #434343;
-  --ar-button-default-hover-color: #1668dc;
-  --ar-button-default-hover-bg: #262626;
-  --ar-button-default-hover-border: #1668dc;
-  --ar-button-default-active-color: #1356b5;
-  --ar-button-default-active-bg: #262626;
-  --ar-button-default-active-border: #1356b5;
+  --ar-box-shadow-base: var(--shadow-card);
+  --ar-box-shadow-light: var(--shadow-popover);
+  --ar-button-default-bg: var(--surface-raised);
+  --ar-button-default-hover-bg: var(--surface-raised);
+  --ar-button-default-active-bg: var(--surface-raised);
+  --ar-button-default-hover-border: var(--brand-300);
+  --ar-button-success-hover-bg: color-mix(in srgb, var(--success-500) 78%, #fff);
+  --ar-button-success-hover-border: color-mix(in srgb, var(--success-500) 78%, #fff);
+  --ar-button-warning-hover-bg: color-mix(in srgb, var(--warning-500) 78%, #fff);
+  --ar-button-warning-hover-border: color-mix(in srgb, var(--warning-500) 78%, #fff);
+  --ar-button-danger-hover-bg: color-mix(in srgb, var(--danger-500) 78%, #fff);
+  --ar-button-danger-hover-border: color-mix(in srgb, var(--danger-500) 78%, #fff);
+  --ar-button-info-hover-bg: color-mix(in srgb, var(--text-3) 78%, #fff);
+  --ar-button-info-hover-border: color-mix(in srgb, var(--text-3) 78%, #fff);
+  --ar-input-bg: var(--surface-raised);
+  --ar-input-error-bg: var(--surface-raised);
+  --ar-select-disabled-bg: var(--surface-raised);
 }

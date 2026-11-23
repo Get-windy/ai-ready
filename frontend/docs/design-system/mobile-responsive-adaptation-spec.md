@@ -3,8 +3,13 @@
 > 为 AI-Ready 项目的移动端应用制定响应式适配规范，确保在不同屏幕尺寸和设备上的显示效果一致性
 > 设计师: ui-mnj0fukd
 > 创建日期: 2026-04-30
-> 版本: v1.0
-> 任务ID: task_1777516926421_4lun64oew
+> 版本: v1.1
+> 最后更新: 2026-11-23
+
+> **与 tokens 对齐（重要）**：本文的断点、44px 触控、16px 输入字号、颜色均已与
+> `packages/styles/src/{tokens,mobile,pc}.css` 和 `design-specification.md` 核对一致。
+> 真实实现只在 `mobile.css` 里（Vant 变量 + `@media (pointer: coarse)` 兜底），
+> 本文的示例代码是写法指导，**不要**在页面里另建一套断点或色值。
 
 ---
 
@@ -66,25 +71,30 @@
 - 当布局因内容显示不完整而需要调整时设置断点
 - 避免基于特定设备尺寸的断点
 
-**推荐的断点设置**:
+**官方断点（与 `design-specification.md` 第 7 节完全一致，不得另立一套）**:
+
+| 断点 | 屏幕宽度 | 设备 | 布局 |
+|------|----------|------|------|
+| xs | < 576px | 小屏手机 | 单列、底部 Tab |
+| sm | ≥ 576px | 大屏手机 | 1–2 列、底部 Tab |
+| md | ≥ 768px | 平板竖屏 | 2–3 列、侧边栏 + 底部 |
+| lg | ≥ 992px | 平板横屏 | 多列、侧边栏 + 顶部 |
+| xl | ≥ 1200px | 桌面 | 顶部 + 侧边栏 |
+| xxl | ≥ 1600px | 大屏桌面 | 同 xl，容器 1320px |
+
 ```css
-/* 移动优先的断点系统 */
+/* 断点变量（如需在 JS 中读取，与上表保持一致） */
 :root {
-  /* 移动端断点 */
-  --breakpoint-mobile-xs: 320px;    /* 小屏手机 */
-  --breakpoint-mobile-sm: 375px;    /* 标准手机 */
-  --breakpoint-mobile-md: 414px;    /* 大屏手机 */
-  --breakpoint-mobile-lg: 480px;    /* 超大屏手机 */
-  
-  /* 平板断点 */
-  --breakpoint-tablet: 768px;       /* 平板竖屏 */
-  --breakpoint-tablet-lg: 1024px;   /* 平板横屏 */
-  
-  /* 桌面断点 */
-  --breakpoint-desktop: 1200px;     /* 桌面 */
-  --breakpoint-desktop-lg: 1440px;  /* 大桌面 */
+  --breakpoint-sm: 576px;
+  --breakpoint-md: 768px;
+  --breakpoint-lg: 992px;
+  --breakpoint-xl: 1200px;
+  --breakpoint-xxl: 1600px;
 }
 ```
+
+> 历史版本曾出现 320/375/414/480/1024/1440 这一组数值，已废弃；
+> 这些是「设备宽度参考」，不是布局断点。
 
 ### 1.3 内容优先级调整
 
@@ -110,11 +120,14 @@
 
 | 断点范围 | 设备类型 | 布局策略 | 导航模式 |
 |----------|----------|----------|----------|
-| < 576px | 小屏手机 | 单列布局 | 底部Tab导航 |
-| 576-768px | 大屏手机 | 1-2列布局 | 底部Tab导航 |
-| 768-992px | 平板竖屏 | 2-3列布局 | 侧边栏+底部 |
-| 992-1200px | 平板横屏 | 多列布局 | 侧边栏+顶部 |
-| > 1200px | 桌面 | 多列布局 | 顶部+侧边栏 |
+| < 576px (xs) | 小屏手机 | 单列布局 | 底部 Tab 导航 |
+| 576–767px (sm) | 大屏手机 | 1–2 列布局 | 底部 Tab 导航 |
+| 768–991px (md) | 平板竖屏 | 2–3 列布局 | 侧边栏 + 底部 |
+| 992–1199px (lg) | 平板横屏 | 多列布局 | 侧边栏 + 顶部 |
+| 1200–1599px (xl) | 桌面 | 多列布局 | 顶部 + 侧边栏 |
+| ≥ 1600px (xxl) | 大屏桌面 | 多列布局 | 顶部 + 侧边栏（容器 1320px） |
+
+> 与 `design-specification.md` 第 7.1 节为同一张表，修改时两处同步。
 
 ### 2.2 布局系统
 
@@ -447,12 +460,32 @@
 
 ### 5.1 触控目标规范
 
-**最小触控尺寸标准**:
+**最小触控尺寸标准（仅对触屏/粗指针设备生效）**:
 - **按钮**: 44×44px (最小), 48×48px (推荐)
 - **列表项**: 44px 高度 (最小), 48-56px (推荐)
 - **输入框**: 44px 高度 (最小), 48px (推荐)
 - **图标按钮**: 44×44px (最小), 48×48px (推荐)
 - **复选框/单选**: 44×44px (最小)
+
+> **生效范围说明**：44px 兜底只写在 `@media (pointer: coarse)` 内（`mobile.css`），
+> 桌面端（细指针鼠标）保持 32–36px 的紧凑密度，不会因为引入 mobile.css 而把 PC 按钮撑高。
+> 触屏笔记本、平板、手机、PDA 属于 coarse，会命中 44px 规则。
+
+```css
+/* mobile.css 中的实际实现 */
+@media (pointer: coarse) {
+  .van-button--small {
+    min-height: 44px;
+  }
+
+  .van-field__control,
+  input,
+  textarea,
+  select {
+    font-size: 16px; /* iOS 聚焦不放大 */
+  }
+}
+```
 
 ```css
 /* 触控目标优化 */
@@ -569,9 +602,14 @@ const GESTURE_THRESHOLDS = {
   display: none;
 }
 
-/* 输入优化 */
-input, textarea, select {
-  font-size: 16px; /* iOS 防止缩放 */
+/* 输入优化：仅粗指针设备（触屏）提到 16px，避免桌面端密度变化 */
+@media (pointer: coarse) {
+  input,
+  textarea,
+  select,
+  .van-field__control {
+    font-size: 16px; /* iOS 聚焦时不触发页面缩放 */
+  }
 }
 ```
 
@@ -711,55 +749,23 @@ input, textarea, select {
 ### 7.1 响应式字体系统
 
 ```css
-/* 响应式字体变量 */
-:root {
-  /* 基础字体大小 */
-  --font-size-base: 14px;
-  --font-size-sm: 12px;
-  --font-size-lg: 16px;
-  
-  /* 标题字体大小 */
-  --font-size-h1: 24px;
-  --font-size-h2: 20px;
-  --font-size-h3: 18px;
-  --font-size-h4: 16px;
-  --font-size-h5: 14px;
-  --font-size-h6: 12px;
-  
-  /* 行高 */
-  --line-height-base: 1.5;
-  --line-height-heading: 1.3;
-}
+**字号只有 tokens 这一套（12/14/16/18/20/24/30），移动端不另设一套字号变量：**
 
-/* 移动端字体适配 */
-@media (max-width: 767px) {
-  :root {
-    --font-size-base: 15px;
-    --font-size-h1: 22px;
-    --font-size-h2: 18px;
-    --font-size-h3: 16px;
-  }
-}
+```css
+/* tokens.css 中的定义，所有端共用 */
+--font-size-caption: 12px;
+--font-size-body: 14px;
+--font-size-title: 16px;
+--font-size-h4: 18px;
+--font-size-h3: 20px;
+--font-size-h2: 24px;
+--font-size-h1: 30px;
+--line-height-tight: 1.3;
+--line-height-body: 1.6;
+```
 
-/* 平板端字体适配 */
-@media (min-width: 768px) and (max-width: 1199px) {
-  :root {
-    --font-size-base: 15px;
-    --font-size-h1: 26px;
-    --font-size-h2: 22px;
-    --font-size-h3: 18px;
-  }
-}
-
-/* 桌面端字体适配 */
-@media (min-width: 1200px) {
-  :root {
-    --font-size-base: 16px;
-    --font-size-h1: 32px;
-    --font-size-h2: 24px;
-    --font-size-h3: 20px;
-  }
-}
+移动端唯一强制的字号例外：**触屏输入控件一律 16px**（防 iOS 聚焦缩放），
+见 `mobile.css` 的 `@media (pointer: coarse)` 规则。
 
 /* 使用 clamp() 实现流畅缩放 */
 .responsive-text {
@@ -1222,3 +1228,21 @@ const isMobile = computed(() => width.value < 768)
 
 ```html
 <!-- 使用
+
+---
+
+## 11. 与 tokens / mobile.css 的对齐清单
+
+| 规范项 | 取值 | 实现位置 | 生效范围 |
+|--------|------|----------|----------|
+| 布局断点 | 576 / 768 / 992 / 1200 / 1600 | 本文第 1.2 节、`design-specification.md` 第 7.1 节 | 全端 |
+| 触控目标 | ≥ 44 × 44px | `mobile.css` `@media (pointer: coarse) { .van-button--small { min-height: 44px } }` | 仅粗指针（触屏） |
+| 输入框字号 | 16px | `mobile.css` `@media (pointer: coarse)` 下的 `input/textarea/select/.van-field__control` | 仅粗指针 |
+| 文字最小字号 | 12px | `tokens.css --font-size-caption` | 全端 |
+| Vant 主按钮高度 | 44px | `mobile.css --van-button-default-height` | 移动端变量 |
+| 焦点环 | `2px solid var(--brand-500)`，offset 2px | `mobile.css` `:focus-visible` 规则 | 全端（PC 见 pc.css） |
+| 减少动态 | 动画/过渡压到 0.001ms，取消点击缩放 | `mobile.css` / `pc.css` 的 `prefers-reduced-motion` | 全端 |
+| 颜色 | 全部引用 token | `tokens.css` | 页面不得写死色值 |
+
+> 检查方式：`grep -n "focus-visible\|16px\|44px" frontend/packages/styles/src/mobile.css`。
+> 若页面出现自定义 `@media (max-width: ...)` 断点，请改为上表断点，避免移动端与 PC 出现两套栅格。

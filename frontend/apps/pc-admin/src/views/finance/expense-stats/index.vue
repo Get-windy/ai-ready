@@ -36,7 +36,7 @@
         <!-- ═══ 工具栏右侧：页面配置/图表/刷新/导出（列配置见表头齿轮） ═══ -->
         <template #toolbar-right>
           <a-space :size="8">
-            <a-button size="small" @click="showPageConfig = true">
+            <a-button aria-label="设置" size="small" @click="showPageConfig = true">
               <SettingOutlined />
             </a-button>
             <!-- 提示下置（placement=bottom）避免浮层压住按钮/标签栏；0.4s 延迟避免扫过工具栏时误弹 -->
@@ -46,7 +46,7 @@
               :mouse-enter-delay="0.4"
               :mouse-leave-delay="0.05"
             >
-              <a-button :type="showCharts ? 'primary' : 'default'" size="small" @click="toggleCharts">
+              <a-button aria-label="图表" :type="showCharts ? 'primary' : 'default'" size="small" @click="toggleCharts">
                 <BarChartOutlined />
               </a-button>
             </a-tooltip>
@@ -937,7 +937,7 @@ onMounted(() => {
 .query-scheme-wrap { display: flex; align-items: center; gap: 2px; }
 .quick-dates :deep(.ant-btn) { font-size: 13px; padding: 2px 8px; }
 .quick-dates :deep(.ant-btn-primary) { color: #fff; background: #ff7a45; border-color: #ff7a45; }
-.search-area { padding: 8px 16px; background: var(--surface, #fff); border-bottom: 1px solid var(--border-subtle, #eef2f7); flex-shrink: 0; }
+.search-area { padding: 8px 16px; background: var(--surface); border-bottom: 1px solid var(--border-subtle); flex-shrink: 0; }
 .search-container > .search-grid { max-height: 80px; overflow: hidden; }
 .search-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 12px; align-items: center; }
 .search-field-item { display: flex; min-width: 0; }
@@ -946,7 +946,7 @@ onMounted(() => {
 .search-field-item :deep(.ant-select) { width: 100%; }
 .search-field-item :deep(.ant-select .ant-select-selector) { font-size: 13px; }
 .search-field-item :deep(.ant-picker) { width: 100%; }
-.search-select-wrap { display: flex; align-items: center; width: 100%; border: 1px solid var(--border-default, #e2e8f0); border-radius: 4px; background: var(--surface, #fff); }
+.search-select-wrap { display: flex; align-items: center; width: 100%; border: 1px solid var(--border-default); border-radius: 4px; background: var(--surface); }
 .search-select-wrap:hover { border-color: #4096ff; }
 .search-select-label { font-size: 13px; color: rgba(0,0,0,0.65); white-space: nowrap; flex-shrink: 0; padding-left: 8px; }
 .search-select-wrap :deep(.ant-select) { flex: 1; min-width: 0; }
@@ -958,24 +958,24 @@ onMounted(() => {
 
 .stats-body { display: flex; flex-direction: column; height: 100%; min-height: 0; padding: 8px 12px 0; gap: 8px; }
 .stats-cards { margin-bottom: 0; }
-.stats-cards :deep(.ar-stat-card) { padding: 10px 16px; box-shadow: none; background: var(--surface-sunken, #f5f7fb); border: 1px solid var(--border-subtle, #eef2f7); }
+.stats-cards :deep(.ar-stat-card) { padding: 10px 16px; box-shadow: none; background: var(--surface-sunken); border: 1px solid var(--border-subtle); }
 .stats-cards :deep(.ar-stat-card__value) { font-size: 19px; }
 .stats-cards :deep(.ar-stat-card__label) { margin-bottom: 4px; }
 
 .stats-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 16px; padding: 0 2px; font-size: 12px; flex-shrink: 0; }
 .meta-item { display: inline-flex; align-items: center; gap: 4px; }
-.meta-label { color: var(--text-3, #64748b); }
+.meta-label { color: var(--text-3); }
 .meta-value { color: #262626; font-weight: 600; }
-.meta-tip { color: var(--text-4, #94a3b8); }
+.meta-tip { color: var(--text-4); }
 
 .chart-row { flex-shrink: 0; }
-.chart-row :deep(.ar-report-chart) { box-shadow: none; border: 1px solid var(--border-subtle, #eef2f7); padding: 8px 12px; }
+.chart-row :deep(.ar-report-chart) { box-shadow: none; border: 1px solid var(--border-subtle); padding: 8px 12px; }
 
 .table-area { flex: 1; min-height: 0; overflow: hidden; }
 .currency-value { font-family: 'SFMono-Regular', Consolas, 'Liberation Mono', Menlo, monospace; font-variant-numeric: tabular-nums; }
 .drill-link { padding: 0; }
 
-.table-footer { display: flex; align-items: center; gap: 24px; font-size: 13px; color: var(--text-2, #475569); }
+.table-footer { display: flex; align-items: center; gap: 24px; font-size: 13px; color: var(--text-2); }
 .table-footer .footer-item b { color: #262626; }
 
 :deep(.ant-input-sm),

@@ -98,7 +98,7 @@ function formatValue(item: StatCardItem): string {
 }
 
 .ar-stat-card {
-  background: var(--surface, #fff);
+  background: var(--surface);
   border-radius: 8px;
   padding: 16px 20px;
   box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08);
@@ -116,14 +116,14 @@ function formatValue(item: StatCardItem): string {
 
 .ar-stat-card__label {
   font-size: 13px;
-  color: #888;
+  color: var(--text-3);
   margin-bottom: 8px;
 }
 
 .ar-stat-card__value {
   font-size: 22px;
   font-weight: 600;
-  color: #262626;
+  color: var(--text-1);
   line-height: 1.3;
 }
 
@@ -135,7 +135,7 @@ function formatValue(item: StatCardItem): string {
 .ar-stat-card__suffix {
   font-size: 13px;
   font-weight: 400;
-  color: #888;
+  color: var(--text-3);
   margin-left: 4px;
 }
 
@@ -145,10 +145,10 @@ function formatValue(item: StatCardItem): string {
 }
 
 .ar-stat-card__trend.is-up {
-  color: var(--danger-500, #e5484d);
+  color: var(--danger-500);
 }
 
 .ar-stat-card__trend.is-down {
-  color: var(--success-500, #16a34a);
+  color: var(--success-500);
 }
 </style>

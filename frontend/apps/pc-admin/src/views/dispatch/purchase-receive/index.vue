@@ -34,7 +34,7 @@
         <!-- ═══ 工具栏右侧：配置 + 刷新 + 打印(F8) + 导出 ═══ -->
         <template #toolbar-right>
           <a-space :size="8">
-            <a-button
+            <a-button aria-label="设置"
               size="small"
               title="页面配置"
               @click="showPageConfig = true"
@@ -305,7 +305,7 @@
             size="small"
             row-key="rowKey"
             :pagination="false"
-            :scroll="{ y: 320 }"
+            :scroll="{ x: 'max-content', y: 320 }"
           />
         </a-spin>
       </a-modal>
@@ -955,23 +955,23 @@ onUnmounted(() => window.removeEventListener('keydown', handleKeydown))
 </script>
 
 <style scoped>
-.search-area { padding: 8px 16px; background: var(--surface, #fff); border-bottom: 1px solid var(--border-subtle, #eef2f7); flex-shrink: 0; }
+.search-area { padding: 8px 16px; background: var(--surface); border-bottom: 1px solid var(--border-subtle); flex-shrink: 0; }
 .search-row { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
 .search-item { display: flex; align-items: center; gap: 6px; }
-.search-label { font-size: 13px; color: var(--text-2, #475569); white-space: nowrap; }
+.search-label { font-size: 13px; color: var(--text-2); white-space: nowrap; }
 .search-range { display: inline-flex; align-items: center; gap: 4px; }
-.range-sep { color: var(--text-3, #64748b); }
+.range-sep { color: var(--text-3); }
 .table-area { flex: 1; min-height: 0; overflow: hidden; }
-.cell-link { color: var(--brand-500, #2f6bff); cursor: pointer; }
+.cell-link { color: var(--brand-500); cursor: pointer; }
 .cell-link:hover { text-decoration: underline; }
 .detail-items { margin-top: 12px; }
 
 .btn-receive {
-  background: #ff6b35 !important;
+  background: var(--accent-orange) !important;
   border-color: #ff6b35 !important;
 }
 .btn-receive:hover {
-  background: #e55a2b !important;
+  background: var(--accent-orange-600) !important;
   border-color: #e55a2b !important;
 }
 

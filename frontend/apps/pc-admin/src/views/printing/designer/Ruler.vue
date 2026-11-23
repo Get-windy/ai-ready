@@ -97,8 +97,8 @@ function onDblClick(event: MouseEvent) {
 <style scoped>
 .ruler {
   position: relative;
-  background: var(--surface-sunken, #f5f7fb);
-  border: 1px solid var(--border-subtle, #e2e8f0);
+  background: var(--surface-sunken);
+  border: 1px solid var(--border-subtle);
   box-sizing: border-box;
   overflow: hidden;
   user-select: none;
@@ -139,7 +139,7 @@ function onDblClick(event: MouseEvent) {
   position: absolute;
   font-size: 9px;
   line-height: 1;
-  color: #64748b;
+  color: var(--text-3);
   white-space: nowrap;
 }
 .horizontal .tick-label {
@@ -157,7 +157,7 @@ function onDblClick(event: MouseEvent) {
   right: 2px;
   bottom: 0;
   font-size: 8px;
-  color: #94a3b8;
+  color: var(--text-4);
   line-height: 1;
 }
 .vertical .ruler-unit {

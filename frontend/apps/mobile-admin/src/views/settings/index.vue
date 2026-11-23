@@ -186,6 +186,7 @@ const onThemeConfirm = ({ selectedOptions }: any) => {
 <style scoped lang="scss">
 .settings-page {
   min-height: 100vh;
-  background: var(--surface-sunken, #f5f7fb);
+  min-height: 100dvh;
+  background: var(--surface-sunken);
 }
 </style>

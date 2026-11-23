@@ -25,7 +25,7 @@
         <template #toolbar-right>
           <a-space :size="8">
             <a-tooltip title="页面配置">
-              <a-button size="small" @click="showPageConfig = true">
+              <a-button aria-label="设置" size="small" @click="showPageConfig = true">
                 <SettingOutlined />
               </a-button>
             </a-tooltip>
@@ -533,7 +533,7 @@ onMounted(() => {
 </script>
 
 <style scoped>
-.search-row-inner { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; padding: 10px 16px; background: var(--surface, #fff); border-bottom: 1px solid var(--border-subtle, #eef2f7); }
+.search-row-inner { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; padding: 10px 16px; background: var(--surface); border-bottom: 1px solid var(--border-subtle); }
 .search-item { display: flex; align-items: center; gap: 6px; }
 .btn-search-slot { margin-left: 8px; }
 .num-value { font-family: 'SFMono-Regular', Consolas, 'Liberation Mono', Menlo, monospace; font-variant-numeric: tabular-nums; }

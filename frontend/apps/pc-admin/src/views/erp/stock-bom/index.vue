@@ -69,17 +69,17 @@
         <template #action="{ record }">
           <a-space :size="4">
             <a-tooltip title="查看">
-              <a-button type="link" size="small" @click="handleView(record)">
+              <a-button aria-label="查看" type="link" size="small" @click="handleView(record)">
                 <EyeOutlined />
               </a-button>
             </a-tooltip>
             <a-tooltip title="编辑">
-              <a-button type="link" size="small" @click="handleEdit(record)">
+              <a-button aria-label="编辑" type="link" size="small" @click="handleEdit(record)">
                 <EditOutlined />
               </a-button>
             </a-tooltip>
             <a-tooltip title="删除">
-              <a-button type="link" size="small" danger @click="handleDelete(record)">
+              <a-button aria-label="删除" type="link" size="small" danger @click="handleDelete(record)">
                 <DeleteOutlined />
               </a-button>
             </a-tooltip>
@@ -282,12 +282,12 @@ onMounted(() => {
 }
 .bom-header__breadcrumb {
   font-size: 12px;
-  color: var(--text-3, #64748b);
+  color: var(--text-3);
 }
 .bom-header__title {
   font-size: 18px;
   font-weight: 600;
-  color: var(--text-1, #0f172a);
+  color: var(--text-1);
   margin: 0;
 }
 .bom-header__right {
@@ -300,8 +300,8 @@ onMounted(() => {
   align-items: center;
   gap: 8px;
   padding: 10px 16px;
-  background: var(--surface, #fff);
-  border: 1px solid var(--border-subtle, #eef2f7);
+  background: var(--surface);
+  border: 1px solid var(--border-subtle);
   border-radius: 6px;
   margin-bottom: 12px;
 }

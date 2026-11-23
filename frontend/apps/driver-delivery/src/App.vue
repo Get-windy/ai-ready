@@ -32,7 +32,7 @@ const tabBarItems = [
 .delivery-app {
   min-height: 100vh;
   min-height: 100dvh;
-  background-color: var(--surface-sunken, #f5f7fb);
+  background-color: var(--surface-sunken);
 
   &.with-tabbar {
     padding-bottom: calc(var(--van-tabbar-height, 54px) + env(safe-area-inset-bottom, 0px));

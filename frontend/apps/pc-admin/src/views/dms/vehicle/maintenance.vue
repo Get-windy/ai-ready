@@ -50,7 +50,7 @@
         <!-- ═══ 工具栏右侧：页面配置 + 刷新 + 导出 ═══ -->
         <template #toolbar-right>
           <a-space :size="8">
-            <a-button
+            <a-button aria-label="设置"
               size="small"
               title="页面配置"
               @click="showPageConfig = true"
@@ -187,7 +187,7 @@
                   />
                   <template #option="item">
                     <span>{{ item.label }}</span>
-                    <span style="color: #999; font-size: 12px; margin-left: 6px">{{ item.partyTypeText }}</span>
+                    <span style="color: var(--text-4); font-size: 12px; margin-left: 6px">{{ item.partyTypeText }}</span>
                   </template>
                 </a-auto-complete>
               </div>
@@ -477,7 +477,7 @@
                   />
                   <template #option="item">
                     <span>{{ item.label }}</span>
-                    <span style="color: #999; font-size: 12px; margin-left: 6px">{{ item.partyTypeText }}</span>
+                    <span style="color: var(--text-4); font-size: 12px; margin-left: 6px">{{ item.partyTypeText }}</span>
                   </template>
                 </a-auto-complete>
                 <div class="form-tip">
@@ -631,7 +631,7 @@
           size="small"
           row-key="id"
           :pagination="false"
-          :scroll="{ y: 340 }"
+          :scroll="{ x: 'max-content', y: 340 }"
         >
           <template #bodyCell="{ column, record }">
             <template v-if="column.dataIndex === 'maintTypeText'">
@@ -710,8 +710,7 @@
                 :columns="statTypeColumns"
                 size="small"
                 row-key="type"
-                :pagination="false"
-              />
+                :pagination="false" :scroll="{ x: 'max-content' }" />
             </a-tab-pane>
             <a-tab-pane
               key="month"
@@ -722,8 +721,7 @@
                 :columns="statMonthColumns"
                 size="small"
                 row-key="month"
-                :pagination="false"
-              />
+                :pagination="false" :scroll="{ x: 'max-content' }" />
             </a-tab-pane>
             <a-tab-pane
               key="vehicle"
@@ -734,8 +732,7 @@
                 :columns="statVehicleColumns"
                 size="small"
                 row-key="plateNo"
-                :pagination="false"
-              />
+                :pagination="false" :scroll="{ x: 'max-content' }" />
             </a-tab-pane>
             <a-tab-pane
               key="vendor"
@@ -747,7 +744,7 @@
                 size="small"
                 row-key="vendorKey"
                 :pagination="false"
-              >
+               :scroll="{ x: 'max-content' }">
                 <template #bodyCell="{ column, record }">
                   <template v-if="column.dataIndex === 'linked'">
                     <a-tag
@@ -1541,13 +1538,13 @@ onMounted(async () => {
 </script>
 
 <style scoped>
-.search-area { padding: 8px 16px; background: var(--surface, #fff); border-bottom: 1px solid var(--border-subtle, #eef2f7); flex-shrink: 0; }
+.search-area { padding: 8px 16px; background: var(--surface); border-bottom: 1px solid var(--border-subtle); flex-shrink: 0; }
 .search-row { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
 .search-item { display: flex; align-items: center; gap: 6px; }
-.search-label { font-size: 13px; color: var(--text-2, #475569); white-space: nowrap; }
-.range-sep { color: var(--text-3, #64748b); }
+.search-label { font-size: 13px; color: var(--text-2); white-space: nowrap; }
+.range-sep { color: var(--text-3); }
 .table-area { flex: 1; min-height: 0; overflow: hidden; }
-.cell-link { color: var(--brand-500, #2f6bff); cursor: pointer; }
+.cell-link { color: var(--brand-500); cursor: pointer; }
 .cell-link:hover { text-decoration: underline; }
 .cell-ellipsis {
   display: inline-block;
@@ -1560,11 +1557,11 @@ onMounted(async () => {
 
 /* 橙色新增按钮（系统统一） */
 .btn-add {
-  background: #ff6b35 !important;
+  background: var(--accent-orange) !important;
   border-color: #ff6b35 !important;
 }
 .btn-add:hover {
-  background: #e55a2b !important;
+  background: var(--accent-orange-600) !important;
   border-color: #e55a2b !important;
 }
 
@@ -1577,17 +1574,17 @@ onMounted(async () => {
   padding: 0 4px;
   margin-left: 4px;
   border-radius: 8px;
-  background: var(--danger-500, #e5484d);
+  background: var(--danger-500);
   color: #fff;
   font-size: 11px;
   text-align: center;
 }
 
 /* 列表到期着色 */
-.due-overdue { color: var(--danger-500, #e5484d); }
+.due-overdue { color: var(--danger-500); }
 .due-soon { color: #fa8c16; }
 
-.form-tip { font-size: 12px; color: var(--text-3, #64748b); margin-top: 4px; }
+.form-tip { font-size: 12px; color: var(--text-3); margin-top: 4px; }
 
 /* 列内「档案」标记（厂商已关联往来单位） */
 .vendor-linked-tag { margin-left: 4px; transform: scale(0.9); }
@@ -1603,13 +1600,13 @@ onMounted(async () => {
 /* 统计卡片 */
 .stat-cards { margin-bottom: 12px; }
 .stat-card {
-  border: 1px solid var(--border-subtle, #eef2f7);
+  border: 1px solid var(--border-subtle);
   border-radius: 4px;
   padding: 12px;
-  background: var(--surface-sunken, #f5f7fb);
+  background: var(--surface-sunken);
 }
 .stat-label { font-size: 12px; color: #888; }
-.stat-value { font-size: 20px; font-weight: 600; color: var(--text-1, #0f172a); margin-top: 4px; }
+.stat-value { font-size: 20px; font-weight: 600; color: var(--text-1); margin-top: 4px; }
 
 :deep(.ant-input-sm),
 :deep(.ant-input-number-sm),

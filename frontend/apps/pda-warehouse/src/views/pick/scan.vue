@@ -1,8 +1,9 @@
 <script setup lang="ts">
-import { ref, onMounted, onUnmounted } from 'vue'
+import { ref, onMounted, onUnmounted, nextTick } from 'vue'
 import { useRouter, useRoute } from 'vue-router'
 import { NavBar, Button, Popup, Field, showToast, showLoadingToast, closeToast } from 'vant'
 import { api } from '@/api'
+import { playScanError, playScanSuccess, primeScanFeedback } from '@/utils/scanFeedback'
 import QrScanner from 'qr-scanner'
 
 const router = useRouter()
@@ -15,11 +16,27 @@ const isScanning = ref(true)
 // 手动输入（原 /pick/manual 并未注册路由，改为页内弹层）
 const manualShow = ref(false)
 const manualCode = ref('')
+// 手动输入框实例与内部 input 元素：Vant Field 不保证暴露 focus()，双保险回焦
+const manualFieldRef = ref<any>(null)
+const manualInputRef = ref<HTMLInputElement | null>(null)
 
 const taskId = Number(route.query.taskId) || 0
 const itemId = Number(route.query.itemId) || 0
 
+/** 把焦点还给扫码输入框，扫描枪（HID 键盘模式）才能继续往这里输入 */
+const focusScanInput = async () => {
+  await nextTick()
+  const field = manualFieldRef.value
+  if (typeof field?.focus === 'function') {
+    field.focus()
+    return
+  }
+  manualInputRef.value?.focus()
+}
+
 onMounted(async () => {
+  // 首个手势前预热 AudioContext，避免第一次扫码提示音被浏览器策略拦掉
+  primeScanFeedback()
   if (videoRef.value) {
     scanner.value = new QrScanner(
       videoRef.value,
@@ -40,6 +57,7 @@ onMounted(async () => {
       isScanning.value = false
       manualShow.value = true
       showToast('无法打开摄像头，请手动输入条码')
+      await focusScanInput()
     }
   }
 })
@@ -53,6 +71,7 @@ onUnmounted(() => {
 
 const submitCode = async (code: string) => {
   if (!taskId) {
+    playScanError()
     showToast('请从拣货详情页进入扫码')
     isScanning.value = true
     return
@@ -66,17 +85,22 @@ const submitCode = async (code: string) => {
 
     // 后端返回 { barcode, verified, taskId }，不是 valid
     if (res?.verified) {
+      playScanSuccess()
       showToast('扫码成功')
       router.back()
     } else {
+      playScanError()
       showToast(res?.message || '商品不匹配')
       isScanning.value = true
     }
   } catch (error: any) {
+    playScanError()
     showToast(error?.message || '验证失败')
     isScanning.value = true
   } finally {
     closeToast()
+    // 手动输入模式下每次提交完都回焦，扫描枪才不会「失去输入目标」
+    if (manualShow.value) await focusScanInput()
   }
 }
 
@@ -93,12 +117,15 @@ const handleManualInput = () => {
   }
   manualCode.value = ''
   manualShow.value = true
+  void focusScanInput()
 }
 
 const confirmManualInput = async () => {
   const code = manualCode.value.trim()
   if (!code) {
+    playScanError()
     showToast('请输入商品条码')
+    await focusScanInput()
     return
   }
   manualShow.value = false
@@ -111,6 +138,10 @@ const handleFlashToggle = () => {
     scanner.value.toggleFlash()
   }
 }
+
+const handleBack = () => {
+  router.back()
+}
 </script>
 
 <template>
@@ -118,7 +149,7 @@ const handleFlashToggle = () => {
     <NavBar
       title="扫码拣货"
       left-arrow
-      @click-left="router.back()"
+      @click-left="handleBack"
     />
 
     <div class="scanner-container">
@@ -140,6 +171,7 @@ const handleFlashToggle = () => {
         type="primary"
         size="large"
         icon="flash-o"
+        aria-label="切换闪光灯"
         @click="handleFlashToggle"
       >
         切换闪光灯
@@ -148,6 +180,7 @@ const handleFlashToggle = () => {
         type="default"
         size="large"
         icon="edit"
+        aria-label="手动输入商品条码"
         @click="handleManualInput"
       >
         手动输入
@@ -158,11 +191,26 @@ const handleFlashToggle = () => {
       <div class="manual-panel">
         <div class="manual-title">手动输入商品条码</div>
         <Field
+          ref="manualFieldRef"
           v-model:value="manualCode"
           placeholder="请输入商品条码"
           clearable
-          @keyup.enter="confirmManualInput"
-        />
+          aria-label="商品条码"
+        >
+          <template #input>
+            <input
+              ref="manualInputRef"
+              v-model="manualCode"
+              class="manual-input"
+              type="text"
+              inputmode="text"
+              autocomplete="off"
+              aria-label="商品条码"
+              placeholder="请输入商品条码"
+              @keyup.enter="confirmManualInput"
+            >
+          </template>
+        </Field>
         <Button type="primary" block @click="confirmManualInput">确定</Button>
       </div>
     </Popup>
@@ -172,6 +220,8 @@ const handleFlashToggle = () => {
 <style lang="scss" scoped>
 .scan-page {
   min-height: 100vh;
+  /* 移动端地址栏伸缩会让 100vh 超出可视区，dvh 跟随实际视口 */
+  min-height: 100dvh;
   background: #000;
 }
 
@@ -198,7 +248,7 @@ const handleFlashToggle = () => {
     .scan-region {
       width: 250px;
       height: 250px;
-      border: 2px solid var(--success-500, #16a34a);
+      border: 2px solid var(--success-500);
       border-radius: 8px;
       position: relative;
 
@@ -208,7 +258,7 @@ const handleFlashToggle = () => {
         position: absolute;
         width: 30px;
         height: 30px;
-        border: 3px solid var(--success-500, #16a34a);
+        border: 3px solid var(--success-500);
       }
 
       &::before {
@@ -246,7 +296,7 @@ const handleFlashToggle = () => {
 
     .result-label {
       font-size: 12px;
-      color: var(--text-3, #64748b);
+      color: var(--text-3);
     }
 
     .result-code {
@@ -259,7 +309,7 @@ const handleFlashToggle = () => {
 
 .action-buttons {
   padding: 16px;
-  background: var(--surface, #fff);
+  background: var(--surface);
   display: flex;
   flex-direction: column;
   gap: 12px;
@@ -275,6 +325,23 @@ const handleFlashToggle = () => {
     font-size: 16px;
     font-weight: 600;
     text-align: center;
+  }
+}
+
+/* 弹层内的原生输入框：PDA 用扫描枪/键盘输入，字号 ≥16px 避免移动端自动缩放 */
+.manual-input {
+  width: 100%;
+  min-height: 44px;
+  padding: 0 12px;
+  border: 1px solid var(--border-default);
+  border-radius: var(--radius-md, 10px);
+  background: var(--surface);
+  color: var(--text-1);
+  font-size: 16px;
+
+  &:focus {
+    border-color: var(--brand-500);
+    outline: none;
   }
 }
 </style>

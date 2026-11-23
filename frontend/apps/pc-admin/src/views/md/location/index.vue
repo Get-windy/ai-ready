@@ -290,7 +290,7 @@
           :loading="locationLoading"
           :pagination="false"
           :row-selection="locationRowSelection"
-          :scroll="{ y: 300 }"
+          :scroll="{ x: 'max-content', y: 300 }"
           row-key="id"
           size="small"
           bordered
@@ -998,7 +998,7 @@ function doBarcodePrint() {
                border: 1px dashed #ccc; text-align: center; page-break-inside: avoid; }
       .name { font-size: 12px; margin-bottom: 4px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
       .code { font-size: 12px; letter-spacing: 1px; margin-top: 2px; }
-      .meta { font-size: 11px; color: var(--text-2, #475569); margin-top: 2px; }
+      .meta { font-size: 11px; color: var(--text-2); margin-top: 2px; }
       @media print { .label { border: none; } }
     </style></head><body>${labels}</body></html>`)
   win.document.close()
@@ -1047,38 +1047,38 @@ onUnmounted(() => {
 }
 .search-label {
   font-size: 13px;
-  color: var(--text-2, #475569);
+  color: var(--text-2);
   white-space: nowrap;
 }
 .search-label.required::after {
   content: '*';
-  color: var(--danger-500, #e5484d);
+  color: var(--danger-500);
   margin-left: 2px;
 }
 .btn-search {
   margin-left: 8px;
 }
 .no-image {
-  color: var(--text-4, #94a3b8);
+  color: var(--text-4);
 }
 .shelf-on {
-  color: var(--success-500, #16a34a);
+  color: var(--success-500);
   font-weight: 600;
 }
 .shelf-off {
   color: #d9d9d9;
 }
 .unset-location {
-  color: var(--text-4, #94a3b8);
+  color: var(--text-4);
 }
 .loc-modal-tip {
   margin-bottom: 10px;
   font-size: 13px;
-  color: var(--text-2, #475569);
+  color: var(--text-2);
 }
 .loc-modal-count {
   margin-left: 12px;
-  color: var(--brand-500, #2f6bff);
+  color: var(--brand-500);
 }
 .loc-modal-remark {
   display: flex;
@@ -1086,7 +1086,7 @@ onUnmounted(() => {
   gap: 8px;
   margin-top: 12px;
   font-size: 13px;
-  color: var(--text-2, #475569);
+  color: var(--text-2);
 }
 .barcode-print-toolbar {
   display: flex;
@@ -1099,12 +1099,12 @@ onUnmounted(() => {
   align-items: center;
   gap: 6px;
   font-size: 13px;
-  color: var(--text-2, #475569);
+  color: var(--text-2);
 }
 .barcode-preview {
   max-height: 420px;
   overflow-y: auto;
-  border: 1px solid var(--border-subtle, #eef2f7);
+  border: 1px solid var(--border-subtle);
   border-radius: 4px;
   padding: 8px;
 }
@@ -1113,7 +1113,7 @@ onUnmounted(() => {
   width: 220px;
   margin: 6px;
   padding: 8px;
-  border: 1px dashed var(--border-default, #e2e8f0);
+  border: 1px dashed var(--border-default);
   border-radius: 4px;
   text-align: center;
   vertical-align: top;
@@ -1131,7 +1131,7 @@ onUnmounted(() => {
 }
 .barcode-label-meta {
   font-size: 11px;
-  color: #888;
+  color: var(--text-3);
   margin-top: 2px;
 }
 .barcode-unsupported {

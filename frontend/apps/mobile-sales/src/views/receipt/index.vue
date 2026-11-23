@@ -228,7 +228,8 @@ const openDetail = async (item: any) => {
 <style scoped lang="scss">
 .page {
   min-height: 100vh;
-  background: var(--surface-sunken, #f5f7fb);
+  min-height: 100dvh;
+  background: var(--surface-sunken);
   padding-bottom: 20px;
 }
 
@@ -236,8 +237,8 @@ const openDetail = async (item: any) => {
   margin: 0;
   padding: 8px 16px;
   font-size: 12px;
-  color: #64748b;
-  background: #fff;
+  color: var(--text-3);
+  background: var(--surface);
 }
 
 .card-list {
@@ -248,7 +249,7 @@ const openDetail = async (item: any) => {
 }
 
 .card {
-  background: #fff;
+  background: var(--surface);
   border-radius: 12px;
   padding: 14px;
   box-shadow: 0 2px 10px rgba(15, 23, 42, 0.04);
@@ -262,13 +263,13 @@ const openDetail = async (item: any) => {
   .no {
     font-size: 15px;
     font-weight: 600;
-    color: var(--text-1, #0f172a);
+    color: var(--text-1);
   }
 
   .customer {
     margin: 8px 0 0;
     font-size: 13px;
-    color: var(--text-2, #475569);
+    color: var(--text-2);
   }
 
   .card-foot {
@@ -280,12 +281,12 @@ const openDetail = async (item: any) => {
     .amount {
       font-size: 16px;
       font-weight: 600;
-      color: #ee0a24;
+      color: var(--danger-500);
     }
 
     .date {
       font-size: 12px;
-      color: #64748b;
+      color: var(--text-3);
     }
   }
 }
@@ -305,12 +306,12 @@ const openDetail = async (item: any) => {
     margin: 18px 16px 8px;
     font-size: 14px;
     font-weight: 600;
-    color: var(--text-1, #0f172a);
+    color: var(--text-1);
   }
 }
 
 :deep(.amount-cell) {
-  color: #ee0a24;
+  color: var(--danger-500);
   font-weight: 600;
 }
 </style>

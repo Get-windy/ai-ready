@@ -1149,8 +1149,8 @@ onMounted(loadDefinitions)
 /* 查询区：横向自适应网格（禁止纵向单列） */
 .search-area {
   padding: 8px 16px;
-  background: var(--surface, #fff);
-  border-bottom: 1px solid var(--border-subtle, #eef2f7);
+  background: var(--surface);
+  border-bottom: 1px solid var(--border-subtle);
   flex-shrink: 0;
 }
 .search-grid {
@@ -1196,7 +1196,7 @@ onMounted(loadDefinitions)
   font-family: Consolas, Monaco, monospace;
 }
 .cell-empty {
-  color: var(--text-4, #94a3b8);
+  color: var(--text-4);
 }
 
 /* ═══ 设计器视图 ═══ */
@@ -1223,8 +1223,8 @@ onMounted(loadDefinitions)
   flex-wrap: wrap;
   gap: 8px;
   padding: 8px 12px;
-  background: var(--surface, #fff);
-  border: 1px solid var(--border-subtle, #eef2f7);
+  background: var(--surface);
+  border: 1px solid var(--border-subtle);
   border-radius: 6px;
   flex-shrink: 0;
 }
@@ -1249,8 +1249,8 @@ onMounted(loadDefinitions)
   margin-top: 8px;
   display: flex;
   flex-direction: column;
-  background: var(--surface, #fff);
-  border: 1px solid var(--border-subtle, #eef2f7);
+  background: var(--surface);
+  border: 1px solid var(--border-subtle);
   border-radius: 6px;
   overflow: hidden;
 }
@@ -1266,7 +1266,7 @@ onMounted(loadDefinitions)
   transform: translateX(-50%);
   padding: 6px 16px;
   background: rgba(255, 255, 255, 0.9);
-  border: 1px dashed var(--border-default, #e2e8f0);
+  border: 1px dashed var(--border-default);
   border-radius: 4px;
   font-size: 12px;
   color: rgba(0, 0, 0, 0.45);
@@ -1277,7 +1277,7 @@ onMounted(loadDefinitions)
 .node-drawer-footer {
   margin-top: 16px;
   padding-top: 16px;
-  border-top: 1px solid var(--border-subtle, #eef2f7);
+  border-top: 1px solid var(--border-subtle);
   display: flex;
   justify-content: flex-end;
 }

@@ -280,12 +280,13 @@ const handleSubmit = async () => {
 <style lang="scss" scoped>
 .move-create-page {
   min-height: 100vh;
-  background: var(--surface-sunken, #f5f7fb);
+  min-height: 100dvh;
+  background: var(--surface-sunken);
 }
 
 .form-container {
   padding: 12px 0 24px;
-  background: #fff;
+  background: var(--surface);
 }
 
 .quantity-row {
@@ -297,7 +298,7 @@ const handleSubmit = async () => {
 
   .label {
     font-size: 14px;
-    color: var(--text-1, #0f172a);
+    color: var(--text-1);
   }
 }
 

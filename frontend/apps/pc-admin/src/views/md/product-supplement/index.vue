@@ -1094,7 +1094,7 @@ function handleError(err: any) {
 }
 .search-label {
   font-size: 13px;
-  color: var(--text-2, #475569);
+  color: var(--text-2);
   white-space: nowrap;
 }
 .btn-search {
@@ -1109,11 +1109,11 @@ function handleError(err: any) {
 
 /* ── 是否默认标记 ── */
 .aux-flag-on {
-  color: var(--success-500, #16a34a);
+  color: var(--success-500);
   font-weight: 600;
 }
 .aux-flag-off {
-  color: var(--text-4, #94a3b8);
+  color: var(--text-4);
 }
 
 /* ── 长文本省略 ── */
@@ -1154,21 +1154,21 @@ function handleError(err: any) {
 }
 .ug-edit-grid th,
 .ug-edit-grid td {
-  border: 1px solid var(--border-subtle, #eef2f7);
+  border: 1px solid var(--border-subtle);
   padding: 6px 8px;
   font-size: 13px;
   text-align: left;
 }
 .ug-edit-grid th {
-  background: var(--surface-sunken, #f5f7fb);
+  background: var(--surface-sunken);
   font-weight: 600;
-  color: var(--text-1, #0f172a);
+  color: var(--text-1);
 }
 .ug-edit-grid .ug-idx {
-  color: var(--text-3, #64748b);
+  color: var(--text-3);
 }
 .ug-help {
-  color: var(--text-3, #64748b);
+  color: var(--text-3);
   margin-left: 2px;
 }
 .ug-edit-footer {

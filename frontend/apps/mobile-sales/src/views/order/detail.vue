@@ -332,7 +332,8 @@ onActivated(() => {
 <style scoped lang="scss">
 .page {
   min-height: 100vh;
-  background: var(--surface-sunken, #f5f7fb);
+  min-height: 100dvh;
+  background: var(--surface-sunken);
   padding-bottom: 24px;
 }
 
@@ -346,7 +347,7 @@ onActivated(() => {
   align-items: center;
   padding: 24px;
   margin-bottom: 12px;
-  background: linear-gradient(135deg, var(--brand-500, #2f6bff) 0%, #1f55e0 100%);
+  background: linear-gradient(135deg, var(--brand-500) 0%, var(--brand-600) 100%);
   color: #fff;
 
   .status-text {
@@ -384,13 +385,13 @@ onActivated(() => {
 
   .item-name {
     font-size: 14px;
-    color: var(--text-1, #0f172a);
+    color: var(--text-1);
   }
 
   .item-spec {
     margin-top: 2px;
     font-size: 12px;
-    color: var(--text-2, #475569);
+    color: var(--text-2);
   }
 
   .item-right {
@@ -400,25 +401,25 @@ onActivated(() => {
   .item-amount {
     font-size: 14px;
     font-weight: 600;
-    color: var(--text-1, #0f172a);
+    color: var(--text-1);
   }
 
   .item-qty {
     margin-top: 2px;
     font-size: 12px;
-    color: var(--text-2, #475569);
+    color: var(--text-2);
   }
 }
 
 :deep(.total-amount) {
-  color: #ee0a24;
+  color: var(--danger-500);
   font-weight: 600;
 }
 
 .readonly-tip {
   margin: 16px;
   font-size: 12px;
-  color: #64748b;
+  color: var(--text-3);
   text-align: center;
 }
 
@@ -431,7 +432,7 @@ onActivated(() => {
   justify-content: flex-end;
   gap: 10px;
   padding: 10px 12px calc(10px + env(safe-area-inset-bottom, 0px));
-  background: #fff;
+  background: var(--surface);
   box-shadow: 0 -2px 12px rgba(15, 23, 42, 0.06);
   z-index: 20;
 }

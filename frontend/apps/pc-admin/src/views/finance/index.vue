@@ -420,7 +420,7 @@ function handleError(err: any) { console.warn('[ErrorBoundary]', err) }
 .finance-header-title {
   font-size: 18px;
   font-weight: 600;
-  color: var(--text-1, #0f172a);
+  color: var(--text-1);
   margin: 0;
 }
 .finance-header-right {
@@ -430,17 +430,17 @@ function handleError(err: any) { console.warn('[ErrorBoundary]', err) }
 }
 .update-time {
   font-size: 12px;
-  color: var(--text-3, #64748b);
+  color: var(--text-3);
 }
 .auto-refresh-badge {
   display: inline-flex;
   align-items: center;
   gap: 4px;
   font-size: 12px;
-  color: var(--text-3, #64748b);
+  color: var(--text-3);
   padding: 2px 8px;
   border-radius: 4px;
-  background: var(--surface-sunken, #f5f7fb);
+  background: var(--surface-sunken);
   user-select: none;
 }
 
@@ -469,7 +469,7 @@ function handleError(err: any) { console.warn('[ErrorBoundary]', err) }
   align-items: center;
   padding: 20px;
   border-radius: 8px;
-  background: var(--surface, #fff);
+  background: var(--surface);
   box-shadow: 0 1px 2px rgba(0, 0, 0, 0.05);
 }
 
@@ -492,19 +492,19 @@ function handleError(err: any) { console.warn('[ErrorBoundary]', err) }
 
 .kpi-prefix {
   font-size: 14px;
-  color: var(--text-2, #475569);
+  color: var(--text-2);
 }
 
 .kpi-number {
   font-size: 24px;
   font-weight: 600;
   font-family: 'SFMono-Regular', Consolas, 'Liberation Mono', Menlo, monospace;
-  color: var(--text-1, #0f172a);
+  color: var(--text-1);
 }
 
 .kpi-card-label {
   font-size: 12px;
-  color: var(--text-2, #475569);
+  color: var(--text-2);
   margin-top: 4px;
 }
 
@@ -515,7 +515,7 @@ function handleError(err: any) { console.warn('[ErrorBoundary]', err) }
 
 /* 快速入口 */
 .quick-links-section {
-  background: var(--surface, #fff);
+  background: var(--surface);
   border-radius: 8px;
   padding: 16px;
 }
@@ -523,7 +523,7 @@ function handleError(err: any) { console.warn('[ErrorBoundary]', err) }
 .quick-links-title {
   font-size: 14px;
   font-weight: 500;
-  color: var(--text-1, #0f172a);
+  color: var(--text-1);
   margin-bottom: 12px;
 }
 
@@ -539,7 +539,7 @@ function handleError(err: any) { console.warn('[ErrorBoundary]', err) }
   gap: 12px;
   padding: 12px;
   border-radius: 6px;
-  background: var(--surface-sunken, #f5f7fb);
+  background: var(--surface-sunken);
   cursor: pointer;
   transition: all 0.2s;
 }
@@ -553,9 +553,9 @@ function handleError(err: any) { console.warn('[ErrorBoundary]', err) }
   font-size: 28px;
 }
 
-.subject-icon { color: var(--brand-500, #2f6bff); }
+.subject-icon { color: var(--brand-500); }
 .voucher-icon { color: #722ed1; }
-.receivable-icon { color: var(--success-500, #16a34a); }
+.receivable-icon { color: var(--success-500); }
 .payable-icon { color: #fa8c16; }
 .report-icon { color: #eb2f96; }
 .reconciliation-icon { color: #13c2c2; }
@@ -567,18 +567,18 @@ function handleError(err: any) { console.warn('[ErrorBoundary]', err) }
 .quick-link-title {
   font-size: 14px;
   font-weight: 500;
-  color: var(--text-1, #0f172a);
+  color: var(--text-1);
 }
 
 .quick-link-desc {
   font-size: 12px;
-  color: var(--text-3, #64748b);
+  color: var(--text-3);
   margin-top: 2px;
 }
 
 /* 待办事项 */
 .todo-section {
-  background: var(--surface, #fff);
+  background: var(--surface);
   border-radius: 8px;
   padding: 16px;
 }
@@ -586,7 +586,7 @@ function handleError(err: any) { console.warn('[ErrorBoundary]', err) }
 .todo-title {
   font-size: 14px;
   font-weight: 500;
-  color: var(--text-1, #0f172a);
+  color: var(--text-1);
   margin-bottom: 12px;
 }
 
@@ -600,7 +600,7 @@ function handleError(err: any) { console.warn('[ErrorBoundary]', err) }
   min-width: 100px;
   padding: 12px;
   border-radius: 6px;
-  background: var(--surface-sunken, #f5f7fb);
+  background: var(--surface-sunken);
   text-align: center;
   cursor: pointer;
   transition: all 0.2s;
@@ -610,23 +610,23 @@ function handleError(err: any) { console.warn('[ErrorBoundary]', err) }
   background: #f0f0f0;
 }
 
-.todo-unaudited { border-left: 3px solid var(--brand-500, #2f6bff); }
+.todo-unaudited { border-left: 3px solid var(--brand-500); }
 .todo-unposted { border-left: 3px solid #722ed1; }
-.todo-overdue-receivable { border-left: 3px solid var(--warning-500, #f59e0b); }
-.todo-overdue-payable { border-left: 3px solid var(--danger-500, #e5484d); }
+.todo-overdue-receivable { border-left: 3px solid var(--warning-500); }
+.todo-overdue-payable { border-left: 3px solid var(--danger-500); }
 
 .todo-count {
   font-size: 24px;
   font-weight: 600;
-  color: var(--text-1, #0f172a);
+  color: var(--text-1);
 }
 
-.todo-warning { color: var(--warning-500, #f59e0b); }
-.todo-danger { color: var(--danger-500, #e5484d); }
+.todo-warning { color: var(--warning-500); }
+.todo-danger { color: var(--danger-500); }
 
 .todo-label {
   font-size: 12px;
-  color: var(--text-2, #475569);
+  color: var(--text-2);
   margin-top: 4px;
 }
 
@@ -672,7 +672,7 @@ function handleError(err: any) { console.warn('[ErrorBoundary]', err) }
   align-items: center;
   gap: 4px;
   font-size: 12px;
-  color: var(--text-3, #64748b);
+  color: var(--text-3);
   user-select: none;
 }
 .shortcut-hint {
@@ -681,7 +681,7 @@ function handleError(err: any) { console.warn('[ErrorBoundary]', err) }
   gap: 2px;
   padding: 1px 4px;
   border-radius: 3px;
-  background: var(--surface-sunken, #f5f7fb);
+  background: var(--surface-sunken);
 }
 .shortcut-hint kbd {
   display: inline-flex;
@@ -692,9 +692,9 @@ function handleError(err: any) { console.warn('[ErrorBoundary]', err) }
   padding: 0 3px;
   font-family: 'SFMono-Regular', Consolas, 'Liberation Mono', Menlo, monospace;
   font-size: 11px;
-  color: #606266;
-  background: var(--surface, #fff);
-  border: 1px solid #d0d5dd;
+  color: var(--text-2);
+  background: var(--surface);
+  border: 1px solid var(--border-default);
   border-radius: 3px;
   box-shadow: 0 1px 0 #d0d5dd;
   line-height: 18px;

@@ -24,7 +24,7 @@
       <template #detail-table="{ onExpandChange }">
         <div class="detail-table-header">
           <a-tooltip title="明细列配置">
-            <a-button size="small" @click="showDetailColumnConfig = true">
+            <a-button aria-label="设置" size="small" @click="showDetailColumnConfig = true">
               <SettingOutlined />
             </a-button>
           </a-tooltip>
@@ -54,20 +54,20 @@
           <template #actionCell="{ index, empty }">
             <template v-if="!empty">
               <a-space :size="2">
-                <a-button type="link" size="small" class="action-add-btn" :disabled="isLocked" @click="handleInsertProduct(index)">
+                <a-button aria-label="新增" type="link" size="small" class="action-add-btn" :disabled="isLocked" @click="handleInsertProduct(index)">
                   <PlusCircleOutlined />
                 </a-button>
-                <a-button type="link" size="small" class="action-del-btn" :disabled="isLocked" @click="handleRemoveProduct(index)">
+                <a-button aria-label="移除" type="link" size="small" class="action-del-btn" :disabled="isLocked" @click="handleRemoveProduct(index)">
                   <MinusCircleOutlined />
                 </a-button>
               </a-space>
             </template>
             <template v-else>
               <a-space :size="2">
-                <a-button type="link" size="small" class="action-add-btn" :disabled="isLocked" @click="handleAddProduct()">
+                <a-button aria-label="新增" type="link" size="small" class="action-add-btn" :disabled="isLocked" @click="handleAddProduct()">
                   <PlusCircleOutlined />
                 </a-button>
-                <a-button type="link" size="small" class="action-del-btn" disabled>
+                <a-button aria-label="移除" type="link" size="small" class="action-del-btn" disabled>
                   <MinusCircleOutlined />
                 </a-button>
               </a-space>
@@ -1282,13 +1282,13 @@ onMounted(() => {
   padding: 4px 0;
 }
 .action-add-btn {
-  color: var(--brand-500, #2f6bff);
+  color: var(--brand-500);
   padding: 0;
   font-size: 14px;
 }
 
 .action-del-btn {
-  color: var(--danger-500, #e5484d);
+  color: var(--danger-500);
   padding: 0;
   font-size: 14px;
 }
@@ -1306,7 +1306,7 @@ onMounted(() => {
 
 .remark-label {
   font-size: 12px;
-  color: var(--text-2, #475569);
+  color: var(--text-2);
   white-space: nowrap;
   min-width: 60px;
 }
@@ -1321,12 +1321,12 @@ onMounted(() => {
   gap: 16px;
   padding: 6px 0;
   font-size: 12px;
-  color: var(--text-3, #64748b);
-  border-top: 1px solid var(--border-subtle, #eef2f7);
+  color: var(--text-3);
+  border-top: 1px solid var(--border-subtle);
 }
 
 .doc-info-link {
-  color: var(--brand-500, #2f6bff);
+  color: var(--brand-500);
   font-size: 12px;
 }
 </style>

@@ -7,7 +7,7 @@ $success-color: #16a34a;
 $text-color: #0f172a;
 $text-secondary: #64748b;
 $text-muted: #94a3b8;
-$bg-color: #f5f7fb;
+$bg-color: #eef2f7;
 $bg-white: #fff;
 $border-color: #eef2f7;
 $font-size-base: 14px;
@@ -54,12 +54,31 @@ img {
   max-width: 100%;
 }
 
-// ========== Vant Theme Overrides ==========
-:root {
-  --van-primary-color: #2f6bff;
-  --van-danger-color: #e5484d;
-  --van-warning-color: #f59e0b;
-  --van-success-color: #16a34a;
-  --van-text-color: #0f172a;
-  --van-background: #f5f7fb;
+// ========== Base Layout ==========
+// Vant 主题变量统一由 @ai-ready/styles/mobile.css 定义（后加载、单一来源），
+// 这里只补本应用的布局兜底，不再重复声明 --van-*。
+html,
+body,
+#app {
+  min-height: 100vh;
+  min-height: 100dvh;
+}
+
+// 触控设备上保证小尺寸按钮的可点击高度（主要操作常写成 size="small"）
+@media (pointer: coarse) {
+  .van-button--small {
+    min-height: 44px;
+  }
+}
+
+// ========== 纯图标按钮的可点击区域（≥44×44px） ==========
+// Vant 的 van-icon 本身只有字形大小（20~24px），单独作为按钮时触控面积不足；
+// 这里统一给带 role="button" 的图标补最小尺寸与居中。
+.van-icon[role='button'] {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 44px;
+  min-height: 44px;
+  cursor: pointer;
 }

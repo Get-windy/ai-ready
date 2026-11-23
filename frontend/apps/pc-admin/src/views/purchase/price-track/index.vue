@@ -163,7 +163,7 @@
           >
             <template #option="{ value, label, partnerName, partnerCode }">
               <span>{{ partnerName || label }}</span>
-              <span style="color:#999;margin-left:6px">{{ partnerCode }}</span>
+              <span style="color:var(--text-4);margin-left:6px">{{ partnerCode }}</span>
             </template>
           </a-select>
         </a-form-item>
@@ -781,18 +781,18 @@ onMounted(() => {
 </script>
 
 <style scoped>
-.search-area { padding: 8px 16px; background: var(--surface, #fff); border-bottom: 1px solid var(--border-subtle, #eef2f7); flex-shrink: 0; }
+.search-area { padding: 8px 16px; background: var(--surface); border-bottom: 1px solid var(--border-subtle); flex-shrink: 0; }
 .date-shortcuts { display: flex; gap: 6px; align-items: center; margin-bottom: 8px; flex-wrap: wrap; }
 .date-shortcut {
-  font-size: 12px; color: #606266; padding: 2px 8px; border-radius: 4px; cursor: pointer; background: var(--surface-sunken, #f5f7fb);
+  font-size: 12px; color: #606266; padding: 2px 8px; border-radius: 4px; cursor: pointer; background: var(--surface-sunken);
 }
-.date-shortcut:hover { color: var(--brand-500, #2f6bff); background: #e6f4ff; }
+.date-shortcut:hover { color: var(--brand-500); background: #e6f4ff; }
 .date-shortcut.active { background: #fff1f0; color: #fa541c; font-weight: 600; }
 .search-grid { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
 .search-grid :deep(.ant-input-affix-wrapper),
 .search-grid :deep(.ant-select) { font-size: 13px; }
 .trend-hint {
-  margin-top: 8px; font-size: 12px; color: var(--text-3, #64748b); display: flex; align-items: center; gap: 6px;
+  margin-top: 8px; font-size: 12px; color: var(--text-3); display: flex; align-items: center; gap: 6px;
 }
 .trend-hint-dot {
   display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: #fa541c;

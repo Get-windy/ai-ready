@@ -261,8 +261,8 @@ const handleEventClick = (event: CalendarEvent) => {
   transition: all var(--ar-transition-duration, 0.2s);
 
   &:hover {
-    border-color: var(--ar-color-primary, #409eff);
-    color: var(--ar-color-primary, #409eff);
+    border-color: var(--ar-color-primary, var(--brand-500));
+    color: var(--ar-color-primary, var(--brand-500));
   }
 }
 
@@ -284,8 +284,8 @@ const handleEventClick = (event: CalendarEvent) => {
 
 .ar-calendar-today-btn {
   padding: var(--ar-spacing-xs, 4px) var(--ar-spacing-md, 12px);
-  border: 1px solid var(--ar-color-primary, #409eff);
-  background-color: var(--ar-color-primary, #409eff);
+  border: 1px solid var(--ar-color-primary, var(--brand-500));
+  background-color: var(--ar-color-primary, var(--brand-500));
   color: var(--ar-color-white, #ffffff);
   font-size: var(--ar-font-size-small, 13px);
   border-radius: var(--ar-border-radius-base, 4px);
@@ -381,22 +381,22 @@ const handleEventClick = (event: CalendarEvent) => {
 
   &--order {
     background-color: var(--ar-color-primary-light-3, rgba(64, 158, 255, 0.3));
-    color: var(--ar-color-primary, #409eff);
+    color: var(--ar-color-primary, var(--brand-500));
   }
 
   &--inbound {
     background-color: var(--ar-color-success-lighter, #f0f9eb);
-    color: var(--ar-color-success, #67c23a);
+    color: var(--ar-color-success, var(--success-500));
   }
 
   &--outbound {
     background-color: var(--ar-color-warning-lighter, #fdf6ec);
-    color: var(--ar-color-warning, #e6a23c);
+    color: var(--ar-color-warning, var(--warning-500));
   }
 
   &--payment {
     background-color: var(--ar-color-danger-lighter, #fef0f0);
-    color: var(--ar-color-danger, #f56c6c);
+    color: var(--ar-color-danger, var(--danger-500));
   }
 
   &--meeting {
@@ -426,7 +426,7 @@ const handleEventClick = (event: CalendarEvent) => {
 
 .ar-calendar-event-more-text {
   font-size: var(--ar-font-size-extra-small, 12px);
-  color: var(--ar-color-primary, #409eff);
+  color: var(--ar-color-primary, var(--brand-500));
   cursor: pointer;
 }
 

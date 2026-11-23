@@ -26,7 +26,7 @@ const isActive = (path: string) => route.path === path || route.path.startsWith(
     <div class="sidebar-header">
       <div class="logo">
         <svg width="28" height="28" viewBox="0 0 48 48" fill="none">
-          <rect width="48" height="48" rx="12" fill="#1988fa"/>
+          <rect width="48" height="48" rx="12" fill="var(--brand-500)"/>
           <path d="M14 24l6 6 14-14" stroke="white" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
         </svg>
       </div>
@@ -34,7 +34,7 @@ const isActive = (path: string) => route.path === path || route.path.startsWith(
     </div>
 
     <nav class="sidebar-nav">
-      <button
+      <button type="button"
         v-for="item in menus"
         :key="item.path"
         class="nav-item"
@@ -63,11 +63,13 @@ const isActive = (path: string) => route.path === path || route.path.startsWith(
 <style scoped>
 .sidebar {
   width: 200px;
-  background: #1e293b;
+  background: var(--ink-800);
   color: #fff;
   display: flex;
   flex-direction: column;
   height: 100vh;
+  /* 100dvh 跟随窗口真实可视高度，避免 100vh 溢出 */
+  height: 100dvh;
   user-select: none;
 }
 
@@ -86,7 +88,7 @@ const isActive = (path: string) => route.path === path || route.path.startsWith(
 .app-name {
   font-size: 15px;
   font-weight: 600;
-  color: #e2e8f0;
+  color: var(--border-default);
 }
 
 .sidebar-nav {
@@ -106,7 +108,7 @@ const isActive = (path: string) => route.path === path || route.path.startsWith(
   border: none;
   border-radius: 8px;
   background: transparent;
-  color: #94a3b8;
+  color: var(--ink-400);
   font-size: 14px;
   cursor: pointer;
   transition: all 0.15s;
@@ -117,12 +119,12 @@ const isActive = (path: string) => route.path === path || route.path.startsWith(
 
 .nav-item:hover {
   background: rgba(255,255,255,0.06);
-  color: #e2e8f0;
+  color: var(--border-default);
 }
 
 .nav-item.active {
   background: rgba(25, 136, 250, 0.15);
-  color: #60a5fa;
+  color: var(--brand-300);
 }
 
 .nav-icon {
@@ -136,7 +138,7 @@ const isActive = (path: string) => route.path === path || route.path.startsWith(
 }
 
 .nav-badge {
-  background: #f44;
+  background: var(--danger-500);
   color: #fff;
   font-size: 11px;
   padding: 1px 6px;
@@ -152,6 +154,6 @@ const isActive = (path: string) => route.path === path || route.path.startsWith(
 
 .version {
   font-size: 12px;
-  color: #64748b;
+  color: var(--ink-500);
 }
 </style>

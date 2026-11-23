@@ -11,6 +11,7 @@ declare module 'vue' {
     RouterView: typeof import('vue-router')['RouterView']
     SignaturePad: typeof import('./src/components/common/SignaturePad.vue')['default']
     TabBar: typeof import('./src/components/layout/TabBar.vue')['default']
+    VanIcon: typeof import('vant/es')['Icon']
     VanTabbar: typeof import('vant/es')['Tabbar']
     VanTabbarItem: typeof import('vant/es')['TabbarItem']
   }

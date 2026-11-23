@@ -313,11 +313,11 @@ onMounted(initFromQuery)
 .ao-card :deep(.ant-card-body) { padding: 12px 16px; }
 .ao-form :deep(.ant-form-item) { margin-bottom: 12px; }
 .ao-code { font-family: Consolas, Monaco, monospace; letter-spacing: 2px; max-width: 240px; }
-.ao-muted { font-size: 12px; color: var(--text-3, #64748b); line-height: 1.6; }
+.ao-muted { font-size: 12px; color: var(--text-3); line-height: 1.6; }
 .ao-actions { display: flex; align-items: center; gap: 10px; margin-top: 10px; flex-wrap: wrap; }
 .ao-fail { line-height: 1.7; }
 .ao-fail-text { font-size: 13px; color: #a8071a; font-weight: 600; }
 .ao-fail-hint { font-size: 12px; color: #8c4a1f; margin-top: 6px; line-height: 1.8; }
 .ao-fail-actions { margin-top: 8px; display: flex; gap: 8px; }
-.ao-usage { margin-top: 10px; font-size: 12px; color: var(--text-2, #475569); line-height: 1.7; }
+.ao-usage { margin-top: 10px; font-size: 12px; color: var(--text-2); line-height: 1.7; }
 </style>

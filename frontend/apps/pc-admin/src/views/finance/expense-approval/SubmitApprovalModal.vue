@@ -199,10 +199,10 @@ function handleCancel() {
 .auto-assign-hint {
   margin-top: 4px;
   font-size: 12px;
-  color: var(--success-500, #16a34a);
+  color: var(--success-500);
   line-height: 18px;
 }
 .auto-assign-hint--warn {
-  color: #fa8c16;
+  color: var(--warning-500);
 }
 </style>

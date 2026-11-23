@@ -150,7 +150,7 @@
               :loading="loading"
               row-key="stage"
               size="small"
-            >
+             :scroll="{ x: 'max-content' }">
               <template #bodyCell="{ column, record }">
                 <template v-if="column.dataIndex === 'stageName'">
                   <a-tag :color="record.color">
@@ -414,7 +414,7 @@ onMounted(() => {
 }
 
 .filter-area {
-  background: var(--surface, #fff);
+  background: var(--surface);
   border-radius: 8px;
   padding: 12px 16px;
   margin-bottom: 16px;
@@ -422,13 +422,13 @@ onMounted(() => {
 }
 
 .filter-label {
-  color: var(--text-2, #475569);
+  color: var(--text-2);
   font-size: 13px;
 }
 
 .filter-summary {
   font-size: 12px;
-  color: var(--text-3, #64748b);
+  color: var(--text-3);
   margin-bottom: 12px;
 }
 
@@ -445,7 +445,7 @@ onMounted(() => {
 }
 
 .stage-table {
-  background: var(--surface, #fff);
+  background: var(--surface);
   border-radius: 8px;
   padding: 16px;
   box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08);
@@ -454,7 +454,7 @@ onMounted(() => {
 .stage-table__title {
   font-size: 14px;
   font-weight: 600;
-  color: #262626;
+  color: var(--text-1);
   margin-bottom: 12px;
 }
 </style>

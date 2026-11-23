@@ -6,7 +6,8 @@
       @click-left="goBack"
     >
       <template #right>
-        <van-icon name="ellipsis" size="18" @click="showActions = true" />
+        <van-icon name="ellipsis" size="18" role="button" tabindex="0" aria-label="更多操作"
+          @click="showActions = true" @keyup.enter="showActions = true" />
       </template>
     </van-nav-bar>
 
@@ -107,7 +108,8 @@
       <div class="reject-popup">
         <div class="popup-header">
           <span>拒绝原因</span>
-          <van-icon name="cross" @click="showRejectPopup = false" />
+          <van-icon name="cross" role="button" tabindex="0" aria-label="关闭拒绝原因弹窗"
+            @click="showRejectPopup = false" @keyup.enter="showRejectPopup = false" />
         </div>
         <van-field
           v-model="rejectReason"
@@ -129,7 +131,8 @@
       <div class="transfer-popup">
         <div class="popup-header">
           <span>转交审批</span>
-          <van-icon name="cross" @click="showTransferPopup = false" />
+          <van-icon name="cross" role="button" tabindex="0" aria-label="关闭转交审批弹窗"
+            @click="showTransferPopup = false" @keyup.enter="showTransferPopup = false" />
         </div>
         <van-search
           v-model="userKeyword"
@@ -194,7 +197,8 @@
       <div class="return-popup">
         <div class="popup-header">
           <span>退回</span>
-          <van-icon name="cross" @click="showReturnPopup = false" />
+          <van-icon name="cross" role="button" tabindex="0" aria-label="关闭退回弹窗"
+            @click="showReturnPopup = false" @keyup.enter="showReturnPopup = false" />
         </div>
         <van-radio-group v-model="returnNode" direction="horizontal" class="return-options">
           <van-radio name="previous">退回至上一节点</van-radio>
@@ -688,7 +692,8 @@ const onActionSelect = (action: any) => {
 <style scoped lang="scss">
 .approval-detail-page {
   min-height: 100vh;
-  background: var(--surface-sunken, #f5f7fb);
+  min-height: 100dvh;
+  background: var(--surface-sunken);
   padding-bottom: 60px;
 }
 
@@ -701,15 +706,15 @@ const onActionSelect = (action: any) => {
 .status-card {
   padding: 24px;
   text-align: center;
-  background: linear-gradient(135deg, var(--brand-500, #2f6bff) 0%, var(--brand-600, #1f55e0) 100%);
+  background: linear-gradient(135deg, var(--brand-500) 0%, var(--brand-600) 100%);
   color: #fff;
 
   &.approved {
-    background: linear-gradient(135deg, var(--success-500, #16a34a) 0%, #10b981 100%);
+    background: linear-gradient(135deg, var(--success-500) 0%, #10b981 100%);
   }
 
   &.rejected {
-    background: linear-gradient(135deg, #ee0a24 0%, #ef4444 100%);
+    background: linear-gradient(135deg, var(--danger-500) 0%, #ef4444 100%);
   }
 
   .status-icon {
@@ -738,36 +743,36 @@ const onActionSelect = (action: any) => {
   padding: 12px 16px;
   font-size: 14px;
   line-height: 1.6;
-  color: var(--text-1, #0f172a);
+  color: var(--text-1);
 }
 
 .file-icon {
   margin-right: 8px;
-  color: var(--brand-500, #2f6bff);
+  color: var(--brand-500);
 }
 
 .step-content {
   .step-title {
     font-size: 14px;
     font-weight: 500;
-    color: var(--text-1, #0f172a);
+    color: var(--text-1);
   }
 
   .step-user {
     font-size: 12px;
-    color: var(--text-2, #475569);
+    color: var(--text-2);
     margin-top: 4px;
   }
 
   .step-time {
     font-size: 12px;
-    color: var(--text-3, #64748b);
+    color: var(--text-3);
     margin-top: 2px;
   }
 
   .step-remark {
     font-size: 12px;
-    color: var(--brand-500, #2f6bff);
+    color: var(--brand-500);
     margin-top: 4px;
     padding: 4px 8px;
     background: #f0f7ff;
@@ -838,7 +843,7 @@ const onActionSelect = (action: any) => {
   .transfer-form {
     padding: 12px 16px calc(16px + env(safe-area-inset-bottom));
     border-top: 1px solid var(--border-1, #eef1f6);
-    background: #fff;
+    background: var(--surface);
   }
 }
 </style>

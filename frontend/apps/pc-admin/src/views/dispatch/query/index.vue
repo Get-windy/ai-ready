@@ -30,7 +30,7 @@
               title="保存当前查询条件为方案"
               placement="bottom"
             >
-              <a-button
+              <a-button aria-label="新增"
                 type="link"
                 size="small"
                 style="padding: 0 4px"
@@ -382,7 +382,7 @@
           :pagination="false"
           row-key="id"
           size="small"
-        >
+         :scroll="{ x: 'max-content' }">
           <template #bodyCell="{ column, record }">
             <template v-if="['quantity', 'unitPrice', 'amount'].includes(column.key as string)">
               {{ formatNumber(record[column.dataIndex as string]) }}
@@ -1207,22 +1207,22 @@ onUnmounted(() => {
 
 /* ═══ 快捷时间（9 段） ═══ */
 .quick-dates :deep(.ant-btn-link) {
-  color: var(--text-2, #475569);
+  color: var(--text-2);
   padding: 0 6px;
   height: 24px;
   line-height: 24px;
 }
 .quick-dates :deep(.ant-btn-primary) {
   color: #fff;
-  background: #fa8c16;
+  background: var(--warning-500);
   border-color: #fa8c16;
 }
 
 /* ═══ 查询区：横向自适应网格（与系统其它单据页统一，不再纵向单列） ═══ */
 .search-area {
   padding: 8px 16px;
-  background: var(--surface, #fff);
-  border-bottom: 1px solid var(--border-subtle, #eef2f7);
+  background: var(--surface);
+  border-bottom: 1px solid var(--border-subtle);
   flex-shrink: 0;
 }
 .search-grid {
@@ -1262,7 +1262,7 @@ onUnmounted(() => {
   margin-right: 0;
 }
 .save-and-search {
-  color: #1677ff;
+  color: var(--brand-500);
   padding: 0;
 }
 
@@ -1271,11 +1271,11 @@ onUnmounted(() => {
   display: flex;
   align-items: center;
   padding: 6px 12px;
-  background: var(--surface-sunken, #f5f7fb);
-  border: 1px solid var(--border-subtle, #eef2f7);
+  background: var(--surface-sunken);
+  border: 1px solid var(--border-subtle);
   border-top: none;
   font-size: 12px;
-  color: var(--text-1, #0f172a);
+  color: var(--text-1);
 }
 .footer-label {
   font-weight: 600;
@@ -1300,19 +1300,19 @@ onUnmounted(() => {
 }
 .bp-label {
   font-size: 13px;
-  color: var(--text-1, #0f172a);
+  color: var(--text-1);
   flex-shrink: 0;
 }
 .bp-hint {
   font-size: 12px;
-  color: var(--text-3, #64748b);
+  color: var(--text-3);
 }
 
 /* ═══ 单据明细抽屉 ═══ */
 .bill-detail-head {
   margin-bottom: 10px;
   font-size: 13px;
-  color: var(--text-1, #0f172a);
+  color: var(--text-1);
 }
 
 /* ═══ 查询方案管理 ═══ */
@@ -1324,7 +1324,7 @@ onUnmounted(() => {
 .scheme-list {
   max-height: 320px;
   overflow-y: auto;
-  border: 1px solid var(--border-subtle, #eef2f7);
+  border: 1px solid var(--border-subtle);
   border-radius: 4px;
 }
 .scheme-item {
@@ -1339,12 +1339,12 @@ onUnmounted(() => {
 }
 .scheme-name {
   font-size: 13px;
-  color: var(--text-1, #0f172a);
+  color: var(--text-1);
 }
 .scheme-empty {
   padding: 24px 0;
   text-align: center;
   font-size: 13px;
-  color: var(--text-3, #64748b);
+  color: var(--text-3);
 }
 </style>

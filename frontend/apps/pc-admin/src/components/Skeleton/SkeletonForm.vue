@@ -65,7 +65,7 @@ withDefaults(defineProps<Props>(), {
   gap: 12px;
   margin-top: 32px;
   padding-top: 20px;
-  border-top: 1px solid var(--color-border-light, var(--border-subtle, #eef2f7));
+  border-top: 1px solid var(--color-border-light, var(--border-subtle));
 }
 
 .skeleton-form__btn {
@@ -78,9 +78,9 @@ withDefaults(defineProps<Props>(), {
   border-radius: var(--border-radius-base, 4px);
   background: linear-gradient(
     90deg,
-    var(--color-bg-layout, #f5f5f5) 25%,
-    var(--color-border-light, #e8e8e8) 37%,
-    var(--color-bg-layout, #f5f5f5) 63%
+    var(--color-bg-layout) 25%,
+    var(--color-border-light) 37%,
+    var(--color-bg-layout) 63%
   );
   background-size: 400% 100%;
   animation: shimmer 1.4s ease infinite;

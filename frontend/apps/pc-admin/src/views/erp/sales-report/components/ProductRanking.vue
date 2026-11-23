@@ -4,7 +4,7 @@
     <div class="summary-cards">
       <div
         class="summary-card"
-        style="--card-color: #1890ff;"
+        style="--card-color: var(--brand-500);"
       >
         <div class="summary-card-title">
           商品总数
@@ -15,7 +15,7 @@
       </div>
       <div
         class="summary-card"
-        style="--card-color: #faad14;"
+        :style="cardColorStyles['warning']"
       >
         <div class="summary-card-title">
           销售总额
@@ -26,7 +26,7 @@
       </div>
       <div
         class="summary-card"
-        style="--card-color: #52c41a;"
+        :style="cardColorStyles['success']"
       >
         <div class="summary-card-title">
           总销量
@@ -37,7 +37,7 @@
       </div>
       <div
         class="summary-card"
-        style="--card-color: #722ed1;"
+        :style="cardColorStyles['purple']"
       >
         <div class="summary-card-title">
           平均毛利率
@@ -226,6 +226,14 @@ import BillTableList from '@/components/BillTableList/BillTableList.vue'
 import * as echarts from 'echarts'
 import { ExportOutlined } from '@ant-design/icons-vue'
 import { salesReportApi, type ProductRankItem } from '@/api/sales-report'
+import { CHART_COLORS } from '@ai-ready/styles/chart-theme'
+
+// 统计卡片强调色：取图表色板，保证与图例/系列色一致
+const cardColorStyles = {
+  warning: { '--card-color': CHART_COLORS.warning },
+  success: { '--card-color': CHART_COLORS.success },
+  purple: { '--card-color': CHART_COLORS.purple }
+}
 
 // ── 防抖工具 ──────────────────────────────────────────
 const debounceMap = new Map<string, number>()
@@ -286,9 +294,9 @@ const getRankColor = (rank: number) => {
 }
 
 const getMarginColor = (margin: number) => {
-  if (margin >= 30) return '#52c41a'
-  if (margin >= 20) return '#1890ff'
-  return '#faad14'
+  if (margin >= 30) return CHART_COLORS.success
+  if (margin >= 20) return CHART_COLORS.brand
+  return CHART_COLORS.warning
 }
 
 const buildParams = () => {
@@ -351,14 +359,19 @@ const initChart = () => {
     tooltip: { trigger: 'axis', axisPointer: { type: 'shadow' } },
     legend: { data: ['销售总额', '销量'], bottom: 0 },
     grid: { left: '3%', right: '4%', bottom: '15%', top: '10%', containLabel: true },
-    xAxis: { type: 'category', data: names, axisLabel: { interval: 0, rotate: 30, fontSize: 11 } },
+    xAxis: {
+      type: 'category',
+      data: names,
+      axisLine: { lineStyle: { color: CHART_COLORS.axis } },
+      axisLabel: { interval: 0, rotate: 30, fontSize: 11, color: CHART_COLORS.label }
+    },
     yAxis: [
       { type: 'value', name: '销售额(万)', axisLabel: { formatter: (v: number) => `${v / 10000}` } },
       { type: 'value', name: '销量' }
     ],
     series: [
-      { name: '销售总额', type: 'bar', data: amounts, itemStyle: { color: '#1890ff' } },
-      { name: '销量', type: 'line', yAxisIndex: 1, data: volumes, itemStyle: { color: '#52c41a' } }
+      { name: '销售总额', type: 'bar', data: amounts, itemStyle: { color: 'var(--brand-500)' } },
+      { name: '销量', type: 'line', yAxisIndex: 1, data: volumes, itemStyle: { color: CHART_COLORS.success } }
     ]
   })
 }
@@ -454,7 +467,7 @@ defineExpose({ handleQuery, printData })
 
 .total-info {
   font-size: 12px;
-  color: var(--text-2, #475569);
+  color: var(--text-2);
 }
 
 .table-container {
@@ -473,7 +486,7 @@ defineExpose({ handleQuery, printData })
 .amount-cell {
   font-family: 'SFMono-Regular', Consolas, 'Liberation Mono', Menlo, 'Courier New', monospace;
   font-variant-numeric: tabular-nums;
-  color: var(--danger-500, #e5484d);
+  color: var(--danger-500);
   font-weight: 500;
 }
 
@@ -484,7 +497,7 @@ defineExpose({ handleQuery, printData })
 
 .product-code {
   font-size: 12px;
-  color: var(--text-3, #64748b);
+  color: var(--text-3);
   margin-left: 4px;
 }
 

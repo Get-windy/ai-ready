@@ -19,7 +19,7 @@
             >
               <a-select-option value="">--查询方案--</a-select-option>
             </a-select>
-            <a-button
+            <a-button aria-label="新增"
               type="link"
               size="small"
               style="padding: 0 4px"
@@ -45,7 +45,7 @@
         <template #toolbar-right>
           <a-space :size="8">
             <a-tooltip title="页面配置">
-              <a-button size="small" @click="showPageConfig = true">
+              <a-button aria-label="设置" size="small" @click="showPageConfig = true">
                 <SettingOutlined />
               </a-button>
             </a-tooltip>
@@ -670,7 +670,7 @@ onMounted(() => {
 <style scoped>
 .query-scheme-wrap { display: inline-flex; align-items: center; margin-right: 8px; }
 .quick-dates { flex-wrap: wrap; }
-.search-area { padding: 8px 16px; background: var(--surface, #fff); border-bottom: 1px solid var(--border-subtle, #eef2f7); flex-shrink: 0; }
+.search-area { padding: 8px 16px; background: var(--surface); border-bottom: 1px solid var(--border-subtle); flex-shrink: 0; }
 .search-grid { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .search-field-item { display: flex; align-items: center; }
 .search-field-item :deep(.ant-input),

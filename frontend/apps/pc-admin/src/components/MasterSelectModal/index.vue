@@ -28,7 +28,7 @@
       size="small"
       :custom-row="customRow"
       :row-class-name="rowClassName"
-      :scroll="{ y: 320 }"
+      :scroll="{ x: 'max-content', y: 320  }"
     />
   </a-modal>
 </template>
@@ -126,6 +126,6 @@ function handleClose() {
   margin-bottom: 8px;
 }
 :deep(.master-select-row-active) > td {
-  background-color: var(--brand-50, #eef3ff) !important;
+  background-color: var(--brand-50) !important;
 }
 </style>

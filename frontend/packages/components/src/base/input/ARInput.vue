@@ -27,7 +27,7 @@
 
       <!-- 输入框 -->
       <input
-        :id="id"
+        :id="fieldId"
         ref="inputRef"
         :value="modelValue"
         :type="inputType"
@@ -40,6 +40,11 @@
         :autofocus="autofocus"
         :name="name"
         :form="form"
+        :aria-label="ariaLabel || undefined"
+        :aria-labelledby="ariaLabelledby || undefined"
+        :aria-describedby="describedById || undefined"
+        :aria-invalid="error ? 'true' : undefined"
+        :aria-required="required ? 'true' : undefined"
         :class="[
           'ar-input__inner',
           {
@@ -55,15 +60,30 @@
       />
 
       <!-- 可清除按钮 -->
-      <span v-if="clearable && modelValue" class="ar-input__suffix">
-        <i class="ar-icon-close" @click="handleClear"></i>
+      <span
+        v-if="clearable && modelValue"
+        class="ar-input__suffix"
+        role="button"
+        tabindex="0"
+        :aria-label="clearAriaLabel"
+        @click="handleClear"
+        @keydown.enter.prevent="handleClear"
+        @keydown.space.prevent="handleClear"
+      >
+        <i class="ar-icon-close"></i>
       </span>
 
       <!-- 密码显示切换 -->
       <span v-else-if="showPassword" class="ar-input__suffix">
         <i
           :class="[passwordVisible ? 'ar-icon-eye' : 'ar-icon-eye-close']"
+          role="button"
+          tabindex="0"
+          :aria-label="passwordVisible ? '隐藏密码' : '显示密码'"
+          :aria-pressed="passwordVisible ? 'true' : 'false'"
           @click="togglePasswordVisibility"
+          @keydown.enter.prevent="togglePasswordVisibility"
+          @keydown.space.prevent="togglePasswordVisibility"
         ></i>
       </span>
 
@@ -82,7 +102,7 @@
   </div>
 
   <!-- 错误提示 -->
-  <div v-if="error" class="ar-input__error">
+  <div v-if="error" :id="errorId" class="ar-input__error" role="alert">
     {{ error }}
   </div>
 
@@ -98,7 +118,7 @@
 </template>
 
 <script setup lang="ts">
-import { ref, computed, nextTick, onMounted, watch } from 'vue';
+import { ref, computed, nextTick, onMounted, watch, useId } from 'vue';
 import { useVModel } from '@vueuse/core';
 
 interface Props {
@@ -121,6 +141,16 @@ interface Props {
   name?: string;
   form?: string;
   id?: string;
+  /**
+   * 可访问名称：没有外部 <label for> 时必须提供 ariaLabel，
+   * 否则屏幕阅读器只会读出占位符。
+   */
+  ariaLabel?: string;
+  /** 用外部元素做标签时传该元素 id（优先于 ariaLabel） */
+  ariaLabelledby?: string;
+  /** 额外描述（如帮助文本）的元素 id；错误提示会自动拼进去 */
+  ariaDescribedby?: string;
+  required?: boolean;
 }
 
 const props = withDefaults(defineProps<Props>(), {
@@ -141,6 +171,17 @@ const emit = defineEmits<{
 const inputRef = ref<HTMLInputElement | null>(null);
 const passwordVisible = ref(false);
 const isFocused = ref(false);
+
+/** 控件与错误提示需要稳定 id，供 label / aria-describedby 关联 */
+const uid = useId();
+const fieldId = computed(() => props.id || `ar-input-${uid}`);
+const errorId = computed(() => `${fieldId.value}-error`);
+const clearAriaLabel = '清空输入';
+
+const describedById = computed(() => {
+  if (props.error) return errorId.value;
+  return props.ariaDescribedby || '';
+});
 
 const model = useVModel(props, 'modelValue', emit);
 
@@ -236,12 +277,12 @@ defineExpose({
   display: inline-flex;
   align-items: center;
   width: 100%;
-  font-size: 14px;
+  font-size: var(--ar-font-size-base);
   line-height: 1.5;
   position: relative;
 
   &--large {
-    font-size: 16px;
+    font-size: var(--ar-font-size-medium);
 
     .ar-input__inner {
       height: 40px;
@@ -257,7 +298,7 @@ defineExpose({
   }
 
   &--small {
-    font-size: 13px;
+    font-size: var(--ar-font-size-small);
 
     .ar-input__inner {
       height: 32px;
@@ -266,7 +307,7 @@ defineExpose({
   }
 
   &--mini {
-    font-size: 12px;
+    font-size: var(--ar-font-size-extra-small);
 
     .ar-input__inner {
       height: 28px;
@@ -285,11 +326,11 @@ defineExpose({
 
   &--error {
     .ar-input__inner {
-      border-color: var(--ar-input-error-border, #f56c6c);
-      background-color: var(--ar-input-error-bg, #fff);
+      border-color: var(--ar-input-error-border);
+      background-color: var(--ar-input-error-bg);
 
       &:focus {
-        border-color: var(--ar-input-error-focus-border, #f56c6c);
+        border-color: var(--ar-input-error-focus-border);
       }
     }
   }
@@ -306,29 +347,38 @@ defineExpose({
     flex: 1;
     width: 100%;
     padding: 0 12px;
-    color: var(--ar-input-color, #606266);
-    background-color: var(--ar-input-bg, #fff);
-    border: 1px solid var(--ar-input-border, #dcdfe6);
-    border-radius: 4px;
-    outline: none;
-    transition: border-color 0.2s cubic-bezier(0.645, 0.045, 0.355, 1);
+    color: var(--ar-input-color);
+    background-color: var(--ar-input-bg);
+    border: 1px solid var(--ar-input-border);
+    border-radius: var(--ar-border-radius-base);
+    transition: border-color var(--ar-transition-duration) cubic-bezier(0.645, 0.045, 0.355, 1);
 
     &:hover {
-      border-color: var(--ar-input-hover-border, #c0c4cc);
+      border-color: var(--ar-input-hover-border);
     }
 
     &:focus {
-      border-color: var(--ar-input-focus-border, #409eff);
-      box-shadow: 0 0 0 2px rgba(64, 158, 255, 0.1);
+      border-color: var(--ar-input-focus-border);
+      box-shadow: 0 0 0 2px color-mix(in srgb, var(--ar-color-primary) 20%, transparent);
+    }
+
+    /* 键盘焦点用统一轮廓，与全局 :focus-visible 规则一致 */
+    &:focus-visible {
+      outline: 2px solid var(--ar-color-primary);
+      outline-offset: 2px;
+    }
+
+    &:focus:not(:focus-visible) {
+      outline: none;
     }
 
     &::placeholder {
-      color: var(--ar-input-placeholder-color, #c0c4cc);
+      color: var(--ar-input-placeholder-color);
     }
 
     &:disabled {
-      background-color: var(--ar-input-disabled-bg, #f5f7fa);
-      color: var(--ar-input-disabled-color, #c0c4cc);
+      background-color: var(--ar-input-disabled-bg);
+      color: var(--ar-input-disabled-color);
       cursor: not-allowed;
     }
   }
@@ -341,9 +391,19 @@ defineExpose({
     display: flex;
     align-items: center;
     justify-content: center;
-    color: var(--ar-input-icon-color, #c0c4cc);
+    color: var(--ar-input-icon-color);
     cursor: pointer;
     user-select: none;
+
+    &:focus-visible {
+      outline: 2px solid var(--ar-color-primary);
+      outline-offset: 2px;
+      border-radius: var(--ar-border-radius-small);
+    }
+
+    &:focus:not(:focus-visible) {
+      outline: none;
+    }
   }
 
   &__prefix {
@@ -355,44 +415,44 @@ defineExpose({
   }
 
   &__icon {
-    font-size: 16px;
+    font-size: var(--ar-font-size-medium);
   }
 
   &__prepend,
   &__append {
-    background-color: var(--ar-input-prepend-bg, #f5f7fa);
-    color: var(--ar-input-prepend-color, #909399);
-    border: 1px solid var(--ar-input-border, #dcdfe6);
+    background-color: var(--ar-input-prepend-bg);
+    color: var(--ar-input-prepend-color);
+    border: 1px solid var(--ar-input-border);
     padding: 0 20px;
     white-space: nowrap;
   }
 
   &__prepend {
     border-right: 0;
-    border-radius: 4px 0 0 4px;
+    border-radius: var(--ar-border-radius-base) 0 0 var(--ar-border-radius-base);
   }
 
   &__append {
     border-left: 0;
-    border-radius: 0 4px 4px 0;
+    border-radius: 0 var(--ar-border-radius-base) var(--ar-border-radius-base) 0;
   }
 
   &__error {
-    color: var(--ar-input-error-color, #f56c6c);
-    font-size: 12px;
+    color: var(--ar-input-error-color);
+    font-size: var(--ar-font-size-extra-small);
     line-height: 1;
     padding-top: 4px;
   }
 
   &__word-limit {
     text-align: right;
-    font-size: 12px;
-    color: var(--ar-input-word-limit-color, #909399);
+    font-size: var(--ar-font-size-extra-small);
+    color: var(--ar-input-word-limit-color);
     padding-top: 4px;
   }
 
   &__word-count--exceeded {
-    color: var(--ar-input-error-color, #f56c6c);
+    color: var(--ar-input-error-color);
   }
 }
 </style>

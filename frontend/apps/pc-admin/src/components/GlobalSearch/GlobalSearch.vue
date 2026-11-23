@@ -37,7 +37,7 @@
             @keydown="handleKeydown"
             @input="handleInput"
           >
-          <a-button
+          <a-button aria-label="关闭"
             v-if="keyword"
             type="text"
             size="small"
@@ -352,28 +352,28 @@ onUnmounted(() => {
   display: flex;
   align-items: center;
   gap: 6px;
-  border: 1px solid var(--color-border-base, var(--border-default, #e2e8f0));
+  border: 1px solid var(--color-border-base, var(--border-default));
   border-radius: 6px;
-  background: var(--color-bg-container, #fff);
+  background: var(--color-bg-container);
   padding: 4px 12px;
   cursor: pointer;
   transition: all 0.2s;
 }
 
 .search-trigger:hover {
-  border-color: var(--color-primary, var(--brand-500, #2f6bff));
-  background: var(--color-primary-bg, #e6f7ff);
+  border-color: var(--color-primary, var(--brand-500));
+  background: var(--color-primary-bg);
 }
 
 .search-trigger-text {
-  color: var(--color-text-tertiary, #999);
+  color: var(--color-text-tertiary);
   font-size: 13px;
 }
 
 .search-shortcut {
-  color: var(--color-text-quaternary, #ccc);
+  color: var(--color-text-quaternary);
   font-size: 11px;
-  border: 1px solid var(--color-border-base, var(--border-default, #e2e8f0));
+  border: 1px solid var(--color-border-base, var(--border-default));
   border-radius: 3px;
   padding: 0 4px;
   line-height: 18px;
@@ -398,12 +398,12 @@ onUnmounted(() => {
   display: flex;
   align-items: center;
   padding: 12px 16px;
-  border-bottom: 1px solid var(--color-border-secondary, var(--border-subtle, #eef2f7));
+  border-bottom: 1px solid var(--color-border-secondary, var(--border-subtle));
   gap: 8px;
 }
 
 .search-input-icon {
-  color: var(--color-text-tertiary, #999);
+  color: var(--color-text-tertiary);
   font-size: 16px;
 }
 
@@ -417,11 +417,11 @@ onUnmounted(() => {
 }
 
 .search-input::placeholder {
-  color: var(--color-text-quaternary, #bbb);
+  color: var(--color-text-quaternary);
 }
 
 .search-clear {
-  color: var(--color-text-tertiary, #999);
+  color: var(--color-text-tertiary);
 }
 
 .search-section {
@@ -437,7 +437,7 @@ onUnmounted(() => {
 
 .search-section-title {
   font-size: 12px;
-  color: var(--color-text-tertiary, #999);
+  color: var(--color-text-tertiary);
   text-transform: uppercase;
   letter-spacing: 0.5px;
 }
@@ -453,7 +453,7 @@ onUnmounted(() => {
 
 .search-result-item:hover,
 .search-result-item.active {
-  background: var(--color-primary-bg, #e6f7ff);
+  background: var(--color-primary-bg);
 }
 
 .result-item-icon {
@@ -464,7 +464,7 @@ onUnmounted(() => {
   justify-content: center;
   border-radius: 6px;
   background: var(--color-bg-container-secondary, #fafafa);
-  color: var(--color-primary, var(--brand-500, #2f6bff));
+  color: var(--color-primary, var(--brand-500));
   font-size: 14px;
   flex-shrink: 0;
 }
@@ -489,7 +489,7 @@ onUnmounted(() => {
 
 .result-item-desc {
   font-size: 12px;
-  color: var(--color-text-tertiary, #999);
+  color: var(--color-text-tertiary);
   margin-top: 2px;
 }
 
@@ -503,14 +503,14 @@ onUnmounted(() => {
 .result-item-time,
 .result-item-type {
   font-size: 11px;
-  color: var(--color-text-quaternary, #bbb);
+  color: var(--color-text-quaternary);
   white-space: nowrap;
 }
 
 .search-empty {
   text-align: center;
   padding: 32px 16px;
-  color: var(--color-text-tertiary, #999);
+  color: var(--color-text-tertiary);
 }
 
 .search-empty-icon {
@@ -527,26 +527,26 @@ onUnmounted(() => {
 .search-empty-hint {
   padding: 8px 16px 12px;
   font-size: 13px;
-  color: var(--color-text-tertiary, #999);
+  color: var(--color-text-tertiary);
 }
 
 .search-footer {
   display: flex;
   gap: 16px;
   padding: 8px 16px;
-  border-top: 1px solid var(--color-border-secondary, var(--border-subtle, #eef2f7));
+  border-top: 1px solid var(--color-border-secondary, var(--border-subtle));
   font-size: 11px;
-  color: var(--color-text-quaternary, #bbb);
+  color: var(--color-text-quaternary);
 }
 
 .search-footer kbd {
-  border: 1px solid var(--color-border-base, var(--border-default, #e2e8f0));
+  border: 1px solid var(--color-border-base, var(--border-default));
   border-radius: 3px;
   padding: 0 5px;
   font-size: 10px;
   line-height: 18px;
   font-family: inherit;
-  background: var(--color-bg-container, #fff);
+  background: var(--color-bg-container);
   margin: 0 2px;
 }
 </style>

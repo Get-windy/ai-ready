@@ -86,12 +86,12 @@
           <!-- 第二行：逐级展开/折叠 + 页面操作区（避免 220px 内挤成一团） -->
           <div class="category-header-actions">
             <a-tooltip title="展开下一级">
-              <a-button type="link" size="small" @click="expandOneLevel">
+              <a-button aria-label="展开" type="link" size="small" @click="expandOneLevel">
                 <ExpandAltOutlined />
               </a-button>
             </a-tooltip>
             <a-tooltip title="折叠一级">
-              <a-button type="link" size="small" @click="collapseOneLevel">
+              <a-button aria-label="收起" type="link" size="small" @click="collapseOneLevel">
                 <ShrinkOutlined />
               </a-button>
             </a-tooltip>
@@ -102,7 +102,7 @@
               v-if="categoryDraggable"
               :title="dragMode ? '退出拖拽编辑' : '开启拖拽：拖动分类可改变层级与排序'"
             >
-              <a-button
+              <a-button aria-label="拖动"
                 type="link"
                 size="small"
                 :style="dragMode ? 'color: var(--brand-500)' : ''"
@@ -111,7 +111,7 @@
                 <DragOutlined />
               </a-button>
             </a-tooltip>
-            <a-button
+            <a-button aria-label="新增"
               v-if="categoryEditable"
               type="link"
               size="small"
@@ -120,7 +120,7 @@
             >
               <PlusOutlined />
             </a-button>
-            <a-button
+            <a-button aria-label="收起菜单"
               class="header-collapse-btn"
               type="link"
               size="small"
@@ -223,7 +223,7 @@
         v-else-if="categoryCollapsed && showCategoryPanel"
         class="category-collapse-bar"
       >
-        <a-button
+        <a-button aria-label="展开菜单"
           type="text"
           class="collapse-toggle-btn"
           title="展开分类树"
@@ -693,7 +693,7 @@ function getSearchProps(field: SearchField) {
   flex-direction: column;
   height: 100%;
   min-height: 0;
-  background: var(--surface-page, #eef2f7);
+  background: var(--surface-page);
   overflow: hidden;
 }
 
@@ -731,8 +731,8 @@ function getSearchProps(field: SearchField) {
   background: rgba(255, 255, 255, 0.08);
 }
 .tab-item.active {
-  color: var(--text-1, #0f172a);
-  background: var(--surface, #fff);
+  color: var(--text-1);
+  background: var(--surface);
   font-weight: 500;
   border-color: #fff;
   padding-bottom: 8px;
@@ -758,8 +758,8 @@ function getSearchProps(field: SearchField) {
   align-items: center;
   padding: 8px 16px;
   height: 40px;
-  background: var(--surface, #fff);
-  border-bottom: 1px solid var(--border-subtle, #eef2f7);
+  background: var(--surface);
+  border-bottom: 1px solid var(--border-subtle);
   flex-shrink: 0;
   position: relative;
   z-index: 2;
@@ -774,8 +774,8 @@ function getSearchProps(field: SearchField) {
 /* ── 搜索栏 ── */
 .search-section {
   padding: 10px 16px;
-  background: var(--surface, #fff);
-  border-bottom: 1px solid var(--border-subtle, #eef2f7);
+  background: var(--surface);
+  border-bottom: 1px solid var(--border-subtle);
   flex-shrink: 0;
   position: relative;
   z-index: 2;
@@ -796,7 +796,7 @@ function getSearchProps(field: SearchField) {
 }
 .search-label {
   font-size: 13px;
-  color: var(--text-2, #475569);
+  color: var(--text-2);
   white-space: nowrap;
 }
 .btn-search {
@@ -815,8 +815,8 @@ function getSearchProps(field: SearchField) {
 .category-panel {
   width: 220px;
   min-width: 180px;
-  background: var(--surface, #fff);
-  border-right: 1px solid var(--border-subtle, #eef2f7);
+  background: var(--surface);
+  border-right: 1px solid var(--border-subtle);
   display: flex;
   flex-direction: column;
   overflow: hidden;
@@ -828,9 +828,9 @@ function getSearchProps(field: SearchField) {
   flex-direction: column;
   gap: 2px;
   padding: 6px 8px 4px;
-  border-bottom: 1px solid var(--border-subtle, #eef2f7);
+  border-bottom: 1px solid var(--border-subtle);
   flex-shrink: 0;
-  background: var(--surface-sunken, #f5f7fb);
+  background: var(--surface-sunken);
 }
 /* 第一行：标题 + 收起；标题超长省略，不再挤压按钮 */
 .category-header-top {
@@ -845,7 +845,7 @@ function getSearchProps(field: SearchField) {
   min-width: 0;
   font-weight: 600;
   font-size: 14px;
-  color: var(--text-1, #0f172a);
+  color: var(--text-1);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -875,7 +875,7 @@ function getSearchProps(field: SearchField) {
 
 .cat-count {
   font-size: 12px;
-  color: var(--text-3, #64748b);
+  color: var(--text-3);
   margin-left: 4px;
 }
 
@@ -896,31 +896,31 @@ function getSearchProps(field: SearchField) {
 }
 .category-empty-text {
   font-size: 13px;
-  color: var(--text-3, #64748b);
+  color: var(--text-3);
   margin: 0 0 8px 0;
 }
 
 /* 分类面板底部路径 */
 .category-breadcrumb {
   padding: 8px 12px;
-  border-top: 1px solid var(--border-subtle, #eef2f7);
-  background: var(--surface-sunken, #f5f7fb);
+  border-top: 1px solid var(--border-subtle);
+  background: var(--surface-sunken);
   flex-shrink: 0;
   font-size: 12px;
-  color: #888;
+  color: var(--text-3);
 }
 .breadcrumb-text {
-  color: #888;
+  color: var(--text-3);
 }
 .breadcrumb-path {
-  color: var(--brand-500, #2f6bff);
+  color: var(--brand-500);
 }
 
 /* ── 分类折叠状态：窄条拉手 ── */
 .category-collapse-bar {
   width: 28px;
-  background: var(--surface, #fff);
-  border-right: 1px solid var(--border-subtle, #eef2f7);
+  background: var(--surface);
+  border-right: 1px solid var(--border-subtle);
   display: flex;
   align-items: flex-start;
   justify-content: center;
@@ -930,17 +930,17 @@ function getSearchProps(field: SearchField) {
 .collapse-toggle-btn {
   padding: 2px 4px;
   font-size: 14px;
-  color: var(--text-3, #64748b);
+  color: var(--text-3);
 }
 .collapse-toggle-btn:hover {
-  color: var(--brand-500, #2f6bff);
+  color: var(--brand-500);
 }
 
 /* ─ 右侧表格面板（直通页面底部） ─ */
 .table-panel {
   flex: 1;
   min-width: 0;
-  background: var(--surface, #fff);
+  background: var(--surface);
   display: flex;
   flex-direction: column;
   overflow: hidden;
@@ -965,8 +965,8 @@ function getSearchProps(field: SearchField) {
   justify-content: center;
   align-items: center;
   padding: 8px 16px;
-  background: var(--surface-sunken, #f5f7fb);
-  border-top: 1px solid var(--border-subtle, #eef2f7);
+  background: var(--surface-sunken);
+  border-top: 1px solid var(--border-subtle);
   flex-shrink: 0;
   gap: 24px;
 }
@@ -986,7 +986,7 @@ function getSearchProps(field: SearchField) {
 .total-text,
 .page-size-label {
   font-size: 13px;
-  color: var(--text-2, #475569);
+  color: var(--text-2);
 }
 
 /* ── a-tree 选中节点高亮（橙色） ── */
@@ -1019,7 +1019,7 @@ function getSearchProps(field: SearchField) {
   top: -1px;
   bottom: -1px;
   right: 13px;
-  border-left: 1px solid var(--border-subtle, #eef2f7);
+  border-left: 1px solid var(--border-subtle);
 }
 /* 根节点整行浅色底 + 加粗，与一级、二级拉开第一层区分 */
 :deep(.ant-tree-treenode:first-child) > .ant-tree-node-content-wrapper {
@@ -1050,7 +1050,7 @@ function getSearchProps(field: SearchField) {
   left: 0;
   right: 0;
   height: 2px;
-  background: var(--brand-500, #2f6bff);
+  background: var(--brand-500);
   border-radius: 2px;
   pointer-events: none;
   z-index: 2;
@@ -1062,8 +1062,8 @@ function getSearchProps(field: SearchField) {
   bottom: -1px;
 }
 :deep(.ant-tree-treenode.drag-over) > .ant-tree-node-content-wrapper {
-  background: var(--brand-50, #eef3ff);
-  box-shadow: inset 0 0 0 1px var(--brand-500, #2f6bff);
+  background: var(--brand-50);
+  box-shadow: inset 0 0 0 1px var(--brand-500);
   border-radius: 3px;
 }
 /* 逻辑根（第一行）上方没有合法放置位置：隐藏上插入线，改为「放入下一级」高亮 */
@@ -1071,8 +1071,8 @@ function getSearchProps(field: SearchField) {
   display: none;
 }
 :deep(.ant-tree-treenode:first-child.drag-over-gap-top) > .ant-tree-node-content-wrapper {
-  background: var(--brand-50, #eef3ff);
-  box-shadow: inset 0 0 0 1px var(--brand-500, #2f6bff);
+  background: var(--brand-50);
+  box-shadow: inset 0 0 0 1px var(--brand-500);
   border-radius: 3px;
 }
 .drag-mode-hint {
@@ -1085,14 +1085,14 @@ function getSearchProps(field: SearchField) {
   line-height: 18px;
   color: #fff;
   text-align: center;
-  background: var(--brand-500, #2f6bff);
+  background: var(--brand-500);
   border-radius: 4px;
 }
 /* 根分类 */
 .tree-node-lv0 {
   font-weight: 600;
   font-size: 14px;
-  color: var(--text-1, #0f172a);
+  color: var(--text-1);
   background: #fff8e6;
   border-radius: 4px;
   padding: 0 4px;
@@ -1101,7 +1101,7 @@ function getSearchProps(field: SearchField) {
 .tree-node-lv1 {
   font-weight: 600;
   font-size: 14px;
-  color: var(--text-1, #0f172a);
+  color: var(--text-1);
 }
 /* 二级及更深：常规、略小、次要色 */
 .tree-node-lv2,
@@ -1110,10 +1110,10 @@ function getSearchProps(field: SearchField) {
 .tree-node-lv5 {
   font-weight: 400;
   font-size: 13px;
-  color: var(--text-2, #475569);
+  color: var(--text-2);
 }
 :deep(.ant-tree-node-content-wrapper:hover) {
-  background: var(--surface-sunken, #f5f7fb);
+  background: var(--surface-sunken);
 }
 
 /* ── 紧凑尺寸 ── */

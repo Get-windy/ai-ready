@@ -2,6 +2,21 @@
  * Electron API 类型声明
  * 由 preload/index.ts 通过 contextBridge 暴露
  */
+
+/**
+ * Vite 侧资源模块声明：本项目未安装 vite/client 类型包，
+ * 引入 .css（如 @ai-ready/styles/tokens.css）时 TypeScript 需要显式声明。
+ */
+declare module '*.css' {
+  const content: string
+  export default content
+}
+
+declare module '*.scss' {
+  const content: string
+  export default content
+}
+
 interface ElectronAPI {
   printers: {
     getPrinters: () => Promise<any[]>

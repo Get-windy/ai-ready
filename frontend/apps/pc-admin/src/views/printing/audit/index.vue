@@ -219,7 +219,7 @@ onMounted(fetchData)
   margin: 0;
   font-size: 18px;
   font-weight: 600;
-  color: var(--text-1, #0f172a);
+  color: var(--text-1);
 }
 
 .audit-page-header-right {
@@ -230,7 +230,7 @@ onMounted(fetchData)
 
 .update-time {
   font-size: 12px;
-  color: var(--text-3, #64748b);
+  color: var(--text-3);
 }
 
 .audit-page-body {

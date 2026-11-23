@@ -43,7 +43,7 @@ const goBack = () => {
   justify-content: center;
   align-items: center;
   min-height: 100vh;
-  background-color: var(--surface-sunken, #f5f7fb);
+  background-color: var(--surface-sunken);
 }
 
 /* ── 快捷键提示 ──────────────────────── */
@@ -52,7 +52,7 @@ const goBack = () => {
   align-items: center;
   gap: 4px;
   font-size: 12px;
-  color: var(--text-3, #64748b);
+  color: var(--text-3);
   user-select: none;
 }
 .shortcut-hint {
@@ -61,7 +61,7 @@ const goBack = () => {
   gap: 2px;
   padding: 1px 4px;
   border-radius: 3px;
-  background: var(--surface-sunken, #f5f7fb);
+  background: var(--surface-sunken);
 }
 .shortcut-hint kbd {
   display: inline-flex;
@@ -72,9 +72,9 @@ const goBack = () => {
   padding: 0 3px;
   font-family: 'SFMono-Regular', Consolas, 'Liberation Mono', Menlo, monospace;
   font-size: 11px;
-  color: #606266;
-  background: var(--surface, #fff);
-  border: 1px solid #d0d5dd;
+  color: var(--text-2);
+  background: var(--surface);
+  border: 1px solid var(--border-default);
   border-radius: 3px;
   box-shadow: 0 1px 0 #d0d5dd;
   line-height: 18px;

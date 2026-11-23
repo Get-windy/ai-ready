@@ -171,7 +171,7 @@
               description="暂无通知消息"
             >
               <template #image>
-                <BellOutlined style="font-size: 48px; color: #d9d9d9" />
+                <BellOutlined style="font-size: 48px; color: var(--text-4)" />
               </template>
             </a-empty>
           </template>
@@ -225,7 +225,7 @@
                 v-if="record.readStatus === 0"
                 title="标记已读"
               >
-                <a-button
+                <a-button aria-label="确认"
                   type="link"
                   size="small"
                   @click="handleMarkRead(record)"
@@ -236,7 +236,7 @@
                 </a-button>
               </a-tooltip>
               <a-dropdown trigger="click">
-                <a-button
+                <a-button aria-label="更多"
                   type="link"
                   size="small"
                   class="action-more-btn"
@@ -610,7 +610,7 @@ defineExpose({ handleQuery: fetchData })
 .notification-page-header-title {
   font-size: 18px;
   font-weight: 600;
-  color: var(--text-1, #0f172a);
+  color: var(--text-1);
   margin: 0;
 }
 .notification-page-header-right {
@@ -620,17 +620,17 @@ defineExpose({ handleQuery: fetchData })
 }
 .update-time {
   font-size: 12px;
-  color: var(--text-3, #64748b);
+  color: var(--text-3);
 }
 .auto-refresh-badge {
   display: inline-flex;
   align-items: center;
   gap: 4px;
   font-size: 12px;
-  color: var(--text-3, #64748b);
+  color: var(--text-3);
   padding: 2px 8px;
   border-radius: 4px;
-  background: var(--surface-sunken, #f5f7fb);
+  background: var(--surface-sunken);
   user-select: none;
 }
 
@@ -677,12 +677,12 @@ defineExpose({ handleQuery: fetchData })
   font-size: 20px;
   font-weight: 600;
   font-family: 'SFMono-Regular', Consolas, 'Liberation Mono', Menlo, monospace;
-  color: var(--text-1, #0f172a);
+  color: var(--text-1);
 }
 
 .stat-card-label {
   font-size: 12px;
-  color: var(--text-2, #475569);
+  color: var(--text-2);
   margin-top: 4px;
 }
 
@@ -698,17 +698,17 @@ defineExpose({ handleQuery: fetchData })
 }
 
 .notification-title:hover {
-  color: var(--brand-500, #2f6bff);
+  color: var(--brand-500);
 }
 
 .summary-text {
-  color: var(--text-3, #64748b);
+  color: var(--text-3);
   font-size: 13px;
 }
 
 .notification-content {
   padding: 16px;
-  background: var(--surface-sunken, #f5f7fb);
+  background: var(--surface-sunken);
   border-radius: 4px;
   font-size: 14px;
   line-height: 1.8;
@@ -731,7 +731,7 @@ defineExpose({ handleQuery: fetchData })
   align-items: center;
   gap: 4px;
   font-size: 12px;
-  color: var(--text-3, #64748b);
+  color: var(--text-3);
   user-select: none;
 }
 .shortcut-hint {
@@ -740,7 +740,7 @@ defineExpose({ handleQuery: fetchData })
   gap: 2px;
   padding: 1px 4px;
   border-radius: 3px;
-  background: var(--surface-sunken, #f5f7fb);
+  background: var(--surface-sunken);
 }
 .shortcut-hint kbd {
   display: inline-flex;
@@ -751,9 +751,9 @@ defineExpose({ handleQuery: fetchData })
   padding: 0 3px;
   font-family: 'SFMono-Regular', Consolas, 'Liberation Mono', Menlo, monospace;
   font-size: 11px;
-  color: #606266;
-  background: var(--surface, #fff);
-  border: 1px solid #d0d5dd;
+  color: var(--text-2);
+  background: var(--surface);
+  border: 1px solid var(--border-default);
   border-radius: 3px;
   box-shadow: 0 1px 0 #d0d5dd;
   line-height: 18px;
@@ -777,7 +777,7 @@ defineExpose({ handleQuery: fetchData })
 
 /* ── vxe-table 表头边框 ──────────────────────── */
 :deep(.vxe-table--header-border) {
-  border-bottom: 2px solid var(--border-subtle, #eef2f7) !important;
+  border-bottom: 2px solid var(--border-subtle) !important;
 }
 
 /* ── 空状态容器 ──────────────────────── */

@@ -513,7 +513,7 @@
         :loading="cloudLoading"
         size="small"
         row-key="id"
-        :scroll="{ y: 360 }"
+        :scroll="{ x: 'max-content', y: 360 }"
       />
       <div style="margin-top: 8px; color:#888; font-size:12px;">
         共 {{ cloudTotal }} 条云商品；同名商品导入时自动跳过。
@@ -1581,18 +1581,18 @@ onUnmounted(() => {
 
 <style scoped>
 .btn-add {
-  background: #ff6b35 !important;
+  background: var(--accent-orange) !important;
   border-color: #ff6b35 !important;
 }
 .btn-add:hover {
-  background: #e55a2b !important;
+  background: var(--accent-orange-600) !important;
   border-color: #e55a2b !important;
 }
 .no-image {
-  color: var(--text-4, #94a3b8);
+  color: var(--text-4);
 }
 .cell-link {
-  color: var(--brand-500, #2f6bff);
+  color: var(--brand-500);
   cursor: pointer;
 }
 .cell-link:hover {
@@ -1633,7 +1633,7 @@ onUnmounted(() => {
 }
 .search-label {
   font-size: 13px;
-  color: var(--text-2, #475569);
+  color: var(--text-2);
   white-space: nowrap;
 }
 .btn-search {

@@ -52,6 +52,7 @@
           <a-tooltip title="刷新 (F5)">
             <a-button
               size="small"
+              aria-label="刷新列表"
               @click="debounceClick('refresh', () => emit('refresh'))"
             >
               <template #icon>
@@ -65,6 +66,7 @@
           >
             <a-button
               size="small"
+              aria-label="导出数据"
               @click="debounceClick('export', () => emit('export'))"
             >
               <template #icon>
@@ -485,7 +487,7 @@ onMounted(() => {
   display: flex;
   flex-direction: column;
   height: 100%;
-  background: var(--surface, #fff);
+  background: var(--surface);
 }
 
 /* ── 工具栏 ── */
@@ -494,7 +496,7 @@ onMounted(() => {
   justify-content: space-between;
   align-items: center;
   padding: 12px 16px;
-  border-bottom: 1px solid var(--border-subtle, #eef2f7);
+  border-bottom: 1px solid var(--border-subtle);
 }
 
 .toolbar-left,
@@ -507,8 +509,8 @@ onMounted(() => {
 /* ── 筛选面板 ── */
 .filter-panel {
   padding: 16px;
-  background: var(--surface-sunken, #f5f7fb);
-  border-bottom: 1px solid var(--border-subtle, #eef2f7);
+  background: var(--surface-sunken);
+  border-bottom: 1px solid var(--border-subtle);
 }
 
 .filter-actions {
@@ -521,13 +523,13 @@ onMounted(() => {
 /* ── 批量操作栏 ── */
 .batch-bar {
   padding: 8px 16px;
-  background: var(--brand-50, #eef3ff);
+  background: var(--brand-50);
   border-bottom: 1px solid #91d5ff;
 }
 
 .batch-info {
   font-size: 13px;
-  color: var(--brand-500, #2f6bff);
+  color: var(--brand-500);
   font-weight: 500;
 }
 
@@ -535,8 +537,8 @@ onMounted(() => {
 /* 与「商城订单」等页统一走 StandardPagination 经典分页栏；
    分页栏自带边框与内边距，这里只保留让位与底色，避免出现双层边框。 */
 .table-pagination {
-  border-top: 1px solid var(--border-subtle, #eef2f7);
-  background: var(--surface-sunken, #f5f7fb);
+  border-top: 1px solid var(--border-subtle);
+  background: var(--surface-sunken);
   flex-shrink: 0;
 }
 .table-pagination :deep(.standard-pagination) {

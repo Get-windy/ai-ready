@@ -7,7 +7,7 @@
  */
 import { ref, computed, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
-import { NavBar, Tabs, Tab, Card, Button, Tag, Empty, showLoadingToast, closeToast, showToast, Dialog } from 'vant'
+import { NavBar, Tabs, Tab, Card, Button, Tag, Empty, Skeleton, showLoadingToast, closeToast, showToast, Dialog } from 'vant'
 import { dmsApi, fetchMyTasks, taskStatusOf, type DmsTaskRow } from '@/api/dms'
 
 const router = useRouter()
@@ -89,6 +89,13 @@ const handleSign = (task: DmsTaskRow) => router.push(`/delivery/${task.id}/sign`
     <Tabs v-model:active="activeTab" sticky>
       <Tab name="pending" title="待接单">
         <div class="order-list">
+          <!-- 首屏骨架：首次拉取期间避免整屏空白 -->
+          <div v-if="loading && pendingTasks.length === 0" class="order-skeleton" aria-busy="true">
+            <Card v-for="i in 3" :key="i" class="order-card">
+              <Skeleton title :row="3" />
+            </Card>
+          </div>
+
           <div v-if="pendingTasks.length === 0 && !loading" class="empty-container">
             <Empty description="暂无待接订单" />
           </div>
@@ -245,13 +252,18 @@ const handleSign = (task: DmsTaskRow) => router.push(`/delivery/${task.id}/sign`
 <style lang="scss" scoped>
 .order-page {
   min-height: 100vh;
-  background: var(--surface-sunken, #f5f7fb);
+  min-height: 100dvh;
+  background: var(--surface-sunken);
   padding-bottom: 60px;
 }
 
 .empty-container {
   padding: 60px 20px;
   text-align: center;
+}
+
+.order-skeleton {
+  padding: 4px 0;
 }
 
 .order-list {
@@ -279,11 +291,11 @@ const handleSign = (task: DmsTaskRow) => router.push(`/delivery/${task.id}/sign`
 
       .label {
         width: 60px;
-        color: var(--text-3, #64748b);
+        color: var(--text-3);
       }
 
       .value {
-        color: var(--text-1, #0f172a);
+        color: var(--text-1);
 
         &.address {
           flex: 1;
@@ -291,7 +303,7 @@ const handleSign = (task: DmsTaskRow) => router.push(`/delivery/${task.id}/sign`
         }
 
         &.amount {
-          color: var(--danger-500, #e5484d);
+          color: var(--danger-500);
           font-weight: 600;
         }
       }

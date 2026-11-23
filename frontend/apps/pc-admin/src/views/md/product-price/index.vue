@@ -1748,7 +1748,7 @@ onUnmounted(() => {
 }
 .search-label {
   font-size: 13px;
-  color: var(--text-2, #475569);
+  color: var(--text-2);
   white-space: nowrap;
 }
 .btn-search {
@@ -1756,11 +1756,11 @@ onUnmounted(() => {
 }
 /* 资料模块统一橙色新增按钮 */
 .btn-add {
-  background: #ff6b35 !important;
+  background: var(--accent-orange) !important;
   border-color: #ff6b35 !important;
 }
 .btn-add:hover {
-  background: #e55a2b !important;
+  background: var(--accent-orange-600) !important;
   border-color: #e55a2b !important;
 }
 .table-holder {
@@ -1770,7 +1770,7 @@ onUnmounted(() => {
   min-height: 0;
 }
 .text-muted {
-  color: var(--text-4, #94a3b8);
+  color: var(--text-4);
 }
 .batch-item {
   display: flex;
@@ -1784,11 +1784,11 @@ onUnmounted(() => {
   gap: 6px;
 }
 .rule-eq {
-  color: var(--text-2, #475569);
+  color: var(--text-2);
 }
 .rule-preview {
   font-size: 13px;
-  color: #888;
+  color: var(--text-3);
 }
 :deep(.ant-input-sm),
 :deep(.ant-input-number-sm),

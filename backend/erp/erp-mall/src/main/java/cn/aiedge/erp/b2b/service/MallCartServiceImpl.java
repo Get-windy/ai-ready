@@ -270,6 +270,70 @@ public class MallCartServiceImpl implements MallCartService {
         return mallCartMapper.deleteBatchIds(validIds);
     }
 
+    /**
+     * 管理端单条删除：**不做买家归属校验**（员工账号不是买家身份，{@code customer_id} 永远匹配不上）。
+     *
+     * <p>隔离口径改为「租户内」：行必须属于当前租户，跨租户直接 403，不静默跳过，
+     * 避免管理端把别的租户的数据当成"不存在"。</p>
+     */
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public void removeFromCartForAdmin(Long id) {
+        log.info("【管理端】删除购物车项: id={}", id);
+        if (id == null) {
+            throw BusinessException.badRequest("购物车项ID不能为空");
+        }
+        MallCart cart = mallCartMapper.selectById(id);
+        if (cart == null) {
+            throw BusinessException.notFound("购物车项不存在: " + id);
+        }
+        if (!getTenantId().equals(cart.getTenantId())) {
+            throw BusinessException.forbidden("无权删除其它租户的购物车项");
+        }
+        // @TableLogic 下必须走 deleteById（否则"删了还在"）
+        mallCartMapper.deleteById(id);
+    }
+
+    /**
+     * 管理端批量删除：过滤 null/去重 → 整批查回 → **只保留当前租户**的行 → 逻辑删除。
+     *
+     * <p>与 {@link #removeBatch(List)} 的「全有或全无」不同：管理端是按租户清理任意会员的记录，
+     * 不存在的 id / 其它租户的行直接跳过，返回实际删除条数（与调用方传的条数可能不等）。</p>
+     */
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public int removeBatchForAdmin(List<Long> ids) {
+        if (ids == null || ids.isEmpty()) {
+            return 0;
+        }
+        List<Long> validIds = ids.stream()
+                .filter(java.util.Objects::nonNull)
+                .distinct()
+                .collect(Collectors.toList());
+        if (validIds.isEmpty()) {
+            return 0;
+        }
+        log.info("【管理端】批量删除购物车项: ids={}", validIds);
+
+        Long tenantId = getTenantId();
+        List<MallCart> rows = mallCartMapper.selectBatchIds(validIds);
+        if (rows == null || rows.isEmpty()) {
+            return 0;
+        }
+        // 只保留当前租户的行：既不误删其它租户，也不因越权 id 整批失败
+        List<Long> deletableIds = rows.stream()
+                .filter(row -> tenantId.equals(row.getTenantId()))
+                .map(MallCart::getId)
+                .filter(java.util.Objects::nonNull)
+                .distinct()
+                .collect(Collectors.toList());
+        if (deletableIds.isEmpty()) {
+            return 0;
+        }
+        // deleteBatchIds 走 @TableLogic 逻辑删除
+        return mallCartMapper.deleteBatchIds(deletableIds);
+    }
+
     @Override
     @Transactional(rollbackFor = Exception.class)
     public void clearCart() {

@@ -153,7 +153,10 @@ const qty = (v: any) => (v == null || v === '' ? '0' : String(Number(v)))
       </button>
       
       <div class="tips">
-        <p>💡 提示：系统将根据订单优先级、距离和时间自动规划最优配送路线</p>
+        <p>
+          <van-icon name="info-o" class="tips-icon" aria-hidden="true" />
+          <span>提示：系统将根据订单优先级、距离和时间自动规划最优配送路线</span>
+        </p>
       </div>
     </div>
     
@@ -189,7 +192,7 @@ const qty = (v: any) => (v == null || v === '' ? '0' : String(Number(v)))
 
             <div class="address-info">
               <svg viewBox="0 0 24 24" width="14" height="14">
-                <path fill="#969799" d="M12 2C8.13 2 5 5.13 5 9c0 5.25 7 13 7 13s7-7.75 7-13c0-3.87-3.13-7-7-7z"/>
+                <path fill="var(--text-4)" d="M12 2C8.13 2 5 5.13 5 9c0 5.25 7 13 7 13s7-7.75 7-13c0-3.87-3.13-7-7-7z"/>
               </svg>
               <span>{{ point.task.customerAddress || '-' }}</span>
             </div>
@@ -256,8 +259,9 @@ const qty = (v: any) => (v == null || v === '' ? '0' : String(Number(v)))
 <style lang="scss" scoped>
 .route-page {
   padding: 16px;
-  background: var(--surface-sunken, #f5f7fb);
+  background: var(--surface-sunken);
   min-height: 100vh;
+  min-height: 100dvh;
 }
 
 .page-header {
@@ -269,24 +273,28 @@ const qty = (v: any) => (v == null || v === '' ? '0' : String(Number(v)))
   h1 {
     font-size: 18px;
     font-weight: 600;
-    color: var(--text-1, #0f172a);
+    color: var(--text-1);
   }
   
   .refresh-btn {
     display: flex;
     align-items: center;
     gap: 4px;
-    padding: 8px 12px;
-    background: var(--surface, #fff);
-    border: 1px solid #dcdfe6;
-    border-radius: 4px;
+    /* 触控目标 ≥44×44px */
+    min-height: 44px;
+    min-width: 44px;
+    padding: 8px 14px;
+    background: var(--surface);
+    border: 1px solid var(--border-default);
+    border-radius: 8px;
+    color: var(--text-1);
     cursor: pointer;
-    font-size: 12px;
+    font-size: 13px;
   }
 }
 
 .location-info {
-  background: var(--surface, #fff);
+  background: var(--surface);
   padding: 12px 16px;
   border-radius: 8px;
   margin-bottom: 16px;
@@ -296,16 +304,16 @@ const qty = (v: any) => (v == null || v === '' ? '0' : String(Number(v)))
     align-items: center;
     gap: 8px;
     font-size: 12px;
-    color: var(--text-2, #475569);
+    color: var(--text-2);
     margin-bottom: 8px;
   }
   
   .order-count {
     font-size: 14px;
-    color: var(--text-1, #0f172a);
+    color: var(--text-1);
     
     strong {
-      color: var(--brand-500, #2f6bff);
+      color: var(--brand-500);
       font-size: 18px;
     }
   }
@@ -320,7 +328,7 @@ const qty = (v: any) => (v == null || v === '' ? '0' : String(Number(v)))
     align-items: center;
     gap: 8px;
     padding: 16px 32px;
-    background: var(--brand-500, #2f6bff);
+    background: var(--brand-500);
     color: #fff;
     border: none;
     border-radius: 8px;
@@ -328,7 +336,7 @@ const qty = (v: any) => (v == null || v === '' ? '0' : String(Number(v)))
     cursor: pointer;
     
     &:disabled {
-      background: #969799;
+      background: var(--text-4);
       cursor: not-allowed;
     }
     
@@ -344,8 +352,22 @@ const qty = (v: any) => (v == null || v === '' ? '0' : String(Number(v)))
   
   .tips {
     margin-top: 16px;
-    color: var(--text-3, #64748b);
-    font-size: 12px;
+    color: var(--text-3);
+    font-size: 13px;
+
+    p {
+      display: flex;
+      align-items: flex-start;
+      gap: 6px;
+      line-height: 1.5;
+    }
+
+    .tips-icon {
+      flex: none;
+      margin-top: 1px;
+      font-size: 15px;
+      color: var(--brand-500);
+    }
   }
 }
 
@@ -357,20 +379,20 @@ const qty = (v: any) => (v == null || v === '' ? '0' : String(Number(v)))
     
     .summary-item {
       flex: 1;
-      background: var(--surface, #fff);
+      background: var(--surface);
       padding: 12px;
       border-radius: 8px;
       text-align: center;
       
       .label {
         font-size: 12px;
-        color: var(--text-3, #64748b);
+        color: var(--text-3);
       }
       
       .value {
         font-size: 16px;
         font-weight: 600;
-        color: var(--brand-500, #2f6bff);
+        color: var(--brand-500);
         margin-top: 4px;
       }
     }
@@ -378,7 +400,7 @@ const qty = (v: any) => (v == null || v === '' ? '0' : String(Number(v)))
   
   .route-list {
     .route-point {
-      background: var(--surface, #fff);
+      background: var(--surface);
       border-radius: 8px;
       margin-bottom: 12px;
       overflow: hidden;
@@ -388,12 +410,12 @@ const qty = (v: any) => (v == null || v === '' ? '0' : String(Number(v)))
         align-items: center;
         gap: 8px;
         padding: 12px 16px;
-        background: var(--surface-sunken, #f5f7fb);
+        background: var(--surface-sunken);
         
         .sequence {
           width: 24px;
           height: 24px;
-          background: var(--brand-500, #2f6bff);
+          background: var(--brand-500);
           color: #fff;
           border-radius: 50%;
           display: flex;
@@ -406,12 +428,12 @@ const qty = (v: any) => (v == null || v === '' ? '0' : String(Number(v)))
         .order-no {
           font-size: 14px;
           font-weight: 600;
-          color: var(--text-1, #0f172a);
+          color: var(--text-1);
         }
         
         .priority {
           padding: 2px 8px;
-          background: var(--warning-500, #f59e0b);
+          background: var(--warning-500);
           color: #fff;
           font-size: 10px;
           border-radius: 4px;
@@ -427,12 +449,12 @@ const qty = (v: any) => (v == null || v === '' ? '0' : String(Number(v)))
           .name {
             font-size: 14px;
             font-weight: 600;
-            color: var(--text-1, #0f172a);
+            color: var(--text-1);
           }
           
           .phone {
             font-size: 12px;
-            color: var(--text-3, #64748b);
+            color: var(--text-3);
             margin-left: 8px;
           }
         }
@@ -442,13 +464,13 @@ const qty = (v: any) => (v == null || v === '' ? '0' : String(Number(v)))
           align-items: center;
           gap: 4px;
           font-size: 12px;
-          color: var(--text-2, #475569);
+          color: var(--text-2);
           margin-bottom: 8px;
         }
         
         .items-info {
           font-size: 12px;
-          color: var(--text-3, #64748b);
+          color: var(--text-3);
           margin-bottom: 8px;
         }
         
@@ -456,7 +478,7 @@ const qty = (v: any) => (v == null || v === '' ? '0' : String(Number(v)))
           display: flex;
           gap: 16px;
           font-size: 12px;
-          color: var(--brand-500, #2f6bff);
+          color: var(--brand-500);
         }
       }
       
@@ -464,7 +486,7 @@ const qty = (v: any) => (v == null || v === '' ? '0' : String(Number(v)))
         display: flex;
         gap: 8px;
         padding: 12px 16px;
-        border-top: 1px solid var(--border-subtle, #eef2f7);
+        border-top: 1px solid var(--border-subtle);
         
         .nav-btn, .sign-btn {
           flex: 1;
@@ -472,20 +494,21 @@ const qty = (v: any) => (v == null || v === '' ? '0' : String(Number(v)))
           align-items: center;
           justify-content: center;
           gap: 4px;
+          min-height: 44px;
           padding: 10px;
           border: none;
-          border-radius: 4px;
+          border-radius: 8px;
           font-size: 14px;
           cursor: pointer;
         }
         
         .nav-btn {
-          background: var(--brand-500, #2f6bff);
+          background: var(--brand-500);
           color: #fff;
         }
         
         .sign-btn {
-          background: var(--success-500, #16a34a);
+          background: var(--success-500);
           color: #fff;
         }
       }
@@ -494,12 +517,13 @@ const qty = (v: any) => (v == null || v === '' ? '0' : String(Number(v)))
   
   .reoptimize-btn {
     width: 100%;
+    min-height: 44px;
     padding: 12px;
-    background: var(--surface-sunken, #f5f7fb);
-    border: 1px solid #dcdfe6;
-    border-radius: 4px;
+    background: var(--surface-sunken);
+    border: 1px solid var(--border-default);
+    border-radius: 8px;
     font-size: 14px;
-    color: var(--text-2, #475569);
+    color: var(--text-2);
     cursor: pointer;
     margin-top: 16px;
   }
@@ -508,12 +532,12 @@ const qty = (v: any) => (v == null || v === '' ? '0' : String(Number(v)))
 .order-list {
   h3 {
     font-size: 14px;
-    color: var(--text-3, #64748b);
+    color: var(--text-3);
     margin-bottom: 12px;
   }
   
   .order-card {
-    background: var(--surface, #fff);
+    background: var(--surface);
     border-radius: 8px;
     padding: 16px;
     margin-bottom: 12px;
@@ -526,12 +550,12 @@ const qty = (v: any) => (v == null || v === '' ? '0' : String(Number(v)))
       .order-no {
         font-size: 14px;
         font-weight: 600;
-        color: var(--text-1, #0f172a);
+        color: var(--text-1);
       }
       
       .priority-badge {
         padding: 2px 8px;
-        background: var(--warning-500, #f59e0b);
+        background: var(--warning-500);
         color: #fff;
         font-size: 10px;
         border-radius: 4px;
@@ -540,12 +564,12 @@ const qty = (v: any) => (v == null || v === '' ? '0' : String(Number(v)))
     
     .order-body {
       font-size: 12px;
-      color: var(--text-2, #475569);
+      color: var(--text-2);
       
       .customer { margin-bottom: 4px; }
-      .address { margin-bottom: 4px; color: var(--text-3, #64748b); }
+      .address { margin-bottom: 4px; color: var(--text-3); }
       .items { margin-bottom: 4px; }
-      .distance { color: var(--brand-500, #2f6bff); }
+      .distance { color: var(--brand-500); }
     }
   }
 }
@@ -560,15 +584,15 @@ const qty = (v: any) => (v == null || v === '' ? '0' : String(Number(v)))
   .spinner {
     width: 32px;
     height: 32px;
-    border: 3px solid var(--border-subtle, #eef2f7);
-    border-top-color: var(--brand-500, #2f6bff);
+    border: 3px solid var(--border-subtle);
+    border-top-color: var(--brand-500);
     border-radius: 50%;
     animation: spin 1s linear infinite;
   }
   
   p {
     margin-top: 12px;
-    color: var(--text-3, #64748b);
+    color: var(--text-3);
   }
 }
 

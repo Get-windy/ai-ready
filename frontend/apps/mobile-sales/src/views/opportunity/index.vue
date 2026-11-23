@@ -200,7 +200,8 @@ watch(
 <style scoped lang="scss">
 .page {
   min-height: 100vh;
-  background: var(--surface-sunken, #f5f7fb);
+  min-height: 100dvh;
+  background: var(--surface-sunken);
   padding-bottom: 20px;
 }
 
@@ -212,7 +213,7 @@ watch(
 
 .stat {
   flex: 1;
-  background: #fff;
+  background: var(--surface);
   border-radius: 12px;
   padding: 12px 10px;
   display: flex;
@@ -223,12 +224,12 @@ watch(
   .stat-value {
     font-size: 16px;
     font-weight: 600;
-    color: var(--text-1, #0f172a);
+    color: var(--text-1);
   }
 
   .stat-label {
     font-size: 12px;
-    color: var(--text-2, #475569);
+    color: var(--text-2);
   }
 }
 
@@ -240,7 +241,7 @@ watch(
 }
 
 .card {
-  background: #fff;
+  background: var(--surface);
   border-radius: 12px;
   padding: 14px;
   box-shadow: 0 2px 10px rgba(15, 23, 42, 0.04);
@@ -256,7 +257,7 @@ watch(
     flex: 1;
     font-size: 15px;
     font-weight: 600;
-    color: var(--text-1, #0f172a);
+    color: var(--text-1);
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
@@ -265,7 +266,7 @@ watch(
   .customer {
     margin: 8px 0 0;
     font-size: 13px;
-    color: var(--text-2, #475569);
+    color: var(--text-2);
   }
 
   .card-foot {
@@ -277,25 +278,25 @@ watch(
     .amount {
       font-size: 15px;
       font-weight: 600;
-      color: var(--brand-500, #2f6bff);
+      color: var(--brand-500);
     }
 
     .probability {
       font-size: 13px;
-      color: var(--text-2, #475569);
+      color: var(--text-2);
     }
   }
 
   .date {
     margin: 8px 0 0;
     font-size: 12px;
-    color: var(--text-2, #475569);
+    color: var(--text-2);
   }
 
   .status {
     margin: 6px 0 0;
     font-size: 12px;
-    color: var(--text-2, #475569);
+    color: var(--text-2);
   }
 }
 </style>

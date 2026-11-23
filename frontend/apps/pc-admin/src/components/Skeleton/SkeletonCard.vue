@@ -41,7 +41,7 @@
           <polyline
             points="0,80 60,60 120,90 180,30 240,50 300,20 360,45 400,35"
             fill="none"
-            stroke="var(--color-border-light, #e8e8e8)"
+            stroke="var(--color-border-light)"
             stroke-width="2"
           />
         </svg>
@@ -79,9 +79,9 @@ withDefaults(defineProps<Props>(), {
 <style scoped>
 .skeleton-card {
   padding: 20px 24px;
-  background: var(--color-bg-container, #fff);
+  background: var(--color-bg-container);
   border-radius: var(--border-radius-lg, 8px);
-  border: 1px solid var(--color-border-light, var(--border-subtle, #eef2f7));
+  border: 1px solid var(--color-border-light, var(--border-subtle));
   transition: box-shadow 0.3s;
 }
 
@@ -129,7 +129,7 @@ withDefaults(defineProps<Props>(), {
 .skeleton-card__chart {
   margin-top: 20px;
   padding-top: 16px;
-  border-top: 1px solid var(--color-border-light, var(--border-subtle, #eef2f7));
+  border-top: 1px solid var(--color-border-light, var(--border-subtle));
 }
 
 .skeleton-card__chart-area {
@@ -137,8 +137,8 @@ withDefaults(defineProps<Props>(), {
   margin-bottom: 12px;
   background: linear-gradient(
     180deg,
-    var(--color-bg-layout, #f5f5f5) 0%,
-    var(--color-bg-container, #fff) 100%
+    var(--color-bg-layout) 0%,
+    var(--color-bg-container) 100%
   );
   border-radius: var(--border-radius-base, 4px);
   position: relative;
@@ -161,9 +161,9 @@ withDefaults(defineProps<Props>(), {
   border-radius: var(--border-radius-base, 4px);
   background: linear-gradient(
     90deg,
-    var(--color-bg-layout, #f5f5f5) 25%,
-    var(--color-border-light, #e8e8e8) 37%,
-    var(--color-bg-layout, #f5f5f5) 63%
+    var(--color-bg-layout) 25%,
+    var(--color-border-light) 37%,
+    var(--color-bg-layout) 63%
   );
   background-size: 400% 100%;
   animation: shimmer 1.4s ease infinite;

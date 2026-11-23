@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref, onMounted } from 'vue'
+import { ref, onMounted, useTemplateRef } from 'vue'
 import { useRouter, useRoute } from 'vue-router'
 import message from '@/utils/message'
 
@@ -14,6 +14,8 @@ const rememberMe = ref(true)
 const loading = ref(false)
 const showPassword = ref(false)
 const hasSavedServer = ref(false)
+// 服务器地址输入框引用：无预填值时把焦点直接给它
+const serverInputRef = useTemplateRef<HTMLInputElement>('serverInput')
 
 onMounted(async () => {
   // 读取已保存的服务器地址和记住的凭据
@@ -21,6 +23,11 @@ onMounted(async () => {
   if (savedUrl) {
     serverUrl.value = savedUrl
     hasSavedServer.value = true
+  }
+
+  // 无服务器地址时把焦点直接给第一个必填项，键盘用户无需 Tab 多次
+  if (!serverUrl.value) {
+    requestAnimationFrame(() => serverInputRef.value?.focus())
   }
 
   // 如果记住密码，自动填充
@@ -91,7 +98,7 @@ const handleKeydown = (e: KeyboardEvent) => {
       <div class="login-header">
         <div class="login-logo">
           <svg width="48" height="48" viewBox="0 0 48 48" fill="none">
-            <rect width="48" height="48" rx="12" fill="#1988fa"/>
+            <rect width="48" height="48" rx="12" fill="var(--brand-500)"/>
             <path d="M14 24l6 6 14-14" stroke="white" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
           </svg>
         </div>
@@ -101,49 +108,64 @@ const handleKeydown = (e: KeyboardEvent) => {
 
       <div class="login-form" @keydown="handleKeydown">
         <div class="form-item">
-          <label class="form-label">服务器地址</label>
+          <label class="form-label" for="login-server">服务器地址</label>
           <input
+            id="login-server"
+            ref="serverInput"
             v-model="serverUrl"
             type="url"
             class="form-input"
             placeholder="例如: http://192.168.1.100:8080"
             autocomplete="url"
+            aria-label="服务器地址"
           />
         </div>
 
         <div class="form-item">
-          <label class="form-label">租户名称</label>
+          <label class="form-label" for="login-tenant">租户名称</label>
           <input
+            id="login-tenant"
             v-model="tenantName"
             type="text"
             class="form-input"
             placeholder="请输入租户名称"
             autocomplete="username"
+            aria-label="租户名称"
           />
         </div>
 
         <div class="form-item">
-          <label class="form-label">用户名</label>
+          <label class="form-label" for="login-username">用户名</label>
           <input
+            id="login-username"
             v-model="username"
             type="text"
             class="form-input"
             placeholder="请输入用户名"
             autocomplete="username"
+            aria-label="用户名"
           />
         </div>
 
         <div class="form-item">
-          <label class="form-label">密码</label>
+          <label class="form-label" for="login-password">密码</label>
           <div class="password-wrapper">
             <input
+              id="login-password"
               v-model="password"
               :type="showPassword ? 'text' : 'password'"
               class="form-input"
               placeholder="请输入密码"
               autocomplete="current-password"
+              aria-label="密码"
             />
-            <button class="toggle-password" @click="showPassword = !showPassword">
+            <button
+              type="button"
+              class="toggle-password"
+              :aria-label="showPassword ? '隐藏密码' : '显示密码'"
+              :aria-pressed="showPassword"
+              @click="showPassword = !showPassword"
+            >
               {{ showPassword ? '隐藏' : '显示' }}
             </button>
           </div>
@@ -151,15 +173,17 @@ const handleKeydown = (e: KeyboardEvent) => {
 
         <div class="form-item remember-row">
           <label class="checkbox-label">
-            <input type="checkbox" v-model="rememberMe" />
+            <input type="checkbox" v-model="rememberMe" aria-label="记住密码" />
             <span class="checkbox-text">记住密码</span>
           </label>
         </div>
 
         <button
+          type="button"
           class="login-button"
           :class="{ loading }"
           :disabled="loading"
+          :aria-busy="loading"
           @click="handleLogin"
         >
           {{ loading ? '登录中...' : '登 录' }}
@@ -179,6 +203,8 @@ const handleKeydown = (e: KeyboardEvent) => {
   align-items: center;
   justify-content: center;
   height: 100vh;
+  /* dvh 回退：Electron/Chromium 下跟随窗口真实可视高度 */
+  height: 100dvh;
   background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
   -webkit-app-region: drag;
 }
@@ -186,7 +212,7 @@ const handleKeydown = (e: KeyboardEvent) => {
 .login-container {
   width: 400px;
   padding: 40px;
-  background: #fff;
+  background: var(--surface);
   border-radius: 16px;
   box-shadow: 0 20px 60px rgba(0, 0, 0, 0.15);
   -webkit-app-region: no-drag;
@@ -204,13 +230,13 @@ const handleKeydown = (e: KeyboardEvent) => {
 .login-title {
   font-size: 22px;
   font-weight: 600;
-  color: #333;
+  color: var(--text-1);
   margin: 0 0 8px;
 }
 
 .login-subtitle {
   font-size: 14px;
-  color: #969799;
+  color: var(--text-3);
   margin: 0;
 }
 
@@ -227,7 +253,7 @@ const handleKeydown = (e: KeyboardEvent) => {
 
 .form-label {
   font-size: 13px;
-  color: #666;
+  color: var(--text-2);
   margin-bottom: 6px;
   font-weight: 500;
 }
@@ -235,22 +261,22 @@ const handleKeydown = (e: KeyboardEvent) => {
 .form-input {
   height: 40px;
   padding: 0 12px;
-  border: 1px solid #dcdfe6;
+  border: 1px solid var(--border-default);
   border-radius: 8px;
   font-size: 14px;
-  color: #333;
+  color: var(--text-1);
   outline: none;
   transition: border-color 0.2s;
-  background: #f8f9fa;
+  background: var(--surface-hover);
 }
 
 .form-input:focus {
-  border-color: #1988fa;
-  background: #fff;
+  border-color: var(--brand-500);
+  background: var(--surface);
 }
 
 .form-input::placeholder {
-  color: #c0c4cc;
+  color: var(--text-4);
 }
 
 .password-wrapper {
@@ -271,7 +297,7 @@ const handleKeydown = (e: KeyboardEvent) => {
   padding: 0 10px;
   background: transparent;
   border: none;
-  color: #1988fa;
+  color: var(--brand-500);
   font-size: 12px;
   cursor: pointer;
 }
@@ -292,17 +318,17 @@ const handleKeydown = (e: KeyboardEvent) => {
 .checkbox-label input[type="checkbox"] {
   width: 16px;
   height: 16px;
-  accent-color: #1988fa;
+  accent-color: var(--brand-500);
 }
 
 .checkbox-text {
   font-size: 13px;
-  color: #666;
+  color: var(--text-2);
 }
 
 .login-button {
   height: 44px;
-  background: linear-gradient(135deg, #1988fa, #0e7cd3);
+  background: linear-gradient(135deg, var(--brand-500), var(--brand-600));
   color: #fff;
   border: none;
   border-radius: 10px;
@@ -334,6 +360,6 @@ const handleKeydown = (e: KeyboardEvent) => {
 
 .version-text {
   font-size: 12px;
-  color: #c0c4cc;
+  color: var(--text-4);
 }
 </style>

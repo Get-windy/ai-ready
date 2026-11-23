@@ -4,6 +4,7 @@ import cn.aiedge.common.result.ApiResponse;
 import cn.aiedge.erp.printing.dto.v2.PrintClientRegisterRequest;
 import cn.aiedge.erp.printing.dto.v2.PrintClientVO;
 import cn.aiedge.erp.printing.service.PrintClientService;
+import cn.aiedge.erp.printing.support.PrintTenantSupport;
 import cn.dev33.satoken.stp.StpUtil;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import io.swagger.v3.oas.annotations.Operation;
@@ -27,21 +28,11 @@ public class PrintClientController {
     private final PrintClientService clientService;
 
     /**
-     * 从 Sa-Token 会话或请求头获取 tenantId
+     * 从请求头 / 当前租户上下文获取 tenantId。
+     * 走 PrintTenantSupport：平台超管切换（act-as）后与业务查询同口径。
      */
     private Long resolveTenantId(Long headerTenantId) {
-        if (headerTenantId != null) {
-            return headerTenantId;
-        }
-        try {
-            Object sessionTenantId = StpUtil.getSession().get("tenantId");
-            if (sessionTenantId instanceof Number) {
-                return ((Number) sessionTenantId).longValue();
-            }
-        } catch (Exception e) {
-            log.warn("无法从Sa-Token会话获取tenantId: {}", e.getMessage());
-        }
-        return 1L; // 默认租户
+        return PrintTenantSupport.currentTenantId(headerTenantId);
     }
 
     /**

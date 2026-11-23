@@ -70,7 +70,7 @@
             >
               <ReloadOutlined /> 刷新
             </a-button>
-            <a-button
+            <a-button aria-label="设置"
               size="small"
               title="页面配置"
               @click="showPageConfig = true"
@@ -269,7 +269,7 @@
           row-key="__key"
           :pagination="false"
           size="small"
-        >
+         :scroll="{ x: 'max-content' }">
           <template #bodyCell="{ column, record }">
             <template v-if="column.key === 'required'">
               {{ record.required ? '是' : '否' }}
@@ -285,8 +285,7 @@
           :columns="responseColumns"
           row-key="__key"
           :pagination="false"
-          size="small"
-        />
+          size="small" :scroll="{ x: 'max-content' }" />
       </a-modal>
     </PageContainer>
   </ErrorBoundary>
@@ -579,12 +578,12 @@ onMounted(fetchSpec)
 </script>
 
 <style scoped>
-.search-area { padding: 8px 16px; background: var(--surface, #fff); border-bottom: 1px solid var(--border-subtle, #eef2f7); flex-shrink: 0; }
+.search-area { padding: 8px 16px; background: var(--surface); border-bottom: 1px solid var(--border-subtle); flex-shrink: 0; }
 .search-row { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
-.search-label { font-size: 13px; color: var(--text-2, #475569); }
+.search-label { font-size: 13px; color: var(--text-2); }
 /* ⚠️ 必须是 flex 纵向容器：BillDetailTable 根元素为 flex:1，父级非 flex 时表格高度会塌陷为 0 */
 .table-area { flex: 1; min-height: 0; overflow: hidden; display: flex; flex-direction: column; }
-.toolbar-hint { font-size: 12px; color: var(--text-3, #64748b); }
+.toolbar-hint { font-size: 12px; color: var(--text-3); }
 .spec-error { margin: 8px 16px 0; flex-shrink: 0; }
-.detail-block-title { font-size: 13px; color: var(--text-2, #475569); margin: 0 0 8px; }
+.detail-block-title { font-size: 13px; color: var(--text-2); margin: 0 0 8px; }
 </style>

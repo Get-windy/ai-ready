@@ -228,10 +228,10 @@ function cellText(record: EffectiveGrant, key?: unknown) {
 .grant-list__count {
   margin-left: auto;
   font-size: 12px;
-  color: var(--text-3, #64748b);
+  color: var(--text-3);
 }
 
 .grant-list__muted {
-  color: var(--text-4, #94a3b8);
+  color: var(--text-4);
 }
 </style>

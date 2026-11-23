@@ -1245,8 +1245,15 @@ export const mallKeywordApi = {
   }
 }
 
-// ── 商城购物车（后台查看/清理，后端 MallCartController `@RequestMapping("/api/v1/mall/cart")`） ──
-// ⚠️ request 的 baseURL 为 '/api'，故此处路径必须写 '/v1/mall/cart'（写 '/api/v1/...' 会双前缀 → 404）。
+// ── 商城购物车 ──
+// 两套路径，**不要混用**：
+//   · 管理端（后台查看/清理，员工域）：`/erp/mall/cart/**` → 后端 `MallCartAdminController`
+//     （`@RequestMapping("/api/erp/mall/cart")`，权限码 `trade:cart`，按租户隔离、不做买家归属校验）
+//   · C 端（商城买家自己的购物车）：`/v1/mall/cart/**` → 后端 `MallCartController`
+//     （`@RequestMapping("/api/v1/mall/cart")`，按**当前买家**校验归属）
+// ⚠️ request 的 baseURL 为 '/api'，故路径写 '/erp/mall/cart' 或 '/v1/mall/cart'（写 '/api/...' 会双前缀 → 404）。
+// ⚠️ 管理端**不能**用 `/v1/mall/cart/**`：`/api/v1/mall/**` 被 PrincipalDomainInterceptor 判为商城域，
+//    员工账号访问一律 403「当前登录身份不是商城用户」（购物车管理页曾因此整页 403）。
 export interface MallCartItem {
   id: number
   productId?: number | string
@@ -1264,39 +1271,39 @@ export interface MallCartItem {
 }
 
 export const mallCartApi = {
-  /** 获取当前用户购物车（裸数组返回） */
+  /** 【C 端】获取当前用户购物车（裸数组返回） */
   getCart(): Promise<MallCartItem[]> {
     return request.get('/v1/mall/cart')
   },
   /**
-   * 管理端分页查询购物车（后端 `GET /v1/mall/cart/page`，真实分页 SQL）
+   * 【管理端】分页查询购物车（后端 `GET /erp/mall/cart/page`，真实分页 SQL，按租户隔离）
    * @param params.memberKeyword  会员关键字（登录名/昵称/手机号/公司名）
    * @param params.productKeyword 商品关键字（商品名称/商品编码）
    * 返回 PageResult：{ records, total, pageNum, pageSize, pages }（响应拦截器已解包）
    */
   page(params: { pageNum?: number; pageSize?: number; customerId?: number; memberKeyword?: string; productKeyword?: string }): Promise<{ records: MallCartItem[]; total: number; pageNum?: number; pageSize?: number; pages?: number }> {
-    return request.get('/v1/mall/cart/page', params)
+    return request.get('/erp/mall/cart/page', params)
   },
-  /** 加入购物车 */
+  /** 【C 端】加入购物车 */
   addItem(data: Partial<MallCartItem>): Promise<MallCartItem> {
     return request.post('/v1/mall/cart', data)
   },
-  /** 更新购物车项 */
+  /** 【C 端】更新购物车项（仅自己的项） */
   updateItem(id: number, data: Partial<MallCartItem>): Promise<MallCartItem> {
     return request.put(`/v1/mall/cart/${id}`, data)
   },
-  /** 删除购物车项 */
+  /** 【管理端】删除购物车项（后端 `DELETE /erp/mall/cart/{id}`：按租户，可删任意会员的项） */
   removeItem(id: number): Promise<void> {
-    return request.delete(`/v1/mall/cart/${id}`)
+    return request.delete(`/erp/mall/cart/${id}`)
   },
-  /** 批量删除购物车项（后端 DELETE /batch） */
+  /** 【管理端】批量删除购物车项（后端 `DELETE /erp/mall/cart/batch`：body 裸数组，只删当前租户的行） */
   batchRemove(ids: number[]): Promise<void> {
-    return request.delete('/v1/mall/cart/batch', { data: ids })
+    return request.delete('/erp/mall/cart/batch', { data: ids })
   }
   // 2026-09-23 移除 clearCart()：它调 `DELETE /v1/mall/cart`，该端点按**调用者本人**清空
   // （后端用 StpUtil.getLoginIdAsLong() 当 customerId），而管理端列表展示的是全体会员的购物车
   // ⇒ 点了对列表无任何影响，是"看似能用实则无效"的假接口（审计报告 P1-8）。
-  // 管理端要按会员清空，需后端新增按 customerId 的管理端端点。
+  // 管理端要按会员清空：用「勾选该会员的行 → batchRemove」即可（管理端端点按租户删除，不校验买家归属）。
 }
 
 // ── 商城退货/售后 ──

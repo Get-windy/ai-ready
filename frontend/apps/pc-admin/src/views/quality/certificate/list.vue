@@ -13,7 +13,7 @@
         <template #toolbar-right>
           <a-space :size="8">
             <a-tooltip v-if="buttonEnabled('config')" title="页面配置">
-              <a-button size="small" @click="showPageConfig = true"><SettingOutlined /></a-button>
+              <a-button aria-label="设置" size="small" @click="showPageConfig = true"><SettingOutlined /></a-button>
             </a-tooltip>
             <a-button v-if="buttonEnabled('add')" type="primary" size="small" @click="showCreateModal">
               <template #icon><PlusOutlined /></template>新增证书
@@ -540,7 +540,7 @@ onMounted(() => { fetchData() })
 }
 .search-label {
   font-size: 13px;
-  color: var(--text-2, #475569);
+  color: var(--text-2);
   white-space: nowrap;
   flex-shrink: 0;
 }

@@ -351,8 +351,13 @@ public class ChainExecutorServiceImpl implements ChainExecutorService {
             task.setStartTime(LocalDateTime.now());
             taskMapper.updateById(task);
 
-            // 通过 MQ 推送到客户端
-            taskProducer.sendTaskToClient(task, clientId);
+            // 通过 MQ 推送到客户端；发不出去必须当场落 FAILED，
+            // 否则任务会停在 PRINTING 假死（旧实现吞掉异常后无条件打「已分派」）
+            boolean sent = taskProducer.sendTaskToClient(task, clientId);
+            if (!sent) {
+                markDispatchFailed(task, "打印服务未连接（RabbitMQ 不可用），任务未分派");
+                return;
+            }
 
             log.info("任务 {} 已通过 MQ 分派到客户端 clientId={}", task.getTaskCode(), clientId);
         } finally {
@@ -367,6 +372,26 @@ public class ChainExecutorServiceImpl implements ChainExecutorService {
         task.setErrorMessage(error);
         task.setCompleteTime(LocalDateTime.now());
         taskMapper.updateById(task);
+    }
+
+    /**
+     * MQ 分派失败（RabbitMQ 不可用）时落 FAILED。
+     *
+     * <p>计数口径和调度器一致：retryCount 只累加到 maxRetry 为止。达到上限后任务
+     * 保持 FAILED 不再被重派，避免 MQ 长期不可用时任务无限重试刷日志。</p>
+     */
+    private void markDispatchFailed(SysPrintTask task, String error) {
+        int retry = (task.getRetryCount() == null ? 0 : task.getRetryCount()) + 1;
+        int maxRetry = task.getMaxRetry() == null ? 3 : task.getMaxRetry();
+        task.setRetryCount(Math.min(retry, maxRetry));
+        task.setStatus("FAILED");
+        task.setErrorMessage(error);
+        task.setCompleteTime(LocalDateTime.now());
+        task.setResultLog((task.getResultLog() != null ? task.getResultLog() : "")
+                + "\n[失败] " + error + "，第 " + task.getRetryCount() + "/" + maxRetry + " 次");
+        taskMapper.updateById(task);
+        log.warn("任务分派失败，已置 FAILED: taskCode={}, clientId={}, retry={}/{}, 原因={}",
+                task.getTaskCode(), task.getClientId(), task.getRetryCount(), maxRetry, error);
     }
 
     /**

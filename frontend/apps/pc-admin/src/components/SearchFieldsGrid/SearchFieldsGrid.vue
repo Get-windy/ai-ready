@@ -59,7 +59,7 @@
       <div class="sfg-field-item sfg-action-item">
         <a-space :size="8">
           <a-button type="primary" size="small" @click="emitSearch">查询</a-button>
-          <a-button size="small" @click="emitRefresh">
+          <a-button aria-label="刷新" size="small" @click="emitRefresh">
             <ReloadOutlined />
           </a-button>
         </a-space>
@@ -200,8 +200,8 @@ function emitRefresh() {
 <style scoped>
 .search-fields-grid {
   padding: 8px 16px;
-  background: var(--surface, #fff);
-  border-bottom: 1px solid var(--border-subtle, #eef2f7);
+  background: var(--surface);
+  border-bottom: 1px solid var(--border-subtle);
   flex-shrink: 0;
 }
 
@@ -241,9 +241,9 @@ function emitRefresh() {
   display: flex;
   align-items: center;
   width: 100%;
-  border: 1px solid var(--border-default, #e2e8f0);
+  border: 1px solid var(--border-default);
   border-radius: 4px;
-  background: var(--surface, #fff);
+  background: var(--surface);
 }
 .sfg-select-wrap:hover {
   border-color: #4096ff;

@@ -68,7 +68,13 @@ public class PermissionCacheEvictionListener {
     private void evictUser(Long userId) {
         permissionCacheService.invalidate(userId);
         try {
-            redisTemplate.delete(PermissionCacheKeys.allFor(userId));
+            // 缓存键含租户维度，按模式展开删除该用户在所有租户下的键
+            for (String pattern : PermissionCacheKeys.patternsFor(userId)) {
+                Set<String> keys = redisTemplate.keys(pattern);
+                if (keys != null && !keys.isEmpty()) {
+                    redisTemplate.delete(keys);
+                }
+            }
         } catch (Exception e) {
             log.warn("清理 PermissionServiceImpl 的二级缓存失败（TTL 兜底）: userId={}", userId, e);
         }

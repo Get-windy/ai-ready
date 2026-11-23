@@ -1344,7 +1344,7 @@ function handleProductSummary() {
     return
   }
   let html = '<table style="width:100%;border-collapse:collapse;font-size:13px">'
-  html += '<thead><tr style="background:#fafafa"><th style="padding:8px 12px;border:1px solid #e8e8e8;text-align:left">商品</th><th style="padding:8px 12px;border:1px solid #e8e8e8;text-align:right">数量</th><th style="padding:8px 12px;border:1px solid #e8e8e8;text-align:right">金额</th></tr></thead><tbody>'
+  html += '<thead><tr style="background:#fafafa"><th style="padding:8px 12px;border:1px solid var(--border-subtle);text-align:left">商品</th><th style="padding:8px 12px;border:1px solid var(--border-subtle);text-align:right">数量</th><th style="padding:8px 12px;border:1px solid var(--border-subtle);text-align:right">金额</th></tr></thead><tbody>'
   for (const p of productMap.values()) {
     html += `<tr><td style="padding:6px 12px;border:1px solid #f0f0f0">${p.name}</td><td style="padding:6px 12px;border:1px solid #f0f0f0;text-align:right">${p.quantity}</td><td style="padding:6px 12px;border:1px solid #f0f0f0;text-align:right">${formatMoney(p.amount)}</td></tr>`
   }
@@ -1815,7 +1815,7 @@ onBeforeUnmount(() => {
   min-height: 150px;
 }
 .text-red {
-  color: var(--danger-500, #e5484d);
+  color: var(--danger-500);
   font-weight: 500;
 }
 :deep(.bill-detail-table) {

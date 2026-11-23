@@ -225,7 +225,7 @@ watch(() => props.modelValue, () => {
   outline: none !important;
   background: transparent !important;
   font-size: 12px !important;
-  color: #262626;
+  color: var(--text-1);
   padding: 0 6px !important;
   box-sizing: border-box;
   font-family: inherit;
@@ -233,11 +233,11 @@ watch(() => props.modelValue, () => {
 }
 
 .ss-native-input:focus {
-  background: var(--brand-50, #eef3ff) !important;
+  background: var(--brand-50) !important;
 }
 
 .ss-native-input::placeholder {
-  color: var(--text-4, #94a3b8);
+  color: var(--text-4);
 }
 </style>
 
@@ -245,11 +245,11 @@ watch(() => props.modelValue, () => {
 <style>
 .ss-search-dropdown {
   position: fixed;
-  z-index: 1050;
+  z-index: var(--z-modal, 1050);
   max-height: 220px;
   overflow-y: auto;
-  background: var(--surface, #fff);
-  border: 1px solid var(--border-default, #e2e8f0);
+  background: var(--surface);
+  border: 1px solid var(--border-default);
   border-radius: 2px;
   box-shadow: 0 2px 8px rgba(0,0,0,0.12);
   list-style: none;
@@ -263,17 +263,17 @@ watch(() => props.modelValue, () => {
   padding: 5px 10px;
   cursor: pointer;
   font-size: 12px;
-  color: #262626;
+  color: var(--text-1);
   transition: background 0.15s;
 }
 
 .ss-search-item:hover,
 .ss-search-item.highlighted {
-  background: var(--brand-50, #eef3ff);
+  background: var(--brand-50);
 }
 
 .ss-no-result {
-  color: var(--text-3, #64748b);
+  color: var(--text-3);
   cursor: default;
   background: transparent;
 }

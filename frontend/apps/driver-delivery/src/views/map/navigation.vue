@@ -173,6 +173,7 @@ const handleCallCustomer = () => {
 <style lang="scss" scoped>
 .navigation-page {
   min-height: 100vh;
+  min-height: 100dvh;
   display: flex;
   flex-direction: column;
 }
@@ -183,28 +184,28 @@ const handleCallCustomer = () => {
 }
 
 .navigation-info {
-  background: var(--surface, #fff);
+  background: var(--surface);
   padding: 16px;
   
   .info-card {
     padding: 12px;
-    background: var(--surface-sunken, #f5f7fb);
+    background: var(--surface-sunken);
     border-radius: 8px;
     
     .info-title {
       font-size: 14px;
-      color: var(--text-3, #64748b);
+      color: var(--text-3);
     }
     
     .info-address {
       font-size: 16px;
-      color: var(--text-1, #0f172a);
+      color: var(--text-1);
       margin-top: 8px;
     }
     
     .info-customer {
       font-size: 14px;
-      color: var(--brand-500, #2f6bff);
+      color: var(--brand-500);
       margin-top: 4px;
     }
   }

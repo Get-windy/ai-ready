@@ -353,7 +353,7 @@
             :pagination="false"
             row-key="id"
             size="middle"
-          >
+           :scroll="{ x: 'max-content' }">
             <template #bodyCell="{ column, record }">
               <template v-if="column.key === 'orgName'">
                 {{ record.orgName || '—' }}
@@ -1528,7 +1528,7 @@ onMounted(() => {
 
 .org-detail-pane {
   flex: 0 0 380px;
-  border-left: 1px solid var(--border-subtle, #eef2f7);
+  border-left: 1px solid var(--border-subtle);
   padding-left: 16px;
 }
 
@@ -1542,21 +1542,21 @@ onMounted(() => {
 
 .dept-code {
   font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-  color: var(--text-2, #475569);
+  color: var(--text-2);
 }
 
 .dept-readonly-legal {
-  color: #1677ff;
+  color: var(--brand-500);
   font-weight: 500;
 }
 
 .dept-danger {
-  color: var(--danger-500, #e5484d);
+  color: var(--danger-500);
 }
 
 .org-form-hint {
   margin-bottom: 12px;
-  color: var(--text-3, #64748b);
+  color: var(--text-3);
   font-size: 12px;
 }
 

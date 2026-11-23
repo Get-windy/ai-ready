@@ -32,7 +32,7 @@
       cancel-text="取消"
       @confirm="handleRemove"
     >
-      <a-button size="small" type="link" danger class="scheme-btn">
+      <a-button aria-label="删除" size="small" type="link" danger class="scheme-btn">
         <DeleteOutlined />
       </a-button>
     </a-popconfirm>
@@ -153,5 +153,5 @@ function handleRemove() {
 .scheme-bar { display: inline-flex; align-items: center; gap: 2px; }
 .scheme-select { width: 150px; }
 .scheme-btn { padding: 0 6px; }
-.scheme-tip { margin: 8px 0 0; color: var(--text-3, #64748b); font-size: 12px; }
+.scheme-tip { margin: 8px 0 0; color: var(--text-3); font-size: 12px; }
 </style>

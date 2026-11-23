@@ -72,7 +72,9 @@ public class PurchaseInboundPrintDataProvider implements PrintDataProvider {
         // ── 单据头 ──
         data.put("inboundNo", doc.getInboundNo());
         data.put("inboundDate", doc.getInboundDate());
-        data.put("inboundType", doc.getInboundType());
+        // 打印用中文，不把枚举码直接打在单据上（同步来的历史单据 inbound_type=0，
+        // 打出来就是「入库类型 0」）。0/1 都是采购入库：0 是历史缺省，1 是本地默认。
+        data.put("inboundType", inboundTypeText(doc.getInboundType()));
         data.put("status", doc.getStatus());
         data.put("settleStatus", doc.getSettleStatus());
         data.put("summary", doc.getSummary());
@@ -106,7 +108,9 @@ public class PurchaseInboundPrintDataProvider implements PrintDataProvider {
         data.put("warehouseConfirmedTime", doc.getWarehouseConfirmedTime());
         data.put("completedTime", doc.getCompletedTime());
         // 金额
-        data.put("totalQuantity", doc.getTotalQuantity());
+        // 数量合计以明细为准：历史数据里表头数量与明细不一致时，打印件必须自洽
+        data.put("totalQuantity", items.isEmpty()
+                ? doc.getTotalQuantity() : sum(items, PurchaseInboundItem::getInboundQuantity));
         data.put("totalAmount", doc.getTotalAmount());
         data.put("taxAmount", doc.getTaxAmount());
         data.put("totalAmountWithTax", doc.getTotalAmountWithTax());
@@ -180,6 +184,20 @@ public class PurchaseInboundPrintDataProvider implements PrintDataProvider {
         } catch (Exception e) {
             return null;
         }
+    }
+
+    /** 入库类型码 → 打印文案（与前端下拉口径一致）。 */
+    private String inboundTypeText(Integer type) {
+        if (type == null) {
+            return "采购入库";
+        }
+        return switch (type) {
+            case 1 -> "采购入库";
+            case 2 -> "退货入库";
+            case 3 -> "调拨入库";
+            case 4 -> "其他入库";
+            default -> "采购入库";
+        };
     }
 
     private BigDecimal sum(List<PurchaseInboundItem> items,

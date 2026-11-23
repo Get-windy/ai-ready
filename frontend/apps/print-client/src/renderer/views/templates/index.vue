@@ -21,11 +21,11 @@ const templates = ref<PrintTemplate[]>([])
 const loading = ref(false)
 
 const typeMap = {
-  order: { label: '订单模板', color: '#1988fa' },
-  invoice: { label: '发票模板', color: '#07c160' },
-  contract: { label: '合同模板', color: '#ff976a' },
-  label: { label: '标签模板', color: '#7232dd' },
-  report: { label: '报表模板', color: '#969799' }
+  order: { label: '订单模板', color: 'var(--brand-500)' },
+  invoice: { label: '发票模板', color: 'var(--success-500)' },
+  contract: { label: '合同模板', color: 'var(--warning-500)' },
+  label: { label: '标签模板', color: 'var(--accent-violet)' },
+  report: { label: '报表模板', color: 'var(--text-3)' }
 }
 
 onMounted(async () => {
@@ -34,7 +34,7 @@ onMounted(async () => {
 
 const loadTemplates = async () => {
   loading.value = true
-  
+
   try {
     const data = await window.electronAPI.templates.getTemplates()
     templates.value = data || [
@@ -129,13 +129,13 @@ const handleAddTemplate = () => {
   <div class="templates-page">
     <div class="page-header">
       <h1>打印模板</h1>
-      <button class="add-btn" @click="handleAddTemplate">
+      <button type="button" class="add-btn" @click="handleAddTemplate">
         + 新增模板
       </button>
     </div>
-    
+
     <div class="templates-list">
-      <Card 
+      <Card
         v-for="template in templates"
         :key="template.id"
         class="template-card"
@@ -151,7 +151,7 @@ const handleAddTemplate = () => {
             </span>
           </div>
         </template>
-        
+
         <div class="card-content">
           <div class="template-desc">{{ template.description }}</div>
           <div class="template-time">
@@ -159,19 +159,19 @@ const handleAddTemplate = () => {
             <span>更新: {{ template.updateTime }}</span>
           </div>
         </div>
-        
+
         <div class="card-actions">
-          <button class="btn edit" @click="handleEdit(template)">
+          <button type="button" class="btn edit" @click="handleEdit(template)">
             编辑
           </button>
-          <button 
+          <button type="button"
             v-if="!template.isDefault"
             class="btn default"
             @click="handleSetDefault(template)"
           >
             设为默认
           </button>
-          <button 
+          <button type="button"
             v-if="!template.isDefault"
             class="btn delete"
             @click="handleDelete(template)"
@@ -191,23 +191,23 @@ const handleAddTemplate = () => {
     justify-content: space-between;
     align-items: center;
     margin-bottom: 24px;
-    
+
     h1 {
       font-size: 20px;
       font-weight: 600;
-      color: #333;
+      color: var(--text-1);
     }
-    
+
     .add-btn {
       padding: 8px 16px;
-      background: #1988fa;
+      background: var(--brand-500);
       color: #fff;
       border: none;
       border-radius: 4px;
       cursor: pointer;
-      
+
       &:hover {
-        background: #0e7cd3;
+        background: var(--brand-600);
       }
     }
   }
@@ -224,77 +224,77 @@ const handleAddTemplate = () => {
     display: flex;
     align-items: center;
     gap: 12px;
-    
+
     .template-name {
       font-size: 16px;
       font-weight: 600;
-      color: #333;
+      color: var(--text-1);
     }
-    
+
     .template-type {
       font-size: 12px;
     }
-    
+
     .default-tag {
       padding: 2px 8px;
-      background: #07c160;
+      background: var(--success-500);
       color: #fff;
       font-size: 12px;
       border-radius: 4px;
     }
   }
-  
+
   .card-content {
     padding: 12px 0;
-    
+
     .template-desc {
-      color: #969799;
+      color: var(--text-3);
       margin-bottom: 8px;
     }
-    
+
     .template-time {
       display: flex;
       gap: 16px;
       font-size: 12px;
-      color: #969799;
+      color: var(--text-3);
     }
   }
-  
+
   .card-actions {
     display: flex;
     gap: 8px;
-    
+
     .btn {
       padding: 6px 12px;
       border: none;
       border-radius: 4px;
       cursor: pointer;
       font-size: 12px;
-      
+
       &.edit {
-        background: #1988fa;
+        background: var(--brand-500);
         color: #fff;
-        
+
         &:hover {
-          background: #0e7cd3;
+          background: var(--brand-600);
         }
       }
-      
+
       &.default {
-        background: #07c160;
+        background: var(--success-500);
         color: #fff;
-        
+
         &:hover {
-          background: #06ad56;
+          background: var(--success-600);
         }
       }
-      
+
       &.delete {
-        background: #f44;
+        background: var(--danger-500);
         color: #fff;
-        
+
         &:hover {
-          background: #d63030;
+          background: var(--danger-600);
         }
       }
     }

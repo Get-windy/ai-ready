@@ -65,7 +65,7 @@ function colWidth(index: number): string {
 <style scoped>
 .skeleton-table {
   width: 100%;
-  background: var(--color-bg-container, #fff);
+  background: var(--color-bg-container);
   border-radius: var(--border-radius-lg, 8px);
   overflow: hidden;
 }
@@ -75,8 +75,8 @@ function colWidth(index: number): string {
   display: flex;
   gap: 12px;
   padding: 14px 16px;
-  background: var(--color-bg-layout, #fafafa);
-  border-bottom: 1px solid var(--color-border-light, var(--border-subtle, #eef2f7));
+  background: var(--color-bg-layout);
+  border-bottom: 1px solid var(--color-border-light, var(--border-subtle));
 }
 
 .skeleton-bar--header {
@@ -92,7 +92,7 @@ function colWidth(index: number): string {
   display: flex;
   gap: 12px;
   padding: 14px 16px;
-  border-bottom: 1px solid var(--color-border-light, var(--border-subtle, #eef2f7));
+  border-bottom: 1px solid var(--color-border-light, var(--border-subtle));
   transition: background-color 0.2s;
 }
 
@@ -106,8 +106,8 @@ function colWidth(index: number): string {
   justify-content: space-between;
   align-items: center;
   padding: 12px 16px;
-  border-top: 1px solid var(--color-border-light, var(--border-subtle, #eef2f7));
-  background: var(--color-bg-layout, #fafafa);
+  border-top: 1px solid var(--color-border-light, var(--border-subtle));
+  background: var(--color-bg-layout);
 }
 
 /* 骨架条基础样式 + 微光动画 */
@@ -116,9 +116,9 @@ function colWidth(index: number): string {
   border-radius: var(--border-radius-base, 4px);
   background: linear-gradient(
     90deg,
-    var(--color-bg-layout, #f5f5f5) 25%,
-    var(--color-border-light, #e8e8e8) 37%,
-    var(--color-bg-layout, #f5f5f5) 63%
+    var(--color-bg-layout) 25%,
+    var(--color-border-light) 37%,
+    var(--color-bg-layout) 63%
   );
   background-size: 400% 100%;
   animation: shimmer 1.4s ease infinite;

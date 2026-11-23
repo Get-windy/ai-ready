@@ -39,10 +39,10 @@
           >
             <template #actionCell="{ index, empty }">
               <a-space :size="2">
-                <a-button type="link" size="small" class="action-btn" :disabled="isLocked" @click="handleAddRow()">
+                <a-button aria-label="新增" type="link" size="small" class="action-btn" :disabled="isLocked" @click="handleAddRow()">
                   <PlusCircleOutlined />
                 </a-button>
-                <a-button v-if="!empty" type="link" size="small" class="action-btn danger" :disabled="isLocked" @click="handleRemoveRow(index)">
+                <a-button aria-label="移除" v-if="!empty" type="link" size="small" class="action-btn danger" :disabled="isLocked" @click="handleRemoveRow(index)">
                   <MinusCircleOutlined />
                 </a-button>
               </a-space>
@@ -87,7 +87,7 @@
         <a-tabs v-model:active-key="configModalTab" size="small">
           <a-tab-pane key="pageConfig" tab="页面配置">
             <p class="config-hint">勾选后自动保存，该设置对所有操作员生效</p>
-            <a-table :columns="pageConfigTableColumns" :data-source="pageConfigFields" :pagination="false" size="small" row-key="key">
+            <a-table :columns="pageConfigTableColumns" :data-source="pageConfigFields" :pagination="false" size="small" row-key="key" :scroll="{ x: 'max-content' }">
               <template #bodyCell="{ column, record }">
                 <template v-if="column.key === 'displayName'">
                   <a-input v-model:value="record.displayName" size="small" @blur="saveFormConfig" />
@@ -911,11 +911,11 @@ onMounted(async () => {
 </script>
 
 <style scoped>
-.config-hint { color: var(--text-3, #64748b); font-size: 13px; margin-bottom: 8px; }
+.config-hint { color: var(--text-3); font-size: 13px; margin-bottom: 8px; }
 .remark-section { display: flex; flex-direction: column; gap: 6px; padding: 6px 0; }
 .remark-row { display: flex; align-items: center; gap: 8px; }
-.remark-label { font-size: 13px; color: var(--text-2, #475569); white-space: nowrap; flex-shrink: 0; }
+.remark-label { font-size: 13px; color: var(--text-2); white-space: nowrap; flex-shrink: 0; }
 .remark-input { flex: 1; max-width: 420px; }
 .doc-info-row { display: flex; flex-wrap: wrap; gap: 12px; padding: 8px 0; }
-.doc-info-item { font-size: 13px; color: var(--text-2, #475569); display: inline-flex; align-items: center; gap: 4px; }
+.doc-info-item { font-size: 13px; color: var(--text-2); display: inline-flex; align-items: center; gap: 4px; }
 </style>

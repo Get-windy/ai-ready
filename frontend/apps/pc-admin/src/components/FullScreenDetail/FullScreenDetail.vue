@@ -16,7 +16,7 @@
             placement="right"
             :mouse-enter-delay="0.5"
           >
-            <a-button
+            <a-button aria-label="关闭"
               size="small"
               class="detail-close-btn"
               @click="handleClose"
@@ -177,7 +177,9 @@ function handleSaveAndNew() {
   left: 0;
   width: 100vw;
   height: calc(100vh - v-bind(topOffset + 'px'));
-  z-index: 90;
+  /* 移动端动态视口：地址栏收起后不再留白 */
+  height: calc(100dvh - v-bind(topOffset + 'px'));
+  z-index: var(--z-sticky);
   background: rgba(0, 0, 0, 0.35);
   display: flex;
   justify-content: center;
@@ -188,7 +190,8 @@ function handleSaveAndNew() {
   width: 90vw;
   max-width: 1200px;
   height: 85vh;
-  background: var(--surface, #fff);
+  height: 85dvh;
+  background: var(--surface);
   border-radius: 8px;
   box-shadow: 0 8px 32px rgba(0, 0, 0, 0.12);
   display: flex;
@@ -201,7 +204,7 @@ function handleSaveAndNew() {
   justify-content: space-between;
   align-items: center;
   padding: 14px 20px;
-  border-bottom: 1px solid var(--border-subtle, #eef2f7);
+  border-bottom: 1px solid var(--border-subtle);
   flex-shrink: 0;
 }
 
@@ -214,7 +217,7 @@ function handleSaveAndNew() {
 .detail-title {
   font-size: 16px;
   font-weight: 600;
-  color: var(--text-1, #0f172a);
+  color: var(--text-1);
 }
 
 .detail-close-btn {
@@ -238,8 +241,8 @@ function handleSaveAndNew() {
   justify-content: flex-end;
   align-items: center;
   padding: 12px 20px;
-  border-top: 1px solid var(--border-subtle, #eef2f7);
+  border-top: 1px solid var(--border-subtle);
   flex-shrink: 0;
-  background: var(--surface-sunken, #f5f7fb);
+  background: var(--surface-sunken);
 }
 </style>

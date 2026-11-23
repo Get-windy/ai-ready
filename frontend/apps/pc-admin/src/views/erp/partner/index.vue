@@ -59,11 +59,11 @@
         <a-col :span="6">
           <div
             class="stat-card"
-            style="border-top: 3px solid #1890ff;"
+            style="border-top: 3px solid var(--brand-500);"
           >
             <div
               class="stat-value"
-              style="color:#1890ff"
+              style="color: var(--brand-500)"
             >
               {{ loading ? '-' : statistics.total }}
             </div>
@@ -795,15 +795,15 @@ onUnmounted(() => {
   width: 100%;
 }
 .page-header__left { display: flex; flex-direction: column; gap: 2px; }
-.page-header__title { font-size: 18px; font-weight: 600; color: var(--text-1, #0f172a); margin: 4px 0 0 0; }
+.page-header__title { font-size: 18px; font-weight: 600; color: var(--text-1); margin: 4px 0 0 0; }
 .page-header__right { display: flex; align-items: center; gap: 12px; }
 
 .data-status { display: inline-flex; align-items: center; gap: 6px; }
-.update-time { font-size: 12px; color: var(--text-3, #64748b); white-space: nowrap; }
+.update-time { font-size: 12px; color: var(--text-3); white-space: nowrap; }
 
 .auto-refresh-badge {
   font-size: 12px;
-  color: var(--text-3, #64748b);
+  color: var(--text-3);
   white-space: nowrap;
   display: inline-flex;
   align-items: center;
@@ -812,7 +812,7 @@ onUnmounted(() => {
 
 /* 统计卡片 */
 .stat-card {
-  background: var(--surface, #fff);
+  background: var(--surface);
   border-radius: 8px;
   padding: 14px 16px;
   box-shadow: 0 2px 8px rgba(0,0,0,0.06);
@@ -824,7 +824,7 @@ onUnmounted(() => {
   font-family: 'SFMono-Regular', Consolas, 'Liberation Mono', Menlo, 'Courier New', monospace;
   line-height: 1.2;
 }
-.stat-label { font-size: 13px; color: var(--text-2, #475569); margin-top: 4px; }
+.stat-label { font-size: 13px; color: var(--text-2); margin-top: 4px; }
 
 /* 左右布局 */
 .partner-main {
@@ -857,7 +857,7 @@ onUnmounted(() => {
   align-items: center;
   gap: 4px;
   font-size: 12px;
-  color: var(--text-3, #64748b);
+  color: var(--text-3);
   user-select: none;
 }
 .shortcut-hint {
@@ -866,7 +866,7 @@ onUnmounted(() => {
   gap: 2px;
   padding: 1px 4px;
   border-radius: 3px;
-  background: var(--surface-sunken, #f5f7fb);
+  background: var(--surface-sunken);
 }
 .shortcut-hint kbd {
   display: inline-flex;
@@ -877,9 +877,9 @@ onUnmounted(() => {
   padding: 0 3px;
   font-family: 'SFMono-Regular', Consolas, 'Liberation Mono', Menlo, monospace;
   font-size: 11px;
-  color: #606266;
-  background: var(--surface, #fff);
-  border: 1px solid #d0d5dd;
+  color: var(--text-2);
+  background: var(--surface);
+  border: 1px solid var(--border-default);
   border-radius: 3px;
   box-shadow: 0 1px 0 #d0d5dd;
   line-height: 18px;

@@ -16,10 +16,15 @@
     "max-nesting-depth": [3, {
       "severity": "warning"
     }],
-    "unit-allowed-list": ["px", "%", "em", "rem", "vh", "vw", "s", "ms", "deg", "fr"],
+    "unit-allowed-list": ["px", "%", "em", "rem", "vh", "vw", "dvh", "svh", "lvh", "s", "ms", "deg", "fr"],
     "selector-class-pattern": null,
     "no-descending-specificity": null,
-    "declaration-block-no-duplicate-properties": true,
+    "declaration-block-no-duplicate-properties": [true, {
+      "ignore": ["consecutive-duplicates-with-different-values"]
+    }],
+    "value-keyword-case": ["lower", {
+      "ignoreKeywords": ["BlinkMacSystemFont", "Roboto", "Arial", "Consolas", "Menlo", "optimizeLegibility"]
+    }],
     "font-family-no-missing-generic-family-keyword": true,
     "property-no-vendor-prefix": [true, {
       "severity": "warning"
@@ -29,5 +34,25 @@
     }],
     "alpha-value-notation": "number",
     "hue-degree-notation": "angle"
-  }
+  },
+  "overrides": [
+    {
+      "files": [
+        "packages/styles/src/tokens.css",
+        "packages/components/src/styles/variables.scss"
+      ],
+      "rules": {
+        "color-no-hex": null
+      }
+    },
+    {
+      "files": [
+        "packages/styles/src/pc.css",
+        "packages/styles/src/mobile.css"
+      ],
+      "rules": {
+        "declaration-no-important": null
+      }
+    }
+  ]
 }

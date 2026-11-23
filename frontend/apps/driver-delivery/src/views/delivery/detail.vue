@@ -20,12 +20,12 @@ const sign = ref<any>(null)
 const loading = ref(false)
 
 const STATUS_MAP: Record<number, { label: string; color: string }> = {
-  1: { label: '已分配', color: '#969799' },
-  2: { label: '已接单', color: '#1988fa' },
-  3: { label: '取货中', color: '#ff976a' },
-  4: { label: '配送中', color: '#07c160' },
-  5: { label: '已签收', color: '#1988fa' },
-  6: { label: '已完成', color: '#07c160' },
+  1: { label: '已分配', color: 'var(--text-4)' },
+  2: { label: '已接单', color: 'var(--brand-500)' },
+  3: { label: '取货中', color: 'var(--warning-500)' },
+  4: { label: '配送中', color: 'var(--success-500)' },
+  5: { label: '已签收', color: 'var(--brand-500)' },
+  6: { label: '已完成', color: 'var(--success-500)' },
 }
 const statusText = (s: number) => (STATUS_MAP[s] || { label: '待处理' }).label
 
@@ -81,7 +81,7 @@ const callCustomer = () => {
         <template #title>
           <div class="card-header">
             <span class="order-no">{{ detail.taskNo }}</span>
-            <Tag :color="(STATUS_MAP[detail.status] || {}).color || '#969799'">
+            <Tag :color="(STATUS_MAP[detail.status] || {}).color || 'var(--text-4)'">
               {{ statusText(detail.status) }}
             </Tag>
           </div>
@@ -179,7 +179,8 @@ const callCustomer = () => {
 <style lang="scss" scoped>
 .delivery-detail-page {
   min-height: 100vh;
-  background: var(--surface-sunken, #f5f7fb);
+  min-height: 100dvh;
+  background: var(--surface-sunken);
 }
 
 .detail-content {
@@ -213,13 +214,13 @@ const callCustomer = () => {
   .item-row {
     display: flex;
     padding: 8px 0;
-    border-bottom: 1px solid var(--border-subtle, #eef2f7);
+    border-bottom: 1px solid var(--border-subtle);
 
     .item-name {
       flex: 1;
 
       .spec {
-        color: var(--text-3, #64748b);
+        color: var(--text-3);
         font-size: 12px;
       }
     }
@@ -232,7 +233,7 @@ const callCustomer = () => {
     .item-price {
       width: 80px;
       text-align: right;
-      color: var(--danger-500, #e5484d);
+      color: var(--danger-500);
     }
   }
 }
@@ -244,7 +245,7 @@ const callCustomer = () => {
   font-weight: 600;
 
   .total-amount {
-    color: var(--danger-500, #e5484d);
+    color: var(--danger-500);
     margin-left: 8px;
   }
 }
@@ -256,11 +257,11 @@ const callCustomer = () => {
     padding: 8px 0;
 
     .label {
-      color: var(--text-3, #64748b);
+      color: var(--text-3);
     }
 
     .value.collect {
-      color: var(--danger-500, #e5484d);
+      color: var(--danger-500);
       font-weight: 600;
       font-size: 18px;
     }

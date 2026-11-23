@@ -128,7 +128,7 @@
                 description="暂无用户数据"
               >
                 <template #image>
-                  <TeamOutlined style="font-size: 48px; color: #d9d9d9;" />
+                  <TeamOutlined style="font-size: 48px; color: var(--text-4);" />
                 </template>
                 <a-button
                   v-permission="'tenant-admin:user:create'"
@@ -191,7 +191,7 @@
             </template>
             <span
               v-else
-              style="color: #999;"
+              style="color: var(--text-4);"
             >未绑定</span>
           </template>
           <template #statusCell="{ record }">
@@ -411,7 +411,7 @@
             >
               <a-switch v-model:checked="formState.aiEnabled" />
               <span
-                style="margin-left: 8px; color: #999; font-size: 12px"
+                style="margin-left: 8px; color: var(--text-4); font-size: 12px"
               >开启后，该账号登录会返回能力清单与调用指南入口；一个租户可建多个 AI 操作员；用户名全局唯一，密码由管理员设置</span>
             </a-form-item>
             <a-form-item
@@ -702,7 +702,7 @@
                     <!-- 仍在加载时不要断言「暂未分配」，避免把加载中误报成空态 -->
                     <span
                       v-else-if="!rolesLoading"
-                      style="color: #999;"
+                      style="color: var(--text-4);"
                     >该用户暂未分配任何角色</span>
                   </a-spin>
                 </a-descriptions-item>
@@ -781,11 +781,11 @@
         >
           <p style="margin-bottom: 12px;">
             操作员：<b>{{ bindEmployeeTarget?.username }}</b>
-            <span style="margin-left: 8px; color: #999; font-size: 12px;">（操作员账号全平台唯一，绑定后其操作以员工名义留痕）</span>
+            <span style="margin-left: 8px; color: var(--text-4); font-size: 12px;">（操作员账号全平台唯一，绑定后其操作以员工名义留痕）</span>
           </p>
           <div
             v-if="bindEmployeeCurrent"
-            style="margin-bottom: 12px; padding: 8px 12px; background: #f5f5f5; border-radius: 4px;"
+            style="margin-bottom: 12px; padding: 8px 12px; background: var(--surface-hover); border-radius: 4px;"
           >
             当前绑定：{{ bindEmployeeCurrent.employeeNo }} {{ bindEmployeeCurrent.employeeName }}
             <a-button
@@ -807,7 +807,7 @@
             :filter-option="filterEmployeeOption"
             :loading="bindEmployeeLoading"
           />
-          <div style="margin-top: 6px; font-size: 12px; color: #999;">
+          <div style="margin-top: 6px; font-size: 12px; color: var(--text-4);">
             员工允许重名，请按工号区分；一名操作员同一时间只能绑定一名员工。
           </div>
         </a-modal>
@@ -1712,7 +1712,7 @@ useRowDblclick(tableWrap, () => tableDataSource.value, handleView, 'id')
 <style scoped>
 /* ═══ 数据权限设置面板（对标 ql361「XX数据权限设置」） ═══ */
 .scope-link {
-  color: #1677ff;
+  color: var(--brand-500);
   cursor: pointer;
 }
 .scope-link:hover {
@@ -1726,7 +1726,7 @@ useRowDblclick(tableWrap, () => tableDataSource.value, handleView, 'id')
 .scope-dialog__side {
   width: 160px;
   flex-shrink: 0;
-  border: 1px solid var(--border-subtle, #eef2f7);
+  border: 1px solid var(--border-subtle);
   border-radius: 4px;
   padding: 8px;
   max-height: 420px;
@@ -1735,7 +1735,7 @@ useRowDblclick(tableWrap, () => tableDataSource.value, handleView, 'id')
 .scope-dialog__side-title {
   font-size: 13px;
   font-weight: 600;
-  color: var(--text-1, #0f172a);
+  color: var(--text-1);
   margin-bottom: 8px;
 }
 .scope-dialog__categories {
@@ -1749,21 +1749,21 @@ useRowDblclick(tableWrap, () => tableDataSource.value, handleView, 'id')
   justify-content: space-between;
   padding: 5px 8px;
   font-size: 13px;
-  color: var(--text-1, #0f172a);
+  color: var(--text-1);
   border-radius: 4px;
   cursor: pointer;
 }
 .scope-dialog__categories li:hover {
-  background: var(--surface-sunken, #f5f7fb);
+  background: var(--surface-sunken);
 }
 .scope-dialog__categories li.active {
   background: #e6f4ff;
-  color: #1677ff;
+  color: var(--brand-500);
   font-weight: 600;
 }
 .scope-dialog__categories .cnt {
   font-size: 12px;
-  color: var(--text-3, #64748b);
+  color: var(--text-3);
 }
 .scope-dialog__main {
   flex: 1;
@@ -1779,16 +1779,16 @@ useRowDblclick(tableWrap, () => tableDataSource.value, handleView, 'id')
 }
 .scope-dialog__summary {
   font-size: 13px;
-  color: #606266;
+  color: var(--text-2);
 }
 .scope-dialog__summary b {
-  color: #1677ff;
+  color: var(--brand-500);
   padding: 0 2px;
 }
 .scope-dialog__table-wrap {
   flex: 1;
   overflow: auto;
-  border: 1px solid var(--border-subtle, #eef2f7);
+  border: 1px solid var(--border-subtle);
   border-radius: 4px;
   max-height: 380px;
 }
@@ -1799,15 +1799,15 @@ useRowDblclick(tableWrap, () => tableDataSource.value, handleView, 'id')
 }
 .scope-dialog__table th,
 .scope-dialog__table td {
-  border-bottom: 1px solid var(--border-subtle, #eef2f7);
+  border-bottom: 1px solid var(--border-subtle);
   padding: 6px 10px;
   text-align: left;
-  color: var(--text-1, #0f172a);
+  color: var(--text-1);
 }
 .scope-dialog__table thead th {
   position: sticky;
   top: 0;
-  background: var(--surface-sunken, #f5f7fb);
+  background: var(--surface-sunken);
   font-weight: 600;
   z-index: 1;
 }
@@ -1822,16 +1822,16 @@ useRowDblclick(tableWrap, () => tableDataSource.value, handleView, 'id')
 }
 .scope-dialog__table :deep(.ant-checkbox:hover .ant-checkbox-inner),
 .scope-dialog__table :deep(.ant-checkbox-wrapper:hover .ant-checkbox-inner) {
-  border-color: #1677ff;
+  border-color: var(--brand-500);
 }
 .scope-dialog__table :deep(.ant-checkbox-checked .ant-checkbox-inner),
 .scope-dialog__table :deep(.ant-checkbox-indeterminate .ant-checkbox-inner) {
-  background-color: #1677ff;
-  border-color: #1677ff;
+  background-color: var(--brand-500);
+  border-color: var(--brand-500);
 }
 .scope-dialog__empty {
   text-align: center;
-  color: var(--text-3, #64748b);
+  color: var(--text-3);
   padding: 32px 0;
 }
 
@@ -1849,7 +1849,7 @@ useRowDblclick(tableWrap, () => tableDataSource.value, handleView, 'id')
 .user-page-header-title {
   font-size: 18px;
   font-weight: 600;
-  color: var(--text-1, #0f172a);
+  color: var(--text-1);
   margin: 0;
 }
 .user-page-header-right {
@@ -1859,17 +1859,17 @@ useRowDblclick(tableWrap, () => tableDataSource.value, handleView, 'id')
 }
 .update-time {
   font-size: 12px;
-  color: var(--text-3, #64748b);
+  color: var(--text-3);
 }
 .auto-refresh-badge {
   display: inline-flex;
   align-items: center;
   gap: 4px;
   font-size: 12px;
-  color: var(--text-3, #64748b);
+  color: var(--text-3);
   padding: 2px 8px;
   border-radius: 4px;
-  background: var(--surface-sunken, #f5f7fb);
+  background: var(--surface-sunken);
   user-select: none;
 }
 
@@ -1919,12 +1919,12 @@ useRowDblclick(tableWrap, () => tableDataSource.value, handleView, 'id')
   font-size: 20px;
   font-weight: 600;
   font-family: 'SFMono-Regular', Consolas, 'Liberation Mono', Menlo, monospace;
-  color: var(--text-1, #0f172a);
+  color: var(--text-1);
 }
 
 .stat-card-label {
   font-size: 12px;
-  color: var(--text-2, #475569);
+  color: var(--text-2);
   margin-top: 4px;
 }
 
@@ -1934,7 +1934,7 @@ useRowDblclick(tableWrap, () => tableDataSource.value, handleView, 'id')
 }
 
 .user-name { font-weight: 500; }
-.user-nickname { font-size: 12px; color: var(--text-3, #64748b); }
+.user-nickname { font-size: 12px; color: var(--text-3); }
 
 /* ── 用户详情抽屉（只读）─────────────── */
 .detail-user-head {
@@ -1994,7 +1994,7 @@ useRowDblclick(tableWrap, () => tableDataSource.value, handleView, 'id')
   align-items: center;
   gap: 4px;
   font-size: 12px;
-  color: var(--text-3, #64748b);
+  color: var(--text-3);
   user-select: none;
 }
 .shortcut-hint {
@@ -2003,7 +2003,7 @@ useRowDblclick(tableWrap, () => tableDataSource.value, handleView, 'id')
   gap: 2px;
   padding: 1px 4px;
   border-radius: 3px;
-  background: var(--surface-sunken, #f5f7fb);
+  background: var(--surface-sunken);
 }
 .shortcut-hint kbd {
   display: inline-flex;
@@ -2014,9 +2014,9 @@ useRowDblclick(tableWrap, () => tableDataSource.value, handleView, 'id')
   padding: 0 3px;
   font-family: 'SFMono-Regular', Consolas, 'Liberation Mono', Menlo, monospace;
   font-size: 11px;
-  color: #606266;
-  background: var(--surface, #fff);
-  border: 1px solid #d0d5dd;
+  color: var(--text-2);
+  background: var(--surface);
+  border: 1px solid var(--border-default);
   border-radius: 3px;
   box-shadow: 0 1px 0 #d0d5dd;
   line-height: 18px;
@@ -2024,7 +2024,7 @@ useRowDblclick(tableWrap, () => tableDataSource.value, handleView, 'id')
 
 /* ── vxe-table 表头 2px 粗边框 ──────────────────── */
 .user-management :deep(.vxe-table-list-container .vxe-header--row .vxe-header--column) {
-  border-bottom: 2px solid #d0d5dd !important;
+  border-bottom: 2px solid var(--border-default) !important;
 }
 
 </style>

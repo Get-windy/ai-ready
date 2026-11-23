@@ -320,7 +320,7 @@
                       :pagination="false"
                       size="small"
                       row-key="rowKey"
-                    >
+                     :scroll="{ x: 'max-content' }">
                       <template #bodyCell="{ column, record }">
                         <template v-if="column.key === 'contact'">
                           <a-input
@@ -388,7 +388,7 @@
                   :pagination="false"
                   size="small"
                   row-key="rowKey"
-                >
+                 :scroll="{ x: 'max-content' }">
                   <template #bodyCell="{ column, record }">
                     <template v-if="column.key === 'min'">
                       <a-input-number
@@ -965,7 +965,7 @@ onMounted(() => {
 .config-layout__side {
   width: 180px;
   flex-shrink: 0;
-  border-right: 1px solid var(--border-subtle, #eef2f7);
+  border-right: 1px solid var(--border-subtle);
   padding-right: 8px;
   overflow: auto;
 }
@@ -982,8 +982,8 @@ onMounted(() => {
   padding-right: 8px;
 }
 .group-card {
-  background: var(--surface, #fff);
-  border: 1px solid var(--border-subtle, #eef2f7);
+  background: var(--surface);
+  border: 1px solid var(--border-subtle);
   border-radius: 6px;
   margin-bottom: 16px;
 }
@@ -1002,13 +1002,13 @@ onMounted(() => {
 }
 .group-tip {
   font-size: 12px;
-  color: var(--text-3, #64748b);
+  color: var(--text-3);
   line-height: 1.6;
   margin: -4px 0 12px;
 }
 .form-tip {
   font-size: 12px;
-  color: var(--text-3, #64748b);
+  color: var(--text-3);
   line-height: 1.6;
   margin-top: 2px;
 }
@@ -1020,16 +1020,16 @@ onMounted(() => {
   margin: 0 0 8px 24px;
 }
 .default-freight-row__label {
-  color: var(--text-2, #475569);
+  color: var(--text-2);
   font-size: 13px;
 }
 .default-freight-row__unit {
-  color: #606266;
+  color: var(--text-2);
   font-size: 12px;
 }
 .freight-hint {
   margin: -4px 0 12px 24px;
-  color: var(--danger-500, #e5484d);
+  color: var(--danger-500);
   font-size: 12px;
   line-height: 1.6;
 }
@@ -1046,27 +1046,27 @@ onMounted(() => {
   cursor: pointer;
 }
 .row-op--add {
-  color: var(--brand-500, #2f6bff);
+  color: var(--brand-500);
 }
 .row-op--del {
-  color: var(--danger-500, #e5484d);
+  color: var(--danger-500);
 }
 .table-foot {
   margin-top: 12px;
 }
 .pickup-empty {
   padding: 16px;
-  border: 1px dashed var(--border-default, #e2e8f0);
+  border: 1px dashed var(--border-default);
   border-radius: 4px;
-  color: #fa8c16;
+  color: var(--warning-500);
   font-size: 13px;
-  background: #fffbe6;
+  background: var(--warning-50);
 }
 .config-footer {
   position: sticky;
   bottom: 0;
   padding: 12px 0 16px;
-  background: var(--surface, #fff);
-  border-top: 1px solid var(--border-subtle, #eef2f7);
+  background: var(--surface);
+  border-top: 1px solid var(--border-subtle);
 }
 </style>

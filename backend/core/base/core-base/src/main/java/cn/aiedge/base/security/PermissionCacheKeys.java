@@ -38,13 +38,47 @@ public final class PermissionCacheKeys {
     private PermissionCacheKeys() {
     }
 
-    /** 某用户在**两份缓存**里的全部键（缓存失效时一次清干净） */
-    public static List<String> allFor(Long userId) {
-        String id = String.valueOf(userId);
+    /**
+     * 缓存键的租户维度：{@code <tenantId>:<userId>}。
+     *
+     * <p><b>为什么必须带租户</b>：角色与权限都是按当前租户算出来的
+     * （{@code sys_user_role} 行本身带 tenant_id）。平台超管「以某租户身份查看」后，
+     * 同一 userId 在不同租户下的角色集合可能完全不同。键若只有 userId：
+     * 一次 act-as 计算出的「租户内角色」会被后续未切换的会话命中，
+     * 表现为超管在后续登录时 {@code hasRole(SUPER_ADMIN)} 误判为 false
+     * （2026-11-22 实测：切换租户后重新登录，切换接口返回「仅平台管理员…」）。</p>
+     */
+    public static String tenantScoped(Long userId) {
+        Long tenantId = cn.aiedge.base.config.MyBatisPlusConfig.getCurrentTenantIdValue();
+        return (tenantId == null ? 0L : tenantId) + ":" + userId;
+    }
+
+    public static String unifiedPermission(Long userId) {
+        return UNIFIED_PERMISSION + tenantScoped(userId);
+    }
+
+    public static String unifiedRole(Long userId) {
+        return UNIFIED_ROLE + tenantScoped(userId);
+    }
+
+    public static String servicePermission(Long userId) {
+        return SERVICE_PERMISSION + tenantScoped(userId);
+    }
+
+    public static String serviceRole(Long userId) {
+        return SERVICE_ROLE + tenantScoped(userId);
+    }
+
+    /**
+     * 某用户在**两份缓存**里、**所有租户维度**下的键模式（缓存失效时一次清干净）。
+     * 调用方按这些模式做 KEYS 展开后批量删除。
+     */
+    public static List<String> patternsFor(Long userId) {
+        String suffix = ":" + userId;
         return List.of(
-                UNIFIED_PERMISSION + id,
-                UNIFIED_ROLE + id,
-                SERVICE_PERMISSION + id,
-                SERVICE_ROLE + id);
+                UNIFIED_PERMISSION + "*" + suffix,
+                UNIFIED_ROLE + "*" + suffix,
+                SERVICE_PERMISSION + "*" + suffix,
+                SERVICE_ROLE + "*" + suffix);
     }
 }

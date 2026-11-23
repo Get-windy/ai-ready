@@ -1030,13 +1030,13 @@ defineExpose({ handleQuery: loadData })
 
 .approval-header__breadcrumb {
   font-size: 12px;
-  color: var(--text-3, #64748b);
+  color: var(--text-3);
 }
 
 .approval-header__title {
   font-size: 18px;
   font-weight: 600;
-  color: var(--text-1, #0f172a);
+  color: var(--text-1);
   margin: 0;
 }
 
@@ -1051,7 +1051,7 @@ defineExpose({ handleQuery: loadData })
   align-items: center;
   gap: 4px;
   font-size: 12px;
-  color: var(--success-500, #16a34a);
+  color: var(--success-500);
   white-space: nowrap;
 }
 
@@ -1063,7 +1063,7 @@ defineExpose({ handleQuery: loadData })
 
 .update-time {
   font-size: 12px;
-  color: var(--text-3, #64748b);
+  color: var(--text-3);
   white-space: nowrap;
 }
 
@@ -1081,7 +1081,7 @@ defineExpose({ handleQuery: loadData })
   display: flex;
   align-items: center;
   padding: 16px;
-  background: var(--surface, #fff);
+  background: var(--surface);
   border-radius: 8px;
   box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08);
   transition: all 0.3s;
@@ -1115,32 +1115,32 @@ defineExpose({ handleQuery: loadData })
 
 .summary-title {
   font-size: 14px;
-  color: var(--text-2, #475569);
+  color: var(--text-2);
   margin-bottom: 4px;
 }
 
 .summary-value {
   font-size: 24px;
   font-weight: 600;
-  color: var(--text-1, #0f172a);
+  color: var(--text-1);
   font-family: 'SFMono-Regular', Consolas, 'Liberation Mono', Menlo, 'Courier New', monospace;
   font-variant-numeric: tabular-nums;
 }
 
 .summary-value.warning {
-  color: var(--warning-500, #f59e0b);
+  color: var(--warning-500);
 }
 
 
 .price-change {
   .old-price {
     font-size: 12px;
-    color: var(--text-3, #64748b);
+    color: var(--text-3);
   }
 
   .new-price {
     font-size: 12px;
-    color: var(--text-1, #0f172a);
+    color: var(--text-1);
     margin-left: 8px;
   }
 
@@ -1150,7 +1150,7 @@ defineExpose({ handleQuery: loadData })
     margin-left: 8px;
 
     &.increase {
-      color: var(--danger-500, #e5484d);
+      color: var(--danger-500);
     }
 
     &.decrease {
@@ -1161,11 +1161,11 @@ defineExpose({ handleQuery: loadData })
 
 .current-price {
   font-size: 16px;
-  color: var(--text-1, #0f172a);
+  color: var(--text-1);
 }
 
 .increase {
-  color: var(--danger-500, #e5484d);
+  color: var(--danger-500);
   font-weight: 500;
 }
 
@@ -1194,7 +1194,7 @@ defineExpose({ handleQuery: loadData })
 }
 
 .table-empty-text {
-  color: var(--text-3, #64748b);
+  color: var(--text-3);
   margin-bottom: 16px;
 }
 
@@ -1204,7 +1204,7 @@ defineExpose({ handleQuery: loadData })
   align-items: center;
   gap: 4px;
   font-size: 12px;
-  color: var(--text-3, #64748b);
+  color: var(--text-3);
   user-select: none;
 }
 .shortcut-hint {
@@ -1213,7 +1213,7 @@ defineExpose({ handleQuery: loadData })
   gap: 2px;
   padding: 1px 4px;
   border-radius: 3px;
-  background: var(--surface-sunken, #f5f7fb);
+  background: var(--surface-sunken);
 }
 .shortcut-hint kbd {
   display: inline-flex;
@@ -1224,9 +1224,9 @@ defineExpose({ handleQuery: loadData })
   padding: 0 3px;
   font-family: 'SFMono-Regular', Consolas, 'Liberation Mono', Menlo, monospace;
   font-size: 11px;
-  color: #606266;
-  background: var(--surface, #fff);
-  border: 1px solid #d0d5dd;
+  color: var(--text-2);
+  background: var(--surface);
+  border: 1px solid var(--border-default);
   border-radius: 3px;
   box-shadow: 0 1px 0 #d0d5dd;
   line-height: 18px;

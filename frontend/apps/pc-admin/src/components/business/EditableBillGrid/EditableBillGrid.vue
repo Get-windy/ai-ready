@@ -255,20 +255,20 @@ defineExpose({ handleProductChange })
   margin-bottom: 8px;
 }
 .scanner-label { font-size: 12px; color: #606266; }
-.scanner-hint { font-size: 12px; color: var(--text-3, #64748b); }
+.scanner-hint { font-size: 12px; color: var(--text-3); }
 .money-cell {
   font-variant-numeric: tabular-nums;
-  color: var(--text-1, #0f172a);
+  color: var(--text-1);
 }
 .grid-total {
   display: flex;
   gap: 24px;
   justify-content: flex-end;
   padding: 8px 12px;
-  background: var(--surface-sunken, #f5f7fb);
-  border-top: 1px solid var(--border-subtle, #eef2f7);
+  background: var(--surface-sunken);
+  border-top: 1px solid var(--border-subtle);
   font-size: 13px;
-  color: #606266;
+  color: var(--text-2);
 }
-.grid-total b { color: var(--text-1, #0f172a); }
+.grid-total b { color: var(--text-1); }
 </style>

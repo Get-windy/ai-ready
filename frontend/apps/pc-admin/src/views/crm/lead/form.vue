@@ -30,7 +30,7 @@
             title="页面配置"
             placement="bottom"
           >
-            <a-button
+            <a-button aria-label="设置"
               size="small"
               @click="showPageConfig = true"
             >
@@ -235,6 +235,6 @@ onMounted(() => {
 .shortcut-hint {
   margin-left: 6px;
   font-size: 12px;
-  color: var(--text-3, #64748b);
+  color: var(--text-3);
 }
 </style>

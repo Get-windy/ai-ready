@@ -22,7 +22,7 @@
               title="全部展开"
               placement="bottom"
             >
-              <a-button
+              <a-button aria-label="展开"
                 size="small"
                 :disabled="!hasTreeRows"
                 @click="expandAll"
@@ -34,7 +34,7 @@
               title="全部收起"
               placement="bottom"
             >
-              <a-button
+              <a-button aria-label="展开"
                 size="small"
                 :disabled="!hasTreeRows"
                 @click="collapseAll"
@@ -952,19 +952,19 @@ onUnmounted(() => {
 }
 .search-label {
   font-size: 13px;
-  color: var(--text-2, #475569);
+  color: var(--text-2);
   white-space: nowrap;
 }
 .btn-search {
   margin-left: 4px;
 }
 .btn-add {
-  background: #ff6b35 !important;
+  background: var(--accent-orange) !important;
   border-color: #ff6b35 !important;
   color: #fff !important;
 }
 .btn-add:hover {
-  background: #e55a2b !important;
+  background: var(--accent-orange-600) !important;
   border-color: #e55a2b !important;
 }
 .tree-cell {
@@ -973,7 +973,7 @@ onUnmounted(() => {
   gap: 2px;
 }
 .tree-toggle {
-  color: var(--text-2, #475569);
+  color: var(--text-2);
   cursor: pointer;
   font-size: 12px;
   width: 14px;
@@ -984,16 +984,16 @@ onUnmounted(() => {
   font-size: 14px;
 }
 .tree-icon.folder {
-  color: var(--warning-500, #f59e0b);
+  color: var(--warning-500);
 }
 .tree-icon.leaf {
-  color: var(--text-4, #94a3b8);
+  color: var(--text-4);
 }
 .name-cell {
   display: inline-block;
 }
 .cell-link {
-  color: var(--brand-500, #2f6bff);
+  color: var(--brand-500);
   cursor: pointer;
 }
 .cell-link:hover {
@@ -1008,20 +1008,20 @@ onUnmounted(() => {
   width: 48px;
   height: 48px;
   object-fit: contain;
-  border: 1px solid var(--border-subtle, #eef2f7);
+  border: 1px solid var(--border-subtle);
   border-radius: 4px;
 }
 .path-strip {
   padding: 6px 12px;
   font-size: 12px;
-  color: #888;
-  background: var(--surface-sunken, #f5f7fb);
-  border-top: 1px solid var(--border-subtle, #eef2f7);
+  color: var(--text-3);
+  background: var(--surface-sunken);
+  border-top: 1px solid var(--border-subtle);
 }
 .breadcrumb-text {
-  color: #888;
+  color: var(--text-3);
 }
 .breadcrumb-path {
-  color: var(--brand-500, #2f6bff);
+  color: var(--brand-500);
 }
 </style>

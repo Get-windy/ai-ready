@@ -34,28 +34,28 @@ const emit = defineEmits<{
 
 .field-label {
   font-size: 13px;
-  color: #666;
+  color: var(--text-2);
   font-weight: 500;
 }
 
 .field-input {
   height: 40px;
   padding: 0 12px;
-  border: 1px solid #dcdfe6;
+  border: 1px solid var(--border-default);
   border-radius: 8px;
   font-size: 14px;
-  color: #333;
+  color: var(--text-1);
   outline: none;
   transition: border-color 0.2s;
-  background: #f8f9fa;
+  background: var(--surface-hover);
 }
 
 .field-input:focus {
-  border-color: #1988fa;
-  background: #fff;
+  border-color: var(--brand-500);
+  background: var(--surface);
 }
 
 .field-input::placeholder {
-  color: #c0c4cc;
+  color: var(--text-4);
 }
 </style>

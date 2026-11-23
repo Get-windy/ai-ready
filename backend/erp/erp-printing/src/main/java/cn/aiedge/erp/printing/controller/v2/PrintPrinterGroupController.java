@@ -4,6 +4,7 @@ import cn.aiedge.common.result.ApiResponse;
 import cn.aiedge.erp.printing.dto.v2.PrinterGroupRequest;
 import cn.aiedge.erp.printing.dto.v2.PrinterGroupVO;
 import cn.aiedge.erp.printing.service.PrintPrinterGroupService;
+import cn.aiedge.erp.printing.support.PrintTenantSupport;
 import cn.dev33.satoken.annotation.SaCheckPermission;
 import cn.dev33.satoken.stp.StpUtil;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
@@ -25,18 +26,7 @@ public class PrintPrinterGroupController {
     private final PrintPrinterGroupService groupService;
 
     private Long resolveTenantId(Long headerTenantId) {
-        if (headerTenantId != null) {
-            return headerTenantId;
-        }
-        try {
-            Object sessionTenantId = StpUtil.getSession().get("tenantId");
-            if (sessionTenantId instanceof Number number) {
-                return number.longValue();
-            }
-        } catch (Exception e) {
-            log.warn("无法从Sa-Token会话获取tenantId: {}", e.getMessage());
-        }
-        return 1L;
+        return PrintTenantSupport.currentTenantId(headerTenantId);
     }
 
     private Long resolveUserId(Long headerUserId) {

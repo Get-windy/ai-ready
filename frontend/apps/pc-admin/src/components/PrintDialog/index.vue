@@ -232,7 +232,7 @@
           v-else-if="!previewHtml"
           class="preview-placeholder"
         >
-          <FileTextOutlined style="font-size: 48px; color: #d9d9d9;" />
+          <FileTextOutlined style="font-size: 48px; color: var(--text-4);" />
           <p>选择模板后自动预览；如未显示请点击「预览」</p>
         </div>
         <!--
@@ -995,7 +995,7 @@ defineExpose({ open, appliedBehavior: () => printBehavior.value })
 .option-label {
   font-size: 13px;
   font-weight: 500;
-  color: #262626;
+  color: var(--text-1);
 }
 
 .option-hint {
@@ -1003,7 +1003,7 @@ defineExpose({ open, appliedBehavior: () => printBehavior.value })
   font-size: 12px;
   line-height: 1.6;
   color: #d46b08;
-  background: #fff7e6;
+  background: var(--warning-50);
   border: 1px solid #ffe7ba;
   border-radius: 4px;
   padding: 6px 8px;
@@ -1025,7 +1025,7 @@ defineExpose({ open, appliedBehavior: () => printBehavior.value })
 /* 打印设置生效提示（读不到配置时不渲染） */
 .option-hint {
   padding: 6px 8px;
-  background: #f6ffed;
+  background: var(--success-50);
   border: 1px solid #d9f7be;
   border-radius: 4px;
   font-size: 12px;
@@ -1039,22 +1039,22 @@ defineExpose({ open, appliedBehavior: () => printBehavior.value })
 
 .option-hint--muted {
   background: #fafafa;
-  border-color: #f0f0f0;
+  border-color: var(--border-subtle);
   color: #8c8c8c;
 }
 
 .option-footer {
   margin-top: auto;
   padding-top: 12px;
-  border-top: 1px solid var(--border-subtle, #eef2f7);
+  border-top: 1px solid var(--border-subtle);
 }
 
 .print-preview {
   flex: 1;
   min-width: 0;
-  border: 1px solid var(--border-subtle, #eef2f7);
+  border: 1px solid var(--border-subtle);
   border-radius: 4px;
-  background: var(--surface-sunken, #f5f7fb);
+  background: var(--surface-sunken);
   overflow: auto;
   max-height: min(72vh, 760px);
 }
@@ -1065,9 +1065,9 @@ defineExpose({ open, appliedBehavior: () => printBehavior.value })
   z-index: 2;
   padding: 4px 10px;
   font-size: 12px;
-  color: #475569;
+  color: var(--text-2);
   background: rgba(255, 255, 255, 0.92);
-  border-bottom: 1px solid var(--border-subtle, #eef2f7);
+  border-bottom: 1px solid var(--border-subtle);
 }
 
 .preview-placeholder {
@@ -1077,7 +1077,7 @@ defineExpose({ open, appliedBehavior: () => printBehavior.value })
   justify-content: center;
   height: 100%;
   min-height: 400px;
-  color: var(--text-4, #94a3b8);
+  color: var(--text-4);
   gap: 12px;
 }
 
@@ -1103,7 +1103,7 @@ defineExpose({ open, appliedBehavior: () => printBehavior.value })
   height: 60vh;
   min-height: 400px;
   border: 0;
-  background: var(--surface, #fff);
+  background: var(--surface);
 }
 </style>
 

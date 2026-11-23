@@ -45,7 +45,7 @@
           <template #actionCell="{ index, empty }">
             <template v-if="!empty">
               <a-space :size="2">
-                <a-button
+                <a-button aria-label="新增"
                   type="link"
                   size="small"
                   class="action-add-btn"
@@ -54,7 +54,7 @@
                 >
                   <PlusCircleOutlined />
                 </a-button>
-                <a-button
+                <a-button aria-label="移除"
                   type="link"
                   size="small"
                   class="action-del-btn"
@@ -67,7 +67,7 @@
             </template>
             <template v-else>
               <a-space :size="2">
-                <a-button
+                <a-button aria-label="新增"
                   type="link"
                   size="small"
                   class="action-add-btn"
@@ -76,7 +76,7 @@
                 >
                   <PlusCircleOutlined />
                 </a-button>
-                <a-button
+                <a-button aria-label="移除"
                   type="link"
                   size="small"
                   class="action-del-btn"
@@ -559,10 +559,8 @@ const headerConfig = computed<BillHeaderConfig>(() => ({
   orderNo: formData.orderNo,
   showAttachment: true,
   actions: [
-    { key: 'print', label: '打印(F8)', icon: PrinterOutlined, children: [
-      { key: 'print-pre-order', label: '打印预订货单' },
-      { key: 'print-summary', label: '打印汇总' },
-    ]},
+    // 单据表单只打印当前这张预订货单；汇总属于列表页
+    { key: 'print', label: '打印(F8)', icon: PrinterOutlined },
     { key: 'config', label: '', icon: SettingOutlined, children: [
       { key: 'page-config', label: '页面配置' },
       { key: 'column-config', label: '列配置' },
@@ -1019,9 +1017,7 @@ function handleAction(actionKey: string, _parentKey?: string) {
       showFormColumnConfig.value = true
       break
     case 'save-draft': handleSaveDraft(); break
-    case 'print-pre-order':
-    case 'print-summary':
-      // 两个入口共用同一份模板 —— 模板本身就带合计与金额大写，「汇总」不会丢
+    case 'print':
       openPrintDialog()
       break
     case 'copy-pre-order':
@@ -1193,7 +1189,7 @@ function onKeyDown(e: KeyboardEvent) {
   }
   if (e.key === 'F8') {
     e.preventDefault()
-    handleAction('print-pre-order')
+    handleAction('print')
   }
 }
 
@@ -1215,12 +1211,12 @@ onUnmounted(() => {
 </script>
 
 <style scoped>
-.action-add-btn { color: var(--brand-500, #2f6bff); padding: 0; font-size: 14px; }
-.action-del-btn { color: var(--danger-500, #e5484d); padding: 0; font-size: 14px; }
+.action-add-btn { color: var(--brand-500); padding: 0; font-size: 14px; }
+.action-del-btn { color: var(--danger-500); padding: 0; font-size: 14px; }
 .remark-section { padding: 4px 0; }
 .remark-row { display: flex; align-items: center; gap: 8px; margin-bottom: 4px; }
-.remark-label { font-size: 12px; color: var(--text-2, #475569); white-space: nowrap; min-width: 60px; }
+.remark-label { font-size: 12px; color: var(--text-2); white-space: nowrap; min-width: 60px; }
 .remark-input { flex: 1; }
-.doc-info-row { display: flex; align-items: center; gap: 16px; padding: 6px 0; font-size: 12px; color: var(--text-3, #64748b); border-top: 1px solid var(--border-subtle, #eef2f7); }
-.doc-info-link { color: var(--brand-500, #2f6bff); font-size: 12px; }
+.doc-info-row { display: flex; align-items: center; gap: 16px; padding: 6px 0; font-size: 12px; color: var(--text-3); border-top: 1px solid var(--border-subtle); }
+.doc-info-link { color: var(--brand-500); font-size: 12px; }
 </style>

@@ -124,7 +124,7 @@
               title="页面配置"
               placement="bottom"
             >
-              <a-button
+              <a-button aria-label="设置"
                 size="small"
                 @click="showPageConfig = true"
               >
@@ -412,7 +412,7 @@
                       title="查看详情"
                       placement="bottom"
                     >
-                      <a-button
+                      <a-button aria-label="查看"
                         v-permission="'crm:customer:view'"
                         type="link"
                         size="small"
@@ -427,7 +427,7 @@
                       title="编辑"
                       placement="bottom"
                     >
-                      <a-button
+                      <a-button aria-label="编辑"
                         v-permission="'crm:customer:update'"
                         type="link"
                         size="small"
@@ -442,7 +442,7 @@
                       title="跟进"
                       placement="bottom"
                     >
-                      <a-button
+                      <a-button aria-label="消息"
                         v-permission="'crm:customer:follow'"
                         type="link"
                         size="small"
@@ -454,7 +454,7 @@
                       </a-button>
                     </a-tooltip>
                     <a-dropdown trigger="click">
-                      <a-button
+                      <a-button aria-label="更多"
                         type="link"
                         size="small"
                         class="action-more-btn"
@@ -507,7 +507,7 @@
                     >{{ level.label }}</a-tag>
                   </span>
                   <span class="kanban-column-count">{{ getCustomersByLevel(level.value).length }} 个</span>
-                  <a-button
+                  <a-button aria-label="新增"
                     v-permission="'crm:customer:create'"
                     type="link"
                     size="small"
@@ -654,7 +654,7 @@
           :pagination="false"
           row-key="id"
           size="small"
-        >
+         :scroll="{ x: 'max-content' }">
           <template #bodyCell="{ column, record }">
             <template v-if="column.key === 'followUpType'">
               {{ followUpTypeText(record.followUpType) }}
@@ -1772,21 +1772,21 @@ defineExpose({ handleQuery: fetchData })
   align-items: center;
   gap: 8px;
   font-size: 12px;
-  color: var(--text-2, #475569);
+  color: var(--text-2);
 }
 
 .update-time {
-  color: var(--text-3, #64748b);
+  color: var(--text-3);
 }
 
 /* ── 查询区（插槽内容样式必须自备，scoped 不作用到布局组件内部） ── */
-.search-area { padding: 8px 16px; background: var(--surface, #fff); border-bottom: 1px solid var(--border-subtle, #eef2f7); flex-shrink: 0; }
+.search-area { padding: 8px 16px; background: var(--surface); border-bottom: 1px solid var(--border-subtle); flex-shrink: 0; }
 .search-grid { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
 .search-item { display: flex; align-items: center; gap: 6px; }
 .search-item :deep(.ant-select) { min-width: 150px; }
 .search-item :deep(.ant-input-affix-wrapper) { width: 180px; }
 .search-actions { margin-left: auto; }
-.search-label { font-size: 13px; color: var(--text-2, #475569); white-space: nowrap; }
+.search-label { font-size: 13px; color: var(--text-2); white-space: nowrap; }
 
 /* ⚠️ 必须是 flex 纵向容器：BillTableList / BillDetailTable 根元素为 flex:1，
    父级非 flex 时表格高度会塌陷为 0 */
@@ -1805,7 +1805,7 @@ defineExpose({ handleQuery: fetchData })
   display: flex;
   align-items: center;
   padding: 16px;
-  background: var(--surface, #fff);
+  background: var(--surface);
   border-radius: 8px;
   box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08);
   transition: all 0.3s;
@@ -1854,20 +1854,20 @@ defineExpose({ handleQuery: fetchData })
 
 .stat-title {
   font-size: 14px;
-  color: var(--text-2, #475569);
+  color: var(--text-2);
   margin-bottom: 4px;
 }
 
 .stat-value {
   font-size: 24px;
   font-weight: 600;
-  color: var(--text-1, #0f172a);
+  color: var(--text-1);
   font-family: 'SFMono-Regular', Consolas, 'Liberation Mono', Menlo, 'Courier New', monospace;
 }
 
 .stat-desc {
   font-size: 12px;
-  color: var(--text-3, #64748b);
+  color: var(--text-3);
   margin-top: 4px;
 }
 
@@ -1877,7 +1877,7 @@ defineExpose({ handleQuery: fetchData })
 }
 
 .cell-link {
-  color: var(--brand-500, #2f6bff);
+  color: var(--brand-500);
   cursor: pointer;
 }
 
@@ -1902,7 +1902,7 @@ defineExpose({ handleQuery: fetchData })
 .kanban-column {
   flex: 1;
   min-width: 280px;
-  background-color: var(--surface-sunken, #f5f7fb);
+  background-color: var(--surface-sunken);
   border-radius: 8px;
   display: flex;
   flex-direction: column;
@@ -1910,8 +1910,8 @@ defineExpose({ handleQuery: fetchData })
 
 .kanban-column-header {
   padding: 12px 16px;
-  background-color: var(--surface, #fff);
-  border-bottom: 1px solid var(--border-subtle, #eef2f7);
+  background-color: var(--surface);
+  border-bottom: 1px solid var(--border-subtle);
   border-radius: 8px 8px 0 0;
   display: flex;
   justify-content: space-between;
@@ -1922,12 +1922,12 @@ defineExpose({ handleQuery: fetchData })
 .kanban-column-title {
   font-size: 14px;
   font-weight: 500;
-  color: var(--text-1, #0f172a);
+  color: var(--text-1);
 }
 
 .kanban-column-count {
   font-size: 12px;
-  color: var(--text-3, #64748b);
+  color: var(--text-3);
   margin-left: auto;
 }
 
@@ -1939,24 +1939,24 @@ defineExpose({ handleQuery: fetchData })
 
 .kanban-empty {
   text-align: center;
-  color: var(--text-4, #94a3b8);
+  color: var(--text-4);
   font-size: 12px;
   padding: 24px 0;
 }
 
 .kanban-card {
-  background-color: var(--surface, #fff);
+  background-color: var(--surface);
   border-radius: 6px;
   padding: 12px;
   margin-bottom: 8px;
   cursor: pointer;
   transition: all 0.2s;
-  border: 1px solid var(--border-subtle, #eef2f7);
+  border: 1px solid var(--border-subtle);
 }
 
 .kanban-card:hover {
   box-shadow: 0 2px 8px rgba(0, 0, 0, 0.12);
-  border-color: var(--brand-500, #2f6bff);
+  border-color: var(--brand-500);
 }
 
 .kanban-card-header {
@@ -1969,7 +1969,7 @@ defineExpose({ handleQuery: fetchData })
 .kanban-card-name {
   font-size: 14px;
   font-weight: 500;
-  color: var(--text-1, #0f172a);
+  color: var(--text-1);
 }
 
 .kanban-card-body {
@@ -1986,14 +1986,14 @@ defineExpose({ handleQuery: fetchData })
 }
 
 .kanban-card-label {
-  color: var(--text-3, #64748b);
+  color: var(--text-3);
   display: flex;
   align-items: center;
   gap: 4px;
 }
 
 .kanban-card-value {
-  color: #606266;
+  color: var(--text-2);
 }
 
 .kanban-card-footer {
@@ -2001,16 +2001,16 @@ defineExpose({ handleQuery: fetchData })
   justify-content: flex-end;
   margin-top: 8px;
   padding-top: 8px;
-  border-top: 1px solid var(--border-subtle, #eef2f7);
+  border-top: 1px solid var(--border-subtle);
 }
 
 /* ── 橙色新增按钮（CRM 模块统一） ──────────── */
 .btn-add {
-  background: #ff6b35 !important;
+  background: var(--accent-orange) !important;
   border-color: #ff6b35 !important;
 }
 .btn-add:hover {
-  background: #e55a2b !important;
+  background: var(--accent-orange-600) !important;
   border-color: #e55a2b !important;
 }
 
@@ -2036,7 +2036,7 @@ defineExpose({ handleQuery: fetchData })
   align-items: center;
   gap: 4px;
   font-size: 12px;
-  color: var(--text-3, #64748b);
+  color: var(--text-3);
   user-select: none;
 }
 .shortcut-hint {
@@ -2045,7 +2045,7 @@ defineExpose({ handleQuery: fetchData })
   gap: 2px;
   padding: 1px 4px;
   border-radius: 3px;
-  background: var(--surface-sunken, #f5f7fb);
+  background: var(--surface-sunken);
 }
 .shortcut-hint kbd {
   display: inline-flex;
@@ -2056,9 +2056,9 @@ defineExpose({ handleQuery: fetchData })
   padding: 0 3px;
   font-family: 'SFMono-Regular', Consolas, 'Liberation Mono', Menlo, monospace;
   font-size: 11px;
-  color: #606266;
-  background: var(--surface, #fff);
-  border: 1px solid #d0d5dd;
+  color: var(--text-2);
+  background: var(--surface);
+  border: 1px solid var(--border-default);
   border-radius: 3px;
   box-shadow: 0 1px 0 #d0d5dd;
   line-height: 18px;
@@ -2070,10 +2070,10 @@ defineExpose({ handleQuery: fetchData })
   align-items: center;
   gap: 4px;
   font-size: 12px;
-  color: var(--text-3, #64748b);
+  color: var(--text-3);
   padding: 2px 8px;
   border-radius: 4px;
-  background: var(--surface-sunken, #f5f7fb);
+  background: var(--surface-sunken);
   user-select: none;
 }
 
@@ -2081,7 +2081,7 @@ defineExpose({ handleQuery: fetchData })
 .skeleton-loading {
   padding: 24px;
   margin: 12px 16px;
-  background: var(--surface, #fff);
+  background: var(--surface);
   border-radius: 8px;
 }
 </style>

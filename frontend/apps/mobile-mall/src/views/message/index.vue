@@ -229,11 +229,12 @@ function onMessageClick(msg: MallMessage) {
 <style lang="scss" scoped>
 .message-page {
   min-height: 100vh;
-  background: var(--surface-sunken, #f5f7fb);
+  min-height: 100dvh;
+  background: var(--surface-sunken);
 }
 
 .service-hero {
-  background: linear-gradient(135deg, var(--mall-primary, var(--brand-500, #2f6bff)), #4facfe);
+  background: linear-gradient(135deg, var(--mall-primary, var(--brand-500)), #4facfe);
   padding: 24px 16px;
   display: flex;
   flex-direction: column;
@@ -246,7 +247,7 @@ function onMessageClick(msg: MallMessage) {
 
 .service-ask {
   margin: -16px 12px 0;
-  background: var(--surface, #fff);
+  background: var(--surface);
   border-radius: 8px;
   padding: 8px 0 12px;
   box-shadow: 0 2px 8px rgba(0, 0, 0, 0.04);
@@ -256,23 +257,23 @@ function onMessageClick(msg: MallMessage) {
 
 .section {
   margin-top: 12px;
-  background: var(--surface, #fff);
+  background: var(--surface);
 
   .section-title {
     padding: 12px 16px 4px;
     font-size: 14px;
-    color: #323233;
+    color: var(--text-1);
     font-weight: 600;
   }
 }
 
-.cell-icon { margin-right: 8px; color: var(--mall-primary, var(--brand-500, #2f6bff)); }
+.cell-icon { margin-right: 8px; color: var(--mall-primary, var(--brand-500)); }
 
 .tip {
   margin: 12px 16px;
   padding: 10px 12px;
-  background: #fffbe8;
-  color: #ed6a0c;
+  background: var(--warning-50);
+  color: var(--warning-600);
   font-size: 12px;
   line-height: 1.6;
   border-radius: 6px;
@@ -281,7 +282,7 @@ function onMessageClick(msg: MallMessage) {
 .empty-tip {
   margin-top: 8px;
   font-size: 12px;
-  color: var(--text-3, #64748b);
+  color: var(--text-3);
   line-height: 1.7;
 }
 
@@ -295,12 +296,12 @@ function onMessageClick(msg: MallMessage) {
   align-items: center;
   justify-content: space-between;
   padding: 10px 16px;
-  background: var(--surface, #fff);
+  background: var(--surface);
   border-bottom: 1px solid #f2f3f5;
 
   &__count {
     font-size: 13px;
-    color: var(--text-3, #64748b);
+    color: var(--text-3);
   }
 }
 
@@ -312,11 +313,11 @@ function onMessageClick(msg: MallMessage) {
 
 .msg-item {
   padding: 12px 16px;
-  background: var(--surface, #fff);
+  background: var(--surface);
   border-bottom: 1px solid #f5f6f8;
 
   &:active {
-    background: #f7f8fa;
+    background: var(--surface-hover);
   }
 
   &__head {
@@ -329,7 +330,7 @@ function onMessageClick(msg: MallMessage) {
     width: 7px;
     height: 7px;
     border-radius: 50%;
-    background: #ee0a24;
+    background: var(--danger-500);
     flex: 0 0 auto;
   }
 
@@ -337,7 +338,7 @@ function onMessageClick(msg: MallMessage) {
     flex: 1;
     min-width: 0;
     font-size: 14px;
-    color: var(--text-1, #0f172a);
+    color: var(--text-1);
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
@@ -347,7 +348,7 @@ function onMessageClick(msg: MallMessage) {
     margin-top: 6px;
     font-size: 13px;
     line-height: 1.6;
-    color: var(--text-2, #475569);
+    color: var(--text-2);
     display: -webkit-box;
     -webkit-line-clamp: 2;
     -webkit-box-orient: vertical;
@@ -360,7 +361,7 @@ function onMessageClick(msg: MallMessage) {
     justify-content: space-between;
     gap: 8px;
     font-size: 12px;
-    color: var(--text-3, #94a3b8);
+    color: var(--text-3);
   }
 
   /* 未读：标题加粗（与红点同时出现，不只依赖颜色） */
@@ -376,7 +377,7 @@ function onMessageClick(msg: MallMessage) {
   gap: 10px;
   padding: 12px 16px;
   font-size: 12px;
-  color: #ee0a24;
-  background: #fff;
+  color: var(--danger-500);
+  background: var(--surface);
 }
 </style>

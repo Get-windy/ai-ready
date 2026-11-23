@@ -77,7 +77,7 @@
       :loading="loading"
       :pagination="pagination"
       :row-selection="rowSelection"
-      :scroll="{ y: 300 }"
+      :scroll="{ x: 'max-content', y: 300  }"
       row-key="id"
       size="small"
       @change="handleTableChange"
@@ -342,7 +342,7 @@ watch(visible, (val) => {
 <style scoped>
 .search-filter-area {
   padding: 12px 16px;
-  background: var(--surface-sunken, #f5f7fb);
+  background: var(--surface-sunken);
   border-radius: 4px;
   margin-bottom: 12px;
 }
@@ -353,12 +353,12 @@ watch(visible, (val) => {
   gap: 12px;
   padding: 8px 0;
   margin-top: 12px;
-  border-top: 1px solid var(--border-subtle, #eef2f7);
+  border-top: 1px solid var(--border-subtle);
 }
 
 .selected-count {
   font-size: 13px;
-  color: var(--text-2, #475569);
+  color: var(--text-2);
 }
 
 .selected-preview {
@@ -370,7 +370,7 @@ watch(visible, (val) => {
 
 .more-count {
   font-size: 12px;
-  color: var(--text-3, #64748b);
+  color: var(--text-3);
 }
 
 .currency-value {

@@ -15,8 +15,11 @@ const form = ref({
 
 const loading = ref(false)
 const showPassword = ref(false)
+/** 登录失败的内联提示：Vant toast 读屏不友好，这里额外给一个 aria-live 区域 */
+const loginError = ref('')
 
 const handleLogin = async () => {
+  loginError.value = ''
   if (!form.value.phone) {
     Dialog.alert({ message: '请输入手机号' })
     return
@@ -45,7 +48,8 @@ const handleLogin = async () => {
       router.replace(redirect)
     })
   } catch (err: any) {
-    showToast(err?.response?.data?.message || err?.message || '登录失败，请检查网络连接')
+    loginError.value = err?.response?.data?.message || err?.message || '登录失败，请检查网络连接'
+    showToast(loginError.value)
   } finally {
     loading.value = false
     closeToast()
@@ -95,12 +99,16 @@ const handleForgotPassword = () => {
         <div class="form-actions">
           <Checkbox v-model="form.agree" shape="square">
             我已同意
-            <span class="link">用户协议</span>
+            <RouterLink class="link" :to="{ path: '/legal', query: { type: 'agreement' } }">《用户协议》</RouterLink>
             和
-            <span class="link">隐私政策</span>
+            <RouterLink class="link" :to="{ path: '/legal', query: { type: 'privacy' } }">《隐私政策》</RouterLink>
           </Checkbox>
         </div>
         
+        <p v-if="loginError" class="login-error" role="alert" aria-live="assertive">
+          {{ loginError }}
+        </p>
+
         <div class="submit-section">
           <Button 
             block 
@@ -124,7 +132,8 @@ const handleForgotPassword = () => {
 <style lang="scss" scoped>
 .login-page {
   min-height: 100vh;
-  background: var(--surface, #fff);
+  min-height: 100dvh;
+  background: var(--surface);
   padding: 40px 20px;
 }
 
@@ -147,14 +156,24 @@ const handleForgotPassword = () => {
   .title {
     font-size: 24px;
     font-weight: 600;
-    color: var(--text-1, #0f172a);
+    color: var(--text-1);
   }
   
   .subtitle {
     font-size: 14px;
-    color: var(--text-3, #64748b);
+    color: var(--text-3);
     margin-top: 8px;
   }
+}
+
+.login-error {
+  margin: 12px 16px 0;
+  padding: 10px 12px;
+  border-radius: var(--radius-md, 10px);
+  background: var(--danger-50);
+  color: var(--danger-600);
+  font-size: 13px;
+  line-height: 1.5;
 }
 
 .login-form {
@@ -162,7 +181,10 @@ const handleForgotPassword = () => {
     padding: 16px;
     
     .link {
-      color: var(--brand-500, #2f6bff);
+      color: var(--brand-500);
+      text-decoration: none;
+      /* 触控目标：链接嵌在句子中间，用 padding 撑到可点的下限 */
+      padding: 4px 0;
     }
   }
   
@@ -176,7 +198,7 @@ const handleForgotPassword = () => {
     padding: 0 16px;
     
     .action-link {
-      color: var(--brand-500, #2f6bff);
+      color: var(--brand-500);
       font-size: 14px;
     }
   }
@@ -201,7 +223,7 @@ const handleForgotPassword = () => {
     span {
       margin-top: 8px;
       font-size: 12px;
-      color: var(--text-3, #64748b);
+      color: var(--text-3);
     }
   }
 }

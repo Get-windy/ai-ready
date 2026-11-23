@@ -46,7 +46,7 @@ const handleBannerClick = (url: string) => {
           </template>
           <template #error>
             <div class="banner-placeholder">
-              <van-icon name="photo-fail" size="32" color="#c8c9cc" />
+              <van-icon name="photo-fail" size="32" color="var(--text-4)" />
             </div>
           </template>
         </VanImage>
@@ -70,7 +70,7 @@ const handleBannerClick = (url: string) => {
   }
 
   :deep(.van-swipe__indicator--active) {
-    background-color: var(--surface, #fff);
+    background-color: var(--surface);
   }
 }
 
@@ -83,7 +83,7 @@ const handleBannerClick = (url: string) => {
 .banner-placeholder {
   width: 100%;
   height: 160px;
-  background-color: #f0f1f3;
+  background-color: var(--surface-hover);
   display: flex;
   align-items: center;
   justify-content: center;

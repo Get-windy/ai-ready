@@ -388,7 +388,7 @@
           v-else
           class="lp-placeholder"
         >
-          <FileTextOutlined style="font-size: 42px; color: #d9d9d9;" />
+          <FileTextOutlined style="font-size: 42px; color: var(--text-4);" />
           <p>{{ !useBackendRender && rowsSnapshot.length === 0 ? '请先勾选数据行' : '点击「预览」查看标签排版' }}</p>
         </div>
       </section>
@@ -1149,14 +1149,14 @@ defineExpose({ open })
 
 .lp-scene-desc {
   font-size: 12px;
-  color: var(--text-3, #64748b);
+  color: var(--text-3);
   line-height: 1.6;
 }
 
 .lp-scene-fields {
   font-size: 12px;
   line-height: 1.8;
-  color: var(--text-3, #64748b);
+  color: var(--text-3);
 }
 
 .lp-scene-fields code {
@@ -1165,8 +1165,8 @@ defineExpose({ open })
   padding: 0 4px;
   font-family: 'SFMono-Regular', Consolas, monospace;
   font-size: 11px;
-  color: var(--text-2, #475569);
-  background: var(--surface-sunken, #f1f5f9);
+  color: var(--text-2);
+  background: var(--surface-sunken);
   border-radius: 3px;
 }
 
@@ -1179,19 +1179,19 @@ defineExpose({ open })
 .lp-label {
   font-size: 13px;
   font-weight: 500;
-  color: var(--text-1, #262626);
+  color: var(--text-1);
 }
 
 .lp-hint {
   font-size: 12px;
   line-height: 1.6;
-  color: var(--text-3, #64748b);
+  color: var(--text-3);
 }
 
 .lp-hint-warn {
   padding: 6px 8px;
   color: #ad6800;
-  background: #fffbe6;
+  background: var(--warning-50);
   border: 1px solid #ffe58f;
   border-radius: 4px;
 }
@@ -1205,10 +1205,10 @@ defineExpose({ open })
 .lp-tip {
   margin-top: auto;
   padding-top: 10px;
-  border-top: 1px solid var(--border-subtle, #eef2f7);
+  border-top: 1px solid var(--border-subtle);
   font-size: 12px;
   line-height: 1.7;
-  color: var(--text-3, #64748b);
+  color: var(--text-3);
 }
 
 .lp-remote-head {
@@ -1222,7 +1222,7 @@ defineExpose({ open })
   align-items: center;
   gap: 8px;
   font-size: 12px;
-  color: var(--text-3, #64748b);
+  color: var(--text-3);
 }
 
 .lp-chain-list {
@@ -1234,10 +1234,10 @@ defineExpose({ open })
 }
 
 .lp-chain {
-  border: 1px solid var(--border-subtle, #eef2f7);
+  border: 1px solid var(--border-subtle);
   border-radius: 6px;
   padding: 8px 10px;
-  background: var(--surface-sunken, #fafbfc);
+  background: var(--surface-sunken);
 }
 
 .lp-chain-head {
@@ -1249,14 +1249,14 @@ defineExpose({ open })
 
 .lp-chain-count {
   font-size: 12px;
-  color: var(--text-3, #64748b);
+  color: var(--text-3);
   white-space: nowrap;
 }
 
 .lp-chain-desc {
   margin: 4px 0 2px;
   font-size: 12px;
-  color: var(--text-3, #64748b);
+  color: var(--text-3);
 }
 
 .lp-node {
@@ -1265,31 +1265,31 @@ defineExpose({ open })
   gap: 2px;
   margin-top: 6px;
   padding-left: 8px;
-  border-left: 2px solid var(--border-subtle, #e2e8f0);
+  border-left: 2px solid var(--border-subtle);
 }
 
 .lp-node-order {
   display: inline-block;
   min-width: 22px;
-  color: var(--brand-500, #2f6bff);
+  color: var(--brand-500);
   font-family: 'SFMono-Regular', Consolas, monospace;
 }
 
 .lp-node-printer {
-  color: var(--text-3, #64748b);
+  color: var(--text-3);
 }
 
 .lp-node-tpl {
   padding-left: 22px;
   font-size: 11px;
-  color: var(--text-4, #94a3b8);
+  color: var(--text-4);
 }
 
 .lp-dispatch {
   padding: 8px 10px;
   font-size: 12px;
   line-height: 1.7;
-  color: var(--text-2, #475569);
+  color: var(--text-2);
   background: #f0f7ff;
   border: 1px solid #bae0ff;
   border-radius: 4px;
@@ -1298,9 +1298,9 @@ defineExpose({ open })
 .lp-preview {
   flex: 1;
   min-width: 0;
-  border: 1px solid var(--border-subtle, #eef2f7);
+  border: 1px solid var(--border-subtle);
   border-radius: 6px;
-  background: var(--surface-sunken, #f5f7fb);
+  background: var(--surface-sunken);
   display: flex;
   flex-direction: column;
   overflow: hidden;
@@ -1313,14 +1313,14 @@ defineExpose({ open })
   gap: 12px;
   padding: 8px 12px;
   font-size: 13px;
-  color: var(--text-1, #0f172a);
-  background: var(--surface, #fff);
-  border-bottom: 1px solid var(--border-subtle, #eef2f7);
+  color: var(--text-1);
+  background: var(--surface);
+  border-bottom: 1px solid var(--border-subtle);
 }
 
 .lp-preview-meta {
   font-size: 12px;
-  color: var(--text-3, #64748b);
+  color: var(--text-3);
 }
 
 .lp-preview-scroll {
@@ -1336,7 +1336,7 @@ defineExpose({ open })
   height: 58vh;
   min-height: 480px;
   border: 0;
-  background: #fff;
+  background: var(--surface);
   box-shadow: 0 2px 10px rgba(15, 23, 42, 0.08);
 }
 
@@ -1349,14 +1349,14 @@ defineExpose({ open })
   gap: 12px;
   padding: 24px;
   min-height: 480px;
-  color: var(--text-4, #94a3b8);
+  color: var(--text-4);
   font-size: 13px;
 }
 
 .lp-empty-desc {
   font-size: 13px;
   line-height: 1.8;
-  color: var(--text-2, #475569);
+  color: var(--text-2);
 }
 
 .lp-empty-desc p {
@@ -1364,14 +1364,14 @@ defineExpose({ open })
 }
 
 .lp-empty-meta {
-  color: var(--text-3, #64748b);
+  color: var(--text-3);
   font-size: 12px;
 }
 
 .lp-empty-meta code {
   padding: 1px 4px;
   font-family: 'SFMono-Regular', Consolas, monospace;
-  background: var(--surface-sunken, #f1f5f9);
+  background: var(--surface-sunken);
   border-radius: 3px;
 }
 </style>

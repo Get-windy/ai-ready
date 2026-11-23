@@ -429,7 +429,7 @@ onMounted(() => {
 
 .eff-page-header__hint {
   font-size: 12px;
-  color: var(--text-3, #64748b);
+  color: var(--text-3);
 }
 
 .section-intro {
@@ -443,7 +443,7 @@ onMounted(() => {
 .section-intro__body {
   font-size: 12px;
   line-height: 1.7;
-  color: var(--text-2, #475569);
+  color: var(--text-2);
 }
 
 .eff-toolbar {
@@ -456,7 +456,7 @@ onMounted(() => {
 
 .eff-toolbar__hint {
   font-size: 12px;
-  color: var(--text-3, #64748b);
+  color: var(--text-3);
 }
 
 /* ── 指标卡：与角色权限页「概要」同一视觉语言 ── */
@@ -469,8 +469,8 @@ onMounted(() => {
 
 .eff-card {
   padding: 12px 14px;
-  background: var(--surface, #fff);
-  border: 1px solid var(--border-subtle, #eef2f7);
+  background: var(--surface);
+  border: 1px solid var(--border-subtle);
   border-radius: 8px;
 }
 
@@ -482,13 +482,13 @@ onMounted(() => {
 
 .eff-card__label {
   font-size: 13px;
-  color: var(--text-1, #0f172a);
+  color: var(--text-1);
 }
 
 .eff-card__hint {
   margin-top: 2px;
   font-size: 12px;
-  color: var(--text-3, #64748b);
+  color: var(--text-3);
   line-height: 1.5;
 }
 </style>

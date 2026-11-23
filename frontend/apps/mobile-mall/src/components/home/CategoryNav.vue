@@ -83,7 +83,7 @@ const handleCategoryClick = (category: CategoryItem) => {
 .category-nav {
   margin: 0 12px 12px;
   padding: 12px 0;
-  background: var(--surface, #fff);
+  background: var(--surface);
   border-radius: 8px;
   overflow: hidden;
 
@@ -115,7 +115,7 @@ const handleCategoryClick = (category: CategoryItem) => {
   width: 48px;
   height: 48px;
   border-radius: 50%;
-  background: #f0f1f3;
+  background: var(--surface-hover);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -129,14 +129,14 @@ const handleCategoryClick = (category: CategoryItem) => {
 
   .icon-placeholder {
     font-size: 20px;
-    color: var(--text-3, #64748b);
+    color: var(--text-3);
     font-weight: 600;
   }
 }
 
 .category-name {
   font-size: 12px;
-  color: var(--text-1, #0f172a);
+  color: var(--text-1);
   text-align: center;
   line-height: 1.2;
   max-width: 100%;

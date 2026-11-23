@@ -44,7 +44,7 @@
               </a-select-option>
             </a-select>
             <a-tooltip title="保存为查询方案">
-              <a-button
+              <a-button aria-label="新增"
                 size="small"
                 @click="saveScheme"
               >
@@ -559,7 +559,7 @@
           <p>参与匹配素材：<b>{{ matchResult.total }}</b> 张</p>
           <p>匹配成功：<b style="color:#52c41a">{{ matchResult.matched }}</b> 张</p>
           <p>匹配到多个商品跳过：<b style="color:#faad14">{{ matchResult.ambiguous }}</b> 张</p>
-          <p>未匹配：<b style="color:#999">{{ matchResult.unmatched }}</b> 张</p>
+          <p>未匹配：<b style="color:var(--text-4)">{{ matchResult.unmatched }}</b> 张</p>
         </div>
       </a-modal>
     </PageContainer>
@@ -1038,7 +1038,7 @@ onMounted(() => {
 }
 .search-label {
   font-size: 13px;
-  color: var(--text-2, #475569);
+  color: var(--text-2);
   white-space: nowrap;
 }
 .btn-search {
@@ -1046,11 +1046,11 @@ onMounted(() => {
 }
 
 .btn-orange {
-  background: #ff6b35 !important;
+  background: var(--accent-orange) !important;
   border-color: #ff6b35 !important;
 }
 .btn-orange:hover {
-  background: #e55a2b !important;
+  background: var(--accent-orange-600) !important;
   border-color: #e55a2b !important;
 }
 
@@ -1078,9 +1078,9 @@ onMounted(() => {
   width: 100px;
   height: 100px;
   object-fit: cover;
-  border: 1px solid var(--border-subtle, #eef2f7);
+  border: 1px solid var(--border-subtle);
   border-radius: 4px;
-  background: var(--surface-sunken, #f5f7fb);
+  background: var(--surface-sunken);
 }
 .image-cell-actions {
   display: flex;
@@ -1090,7 +1090,7 @@ onMounted(() => {
   margin-top: 4px;
 }
 .image-del {
-  color: var(--danger-500, #e5484d);
+  color: var(--danger-500);
   cursor: pointer;
   font-size: 14px;
 }
@@ -1100,22 +1100,22 @@ onMounted(() => {
   align-items: center;
   gap: 3px;
   font-size: 12px;
-  color: var(--brand-500, #2f6bff);
+  color: var(--brand-500);
   cursor: pointer;
   user-select: none;
 }
 .image-main-tag .main-dot {
   width: 10px;
   height: 10px;
-  border: 1px solid var(--brand-500, #2f6bff);
+  border: 1px solid var(--brand-500);
   border-radius: 50%;
   box-sizing: border-box;
 }
 .image-main-tag.is-main .main-dot {
-  background: var(--brand-500, #2f6bff);
+  background: var(--brand-500);
 }
 .image-empty {
-  color: var(--text-4, #94a3b8);
+  color: var(--text-4);
 }
 
 /* ── 图片空间 ── */
@@ -1131,13 +1131,13 @@ onMounted(() => {
   align-items: center;
   gap: 12px;
   padding: 8px 12px;
-  border-bottom: 1px solid var(--border-subtle, #eef2f7);
+  border-bottom: 1px solid var(--border-subtle);
   flex-shrink: 0;
 }
 .space-title {
   font-size: 13px;
   font-weight: 500;
-  color: var(--text-1, #0f172a);
+  color: var(--text-1);
 }
 .space-tip {
   flex: 1;
@@ -1185,7 +1185,7 @@ onMounted(() => {
   display: flex;
   align-items: center;
   justify-content: center;
-  background: var(--surface-sunken, #f5f7fb);
+  background: var(--surface-sunken);
   border-radius: 4px;
   overflow: hidden;
 }
@@ -1199,7 +1199,7 @@ onMounted(() => {
   top: 4px;
   right: 4px;
   font-size: 16px;
-  background: var(--surface, #fff);
+  background: var(--surface);
   border-radius: 50%;
   line-height: 1;
 }
@@ -1207,14 +1207,14 @@ onMounted(() => {
   display: inline-block;
   width: 14px;
   height: 14px;
-  border: 1px solid var(--border-default, #e2e8f0);
+  border: 1px solid var(--border-default);
   border-radius: 50%;
-  background: var(--surface, #fff);
+  background: var(--surface);
 }
 .image-grid-name {
   margin-top: 4px;
   font-size: 12px;
-  color: var(--text-2, #475569);
+  color: var(--text-2);
   text-align: center;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -1230,11 +1230,11 @@ onMounted(() => {
 }
 .pick-product-tip {
   font-size: 13px;
-  color: var(--text-1, #0f172a);
+  color: var(--text-1);
   margin-bottom: 10px;
 }
 .tip-muted {
-  color: var(--text-3, #64748b);
+  color: var(--text-3);
   font-size: 12px;
 }
 .pick-grid {

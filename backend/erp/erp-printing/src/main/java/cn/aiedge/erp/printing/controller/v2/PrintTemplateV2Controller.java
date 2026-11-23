@@ -1,12 +1,14 @@
 package cn.aiedge.erp.printing.controller.v2;
 
 import cn.aiedge.common.result.ApiResponse;
+import cn.aiedge.erp.printing.dto.v2.PrintTemplateCopyRequest;
 import cn.aiedge.erp.printing.dto.v2.PrintTemplateCreateRequest;
 import cn.aiedge.erp.printing.dto.v2.PrintTemplateVO;
 import cn.aiedge.erp.printing.entity.v2.SysPrintTemplate;
 import cn.aiedge.erp.printing.mapper.SysPrintTemplateMapper;
 import cn.aiedge.erp.printing.service.PrintTemplateVersionService;
 import cn.aiedge.erp.printing.support.PrintTemplateScene;
+import cn.aiedge.erp.printing.support.PrintTenantSupport;
 import cn.dev33.satoken.stp.StpUtil;
 import cn.hutool.core.util.StrUtil;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
@@ -37,21 +39,11 @@ public class PrintTemplateV2Controller {
     private final PrintTemplateVersionService versionService;
 
     /**
-     * 从 Sa-Token 会话或请求头获取 tenantId
+     * 从请求头 / 当前租户上下文获取 tenantId。
+     * 走 PrintTenantSupport：平台超管切换（act-as）后与业务查询同口径。
      */
     private Long resolveTenantId(Long headerTenantId) {
-        if (headerTenantId != null) {
-            return headerTenantId;
-        }
-        try {
-            Object sessionTenantId = StpUtil.getSession().get("tenantId");
-            if (sessionTenantId instanceof Number) {
-                return ((Number) sessionTenantId).longValue();
-            }
-        } catch (Exception e) {
-            log.warn("无法从Sa-Token会话获取tenantId: {}", e.getMessage());
-        }
-        return 1L; // 默认租户
+        return PrintTenantSupport.currentTenantId(headerTenantId);
     }
 
     /**
@@ -307,7 +299,7 @@ public class PrintTemplateV2Controller {
     @Transactional(rollbackFor = Exception.class)
     public ResponseEntity<ApiResponse<Object>> copy(
             @PathVariable Long id,
-            @RequestParam String newName,
+            @Valid @RequestBody PrintTemplateCopyRequest request,
             @RequestHeader(required = false) Long tenantId,
             @RequestHeader(required = false) Long userId) {
         Long resolvedTenantId = resolveTenantId(tenantId);
@@ -315,6 +307,18 @@ public class PrintTemplateV2Controller {
         SysPrintTemplate source = templateMapper.selectById(id);
         if (source == null || !source.getTenantId().equals(resolvedTenantId)) {
             return ResponseEntity.badRequest().body(ApiResponse.fail("模板不存在"));
+        }
+
+        String newName = request.getNewName();
+        // 复用 create 的命名唯一口径：同一 (租户, 单据, 场景) 内重名会撞唯一索引，
+        // 在插入前给出可读错误，而不是让用户看到 500。
+        LambdaQueryWrapper<SysPrintTemplate> nameCheck = new LambdaQueryWrapper<>();
+        nameCheck.eq(SysPrintTemplate::getTenantId, resolvedTenantId)
+                .eq(SysPrintTemplate::getPageCode, source.getPageCode())
+                .eq(SysPrintTemplate::getScene, source.getScene())
+                .eq(SysPrintTemplate::getTemplateName, newName);
+        if (templateMapper.selectCount(nameCheck) > 0) {
+            return ResponseEntity.badRequest().body(ApiResponse.fail("模板名称已存在: " + newName));
         }
 
         SysPrintTemplate copy = new SysPrintTemplate();

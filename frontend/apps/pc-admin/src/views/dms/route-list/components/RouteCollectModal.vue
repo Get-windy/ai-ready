@@ -72,7 +72,7 @@
           size="small"
           row-key="billNo"
           bordered
-          :scroll="{ y: 240 }"
+          :scroll="{ x: 'max-content', y: 240 }"
         >
           <template #bodyCell="{ column, record }">
             <template v-if="column.dataIndex === 'result'">
@@ -99,7 +99,7 @@
             size="small"
             row-key="id"
             bordered
-          >
+           :scroll="{ x: 'max-content' }">
             <template #bodyCell="{ column, record }">
               <template v-if="column.dataIndex === 'latitude'">
                 <a-input-number
@@ -188,7 +188,7 @@
           row-key="__key"
           bordered
           :row-selection="{ selectedRowKeys: selectedKeys, onChange: onSelectChange }"
-          :scroll="{ y: 260 }"
+          :scroll="{ x: 'max-content', y: 260 }"
         >
           <template #bodyCell="{ column, record }">
             <template v-if="column.dataIndex === 'geo'">
@@ -443,8 +443,8 @@ async function handleManualAdd() {
 </script>
 
 <style scoped>
-.tip { font-size: 12px; color: var(--text-2, #475569); margin-bottom: 10px; line-height: 20px; }
+.tip { font-size: 12px; color: var(--text-2); margin-bottom: 10px; line-height: 20px; }
 .row { margin-bottom: 10px; }
-.geo-block { margin-top: 12px; border-top: 1px dashed var(--border-subtle, #eef2f7); padding-top: 10px; }
+.geo-block { margin-top: 12px; border-top: 1px dashed var(--border-subtle); padding-top: 10px; }
 .geo-title { font-size: 12px; color: #d46b08; margin-bottom: 8px; display: flex; align-items: center; gap: 6px; }
 </style>

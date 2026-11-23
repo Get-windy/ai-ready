@@ -84,9 +84,10 @@ interface Props {
 const props = withDefaults(defineProps<Props>(), {
   direction: 'horizontal',
   size: 'default',
-  activeColor: '#409eff',
-  completedColor: '#67c23a',
-  errorColor: '#f56c6c'
+  // 默认值走 tokens，避免组件库与主系统出现两套品牌色
+  activeColor: 'var(--brand-500)',
+  completedColor: 'var(--success-500)',
+  errorColor: 'var(--danger-500)'
 });
 
 const stepsStyle = computed(() => ({
@@ -174,43 +175,43 @@ const stepsStyle = computed(() => ({
 
   &.is-active {
     .ar-step__icon {
-      border-color: var(--ar-steps-active-color, #409eff);
-      color: var(--ar-steps-active-color, #409eff);
+      border-color: var(--ar-steps-active-color, var(--brand-500));
+      color: var(--ar-steps-active-color, var(--brand-500));
     }
 
     .ar-step__title {
-      color: var(--ar-steps-active-color, #409eff);
+      color: var(--ar-steps-active-color, var(--brand-500));
       font-weight: 600;
     }
   }
 
   &.is-completed {
     .ar-step__icon {
-      background-color: var(--ar-steps-completed-color, #67c23a);
-      border-color: var(--ar-steps-completed-color, #67c23a);
+      background-color: var(--ar-steps-completed-color, var(--success-500));
+      border-color: var(--ar-steps-completed-color, var(--success-500));
       color: white;
     }
 
     .ar-step__title,
     .ar-step__description {
-      color: var(--ar-steps-completed-color, #67c23a);
+      color: var(--ar-steps-completed-color, var(--success-500));
     }
 
     .ar-step__line-inner {
-      background-color: var(--ar-steps-completed-color, #67c23a);
+      background-color: var(--ar-steps-completed-color, var(--success-500));
     }
   }
 
   &.is-error {
     .ar-step__icon {
-      background-color: var(--ar-steps-error-color, #f56c6c);
-      border-color: var(--ar-steps-error-color, #f56c6c);
+      background-color: var(--ar-steps-error-color, var(--danger-500));
+      border-color: var(--ar-steps-error-color, var(--danger-500));
       color: white;
     }
 
     .ar-step__title,
     .ar-step__description {
-      color: var(--ar-steps-error-color, #f56c6c);
+      color: var(--ar-steps-error-color, var(--danger-500));
     }
   }
 
@@ -255,7 +256,7 @@ const stepsStyle = computed(() => ({
     &-inner {
       height: 100%;
       width: 0;
-      background-color: var(--ar-steps-active-color, #409eff);
+      background-color: var(--ar-steps-active-color, var(--brand-500));
       transition: width 0.3s ease;
 
       &.is-active {

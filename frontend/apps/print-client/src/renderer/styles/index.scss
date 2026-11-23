@@ -9,10 +9,10 @@
 html, body {
   width: 100%;
   height: 100%;
-  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+  font-family: var(--font-sans, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif);
   font-size: 14px;
-  color: #333;
-  background: #f5f7fa;
+  color: var(--text-1);
+  background: var(--surface-sunken);
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
   user-select: none;
@@ -33,11 +33,11 @@ html, body {
 }
 
 ::-webkit-scrollbar-thumb {
-  background: #c0c4cc;
+  background: var(--border-strong);
   border-radius: 3px;
 
   &:hover {
-    background: #909399;
+    background: var(--text-3);
   }
 }
 
@@ -50,4 +50,26 @@ html, body {
 .fade-enter-from,
 .fade-leave-to {
   opacity: 0;
+}
+
+/* ── 可访问性：键盘焦点可见 ───────────────
+   统一走品牌色描边，鼠标点击不显示，仅键盘导航（:focus-visible）时出现。 */
+:focus-visible {
+  outline: 2px solid var(--brand-500);
+  outline-offset: 2px;
+}
+
+/* 纯图标按钮补足触控/点击热区，避免只有 16px 图形可点 */
+button[aria-label]:has(> svg) {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 32px;
+  min-height: 32px;
+}
+
+/* 长列表滚动容器统一使用 token 背景，暗色下不出现白底 */
+.list-scroll,
+.task-list {
+  color: var(--text-1);
 }

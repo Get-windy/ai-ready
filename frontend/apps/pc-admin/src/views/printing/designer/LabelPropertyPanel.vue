@@ -493,7 +493,7 @@ function onChange() {
   margin: 4px 0 10px;
   font-size: 12px;
   line-height: 1.7;
-  color: var(--text-3, #64748b);
+  color: var(--text-3);
 }
 :deep(.ant-collapse-header) {
   padding: 6px 0 !important;

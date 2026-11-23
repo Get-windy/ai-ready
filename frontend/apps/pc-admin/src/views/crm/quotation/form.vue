@@ -145,7 +145,7 @@
               title="页面配置"
               placement="bottom"
             >
-              <a-button
+              <a-button aria-label="设置"
                 size="small"
                 @click="showPageConfig = true"
               >
@@ -795,7 +795,7 @@
             :pagination="false"
             size="small"
             row-key="id"
-          >
+           :scroll="{ x: 'max-content' }">
             <template #bodyCell="{ column, record }">
               <template v-if="column.key === 'version'">
                 V{{ record.version || 1 }}
@@ -1877,11 +1877,11 @@ watch(() => filteredItems.value.length, (len) => {
 </script>
 
 <style scoped>
-.search-area { padding: 8px 16px; background: var(--surface, #fff); border-bottom: 1px solid var(--border-subtle, #eef2f7); flex-shrink: 0; }
+.search-area { padding: 8px 16px; background: var(--surface); border-bottom: 1px solid var(--border-subtle); flex-shrink: 0; }
 .search-grid { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
 .search-item { display: flex; align-items: center; gap: 6px; }
 .search-actions { margin-left: auto; }
-.search-label { font-size: 13px; color: var(--text-2, #475569); white-space: nowrap; }
+.search-label { font-size: 13px; color: var(--text-2); white-space: nowrap; }
 
 /* ⚠️ 必须是 flex 纵向容器：BillDetailTable 根元素为 flex:1，父级非 flex/无确定高度时表格高度会塌陷为 0 */
 .table-area { flex: 1; min-height: 0; overflow: hidden; display: flex; flex-direction: column; }
@@ -1892,27 +1892,27 @@ watch(() => filteredItems.value.length, (len) => {
 .items-wrap { height: 380px; display: flex; flex-direction: column; }
 
 .version-toolbar { display: flex; justify-content: flex-end; margin-bottom: 8px; }
-.doc-no { font-size: 13px; color: var(--text-1, #0f172a); }
+.doc-no { font-size: 13px; color: var(--text-1); }
 .mono {
   font-family: 'SFMono-Regular', Consolas, 'Liberation Mono', Menlo, 'Courier New', monospace;
   font-variant-numeric: tabular-nums;
 }
-.amount-red { color: var(--danger-500, #e5484d); font-weight: 500; }
+.amount-red { color: var(--danger-500); font-weight: 500; }
 
 .summary-item { display: flex; flex-direction: column; align-items: center; }
-.summary-label { font-size: 13px; color: var(--text-2, #475569); }
+.summary-label { font-size: 13px; color: var(--text-2); }
 .summary-value {
   font-size: 18px;
   font-weight: 600;
-  color: var(--text-1, #0f172a);
+  color: var(--text-1);
   font-family: 'SFMono-Regular', Consolas, 'Liberation Mono', Menlo, 'Courier New', monospace;
 }
-.summary-value.discount { color: var(--warning-500, #f59e0b); }
-.summary-item.total .summary-value { color: var(--danger-500, #e5484d); }
+.summary-value.discount { color: var(--warning-500); }
+.summary-item.total .summary-value { color: var(--danger-500); }
 
-.flow-step-title { font-size: 14px; font-weight: 500; color: var(--text-1, #0f172a); }
+.flow-step-title { font-size: 14px; font-weight: 500; color: var(--text-1); }
 .flow-step-desc { font-size: 12px; color: #606266; margin-top: 4px; }
-.flow-step-time { font-size: 12px; color: var(--text-3, #64748b); margin-top: 4px; }
+.flow-step-time { font-size: 12px; color: var(--text-3); margin-top: 4px; }
 
 :deep(.ant-input-sm),
 :deep(.ant-input-number-sm),

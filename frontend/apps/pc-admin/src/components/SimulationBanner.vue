@@ -69,7 +69,7 @@ async function handleStop() {
   margin-bottom: 8px;
   padding: 8px 16px;
   color: #ad4e00;
-  background: #fff7e6;
+  background: var(--warning-50);
   border: 1px solid #ffd591;
   border-radius: 6px;
 }
@@ -82,7 +82,7 @@ async function handleStop() {
 
 .simulation-banner__icon {
   font-size: 16px;
-  color: #fa8c16;
+  color: var(--warning-500);
 }
 
 .simulation-banner__text {
@@ -91,6 +91,6 @@ async function handleStop() {
 }
 
 .simulation-banner__reason {
-  color: var(--text-3, #64748b);
+  color: var(--text-3);
 }
 </style>

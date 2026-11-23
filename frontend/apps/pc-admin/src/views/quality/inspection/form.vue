@@ -34,20 +34,20 @@
             <template #actionCell="{ index, empty }">
               <template v-if="!empty">
                 <a-space :size="2">
-                  <a-button type="link" size="small" class="action-add-btn" :disabled="isLocked" @click="handleInsertInspectionItem(index)">
+                  <a-button aria-label="新增" type="link" size="small" class="action-add-btn" :disabled="isLocked" @click="handleInsertInspectionItem(index)">
                     <PlusCircleOutlined />
                   </a-button>
-                  <a-button type="link" size="small" class="action-del-btn" :disabled="isLocked" @click="handleRemoveInspectionItem(index)">
+                  <a-button aria-label="移除" type="link" size="small" class="action-del-btn" :disabled="isLocked" @click="handleRemoveInspectionItem(index)">
                     <MinusCircleOutlined />
                   </a-button>
                 </a-space>
               </template>
               <template v-else>
                 <a-space :size="2">
-                  <a-button type="link" size="small" class="action-add-btn" :disabled="isLocked" @click="handleAddInspectionItem()">
+                  <a-button aria-label="新增" type="link" size="small" class="action-add-btn" :disabled="isLocked" @click="handleAddInspectionItem()">
                     <PlusCircleOutlined />
                   </a-button>
-                  <a-button type="link" size="small" class="action-del-btn" disabled>
+                  <a-button aria-label="移除" type="link" size="small" class="action-del-btn" disabled>
                     <MinusCircleOutlined />
                   </a-button>
                 </a-space>
@@ -76,7 +76,7 @@
         <a-tabs v-model:active-key="configModalTab" size="small">
           <a-tab-pane key="page" tab="页面配置">
             <p class="config-hint">勾选后自动保存，该设置对所有操作员生效</p>
-            <a-table :columns="fConfigColumns" :data-source="pageConfigRows" :pagination="false" size="small" row-key="key">
+            <a-table :columns="fConfigColumns" :data-source="pageConfigRows" :pagination="false" size="small" row-key="key" :scroll="{ x: 'max-content' }">
               <template #bodyCell="{ column, record }">
                 <template v-if="column.key === 'displayName'"><a-input v-model:value="record.label" size="small" @blur="savePageConfig" /></template>
                 <template v-if="column.key === 'visible'"><a-checkbox :checked="record.visible" @change="(e: any) => { record.visible = e.target.checked; savePageConfig() }" /></template>
@@ -447,7 +447,7 @@ onMounted(async () => {
 
 <style scoped>
 .remark-section { display: flex; padding: 4px 0; }
-.config-hint { color: var(--text-3, #64748b); font-size: 12px; margin-bottom: 12px; }
+.config-hint { color: var(--text-3); font-size: 12px; margin-bottom: 12px; }
 .remark-row { display: flex; align-items: center; flex: 1; }
 .remark-label { color: rgba(0,0,0,0.65); font-size: 13px; margin-right: 12px; white-space: nowrap; }
 .remark-input { flex: 1; }

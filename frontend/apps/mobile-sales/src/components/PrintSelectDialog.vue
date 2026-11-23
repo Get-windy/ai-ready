@@ -195,7 +195,7 @@ defineExpose({ open })
     margin: 0 0 12px;
     font-size: 17px;
     text-align: center;
-    color: var(--text-1, #0f172a);
+    color: var(--text-1);
   }
 
   .loading {
@@ -205,7 +205,7 @@ defineExpose({ open })
   .section-title {
     margin: 16px 8px 8px;
     font-size: 13px;
-    color: var(--text-3, #64748b);
+    color: var(--text-3);
   }
 
   .copies {

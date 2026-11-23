@@ -124,7 +124,7 @@
               placement="bottom"
               :mouse-enter-delay="0.4"
             >
-              <a-button
+              <a-button aria-label="设置"
                 size="small"
                 @click="showPageConfig = true"
               >
@@ -527,8 +527,7 @@
             :data-source="recentCallbacks"
             :loading="callbackLoading"
             :pagination="false"
-            row-key="id"
-          />
+            row-key="id" :scroll="{ x: 'max-content' }" />
         </a-tab-pane>
       </a-tabs>
     </a-modal>
@@ -606,8 +605,7 @@
             :loading="orderLoading"
             :pagination="orderPager"
             row-key="id"
-            @change="handleOrderPage"
-          />
+            @change="handleOrderPage" :scroll="{ x: 'max-content' }" />
         </a-tab-pane>
         <a-tab-pane
           key="callbacks"
@@ -620,8 +618,7 @@
             :loading="callbackLoading"
             :pagination="callbackPager"
             row-key="id"
-            @change="handleCallbackPage"
-          />
+            @change="handleCallbackPage" :scroll="{ x: 'max-content' }" />
         </a-tab-pane>
       </a-tabs>
     </a-drawer>
@@ -1378,8 +1375,8 @@ onMounted(() => {
 /* 插槽内容样式需自备（Vue scoped 不作用到布局组件内部的插槽内容） */
 .search-area {
   padding: 8px 16px;
-  background: var(--surface, #fff);
-  border-bottom: 1px solid var(--border-subtle, #eef2f7);
+  background: var(--surface);
+  border-bottom: 1px solid var(--border-subtle);
 }
 .search-row {
   display: flex;
@@ -1394,16 +1391,16 @@ onMounted(() => {
 }
 .search-label {
   font-size: 13px;
-  color: var(--text-2, #475569);
+  color: var(--text-2);
   white-space: nowrap;
 }
 .selected-hint {
   font-size: 12px;
-  color: var(--text-3, #64748b);
+  color: var(--text-3);
 }
 .form-tip {
   font-size: 12px;
-  color: var(--text-3, #64748b);
+  color: var(--text-3);
   line-height: 1.6;
   margin-top: 2px;
 }
@@ -1412,8 +1409,8 @@ onMounted(() => {
 }
 .push-result {
   padding: 8px 10px;
-  background: var(--surface-sunken, #f5f7fb);
-  border: 1px solid var(--border-subtle, #eef2f7);
+  background: var(--surface-sunken);
+  border: 1px solid var(--border-subtle);
   border-radius: 4px;
   font-size: 12px;
   line-height: 1.7;

@@ -1119,7 +1119,7 @@ useRowDblclick(tableWrap, () => typeTableData.value, handleView, 'id')
 .dict-page-header-title {
   font-size: 18px;
   font-weight: 600;
-  color: var(--text-1, #0f172a);
+  color: var(--text-1);
   margin: 0;
 }
 .dict-page-header-right {
@@ -1129,17 +1129,17 @@ useRowDblclick(tableWrap, () => typeTableData.value, handleView, 'id')
 }
 .update-time {
   font-size: 12px;
-  color: var(--text-3, #64748b);
+  color: var(--text-3);
 }
 .auto-refresh-badge {
   display: inline-flex;
   align-items: center;
   gap: 4px;
   font-size: 12px;
-  color: var(--text-3, #64748b);
+  color: var(--text-3);
   padding: 2px 8px;
   border-radius: 4px;
-  background: var(--surface-sunken, #f5f7fb);
+  background: var(--surface-sunken);
   user-select: none;
 }
 
@@ -1182,12 +1182,12 @@ useRowDblclick(tableWrap, () => typeTableData.value, handleView, 'id')
   font-size: 20px;
   font-weight: 600;
   font-family: 'SFMono-Regular', Consolas, 'Liberation Mono', Menlo, monospace;
-  color: var(--text-1, #0f172a);
+  color: var(--text-1);
 }
 
 .stat-card-label {
   font-size: 12px;
-  color: var(--text-2, #475569);
+  color: var(--text-2);
   margin-top: 4px;
 }
 
@@ -1207,7 +1207,7 @@ useRowDblclick(tableWrap, () => typeTableData.value, handleView, 'id')
 .expanded-header .expanded-title {
   font-size: 14px;
   font-weight: 500;
-  color: var(--brand-500, #2f6bff);
+  color: var(--brand-500);
 }
 
 /* ── 字典类型详情（只读）区段标题 ─────────────────────── */
@@ -1221,36 +1221,36 @@ useRowDblclick(tableWrap, () => typeTableData.value, handleView, 'id')
 .detail-section-title {
   font-size: 14px;
   font-weight: 500;
-  color: var(--brand-500, #2f6bff);
+  color: var(--brand-500);
 }
 
 .detail-section-count {
   font-size: 12px;
-  color: var(--text-2, #475569);
+  color: var(--text-2);
 }
 
 .detail-section-hint {
   font-size: 12px;
-  color: var(--text-3, #64748b);
+  color: var(--text-3);
 }
 
 /* 嵌套表格网格边框 */
 :deep(.expanded-content .ant-table-thead > tr > th) {
-  border-top: 1px solid var(--border-default, #e2e8f0) !important;
-  border-right: 1px solid var(--border-default, #e2e8f0) !important;
+  border-top: 1px solid var(--border-default) !important;
+  border-right: 1px solid var(--border-default) !important;
   border-bottom: 2px solid #b0b0b0 !important;
-  background: var(--surface-sunken, #f5f7fb) !important;
+  background: var(--surface-sunken) !important;
   padding: 6px 10px !important;
   font-weight: 600 !important;
 }
 
 :deep(.expanded-content .ant-table-thead > tr > th:first-child) {
-  border-left: 1px solid var(--border-default, #e2e8f0) !important;
+  border-left: 1px solid var(--border-default) !important;
 }
 
 :deep(.expanded-content .ant-table-tbody > tr > td) {
   border-right: 1px solid #e0e0e0 !important;
-  border-bottom: 1px solid var(--border-subtle, #eef2f7) !important;
+  border-bottom: 1px solid var(--border-subtle) !important;
   padding: 6px 10px !important;
 }
 
@@ -1260,10 +1260,10 @@ useRowDblclick(tableWrap, () => typeTableData.value, handleView, 'id')
 
 /* ── VxeTable 表头边框线 2px ─────────────────────────── */
 :deep(.vxe-table .vxe-header--row th) {
-  border-bottom: 2px solid var(--border-subtle, #eef2f7) !important;
+  border-bottom: 2px solid var(--border-subtle) !important;
 }
 :deep(.vxe-table .vxe-header--row th:not(:last-child)) {
-  border-right: 1px solid var(--border-subtle, #eef2f7) !important;
+  border-right: 1px solid var(--border-subtle) !important;
 }
 
 /* 响应式 */
@@ -1286,7 +1286,7 @@ useRowDblclick(tableWrap, () => typeTableData.value, handleView, 'id')
   align-items: center;
   gap: 4px;
   font-size: 12px;
-  color: var(--text-3, #64748b);
+  color: var(--text-3);
   user-select: none;
 }
 .shortcut-hint {
@@ -1295,7 +1295,7 @@ useRowDblclick(tableWrap, () => typeTableData.value, handleView, 'id')
   gap: 2px;
   padding: 1px 4px;
   border-radius: 3px;
-  background: var(--surface-sunken, #f5f7fb);
+  background: var(--surface-sunken);
 }
 .shortcut-hint kbd {
   display: inline-flex;
@@ -1306,9 +1306,9 @@ useRowDblclick(tableWrap, () => typeTableData.value, handleView, 'id')
   padding: 0 3px;
   font-family: 'SFMono-Regular', Consolas, 'Liberation Mono', Menlo, monospace;
   font-size: 11px;
-  color: #606266;
-  background: var(--surface, #fff);
-  border: 1px solid #d0d5dd;
+  color: var(--text-2);
+  background: var(--surface);
+  border: 1px solid var(--border-default);
   border-radius: 3px;
   box-shadow: 0 1px 0 #d0d5dd;
   line-height: 18px;

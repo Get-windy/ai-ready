@@ -75,7 +75,7 @@ const handleViewDetail = (task: PickedTask) => {
         <template #title>
           <div class="card-header">
             <span class="task-no">{{ task.taskNo }}</span>
-            <Tag color="#07c160">已拣货</Tag>
+            <Tag color="var(--success-500)">已拣货</Tag>
           </div>
         </template>
 
@@ -114,7 +114,8 @@ const handleViewDetail = (task: PickedTask) => {
 <style lang="scss" scoped>
 .ship-list-page {
   min-height: 100vh;
-  background: var(--surface-sunken, #f5f7fb);
+  min-height: 100dvh;
+  background: var(--surface-sunken);
   padding-bottom: 60px;
 }
 
@@ -143,11 +144,11 @@ const handleViewDetail = (task: PickedTask) => {
 
       .label {
         width: 70px;
-        color: var(--text-3, #64748b);
+        color: var(--text-3);
       }
 
       .value {
-        color: var(--text-1, #0f172a);
+        color: var(--text-1);
       }
     }
   }

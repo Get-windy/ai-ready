@@ -53,6 +53,10 @@
         <van-checkbox v-model="form.rememberMe">记住用户名</van-checkbox>
       </div>
 
+      <p v-if="loginError" class="login-error" role="alert" aria-live="assertive">
+        {{ loginError }}
+      </p>
+
       <div class="login-actions">
         <van-button
           round
@@ -98,6 +102,8 @@ const tenantActions = computed(() =>
 )
 const captchaUrl = ref('')
 const captchaKey = ref('')
+/** 登录失败的内联提示：Vant toast 读屏不友好，这里额外给一个 aria-live 区域 */
+const loginError = ref('')
 const form = reactive({
   username: '',
   password: '',
@@ -133,7 +139,9 @@ onMounted(() => {
 })
 
 const handleLogin = async () => {
+  loginError.value = ''
   if (!captchaKey.value) {
+    loginError.value = '验证码未加载，请点击验证码重试'
     showToast('验证码未加载，请点击验证码重试')
     await fetchCaptcha()
     return
@@ -161,7 +169,8 @@ const handleLogin = async () => {
       tenantSheetVisible.value = true
       return
     }
-    showToast(error.message || '登录失败')
+    loginError.value = error?.response?.data?.message || error?.message || '登录失败，请检查网络后重试'
+    showToast(loginError.value)
     form.captcha = ''
     await fetchCaptcha()
   } finally {
@@ -218,8 +227,8 @@ const onTenantSelect = async (action: any) => {
 }
 
 .login-form {
-  background: var(--surface, #fff);
-  border: 1px solid var(--border-subtle, #eef2f7);
+  background: var(--surface);
+  border: 1px solid var(--border-subtle);
   border-radius: var(--radius-xl, 18px);
   padding: 22px 20px;
   box-shadow: var(--shadow-float, 0 20px 48px rgba(15, 23, 42, 0.16));
@@ -232,9 +241,19 @@ const onTenantSelect = async (action: any) => {
   padding: 16px 16px 0;
 
   .forgot-link {
-    color: var(--brand-500, #2f6bff);
+    color: var(--brand-500);
     font-size: 14px;
   }
+}
+
+.login-error {
+  margin: 12px 16px 0;
+  padding: 10px 12px;
+  border-radius: var(--radius-md, 10px);
+  background: var(--danger-50);
+  color: var(--danger-600);
+  font-size: 13px;
+  line-height: 1.5;
 }
 
 .login-actions {
@@ -287,11 +306,11 @@ const onTenantSelect = async (action: any) => {
   cursor: pointer;
   border-radius: 4px;
   object-fit: contain;
-  background: #fff;
+  background: var(--surface);
 }
 
 .captcha-refresh {
-  color: var(--brand-500, #2f6bff);
+  color: var(--brand-500);
   cursor: pointer;
   font-size: 13px;
 }

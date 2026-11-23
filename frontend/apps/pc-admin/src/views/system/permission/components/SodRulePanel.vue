@@ -346,12 +346,12 @@ onMounted(() => {
 
 .sod-toolbar__hint {
   font-size: 12px;
-  color: var(--text-3, #64748b);
+  color: var(--text-3);
 }
 
 .form-hint {
   margin-top: 4px;
   font-size: 12px;
-  color: var(--text-3, #64748b);
+  color: var(--text-3);
 }
 </style>

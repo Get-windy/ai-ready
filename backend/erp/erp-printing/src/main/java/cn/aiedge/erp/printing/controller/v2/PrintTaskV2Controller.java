@@ -1,12 +1,12 @@
 package cn.aiedge.erp.printing.controller.v2;
 
 import cn.aiedge.base.utils.SecurityUtils;
-import cn.aiedge.common.exception.BusinessException;
 import cn.aiedge.common.result.ApiResponse;
 import cn.aiedge.erp.printing.dto.v2.*;
 import cn.aiedge.erp.printing.entity.v2.SysPrintTask;
 import cn.aiedge.erp.printing.mapper.SysPrintTaskMapper;
 import cn.aiedge.erp.printing.service.ChainExecutorService;
+import cn.aiedge.erp.printing.support.PrintTenantSupport;
 import cn.hutool.core.util.StrUtil;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
@@ -29,13 +29,9 @@ public class PrintTaskV2Controller {
     private final ChainExecutorService chainExecutorService;
     private final SysPrintTaskMapper taskMapper;
 
-    /** 打印任务必须落在登录账号所属租户；解析不到就拒绝，不再回落到租户 1。 */
+    /** 打印任务必须落在当前租户上下文（含平台超管 act-as）；请求头不参与，防跨租户写入。 */
     private Long currentTenantId() {
-        Long tenantId = SecurityUtils.getCurrentTenantId();
-        if (tenantId == null) {
-            throw BusinessException.unauthorized("无法确定当前租户，请重新登录");
-        }
-        return tenantId;
+        return PrintTenantSupport.currentTenantId();
     }
 
     @Operation(summary = "按链路执行打印")

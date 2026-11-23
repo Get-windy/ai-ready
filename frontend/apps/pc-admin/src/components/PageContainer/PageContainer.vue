@@ -99,12 +99,13 @@ onUnmounted(() => {
   width: 100%;
   overflow: hidden; /* 禁止容器本身滚动，让子区域内部滚动 */
   /* 页面底统一浅灰：白色卡片/表格/弹层才能与背景分层（Ant Design Pro 口径） */
-  background: var(--surface-page, #eef2f7);
+  background: var(--surface-page);
 }
 
-/* 全高模式：填满整个视口高度 */
+/* 全高模式：填满整个视口高度（100dvh 兼容移动端地址栏收起） */
 .page-container--full-height {
   height: 100vh;
+  height: 100dvh;
 }
 
 /* 内边距模式 */
@@ -133,7 +134,7 @@ onUnmounted(() => {
 .page-container__title {
   font-size: 18px;
   font-weight: 600;
-  color: var(--text-1, #0f172a);
+  color: var(--text-1);
   margin: 0;
   line-height: 1.4;
 }
@@ -149,8 +150,8 @@ onUnmounted(() => {
 .page-container__filter {
   flex-shrink: 0;
   padding: 12px 16px;
-  background: var(--surface, #fff);
-  border: 1px solid var(--border-default, #e2e8f0);
+  background: var(--surface);
+  border: 1px solid var(--border-default);
   border-radius: var(--radius-md, 8px);
   margin: 0 16px 10px;
 }
@@ -174,7 +175,7 @@ onUnmounted(() => {
 /* ---- 底部栏 ---- */
 .page-container__footer {
   flex-shrink: 0;
-  background: var(--surface, #fff);
-  border-top: 1px solid var(--border-subtle, #eef2f7);
+  background: var(--surface);
+  border-top: 1px solid var(--border-subtle);
 }
 </style>

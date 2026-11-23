@@ -95,7 +95,7 @@
                   <a-input
                     placeholder="~"
                     disabled
-                    style="width: 10%; text-align: center; background: #f5f5f5; border-color: #d9d9d9"
+                    style="width: 10%; text-align: center; background: var(--surface-hover); border-color: var(--text-4)"
                   />
                   <a-input-number
                     v-model:value="formState.maxAmount"
@@ -509,7 +509,7 @@ defineExpose({
 
 <style scoped>
 .enhanced-search {
-  background: var(--surface, #fff);
+  background: var(--surface);
   padding: 16px;
   border-radius: 4px;
   margin-bottom: 16px;
@@ -517,7 +517,7 @@ defineExpose({
 
 .advanced-search-collapse {
   margin-top: 16px;
-  background: var(--surface-sunken, #f5f7fb);
+  background: var(--surface-sunken);
 }
 
 .search-history {
@@ -530,7 +530,7 @@ defineExpose({
 }
 
 .history-tag:hover {
-  background-color: var(--brand-50, #eef3ff);
+  background-color: var(--brand-50);
   transform: translateY(-1px);
 }
 

@@ -129,7 +129,7 @@
                 class="entry-note"
               >自动填「第几页 / 共几页」</span>
 
-              <a-button
+              <a-button aria-label="上移"
                 size="small"
                 type="text"
                 :disabled="idx === 0"
@@ -139,7 +139,7 @@
                   <ArrowUpOutlined />
                 </template>
               </a-button>
-              <a-button
+              <a-button aria-label="下移"
                 size="small"
                 type="text"
                 :disabled="idx === listOf(block.key).length - 1"
@@ -149,7 +149,7 @@
                   <ArrowDownOutlined />
                 </template>
               </a-button>
-              <a-button
+              <a-button aria-label="删除"
                 size="small"
                 type="text"
                 danger
@@ -234,7 +234,7 @@
                 @click.stop
               />
 
-              <a-button
+              <a-button aria-label="上移"
                 size="small"
                 type="text"
                 :disabled="idx === 0"
@@ -244,7 +244,7 @@
                   <ArrowUpOutlined />
                 </template>
               </a-button>
-              <a-button
+              <a-button aria-label="下移"
                 size="small"
                 type="text"
                 :disabled="idx === listOf(block.key).length - 1"
@@ -254,7 +254,7 @@
                   <ArrowDownOutlined />
                 </template>
               </a-button>
-              <a-button
+              <a-button aria-label="删除"
                 size="small"
                 type="text"
                 danger
@@ -376,7 +376,7 @@
                 @click.stop
               />
 
-              <a-button
+              <a-button aria-label="上移"
                 size="small"
                 type="text"
                 :disabled="idx === 0"
@@ -386,7 +386,7 @@
                   <ArrowUpOutlined />
                 </template>
               </a-button>
-              <a-button
+              <a-button aria-label="下移"
                 size="small"
                 type="text"
                 :disabled="idx === columnsOf().length - 1"
@@ -396,7 +396,7 @@
                   <ArrowDownOutlined />
                 </template>
               </a-button>
-              <a-button
+              <a-button aria-label="删除"
                 size="small"
                 type="text"
                 danger
@@ -718,7 +718,7 @@ function moveAt(list: any[], idx: number, dir: number) {
 .block-hint {
   margin-left: 8px;
   font-size: 12px;
-  color: var(--text-3, #64748b);
+  color: var(--text-3);
 }
 
 .entry-list {
@@ -730,7 +730,7 @@ function moveAt(list: any[], idx: number, dir: number) {
 .entry-list-head,
 .entry-list-foot {
   font-size: 12px;
-  color: var(--text-3, #64748b);
+  color: var(--text-3);
 }
 
 .entry-row {
@@ -739,9 +739,9 @@ function moveAt(list: any[], idx: number, dir: number) {
   flex-wrap: wrap;
   gap: 6px;
   padding: 4px 6px;
-  border: 1px solid var(--border-subtle, #eef2f7);
+  border: 1px solid var(--border-subtle);
   border-radius: 4px;
-  background: var(--surface-sunken, #f5f7fb);
+  background: var(--surface-sunken);
   cursor: pointer;
 }
 
@@ -750,8 +750,8 @@ function moveAt(list: any[], idx: number, dir: number) {
 }
 
 .entry-row.active {
-  border-color: var(--brand-500, #2f6bff);
-  background: var(--brand-50, #eef3ff);
+  border-color: var(--brand-500);
+  background: var(--brand-50);
 }
 
 .entry-type {
@@ -773,7 +773,7 @@ function moveAt(list: any[], idx: number, dir: number) {
 .entry-note {
   flex: 1;
   font-size: 12px;
-  color: #888;
+  color: var(--text-3);
 }
 
 .col-header {
@@ -808,8 +808,8 @@ function moveAt(list: any[], idx: number, dir: number) {
   margin-bottom: 4px;
   overflow: hidden;
   user-select: none;
-  background: var(--surface-sunken, #f5f7fb);
-  border: 1px solid #d9d9d9;
+  background: var(--surface-sunken);
+  border: 1px solid var(--border-default);
   border-radius: 4px;
 }
 
@@ -821,8 +821,8 @@ function moveAt(list: any[], idx: number, dir: number) {
   justify-content: center;
   min-width: 0;
   font-size: 12px;
-  color: #475569;
-  border-right: 1px dashed #cbd5e1;
+  color: var(--text-2);
+  border-right: 1px dashed var(--border-strong);
 }
 
 .cw-cell:last-child {

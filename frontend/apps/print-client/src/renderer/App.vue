@@ -100,7 +100,9 @@ onUnmounted(() => {
 .print-client-app {
   display: flex;
   height: 100vh;
-  background: #f5f7fa;
+  /* 100dvh 跟随窗口真实可视高度，避免 100vh 溢出 */
+  height: 100dvh;
+  background: var(--surface-sunken);
 }
 
 .main-container {
@@ -122,20 +124,22 @@ onUnmounted(() => {
   align-items: center;
   justify-content: center;
   height: 100vh;
-  background: #f5f7fa;
+  /* 100dvh 跟随窗口真实可视高度，避免 100vh 溢出 */
+  height: 100dvh;
+  background: var(--surface-sunken);
 
   .loading-spinner {
     width: 36px;
     height: 36px;
-    border: 3px solid #e0e0e0;
-    border-top-color: #1988fa;
+    border: 3px solid var(--border-default);
+    border-top-color: var(--brand-500);
     border-radius: 50%;
     animation: spin 0.8s linear infinite;
   }
 
   .loading-text {
     margin-top: 16px;
-    color: #969799;
+    color: var(--text-3);
     font-size: 14px;
   }
 }

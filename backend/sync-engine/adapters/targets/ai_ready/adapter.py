@@ -1283,6 +1283,9 @@ class AiReadyTargetAdapter(TargetAdapter):
             else:
                 data = map_detail_row(bill_type, raw)
 
+            # 多单位：把「单据选择单位」的数量/单位/单价落到主字段（基础单位进 small_*）
+            data = normalize_document_unit(raw, data, detail_table, detail_cols)
+
             # 同 _upsert_main：默认值要先补、再统一做类型转换；FK 解析后再归一一次
             data = _fill_defaults(data, detail_cols, tenant_id=tenant_id)
             filtered = _filter_by_columns(data, detail_cols, tenant_id=tenant_id, table=detail_table,
@@ -1449,6 +1452,103 @@ async def _resolve_default_create_by(session: AsyncSession, tenant_id: int) -> O
 
     _DEFAULT_CREATE_BY_CACHE[tenant_id] = user_id
     return user_id
+
+# ── 单据单位口径（多单位商品）────────────────────────────────────────────
+# ql361 的商品行同时给两套数量：
+#   · qty  / nufullname / price  —— 基础单位（如 650 袋 @5.8）
+#   · mqty / mufullname / mprice —— 录入单据时选择的单位（如 65 件 @58）
+# 头部 total_quantity / totalmoney 用的是**选择单位**那一套。
+# 目标表的 quantity/product_unit/unit_price 是本系统 UI 的「单据单位数量/单位/单价」，
+# 必须落选择单位，否则会出现「头部合计 105、明细数量 0、金额却按 650 算」的自相矛盾
+# （2026-11-22 采购入库单打印实踩）。
+# 基础单位/数量/单价没有专门列，落到 small_unit / small_unit_quantity / small_unit_price，
+# 换算关系落 conversion_relation —— 信息不丢，且本系统自己的单据（单单位）保持不变。
+_DOC_UNIT_SPECS: Dict[str, Dict[str, str]] = {
+    # 明细表: 单据数量列 / 单位列（按存在性取第一个）/ 价格列 / 基础数量来源列
+    "erp_purchase_inbound_item": {
+        "qty": "inbound_quantity", "unit": "product_unit", "price": "unit_price",
+    },
+    "erp_sale_outbound_item": {
+        "qty": "outbound_quantity", "unit": "product_unit", "price": "unit_price",
+    },
+    "erp_purchase_order_item": {
+        "qty": "quantity", "unit": "unit", "price": "unit_price",
+    },
+    "erp_sale_order_item": {
+        "qty": "quantity", "unit": "unit", "price": "unit_price",
+    },
+    "erp_purchase_return_item": {
+        "qty": "return_quantity", "unit": "product_unit", "price": "unit_price",
+    },
+    "erp_sale_return_doc_item": {
+        "qty": "return_quantity", "unit": "unit", "price": "unit_price",
+    },
+    "erp_sale_return_item": {
+        "qty": "return_quantity", "unit": "unit", "price": "unit_price",
+    },
+    "erp_retail_order_item": {
+        "qty": "quantity", "unit": "unit", "price": "unit_price",
+    },
+    "erp_sale_pre_order_item": {
+        "qty": "quantity", "unit": "unit", "price": "unit_price",
+    },
+    "erp_stock_transfer_item": {
+        "qty": "quantity", "unit": "product_unit", "price": "unit_price",
+    },
+    "erp_stock_out_item": {
+        "qty": "quantity", "unit": "product_unit", "price": "unit_price",
+    },
+    "erp_stock_assemble_item": {
+        "qty": "quantity", "unit": "product_unit", "price": "unit_price",
+    },
+}
+
+
+def normalize_document_unit(raw: Dict[str, Any], data: Dict[str, Any],
+                             detail_table: str, detail_cols: Dict[str, str]) -> Dict[str, Any]:
+    """
+    把「单据选择单位」落到主字段，基础单位落到 small_* 字段（见上方说明）。
+
+    - 没有多单位信息（mqty / mufullname 为空）⇒ 原样返回；
+    - 目标表没有对应列 ⇒ 该字段跳过，不臆造。
+    """
+    spec = _DOC_UNIT_SPECS.get(detail_table)
+    if not spec:
+        return data
+    mqty = raw.get("mqty")
+    mu = str(raw.get("mufullname") or "").strip()
+    if mqty is None or not mu:
+        return data
+
+    base_qty = raw.get("qty")
+    base_unit = str(raw.get("nufullname") or "").strip()
+    base_price = raw.get("price")
+    doc_price = raw.get("mprice")
+
+    qty_col = spec["qty"]
+    unit_col = spec["unit"]
+    price_col = spec["price"]
+
+    if qty_col in detail_cols:
+        data[qty_col] = mqty
+    if unit_col in detail_cols:
+        data[unit_col] = mu
+    if price_col in detail_cols and doc_price is not None:
+        data[price_col] = doc_price
+
+    # 基础单位信息保留在 small_*（存在才写）
+    if "small_unit" in detail_cols and base_unit:
+        data["small_unit"] = base_unit
+    if "small_unit_quantity" in detail_cols and base_qty is not None:
+        # 501/601 的基础数量在 order_quantity（源 qty），其余表就是 quantity 自身
+        data["small_unit_quantity"] = base_qty
+    if "small_unit_price" in detail_cols and base_price is not None:
+        data["small_unit_price"] = base_price
+    if "conversion_relation" in detail_cols and raw.get("qtyrate") is not None:
+        data["conversion_relation"] = raw.get("qtyrate")
+
+    return data
+
 
 # NOT NULL 但源系统可能没有的列的兜底值
 FK_DEFAULTS: Dict[str, Any] = {

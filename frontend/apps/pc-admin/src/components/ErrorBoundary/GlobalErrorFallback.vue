@@ -265,7 +265,7 @@ const handleReport = async () => {
 }
 
 .error-message {
-  color: var(--danger-500, #e5484d);
+  color: var(--danger-500);
   font-weight: 500;
 }
 
@@ -274,7 +274,7 @@ const handleReport = async () => {
 }
 
 .stack-content {
-  background: var(--surface-sunken, #f5f7fb);
+  background: var(--surface-sunken);
   padding: 12px;
   border-radius: 4px;
   font-size: 12px;

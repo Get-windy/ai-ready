@@ -134,7 +134,7 @@
           <template #clientCodeCell="{ record }">
             <span class="code-text">{{ record.clientCode }}</span>
             <a-tooltip title="复制客户端编码">
-              <a-button
+              <a-button aria-label="复制"
                 v-permission="'print:client:detail'"
                 type="link"
                 size="small"
@@ -149,7 +149,7 @@
           <template #authKeyCell="{ record }">
             <span class="code-text masked">******</span>
             <a-tooltip title="复制认证密钥">
-              <a-button
+              <a-button aria-label="复制"
                 v-permission="'print:client:detail'"
                 type="link"
                 size="small"
@@ -699,7 +699,7 @@ defineExpose({ handleQuery: fetchData })
 .client-page-header-title {
   font-size: 18px;
   font-weight: 600;
-  color: var(--text-1, #0f172a);
+  color: var(--text-1);
   margin: 0;
 }
 .client-page-header-right {
@@ -709,7 +709,7 @@ defineExpose({ handleQuery: fetchData })
 }
 .update-time {
   font-size: 12px;
-  color: var(--text-3, #64748b);
+  color: var(--text-3);
 }
 
 .client-management {
@@ -752,11 +752,11 @@ defineExpose({ handleQuery: fetchData })
   font-size: 20px;
   font-weight: 600;
   font-family: 'SFMono-Regular', Consolas, 'Liberation Mono', Menlo, monospace;
-  color: var(--text-1, #0f172a);
+  color: var(--text-1);
 }
 .stat-card-label {
   font-size: 12px;
-  color: var(--text-2, #475569);
+  color: var(--text-2);
   margin-top: 4px;
 }
 .stat-card-icon {
@@ -773,9 +773,9 @@ defineExpose({ handleQuery: fetchData })
   margin-right: 6px;
   vertical-align: middle;
 }
-.status-dot--online { background: var(--success-500, #16a34a); }
+.status-dot--online { background: var(--success-500); }
 .status-dot--offline { background: #d9d9d9; }
-.status-dot--disabled { background: var(--danger-500, #e5484d); }
+.status-dot--disabled { background: var(--danger-500); }
 
 /* 代码文本 */
 .code-text {
@@ -783,7 +783,7 @@ defineExpose({ handleQuery: fetchData })
   font-size: 12px;
 }
 .code-text.masked {
-  color: var(--text-3, #64748b);
+  color: var(--text-3);
   font-style: italic;
   letter-spacing: 1px;
 }
@@ -812,7 +812,7 @@ defineExpose({ handleQuery: fetchData })
   align-items: center;
   gap: 4px;
   font-size: 12px;
-  color: var(--text-3, #64748b);
+  color: var(--text-3);
   user-select: none;
 }
 .shortcut-hint {
@@ -821,7 +821,7 @@ defineExpose({ handleQuery: fetchData })
   gap: 2px;
   padding: 1px 4px;
   border-radius: 3px;
-  background: var(--surface-sunken, #f5f7fb);
+  background: var(--surface-sunken);
 }
 .shortcut-hint kbd {
   display: inline-flex;
@@ -832,9 +832,9 @@ defineExpose({ handleQuery: fetchData })
   padding: 0 3px;
   font-family: 'SFMono-Regular', Consolas, 'Liberation Mono', Menlo, monospace;
   font-size: 11px;
-  color: #606266;
-  background: var(--surface, #fff);
-  border: 1px solid #d0d5dd;
+  color: var(--text-2);
+  background: var(--surface);
+  border: 1px solid var(--border-default);
   border-radius: 3px;
   box-shadow: 0 1px 0 #d0d5dd;
   line-height: 18px;
@@ -862,16 +862,16 @@ defineExpose({ handleQuery: fetchData })
   align-items: center;
   gap: 4px;
   font-size: 12px;
-  color: var(--text-3, #64748b);
+  color: var(--text-3);
   padding: 2px 8px;
   border-radius: 4px;
-  background: var(--surface-sunken, #f5f7fb);
+  background: var(--surface-sunken);
   user-select: none;
 }
 
 /* ── vxe-table 表头边框 ──────────────────────── */
 :deep(.vxe-table--header-border) {
-  border-bottom: 2px solid var(--border-subtle, #eef2f7) !important;
+  border-bottom: 2px solid var(--border-subtle) !important;
 }
 
 /* ── 空状态容器 ──────────────────────── */

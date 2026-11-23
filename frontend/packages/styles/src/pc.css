@@ -7,11 +7,11 @@
 
 /* 顶部加载进度条跟随品牌色（nprogress 默认是亮蓝） */
 #nprogress .bar {
-  background: var(--brand-500, #2f6bff) !important;
+  background: var(--brand-500) !important;
 }
 
 #nprogress .peg {
-  box-shadow: 0 0 10px var(--brand-500, #2f6bff), 0 0 5px var(--brand-500, #2f6bff) !important;
+  box-shadow: 0 0 10px var(--brand-500), 0 0 5px var(--brand-500) !important;
 }
 
 html,
@@ -26,7 +26,7 @@ body {
 
 ::selection {
   /* 旧内核不支持 color-mix 时回落到半透明品牌色 */
-  background: rgba(47, 107, 255, 0.22);
+  background: rgb(47 107 255 / 0.22);
   background: color-mix(in srgb, var(--brand-500) 22%, transparent);
   color: var(--text-1);
 }
@@ -60,7 +60,7 @@ body {
 
 /* ── 键盘焦点：只在键盘操作时出现，鼠标点击不打扰 ── */
 :focus-visible {
-  outline: 2px solid rgba(47, 107, 255, 0.65);
+  outline: 2px solid rgb(47 107 255 / 0.65);
   outline: 2px solid color-mix(in srgb, var(--brand-500) 70%, transparent);
   outline-offset: 2px;
   border-radius: var(--radius-xs);
@@ -75,27 +75,34 @@ body {
 :is(.category-panel, .compact-tree) .ant-tree .ant-tree-indent {
   display: none !important;
 }
+
 :is(.category-panel, .compact-tree) .ant-tree .ant-tree-treenode:has(.ant-tree-indent-unit:nth-child(1)) {
   padding-left: 8px;
 }
+
 :is(.category-panel, .compact-tree) .ant-tree .ant-tree-treenode:has(.ant-tree-indent-unit:nth-child(2)) {
   padding-left: 16px;
 }
+
 :is(.category-panel, .compact-tree) .ant-tree .ant-tree-treenode:has(.ant-tree-indent-unit:nth-child(3)) {
   padding-left: 24px;
 }
+
 :is(.category-panel, .compact-tree) .ant-tree .ant-tree-treenode:has(.ant-tree-indent-unit:nth-child(4)) {
   padding-left: 32px;
 }
+
 :is(.category-panel, .compact-tree) .ant-tree .ant-tree-treenode:has(.ant-tree-indent-unit:nth-child(5)) {
   padding-left: 40px;
 }
+
 /* 箭头占位收窄：默认与行高等宽（24px），对 220px 面板太占地方 */
 :is(.category-panel, .compact-tree) .ant-tree .ant-tree-switcher {
   width: 8px;
   line-height: inherit;
   flex: none;
 }
+
 /* 叶子节点没有三角图标，但保留与箭头同宽的 8px 占位，
    这样同级「有子节点」和「无子节点」的文件夹图标能对齐 */
 :is(.category-panel, .compact-tree) .ant-tree .ant-tree-switcher-noop {
@@ -106,6 +113,7 @@ body {
   padding: 0 !important;
   flex: none;
 }
+
 /* 原生缩进已隐藏，竖向引导线改由行 padding 表达，这里不再画 */
 :is(.category-panel, .compact-tree) .ant-tree .ant-tree-indent-unit::before {
   display: none !important;

@@ -38,20 +38,20 @@
             <template #actionCell="{ index, empty }">
               <template v-if="!empty">
                 <a-space :size="2">
-                  <a-button type="link" size="small" class="action-add-btn" :disabled="isLocked" @click="handleInsertProduct(index)">
+                  <a-button aria-label="新增" type="link" size="small" class="action-add-btn" :disabled="isLocked" @click="handleInsertProduct(index)">
                     <PlusCircleOutlined />
                   </a-button>
-                  <a-button type="link" size="small" class="action-del-btn" :disabled="isLocked" @click="handleRemoveProduct(index)">
+                  <a-button aria-label="移除" type="link" size="small" class="action-del-btn" :disabled="isLocked" @click="handleRemoveProduct(index)">
                     <MinusCircleOutlined />
                   </a-button>
                 </a-space>
               </template>
               <template v-else>
                 <a-space :size="2">
-                  <a-button type="link" size="small" class="action-add-btn" :disabled="isLocked" @click="handleAddProduct()">
+                  <a-button aria-label="新增" type="link" size="small" class="action-add-btn" :disabled="isLocked" @click="handleAddProduct()">
                     <PlusCircleOutlined />
                   </a-button>
-                  <a-button type="link" size="small" class="action-del-btn" disabled>
+                  <a-button aria-label="移除" type="link" size="small" class="action-del-btn" disabled>
                     <MinusCircleOutlined />
                   </a-button>
                 </a-space>
@@ -79,7 +79,7 @@
         <a-tabs v-model:active-key="configModalTab" size="small">
           <a-tab-pane key="pageConfig" tab="页面配置">
             <p class="config-hint">勾选后自动保存，该设置对所有操作员生效</p>
-            <a-table :columns="pageConfigTableColumns" :data-source="pageConfigFields" :pagination="false" size="small" row-key="key">
+            <a-table :columns="pageConfigTableColumns" :data-source="pageConfigFields" :pagination="false" size="small" row-key="key" :scroll="{ x: 'max-content' }">
               <template #bodyCell="{ column, record }">
                 <template v-if="column.key === 'displayName'">
                   <a-input v-model:value="record.displayName" size="small" @blur="saveFormConfig" />
@@ -653,8 +653,8 @@ function openPrintDialog() {
 </script>
 
 <style scoped>
-.action-add-btn { color: var(--brand-500, #2f6bff); padding: 0; font-size: 14px; }
-.action-del-btn { color: var(--danger-500, #e5484d); padding: 0; font-size: 14px; }
-.doc-info-row { display: flex; align-items: center; gap: 16px; padding: 6px 0; font-size: 12px; color: var(--text-3, #64748b); border-top: 1px solid var(--border-subtle, #eef2f7); flex-wrap: wrap; }
-.config-hint { font-size: 12px; color: var(--text-3, #64748b); margin-bottom: 8px; }
+.action-add-btn { color: var(--brand-500); padding: 0; font-size: 14px; }
+.action-del-btn { color: var(--danger-500); padding: 0; font-size: 14px; }
+.doc-info-row { display: flex; align-items: center; gap: 16px; padding: 6px 0; font-size: 12px; color: var(--text-3); border-top: 1px solid var(--border-subtle); flex-wrap: wrap; }
+.config-hint { font-size: 12px; color: var(--text-3); margin-bottom: 8px; }
 </style>

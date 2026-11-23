@@ -260,7 +260,8 @@ const goBack = () => {
 <style lang="scss" scoped>
 .follow-up-page {
   min-height: 100vh;
-  background: var(--surface-sunken, #f5f7fb);
+  min-height: 100dvh;
+  background: var(--surface-sunken);
 }
 
 .customer-info {
@@ -275,13 +276,13 @@ const goBack = () => {
     .customer-name {
       font-size: 16px;
       font-weight: 600;
-      color: var(--text-1, #0f172a);
+      color: var(--text-1);
     }
     
     .customer-level {
       font-size: 12px;
       padding: 2px 8px;
-      background: var(--brand-500, #2f6bff);
+      background: var(--brand-500);
       color: #fff;
       border-radius: 4px;
     }
@@ -314,12 +315,12 @@ const goBack = () => {
     
     .picker-option {
       padding: 8px 16px;
-      background: var(--surface-sunken, #f5f7fb);
+      background: var(--surface-sunken);
       border-radius: 4px;
       font-size: 14px;
       
       &.active {
-        background: var(--brand-500, #2f6bff);
+        background: var(--brand-500);
         color: #fff;
       }
     }

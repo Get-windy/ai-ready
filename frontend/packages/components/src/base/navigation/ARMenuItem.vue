@@ -66,7 +66,7 @@ const handleClick = () => {
   }
 
   &.is-active {
-    color: var(--ar-menu-item-active-color, #409eff);
+    color: var(--ar-menu-item-active-color, var(--brand-500));
     background-color: var(--ar-menu-item-active-bg, #ecf5ff);
     font-weight: 600;
 
@@ -114,7 +114,7 @@ const handleClick = () => {
     height: 20px;
     padding: 0 6px;
     border-radius: 10px;
-    background-color: var(--ar-menu-item-badge-bg, #f56c6c);
+    background-color: var(--ar-menu-item-badge-bg, var(--danger-500));
     color: white;
     font-size: 12px;
     font-weight: 500;

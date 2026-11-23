@@ -85,7 +85,7 @@
         >
           <div class="category-header">
             <span class="category-title">科目分类</span>
-            <a-button
+            <a-button aria-label="向左"
               type="text"
               size="small"
               title="折叠"
@@ -122,7 +122,7 @@
           v-else
           class="category-collapse-bar"
         >
-          <a-button
+          <a-button aria-label="向右"
             type="text"
             class="collapse-toggle-btn"
             title="展开"
@@ -557,7 +557,7 @@ onUnmounted(() => {
   flex-direction: column;
   height: 100%;
   overflow: hidden;
-  background: var(--surface, #fff);
+  background: var(--surface);
 }
 
 /* ── 工具栏 ── */
@@ -567,8 +567,8 @@ onUnmounted(() => {
   align-items: center;
   padding: 8px 16px;
   height: 40px;
-  background: var(--surface, #fff);
-  border-bottom: 1px solid var(--border-subtle, #eef2f7);
+  background: var(--surface);
+  border-bottom: 1px solid var(--border-subtle);
   flex-shrink: 0;
 }
 .toolbar-left,
@@ -580,19 +580,19 @@ onUnmounted(() => {
 
 /* ── 橙色新增按钮（资料模块统一） ── */
 .btn-add {
-  background: #ff6b35 !important;
+  background: var(--accent-orange) !important;
   border-color: #ff6b35 !important;
 }
 .btn-add:hover {
-  background: #e55a2b !important;
+  background: var(--accent-orange-600) !important;
   border-color: #e55a2b !important;
 }
 
 /* ── 查询区 ── */
 .search-section {
   padding: 10px 16px;
-  background: var(--surface, #fff);
-  border-bottom: 1px solid var(--border-subtle, #eef2f7);
+  background: var(--surface);
+  border-bottom: 1px solid var(--border-subtle);
   flex-shrink: 0;
 }
 .search-row {
@@ -608,7 +608,7 @@ onUnmounted(() => {
 }
 .search-label {
   font-size: 13px;
-  color: var(--text-2, #475569);
+  color: var(--text-2);
   white-space: nowrap;
 }
 .btn-search {
@@ -621,15 +621,15 @@ onUnmounted(() => {
   flex: 1;
   min-height: 0;
   overflow: hidden;
-  background: var(--surface, #fff);
+  background: var(--surface);
 }
 
 /* ── 左侧科目分类面板 ── */
 .category-panel {
   width: 220px;
   min-width: 180px;
-  background: var(--surface, #fff);
-  border-right: 1px solid var(--border-subtle, #eef2f7);
+  background: var(--surface);
+  border-right: 1px solid var(--border-subtle);
   display: flex;
   flex-direction: column;
   overflow: hidden;
@@ -640,14 +640,14 @@ onUnmounted(() => {
   justify-content: space-between;
   align-items: center;
   padding: 6px 8px 6px 12px;
-  border-bottom: 1px solid var(--border-subtle, #eef2f7);
+  border-bottom: 1px solid var(--border-subtle);
   flex-shrink: 0;
-  background: var(--surface-sunken, #f5f7fb);
+  background: var(--surface-sunken);
 }
 .category-title {
   font-weight: 600;
   font-size: 14px;
-  color: var(--text-1, #0f172a);
+  color: var(--text-1);
 }
 .category-tree-container {
   flex: 1;
@@ -661,37 +661,37 @@ onUnmounted(() => {
   gap: 6px;
   padding: 6px 12px;
   font-size: 13px;
-  color: var(--text-1, #0f172a);
+  color: var(--text-1);
   cursor: pointer;
   user-select: none;
 }
 .category-node:hover {
-  background: var(--surface-sunken, #f5f7fb);
+  background: var(--surface-sunken);
 }
 .category-node.active {
   background: #fff3e0;
   color: #d46b08;
 }
 .cat-icon {
-  color: var(--warning-500, #f59e0b);
+  color: var(--warning-500);
 }
 .category-breadcrumb {
   padding: 8px 12px;
-  border-top: 1px solid var(--border-subtle, #eef2f7);
-  background: var(--surface-sunken, #f5f7fb);
+  border-top: 1px solid var(--border-subtle);
+  background: var(--surface-sunken);
   flex-shrink: 0;
   font-size: 12px;
-  color: #888;
+  color: var(--text-3);
 }
 .breadcrumb-path {
-  color: var(--brand-500, #2f6bff);
+  color: var(--brand-500);
 }
 
 /* ── 分类折叠 ── */
 .category-collapse-bar {
   width: 28px;
-  background: var(--surface, #fff);
-  border-right: 1px solid var(--border-subtle, #eef2f7);
+  background: var(--surface);
+  border-right: 1px solid var(--border-subtle);
   display: flex;
   align-items: flex-start;
   justify-content: center;
@@ -701,17 +701,17 @@ onUnmounted(() => {
 .collapse-toggle-btn {
   padding: 2px 4px;
   font-size: 14px;
-  color: var(--text-3, #64748b);
+  color: var(--text-3);
 }
 .collapse-toggle-btn:hover {
-  color: var(--brand-500, #2f6bff);
+  color: var(--brand-500);
 }
 
 /* ── 右侧表格 ── */
 .table-panel {
   flex: 1;
   min-width: 0;
-  background: var(--surface, #fff);
+  background: var(--surface);
   display: flex;
   flex-direction: column;
   overflow: hidden;
@@ -736,7 +736,7 @@ onUnmounted(() => {
   justify-content: center;
   width: 14px;
   flex: 0 0 14px;
-  color: var(--text-2, #475569);
+  color: var(--text-2);
   cursor: pointer;
 }
 .tree-toggle-placeholder {
@@ -745,14 +745,14 @@ onUnmounted(() => {
   flex: 0 0 14px;
 }
 .subject-disabled {
-  color: var(--text-4, #94a3b8);
+  color: var(--text-4);
   text-decoration: line-through;
 }
 
 :deep(.ss-grid th) {
-  background: var(--surface-sunken, #f5f7fb) !important;
+  background: var(--surface-sunken) !important;
   font-weight: 600 !important;
-  color: var(--text-1, #0f172a) !important;
+  color: var(--text-1) !important;
 }
 :deep(.ant-input-sm),
 :deep(.ant-input-number-sm),

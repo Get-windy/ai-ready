@@ -162,7 +162,7 @@ const getProgress = () => {
     <div class="task-info">
       <div class="info-header">
         <span class="task-no">{{ task?.taskNo }}</span>
-        <Tag color="#07c160">拣货</Tag>
+        <Tag color="var(--success-500)">拣货</Tag>
       </div>
       <div class="progress-info">
         <span>进度: {{ getProgress() }}%</span>
@@ -170,7 +170,7 @@ const getProgress = () => {
       </div>
     </div>
 
-    <Steps :active="activeStep" active-color="#07c160">
+    <Steps :active="activeStep" active-color="var(--success-500)">
       <Step>扫描库位</Step>
       <Step>扫描商品</Step>
       <Step>确认数量</Step>
@@ -182,7 +182,7 @@ const getProgress = () => {
         <template #title>
           <div class="item-header">
             <span class="product-name">{{ currentItem.productName }}</span>
-            <Tag :color="currentItem.status === 0 ? '#1988fa' : '#07c160'">
+            <Tag :color="currentItem.status === 0 ? 'var(--brand-500)' : 'var(--success-500)'">
               {{ currentItem.status === 0 ? '待拣' : '已拣' }}
             </Tag>
           </div>
@@ -255,7 +255,7 @@ const getProgress = () => {
         <div class="item-quantity">{{ item.quantity }} 件</div>
         <Tag
           v-if="item.status === 1"
-          color="#07c160"
+          color="var(--success-500)"
         >
           已拣
         </Tag>
@@ -292,13 +292,14 @@ const getProgress = () => {
 <style lang="scss" scoped>
 .pick-detail-page {
   min-height: 100vh;
-  background: var(--surface-sunken, #f5f7fb);
+  min-height: 100dvh;
+  background: var(--surface-sunken);
   padding-bottom: 20px;
 }
 
 .task-info {
   padding: 16px;
-  background: var(--surface, #fff);
+  background: var(--surface);
 
   .info-header {
     display: flex;
@@ -315,7 +316,7 @@ const getProgress = () => {
     display: flex;
     justify-content: space-between;
     margin-top: 8px;
-    color: var(--text-3, #64748b);
+    color: var(--text-3);
   }
 }
 
@@ -341,19 +342,19 @@ const getProgress = () => {
 
         .label {
           width: 80px;
-          color: var(--text-3, #64748b);
+          color: var(--text-3);
         }
 
         .value {
-          color: var(--text-1, #0f172a);
+          color: var(--text-1);
 
           &.highlight {
-            color: var(--brand-500, #2f6bff);
+            color: var(--brand-500);
             font-weight: 600;
           }
 
           &.quantity {
-            color: var(--danger-500, #e5484d);
+            color: var(--danger-500);
             font-weight: 600;
           }
         }
@@ -371,21 +372,21 @@ const getProgress = () => {
 
 .item-list {
   margin: 16px;
-  background: var(--surface, #fff);
+  background: var(--surface);
   border-radius: 8px;
 
   .list-title {
     padding: 12px;
     font-size: 16px;
     font-weight: 600;
-    border-bottom: 1px solid var(--border-subtle, #eef2f7);
+    border-bottom: 1px solid var(--border-subtle);
   }
 
   .list-item {
     display: flex;
     align-items: center;
     padding: 12px;
-    border-bottom: 1px solid var(--border-subtle, #eef2f7);
+    border-bottom: 1px solid var(--border-subtle);
 
     .item-name {
       flex: 1;
@@ -393,12 +394,12 @@ const getProgress = () => {
     }
 
     .item-location {
-      color: var(--brand-500, #2f6bff);
+      color: var(--brand-500);
       margin-right: 12px;
     }
 
     .item-quantity {
-      color: var(--text-3, #64748b);
+      color: var(--text-3);
       margin-right: 8px;
     }
 
@@ -413,7 +414,7 @@ const getProgress = () => {
 
   .detail-empty {
     padding: 20px 12px;
-    color: var(--text-3, #64748b);
+    color: var(--text-3);
     font-size: 13px;
     line-height: 1.6;
   }

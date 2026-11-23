@@ -25,7 +25,7 @@
               <a-select-option value="approved">已审核</a-select-option>
               <a-select-option value="completed">已完成</a-select-option>
             </a-select>
-            <a-button type="link" size="small" style="padding: 0 4px">
+            <a-button aria-label="新增" type="link" size="small" style="padding: 0 4px">
               <PlusOutlined />
             </a-button>
           </div>
@@ -46,7 +46,7 @@
         <template #toolbar-right>
           <a-space :size="8">
             <a-tooltip title="页面配置">
-              <a-button size="small" @click="showPageConfig = true">
+              <a-button aria-label="设置" size="small" @click="showPageConfig = true">
                 <SettingOutlined />
               </a-button>
             </a-tooltip>
@@ -902,7 +902,7 @@ onMounted(() => {
 .query-scheme-wrap { display: flex; align-items: center; gap: 2px; }
 .quick-dates :deep(.ant-btn) { font-size: 13px; padding: 2px 8px; }
 .quick-dates :deep(.ant-btn-primary) { color: #fff; background: #ff7a45; border-color: #ff7a45; }
-.search-area { padding: 8px 16px; background: var(--surface, #fff); border-bottom: 1px solid var(--border-subtle, #eef2f7); flex-shrink: 0; }
+.search-area { padding: 8px 16px; background: var(--surface); border-bottom: 1px solid var(--border-subtle); flex-shrink: 0; }
 .search-container > .search-grid { max-height: 90px; overflow: hidden; }
 .search-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 12px; align-items: center; }
 .search-field-item { display: flex; min-width: 0; }
@@ -911,7 +911,7 @@ onMounted(() => {
 .search-field-item :deep(.ant-select) { width: 100%; }
 .search-field-item :deep(.ant-select .ant-select-selector) { font-size: 13px; }
 .search-field-item :deep(.ant-picker) { width: 100%; }
-.search-select-wrap { display: flex; align-items: center; width: 100%; border: 1px solid var(--border-default, #e2e8f0); border-radius: 4px; background: var(--surface, #fff); }
+.search-select-wrap { display: flex; align-items: center; width: 100%; border: 1px solid var(--border-default); border-radius: 4px; background: var(--surface); }
 .search-select-wrap:hover { border-color: #4096ff; }
 .search-select-label { font-size: 13px; color: rgba(0,0,0,0.65); white-space: nowrap; flex-shrink: 0; padding-left: 8px; }
 .search-select-wrap :deep(.ant-select) { flex: 1; min-width: 0; }

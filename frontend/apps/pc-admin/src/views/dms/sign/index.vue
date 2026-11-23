@@ -45,7 +45,7 @@
         <!-- ═══ 工具栏右侧：页面配置 + 刷新 + 导出 ═══ -->
         <template #toolbar-right>
           <a-space :size="8">
-            <a-button
+            <a-button aria-label="设置"
               size="small"
               title="页面配置"
               @click="showPageConfig = true"
@@ -981,11 +981,11 @@ onMounted(() => {
 </script>
 
 <style scoped>
-.search-area { padding: 8px 16px; background: var(--surface, #fff); border-bottom: 1px solid var(--border-subtle, #eef2f7); flex-shrink: 0; }
+.search-area { padding: 8px 16px; background: var(--surface); border-bottom: 1px solid var(--border-subtle); flex-shrink: 0; }
 .search-row { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
 .search-item { display: flex; align-items: center; gap: 6px; }
-.search-label { font-size: 13px; color: var(--text-2, #475569); white-space: nowrap; }
-.sel-tip { font-size: 12px; color: var(--brand-500, #2f6bff); }
+.search-label { font-size: 13px; color: var(--text-2); white-space: nowrap; }
+.sel-tip { font-size: 12px; color: var(--brand-500); }
 
 .table-area { flex: 1; min-height: 0; overflow: hidden; display: flex; flex-direction: column; }
 
@@ -994,25 +994,25 @@ onMounted(() => {
   align-items: center;
   gap: 24px;
   padding: 8px 16px;
-  background: var(--surface-sunken, #f5f7fb);
-  border-bottom: 1px solid var(--border-subtle, #eef2f7);
+  background: var(--surface-sunken);
+  border-bottom: 1px solid var(--border-subtle);
   flex-shrink: 0;
 }
 .stat-item { display: flex; align-items: baseline; gap: 6px; }
-.stat-label { font-size: 12px; color: var(--text-3, #64748b); }
+.stat-label { font-size: 12px; color: var(--text-3); }
 .stat-value { font-size: 16px; font-weight: 600; color: #262626; }
 .stat-ok { color: #389e0d; }
 .stat-warn { color: #d46b08; }
 .stat-danger { color: #cf1322; }
 
-.cell-link { color: var(--brand-500, #2f6bff); cursor: pointer; }
+.cell-link { color: var(--brand-500); cursor: pointer; }
 .cell-link:hover { text-decoration: underline; }
-.sub-text { font-size: 12px; color: var(--text-3, #64748b); margin-left: 4px; }
+.sub-text { font-size: 12px; color: var(--text-3); margin-left: 4px; }
 .dev-warn { color: #cf1322; font-weight: 600; }
 .proof-cell { display: inline-flex; gap: 4px; }
 
 .media-row { display: flex; gap: 48px; margin-top: 16px; }
-.media-title { font-size: 13px; color: var(--text-2, #475569); margin-bottom: 8px; }
+.media-title { font-size: 13px; color: var(--text-2); margin-bottom: 8px; }
 .media-list { display: flex; flex-wrap: wrap; gap: 8px; }
 .drawer-footer { margin-top: 20px; text-align: right; }
 .modal-tip { font-size: 12px; color: #fa8c16; line-height: 1.6; padding-left: 4px; }

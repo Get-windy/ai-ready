@@ -1628,12 +1628,12 @@ onBeforeUnmount(() => {
 </script>
 
 <style scoped>
-.search-area { padding: 8px 16px; background: var(--surface, #fff); border-bottom: 1px solid var(--border-subtle, #eef2f7); flex-shrink: 0; }
+.search-area { padding: 8px 16px; background: var(--surface); border-bottom: 1px solid var(--border-subtle); flex-shrink: 0; }
 /* 查询区横向自适应网格（禁止纵向单列） */
 .search-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 8px 12px; }
 /* 会计期间联动提示条（当前会计年 + 回退/关账提示） */
 .period-bar { display: flex; align-items: center; gap: 12px; margin-bottom: 8px; flex-wrap: wrap; }
-.period-current { font-size: 12px; color: var(--text-2, #475569); white-space: nowrap; }
+.period-current { font-size: 12px; color: var(--text-2); white-space: nowrap; }
 .period-alert { flex: 1; min-width: 260px; padding: 2px 8px; }
 .period-alert :deep(.ant-alert-message) { font-size: 12px; margin: 0; }
 .search-field-item { min-width: 150px; }
@@ -1644,11 +1644,11 @@ onBeforeUnmount(() => {
 
 /* 橙色新增按钮（设置模块统一） */
 .btn-add {
-  background: #ff6b35 !important;
+  background: var(--accent-orange) !important;
   border-color: #ff6b35 !important;
 }
 .btn-add:hover {
-  background: #e55a2b !important;
+  background: var(--accent-orange-600) !important;
   border-color: #e55a2b !important;
 }
 

@@ -377,7 +377,7 @@
                     :pagination="false"
                     size="small"
                     row-key="code"
-                  >
+                   :scroll="{ x: 'max-content' }">
                     <template #bodyCell="{ column, record }">
                       <template v-if="column.key === 'sort'">
                         <a-space :size="4">
@@ -948,7 +948,7 @@ onMounted(() => {
 .config-layout__side {
   width: 180px;
   flex-shrink: 0;
-  border-right: 1px solid var(--border-subtle, #eef2f7);
+  border-right: 1px solid var(--border-subtle);
   padding-right: 8px;
   overflow: auto;
 }
@@ -965,8 +965,8 @@ onMounted(() => {
   padding-right: 8px;
 }
 .group-card {
-  background: var(--surface, #fff);
-  border: 1px solid var(--border-subtle, #eef2f7);
+  background: var(--surface);
+  border: 1px solid var(--border-subtle);
   border-radius: 6px;
   margin-bottom: 16px;
 }
@@ -985,7 +985,7 @@ onMounted(() => {
 }
 .form-tip {
   font-size: 12px;
-  color: var(--text-3, #64748b);
+  color: var(--text-3);
   line-height: 1.6;
   margin-top: 2px;
 }
@@ -997,7 +997,7 @@ onMounted(() => {
   font-size: 13px;
 }
 .sort-index {
-  color: var(--text-3, #64748b);
+  color: var(--text-3);
   font-size: 12px;
 }
 .rule-cell {
@@ -1007,11 +1007,11 @@ onMounted(() => {
 }
 .rule-unit {
   font-size: 12px;
-  color: var(--text-3, #64748b);
+  color: var(--text-3);
 }
 .remark-cell {
   font-size: 12px;
-  color: var(--text-3, #64748b);
+  color: var(--text-3);
   line-height: 1.6;
   white-space: normal;
 }
@@ -1019,7 +1019,7 @@ onMounted(() => {
   position: sticky;
   bottom: 0;
   padding: 12px 0 16px;
-  background: var(--surface, #fff);
-  border-top: 1px solid var(--border-subtle, #eef2f7);
+  background: var(--surface);
+  border-top: 1px solid var(--border-subtle);
 }
 </style>

@@ -39,7 +39,7 @@
         <!-- ═══ 工具栏右侧：页面配置 + 刷新 + 导出 ═══ -->
         <template #toolbar-right>
           <a-space :size="8">
-            <a-button
+            <a-button aria-label="设置"
               size="small"
               title="页面配置"
               @click="showPageConfig = true"
@@ -802,17 +802,17 @@ onMounted(() => {
 </script>
 
 <style scoped>
-.search-area { padding: 8px 16px; background: var(--surface, #fff); border-bottom: 1px solid var(--border-subtle, #eef2f7); flex-shrink: 0; }
+.search-area { padding: 8px 16px; background: var(--surface); border-bottom: 1px solid var(--border-subtle); flex-shrink: 0; }
 .search-row { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
 .quick-row { margin-top: 8px; }
 .search-item { display: flex; align-items: center; gap: 6px; }
-.search-label { font-size: 13px; color: var(--text-2, #475569); white-space: nowrap; }
-.sel-tip { font-size: 12px; color: var(--brand-500, #2f6bff); }
+.search-label { font-size: 13px; color: var(--text-2); white-space: nowrap; }
+.sel-tip { font-size: 12px; color: var(--brand-500); }
 .mileage-tip { font-size: 12px; color: #389e0d; margin-left: 12px; }
 
 .table-area { flex: 1; min-height: 0; overflow: hidden; display: flex; flex-direction: column; }
 
-.sub-text { font-size: 12px; color: var(--text-3, #64748b); margin-left: 4px; }
+.sub-text { font-size: 12px; color: var(--text-3); margin-left: 4px; }
 .speed-abnormal { color: #cf1322; font-weight: 600; }
 
 .map-toolbar { display: flex; align-items: center; justify-content: space-between; margin-bottom: 10px; }
@@ -822,7 +822,7 @@ onMounted(() => {
   justify-content: space-between;
   margin-top: 10px;
   font-size: 12px;
-  color: var(--text-3, #64748b);
+  color: var(--text-3);
 }
 
 :deep(.ant-input-sm),

@@ -41,7 +41,7 @@
           <a-space :size="8">
             <!-- 悬停提示位置/延迟由全局组件默认值统一控制（utils/antdDefaults.ts：下置 + 0.4s） -->
             <a-tooltip title="页面配置">
-              <a-button
+              <a-button aria-label="设置"
                 size="small"
                 @click="showPageConfig = true"
               >
@@ -49,7 +49,7 @@
               </a-button>
             </a-tooltip>
             <a-tooltip title="审批人配置（自动指派）">
-              <a-button
+              <a-button aria-label="团队"
                 size="small"
                 @click="showApproverConfig = true"
               >
@@ -538,7 +538,7 @@
             :pagination="false"
             size="small"
             row-key="id"
-          >
+           :scroll="{ x: 'max-content' }">
             <template #bodyCell="{ column, record }">
               <template v-if="column.key === 'amount'">
                 <span class="currency-value">{{ formatAmount(record.amount) }}</span>
@@ -555,7 +555,7 @@
             :pagination="false"
             size="small"
             row-key="id"
-          >
+           :scroll="{ x: 'max-content' }">
             <template #bodyCell="{ column, record }">
               <template v-if="column.key === 'approvalAction'">
                 <a-tag :color="actionColor(record.approvalAction)">
@@ -1121,7 +1121,7 @@ onMounted(() => {
 .query-scheme-wrap { display: flex; align-items: center; gap: 2px; }
 .quick-dates :deep(.ant-btn) { font-size: 13px; padding: 2px 8px; }
 .quick-dates :deep(.ant-btn-primary) { color: #fff; background: #ff7a45; border-color: #ff7a45; }
-.search-area { padding: 8px 16px; background: var(--surface, #fff); border-bottom: 1px solid var(--border-subtle, #eef2f7); flex-shrink: 0; }
+.search-area { padding: 8px 16px; background: var(--surface); border-bottom: 1px solid var(--border-subtle); flex-shrink: 0; }
 .search-container > .search-grid { max-height: 80px; overflow: hidden; }
 .search-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 12px; align-items: center; }
 .search-field-item { display: flex; min-width: 0; }
@@ -1130,7 +1130,7 @@ onMounted(() => {
 .search-field-item :deep(.ant-select) { width: 100%; }
 .search-field-item :deep(.ant-select .ant-select-selector) { font-size: 13px; }
 .search-field-item :deep(.ant-picker) { width: 100%; }
-.search-select-wrap { display: flex; align-items: center; width: 100%; border: 1px solid var(--border-default, #e2e8f0); border-radius: 4px; background: var(--surface, #fff); }
+.search-select-wrap { display: flex; align-items: center; width: 100%; border: 1px solid var(--border-default); border-radius: 4px; background: var(--surface); }
 .search-select-wrap:hover { border-color: #4096ff; }
 .search-select-label { font-size: 13px; color: rgba(0,0,0,0.65); white-space: nowrap; flex-shrink: 0; padding-left: 8px; }
 .search-select-wrap :deep(.ant-select) { flex: 1; min-width: 0; }
@@ -1143,9 +1143,9 @@ onMounted(() => {
 .currency-value { font-family: 'SFMono-Regular', Consolas, 'Liberation Mono', Menlo, monospace; font-variant-numeric: tabular-nums; }
 .detail-body { max-height: 70vh; overflow-y: auto; }
 .detail-block-title { margin: 16px 0 8px; font-size: 14px; font-weight: 600; color: #262626; }
-.auto-assign-hint { margin-top: 4px; font-size: 12px; color: var(--success-500, #16a34a); line-height: 18px; }
+.auto-assign-hint { margin-top: 4px; font-size: 12px; color: var(--success-500); line-height: 18px; }
 .auto-assign-hint--warn { color: #fa8c16; }
-.detail-block-extra { margin-left: 12px; font-size: 12px; font-weight: 400; color: var(--text-3, #64748b); }
+.detail-block-extra { margin-left: 12px; font-size: 12px; font-weight: 400; color: var(--text-3); }
 :deep(.ant-input-sm),
 :deep(.ant-input-number-sm),
 :deep(.ant-select-single.ant-select-sm .ant-select-selector),

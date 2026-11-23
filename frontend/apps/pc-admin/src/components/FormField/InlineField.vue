@@ -292,13 +292,13 @@ const widthStyle = computed(() => {
 .inline-search-btn {
   padding: 0 4px;
   font-size: 11px;
-  color: var(--brand-500, #2f6bff);
+  color: var(--brand-500);
   flex-shrink: 0;
 }
 
 .inline-view-text {
   font-size: 13px;
-  color: #262626;
+  color: var(--text-1);
   line-height: 26px;
   padding: 0 4px;
 }

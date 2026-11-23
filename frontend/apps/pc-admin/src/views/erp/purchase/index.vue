@@ -39,7 +39,7 @@
               <a-select-option value="">--查询方案--</a-select-option>
               <a-select-option v-for="s in schemes" :key="s" :value="s">{{ s }}</a-select-option>
             </a-select>
-            <a-button type="link" size="small" style="padding: 0 4px" @click="handleSaveScheme">
+            <a-button aria-label="新增" type="link" size="small" style="padding: 0 4px" @click="handleSaveScheme">
               <PlusOutlined />
             </a-button>
           </div>

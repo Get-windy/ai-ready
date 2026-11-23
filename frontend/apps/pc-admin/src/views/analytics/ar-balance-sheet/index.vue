@@ -138,7 +138,7 @@
           size="small"
           row-key="__key"
           :pagination="{ pageSize: 20, size: 'small' }"
-          :scroll="{ y: 420 }"
+          :scroll="{ x: 'max-content', y: 420 }"
         />
       </a-modal>
 
@@ -176,8 +176,7 @@
           :loading="historyLoading"
           size="small"
           row-key="docNo"
-          :pagination="{ pageSize: 20, size: 'small' }"
-        />
+          :pagination="{ pageSize: 20, size: 'small' }" :scroll="{ x: 'max-content' }" />
       </a-modal>
     </PageContainer>
     <!-- 打印：结果集打印 -->
@@ -532,15 +531,15 @@ onBeforeUnmount(() => {
 .search-area { width: 100%; }
 .search-grid { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; }
 .search-item { display: flex; align-items: center; gap: 6px; }
-.search-label { color: var(--text-2, #475569); font-size: 13px; white-space: nowrap; }
+.search-label { color: var(--text-2); font-size: 13px; white-space: nowrap; }
 .search-actions { margin-left: auto; }
 .quick-dates { margin-left: 8px; }
 .search-tip {
   margin-top: 6px; padding: 2px 8px; display: inline-block;
-  background: #fffbe6; border: 1px solid #ffe58f; border-radius: 2px;
+  background: var(--warning-50); border: 1px solid #ffe58f; border-radius: 2px;
   color: #ad6800; font-size: 12px;
 }
 
 .table-area { flex: 1; min-height: 0; overflow: hidden; display: flex; flex-direction: column; }
-.detail-tip { margin-bottom: 8px; color: var(--text-2, #475569); font-size: 12px; }
+.detail-tip { margin-bottom: 8px; color: var(--text-2); font-size: 12px; }
 </style>

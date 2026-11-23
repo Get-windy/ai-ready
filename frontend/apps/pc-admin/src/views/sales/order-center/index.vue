@@ -40,10 +40,10 @@
                 {{ name }}
               </a-select-option>
             </a-select>
-            <a-button type="link" size="small" style="padding: 0 4px" title="保存当前查询条件为方案" @click="handleSaveScheme">
+            <a-button aria-label="新增" type="link" size="small" style="padding: 0 4px" title="保存当前查询条件为方案" @click="handleSaveScheme">
               <PlusOutlined />
             </a-button>
-            <a-button
+            <a-button aria-label="删除"
               v-if="queryScheme"
               type="link"
               size="small"
@@ -165,8 +165,7 @@
           :loading="productSummaryLoading"
           size="small"
           row-key="productId"
-          :pagination="{ pageSize: 20, showSizeChanger: true }"
-        />
+          :pagination="{ pageSize: 20, showSizeChanger: true }" :scroll="{ x: 'max-content' }" />
       </a-modal>
 
       <!-- 物流/备注弹窗（对齐 ql361 OrderRemarks 实测 15 字段；留空不修改） -->
@@ -1462,9 +1461,9 @@ onUnmounted(() => {
 .logistics-remark-tip {
   margin-top: 4px;
   padding: 8px 12px;
-  background: var(--surface-sunken, #f5f7fb);
+  background: var(--surface-sunken);
   border-radius: 4px;
-  color: var(--text-3, #64748b);
+  color: var(--text-3);
   font-size: 12px;
   line-height: 1.6;
 }

@@ -19,9 +19,9 @@ const moveTasks = ref<MoveTask[]>([])
 const loading = ref(false)
 
 const statusMap: Record<number, { label: string; color: string }> = {
-  0: { label: '待移库', color: '#969799' },
-  1: { label: '移库中', color: '#1988fa' },
-  2: { label: '已完成', color: '#07c160' },
+  0: { label: '待移库', color: 'var(--text-3)' },
+  1: { label: '移库中', color: 'var(--brand-500)' },
+  2: { label: '已完成', color: 'var(--success-500)' },
 }
 
 onMounted(() => {
@@ -97,7 +97,7 @@ const handleCreateMove = () => {
         <template #title>
           <div class="card-header">
             <span class="task-no">{{ task.taskNo }}</span>
-            <Tag :color="statusMap[task.status]?.color || '#969799'">
+            <Tag :color="statusMap[task.status]?.color || 'var(--text-3)'">
               {{ statusMap[task.status]?.label || task.status }}
             </Tag>
           </div>
@@ -143,7 +143,8 @@ const handleCreateMove = () => {
 <style lang="scss" scoped>
 .move-page {
   min-height: 100vh;
-  background: var(--surface-sunken, #f5f7fb);
+  min-height: 100dvh;
+  background: var(--surface-sunken);
   padding-bottom: 60px;
 }
 
@@ -172,11 +173,11 @@ const handleCreateMove = () => {
 
       .label {
         width: 70px;
-        color: var(--text-3, #64748b);
+        color: var(--text-3);
       }
 
       .value {
-        color: var(--text-1, #0f172a);
+        color: var(--text-1);
       }
     }
   }

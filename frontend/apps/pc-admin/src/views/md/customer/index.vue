@@ -23,7 +23,7 @@
       >
         <!-- 分类树标题栏操作（对标实测：标题右侧为「修改 / 删除 / 新增」，作用于当前选中节点） -->
         <template #category-header-actions>
-          <a-button
+          <a-button aria-label="编辑"
             type="link"
             size="small"
             title="修改"
@@ -31,7 +31,7 @@
           >
             <EditOutlined />
           </a-button>
-          <a-button
+          <a-button aria-label="删除"
             type="link"
             size="small"
             title="删除"
@@ -71,7 +71,7 @@
                 {{ s.name }}
               </a-select-option>
             </a-select>
-            <a-button
+            <a-button aria-label="新增"
               type="link"
               size="small"
               style="padding: 0 4px"
@@ -122,7 +122,7 @@
         <template #toolbar-right>
           <a-space :size="8">
             <!-- 页面配置（仅 全部客户 / 会员管理 两个子标签提供，对标实测） -->
-            <a-button
+            <a-button aria-label="设置"
               v-if="hasPageConfig"
               size="small"
               title="配置"
@@ -1261,8 +1261,7 @@
         :data-source="pointsRows"
         :pagination="false"
         size="small"
-        row-key="id"
-      />
+        row-key="id" :scroll="{ x: 'max-content' }" />
     </a-modal>
 
     <!-- 打印：结果集打印 -->
@@ -2932,7 +2931,7 @@ onUnmounted(() => {
 }
 .search-label {
   font-size: 13px;
-  color: var(--text-2, #475569);
+  color: var(--text-2);
   white-space: nowrap;
 }
 /* 全部客户 / 会员管理：对齐对标「每行 6 列、列宽约 226px」的查询区布局
@@ -2959,7 +2958,7 @@ onUnmounted(() => {
 }
 /* 对标：默认经手人 / 所属区域 输入框右侧带放大镜图标 */
 .search-suffix-icon {
-  color: var(--text-4, #94a3b8);
+  color: var(--text-4);
   font-size: 12px;
 }
 .query-scheme-wrap {
@@ -2969,14 +2968,14 @@ onUnmounted(() => {
   margin-right: 8px;
 }
 .range-sep {
-  color: var(--text-3, #64748b);
+  color: var(--text-3);
   padding: 0 2px;
 }
 .btn-search {
   margin-left: 8px;
 }
 .cell-link {
-  color: var(--brand-500, #2f6bff);
+  color: var(--brand-500);
   cursor: pointer;
 }
 .cell-link:hover {
@@ -2994,13 +2993,13 @@ onUnmounted(() => {
   align-items: center;
   gap: 8px;
   padding: 6px 0;
-  border-bottom: 1px dashed var(--border-subtle, #eef2f7);
+  border-bottom: 1px dashed var(--border-subtle);
 }
 .attach-name {
   flex: 1;
 }
 .attach-size {
-  color: var(--text-3, #64748b);
+  color: var(--text-3);
   font-size: 12px;
 }
 </style>

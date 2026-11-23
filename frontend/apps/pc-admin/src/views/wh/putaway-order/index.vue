@@ -11,7 +11,7 @@
         <!-- ═══ 工具栏右侧：页面配置/新增/刷新/导出（列配置走数据表表头齿轮） ═══ -->
         <template #toolbar-right>
           <a-space :size="8">
-            <a-tooltip title="页面配置"><a-button size="small" @click="showPageConfig = true"><SettingOutlined /></a-button></a-tooltip>
+            <a-tooltip title="页面配置"><a-button aria-label="设置" size="small" @click="showPageConfig = true"><SettingOutlined /></a-button></a-tooltip>
             <a-button type="primary" size="small" @click="handleAdd"><PlusOutlined /> 新增上架单</a-button>
             <a-button size="small" @click="fetchData"><ReloadOutlined /> 刷新</a-button>
             <a-button size="small" @click="handleExport"><ExportOutlined /> 导出</a-button>

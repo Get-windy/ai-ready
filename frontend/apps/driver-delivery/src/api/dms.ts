@@ -169,18 +169,18 @@ export interface DmsTaskRow {
 
 /** 与后端 `TaskStatusEnum` 同一套取值，禁止各页自造状态码 */
 export const DMS_TASK_STATUS: Record<number, { label: string; color: string }> = {
-  0: { label: '待分配', color: '#969799' },
-  1: { label: '已分配', color: '#969799' },
-  2: { label: '已接单', color: '#1988fa' },
-  3: { label: '取货中', color: '#ff976a' },
-  4: { label: '配送中', color: '#07c160' },
-  5: { label: '已签收', color: '#1988fa' },
-  6: { label: '已完成', color: '#07c160' },
-  7: { label: '已取消', color: '#969799' },
-  8: { label: '异常', color: '#f44' },
+  0: { label: '待分配', color: 'var(--text-4)' },
+  1: { label: '已分配', color: 'var(--text-4)' },
+  2: { label: '已接单', color: 'var(--brand-500)' },
+  3: { label: '取货中', color: 'var(--warning-500)' },
+  4: { label: '配送中', color: 'var(--success-500)' },
+  5: { label: '已签收', color: 'var(--brand-500)' },
+  6: { label: '已完成', color: 'var(--success-500)' },
+  7: { label: '已取消', color: 'var(--text-4)' },
+  8: { label: '异常', color: 'var(--danger-500)' },
 }
 
-export const taskStatusOf = (status: number) => DMS_TASK_STATUS[status] || { label: '待处理', color: '#969799' }
+export const taskStatusOf = (status: number) => DMS_TASK_STATUS[status] || { label: '待处理', color: 'var(--text-4)' }
 
 /** 当前登录账号对应的配送员档案；未绑定返回 null（由页面提示，不猜 riderId） */
 export async function resolveMyRider(): Promise<{ id: string; realName: string } | null> {

@@ -18,12 +18,13 @@ interface PickTaskItem {
 const pickTasks = ref<PickTaskItem[]>([])
 const loading = ref(false)
 
+// 状态色走 token，暗色主题下自动跟随
 const statusMap: Record<number, { label: string; color: string }> = {
-  0: { label: '待拣货', color: '#969799' },
-  1: { label: '拣货中', color: '#1988fa' },
-  2: { label: '已完成', color: '#07c160' },
-  3: { label: '缺货', color: '#ff976a' },
-  4: { label: '已取消', color: '#969799' },
+  0: { label: '待拣货', color: 'var(--text-3)' },
+  1: { label: '拣货中', color: 'var(--brand-500)' },
+  2: { label: '已完成', color: 'var(--success-500)' },
+  3: { label: '缺货', color: 'var(--warning-500)' },
+  4: { label: '已取消', color: 'var(--text-3)' },
 }
 
 onMounted(() => {
@@ -99,7 +100,7 @@ const handleViewDetail = (task: PickTaskItem) => {
         <template #title>
           <div class="card-header">
             <span class="task-no">{{ task.taskNo }}</span>
-            <Tag :color="statusMap[task.status]?.color || '#969799'">
+            <Tag :color="statusMap[task.status]?.color || 'var(--text-3)'">
               {{ statusMap[task.status]?.label || task.status }}
             </Tag>
           </div>
@@ -153,7 +154,9 @@ const handleViewDetail = (task: PickTaskItem) => {
 <style lang="scss" scoped>
 .pick-page {
   min-height: 100vh;
-  background: var(--surface-sunken, #f5f7fb);
+  /* 100dvh 跟随真实视口 */
+  min-height: 100dvh;
+  background: var(--surface-sunken);
   padding-bottom: 60px;
 }
 
@@ -182,31 +185,46 @@ const handleViewDetail = (task: PickTaskItem) => {
       
       .label {
         width: 70px;
-        color: var(--text-3, #64748b);
+        color: var(--text-3);
       }
       
       .value {
-        color: var(--text-1, #0f172a);
+        color: var(--text-1);
         
         &.deadline {
-          color: var(--warning-500, #f59e0b);
+          color: var(--warning-500);
         }
       }
     }
   }
   
+  /* 进度条：4px 在 PDA 屏幕上几乎看不见，加粗到 8px 并保留右侧文字进度 */
   .progress-bar {
-    height: 4px;
-    background: #ebedf0;
-    border-radius: 2px;
+    height: 8px;
+    background: var(--border-subtle);
+    border-radius: var(--radius-pill, 999px);
     margin-top: 12px;
     overflow: hidden;
-    
+
     .progress-fill {
       height: 100%;
-      background: var(--success-500, #16a34a);
+      border-radius: var(--radius-pill, 999px);
+      background: var(--success-500);
       transition: width 0.3s;
     }
+  }
+
+  .progress-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .progress-text {
+    flex-shrink: 0;
+    font-size: 14px;
+    color: var(--text-2);
+    font-variant-numeric: tabular-nums;
   }
   
   .card-actions {

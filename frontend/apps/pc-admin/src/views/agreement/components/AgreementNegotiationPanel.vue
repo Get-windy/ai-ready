@@ -141,7 +141,7 @@
               row-key="rowKey"
               size="small"
               bordered
-            >
+             :scroll="{ x: 'max-content' }">
               <template #bodyCell="{ column, record }">
                 <template v-if="column.key === 'category'">
                   {{ record.categoryLabel }}
@@ -565,19 +565,19 @@ watch(() => props.versions, () => {
 .aneg-alert { margin-bottom: 10px; }
 .aneg-card { margin-bottom: 12px; }
 .aneg-card :deep(.ant-card-body) { padding: 12px 16px; max-height: 620px; overflow-y: auto; }
-.aneg-sub { font-size: 12px; color: var(--text-3, #64748b); margin-left: 4px; }
-.aneg-empty { font-size: 13px; color: var(--text-3, #64748b); line-height: 1.7; }
-.aneg-muted { font-size: 12px; color: var(--text-3, #64748b); line-height: 1.6; }
+.aneg-sub { font-size: 12px; color: var(--text-3); margin-left: 4px; }
+.aneg-empty { font-size: 13px; color: var(--text-3); line-height: 1.7; }
+.aneg-muted { font-size: 12px; color: var(--text-3); line-height: 1.6; }
 
 /* 时间线节点 */
-.aneg-node { border: 1px solid var(--border-subtle, #eef2f7); border-radius: 6px; padding: 8px 10px; cursor: pointer; transition: all 0.2s; }
+.aneg-node { border: 1px solid var(--border-subtle); border-radius: 6px; padding: 8px 10px; cursor: pointer; transition: all 0.2s; }
 .aneg-node:hover { border-color: #91caff; }
-.aneg-node.active { border-color: var(--brand-500, #2f6bff); background: #f0f7ff; box-shadow: 0 0 0 2px rgba(24, 144, 255, 0.12); }
+.aneg-node.active { border-color: var(--brand-500); background: #f0f7ff; box-shadow: 0 0 0 2px rgba(24, 144, 255, 0.12); }
 .aneg-node-head { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 4px; }
-.aneg-node-title { font-size: 13px; font-weight: 600; color: var(--text-1, #0f172a); }
-.aneg-node-line { font-size: 12px; color: var(--text-2, #475569); line-height: 1.6; }
+.aneg-node-title { font-size: 13px; font-weight: 600; color: var(--text-1); }
+.aneg-node-line { font-size: 12px; color: var(--text-2); line-height: 1.6; }
 .aneg-node-note { font-size: 12px; color: #0958d9; line-height: 1.6; margin-top: 2px; }
-.aneg-node-meta { font-size: 12px; color: var(--text-2, #475569); line-height: 1.7; display: flex; gap: 10px; flex-wrap: wrap; margin-top: 2px; }
+.aneg-node-meta { font-size: 12px; color: var(--text-2); line-height: 1.7; display: flex; gap: 10px; flex-wrap: wrap; margin-top: 2px; }
 .aneg-ok { color: #389e0d; }
 .aneg-wait { color: #fa8c16; }
 .aneg-no-retro { font-size: 12px; color: #8c4a1f; background: #fff7e6; border-radius: 4px; padding: 4px 6px; margin-top: 4px; }

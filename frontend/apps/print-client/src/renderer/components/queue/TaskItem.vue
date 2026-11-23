@@ -11,10 +11,10 @@ const emit = defineEmits<{
 }>()
 
 const statusMap: Record<string, { label: string; color: string }> = {
-  pending: { label: '待打印', color: '#ff976a' },
-  printing: { label: '打印中', color: '#1988fa' },
-  completed: { label: '已完成', color: '#07c160' },
-  failed: { label: '失败', color: '#f44' }
+  pending: { label: '待打印', color: 'var(--warning-500)' },
+  printing: { label: '打印中', color: 'var(--brand-500)' },
+  completed: { label: '已完成', color: 'var(--success-500)' },
+  failed: { label: '失败', color: 'var(--danger-500)' }
 }
 </script>
 
@@ -23,7 +23,7 @@ const statusMap: Record<string, { label: string; color: string }> = {
     <div class="task-main">
       <div class="task-title">{{ task.templateName || task.taskNo || task.id }}</div>
       <div class="task-meta">
-        <span class="task-status" :style="{ color: (statusMap[task.status] || {}).color || '#969799' }">
+        <span class="task-status" :style="{ color: (statusMap[task.status] || {}).color || 'var(--text-3)' }">
           {{ (statusMap[task.status] || { label: task.status }).label }}
         </span>
         <span class="task-printer" v-if="task.printerName">{{ task.printerName }}</span>
@@ -31,29 +31,32 @@ const statusMap: Record<string, { label: string; color: string }> = {
       </div>
     </div>
     <div class="task-actions" @click.stop>
-      <button
+      <button type="button"
         v-if="task.status === 'pending' || task.status === 'printing'"
         class="action-btn cancel"
         @click="emit('cancel')"
         title="取消"
+        aria-label="取消打印任务"
       >
-        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
       </button>
-      <button
+      <button type="button"
         v-if="task.status === 'pending'"
         class="action-btn print"
         @click="emit('print')"
         title="打印"
+        aria-label="打印该任务"
       >
-        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 18H4a2 2 0 01-2-2v-5a2 2 0 012-2h16a2 2 0 012 2v5a2 2 0 01-2 2h-2"/><path d="M6 9V3h12v6"/><rect x="6" y="14" width="12" height="7" rx="1"/></svg>
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M6 18H4a2 2 0 01-2-2v-5a2 2 0 012-2h16a2 2 0 012 2v5a2 2 0 01-2 2h-2"/><path d="M6 9V3h12v6"/><rect x="6" y="14" width="12" height="7" rx="1"/></svg>
       </button>
-      <button
+      <button type="button"
         v-if="task.status === 'failed'"
         class="action-btn retry"
         @click="emit('retry')"
         title="重试"
+        aria-label="重试打印"
       >
-        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M1 4v6h6"/><path d="M3.51 15a9 9 0 102.13-9.36L1 10"/></svg>
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M1 4v6h6"/><path d="M3.51 15a9 9 0 102.13-9.36L1 10"/></svg>
       </button>
     </div>
   </div>
@@ -65,13 +68,13 @@ const statusMap: Record<string, { label: string; color: string }> = {
   align-items: center;
   justify-content: space-between;
   padding: 14px 0;
-  border-bottom: 1px solid #f0f0f0;
+  border-bottom: 1px solid var(--border-subtle);
   cursor: pointer;
   transition: background 0.15s;
 }
 
 .task-item:hover {
-  background: #fafafa;
+  background: var(--surface-sunken);
 }
 
 .task-item:last-child {
@@ -86,7 +89,7 @@ const statusMap: Record<string, { label: string; color: string }> = {
 .task-title {
   font-size: 14px;
   font-weight: 500;
-  color: #333;
+  color: var(--text-1);
   margin-bottom: 4px;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -105,11 +108,11 @@ const statusMap: Record<string, { label: string; color: string }> = {
 }
 
 .task-printer {
-  color: #969799;
+  color: var(--text-3);
 }
 
 .task-time {
-  color: #c0c4cc;
+  color: var(--text-4);
 }
 
 .task-actions {
@@ -132,32 +135,32 @@ const statusMap: Record<string, { label: string; color: string }> = {
 }
 
 .action-btn.print {
-  background: #e6f7ff;
-  color: #1988fa;
+  background: var(--brand-50);
+  color: var(--brand-500);
 }
 
 .action-btn.print:hover {
-  background: #1988fa;
+  background: var(--brand-500);
   color: #fff;
 }
 
 .action-btn.cancel {
-  background: #ffe6e6;
-  color: #f44;
+  background: var(--danger-50);
+  color: var(--danger-500);
 }
 
 .action-btn.cancel:hover {
-  background: #f44;
+  background: var(--danger-500);
   color: #fff;
 }
 
 .action-btn.retry {
-  background: #fff1e6;
-  color: #ff976a;
+  background: var(--warning-50);
+  color: var(--warning-500);
 }
 
 .action-btn.retry:hover {
-  background: #ff976a;
+  background: var(--warning-500);
   color: #fff;
 }
 </style>

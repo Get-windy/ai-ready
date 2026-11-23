@@ -444,7 +444,7 @@
                 :pagination="false"
                 row-key="id"
                 size="small"
-              >
+               :scroll="{ x: 'max-content' }">
                 <template #bodyCell="{ column, record }">
                   <template v-if="column.key === 'discountRate'">
                     {{ record.discountRate == null ? '-' : record.discountRate + '%' }}
@@ -530,7 +530,7 @@
           :pagination="false"
           row-key="id"
           size="small"
-          :scroll="{ y: 320 }"
+          :scroll="{ x: 'max-content', y: 320 }"
         >
           <template #bodyCell="{ column, record }">
             <template v-if="column.key === 'coefficient'">
@@ -661,7 +661,7 @@
           :pagination="{ pageSize: 10 }"
           row-key="partnerId"
           size="small"
-          :scroll="{ y: 320 }"
+          :scroll="{ x: 'max-content', y: 320 }"
         />
       </a-modal>
 
@@ -679,7 +679,7 @@
           :pagination="{ pageSize: 10 }"
           row-key="id"
           size="small"
-          :scroll="{ y: 320 }"
+          :scroll="{ x: 'max-content', y: 320 }"
         />
         <div class="detail-tip">
           到期前提醒天数可在本页「积分有效期」处配置；该清单可作为营销自动化「积分即将过期」触发的对象来源。
@@ -1180,15 +1180,15 @@ onMounted(() => {
   height: 100%;
   overflow-y: auto;
   padding: 12px 16px 72px;
-  background: var(--surface-sunken, #f5f7fb);
+  background: var(--surface-sunken);
 }
 .group-card {
   margin-bottom: 12px;
-  border: 1px solid var(--border-subtle, #eef2f7);
+  border: 1px solid var(--border-subtle);
 }
 .sub-block {
   padding: 4px 0 8px;
-  border-bottom: 1px dashed var(--border-subtle, #eef2f7);
+  border-bottom: 1px dashed var(--border-subtle);
 }
 .sub-block:last-child {
   border-bottom: none;
@@ -1202,7 +1202,7 @@ onMounted(() => {
 .sub-block__title {
   font-weight: 600;
   font-size: 13px;
-  color: var(--text-1, #0f172a);
+  color: var(--text-1);
 }
 .field-help {
   margin-left: 4px;
@@ -1216,7 +1216,7 @@ onMounted(() => {
 }
 .suffix-text {
   font-size: 13px;
-  color: var(--text-2, #475569);
+  color: var(--text-2);
 }
 .signin-row {
   display: flex;
@@ -1228,14 +1228,14 @@ onMounted(() => {
 }
 .signin-calendar {
   width: 240px;
-  border: 1px solid var(--border-subtle, #eef2f7);
+  border: 1px solid var(--border-subtle);
   border-radius: 4px;
   overflow: hidden;
 }
 .signin-calendar__head {
   display: grid;
   grid-template-columns: repeat(7, 1fr);
-  background: #ff6b35;
+  background: var(--accent-orange);
   color: #fff;
   font-size: 12px;
   text-align: center;
@@ -1248,9 +1248,9 @@ onMounted(() => {
 }
 .signin-calendar__cell {
   padding: 4px 0;
-  border-top: 1px solid var(--border-subtle, #eef2f7);
-  border-right: 1px solid var(--border-subtle, #eef2f7);
-  color: var(--text-1, #0f172a);
+  border-top: 1px solid var(--border-subtle);
+  border-right: 1px solid var(--border-subtle);
+  color: var(--text-1);
 }
 .page-footer {
   display: flex;
@@ -1260,11 +1260,11 @@ onMounted(() => {
 .btn-save {
   min-width: 120px;
   height: 32px;
-  background: #ff6b35;
+  background: var(--accent-orange);
   border-color: #ff6b35;
 }
 .btn-save:hover {
-  background: #e55a2b;
+  background: var(--accent-orange-600);
   border-color: #e55a2b;
 }
 .detail-toolbar {
@@ -1276,15 +1276,15 @@ onMounted(() => {
 .detail-tip {
   margin-top: 8px;
   font-size: 12px;
-  color: var(--text-3, #64748b);
+  color: var(--text-3);
 }
 .eval-summary {
   margin: 10px 0;
   font-size: 13px;
-  color: var(--text-1, #0f172a);
+  color: var(--text-1);
 }
 .btn-add {
-  background: #ff6b35 !important;
+  background: var(--accent-orange) !important;
   border-color: #ff6b35 !important;
 }
 </style>

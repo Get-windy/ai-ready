@@ -66,7 +66,7 @@
               </template>
               刷新
             </a-button>
-            <a-button
+            <a-button aria-label="设置"
               size="small"
               title="页面配置"
               @click="showPageConfig = true"
@@ -1462,8 +1462,8 @@ function handleError(error: any) {
 /* ═══ 查询区（横向网格） ═══ */
 .search-area {
   padding: 8px 16px;
-  background: var(--surface, #fff);
-  border-bottom: 1px solid var(--border-subtle, #eef2f7);
+  background: var(--surface);
+  border-bottom: 1px solid var(--border-subtle);
   flex-shrink: 0;
 }
 .search-row {
@@ -1474,7 +1474,7 @@ function handleError(error: any) {
 }
 .search-label {
   font-size: 13px;
-  color: var(--text-2, #475569);
+  color: var(--text-2);
 }
 
 /* ═══ 数据口径提示（表格上方） ═══ */
@@ -1513,13 +1513,13 @@ function handleError(error: any) {
   position: sticky;
   top: 0;
   z-index: 10;
-  background: var(--surface-sunken, #f5f7fb) !important;
-  border-right: 1px solid var(--border-subtle, #eef2f7);
-  border-bottom: 1px solid var(--border-subtle, #eef2f7);
+  background: var(--surface-sunken) !important;
+  border-right: 1px solid var(--border-subtle);
+  border-bottom: 1px solid var(--border-subtle);
   padding: 0 6px !important;
   text-align: center;
   font-weight: 600;
-  color: #262626;
+  color: var(--text-1);
   font-size: 13px;
   height: 32px !important;
   line-height: 32px !important;
@@ -1537,8 +1537,8 @@ function handleError(error: any) {
 }
 .menu-tree-table :deep(.ant-table-tbody > tr > td),
 .menu-tree-table :deep(.ant-table-cell) {
-  border-right: 1px solid var(--border-subtle, #eef2f7);
-  border-bottom: 1px solid var(--border-subtle, #eef2f7);
+  border-right: 1px solid var(--border-subtle);
+  border-bottom: 1px solid var(--border-subtle);
   padding: 0 6px !important;
   height: 28px !important;
   max-height: 28px !important;
@@ -1593,13 +1593,13 @@ function handleError(error: any) {
 /* 行悬浮 */
 .menu-tree-table :deep(.ant-table-tbody > tr:hover > td),
 .menu-tree-table :deep(.ant-table-tbody > tr:hover > .ant-table-cell) {
-  background: var(--surface-sunken, #f5f7fb) !important;
+  background: var(--surface-sunken) !important;
 }
 /* 空数据提示 */
 .menu-tree-table :deep(.ant-table-placeholder) {
   padding: 40px 0;
   font-size: 13px;
-  color: var(--text-3, #64748b);
+  color: var(--text-3);
 }
 /* 表格内容溢出省略 */
 .menu-tree-table :deep(.ant-table-cell-ellipsis) {
@@ -1615,10 +1615,10 @@ function handleError(error: any) {
   align-items: center;
   gap: 12px;
   padding: 6px 16px;
-  background: var(--surface, #fff);
-  border-top: 1px solid var(--border-subtle, #eef2f7);
+  background: var(--surface);
+  border-top: 1px solid var(--border-subtle);
   font-size: 13px;
-  color: var(--text-2, #475569);
+  color: var(--text-2);
   flex-wrap: wrap;
 }
 .footer-left {
@@ -1628,7 +1628,7 @@ function handleError(error: any) {
   flex-wrap: wrap;
 }
 .footer-item b {
-  color: var(--brand-500, #2f6bff);
+  color: var(--brand-500);
   font-family: 'SFMono-Regular', Consolas, 'Liberation Mono', Menlo, monospace;
 }
 .footer-right {
@@ -1636,7 +1636,7 @@ function handleError(error: any) {
   align-items: center;
   gap: 12px;
   font-size: 12px;
-  color: var(--text-3, #64748b);
+  color: var(--text-3);
 }
 .footer-hint kbd {
   display: inline-flex;
@@ -1647,9 +1647,9 @@ function handleError(error: any) {
   padding: 0 3px;
   font-family: 'SFMono-Regular', Consolas, 'Liberation Mono', Menlo, monospace;
   font-size: 11px;
-  color: #606266;
-  background: var(--surface, #fff);
-  border: 1px solid #d0d5dd;
+  color: var(--text-2);
+  background: var(--surface);
+  border: 1px solid var(--border-default);
   border-radius: 3px;
   box-shadow: 0 1px 0 #d0d5dd;
 }
@@ -1657,7 +1657,7 @@ function handleError(error: any) {
 /* ═══ 单元格 ═══ */
 .row-no {
   font-family: 'SFMono-Regular', Consolas, 'Liberation Mono', Menlo, monospace;
-  color: #888;
+  color: var(--text-3);
 }
 .menu-icon {
   margin-right: 4px;
@@ -1665,7 +1665,7 @@ function handleError(error: any) {
   vertical-align: middle;
 }
 .text-muted {
-  color: var(--text-4, #94a3b8);
+  color: var(--text-4);
 }
 
 /* ── 树缩进与展开图标 ──────────────────────────── */
@@ -1684,7 +1684,7 @@ function handleError(error: any) {
   cursor: pointer;
   border-radius: 3px;
   font-size: 10px;
-  color: #606266;
+  color: var(--text-2);
   transition: background 0.15s;
   flex-shrink: 0;
 }
@@ -1702,7 +1702,7 @@ function handleError(error: any) {
   cursor: pointer;
 }
 .tree-node-clickable:hover {
-  color: var(--brand-500, #2f6bff);
+  color: var(--brand-500);
 }
 
 /* ── FullScreenDetail 内部紧凑样式 ────────────────────── */

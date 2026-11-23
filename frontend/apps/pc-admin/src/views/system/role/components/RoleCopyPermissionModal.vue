@@ -215,8 +215,8 @@ async function handleOk() {
 .copy-modal__summary {
   font-size: 12px;
   line-height: 1.8;
-  color: var(--text-2, #475569);
-  background: var(--surface-sunken, #f5f7fb);
+  color: var(--text-2);
+  background: var(--surface-sunken);
   border-radius: 6px;
   padding: 8px 12px;
 }

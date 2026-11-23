@@ -49,6 +49,6 @@ const onSubmit = async () => {
 </script>
 
 <style scoped lang="scss">
-.page { min-height: 100vh; background: var(--surface-sunken, #f5f7fb); }
+.page { min-height: 100vh; /* 100dvh 跟随真实视口，避免底部按钮被地址栏顶出屏幕 */ min-height: 100dvh; background: var(--surface-sunken); }
 .actions { padding: 24px 16px; }
 </style>

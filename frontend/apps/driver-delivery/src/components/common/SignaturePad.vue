@@ -105,7 +105,7 @@ const clear = () => {
 <style scoped>
 .signature-pad {
   position: relative;
-  border: 1px dashed var(--border-default, #e2e8f0);
+  border: 1px dashed var(--border-default);
   border-radius: 4px;
 }
 
@@ -124,7 +124,7 @@ canvas {
 
 .clear-btn {
   font-size: 12px;
-  color: var(--text-3, #64748b);
+  color: var(--text-3);
   cursor: pointer;
 }
 </style>

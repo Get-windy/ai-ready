@@ -33,7 +33,7 @@ withDefaults(defineProps<{
   subtitle?: string
 }>(), {
   amount: undefined,
-  color: 'var(--brand-500, #2f6bff)',
+  color: 'var(--brand-500)',
   subtitle: ''
 })
 
@@ -50,7 +50,7 @@ function formatAmount(v: number): string {
   font-size: 12px;
   font-weight: 500;
   letter-spacing: 0.01em;
-  color: var(--text-3, #64748b);
+  color: var(--text-3);
   margin-bottom: 6px;
 }
 .stat-card__body {
@@ -64,7 +64,7 @@ function formatAmount(v: number): string {
   font-weight: 650;
   letter-spacing: -0.01em;
   font-variant-numeric: tabular-nums;
-  color: var(--text-1, #0f172a);
+  color: var(--text-1);
 }
 .stat-card__amount {
   font-size: 15px;
@@ -73,7 +73,7 @@ function formatAmount(v: number): string {
 }
 .stat-card__subtitle {
   font-size: 12px;
-  color: var(--text-4, #94a3b8);
+  color: var(--text-4);
   margin-top: 6px;
 }
 </style>

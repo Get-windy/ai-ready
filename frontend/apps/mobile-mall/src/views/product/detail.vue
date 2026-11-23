@@ -142,7 +142,7 @@ const handleQuantityChange = (val: number) => {
         </SwipeItem>
       </Swipe>
       <div v-else class="product-swipe product-swipe--empty">
-        <van-icon name="photo-o" size="48" color="#c8c9cc" />
+        <van-icon name="photo-o" size="48" color="var(--text-4)" />
       </div>
 
       <div class="product-info">
@@ -199,7 +199,8 @@ const handleQuantityChange = (val: number) => {
 <style lang="scss" scoped>
 .product-detail-page {
   min-height: 100vh;
-  background: var(--surface-sunken, #f5f7fb);
+  min-height: 100dvh;
+  background: var(--surface-sunken);
   padding-bottom: 60px;
 }
 
@@ -216,23 +217,23 @@ const handleQuantityChange = (val: number) => {
     display: flex;
     align-items: center;
     justify-content: center;
-    background: #f0f1f3;
+    background: var(--surface-hover);
   }
 }
 
 .product-info {
   padding: 16px;
-  background: var(--surface, #fff);
+  background: var(--surface);
   
   .product-name {
     font-size: 18px;
     font-weight: 600;
-    color: var(--text-1, #0f172a);
+    color: var(--text-1);
   }
   
   .product-desc {
     font-size: 14px;
-    color: var(--text-3, #64748b);
+    color: var(--text-3);
     margin-top: 8px;
   }
   
@@ -241,26 +242,26 @@ const handleQuantityChange = (val: number) => {
     
     .price-symbol {
       font-size: 14px;
-      color: var(--danger-500, #e5484d);
+      color: var(--danger-500);
     }
     
     .price-value {
       font-size: 24px;
-      color: var(--danger-500, #e5484d);
+      color: var(--danger-500);
       font-weight: 600;
     }
     
     .original-price {
       font-size: 14px;
-      color: var(--text-3, #64748b);
+      color: var(--text-3);
       margin-left: 8px;
       text-decoration: line-through;
     }
 
     .price-placeholder {
       font-size: 15px;
-      color: var(--text-3, #64748b);
-      background: #f2f3f5;
+      color: var(--text-3);
+      background: var(--surface-sunken);
       padding: 2px 10px;
       border-radius: 3px;
     }
@@ -277,17 +278,17 @@ const handleQuantityChange = (val: number) => {
       
       &.hot {
         background: #fff1e6;
-        color: var(--warning-500, #f59e0b);
+        color: var(--warning-500);
       }
       
       &.new {
-        background: var(--brand-50, #eef3ff);
-        color: var(--brand-500, #2f6bff);
+        background: var(--brand-50);
+        color: var(--brand-500);
       }
       
       &.promotion {
         background: #ffe6e6;
-        color: var(--danger-500, #e5484d);
+        color: var(--danger-500);
       }
     }
   }
@@ -296,7 +297,7 @@ const handleQuantityChange = (val: number) => {
 .detail-text {
   padding: 12px 16px;
   font-size: 14px;
-  color: var(--text-2, #334155);
+  color: var(--text-2);
   line-height: 1.7;
   white-space: pre-wrap;
 }
@@ -309,8 +310,8 @@ const handleQuantityChange = (val: number) => {
   display: flex;
   align-items: center;
   padding: 12px 16px;
-  background: var(--surface, #fff);
-  border-top: 1px solid var(--border-subtle, #eef2f7);
+  background: var(--surface);
+  border-top: 1px solid var(--border-subtle);
   
   .quantity-selector {
     display: flex;
@@ -318,7 +319,7 @@ const handleQuantityChange = (val: number) => {
     
     .label {
       font-size: 14px;
-      color: var(--text-1, #0f172a);
+      color: var(--text-1);
       margin-right: 12px;
     }
   }
@@ -346,13 +347,13 @@ const handleQuantityChange = (val: number) => {
     
     .sku-price {
       font-size: 20px;
-      color: var(--danger-500, #e5484d);
+      color: var(--danger-500);
       font-weight: 600;
     }
     
     .sku-stock {
       font-size: 14px;
-      color: var(--text-3, #64748b);
+      color: var(--text-3);
       margin-top: 4px;
     }
   }

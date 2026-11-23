@@ -16,50 +16,40 @@
   --van-success-color: var(--success-500);
   --van-danger-color: var(--danger-500);
   --van-warning-color: var(--warning-500);
-
   --van-text-color: var(--text-1);
   --van-text-color-2: var(--text-2);
   --van-text-color-3: var(--text-3);
   --van-text-color-4: var(--text-4);
-
   --van-background: var(--surface-sunken);
   --van-background-2: var(--surface);
   --van-background-3: var(--surface-raised);
   --van-border-color: var(--border-subtle);
   --van-active-color: var(--surface-hover);
-
   --van-radius-sm: var(--radius-xs);
   --van-radius-md: var(--radius-md);
   --van-radius-lg: var(--radius-lg);
   --van-radius-max: var(--radius-pill);
-
   --van-cell-font-size: 14px;
   --van-cell-vertical-padding: 14px;
   --van-cell-horizontal-padding: 16px;
   --van-cell-group-inset-radius: var(--radius-lg);
-
   --van-button-default-height: 44px;
   --van-button-normal-font-size: 15px;
   --van-button-primary-background: var(--brand-500);
   --van-button-primary-border-color: var(--brand-500);
-
   --van-tabbar-height: 54px;
   --van-tabbar-item-active-color: var(--brand-500);
   --van-tabbar-item-text-font-size: 11px;
-  --van-tabbar-background: rgba(255, 255, 255, 0.92);
-
+  --van-tabbar-background: rgb(255 255 255 / 0.92);
   --van-nav-bar-height: 48px;
-  --van-nav-bar-background: rgba(255, 255, 255, 0.92);
+  --van-nav-bar-background: rgb(255 255 255 / 0.92);
   --van-nav-bar-title-font-size: 17px;
   --van-nav-bar-title-text-color: var(--text-1);
-
   --van-search-background: transparent;
   --van-search-content-background: var(--surface-hover);
   --van-search-padding: 10px 16px;
-
   --van-list-text-color: var(--text-3);
   --van-empty-description-color: var(--text-3);
-
   --van-dialog-radius: var(--radius-xl);
   --van-popup-round-radius: var(--radius-xl);
   --van-popup-background: var(--surface);
@@ -82,9 +72,49 @@ body {
 }
 
 ::selection {
-  background: rgba(47, 107, 255, 0.22);
+  background: rgb(47 107 255 / 0.22);
   background: color-mix(in srgb, var(--brand-500) 22%, transparent);
   color: var(--text-1);
+}
+
+/* ── 键盘焦点：键盘/辅助技术操作才显示焦点环，鼠标点击不打扰 ── */
+a:focus-visible,
+button:focus-visible,
+input:focus-visible,
+textarea:focus-visible,
+select:focus-visible,
+[tabindex]:focus-visible {
+  outline: 2px solid var(--brand-500);
+  outline-offset: 2px;
+}
+
+/* 仅在「非键盘操作」时去掉轮廓；不要用 :focus{outline:none} 一刀切，
+   否则键盘用户会完全失去焦点位置。 */
+a:focus:not(:focus-visible),
+button:focus:not(:focus-visible),
+input:focus:not(:focus-visible),
+textarea:focus:not(:focus-visible),
+select:focus:not(:focus-visible),
+[tabindex]:focus:not(:focus-visible) {
+  outline: none;
+}
+
+/* ── iOS 输入缩放：只有粗指针（触屏）把控件字号提到 16px，
+      桌面上不改变密度 ── */
+@media (pointer: coarse) {
+  .van-field__control,
+  input,
+  textarea,
+  select {
+    font-size: 16px;
+  }
+}
+
+/* ── 粗指针下的 44px 触控兜底（Vant 小按钮默认 32px） ── */
+@media (pointer: coarse) {
+  .van-button--small {
+    min-height: 44px;
+  }
 }
 
 /* 移动端点击反馈：统一为轻微缩放 + 去蓝框 */
@@ -106,7 +136,6 @@ button,
 
 /* ── 导航栏：半透明毛玻璃 + 细分割线 ── */
 .van-nav-bar {
-  -webkit-backdrop-filter: saturate(180%) blur(16px);
   backdrop-filter: saturate(180%) blur(16px);
   border-bottom: 1px solid var(--border-subtle);
 }
@@ -125,10 +154,9 @@ button,
   height: calc(var(--van-tabbar-height) + var(--safe-area-bottom));
   padding-bottom: var(--safe-area-bottom);
   background: var(--van-tabbar-background);
-  -webkit-backdrop-filter: saturate(180%) blur(18px);
   backdrop-filter: saturate(180%) blur(18px);
   border-top: 1px solid var(--border-subtle);
-  box-shadow: 0 -8px 28px rgba(15, 23, 42, 0.06);
+  box-shadow: 0 -8px 28px rgb(15 23 42 / 0.06);
 }
 
 .van-tabbar-item__icon {
@@ -235,10 +263,25 @@ button,
   font-weight: 500;
 }
 
-.van-tag--success { background: var(--success-50); color: var(--success-600); }
-.van-tag--warning { background: var(--warning-50); color: var(--warning-600); }
-.van-tag--danger { background: var(--danger-50); color: var(--danger-600); }
-.van-tag--primary { background: var(--brand-50); color: var(--brand-600); }
+.van-tag--success {
+  background: var(--success-50);
+  color: var(--success-600);
+}
+
+.van-tag--warning {
+  background: var(--warning-50);
+  color: var(--warning-600);
+}
+
+.van-tag--danger {
+  background: var(--danger-50);
+  color: var(--danger-600);
+}
+
+.van-tag--primary {
+  background: var(--brand-50);
+  color: var(--brand-600);
+}
 
 .van-dialog,
 .van-popup--round,
@@ -271,8 +314,8 @@ button,
     --van-text-color-4: var(--text-4);
     --van-border-color: var(--border-default);
     --van-active-color: var(--surface-hover);
-    --van-tabbar-background: rgba(15, 23, 42, 0.9);
-    --van-nav-bar-background: rgba(15, 23, 42, 0.9);
+    --van-tabbar-background: rgb(15 23 42 / 0.9);
+    --van-nav-bar-background: rgb(15 23 42 / 0.9);
     --van-search-content-background: var(--surface-raised);
   }
 }
@@ -287,8 +330,8 @@ button,
   --van-text-color-4: var(--text-4);
   --van-border-color: var(--border-default);
   --van-active-color: var(--surface-hover);
-  --van-tabbar-background: rgba(15, 23, 42, 0.9);
-  --van-nav-bar-background: rgba(15, 23, 42, 0.9);
+  --van-tabbar-background: rgb(15 23 42 / 0.9);
+  --van-nav-bar-background: rgb(15 23 42 / 0.9);
   --van-search-content-background: var(--surface-raised);
 }
 
@@ -299,5 +342,13 @@ button,
     animation-duration: 0.001ms !important;
     animation-iteration-count: 1 !important;
     transition-duration: 0.001ms !important;
+  }
+
+  /* 减少动态：点击缩放反馈也一并去掉，避免仍产生位移感 */
+  .van-button:active:not(.van-button--disabled),
+  .van-cell:active,
+  .ar-tap:active,
+  .van-tabbar-item--active .van-tabbar-item__icon {
+    transform: none;
   }
 }

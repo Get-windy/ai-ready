@@ -6,6 +6,7 @@ import cn.aiedge.base.entity.SysUser;
 import cn.aiedge.base.mapper.SysPermissionMapper;
 import cn.aiedge.base.service.SysUserService;
 import cn.aiedge.base.websocket.SseNotificationService;
+import cn.dev33.satoken.stp.StpUtil;
 import com.github.benmanes.caffeine.cache.Cache;
 import com.github.benmanes.caffeine.cache.Caffeine;
 import jakarta.annotation.PostConstruct;
@@ -19,6 +20,7 @@ import org.springframework.context.annotation.Primary;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Set;
 import java.util.concurrent.TimeUnit;
 
 /**
@@ -56,14 +58,15 @@ public class UnifiedPermissionCacheService {
     // 可选：Redis listener 用于接收缓存失效通知
     private RedisMessageListenerContainer listenerContainer;
 
-    // L1: Caffeine 本地缓存（30秒 TTL，最多 10000 个用户）
-    private final Cache<Long, List<String>> permissionLocalCache = Caffeine.newBuilder()
+    // L1: Caffeine 本地缓存（30秒 TTL，最多 10000 个用户）。
+    // 键是「租户:用户」而不是裸 userId：角色/权限按租户算，act-as 会算出不同结果（见 PermissionCacheKeys#tenantScoped）。
+    private final Cache<String, List<String>> permissionLocalCache = Caffeine.newBuilder()
             .expireAfterWrite(30, TimeUnit.SECONDS)
             .maximumSize(10_000)
             .recordStats()
             .build();
 
-    private final Cache<Long, List<String>> roleLocalCache = Caffeine.newBuilder()
+    private final Cache<String, List<String>> roleLocalCache = Caffeine.newBuilder()
             .expireAfterWrite(30, TimeUnit.SECONDS)
             .maximumSize(10_000)
             .recordStats()
@@ -94,6 +97,18 @@ public class UnifiedPermissionCacheService {
     public List<String> getPermissions(Long userId) {
         if (userId == null) return new ArrayList<>();
 
+        // 平台超管：始终全权限。
+        // 为什么要在角色判定之前：角色是按**当前租户**算的，平台超管的 SUPER_ADMIN
+        // 角色只挂在系统租户上；「以某租户身份查看」后角色集合里没有它，
+        // 按角色判定会让超管在 act-as 期间失去所有平台权限（2026-11-22 实测
+        // act-as 后预览接口 403 print:format:view）。会话里的 tenantScopeExempt
+        // 标记是登录时写入的平台身份，与租户无关，正是这里要用的信号。
+        if (isCurrentUserPlatformAdmin(userId)) {
+            List<String> allPerms = new ArrayList<>();
+            allPerms.add("*");
+            return allPerms;
+        }
+
         // 超级管理员角色检查：拥有所有权限
         List<String> roles = getRoles(userId);
         if (roles != null && superAdminConfig.hasSuperAdminRole(roles)) {
@@ -111,23 +126,25 @@ public class UnifiedPermissionCacheService {
             return tenantAdminPerms;
         }
 
+        // 缓存键带租户维度（角色/权限按当前租户算）。
+        String cacheKey = PermissionCacheKeys.unifiedPermission(userId);
+
         // L1: 本地缓存
-        List<String> perms = permissionLocalCache.getIfPresent(userId);
+        List<String> perms = permissionLocalCache.getIfPresent(cacheKey);
         if (perms != null) {
             return perms;
         }
 
         // L2: Redis 缓存
-        String redisKey = PERMISSION_REDIS_PREFIX + userId;
-        String json = redisTemplate.opsForValue().get(redisKey);
+        String json = redisTemplate.opsForValue().get(cacheKey);
         if (json != null && !json.isEmpty()) {
             try {
                 perms = cn.hutool.json.JSONUtil.toList(json, String.class);
-                permissionLocalCache.put(userId, perms);
+                permissionLocalCache.put(cacheKey, perms);
                 return perms;
             } catch (Exception e) {
                 log.warn("解析权限 Redis 缓存失败: userId={}, error={}", userId, e.getMessage());
-                redisTemplate.delete(redisKey);
+                redisTemplate.delete(cacheKey);
             }
         }
 
@@ -140,7 +157,7 @@ public class UnifiedPermissionCacheService {
         // 写入 Redis 缓存
         final List<String> finalPerms = perms;
         try {
-            redisTemplate.opsForValue().set(redisKey,
+            redisTemplate.opsForValue().set(cacheKey,
                     cn.hutool.json.JSONUtil.toJsonStr(finalPerms),
                     REDIS_TTL_SECONDS, TimeUnit.SECONDS);
         } catch (Exception e) {
@@ -148,9 +165,22 @@ public class UnifiedPermissionCacheService {
         }
 
         // 写入本地缓存
-        permissionLocalCache.put(userId, finalPerms);
+        permissionLocalCache.put(cacheKey, finalPerms);
 
         return finalPerms;
+    }
+
+    /**
+     * 被查询的用户是否就是当前会话里的平台超管。
+     * 只有「查自己」时才认会话标记，避免管理员查别人权限时被误判成全权限。
+     */
+    private boolean isCurrentUserPlatformAdmin(Long userId) {
+        try {
+            return StpUtil.getLoginIdAsLong() == userId.longValue()
+                    && cn.aiedge.base.config.MyBatisPlusConfig.isTenantScopeExempt();
+        } catch (Exception e) {
+            return false;
+        }
     }
 
     /**
@@ -208,23 +238,25 @@ public class UnifiedPermissionCacheService {
     public List<String> getRoles(Long userId) {
         if (userId == null) return new ArrayList<>();
 
+        // 缓存键带租户维度（角色按当前租户算）。
+        String cacheKey = PermissionCacheKeys.unifiedRole(userId);
+
         // L1: 本地缓存
-        List<String> roles = roleLocalCache.getIfPresent(userId);
+        List<String> roles = roleLocalCache.getIfPresent(cacheKey);
         if (roles != null) {
             return roles;
         }
 
         // L2: Redis 缓存
-        String redisKey = ROLE_REDIS_PREFIX + userId;
-        String json = redisTemplate.opsForValue().get(redisKey);
+        String json = redisTemplate.opsForValue().get(cacheKey);
         if (json != null && !json.isEmpty()) {
             try {
                 roles = cn.hutool.json.JSONUtil.toList(json, String.class);
-                roleLocalCache.put(userId, roles);
+                roleLocalCache.put(cacheKey, roles);
                 return roles;
             } catch (Exception e) {
                 log.warn("解析角色 Redis 缓存失败: userId={}, error={}", userId, e.getMessage());
-                redisTemplate.delete(redisKey);
+                redisTemplate.delete(cacheKey);
             }
         }
 
@@ -237,7 +269,7 @@ public class UnifiedPermissionCacheService {
         // 写入 Redis 缓存
         final List<String> finalRoles = roles;
         try {
-            redisTemplate.opsForValue().set(redisKey,
+            redisTemplate.opsForValue().set(cacheKey,
                     cn.hutool.json.JSONUtil.toJsonStr(finalRoles),
                     REDIS_TTL_SECONDS, TimeUnit.SECONDS);
         } catch (Exception e) {
@@ -245,7 +277,7 @@ public class UnifiedPermissionCacheService {
         }
 
         // 写入本地缓存
-        roleLocalCache.put(userId, finalRoles);
+        roleLocalCache.put(cacheKey, finalRoles);
 
         return finalRoles;
     }
@@ -256,13 +288,11 @@ public class UnifiedPermissionCacheService {
     public void invalidate(Long userId) {
         if (userId == null) return;
 
-        // 清除本地缓存
-        permissionLocalCache.invalidate(userId);
-        roleLocalCache.invalidate(userId);
+        // 清除本地缓存（该用户在所有租户维度下的条目）
+        invalidateLocalFor(userId);
 
-        // 清除 Redis 缓存
-        redisTemplate.delete(PERMISSION_REDIS_PREFIX + userId);
-        redisTemplate.delete(ROLE_REDIS_PREFIX + userId);
+        // 清除 Redis 缓存（该用户在所有租户维度下的键）
+        deleteRedisKeysFor(userId);
 
         // 广播失效通知到其他实例
         try {
@@ -314,11 +344,26 @@ public class UnifiedPermissionCacheService {
      */
     public void evictUserCache(Long userId) {
         if (userId == null) return;
-        permissionLocalCache.invalidate(userId);
-        roleLocalCache.invalidate(userId);
-        redisTemplate.delete(PERMISSION_REDIS_PREFIX + userId);
-        redisTemplate.delete(ROLE_REDIS_PREFIX + userId);
+        invalidateLocalFor(userId);
+        deleteRedisKeysFor(userId);
         log.debug("用户权限缓存已清除: userId={}", userId);
+    }
+
+    /** 清掉该用户在所有租户维度下的本地缓存条目（键形如 {@code <tenantId>:<userId>}） */
+    private void invalidateLocalFor(Long userId) {
+        String suffix = ":" + userId;
+        permissionLocalCache.asMap().keySet().removeIf(k -> k.endsWith(suffix));
+        roleLocalCache.asMap().keySet().removeIf(k -> k.endsWith(suffix));
+    }
+
+    /** 清掉该用户在所有租户维度下的 Redis 缓存键（模式见 {@link PermissionCacheKeys#patternsFor}） */
+    private void deleteRedisKeysFor(Long userId) {
+        for (String pattern : PermissionCacheKeys.patternsFor(userId)) {
+            Set<String> keys = redisTemplate.keys(pattern);
+            if (keys != null && !keys.isEmpty()) {
+                redisTemplate.delete(keys);
+            }
+        }
     }
 
     /**

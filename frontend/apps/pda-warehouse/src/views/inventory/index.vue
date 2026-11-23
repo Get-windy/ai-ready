@@ -68,7 +68,7 @@ const handleSearch = async () => {
           <template #title>
             <div class="card-header">
               <span class="product-name">{{ item.productName }}</span>
-              <Tag color="#07c160">{{ item.productCode }}</Tag>
+              <Tag color="var(--success-500)">{{ item.productCode }}</Tag>
             </div>
           </template>
 
@@ -101,11 +101,12 @@ const handleSearch = async () => {
 <style lang="scss" scoped>
 .inventory-page {
   min-height: 100vh;
-  background: var(--surface-sunken, #f5f7fb);
+  min-height: 100dvh;
+  background: var(--surface-sunken);
 }
 
 .search-bar {
-  background: var(--surface, #fff);
+  background: var(--surface);
 }
 
 .content {
@@ -121,7 +122,7 @@ const handleSearch = async () => {
     }
 
     .hint-text {
-      color: var(--text-3, #64748b);
+      color: var(--text-3);
       font-size: 14px;
     }
   }
@@ -149,24 +150,24 @@ const handleSearch = async () => {
 
         .label {
           width: 50px;
-          color: var(--text-3, #64748b);
+          color: var(--text-3);
         }
 
         .value {
-          color: var(--text-1, #0f172a);
+          color: var(--text-1);
 
           &.highlight {
-            color: var(--brand-500, #2f6bff);
+            color: var(--brand-500);
             font-weight: 600;
           }
 
           &.quantity {
-            color: var(--text-1, #0f172a);
+            color: var(--text-1);
             font-weight: 600;
           }
 
           &.available {
-            color: var(--success-500, #16a34a);
+            color: var(--success-500);
             font-weight: 600;
           }
         }

@@ -36,20 +36,20 @@
             <template #actionCell="{ index, empty }">
               <template v-if="!empty">
                 <a-space :size="2">
-                  <a-button type="link" size="small" class="action-add-btn" :disabled="isLocked" @click="handleInsertProduct(index)">
+                  <a-button aria-label="新增" type="link" size="small" class="action-add-btn" :disabled="isLocked" @click="handleInsertProduct(index)">
                     <PlusCircleOutlined />
                   </a-button>
-                  <a-button type="link" size="small" class="action-del-btn" :disabled="isLocked" @click="handleRemoveProduct(index)">
+                  <a-button aria-label="移除" type="link" size="small" class="action-del-btn" :disabled="isLocked" @click="handleRemoveProduct(index)">
                     <MinusCircleOutlined />
                   </a-button>
                 </a-space>
               </template>
               <template v-else>
                 <a-space :size="2">
-                  <a-button type="link" size="small" class="action-add-btn" :disabled="isLocked" @click="handleAddProduct()">
+                  <a-button aria-label="新增" type="link" size="small" class="action-add-btn" :disabled="isLocked" @click="handleAddProduct()">
                     <PlusCircleOutlined />
                   </a-button>
-                  <a-button type="link" size="small" class="action-del-btn" disabled>
+                  <a-button aria-label="移除" type="link" size="small" class="action-del-btn" disabled>
                     <MinusCircleOutlined />
                   </a-button>
                 </a-space>
@@ -103,7 +103,7 @@
               :pagination="false"
               size="small"
               row-key="key"
-            >
+             :scroll="{ x: 'max-content' }">
               <template #bodyCell="{ column, record }">
                 <template v-if="column.key === 'displayName'">
                   <a-input v-model:value="record.displayName" size="small" @blur="saveFormConfig" />
@@ -641,11 +641,11 @@ function openPrintDialog() {
 </script>
 
 <style scoped>
-.config-hint { color: var(--text-3, #64748b); font-size: 12px; margin-bottom: 12px; }
+.config-hint { color: var(--text-3); font-size: 12px; margin-bottom: 12px; }
 .remark-section { display: flex; flex-direction: column; gap: 8px; padding-top: 8px; }
 .remark-row { display: flex; align-items: center; gap: 8px; }
 .remark-label { width: 60px; color: rgba(0,0,0,.65); font-size: 13px; }
 .remark-input { flex: 1; }
-.doc-info-row { display: flex; flex-wrap: wrap; gap: 16px; margin-top: 12px; padding-top: 12px; border-top: 1px dashed var(--border-subtle, #eef2f7); }
+.doc-info-row { display: flex; flex-wrap: wrap; gap: 16px; margin-top: 12px; padding-top: 12px; border-top: 1px dashed var(--border-subtle); }
 .doc-info-item { color: rgba(0,0,0,.65); font-size: 13px; }
 </style>

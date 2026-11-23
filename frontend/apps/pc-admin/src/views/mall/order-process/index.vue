@@ -52,7 +52,7 @@
               placement="bottom"
               :mouse-enter-delay="0.4"
             >
-              <a-button
+              <a-button aria-label="设置"
                 size="small"
                 @click="showPageConfig = true"
               >
@@ -1111,7 +1111,7 @@
           :pagination="false"
           row-key="paymentId"
           size="small"
-        >
+         :scroll="{ x: 'max-content' }">
           <template #bodyCell="{ column, record }">
             <template v-if="column.key === 'amount'">
               {{ fmtMoney(record.amount) }}
@@ -2102,12 +2102,12 @@ onBeforeUnmount(() => window.removeEventListener('keydown', handleF8Key))
 </script>
 
 <style scoped>
-.search-area { padding: 8px 16px; background: var(--surface, #fff); border-bottom: 1px solid var(--border-subtle, #eef2f7); flex-shrink: 0; }
+.search-area { padding: 8px 16px; background: var(--surface); border-bottom: 1px solid var(--border-subtle); flex-shrink: 0; }
 .search-row { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
 .search-item { display: flex; align-items: center; gap: 6px; }
-.search-label { font-size: 13px; color: var(--text-2, #475569); white-space: nowrap; }
-.toolbar-tip { font-size: 12px; color: var(--text-2, #475569); }
-.cell-link { color: var(--brand-500, #2f6bff); cursor: pointer; }
+.search-label { font-size: 13px; color: var(--text-2); white-space: nowrap; }
+.toolbar-tip { font-size: 12px; color: var(--text-2); }
+.cell-link { color: var(--brand-500); cursor: pointer; }
 /* ⚠️ 必须是 flex 纵向容器：BillDetailTable 根元素为 flex:1，父级非 flex 时表格高度会塌陷为 0 */
 .table-area { flex: 1; min-height: 0; overflow: hidden; display: flex; flex-direction: column; }
 </style>

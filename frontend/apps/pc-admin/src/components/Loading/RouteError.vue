@@ -40,6 +40,6 @@ const goHome = () => {
   align-items: center;
   justify-content: center;
   min-height: 100vh;
-  background: var(--surface-sunken, #f5f7fb);
+  background: var(--surface-sunken);
 }
 </style>

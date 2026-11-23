@@ -690,12 +690,12 @@ watch(() => props.roleId, () => { void load() }, { immediate: true })
 
 .tab-toolbar__count {
   font-size: 12px;
-  color: var(--text-3, #64748b);
+  color: var(--text-3);
 }
 
 .rule-code {
   font-size: 11px;
-  color: var(--text-3, #64748b);
+  color: var(--text-3);
 }
 
 .rule-human {
@@ -706,7 +706,7 @@ watch(() => props.roleId, () => { void load() }, { immediate: true })
 
 .rule-human--raw {
   font-family: 'Consolas', 'Monaco', monospace;
-  color: var(--text-3, #64748b);
+  color: var(--text-3);
 }
 
 .cond-row {
@@ -719,14 +719,14 @@ watch(() => props.roleId, () => { void load() }, { immediate: true })
 .cond-lead {
   width: 32px;
   font-size: 12px;
-  color: var(--text-2, #475569);
+  color: var(--text-2);
   flex-shrink: 0;
 }
 
 .form-hint {
   margin-top: 4px;
   font-size: 12px;
-  color: var(--text-3, #64748b);
+  color: var(--text-3);
 }
 
 .form-hint--inline {

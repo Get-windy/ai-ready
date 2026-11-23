@@ -322,7 +322,7 @@
         row-key="id"
         bordered
         :row-selection="{ selectedRowKeys: ledgerKeys, onChange: onLedgerSelect }"
-      >
+       :scroll="{ x: 'max-content' }">
         <template #bodyCell="{ column, record }">
           <template v-if="column.dataIndex === 'status'">
             <a-tag :color="LEDGER_COLOR[record.status] || 'default'">
@@ -825,13 +825,13 @@ defineExpose({ loadDetail })
   justify-content: space-between;
   margin-bottom: 12px;
 }
-.progress-text { font-size: 13px; color: var(--text-2, #475569); }
+.progress-text { font-size: 13px; color: var(--text-2); }
 .route-desc { margin-bottom: 16px; }
 .points-title { font-size: 13px; font-weight: 600; margin-bottom: 8px; }
-.done-text { color: var(--text-3, #64748b); font-size: 12px; }
+.done-text { color: var(--text-3); font-size: 12px; }
 .expedited-tag { margin-left: 6px; transform: scale(0.85); }
-.hint { margin-left: 8px; font-size: 12px; color: var(--text-3, #64748b); }
+.hint { margin-left: 8px; font-size: 12px; color: var(--text-3); }
 .ledger-tip { margin-bottom: 10px; }
 .ledger-bar { margin-bottom: 10px; }
-.ledger-content { font-size: 12px; color: var(--text-2, #475569); }
+.ledger-content { font-size: 12px; color: var(--text-2); }
 </style>

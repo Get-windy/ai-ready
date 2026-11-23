@@ -38,10 +38,10 @@
           >
             <template #actionCell="{ index, empty }">
               <a-space :size="2">
-                <a-button type="link" size="small" class="action-btn" :disabled="isLocked" @click="handleAddRow()">
+                <a-button aria-label="新增" type="link" size="small" class="action-btn" :disabled="isLocked" @click="handleAddRow()">
                   <PlusCircleOutlined />
                 </a-button>
-                <a-button v-if="!empty" type="link" size="small" class="action-btn danger" :disabled="isLocked" @click="handleRemoveRow(index)">
+                <a-button aria-label="移除" v-if="!empty" type="link" size="small" class="action-btn danger" :disabled="isLocked" @click="handleRemoveRow(index)">
                   <MinusCircleOutlined />
                 </a-button>
               </a-space>
@@ -75,12 +75,20 @@
         </template>
       </BillFormPage>
 
+      <!-- 打印：与列表页共用 PrintDialog / erp-printing 渲染链路（pageCode=finance-voucher） -->
+      <PrintDialog
+        ref="printDialogRef"
+        page-code="finance-voucher"
+        :document-id="formData.id"
+        :print-data="formData"
+      />
+
       <!-- ═══ 配置弹窗：页面配置/录单默认值/打印设置 ═══ -->
       <a-modal v-model:open="showFormConfig" title="配置" :width="760" :footer="null" destroy-on-close>
         <a-tabs v-model:active-key="configModalTab" size="small">
           <a-tab-pane key="pageConfig" tab="页面配置">
             <p class="config-hint">勾选后自动保存，该设置对所有操作员生效</p>
-            <a-table :columns="pageConfigTableColumns" :data-source="pageConfigFields" :pagination="false" size="small" row-key="key">
+            <a-table :columns="pageConfigTableColumns" :data-source="pageConfigFields" :pagination="false" size="small" row-key="key" :scroll="{ x: 'max-content' }">
               <template #bodyCell="{ column, record }">
                 <template v-if="column.key === 'displayName'">
                   <a-input v-model:value="record.displayName" size="small" @blur="saveFormConfig" />
@@ -134,7 +142,7 @@
 </template>
 
 <script setup lang="ts">
-import { ref, reactive, computed, onMounted } from 'vue'
+import { ref, reactive, computed, onMounted, onBeforeUnmount } from 'vue'
 import { useRouter, useRoute } from 'vue-router'
 import { message, Modal } from 'ant-design-vue'
 import dayjs from 'dayjs'
@@ -146,6 +154,7 @@ import ErrorBoundary from '@/components/ErrorBoundary/ErrorBoundary.vue'
 import PageContainer from '@/components/PageContainer/PageContainer.vue'
 import BillFormPage from '@/components/BillFormPage/index.vue'
 import BillDetailTable from '@/components/BillFormPage/BillDetailTable/index.vue'
+import PrintDialog from '@/components/PrintDialog/index.vue'
 import type { BasicInfoField, BillHeaderConfig, BillTabConfig, TabField, SummaryRow, BillFooterConfig } from '@/components/BillFormPage/types'
 import type { DetailColumnConfig } from '@/components/BillFormPage/BillDetailTable/types'
 import { voucherApi, accountSubjectApi } from '@/api/finance'
@@ -600,8 +609,18 @@ async function handlePrimarySubmit() {
 }
 
 // ═══ 表头操作 ═══
+const printDialogRef = ref<InstanceType<typeof PrintDialog> | null>(null)
+
 function handlePrint() {
-  message.info('打印(F8)待对接打印模板')
+  printDialogRef.value?.open()
+}
+
+/** F8：与「打印(F8)」按钮同一入口 */
+function handlePrintHotkey(e: KeyboardEvent) {
+  if (e.key === 'F8') {
+    e.preventDefault()
+    handlePrint()
+  }
 }
 async function handleExport() {
   try {
@@ -737,16 +756,21 @@ onMounted(async () => {
     if (!formData.deptName) formData.deptName = departmentOptions.value[0]?.name
     handleAddRow(); handleAddRow()
   }
+  window.addEventListener('keydown', handlePrintHotkey)
+})
+
+onBeforeUnmount(() => {
+  window.removeEventListener('keydown', handlePrintHotkey)
 })
 </script>
 
 <style scoped>
-.config-hint { color: var(--text-3, #64748b); font-size: 13px; margin-bottom: 8px; }
+.config-hint { color: var(--text-3); font-size: 13px; margin-bottom: 8px; }
 .remark-section { display: flex; flex-direction: column; gap: 6px; padding: 6px 0; }
 .remark-row { display: flex; align-items: center; gap: 8px; }
-.remark-label { font-size: 13px; color: var(--text-2, #475569); white-space: nowrap; flex-shrink: 0; }
+.remark-label { font-size: 13px; color: var(--text-2); white-space: nowrap; flex-shrink: 0; }
 .remark-input { flex: 1; max-width: 420px; }
 .doc-info-row { display: flex; flex-wrap: wrap; gap: 12px; padding: 8px 0; }
-.doc-info-item { font-size: 13px; color: var(--text-2, #475569); display: inline-flex; align-items: center; gap: 4px; }
+.doc-info-item { font-size: 13px; color: var(--text-2); display: inline-flex; align-items: center; gap: 4px; }
 .action-btn { padding: 0 4px; }
 </style>

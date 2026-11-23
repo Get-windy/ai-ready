@@ -300,7 +300,7 @@
                 size="small"
                 row-key="id"
                 :locale="{ emptyText: '暂无轮播图' }"
-              >
+               :scroll="{ x: 'max-content' }">
                 <template #bodyCell="{ column, text, record }">
                   <template v-if="column.dataIndex === 'imageUrl'">
                     <a-image
@@ -1249,12 +1249,12 @@ watch(activeTab, (v) => {
 }
 .tab-hint {
   font-size: 12px;
-  color: var(--text-3, #64748b);
+  color: var(--text-3);
   margin-right: 8px;
 }
 .group-card {
-  background: var(--surface, #fff);
-  border: 1px solid var(--border-subtle, #eef2f7);
+  background: var(--surface);
+  border: 1px solid var(--border-subtle);
   border-radius: 6px;
   margin-bottom: 16px;
 }
@@ -1273,13 +1273,13 @@ watch(activeTab, (v) => {
 }
 .group-tip {
   font-size: 12px;
-  color: var(--text-3, #64748b);
+  color: var(--text-3);
   line-height: 1.6;
   margin: -4px 0 12px;
 }
 .form-tip {
   font-size: 12px;
-  color: var(--text-3, #64748b);
+  color: var(--text-3);
   line-height: 1.6;
   margin-top: 2px;
 }
@@ -1293,17 +1293,17 @@ watch(activeTab, (v) => {
   position: relative;
   width: 110px;
   padding: 10px;
-  border: 2px solid var(--border-subtle, #eef2f7);
+  border: 2px solid var(--border-subtle);
   border-radius: 6px;
   cursor: pointer;
   text-align: center;
   transition: border-color 0.2s;
 }
 .theme-item:hover {
-  border-color: var(--border-default, #e2e8f0);
+  border-color: var(--border-default);
 }
 .theme-item--active {
-  border-color: var(--brand-500, #2f6bff);
+  border-color: var(--brand-500);
 }
 .theme-swatch {
   display: block;
@@ -1313,23 +1313,23 @@ watch(activeTab, (v) => {
 }
 .theme-label {
   font-size: 13px;
-  color: var(--text-1, #0f172a);
+  color: var(--text-1);
 }
 .theme-check {
   position: absolute;
   top: 4px;
   right: 4px;
-  color: var(--brand-500, #2f6bff);
+  color: var(--brand-500);
   font-size: 16px;
-  background: var(--surface, #fff);
+  background: var(--surface);
   border-radius: 50%;
 }
 /* ── 装修模板 ── */
 .template-tip {
   font-size: 12px;
-  color: var(--text-3, #64748b);
+  color: var(--text-3);
   line-height: 1.8;
-  background: var(--surface-sunken, #f5f7fb);
+  background: var(--surface-sunken);
   border-radius: 4px;
   padding: 8px 12px;
   margin-bottom: 12px;
@@ -1344,7 +1344,7 @@ watch(activeTab, (v) => {
 }
 .using-template {
   font-size: 13px;
-  color: var(--text-2, #475569);
+  color: var(--text-2);
 }
 .template-grid {
   display: flex;
@@ -1354,23 +1354,23 @@ watch(activeTab, (v) => {
 .template-item {
   width: 180px;
   padding: 8px;
-  border: 2px solid var(--border-subtle, #eef2f7);
+  border: 2px solid var(--border-subtle);
   border-radius: 8px;
   cursor: pointer;
   transition: border-color 0.2s;
 }
 .template-item--active {
-  border-color: var(--brand-500, #2f6bff);
+  border-color: var(--brand-500);
 }
 .template-thumb {
   height: 100px;
   display: flex;
   align-items: center;
   justify-content: center;
-  background: var(--surface-sunken, #f5f7fb);
+  background: var(--surface-sunken);
   border-radius: 4px;
   overflow: hidden;
-  color: var(--text-3, #64748b);
+  color: var(--text-3);
 }
 .template-thumb img {
   width: 100%;
@@ -1387,12 +1387,12 @@ watch(activeTab, (v) => {
 }
 .template-desc {
   font-size: 12px;
-  color: var(--text-3, #64748b);
+  color: var(--text-3);
   margin-top: 4px;
 }
 .tab-footer {
   padding: 12px 0 16px;
-  border-top: 1px solid var(--border-subtle, #eef2f7);
+  border-top: 1px solid var(--border-subtle);
   margin-top: 4px;
 }
 </style>

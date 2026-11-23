@@ -21,6 +21,10 @@ function createWindow(): void {
   mainWindow = new BrowserWindow({
     width: 900,
     height: 670,
+    // 模板编辑器是「元素面板 / 画布 / 属性面板」三栏布局，
+    // 窗口过窄会把画布挤到不可用，这里给出最小尺寸下限。
+    minWidth: 1100,
+    minHeight: 700,
     show: false,
     autoHideMenuBar: true,
     frame: false,

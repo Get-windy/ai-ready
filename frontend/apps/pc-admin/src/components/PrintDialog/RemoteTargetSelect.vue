@@ -405,9 +405,9 @@ defineExpose({ reload: loadAll, getDispatchPlan, getSelectedClientNames })
   flex-direction: column;
   gap: 8px;
   padding: 10px;
-  border: 1px solid var(--border-subtle, #eef2f7);
+  border: 1px solid var(--border-subtle);
   border-radius: 6px;
-  background: var(--surface-sunken, #f8fafc);
+  background: var(--surface-sunken);
 }
 
 .remote-target-head {
@@ -419,12 +419,12 @@ defineExpose({ reload: loadAll, getDispatchPlan, getSelectedClientNames })
 .option-label {
   font-size: 13px;
   font-weight: 500;
-  color: #262626;
+  color: var(--text-1);
 }
 
 .target-loading {
   font-size: 12px;
-  color: var(--text-3, #64748b);
+  color: var(--text-3);
   padding: 8px 0;
 }
 
@@ -441,7 +441,7 @@ defineExpose({ reload: loadAll, getDispatchPlan, getSelectedClientNames })
 }
 
 .target-count {
-  color: var(--text-3, #64748b);
+  color: var(--text-3);
 }
 
 .target-list {
@@ -457,7 +457,7 @@ defineExpose({ reload: loadAll, getDispatchPlan, getSelectedClientNames })
   margin: 0;
   padding: 4px 6px;
   border-radius: 4px;
-  background: var(--surface, #fff);
+  background: var(--surface);
 }
 
 .target-row {
@@ -471,16 +471,16 @@ defineExpose({ reload: loadAll, getDispatchPlan, getSelectedClientNames })
 
 .target-client {
   font-weight: 500;
-  color: var(--text-1, #0f172a);
+  color: var(--text-1);
 }
 
 .target-step {
-  color: var(--text-3, #94a3b8);
+  color: var(--text-3);
 }
 
 .target-hint {
   font-size: 12px;
   line-height: 1.5;
-  color: var(--text-3, #64748b);
+  color: var(--text-3);
 }
 </style>

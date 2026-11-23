@@ -574,8 +574,8 @@ onUnmounted(() => {
 <style scoped>
 .tb-search-area {
   padding: 8px 16px;
-  background: var(--surface, #fff);
-  border-bottom: 1px solid var(--border-subtle, #eef2f7);
+  background: var(--surface);
+  border-bottom: 1px solid var(--border-subtle);
   flex-shrink: 0;
 }
 .tb-search-row {
@@ -591,12 +591,12 @@ onUnmounted(() => {
 }
 .tb-search-label {
   font-size: 13px;
-  color: var(--text-2, #475569);
+  color: var(--text-2);
   white-space: nowrap;
 }
 .tb-search-label.required::after {
   content: '*';
-  color: var(--danger-500, #e5484d);
+  color: var(--danger-500);
   margin-left: 2px;
 }
 .tb-table-area {
@@ -613,7 +613,7 @@ onUnmounted(() => {
   font-variant-numeric: tabular-nums;
 }
 .subject-link {
-  color: #1677ff;
+  color: var(--brand-500);
   cursor: pointer;
 }
 .subject-link:hover {
@@ -621,7 +621,7 @@ onUnmounted(() => {
 }
 .scheme-tip {
   font-size: 12px;
-  color: var(--text-3, #64748b);
+  color: var(--text-3);
   margin-top: 8px;
 }
 :deep(.ant-input-sm),

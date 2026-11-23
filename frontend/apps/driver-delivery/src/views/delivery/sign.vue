@@ -275,7 +275,8 @@ const doSubmit = async () => {
 <style lang="scss" scoped>
 .sign-page {
   min-height: 100vh;
-  background: var(--surface-sunken, #f5f7fb);
+  min-height: 100dvh;
+  background: var(--surface-sunken);
 }
 
 .sign-content {
@@ -283,7 +284,7 @@ const doSubmit = async () => {
 }
 
 .task-brief {
-  background: var(--surface, #fff);
+  background: var(--surface);
   border-radius: 8px;
   padding: 12px;
   margin-bottom: 12px;
@@ -295,7 +296,7 @@ const doSubmit = async () => {
 
     .label {
       width: 72px;
-      color: var(--text-3, #64748b);
+      color: var(--text-3);
       flex: none;
     }
   }
@@ -303,29 +304,29 @@ const doSubmit = async () => {
 
 .section-title {
   font-size: 14px;
-  color: var(--text-3, #64748b);
+  color: var(--text-3);
   padding: 12px 4px 8px;
 }
 
 .signature-container {
-  background: var(--surface, #fff);
+  background: var(--surface);
   border-radius: 8px;
   padding: 8px;
 }
 
 .tip {
   font-size: 12px;
-  color: var(--success-500, #16a34a);
+  color: var(--success-500);
   padding: 6px 4px 0;
 }
 
 .location-tip {
   font-size: 12px;
-  color: var(--success-500, #16a34a);
+  color: var(--success-500);
   padding: 10px 4px 0;
 
   &.error {
-    color: var(--warning-500, #f59e0b);
+    color: var(--warning-500);
   }
 }
 

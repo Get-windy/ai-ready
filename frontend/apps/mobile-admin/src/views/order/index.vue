@@ -22,6 +22,13 @@
         :finished-text="allOrders.length ? '没有更多了' : ''"
         @load="loadMore"
       >
+        <!-- 首屏骨架：list 的首次 loading 期间避免整屏空白 -->
+        <div v-if="loading && !allOrders.length" class="order-skeleton" aria-busy="true">
+          <div v-for="i in 4" :key="i" class="order-skeleton-card">
+            <van-skeleton title :row="3" />
+          </div>
+        </div>
+
         <order-list :orders="allOrders" @click="goDetail" />
         <van-empty v-if="!loading && !allOrders.length" description="暂无订单" />
       </van-list>
@@ -239,8 +246,20 @@ export default {
 <style scoped lang="scss">
 .order-page {
   min-height: 100vh;
-  background: var(--surface-sunken, #f5f7fb);
+  min-height: 100dvh;
+  background: var(--surface-sunken);
   padding-bottom: 80px;
+}
+
+.order-skeleton {
+  padding: 12px;
+
+  .order-skeleton-card {
+    padding: 16px;
+    margin-bottom: 12px;
+    background: var(--surface);
+    border-radius: var(--radius-lg, 14px);
+  }
 }
 
 .order-list {
@@ -256,7 +275,7 @@ export default {
   align-items: center;
   justify-content: center;
   margin-right: 12px;
-  color: var(--brand-500, #2f6bff);
+  color: var(--brand-500);
 }
 
 :deep(.order-title) {
@@ -276,18 +295,18 @@ export default {
   .order-amount {
     font-size: 15px;
     font-weight: 600;
-    color: #ee0a24;
+    color: var(--danger-500);
   }
 
   .order-customer {
     font-size: 12px;
-    color: var(--text-2, #475569);
+    color: var(--text-2);
     margin-top: 4px;
   }
 
   .order-items {
     font-size: 12px;
-    color: var(--text-3, #64748b);
+    color: var(--text-3);
     margin-top: 2px;
   }
 }

@@ -348,9 +348,9 @@ function handleError(err: unknown) {
   margin-left: 8px;
   font-size: 13px;
   font-weight: 400;
-  color: var(--text-3, #64748b);
+  color: var(--text-3);
 }
 .form-card {
-  background: var(--surface, #fff);
+  background: var(--surface);
 }
 </style>

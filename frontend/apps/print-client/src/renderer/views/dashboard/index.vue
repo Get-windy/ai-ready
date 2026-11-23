@@ -73,27 +73,27 @@ const handleViewLogs = () => {
         title="待打印"
         :value="stats.pendingTasks"
         icon="pending"
-        color="#ff976a"
+        color="var(--warning-500)"
         @click="handleViewQueue"
       />
       <StatCard 
         title="已完成"
         :value="stats.completedTasks"
         icon="success"
-        color="#07c160"
+        color="var(--success-500)"
       />
       <StatCard 
         title="失败"
         :value="stats.failedTasks"
         icon="error"
-        color="#f44"
+        color="var(--danger-500)"
         @click="handleViewLogs"
       />
       <StatCard 
         title="今日任务"
         :value="stats.todayTasks"
         icon="calendar"
-        color="#1988fa"
+        color="var(--brand-500)"
       />
     </div>
     
@@ -101,7 +101,7 @@ const handleViewLogs = () => {
       <Card title="最近任务" class="tasks-card">
         <TaskList :tasks="recentTasks" />
         <div class="card-footer">
-          <button class="view-all-btn" @click="handleViewQueue">
+          <button type="button" class="view-all-btn" @click="handleViewQueue">
             查看全部
           </button>
         </div>
@@ -110,7 +110,7 @@ const handleViewLogs = () => {
       <Card title="打印机状态" class="printers-card">
         <PrinterStatus :printers="printers" />
         <div class="card-footer">
-          <button class="view-all-btn" @click="router.push('/printers')">
+          <button type="button" class="view-all-btn" @click="router.push('/printers')">
             管理打印机
           </button>
         </div>
@@ -128,7 +128,7 @@ const handleViewLogs = () => {
           </div>
         </div>
         <div class="card-footer">
-          <button class="settings-btn" @click="handleViewSettings">
+          <button type="button" class="settings-btn" @click="handleViewSettings">
             设置
           </button>
         </div>
@@ -145,12 +145,12 @@ const handleViewLogs = () => {
     h1 {
       font-size: 24px;
       font-weight: 600;
-      color: #333;
+      color: var(--text-1);
     }
     
     .subtitle {
       font-size: 14px;
-      color: #969799;
+      color: var(--text-3);
       margin-top: 4px;
     }
   }
@@ -179,19 +179,19 @@ const handleViewLogs = () => {
 
 .card-footer {
   padding: 12px;
-  border-top: 1px solid #ebedf0;
+  border-top: 1px solid var(--border-subtle);
   
   .view-all-btn, .settings-btn {
     width: 100%;
     padding: 8px 16px;
-    background: #1988fa;
+    background: var(--brand-500);
     color: #fff;
     border: none;
     border-radius: 4px;
     cursor: pointer;
     
     &:hover {
-      background: #0e7cd3;
+      background: var(--brand-600);
     }
   }
 }
@@ -207,13 +207,13 @@ const handleViewLogs = () => {
     font-size: 14px;
     
     &.connected {
-      background: #e6f7ff;
-      color: #1988fa;
+      background: var(--brand-50);
+      color: var(--brand-500);
     }
     
     &.disconnected {
-      background: #fff1e6;
-      color: #ff976a;
+      background: var(--warning-50);
+      color: var(--warning-500);
     }
   }
   
@@ -221,11 +221,11 @@ const handleViewLogs = () => {
     margin-top: 12px;
     
     .label {
-      color: #969799;
+      color: var(--text-3);
     }
     
     .value {
-      color: #333;
+      color: var(--text-1);
       margin-left: 8px;
     }
   }

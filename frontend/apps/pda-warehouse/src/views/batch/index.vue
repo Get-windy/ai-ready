@@ -36,21 +36,22 @@ const filterStatus = ref('')
 const scanMode = ref(false)
 const scannedBatchNo = ref('')
 
+// 状态色一律引用设计 token（var(--xxx)），暗色主题下自动跟随，不再写死十六进制
 const statusMap: Record<string, { label: string; color: string }> = {
-  ACTIVE: { label: '正常', color: '#07c160' },
-  EXPIRED: { label: '已过期', color: '#f44' },
-  QUARANTINED: { label: '隔离中', color: '#ff976a' },
-  CANCELLED: { label: '已取消', color: '#969799' },
+  ACTIVE: { label: '正常', color: 'var(--success-500)' },
+  EXPIRED: { label: '已过期', color: 'var(--danger-500)' },
+  QUARANTINED: { label: '隔离中', color: 'var(--warning-500)' },
+  CANCELLED: { label: '已取消', color: 'var(--text-3)' },
 }
 
 const qualityMap: Record<string, { label: string; color: string }> = {
-  NORMAL: { label: '正常', color: '#07c160' },
-  QUARANTINED: { label: '待检', color: '#ff976a' },
-  DEFECTIVE: { label: '不合格', color: '#f44' },
+  NORMAL: { label: '正常', color: 'var(--success-500)' },
+  QUARANTINED: { label: '待检', color: 'var(--warning-500)' },
+  DEFECTIVE: { label: '不合格', color: 'var(--danger-500)' },
 }
 
-const statusOf = (status: string) => statusMap[status] || { label: status || '-', color: '#969799' }
-const qualityOf = (status: string) => qualityMap[status] || { label: status || '-', color: '#969799' }
+const statusOf = (status: string) => statusMap[status] || { label: status || '-', color: 'var(--text-3)' }
+const qualityOf = (status: string) => qualityMap[status] || { label: status || '-', color: 'var(--text-3)' }
 
 /** 卡片左边框配色沿用原样式类 */
 const statusClass = (status: string) => {
@@ -144,9 +145,9 @@ const formatDate = (date: string): string => (date ? date.replace(/-/g, '/') : '
 <template>
   <div class="batch-page">
     <div class="page-header">
-      <button class="back-btn" @click="router.back()">&larr;</button>
+      <button class="back-btn" type="button" aria-label="返回" @click="router.back()">&larr;</button>
       <h1>批次管理</h1>
-      <button class="scan-btn" @click="handleScan">
+      <button class="scan-btn" type="button" aria-label="扫码查询批次" @click="handleScan">
         <svg viewBox="0 0 24 24" width="20" height="20">
           <path fill="currentColor" d="M3 11h8V3H3v8zm2-6h4v4H5V5zm8-2v8h8V3h-8zm6 6h-4V5h4v4zM3 21h8v-8H3v8zm2-6h4v4H5v-4zm13-2h-2v3h-3v2h3v3h2v-3h3v-2h-3v-3z"/>
         </svg>
@@ -160,16 +161,17 @@ const formatDate = (date: string): string => (date ? date.replace(/-/g, '/') : '
         type="text"
         placeholder="输入批次号/商品名称搜索"
         class="search-input"
+        aria-label="按批次号或商品名称搜索"
         @keyup.enter="loadBatches"
       />
-      <select v-model="filterStatus" class="status-filter" @change="loadBatches">
+      <select v-model="filterStatus" class="status-filter" aria-label="按批次状态筛选" @change="loadBatches">
         <option value="">全部状态</option>
         <option value="ACTIVE">正常</option>
         <option value="EXPIRED">已过期</option>
         <option value="QUARANTINED">隔离中</option>
         <option value="CANCELLED">已取消</option>
       </select>
-      <button class="search-btn" @click="loadBatches">搜索</button>
+      <button class="search-btn" type="button" aria-label="搜索批次" @click="loadBatches">搜索</button>
     </div>
     
     <div class="batch-stats">
@@ -285,15 +287,16 @@ const formatDate = (date: string): string => (date ? date.replace(/-/g, '/') : '
       
       <div v-if="batches.length === 0" class="empty-state">
         <svg viewBox="0 0 24 24" width="48" height="48">
-          <path fill="#969799" d="M19 5v14H5V5h14m0-2H5c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2z"/>
+          <path fill="currentColor" d="M19 5v14H5V5h14m0-2H5c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2z"/>
         </svg>
         <p>暂无批次数据</p>
       </div>
     </div>
     
+    <!-- 骨架屏：比转圈更能表达「正在加载列表」，也不会有布局跳动 -->
     <div class="loading-state" v-if="loading">
-      <div class="loading-spinner"></div>
-      <p>加载中...</p>
+      <van-skeleton title :row="3" :row-width="['100%', '80%', '60%']" class="batch-skeleton" />
+      <van-skeleton title :row="3" :row-width="['100%', '80%', '60%']" class="batch-skeleton" />
     </div>
     
     <Teleport to="body">
@@ -302,7 +305,7 @@ const formatDate = (date: string): string => (date ? date.replace(/-/g, '/') : '
           <div class="scan-container">
             <div class="scan-header">
               <span>扫描批次条码</span>
-              <button @click="scanMode = false">×</button>
+              <button type="button" aria-label="关闭扫码" @click="scanMode = false">×</button>
             </div>
             <div class="scan-area">
               <video 
@@ -324,9 +327,10 @@ const formatDate = (date: string): string => (date ? date.replace(/-/g, '/') : '
                 v-model="scannedBatchNo"
                 type="text"
                 placeholder="手动输入批次号"
+                aria-label="手动输入批次号"
                 @keyup.enter="handleScanComplete(scannedBatchNo)"
               />
-              <button @click="handleScanComplete(scannedBatchNo)">确定</button>
+              <button type="button" aria-label="确认批次号" @click="handleScanComplete(scannedBatchNo)">确定</button>
             </div>
           </div>
         </div>
@@ -338,8 +342,10 @@ const formatDate = (date: string): string => (date ? date.replace(/-/g, '/') : '
 <style lang="scss" scoped>
 .batch-page {
   padding: 16px;
-  background: var(--surface-sunken, #f5f7fb);
+  background: var(--surface-sunken);
   min-height: 100vh;
+  /* 100dvh 跟随真实视口，避免移动端地址栏伸缩造成底部留白/裁切 */
+  min-height: 100dvh;
 }
 
 .page-header {
@@ -353,31 +359,36 @@ const formatDate = (date: string): string => (date ? date.replace(/-/g, '/') : '
     margin-left: 8px;
     font-size: 18px;
     font-weight: 600;
-    color: var(--text-1, #0f172a);
+    color: var(--text-1);
   }
 
   .back-btn {
+    /* 触控热区不小于 44x44 */
+    min-width: 44px;
+    min-height: 44px;
     padding: 0 8px;
     background: none;
     border: none;
     font-size: 20px;
-    color: var(--text-1, #0f172a);
+    color: var(--text-1);
     cursor: pointer;
   }
 
   .scan-btn {
     display: flex;
     align-items: center;
+    justify-content: center;
     gap: 4px;
+    min-height: 44px;
     padding: 8px 16px;
-    background: var(--brand-500, #2f6bff);
+    background: var(--brand-500);
     color: #fff;
     border: none;
     border-radius: 4px;
     cursor: pointer;
     
     &:active {
-      background: #0e7cd3;
+      background: var(--brand-600);
     }
   }
 }
@@ -390,25 +401,25 @@ const formatDate = (date: string): string => (date ? date.replace(/-/g, '/') : '
   .search-input {
     flex: 1;
     padding: 10px 12px;
-    border: 1px solid #dcdfe6;
+    border: 1px solid var(--border-default);
     border-radius: 4px;
     font-size: 14px;
     
     &:focus {
-      border-color: var(--brand-500, #2f6bff);
+      border-color: var(--brand-500);
     }
   }
   
   .status-filter {
     padding: 10px 12px;
-    border: 1px solid #dcdfe6;
+    border: 1px solid var(--border-default);
     border-radius: 4px;
-    background: var(--surface, #fff);
+    background: var(--surface);
   }
   
   .search-btn {
     padding: 10px 20px;
-    background: var(--brand-500, #2f6bff);
+    background: var(--brand-500);
     color: #fff;
     border: none;
     border-radius: 4px;
@@ -424,7 +435,7 @@ const formatDate = (date: string): string => (date ? date.replace(/-/g, '/') : '
   .stat-item {
     flex: 1;
     padding: 12px;
-    background: var(--surface, #fff);
+    background: var(--surface);
     border-radius: 8px;
     text-align: center;
     
@@ -434,42 +445,42 @@ const formatDate = (date: string): string => (date ? date.replace(/-/g, '/') : '
     }
     
     .stat-label {
-      font-size: 12px;
-      color: var(--text-3, #64748b);
+      font-size: 14px;
+      color: var(--text-3);
     }
     
-    &.normal .stat-value { color: var(--success-500, #16a34a); }
-    &.warning .stat-value { color: var(--warning-500, #f59e0b); }
-    &.expired .stat-value { color: var(--danger-500, #e5484d); }
-    &.locked .stat-value { color: var(--text-3, #64748b); }
+    &.normal .stat-value { color: var(--success-500); }
+    &.warning .stat-value { color: var(--warning-500); }
+    &.expired .stat-value { color: var(--danger-500); }
+    &.locked .stat-value { color: var(--text-3); }
   }
 }
 
 .batch-list {
   .batch-card {
-    background: var(--surface, #fff);
+    background: var(--surface);
     border-radius: 8px;
     margin-bottom: 12px;
     overflow: hidden;
     
-    &.warning { border-left: 4px solid var(--warning-500, #f59e0b); }
-    &.expired { border-left: 4px solid var(--danger-500, #e5484d); }
-    &.locked { border-left: 4px solid #969799; opacity: 0.7; }
+    &.warning { border-left: 4px solid var(--warning-500); }
+    &.expired { border-left: 4px solid var(--danger-500); }
+    &.locked { border-left: 4px solid var(--text-3); opacity: 0.7; }
     
     .batch-header {
       display: flex;
       justify-content: space-between;
       padding: 12px 16px;
-      background: var(--surface-sunken, #f5f7fb);
+      background: var(--surface-sunken);
       
       .batch-no {
         font-size: 14px;
         font-weight: 600;
-        color: var(--text-1, #0f172a);
+        color: var(--text-1);
       }
       
       .batch-status {
-        font-size: 12px;
+        font-size: 14px;
         font-weight: 600;
       }
     }
@@ -483,12 +494,12 @@ const formatDate = (date: string): string => (date ? date.replace(/-/g, '/') : '
         .product-name {
           font-size: 16px;
           font-weight: 600;
-          color: var(--text-1, #0f172a);
+          color: var(--text-1);
         }
         
         .product-code {
-          font-size: 12px;
-          color: var(--text-3, #64748b);
+          font-size: 14px;
+          color: var(--text-3);
           margin-left: 8px;
         }
       }
@@ -500,20 +511,20 @@ const formatDate = (date: string): string => (date ? date.replace(/-/g, '/') : '
           
           .label {
             width: 80px;
-            font-size: 12px;
-            color: var(--text-3, #64748b);
+            font-size: 14px;
+            color: var(--text-3);
           }
           
           .value {
-            font-size: 12px;
-            color: var(--text-1, #0f172a);
+            font-size: 14px;
+            color: var(--text-1);
             
-            &.warning { color: var(--warning-500, #f59e0b); }
-            &.expired { color: var(--danger-500, #e5484d); }
+            &.warning { color: var(--warning-500); }
+            &.expired { color: var(--danger-500); }
             
             .days-left {
-              font-size: 10px;
-              color: var(--warning-500, #f59e0b);
+              font-size: 14px;
+              color: var(--warning-500);
             }
             
             &.quality {
@@ -528,44 +539,52 @@ const formatDate = (date: string): string => (date ? date.replace(/-/g, '/') : '
       display: flex;
       gap: 8px;
       padding: 12px 16px;
-      border-top: 1px solid var(--border-subtle, #eef2f7);
+      border-top: 1px solid var(--border-subtle);
       
       .action-btn {
         flex: 1;
         padding: 8px;
         border: none;
         border-radius: 4px;
-        font-size: 12px;
+        font-size: 14px;
         cursor: pointer;
         
         &.detail {
-          background: var(--brand-500, #2f6bff);
+          background: var(--brand-500);
           color: #fff;
         }
         
         &.check {
-          background: var(--success-500, #16a34a);
+          background: var(--success-500);
           color: #fff;
         }
         
         &.lock {
-          background: var(--surface-sunken, #f5f7fb);
-          color: var(--text-1, #0f172a);
-          border: 1px solid #dcdfe6;
+          background: var(--surface-sunken);
+          color: var(--text-1);
+          border: 1px solid var(--border-default);
         }
         
         &.unlock {
-          background: var(--success-500, #16a34a);
+          background: var(--success-500);
           color: #fff;
         }
         
         &.dispose {
-          background: var(--danger-500, #e5484d);
+          background: var(--danger-500);
           color: #fff;
         }
       }
     }
   }
+}
+
+.batch-skeleton {
+  width: 100%;
+  padding: 16px;
+  margin-bottom: 12px;
+  background: var(--surface);
+  border-radius: 8px;
 }
 
 .empty-state, .loading-state {
@@ -574,7 +593,7 @@ const formatDate = (date: string): string => (date ? date.replace(/-/g, '/') : '
   align-items: center;
   justify-content: center;
   padding: 40px;
-  color: var(--text-3, #64748b);
+  color: var(--text-3);
   
   p {
     margin-top: 12px;
@@ -585,8 +604,8 @@ const formatDate = (date: string): string => (date ? date.replace(/-/g, '/') : '
 .loading-spinner {
   width: 32px;
   height: 32px;
-  border: 3px solid var(--border-subtle, #eef2f7);
-  border-top-color: var(--brand-500, #2f6bff);
+  border: 3px solid var(--border-subtle);
+  border-top-color: var(--brand-500);
   border-radius: 50%;
   animation: spin 1s linear infinite;
 }
@@ -625,6 +644,8 @@ const formatDate = (date: string): string => (date ? date.replace(/-/g, '/') : '
     }
     
     button {
+      min-width: 44px;
+      min-height: 44px;
       background: none;
       border: none;
       color: #fff;
@@ -654,7 +675,7 @@ const formatDate = (date: string): string => (date ? date.replace(/-/g, '/') : '
         position: absolute;
         width: 20px;
         height: 20px;
-        border: 3px solid var(--success-500, #16a34a);
+        border: 3px solid var(--success-500);
         
         &.tl { top: 0; left: 0; border-right: none; border-bottom: none; }
         &.tr { top: 0; right: 0; border-left: none; border-bottom: none; }
@@ -673,20 +694,20 @@ const formatDate = (date: string): string => (date ? date.replace(/-/g, '/') : '
   
   .manual-input {
     padding: 16px;
-    background: var(--surface, #fff);
+    background: var(--surface);
     display: flex;
     gap: 8px;
     
     input {
       flex: 1;
       padding: 12px;
-      border: 1px solid #dcdfe6;
+      border: 1px solid var(--border-default);
       border-radius: 4px;
     }
     
     button {
       padding: 12px 24px;
-      background: var(--brand-500, #2f6bff);
+      background: var(--brand-500);
       color: #fff;
       border: none;
       border-radius: 4px;

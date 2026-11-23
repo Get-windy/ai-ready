@@ -140,7 +140,7 @@
               :pagination="{ pageSize: 10, size: 'small', showTotal: (t) => `共 ${t} 条` }"
               size="small"
               row-key="id"
-            >
+             :scroll="{ x: 'max-content' }">
               <template #bodyCell="{ column, record }">
                 <template v-if="column.key === 'type'">
                   <a-tag :color="record.typeColor">
@@ -437,7 +437,7 @@ onUnmounted(() => {
 .erp-dashboard-title {
   font-size: 18px;
   font-weight: 600;
-  color: var(--text-1, #0f172a);
+  color: var(--text-1);
   margin: 0;
 }
 
@@ -455,13 +455,13 @@ onUnmounted(() => {
 
 .update-time {
   font-size: 12px;
-  color: var(--text-3, #64748b);
+  color: var(--text-3);
   white-space: nowrap;
 }
 
 /* KPI 卡片 */
 .kpi-card {
-  background: var(--surface, #fff);
+  background: var(--surface);
   border-radius: 8px;
   padding: 16px;
   box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08);
@@ -484,13 +484,13 @@ onUnmounted(() => {
 
 .kpi-label {
   font-size: 13px;
-  color: var(--text-2, #475569);
+  color: var(--text-2);
   margin: 4px 0 8px;
 }
 
 .kpi-link {
   font-size: 12px;
-  color: var(--brand-500, #2f6bff);
+  color: var(--brand-500);
   opacity: 0;
   transition: opacity 0.2s;
 }
@@ -505,13 +505,13 @@ onUnmounted(() => {
   text-align: left;
   padding: 8px 12px;
   height: auto;
-  border-color: var(--border-subtle, #eef2f7);
+  border-color: var(--border-subtle);
   font-size: 13px;
 }
 
 .quick-entry-btn:hover {
-  border-color: var(--brand-500, #2f6bff);
-  color: var(--brand-500, #2f6bff);
+  border-color: var(--brand-500);
+  color: var(--brand-500);
 }
 
 /* 区块卡片 */
@@ -520,7 +520,7 @@ onUnmounted(() => {
 }
 
 .section-card :deep(.ant-card-head) {
-  border-bottom: 1px solid var(--border-subtle, #eef2f7);
+  border-bottom: 1px solid var(--border-subtle);
   margin-bottom: 0;
   font-weight: 600;
   font-size: 14px;
@@ -532,7 +532,7 @@ onUnmounted(() => {
   align-items: center;
   gap: 4px;
   font-size: 12px;
-  color: var(--text-3, #64748b);
+  color: var(--text-3);
   user-select: none;
 }
 .shortcut-hint {
@@ -541,7 +541,7 @@ onUnmounted(() => {
   gap: 2px;
   padding: 1px 4px;
   border-radius: 3px;
-  background: var(--surface-sunken, #f5f7fb);
+  background: var(--surface-sunken);
 }
 .shortcut-hint kbd {
   display: inline-flex;
@@ -552,9 +552,9 @@ onUnmounted(() => {
   padding: 0 3px;
   font-family: 'SFMono-Regular', Consolas, 'Liberation Mono', Menlo, monospace;
   font-size: 11px;
-  color: #606266;
-  background: var(--surface, #fff);
-  border: 1px solid #d0d5dd;
+  color: var(--text-2);
+  background: var(--surface);
+  border: 1px solid var(--border-default);
   border-radius: 3px;
   box-shadow: 0 1px 0 #d0d5dd;
   line-height: 18px;

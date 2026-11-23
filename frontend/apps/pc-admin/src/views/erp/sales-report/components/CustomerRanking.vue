@@ -4,7 +4,7 @@
     <div class="summary-cards">
       <div
         class="summary-card"
-        style="--card-color: #1890ff;"
+        style="--card-color: var(--brand-500);"
       >
         <div class="summary-card-title">
           客户总数
@@ -15,7 +15,7 @@
       </div>
       <div
         class="summary-card"
-        style="--card-color: #faad14;"
+        :style="cardColorStyles['warning']"
       >
         <div class="summary-card-title">
           销售总额
@@ -26,7 +26,7 @@
       </div>
       <div
         class="summary-card"
-        style="--card-color: #52c41a;"
+        :style="cardColorStyles['success']"
       >
         <div class="summary-card-title">
           平均订单数
@@ -37,7 +37,7 @@
       </div>
       <div
         class="summary-card"
-        style="--card-color: #722ed1;"
+        :style="cardColorStyles['purple']"
       >
         <div class="summary-card-title">
           平均增长率
@@ -227,6 +227,14 @@ import {
   ArrowDownOutlined
 } from '@ant-design/icons-vue'
 import { salesReportApi, type CustomerRankItem } from '@/api/sales-report'
+import { CHART_COLORS } from '@ai-ready/styles/chart-theme'
+
+// 统计卡片强调色：取图表色板，保证与图例/系列色一致
+const cardColorStyles = {
+  warning: { '--card-color': CHART_COLORS.warning },
+  success: { '--card-color': CHART_COLORS.success },
+  purple: { '--card-color': CHART_COLORS.purple }
+}
 
 // ── 防抖工具 ──────────────────────────────────────────
 const debounceMap = new Map<string, number>()
@@ -358,14 +366,19 @@ const initChart = () => {
     tooltip: { trigger: 'axis', axisPointer: { type: 'shadow' } },
     legend: { data: ['销售总额', '同比增长'], bottom: 0 },
     grid: { left: '3%', right: '4%', bottom: '15%', top: '10%', containLabel: true },
-    xAxis: { type: 'category', data: names, axisLabel: { interval: 0, rotate: 30, fontSize: 11 } },
+    xAxis: {
+      type: 'category',
+      data: names,
+      axisLine: { lineStyle: { color: CHART_COLORS.axis } },
+      axisLabel: { interval: 0, rotate: 30, fontSize: 11, color: CHART_COLORS.label }
+    },
     yAxis: [
       { type: 'value', name: '销售额(万)', axisLabel: { formatter: (v: number) => `${v / 10000}` } },
       { type: 'value', name: '增长率(%)' }
     ],
     series: [
-      { name: '销售总额', type: 'bar', data: amounts, itemStyle: { color: '#1890ff' } },
-      { name: '同比增长', type: 'line', yAxisIndex: 1, data: growths, itemStyle: { color: '#52c41a' } }
+      { name: '销售总额', type: 'bar', data: amounts, itemStyle: { color: 'var(--brand-500)' } },
+      { name: '同比增长', type: 'line', yAxisIndex: 1, data: growths, itemStyle: { color: CHART_COLORS.success } }
     ]
   })
 }
@@ -467,7 +480,7 @@ defineExpose({ handleQuery, printData })
 
 .total-info {
   font-size: 12px;
-  color: var(--text-2, #475569);
+  color: var(--text-2);
 }
 
 .table-container {
@@ -486,7 +499,7 @@ defineExpose({ handleQuery, printData })
 .amount-cell {
   font-family: 'SFMono-Regular', Consolas, 'Liberation Mono', Menlo, 'Courier New', monospace;
   font-variant-numeric: tabular-nums;
-  color: var(--danger-500, #e5484d);
+  color: var(--danger-500);
   font-weight: 500;
 }
 
@@ -497,11 +510,11 @@ defineExpose({ handleQuery, printData })
 }
 
 .growth-cell.positive {
-  color: var(--success-500, #16a34a);
+  color: var(--success-500);
 }
 
 .growth-cell.negative {
-  color: var(--danger-500, #e5484d);
+  color: var(--danger-500);
 }
 
 /* ── 紧凑尺寸覆盖：28px 输入框 ──────────────────────── */

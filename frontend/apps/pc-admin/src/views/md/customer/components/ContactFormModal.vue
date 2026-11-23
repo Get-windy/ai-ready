@@ -413,17 +413,17 @@ function handleClose() {
 .card-title {
   font-size: 13px;
   font-weight: 600;
-  color: #262626;
+  color: var(--text-1);
   margin: 4px 0 12px;
   padding-bottom: 8px;
-  border-bottom: 1px solid var(--border-subtle, #eef2f7);
+  border-bottom: 1px solid var(--border-subtle);
   display: flex;
   align-items: center;
   justify-content: space-between;
 }
 .link-row {
   padding: 8px 0 0;
-  border-top: 1px dashed var(--border-subtle, #eef2f7);
+  border-top: 1px dashed var(--border-subtle);
 }
 .link-actions { text-align: right; }
 </style>

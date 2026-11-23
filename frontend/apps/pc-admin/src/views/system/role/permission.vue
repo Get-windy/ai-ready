@@ -502,7 +502,7 @@
                 :pagination="false as any"
                 size="small"
                 bordered
-              >
+               :scroll="{ x: 'max-content' }">
                 <template #bodyCell="{ column, record }">
                   <template v-if="column.key === 'level'">
                     <a-select
@@ -2282,12 +2282,12 @@ onMounted(() => {
 .perm-page-header__title {
   font-size: 18px;
   font-weight: 600;
-  color: var(--text-1, #0f172a);
+  color: var(--text-1);
   margin: 0;
 }
 .perm-page-header__name {
   font-size: 13px;
-  color: #606266;
+  color: var(--text-2);
 }
 .perm-page-header__right {
   display: flex;
@@ -2296,7 +2296,7 @@ onMounted(() => {
 }
 .update-time {
   font-size: 12px;
-  color: var(--text-3, #64748b);
+  color: var(--text-3);
 }
 
 /* ── 分组内的白话引导 ─────────────────────────────── */
@@ -2320,10 +2320,10 @@ onMounted(() => {
 .template-item {
   padding: 8px 10px;
   margin-bottom: 6px;
-  border: 1px solid var(--border-subtle, #eef2f7);
+  border: 1px solid var(--border-subtle);
   border-radius: 6px;
 }
-.template-item:hover { background: var(--surface-sunken, #f5f7fb); border-color: var(--border-default, #e2e8f0); }
+.template-item:hover { background: var(--surface-sunken); border-color: var(--border-default); }
 .template-item__name { font-weight: 600; }
 .template-item__count { margin-left: 8px; }
 .template-item__desc {
@@ -2331,7 +2331,7 @@ onMounted(() => {
   margin-top: 2px;
   font-size: 12px;
   line-height: 1.6;
-  color: var(--text-3, #64748b);
+  color: var(--text-3);
 }
 .template-footer {
   display: flex;
@@ -2359,14 +2359,14 @@ onMounted(() => {
   margin-left: 8px;
   font-size: 12px;
   font-weight: 400;
-  color: var(--text-3, #64748b);
+  color: var(--text-3);
 }
 
 .form-hint {
   display: block;
   margin-top: 4px;
   font-size: 12px;
-  color: var(--text-3, #64748b);
+  color: var(--text-3);
 }
 
 /* ── 概要：只读总览 ───────────────────────────────── */
@@ -2381,20 +2381,20 @@ onMounted(() => {
 }
 .overview-card {
   padding: 12px;
-  border: 1px solid var(--border-subtle, #eef2f7);
+  border: 1px solid var(--border-subtle);
   border-radius: 8px;
-  background: var(--surface-sunken, #f5f7fb);
+  background: var(--surface-sunken);
 }
 .overview-card__value {
   font-size: 20px;
   font-weight: 600;
-  color: var(--text-1, #0f172a);
+  color: var(--text-1);
   line-height: 1.3;
 }
 .overview-card__label {
   margin-top: 2px;
   font-size: 13px;
-  color: #606266;
+  color: var(--text-2);
 }
 .overview-card__hint {
   margin-top: 2px;
@@ -2407,7 +2407,7 @@ onMounted(() => {
 .overview-block__hint {
   margin-top: 8px;
   font-size: 12px;
-  color: var(--text-3, #64748b);
+  color: var(--text-3);
 }
 .overview-domain-list {
   display: flex;
@@ -2423,7 +2423,7 @@ onMounted(() => {
   width: 96px;
   flex-shrink: 0;
   font-size: 13px;
-  color: var(--text-1, #0f172a);
+  color: var(--text-1);
 }
 .overview-domain__bar {
   flex: 1;
@@ -2435,12 +2435,12 @@ onMounted(() => {
   flex-shrink: 0;
   text-align: right;
   font-size: 12px;
-  color: var(--text-3, #64748b);
+  color: var(--text-3);
 }
 .overview-inline-hint {
   margin-left: 8px;
   font-size: 12px;
-  color: var(--text-3, #64748b);
+  color: var(--text-3);
 }
 
 /* ═══ 功能权限矩阵（对标 ql361「角色权限设置」面板） ═══ */
@@ -2452,7 +2452,7 @@ onMounted(() => {
 .perm-matrix__side {
   width: 190px;
   flex-shrink: 0;
-  border: 1px solid var(--border-subtle, #eef2f7);
+  border: 1px solid var(--border-subtle);
   border-radius: 4px;
   padding: 8px;
   display: flex;
@@ -2462,7 +2462,7 @@ onMounted(() => {
 .perm-matrix__side-title {
   font-size: 13px;
   font-weight: 600;
-  color: var(--text-1, #0f172a);
+  color: var(--text-1);
   margin-bottom: 8px;
 }
 .perm-matrix__domains {
@@ -2484,12 +2484,12 @@ onMounted(() => {
   padding: 6px 8px;
   font-size: 13px;
   font-weight: 600;
-  color: var(--text-1, #0f172a);
+  color: var(--text-1);
   border-radius: 4px;
   cursor: pointer;
 }
 .perm-matrix__domain-head:hover {
-  background: var(--surface-sunken, #f5f7fb);
+  background: var(--surface-sunken);
 }
 .perm-matrix__modules {
   list-style: none;
@@ -2502,29 +2502,29 @@ onMounted(() => {
   justify-content: space-between;
   padding: 5px 8px;
   font-size: 13px;
-  color: var(--text-1, #0f172a);
+  color: var(--text-1);
   border-radius: 4px;
   cursor: pointer;
 }
 .perm-matrix__modules li:hover {
-  background: var(--surface-sunken, #f5f7fb);
+  background: var(--surface-sunken);
 }
 .perm-matrix__modules li.active {
   background: #e6f4ff;
-  color: #1677ff;
+  color: var(--brand-500);
   font-weight: 600;
 }
 .perm-matrix__modules .cnt {
   font-size: 12px;
-  color: var(--text-3, #64748b);
+  color: var(--text-3);
 }
 .perm-matrix__domain-count {
   font-size: 12px;
-  color: var(--text-3, #64748b);
+  color: var(--text-3);
 }
 .perm-matrix__domain-empty {
   justify-content: center;
-  color: var(--text-3, #64748b);
+  color: var(--text-3);
   cursor: default;
 }
 .perm-matrix__main {
@@ -2541,16 +2541,16 @@ onMounted(() => {
 }
 .perm-matrix__summary {
   font-size: 13px;
-  color: #606266;
+  color: var(--text-2);
 }
 .perm-matrix__summary b {
-  color: #1677ff;
+  color: var(--brand-500);
   padding: 0 2px;
 }
 .perm-matrix__table-wrap {
   flex: 1;
   overflow: auto;
-  border: 1px solid var(--border-subtle, #eef2f7);
+  border: 1px solid var(--border-subtle);
   border-radius: 4px;
   max-height: 420px;
 }
@@ -2561,16 +2561,16 @@ onMounted(() => {
 }
 .perm-matrix__table th,
 .perm-matrix__table td {
-  border-bottom: 1px solid var(--border-subtle, #eef2f7);
-  border-right: 1px solid var(--border-subtle, #eef2f7);
+  border-bottom: 1px solid var(--border-subtle);
+  border-right: 1px solid var(--border-subtle);
   padding: 6px 8px;
   text-align: center;
-  color: var(--text-1, #0f172a);
+  color: var(--text-1);
 }
 .perm-matrix__table thead th {
   position: sticky;
   top: 0;
-  background: var(--surface-sunken, #f5f7fb);
+  background: var(--surface-sunken);
   font-weight: 600;
   z-index: 1;
 }
@@ -2589,7 +2589,7 @@ onMounted(() => {
 }
 .col-menu__name {
   margin-left: 4px;
-  color: var(--text-2, #475569);
+  color: var(--text-2);
   display: inline-block;
   max-width: 132px;
   overflow: hidden;
@@ -2614,7 +2614,7 @@ onMounted(() => {
 }
 .perm-matrix__cnt {
   font-size: 11px;
-  color: var(--text-3, #64748b);
+  color: var(--text-3);
   line-height: 1;
 }
 /* ── 未生效权限码标注 ───────────────────────────────────────────
@@ -2628,13 +2628,13 @@ onMounted(() => {
   padding: 0 4px;
   font-size: 11px;
   line-height: 18px;
-  color: var(--text-3, #64748b);
-  background: var(--surface-sunken, #f5f7fb);
-  border-color: var(--border-default, #e2e8f0);
+  color: var(--text-3);
+  background: var(--surface-sunken);
+  border-color: var(--border-default);
   cursor: help;
 }
 .perm-matrix__table .col-feature--stale {
-  color: var(--text-3, #64748b);
+  color: var(--text-3);
 }
 .perm-matrix__stale-hint {
   margin-left: 12px;
@@ -2643,7 +2643,7 @@ onMounted(() => {
   cursor: help;
 }
 .perm-matrix__empty {
-  color: var(--text-3, #64748b);
+  color: var(--text-3);
   padding: 32px 0;
 }
 </style>

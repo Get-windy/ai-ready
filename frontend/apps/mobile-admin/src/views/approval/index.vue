@@ -132,7 +132,8 @@
       <div class="reject-popup">
         <div class="popup-header">
           <span>拒绝原因</span>
-          <van-icon name="cross" @click="showRejectPopup = false" />
+          <van-icon name="cross" role="button" tabindex="0" aria-label="关闭拒绝原因弹窗"
+            @click="showRejectPopup = false" @keyup.enter="showRejectPopup = false" />
         </div>
         <van-field
           v-model="rejectReason"
@@ -489,7 +490,8 @@ const confirmReject = async () => {
 <style scoped lang="scss">
 .approval-page {
   min-height: 100vh;
-  background: var(--surface-sunken, #f5f7fb);
+  min-height: 100dvh;
+  background: var(--surface-sunken);
   padding-bottom: 60px;
 }
 
@@ -505,7 +507,7 @@ const confirmReject = async () => {
 
   &.type-purchase {
     background: #e8f4ff;
-    color: var(--brand-500, #2f6bff);
+    color: var(--brand-500);
   }
 
   &.type-sale {
@@ -515,22 +517,22 @@ const confirmReject = async () => {
 
   &.type-expense {
     background: #fff7e8;
-    color: var(--warning-500, #f59e0b);
+    color: var(--warning-500);
   }
 
   &.type-contract {
     background: #e8ffea;
-    color: var(--success-500, #16a34a);
+    color: var(--success-500);
   }
 
   &.type-leave {
-    background: var(--surface-sunken, #f5f7fb);
-    color: var(--text-3, #64748b);
+    background: var(--surface-sunken);
+    color: var(--text-3);
   }
 
   &.type-payment {
     background: #ffe8e8;
-    color: #ee0a24;
+    color: var(--danger-500);
   }
 
   &.type-quotation {
@@ -551,7 +553,7 @@ const confirmReject = async () => {
   .approval-amount {
     font-size: 14px;
     font-weight: 500;
-    color: var(--text-1, #0f172a);
+    color: var(--text-1);
     margin-bottom: 4px;
   }
 }
@@ -561,15 +563,15 @@ const confirmReject = async () => {
   font-weight: 500;
 
   &.approved {
-    color: var(--success-500, #16a34a);
+    color: var(--success-500);
   }
 
   &.rejected {
-    color: #ee0a24;
+    color: var(--danger-500);
   }
 
   &.withdrawn {
-    color: var(--text-3, #64748b);
+    color: var(--text-3);
   }
 }
 

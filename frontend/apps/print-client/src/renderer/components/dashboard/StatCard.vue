@@ -12,7 +12,7 @@ const emit = defineEmits<{
 </script>
 
 <template>
-  <div class="stat-card" :style="{ '--accent': color || '#1988fa' }" @click="emit('click')">
+  <div class="stat-card" :style="{ '--accent': color || 'var(--brand-500)' }" @click="emit('click')">
     <div class="stat-value">{{ value }}</div>
     <div class="stat-title">{{ title }}</div>
   </div>
@@ -20,7 +20,7 @@ const emit = defineEmits<{
 
 <style scoped>
 .stat-card {
-  background: #fff;
+  background: var(--surface);
   border-radius: 10px;
   padding: 20px;
   box-shadow: 0 1px 4px rgba(0,0,0,0.06);
@@ -43,7 +43,7 @@ const emit = defineEmits<{
 
 .stat-title {
   font-size: 14px;
-  color: #969799;
+  color: var(--text-3);
   margin-top: 4px;
 }
 </style>

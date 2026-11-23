@@ -64,14 +64,15 @@
           type="primary"
           icon="phone-o"
           round
+          aria-label="拨打电话"
           @click="callCustomer"
         >
           拨打电话
         </van-button>
-        <van-button plain type="primary" icon="location-o" round @click="goVisit">
+        <van-button plain type="primary" icon="location-o" round aria-label="拜访签到" @click="goVisit">
           拜访签到
         </van-button>
-        <van-button plain type="primary" icon="edit" round @click="goFollowUp">
+        <van-button plain type="primary" icon="edit" round aria-label="新增跟进" @click="goFollowUp">
           新增跟进
         </van-button>
         <van-button
@@ -80,6 +81,7 @@
           type="primary"
           icon="orders-o"
           round
+          aria-label="订单记录"
           @click="goOrders"
         >
           订单记录
@@ -262,7 +264,8 @@ onActivated(load)
 <style scoped lang="scss">
 .page {
   min-height: 100vh;
-  background: var(--surface-sunken, #f5f7fb);
+  min-height: 100dvh;
+  background: var(--surface-sunken);
   padding-bottom: 24px;
 }
 
@@ -272,9 +275,9 @@ onActivated(load)
 }
 
 .header {
-  background: #fff;
+  background: var(--surface);
   padding: 18px 16px 16px;
-  border-bottom: 1px solid var(--border-subtle, #eef2f7);
+  border-bottom: 1px solid var(--border-subtle);
 
   .name-row {
     display: flex;
@@ -285,14 +288,14 @@ onActivated(load)
     h2 {
       margin: 0;
       font-size: 20px;
-      color: var(--text-1, #0f172a);
+      color: var(--text-1);
     }
   }
 
   .code {
     margin: 8px 0 0;
     font-size: 13px;
-    color: var(--text-2, #475569);
+    color: var(--text-2);
   }
 }
 
@@ -300,17 +303,17 @@ onActivated(load)
   .stat-value {
     font-size: 16px;
     font-weight: 600;
-    color: var(--text-1, #0f172a);
+    color: var(--text-1);
 
     &.debt {
-      color: #ee0a24;
+      color: var(--danger-500);
     }
   }
 
   .stat-label {
     margin-top: 2px;
     font-size: 12px;
-    color: var(--text-2, #475569);
+    color: var(--text-2);
   }
 }
 
@@ -334,17 +337,17 @@ onActivated(load)
   h3 {
     margin: 0;
     font-size: 15px;
-    color: var(--text-1, #0f172a);
+    color: var(--text-1);
   }
 
   .link {
     font-size: 13px;
-    color: var(--brand-500, #2f6bff);
+    color: var(--brand-500);
   }
 }
 
 .amount {
-  color: #ee0a24;
+  color: var(--danger-500);
   font-weight: 600;
 }
 
@@ -371,14 +374,14 @@ onActivated(load)
   .follow-date {
     flex-shrink: 0;
     font-size: 12px;
-    color: #94a3b8;
+    color: var(--text-4);
   }
 
   .follow-content {
     margin: 8px 0 0;
     font-size: 14px;
     line-height: 1.6;
-    color: var(--text-1, #0f172a);
+    color: var(--text-1);
     white-space: pre-wrap;
     word-break: break-word;
   }
@@ -386,7 +389,7 @@ onActivated(load)
   .follow-meta {
     margin: 6px 0 0;
     font-size: 12px;
-    color: var(--text-2, #475569);
+    color: var(--text-2);
   }
 }
 
@@ -394,6 +397,6 @@ onActivated(load)
   padding: 8px 0;
   font-size: 13px;
   line-height: 1.6;
-  color: var(--text-2, #475569);
+  color: var(--text-2);
 }
 </style>

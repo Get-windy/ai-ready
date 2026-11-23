@@ -84,7 +84,7 @@
               title="页面配置"
               placement="bottom"
             >
-              <a-button
+              <a-button aria-label="设置"
                 size="small"
                 @click="showPageConfig = true"
               >
@@ -483,7 +483,7 @@
                   :pagination="false"
                   size="small"
                   row-key="riderId"
-                >
+                 :scroll="{ x: 'max-content' }">
                   <template #bodyCell="{ column, record }">
                     <template v-if="['dueAmount', 'handoverAmount', 'diffAmount'].includes(String(column.key))">
                       <span :style="{ color: column.key === 'diffAmount' && Number(record.diffAmount) > 0 ? '#cf1322' : undefined }">
@@ -516,7 +516,7 @@
                   :pagination="false"
                   size="small"
                   row-key="paymentId"
-                >
+                 :scroll="{ x: 'max-content' }">
                   <template #bodyCell="{ column, record }">
                     <template v-if="column.key === 'amount'">
                       ¥{{ fmtMoney(record.amount) }}
@@ -575,7 +575,7 @@
                 :pagination="false"
                 size="small"
                 row-key="id"
-              >
+               :scroll="{ x: 'max-content' }">
                 <template #bodyCell="{ column, record }">
                   <template v-if="column.key === 'matchStatus'">
                     <a-tag :color="MATCH_MAP[record.matchStatus]?.color">
@@ -789,7 +789,7 @@
         :pagination="false"
         size="small"
         row-key="id"
-      >
+       :scroll="{ x: 'max-content' }">
         <template #bodyCell="{ column, record }">
           <template v-if="column.key === 'amount'">
             ¥{{ fmtMoney(record.amount) }}
@@ -1010,7 +1010,7 @@
         size="small"
         row-key="id"
         :loading="collectionsLoading"
-      >
+       :scroll="{ x: 'max-content' }">
         <template #bodyCell="{ column, record }">
           <template v-if="column.key === 'actionType'">
             <a-tag :color="record.actionType === 1 ? 'orange' : record.actionType === 2 ? 'green' : 'blue'">
@@ -1149,7 +1149,7 @@
           :pagination="{ pageSize: 10 }"
           size="small"
           row-key="flowId"
-        >
+         :scroll="{ x: 'max-content' }">
           <template #bodyCell="{ column, record }">
             <template v-if="column.key === 'type'">
               <a-tag :color="DIFF_MAP[record.type]?.color">
@@ -2145,14 +2145,14 @@ onMounted(() => {
 </script>
 
 <style scoped>
-.rule-hint { font-size: 12px; color: var(--text-3, #64748b); }
-.search-area { padding: 8px 16px; background: var(--surface, #fff); border-bottom: 1px solid var(--border-subtle, #eef2f7); flex-shrink: 0; }
+.rule-hint { font-size: 12px; color: var(--text-3); }
+.search-area { padding: 8px 16px; background: var(--surface); border-bottom: 1px solid var(--border-subtle); flex-shrink: 0; }
 .search-grid { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
 .search-grid :deep(.ant-input),
 .search-grid :deep(.ant-select) { font-size: 13px; }
 .table-footer {
-  display: flex; align-items: center; padding: 6px 12px; background: var(--surface-sunken, #f5f7fb);
-  border: 1px solid var(--border-subtle, #eef2f7); border-top: none; font-size: 12px; color: var(--text-1, #0f172a);
+  display: flex; align-items: center; padding: 6px 12px; background: var(--surface-sunken);
+  border: 1px solid var(--border-subtle); border-top: none; font-size: 12px; color: var(--text-1);
 }
 .footer-label { font-weight: 600; min-width: 210px; }
 .footer-values { flex: 1; display: flex; gap: 16px; flex-wrap: wrap; }
@@ -2162,8 +2162,8 @@ onMounted(() => {
 .danger-text { color: #cf1322; }
 .qrcode-box { text-align: center; }
 .qrcode-img { max-width: 240px; }
-.qrcode-link { font-size: 12px; color: var(--text-3, #64748b); word-break: break-all; margin-top: 8px; }
-.modal-tip { font-size: 12px; color: var(--text-3, #64748b); margin-top: 8px; }
+.qrcode-link { font-size: 12px; color: var(--text-3); word-break: break-all; margin-top: 8px; }
+.modal-tip { font-size: 12px; color: var(--text-3); margin-top: 8px; }
 .result-tip { margin-top: 10px; }
 .flow-table { margin-top: 16px; }
 </style>

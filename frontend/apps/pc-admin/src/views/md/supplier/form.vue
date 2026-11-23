@@ -65,7 +65,7 @@
                     tree-default-expand-all
                     style="flex: 1"
                   />
-                  <a-button
+                  <a-button aria-label="新增"
                     type="text"
                     size="small"
                     title="新增分类"
@@ -737,23 +737,23 @@ onUnmounted(() => {
   flex-direction: column;
   height: 100%;
   overflow: hidden;
-  background: var(--surface-sunken, #f5f7fb);
+  background: var(--surface-sunken);
 }
 .top-options {
   display: flex;
   align-items: center;
   gap: 24px;
-  background: var(--surface, #fff);
+  background: var(--surface);
   padding: 12px 20px;
   flex-shrink: 0;
-  border-bottom: 1px solid var(--border-subtle, #eef2f7);
+  border-bottom: 1px solid var(--border-subtle);
 }
 .dup-config-link {
-  color: #ff6b35;
+  color: var(--accent-orange);
   font-size: 13px;
 }
 .dup-config-hint {
-  color: var(--text-3, #64748b);
+  color: var(--text-3);
   font-size: 12px;
 }
 .form-body {
@@ -773,8 +773,8 @@ onUnmounted(() => {
   gap: 8px;
 }
 .form-footer {
-  background: var(--surface, #fff);
-  border-top: 1px solid var(--border-subtle, #eef2f7);
+  background: var(--surface);
+  border-top: 1px solid var(--border-subtle);
   padding: 12px 24px;
   text-align: right;
   flex-shrink: 0;
@@ -784,6 +784,6 @@ onUnmounted(() => {
 }
 :deep(.ant-form-item-label > label) {
   font-size: 13px;
-  color: #606266;
+  color: var(--text-2);
 }
 </style>

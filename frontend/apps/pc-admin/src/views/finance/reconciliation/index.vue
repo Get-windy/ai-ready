@@ -52,7 +52,7 @@
             </a-button>
             <template v-if="fnEnabled('config')">
               <a-tooltip title="页面配置">
-                <a-button size="small" @click="openPageConfig"><SettingOutlined /></a-button>
+                <a-button aria-label="设置" size="small" @click="openPageConfig"><SettingOutlined /></a-button>
               </a-tooltip>
             </template>
           </a-space>
@@ -718,7 +718,7 @@ function handleReconcileRefresh() { fetchData() }
   display: flex;
   gap: 12px;
   padding: 12px 16px;
-  background: var(--surface-sunken, #f5f7fb);
+  background: var(--surface-sunken);
   flex-shrink: 0;
 }
 .recon-stat-card {
@@ -734,31 +734,31 @@ function handleReconcileRefresh() { fetchData() }
 .stat-customer { background: linear-gradient(135deg, #f6ffed 0%, #d9f7be 100%); }
 .stat-supplier { background: linear-gradient(135deg, #fff7e6 0%, #ffe7ba 100%); }
 .stat-difference { background: linear-gradient(135deg, #fff1f0 0%, #ffccc7 100%); }
-.recon-stat-value { font-size: 20px; font-weight: 600; color: var(--text-1, #0f172a); font-family: 'SFMono-Regular', Consolas, monospace; }
-.recon-stat-label { font-size: 12px; color: var(--text-2, #475569); margin-top: 2px; }
+.recon-stat-value { font-size: 20px; font-weight: 600; color: var(--text-1); font-family: 'SFMono-Regular', Consolas, monospace; }
+.recon-stat-label { font-size: 12px; color: var(--text-2); margin-top: 2px; }
 .recon-stat-icon { font-size: 22px; color: rgba(0, 0, 0, 0.15); }
 
-.refresh-countdown { margin-left: 4px; color: var(--text-3, #64748b); font-size: 12px; }
+.refresh-countdown { margin-left: 4px; color: var(--text-3); font-size: 12px; }
 
 /* 搜索区 */
-.recon-search-area { padding: 8px 16px; background: var(--surface, #fff); border-bottom: 1px solid var(--border-subtle, #eef2f7); flex-shrink: 0; }
+.recon-search-area { padding: 8px 16px; background: var(--surface); border-bottom: 1px solid var(--border-subtle); flex-shrink: 0; }
 .recon-search-grid { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
 .recon-search-item { display: flex; align-items: center; min-width: 0; }
 .recon-search-item :deep(.ant-input),
 .recon-search-item :deep(.ant-select),
 .recon-search-item :deep(.ant-picker) { font-size: 13px; }
 .recon-search-item :deep(.ant-input) { width: 170px; }
-.recon-select-wrap { display: flex; align-items: center; border: 1px solid var(--border-default, #e2e8f0); border-radius: 4px; background: var(--surface, #fff); }
+.recon-select-wrap { display: flex; align-items: center; border: 1px solid var(--border-default); border-radius: 4px; background: var(--surface); }
 .recon-select-wrap:hover { border-color: #4096ff; }
 .recon-select-label { font-size: 13px; color: rgba(0,0,0,0.65); white-space: nowrap; flex-shrink: 0; padding-left: 8px; }
 .recon-select-wrap :deep(.ant-select) { flex: 1; min-width: 110px; }
 .recon-select-wrap :deep(.ant-select .ant-select-selector) { border: none !important; box-shadow: none !important; padding-top: 0 !important; padding-bottom: 0 !important; display: flex; align-items: center; }
 
 .num-value { font-family: 'SFMono-Regular', Consolas, monospace; font-variant-numeric: tabular-nums; }
-.diff-red { color: var(--danger-500, #e5484d); }
-.diff-green { color: var(--success-500, #16a34a); }
-.no-action { color: var(--text-4, #94a3b8); }
-.balance-hint { font-size: 12px; color: var(--text-3, #64748b); margin-top: 2px; }
+.diff-red { color: var(--danger-500); }
+.diff-green { color: var(--success-500); }
+.no-action { color: var(--text-4); }
+.balance-hint { font-size: 12px; color: var(--text-3); margin-top: 2px; }
 
 :deep(.ant-input-sm),
 :deep(.ant-input-number-sm),

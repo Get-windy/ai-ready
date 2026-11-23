@@ -540,7 +540,7 @@ onUnmounted(stopResize)
   display: flex;
   flex-direction: column;
   overflow: hidden;
-  background: #fff;
+  background: var(--surface);
   box-shadow: 0 2px 8px rgb(0 0 0 / 15%);
 }
 
@@ -689,9 +689,9 @@ onUnmounted(stopResize)
 .sc-drop-placeholder {
   margin: 4px 0;
   padding: 6px;
-  border: 1px dashed #cbd5e1;
+  border: 1px dashed var(--border-strong);
   border-radius: 3px;
-  color: #94a3b8;
+  color: var(--text-4);
   font-size: 11px;
   text-align: center;
 }
@@ -699,7 +699,7 @@ onUnmounted(stopResize)
 .sc-drag-tip {
   margin-top: 4px;
   font-size: 11px;
-  color: #94a3b8;
+  color: var(--text-4);
 }
 
 .sc-summary {

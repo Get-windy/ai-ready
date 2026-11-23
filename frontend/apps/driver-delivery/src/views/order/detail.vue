@@ -199,13 +199,14 @@ const handleCollect = () => router.push(`/delivery/${taskId.value}/collect`)
 <style lang="scss" scoped>
 .order-detail-page {
   min-height: 100vh;
-  background: var(--surface-sunken, #f5f7fb);
+  min-height: 100dvh;
+  background: var(--surface-sunken);
   padding-bottom: 20px;
 }
 
 .status-section {
   padding: 16px;
-  background: var(--surface, #fff);
+  background: var(--surface);
 }
 
 .items-list {
@@ -221,31 +222,31 @@ const handleCollect = () => router.push(`/delivery/${taskId.value}/collect`)
 
       .item-name {
         font-size: 14px;
-        color: var(--text-1, #0f172a);
+        color: var(--text-1);
       }
 
       .item-spec {
         font-size: 12px;
-        color: var(--text-3, #64748b);
+        color: var(--text-3);
         margin-top: 2px;
       }
 
       .item-quantity {
         font-size: 12px;
-        color: var(--text-3, #64748b);
+        color: var(--text-3);
         margin-top: 2px;
       }
     }
 
     .item-price {
       font-size: 14px;
-      color: var(--text-1, #0f172a);
+      color: var(--text-1);
     }
   }
 }
 
 .amount-value {
-  color: var(--danger-500, #e5484d);
+  color: var(--danger-500);
   font-weight: 600;
 }
 

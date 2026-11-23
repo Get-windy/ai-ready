@@ -115,7 +115,9 @@ public class SaleOutboundPrintDataProvider implements PrintDataProvider {
         data.put("freight", doc.getFreight());
         data.put("codAmount", doc.getCodAmount());
         // 金额
-        data.put("totalQuantity", doc.getTotalQuantity());
+        // 数量合计以明细为准：保证打印件与明细行自洽（历史数据表头可能陈旧）
+        data.put("totalQuantity", items.isEmpty()
+                ? doc.getTotalQuantity() : sum(items, SaleOutboundItem::getOutboundQuantity));
         data.put("totalAmount", doc.getTotalAmount());
         data.put("promoDiscount", doc.getPromoDiscount());
         data.put("couponAmount", doc.getCouponAmount());

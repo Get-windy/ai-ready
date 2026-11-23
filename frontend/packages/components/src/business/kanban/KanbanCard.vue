@@ -164,7 +164,7 @@ const handleEdit = () => {
   }
 
   &--selected {
-    border-color: var(--ar-color-primary, #409eff);
+    border-color: var(--ar-color-primary, var(--brand-500));
     box-shadow: var(--ar-box-shadow-base, 0 2px 4px rgba(0, 0, 0, .12), 0 0 6px rgba(0, 0, 0, .04));
   }
 }
@@ -208,7 +208,7 @@ const handleEdit = () => {
 
 .ar-kanban-card-amount {
   font-weight: var(--ar-font-weight-primary, 500);
-  color: var(--ar-color-danger, #f56c6c);
+  color: var(--ar-color-danger, var(--danger-500));
 }
 
 .ar-kanban-card-footer {
@@ -233,8 +233,8 @@ const handleEdit = () => {
   transition: all var(--ar-transition-duration, 0.2s);
 
   &:hover {
-    border-color: var(--ar-color-primary, #409eff);
-    color: var(--ar-color-primary, #409eff);
+    border-color: var(--ar-color-primary, var(--brand-500));
+    color: var(--ar-color-primary, var(--brand-500));
   }
 }
 

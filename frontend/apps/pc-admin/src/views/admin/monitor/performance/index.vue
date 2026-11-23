@@ -805,21 +805,21 @@ onUnmounted(() => {
 <style scoped>
 .page-header { display: flex; justify-content: space-between; align-items: center; }
 .page-header-left { display: flex; align-items: center; gap: 12px; }
-.page-header-title { font-size: 18px; font-weight: 600; color: var(--text-1, #0f172a); margin: 0; }
+.page-header-title { font-size: 18px; font-weight: 600; color: var(--text-1); margin: 0; }
 .page-header-right { display: flex; align-items: center; }
-.control-label { font-size: 12px; color: var(--text-2, #475569); }
-.muted { font-size: 12px; color: var(--text-3, #64748b); }
+.control-label { font-size: 12px; color: var(--text-2); }
+.muted { font-size: 12px; color: var(--text-3); }
 
 /* 仪表盘内容区：PageContainer 的 body 是 overflow:hidden，滚动必须由这一层自己承担 */
-.dashboard-scroll { flex: 1; min-height: 0; overflow-y: auto; padding: 12px 16px 16px; background: var(--surface-sunken, #f5f7fb); }
+.dashboard-scroll { flex: 1; min-height: 0; overflow-y: auto; padding: 12px 16px 16px; background: var(--surface-sunken); }
 .section-alert { margin-bottom: 12px; }
 .block-row { margin-bottom: 16px; }
-.title-hint { color: var(--text-4, #94a3b8); margin-left: 4px; }
+.title-hint { color: var(--text-4); margin-left: 4px; }
 
 /* BillDetailTable 根元素 flex:1，父级必须是有确定高度的 flex 纵向容器 */
 .dash-table { height: 200px; display: flex; flex-direction: column; }
 
-.predict-line { margin-top: 12px; font-size: 13px; color: var(--text-1, #0f172a); }
+.predict-line { margin-top: 12px; font-size: 13px; color: var(--text-1); }
 .predict-alert { margin-left: 8px; }
-.threshold-note { margin-top: 12px; padding-top: 8px; border-top: 1px dashed var(--border-subtle, #eef2f7); font-size: 12px; color: var(--text-3, #64748b); line-height: 1.7; }
+.threshold-note { margin-top: 12px; padding-top: 8px; border-top: 1px dashed var(--border-subtle); font-size: 12px; color: var(--text-3); line-height: 1.7; }
 </style>

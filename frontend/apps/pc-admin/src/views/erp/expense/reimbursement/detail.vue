@@ -181,7 +181,7 @@
               :key="r.id"
             >
               {{ r.approverName }} - {{ approvalActionLabel(r.approvalAction) }}: {{ r.approvalComment || '无意见' }}
-              <br><small style="color: #999">{{ r.approvalTime }}</small>
+              <br><small style="color: var(--text-4)">{{ r.approvalTime }}</small>
             </a-timeline-item>
           </a-timeline>
         </a-descriptions-item>

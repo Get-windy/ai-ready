@@ -30,28 +30,28 @@ defineProps<{
 }
 
 .connected {
-  background: #e6f7ff;
-  color: #1988fa;
+  background: var(--brand-50);
+  color: var(--brand-500);
 }
 .connected .dot {
-  background: #1988fa;
+  background: var(--brand-500);
 }
 
 .connecting {
-  background: #fff1e6;
-  color: #ff976a;
+  background: var(--warning-50);
+  color: var(--warning-500);
 }
 .connecting .dot {
-  background: #ff976a;
+  background: var(--warning-500);
   animation: pulse 1s ease-in-out infinite;
 }
 
 .disconnected {
-  background: #ffe6e6;
-  color: #f44;
+  background: var(--danger-50);
+  color: var(--danger-500);
 }
 .disconnected .dot {
-  background: #f44;
+  background: var(--danger-500);
 }
 
 @keyframes pulse {

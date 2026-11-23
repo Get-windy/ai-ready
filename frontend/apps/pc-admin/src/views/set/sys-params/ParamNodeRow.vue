@@ -232,7 +232,7 @@ const rowChildren = computed(() => (props.node.valueType === 'group'
   align-items: center;
   gap: 6px;
   font-size: 13px;
-  color: var(--text-2, #475569);
+  color: var(--text-2);
 }
 
 .param-row__control {
@@ -247,7 +247,7 @@ const rowChildren = computed(() => (props.node.valueType === 'group'
 }
 
 .param-help {
-  color: var(--text-3, #64748b);
+  color: var(--text-3);
   cursor: help;
   font-size: 13px;
 }
@@ -260,7 +260,7 @@ const rowChildren = computed(() => (props.node.valueType === 'group'
 .param-tip {
   padding: 2px 0 4px;
   font-size: 12px;
-  color: var(--text-3, #64748b);
+  color: var(--text-3);
   line-height: 1.6;
 }
 </style>

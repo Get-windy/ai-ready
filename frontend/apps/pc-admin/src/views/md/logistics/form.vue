@@ -532,29 +532,29 @@ onBeforeUnmount(() => document.removeEventListener('keydown', handleKeydown))
 </script>
 
 <style scoped>
-.form-page-wrapper { display: flex; flex-direction: column; height: 100%; overflow: hidden; background: var(--surface-sunken, #f5f7fb); }
-.page-header { padding: 10px 16px; flex-shrink: 0; background: var(--surface, #fff); border-bottom: 1px solid var(--border-subtle, #eef2f7); }
+.form-page-wrapper { display: flex; flex-direction: column; height: 100%; overflow: hidden; background: var(--surface-sunken); }
+.page-header { padding: 10px 16px; flex-shrink: 0; background: var(--surface); border-bottom: 1px solid var(--border-subtle); }
 .page-title { font-size: 15px; font-weight: 600; color: #262626; }
 
 .form-scroll-area { flex: 1; overflow-y: auto; padding: 12px 16px; min-height: 0; }
 
 .btn-add-branch { padding: 0; }
 
-.branch-block { border-bottom: 1px dashed var(--border-subtle, #eef2f7); margin-bottom: 8px; }
+.branch-block { border-bottom: 1px dashed var(--border-subtle); margin-bottom: 8px; }
 .branch-block:last-child { border-bottom: none; }
 .branch-header { display: flex; align-items: center; justify-content: space-between; }
-.branch-title { font-size: 13px; color: var(--text-3, #64748b); }
+.branch-title { font-size: 13px; color: var(--text-3); }
 
 :deep(.ant-form-item) { margin-bottom: 12px; }
-:deep(.ant-form-item-label > label) { font-size: 13px; color: var(--text-2, #475569); }
+:deep(.ant-form-item-label > label) { font-size: 13px; color: var(--text-2); }
 :deep(.ant-form-item-required::before) { margin-right: 2px; }
 
 .form-footer {
-  background: var(--surface, #fff);
+  background: var(--surface);
   padding: 12px 24px;
   text-align: right;
   flex-shrink: 0;
-  border-top: 1px solid var(--border-subtle, #eef2f7);
+  border-top: 1px solid var(--border-subtle);
 }
 
 :deep(.ant-input-sm),

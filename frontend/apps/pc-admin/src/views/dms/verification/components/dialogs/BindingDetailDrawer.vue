@@ -64,7 +64,7 @@
         row-key="id"
         size="small"
         bordered
-        :scroll="{ y: 240 }"
+        :scroll="{ x: 'max-content', y: 240 }"
       />
 
       <h4 class="drawer-sub-title">
@@ -76,8 +76,7 @@
         :pagination="false"
         row-key="id"
         size="small"
-        bordered
-      />
+        bordered :scroll="{ x: 'max-content' }" />
 
       <h4 class="drawer-sub-title">
         关联预警（{{ data?.alerts?.length || 0 }}）
@@ -89,7 +88,7 @@
         row-key="id"
         size="small"
         bordered
-      >
+       :scroll="{ x: 'max-content' }">
         <template #bodyCell="{ column, record }">
           <template v-if="column.dataIndex === 'alertType'">
             <a-tag :color="ALERT_TYPE_MAP[record.alertType]?.color">
@@ -159,6 +158,6 @@ function formatDateTime(value?: string): string {
   margin: 18px 0 10px;
   font-size: 14px;
   font-weight: 600;
-  color: var(--text-1, #0f172a);
+  color: var(--text-1);
 }
 </style>

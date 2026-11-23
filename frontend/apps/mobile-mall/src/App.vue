@@ -114,7 +114,7 @@ const onShopEntered = async () => {
 :root {
   /* 后台「店铺设置 → 主题色」下发后会被覆盖（见 stores/shop.ts）；
      未配置时回落到统一品牌色 */
-  --mall-primary: var(--brand-500, #2f6bff);
+  --mall-primary: var(--brand-500);
 }
 
 .mall-boot {
@@ -123,13 +123,13 @@ const onShopEntered = async () => {
   display: flex;
   align-items: center;
   justify-content: center;
-  background: var(--surface-sunken, #f5f7fb);
+  background: var(--surface-sunken);
 }
 
 .mall-app {
   min-height: 100vh;
   min-height: 100dvh;
-  background-color: var(--surface-sunken, #f5f7fb);
+  background-color: var(--surface-sunken);
   padding-bottom: calc(var(--van-tabbar-height, 54px) + env(safe-area-inset-bottom, 0px));
 }
 </style>

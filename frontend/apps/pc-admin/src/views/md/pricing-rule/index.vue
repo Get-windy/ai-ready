@@ -1069,19 +1069,19 @@ onMounted(fetchData)
 }
 .search-label {
   font-size: 13px;
-  color: var(--text-2, #475569);
+  color: var(--text-2);
   white-space: nowrap;
 }
 .btn-search {
   margin-left: 4px;
 }
 .btn-add {
-  background: #ff6b35 !important;
+  background: var(--accent-orange) !important;
   border-color: #ff6b35 !important;
   color: #fff !important;
 }
 .btn-add:hover {
-  background: #e55a2b !important;
+  background: var(--accent-orange-600) !important;
   border-color: #e55a2b !important;
 }
 .row-line {
@@ -1109,22 +1109,22 @@ onMounted(fetchData)
 }
 .preview-table th,
 .preview-table td {
-  border: 1px solid var(--border-subtle, #eef2f7);
+  border: 1px solid var(--border-subtle);
   padding: 6px 8px;
   text-align: left;
   vertical-align: top;
 }
 .preview-table th {
-  background: var(--surface-sunken, #f5f7fb);
-  color: var(--text-2, #475569);
+  background: var(--surface-sunken);
+  color: var(--text-2);
   font-weight: 500;
   white-space: nowrap;
 }
 .preview-table .row-chosen {
-  background: #f6ffed;
+  background: var(--success-50);
 }
 .preview-none {
   text-align: center;
-  color: var(--text-3, #64748b);
+  color: var(--text-3);
 }
 </style>

@@ -50,7 +50,7 @@
           <template v-if="!hideDefaultToolbar">
           <!-- 列设置 -->
           <a-dropdown v-if="columns.length > 0">
-            <a-button
+            <a-button aria-label="设置"
               size="small"
               title="列设置"
             >
@@ -184,16 +184,16 @@
             </div>
             <div class="category-header-actions">
               <a-tooltip title="展开下一级">
-                <a-button type="link" size="small" @click="expandOneLevel">
+                <a-button aria-label="展开" type="link" size="small" @click="expandOneLevel">
                   <ExpandAltOutlined />
                 </a-button>
               </a-tooltip>
               <a-tooltip title="折叠一级">
-                <a-button type="link" size="small" @click="collapseOneLevel">
+                <a-button aria-label="收起" type="link" size="small" @click="collapseOneLevel">
                   <ShrinkOutlined />
                 </a-button>
               </a-tooltip>
-              <a-button
+              <a-button aria-label="编辑"
                 v-if="treeEditable"
                 type="link"
                 size="small"
@@ -202,7 +202,7 @@
               >
                 <EditOutlined />
               </a-button>
-              <a-button
+              <a-button aria-label="关闭"
                 v-if="treeEditable"
                 type="link"
                 size="small"
@@ -214,7 +214,7 @@
               <a-tooltip
                 :title="dragMode ? '退出拖拽编辑' : '开启拖拽：拖动分类可改变层级与排序'"
               >
-                <a-button
+                <a-button aria-label="拖动"
                   type="link"
                   size="small"
                   :style="dragMode ? 'color: var(--brand-500)' : ''"
@@ -223,7 +223,7 @@
                   <DragOutlined />
                 </a-button>
               </a-tooltip>
-              <a-button
+              <a-button aria-label="新增"
                 type="link"
                 size="small"
                 title="新增分类"
@@ -231,7 +231,7 @@
               >
                 <PlusOutlined />
               </a-button>
-              <a-button
+              <a-button aria-label="收起菜单"
                 class="header-collapse-btn"
                 type="link"
                 size="small"
@@ -323,7 +323,7 @@
           v-else
           class="category-collapse-bar"
         >
-          <a-button
+          <a-button aria-label="展开菜单"
             type="text"
             class="collapse-toggle-btn"
             title="展开"
@@ -1482,7 +1482,7 @@ onUnmounted(() => {
   display: flex;
   height: 100%;
   overflow: hidden;
-  background: var(--surface-sunken, #f5f7fb);
+  background: var(--surface-sunken);
 }
 
 /* ── 右侧主内容区 ── */
@@ -1492,7 +1492,7 @@ onUnmounted(() => {
   flex-direction: column;
   min-width: 0;
   overflow: hidden;
-  background: var(--surface, #fff);
+  background: var(--surface);
 }
 
 /* ── Tab标签栏 ── */
@@ -1529,8 +1529,8 @@ onUnmounted(() => {
   background: rgba(255, 255, 255, 0.08);
 }
 .tab-item.active {
-  color: var(--text-1, #0f172a);
-  background: var(--surface, #fff);
+  color: var(--text-1);
+  background: var(--surface);
   font-weight: 500;
   border-color: #fff;
   padding-bottom: 8px;
@@ -1545,8 +1545,8 @@ onUnmounted(() => {
   align-items: center;
   padding: 8px 16px;
   height: 40px;
-  background: var(--surface, #fff);
-  border-bottom: 1px solid var(--border-subtle, #eef2f7);
+  background: var(--surface);
+  border-bottom: 1px solid var(--border-subtle);
   flex-shrink: 0;
 }
 .toolbar-left,
@@ -1558,19 +1558,19 @@ onUnmounted(() => {
 
 /* ── 橙色新增按钮 ── */
 .btn-add {
-  background: #ff6b35 !important;
+  background: var(--accent-orange) !important;
   border-color: #ff6b35 !important;
 }
 .btn-add:hover {
-  background: #e55a2b !important;
+  background: var(--accent-orange-600) !important;
   border-color: #e55a2b !important;
 }
 
 /* ─ 搜索栏 ── */
 .search-section {
   padding: 10px 16px;
-  background: var(--surface, #fff);
-  border-bottom: 1px solid var(--border-subtle, #eef2f7);
+  background: var(--surface);
+  border-bottom: 1px solid var(--border-subtle);
   flex-shrink: 0;
 }
 .search-row {
@@ -1589,7 +1589,7 @@ onUnmounted(() => {
 }
 .search-label {
   font-size: 13px;
-  color: var(--text-2, #475569);
+  color: var(--text-2);
   white-space: nowrap;
 }
 .btn-search {
@@ -1611,15 +1611,15 @@ onUnmounted(() => {
   flex: 1;
   min-height: 0;
   overflow: hidden;
-  background: var(--surface, #fff);
+  background: var(--surface);
 }
 
 /* ── 左侧分类面板 ── */
 .category-panel {
   width: 220px;
   min-width: 180px;
-  background: var(--surface, #fff);
-  border-right: 1px solid var(--border-subtle, #eef2f7);
+  background: var(--surface);
+  border-right: 1px solid var(--border-subtle);
   display: flex;
   flex-direction: column;
   overflow: hidden;
@@ -1630,9 +1630,9 @@ onUnmounted(() => {
   flex-direction: column;
   gap: 2px;
   padding: 6px 8px 4px;
-  border-bottom: 1px solid var(--border-subtle, #eef2f7);
+  border-bottom: 1px solid var(--border-subtle);
   flex-shrink: 0;
-  background: var(--surface-sunken, #f5f7fb);
+  background: var(--surface-sunken);
 }
 .category-header-top {
   display: flex;
@@ -1652,7 +1652,7 @@ onUnmounted(() => {
   top: -1px;
   bottom: -1px;
   right: 13px;
-  border-left: 1px solid var(--border-subtle, #eef2f7);
+  border-left: 1px solid var(--border-subtle);
 }
 /* 根节点整行浅色底 + 加粗：与一级、二级拉开第一层区分 */
 :deep(.ant-tree-treenode:first-child) > .ant-tree-node-content-wrapper {
@@ -1684,7 +1684,7 @@ onUnmounted(() => {
   left: 0;
   right: 0;
   height: 2px;
-  background: var(--brand-500, #2f6bff);
+  background: var(--brand-500);
   border-radius: 2px;
   pointer-events: none;
   z-index: 2;
@@ -1697,8 +1697,8 @@ onUnmounted(() => {
 }
 /* 下级：整行浅蓝底 + 品牌色描边 */
 :deep(.ant-tree-treenode.drag-over) > .ant-tree-node-content-wrapper {
-  background: var(--brand-50, #eef3ff);
-  box-shadow: inset 0 0 0 1px var(--brand-500, #2f6bff);
+  background: var(--brand-50);
+  box-shadow: inset 0 0 0 1px var(--brand-500);
   border-radius: 3px;
 }
 /* 逻辑根（第一行）上方没有合法放置位置：隐藏上插入线，改为「放入下一级」高亮 */
@@ -1706,8 +1706,8 @@ onUnmounted(() => {
   display: none;
 }
 :deep(.ant-tree-treenode:first-child.drag-over-gap-top) > .ant-tree-node-content-wrapper {
-  background: var(--brand-50, #eef3ff);
-  box-shadow: inset 0 0 0 1px var(--brand-500, #2f6bff);
+  background: var(--brand-50);
+  box-shadow: inset 0 0 0 1px var(--brand-500);
   border-radius: 3px;
 }
 /* 顶部提示条：直接写出当前模式，不靠用户看细微位置 */
@@ -1721,13 +1721,13 @@ onUnmounted(() => {
   line-height: 18px;
   color: #fff;
   text-align: center;
-  background: var(--brand-500, #2f6bff);
+  background: var(--brand-500);
   border-radius: 4px;
 }
 .tree-node-lv0 {
   font-weight: 600;
   font-size: 14px;
-  color: var(--text-1, #0f172a);
+  color: var(--text-1);
   background: #fff8e6;
   border-radius: 4px;
   padding: 0 4px;
@@ -1736,7 +1736,7 @@ onUnmounted(() => {
 .tree-node-lv1 {
   font-weight: 600;
   font-size: 14px;
-  color: var(--text-1, #0f172a);
+  color: var(--text-1);
 }
 /* 二级及更深：常规字重、略小、次要色 */
 .tree-node-lv2,
@@ -1745,7 +1745,7 @@ onUnmounted(() => {
 .tree-node-lv5 {
   font-weight: 400;
   font-size: 13px;
-  color: var(--text-2, #475569);
+  color: var(--text-2);
 }
 .category-header-actions {
   display: flex;
@@ -1765,7 +1765,7 @@ onUnmounted(() => {
   min-width: 0;
   font-weight: 600;
   font-size: 14px;
-  color: var(--text-1, #0f172a);
+  color: var(--text-1);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -1793,25 +1793,25 @@ onUnmounted(() => {
 }
 .category-empty-text {
   font-size: 13px;
-  color: var(--text-3, #64748b);
+  color: var(--text-3);
   margin: 0 0 8px 0;
 }
 .category-breadcrumb {
   padding: 8px 12px;
-  border-top: 1px solid var(--border-subtle, #eef2f7);
-  background: var(--surface-sunken, #f5f7fb);
+  border-top: 1px solid var(--border-subtle);
+  background: var(--surface-sunken);
   flex-shrink: 0;
   font-size: 12px;
-  color: #888;
+  color: var(--text-3);
 }
 .breadcrumb-text { color: #888; }
-.breadcrumb-path { color: var(--brand-500, #2f6bff); }
+.breadcrumb-path { color: var(--brand-500); }
 
 /* ── 分类折叠 ── */
 .category-collapse-bar {
   width: 28px;
-  background: var(--surface, #fff);
-  border-right: 1px solid var(--border-subtle, #eef2f7);
+  background: var(--surface);
+  border-right: 1px solid var(--border-subtle);
   display: flex;
   align-items: flex-start;
   justify-content: center;
@@ -1821,15 +1821,15 @@ onUnmounted(() => {
 .collapse-toggle-btn {
   padding: 2px 4px;
   font-size: 14px;
-  color: var(--text-3, #64748b);
+  color: var(--text-3);
 }
-.collapse-toggle-btn:hover { color: var(--brand-500, #2f6bff); }
+.collapse-toggle-btn:hover { color: var(--brand-500); }
 
 /* ── 右侧表格面板 ── */
 .table-panel {
   flex: 1;
   min-width: 0;
-  background: var(--surface, #fff);
+  background: var(--surface);
   display: flex;
   flex-direction: column;
   overflow: hidden;
@@ -1844,7 +1844,7 @@ onUnmounted(() => {
 
 /* ── 链接样式 ─ */
 .cell-link {
-  color: var(--brand-500, #2f6bff);
+  color: var(--brand-500);
   cursor: pointer;
 }
 .cell-link:hover {
@@ -1853,12 +1853,12 @@ onUnmounted(() => {
 
 /* ── 表格样式覆盖 ── */
 :deep(.ss-grid th) {
-  background: var(--surface-sunken, #f5f7fb) !important;
+  background: var(--surface-sunken) !important;
   font-weight: 600 !important;
-  color: var(--text-1, #0f172a) !important;
+  color: var(--text-1) !important;
 }
 :deep(.ss-row:hover td) {
-  background: var(--brand-50, #eef3ff) !important;
+  background: var(--brand-50) !important;
 }
 
 /* ── 分类树选中高亮 ── */

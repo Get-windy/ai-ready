@@ -234,7 +234,7 @@
           <template #action="{ record }">
             <a-space :size="4">
               <a-tooltip title="查看详情">
-                <a-button
+                <a-button aria-label="查看"
                   type="link"
                   size="small"
                   @click="viewDetail(record)"
@@ -248,7 +248,7 @@
                 v-if="record.status === 'draft'"
                 title="编辑"
               >
-                <a-button
+                <a-button aria-label="编辑"
                   v-permission="'fixed-asset:purchase:update'"
                   type="link"
                   size="small"
@@ -270,7 +270,7 @@
                 tooltip="打印"
               />
               <a-dropdown trigger="click">
-                <a-button
+                <a-button aria-label="更多"
                   type="link"
                   size="small"
                   class="action-more-btn"
@@ -1183,7 +1183,7 @@ function handleError(err: any) { console.warn('[ErrorBoundary]', err) }
 .purchase-page-header-title {
   font-size: 18px;
   font-weight: 600;
-  color: var(--text-1, #0f172a);
+  color: var(--text-1);
   margin: 0;
 }
 .purchase-page-header-right {
@@ -1193,17 +1193,17 @@ function handleError(err: any) { console.warn('[ErrorBoundary]', err) }
 }
 .update-time {
   font-size: 12px;
-  color: var(--text-3, #64748b);
+  color: var(--text-3);
 }
 .auto-refresh-badge {
   display: inline-flex;
   align-items: center;
   gap: 4px;
   font-size: 12px;
-  color: var(--text-3, #64748b);
+  color: var(--text-3);
   padding: 2px 8px;
   border-radius: 4px;
-  background: var(--surface-sunken, #f5f7fb);
+  background: var(--surface-sunken);
   user-select: none;
 }
 
@@ -1225,7 +1225,7 @@ function handleError(err: any) { console.warn('[ErrorBoundary]', err) }
   display: flex;
   gap: 16px;
   padding: 16px;
-  background: var(--surface, #fff);
+  background: var(--surface);
   border-radius: 8px;
   margin-bottom: 12px;
 }
@@ -1248,12 +1248,12 @@ function handleError(err: any) { console.warn('[ErrorBoundary]', err) }
 .stat-card-value {
   font-size: 20px;
   font-weight: 600;
-  color: var(--text-1, #0f172a);
+  color: var(--text-1);
 }
 
 .stat-card-label {
   font-size: 12px;
-  color: var(--text-2, #475569);
+  color: var(--text-2);
   margin-top: 4px;
 }
 
@@ -1276,7 +1276,7 @@ function handleError(err: any) { console.warn('[ErrorBoundary]', err) }
 }
 
 .table-empty-text {
-  color: var(--text-3, #64748b);
+  color: var(--text-3);
   margin-top: 12px;
 }
 
@@ -1285,7 +1285,7 @@ function handleError(err: any) { console.warn('[ErrorBoundary]', err) }
 }
 
 .table-empty-icon-error {
-  color: var(--warning-500, #f59e0b);
+  color: var(--warning-500);
 }
 
 .purchase-no {
@@ -1296,7 +1296,7 @@ function handleError(err: any) { console.warn('[ErrorBoundary]', err) }
 .amount-cell {
   font-family: 'SFMono-Regular', Consolas, 'Liberation Mono', Menlo, monospace;
   font-variant-numeric: tabular-nums;
-  color: var(--danger-500, #e5484d);
+  color: var(--danger-500);
   font-weight: 500;
 }
 
@@ -1306,7 +1306,7 @@ function handleError(err: any) { console.warn('[ErrorBoundary]', err) }
 
 .list-update-timestamp {
   font-size: 12px;
-  color: var(--color-text-tertiary, #bbb);
+  color: var(--color-text-tertiary);
   white-space: nowrap;
   cursor: help;
   margin-left: 8px;
@@ -1347,7 +1347,7 @@ function handleError(err: any) { console.warn('[ErrorBoundary]', err) }
   align-items: center;
   gap: 4px;
   font-size: 12px;
-  color: var(--text-3, #64748b);
+  color: var(--text-3);
   user-select: none;
 }
 .shortcut-hint {
@@ -1356,7 +1356,7 @@ function handleError(err: any) { console.warn('[ErrorBoundary]', err) }
   gap: 2px;
   padding: 1px 4px;
   border-radius: 3px;
-  background: var(--surface-sunken, #f5f7fb);
+  background: var(--surface-sunken);
 }
 .shortcut-hint kbd {
   display: inline-flex;
@@ -1367,9 +1367,9 @@ function handleError(err: any) { console.warn('[ErrorBoundary]', err) }
   padding: 0 3px;
   font-family: 'SFMono-Regular', Consolas, 'Liberation Mono', Menlo, monospace;
   font-size: 11px;
-  color: #606266;
-  background: var(--surface, #fff);
-  border: 1px solid #d0d5dd;
+  color: var(--text-2);
+  background: var(--surface);
+  border: 1px solid var(--border-default);
   border-radius: 3px;
   box-shadow: 0 1px 0 #d0d5dd;
   line-height: 18px;
@@ -1393,7 +1393,7 @@ function handleError(err: any) { console.warn('[ErrorBoundary]', err) }
 
 /* ── vxe-table 表头边框 ──────────────────────── */
 :deep(.vxe-table--header-border) {
-  border-bottom: 2px solid var(--border-subtle, #eef2f7) !important;
+  border-bottom: 2px solid var(--border-subtle) !important;
 }
 
 /* ── 空状态容器 ──────────────────────── */

@@ -44,11 +44,11 @@ const statusParam: Record<string, string | undefined> = {
 }
 
 const statusMap: Record<string, { label: string; color: string }> = {
-  pending: { label: '待付款', color: '#ff976a' },
-  paid: { label: '待发货', color: '#1988fa' },
-  shipped: { label: '待收货', color: '#07c160' },
-  completed: { label: '已完成', color: '#969799' },
-  cancelled: { label: '已取消', color: '#969799' }
+  pending: { label: '待付款', color: 'var(--warning-500)' },
+  paid: { label: '待发货', color: 'var(--brand-500)' },
+  shipped: { label: '待收货', color: 'var(--success-500)' },
+  completed: { label: '已完成', color: 'var(--text-3)' },
+  cancelled: { label: '已取消', color: 'var(--text-3)' }
 }
 
 /** 后端订单状态（PENDING_PAYMENT/PAID/...）→ 展示键 */
@@ -274,7 +274,8 @@ const handleConfirmReceive = async (order: NormalizedOrder) => {
 <style lang="scss" scoped>
 .order-list-page {
   min-height: 100vh;
-  background: var(--surface-sunken, #f5f7fb);
+  min-height: 100dvh;
+  background: var(--surface-sunken);
 }
 
 .empty-container {
@@ -296,7 +297,7 @@ const handleConfirmReceive = async (order: NormalizedOrder) => {
 
     .order-no {
       font-size: 14px;
-      color: var(--text-1, #0f172a);
+      color: var(--text-1);
     }
   }
 
@@ -306,10 +307,10 @@ const handleConfirmReceive = async (order: NormalizedOrder) => {
     gap: 12px;
     margin-top: 8px;
     font-size: 13px;
-    color: var(--text-3, #64748b);
+    color: var(--text-3);
 
     .order-total {
-      color: var(--text-1, #0f172a);
+      color: var(--text-1);
       font-weight: 600;
     }
   }

@@ -94,7 +94,7 @@
             </template>
             <template #actionCell="{ index }">
               <a-space :size="2">
-                <a-button
+                <a-button aria-label="新增"
                   type="link"
                   size="small"
                   class="action-add-btn"
@@ -103,7 +103,7 @@
                 >
                   <PlusCircleOutlined />
                 </a-button>
-                <a-button
+                <a-button aria-label="移除"
                   type="link"
                   size="small"
                   class="action-del-btn"
@@ -164,7 +164,7 @@
               :pagination="false"
               size="small"
               row-key="key"
-            >
+             :scroll="{ x: 'max-content' }">
               <template #bodyCell="{ column, record }">
                 <template v-if="column.key === 'visible'">
                   <a-checkbox
@@ -806,13 +806,13 @@ onMounted(() => {
 }
 .breadcrumb-text {
   font-size: 12px;
-  color: var(--text-3, #64748b);
+  color: var(--text-3);
 }
 .page-title {
   margin: 0;
   font-size: 18px;
   font-weight: 600;
-  color: var(--text-1, #0f172a);
+  color: var(--text-1);
 }
 .form-page-header__right {
   display: flex;
@@ -820,12 +820,12 @@ onMounted(() => {
   gap: 8px;
   flex-shrink: 0;
 }
-.action-add-btn { color: var(--brand-500, #2f6bff); padding: 0; font-size: 14px; }
-.action-del-btn { color: var(--danger-500, #e5484d); padding: 0; font-size: 14px; }
+.action-add-btn { color: var(--brand-500); padding: 0; font-size: 14px; }
+.action-del-btn { color: var(--danger-500); padding: 0; font-size: 14px; }
 .remark-section { padding: 4px 0; }
 .remark-row { display: flex; align-items: center; gap: 8px; margin-bottom: 4px; }
-.remark-label { font-size: 12px; color: var(--text-2, #475569); white-space: nowrap; min-width: 60px; }
+.remark-label { font-size: 12px; color: var(--text-2); white-space: nowrap; min-width: 60px; }
 .remark-input { flex: 1; }
-.doc-info-row { display: flex; align-items: center; gap: 16px; padding: 6px 0; font-size: 12px; color: var(--text-3, #64748b); border-top: 1px solid var(--border-subtle, #eef2f7); flex-wrap: wrap; }
-.config-hint { font-size: 12px; color: var(--text-3, #64748b); margin: 0 0 8px; }
+.doc-info-row { display: flex; align-items: center; gap: 16px; padding: 6px 0; font-size: 12px; color: var(--text-3); border-top: 1px solid var(--border-subtle); flex-wrap: wrap; }
+.config-hint { font-size: 12px; color: var(--text-3); margin: 0 0 8px; }
 </style>

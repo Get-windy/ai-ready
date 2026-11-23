@@ -70,7 +70,7 @@
             >
               <ExportOutlined /> 导出参数
             </a-button>
-            <a-button
+            <a-button aria-label="设置"
               size="small"
               title="页面配置"
               @click="showPageConfig = true"
@@ -372,7 +372,7 @@
           row-key="id"
           size="small"
           bordered
-        >
+         :scroll="{ x: 'max-content' }">
           <template #bodyCell="{ column, record }">
             <template v-if="column.dataIndex === 'changeType'">
               <a-tag>{{ CHANGE_TYPE_MAP[record.changeType] || record.changeType }}</a-tag>
@@ -474,7 +474,7 @@
           row-key="configKey"
           size="small"
           bordered
-        >
+         :scroll="{ x: 'max-content' }">
           <template #bodyCell="{ column, record }">
             <template v-if="column.dataIndex === 'action'">
               <a-tag :color="IMPORT_ACTION_COLOR[record.action]">
@@ -1042,26 +1042,26 @@ onMounted(() => {
 </script>
 
 <style scoped>
-.search-area { padding: 8px 16px; background: var(--surface, #fff); border-bottom: 1px solid var(--border-subtle, #eef2f7); flex-shrink: 0; }
+.search-area { padding: 8px 16px; background: var(--surface); border-bottom: 1px solid var(--border-subtle); flex-shrink: 0; }
 .search-row { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
 .search-item { display: flex; align-items: center; gap: 6px; }
-.search-label { font-size: 13px; color: var(--text-2, #475569); white-space: nowrap; }
+.search-label { font-size: 13px; color: var(--text-2); white-space: nowrap; }
 .dirty-tip { font-size: 12px; color: #d46b08; }
 
 .table-area { flex: 1; min-height: 0; overflow: hidden; display: flex; flex-direction: column; }
 .value-cell { display: flex; align-items: center; gap: 6px; }
-.unit-text { font-size: 12px; color: var(--text-3, #64748b); white-space: nowrap; }
-.range-text { font-size: 12px; color: var(--text-2, #475569); }
-.desc-text { font-size: 12px; color: var(--text-3, #64748b); display: inline-block; max-width: 300px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.unit-text { font-size: 12px; color: var(--text-3); white-space: nowrap; }
+.range-text { font-size: 12px; color: var(--text-2); }
+.desc-text { font-size: 12px; color: var(--text-3); display: inline-block; max-width: 300px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .tag-gap { margin-left: 4px; }
 
 .import-tip { margin-bottom: 10px; }
 .import-toolbar { display: flex; align-items: center; gap: 12px; margin-bottom: 10px; flex-wrap: wrap; }
-.import-file { font-size: 12px; color: var(--text-2, #475569); }
+.import-file { font-size: 12px; color: var(--text-2); }
 .import-text { margin-bottom: 10px; font-family: Consolas, Monaco, monospace; font-size: 12px; }
-.import-summary { margin: 10px 0; font-size: 13px; color: var(--text-1, #0f172a); }
+.import-summary { margin: 10px 0; font-size: 13px; color: var(--text-1); }
 .import-fail { font-size: 12px; }
-.import-reason { margin-left: 6px; font-size: 12px; color: var(--text-3, #64748b); }
+.import-reason { margin-left: 6px; font-size: 12px; color: var(--text-3); }
 
 .btn-add { background: #ff6b35 !important; border-color: #ff6b35 !important; }
 .btn-add:hover { background: #e55a2b !important; border-color: #e55a2b !important; }

@@ -125,6 +125,13 @@ const routes: RouteRecordRaw[] = [
     meta: { title: '登录', showTabBar: false, requiresAuth: false }
   },
   {
+    // 登录页的「用户协议 / 隐私政策」链接指向这里（type=agreement|privacy）
+    path: '/legal',
+    name: 'Legal',
+    component: () => import('@/views/legal/index.vue'),
+    meta: { title: '协议与政策', showTabBar: false, requiresAuth: false }
+  },
+  {
     path: '/register',
     name: 'Register',
     component: () => import('@/views/login/register.vue'),
@@ -147,7 +154,11 @@ const routes: RouteRecordRaw[] = [
 
 const router = createRouter({
   history: createWebHistory(),
-  routes
+  routes,
+  // 切换页面回到顶部；浏览器前进/后退时恢复原滚动位置
+  scrollBehavior(_to, _from, savedPosition) {
+    return savedPosition || { top: 0 }
+  }
 })
 
 // 路由守卫：需要登录的页面跳转到登录页

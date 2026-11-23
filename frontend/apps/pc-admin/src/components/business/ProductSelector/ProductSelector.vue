@@ -87,7 +87,7 @@
         </div>
 
         <!-- 产品列表 -->
-        <a-table
+        <a-table :scroll="{ x: 'max-content' }"
           :data-source="productList"
           :columns="productColumns"
           :pagination="{ pageSize: 8, showSizeChanger: false }"
@@ -123,7 +123,7 @@
               清空
             </a-button>
           </div>
-          <a-table
+          <a-table :scroll="{ x: 'max-content' }"
             :data-source="selectedProducts"
             :columns="selectedColumns"
             :pagination="false"
@@ -337,26 +337,26 @@ defineExpose({
 
 .product-code {
   font-size: 12px;
-  color: var(--color-text-tertiary, #999);
+  color: var(--color-text-tertiary);
 }
 
 .product-option-meta {
   display: flex;
   gap: 12px;
   font-size: 12px;
-  color: var(--color-text-tertiary, #999);
+  color: var(--color-text-tertiary);
 }
 
 .product-spec {
-  color: var(--color-text-secondary, #666);
+  color: var(--color-text-secondary);
 }
 
 .product-stock {
-  color: var(--color-text-tertiary, #999);
+  color: var(--color-text-tertiary);
 }
 
 .product-price {
-  color: var(--color-primary, var(--brand-500, #2f6bff));
+  color: var(--color-primary, var(--brand-500));
   font-weight: 500;
 }
 
@@ -374,7 +374,7 @@ defineExpose({
 
 .selected-products {
   margin-top: 12px;
-  border: 1px solid var(--color-border-secondary, var(--border-subtle, #eef2f7));
+  border: 1px solid var(--color-border-secondary, var(--border-subtle));
   border-radius: 6px;
   padding: 8px;
 }
@@ -394,11 +394,11 @@ defineExpose({
   gap: 8px;
   margin-top: 12px;
   padding-top: 12px;
-  border-top: 1px solid var(--color-border-secondary, var(--border-subtle, #eef2f7));
+  border-top: 1px solid var(--color-border-secondary, var(--border-subtle));
 }
 
 .stock-warning {
-  color: var(--color-danger, var(--danger-500, #e5484d));
+  color: var(--color-danger, var(--danger-500));
   font-weight: 500;
 }
 </style>

@@ -2,6 +2,7 @@
 import { ref, computed, onMounted, watch } from 'vue'
 import { useRouter, useRoute } from 'vue-router'
 import message from '@/utils/message'
+import AppIcon from '@/components/common/AppIcon.vue'
 
 const router = useRouter()
 const route = useRoute()
@@ -80,15 +81,16 @@ const paperSizes = {
   Custom: { width: 100, height: 100 }
 }
 
+// 图标改为本地 SVG（AppIcon），emoji 在 Windows 不同字体下渲染不一致且无法跟随主题色
 const elementTypes = [
-  { type: 'text', label: '文本', icon: '📝' },
-  { type: 'variable', label: '变量', icon: '🔗' },
-  { type: 'table', label: '表格', icon: '📊' },
-  { type: 'image', label: '图片', icon: '🖼️' },
-  { type: 'line', label: '线条', icon: '➖' },
-  { type: 'barcode', label: '条码', icon: '📱' },
-  { type: 'qrcode', label: '二维码', icon: '🔲' }
-]
+  { type: 'text', label: '文本', icon: 'text' },
+  { type: 'variable', label: '变量', icon: 'variable' },
+  { type: 'table', label: '表格', icon: 'table' },
+  { type: 'image', label: '图片', icon: 'image' },
+  { type: 'line', label: '线条', icon: 'minus' },
+  { type: 'barcode', label: '条码', icon: 'barcode' },
+  { type: 'qrcode', label: '二维码', icon: 'qrcode' }
+] as const
 
 const defaultVariables: VariableDefinition[] = [
   { key: 'order_no', label: '订单编号', type: 'text', source: 'order.orderNo' },
@@ -159,10 +161,10 @@ const addElement = (type: string) => {
     fontWeight: 'normal',
     textAlign: 'left',
     color: '#333333',
-    borderColor: '#cccccc',
+    borderColor: 'var(--border-strong)',
     borderWidth: 1
   }
-  
+
   if (type === 'table') {
     newElement.tableColumns = [
       { key: 'product_name', label: '商品名称', width: 60 },
@@ -171,7 +173,7 @@ const addElement = (type: string) => {
       { key: 'amount', label: '金额', width: 40 }
     ]
   }
-  
+
   template.value.elements.push(newElement)
   selectedElement.value = newElement
 }
@@ -191,7 +193,7 @@ const addVariableElement = (variable: VariableDefinition) => {
     textAlign: 'left',
     color: '#333333'
   }
-  
+
   template.value.elements.push(newElement)
   selectedElement.value = newElement
   showVariablePanel.value = false
@@ -208,7 +210,7 @@ const handleElementMouseDown = (element: TemplateElement, event: MouseEvent) => 
   event.stopPropagation()
   selectedElement.value = element
   isDragging.value = true
-  
+
   const rect = canvasRef.value?.getBoundingClientRect()
   if (rect) {
     dragOffset.value = {
@@ -220,12 +222,12 @@ const handleElementMouseDown = (element: TemplateElement, event: MouseEvent) => 
 
 const handleMouseMove = (event: MouseEvent) => {
   if (!isDragging.value || !selectedElement.value) return
-  
+
   const rect = canvasRef.value?.getBoundingClientRect()
   if (rect) {
     const newX = (event.clientX - rect.left - dragOffset.value.x) / scale.value
     const newY = (event.clientY - rect.top - dragOffset.value.y) / scale.value
-    
+
     selectedElement.value.x = Math.max(0, Math.min(template.value.width - selectedElement.value.width, newX))
     selectedElement.value.y = Math.max(0, Math.min(template.value.height - selectedElement.value.height, newY))
   }
@@ -251,8 +253,13 @@ const updatePaperSize = () => {
 }
 
 const toggleOrientation = () => {
+  // 先取出当前宽高再交换：直接写 [a,b] = [b,a] 会被 TS 推断成 number[]，
+  // 赋值给 string 类型的模板字段报 TS2542，这里显式标注 number[] 解构。
+  const nextWidth: number = template.value.height
+  const nextHeight: number = template.value.width
   template.value.orientation = template.value.orientation === 'portrait' ? 'landscape' : 'portrait'
-  [template.value.width, template.value.height] = [template.value.height, template.value.width]
+  template.value.width = nextWidth
+  template.value.height = nextHeight
 }
 
 const previewTemplate = () => {
@@ -280,7 +287,7 @@ const getElementStyle = (element: TemplateElement) => {
     cursor: 'move',
     userSelect: 'none'
   }
-  
+
   if (element.type === 'text' || element.type === 'variable') {
     style.fontSize = `${element.fontSize}pt`
     style.fontWeight = element.fontWeight
@@ -289,28 +296,28 @@ const getElementStyle = (element: TemplateElement) => {
     style.lineHeight = `${element.height}mm`
     style.overflow = 'hidden'
   }
-  
+
   if (element.type === 'table') {
     style.border = `${element.borderWidth}px solid ${element.borderColor}`
     style.fontSize = `${element.fontSize}pt`
   }
-  
+
   if (element.type === 'line') {
     style.backgroundColor = element.borderColor || '#333333'
   }
-  
+
   if (element.type === 'barcode' || element.type === 'qrcode') {
     style.border = `${element.borderWidth}px solid ${element.borderColor}`
     style.display = 'flex'
     style.alignItems = 'center'
     style.justifyContent = 'center'
   }
-  
+
   if (selectedElement.value?.id === element.id) {
-    style.outline = '2px solid #1988fa'
+    style.outline = '2px solid var(--brand-500)'
     style.outlineOffset = '1px'
   }
-  
+
   return style
 }
 
@@ -323,8 +330,8 @@ const goBack = () => {
   <div class="template-editor">
     <div class="editor-header">
       <div class="header-left">
-        <button class="back-btn" @click="goBack">← 返回</button>
-        <input 
+        <button type="button" class="back-btn" @click="goBack">← 返回</button>
+        <input
           v-model="template.name"
           type="text"
           class="template-name-input"
@@ -338,14 +345,14 @@ const goBack = () => {
           <option value="report">报表模板</option>
         </select>
       </div>
-      
+
       <div class="header-right">
-        <button class="preview-btn" @click="previewTemplate">预览</button>
-        <button class="export-btn" @click="exportTemplate">导出</button>
-        <button class="save-btn" @click="saveTemplate">保存</button>
+        <button type="button" class="preview-btn" @click="previewTemplate">预览</button>
+        <button type="button" class="export-btn" @click="exportTemplate">导出</button>
+        <button type="button" class="save-btn" @click="saveTemplate">保存</button>
       </div>
     </div>
-    
+
     <div class="editor-body">
       <div class="left-panel">
         <div class="panel-section">
@@ -362,13 +369,13 @@ const goBack = () => {
             </div>
             <div class="setting-row">
               <label>方向</label>
-              <button class="orientation-btn" @click="toggleOrientation">
+              <button type="button" class="orientation-btn" @click="toggleOrientation">
                 {{ template.orientation === 'portrait' ? '纵向 ↕' : '横向 ↔' }}
               </button>
             </div>
             <div class="setting-row">
               <label>宽度(mm)</label>
-              <input 
+              <input
                 v-model.number="template.width"
                 type="number"
                 min="50"
@@ -378,7 +385,7 @@ const goBack = () => {
             </div>
             <div class="setting-row">
               <label>高度(mm)</label>
-              <input 
+              <input
                 v-model.number="template.height"
                 type="number"
                 min="50"
@@ -388,7 +395,7 @@ const goBack = () => {
             </div>
             <div class="setting-row">
               <label>缩放</label>
-              <input 
+              <input
                 v-model.number="scale"
                 type="range"
                 min="0.5"
@@ -399,29 +406,31 @@ const goBack = () => {
             </div>
           </div>
         </div>
-        
+
         <div class="panel-section">
           <div class="section-title">添加元素</div>
           <div class="element-buttons">
-            <button 
+            <button
               v-for="et in elementTypes"
               :key="et.type"
+              type="button"
               class="element-btn"
+              :aria-label="`添加${et.label}元素`"
               @click="addElement(et.type)"
             >
-              <span class="icon">{{ et.icon }}</span>
+              <AppIcon class="icon" :name="et.icon" :size="20" />
               <span class="label">{{ et.label }}</span>
             </button>
           </div>
         </div>
-        
+
         <div class="panel-section">
           <div class="section-title">
             <span>变量列表</span>
-            <button class="add-var-btn" @click="showVariablePanel = true">+</button>
+            <button type="button" class="add-var-btn" aria-label="新增模板变量" @click="showVariablePanel = true">+</button>
           </div>
           <div class="variable-list">
-            <div 
+            <div
               v-for="varItem in template.variables"
               :key="varItem.key"
               class="variable-item"
@@ -433,9 +442,9 @@ const goBack = () => {
           </div>
         </div>
       </div>
-      
+
       <div class="canvas-container">
-        <div 
+        <div
           ref="canvasRef"
           class="template-canvas"
           :style="canvasStyle"
@@ -444,7 +453,7 @@ const goBack = () => {
           @mouseup="handleMouseUp"
           @mouseleave="handleMouseUp"
         >
-          <div 
+          <div
             v-for="element in template.elements"
             :key="element.id"
             class="template-element"
@@ -454,16 +463,16 @@ const goBack = () => {
             <template v-if="element.type === 'text'">
               <span>{{ element.content }}</span>
             </template>
-            
+
             <template v-if="element.type === 'variable'">
               <span class="variable-text">{{ element.content }}</span>
             </template>
-            
+
             <template v-if="element.type === 'table'">
               <table class="element-table">
                 <thead>
                   <tr>
-                    <th 
+                    <th
                       v-for="col in element.tableColumns"
                       :key="col.key"
                       :style="{ width: col.width + 'mm' }"
@@ -480,22 +489,23 @@ const goBack = () => {
                 </tbody>
               </table>
             </template>
-            
+
             <template v-if="element.type === 'barcode'">
               <div class="barcode-placeholder">条码区域</div>
             </template>
-            
+
             <template v-if="element.type === 'qrcode'">
               <div class="qrcode-placeholder">二维码</div>
             </template>
-            
+
             <template v-if="element.type === 'image'">
               <div class="image-placeholder">图片区域</div>
             </template>
-            
-            <button 
+
+            <button type="button"
               v-if="selectedElement?.id === element.id"
               class="delete-element-btn"
+              aria-label="删除该元素"
               @click.stop="deleteElement(element)"
             >
               ×
@@ -503,7 +513,7 @@ const goBack = () => {
           </div>
         </div>
       </div>
-      
+
       <div class="right-panel" v-if="selectedElement">
         <div class="panel-section">
           <div class="section-title">元素属性</div>
@@ -524,7 +534,7 @@ const goBack = () => {
               <label>高度(mm)</label>
               <input v-model.number="selectedElement.height" type="number" min="5" />
             </div>
-            
+
             <template v-if="selectedElement.type === 'text' || selectedElement.type === 'variable'">
               <div class="setting-row">
                 <label>内容</label>
@@ -554,7 +564,7 @@ const goBack = () => {
                 <input v-model="selectedElement.color" type="color" />
               </div>
             </template>
-            
+
             <template v-if="selectedElement.type === 'table'">
               <div class="setting-row">
                 <label>边框颜色</label>
@@ -566,16 +576,16 @@ const goBack = () => {
               </div>
               <div class="table-columns-editor">
                 <div class="columns-title">表格列</div>
-                <div 
+                <div
                   v-for="(col, index) in selectedElement.tableColumns"
                   :key="index"
                   class="column-row"
                 >
                   <input v-model="col.label" placeholder="列名" />
                   <input v-model.number="col.width" type="number" placeholder="宽度" />
-                  <button @click="selectedElement.tableColumns?.splice(index, 1)">×</button>
+                  <button type="button" aria-label="删除该表格列" @click="selectedElement.tableColumns?.splice(index, 1)">×</button>
                 </div>
-                <button 
+                <button type="button"
                   class="add-column-btn"
                   @click="selectedElement.tableColumns?.push({ key: 'new', label: '新列', width: 30 })"
                 >
@@ -583,7 +593,7 @@ const goBack = () => {
                 </button>
               </div>
             </template>
-            
+
             <template v-if="selectedElement.type === 'line'">
               <div class="setting-row">
                 <label>线条颜色</label>
@@ -598,21 +608,21 @@ const goBack = () => {
         </div>
       </div>
     </div>
-    
+
     <Teleport to="body">
       <Transition name="fade">
         <div v-if="showPreview" class="preview-overlay" @click="showPreview = false">
           <div class="preview-panel" @click.stop>
             <div class="preview-header">
               <span>模板预览</span>
-              <button @click="showPreview = false">×</button>
+              <button type="button" aria-label="关闭预览" @click="showPreview = false">×</button>
             </div>
             <div class="preview-content">
-              <div 
+              <div
                 class="preview-canvas"
                 :style="{ width: template.width + 'mm', height: template.height + 'mm' }"
               >
-                <div 
+                <div
                   v-for="element in template.elements"
                   :key="element.id"
                   :style="getElementStyle(element)"
@@ -621,12 +631,12 @@ const goBack = () => {
                     {{ element.content }}
                   </template>
                   <template v-if="element.type === 'variable'">
-                    <span style="color: #1988fa;">[{{ element.variableKey }}]</span>
+                    <span style="color: var(--brand-500);">[{{ element.variableKey }}]</span>
                   </template>
                   <template v-if="element.type === 'table'">
                     <table style="width: 100%; border-collapse: collapse;">
                       <tr>
-                        <th 
+                        <th
                           v-for="col in element.tableColumns"
                           :key="col.key"
                           style="border: 1px solid #ccc; padding: 4px;"
@@ -635,10 +645,10 @@ const goBack = () => {
                         </th>
                       </tr>
                       <tr>
-                        <td 
+                        <td
                           v-for="col in element.tableColumns"
                           :key="col.key"
-                          style="border: 1px solid #ccc; padding: 4px; color: #1988fa;"
+                          style="border: 1px solid #ccc; padding: 4px; color: var(--brand-500);"
                         >
                           [{{ col.key }}]
                         </td>
@@ -658,9 +668,11 @@ const goBack = () => {
 <style lang="scss" scoped>
 .template-editor {
   height: 100vh;
+  /* 100dvh 跟随真实视口，避免缩放/系统栏遮挡 */
+  height: 100dvh;
   display: flex;
   flex-direction: column;
-  background: #f5f7fa;
+  background: var(--surface-sunken);
 }
 
 .editor-header {
@@ -668,71 +680,71 @@ const goBack = () => {
   justify-content: space-between;
   align-items: center;
   padding: 12px 20px;
-  background: #fff;
-  border-bottom: 1px solid #ebedf0;
-  
+  background: var(--surface);
+  border-bottom: 1px solid var(--border-subtle);
+
   .header-left {
     display: flex;
     align-items: center;
     gap: 12px;
-    
+
     .back-btn {
       padding: 8px 16px;
-      background: #f7f8fa;
-      border: 1px solid #dcdfe6;
+      background: var(--surface-hover);
+      border: 1px solid var(--border-default);
       border-radius: 4px;
       cursor: pointer;
-      
+
       &:hover {
-        background: #ebedf0;
+        background: var(--border-subtle);
       }
     }
-    
+
     .template-name-input {
       padding: 8px 12px;
-      border: 1px solid #dcdfe6;
+      border: 1px solid var(--border-default);
       border-radius: 4px;
       font-size: 16px;
       width: 200px;
-      
+
       &:focus {
-        border-color: #1988fa;
+        border-color: var(--brand-500);
       }
     }
-    
+
     .type-select {
       padding: 8px 12px;
-      border: 1px solid #dcdfe6;
+      border: 1px solid var(--border-default);
       border-radius: 4px;
     }
   }
-  
+
   .header-right {
     display: flex;
     gap: 8px;
-    
+
     .preview-btn, .export-btn {
       padding: 8px 16px;
-      background: #f7f8fa;
-      border: 1px solid #dcdfe6;
+      background: var(--surface-hover);
+      border: 1px solid var(--border-default);
       border-radius: 4px;
       cursor: pointer;
-      
+
       &:hover {
-        background: #ebedf0;
+        background: var(--border-subtle);
       }
     }
-    
+
     .save-btn {
       padding: 8px 16px;
-      background: #1988fa;
+      background: var(--brand-500);
       color: #fff;
       border: none;
       border-radius: 4px;
       cursor: pointer;
-      
+
       &:hover {
-        background: #0e7cd3;
+        background: var(--brand-600);
       }
     }
   }
@@ -746,32 +758,32 @@ const goBack = () => {
 
 .left-panel, .right-panel {
   width: 280px;
-  background: #fff;
-  border-right: 1px solid #ebedf0;
+  background: var(--surface);
+  border-right: 1px solid var(--border-subtle);
   overflow-y: auto;
   padding: 16px;
 }
 
 .right-panel {
   border-right: none;
-  border-left: 1px solid #ebedf0;
+  border-left: 1px solid var(--border-subtle);
 }
 
 .panel-section {
   margin-bottom: 20px;
-  
+
   .section-title {
     font-size: 14px;
     font-weight: 600;
-    color: #333;
+    color: var(--text-1);
     margin-bottom: 12px;
     display: flex;
     justify-content: space-between;
     align-items: center;
-    
+
     .add-var-btn {
       padding: 2px 8px;
-      background: #1988fa;
+      background: var(--brand-500);
       color: #fff;
       border: none;
       border-radius: 4px;
@@ -779,54 +791,54 @@ const goBack = () => {
       font-size: 12px;
     }
   }
-  
+
   .section-content {
     .setting-row {
       display: flex;
       align-items: center;
       margin-bottom: 8px;
-      
+
       label {
         width: 80px;
         font-size: 12px;
-        color: #666;
+        color: var(--text-2);
       }
-      
+
       input[type="number"], input[type="text"], select {
         flex: 1;
         padding: 6px 8px;
-        border: 1px solid #dcdfe6;
+        border: 1px solid var(--border-default);
         border-radius: 4px;
         font-size: 12px;
-        
+
         &:disabled {
-          background: #f7f8fa;
+          background: var(--surface-hover);
         }
       }
-      
+
       input[type="color"] {
         width: 40px;
         height: 24px;
-        border: 1px solid #dcdfe6;
+        border: 1px solid var(--border-default);
         border-radius: 4px;
         cursor: pointer;
       }
-      
+
       input[type="range"] {
         flex: 1;
       }
-      
+
       .orientation-btn {
         flex: 1;
         padding: 6px 8px;
-        background: #f7f8fa;
-        border: 1px solid #dcdfe6;
+        background: var(--surface-hover);
+        border: 1px solid var(--border-default);
         border-radius: 4px;
         cursor: pointer;
         font-size: 12px;
-        
+
         &:hover {
-          background: #ebedf0;
+          background: var(--border-subtle);
         }
       }
     }
@@ -837,28 +849,28 @@ const goBack = () => {
   display: grid;
   grid-template-columns: repeat(2, 1fr);
   gap: 8px;
-  
+
   .element-btn {
     display: flex;
     flex-direction: column;
     align-items: center;
     padding: 12px;
-    background: #f7f8fa;
-    border: 1px solid #dcdfe6;
+    background: var(--surface-hover);
+    border: 1px solid var(--border-default);
     border-radius: 4px;
     cursor: pointer;
-    
+
     &:hover {
-      background: #1988fa;
+      background: var(--brand-500);
       color: #fff;
-      border-color: #1988fa;
+      border-color: var(--brand-500);
     }
-    
+
     .icon {
-      font-size: 20px;
+      color: var(--brand-500);
       margin-bottom: 4px;
     }
-    
+
     .label {
       font-size: 12px;
     }
@@ -870,24 +882,24 @@ const goBack = () => {
     display: flex;
     justify-content: space-between;
     padding: 8px 12px;
-    background: #f7f8fa;
+    background: var(--surface-hover);
     border-radius: 4px;
     margin-bottom: 4px;
     cursor: pointer;
-    
+
     &:hover {
-      background: #1988fa;
+      background: var(--brand-500);
       color: #fff;
     }
-    
+
     .var-key {
       font-size: 12px;
       font-weight: 600;
     }
-    
+
     .var-label {
       font-size: 12px;
-      color: #969799;
+      color: var(--text-3);
     }
   }
 }
@@ -899,11 +911,11 @@ const goBack = () => {
   align-items: center;
   padding: 20px;
   overflow: auto;
-  background: #e8eaed;
+  background: var(--border-subtle);
 }
 
 .template-canvas {
-  background: #fff;
+  background: var(--surface);
   box-shadow: 0 2px 12px rgba(0, 0, 0, 0.1);
   position: relative;
   transform-origin: center center;
@@ -911,16 +923,16 @@ const goBack = () => {
 
 .template-element {
   &:hover {
-    outline: 1px dashed #1988fa;
+    outline: 1px dashed var(--brand-500);
   }
-  
+
   .delete-element-btn {
     position: absolute;
     top: -8px;
     right: -8px;
     width: 20px;
     height: 20px;
-    background: #f44;
+    background: var(--danger-500);
     color: #fff;
     border: none;
     border-radius: 50%;
@@ -933,23 +945,23 @@ const goBack = () => {
 }
 
 .variable-text {
-  color: #1988fa;
+  color: var(--brand-500);
   font-style: italic;
 }
 
 .element-table {
   width: 100%;
   border-collapse: collapse;
-  
+
   th, td {
     border: 1px solid #ccc;
     padding: 4px;
     font-size: 10pt;
     text-align: center;
   }
-  
+
   th {
-    background: #f7f8fa;
+    background: var(--surface-hover);
     font-weight: 600;
   }
 }
@@ -960,50 +972,50 @@ const goBack = () => {
   display: flex;
   align-items: center;
   justify-content: center;
-  color: #969799;
+  color: var(--text-3);
   font-size: 10px;
-  background: #f7f8fa;
+  background: var(--surface-hover);
 }
 
 .table-columns-editor {
   margin-top: 12px;
   padding: 12px;
-  background: #f7f8fa;
+  background: var(--surface-hover);
   border-radius: 4px;
-  
+
   .columns-title {
     font-size: 12px;
     font-weight: 600;
     margin-bottom: 8px;
   }
-  
+
   .column-row {
     display: flex;
     gap: 4px;
     margin-bottom: 4px;
-    
+
     input {
       flex: 1;
       padding: 4px 8px;
-      border: 1px solid #dcdfe6;
+      border: 1px solid var(--border-default);
       border-radius: 4px;
       font-size: 12px;
     }
-    
+
     button {
       padding: 4px 8px;
-      background: #f44;
+      background: var(--danger-500);
       color: #fff;
       border: none;
       border-radius: 4px;
       cursor: pointer;
     }
   }
-  
+
   .add-column-btn {
     width: 100%;
     padding: 6px;
-    background: #1988fa;
+    background: var(--brand-500);
     color: #fff;
     border: none;
     border-radius: 4px;
@@ -1028,38 +1040,38 @@ const goBack = () => {
 .preview-panel {
   width: 90%;
   max-width: 800px;
-  background: #fff;
+  background: var(--surface);
   border-radius: 8px;
-  
+
   .preview-header {
     display: flex;
     justify-content: space-between;
     align-items: center;
     padding: 16px;
-    border-bottom: 1px solid #ebedf0;
-    
+    border-bottom: 1px solid var(--border-subtle);
+
     span {
       font-size: 16px;
       font-weight: 600;
     }
-    
+
     button {
       background: none;
       border: none;
       font-size: 20px;
-      color: #969799;
+      color: var(--text-3);
       cursor: pointer;
     }
   }
-  
+
   .preview-content {
     padding: 20px;
     display: flex;
     justify-content: center;
     overflow: auto;
-    
+
     .preview-canvas {
-      background: #fff;
+      background: var(--surface);
       box-shadow: 0 2px 12px rgba(0, 0, 0, 0.1);
       position: relative;
       transform: scale(0.7);

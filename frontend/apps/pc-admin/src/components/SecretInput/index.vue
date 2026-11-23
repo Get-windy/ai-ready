@@ -110,8 +110,8 @@ watch(draft, (val) => {
 
 /* 掩码态：去掉输入框的「可编辑」观感，只作展示 */
 .secret-input__mask {
-  background: var(--surface-sunken, #f5f7fb);
-  color: var(--text-3, #64748b);
+  background: var(--surface-sunken);
+  color: var(--text-3);
   letter-spacing: 2px;
 }
 </style>

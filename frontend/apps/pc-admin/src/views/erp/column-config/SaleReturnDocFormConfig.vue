@@ -117,12 +117,12 @@
     </div>
     <div style="max-height: 300px; overflow-y: auto;">
       <a-radio-group v-model:value="selectorSelectedId" style="width: 100%;">
-        <div v-for="opt in filteredSelectorOptions" :key="opt.id" style="padding: 6px 8px; border-bottom: 1px solid #f0f0f0;">
+        <div v-for="opt in filteredSelectorOptions" :key="opt.id" style="padding: 6px 8px; border-bottom: 1px solid var(--border-subtle);">
           <a-radio :value="opt.id">
             {{ opt.name }}
           </a-radio>
         </div>
-        <div v-if="!filteredSelectorOptions.length" style="text-align: center; color: #999; padding: 20px;">
+        <div v-if="!filteredSelectorOptions.length" style="text-align: center; color: var(--text-4); padding: 20px;">
           暂无数据
         </div>
       </a-radio-group>
@@ -364,9 +364,9 @@ defineExpose({
 }
 .tab-tip {
   padding: 8px 12px;
-  color: var(--text-3, #64748b);
+  color: var(--text-3);
   font-size: 12px;
-  border-bottom: 1px solid var(--border-subtle, #eef2f7);
+  border-bottom: 1px solid var(--border-subtle);
 }
 .page-config-table-wrap {
   max-height: 420px;
@@ -380,9 +380,9 @@ defineExpose({
 .page-config-table th {
   position: sticky;
   top: 0;
-  background: var(--surface-sunken, #f5f7fb);
+  background: var(--surface-sunken);
   padding: 8px;
-  border-bottom: 1px solid var(--border-subtle, #eef2f7);
+  border-bottom: 1px solid var(--border-subtle);
   text-align: left;
   font-weight: 500;
   z-index: 1;
@@ -393,20 +393,20 @@ defineExpose({
 }
 .page-config-table .row-index {
   text-align: center;
-  color: var(--text-3, #64748b);
+  color: var(--text-3);
 }
 .page-config-table .field-name {
-  color: var(--text-1, #0f172a);
+  color: var(--text-1);
 }
 .page-config-table .cell-center {
   text-align: center;
 }
 .page-config-table .row-highlight td {
-  background: #fff7e6;
+  background: var(--warning-50);
 }
 .tab-footer {
   padding: 12px 0;
-  border-top: 1px solid var(--border-subtle, #eef2f7);
+  border-top: 1px solid var(--border-subtle);
   display: flex;
   align-items: center;
 }
@@ -432,7 +432,7 @@ defineExpose({
 }
 .default-field-label {
   font-size: 13px;
-  color: var(--text-1, #0f172a);
+  color: var(--text-1);
   min-width: 80px;
 }
 .default-field-input {

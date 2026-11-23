@@ -158,7 +158,7 @@ onMounted(() => {
   align-items: center;
   justify-content: space-between;
   padding: 12px 0;
-  border-bottom: 1px solid var(--border-subtle, #eef2f7);
+  border-bottom: 1px solid var(--border-subtle);
 }
 
 .binding-item:last-child {
@@ -173,15 +173,15 @@ onMounted(() => {
 
 .binding-name {
   font-size: 14px;
-  color: var(--text-1, #0f172a);
+  color: var(--text-1);
 }
 
 .binding-status {
   font-size: 12px;
-  color: var(--text-3, #64748b);
+  color: var(--text-3);
 }
 
 .binding-status.is-bound {
-  color: var(--success-500, #16a34a);
+  color: var(--success-500);
 }
 </style>

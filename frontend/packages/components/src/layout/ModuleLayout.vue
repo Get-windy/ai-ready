@@ -67,7 +67,6 @@
 
     <!-- 状态提示 -->
     <div v-if="error" class="ar-module-state ar-module-state--error">
-      <span class="ar-module-state-icon">⚠️</span>
       <span class="ar-module-state-text">{{ error }}</span>
       <slot name="error-actions">
         <button class="ar-module-state-btn" @click="$emit('retry')">重试</button>
@@ -75,7 +74,6 @@
     </div>
 
     <div v-else-if="empty && !loading" class="ar-module-state ar-module-state--empty">
-      <span class="ar-module-state-icon">📭</span>
       <span class="ar-module-state-text">{{ emptyText || '暂无数据' }}</span>
       <slot name="empty-actions" />
     </div>
@@ -303,7 +301,7 @@ const handleTabClick = (key: string) => {
   flex-shrink: 0;
 
   &:hover:not(:disabled) {
-    color: var(--ar-color-primary, #409eff);
+    color: var(--ar-color-primary, var(--brand-500));
   }
 
   &:disabled {
@@ -312,8 +310,8 @@ const handleTabClick = (key: string) => {
   }
 
   &--active {
-    color: var(--ar-color-primary, #409eff);
-    border-bottom-color: var(--ar-color-primary, #409eff);
+    color: var(--ar-color-primary, var(--brand-500));
+    border-bottom-color: var(--ar-color-primary, var(--brand-500));
     font-weight: 500;
   }
 }
@@ -347,7 +345,7 @@ const handleTabClick = (key: string) => {
   text-align: center;
 
   &--error {
-    color: var(--ar-color-danger, #f56c6c);
+    color: var(--ar-color-danger, var(--danger-500));
   }
 
   &--empty {
@@ -376,8 +374,8 @@ const handleTabClick = (key: string) => {
   transition: all var(--ar-transition-duration, 0.2s);
 
   &:hover {
-    border-color: var(--ar-color-primary, #409eff);
-    color: var(--ar-color-primary, #409eff);
+    border-color: var(--ar-color-primary, var(--brand-500));
+    color: var(--ar-color-primary, var(--brand-500));
   }
 }
 
@@ -408,7 +406,7 @@ const handleTabClick = (key: string) => {
 
   &:hover {
     background-color: var(--ar-fill-color, #f0f2f5);
-    color: var(--ar-color-primary, #409eff);
+    color: var(--ar-color-primary, var(--brand-500));
   }
 }
 

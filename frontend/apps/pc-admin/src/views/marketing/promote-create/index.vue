@@ -36,7 +36,7 @@
             >
               <PrinterOutlined /> 打印(F8)
             </a-button>
-            <a-button
+            <a-button aria-label="设置"
               v-if="hasPageConfig"
               size="small"
               title="页面配置"
@@ -617,10 +617,10 @@ onBeforeUnmount(() => window.removeEventListener('keydown', handleF8Key))
 <style scoped>
 .search-area { padding: 8px 0; }
 .search-row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
-.search-label { font-size: 13px; color: var(--text-2, #475569); white-space: nowrap; }
+.search-label { font-size: 13px; color: var(--text-2); white-space: nowrap; }
 .table-area { flex: 1; min-height: 0; overflow: hidden; display: flex; flex-direction: column; }
 .promote-img { width: 48px; height: 48px; object-fit: cover; border-radius: 4px; }
-.share-tip { margin-top: 8px; font-size: 12px; color: var(--text-3, #64748b); }
+.share-tip { margin-top: 8px; font-size: 12px; color: var(--text-3); }
 :deep(.ant-input-sm),
 :deep(.ant-input-number-sm),
 :deep(.ant-select-single.ant-select-sm .ant-select-selector),

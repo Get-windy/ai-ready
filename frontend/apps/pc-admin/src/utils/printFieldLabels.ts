@@ -750,6 +750,24 @@ export const PRINT_FIELD_LABELS: Record<string, string> = {
   "weight": "重量",
   "wholesalePrice": "批发价",
   "workHours": "工时(小时)",
+  // 2026-11-22 补齐销售单据常用但此前未收录的字段（设计器里曾显示为英文代码）
+  "createBy": "制单人",
+  "promoterName": "推广员",
+  "pickupAddress": "自提地址",
+  "deliveryRoute": "配送线路",
+  "deliveryVehicle": "配送车辆",
+  "freightPayer": "运费承担方",
+  "codAmount": "代收金额",
+  "availableCredit": "可用信用额度",
+  "taxNo": "税号",
+  "footerExtText1": "页脚扩展文本1",
+  "footerExtText2": "页脚扩展文本2",
+  "totalTaxAmount": "税额合计",
+  "totalLineDiscount": "明细折扣合计",
+  "discountPercent": "折扣率",
+  "batchNumber": "批次号",
+  "expiryDate": "有效期",
+  "gift": "赠品",
 }
 
 /** 字段的中文显示名；未收录时返回字段代码本身 */

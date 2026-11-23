@@ -90,7 +90,7 @@
             <PlusOutlined />
           </template>
         </a-button>
-        <a-button
+        <a-button aria-label="移除"
           size="small"
           :disabled="state.scale <= config.minScale"
           @click="zoomOut"
@@ -343,7 +343,7 @@ defineExpose({
   width: 100%;
   height: 100%;
   overflow: hidden;
-  background: var(--surface-sunken, #f5f7fb);
+  background: var(--surface-sunken);
   cursor: grab;
 }
 

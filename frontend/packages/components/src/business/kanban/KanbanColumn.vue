@@ -73,7 +73,7 @@ const props = withDefaults(defineProps<Props>(), {
   statusIcon: '',
   cards: () => [],
   showAddButton: false,
-  color: '#409eff'
+  color: 'var(--brand-500)'
 })
 
 const emit = defineEmits<{
@@ -189,8 +189,8 @@ const handleAdd = () => {
   transition: all var(--ar-transition-duration, 0.2s);
 
   &:hover {
-    border-color: var(--ar-color-primary, #409eff);
-    color: var(--ar-color-primary, #409eff);
+    border-color: var(--ar-color-primary, var(--brand-500));
+    color: var(--ar-color-primary, var(--brand-500));
     background-color: var(--ar-color-primary-light-3, rgba(64, 158, 255, 0.3));
   }
 }

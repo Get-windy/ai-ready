@@ -85,7 +85,7 @@ const handleCheckout = () => {
           
           <div class="item-image">
             <img v-if="item.productImage" :src="item.productImage" :alt="item.productName" />
-            <van-icon v-else name="photo-o" size="24" color="#c8c9cc" />
+            <van-icon v-else name="photo-o" size="24" color="var(--text-4)" />
           </div>
 
           <div class="item-info">
@@ -144,14 +144,19 @@ const handleCheckout = () => {
 <style lang="scss" scoped>
 .cart-page {
   min-height: 100vh;
-  background: var(--surface-sunken, #f5f7fb);
+  min-height: 100dvh;
+  background: var(--surface-sunken);
+  /* 底部结算栏（+ 其上方的 TabBar）占位，避免最后一件商品被遮住 */
+  padding-bottom: calc(
+    var(--van-tabbar-height, 54px) + env(safe-area-inset-bottom, 0px) + 66px
+  );
 }
 
 .offline-tip {
   margin: 8px 12px 0;
   padding: 6px 12px;
-  background: #fffbe8;
-  color: #ed6a0c;
+  background: var(--warning-50);
+  color: var(--warning-600);
   font-size: 12px;
   border-radius: 4px;
 }
@@ -170,10 +175,10 @@ const handleCheckout = () => {
   justify-content: space-between;
   align-items: center;
   padding: 12px 16px;
-  background: var(--surface, #fff);
+  background: var(--surface);
   
   .total-count {
-    color: var(--text-3, #64748b);
+    color: var(--text-3);
     font-size: 14px;
   }
 }
@@ -186,7 +191,7 @@ const handleCheckout = () => {
   display: flex;
   align-items: center;
   padding: 12px 16px;
-  background: var(--surface, #fff);
+  background: var(--surface);
   margin-bottom: 8px;
   
   .item-image {
@@ -195,7 +200,7 @@ const handleCheckout = () => {
     margin-left: 12px;
     border-radius: 4px;
     overflow: hidden;
-    background: #f0f1f3;
+    background: var(--surface-hover);
     display: flex;
     align-items: center;
     justify-content: center;
@@ -213,14 +218,14 @@ const handleCheckout = () => {
     
     .item-name {
       font-size: 14px;
-      color: var(--text-1, #0f172a);
+      color: var(--text-1);
       line-height: 1.4;
       margin-bottom: 8px;
     }
     
     .item-price {
       font-size: 16px;
-      color: var(--danger-500, #e5484d);
+      color: var(--danger-500);
       font-weight: 600;
       margin-bottom: 8px;
     }
@@ -235,15 +240,16 @@ const handleCheckout = () => {
 
 .cart-footer {
   position: fixed;
-  bottom: 50px;
+  /* 贴在底部 TabBar 之上（TabBar 高 54px + 安全区），不再写死 50px */
+  bottom: calc(var(--van-tabbar-height, 54px) + env(safe-area-inset-bottom, 0px));
   left: 0;
   right: 0;
   display: flex;
   justify-content: space-between;
   align-items: center;
   padding: 12px 16px;
-  background: var(--surface, #fff);
-  border-top: 1px solid var(--border-subtle, #eef2f7);
+  background: var(--surface);
+  border-top: 1px solid var(--border-subtle);
   
   .footer-left {
     display: flex;
@@ -251,7 +257,7 @@ const handleCheckout = () => {
     
     .selected-count {
       margin-left: 12px;
-      color: var(--text-3, #64748b);
+      color: var(--text-3);
       font-size: 14px;
     }
   }
@@ -266,7 +272,7 @@ const handleCheckout = () => {
       
       .price {
         font-size: 18px;
-        color: var(--danger-500, #e5484d);
+        color: var(--danger-500);
         font-weight: 600;
       }
     }

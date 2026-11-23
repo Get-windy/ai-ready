@@ -16,6 +16,7 @@
             name="username"
             label="用户名"
             placeholder="请输入用户名"
+            autocomplete="username"
             :rules="[{ required: true, message: '请输入用户名' }]"
           />
           <van-field
@@ -24,6 +25,7 @@
             name="password"
             label="密码"
             placeholder="请输入密码"
+            autocomplete="current-password"
             :rules="[{ required: true, message: '请输入密码' }]"
           />
           <van-field
@@ -35,15 +37,21 @@
             :rules="[{ required: true, message: '请输入验证码' }]"
           >
             <template #extra>
-              <img
-                v-if="captchaImg"
-                :src="captchaImg"
-                class="captcha-img"
-                alt="验证码"
-                title="点击刷新"
+              <!-- 验证码区域整体作为按钮：热区至少 44px 高，键盘/读屏也能操作 -->
+              <button
+                type="button"
+                class="captcha-trigger"
+                :aria-label="captchaImg ? '刷新验证码' : '获取验证码'"
                 @click="fetchCaptcha"
               >
-              <span v-else class="captcha-refresh" @click="fetchCaptcha">获取验证码</span>
+                <img
+                  v-if="captchaImg"
+                  :src="captchaImg"
+                  class="captcha-img"
+                  alt="图形验证码"
+                >
+                <span v-else class="captcha-refresh">获取验证码</span>
+              </button>
             </template>
           </van-field>
         </van-cell-group>
@@ -58,6 +66,11 @@
           </van-button>
         </div>
       </van-form>
+
+      <!-- 登录失败提示：role="alert" 让读屏在失败时立即播报 -->
+      <p v-if="loginError" class="login-error" role="alert" aria-live="assertive">
+        {{ loginError }}
+      </p>
 
       <p class="tip">账号与 PC 管理端一致；权限不足请联系租户管理员</p>
     </div>
@@ -76,6 +89,8 @@ const route = useRoute()
 const userStore = useUserStore()
 
 const loading = ref(false)
+/** 登录失败原因单独展示：toast 会消失，读屏用户读不到（模板里配 role="alert"） */
+const loginError = ref('')
 const captchaImg = ref('')
 const captchaKey = ref('')
 const form = reactive({
@@ -144,7 +159,8 @@ const handleLogin = async () => {
     const redirect = typeof route.query.redirect === 'string' ? route.query.redirect : '/task'
     router.replace(redirect)
   } catch (e: any) {
-    showToast(e?.response?.data?.message || e?.message || '登录失败')
+    loginError.value = e?.response?.data?.message || e?.message || '登录失败'
+    showToast(loginError.value)
     form.captcha = ''
     await fetchCaptcha()
   } finally {
@@ -194,7 +210,7 @@ const handleLogin = async () => {
 }
 
 .login-form {
-  background: #fff;
+  background: var(--surface);
   border-radius: 18px;
   padding: 20px 16px;
   box-shadow: 0 20px 48px rgba(15, 23, 42, 0.18);
@@ -207,11 +223,22 @@ const handleLogin = async () => {
     padding: 22px 12px 8px;
   }
 
+  .login-error {
+    margin: 12px 0 0;
+    padding: 8px 12px;
+    border-radius: 8px;
+    background: var(--danger-50);
+    color: var(--danger-600);
+    font-size: 13px;
+    line-height: 1.5;
+    text-align: center;
+  }
+
   .tip {
     margin: 12px 0 0;
     text-align: center;
     font-size: 12px;
-    color: #64748b;
+    color: var(--text-3);
   }
 }
 
@@ -228,18 +255,36 @@ const handleLogin = async () => {
   min-width: 0;
 }
 
+/* 验证码触发区：44px 高触控热区 + 去掉按钮默认样式，保留可点即刷新的语义 */
+.captcha-trigger {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 96px;
+  min-height: 44px;
+  padding: 0 4px;
+  border: none;
+  background: none;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+
+  &:focus-visible {
+    outline: 2px solid var(--brand-500);
+    outline-offset: 2px;
+    border-radius: var(--radius-sm, 6px);
+  }
+}
+
 .captcha-img {
   width: 82px;
-  height: 30px;
-  cursor: pointer;
+  height: 32px;
   border-radius: 4px;
   object-fit: contain;
-  background: #fff;
+  background: var(--surface);
 }
 
 .captcha-refresh {
-  color: var(--brand-500, #2f6bff);
-  cursor: pointer;
-  font-size: 13px;
+  color: var(--brand-500);
+  font-size: 14px;
 }
 </style>

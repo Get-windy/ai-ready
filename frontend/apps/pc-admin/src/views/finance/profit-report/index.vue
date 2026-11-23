@@ -339,13 +339,13 @@ onBeforeUnmount(() => {
 
 <style scoped>
 .query-scheme-wrap { display: inline-flex; align-items: center; gap: 8px; margin-right: 8px; }
-.list-title { font-size: 15px; font-weight: 600; color: var(--text-1, #0f172a); }
-.search-area { padding: 8px 16px; background: var(--surface, #fff); border-bottom: 1px solid var(--border-subtle, #eef2f7); flex-shrink: 0; }
+.list-title { font-size: 15px; font-weight: 600; color: var(--text-1); }
+.search-area { padding: 8px 16px; background: var(--surface); border-bottom: 1px solid var(--border-subtle); flex-shrink: 0; }
 .search-row { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
 .search-item { display: flex; align-items: center; gap: 6px; }
 .search-item :deep(.ant-picker),
 .search-item :deep(.ant-select) { font-size: 13px; }
-.search-label { font-size: 13px; color: var(--text-2, #475569); white-space: nowrap; }
+.search-label { font-size: 13px; color: var(--text-2); white-space: nowrap; }
 .search-checkbox-item { padding: 0 4px; }
 .search-checkbox-item :deep(.ant-checkbox-wrapper) { font-size: 13px; }
 
@@ -360,7 +360,7 @@ onBeforeUnmount(() => {
 }
 .num-value.is-total { font-weight: 700; }
 /* 亏损/负数红字（本土报表惯例） */
-.num-value.is-negative { color: var(--danger-500, #e5484d); }
+.num-value.is-negative { color: var(--danger-500); }
 
 :deep(.ant-input-sm),
 :deep(.ant-input-number-sm),

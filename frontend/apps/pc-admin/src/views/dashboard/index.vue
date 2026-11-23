@@ -125,6 +125,7 @@
             <button
               v-if="kpiScrollable"
               class="kpi-arrow kpi-arrow-left"
+              aria-label="向左滚动指标卡"
               @click="scrollKpi(-1)"
             >
               <LeftOutlined />
@@ -160,6 +161,7 @@
             <button
               v-if="kpiScrollable"
               class="kpi-arrow kpi-arrow-right"
+              aria-label="向右滚动指标卡"
               @click="scrollKpi(1)"
             >
               <RightOutlined />
@@ -361,7 +363,12 @@
             v-for="c in chatConversations"
             :key="c.id"
             class="chat-item"
+            role="button"
+            tabindex="0"
+            :aria-label="`打开与 ${c.buyerName || '买家'} 的会话`"
             @click="goChat(c.id)"
+            @keydown.enter.prevent="goChat(c.id)"
+            @keydown.space.prevent="goChat(c.id)"
           >
             <div class="chat-item__head">
               <span class="chat-item__name">{{ c.buyerName || '买家' }}</span>
@@ -438,6 +445,7 @@ import { LeftOutlined, RightOutlined } from '@ant-design/icons-vue'
 import { useUserStore } from '@/stores/user'
 import { mallChatApi, type ChatConversation } from '@/api/mall-chat'
 import { hasPermission } from '@/utils/permission'
+import { CHART_COLORS } from '@ai-ready/styles/chart-theme'
 import {
   ALL_INDICATORS,
   getCurrentIndicators,
@@ -841,14 +849,14 @@ async function initChart() {
         type: 'category',
         boundaryGap: false,
         data: categories,
-        axisLine: { lineStyle: { color: '#e8e8e8' } },
-        axisLabel: { color: '#999', fontSize: 10, interval: tickInterval }
+        axisLine: { lineStyle: { color: CHART_COLORS.axis } },
+        axisLabel: { color: CHART_COLORS.label, fontSize: 10, interval: tickInterval }
       },
       yAxis: {
         type: 'value',
         axisLine: { show: false },
-        splitLine: { lineStyle: { type: 'dashed', color: '#e8e8e8' } },
-        axisLabel: { color: '#999', fontSize: 10 }
+        splitLine: { lineStyle: { type: 'dashed', color: CHART_COLORS.axis } },
+        axisLabel: { color: CHART_COLORS.label, fontSize: 10 }
       },
       series
     }, true)
@@ -895,7 +903,7 @@ onBeforeUnmount(() => {
   min-height: 0;
   display: flex;
   flex-direction: column;
-  background: var(--surface-page, #eef2f7);
+  background: var(--surface-page);
 }
 
 .dashboard-main {
@@ -928,10 +936,10 @@ onBeforeUnmount(() => {
 
 /* ── 通用区块 ── */
 .dash-section {
-  background: var(--surface, #fff);
+  background: var(--surface);
   border-radius: var(--radius-lg, 14px);
   padding: var(--space-4) var(--space-5);
-  border: 1px solid var(--border-default, #e2e8f0);
+  border: 1px solid var(--border-default);
   box-shadow: var(--shadow-card);
   flex: none;
 }
@@ -952,7 +960,7 @@ onBeforeUnmount(() => {
 .section-title {
   font-size: 15px;
   font-weight: 600;
-  color: var(--text-1, #0f172a);
+  color: var(--text-1);
   margin: 0;
   display: flex;
   align-items: center;
@@ -969,12 +977,12 @@ onBeforeUnmount(() => {
 
 .section-hint {
   font-size: 12px;
-  color: var(--text-3, #64748b);
+  color: var(--text-3);
 }
 
 .detail-link {
   font-size: 12px;
-  color: var(--text-3, #64748b);
+  color: var(--text-3);
 }
 
 /* ── 实时数据 ── */
@@ -988,28 +996,28 @@ onBeforeUnmount(() => {
 
 .rt-label {
   font-size: 13px;
-  color: var(--text-2, #475569);
+  color: var(--text-2);
   margin-bottom: 4px;
 }
 
 .rt-value {
   font-size: 28px;
   font-weight: 700;
-  color: var(--text-1, #0f172a);
+  color: var(--text-1);
 }
 
-.rt-income { color: var(--success-500, #16a34a); }
-.rt-expense { color: var(--danger-500, #e5484d); }
+.rt-income { color: var(--success-500); }
+.rt-expense { color: var(--danger-500); }
 
 .rt-today {
   font-size: 12px;
-  color: var(--text-3, #64748b);
+  color: var(--text-3);
   margin-top: 2px;
 }
 
 .rt-sub {
   font-size: 12px;
-  color: var(--text-4, #94a3b8);
+  color: var(--text-4);
   margin-top: 2px;
 }
 
@@ -1036,23 +1044,23 @@ onBeforeUnmount(() => {
   width: 28px;
   height: 28px;
   border-radius: 50%;
-  border: 1px solid var(--border-default, #e2e8f0);
-  background: var(--surface, #fff);
+  border: 1px solid var(--border-default);
+  background: var(--surface);
   cursor: pointer;
   display: flex;
   align-items: center;
   justify-content: center;
   font-size: 12px;
-  color: var(--text-2, #475569);
+  color: var(--text-2);
   flex-shrink: 0;
   transition: all 0.2s;
   z-index: 2;
 }
 
 .kpi-arrow:hover {
-  border-color: var(--brand-500, #2f6bff);
-  color: var(--brand-500, #2f6bff);
-  background: var(--brand-50, #eef3ff);
+  border-color: var(--brand-500);
+  color: var(--brand-500);
+  background: var(--brand-50);
 }
 
 .kpi-card {
@@ -1060,9 +1068,9 @@ onBeforeUnmount(() => {
   min-width: 176px;
   font-variant-numeric: tabular-nums;
   padding: 14px 16px;
-  background: var(--surface-sunken, #f5f7fb);
+  background: var(--surface-sunken);
   border-radius: var(--radius-md, 10px);
-  border: 1px solid var(--border-subtle, #eef2f7);
+  border: 1px solid var(--border-subtle);
   flex-shrink: 0;
   transition: transform var(--motion-fast) var(--ease-standard),
     box-shadow var(--motion-fast) var(--ease-standard);
@@ -1082,23 +1090,23 @@ onBeforeUnmount(() => {
 
 .kpi-label {
   font-size: 13px;
-  color: var(--text-2, #475569);
+  color: var(--text-2);
 }
 
 .kpi-rate {
   font-size: 12px;
-  color: var(--danger-500, #e5484d);
+  color: var(--danger-500);
 }
 
 .kpi-value {
   font-size: 24px;
   font-weight: 700;
-  color: var(--text-1, #0f172a);
+  color: var(--text-1);
 }
 
 .kpi-unit {
   font-size: 11px;
-  color: var(--text-3, #64748b);
+  color: var(--text-3);
   margin-top: 2px;
 }
 
@@ -1126,19 +1134,19 @@ onBeforeUnmount(() => {
 }
 
 .rank-table th {
-  background: var(--surface-sunken, #f5f7fb);
+  background: var(--surface-sunken);
   padding: 8px 12px;
   text-align: center;
   font-weight: 500;
-  color: var(--text-2, #475569);
-  border-bottom: 1px solid var(--border-subtle, #eef2f7);
+  color: var(--text-2);
+  border-bottom: 1px solid var(--border-subtle);
 }
 
 .rank-table td {
   padding: 8px 12px;
   text-align: center;
   border-bottom: 1px solid #f5f5f5;
-  color: var(--text-1, #0f172a);
+  color: var(--text-1);
 }
 
 .rank-amount {
@@ -1147,7 +1155,7 @@ onBeforeUnmount(() => {
 
 .empty-text {
   text-align: center;
-  color: var(--text-4, #94a3b8);
+  color: var(--text-4);
   padding: 20px 0;
 }
 
@@ -1174,7 +1182,7 @@ onBeforeUnmount(() => {
 }
 
 .notice-title {
-  color: var(--text-1, #0f172a);
+  color: var(--text-1);
   flex: 1;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -1183,7 +1191,7 @@ onBeforeUnmount(() => {
 }
 
 .notice-date {
-  color: var(--text-3, #64748b);
+  color: var(--text-3);
   flex-shrink: 0;
 }
 
@@ -1198,7 +1206,7 @@ onBeforeUnmount(() => {
 
 .chat-link {
   font-size: 12px;
-  color: var(--brand-500, #2f6bff);
+  color: var(--brand-500);
   cursor: pointer;
 }
 
@@ -1227,7 +1235,7 @@ onBeforeUnmount(() => {
 .chat-item__name {
   font-size: 12px;
   font-weight: 500;
-  color: var(--text-1, #0f172a);
+  color: var(--text-1);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -1235,14 +1243,14 @@ onBeforeUnmount(() => {
 
 .chat-item__time {
   font-size: 11px;
-  color: var(--text-3, #94a3b8);
+  color: var(--text-3);
   flex-shrink: 0;
 }
 
 .chat-item__preview {
   margin-top: 2px;
   font-size: 12px;
-  color: var(--text-3, #64748b);
+  color: var(--text-3);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -1250,14 +1258,14 @@ onBeforeUnmount(() => {
 
 /* ── 广告 ── */
 .ad-banner {
-  background: linear-gradient(135deg, var(--brand-500, #2f6bff) 0%, var(--brand-600, #1f55e0) 100%);
+  background: linear-gradient(135deg, var(--brand-500) 0%, var(--brand-600) 100%);
   border-radius: 4px;
   height: 200px;
   display: flex;
   align-items: center;
   justify-content: center;
   margin-bottom: 16px;
-  border: 1px solid var(--border-subtle, #eef2f7);
+  border: 1px solid var(--border-subtle);
 }
 
 .ad-placeholder {
@@ -1271,7 +1279,7 @@ onBeforeUnmount(() => {
 /* ── 自定义弹窗 ── */
 .custom-tip {
   font-size: 13px;
-  color: var(--text-3, #64748b);
+  color: var(--text-3);
   margin-bottom: 12px;
 }
 

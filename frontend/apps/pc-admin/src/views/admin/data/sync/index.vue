@@ -45,7 +45,7 @@
             >
               <ReloadOutlined /> 刷新
             </a-button>
-            <a-button
+            <a-button aria-label="设置"
               size="small"
               title="页面配置"
               @click="showPageConfig = true"
@@ -998,18 +998,18 @@ onMounted(() => {
 </script>
 
 <style scoped>
-.search-area { padding: 8px 16px; background: var(--surface, #fff); border-bottom: 1px solid var(--border-subtle, #eef2f7); flex-shrink: 0; }
+.search-area { padding: 8px 16px; background: var(--surface); border-bottom: 1px solid var(--border-subtle); flex-shrink: 0; }
 .search-row { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
-.search-label { font-size: 13px; color: var(--text-2, #475569); }
+.search-label { font-size: 13px; color: var(--text-2); }
 /* ⚠️ 必须是 flex 纵向容器：BillDetailTable 根元素为 flex:1，父级非 flex 时表格高度会塌陷为 0 */
 .table-area { flex: 1; min-height: 0; overflow: hidden; display: flex; flex-direction: column; }
 /* 诚实性提示条：常驻表格上方，不参与滚动 */
 .honesty-alert { flex-shrink: 0; margin-bottom: 8px; }
 .honesty-list { margin: 0; padding-left: 18px; font-size: 12px; line-height: 20px; }
-.honesty-list code { padding: 0 4px; font-size: 11px; background: var(--surface-sunken, #f5f7fb); border-radius: 2px; }
+.honesty-list code { padding: 0 4px; font-size: 11px; background: var(--surface-sunken); border-radius: 2px; }
 /* 置灰字段旁的「本页不生效」说明：跟着表单项走，不与 label 抢层级 */
 .form-extra-warn { font-size: 12px; line-height: 18px; color: #d46b08; }
-.cell-empty { color: var(--text-3, #64748b); }
+.cell-empty { color: var(--text-3); }
 .btn-add { background: #fa8c16; border-color: #fa8c16; }
 
 /* ── 回滚清空弹窗（2026-10-03）── */

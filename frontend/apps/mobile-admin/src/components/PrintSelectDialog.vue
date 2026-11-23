@@ -82,7 +82,8 @@
   >
     <div class="preview-head">
       <span>打印预览</span>
-      <van-icon name="cross" @click="previewVisible = false" />
+      <van-icon name="cross" role="button" tabindex="0" aria-label="关闭打印预览"
+        @click="previewVisible = false" @keyup.enter="previewVisible = false" />
     </div>
     <van-loading v-if="rendering" class="preview-loading" vertical>正在生成预览…</van-loading>
     <iframe
@@ -260,7 +261,7 @@ defineExpose({ open })
     margin: 0 0 12px;
     font-size: 17px;
     text-align: center;
-    color: var(--text-1, #0f172a);
+    color: var(--text-1);
   }
 
   .loading {
@@ -270,7 +271,7 @@ defineExpose({ open })
   .section-title {
     margin: 16px 8px 8px;
     font-size: 13px;
-    color: var(--text-3, #64748b);
+    color: var(--text-3);
   }
 
   .copies {
@@ -284,7 +285,7 @@ defineExpose({ open })
   .actions-hint {
     margin: 8px 0 0;
     font-size: 12px;
-    color: var(--text-3, #94a3b8);
+    color: var(--text-3);
     text-align: center;
   }
 }
@@ -293,14 +294,16 @@ defineExpose({ open })
   display: flex;
   flex-direction: column;
   height: 100vh;
-  background: #f5f7fb;
+  /* 100dvh 跟随真实视口，避免全屏预览被地址栏/工具栏裁切 */
+  height: 100dvh;
+  background: var(--surface-sunken);
 
   .preview-head {
     display: flex;
     align-items: center;
     justify-content: space-between;
     padding: 12px 16px;
-    background: #fff;
+    background: var(--surface);
     border-bottom: 1px solid #eef0f3;
     font-size: 15px;
     font-weight: 600;
@@ -317,14 +320,14 @@ defineExpose({ open })
     flex: 1;
     width: 100%;
     border: 0;
-    background: #fff;
+    background: var(--surface);
   }
 
   .preview-actions {
     display: flex;
     gap: 10px;
     padding: 10px 12px calc(10px + env(safe-area-inset-bottom, 0px));
-    background: #fff;
+    background: var(--surface);
     border-top: 1px solid #eef0f3;
   }
 }

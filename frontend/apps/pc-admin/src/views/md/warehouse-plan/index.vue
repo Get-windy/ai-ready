@@ -32,7 +32,7 @@
             title="修改"
             placement="bottom"
           >
-            <a-button
+            <a-button aria-label="编辑"
               type="link"
               size="small"
               :disabled="selectedCategoryId === '0'"
@@ -52,7 +52,7 @@
               title="删除"
               placement="bottom"
             >
-              <a-button
+              <a-button aria-label="关闭"
                 type="link"
                 size="small"
                 :disabled="selectedCategoryId === '0'"
@@ -1522,7 +1522,7 @@ onUnmounted(() => {
 }
 .search-label {
   font-size: 13px;
-  color: var(--text-2, #475569);
+  color: var(--text-2);
   white-space: nowrap;
 }
 .btn-search {
@@ -1530,11 +1530,11 @@ onUnmounted(() => {
 }
 
 .btn-orange {
-  background: #ff6b35 !important;
+  background: var(--accent-orange) !important;
   border-color: #ff6b35 !important;
 }
 .btn-orange:hover {
-  background: #e55a2b !important;
+  background: var(--accent-orange-600) !important;
   border-color: #e55a2b !important;
 }
 
@@ -1554,14 +1554,14 @@ onUnmounted(() => {
   align-items: center;
 }
 .grid-link {
-  color: #1677ff;
+  color: var(--brand-500);
   cursor: pointer;
   font-size: 13px;
   text-decoration: none;
   white-space: nowrap;
 }
 .grid-link:hover {
-  color: #ff6b35;
+  color: var(--accent-orange);
 }
 
 /* 货位弹窗说明区 */
@@ -1584,7 +1584,7 @@ onUnmounted(() => {
   justify-content: center;
   gap: 10px;
   margin: 6px 0;
-  color: var(--text-1, #0f172a);
+  color: var(--text-1);
 }
 .location-tip .fmt-col {
   display: flex;
@@ -1594,7 +1594,7 @@ onUnmounted(() => {
 }
 .location-tip .fmt-label {
   font-size: 12px;
-  color: var(--text-3, #64748b);
+  color: var(--text-3);
 }
 .location-tip .fmt-arrow {
   color: #d46b08;
@@ -1602,7 +1602,7 @@ onUnmounted(() => {
 .location-tip .fmt-value {
   font-size: 20px;
   font-weight: 600;
-  color: var(--text-1, #0f172a);
+  color: var(--text-1);
 }
 .location-tip .fmt-dash {
   font-size: 18px;

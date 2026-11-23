@@ -276,7 +276,7 @@
 
             <!-- 固定列：附件快捷入口（有附件时高亮可用；占位空行不渲染） -->
             <template #attachIconCell="{ record }">
-              <a-button
+              <a-button aria-label="附件"
                 v-if="!record.__ghost"
                 type="text"
                 size="small"
@@ -1144,14 +1144,14 @@ onUnmounted(() => {
 }
 .search-label {
   font-size: 13px;
-  color: var(--text-2, #475569);
+  color: var(--text-2);
   white-space: nowrap;
 }
 .btn-search {
   margin-left: 4px;
 }
 .cell-link {
-  color: var(--brand-500, #2f6bff);
+  color: var(--brand-500);
   cursor: pointer;
 }
 .cell-link:hover {
@@ -1172,21 +1172,21 @@ onUnmounted(() => {
 .tree-node-actions {
   display: none;
   gap: 6px;
-  color: var(--text-3, #64748b);
+  color: var(--text-3);
   font-size: 12px;
 }
 .tree-node:hover .tree-node-actions {
   display: inline-flex;
 }
 .tree-node-actions :deep(.anticon):hover {
-  color: var(--brand-500, #2f6bff);
+  color: var(--brand-500);
 }
 .attach-row {
   display: flex;
   align-items: center;
   gap: 8px;
   padding: 6px 0;
-  border-bottom: 1px solid var(--border-subtle, #eef2f7);
+  border-bottom: 1px solid var(--border-subtle);
 }
 .attach-name {
   flex: 1;
@@ -1195,11 +1195,11 @@ onUnmounted(() => {
   white-space: nowrap;
 }
 .attach-size {
-  color: var(--text-3, #64748b);
+  color: var(--text-3);
   font-size: 12px;
 }
 .merge-scope {
-  color: var(--text-2, #475569);
+  color: var(--text-2);
   font-size: 13px;
 }
 </style>

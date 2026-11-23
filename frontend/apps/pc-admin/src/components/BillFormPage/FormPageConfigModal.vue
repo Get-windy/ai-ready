@@ -11,7 +11,7 @@
       <!-- Tab 1: 页面配置（字段显示名 / 显隐 / 回车跳转） -->
       <a-tab-pane key="pageConfig" tab="页面配置">
         <p class="config-hint">勾选后自动保存，该设置对所有操作员生效</p>
-        <a-table
+        <a-table :scroll="{ x: 'max-content' }"
           :columns="tableColumns"
           :data-source="fields"
           :pagination="false"
@@ -156,7 +156,7 @@ function updatePrint<K extends keyof FormPrintConfig>(key: K, value: FormPrintCo
 <style scoped>
 .config-hint {
   margin: 0 0 8px;
-  color: var(--text-3, #64748b);
+  color: var(--text-3);
   font-size: 12px;
 }
 </style>

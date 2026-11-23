@@ -242,7 +242,7 @@ const handleApply = () => {
   padding: var(--ar-spacing-xs, 4px) var(--ar-spacing-sm, 8px);
   border: none;
   background: transparent;
-  color: var(--ar-color-primary, #409eff);
+  color: var(--ar-color-primary, var(--brand-500));
   font-size: var(--ar-font-size-small, 13px);
   cursor: pointer;
 
@@ -300,7 +300,7 @@ const handleApply = () => {
   min-width: 16px;
   height: 16px;
   padding: 0 4px;
-  background-color: var(--ar-color-primary, #409eff);
+  background-color: var(--ar-color-primary, var(--brand-500));
   color: var(--ar-color-white, #ffffff);
   font-size: 11px;
   border-radius: 8px;
@@ -324,7 +324,7 @@ const handleApply = () => {
     width: 16px;
     height: 16px;
     cursor: pointer;
-    accent-color: var(--ar-color-primary, #409eff);
+    accent-color: var(--ar-color-primary, var(--brand-500));
   }
 }
 
@@ -345,7 +345,7 @@ const handleApply = () => {
     cursor: pointer;
 
     &:focus {
-      border-color: var(--ar-color-primary, #409eff);
+      border-color: var(--ar-color-primary, var(--brand-500));
       outline: none;
       box-shadow: 0 0 0 2px rgba(64, 158, 255, 0.2);
     }
@@ -363,7 +363,7 @@ const handleApply = () => {
     background-color: var(--ar-bg-color, #ffffff);
 
     &:focus {
-      border-color: var(--ar-color-primary, #409eff);
+      border-color: var(--ar-color-primary, var(--brand-500));
       outline: none;
       box-shadow: 0 0 0 2px rgba(64, 158, 255, 0.2);
     }
@@ -386,7 +386,7 @@ const handleApply = () => {
     background-color: var(--ar-bg-color, #ffffff);
 
     &:focus {
-      border-color: var(--ar-color-primary, #409eff);
+      border-color: var(--ar-color-primary, var(--brand-500));
       outline: none;
       box-shadow: 0 0 0 2px rgba(64, 158, 255, 0.2);
     }
@@ -408,8 +408,8 @@ const handleApply = () => {
 .ar-search-panel-apply {
   width: 100%;
   padding: var(--ar-spacing-sm, 8px) var(--ar-spacing-md, 12px);
-  border: 1px solid var(--ar-color-primary, #409eff);
-  background-color: var(--ar-color-primary, #409eff);
+  border: 1px solid var(--ar-color-primary, var(--brand-500));
+  background-color: var(--ar-color-primary, var(--brand-500));
   color: var(--ar-color-white, #ffffff);
   font-size: var(--ar-font-size-base, 14px);
   border-radius: var(--ar-border-radius-base, 4px);

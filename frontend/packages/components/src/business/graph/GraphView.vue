@@ -211,7 +211,7 @@ onUnmounted(() => {
   cursor: pointer;
 
   &:focus {
-    border-color: var(--ar-color-primary, #409eff);
+    border-color: var(--ar-color-primary, var(--brand-500));
     outline: none;
   }
 }
@@ -236,8 +236,8 @@ onUnmounted(() => {
   transition: all var(--ar-transition-duration, 0.2s);
 
   &:hover {
-    border-color: var(--ar-color-primary, #409eff);
-    color: var(--ar-color-primary, #409eff);
+    border-color: var(--ar-color-primary, var(--brand-500));
+    color: var(--ar-color-primary, var(--brand-500));
   }
 }
 

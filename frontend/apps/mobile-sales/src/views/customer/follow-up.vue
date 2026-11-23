@@ -221,7 +221,8 @@ const submit = async () => {
 <style scoped lang="scss">
 .page {
   min-height: 100vh;
-  background: var(--surface-sunken, #f5f7fb);
+  min-height: 100dvh;
+  background: var(--surface-sunken);
   padding-bottom: 24px;
 }
 
@@ -249,14 +250,14 @@ const submit = async () => {
   margin: 16px 20px 8px;
   font-size: 15px;
   font-weight: 600;
-  color: var(--text-1, #0f172a);
+  color: var(--text-1);
 }
 
 .hint {
   margin: 12px 20px 0;
   font-size: 12px;
   line-height: 1.6;
-  color: #64748b;
+  color: var(--text-3);
 }
 
 .submit {
@@ -265,6 +266,6 @@ const submit = async () => {
 
 .clear-btn {
   font-size: 13px;
-  color: var(--brand-500, #2f6bff);
+  color: var(--brand-500);
 }
 </style>

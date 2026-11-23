@@ -19,9 +19,9 @@ const shipTasks = ref<ShipTask[]>([])
 const loading = ref(false)
 
 const statusMap: Record<number, { label: string; color: string }> = {
-  0: { label: '待复核', color: '#969799' },
-  1: { label: '复核中', color: '#1988fa' },
-  2: { label: '已完成', color: '#07c160' },
+  0: { label: '待复核', color: 'var(--text-3)' },
+  1: { label: '复核中', color: 'var(--brand-500)' },
+  2: { label: '已完成', color: 'var(--success-500)' },
 }
 
 onMounted(() => {
@@ -97,7 +97,7 @@ const handleScanShip = () => {
         <template #title>
           <div class="card-header">
             <span class="task-no">{{ task.taskNo }}</span>
-            <Tag :color="statusMap[task.status]?.color || '#969799'">
+            <Tag :color="statusMap[task.status]?.color || 'var(--text-3)'">
               {{ statusMap[task.status]?.label || task.status }}
             </Tag>
           </div>
@@ -151,7 +151,8 @@ const handleScanShip = () => {
 <style lang="scss" scoped>
 .ship-page {
   min-height: 100vh;
-  background: var(--surface-sunken, #f5f7fb);
+  min-height: 100dvh;
+  background: var(--surface-sunken);
   padding-bottom: 60px;
 }
 
@@ -180,25 +181,25 @@ const handleScanShip = () => {
 
       .label {
         width: 70px;
-        color: var(--text-3, #64748b);
+        color: var(--text-3);
       }
 
       .value {
-        color: var(--text-1, #0f172a);
+        color: var(--text-1);
       }
     }
   }
 
   .progress-bar {
-    height: 4px;
-    background: #ebedf0;
+    height: 8px;
+    background: var(--border-subtle);
     border-radius: 2px;
     margin-top: 12px;
     overflow: hidden;
 
     .progress-fill {
       height: 100%;
-      background: var(--success-500, #16a34a);
+      background: var(--success-500);
       transition: width 0.3s;
     }
   }

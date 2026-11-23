@@ -32,7 +32,7 @@
             title="刷新"
             placement="bottom"
           >
-            <a-button
+            <a-button aria-label="刷新"
               size="small"
               :loading="loading"
               @click="handleRefresh"
@@ -492,7 +492,7 @@ onMounted(async () => {
 
 <style scoped>
 /* 查询区：横向自适应网格（禁止纵向单列） */
-.search-area { padding: 8px 16px; background: var(--surface, #fff); border-bottom: 1px solid var(--border-subtle, #eef2f7); flex-shrink: 0; }
+.search-area { padding: 8px 16px; background: var(--surface); border-bottom: 1px solid var(--border-subtle); flex-shrink: 0; }
 .search-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 8px 12px; }
 .search-field-item { min-width: 150px; }
 .search-action-group { display: flex; align-items: center; justify-content: flex-end; gap: 8px; min-width: 150px; }
@@ -501,8 +501,8 @@ onMounted(async () => {
 .table-area { flex: 1; min-height: 0; overflow: hidden; display: flex; flex-direction: column; }
 
 /* 底部保存（对标：底部居中一个「保存」） */
-.matrix-footer { display: flex; align-items: center; justify-content: center; gap: 12px; padding: 8px 16px; background: var(--surface-sunken, #f5f7fb); border-top: 1px solid var(--border-subtle, #eef2f7); }
-.matrix-footer-tip { color: var(--text-3, #64748b); font-size: 12px; }
+.matrix-footer { display: flex; align-items: center; justify-content: center; gap: 12px; padding: 8px 16px; background: var(--surface-sunken); border-top: 1px solid var(--border-subtle); }
+.matrix-footer-tip { color: var(--text-3); font-size: 12px; }
 
 :deep(.ant-input-sm),
 :deep(.ant-input-number-sm),

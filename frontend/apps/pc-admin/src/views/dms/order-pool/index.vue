@@ -57,7 +57,7 @@
               title="页面配置"
               placement="bottom"
             >
-              <a-button
+              <a-button aria-label="设置"
                 size="small"
                 @click="showPageConfig = true"
               >
@@ -1193,7 +1193,7 @@ onMounted(() => {
 </script>
 
 <style scoped>
-.search-area { padding: 8px 16px; background: var(--surface, #fff); border-bottom: 1px solid var(--border-subtle, #eef2f7); flex-shrink: 0; }
+.search-area { padding: 8px 16px; background: var(--surface); border-bottom: 1px solid var(--border-subtle); flex-shrink: 0; }
 .search-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 12px; align-items: center; }
 .search-field-item { display: flex; min-width: 0; }
 .search-field-item :deep(.ant-input-wrapper),
@@ -1202,7 +1202,7 @@ onMounted(() => {
 .search-field-item :deep(.ant-picker),
 .search-field-item :deep(.ant-input-number) { width: 100%; font-size: 13px; }
 .fee-range { gap: 4px; align-items: center; }
-.fee-sep { color: var(--text-4, #94a3b8); }
+.fee-sep { color: var(--text-4); }
 .search-action-group { display: flex; flex-wrap: nowrap; align-items: center; }
 .search-action-group .search-field-item { width: auto; flex: 0 0 auto; margin-right: 8px; }
 .table-area { flex: 1; min-height: 0; overflow: hidden; display: flex; flex-direction: column; }

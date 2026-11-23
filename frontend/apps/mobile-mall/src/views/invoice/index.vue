@@ -14,9 +14,9 @@ const loadError = ref('')
 
 /** 状态标签只做展示；状态码原文同时显示，避免把后端未定义的新状态"翻译"错 */
 const statusMap: Record<string, { label: string; color: string }> = {
-  PENDING: { label: '待开票', color: '#ff976a' },
-  ISSUED: { label: '已开票', color: '#07c160' },
-  REJECTED: { label: '已驳回', color: '#ee0a24' }
+  PENDING: { label: '待开票', color: 'var(--warning-500)' },
+  ISSUED: { label: '已开票', color: 'var(--success-500)' },
+  REJECTED: { label: '已驳回', color: 'var(--danger-500)' }
 }
 
 const typeMap: Record<string, string> = {
@@ -25,7 +25,7 @@ const typeMap: Record<string, string> = {
 }
 
 function statusOf(status?: string) {
-  return statusMap[status || ''] || { label: '未知状态', color: '#969799' }
+  return statusMap[status || ''] || { label: '未知状态', color: 'var(--text-3)' }
 }
 
 function typeLabel(type?: string) {
@@ -141,7 +141,8 @@ onMounted(() => {
 <style lang="scss" scoped>
 .apply-page {
   min-height: 100vh;
-  background: var(--surface-sunken, #f5f7fb);
+  min-height: 100dvh;
+  background: var(--surface-sunken);
   padding-bottom: calc(80px + env(safe-area-inset-bottom, 0px));
 }
 
@@ -161,7 +162,7 @@ onMounted(() => {
 }
 
 .card {
-  background: var(--surface, #fff);
+  background: var(--surface);
   border-radius: 10px;
   padding: 14px;
 
@@ -174,7 +175,7 @@ onMounted(() => {
     .order-no {
       font-size: 14px;
       font-weight: 600;
-      color: var(--text-1, #0f172a);
+      color: var(--text-1);
       word-break: break-all;
     }
   }
@@ -188,17 +189,17 @@ onMounted(() => {
     .label {
       width: 44px;
       flex: none;
-      color: var(--text-3, #64748b);
+      color: var(--text-3);
     }
 
     .value {
       flex: 1;
-      color: var(--text-1, #0f172a);
+      color: var(--text-1);
       word-break: break-all;
     }
 
     .amount {
-      color: #ee0a24;
+      color: var(--danger-500);
       font-weight: 600;
     }
   }
@@ -210,7 +211,7 @@ onMounted(() => {
     padding-top: 10px;
     border-top: 1px solid var(--border-1, #eef2f7);
     font-size: 12px;
-    color: var(--text-3, #64748b);
+    color: var(--text-3);
 
     .status-code {
       font-family: monospace;
@@ -224,7 +225,7 @@ onMounted(() => {
   right: 0;
   bottom: 0;
   padding: 10px 16px calc(10px + env(safe-area-inset-bottom, 0px));
-  background: var(--surface, #fff);
+  background: var(--surface);
   box-shadow: 0 -2px 10px rgba(15, 23, 42, 0.06);
 }
 </style>

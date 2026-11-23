@@ -65,7 +65,7 @@
                   size="small"
                   row-key="configKey"
                   bordered
-                >
+                 :scroll="{ x: 'max-content' }">
                   <template #bodyCell="{ column, record }">
                     <template v-if="column.key === 'configValue'">
                       <span class="cfg-value">{{ record.configValue || '（空）' }}</span>
@@ -179,14 +179,14 @@ onMounted(fetchAll)
 <style scoped>
 .page-header {
   display: flex; align-items: center; justify-content: space-between;
-  padding: 10px 16px; background: var(--surface, #fff); border-bottom: 1px solid var(--border-subtle, #eef2f7);
+  padding: 10px 16px; background: var(--surface); border-bottom: 1px solid var(--border-subtle);
 }
 .page-header__left { display: flex; align-items: center; gap: 12px; }
 .page-header__left h2 { margin: 0; font-size: 16px; font-weight: 600; }
 .page-header__right { display: flex; align-items: center; gap: 8px; }
-.update-time { font-size: 12px; color: var(--text-3, #64748b); }
+.update-time { font-size: 12px; color: var(--text-3); }
 .page-body { padding: 12px 16px; overflow: auto; height: 100%; }
 .scope-tip { margin-bottom: 12px; }
-.config-collapse { background: var(--surface, #fff); }
+.config-collapse { background: var(--surface); }
 .cfg-value { word-break: break-all; }
 </style>

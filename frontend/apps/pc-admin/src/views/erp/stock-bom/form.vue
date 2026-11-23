@@ -22,10 +22,10 @@
         >
           <template #actionCell="{ index }">
             <a-space :size="2">
-              <a-button type="link" size="small" class="action-add-btn" @click="handleInsertProduct(index)">
+              <a-button aria-label="新增" type="link" size="small" class="action-add-btn" @click="handleInsertProduct(index)">
                 <PlusCircleOutlined />
               </a-button>
-              <a-button type="link" size="small" class="action-del-btn" @click="handleRemoveProduct(index)">
+              <a-button aria-label="移除" type="link" size="small" class="action-del-btn" @click="handleRemoveProduct(index)">
                 <MinusCircleOutlined />
               </a-button>
             </a-space>
@@ -530,14 +530,14 @@ function openPrintDialog() {
 </script>
 
 <style scoped>
-.action-add-btn { color: var(--brand-500, #2f6bff); padding: 0; font-size: 14px; }
-.action-del-btn { color: var(--danger-500, #e5484d); padding: 0; font-size: 14px; }
-.doc-info-row { display: flex; align-items: center; gap: 16px; padding: 6px 0; font-size: 12px; color: var(--text-3, #64748b); border-top: 1px solid var(--border-subtle, #eef2f7); flex-wrap: wrap; }
+.action-add-btn { color: var(--brand-500); padding: 0; font-size: 14px; }
+.action-del-btn { color: var(--danger-500); padding: 0; font-size: 14px; }
+.doc-info-row { display: flex; align-items: center; gap: 16px; padding: 6px 0; font-size: 12px; color: var(--text-3); border-top: 1px solid var(--border-subtle); flex-wrap: wrap; }
 .page-config-tabs .tab-tip { font-size: 12px; color: #fa8c16; margin-bottom: 12px; }
 .page-config-table { width: 100%; border-collapse: collapse; font-size: 13px; }
-.page-config-table thead th { background: var(--surface-sunken, #f5f7fb); padding: 8px 6px; border-bottom: 1px solid var(--border-subtle, #eef2f7); text-align: left; font-weight: 500; font-size: 12px; color: var(--text-2, #475569); }
+.page-config-table thead th { background: var(--surface-sunken); padding: 8px 6px; border-bottom: 1px solid var(--border-subtle); text-align: left; font-weight: 500; font-size: 12px; color: var(--text-2); }
 .page-config-table tbody td { padding: 6px; border-bottom: 1px solid #f5f5f5; vertical-align: middle; }
-.page-config-table tbody tr:hover { background: var(--surface-sunken, #f5f7fb); }
+.page-config-table tbody tr:hover { background: var(--surface-sunken); }
 .cell-center { text-align: center; }
 .config-footer { display: flex; justify-content: flex-end; gap: 8px; padding: 12px 0 0; }
 </style>

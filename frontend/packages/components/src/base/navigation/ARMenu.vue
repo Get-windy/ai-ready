@@ -89,7 +89,7 @@ const router = ref(props.router);
       }
 
       &.is-active {
-        color: var(--ar-menu-active-text-color, #409eff);
+        color: var(--ar-menu-active-text-color, var(--brand-500));
         background-color: var(--ar-menu-active-bg, #ecf5ff);
       }
     }
@@ -105,7 +105,7 @@ const router = ref(props.router);
       }
 
       &.is-active {
-        color: var(--ar-menu-active-text-color, #409eff);
+        color: var(--ar-menu-active-text-color, var(--brand-500));
         background-color: var(--ar-menu-active-bg, #2d8cf0);
       }
     }

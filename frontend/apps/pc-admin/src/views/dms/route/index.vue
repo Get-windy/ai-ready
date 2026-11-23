@@ -442,7 +442,7 @@
                             title="从地图拾取起点"
                             placement="bottom"
                           >
-                            <a-button
+                            <a-button aria-label="定位"
                               size="small"
                               :type="pickTarget === 'planOrigin' ? 'primary' : 'default'"
                               @click="armPick('planOrigin')"
@@ -496,7 +496,7 @@
                             title="从地图拾取该目的地"
                             placement="bottom"
                           >
-                            <a-button
+                            <a-button aria-label="定位"
                               size="small"
                               :type="pickTarget === `planDest:${index}` ? 'primary' : 'default'"
                               @click="armPick(`planDest:${index}`)"
@@ -685,7 +685,7 @@
                   row-key="index"
                   :pagination="false as any"
                   size="small"
-                >
+                 :scroll="{ x: 'max-content' }">
                   <template #bodyCell="{ column, record }">
                     <template v-if="column.key === 'type'">
                       <a-tag :color="STOP_TYPE_COLOR[record.type] || 'default'">
@@ -1124,7 +1124,7 @@
                             title="从地图拾取待校验点"
                             placement="bottom"
                           >
-                            <a-button
+                            <a-button aria-label="定位"
                               size="small"
                               :type="pickTarget === 'fenceCheck' ? 'primary' : 'default'"
                               @click="armPick('fenceCheck')"
@@ -1176,7 +1176,7 @@
                       row-key="lat"
                       size="small"
                       style="margin-top: 8px"
-                    >
+                     :scroll="{ x: 'max-content' }">
                       <template #bodyCell="{ column, record }">
                         <template v-if="column.key === 'inside'">
                           <a-tag :color="record.inside ? 'green' : 'red'">
@@ -1291,7 +1291,7 @@
                     title="从地图拾取中心点"
                     placement="bottom"
                   >
-                    <a-button
+                    <a-button aria-label="定位"
                       size="small"
                       :type="pickTarget === 'fenceCenter' ? 'primary' : 'default'"
                       @click="armPick('fenceCenter')"
@@ -2737,14 +2737,14 @@ onBeforeUnmount(() => {
 .map-pane :deep(.route-map) { flex: 1; min-height: 0; }
 
 .coord-row { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
-.dest-row { border: 1px solid var(--border-subtle, #eef2f7); border-radius: 4px; padding: 6px 8px; margin-bottom: 6px; }
+.dest-row { border: 1px solid var(--border-subtle); border-radius: 4px; padding: 6px 8px; margin-bottom: 6px; }
 .dest-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 4px; }
 .dest-title { font-size: 12px; color: #606266; }
-.thin-divider { margin: 8px 0 !important; font-size: 12px; color: var(--text-3, #64748b); }
+.thin-divider { margin: 8px 0 !important; font-size: 12px; color: var(--text-3); }
 
 .result-block {
   margin-top: 12px;
-  border-top: 1px solid var(--border-subtle, #eef2f7);
+  border-top: 1px solid var(--border-subtle);
   padding-top: 8px;
 }
 .result-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
@@ -2753,19 +2753,19 @@ onBeforeUnmount(() => {
 
 .candidate-list { max-height: 320px; overflow: auto; }
 .candidate-item {
-  border: 1px solid var(--border-subtle, #eef2f7);
+  border: 1px solid var(--border-subtle);
   border-radius: 4px;
   padding: 6px 8px;
   margin-bottom: 6px;
   cursor: pointer;
 }
 .candidate-item:hover { border-color: #91caff; }
-.candidate-item.active { border-color: var(--brand-500, #2f6bff); background: #f0f7ff; }
-.candidate-addr { font-size: 13px; color: var(--text-1, #0f172a); }
-.candidate-meta { font-size: 12px; color: var(--text-3, #64748b); margin-top: 2px; display: flex; align-items: center; gap: 6px; }
+.candidate-item.active { border-color: var(--brand-500); background: #f0f7ff; }
+.candidate-addr { font-size: 13px; color: var(--text-1); }
+.candidate-meta { font-size: 12px; color: var(--text-3); margin-top: 2px; display: flex; align-items: center; gap: 6px; }
 .candidate-actions { margin-top: 2px; }
 
-.tips { margin-top: 10px; font-size: 12px; color: var(--text-3, #64748b); line-height: 1.7; }
+.tips { margin-top: 10px; font-size: 12px; color: var(--text-3); line-height: 1.7; }
 .tips p { margin: 0; }
 
 .fence-wrap { display: flex; gap: 12px; flex: 1; min-height: 520px; }
@@ -2783,7 +2783,7 @@ onBeforeUnmount(() => {
 .fence-form { flex: 1; min-width: 0; }
 .fence-map { width: 360px; height: 480px; flex-shrink: 0; }
 .polygon-actions { display: flex; align-items: center; gap: 8px; margin-top: 6px; }
-.polygon-hint { font-size: 12px; color: var(--text-3, #64748b); }
+.polygon-hint { font-size: 12px; color: var(--text-3); }
 
 .degrade-hint {
   display: flex;
@@ -2794,7 +2794,7 @@ onBeforeUnmount(() => {
   padding: 4px 8px;
   font-size: 12px;
   color: #d46b08;
-  background: #fff7e6;
+  background: var(--warning-50);
   border: 1px solid #ffe7ba;
   border-radius: 3px;
 }
@@ -2808,16 +2808,16 @@ onBeforeUnmount(() => {
 .config-source-hint {
   margin-top: 6px;
   font-size: 12px;
-  color: var(--success-500, #16a34a);
+  color: var(--success-500);
 }
 
-.search-area { padding: 8px 16px; background: var(--surface, #fff); border-bottom: 1px solid var(--border-subtle, #eef2f7); flex-shrink: 0; }
+.search-area { padding: 8px 16px; background: var(--surface); border-bottom: 1px solid var(--border-subtle); flex-shrink: 0; }
 .search-row { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
 .search-item { display: flex; align-items: center; gap: 6px; }
-.search-label { font-size: 13px; color: var(--text-2, #475569); white-space: nowrap; }
+.search-label { font-size: 13px; color: var(--text-2); white-space: nowrap; }
 .service-tag { margin-right: 4px; }
-.generate-count { font-size: 13px; color: var(--brand-500, #2f6bff); }
-.cell-link, .fence-table a { color: var(--brand-500, #2f6bff); cursor: pointer; }
+.generate-count { font-size: 13px; color: var(--brand-500); }
+.cell-link, .fence-table a { color: var(--brand-500); cursor: pointer; }
 .cell-link:hover, .fence-table a:hover { text-decoration: underline; }
 .btn-add { background: #ff6b35 !important; border-color: #ff6b35 !important; }
 

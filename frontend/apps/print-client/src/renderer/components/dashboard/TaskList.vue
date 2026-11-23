@@ -31,7 +31,7 @@ defineProps<{
 .empty {
   text-align: center;
   padding: 32px 0;
-  color: #969799;
+  color: var(--text-3);
   font-size: 14px;
 }
 
@@ -40,7 +40,7 @@ defineProps<{
   justify-content: space-between;
   align-items: center;
   padding: 10px 0;
-  border-bottom: 1px solid #f5f5f5;
+  border-bottom: 1px solid var(--border-subtle);
 }
 
 .task-row:last-child {
@@ -55,7 +55,7 @@ defineProps<{
 
 .task-name {
   font-size: 14px;
-  color: #333;
+  color: var(--text-1);
 }
 
 .task-status {
@@ -65,27 +65,27 @@ defineProps<{
 }
 
 .task-status.pending {
-  background: #fff1e6;
-  color: #ff976a;
+  background: var(--warning-50);
+  color: var(--warning-500);
 }
 
 .task-status.printing {
-  background: #e6f7ff;
-  color: #1988fa;
+  background: var(--brand-50);
+  color: var(--brand-500);
 }
 
 .task-status.completed {
-  background: #e6f9ed;
-  color: #07c160;
+  background: var(--success-50);
+  color: var(--success-500);
 }
 
 .task-status.failed {
-  background: #ffe6e6;
-  color: #f44;
+  background: var(--danger-50);
+  color: var(--danger-500);
 }
 
 .task-time {
   font-size: 12px;
-  color: #c0c4cc;
+  color: var(--text-4);
 }
 </style>

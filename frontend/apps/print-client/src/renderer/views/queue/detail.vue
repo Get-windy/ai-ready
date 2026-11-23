@@ -32,16 +32,16 @@ const taskDetail = ref<PrintTask | null>(null)
 const loading = ref(false)
 
 const statusMap = {
-  pending: { label: '待打印', color: '#969799' },
-  printing: { label: '打印中', color: '#1988fa' },
-  completed: { label: '已完成', color: '#07c160' },
-  failed: { label: '失败', color: '#f44' }
+  pending: { label: '待打印', color: 'var(--text-3)' },
+  printing: { label: '打印中', color: 'var(--brand-500)' },
+  completed: { label: '已完成', color: 'var(--success-500)' },
+  failed: { label: '失败', color: 'var(--danger-500)' }
 }
 
 const priorityMap = {
-  high: { label: '紧急', color: '#f44' },
-  normal: { label: '普通', color: '#1988fa' },
-  low: { label: '低', color: '#969799' }
+  high: { label: '紧急', color: 'var(--danger-500)' },
+  normal: { label: '普通', color: 'var(--brand-500)' },
+  low: { label: '低', color: 'var(--text-3)' }
 }
 
 onMounted(async () => {
@@ -50,7 +50,7 @@ onMounted(async () => {
 
 const loadTaskDetail = async () => {
   loading.value = true
-  
+
   try {
     const task = await window.electronAPI.tasks.getTaskById(taskId.value)
     taskDetail.value = task || {
@@ -78,7 +78,7 @@ const loadTaskDetail = async () => {
 
 const handleReprint = async () => {
   if (!taskDetail.value) return
-  
+
   try {
     await window.electronAPI.tasks.reprint(taskId.value)
     message.success('已重新发送打印任务')
@@ -89,7 +89,7 @@ const handleReprint = async () => {
 
 const handleCancel = async () => {
   if (!taskDetail.value) return
-  
+
   if (confirm('确定取消该打印任务？')) {
     try {
       await window.electronAPI.tasks.cancel(taskId.value)
@@ -114,12 +114,12 @@ const goBack = () => {
 <template>
   <div class="task-detail-page">
     <div class="page-header">
-      <button class="back-btn" @click="goBack">
+      <button type="button" class="back-btn" @click="goBack">
         ← 返回
       </button>
       <h1>任务详情</h1>
     </div>
-    
+
     <div v-if="taskDetail" class="detail-content">
       <Card title="基本信息">
         <div class="info-grid">
@@ -153,7 +153,7 @@ const goBack = () => {
           </div>
         </div>
       </Card>
-      
+
       <Card title="打印参数">
         <div class="info-grid">
           <div class="info-item">
@@ -174,7 +174,7 @@ const goBack = () => {
           </div>
         </div>
       </Card>
-      
+
       <Card title="时间信息">
         <div class="info-grid">
           <div class="info-item">
@@ -191,22 +191,22 @@ const goBack = () => {
           </div>
         </div>
       </Card>
-      
+
       <Card v-if="taskDetail.error" title="错误信息">
         <div class="error-content">
           {{ taskDetail.error }}
         </div>
       </Card>
-      
+
       <div class="action-buttons">
-        <button 
+        <button type="button"
           v-if="taskDetail.status === 'failed'"
           class="btn primary"
           @click="handleReprint"
         >
           重新打印
         </button>
-        <button 
+        <button type="button"
           v-if="taskDetail.status === 'pending' || taskDetail.status === 'printing'"
           class="btn danger"
           @click="handleCancel"
@@ -225,23 +225,23 @@ const goBack = () => {
     align-items: center;
     gap: 16px;
     margin-bottom: 24px;
-    
+
     .back-btn {
       padding: 8px 16px;
-      background: #f7f8fa;
+      background: var(--surface-hover);
       border: none;
       border-radius: 4px;
       cursor: pointer;
-      
+
       &:hover {
-        background: #ebedf0;
+        background: var(--border-subtle);
       }
     }
-    
+
     h1 {
       font-size: 20px;
       font-weight: 600;
-      color: #333;
+      color: var(--text-1);
     }
   }
 }
@@ -257,18 +257,18 @@ const goBack = () => {
   grid-template-columns: repeat(2, 1fr);
   gap: 16px;
   padding: 16px;
-  
+
   .info-item {
     display: flex;
-    
+
     .label {
       width: 100px;
-      color: #969799;
+      color: var(--text-3);
     }
-    
+
     .value {
-      color: #333;
-      
+      color: var(--text-1);
+
       &.status {
         font-weight: 600;
       }
@@ -278,8 +278,8 @@ const goBack = () => {
 
 .error-content {
   padding: 16px;
-  background: #fff1e6;
-  color: #f44;
+  background: var(--warning-50);
+  color: var(--danger-500);
   border-radius: 4px;
 }
 
@@ -287,28 +287,28 @@ const goBack = () => {
   display: flex;
   gap: 16px;
   margin-top: 16px;
-  
+
   .btn {
     padding: 12px 24px;
     border: none;
     border-radius: 4px;
     cursor: pointer;
-    
+
     &.primary {
-      background: #1988fa;
+      background: var(--brand-500);
       color: #fff;
-      
+
       &:hover {
-        background: #0e7cd3;
+        background: var(--brand-600);
       }
     }
-    
+
     &.danger {
-      background: #f44;
+      background: var(--danger-500);
       color: #fff;
-      
+
       &:hover {
-        background: #d63030;
+        background: var(--danger-600);
       }
     }
   }

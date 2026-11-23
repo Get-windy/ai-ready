@@ -13,7 +13,7 @@
             <a-space :size="8">
               <span
                 v-if="lastUpdated"
-                style="font-size: 12px; color: #999"
+                style="font-size: 12px; color: var(--text-4)"
               >更新于 {{ lastUpdated }}</span>
               <a-tag
                 v-if="assetData"
@@ -468,8 +468,8 @@ function handleError(err: any) { console.warn('[ErrorBoundary]', err) }
 <style scoped>
 .page-header { display: flex; justify-content: space-between; align-items: center; width: 100%; }
 .page-header__left { display: flex; flex-direction: column; gap: 2px; }
-.page-header__breadcrumb { font-size: 12px; color: var(--text-3, #64748b); }
-.page-header__title { font-size: 18px; font-weight: 600; color: var(--text-1, #0f172a); margin: 0; }
+.page-header__breadcrumb { font-size: 12px; color: var(--text-3); }
+.page-header__title { font-size: 18px; font-weight: 600; color: var(--text-1); margin: 0; }
 .page-header__right { display: flex; align-items: center; gap: 8px; }
 
 /* ── 快捷键提示 ──────────────────────── */
@@ -478,7 +478,7 @@ function handleError(err: any) { console.warn('[ErrorBoundary]', err) }
   align-items: center;
   gap: 4px;
   font-size: 12px;
-  color: var(--text-3, #64748b);
+  color: var(--text-3);
   user-select: none;
 }
 .shortcut-hint {
@@ -487,7 +487,7 @@ function handleError(err: any) { console.warn('[ErrorBoundary]', err) }
   gap: 2px;
   padding: 1px 4px;
   border-radius: 3px;
-  background: var(--surface-sunken, #f5f7fb);
+  background: var(--surface-sunken);
 }
 .shortcut-hint kbd {
   display: inline-flex;
@@ -498,9 +498,9 @@ function handleError(err: any) { console.warn('[ErrorBoundary]', err) }
   padding: 0 3px;
   font-family: 'SFMono-Regular', Consolas, 'Liberation Mono', Menlo, monospace;
   font-size: 11px;
-  color: #606266;
-  background: var(--surface, #fff);
-  border: 1px solid #d0d5dd;
+  color: var(--text-2);
+  background: var(--surface);
+  border: 1px solid var(--border-default);
   border-radius: 3px;
   box-shadow: 0 1px 0 #d0d5dd;
   line-height: 18px;

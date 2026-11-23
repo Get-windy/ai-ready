@@ -806,7 +806,7 @@ onMounted(loadProfile)
   flex-direction: column;
   flex: 1;
   min-height: 0;
-  background: var(--surface-sunken, #f5f7fb);
+  background: var(--surface-sunken);
 }
 
 .form-scroll-area {
@@ -823,7 +823,7 @@ onMounted(loadProfile)
   z-index: 10;
   margin-bottom: 8px;
   padding: 0 12px;
-  background: var(--surface, #fff);
+  background: var(--surface);
   border-radius: 6px;
 }
 
@@ -833,17 +833,17 @@ onMounted(loadProfile)
   align-items: center;
   justify-content: space-between;
   padding: 12px 24px;
-  background: var(--surface, #fff);
-  border-top: 1px solid var(--border-subtle, #eef2f7);
+  background: var(--surface);
+  border-top: 1px solid var(--border-subtle);
 }
 
 .footer-tip {
   font-size: 12px;
-  color: var(--text-3, #64748b);
+  color: var(--text-3);
 }
 
 .footer-tip em {
-  color: var(--danger-500, #e5484d);
+  color: var(--danger-500);
   font-style: normal;
 }
 
@@ -858,13 +858,13 @@ onMounted(loadProfile)
   width: 56px;
   height: 56px;
   object-fit: contain;
-  border: 1px solid var(--border-subtle, #eef2f7);
+  border: 1px solid var(--border-subtle);
   border-radius: 4px;
-  background: var(--surface-sunken, #f5f7fb);
+  background: var(--surface-sunken);
 }
 
 .logo-empty {
   font-size: 12px;
-  color: var(--text-4, #94a3b8);
+  color: var(--text-4);
 }
 </style>

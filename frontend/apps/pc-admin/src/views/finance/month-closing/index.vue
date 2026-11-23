@@ -394,8 +394,8 @@ onMounted(() => {
 <style scoped>
 .search-area {
   padding: 8px 16px;
-  background: var(--surface, #fff);
-  border-bottom: 1px solid var(--border-subtle, #eef2f7);
+  background: var(--surface);
+  border-bottom: 1px solid var(--border-subtle);
   flex-shrink: 0;
 }
 .search-row {
@@ -415,7 +415,7 @@ onMounted(() => {
 }
 .search-label {
   font-size: 13px;
-  color: var(--text-2, #475569);
+  color: var(--text-2);
   white-space: nowrap;
 }
 .table-area {
@@ -434,7 +434,7 @@ onMounted(() => {
   align-items: baseline;
   gap: 8px;
   padding: 8px 0;
-  border-bottom: 1px solid var(--border-subtle, #eef2f7);
+  border-bottom: 1px solid var(--border-subtle);
 }
 .check-item:last-child {
   border-bottom: none;
@@ -444,7 +444,7 @@ onMounted(() => {
   white-space: nowrap;
 }
 .check-detail {
-  color: var(--text-2, #475569);
+  color: var(--text-2);
   word-break: break-all;
 }
 :deep(.ant-input-sm),

@@ -287,7 +287,7 @@
             row-key="id"
             size="small"
             :locale="{ emptyText: '暂无应收单据明细' }"
-            :scroll="{ y: 240 }"
+            :scroll="{ x: 'max-content', y: 240 }"
           >
             <template #bodyCell="{ column, text }">
               <template v-if="['totalAmount', 'paidAmount', 'remainingAmount'].includes(column.dataIndex as string)">
@@ -798,12 +798,12 @@ onBeforeUnmount(() => {
 .search-grid { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; }
 .search-grid-sub { margin-top: 8px; }
 .search-item { display: flex; align-items: center; gap: 6px; }
-.search-label { color: var(--text-2, #475569); font-size: 13px; white-space: nowrap; }
+.search-label { color: var(--text-2); font-size: 13px; white-space: nowrap; }
 .search-actions { margin-left: auto; }
 .quick-dates { margin-left: 8px; }
 
 .table-area { flex: 1; min-height: 0; overflow: hidden; display: flex; flex-direction: column; }
 .reconcile-desc { margin-bottom: 12px; }
 .reconcile-detail-title { margin-bottom: 8px; font-weight: 600; }
-.reconcile-hint { font-weight: 400; color: var(--text-3, #64748b); font-size: 12px; }
+.reconcile-hint { font-weight: 400; color: var(--text-3); font-size: 12px; }
 </style>

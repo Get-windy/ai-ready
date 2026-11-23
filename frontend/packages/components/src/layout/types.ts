@@ -18,8 +18,8 @@ export interface ViewOption {
 export const DEFAULT_VIEW_OPTIONS: ViewOption[] = [
   { value: 'list', label: '列表', icon: '☰' },
   { value: 'kanban', label: '看板', icon: '▦' },
-  { value: 'calendar', label: '日历', icon: '📅' },
-  { value: 'graph', label: '图表', icon: '📊' }
+  { value: 'calendar', label: '日历', icon: '▤' },
+  { value: 'graph', label: '图表', icon: '◔' }
 ]
 
 export const DEFAULT_PAGE_SIZE_OPTIONS = [10, 20, 50, 100]

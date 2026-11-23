@@ -263,7 +263,8 @@ onMounted(() => {
 <style lang="scss" scoped>
 .apply-page {
   min-height: 100vh;
-  background: var(--surface-sunken, #f5f7fb);
+  min-height: 100dvh;
+  background: var(--surface-sunken);
   padding-bottom: calc(90px + env(safe-area-inset-bottom, 0px));
 }
 
@@ -277,7 +278,7 @@ onMounted(() => {
 }
 
 .amount {
-  color: #ee0a24;
+  color: var(--danger-500);
   font-weight: 600;
 }
 
@@ -287,7 +288,7 @@ onMounted(() => {
 
   .quick-title {
     font-size: 13px;
-    color: var(--text-3, #64748b);
+    color: var(--text-3);
     margin-bottom: 8px;
   }
 
@@ -300,14 +301,14 @@ onMounted(() => {
   .chip {
     padding: 6px 12px;
     border-radius: 999px;
-    background: var(--surface, #fff);
+    background: var(--surface);
     border: 1px solid var(--border-1, #e2e8f0);
     font-size: 12px;
-    color: var(--text-2, #334155);
+    color: var(--text-2);
 
     &.active {
-      border-color: var(--brand-500, #2f6bff);
-      color: var(--brand-500, #2f6bff);
+      border-color: var(--brand-500);
+      color: var(--brand-500);
       background: rgba(47, 107, 255, 0.06);
     }
   }
@@ -317,7 +318,7 @@ onMounted(() => {
   margin: 16px;
   font-size: 12px;
   line-height: 18px;
-  color: var(--text-3, #64748b);
+  color: var(--text-3);
 }
 
 .submit-bar {
@@ -326,7 +327,7 @@ onMounted(() => {
   right: 0;
   bottom: 0;
   padding: 10px 16px calc(10px + env(safe-area-inset-bottom, 0px));
-  background: var(--surface, #fff);
+  background: var(--surface);
   box-shadow: 0 -2px 10px rgba(15, 23, 42, 0.06);
 }
 
@@ -347,7 +348,7 @@ onMounted(() => {
     .close {
       font-size: 14px;
       font-weight: 400;
-      color: var(--brand-500, #2f6bff);
+      color: var(--brand-500);
     }
   }
 
@@ -377,7 +378,7 @@ onMounted(() => {
 
       .opt-no {
         font-size: 14px;
-        color: var(--text-1, #0f172a);
+        color: var(--text-1);
         word-break: break-all;
       }
     }
@@ -385,7 +386,7 @@ onMounted(() => {
     .opt-sub {
       margin-top: 6px;
       font-size: 12px;
-      color: var(--text-3, #64748b);
+      color: var(--text-3);
     }
   }
 }

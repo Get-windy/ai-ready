@@ -22,7 +22,7 @@
       >
         <template #actionCell="{ index }">
           <a-space :size="2">
-            <a-button
+            <a-button aria-label="新增"
               type="link"
               size="small"
               class="action-add-btn"
@@ -31,7 +31,7 @@
             >
               <PlusCircleOutlined />
             </a-button>
-            <a-button
+            <a-button aria-label="移除"
               type="link"
               size="small"
               class="action-del-btn"
@@ -272,14 +272,14 @@ onMounted(() => {
 
 <style scoped>
 .product-cell { display: flex; align-items: center; gap: 4px; }
-.action-add-btn { color: var(--brand-500, #2f6bff); padding: 0; font-size: 14px; }
-.action-del-btn { color: var(--danger-500, #e5484d); padding: 0; font-size: 14px; }
-.table-summary-row { display: flex; align-items: center; padding: 6px 12px; background: var(--surface-sunken, #f5f7fb); border-top: 1px solid var(--border-subtle, #eef2f7); font-size: 12px; font-weight: 600; flex-shrink: 0; }
+.action-add-btn { color: var(--brand-500); padding: 0; font-size: 14px; }
+.action-del-btn { color: var(--danger-500); padding: 0; font-size: 14px; }
+.table-summary-row { display: flex; align-items: center; padding: 6px 12px; background: var(--surface-sunken); border-top: 1px solid var(--border-subtle); font-size: 12px; font-weight: 600; flex-shrink: 0; }
 .summary-label { font-weight: 700; color: #262626; min-width: 60px; }
-.summary-red { color: var(--danger-500, #e5484d); font-weight: 700; min-width: 50px; text-align: right; }
+.summary-red { color: var(--danger-500); font-weight: 700; min-width: 50px; text-align: right; }
 .remark-section { padding: 4px 0; }
 .remark-row { display: flex; align-items: center; gap: 8px; margin-bottom: 4px; }
-.remark-label { font-size: 12px; color: var(--text-2, #475569); white-space: nowrap; min-width: 60px; }
+.remark-label { font-size: 12px; color: var(--text-2); white-space: nowrap; min-width: 60px; }
 .remark-input { flex: 1; }
-.doc-info-row { display: flex; align-items: center; gap: 16px; padding: 6px 0; font-size: 12px; color: var(--text-3, #64748b); border-top: 1px solid var(--border-subtle, #eef2f7); }
+.doc-info-row { display: flex; align-items: center; gap: 16px; padding: 6px 0; font-size: 12px; color: var(--text-3); border-top: 1px solid var(--border-subtle); }
 </style>

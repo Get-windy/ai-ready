@@ -1,6 +1,6 @@
 <template>
   <div class="column-config-table">
-    <a-table
+    <a-table :scroll="{ x: 'max-content' }"
       ref="tableRef"
       v-bind="forwardAttrs"
       :columns="visibleColumns"
@@ -199,7 +199,7 @@ const tableRef = ref()
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  color: var(--danger-500, #e5484d);
+  color: var(--danger-500);
   font-size: 15px;
   cursor: pointer;
   padding: 2px 4px;
@@ -216,8 +216,8 @@ const tableRef = ref()
   justify-content: center;
   align-items: center;
   padding: 12px 0;
-  background: var(--surface, #fff);
-  border-top: 1px solid var(--border-subtle, #eef2f7);
+  background: var(--surface);
+  border-top: 1px solid var(--border-subtle);
   margin-top: -1px;
   z-index: 1;
 }
@@ -227,7 +227,7 @@ const tableRef = ref()
 }
 
 .pagination-info {
-  color: var(--text-3, #64748b);
+  color: var(--text-3);
   font-size: 13px;
   margin-left: 16px;
 }

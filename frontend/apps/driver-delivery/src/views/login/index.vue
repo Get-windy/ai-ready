@@ -22,6 +22,8 @@ const form = ref({
 })
 
 const loading = ref(false)
+/** 登录失败的内联提示：Vant toast 读屏不友好，这里额外给一个 aria-live 区域 */
+const loginError = ref('')
 const showPassword = ref(false)
 const captchaImg = ref('')
 const captchaKey = ref('')
@@ -40,6 +42,7 @@ const refreshCaptcha = async () => {
 onMounted(refreshCaptcha)
 
 const handleLogin = async () => {
+  loginError.value = ''
   if (!form.value.username) {
     showToast('请输入账号')
     return
@@ -126,7 +129,8 @@ const handleLogin = async () => {
 
     router.replace('/order')
   } catch (err: any) {
-    showToast(err?.response?.data?.message || err?.message || '登录失败，请检查网络连接')
+    loginError.value = err?.response?.data?.message || err?.message || '登录失败，请检查网络连接'
+    showToast(loginError.value)
     refreshCaptcha()
   } finally {
     loading.value = false
@@ -189,6 +193,10 @@ const handleLogin = async () => {
           </Checkbox>
         </div>
         
+        <p v-if="loginError" class="login-error" role="alert" aria-live="assertive">
+          {{ loginError }}
+        </p>
+
         <div class="submit-section">
           <Button 
             block 
@@ -215,7 +223,8 @@ const handleLogin = async () => {
 <style lang="scss" scoped>
 .login-page {
   min-height: 100vh;
-  background: var(--surface, #fff);
+  min-height: 100dvh;
+  background: var(--surface);
   padding: 40px 20px;
 }
 
@@ -251,12 +260,12 @@ const handleLogin = async () => {
   .title {
     font-size: 24px;
     font-weight: 600;
-    color: var(--text-1, #0f172a);
+    color: var(--text-1);
   }
   
   .subtitle {
     font-size: 14px;
-    color: var(--text-3, #64748b);
+    color: var(--text-3);
     margin-top: 8px;
   }
 }
@@ -266,13 +275,23 @@ const handleLogin = async () => {
     padding: 16px;
     
     .link {
-      color: var(--brand-500, #2f6bff);
+      color: var(--brand-500);
     }
   }
   
   .submit-section {
     margin: 16px;
   }
+}
+
+.login-error {
+  margin: 12px 16px 0;
+  padding: 10px 12px;
+  border-radius: var(--radius-md, 10px);
+  background: var(--danger-50);
+  color: var(--danger-600);
+  font-size: 13px;
+  line-height: 1.5;
 }
 
 .other-login {
@@ -294,7 +313,7 @@ const handleLogin = async () => {
     span {
       margin-top: 8px;
       font-size: 12px;
-      color: var(--text-3, #64748b);
+      color: var(--text-3);
     }
   }
 }
@@ -305,12 +324,12 @@ const handleLogin = async () => {
   
   .footer-text {
     font-size: 12px;
-    color: var(--text-3, #64748b);
+    color: var(--text-3);
   }
   
   .footer-phone {
     font-size: 14px;
-    color: var(--brand-500, #2f6bff);
+    color: var(--brand-500);
     margin-top: 8px;
   }
 }
@@ -319,7 +338,7 @@ const handleLogin = async () => {
 .captcha-img {
   width: 96px;
   height: 36px;
-  border: 1px solid var(--border-subtle, #eef2f7);
+  border: 1px solid var(--border-subtle);
   border-radius: 4px;
   object-fit: cover;
   cursor: pointer;
@@ -330,8 +349,8 @@ const handleLogin = async () => {
   align-items: center;
   justify-content: center;
   font-size: 12px;
-  color: var(--text-3, #64748b);
-  background: var(--surface-sunken, #f5f7fb);
+  color: var(--text-3);
+  background: var(--surface-sunken);
   cursor: pointer;
 }
 </style>

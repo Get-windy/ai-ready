@@ -139,7 +139,11 @@ const routes: RouteRecordRaw[] = [
 
 const router = createRouter({
   history: createWebHistory(),
-  routes
+  routes,
+  // 切换页面回到顶部；浏览器前进/后退时恢复原滚动位置
+  scrollBehavior(_to, _from, savedPosition) {
+    return savedPosition || { top: 0 }
+  }
 })
 
 /** 无需登录即可访问的页面；其余页面一律要求登录（与管理端同一口径） */

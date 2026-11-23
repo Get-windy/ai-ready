@@ -309,7 +309,8 @@ onActivated(load)
 <style scoped lang="scss">
 .page {
   min-height: 100vh;
-  background: var(--surface-sunken, #f5f7fb);
+  min-height: 100dvh;
+  background: var(--surface-sunken);
   padding-bottom: 28px;
 }
 
@@ -319,7 +320,7 @@ onActivated(load)
 
 .header-card {
   margin: 12px;
-  background: #fff;
+  background: var(--surface);
   border-radius: 12px;
   padding: 16px;
   box-shadow: 0 2px 10px rgba(15, 23, 42, 0.04);
@@ -335,13 +336,13 @@ onActivated(load)
     flex: 1;
     font-size: 17px;
     font-weight: 600;
-    color: var(--text-1, #0f172a);
+    color: var(--text-1);
   }
 
   .code {
     margin: 6px 0 0;
     font-size: 12px;
-    color: var(--text-2, #475569);
+    color: var(--text-2);
   }
 
   .header-foot {
@@ -353,19 +354,19 @@ onActivated(load)
     .amount {
       font-size: 16px;
       font-weight: 600;
-      color: var(--brand-500, #2f6bff);
+      color: var(--brand-500);
     }
 
     .probability {
       font-size: 13px;
-      color: var(--text-2, #475569);
+      color: var(--text-2);
     }
   }
 }
 
 .action-panel {
   margin: 16px 12px 0;
-  background: #fff;
+  background: var(--surface);
   border-radius: 12px;
   padding: 14px;
   box-shadow: 0 2px 10px rgba(15, 23, 42, 0.04);
@@ -373,7 +374,7 @@ onActivated(load)
   .action-title {
     font-size: 14px;
     font-weight: 600;
-    color: var(--text-1, #0f172a);
+    color: var(--text-1);
     margin-bottom: 12px;
   }
 
@@ -390,7 +391,7 @@ onActivated(load)
   border-radius: 10px;
   background: rgba(47, 107, 255, 0.06);
   font-size: 13px;
-  color: var(--text-2, #475569);
+  color: var(--text-2);
 }
 
 .dialog-body {

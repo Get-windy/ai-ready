@@ -90,7 +90,7 @@
         row-key="id"
         size="small"
         bordered
-      >
+       :scroll="{ x: 'max-content' }">
         <template #bodyCell="{ column, record }">
           <template v-if="column.dataIndex === 'certType'">
             {{ CERT_TYPE_OPTIONS.find(o => o.value === record.certType)?.label || record.certType }}
@@ -140,6 +140,6 @@ function formatDateTime(value?: string): string {
   margin: 18px 0 10px;
   font-size: 14px;
   font-weight: 600;
-  color: var(--text-1, #0f172a);
+  color: var(--text-1);
 }
 </style>

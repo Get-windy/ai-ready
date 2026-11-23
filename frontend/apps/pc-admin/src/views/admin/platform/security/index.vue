@@ -666,7 +666,7 @@ onMounted(() => {
   flex-direction: column;
   flex: 1;
   min-height: 0;
-  background: var(--surface-sunken, #f5f7fb);
+  background: var(--surface-sunken);
 }
 
 .form-scroll-area {
@@ -697,27 +697,27 @@ onMounted(() => {
 
 .alert-list code {
   padding: 0 4px;
-  background: var(--surface-sunken, #f5f7fb);
+  background: var(--surface-sunken);
   border-radius: 3px;
   font-size: 12px;
 }
 
 .inline-tip {
   margin-left: 8px;
-  color: var(--text-3, #64748b);
+  color: var(--text-3);
   font-size: 12px;
 }
 
 .field-tip {
   padding: 0 0 16px;
-  color: var(--text-3, #64748b);
+  color: var(--text-3);
   font-size: 12px;
   line-height: 1.7;
 }
 
 .field-tip code {
   padding: 0 4px;
-  background: var(--surface-sunken, #f5f7fb);
+  background: var(--surface-sunken);
   border-radius: 3px;
 }
 
@@ -728,24 +728,24 @@ onMounted(() => {
   justify-content: space-between;
   gap: 16px;
   padding: 12px 24px;
-  background: var(--surface, #fff);
-  border-top: 1px solid var(--border-subtle, #eef2f7);
+  background: var(--surface);
+  border-top: 1px solid var(--border-subtle);
 }
 
 .footer-tip {
   font-size: 12px;
-  color: var(--text-3, #64748b);
+  color: var(--text-3);
   line-height: 1.6;
 }
 
 .footer-tip code {
   padding: 0 4px;
-  background: var(--surface-sunken, #f5f7fb);
+  background: var(--surface-sunken);
   border-radius: 3px;
 }
 
 .footer-tip em {
-  color: var(--danger-500, #e5484d);
+  color: var(--danger-500);
   font-style: normal;
 }
 </style>

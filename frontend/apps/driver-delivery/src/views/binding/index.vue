@@ -7,7 +7,7 @@
       <Cell
         title="检查结果"
         :value="inspectionResult === 1 ? '通过' : '不通过'"
-        :title-style="inspectionResult === 1 ? 'color: #07c160;' : 'color: #ee0a24;'"
+        :title-style="inspectionResult === 1 ? 'color: var(--success-500);' : 'color: var(--danger-500);'"
       />
       <Cell title="检查单号" :value="String(inspectionId)" />
     </CellGroup>
@@ -188,7 +188,8 @@ onMounted(async () => {
 <style scoped>
 .binding-page {
   min-height: 100vh;
-  background: var(--surface-sunken, #f5f7fb);
+  min-height: 100dvh;
+  background: var(--surface-sunken);
 }
 
 .binding-form {

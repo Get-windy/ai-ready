@@ -48,7 +48,7 @@
               title="页面配置"
               placement="bottom"
             >
-              <a-button
+              <a-button aria-label="设置"
                 size="small"
                 @click="showPageConfig = true"
               >
@@ -1109,17 +1109,17 @@ onMounted(async () => {
 </script>
 
 <style scoped>
-.search-area { padding: 8px 16px; background: var(--surface, #fff); border-bottom: 1px solid var(--border-subtle, #eef2f7); flex-shrink: 0; }
+.search-area { padding: 8px 16px; background: var(--surface); border-bottom: 1px solid var(--border-subtle); flex-shrink: 0; }
 .search-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 8px 12px; }
 .search-field-item { min-width: 150px; }
 .search-checkbox { display: flex; align-items: center; }
 .search-range { grid-column: span 2; }
 .search-action-group { display: flex; align-items: center; justify-content: flex-end; gap: 8px; min-width: 150px; }
 .table-area { flex: 1; min-height: 0; overflow: hidden; }
-.cell-link { color: var(--brand-500, #2f6bff); cursor: pointer; }
+.cell-link { color: var(--brand-500); cursor: pointer; }
 .cell-link:hover { text-decoration: underline; }
-.cell-empty { color: var(--text-4, #94a3b8); }
-.text-danger { color: var(--danger-500, #e5484d); }
+.cell-empty { color: var(--text-4); }
+.text-danger { color: var(--danger-500); }
 .qualify-tip { color: #fa8c16; font-size: 12px; }
 .detail-block { margin-top: 16px; }
 .modal-tip { color: #fa8c16; font-size: 12px; line-height: 1.6; }

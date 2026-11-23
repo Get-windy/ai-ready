@@ -49,17 +49,18 @@ const error = ref('')
 const activeTab = ref('info')
 
 const statusMap = {
-  normal: { label: '正常', color: '#07c160', bg: '#e8f7e8' },
-  warning: { label: '临期', color: '#ff976a', bg: '#fff3e0' },
-  expired: { label: '过期', color: '#f44', bg: '#ffe8e8' },
-  locked: { label: '锁定', color: '#969799', bg: '#f7f8fa' }
+  // 状态色统一走设计 token（暗色主题下自动跟随），底色用混合色而非写死浅色
+  normal: { label: '正常', color: 'var(--success-500)', bg: 'var(--success-50)' },
+  warning: { label: '临期', color: 'var(--warning-500)', bg: 'var(--warning-50)' },
+  expired: { label: '过期', color: 'var(--danger-500)', bg: 'var(--danger-50)' },
+  locked: { label: '锁定', color: 'var(--text-3)', bg: 'var(--surface-sunken)' }
 }
 
 const qualityMap = {
-  qualified: { label: '合格', color: '#07c160', icon: '✓', bg: '#e8f7e8' },
-  pending: { label: '待检', color: '#1988fa', icon: '?', bg: '#e8f0fe' },
-  rejected: { label: '不合格', color: '#f44', icon: '✗', bg: '#ffe8e8' },
-  unknown: { label: '未知', color: '#969799', icon: '-', bg: '#f7f8fa' }
+  qualified: { label: '合格', color: 'var(--success-500)', icon: '✓', bg: 'var(--success-50)' },
+  pending: { label: '待检', color: 'var(--brand-500)', icon: '?', bg: 'var(--brand-50)' },
+  rejected: { label: '不合格', color: 'var(--danger-500)', icon: '✗', bg: 'var(--danger-50)' },
+  unknown: { label: '未知', color: 'var(--text-3)', icon: '-', bg: 'var(--surface-sunken)' }
 }
 
 const sourceTypeMap: Record<string, string> = {
@@ -267,7 +268,7 @@ const formatDateTime = (date: string): string => {
                 class="progress-fill"
                 :style="{
                   width: expiryPercent + '%',
-                  background: daysUntilExpiry > 30 ? '#07c160' : daysUntilExpiry > 0 ? '#ff976a' : '#f44'
+                  background: daysUntilExpiry > 30 ? 'var(--success-500)' : daysUntilExpiry > 0 ? 'var(--warning-500)' : 'var(--danger-500)'
                 }"
               ></div>
             </div>
@@ -455,8 +456,9 @@ const formatDateTime = (date: string): string => {
 <style lang="scss" scoped>
 .batch-detail-page {
   padding: 16px;
-  background: var(--surface-sunken, #f5f7fb);
+  background: var(--surface-sunken);
   min-height: 100vh;
+  min-height: 100dvh;
 }
 
 .page-header {
@@ -468,7 +470,7 @@ const formatDateTime = (date: string): string => {
   h1 {
     font-size: 18px;
     font-weight: 600;
-    color: var(--text-1, #0f172a);
+    color: var(--text-1);
     flex: 1;
     text-align: center;
   }
@@ -479,7 +481,7 @@ const formatDateTime = (date: string): string => {
     gap: 4px;
     padding: 8px 12px;
     background: none;
-    color: var(--text-1, #0f172a);
+    color: var(--text-1);
     border: none;
     cursor: pointer;
   }
@@ -492,7 +494,7 @@ const formatDateTime = (date: string): string => {
       padding: 8px 16px;
       border: none;
       border-radius: 4px;
-      font-size: 12px;
+      font-size: 14px;
       cursor: pointer;
       &:disabled {
         opacity: 0.6;
@@ -500,13 +502,13 @@ const formatDateTime = (date: string): string => {
       }
 
       &.lock {
-        background: var(--surface-sunken, #f5f7fb);
-        color: var(--text-1, #0f172a);
-        border: 1px solid #dcdfe6;
+        background: var(--surface-sunken);
+        color: var(--text-1);
+        border: 1px solid var(--border-default);
       }
       
       &.unlock {
-        background: var(--success-500, #16a34a);
+        background: var(--success-500);
         color: #fff;
       }
     }
@@ -527,7 +529,7 @@ const formatDateTime = (date: string): string => {
     .batch-no {
       font-size: 16px;
       font-weight: 600;
-      color: var(--text-1, #0f172a);
+      color: var(--text-1);
     }
     
     .batch-status {
@@ -545,7 +547,7 @@ const formatDateTime = (date: string): string => {
       .progress-bar {
         flex: 1;
         height: 8px;
-        background: #ebedf0;
+        background: var(--border-subtle);
         border-radius: 4px;
         overflow: hidden;
         
@@ -557,8 +559,8 @@ const formatDateTime = (date: string): string => {
       }
       
       .progress-text {
-        font-size: 12px;
-        color: var(--text-2, #475569);
+        font-size: 14px;
+        color: var(--text-2);
       }
     }
   }
@@ -568,7 +570,7 @@ const formatDateTime = (date: string): string => {
   display: flex;
   gap: 8px;
   margin-bottom: 16px;
-  background: var(--surface, #fff);
+  background: var(--surface);
   padding: 8px;
   border-radius: 8px;
   
@@ -578,12 +580,12 @@ const formatDateTime = (date: string): string => {
     background: none;
     border: none;
     font-size: 14px;
-    color: var(--text-2, #475569);
+    color: var(--text-2);
     cursor: pointer;
     border-radius: 4px;
     
     &.active {
-      background: var(--brand-500, #2f6bff);
+      background: var(--brand-500);
       color: #fff;
     }
   }
@@ -592,7 +594,7 @@ const formatDateTime = (date: string): string => {
 .tab-content {
   .info-section {
     .info-card {
-      background: var(--surface, #fff);
+      background: var(--surface);
       border-radius: 8px;
       padding: 16px;
       margin-bottom: 12px;
@@ -600,10 +602,10 @@ const formatDateTime = (date: string): string => {
       h3 {
         font-size: 14px;
         font-weight: 600;
-        color: var(--text-1, #0f172a);
+        color: var(--text-1);
         margin-bottom: 12px;
         padding-bottom: 8px;
-        border-bottom: 1px solid var(--border-subtle, #eef2f7);
+        border-bottom: 1px solid var(--border-subtle);
       }
       
       .info-grid {
@@ -617,21 +619,21 @@ const formatDateTime = (date: string): string => {
           gap: 4px;
           
           .label {
-            font-size: 12px;
-            color: var(--text-3, #64748b);
+            font-size: 14px;
+            color: var(--text-3);
           }
           
           .value {
             font-size: 14px;
-            color: var(--text-1, #0f172a);
+            color: var(--text-1);
             
             &.highlight {
               font-weight: 600;
             }
             
             &.expiry {
-              &.warning { color: var(--warning-500, #f59e0b); }
-              &.expired { color: var(--danger-500, #e5484d); }
+              &.warning { color: var(--warning-500); }
+              &.expired { color: var(--danger-500); }
             }
           }
         }
@@ -639,7 +641,7 @@ const formatDateTime = (date: string): string => {
     }
     
     .quality-card {
-      background: var(--surface, #fff);
+      background: var(--surface);
       border-radius: 8px;
       padding: 16px;
       
@@ -670,8 +672,8 @@ const formatDateTime = (date: string): string => {
           }
           
           .check-date {
-            font-size: 12px;
-            color: var(--text-3, #64748b);
+            font-size: 14px;
+            color: var(--text-3);
             margin-top: 4px;
           }
         }
@@ -686,13 +688,13 @@ const formatDateTime = (date: string): string => {
           
           .label {
             width: 80px;
-            font-size: 12px;
-            color: var(--text-3, #64748b);
+            font-size: 14px;
+            color: var(--text-3);
           }
           
           .value {
             font-size: 14px;
-            color: var(--text-1, #0f172a);
+            color: var(--text-1);
           }
         }
       }
@@ -700,7 +702,7 @@ const formatDateTime = (date: string): string => {
       .check-btn {
         width: 100%;
         padding: 12px;
-        background: var(--brand-500, #2f6bff);
+        background: var(--brand-500);
         color: #fff;
         border: none;
         border-radius: 4px;
@@ -714,7 +716,7 @@ const formatDateTime = (date: string): string => {
         display: flex;
         gap: 12px;
         padding: 12px;
-        background: var(--surface, #fff);
+        background: var(--surface);
         border-radius: 8px;
         margin-bottom: 8px;
         
@@ -741,22 +743,22 @@ const formatDateTime = (date: string): string => {
             }
             
             .action-time {
-              font-size: 12px;
-              color: var(--text-3, #64748b);
+              font-size: 14px;
+              color: var(--text-3);
             }
           }
           
           .trace-details {
             display: flex;
             gap: 12px;
-            font-size: 12px;
-            color: var(--text-2, #475569);
+            font-size: 14px;
+            color: var(--text-2);
             margin-bottom: 4px;
           }
           
           .trace-remark {
-            font-size: 12px;
-            color: var(--text-3, #64748b);
+            font-size: 14px;
+            color: var(--text-3);
           }
         }
       }
@@ -764,7 +766,7 @@ const formatDateTime = (date: string): string => {
       .empty-trace {
         padding: 40px;
         text-align: center;
-        color: var(--text-3, #64748b);
+        color: var(--text-3);
       }
     }
   }
@@ -777,13 +779,13 @@ const formatDateTime = (date: string): string => {
   align-items: center;
   justify-content: center;
   padding: 60px;
-  color: var(--text-3, #64748b);
+  color: var(--text-3);
 
   .loading-spinner {
     width: 32px;
     height: 32px;
-    border: 3px solid var(--border-subtle, #eef2f7);
-    border-top-color: var(--brand-500, #2f6bff);
+    border: 3px solid var(--border-subtle);
+    border-top-color: var(--brand-500);
     border-radius: 50%;
     animation: spin 1s linear infinite;
   }
@@ -797,7 +799,7 @@ const formatDateTime = (date: string): string => {
   .retry-btn {
     margin-top: 16px;
     padding: 8px 20px;
-    background: var(--brand-500, #2f6bff);
+    background: var(--brand-500);
     color: #fff;
     border: none;
     border-radius: 4px;

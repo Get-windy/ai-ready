@@ -6,3 +6,5 @@ packages/styles/src/reset.css
 packages/themes/**
 **/*.svg
 **/variables.css
+# Sass 入口使用 @use 加载变量，stylelint 未配置 SCSS 自定义语法，@use 会被误报为未知 at-rule
+packages/components/src/styles/index.scss

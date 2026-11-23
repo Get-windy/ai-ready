@@ -48,11 +48,11 @@
           />
           <FileWordOutlined
             v-else-if="item.fileType?.includes('word') || item.fileType?.includes('document')"
-            style="color:#1890ff"
+            style="color: var(--brand-500)"
           />
           <FileWordOutlined
             v-else-if="item.fileName?.endsWith('.doc') || item.fileName?.endsWith('.docx')"
-            style="color:#1890ff"
+            style="color: var(--brand-500)"
           />
           <FileExcelOutlined
             v-else-if="item.fileType?.includes('sheet') || item.fileName?.endsWith('.xlsx') || item.fileName?.endsWith('.xls')"
@@ -211,18 +211,18 @@ defineExpose({ load })
 </script>
 
 <style scoped>
-.section-title { font-size: 14px; font-weight: 600; color: #262626; margin-bottom: 12px; padding-bottom: 10px; border-bottom: 1px solid var(--border-subtle, #eef2f7); }
+.section-title { font-size: 14px; font-weight: 600; color: #262626; margin-bottom: 12px; padding-bottom: 10px; border-bottom: 1px solid var(--border-subtle); }
 .attach-toolbar { margin-bottom: 12px; }
-.attach-empty { text-align: center; padding: 20px; color: var(--text-4, #94a3b8); background: var(--surface-sunken, #f5f7fb); border-radius: 6px; }
+.attach-empty { text-align: center; padding: 20px; color: var(--text-4); background: var(--surface-sunken); border-radius: 6px; }
 .attach-list { display: flex; flex-direction: column; gap: 6px; }
 .attach-item {
   display: flex; align-items: center; gap: 12px;
-  padding: 8px 12px; background: var(--surface-sunken, #f5f7fb); border-radius: 6px; border: 1px solid var(--border-subtle, #eef2f7);
+  padding: 8px 12px; background: var(--surface-sunken); border-radius: 6px; border: 1px solid var(--border-subtle);
 }
-.attach-item:hover { background: var(--surface-sunken, #f5f7fb); }
+.attach-item:hover { background: var(--surface-sunken); }
 .attach-icon { font-size: 20px; flex-shrink: 0; }
 .attach-info { flex: 1; min-width: 0; }
 .attach-name { font-size: 13px; color: #262626; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.attach-meta { font-size: 12px; color: var(--text-4, #94a3b8); }
+.attach-meta { font-size: 12px; color: var(--text-4); }
 .attach-actions { display: flex; gap: 4px; flex-shrink: 0; }
 </style>

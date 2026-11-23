@@ -108,7 +108,7 @@ const breadcrumbStyle = computed(() => ({
         cursor: pointer;
 
         &:hover {
-          color: var(--ar-breadcrumb-hover-color, #409eff);
+          color: var(--ar-breadcrumb-hover-color, var(--brand-500));
           text-decoration: underline;
         }
       }
@@ -123,7 +123,7 @@ const breadcrumbStyle = computed(() => ({
     transition: color 0.2s ease;
 
     &:hover {
-      color: var(--ar-breadcrumb-hover-color, #409eff);
+      color: var(--ar-breadcrumb-hover-color, var(--brand-500));
     }
   }
 

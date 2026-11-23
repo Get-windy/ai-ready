@@ -41,7 +41,7 @@
       </a-tag>
       <span
         v-if="selectedTags.length === 0"
-        style="color:#999"
+        style="color:var(--text-4)"
       >暂无标签</span>
     </div>
   </div>

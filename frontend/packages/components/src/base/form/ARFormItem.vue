@@ -1,6 +1,7 @@
 <template>
   <a-form-item
-    :name="name"
+    :class="['ar-form-item', { 'ar-form-item--required': required }]"
+    :name="fieldName"
     :label="label"
     :rules="rules"
     :required="required"
@@ -28,7 +29,13 @@ export interface Rule {
 }
 
 interface Props {
+  /**
+   * 字段名（对应 model 的 key）。AntD 依据 name 生成 label 的 for，
+   * 因此表单控件需用同名字段做 v-model，才能获得可访问名称。
+   */
   name?: string
+  /** 兼容 Element 写法：prop 等同于 name */
+  prop?: string
   label?: string
   labelWidth?: string | number
   required?: boolean
@@ -45,6 +52,8 @@ const props = withDefaults(defineProps<Props>(), {
   size: 'default'
 })
 
+const fieldName = computed(() => props.name || props.prop)
+
 const validateStatus = computed(() => {
   return props.error ? 'error' : undefined
 })
@@ -55,21 +64,16 @@ const help = computed(() => {
 </script>
 
 <style lang="scss" scoped>
+/* AntD 的标签与错误文案在子组件内渲染，必须用 :deep() 才能命中 */
 .ar-form-item {
-  &__label {
+  :deep(.ant-form-item-label > label) {
     font-weight: 500;
-    color: var(--ar-text-color-primary, #303133);
+    color: var(--ar-text-color-primary);
   }
 
-  &__content {
-    display: flex;
-    align-items: center;
-  }
-
-  &__error {
-    font-size: 12px;
-    color: var(--ar-color-danger, #f56c6c);
-    margin-top: var(--ar-spacing-xs, 4px);
+  :deep(.ant-form-item-explain-error) {
+    font-size: var(--ar-font-size-extra-small);
+    color: var(--ar-color-danger);
   }
 }
 </style>

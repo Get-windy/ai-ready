@@ -26,7 +26,7 @@ defineProps<{
 .empty {
   text-align: center;
   padding: 24px 0;
-  color: #969799;
+  color: var(--text-3);
   font-size: 14px;
 }
 
@@ -45,20 +45,20 @@ defineProps<{
 }
 
 .printer-dot.online {
-  background: #07c160;
+  background: var(--success-500);
 }
 
 .printer-dot.offline {
-  background: #969799;
+  background: var(--text-3);
 }
 
 .printer-dot.error {
-  background: #f44;
+  background: var(--danger-500);
 }
 
 .printer-name {
   font-size: 14px;
-  color: #333;
+  color: var(--text-1);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;

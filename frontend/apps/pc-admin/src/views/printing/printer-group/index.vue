@@ -56,7 +56,7 @@
           row-key="groupId"
           :pagination="pagination"
           @change="handleTableChange"
-        >
+         :scroll="{ x: 'max-content' }">
           <template #bodyCell="{ column, record }">
             <template v-if="column.key === 'status'">
               <a-tag :color="record.status === 'ACTIVE' ? 'green' : 'default'">
@@ -153,7 +153,7 @@
           row-key="_key"
           size="small"
           :pagination="false"
-        >
+         :scroll="{ x: 'max-content' }">
           <template #bodyCell="{ column, record, index }">
             <template v-if="column.key === 'clientId'">
               <a-select

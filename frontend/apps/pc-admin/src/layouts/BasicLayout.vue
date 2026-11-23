@@ -31,9 +31,14 @@
           :key="menu.id"
           class="mega-sidebar-item"
           :class="{ 'is-active': isMenuActive(menu) }"
+          role="button"
+          tabindex="0"
+          :aria-current="isMenuActive(menu) ? 'page' : undefined"
           :title="sidebarCollapsed ? menu.menuName : undefined"
           @mouseenter="handleSidebarHover(menu, $event.currentTarget as HTMLElement)"
           @click="handleSidebarClick(menu, $event.currentTarget as HTMLElement)"
+          @keydown.enter.prevent="handleSidebarClick(menu, $event.currentTarget as HTMLElement)"
+          @keydown.space.prevent="handleSidebarClick(menu, $event.currentTarget as HTMLElement)"
         >
           <component
             :is="getIcon(menu.icon)"
@@ -162,7 +167,7 @@
                   v-if="quickMenuItems.length === 0"
                   disabled
                 >
-                  <span style="color: #999;">暂无常用菜单</span>
+                  <span style="color: var(--text-4);">暂无常用菜单</span>
                 </a-menu-item>
               </a-menu>
             </template>
@@ -178,10 +183,11 @@
               type="text"
               size="small"
               class="header-btn"
+              aria-label="收藏夹"
               @click="showFavorites = !showFavorites"
             >
               <template #icon>
-                <StarOutlined :style="{ color: showFavorites ? '#faad14' : undefined }" />
+                <StarOutlined :style="{ color: showFavorites ? 'var(--warning-500)' : undefined }" />
               </template>
             </a-button>
           </a-tooltip>
@@ -202,6 +208,7 @@
                   type="text"
                   size="small"
                   class="header-btn"
+                  aria-label="通知中心"
                   @click="notif.showDropdown.value = !notif.showDropdown.value"
                 >
                   <template #icon>
@@ -219,7 +226,7 @@
                 >
                   <div style="display: flex; justify-content: space-between; align-items: center;">
                     <strong>通知</strong>
-                    <span style="font-size: 12px; color: #999;">
+                    <span style="font-size: 12px; color: var(--text-4);">
                       <a
                         style="margin-right: 8px;"
                         @click.stop="notif.markAllAsRead()"
@@ -234,7 +241,7 @@
                   key="empty"
                   disabled
                 >
-                  <div style="text-align: center; padding: 20px 0; color: #999;">
+                  <div style="text-align: center; padding: 20px 0; color: var(--text-4);">
                     <BellOutlined style="font-size: 24px; display: block; margin-bottom: 8px;" />
                     暂无通知
                   </div>
@@ -244,7 +251,7 @@
                   v-for="item in notif.notifications.value.slice(0, 10)"
                   :key="item.id"
                   :class="{ 'notif-unread': !item.read }"
-                  style="height: auto; padding: 8px 16px; white-space: normal; border-bottom: 1px solid #f0f0f0;"
+                  style="height: auto; padding: 8px 16px; white-space: normal; border-bottom: 1px solid var(--border-subtle);"
                   @click="notif.goToNotificationPage()"
                 >
                   <div style="display: flex; justify-content: space-between; align-items: flex-start;">
@@ -253,7 +260,7 @@
                         <a-badge
                           v-if="!item.read"
                           status="processing"
-                          color="#1890ff"
+                          color="var(--brand-500)"
                         />
                         {{ item.title }}
                       </div>
@@ -418,7 +425,11 @@
             v-for="item in recentStore.favoriteList"
             :key="item.id"
             class="favorite-item"
+            role="button"
+            tabindex="0"
             @click="navigateTo(item.path)"
+            @keydown.enter.prevent="navigateTo(item.path)"
+            @keydown.space.prevent="navigateTo(item.path)"
           >
             <StarFilled class="favorite-star" />
             <span>{{ item.title }}</span>
@@ -439,6 +450,7 @@
         id="main-content"
         class="layout-content"
         role="main"
+        tabindex="-1"
         :style="{
           padding: contentPadding,
           minHeight: contentMinHeight
@@ -446,7 +458,7 @@
       >
         <!-- 权限预览中：全局提示 + 一键结束（仅模拟开启时渲染） -->
         <SimulationBanner />
-        <router-view v-slot="{ Component, route }">
+        <router-view v-slot="{ Component }">
           <transition
             name="fade"
             mode="out-in"
@@ -588,7 +600,8 @@ const contentMinHeight = computed(() => {
   const header = parseInt(headerHeight.value.replace('px', ''))
   const padding = parseInt(contentPadding.value.replace('px', ''))
   const tabsHeight = 40
-  return `calc(100vh - ${header + tabsHeight + padding * 2}px)`
+  // 使用动态视口单位，避免移动端/缩放场景下 100vh 与实际可视区不一致
+  return `calc(100dvh - ${header + tabsHeight + padding * 2}px)`
 })
 
 // 初始化标签页（必须在 watcher 之前，否则 immediate: true 的 watcher 打开的 tab 会被 initTabs 重置掉）
@@ -959,12 +972,15 @@ const clearAllFavorites = () => {
 <style scoped>
 .basic-layout {
   height: 100vh;
+  /* 移动端动态视口高度，避免地址栏显示/隐藏时出现空白或截断 */
+  height: 100dvh;
   overflow: hidden;
 }
 
 /* 主内容区域：整体不滚动 */
 .basic-layout > .ant-layout {
   height: 100vh;
+  height: 100dvh;
   overflow: hidden;
 }
 
@@ -972,9 +988,10 @@ const clearAllFavorites = () => {
 .mega-sidebar {
   width: 140px;
   height: 100vh;
+  height: 100dvh;
   display: flex;
   flex-direction: column;
-  background: var(--ink-900, #0f172a);
+  background: var(--ink-900);
   overflow: hidden;
   flex-shrink: 0;
   transition: width 0.25s ease;
@@ -1007,7 +1024,7 @@ const clearAllFavorites = () => {
 .mega-sidebar-logo-text {
   font-size: 16px;
   font-weight: 700;
-  color: var(--brand-500, #2f6bff);
+  color: var(--brand-500);
   margin-left: 6px;
   white-space: nowrap;
   letter-spacing: 1px;
@@ -1102,7 +1119,7 @@ const clearAllFavorites = () => {
   top: 6px;
   bottom: 6px;
   width: 3px;
-  background: var(--danger-500, #e5484d);
+  background: var(--danger-500);
   border-radius: 0 2px 2px 0;
   opacity: 0;
   transition: opacity 0.2s;
@@ -1113,8 +1130,8 @@ const clearAllFavorites = () => {
 }
 
 .layout-header {
-  background: var(--surface, #fff);
-  border-bottom: 1px solid var(--border-default, #e2e8f0);
+  background: var(--surface);
+  border-bottom: 1px solid var(--border-default);
   padding: 0 10px;
   display: flex;
   justify-content: space-between;
@@ -1122,7 +1139,7 @@ const clearAllFavorites = () => {
   box-shadow: 0 1px 4px rgba(0, 0, 0, 0.08);
   position: sticky;
   top: 0;
-  z-index: 100;
+  z-index: var(--z-sticky);
 }
 
 .header-left {
@@ -1209,7 +1226,7 @@ const clearAllFavorites = () => {
 
 .username {
   font-size: 13px;
-  color: var(--danger-500, #e5484d);
+  color: var(--danger-500);
   font-weight: 500;
 }
 
@@ -1245,7 +1262,7 @@ const clearAllFavorites = () => {
 .help-phone-item {
   font-weight: 600;
   font-size: 14px;
-  color: var(--text-1, #0f172a);
+  color: var(--text-1);
 }
 
 .layout-content {
@@ -1285,11 +1302,11 @@ const clearAllFavorites = () => {
 }
 
 .favorite-item:hover {
-  background: var(--color-primary-bg, #e6f7ff);
+  background: var(--color-primary-bg);
 }
 
 .favorite-star {
-  color: var(--warning-500, #f59e0b);
+  color: var(--warning-500);
   font-size: 14px;
 }
 

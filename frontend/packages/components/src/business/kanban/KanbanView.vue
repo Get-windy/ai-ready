@@ -9,7 +9,21 @@
           class="ar-kanban-refresh-btn"
           @click="handleRefresh"
         >
-          <span class="ar-kanban-refresh-icon">🔄</span>
+          <svg
+            class="ar-kanban-refresh-icon"
+            viewBox="0 0 24 24"
+            width="16"
+            height="16"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.75"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            aria-hidden="true"
+          >
+            <path d="M20 12a8 8 0 1 1-2.4-5.7" />
+            <path d="M20 4v5h-5" />
+          </svg>
           <span class="ar-kanban-refresh-text">刷新</span>
         </button>
         <slot name="toolbar-right" />
@@ -25,7 +39,6 @@
         <KanbanColumn
           :status="column.status"
           :title="column.title"
-          :status-icon="column.icon"
           :cards="getCardsByStatus(column.status)"
           :show-add-button="showAddButton"
           :color="column.color"
@@ -71,11 +84,11 @@ interface Props {
 const props = withDefaults(defineProps<Props>(), {
   data: () => [],
   columns: () => [
-    { status: 0, title: '草稿', icon: '📝', color: '#909399' },
-    { status: 1, title: '待审批', icon: '⏳', color: '#e6a23c' },
-    { status: 2, title: '已审批', icon: '✅', color: '#67c23a' },
-    { status: 3, title: '进行中', icon: '🔄', color: '#409eff' },
-    { status: 4, title: '完成', icon: '🎉', color: '#52c41a' }
+    { status: 0, title: '草稿', color: 'var(--text-3)' },
+    { status: 1, title: '待审批', color: 'var(--warning-500)' },
+    { status: 2, title: '已审批', color: 'var(--success-500)' },
+    { status: 3, title: '进行中', color: 'var(--brand-500)' },
+    { status: 4, title: '完成', color: 'var(--success-600)' }
   ],
   showAddButton: false,
   statusField: 'status'
@@ -147,8 +160,8 @@ const handleRefresh = () => {
   transition: all var(--ar-transition-duration, 0.2s);
 
   &:hover {
-    border-color: var(--ar-color-primary, #409eff);
-    color: var(--ar-color-primary, #409eff);
+    border-color: var(--ar-color-primary, var(--brand-500));
+    color: var(--ar-color-primary, var(--brand-500));
   }
 }
 

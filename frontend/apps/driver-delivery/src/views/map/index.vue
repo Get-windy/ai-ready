@@ -565,7 +565,8 @@ onBeforeUnmount(() => {
 <style lang="scss" scoped>
 .map-page {
   min-height: 100vh;
-  background: var(--surface-sunken, #f5f7fb);
+  min-height: 100dvh;
+  background: var(--surface-sunken);
   padding-bottom: 60px;
 }
 
@@ -592,7 +593,7 @@ onBeforeUnmount(() => {
   background: rgba(255, 255, 255, 0.95);
   box-shadow: 0 2px 10px rgba(15, 23, 42, 0.12);
   font-size: 11px;
-  color: var(--text-3, #64748b);
+  color: var(--text-3);
   pointer-events: none;
 }
 
@@ -601,8 +602,8 @@ onBeforeUnmount(() => {
   align-items: center;
   justify-content: space-around;
   padding: 12px 8px;
-  background: var(--surface, #fff);
-  border-bottom: 1px solid var(--border-default, #eef2f7);
+  background: var(--surface);
+  border-bottom: 1px solid var(--border-default);
 
   .stat-item {
     display: flex;
@@ -614,14 +615,14 @@ onBeforeUnmount(() => {
   .stat-value {
     font-size: 19px;
     font-weight: 600;
-    color: var(--text-1, #0f172a);
+    color: var(--text-1);
     line-height: 1.2;
   }
 
   .stat-label {
     margin-top: 3px;
     font-size: 11px;
-    color: var(--text-3, #64748b);
+    color: var(--text-3);
   }
 }
 
@@ -651,14 +652,14 @@ onBeforeUnmount(() => {
   background: linear-gradient(160deg, #f8fafc, #e9eef6);
 
   .fallback-icon {
-    color: var(--brand-500, #2f6bff);
+    color: var(--brand-500);
   }
 
   .fallback-title {
     margin-top: 10px;
     font-size: 15px;
     font-weight: 600;
-    color: var(--text-1, #0f172a);
+    color: var(--text-1);
   }
 
   .fallback-desc {
@@ -666,7 +667,7 @@ onBeforeUnmount(() => {
     max-width: 320px;
     font-size: 12px;
     line-height: 1.6;
-    color: var(--text-3, #64748b);
+    color: var(--text-3);
   }
 
   .retry-btn {
@@ -674,7 +675,7 @@ onBeforeUnmount(() => {
     padding: 6px 18px;
     font-size: 13px;
     color: #fff;
-    background: var(--brand-500, #2f6bff);
+    background: var(--brand-500);
     border: none;
     border-radius: 16px;
   }
@@ -692,12 +693,12 @@ onBeforeUnmount(() => {
     .header-title {
       font-size: 16px;
       font-weight: 600;
-      color: var(--text-1, #0f172a);
+      color: var(--text-1);
     }
 
     .list-count {
       font-size: 12px;
-      color: var(--text-3, #64748b);
+      color: var(--text-3);
     }
   }
 }
@@ -707,7 +708,7 @@ onBeforeUnmount(() => {
   transition: box-shadow 0.2s ease;
 
   &.active {
-    box-shadow: 0 0 0 2px var(--brand-500, #2f6bff);
+    box-shadow: 0 0 0 2px var(--brand-500);
   }
 
   .point-header {
@@ -722,7 +723,7 @@ onBeforeUnmount(() => {
       width: 20px;
       height: 20px;
       border-radius: 50%;
-      background: var(--brand-500, #2f6bff);
+      background: var(--brand-500);
       color: #fff;
       font-size: 11px;
       font-weight: 600;
@@ -738,7 +739,7 @@ onBeforeUnmount(() => {
       padding: 1px 6px;
       border-radius: 4px;
       background: #f1f5f9;
-      color: var(--text-3, #64748b);
+      color: var(--text-3);
       font-size: 11px;
     }
   }
@@ -751,11 +752,11 @@ onBeforeUnmount(() => {
       .label {
         width: 50px;
         flex: 0 0 auto;
-        color: var(--text-3, #64748b);
+        color: var(--text-3);
       }
 
       .value {
-        color: var(--text-1, #0f172a);
+        color: var(--text-1);
         word-break: break-all;
       }
     }
@@ -767,16 +768,19 @@ onBeforeUnmount(() => {
     justify-content: flex-end;
 
     .action-btn {
-      padding: 4px 12px;
-      font-size: 12px;
-      border-radius: 4px;
-      background: var(--surface, #fff);
-      border: 1px solid var(--border-default, #e2e8f0);
-      color: var(--text-1, #0f172a);
+      /* 触控目标 ≥44×44px（原 26px 高，移动端很难点中） */
+      min-height: 44px;
+      min-width: 44px;
+      padding: 10px 14px;
+      font-size: 13px;
+      border-radius: 8px;
+      background: var(--surface);
+      border: 1px solid var(--border-default);
+      color: var(--text-1);
 
       &.primary {
-        background: var(--brand-500, #2f6bff);
-        border-color: var(--brand-500, #2f6bff);
+        background: var(--brand-500);
+        border-color: var(--brand-500);
         color: #fff;
       }
 

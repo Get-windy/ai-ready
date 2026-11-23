@@ -12,7 +12,7 @@
           </a-button>
           <a-badge :status="loading ? 'processing' : (hasError ? 'error' : 'success')" />
           <span v-if="lastUpdateTime" class="update-time">最后更新: {{ lastUpdateTime }}</span>
-          <a-button size="small" class="toolbar-btn" @click="fetchData">
+          <a-button aria-label="刷新" size="small" class="toolbar-btn" @click="fetchData">
             <template #icon><ReloadOutlined /></template>
           </a-button>
         </a-space>
@@ -570,7 +570,7 @@ onMounted(() => {
 </script>
 
 <style scoped>
-.search-area { padding: 8px 16px; background: var(--surface, #fff); border-bottom: 1px solid var(--border-subtle, #eef2f7); flex-shrink: 0; }
+.search-area { padding: 8px 16px; background: var(--surface); border-bottom: 1px solid var(--border-subtle); flex-shrink: 0; }
 .search-container:not(:has([data-expanded])) > .search-grid { max-height: 84px; overflow: hidden; }
 .search-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 12px; align-items: center; }
 .search-field-item { display: flex; min-width: 0; }
@@ -581,13 +581,13 @@ onMounted(() => {
 .search-field-item :deep(.ant-picker) { width: 100%; }
 .range-wrap { display: flex; align-items: center; width: 100%; gap: 4px; }
 .range-wrap :deep(.ant-input-number) { flex: 1; min-width: 0; }
-.range-sep { color: var(--text-3, #64748b); flex-shrink: 0; }
+.range-sep { color: var(--text-3); flex-shrink: 0; }
 .search-action-item { flex-shrink: 0; }
 .search-action-group { display: flex; flex-wrap: nowrap; align-items: center; }
 .search-action-group .search-field-item { width: auto; flex: 0 0 auto; margin-right: 4px; }
 .search-more-toggle { margin-top: 4px; display: flex; align-items: center; justify-content: center; gap: 8px; }
 .search-more-toggle::before,
 .search-more-toggle::after { content: ''; flex: 1; height: 1px; background: #e8e8e8; }
-.update-time { font-size: 12px; color: var(--text-3, #64748b); }
+.update-time { font-size: 12px; color: var(--text-3); }
 .toolbar-btn { font-size: 13px; }
 </style>

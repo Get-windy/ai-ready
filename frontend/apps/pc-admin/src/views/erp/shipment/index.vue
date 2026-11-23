@@ -238,7 +238,7 @@
           <template #action="{ record }">
             <a-space>
               <a-tooltip title="查看详情">
-                <a-button
+                <a-button aria-label="查看"
                   v-permission="'sale:outbound:view'"
                   type="link"
                   size="small"
@@ -253,7 +253,7 @@
                 v-if="record.status === 1"
                 title="审核"
               >
-                <a-button
+                <a-button aria-label="完成"
                   v-permission="'sale:outbound:approve'"
                   type="link"
                   size="small"
@@ -268,7 +268,7 @@
                 v-if="record.status === 8"
                 title="出库"
               >
-                <a-button
+                <a-button aria-label="导出"
                   v-permission="'sale:outbound:update'"
                   type="link"
                   size="small"
@@ -290,7 +290,7 @@
                 @print-error="handlePrintError"
               />
               <a-dropdown trigger="click">
-                <a-button
+                <a-button aria-label="更多"
                   type="link"
                   size="small"
                   class="action-more-btn"
@@ -499,7 +499,7 @@
           size="small"
           bordered
           row-key="id"
-        >
+         :scroll="{ x: 'max-content' }">
           <template #bodyCell="{ column, record }">
             <template v-if="column.key === 'unitPrice' || column.key === 'amount'">
               <span class="amount-cell">¥{{ formatAmount(column.key === 'amount' ? record.amount : record.unitPrice) }}</span>
@@ -785,7 +785,7 @@
         row-key="tempId"
         size="small"
         bordered
-      >
+       :scroll="{ x: 'max-content' }">
         <template #bodyCell="{ column, record, index }">
           <template v-if="column.key === 'product'">
             <a-select
@@ -803,7 +803,7 @@
               <template #option="{ label, productCode, productName, productSpec }">
                 <div>
                   <div>{{ productName || label }}</div>
-                  <div style="font-size: 12px; color: #999;">
+                  <div style="font-size: 12px; color: var(--text-4);">
                     {{ productCode }}{{ productSpec ? ` / ${productSpec}` : '' }}
                   </div>
                 </div>
@@ -1846,7 +1846,7 @@ onUnmounted(() => {
 .shipment-page-title {
   font-size: 18px;
   font-weight: 600;
-  color: var(--text-1, #0f172a);
+  color: var(--text-1);
   margin: 0;
 }
 
@@ -1861,10 +1861,10 @@ onUnmounted(() => {
   align-items: center;
   gap: 4px;
   font-size: 12px;
-  color: var(--text-3, #64748b);
+  color: var(--text-3);
   padding: 2px 8px;
   border-radius: 4px;
-  background: var(--surface-sunken, #f5f7fb);
+  background: var(--surface-sunken);
   user-select: none;
 }
 
@@ -1873,7 +1873,7 @@ onUnmounted(() => {
   display: flex;
   align-items: center;
   padding: 16px;
-  background: var(--surface, #fff);
+  background: var(--surface);
   border-radius: 8px;
   box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08);
   transition: all 0.3s;
@@ -1907,20 +1907,20 @@ onUnmounted(() => {
 
 .summary-title {
   font-size: 14px;
-  color: var(--text-2, #475569);
+  color: var(--text-2);
   margin-bottom: 4px;
 }
 
 .summary-value {
   font-size: 24px;
   font-weight: 600;
-  color: var(--text-1, #0f172a);
+  color: var(--text-1);
   font-family: 'SFMono-Regular', Consolas, 'Liberation Mono', Menlo, 'Courier New', monospace;
   font-variant-numeric: tabular-nums;
 }
 
 .summary-value.warning {
-  color: var(--warning-500, #f59e0b);
+  color: var(--warning-500);
 }
 
 .data-status {
@@ -1928,11 +1928,11 @@ onUnmounted(() => {
   align-items: center;
   gap: 8px;
   font-size: 12px;
-  color: var(--text-2, #475569);
+  color: var(--text-2);
 }
 
 .update-time {
-  color: var(--text-3, #64748b);
+  color: var(--text-3);
 }
 
 .stats-summary {
@@ -1949,7 +1949,7 @@ onUnmounted(() => {
 }
 
 .stats-label {
-  color: var(--text-2, #475569);
+  color: var(--text-2);
 }
 
 .stats-value {
@@ -1958,15 +1958,15 @@ onUnmounted(() => {
 }
 
 .stats-value.pending {
-  color: var(--warning-500, #f59e0b);
+  color: var(--warning-500);
 }
 
 .stats-value.processing {
-  color: var(--brand-500, #2f6bff);
+  color: var(--brand-500);
 }
 
 .stats-value.completed {
-  color: var(--success-500, #16a34a);
+  color: var(--success-500);
 }
 
 .table-empty {
@@ -1982,7 +1982,7 @@ onUnmounted(() => {
 }
 
 .table-empty-text {
-  color: var(--text-3, #64748b);
+  color: var(--text-3);
   margin-top: 12px;
 }
 
@@ -1995,7 +1995,7 @@ onUnmounted(() => {
 .amount-cell {
   font-family: 'SFMono-Regular', Consolas, 'Liberation Mono', Menlo, 'Courier New', monospace;
   font-variant-numeric: tabular-nums;
-  color: var(--danger-500, #e5484d);
+  color: var(--danger-500);
   font-weight: 500;
 }
 
@@ -2009,7 +2009,7 @@ onUnmounted(() => {
 }
 
 .empty-text {
-  color: var(--text-3, #64748b);
+  color: var(--text-3);
 }
 
 .detail-items-section {
@@ -2019,7 +2019,7 @@ onUnmounted(() => {
 .section-title {
   font-size: 14px;
   font-weight: 600;
-  color: var(--text-1, #0f172a);
+  color: var(--text-1);
   margin-bottom: 12px;
 }
 
@@ -2031,7 +2031,7 @@ onUnmounted(() => {
 /* 详情弹窗表格 */
 .detail-modal :deep(.ant-descriptions-item-label) {
   font-weight: 500;
-  background: var(--surface-sunken, #f5f7fb);
+  background: var(--surface-sunken);
 }
 
 /* 表格容器自动撑满 */
@@ -2047,7 +2047,7 @@ onUnmounted(() => {
   align-items: center;
   gap: 4px;
   font-size: 12px;
-  color: var(--text-3, #64748b);
+  color: var(--text-3);
   user-select: none;
 }
 .shortcut-hint {
@@ -2056,7 +2056,7 @@ onUnmounted(() => {
   gap: 2px;
   padding: 1px 4px;
   border-radius: 3px;
-  background: var(--surface-sunken, #f5f7fb);
+  background: var(--surface-sunken);
 }
 .shortcut-hint kbd {
   display: inline-flex;
@@ -2067,9 +2067,9 @@ onUnmounted(() => {
   padding: 0 3px;
   font-family: 'SFMono-Regular', Consolas, 'Liberation Mono', Menlo, monospace;
   font-size: 11px;
-  color: #606266;
-  background: var(--surface, #fff);
-  border: 1px solid #d0d5dd;
+  color: var(--text-2);
+  background: var(--surface);
+  border: 1px solid var(--border-default);
   border-radius: 3px;
   box-shadow: 0 1px 0 #d0d5dd;
   line-height: 18px;

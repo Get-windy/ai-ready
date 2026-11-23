@@ -51,7 +51,7 @@
           <template #actionCell="{ index, empty }">
             <template v-if="!empty">
               <a-space :size="2">
-                <a-button
+                <a-button aria-label="新增"
                   type="link"
                   size="small"
                   class="action-add-btn"
@@ -60,7 +60,7 @@
                 >
                   <PlusCircleOutlined />
                 </a-button>
-                <a-button
+                <a-button aria-label="移除"
                   type="link"
                   size="small"
                   class="action-del-btn"
@@ -73,7 +73,7 @@
             </template>
             <template v-else>
               <a-space :size="2">
-                <a-button
+                <a-button aria-label="新增"
                   type="link"
                   size="small"
                   class="action-add-btn"
@@ -82,7 +82,7 @@
                 >
                   <PlusCircleOutlined />
                 </a-button>
-                <a-button
+                <a-button aria-label="移除"
                   type="link"
                   size="small"
                   class="action-del-btn"
@@ -268,9 +268,11 @@
                   class="pay-btn"
                   :style="{ background: m.color }"
                   :class="{ active: methodAmounts[m.value] > 0 }"
+                  :aria-label="`${m.label}收款`"
+                  :aria-pressed="methodAmounts[m.value] > 0"
                   @click="focusPayment(m.value)"
                 >
-                  <span class="pay-btn-icon">{{ m.icon }}</span>
+                  <span class="pay-btn-icon"><component :is="m.icon" /></span>
                   <span>{{ m.label }}</span>
                 </button>
               </div>
@@ -353,7 +355,7 @@
             :pagination="false"
             size="small"
             row-key="key"
-            :scroll="{ y: 380 }"
+            :scroll="{ x: 'max-content', y: 380 }"
           >
             <template #bodyCell="{ column, record }">
               <template v-if="column.key === 'visible'">
@@ -505,13 +507,13 @@
         <template #header>
           <div
             v-if="memberSearchResults.length === 0 && !memberSearching"
-            style="color:#999;text-align:center;padding:16px 0"
+            style="color:var(--text-4);text-align:center;padding:16px 0"
           >
             未找到会员，可继续以散客下单
           </div>
         </template>
       </a-list>
-      <div style="margin-top:8px;color:#999;font-size:12px">
+      <div style="margin-top:8px;color:var(--text-4);font-size:12px">
         提示：不选择会员则按散客下账
       </div>
     </a-modal>
@@ -609,13 +611,13 @@
               class="pos-shortcut-btn pos-shortcut-f10"
               @click="showShortcutPanel = true"
             >
-              ⌨ 快捷键(F10)
+              <SettingOutlined class="pos-btn-icon" /> 快捷键(F10)
             </button>
             <button
               class="pos-shortcut-btn pos-shortcut-f2"
               @click="handleShowOrderHistory"
             >
-              🕐 零售单历史(F2)
+              <ClockCircleOutlined class="pos-btn-icon" /> 零售单历史(F2)
             </button>
           </div>
         </div>
@@ -670,13 +672,15 @@
                 <td class="pos-td pos-td-action">
                   <button
                     class="pos-action-btn pos-action-add"
+                    aria-label="在此行后插入一行"
                     @click.stop="handleInsertProduct(idx)"
                   />
                   <button
                     class="pos-action-btn pos-action-del"
+                    aria-label="删除该行商品"
                     @click.stop="handleRemoveProduct(idx)"
                   >
-                    ✕
+                    <CloseOutlined />
                   </button>
                 </td>
                 <td class="pos-td pos-td-product">
@@ -795,12 +799,14 @@
       <!-- ═══ POS 快捷键面板 (F10) ═══ -->
       <a-modal
         v-model:open="showShortcutPanel"
-        title="⌨ POS 收银快捷键"
         :footer="null"
         width="460px"
         :destroy-on-close="true"
         class="pos-shortcut-modal"
       >
+        <template #title>
+          <SettingOutlined /> POS 收银快捷键
+        </template>
         <div class="pos-shortcut-list">
           <div class="pos-shortcut-item">
             <span class="pos-shortcut-key">F1</span>
@@ -848,16 +854,18 @@
       <!-- ═══ POS 零售单历史 (F2) ═══ -->
       <a-modal
         v-model:open="showOrderHistory"
-        title="🕐 零售单历史（今日）"
         :footer="null"
         width="700px"
         :destroy-on-close="true"
         class="pos-history-modal"
       >
-        <div v-if="loadingOrderHistory" style="text-align:center;padding:24px;color:#999">
+        <template #title>
+          <ClockCircleOutlined /> 零售单历史（今日）
+        </template>
+        <div v-if="loadingOrderHistory" style="text-align:center;padding:24px;color:var(--text-4)">
           <a-spin /> 加载中...
         </div>
-        <div v-else-if="orderHistoryList.length === 0" style="text-align:center;padding:24px;color:#999">
+        <div v-else-if="orderHistoryList.length === 0" style="text-align:center;padding:24px;color:var(--text-4)">
           今日暂无零售单记录
         </div>
         <div v-else class="pos-history-list">
@@ -915,6 +923,17 @@ import {
   SettingOutlined,
   ThunderboltOutlined,
   PrinterOutlined,
+  CloseOutlined,
+  ClockCircleOutlined,
+  WalletOutlined,
+  CreditCardOutlined,
+  PayCircleOutlined,
+  SwapOutlined,
+  AlipayCircleOutlined,
+  WechatOutlined,
+  ApiOutlined,
+  BankOutlined,
+  ShoppingCartOutlined,
 } from '@ant-design/icons-vue'
 import BillFormPage from '@/components/BillFormPage/index.vue'
 import BillDetailTable from '@/components/BillFormPage/BillDetailTable/index.vue'
@@ -978,17 +997,19 @@ const posDisplayRows = computed(() => {
 })
 
 // ═══ 收款方式定义（与后端 RetailOrderPayment.paymentMethod 一一对应）═══
+// 图标统一用 @ant-design/icons-vue 组件（原先的 emoji 在不同系统/字体下渲染不一致，
+// 且读屏器会念出「钞票」「信用卡」之类的语义噪音）。color 走设计 token。
 const PAY_METHODS = [
-  { value: 'CASH', label: '现金', icon: '💵', color: '#fa8c16' },
-  { value: 'CARD', label: '银行卡', icon: '💳', color: '#faad14' },
-  { value: 'PREPAID', label: '预收款', icon: '📥', color: '#1890ff' },
-  { value: 'TRANSFER', label: '转账', icon: '✅', color: '#52c41a' },
-  { value: 'ALIPAY', label: '支付宝', icon: '🔵', color: '#1677ff' },
-  { value: 'WECHAT', label: '微信', icon: '💚', color: '#07c160' },
-  { value: 'AGGREGATE', label: '聚合支付', icon: '🔗', color: '#722ed1' },
-  { value: 'ABC', label: '中国农业银行', icon: '🏦', color: '#13a8a8' },
-  { value: 'CCB', label: '中国建设银行', icon: '🏦', color: '#2f54eb' },
-  { value: 'JD', label: '京东支付', icon: '🛒', color: '#eb2f96' },
+  { value: 'CASH', label: '现金', icon: WalletOutlined, color: 'var(--warning-500)' },
+  { value: 'CARD', label: '银行卡', icon: CreditCardOutlined, color: 'var(--warning-600)' },
+  { value: 'PREPAID', label: '预收款', icon: PayCircleOutlined, color: 'var(--brand-500)' },
+  { value: 'TRANSFER', label: '转账', icon: SwapOutlined, color: 'var(--success-500)' },
+  { value: 'ALIPAY', label: '支付宝', icon: AlipayCircleOutlined, color: '#1677ff' },
+  { value: 'WECHAT', label: '微信', icon: WechatOutlined, color: '#07c160' },
+  { value: 'AGGREGATE', label: '聚合支付', icon: ApiOutlined, color: 'var(--accent-violet)' },
+  { value: 'ABC', label: '中国农业银行', icon: BankOutlined, color: '#13a8a8' },
+  { value: 'CCB', label: '中国建设银行', icon: BankOutlined, color: '#2f54eb' },
+  { value: 'JD', label: '京东支付', icon: ShoppingCartOutlined, color: 'var(--accent-violet)' },
 ]
 const DEFAULT_ENABLED_METHODS = ['CASH', 'CARD', 'PREPAID', 'TRANSFER', 'ALIPAY', 'WECHAT']
 const payMethodOptions = PAY_METHODS.map(m => ({ label: m.label, value: m.value }))
@@ -2389,14 +2410,14 @@ onUnmounted(() => {
   align-items: center;
   gap: 8px;
   padding: 6px 0;
-  background: var(--surface-sunken, #f5f7fb);
-  border: 1px solid var(--border-subtle, #eef2f7);
+  background: var(--surface-sunken);
+  border: 1px solid var(--border-subtle);
   border-bottom: none;
   padding-left: 12px;
 }
 .search-label {
   font-size: 13px;
-  color: var(--text-2, #475569);
+  color: var(--text-2);
   white-space: nowrap;
   font-weight: 500;
 }
@@ -2406,12 +2427,12 @@ onUnmounted(() => {
 
 /* ═══ 操作按钮 ═══ */
 .action-add-btn {
-  color: var(--brand-500, #2f6bff);
+  color: var(--brand-500);
   padding: 0;
   font-size: 14px;
 }
 .action-del-btn {
-  color: var(--danger-500, #e5484d);
+  color: var(--danger-500);
   padding: 0;
   font-size: 14px;
 }
@@ -2434,17 +2455,17 @@ onUnmounted(() => {
   margin-bottom: 6px;
 }
 .ext-field { display: flex; align-items: center; gap: 6px; min-width: 0; }
-.ext-label { font-size: 12px; color: var(--text-2, #475569); white-space: nowrap; }
+.ext-label { font-size: 12px; color: var(--text-2); white-space: nowrap; }
 .ext-field :deep(.ant-input), .ext-field :deep(.ant-input-number) { flex: 1; min-width: 0; }
 
 /* ═══ 配置弹窗 ═══ */
-.config-hint { font-size: 12px; color: var(--text-3, #64748b); margin: 0 0 8px; }
+.config-hint { font-size: 12px; color: var(--text-3); margin: 0 0 8px; }
 
 .retail-payment-panel {
   width: 320px;
   flex-shrink: 0;
   background: #fafbfc;
-  border: 1px solid var(--border-subtle, #eef2f7);
+  border: 1px solid var(--border-subtle);
   border-radius: 6px;
   padding: 12px;
 }
@@ -2464,17 +2485,17 @@ onUnmounted(() => {
 }
 .discount-label {
   font-size: 12px;
-  color: var(--text-2, #475569);
+  color: var(--text-2);
   white-space: nowrap;
 }
 .discount-value {
   font-size: 13px;
-  color: #262626;
+  color: var(--text-1);
   min-width: 40px;
 }
 .discount-perm-hint {
   font-style: normal;
-  color: #fa8c16;
+  color: var(--warning-500);
 }
 .discount-pick-btn {
   padding: 0;
@@ -2496,11 +2517,11 @@ onUnmounted(() => {
 .promo-picker-section {
   font-size: 13px;
   font-weight: 500;
-  color: var(--text-2, #475569);
+  color: var(--text-2);
   margin: 12px 0 8px;
 }
 .promo-picker-item {
-  border: 1px solid var(--border-subtle, #eef2f7);
+  border: 1px solid var(--border-subtle);
   border-radius: 6px;
   padding: 8px 10px;
   margin-bottom: 8px;
@@ -2511,12 +2532,12 @@ onUnmounted(() => {
   border-color: #91caff;
 }
 .promo-picker-item--selected {
-  border-color: var(--success-500, #16a34a);
-  background: #f6ffed;
+  border-color: var(--success-500);
+  background: var(--success-50);
 }
 .promo-picker-item--disabled {
   cursor: not-allowed;
-  background: var(--surface-sunken, #f5f7fb);
+  background: var(--surface-sunken);
   opacity: 0.75;
 }
 .promo-picker-main {
@@ -2526,16 +2547,16 @@ onUnmounted(() => {
 }
 .promo-picker-name {
   font-size: 13px;
-  color: #262626;
+  color: var(--text-1);
 }
 .promo-picker-amount {
-  color: #cf1322;
+  color: var(--danger-600);
   font-weight: 500;
   margin-left: auto;
 }
 .promo-picker-source {
   font-size: 12px;
-  color: var(--text-3, #64748b);
+  color: var(--text-3);
   margin-top: 4px;
 }
 
@@ -2548,7 +2569,7 @@ onUnmounted(() => {
 }
 .remark-label {
   font-size: 12px;
-  color: var(--text-2, #475569);
+  color: var(--text-2);
   white-space: nowrap;
   min-width: 60px;
 }
@@ -2563,11 +2584,11 @@ onUnmounted(() => {
   gap: 16px;
   padding: 6px 0;
   font-size: 12px;
-  color: var(--text-3, #64748b);
-  border-top: 1px solid var(--border-subtle, #eef2f7);
+  color: var(--text-3);
+  border-top: 1px solid var(--border-subtle);
 }
 .doc-info-link {
-  color: var(--brand-500, #2f6bff);
+  color: var(--brand-500);
   font-size: 12px;
 }
 
@@ -2575,7 +2596,7 @@ onUnmounted(() => {
 .payment-title {
   font-size: 14px;
   font-weight: 600;
-  color: #262626;
+  color: var(--text-1);
   margin-bottom: 10px;
 }
 .payment-buttons {
@@ -2614,29 +2635,29 @@ onUnmounted(() => {
   margin-bottom: 2px;
 }
 .pay-btn-cash {
-  background: #fa8c16;
+  background: var(--warning-500);
 }
 .pay-btn-card {
-  background: var(--warning-500, #f59e0b);
+  background: var(--warning-500);
 }
 .pay-btn-prepaid {
-  background: var(--brand-500, #2f6bff);
+  background: var(--brand-500);
 }
 .pay-btn-transfer-green {
-  background: var(--success-500, #16a34a);
+  background: var(--success-500);
 }
 .pay-btn-alipay {
-  background: #1677ff;
+  background: var(--brand-500);
 }
 .pay-btn-wechat {
-  background: var(--success-500, #16a34a);
+  background: var(--success-500);
 }
 .combined-payment-label {
   display: flex;
   align-items: center;
   gap: 4px;
   font-size: 12px;
-  color: var(--text-2, #475569);
+  color: var(--text-2);
   margin-left: 4px;
   cursor: pointer;
 }
@@ -2644,7 +2665,7 @@ onUnmounted(() => {
 /* ══ 收款明细 ═══ */
 .payment-details {
   margin-top: 8px;
-  border-top: 1px solid var(--border-subtle, #eef2f7);
+  border-top: 1px solid var(--border-subtle);
   padding-top: 8px;
 }
 .payment-detail-row {
@@ -2655,11 +2676,11 @@ onUnmounted(() => {
   font-size: 12px;
 }
 .payment-detail-label {
-  color: var(--text-3, #64748b);
+  color: var(--text-3);
   min-width: 60px;
 }
 .payment-detail-value {
-  color: #262626;
+  color: var(--text-1);
   font-weight: 500;
   text-align: right;
   min-width: 60px;
@@ -2671,30 +2692,30 @@ onUnmounted(() => {
 }
 .payment-input-label {
   font-size: 11px;
-  color: var(--text-3, #64748b);
+  color: var(--text-3);
 }
 .payment-input-value {
   font-size: 12px;
-  color: #262626;
+  color: var(--text-1);
 }
 .payment-input-unit {
   font-size: 11px;
-  color: var(--text-3, #64748b);
+  color: var(--text-3);
 }
 
 /* ═══ 辅助样式 ══ */
 .text-red {
-  color: var(--danger-500, #e5484d) !important;
+  color: var(--danger-500) !important;
 }
 .member-selected {
-  background: var(--brand-50, #eef3ff);
+  background: var(--brand-50);
 }
 
 /* ══ POS 按钮样式（header 第一个按钮）═══════ */
 :deep(.bill-header .header-right .ant-btn:first-child) {
-  background: var(--danger-500, #e5484d) !important;
+  background: var(--danger-500) !important;
   color: #fff !important;
-  border-color: var(--danger-500, #e5484d) !important;
+  border-color: var(--danger-500) !important;
   font-weight: 600;
 }
 
@@ -2713,7 +2734,7 @@ onUnmounted(() => {
   left: 0;
   right: 0;
   bottom: 0;
-  z-index: 9999;
+  z-index: var(--z-toast);
   background: #1a1a1a;
   display: flex;
   flex-direction: column;
@@ -2736,7 +2757,7 @@ onUnmounted(() => {
   display: flex;
   align-items: center;
   gap: 6px;
-  background: var(--danger-500, #e5484d);
+  background: var(--danger-500);
   color: #fff;
   border: none;
   border-radius: 4px;
@@ -2787,7 +2808,7 @@ onUnmounted(() => {
 }
 
 .pos-shortcut-f2 {
-  background: var(--success-500, #16a34a);
+  background: var(--success-500);
   color: #fff;
 }
 
@@ -2806,7 +2827,7 @@ onUnmounted(() => {
 
 .pos-table thead th {
   background: #2d2d2d;
-  color: var(--text-4, #94a3b8);
+  color: var(--text-4);
   font-weight: 600;
   font-size: 13px;
   padding: 8px 6px;
@@ -2820,7 +2841,7 @@ onUnmounted(() => {
 .pos-th-settings {
   width: 36px;
   text-align: center;
-  color: #888;
+  color: var(--text-3);
 }
 
 .pos-th-action {
@@ -2849,7 +2870,7 @@ onUnmounted(() => {
 
 .pos-th-amount {
   width: 12%;
-  color: #ff7a45;
+  color: var(--warning-500);
 }
 
 .pos-tr {
@@ -2861,7 +2882,7 @@ onUnmounted(() => {
 }
 
 .pos-tr-first .pos-td {
-  color: #262626;
+  color: var(--text-1);
   font-weight: 500;
 }
 
@@ -2890,7 +2911,7 @@ onUnmounted(() => {
   padding: 6px 8px;
   border-bottom: 1px solid #3a3a3a;
   font-size: 13px;
-  color: var(--text-4, #94a3b8);
+  color: var(--text-4);
 }
 
 .pos-td-action {
@@ -2917,12 +2938,12 @@ onUnmounted(() => {
 }
 
 .pos-action-add {
-  background: var(--success-500, #16a34a);
+  background: var(--success-500);
   color: #fff;
 }
 
 .pos-action-del {
-  background: var(--danger-500, #e5484d);
+  background: var(--danger-500);
   color: #fff;
 }
 
@@ -2937,7 +2958,7 @@ onUnmounted(() => {
 }
 
 .pos-empty-cell {
-  color: var(--text-2, #475569);
+  color: var(--text-2);
   font-style: italic;
   cursor: pointer;
 }
@@ -2990,13 +3011,13 @@ onUnmounted(() => {
 
 .pos-td-total-val {
   text-align: right;
-  color: #ff7a45;
+  color: var(--warning-500);
   font-weight: 700;
 }
 
 .pos-td-total-amount {
   font-size: 15px;
-  color: #ff7a45;
+  color: var(--warning-500);
 }
 
 /* POS 底部栏 */
@@ -3026,7 +3047,7 @@ onUnmounted(() => {
 }
 
 .pos-info-label {
-  color: #888;
+  color: var(--text-3);
   min-width: 80px;
 }
 
@@ -3036,18 +3057,18 @@ onUnmounted(() => {
 }
 
 .pos-info-placeholder {
-  color: var(--text-2, #475569);
+  color: var(--text-2);
   font-style: italic;
 }
 
 .pos-info-points {
   margin-left: auto;
-  color: #888;
+  color: var(--text-3);
   font-size: 12px;
 }
 
 .pos-points-value {
-  color: #ff7a45;
+  color: var(--warning-500);
 }
 
 .pos-info-btn {
@@ -3091,7 +3112,7 @@ onUnmounted(() => {
 }
 
 .pos-btn-hold {
-  background: var(--warning-500, #f59e0b);
+  background: var(--warning-500);
   color: #fff;
 }
 
@@ -3133,14 +3154,14 @@ onUnmounted(() => {
   display: flex;
   align-items: center;
   padding: 12px 16px;
-  background: #fffbe6;
+  background: var(--warning-50);
   border: 1px solid #ffe58f;
   border-radius: 6px;
   width: 100%;
 }
 .simple-amount-label {
   font-size: 14px;
-  color: var(--text-2, #475569);
+  color: var(--text-2);
   font-weight: 500;
 }
 .simple-amount-value {
@@ -3149,7 +3170,7 @@ onUnmounted(() => {
   margin-left: 4px;
 }
 .text-red {
-  color: var(--danger-500, #e5484d);
+  color: var(--danger-500);
 }
 
 /* ═══ POS 快捷键面板 ═══ */
@@ -3163,7 +3184,7 @@ onUnmounted(() => {
   align-items: center;
   gap: 16px;
   padding: 8px 12px;
-  background: var(--surface-sunken, #f5f7fb);
+  background: var(--surface-sunken);
   border-radius: 4px;
   transition: background 0.2s;
 }
@@ -3184,7 +3205,7 @@ onUnmounted(() => {
 }
 .pos-shortcut-desc {
   font-size: 14px;
-  color: var(--text-2, #475569);
+  color: var(--text-2);
 }
 :deep(.pos-shortcut-modal .ant-modal-header) {
   background: #2d2d2d;
@@ -3197,7 +3218,7 @@ onUnmounted(() => {
   background: #1a1a1a;
 }
 :deep(.pos-shortcut-modal .ant-modal-close) {
-  color: #888;
+  color: var(--text-3);
 }
 
 /* ═══ POS 零售单历史面板 ═══ */
@@ -3212,7 +3233,7 @@ onUnmounted(() => {
   background: #1a1a1a;
 }
 :deep(.pos-history-modal .ant-modal-close) {
-  color: #888;
+  color: var(--text-3);
 }
 .pos-history-list {
   max-height: 400px;
@@ -3225,7 +3246,7 @@ onUnmounted(() => {
   background: #2d2d2d;
   border-bottom: 1px solid #444;
   font-size: 12px;
-  color: #888;
+  color: var(--text-3);
   font-weight: 600;
   position: sticky;
   top: 0;
@@ -3237,7 +3258,7 @@ onUnmounted(() => {
   padding: 8px 12px;
   border-bottom: 1px solid #3a3a3a;
   font-size: 13px;
-  color: var(--text-4, #94a3b8);
+  color: var(--text-4);
   cursor: pointer;
   transition: background 0.15s;
 }

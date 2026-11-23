@@ -7,7 +7,6 @@
 
     <!-- 错误状态 -->
     <div v-if="error" class="ar-detail-state ar-detail-state--error">
-      <span class="ar-detail-state-icon">⚠️</span>
       <span class="ar-detail-state-text">{{ error }}</span>
       <button class="ar-detail-state-btn" @click="$emit('retry')">重试</button>
     </div>
@@ -334,7 +333,7 @@ onBeforeUnmount(() => {
 .ar-detail-loading-bar-inner {
   width: 40%;
   height: 100%;
-  background-color: var(--ar-color-primary, #409eff);
+  background-color: var(--ar-color-primary, var(--brand-500));
   animation: ar-detail-loading-slide 1.5s ease-in-out infinite;
 }
 
@@ -355,7 +354,7 @@ onBeforeUnmount(() => {
   text-align: center;
 
   &--error {
-    color: var(--ar-color-danger, #f56c6c);
+    color: var(--ar-color-danger, var(--danger-500));
   }
 }
 
@@ -379,8 +378,8 @@ onBeforeUnmount(() => {
   cursor: pointer;
 
   &:hover {
-    border-color: var(--ar-color-primary, #409eff);
-    color: var(--ar-color-primary, #409eff);
+    border-color: var(--ar-color-primary, var(--brand-500));
+    color: var(--ar-color-primary, var(--brand-500));
   }
 }
 
@@ -418,7 +417,7 @@ onBeforeUnmount(() => {
   transition: color var(--ar-transition-duration, 0.2s);
 
   &:hover:not(.ar-detail-breadcrumb-item--active) {
-    color: var(--ar-color-primary, #409eff);
+    color: var(--ar-color-primary, var(--brand-500));
   }
 
   &--active {
@@ -453,8 +452,8 @@ onBeforeUnmount(() => {
   transition: all var(--ar-transition-duration, 0.2s);
 
   &:hover:not(:disabled) {
-    border-color: var(--ar-color-primary, #409eff);
-    color: var(--ar-color-primary, #409eff);
+    border-color: var(--ar-color-primary, var(--brand-500));
+    color: var(--ar-color-primary, var(--brand-500));
   }
 
   &:disabled {
@@ -498,17 +497,17 @@ onBeforeUnmount(() => {
 
   &--success {
     background-color: var(--ar-color-success-lighter, #f0f9eb);
-    color: var(--ar-color-success, #67c23a);
+    color: var(--ar-color-success, var(--success-500));
   }
 
   &--warning {
     background-color: var(--ar-color-warning-lighter, #fdf6ec);
-    color: var(--ar-color-warning, #e6a23c);
+    color: var(--ar-color-warning, var(--warning-500));
   }
 
   &--danger {
     background-color: var(--ar-color-danger-lighter, #fef0f0);
-    color: var(--ar-color-danger, #f56c6c);
+    color: var(--ar-color-danger, var(--danger-500));
   }
 
   &--info {
@@ -554,8 +553,8 @@ onBeforeUnmount(() => {
   transition: all var(--ar-transition-duration, 0.2s);
 
   &:hover {
-    border-color: var(--ar-color-primary, #409eff);
-    color: var(--ar-color-primary, #409eff);
+    border-color: var(--ar-color-primary, var(--brand-500));
+    color: var(--ar-color-primary, var(--brand-500));
   }
 }
 
@@ -594,7 +593,7 @@ onBeforeUnmount(() => {
   }
 
   &--danger {
-    color: var(--ar-color-danger, #f56c6c);
+    color: var(--ar-color-danger, var(--danger-500));
 
     &:hover:not(:disabled) {
       background-color: var(--ar-color-danger-lighter, #fef0f0);
@@ -644,12 +643,12 @@ onBeforeUnmount(() => {
   transition: all var(--ar-transition-duration, 0.2s);
 
   &:hover {
-    color: var(--ar-color-primary, #409eff);
+    color: var(--ar-color-primary, var(--brand-500));
   }
 
   &--active {
-    color: var(--ar-color-primary, #409eff);
-    border-bottom-color: var(--ar-color-primary, #409eff);
+    color: var(--ar-color-primary, var(--brand-500));
+    border-bottom-color: var(--ar-color-primary, var(--brand-500));
   }
 }
 
@@ -711,7 +710,7 @@ onBeforeUnmount(() => {
 
   &:hover {
     background-color: var(--ar-color-primary-light-3, rgba(64, 158, 255, 0.1));
-    color: var(--ar-color-primary, #409eff);
+    color: var(--ar-color-primary, var(--brand-500));
   }
 }
 
@@ -769,7 +768,7 @@ onBeforeUnmount(() => {
 
 .ar-detail-activity-user {
   font-size: var(--ar-font-size-small, 13px);
-  color: var(--ar-color-primary, #409eff);
+  color: var(--ar-color-primary, var(--brand-500));
 }
 
 .ar-detail-activity-action {

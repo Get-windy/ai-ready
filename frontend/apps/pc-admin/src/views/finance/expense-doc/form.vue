@@ -38,14 +38,14 @@
             <template #actionCell="{ index, empty }">
               <template v-if="!empty">
                 <a-space :size="2">
-                  <a-button type="link" size="small" class="action-add-btn" :disabled="isLocked" @click="handleInsertRow(index)"><PlusCircleOutlined /></a-button>
-                  <a-button type="link" size="small" class="action-del-btn" :disabled="isLocked" @click="handleRemoveRow(index)"><MinusCircleOutlined /></a-button>
+                  <a-button aria-label="新增" type="link" size="small" class="action-add-btn" :disabled="isLocked" @click="handleInsertRow(index)"><PlusCircleOutlined /></a-button>
+                  <a-button aria-label="移除" type="link" size="small" class="action-del-btn" :disabled="isLocked" @click="handleRemoveRow(index)"><MinusCircleOutlined /></a-button>
                 </a-space>
               </template>
               <template v-else>
                 <a-space :size="2">
-                  <a-button type="link" size="small" class="action-add-btn" :disabled="isLocked" @click="handleAddRow()"><PlusCircleOutlined /></a-button>
-                  <a-button type="link" size="small" class="action-del-btn" disabled><MinusCircleOutlined /></a-button>
+                  <a-button aria-label="新增" type="link" size="small" class="action-add-btn" :disabled="isLocked" @click="handleAddRow()"><PlusCircleOutlined /></a-button>
+                  <a-button aria-label="移除" type="link" size="small" class="action-del-btn" disabled><MinusCircleOutlined /></a-button>
                 </a-space>
               </template>
             </template>
@@ -99,7 +99,7 @@
           <!-- Tab 1: 页面配置 -->
           <a-tab-pane key="pageConfig" tab="页面配置">
             <p class="config-hint">勾选后自动保存，该设置对所有操作员生效</p>
-            <a-table :columns="pageConfigTableColumns" :data-source="pageConfigFields" :pagination="false" size="small" row-key="key">
+            <a-table :columns="pageConfigTableColumns" :data-source="pageConfigFields" :pagination="false" size="small" row-key="key" :scroll="{ x: 'max-content' }">
               <template #bodyCell="{ column, record }">
                 <template v-if="column.key === 'displayName'">
                   <a-input v-model:value="record.displayName" size="small" @blur="saveFormConfig" />
@@ -143,7 +143,7 @@
       <!-- ═══ 更多账户弹窗（付款账户2-4） ═══ -->
       <a-modal v-model:open="showMoreAccount" title="更多账户" :width="720" ok-text="确定" cancel-text="取消" @ok="handleMoreAccountOk">
         <div class="more-account-hint">最多可配置 3 个（付款账户2/3/4），本单金额 = Σ费用项金额 = Σ付款金额。</div>
-        <a-table :columns="moreAccountColumns" :data-source="moreAccounts" :pagination="false" size="small" row-key="rowKey">
+        <a-table :columns="moreAccountColumns" :data-source="moreAccounts" :pagination="false" size="small" row-key="rowKey" :scroll="{ x: 'max-content' }">
           <template #bodyCell="{ column, record }">
             <template v-if="column.key === 'payAccount'">
               <!-- 付款账户 = finance_account 主数据（不是会计科目），用可搜索下拉即可 -->
@@ -995,22 +995,22 @@ onMounted(async () => {
   white-space: nowrap;
 }
 .subject-cell .subject-cell-code {
-  color: var(--text-3, #64748b);
+  color: var(--text-3);
   margin-right: 6px;
   font-family: monospace;
 }
 .subject-cell.is-empty {
-  color: var(--text-4, #94a3b8);
+  color: var(--text-4);
 }
 /* 已记账/审批中：科目单元格不可点，去掉可点击的手型光标 */
 .subject-cell.is-locked { cursor: default; }
-.action-add-btn { color: var(--brand-500, #2f6bff); padding: 0; font-size: 14px; }
-.action-del-btn { color: var(--danger-500, #e5484d); padding: 0; font-size: 14px; }
+.action-add-btn { color: var(--brand-500); padding: 0; font-size: 14px; }
+.action-del-btn { color: var(--danger-500); padding: 0; font-size: 14px; }
 .remark-section { padding: 4px 0; }
 .remark-row { display: flex; align-items: center; gap: 8px; margin-bottom: 4px; }
-.remark-label { font-size: 12px; color: var(--text-2, #475569); white-space: nowrap; min-width: 60px; }
+.remark-label { font-size: 12px; color: var(--text-2); white-space: nowrap; min-width: 60px; }
 .remark-input { flex: 1; }
-.doc-info-row { display: flex; align-items: center; gap: 16px; padding: 6px 0; font-size: 12px; color: var(--text-3, #64748b); border-top: 1px solid var(--border-subtle, #eef2f7); flex-wrap: wrap; }
-.config-hint { font-size: 12px; color: var(--text-3, #64748b); margin-bottom: 8px; }
-.more-account-hint { font-size: 12px; color: var(--text-3, #64748b); margin-bottom: 8px; }
+.doc-info-row { display: flex; align-items: center; gap: 16px; padding: 6px 0; font-size: 12px; color: var(--text-3); border-top: 1px solid var(--border-subtle); flex-wrap: wrap; }
+.config-hint { font-size: 12px; color: var(--text-3); margin-bottom: 8px; }
+.more-account-hint { font-size: 12px; color: var(--text-3); margin-bottom: 8px; }
 </style>

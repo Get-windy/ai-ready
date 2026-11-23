@@ -43,7 +43,7 @@
               :title="showCharts ? '隐藏图表' : '显示图表'"
               placement="bottom"
             >
-              <a-button
+              <a-button aria-label="图表"
                 :type="showCharts ? 'primary' : 'default'"
                 size="small"
                 @click="toggleCharts"
@@ -69,7 +69,7 @@
               title="页面配置"
               placement="bottom"
             >
-              <a-button
+              <a-button aria-label="设置"
                 size="small"
                 @click="showPageConfig = true"
               >
@@ -617,18 +617,18 @@ onBeforeUnmount(() => window.removeEventListener('keydown', handleF8Key))
 </script>
 
 <style scoped>
-.search-area { padding: 8px 16px; background: var(--surface, #fff); border-bottom: 1px solid var(--border-subtle, #eef2f7); flex-shrink: 0; }
+.search-area { padding: 8px 16px; background: var(--surface); border-bottom: 1px solid var(--border-subtle); flex-shrink: 0; }
 .search-grid { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
 .search-item { display: flex; align-items: center; gap: 6px; }
 .search-item :deep(.ant-select) { min-width: 150px; }
 .search-actions { margin-left: auto; }
-.search-label { font-size: 13px; color: var(--text-2, #475569); white-space: nowrap; }
-.toolbar-tip { font-size: 12px; color: var(--text-3, #64748b); }
+.search-label { font-size: 13px; color: var(--text-2); white-space: nowrap; }
+.toolbar-tip { font-size: 12px; color: var(--text-3); }
 
 /* ═══ 复合页容器：统计卡 + 口径条 + 图表 + 表格（表格占剩余高度） ═══ */
 .review-body { display: flex; flex-direction: column; height: 100%; min-height: 0; padding: 8px 12px 0; gap: 8px; }
 .stats-cards { margin-bottom: 0; }
-.stats-cards :deep(.ar-stat-card) { padding: 10px 16px; box-shadow: none; background: var(--surface-sunken, #f5f7fb); border: 1px solid var(--border-subtle, #eef2f7); }
+.stats-cards :deep(.ar-stat-card) { padding: 10px 16px; box-shadow: none; background: var(--surface-sunken); border: 1px solid var(--border-subtle); }
 .stats-cards :deep(.ar-stat-card__value) { font-size: 19px; }
 .stats-cards :deep(.ar-stat-card__label) { margin-bottom: 4px; }
 
@@ -636,10 +636,10 @@ onBeforeUnmount(() => window.removeEventListener('keydown', handleF8Key))
 .meta-item { display: flex; align-items: center; gap: 4px; }
 .meta-label { color: #888; }
 .meta-value { color: #262626; font-weight: 600; }
-.meta-tip { color: var(--warning-500, #f59e0b); }
+.meta-tip { color: var(--warning-500); }
 
 .chart-row { flex-shrink: 0; }
-.chart-row :deep(.ar-report-chart) { box-shadow: none; border: 1px solid var(--border-subtle, #eef2f7); padding: 8px 12px; }
+.chart-row :deep(.ar-report-chart) { box-shadow: none; border: 1px solid var(--border-subtle); padding: 8px 12px; }
 
 /* ⚠️ 必须是 flex 纵向容器：BillDetailTable 根元素为 flex:1，父级非 flex 时表格高度会塌陷为 0 */
 .table-area { flex: 1; min-height: 0; overflow: hidden; display: flex; flex-direction: column; }

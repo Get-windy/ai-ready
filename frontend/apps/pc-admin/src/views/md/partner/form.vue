@@ -72,7 +72,7 @@
                     tree-default-expand-all
                     style="flex: 1"
                   />
-                  <a-button
+                  <a-button aria-label="新增"
                     type="text"
                     size="small"
                     title="新增类别"
@@ -670,20 +670,20 @@ onUnmounted(() => {
   flex-direction: column;
   height: 100%;
   overflow: hidden;
-  background: var(--surface-sunken, #f5f7fb);
+  background: var(--surface-sunken);
 }
 .top-options {
   display: flex;
   align-items: center;
   gap: 16px;
-  background: var(--surface, #fff);
+  background: var(--surface);
   padding: 12px 20px;
   flex-shrink: 0;
-  border-bottom: 1px solid var(--border-subtle, #eef2f7);
+  border-bottom: 1px solid var(--border-subtle);
 }
 .top-options-label {
   font-size: 13px;
-  color: var(--text-2, #475569);
+  color: var(--text-2);
 }
 .form-body {
   flex: 1;
@@ -697,8 +697,8 @@ onUnmounted(() => {
   gap: 4px;
 }
 .form-footer {
-  background: var(--surface, #fff);
-  border-top: 1px solid var(--border-subtle, #eef2f7);
+  background: var(--surface);
+  border-top: 1px solid var(--border-subtle);
   padding: 12px 24px;
   text-align: right;
   flex-shrink: 0;
@@ -708,6 +708,6 @@ onUnmounted(() => {
 }
 :deep(.ant-form-item-label > label) {
   font-size: 13px;
-  color: #606266;
+  color: var(--text-2);
 }
 </style>

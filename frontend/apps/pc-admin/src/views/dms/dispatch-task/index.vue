@@ -52,7 +52,7 @@
               title="页面配置"
               placement="bottom"
             >
-              <a-button
+              <a-button aria-label="设置"
                 size="small"
                 @click="showPageConfig = true"
               >
@@ -580,7 +580,7 @@
           size="small"
           bordered
           :locale="{ emptyText: '暂无候选配送员' }"
-          :scroll="{ y: 300 }"
+          :scroll="{ x: 'max-content', y: 300 }"
         >
           <template #bodyCell="{ column, record }">
             <template v-if="column.dataIndex === 'eligible'">
@@ -672,7 +672,7 @@
             size="small"
             bordered
             :locale="{ emptyText: '请先在图上点选一个待分配任务' }"
-            :scroll="{ y: 200 }"
+            :scroll="{ x: 'max-content', y: 200 }"
           >
             <template #bodyCell="{ column, record }">
               <template v-if="column.dataIndex === 'eligible'">
@@ -805,8 +805,7 @@
           row-key="rowKey"
           size="small"
           bordered
-          :locale="{ emptyText: '全部执行成功' }"
-        />
+          :locale="{ emptyText: '全部执行成功' }" :scroll="{ x: 'max-content' }" />
       </a-modal>
 
       <!-- ═══ 调度审计时间线 ═══ -->
@@ -825,7 +824,7 @@
           size="small"
           bordered
           :locale="{ emptyText: '暂无调度记录' }"
-        >
+         :scroll="{ x: 'max-content' }">
           <template #bodyCell="{ column, record }">
             <template v-if="column.dataIndex === 'actionText'">
               <a-tag :color="ACTION_COLOR[record.action] || 'default'">
@@ -856,8 +855,7 @@
           :pagination="false"
           row-key="lineKey"
           size="small"
-          bordered
-        />
+          bordered :scroll="{ x: 'max-content' }" />
       </a-modal>
 
       <!-- ═══ 批量打印：打印模板选择（对标 ql361 BatchPsSelectPrintTemplate） ═══ -->
@@ -1976,15 +1974,15 @@ onBeforeUnmount(() => window.removeEventListener('keydown', handleF8Key))
 </script>
 
 <style scoped>
-.search-area { padding: 8px 16px; background: var(--surface, #fff); border-bottom: 1px solid var(--border-subtle, #eef2f7); flex-shrink: 0; }
+.search-area { padding: 8px 16px; background: var(--surface); border-bottom: 1px solid var(--border-subtle); flex-shrink: 0; }
 .search-row { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
 .search-item { display: flex; align-items: center; gap: 6px; }
-.search-label { font-size: 13px; color: var(--text-2, #475569); white-space: nowrap; }
+.search-label { font-size: 13px; color: var(--text-2); white-space: nowrap; }
 .table-area { flex: 1; min-height: 0; overflow: hidden; display: flex; flex-direction: column; }
-.cell-link { color: var(--brand-500, #2f6bff); cursor: pointer; }
+.cell-link { color: var(--brand-500); cursor: pointer; }
 .cell-link:hover { text-decoration: underline; }
 
-.assign-task-info { margin-bottom: 10px; color: var(--text-2, #475569); font-size: 13px; }
+.assign-task-info { margin-bottom: 10px; color: var(--text-2); font-size: 13px; }
 .assign-toolbar { margin-bottom: 10px; }
 .assign-footer-tip { margin-top: 10px; font-size: 12px; color: #fa8c16; line-height: 1.6; }
 .assign-reason { margin-top: 10px; display: flex; align-items: center; gap: 8px; }
@@ -1995,20 +1993,20 @@ onBeforeUnmount(() => window.removeEventListener('keydown', handleF8Key))
 
 .map-toolbar-line { display: flex; align-items: center; gap: 8px; margin-bottom: 10px; }
 .map-candidate-list { margin-top: 10px; }
-.map-candidate-title { font-size: 13px; color: var(--text-2, #475569); margin-bottom: 6px; }
+.map-candidate-title { font-size: 13px; color: var(--text-2); margin-bottom: 6px; }
 
 .batch-print-body { display: flex; flex-direction: column; gap: 10px; }
 .bp-row { display: flex; align-items: center; gap: 10px; font-size: 13px; }
-.bp-label { color: var(--text-2, #475569); width: 70px; text-align: right; }
-.bp-muted { color: var(--text-3, #64748b); font-size: 12px; }
+.bp-label { color: var(--text-2); width: 70px; text-align: right; }
+.bp-muted { color: var(--text-3); font-size: 12px; }
 
 /* 橙色主按钮（配送模块统一新增/主操作色） */
 .btn-add {
-  background: #ff6b35 !important;
+  background: var(--accent-orange) !important;
   border-color: #ff6b35 !important;
 }
 .btn-add:hover {
-  background: #e55a2b !important;
+  background: var(--accent-orange-600) !important;
   border-color: #e55a2b !important;
 }
 

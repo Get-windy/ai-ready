@@ -46,11 +46,11 @@ const handleRefresh = () => {
 
 const getStatusColor = (status: string) => {
   switch (status) {
-    case 'ready': return '#07c160'
-    case 'printing': return '#1988fa'
-    case 'error': return '#f44'
-    case 'offline': return '#969799'
-    default: return '#969799'
+    case 'ready': return 'var(--success-500)'
+    case 'printing': return 'var(--brand-500)'
+    case 'error': return 'var(--danger-500)'
+    case 'offline': return 'var(--text-3)'
+    default: return 'var(--text-3)'
   }
 }
 
@@ -145,7 +145,7 @@ const getStatusLabel = (status: string) => {
     h1 {
       font-size: 24px;
       font-weight: 600;
-      color: #333;
+      color: var(--text-1);
     }
   }
 }
@@ -155,7 +155,7 @@ const getStatusLabel = (status: string) => {
   justify-content: space-between;
   align-items: center;
   padding: 16px;
-  border-bottom: 1px solid #ebedf0;
+  border-bottom: 1px solid var(--border-subtle);
   
   &:last-child {
     border-bottom: none;
@@ -165,12 +165,12 @@ const getStatusLabel = (status: string) => {
     .printer-name {
       font-size: 16px;
       font-weight: 600;
-      color: #333;
+      color: var(--text-1);
       
       .default-badge {
         display: inline-flex;
         padding: 2px 8px;
-        background: #1988fa;
+        background: var(--brand-500);
         color: #fff;
         border-radius: 4px;
         font-size: 12px;
@@ -188,7 +188,7 @@ const getStatusLabel = (status: string) => {
       
       .type {
         font-size: 14px;
-        color: #969799;
+        color: var(--text-3);
       }
     }
   }
@@ -202,7 +202,7 @@ const getStatusLabel = (status: string) => {
 .empty-container, .loading-container {
   padding: 60px 20px;
   text-align: center;
-  color: #969799;
+  color: var(--text-3);
 }
 
 .help-section {
@@ -213,7 +213,7 @@ const getStatusLabel = (status: string) => {
     
     p {
       font-size: 14px;
-      color: #333;
+      color: var(--text-1);
       margin-bottom: 8px;
       
       &:last-child {

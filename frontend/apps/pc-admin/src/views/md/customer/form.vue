@@ -257,7 +257,7 @@
                     v-else
                     class="avatar-empty"
                   >
-                    <UserOutlined style="font-size:48px;color:#d9d9d9" />
+                    <UserOutlined style="font-size:48px;color:var(--text-4)" />
                   </div>
                 </div>
                 <input
@@ -1195,7 +1195,7 @@ onUnmounted(() => { document.removeEventListener('keydown', handleKeydown) })
 }
 .page-header { padding: 12px 16px; flex-shrink: 0; }
 .page-title { font-size: 16px; font-weight: 600; color: #262626; }
-.top-options { background: var(--surface, #fff); padding: 12px 20px; margin: 0 16px 8px; border-radius: 6px; box-shadow: 0 1px 4px rgba(0,0,0,0.05); flex-shrink: 0; }
+.top-options { background: var(--surface); padding: 12px 20px; margin: 0 16px 8px; border-radius: 6px; box-shadow: 0 1px 4px rgba(0,0,0,0.05); flex-shrink: 0; }
 
 /* 可滚动内容区 */
 .form-scroll-area {
@@ -1203,11 +1203,11 @@ onUnmounted(() => { document.removeEventListener('keydown', handleKeydown) })
 }
 
 .section-row :deep(.ant-form-item) { margin-bottom: 10px; }
-.section-row :deep(.ant-form-item-label > label) { font-size: 13px; color: var(--text-2, #475569); }
+.section-row :deep(.ant-form-item-label > label) { font-size: 13px; color: var(--text-2); }
 
 /* 固定底部按钮栏 */
 .form-footer {
-  background: var(--surface, #fff); border-radius: 6px; padding: 16px 24px;
+  background: var(--surface); border-radius: 6px; padding: 16px 24px;
   text-align: right; box-shadow: 0 -1px 4px rgba(0,0,0,0.05);
   flex-shrink: 0; margin: 0 16px 16px;
 }
@@ -1215,9 +1215,9 @@ onUnmounted(() => { document.removeEventListener('keydown', handleKeydown) })
 /* 头像上传 */
 .avatar-upload { display: flex; flex-direction: column; align-items: center; gap: 8px; }
 .avatar-placeholder {
-  width: 100px; height: 100px; border: 1px dashed var(--border-default, #e2e8f0); border-radius: 6px;
+  width: 100px; height: 100px; border: 1px dashed var(--border-default); border-radius: 6px;
   display: flex; align-items: center; justify-content: center; cursor: pointer;
-  background: var(--surface-sunken, #f5f7fb); overflow: hidden; transition: border-color 0.2s;
+  background: var(--surface-sunken); overflow: hidden; transition: border-color 0.2s;
 }
 .avatar-placeholder:hover { border-color: #40a9ff; }
 .avatar-preview { width: 100%; height: 100%; object-fit: cover; }

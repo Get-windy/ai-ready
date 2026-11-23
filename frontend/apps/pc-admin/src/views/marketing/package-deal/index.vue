@@ -257,7 +257,7 @@
                   :pagination="false"
                   row-key="productId"
                   size="small"
-                >
+                 :scroll="{ x: 'max-content' }">
                   <template #bodyCell="{ column, record }">
                     <template v-if="column.key === 'quantity'">
                       <a-input-number
@@ -627,18 +627,18 @@ onBeforeUnmount(() => window.removeEventListener('keydown', handleF8Key))
 <style scoped>
 .search-area { padding: 8px 0; }
 .search-row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
-.search-label { font-size: 13px; color: var(--text-2, #475569); white-space: nowrap; }
+.search-label { font-size: 13px; color: var(--text-2); white-space: nowrap; }
 .table-area { flex: 1; min-height: 0; overflow: hidden; display: flex; flex-direction: column; }
-.cell-link { color: var(--brand-500, #2f6bff); cursor: pointer; }
+.cell-link { color: var(--brand-500); cursor: pointer; }
 .cell-link:hover { text-decoration: underline; }
-.selected-tip { font-size: 12px; color: var(--text-2, #475569); }
+.selected-tip { font-size: 12px; color: var(--text-2); }
 .package-img { width: 48px; height: 48px; object-fit: cover; border-radius: 4px; }
 .btn-add {
-  background: #ff6b35 !important;
+  background: var(--accent-orange) !important;
   border-color: #ff6b35 !important;
 }
 .btn-add:hover {
-  background: #e55a2b !important;
+  background: var(--accent-orange-600) !important;
   border-color: #e55a2b !important;
 }
 :deep(.ant-input-sm),

@@ -165,7 +165,7 @@ const goLogin = () => router.push({ path: '/login', query: { redirect: '/' } })
 
     <!-- ④ 公告滚动条（公告详情页尚未实现，这里只展示标题，不做死链接跳转） -->
     <div v-if="noticeText" class="notice-bar">
-      <van-icon name="volume-o" color="#ed6a0c" />
+      <van-icon name="volume-o" color="var(--warning-600)" />
       <span class="notice-text">{{ noticeText }}</span>
     </div>
 
@@ -193,6 +193,13 @@ const goLogin = () => router.push({ path: '/login', query: { redirect: '/' } })
 
     <!-- ⑦ 双列瀑布流 -->
     <div class="product-grid">
+      <!-- 首屏骨架：拉取商品期间避免整屏空白 -->
+      <div v-if="listLoading && !products.length" class="product-grid__skeleton" aria-busy="true">
+        <div v-for="i in 4" :key="i" class="product-grid__cell product-skeleton">
+          <van-skeleton image :row="2" />
+        </div>
+      </div>
+
       <div v-for="p in products" :key="p.id" class="product-grid__cell">
         <ProductCard :product="p as any" @click="goProduct(p)" />
       </div>
@@ -222,7 +229,8 @@ const goLogin = () => router.push({ path: '/login', query: { redirect: '/' } })
 <style lang="scss" scoped>
 .home-page {
   min-height: 100vh;
-  background: var(--surface-sunken, #f5f7fb);
+  min-height: 100dvh;
+  background: var(--surface-sunken);
   padding-bottom: 60px;
 }
 
@@ -243,13 +251,14 @@ const goLogin = () => router.push({ path: '/login', query: { redirect: '/' } })
   gap: 6px;
   margin: 8px 12px 0;
   padding: 8px 12px;
-  background: #fffbe8;
+  background: var(--warning-50);
+  border: 1px solid var(--warning-500);
   border-radius: 6px;
 
   .notice-text {
     flex: 1;
     font-size: 12px;
-    color: #ed6a0c;
+    color: var(--warning-600);
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
@@ -262,7 +271,7 @@ const goLogin = () => router.push({ path: '/login', query: { redirect: '/' } })
   gap: 12px 4px;
   margin: 12px;
   padding: 12px 8px;
-  background: var(--surface, #fff);
+  background: var(--surface);
   border-radius: 8px;
 
   &__item {
@@ -277,22 +286,22 @@ const goLogin = () => router.push({ path: '/login', query: { redirect: '/' } })
     height: 44px;
     border-radius: 50%;
     object-fit: cover;
-    background: #f2f3f5;
+    background: var(--surface-sunken);
 
     &--text {
       display: flex;
       align-items: center;
       justify-content: center;
       font-size: 13px;
-      color: #646566;
-      background: #f2f3f5;
+      color: var(--text-2);
+      background: var(--surface-sunken);
     }
   }
 
   .category-name {
     margin-top: 6px;
     font-size: 12px;
-    color: #323233;
+    color: var(--text-1);
     text-align: center;
     overflow: hidden;
     text-overflow: ellipsis;
@@ -310,6 +319,20 @@ const goLogin = () => router.push({ path: '/login', query: { redirect: '/' } })
   &__cell { min-width: 0; }
 
   .empty { grid-column: span 2; }
+
+  // 骨架只占位、不参与双列排布（内部自带双列）
+  &__skeleton {
+    grid-column: span 2;
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 8px;
+  }
+}
+
+.product-skeleton {
+  padding: 10px;
+  background: var(--surface);
+  border-radius: 8px;
 }
 
 /* 底部固定价格提示条：位于底部 Tab 栏之上 */

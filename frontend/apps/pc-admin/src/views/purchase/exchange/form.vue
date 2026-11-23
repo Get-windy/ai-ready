@@ -49,20 +49,20 @@
               <template v-if="isLocked"></template>
               <template v-else-if="!empty">
                 <a-space :size="2">
-                  <a-button type="link" size="small" class="action-add-btn" @click="handleInsertInWarehouseProduct(index)">
+                  <a-button aria-label="新增" type="link" size="small" class="action-add-btn" @click="handleInsertInWarehouseProduct(index)">
                     <PlusCircleOutlined />
                   </a-button>
-                  <a-button type="link" size="small" class="action-del-btn" @click="handleRemoveInWarehouseProduct(index)">
+                  <a-button aria-label="移除" type="link" size="small" class="action-del-btn" @click="handleRemoveInWarehouseProduct(index)">
                     <MinusCircleOutlined />
                   </a-button>
                 </a-space>
               </template>
               <template v-else>
                 <a-space :size="2">
-                  <a-button type="link" size="small" class="action-add-btn" @click="handleAddInWarehouseProduct()">
+                  <a-button aria-label="新增" type="link" size="small" class="action-add-btn" @click="handleAddInWarehouseProduct()">
                     <PlusCircleOutlined />
                   </a-button>
-                  <a-button type="link" size="small" class="action-del-btn" disabled>
+                  <a-button aria-label="移除" type="link" size="small" class="action-del-btn" disabled>
                     <MinusCircleOutlined />
                   </a-button>
                 </a-space>
@@ -101,20 +101,20 @@
               <template v-if="isLocked"></template>
               <template v-else-if="!empty">
                 <a-space :size="2">
-                  <a-button type="link" size="small" class="action-add-btn" @click="handleInsertOutWarehouseProduct(index)">
+                  <a-button aria-label="新增" type="link" size="small" class="action-add-btn" @click="handleInsertOutWarehouseProduct(index)">
                     <PlusCircleOutlined />
                   </a-button>
-                  <a-button type="link" size="small" class="action-del-btn" @click="handleRemoveOutWarehouseProduct(index)">
+                  <a-button aria-label="移除" type="link" size="small" class="action-del-btn" @click="handleRemoveOutWarehouseProduct(index)">
                     <MinusCircleOutlined />
                   </a-button>
                 </a-space>
               </template>
               <template v-else>
                 <a-space :size="2">
-                  <a-button type="link" size="small" class="action-add-btn" @click="handleAddOutWarehouseProduct()">
+                  <a-button aria-label="新增" type="link" size="small" class="action-add-btn" @click="handleAddOutWarehouseProduct()">
                     <PlusCircleOutlined />
                   </a-button>
-                  <a-button type="link" size="small" class="action-del-btn" disabled>
+                  <a-button aria-label="移除" type="link" size="small" class="action-del-btn" disabled>
                     <MinusCircleOutlined />
                   </a-button>
                 </a-space>
@@ -167,11 +167,19 @@
       @field-enter-jump-change="setEnterJump"
       @field-display-name-change="setDisplayName"
     />
+
+    <!-- 打印：与列表页共用 PrintDialog / erp-printing 渲染链路（pageCode=purchase-exchange） -->
+    <PrintDialog
+      ref="printDialogRef"
+      page-code="purchase-exchange"
+      :document-id="formData.id"
+      :print-data="printData"
+    />
   </div>
 </template>
 
 <script setup lang="ts">
-import { computed, ref, reactive, onMounted } from 'vue'
+import { computed, ref, reactive, onMounted, onBeforeUnmount } from 'vue'
 import { useRouter, useRoute } from 'vue-router'
 import { message } from 'ant-design-vue'
 import {
@@ -185,6 +193,7 @@ import {
 } from '@ant-design/icons-vue'
 import BillFormPage from '@/components/BillFormPage/index.vue'
 import BillDetailTable from '@/components/BillFormPage/BillDetailTable/index.vue'
+import PrintDialog from '@/components/PrintDialog/index.vue'
 import ProductSelectModal from '@/components/ProductSelectModal/index.vue'
 import type { DetailColumnConfig } from '@/components/BillFormPage/BillDetailTable/types'
 import type { BillHeaderConfig, BasicInfoField, BillTabConfig, SummaryRow, BillFooterConfig } from '@/components/BillFormPage/types'
@@ -404,6 +413,17 @@ const outWarehouseSummaryColumns = computed(() => [
 // ═══════════════════════════════════════
 // BillFormPage 配置
 // ═══════════════════════════════════════
+const printDialogRef = ref<InstanceType<typeof PrintDialog> | null>(null)
+
+/** 已保存单据后端按 id 装配；未保存单据把换入(1)/换出(2)两段明细合并交给模板 */
+const printData = computed(() => ({
+  ...formData,
+  items: [
+    ...(formData.inWarehouseItems || []).filter((p: any) => p.productId != null).map((p: any) => ({ ...p, warehouseType: 1 })),
+    ...(formData.outWarehouseItems || []).filter((p: any) => p.productId != null).map((p: any) => ({ ...p, warehouseType: 2 })),
+  ],
+}))
+
 const headerConfig = computed<BillHeaderConfig>(() => ({
   title: '采购换货单',
   orderNo: formData.orderNo,
@@ -916,7 +936,7 @@ function handleAction(actionKey: string) {
       router.push('/purchase/exchange')
       break
     case 'print':
-      message.info('请先保存换货单后再打印')
+      printDialogRef.value?.open()
       break
     case 'config':
       showFormConfig.value = true
@@ -964,6 +984,19 @@ onMounted(async () => {
     }
   }
   // 编辑模式：useBillForm 在挂载时自动加载详情，onDetailLoaded 已拆分配置
+  window.addEventListener('keydown', handlePrintHotkey)
+})
+
+/** F8 打印：与「打印(F8)」按钮同一入口 */
+function handlePrintHotkey(e: KeyboardEvent) {
+  if (e.key === 'F8') {
+    e.preventDefault()
+    printDialogRef.value?.open()
+  }
+}
+
+onBeforeUnmount(() => {
+  window.removeEventListener('keydown', handlePrintHotkey)
 })
 </script>
 
@@ -974,9 +1007,9 @@ onMounted(async () => {
   flex: 1;
   min-height: 0;
   margin-bottom: 8px;
-  border: 1px solid var(--border-subtle, #eef2f7);
+  border: 1px solid var(--border-subtle);
   border-radius: 4px;
-  background: var(--surface, #fff);
+  background: var(--surface);
 }
 
 .warehouse-title {
@@ -984,27 +1017,27 @@ onMounted(async () => {
   align-items: center;
   justify-content: space-between;
   padding: 6px 12px;
-  background: var(--surface-sunken, #f5f7fb);
-  border-bottom: 1px solid var(--border-subtle, #eef2f7);
+  background: var(--surface-sunken);
+  border-bottom: 1px solid var(--border-subtle);
   font-size: 13px;
   font-weight: 500;
-  color: #262626;
+  color: var(--text-1);
 }
 
 .warehouse-count {
   font-size: 12px;
   font-weight: 400;
-  color: var(--text-3, #64748b);
+  color: var(--text-3);
 }
 
 .action-add-btn {
-  color: var(--brand-500, #2f6bff);
+  color: var(--brand-500);
   padding: 0;
   font-size: 14px;
 }
 
 .action-del-btn {
-  color: var(--danger-500, #e5484d);
+  color: var(--danger-500);
   padding: 0;
   font-size: 14px;
 }
@@ -1022,7 +1055,7 @@ onMounted(async () => {
 
 .remark-label {
   font-size: 12px;
-  color: var(--text-2, #475569);
+  color: var(--text-2);
   white-space: nowrap;
   min-width: 60px;
 }
@@ -1037,8 +1070,8 @@ onMounted(async () => {
   gap: 16px;
   padding: 6px 0;
   font-size: 12px;
-  color: var(--text-3, #64748b);
-  border-top: 1px solid var(--border-subtle, #eef2f7);
+  color: var(--text-3);
+  border-top: 1px solid var(--border-subtle);
   flex-wrap: wrap;
 }
 
@@ -1047,7 +1080,7 @@ onMounted(async () => {
 }
 
 .doc-info-link {
-  color: var(--brand-500, #2f6bff);
+  color: var(--brand-500);
   font-size: 12px;
 }
 </style>

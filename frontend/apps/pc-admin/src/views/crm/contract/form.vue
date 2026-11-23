@@ -38,7 +38,7 @@
             title="页面配置"
             placement="bottom"
           >
-            <a-button
+            <a-button aria-label="设置"
               size="small"
               @click="showPageConfig = true"
             >
@@ -46,6 +46,17 @@
             </a-button>
           </a-tooltip>
           <div class="footer-right">
+            <a-button
+              v-permission="'print:format:view'"
+              :disabled="!isEdit"
+              size="large"
+              @click="printDialogRef?.open()"
+            >
+              <template #icon>
+                <PrinterOutlined />
+              </template>
+              打印<span class="shortcut-hint">F8</span>
+            </a-button>
             <a-button
               v-if="isButtonEnabled('save')"
               size="large"
@@ -67,6 +78,14 @@
         </template>
       </BillFormPage>
 
+      <!-- 打印：与合同列表页共用 PrintDialog（pageCode=crm-contract-doc） -->
+      <PrintDialog
+        ref="printDialogRef"
+        page-code="crm-contract-doc"
+        :document-id="formData.id"
+        :print-data="formData"
+      />
+
       <!-- ═══ 页面配置（表单页无查询条件，仅控制底部功能按钮启用） ═══ -->
       <PageConfigPanel
         :open="showPageConfig"
@@ -86,10 +105,11 @@
 import { ref, reactive, computed, onMounted, onUnmounted } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { message } from 'ant-design-vue'
-import { SettingOutlined } from '@ant-design/icons-vue'
+import { PrinterOutlined, SettingOutlined } from '@ant-design/icons-vue'
 import ErrorBoundary from '@/components/ErrorBoundary/ErrorBoundary.vue'
 import PageContainer from '@/components/PageContainer/PageContainer.vue'
 import BillFormPage from '@/components/BillFormPage/index.vue'
+import PrintDialog from '@/components/PrintDialog/index.vue'
 import type { BasicInfoField } from '@/components/BillFormPage/types'
 import PageConfigPanel from '@/components/PageConfigPanel/index.vue'
 import type { QueryFieldSetting, FunctionButtonSetting } from '@/components/PageConfigPanel/index.vue'
@@ -184,6 +204,7 @@ const editId = computed<string | undefined>(() => {
   return id ? String(id) : undefined
 })
 const isEdit = computed(() => !!editId.value)
+const printDialogRef = ref<InstanceType<typeof PrintDialog> | null>(null)
 
 // ═══ 客户下拉（异步注入字段 options） ═══
 const customerOptions = ref<{ label: string; value: any }[]>([])
@@ -333,6 +354,7 @@ async function loadDetail() {
 function handleKeydown(e: KeyboardEvent) {
   if ((e.ctrlKey || e.metaKey) && e.key === 's') { e.preventDefault(); handleSave() }
   if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') { e.preventDefault(); handleSubmit() }
+  if (e.key === 'F8' && isEdit.value) { e.preventDefault(); printDialogRef.value?.open() }
 }
 
 // ═══ 页面配置（本页无查询条件，仅「功能按钮」生效） ═══
@@ -370,5 +392,5 @@ onUnmounted(() => document.removeEventListener('keydown', handleKeydown))
 
 <style scoped>
 .footer-right { display: flex; align-items: center; gap: 8px; }
-.shortcut-hint { margin-left: 6px; font-size: 12px; color: var(--text-3, #64748b); }
+.shortcut-hint { margin-left: 6px; font-size: 12px; color: var(--text-3); }
 </style>

@@ -28,7 +28,8 @@
         </van-button>
       </div>
       <p class="hint">店铺编码可向商家索取，或扫描商家提供的店铺二维码</p>
-      <p v-if="error" class="error">{{ error }}</p>
+      <!-- 店铺进入失败提示：role="alert" 让读屏立即播报失败原因 -->
+      <p v-if="error" class="error" role="alert" aria-live="polite">{{ error }}</p>
     </div>
 
     <p class="footer">每个租户独立店铺 · 商品与价格按店铺隔离</p>
@@ -125,7 +126,7 @@ onMounted(() => {
 }
 
 .card {
-  background: #fff;
+  background: var(--surface);
   border-radius: 16px;
   padding: 18px 16px 16px;
   box-shadow: 0 18px 40px rgba(0, 0, 0, 0.25);
@@ -137,7 +138,7 @@ onMounted(() => {
   .hint {
     margin: 14px 0 0;
     font-size: 12px;
-    color: #64748b;
+    color: var(--text-3);
     text-align: center;
     line-height: 1.6;
   }
@@ -145,7 +146,7 @@ onMounted(() => {
   .error {
     margin: 8px 0 0;
     font-size: 12px;
-    color: #ee0a24;
+    color: var(--danger-500);
     text-align: center;
   }
 }

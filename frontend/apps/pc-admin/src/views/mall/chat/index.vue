@@ -376,7 +376,7 @@ onBeforeUnmount(stopPolling)
   display: flex;
   height: calc(100vh - 100px);
   min-height: 520px;
-  background: #fff;
+  background: var(--surface);
   border-radius: 6px;
   overflow: hidden;
   box-shadow: 0 1px 3px rgba(15, 23, 42, 0.06);
@@ -413,7 +413,7 @@ onBeforeUnmount(stopPolling)
   align-items: center;
   gap: 6px;
   font-size: 12px;
-  color: #64748b;
+  color: var(--text-3);
 }
 
 .side__list {
@@ -443,7 +443,7 @@ onBeforeUnmount(stopPolling)
 .conv__name {
   font-size: 14px;
   font-weight: 500;
-  color: #0f172a;
+  color: var(--text-1);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -451,7 +451,7 @@ onBeforeUnmount(stopPolling)
 
 .conv__time {
   font-size: 12px;
-  color: #94a3b8;
+  color: var(--text-4);
   flex: 0 0 auto;
 }
 
@@ -461,7 +461,7 @@ onBeforeUnmount(stopPolling)
 
 .conv__preview {
   font-size: 12px;
-  color: #64748b;
+  color: var(--text-3);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -489,7 +489,7 @@ onBeforeUnmount(stopPolling)
 
 .pane__hint {
   font-size: 12px;
-  color: #94a3b8;
+  color: var(--text-4);
   margin-top: 2px;
 }
 
@@ -515,7 +515,7 @@ onBeforeUnmount(stopPolling)
   display: flex;
   gap: 6px;
   font-size: 11px;
-  color: #94a3b8;
+  color: var(--text-4);
   margin-bottom: 4px;
 }
 
@@ -523,8 +523,8 @@ onBeforeUnmount(stopPolling)
   max-width: 70%;
   padding: 8px 12px;
   border-radius: 8px;
-  background: #fff;
-  color: #0f172a;
+  background: var(--surface);
+  color: var(--text-1);
   font-size: 14px;
   line-height: 1.6;
   white-space: pre-wrap;
@@ -533,8 +533,8 @@ onBeforeUnmount(stopPolling)
 }
 
 .msg--out .msg__bubble {
-  background: #2f6bff;
-  border-color: #2f6bff;
+  background: var(--brand-500);
+  border-color: var(--brand-500);
   color: #fff;
 }
 
@@ -560,11 +560,11 @@ onBeforeUnmount(stopPolling)
 .rule-hint {
   margin-left: 8px;
   font-size: 12px;
-  color: #94a3b8;
+  color: var(--text-4);
 }
 
 .rule-sep {
   margin: 0 8px;
-  color: #94a3b8;
+  color: var(--text-4);
 }
 </style>

@@ -544,8 +544,8 @@ onMounted(async () => {
 <style scoped>
 /* ── 右栏卡片（与「系统参数」页同一视觉口径） ── */
 .param-card {
-  background: var(--surface, #fff);
-  border: 1px solid var(--border-subtle, #eef2f7);
+  background: var(--surface);
+  border: 1px solid var(--border-subtle);
   border-radius: 6px;
   margin-bottom: 12px;
 }
@@ -562,7 +562,7 @@ onMounted(async () => {
 .param-card__title {
   font-size: 14px;
   font-weight: 600;
-  color: #262626;
+  color: var(--text-1);
 }
 
 .param-card__body {
@@ -588,11 +588,11 @@ onMounted(async () => {
   align-items: center;
   gap: 6px;
   font-size: 14px;
-  color: #262626;
+  color: var(--text-1);
 }
 
 .param-item__label {
-  color: var(--text-2, #475569);
+  color: var(--text-2);
 }
 
 .param-item__control {
@@ -604,11 +604,11 @@ onMounted(async () => {
 }
 
 .param-item__suffix {
-  color: var(--text-3, #64748b);
+  color: var(--text-3);
 }
 
 .param-help-icon {
-  color: var(--text-3, #64748b);
+  color: var(--text-3);
   cursor: help;
   font-size: 13px;
 }
@@ -617,22 +617,22 @@ onMounted(async () => {
 .param-help {
   padding: 2px 0;
   font-size: 13px;
-  color: var(--text-2, #475569);
+  color: var(--text-2);
   line-height: 1.9;
 }
 
 .param-help__muted {
-  color: var(--text-4, #94a3b8);
+  color: var(--text-4);
 }
 
 /* 灰色小字：取值域缺口与生效范围 */
 .param-tip {
   margin-top: 8px;
   padding: 6px 10px;
-  background: var(--surface-sunken, #f5f7fb);
+  background: var(--surface-sunken);
   border-radius: 4px;
   font-size: 12px;
-  color: var(--text-3, #64748b);
+  color: var(--text-3);
   line-height: 1.7;
 }
 
@@ -647,6 +647,6 @@ onMounted(async () => {
 
 .param-footer__hint {
   font-size: 12px;
-  color: var(--warning-500, #f59e0b);
+  color: var(--warning-500);
 }
 </style>

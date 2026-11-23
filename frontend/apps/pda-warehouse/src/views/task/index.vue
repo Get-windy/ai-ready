@@ -18,28 +18,31 @@ interface Task {
 }
 
 const tasks = ref<Task[]>([])
+const loading = ref(false)
 const pendingTasks = ref<Task[]>([])
 const inProgressTasks = ref<Task[]>([])
 const completedTasks = ref<Task[]>([])
 
+// 类型色只用于区分任务种类（语义色 + 少量强调色），统一走 token 以便暗色跟随
 const taskTypeMap: Record<string, { label: string; color: string }> = {
-  RECEIPT: { label: '收货', color: '#1988fa' },
-  PUTAWAY: { label: '上架', color: '#7232dd' },
-  PICK: { label: '拣货', color: '#07c160' },
-  MOVE: { label: '移库', color: '#ff976a' },
-  CHECK: { label: '盘点', color: '#f44' },
-  SHIP: { label: '发货', color: '#1988fa' },
+  RECEIPT: { label: '收货', color: 'var(--brand-500)' },
+  PUTAWAY: { label: '上架', color: 'var(--accent-violet)' },
+  PICK: { label: '拣货', color: 'var(--success-500)' },
+  MOVE: { label: '移库', color: 'var(--warning-500)' },
+  CHECK: { label: '盘点', color: 'var(--accent-teal)' },
+  SHIP: { label: '发货', color: 'var(--brand-500)' },
 }
 
 const statusMap: Record<number, { label: string; color: string }> = {
-  0: { label: '待处理', color: '#969799' },
-  1: { label: '进行中', color: '#1988fa' },
-  2: { label: '已完成', color: '#07c160' },
-  3: { label: '已取消', color: '#969799' },
-  4: { label: '异常', color: '#e5484d' },
+  0: { label: '待处理', color: 'var(--text-3)' },
+  1: { label: '进行中', color: 'var(--brand-500)' },
+  2: { label: '已完成', color: 'var(--success-500)' },
+  3: { label: '已取消', color: 'var(--text-3)' },
+  4: { label: '异常', color: 'var(--danger-500)' },
 }
 
 onMounted(async () => {
+  loading.value = true
   showLoadingToast({ message: '加载中...', forbidClick: true })
   try {
     const res = await api.task.getList()
@@ -59,6 +62,7 @@ onMounted(async () => {
     console.error('[任务] 加载失败', err)
     showToast('加载任务列表失败')
   } finally {
+    loading.value = false
     closeToast()
   }
 })
@@ -95,7 +99,14 @@ const handleStartTask = async (task: Task) => {
     <Tabs v-model:active="activeTab" sticky>
       <Tab name="all" title="全部">
         <div class="task-list">
-          <div v-if="tasks.length === 0" class="empty-container">
+          <!-- 加载骨架：首屏无数据时先给出结构，避免白屏 + Toast 一闪而过 -->
+          <template v-if="loading && tasks.length === 0">
+            <div v-for="n in 3" :key="`sk-${n}`" class="task-skeleton">
+              <van-skeleton title :row="2" :row-width="['100%', '70%']" />
+            </div>
+          </template>
+
+          <div v-else-if="tasks.length === 0" class="empty-container">
             <Empty description="暂无任务" />
           </div>
 
@@ -108,7 +119,7 @@ const handleStartTask = async (task: Task) => {
             <template #title>
               <div class="task-header">
                 <span class="task-no">{{ task.taskNo }}</span>
-                <Tag :color="taskTypeMap[task.taskType]?.color || '#969799'">
+                <Tag :color="taskTypeMap[task.taskType]?.color || 'var(--text-3)'">
                   {{ taskTypeMap[task.taskType]?.label || task.taskType }}
                 </Tag>
               </div>
@@ -129,7 +140,7 @@ const handleStartTask = async (task: Task) => {
 
             <template #footer>
               <div class="task-footer">
-                <Tag :color="statusMap[task.status]?.color || '#969799'">
+                <Tag :color="statusMap[task.status]?.color || 'var(--text-3)'">
                   {{ statusMap[task.status]?.label || task.status }}
                 </Tag>
               </div>
@@ -148,7 +159,7 @@ const handleStartTask = async (task: Task) => {
             <template #title>
               <div class="task-header">
                 <span class="task-no">{{ task.taskNo }}</span>
-                <Tag :color="taskTypeMap[task.taskType]?.color || '#969799'">
+                <Tag :color="taskTypeMap[task.taskType]?.color || 'var(--text-3)'">
                   {{ taskTypeMap[task.taskType]?.label || task.taskType }}
                 </Tag>
               </div>
@@ -178,7 +189,7 @@ const handleStartTask = async (task: Task) => {
             <template #title>
               <div class="task-header">
                 <span class="task-no">{{ task.taskNo }}</span>
-                <Tag :color="taskTypeMap[task.taskType]?.color || '#969799'">
+                <Tag :color="taskTypeMap[task.taskType]?.color || 'var(--text-3)'">
                   {{ taskTypeMap[task.taskType]?.label || task.taskType }}
                 </Tag>
               </div>
@@ -197,7 +208,7 @@ const handleStartTask = async (task: Task) => {
             <template #title>
               <div class="task-header">
                 <span class="task-no">{{ task.taskNo }}</span>
-                <Tag color="#07c160">已完成</Tag>
+                <Tag color="var(--success-500)">已完成</Tag>
               </div>
             </template>
           </Card>
@@ -210,8 +221,17 @@ const handleStartTask = async (task: Task) => {
 <style lang="scss" scoped>
 .task-page {
   min-height: 100vh;
-  background: var(--surface-sunken, #f5f7fb);
+  /* 100dvh 跟随真实视口（移动端地址栏伸缩时 100vh 会溢出） */
+  min-height: 100dvh;
+  background: var(--surface-sunken);
   padding-bottom: 60px;
+}
+
+.task-skeleton {
+  padding: 16px;
+  margin-bottom: 12px;
+  background: var(--surface);
+  border-radius: var(--radius-lg, 14px);
 }
 
 .empty-container {
@@ -244,11 +264,11 @@ const handleStartTask = async (task: Task) => {
 
       .label {
         width: 80px;
-        color: var(--text-3, #64748b);
+        color: var(--text-3);
       }
 
       .value {
-        color: var(--text-1, #0f172a);
+        color: var(--text-1);
       }
     }
   }

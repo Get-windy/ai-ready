@@ -22,12 +22,12 @@ const activeRoute = ref<DriverRoute | null>(null)
 const etaMap = ref<Record<string | number, string>>({})
 
 const POINT_STATUS: Record<string, { label: string; color: string }> = {
-  PENDING: { label: '待配送', color: '#969799' },
-  IN_ROUTE: { label: '在途中', color: '#1988fa' },
-  ARRIVED: { label: '已到达', color: '#ff976a' },
-  DELIVERED: { label: '已送达', color: '#07c160' },
-  FAILED: { label: '配送失败', color: '#ee0a24' },
-  SKIPPED: { label: '已跳过', color: '#969799' },
+  PENDING: { label: '待配送', color: 'var(--text-4)' },
+  IN_ROUTE: { label: '在途中', color: 'var(--brand-500)' },
+  ARRIVED: { label: '已到达', color: 'var(--warning-500)' },
+  DELIVERED: { label: '已送达', color: 'var(--success-500)' },
+  FAILED: { label: '配送失败', color: 'var(--danger-500)' },
+  SKIPPED: { label: '已跳过', color: 'var(--text-4)' },
 }
 
 const points = computed<RoutePoint[]>(() => activeRoute.value?.points || [])
@@ -37,7 +37,7 @@ function pointStatusText(status?: string) {
 }
 
 function pointStatusColor(status?: string) {
-  return POINT_STATUS[status || '']?.color || '#969799'
+  return POINT_STATUS[status || '']?.color || 'var(--text-4)'
 }
 
 function canOperate(p: RoutePoint) {
@@ -284,7 +284,7 @@ onMounted(loadAll)
           <div class="point-head">
             <span class="seq">{{ p.pointOrder }}</span>
             <Tag :color="pointStatusColor(p.status)" text-color="#fff">{{ pointStatusText(p.status) }}</Tag>
-            <Tag v-if="p.expedited === 1" color="#ee0a24" text-color="#fff">催单</Tag>
+            <Tag v-if="p.expedited === 1" color="var(--danger-500)" text-color="#fff">催单</Tag>
           </div>
           <div class="point-body">
             <div class="row"><span class="label">客户</span><span>{{ p.customerName || '-' }}</span></div>
@@ -346,21 +346,21 @@ onMounted(loadAll)
 </template>
 
 <style scoped>
-.my-route-page { min-height: 100vh; background: var(--surface-sunken, #f5f7fb); padding-bottom: 60px; }
+.my-route-page { min-height: 100vh; /* 100dvh 跟随真实视口，避免底部操作区被地址栏顶出屏幕 */ min-height: 100dvh; background: var(--surface-sunken); padding-bottom: 60px; }
 .content { padding: 10px 0; }
 .block { margin: 10px; }
-.card { background: var(--surface, #fff); border-radius: 8px; padding: 10px 0 6px; box-shadow: 0 1px 3px rgba(0, 0, 0, 0.04); }
-.card-title { font-size: 14px; font-weight: 600; color: #323233; padding: 0 12px 8px; }
+.card { background: var(--surface); border-radius: 8px; padding: 10px 0 6px; box-shadow: 0 1px 3px rgba(0, 0, 0, 0.04); }
+.card-title { font-size: 14px; font-weight: 600; color: var(--text-1); padding: 0 12px 8px; }
 .route-head { display: flex; align-items: center; gap: 8px; }
 .actions { display: flex; gap: 8px; padding: 10px 12px 4px; flex-wrap: wrap; }
-.point-card { border-left: 3px solid var(--brand-500, #2f6bff); }
-.point-done { border-left-color: var(--success-500, #16a34a); opacity: 0.85; }
+.point-card { border-left: 3px solid var(--brand-500); }
+.point-done { border-left-color: var(--success-500); opacity: 0.85; }
 .point-head { display: flex; align-items: center; gap: 8px; margin-bottom: 6px; }
-.seq { width: 22px; height: 22px; line-height: 22px; text-align: center; border-radius: 50%; background: var(--brand-500, #2f6bff); color: #fff; font-size: 12px; }
-.point-body { font-size: 13px; color: #323233; }
+.seq { width: 22px; height: 22px; line-height: 22px; text-align: center; border-radius: 50%; background: var(--brand-500); color: #fff; font-size: 12px; }
+.point-body { font-size: 13px; color: var(--text-1); }
 .popup-title { font-size: 16px; font-weight: 600; margin-bottom: 4px; }
-.popup-sub { font-size: 12px; color: var(--text-3, #64748b); margin-bottom: 10px; }
+.popup-sub { font-size: 12px; color: var(--text-3); margin-bottom: 10px; }
 .popup-actions { display: flex; gap: 10px; margin-top: 12px; }
 .row { display: flex; gap: 8px; padding: 2px 0; }
-.label { color: var(--text-3, #64748b); min-width: 62px; }
+.label { color: var(--text-3); min-width: 62px; }
 </style>

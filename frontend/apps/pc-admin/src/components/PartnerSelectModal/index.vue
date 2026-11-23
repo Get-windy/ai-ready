@@ -46,7 +46,7 @@
     </div>
 
     <!-- 候选数据表 -->
-    <a-table
+    <a-table :scroll="{ x: 'max-content' }"
       :columns="tableColumns"
       :data-source="dataSource"
       :loading="loading"
@@ -263,13 +263,13 @@ onBeforeUnmount(() => window.removeEventListener('keydown', handleKeydown, true)
 .psm-tabs {
   display: flex;
   gap: 4px;
-  border-bottom: 1px solid var(--border-subtle, #eef2f7);
+  border-bottom: 1px solid var(--border-subtle);
   margin-bottom: 10px;
 }
 .psm-tab {
   padding: 6px 20px;
   font-size: 13px;
-  color: var(--text-2, #475569);
+  color: var(--text-2);
   cursor: pointer;
   border: 1px solid transparent;
   border-bottom: none;

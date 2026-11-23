@@ -93,7 +93,7 @@
         </a-descriptions>
 
         <a-divider>积分记录</a-divider>
-        <a-table :columns="pointsColumns" :data-source="detailData.pointsRecords || []" :pagination="false" size="small" row-key="id">
+        <a-table :columns="pointsColumns" :data-source="detailData.pointsRecords || []" :pagination="false" size="small" row-key="id" :scroll="{ x: 'max-content' }">
           <template #bodyCell="{ column, record }">
             <template v-if="column.dataIndex === 'points'">
               <span :style="{ color: record.points > 0 ? '#52c41a' : '#f5222d', fontWeight: 500 }">

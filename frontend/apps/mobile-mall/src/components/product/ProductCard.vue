@@ -105,10 +105,10 @@ const tags = computed(() => (props.product.tagNames || []).slice(0, 2))
     <div class="product-image">
       <VanImage :src="displayImage" fit="cover" lazy-load class="product-img">
         <template #loading>
-          <div class="image-placeholder"><van-icon name="photo-o" size="24" color="#c8c9cc" /></div>
+          <div class="image-placeholder"><van-icon name="photo-o" size="24" color="var(--text-4)" /></div>
         </template>
         <template #error>
-          <div class="image-placeholder"><van-icon name="photo-fail" size="24" color="#c8c9cc" /></div>
+          <div class="image-placeholder"><van-icon name="photo-fail" size="24" color="var(--text-4)" /></div>
         </template>
       </VanImage>
 
@@ -155,7 +155,7 @@ const tags = computed(() => (props.product.tagNames || []).slice(0, 2))
 
 <style lang="scss" scoped>
 .product-card {
-  background: var(--surface, #fff);
+  background: var(--surface);
   border-radius: 8px;
   overflow: hidden;
   cursor: pointer;
@@ -169,7 +169,8 @@ const tags = computed(() => (props.product.tagNames || []).slice(0, 2))
   position: relative;
   width: 100%;
   aspect-ratio: 1 / 1;
-  background: #f0f1f3;
+  /* 图片占位底色跟随主题（暗色下不能再用浅灰，否则一半亮一半暗） */
+  background: var(--surface-hover);
 
   .product-img { width: 100%; height: 100%; display: block; }
 }
@@ -200,7 +201,7 @@ const tags = computed(() => (props.product.tagNames || []).slice(0, 2))
     gap: 4px;
 
     .tag-chip {
-      background: #ee0a24;
+      background: var(--danger-500);
       color: #fff;
       font-size: 11px;
       padding: 1px 6px;
@@ -212,7 +213,7 @@ const tags = computed(() => (props.product.tagNames || []).slice(0, 2))
 .sold-out-mask {
   position: absolute;
   inset: 0;
-  background: rgba(255, 255, 255, 0.6);
+  background: color-mix(in srgb, var(--surface) 60%, transparent);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -230,7 +231,7 @@ const tags = computed(() => (props.product.tagNames || []).slice(0, 2))
 
 .product-name {
   font-size: 14px;
-  color: #323233;
+  color: var(--text-1);
   line-height: 1.35;
   display: -webkit-box;
   -webkit-line-clamp: 2;
@@ -241,13 +242,13 @@ const tags = computed(() => (props.product.tagNames || []).slice(0, 2))
 .product-spec {
   margin-top: 4px;
   font-size: 12px;
-  color: var(--text-3, #64748b);
+  color: var(--text-3);
 }
 
 .product-selling-point {
   margin-top: 6px;
-  background: #ffece8;
-  color: #ee0a24;
+  background: var(--danger-50);
+  color: var(--danger-600);
   font-size: 11px;
   padding: 2px 6px;
   border-radius: 3px;
@@ -264,22 +265,22 @@ const tags = computed(() => (props.product.tagNames || []).slice(0, 2))
 }
 
 .product-price {
-  color: #ee0a24;
+  color: var(--danger-500);
   font-size: 17px;
   font-weight: 600;
   .price-symbol { font-size: 12px; }
 }
 
 .product-price-placeholder {
-  color: var(--text-3, #64748b);
+  color: var(--text-3);
   font-size: 13px;
-  background: #f2f3f5;
+  background: var(--surface-hover);
   padding: 2px 8px;
   border-radius: 3px;
 }
 
 .original-price {
-  color: var(--text-4, #94a3b8);
+  color: var(--text-4);
   font-size: 12px;
   text-decoration: line-through;
 }
@@ -287,7 +288,7 @@ const tags = computed(() => (props.product.tagNames || []).slice(0, 2))
 .product-unit-price {
   margin-top: 2px;
   font-size: 12px;
-  color: #646566;
+  color: var(--text-2);
 }
 
 .product-meta {
@@ -296,15 +297,15 @@ const tags = computed(() => (props.product.tagNames || []).slice(0, 2))
   flex-wrap: wrap;
   gap: 8px;
   font-size: 11px;
-  color: var(--text-3, #64748b);
+  color: var(--text-3);
 
-  .meta-item--sales { color: var(--warning-500, #f59e0b); }
+  .meta-item--sales { color: var(--warning-500); }
 }
 
 .product-supplier {
   margin-top: 4px;
   font-size: 11px;
-  color: var(--text-3, #64748b);
+  color: var(--text-3);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;

@@ -14,7 +14,7 @@
             <a-select v-model:value="queryScheme" style="width: 140px" size="small" placeholder="--查询方案--">
               <a-select-option value="">--查询方案--</a-select-option>
             </a-select>
-            <a-button type="link" size="small" style="padding: 0 4px"><PlusOutlined /></a-button>
+            <a-button aria-label="新增" type="link" size="small" style="padding: 0 4px"><PlusOutlined /></a-button>
           </div>
           <a-space :size="4" class="quick-dates">
             <a-button
@@ -32,7 +32,7 @@
         <!-- ═══ 工具栏右侧：操作按钮（列配置走数据表表头齿轮） ═══ -->
         <template #toolbar-right>
           <a-space :size="8">
-            <a-tooltip title="页面配置"><a-button size="small" @click="showPageConfig = true"><SettingOutlined /></a-button></a-tooltip>
+            <a-tooltip title="页面配置"><a-button aria-label="设置" size="small" @click="showPageConfig = true"><SettingOutlined /></a-button></a-tooltip>
             <a-button type="primary" size="small" @click="handleAdd"><PlusOutlined /> 新增收货单</a-button>
             <a-button size="small" @click="fetchData"><ReloadOutlined /> 刷新</a-button>
             <a-button size="small" @click="handlePrintF8"><PrinterOutlined /> 打印(F8)</a-button>

@@ -547,8 +547,17 @@ public class FormatEngineImpl implements FormatEngine {
         sb.append("position:absolute;");
         sb.append("left:").append(x).append("mm;");
         sb.append("top:").append(y).append("mm;");
-        sb.append("width:").append(w).append("mm;");
-        sb.append("min-height:").append(h).append("mm;");
+        // 外部导入的模板常见 w=0 / h=0（ql361 迁移出来的明细表就是 w=0,h=0）。
+        // 旧逻辑直接输出 width:0mm，整块内容被「合法地」隐藏 —— 表现为「明细表没了」。
+        // 这里把非正尺寸当作「自动」：宽度铺满到容器右边界，高度由内容决定。
+        if (w != null && w.doubleValue() > 0) {
+            sb.append("width:").append(w).append("mm;");
+        } else {
+            sb.append("right:0;");
+        }
+        if (h != null && h.doubleValue() > 0) {
+            sb.append("min-height:").append(h).append("mm;");
+        }
 
         if (style != null) {
             appendStyleProp(sb, style, "fontSize", "font-size", "px");

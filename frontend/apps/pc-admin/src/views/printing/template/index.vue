@@ -323,7 +323,7 @@
               </a-form-item>
 
               <div style="margin: -8px 0 16px;">
-                <span style="color: #999; font-size: 12px; margin-right: 8px;">常用针式规格：</span>
+                <span style="color: var(--text-4); font-size: 12px; margin-right: 8px;">常用针式规格：</span>
                 <a-tag
                   v-for="preset in stitchingPaperPresets"
                   :key="preset.label"
@@ -448,7 +448,7 @@
                 </a-form-item>
               </a-col>
             </a-row>
-            <div style="margin: -8px 0 12px; color: #999; font-size: 12px;">
+            <div style="margin: -8px 0 12px; color: var(--text-4); font-size: 12px;">
               针式打印机走纸有偏差时，用正负毫米值整体平移打印内容（预览与打印同时生效）
             </div>
           </a-form>
@@ -522,7 +522,7 @@
             :pagination="false"
             row-key="versionId"
             size="small"
-          >
+           :scroll="{ x: 'max-content' }">
             <template #bodyCell="{ column, record }">
               <template v-if="column.key === 'action'">
                 <a-space>
@@ -1580,7 +1580,7 @@ defineExpose({ handleQuery: fetchData })
 .template-page-header-title {
   font-size: 18px;
   font-weight: 600;
-  color: var(--text-1, #0f172a);
+  color: var(--text-1);
   margin: 0;
 }
 
@@ -1592,7 +1592,7 @@ defineExpose({ handleQuery: fetchData })
 
 .update-time {
   font-size: 12px;
-  color: var(--text-3, #64748b);
+  color: var(--text-3);
 }
 
 .auto-refresh-badge {
@@ -1600,10 +1600,10 @@ defineExpose({ handleQuery: fetchData })
   align-items: center;
   gap: 4px;
   font-size: 12px;
-  color: var(--text-3, #64748b);
+  color: var(--text-3);
   padding: 2px 8px;
   border-radius: 4px;
-  background: var(--surface-sunken, #f5f7fb);
+  background: var(--surface-sunken);
   user-select: none;
 }
 
@@ -1612,10 +1612,10 @@ defineExpose({ handleQuery: fetchData })
   align-items: center;
   gap: 4px;
   font-size: 12px;
-  color: var(--brand-500, #2f6bff);
+  color: var(--brand-500);
   padding: 2px 8px;
   border-radius: 4px;
-  background: var(--brand-50, #eef3ff);
+  background: var(--brand-50);
 }
 
 .template-management {
@@ -1635,7 +1635,7 @@ defineExpose({ handleQuery: fetchData })
 .version-title {
   margin-bottom: 12px;
   font-size: 13px;
-  color: var(--text-2, #475569);
+  color: var(--text-2);
 }
 
 .version-json {
@@ -1645,8 +1645,8 @@ defineExpose({ handleQuery: fetchData })
   padding: 12px;
   font-size: 12px;
   line-height: 1.6;
-  background: var(--surface-sunken, #f8fafc);
-  border: 1px solid var(--border-subtle, #eef2f7);
+  background: var(--surface-sunken);
+  border: 1px solid var(--border-subtle);
   border-radius: 6px;
   white-space: pre-wrap;
   word-break: break-all;
@@ -1667,7 +1667,7 @@ defineExpose({ handleQuery: fetchData })
 /* 自定义纸张区域分割线间距 */
 :deep(.fsd-body .ant-divider) {
   font-size: 12px;
-  color: var(--text-2, #475569);
+  color: var(--text-2);
   margin: 12px 0;
 }
 
@@ -1686,7 +1686,7 @@ defineExpose({ handleQuery: fetchData })
   align-items: center;
   gap: 4px;
   font-size: 12px;
-  color: var(--text-3, #64748b);
+  color: var(--text-3);
   user-select: none;
 }
 .shortcut-hint {
@@ -1695,7 +1695,7 @@ defineExpose({ handleQuery: fetchData })
   gap: 2px;
   padding: 1px 4px;
   border-radius: 3px;
-  background: var(--surface-sunken, #f5f7fb);
+  background: var(--surface-sunken);
 }
 .shortcut-hint kbd {
   display: inline-flex;
@@ -1706,9 +1706,9 @@ defineExpose({ handleQuery: fetchData })
   padding: 0 3px;
   font-family: 'SFMono-Regular', Consolas, 'Liberation Mono', Menlo, monospace;
   font-size: 11px;
-  color: #606266;
-  background: var(--surface, #fff);
-  border: 1px solid #d0d5dd;
+  color: var(--text-2);
+  background: var(--surface);
+  border: 1px solid var(--border-default);
   border-radius: 3px;
   box-shadow: 0 1px 0 #d0d5dd;
   line-height: 18px;
@@ -1737,7 +1737,7 @@ defineExpose({ handleQuery: fetchData })
 
 /* ── vxe-table 表头边框 ──────────────────────── */
 :deep(.vxe-table--header-border) {
-  border-bottom: 2px solid var(--border-subtle, #eef2f7) !important;
+  border-bottom: 2px solid var(--border-subtle) !important;
 }
 
 /* ── 空状态容器 ──────────────────────── */

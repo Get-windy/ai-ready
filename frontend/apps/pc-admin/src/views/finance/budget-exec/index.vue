@@ -36,7 +36,7 @@
         <template #toolbar-right>
           <a-space :size="8">
             <a-tooltip title="页面配置">
-              <a-button
+              <a-button aria-label="设置"
                 v-if="fnEnabled('config')"
                 size="small"
                 @click="showPageConfig = true"
@@ -289,7 +289,7 @@
           :pagination="false"
           row-key="id"
           size="small"
-        >
+         :scroll="{ x: 'max-content' }">
           <template #bodyCell="{ column, record, text }">
             <template v-if="['budgetAmount', 'usedAmount', 'frozenAmount', 'remainingAmount'].includes(column.dataIndex as string)">
               {{ formatMoney(text) }}
@@ -313,7 +313,7 @@
         :pagination="false"
         row-key="id"
         size="small"
-      >
+       :scroll="{ x: 'max-content' }">
         <template #bodyCell="{ column, record, text }">
           <template v-if="column.dataIndex === 'executionTypeName'">
             <a-tag :color="EXEC_TYPE_COLOR[record.executionType] || 'default'">
@@ -846,8 +846,8 @@ onUnmounted(() => {
 
 .search-area {
   padding: 8px 16px;
-  background: var(--surface, #fff);
-  border-bottom: 1px solid var(--border-subtle, #eef2f7);
+  background: var(--surface);
+  border-bottom: 1px solid var(--border-subtle);
   flex-shrink: 0;
 }
 .search-grid {
@@ -868,9 +868,9 @@ onUnmounted(() => {
   display: flex;
   align-items: center;
   width: 100%;
-  border: 1px solid var(--border-default, #e2e8f0);
+  border: 1px solid var(--border-default);
   border-radius: 4px;
-  background: var(--surface, #fff);
+  background: var(--surface);
 }
 .search-select-wrap:hover {
   border-color: #4096ff;
@@ -924,11 +924,11 @@ onUnmounted(() => {
 }
 
 .text-danger {
-  color: var(--danger-500, #e5484d);
+  color: var(--danger-500);
   font-weight: 600;
 }
 .text-warning {
-  color: var(--warning-500, #f59e0b);
+  color: var(--warning-500);
   font-weight: 600;
 }
 .text-muted {
@@ -945,12 +945,12 @@ onUnmounted(() => {
   font-size: 13px;
 }
 .warn-banner.is-over {
-  background: #fff1f0;
+  background: var(--danger-50);
   border: 1px solid #ffccc7;
-  color: #cf1322;
+  color: var(--danger-600);
 }
 .warn-banner.is-warn {
-  background: #fffbe6;
+  background: var(--warning-50);
   border: 1px solid #ffe58f;
   color: #d48806;
 }

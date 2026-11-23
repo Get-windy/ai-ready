@@ -145,7 +145,7 @@
     </div>
 
     <div v-if="orderDetail" class="print-bar">
-      <van-button block round type="primary" icon="printer" @click="printDialogRef?.open()">
+      <van-button block round type="primary" icon="printer" aria-label="打印订单" @click="printDialogRef?.open()">
         打印
       </van-button>
     </div>
@@ -494,7 +494,8 @@ const openMap = () => {
 <style scoped lang="scss">
 .order-detail-page {
   min-height: 100vh;
-  background: var(--surface-sunken, #f5f7fb);
+  min-height: 100dvh;
+  background: var(--surface-sunken);
   padding-bottom: calc(80px + env(safe-area-inset-bottom, 0px));
 }
 
@@ -504,7 +505,7 @@ const openMap = () => {
   right: 0;
   bottom: 0;
   padding: 10px 16px calc(10px + env(safe-area-inset-bottom, 0px));
-  background: #fff;
+  background: var(--surface);
   box-shadow: 0 -2px 12px rgba(15, 23, 42, 0.06);
   z-index: 10;
 }
@@ -514,7 +515,7 @@ const openMap = () => {
   flex-direction: column;
   align-items: center;
   padding: 24px;
-  background: linear-gradient(135deg, var(--brand-500, #2f6bff) 0%, var(--brand-600, #1f55e0) 100%);
+  background: linear-gradient(135deg, var(--brand-500) 0%, var(--brand-600) 100%);
   color: #fff;
 
   .status-text {
@@ -543,12 +544,12 @@ const openMap = () => {
 
       .product-name {
         font-size: 14px;
-        color: var(--text-1, #0f172a);
+        color: var(--text-1);
       }
 
       .product-spec {
         font-size: 12px;
-        color: var(--text-3, #64748b);
+        color: var(--text-3);
         margin-top: 2px;
       }
 
@@ -557,11 +558,11 @@ const openMap = () => {
         font-size: 12px;
 
         .price {
-          color: #ee0a24;
+          color: var(--danger-500);
         }
 
         .quantity {
-          color: var(--text-3, #64748b);
+          color: var(--text-3);
           margin-left: 8px;
         }
       }
@@ -570,7 +571,7 @@ const openMap = () => {
     .product-subtotal {
       font-size: 14px;
       font-weight: 500;
-      color: var(--text-1, #0f172a);
+      color: var(--text-1);
     }
   }
 }
@@ -588,12 +589,12 @@ const openMap = () => {
   .dialog-tip {
     padding: 8px 16px 0;
     font-size: 12px;
-    color: var(--text-3, #64748b);
+    color: var(--text-3);
   }
 }
 
 :deep(.total-amount) {
-  color: #ee0a24;
+  color: var(--danger-500);
   font-weight: 600;
 }
 </style>

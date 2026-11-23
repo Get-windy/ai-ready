@@ -181,7 +181,8 @@ const goDetail = (customer: any) => {
 <style scoped lang="scss">
 .customer-page {
   min-height: 100vh;
-  background: var(--surface-sunken, #f5f7fb);
+  min-height: 100dvh;
+  background: var(--surface-sunken);
   padding-bottom: 20px;
 }
 
@@ -204,7 +205,7 @@ const goDetail = (customer: any) => {
     align-items: center;
     gap: 4px;
     font-size: 12px;
-    color: var(--text-3, #64748b);
+    color: var(--text-3);
     margin-top: 2px;
     overflow: hidden;
 
@@ -228,16 +229,16 @@ const goDetail = (customer: any) => {
     .stat-value {
       font-size: 14px;
       font-weight: 500;
-      color: var(--text-1, #0f172a);
+      color: var(--text-1);
 
       &.debt {
-        color: #ee0a24;
+        color: var(--danger-500);
       }
     }
 
     .stat-label {
       font-size: 10px;
-      color: var(--text-3, #64748b);
+      color: var(--text-3);
     }
   }
 }

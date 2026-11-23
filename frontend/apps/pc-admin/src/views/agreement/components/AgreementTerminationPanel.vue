@@ -44,7 +44,7 @@
       row-key="id"
       size="small"
       bordered
-    >
+     :scroll="{ x: 'max-content' }">
       <template #bodyCell="{ column, record }">
         <template v-if="column.key === 'source'">
           <div>{{ sourceLabel(record.source) }}</div>
@@ -487,20 +487,20 @@ watch(() => props.agreementId, reload)
 .aterm-alert { margin-bottom: 10px; }
 .aterm-toolbar { display: flex; align-items: center; gap: 10px; margin-bottom: 10px; flex-wrap: wrap; }
 .aterm-hint { font-size: 12px; color: #d46b08; }
-.aterm-muted { font-size: 12px; color: var(--text-3, #64748b); line-height: 1.6; }
+.aterm-muted { font-size: 12px; color: var(--text-3); line-height: 1.6; }
 .aterm-breach { margin-top: 4px; font-size: 12px; color: #d4380d; line-height: 1.6; }
-.aterm-empty { font-size: 13px; color: var(--text-3, #64748b); line-height: 1.7; margin-top: 8px; }
+.aterm-empty { font-size: 13px; color: var(--text-3); line-height: 1.7; margin-top: 8px; }
 
 /* 终止来源：业务白话卡片（不甩英文枚举） */
 .aterm-sources { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 8px; }
 .aterm-source {
-  border: 1px solid var(--border-default, #e2e8f0); border-radius: 6px; padding: 8px 10px; cursor: pointer;
-  background: var(--surface, #fff); transition: all 0.2s;
+  border: 1px solid var(--border-default); border-radius: 6px; padding: 8px 10px; cursor: pointer;
+  background: var(--surface); transition: all 0.2s;
 }
 .aterm-source:hover { border-color: #ff7875; }
-.aterm-source.active { border-color: var(--danger-500, #e5484d); background: #fff1f0; box-shadow: 0 0 0 2px rgba(255, 77, 79, 0.12); }
+.aterm-source.active { border-color: var(--danger-500); background: #fff1f0; box-shadow: 0 0 0 2px rgba(255, 77, 79, 0.12); }
 .aterm-source-head { display: flex; align-items: center; gap: 8px; margin-bottom: 4px; }
-.aterm-source-name { font-size: 13px; font-weight: 600; color: var(--text-1, #0f172a); }
-.aterm-source-desc { font-size: 12px; color: var(--text-2, #475569); line-height: 1.6; }
+.aterm-source-name { font-size: 13px; font-weight: 600; color: var(--text-1); }
+.aterm-source-desc { font-size: 12px; color: var(--text-2); line-height: 1.6; }
 .aterm-form :deep(.ant-form-item) { margin-bottom: 12px; }
 </style>

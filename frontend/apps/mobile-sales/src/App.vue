@@ -30,7 +30,7 @@ const tabBarItems = [
 .mobile-sales-app {
   min-height: 100vh;
   min-height: 100dvh;
-  background-color: var(--surface-sunken, #f5f7fb);
+  background-color: var(--surface-sunken);
 }
 
 .mobile-sales-app.has-tabbar {

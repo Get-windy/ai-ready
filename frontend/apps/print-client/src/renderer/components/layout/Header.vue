@@ -42,13 +42,13 @@ const handleGoSettings = () => {
       <span class="time">{{ currentTime }}</span>
     </div>
     <div class="header-right">
-      <button class="header-btn" title="设置" @click="handleGoSettings">
+      <button class="header-btn" type="button" title="设置" aria-label="打开设置" @click="handleGoSettings">
         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M12 1v2m0 18v2M4.22 4.22l1.42 1.42m12.72 12.72l1.42 1.42M1 12h2m18 0h2M4.22 19.78l1.42-1.42M18.36 5.64l1.42-1.42"/></svg>
       </button>
-      <button class="header-btn" title="最小化" @click="handleMinimize">
+      <button class="header-btn" type="button" title="最小化" aria-label="最小化窗口" @click="handleMinimize">
         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="5" y1="12" x2="19" y2="12"/></svg>
       </button>
-      <button class="header-btn header-btn-close" title="关闭" @click="handleQuit">
+      <button class="header-btn header-btn-close" type="button" title="关闭" aria-label="关闭窗口（最小化到托盘）" @click="handleQuit">
         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
       </button>
     </div>
@@ -62,8 +62,8 @@ const handleGoSettings = () => {
   justify-content: space-between;
   height: 48px;
   padding: 0 16px;
-  background: #fff;
-  border-bottom: 1px solid #ebedf0;
+  background: var(--surface);
+  border-bottom: 1px solid var(--border-subtle);
   -webkit-app-region: drag;
   flex-shrink: 0;
 }
@@ -84,7 +84,7 @@ const handleGoSettings = () => {
 
 .time {
   font-size: 13px;
-  color: #969799;
+  color: var(--text-3);
 }
 
 .header-right {
@@ -101,17 +101,17 @@ const handleGoSettings = () => {
   background: transparent;
   border: none;
   border-radius: 6px;
-  color: #666;
+  color: var(--text-2);
   cursor: pointer;
   transition: all 0.15s;
 }
 
 .header-btn:hover {
-  background: #f5f5f5;
+  background: var(--border-subtle);
 }
 
 .header-btn-close:hover {
-  background: #f44;
+  background: var(--danger-500);
   color: #fff;
 }
 </style>

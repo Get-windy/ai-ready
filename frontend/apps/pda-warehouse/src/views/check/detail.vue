@@ -104,7 +104,7 @@ const getDifference = () => {
     <div class="task-info">
       <div class="info-header">
         <span class="task-no">{{ task?.taskNo }}</span>
-        <Tag color="#ff976a">盘点</Tag>
+        <Tag color="var(--warning-500)">盘点</Tag>
       </div>
       <div class="progress-info">
         <span>进度: {{ getProgress() }}%</span>
@@ -117,7 +117,7 @@ const getDifference = () => {
         <template #title>
           <div class="item-header">
             <span class="product-name">{{ currentItem.productName }}</span>
-            <Tag :color="currentItem.status === 0 ? '#ff976a' : '#07c160'">
+            <Tag :color="currentItem.status === 0 ? 'var(--warning-500)' : 'var(--success-500)'">
               {{ currentItem.status === 0 ? '待盘' : '已盘' }}
             </Tag>
           </div>
@@ -201,7 +201,7 @@ const getDifference = () => {
         </div>
         <Tag
           v-if="item.status === 1"
-          :color="item.actualQuantity === item.systemQuantity ? '#07c160' : '#f44'"
+          :color="item.actualQuantity === item.systemQuantity ? 'var(--success-500)' : 'var(--danger-500)'"
         >
           {{ item.actualQuantity === item.systemQuantity ? '正常' : '差异' }}
         </Tag>
@@ -213,13 +213,14 @@ const getDifference = () => {
 <style lang="scss" scoped>
 .check-detail-page {
   min-height: 100vh;
-  background: var(--surface-sunken, #f5f7fb);
+  min-height: 100dvh;
+  background: var(--surface-sunken);
   padding-bottom: 20px;
 }
 
 .task-info {
   padding: 16px;
-  background: var(--surface, #fff);
+  background: var(--surface);
 
   .info-header {
     display: flex;
@@ -236,7 +237,7 @@ const getDifference = () => {
     display: flex;
     justify-content: space-between;
     margin-top: 8px;
-    color: var(--text-3, #64748b);
+    color: var(--text-3);
   }
 }
 
@@ -262,19 +263,19 @@ const getDifference = () => {
 
         .label {
           width: 80px;
-          color: var(--text-3, #64748b);
+          color: var(--text-3);
         }
 
         .value {
-          color: var(--text-1, #0f172a);
+          color: var(--text-1);
 
           &.highlight {
-            color: var(--brand-500, #2f6bff);
+            color: var(--brand-500);
             font-weight: 600;
           }
 
           &.system {
-            color: var(--text-1, #0f172a);
+            color: var(--text-1);
             font-weight: 600;
           }
         }
@@ -286,7 +287,7 @@ const getDifference = () => {
 .check-form {
   margin-top: 16px;
   padding: 16px;
-  background: var(--surface, #fff);
+  background: var(--surface);
   border-radius: 8px;
 
   .form-title {
@@ -302,7 +303,7 @@ const getDifference = () => {
 
     .label {
       width: 80px;
-      color: var(--text-1, #0f172a);
+      color: var(--text-1);
     }
   }
 
@@ -310,12 +311,12 @@ const getDifference = () => {
     display: flex;
     align-items: center;
     padding: 12px;
-    background: var(--surface-sunken, #f5f7fb);
+    background: var(--surface-sunken);
     border-radius: 4px;
     margin-top: 12px;
 
     .label {
-      color: var(--text-3, #64748b);
+      color: var(--text-3);
     }
 
     .value {
@@ -324,11 +325,11 @@ const getDifference = () => {
       margin-left: 8px;
 
       &.positive {
-        color: var(--success-500, #16a34a);
+        color: var(--success-500);
       }
 
       &.negative {
-        color: var(--danger-500, #e5484d);
+        color: var(--danger-500);
       }
     }
   }
@@ -343,21 +344,21 @@ const getDifference = () => {
 
 .item-list {
   margin: 16px;
-  background: var(--surface, #fff);
+  background: var(--surface);
   border-radius: 8px;
 
   .list-title {
     padding: 12px;
     font-size: 16px;
     font-weight: 600;
-    border-bottom: 1px solid var(--border-subtle, #eef2f7);
+    border-bottom: 1px solid var(--border-subtle);
   }
 
   .list-item {
     display: flex;
     align-items: center;
     padding: 12px;
-    border-bottom: 1px solid var(--border-subtle, #eef2f7);
+    border-bottom: 1px solid var(--border-subtle);
 
     .item-name {
       flex: 1;
@@ -365,16 +366,16 @@ const getDifference = () => {
     }
 
     .item-location {
-      color: var(--brand-500, #2f6bff);
+      color: var(--brand-500);
       margin-right: 12px;
     }
 
     .item-quantity {
-      color: var(--text-3, #64748b);
+      color: var(--text-3);
       margin-right: 8px;
 
       .actual {
-        color: var(--text-1, #0f172a);
+        color: var(--text-1);
       }
     }
 

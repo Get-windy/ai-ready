@@ -46,26 +46,26 @@ const emit = defineEmits<{
 
 .select-label {
   font-size: 13px;
-  color: #666;
+  color: var(--text-2);
   font-weight: 500;
 }
 
 .select-input {
   height: 40px;
   padding: 0 12px;
-  border: 1px solid #dcdfe6;
+  border: 1px solid var(--border-default);
   border-radius: 8px;
   font-size: 14px;
-  color: #333;
+  color: var(--text-1);
   outline: none;
-  background: #f8f9fa;
+  background: var(--surface-hover);
   cursor: pointer;
   transition: border-color 0.2s;
   appearance: auto;
 }
 
 .select-input:focus {
-  border-color: #1988fa;
-  background: #fff;
+  border-color: var(--brand-500);
+  background: var(--surface);
 }
 </style>

@@ -47,7 +47,7 @@
               title="页面配置"
               placement="bottom"
             >
-              <a-button
+              <a-button aria-label="设置"
                 size="small"
                 @click="showPageConfig = true"
               >
@@ -1201,13 +1201,13 @@ onMounted(() => {
 
 <style scoped>
 /* ═══ 查询区：横向自适应网格 ═══ */
-.search-area { padding: 8px 16px; background: var(--surface, #fff); border-bottom: 1px solid var(--border-subtle, #eef2f7); flex-shrink: 0; }
+.search-area { padding: 8px 16px; background: var(--surface); border-bottom: 1px solid var(--border-subtle); flex-shrink: 0; }
 .search-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 12px; align-items: center; }
 .search-field-item { display: flex; min-width: 0; }
 .search-field-item :deep(.ant-input-wrapper),
 .search-field-item :deep(.ant-input-affix-wrapper) { width: 100%; font-size: 13px; }
 .search-field-item :deep(.ant-select) { width: 100%; }
-.search-select-wrap { display: flex; align-items: center; width: 100%; border: 1px solid var(--border-default, #e2e8f0); border-radius: 4px; background: var(--surface, #fff); }
+.search-select-wrap { display: flex; align-items: center; width: 100%; border: 1px solid var(--border-default); border-radius: 4px; background: var(--surface); }
 .search-select-wrap:hover { border-color: #4096ff; }
 .search-select-label { font-size: 13px; color: rgba(0, 0, 0, 0.65); white-space: nowrap; flex-shrink: 0; padding-left: 8px; }
 .search-select-wrap :deep(.ant-select) { flex: 1; min-width: 0; }
@@ -1218,34 +1218,34 @@ onMounted(() => {
 .search-action-group { display: flex; flex-wrap: nowrap; align-items: center; }
 .search-action-group .search-field-item { width: auto; flex: 0 0 auto; margin-right: 4px; }
 .table-area { flex: 1; min-height: 0; overflow: hidden; }
-.view-hint { font-size: 12px; color: var(--text-3, #64748b); }
+.view-hint { font-size: 12px; color: var(--text-3); }
 
 /* 列表 */
-.tpl-desc { font-size: 12px; color: var(--text-3, #64748b); line-height: 1.5; }
+.tpl-desc { font-size: 12px; color: var(--text-3); line-height: 1.5; }
 .tpl-hint { font-size: 12px; color: #d46b08; line-height: 1.5; }
-.tpl-count { display: inline-block; font-size: 12px; color: var(--text-2, #475569); margin-right: 8px; }
+.tpl-count { display: inline-block; font-size: 12px; color: var(--text-2); margin-right: 8px; }
 
 /* 详情 */
 .tpl-alert { margin-bottom: 10px; }
 .tpl-desc-block { margin-bottom: 10px; }
 .tpl-list { display: flex; flex-direction: column; gap: 8px; max-height: 380px; overflow-y: auto; }
-.tpl-item { border: 1px solid var(--border-subtle, #eef2f7); border-radius: 4px; padding: 8px 10px; }
+.tpl-item { border: 1px solid var(--border-subtle); border-radius: 4px; padding: 8px 10px; }
 .tpl-item-head { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 4px; }
-.tpl-item-name { font-size: 13px; font-weight: 600; color: var(--text-1, #0f172a); }
-.tpl-item-value { font-size: 13px; color: var(--brand-500, #2f6bff); }
-.tpl-item-text { font-size: 12px; color: var(--text-2, #475569); line-height: 1.7; white-space: pre-wrap; }
-.tpl-empty { font-size: 13px; color: var(--text-3, #64748b); line-height: 1.7; }
+.tpl-item-name { font-size: 13px; font-weight: 600; color: var(--text-1); }
+.tpl-item-value { font-size: 13px; color: var(--brand-500); }
+.tpl-item-text { font-size: 12px; color: var(--text-2); line-height: 1.7; white-space: pre-wrap; }
+.tpl-empty { font-size: 13px; color: var(--text-3); line-height: 1.7; }
 .tpl-detail-actions { margin-top: 12px; }
 
 /* 表单 */
 .tpl-form :deep(.ant-form-item) { margin-bottom: 12px; }
 .tpl-setting-list { display: flex; flex-direction: column; gap: 8px; max-height: 380px; overflow-y: auto; }
-.tpl-setting { border-bottom: 1px dashed var(--border-subtle, #eef2f7); padding-bottom: 8px; }
+.tpl-setting { border-bottom: 1px dashed var(--border-subtle); padding-bottom: 8px; }
 .tpl-setting-head { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 4px; }
 .tpl-inline { flex: 1 1 100%; }
 .tpl-setting-control { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .tpl-control { width: 260px; }
 .tpl-param { width: 180px; }
-.tpl-term { border-bottom: 1px dashed var(--border-subtle, #eef2f7); padding-bottom: 8px; }
+.tpl-term { border-bottom: 1px dashed var(--border-subtle); padding-bottom: 8px; }
 .tpl-narrative { margin-bottom: 10px; }
 </style>

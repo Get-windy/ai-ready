@@ -46,7 +46,7 @@
           <template #actionCell="{ index, empty }">
             <template v-if="!empty">
               <a-space :size="2">
-                <a-button
+                <a-button aria-label="新增"
                   type="link"
                   size="small"
                   class="action-add-btn"
@@ -55,7 +55,7 @@
                 >
                   <PlusCircleOutlined />
                 </a-button>
-                <a-button
+                <a-button aria-label="移除"
                   type="link"
                   size="small"
                   class="action-del-btn"
@@ -68,7 +68,7 @@
             </template>
             <template v-else>
               <a-space :size="2">
-                <a-button
+                <a-button aria-label="新增"
                   type="link"
                   size="small"
                   class="action-add-btn"
@@ -77,7 +77,7 @@
                 >
                   <PlusCircleOutlined />
                 </a-button>
-                <a-button
+                <a-button aria-label="移除"
                   type="link"
                   size="small"
                   class="action-del-btn"
@@ -177,7 +177,7 @@
             :pagination="false"
             size="small"
             row-key="key"
-          >
+           :scroll="{ x: 'max-content' }">
             <template #bodyCell="{ column, record }">
               <template v-if="column.key === 'displayName'">
                 <a-input
@@ -1061,10 +1061,8 @@ const headerConfig = computed<BillHeaderConfig>(() => ({
   orderNo: isFieldVisible('orderNo') ? formData.orderNo : '',
   showAttachment: true,
   actions: [
-    { key: 'print', label: '打印(F8)', icon: PrinterOutlined, children: [
-      { key: 'print-order', label: '打印订单' },
-      { key: 'print-summary', label: '打印汇总' },
-    ]},
+    // 单据表单只打印「这一张单据」；汇总属于列表页的统计口径，不放在单张单据上。
+    { key: 'print', label: '打印(F8)', icon: PrinterOutlined },
     { key: 'history', label: '历史', icon: ClockCircleOutlined },
     { key: 'import', label: '导入', icon: ImportOutlined },
     { key: 'config', label: '配置', icon: SettingOutlined },
@@ -1686,8 +1684,7 @@ function handleAction(actionKey: string, _parentKey?: string) {
     case 'save-draft':
       handleSaveDraft()
       break
-    case 'print-order':
-    case 'print-summary':
+    case 'print':
       // 已保存单据走后端装配；未保存单据用当前表单数据（printData 已统一提供 items）
       printDialogRef.value?.open()
       break
@@ -1798,6 +1795,10 @@ function handleFormKeydown(e: KeyboardEvent) {
   } else if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') {
     e.preventDefault()
     handleSubmit()
+  } else if (e.key === 'F8') {
+    // 按钮写的是「打印(F8)」，快捷键就必须真的能打印，否则是误导
+    e.preventDefault()
+    printDialogRef.value?.open()
   }
 }
 
@@ -1831,13 +1832,13 @@ onBeforeUnmount(() => {
 
 <style scoped>
 .action-add-btn {
-  color: var(--brand-500, #2f6bff);
+  color: var(--brand-500);
   padding: 0;
   font-size: 14px;
 }
 
 .action-del-btn {
-  color: var(--danger-500, #e5484d);
+  color: var(--danger-500);
   padding: 0;
   font-size: 14px;
 }
@@ -1855,7 +1856,7 @@ onBeforeUnmount(() => {
 
 .remark-label {
   font-size: 12px;
-  color: var(--text-2, #475569);
+  color: var(--text-2);
   white-space: nowrap;
   min-width: 80px;
 }
@@ -1870,13 +1871,13 @@ onBeforeUnmount(() => {
   gap: 16px;
   padding: 6px 0;
   font-size: 12px;
-  color: var(--text-3, #64748b);
-  border-top: 1px solid var(--border-subtle, #eef2f7);
+  color: var(--text-3);
+  border-top: 1px solid var(--border-subtle);
   flex-wrap: wrap;
 }
 
 .doc-info-link {
-  color: var(--brand-500, #2f6bff);
+  color: var(--brand-500);
   font-size: 12px;
 }
 

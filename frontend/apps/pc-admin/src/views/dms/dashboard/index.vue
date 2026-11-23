@@ -39,7 +39,7 @@
               placement="bottom"
               :mouse-enter-delay="0.4"
             >
-              <a-button
+              <a-button aria-label="设置"
                 size="small"
                 @click="showPageConfig = true"
               >
@@ -52,7 +52,7 @@
               placement="bottom"
               :mouse-enter-delay="0.4"
             >
-              <a-button
+              <a-button aria-label="图表"
                 :type="showCharts ? 'primary' : 'default'"
                 size="small"
                 @click="toggleCharts"
@@ -97,7 +97,7 @@
               placement="bottom"
               :mouse-enter-delay="0.4"
             >
-              <a-button
+              <a-button aria-label="退出全屏"
                 size="small"
                 @click="toggleFullscreen"
               >
@@ -262,7 +262,7 @@
                     bordered
                     :pagination="false"
                     :locale="{ emptyText: '暂无活跃绑定' }"
-                    :scroll="{ y: 196 }"
+                    :scroll="{ x: 'max-content', y: 196 }"
                   >
                     <template #bodyCell="{ column, record }">
                       <template v-if="column.dataIndex === 'status'">
@@ -302,7 +302,7 @@
                     bordered
                     :pagination="false"
                     :locale="{ emptyText: '暂无待处理预警' }"
-                    :scroll="{ y: 196 }"
+                    :scroll="{ x: 'max-content', y: 196 }"
                   >
                     <template #bodyCell="{ column, record }">
                       <template v-if="column.dataIndex === 'alertType'">
@@ -339,7 +339,7 @@
                 bordered
                 :pagination="false"
                 :locale="{ emptyText: '暂无配送员绩效数据' }"
-              >
+               :scroll="{ x: 'max-content' }">
                 <template #bodyCell="{ column, record, index }">
                   <template v-if="column.dataIndex === 'rank'">
                     <a-tag :color="index < 3 ? 'gold' : 'default'">
@@ -1071,13 +1071,13 @@ onUnmounted(() => {
   gap: 2px;
 }
 .range-switch :deep(.ant-btn-link) {
-  color: var(--text-2, #475569);
+  color: var(--text-2);
   padding: 0 6px;
   height: 24px;
   line-height: 24px;
 }
 .range-switch :deep(.ant-btn-primary) {
-  background: #fa8c16;
+  background: var(--warning-500);
   border-color: #fa8c16;
   padding: 0 10px;
   height: 24px;
@@ -1087,8 +1087,8 @@ onUnmounted(() => {
 /* ═══ 查询区（插槽内容需自备样式） ═══ */
 .search-area {
   padding: 8px 16px;
-  background: var(--surface, #fff);
-  border-bottom: 1px solid var(--border-subtle, #eef2f7);
+  background: var(--surface);
+  border-bottom: 1px solid var(--border-subtle);
 }
 .search-row {
   display: flex;
@@ -1103,7 +1103,7 @@ onUnmounted(() => {
 }
 .search-label {
   font-size: 13px;
-  color: var(--text-2, #475569);
+  color: var(--text-2);
   white-space: nowrap;
 }
 
@@ -1115,11 +1115,11 @@ onUnmounted(() => {
   gap: 20px;
   padding: 8px 12px;
   margin-bottom: 12px;
-  background: var(--surface, #fff);
+  background: var(--surface);
   border-radius: 6px;
   border: 1px solid #eef0f3;
   font-size: 12px;
-  color: #606266;
+  color: var(--text-2);
 }
 .meta-item {
   display: inline-flex;
@@ -1127,14 +1127,14 @@ onUnmounted(() => {
   gap: 6px;
 }
 .meta-label {
-  color: var(--text-3, #64748b);
+  color: var(--text-3);
 }
 .meta-value {
-  color: var(--text-1, #0f172a);
+  color: var(--text-1);
   font-weight: 500;
 }
 .meta-tip {
-  color: #fa8c16;
+  color: var(--warning-500);
 }
 
 /* ═══ 图表区 ═══ */
@@ -1144,7 +1144,7 @@ onUnmounted(() => {
 
 /* ═══ 待办 / 绩效区块 ═══ */
 .section-card {
-  background: var(--surface, #fff);
+  background: var(--surface);
   border-radius: 6px;
   border: 1px solid #eef0f3;
   padding: 12px 14px;
@@ -1161,10 +1161,10 @@ onUnmounted(() => {
   margin: 0;
   font-size: 14px;
   font-weight: 600;
-  color: var(--text-1, #0f172a);
+  color: var(--text-1);
 }
 .section-count {
   font-size: 12px;
-  color: var(--text-3, #64748b);
+  color: var(--text-3);
 }
 </style>

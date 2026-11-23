@@ -48,11 +48,10 @@ public class PermissionServiceImpl implements PermissionService {
     private final SysDataScopeService sysDataScopeService;
     private final cn.aiedge.base.service.SysSodRuleService sysSodRuleService;
     
-    // 键的字面量统一在 cn.aiedge.base.security.PermissionCacheKeys：
+    // 键的字面量与租户维度统一在 cn.aiedge.base.security.PermissionCacheKeys：
     // 本类这份缓存（TTL 2 小时）是**第二层**，core-base 的 PermissionCacheEvictionListener
     // 在权限变更时会连它一起清 —— 两边共用同一组常量，避免改了一处另一处漏掉。
-    private static final String PERMISSION_CACHE_KEY = cn.aiedge.base.security.PermissionCacheKeys.SERVICE_PERMISSION;
-    private static final String ROLE_CACHE_KEY = cn.aiedge.base.security.PermissionCacheKeys.SERVICE_ROLE;
+    // 键含 tenantId：角色/权限按租户算，act-as 后不同租户的同一用户必须各自缓存。
     private static final long CACHE_EXPIRE_HOURS = 2;
 
     // ==================== 当前用户信息 ====================
@@ -259,7 +258,7 @@ public class PermissionServiceImpl implements PermissionService {
         }
         
         // 尝试从缓存获取
-        String cacheKey = PERMISSION_CACHE_KEY + userId;
+        String cacheKey = cn.aiedge.base.security.PermissionCacheKeys.servicePermission(userId);
         List<String> cached = getCachedPermissions(cacheKey);
         if (cached != null) {
             return cached;
@@ -281,7 +280,7 @@ public class PermissionServiceImpl implements PermissionService {
         }
         
         // 尝试从缓存获取
-        String cacheKey = ROLE_CACHE_KEY + userId;
+        String cacheKey = cn.aiedge.base.security.PermissionCacheKeys.serviceRole(userId);
         List<String> cached = getCachedPermissions(cacheKey);
         if (cached != null) {
             return cached;
@@ -587,9 +586,13 @@ public class PermissionServiceImpl implements PermissionService {
             return;
         }
         
-        // 清除Redis缓存
-        redisTemplate.delete(PERMISSION_CACHE_KEY + userId);
-        redisTemplate.delete(ROLE_CACHE_KEY + userId);
+        // 清除 Redis 缓存（该用户在所有租户维度下的键）
+        for (String pattern : cn.aiedge.base.security.PermissionCacheKeys.patternsFor(userId)) {
+            Set<String> keys = redisTemplate.keys(pattern);
+            if (keys != null && !keys.isEmpty()) {
+                redisTemplate.delete(keys);
+            }
+        }
         
         // 清除Sa-Token会话缓存
         try {
@@ -605,12 +608,12 @@ public class PermissionServiceImpl implements PermissionService {
     @Override
     public void clearPermissionCache() {
         // 清除所有权限缓存
-        Set<String> keys = redisTemplate.keys(PERMISSION_CACHE_KEY + "*");
+        Set<String> keys = redisTemplate.keys(cn.aiedge.base.security.PermissionCacheKeys.SERVICE_PERMISSION + "*");
         if (keys != null && !keys.isEmpty()) {
             redisTemplate.delete(keys);
         }
-        
-        Set<String> roleKeys = redisTemplate.keys(ROLE_CACHE_KEY + "*");
+
+        Set<String> roleKeys = redisTemplate.keys(cn.aiedge.base.security.PermissionCacheKeys.SERVICE_ROLE + "*");
         if (roleKeys != null && !roleKeys.isEmpty()) {
             redisTemplate.delete(roleKeys);
         }
