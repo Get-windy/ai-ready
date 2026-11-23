@@ -58,7 +58,7 @@
                 :key="g.key"
                 :header="`${g.label}（${g.items.length} 项）`"
               >
-                <a-table
+                <ArVxeTable
                   :columns="itemColumns"
                   :data-source="g.items"
                   :pagination="false"
@@ -71,7 +71,7 @@
                       <span class="cfg-value">{{ record.configValue || '（空）' }}</span>
                     </template>
                   </template>
-                </a-table>
+                </ArVxeTable>
               </a-collapse-panel>
               <a-empty
                 v-if="!loading && groups.length === 0"
@@ -101,6 +101,8 @@ import { ref, reactive, computed, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
 import { message } from 'ant-design-vue'
 import PageContainer from '@/components/PageContainer/PageContainer.vue'
+// 表格兼容层（AntD a-table API → vxe-table；不支持的特性会自动回退 a-table）
+import ArVxeTable from '@/components/ArVxeTable/index.vue'
 import ErrorBoundary from '@/components/ErrorBoundary/ErrorBoundary.vue'
 import { configApi } from '@/api/dms/config'
 import { ReloadOutlined, EditOutlined } from '@ant-design/icons-vue'

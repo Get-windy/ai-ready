@@ -43,7 +43,7 @@
       </a-button>
     </div>
 
-    <a-table
+    <ArVxeTable
       :columns="columns"
       :data-source="rows"
       :loading="loading"
@@ -91,7 +91,7 @@
           </a-space>
         </template>
       </template>
-    </a-table>
+    </ArVxeTable>
 
     <a-modal
       v-model:open="modalVisible"
@@ -312,6 +312,8 @@
 <script setup lang="ts">
 import { computed, onMounted, reactive, ref, watch } from 'vue'
 import { message } from 'ant-design-vue'
+// 表格兼容层（AntD a-table API → vxe-table；不支持的特性会自动回退 a-table）
+import ArVxeTable from '@/components/ArVxeTable/index.vue'
 import { PlusOutlined, ReloadOutlined } from '@ant-design/icons-vue'
 import {
   logisticsGradeApi,

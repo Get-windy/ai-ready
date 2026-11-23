@@ -371,7 +371,7 @@
                   :bordered="false"
                   class="group-card"
                 >
-                  <a-table
+                  <ArVxeTable
                     :columns="paymentColumns"
                     :data-source="paymentRows"
                     :pagination="false"
@@ -430,7 +430,7 @@
                         </div>
                       </template>
                     </template>
-                  </a-table>
+                  </ArVxeTable>
                   <div class="form-tip" style="margin-top: 12px">
                     在线支付还包含微信、支付宝、聚合支付、农业银行、建设银行、京东支付，这六种方式请直接至「支付配置」启用；
                     本系统已在库的支付方式：{{ enabledMethodText }}。
@@ -499,6 +499,8 @@
 import { ref, reactive, computed, onMounted } from 'vue'
 import { message } from 'ant-design-vue'
 import ErrorBoundary from '@/components/ErrorBoundary/ErrorBoundary.vue'
+// 表格兼容层（AntD a-table API → vxe-table；不支持的特性会自动回退 a-table）
+import ArVxeTable from '@/components/ArVxeTable/index.vue'
 import PageContainer from '@/components/PageContainer/PageContainer.vue'
 import {
   shopConfigApi,

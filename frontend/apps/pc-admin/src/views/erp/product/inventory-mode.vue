@@ -89,7 +89,7 @@
             title="默认模式说明（只决定新建商品的初始特性）"
             class="config-card"
           >
-            <a-table
+            <ArVxeTable
               :data-source="modeOptions"
               :columns="modeColumns"
               :pagination="false as any"
@@ -108,7 +108,7 @@
                   />
                 </template>
               </template>
-            </a-table>
+            </ArVxeTable>
           </a-card>
         </a-col>
 
@@ -157,6 +157,8 @@
 <script setup lang="ts">
 import { ref, computed, onMounted, onUnmounted, defineExpose } from 'vue'
 import ErrorBoundary from '@/components/ErrorBoundary/ErrorBoundary.vue'
+// 表格兼容层（AntD a-table API → vxe-table；不支持的特性会自动回退 a-table）
+import ArVxeTable from '@/components/ArVxeTable/index.vue'
 import { message } from 'ant-design-vue'
 import {
   ReloadOutlined, SyncOutlined, CheckCircleOutlined, MinusOutlined,

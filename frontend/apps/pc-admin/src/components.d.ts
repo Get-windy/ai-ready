@@ -63,6 +63,7 @@ declare module 'vue' {
     ARReportChart: typeof import('./components/ARReportChart/ARReportChart.vue')['default']
     ARReportPage: typeof import('./components/ARReportPage/ARReportPage.vue')['default']
     ARStatCards: typeof import('./components/ARStatCards/ARStatCards.vue')['default']
+    ArVxeTable: typeof import('./components/ArVxeTable/index.vue')['default']
     ASelect: typeof import('ant-design-vue/es')['Select']
     ASelectOptGroup: typeof import('ant-design-vue/es')['SelectOptGroup']
     ASelectOption: typeof import('ant-design-vue/es')['SelectOption']

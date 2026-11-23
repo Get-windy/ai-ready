@@ -29,7 +29,7 @@
       </a-space>
     </div>
 
-    <a-table
+    <ArVxeTable
       :columns="columns"
       :data-source="rows"
       :pagination="{ pageSize: 10, showSizeChanger: false }"
@@ -88,7 +88,7 @@
       <template #emptyText>
         <a-empty description="尚未配置职责分离规则" />
       </template>
-    </a-table>
+    </ArVxeTable>
 
     <!-- 新增/编辑 -->
     <a-modal
@@ -162,6 +162,8 @@
  */
 import { ref, reactive, onMounted } from 'vue'
 import { message, Modal } from 'ant-design-vue'
+// 表格兼容层（AntD a-table API → vxe-table；不支持的特性会自动回退 a-table）
+import ArVxeTable from '@/components/ArVxeTable/index.vue'
 import { PlusOutlined } from '@ant-design/icons-vue'
 import { sodRuleApi, type SodRule } from '@/api/sodRule'
 import { roleApi } from '@/api/role'
