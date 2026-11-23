@@ -98,7 +98,10 @@ public class SecurityAspect {
             }
             String name = cursor.getClass().getName();
             if ("org.springframework.web.context.request.async.AsyncRequestNotUsableException".equals(name)
-                    || "org.apache.catalina.connector.ClientAbortException".equals(name)) {
+                    || "org.apache.catalina.connector.ClientAbortException".equals(name)
+                    // 集成 API 的鉴权/参数失败属于客户端预期错误（如外部调用方凭据错误），
+                    // 不应在切面里刷 ERROR + 堆栈；仍原样抛给全局异常处理器。
+                    || "cn.aiedge.integration.ai.IntegrationApiException".equals(name)) {
                 return true;
             }
         }
